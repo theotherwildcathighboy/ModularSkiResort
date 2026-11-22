@@ -52,7 +52,9 @@ function Gate([string]$name, [bool]$ok, [string]$detail) {
     $results.Add([pscustomobject]@{ name = $name; ok = $ok })
     Write-Host ("{0,-5} {1,-13} {2}" -f $(if ($ok) { 'PASS' } else { 'FAIL' }), $name, $detail)
 }
-function Invoke-Git { $o = & git -C $Repo @args 2>&1; [pscustomobject]@{ code = $LASTEXITCODE; out = (($o | ForEach-Object { "$_" }) -join "`n").Trim() } }
+# PowerShell 5.1 turns a native tool's stderr into an error record under 'Stop' and ends the script (git push reports "To github.com:..."
+# on stderr: v1.0.4's tag was pushed and the GitHub release never created). Judge git by its exit code only.
+function Invoke-Git { $ErrorActionPreference = 'Continue'; $o = & git -C $Repo @args 2>&1; [pscustomobject]@{ code = $LASTEXITCODE; out = (($o | ForEach-Object { "$_" }) -join "`n").Trim() } }
 
 if ($Version -notmatch '^\d+\.\d+\.\d+$') { Write-Host "release-tag: -Version must look like 1.0.2"; exit 2 }
 if ($Execute -and $SkipReleaseCheck) { Write-Host 'release-tag: refused: -SkipReleaseCheck never goes with -Execute'; exit 2 }
