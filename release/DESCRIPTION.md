@@ -34,7 +34,7 @@ Draw lifts up your mountain and runs down it. Natural or machine-made snow opens
 - **A resort economy.** Tickets, season passes, lessons and lodge spend against running costs. Set the ticket and season pass prices with sliders in the hub. To raise ticket tolerance, build better lodges. The resort tourism bonus raises the whole city's attractiveness, as an airport does.
 
 ## Requirements
-Cities: Skylines II 1.6 (tested on 1.6.4f1). No DLC or other mod required.
+Cities: Skylines II 1.7 (tested on 1.7.0f1). No DLC or other mod required.
 
 ## Getting started
 Open the Ski Resort hub (button at the top left). Its Start card lists the four steps to a first resort.

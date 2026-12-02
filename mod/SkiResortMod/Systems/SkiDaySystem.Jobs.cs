@@ -1046,7 +1046,10 @@ namespace SkiResortMod.Systems
             {
                 c.EndFrame = Now;
                 bool hasZ = Citizens.TryGetComponent(c.Citizen, out Citizen z);
-                int counter = hasZ ? z.m_LeisureCounter : 0;
+                // 1.7.0f1: m_LeisureCounter became m_LeisureData (low nibble = counter 0-15, Citizen.cs:25, :53-56). TODO 1.7.0: the
+                // "need met" inference (SkiDayTiming.NeedFilledCounter) is rescaled to the 0-15 counter; LeisureSystem now ends a visit at
+                // counter 15 or by a venue-value leave roll (LeisureSystem.cs:686-728), so the inferred cause is unverified in game.
+                int counter = hasZ ? z.GetLeisureCounter() : 0;
                 SkiDayTiming.EndCause cause = onArrival
                     ? SkiDayTiming.EndCause.RemovedOnArrival
                     : SkiDayTiming.EndCauseOf(gone, hasL, leisureAtLodge, at, Now, c.Deadline, (c.Flags & ClaimFlag.DeadlineIsClosing) != 0, counter);

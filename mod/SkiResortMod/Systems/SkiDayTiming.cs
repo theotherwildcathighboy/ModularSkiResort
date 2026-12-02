@@ -182,8 +182,13 @@ namespace SkiResortMod.Systems
         /// with a 2 % (resident) or 20 % (tourist) chance per update (CitizenHappinessSystem.cs:498-500, 1.6.2 :526-528). This applies
         /// to each citizen once per 256 frames. The shipped LeisureParameters asset sets the decrease to 1. So the counter falls at most 1
         /// per 256 frames, and a counter at or above 250 when the visit ends is a sound "need filled" sign. Still inferred (we never
-        /// see the removal itself), and every log text says "inferred".</summary>
-        public const int NeedFilledCounter = 250;
+        /// see the removal itself), and every log text says "inferred".
+        /// TODO 1.7.0: game 1.7.0f1 packs the counter into Citizen.m_LeisureData (0-15, Citizen.kMaxLeisure). LeisureSystem ends an
+        /// ordinary stay with VisitComplete at counter 15 (1.7.0f1 LeisureSystem.cs:704) or earlier by a venue-value leave roll
+        /// (:707-708, LeisureUtils.GetLeaveChancePerRound); the decrease is now a per-10,000 chance (CitizenHappinessSystem). Mapped
+        /// 250/255 to 15/15 (the closest faithful rescale). Unknown: whether a 1-step decay before our look is now common enough to
+        /// need 14; the 1.6 text above is the 1.6 model.</summary>
+        public const int NeedFilledCounter = 15;
 
         // The claim's flag bits (SkiDaySystem.Jobs.cs ClaimFlag / ClaimFlag2 use these values), repeated here so the tests can reach
         // them. FlagHeldAtHome is kept but never set (it never filled: every queued car claim had left home at our first look).

@@ -66,7 +66,8 @@ $rows = @(
 
     # --- sub-objects (towers, chairs, tower number tiles are all spawned this way) ---
     @('SUB-1', 'Game.Objects\SubObjectSystem.cs',
-      'CreateEntity\(jobIndex, \w+\.m_Archetype\);\s*m_CommandBuffer\.AddComponent\(jobIndex, entity, new Owner\(owner\)\);\s*m_CommandBuffer\.SetComponent\(jobIndex, entity, new PrefabRef\(prefab\)\);\s*m_CommandBuffer\.SetComponent\(jobIndex, entity, \w+\);',
+      # 1.7.0f1 adds an editor-only gizmo archetype branch (Static) between CreateEntity and Owner; the game-mode recipe is unchanged
+      'CreateEntity\(jobIndex, [\w.]+\);\s*(if \(\w+\)\s*\{[^{}]{0,300}\}\s*)?m_CommandBuffer\.AddComponent\(jobIndex, entity, new Owner\(owner\)\);\s*m_CommandBuffer\.SetComponent\(jobIndex, entity, new PrefabRef\(prefab\)\);\s*m_CommandBuffer\.SetComponent\(jobIndex, entity, \w+\);',
       'the sub-object recipe Owner + PrefabRef + Transform (SubObjectSystem.cs:2824-2827): TowerNumberTileSystem copies it for the plates'),
     @('SUB-2', 'Game.Objects\SubObjectSystem.cs',
       'EvenSpacing\) != 0\)\s*\{\s*Curve curve = m_NetCurveData\[\w+\];\s*float \w+ = MathUtils\.Length\(curve\.m_Bezier\.xz\);\s*int \w+ = \(int\)\(\w+ / math\.max\(1f, \w+\.m_Position\.z\) - 0\.5f\);',
@@ -152,13 +153,16 @@ $rows = @(
 
     # --- the net tool seam our lift tool drives (CreationDefinition + NetCourse through the vanilla apply path) ---
     @('TOOL-1', 'Game.Tools\NetToolSystem.cs',
-      'CreationDefinition \w+ = new CreationDefinition\s*\{\s*m_Prefab = m_NetPrefab,\s*m_SubPrefab = m_LanePrefab,\s*m_RandomSeed = \w+\.NextInt\(\)\s*\};\s*\w+\.m_Flags \|= CreationFlags\.SubElevation;\s*NetCourse \w+ = default\(NetCourse\);\s*\w+\.m_Curve = NetUtils\.StraightCurve\(',
+      'CreationDefinition \w+ = new CreationDefinition\s*\{\s*m_Prefab = m_NetPrefab,\s*m_SubPrefab = m_LanePrefab,\s*m_RandomSeed = \w+\.NextInt\(\)\s*\};\s*\w+\.m_Flags \|= CreationFlags\.SubElevation;\s*NetCourse \w+ = default\(NetCourse\);\s*(if \(TryGetSnapSourceCurve[\s\S]{0,300}?else\s*\{\s*)?\w+\.m_Curve = NetUtils\.StraightCurve\(',
+      # 1.7.0f1: a snap-source curve may replace the straight span, and ConformCurveToTerrain bends only on-ground nets with a
+      # zero elevation range and no lane prefab (NetToolSystem.cs:3960-3971): our lift lines are neither
       'the shape of one planned span: CreationDefinition(prefab, subprefab, seed, SubElevation) + NetCourse with a straight curve (NetToolSystem.cs:3603-3660)'),
     @('TOOL-2', 'Game.Tools\NetToolSystem.cs',
       '\w+\.m_StartPosition\.m_Flags \|= CoursePosFlags\.IsFirst;\s*\w+\.m_EndPosition\.m_Flags \|= CoursePosFlags\.IsLast;',
       'course end flags IsFirst / IsLast (same block): the tool sets them per span'),
     @('TOOL-3', 'Game.Tools\CourseSplitSystem.cs',
-      'float \w+ = netGeometryData\.m_EdgeLengthRange\.max;\s*if \(\(creationDefinition\.m_Flags & CreationFlags\.SubElevation\) != 0\)[\s\S]{0,500}?int \w+ = \(int\)math\.ceil\(\(\w+ - 0\.16f\) / \w+\);\s*if \(\w+ > 1\)',
+      'float \w+ = netGeometryData\.m_EdgeLengthRange\.max;\s*if \(\(creationDefinition\.m_Flags & CreationFlags\.SubElevation\) != 0\)[\s\S]{0,500}?int \w+ = \(int\)math\.ceil\(\(\w+ - 0\.16f\) / \w+\);\s*(if \(\(netData\.m_RequiredLayers & Layer\.NetFence\)[^{}]{0,120}\{[^{}]{0,120}\}\s*)?if \(\w+ > 1\)',
+      # 1.7.0f1: a closed fence course splits into at least 2 (CourseSplitSystem.cs:3535-3538); lift lines are not fences
       'the engine splits a course longer than the edge cap into ceil((L - 0.16) / cap) equal parts (CourseSplitSystem.cs:3485-3493): the R-6 MISMATCH is this split'),
     @('TOOL-4', 'Game.Tools\NetToolSystem.cs',
       'm_ToolRaycastSystem\.rayOffset = new float3\(0f, 0f - \w+\.m_DefaultSurfaceHeight\.max - elevation, 0f\);',

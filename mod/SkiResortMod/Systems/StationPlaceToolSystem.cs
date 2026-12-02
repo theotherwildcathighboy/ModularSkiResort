@@ -436,13 +436,15 @@ namespace SkiResortMod.Systems
             // A plain new building, as ObjectToolSystem.UpdateDefinitions passes it (ObjectToolSystem.cs:4353): no owner (upgrade), no
             // original (move), no lane editor (editor only), the city theme, no attachment (placeholder buildings only, :4331-4350), game
             // mode, not removing or stamping, the brush values unused (no brush prefab), distance 0 = one object (else CreateCurve, :610),
-            // a fresh seed, Snap.None (the job reads m_Snap only for brushes and editor auto-parenting, :874, :1076, :1168), Sapling (the
-            // tool's age for anything that cannot age, ObjectToolSystem.cs:2381-2383), no decoration, no placement overrides (editor only).
+            // a fresh seed, Snap.None (the job reads m_Snap only for brushes and editor auto-parenting, :874, :1076, :1168), no age
+            // (1.7.0f1: vanilla passes AgeMask.None for anything but a tree, ObjectToolSystem.cs:4621 with allowAge :2548; with None the
+            // job writes no age in game mode, ObjectToolBaseSystem.cs:1209-1216; randomizeAge / age are vanilla's defaults, unused then),
+            // no decoration, no placement overrides (editor only).
             JobHandle create = CreateDefinitions(m_Prefab, Entity.Null, Entity.Null, Entity.Null, Entity.Null, Entity.Null,
                 m_CityConfig.defaultTheme, m_ControlPoints, default(NativeReference<AttachmentData>), editorMode: false,
                 m_CityConfig.leftHandTraffic, removing: false, stamping: false, brushSize, math.radians(brushAngle), brushStrength,
-                distance: 0f, UnityEngine.Time.deltaTime, RandomSeed.Next(), Snap.None, Game.Tools.AgeMask.Sapling, decorationMode: false,
-                default(PlacementOverrides), inputDeps);
+                distance: 0f, UnityEngine.Time.deltaTime, RandomSeed.Next(), Snap.None, Game.Tools.AgeMask.None, randomizeAge: true,
+                age: 0.5f, decorationMode: false, default(PlacementOverrides), inputDeps);
             m_EmitJob = create;
             m_Phase = PlacePhase.Emitted;
             m_EmitFrame = m_Frame;

@@ -1035,11 +1035,20 @@ namespace SkiResortMod.Systems
                     Mod.Log.Warn("SkiDays: leisure route cap unknown at load (no TripPriorityParametersData); the U9 reading is unchecked this load");
                     return;
                 }
-                // A resident decides to go out only while its leisure counter is below 128 (the chance is 128 − counter,
-                // CitizenBehaviorSystem.cs:459-460, 1.6.2 :460-461). So 128 is the cheapest end for a fresh decision.
-                const byte decidedCounter = 128;
+                // Game 1.7.0f1: a resident seeks leisure only while its counter (0-15) is at most LeisureConfigData.
+                // m_LeisureCounterSeekThreshold and its wellbeing is under the threshold (CitizenBehaviorSystem.cs:512-516; prefab default
+                // 13, LeisureConfigPrefab.cs:141). So that threshold is the cheapest end for a fresh decision (1.6: counter 128 of 255).
+                // TODO 1.7.0: log line only. Unknown: whether ski-day claims should also honor the new wellbeing / quality gate.
+                int decidedCounter = Citizen.kLeisureCounterNeutral;
+                using (EntityQuery cfgQuery = EntityManager.CreateEntityQuery(ComponentType.ReadOnly<Game.Prefabs.LeisureConfigData>()))
+                {
+                    if (cfgQuery.TryGetSingleton(out Game.Prefabs.LeisureConfigData cfg))
+                        decidedCounter = math.clamp(cfg.m_LeisureCounterSeekThreshold, 0, Citizen.kMaxLeisure);
+                }
                 Game.Prefabs.TripPriorityParametersData d = m_TripPriorityQuery.GetSingleton<Game.Prefabs.TripPriorityParametersData>();
-                byte p128 = d.GetPriority(Game.Citizens.Purpose.Leisure, new Citizen { m_LeisureCounter = decidedCounter });
+                var decided = new Citizen();
+                decided.SetLeisureCounter(decidedCounter);
+                byte p128 = d.GetPriority(Game.Citizens.Purpose.Leisure, decided);
                 byte p0 = d.GetPriority(Game.Citizens.Purpose.Leisure, new Citizen());   // counter 0: the top of the range
                 float capMin = d.GetMaxCost(d.m_LeisurePriorityMin), capMax = d.GetMaxCost(p0), cap128 = d.GetMaxCost(p128);
                 float work = d.GetMaxCost(d.GetPriority(Game.Citizens.Purpose.GoingToWork, default));

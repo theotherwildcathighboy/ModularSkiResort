@@ -411,21 +411,21 @@ namespace ResortBatch
                   (byte)EndCause.NewOuting == 3 && (byte)EndCause.Removed == 4 && (byte)EndCause.WalkedOut == 5 &&
                   (byte)EndCause.PastGrace == 6 && (byte)EndCause.Deleted == 7 && (byte)EndCause.RemovedOnArrival == 8 &&
                   SkiDayTiming.EndCauseCount == 9, w, "EndCause literals 0..8");
-            check(SkiDayTiming.NeedFilledCounter == 250, w, "NeedFilledCounter 250");
+            check(SkiDayTiming.NeedFilledCounter == 15, w, "NeedFilledCounter 15 (1.7.0 counter 0-15)");
             const uint now = 1000000u, dl = 1000100u;
             // (gone, hasLeisure, leisureAtLodge, atLodge, deadline, closing, counter)
             Ec(check, w, true, true, true, true, dl, true, 0, EndCause.Deleted);
             Ec(check, w, false, true, true, true, dl, true, 0, EndCause.PastGrace);
-            Ec(check, w, false, true, true, true, 999999u, false, 255, EndCause.PastGrace);   // there wins over the deadline
+            Ec(check, w, false, true, true, true, 999999u, false, 15, EndCause.PastGrace);   // there wins over the deadline
             Ec(check, w, false, false, false, true, 999999u, true, 0, EndCause.DeadlineClosing);
             Ec(check, w, false, false, false, true, 999999u, false, 0, EndCause.DeadlineOwn);
             Ec(check, w, false, false, false, false, 1000000u, true, 0, EndCause.DeadlineClosing);   // now ≥ deadline (equal)
             Ec(check, w, false, true, false, true, dl, false, 0, EndCause.NewOuting);
-            Ec(check, w, false, false, false, true, dl, false, 253, EndCause.NeedFilled);
-            Ec(check, w, false, false, false, true, dl, false, 250, EndCause.NeedFilled);
-            Ec(check, w, false, false, false, true, dl, false, 249, EndCause.Removed);
+            Ec(check, w, false, false, false, true, dl, false, 15, EndCause.NeedFilled);
+            Ec(check, w, false, false, false, true, dl, false, 15, EndCause.NeedFilled);
+            Ec(check, w, false, false, false, true, dl, false, 14, EndCause.Removed);
             Ec(check, w, false, true, true, false, dl, false, 0, EndCause.WalkedOut);
-            Ec(check, w, false, false, false, true, 999999u, false, 253, EndCause.DeadlineOwn);   // the deadline beats NeedFilled
+            Ec(check, w, false, false, false, true, 999999u, false, 15, EndCause.DeadlineOwn);   // the deadline beats NeedFilled
             check(SkiDayTiming.EndCauseOf(false, false, false, true, now, dl, false, 0) == EndCause.Removed, w, "no Leisure, counter 0 → Removed");
         }
 
@@ -861,26 +861,26 @@ namespace ResortBatch
             const string w = "skiday-timing ST32";
             const bool T = true, F = false;
             // (moving, money, ill, work, bed | hasP, p | hasT, t | buyer, need, venue | counter | at) → expected
-            Rw(check, w, T, T, T, T, T, T, 1, T, 1, T, T, T, 255, F, RemoveWhy.MoneyCheck);
-            Rw(check, w, T, F, T, T, T, T, 1, F, 0, T, T, T, 255, T, RemoveWhy.MovingAway);
+            Rw(check, w, T, T, T, T, T, T, 1, T, 1, T, T, T, 15, F, RemoveWhy.MoneyCheck);
+            Rw(check, w, T, F, T, T, T, T, 1, F, 0, T, T, T, 15, T, RemoveWhy.MovingAway);
             Rw(check, w, F, T, F, F, F, F, 0, F, 0, F, F, F, 0, T, RemoveWhy.Unknown);       // the money flag alone means nothing
             Rw(check, w, F, F, F, F, F, T, 8, F, 0, F, F, F, 0, F, RemoveWhy.MovingAway);    // purpose, household gone
             Rw(check, w, F, F, F, F, F, F, 0, T, 8, F, F, F, 0, T, RemoveWhy.MovingAway);    // trip
-            Rw(check, w, F, F, T, T, T, F, 0, F, 0, T, T, T, 255, T, RemoveWhy.Ill);
-            Rw(check, w, F, F, F, T, T, F, 0, F, 0, T, T, T, 255, T, RemoveWhy.WorkTime);
+            Rw(check, w, F, F, T, T, T, F, 0, F, 0, T, T, T, 15, T, RemoveWhy.Ill);
+            Rw(check, w, F, F, F, T, T, F, 0, F, 0, T, T, T, 15, T, RemoveWhy.WorkTime);
             Rw(check, w, F, F, F, F, F, T, 4, F, 0, F, F, F, 0, F, RemoveWhy.WorkTime);
             Rw(check, w, F, F, F, F, F, T, 5, F, 0, F, F, F, 0, T, RemoveWhy.WorkTime);
             Rw(check, w, F, F, F, F, F, T, 9, F, 0, F, F, F, 0, T, RemoveWhy.WorkTime);
             Rw(check, w, F, F, F, F, F, F, 0, T, 10, F, F, F, 0, T, RemoveWhy.WorkTime);
-            Rw(check, w, F, F, F, F, T, F, 0, F, 0, T, T, T, 255, T, RemoveWhy.Bedtime);
+            Rw(check, w, F, F, F, F, T, F, 0, F, 0, T, T, T, 15, T, RemoveWhy.Bedtime);
             Rw(check, w, F, F, F, F, F, F, 0, F, 0, T, F, F, 0, T, RemoveWhy.Shopping);      // ResourceBuyer
-            Rw(check, w, F, F, F, F, F, F, 0, F, 0, F, T, F, 255, T, RemoveWhy.Shopping);    // need taken beats need met
+            Rw(check, w, F, F, F, F, F, F, 0, F, 0, F, T, F, 15, T, RemoveWhy.Shopping);    // need taken beats need met
             Rw(check, w, F, F, F, F, F, T, 1, F, 0, F, F, F, 0, F, RemoveWhy.Shopping);      // purpose
             Rw(check, w, F, F, F, F, F, F, 0, T, 1, F, F, F, 0, T, RemoveWhy.Shopping);      // trip
-            Rw(check, w, F, F, F, F, F, F, 0, F, 0, F, F, T, 255, T, RemoveWhy.VenueOff);
-            Rw(check, w, F, F, F, F, F, F, 0, F, 0, F, F, F, 250, T, RemoveWhy.NeedMet);
-            Rw(check, w, F, F, F, F, F, F, 0, F, 0, F, F, F, 253, F, RemoveWhy.NeedMet);     // beats no purpose
-            Rw(check, w, F, F, F, F, F, F, 0, F, 0, F, F, F, 249, T, RemoveWhy.Unknown);
+            Rw(check, w, F, F, F, F, F, F, 0, F, 0, F, F, T, 15, T, RemoveWhy.VenueOff);
+            Rw(check, w, F, F, F, F, F, F, 0, F, 0, F, F, F, 15, T, RemoveWhy.NeedMet);
+            Rw(check, w, F, F, F, F, F, F, 0, F, 0, F, F, F, 15, F, RemoveWhy.NeedMet);     // beats no purpose
+            Rw(check, w, F, F, F, F, F, F, 0, F, 0, F, F, F, 14, T, RemoveWhy.Unknown);
             Rw(check, w, F, F, F, F, F, F, 0, F, 0, F, F, F, 0, F, RemoveWhy.NoPurpose);
             Rw(check, w, F, F, F, F, F, T, 3, F, 0, F, F, F, 0, F, RemoveWhy.Unknown);       // going home, cause unseen
             Rw(check, w, F, F, F, F, F, T, 6, F, 0, F, F, F, 0, F, RemoveWhy.Unknown);       // Sleeping is not a lodge trace
@@ -888,7 +888,7 @@ namespace ResortBatch
             Rw(check, w, F, F, F, F, F, T, 2, F, 0, F, F, F, 0, F, RemoveWhy.Unknown);       // Leisure purpose, no Leisure
 
             // Sweep a: moving away beats every other trace. The traces are ill, work, bed, buyer, need, venue, at (2^7), purpose none /
-            // Shopping / GoingToWork, and counter 0 / 255 (768 cases). Money false → MovingAway, money true → MoneyCheck.
+            // Shopping / GoingToWork, and counter 0 / 15 (768 cases). Money false → MovingAway, money true → MoneyCheck.
             byte[] purposes = { 0, 1, 4 };
             for (int m = 0; m < 2; m++)
             {
@@ -902,7 +902,7 @@ namespace ResortBatch
                     {
                         for (int ci = 0; ci < 2; ci++)
                         {
-                            int counter = ci == 0 ? 0 : 255;
+                            int counter = ci == 0 ? 0 : 15;
                             RemoveWhy got = SkiDayTiming.RemoveWhyOf(true, money, (mask & 1) != 0, (mask & 2) != 0, (mask & 4) != 0,
                                                                      pi > 0, purposes[pi], false, 0, (mask & 8) != 0, (mask & 16) != 0,
                                                                      (mask & 32) != 0, counter, (mask & 64) != 0);
@@ -918,20 +918,20 @@ namespace ResortBatch
                 check(bad == 0 && cases == 768, w, $"sweep a (money {money}): moving away first → {expected}: {bad} of {cases} bad (first: {first})");
             }
 
-            // Sweep b: no trace, in the lodge: counter 0-249 → Unknown, 250-255 → NeedMet (256 cases).
+            // Sweep b: no trace, in the lodge: counter 0-14 → Unknown, 15 → NeedMet (16 cases; 1.7.0 counter 0-15).
             int badB = 0;
             string firstB = null;
-            for (int counter = 0; counter < 256; counter++)
+            for (int counter = 0; counter < 16; counter++)
             {
                 RemoveWhy got = SkiDayTiming.RemoveWhyOf(false, false, false, false, false, false, 0, false, 0, false, false, false, counter, true);
-                RemoveWhy expected = counter >= 250 ? RemoveWhy.NeedMet : RemoveWhy.Unknown;
+                RemoveWhy expected = counter >= 15 ? RemoveWhy.NeedMet : RemoveWhy.Unknown;
                 if (got != expected)
                 {
                     badB++;
                     firstB = firstB ?? $"counter {counter} → {got}";
                 }
             }
-            check(badB == 0, w, $"sweep b: counter 0-249 → Unknown, 250-255 → NeedMet: {badB} of 256 bad (first: {firstB})");
+            check(badB == 0, w, $"sweep b: counter 0-14 → Unknown, 15 → NeedMet: {badB} of 16 bad (first: {firstB})");
         }
 
         private static void Rw(Func<bool, string, string, bool> check, string w, bool moving, bool money, bool ill, bool work, bool bed,
