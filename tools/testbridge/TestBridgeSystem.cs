@@ -101,7 +101,7 @@ namespace SkiTestBridge
                 case "camera": SetCamera(args); return CameraState();
                 case "photo": return PhotoCommand(args);
                 case "sim": return SetSimulation(args);
-                case "time": m_Time.DebugAdvanceTime((int)args["minutes"]); return TimeState();
+                case "time": return AdvanceTime(args);
                 case "money": return AddMoney(args);
                 case "climate": return SetClimate(args);
                 case "seq": return StartSequence(args);
@@ -313,11 +313,47 @@ namespace SkiTestBridge
             };
         }
 
+        // A speed op replaces whatever is pending. While the game holds the pause itself (a dialog's pause barrier, or the app is
+        // constrained), TimeUISystem forces speed 0 and restores a remembered speed when the hold ends (TimeUISystem.cs:119-150,
+        // 1.7.0f1). A plain write of selectedSpeed was captured there: "8" then "0" during a hold came out as 8 afterward. So the
+        // op writes what the hold restores, the way the speed buttons do (SetSimulationSpeed / SetSimulationPaused, :234-253).
         private JObject SetSimulation(JObject args)
         {
+            bool held = false;
             if (args["speed"] != null)
-                m_Simulation.selectedSpeed = (float)args["speed"];
-            return new JObject { ["speed"] = m_Simulation.selectedSpeed, ["frameIndex"] = m_Simulation.frameIndex };
+            {
+                float speed = (float)args["speed"];
+                var ui = World.GetExistingSystemManaged<Game.UI.InGame.TimeUISystem>();
+                if (ui != null)
+                {
+                    held = !(bool)TimeUiField("m_HasFocus").GetValue(ui)
+                        || (bool)typeof(Game.UI.InGame.TimeUISystem).GetProperty("pausedBarrierActive", kFields).GetValue(ui);
+                    // Resume after the hold only for a running speed. Not held: nothing is pending.
+                    TimeUiField("m_UnpausedBeforeForcedPause").SetValue(ui, held && speed > 0f);
+                    if (speed > 0f)
+                        TimeUiField("m_SpeedBeforePause").SetValue(ui, speed);
+                }
+                m_Simulation.selectedSpeed = held ? 0f : speed;
+            }
+            var result = new JObject { ["speed"] = m_Simulation.selectedSpeed, ["frameIndex"] = m_Simulation.frameIndex };
+            if (held)
+                result["held"] = true; // the speed applies when the dialog closes or the window is back
+            return result;
+        }
+
+        private static System.Reflection.FieldInfo TimeUiField(string name)
+        {
+            return typeof(Game.UI.InGame.TimeUISystem).GetField(name, kFields)
+                ?? throw new InvalidOperationException($"TimeUISystem has no field {name} (game update?)");
+        }
+
+        // DebugAdvanceTime writes TimeData at once, but dateTime / normalizedTime / normalizedDate come from TimeSystem's cache, which
+        // updates only while the sim runs (SystemOrder.cs:369). Paused, a jump read as not applied, and a second one stacked on it.
+        private JObject AdvanceTime(JObject args)
+        {
+            m_Time.DebugAdvanceTime((int)args["minutes"]);
+            m_Time.Update();
+            return TimeState();
         }
 
         private JObject TimeState()

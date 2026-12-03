@@ -429,20 +429,41 @@ def sg7():
         return sheet.get("owner") == os.path.basename(d)
     owners = [p for p in paths if tiled_owner(p)]
     paths = [p for p in paths if p not in owners]
-    # 2026-10-13: cs2_asset.write_settings gained `surface=` (the fence fleet: a "Surface" block written last). A file
-    # carrying one is proven with that keyword (its own Surface dict), every other one with the defaults
-    surf = {p: json.load(open(p, encoding="utf-8")).get("Surface") for p in paths}
-    plain = [p for p in paths if surf[p] is None]
+    # 2026-10-13: cs2_asset.write_settings gained `surface=` (the fence fleet: a "Surface" block written last), and
+    # 2026-11-02 `procedural_animation=` ("useProceduralAnimation": true, the skinned FBX assets; T291). A file carrying
+    # either is proven with that keyword (its own value), every other one with the defaults
+    def extra(p):
+        data = json.load(open(p, encoding="utf-8"))
+        kw = {}
+        if data.get("Surface") is not None:
+            kw["surface"] = data["Surface"]
+        if data.get("useProceduralAnimation") is True:
+            kw["procedural_animation"] = True
+        return kw
+    kws = {p: extra(p) for p in paths}
+    # the groomer's levels also share the emissive map: groomer.py adds those two keys after write_settings, so its file is
+    # proven with that writer
+    groomer_files = [p for p in paths if os.path.basename(os.path.dirname(p)) == "SkiGroomerA"]
+    plain = [p for p in paths if not kws[p] and p not in groomer_files]
     same, diff, skip = SS.sg7_settings_proof(plain)
-    for p in (p for p in paths if surf[p] is not None):
-        def ws(out_dir, name, supplied_lods=(), dedicated_texture_lods=(), _s=surf[p]):
-            return cs2_asset.write_settings(out_dir, name, supplied_lods, dedicated_texture_lods, surface=_s)
+    for p in groomer_files:
+        def ws_groomer(out_dir, name, supplied_lods=(), dedicated_texture_lods=()):
+            import groomer
+            path = cs2_asset.write_settings(out_dir, name, supplied_lods, dedicated_texture_lods)
+            groomer.share_emissive(out_dir)
+            return path
+        s2, d2s, k2 = SS.sg7_settings_proof([p], write_settings=ws_groomer)
+        same, diff, skip = same + s2, diff + d2s, skip + k2
+    for p in (p for p in paths if kws[p]):
+        def ws(out_dir, name, supplied_lods=(), dedicated_texture_lods=(), _kw=kws[p]):
+            return cs2_asset.write_settings(out_dir, name, supplied_lods, dedicated_texture_lods, **_kw)
         s2, d2s, k2 = SS.sg7_settings_proof([p], write_settings=ws)
         same, diff, skip = same + s2, diff + d2s, skip + k2
-    n_surf = len(paths) - len(plain)
+    n_surf = sum("surface" in k for k in kws.values())
+    n_proc = sum("procedural_animation" in k for k in kws.values())
     ok(not diff and len(same) >= 100, f"SG7 write_settings default: {len(same)} shipped settings.json "
-                                      f"byte-identical ({n_surf} with a Surface block, proven with it), "
-                                      f"{len(skip)} sharers + {len(owners)} tiled owners skipped ({diff[:2]})")
+                                      f"byte-identical ({n_surf} with a Surface block and {n_proc} with procedural animation, "
+                                      f"proven with them), {len(skip)} sharers + {len(owners)} tiled owners skipped ({diff[:2]})")
     orig = cs2_asset.write_settings
 
     def patched(out_dir, name, supplied_lods=(), dedicated_texture_lods=()):

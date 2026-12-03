@@ -23,11 +23,17 @@
     3. Op loadcheck report: (a) log scan since the load, (b) entity census, (c) billing before and after one in-game month at
        sim speed 8. Polled until done.
     4. With -Resave, part (d): census, save under a new bridge* name, load it again, census again, compare.
-    5. Writes the JSON report to docs/research/field/<date>/loadcheck/ and prints PASS / FAIL per part.
+    5. Writes the JSON report to the MAIN checkout's docs/research/field/<date>/loadcheck/ (also when run from a worktree; -OutDir
+       overrides) and prints PASS / FAIL per part. Vehicle counts (groomers, coaches) are info, never a diff.
        The census baseline lives beside the save: release/saves-by-release/<stem>.census.json. The first run writes it;
        later runs diff their census against it (part b). -WriteBaseline replaces it.
+       Part (b) reports the custody census (riders by vehicle kind, engaged and orphaned EngagedInActivity, carts, "vanished"
+       log lines) and FAILs on an orphaned citizen or a rider without Relative / RidePassengerAnimation. Part (d) does the same
+       after the reload.
        Part (b) also FAILs on a persisted type with 0 entities, except a type newer than the save: one its release's CHANGELOG
        "Layout versions" line lacks (Get-NewerPersistedTypes; the save name starts with that release's x.y.z). Those are info.
+       A type with 0 entities in the baseline census too is also info (the city never had one).
+       Part (d) takes both censuses paused (sim speed 0), so citizens and passes do not change between them.
 
   Autosave is switched off before the load and again after it (a load builds a new world with autosave ON). With -NoLoad it is put back to the state
   it was found in; after a load it stays OFF in the loaded city. The sim speed returns to what it was.
@@ -88,6 +94,14 @@ $CallJs = Join-Path $Bridge 'bridge-call.mjs'
 $Helpers = Join-Path $Bridge 'helpers.js'
 $WaitReady = Join-Path $Bridge 'wait-ready.ps1'
 $SavesByRelease = Join-Path $Repo 'release\saves-by-release'
+# docs/ and the .cok saves are git-ignored and live only in the main checkout (git's common dir is <main>\.git). Run from a worktree,
+# the reports go there too (a removed worktree takes its docs with it) and the baselines are read from there.
+$MainCheckout = $Repo
+try {
+    $common = (& git -C $Repo rev-parse --path-format=absolute --git-common-dir) -join ''
+    if ($common) { $MainCheckout = [IO.Path]::GetFullPath((Split-Path -Parent $common)) }
+} catch { }
+if (-not (Get-ChildItem $SavesByRelease -Filter *.cok -ErrorAction SilentlyContinue)) { $SavesByRelease = Join-Path $MainCheckout 'release\saves-by-release' }
 $UserData = Join-Path $env:USERPROFILE 'AppData\LocalLow\Colossal Order\Cities Skylines II'
 $Started = Get-Date
 
@@ -181,7 +195,8 @@ function Install-SaveCopy([string]$source, [string]$gameName) {
 }
 
 function Wait-Ready([datetime]$since) {
-    $out = & powershell -NoProfile -ExecutionPolicy Bypass -File $WaitReady -Since $since.ToString('yyyy-MM-ddTHH:mm:ss.fff') -TimeoutSec 900
+    # -Load: answers a dialog that shows after __dload returned, and does not take the READY that follows a save for a load.
+    $out = & powershell -NoProfile -ExecutionPolicy Bypass -File $WaitReady -Load -Since $since.ToString('yyyy-MM-ddTHH:mm:ss.fff') -TimeoutSec 900
     $code = $LASTEXITCODE
     $out | ForEach-Object { Write-Output "  $_" }
     if ($code -ne 0) { Stop-Check 3 "the game did not report READY after the load (wait-ready exit $code)" }
@@ -249,10 +264,36 @@ function Get-Counts($census) {
     return $counts
 }
 
+# Vehicles that come and go with the hour (groomers drive at night, coaches on their route): a census at another time of day differs
+# without any fault (2026-12-03: SkiGroomerA expected 0, got 4). Never gated; Get-VehicleNote reports them.
+$VehicleKeys = 'objects.SkiGroomerA', 'objects.SkiCoachBus'
+
+function Get-VehicleNote($expected, $actual) {
+    $notes = @(foreach ($k in $VehicleKeys) {
+            $e = if ($expected.Contains($k)) { $expected[$k] } else { 0 }
+            $a = if ($actual.Contains($k)) { $actual[$k] } else { 0 }
+            if ("$e" -ne "$a") { "$k $e -> $a" }
+        })
+    if ($notes.Count) { return "info: vehicles differ (not gated, they come and go with the hour): $($notes -join '; ')" }
+}
+
+# The custody census (1.1 skiers): who rides what, and the two states that must never exist. Returns @{ ok; note }, or $null when the
+# deployed bridge predates census.custody. Riders are not diffed (they come and go with the hour).
+function Get-Custody($census, $vanishedLines) {
+    $c = $census.custody
+    if ($null -eq $c) { return $null }
+    $join = { param($o) (@($o.PSObject.Properties | ForEach-Object { "$($_.Name) $($_.Value)" }) -join ', ') }
+    $kinds = & $join $c.ridersByKind
+    $carts = & $join $c.carts
+    $note = "custody: $($c.riders) rider(s)$(if ($kinds) { " ($kinds)" }), engaged $($c.engaged), orphaned $($c.orphanedEngaged), incomplete seats $($c.incompleteSeats), marked vehicles $(if ($null -eq $c.markedVehicles) { 'n/a' } else { $c.markedVehicles }), our carts $(if ($carts) { $carts } else { 'none' }), other carts $($c.otherCarts), vanished lines $([int]$vanishedLines)"
+    return @{ ok = ([int]$c.orphanedEngaged -eq 0 -and [int]$c.incompleteSeats -eq 0); riders = [int]$c.riders; note = $note }
+}
+
 function Compare-Counts($expected, $actual) {
     $diffs = @()
     $keys = @($expected.Keys) + @($actual.Keys) | Sort-Object -Unique
     foreach ($k in $keys) {
+        if ($VehicleKeys -contains $k) { continue }
         # A persisted type the baseline does not list is new since that release (SaveLayouts appends rows, e.g. SkiTrackPack in
         # 1.0.1): an old save has none of it, and the new build adds it. Not a difference.
         if (-not $expected.Contains($k) -and $k -like 'persisted.*') { continue }
@@ -342,7 +383,7 @@ if (-not $Save -and -not $NoLoad) {
 $Stem = if ($Save) { [IO.Path]::GetFileNameWithoutExtension($Save) } else { 'loaded-city' }
 if ($Save -and -not (Test-Path $Save)) { Stop-Check 2 "save not found: $Save" }
 $BaselinePath = if ($Save) { Join-Path (Split-Path -Parent $Save) "$Stem.census.json" } else { $null }
-if (-not $OutDir) { $OutDir = Join-Path $Repo ("docs\research\field\{0:yyyy-MM-dd}\loadcheck" -f $Started) }
+if (-not $OutDir) { $OutDir = Join-Path $MainCheckout ("docs\research\field\{0:yyyy-MM-dd}\loadcheck" -f $Started) }
 New-Item -ItemType Directory -Force $OutDir | Out-Null
 
 Write-Output "loadcheck: $Stem ($(if ($NoLoad) { 'the loaded city' } else { $Save }))"
@@ -434,16 +475,26 @@ try {
     $zeroNewer = @($report.census.zeroTypes | Where-Object { $newerInfo.newer -contains $_ })
     $zeroOld = @($report.census.zeroTypes | Where-Object { $newerInfo.newer -notcontains $_ })
     $result.newerTypes = [ordered]@{ saveVersion = $newerInfo.version; release = $newerInfo.release; types = $newerInfo.newer; zero = $zeroNewer; note = $newerInfo.note }
+    $base = $null
+    if ($BaselinePath -and (Test-Path $BaselinePath) -and -not $WriteBaseline) {
+        $base = Get-Content $BaselinePath -Raw -Encoding UTF8 | ConvertFrom-Json
+        $baseCounts = ConvertTo-OrderedCounts $base.counts
+    }
+    # A type the baseline of this very save also counts 0 is a city without it (Corwen has no tree members), not a lost block.
+    $zeroBase = @(if ($base) { $zeroOld | Where-Object { $baseCounts.Contains("persisted.$_") -and [int]$baseCounts["persisted.$_"] -eq 0 } })
+    $zeroOld = @($zeroOld | Where-Object { $zeroBase -notcontains $_ })
     $bPass = $zeroOld.Count -eq 0 -and $report.census.unresolvedTypes.Count -eq 0
     if ($zeroOld.Count) { $bDetail += "persisted types with 0 entities: $($zeroOld -join ', ')" }
+    if ($zeroBase.Count) { $bDetail += "info: 0 entities, as in the baseline: $($zeroBase -join ', ')" }
     if ($zeroNewer.Count) { $bDetail += "info: 0 entities of type(s) newer than the save's $($newerInfo.release) layouts (expected): $($zeroNewer -join ', ')" }
     if ($newerInfo.note) { $bDetail += "info: $($newerInfo.note)" }
     if ($report.census.unresolvedTypes.Count) { $bDetail += "persisted types not found: $($report.census.unresolvedTypes -join ', ')" }
-    if ($BaselinePath -and (Test-Path $BaselinePath) -and -not $WriteBaseline) {
-        $base = Get-Content $BaselinePath -Raw -Encoding UTF8 | ConvertFrom-Json
-        $diffs = Compare-Counts (ConvertTo-OrderedCounts $base.counts) $counts
+    if ($base) {
+        $diffs = Compare-Counts $baseCounts $counts
         if ($diffs.Count) { $bPass = $false; $bDetail += "differs from the baseline of $($base.created) ($($base.modBuild)): $($diffs -join '; ')" }
         else { $bDetail += "matches the baseline of $($base.created) ($($base.modBuild)), $($counts.Count) counts" }
+        $vehicles = Get-VehicleNote $baseCounts $counts
+        if ($vehicles) { $bDetail += $vehicles }
         $result.baselineDiff = $diffs
     } elseif ($BaselinePath) {
         $baseline = [ordered]@{
@@ -458,6 +509,11 @@ try {
     $motion = $report.census.motion
     if ($motion -and $report.census.summary.chairsAndCabins -gt 0 -and $motion.chairsMoving -eq 0) {
         $bDetail += "info: no chair moved over $($motion.frames) frames at $($motion.time) (night, closed hours or no power?)"
+    }
+    $custody = Get-Custody $report.census $report.logs.vanishedLines
+    if ($custody) {
+        if (-not $custody.ok) { $bPass = $false }
+        $bDetail += $custody.note
     }
     $verdict.b = [ordered]@{ pass = $bPass; detail = ($bDetail -join ' | ') }
 
@@ -474,6 +530,8 @@ try {
 
     # (d)
     if ($Resave) {
+        # Both censuses are taken paused: sim frames between them change counts by themselves (households move away).
+        Invoke-Bridge @{ op = 'sim'; speed = 0 } | Out-Null
         $before = (Invoke-Bridge @{ op = 'loadcheck'; action = 'census' }).census
         $saveName = if ($ResaveName) { $ResaveName } else { 'bridgelc' + (Get-Date).ToString('MMddHHmmss') }
         Show-Game
@@ -481,15 +539,26 @@ try {
         Write-Output "  __dsave: $s"
         if ("$s" -notmatch '^saved ') { throw "the save failed: $s" }
         Load-City $saveName "$Stem resaved as $saveName"
+        # Before the report: it runs the sim (64 frames and more) ahead of its own census.
+        Invoke-Bridge @{ op = 'sim'; speed = 0 } | Out-Null
+        $after = (Invoke-Bridge @{ op = 'loadcheck'; action = 'census' }).census
         Start-Report @{ op = 'loadcheck'; action = 'report'; month = $false }
         $done2 = Wait-Report 600
         if ($done2.state -eq 'failed') { throw "resave report failed: $($done2.error)" }
         $result.resave = $done2.report
-        $diffs = Compare-Counts (Get-Counts $before) (Get-Counts $done2.report.census)
+        $countsBefore = Get-Counts $before
+        $countsAfter = Get-Counts $after
+        $result.resaveCensus = [ordered]@{ before = $before; after = $after }
+        $diffs = Compare-Counts $countsBefore $countsAfter
         $dPass = [bool]$done2.report.parts.a.pass -and $diffs.Count -eq 0
+        $vehicles = Get-VehicleNote $countsBefore $countsAfter
+        $custodyBefore = Get-Custody $before 0
+        $custodyAfter = Get-Custody $done2.report.census $done2.report.logs.vanishedLines
+        if ($custodyAfter -and -not $custodyAfter.ok) { $dPass = $false }
+        $custodyNote = if ($custodyAfter) { " | riders $($custodyBefore.riders) -> $($custodyAfter.riders) | $($custodyAfter.note)" } else { '' }
         $verdict.d = [ordered]@{
             pass = $dPass
-            detail = "saved as $saveName; log hits $($done2.report.parts.a.gatedHits); census $(if ($diffs.Count) { 'differs: ' + ($diffs -join '; ') } else { 'unchanged' })"
+            detail = "saved as $saveName; log hits $($done2.report.parts.a.gatedHits); census $(if ($diffs.Count) { 'differs: ' + ($diffs -join '; ') } else { 'unchanged' })$(if ($vehicles) { " | $vehicles" })$custodyNote"
         }
     } else {
         $verdict.d = [ordered]@{ pass = $null; detail = 'skipped (no -Resave)' }

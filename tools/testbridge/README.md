@@ -92,8 +92,8 @@ Every reply is a JSON string with `ok`, and `error` when `ok` is false.
 | `pm` | `on`, `cam`: `{x, y, z, at: [x, y, z]}` or `yaw`, `pitch`; `set`: `{id: number or null}`; `list`, `group`, `reset` | Photo Mode through the panel's own properties. `list` gives ids and ranges (`focalLength`, `lensShift`, `iso`, `Roll`, `Time of Day`, ...). A null disables an override. Leave Photo Mode with `on:false` before you use the `camera` op |
 | `project` | `wx`, `wz`, optional `wy` | client pixel. `safe` is false when off screen or in the edge-scroll band |
 | `camera` | optional `wx` + `wz`, `zoom`, `yaw`, `tilt` | camera state. It is applied on the next frames, so follow with a `settle` step |
-| `sim` | optional `speed` (0 pauses) | speed and frame index |
-| `time` | `minutes` | advances the game clock (the dev menu's `DebugAdvanceTime`). Citizens age across the jump with no sim frames to serve them: repeated jumps accumulate deaths and hearse icons, so never judge city health after them |
+| `sim` | optional `speed` (0 pauses) | speed and frame index. A speed op replaces anything still pending. While the game holds the sim (pause menu, dialog, window without focus) the reply has `held: true`, the speed reads 0 and the new speed applies when the hold ends |
+| `time` | `minutes` | advances the game clock (the dev menu's `DebugAdvanceTime`). The reply is the new time, also while paused. Citizens age across the jump with no sim frames to serve them: repeated jumps accumulate deaths and hearse icons, so never judge city health after them |
 | `money` | optional `add`, `unlimited` | new balance |
 | `tool` | `prefab`, optional `mode` (`Straight`, `SimpleCurve`, `ComplexCurve`, `Continuous`, `Grid`, `Replace`, `Point`) | active tool. No `prefab` returns to the default tool. For setup: a test of the hub or toolbar clicks the real buttons |
 | `prefabs` | `match` (part of a name) | matching prefab names and classes |
@@ -128,7 +128,7 @@ Every reply is a JSON string with `ok`, and `error` when `ok` is false.
 | `package` | `list` (absolute path of `tools/shipped-prefabs.json`), optional `dry` (default true), `main`, `show`; or `status` | the Editor's package step for the release `.cok`, without the hand selection. See "Packaging the release .cok". It never uploads |
 | `loadcheck` | `action`: `begin` (`save`, a label), `report` (`month`, default true; `speed`, default 8; `motionFrames`, default 300; `monthTimeoutMinutes`, default 45), `status`, `census` | the machine half of the old-save checklist. See "Old-save load check" |
 | `prefabalias` | `list` (absolute path of `tools/shipped-prefabs.json`), optional `dry` (default true); or `action: "status"` | T228: maps each dev-made id PrefabID(type, name, Hash128(cid)) onto the loaded pack prefab in PrefabSystem.m_PrefabIndices (reflection). Run at the main menu BEFORE the load, ImportedData parked; save the city under a NEW name and the new file needs no alias. Gone when the game exits. See `docs/research/round2-2026-11-16/tourism-lab/part1/README.md` (main checkout) |
-| `playset` | `action`: `list`, `active`, `activate` (`name` or `id`), `clone` (`from`, `name`), `create` (`name`), `enable` (`modId`, `enable`), `status` | T221: playsets through the game's own Paradox SDK (PlatformManager -> PdxSdkPlatform.m_SDKContext -> Mods, decompile 1.6.4f1-pdxsdk). Async: the op returns `running`, `action:status` returns the result; `tools/playset.ps1` wraps both. `create` / `clone` / `enable` only for a playset named "SRM Test ..." (an existing one is reused); no delete, no rename, never the owner's playsets. `activate` switches the active playset: restart the game after it |
+| `playset` | `action`: `list`, `active`, `activate` (`name` or `id`), `clone` (`from`, `name`), `create` (`name`), `enable` (`modId`, `enable`), `status` | T221: playsets through the game's own Paradox SDK (PlatformManager -> PdxSdkPlatform.m_SDKContext -> Mods, decompile 1.6.4f1-pdxsdk). Async: the op returns `running`, `action:status` returns the result; `tools/playset.ps1` wraps both. `create` / `clone` / `enable` only for a playset named "SRM Test ..." (an existing one is reused); no delete, no rename, never the owner's playsets. `activate` switches the active playset: restart the game after it. `activate` and `enable` are refused anywhere but the main menu (T293) |
 | `tourism` | `action`: `snapshot` (default), `start` (`every` frames, default 2048), `read` (`from`), `stop`, `bonus` (`pct`, prototype builds only) | read-only tourism numbers: city A, A0 (logistic), the Attractiveness modifier, our share of the attraction sum, vanilla target with and without us, tourist households / people / arrivals, hotel rooms (merged lodges listed), the ledger, whether Tourism Overhaul replaced the vanilla spawner. Read the spawner state after the sim has run: TO disables it about 30 s in. `tourism-ab.sh` / `tourism-alt.sh` drive an A/B |
 | `spawnprobe` | `action`: `start`, `read` (default), `stop` | read-only: records every building ZoneSpawnSystem asks for (sim frame, prefab, position, lot), read just before GenerateObjectsSystem consumes the definition. `read` adds the gates of `ZoneSpawnSystem.OnUpdate` (residential building demand per density, commercial / industrial / office / storage building demand, `debugFastSpawn`) and every system named `*Spawn*` / `*Demand*` with its Enabled state. Pair it with the `cityInfo.residentialLowFactors` binding (EmptyBuildings) for "zoned but nothing builds" |
 | `seq` | `steps` | starts a sequence |
@@ -174,9 +174,16 @@ Then to load:
 **Without window focus (T224):** `__dload(name)`, `__dsave(name)` and `__dexit()` (helpers.js) do the same menu paths with DOM mouse
 events on the page elements instead of OS input, so the game window can sit behind other windows and nobody's mouse is taken.
 `tools/loadcheck.ps1` uses them. The pause menu opens from the Gear button of the top-right group; `pause-menu-toggle` is the
-Advisor button, not the pause menu. `__dload` replies `loading <name> yes <0|1>`, or `no save <name>` when the game does not list
-the file (see "A save copied into Saves" below). `__dsave` stops without clicking when an overwrite `Yes` shows (use a new name).
-Verified once in r1e (2026-11-15) as the temporary `dom2.js`; the merged copy in helpers.js has not run in game yet.
+Advisor button, not the pause menu.
+
+- `__dload(name)` replies `loading <name> yes <0|1> missing <n>`, or `no save <name>` when the game does not list the file (see "A save
+  copied into Saves" below). A dialog can show after it returned (the missing-content warning after the discard dialog): follow it with
+  `wait-ready.ps1 -Load`, which answers it until the load starts.
+- `__dsave(name)` opens the save panel and gives the name to the panel's own save call (a typed name does not reach the game). It
+  replies `saved <name> ...` only after the game's `lastSaveName` reads that name, else `not saved: ...`. It stops without clicking when
+  an overwrite `Yes` shows (use a new name).
+- `__dexit(seconds)` works from a city, the main menu and the Editor. Outside a city, or when a menu step fails, it calls
+  `app.exitApplication` at once. A timer (default 20 s) calls it too if the game is still up.
 
 `__save` / `__saveFromPanel` (helpers.js) write to the local `Saves` folder. They set the target to `Local` with `saveTarget`,
 and they restore the player's own target after the click. A save in Steam Cloud could not be read back after a direct launch
@@ -196,8 +203,9 @@ copy made without one was not listed, even after a restart, and a copy with the 
 the copy with a FRESH id, with the game closed: `tools\loadcheck.ps1 -StageOnly` (copies the baseline as `loadcheck_<stem>.cok` and
 writes a new `.cid`). UNVERIFIED in game: the game's AssetDatabase source is not in the decompile.
 
-Do not call `engine.trigger("menu.saveGame", name)`. If the save panel is not open, the preview texture is null. Then the game
+Do not call `engine.trigger("menu.saveGame", name)` by hand. If the save panel is not open, the preview texture is null. Then the game
 throws a `NullReferenceException` and shows its error dialog (measured, see `MenuUISystem.cs:896-902` and `GameManager.cs:947`).
+`__dsave` calls it only with the panel open.
 
 ### Wait for ready
 
@@ -207,8 +215,11 @@ After a launch, a save load or a "return to menu", make no bridge or `game_eval`
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\testbridge\wait-ready.ps1
 ```
 
-After a save load, pass `-Since` with the time taken just before the load click. The script reads only `SkiTestBridge.log` and
-sends nothing to the game. Exit 0 = ready, 1 = timeout, 2 = the game is not running or exited.
+After a save load, pass `-Load -Since <time taken just before the load click>`: READY then counts only after a `MODE` line, so the READY
+that follows a save does not pass for a load. The script reads only `SkiTestBridge.log` and sends nothing to the game, with one
+exception: with `-Load`, until the log shows that the load started (`PRELOAD`, `MODE` or a `Loading` state), it calls `__danswerLoad()`
+every 3 s to answer a late load dialog. Exit 0 = ready, 1 = timeout (with `-Load` also: no load started), 2 = the game is not running
+or exited.
 
 READY (in the log, in `status.ready` and in the `ready` op) means every part below has held for 15 s with nothing changing:
 
@@ -541,7 +552,7 @@ as the gameface MCP's `game_eval` (`node bridge-call.mjs --op <base64 json>`, `-
 because PowerShell 5.1 strips the quotes of a JSON argument to a native command). Any script can use it.
 
 1. `begin` notes the byte length of Player.log, SceneFlow.log, Modding.log and SkiResortMod.Mod.log, and the game error serial.
-2. The load goes through `__dload` (helpers.js), the pause menu by DOM events (no focus needed). Then `wait-ready.ps1 -Since <time of the load>`.
+2. The load goes through `__dload` (helpers.js), the pause menu by DOM events (no focus needed). Then `wait-ready.ps1 -Load -Since <time of the load>`.
 3. `report` starts a state machine that waits on sim frames and never blocks a frame. It waits until the simulation runs (a paused game
    is set to speed 1), scans the logs, takes the census and the billing snapshot, samples carrier motion over `motionFrames`, then runs
    the sim at `speed` until the calendar month turns plus 4,096 frames (or the wall-clock limit), takes the billing snapshot again and
@@ -554,14 +565,24 @@ The report:
   mismatch` or `ComponentSerializerException`, `Duplicate prefab ID` naming Ski over the whole session (it is a startup line), exceptions
   whose stack names SkiResortMod, mod log `!!!` / `[ERROR]` lines, and game errors since `begin` naming SkiResortMod. Hits from other code
   are listed with `ours: false` and do not fail. `modLogInfo` lists the load pass, ARMED and History [load] lines.
-- `census`: `persisted` (entities per `SaveLayouts.All` row, read from SkiResortMod by reflection, plus the history buffer's element
-  count), `buildings`, `netEdges`, `runs` and `objects` (carriers, groomers, the coach) by prefab, `summary`, and `motion` (carriers that
+- `census`: `persisted` (entities per `SaveLayouts.All` row, read from SkiResortMod by reflection, plus `.elements` for each buffer
+  type), `buildings`, `netEdges`, `runs` and `objects` (carriers, groomers, the coach) by prefab, `summary`, and `motion` (carriers that
   moved more than 5 cm). Live entities only (no `Deleted`, no `Temp`).
+- `census.custody` (1.1 skiers): `riders` and `ridersByKind` (`chair`, `gondola`, `tram`, `grip`, `skiCarrier`, `vanillaRide`, `other`:
+  creatures whose `CurrentVehicle` is tagged `AmusementRideCart`), `incompleteSeats` (no `Relative` or `RidePassengerAnimation`),
+  `engaged` and `orphanedEngaged` (citizens with `EngagedInActivity` and neither `ExpectedRidePassenger` nor a creature on a cart),
+  `carts` (our tagged prefabs), `otherCarts` and `markedVehicles` (carrying `SkiCustodyVehicle`; null on a build without it). `logs.vanishedLines` counts mod log lines containing "vanish" since `begin`: the mod
+  must log a dropped rider with that word. The runner FAILs (b) and (d) on an orphan or an incomplete seat. Riders are not diffed.
+- Vehicles that come and go with the hour (groomers, the coach) are not diffed against the baseline; a difference prints as info.
 - `billingBefore` / `billingAfter`: money, our ledger (`SkiGuestCounterSystem.Ledger`: this and last month summed over the signs) and
   every SkiRunBinding as `flags/paid`. `parts.c` fails on a bind charge line, a restore (load pass `restored free` or `[restore]` lines),
   a paid amount that rose or a fresh paid binding: the signature of a lost SkiRunBinding block.
 
-The runner compares the census with the baseline beside the save and judges part (b); parts (a) and (c) come from the op.
+The runner compares the census with the baseline beside the save and judges part (b); parts (a) and (c) come from the op. The JSON
+report goes to the main checkout's `docs\research\field\<date>\loadcheck`, also from a worktree; `-OutDir` overrides.
+
+A persisted type with 0 entities fails (b) unless it is newer than the save or the baseline census has 0 too (then info). Part (d)
+takes both censuses at sim speed 0: a few running frames change citizens and season passes.
 
 **Which playset (2026-12-02, replaces 2026-11-21).** Every test, release step and baseline save runs on **"MSR Base Test"** (7 mods)
 with a near-vanilla city (Corwen: "Corwen - BASE VANILLA TEST 1" or the STARTPOINT content; old-save tests use Corwen saves made

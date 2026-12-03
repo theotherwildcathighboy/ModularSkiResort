@@ -5,9 +5,9 @@
 .DESCRIPTION
   The bridge samples its readiness parts twice a second and logs each change as a READY or NOT READY line
   (TestBridgeSystem.Ready.cs). This script reads only SkiTestBridge.log. It sends nothing to the game, so it is safe
-  while the UI loads or reloads, which is the window the first bridge or game_eval call must avoid.
+  while the UI loads or reloads, which is the window the first bridge or game_eval call must avoid. The one exception is -Load.
 
-  Exit codes: 0 ready, 1 timeout, 2 the game is not running.
+  Exit codes: 0 ready, 1 timeout (with -Load also: no load started), 2 the game is not running.
 
 .PARAMETER Since
   Only log lines at or after this time count. Default: the start time of the running Cities2 process.
@@ -16,12 +16,23 @@
 .PARAMETER TimeoutSec
   Default 600.
 
+.PARAMETER Load
+  Wait for a save load that was just clicked (pass -Since). READY counts only after a MODE line, so the READY that follows a save
+  does not pass for a load. A load dialog can show late, after the click returned (the missing-content warning after the discard
+  dialog): until the log shows that the load started (PRELOAD, MODE or a "state":"Loading" line), the page is asked every 3 s to
+  answer it (__danswerLoad, helpers.js, which the caller injected). Needs node.
+
+.PARAMETER LoadStartSec
+  With -Load: give up when no load started after this long. Default 300.
+
 .EXAMPLE
   powershell -NoProfile -ExecutionPolicy Bypass -File tools\testbridge\wait-ready.ps1
 #>
 param(
     [datetime]$Since,
-    [int]$TimeoutSec = 600
+    [int]$TimeoutSec = 600,
+    [switch]$Load,
+    [int]$LoadStartSec = 300
 )
 
 $log = Join-Path $env:USERPROFILE 'AppData\LocalLow\Colossal Order\Cities Skylines II\Logs\SkiTestBridge.log'
@@ -29,12 +40,16 @@ $game = Get-Process Cities2 -ErrorAction SilentlyContinue | Select-Object -First
 if (-not $game) { Write-Output 'wait-ready: Cities2 is not running'; exit 2 }
 if (-not $PSBoundParameters.ContainsKey('Since')) { $Since = $game.StartTime }
 
-$pattern = '^\[(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d),(\d{3})\] \[INFO\]\s+(READY|NOT READY|MODE) '
+$pattern = '^\[(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d),(\d{3})\] \[INFO\]\s+(READY|NOT READY|MODE|PRELOAD|WAITING) '
 $start = Get-Date
+$lastAsk = Get-Date
+$CallJs = Join-Path $PSScriptRoot 'bridge-call.mjs'
+$ask = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes('__danswerLoad()'))
 while ($true) {
     if (-not (Get-Process -Id $game.Id -ErrorAction SilentlyContinue)) { Write-Output 'wait-ready: Cities2 exited'; exit 2 }
     $last = $null
     $mode = $null
+    $started = $false
     if (Test-Path $log) {
         # The game holds the log open for writing: read it shared.
         $fs = [System.IO.File]::Open($log, 'Open', 'Read', 'ReadWrite')
@@ -44,10 +59,24 @@ while ($true) {
             if (-not $m.Success) { continue }
             $t = [datetime]::ParseExact($m.Groups[1].Value, 'yyyy-MM-dd HH:mm:ss', $null).AddMilliseconds([int]$m.Groups[2].Value)
             if ($t -lt $Since) { continue }
-            if ($m.Groups[3].Value -eq 'MODE') { $mode = $t } else { $last = @{ kind = $m.Groups[3].Value; time = $t; line = $line } }
+            $kind = $m.Groups[3].Value
+            if ($kind -eq 'MODE' -or $kind -eq 'PRELOAD' -or $line.Contains('"state":"Loading"')) { $started = $true }
+            if ($kind -eq 'MODE') { $mode = $t } elseif ($kind -eq 'READY' -or $kind -eq 'NOT READY') { $last = @{ kind = $kind; time = $t; line = $line } }
         }
     }
-    if ($last -and $last.kind -eq 'READY' -and (-not $mode -or $last.time -ge $mode)) {
+    if ($Load -and -not $started) {
+        if (((Get-Date) - $start).TotalSeconds -ge $LoadStartSec) {
+            Write-Output "wait-ready: no load started in $LoadStartSec s (a dialog this script does not know?)"
+            exit 1
+        }
+        if (((Get-Date) - $lastAsk).TotalSeconds -ge 3) {
+            # The page does not answer once the load runs: a failed call here is expected and says nothing.
+            $reply = (& node $CallJs --js $ask --timeout 5) -join ''
+            if ($reply -match '"value"\s*:\s*"(missing|discard)"') { Write-Output "wait-ready: late $($Matches[1]) dialog answered Yes" }
+            $lastAsk = Get-Date
+        }
+    }
+    if ($last -and $last.kind -eq 'READY' -and (-not $mode -or $last.time -ge $mode) -and (-not $Load -or $mode)) {
         $after = if ($mode) { ' ({0:N1} s after the MODE line)' -f ($last.time - $mode).TotalSeconds } else { '' }
         Write-Output ("wait-ready: READY at {0:HH:mm:ss.fff}{1}" -f $last.time, $after)
         Write-Output $last.line

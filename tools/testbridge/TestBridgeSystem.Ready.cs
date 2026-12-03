@@ -52,6 +52,7 @@ namespace SkiTestBridge
             m_TextureStreaming = World.GetExistingSystemManaged<TextureStreamingSystem>();
             m_PrefabQuery = GetEntityQuery(ComponentType.ReadOnly<Game.Prefabs.PrefabData>());
             GameManager.instance.onGameLoadingComplete += OnModeReached;
+            GameManager.instance.onGamePreload += OnPreload;
             m_ReadyView = GameManager.instance.userInterface?.view;
             if (m_ReadyView != null)
                 m_ReadyView.Listener.FinishLoad += OnPageLoaded;
@@ -63,8 +64,15 @@ namespace SkiTestBridge
         private void DestroyReady()
         {
             GameManager.instance.onGameLoadingComplete -= OnModeReached;
+            GameManager.instance.onGamePreload -= OnPreload;
             if (m_ReadyView != null)
                 m_ReadyView.Listener.FinishLoad -= OnPageLoaded;
+        }
+
+        // A load has started: wait-ready.ps1 -Load stops asking the page for load dialogs once it reads this line.
+        private void OnPreload(Purpose purpose, GameMode mode)
+        {
+            Mod.Log.Info($"PRELOAD {mode} at t={Now:F1}s ({purpose})");
         }
 
         private void OnModeReached(Purpose purpose, GameMode mode)
