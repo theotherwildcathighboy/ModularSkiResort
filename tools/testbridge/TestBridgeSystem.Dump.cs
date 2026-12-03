@@ -29,7 +29,8 @@ namespace SkiTestBridge
 
         private readonly Dictionary<string, Type> m_TypeCache = new Dictionary<string, Type>();
 
-        /// <summary>{all: [names], none: [names], show: [names], limit}. The query leaves out deleted entities unless the call gives "none".</summary>
+        /// <summary>{all: [names], none: [names], show: [names], limit, bufferLimit (elements per buffer, default 50)}. The query leaves out
+        /// deleted entities unless the call gives "none".</summary>
         private JObject DumpQuery(JObject args)
         {
             ComponentType[] all = Names(args["all"]).Select(n => ComponentType.ReadOnly(FindType(n))).ToArray();
@@ -40,6 +41,7 @@ namespace SkiTestBridge
                 : new[] { ComponentType.ReadOnly<Deleted>() };
             Type[] show = Names(args["show"]).Select(FindType).ToArray();
             int limit = (int?)args["limit"] ?? kDefaultLimit;
+            int bufferLimit = (int?)args["bufferLimit"] ?? kDefaultLimit;
 
             EntityQuery query = EntityManager.CreateEntityQuery(new EntityQueryDesc { All = all, None = none });
             try
@@ -50,7 +52,7 @@ namespace SkiTestBridge
                 {
                     var row = new JObject { ["entity"] = EntityId(entity), ["prefab"] = PrefabNameOf(entity) };
                     foreach (Type type in show)
-                        row[type.Name] = EntityManager.HasComponent(entity, ComponentType.ReadOnly(type)) ? ReadComponent(entity, type) : null;
+                        row[type.Name] = EntityManager.HasComponent(entity, ComponentType.ReadOnly(type)) ? ReadComponent(entity, type, bufferLimit) : null;
                     rows.Add(row);
                 }
                 return new JObject { ["count"] = entities.Length, ["rows"] = rows };
@@ -116,7 +118,7 @@ namespace SkiTestBridge
             }
         }
 
-        private JToken ReadComponent(Entity entity, Type type)
+        private JToken ReadComponent(Entity entity, Type type, int bufferLimit = kDefaultLimit)
         {
             try
             {
@@ -126,7 +128,7 @@ namespace SkiTestBridge
                     var elements = new JArray();
                     int length = (int)buffer.GetType().GetProperty("Length").GetValue(buffer);
                     PropertyInfo item = buffer.GetType().GetProperty("Item");
-                    for (int i = 0; i < length && i < kDefaultLimit; i++)
+                    for (int i = 0; i < length && i < bufferLimit; i++)
                         elements.Add(Serialize(item.GetValue(buffer, new object[] { i }), 0));
                     return new JObject { ["length"] = length, ["elements"] = elements };
                 }
