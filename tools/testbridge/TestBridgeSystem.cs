@@ -62,6 +62,7 @@ namespace SkiTestBridge
             TickLoadCheck();
             TickTourism();
             TickMeltProbe();
+            TickSeat();
         }
 
         protected override void OnDestroy()
@@ -146,6 +147,8 @@ namespace SkiTestBridge
                 case "tourism": return TourismCommand(args);
                 case "meltprobe": return MeltProbeCommand(args);
                 case "vfxprobe": return VfxProbeCommand(args);
+                case "seat": return SeatCommand(args);
+                case "fixture": return FixtureCommand(args);
                 case "spawnprobe": return SpawnProbeCommand(args);
                 default: throw new ArgumentException($"unknown op '{op}'");
             }

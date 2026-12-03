@@ -127,6 +127,8 @@ Every reply is a JSON string with `ok`, and `error` when `ok` is false.
 | `pointer` | optional `hold`, `seconds` (default 120, at most 900), `x`, `y` (screen pixels from the top left, default the center) | a game-side cursor without window focus: each frame it sets the game's focus flag (`InputManager.OnFocusChanged(true)`), `mouseOverUI` false and the InputSystem mouse position. Systems that read the cursor (the tool raycast, the slope overlay) then see it at that pixel. No OS input, no clicks or keys. It ends after `seconds` or on `hold: false`. No argument: the state (`held`, `mouseOnScreen`, `mouseOverUI`, `appFocused`, `mousePosition`). See "Rules of use" |
 | `package` | `list` (absolute path of `tools/shipped-prefabs.json`), optional `dry` (default true), `main`, `show`; or `status` | the Editor's package step for the release `.cok`, without the hand selection. See "Packaging the release .cok". It never uploads |
 | `loadcheck` | `action`: `begin` (`save`, a label), `report` (`month`, default true; `speed`, default 8; `motionFrames`, default 300; `monthTimeoutMinutes`, default 45), `status`, `census` | the machine half of the old-save checklist. See "Old-save load check" |
+| `seat` | `action`: `seat` (`n`; `on`: `chairs` (default), `anchors`, `skis`; `perCarrier`, `perAnchor` 16, `at`, `walkers`, `spawn`, `mark`), `read`, `release` | synthetic custody riders for the 1.1 tests. See "Custody riders" |
+| `fixture` | `action`: `register`, `spawn` (`n` 200, `at`) | riders on `SkiFixtureCarrier` carriers, a prefab that is missing at the next load. See "Custody riders" |
 | `prefabalias` | `list` (absolute path of `tools/shipped-prefabs.json`), optional `dry` (default true); or `action: "status"` | T228: maps each dev-made id PrefabID(type, name, Hash128(cid)) onto the loaded pack prefab in PrefabSystem.m_PrefabIndices (reflection). Run at the main menu BEFORE the load, ImportedData parked; save the city under a NEW name and the new file needs no alias. Gone when the game exits. See `docs/research/round2-2026-11-16/tourism-lab/part1/README.md` (main checkout) |
 | `playset` | `action`: `list`, `active`, `activate` (`name` or `id`), `clone` (`from`, `name`), `create` (`name`), `enable` (`modId`, `enable`), `status` | T221: playsets through the game's own Paradox SDK (PlatformManager -> PdxSdkPlatform.m_SDKContext -> Mods, decompile 1.6.4f1-pdxsdk). Async: the op returns `running`, `action:status` returns the result; `tools/playset.ps1` wraps both. `create` / `clone` / `enable` only for a playset named "SRM Test ..." (an existing one is reused); no delete, no rename, never the owner's playsets. `activate` switches the active playset: restart the game after it. `activate` and `enable` are refused anywhere but the main menu (T293) |
 | `tourism` | `action`: `snapshot` (default), `start` (`every` frames, default 2048), `read` (`from`), `stop`, `bonus` (`pct`, prototype builds only) | read-only tourism numbers: city A, A0 (logistic), the Attractiveness modifier, our share of the attraction sum, vanilla target with and without us, tourist households / people / arrivals, hotel rooms (merged lodges listed), the ledger, whether Tourism Overhaul replaced the vanilla spawner. Read the spawner state after the sim has run: TO disables it about 30 s in. `tourism-ab.sh` / `tourism-alt.sh` drive an A/B |
@@ -598,6 +600,19 @@ counts as `logs.prefabIds` (`unknownSki`, `unknownSkiPreLoad`, `dupSkiPack`, `du
 `TestBridgeSystem.LoadCheck.cs`, in game since the next bridge deploy). A deployed bridge without that field falls back to the capped hit list.
 The month detector (T196) follows the mod's own month key (`SkiGuestCounterSystem.Ledger.MonthKey`, since 1bee2e9f); a city with no Welcome
 Sign has no such key and the month cannot turn there.
+
+## Custody riders (seat and fixture)
+
+`TestBridgeSystem.Seat.cs` (ported from the skier ride spike). Riders are outdoor walkers first, then residents made for citizens who are
+inside a building (`walkers:false` forces those). Vehicles are the riding lift carriers (`chairs`), or invisible tagged objects of a grip
+prefab (`anchors`: a line per object; `skis`: one rider each), placed at `at` or at the lowest carrier of each lift. `read` reports the
+riders in the world by vehicle prefab, and `vanished` (the game removed the citizen) and `gaps` (a held rider without a tagged vehicle)
+since the last load. `release` is a world scan, so it also works on a loaded save. Both ops add `SkiCustodyVehicle` to the vehicle when
+the loaded mod has the type (1.0.6 on; reply `marked`).
+
+Fixture save: `fixture register`, a moment later `fixture spawn`, then save under a `bridge*` name. Restart and load it WITHOUT register:
+the log shows `Unknown prefab ID: StaticObjectPrefab:SkiFixtureCarrier`, and the placeholder carriers keep their riders and cart tag
+(proven on 1.0.5). loadcheck part (a) FAILs on that line by design.
 
 ## Building a test city
 

@@ -70,7 +70,7 @@ namespace SkiTestBridge
         private static readonly Regex s_LcRestore = new Regex(@"Ownership \[restore\]");
         // A held citizen can vanish (died, moved away): the mod drops the rider and logs one line with this word (SPIKE Problem 5).
         private static readonly Regex s_LcVanished = new Regex("vanish", RegexOptions.IgnoreCase);
-        private static readonly Regex s_LcCarrier = new Regex(@"^Ski(LiftChair|GondolaCabin|TramCabin|TramCarriage|SkierCarrier)");
+        private static readonly Regex s_LcCarrier = new Regex(@"^Ski(LiftChair|GondolaCabin|TramCabin|TramCarriage|SkierCarrier|FixtureCarrier)");
         private static readonly Regex s_LcVehicle = new Regex(@"^Ski(GroomerA|CoachBus)$");
         private static readonly Regex s_LcLodge = new Regex(@"^Ski(Lodge|AFrameDayLodge)");
 
