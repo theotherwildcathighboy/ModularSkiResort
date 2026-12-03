@@ -33,7 +33,8 @@
        Part (b) also FAILs on a persisted type with 0 entities, except a type newer than the save: one its release's CHANGELOG
        "Layout versions" line lacks (Get-NewerPersistedTypes; the save name starts with that release's x.y.z). Those are info.
        A type with 0 entities in the baseline census too is also info (the city never had one).
-       Part (d) takes both censuses paused (sim speed 0), so citizens and passes do not change between them.
+       Part (d) takes both censuses paused (sim speed 0), so citizens and passes do not change between them. It also reports
+       probe LQ2 as info: how many of 100 sampled citizens kept their entity id across the save and load.
 
   Autosave is switched off before the load and again after it (a load builds a new world with autosave ON). With -NoLoad it is put back to the state
   it was found in; after a load it stays OFF in the loaded city. The sim speed returns to what it was.
@@ -533,6 +534,7 @@ try {
         # Both censuses are taken paused: sim frames between them change counts by themselves (households move away).
         Invoke-Bridge @{ op = 'sim'; speed = 0 } | Out-Null
         $before = (Invoke-Bridge @{ op = 'loadcheck'; action = 'census' }).census
+        $citizens = (Invoke-Bridge @{ op = 'loadcheck'; action = 'citizens' }).rows
         $saveName = if ($ResaveName) { $ResaveName } else { 'bridgelc' + (Get-Date).ToString('MMddHHmmss') }
         Show-Game
         $s = Invoke-Page "__dsave($(ConvertTo-Json $saveName))" 60
@@ -542,6 +544,9 @@ try {
         # Before the report: it runs the sim (64 frames and more) ahead of its own census.
         Invoke-Bridge @{ op = 'sim'; speed = 0 } | Out-Null
         $after = (Invoke-Bridge @{ op = 'loadcheck'; action = 'census' }).census
+        # Probe LQ2, info only: do citizen entity ids survive the save and load?
+        $lq2 = Invoke-Bridge @{ op = 'loadcheck'; action = 'citizens'; rows = @($citizens) }
+        $result.lq2 = $lq2
         Start-Report @{ op = 'loadcheck'; action = 'report'; month = $false }
         $done2 = Wait-Report 600
         if ($done2.state -eq 'failed') { throw "resave report failed: $($done2.error)" }
@@ -558,7 +563,7 @@ try {
         $custodyNote = if ($custodyAfter) { " | riders $($custodyBefore.riders) -> $($custodyAfter.riders) | $($custodyAfter.note)" } else { '' }
         $verdict.d = [ordered]@{
             pass = $dPass
-            detail = "saved as $saveName; log hits $($done2.report.parts.a.gatedHits); census $(if ($diffs.Count) { 'differs: ' + ($diffs -join '; ') } else { 'unchanged' })$(if ($vehicles) { " | $vehicles" })$custodyNote"
+            detail = "saved as $saveName; log hits $($done2.report.parts.a.gatedHits); census $(if ($diffs.Count) { 'differs: ' + ($diffs -join '; ') } else { 'unchanged' })$(if ($vehicles) { " | $vehicles" })$custodyNote | LQ2 (info): $($lq2.sameEntity) of $($lq2.asked) citizens kept their entity id ($($lq2.citizenStillInCity) still in the city)"
         }
     } else {
         $verdict.d = [ordered]@{ pass = $null; detail = 'skipped (no -Resave)' }

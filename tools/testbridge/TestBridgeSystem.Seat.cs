@@ -12,6 +12,8 @@
 //           (a held rider without a live tagged vehicle).
 //   release releases every custody rider on one of our vehicles (found by a world scan, so it works after a load) and deletes the
 //           spawned anchors / carriers.
+//   gear    {prefab, per (2)}: a perf stand-in for skier gear, `per` static objects of any prefab at each custody rider. They do
+//           not follow the rider (draw cost only). Without prefab: deletes them. release deletes them too; never save with gear on.
 // Op {op:"fixture", action:"register" | "spawn" {n (200), at}}: register clones a grip prefab at run time as SkiFixtureCarrier; spawn
 // puts one rider on each of n such carriers. A save made then, loaded without register, holds carriers whose prefab is missing (the
 // stand-in for 1.1 carriers in 1.0.6). Both ops add SkiCustodyVehicle to the vehicle when the loaded mod has that type.
@@ -55,6 +57,7 @@ namespace SkiTestBridge
         protected override void OnGamePreload(Colossal.Serialization.Entities.Purpose purpose, GameMode mode)
         {
             base.OnGamePreload(purpose, mode);
+            m_SeatGear.Clear();
             ForgetSeats();   // entity ids of the old world mean nothing in the next one
         }
 
@@ -105,7 +108,8 @@ namespace SkiTestBridge
                 case "seat": return SeatRiders(args);
                 case "read": return SeatRead();
                 case "release": return SeatRelease();
-                default: throw new ArgumentException($"seat: unknown action '{action}' (seat, read, release)");
+                case "gear": return SeatGear(args);
+                default: throw new ArgumentException($"seat: unknown action '{action}' (seat, read, release, gear)");
             }
         }
 
@@ -517,8 +521,55 @@ namespace SkiTestBridge
             };
         }
 
+        private readonly List<Entity> m_SeatGear = new List<Entity>();
+
+        private int SeatDropGear()
+        {
+            int dropped = 0;
+            foreach (Entity e in m_SeatGear)
+            {
+                if (!EntityManager.Exists(e) || EntityManager.HasComponent<Deleted>(e))
+                    continue;
+                EntityManager.AddComponent<Deleted>(e);
+                dropped++;
+            }
+            m_SeatGear.Clear();
+            return dropped;
+        }
+
+        private JObject SeatGear(JObject args)
+        {
+            int dropped = SeatDropGear();
+            string name = (string)args["prefab"];
+            if (string.IsNullOrEmpty(name))
+                return new JObject { ["gear"] = 0, ["removed"] = dropped };
+            Entity prefab = FindPrefabEntity(name);
+            int per = (int?)args["per"] ?? 2;
+            EntityManager em = EntityManager;
+            foreach (var r in SeatScan(out int _))
+            {
+                OTransform vehicle = em.HasComponent<InterpolatedTransform>(r.vehicle)
+                    ? em.GetComponentData<InterpolatedTransform>(r.vehicle).ToTransform() : em.GetComponentData<OTransform>(r.vehicle);
+                OTransform at = ObjectUtils.LocalToWorld(vehicle, em.GetComponentData<Relative>(r.creature).ToTransform());
+                for (int i = 0; i < per; i++)
+                {
+                    Entity e = SeatCreate(prefab);
+                    if (em.HasComponent<Static>(e))
+                        em.RemoveComponent<Static>(e);
+                    em.AddComponent<Stopped>(e);
+                    var pose = new OTransform(at.m_Position + math.rotate(at.m_Rotation, new float3(0.2f * (i - (per - 1) * 0.5f), 0f, 0f)), at.m_Rotation);
+                    SeatSet(e, new PrefabRef(prefab));
+                    SeatSet(e, pose);
+                    SeatSet(e, new InterpolatedTransform(pose));
+                    m_SeatGear.Add(e);
+                }
+            }
+            return new JObject { ["gear"] = m_SeatGear.Count, ["removed"] = dropped };
+        }
+
         private JObject SeatRelease()
         {
+            SeatDropGear();
             var riders = SeatScan(out int foreign);
             foreach (var r in riders)
                 SeatReleaseVanilla(r.creature);

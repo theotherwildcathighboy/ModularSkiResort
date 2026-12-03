@@ -127,7 +127,7 @@ Every reply is a JSON string with `ok`, and `error` when `ok` is false.
 | `pointer` | optional `hold`, `seconds` (default 120, at most 900), `x`, `y` (screen pixels from the top left, default the center) | a game-side cursor without window focus: each frame it sets the game's focus flag (`InputManager.OnFocusChanged(true)`), `mouseOverUI` false and the InputSystem mouse position. Systems that read the cursor (the tool raycast, the slope overlay) then see it at that pixel. No OS input, no clicks or keys. It ends after `seconds` or on `hold: false`. No argument: the state (`held`, `mouseOnScreen`, `mouseOverUI`, `appFocused`, `mousePosition`). See "Rules of use" |
 | `package` | `list` (absolute path of `tools/shipped-prefabs.json`), optional `dry` (default true), `main`, `show`; or `status` | the Editor's package step for the release `.cok`, without the hand selection. See "Packaging the release .cok". It never uploads |
 | `loadcheck` | `action`: `begin` (`save`, a label), `report` (`month`, default true; `speed`, default 8; `motionFrames`, default 300; `monthTimeoutMinutes`, default 45), `status`, `census` | the machine half of the old-save checklist. See "Old-save load check" |
-| `seat` | `action`: `seat` (`n`; `on`: `chairs` (default), `anchors`, `skis`; `perCarrier`, `perAnchor` 16, `at`, `walkers`, `spawn`, `mark`), `read`, `release` | synthetic custody riders for the 1.1 tests. See "Custody riders" |
+| `seat` | `action`: `seat` (`n`; `on`: `chairs` (default), `anchors`, `skis`; `perCarrier`, `perAnchor` 16, `at`, `walkers`, `spawn`, `mark`), `read`, `release`, `gear` (`prefab`, `per` 2) | synthetic custody riders for the 1.1 tests. See "Custody riders" |
 | `fixture` | `action`: `register`, `spawn` (`n` 200, `at`) | riders on `SkiFixtureCarrier` carriers, a prefab that is missing at the next load. See "Custody riders" |
 | `prefabalias` | `list` (absolute path of `tools/shipped-prefabs.json`), optional `dry` (default true); or `action: "status"` | T228: maps each dev-made id PrefabID(type, name, Hash128(cid)) onto the loaded pack prefab in PrefabSystem.m_PrefabIndices (reflection). Run at the main menu BEFORE the load, ImportedData parked; save the city under a NEW name and the new file needs no alias. Gone when the game exits. See `docs/research/round2-2026-11-16/tourism-lab/part1/README.md` (main checkout) |
 | `playset` | `action`: `list`, `active`, `activate` (`name` or `id`), `clone` (`from`, `name`), `create` (`name`), `enable` (`modId`, `enable`), `status` | T221: playsets through the game's own Paradox SDK (PlatformManager -> PdxSdkPlatform.m_SDKContext -> Mods, decompile 1.6.4f1-pdxsdk). Async: the op returns `running`, `action:status` returns the result; `tools/playset.ps1` wraps both. `create` / `clone` / `enable` only for a playset named "SRM Test ..." (an existing one is reused); no delete, no rename, never the owner's playsets. `activate` switches the active playset: restart the game after it. `activate` and `enable` are refused anywhere but the main menu (T293) |
@@ -613,6 +613,12 @@ the loaded mod has the type (1.0.6 on; reply `marked`).
 Fixture save: `fixture register`, a moment later `fixture spawn`, then save under a `bridge*` name. Restart and load it WITHOUT register:
 the log shows `Unknown prefab ID: StaticObjectPrefab:SkiFixtureCarrier`, and the placeholder carriers keep their riders and cart tag
 (proven on 1.0.5). loadcheck part (a) FAILs on that line by design.
+
+Perf with riders: `perf-riders.ps1 -Riders 3000 [-GearPrefab <prop>]` measures riders off / on / with gear stand-ins at 1080p and 4K,
+sim speeds 1 and 8, and puts the screen size back. `gear` stand-ins do not follow the riders (draw cost only); never save with them.
+
+Probe LQ2: `loadcheck` `{action:"citizens"}` returns 100 citizens as `[index, version, m_PseudoRandom, m_BirthDay]`; sent back as
+`rows` after a save and load it counts the entity ids that still name the same citizen. `loadcheck.ps1 -Resave` reports it as info in (d).
 
 ## Building a test city
 
