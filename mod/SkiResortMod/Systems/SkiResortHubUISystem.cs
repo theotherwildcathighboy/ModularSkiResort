@@ -5019,6 +5019,7 @@ namespace SkiResortMod.Systems
             World.GetExistingSystemManaged<MountainJobsSystem>()?.AppendDump(sb);
             World.GetExistingSystemManaged<OffSeasonStaffSystem>()?.AppendDump(sb);
             World.GetExistingSystemManaged<LodgeSupplySystem>()?.AppendDump(sb);
+            World.GetExistingSystemManaged<ResortParkRulesSystem>()?.AppendDump(sb);
             World.GetExistingSystemManaged<LodgeNumberSystem>()?.AppendDump(sb);
         }
 
