@@ -560,13 +560,13 @@ The report:
 
 The runner compares the census with the baseline beside the save and judges part (b); parts (a) and (c) come from the op.
 
-**Which playset (2026-11-21).** "Standard Mod Set" is the test-pass set. It includes Tourism Overhaul and the Realistic* mods,
-which change tourism, leisure and commercial demand. Label tourism or economy numbers from it "with Tourism Overhaul". For any
-measurement meant to stand for an unmodded game (A/B of economy options, memory per load, tourism), use the playset
-**"MSR Base Test"** (7 mods) with a near-vanilla city (Corwen: "Corwen - BASE VANILLA TEST 1" or the STARTPOINT content, listed in the load menu as "Corwen - 1.0.2 test pass"). Switching the playset restarts the game (see the bridge notes below).
+**Which playset (2026-12-02, replaces 2026-11-21).** Every test, release step and baseline save runs on **"MSR Base Test"** (7 mods)
+with a near-vanilla city (Corwen: "Corwen - BASE VANILLA TEST 1" or the STARTPOINT content; old-save tests use Corwen saves made
+by a release, e.g. `bridger4relcorwendec` from the 1.0.3 pass). "Standard Mod Set" (200+ mods) is the owner's own play set: never
+use it for tests, and Ash Flat (built with it) does not load cleanly on MSR Base Test. Switching the playset restarts the game (see the bridge notes below).
 
 **World gate (DECISIONS 664, T228).** The runner first reads `tools\world.ps1 -World Status -Json` and stops (exit 2) unless the world is
-a clean PLAYER (published pack, ImportedData parked, playset "Standard Mod Set"); `-AnyWorld` runs anyway with the gate off. In a
+a clean PLAYER (published pack, ImportedData parked, playset "MSR Base Test"); `-AnyWorld` runs anyway with the gate off. In a
 Player world part (a) also FAILs on any `Unknown prefab ID` line naming a Ski prefab after the load click (a save built outside the
 pack: its ids do not resolve) and on a `Duplicate prefab ID` line naming a Ski prefab with an asset other than the pack's own `.cok`.
 The pack's own duplicate lines (about 160 per start, asset `pdx_mods/167215_N/ModularSkiResort.cok`) are info. The op reports the exact

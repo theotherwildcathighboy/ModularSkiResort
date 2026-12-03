@@ -3,7 +3,7 @@
 # Why: the game files a placed object under name + hash. The pack's prefabs hash the platform id 167215, the Editor-imported prefabs in
 # ImportedData hash their asset guid. So a save works only in the world it was built in:
 #
-#   PLAYER  the published pack (the Paradox Mods subscription, playset "Standard Mod Set") + the test bridge. ImportedData parked.
+#   PLAYER  the published pack (the Paradox Mods subscription, playset "MSR Base Test"; owner 2026-12-02: "Standard Mod Set" is his own play set, never a test set) + the test bridge. ImportedData parked.
 #           Optionally with a candidate build laid over the pack (-Build, and -Cok for its new .cok). Used for ALL play, tests, field tests
 #           and baseline saves: it is what a player has.
 #   ASSET   the dev mod (Mods\SkiResortMod) + the test bridge + ImportedData, the pack not loaded (playset "SRM Test Asset"; "Standard Mod Set Unsub SRM" is still accepted).
@@ -40,7 +40,7 @@ $DevMode = Join-Path $PSScriptRoot 'dev-mode.ps1'
 $PackOverlay = Join-Path $PSScriptRoot 'pack-overlay.ps1'
 $UserData = Join-Path $env:USERPROFILE 'AppData\LocalLow\Colossal Order\Cities Skylines II'
 $AsideDir = Join-Path $env:USERPROFILE 'Documents\CS2-mods-aside'
-$PlayerPlayset = 'Standard Mod Set'
+$PlayerPlayset = 'MSR Base Test'   # was 'Standard Mod Set' until 2026-12-02 (that set is the owner's own builds, not for tests)
 $AssetPlayset = 'SRM Test Asset'                  # preferred (167215 disabled); the older name below is still accepted
 $AssetPlaysetOld = 'Standard Mod Set Unsub SRM'
 
