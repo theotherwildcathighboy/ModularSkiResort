@@ -1535,7 +1535,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.SPEND_TIP[TO]", "Tourism Overhaul gives tourists larger budgets, so this figure is much higher than without it." },
                 { "SkiResort.Hub.BONUS_ROW", "Resort tourism bonus" },
                 { "SkiResort.Hub.BONUS_OFF", "Off" },
-                { "SkiResort.Hub.BONUS_TIP", "Ski areas raise the whole city's attractiveness, as an airport does. That brings more tourists to the city, not more skiers to the runs." },
+                { "SkiResort.Hub.BONUS_TIP", "Ski areas raise the whole city's Tourist Appeal, as an airport does. That brings more tourists to the city, not more skiers to the runs." },
                 { "SkiResort.Hub.BONUS_TIP[Season]", "It is highest in the ski season, when the most runs are open." },
                 { "SkiResort.Hub.BONUS_TIP[Off]", "The bonus is turned off in Options." },
                 { "SkiResort.Hub.BONUS_TIP[Base]", "A ski area with a running lift and a lodge" },

@@ -35,7 +35,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/start-game.ps1 -La
 **Always pass `-Playset`.** The game boots into the last active playset, so a test without it can run on the wrong mod set
 (2026-12-02: a "MSR Base Test" smoke came up on "Standard Mod Set"). With `-Playset` the script waits for READY, checks the playset
 through the game's SDK (`tools/playset.ps1 -Action Ensure`), and on a mismatch switches, waits for the game to close and for Steam's
-cloud upload, starts again and checks once more. It returns at READY (exit 0) or names the failure (4 no READY, 5 the game did not
+cloud upload (or, when the game keeps running with the new mods loaded live, quits it through the page first), starts again and checks once more. It returns at READY (exit 0) or names the failure (4 no READY, 5 the game did not
 close, 6 still wrong). A switch costs one extra boot (about 2 to 4 minutes). The bridge must be in the target playset.
 
 What the script runs (reference; do not start the game without the archive step):
@@ -560,13 +560,13 @@ The report:
 
 The runner compares the census with the baseline beside the save and judges part (b); parts (a) and (c) come from the op.
 
-**Which playset (2026-11-21).** "Standard Mod Set" is the test-pass set. It includes Tourism Overhaul and the Realistic* mods,
-which change tourism, leisure and commercial demand. Label tourism or economy numbers from it "with Tourism Overhaul". For any
-measurement meant to stand for an unmodded game (A/B of economy options, memory per load, tourism), use the playset
-**"MSR Base Test"** (7 mods) with a near-vanilla city (Corwen: "Corwen - BASE VANILLA TEST 1" or the STARTPOINT content, listed in the load menu as "Corwen - 1.0.2 test pass"). Switching the playset restarts the game (see the bridge notes below).
+**Which playset (2026-12-02, replaces 2026-11-21).** Every test, release step and baseline save runs on **"MSR Base Test"** (7 mods)
+with a near-vanilla city (Corwen: "Corwen - BASE VANILLA TEST 1" or the STARTPOINT content; old-save tests use Corwen saves made
+by a release, e.g. `bridger4relcorwendec` from the 1.0.3 pass). "Standard Mod Set" (200+ mods) is the owner's own play set: never
+use it for tests, and Ash Flat (built with it) does not load cleanly on MSR Base Test. Switching the playset restarts the game (see the bridge notes below).
 
 **World gate (DECISIONS 664, T228).** The runner first reads `tools\world.ps1 -World Status -Json` and stops (exit 2) unless the world is
-a clean PLAYER (published pack, ImportedData parked, playset "Standard Mod Set"); `-AnyWorld` runs anyway with the gate off. In a
+a clean PLAYER (published pack, ImportedData parked, playset "MSR Base Test"); `-AnyWorld` runs anyway with the gate off. In a
 Player world part (a) also FAILs on any `Unknown prefab ID` line naming a Ski prefab after the load click (a save built outside the
 pack: its ids do not resolve) and on a `Duplicate prefab ID` line naming a Ski prefab with an asset other than the pack's own `.cok`.
 The pack's own duplicate lines (about 160 per start, asset `pdx_mods/167215_N/ModularSkiResort.cok`) are info. The op reports the exact
@@ -659,4 +659,6 @@ What worked and what did not:
   its asset id duplicates the original). Load the original with `__load(name)` and run `loadcheck.ps1 -NoLoad`. Send the bridge op
   `loadcheck begin` BEFORE the load, or part (a) scans the whole session and fails on vanilla "Duplicate prefab ID" lines.
 - **Switching the playset in game closes the game** within a minute or two, with no crash dump and no shutdown lines in the log.
+  Not always: on 2026-12-02 (1.7.0f1) the SDK switch froze the game for about 2 minutes, loaded the new mod set live and kept
+  running. Treat that run as tainted (code mods load once per run) and restart; `start-game.ps1 -Playset` does this for you.
   Plan for a restart after each playset switch.

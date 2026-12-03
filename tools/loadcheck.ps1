@@ -6,7 +6,7 @@
 .DESCRIPTION
   Needs a running game with the test bridge READY (--developerMode --uiDeveloperMode, live reload off). It never builds, deploys or
   starts the game. The world (DECISIONS 664, T228): the check runs in PLAYER, the published pack with the candidate build laid over
-  it (tools/world.ps1 -World Player -Build dev [-Cok]), ImportedData parked, playset "Standard Mod Set". The script asks
+  it (tools/world.ps1 -World Player -Build dev [-Cok]), ImportedData parked, playset "MSR Base Test". The script asks
   `world.ps1 -World Status -Json` first and stops (exit 2) in any other world; -AnyWorld runs anyway, with the world gate off (the
   result is then no release evidence). A save made on the pack alone resolves its prefabs through the pack; a dev-made save (Editor
   ImportedData ids) shows as "Unknown prefab ID" lines and placeholder boxes. Gate 2 (T228) FAILs part (a) on any such line naming a

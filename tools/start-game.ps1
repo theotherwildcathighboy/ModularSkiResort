@@ -9,7 +9,8 @@
 #   -Playset <name>  make sure the game runs with this playset (for example "MSR Base Test"). The game boots into the LAST ACTIVE
 #            playset, so without this a test can silently run on the wrong mod set (2026-12-02). After the start it waits for the
 #            bridge READY, then runs playset.ps1 -Action Ensure (the game's own Paradox SDK, T221; nothing edits playset_config.json).
-#            If it had to switch: the switch closes the game, so it waits for the exit and Steam's cloud upload, starts the game again
+#            If it had to switch: the game either closes or (seen 2026-12-02) freezes ~2 min and loads the new mods live; either way it
+#            waits, quits a still-running game through the page (Exit to Desktop), waits for Steam's cloud upload, starts the game again
 #            and checks the playset once more. It returns at READY with the right playset. Needs the test bridge in the active playset.
 # Archive: <game user data>\LogArchive\<yyyyMMdd-HHmmss>_<label>\ with the top-level *.log (Player.log, Player-prev.log), Logs\*.log
 # (Modding.log, SkiResortMod.Mod.log, SceneFlow.log, the other mods' logs) and START.txt (label, world status).
@@ -84,13 +85,29 @@ if ($LASTEXITCODE -ne 0) { Write-Output "start-game: no bridge READY (wait-ready
 & $ps @psArgs (Join-Path $PSScriptRoot 'playset.ps1') -Action Ensure -Name $Playset | ForEach-Object { Write-Output "  $_" }
 $ensure = $LASTEXITCODE
 if ($ensure -eq 0) { Write-Output "start-game: READY on playset '$Playset'"; exit 0 }
-if ($ensure -ne 3) { Write-Output "start-game: playset check failed (playset.ps1 exit $ensure)"; exit 4 }
-if ($AfterSwitch) { Write-Output "start-game: playset still not '$Playset' after the restart; stop and check the Paradox Mods screen"; exit 6 }
+if ($AfterSwitch) { Write-Output "start-game: playset not confirmed as '$Playset' after the restart (playset.ps1 exit $ensure); stop and check the Paradox Mods screen"; exit 6 }
+# 3 = switched. 2 = the bridge stopped answering during the switch: on 2026-12-02 the switch did NOT close the game, it froze for about
+# 2 minutes while it loaded the new mod set live (playset.ps1 exit 2, "bridge unreachable"). Either way this run is tainted (code mods
+# load once per run), so: wait until the game either exits or answers again, quit it cleanly through the page, start again once.
+if ($ensure -ne 3 -and $ensure -ne 2) { Write-Output "start-game: playset check failed (playset.ps1 exit $ensure)"; exit 4 }
 
-Write-Output "start-game: switched to '$Playset'; the switch closes the game, waiting for the exit (up to 5 min)"
+$bridgeCall = Join-Path $PSScriptRoot 'testbridge\bridge-call.mjs'
+Write-Output "start-game: switching to '$Playset' (playset.ps1 exit $ensure); waiting until the game exits or answers again (up to 6 min)"
 $t0 = Get-Date
-while ((Get-Process Cities2 -ErrorAction SilentlyContinue) -and ((Get-Date) - $t0).TotalSeconds -lt 300) { Start-Sleep -Seconds 3 }
-if (Get-Process Cities2 -ErrorAction SilentlyContinue) { Write-Output 'start-game: the game did not close after the switch; quit it from the menu, then run this script again'; exit 5 }
+$answers = $false
+while ((Get-Process Cities2 -ErrorAction SilentlyContinue) -and -not $answers -and ((Get-Date) - $t0).TotalSeconds -lt 360) {
+    Start-Sleep -Seconds 10
+    $raw = & node $bridgeCall --op ([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes('{"op":"status"}')))
+    if ($LASTEXITCODE -eq 0 -and (($raw | ForEach-Object { "$_" }) -join '') -match '"ok"\s*:\s*true') { $answers = $true }
+}
+if ($answers) {
+    Write-Output 'start-game: the game answers again with the new mod set loaded live; quitting it through the page (Exit to Desktop) for a clean start'
+    & node $bridgeCall --inject (Join-Path $PSScriptRoot 'testbridge\helpers.js') | Out-Null
+    & node $bridgeCall --js ([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes('__dexit()'))) --timeout 60 | ForEach-Object { Write-Output "  $_" }
+    $t0 = Get-Date
+    while ((Get-Process Cities2 -ErrorAction SilentlyContinue) -and ((Get-Date) - $t0).TotalSeconds -lt 120) { Start-Sleep -Seconds 3 }
+}
+if (Get-Process Cities2 -ErrorAction SilentlyContinue) { Write-Output 'start-game: the game did not close after the switch; quit it from the menu (never kill it), then run this script again'; exit 5 }
 $exited = Get-Date
 
 # Steam uploads the cloud files after the exit; a start before "Upload complete" makes each save throw an IOException dialog (README).

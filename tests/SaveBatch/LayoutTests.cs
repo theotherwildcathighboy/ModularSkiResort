@@ -85,6 +85,10 @@ namespace SaveBatch
             "SkiTrackPack v2 6 m_Flags:u8",
             // The rules stamp (T251). Ships in 1.0.2 (added after the release: SL-R2 caught it on the 1.0.3 branch).
             "SkiRulesStamp v1 6 m_Rules:i32 m_Flags:u8",
+            // Ticket and pass plans (dest-pass, T258). Shipped in 1.0.4 (added in 1.0.5: SL-R caught it on the 1.7.0 hotfix branch).
+            "SkiPassPlan v1 36 m_Flags:u8 m_TicketPrice:i32 m_EarlyPrice:i32 m_RisePct:u8 m_SaleMask:i32 m_RiseMask:i32 m_LockSeason:i32 " +
+                "m_LockEarly:i32 m_LockRisePct:u8 m_LockSaleMask:i32 m_LockRiseMask:i32",
+            "SkiSeasonPassArea v1 6 m_Flags:u8 m_Sign:entity",
         };
 
         public static void Run(Func<bool, string, string, bool> check)
