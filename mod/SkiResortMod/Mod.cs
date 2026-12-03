@@ -445,6 +445,17 @@ namespace SkiResortMod
             updateSystem.UpdateAfter<BoneRetrofitSystem, Game.Serialization.RequiredComponentSystem>(SystemUpdatePhase.Deserialize);
             updateSystem.UpdateAt<BoneRetrofitVerifySystem>(SystemUpdatePhase.Modification1);
 
+            // Run draw order on game 1.7 (AUDIT row 6). Both anchors are load-bearing. The layer + priority system runs in PreCulling
+            // BEFORE AreaBatchSystem: its priority write must land before UpdatePrefabs builds a run prefab's batches, and a new or
+            // changed run's layer before PassedCulling picks the batch tier this frame. The old-save migration sets the layer in
+            // Deserialize right AFTER RequiredComponentSystem (which adds SurfaceLayerData to old surfaces), before any culling.
+            updateSystem.UpdateBefore<SkiRunLayerSystem, Game.Rendering.AreaBatchSystem>(SystemUpdatePhase.PreCulling);
+            updateSystem.UpdateAfter<SkiRunLayerMigrationSystem, Game.Serialization.RequiredComponentSystem>(SystemUpdatePhase.Deserialize);
+
+            // Coach livery on game 1.7 (AUDIT row 7): the coach's meshes become decal receivers again. Deserialize is load-bearing: the
+            // write must land before culling builds the first coach batch (the material key is made once per mesh group).
+            updateSystem.UpdateAfter<SkiCoachLiverySystem, Game.Serialization.RequiredComponentSystem>(SystemUpdatePhase.Deserialize);
+
             // Low spans (hub row LiftLowSpan). AFTER the census at 4B for the same reason as the trains: the rope lanes LaneSystem built at
             // Modification4 are this frame's. The phase must stay Modification4B or the anchor is skipped.
             updateSystem.UpdateAfter<LiftClearanceSystem, LiftCensusSystem>(SystemUpdatePhase.Modification4B);

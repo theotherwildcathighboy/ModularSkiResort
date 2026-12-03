@@ -84,7 +84,8 @@ namespace SkiResortMod.Systems
         private const string SnowmakingPrefabName = "SkiRunSnowmakingA";
         private const string NightPrefabName = "SkiRunNightA";
         // The cat track wears the groomed pair (textures, winter alpha, snow slots) until it gets its own. Its prefab has
-        // RendererPriority 11 so its decal draws over a run it crosses.
+        // RendererPriority 11 so its decal draws over a run it crosses. On game 1.7 SkiRunLayerSystem sets the live order (-2, the top
+        // of the run order, Above layer).
         private const string CatTrackPrefabName = "SkiRunCatTrackA";
 
         // Texture file contract: missing files are logged once per load and their applications skipped (retried next load).
