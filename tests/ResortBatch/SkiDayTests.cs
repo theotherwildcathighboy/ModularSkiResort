@@ -133,6 +133,41 @@ namespace ResortBatch
             s_Check(SkiDayRules.CapacityWithParking(300.0, 300, ref l) == 300.0 && l == SkiDayLimit.Runs, W, "a tie keeps the old limit");
             s_Check(SkiDayRules.CapacityWithParking(300.0, 120, ref l) == 120.0 && l == SkiDayLimit.Parking, W, "parking smaller sets Parking");
             s_Check(SkiDayRules.ParkingPoolM == 1200f, W, "pool distance " + SkiDayRules.ParkingPoolM);
+
+            // Drive share (only the Car-class guests who drive park).
+            const string D = "skiday parking drive share";
+            s_Check(SkiDayRules.CarRoom(536, 226, 0, 1.0) == SkiDayRules.CarRoom(536, 226, 0), D, "share 1 = every guest drives (the first rule)");
+            s_Check(SkiDayRules.CarRoom(536, 226, 0, 0.5) == 512, D, "256 free spaces at share 0.5 = 512 guests: " + SkiDayRules.CarRoom(536, 226, 0, 0.5));
+            s_Check(SkiDayRules.CarRoom(536, 226, 100, 0.5) == 412, D, "100 on the way at 0.5 hold 50 spaces: (256-50)/0.5 = 412: " + SkiDayRules.CarRoom(536, 226, 100, 0.5));
+            s_Check(SkiDayRules.CarRoom(536, 226, 512, 0.5) == 0, D, "the room handed out and rebuilt as inbound is full, never twice");
+            for (int k = 1; k <= 20; k++)
+            {
+                double s = 0.3 + 0.035 * k;
+                int r = SkiDayRules.CarRoom(536, 226, 0, s);
+                int again = SkiDayRules.CarRoom(536, 226, r, s);
+                if (again != 0)
+                    s_Check(false, D, "share " + s + ": room " + r + " rebuilt as inbound leaves " + again);
+            }
+            s_Check(SkiDayRules.CarRoom(536, 226, 0, 0.1) == SkiDayRules.CarRoom(536, 226, 0, SkiDayRules.DriveShareMin), D, "share below the floor reads 0.3");
+            s_Check(SkiDayRules.CarRoom(536, 226, 0, double.NaN) == SkiDayRules.CarRoom(536, 226, 0, SkiDayRules.DriveShareMin), D, "NaN share reads the floor");
+            s_Check(SkiDayRules.CarRoom(536, 600, 0, 0.5) == 0 && SkiDayRules.CarRoom(0, 0, 10, 0.5) == 0, D, "a full or empty lot gives 0");
+            var t = SkiDayRules.NewTrack(SkiDayRules.TravelClass.Car);
+            s_Check(Math.Abs(SkiDayRules.DriveShare(t) - 0.5) < 1e-12 && Math.Abs(SkiDayRules.DriveShare(default) - 0.5) < 1e-12, D, "fresh and default tracks read the prior 0.5");
+            s_Check(!SkiDayRules.RecordDrive(ref t, SkiDayRules.ArrivalMode.Foot) && t.Drove == 0.0 && t.CameOtherWay == 0.0, D, "Foot is no information");
+            var drive = t;
+            for (int i = 0; i < 200; i++) SkiDayRules.RecordDrive(ref drive, SkiDayRules.ArrivalMode.Car);
+            s_Check(SkiDayRules.DriveShare(drive) > 0.9 && SkiDayRules.DriveShare(drive) <= 1.0, D, "all drive: " + SkiDayRules.DriveShare(drive));
+            var transit = t;
+            for (int i = 0; i < 200; i++) SkiDayRules.RecordDrive(ref transit, i % 3 == 0 ? SkiDayRules.ArrivalMode.Taxi : SkiDayRules.ArrivalMode.Transit);
+            s_Check(SkiDayRules.DriveShare(transit) == SkiDayRules.DriveShareMin, D, "none drive: the floor " + SkiDayRules.DriveShare(transit));
+            var corwen = t;   // Jan 5 on Corwen: 48 by car, 56 by transit, interleaved
+            for (int i = 0; i < 104; i++) SkiDayRules.RecordDrive(ref corwen, (i * 48) % 104 < 48 ? SkiDayRules.ArrivalMode.Car : SkiDayRules.ArrivalMode.Transit);
+            double cs = SkiDayRules.DriveShare(corwen);
+            s_Check(cs > 0.40 && cs < 0.52, D, "Corwen 48 / 104 learns about 0.46: " + cs);
+            int bike = 0;
+            var b = t;
+            if (SkiDayRules.RecordDrive(ref b, SkiDayRules.ArrivalMode.Bike)) bike++;
+            s_Check(bike == 1 && b.CameOtherWay == 1.0 && SkiDayRules.DriveShare(b) < 0.5, D, "a bike arrival lowers the share");
         }
 
         private static void Constants()
