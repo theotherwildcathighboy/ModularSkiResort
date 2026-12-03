@@ -17,7 +17,7 @@
 //     1.6.4 shape. Prefab entities are not saved.
 //     1.0.5 capacity round (DECISIONS 704, CAPACITY-1.0.5.md section 10.1): LODGES now get a real capacity = their lunch seats
 //     (LodgeDef.Seats = SkiCatalog.LunchSeatRatio x skiers a day: 100 / 55 / 200 / 135 / 300), set on the prefab entity at every Game load
-//     (Add or Set; LateInitialize runs once per prefab entity creation, PrefabInitializeSystem.cs:163-190, so nothing overwrites it).
+//     (Add or Set; LateInitialize runs once per prefab entity creation, Game.Prefabs init pass :163-190 in 1.7.0f1, so nothing overwrites it).
 //     SkiDaySystem keeps only the lunch share of our claimed skiers in a lodge's LocationVisitor buffer, so occupancy = (town visitors +
 //     lunch skiers) / seats. Sign, depot, school and patrol keep the removal (no capacity).
 //  P4 bus depot leisure: SkiBusDepot carries a vanilla LeisureProvider (efficiency 10, CityIndoors; a clone leftover, never meant as a
