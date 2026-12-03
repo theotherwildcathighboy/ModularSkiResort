@@ -174,7 +174,7 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.ResortTourismBonusPct)),
-                    "The most that your ski areas together add to the city's attractiveness, as an airport does. A ski area with a running " +
+                    "The most that your ski areas together add to the city's Tourist Appeal, as an airport does. A ski area with a running " +
                     "lift and a lodge adds 2 %. Each running lift adds 0.25 %. Each lodge point adds 0.25 %: Mountain Hut and A-Frame 1, " +
                     "Chalet 2, Summit and Grand 3, a merged building 2. The share of the resort that is open multiplies the total, so the " +
                     "bonus is highest in the ski season. 0 turns the bonus off. Default 10 %."

@@ -520,7 +520,7 @@ export const HUB_LOC = {
   spendTipTo: ["SkiResort.Hub.SPEND_TIP[TO]", "Tourism Overhaul gives tourists larger budgets, so this figure is much higher than without it."],
   bonusRow: ["SkiResort.Hub.BONUS_ROW", "Resort tourism bonus"],
   bonusOff: ["SkiResort.Hub.BONUS_OFF", "Off"],
-  bonusTip: ["SkiResort.Hub.BONUS_TIP", "Ski areas raise the whole city's attractiveness, as an airport does. That brings more tourists to the city, not more skiers to the runs."],
+  bonusTip: ["SkiResort.Hub.BONUS_TIP", "Ski areas raise the whole city's Tourist Appeal, as an airport does. That brings more tourists to the city, not more skiers to the runs."],
   bonusTipSeason: ["SkiResort.Hub.BONUS_TIP[Season]", "It is highest in the ski season, when the most runs are open."],
   bonusTipOff: ["SkiResort.Hub.BONUS_TIP[Off]", "The bonus is turned off in Options."],
   bonusTipBase: ["SkiResort.Hub.BONUS_TIP[Base]", "A ski area with a running lift and a lodge"],
