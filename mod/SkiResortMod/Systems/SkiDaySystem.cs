@@ -87,6 +87,7 @@ namespace SkiResortMod.Systems
         private NativeList<int> m_LodgePool, m_PoolRoom;
         private readonly List<int> m_PoolSpaces = new List<int>(4), m_PoolParked = new List<int>(4), m_PoolInbound = new List<int>(4);
         private readonly List<bool> m_PoolWasFull = new List<bool>(4);
+        private readonly List<double> m_PoolShare = new List<double>(4);   // the pool's drive share (SkiDayRules.DriveShare of its areas' car tracks)
         private int m_ParkingLines;   // gate open / full lines this load (capped)
         private SkiDayLunchShareSystem m_Lunch;  // 1.0.5 lunch share: gets the claimed citizens and the lodges after each pass (null-safe)
         private SkiGuestCounterSystem m_Counter; // registered before us (Mod.cs). Read only
@@ -412,6 +413,7 @@ namespace SkiResortMod.Systems
             m_PoolSpaces.Clear();
             m_PoolParked.Clear();
             m_PoolInbound.Clear();
+            m_PoolShare.Clear();
             var poolFree = new List<int>();
             for (int li = 0; li < n; li++)
             {
@@ -435,11 +437,17 @@ namespace SkiResortMod.Systems
                     m_PoolParked[pool] = parked[li];
                 }
                 m_PoolInbound[pool] += inboundByLodge.TryGetValue(m_Lodges[li].Lodge, out int inb) ? inb : 0;
+                // The pool's drive share: the largest of its members' areas (a pool spans two areas only in a rare layout; the larger share
+                // is the tighter gate).
+                int ti = SkiDayTiming.TrackIndex(m_Lodges[li].Area, (byte)SkiDayRules.TravelClass.Car);
+                double share = ti >= 0 && ti < m_Tracks.Length ? SkiDayRules.DriveShare(m_Tracks[ti]) : SkiDayRules.DriveSharePrior;
+                while (m_PoolShare.Count <= pool) m_PoolShare.Add(0.0);
+                m_PoolShare[pool] = Math.Max(m_PoolShare[pool], share);
             }
             while (m_PoolWasFull.Count < poolFree.Count) m_PoolWasFull.Add(false);
             for (int pool = 0; pool < poolFree.Count; pool++)
             {
-                int room = SkiDayRules.CarRoom(m_PoolSpaces[pool], m_PoolParked[pool], m_PoolInbound[pool]);
+                int room = SkiDayRules.CarRoom(m_PoolSpaces[pool], m_PoolParked[pool], m_PoolInbound[pool], m_PoolShare[pool]);
                 m_PoolRoom.Add(room);
                 bool full = room <= 0;
                 if (full != m_PoolWasFull[pool] && m_ParkingLines < 60)
@@ -447,8 +455,8 @@ namespace SkiResortMod.Systems
                     m_ParkingLines++;
                     Mod.Log.Info(Invariant($"SkiDays [parking] pool {pool} at {ClockText(SkiDayTiming.MinuteOfDay(m_Time.normalizedTime))}: ") +
                                  (full ? "FULL, car guests go to another lodge in reach or stay home" : "room again") +
-                                 Invariant($" ({m_PoolSpaces[pool]} space(s), {m_PoolParked[pool]} parked, {m_PoolInbound[pool]} of our car guest(s) on the way, ") +
-                                 Invariant($"usable {SkiDayRules.ParkingUsableShare:P0}: room {room})"));
+                                 Invariant($" ({m_PoolSpaces[pool]} space(s), {m_PoolParked[pool]} parked, {m_PoolInbound[pool]} of our Car-class guest(s) on the way, ") +
+                                 Invariant($"drive share {m_PoolShare[pool]:0.00}, usable {SkiDayRules.ParkingUsableShare:P0}: room {room} guest(s))"));
                 }
                 m_PoolWasFull[pool] = full;
             }
@@ -1911,7 +1919,9 @@ namespace SkiResortMod.Systems
                    Invariant($"; bus depots: sent {m.SentDepot} ({m.SentDepotCarless} carless past a nearer lodge), arrived {m.ArrivedDepot}") +
                    Invariant($"; deadlines pulled in {m.Pulled}; leisure counter held {m.Held} time(s), need met handed over {m.NeedMetHanded}") +
                    Invariant($"; parking: car guests sent past a full lot {m.ParkingRedirected}, car decisions refused (lots in reach full) {m.ParkingRefused}, ") +
-                   Invariant($"parking the limit in {m.ParkingLimitPasses} of {m.Passes} passes; powder ") +
+                   Invariant($"parking the limit in {m.ParkingLimitPasses} of {m.Passes} passes, every lot in reach full in {m.ParkingFullPasses}, ") +
+                   Invariant($"drive share {SkiDayRules.DriveShare(car):F2} (Car-class arrivals by car {car.Drove:F1} / other way {car.CameOtherWay:F1}, faded; prior ") +
+                   Invariant($"{SkiDayRules.DriveSharePrior:F1}); powder ") +
                    (double.IsNaN(m.PowderMax) ? "-" : m.PowderMax.ToString("F2", CultureInfo.InvariantCulture)) +
                    Invariant($" at most ({m.SnowHoursAtMax} snow-hours); confidence walk {Conf(mem, SkiDayRules.TravelClass.Walk):F2} car ") +
                    Invariant($"{Conf(mem, SkiDayRules.TravelClass.Car):F2} no car {Conf(mem, SkiDayRules.TravelClass.NoCarFar):F2}; ") + speeds;
@@ -4777,7 +4787,7 @@ namespace SkiResortMod.Systems
             // The counter hold (1.0.5): counters lowered to the arrival value, guests handed to VisitComplete at the 1.6 need-met time.
             public int Held, NeedMetHanded;
             // The parking gate (1.0.5): car claims sent past a full lot, car decisions refused (every lot in reach full), passes with Parking as the limit.
-            public int ParkingRedirected, ParkingRefused, ParkingLimitPasses;
+            public int ParkingRedirected, ParkingRefused, ParkingLimitPasses, ParkingFullPasses;
             public byte LimitAtMax;
 
             public static SkiDayMonth Empty() => new SkiDayMonth
@@ -4800,6 +4810,8 @@ namespace SkiResortMod.Systems
                 ParkingRefused += co.ParkingRefused;
                 if (co.Limit == (byte)SkiDayLimit.Parking)
                     ParkingLimitPasses++;
+                if (co.ParkingFull != 0)
+                    ParkingFullPasses++;
                 SentDepot += co.SentDepot;
                 SentDepotCarless += co.SentDepotCarless;
                 ArrivedDepot += ro.ArrivedDepot;

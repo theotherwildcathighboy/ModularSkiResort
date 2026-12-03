@@ -132,6 +132,9 @@ namespace SkiResortMod.Systems
             public double SpeedAllKmPerHour;
             /// <summary>T249: failures by cause (ReachCause 1-4), faded with Arrived and Failed (TrackKeep per outcome). Memory only.</summary>
             public double CauseNoRoute, CauseStuck, CauseNeverLeft, CauseOutOfTime;
+            /// <summary>1.0.5 parking gate: Car-class arrivals that drove (main mode Car) and that came another way (transit, taxi, bike),
+            /// faded by TrackKeep per sample (RecordDrive). DriveShare reads them. Memory only.</summary>
+            public double Drove, CameOtherWay;
         }
 
         /// <summary>T249: why a ski-day trip failed, as far as the claim's markers tell (ReachCauseOf). None = no claim made.</summary>
@@ -934,15 +937,53 @@ namespace SkiResortMod.Systems
         /// <summary>Lodges whose census circles (SkiParkingRules.RadiusM each) can overlap share one parking pool: centers within twice the radius.</summary>
         public const float ParkingPoolM = 2f * SkiParkingRules.RadiusM;
 
-        /// <summary>A pool's room for more car guests: floor(spaces x ParkingUsableShare) - parked now - our car guests still on the way (they
-        /// will park), never below 0. One car per guest: a claim is per citizen and takes its own car (one person per space). Spaces and parked
-        /// come from the lodge parking census (SkiLodgeParkingSystem); parked counts every car (the town's and our arrived guests').</summary>
-        public static int CarRoom(int spaces, int parked, int inboundCars)
+        /// <summary>A pool's room for more car guests, every one of them driving: CarRoom(spaces, parked, inbound, 1).</summary>
+        public static int CarRoom(int spaces, int parked, int inboundCars) => CarRoom(spaces, parked, inboundCars, 1.0);
+
+        /// <summary>A pool's room for more Car-class GUESTS (1.0.5 parking gate). Only the guests who drive park: about half of the Car class
+        /// takes transit (the game's pathfinder picks the mode; Corwen 2026-12-02: 48 by car, 56 by transit of 105). So, with s =
+        /// DriveShareClamp(<paramref name="driveShare"/>):
+        /// free spaces = floor(spaces x ParkingUsableShare) - parked now - s x our Car-class guests on the way; room = floor(free / s), never
+        /// below 0. Guests already there are not counted: the census's parked count holds the cars of those who drove (and the town's), and
+        /// those who came by transit hold no space. One car per driving guest (a claim is per citizen and takes its own car). Spaces and
+        /// parked come from the lodge parking census (SkiLodgeParkingSystem). s = 1 is the every-guest-drives rule of the first 1.0.5 build.</summary>
+        public static int CarRoom(int spaces, int parked, int inboundCarGuests, double driveShare)
         {
             if (spaces <= 0)
                 return 0;
+            double s = DriveShareClamp(driveShare);
             int usable = (int)math.floor(spaces * ParkingUsableShare);
-            return math.max(0, usable - math.max(0, parked) - math.max(0, inboundCars));
+            double free = usable - math.max(0, parked) - s * math.max(0, inboundCarGuests);
+            if (!(free > 0.0))
+                return 0;
+            return (int)math.min(math.floor(free / s + 1e-9), 1000000.0);
+        }
+
+        /// <summary>The drive share's prior, its weight (pseudo-samples) and its clamp. Prior 0.5: the Corwen soaks saw 40-46 % of Car-class
+        /// arrivals drive. Floor 0.3: a few transit samples never open the lot more than about threefold. Ceiling 1: every guest drives.</summary>
+        public const double DriveSharePrior = 0.5, DriveSharePriorWeight = 4.0, DriveShareMin = 0.3, DriveShareMax = 1.0;
+
+        public static double DriveShareClamp(double s) => !(s >= DriveShareMin) ? DriveShareMin : (s > DriveShareMax ? DriveShareMax : s);
+
+        /// <summary>The area's learned share of Car-class arrivals that drove: clamp((D + 4 x 0.5) / (D + O + 4), 0.3, 1), D and O the faded
+        /// counts (Confidence's form). A fresh track reads the prior 0.5.</summary>
+        public static double DriveShare(in ClassTrack t)
+        {
+            double d = t.Drove > 0.0 ? t.Drove : 0.0;
+            double o = t.CameOtherWay > 0.0 ? t.CameOtherWay : 0.0;
+            return DriveShareClamp((d + DriveSharePriorWeight * DriveSharePrior) / (d + o + DriveSharePriorWeight));
+        }
+
+        /// <summary>One Car-class arrival's mode (MainMode of its legs). Car = drove; Transit, Taxi, Bike = came another way; Foot = no
+        /// information (it also holds a ride that fell between two passes). Both counts fade by TrackKeep per sample. Returns whether it counted.</summary>
+        public static bool RecordDrive(ref ClassTrack t, ArrivalMode mode)
+        {
+            if (mode == ArrivalMode.Foot)
+                return false;
+            bool drove = mode == ArrivalMode.Car;
+            t.Drove = t.Drove * TrackKeep + (drove ? 1.0 : 0.0);
+            t.CameOtherWay = t.CameOtherWay * TrackKeep + (drove ? 0.0 : 1.0);
+            return true;
         }
 
         /// <summary>The area's room with the parking gate: min(<paramref name="capacity"/>, <paramref name="parkingPeople"/>) where parkingPeople = the

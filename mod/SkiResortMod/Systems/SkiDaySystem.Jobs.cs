@@ -273,6 +273,7 @@ namespace SkiResortMod.Systems
             // 1.0.5 parking gate: the room without parking (carless guests: walk, bus, transit), the parking term (-1 = ungated), the car claims
             // sent past a full lot to another lodge in reach, and the car decisions refused because every lot in reach was full (last sighting).
             public int CapacityCarless, ParkingPeople, ParkingRedirected, ParkingRefused;
+            public byte ParkingFull;   // 1.0.5: every gated pool of the area's target lodges had no room at this pass (measure)
         }
 
         /// <summary>ResolveJob's per-area outcome counters (one extra row for orphans).</summary>
@@ -969,6 +970,8 @@ namespace SkiResortMod.Systems
                     SkiDayRules.TravelClass tc = (SkiDayRules.TravelClass)c.Class;
                     SkiDayRules.LearnSpeed(ref t, tc, c.DistanceM, c.ClaimFrame, Now, TripKnobs);
                     bool all = SkiDayRules.LearnSpeedAll(ref t, tc, c.DistanceM, c.ClaimFrame, Now, TripKnobs);
+                    if (tc == SkiDayRules.TravelClass.Car)
+                        SkiDayRules.RecordDrive(ref t, SkiDayRules.MainMode(c.Legs));   // 1.0.5: the parking gate's drive share
                     MeasureWrite.Bump(Measure, mb + RM.SpeedLearn + cls * SpeedKind.Count + (all ? SpeedKind.Arrival : SpeedKind.NoInformation));
                     Tracks[ti] = t;
                 }
@@ -1739,6 +1742,7 @@ namespace SkiResortMod.Systems
                         LodgeCapacity = (int)math.min(lodgeCapacity, (long)int.MaxValue),
                         CapacityCarless = capacityCarless,
                         ParkingPeople = parkingPeople,
+                        ParkingFull = (byte)(parkingPeople >= 0 && parkingPeople <= act ? 1 : 0),
                     };
                     if (state == SkiDayRules.AreaState.Open)
                         anyOpen = true;
