@@ -583,6 +583,12 @@ namespace SkiResortMod
             // PrepareCleanUpSystem.cs:48-52). ModificationSystem runs in MainLoop (SystemOrder.cs:60), so this runs paused or not.
             updateSystem.UpdateAt<LodgeSupplySystem>(SystemUpdatePhase.Modification1);
 
+            // Park rules (game 1.7): park maintenance kept full (factor 1, no Low maintenance icon, no van), no visitor icons, no visitor
+            // capacity on our resort buildings, as on 1.6.4. Anchor AND interval (1024, the ParkAISystem interval) are load-bearing: it
+            // inherits that offset and runs right after ParkAISystem in the same frame, so no reader sees the low factor
+            // (UpdateSystem.cs:431-436).
+            updateSystem.UpdateAfter<ResortParkRulesSystem, Game.Simulation.ParkAISystem>(SystemUpdatePhase.GameSimulation);
+
             // Lodge numbers: same-tier lodges per ski area get a persisted number (SkiLodgeNumber, LodgeNumberRule) for the hub's car space
             // rows. Passes on a new attraction snapshot and every 256 frames. Phase NOT load-bearing (the hub keys its rows on Revision).
             updateSystem.UpdateAt<LodgeNumberSystem>(SystemUpdatePhase.GameSimulation);

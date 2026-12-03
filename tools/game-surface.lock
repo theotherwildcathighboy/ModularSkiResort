@@ -57,6 +57,8 @@ type Game.Buildings.Lot struct 158f58fe20 m_FrontHeights:float3 m_RightHeights:f
 type Game.Buildings.LotHeightSystem class a6e50b59ff
 type Game.Buildings.MailProducer struct 08e38ddd48 m_MailRequest:Entity m_SendingMail:ushort m_ReceivingMail:ushort m_DispatchIndex:byte m_LastUpdateTotalMail:ushort
 type Game.Buildings.Park struct 5aeb9bf4b2 m_Maintenance:short
+type Game.Buildings.ParkNotificationFlags enum a8096c9f61 None=0 LowMaintenance=1
+type Game.Buildings.ParkNotifications struct 9a4078526d m_Flags:ParkNotificationFlags
 type Game.Buildings.ParkingFacility struct b29c555896 m_ComfortFactor:float m_Flags:ParkingFacilityFlags
 type Game.Buildings.ParkingFacilityFlags enum 42975d0052 ParkingSpacesActive=1
 type Game.Buildings.PropertyRenter struct 7eb30d3d9f burst:r:SkiDaySystem,SkiLiftTicketSystem,SkiReachCensusSystem m_Property:Entity m_Rent:int
@@ -71,6 +73,8 @@ type Game.Buildings.SpawnLocationElement struct 0b9d4a9042 m_SpawnLocation:Entit
 type Game.Buildings.SpawnLocationType enum cb2beab215 None=0 SpawnLocation=1 HangaroundLocation=2 ParkingLane=3
 type Game.Buildings.Transformer struct 9e04ab252d
 type Game.Buildings.ValidationHelpers class 0412a1cdc1
+type Game.Buildings.VisitorNotificationFlags enum 491ea38cdb None=0 Crowded=1 NoVisitors=2
+type Game.Buildings.VisitorNotifications struct d5c00009d5 m_Flags:VisitorNotificationFlags m_CrowdedOccupancy:short m_EmptyCounter:short
 type Game.Buildings.WaterConsumer struct 798d24324d m_Pollution:float m_WantedConsumption:int m_FulfilledFresh:int m_FulfilledSewage:int m_FreshCooldownCounter:byte m_SewageCooldownCounter:byte m_Flags:WaterConsumerFlags
 type Game.Buildings.WaterConsumerFlags enum 8fc6712ac1 None=0 WaterConnected=1 SewageConnected=2
 type Game.Buildings.ZoneCheckSystem class 28898a0a16
@@ -388,6 +392,8 @@ type Game.Prefabs.ObjectRequirementType enum 82e490bf5a SelectOnly=1 IgnoreExpli
 type Game.Prefabs.OverlayConfigurationData struct 23dd49ef1a
 type Game.Prefabs.OverlayConfigurationPrefab class 71fe60614c
 type Game.Prefabs.Park class 355800f36c
+type Game.Prefabs.ParkData struct 165a181122 m_MaintenancePool:short m_AllowHomeless:bool
+type Game.Prefabs.ParkNotificationParameterData struct 2d6b1963d7 m_LowMaintenanceNotificationPrefab:Entity m_LowMaintenanceLimit:float m_LowMaintenanceClearLimit:float
 type Game.Prefabs.ParkingFacility class 523581f269
 type Game.Prefabs.ParkingLaneData struct 76f9308a2e burst:r:SkiLodgeParkingSystem m_SlotSize:float2 m_SlotAngle:float m_SlotInterval:float m_MaxCarLength:float m_RoadTypes:RoadTypes
 type Game.Prefabs.PathwayData struct 88dc4a897d m_SpeedLimit:float m_LeisureProvider:bool
@@ -456,6 +462,8 @@ type Game.Prefabs.Unlockable class d79602a945
 type Game.Prefabs.UtilityLane class dd427facc7
 type Game.Prefabs.UtilityLaneData struct 1010ca490f m_LocalConnectionPrefab:Entity m_LocalConnectionPrefab2:Entity m_NodeObjectPrefab:Entity m_VisualCapacity:float m_Hanging:float m_UtilityTypes:UtilityTypes
 type Game.Prefabs.VehicleSelectRequirementData struct e40ea4c8a4 m_LockedType:ComponentTypeHandle<Locked> m_ObjectRequirementType:BufferTypeHandle<ObjectRequirementElement> m_ThemeData:ComponentLookup<ThemeData> m_DefaultTheme:Entity
+type Game.Prefabs.VisitLocationData struct 5da0be0b85 m_Capacity:int
+type Game.Prefabs.VisitorNotificationParameterData struct 4372e115b6 m_CrowdedNotificationPrefab:Entity m_NoVisitorsNotificationPrefab:Entity m_CrowdedLimit:float m_CrowdedClearLimit:float m_OccupancySmoothing:float m_NoVisitorsDelayDays:float m_ActiveHoursStart:float m_ActiveHoursEnd:float
 type Game.Prefabs.WaterPipeParameterData struct d0a43c284d m_WaterService:Entity m_WaterNotification:Entity m_DirtyWaterNotification:Entity m_SewageNotification:Entity m_WaterPipeNotConnectedNotification:Entity m_SewagePipeNotConnectedNotification:Entity m_NotEnoughWaterCapacityNotification:Entity m_NotEnoughSewageCapacityNotification:Entity m_NotEnoughGroundwaterNotification:Entity m_NotEnoughSurfaceWaterNotification:Entity m_DirtyWaterPumpNotification:Entity m_WaterAndSewageAssetMenuPrefab:Entity m_GroundwaterReplenish:float m_GroundwaterPurification:int m_GroundwaterUsageMultiplier:float m_GroundwaterPumpEffectiveAmount:float m_SurfaceWaterUsageMultiplier:float m_SurfaceWaterPumpEffectiveDepth:float m_MaxToleratedPollution:float m_WaterPipePollutionSpreadInterval:int m_StaleWaterPipePurification:float
 type Game.Prefabs.WorkProviderParameterData struct e4280ec99a m_UneducatedNotificationPrefab:Entity m_EducatedNotificationPrefab:Entity m_UneducatedNotificationDelay:short m_EducatedNotificationDelay:short m_UneducatedNotificationLimit:float m_EducatedNotificationLimit:float m_SeniorEmployeeLevel:int
 type Game.Prefabs.Workplace class 0d036f0337
@@ -751,6 +759,7 @@ anchor PowerBridgeSystem before Game.Simulation.ElectricityBuildingGraphSystem M
 anchor PowerJoinRefusalSystem before Game.Tools.ValidationSystem.Components ModificationEnd
 anchor PowerJoinTooltipSystem after Game.UI.Tooltip.TempCostTooltipSystem UITooltip
 anchor QuickRunsTooltipSystem after Game.UI.Tooltip.TempCostTooltipSystem UITooltip
+anchor ResortParkRulesSystem after Game.Simulation.ParkAISystem GameSimulation interval{return 262144 / kUpdatesPerDay;}
 anchor ResortPlanMarksSystem before Game.Rendering.OverlayRenderSystem Rendering
 anchor ResortTourismBonusSystem after Game.Simulation.CityModifierUpdateSystem GameSimulation interval{return 256;}
 anchor SkiAreaRingOverlaySystem before Game.Rendering.OverlayRenderSystem Rendering

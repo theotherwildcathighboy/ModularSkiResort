@@ -1499,6 +1499,9 @@ namespace SkiResortMod.Systems
                 for (int i = 0; i < count; i++)
                 {
                     Efficiency factor = factors[i];
+                    // Game 1.7 ParkMaintenance is not part of the resort score (1.0.4 on 1.6.4 had no such factor; ResortParkRulesSystem).
+                    if (ParkRules.IgnoredInScore(factor.m_Factor))
+                        factor.m_Efficiency = 1f;
                     m_FactorValues[i] = factor.m_Efficiency;
                     // The three factors WorkProviderSystem writes (:279-281) split off for the top-level lodge slice.
                     if (factor.m_Factor == EfficiencyFactor.NotEnoughEmployees || factor.m_Factor == EfficiencyFactor.SickEmployees ||
@@ -1904,6 +1907,8 @@ namespace SkiResortMod.Systems
             for (int i = 0; i < count; i++)
             {
                 Efficiency factor = factors[i];
+                if (ParkRules.IgnoredInScore(factor.m_Factor))
+                    factor.m_Efficiency = 1f;   // game 1.7 ParkMaintenance: not in the score (merged vanilla parks too)
                 if (merged)
                     factor.m_Efficiency = MergeRules.OwnFactor(factor.m_Factor == EfficiencyFactor.LackResources, factor.m_Efficiency);
                 m_LodgeFactorValues[i] = factor.m_Efficiency;
