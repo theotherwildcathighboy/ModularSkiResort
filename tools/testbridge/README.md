@@ -29,8 +29,14 @@ the last 40 archive folders. `-NoStart` only archives (exit 1 = the game already
 (`--startEditor`, for imports and the `package` op).
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/start-game.ps1 -Label "<session> <why>"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/start-game.ps1 -Label "<session> <why>" -Playset "MSR Base Test"
 ```
+
+**Always pass `-Playset`.** The game boots into the last active playset, so a test without it can run on the wrong mod set
+(2026-12-02: a "MSR Base Test" smoke came up on "Standard Mod Set"). With `-Playset` the script waits for READY, checks the playset
+through the game's SDK (`tools/playset.ps1 -Action Ensure`), and on a mismatch switches, waits for the game to close and for Steam's
+cloud upload, starts again and checks once more. It returns at READY (exit 0) or names the failure (4 no READY, 5 the game did not
+close, 6 still wrong). A switch costs one extra boot (about 2 to 4 minutes). The bridge must be in the target playset.
 
 What the script runs (reference; do not start the game without the archive step):
 
