@@ -1914,7 +1914,17 @@ namespace SkiResortMod.Systems
                         continue;
                     // Car guests count against the room with parking, the others against the room without it (1.0.5).
                     if (!SkiDayRules.HasRoom(active[a], cls == SkiDayRules.TravelClass.Car ? co.CapacityPeople : co.CapacityCarless))
+                    {
+                        // Every pool in the area is full (car room = present + the pools' room): a parking refusal too, when the same
+                        // guest would fit without parking. Counted here because this check comes before the per-lot one below.
+                        if (last && cls == SkiDayRules.TravelClass.Car && SkiDayRules.HasRoom(active[a], co.CapacityCarless))
+                        {
+                            ClaimOut refused = Out[a];
+                            refused.ParkingRefused++;
+                            Out[a] = refused;
+                        }
                         continue;
+                    }
                     bool redirected = false;
                     if (cls == SkiDayRules.TravelClass.Car && !CarFits(li))
                     {

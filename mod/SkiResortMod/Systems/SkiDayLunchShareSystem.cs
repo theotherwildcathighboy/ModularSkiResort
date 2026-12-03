@@ -43,7 +43,7 @@ namespace SkiResortMod.Systems
         private readonly List<string> m_Names = new List<string>(8);
         private JobHandle m_Handle;
         private bool m_InFlight, m_HasRefresh, m_ArmedLogged, m_FirstLogged, m_ErrorLogged;
-        private int m_KeepPermille;
+        private int m_KeepPermille, m_EmptyRefreshes;
 
         private sealed class LodgeDay
         {
@@ -93,6 +93,7 @@ namespace SkiResortMod.Systems
             m_Day.Clear();
             m_DayKey = int.MinValue;
             m_RemovedThisLoad = 0;
+            m_EmptyRefreshes = 0;
         }
 
         // ---- SkiDaySystem's hand-over (main thread, after its pass completed) ----
@@ -131,10 +132,12 @@ namespace SkiResortMod.Systems
                 m_Handle.Complete();
                 if (m_InFlight)
                     Fold();
-                if (!m_ArmedLogged)
+                // ARMED waits for the first hand-over with lodges (SkiDaySystem's first passes come before its lodge list is built); a load
+                // without any still logs it, with 0, after 64 empty hand-overs, so the line is never silent.
+                if (!m_ArmedLogged && (m_LodgeEntities.Length > 0 || ++m_EmptyRefreshes >= 64))
                 {
                     m_ArmedLogged = true;
-                    Mod.Log.Info($"SkiDays [lunch]: ARMED - {m_LodgeEntities.Length} lodge(s); {m_KeepPermille / 10.0:0.0} % of the claimed skiers present " +
+                    Mod.Log.Info($"SkiDays [lunch]: ARMED - {m_LodgeEntities.Length} lodge(s);{m_KeepPermille / 10.0:0.0} % of the claimed skiers present " +
                                  "stay in the lodge's LocationVisitor buffer (stable by citizen hash), the rest are removed each pass, so vanilla occupancy = " +
                                  "(town visitors + lunch skiers) / seats; in memory only");
                 }
