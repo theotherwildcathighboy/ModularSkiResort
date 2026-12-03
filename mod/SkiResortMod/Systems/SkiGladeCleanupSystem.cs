@@ -407,7 +407,12 @@ namespace SkiResortMod.Systems
         {
             return run == Entity.Null ||
                    !EntityManager.Exists(run) ||
+#if SKI_DEV
+                   // T1 spike (r8/t1-spikes): a probe trail stands in for a 1.1 trail, which is a member owner without Area (PLAN T2c)
+                   (!EntityManager.HasComponent<Area>(run) && !EntityManager.HasComponent<SkiProbeTrail>(run));
+#else
                    !EntityManager.HasComponent<Area>(run);
+#endif
         }
 
         private string RunLabel(Entity run)

@@ -502,6 +502,13 @@ namespace SkiResortMod
 #if SKI_DEV
             updateSystem.UpdateAt<QuickRunsDevUISystem>(SystemUpdatePhase.UIUpdate);   // dev builds only (SKI_DEV)
 #endif
+#if SKI_DEV
+            // T1 trail spikes (r8/t1-spikes, dev builds only): the trigger and the probe entity work at UIUpdate (the dev triggers' idiom), the
+            // stroke sampling, the size wheel and the overlay in Rendering before OverlayRenderSystem (this frame's buffer; the frame's Brush
+            // entities exist by then, BrushRenderSystem draws them in the same phase).
+            updateSystem.UpdateAt<TrailSpikeUISystem>(SystemUpdatePhase.UIUpdate);
+            updateSystem.UpdateBefore<TrailSpikeSystem, Game.Rendering.OverlayRenderSystem>(SystemUpdatePhase.Rendering);
+#endif
             updateSystem.UpdateAfter<QuickRunsTooltipSystem, Game.UI.Tooltip.TempCostTooltipSystem>(SystemUpdatePhase.UITooltip);
 
             // Station placer (P0 probe of the Resort Planner round): a scripted ObjectToolBaseSystem subclass. ToolUpdate is load-bearing:
