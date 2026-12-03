@@ -137,7 +137,7 @@ namespace SkiResortMod.Systems
                 if (!m_ArmedLogged && (m_LodgeEntities.Length > 0 || ++m_EmptyRefreshes >= 64))
                 {
                     m_ArmedLogged = true;
-                    Mod.Log.Info($"SkiDays [lunch]: ARMED - {m_LodgeEntities.Length} lodge(s);{m_KeepPermille / 10.0:0.0} % of the claimed skiers present " +
+                    Mod.Log.Info($"SkiDays [lunch]: ARMED - {m_LodgeEntities.Length} lodge(s); {m_KeepPermille / 10.0:0.0} % of the claimed skiers present " +
                                  "stay in the lodge's LocationVisitor buffer (stable by citizen hash), the rest are removed each pass, so vanilla occupancy = " +
                                  "(town visitors + lunch skiers) / seats; in memory only");
                 }
