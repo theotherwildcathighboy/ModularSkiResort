@@ -1838,6 +1838,8 @@
   "SkiResort.Hub.NEXT[Run]": "Natural runs have no upkeep. The others pay upkeep per hectare.",
   "SkiResort.Hub.SKI_DAYS[RoomParking]": "Parking limits it to {N}",
   "SkiResort.Hub.SKI_DAYS_TIP[Parking]": "Car guests need free parking within 600 m of a road lodge. Other guests still come. To raise it, add parking near a road lodge.",
+  "SkiResort.Hub.MONEY_NOTE[District]": "A park district covers part of your resort. Guests who paid its entry fee skip the lift ticket.",
+  "SkiResort.Hub.MONEY_TIP[District]": "Guests on the game's park district visit pay its entry fee, not the lift ticket. Ski-day guests pay the ticket.",
   "SkiResort.LiftTooltip.ALIGN_OFFSET": "Offset from the straight line",
   "SkiResort.LiftTooltip.ALIGN_ANGLE": "Angle off straight",
   "SkiResort.LiftTooltip.ALIGN_DISTANCE": "Distance to the other station",

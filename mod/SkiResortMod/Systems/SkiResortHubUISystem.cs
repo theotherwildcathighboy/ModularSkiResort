@@ -43,7 +43,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The contract number (bindings.ts HUB_CONTRACT). Bump both together whenever a binding, trigger, field or meaning
         /// changes (Engine notes: Near HubContract lists what each number appended).</summary>
-        public const int HubContract = 62;
+        public const int HubContract = 63;
 
         /// <summary>The `contract` value the UI reads as "C# absent" (bindings.ts CONTRACT_ABSENT). Pushed after the one-shot "!!!"
         /// until the next load: the UI then shows its "not connected" notice instead of launchers that do nothing.</summary>
@@ -403,6 +403,9 @@ namespace SkiResortMod.Systems
                 // Contract 57 (1.0.3 R3-B): the ski season's first calendar month 1..12, the pass sale window's months.
                 writer.PropertyName("seasonFirstMonth");
                 writer.Write(Fin(value.SeasonFirstMonth));
+                // Contract 63 (B5): our resort buildings inside a vanilla park district (0 = none). The Money view shows a note above 0.
+                writer.PropertyName("parkDistrictBuildings");
+                writer.Write(Fin(value.ParkDistrictBuildings));
                 writer.TypeEnd();
             }
         }
@@ -422,7 +425,7 @@ namespace SkiResortMod.Systems
                        a.Month == b.Month &&
                        a.TourismBonusPct.Equals(b.TourismBonusPct) && a.TourismBonusSumPct.Equals(b.TourismBonusSumPct) &&
                        a.TourismBonusCapPct == b.TourismBonusCapPct && a.TouristsDayMean == b.TouristsDayMean &&
-                       a.SeasonFirstMonth == b.SeasonFirstMonth;
+                       a.SeasonFirstMonth == b.SeasonFirstMonth && a.ParkDistrictBuildings == b.ParkDistrictBuildings;
             }
 
             public override int GetHashCode(CityStats c)
@@ -447,6 +450,7 @@ namespace SkiResortMod.Systems
                     h = h * 31 + c.TourismBonusCapPct;
                     h = h * 31 + c.TouristsDayMean;
                     h = h * 31 + c.SeasonFirstMonth;
+                    h = h * 31 + c.ParkDistrictBuildings;
                     return h * 31 + c.Month;
                 }
             }
@@ -5024,6 +5028,7 @@ namespace SkiResortMod.Systems
             World.GetExistingSystemManaged<MountainJobsSystem>()?.AppendDump(sb);
             World.GetExistingSystemManaged<OffSeasonStaffSystem>()?.AppendDump(sb);
             World.GetExistingSystemManaged<LodgeSupplySystem>()?.AppendDump(sb);
+            World.GetExistingSystemManaged<LeisureDistrictCheckSystem>()?.AppendDump(sb);
             World.GetExistingSystemManaged<ResortParkRulesSystem>()?.AppendDump(sb);
             World.GetExistingSystemManaged<LodgeNumberSystem>()?.AppendDump(sb);
         }

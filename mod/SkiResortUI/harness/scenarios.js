@@ -48,7 +48,7 @@
     // Contract 50 (T226 / T225): Ash Flat's 2.9 % of a 10 % cap, a day mean of 2,430 tourists.
     tourismBonusPct: 2.93, tourismBonusSumPct: 2.93, tourismBonusCapPct: 10, touristsDayMean: 2430,
     // Contract 57 (1.0.3 R3-B): a December winter, its season starts in July (the pass sale window: August to November).
-    seasonFirstMonth: 7 };
+    seasonFirstMonth: 7, parkDistrictBuildings: 0 };
 
   const SIGN = E(101), SIGN2 = E(102);
   const runs = [
@@ -352,7 +352,7 @@
   const mergeCard = { shown: true, building: E(435), name: "Commercial Signature", area: "Ash Flat", tier: -1, allowedMask: 15, refusal: 0, state: 6,
     outcome: 0, charge: [180000, 120000, 410000, 640000, 0], monthly: [1800, 1200, 4200, 6100, 0], near: true, geometry: true, reachM: 800, affordMask: 31 };
   const snowCardHidden = { shown: false, report: Object.assign({}, snowReport, { known: false }) };
-  const base = { hubOpen: false, contract: 62, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
+  const base = { hubOpen: false, contract: 63, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
     resorts: [], resortLive: [], selectedResort: NULL, runs: [], runLive: [], lifts: [], problems: [], city, pisteMap: true, follow: 0, history: [],
     liftLine: { available: true, active: false, state: "PickBase" }, quickRuns, catTrackDeleteMode: false, catTrackSkiWay: false, lodgeParking,
     runReplaced: { seq: 0, from: { index: 0, version: 0 }, to: { index: 0, version: 0 } },
@@ -531,11 +531,11 @@
   // trip planner notes (unknown, and a detected mod with a long name that blocks ski days), Tourism Overhaul's note instead of the
   // Estimated tourists row, Realistic Workplaces' line. Notes wrap (2026-11-02 round 2: a cut note hid half its sentence), so these
   // scenarios hold the longest note texts against "never a scrollbar" and the cut-text check.
-  window.SkiScenarios["Big resort, notes (no run open, trip planner unknown, Realistic Workplaces)"] = Object.assign({}, base, { hubOpen: true,
+  window.SkiScenarios["Big resort, notes (no run open, trip planner unknown, Realistic Workplaces, park district)"] = Object.assign({}, base, { hubOpen: true,
     resorts: bigResorts, resortLive: [Object.assign({}, bigLive, { ticketGate: 3, runsOpen: 0, runsPartly: 0 }), live, live2], selectedResort: BIG,
     runs: bigRuns.concat(runs), runLive: bigRunLive.concat(runLive), lifts: bigLifts.concat(lifts), problems: bigProblems.concat(problems),
     history: [Object.assign({}, history[0], { sign: BIG }), history[0], history[1]], build: buildItems({ built: ["school"] }),
-    city: Object.assign({}, city, { tripPlanner: "?", tripPlannerBlocksSkiDays: false, realisticWorkplaces: true }) });
+    city: Object.assign({}, city, { tripPlanner: "?", tripPlannerBlocksSkiDays: false, realisticWorkplaces: true, parkDistrictBuildings: 3 }) });
   window.SkiScenarios["Big resort, notes (runs being checked, Tourism Overhaul, trip planner mod blocks ski days)"] = Object.assign({}, base, { hubOpen: true,
     resorts: bigResorts, resortLive: [Object.assign({}, bigLive, { ticketGate: 4 }), live, live2], selectedResort: BIG,
     runs: bigRuns.concat(runs), runLive: bigRunLive.concat(runLive), lifts: bigLifts.concat(lifts), problems: bigProblems.concat(problems),

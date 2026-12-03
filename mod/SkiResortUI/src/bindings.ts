@@ -21,7 +21,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 62;
+export const HUB_CONTRACT = 63;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -1198,6 +1198,9 @@ export interface CityStats {
   /** Contract 57 (1.0.3 R3-B): the ski season's first calendar month 1..12 (C# SkiClimateCalendar.SeasonFirstMonth), for the pass
    *  sale window (hubRules.saleWindow). 0 = not known. */
   seasonFirstMonth: number;
+  /** Contract 63 (B5): our resort buildings that stand inside a vanilla park district (C# LeisureDistrictCheckSystem.BuildingsInDistrict), 0 = none
+   *  or no district in the city. The Money view shows a note above 0. */
+  parkDistrictBuildings: number;
 }
 
 /**
@@ -1401,7 +1404,7 @@ export const FALLBACK = {
     known: false, daysPerYear: 0, scaleK: 4, backcountryPct: 40, ticketPrice: 0, snowGating: true,
     snowmakingMarginC: 2, snowVisualsOff: false, tourismOverhaul: false, realisticWorkplaces: false,
     tripPlanner: "", tripPlannerBlocksSkiDays: false, passShare: 50, passPrice: 400, month: -1,
-    tourismBonusPct: 0, tourismBonusSumPct: 0, tourismBonusCapPct: 10, touristsDayMean: -1, seasonFirstMonth: 0,
+    tourismBonusPct: 0, tourismBonusSumPct: 0, tourismBonusCapPct: 10, touristsDayMean: -1, seasonFirstMonth: 0, parkDistrictBuildings: 0,
   } as CityStats,
   /** The piste map is on by default (C# owns the value). */
   pisteMap: true,

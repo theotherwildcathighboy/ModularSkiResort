@@ -244,6 +244,8 @@ namespace SkiResortMod.Systems
         public int TourismBonusCapPct, TouristsDayMean;
         // Contract 57 (1.0.3 R3-B): the ski season's first calendar month 1..12 (SkiClimateCalendar.SeasonFirstMonth), for the pass sale window.
         public int SeasonFirstMonth;
+        // Contract 63 (B5): our resort buildings that stand inside a vanilla LeisureDistrict (LeisureDistrictCheckSystem), 0 = none or no district.
+        public int ParkDistrictBuildings;
 
         public bool Equals(CityStats o)
         {
@@ -255,7 +257,7 @@ namespace SkiResortMod.Systems
                    PassShare == o.PassShare && PassPrice == o.PassPrice && Month == o.Month &&
                    TourismBonusPct.Equals(o.TourismBonusPct) && TourismBonusSumPct.Equals(o.TourismBonusSumPct) &&
                    TourismBonusCapPct == o.TourismBonusCapPct && TouristsDayMean == o.TouristsDayMean &&
-                   SeasonFirstMonth == o.SeasonFirstMonth;
+                   SeasonFirstMonth == o.SeasonFirstMonth && ParkDistrictBuildings == o.ParkDistrictBuildings;
         }
 
         public override bool Equals(object obj)
@@ -284,6 +286,7 @@ namespace SkiResortMod.Systems
                 h = h * 31 + TourismBonusPct.GetHashCode();
                 h = h * 31 + TourismBonusCapPct;
                 h = h * 31 + TouristsDayMean;
+                h = h * 31 + ParkDistrictBuildings;
                 return h * 31 + Month;
             }
         }
@@ -385,6 +388,7 @@ namespace SkiResortMod.Systems
         private SkiLiftChargeSystem m_LiftCharge;
         private SkiBusChargeSystem m_BusCharge;
         private SkiMergeSystem m_Merge;
+        private LeisureDistrictCheckSystem m_DistrictCheck;   // B5 (contract 63): the hub note
         private ResortTourismBonusSystem m_Bonus;   // T226 bonus parts and the tourist day mean (contract 50)   // the merged buildings' monthly fee (BuildingsCost)
         private SkiLiftTicketSystem m_LiftTicket;            // DUMP only
         private CityServiceBudgetSystem m_CityServiceBudget;
@@ -652,6 +656,7 @@ namespace SkiResortMod.Systems
             m_BusCharge = World.GetOrCreateSystemManaged<SkiBusChargeSystem>();
             m_Merge = World.GetOrCreateSystemManaged<SkiMergeSystem>();
             m_Bonus = World.GetOrCreateSystemManaged<ResortTourismBonusSystem>();
+            m_DistrictCheck = World.GetOrCreateSystemManaged<LeisureDistrictCheckSystem>();
             m_LiftTicket = World.GetOrCreateSystemManaged<SkiLiftTicketSystem>();
             m_CityServiceBudget = World.GetOrCreateSystemManaged<CityServiceBudgetSystem>();
             m_Simulation = World.GetOrCreateSystemManaged<SimulationSystem>();
@@ -2866,6 +2871,7 @@ namespace SkiResortMod.Systems
                 TouristsDayMean = m_Bonus != null ? m_Bonus.TouristsDayMean : -1,
                 // contract 57: the season's first month 1..12 (the pass sale window, SkiPassRules)
                 SeasonFirstMonth = SkiClimateCalendar.SeasonFirstMonth(m_ClimateSystem, m_PrefabSystem),
+                ParkDistrictBuildings = m_DistrictCheck != null ? m_DistrictCheck.BuildingsInDistrict : 0,
             };
         }
 

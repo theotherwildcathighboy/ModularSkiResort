@@ -36,6 +36,19 @@ namespace SkiResortMod.Systems
         /// costs nothing, and it has to outlast deleting and redrawing a track section at any game speed.</summary>
         public const uint HoldFrames = 10923u;
 
+        /// <summary>B5 (OPP #3): an off-grid lodge whose prefab carries the game's OptionalElectricity keeps its ElectricityConsumer. The game
+        /// then asks for no power line (no cooldown, no warning, no efficiency factor below 1: DispatchElectricitySystem.HandleCooldown) and
+        /// the lodge takes power when a line reaches it. False restores the 1.0.x shape (all five consumers off), the one-line fallback if
+        /// the night look of an unpowered lodge is not wanted (a building with a consumer lights its windows by Connected, one without by
+        /// efficiency: ObjectInterpolateSystem.cs:337).</summary>
+        public const bool OffGridKeepsElectricity = true;
+
+        /// <summary>Off-grid keeps power: the prefab has the flag and the switch is on.</summary>
+        public static bool KeepsElectricity(bool prefabOptionalElectricity)
+        {
+            return OffGridKeepsElectricity && prefabOptionalElectricity;
+        }
+
         /// <summary>A consumer the switch tagged Updated for and that is still missing is tagged again after this many updates of the
         /// switch. So a prefab whose archetype lacks one (InitializeSystem.cs:178-208) is not tagged every frame.</summary>
         public const int RetagUpdates = 256;
@@ -96,10 +109,14 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Tag Updated now? Road and Unsupplied want a missing consumer back through vanilla's path, at most once per RetagUpdates.
+        /// OffGrid wants only the power consumer back, and only with <paramref name="keepsElectricity"/> (then <paramref name="consumerMissing"/>
+        /// is the ElectricityConsumer alone).
         /// <paramref name="updatesSinceTag"/> &lt; 0: not tagged in this streak.</summary>
-        public static bool ShouldTagUpdated(LodgeSupplyMode mode, bool consumerMissing, bool destroyedOrAbandoned, int updatesSinceTag)
+        public static bool ShouldTagUpdated(LodgeSupplyMode mode, bool consumerMissing, bool destroyedOrAbandoned, int updatesSinceTag,
+                                            bool keepsElectricity = false)
         {
-            if (mode == LodgeSupplyMode.OffGrid || !consumerMissing || destroyedOrAbandoned)
+            // OffGrid asks the game for no consumer, except the power one of a lodge that keeps it (an old save's lodge lost it).
+            if ((mode == LodgeSupplyMode.OffGrid && !keepsElectricity) || !consumerMissing || destroyedOrAbandoned)
                 return false;
             return updatesSinceTag < 0 || updatesSinceTag >= RetagUpdates;
         }
