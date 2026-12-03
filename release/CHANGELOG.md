@@ -25,6 +25,29 @@ Template (copy above the newest entry):
 Notes...
 ```
 
+## 1.0.5 (PDX version 6, 2026-12-03)
+
+- Save compatible with previous: yes
+- Layout versions: Binding 1, TreeMember 2, SeasonPass 1, HistoryMonth 2, MonthInProgress 2, RunPropMember 1, RunPropSettings 1, LodgeNumber 1, TrackSnow 1, RunName 1, MergedLodge 1, TrackPack 2, RulesStamp 1, PassPlan 1, PassArea 1
+- Do not load in older versions: no
+
+**Game version 1.7.0:**
+- The mod works on game version 1.7.0 (the Park Adventures update). The error message at every city load is gone.
+- Build lifts in the Resort Planner works again.
+- Resort buildings run at full efficiency again. The game's new park maintenance does not apply to them, and they show no "Low maintenance", "No visitors" or "Too crowded" icons.
+- Ski days last as long as before, and tourists ski again.
+- The guest count counts skiers only.
+- Runs and cat tracks draw over the ground in the right order again, also in old saves.
+- The coach shows its livery again.
+- Safety fences span ridges and gullies again.
+- Runs open in Edit mode. The game's new Replace mode is not available for runs.
+
+**Lodges and parking:**
+- Lodges have seats: A-frame 100, Hut 55, Mid 200, Summit 135, Grand 300. Town visitors and skiers on their lunch break share them.
+- Parking near a lodge limits how many skiers come by car. When the lots are full, the hub names parking as the limit. Skiers who walk or come by bus are not limited by parking.
+- Old resorts with little parking near their lodges may see fewer car skiers.
+- The bus depot no longer draws town visitors.
+
 ## 1.0.4 (PDX version 5, 2026-11-22)
 
 - Save compatible with previous: yes

@@ -56,15 +56,26 @@ namespace SaveBatch
             string path = System.IO.Path.Combine(root, "release", "CHANGELOG.md");
             if (C(System.IO.File.Exists(path), "SL-P1", "release/CHANGELOG.md not found"))
             {
-                // the newest entry's line names both types; every older entry's line names neither
-                var lines = System.IO.File.ReadAllLines(path)
-                                          .SkipWhile(l => !System.Text.RegularExpressions.Regex.IsMatch(l, @"^## \d+\.\d+\.\d+\b"))   // past the template block
-                                          .Select(l => l.Trim().TrimStart('-', '*').Trim())
-                                          .Where(t => t.StartsWith("Layout versions:")).ToList();
-                C(lines.Count >= 2 && lines[0].Contains("PassPlan 1") && lines[0].Contains("PassArea 1"), "SL-P1",
-                  "the newest changelog entry's layout line names PassPlan 1 and PassArea 1");
-                for (int i = 1; i < lines.Count; i++)
-                    C(!lines[i].Contains("PassPlan") && !lines[i].Contains("PassArea"), "SL-P1", "an older changelog entry names a 1.0.4 type: " + lines[i]);
+                // every entry from 1.0.4 on names both types (they shipped in 1.0.4); every entry before 1.0.4 names neither
+                var entries = new List<(Version ver, string layout)>();
+                Version cur = null;
+                foreach (string raw in System.IO.File.ReadAllLines(path))
+                {
+                    var h = System.Text.RegularExpressions.Regex.Match(raw, @"^## (\d+\.\d+\.\d+)\b");
+                    if (h.Success) { cur = new Version(h.Groups[1].Value); continue; }
+                    string t = raw.Trim().TrimStart('-', '*').Trim();
+                    if (cur != null && t.StartsWith("Layout versions:")) entries.Add((cur, t));   // cur == null: the template block
+                }
+                var shipped = new Version(1, 0, 4);
+                C(entries.Count >= 2 && entries[0].ver >= shipped, "SL-P1", "the newest changelog entry is 1.0.4 or later");
+                foreach (var (ver, layout) in entries)
+                {
+                    if (ver >= shipped)
+                        C(layout.Contains("PassPlan 1") && layout.Contains("PassArea 1"), "SL-P1",
+                          $"the {ver} changelog entry's layout line names PassPlan 1 and PassArea 1");
+                    else
+                        C(!layout.Contains("PassPlan") && !layout.Contains("PassArea"), "SL-P1", $"the {ver} entry (before 1.0.4) names a 1.0.4 type: " + layout);
+                }
             }
         }
 
