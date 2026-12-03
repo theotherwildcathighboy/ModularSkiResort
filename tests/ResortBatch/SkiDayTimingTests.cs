@@ -75,6 +75,45 @@ namespace ResortBatch
             LateEvidenceRows(check);   // ST44
             PullConstRows(check);      // ST45
             PullRows(check);           // ST46
+            HoldRows(check);           // ST47
+        }
+
+        // ST47 the 1.0.5 counter hold (game 1.7.0f1): the 1.6 need-met time and the write rule
+        private static void HoldRows(Func<bool, string, string, bool> check)
+        {
+            const string w = "skiday-timing ST47";
+            check(SkiDayTiming.NeedFilledCounter == 15 && SkiDayTiming.LeisureFull == 15, w, "need met = full counter 15");
+            check(SkiDayTiming.LeisureCitizenFrames == 1024u, w, "LeisureSystem citizen update 1024 frames");
+            // resident: counter 0 -> 1.6 counter 0 -> 254 / 1.92 = 133 updates; 8 -> 78 -> 92; 13 (the threshold) -> 127 -> 67
+            Nm(check, w, 0, 13, false, 133u * 1024u);
+            Nm(check, w, 8, 13, false, 92u * 1024u);
+            Nm(check, w, 13, 13, false, 67u * 1024u);
+            Nm(check, w, 13, 13, true, 106u * 1024u);   // tourist: 127 / 1.2 per update
+            Nm(check, w, 15, 13, false, 67u * 1024u);   // above the threshold reads as the threshold
+            Nm(check, w, 13, 0, false, 67u * 1024u);    // unknown threshold reads 13
+            Nm(check, w, -3, 13, false, 133u * 1024u);  // below 0 reads 0
+            double h13 = SkiDayTiming.HoursFor(SkiDayTiming.NeedMetFrames(13, 13, false)), h8 = SkiDayTiming.HoursFor(SkiDayTiming.NeedMetFrames(8, 13, false));
+            check(h13 > 6.0 && h13 < 6.6 && h8 > 8.3 && h8 < 9.0, w, "1.0.4 need-met stays 6-9 h: " + h13 + " / " + h8);
+            Hc(check, w, 12, 9, 1000u, 2000u, 5000u, 9);    // vanilla gained: held down to the arrival value
+            Hc(check, w, 9, 9, 1000u, 2000u, 5000u, -1);    // already there: no write
+            Hc(check, w, 7, 9, 1000u, 2000u, 5000u, -1);    // decayed below: never raised before need met
+            Hc(check, w, 9, 9, 1000u, 6000u, 5000u, 15);    // need met: hand-over write
+            Hc(check, w, 15, 9, 1000u, 6000u, 5000u, -1);   // handed over: once
+            Hc(check, w, 15, 15, 1000u, 2000u, 5000u, 13);  // an arrival at 15 is held at 13 (one gain never reaches VisitComplete before need met)
+            Hc(check, w, 14, 14, 1000u, 2000u, 5000u, 13);  // an arrival that already gained to 14 is held at 13
+            Hc(check, w, 12, 9, 4294967000u, 500u, 5000u, 9);   // frame wrap: 796 frames on site
+        }
+
+        private static void Nm(Func<bool, string, string, bool> check, string w, int counter, int threshold, bool tourist, uint expected)
+        {
+            uint got = SkiDayTiming.NeedMetFrames(counter, threshold, tourist);
+            check(got == expected, w, "NeedMetFrames(" + counter + ", " + threshold + ", " + tourist + ") " + got + " expected " + expected);
+        }
+
+        private static void Hc(Func<bool, string, string, bool> check, string w, int now, int arrival, uint arrFrame, uint frame, uint needMet, int expected)
+        {
+            int got = SkiDayTiming.HoldCounter(now, arrival, arrFrame, frame, needMet);
+            check(got == expected, w, "HoldCounter(" + now + ", " + arrival + ", " + arrFrame + ", " + frame + ") " + got + " expected " + expected);
         }
 
         private static bool Near(double a, double b, double eps)

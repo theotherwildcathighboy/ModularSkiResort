@@ -1968,6 +1968,9 @@ namespace SkiResortMod
                 { "SkiResort.Hub.NEXT[Lodge]", "To get ski-day guests, build a lodge within 800 m of the runs or lift stations." },
                 { "SkiResort.Hub.NEXT[Lift]", "To score runs in full, build a lift to their tops." },
                 { "SkiResort.Hub.NEXT[Run]", "Natural runs have no upkeep. The others pay upkeep per hectare." },
+                // 1.0.5 parking gate (DECISIONS 704): the Guests view's ski-day line when parking limits the room, and its tooltip.
+                { "SkiResort.Hub.SKI_DAYS[RoomParking]", "Parking limits it to {N}" },
+                { "SkiResort.Hub.SKI_DAYS_TIP[Parking]", "Car guests need free parking within 600 m of a road lodge. Other guests still come. To raise it, add parking near a road lodge." },
 
                 // --- Lift tooltips --------------------------------------------------------------------------
                 // Read by SkiLiftTooltipSystem through LocalizedString.Id(key), built once. These are not SkiResort.Hub.* keys, so the UI

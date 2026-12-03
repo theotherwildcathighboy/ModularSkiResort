@@ -130,6 +130,13 @@ namespace SkiResortMod
             Log.Info($"Tourism Overhaul detected: {TourismOverhaulDetected} (early check at mod load: mods that load after " +
                      "ours are not visible yet; checked again at each city load)");
 
+            // Layout guard first: its OnCreate compares the Burst-baked sizes of the vanilla structs our jobs hold with the running game's
+            // (the Burst library is loaded before OnLoad, ModManager AfterLoadAssembly). On a mismatch it switches the owning systems off
+            // at each load. No per-frame work; the phase only hosts the load hook.
+            updateSystem.UpdateAt<GameLayoutGuardSystem>(SystemUpdatePhase.GameSimulation);
+            // Lodge leisure points at each game load (1.0.5, game 1.7 leave roll). No per-frame work; the phase only hosts the load hook.
+            updateSystem.UpdateAt<SkiDayVenuePointsSystem>(SystemUpdatePhase.GameSimulation);
+
             // After vanilla AttractionSystem (same 16-frame cycle, inherited offset). It rewrites m_Attractiveness on that cycle, so our
             // write must land after it within the tick to win.
             updateSystem.UpdateAfter<SkiResortAttractivenessSystem, Game.Simulation.AttractionSystem>(
@@ -256,6 +263,9 @@ namespace SkiResortMod
             // ONE registration only. It is registered before SkiResortStatsSystem, so this line creates it (UpdateSystem.cs:178-181). Pause
             // stops it. The Editor never arms it.
             updateSystem.UpdateAfter<SkiDaySystem, Game.Simulation.LeisureSystem>(SystemUpdatePhase.GameSimulation);
+            // 1.0.5 lunch share: right after SkiDaySystem with the same interval (64), so it inherits that offset and schedules its job in the
+            // frame SkiDaySystem handed over the claimed citizens. Its own job handle: vanilla LocationVisitor readers never wait on the claim chain.
+            updateSystem.UpdateAfter<SkiDayLunchShareSystem, SkiDaySystem>(SystemUpdatePhase.GameSimulation);
             // Homes and hotels near each ski area (hub row 27): a read of the household list. Not anchored.
             updateSystem.UpdateAt<SkiReachCensusSystem>(SystemUpdatePhase.GameSimulation);
             // Lodge parking census. It reads the attraction snapshot's lodge list and the lane search tree (reader handle). Not anchored.

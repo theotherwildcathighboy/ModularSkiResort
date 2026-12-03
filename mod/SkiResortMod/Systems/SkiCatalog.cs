@@ -395,6 +395,7 @@ namespace SkiResortMod.Systems
         public readonly double Mu;               // summer share
         public readonly double MuSummit;         // summer share when summit-served (within Ladder.SummitServedRadiusM of a top station)
         public readonly int Capacity;            // skiers a day (ski-day capacity)
+        public readonly int Seats;               // lunch seats = the lodge's VisitLocationData capacity (1.0.5): SeatsFor(Capacity)
         public readonly int PriceTolerance;      // ticket price added before the ski-day price factor falls
         public readonly int Jobs;                // informational: the prefab's Workplace is the truth
         public readonly int SignJobs;            // jobs the linked Welcome Sign carries for a roadless row (MountainJobsSystem)
@@ -421,6 +422,7 @@ namespace SkiResortMod.Systems
             Mu = mu;
             MuSummit = muSummit;
             Capacity = capacity;
+            Seats = SeatsFor(capacity);
             PriceTolerance = priceTolerance;
             Jobs = jobs;
             BuildCost = buildCost;
@@ -434,6 +436,15 @@ namespace SkiResortMod.Systems
 
         /// <summary>Alias of Capacity (LodgeRoad / SkiDayRules callers).</summary>
         public double SkiersPerDay => Capacity;
+
+        /// <summary>Lunch seats for a design day of <paramref name="skiersPerDay"/>: SkiCatalog.LunchSeatRatio × skiers, rounded to the nearest 5
+        /// (half up). 360 → 100, 200 → 55, 720 → 200, 480 → 135, 1080 → 300 (ResortBatch). 0 or less gives 0.</summary>
+        public static int SeatsFor(int skiersPerDay)
+        {
+            if (skiersPerDay <= 0)
+                return 0;
+            return (int)System.Math.Floor(SkiCatalog.LunchSeatRatio * skiersPerDay / 5.0 + 0.5) * 5;
+        }
     }
 
     /// <summary>The ski school: +ScoreValue to S and locals × DemandFactor while a green run counts.</summary>
@@ -575,6 +586,12 @@ namespace SkiResortMod.Systems
 
     public static class SkiCatalog
     {
+        /// <summary>Lunch seats per design-day skier (1.0.5, DECISIONS 704): real lodges seat about 0.28 of a design day (lunch peak demand over
+        /// a turnover of 3-4; docs/research/game-1.7.0/SKI-CAPACITY-REAL-WORLD.md). LodgeDef.Seats derives from it; the lodge prefabs carry
+        /// Seats as VisitLocationData (ResortParkRulesSystem), and SkiDaySystem keeps this share of the claimed skiers on site in the lodge's
+        /// LocationVisitor buffer (the lunch crowd).</summary>
+        public const double LunchSeatRatio = 0.28;
+
         // PrefabID type names. Pure file: no Game reference. SkiPrefabCatalogSystem.OnCreate asserts that each equals
         // nameof(PowerLinePrefab) / nameof(StaticObjectPrefab) / nameof(BuildingPrefab) / nameof(SurfacePrefab).
         public const string TypeLine = "PowerLinePrefab";

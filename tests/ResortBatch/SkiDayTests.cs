@@ -45,6 +45,9 @@ namespace ResortBatch
             Travel();
             Deadline();
             Chances();
+            LodgePoints();
+            LunchShare();
+            ParkingGate();
             ChanceProperties();
             Rolls();
             BackOff();
@@ -80,6 +83,58 @@ namespace ResortBatch
             return x.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
         }
 
+        /// <summary>ST-LP (1.0.5): lodge points for grade 15 at a full lodge. Prefab-script defaults: grade = min(15, 10 x venue / 34), value 0.6
+        /// at occupancy 1.0 gives 85 (CAPACITY-1.0.5.md section 10.1); value 1 gives 51; an unreachable grade gives the cap.</summary>
+        private static void LodgePoints()
+        {
+            const string W = "skiday lodge points";
+            Func<double, double> lin = v => Math.Min(15.0, 10.0 * v / 34.0);
+            int p = SkiDayRules.LodgePointsForFullGrade(lin, 0.6, 15, 255, out bool capped);
+            s_Check(p == 85 && !capped, W, "defaults at full: " + p + " capped " + capped + ", want 85");
+            p = SkiDayRules.LodgePointsForFullGrade(lin, 1.0, 15, 255, out capped);
+            s_Check(p == 51 && !capped, W, "defaults empty: " + p + ", want 51");
+            p = SkiDayRules.LodgePointsForFullGrade(v => Math.Min(15.0, v / 20.0), 0.6, 15, 255, out capped);
+            s_Check(p == 255 && capped, W, "unreachable: " + p + " capped " + capped + ", want 255 capped");
+            p = SkiDayRules.LodgePointsForFullGrade(lin, 0.0, 15, 255, out capped);
+            s_Check(p == 255 && capped, W, "value 0: " + p + ", want 255 capped");
+        }
+
+        /// <summary>ST-LS (1.0.5): the lunch share keeps about LunchSeatRatio of the claimed skiers, the same ones every time.</summary>
+        private static void LunchShare()
+        {
+            const string W = "skiday lunch share";
+            int pm = SkiDayRules.LunchKeepPermille(SkiCatalog.LunchSeatRatio);
+            s_Check(pm == 280, W, "permille " + pm + ", want 280");
+            s_Check(SkiDayRules.LunchKeepPermille(-1) == 0 && SkiDayRules.LunchKeepPermille(2) == 1000, W, "permille clamp");
+            int kept = 0, n = 20000;
+            bool stable = true;
+            for (int i = 1; i <= n; i++)
+            {
+                bool k = SkiDayRules.LunchKeep(i * 7 + 3, 1 + (i % 3), pm);
+                stable &= k == SkiDayRules.LunchKeep(i * 7 + 3, 1 + (i % 3), pm);
+                if (k) kept++;
+            }
+            double share = kept / (double)n;
+            s_Check(stable, W, "not stable");
+            s_Check(share > 0.26 && share < 0.30, W, "share " + share.ToString("0.000") + " not about 0.28");
+            s_Check(!SkiDayRules.LunchKeep(5, 1, 0) && SkiDayRules.LunchKeep(5, 1, 1000), W, "0 keeps none, 1000 keeps all");
+        }
+
+        /// <summary>ST-PG (1.0.5): the parking gate's pure rules.</summary>
+        private static void ParkingGate()
+        {
+            const string W = "skiday parking gate";
+            s_Check(SkiDayRules.CarRoom(536, 226, 0) == 256, W, "Corwen 536/226: " + SkiDayRules.CarRoom(536, 226, 0) + ", want floor(482.4)-226 = 256");
+            s_Check(SkiDayRules.CarRoom(536, 226, 300) == 0, W, "inbound past the room gives 0");
+            s_Check(SkiDayRules.CarRoom(0, 0, 0) == 0 && SkiDayRules.CarRoom(-3, 0, 0) == 0, W, "no spaces gives 0");
+            s_Check(SkiDayRules.CarRoom(100, 95, 0) == 0, W, "90 % usable: 95 parked of 100 is full");
+            SkiDayLimit l = SkiDayLimit.Runs;
+            s_Check(SkiDayRules.CapacityWithParking(300.0, -1, ref l) == 300.0 && l == SkiDayLimit.Runs, W, "ungated keeps capacity and limit");
+            s_Check(SkiDayRules.CapacityWithParking(300.0, 300, ref l) == 300.0 && l == SkiDayLimit.Runs, W, "a tie keeps the old limit");
+            s_Check(SkiDayRules.CapacityWithParking(300.0, 120, ref l) == 120.0 && l == SkiDayLimit.Parking, W, "parking smaller sets Parking");
+            s_Check(SkiDayRules.ParkingPoolM == 1200f, W, "pool distance " + SkiDayRules.ParkingPoolM);
+        }
+
         private static void Constants()
         {
             const string w = "skiday A const";
@@ -113,12 +168,12 @@ namespace ResortBatch
                   Ascii(Rules.ResidentSalt) == "SKIDAYS1" && Ascii(Rules.TouristSalt) == "SKIDAYS2", w, "salts \"SKIDAYS1\" / \"SKIDAYS2\"");
 
             // Enum literals: the DUMP counters index by them. SkiDayLimit is gate R17's SKI_DAY_LIMIT.
-            Check((byte)SkiDayLimit.None == 0 && (byte)SkiDayLimit.Runs == 1 && (byte)SkiDayLimit.Lodges == 2, w, "SkiDayLimit 0/1/2");
+            Check((byte)SkiDayLimit.None == 0 && (byte)SkiDayLimit.Runs == 1 && (byte)SkiDayLimit.Lodges == 2 && (byte)SkiDayLimit.Parking == 3, w, "SkiDayLimit 0/1/2/3");
             Check((byte)GK.Resident == 0 && (byte)GK.Tourist == 1, w, "GuestKind 0/1");
             Check((byte)TC.Walk == 0 && (byte)TC.Car == 1 && (byte)TC.NoCarFar == 2 && (byte)TC.None == 3, w, "TravelClass 0-3");
             Check((byte)Reject.None == 0 && (byte)Reject.NotDeciding == 1 && (byte)Reject.Busy == 2 && (byte)Reject.Ill == 3 &&
                   (byte)Reject.TripsPending == 4 && (byte)Reject.NotInBuilding == 5 && (byte)Reject.HouseholdExcluded == 6 &&
-                  (byte)Reject.NotAtHome == 7 && (byte)Reject.OutingNotSpent == 8, w, "Reject 0-8");
+                  (byte)Reject.NotAtHome == 7 && (byte)Reject.OnOuting == 8, w, "Reject 0-8");
             Check((byte)LodgeReject.None == 0 && (byte)LodgeReject.NotLodge == 1 && (byte)LodgeReject.NotInstalled == 2 &&
                   (byte)LodgeReject.Inactive == 3 && (byte)LodgeReject.Destroyed == 4 && (byte)LodgeReject.NoLeisureTag == 5 &&
                   (byte)LodgeReject.NoRoad == 6 && (byte)LodgeReject.NotSlopeside == 7, w, "LodgeReject 0-7");
@@ -160,7 +215,6 @@ namespace ResortBatch
         {
             Rules.CitizenFacts c = BaseResident();
             c.HouseholdTourist = true;
-            c.HouseholdAttendingEvent = true;
             return c;
         }
 
@@ -188,7 +242,7 @@ namespace ResortBatch
                 ("MovingAway", (ref Rules.CitizenFacts c) => c.HouseholdMovingAway = true, Reject.HouseholdExcluded, Reject.HouseholdExcluded),
                 ("LodgingSeeker", (ref Rules.CitizenFacts c) => c.HouseholdLodgingSeeker = true, Reject.None, Reject.HouseholdExcluded),
                 ("AtHome false", (ref Rules.CitizenFacts c) => c.AtHome = false, Reject.NotAtHome, Reject.NotAtHome),
-                ("AttendingEvent false", (ref Rules.CitizenFacts c) => c.HouseholdAttendingEvent = false, Reject.None, Reject.OutingNotSpent),
+                ("OnOuting", (ref Rules.CitizenFacts c) => c.HouseholdOnOuting = true, Reject.None, Reject.OnOuting),
                 ("TripCount 1 + AtHome false (order)", (ref Rules.CitizenFacts c) => { c.TripCount = 1; c.AtHome = false; }, Reject.TripsPending, Reject.TripsPending),
             };
             for (int i = 0; i < rows.Length; i++)
@@ -202,10 +256,9 @@ namespace ResortBatch
                 Reject gotT = Rules.CheckCitizen(t, out GK kindT);
                 Check(gotT == rows[i].tourist && kindT == GK.Tourist, w + " tourist", $"{rows[i].name}: {gotT} / {kindT}, expected {rows[i].tourist} / Tourist");
             }
-            // A resident ignores AttendingEvent either way. The base has it false, and true changes nothing.
-            Rules.CitizenFacts ev = BaseResident();
-            ev.HouseholdAttendingEvent = true;
-            Check(Rules.CheckCitizen(ev, out GK _) == Reject.None, w + " resident", "AttendingEvent true is ignored for residents");
+            // A tourist back in the hotel with no active outing is claimable (game 1.7: AttendingEvent goes when the meeting ends).
+            Rules.CitizenFacts ev = BaseTourist();
+            Check(Rules.CheckCitizen(ev, out GK _) == Reject.None, w + " tourist", "no active outing → None");
         }
 
         private static Rules.LodgeFacts GoodLodge(float nearest)

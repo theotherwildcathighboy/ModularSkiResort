@@ -513,6 +513,7 @@ export const HUB_LOC = {
   skiDaysTipNoLodge: ["SkiResort.Hub.SKI_DAYS_TIP[NoLodge]", "Needs an active lodge within 800 m of runs or stations, with a road or a cat track. The Hut and Summit need neither."],
   skiDaysTipRuns: ["SkiResort.Hub.SKI_DAYS_TIP[Runs]", "To raise the skier room, draw more or bigger runs. A green run holds 3 times a black one, a natural run half as much."],
   skiDaysTipLodges: ["SkiResort.Hub.SKI_DAYS_TIP[Lodges]", "To raise the skier room, build more or bigger lodges. Powder adds up to 25 %."],
+  skiDaysTipParking: ["SkiResort.Hub.SKI_DAYS_TIP[Parking]", "Car guests need free parking within 600 m of a road lodge. Other guests still come. To raise it, add parking near a road lodge."],
   // T226 / T225 (DECISIONS 666, 668): the Overview tourism group.
   spendRow: ["SkiResort.Hub.SPEND_ROW", "Tourist spending drawn"],
   spendTip: ["SkiResort.Hub.SPEND_TIP", "An estimate: this ski area's share of what tourists spend in the city in a month, at its hotels, shops and leisure places."],
@@ -933,6 +934,7 @@ export const HUB_FMT = {
   /* {N} = skiDaysCap, the capacity at once */
   skiDaysRoomRuns: ["SkiResort.Hub.SKI_DAYS[RoomRuns]", "Runs limit it to {N}"],
   skiDaysRoomLodges: ["SkiResort.Hub.SKI_DAYS[RoomLodges]", "Lodges limit it to {N}"],
+  skiDaysRoomParking: ["SkiResort.Hub.SKI_DAYS[RoomParking]", "Parking limits it to {N}"],
   skiDaysRoom: ["SkiResort.Hub.SKI_DAYS[Room]", "Room for {N}"],
   /* The Ski days row's tooltip: the three classes partition {SENT} ("close by" = the walk class). */
   skiDaysTipSent: ["SkiResort.Hub.SKI_DAYS_TIP[Sent]", "{MONTH}: {SENT} sent, {ARRIVED} reached a lodge"],

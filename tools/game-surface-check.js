@@ -253,11 +253,14 @@ function indexDecompile(rootDir) {
 
 // ---- the mod's source ------------------------------------------------------------------------------------------------------------------
 
+// Generated FROM the lock (tools/layout-guard-gen.js, preflight LAYOUTGUARD): scanning it would feed the lock back into itself.
+const GENERATED_FROM_LOCK = new Set(["GameLayoutTable.cs"]);
+
 function walkCs(dir, out) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     if (e.isDirectory()) {
       if (e.name !== "bin" && e.name !== "obj" && e.name !== "Package") walkCs(path.join(dir, e.name), out);
-    } else if (e.name.endsWith(".cs")) out.push(path.join(dir, e.name));
+    } else if (e.name.endsWith(".cs") && !GENERATED_FROM_LOCK.has(e.name)) out.push(path.join(dir, e.name));
   }
   return out;
 }

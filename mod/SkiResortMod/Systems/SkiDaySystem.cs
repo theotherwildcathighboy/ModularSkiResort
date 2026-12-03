@@ -83,6 +83,12 @@ namespace SkiResortMod.Systems
         private SnowLineSystem m_SnowLine;
         private LiftCensusSystem m_LiftCensus;
         private SkiLodgeParkingSystem m_Parking; // registered after us. It is resolved at each load (null-safe)
+        // 1.0.5 parking gate (BuildParkingPools, main thread before each pass): per lodge its pool (-1 ungated), per pool the car room.
+        private NativeList<int> m_LodgePool, m_PoolRoom;
+        private readonly List<int> m_PoolSpaces = new List<int>(4), m_PoolParked = new List<int>(4), m_PoolInbound = new List<int>(4);
+        private readonly List<bool> m_PoolWasFull = new List<bool>(4);
+        private int m_ParkingLines;   // gate open / full lines this load (capped)
+        private SkiDayLunchShareSystem m_Lunch;  // 1.0.5 lunch share: gets the claimed citizens and the lodges after each pass (null-safe)
         private SkiGuestCounterSystem m_Counter; // registered before us (Mod.cs). Read only
         // The six vanilla trip systems whose ComponentSystemBase.Enabled is read at each Game load and every armed pass. SystemOrder
         // registers all six before any mod's OnLoad (SystemOrder.cs:352-353, :375, :377, :393-394; GameManager.cs:615 before :618, 1.6.2
@@ -116,6 +122,7 @@ namespace SkiResortMod.Systems
         private ComponentLookup<HomelessHousehold> m_HomelessLookup;
         private ComponentLookup<MovingAway> m_MovingAwayLookup;
         private ComponentLookup<AttendingEvent> m_AttendingEventLookup;
+        private EntityStorageInfoLookup m_EntityLookup;   // AttendingEvent.IsActive (game 1.7)
         private ComponentLookup<LodgingSeeker> m_LodgingSeekerLookup;
         private ComponentLookup<LodgingProvider> m_LodgingProviderLookup;
         private ComponentLookup<HouseholdNeed> m_HouseholdNeedLookup;
@@ -137,6 +144,8 @@ namespace SkiResortMod.Systems
         private ComponentLookup<Worker> m_WorkerLookup;
         private ComponentLookup<AttendingMeeting> m_AttendingMeetingLookup;
         private ComponentLookup<Citizen> m_CitizenLookup;
+        // LeisureConfigData.m_LeisureCounterSeekThreshold, read at load by CapLine (0 until then: SkiDayTiming.NeedMetFrames reads 13).
+        private int m_SeekThreshold;
         private ComponentLookup<TravelPurpose> m_TravelPurposeLookup;
         private ComponentLookup<Game.Citizens.CurrentTransport> m_CurrentTransportLookup;
         private ComponentLookup<Game.Creatures.CurrentVehicle> m_CurrentVehicleLookup;
@@ -349,6 +358,141 @@ namespace SkiResortMod.Systems
         /// without the open-today test). The xz values go into <paramref name="targetXz"/> (cleared first). Main thread. It COMPLETES the
         /// pass handle (the jobs write LodgePresale, the site list and the tracks). This is a sync point, once per area per season.
         /// NotReady: unarmed or unknown sign, or no score yet (first-write hold). NoTarget: the area has no such lodge.</summary>
+        /// <summary>The citizens of every tracked ski day on the way or on site (states 0 and 1) into <paramref name="into"/> (cleared
+        /// first). Main thread. It COMPLETES the pass handle (the jobs write the claim list), a sync point once per guest-counter leisure scan
+        /// (256 frames), the TryCopyPresaleInputs precedent. Empty while unarmed or switched off (layout guard): no ski day, no leisure guest.
+        /// 1.0.5: SkiGuestCounterSystem counts a leisure guest only when this set holds it (game 1.7.0f1 sends vanilla leisure seekers of
+        /// every type to our lodges, leisure types became preferences).</summary>
+        /// <summary>1.0.5 parking gate: groups the road lodges with a finished parking census into pools (centers within
+        /// SkiDayRules.ParkingPoolM: their 600 m circles can share spaces) and gives each pool its car room = SkiDayRules.CarRoom(the largest
+        /// member's spaces with its parked count, Σ our car guests on the way to any member). A lodge without a census, a depot and a roadless
+        /// lodge are ungated (-1). Main thread, the previous pass is complete; the census is managed data (no sync). Logs a pool's turn to full
+        /// and back (at most 60 lines a load).</summary>
+        private void BuildParkingPools()
+        {
+            int n = m_Lodges.Length;
+            m_LodgePool.Resize(n, NativeArrayOptions.ClearMemory);
+            m_PoolRoom.Clear();
+            var spaces = new int[n];
+            var parked = new int[n];
+            var pos = new float2[n];
+            var gated = new bool[n];
+            for (int li = 0; li < n; li++)
+            {
+                m_LodgePool[li] = -1;
+                LodgeJob lj = m_Lodges[li];
+                if (m_Parking == null || lj.IsDepot != 0 || lj.NoRoadNeeded != 0 || lj.Merged != 0 || lj.Lodge == Entity.Null)
+                    continue;
+                if (!m_Parking.TryGetParking(lj.Lodge, out LodgeParking p) || !p.Done)
+                    continue;
+                gated[li] = true;
+                spaces[li] = p.CarSpaces;
+                parked[li] = p.Parked;
+                pos[li] = p.Position;
+            }
+            // Pools: union by distance (a handful of lodges: O(n^2)).
+            var root = new int[n];
+            for (int i = 0; i < n; i++) root[i] = i;
+            int Find(int x) { while (root[x] != x) { root[x] = root[root[x]]; x = root[x]; } return x; }
+            for (int i = 0; i < n; i++)
+            {
+                if (!gated[i]) continue;
+                for (int j = i + 1; j < n; j++)
+                    if (gated[j] && math.distance(pos[i], pos[j]) <= SkiDayRules.ParkingPoolM)
+                        root[Find(j)] = Find(i);
+            }
+            var inboundByLodge = new Dictionary<Entity, int>();
+            for (int c = 0; c < m_Claims.Length; c++)
+            {
+                SkiDayClaim cl = m_Claims[c];
+                if (cl.State == 0 && cl.Class == (byte)SkiDayRules.TravelClass.Car)
+                    inboundByLodge[cl.Lodge] = (inboundByLodge.TryGetValue(cl.Lodge, out int k) ? k : 0) + 1;
+            }
+            var poolOfRoot = new Dictionary<int, int>();
+            m_PoolSpaces.Clear();
+            m_PoolParked.Clear();
+            m_PoolInbound.Clear();
+            var poolFree = new List<int>();
+            for (int li = 0; li < n; li++)
+            {
+                if (!gated[li]) continue;
+                int r = Find(li);
+                if (!poolOfRoot.TryGetValue(r, out int pool))
+                {
+                    pool = poolFree.Count;
+                    poolOfRoot[r] = pool;
+                    poolFree.Add(int.MinValue);
+                    m_PoolSpaces.Add(0);
+                    m_PoolParked.Add(0);
+                    m_PoolInbound.Add(0);
+                }
+                m_LodgePool[li] = pool;
+                int free = SkiDayRules.CarRoom(spaces[li], parked[li], 0);
+                if (free > poolFree[pool])
+                {
+                    poolFree[pool] = free;
+                    m_PoolSpaces[pool] = spaces[li];
+                    m_PoolParked[pool] = parked[li];
+                }
+                m_PoolInbound[pool] += inboundByLodge.TryGetValue(m_Lodges[li].Lodge, out int inb) ? inb : 0;
+            }
+            while (m_PoolWasFull.Count < poolFree.Count) m_PoolWasFull.Add(false);
+            for (int pool = 0; pool < poolFree.Count; pool++)
+            {
+                int room = SkiDayRules.CarRoom(m_PoolSpaces[pool], m_PoolParked[pool], m_PoolInbound[pool]);
+                m_PoolRoom.Add(room);
+                bool full = room <= 0;
+                if (full != m_PoolWasFull[pool] && m_ParkingLines < 60)
+                {
+                    m_ParkingLines++;
+                    Mod.Log.Info(Invariant($"SkiDays [parking] pool {pool} at {ClockText(SkiDayTiming.MinuteOfDay(m_Time.normalizedTime))}: ") +
+                                 (full ? "FULL, car guests go to another lodge in reach or stay home" : "room again") +
+                                 Invariant($" ({m_PoolSpaces[pool]} space(s), {m_PoolParked[pool]} parked, {m_PoolInbound[pool]} of our car guest(s) on the way, ") +
+                                 Invariant($"usable {SkiDayRules.ParkingUsableShare:P0}: room {room})"));
+                }
+                m_PoolWasFull[pool] = full;
+            }
+        }
+
+        /// <summary>Hands the lunch share system (SkiDayLunchShareSystem) its inputs: every lodge (not a depot) with its seats, and the claimed
+        /// citizens (on the way or on site). Main thread, the pass is complete. No job of ours reads them.</summary>
+        private void HandLunch()
+        {
+            if (m_Lunch == null || !m_Lodges.IsCreated || !m_Claims.IsCreated)
+                return;
+            m_Lunch.BeginRefresh();
+            for (int i = 0; i < m_Lodges.Length; i++)
+            {
+                LodgeJob lj = m_Lodges[i];
+                if (lj.IsDepot != 0 || lj.Lodge == Entity.Null)
+                    continue;
+                int li = lj.LodgeIndex;
+                bool known = li >= 0 && li < SkiCatalog.Lodges.Count;
+                m_Lunch.AddLodge(lj.Lodge, known ? SkiCatalog.Lodges[li].Seats : 0, known ? SkiCatalog.Lodges[li].Prefab : "merged");
+            }
+            for (int i = 0; i < m_Claims.Length; i++)
+            {
+                if (m_Claims[i].State <= 1)
+                    m_Lunch.AddClaimed(m_Claims[i].Citizen);
+            }
+            m_Lunch.EndRefresh();
+        }
+
+        internal int CopyClaimedCitizens(NativeParallelHashSet<Entity> into)
+        {
+            into.Clear();
+            if (!m_Claims.IsCreated)
+                return 0;
+            m_PassHandle.Complete();
+            for (int i = 0; i < m_Claims.Length; i++)
+            {
+                SkiDayClaim c = m_Claims[i];
+                if (c.State <= 1)
+                    into.Add(c.Citizen);
+            }
+            return into.Count();
+        }
+
         internal PresaleCopy TryCopyPresaleInputs(Entity sign, NativeList<float2> targetXz, out SkiDayPresaleInputs inputs)
         {
             inputs = default;
@@ -542,6 +686,7 @@ namespace SkiResortMod.Systems
             m_HomelessLookup = GetComponentLookup<HomelessHousehold>(isReadOnly: true);
             m_MovingAwayLookup = GetComponentLookup<MovingAway>(isReadOnly: true);
             m_AttendingEventLookup = GetComponentLookup<AttendingEvent>(isReadOnly: true);
+            m_EntityLookup = GetEntityStorageInfoLookup();
             m_LodgingSeekerLookup = GetComponentLookup<LodgingSeeker>(isReadOnly: true);
             m_LodgingProviderLookup = GetComponentLookup<LodgingProvider>(isReadOnly: true);
             m_HouseholdNeedLookup = GetComponentLookup<HouseholdNeed>(isReadOnly: true);
@@ -562,7 +707,7 @@ namespace SkiResortMod.Systems
             m_OutsideConnectionLookup = GetComponentLookup<Game.Objects.OutsideConnection>(isReadOnly: true);
             m_WorkerLookup = GetComponentLookup<Worker>(isReadOnly: true);
             m_AttendingMeetingLookup = GetComponentLookup<AttendingMeeting>(isReadOnly: true);
-            m_CitizenLookup = GetComponentLookup<Citizen>(isReadOnly: true);
+            m_CitizenLookup = GetComponentLookup<Citizen>(isReadOnly: false);   // RW: ResolveJob's counter hold (1.0.5)
             m_TravelPurposeLookup = GetComponentLookup<TravelPurpose>(isReadOnly: true);
             m_CurrentTransportLookup = GetComponentLookup<Game.Citizens.CurrentTransport>(isReadOnly: true);
             m_CurrentVehicleLookup = GetComponentLookup<Game.Creatures.CurrentVehicle>(isReadOnly: true);
@@ -618,6 +763,8 @@ namespace SkiResortMod.Systems
             m_LodgeCarFails = new NativeList<int>(8, Allocator.Persistent);
             m_LodgePresale = new NativeList<byte>(8, Allocator.Persistent);
             m_ActiveNow = new NativeList<int>(4, Allocator.Persistent);
+            m_LodgePool = new NativeList<int>(8, Allocator.Persistent);
+            m_PoolRoom = new NativeList<int>(4, Allocator.Persistent);
             m_PassStats = new NativeArray<int>(Stat.Count, Allocator.Persistent);
             m_Census = new NativeArray<int>(Census.Count, Allocator.Persistent);
             m_Occupants = new NativeList<int>(8 * Occupant.Kinds, Allocator.Persistent);
@@ -682,6 +829,8 @@ namespace SkiResortMod.Systems
             if (m_LodgeCarFails.IsCreated) m_LodgeCarFails.Dispose();
             if (m_LodgePresale.IsCreated) m_LodgePresale.Dispose();
             if (m_ActiveNow.IsCreated) m_ActiveNow.Dispose();
+            if (m_LodgePool.IsCreated) m_LodgePool.Dispose();
+            if (m_PoolRoom.IsCreated) m_PoolRoom.Dispose();
             if (m_PassStats.IsCreated) m_PassStats.Dispose();
             if (m_Census.IsCreated) m_Census.Dispose();
             if (m_Occupants.IsCreated) m_Occupants.Dispose();
@@ -846,6 +995,7 @@ namespace SkiResortMod.Systems
             Array.Clear(m_CensusLast, 0, m_CensusLast.Length);
 
             m_Parking = World.GetExistingSystemManaged<SkiLodgeParkingSystem>(); // created after us
+            m_Lunch = World.GetExistingSystemManaged<SkiDayLunchShareSystem>();   // created after us
             Revision++;
 
             if (mode != GameMode.Game)
@@ -893,7 +1043,7 @@ namespace SkiResortMod.Systems
             int price = m_Ticket.Price;
             SkiDayRules.TripKnobs tk = m_TripKnobs;
             Mod.Log.Info(
-                Invariant($"SkiDays: ARMED — residents at home and hotel tourists (outing used, real hotel) who just decided to go out may get a ski day: ") +
+                Invariant($"SkiDays: ARMED — residents at home and hotel tourists (not on an outing, real hotel) who just decided to go out may get a ski day: ") +
                 Invariant($"LeisureSystem's two writes plus the car-reserve queue for a free household car; pass every {m_LeisureInterval} sim frames after ") +
                 Invariant($"LeisureSystem, its slice skipped, CitizenBehaviorSystem's slice skipped within 8 frames of its run (TripNeededSystem every {m_TripInterval}; ") +
                 Invariant($"intervals read from the game's own systems; trip systems {trips}); ") +
@@ -1038,13 +1188,16 @@ namespace SkiResortMod.Systems
                 // Game 1.7.0f1: a resident seeks leisure only while its counter (0-15) is at most LeisureConfigData.
                 // m_LeisureCounterSeekThreshold and its wellbeing is under the threshold (CitizenBehaviorSystem.cs:512-516; prefab default
                 // 13, LeisureConfigPrefab.cs:141). So that threshold is the cheapest end for a fresh decision (1.6: counter 128 of 255).
-                // TODO 1.7.0: log line only. Unknown: whether ski-day claims should also honor the new wellbeing / quality gate.
+                // Log line, plus the counter hold's threshold (m_SeekThreshold). Ski-day claims honor the seek gate by construction: ClaimJob
+                // takes only a citizen whose fresh Leisure has no target, and CitizenBehaviorSystem creates that Leisure only past the counter,
+                // wellbeing, random and cooldown gate (CitizenBehaviorSystem.cs:508-558).
                 int decidedCounter = Citizen.kLeisureCounterNeutral;
                 using (EntityQuery cfgQuery = EntityManager.CreateEntityQuery(ComponentType.ReadOnly<Game.Prefabs.LeisureConfigData>()))
                 {
                     if (cfgQuery.TryGetSingleton(out Game.Prefabs.LeisureConfigData cfg))
                         decidedCounter = math.clamp(cfg.m_LeisureCounterSeekThreshold, 0, Citizen.kMaxLeisure);
                 }
+                m_SeekThreshold = decidedCounter;
                 Game.Prefabs.TripPriorityParametersData d = m_TripPriorityQuery.GetSingleton<Game.Prefabs.TripPriorityParametersData>();
                 var decided = new Citizen();
                 decided.SetLeisureCounter(decidedCounter);
@@ -1083,6 +1236,7 @@ namespace SkiResortMod.Systems
                 m_PassHandle.Complete();            // 1. scheduled one interval ago: already done
                 if (m_PassInFlight)
                     ApplyPass();                    // 2.
+                HandLunch();                        // 2b. 1.0.5: the lunch share's inputs (the pass is complete)
                 AdvanceMonth();                     // 3.
                 LedgerCheckTick(); // 3b. once, 4,096 frames after a roll
                 CostDayEnd(); // 3c. a midday measurement cut by the day change, partial
@@ -1755,7 +1909,9 @@ namespace SkiResortMod.Systems
                          Invariant($"{m.OnSiteAtClose} on site)")
                        : "") +
                    Invariant($"; bus depots: sent {m.SentDepot} ({m.SentDepotCarless} carless past a nearer lodge), arrived {m.ArrivedDepot}") +
-                   Invariant($"; deadlines pulled in {m.Pulled}; powder ") +
+                   Invariant($"; deadlines pulled in {m.Pulled}; leisure counter held {m.Held} time(s), need met handed over {m.NeedMetHanded}") +
+                   Invariant($"; parking: car guests sent past a full lot {m.ParkingRedirected}, car decisions refused (lots in reach full) {m.ParkingRefused}, ") +
+                   Invariant($"parking the limit in {m.ParkingLimitPasses} of {m.Passes} passes; powder ") +
                    (double.IsNaN(m.PowderMax) ? "-" : m.PowderMax.ToString("F2", CultureInfo.InvariantCulture)) +
                    Invariant($" at most ({m.SnowHoursAtMax} snow-hours); confidence walk {Conf(mem, SkiDayRules.TravelClass.Walk):F2} car ") +
                    Invariant($"{Conf(mem, SkiDayRules.TravelClass.Car):F2} no car {Conf(mem, SkiDayRules.TravelClass.NoCarFar):F2}; ") + speeds;
@@ -1808,7 +1964,7 @@ namespace SkiResortMod.Systems
         // of range prints "-" through Word).
         private static readonly string[] s_RemoveWhyWords =
         {
-            "unknown", "hotel money check", "moving away", "ill or hurt", "work time", "bedtime", "shopping errand",
+            "unknown (on 1.7 mostly the game's leave roll, inferred)", "hotel money check", "moving away", "ill or hurt", "work time", "bedtime", "shopping errand",
             "lodge switched off", "need met", "no trip purpose",
         };
         private static readonly int[] s_RemoveWhyOrder = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 0 };
@@ -2518,7 +2674,7 @@ namespace SkiResortMod.Systems
             int[] k = m_CensusLast;
             return Invariant($"tourists (census {CensusAgeH():F1} h old): {k[Census.Parties]} parties, {k[Census.People]} people, ") +
                    Invariant($"{k[Census.AtEdge]} at a map-edge connection, {k[Census.Hotel]} with a hotel, {k[Census.OtherLodging]} other lodging, ") +
-                   Invariant($"{k[Census.NoHotel]} no hotel, {k[Census.OutingUsed]} outing used, {k[Census.WithCar]} with a car");
+                   Invariant($"{k[Census.NoHotel]} no hotel, {k[Census.OutingUsed]} on an outing (AttendingEvent), {k[Census.WithCar]} with a car");
         }
 
         private double CensusAgeH()
@@ -3225,6 +3381,8 @@ namespace SkiResortMod.Systems
             JobHandle all = Dependency;
             try
             {
+                if (areas)
+                    BuildParkingPools();
                 ScheduleJobs(areas, now, ref all);
             }
             finally
@@ -3319,6 +3477,7 @@ namespace SkiResortMod.Systems
                 AreaOfSign = m_AreaOfSign,
                 LodgeIndex = m_LodgeIndex,
                 Citizens = m_CitizenLookup,
+                SeekThreshold = m_SeekThreshold,
                 Deleteds = m_DeletedLookup,
                 CarKeepers = m_CarKeeperLookup,
                 PersonalCars = m_PersonalCarLookup,
@@ -3391,6 +3550,7 @@ namespace SkiResortMod.Systems
                 m_HomelessLookup.Update(this);
                 m_MovingAwayLookup.Update(this);
                 m_AttendingEventLookup.Update(this);
+                m_EntityLookup.Update(this);
                 m_LodgingSeekerLookup.Update(this);
                 m_LodgingProviderLookup.Update(this);
                 m_HouseholdNeedLookup.Update(this);
@@ -3426,6 +3586,7 @@ namespace SkiResortMod.Systems
                     HomelessHouseholds = m_HomelessLookup,
                     MovingAways = m_MovingAwayLookup,
                     AttendingEvents = m_AttendingEventLookup,
+                    EntityLookup = m_EntityLookup,
                     LodgingSeekers = m_LodgingSeekerLookup,
                     LodgingProviders = m_LodgingProviderLookup,
                     HouseholdNeeds = m_HouseholdNeedLookup,
@@ -3451,6 +3612,8 @@ namespace SkiResortMod.Systems
                     LodgePresale = m_LodgePresale.AsArray(),
                     Out = m_ClaimOut.AsArray(),
                     Claims = m_Claims,
+                    LodgePool = m_LodgePool.AsArray(),
+                    PoolRoom = m_PoolRoom.AsArray(),
                     PassStats = m_PassStats,
                     Measure = m_ClaimMeasure.AsArray(),
                     CarReserve = reserve,
@@ -4046,7 +4209,7 @@ namespace SkiResortMod.Systems
                 sb.Append("  Ski days tourists (").Append(CensusAgeH().ToString("F1", ic)).Append(" game h ago): parties ").Append(c[Census.Parties])
                   .Append(", people ").Append(c[Census.People]).Append(", at a map-edge connection ").Append(c[Census.AtEdge])
                   .Append(", with a hotel ").Append(c[Census.Hotel]).Append(" (in it now ").Append(c[Census.InHotel]).Append("), other lodging ")
-                  .Append(c[Census.OtherLodging]).Append(", no hotel ").Append(c[Census.NoHotel]).Append(", outing used ").Append(c[Census.OutingUsed])
+                  .Append(c[Census.OtherLodging]).Append(", no hotel ").Append(c[Census.NoHotel]).Append(", on an outing ").Append(c[Census.OutingUsed])
                   .Append(", with a car ").Append(c[Census.WithCar]).Append(", lodging seekers ").Append(c[Census.LodgingSeekers])
                   .Append(", moving away ").Append(c[Census.MovingAway]).Append('\n');
             }
@@ -4057,7 +4220,7 @@ namespace SkiResortMod.Systems
               .Append("; rejects NotDeciding ").Append(s[Stat.RejectBase + 1]).Append(" Busy ").Append(s[Stat.RejectBase + 2])
               .Append(" Ill ").Append(s[Stat.RejectBase + 3]).Append(" TripsPending ").Append(s[Stat.RejectBase + 4])
               .Append(" NotInBuilding ").Append(s[Stat.RejectBase + 5]).Append(" HouseholdExcluded ").Append(s[Stat.RejectBase + 6])
-              .Append(" NotAtHome ").Append(s[Stat.RejectBase + 7]).Append(" OutingNotSpent ").Append(s[Stat.RejectBase + 8])
+              .Append(" NotAtHome ").Append(s[Stat.RejectBase + 7]).Append(" OnOuting ").Append(s[Stat.RejectBase + 8])
               .Append("; shopping ").Append(s[Stat.ShoppingNeed]).Append(", leaving today ").Append(s[Stat.LeavingToday])
               .Append("; fresh locals ").Append(s[Stat.FreshLocals]).Append(" tourists ").Append(s[Stat.FreshTourists])
               .Append(" (with a car ").Append(s[Stat.FreshWithCar]).Append("); ski days ").Append(s[Stat.Claimed]).Append('\n');
@@ -4611,6 +4774,10 @@ namespace SkiResortMod.Systems
             // for the count, and the closings (no-counted-run edges) with the last one's clock and the guests on the way / on site then.
             // The deadlines pulled in.
             public int CapacityMax, FirstFullMinute, ArrivedHillClosed, HillClosings, LastCloseMinute, OnTheWayAtClose, OnSiteAtClose, Pulled;
+            // The counter hold (1.0.5): counters lowered to the arrival value, guests handed to VisitComplete at the 1.6 need-met time.
+            public int Held, NeedMetHanded;
+            // The parking gate (1.0.5): car claims sent past a full lot, car decisions refused (every lot in reach full), passes with Parking as the limit.
+            public int ParkingRedirected, ParkingRefused, ParkingLimitPasses;
             public byte LimitAtMax;
 
             public static SkiDayMonth Empty() => new SkiDayMonth
@@ -4629,6 +4796,10 @@ namespace SkiResortMod.Systems
                 TooLateChanceSum += co.TooLateChanceSum;
                 CarsEnqueued += co.CarsEnqueued;
                 SentOffDay += co.SentOffDay;
+                ParkingRedirected += co.ParkingRedirected;
+                ParkingRefused += co.ParkingRefused;
+                if (co.Limit == (byte)SkiDayLimit.Parking)
+                    ParkingLimitPasses++;
                 SentDepot += co.SentDepot;
                 SentDepotCarless += co.SentDepotCarless;
                 ArrivedDepot += ro.ArrivedDepot;
@@ -4680,6 +4851,8 @@ namespace SkiResortMod.Systems
                     OnSiteAtClose = ro.OnSite;
                 }
                 Pulled += ro.Pulled;
+                Held += ro.Held;
+                NeedMetHanded += ro.NeedMetHanded;
                 if (!double.IsNaN(powder) && (double.IsNaN(PowderMax) || powder > PowderMax))
                 {
                     PowderMax = powder;

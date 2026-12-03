@@ -183,12 +183,59 @@ namespace SkiResortMod.Systems
         /// to each citizen once per 256 frames. The shipped LeisureParameters asset sets the decrease to 1. So the counter falls at most 1
         /// per 256 frames, and a counter at or above 250 when the visit ends is a sound "need filled" sign. Still inferred (we never
         /// see the removal itself), and every log text says "inferred".
-        /// TODO 1.7.0: game 1.7.0f1 packs the counter into Citizen.m_LeisureData (0-15, Citizen.kMaxLeisure). LeisureSystem ends an
-        /// ordinary stay with VisitComplete at counter 15 (1.7.0f1 LeisureSystem.cs:704) or earlier by a venue-value leave roll
-        /// (:707-708, LeisureUtils.GetLeaveChancePerRound); the decrease is now a per-10,000 chance (CitizenHappinessSystem). Mapped
-        /// 250/255 to 15/15 (the closest faithful rescale). Unknown: whether a 1-step decay before our look is now common enough to
-        /// need 14; the 1.6 text above is the 1.6 model.</summary>
+        /// Game 1.7.0f1 packs the counter into Citizen.m_LeisureData (0-15, Citizen.kMaxLeisure). LeisureSystem ends an ordinary stay with
+        /// VisitComplete at counter 15 (1.7.0f1 LeisureSystem.cs:703-705). Our guests reach 15 only through the counter hold's hand-over
+        /// (HoldCounter: we write 15 at the 1.6 need-met time), so 15 at the visit end is the need-met sign, as 250 was in 1.6. 14 would
+        /// misread a held guest who left for another reason. Still inferred, and every log text says "inferred".</summary>
         public const int NeedFilledCounter = 15;
+
+        /// <summary>LeisureSystem's per-citizen update: 262144 / 4096 = 64 frames, one of 16 slices, so 1024 frames per citizen (1.7.0f1
+        /// LeisureSystem.cs:1807-1809, 1.6.4 the same).</summary>
+        public const uint LeisureCitizenFrames = 1024u;
+
+        /// <summary>1.6's lodge stay: SpendLeisure removed Leisure once m_LeisureCounter &gt; 255 - efficiency / 5 = 253 (1.6.4
+        /// LeisureSystem.cs:308, our lodges efficiency 10), so at 254.</summary>
+        public const int Legacy16FullCounter = 254;
+
+        /// <summary>1.6's decision range: a resident went out only below counter 128 (1.6.4 CitizenBehaviorSystem.cs:460).</summary>
+        public const int Legacy16DecideBelow = 128;
+
+        /// <summary>The 1.6 counter's net gain per citizen update at our lodge, in 1/100: +ceil(10 / 5) = 2 per SpendLeisure (1.6.4
+        /// LeisureSystem.cs:75) minus CitizenHappinessSystem's decrease of 1 at 2 % (resident) or 20 % (tourist) per 256 frames
+        /// (1.6.4 :526-528, four looks per 1024 frames): 2 - 0.08 = 1.92 (resident), 2 - 0.8 = 1.2 (tourist).</summary>
+        public const int Legacy16GainResident100 = 192, Legacy16GainTourist100 = 120;
+
+        /// <summary>The 1.0.4 stay length to "need met" for a guest who arrived with the 1.7 counter <paramref name="arrivalCounter"/>
+        /// (0-15): the counter is mapped onto 1.6's decision range (counter / seekThreshold x 127, 1.7's seek threshold is 1.6's 128,
+        /// LeisureConfigData.m_LeisureCounterSeekThreshold, prefab 13), then filled at the 1.6 net gain up to 254. Frames, at least one
+        /// citizen update. A threshold &lt;= 0 reads as 13 (the prefab default).</summary>
+        public static uint NeedMetFrames(int arrivalCounter, int seekThreshold, bool tourist)
+        {
+            int t = seekThreshold > 0 ? seekThreshold : 13;
+            int c = math.clamp(arrivalCounter, 0, t);
+            int legacy = (c * (Legacy16DecideBelow - 1) + t / 2) / t;   // 0 .. 127
+            int gain100 = tourist ? Legacy16GainTourist100 : Legacy16GainResident100;
+            long updates = ((long)(Legacy16FullCounter - legacy) * 100 + gain100 - 1) / gain100;   // ceil
+            return (uint)math.max(1L, updates) * LeisureCitizenFrames;
+        }
+
+        /// <summary>The counter hold (1.0.5, game 1.7.0f1). 1.7 ends a stay at counter 15, which a guest reaches in about an hour at the
+        /// new gain (0.4 per 30 s round, LeisureConfigPrefab m_LeisureEfficiency 40), and its leave roll rises with the counter
+        /// (LeisureUtils.GetLeaveChancePerRound: shortfall x counter / 15). 1.0.4's guests stayed until the 1.6 need was met (6-9 h) or
+        /// the deadline. So while a guest is on site before NeedMetFrames, the counter is held at its arrival value (a value above it is
+        /// lowered, never raised; at most 13: vanilla gains at most 1 per citizen update and checks 15 in the same update, so a hold at 14
+        /// still let one gain end the stay early, 2 need-met ends at 0.9 h in the 1.7 soak); from then on it is set to 15 once, so vanilla's own VisitComplete ends the stay at its next update.
+        /// Returns the counter to write, or -1 for no write. Pure: the caller writes Citizen.SetLeisureCounter.</summary>
+        public static int HoldCounter(int counterNow, int arrivalCounter, uint arrivalFrame, uint now, uint needMetFrames)
+        {
+            int target = now - arrivalFrame >= needMetFrames ? LeisureFull : math.clamp(arrivalCounter, 0, LeisureFull - 2);
+            if (target == LeisureFull)
+                return counterNow >= LeisureFull ? -1 : LeisureFull;
+            return counterNow > target ? target : -1;
+        }
+
+        /// <summary>1.7's full counter (Citizen.kMaxLeisure). Repeated as a literal so this file stays free of Game types.</summary>
+        public const int LeisureFull = 15;
 
         // The claim's flag bits (SkiDaySystem.Jobs.cs ClaimFlag / ClaimFlag2 use these values), repeated here so the tests can reach
         // them. FlagHeldAtHome is kept but never set (it never filled: every queued car claim had left home at our first look).

@@ -42,6 +42,8 @@
 #                  tag; old saves never get them (T256 F1). Bones on Ski prefabs are covered by BoneRetrofitSystem. Needs the tags.
 #  12e. GAMESURFACE - tools/game-surface-check.js: the code, prefabs and vanilla references against tools/game-surface.lock.
 #                  It also checks the lock against the decompile of its game version, when that tree is beside the repo (patch readiness).
+#  12e2. LAYOUTGUARD - tools/layout-guard-gen.js --check: mod/SkiResortMod/Systems/GameLayoutTable.cs (the Burst-held vanilla structs the
+#                  layout guard sizes at load) matches tools/game-surface.lock. After a lock --write, run the script.
 #  15. LODGEPARK - every lodge tier and the Welcome Sign carry Game.Prefabs.Park (tools/check-lodge-park.ps1).
 #                  The stats query requires Game.Buildings.Park.
 #  16. VERSION   - ModVersion in PublishConfiguration.xml is MAJOR.MINOR.PATCH and the csproj derives AssemblyVersion / FileVersion from it (T255).
@@ -908,6 +910,16 @@ if ($LASTEXITCODE -ne 0) {
     foreach ($l in $gsFails) { $rows.Add("FAIL  GAMESURFACE $($l -replace '^FAIL\s+', '')"); $failures++ }
 } else {
     $rows.Add("OK    GAMESURFACE $(($gsOut | Select-Object -Last 1))")
+}
+
+# ---- 12e2. LAYOUTGUARD: the layout guard's table matches the lock (1.0.5, game 1.7.0f1) -------------------------------------------
+# GameLayoutGuardSystem compares each Burst-held vanilla struct's size as Burst baked it with the running game's and switches the owning
+# systems off on a difference. Its list is generated from the lock; a stale list would leave a new Burst-held struct unguarded.
+$lgOut = @(Invoke-Node (Join-Path $PSScriptRoot "layout-guard-gen.js") --check)
+if ($LASTEXITCODE -ne 0) {
+    $rows.Add("FAIL  LAYOUTGUARD $(($lgOut | Select-Object -Last 1) -replace '^FAIL\s+', '')"); $failures++
+} else {
+    $rows.Add("OK    LAYOUTGUARD $(($lgOut | Select-Object -Last 1) -replace '^PASS\s+', '')")
 }
 
 # ---- 12c. LOCALE: locale/en-US.json (the translation template) matches the English dictionaries -------------------------------

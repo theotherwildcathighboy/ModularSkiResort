@@ -66,6 +66,7 @@ namespace SkiResortMod.Systems
         private SkiRunOwnershipSystem m_Ownership;
         private SkiResortAttractivenessSystem m_Attractiveness;
         private Game.UI.NameSystem m_NameSystem;
+        private SkiDaySystem m_SkiDays;   // 1.0.5: the claimed citizens (a leisure guest must be one of our ski days)
         private SkiRunUpkeepSystem m_Upkeep;   // DebitedThisLoad for the month's run upkeep total
 
         private EntityQuery m_MeetingQuery, m_LeisureQuery, m_TargetQuery;
@@ -85,6 +86,18 @@ namespace SkiResortMod.Systems
         private NativeList<GuestArrival> m_Arrivals;
         private NativeParallelHashMap<Entity, int> m_PartiesPicked, m_LocalsHeading;
         private NativeParallelHashMap<Entity, int> m_TouristsHeading;   // tourists with a Leisure -> our lodge, not there yet
+        // 1.0.5 dev (capacity sizing): per target building, the leisure citizens on site at the last scan: x our claimed skiers, y vanilla visitors.
+        private NativeParallelHashMap<Entity, int2> m_PerTarget;
+        private sealed class LodgeOccupancy
+        {
+            public string Name;
+            public int Scans, BusyScans, PeakClaimed, PeakVanilla, PeakTotal, PeakTotalClaimed;
+            public long SumClaimed, SumVanilla;
+        }
+        // The game day's per-lodge tallies (Diagnostics only), logged as one "Guests [lodges]" line when the day changes.
+        private readonly Dictionary<Entity, LodgeOccupancy> m_Occupancy = new Dictionary<Entity, LodgeOccupancy>();
+        private int m_OccupancyDay = int.MinValue;
+        private PrefabSystem m_PrefabSystem;
         // Day sets (engine notes "Day sets", cleared at load and at the day roll).
         private NativeParallelHashSet<int4> m_CitizensToday;            // (citizen Index, Version, sign Index, Version)
         private NativeParallelHashMap<int4, byte> m_HouseholdsToday;    // (household …, sign …) → SkiMoneyRules.GuestDay* flags
@@ -94,9 +107,14 @@ namespace SkiResortMod.Systems
         // [3] residents on site
         // [4] tourists on leisure on site
         // [5] tourist leisure arrivals not counted (day rule)
-        // [6] outing attendees not counted (day rule).
-        // [0], [1], [6] reset every tick. [2]-[5] reset each leisure tick.
+        // [6] outing attendees not counted (day rule)
+        // [7] leisure citizens on site at our lodges that are no ski day of ours (vanilla visitors, not guests; 1.0.5).
+        // [0], [1], [6] reset every tick. [2]-[5], [7] reset each leisure tick.
         private NativeArray<int> m_Stats;
+        // 1.0.5: the citizens of our tracked ski days (SkiDaySystem.CopyClaimedCitizens), refreshed before each leisure scan. Game 1.7.0f1
+        // made leisure types preferences, so vanilla seekers of any type now visit our lodges and depots; 1.0.4 counted the ski days.
+        private NativeParallelHashSet<Entity> m_Claimed;
+        private int m_VanillaOnSiteLast, m_VanillaOnSitePeak;   // [7] of the last scan, and its peak since the last month line
         private JobHandle m_ScanHandle;
         private bool m_MeetingInFlight, m_LeisureInFlight;
 
@@ -351,6 +369,7 @@ namespace SkiResortMod.Systems
             m_Ownership = World.GetOrCreateSystemManaged<SkiRunOwnershipSystem>();
             m_Attractiveness = World.GetOrCreateSystemManaged<SkiResortAttractivenessSystem>();
             m_NameSystem = World.GetOrCreateSystemManaged<Game.UI.NameSystem>();
+            m_SkiDays = World.GetOrCreateSystemManaged<SkiDaySystem>();
             m_Upkeep = World.GetOrCreateSystemManaged<SkiRunUpkeepSystem>();   // DebitedThisLoad for the month's run upkeep
 
             m_MeetingQuery = GetEntityQuery(new EntityQueryDesc
@@ -404,9 +423,12 @@ namespace SkiResortMod.Systems
             m_PartiesPicked = new NativeParallelHashMap<Entity, int>(8, Allocator.Persistent);
             m_LocalsHeading = new NativeParallelHashMap<Entity, int>(8, Allocator.Persistent);
             m_TouristsHeading = new NativeParallelHashMap<Entity, int>(8, Allocator.Persistent);
+            m_PerTarget = new NativeParallelHashMap<Entity, int2>(16, Allocator.Persistent);
+            m_PrefabSystem = World.GetOrCreateSystemManaged<PrefabSystem>();
             m_CitizensToday = new NativeParallelHashSet<int4>(256, Allocator.Persistent);
             m_HouseholdsToday = new NativeParallelHashMap<int4, byte>(128, Allocator.Persistent);
-            m_Stats = new NativeArray<int>(7, Allocator.Persistent);
+            m_Stats = new NativeArray<int>(8, Allocator.Persistent);
+            m_Claimed = new NativeParallelHashSet<Entity>(256, Allocator.Persistent);
 
             // Job reflection data and JIT before the first Schedule (the PrewarmJit precedent of SkiRunDrawFeedbackSystem). Process-wide.
             // Schedules nothing.
@@ -442,9 +464,11 @@ namespace SkiResortMod.Systems
             if (m_PartiesPicked.IsCreated) m_PartiesPicked.Dispose();
             if (m_LocalsHeading.IsCreated) m_LocalsHeading.Dispose();
             if (m_TouristsHeading.IsCreated) m_TouristsHeading.Dispose();
+            if (m_PerTarget.IsCreated) m_PerTarget.Dispose();
             if (m_CitizensToday.IsCreated) m_CitizensToday.Dispose();
             if (m_HouseholdsToday.IsCreated) m_HouseholdsToday.Dispose();
             if (m_Stats.IsCreated) m_Stats.Dispose();
+            if (m_Claimed.IsCreated) m_Claimed.Dispose();
             base.OnDestroy();
         }
 
@@ -539,6 +563,9 @@ namespace SkiResortMod.Systems
             m_PartiesPicked.Clear();
             m_LocalsHeading.Clear();
             m_TouristsHeading.Clear();
+            m_PerTarget.Clear();
+            m_Occupancy.Clear();
+            m_OccupancyDay = int.MinValue;
             m_CitizensToday.Clear();
             m_HouseholdsToday.Clear();
             for (int i = 0; i < m_Stats.Length; i++)
@@ -833,11 +860,13 @@ namespace SkiResortMod.Systems
                          $"lodge spend booked as public transportation fees), lift charges -{lift:F0}, " +
                          $"ski bus -{bus:F0}, run upkeep {upkeepText} (whole city), " +
                          $"not linked lift charges -{notLinked:F0}; now picked by {parties} tourist part(ies) on the way, " +
-                         $"{locals} local(s) and {tourists} tourist(s) on leisure heading to a lodge");
+                         $"{locals} local(s) and {tourists} tourist(s) on leisure heading to a lodge; vanilla leisure visitors at our lodges, not " +
+                         $"counted as guests: {m_VanillaOnSiteLast} at the last scan, {m_VanillaOnSitePeak} at most");
             }
 
             if (!last)
                 return;
+            m_VanillaOnSitePeak = m_VanillaOnSiteLast;   // the peak restarts with the new month
             // Lodge note signal: at most once per ski area per load. No behavior change.
             foreach (var pair in m_LocalsPaidThis)
             {
@@ -921,12 +950,74 @@ namespace SkiResortMod.Systems
                 m_LastOnSite = m_Stats[3];
                 m_LastTouristsOnSite = m_Stats[4];
                 m_DaySkippedLeisure += m_Stats[5];
+                m_VanillaOnSiteLast = m_Stats[7];
+                m_VanillaOnSitePeak = Math.Max(m_VanillaOnSitePeak, m_VanillaOnSiteLast);
                 CopyCounts(m_LocalsHeading, m_HeadingLast);
                 CopyCounts(m_TouristsHeading, m_TouristsHeadingLast);
+                if (SkiResortMod.Settings.SkiResortSettings.DiagnosticsOn)
+                    FoldOccupancy();
             }
             // Managed copies of the day sets' sizes, made after Complete. The DUMP never reads a container a job may be writing.
             m_LastHouseholdsToday = m_HouseholdsToday.Count();
             m_LastCitizensToday = m_CitizensToday.Count();
+        }
+
+        /// <summary>Dev (Diagnostics, 1.0.5 capacity sizing): adds the last leisure scan's on-site counts to the game day's per-lodge tallies. Every
+        /// listed lodge and depot counts every scan, 0 included. On a new game day the finished day is logged first.</summary>
+        private void FoldOccupancy()
+        {
+            int day = SkiDayRules.DayKey(m_TimeSystem.year, m_TimeSystem.normalizedDate, m_TimeSystem.daysPerYear);
+            if (day != m_OccupancyDay)
+            {
+                LogOccupancy();
+                m_Occupancy.Clear();
+                m_OccupancyDay = day;
+            }
+            foreach (Entity t in m_Targets)
+            {
+                if (m_Signs.Contains(t))
+                    continue;   // signs: tourists never have a Leisure there that counts (lodges only)
+                if (!m_Occupancy.TryGetValue(t, out LodgeOccupancy o))
+                {
+                    string name = EntityManager.TryGetComponent(t, out PrefabRef pr) ? m_PrefabSystem.GetPrefabName(pr.m_Prefab) : "?";
+                    o = new LodgeOccupancy { Name = name };
+                    m_Occupancy[t] = o;
+                }
+                m_PerTarget.TryGetValue(t, out int2 n);
+                o.Scans++;
+                if (n.x + n.y > 0)
+                    o.BusyScans++;
+                o.SumClaimed += n.x;
+                o.SumVanilla += n.y;
+                o.PeakClaimed = Math.Max(o.PeakClaimed, n.x);
+                o.PeakVanilla = Math.Max(o.PeakVanilla, n.y);
+                if (n.x + n.y > o.PeakTotal)
+                {
+                    o.PeakTotal = n.x + n.y;
+                    o.PeakTotalClaimed = n.x;
+                }
+            }
+        }
+
+        private void LogOccupancy()
+        {
+            if (m_Occupancy.Count == 0)
+                return;
+            var line = new StringBuilder();
+            foreach (var pair in m_Occupancy)
+            {
+                LodgeOccupancy o = pair.Value;
+                if (o.Scans == 0)
+                    continue;
+                line.Append(' ').Append(o.Name).Append(' ').Append(Fmt(pair.Key)).Append(": peak ").Append(o.PeakTotal)
+                    .Append(" (").Append(o.PeakTotalClaimed).Append(" claimed), peak claimed ").Append(o.PeakClaimed)
+                    .Append(", peak vanilla ").Append(o.PeakVanilla)
+                    .Append(", mean claimed/vanilla ").Append(((double)o.SumClaimed / o.Scans).ToString("0.0"))
+                    .Append('/').Append(((double)o.SumVanilla / o.Scans).ToString("0.0"))
+                    .Append(" over ").Append(o.Scans).Append(" scans, ").Append(o.BusyScans).Append(" with anyone;");
+            }
+            Mod.Log.Info($"Guests [lodges] day {m_OccupancyDay}: leisure citizens on site per lodge (claimed = our ski days, vanilla = other " +
+                         $"leisure visitors; capacity sizing, Diagnostics only):{line}");
         }
 
         private static void SwapSets(ref NativeParallelHashSet<Entity> a, ref NativeParallelHashSet<Entity> b)
@@ -1130,10 +1221,13 @@ namespace SkiResortMod.Systems
                 m_OnSiteNow.Clear();
                 m_LocalsHeading.Clear();
                 m_TouristsHeading.Clear();
+                m_PerTarget.Clear();
                 m_Stats[2] = 0;
                 m_Stats[3] = 0;
                 m_Stats[4] = 0;
                 m_Stats[5] = 0;
+                m_Stats[7] = 0;
+                m_SkiDays.CopyClaimedCitizens(m_Claimed);
             }
 
             m_EntityType.Update(ref CheckedStateRef);
@@ -1182,12 +1276,14 @@ namespace SkiResortMod.Systems
                     HouseholdMemberType = m_HouseholdMemberType,
                     TouristHouseholds = m_TouristHouseholdLookup,
                     TargetSign = m_TargetSign,
+                    Claimed = m_Claimed,
                     OnSiteBefore = m_OnSiteBefore,
                     NewTargets = m_NewTargets,
                     OnSiteNow = m_OnSiteNow,
                     Arrivals = m_Arrivals,
                     LocalsHeading = m_LocalsHeading,
                     TouristsHeading = m_TouristsHeading,
+                    PerTarget = m_PerTarget,
                     CitizensToday = m_CitizensToday,
                     HouseholdsToday = m_HouseholdsToday,
                     Stats = m_Stats,
@@ -1402,15 +1498,17 @@ namespace SkiResortMod.Systems
             [ReadOnly] public ComponentTypeHandle<HouseholdMember> HouseholdMemberType;
             [ReadOnly] public ComponentLookup<TouristHousehold> TouristHouseholds;
             [ReadOnly] public NativeParallelHashMap<Entity, Entity> TargetSign;
+            [ReadOnly] public NativeParallelHashSet<Entity> Claimed;      // our ski days' citizens (1.0.5)
             [ReadOnly] public NativeParallelHashSet<Entity> OnSiteBefore;
             [ReadOnly] public NativeParallelHashSet<Entity> NewTargets;   // per-target baseline (targets new since the last scan)
             public NativeParallelHashSet<Entity> OnSiteNow;
             public NativeList<GuestArrival> Arrivals;
             public NativeParallelHashMap<Entity, int> LocalsHeading;    // dev: residents aiming at a lodge, not there yet
             public NativeParallelHashMap<Entity, int> TouristsHeading;  // dev: tourists aiming at a lodge, not there yet
+            public NativeParallelHashMap<Entity, int2> PerTarget;       // dev: on site per target, x claimed, y vanilla (capacity sizing)
             public NativeParallelHashSet<int4> CitizensToday;           // day sets (engine notes "Day sets")
             public NativeParallelHashMap<int4, byte> HouseholdsToday;
-            public NativeArray<int> Stats;                              // [2] scanned, [3] residents on site, [4] tourists on site, [5] not counted (day rule)
+            public NativeArray<int> Stats;                              // [2] scanned, [3] residents on site, [4] tourists on site, [5] not counted (day rule), [7] not ours
             public bool Baseline;
 
             public void Execute()
@@ -1434,6 +1532,17 @@ namespace SkiResortMod.Systems
                         if (tourist && target == sign)
                             continue;                                                       // lodges only
                         bool onSite = hasCb && current[i].m_CurrentBuilding == target;
+                        bool claimed = Claimed.Contains(entities[i]);
+                        if (onSite)
+                        {
+                            PerTarget.TryGetValue(target, out int2 occ);
+                            PerTarget[target] = occ + (claimed ? new int2(1, 0) : new int2(0, 1));
+                        }
+                        if (onSite && !claimed)
+                        {
+                            Stats[7]++;   // a vanilla leisure visitor (1.7: any leisure type may pick our lodge), not a guest: 1.0.4 counted ski days
+                            continue;
+                        }
                         if (!onSite)
                         {
                             MeetingScanJob.Bump(tourist ? TouristsHeading : LocalsHeading, sign);

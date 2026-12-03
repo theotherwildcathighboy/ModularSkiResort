@@ -15,7 +15,7 @@ namespace SkiResortMod.Systems
 {
     /// <summary>What limits a ski area's ski-day capacity. Literal values: gate rule R17 pairs it with
     /// SKI_DAY_LIMIT (bindings.ts).</summary>
-    public enum SkiDayLimit : byte { None = 0, Runs = 1, Lodges = 2 }
+    public enum SkiDayLimit : byte { None = 0, Runs = 1, Lodges = 2, Parking = 3 }   // Parking: 1.0.5 (append only)
 
     /// <summary>The ski-day rules. Pure, static, Burst-callable.</summary>
     public static class SkiDayRules
@@ -77,7 +77,7 @@ namespace SkiResortMod.Systems
         public enum Reject : byte
         {
             None = 0, NotDeciding = 1, Busy = 2, Ill = 3, TripsPending = 4, NotInBuilding = 5,
-            HouseholdExcluded = 6, NotAtHome = 7, OutingNotSpent = 8,
+            HouseholdExcluded = 6, NotAtHome = 7, OnOuting = 8,
         }
         public enum LodgeReject : byte
         {
@@ -103,7 +103,7 @@ namespace SkiResortMod.Systems
             public bool HasPathInformation, HasTarget, HasTravelPurpose, HasResourceBuyer, HasAttendingMeeting;
             public bool HasHealthProblem; public int TripCount; public bool HasCurrentBuilding;
             public bool HouseholdTourist, HouseholdCommuter, HouseholdHomeless, HouseholdMovingAway;
-            public bool HouseholdLodgingSeeker, HouseholdAttendingEvent;
+            public bool HouseholdLodgingSeeker, HouseholdOnOuting;   // OnOuting: an active AttendingEvent (1.7: removed when the meeting ends)
             public bool AtHome;   // resident: PropertyRenter(household).m_Property == CurrentBuilding. Tourist: m_Hotel != Null
                                   // && m_Hotel has LodgingProvider && PropertyRenter(m_Hotel).m_Property == CurrentBuilding
         }
@@ -171,12 +171,15 @@ namespace SkiResortMod.Systems
                 return Reject.NotInBuilding;
             if (who == GuestKind.Tourist)
             {
-                // Required: in the hotel's building, the one vanilla outing spent (AttendingEvent), and no lodging search.
+                // Required: in the hotel's building, no lodging search, and not on a vanilla outing. 1.0.4 (game 1.6) required the one
+                // outing spent: AttendingEvent was a lasting household tag. Game 1.7 gives it the event (AttendingEvent.m_Event) and removes
+                // it when the meeting is done (MeetingSystem.cs:205-207); AddMeetingSystem then allows a new outing. So on 1.7 a tourist
+                // back in the hotel never carries it, and the 1.6 rule claimed no tourist at all. Now: no active outing.
                 if (c.HouseholdMovingAway || c.HouseholdLodgingSeeker)
                     return Reject.HouseholdExcluded;
                 if (!c.AtHome)
                     return Reject.NotAtHome;
-                return c.HouseholdAttendingEvent ? Reject.None : Reject.OutingNotSpent;
+                return c.HouseholdOnOuting ? Reject.OnOuting : Reject.None;
             }
             // Required: at home, and not a commuter, homeless or moving-away household.
             if (c.HouseholdCommuter || c.HouseholdHomeless || c.HouseholdMovingAway)
@@ -922,6 +925,63 @@ namespace SkiResortMod.Systems
             if (freshSteps >= PowderFullSteps)
                 return 1.0;
             return (freshSteps - PowderStartSteps) / (double)(PowderFullSteps - PowderStartSteps);
+        }
+
+        /// <summary>The share of a lodge's car spaces a car guest can still use (1.0.5 parking gate, DECISIONS 704): a lot counts as full before
+        /// its last space (cars circle for the last ones). A design choice, unverified.</summary>
+        public const double ParkingUsableShare = 0.9;
+
+        /// <summary>Lodges whose census circles (SkiParkingRules.RadiusM each) can overlap share one parking pool: centers within twice the radius.</summary>
+        public const float ParkingPoolM = 2f * SkiParkingRules.RadiusM;
+
+        /// <summary>A pool's room for more car guests: floor(spaces x ParkingUsableShare) - parked now - our car guests still on the way (they
+        /// will park), never below 0. One car per guest: a claim is per citizen and takes its own car (one person per space). Spaces and parked
+        /// come from the lodge parking census (SkiLodgeParkingSystem); parked counts every car (the town's and our arrived guests').</summary>
+        public static int CarRoom(int spaces, int parked, int inboundCars)
+        {
+            if (spaces <= 0)
+                return 0;
+            int usable = (int)math.floor(spaces * ParkingUsableShare);
+            return math.max(0, usable - math.max(0, parked) - math.max(0, inboundCars));
+        }
+
+        /// <summary>The area's room with the parking gate: min(<paramref name="capacity"/>, <paramref name="parkingPeople"/>) where parkingPeople = the
+        /// guests on the hill or on the way now + the car room left in the area's pools (powder does not raise it: a full lot is full). A negative
+        /// parkingPeople = no census (ungated). Parking becomes the limit only when it is strictly smaller.</summary>
+        public static double CapacityWithParking(double capacity, int parkingPeople, ref SkiDayLimit limit)
+        {
+            if (parkingPeople < 0 || !(parkingPeople < capacity))
+                return capacity;
+            limit = SkiDayLimit.Parking;
+            return parkingPeople;
+        }
+
+        /// <summary>Lodge leisure points (1.0.5, DECISIONS 704): the smallest points 1..<paramref name="maxPoints"/> whose visit grade at a FULL
+        /// lodge (venue = points x <paramref name="occupancyValueAtFull"/>, the config's occupancy value at occupancy 1.0) reaches
+        /// <paramref name="topQuality"/> - 0.001, so a skier at the top quality has no shortfall up to a full lodge. None reaches it: maxPoints
+        /// (capped = true). The prefab-script defaults (grade 10 x venue / 34, value 0.6 at 1.0) give 85 (CAPACITY-1.0.5.md section 10.1).</summary>
+        public static int LodgePointsForFullGrade(Func<double, double> gradeOfVenue, double occupancyValueAtFull, int topQuality, int maxPoints,
+                                                  out bool capped)
+        {
+            capped = false;
+            double v = occupancyValueAtFull > 0.0 ? occupancyValueAtFull : 0.0;
+            for (int p = 1; p <= maxPoints; p++)
+                if (gradeOfVenue(p * v) >= topQuality - 0.001)
+                    return p;
+            capped = true;
+            return maxPoints;
+        }
+
+        /// <summary>The lunch share in permille (0-1000): round(share x 1000), clamped. 0.28 gives 280.</summary>
+        public static int LunchKeepPermille(double share) => (int)math.clamp(math.round(share * 1000.0), 0.0, 1000.0);
+
+        /// <summary>Whether a claimed skier stays listed in the lodge's LocationVisitor buffer (the lunch crowd, 1.0.5): a stable hash of the
+        /// citizen entity, kept when hash mod 1000 is below <paramref name="keepPermille"/>. The same citizen always gets the same answer, so the
+        /// kept skiers never churn. Burst-safe.</summary>
+        public static bool LunchKeep(int index, int version, int keepPermille)
+        {
+            uint h = math.hash(new int2(index, version));
+            return (int)(h % 1000u) < keepPermille;
         }
 
         /// <summary>"Powder day": powder ≥ 0.5 (9 or more fresh steps = 4.5 precipitation-hours of snow in 24 h). The hub's POWDER_MARK_PCT = 50 on the
