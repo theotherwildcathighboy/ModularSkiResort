@@ -137,6 +137,8 @@ namespace SkiResortMod.Systems
         private ComponentLookup<Worker> m_WorkerLookup;
         private ComponentLookup<AttendingMeeting> m_AttendingMeetingLookup;
         private ComponentLookup<Citizen> m_CitizenLookup;
+        // LeisureConfigData.m_LeisureCounterSeekThreshold, read at load by CapLine (0 until then: SkiDayTiming.NeedMetFrames reads 13).
+        private int m_SeekThreshold;
         private ComponentLookup<TravelPurpose> m_TravelPurposeLookup;
         private ComponentLookup<Game.Citizens.CurrentTransport> m_CurrentTransportLookup;
         private ComponentLookup<Game.Creatures.CurrentVehicle> m_CurrentVehicleLookup;
@@ -349,6 +351,26 @@ namespace SkiResortMod.Systems
         /// without the open-today test). The xz values go into <paramref name="targetXz"/> (cleared first). Main thread. It COMPLETES the
         /// pass handle (the jobs write LodgePresale, the site list and the tracks). This is a sync point, once per area per season.
         /// NotReady: unarmed or unknown sign, or no score yet (first-write hold). NoTarget: the area has no such lodge.</summary>
+        /// <summary>The citizens of every tracked ski day on the way or on site (states 0 and 1) into <paramref name="into"/> (cleared
+        /// first). Main thread. It COMPLETES the pass handle (the jobs write the claim list), a sync point once per guest-counter leisure scan
+        /// (256 frames), the TryCopyPresaleInputs precedent. Empty while unarmed or switched off (layout guard): no ski day, no leisure guest.
+        /// 1.0.5: SkiGuestCounterSystem counts a leisure guest only when this set holds it (game 1.7.0f1 sends vanilla leisure seekers of
+        /// every type to our lodges, leisure types became preferences).</summary>
+        internal int CopyClaimedCitizens(NativeParallelHashSet<Entity> into)
+        {
+            into.Clear();
+            if (!m_Claims.IsCreated)
+                return 0;
+            m_PassHandle.Complete();
+            for (int i = 0; i < m_Claims.Length; i++)
+            {
+                SkiDayClaim c = m_Claims[i];
+                if (c.State <= 1)
+                    into.Add(c.Citizen);
+            }
+            return into.Count();
+        }
+
         internal PresaleCopy TryCopyPresaleInputs(Entity sign, NativeList<float2> targetXz, out SkiDayPresaleInputs inputs)
         {
             inputs = default;
@@ -562,7 +584,7 @@ namespace SkiResortMod.Systems
             m_OutsideConnectionLookup = GetComponentLookup<Game.Objects.OutsideConnection>(isReadOnly: true);
             m_WorkerLookup = GetComponentLookup<Worker>(isReadOnly: true);
             m_AttendingMeetingLookup = GetComponentLookup<AttendingMeeting>(isReadOnly: true);
-            m_CitizenLookup = GetComponentLookup<Citizen>(isReadOnly: true);
+            m_CitizenLookup = GetComponentLookup<Citizen>(isReadOnly: false);   // RW: ResolveJob's counter hold (1.0.5)
             m_TravelPurposeLookup = GetComponentLookup<TravelPurpose>(isReadOnly: true);
             m_CurrentTransportLookup = GetComponentLookup<Game.Citizens.CurrentTransport>(isReadOnly: true);
             m_CurrentVehicleLookup = GetComponentLookup<Game.Creatures.CurrentVehicle>(isReadOnly: true);
@@ -1038,13 +1060,16 @@ namespace SkiResortMod.Systems
                 // Game 1.7.0f1: a resident seeks leisure only while its counter (0-15) is at most LeisureConfigData.
                 // m_LeisureCounterSeekThreshold and its wellbeing is under the threshold (CitizenBehaviorSystem.cs:512-516; prefab default
                 // 13, LeisureConfigPrefab.cs:141). So that threshold is the cheapest end for a fresh decision (1.6: counter 128 of 255).
-                // TODO 1.7.0: log line only. Unknown: whether ski-day claims should also honor the new wellbeing / quality gate.
+                // Log line, plus the counter hold's threshold (m_SeekThreshold). Ski-day claims honor the seek gate by construction: ClaimJob
+                // takes only a citizen whose fresh Leisure has no target, and CitizenBehaviorSystem creates that Leisure only past the counter,
+                // wellbeing, random and cooldown gate (CitizenBehaviorSystem.cs:508-558).
                 int decidedCounter = Citizen.kLeisureCounterNeutral;
                 using (EntityQuery cfgQuery = EntityManager.CreateEntityQuery(ComponentType.ReadOnly<Game.Prefabs.LeisureConfigData>()))
                 {
                     if (cfgQuery.TryGetSingleton(out Game.Prefabs.LeisureConfigData cfg))
                         decidedCounter = math.clamp(cfg.m_LeisureCounterSeekThreshold, 0, Citizen.kMaxLeisure);
                 }
+                m_SeekThreshold = decidedCounter;
                 Game.Prefabs.TripPriorityParametersData d = m_TripPriorityQuery.GetSingleton<Game.Prefabs.TripPriorityParametersData>();
                 var decided = new Citizen();
                 decided.SetLeisureCounter(decidedCounter);
@@ -1755,7 +1780,7 @@ namespace SkiResortMod.Systems
                          Invariant($"{m.OnSiteAtClose} on site)")
                        : "") +
                    Invariant($"; bus depots: sent {m.SentDepot} ({m.SentDepotCarless} carless past a nearer lodge), arrived {m.ArrivedDepot}") +
-                   Invariant($"; deadlines pulled in {m.Pulled}; powder ") +
+                   Invariant($"; deadlines pulled in {m.Pulled}; leisure counter held {m.Held} time(s), need met handed over {m.NeedMetHanded}; powder ") +
                    (double.IsNaN(m.PowderMax) ? "-" : m.PowderMax.ToString("F2", CultureInfo.InvariantCulture)) +
                    Invariant($" at most ({m.SnowHoursAtMax} snow-hours); confidence walk {Conf(mem, SkiDayRules.TravelClass.Walk):F2} car ") +
                    Invariant($"{Conf(mem, SkiDayRules.TravelClass.Car):F2} no car {Conf(mem, SkiDayRules.TravelClass.NoCarFar):F2}; ") + speeds;
@@ -1808,7 +1833,7 @@ namespace SkiResortMod.Systems
         // of range prints "-" through Word).
         private static readonly string[] s_RemoveWhyWords =
         {
-            "unknown", "hotel money check", "moving away", "ill or hurt", "work time", "bedtime", "shopping errand",
+            "unknown (on 1.7 mostly the game's leave roll, inferred)", "hotel money check", "moving away", "ill or hurt", "work time", "bedtime", "shopping errand",
             "lodge switched off", "need met", "no trip purpose",
         };
         private static readonly int[] s_RemoveWhyOrder = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 0 };
@@ -3319,6 +3344,7 @@ namespace SkiResortMod.Systems
                 AreaOfSign = m_AreaOfSign,
                 LodgeIndex = m_LodgeIndex,
                 Citizens = m_CitizenLookup,
+                SeekThreshold = m_SeekThreshold,
                 Deleteds = m_DeletedLookup,
                 CarKeepers = m_CarKeeperLookup,
                 PersonalCars = m_PersonalCarLookup,
@@ -4611,6 +4637,8 @@ namespace SkiResortMod.Systems
             // for the count, and the closings (no-counted-run edges) with the last one's clock and the guests on the way / on site then.
             // The deadlines pulled in.
             public int CapacityMax, FirstFullMinute, ArrivedHillClosed, HillClosings, LastCloseMinute, OnTheWayAtClose, OnSiteAtClose, Pulled;
+            // The counter hold (1.0.5): counters lowered to the arrival value, guests handed to VisitComplete at the 1.6 need-met time.
+            public int Held, NeedMetHanded;
             public byte LimitAtMax;
 
             public static SkiDayMonth Empty() => new SkiDayMonth
@@ -4680,6 +4708,8 @@ namespace SkiResortMod.Systems
                     OnSiteAtClose = ro.OnSite;
                 }
                 Pulled += ro.Pulled;
+                Held += ro.Held;
+                NeedMetHanded += ro.NeedMetHanded;
                 if (!double.IsNaN(powder) && (double.IsNaN(PowderMax) || powder > PowderMax))
                 {
                     PowderMax = powder;

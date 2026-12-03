@@ -130,6 +130,11 @@ namespace SkiResortMod
             Log.Info($"Tourism Overhaul detected: {TourismOverhaulDetected} (early check at mod load: mods that load after " +
                      "ours are not visible yet; checked again at each city load)");
 
+            // Layout guard first: its OnCreate compares the Burst-baked sizes of the vanilla structs our jobs hold with the running game's
+            // (the Burst library is loaded before OnLoad, ModManager AfterLoadAssembly). On a mismatch it switches the owning systems off
+            // at each load. No per-frame work; the phase only hosts the load hook.
+            updateSystem.UpdateAt<GameLayoutGuardSystem>(SystemUpdatePhase.GameSimulation);
+
             // After vanilla AttractionSystem (same 16-frame cycle, inherited offset). It rewrites m_Attractiveness on that cycle, so our
             // write must land after it within the tick to win.
             updateSystem.UpdateAfter<SkiResortAttractivenessSystem, Game.Simulation.AttractionSystem>(

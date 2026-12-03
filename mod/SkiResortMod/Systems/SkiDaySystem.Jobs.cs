@@ -62,6 +62,7 @@ namespace SkiResortMod.Systems
             public byte Exit /*Round M2 D5 SkiDayTiming.ExitWay at the exit*/, FollowLegs /*Leg… bits while followed*/,
                         FollowKinds /*Kind… bits while followed*/, FollowFlags /*SkiDayTiming.FollowFlag…*/;
             public byte FollowResult /*SkiDayTiming.FollowResult when the follow ended*/, StillOutState /*SkiDayTiming.StillOut at the last look*/;
+            public byte ArrivalCounter /*1.0.5: the leisure counter (0-15) at the arrival pass, the counter hold's value (SkiDayTiming.HoldCounter)*/;
         }
 
         /// <summary>SkiDayClaim.Flags bits (the values of SkiDayTiming.Flag…).</summary>
@@ -286,6 +287,8 @@ namespace SkiResortMod.Systems
             // Pulled: per-pass counts (FollowSkipped: exits not followed at the cap. Pulled: deadlines pulled in). PulledTo / PullReason: the
             // last pull of the pass (SkiDayTiming.Pull…).
             public int AtDoor, Following, FollowSkipped, Pulled;
+            // 1.0.5 counter hold, per-pass counts: counters lowered to the arrival value, guests handed to VisitComplete (counter set to 15).
+            public int Held, NeedMetHanded;
             public uint PulledTo;
             public byte PullReason;
         }
@@ -438,7 +441,8 @@ namespace SkiResortMod.Systems
             [ReadOnly] public NativeParallelHashMap<Entity, int> LodgeIndex;
             // Read-only lookups, every read a TryGet / Has. Types are fully qualified (Game.Prefabs and Game.Vehicles both have Taxi and
             // PublicTransport).
-            [ReadOnly] public ComponentLookup<Citizen> Citizens;
+            // Read-write since 1.0.5: the counter hold writes Citizen.m_LeisureData of the claim's own citizen on site (SkiDayTiming.HoldCounter).
+            public ComponentLookup<Citizen> Citizens;
             [ReadOnly] public ComponentLookup<Deleted> Deleteds;
             [ReadOnly] public ComponentLookup<CarKeeper> CarKeepers;   // enableable: TryGetEnabledComponent (the reserve job's read)
             [ReadOnly] public ComponentLookup<Game.Vehicles.PersonalCar> PersonalCars;
@@ -479,6 +483,9 @@ namespace SkiResortMod.Systems
             // the visit end or the failure (no exit watch, no follow, no late watch), so no claim waits in a measure-only state (opt pass sim-05).
             public byte Watch;
             public SkiDayRules.TripKnobs TripKnobs;
+            // LeisureConfigData.m_LeisureCounterSeekThreshold (game 1.7.0f1, prefab 13; 0 = unknown, read as 13): the counter hold's mapping
+            // of the arrival counter onto 1.6's decision range (SkiDayTiming.NeedMetFrames).
+            public int SeekThreshold;
             public NativeList<SkiDayClaim> Claims;
             public NativeArray<SkiDayRules.ClassTrack> Tracks;   // areas × 3
             public NativeArray<ResolveOut> Out;                  // areas + 1: the last row is the orphan row
@@ -636,6 +643,7 @@ namespace SkiResortMod.Systems
                             c.State = 1;
                             ro.OnSite++;
                             BookArrival(ref c, ref ro, ti, mb, hb, cls);
+                            c.ArrivalCounter = (byte)(Citizens.TryGetComponent(c.Citizen, out Citizen za) ? za.GetLeisureCounter() : 0);
                             c.Flags2 = SkiDayTiming.ShiftNeed(c.Flags2, NeedOpenNow(c.Citizen));   // need register
                             break;
                         case SkiDayTiming.ClaimOutcome.OnSite:
@@ -742,6 +750,27 @@ namespace SkiResortMod.Systems
                             ro.Pulled++;
                             ro.PulledTo = pulled;
                             ro.PullReason = why;
+                        }
+                    }
+                    // The counter hold (1.0.5, game 1.7.0f1), the job's second write to vanilla state: the 1.0.4 stay length. 1.7 ends a
+                    // stay at leisure counter 15 (LeisureSystem.cs:703-705), about an hour after arrival at the 1.7 gain, and raises its leave
+                    // roll with the counter (LeisureUtils.cs:551-554). A guest on site, Leisure aimed at the lodge, keeps its arrival counter
+                    // until the 1.6 need-met time (SkiDayTiming.NeedMetFrames), then gets 15 once and vanilla's own VisitComplete ends the
+                    // stay. Only our own claimed citizen, only while it stands in the lodge with our Leisure; lowering only, except the one
+                    // hand-over write. The deadline (LeisureTimeUp) and every CitizenBehaviorSystem removal still end the stay as in 1.0.4.
+                    if ((o == SkiDayTiming.ClaimOutcome.OnSite || o == SkiDayTiming.ClaimOutcome.Arrived) && leisureAtLodge && at &&
+                        Citizens.TryGetComponent(c.Citizen, out Citizen zh))
+                    {
+                        uint needMet = SkiDayTiming.NeedMetFrames(c.ArrivalCounter, SeekThreshold, c.Kind == (byte)SkiDayRules.GuestKind.Tourist);
+                        int write = SkiDayTiming.HoldCounter(zh.GetLeisureCounter(), c.ArrivalCounter, c.ArrivalFrame, Now, needMet);
+                        if (write >= 0)
+                        {
+                            zh.SetLeisureCounter(write);
+                            Citizens[c.Citizen] = zh;
+                            if (write == SkiDayTiming.LeisureFull)
+                                ro.NeedMetHanded++;
+                            else
+                                ro.Held++;
                         }
                     }
                     Out[r] = ro;
@@ -1046,9 +1075,9 @@ namespace SkiResortMod.Systems
             {
                 c.EndFrame = Now;
                 bool hasZ = Citizens.TryGetComponent(c.Citizen, out Citizen z);
-                // 1.7.0f1: m_LeisureCounter became m_LeisureData (low nibble = counter 0-15, Citizen.cs:25, :53-56). TODO 1.7.0: the
-                // "need met" inference (SkiDayTiming.NeedFilledCounter) is rescaled to the 0-15 counter; LeisureSystem now ends a visit at
-                // counter 15 or by a venue-value leave roll (LeisureSystem.cs:686-728), so the inferred cause is unverified in game.
+                // 1.7.0f1: m_LeisureCounter became m_LeisureData (low nibble = counter 0-15, Citizen.cs:25, :53-56). A held guest reaches 15
+                // only by the counter hold's hand-over at the 1.6 need-met time (SkiDayTiming.HoldCounter), so 15 = need met (inferred). The
+                // game's venue leave roll (LeisureSystem.cs:707-711) removes Leisure with no other trace: it books Removed, why "unknown".
                 int counter = hasZ ? z.GetLeisureCounter() : 0;
                 SkiDayTiming.EndCause cause = onArrival
                     ? SkiDayTiming.EndCause.RemovedOnArrival
