@@ -32,7 +32,7 @@ Notes...
 - Do not load in older versions: no
 
 **Game version 1.7.0:**
-- The mod works on game version 1.7.0 (the Park Adventures update). The error message at every city load is gone.
+- The mod works on game version 1.7.0 (the Park Adventures update).
 - Build lifts in the Resort Planner works again.
 - Resort buildings run at full efficiency again. The game's new park maintenance does not apply to them, and they show no "Low maintenance", "No visitors" or "Too crowded" icons.
 - Ski days last as long as before, and tourists ski again.
