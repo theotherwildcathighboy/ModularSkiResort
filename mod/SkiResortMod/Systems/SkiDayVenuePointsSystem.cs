@@ -108,12 +108,22 @@ namespace SkiResortMod.Systems
                              $"quality reference {config.m_LeisureQualityReferencePoints}, tiers {config.m_TinyLeisurePoints}/{config.m_SmallLeisurePoints}/" +
                              $"{config.m_MediumLeisurePoints}/{config.m_LargeLeisurePoints}, default grade " +
                              $"{LeisureUtils.GetVisitGrade(in config, config.m_DefaultLeisurePoints):0.0} base " +
-                             $"{LeisureUtils.GetBaseLeaveChancePerRound(in config, config.m_DefaultLeisurePoints):0.000});{line} runtime only, not saved");
+                             $"{LeisureUtils.GetBaseLeaveChancePerRound(in config, config.m_DefaultLeisurePoints):0.000}; grade/base by points:{Curve(in config)});{line} runtime only, not saved");
             }
             catch (System.Exception ex)
             {
                 Mod.Log.Error($"SkiDays [venue]: lodge leisure points not set: {ex}");
             }
+        }
+
+        /// <summary>The visit grade and base leave chance at sample points, for sizing a smaller value (the curve lives in the shipped asset).</summary>
+        private static string Curve(in LeisureConfigData config)
+        {
+            var sb = new StringBuilder();
+            foreach (int p in new[] { 17, 25, 35, 50, 75, 100, 130, 160, 200 })
+                sb.Append(' ').Append(p).Append(' ').Append(LeisureUtils.GetVisitGrade(in config, p).ToString("0.0")).Append('/')
+                  .Append(LeisureUtils.GetBaseLeaveChancePerRound(in config, p).ToString("0.000"));
+            return sb.ToString();
         }
 
         /// <summary>The smallest points (1-255) whose visit grade reaches TopQuality, or 0.</summary>
