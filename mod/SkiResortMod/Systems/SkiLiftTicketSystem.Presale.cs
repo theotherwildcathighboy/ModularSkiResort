@@ -503,7 +503,7 @@ namespace SkiResortMod.Systems
                             {
                                 m_Amount = 1f,
                                 m_Cost = PassPrice,
-                                m_Resource = PlayerResource.PublicTransport,
+                                m_Resource = FeeLine,
                                 m_Outside = false,
                             });
                             Writes.Add(new PassWrite { Household = hh, SeasonKey = SeasonKey, PricePaid = PassPrice, Sign = Sign, Pool = Pool });

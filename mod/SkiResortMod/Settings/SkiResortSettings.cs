@@ -66,12 +66,10 @@ namespace SkiResortMod.Settings
         public const int DefaultAttractivenessScaleK = 4;
         public const int DefaultBackcountryValuePercent = 40;
         public const bool DefaultEnableSnowGating = true;
-        public const bool DefaultTopToBottomRule = true;   // T268 (1.0.4): runs open only with snow top to bottom
         public const bool DefaultSnowGunPlumes = true;
         public const bool DefaultGroomers = true;
         public const bool DefaultDiagnosticMeasurements = false;
         public const bool DefaultAnimatedLiftCarriers = true;
-        public const bool DefaultLiftStationRetrofit = true;   // T256 F1: the old-save skeleton retrofit (BoneRetrofitSystem)
         public const bool DefaultQuickRunsEnabled = true;   // T193: the Resort Planner is on by default (DECISIONS 659)
         public const int DefaultSeasonPassShare = SkiMoneyRules.PassShareDefault;
         public const int DefaultSeasonPassMultiplier = SkiMoneyRules.PassMultiplierDefault;
@@ -164,15 +162,27 @@ namespace SkiResortMod.Settings
         public static int CapPctOf(SkiResortSettings s)
             => s == null ? TourismBonusRules.CapDefaultPct : TourismBonusRules.ClampCapPct(s.ResortTourismBonusPct);
 
-        /// <summary>T289 (1.0.4): on = while at least one ski area is open, vanilla's cold cut on tourist arrivals starts at
-        /// ColdTourismRules.ColdThresholdOpenC instead of the prefab's -10 C. Read live by ResortTourismBonusSystem through
-        /// ColdWeatherTourismOf. Off restores the vanilla value at once. Default on. New in 1.0.4: an options file without it loads the
-        /// default.</summary>
+        /// <summary>T313 (1.1; T289 in 1.0.4 was an on / off option): while at least one ski area is open, vanilla's cold cut on tourist
+        /// arrivals starts at this temperature, Celsius, instead of the prefab's -10 C. -40 ... -10 in steps of 5, default -30. -10 is the
+        /// game's own rule. Read live by ResortTourismBonusSystem through ColdThresholdCOf. A 1.0.4 / 1.0.5 options file holds the old bool
+        /// (ColdWeatherTourism) and no key for this: Mod.MigrateSettings maps it once (on = -30, off = -10).</summary>
+        [SettingsUISlider(min = ColdTourismRules.MinThresholdC, max = ColdTourismRules.OffThresholdC, step = ColdTourismRules.StepC, unit = "integer")]
         [SettingsUISection(SectionMain, GroupBalance)]
+        public int ColdTourismThresholdC { get; set; }
+
+        /// <summary>The threshold, clamped. Null settings give the default. Main thread only.</summary>
+        public static int ColdThresholdCOf(SkiResortSettings s)
+            => s == null ? ColdTourismRules.DefaultThresholdC : ColdTourismRules.Clamp(s.ColdTourismThresholdC);
+
+        /// <summary>Legacy (1.0.4): the on / off option "Cold weather keeps no tourists away while a ski area is open". Hidden. Only
+        /// Mod.MigrateSettings reads it, once, into ColdTourismThresholdC. Kept so an old options file loads. Never rename.</summary>
+        [SettingsUIHidden]
         public bool ColdWeatherTourism { get; set; }
 
-        /// <summary>The option. Null settings give the default. Main thread only.</summary>
-        public static bool ColdWeatherTourismOf(SkiResortSettings s) => s?.ColdWeatherTourism ?? ColdTourismRules.DefaultEnabled;
+        /// <summary>1.1: true once ColdTourismThresholdC took its first value from the legacy bool (Mod.MigrateSettings). False in the
+        /// defaults, so an options file written before the slider (no such key) migrates once. The Reset button sets it true. Never rename.</summary>
+        [SettingsUIHidden]
+        public bool ColdThresholdMigrated { get; set; }
 
         /// <summary>Backcountry run value: what a run no complete, powered lift serves is worth, in percent of a lift-served run
         /// (default 40). Read by SkiResortAttractivenessSystem with the DefaultBackcountryValuePercent fallback.</summary>
@@ -303,10 +313,9 @@ namespace SkiResortMod.Settings
         [SettingsUISection(SectionMain, GroupSnow)]
         public float SnowmakingBonusCelsius { get; set; }
 
-        /// <summary>T268 (1.0.4): on = a run opens only when every stretch of its vertical has snow (RunSnowRules.OpenShare, elevation
-        /// bands at the keep bar); off = the 1.0.3 area rule (60 % open, 40 % close). Read by SkiSnowInjectionSystem.RefreshRunSnow through
-        /// SnowLineSystem.IsTopToBottomRuleEnabled (the one read). A mod setting, not save data: an options file without it gets the default.</summary>
-        [SettingsUISection(SectionMain, GroupSnow)]
+        /// <summary>Legacy (1.0.4): "Runs need snow top to bottom". The rule is always on since T311. Hidden, nothing reads it. Kept so an
+        /// options file with the key loads. Never rename.</summary>
+        [SettingsUIHidden]
         public bool EnableTopToBottomRule { get; set; }
 
 
@@ -438,15 +447,10 @@ namespace SkiResortMod.Settings
         /// <summary>Null-tolerant read for the movers</summary>
         public static bool AnimatedLiftCarriersOn => Mod.Settings?.AnimatedLiftCarriers ?? DefaultAnimatedLiftCarriers;
 
-        /// <summary>T256 F1: at each load, BoneRetrofitSystem gives fixed-grip stations placed before their mesh had bones the skeleton
-        /// their turning bullwheel needs. Off: those stations keep a still bullwheel (the changelog's known-issue fallback); stations
-        /// placed since then turn either way. Read once per load by BoneRetrofitSystem (it takes effect at the next load). Outside the
-        /// save on purpose: a city resaved with the markers loads the same with it off.</summary>
-        [SettingsUISection(SectionMain, GroupLifts)]
+        /// <summary>Legacy (1.0.4): "Moving parts for older lift stations". The retrofit always runs since T312 (BoneRetrofitSystem).
+        /// Hidden, nothing reads it. Kept so an options file with the key loads. Never rename.</summary>
+        [SettingsUIHidden]
         public bool LiftStationRetrofit { get; set; }
-
-        /// <summary>Null-tolerant read for BoneRetrofitSystem</summary>
-        public static bool LiftStationRetrofitOn => Mod.Settings?.LiftStationRetrofit ?? DefaultLiftStationRetrofit;
 
 
         /// <summary>Measurement scaffolding for field tests, off by default and for every player. It covers the midday measurement re-arm
@@ -555,6 +559,7 @@ namespace SkiResortMod.Settings
                 // A reset holds the money pass price already: nothing for Mod.MigrateSettings to move. Left false, the next start would
                 // overwrite a pass price set after the reset with 4 x the ticket price.
                 SeasonPassPriceMigrated = true;
+                ColdThresholdMigrated = true;
                 // ResetKeyBindings regenerates the attribute defaults (SetDefaults must not) and saves. Without registered bindings, save
                 // here
                 if (keyBindingRegistered) ResetKeyBindings();
@@ -582,7 +587,9 @@ namespace SkiResortMod.Settings
             SkiAreaRadiusKm = SkiAreaRadiusRules.DefaultKm;
             AttractivenessScaleK = DefaultAttractivenessScaleK;
             ResortTourismBonusPct = TourismBonusRules.CapDefaultPct;
-            ColdWeatherTourism = ColdTourismRules.DefaultEnabled;
+            ColdWeatherTourism = true;
+            ColdTourismThresholdC = ColdTourismRules.DefaultThresholdC;
+            ColdThresholdMigrated = false;
             BackcountryValuePercent = DefaultBackcountryValuePercent;
             LiftTicketPrice = SkiMoneyRules.TicketPriceDefault;
             LodgeSpendPerGuest = DefaultLodgeSpendPerGuest;
@@ -599,7 +606,7 @@ namespace SkiResortMod.Settings
             SkiDayReachKm = DefaultSkiDayReachKm;
             SkiDayPowderPct = DefaultSkiDayPowderPct;
             EnableSnowGating = DefaultEnableSnowGating;
-            EnableTopToBottomRule = DefaultTopToBottomRule;
+            EnableTopToBottomRule = true;
             SnowmakingBonusCelsius = DefaultSnowmakingBonusCelsius;
             EnableBindOnDraw = true;
             ShowRunGradeWhileDrawing = true;
@@ -627,7 +634,7 @@ namespace SkiResortMod.Settings
             LiftBuildAids = true;
             LiftTowerPlanner = true;
             AnimatedLiftCarriers = DefaultAnimatedLiftCarriers;
-            LiftStationRetrofit = DefaultLiftStationRetrofit;
+            LiftStationRetrofit = true;
             DiagnosticMeasurements = DefaultDiagnosticMeasurements;
             // Key bindings are deliberately absent: the base constructor generated them (ModSetting.cs:43, 56-64) before this runs
         }

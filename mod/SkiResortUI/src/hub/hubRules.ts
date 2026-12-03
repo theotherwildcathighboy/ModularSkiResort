@@ -666,6 +666,15 @@ export function footerOpen(stored: boolean, engaged: boolean, collapsible: boole
   return !collapsible || engaged || stored;
 }
 
+/** T299 (1.1): the open-fold string of a view after toggling `id` (ids joined by ","): an open fold goes, a closed one is appended. Folds
+ *  never close each other. */
+export function toggledFolds(current: string, id: string): string {
+  const ids = current === "" ? [] : current.split(",");
+  const at = ids.indexOf(id);
+  if (at >= 0) ids.splice(at, 1); else ids.push(id);
+  return ids.join(",");
+}
+
 /** A tab click (T246 Design A, 2026-11-17): it shows that tab and never closes the strip. A closed strip opens on that tab.
  *  Only the chevron at the end of the tab row closes it (chevronClick; engaged, it cancels the tool first). Before T246 a click on the open tab closed the strip, and
  *  the view above re-fitted: the "tabs jump" of the Corwen playtest. */

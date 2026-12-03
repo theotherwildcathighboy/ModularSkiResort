@@ -6,7 +6,7 @@
 //   TB-5 city sum and cap, off at 0, the vanilla Relative stacking
 //   TB-6 log step
 //   TB-7 tourist day mean: warm-up, rolling window, rounding, negatives
-//   TB-8 T289 cold threshold (ColdTourismRules): open / closed / option off / a colder vanilla value preserved, the open-area test
+//   TB-8 T289 / T313 cold threshold (ColdTourismRules): open / closed / slider at -10 / a colder vanilla value preserved, the open-area test
 // Oracles are literal hand values (the comments show the arithmetic).
 
 using System;
@@ -142,18 +142,24 @@ namespace ResortBatch
         private static void ColdThreshold()
         {
             const string W = "tourism TB-8 cold threshold";
-            C(ColdTourismRules.ColdThresholdOpenC == -30f && ColdTourismRules.DefaultEnabled, W,
-                "-30 C while a ski area is open, option default on (the Options text says -30 °C)");
+            C(ColdTourismRules.DefaultThresholdC == -30 && ColdTourismRules.OffThresholdC == -10 && ColdTourismRules.MinThresholdC == -40 &&
+              ColdTourismRules.StepC == 5, W, "slider -40 .. -10 step 5, default -30 (the Options text says -30 °C)");
             // The vanilla prefab value is -10 C (AttractivenessParametersPrefab.cs:27).
-            C(ColdTourismRules.ThresholdC(true, 1, -10f) == -30f, W, "open area, option on: -10 -> -30");
-            C(ColdTourismRules.ThresholdC(true, 3, -10f) == -30f, W, "three open areas: the same constant, not scaled");
-            C(ColdTourismRules.ThresholdC(true, 0, -10f) == -10f, W, "no open area: vanilla -10");
-            C(ColdTourismRules.ThresholdC(false, 2, -10f) == -10f, W, "option off: vanilla -10");
-            C(ColdTourismRules.ThresholdC(true, 1, -35f) == -35f, W, "a vanilla value already colder than -30 is preserved");
-            C(ColdTourismRules.ThresholdC(false, 0, -12.5f) == -12.5f, W, "not engaged: any vanilla value passes through unchanged");
-            C(float.IsNaN(ColdTourismRules.ThresholdC(true, 1, float.NaN)), W, "a vanilla value that is not finite passes through (no write)");
-            C(ColdTourismRules.Engaged(true, 1) && !ColdTourismRules.Engaged(true, 0) && !ColdTourismRules.Engaged(false, 1), W,
-                "engaged = option on and at least one open area");
+            C(ColdTourismRules.ThresholdC(-30, 1, -10f) == -30f, W, "open area, default threshold: -10 -> -30");
+            C(ColdTourismRules.ThresholdC(-30, 3, -10f) == -30f, W, "three open areas: the same constant, not scaled");
+            C(ColdTourismRules.ThresholdC(-30, 0, -10f) == -10f, W, "no open area: vanilla -10");
+            C(ColdTourismRules.ThresholdC(-10, 2, -10f) == -10f, W, "slider at -10 (the game's own rule): vanilla -10");
+            C(ColdTourismRules.ThresholdC(-40, 1, -10f) == -40f && ColdTourismRules.ThresholdC(-15, 1, -10f) == -15f, W, "other slider values pass through");
+            C(ColdTourismRules.ThresholdC(-20, 1, -35f) == -35f, W, "a vanilla value already colder than the threshold is preserved");
+            C(ColdTourismRules.ThresholdC(-10, 0, -12.5f) == -12.5f, W, "not engaged: any vanilla value passes through unchanged");
+            C(float.IsNaN(ColdTourismRules.ThresholdC(-30, 1, float.NaN)), W, "a vanilla value that is not finite passes through (no write)");
+            C(ColdTourismRules.ThresholdC(-99, 1, -10f) == -40f && ColdTourismRules.ThresholdC(5, 1, -10f) == -10f, W, "an out-of-range stored value is clamped");
+            C(ColdTourismRules.Engaged(-30, 1) && !ColdTourismRules.Engaged(-30, 0) && !ColdTourismRules.Engaged(-10, 1), W,
+                "engaged = threshold colder than -10 and at least one open area");
+            // T313: the 1.0.4 / 1.0.5 bool maps on load (on = -30, off = -10); the slider snaps to its step
+            C(ColdTourismRules.FromLegacy(true) == -30 && ColdTourismRules.FromLegacy(false) == -10, W, "legacy bool: on = -30, off = -10");
+            C(ColdTourismRules.Clamp(-32) == -30 && ColdTourismRules.Clamp(-33) == -35 && ColdTourismRules.Clamp(-12) == -10 && ColdTourismRules.Clamp(-100) == -40 &&
+              ColdTourismRules.Clamp(0) == -10, W, "Clamp snaps to the step (half away from zero) and to -40 .. -10");
             C(ColdTourismRules.IsOpenArea(1.0, 1) && !ColdTourismRules.IsOpenArea(1.0, 0) && !ColdTourismRules.IsOpenArea(0.0, 4), W,
                 "open = a working sign and at least one counted run");
         }

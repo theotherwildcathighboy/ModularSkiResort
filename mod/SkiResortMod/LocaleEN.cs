@@ -1251,7 +1251,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.TILE[Lifts]", "Lifts" },
                 { "SkiResort.Hub.TILE[Guests]", "Guests" },
                 { "SkiResort.Hub.TILE[Money]", "Finances" },
-                { "SkiResort.Hub.TILE_TIP[Attraction]", "How strongly this ski area draws tourists, on the game's scale: a park is about 10, a landmark about 120. The most is 200." },
+                { "SkiResort.Hub.TILE_TIP[Attraction]", "How strongly this ski area draws tourists, on the game's Tourist Appeal scale: a park is about 10, a landmark about 120. Maximum 200." },
                 { "SkiResort.Hub.TILE_TIP_HELD", "Checking runs and snow after loading. The game keeps the saved score meanwhile." },
                 { "SkiResort.Hub.TILE_TIP[Runs]", "Runs fully open now, out of all runs in this ski area." },
                 // The carriers stop without power (ChairPinSystem hold, the tram Held), CG-T8.

@@ -282,10 +282,11 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The share the open label and the multiplier read: the lower of the area share and the continuity share. A NaN worst
-        /// band (fewer than two bands, or a run the band rule does not cover), or the rule off, gives the area share. NaN area stays NaN.</summary>
-        public static float OpenShare(float areaShare, float worstBandShare, bool ruleOn = true)
+        /// band (fewer than two bands, or a run the band rule does not cover) gives the area share. NaN area stays NaN. The rule
+        /// has no off switch since T311.</summary>
+        public static float OpenShare(float areaShare, float worstBandShare)
         {
-            if (float.IsNaN(areaShare) || !ruleOn)
+            if (float.IsNaN(areaShare))
                 return areaShare;
             float c = ContinuityShare(worstBandShare);
             return float.IsNaN(c) || c >= areaShare ? areaShare : c;

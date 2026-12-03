@@ -20,9 +20,8 @@
 // object is touched. Safe to repeat: the query excludes entities that already have a Skeleton.
 // Log discipline: one "Lifts [retrofit]:" line per Deserialize run (count, prefabs, scan ms). In the same update every added entity
 // must show all three buffers, else one "!!!" line. BoneRetrofitVerifySystem checks them again VerifyAfterUpdates main-loop updates
-// later: one OK line, or one WARN. Off switches: the option LiftStationRetrofit (Options > Lifts, read here at each load, logged when
-// off) and an exception (one "!!!" line, nothing added, no check, until the next load). With either off, the stations keep their rest
-// pose (the changelog's known-issue fallback); a city resaved with the markers loads the same with the option off.
+// later: one OK line, or one WARN. Off switch: an exception (one "!!!" line, nothing added, no check, until the next load); the stations then
+// keep their rest pose. The option LiftStationRetrofit is gone (T312): the retrofit always runs.
 // Mod.cs: UpdateAfter<BoneRetrofitSystem, Game.Serialization.RequiredComponentSystem>(Deserialize), UpdateAt<BoneRetrofitVerifySystem>
 // (Modification1).
 
@@ -81,12 +80,6 @@ namespace SkiResortMod.Systems
         protected override void OnUpdate()
         {
             m_Verify.Disarm();
-            if (!SkiResortSettings.LiftStationRetrofitOn)
-            {
-                Mod.Log.Info("Lifts [retrofit]: off (option \"Moving parts for older lift stations\"); stations placed before 1.0.4 keep a " +
-                             "still bullwheel");
-                return;
-            }
             var targets = new NativeList<Entity>(RetrofitPrefabs.Length, Allocator.Temp);
             var fix = new NativeList<Entity>(Allocator.Temp);
             try

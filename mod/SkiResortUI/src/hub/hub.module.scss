@@ -22,6 +22,9 @@
 // - surfaces: track, edge, shade, backdrop, shadow, card, focus hover, open-fold tint.
 // The hub declares them on its three roots (the panel, the Ski Bus / merge cards, the tooltip body). Our CSS shares one document
 // with the game and every mod, so nothing of ours may sit on :root (check-bundle scoping rule).
+// T300: the build strip's tab height, shared by the tab buttons and the chevron (a compile-time token: one number, two users).
+$tabH: calc(24rem * var(--fontScale));
+
 .panel,
 .busCard,
 .tipLines {
@@ -1301,7 +1304,7 @@
   flex-direction: row;
   flex-wrap: nowrap;
   align-items: stretch;
-  height: calc(24rem * var(--fontScale));
+  height: $tabH;
   margin-bottom: 4rem;
 }
 
@@ -1311,7 +1314,8 @@
   flex-direction: row;
   align-items: center;
   justify-content: center;
-  height: calc(24rem * var(--fontScale));
+  box-sizing: border-box;
+  height: $tabH;
   padding: 0rem 6rem;
   overflow: hidden;
   font-size: var(--fontSizeS);
@@ -1335,6 +1339,10 @@
 
 // T246: the strip's open / close chevron at the end of the tab row; the fold glyphs (fit.tsx). T281 (2026-11-20): a 24 rem square,
 // the tab buttons' own height (T262's 20 rem read smaller than the tabs in game), glyph 10 rem. Live while a mode is engaged: it cancels it (T262).
+// T300 (third round, 1.1): the chevron and the tabs are ONE box model. They share the $tabH size token (top of this file) and the same
+// box-sizing, border widths (1 / 1 / 3 / 1, transparent) and radius, so whatever Gameface does to a tab's box it does to the chevron
+// (1.0.4 matched heights only; the game drew the chevron 4 px taller at 3840). test-hub-rules T300 holds the match. Gameface-measured
+// gate: tools/testbridge (B1 report).
 .tabChevronCell {
   display: flex;
   flex-direction: column;
@@ -1342,7 +1350,7 @@
   justify-content: center;
   flex-grow: 0;
   flex-shrink: 0;
-  width: calc(24rem * var(--fontScale));
+  width: $tabH;
   margin-left: 2rem;
 }
 
@@ -1352,9 +1360,18 @@
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  height: calc(24rem * var(--fontScale));
+  height: $tabH;
   padding: 0rem;
   background-color: var(--sectionBackgroundColor);
+  border-style: solid;
+  border-top-width: 1rem;
+  border-right-width: 1rem;
+  border-bottom-width: 3rem;
+  border-left-width: 1rem;
+  border-top-color: rgba(0, 0, 0, 0);
+  border-right-color: rgba(0, 0, 0, 0);
+  border-bottom-color: rgba(0, 0, 0, 0);
+  border-left-color: rgba(0, 0, 0, 0);
   border-radius: 3rem;
 }
 
@@ -3795,6 +3812,12 @@
 
 .foldRowOpen {
   background-color: var(--hubOpenTint);
+}
+
+// T299: the header of the fold toggled last. A marker for the view pager (it keeps that header's page in view after a toggle);
+// it draws nothing.
+.foldRowLast {
+  flex-shrink: 0;
 }
 
 // A clickable row without a chevron (the Guests view's car space rows): the fold's button look, the plain rows' text indent. Two
