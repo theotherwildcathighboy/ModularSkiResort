@@ -64,6 +64,8 @@ jobs:
         run: node tools/check-archetype-swap.js --self-test
       - name: No late-phase deletes
         run: node tools/check-ui-phase-deletes.js
+      - name: Name-only PrefabID lookups (scan fallback or reason marker; version-0 dependencies)
+        run: node tools/check-prefab-id.js
       - name: Run prop placer rules
         run: node tools/check-run-props.js
       - name: Lift alignment (rope-point pin, one rope lane per lift type, tower ladders and twins, re-frozen manifests pin their prefab)
