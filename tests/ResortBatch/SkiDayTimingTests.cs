@@ -99,7 +99,8 @@ namespace ResortBatch
             Hc(check, w, 7, 9, 1000u, 2000u, 5000u, -1);    // decayed below: never raised before need met
             Hc(check, w, 9, 9, 1000u, 6000u, 5000u, 15);    // need met: hand-over write
             Hc(check, w, 15, 9, 1000u, 6000u, 5000u, -1);   // handed over: once
-            Hc(check, w, 15, 15, 1000u, 2000u, 5000u, 14);  // an arrival at 15 is held at 14 (never VisitComplete before need met)
+            Hc(check, w, 15, 15, 1000u, 2000u, 5000u, 13);  // an arrival at 15 is held at 13 (one gain never reaches VisitComplete before need met)
+            Hc(check, w, 14, 14, 1000u, 2000u, 5000u, 13);  // an arrival that already gained to 14 is held at 13
             Hc(check, w, 12, 9, 4294967000u, 500u, 5000u, 9);   // frame wrap: 796 frames on site
         }
 

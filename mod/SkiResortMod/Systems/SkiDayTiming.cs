@@ -223,11 +223,12 @@ namespace SkiResortMod.Systems
         /// new gain (0.4 per 30 s round, LeisureConfigPrefab m_LeisureEfficiency 40), and its leave roll rises with the counter
         /// (LeisureUtils.GetLeaveChancePerRound: shortfall x counter / 15). 1.0.4's guests stayed until the 1.6 need was met (6-9 h) or
         /// the deadline. So while a guest is on site before NeedMetFrames, the counter is held at its arrival value (a value above it is
-        /// lowered, never raised); from then on it is set to 15 once, so vanilla's own VisitComplete ends the stay at its next update.
+        /// lowered, never raised; at most 13: vanilla gains at most 1 per citizen update and checks 15 in the same update, so a hold at 14
+        /// still let one gain end the stay early, 2 need-met ends at 0.9 h in the 1.7 soak); from then on it is set to 15 once, so vanilla's own VisitComplete ends the stay at its next update.
         /// Returns the counter to write, or -1 for no write. Pure: the caller writes Citizen.SetLeisureCounter.</summary>
         public static int HoldCounter(int counterNow, int arrivalCounter, uint arrivalFrame, uint now, uint needMetFrames)
         {
-            int target = now - arrivalFrame >= needMetFrames ? LeisureFull : math.clamp(arrivalCounter, 0, LeisureFull - 1);
+            int target = now - arrivalFrame >= needMetFrames ? LeisureFull : math.clamp(arrivalCounter, 0, LeisureFull - 2);
             if (target == LeisureFull)
                 return counterNow >= LeisureFull ? -1 : LeisureFull;
             return counterNow > target ? target : -1;
