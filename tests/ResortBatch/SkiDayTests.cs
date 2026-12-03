@@ -47,6 +47,7 @@ namespace ResortBatch
             Chances();
             LodgePoints();
             LunchShare();
+            ParkingGate();
             ChanceProperties();
             Rolls();
             BackOff();
@@ -119,6 +120,21 @@ namespace ResortBatch
             s_Check(!SkiDayRules.LunchKeep(5, 1, 0) && SkiDayRules.LunchKeep(5, 1, 1000), W, "0 keeps none, 1000 keeps all");
         }
 
+        /// <summary>ST-PG (1.0.5): the parking gate's pure rules.</summary>
+        private static void ParkingGate()
+        {
+            const string W = "skiday parking gate";
+            s_Check(SkiDayRules.CarRoom(536, 226, 0) == 256, W, "Corwen 536/226: " + SkiDayRules.CarRoom(536, 226, 0) + ", want floor(482.4)-226 = 256");
+            s_Check(SkiDayRules.CarRoom(536, 226, 300) == 0, W, "inbound past the room gives 0");
+            s_Check(SkiDayRules.CarRoom(0, 0, 0) == 0 && SkiDayRules.CarRoom(-3, 0, 0) == 0, W, "no spaces gives 0");
+            s_Check(SkiDayRules.CarRoom(100, 95, 0) == 0, W, "90 % usable: 95 parked of 100 is full");
+            SkiDayLimit l = SkiDayLimit.Runs;
+            s_Check(SkiDayRules.CapacityWithParking(300.0, -1, ref l) == 300.0 && l == SkiDayLimit.Runs, W, "ungated keeps capacity and limit");
+            s_Check(SkiDayRules.CapacityWithParking(300.0, 300, ref l) == 300.0 && l == SkiDayLimit.Runs, W, "a tie keeps the old limit");
+            s_Check(SkiDayRules.CapacityWithParking(300.0, 120, ref l) == 120.0 && l == SkiDayLimit.Parking, W, "parking smaller sets Parking");
+            s_Check(SkiDayRules.ParkingPoolM == 1200f, W, "pool distance " + SkiDayRules.ParkingPoolM);
+        }
+
         private static void Constants()
         {
             const string w = "skiday A const";
@@ -152,7 +168,7 @@ namespace ResortBatch
                   Ascii(Rules.ResidentSalt) == "SKIDAYS1" && Ascii(Rules.TouristSalt) == "SKIDAYS2", w, "salts \"SKIDAYS1\" / \"SKIDAYS2\"");
 
             // Enum literals: the DUMP counters index by them. SkiDayLimit is gate R17's SKI_DAY_LIMIT.
-            Check((byte)SkiDayLimit.None == 0 && (byte)SkiDayLimit.Runs == 1 && (byte)SkiDayLimit.Lodges == 2, w, "SkiDayLimit 0/1/2");
+            Check((byte)SkiDayLimit.None == 0 && (byte)SkiDayLimit.Runs == 1 && (byte)SkiDayLimit.Lodges == 2 && (byte)SkiDayLimit.Parking == 3, w, "SkiDayLimit 0/1/2/3");
             Check((byte)GK.Resident == 0 && (byte)GK.Tourist == 1, w, "GuestKind 0/1");
             Check((byte)TC.Walk == 0 && (byte)TC.Car == 1 && (byte)TC.NoCarFar == 2 && (byte)TC.None == 3, w, "TravelClass 0-3");
             Check((byte)Reject.None == 0 && (byte)Reject.NotDeciding == 1 && (byte)Reject.Busy == 2 && (byte)Reject.Ill == 3 &&

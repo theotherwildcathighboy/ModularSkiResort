@@ -155,7 +155,7 @@ export const REACH_CAUSE = {
 export const SKI_DAY_STATE = { Unknown: 0, Off: 1, SignOff: 2, NoRun: 3, NoLodge: 4, Night: 5, Room: 6, Full: 7 } as const;
 
 /** ResortLive.skiDaysLimit. C# SkiDayRules SkiDayLimit: which term sets the capacity. */
-export const SKI_DAY_LIMIT = { None: 0, Runs: 1, Lodges: 2 } as const;
+export const SKI_DAY_LIMIT = { None: 0, Runs: 1, Lodges: 2, Parking: 3 } as const;
 
 /** Build-strip ids: the 26 ids of the ONE C# table, SkiCatalog.cs BUILD-ITEMS, in its order. Gate
  *  rule R16 compares the union, this list, BUILD_ITEM_PREFAB and buildItems.ts BUILD_ITEMS / BUILD_GROUPS /

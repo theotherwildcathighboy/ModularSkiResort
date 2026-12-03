@@ -15,7 +15,7 @@ namespace SkiResortMod.Systems
 {
     /// <summary>What limits a ski area's ski-day capacity. Literal values: gate rule R17 pairs it with
     /// SKI_DAY_LIMIT (bindings.ts).</summary>
-    public enum SkiDayLimit : byte { None = 0, Runs = 1, Lodges = 2 }
+    public enum SkiDayLimit : byte { None = 0, Runs = 1, Lodges = 2, Parking = 3 }   // Parking: 1.0.5 (append only)
 
     /// <summary>The ski-day rules. Pure, static, Burst-callable.</summary>
     public static class SkiDayRules
@@ -925,6 +925,35 @@ namespace SkiResortMod.Systems
             if (freshSteps >= PowderFullSteps)
                 return 1.0;
             return (freshSteps - PowderStartSteps) / (double)(PowderFullSteps - PowderStartSteps);
+        }
+
+        /// <summary>The share of a lodge's car spaces a car guest can still use (1.0.5 parking gate, DECISIONS 704): a lot counts as full before
+        /// its last space (cars circle for the last ones). A design choice, unverified.</summary>
+        public const double ParkingUsableShare = 0.9;
+
+        /// <summary>Lodges whose census circles (SkiParkingRules.RadiusM each) can overlap share one parking pool: centers within twice the radius.</summary>
+        public const float ParkingPoolM = 2f * SkiParkingRules.RadiusM;
+
+        /// <summary>A pool's room for more car guests: floor(spaces x ParkingUsableShare) - parked now - our car guests still on the way (they
+        /// will park), never below 0. One car per guest: a claim is per citizen and takes its own car (one person per space). Spaces and parked
+        /// come from the lodge parking census (SkiLodgeParkingSystem); parked counts every car (the town's and our arrived guests').</summary>
+        public static int CarRoom(int spaces, int parked, int inboundCars)
+        {
+            if (spaces <= 0)
+                return 0;
+            int usable = (int)math.floor(spaces * ParkingUsableShare);
+            return math.max(0, usable - math.max(0, parked) - math.max(0, inboundCars));
+        }
+
+        /// <summary>The area's room with the parking gate: min(<paramref name="capacity"/>, <paramref name="parkingPeople"/>) where parkingPeople = the
+        /// guests on the hill or on the way now + the car room left in the area's pools (powder does not raise it: a full lot is full). A negative
+        /// parkingPeople = no census (ungated). Parking becomes the limit only when it is strictly smaller.</summary>
+        public static double CapacityWithParking(double capacity, int parkingPeople, ref SkiDayLimit limit)
+        {
+            if (parkingPeople < 0 || !(parkingPeople < capacity))
+                return capacity;
+            limit = SkiDayLimit.Parking;
+            return parkingPeople;
         }
 
         /// <summary>Lodge leisure points (1.0.5, DECISIONS 704): the smallest points 1..<paramref name="maxPoints"/> whose visit grade at a FULL

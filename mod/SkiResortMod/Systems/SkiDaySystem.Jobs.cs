@@ -270,6 +270,9 @@ namespace SkiResortMod.Systems
             // Step A's max PriceTolerance over passing lodges (the chance's price factor) and Σ Capacity over them (the lodge side of the
             // capacity, DUMP).
             public int PriceTolerance, LodgeCapacity;
+            // 1.0.5 parking gate: the room without parking (carless guests: walk, bus, transit), the parking term (-1 = ungated), the car claims
+            // sent past a full lot to another lodge in reach, and the car decisions refused because every lot in reach was full (last sighting).
+            public int CapacityCarless, ParkingPeople, ParkingRedirected, ParkingRefused;
         }
 
         /// <summary>ResolveJob's per-area outcome counters (one extra row for orphans).</summary>
@@ -1553,6 +1556,8 @@ namespace SkiResortMod.Systems
             public NativeArray<byte> LodgePresale;  // 1 = passes, or would pass if it were active: the pre-season pass sale's lodges
             public NativeArray<ClaimOut> Out;       // areas
             public NativeList<SkiDayClaim> Claims;
+            [ReadOnly] public NativeArray<int> LodgePool;   // 1.0.5 parking gate, aligned with Lodges: the parking pool, -1 = ungated (no census, depot, roadless)
+            public NativeArray<int> PoolRoom;               // per pool: car guests that still fit (SkiDayRules.CarRoom), counted down per claim
             public NativeArray<int> PassStats;      // zeroed by the system before scheduling
             public NativeArray<int> Measure;        // areas × CM.Count, zeroed by the system before scheduling
             public NativeQueue<Entity>.ParallelWriter CarReserve;
@@ -1702,10 +1707,15 @@ namespace SkiResortMod.Systems
                     }
                     bool night = aj.NightRunOpen != 0;
                     double capacity = SkiDayRules.Capacity(aj.RunsCapacity, (double)lodgeCapacity, target, aj.Powder, out SkiDayLimit limit);
+                    int act = a < ActiveNow.Length ? ActiveNow[a] : 0;
+                    // 1.0.5 parking gate. The area state follows the room without parking (carless guests still come when the lots are full);
+                    // car guests check the room with parking (ClaimOut.CapacityPeople, the hub's number) and their pool's room.
+                    int capacityCarless = SkiDayRules.CapacityPeople(capacity);
+                    int parkingPeople = ParkingPeopleOf(aj, act);
+                    capacity = SkiDayRules.CapacityWithParking(capacity, parkingPeople, ref limit);
                     int capacityPeople = SkiDayRules.CapacityPeople(capacity);
                     bool hours = SkiDayRules.InClaimWindow(TimeOfDay, night);
                     bool hasClosing = SkiDayRules.TryClosingFrame(Now, TimeOfDay, night, out uint closing);
-                    int act = a < ActiveNow.Length ? ActiveNow[a] : 0;
                     var facts = new SkiDayRules.AreaFacts
                     {
                         ScoreKnown = aj.ScoreKnown != 0,
@@ -1714,7 +1724,7 @@ namespace SkiResortMod.Systems
                         RunsCounted = aj.RunsCounted,
                         SkiDayLodges = target,
                     };
-                    SkiDayRules.AreaState state = SkiDayRules.AreaStateOf(facts, TimeOfDay, night, act, capacityPeople);
+                    SkiDayRules.AreaState state = SkiDayRules.AreaStateOf(facts, TimeOfDay, night, act, capacityCarless);
                     if (state == SkiDayRules.AreaState.Open && target > 0 && claimable == 0)
                         state = SkiDayRules.AreaState.Full;   // every target lodge is gated: no room to send a guest (not NoLodge)
                     Out[a] = new ClaimOut
@@ -1727,6 +1737,8 @@ namespace SkiResortMod.Systems
                         ClosingFrame = hasClosing ? closing : 0u,
                         PriceTolerance = tolerance,
                         LodgeCapacity = (int)math.min(lodgeCapacity, (long)int.MaxValue),
+                        CapacityCarless = capacityCarless,
+                        ParkingPeople = parkingPeople,
                     };
                     if (state == SkiDayRules.AreaState.Open)
                         anyOpen = true;
@@ -1877,6 +1889,7 @@ namespace SkiResortMod.Systems
                 EntityRef bestSign = default;
                 bool bestOffDayOnly = false;   // the winner fits only with the off-day deadline (the measure)
                 bool bestCarlessDepot = false;   // the winner is a depot picked by the carless rule (the measure)
+                bool bestRedirected = false;     // 1.0.5: the winner's nearest lot was full, this lodge has room
                 bool leaving = false;
                 for (int a = 0; a < areaCount; a++)
                 {
@@ -1893,14 +1906,37 @@ namespace SkiResortMod.Systems
                     AreaJob aj = Areas[a];
                     bool holderHere = passHolder &&
                                       SkiPassPlanRules.PassValidAt(passHasArea, passArea.m_Flags, passHasArea && passArea.m_Sign == aj.Sign, aj.OnDefault != 0);
-                    int li = NearestTarget(aj, origin, withCar, out float d, out bool carlessDepot);
+                    int li = NearestTarget(aj, origin, withCar, false, out float d, out bool carlessDepot);
                     if (li < 0 || !SkiDayRules.WithinReach(d, Knobs.ReachKm))
-                        continue;
-                    if (!SkiDayRules.HasRoom(active[a], co.CapacityPeople))
                         continue;
                     SkiDayRules.TravelClass cls = SkiDayRules.ClassOf(d, child, holdsParkedCar, householdFreeCar);
                     if (cls == SkiDayRules.TravelClass.None)
                         continue;
+                    // Car guests count against the room with parking, the others against the room without it (1.0.5).
+                    if (!SkiDayRules.HasRoom(active[a], cls == SkiDayRules.TravelClass.Car ? co.CapacityPeople : co.CapacityCarless))
+                        continue;
+                    bool redirected = false;
+                    if (cls == SkiDayRules.TravelClass.Car && !CarFits(li))
+                    {
+                        // The nearest lot is full: the next lodge in reach whose lot has room, else no ski day here by car.
+                        int alt = NearestTarget(aj, origin, withCar, true, out float d2, out bool depot2);
+                        SkiDayRules.TravelClass cls2 = alt >= 0 ? SkiDayRules.ClassOf(d2, child, holdsParkedCar, householdFreeCar) : SkiDayRules.TravelClass.None;
+                        if (alt < 0 || !SkiDayRules.WithinReach(d2, Knobs.ReachKm) || cls2 == SkiDayRules.TravelClass.None)
+                        {
+                            if (last)
+                            {
+                                ClaimOut refused = Out[a];
+                                refused.ParkingRefused++;
+                                Out[a] = refused;
+                            }
+                            continue;
+                        }
+                        li = alt;
+                        d = d2;
+                        carlessDepot = depot2;
+                        cls = cls2;
+                        redirected = true;
+                    }
                     int ti = SkiDayTiming.TrackIndex(a, (byte)cls);
                     SkiDayRules.ClassTrack t = ti >= 0 && ti < Tracks.Length ? Tracks[ti] : SkiDayRules.NewTrack(cls);
                     // The speed the fit check reads (arrivals only while FitUsesAllOutcomes is false: the same
@@ -1922,6 +1958,7 @@ namespace SkiResortMod.Systems
                         continue;
                     bestA = a;
                     bestLi = li;
+                    bestRedirected = redirected;
                     bestCarlessDepot = carlessDepot;
                     bestCls = (byte)cls;
                     bestP = p;
@@ -1970,6 +2007,12 @@ namespace SkiResortMod.Systems
                 trip.Add(new TripNeeded { m_TargetAgent = lodge, m_Purpose = Game.Citizens.Purpose.Leisure, m_Priority = 128 });
                 // The car-reserve queue only for a Car-class claim without a parked car (WorkerSystem's handshake,
                 // WorkerSystem.cs:450-454). The reserve job re-checks child / keeper / bicycle (CitizenBehaviorSystem.cs:67).
+                // 1.0.5 parking gate: a car claim takes one place in its pool (one car per guest).
+                if (bestCls == (byte)SkiDayRules.TravelClass.Car && bestLi < LodgePool.Length && LodgePool[bestLi] >= 0 &&
+                    LodgePool[bestLi] < PoolRoom.Length)
+                    PoolRoom[LodgePool[bestLi]] = PoolRoom[LodgePool[bestLi]] - 1;
+                if (bestRedirected)
+                    won.ParkingRedirected++;
                 bool enqueue = bestCls == (byte)SkiDayRules.TravelClass.Car && !holdsParkedCar;
                 if (enqueue)
                 {
@@ -2110,7 +2153,39 @@ namespace SkiResortMod.Systems
             /// <summary>The nearest passing target (road lodge or bus depot). A guest without a car (<paramref name="withCar"/> false) whose
             /// nearest road lodge is beyond walking distance gets the nearest depot in reach instead (SkiDayRules.PreferDepot, out
             /// <paramref name="carlessDepot"/> true). With a car, or with no depot, the pick is the nearest target as before.</summary>
-            private int NearestTarget(AreaJob aj, float2 origin, bool withCar, out float distance, out bool carlessDepot)
+            /// <summary>1.0.5: a lodge whose parking pool has room for one more car guest, or one without a gate.</summary>
+            private bool CarFits(int li)
+            {
+                int pool = li >= 0 && li < LodgePool.Length ? LodgePool[li] : -1;
+                return pool < 0 || pool >= PoolRoom.Length || PoolRoom[pool] > 0;
+            }
+
+            /// <summary>1.0.5: the area's parking term = guests on the hill or on the way now + the room of every distinct pool of its target
+            /// lodges. -1 (ungated) when a target lodge has no gate (no census yet, a depot) or no target lodge has a pool.</summary>
+            private int ParkingPeopleOf(AreaJob aj, int act)
+            {
+                int end = math.min(aj.LodgeStart + aj.LodgeCount, math.min(LodgeReject.Length, math.min(Lodges.Length, LodgePool.Length)));
+                var seen = new FixedList64Bytes<int>();
+                long room = 0;
+                bool any = false;
+                for (int li = math.max(0, aj.LodgeStart); li < end; li++)
+                {
+                    if (LodgeReject[li] != (byte)SkiDayRules.LodgeReject.None || Lodges[li].NoRoadNeeded != 0)
+                        continue;   // targets only
+                    int pool = LodgePool[li];
+                    if (pool < 0 || pool >= PoolRoom.Length)
+                        return -1;
+                    any = true;
+                    if (seen.Contains(pool))
+                        continue;
+                    if (seen.Length < seen.Capacity)
+                        seen.Add(pool);
+                    room += math.max(0, PoolRoom[pool]);
+                }
+                return any ? (int)math.min((long)act + room, 1000000L) : -1;
+            }
+
+            private int NearestTarget(AreaJob aj, float2 origin, bool withCar, bool needCarRoom, out float distance, out bool carlessDepot)
             {
                 distance = float.PositiveInfinity;
                 carlessDepot = false;
@@ -2123,6 +2198,8 @@ namespace SkiResortMod.Systems
                         continue;
                     if (Lodges[li].NoRoadNeeded != 0)
                         continue;   // targets = Base road lodges
+                    if (needCarRoom && !CarFits(li))
+                        continue;   // 1.0.5: its lot is full
                     SiteOut so = Sites[li];
                     if (so.HasPosition == 0)
                         continue;
