@@ -609,6 +609,26 @@ def main():
     big = np.repeat(np.repeat(crop, 3, 0), 3, 1)
     save_px(big, os.path.join(out, "6-game-distance-40m-crop-x3.png"))
     os.replace(tmp[-1], os.path.join(out, "6-game-distance-40m-full.png")); tmp.clear()
+    # 7. board + proxy turned 80 deg to the travel line (plan 1.1 A1): a skid / traverse check. Red arrow = travel (+X).
+    bpy.context.scene.render.resolution_x, bpy.context.scene.render.resolution_y = res, int(res * 0.75)
+    for o in (board, px_brd):
+        o.location = (0, 0, 0)
+    bpy.context.view_layer.update()          # matrix_world is stale until the depsgraph updates
+    mb = MB()
+    shaft = [(-1.6, -0.025, 0.002), (0.9, -0.025, 0.002), (0.9, 0.025, 0.002), (-1.6, 0.025, 0.002)]
+    head = [(0.9, -0.10, 0.002), (1.25, 0.0, 0.002), (0.9, 0.10, 0.002)]
+    mb.prism([shaft, [(p[0], p[1], 0.006) for p in shaft]], 0)
+    mb.prism([head, [(p[0], p[1], 0.006) for p in head]], 0)
+    arrow = mb.build("travel_arrow", [mat("arrow", (0.85, 0.12, 0.10), 0.6)])
+    yaw = Matrix.Rotation(math.radians(80), 4, "Z")
+    for o in (board, px_brd):
+        o.matrix_world = yaw @ o.matrix_world
+    show([board, px_brd, arrow], True)
+    aim(cam, (0, 0, 0.8), (0.9, -1.0, 0.75), 5.2, lens=40); r("t_34")
+    aim(cam, (0, 0, 0.1), (0, 0, 1), 8, ortho=3.4); r("t_top")
+    aim(cam, (0, 0, 0.85), (1, 0, 0.12), 7, ortho=2.4); r("t_front")
+    aim(cam, (0, 0, 0.85), (-0.3, 1.0, 0.25), 6, lens=40); r("t_side")
+    sheet(tmp[:], 2, os.path.join(out, "7-board-turned-80deg-to-travel.png")); tmp.clear()
     print("[gear] previews ->", out)
 
 
