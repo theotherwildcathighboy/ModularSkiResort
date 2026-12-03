@@ -943,6 +943,18 @@ namespace SkiResortMod.Systems
             return maxPoints;
         }
 
+        /// <summary>The lunch share in permille (0-1000): round(share x 1000), clamped. 0.28 gives 280.</summary>
+        public static int LunchKeepPermille(double share) => (int)math.clamp(math.round(share * 1000.0), 0.0, 1000.0);
+
+        /// <summary>Whether a claimed skier stays listed in the lodge's LocationVisitor buffer (the lunch crowd, 1.0.5): a stable hash of the
+        /// citizen entity, kept when hash mod 1000 is below <paramref name="keepPermille"/>. The same citizen always gets the same answer, so the
+        /// kept skiers never churn. Burst-safe.</summary>
+        public static bool LunchKeep(int index, int version, int keepPermille)
+        {
+            uint h = math.hash(new int2(index, version));
+            return (int)(h % 1000u) < keepPermille;
+        }
+
         /// <summary>"Powder day": powder ≥ 0.5 (9 or more fresh steps = 4.5 precipitation-hours of snow in 24 h). The hub's POWDER_MARK_PCT = 50 on the
         /// rounded percent agrees at every reachable powder (HubRulesTests parity).</summary>
         public static bool PowderMark(double powder) => powder >= PowderMarkAt;

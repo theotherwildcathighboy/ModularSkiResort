@@ -83,6 +83,7 @@ namespace SkiResortMod.Systems
         private SnowLineSystem m_SnowLine;
         private LiftCensusSystem m_LiftCensus;
         private SkiLodgeParkingSystem m_Parking; // registered after us. It is resolved at each load (null-safe)
+        private SkiDayLunchShareSystem m_Lunch;  // 1.0.5 lunch share: gets the claimed citizens and the lodges after each pass (null-safe)
         private SkiGuestCounterSystem m_Counter; // registered before us (Mod.cs). Read only
         // The six vanilla trip systems whose ComponentSystemBase.Enabled is read at each Game load and every armed pass. SystemOrder
         // registers all six before any mod's OnLoad (SystemOrder.cs:352-353, :375, :377, :393-394; GameManager.cs:615 before :618, 1.6.2
@@ -357,6 +358,30 @@ namespace SkiResortMod.Systems
         /// (256 frames), the TryCopyPresaleInputs precedent. Empty while unarmed or switched off (layout guard): no ski day, no leisure guest.
         /// 1.0.5: SkiGuestCounterSystem counts a leisure guest only when this set holds it (game 1.7.0f1 sends vanilla leisure seekers of
         /// every type to our lodges, leisure types became preferences).</summary>
+        /// <summary>Hands the lunch share system (SkiDayLunchShareSystem) its inputs: every lodge (not a depot) with its seats, and the claimed
+        /// citizens (on the way or on site). Main thread, the pass is complete. No job of ours reads them.</summary>
+        private void HandLunch()
+        {
+            if (m_Lunch == null || !m_Lodges.IsCreated || !m_Claims.IsCreated)
+                return;
+            m_Lunch.BeginRefresh();
+            for (int i = 0; i < m_Lodges.Length; i++)
+            {
+                LodgeJob lj = m_Lodges[i];
+                if (lj.IsDepot != 0 || lj.Lodge == Entity.Null)
+                    continue;
+                int li = lj.LodgeIndex;
+                bool known = li >= 0 && li < SkiCatalog.Lodges.Count;
+                m_Lunch.AddLodge(lj.Lodge, known ? SkiCatalog.Lodges[li].Seats : 0, known ? SkiCatalog.Lodges[li].Prefab : "merged");
+            }
+            for (int i = 0; i < m_Claims.Length; i++)
+            {
+                if (m_Claims[i].State <= 1)
+                    m_Lunch.AddClaimed(m_Claims[i].Citizen);
+            }
+            m_Lunch.EndRefresh();
+        }
+
         internal int CopyClaimedCitizens(NativeParallelHashSet<Entity> into)
         {
             into.Clear();
@@ -870,6 +895,7 @@ namespace SkiResortMod.Systems
             Array.Clear(m_CensusLast, 0, m_CensusLast.Length);
 
             m_Parking = World.GetExistingSystemManaged<SkiLodgeParkingSystem>(); // created after us
+            m_Lunch = World.GetExistingSystemManaged<SkiDayLunchShareSystem>();   // created after us
             Revision++;
 
             if (mode != GameMode.Game)
@@ -1110,6 +1136,7 @@ namespace SkiResortMod.Systems
                 m_PassHandle.Complete();            // 1. scheduled one interval ago: already done
                 if (m_PassInFlight)
                     ApplyPass();                    // 2.
+                HandLunch();                        // 2b. 1.0.5: the lunch share's inputs (the pass is complete)
                 AdvanceMonth();                     // 3.
                 LedgerCheckTick(); // 3b. once, 4,096 frames after a roll
                 CostDayEnd(); // 3c. a midday measurement cut by the day change, partial

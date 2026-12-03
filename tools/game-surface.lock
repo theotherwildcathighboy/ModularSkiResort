@@ -53,6 +53,7 @@ type Game.Buildings.GarbageProducerFlags enum 258f68b2f4 None=0 GarbagePilingUpW
 type Game.Buildings.InitializeSystem class ffb44dbd08
 type Game.Buildings.InstalledUpgrade struct 5d1a6d280e m_Upgrade:Entity m_OptionMask:uint
 type Game.Buildings.LeisureProvider struct 57433bc5a2 burst:r:SkiDaySystem,SkiLodgeParkingSystem
+type Game.Buildings.LocationVisitor struct 8380083817 burst:w:SkiDayLunchShareSystem m_Visitor:Entity
 type Game.Buildings.Lot struct 158f58fe20 m_FrontHeights:float3 m_RightHeights:float3 m_BackHeights:float3 m_LeftHeights:float3
 type Game.Buildings.LotHeightSystem class a6e50b59ff
 type Game.Buildings.MailProducer struct 08e38ddd48 m_MailRequest:Entity m_SendingMail:ushort m_ReceivingMail:ushort m_DispatchIndex:byte m_LastUpdateTotalMail:ushort
@@ -574,6 +575,7 @@ type Game.Simulation.HouseholdBehaviorSystem class ef6f3ec405
 type Game.Simulation.HouseholdMoveAwaySystem class 8de32ff254
 type Game.Simulation.HumanNavigationHelpers class 89610a3ecf
 type Game.Simulation.LeisureSystem class efaa4ebc2e
+type Game.Simulation.LocationVisitorSystem class c62a23f423
 type Game.Simulation.MaintenanceType enum b950195528 Park=1 Road=2 Snow=4 Vehicle=8 None=0
 type Game.Simulation.MeetingSystem class 93b6278a09
 type Game.Simulation.NetXPSystem class c3ee1f7ebc
@@ -862,6 +864,7 @@ burstsystem BullwheelBoneSystem
 burstsystem ChairPinSystem
 burstsystem GameLayoutGuardSystem
 burstsystem SkiCoachSystem
+burstsystem SkiDayLunchShareSystem
 burstsystem SkiDaySystem
 burstsystem SkiGroomerSystem
 burstsystem SkiGuestCounterSystem

@@ -263,6 +263,9 @@ namespace SkiResortMod
             // ONE registration only. It is registered before SkiResortStatsSystem, so this line creates it (UpdateSystem.cs:178-181). Pause
             // stops it. The Editor never arms it.
             updateSystem.UpdateAfter<SkiDaySystem, Game.Simulation.LeisureSystem>(SystemUpdatePhase.GameSimulation);
+            // 1.0.5 lunch share: right after SkiDaySystem with the same interval (64), so it inherits that offset and schedules its job in the
+            // frame SkiDaySystem handed over the claimed citizens. Its own job handle: vanilla LocationVisitor readers never wait on the claim chain.
+            updateSystem.UpdateAfter<SkiDayLunchShareSystem, SkiDaySystem>(SystemUpdatePhase.GameSimulation);
             // Homes and hotels near each ski area (hub row 27): a read of the household list. Not anchored.
             updateSystem.UpdateAt<SkiReachCensusSystem>(SystemUpdatePhase.GameSimulation);
             // Lodge parking census. It reads the attraction snapshot's lodge list and the lane search tree (reader handle). Not anchored.

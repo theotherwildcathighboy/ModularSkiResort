@@ -46,6 +46,7 @@ namespace ResortBatch
             Deadline();
             Chances();
             LodgePoints();
+            LunchShare();
             ChanceProperties();
             Rolls();
             BackOff();
@@ -95,6 +96,27 @@ namespace ResortBatch
             s_Check(p == 255 && capped, W, "unreachable: " + p + " capped " + capped + ", want 255 capped");
             p = SkiDayRules.LodgePointsForFullGrade(lin, 0.0, 15, 255, out capped);
             s_Check(p == 255 && capped, W, "value 0: " + p + ", want 255 capped");
+        }
+
+        /// <summary>ST-LS (1.0.5): the lunch share keeps about LunchSeatRatio of the claimed skiers, the same ones every time.</summary>
+        private static void LunchShare()
+        {
+            const string W = "skiday lunch share";
+            int pm = SkiDayRules.LunchKeepPermille(SkiCatalog.LunchSeatRatio);
+            s_Check(pm == 280, W, "permille " + pm + ", want 280");
+            s_Check(SkiDayRules.LunchKeepPermille(-1) == 0 && SkiDayRules.LunchKeepPermille(2) == 1000, W, "permille clamp");
+            int kept = 0, n = 20000;
+            bool stable = true;
+            for (int i = 1; i <= n; i++)
+            {
+                bool k = SkiDayRules.LunchKeep(i * 7 + 3, 1 + (i % 3), pm);
+                stable &= k == SkiDayRules.LunchKeep(i * 7 + 3, 1 + (i % 3), pm);
+                if (k) kept++;
+            }
+            double share = kept / (double)n;
+            s_Check(stable, W, "not stable");
+            s_Check(share > 0.26 && share < 0.30, W, "share " + share.ToString("0.000") + " not about 0.28");
+            s_Check(!SkiDayRules.LunchKeep(5, 1, 0) && SkiDayRules.LunchKeep(5, 1, 1000), W, "0 keeps none, 1000 keeps all");
         }
 
         private static void Constants()
