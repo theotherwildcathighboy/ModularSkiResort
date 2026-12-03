@@ -149,6 +149,7 @@ namespace SkiTestBridge
                 case "vfxprobe": return VfxProbeCommand(args);
                 case "seat": return SeatCommand(args);
                 case "fixture": return FixtureCommand(args);
+                case "hook": return HookCommand(args);
                 case "spawnprobe": return SpawnProbeCommand(args);
                 default: throw new ArgumentException($"unknown op '{op}'");
             }

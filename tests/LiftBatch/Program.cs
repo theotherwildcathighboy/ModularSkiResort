@@ -130,6 +130,7 @@ namespace LiftBatch
             PowerGateTests.Run(Check);
             TreeCorridorTests.Run(Check);
             LoopHoldTests.Run(Check);
+            CustodyRulesTests.Run(Check);
             ServedLinkTests.Run(Check);
             LiftPlannerTests.Run(Check);
             foreach (string line in LiftPlannerTests.Report)
