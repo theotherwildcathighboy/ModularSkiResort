@@ -75,6 +75,29 @@ namespace AutoGenBatch
             return 0;
         }
 
+        /// <summary>RF_RINGDUMP=&lt;file&gt; (T0 trail spike S1, tests/TrailSpikes): appends every realized run of the region as
+        /// "run &lt;region&gt; &lt;id&gt; &lt;kind&gt; &lt;graded 0/1&gt; &lt;node count&gt;", then one "x y z" line per ring node (Nodes: the ring with
+        /// snapshot heights), then "line &lt;count&gt;" and one "x z" line per centerline point (top to bottom). Invariant culture.</summary>
+        private static void DumpRings(string path, string region, AutoPlanResult res)
+        {
+            var sb = new System.Text.StringBuilder();
+            CultureInfo inv = CultureInfo.InvariantCulture;
+            foreach (AutoRun r in res.Runs)
+            {
+                if (r.Nodes == null || r.Nodes.Length < 3)
+                    continue;
+                sb.Append("run ").Append(region).Append(' ').Append(r.Id.ToString(inv)).Append(' ').Append(r.Kind.ToString()).Append(' ')
+                  .Append(r.Graded ? '1' : '0').Append(' ').Append(r.Nodes.Length.ToString(inv)).Append('\n');
+                foreach (float3 n in r.Nodes)
+                    sb.Append(n.x.ToString("0.##", inv)).Append(' ').Append(n.y.ToString("0.##", inv)).Append(' ').Append(n.z.ToString("0.##", inv)).Append('\n');
+                int m = r.Centerline?.Length ?? 0;
+                sb.Append("line ").Append(m.ToString(inv)).Append('\n');
+                for (int i = 0; i < m; i++)
+                    sb.Append(r.Centerline[i].x.ToString("0.##", inv)).Append(' ').Append(r.Centerline[i].y.ToString("0.##", inv)).Append('\n');
+            }
+            File.AppendAllText(path, sb.ToString());
+        }
+
         private sealed class Row
         {
             public double KeptShare, UnlinkedShare, Raw, Realized, Skied, PlanMs, RealizeMs, LayerMB;
@@ -244,6 +267,9 @@ namespace AutoGenBatch
             ulong h2 = RunsFirstRealizer.Hash(RunsFirstRealizer.Realize(plan, InputOf(snap, ring), null));
             if (Environment.GetEnvironmentVariable("RF_RIBBONCMP") == "1")
                 RibbonCompare(id, snap, plan, res, outDir);
+            string ringDump = Environment.GetEnvironmentVariable("RF_RINGDUMP");
+            if (!string.IsNullOrEmpty(ringDump))
+                DumpRings(ringDump, id, res);
             var scoreSw = System.Diagnostics.Stopwatch.StartNew();
             RunsFirstScore.Result raw = RunsFirstScore.Evaluate(snap, ring, ScoreOfRaw(plan));
             double scoreMs = scoreSw.Elapsed.TotalMilliseconds;
