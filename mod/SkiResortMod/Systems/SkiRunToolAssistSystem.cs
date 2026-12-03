@@ -148,6 +148,10 @@ namespace SkiResortMod.Systems
             if (m_AreaTool.mode != AreaToolSystem.Mode.Replace)
                 return;
             m_AreaTool.mode = AreaToolSystem.Mode.Edit;
+            // The vanilla Tool Mode buttons read uiModeIndex only when ToolUISystem updates its activeTool binding (on a mode click, a
+            // tool change or a prefab change, ToolUISystem.cs:446-481, :515-529). Without this the button kept showing Replace while the
+            // tool was back in Edit (in game 2026-12-02). The area tool raises this same event on a prefab change (AreaToolSystem.cs:2820).
+            m_ToolSystem.EventPrefabChanged?.Invoke(m_AreaTool.prefab);
             ReplaceBlocks++;
             if (ReplaceBlocks <= 3)
                 Mod.Log.Info($"RunToolAssist [replace]: Replace mode refused for run prefab {m_AreaTool.prefab?.name}; back to Edit (#{ReplaceBlocks})");
