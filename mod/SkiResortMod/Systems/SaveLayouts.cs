@@ -97,6 +97,10 @@ namespace SkiResortMod.Systems
                                    "m_LockSeason:i32 m_LockEarly:i32 m_LockRisePct:u8 m_LockSaleMask:i32 m_LockRiseMask:i32")),
             new Layout("SkiSeasonPassArea", "PassArea", KindComponent,
                 new LayoutVersion(1, 6, "m_Flags:u8 m_Sign:entity")),
+            // 1.0.6 (R1, downgrade insurance): the custody vehicle marker, a NEW type. 1.0.6 only reads it (SkiCustodyHeal); 1.1 writes it
+            // on every vehicle that holds custody riders. Absent = not a custody vehicle. Fields: layout review LAYOUT-REVIEW.md row 15.
+            new Layout("SkiCustodyVehicle", "CustodyVehicle", KindComponent,
+                new LayoutVersion(1, 14, "m_Kind:u8 m_Flags:i32 m_Host:entity m_Aux:i32")),
         };
         // FROZEN-END
 

@@ -89,6 +89,8 @@ namespace SaveBatch
             "SkiPassPlan v1 36 m_Flags:u8 m_TicketPrice:i32 m_EarlyPrice:i32 m_RisePct:u8 m_SaleMask:i32 m_RiseMask:i32 m_LockSeason:i32 " +
                 "m_LockEarly:i32 m_LockRisePct:u8 m_LockSaleMask:i32 m_LockRiseMask:i32",
             "SkiSeasonPassArea v1 6 m_Flags:u8 m_Sign:entity",
+            // The custody vehicle marker (R1, downgrade insurance). Ships in 1.0.6, before 1.1 writes it.
+            "SkiCustodyVehicle v1 14 m_Kind:u8 m_Flags:i32 m_Host:entity m_Aux:i32",
         };
 
         public static void Run(Func<bool, string, string, bool> check)
