@@ -77,7 +77,7 @@ namespace SkiResortMod.Systems
         public enum Reject : byte
         {
             None = 0, NotDeciding = 1, Busy = 2, Ill = 3, TripsPending = 4, NotInBuilding = 5,
-            HouseholdExcluded = 6, NotAtHome = 7, OutingNotSpent = 8,
+            HouseholdExcluded = 6, NotAtHome = 7, OnOuting = 8,
         }
         public enum LodgeReject : byte
         {
@@ -103,7 +103,7 @@ namespace SkiResortMod.Systems
             public bool HasPathInformation, HasTarget, HasTravelPurpose, HasResourceBuyer, HasAttendingMeeting;
             public bool HasHealthProblem; public int TripCount; public bool HasCurrentBuilding;
             public bool HouseholdTourist, HouseholdCommuter, HouseholdHomeless, HouseholdMovingAway;
-            public bool HouseholdLodgingSeeker, HouseholdAttendingEvent;
+            public bool HouseholdLodgingSeeker, HouseholdOnOuting;   // OnOuting: an active AttendingEvent (1.7: removed when the meeting ends)
             public bool AtHome;   // resident: PropertyRenter(household).m_Property == CurrentBuilding. Tourist: m_Hotel != Null
                                   // && m_Hotel has LodgingProvider && PropertyRenter(m_Hotel).m_Property == CurrentBuilding
         }
@@ -171,12 +171,15 @@ namespace SkiResortMod.Systems
                 return Reject.NotInBuilding;
             if (who == GuestKind.Tourist)
             {
-                // Required: in the hotel's building, the one vanilla outing spent (AttendingEvent), and no lodging search.
+                // Required: in the hotel's building, no lodging search, and not on a vanilla outing. 1.0.4 (game 1.6) required the one
+                // outing spent: AttendingEvent was a lasting household tag. Game 1.7 gives it the event (AttendingEvent.m_Event) and removes
+                // it when the meeting is done (MeetingSystem.cs:205-207); AddMeetingSystem then allows a new outing. So on 1.7 a tourist
+                // back in the hotel never carries it, and the 1.6 rule claimed no tourist at all. Now: no active outing.
                 if (c.HouseholdMovingAway || c.HouseholdLodgingSeeker)
                     return Reject.HouseholdExcluded;
                 if (!c.AtHome)
                     return Reject.NotAtHome;
-                return c.HouseholdAttendingEvent ? Reject.None : Reject.OutingNotSpent;
+                return c.HouseholdOnOuting ? Reject.OnOuting : Reject.None;
             }
             // Required: at home, and not a commuter, homeless or moving-away household.
             if (c.HouseholdCommuter || c.HouseholdHomeless || c.HouseholdMovingAway)

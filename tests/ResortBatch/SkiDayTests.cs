@@ -118,7 +118,7 @@ namespace ResortBatch
             Check((byte)TC.Walk == 0 && (byte)TC.Car == 1 && (byte)TC.NoCarFar == 2 && (byte)TC.None == 3, w, "TravelClass 0-3");
             Check((byte)Reject.None == 0 && (byte)Reject.NotDeciding == 1 && (byte)Reject.Busy == 2 && (byte)Reject.Ill == 3 &&
                   (byte)Reject.TripsPending == 4 && (byte)Reject.NotInBuilding == 5 && (byte)Reject.HouseholdExcluded == 6 &&
-                  (byte)Reject.NotAtHome == 7 && (byte)Reject.OutingNotSpent == 8, w, "Reject 0-8");
+                  (byte)Reject.NotAtHome == 7 && (byte)Reject.OnOuting == 8, w, "Reject 0-8");
             Check((byte)LodgeReject.None == 0 && (byte)LodgeReject.NotLodge == 1 && (byte)LodgeReject.NotInstalled == 2 &&
                   (byte)LodgeReject.Inactive == 3 && (byte)LodgeReject.Destroyed == 4 && (byte)LodgeReject.NoLeisureTag == 5 &&
                   (byte)LodgeReject.NoRoad == 6 && (byte)LodgeReject.NotSlopeside == 7, w, "LodgeReject 0-7");
@@ -160,7 +160,6 @@ namespace ResortBatch
         {
             Rules.CitizenFacts c = BaseResident();
             c.HouseholdTourist = true;
-            c.HouseholdAttendingEvent = true;
             return c;
         }
 
@@ -188,7 +187,7 @@ namespace ResortBatch
                 ("MovingAway", (ref Rules.CitizenFacts c) => c.HouseholdMovingAway = true, Reject.HouseholdExcluded, Reject.HouseholdExcluded),
                 ("LodgingSeeker", (ref Rules.CitizenFacts c) => c.HouseholdLodgingSeeker = true, Reject.None, Reject.HouseholdExcluded),
                 ("AtHome false", (ref Rules.CitizenFacts c) => c.AtHome = false, Reject.NotAtHome, Reject.NotAtHome),
-                ("AttendingEvent false", (ref Rules.CitizenFacts c) => c.HouseholdAttendingEvent = false, Reject.None, Reject.OutingNotSpent),
+                ("OnOuting", (ref Rules.CitizenFacts c) => c.HouseholdOnOuting = true, Reject.None, Reject.OnOuting),
                 ("TripCount 1 + AtHome false (order)", (ref Rules.CitizenFacts c) => { c.TripCount = 1; c.AtHome = false; }, Reject.TripsPending, Reject.TripsPending),
             };
             for (int i = 0; i < rows.Length; i++)
@@ -202,10 +201,9 @@ namespace ResortBatch
                 Reject gotT = Rules.CheckCitizen(t, out GK kindT);
                 Check(gotT == rows[i].tourist && kindT == GK.Tourist, w + " tourist", $"{rows[i].name}: {gotT} / {kindT}, expected {rows[i].tourist} / Tourist");
             }
-            // A resident ignores AttendingEvent either way. The base has it false, and true changes nothing.
-            Rules.CitizenFacts ev = BaseResident();
-            ev.HouseholdAttendingEvent = true;
-            Check(Rules.CheckCitizen(ev, out GK _) == Reject.None, w + " resident", "AttendingEvent true is ignored for residents");
+            // A tourist back in the hotel with no active outing is claimable (game 1.7: AttendingEvent goes when the meeting ends).
+            Rules.CitizenFacts ev = BaseTourist();
+            Check(Rules.CheckCitizen(ev, out GK _) == Reject.None, w + " tourist", "no active outing → None");
         }
 
         private static Rules.LodgeFacts GoodLodge(float nearest)

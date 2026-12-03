@@ -116,6 +116,7 @@ namespace SkiResortMod.Systems
         private ComponentLookup<HomelessHousehold> m_HomelessLookup;
         private ComponentLookup<MovingAway> m_MovingAwayLookup;
         private ComponentLookup<AttendingEvent> m_AttendingEventLookup;
+        private EntityStorageInfoLookup m_EntityLookup;   // AttendingEvent.IsActive (game 1.7)
         private ComponentLookup<LodgingSeeker> m_LodgingSeekerLookup;
         private ComponentLookup<LodgingProvider> m_LodgingProviderLookup;
         private ComponentLookup<HouseholdNeed> m_HouseholdNeedLookup;
@@ -564,6 +565,7 @@ namespace SkiResortMod.Systems
             m_HomelessLookup = GetComponentLookup<HomelessHousehold>(isReadOnly: true);
             m_MovingAwayLookup = GetComponentLookup<MovingAway>(isReadOnly: true);
             m_AttendingEventLookup = GetComponentLookup<AttendingEvent>(isReadOnly: true);
+            m_EntityLookup = GetEntityStorageInfoLookup();
             m_LodgingSeekerLookup = GetComponentLookup<LodgingSeeker>(isReadOnly: true);
             m_LodgingProviderLookup = GetComponentLookup<LodgingProvider>(isReadOnly: true);
             m_HouseholdNeedLookup = GetComponentLookup<HouseholdNeed>(isReadOnly: true);
@@ -915,7 +917,7 @@ namespace SkiResortMod.Systems
             int price = m_Ticket.Price;
             SkiDayRules.TripKnobs tk = m_TripKnobs;
             Mod.Log.Info(
-                Invariant($"SkiDays: ARMED — residents at home and hotel tourists (outing used, real hotel) who just decided to go out may get a ski day: ") +
+                Invariant($"SkiDays: ARMED — residents at home and hotel tourists (not on an outing, real hotel) who just decided to go out may get a ski day: ") +
                 Invariant($"LeisureSystem's two writes plus the car-reserve queue for a free household car; pass every {m_LeisureInterval} sim frames after ") +
                 Invariant($"LeisureSystem, its slice skipped, CitizenBehaviorSystem's slice skipped within 8 frames of its run (TripNeededSystem every {m_TripInterval}; ") +
                 Invariant($"intervals read from the game's own systems; trip systems {trips}); ") +
@@ -2543,7 +2545,7 @@ namespace SkiResortMod.Systems
             int[] k = m_CensusLast;
             return Invariant($"tourists (census {CensusAgeH():F1} h old): {k[Census.Parties]} parties, {k[Census.People]} people, ") +
                    Invariant($"{k[Census.AtEdge]} at a map-edge connection, {k[Census.Hotel]} with a hotel, {k[Census.OtherLodging]} other lodging, ") +
-                   Invariant($"{k[Census.NoHotel]} no hotel, {k[Census.OutingUsed]} outing used, {k[Census.WithCar]} with a car");
+                   Invariant($"{k[Census.NoHotel]} no hotel, {k[Census.OutingUsed]} on an outing (AttendingEvent), {k[Census.WithCar]} with a car");
         }
 
         private double CensusAgeH()
@@ -3417,6 +3419,7 @@ namespace SkiResortMod.Systems
                 m_HomelessLookup.Update(this);
                 m_MovingAwayLookup.Update(this);
                 m_AttendingEventLookup.Update(this);
+                m_EntityLookup.Update(this);
                 m_LodgingSeekerLookup.Update(this);
                 m_LodgingProviderLookup.Update(this);
                 m_HouseholdNeedLookup.Update(this);
@@ -3452,6 +3455,7 @@ namespace SkiResortMod.Systems
                     HomelessHouseholds = m_HomelessLookup,
                     MovingAways = m_MovingAwayLookup,
                     AttendingEvents = m_AttendingEventLookup,
+                    EntityLookup = m_EntityLookup,
                     LodgingSeekers = m_LodgingSeekerLookup,
                     LodgingProviders = m_LodgingProviderLookup,
                     HouseholdNeeds = m_HouseholdNeedLookup,
@@ -4072,7 +4076,7 @@ namespace SkiResortMod.Systems
                 sb.Append("  Ski days tourists (").Append(CensusAgeH().ToString("F1", ic)).Append(" game h ago): parties ").Append(c[Census.Parties])
                   .Append(", people ").Append(c[Census.People]).Append(", at a map-edge connection ").Append(c[Census.AtEdge])
                   .Append(", with a hotel ").Append(c[Census.Hotel]).Append(" (in it now ").Append(c[Census.InHotel]).Append("), other lodging ")
-                  .Append(c[Census.OtherLodging]).Append(", no hotel ").Append(c[Census.NoHotel]).Append(", outing used ").Append(c[Census.OutingUsed])
+                  .Append(c[Census.OtherLodging]).Append(", no hotel ").Append(c[Census.NoHotel]).Append(", on an outing ").Append(c[Census.OutingUsed])
                   .Append(", with a car ").Append(c[Census.WithCar]).Append(", lodging seekers ").Append(c[Census.LodgingSeekers])
                   .Append(", moving away ").Append(c[Census.MovingAway]).Append('\n');
             }
@@ -4083,7 +4087,7 @@ namespace SkiResortMod.Systems
               .Append("; rejects NotDeciding ").Append(s[Stat.RejectBase + 1]).Append(" Busy ").Append(s[Stat.RejectBase + 2])
               .Append(" Ill ").Append(s[Stat.RejectBase + 3]).Append(" TripsPending ").Append(s[Stat.RejectBase + 4])
               .Append(" NotInBuilding ").Append(s[Stat.RejectBase + 5]).Append(" HouseholdExcluded ").Append(s[Stat.RejectBase + 6])
-              .Append(" NotAtHome ").Append(s[Stat.RejectBase + 7]).Append(" OutingNotSpent ").Append(s[Stat.RejectBase + 8])
+              .Append(" NotAtHome ").Append(s[Stat.RejectBase + 7]).Append(" OnOuting ").Append(s[Stat.RejectBase + 8])
               .Append("; shopping ").Append(s[Stat.ShoppingNeed]).Append(", leaving today ").Append(s[Stat.LeavingToday])
               .Append("; fresh locals ").Append(s[Stat.FreshLocals]).Append(" tourists ").Append(s[Stat.FreshTourists])
               .Append(" (with a car ").Append(s[Stat.FreshWithCar]).Append("); ski days ").Append(s[Stat.Claimed]).Append('\n');

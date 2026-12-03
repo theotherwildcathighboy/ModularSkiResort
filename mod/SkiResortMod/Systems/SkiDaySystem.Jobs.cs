@@ -1525,6 +1525,7 @@ namespace SkiResortMod.Systems
             [ReadOnly] public ComponentLookup<HomelessHousehold> HomelessHouseholds;
             [ReadOnly] public ComponentLookup<MovingAway> MovingAways;
             [ReadOnly] public ComponentLookup<AttendingEvent> AttendingEvents;
+            [ReadOnly] public EntityStorageInfoLookup EntityLookup;   // AttendingEvent.IsActive (game 1.7)
             [ReadOnly] public ComponentLookup<LodgingSeeker> LodgingSeekers;
             [ReadOnly] public ComponentLookup<LodgingProvider> LodgingProviders;
             [ReadOnly] public ComponentLookup<HouseholdNeed> HouseholdNeeds;
@@ -1809,7 +1810,7 @@ namespace SkiResortMod.Systems
                     facts.HouseholdHomeless = HomelessHouseholds.HasComponent(hh);
                     facts.HouseholdMovingAway = MovingAways.HasComponent(hh);
                     facts.HouseholdLodgingSeeker = LodgingSeekers.HasComponent(hh);
-                    facts.HouseholdAttendingEvent = AttendingEvents.HasComponent(hh);
+                    facts.HouseholdOnOuting = AttendingEvents.TryGetComponent(hh, out AttendingEvent ev) && ev.IsActive(EntityLookup, Deleteds);
                     if (tourist)
                     {
                         facts.AtHome = th.m_Hotel != Entity.Null && LodgingProviders.HasComponent(th.m_Hotel) &&
@@ -2200,7 +2201,7 @@ namespace SkiResortMod.Systems
             }
 
             /// <summary>Per tourist household: parties, people, at a map-edge connection, hotel (in it now), other
-            /// lodging (m_Hotel without PropertyRenter: cruise terminals), none, outing used, car, lodging seeker,
+            /// lodging (m_Hotel without PropertyRenter: cruise terminals), none, on an outing (AttendingEvent; 1.7 removes it when the meeting ends), car, lodging seeker,
             /// moving away.</summary>
             private void Tourists()
             {
