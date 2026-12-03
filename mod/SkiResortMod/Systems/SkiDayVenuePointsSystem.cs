@@ -3,11 +3,12 @@
 // LeisureUtils.cs:551-554): lerp(base, 1, shortfall x counter / 15). Base follows the venue value / m_ReferenceLeisurePoints (30) on
 // LeisureConfigPrefab m_LeaveChancePerRoundCurve (0.5: 0.3, 1: 0.1, 1.5: 0.05, 2: 0.03). Shortfall = (the citizen's leisure quality - the
 // venue's visit grade) / quality, grade = 10 x points / 34 (m_LeisureQualityCurve, m_LeisureQualityReferencePoints), quality 0-15.
-// Our lodge prefabs carry no LeisureProfile, so they score the default 30 points: grade 8.8, base 0.1. A 1.7 soak saw mean stays of
-// 0.3-0.8 h against 1.0.4's 2-4 h by car. 1.0.4 behavior needs a lodge that no visitor finds below their own standard.
-// So at each game load this system gives each lodge prefab a LeisureProfileData of the smallest points whose visit grade reaches the top
-// quality (15): 51 with the default config (grade 15.0, shortfall 0 for everyone, base about 0.04 per round, a mean stay of about 4 h
-// before the deadline caps it). Read from the running config, never hard-coded.
+// Our lodge prefabs carry no LeisureProfile, so they score m_DefaultLeisurePoints. The field initializers say 30 / 34; the shipped
+// LeisureConfig asset differs: the running game logs default 17 and needs 160 points for grade 15 (1.7.0f1, first load 2026-12-02).
+// A 1.7 soak saw mean stays of 0.3-0.8 h against 1.0.4's 2-4 h by car. 1.0.4 behavior needs a lodge that no visitor finds below their
+// own standard. So at each game load this system gives each lodge prefab a LeisureProfileData of the smallest points whose visit grade
+// reaches the top quality (15): shortfall 0 for everyone, so only the base leave chance remains. Read from the running config, never
+// hard-coded; the load line prints the config values it used.
 // Runtime only: the prefab entity's component, no .Prefab file edit (the shipped-prefab freeze), nothing saved (prefab data is rebuilt each
 // session). A prefab that already carries LeisureProfileData (another mod's) is raised to that value, never lowered.
 // Other readers of the points (1.7.0f1): the venue's leisure info view color (ObjectColorSystem.cs:1957), reviews and leisure grade
@@ -37,7 +38,7 @@ namespace SkiResortMod.Systems
             SkiCatalog.Names.LodgeSummit, SkiCatalog.Names.LodgeGrand,
         };
 
-        private PrefabSystem m_PrefabSystem;
+        private SkiPrefabCatalogSystem m_Catalog;   // the mod's own name resolver (the lodges are not found as PrefabID(BuildingPrefab, name))
         private EntityQuery m_ConfigQuery;
 
         /// <summary>The points given at the last load (0 = none yet). Read by the ski day status lines.</summary>
@@ -46,7 +47,7 @@ namespace SkiResortMod.Systems
         protected override void OnCreate()
         {
             base.OnCreate();
-            m_PrefabSystem = World.GetOrCreateSystemManaged<PrefabSystem>();
+            m_Catalog = World.GetOrCreateSystemManaged<SkiPrefabCatalogSystem>();
             m_ConfigQuery = GetEntityQuery(ComponentType.ReadOnly<LeisureConfigData>());
             Enabled = false;   // no per-frame work: the load hook does it all
         }
@@ -75,8 +76,8 @@ namespace SkiResortMod.Systems
                 int set = 0;
                 foreach (string name in s_Lodges)
                 {
-                    if (!m_PrefabSystem.TryGetPrefab(new PrefabID(nameof(BuildingPrefab), name), out PrefabBase p) || p == null ||
-                        !m_PrefabSystem.TryGetEntity(p, out Entity e))
+                    Entity e = m_Catalog.EntityOf(name);
+                    if (e == Entity.Null)
                     {
                         line.Append(' ').Append(name).Append(" missing;");
                         continue;
@@ -103,7 +104,11 @@ namespace SkiResortMod.Systems
                 float baseChance = LeisureUtils.GetBaseLeaveChancePerRound(in config, points);
                 Mod.Log.Info($"SkiDays [venue]: {set} lodge prefab(s) at {points} leisure points, the smallest whose visit grade reaches the top " +
                              $"quality {TopQuality} (grade {grade:0.0}, so no visitor's quality shortfall; base leave chance {baseChance:0.000} " +
-                             $"per round at full efficiency; default {config.m_DefaultLeisurePoints});{line} runtime only, not saved");
+                             $"per round at full efficiency; config: default {config.m_DefaultLeisurePoints}, reference {config.m_ReferenceLeisurePoints}, " +
+                             $"quality reference {config.m_LeisureQualityReferencePoints}, tiers {config.m_TinyLeisurePoints}/{config.m_SmallLeisurePoints}/" +
+                             $"{config.m_MediumLeisurePoints}/{config.m_LargeLeisurePoints}, default grade " +
+                             $"{LeisureUtils.GetVisitGrade(in config, config.m_DefaultLeisurePoints):0.0} base " +
+                             $"{LeisureUtils.GetBaseLeaveChancePerRound(in config, config.m_DefaultLeisurePoints):0.000});{line} runtime only, not saved");
             }
             catch (System.Exception ex)
             {
