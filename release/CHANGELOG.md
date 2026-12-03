@@ -25,6 +25,16 @@ Template (copy above the newest entry):
 Notes...
 ```
 
+## 1.0.6 (unreleased)
+
+- Save compatible with previous: yes
+- Layout versions: Binding 1, TreeMember 2, SeasonPass 1, HistoryMonth 2, MonthInProgress 2, RunPropMember 1, RunPropSettings 1, LodgeNumber 1, TrackSnow 1, RunName 1, MergedLodge 1, TrackPack 2, RulesStamp 1, PassPlan 1, PassArea 1, CustodyVehicle 1
+- Do not load in older versions: yes
+
+**Saves from a newer version:**
+- A save made with a newer version of the mod loads cleanly in this one. Citizens riding the lifts get off and go on with their day.
+- Lift parts that only the newer version knows are removed at load instead of showing as placeholder blocks.
+
 ## 1.0.5 (PDX version 6, 2026-12-03)
 
 - Save compatible with previous: yes

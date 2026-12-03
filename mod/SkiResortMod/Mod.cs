@@ -447,6 +447,12 @@ namespace SkiResortMod
             updateSystem.UpdateAfter<BullwheelSpinSystem, ChairPinSystem>(SystemUpdatePhase.Modification4B);
             updateSystem.UpdateAfter<BullwheelBoneSystem, Game.Rendering.InitializeBonesSystem>(SystemUpdatePhase.Rendering);
 
+            // Custody heal (1.0.6, R1): releases riders a newer build left in custody and deletes its marked placeholder vehicles, at load
+            // and 64 frames later. Load-bearing: Modification4B, BEFORE vanilla's own ride release (AmusementRideDeletedBuildingCleanupSystem,
+            // SystemOrder.cs:668), writing to the same ModificationBarrier4B, so the release lands in the frame's barrier before
+            // Modification5 (search trees, references). The phase must stay Modification4B or the anchor is skipped and the heal never runs.
+            updateSystem.UpdateBefore<SkiCustodyHeal, Game.Simulation.AmusementRideDeletedBuildingCleanupSystem>(SystemUpdatePhase.Modification4B);
+
             // Old saves (T256 F1): a station placed before its mesh had bones loads without a skeleton (the archetype comes from the
             // save). The retrofit adds Skeleton + Bone + BoneHistory once per load, in Deserialize right AFTER vanilla's
             // RequiredComponentSystem (which adds only BoneHistory) and before the culling / batch post-deserialize steps
