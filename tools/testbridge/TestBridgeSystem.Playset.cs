@@ -12,6 +12,7 @@
 //   create / clone           only for a name that starts with "SRM Test ". An existing playset of that name is reused, nothing is created.
 //   enable                   enables or disables ONE mod (modId, enable) in the ACTIVE playset, only when its name starts with "SRM Test ".
 //   There is no delete, no rename and no update.
+//   activate and enable are refused anywhere but the main menu (T293).
 //
 // The calls are async: an op starts the job and returns {state:"running"}; {op:"playset",action:"status"} returns the job's result.
 // bridge-call.mjs users: tools/playset.ps1 wraps both calls.
@@ -31,6 +32,8 @@ using System.Reflection;
 using System.Threading.Tasks;
 using Colossal.PSI.Common;
 using Colossal.PSI.PdxSdk;
+using Game;
+using Game.SceneFlow;
 using Newtonsoft.Json.Linq;
 using PDX.SDK.Contracts;
 using PDX.SDK.Contracts.Enums;
@@ -73,7 +76,11 @@ namespace SkiTestBridge
             if (!known.Contains(action))
                 throw new ArgumentException($"unknown action '{action}' (list, active, activate, create, clone, enable, status)");
             if ((action == "create" || action == "clone") && !(((string)args["name"]) ?? "").StartsWith(kTestPlaysetPrefix, StringComparison.Ordinal))
-                throw new ArgumentException($"refused: only playsets named \"{kTestPlaysetPrefix}...\" may be created");
+                throw new ArgumentException($"only playsets named \"{kTestPlaysetPrefix}...\" may be created");
+
+            // T293: a switch with a city loaded deletes the leaving mods' prefabs under it (2026-11-20: silent game exit).
+            if ((action == "activate" || action == "enable") && GameManager.instance.gameMode != GameMode.MainMenu)
+                throw new InvalidOperationException($"playset {action} only at the main menu (mode {GameManager.instance.gameMode}); a switch under a loaded city or map deletes its prefabs");
 
             var job = new PlaysetJob { action = action, startedAt = Now };
             m_PlaysetJob = job;
@@ -170,7 +177,7 @@ namespace SkiTestBridge
                     case "enable":
                     {
                         if (!act.Success || !(activeName ?? "").StartsWith(kTestPlaysetPrefix, StringComparison.Ordinal))
-                            throw new InvalidOperationException($"refused: the active playset is '{activeName}'; mods are switched only in a playset named \"{kTestPlaysetPrefix}...\"");
+                            throw new InvalidOperationException($"the active playset is '{activeName}'; mods are switched only in a playset named \"{kTestPlaysetPrefix}...\"");
                         string modId = (string)args["modId"] ?? throw new ArgumentException("modId");
                         bool enable = (bool?)args["enable"] ?? true;
                         bool ok = await psi.EnableModInActivePlayset(modId, enable);

@@ -7,8 +7,9 @@
 //            "SceneFlow", PrefabSystem.cs:966, decompile 1.6.4f1), Modding.log and SkiResortMod.Mod.log. "Duplicate prefab ID" is
 //            written while prefabs load at startup (PrefabSystem.cs:154 / :171), so that one pattern is scanned over the whole session.
 //   census   entities per persisted type of SkiResortMod's SaveLayouts.All (read by reflection, so a new row is counted without a
-//            bridge change), the history buffer's element count, and Ski* buildings, net edges, run areas and carriers by prefab.
-//            Carriers that moved over `motionFrames` sim frames count as moving.
+//            bridge change), each buffer type's element count, and Ski* buildings, net edges, run areas and carriers by prefab.
+//            Carriers that moved over `motionFrames` sim frames count as moving. `custody` (1.1 skiers): riders on
+//            AmusementRideCart vehicles by vehicle kind, orphaned EngagedInActivity citizens and our carts (LcCustody).
 //   billing  the treasury, our ledger (SkiGuestCounterSystem.Ledger, this month and last month summed over the signs) and every
 //            SkiRunBinding, before and after one in-game month at sim speed `speed`. A lost SkiRunBinding block shows as an
 //            "Ownership [restore]" line (the load pass re-links free, SkiRunOwnershipSystem) or, if that defense ever failed, as an
@@ -67,7 +68,9 @@ namespace SkiTestBridge
         private static readonly Regex s_LcLoadPassRestored = new Regex(@"Binding: load pass .*?(\d+) restored free");
         private static readonly Regex s_LcBindCharge = new Regex(@"Ownership \[bind\].*charged (\d+)");
         private static readonly Regex s_LcRestore = new Regex(@"Ownership \[restore\]");
-        private static readonly Regex s_LcCarrier = new Regex(@"^Ski(LiftChair|GondolaCabin|TramCabin|TramCarriage)");
+        // A held citizen can vanish (died, moved away): the mod drops the rider and logs one line with this word (SPIKE Problem 5).
+        private static readonly Regex s_LcVanished = new Regex("vanish", RegexOptions.IgnoreCase);
+        private static readonly Regex s_LcCarrier = new Regex(@"^Ski(LiftChair|GondolaCabin|TramCabin|TramCarriage|SkierCarrier|FixtureCarrier)");
         private static readonly Regex s_LcVehicle = new Regex(@"^Ski(GroomerA|CoachBus)$");
         private static readonly Regex s_LcLodge = new Regex(@"^Ski(Lodge|AFrameDayLodge)");
 
@@ -515,6 +518,7 @@ namespace SkiTestBridge
             var idCounts = new LcPrefabIdCounts();
             int bindCharges = 0, restores = 0, restoredFree = 0;
             long bindChargeSum = 0;
+            int vanishedLines = 0;
             foreach (LcLog log in run.logs)
             {
                 List<string> lines = LcReadLines(log.path, log.offset, out bool rotated);
@@ -571,6 +575,8 @@ namespace SkiTestBridge
                         }
                         if (s_LcRestore.IsMatch(line))
                             restores++;
+                        if (s_LcVanished.IsMatch(line))
+                            vanishedLines++;
                         Match loadPass = s_LcLoadPassRestored.Match(line);
                         if (loadPass.Success)
                             restoredFree += int.Parse(loadPass.Groups[1].Value);
@@ -619,6 +625,7 @@ namespace SkiTestBridge
                 ["modLogInfo"] = modInfo,
                 ["bindCharges"] = bindCharges,
                 ["bindChargeSum"] = bindChargeSum,
+                ["vanishedLines"] = vanishedLines,
                 ["restores"] = Math.Max(restores, restoredFree),
                 ["restoreLines"] = restores,
                 ["loadPassRestoredFree"] = restoredFree,
@@ -694,7 +701,6 @@ namespace SkiTestBridge
             var persisted = new JObject();
             var zero = new JArray();
             var unresolved = new JArray();
-            long historyElements = 0;
             foreach (string typeName in LcPersistedTypeNames())
             {
                 Type type;
@@ -722,9 +728,10 @@ namespace SkiTestBridge
                     if (typeof(IBufferElementData).IsAssignableFrom(type))
                     {
                         using NativeArray<Entity> entities = query.ToEntityArray(Allocator.Temp);
+                        long elements = 0;
                         foreach (Entity e in entities)
-                            historyElements += (int?)(ReadComponent(e, type) as JObject)?["length"] ?? 0;
-                        persisted[typeName + ".elements"] = historyElements;
+                            elements += (int?)(ReadComponent(e, type) as JObject)?["length"] ?? 0;
+                        persisted[typeName + ".elements"] = elements;
                     }
                 }
                 finally
@@ -761,7 +768,117 @@ namespace SkiTestBridge
                 ["netEdges"] = edges,
                 ["runs"] = runs,
                 ["objects"] = objects,
+                ["custody"] = LcCustody(),
             };
+        }
+
+        /// <summary>Who is in ride custody. riders: creatures whose CurrentVehicle is tagged AmusementRideCart, by the vehicle's
+        /// kind. incompleteSeats: such a rider without Relative or RidePassengerAnimation. engaged: citizens with EngagedInActivity;
+        /// orphanedEngaged: of those, neither ExpectedRidePassenger nor a creature on a cart (they never leave their building again,
+        /// SPIKE Problem 2). carts: tagged entities with a Ski prefab, by prefab; otherCarts: the vanilla / DLC ones.</summary>
+        private JObject LcCustody()
+        {
+            EntityManager em = EntityManager;
+            bool OnCart(Entity creature, out Entity cart)
+            {
+                cart = Entity.Null;
+                if (creature == Entity.Null || !em.Exists(creature) || em.HasComponent<Deleted>(creature)
+                    || !em.HasComponent<Game.Creatures.CurrentVehicle>(creature))
+                    return false;
+                cart = em.GetComponentData<Game.Creatures.CurrentVehicle>(creature).m_Vehicle;
+                return cart != Entity.Null && em.Exists(cart) && em.HasComponent<Game.Vehicles.AmusementRideCart>(cart);
+            }
+            NativeArray<Entity> Live(ComponentType type)
+            {
+                EntityQuery q = em.CreateEntityQuery(new EntityQueryDesc
+                {
+                    All = new[] { type },
+                    None = new[] { ComponentType.ReadOnly<Deleted>(), ComponentType.ReadOnly<Temp>() },
+                });
+                try { return q.ToEntityArray(Allocator.Temp); }
+                finally { q.Dispose(); }
+            }
+
+            var riders = new SortedDictionary<string, int>(StringComparer.Ordinal);
+            int total = 0, incomplete = 0;
+            using (NativeArray<Entity> seated = Live(ComponentType.ReadOnly<Game.Creatures.CurrentVehicle>()))
+                foreach (Entity creature in seated)
+                {
+                    if (!OnCart(creature, out Entity cart))
+                        continue;
+                    string kind = LcCartKind(cart);
+                    riders.TryGetValue(kind, out int n);
+                    riders[kind] = n + 1;
+                    total++;
+                    if (!em.HasComponent<Game.Objects.Relative>(creature) || !em.HasComponent<Game.Creatures.RidePassengerAnimation>(creature))
+                        incomplete++;
+                }
+
+            int engaged = 0, orphans = 0;
+            using (NativeArray<Entity> citizens = Live(ComponentType.ReadOnly<Game.Citizens.EngagedInActivity>()))
+                foreach (Entity citizen in citizens)
+                {
+                    engaged++;
+                    if (em.HasComponent<Game.Citizens.ExpectedRidePassenger>(citizen))
+                        continue;
+                    if (em.HasComponent<Game.Citizens.CurrentTransport>(citizen)
+                        && OnCart(em.GetComponentData<Game.Citizens.CurrentTransport>(citizen).m_CurrentTransport, out _))
+                        continue;
+                    orphans++;
+                }
+
+            var carts = new SortedDictionary<string, int>(StringComparer.Ordinal);
+            int otherCarts = 0;
+            using (NativeArray<Entity> tagged = Live(ComponentType.ReadOnly<Game.Vehicles.AmusementRideCart>()))
+                foreach (Entity cart in tagged)
+                {
+                    string name = em.HasComponent<PrefabRef>(cart) ? LcPrefabName(em.GetComponentData<PrefabRef>(cart).m_Prefab) : null;
+                    if (name == null || !name.StartsWith("Ski", StringComparison.Ordinal))
+                    {
+                        otherCarts++;
+                        continue;
+                    }
+                    carts.TryGetValue(name, out int n);
+                    carts[name] = n + 1;
+                }
+
+            // Vehicles carrying the mod's custody marker (from the build that adds SkiCustodyVehicle; null before it).
+            int? marked = null;
+            try
+            {
+                using NativeArray<Entity> markedVehicles = Live(ComponentType.ReadOnly(FindType("SkiResortMod.Systems.SkiCustodyVehicle")));
+                marked = markedVehicles.Length;
+            }
+            catch (ArgumentException) { }
+
+            return new JObject
+            {
+                ["riders"] = total,
+                ["markedVehicles"] = marked,
+                ["ridersByKind"] = JObject.FromObject(riders),
+                ["incompleteSeats"] = incomplete,
+                ["engaged"] = engaged,
+                ["orphanedEngaged"] = orphans,
+                ["carts"] = JObject.FromObject(carts),
+                ["otherCarts"] = otherCarts,
+            };
+        }
+
+        private string LcCartKind(Entity cart)
+        {
+            string name = EntityManager.HasComponent<PrefabRef>(cart)
+                ? LcPrefabName(EntityManager.GetComponentData<PrefabRef>(cart).m_Prefab) ?? "" : "";
+            if (!name.StartsWith("Ski", StringComparison.Ordinal))
+                return EntityManager.HasComponent<Owner>(cart) ? "vanillaRide" : "other";
+            if (name.EndsWith("Grip", StringComparison.Ordinal))
+                return "grip";
+            if (name.StartsWith("SkiLiftChair", StringComparison.Ordinal))
+                return "chair";
+            if (name.StartsWith("SkiGondolaCabin", StringComparison.Ordinal))
+                return "gondola";
+            if (name.StartsWith("SkiTram", StringComparison.Ordinal))
+                return "tram";
+            return name.StartsWith("SkiSkierCarrier", StringComparison.Ordinal) ? "skiCarrier" : name;
         }
 
         private JObject LcCountByPrefab(ComponentType required, Func<string, bool> keep, Dictionary<Entity, float3> positions,

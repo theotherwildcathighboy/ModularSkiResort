@@ -46,15 +46,25 @@ function Get-PackDir {
     return $null
 }
 
-# "1.0.1" for pack folder 167215_2: the launcher's cache lists userModVersion per installed version.
+# "1.0.1" for pack folder 167215_2: the launcher's cache lists userModVersion per installed version. That cache lags a download until
+# the game starts (2026-12-03), so then the pack's own DLL says it (FileVersion 1.0.5.0 -> 1.0.5): the backed-up original while an
+# overlay has replaced it. "v<n>" when neither answers.
 function Get-PackVersion([string]$packName) {
     $num = ($packName -split '_')[1]
     try {
         $c = Get-Content (Join-Path $UserData '.cache\Mods\pdx_mods_cache.json') -Raw -Encoding UTF8 | ConvertFrom-Json
         foreach ($i in $c.items.PSObject.Properties.Value) {
-            if ("$($i.id)" -eq $ModId -and "$($i.version)" -eq $num) { return "$($i.userModVersion)" }
+            if ("$($i.id)" -eq $ModId -and "$($i.version)" -eq $num -and $i.userModVersion) { return "$($i.userModVersion)" }
         }
     } catch { }
+    $dll = Join-Path $AsideDir "$packName-originals\SkiResortMod.dll"
+    if (-not (Test-Path -LiteralPath (Join-Path $AsideDir "$packName-originals\_overlay-state.json")) -or -not (Test-Path -LiteralPath $dll)) {
+        $dll = Join-Path $PdxMods "$packName\SkiResortMod.dll"
+    }
+    if (Test-Path -LiteralPath $dll) {
+        $file = (Get-Item -LiteralPath $dll).VersionInfo.FileVersion
+        if ($file -match '^(\d+\.\d+\.\d+)') { return $Matches[1] }
+    }
     return "v$num"
 }
 

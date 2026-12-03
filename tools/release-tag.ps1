@@ -1,7 +1,8 @@
 <#
 .SYNOPSIS
   Step 9 of docs/RELEASE-CHECKLIST.md section 8: the annotated tag vX.Y.Z on the built commit, pushed, and the GitHub release with the
-  changelog entry as its notes. DRY RUN by default. A real run needs -Execute AND the owner typing the tag name at the prompt.
+  changelog entry as its notes. DRY RUN by default. A real run needs -Execute: agents pass it only on the owner's go for this release
+  (T314; there is no typed prompt).
 
 .DESCRIPTION
   It refuses (exit 2, in the dry run too) unless ALL of these hold:
@@ -15,28 +16,31 @@
       are origin/main's dated entry when it exists, else the built commit's entry;
     - tools\release-check.ps1 passes on this commit NOW (exit 0, "ALL n CHECKS PASS"; it includes the ci.yml gate for HEAD, so a commit
       without a green CI run never gets tagged), and the built SkiResortMod.dll's build stamp names this commit.
-  The release-check result is not remembered between runs: this script runs it itself, against -DeployDir (default: the toolchain's deploy
-  folder, the one the dry-run build filled).
+  The release-check result is not remembered between runs: this script runs it itself, against -DeployDir. Default: the toolchain's deploy
+  folder (the one the publish build filled); when world.ps1 has parked it, Documents\CS2-mods-aside\SkiResortMod-dev.
+  Without -Pdx the number comes from the downloaded pack: the newest .cache\Mods\pdx_mods\167215_<n> whose SkiResortMod.dll is X.Y.Z (the
+  backed-up original while an overlay is laid over it). Its build stamp must name the commit too. The game downloads a new version only
+  when it starts, so before that pass -Pdx.
 
   The tag message follows v1.0.0: "X.Y.Z = Paradox Mods 167215 PDX version N (date); build stamp <ProductVersion of the DLL>".
   The tag is pushed (git push origin vX.Y.Z); main is NOT pushed by this script. Then `gh release create vX.Y.Z --title ... --notes-file`.
-  Agents never run this for real: the owner publishes (step 7) and tags (step 9).
+  The owner publishes (step 7). Agents never publish.
 
 .PARAMETER Version     "1.0.2". Required.
-.PARAMETER Pdx         the Paradox Mods version number the upload got ("3"). Required (record it after step 7).
+.PARAMETER Pdx         the Paradox Mods version number the upload got ("3"). Default: read from the downloaded pack folder.
 .PARAMETER Commit      the built commit (default HEAD; must equal HEAD).
-.PARAMETER DeployDir   passed to release-check.ps1.
+.PARAMETER DeployDir   passed to release-check.ps1 (default: the deploy folder, else the parked dev copy).
 .PARAMETER Date        the upload date "2026-11-18" for the tag message (optional; see the changelog gate).
-.PARAMETER Execute     really tag, push and create the release (after the typed confirmation).
+.PARAMETER Execute     really tag, push and create the release.
 .PARAMETER SkipReleaseCheck  offline test of the OTHER gates only. Never with -Execute (refused).
 
 .EXAMPLE
-  powershell -NoProfile -ExecutionPolicy Bypass -File tools\release-tag.ps1 -Version 1.0.2 -Pdx 3
-  powershell -NoProfile -ExecutionPolicy Bypass -File tools\release-tag.ps1 -Version 1.0.2 -Pdx 3 -Execute
+  powershell -NoProfile -ExecutionPolicy Bypass -File tools\release-tag.ps1 -Version 1.0.2
+  powershell -NoProfile -ExecutionPolicy Bypass -File tools\release-tag.ps1 -Version 1.0.2 -Execute
 #>
 param(
     [Parameter(Mandatory)][string]$Version,
-    [Parameter(Mandatory)][int]$Pdx,
+    [int]$Pdx,
     [string]$Commit,
     [string]$DeployDir,
     [ValidatePattern('^\d{4}-\d{2}-\d{2}$')][string]$Date,
@@ -58,7 +62,30 @@ function Invoke-Git { $ErrorActionPreference = 'Continue'; $o = & git -C $Repo @
 
 if ($Version -notmatch '^\d+\.\d+\.\d+$') { Write-Host "release-tag: -Version must look like 1.0.2"; exit 2 }
 if ($Execute -and $SkipReleaseCheck) { Write-Host 'release-tag: refused: -SkipReleaseCheck never goes with -Execute'; exit 2 }
+
+# The downloaded pack that is version X.Y.Z (T314). While an overlay is laid over a pack, its own DLL is the backed-up original.
+function Find-PublishedPack {
+    $packs = Join-Path $env:USERPROFILE 'AppData\LocalLow\Colossal Order\Cities Skylines II\.cache\Mods\pdx_mods'
+    $dirs = @(Get-ChildItem $packs -Directory -Filter '167215_*' -ErrorAction SilentlyContinue |
+        Sort-Object { [int](($_.Name -split '_')[1]) } -Descending)
+    foreach ($d in $dirs) {
+        $originals = Join-Path $env:USERPROFILE "Documents\CS2-mods-aside\$($d.Name)-originals"
+        $dll = Join-Path $d.FullName 'SkiResortMod.dll'
+        if (Test-Path -LiteralPath (Join-Path $originals '_overlay-state.json')) { $dll = Join-Path $originals 'SkiResortMod.dll' }
+        if (-not (Test-Path -LiteralPath $dll)) { continue }
+        $info = (Get-Item -LiteralPath $dll).VersionInfo
+        if ($info.FileVersion -eq "$Version.0") { return [pscustomobject]@{ number = [int](($d.Name -split '_')[1]); name = $d.Name; stamp = $info.ProductVersion } }
+    }
+    return $null
+}
+$pack = $null
+if (-not $PSBoundParameters.ContainsKey('Pdx')) {
+    $pack = Find-PublishedPack
+    if (-not $pack) { Write-Host "release-tag: no downloaded pack 167215_<n> holds SkiResortMod.dll $Version.0 (start the game once so it downloads, or pass -Pdx). Nothing was done."; exit 2 }
+    $Pdx = $pack.number
+}
 Write-Host "release-tag: $Tag (PDX version $Pdx)$(if (-not $Execute) { ' [DRY RUN: nothing is tagged, pushed or created]' })"
+if ($pack) { Write-Host "release-tag: PDX version $Pdx read from $($pack.name) (its DLL: $($pack.stamp))" }
 
 # 1. the tag is free
 $local = Invoke-Git rev-parse -q --verify "refs/tags/$Tag"
@@ -112,18 +139,27 @@ $notes = if ($mm.Success -and $mainDate) { $mm.Groups[3].Value.Trim() } elseif (
 $stamp = ''
 if ($SkipReleaseCheck) { Gate 'release-check' $false 'skipped (-SkipReleaseCheck): this dry run proves nothing about the folder' }
 else {
-    $rc = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $PSScriptRoot 'release-check.ps1'))
-    if ($DeployDir) { $rc += @('-DeployDir', $DeployDir) }
+    if (-not $DeployDir) {
+        $live = Join-Path $env:USERPROFILE 'AppData\LocalLow\Colossal Order\Cities Skylines II\Mods\SkiResortMod'
+        $parked = Join-Path $env:USERPROFILE 'Documents\CS2-mods-aside\SkiResortMod-dev'
+        $DeployDir = $live
+        if (-not (Test-Path -LiteralPath (Join-Path $live 'SkiResortMod.dll')) -and (Test-Path -LiteralPath (Join-Path $parked 'SkiResortMod.dll'))) {
+            $DeployDir = $parked
+            Write-Host 'release-tag: the deploy folder is parked; checking the parked dev copy (CS2-mods-aside\SkiResortMod-dev)'
+        }
+    }
+    $rc = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $PSScriptRoot 'release-check.ps1'), '-DeployDir', $DeployDir)
     $rcOut = & powershell @rc 2>&1 | ForEach-Object { "$_" }
     $rcCode = $LASTEXITCODE
     $summary = @($rcOut | Where-Object { $_ -match '^SUMMARY' }) | Select-Object -Last 1
     Gate 'release-check' ($rcCode -eq 0 -and $summary -match 'ALL \d+ CHECKS PASS') "exit $rcCode, $summary"
     if ($rcCode -ne 0) { $rcOut | Where-Object { $_ -match '^FAIL' } | ForEach-Object { Write-Host "      $_" } }
-    $dir = if ($DeployDir) { $DeployDir } else { Join-Path $env:USERPROFILE 'AppData\LocalLow\Colossal Order\Cities Skylines II\Mods\SkiResortMod' }
-    $dll = Join-Path $dir 'SkiResortMod.dll'
+    $dll = Join-Path $DeployDir 'SkiResortMod.dll'
     if (Test-Path -LiteralPath $dll) { $stamp = (Get-Item -LiteralPath $dll).VersionInfo.ProductVersion }
     Gate 'build-stamp' ($stamp -match '\+([0-9a-f]{7,40})$' -and $full.StartsWith($Matches[1])) "the DLL says '$stamp'; the commit is $($full.Substring(0, 8))"
 }
+
+if ($pack) { Gate 'pack-stamp' ($pack.stamp -match '\+([0-9a-f]{7,40})$' -and $full.StartsWith($Matches[1])) "$($pack.name) says '$($pack.stamp)'; the commit is $($full.Substring(0, 8))" }
 
 $failed = @($results | Where-Object { -not $_.ok }).Count
 if ($failed -gt 0) { Write-Host "release-tag: refused: $failed gate(s) FAILED. Nothing was tagged."; exit 2 }
@@ -136,11 +172,9 @@ Write-Host "WOULD run:"
 Write-Host "  git tag -a $Tag $short -m `"$tagMessage`""
 Write-Host "  git push origin $Tag"
 Write-Host "  gh release create $Tag --verify-tag --title `"$Tag`" --notes-file <the $Version entry of release/CHANGELOG.md, $($notes.Split("`n").Count) lines>"
-if (-not $Execute) { Write-Host ''; Write-Host 'dry run done: every gate PASSED. The owner runs it for real with -Execute.'; exit 0 }
+if (-not $Execute) { Write-Host ''; Write-Host "dry run done: every gate PASSED. For real: -Execute (agents: only on the owner's go)."; exit 0 }
 
 # ---- real run ---------------------------------------------------------------------------------------------------------------
-$typed = Read-Host "Type $Tag to tag, push and publish the GitHub release"
-if ($typed -ne $Tag) { Write-Host 'release-tag: not confirmed. Nothing was done.'; exit 2 }
 $gh = if (Get-Command gh -ErrorAction SilentlyContinue) { 'gh' } else {
     @(Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Packages') -Directory -Filter 'GitHub.cli_*' -ErrorAction SilentlyContinue |
         ForEach-Object { Join-Path $_.FullName 'bin\gh.exe' } | Where-Object { Test-Path $_ })[0]
