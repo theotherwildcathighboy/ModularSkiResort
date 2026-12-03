@@ -63,10 +63,10 @@ namespace SkiResortMod.Systems
         };
 
         /// <summary>Resolves the run prefabs (Entity.Null for a missing one). PrefabSystem only, valid in any phase after the prefabs load.
-        /// The name-only PrefabID path finds a prefab without an asset (dev ImportedData builds); a pack prefab's PrefabID carries its
-        /// asset hash (PrefabID.cs:15-36), so on the published pack the name-only key never matches and the scan over surfacePrefabs
-        /// (PrefabData + SurfaceData) by name finds it. In-game proof 2026-12-02: without the scan, 0 runs were found on the 1.0.4
-        /// pack.</summary>
+        /// The run surfaces are Editor-saved (version 1), so their ids carry an asset hash (PrefabID.cs:15-36) and the name-only key
+        /// misses them on the pack and on a dev world alike (PIPELINE.md "Code mod: finding our prefabs by name"); the scan over
+        /// surfacePrefabs (PrefabData + SurfaceData) by name finds them. In-game proof 2026-12-02: without the scan, 0 runs were found
+        /// on the 1.0.4 pack.</summary>
         public static Entity[] Resolve(PrefabSystem prefabs, EntityQuery surfacePrefabs, out SurfacePrefab[] bases)
         {
             var entities = new Entity[Order.Length];
