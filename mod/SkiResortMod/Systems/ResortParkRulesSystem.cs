@@ -15,7 +15,15 @@
 //     the stay's occupancy value (LeisureSystem.cs:756) and the city leisure capacity stats. 1.6.4 had no capacity. Fix: removed from our
 //     prefab entities at every Game load; with none, LeisureUtils.TryGetProviderCapacity is false: occupancy reads 0 / "none" (-1), the
 //     1.6.4 shape. Prefab entities are not saved.
-// LeisureProvider, LocationVisitor and the vanilla Park component stay: the ski day (SkiDaySystem) and vanilla leisure use them.
+//  P4 bus depot leisure: SkiBusDepot carries a vanilla LeisureProvider (efficiency 10, CityIndoors; a clone leftover, never meant as a
+//     venue), so town leisure seekers could pick it. Fix: LeisureProviderData removed from the depot prefab entities at every Game load
+//     (CitizenPathfindSetup.cs:305 rejects a target without it: NotLeisureProvider; LeisureSystem, AttractionSystem and LeisureUtils read
+//     it with HasComponent / TryGetComponent), and the instance tag Game.Buildings.LeisureProvider (Prefabs/LeisureProvider.cs
+//     GetArchetypeComponents, saved as IEmptySerializable) removed from placed depots by the pass, so the leisure target query, city
+//     leisure statistics and leisure district updates skip them. Nothing re-adds the tag at load (RequiredComponentSystem's re-add query
+//     m_LeisureQuery needs CompanyData). LocationVisitor stays (Park adds it too; vanilla empties it as visitors leave).
+// LeisureProvider, LocationVisitor and the vanilla Park component stay on the other buildings: the ski day (SkiDaySystem) and vanilla
+// leisure use them.
 // Anchor (Mod.cs): AFTER ParkAISystem with its interval (1024 frames), so this inherits its offset and runs in its frame.
 // Logs: "created", ARMED once per load with the prefab line, one "ParkRules [fix]" line per load with the first-pass counts, "!!!" once.
 
@@ -43,10 +51,12 @@ namespace SkiResortMod.Systems
         private EntityQuery m_VisitorNotificationParamQuery;
 
         private readonly HashSet<Entity> m_OurPrefabs = new HashSet<Entity>();
+        private readonly HashSet<Entity> m_DepotPrefabs = new HashSet<Entity>();
         private bool m_Armed, m_Disabled, m_ErrorLogged, m_FirstPassLogged;
 
         // Counts for the DUMP / the first-pass line (this load).
-        private int m_Passes, m_Buildings, m_Refilled, m_FactorsReset, m_LowMaintCleared, m_VisitorRemoved, m_CapacityRemoved;
+        private int m_Passes, m_Buildings, m_Refilled, m_FactorsReset, m_LowMaintCleared, m_VisitorRemoved, m_CapacityRemoved,
+            m_DepotLeisureDataRemoved, m_DepotLeisureTagRemoved;
 
         public override int GetUpdateInterval(SystemUpdatePhase phase) => 262144 / Game.Simulation.ParkAISystem.kUpdatesPerDay;
 
@@ -80,7 +90,9 @@ namespace SkiResortMod.Systems
             m_Armed = mode == GameMode.Game;
             m_Disabled = m_ErrorLogged = m_FirstPassLogged = false;
             m_Passes = m_Buildings = m_Refilled = m_FactorsReset = m_LowMaintCleared = m_VisitorRemoved = m_CapacityRemoved = 0;
+            m_DepotLeisureDataRemoved = m_DepotLeisureTagRemoved = 0;
             m_OurPrefabs.Clear();
+            m_DepotPrefabs.Clear();
             if (!m_Armed)
                 return;
             try
@@ -118,9 +130,21 @@ namespace SkiResortMod.Systems
                 }
                 found.Add(names[i]);
             }
+            // P4: the depot is no leisure venue.
+            for (int i = 0; i < SkiCatalog.Depots.Count; i++)
+            {
+                Entity prefab = m_PrefabCatalog.EntityOf(SkiCatalog.Depots[i].Prefab);
+                if (prefab == Entity.Null || !m_DepotPrefabs.Add(prefab))
+                    continue;
+                if (EntityManager.HasComponent<LeisureProviderData>(prefab))
+                {
+                    EntityManager.RemoveComponent<LeisureProviderData>(prefab);
+                    m_DepotLeisureDataRemoved++;
+                }
+            }
             Mod.Log.Info($"ParkRules: ARMED - {m_OurPrefabs.Count} resort Park prefabs ({string.Join(", ", found)}): park maintenance kept " +
                          $"full (factor 1, no Low maintenance icon, no van), no visitor icons, no visitor capacity ({m_CapacityRemoved} " +
-                         "capacities removed), as before game 1.7");
+                         "capacities removed), as before game 1.7; bus depot no leisure venue ({m_DepotLeisureDataRemoved} leisure data removed)");
         }
 
         protected override void OnUpdate()
@@ -155,6 +179,7 @@ namespace SkiResortMod.Systems
 
             int buildings = 0;
             List<Entity> dropVisitor = null;
+            List<Entity> dropLeisure = null;
             using (NativeArray<Entity> parks = m_ParkQuery.ToEntityArray(Allocator.Temp))
             {
                 for (int i = 0; i < parks.Length; i++)
@@ -164,6 +189,14 @@ namespace SkiResortMod.Systems
                     if (!m_OurPrefabs.Contains(prefab) || EntityManager.HasComponent<Destroyed>(b))
                         continue;
                     buildings++;
+
+                    // P4: the depot's leisure tag off.
+                    if (m_DepotPrefabs.Contains(prefab) && EntityManager.HasComponent<Game.Buildings.LeisureProvider>(b))
+                    {
+                        if (dropLeisure == null)
+                            dropLeisure = new List<Entity>(2);
+                        dropLeisure.Add(b);
+                    }
 
                     // P1: the full pool, factor 1, the icon off.
                     ParkData parkData = EntityManager.GetComponentData<ParkData>(prefab);
@@ -213,12 +246,18 @@ namespace SkiResortMod.Systems
                     EntityManager.RemoveComponent<VisitorNotifications>(dropVisitor[i]);
                 m_VisitorRemoved += dropVisitor.Count;
             }
+            if (dropLeisure != null)
+            {
+                for (int i = 0; i < dropLeisure.Count; i++)
+                    EntityManager.RemoveComponent<Game.Buildings.LeisureProvider>(dropLeisure[i]);
+                m_DepotLeisureTagRemoved += dropLeisure.Count;
+            }
             m_Buildings = buildings;
             if (!m_FirstPassLogged)
             {
                 m_FirstPassLogged = true;
                 Mod.Log.Info($"ParkRules [fix] first pass: {buildings} resort buildings; maintenance refilled {m_Refilled}, factor reset " +
-                             $"{m_FactorsReset}, Low maintenance cleared {m_LowMaintCleared}, visitor icons component removed {m_VisitorRemoved}");
+                             $"{m_FactorsReset}, Low maintenance cleared {m_LowMaintCleared}, visitor icons component removed {m_VisitorRemoved}, depot leisure tag removed {m_DepotLeisureTagRemoved}");
             }
         }
 
@@ -226,7 +265,8 @@ namespace SkiResortMod.Systems
         internal void AppendDump(System.Text.StringBuilder sb) => sb.Append("  ").Append(
             $"ParkRules: armed {m_Armed}, disabled {m_Disabled}, prefabs {m_OurPrefabs.Count} (capacity removed {m_CapacityRemoved}), passes " +
             $"{m_Passes}, buildings {m_Buildings}; refilled {m_Refilled}, factor reset {m_FactorsReset}, Low maintenance cleared " +
-            $"{m_LowMaintCleared}, visitor component removed {m_VisitorRemoved}").Append('\n');
+            $"{m_LowMaintCleared}, visitor component removed {m_VisitorRemoved}, depot leisure data/tag removed {m_DepotLeisureDataRemoved}/" +
+            $"{m_DepotLeisureTagRemoved}").Append('\n');
     }
 
     /// <summary>The pure part (test host).</summary>
