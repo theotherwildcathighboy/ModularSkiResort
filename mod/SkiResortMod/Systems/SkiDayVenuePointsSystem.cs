@@ -6,9 +6,12 @@
 // Our lodge prefabs carry no LeisureProfile, so they score m_DefaultLeisurePoints. The field initializers say 30 / 34; the shipped
 // LeisureConfig asset differs: the running game logs default 17 and needs 160 points for grade 15 (1.7.0f1, first load 2026-12-02).
 // A 1.7 soak saw mean stays of 0.3-0.8 h against 1.0.4's 2-4 h by car. 1.0.4 behavior needs a lodge that no visitor finds below their
-// own standard. So at each game load this system gives each lodge prefab a LeisureProfileData of the smallest points whose visit grade
-// reaches the top quality (15): shortfall 0 for everyone, so only the base leave chance remains. Read from the running config, never
-// hard-coded; the load line prints the config values it used.
+// own standard. 1.0.5 capacity round (DECISIONS 704): lodges now have a real capacity (their lunch seats, ResortParkRulesSystem), and the
+// venue value falls with occupancy (m_OccupancyValueCurve, LeisureSystem.cs:754-763). So at each game load this system gives each lodge
+// prefab a LeisureProfileData of the smallest points whose visit grade reaches the top quality (15) at a FULL lodge (occupancy 1.0):
+// SkiDayRules.LodgePointsForFullGrade. The prefab-script defaults give 85 (the spec's value); the shipped asset needs more and may pass the
+// byte cap (255), then 255 is used and the line says how far grade 15 holds. Read from the running config, never hard-coded; the load line
+// prints the config values it used.
 // Runtime only: the prefab entity's component, no .Prefab file edit (the shipped-prefab freeze), nothing saved (prefab data is rebuilt each
 // session). A prefab that already carries LeisureProfileData (another mod's) is raised to that value, never lowered.
 // Other readers of the points (1.7.0f1): the venue's leisure info view color (ObjectColorSystem.cs:1957), reviews and leisure grade
@@ -65,12 +68,20 @@ namespace SkiResortMod.Systems
                     return;
                 }
                 LeisureConfigData config = m_ConfigQuery.GetSingleton<LeisureConfigData>();
-                int points = PointsForTopGrade(config);
-                if (points <= 0)
+                LeisureConfigData cfg = config;   // the lambda cannot capture an in-parameter copy otherwise
+                float valueAtFull = config.m_OccupancyValueCurve.Evaluate(1f);
+                int points = SkiDayRules.LodgePointsForFullGrade(v => LeisureUtils.GetVisitGrade(in cfg, (float)v), valueAtFull, TopQuality, 255,
+                                                                 out bool capped);
+                int emptyPoints = PointsForTopGrade(config);   // grade 15 at an empty lodge (the no-capacity rule before 1.0.5's seats)
+                // How far grade 15 holds: the highest occupancy (0.05 steps up to 2) whose venue value still grades 15 at these points.
+                float holdsTo = 0f;
+                for (int k = 0; k <= 40; k++)
                 {
-                    Mod.Log.Warn($"SkiDays [venue]: no points up to 255 reach visit grade {TopQuality}; lodge leisure points left at the default " +
-                                 $"{config.m_DefaultLeisurePoints}");
-                    return;
+                    float x = k * 0.05f;
+                    if (LeisureUtils.GetVisitGrade(in config, points * config.m_OccupancyValueCurve.Evaluate(x)) >= TopQuality - 0.001f)
+                        holdsTo = x;
+                    else
+                        break;
                 }
                 var line = new StringBuilder();
                 int set = 0;
@@ -102,9 +113,11 @@ namespace SkiResortMod.Systems
                 Points = points;
                 float grade = LeisureUtils.GetVisitGrade(in config, points);
                 float baseChance = LeisureUtils.GetBaseLeaveChancePerRound(in config, points);
-                Mod.Log.Info($"SkiDays [venue]: {set} lodge prefab(s) at {points} leisure points, the smallest whose visit grade reaches the top " +
-                             $"quality {TopQuality} (grade {grade:0.0}, so no visitor's quality shortfall; base leave chance {baseChance:0.000} " +
-                             $"per round at full efficiency; config: default {config.m_DefaultLeisurePoints}, reference {config.m_ReferenceLeisurePoints}, " +
+                Mod.Log.Info($"SkiDays [venue]: {set} lodge prefab(s) at {points} leisure points, " +
+                             (capped ? $"the byte cap (no value up to 255 grades {TopQuality} at a full lodge; grade {TopQuality} holds up to occupancy {holdsTo:0.00}) "
+                                     : $"the smallest whose visit grade reaches the top quality {TopQuality} at a full lodge (holds up to occupancy {holdsTo:0.00}) ") +
+                             $"(occupancy value at full {valueAtFull:0.00}; {emptyPoints} would do at an empty lodge; empty-lodge grade {grade:0.0}, " +
+                             $"base leave chance {baseChance:0.000} per round at full efficiency; config: default {config.m_DefaultLeisurePoints}, reference {config.m_ReferenceLeisurePoints}, " +
                              $"quality reference {config.m_LeisureQualityReferencePoints}, tiers {config.m_TinyLeisurePoints}/{config.m_SmallLeisurePoints}/" +
                              $"{config.m_MediumLeisurePoints}/{config.m_LargeLeisurePoints}, default grade " +
                              $"{LeisureUtils.GetVisitGrade(in config, config.m_DefaultLeisurePoints):0.0} base " +

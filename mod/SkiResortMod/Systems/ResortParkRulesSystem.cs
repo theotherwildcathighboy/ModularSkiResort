@@ -15,6 +15,11 @@
 //     the stay's occupancy value (LeisureSystem.cs:756) and the city leisure capacity stats. 1.6.4 had no capacity. Fix: removed from our
 //     prefab entities at every Game load; with none, LeisureUtils.TryGetProviderCapacity is false: occupancy reads 0 / "none" (-1), the
 //     1.6.4 shape. Prefab entities are not saved.
+//     1.0.5 capacity round (DECISIONS 704, CAPACITY-1.0.5.md section 10.1): LODGES now get a real capacity = their lunch seats
+//     (LodgeDef.Seats = SkiCatalog.LunchSeatRatio x skiers a day: 100 / 55 / 200 / 135 / 300), set on the prefab entity at every Game load
+//     (Add or Set; LateInitialize runs once per prefab entity creation, PrefabInitializeSystem.cs:163-190, so nothing overwrites it).
+//     SkiDaySystem keeps only the lunch share of our claimed skiers in a lodge's LocationVisitor buffer, so occupancy = (town visitors +
+//     lunch skiers) / seats. Sign, depot, school and patrol keep the removal (no capacity).
 //  P4 bus depot leisure: SkiBusDepot carries a vanilla LeisureProvider (efficiency 10, CityIndoors; a clone leftover, never meant as a
 //     venue), so town leisure seekers could pick it. Fix: LeisureProviderData removed from the depot prefab entities at every Game load
 //     (CitizenPathfindSetup.cs:305 rejects a target without it: NotLeisureProvider; LeisureSystem, AttractionSystem and LeisureUtils read
@@ -55,7 +60,7 @@ namespace SkiResortMod.Systems
         private bool m_Armed, m_Disabled, m_ErrorLogged, m_FirstPassLogged;
 
         // Counts for the DUMP / the first-pass line (this load).
-        private int m_Passes, m_Buildings, m_Refilled, m_FactorsReset, m_LowMaintCleared, m_VisitorRemoved, m_CapacityRemoved,
+        private int m_Passes, m_Buildings, m_Refilled, m_FactorsReset, m_LowMaintCleared, m_VisitorRemoved, m_CapacityRemoved, m_SeatsSet,
             m_DepotLeisureDataRemoved, m_DepotLeisureTagRemoved;
 
         public override int GetUpdateInterval(SystemUpdatePhase phase) => 262144 / Game.Simulation.ParkAISystem.kUpdatesPerDay;
@@ -89,7 +94,7 @@ namespace SkiResortMod.Systems
             base.OnGameLoadingComplete(purpose, mode);
             m_Armed = mode == GameMode.Game;
             m_Disabled = m_ErrorLogged = m_FirstPassLogged = false;
-            m_Passes = m_Buildings = m_Refilled = m_FactorsReset = m_LowMaintCleared = m_VisitorRemoved = m_CapacityRemoved = 0;
+            m_Passes = m_Buildings = m_Refilled = m_FactorsReset = m_LowMaintCleared = m_VisitorRemoved = m_CapacityRemoved = m_SeatsSet = 0;
             m_DepotLeisureDataRemoved = m_DepotLeisureTagRemoved = 0;
             m_OurPrefabs.Clear();
             m_DepotPrefabs.Clear();
@@ -108,7 +113,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>Every SkiCatalog building row with ParkData; their VisitLocationData (P3) removed.</summary>
+        /// <summary>Every SkiCatalog building row with ParkData: lodges get VisitLocationData = their seats, the others lose it (P3).</summary>
         private void ResolvePrefabs()
         {
             var names = new List<string>(16);
@@ -117,13 +122,26 @@ namespace SkiResortMod.Systems
             for (int i = 0; i < SkiCatalog.Depots.Count; i++) names.Add(SkiCatalog.Depots[i].Prefab);
             for (int i = 0; i < SkiCatalog.Schools.Count; i++) names.Add(SkiCatalog.Schools[i].Prefab);
             for (int i = 0; i < SkiCatalog.Patrols.Count; i++) names.Add(SkiCatalog.Patrols[i].Prefab);
+            var seatsByName = new Dictionary<string, int>(SkiCatalog.Lodges.Count);
+            for (int i = 0; i < SkiCatalog.Lodges.Count; i++) seatsByName[SkiCatalog.Lodges[i].Prefab] = SkiCatalog.Lodges[i].Seats;
             var found = new List<string>(names.Count);
+            var seatsLine = new System.Text.StringBuilder();
             for (int i = 0; i < names.Count; i++)
             {
                 Entity prefab = m_PrefabCatalog.EntityOf(names[i]);
                 if (prefab == Entity.Null || !EntityManager.HasComponent<ParkData>(prefab) || !m_OurPrefabs.Add(prefab))
                     continue;
-                if (EntityManager.HasComponent<VisitLocationData>(prefab))
+                if (seatsByName.TryGetValue(names[i], out int seats) && seats > 0)
+                {
+                    int before = EntityManager.TryGetComponent(prefab, out VisitLocationData had) ? had.m_Capacity : -1;
+                    if (before >= 0)
+                        EntityManager.SetComponentData(prefab, new VisitLocationData { m_Capacity = seats });
+                    else
+                        EntityManager.AddComponentData(prefab, new VisitLocationData { m_Capacity = seats });
+                    m_SeatsSet++;
+                    seatsLine.Append(' ').Append(names[i]).Append(' ').Append(before < 0 ? "none" : before.ToString()).Append(" -> ").Append(seats).Append(';');
+                }
+                else if (EntityManager.HasComponent<VisitLocationData>(prefab))
                 {
                     EntityManager.RemoveComponent<VisitLocationData>(prefab);
                     m_CapacityRemoved++;
@@ -143,8 +161,8 @@ namespace SkiResortMod.Systems
                 }
             }
             Mod.Log.Info($"ParkRules: ARMED - {m_OurPrefabs.Count} resort Park prefabs ({string.Join(", ", found)}): park maintenance kept " +
-                         $"full (factor 1, no Low maintenance icon, no van), no visitor icons, no visitor capacity ({m_CapacityRemoved} " +
-                         "capacities removed), as before game 1.7; bus depot no leisure venue ({m_DepotLeisureDataRemoved} leisure data removed)");
+                         $"full (factor 1, no Low maintenance icon, no van), no visitor icons, lodge capacity = lunch seats ({m_SeatsSet} set:{seatsLine}), " +
+                         $"no visitor capacity on the others ({m_CapacityRemoved} capacities removed); bus depot no leisure venue ({m_DepotLeisureDataRemoved} leisure data removed)");
         }
 
         protected override void OnUpdate()
@@ -263,7 +281,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>DUMP line (Ctrl+Alt+G and the bridge).</summary>
         internal void AppendDump(System.Text.StringBuilder sb) => sb.Append("  ").Append(
-            $"ParkRules: armed {m_Armed}, disabled {m_Disabled}, prefabs {m_OurPrefabs.Count} (capacity removed {m_CapacityRemoved}), passes " +
+            $"ParkRules: armed {m_Armed}, disabled {m_Disabled}, prefabs {m_OurPrefabs.Count} (seats set {m_SeatsSet}, capacity removed {m_CapacityRemoved}), passes " +
             $"{m_Passes}, buildings {m_Buildings}; refilled {m_Refilled}, factor reset {m_FactorsReset}, Low maintenance cleared " +
             $"{m_LowMaintCleared}, visitor component removed {m_VisitorRemoved}, depot leisure data/tag removed {m_DepotLeisureDataRemoved}/" +
             $"{m_DepotLeisureTagRemoved}").Append('\n');

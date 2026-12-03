@@ -927,6 +927,22 @@ namespace SkiResortMod.Systems
             return (freshSteps - PowderStartSteps) / (double)(PowderFullSteps - PowderStartSteps);
         }
 
+        /// <summary>Lodge leisure points (1.0.5, DECISIONS 704): the smallest points 1..<paramref name="maxPoints"/> whose visit grade at a FULL
+        /// lodge (venue = points x <paramref name="occupancyValueAtFull"/>, the config's occupancy value at occupancy 1.0) reaches
+        /// <paramref name="topQuality"/> - 0.001, so a skier at the top quality has no shortfall up to a full lodge. None reaches it: maxPoints
+        /// (capped = true). The prefab-script defaults (grade 10 x venue / 34, value 0.6 at 1.0) give 85 (CAPACITY-1.0.5.md section 10.1).</summary>
+        public static int LodgePointsForFullGrade(Func<double, double> gradeOfVenue, double occupancyValueAtFull, int topQuality, int maxPoints,
+                                                  out bool capped)
+        {
+            capped = false;
+            double v = occupancyValueAtFull > 0.0 ? occupancyValueAtFull : 0.0;
+            for (int p = 1; p <= maxPoints; p++)
+                if (gradeOfVenue(p * v) >= topQuality - 0.001)
+                    return p;
+            capped = true;
+            return maxPoints;
+        }
+
         /// <summary>"Powder day": powder ≥ 0.5 (9 or more fresh steps = 4.5 precipitation-hours of snow in 24 h). The hub's POWDER_MARK_PCT = 50 on the
         /// rounded percent agrees at every reachable powder (HubRulesTests parity).</summary>
         public static bool PowderMark(double powder) => powder >= PowderMarkAt;

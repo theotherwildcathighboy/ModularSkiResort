@@ -31,6 +31,24 @@ namespace ResortBatch
             RideTimeSpeed();
             LocaleTexts();
             OffSeasonTexts();
+            LunchSeats();
+        }
+
+        /// <summary>CG-S (1.0.5, DECISIONS 704): lodge seats = LunchSeatRatio x skiers a day, rounded to 5. The pinned values are the spec's
+        /// (CAPACITY-1.0.5.md section 10.1): A-frame 100, Hut 55, Mid 200, Summit 135, Grand 300.</summary>
+        private static void LunchSeats()
+        {
+            const string W = "catalog-guard seats";
+            s_Check(SkiCatalog.LunchSeatRatio == 0.28, W, "LunchSeatRatio " + SkiCatalog.LunchSeatRatio + " != 0.28");
+            var pinned = new Dictionary<string, int> { { "aFrame", 100 }, { "hut", 55 }, { "mid", 200 }, { "summit", 135 }, { "grand", 300 } };
+            for (int i = 0; i < SkiCatalog.Lodges.Count; i++)
+            {
+                LodgeDef d = SkiCatalog.Lodges[i];
+                int derived = (int)Math.Floor(SkiCatalog.LunchSeatRatio * d.Capacity / 5.0 + 0.5) * 5;
+                s_Check(d.Seats == derived && d.Seats % 5 == 0 && d.Seats > 0, W, d.Id + ": Seats " + d.Seats + " != round5(0.28 x " + d.Capacity + ") = " + derived);
+                s_Check(!pinned.TryGetValue(d.Id, out int want) || d.Seats == want, W, d.Id + ": Seats " + d.Seats + " != pinned " + want);
+            }
+            s_Check(LodgeDef.SeatsFor(0) == 0 && LodgeDef.SeatsFor(-5) == 0, W, "SeatsFor(<= 0) != 0");
         }
 
         /// <summary>The texts of the off-season staffing. The Staff wages tooltip line names the off-season half staff and its Options setting.

@@ -45,6 +45,7 @@ namespace ResortBatch
             Travel();
             Deadline();
             Chances();
+            LodgePoints();
             ChanceProperties();
             Rolls();
             BackOff();
@@ -78,6 +79,22 @@ namespace ResortBatch
         private static string R(double x)
         {
             return x.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>ST-LP (1.0.5): lodge points for grade 15 at a full lodge. Prefab-script defaults: grade = min(15, 10 x venue / 34), value 0.6
+        /// at occupancy 1.0 gives 85 (CAPACITY-1.0.5.md section 10.1); value 1 gives 51; an unreachable grade gives the cap.</summary>
+        private static void LodgePoints()
+        {
+            const string W = "skiday lodge points";
+            Func<double, double> lin = v => Math.Min(15.0, 10.0 * v / 34.0);
+            int p = SkiDayRules.LodgePointsForFullGrade(lin, 0.6, 15, 255, out bool capped);
+            s_Check(p == 85 && !capped, W, "defaults at full: " + p + " capped " + capped + ", want 85");
+            p = SkiDayRules.LodgePointsForFullGrade(lin, 1.0, 15, 255, out capped);
+            s_Check(p == 51 && !capped, W, "defaults empty: " + p + ", want 51");
+            p = SkiDayRules.LodgePointsForFullGrade(v => Math.Min(15.0, v / 20.0), 0.6, 15, 255, out capped);
+            s_Check(p == 255 && capped, W, "unreachable: " + p + " capped " + capped + ", want 255 capped");
+            p = SkiDayRules.LodgePointsForFullGrade(lin, 0.0, 15, 255, out capped);
+            s_Check(p == 255 && capped, W, "value 0: " + p + ", want 255 capped");
         }
 
         private static void Constants()
