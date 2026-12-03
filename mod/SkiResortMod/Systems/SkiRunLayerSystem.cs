@@ -62,11 +62,16 @@ namespace SkiResortMod.Systems
             (SkiCatalog.Names.RunCatTrack, -2),
         };
 
-        /// <summary>Resolves the run prefabs (Entity.Null for a missing one). PrefabSystem only, valid in any phase after the prefabs load.</summary>
-        public static Entity[] Resolve(PrefabSystem prefabs, out SurfacePrefab[] bases)
+        /// <summary>Resolves the run prefabs (Entity.Null for a missing one). PrefabSystem only, valid in any phase after the prefabs load.
+        /// The name-only PrefabID path finds a prefab without an asset (dev ImportedData builds); a pack prefab's PrefabID carries its
+        /// asset hash (PrefabID.cs:15-36), so on the published pack the name-only key never matches and the scan over surfacePrefabs
+        /// (PrefabData + SurfaceData) by name finds it. In-game proof 2026-12-02: without the scan, 0 runs were found on the 1.0.4
+        /// pack.</summary>
+        public static Entity[] Resolve(PrefabSystem prefabs, EntityQuery surfacePrefabs, out SurfacePrefab[] bases)
         {
             var entities = new Entity[Order.Length];
             bases = new SurfacePrefab[Order.Length];
+            int missing = 0;
             for (int i = 0; i < Order.Length; i++)
             {
                 if (prefabs.TryGetPrefab(new PrefabID(nameof(SurfacePrefab), Order[i].Name), out PrefabBase p) && p is SurfacePrefab s &&
@@ -75,9 +80,36 @@ namespace SkiResortMod.Systems
                     entities[i] = e;
                     bases[i] = s;
                 }
+                else
+                    missing++;
+            }
+            if (missing == 0)
+                return entities;
+            using (NativeArray<Entity> candidates = surfacePrefabs.ToEntityArray(Allocator.Temp))
+            {
+                for (int c = 0; c < candidates.Length && missing > 0; c++)
+                {
+                    string name = prefabs.GetPrefabName(candidates[c]);
+                    for (int i = 0; i < Order.Length; i++)
+                    {
+                        if (entities[i] != Entity.Null || name != Order[i].Name)
+                            continue;
+                        if (prefabs.TryGetPrefab(candidates[c], out PrefabBase scanned) && scanned is SurfacePrefab ss)
+                        {
+                            entities[i] = candidates[c];
+                            bases[i] = ss;
+                            missing--;
+                        }
+                        break;
+                    }
+                }
             }
             return entities;
         }
+
+        /// <summary>The query Resolve scans when the PrefabID path misses.</summary>
+        public static EntityQuery SurfacePrefabQuery(ComponentSystemBase system) =>
+            system.EntityManager.CreateEntityQuery(ComponentType.ReadOnly<PrefabData>(), ComponentType.ReadOnly<SurfaceData>());
 
         /// <summary>Index of prefab in entities, -1 when not a run prefab.</summary>
         public static int IndexOf(Entity[] entities, Entity prefab)
@@ -99,6 +131,7 @@ namespace SkiResortMod.Systems
         private PrefabSystem m_PrefabSystem;
         private AreaBatchSystem m_AreaBatch;
         private EntityQuery m_ChangedQuery;
+        private EntityQuery m_SurfacePrefabs;
         private Entity[] m_Prefabs;
         private SurfacePrefab[] m_Bases;
         private bool m_PrioritiesWritten;
@@ -115,6 +148,7 @@ namespace SkiResortMod.Systems
         {
             base.OnCreate();
             m_PrefabSystem = World.GetOrCreateSystemManaged<PrefabSystem>();
+            m_SurfacePrefabs = SkiRunLayerRules.SurfacePrefabQuery(this);
             m_AreaBatch = World.GetOrCreateSystemManaged<AreaBatchSystem>();
             m_ChangedQuery = GetEntityQuery(new EntityQueryDesc
             {
@@ -164,7 +198,7 @@ namespace SkiResortMod.Systems
         /// live for the session).</summary>
         private void WritePriorities()
         {
-            m_Prefabs = SkiRunLayerRules.Resolve(m_PrefabSystem, out m_Bases);
+            m_Prefabs = SkiRunLayerRules.Resolve(m_PrefabSystem, m_SurfacePrefabs, out m_Bases);
             int found = 0;
             var sb = new System.Text.StringBuilder();
             for (int i = 0; i < m_Prefabs.Length; i++)
@@ -192,7 +226,7 @@ namespace SkiResortMod.Systems
         private void SetLayers()
         {
             if (m_Prefabs == null)
-                m_Prefabs = SkiRunLayerRules.Resolve(m_PrefabSystem, out m_Bases);
+                m_Prefabs = SkiRunLayerRules.Resolve(m_PrefabSystem, m_SurfacePrefabs, out m_Bases);
             CompleteDependency();
             using (NativeArray<Entity> entities = m_ChangedQuery.ToEntityArray(Allocator.Temp))
             {
@@ -258,6 +292,7 @@ namespace SkiResortMod.Systems
     {
         private PrefabSystem m_PrefabSystem;
         private EntityQuery m_Query;
+        private EntityQuery m_SurfacePrefabs;
 
         /// <summary>Areas set at the last load (bridge / tests).</summary>
         internal int LastMigrated { get; private set; } = -1;
@@ -266,6 +301,7 @@ namespace SkiResortMod.Systems
         {
             base.OnCreate();
             m_PrefabSystem = World.GetOrCreateSystemManaged<PrefabSystem>();
+            m_SurfacePrefabs = SkiRunLayerRules.SurfacePrefabQuery(this);
             m_Query = GetEntityQuery(new EntityQueryDesc
             {
                 All = new[] { ComponentType.ReadOnly<Area>(), ComponentType.ReadOnly<SurfaceLayerData>(), ComponentType.ReadOnly<PrefabRef>() },
@@ -277,7 +313,7 @@ namespace SkiResortMod.Systems
         {
             try
             {
-                Entity[] prefabs = SkiRunLayerRules.Resolve(m_PrefabSystem, out _);
+                Entity[] prefabs = SkiRunLayerRules.Resolve(m_PrefabSystem, m_SurfacePrefabs, out _);
                 var perKind = new int[prefabs.Length];
                 int total = 0, already = 0;
                 CompleteDependency();
@@ -305,7 +341,8 @@ namespace SkiResortMod.Systems
                     if (perKind[k] > 0)
                         sb.Append(sb.Length > 0 ? ", " : "").Append($"{SkiRunLayerRules.Order[k].Name} {perKind[k]}");
                 Mod.Log.Info($"RunLayer [migrate]: {total} run area(s) set to {SkiRunLayerRules.RunLayer}" +
-                             (sb.Length > 0 ? $" ({sb})" : "") + $", {already} already {SkiRunLayerRules.RunLayer}");
+                             (sb.Length > 0 ? $" ({sb})" : "") + $", {already} already {SkiRunLayerRules.RunLayer}; " +
+                             $"{Array.FindAll(prefabs, p => p != Entity.Null).Length}/{prefabs.Length} run prefabs resolved");
             }
             catch (Exception e)
             {
