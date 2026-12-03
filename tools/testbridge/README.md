@@ -145,6 +145,9 @@ Available" panels (45 in Royston). Each one pauses the simulation (TimeUISystem 
 no frames. DOM mouse events and real clicks do not dismiss them; the button's React `onClick` prop does. `__dclearPopups()` (helpers.js)
 presses OK until none is left and replies "popups cleared: N". `tools/loadcheck.ps1` and `sheet.mjs` (step `load`) call it after every load and log
 the count; call it yourself after a `__dload` of your own. Never use native input for this.
+Gap (2026-11-22, Gloucester, Tourism Overhaul playset): popups that showed DURING the run (signature building unlocks and the
+city's next-level milestone) paused the sim at speed 8, and `__dclearPopups()` called later replied "popups cleared: 0". The
+owner closed them by hand. A soak must check `sim` speed between readings; the helper needs the milestone panel's button.
 
 **The Load Game list is virtualized (T205).** About 20 rows exist in the DOM; `__dfindSave(name)` scrolls the list until the row shows.
 `__dload` uses it. A staged copy lists only with its own `.cid`, and not at all while a byte-identical save is already listed
