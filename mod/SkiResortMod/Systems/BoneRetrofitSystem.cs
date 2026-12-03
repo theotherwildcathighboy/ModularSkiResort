@@ -93,6 +93,7 @@ namespace SkiResortMod.Systems
             {
                 Stopwatch watch = Stopwatch.StartNew();
                 for (int t = 0; t < RetrofitPrefabs.Length; t++)
+                    // PrefabID name-only: version-0 (station and tower prefabs, hand-written; tools/check-prefab-id.js keeps them version-0)
                     if (m_PrefabSystem.TryGetPrefab(new PrefabID(RetrofitPrefabs[t].Type, RetrofitPrefabs[t].Name), out PrefabBase p) &&
                         p != null && m_PrefabSystem.TryGetEntity(p, out Entity e) && HasDrivenBones(e))
                         targets.Add(e);

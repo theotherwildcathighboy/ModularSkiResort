@@ -68,6 +68,7 @@ namespace SkiResortMod.Systems
 
         // Dev readouts (plain fields).
         public int EscResets;
+        public int ReplaceBlocks;
         public int MoneyIconsAdded;
         public bool MoneyIconShown;
 
@@ -105,7 +106,7 @@ namespace SkiResortMod.Systems
             m_DrawFrame = m_EscFrame = int.MinValue / 2;
             m_EscLogs = 0;
             m_IconOwner = Entity.Null;
-            EscResets = MoneyIconsAdded = 0;
+            EscResets = MoneyIconsAdded = ReplaceBlocks = 0;
             MoneyIconShown = false;
             m_MoneyIcon = FindErrorIcon(ErrorType.NotEnoughMoney);
             m_Armed = mode == GameMode.Game;
@@ -123,6 +124,8 @@ namespace SkiResortMod.Systems
             {
                 int frame = UnityEngine.Time.frameCount;
                 bool runTool = RunToolActive();
+                if (runTool)
+                    HoldEditMode();
                 float3 at = default;
                 Entity temp = runTool ? FindNewRunTemp(out at) : Entity.Null;
                 EscReset(frame, runTool, temp != Entity.Null);
@@ -133,6 +136,25 @@ namespace SkiResortMod.Systems
                 m_Disabled = true;
                 Mod.Log.Error($"!!! RunToolAssist: disabled until the next load after an exception: {e}");
             }
+        }
+
+        /// <summary>Game 1.7 Replace mode (AUDIT row 12): the area tool's mode is sticky across prefabs and Replace is allowed for every
+        /// rendered SurfacePrefab (AreaToolSystem.cs:2741-2762, :2819, decompile 1.7.0f1). A run drawn in Replace turns the hovered surface
+        /// (a lot surface, another run) into a new run entity (GenerateAreasSystem.cs:179-201), and the old run's bindings are lost. Our run
+        /// prefabs draw in Edit only, as on 1.6.4: the mode is set back each frame the run tool is active (the UI button shows Replace for
+        /// at most a frame). A vanilla surface replacing a run is the same as a bulldozed run (the run is deleted, our deletion paths run).</summary>
+        private void HoldEditMode()
+        {
+            if (m_AreaTool.mode != AreaToolSystem.Mode.Replace)
+                return;
+            m_AreaTool.mode = AreaToolSystem.Mode.Edit;
+            // The vanilla Tool Mode buttons read uiModeIndex only when ToolUISystem updates its activeTool binding (on a mode click, a
+            // tool change or a prefab change, ToolUISystem.cs:446-481, :515-529). Without this the button kept showing Replace while the
+            // tool was back in Edit (in game 2026-12-02). The area tool raises this same event on a prefab change (AreaToolSystem.cs:2820).
+            m_ToolSystem.EventPrefabChanged?.Invoke(m_AreaTool.prefab);
+            ReplaceBlocks++;
+            if (ReplaceBlocks <= 3)
+                Mod.Log.Info($"RunToolAssist [replace]: Replace mode refused for run prefab {m_AreaTool.prefab?.name}; back to Edit (#{ReplaceBlocks})");
         }
 
         /// <summary>The area tool is active with one of our run prefabs.</summary>

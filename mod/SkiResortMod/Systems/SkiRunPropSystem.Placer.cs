@@ -750,6 +750,7 @@ namespace SkiResortMod.Systems
             for (int i = 0; i < table.Length; i++)
             {
                 Entity prefab = Entity.Null;
+                // PrefabID name-only: version-0 (the run props; tools/check-prefab-id.js keeps them version-0)
                 if (m_PrefabSystem.TryGetPrefab(new PrefabID("StaticObjectPrefab", table[i].Name), out PrefabBase prefabBase))
                     m_PrefabSystem.TryGetEntity(prefabBase, out prefab);
                 if (prefab == Entity.Null)

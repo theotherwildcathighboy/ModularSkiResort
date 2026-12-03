@@ -70,6 +70,7 @@ namespace SkiResortMod.Systems
                              "FlattenTerrain stays (the fence grades the terrain it crosses)");
                 return;
             }
+            PatchFencePlacement(fence);
             if ((geo.m_Flags & Game.Net.GeometryFlags.FlattenTerrain) == 0 && geo.m_EdgeLengthRange.max == FenceMaxEdgeM)
             {
                 Mod.Log.Info($"CursorAim: fence '{SkiCatalog.Names.SafetyFence}' already has FlattenTerrain cleared and {FenceMaxEdgeM:0} m spans");
@@ -86,6 +87,33 @@ namespace SkiResortMod.Systems
         }
 
         private const float FenceMaxEdgeM = 16f;
+
+        /// <summary>Placement flags game 1.7 adds to every NetFencePrefab (NetInitializeSystem.cs:2334, decompile 1.7.0f1; 1.6.4f1 :2267 set
+        /// only OnGround | DisallowPlacementOverride). RequireGroundContact fails a fence piece that runs more than 0.5 m above the terrain
+        /// at any sample (ValidationHelpers.cs:1672, :1704-1712, SteepSlope): our fence spans a ridge or a gully in 16 m straight pieces.
+        /// DisallowOnWater fails it over any water 0.2 m deep, whatever its height (:1671, :1692-1698). Cleared on SkiSafetyFence at
+        /// every load: the 1.6.4 placement (AUDIT row 11). SnapNetSide and the new default-off snaps are tool aids, not blocks: kept.</summary>
+        private const Game.Net.PlacementFlags Fence17Blocks =
+            Game.Net.PlacementFlags.RequireGroundContact | Game.Net.PlacementFlags.DisallowOnWater;
+
+        private void PatchFencePlacement(Entity fence)
+        {
+            if (!EntityManager.TryGetComponent(fence, out PlaceableNetData place))
+            {
+                Mod.Log.Warn($"CursorAim: fence '{SkiCatalog.Names.SafetyFence}' has no PlaceableNetData — its placement flags stay as the game set them");
+                return;
+            }
+            Game.Net.PlacementFlags old = place.m_PlacementFlags;
+            if ((old & Fence17Blocks) == 0)
+            {
+                Mod.Log.Info($"CursorAim: fence '{SkiCatalog.Names.SafetyFence}' placement flags already without {Fence17Blocks} ({old})");
+                return;
+            }
+            place.m_PlacementFlags &= ~Fence17Blocks;
+            EntityManager.SetComponentData(fence, place);
+            Mod.Log.Info($"CursorAim: fence '{SkiCatalog.Names.SafetyFence}' placement flags {old} -> {place.m_PlacementFlags}: the fence " +
+                         "may span a ridge, a gully or a creek as on game 1.6.4");
+        }
 
         private void PatchAimPlanes()
         {

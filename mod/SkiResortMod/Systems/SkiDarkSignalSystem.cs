@@ -172,6 +172,7 @@ namespace SkiResortMod.Systems
             for (int i = 0; i < EffectNames.Length; i++)
             {
                 m_Effects[i] = Entity.Null;
+                // PrefabID name-only: version-0 (our light effects; tools/check-prefab-id.js keeps them version-0)
                 if (!m_PrefabSystem.TryGetPrefab(new PrefabID(nameof(EffectPrefab), EffectNames[i]), out PrefabBase prefab) ||
                     !(prefab is EffectPrefab effect) || !m_PrefabSystem.TryGetEntity(prefab, out Entity entity) ||
                     !EntityManager.HasComponent<EffectData>(entity))

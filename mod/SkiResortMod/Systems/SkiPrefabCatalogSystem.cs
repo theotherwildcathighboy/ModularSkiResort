@@ -656,6 +656,7 @@ namespace SkiResortMod.Systems
                 s.Clear();
                 if (string.IsNullOrEmpty(s.Name) || string.IsNullOrEmpty(s.TypeName))
                     continue;
+                // PrefabID name-only: scan (a miss goes to the one PrefabData scan below)
                 if (m_PrefabSystem.TryGetPrefab(new PrefabID(s.TypeName, s.Name), out PrefabBase byId) && byId != null &&
                     m_PrefabSystem.TryGetEntity(byId, out Entity e) && IsLive(e))
                 {

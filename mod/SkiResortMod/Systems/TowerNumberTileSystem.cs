@@ -198,8 +198,17 @@ namespace SkiResortMod.Systems
                     for (int g = TowerNumberTiles.Blank; g <= 9; g++)
                         m_KeyByTilePrefab[m_Tile[TowerNumberTiles.Key(c, g)]] = TowerNumberTiles.Key(c, g);
             }
-            if (m_PrefabSystem.TryGetPrefab(new PrefabID("StaticObjectPrefab", TowerNumberTiles.BeaconPrefab), out PrefabBase bp) &&
-                m_PrefabSystem.TryGetEntity(bp, out Entity be) && EntityManager.TryGetComponent(be, out ObjectData bod) && bod.m_Archetype.Valid)
+            // A name-only PrefabID finds the beacon on the pack only because it is a version-0 prefab (check-prefab-id.js); the scan
+            // covers a dev world and an Editor re-save, as for the tiles above.
+            Entity be = Entity.Null;
+            if (m_PrefabSystem.TryGetPrefab(new PrefabID("StaticObjectPrefab", TowerNumberTiles.BeaconPrefab), out PrefabBase bp))
+                m_PrefabSystem.TryGetEntity(bp, out be);
+            if (be == Entity.Null)
+            {
+                scan = scan ?? ScanObjectPrefabs();
+                scan.TryGetValue(TowerNumberTiles.BeaconPrefab, out be);
+            }
+            if (be != Entity.Null && EntityManager.TryGetComponent(be, out ObjectData bod) && bod.m_Archetype.Valid)
             {
                 m_Beacon = be;
                 m_KeyByTilePrefab[be] = TowerNumberTiles.BeaconKey;

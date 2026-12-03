@@ -3361,6 +3361,7 @@ namespace SkiResortMod.Systems
             var text = new StringBuilder(96);
             foreach (string name in SpeciesNames)
             {
+                // PrefabID name-only: vanilla (built-in tree species; isBuiltin is checked below)
                 if (!m_PrefabSystem.TryGetPrefab(new PrefabID("StaticObjectPrefab", name), out PrefabBase prefab) ||
                     prefab == null)
                 {

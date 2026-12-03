@@ -25,6 +25,8 @@ type Game.Areas.SearchSystem class aa1bef0bb1
 type Game.Areas.SubArea struct 137fa352ec m_Area:Entity
 type Game.Areas.SubAreaReferencesSystem class aff0b480c8
 type Game.Areas.Surface struct 9d3001aaba
+type Game.Areas.SurfaceLayer enum 11ce30fbb3 None=0 Below=1 Above=2 Count=3
+type Game.Areas.SurfaceLayerData struct 7ccdd8e72a m_Layer:SurfaceLayer
 type Game.Areas.Triangle struct a590abe66d m_Indices:int3 m_HeightRange:Bounds1 m_MinLod:int
 type Game.Areas.UpdateCollectSystem class ea00f96ff1
 type Game.Areas.ValidationHelpers class a95a5eb167
@@ -343,6 +345,7 @@ type Game.Prefabs.BuildingOptionData struct a312038522 m_OptionMask:uint
 type Game.Prefabs.BuildingPrefab class 0bf2c36db0
 type Game.Prefabs.BuildingTerraformData struct 8181fae786 m_FlatX0:float3 m_FlatZ0:float3 m_FlatX1:float3 m_FlatZ1:float3 m_Smooth:float4 m_HeightOffset:float m_DontRaise:bool m_DontLower:bool
 type Game.Prefabs.CarData struct 17e6a1fbf0 m_SizeClass:SizeClass m_EnergyType:EnergyTypes m_MaxSpeed:float m_Acceleration:float m_Braking:float m_PivotOffset:float m_Turning:float2
+type Game.Prefabs.CarPrefab class f44b2fae3c
 type Game.Prefabs.Climate.ClimatePrefab class 8abbe99ed9
 type Game.Prefabs.CompositionFlags struct 831e987f91 m_General:General m_Left:Side m_Right:Side
 type Game.Prefabs.CompositionState enum 19c5de181b BlockUTurn=1 ExclusiveGround=2 HasSurface=4 HasForwardRoadLanes=8 SeparatedCarriageways=16 HasPedestrianLanes=32 HasBackwardRoadLanes=64 HasForwardTrackLanes=128 HasBackwardTrackLanes=256 Asymmetric=512 Marker=1024 BlockZone=2048 Multilane=4096 LowerToTerrain=8192 RaiseToTerrain=16384 NoSubCollisions=32768 Airspace=65536 HalfLength=131072 Hidden=262144
@@ -371,8 +374,11 @@ type Game.Prefabs.LeisureProviderData struct 83890aba9f m_Efficiency:int m_Resou
 type Game.Prefabs.LocaleMeshFlags enum 5f9d61caf1 RequireLocaleDeDE=1 RequireLocaleEnUS=2 RequireLocaleEsES=4 RequireLocaleFrFR=8 RequireLocaleItIT=16 RequireLocaleJaJP=32 RequireLocaleKoKR=64 RequireLocalePlPL=128 RequireLocalePtBR=256 RequireLocaleRuRU=512 RequireLocaleZhHANS=1024 RequireLocaleZhHANT=2048
 type Game.Prefabs.Locked struct ae116a782e
 type Game.Prefabs.LotPrefab class 9ce011d1e8
+type Game.Prefabs.MeshData struct 99896d0f52 m_Bounds:Bounds3 m_State:MeshFlags m_DecalLayer:DecalLayers m_DefaultLayers:MeshLayer m_AvailableLayers:MeshLayer m_AvailableTypes:MeshType m_MinLod:byte m_ShadowLod:byte m_LodBias:float m_ShadowBias:float m_SmoothingDistance:float m_SubMeshCount:int m_IndexCount:int m_TilingCount:int
+type Game.Prefabs.MeshFlags enum 09cff0b933 Decal=1 StackX=2 StackY=4 StackZ=8 Impostor=16 Tiling=32 Invert=64 Base=128 MinBounds=256 Default=512 Animated=4096 Skeleton=8192 Character=16384 Prop=32768
 type Game.Prefabs.MeshLayer enum bf58e83853 Default=1 Moving=2 Tunnel=4 Pipeline=8 SubPipeline=16 Waterway=32 Outline=64 Marker=128 First=1 Last=128
 type Game.Prefabs.MeshSystem class 030ae09d22
+type Game.Prefabs.MeshType enum 80c2b8be3b Object=1 Net=2 Lane=4 Zone=8 First=1 Last=8
 type Game.Prefabs.Modes.GameModeSystem class 8f28f2eeb5
 type Game.Prefabs.NetCompositionData struct 382e5507ef m_SyncVertexOffsetsLeft:float4 m_SyncVertexOffsetsRight:float4 m_HeightRange:Bounds1 m_SurfaceHeight:Bounds1 m_EdgeHeights:float4 m_SideConnectionOffset:float2 m_Flags:CompositionFlags m_State:CompositionState m_Width:float m_MiddleOffset:float m_WidthOffset:float m_NodeOffset:float m_MinLod:int
 type Game.Prefabs.NetData struct b001b7922d m_NodeArchetype:EntityArchetype m_EdgeArchetype:EntityArchetype m_RequiredLayers:Layer m_ConnectLayers:Layer m_LocalConnectLayers:Layer m_GeneralFlagMask:CompositionFlags.General m_SideFlagMask:CompositionFlags.Side m_NodePriority:float
@@ -421,6 +427,7 @@ type Game.Prefabs.PublicTransportVehicleData struct 673a8a75b9 burst:r:SkiDaySys
 type Game.Prefabs.QuantityObjectData struct 627a938a34 m_Resources:Resource m_MapFeature:MapFeature m_StepMask:uint
 type Game.Prefabs.RenderPrefab class ffbf6d12ac
 type Game.Prefabs.RenderedArea class 8a037928a2
+type Game.Prefabs.RenderedAreaData struct f3f60eeccb m_HeightOffset:float m_ExpandAmount:float m_LodBias:float m_BatchIndex:int m_BelowBatchIndex:int m_AboveBatchIndex:int
 type Game.Prefabs.RenderingSettingsData struct c06d036e74 m_HoveredColor:Color m_OverrideColor:Color m_WarningColor:Color m_ErrorColor:Color m_OwnerColor:Color
 type Game.Prefabs.RenderingSettingsPrefab class fb6f521fd7
 type Game.Prefabs.ResourcePrefabs struct 1b6161dfc0 m_ResourcePrefabs:NativeArray<Entity>
@@ -444,6 +451,7 @@ type Game.Prefabs.SubMesh struct 8191983f2e m_SubMesh:Entity m_Position:float3 m
 type Game.Prefabs.SubMeshFlags enum 1f87bd2df5 RequireSafe=1 RequireLevelCrossing=2 RequireChild=4 RequireTeen=8 RequireAdult=16 RequireElderly=32 RequireDead=64 RequireStump=128 RequireEmpty=256 RequireFull=512 RequireEditor=1024 RequireClear=2048 RequireTrack=4096 IsStackStart=8192 IsStackMiddle=16384 IsStackEnd=32768 RequireLeftHandTraffic=65536 RequireRightHandTraffic=131072 DefaultMissingMesh=262144 RequirePartial1=524288 RequirePartial2=1048576 HasTransform=2097152 RequireForward=4194304 RequireBackward=8388608 OutlineOnly=16777216
 type Game.Prefabs.SubObject struct 0d46ec6307 m_Prefab:Entity m_Flags:SubObjectFlags m_Position:float3 m_Rotation:quaternion m_ParentIndex:int m_GroupIndex:int m_Probability:int m_Age:float m_ColorVariationNumber:byte
 type Game.Prefabs.SubObjectFlags enum 1d76811889 AnchorTop=1 AnchorCenter=2 RequireElevated=16 RequireOutsideConnection=32 RequireDeadEnd=64 RequireOrphan=128 OnGround=256 WaterwayCrossing=512 NotWaterwayCrossing=1024 EdgePlacement=4096 MiddlePlacement=8192 AllowCombine=16384 CoursePlacement=32768 FlipInverted=65536 StartPlacement=131072 EndPlacement=262144 MakeOwner=1048576 OnMedian=2097152 FixedPlacement=4194304 PreserveShape=8388608 EvenSpacing=16777216 SpacingOverride=33554432 OnAttachedParent=67108864 PreserveAge=134217728
+type Game.Prefabs.SurfaceData struct ecdda11976
 type Game.Prefabs.SurfacePrefab class cd5a3227a6
 type Game.Prefabs.TaxiwayData struct d29fe60af9 m_SpeedLimit:float m_Flags:TaxiwayFlags
 type Game.Prefabs.TaxiwayFlags enum b940614bbc Runway=1 Airspace=2
@@ -485,11 +493,13 @@ type Game.Rendering.Bone struct 8577b30561 burst:w:BullwheelBoneSystem,TrainBone
 type Game.Rendering.BoneHistory struct 5fdafef2a5 m_Matrix:float4x4
 type Game.Rendering.CameraUpdateSystem class edf1128610
 type Game.Rendering.CullingInfo struct c3c14133b2 burst:w:SkiGroomerSystem m_Bounds:Bounds3 m_Radius:float m_CullingIndex:int m_Mask:BoundsMask m_MinLod:byte m_PassedCulling:byte
+type Game.Rendering.DecalLayers enum 8ec5f41944 Terrain=1 Roads=2 Buildings=4 Vehicles=8 Creatures=16 Other=32
 type Game.Rendering.EffectRangeRenderSystem class 0b2f5d0a9f
 type Game.Rendering.IGameCameraController interface cca4690afe
 type Game.Rendering.InitializeBonesSystem class 24f3052631
 type Game.Rendering.InterpolatedTransform struct dbe3db572d m_Position:float3 m_Rotation:quaternion m_Flags:TransformFlags
 type Game.Rendering.LightingSystem class d2432a3a5f
+type Game.Rendering.ManagedBatchSystem class 327471ad5a
 type Game.Rendering.NotificationIconRenderSystem class 83a26fc008
 type Game.Rendering.ObjectColorSystem class 028cddc878
 type Game.Rendering.ObjectInterpolateSystem class 7db1379fbe
@@ -769,6 +779,7 @@ anchor ResortPlanMarksSystem before Game.Rendering.OverlayRenderSystem Rendering
 anchor ResortTourismBonusSystem after Game.Simulation.CityModifierUpdateSystem GameSimulation interval{return 256;}
 anchor SkiAreaRingOverlaySystem before Game.Rendering.OverlayRenderSystem Rendering
 anchor SkiCatTrackDeleteSystem before Game.Objects.SubElementDeleteSystem PostTool
+anchor SkiCoachLiverySystem after Game.Serialization.RequiredComponentSystem Deserialize
 anchor SkiCoachSystem before Game.Simulation.TransportCarAISystem GameSimulation interval{return 16;} offset{return 1;}
 anchor SkiDaySystem after Game.Simulation.LeisureSystem GameSimulation interval{return 262144 / kUpdatePerDay;}
 anchor SkiDeleteAllSystem before Game.Objects.SubElementDeleteSystem PostTool
@@ -785,6 +796,8 @@ anchor SkiResortAttractivenessSystem after Game.Simulation.AttractionSystem Game
 anchor SkiRunContourSystem before Game.Rendering.UndergroundViewSystem PreCulling
 anchor SkiRunDecalSystem after Game.Rendering.AreaBatchSystem PreCulling
 anchor SkiRunDrawFeedbackSystem before Game.Rendering.OverlayRenderSystem Rendering
+anchor SkiRunLayerMigrationSystem after Game.Serialization.RequiredComponentSystem Deserialize
+anchor SkiRunLayerSystem before Game.Rendering.AreaBatchSystem PreCulling
 anchor SkiRunOutlineSystem before Game.Rendering.OverlayRenderSystem Rendering
 anchor SkiRunPropSystem before Game.Objects.SecondaryObjectSystem Modification4B
 anchor SkiRunSurfaceSystem after Game.Simulation.WetnessSystem GameSimulation interval{return 256;}

@@ -100,6 +100,7 @@ namespace SkiResortMod.Systems
             foreach (LiftTowerTwin t in LiftTowerPlanConstants.AllTwins())
             {
                 all++;
+                // PrefabID name-only: version-0 (the twin heads; tools/check-prefab-id.js keeps them version-0)
                 if (m_PrefabSystem.TryGetPrefab(new PrefabID(nameof(StaticObjectPrefab), t.Name), out PrefabBase p) && p != null)
                     found.Add(t.Name);
                 else
