@@ -856,6 +856,14 @@ if ($LASTEXITCODE -ne 0) {
     $rows.Add("OK    LATEDELETE $(($ldOut | Select-Object -Last 1))")
 }
 
+# ---- 12c2. PREFABID: a name-only PrefabID misses Editor-saved pack prefabs (r6-visuals, in game 2026-12-02; PIPELINE.md section 6) -----
+$piOut = @(Invoke-Node (Join-Path $PSScriptRoot "check-prefab-id.js"))
+if ($LASTEXITCODE -ne 0) {
+    foreach ($l in $piOut) { $rows.Add("FAIL  PREFABID $l"); $failures++ }
+} else {
+    $rows.Add("OK    PREFABID $(($piOut | Select-Object -Last 1))")
+}
+
 # ---- 12c. TOOLTIPUNITS: a ProgressTooltip only with a unit the game formats (raw "<percentage>" in the planner scan, T155) ------
 $tuOut = @(Invoke-Node (Join-Path $PSScriptRoot "check-tooltip-units.js"))
 if ($LASTEXITCODE -ne 0) {

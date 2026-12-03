@@ -44,6 +44,7 @@ namespace SkiResortMod.Systems
         {
             try
             {
+                // PrefabID name-only: version-0 (SkiCoachBus; tools/check-prefab-id.js keeps it version-0)
                 if (!m_PrefabSystem.TryGetPrefab(new PrefabID(nameof(CarPrefab), SkiCoachSystem.BusPrefabName), out PrefabBase p) ||
                     !m_PrefabSystem.TryGetEntity(p, out Entity coach) || !EntityManager.HasBuffer<SubMesh>(coach))
                 {

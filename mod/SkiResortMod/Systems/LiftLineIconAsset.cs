@@ -31,6 +31,7 @@ namespace SkiResortMod.Systems
         /// <summary>The registered prefab's entity, or Entity.Null. Returns the existing one when an earlier load registered it.</summary>
         internal static Entity Find(PrefabSystem prefabs)
         {
+            // PrefabID name-only: code-made (AddPrefab below: no asset, so no hash)
             if (prefabs.TryGetPrefab(new PrefabID(nameof(NotificationIconPrefab), PrefabName), out PrefabBase p) && p != null &&
                 prefabs.TryGetEntity(p, out Entity e))
                 return e;
