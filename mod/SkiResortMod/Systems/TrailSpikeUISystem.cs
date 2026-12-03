@@ -13,7 +13,8 @@
 //     probe report                                everything about the probe, its members, the fillers and the entity count, to the log
 //     ribbon build [profile | uniform <m> | thin] the S3 ribbon on the probe's spine with a depth profile; ribbon on | off | clear
 //     ribbon mode opaque | cutout | transparent; ribbon detail on | off; ribbon groove <pitch m> <strength>; ribbon shader <name>;
-//     ribbon lift <base m> <per m of depth>; ribbon feather <share>; ribbon status
+//     ribbon lift <base m> <per m of depth>; ribbon feather <share>; ribbon smooth <0..1>; ribbon status;
+//     ribbon copies <n> [stack | spread [<m>]]  (frame cost stand-in for a resort of ribbons)
 //     stroke on [<size m>] | off | status | clear
 // The probe trail is a prefab-less entity: SkiProbeTrail, SkiProbeTrailPoint[], SkiProbeCoverageRow[] (probe stand-ins of rows 17, 18,
 // 20) plus the reused shipped SkiRunBinding, SkiRunName, SkiRulesStamp (PLAN T2a, LAYOUT-REVIEW 3.3).
@@ -508,6 +509,9 @@ namespace SkiResortMod.Systems
                 case "feather":
                     o.FeatherShare = F(t[2]);
                     return BuildRibbon();
+                case "copies":
+                    return m_Spike.Ribbon.SetCopies(int.Parse(t[2], CultureInfo.InvariantCulture), t.Length > 3 && t[3] == "stack",
+                        t.Length > 4 ? F(t[4]) : 150f);
                 case "smooth":
                     o.Smoothness = F(t[2]);
                     return BuildRibbon();

@@ -58,13 +58,47 @@ namespace SkiResortMod.Systems
         public bool Visible
         {
             get => m_Go != null && m_Go.activeSelf;
-            set { if (m_Go != null) m_Go.SetActive(value); }
+            set
+            {
+                if (m_Go != null)
+                    m_Go.SetActive(value);
+                foreach (GameObject c in m_Copies)
+                    if (c != null)
+                        c.SetActive(value);
+            }
+        }
+
+        private readonly System.Collections.Generic.List<GameObject> m_Copies = new System.Collections.Generic.List<GameObject>();
+        public int Copies => m_Copies.Count;
+
+        /// <summary>Cost stand-in for a resort of trails: n - 1 extra renderers sharing the mesh and material, either stacked on the
+        /// ribbon (worst-case transparent overdraw) or spread sideways every spreadM (a resort-like spread; copies follow the original's
+        /// heights, so some float or sink: for cost only, never for photos).</summary>
+        public string SetCopies(int n, bool stack, float spreadM)
+        {
+            foreach (GameObject c in m_Copies)
+                if (c != null)
+                    UnityEngine.Object.Destroy(c);
+            m_Copies.Clear();
+            if (m_Go == null)
+                return "no ribbon";
+            for (int i = 1; i < n; i++)
+            {
+                GameObject c = UnityEngine.Object.Instantiate(m_Go);
+                c.name = "SkiTrailRibbonSpike copy " + i;
+                UnityEngine.Object.DontDestroyOnLoad(c);
+                c.transform.position = stack ? new Vector3(0f, 0.01f * i, 0f) : new Vector3(spreadM * (i % 10), 0f, spreadM * (i / 10));
+                c.SetActive(m_Go.activeSelf);
+                m_Copies.Add(c);
+            }
+            return $"{n} ribbon renderer(s) ({(stack ? "stacked" : $"spread every {spreadM:F0} m")}), {n * Triangles} triangles in all";
         }
 
         /// <summary>Builds (or rebuilds) the ribbon. xz, left / right half-widths (m) and depth (m) are per spine point, in skiing order.</summary>
         public string Build(float2[] xz, float[] left, float[] right, float[] depthM, ref TerrainHeightData hd, Options o)
         {
             var sw = Stopwatch.StartNew();
+            SetCopies(0, false, 0f);   // copies share the material this build replaces
             if (xz == null || xz.Length < 2)
                 return "ribbon: fewer than 2 spine points";
             if (!hd.isCreated)
@@ -347,6 +381,7 @@ namespace SkiResortMod.Systems
 
         public void Dispose()
         {
+            SetCopies(0, false, 0f);
             if (m_Go != null)
                 UnityEngine.Object.Destroy(m_Go);
             if (m_Mesh != null)
