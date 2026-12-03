@@ -382,6 +382,9 @@ namespace SkiTestBridge
 
         private JObject SetClimate(JObject args)
         {
+            // The climate prefab is a saved value of the city: switch it on a throwaway run only.
+            if (args["prefab"] != null)
+                m_Climate.currentClimate = FindPrefabEntity((string)args["prefab"]);
             Override(m_Climate.currentDate, args["date"]);
             Override(m_Climate.temperature, args["temperature"]);
             Override(m_Climate.precipitation, args["precipitation"]);
@@ -404,6 +407,7 @@ namespace SkiTestBridge
         {
             return new JObject
             {
+                ["prefab"] = m_Climate.currentClimate == Unity.Entities.Entity.Null ? null : m_Prefabs.GetPrefabName(m_Climate.currentClimate),
                 ["date"] = Property(m_Climate.currentDate),
                 ["temperature"] = Property(m_Climate.temperature),
                 ["precipitation"] = Property(m_Climate.precipitation),
