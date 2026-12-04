@@ -619,6 +619,10 @@ namespace SkiResortMod
             // PrepareCleanUpSystem.cs:48-52). ModificationSystem runs in MainLoop (SystemOrder.cs:60), so this runs paused or not.
             updateSystem.UpdateAt<LodgeSupplySystem>(SystemUpdatePhase.Modification1);
 
+            // Park district check (B5): counts the city's vanilla LeisureDistrict entities every 256 frames and answers which counted guest already
+            // paid a district entry (DistrictCoverRule). Read-only, keyed on presence never DLC ownership. Phase not load-bearing.
+            updateSystem.UpdateAt<LeisureDistrictCheckSystem>(SystemUpdatePhase.GameSimulation);
+
             // Park rules (game 1.7): park maintenance kept full (factor 1, no Low maintenance icon, no van), no visitor icons, no visitor
             // capacity on our resort buildings, as on 1.6.4. Anchor AND interval (1024, the ParkAISystem interval) are load-bearing: it
             // inherits that offset and runs right after ParkAISystem in the same frame, so no reader sees the low factor

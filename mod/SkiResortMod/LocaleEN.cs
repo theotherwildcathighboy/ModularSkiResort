@@ -1971,6 +1971,9 @@ namespace SkiResortMod
                 // 1.0.5 parking gate (DECISIONS 704): the Guests view's ski-day line when parking limits the room, and its tooltip.
                 { "SkiResort.Hub.SKI_DAYS[RoomParking]", "Parking limits it to {N}" },
                 { "SkiResort.Hub.SKI_DAYS_TIP[Parking]", "Car guests need free parking within 600 m of a road lodge. Other guests still come. To raise it, add parking near a road lodge." },
+                // B5 park district note (contract 63): the Finances view, under the ticket row, while any resort building stands in a vanilla park district.
+                { "SkiResort.Hub.MONEY_NOTE[District]", "A park district covers part of your resort. Guests who paid its entry fee skip the lift ticket." },
+                { "SkiResort.Hub.MONEY_TIP[District]", "Guests on the game's park district visit pay its entry fee, not the lift ticket. Ski-day guests pay the ticket." },
 
                 // --- Lift tooltips --------------------------------------------------------------------------
                 // Read by SkiLiftTooltipSystem through LocalizedString.Id(key), built once. These are not SkiResort.Hub.* keys, so the UI

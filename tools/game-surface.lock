@@ -13,10 +13,12 @@ type Game.Areas.AreaType enum 0bed7807c1 burst:r:SkiRunOutlineSystem None=-1 Lot
 type Game.Areas.AreaTypeMask enum a5df155c67 None=0 Lots=1 Districts=2 MapTiles=4 Spaces=8 Surfaces=16 OverlayDistricts=32
 type Game.Areas.AreaUtils class c66b172ed0
 type Game.Areas.Clear struct 9768c602ec
+type Game.Areas.CurrentOverlayDistrict struct bb565b984b m_District:Entity
 type Game.Areas.Geometry struct a191a019a5 burst:r:SkiDaySystem m_Bounds:Bounds3 m_CenterPosition:float3 m_SurfaceArea:float
 type Game.Areas.GeometryFlags enum f1b9e4315c burst:r:SkiRunOutlineSystem PhysicalGeometry=1 CanOverrideObjects=2 ProtectedArea=4 ClearArea=8 ClipTerrain=16 ShiftTerrain=32 OnWaterSurface=64 PseudoRandom=128 RequireWater=256 HiddenIngame=512 SubAreaBatch=1024
 type Game.Areas.GeometrySystem class 62c5293e71
 type Game.Areas.HangaroundLocation struct ba08b02559
+type Game.Areas.LeisureDistrict struct 438841f10d m_TargetEvents:int m_EnterEvents:int m_LeaveEvents:int m_LeaveBeforeEnterEvents:int m_LeaveReason_Default:int m_LeaveReason_VisitComplete:int m_LeaveReason_Death:int m_LeaveReason_HealthProblems:int m_LeaveReason_LeaveCity:int m_LeaveReason_GoSleep:int m_LeaveReason_GoWork:int m_LeaveReason_GoSchool:int m_LeaveReason_GoShopping:int m_LeaveReason_VisitRevert:int m_LeaveReason_InvalidDestination:int m_LeaveReason_LeisureTimeUp:int m_LeaveReason_ProviderFailed:int m_LeaveReason_NothingLeftToVisit:int m_LeaveReason_AmenitiesNotFound:int m_LeaveReason_RoundTripTooLong:int m_LeaveReason_BuildingsFull:int m_LeaveBeforeEnterReason_Default:int m_LeaveBeforeEnterReason_Death:int m_LeaveBeforeEnterReason_HealthProblems:int m_LeaveBeforeEnterReason_LeaveCity:int m_LeaveBeforeEnterReason_GoSleep:int m_LeaveBeforeEnterReason_GoWork:int m_LeaveBeforeEnterReason_GoSchool:int m_LeaveBeforeEnterReason_GoShopping:int m_LeaveBeforeEnterReason_VisitRevert:int m_LeaveBeforeEnterReason_InvalidDestination:int m_LeaveBeforeEnterReason_LeisureTimeUp:int m_LeaveBeforeEnterReason_ProviderFailed:int m_LeaveBeforeEnterReason_NothingLeftToVisit:int m_LeaveBeforeEnterReason_RoundTripTooLong:int m_TotalEntryFees:int m_FirstVisitorFrame:uint m_FairPrice:float m_ProviderCount:int m_BaseLeisurePoints:int m_AppealPoints:float m_ZooBuildingCount:int m_AmusementBuildingCount:int m_NatureBuildingCount:int m_CityParkBuildingCount:int m_PointsPerVisit:float m_VisitLength:float m_OtherLeisurePoints:int
 type Game.Areas.MapFeature enum 06a10c2e34 None=-1 Area=0 BuildableLand=1 FertileLand=2 Forest=3 Oil=4 Ore=5 SurfaceWater=6 GroundWater=7 Fish=8 Count=9
 type Game.Areas.MapTileSystem class ed58bc65e6
 type Game.Areas.Node struct fec35a2838 burst:r:SkiDaySystem,SkiRunOutlineSystem m_Position:float3 m_Elevation:float
@@ -84,6 +86,7 @@ type Game.Buildings.WaterConsumerFlags enum 8fc6712ac1 None=0 WaterConnected=1 S
 type Game.Buildings.ZoneCheckSystem class 28898a0a16
 type Game.CameraController class ac57d2c5f6
 type Game.CinematicCameraController class eab75b1b0a
+type Game.Citizens.AreaVisitor struct 0deb9dd8f6 m_VisitorEntity:Entity
 type Game.Citizens.Arrived struct dd560045fb
 type Game.Citizens.AttendingMeeting struct 63af5af8c7 burst:r:SkiDaySystem m_Meeting:Entity
 type Game.Citizens.BicycleOwner struct 2d4ede035c burst:r:SkiDaySystem m_Bicycle:Entity

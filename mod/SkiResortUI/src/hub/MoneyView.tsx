@@ -642,6 +642,7 @@ function SignMoney({ row, l, city, build, feats, problems, samples, t }: {
       <Fold view="money" id="income" header label={t(HUB_LOC.sectionIncome)}
         value={<Cell samples={samples}>{incomeValue(l ? l.incomeMonth ?? -1 : -1)}</Cell>}>
       <TicketsRow l={l} price={areaTicketOf(l, city)} samples={samples} t={t} />
+      {city.parkDistrictBuildings > 0 && <SubLine tip={t(HUB_LOC.moneyTipDistrict)}>{t(HUB_LOC.moneyNoteDistrict)}</SubLine>}
       <PriceLine sign={row.sign} own={!!l && l.ticketOwn} price={hubPrice(city) < 0 ? -1 : areaTicketOf(l, city)}
         tolerance={l ? l.priceTolerance : -1} passPrice={l && l.passEarly > 0 ? l.passEarly : city.passPrice} passShare={city.passShare} t={t} />
       <PassLine sign={row.sign} city={city} l={l} t={t} />

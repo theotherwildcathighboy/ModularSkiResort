@@ -563,6 +563,8 @@ export const HUB_LOC = {
   moneyNotePanel: ["SkiResort.Hub.MONEY_NOTE[Panel]", "This month so far. Income, lift costs and run costs: as booked. Buildings and wages: today's rate × the share of the month gone."],
   moneyNoteRwh: ["SkiResort.Hub.MONEY_NOTE[Rwh]", "Detected: Realistic Workplaces. The real bill can differ."],
   moneyTipRwh: ["SkiResort.Hub.MONEY_TIP[Rwh]", "Realistic Workplaces And Households changes staff costs. The real bill can differ."],
+  moneyNoteDistrict: ["SkiResort.Hub.MONEY_NOTE[District]", "A park district covers part of your resort. Guests who paid its entry fee skip the lift ticket."],
+  moneyTipDistrict: ["SkiResort.Hub.MONEY_TIP[District]", "Guests on the game's park district visit pay its entry fee, not the lift ticket. Ski-day guests pay the ticket."],
   moneyNoteEst: ["SkiResort.Hub.MONEY_NOTE[Est]", "≈ Some income or costs are not counted yet. They show as 0 in the net."],
   // the lodge-spend income row (drawn only while lodgeSpendMonth > 0, hubRules.lodgeSpendShown)
   moneyRowLodgeSpend: ["SkiResort.Hub.MONEY_ROW[LodgeSpend]", "Lodge spend"],

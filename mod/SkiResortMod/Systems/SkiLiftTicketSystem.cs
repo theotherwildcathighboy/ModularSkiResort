@@ -47,7 +47,9 @@ namespace SkiResortMod.Systems
         // the guests who spent and the ₵ moved for it.
         // Outing (1.0.3 T258) = a game-sent tourist party (a vanilla attraction outing from the meeting scan, not a leisure arrival): it passes
         // the party price check at the gate (SkiDayRules.PartyStays).
-        private struct TicketRequest { public int Slot; public Entity Household; public int People; public byte Tourist; public byte Outing; public int SpendPerPerson; }
+        // Covered (B5) = the guest is on the game's park district visit, whose entry fee the game booked: no ticket, pass sale, lesson or lodge spend
+        // from us (DistrictCoverRule). Only ever set while a LeisureDistrict exists.
+        private struct TicketRequest { public int Slot; public Entity Household; public int People; public byte Tourist; public byte Outing; public int SpendPerPerson; public byte Covered; }
         // RunStateKnown = score present and not held. SchoolActive = the area's score is known and its ski school is installed and not
         // Inactive (Result.SchoolActive).
         // 1.0.3 destination pass (SkiPassRules): DestShare = the share of tourist parties on a pass at this area (its price tolerance prices the
@@ -67,7 +69,7 @@ namespace SkiResortMod.Systems
         // came in on a pass.
         // DestPaid / DestIncome (1.0.3) = the tourists on a destination pass who paid the fee, and the fee money (pass income, not tickets).
         // PriceTurned (T258) = the people of a game-sent party that walked away at the price: no ticket, lesson or lodge spend.
-        private struct TicketResult { public int Paid, Unpaid, Free, Income, Spends, SpendIncome, Booked, PassSold, PassIncome, PassHolders, PassSeason, Lessons, LessonIncome, DestPaid, DestIncome, DestUnpaid, PriceTurned; public byte NoCity; }
+        private struct TicketResult { public int Paid, Unpaid, Free, Income, Spends, SpendIncome, Booked, PassSold, PassIncome, PassHolders, PassSeason, Lessons, LessonIncome, DestPaid, DestIncome, DestUnpaid, PriceTurned, Covered; public byte NoCity; }
         // One SkiSeasonPass to add or overwrite on the main thread (Flags 0 = a pass bought, else Declined.
         // CannotPay 1 = Declined because the household could not afford the pass it rolled).
         // T284: Sign = the area whose sale decided it, Pool = SkiPassPlanRules.AreaFlagPool (the area was on the default plan): written as
@@ -104,6 +106,7 @@ namespace SkiResortMod.Systems
         private SkiResortAttractivenessSystem m_Attractiveness;
         private SkiPrefabCatalogSystem m_PrefabCatalog; // the lodge rows (LodgeDefs)
         private SkiLiftChargeSystem m_LiftCharge;
+        private LeisureDistrictCheckSystem m_District;   // B5: a LeisureDistrict in the city, and who paid its entry
         private BufferLookup<Efficiency> m_EfficiencyLookup;
         private BufferLookup<GameResources> m_ResourcesLookup;
         private ComponentLookup<PlayerMoney> m_PlayerMoneyLookup;
@@ -153,7 +156,7 @@ namespace SkiResortMod.Systems
         private bool m_DestFirstLogged;
         // T258, this load (DUMP, `Tickets [turned away] first`): people and parties of game-sent outings that walked away at the price.
         private long m_PriceTurnedTotal, m_PriceTurnedParties;
-        private bool m_PriceTurnedLogged;
+        private bool m_PriceTurnedLogged, m_CoveredLogged;
         private readonly LogWindow m_DestLog = new LogWindow(Tuning.LogWindowS);   // `Passes [destination]`
         private int m_LargestBatch, m_MaxLagTicks, m_LastLagTicks;
         private int m_CostTicks, m_CostLargestBatch;
@@ -179,6 +182,7 @@ namespace SkiResortMod.Systems
             // GameSystemBase.cs:27-29).
             m_PrefabCatalog = World.GetOrCreateSystemManaged<SkiPrefabCatalogSystem>();
             m_LiftCharge = World.GetOrCreateSystemManaged<SkiLiftChargeSystem>();
+            m_District = World.GetOrCreateSystemManaged<LeisureDistrictCheckSystem>();
             m_EfficiencyLookup = GetBufferLookup<Efficiency>(isReadOnly: true);
             m_ResourcesLookup = GetBufferLookup<GameResources>(isReadOnly: false);
             m_PlayerMoneyLookup = GetComponentLookup<PlayerMoney>(isReadOnly: true);
@@ -315,7 +319,7 @@ namespace SkiResortMod.Systems
             m_DestGuests = m_DestIncomeTotal = m_DestUnpaid = 0;
             m_DestFirstLogged = false;
             m_PriceTurnedTotal = m_PriceTurnedParties = 0;
-            m_PriceTurnedLogged = false;
+            m_PriceTurnedLogged = m_CoveredLogged = false;
             m_DestLog.Reset();   // flushed in OnGamePreload. Nothing carries over
             m_LargestBatch = m_MaxLagTicks = m_LastLagTicks = 0;
             m_CostTicks = m_CostLargestBatch = 0;
@@ -566,6 +570,7 @@ namespace SkiResortMod.Systems
             m_Slots.Clear();
             m_Requests.Clear();
             IReadOnlyDictionary<Entity, LodgeDef> lodgeDefs = spendSetting > 0 ? m_PrefabCatalog.LodgeDefs : null;
+            bool districtInCity = m_District.DistrictInCity;
             for (int i = 0; i < m_Arrivals.Count; i++)
             {
                 GuestArrival a = m_Arrivals[i];
@@ -611,6 +616,9 @@ namespace SkiResortMod.Systems
                     Tourist = (byte)(a.Tourist ? 1 : 0),
                     Outing = (byte)(a.Tourist && !a.OnLeisure ? 1 : 0),
                     SpendPerPerson = spendPerPerson,
+                    // B5: with no LeisureDistrict in the city this is one bool read and false.
+                    Covered = (byte)(districtInCity && DistrictCoverRule.Covered(true, a.OnLeisure, a.Citizen != Entity.Null,
+                                                                                 m_District.CitizenOnDistrictVisit(a.Citizen)) ? 1 : 0),
                 });
             }
         }
@@ -711,6 +719,16 @@ namespace SkiResortMod.Systems
                 lessonIncome += r.LessonIncome;
                 passSold += r.PassSold;
                 passIncome += r.PassIncome;
+                if (r.Covered > 0)
+                {
+                    m_District.AddCovered(r.Covered);
+                    if (!quiet && !m_CoveredLogged)
+                    {
+                        m_CoveredLogged = true;
+                        Mod.Log.Info($"Tickets [park district] first: ski area {Fmt(sign)}: a party of {q.People} already paid the park district's " +
+                                     "entry fee (the game booked it as a Leisure fee): no lift ticket, pass, lesson or lodge spend from us, so nobody pays twice");
+                    }
+                }
                 m_PassHolderGuests += r.PassHolders;
                 if (q.Tourist == 0)
                     m_Counter.AddLocalsPaid(sign, r.Paid);
@@ -1256,6 +1274,14 @@ namespace SkiResortMod.Systems
                     double passFactor = qs.PassDemand;   // pass demand (1.0.2), with value left (T284)
                     var r = new TicketResult { NoCity = (byte)(cityOk ? 0 : 1) };
                     int people = math.max(0, q.People);
+                    if (q.Covered != 0)
+                    {
+                        // B5: the game's park district booked its entry fee for this guest. Nothing from us: not in the ledger (no ticket,
+                        // pass, lesson or spend), only counted in Covered.
+                        r.Covered = people;
+                        Results[i] = r;
+                        continue;
+                    }
                     if (SlotGate[q.Slot] != (byte)SkiMoneyRules.TicketGate.Open || !cityOk)
                     {
                         r.Free = people;

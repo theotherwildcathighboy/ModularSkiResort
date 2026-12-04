@@ -8,7 +8,7 @@
     "components": {
         "$id": 1,
         "$type": "1|System.Collections.Generic.List`1[[Game.Prefabs.ComponentBase, Game]], mscorlib",
-        "$rlength": 12,
+        "$rlength": 13,
         "$rcontent": [
             {
                 "$id": 2,
@@ -1652,6 +1652,12 @@
                     }
                     ]
                 }
+            },
+            {
+                "$id": 83,
+                "$type": "29|Game.Prefabs.OptionalElectricity, Game",
+                "name": "OptionalElectricity",
+                "active": true
             }
         ]
     },

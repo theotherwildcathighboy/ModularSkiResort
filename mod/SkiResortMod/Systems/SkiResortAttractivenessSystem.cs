@@ -1777,12 +1777,12 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The published answer of a road-optional lodge. First sight (a load, a new lodge): the shape it stands in, so a load changes
-        /// nothing until the walk gives its answer. A save's off-grid lodge has no ElectricityConsumer.</summary>
+        /// nothing until the walk gives its answer. A save's off-grid lodge has no WaterConsumer (B5: it may keep its ElectricityConsumer).</summary>
         private bool SuppliedNow(Entity lodge)
         {
             if (m_SupplyStates.TryGetValue(lodge, out LodgeSupplyState s))
                 return s.Supplied;
-            LodgeSupplyRule.Seed(ref s, !EntityManager.HasComponent<ElectricityConsumer>(lodge));
+            LodgeSupplyRule.Seed(ref s, !EntityManager.HasComponent<WaterConsumer>(lodge));
             m_SupplyStates[lodge] = s;
             return s.Supplied;
         }
@@ -1851,7 +1851,7 @@ namespace SkiResortMod.Systems
                 if (!EntityManager.Exists(lodge))
                     continue;
                 bool hasRoad = EntityManager.TryGetComponent(lodge, out Building data) && data.m_RoadEdge != Entity.Null;
-                bool saved = !EntityManager.HasComponent<ElectricityConsumer>(lodge);
+                bool saved = !EntityManager.HasComponent<WaterConsumer>(lodge);   // B5: the power consumer may stay off-grid, water never does
                 m_SupplyStates.TryGetValue(lodge, out LodgeSupplyState s);
                 if (hasRoad)
                     LodgeSupplyRule.AtRoad(ref s);
