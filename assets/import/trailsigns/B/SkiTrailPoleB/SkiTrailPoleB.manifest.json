@@ -1,0 +1,246 @@
+{
+  "name": "SkiTrailPoleB",
+  "written_utc": "2026-12-04T22:20:18Z",
+  "blender": "5.3.0",
+  "files": {
+    "SkiTrailPoleB.fbx": {
+      "bytes": 14604,
+      "sha1": "48cc545969fa73a7e12843d2087306a35e67004d"
+    },
+    "SkiTrailPoleB_BaseColor.png": {
+      "bytes": 11410,
+      "sha1": "f6511b83398683bfb1c6a91ceb8e9d92894359c6"
+    },
+    "SkiTrailPoleB_ControlMask.png": {
+      "bytes": 6114,
+      "sha1": "1383f149bdc7679c63a3dc8b343ce68eea5393ed"
+    },
+    "SkiTrailPoleB_MaskMap.png": {
+      "bytes": 12032,
+      "sha1": "986e42ab5db5899242f3a08f30fe8377dc710465"
+    },
+    "SkiTrailPoleB_Normal.png": {
+      "bytes": 5805,
+      "sha1": "c8069272138f21a14c943c76a0d5158bbe235ec0"
+    },
+    "settings.json": {
+      "bytes": 2,
+      "sha1": "bf21a9e8fbc5a3846fb05b4fa0859e0917b2202f"
+    }
+  },
+  "generator": "assets/blender/trail_signs.py",
+  "args": [
+    "--out",
+    "../import/trailsigns/B",
+    "--export"
+  ],
+  "kind": "prop (code-placed by TrailSignSystem, never saved)",
+  "object_prefab": "SkiTrailPole",
+  "mesh_prefab": "SkiTrailPoleB Mesh",
+  "tris": {
+    "LOD0": 24
+  },
+  "lod0_cap": 32,
+  "lods": "LOD0 only",
+  "texture_px": 512,
+  "maps": [
+    "BaseColor",
+    "Normal",
+    "MaskMap",
+    "ControlMask"
+  ],
+  "pack_scale": 1.018,
+  "bounds_m": {
+    "min": [
+      -0.0259,
+      0.0,
+      -0.0259
+    ],
+    "max": [
+      0.0259,
+      1.95,
+      0.0259
+    ]
+  },
+  "contracts": {
+    "tris": 24,
+    "cap": 32,
+    "verts": 17,
+    "faces": 16,
+    "bounds_blender_m": [
+      [
+        -0.0259,
+        -0.0259,
+        0.0
+      ],
+      [
+        0.0259,
+        0.0259,
+        1.95
+      ]
+    ],
+    "px_per_m": {
+      "body": 264.8,
+      "tip": 305.5
+    }
+  },
+  "facing": "readable side = prefab +Z (Blender -Y); TrailSignSystem turns +Z uphill",
+  "color_properties_surgery": {
+    "slot": "G = slot 2 = m_Colors[1]",
+    "rows_srgb": [
+      {
+        "row": 0,
+        "name": "NaPole",
+        "m_Colors": [
+          [
+            0.25,
+            0.26,
+            0.275,
+            1
+          ],
+          [
+            1.0,
+            0.42,
+            0.15,
+            1
+          ],
+          [
+            1,
+            1,
+            1,
+            1
+          ]
+        ]
+      },
+      {
+        "row": 1,
+        "name": "Green",
+        "m_Colors": [
+          [
+            0.25,
+            0.26,
+            0.275,
+            1
+          ],
+          [
+            0.298,
+            0.6863,
+            0.3137,
+            1
+          ],
+          [
+            1,
+            1,
+            1,
+            1
+          ]
+        ]
+      },
+      {
+        "row": 2,
+        "name": "Blue",
+        "m_Colors": [
+          [
+            0.25,
+            0.26,
+            0.275,
+            1
+          ],
+          [
+            0.2039,
+            0.4706,
+            0.8627,
+            1
+          ],
+          [
+            1,
+            1,
+            1,
+            1
+          ]
+        ]
+      },
+      {
+        "row": 3,
+        "name": "Red",
+        "m_Colors": [
+          [
+            0.25,
+            0.26,
+            0.275,
+            1
+          ],
+          [
+            0.8392,
+            0.1882,
+            0.1569,
+            1
+          ],
+          [
+            1,
+            1,
+            1,
+            1
+          ]
+        ]
+      },
+      {
+        "row": 4,
+        "name": "Black",
+        "m_Colors": [
+          [
+            0.25,
+            0.26,
+            0.275,
+            1
+          ],
+          [
+            0.0549,
+            0.0549,
+            0.0706,
+            1
+          ],
+          [
+            1,
+            1,
+            1,
+            1
+          ]
+        ]
+      },
+      {
+        "row": 5,
+        "name": "Route",
+        "m_Colors": [
+          [
+            0.25,
+            0.26,
+            0.275,
+            1
+          ],
+          [
+            0.9412,
+            0.5098,
+            0.0784,
+            1
+          ],
+          [
+            1,
+            1,
+            1,
+            1
+          ]
+        ]
+      }
+    ],
+    "m_ChannelsBinding": "0, 1, 2 (m_CanBeModifiedByExternal false), as SkiAFrameDayLodge Mesh"
+  },
+  "validation": {
+    "errors": 0,
+    "warnings": 0,
+    "tris": {
+      "0": 24
+    },
+    "warn_list": []
+  }
+}

@@ -1,0 +1,48 @@
+{
+    "$id": 0,
+    "$type": "0|Game.Prefabs.RenderPrefab, Game",
+    "name": "SkiTramBaseStationD_LOD1 Mesh",
+    "active": true,
+    "version": 1,
+    "m_prefabFormat": 0,
+    "components": {
+        "$id": 1,
+        "$type": "1|System.Collections.Generic.List`1[[Game.Prefabs.ComponentBase, Game]], mscorlib",
+        "$rlength": 0,
+        "$rcontent": [
+        ]
+    },
+    "m_GeometryAsset": $fstrref:"CID:56aba86bd580cd1475bf48745cd62a13",
+    "m_SurfaceAssets": {
+        "$id": 2,
+        "$type": "2|Colossal.IO.AssetDatabase.AssetReference`1[[Colossal.IO.AssetDatabase.SurfaceAsset, Colossal.IO.AssetDatabase, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null]][], Colossal.IO.AssetDatabase",
+        "$rlength": 3,
+        "$rcontent": [
+            $fstrref:"CID:04ae561449269c9e15e4f674f19447f6",
+            $fstrref:"CID:44c81a76c1a9a538e47a69b4dfb355b2",
+            $fstrref:"CID:09e4b7ee0d35b464e690bd3475f34380"
+        ]
+    },
+    "m_Bounds": {
+        "$type": "3|Colossal.Mathematics.Bounds3, Colossal.Mathematics",
+        "min": {
+            "$type": "4|Unity.Mathematics.float3, Unity.Mathematics",
+            "x": -23.95,
+            "y": -9.536743E-07,
+            "z": -11.9499989
+        },
+        "max": {
+            "$type": 4,
+            "x": 20.3999977,
+            "y": 24.4000015,
+            "z": 12
+        }
+    },
+    "m_SurfaceArea": 8529.127,
+    "m_IndexCount": 19197,
+    "m_IndexCountLODOverride": 0,
+    "m_VertexCount": 9154,
+    "m_MeshCount": 3,
+    "m_IsImpostor": false,
+    "m_ManualVTRequired": false
+}

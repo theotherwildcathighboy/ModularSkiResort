@@ -1,0 +1,118 @@
+{
+  "name": "SkiTrailSignSquareB",
+  "written_utc": "2026-12-04T22:20:18Z",
+  "blender": "5.3.0",
+  "files": {
+    "SkiTrailSignSquareB.fbx": {
+      "bytes": 19404,
+      "sha1": "10e595dc0a94471a08a70a750eb946d9cb2c6b15"
+    },
+    "SkiTrailSignSquareB_BaseColor.png": {
+      "bytes": 44219,
+      "sha1": "6a9d8d48d31fa74ccc44deaf7367e9bbdb686da5"
+    },
+    "SkiTrailSignSquareB_ControlMask.png": {
+      "bytes": 4836,
+      "sha1": "4a12ebc1072ce2cffe126d5d5150ac60563c4561"
+    },
+    "SkiTrailSignSquareB_MaskMap.png": {
+      "bytes": 42991,
+      "sha1": "92b81bcbed7cfad34d95fe842a277a1f0e19912e"
+    },
+    "SkiTrailSignSquareB_Normal.png": {
+      "bytes": 7752,
+      "sha1": "b0d7aeece44708c6f877031dcf219a339a1feacf"
+    },
+    "settings.json": {
+      "bytes": 2,
+      "sha1": "bf21a9e8fbc5a3846fb05b4fa0859e0917b2202f"
+    }
+  },
+  "generator": "assets/blender/trail_signs.py",
+  "args": [
+    "--out",
+    "../import/trailsigns/B",
+    "--export"
+  ],
+  "kind": "prop (code-placed by TrailSignSystem, never saved)",
+  "object_prefab": "SkiTrailSignSquare",
+  "mesh_prefab": "SkiTrailSignSquareB Mesh",
+  "tris": {
+    "LOD0": 102
+  },
+  "lod0_cap": 120,
+  "lods": "LOD0 only",
+  "texture_px": 512,
+  "maps": [
+    "BaseColor",
+    "Normal",
+    "MaskMap",
+    "ControlMask"
+  ],
+  "pack_scale": 0.939,
+  "bounds_m": {
+    "min": [
+      -0.3,
+      0.0,
+      -0.037
+    ],
+    "max": [
+      0.3,
+      2.45,
+      0.0617
+    ]
+  },
+  "contracts": {
+    "tris": 102,
+    "cap": 120,
+    "verts": 68,
+    "faces": 62,
+    "bounds_blender_m": [
+      [
+        -0.3,
+        -0.0617,
+        0.0
+      ],
+      [
+        0.3,
+        0.037,
+        2.45
+      ]
+    ],
+    "px_per_m": {
+      "face": 657.0,
+      "edge-x": 422.3,
+      "edge+x": 422.3,
+      "edge-z": 422.3,
+      "edge+z": 422.3,
+      "post": 206.5,
+      "post_cap": 281.6,
+      "rail0-x": 328.5,
+      "rail0+x": 328.5,
+      "rail0+y": 328.5,
+      "rail0-z": 328.5,
+      "rail0+z": 328.5,
+      "clamp0": 328.5,
+      "clamp0_top": 328.5,
+      "clamp0_bot": 328.5,
+      "rail1-x": 328.5,
+      "rail1+x": 328.5,
+      "rail1+y": 328.5,
+      "rail1-z": 328.5,
+      "rail1+z": 328.5,
+      "clamp1": 328.5,
+      "clamp1_top": 328.5,
+      "clamp1_bot": 328.5
+    }
+  },
+  "facing": "readable side = prefab +Z (Blender -Y); TrailSignSystem turns +Z uphill",
+  "color_properties_surgery": null,
+  "validation": {
+    "errors": 0,
+    "warnings": 0,
+    "tris": {
+      "0": 102
+    },
+    "warn_list": []
+  }
+}

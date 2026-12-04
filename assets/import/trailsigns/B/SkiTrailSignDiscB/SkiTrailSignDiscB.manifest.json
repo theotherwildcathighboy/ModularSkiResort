@@ -1,0 +1,234 @@
+{
+  "name": "SkiTrailSignDiscB",
+  "written_utc": "2026-12-04T22:20:18Z",
+  "blender": "5.3.0",
+  "files": {
+    "SkiTrailSignDiscB.fbx": {
+      "bytes": 24412,
+      "sha1": "26413d84dd0ab281a7427143a8b8cd2b4596bd4e"
+    },
+    "SkiTrailSignDiscB_BaseColor.png": {
+      "bytes": 32106,
+      "sha1": "eb5d011f87d6834b060c8b449a1477f8f28dd32a"
+    },
+    "SkiTrailSignDiscB_ControlMask.png": {
+      "bytes": 13331,
+      "sha1": "9a6dfc2f3c55be8f0195624c38e94fbb027ea7d0"
+    },
+    "SkiTrailSignDiscB_MaskMap.png": {
+      "bytes": 28935,
+      "sha1": "ed06b2b6b79a2ec353093f75563a31ea156ab419"
+    },
+    "SkiTrailSignDiscB_Normal.png": {
+      "bytes": 5805,
+      "sha1": "c8069272138f21a14c943c76a0d5158bbe235ec0"
+    },
+    "settings.json": {
+      "bytes": 2,
+      "sha1": "bf21a9e8fbc5a3846fb05b4fa0859e0917b2202f"
+    }
+  },
+  "generator": "assets/blender/trail_signs.py",
+  "args": [
+    "--out",
+    "../import/trailsigns/B",
+    "--export"
+  ],
+  "kind": "prop (code-placed by TrailSignSystem, never saved)",
+  "object_prefab": "SkiTrailSignDisc",
+  "mesh_prefab": "SkiTrailSignDiscB Mesh",
+  "tris": {
+    "LOD0": 168
+  },
+  "lod0_cap": 170,
+  "lods": "LOD0 only",
+  "texture_px": 512,
+  "maps": [
+    "BaseColor",
+    "Normal",
+    "MaskMap",
+    "ControlMask"
+  ],
+  "pack_scale": 0.901,
+  "bounds_m": {
+    "min": [
+      -0.2,
+      0.0,
+      -0.031
+    ],
+    "max": [
+      0.2,
+      2.2,
+      0.0531
+    ]
+  },
+  "contracts": {
+    "tris": 168,
+    "cap": 170,
+    "verts": 96,
+    "faces": 109,
+    "bounds_blender_m": [
+      [
+        -0.2,
+        -0.0531,
+        0.0
+      ],
+      [
+        0.2,
+        0.031,
+        2.2
+      ]
+    ],
+    "px_per_m": {
+      "front": 585.6,
+      "back": 585.6,
+      "rim0": 405.4,
+      "rim1": 405.4,
+      "pole": 234.3,
+      "pole_cap": 270.3,
+      "bracket-x": 315.3,
+      "bracket+x": 315.3,
+      "bracket+y": 315.3,
+      "bracket-z": 315.3,
+      "bracket+z": 315.3,
+      "collar": 315.3,
+      "collar_top": 315.3,
+      "collar_bot": 315.3
+    }
+  },
+  "facing": "readable side = prefab +Z (Blender -Y); TrailSignSystem turns +Z uphill",
+  "color_properties_surgery": {
+    "slot": "G = slot 2 = m_Colors[1]",
+    "rows_srgb": [
+      {
+        "row": 0,
+        "name": "Green",
+        "m_Colors": [
+          [
+            0.25,
+            0.26,
+            0.275,
+            1
+          ],
+          [
+            0.298,
+            0.6863,
+            0.3137,
+            1
+          ],
+          [
+            1,
+            1,
+            1,
+            1
+          ]
+        ]
+      },
+      {
+        "row": 1,
+        "name": "Blue",
+        "m_Colors": [
+          [
+            0.25,
+            0.26,
+            0.275,
+            1
+          ],
+          [
+            0.2039,
+            0.4706,
+            0.8627,
+            1
+          ],
+          [
+            1,
+            1,
+            1,
+            1
+          ]
+        ]
+      },
+      {
+        "row": 2,
+        "name": "Red",
+        "m_Colors": [
+          [
+            0.25,
+            0.26,
+            0.275,
+            1
+          ],
+          [
+            0.8392,
+            0.1882,
+            0.1569,
+            1
+          ],
+          [
+            1,
+            1,
+            1,
+            1
+          ]
+        ]
+      },
+      {
+        "row": 3,
+        "name": "Black",
+        "m_Colors": [
+          [
+            0.25,
+            0.26,
+            0.275,
+            1
+          ],
+          [
+            0.0549,
+            0.0549,
+            0.0706,
+            1
+          ],
+          [
+            1,
+            1,
+            1,
+            1
+          ]
+        ]
+      },
+      {
+        "row": 4,
+        "name": "Route",
+        "m_Colors": [
+          [
+            0.25,
+            0.26,
+            0.275,
+            1
+          ],
+          [
+            0.9412,
+            0.5098,
+            0.0784,
+            1
+          ],
+          [
+            1,
+            1,
+            1,
+            1
+          ]
+        ]
+      }
+    ],
+    "m_ChannelsBinding": "0, 1, 2 (m_CanBeModifiedByExternal false), as SkiAFrameDayLodge Mesh"
+  },
+  "validation": {
+    "errors": 0,
+    "warnings": 0,
+    "tris": {
+      "0": 168
+    },
+    "warn_list": []
+  }
+}

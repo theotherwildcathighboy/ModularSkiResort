@@ -155,7 +155,7 @@ namespace SkiResortMod.Systems
         // ---- the prefabs (vanilla first; our small set only where no vanilla prop reads as a piste sign: T7 report, call 3)
         public const string SignpostPrefab = "ParkSignpost01";     // vanilla: a post with direction arms
         public const string BoardPrefab = "ParkInfosign01";        // vanilla: an information board
-        public const string MarkerCircle = "SkiTrailSignCircle";   // ours (not imported yet): NA green circle plate on a post
+        public const string MarkerCircle = "SkiTrailSignCircle";   // ours (meshes letter B, imported 2026-12-04): NA green circle plate on a post
         public const string MarkerSquare = "SkiTrailSignSquare";   // NA blue square
         public const string MarkerDiamond = "SkiTrailSignDiamond"; // NA black diamond
         public const string MarkerDouble = "SkiTrailSignDouble";   // NA double black diamond
