@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 73;
+export const HUB_CONTRACT = 74;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -410,7 +410,8 @@ export interface TrailMapSpot {
 /** Contract 70 (1.1 T6): the trail map of the shown area (SkiResortHubUISystem.TrailMap.cs). C# owns `open` (trailMapOpen) and builds
  *  the rest only while open: `ready` false = nothing built yet. The box is the square the map shows (m); `shade` = `grid` x `grid`
  *  characters, rows from the north edge: since contract 73 one base-36 code per cell, tone x 3 + elevation band (C# TrailMapRules.Shade,
- *  trailMapRules.ts shadeFill). `spots` (contract 73) = the spot heights. `more` = runs and lifts past the caps. */
+ *  trailMapRules.ts shadeFill). `spots` (contract 73) = the spot heights. `more` = runs and lifts past the caps. `relief` (contract 74,
+ *  T328) = the URL of the smooth terrain image of this box (C# TrailMapReliefSystem, live://), "" while there is none: the cells draw. */
 export interface TrailMapState {
   open: boolean;
   ready: boolean;
@@ -419,6 +420,7 @@ export interface TrailMapState {
   sizeM: number;
   grid: number;
   shade: string;
+  relief: string;
   trails: TrailMapTrail[];
   lifts: TrailMapLift[];
   spots: TrailMapSpot[];
@@ -1581,6 +1583,7 @@ export const TRIGGER = {
   editTrail: "editTrail",  // contract 70: a trail row's Edit (trail): the trail tool in its mode
   trailMapOpen: "trailMapOpen",  // contract 70: the trail map open / closed (open)
   setTrailSigns: "setTrailSigns",  // contract 71 (1.1 T7): a trail row's Signs on / off (trail, on)
+  trailMapReliefFailed: "trailMapReliefFailed",  // contract 74 (T328): the map's relief image failed (error, or no load in time)
 } as const;
 
 /**
@@ -1664,7 +1667,7 @@ export const FALLBACK = {
   snowCard: { shown: false, report: UNKNOWN_SNOW_REPORT } as SnowCardState,
   liftRiders: { ready: false, sign: { index: 0, version: 0 }, lifts: [], open: { index: 0, version: 0 }, riders: [], more: 0 } as LiftRidersState,
   convert: { phase: 0, open: false, runs: 0, done: 0, total: 0, corridors: 0, networks: 0, bowls: 0, lost: 0, trails: 0, refund: 0, bandsKept: 0, featuresDropped: 0, backupFailed: false, backupName: "", undone: false, trailsLost: 0, refused: false, rows: [], more: 0 } as ConvertState,
-  trailMap: { open: false, ready: false, minX: 0, minZ: 0, sizeM: 0, grid: 48, shade: "", trails: [], lifts: [], spots: [], more: 0 } as TrailMapState,
+  trailMap: { open: false, ready: false, minX: 0, minZ: 0, sizeM: 0, grid: 48, shade: "", relief: "", trails: [], lifts: [], spots: [], more: 0 } as TrailMapState,
 } as const;
 
 // ---- value bindings -----------------------------------------------------------------------------
@@ -1881,4 +1884,6 @@ export const hubTriggers = {
   editTrail: (trail: Entity): void => fire(TRIGGER.editTrail, wire(trail)),
   /** Open (true) or close (false) the trail map. C# owns the value (trailMap$.open). */
   trailMapOpen: (open: boolean): void => fire(TRIGGER.trailMapOpen, open),
+  /** Contract 74 (T328): the relief image did not show. C# logs one line and sends "" for the rest of the load: the map draws its cells. */
+  trailMapReliefFailed: (): void => fire(TRIGGER.trailMapReliefFailed),
 } as const;

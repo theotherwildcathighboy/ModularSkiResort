@@ -1795,12 +1795,27 @@ function run(srcDir) {
       [{ r: 0, h: 2, c0: 1, c1: 3, d: 28 }, { r: 2, h: 1, c0: 1, c1: 4, d: 28 }]);
     // fills: flat valley (step 9, band 0) = shadow x 0.14 + valley x 0.86; the top step clamps to the snow tint; step 0 is near the shadow
     eq("T-map.3f fills: shadow hue to the band's snow tint", [TM.shadeFill(27), TM.shadeFill(35), TM.shadeFill(33), TM.shadeFill(0), TM.shadeFill(29)],
-      ["rgba(186, 195, 208, 1)", "rgba(252, 253, 255, 1)", "rgba(206, 214, 225, 1)", "rgba(68, 84, 109, 1)", "rgba(225, 229, 234, 1)"]);
+      ["rgba(215, 221, 230, 1)", "rgba(252, 253, 255, 1)", "rgba(240, 244, 250, 1)", "rgba(69, 85, 110, 1)", "rgba(225, 229, 234, 1)"]);
     eq("T-map.3g a darker step is darker in every band", [0, 1, 2].every((band) => {
       const sum = (code) => TM.shadeFill(code).match(/\d+/g).slice(0, 3).reduce((x, y) => x + Number(y), 0);
       for (let step = 1; step < TM.SHADE_TONES; step++) if (!(sum(step * 3 + band) >= sum((step - 1) * 3 + band))) return false;
       return sum(TM.SHADE_FLAT_TONE * 3 + band) > sum((TM.SHADE_FLAT_TONE - 2) * 3 + band);
     }), true);
+    // T-map.3i..3l (contract 74, T328): the relief texture (C# TrailMapRules.ReliefColor) paints with the cells' own colors, read from the
+    // C# source; the middle tint is derived (valley-to-summit at 0.5 ^ 0.8), so the valley is the one tuned value; the flat valley is
+    // paper-like now (WAVE4 open call 6: rgb(186, 195, 208) read darker than the paper strip); the image shows unless its URL failed.
+    const csRgb = (p) => [csConst(p + "R"), csConst(p + "G"), csConst(p + "B")];
+    eq("T-map.3i the relief texture's colors equal the cells' (C# ShadowR.. / ValleyR.. / MiddleR.. / SummitR..)",
+      [csRgb("Shadow"), csRgb("Valley"), csRgb("Middle"), csRgb("Summit")], [[...TM.SHADE_SHADOW], ...TM.SHADE_SNOW.map((c) => [...c])]);
+    eq("T-map.3j the middle tint is the valley-to-summit mix at 0.5 ^ 0.8",
+      TM.SHADE_SNOW[1], [0, 1, 2].map((k) => Math.round(TM.SHADE_SNOW[0][k] + (TM.SHADE_SNOW[2][k] - TM.SHADE_SNOW[0][k]) * Math.pow(0.5, 0.8))));
+    const paperLuma = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+    const flatValley = TM.shadeFill(TM.SHADE_FLAT_TONE * TM.SHADE_BANDS).match(/\d+/g).slice(0, 3).map(Number);
+    eq("T-map.3k flat valley ground is paper-like (luma >= 210, wave 4: 194) and still a shade darker than the paper strip",
+      [paperLuma(flatValley) >= 210, paperLuma(flatValley) < paperLuma([232, 237, 242])], [true, true]);
+    eq("T-map.3l the relief shows when C# sends a URL the UI has not seen fail; the cells otherwise",
+      [TM.reliefShown("live://skiresort/SkiResortRelief", ""), TM.reliefShown("live://skiresort/SkiResortRelief", "live://skiresort/SkiResortRelief"),
+        TM.reliefShown("", ""), TM.reliefShown(undefined, ""), TM.RELIEF_LOAD_MS >= 1000], [true, false, false, false, true]);
     eq("T-map.3h spot text spots: right, left, above, below the point", TM.spotSpots(500, 500, 100, 30, 10), [[560, 500], [440, 500], [500, 475], [500, 525]]);
     // T-map.4: sub-polylines by permille of length, dashes, label anchors.
     const L = [0, 0, 100, 0, 100, 100];

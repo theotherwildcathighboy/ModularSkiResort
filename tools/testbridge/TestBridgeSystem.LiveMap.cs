@@ -14,8 +14,8 @@
 //           `?v=` suffix shows up here), the texture state.
 //   off     unsubscribes, RemoveUserImageData(texture), destroys it.
 // Engine surface: Colossal.UI (UIManager, UserImagesManager) and cohtml.Net (ResourceResponse.UserImageData). The bridge already
-// references both; tools/game-surface-check.js reads only mod/SkiResortMod and Game.dll, so these calls have no lock line (documented in
-// docs PIPELINE section 7). If R3 ships, the mod takes these calls and their lock note with it.
+// references both; tools/game-surface-check.js reads only mod/SkiResortMod and Game.dll, so these calls have no lock line. R3 shipped in
+// T328: the mod's copy is mod/SkiResortMod/Systems/TrailMapLiveImage.cs (image name SkiResortRelief, an extern lock row, PIPELINE section 7).
 
 using System;
 using Colossal.UI;
@@ -120,7 +120,7 @@ namespace SkiTestBridge
                 ["lastError"] = m_LiveMapLastError,
                 ["dynamicImages"] = images.dynamicUserImageCount,
                 ["staticImages"] = images.staticUserImageCount,
-                ["url"] = "live://" + kLiveMapName,
+                ["url"] = "live://" + kLiveMapName.ToLowerInvariant() + "/" + kLiveMapName,   // path form: the name comes from the path
             };
         }
 

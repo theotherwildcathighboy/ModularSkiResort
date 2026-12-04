@@ -24,7 +24,9 @@
 //            tools/vanilla-guid-map.py on the installed game), every UnityGUID also still exists. A missing one loads as null with no log line
 //            (Colossal.IO.AssetDatabase PrefabAsset.cs:278-288). In a net's m_Lane, m_Piece or m_Section, that null is a hard crash (SPEC 8.3).
 //   DRIFT    the code's surface equals the lock. A new vanilla dependency is one more lock line in the same round as the code (the rule of
-//            tools/engine-contract-check.ps1). The tested game version is the same everywhere it is written.
+//            tools/engine-contract-check.ps1). The tested game version is the same everywhere it is written. EXTERN (T328): each mod file
+//            that calls Colossal.UI outside Colossal.UI.Binding, or cohtml, has an `extern` row with its code hash. No Colossal.UI decompile
+//            is kept, so a new or changed call is a lock diff in the same round, and the compile against the patched DLL checks it.
 //   REVIEW   the decompiled files of the surface whose content changed since the lock: the patch's reading list, not a failure.
 // NOT COVERED. Unity.Entities / Unity.Collections layouts (ComponentLookup, NativeArray... that every job holds). No decompile of those
 // assemblies is kept, so the compile and the toolchain must find an Entities bump in a patch. The compile covers Colossal.* too.
@@ -674,7 +676,8 @@ function renderLock(version, m, treeLabel) {
   const lines = [
     "# tools/game-surface.lock - the mod's dependency surface on Game.dll, as of the last reviewed game version. Written by",
     "# `node tools/game-surface-check.js --write --decompile=<tree>`; never by hand. Rows: type <full name> <kind> <file hash> [burst:r|w:<our systems>] [fields...];",
-    "# anchor <our system> <before|after> <vanilla system> <phase> [cadence]; guid <ref> <prefab fields>; burstsystem <our class with a Burst job>. Header: tools/game-surface-check.js. Patch-day steps: docs/PIPELINE.md section 7.",
+    "# anchor <our system> <before|after> <vanilla system> <phase> [cadence]; guid <ref> <prefab fields>; burstsystem <our class with a Burst job>;",
+    "# extern <mod file that calls Colossal.UI outside Colossal.UI.Binding, or cohtml> <code hash>. Header: tools/game-surface-check.js. Patch-day steps: docs/PIPELINE.md section 7.",
     `version ${version}`,
     `tree ${treeLabel}`,
   ];
@@ -695,11 +698,12 @@ function renderLock(version, m, treeLabel) {
   const refs = measureGuids();
   for (const key of [...refs.keys()].sort()) lines.push("guid " + key + " " + [...refs.get(key)].sort().join(","));
   for (const s of [...m.burstSystems].sort()) lines.push("burstsystem " + s);
+  for (const [file, hash] of [...measureExterns()].sort((a, b) => a[0].localeCompare(b[0]))) lines.push("extern " + file + " " + hash);
   return lines.join("\n") + "\n";
 }
 
 function parseLock(text) {
-  const lock = { version: null, tree: null, types: new Map(), anchors: [], guids: new Map(), burstSystems: [] };
+  const lock = { version: null, tree: null, types: new Map(), anchors: [], guids: new Map(), burstSystems: [], externs: new Map() };
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.trimEnd();
     if (!line || line.startsWith("#")) continue;
@@ -725,6 +729,9 @@ function parseLock(text) {
       lock.guids.set(p[1], new Set((p[2] || "").split(",")));
     } else if (line.startsWith("burstsystem ")) {
       lock.burstSystems.push(line.slice(12).trim());
+    } else if (line.startsWith("extern ")) {
+      const p = line.split(" ");
+      lock.externs.set(p[1], p[2] || "");
     }
   }
   return lock;
@@ -843,6 +850,40 @@ function checkVersionSites(version) {
 }
 
 /** Names the code uses vs the lock, without a tree: every Game.X.Y qualified name and every Burst-job token must be on a lock row. */
+// ---- extern: Colossal.UI and cohtml.Net calls (T328, PIPELINE section 7 "Colossal.UI and cohtml.Net in the mod") -------------------------
+// No Colossal.UI decompile is kept, so the tree compare cannot see these calls. The rule: they stay in as few files as possible, each such
+// file has an `extern` row with its code hash (comments and using lines do not count), and a new or changed file is DRIFT until --write.
+// Colossal.UI.Binding (the hub bindings) is not extern: every UI system uses it and the compile checks it.
+const EXTERN_PATTERN = /\bColossal\.UI(?!\.Binding\b)(?!\w)|\bcohtml\b/;
+
+/** True when C# code (comments stripped) names Colossal.UI outside .Binding, or cohtml. */
+function isExternCode(code) {
+  return EXTERN_PATTERN.test(code);
+}
+
+/** Map of mod-relative posix path -> code hash, for each mod file where isExternCode is true. */
+function measureExterns() {
+  const out = new Map();
+  for (const f of walkCs(MOD_DIR, [])) {
+    const code = stripCs(fs.readFileSync(f, "utf8"));
+    if (isExternCode(code)) out.set(path.relative(MOD_DIR, f).split(path.sep).join("/"), fileHash(code));
+  }
+  return out;
+}
+
+/** Pure compare of the lock's extern rows with the measured files. */
+function compareExterns(lockExterns, measured) {
+  const fails = [];
+  for (const [file, hash] of measured) {
+    if (!lockExterns.has(file)) fails.push(`DRIFT    ${file} calls Colossal.UI or cohtml and has no extern row in the lock. Keep these calls in TrailMapLiveImage.cs, or --write in the same round (PIPELINE section 7)`);
+    else if (lockExterns.get(file) !== hash) fails.push(`DRIFT    ${file}: its Colossal.UI / cohtml code changed since the lock (hash ${lockExterns.get(file)} -> ${hash}). Review the calls, then --write`);
+  }
+  for (const file of lockExterns.keys()) {
+    if (!measured.has(file)) fails.push(`DRIFT    extern ${file}: on the lock, but the file is gone or no longer calls Colossal.UI / cohtml (--write)`);
+  }
+  return fails;
+}
+
 function checkCodeAgainstLock(lock) {
   const fails = [];
   const index = new Map();
@@ -877,6 +918,7 @@ function checkCodeAgainstLock(lock) {
     }
   }
   for (const q of missing) fails.push(`DRIFT    ${q}: a Game.* type the lock does not list. Add it in the same round (--write)`);
+  fails.push(...compareExterns(lock.externs || new Map(), measureExterns()));
   return fails;
 }
 
@@ -1008,7 +1050,16 @@ public struct Curve : IComponentData, ISerializable
   check("fixture 1.6.2: the Household rename fails without the offset alarm", retro.fails.length === 2 && retro.fails.some((f) => f.includes("Household") && f.includes("offsets unchanged")));
   check("fixture 1.6.2: both files on the reading list", retro.review.length === 2);
 
-  if (fails === 0) console.log("game-surface-check --self-test: PASS (parser, prefab scan, burst scan, the nine patch mutations, vanilla references, the 1.6.2 retro fixture)");
+  // extern rows (T328): the scan, the parse and the three DRIFT cases.
+  check("extern: Colossal.UI and cohtml count", isExternCode("using Colossal.UI;") && isExternCode("cohtml.Net.ResourceResponse.UserImageData d;") && isExternCode("var m = Colossal.UI.UIManager.defaultUISystem;"));
+  check("extern: Colossal.UI.Binding and look-alikes do not", !isExternCode("using Colossal.UI.Binding;") && !isExternCode("new Colossal.UI.Binding.ValueBinding<int>()") && !isExternCode("using Colossal.UIExtras;") && !isExternCode(stripCs("// Colossal.UI in a comment")));
+  const xl = parseLock("version 1.7.0f1\nextern Systems/A.cs 0123456789\nextern Systems/Gone.cs aaaaaaaaaa\n");
+  check("extern: parsed", xl.externs.size === 2 && xl.externs.get("Systems/A.cs") === "0123456789");
+  const xf = compareExterns(xl.externs, new Map([["Systems/A.cs", "9999999999"], ["Systems/New.cs", "1111111111"]]));
+  check("extern: changed, new and gone files each fail once", xf.length === 3 && xf.some((x) => x.includes("A.cs: its")) && xf.some((x) => x.includes("New.cs calls")) && xf.some((x) => x.includes("Gone.cs: on the lock")));
+  check("extern: equal rows pass", compareExterns(xl.externs, new Map(xl.externs)).length === 0);
+
+  if (fails === 0) console.log("game-surface-check --self-test: PASS (parser, prefab scan, burst scan, the nine patch mutations, vanilla references, the 1.6.2 retro fixture, extern rows)");
   return fails;
 }
 

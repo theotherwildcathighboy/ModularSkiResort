@@ -48,10 +48,22 @@ export const SHADE_BANDS = 3;
 export const SHADE_FLAT_TONE = 9;
 export const TONE_FLAT = 0.86;
 
-/** The shadow hue every tone blends from, and each band's snow tint it blends to (valley cool gray, middle, summit snow). The middle is
- *  the valley-to-summit mix at 0.5 ^ 0.8 (the research mock's height curve). */
+/** The shadow hue every tone blends from, and each band's snow tint it blends to (valley, middle, summit snow). The middle is the
+ *  valley-to-summit mix at 0.5 ^ 0.8 (the research mock's height curve), so the valley is the one tuned value: T328 lightened it from
+ *  [206, 214, 225] (flat valley ground read darker than the paper strip, WAVE4 open call 6). C# TrailMapRules ShadowR.. / ValleyR.. /
+ *  MiddleR.. / SummitR.. hold the same numbers for the relief texture: test-hub-rules T-map.3 reads them. */
 export const SHADE_SHADOW: readonly [number, number, number] = [62, 78, 104];
-export const SHADE_SNOW: readonly (readonly [number, number, number])[] = [[206, 214, 225], [232, 236, 242], [252, 253, 255]];
+export const SHADE_SNOW: readonly (readonly [number, number, number])[] = [[240, 244, 250], [247, 249, 253], [252, 253, 255]];
+
+/** Contract 74 (T328): how long the relief image may take to show before the map falls back to its cells (ms). A live:// texture loads in a
+ *  frame or two (wave-5 slot); the margin covers a slow first frame after a load. */
+export const RELIEF_LOAD_MS = 5000;
+
+/** Whether the map shows the relief image: C# sent a URL (`relief`, contract 74) and the UI has not seen that URL fail. Otherwise the
+ *  cells draw (shadeRuns), never a blank map. */
+export function reliefShown(relief: string | undefined, failedUrl: string): boolean {
+  return !!relief && relief !== failedUrl;
+}
 
 /** The color of a run on the map: its band in the grading the player sees (North American: green, blue, black; European: the class of
  *  the band and its crux). Pending and cannot-be-rated runs draw flat gray. */

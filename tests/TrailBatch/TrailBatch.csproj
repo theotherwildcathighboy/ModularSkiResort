@@ -38,6 +38,8 @@
     <Compile Include="TrailLook.cs" />
     <!-- T6 (TrailMap.cs): the hub's trail map and the run rows' snow marks -->
     <Compile Include="TrailMap.cs" />
+    <!-- T328 (Relief.cs): the map relief texture, per pixel, and the harness picture -->
+    <Compile Include="Relief.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailMapRules.cs" Link="TrailMapRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailRibbonRules.cs" Link="TrailRibbonRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailPropRules.cs" Link="TrailPropRules.cs" />

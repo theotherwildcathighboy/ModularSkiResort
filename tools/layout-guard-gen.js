@@ -32,7 +32,12 @@ function readLock(text) {
     if (!burst) continue;
     const owners = burst.split(":")[2].split(",").filter(Boolean).sort();
     if (owners.length === 0) throw new Error(`lock row without an owner: ${t[1]}`);
-    rows.push({ name: t[1], owners });
+    // A generic struct (a field type names the parameter T, e.g. WaterSurfaceData<T>): sized as <name><byte>. Its size does not depend
+    // on T while T only appears inside a container (NativeArray<T>); a bare T field would make the size T-dependent, so that fails here.
+    const fields = t.slice(t.indexOf(burst) + 1);
+    const generic = fields.some((x) => /<T>/.test(x));
+    if (fields.some((x) => /:T$/.test(x))) throw new Error(`lock row with a bare T field, size depends on T: ${t[1]}`);
+    rows.push({ name: t[1], owners, sizeOf: generic ? `${t[1]}<byte>` : t[1] });
   }
   if (!version) throw new Error("lock has no version line");
   if (rows.length === 0) throw new Error("lock lists no Burst-held struct");
@@ -85,7 +90,7 @@ function render({ version, rows }) {
   L.push("        /// running game. o.Length must be at least Count.</summary>");
   L.push("        public static void Sizes(NativeArray<int> o)");
   L.push("        {");
-  rows.forEach((r, i) => L.push(`            o[${i}] = UnsafeUtility.SizeOf<${r.name}>();`));
+  rows.forEach((r, i) => L.push(`            o[${i}] = UnsafeUtility.SizeOf<${r.sizeOf}>();`));
   L.push("        }");
   L.push("    }");
   L.push("}");
