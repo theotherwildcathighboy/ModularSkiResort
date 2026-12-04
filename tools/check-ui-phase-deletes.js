@@ -1,4 +1,5 @@
-// Gate: no system registered in a phase after ModificationSystem tags an entity Deleted, directly or through a call.
+// Gate: no system registered in a phase after ModificationSystem tags an entity Deleted, directly or through a call; and (NAMEPHASE)
+// no NameSystem name write reached from a system outside UIUpdate.
 // CleanUpSystem destroys Deleted entities right after MainLoop. So vanilla's Modification systems never see such a tag.
 // An area then stays in Game.Areas.SearchSystem's tree, and a later Burst job crashes on it (field test 2026-10-31).
 // UIUpdate is the phase a request from the hub lands in. Queue it for PostTool instead (set a flag; the PostTool system applies it).
@@ -15,6 +16,15 @@
 // `typeof(Deleted)`), DeleteLikeBulldozer(, .DeleteTrack(.
 // Known limits (the gate is a net, not a proof): a method stored in an Action / Func field or passed as a delegate, a call through an
 // interface, a `var` from an unknown source, a call on a chain's tail (`a.B().C(`) and reflection are not followed. Review those by hand.
+// NAMEPHASE starts only at OnUpdate: a name write from a load hook (OnGameLoadingComplete, OnGamePreload) is not checked.
+// 3. NAMEPHASE (wave-2 merge, after two field failures): NameSystem.SetCustomName and NameSystem.RandomizeName create an EndFrameBarrier
+//    command buffer. EndFrameBarrier refuses it from its own update (start of MainLoop) until AllowBarrier<EndFrameBarrier> (after
+//    ModificationSystem, Game.Common/SystemOrder.cs:49-62, Game/SafeCommandBufferSystem.cs, 1.7.0f1): "Trying to create EntityCommandBuffer
+//    when it's not allowed" at PostTool and ModificationEnd (TrailSystem's rename, wave 1 part 2; T5's CreateConverted, wave-2 merge).
+//    The rule is stricter than the engine: a name write is reached only from a system registered at UIUpdate. Entry points are OnUpdate
+//    of every system registered in another phase; the reach follows the same call graph as check 2. A line that must stay carries
+//    "// NAMEPHASE-OK: <reason>" (a reason is required). Idiom: queue the name and write it from a UIUpdate system (TrailNameSystem,
+//    SkiSignNameSystem).
 // Options: --root=<dir> scans another tree (a folder with Mod.cs, for example an older commit's mod/SkiResortMod); --self-test runs the
 // planted fixtures (a reach through another system must fail, a flag must pass, a call in a comment or a string must pass).
 "use strict";
@@ -23,6 +33,28 @@ const path = require("path");
 
 const LATE = /Update(?:At|Before|After)<(\w+)(?:,\s*[\w.]+)?>\(\s*SystemUpdatePhase\.(UIUpdate|UITooltip|Rendering|PreCulling|Cleanup|LateUpdate|ModificationEnd|Modification5|MainLoop)\b/g;
 const BANNED = /AddComponent(?:Data)?\s*(?:<Deleted>|\([^;]*\bDeleted\b)|DeleteLikeBulldozer\(|\.DeleteTrack\(/;
+// NAMEPHASE: the NameSystem writes that take an EndFrameBarrier command buffer (NameSystem.cs:214-241 SetCustomName, :252-261 RandomizeName).
+const NAME_WRITE = /\.\s*(?:SetCustomName|RandomizeName)\s*\(/;
+const NAME_OK = /\/\/\s*NAMEPHASE-OK:\s*\S/;
+const NAME_PHASES = new Set(["UIUpdate"]);
+const ANY_PHASE = /Update(?:At|Before|After)<(\w+)(?:,\s*[\w.]+)?>\(\s*SystemUpdatePhase\.(\w+)\b/g;
+const DELETE_RULE = { banned: BANNED, ok: null, entry: () => true };
+const NAME_RULE = { banned: NAME_WRITE, ok: NAME_OK, entry: m => m === "OnUpdate" };
+
+/** Mod.cs text -> Map(system -> phase) of the systems registered in any phase other than UIUpdate (NAMEPHASE entry points). */
+function nonUiSystemsOf(modText) {
+  const phases = new Map();
+  for (const m of strip(modText).matchAll(ANY_PHASE)) {
+    if (!phases.has(m[1])) phases.set(m[1], new Set());
+    phases.get(m[1]).add(m[2]);
+  }
+  const out = new Map();
+  for (const [sys, set] of phases) {
+    const other = [...set].filter(p => !NAME_PHASES.has(p));
+    if (other.length) out.set(sys, other.join("/"));
+  }
+  return out;
+}
 
 /** Mod.cs text -> Map(system -> phase) of the late-phase registrations. */
 function lateSystemsOf(modText) {
@@ -209,7 +241,7 @@ function model(files) {
 
 // ---------------------------------------------------------------------------------------------------------------- reach
 
-function analyze(files, lateSystems) {
+function analyze(files, lateSystems, rule = DELETE_RULE) {
   const classes = model(files);
   const key = (c, m) => `${c}.${m}`;
   const direct = new Map();   // key -> "file:line: text"
@@ -221,10 +253,14 @@ function analyze(files, lateSystems) {
       for (const d of defs) {
         const t = d.file.stripped;
         const body = t.slice(d.start, d.end + 1);
-        const hit = BANNED.exec(body);
-        if (hit && !direct.has(k)) {
-          const at = d.start + hit.index;
-          direct.set(k, `${d.file.name}:${lineOf(t, at)}: ${d.file.text.split(/\r?\n/)[lineOf(t, at) - 1].trim()}`);
+        if (!direct.has(k)) {
+          const lines = d.file.text.split(/\r?\n/);
+          for (const hit of body.matchAll(new RegExp(rule.banned.source, "g"))) {
+            const ln = lineOf(t, d.start + hit.index);
+            if (rule.ok && rule.ok.test(lines[ln - 1] || "")) continue;   // a reasoned exception on the line itself
+            direct.set(k, `${d.file.name}:${ln}: ${(lines[ln - 1] || "").trim()}`);
+            break;
+          }
         }
         // An inline system lookup: World.GetOrCreateSystemManaged<T>().M( or ?.M(
         for (const m of body.matchAll(/Get(?:OrCreate|Existing)SystemManaged\s*<\s*(\w+)\s*>\s*\(\s*\)\s*\??\.\s*(\w+)\s*(?:<[^<>(){};]*>)?\s*\(/g)) {
@@ -278,6 +314,7 @@ function analyze(files, lateSystems) {
     const c = classes.get(sys);
     if (!c) continue;
     for (const mname of c.methods.keys()) {
+      if (!rule.entry(mname)) continue;
       const k = key(sys, mname);
       if (reach.has(k)) failures.push(`${sys} (${phase}): ${chain(k)}`);
     }
@@ -315,7 +352,12 @@ function scan(root) {
   // 2. reach
   const r = analyze(files, systems);
   for (const f of r.failures) failures.push(`reach: ${f}`);
-  return { systems, failures, stats: r };
+  // 3. NAMEPHASE
+  const modText = fs.readFileSync(path.join(root, "Mod.cs"), "utf8");
+  const nameSystems = nonUiSystemsOf(modText);
+  const n = analyze(files, nameSystems, NAME_RULE);
+  for (const f of n.failures) failures.push(`namephase: ${f}`);
+  return { systems, failures, stats: r, names: { systems: nameSystems.size, reaching: n.reaching } };
 }
 
 // ---------------------------------------------------------------------------------------------------------------- self-test
@@ -416,9 +458,46 @@ function selfTest() {
       { name: "Worker.cs", text: `class Worker { internal void Kill(Entity e) { EntityManager.AddComponent<Deleted>(e); } }` },
     ],
   });
+  // NAMEPHASE cases (rule: NAME_RULE; systems from a Mod.cs text)
+  const postTool = `updateSystem.UpdateBefore<TrailSys, Game.Objects.SubElementDeleteSystem>(SystemUpdatePhase.PostTool);
+    updateSystem.UpdateBefore<ConvertSys, Game.Objects.SubElementDeleteSystem>(SystemUpdatePhase.PostTool);
+    updateSystem.UpdateAt<NameSys>(SystemUpdatePhase.UIUpdate);`;
+  const named = (name, expect, files, mod = postTool) => cases.push({ name: "NAMEPHASE: " + name, expect, rule: NAME_RULE, late: nonUiSystemsOf(mod), files });
+  named("a PostTool system that renames in its request handler fails (TrailSystem before wave 1 round 5)", true, [
+    { name: "TrailSys.cs", text: `class TrailSys { private NameSystem m_Names; void OnUpdate() { foreach (var r in m_Requests) Apply(r); }
+      void Apply(Request r) { switch (r.Op) { case Op.Rename: m_Names.SetCustomName(r.Target, r.Text ?? string.Empty); break; } } }` },
+  ]);
+  named("a PostTool system that names through another system's method fails (T5 CreateConverted before the wave-2 fix)", true, [
+    { name: "ConvertSys.cs", text: `class ConvertSys { private TrailSys m_Trails; void OnUpdate() { if (m_Apply) Apply(); } void Apply() { Entity e = m_Trails.CreateConverted(t, a, true); } }` },
+    { name: "TrailSys.Convert.cs", text: `partial class TrailSys { internal Entity CreateConverted(T t, Entity s, bool first) { if (first && m_Names.TryGetCustomName(s, out string c)) m_Names.SetCustomName(e, c); return e; } }` },
+  ]);
+  named("a queued name written by a UIUpdate system passes (TrailNameSystem)", false, [
+    { name: "TrailSys.cs", text: `partial class TrailSys { void OnUpdate() { Apply(); } void Apply() { QueueName(e, "x", "hub"); } void QueueName(Entity e, string n, string s) { m_Pending.Add(n); }
+      internal void FlushPendingNames() { foreach (var n in m_Pending) m_Names.SetCustomName(n.Trail, n.Name); } }` },
+    { name: "NameSys.cs", text: `class NameSys { private TrailSys m_Trails; void OnUpdate() { m_Trails.FlushPendingNames(); } }` },
+  ]);
+  named("a line with a reasoned // NAMEPHASE-OK: passes", false, [
+    { name: "TrailSys.cs", text: `class TrailSys { void OnUpdate() { m_Names.SetCustomName(e, n); // NAMEPHASE-OK: runs only when the barrier is allowed (test)
+    } }` },
+  ]);
+  named("a bare // NAMEPHASE-OK: without a reason fails", true, [
+    { name: "TrailSys.cs", text: `class TrailSys { void OnUpdate() { m_Names.SetCustomName(e, n); // NAMEPHASE-OK:
+    } }` },
+  ]);
+  named("RandomizeName from a ModificationEnd system fails", true, [
+    { name: "TrailSys.cs", text: `class TrailSys { private Worker m_W; void OnUpdate() { m_W.Name(e); } }` },
+    { name: "Worker.cs", text: `class Worker { internal void Name(Entity e) { m_NameSystem.RandomizeName(e); } }` },
+  ], `updateSystem.UpdateAt<TrailSys>(SystemUpdatePhase.ModificationEnd);`);
+  named("a name write in a comment or a string passes", false, [
+    { name: "TrailSys.cs", text: `class TrailSys { void OnUpdate() { // m_Names.SetCustomName(e, n);
+      Log("m_Names.SetCustomName(e, n)"); } }` },
+  ]);
+  named("a UIUpdate system that writes a name passes", false, [
+    { name: "NameSys.cs", text: `class NameSys { void OnUpdate() { m_Names.SetCustomName(e, n); } }` },
+  ]);
   let bad = 0;
   for (const c of cases) {
-    const r = analyze(c.files, c.late);
+    const r = analyze(c.files, c.late, c.rule || DELETE_RULE);
     const failed = r.failures.length > 0;
     const ok = failed === c.expect;
     if (!ok) bad++;
@@ -437,9 +516,11 @@ if (process.argv.includes("--self-test")) {
   const root = arg ? path.resolve(arg.slice("--root=".length)) : path.join(__dirname, "..", "mod", "SkiResortMod");
   const r = scan(root);
   if (r.failures.length) {
-    console.error("check-ui-phase-deletes: FAIL, a Deleted tag after ModificationSystem:\n  " + r.failures.join("\n  "));
+    console.error("check-ui-phase-deletes: FAIL, a Deleted tag after ModificationSystem or a name write outside UIUpdate (NAMEPHASE):\n  " +
+                  r.failures.join("\n  "));
     process.exit(1);
   }
   console.log(`check-ui-phase-deletes: PASS (${r.systems.size} late-phase systems; reach over ${r.stats.classes} classes, ` +
-              `${r.stats.methods} methods, ${r.stats.reaching} reach a delete)`);
+              `${r.stats.methods} methods, ${r.stats.reaching} reach a delete; NAMEPHASE: ${r.names.systems} systems outside UIUpdate, ` +
+              `${r.names.reaching} methods reach a name write)`);
 }

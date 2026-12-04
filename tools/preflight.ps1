@@ -853,11 +853,12 @@ if ($LASTEXITCODE -ne 0) {
 
 # ---- 12c. LATEDELETE: no Deleted tag from a phase after ModificationSystem (native crash, field test 2026-10-31) -----
 # The reach part (UIPHASEDEL) follows calls into other classes: a hub request that deletes through a PostTool system's method fails too.
+# NAMEPHASE (same script): a NameSystem.SetCustomName / RandomizeName reached from a system outside UIUpdate fails (EndFrameBarrier).
 $ldOut = @(Invoke-Node (Join-Path $PSScriptRoot "check-ui-phase-deletes.js"))
 $ldCode = $LASTEXITCODE
 $ldSelf = @(Invoke-Node (Join-Path $PSScriptRoot "check-ui-phase-deletes.js") --self-test)
 if ($ldCode -ne 0 -or $LASTEXITCODE -ne 0) {
-    foreach ($l in ($ldOut + $ldSelf)) { if ($l -match "FAIL|reach:|direct:") { $rows.Add("FAIL  LATEDELETE $l"); $failures++ } }
+    foreach ($l in ($ldOut + $ldSelf)) { if ($l -match "FAIL|reach:|direct:|namephase:") { $rows.Add("FAIL  LATEDELETE $l"); $failures++ } }
 } else {
     $rows.Add("OK    LATEDELETE $(($ldOut | Select-Object -Last 1)) | $(($ldSelf | Select-Object -Last 1))")
 }
