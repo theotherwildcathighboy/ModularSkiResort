@@ -149,6 +149,8 @@ namespace SkiResortMod.Systems
         // W14 / L1 section 9: on release, reset the walker state a seat left stale (PathOwner, path, Blocker). A dev seam turns it off for
         // the A/B that proves the hold-window vanish (DevResetPath).
         private bool m_ResetPathOnRelease = true;
+        private uint m_SpotLogLast;
+        private const uint SpotLogEvery = 4096;
         private int m_VanishedLogged;
 
         protected override void OnCreate()
@@ -230,6 +232,7 @@ namespace SkiResortMod.Systems
             m_Vanished = m_Lost = m_Events = m_Adopted = m_Tagged = m_AnchorsMade = m_AnchorsDeleted = 0;
             m_SpotStation = m_SpotNear = m_SpotComposed = m_SpotBase = m_PathResets = m_FrameBase = m_FrameComposed = 0;
             m_ResetPathOnRelease = true;
+            m_SpotLogLast = 0;
             m_StationLanes.Clear();
             m_StationPos.Clear();
             m_Bases.Clear();
@@ -1028,16 +1031,21 @@ namespace SkiResortMod.Systems
             return lanes;
         }
 
-        /// <summary>One line per frame of releases that found no walk lane within reach (moved to the base lane) or no lane at all (pose).</summary>
+        /// <summary>At most one line per SpotLogEvery frames for the releases that found no walk lane within reach (moved to the base lane)
+        /// or no lane at all (pose). Top unloads come one chair at a time: a line per release was one every ~660 frames in game.</summary>
         private void FlushSpotLog()
         {
             if (m_FrameBase == 0 && m_FrameComposed == 0)
                 return;
+            uint now = m_Simulation.frameIndex;
+            if (m_SpotLogLast != 0 && now - m_SpotLogLast < SpotLogEvery)
+                return;   // keep counting
+            m_SpotLogLast = now;
             if (m_FrameBase > 0)
                 Mod.Log.Info($"Riders [spot]: {m_FrameBase} releases had no walk lane within {SkiCustodyRules.NearLaneRangeM:F0} m - moved to the base " +
-                             $"station's walk lane at frame {m_StationLanesFrame}");
+                             $"station's walk lane (up to frame {now})");
             if (m_FrameComposed > 0)
-                Mod.Log.Info($"Riders [spot]: {m_FrameComposed} releases found no walk lane and no base lane - released at the drawn pose at frame {m_StationLanesFrame}");
+                Mod.Log.Info($"Riders [spot]: {m_FrameComposed} releases found no walk lane and no base lane - released at the drawn pose (up to frame {now})");
             m_FrameBase = m_FrameComposed = 0;
         }
 
