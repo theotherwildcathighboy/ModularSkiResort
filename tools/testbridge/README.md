@@ -615,6 +615,10 @@ riders in the world by vehicle prefab, and `vanished` (the game removed the citi
 since the last load. `release` is a world scan, so it also works on a loaded save. Both ops add `SkiCustodyVehicle` to the vehicle when
 the loaded mod has the type (1.0.6 on; reply `marked`).
 
+**Which builds hold these riders:** 1.0.5 (the released pack), main and r7 builds. On r8 custody builds the mod's heal releases marks of
+kind 4 / 6 without a host every 4096 sim frames, so riders on `anchors` and `skis` do not stay seated there (the op sets no `m_Host`).
+Run the stress tests with anchor or ski riders on a main / r7 build.
+
 Fixture save: `fixture register`, a moment later `fixture spawn`, then save under a `bridge*` name. Restart and load it WITHOUT register:
 the log shows `Unknown prefab ID: StaticObjectPrefab:SkiFixtureCarrier`, and the placeholder carriers keep their riders and cart tag
 (proven on 1.0.5). loadcheck part (a) FAILs on that line by design.
