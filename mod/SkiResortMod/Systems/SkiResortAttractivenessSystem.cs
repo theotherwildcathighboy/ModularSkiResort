@@ -2053,6 +2053,7 @@ namespace SkiResortMod.Systems
         {
             IRunSource runs = m_Catalog;
             int n = runs.Count;
+            m_NetworkRuns.Clear();
             for (int i = 0; i < n; i++)
             {
                 RunSourceView v = runs.Get(i);
@@ -2062,9 +2063,48 @@ namespace SkiResortMod.Systems
                     continue;
                 float bottomY = v.OutlineY != null ? MinOf(v.OutlineY) : v.BottomM;
                 float topY = v.OutlineY != null ? MaxOf(v.OutlineY) : v.TopM;
+                // W22 (T5): the trails of one converted network (same m_Source, or m_Link after Keep trails; band still pinned) score as the one run they were: one
+                // log factor over the summed area, so a Y-run does not count twice. The first trail stands for the group (its rating is
+                // the pinned band, its snow and links are the group's main ones). The first geometry edit clears the pin and splits it.
+                Entity group = Entity.Null;
+                if (EntityManager.TryGetComponent(v.Run, out SkiTrail t) && (t.m_Flags & TrailRules.FlagBandPinned) != 0)
+                    group = t.m_Source != Entity.Null ? t.m_Source : t.m_Link;   // m_Link after Keep trails
+                if (group != Entity.Null)
+                {
+                    if (m_NetworkRuns.TryGetValue(group, out NetworkRun g))
+                    {
+                        g.AreaM2 += v.AreaM2;
+                        g.BottomY = math.min(g.BottomY, bottomY);
+                        g.TopY = math.max(g.TopY, topY);
+                        g.Trails++;
+                        m_NetworkRuns[group] = g;
+                    }
+                    else
+                    {
+                        m_NetworkRuns.Add(group, new NetworkRun
+                        {
+                            Run = v.Run, Slot = slotIndex, Kind = v.Kind, Features = v.Features, AreaM2 = v.AreaM2, BottomY = bottomY, TopY = topY,
+                            Trails = 1,
+                        });
+                    }
+                    continue;
+                }
                 AddRun(next.Slots[slotIndex], slotIndex, v.Run, v.Kind, v.Features, v.AreaM2, bottomY, topY);
             }
+            foreach (NetworkRun g in m_NetworkRuns.Values)
+                AddRun(next.Slots[g.Slot], g.Slot, g.Run, g.Kind, g.Features, g.AreaM2, g.BottomY, g.TopY);
         }
+
+        /// <summary>One converted network's trails summed (W22).</summary>
+        private struct NetworkRun
+        {
+            public Entity Run;
+            public int Slot, Kind, Trails;
+            public RunFeatures Features;
+            public float AreaM2, BottomY, TopY;
+        }
+
+        private readonly Dictionary<Entity, NetworkRun> m_NetworkRuns = new Dictionary<Entity, NetworkRun>();
 
         private static float MinOf(float[] a)
         {
@@ -2112,8 +2152,8 @@ namespace SkiResortMod.Systems
                         // The whitelist keeps an unknown kind out.
                         if (!RunKindRules.CountsTowardResort(kind))
                             continue;
-                        if (m_Trails.IsShadowedArea(entities[i]))
-                            continue;   // converted: its trails are the members (T2c)
+                        if (m_Trails.IsOutOfService(entities[i]))
+                            continue;   // converted: its trails are the members (T2c); or frozen while the conversion waits for the player (T5)
                         Geometry g = geometries[i];
                         // node heights (GeometrySystem.cs:499-576)
                         AddRun(next.Slots[slotIndex], slotIndex, entities[i], kind, m_RunProps.FeaturesOf(entities[i], kind),

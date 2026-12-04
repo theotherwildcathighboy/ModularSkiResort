@@ -368,13 +368,16 @@
       { entity: E(903), name: cn("Jonas Berg"), state: 2 },
       { entity: E(904), name: cn("Lea Novak"), state: 0 },
     ] };
-  const base = { hubOpen: false, contract: 65, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
+  // Contract 66 (1.1 T5): the old-run conversion card. Hidden (phase 0) in every scenario but the three at the end of this file.
+  const convertNone = { phase: 0, open: false, runs: 0, done: 0, total: 0, corridors: 0, networks: 0, bowls: 0, lost: 0, trails: 0, refund: 0,
+    bandsKept: 0, featuresDropped: 0, backupFailed: false, backupName: "", rows: [], more: 0 };
+  const base = { hubOpen: false, contract: 66, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
     resorts: [], resortLive: [], selectedResort: NULL, runs: [], runLive: [], lifts: [], problems: [], city, pisteMap: true, follow: 0, history: [],
     liftLine: { available: true, active: false, state: "PickBase" }, quickRuns, catTrackDeleteMode: false, catTrackSkiWay: false, lodgeParking,
     runReplaced: { seq: 0, from: { index: 0, version: 0 }, to: { index: 0, version: 0 } },
     drawRun: { active: false, groomed: true, gunSpacingM: 0, lightSpacingM: 0 }, mergedLodges, mergeCard,
     mergeOverlay: { armed: false, allowed: 0, tooSmall: 0, geometry: true, reachM: 800 }, snowCard: snowCardHidden,
-    liftRiders };
+    liftRiders, convert: convertNone };
 
   window.SkiScenarios = {
     "not connected (no C#)": Object.assign({}, base, { contract: 0, city: Object.assign({}, city, { known: false }) }),
@@ -636,4 +639,23 @@
       noPower(1),
       { sign: SIGN, code: 32, severity: 1, subject: E(952), subjectTop: NULL, name: "Lift 8", count: 0, pct: 1, factor: "", more: 1, detail: 14, ifFixed: -1, buildItem: "" },
     ] });
+
+  // Contract 66 (1.1 T5): a 1.0.5 save in 1.1. The card in place of the body: the offer at its longest (every total, four rows with the
+  // longest names, "+N more runs", the backup failed), the review after Convert, and the closed card's notice line over the body.
+  const convertRows = [
+    { name: "Grand Mountain Hospitality Warming Hut Run", what: 1, refund: 12450, band: 0, shapeBand: 0 },
+    { name: "Maximiliana Oberhollenzer Glades", what: 3, refund: 0, band: 0, shapeBand: 0 },
+    { name: "North Face", what: 4, refund: 0, band: 3, shapeBand: 4 },
+    { name: "Run 2", what: 2, refund: 0, band: 0, shapeBand: 0 },
+  ];
+  const convertOffer = { phase: 2, open: true, runs: 21, done: 21, total: 21, corridors: 14, networks: 3, bowls: 3, lost: 1, trails: 24, refund: 12450,
+    bandsKept: 18, featuresDropped: 1, backupFailed: true, backupName: "", rows: convertRows, more: 2 };
+  window.SkiScenarios["Ash Flat, old runs: conversion offer"] = Object.assign({}, base, { hubOpen: true, resorts, resortLive: [live, live2],
+    selectedResort: SIGN, runs, runLive, lifts, problems, history, build: buildItems({ built: ["school"] }), convert: convertOffer });
+  window.SkiScenarios["Ash Flat, old runs: conversion review"] = Object.assign({}, base, { hubOpen: true, resorts, resortLive: [live, live2],
+    selectedResort: SIGN, runs, runLive, lifts, problems, history, build: buildItems({ built: ["school"] }),
+    convert: Object.assign({}, convertOffer, { phase: 4, backupFailed: false, backupName: "Mount Saint Bernadette before trails 2026-12-04 09-41" }) });
+  window.SkiScenarios["Ash Flat, old runs: conversion card closed"] = Object.assign({}, base, { hubOpen: true, resorts, resortLive: [live, live2],
+    selectedResort: SIGN, runs, runLive, lifts, problems, history, build: buildItems({ built: ["school"] }),
+    convert: Object.assign({}, convertOffer, { open: false }) });
 })();

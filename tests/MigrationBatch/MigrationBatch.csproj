@@ -1,0 +1,74 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Headless test host for the old-run conversion (1.1, PLAN-1.1 T5): TrailConvertFit.cs (the width-profile fit) and TrailConvertRules.cs
+    (classes, trails, money, snow seed, bowl mask, glade retag, the load rules of husks, pending and stale trails). Offline fixtures only:
+    tests/TrailSpikes/data (the Corwen and torture 1.0.5 rings with their bindings, the realized runs) and the T0 synthetic families.
+    Run from the ModularSkiResort root: see the one-line command in the Program.cs header (XML comments cannot hold a double dash).
+    Clone of tests/TrailBatch/TrailBatch.csproj: lives OUTSIDE mod/SkiResortMod (the mod csproj globs **/*.cs), LangVersion pinned to the
+    mod's 9.0, UnityMathematics.NoDeps 1.3.2 = the toolchain's com.unity.mathematics@1.3.2.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <RootNamespace>MigrationBatch</RootNamespace>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <Compile Include="RoundTrip.cs" />
+    <!-- The conversion itself -->
+    <Compile Include="..\..\mod\SkiResortMod\Systems\TrailConvertFit.cs" Link="TrailConvertFit.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\TrailConvertRules.cs" Link="TrailConvertRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiConverted.cs" Link="SkiConverted.cs" />
+    <Compile Include="..\SaveBatch\EngineShims.cs" Link="EngineShims.cs" />
+    <!-- MB-F1 parity: T0's fit and corpus (tests/TrailSpikes) -->
+    <Compile Include="..\TrailSpikes\TrailFit.cs" Link="TrailSpikes\TrailFit.cs" />
+    <Compile Include="..\TrailSpikes\Geo.cs" Link="TrailSpikes\Geo.cs" />
+    <Compile Include="..\TrailSpikes\Corpus.cs" Link="TrailSpikes\Corpus.cs" />
+    <Compile Include="..\TrailSpikes\S1Fit.cs" Link="TrailSpikes\S1Fit.cs" />
+    <!-- The pure rules the conversion uses: trails, edits, bowls, snow -->
+    <Compile Include="..\..\mod\SkiResortMod\Systems\GroomerCenterline.cs" Link="GroomerCenterline.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\TrailRules.cs" Link="TrailRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\TrailEditRules.cs" Link="TrailEditRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\CoverageRules.cs" Link="CoverageRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiTrailSnow.cs" Link="SkiTrailSnow.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\TrailSnowRules.cs" Link="TrailSnowRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\RunSnowRules.cs" Link="RunSnowRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SnowGunPlumeRules.cs" Link="SnowGunPlumeRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SnowLineRules.cs" Link="SnowLineRules.cs" />
+    <!-- TrailRules' pure dependencies (the set tests/TrailBatch links) -->
+    <Compile Include="..\..\mod\SkiResortMod\Systems\RunSourceRules.cs" Link="RunSourceRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiRunRater.cs" Link="SkiRunRater.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\DisplayUnits.cs" Link="DisplayUnits.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiRunNameRules.cs" Link="SkiRunNameRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\ISpineSource.cs" Link="ISpineSource.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiRunBindingRules.cs" Link="SkiRunBindingRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiSlopeClassifier.cs" Link="SkiSlopeClassifier.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\EntityRef.cs" Link="EntityRef.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiResortScore.cs" Link="SkiResortScore.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiCatalog.cs" Link="SkiCatalog.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\ShuttleProfile.cs" Link="ShuttleProfile.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\LiftServedRule.cs" Link="LiftServedRule.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\PatrolRule.cs" Link="PatrolRule.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SchoolRule.cs" Link="SchoolRule.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiRunRatingRules.cs" Link="SkiRunRatingRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\HubRules.cs" Link="HubRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiMoneyRules.cs" Link="SkiMoneyRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiResortLedger.cs" Link="SkiResortLedger.cs" />
+    <!-- The round trip (RoundTrip.cs): the glade cleanup's orphan rule (SkiGladeCompose.IsOrphanRun) and its file's dependencies -->
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiGladePlanner.cs" Link="SkiGladePlanner.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiGladeCompose.cs" Link="SkiGladeCompose.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiGladeHover.cs" Link="SkiGladeHover.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiGladeTreeLine.cs" Link="SkiGladeTreeLine.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiGladeSpecies.cs" Link="SkiGladeSpecies.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\LiftMoverMath.cs" Link="LiftMoverMath.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="UnityMathematics.NoDeps" Version="1.3.2" />
+  </ItemGroup>
+</Project>

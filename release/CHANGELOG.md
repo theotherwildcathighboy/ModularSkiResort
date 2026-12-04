@@ -28,7 +28,7 @@ Notes...
 ## 1.1.0 (unreleased)
 
 - Save compatible with previous: yes
-- Layout versions: Binding 1, TreeMember 2, SeasonPass 1, HistoryMonth 2, MonthInProgress 2, RunPropMember 1, RunPropSettings 1, LodgeNumber 1, TrackSnow 1, RunName 1, MergedLodge 1, TrackPack 2, RulesStamp 1, PassPlan 1, PassArea 1, CustodyVehicle 1, LiftService 1, Trail 1, TrailPoint 1, TrailSnow 1, CoverageRow 1
+- Layout versions: Binding 1, TreeMember 2, SeasonPass 1, HistoryMonth 2, MonthInProgress 2, RunPropMember 1, RunPropSettings 1, LodgeNumber 1, TrackSnow 1, RunName 1, MergedLodge 1, TrackPack 2, RulesStamp 1, PassPlan 1, PassArea 1, CustodyVehicle 1, LiftService 1, Trail 1, TrailPoint 1, TrailSnow 1, CoverageRow 1, Converted 1
 - Do not load in older versions: yes
 
 **Trails:**
@@ -51,6 +51,15 @@ Notes...
 - Paint over a bowl to grow it. Shift + drag cuts a part out of it, so a stand of trees can stay inside a bowl.
 - A bowl costs its build fee by area. Deleting it refunds everything it paid, and Ctrl+Z undoes the last bowl change.
 - A bowl is ungroomed natural snow. Skiers enter at its top and leave at its lowest point.
+
+**Runs from older saves:**
+- The first load of a save from an older version offers to turn its painted runs into trails and bowls. A preview shows what each run becomes.
+- The game writes a backup save before it changes anything.
+- The old runs stay hidden until you choose Keep trails. Undo conversion brings them back as they were.
+- A run that cannot become a trail is removed at Keep trails, and everything it paid comes back.
+- Converted runs keep their names, ratings, paid fees, snow and glade trees. Cat tracks keep their graded ground.
+- Until you choose, the old runs earn nothing and draw no skiers.
+- Trails do not load in older versions. A save made before Keep trails still loads in 1.0.6 with its old runs. In 1.0.5, the glade trees of those runs lose their run.
 
 **Lifts:**
 - Skiers line up at the lifts, ride the chairs, cabins and trams, and get off at the top.

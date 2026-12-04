@@ -2,7 +2,7 @@
 # Written by `npm run contract:lock` (tools/check-bundle.js --write-lock); checked on every build
 # (rule R3, docs/research/hub-u2-spec.md section 4.7). Do not edit by hand: change src/bindings.ts,
 # bump HUB_CONTRACT (and C#'s HubContract), run `npm run contract:lock`, review this file's diff.
-contract 65
+contract 66
 core build
 core buildStamp
 core contract
@@ -26,6 +26,7 @@ binding catTrackDeleteMode : boolean
 binding catTrackSkiWay : boolean
 binding city : CityStats
 binding contract : number
+binding convert : ConvertState
 binding displayUnits : number
 binding drawRun : DrawRun
 binding follow : number
@@ -54,6 +55,10 @@ binding slopeOverlay : boolean
 binding snowCard : SnowCardState
 binding sync : SyncState
 trigger armMergeOverlay (boolean)
+trigger convertCard (boolean)
+trigger convertKeep ()
+trigger convertRun ()
+trigger convertUndo ()
 trigger deleteCatTrack (Entity)
 trigger dumpHub ()
 trigger focusBuilding (Entity)
@@ -147,6 +152,28 @@ shape CityStats.tourismOverhaul : boolean
 shape CityStats.touristsDayMean : number
 shape CityStats.tripPlanner : string
 shape CityStats.tripPlannerBlocksSkiDays : boolean
+shape ConvertRow.band : number
+shape ConvertRow.name : string
+shape ConvertRow.refund : number
+shape ConvertRow.shapeBand : number
+shape ConvertRow.what : number
+shape ConvertState.backupFailed : boolean
+shape ConvertState.backupName : string
+shape ConvertState.bandsKept : number
+shape ConvertState.bowls : number
+shape ConvertState.corridors : number
+shape ConvertState.done : number
+shape ConvertState.featuresDropped : number
+shape ConvertState.lost : number
+shape ConvertState.more : number
+shape ConvertState.networks : number
+shape ConvertState.open : boolean
+shape ConvertState.phase : number
+shape ConvertState.refund : number
+shape ConvertState.rows : readonly ConvertRow[]
+shape ConvertState.runs : number
+shape ConvertState.total : number
+shape ConvertState.trails : number
 shape DrawRun.active : boolean
 shape DrawRun.groomed : boolean
 shape DrawRun.gunSpacingM : number

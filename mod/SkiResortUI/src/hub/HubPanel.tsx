@@ -12,9 +12,10 @@
 import { useEffect, useRef } from "react";
 import { useValue } from "cs2/api";
 import { Panel } from "cs2/ui";
-import { HUB_CONTRACT, NULL_ENTITY, build$, liftLine$, lifts$, quickRuns$, resorts$, runReplaced$, runs$, sameEntity, selectedResort$ } from "../bindings";
+import { HUB_CONTRACT, NULL_ENTITY, build$, convert$, liftLine$, lifts$, quickRuns$, resorts$, runReplaced$, runs$, sameEntity, selectedResort$ } from "../bindings";
 import { LOC, useT } from "../l10n";
 import { BuildStrip, MISMATCH_FOOTER, OkFooter } from "./BuildStrip";
+import { ConvertCard, ConvertLine, convertDue } from "./ConvertCard";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { GuestsView } from "./GuestsView";
 import { HistoryView } from "./HistoryView";
@@ -79,6 +80,10 @@ function OkPanel({ onClose, stampNote }: HubPanelProps & { stampNote: string | n
   const runs = useValue(runs$);
   const lifts = useValue(lifts$);
   const view = useValue(view$);
+  // Contract 66 (1.1 T5): old runs wait for the conversion choice. The open card takes the place of the body, a closed one leaves a line
+  const convert = useValue(convert$);
+  const due = convertDue(convert);
+  const convertShown = due && convert.open;
   const headerRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const footerRef = useRef<HTMLDivElement>(null);
@@ -144,7 +149,7 @@ function OkPanel({ onClose, stampNote }: HubPanelProps & { stampNote: string | n
   const foldSeen = useRef({ view, fold, seq: 0 });
   if (foldSeen.current.view !== view) foldSeen.current = { view, fold, seq: foldSeen.current.seq };
   else if (foldSeen.current.fold !== fold) foldSeen.current = { view, fold, seq: foldSeen.current.seq + 1 };
-  const viewPager = useViewPager(viewRef, contentRef, hasSign && view !== "runs" && view !== "lifts",
+  const viewPager = useViewPager(viewRef, contentRef, hasSign && !convertShown && view !== "runs" && view !== "lifts",
     `${view}|${fold}|${areaKey}`, styles.foldRow, `${footerShape}|${problemsListOpen ? "p" : ""}`, styles.foldRowLast, foldSeen.current.seq, styles.pagerKeepTail,
     [], [], styles.divider, `${view}|${areaKey}`);
 
@@ -153,7 +158,13 @@ function OkPanel({ onClose, stampNote }: HubPanelProps & { stampNote: string | n
   const failed = <div className={styles.sectionFailed}>{t(HUB_LOC.sectionFailed)}</div>;
 
   let body: JSX.Element;
-  if (!hasSign) {
+  if (convertShown) {
+    body = (
+      <ErrorBoundary where="panel.convert" fallback={failed}>
+        <ConvertCard state={convert} />
+      </ErrorBoundary>
+    );
+  } else if (!hasSign) {
     body = (
       <ErrorBoundary where="panel.start" fallback={failed}>
         <StartCard />
@@ -200,7 +211,7 @@ function OkPanel({ onClose, stampNote }: HubPanelProps & { stampNote: string | n
       footer={
         <div ref={footerRef} className={styles.footerSlot}>
           {/* T283 (1.0.4): the pager at the top of the footer, over the tab row: its corners are where reading a page ends */}
-          {hasSign && viewPager.pages > 1 && <Pager fit={viewPager} />}
+          {hasSign && !convertShown && viewPager.pages > 1 && <Pager fit={viewPager} />}
           <ErrorBoundary where="panel.build" fallback={failed}>
             <OkFooter />
           </ErrorBoundary>
@@ -213,6 +224,11 @@ function OkPanel({ onClose, stampNote }: HubPanelProps & { stampNote: string | n
     >
       <FitContext.Provider value={contentRef}>
         <div ref={contentRef} className={cx(styles.body, styles.bodyAnchor)}>
+          {due && !convertShown && (
+            <ErrorBoundary where="panel.convertLine" fallback={failed}>
+              <ConvertLine state={convert} />
+            </ErrorBoundary>
+          )}
           {body}
           {stampNote && <div className={styles.stampNote}>{stampNote}</div>}
           <OverlayBackdrop />

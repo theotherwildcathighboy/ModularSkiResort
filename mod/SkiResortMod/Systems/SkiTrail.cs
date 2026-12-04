@@ -7,7 +7,7 @@
 // (NameSystem.cs:176-197, 1.7.0f1); CleanUpSystem destroys it at the end of the frame (PrepareCleanUpSystem.cs:21-51). Preflight TRAILDEL.
 // Layout v1 (31 bytes): m_Kind (u8, the TrailRules.Trail* kinds), m_Rating (u8, 0 = rated from the slope, 1-4 = the player's override, 1.2),
 // m_Flags (i32, TrailRules.Flag*), m_StepCm (i32, the arc length of one SkiTrailSnow element, a bowl's cell size; P6), m_Source (entity,
-// the old run area it was converted from, T5), m_Link (entity, reserved, Null), m_Paid (i32, everything this trail paid: the refund on
+// the old run area it was converted from, T5), m_Link (entity, the trail group of a kept converted network, T5; else Null), m_Paid (i32, everything this trail paid: the refund on
 // delete and the base of an edit's delta; TrailRules.EditCharge / Refund), m_Created (i32, the day key it was drawn or converted on,
 // SkiDayRules.DayKey), m_Spare (i32, reserved, 0).
 // SPARE RULE (layout review P3): a later build gives m_Flags bits, m_Rating values, m_Link or m_Spare a meaning WITHOUT a version bump. So every
@@ -42,7 +42,8 @@ namespace SkiResortMod.Systems
         /// <summary>The old run area this trail was converted from (T5). Null for a drawn trail and after "Keep trails".</summary>
         public Entity m_Source;
 
-        /// <summary>Reserved entity link, Null in 1.1 (a branch parent, a trail group).</summary>
+        /// <summary>The trail group: after "Keep trails" the first trail of a converted network (T5, W22: the group scores as one run while
+        /// its band is pinned). Null for any other trail.</summary>
         public Entity m_Link;
 
         /// <summary>Everything this trail paid (build fee plus every edit's delta). The delete refunds exactly this.</summary>
@@ -104,6 +105,14 @@ namespace SkiResortMod.Systems
         {
             SkiTrail v = this;
             v.m_Source = source;
+            return v;
+        }
+
+        /// <summary>The value with only m_Link changed (T5: the trail group of a kept converted network, W22).</summary>
+        public SkiTrail WithLink(Entity link)
+        {
+            SkiTrail v = this;
+            v.m_Link = link;
             return v;
         }
 

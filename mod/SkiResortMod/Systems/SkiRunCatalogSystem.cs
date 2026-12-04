@@ -1601,6 +1601,12 @@ namespace SkiResortMod.Systems
                 case RateStatus.Rated:
                     rating.State = RateRated;
                     rating.Band = (sbyte)res.Band;
+                    // W21 (T5): a converted trail keeps its old run's band until its first geometry edit clears the pin. The grades and
+                    // heights stay the geometry's (the hub's facts), only the band is the pinned one.
+                    if (row.IsTrail && EntityManager.HasComponent<SkiTrail>(entry.Run) &&
+                        TrailEditRules.PinnedBand(EntityManager.GetComponentData<SkiTrail>(entry.Run).m_Flags,
+                            EntityManager.GetComponentData<SkiTrail>(entry.Run).m_Rating, out SlopeBand pinned))
+                        rating.Band = (sbyte)pinned;
                     if (entry.Reason == ReasonWarmup)
                         CountT251(row.Name, res);
                     rating.RatingGrade = res.RatingGrade;

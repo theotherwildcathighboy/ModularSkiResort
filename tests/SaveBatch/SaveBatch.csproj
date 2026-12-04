@@ -32,6 +32,7 @@
     <Compile Include="TrailLayoutTests.cs" />
     <Compile Include="TrailSnowLayoutTests.cs" />
     <Compile Include="CoverageLayoutTests.cs" />
+    <Compile Include="ConvertedLayoutTests.cs" />
     <Compile Include="EngineShims.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SaveLayouts.cs" Link="SaveLayouts.cs" />
     <!-- the persisted types -->
@@ -62,6 +63,7 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailRules.cs" Link="TrailRules.cs" />
     <!-- T4 SL-CR: the bowl coverage row and its pure mask rules -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiCoverageRow.cs" Link="SkiCoverageRow.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiConverted.cs" Link="SkiConverted.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\CoverageRules.cs" Link="CoverageRules.cs" />
     <!-- T2b SL-TR6: the junction census and the edit rules on a reloaded network (TrailEditRules needs RunSourceRules' normals) -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailEditRules.cs" Link="TrailEditRules.cs" />

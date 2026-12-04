@@ -43,7 +43,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The contract number (bindings.ts HUB_CONTRACT). Bump both together whenever a binding, trigger, field or meaning
         /// changes (Engine notes: Near HubContract lists what each number appended).</summary>
-        public const int HubContract = 65;
+        public const int HubContract = 66;
 
         /// <summary>The `contract` value the UI reads as "C# absent" (bindings.ts CONTRACT_ABSENT). Pushed after the one-shot "!!!"
         /// until the next load: the UI then shows its "not connected" notice instead of launchers that do nothing.</summary>
@@ -536,6 +536,7 @@ namespace SkiResortMod.Systems
             SetPassPrice,                    // contract 56: the Money view's season pass slider (Int = the price in money), r3/sliders
             SetAreaPrice,                    // contract 62 (T284): one area's prices (Entity = sign, Bool unused, Int = value, Text = the edit kind)
             RidersOpen, SelectRider, FollowSkier, SetLiftClosed,   // contract 64 (1.1 L3): the lift riders (SkiResortHubUISystem.Riders.cs)
+            ConvertCard, ConvertRun, ConvertKeep, ConvertUndo,   // contract 66 (1.1 T5): the old-run conversion card (SkiResortHubUISystem.Convert.cs)
         }
 
         private struct Request
@@ -869,6 +870,7 @@ namespace SkiResortMod.Systems
             AddBinding(m_SyncBinding = new RawValueBinding(Group, "sync", WriteSync));   // contract 51: Sync Resort, panel binding, no Demand
             AddBinding(m_SnowCard = new ValueBinding<HubSnowCardState>(Group, "snowCard", SnowCardHidden));   // contract 48: always observed, like busCard
             AddBinding(m_LiftRidersBinding = new RawValueBinding(Group, "liftRiders", WriteLiftRiders));   // contract 64 (1.1 L3): panel binding, no Demand
+            AddBinding(m_ConvertBinding = new RawValueBinding(Group, "convert", WriteConvert));   // contract 66 (1.1 T5): panel binding, no Demand
 
             // Triggers (UI → C#): bindings.ts TRIGGER.
             AddBinding(new TriggerBinding(Group, "toggleHub", OnToggleHub));
@@ -885,6 +887,10 @@ namespace SkiResortMod.Systems
             AddBinding(new TriggerBinding<Entity, bool>(Group, "syncInclude", OnSyncInclude));
             AddBinding(new TriggerBinding<Entity>(Group, "syncKeep", OnSyncKeep));
             AddBinding(new TriggerBinding<Entity>(Group, "syncRun", OnSyncRun));
+            AddBinding(new TriggerBinding<bool>(Group, "convertCard", OnConvertCard));   // contract 66 (1.1 T5): the conversion card
+            AddBinding(new TriggerBinding(Group, "convertRun", OnConvertRun));
+            AddBinding(new TriggerBinding(Group, "convertKeep", OnConvertKeep));
+            AddBinding(new TriggerBinding(Group, "convertUndo", OnConvertUndo));
             AddBinding(new TriggerBinding(Group, "gladeToggle", OnGladeToggle));
             AddBinding(new TriggerBinding<int>(Group, "gladeSetLevel", OnGladeSetLevel));
             AddBinding(new TriggerBinding<bool>(Group, "gladeSetTreeLine", OnGladeSetTreeLine));
@@ -1527,6 +1533,12 @@ namespace SkiResortMod.Systems
                 case RequestKind.SyncRun:
                     ApplySync(r);
                     break;
+                case RequestKind.ConvertCard:
+                case RequestKind.ConvertRun:
+                case RequestKind.ConvertKeep:
+                case RequestKind.ConvertUndo:
+                    ApplyConvert(r);
+                    break;
                 case RequestKind.SetTicketPrice:
                     ApplyTicketPrice(r.Int, r.Source);
                     break;
@@ -1748,7 +1760,10 @@ namespace SkiResortMod.Systems
             }
             m_HubOpen.Update(open);
             if (!open)
+            {
                 CloseSyncCardWithHub();
+                CloseConvertCardWithHub();
+            }
             Mod.Log.Info($"Hub [{(open ? "open" : "close")}] {why}");
             LastTriggerText = why + (open ? ": opened" : ": closed");
         }
@@ -3215,6 +3230,7 @@ namespace SkiResortMod.Systems
             PushMerged();
             PushMergeOverlay();
             PushSync();
+            PushConvert();   // contract 66 (1.1 T5): also opens the hub once at a load with old runs waiting
             PushLiftRiders();   // contract 64: after the lifts push (it reads the same stats rows)
 
             if (cityActive)

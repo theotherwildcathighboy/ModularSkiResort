@@ -525,6 +525,11 @@ Appended fields and bindings by contract:
   top and ski down a run on a ski carrier now (SkiRiderSystem.DayCounts). The count is memory only. A skier already on a run when a
   save loads counts from its next lap. `way` keeps only the hidden skiers. The Lifts view draws a "Skiing" row under "Riding".
   Contract 64 is L3's `liftRiders` binding (SkiResortHubUISystem.Riders.cs header).
+- 66 (1.1 T5, old-run conversion): the `convert` raw value binding and the triggers `convertCard` (bool), `convertRun`, `convertKeep`,
+  `convertUndo`. `ConvertState` fields: phase, open, runs, done, total, corridors, networks, bowls, lost, trails, refund, bandsKept,
+  featuresDropped, backupFailed, backupName, rows and more. `ConvertRow` fields: name, what, refund, band, shapeBand. A panel binding without Demand.
+  PushConvert runs every update: it opens the hub once at a load that found old runs or converted ones waiting. Closing the hub closes
+  the card. TrailConvertSystem decides everything (SkiResortHubUISystem.Convert.cs header).
 - 42: the runs-first plans (Resort Planner round, task R2-b). `QuickRunsState` loses `mix`, `liftsKnob` and `home`. `QuickRunsLift` loses
   `wantedKey` and gains `flagged`, `waits`, `overLimitTowers`. `QuickRunsPlan` loses `pods` and gains `trackKm`. `QuickRunsState` gains `tracks`
   and `QuickRunsPod` gains `tracks`. `runs`, `enabled`, `count` and `variety` count pistes only. `QuickRunsSheetRow` gains `flagged`, `waits`,
