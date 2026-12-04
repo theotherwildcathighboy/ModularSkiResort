@@ -1196,6 +1196,15 @@ namespace SkiResortMod.Systems
             if (lane == Entity.Null || !em.Exists(lane) || em.HasComponent<Deleted>(lane) || em.HasComponent<Temp>(lane) ||
                 !em.TryGetComponent(lane, out Game.Net.PedestrianLane ped) || !em.TryGetComponent(lane, out Curve curve))
                 return;
+            // A lane whose owner chain is being deleted goes with it (W14 round 4: Delete all marks our buildings Deleted before their
+            // sub-nets' lanes are; 16 of 837 riders released onto such lanes were deleted 1-17 frames later).
+            Entity up = lane;
+            for (int depth = 0; depth < 4 && em.TryGetComponent(up, out Owner link) && link.m_Owner != Entity.Null; depth++)
+            {
+                up = link.m_Owner;
+                if (!em.Exists(up) || em.HasComponent<Deleted>(up))
+                    return;
+            }
             bool onHighway = em.TryGetComponent(lane, out Owner owner) && em.TryGetComponent(owner.m_Owner, out PrefabRef ownerPrefab) &&
                 em.TryGetComponent(ownerPrefab.m_Prefab, out RoadData road) && (road.m_Flags & Game.Prefabs.RoadFlags.UseHighwayRules) != 0;
             if (!SkiCustodyRules.IsReleaseLane((ped.m_Flags & PedestrianLaneFlags.Unsafe) != 0, (ped.m_Flags & PedestrianLaneFlags.Crosswalk) != 0,
