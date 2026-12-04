@@ -1704,7 +1704,13 @@ def density_table(spec):
         t["gantry_girder_"] = 1.6
         if spec.top >= 16.0:
             t.update(SKIN_GD_TALL_DENSITY)
+    if TIPSIGN and spec.key == "ET62":
+        t["tipsign_face"] = TIPSIGN_DENSITY       # T309: the board's words / pictogram strokes (paint_board t1 / t2)
+        t["tipsign_rim"] = 1.0
     return t
+
+
+TIPSIGN_DENSITY = 4.5          # T309: tipsign_face weight: >= 4 px word strokes (paint_board t2); 3.0 gave 210 px/m, 2.9 px
 
 
 # family round (2026-11-03): the skinned GD16 / GD20 at 10 a side pack a 1024 atlas that the GD12 table does not fit. GD20
@@ -2377,7 +2383,7 @@ def uv_rule(name, spec, obj=None):
     rims, arrest channel, junction box sides): every island costs its 6 px pack margin all round (measured: per-face rims at
     the plate weight cost GD16 ~4 % of its base px/m)."""
     Z, Y, X = (0.0, 0.0, 1.0), (0.0, 1.0, 0.0), (1.0, 0.0, 0.0)
-    if name == "crashpad_outer":
+    if name in ("crashpad_outer", "tipsign_face"):
         return None
     if obj is not None and "dp_axis" in obj:
         return ("prism", tuple(obj["dp_axis"]), False)
@@ -3176,6 +3182,89 @@ def crashpad_parts(z0=None, radius=None):
     return [(outer, "pad"), (rest, "pad")]
 
 
+# T309 (1.1 asset backlog, B2): the FG top station's hosted end tower (ET62, SkiLiftTerminalTowerTop) stands on the station
+# pad, so the run-side crash pad (red shell + warning triangle) reads wrong there. `--tipsign` (ET62 only, default off =
+# every tower byte for byte as before) drops the crash pad and wraps the stations' KEEP TIPS UP board (cs2_liftdress BOARDS
+# "tipsup", the same painter) onto the mast just below the head, facing the arriving chairs. Station frame: the tower stands
+# rotated 180 deg (lift_terminal hosted pose), so tower +X faces down the line, the ladder (-X) faces the bullwheel.
+# Geometry: a bent plate on the mast's own 16-gon facets (vertices scaled out by `gap`, so every facet of the plate is
+# parallel to its mast facet `gap` off it: contact, nothing floats), `facets` facets centered on +X, `t` thick, its top
+# `below_deflector` under the tip-deflector skirt (the junction box rule). Outer face = `tipsign_face`, UV metric and
+# unmirrored seen from outside (u = arc length to the reader's right, v = z), painted by paint_board at the plate's size;
+# rims + end caps = `tipsign_rim`. Height = width x the board aspect (0.55 / 0.70). Deleted at LOD1 (unreadable there; the
+# collapse would fold the painted face).
+TIPSIGN = None                  # main_v2 sets it from --tipsign; None = off (the crash pad, as shipped)
+# Critic pass (round B2): 6 facets carried the station's 0.70 x 0.55 plate board, whose dark backer filled about 45 % of the
+# wrap and read as an artifact next to the junction box. Now 4 facets carry the placard alone (tipsup_wrap, height = width x
+# its size ratio), 0.25 m under the deflector so the cone's lip does not shade the top from a 30-50 deg camera
+TIPSIGN_SPEC = dict(facets=4, gap=0.003, t=0.004, below_deflector=0.25, kind="tipsup_wrap")
+TIPSIGN_SIZE = None             # (w, h) m of the painted face, set by tipsign_parts (the painter's size_m)
+
+
+def tipsign_parts(spec, mast_obj):
+    """T309: the wrapped KEEP TIPS UP plate (see TIPSIGN). `mast_obj` = the built mast part (its 16-gon vertex angles)."""
+    global TIPSIGN_SIZE
+    c = TIPSIGN_SPEC
+    co = np.array([v.co[:] for v in mast_obj.data.vertices], dtype=np.float64)
+    rad = np.hypot(co[:, 0], co[:, 1])
+    ring = co[rad > 0.5 * rad.max()]
+    angs = sorted({round(math.degrees(math.atan2(y, x)), 4) for x, y in ring[:, :2]})
+    r_v = float(rad.max())
+    step = 360.0 / len(angs)
+    on_axis = any(abs(a) < 1e-3 for a in angs)
+    n = c["facets"] if on_axis else c["facets"] - 1       # symmetric about +X either way
+    a0 = -n * step / 2.0
+    ang = [math.radians(a0 + k * step) for k in range(n + 1)]
+    ri, ro = r_v + c["gap"] / math.cos(math.radians(step / 2.0)), None
+    ro = ri + c["t"] / math.cos(math.radians(step / 2.0))
+    chord = 2.0 * ro * math.sin(math.radians(step / 2.0))
+    w = n * chord
+    import cs2_liftdress as LD
+    bw, bh = LD.BOARDS[c["kind"]]["size"]
+    h = w * bh / bw
+    z1 = spec.axle - 0.67 - c["below_deflector"]          # build_tip_deflector skirt bottom = axle - 0.67
+    z0 = z1 - h
+    TIPSIGN_SIZE = (round(w, 4), round(h, 4))
+
+    bm = bmesh.new()
+    layer = bm.loops.layers.uv.new("UVMap")
+    lo = [bm.verts.new((ro * math.cos(a), ro * math.sin(a), z0)) for a in ang]
+    hi = [bm.verts.new((ro * math.cos(a), ro * math.sin(a), z1)) for a in ang]
+    for k in range(n):
+        f = bm.faces.new((lo[k], lo[k + 1], hi[k + 1], hi[k]))
+        for lp, (i, z) in zip(f.loops, ((k, z0), (k + 1, z0), (k + 1, z1), (k, z1))):
+            lp[layer].uv = (i * chord, z)
+    face = _new_part("tipsign_face", bm)
+
+    bm = bmesh.new()
+    layer = bm.loops.layers.uv.new("UVMap")
+    ring = {}
+    for tag, rr in (("o", ro), ("i", ri)):
+        for ztag, z in (("0", z0), ("1", z1)):
+            ring[tag + ztag] = [bm.verts.new((rr * math.cos(a), rr * math.sin(a), z)) for a in ang]
+    o0, o1, i0, i1 = ring["o0"], ring["o1"], ring["i0"], ring["i1"]
+    for k in range(n):
+        bm.faces.new((o1[k], o1[k + 1], i1[k + 1], i1[k]))      # top rim (+Z)
+        bm.faces.new((o0[k + 1], o0[k], i0[k], i0[k + 1]))      # bottom rim (-Z)
+    bm.faces.new((o0[0], o1[0], i1[0], i0[0]))                  # end cap, -Y edge
+    bm.faces.new((o0[n], i0[n], i1[n], o1[n]))                  # end cap, +Y edge
+    _box_uv_bm(bm, layer)
+    rim = _new_part("tipsign_rim", bm)
+    print(f"[tower2] T309 tipsign: {n} facets of the {len(angs)}-gon mast (r {r_v:.3f}), plate {w:.3f} x {h:.3f} m, "
+          f"z {z0:.3f}..{z1:.3f}, {2 * n} + {4 * n + 4} tris")
+    return [(face, "paint"), (rim, "galv")]
+
+
+def make_tipsign_painter():
+    """T309: the KEEP TIPS UP board (cs2_liftdress.paint_board) over the whole tipsign_face island, at TIPSIGN_SIZE."""
+    import cs2_liftdress as LD
+
+    def painter(rect, base, ctl):
+        painter.last = LD.paint_board(TIPSIGN_SPEC["kind"], rect, None, base, ctl, size_m=TIPSIGN_SIZE)
+    painter.last = None
+    return painter
+
+
 def _uvmap_box(obj):
     """Give a legacy-built part one unmirrored box-projected "UVMap" layer."""
     me = obj.data
@@ -3334,7 +3423,10 @@ def fg_parts(spec):
     for k, frac in enumerate((0.18, 0.52, 0.86)):
         P.append((K.add_box(f"ladder_standoff_{k}", (0.22, 0.05, 0.05),
                             (-(spec.mast_r + 0.05), 0.0, top * frac)), "galv"))
-    P += crashpad_parts(crashpad_z0(spec))
+    if TIPSIGN and spec.key == "ET62":
+        P += tipsign_parts(spec, P[2][0])                  # T309: the wrapped KEEP TIPS UP plate, no crash pad
+    else:
+        P += crashpad_parts(crashpad_z0(spec))
     info = {"arm_top": arm_top, "mast_cut": cut, "joints": joints}
     P += detail_parts_fg(spec, info, lx)
     S.cull_hidden_bosses(P, label=spec.key)         # T62 round 3: hidden hub bosses dropped (measured, v1 no-op)
@@ -3878,6 +3970,8 @@ def _bevel(parts, table):
 
 
 def lod_prefixes(spec):
+    if TIPSIGN and spec.key == "ET62":         # T309: the wrapped plate leaves at LOD1
+        return FG_LOD1 + ("tipsign_",), FG_LOD2 + ("tipsign_",)
     return (FG_LOD1, FG_LOD2) if spec.family == "FG" else (DQ_LOD1, DQ_LOD2)
 
 
@@ -4376,24 +4470,42 @@ def assert_tower_contracts(obj, spec, frame, head):
         _check(abs(res["lateral"] - lat_ship) <= 0.01 and abs(res["travel"] - trav) <= 0.01,
                f"{tag} FG lateral / travel extents +-1.91 / +-{trav:.2f} (shipped N)",
                f"({res['lateral']:.4f} / {res['travel']:.4f})")
-    # C8 crash pad clearance
-    cp = np.concatenate([pv["crashpad"], pv["crashpad_outer"]])
-    r_in = float(np.hypot(cp[:, 0], cp[:, 1]).min())
-    _check(r_in >= spec.mast_r + 0.03 - 1e-6, f"{tag} C8 crash pad inner r >= mast r + 0.03",
-           f"({r_in:.4f} >= {spec.mast_r + 0.03:.2f})")
-    # C14 (M8 + review F3): the pad sits ON the base flange. Triangle test first: the plate has
-    # no vertex in the shell, so the M8 vertex test alone passed while the plate cut the shell.
-    pf = check_pad_flange(obj, table, spec)
-    _check(not pf["tri_hits"], f"{tag} C14 no flange/bolt triangle crosses a crash-pad triangle (F3)",
-           f"({len(pf['tri_hits'])} part pairs {pf['tri_hits'][:3]})")
-    _check(not pf["ring_inside"] and not pf["facet_inside"],
-           f"{tag} C14 no flange/bolt vertex inside the pad shell (M8; ideal ring + 14 facets)",
-           f"({pf['ring_inside']} / {pf['facet_inside']} inside; nearest bolt/flange vertex "
-           f"{pf['clear_mm']:.1f} mm inside the inner facets; bolt/flange r {pf['max_r_in']:.4f})")
-    _check(abs(pf["pad_z0"] - crashpad_z0(spec)) <= 1e-5 and 0.0 < pf["pad_z0"] - pf["plate_top"] <= 0.01,
-           f"{tag} C14 crash pad bottom = flange plate top + {PAD_FLANGE_GAP} (F3)",
-           f"(pad z0 {pf['pad_z0']:.4f}, plate top {pf['plate_top']:.4f})")
-    res["pad_flange"] = {k: pf[k] for k in ("pad_z0", "plate_top", "clear_mm")}
+    if "crashpad" not in pv:
+        # T309 (--tipsign, ET62): no crash pad. The wrapped plate's own contracts: on the mast's facets within 5 mm, clear
+        # of the tip-deflector skirt and the junction box
+        _check(TIPSIGN and spec.key == "ET62", f"{tag} C8 a crash pad (only the --tipsign ET62 has none)")
+        sg = np.concatenate([pv["tipsign_face"], pv["tipsign_rim"]])
+        r_in = float(np.hypot(sg[:, 0], sg[:, 1]).min())
+        mast_r_v = float(np.hypot(pv["mast"][:, 0], pv["mast"][:, 1]).max())
+        _check(0.0 < r_in - mast_r_v <= 0.005, f"{tag} T309 tipsign on the mast (gap 0-5 mm at the vertices)",
+               f"({(r_in - mast_r_v) * 1000.0:.1f} mm)")
+        _check(float(sg[:, 2].max()) <= spec.axle - 0.67 - 0.05, f"{tag} T309 tipsign under the tip deflector",
+               f"(top {float(sg[:, 2].max()):.3f})")
+        jb = pv.get("jbox_0")
+        if jb is not None:
+            sx = sg[:, 0].min()
+            _check(float(jb[:, 0].max()) < sx - 0.01 or float(jb[:, 2].min()) > float(sg[:, 2].max()) + 0.01,
+                   f"{tag} T309 tipsign clear of the junction box", f"(jbox x <= {jb[:, 0].max():.3f}, sign x >= {sx:.3f})")
+        res["tipsign"] = {"size_m": TIPSIGN_SIZE, "z": (float(sg[:, 2].min()), float(sg[:, 2].max()))}
+    else:
+        # C8 crash pad clearance
+        cp = np.concatenate([pv["crashpad"], pv["crashpad_outer"]])
+        r_in = float(np.hypot(cp[:, 0], cp[:, 1]).min())
+        _check(r_in >= spec.mast_r + 0.03 - 1e-6, f"{tag} C8 crash pad inner r >= mast r + 0.03",
+               f"({r_in:.4f} >= {spec.mast_r + 0.03:.2f})")
+        # C14 (M8 + review F3): the pad sits ON the base flange. Triangle test first: the plate has
+        # no vertex in the shell, so the M8 vertex test alone passed while the plate cut the shell.
+        pf = check_pad_flange(obj, table, spec)
+        _check(not pf["tri_hits"], f"{tag} C14 no flange/bolt triangle crosses a crash-pad triangle (F3)",
+               f"({len(pf['tri_hits'])} part pairs {pf['tri_hits'][:3]})")
+        _check(not pf["ring_inside"] and not pf["facet_inside"],
+               f"{tag} C14 no flange/bolt vertex inside the pad shell (M8; ideal ring + 14 facets)",
+               f"({pf['ring_inside']} / {pf['facet_inside']} inside; nearest bolt/flange vertex "
+               f"{pf['clear_mm']:.1f} mm inside the inner facets; bolt/flange r {pf['max_r_in']:.4f})")
+        _check(abs(pf["pad_z0"] - crashpad_z0(spec)) <= 1e-5 and 0.0 < pf["pad_z0"] - pf["plate_top"] <= 0.01,
+               f"{tag} C14 crash pad bottom = flange plate top + {PAD_FLANGE_GAP} (F3)",
+               f"(pad z0 {pf['pad_z0']:.4f}, plate top {pf['plate_top']:.4f})")
+        res["pad_flange"] = {k: pf[k] for k in ("pad_z0", "plate_top", "clear_mm")}
 
     if spec.family in GANTRY_FAMILIES:
         # C9 (F9): no carrier / post / rail vertex inside a sheave rim cylinder
@@ -5157,6 +5269,11 @@ def make_post_compose_v2(obj, table, spec=None, info=None):
         pad = make_pad_painter(pad_h)
         cs2_compose.stamp_on_face(base, ctl, mesh, table, "crashpad_outer", pad)
         hook.pad = pad.last
+        hook.tipsign = None
+        if TIPSIGN and spec is not None and spec.key == "ET62":       # T309: the wrapped KEEP TIPS UP board
+            tsp = make_tipsign_painter()
+            cs2_compose.stamp_on_face(base, ctl, mesh, table, "tipsign_face", tsp)
+            hook.tipsign = tsp.last
         hook.plates = []
         for side in ("plate_n", "plate_p"):                      # M3: per part, never "plate_"
             cs2_compose.stamp_on_face(base, ctl, mesh, table, side, make_plate_painter(spec, hook.plates))
@@ -5167,6 +5284,7 @@ def make_post_compose_v2(obj, table, spec=None, info=None):
         return base, nrm, msk, ctl
     hook.density = hook.height_range = hook.relief = hook.tone = hook.tone_gate = None
     hook.pad = hook.plates = hook.specs = hook.ppm_of = hook.subtexel = None
+    hook.tipsign = None
     hook.decal_rects = []
     return hook
 
@@ -5278,7 +5396,11 @@ def make_weather_post(inner, spec, name, keys, table, intensity, probe=()):
     import cs2_weather as CW
 
     def protect(mesh, A):
-        return pad_triangle_rect(mesh, table, A) + list(inner.decal_rects)
+        ts = []
+        if TIPSIGN and spec.key == "ET62":          # T309: the board's words stay clean (as the warning triangle did)
+            r = cs2_compose.uv_bbox_px(mesh, table, "tipsign_face", A)
+            ts = [tuple(int(v) for v in r)] if r is not None else []
+        return pad_triangle_rect(mesh, table, A) + ts + list(inner.decal_rects)
 
     def run(cached, I):
         hk = CW.make_weather_hook(lambda *a: tuple(np.array(x, copy=True) for x in cached),
@@ -5320,6 +5442,19 @@ def lod_chain_v2(t, name, spec):
     lods = cs2_asset.make_lod_chain(t, name, targets=(spec.lod1, spec.lod2),
                                     delete_prefixes=(l1p, l2p), tol=LOD_TOL,
                                     shade_angle=SHADE_ANGLE_V2, fixed=S.lod_fixed())
+    # T309: a level whose rest already sits under its target is not decimated, so its quads survive (the --tipsign ET62
+    # LOD2: 358 <= 380 without the crash pad). Triangulate such a level (C12 tri-only). Every shipped level is decimated
+    # and tri-only already: untouched.
+    for lod in lods:
+        if any(len(p.vertices) != 3 for p in lod.data.polygons):
+            bm = bmesh.new()
+            bm.from_mesh(lod.data)
+            bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) != 3], quad_method="FIXED",
+                                  ngon_method="EAR_CLIP")
+            bm.to_mesh(lod.data)
+            bm.free()
+            lod.data.update()
+            print(f"[lod] {lod.name}: not decimated (rest under target); triangulated for C12")
     return lods
 
 
@@ -5524,6 +5659,10 @@ def detail_pass_report(spec, compose, post, intensity):
                       "band_texels": int(full_band.sum()),
                       "band_yellow": int((full_band & (yc / np.maximum(band, 1e-6) > 0.99)).sum()),
                       "band_black": int((full_band & (yc / np.maximum(band, 1e-6) < 0.01)).sum())}
+    ts = getattr(compose, "tipsign", None)
+    if ts:
+        rep["tipsign"] = {k: ts[k] for k in ("kind", "rect", "px_per_m", "size_m", "cap_m", "stroke_px", "t1_ok",
+                                             "t2_ok", "l1_ppm_ok") if k in ts}
     if post is not None and post.report is not None:
         r = post.report
         v = r["vanilla"]
@@ -5574,11 +5713,16 @@ def assert_detail_pass(spec, rep, strict_weather=True, shipping=True):
                f"{tag} DT-C7 plate >= 300 px/m, glyph >= 44 px, numeral cap >= 36 px",
                f"({p['ppm']} px/m, glyph {p['glyph_px']}, cap {p['cap_px']}, '{p['numeral']}')")
     pad = rep.get("pad") or {}
-    _check(pad.get("band_yellow", 0) > 0 and pad.get("band_black", 0) > 0
-           and pad.get("triangle_edge_fractional", 0.0) >= 0.20,
-           f"{tag} DT-C7 hazard band yellow + black, triangle edge >= 20 % fractional",
-           f"(yellow {pad.get('band_yellow')}, black {pad.get('band_black')}, "
-           f"AA {pad.get('triangle_edge_fractional')})")
+    if TIPSIGN and spec.key == "ET62":
+        ts = rep.get("tipsign") or {}
+        _check(not pad and ts.get("t2_ok"), f"{tag} T309 no crash pad; the KEEP TIPS UP board painted, strokes >= 4 px (T2)",
+               f"(pad {bool(pad)}, board {ts})")
+    else:
+        _check(pad.get("band_yellow", 0) > 0 and pad.get("band_black", 0) > 0
+               and pad.get("triangle_edge_fractional", 0.0) >= 0.20,
+               f"{tag} DT-C7 hazard band yellow + black, triangle edge >= 20 % fractional",
+               f"(yellow {pad.get('band_yellow')}, black {pad.get('band_black')}, "
+               f"AA {pad.get('triangle_edge_fractional')})")
     _check(rep["decal_rects"] > 0, f"{tag} data plate decal drawn", f"({rep['decal_rects']} rects)")
     sf = rep.get("subtexel_fill") or {}
     _check(sf.get("black_after") == 0 and not sf.get("slivers_unfilled"),
@@ -6982,6 +7126,9 @@ def parse_args_v2(argv):
     ap.add_argument("--texpass", choices=TEXPASS_CHOICES, default="off",
                     help="r4/tex: texture pass per family, pixels only (FG TEXPASS_MATERIALS, DQ TEXPASS_TOWER); the "
                          "FBX stays identical; off = the shipped maps")
+    ap.add_argument("--tipsign", action="store_true",
+                    help="T309, ET62 only: no crash pad; the KEEP TIPS UP board wrapped on the mast under the head "
+                         "(TIPSIGN). Off = the shipped tower")
     ap.add_argument("--gd-sheaves", dest="gd_sheaves", type=int, choices=(8, 10, 12), default=None,
                     help="with --skinned: GD sheaves a side (SKIN_GD sheaves, default 8); 10 = the shipped count, each "
                          "half a 4-wheel bogie + its inner wheel on a 1-wheel rocker hung on a link")
@@ -6994,6 +7141,10 @@ def main_v2(argv):
     args = parse_args_v2(argv)
     global TEXPASS
     TEXPASS = None if args.texpass == "off" else args.texpass      # every run follows its args
+    global TIPSIGN
+    if args.tipsign and args.variant != "ET62":
+        raise SystemExit("--tipsign applies to ET62 only (T309: the FG top station's hosted end tower)")
+    TIPSIGN = "v1" if args.tipsign else None
     S.set_wheels(args.wheels)          # T62: before any part is built
     # the wheel dress (materials + relief rings, 0 tris): on by default for skinned builds, unskinned stay as shipped
     S.set_wheel_dress(args.skinned if args.wheel_dress is None else args.wheel_dress)

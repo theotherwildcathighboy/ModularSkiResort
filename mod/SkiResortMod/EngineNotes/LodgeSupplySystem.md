@@ -82,3 +82,24 @@ the carrier's sum. `OffSeasonStaffSystem` writes the lodge 0 and waits for the g
   per mode change, including the first sight after a load.
 - "!!!" once on a throw (then frozen until the next load).
 - DUMP: per lodge, the mode, the five consumers (EWGMC), the answer and its hold, the Updated tags and the vanilla re-adds. DUMP also lists the chain walks of this load.
+
+## B5 (1.1): OptionalElectricity on the three road-optional prefabs (OPP #3)
+Decompile 1.7.0f1. `SkiAFrameDayLodge`, `SkiLodgeMid` and `SkiLodgeGrand` carry the game's `OptionalElectricity` prefab component.
+It is a field-only change. Names, types and CIDs of the shipped prefabs stay. The Hut and the Summit use 0 power, so they stay as they are.
+- `BuildingInitializeSystem.cs:866-868` sets `BuildingFlags.OptionalElectricity` on the prefab's `BuildingData`.
+  `OptionalElectricity.cs` adds `ElectricityConsumer` to the archetype. These three prefabs already had it.
+- Effect 1: no `PowerlineLow` requirement (`BuildingInitializeSystem.cs:233`).
+- Effect 2: no cooldown, so no `ElectricitySupply` factor below 1 and no no-electricity warning (`DispatchElectricitySystem.HandleCooldown` :135-148).
+- Effect 3: no connection warning (`ConnectionWarningSystem.cs:1902-1905`).
+- A power line that reaches the lodge powers it. Our lodges are `CityServiceBuilding`, so the electricity fee factor is 1 for them
+  (`AdjustElectricityConsumptionSystem`).
+- The switch is `LodgeSupplyRule.KeepsElectricity` with one const, `OffGridKeepsElectricity`.
+  OffGrid now removes water, garbage, mail and crime. It keeps the power consumer and its two factors.
+- An old save's off-grid lodge lost the consumer in 1.0.x. One Updated tag brings it back.
+  The game re-adds power, water and garbage. The next frame removes water and garbage again.
+- A prefab without the flag keeps the 1.0.x shape.
+- The first-sight "saved shape" of the chain answer now reads the `WaterConsumer`. A supplied lodge never keeps water.
+- Cost, unverified in game: a building with an `ElectricityConsumer` lights its windows by `Connected`
+  (`ObjectInterpolateSystem.cs:337, 1370-1383`). A building without one lights them by its efficiency.
+  So an unpowered optional-power lodge may be dark at night where the 1.0.x off-grid lodge was lit.
+- Fallback: set `OffGridKeepsElectricity` to false. That one line restores the 1.0.x shape. The prefab flag stays harmless.

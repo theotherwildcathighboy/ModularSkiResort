@@ -40,7 +40,7 @@
             {
                 "$id": 6,
                 "$type": "5|Game.Prefabs.ObjectMeshInfo, Game",
-                "m_Mesh": $fstrref:"CID:d59ddd50090803bb55b7aa009c03eded",
+                "m_Mesh": $fstrref:"CID:f7d65beb437922b9d7c51ef527560c82",
                 "m_Position": {
                     "$type": "6|Unity.Mathematics.float3, Unity.Mathematics",
                     "x": 0,

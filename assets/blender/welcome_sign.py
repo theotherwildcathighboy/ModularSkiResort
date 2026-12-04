@@ -400,6 +400,9 @@ def parse_args(argv=None):
     ap.add_argument("--no-fine", action="store_true",
                     help="the pre-pass sign (header in the band, modeled lanterns, 8-seg masts)")
     ap.add_argument("--signset-out", default=None, help="sign-set letter folder (default: beside --out)")
+    # wave 0 of 1.1 (2026-12-03): the gate set's back labels re-import under a new mesh letter, prefab name and CID unchanged
+    # (same rule as lodge.py --signset-letter). Default: the spec's own letter, so a build without the flag is byte-identical.
+    ap.add_argument("--signset-letter", default=None, help="sign set mesh letter for this round (default: the spec's letter)")
     # texture pass v1 (the section "Texture pass v1"); off = byte-identical
     ap.add_argument("--texpass", default="off", choices=TEXPASS_CHOICES,
                     help="v1 = texture pass v1 (family swatch sources, own pack, weathering; off = byte-identical)")
@@ -2008,6 +2011,8 @@ def _run(args, tp=None):
     if fine:                       # the header faces leave the host for the sign set (cs2_signset)
         import cs2_signset
         ss = SIGN_SET if tp is None else SIGN_SET_T285
+        if getattr(args, "signset_letter", None):   # a sign-set fix re-imports under a new mesh letter (lodge.py T173 rule)
+            ss = replace(ss, letter=args.signset_letter)
         # an earlier build in this process left its (unlinked) sign-set object: drop it, so this one is named
         # exactly ss.mesh (the FBX model node the importer pairs the textures by)
         for o in [o for o in bpy.data.objects if o.name == ss.mesh or o.name.startswith(ss.mesh + ".")]:

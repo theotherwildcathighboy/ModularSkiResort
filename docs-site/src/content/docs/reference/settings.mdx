@@ -29,7 +29,7 @@ Economy and attraction tuning.
 | Ski area radius (km) | 2 to 10, step 0.5 | 5 | How far a ski area reaches from its Welcome Sign, in a straight line, not along roads. Lifts and buildings follow a change. A run keeps the sign it linked to when drawn. |
 | Attraction scale (K) | 1 to 10 | 4 | How much runs and lifts add to the attraction score. See [Attraction Formula](/reference/attraction/). |
 | Resort tourism bonus | 0 to 20 % | 10 % | The most your ski areas together add to the whole city's Tourist Appeal, as an airport does. It brings tourists to the city, not skiers. 0 turns it off. See [Resort Tourism Bonus](/reference/attraction/#resort-tourism-bonus). |
-| Cold weather keeps no tourists away while a ski area is open | On/off | On | The game sends fewer new tourists when it is colder than -10 °C, up to 30 % fewer at -20 °C. While at least one ski area has an open run, this cut starts only below -30 °C. Hot weather still counts as before. |
+| Cold tourism threshold (°C) | -40 to -10, step 5 | -30 | The game sends fewer new tourists when it is colder than -10 °C, up to 30 % fewer at 10 °C colder. While at least one ski area has an open run, this cut starts only below the temperature set here. -10 is the game's own rule. Hot weather still counts as before. |
 | Backcountry run value | 0 to 100 %, step 5 | 40 % | What a run no running lift serves is worth, against a lift-served one. |
 | Lift ticket price | 0 to 200, step 5 | 100 | What each guest pays on arrival, one price for every ski area. Above 40 fewer guests come (60 with a Chalet Lodge, 80 with a Swanky Summit or Grand Lodge). 0 turns tickets off. |
 | Lodge spend per guest | 0 to 50, step 5 | 15 | What each paying guest also spends at the lodge when the lift ticket is 100. It follows the ticket price, but slower: about 30 % less at 50, about 40 % more at 200. Bigger lodges get more: ×1 at a hut or A-frame, ×1.5 at a chalet, ×3 at a summit or grand lodge. 0 turns it off. |
@@ -91,7 +91,6 @@ Placement aids.
 | Lift building aids | On | Shows a guide line and an offset readout while you place a station. The bulldozer warns what a click on a lift removes. A ring marks the base station's low-voltage stub, orange until a wire reaches it. |
 | Plan lift towers | On | After you draw or change a lift line, the mod raises its towers and moves them along the line. Chairs and cabins then stay at least 3 m above the ground (trams 5 m). Off: the towers stay where the game puts them. |
 | Animated lift carriers | On | Grips follow the slope of the rope, and chairs and cabins swing in the wind. Off: they hang level and still. |
-| Moving parts for older lift stations | On | When a city loads, fixed-grip chairlift stations built before version 1.0.4 get what their turning bullwheel needs. Off: those stations keep a still bullwheel, and newer ones turn either way. Takes effect at the next load. |
 
 ## Key Bindings
 

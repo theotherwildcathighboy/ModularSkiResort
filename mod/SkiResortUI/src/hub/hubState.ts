@@ -9,6 +9,7 @@
  */
 import { useEffect } from "react";
 import { reportUiError } from "./report";
+import { toggledFolds } from "./hubRules";
 import { bindLocalValue, useValue } from "cs2/api";
 import type { Entity } from "cs2/utils";
 import {
@@ -60,8 +61,11 @@ export const historyScope$ = bindLocalValue<"area" | "city">("area");
 export const historyRange$ = bindLocalValue<string>("months12");
 
 /** "Never a scrollbar" local values (nothing sent to C#):
- *  - folds$: per view, the one open fold (parts.tsx Fold). It works as an accordion: opening one fold closes the other. A view
- *    absent from the map shows FOLD_DEFAULT (all closed). "" = closed by the player. It survives closing the hub. A UI reload resets it.
+ *  - folds$: per view, the open folds (parts.tsx Fold), their ids joined by "," in the order they were opened. T299 (1.1): a fold
+ *    stays open until the player closes it (it was an accordion, so opening one closed the other). The pager pages a view that
+ *    grows taller. A view absent from the map shows FOLD_DEFAULT (all closed). "" = all closed by the player. It survives closing
+ *    the hub. A UI reload resets it.
+ *  - foldLast$: "view|id" of the fold the player toggled last. Its header carries the pager's focus class (fit.tsx useViewPager).
  *  - areaListOpen$: the header's ski-area list (HubHeader AreaList, drawn over the top of the content, not in a portal).
  *  - problemsOpen$: the problems band's +N popover (StatusBlock). Both close when the panel mounts and on an area switch. */
 export const folds$ = bindLocalValue<Readonly<Record<string, string>>>({});
@@ -71,15 +75,24 @@ export const problemsOpen$ = bindLocalValue<boolean>(false);
 /** Contract 51: the Overview shows the Sync card instead of its sections (SyncCard.tsx). An area switch or a view switch closes it. */
 export const syncCardOpen$ = bindLocalValue<boolean>(false);
 
+export const foldLast$ = bindLocalValue<string>("");
+
+/** The view's open folds as one string (ids joined by ","; "" = none). Also the pager's reset key. */
 export function openFold(folds: Readonly<Record<string, string>> | null | undefined, view: string): string {
   const v = folds ? folds[view] : undefined;
   return typeof v === "string" ? v : FOLD_DEFAULT[view] ?? "";
 }
 
+/** True while fold `id` of `view` is open. */
+export function isFoldOpen(folds: Readonly<Record<string, string>> | null | undefined, view: string, id: string): boolean {
+  const s = openFold(folds, view);
+  return s !== "" && s.split(",").indexOf(id) >= 0;
+}
+
 export function toggleFold(view: string, id: string): void {
   const cur = folds$.value ?? {};
-  const open = openFold(cur, view) === id;
-  folds$.update(Object.assign({}, cur, { [view]: open ? "" : id }));
+  foldLast$.update(view + "|" + id);
+  folds$.update(Object.assign({}, cur, { [view]: toggledFolds(openFold(cur, view), id) }));
 }
 
 

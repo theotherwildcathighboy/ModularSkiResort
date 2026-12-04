@@ -207,7 +207,7 @@ export const HUB_LOC = {
   tileLifts: ["SkiResort.Hub.TILE[Lifts]", "Lifts"],
   tileGuests: ["SkiResort.Hub.TILE[Guests]", "Guests"],
   tileMoney: ["SkiResort.Hub.TILE[Money]", "Finances"],
-  tileTipAttraction: ["SkiResort.Hub.TILE_TIP[Attraction]", "How strongly this ski area draws tourists, on the game's scale: a park is about 10, a landmark about 120. The most is 200."],
+  tileTipAttraction: ["SkiResort.Hub.TILE_TIP[Attraction]", "How strongly this ski area draws tourists, on the game's Tourist Appeal scale: a park is about 10, a landmark about 120. Maximum 200."],
   tileTipHeld: ["SkiResort.Hub.TILE_TIP_HELD", "Checking runs and snow after loading. The game keeps the saved score meanwhile."],
   tileTipRuns: ["SkiResort.Hub.TILE_TIP[Runs]", "Runs fully open now, out of all runs in this ski area."],
   tileTipLifts: ["SkiResort.Hub.TILE_TIP[Lifts]", "Complete lifts out of every lift drawn, unfinished ones included. Without power a complete lift stops and adds nothing."],
@@ -563,6 +563,8 @@ export const HUB_LOC = {
   moneyNotePanel: ["SkiResort.Hub.MONEY_NOTE[Panel]", "This month so far. Income, lift costs and run costs: as booked. Buildings and wages: today's rate × the share of the month gone."],
   moneyNoteRwh: ["SkiResort.Hub.MONEY_NOTE[Rwh]", "Detected: Realistic Workplaces. The real bill can differ."],
   moneyTipRwh: ["SkiResort.Hub.MONEY_TIP[Rwh]", "Realistic Workplaces And Households changes staff costs. The real bill can differ."],
+  moneyNoteDistrict: ["SkiResort.Hub.MONEY_NOTE[District]", "A park district covers part of your resort. Guests who paid its entry fee skip the lift ticket."],
+  moneyTipDistrict: ["SkiResort.Hub.MONEY_TIP[District]", "Guests on the game's park district visit pay its entry fee, not the lift ticket. Ski-day guests pay the ticket."],
   moneyNoteEst: ["SkiResort.Hub.MONEY_NOTE[Est]", "≈ Some income or costs are not counted yet. They show as 0 in the net."],
   // the lodge-spend income row (drawn only while lodgeSpendMonth > 0, hubRules.lodgeSpendShown)
   moneyRowLodgeSpend: ["SkiResort.Hub.MONEY_ROW[LodgeSpend]", "Lodge spend"],

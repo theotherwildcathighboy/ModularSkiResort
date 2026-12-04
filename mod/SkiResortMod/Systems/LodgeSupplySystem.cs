@@ -1,6 +1,7 @@
 // The road-optional lodges' city utilities (A-frame, Chalet, Grand: LodgeSupplyRule). Every frame, Game mode only, the system handles each
 // lodge of the attractiveness system's watch list. At a road: vanilla's consumers plus mail and crime. Off-road with a cat track chain (the
-// cached answer, SkiResortAttractivenessSystem.IsSupplied): the five road-only consumers off, with their icons and efficiency factors
+// cached answer, SkiResortAttractivenessSystem.IsSupplied): the road-only consumers off (water, garbage, mail, crime; power too unless the
+// prefab has OptionalElectricity, B5), with their icons and efficiency factors
 // cleaned. Off-road with no chain: vanilla's consumers and warnings. A missing consumer comes back through vanilla's own path: an Updated
 // tag that Game.Buildings.InitializeSystem reads in Modification2. InitializeSystem.cs:178-208 re-adds power, water and garbage when the
 // prefab's archetype has them. It re-adds mail and crime only with RequireRoad (:143-153), which W4 clears, so the road branch adds those
@@ -147,9 +148,27 @@ namespace SkiResortMod.Systems
                 string did;
                 if (mode == LodgeSupplyMode.OffGrid)
                 {
-                    did = RemoveConsumers(lodge);
+                    // B5 (OPP #3): a prefab with the game's OptionalElectricity keeps its power consumer (no warning, no penalty, a line
+                    // powers it). Only the other four go. An old save's lodge lost it: the game re-adds it through one Updated tag.
+                    bool keepsPower = LodgeSupplyRule.KeepsElectricity(PrefabHasOptionalElectricity(lodge));
+                    did = RemoveConsumers(lodge, keepsPower);
                     if (did != null && !changed)
                         w.ReAdds++;
+                    if (keepsPower)
+                    {
+                        bool noPower = !EntityManager.HasComponent<ElectricityConsumer>(lodge);
+                        if (!noPower)
+                            w.SinceTag = -1;
+                        else if (w.SinceTag >= 0)
+                            w.SinceTag++;
+                        if (LodgeSupplyRule.ShouldTagUpdated(mode, noPower, false, w.SinceTag, true) && !EntityManager.HasComponent<Updated>(lodge))
+                        {
+                            EntityManager.AddComponent<Updated>(lodge);
+                            w.SinceTag = 0;
+                            w.Tags++;
+                            did = (did == null ? string.Empty : did + ", ") + "Updated tag (the game re-adds the optional power consumer)";
+                        }
+                    }
                 }
                 else
                 {
@@ -191,12 +210,22 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>Off-grid: removes whichever of the five consumers is present, then the seven icons and the eight factors (their writers
-        /// skip a building without the consumer). Null when nothing was present.</summary>
-        private string RemoveConsumers(Entity lodge)
+        /// <summary>The lodge's prefab carries the game's OptionalElectricity (BuildingFlags.OptionalElectricity, set from the prefab component
+        /// by BuildingInitializeSystem.cs:866-868). Read from the prefab entity, so a prefab set without it keeps the 1.0.x shape.</summary>
+        private bool PrefabHasOptionalElectricity(Entity lodge)
+        {
+            return EntityManager.TryGetComponent(lodge, out PrefabRef pr) &&
+                   EntityManager.TryGetComponent(pr.m_Prefab, out BuildingData data) &&
+                   (data.m_Flags & Game.Prefabs.BuildingFlags.OptionalElectricity) != 0;
+        }
+
+        /// <summary>Off-grid: removes whichever of the consumers is present (the power one stays when <paramref name="keepsPower"/>), then the
+        /// seven icons and the factors (their writers skip a building without the consumer). Null when nothing was present.</summary>
+        private string RemoveConsumers(Entity lodge, bool keepsPower)
         {
             int removed = 0;
-            removed += Remove<ElectricityConsumer>(lodge);
+            if (!keepsPower)
+                removed += Remove<ElectricityConsumer>(lodge);
             removed += Remove<WaterConsumer>(lodge);
             removed += Remove<GarbageProducer>(lodge);
             removed += Remove<MailProducer>(lodge);
@@ -207,7 +236,12 @@ namespace SkiResortMod.Systems
             if (EntityManager.TryGetBuffer(lodge, isReadOnly: false, out DynamicBuffer<Efficiency> factors))
             {
                 for (int i = 0; i < kOffGridFactors.Length; i++)
+                {
+                    // The kept power consumer still writes its two factors every update.
+                    if (keepsPower && (kOffGridFactors[i] == EfficiencyFactor.ElectricitySupply || kOffGridFactors[i] == EfficiencyFactor.ElectricityFee))
+                        continue;
                     BuildingUtils.SetEfficiencyFactor(factors, kOffGridFactors[i], 1f);
+                }
             }
             return removed.ToString(CultureInfo.InvariantCulture) + " consumer(s) removed, icons and factors cleaned";
         }

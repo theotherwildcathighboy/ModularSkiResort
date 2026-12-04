@@ -10,20 +10,20 @@ Resort income: lift tickets, season passes, lessons, lodge spend. The curves tha
 
 ## Income Booking
 
-Resort income is booked as **Public Transport Fees**, always, and reaches the balance through the game's budget like any fare.
+Resort income is booked as **Park Fees**, the game's own fee line for parks, always. It reaches the balance through the game's budget like any fare.
 
-<Shot src="budget.jpg" label="Economy > Budget with a ski resort running: the Public Transport Fees line under Service Fees." />
+<Shot src="budget.jpg" label="Economy > Budget with a ski resort running: the ski resort's income line under Service Fees." />
 
-## Why No Ski Resort Line
+## Why No Ski Resort Line of Its Own
 
 The Economy panel has a fixed set of income lines, and this mod does not modify the game's menus. The game classes a ski
-resort as a park, and parks have no fee line. *Public Transport Fees* is the closest label: a lift ticket is a ride fare.
+resort as a park, so its income goes on the park fee line, *Park Fees*. Before version 1.1 it went on *Public Transport Fees*. Income booked earlier stays on that line, so a year's chart splits between the two lines.
 
 ## Panel Coverage
 
 | Money | In Economy panel | Location |
 |---|---|---|
-| Lift tickets, season passes, lessons, lodge spend | **Yes** | Income: Public Transport Fees |
+| Lift tickets, season passes, lessons, lodge spend | **Yes** | Income: Park Fees |
 | Building upkeep and staff wages (sign, lodges, Ski School, patrol) | **Yes** | Expenses: Parks & Recreation |
 | Lift upkeep (2,500 to 11,000 a month plus a rate per km, by type) | No | Hub, Finances view |
 | Run upkeep (per hectare, by feature: grooming, snowmaking, lights, and cat tracks) | No | Hub, Finances view |
@@ -45,7 +45,7 @@ resort income and is excluded from the hub net.
 <Steps>
 
 1. Hub **Finances** view: note **Lift tickets** and the other income rows, month to date.
-2. **Economy > Budget**: find the **Public Transport Fees** income line.
+2. **Economy > Budget**: find the **Park Fees** income line.
 3. Both should move together. The panel shows a projected monthly rate that the game updates in steps. Expect lag behind the hub, most of all early in a month. (unverified)
 4. Over a month, the treasury changes by the sum of the panel lines minus the lift, run and ski bus costs, which only the hub shows. If it does not, see [Troubleshooting](/guides/troubleshooting/).
 

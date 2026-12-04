@@ -12,14 +12,14 @@ parts:
 
 - `EconomyUtils.AddResources(Resource.Money, -price, household resources)`
 - `PlayerMoney.Add` on the City entity
-- a `ServiceFeeSystem.FeeEvent{m_Amount 1, m_Cost price, PlayerResource.PublicTransport, m_Outside false}` on the fee queue
+- a `ServiceFeeSystem.FeeEvent{m_Amount 1, m_Cost price, SkiLiftTicketSystem.FeeLine = PlayerResource.Leisure since 1.1 (was PublicTransport), m_Outside false}` on the fee queue
 
 One Burst IJob runs per tick that has arrivals (EconomyUtils.cs:307-338, PlayerMoney.cs:33-36). Money moves. None is created or lost. A
 City without PlayerMoney charges nobody: guests go free, with one WARN per load.
 
-## Booked as public transportation fees
+## Booked as Park Fees (the vanilla Leisure fee line)
 
-This is always on (the Options switch and the direct-add path were removed 2026-11-05, DECISIONS 607). Each paid lift ticket, season pass,
+Since 1.1 the line is `PlayerResource.Leisure` ("Park Fees" in the Budget, OPPORTUNITIES #2). Old income stays in the public transport history, so a year chart splits across two lines (R13). Whether the Parks and Recreation budget collects the line is checked in game at the wave merge (B1 report, bridge test). This is always on (the Options switch and the direct-add path were removed 2026-11-05, DECISIONS 607). Each paid lift ticket, season pass,
 lesson and lodge spend enqueues one FeeEvent like the bus fare, so the income shows in the Economy panel. The job does NOT add the total
 to PlayerMoney. BudgetApplySystem.cs:28-60 credits the fee line (CityServiceBudgetSystem.cs:225-226) into PlayerMoney itself. So adding
 it here too would pay the city twice. The system handles the fee queue and its dependency as ResidentAISystem does (:265, :277, :285,

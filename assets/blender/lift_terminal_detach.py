@@ -375,6 +375,14 @@ ROPE_R_SHIPPED = 0.055           # the shipped stations' modeled rope
 # distance, but a modeled 0.048 m rope does not (judge the far preview).
 THIN_ROPE_R = 0.024
 ROPE_R = ROPE_R_SHIPPED           # this build's radius (main: --thin-rope)
+# T307 (the gondola rope at the station): the FG 1.0.4 treatment (lift_terminal RIG_KNUCKLE, T256 OC-3). All three haul-rope
+# lanes draw one vanilla cable mesh (SkiGondolaHaulRope / SkiDetachableHaulRope / SkiFixedGripHaulRope share its CID), about
+# 0.040 m across in game, so the station rope is --thin-rope (r 0.024, as the FG stations). --rope-knuckle adds a short hex
+# collar on each lane end (the HV anchor, where the line's cable meets the station's haul rope): r = ROPE_R + proud, centered
+# on the anchor along the rope, capped on the line side. It hides the open tube end and the kink between the cable and the
+# station rope. False = every shipped station byte for byte (no expression below runs).
+ROPE_KNUCKLE = False
+ROPE_KNUCKLE_SPEC = dict(proud=0.006, length=0.08)
 RIM_W = 0.45
 CORRIDOR = 1.10
 LOT = (2, 4)                   # cells (16 x 32 m)
@@ -2390,6 +2398,12 @@ def build_machine(p):
         # T27: from the anchor (anchor_z = Zr unless ROPE_ON_CROWN) to the wheel tangent
         out.append((_cyl_pts(f"haulrope_{tag}", (p.anchor_x, s * R, anchor_z(p)), (X, s * R, Zr), ROPE_R,
                              6, caps="bottom" if roof_slices_on(p) else "none"), "rope"))   # T273: the stub-tip end
+        if ROPE_KNUCKLE:     # T307: the collar on the lane end (the line-side cap faces the incoming cable)
+            a = Vector((p.anchor_x, s * R, anchor_z(p)))
+            u = (Vector((X, s * R, Zr)) - a).normalized()
+            h = ROPE_KNUCKLE_SPEC["length"] / 2.0
+            out.append((lift_terminal._hex_collar_m(f"haulrope_knuckle_{tag}", a - u * h, a + u * h,
+                                                    ROPE_R + ROPE_KNUCKLE_SPEC["proud"]), "rope"))
     # detach rails: straights + a U-turn tube (MUST-CHANGE 13: kit tube_along, bend_rings 2)
     L = detach_rail(p)
     rr, hw = L["rr"], L["half"]
@@ -7770,6 +7784,8 @@ NOSE_CONTACTS = (
     (r"haulrope_n", r"haulrope_n", "art-601 --thin-rope: the CUT_PIECES of one haul-rope tube meet at their shared cut; on "
      "the thin rope the touching cut faces register a few triangle pairs (one part, not a clash)"),
     (r"haulrope_p", r"haulrope_p", "the same cut on the p lane's tube"),
+    (r"haulrope_knuckle_n", r"haulrope_n", "T307 --rope-knuckle: the haul rope's end sits inside its lane-end collar"),
+    (r"haulrope_knuckle_p", r"haulrope_p", "T307 --rope-knuckle: the same collar on the p lane"),
     (r"guideframe_[np]", r"band_nose_c", "the guide beam's end sockets 3 cm into the nose band's edge"),
     (r"clamp_comm\d+_[lu]", r"commcable_nose", "a cable clamp closes round its cable"),
     (r"commbracket_nose", r"commcable_nose", "the cable leaves the bracket's face"),
@@ -8802,7 +8818,7 @@ def has_emissive_map(table):
 
 
 NO_EMISSIVE_WHY = ("no lamp_ part left: every DQ light is a vanilla sub-object row, so no <name>_Emissive.png is "
-                   "baked or shipped and the importer writes no EmissiveProperties (no purpose-72 surgery step)")
+                   "baked or shipped and the importer writes no EmissiveProperties (no emissive surgery step)")
 
 
 def emissive_stats(asset_dir, name, thr=0.02):
@@ -9825,7 +9841,10 @@ def prefab_numbers(p, bounds_authoring):
                                "line_axle": p.line_axle,
                                "y": round(p.line_axle + gtar + 0.03, 3) if gtar else None,
                                "owner": "line lens (pre-pin fallback only)"}),
-        "emissive": {"purpose": 72, "intensity": 0.6},
+        # B2 emissive audit (T310): the surgery value is 34 DecorativeLight at intensity 0, as shipped. 72 BuildingActive
+        # never lights a station (PIPELINE constants "Emissive purposes", preflight EMISSIVE), and DECISIONS 347 keeps our
+        # window plates dark by day (34 has no night gate). The old 72 / 0.6 contract was never what the prefabs carried.
+        "emissive": {"purpose": 34, "intensity": 0.0},
     }
     if ROPE_ON_CROWN:
         nums["rope_on_crown"] = rope_on_crown_block(p)
@@ -9922,6 +9941,9 @@ def parse_args(argv=None):
     ap.add_argument("--thin-rope", action="store_true", dest="thin_rope",
                     help="art-601 #10: the modeled station rope at THIN_ROPE_R (the lines' 0.048 m rope), a new letter; "
                          "off = the shipped radius 0.055")
+    ap.add_argument("--rope-knuckle", action="store_true", dest="rope_knuckle",
+                    help="T307: a hex collar on each haul rope's lane end (ROPE_KNUCKLE, the FG 1.0.4 treatment; use with "
+                         "--thin-rope); off = the shipped station byte for byte")
     ap.add_argument("--no-hosted-tower", action="store_true", dest="no_hosted_tower",
                     help="DQ base (art-601) or gondola base (r611), BASE_NOSE_TRAIN: no hosted ETDQ / ETGDO; the base "
                          "carries the top's nose train. "
@@ -10097,6 +10119,8 @@ def main(argv=None):
     ROPE_ON_CROWN = bool(args.rope_on_crown)     # T27: every run follows its own args (tests call main() in-process)
     BASE_NOSE_TRAIN = bool(args.no_hosted_tower)
     ROPE_R = THIN_ROPE_R if args.thin_rope else ROPE_R_SHIPPED   # every run follows its args (tests call main())
+    global ROPE_KNUCKLE
+    ROPE_KNUCKLE = bool(args.rope_knuckle)       # T307: every run follows its own args
     if BASE_NOSE_TRAIN and args.kind != "base":
         raise SystemExit("--no-hosted-tower is base only (DQ or gondola)")
     import cs2_sheaves as S
@@ -10363,8 +10387,8 @@ def main(argv=None):
     nums = prefab_numbers(p, (bb_lo, bb_hi))
     nums["emissive"]["lamps"] = sum(1 for n in table if n.startswith("lamp_"))
     if not emis_map:
-        # no map -> the importer writes no EmissiveProperties: the surgery has nothing to set (the purpose-72 /
-        # intensity-0.6 pair of the lit builds is kept as `was` for the ledger, not as a value to paste)
+        # no map -> the importer writes no EmissiveProperties: the surgery has nothing to set (the purpose-34 /
+        # intensity-0 pair of the lit builds is kept as `was` for the ledger, not as a value to paste)
         was = {k_: nums["emissive"][k_] for k_ in ("purpose", "intensity")}
         nums["emissive"] = {"map": None, "purpose": None, "intensity": None, "lamps": 0, "was": was,
                             "why": NO_EMISSIVE_WHY}
@@ -10400,6 +10424,8 @@ def main(argv=None):
     fine_block = fine_detail_block(p, name, table, fine_nums) if FINE_DETAIL else None
     cs2_validate.write_manifest(asset_dir, name, {
         "generator": GENERATOR, "kind": "building", "variant": p.variant, "rope_r_m": ROPE_R,
+        **({"rope_knuckle": dict(ROPE_KNUCKLE_SPEC, r_m=round(ROPE_R + ROPE_KNUCKLE_SPEC["proud"], 4), ticket="T307")}
+           if ROPE_KNUCKLE else {}),
         "spec": "dq-terminal.md + dq-terminal-skeptic.md MUST-CHANGE 1-13 + Revision 1 "
                 "(verdicts-2026-10-11.md #3-4: front ladder, one underside ladder, gangplank, "
                 "no left-flank railings, sign band, housing windows) + Revision 1b polish "

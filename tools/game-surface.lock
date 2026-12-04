@@ -13,10 +13,12 @@ type Game.Areas.AreaType enum 0bed7807c1 burst:r:SkiRunOutlineSystem None=-1 Lot
 type Game.Areas.AreaTypeMask enum a5df155c67 None=0 Lots=1 Districts=2 MapTiles=4 Spaces=8 Surfaces=16 OverlayDistricts=32
 type Game.Areas.AreaUtils class c66b172ed0
 type Game.Areas.Clear struct 9768c602ec
+type Game.Areas.CurrentOverlayDistrict struct bb565b984b m_District:Entity
 type Game.Areas.Geometry struct a191a019a5 burst:r:SkiDaySystem m_Bounds:Bounds3 m_CenterPosition:float3 m_SurfaceArea:float
 type Game.Areas.GeometryFlags enum f1b9e4315c burst:r:SkiRunOutlineSystem PhysicalGeometry=1 CanOverrideObjects=2 ProtectedArea=4 ClearArea=8 ClipTerrain=16 ShiftTerrain=32 OnWaterSurface=64 PseudoRandom=128 RequireWater=256 HiddenIngame=512 SubAreaBatch=1024
 type Game.Areas.GeometrySystem class 62c5293e71
 type Game.Areas.HangaroundLocation struct ba08b02559
+type Game.Areas.LeisureDistrict struct 438841f10d m_TargetEvents:int m_EnterEvents:int m_LeaveEvents:int m_LeaveBeforeEnterEvents:int m_LeaveReason_Default:int m_LeaveReason_VisitComplete:int m_LeaveReason_Death:int m_LeaveReason_HealthProblems:int m_LeaveReason_LeaveCity:int m_LeaveReason_GoSleep:int m_LeaveReason_GoWork:int m_LeaveReason_GoSchool:int m_LeaveReason_GoShopping:int m_LeaveReason_VisitRevert:int m_LeaveReason_InvalidDestination:int m_LeaveReason_LeisureTimeUp:int m_LeaveReason_ProviderFailed:int m_LeaveReason_NothingLeftToVisit:int m_LeaveReason_AmenitiesNotFound:int m_LeaveReason_RoundTripTooLong:int m_LeaveReason_BuildingsFull:int m_LeaveBeforeEnterReason_Default:int m_LeaveBeforeEnterReason_Death:int m_LeaveBeforeEnterReason_HealthProblems:int m_LeaveBeforeEnterReason_LeaveCity:int m_LeaveBeforeEnterReason_GoSleep:int m_LeaveBeforeEnterReason_GoWork:int m_LeaveBeforeEnterReason_GoSchool:int m_LeaveBeforeEnterReason_GoShopping:int m_LeaveBeforeEnterReason_VisitRevert:int m_LeaveBeforeEnterReason_InvalidDestination:int m_LeaveBeforeEnterReason_LeisureTimeUp:int m_LeaveBeforeEnterReason_ProviderFailed:int m_LeaveBeforeEnterReason_NothingLeftToVisit:int m_LeaveBeforeEnterReason_RoundTripTooLong:int m_TotalEntryFees:int m_FirstVisitorFrame:uint m_FairPrice:float m_ProviderCount:int m_BaseLeisurePoints:int m_AppealPoints:float m_ZooBuildingCount:int m_AmusementBuildingCount:int m_NatureBuildingCount:int m_CityParkBuildingCount:int m_PointsPerVisit:float m_VisitLength:float m_OtherLeisurePoints:int
 type Game.Areas.MapFeature enum 06a10c2e34 None=-1 Area=0 BuildableLand=1 FertileLand=2 Forest=3 Oil=4 Ore=5 SurfaceWater=6 GroundWater=7 Fish=8 Count=9
 type Game.Areas.MapTileSystem class ed58bc65e6
 type Game.Areas.Node struct fec35a2838 burst:r:SkiDaySystem,SkiRunOutlineSystem m_Position:float3 m_Elevation:float
@@ -84,6 +86,7 @@ type Game.Buildings.WaterConsumerFlags enum 8fc6712ac1 None=0 WaterConnected=1 S
 type Game.Buildings.ZoneCheckSystem class 28898a0a16
 type Game.CameraController class ac57d2c5f6
 type Game.CinematicCameraController class eab75b1b0a
+type Game.Citizens.AreaVisitor struct 0deb9dd8f6 m_VisitorEntity:Entity
 type Game.Citizens.Arrived struct dd560045fb
 type Game.Citizens.AttendingMeeting struct 63af5af8c7 burst:r:SkiDaySystem m_Meeting:Entity
 type Game.Citizens.BicycleOwner struct 2d4ede035c burst:r:SkiDaySystem m_Bicycle:Entity
@@ -125,7 +128,7 @@ type Game.City.CityModifierType enum 1ce7792da6 Attractiveness=0 CrimeAccumulati
 type Game.City.CityServiceUpkeep struct 7b842a4d6a
 type Game.City.CityUtils class 0347fe3494
 type Game.City.PlayerMoney struct 8512188490 burst:r:SkiLiftTicketSystem m_Money:int m_Unlimited:bool
-type Game.City.PlayerResource enum 68fa8a35f1 burst:r:SkiLiftTicketSystem Electricity=0 Healthcare=1 BasicEducation=2 SecondaryEducation=3 HigherEducation=4 Garbage=5 Water=6 Mail=7 PublicTransport=8 FireResponse=9 Police=10 Sewage=11 Parking=12 Leisure=13 Count=14
+type Game.City.PlayerResource enum 68fa8a35f1 Electricity=0 Healthcare=1 BasicEducation=2 SecondaryEducation=3 HigherEducation=4 Garbage=5 Water=6 Mail=7 PublicTransport=8 FireResponse=9 Police=10 Sewage=11 Parking=12 Leisure=13 Count=14
 type Game.City.Population struct 44f43669fb burst:r:SkiDaySystem m_Population:int m_PopulationWithMoveIn:int m_AverageHappiness:int m_AverageHealth:int
 type Game.City.StatisticType enum 9e2d610c2b Invalid=-1 Population=0 Money=1 Income=2 Expense=3 Trade=4 HouseholdWealth=5 HouseholdCount=6 ServiceWealth=7 ServiceCount=8 ServiceWorkers=9 ServiceMaxWorkers=10 ProcessingWealth=11 ProcessingCount=12 ProcessingWorkers=13 ProcessingMaxWorkers=14 Wellbeing=15 Health=16 WorkerCount=17 Unemployed=18 EducationCount=19 TouristCount=20 TouristIncome=21 LodgingUsed=22 LodgingTotal=23 DeathRate=24 CollectedMail=25 DeliveredMail=26 BirthRate=27 CitizensMovedIn=28 CitizensMovedAway=29 PassengerCountBus=30 PassengerCountSubway=31 PassengerCountTram=32 PassengerCountTrain=33 PassengerCountTaxi=34 PassengerCountAirplane=35 PassengerCountShip=36 CrimeRate=37 CityServiceWorkers=38 CityServiceMaxWorkers=39 OfficeWealth=40 OfficeCount=41 OfficeWorkers=42 OfficeMaxWorkers=43 ResidentialTaxableIncome=44 CommercialTaxableIncome=45 IndustrialTaxableIncome=46 OfficeTaxableIncome=47 CargoCountTruck=48 CargoCountTrain=49 CargoCountShip=50 CargoCountAirplane=51 SeniorWorkerInDemandPercentage=52 CrimeCount=53 EscapedArrestCount=54 AdultsCount=55 Age=56 WellbeingLevel=57 HealthLevel=58 HomelessCount=59 PassengerCountFerry=60 MovedAwayReason=61 Count=62
 type Game.Common.Applied struct eca5a7bf6d

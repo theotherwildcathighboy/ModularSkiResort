@@ -52,7 +52,8 @@ namespace SkiResortMod
         /// <summary>One-shot moves of renamed options. T160 (post-release round 1): a 1.0.0 cat track max grade in percent that the player
         /// changed becomes the new degrees option, and the hidden legacy value goes back to its default so this runs once.
         /// 1.0.2 (DECISIONS 677): the season pass price becomes money. SeasonPassPrice takes the pass price the player had, the legacy
-        /// SeasonPassMultiplier x the lift ticket price (SkiMoneyRules.PassPriceFromMultiplier), once (SeasonPassPriceMigrated).</summary>
+        /// SeasonPassMultiplier x the lift ticket price (SkiMoneyRules.PassPriceFromMultiplier), once (SeasonPassPriceMigrated).
+        /// T313 (1.1): the cold tourism on / off option becomes the threshold slider (on = -30, off = -10), once (ColdThresholdMigrated).</summary>
         private static void MigrateSettings()
         {
             try
@@ -72,6 +73,14 @@ namespace SkiResortMod
                     Settings.SeasonPassPriceMigrated = true;
                     Settings.ApplyAndSave();
                     Log.Info($"Options: season pass price {multiplier} x the lift ticket {ticket} moved to {Settings.SeasonPassPrice} (1.0.2)");
+                }
+                if (!Settings.ColdThresholdMigrated)
+                {
+                    bool legacy = Settings.ColdWeatherTourism;
+                    Settings.ColdTourismThresholdC = ColdTourismRules.FromLegacy(legacy);
+                    Settings.ColdThresholdMigrated = true;
+                    Settings.ApplyAndSave();
+                    Log.Info($"Options: cold tourism option {(legacy ? "on" : "off")} moved to a threshold of {Settings.ColdTourismThresholdC} C (T313)");
                 }
             }
             catch (Exception e)
@@ -625,6 +634,10 @@ namespace SkiResortMod
             // (SystemOrder.cs:118, ModificationSystem.cs:19-26) before the cleanup collects it (SystemOrder.cs:50-54,
             // PrepareCleanUpSystem.cs:48-52). ModificationSystem runs in MainLoop (SystemOrder.cs:60), so this runs paused or not.
             updateSystem.UpdateAt<LodgeSupplySystem>(SystemUpdatePhase.Modification1);
+
+            // Park district check (B5): counts the city's vanilla LeisureDistrict entities every 256 frames and answers which counted guest already
+            // paid a district entry (DistrictCoverRule). Read-only, keyed on presence never DLC ownership. Phase not load-bearing.
+            updateSystem.UpdateAt<LeisureDistrictCheckSystem>(SystemUpdatePhase.GameSimulation);
 
             // Park rules (game 1.7): park maintenance kept full (factor 1, no Low maintenance icon, no van), no visitor icons, no visitor
             // capacity on our resort buildings, as on 1.6.4. Anchor AND interval (1024, the ParkAISystem interval) are load-bearing: it

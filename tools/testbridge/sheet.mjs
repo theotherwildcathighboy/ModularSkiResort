@@ -163,7 +163,7 @@ async function runStep(raw, no, depth) {
             const r = page(`__dload(${JSON.stringify(need(st, 'save'))})`, 90);
             rec.reply = String(r.value);
             if (!/^loading /.test(String(r.value))) throw new Error(`load did not start: ${r.value}`);
-            try { execFileSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', WAIT, '-Load', '-Since', sinceText, '-TimeoutSec', '900'], { stdio: 'pipe', timeout: 960000 }); }
+            try { execFileSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', WAIT, '-Load', '-Since', sinceText, '-TimeoutSec', '900', '-Expect', need(st, 'save')], { stdio: 'pipe', timeout: 960000 }); }
             catch (e) { throw new Error('the game did not report READY after the load: ' + String(e.stdout || e.message).slice(0, 200)); }
             inject();
             op({ op: 'autosave', on: false });

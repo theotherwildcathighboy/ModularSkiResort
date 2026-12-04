@@ -145,8 +145,8 @@ function OkPanel({ onClose, stampNote }: HubPanelProps & { stampNote: string | n
   if (foldSeen.current.view !== view) foldSeen.current = { view, fold, seq: foldSeen.current.seq };
   else if (foldSeen.current.fold !== fold) foldSeen.current = { view, fold, seq: foldSeen.current.seq + 1 };
   const viewPager = useViewPager(viewRef, contentRef, hasSign && view !== "runs" && view !== "lifts",
-    `${view}|${fold}|${areaKey}`, styles.foldRow, `${footerShape}|${problemsListOpen ? "p" : ""}`, styles.foldRowOpen, foldSeen.current.seq, styles.pagerKeepTail,
-    [], [], styles.divider);
+    `${view}|${fold}|${areaKey}`, styles.foldRow, `${footerShape}|${problemsListOpen ? "p" : ""}`, styles.foldRowLast, foldSeen.current.seq, styles.pagerKeepTail,
+    [], [], styles.divider, `${view}|${areaKey}`);
 
   // Plain markup only: an error-boundary fallback must not be able to throw
   const title = t(LOC.title);

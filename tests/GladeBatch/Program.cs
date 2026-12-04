@@ -73,6 +73,7 @@ namespace GladeBatch
             }
             Stopwatch total = Stopwatch.StartNew();
 
+            OrphanRuleTests();
             Seed32Tests();
             ThinSelectTests();
             DegenerateTests();

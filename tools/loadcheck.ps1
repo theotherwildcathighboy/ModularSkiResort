@@ -42,7 +42,7 @@
   Exit: 0 every part PASS, 1 a part FAILed, 2 a precondition failed (game, bridge, save), 3 the run broke off.
 
 .PARAMETER Save
-  The baseline .cok. Default: the newest *.cok in release/saves-by-release/.
+  The baseline .cok. Default: the newest *.cok in release/saves-by-release/ (never a *_fixture-* file).
 
 .PARAMETER NoLoad
   Check the city that is loaded now (no copy, no load). The log scan then covers the whole session. The baseline diff runs
@@ -195,9 +195,9 @@ function Install-SaveCopy([string]$source, [string]$gameName) {
     return $target
 }
 
-function Wait-Ready([datetime]$since) {
+function Wait-Ready([datetime]$since, [string]$expect) {
     # -Load: answers a dialog that shows after __dload returned, and does not take the READY that follows a save for a load.
-    $out = & powershell -NoProfile -ExecutionPolicy Bypass -File $WaitReady -Load -Since $since.ToString('yyyy-MM-ddTHH:mm:ss.fff') -TimeoutSec 900
+    $out = & powershell -NoProfile -ExecutionPolicy Bypass -File $WaitReady -Load -Since $since.ToString('yyyy-MM-ddTHH:mm:ss.fff') -TimeoutSec 900 -Expect $expect
     $code = $LASTEXITCODE
     $out | ForEach-Object { Write-Output "  $_" }
     if ($code -ne 0) { Stop-Check 3 "the game did not report READY after the load (wait-ready exit $code)" }
@@ -210,6 +210,8 @@ function Wait-Report([int]$timeoutSec) {
         Start-Sleep -Seconds 5
         $s = Invoke-Bridge @{ op = 'loadcheck'; action = 'status' }
         if ($s.state -eq 'done' -or $s.state -eq 'failed') { return $s }
+        # A growing city queues unlock and milestone panels that force a pause: clear them so the motion sample and the month run.
+        try { $null = Invoke-Page '__dclearPopups()' 60 } catch { }
         if (((Get-Date) - $lastPrint).TotalSeconds -ge 30) {
             $lastPrint = Get-Date
             $extra = if ($s.phase -eq 'month') { " date $($s.date), $($s.monthFrames) frames, turned $($s.monthTurned), $($s.elapsedS) s" } else { '' }
@@ -246,7 +248,7 @@ function Load-City([string[]]$names, [string]$label) {
         Stop-Check 2 "the load did not start ($r). 'no save <name>' means the game does not list the copy: stage it with the game closed (loadcheck.ps1 -StageOnly), then start the game (T205)."
     }
     # (The page helper __dload calls loadcheck/loadMark just before the load dialog click: the debug port does not answer while the load runs.)
-    Wait-Ready $t
+    Wait-Ready $t $script:StagedName
     Invoke-Node @('--inject', $Helpers, '--force') | Out-Null
     $pop = Invoke-Page '__dclearPopups()' 120
     if ("$pop" -notmatch ' 0$') { Write-Output "  $pop (each one paused the simulation)" }
@@ -348,7 +350,7 @@ function ConvertTo-OrderedCounts($obj) {
 if ($StageOnly) {
     if (Get-Process Cities2 -ErrorAction SilentlyContinue) { Stop-Check 2 '-StageOnly runs with the game CLOSED: it indexes the Saves folder at its start (T205).' }
     if (-not $Save) {
-        $Save = Get-ChildItem $SavesByRelease -Filter *.cok -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending |
+        $Save = Get-ChildItem $SavesByRelease -Filter *.cok -ErrorAction SilentlyContinue | Where-Object { $_.Name -notlike '*_fixture-*' } | Sort-Object LastWriteTime -Descending |
             Select-Object -First 1 -ExpandProperty FullName
     }
     if (-not $Save -or -not (Test-Path $Save)) { Stop-Check 2 "no baseline save to stage (-Save <file> or $SavesByRelease)" }
@@ -377,7 +379,7 @@ if ($world) {
 $worldGate = [bool]($world -and $world.world -eq 'PLAYER' -and $world.playsetOk)
 
 if (-not $Save -and -not $NoLoad) {
-    $Save = Get-ChildItem $SavesByRelease -Filter *.cok -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending |
+    $Save = Get-ChildItem $SavesByRelease -Filter *.cok -ErrorAction SilentlyContinue | Where-Object { $_.Name -notlike '*_fixture-*' } | Sort-Object LastWriteTime -Descending |
         Select-Object -First 1 -ExpandProperty FullName
     if (-not $Save) { Stop-Check 2 "no baseline save in $SavesByRelease (README there: how to make one)" }
 }

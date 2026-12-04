@@ -3,12 +3,14 @@
 // - LS4-LS9: the chain walk over real RunLinks
 // - LS10: the hold
 // - LS11-LS13: the switch's decisions and the per-building road test
+// - LS14: B5 optional power (OffGridKeepsElectricity, the three prefabs carry OptionalElectricity)
 // - LC1-LC6: the carrier rule (b1)
 // - LC7: the SignNoRoad row
 // - LN1-LN12: the same-tier lodge numbers and the custom name shown instead (LodgeNumberRule).
 
 using System;
 using System.Collections.Generic;
+using System.IO;
 using SkiResortMod.Systems;
 using Unity.Mathematics;
 
@@ -71,6 +73,17 @@ namespace BuildingBatch
                 LodgeSupplyRule.Reach(Outlines, Areas, IsTrack, m_Links, Roots, RootAreas, m_Reached, m_Stack);
                 return LodgeSupplyRule.Supplied(Lot(x, z), area, Outlines, Areas, m_Reached);
             }
+        }
+
+        private static int CountOf(string text, string needle)
+        {
+            int n = 0, at = 0;
+            while ((at = text.IndexOf(needle, at, StringComparison.Ordinal)) >= 0)
+            {
+                n++;
+                at += needle.Length;
+            }
+            return n;
         }
 
         public static void Run(Func<bool, string, string, bool> check)
@@ -181,6 +194,28 @@ namespace BuildingBatch
                   !LodgeSupplyRule.CountsAsNoRoad(LodgeRoadRule.Mountain, false, false), "LS13f", "the hub row: only off-road with no chain");
             check(LodgeSupplyRule.JobsLeave(opt, false, true) && !LodgeSupplyRule.JobsLeave(opt, true, true) && !LodgeSupplyRule.JobsLeave(opt, false, false) &&
                   !LodgeSupplyRule.JobsLeave(LodgeRoadRule.Mountain, false, true), "LS13g", "own jobs leave only an off-road lodge on a chain");
+
+            // LS14 (B5, OPP #3): an off-grid lodge keeps its power consumer when its prefab carries OptionalElectricity.
+            check(LodgeSupplyRule.OffGridKeepsElectricity && LodgeSupplyRule.KeepsElectricity(true) && !LodgeSupplyRule.KeepsElectricity(false), "LS14",
+                  "power is kept only for a prefab with the flag (a prefab set without it keeps the 1.0.x shape)");
+            check(LodgeSupplyRule.ShouldTagUpdated(LodgeSupplyMode.OffGrid, true, false, -1, true) && !LodgeSupplyRule.ShouldTagUpdated(LodgeSupplyMode.OffGrid, true, false, -1, false) &&
+                  !LodgeSupplyRule.ShouldTagUpdated(LodgeSupplyMode.OffGrid, false, false, -1, true) && !LodgeSupplyRule.ShouldTagUpdated(LodgeSupplyMode.OffGrid, true, true, -1, true), "LS14b",
+                  "an old save's off-grid lodge that lost its power consumer is tagged back, only with the flag, and never destroyed or abandoned");
+            check(!LodgeSupplyRule.ShouldTagUpdated(LodgeSupplyMode.OffGrid, true, false, 1, true) &&
+                  LodgeSupplyRule.ShouldTagUpdated(LodgeSupplyMode.OffGrid, true, false, LodgeSupplyRule.RetagUpdates, true), "LS14c", "the power re-tag is limited like the others");
+            {
+                // The three road-optional prefabs carry the component, the Hut and the Summit do not (their power is 0 already).
+                foreach (string n in new[] { "SkiAFrameDayLodge", "SkiLodgeMid", "SkiLodgeGrand" })
+                {
+                    string text = File.ReadAllText(Path.Combine("gamedata-mirror", "ImportedData", n, n + ".Prefab"));
+                    check(CountOf(text, "Game.Prefabs.OptionalElectricity, Game") == 1, "LS14d", n + " carries exactly one OptionalElectricity component");
+                }
+                foreach (string n in new[] { "SkiLodgeHut", "SkiLodgeSummit" })
+                {
+                    string text = File.ReadAllText(Path.Combine("gamedata-mirror", "ImportedData", n, n + ".Prefab"));
+                    check(CountOf(text, "OptionalElectricity") == 0, "LS14e", n + " does not (no power use, no consumer to keep)");
+                }
+            }
 
             // LC1: the pick: nearest to the sign, ties by entity.
             EntityRef a = new EntityRef(10, 1), b = new EntityRef(20, 1);

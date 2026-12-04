@@ -1,9 +1,9 @@
 // T289 cold-weather tourism (1.0.4). The rule is ColdTourismRules (pure, ResortBatch TB-8). This part of ResortTourismBonusSystem:
 //   1. counts the open ski areas in Recompute (ColdTourismRules.IsOpenArea over the same area scores the bonus reads);
-//   2. while the option is on and at least one area is open, writes ColdTourismRules.ColdThresholdOpenC into the
+//   2. while the threshold is colder than the game's and at least one area is open, writes it (ColdTourismRules.ThresholdC) into the
 //      AttractivenessParameterData singleton's m_ExtremeTemperature.x. Only .x. m_TemperatureAffect is never touched (its y is the hot side's too);
 //   3. writes the PREFAB's value back (AttractivenessParametersPrefab through PrefabSystem, never the live singleton, so our own write can
-//      never become the "original") when no area is open, when the option is off, before every load (OnGamePreload) and on every load.
+//      never become the "original") when no area is open, when the threshold is -10 (the game's own), before every load (OnGamePreload) and on every load.
 //      A game restart rebuilds the singleton from the prefab anyway.
 //
 // Engine facts (decompile 1.6.0f1, same lines in 1.6.2f1 and 1.6.4f1):
@@ -36,7 +36,7 @@ namespace SkiResortMod.Systems
         private int m_OpenAreas;          // open ski areas at the last Recompute
         private bool m_ColdEvaluated;     // the state below was applied at least once since the load
         private bool m_ColdEngaged;       // the state applied last
-        private bool m_ColdOption = ColdTourismRules.DefaultEnabled;
+        private int m_ColdThreshold = ColdTourismRules.DefaultThresholdC;
         private bool m_ColdWritten;       // the singleton holds our value now (cleared by a restore). Survives a load on purpose.
         private bool m_ColdMissingLogged, m_ColdLoggedOnce;
 
@@ -72,17 +72,17 @@ namespace SkiResortMod.Systems
         /// <summary>Every simulation frame after the settle. Cheap unless the wanted state changed: one setting read and two compares.</summary>
         private void StepCold()
         {
-            bool option = SkiResortSettings.ColdWeatherTourismOf(Mod.Settings);
-            bool engaged = ColdTourismRules.Engaged(option, m_OpenAreas);
-            if (m_ColdEvaluated && engaged == m_ColdEngaged && option == m_ColdOption)
+            int threshold = SkiResortSettings.ColdThresholdCOf(Mod.Settings);
+            bool engaged = ColdTourismRules.Engaged(threshold, m_OpenAreas);
+            if (m_ColdEvaluated && engaged == m_ColdEngaged && threshold == m_ColdThreshold)
                 return;
             m_ColdEvaluated = true;
             m_ColdEngaged = engaged;
-            m_ColdOption = option;
+            m_ColdThreshold = threshold;
             string reason = engaged
-                ? string.Format(CultureInfo.InvariantCulture, "{0} ski area(s) open, option on", m_OpenAreas)
-                : option ? "no ski area open" : "option off";
-            ApplyCold(option, m_OpenAreas, reason);
+                ? string.Format(CultureInfo.InvariantCulture, "{0} ski area(s) open, threshold {1} C", m_OpenAreas, threshold)
+                : threshold < ColdTourismRules.OffThresholdC ? "no ski area open" : "threshold -10 C (the game's own)";
+            ApplyCold(threshold, m_OpenAreas, reason);
         }
 
         /// <summary>Writes the vanilla value back if the singleton holds ours. Safe outside a game (menu, editor).</summary>
@@ -90,22 +90,22 @@ namespace SkiResortMod.Systems
         {
             if (!m_ColdWritten)
                 return;
-            ApplyCold(false, 0, reason);
+            ApplyCold(ColdTourismRules.OffThresholdC, 0, reason);
         }
 
         /// <summary>The one write. Main thread.</summary>
-        private void ApplyCold(bool option, int openAreas, string reason)
+        private void ApplyCold(int threshold, int openAreas, string reason)
         {
             if (!TryColdSingleton(out Entity entity, out float vanillaX))
                 return;
-            float target = ColdTourismRules.ThresholdC(option, openAreas, vanillaX);
-            bool engaged = ColdTourismRules.Engaged(option, openAreas);
+            float target = ColdTourismRules.ThresholdC(threshold, openAreas, vanillaX);
+            bool engaged = ColdTourismRules.Engaged(threshold, openAreas);
             if (!m_ColdLoggedOnce)
             {
                 m_ColdLoggedOnce = true;
                 Mod.Log.Info(string.Format(CultureInfo.InvariantCulture,
-                    "Cold tourism: option {0}; vanilla cold threshold {1:0.#} C (prefab), {2:0.#} C while a ski area is open",
-                    SkiResortSettings.ColdWeatherTourismOf(Mod.Settings) ? "on" : "off", vanillaX, ColdTourismRules.ThresholdC(true, 1, vanillaX)));
+                    "Cold tourism: threshold setting {0} C; vanilla cold threshold {1:0.#} C (prefab), {2:0.#} C while a ski area is open",
+                    SkiResortSettings.ColdThresholdCOf(Mod.Settings), vanillaX, ColdTourismRules.ThresholdC(SkiResortSettings.ColdThresholdCOf(Mod.Settings), 1, vanillaX)));
             }
             if (!engaged && !m_ColdWritten)
                 return;   // never ours: leave vanilla, a game mode or another mod alone

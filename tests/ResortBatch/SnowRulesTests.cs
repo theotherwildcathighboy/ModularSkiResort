@@ -111,8 +111,7 @@ namespace ResortBatch
             f[0] = 60; k[0] = 30;
             v = RunSnowRules.WorstBandShare(f, k, 0, out bottom);
             check(float.IsNaN(v), W, "a flat run in one band: no band rule (" + v + ")");
-            // the rule off, NaN area
-            check(RunSnowRules.OpenShare(0.63f, 0f, false) == 0.63f, W, "Options off: the area share");
+            // NaN area (T311: the top-to-bottom rule has no off switch any more)
             check(float.IsNaN(RunSnowRules.OpenShare(float.NaN, 0.5f)), W, "NaN area stays NaN");
             // a fully open run has no gap even when the band rule lowers its share a little
             check(RunSnowRules.Gap(0.95f, 0.8f, true) == RunSnowGap.None, W, "multiplier 1: no gap line");

@@ -1251,7 +1251,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.TILE[Lifts]", "Lifts" },
                 { "SkiResort.Hub.TILE[Guests]", "Guests" },
                 { "SkiResort.Hub.TILE[Money]", "Finances" },
-                { "SkiResort.Hub.TILE_TIP[Attraction]", "How strongly this ski area draws tourists, on the game's scale: a park is about 10, a landmark about 120. The most is 200." },
+                { "SkiResort.Hub.TILE_TIP[Attraction]", "How strongly this ski area draws tourists, on the game's Tourist Appeal scale: a park is about 10, a landmark about 120. Maximum 200." },
                 { "SkiResort.Hub.TILE_TIP_HELD", "Checking runs and snow after loading. The game keeps the saved score meanwhile." },
                 { "SkiResort.Hub.TILE_TIP[Runs]", "Runs fully open now, out of all runs in this ski area." },
                 // The carriers stop without power (ChairPinSystem hold, the tram Held), CG-T8.
@@ -1971,6 +1971,9 @@ namespace SkiResortMod
                 // 1.0.5 parking gate (DECISIONS 704): the Guests view's ski-day line when parking limits the room, and its tooltip.
                 { "SkiResort.Hub.SKI_DAYS[RoomParking]", "Parking limits it to {N}" },
                 { "SkiResort.Hub.SKI_DAYS_TIP[Parking]", "Car guests need free parking within 600 m of a road lodge. Other guests still come. To raise it, add parking near a road lodge." },
+                // B5 park district note (contract 63): the Finances view, under the ticket row, while any resort building stands in a vanilla park district.
+                { "SkiResort.Hub.MONEY_NOTE[District]", "A park district covers part of your resort. Guests who paid its entry fee skip the lift ticket." },
+                { "SkiResort.Hub.MONEY_TIP[District]", "Guests on the game's park district visit pay its entry fee, not the lift ticket. Ski-day guests pay the ticket." },
 
                 // --- Lift tooltips --------------------------------------------------------------------------
                 // Read by SkiLiftTooltipSystem through LocalizedString.Id(key), built once. These are not SkiResort.Hub.* keys, so the UI

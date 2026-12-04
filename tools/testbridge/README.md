@@ -102,6 +102,7 @@ Every reply is a JSON string with `ok`, and `error` when `ok` is false.
 | `heights` | `x0`, `z0`, `x1`, `z1`, `step` | terrain height grid, `min`, `max`. Use it to pick test sites by slope without a screenshot |
 | `snow` | `points` (`[[x, z], ...]`) and/or a grid `x0`, `z0`, `x1`, `z1`, `step` (at most 4,096 points) | the game's own snow depth (m) per point from `SnowSystem.SnowDepth`, plus `count`, `meanM`, `maxM`, `shareOpenBar` (at or above 0.91 m) and `shareKeepBar` (0.30 m). One 4 MB readback per call. Read-only |
 | `runSnow` | optional `step` (m, default 8), `limit` (default 200), `entity` (an index) | the hub's run rows (`openState` 0 closed, 1 patchy, 2 open; `snowPct`, `estimated`, `depthCm`, `gunWhy`, `openFactor` (the multiplier), `snowGap` (T268: 0 none, 1 bottom, 2 partway, -1 on a build without it)) next to `game`: the game's snow on a grid inside each run's outline (`count`, `meanM`, `maxM`, `shareOpenBar`, `shareKeepBar`, `center`). The rows refresh only while the hub panel is open. Read-only |
+| `upkeep` | | what the mod bills right now: `monthlyRate`, `runs` and `tracks` by feature (`Snowmaking`, `Grooming`, `Lights` per month, and their hectares), `debited` since the load, `monthFrames`, `idle` (reflection on `SkiRunUpkeepSystem`) |
 | `vfxprobe` | `action`: `list` (optional `names`), `swap` (`from`, `to`), `set` (`on`, `name`, `value`), `tilt` (`prefabMatch`, `effect`, `pitch`, `yaw`, `roll` in degrees; or `reset`), `restore` | T270: probes a vanilla VFX graph as a snow-gun plume. `list`: per `VFX <prefab>` VisualEffect the asset, exposed properties, events and live particles. `swap` puts another graph on one VisualEffect (our plume only), `set` an exposed property, `tilt` the gun prefabs' Effect rotation. Changes live only in this run of the game; `restore` puts them back. Header of `TestBridgeSystem.VfxProbe.cs` |
 | `errors` | optional `clear` | game errors and exceptions since the last clear, with `serial`. It includes mods whose errors never reach a dialog |
 | `climate` | optional `prefab` (a climate prefab: the city's climate, a saved value, so on a throwaway run only); any of `date`, `temperature`, `precipitation`, `cloudiness` | a number overrides the value. `null` returns it to the simulation |
@@ -178,14 +179,18 @@ events on the page elements instead of OS input, so the game window can sit behi
 `tools/loadcheck.ps1` uses them. The pause menu opens from the Gear button of the top-right group; `pause-menu-toggle` is the
 Advisor button, not the pause menu.
 
-- `__dload(name)` replies `loading <name> yes <0|1> missing <n>`, or `no save <name>` when the game does not list the file (see "A save
-  copied into Saves" below). A dialog can show after it returned (the missing-content warning after the discard dialog): follow it with
-  `wait-ready.ps1 -Load`, which answers it until the load starts.
+- `__dload(name)` answers the load dialogs until the bridge counts a new load (`status.preloads`), then replies
+  `loading <name> yes <0|1> missing <n> started 1`, or `no save <name>` when the game does not list the file (see "A save copied into
+  Saves" below). No load within 60 s throws `LOAD DID NOT START`. The reply says that a load started, not which city arrived:
+  `wait-ready.ps1 -Load -Expect <name>` checks the game's `lastSaveName` (exit 3 on a mismatch).
+- **Use `load-save.ps1 -Name <save>`** from a shell: it runs `__dload`, waits for READY, verifies the save and injects the helpers
+  again. A second load in one session once returned without loading and the test measured the previous city (2026-12-03).
 - `__dsave(name)` opens the save panel and gives the name to the panel's own save call (a typed name does not reach the game). It
   replies `saved <name> ...` only after the game's `lastSaveName` reads that name, else `not saved: ...`. It stops without clicking when
   an overwrite `Yes` shows (use a new name).
 - `__dexit(seconds)` works from a city, the main menu and the Editor. Outside a city, or when a menu step fails, it calls
-  `app.exitApplication` at once. A timer (default 20 s) calls it too if the game is still up.
+  `app.exitApplication` at once. A timer (default 20 s) calls it too if the game is still up. At the main menu never click "Exit"
+  yourself (it asks "Are you sure you want to quit?"); `__dexit` quits past that question, also when it is already open.
 
 `__save` / `__saveFromPanel` (helpers.js) write to the local `Saves` folder. They set the target to `Local` with `saveTarget`,
 and they restore the player's own target after the click. A save in Steam Cloud could not be read back after a direct launch
@@ -610,6 +615,10 @@ riders in the world by vehicle prefab, and `vanished` (the game removed the citi
 since the last load. `release` is a world scan, so it also works on a loaded save. Both ops add `SkiCustodyVehicle` to the vehicle when
 the loaded mod has the type (1.0.6 on; reply `marked`).
 
+**Which builds hold these riders:** 1.0.5 (the released pack), main and r7 builds. On r8 custody builds the mod's heal releases marks of
+kind 4 / 6 without a host every 4096 sim frames, so riders on `anchors` and `skis` do not stay seated there (the op sets no `m_Host`).
+Run the stress tests with anchor or ski riders on a main / r7 build.
+
 Fixture save: `fixture register`, a moment later `fixture spawn`, then save under a `bridge*` name. Restart and load it WITHOUT register:
 the log shows `Unknown prefab ID: StaticObjectPrefab:SkiFixtureCarrier`, and the placeholder carriers keep their riders and cart tag
 (proven on 1.0.5). loadcheck part (a) FAILs on that line by design.
@@ -694,6 +703,7 @@ What worked and what did not:
   in the middle of `__tips()`; `__lvFeed` prints it as an `ERR` line.
 - **Water on Lakeland.** The lake pump and the sewage outlet were refused at the west lake, and there is no groundwater west of the
   town. Groundwater pumps inside the town grid and an outlet on the north shore worked.
+- **Winter soak.** `node tools/testbridge/soak.mjs <label> <out dir> --climate <prefab>` runs one month at 8x on the climate's coldest date and writes the snowmaking bill, open run-hours and census (`gb-soak.md` plus one JSON per run). The date override freezes one instant (the fraction of a month is the time of day): the default is 12:00, `--hour 3` runs the leg at night, and every run records a night probe per season. It changes the city's climate and money: never save, and load the save again before the next climate.
 - **Skipping months.** The bridge op `time` with `minutes` moves the clock: 1440 minutes is one month (one in-game day is one month).
   At 8x a month takes about 9 minutes. The date bar shows short month names ("Dec 2026"): a wait loop that looks for "December"
   never ends.

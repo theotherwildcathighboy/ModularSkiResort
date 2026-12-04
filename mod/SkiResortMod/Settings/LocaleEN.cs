@@ -179,16 +179,16 @@ namespace SkiResortMod.Settings
                     "Chalet 2, Summit and Grand 3, a merged building 2. The share of the resort that is open multiplies the total, so the " +
                     "bonus is highest in the ski season. 0 turns the bonus off. Default 10 %."
                 },
-                // T289 (1.0.4): -10 / -20 °C = vanilla's AttractivenessParametersPrefab, -30 °C = ColdTourismRules.ColdThresholdOpenC (ResortBatch TB-8).
+                // T313: -10 °C = vanilla's AttractivenessParametersPrefab, default -30 °C = ColdTourismRules.DefaultThresholdC (ResortBatch TB-8).
                 {
-                    m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.ColdWeatherTourism)),
-                    "Cold weather keeps no tourists away while a ski area is open"
+                    m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.ColdTourismThresholdC)),
+                    "Cold tourism threshold (°C)"
                 },
                 {
-                    m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.ColdWeatherTourism)),
-                    "The game normally sends fewer new tourists when it is colder than -10 °C (14 °F), up to 30 % fewer at -20 °C (-4 °F). " +
-                    "On: while at least one ski area has an open run, this cut starts only below -30 °C (-22 °F). Hot weather still keeps " +
-                    "tourists away as before. Off: the game's own rule. Default on."
+                    m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.ColdTourismThresholdC)),
+                    "The game normally sends fewer new tourists when it is colder than -10 °C (14 °F), up to 30 % fewer at 10 °C colder. " +
+                    "While at least one ski area has an open run, this cut starts only below the temperature set here. -10 °C is the " +
+                    "game's own rule. Hot weather still keeps tourists away as before. Default -30 °C (-22 °F)."
                 },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.BackcountryValuePercent)),
@@ -213,7 +213,7 @@ namespace SkiResortMod.Settings
                     "day: about 30 % fewer at ¢100, 80 % fewer at ¢200. To raise ticket tolerance, build better lodges: ¢60 with a Chalet Lodge, " +
                     "¢80 with a Swanky Summit or Grand Lodge. Season pass holders come at any price. Tourist groups the game sends on outings turn " +
                     "away only above ¢100 plus that tolerance, about half at ¢200. Other visitors the game sends on its own come at any price. Income " +
-                    "shows in the Economy panel under public transportation fees. 0 turns lift tickets off at every area that uses this price. Default 100."
+                    "shows in the Economy panel under Park Fees. 0 turns lift tickets off at every area that uses this price. Default 100."
                 },
                 // Lodge spend per guest: "price 0 = nothing charged" is documented in the slider tip. Multipliers: SkiCatalog.LodgeDef.SpendMultiplier.
                 {
@@ -305,16 +305,6 @@ namespace SkiResortMod.Settings
                     "the day's temperature. A ski area with no open run counts as summer sightseeing. Off: every run counts as " +
                     "open all year, for maps without winter. Runs pay upkeep only while their grooming " +
                     "or snow guns run, so on a warm map with gating off they cost no upkeep. Default on."
-                },
-                {
-                    m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.EnableTopToBottomRule)),
-                    "Runs need snow top to bottom"
-                },
-                {
-                    m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.EnableTopToBottomRule)),
-                    "On: a run opens only when it has snow from top to bottom. Every stretch of its vertical needs 30 cm (1 ft) of " +
-                    "snow on half of it. An open run closes when a stretch falls under a quarter. The 60 % and 40 % rules still apply. " +
-                    "Off: only the 60 % and 40 % rules count, so a run can open with a bare bottom. Default on."
                 },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.SnowmakingBonusCelsius)),
@@ -528,15 +518,6 @@ namespace SkiResortMod.Settings
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.AnimatedLiftCarriers)),
                     "Grips follow the slope of the rope, and chairs and cabins swing in the wind. Off: they hang level and still. Default on."
-                },
-                {
-                    m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.LiftStationRetrofit)),
-                    "Moving parts for older lift stations"
-                },
-                {
-                    m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.LiftStationRetrofit)),
-                    "When a city loads, fixed-grip chairlift stations built before version 1.0.4 get what their turning bullwheel needs. " +
-                    "Off: those stations keep a still bullwheel, and newer ones turn either way. Takes effect at the next load. Default on."
                 },
 
                 // --- Diagnostics ---

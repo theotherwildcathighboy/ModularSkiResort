@@ -80,7 +80,7 @@ function Stop-Resave([int]$code, [string]$message) { Write-Output "resave-baseli
 
 if ($Version -notmatch '^\d+\.\d+\.\d+$') { Stop-Resave 2 "-Version must look like 1.0.2 (got '$Version')" }
 if (-not $Save) {
-    $Save = Get-ChildItem $Release -Filter *.cok -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1 -ExpandProperty FullName
+    $Save = Get-ChildItem $Release -Filter *.cok -ErrorAction SilentlyContinue | Where-Object { $_.Name -notlike '*_fixture-*' } | Sort-Object LastWriteTime -Descending | Select-Object -First 1 -ExpandProperty FullName
 }
 if (-not $Save -or -not (Test-Path -LiteralPath $Save)) { Stop-Resave 2 "no previous baseline to start from (-Save <file>, or one in $Release)" }
 $oldStem = [IO.Path]::GetFileNameWithoutExtension($Save)

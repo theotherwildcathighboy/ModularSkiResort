@@ -2388,7 +2388,7 @@ namespace SkiResortMod.Systems
                 // T268: the label and the multiplier read the open share (the area share, lowered by the worst elevation band while
                 // Options "Runs need snow top to bottom" is on). Share stays the area share (the hub's "{PCT} of it", the resort cover).
                 // The share guard reads the open share too: it is what moves the label.
-                float openShare = isTrack ? share : RunSnowRules.OpenShare(share, worstBand, m_SnowLineSystem.IsTopToBottomRuleEnabled());
+                float openShare = isTrack ? share : RunSnowRules.OpenShare(share, worstBand);
                 if (next.Source == RunSnowSource.Measured && !RunSnowRules.IsCalmShare(openShare))
                     uncalm++;
                 next.Share = share;

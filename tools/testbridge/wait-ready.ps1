@@ -7,7 +7,12 @@
   (TestBridgeSystem.Ready.cs). This script reads only SkiTestBridge.log. It sends nothing to the game, so it is safe
   while the UI loads or reloads, which is the window the first bridge or game_eval call must avoid. The one exception is -Load.
 
-  Exit codes: 0 ready, 1 timeout (with -Load also: no load started), 2 the game is not running.
+  Exit codes: 0 ready, 1 timeout (with -Load also: no load started), 2 the game is not running, 3 (-Expect) the save that
+  loaded is not the requested one, or it could not be checked.
+
+.PARAMETER Expect
+  With -Load: the name of the requested save. After READY the page's menu.lastSaveName (the game sets it when a load of a
+  non-autosave finishes) must read it. Needs node.
 
 .PARAMETER Since
   Only log lines at or after this time count. Default: the start time of the running Cities2 process.
@@ -32,7 +37,8 @@ param(
     [datetime]$Since,
     [int]$TimeoutSec = 600,
     [switch]$Load,
-    [int]$LoadStartSec = 300
+    [int]$LoadStartSec = 300,
+    [string]$Expect = ''
 )
 
 $log = Join-Path $env:USERPROFILE 'AppData\LocalLow\Colossal Order\Cities Skylines II\Logs\SkiTestBridge.log'
@@ -80,6 +86,16 @@ while ($true) {
         $after = if ($mode) { ' ({0:N1} s after the MODE line)' -f ($last.time - $mode).TotalSeconds } else { '' }
         Write-Output ("wait-ready: READY at {0:HH:mm:ss.fff}{1}" -f $last.time, $after)
         Write-Output $last.line
+        if ($Expect) {
+            & node $CallJs --inject (Join-Path $PSScriptRoot 'helpers.js') | Out-Null
+            $js = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes('__dbinding("menu", "lastSaveName")'))
+            $reply = (& node $CallJs --js $js --timeout 30) -join '' | ConvertFrom-Json
+            if (-not $reply.ok -or "$($reply.value)" -cne $Expect) {
+                Write-Output "wait-ready: LOAD NOT VERIFIED: the last loaded save reads '$($reply.value)$($reply.error)', expected '$Expect'"
+                exit 3
+            }
+            Write-Output "wait-ready: loaded save verified: '$Expect'"
+        }
         exit 0
     }
     if (((Get-Date) - $start).TotalSeconds -ge $TimeoutSec) {

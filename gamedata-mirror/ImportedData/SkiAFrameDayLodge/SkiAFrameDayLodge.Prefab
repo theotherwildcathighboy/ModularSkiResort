@@ -8,7 +8,7 @@
     "components": {
         "$id": 1,
         "$type": "1|System.Collections.Generic.List`1[[Game.Prefabs.ComponentBase, Game]], mscorlib",
-        "$rlength": 11,
+        "$rlength": 12,
         "$rcontent": [
             {
                 "$id": 2,
@@ -1219,6 +1219,12 @@
                         }
                     ]
                 }
+            },
+            {
+                "$id": 65,
+                "$type": "27|Game.Prefabs.OptionalElectricity, Game",
+                "name": "OptionalElectricity",
+                "active": true
             }
         ]
     },
@@ -1230,7 +1236,7 @@
             {
                 "$id": 64,
                 "$type": "11|Game.Prefabs.ObjectMeshInfo, Game",
-                "m_Mesh": $fstrref:"CID:c77b3eae5ed0199dc38056e9600389e6",
+                "m_Mesh": $fstrref:"CID:2094762433ef402c0cd90b71a7b71ca4",
                 "m_Position": {
                     "$type": 12,
                     "x": 0,

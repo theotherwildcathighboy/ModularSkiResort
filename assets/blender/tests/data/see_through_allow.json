@@ -35,6 +35,13 @@
         "lods": [0, 1],
         "why": "The cross-gable ridge miter at the apex of the wing cross gables (ridge_xgwn at +x, ridge_xgws at -x): the ridge cap meets the two rake boards in a miter that leaves a sliver open at the apex (gate: about 4-9 px at 20 m). The owner accepted the L5 miter as built (OWNER-REVIEW-1.0.4: \"L5 wire triangle / miter / slate blotches: fine\", lead ruling 2026-11-21). The box holds only the apex, so any other hole there still fails."
       }
+    ],
+    "SkiSchool": [
+      {
+        "box": [9.7, 1.6, 1.4, 11.3, 17.9, 4.3],
+        "lods": [0],
+        "why": "Bubble gallery hoop arcs (recipes/school.py gallery_parts, gls): a 1.1 px sliver along one hoop arc in 1 of about 500 views (b2s6 h1: 4.0 px, view bearing 202.5 dist 20 elev 22; b2s3: 5.8 px, bearing 67.5). The arc strips have no cheeks, and cheeks cost 48 tris a hoop with no LOD0 headroom (B2 2026-12-03)."
+      }
     ]
   }
 }

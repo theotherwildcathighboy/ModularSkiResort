@@ -13,6 +13,7 @@ const REVIEWED = {
     'LodgeNumberSystem.cs': [2, 'numbering: a merged building keeps its own name'],
     'LodgeRoadSystem.cs': [1, 'road rules: a merged building needs no road'],
     'LodgeSupplySystem.cs': [1, 'supply chain: a merged building roots none'],
+    'LeisureDistrictCheckSystem.cs': [1, 'park district count: prefab-only on purpose, a merged building is not a guest destination in v1'],
     'MountainJobsSystem.cs': [2, 'merged views are read before the catalog (SignJobsOf, SeasonalSignJobsOf)'],
     'OffSeasonStaffSystem.cs': [2, "off season: a merged building's own WorkProvider is never touched"],
     'SkiAreaRingOverlaySystem.cs': [1, 'parking ring while placing: the object tool places our own lodge prefabs; a merged building has no parking row'],

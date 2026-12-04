@@ -25,15 +25,27 @@ Template (copy above the newest entry):
 Notes...
 ```
 
-## 1.0.6 (unreleased)
+## 1.1.0 (unreleased)
 
 - Save compatible with previous: yes
 - Layout versions: Binding 1, TreeMember 2, SeasonPass 1, HistoryMonth 2, MonthInProgress 2, RunPropMember 1, RunPropSettings 1, LodgeNumber 1, TrackSnow 1, RunName 1, MergedLodge 1, TrackPack 2, RulesStamp 1, PassPlan 1, PassArea 1, CustodyVehicle 1
 - Do not load in older versions: yes
 
+**Options:**
+- The options "Runs need snow top to bottom" and "Moving parts for older lift stations" are gone. Both rules are always on.
+- The cold weather option is now a threshold slider, -10 to -40 °C. Your old setting carries over.
+
+**Money:**
+- Resort income now shows on the Park Fees line of the Budget instead of Public Transport Fees. Income booked before this version stays on the old line, so a year's chart splits between the two.
+- If a park district covers your ski area, guests who paid its entry fee skip the lift ticket.
+
+**Lodges:**
+- Off-road lodges no longer need a power line. They work without one and take power when a line reaches them.
+
 **Saves from a newer version:**
 - A save made with a newer version of the mod loads cleanly in this one. Citizens riding the lifts get off and go on with their day.
 - Lift parts that only the newer version knows are removed at load instead of showing as placeholder blocks.
+- Trees along a trail from the newer version stay part of that trail's glade when you save here and go back.
 
 ## 1.0.5 (PDX version 6, 2026-12-03)
 
