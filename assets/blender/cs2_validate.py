@@ -31,7 +31,8 @@ carrying the list), and only after every check has run, so one run reports every
         rows (same orientation as Image.pixels), used for overlap and covered-texel rules.
 
 `spec` keys (all optional):
-- kind ("prop" | "building" | "hanging")
+- kind ("prop" | "building" | "hanging" | "tower" | "decal"). tower: lattice towers, the density floor is 2 px/m (not the prop 30).
+  decal: ControlMask optional (a decal is never tinted), BaseColor alpha allowed, no ground-extent warning (T326).
 - cutout (bool)
 - min_texture (512: the wiki floor, ERROR below for every kind)
 - max_texture (4096)
@@ -45,7 +46,7 @@ carrying the list), and only after every check has run, so one run reports every
 
 Command line (used by tools\\assets-check.ps1):
     blender --background --factory-startup --python cs2_validate.py -- --root <letter dir>
-            [--asset-dir <dir>]... [--kind auto|prop|building|hanging] [--json <out>]
+            [--asset-dir <dir>]... [--kind auto|prop|building|hanging|tower|decal] [--json <out>]
     It prints one `[assets-check] ...` line per folder and exits 1 when any folder has an ERROR.
 
 Engine facts relied on (decompile 1.6.2):
@@ -100,7 +101,11 @@ DENSITY_PART_MIN_M2 = 0.05
 # REDO (wiki style, 2026-10-17, snow-props-weather-2026-10-17.md "Redo"): the WARN level rose from 60 to 120 px/m, so the
 # gate keeps asserting vanilla-class intent at the new sizes (vanilla props 158-2,520 px/m, the repacked snow set reads min
 # part 80+). ERROR stays 30 for now.
-DENSITY_FLOOR_PX_M = {"prop": (30.0, 120.0)}   # kind -> (ERROR below, WARN below)
+# "tower" (T326): lift_tower / tram_tower lattices ship with most of their steel at 3-40 px/m on one atlas (shipped SkiTramTower
+# 30B / 45B / 60B: min part 2.9-3.7 px/m, 27-87 % of the part area under 30). Their density is governed by the generators' own
+# gates (test_detail_tram, THIN_ACCEPTED), so the prop floor is wrong for them. What the gate still catches: a part >= 0.05 m2
+# under 2 px/m is a collapsed or unwrapped island. No WARN level (0 = off). Fault fixture: test_validate.py "tower density".
+DENSITY_FLOOR_PX_M = {"prop": (30.0, 120.0), "tower": (2.0, 0.0)}   # kind -> (ERROR below, WARN below)
 # Texture floor (REDO, 2026-10-17): the wiki's "minimum 512x512 ... anything smaller is unsupported" (Asset Creation Guide,
 # docs/research/wiki/asset-creation-guide.md). DEFAULT_SPEC min_texture = 512, an ERROR for every kind (it was 128, with only
 # a hero WARN below 512).
@@ -256,7 +261,8 @@ def validate_texture_set(asset_dir, prefix, rep, spec, coverage=None):
     for m in MAPS:
         path = os.path.join(asset_dir, f"{prefix}_{m}.png")
         if not os.path.isfile(path):
-            rep.error("texture-missing", f"{prefix}_{m}.png missing")
+            if not (m == "ControlMask" and spec.get("decal")):
+                rep.error("texture-missing", f"{prefix}_{m}.png missing")
             continue
         try:
             w, h, depth, ctype = read_png_header(path)
@@ -283,7 +289,7 @@ def validate_texture_set(asset_dir, prefix, rep, spec, coverage=None):
         rep.error("texture-sizes", f"{prefix} maps differ in size: {sizes}")
         return None
     A = next(iter(sizes.values()))
-    if any(m not in sizes for m in MAPS):
+    if any(m not in sizes for m in MAPS if not (m == "ControlMask" and spec.get("decal"))):
         return A
 
     cov = None
@@ -324,20 +330,23 @@ def validate_texture_set(asset_dir, prefix, rep, spec, coverage=None):
                         f"gloss mean {px[..., 3].mean():.3f}")
     del px
 
-    # ControlMask: RGB exclusive, A == 0
-    px = load_png_pixels(os.path.join(asset_dir, f"{prefix}_ControlMask.png"))
-    s = px[..., 0] + px[..., 1] + px[..., 2]
-    bad = int(np.count_nonzero(s > 1.0 + 1e-3 + 2 * tol))
-    if bad:
-        rep.error("controlmask-rgb", f"{prefix}_ControlMask.png has {bad} texel(s) with "
-                                     f"R+G+B > 1 (max {s.max():.3f}); channels must be exclusive")
-    bad = int(np.count_nonzero(px[..., 3] > tol))
-    if bad:
-        rep.error("controlmask-a", f"{prefix}_ControlMask.png has {bad} texel(s) with A > 0 "
-                                   f"(official assets: alpha 0)")
-    rep.info("controlmask", f"{prefix}_ControlMask.png slot coverage R {px[..., 0].mean():.2f} "
-                            f"G {px[..., 1].mean():.2f} B {px[..., 2].mean():.2f}")
-    del px, s
+    # ControlMask: RGB exclusive, A == 0 (a decal ships none: it is never tinted)
+    if "ControlMask" not in sizes:
+        rep.info("controlmask", f"{prefix}: decal, no ControlMask (never tinted)")
+    else:
+        px = load_png_pixels(os.path.join(asset_dir, f"{prefix}_ControlMask.png"))
+        s = px[..., 0] + px[..., 1] + px[..., 2]
+        bad = int(np.count_nonzero(s > 1.0 + 1e-3 + 2 * tol))
+        if bad:
+            rep.error("controlmask-rgb", f"{prefix}_ControlMask.png has {bad} texel(s) with "
+                                         f"R+G+B > 1 (max {s.max():.3f}); channels must be exclusive")
+        bad = int(np.count_nonzero(px[..., 3] > tol))
+        if bad:
+            rep.error("controlmask-a", f"{prefix}_ControlMask.png has {bad} texel(s) with A > 0 "
+                                       f"(official assets: alpha 0)")
+        rep.info("controlmask", f"{prefix}_ControlMask.png slot coverage R {px[..., 0].mean():.2f} "
+                                f"G {px[..., 1].mean():.2f} B {px[..., 2].mean():.2f}")
+        del px, s
 
     # Normal: OpenGL tangent space, B > 0.5, unit length (covered texels only)
     px = load_png_pixels(os.path.join(asset_dir, f"{prefix}_Normal.png"))
@@ -886,7 +895,9 @@ def inspect_fbx(path, expected_stem, rep, spec, kind_hint=None, part_table=None)
 # Folder validation
 # --------------------------------------------------------------------------------------
 
-KINDS = ("prop", "building", "hanging")
+KINDS = ("prop", "building", "hanging", "tower", "decal")
+# generator -> kind for manifests whose own `kind` is a part role ("support", ...): the tower generators (T326)
+TOWER_GENERATORS = ("tram_tower.py", "lift_tower.py")
 
 
 def manifest_kind(asset_dir, name):
@@ -903,16 +914,33 @@ def manifest_kind(asset_dir, name):
     kind = data.get("kind")
     if isinstance(kind, str):
         lead = re.match(r"[a-z]+", kind.strip().lower())
-        return lead.group(0) if lead and lead.group(0) in KINDS else None
-    if data.get("generator") == "lodge.py" and "lot" in data:
+        if lead and lead.group(0) in KINDS:
+            return lead.group(0)
+    gen = data.get("generator")
+    if isinstance(gen, str) and gen.split("@")[0].split()[0] in TOWER_GENERATORS:
+        return "tower"
+    if gen == "lodge.py" and "lot" in data:
         return "building"
     return None
+
+
+def settings_is_decal(asset_dir):
+    """True when settings.json picks a decal material template (Surface.materialTemplate contains "Decal", for example
+    DefaultDecal). A decal has no ControlMask (it is never tinted) and its BaseColor alpha is the coverage."""
+    try:
+        with open(os.path.join(asset_dir, "settings.json"), encoding="utf-8-sig") as fh:
+            tpl = ((json.load(fh).get("Surface") or {}).get("materialTemplate") or "")
+    except (OSError, ValueError, AttributeError):
+        return False
+    return "decal" in str(tpl).lower()
 
 
 def guess_kind(name, asset_dir=None):
     """Asset kind for the CLI where no spec is available: the asset's manifest first (a school,
     patrol hut or sign has no building word in its name), the name only as the fallback."""
     if asset_dir:
+        if settings_is_decal(asset_dir):
+            return "decal"
         kind = manifest_kind(asset_dir, name)
         if kind:
             return kind
@@ -921,6 +949,8 @@ def guess_kind(name, asset_dir=None):
         return "hanging"
     if any(t in n for t in ("station", "lodge", "fnd", "hut", "building")):
         return "building"
+    if "tower" in n:
+        return "tower"
     return "prop"
 
 
@@ -986,6 +1016,9 @@ def validate_asset_folder_ex(asset_dir, name, spec=None):
     surface = settings.get("Surface", {}) or {}
     if surface.get("alphaCutoff", 0) > 0 and not spec["cutout"]:
         rep.info("settings", "Surface.alphaCutoff > 0: treating the asset as cutout")
+        spec["cutout"] = True
+    if kind == "decal" or "decal" in str(surface.get("materialTemplate") or "").lower():
+        spec["decal"] = True          # T326: no ControlMask required; alpha = coverage
         spec["cutout"] = True
 
     # -- folder contents
@@ -1212,7 +1245,7 @@ def validate_asset_folder_ex(asset_dir, name, spec=None):
             except (OSError, ValueError):
                 pass
             if src is not None and len(src["obj"].data.uv_layers) == 1:
-                if lvl == 0 and kind == "prop":
+                if lvl == 0 and kind in ("prop", "tower"):
                     drows = _report_part_density(src["obj"], A_hint, rep, kind,
                                                  lod_fbx.get(lvl, prefix))
                     big = [r["px_per_m"] for r in drows if r["area_m2"] >= DENSITY_PART_MIN_M2]
@@ -1323,7 +1356,7 @@ def _parse_args(argv):
     ap = argparse.ArgumentParser(description="CS2 asset folder validator")
     ap.add_argument("--root", help="letter folder holding one asset folder per child")
     ap.add_argument("--asset-dir", action="append", default=[], help="one asset folder (repeatable)")
-    ap.add_argument("--kind", default="auto", choices=("auto", "prop", "building", "hanging"))
+    ap.add_argument("--kind", default="auto", choices=("auto",) + KINDS)
     ap.add_argument("--json", default=None, help="write per-asset results here")
     return ap.parse_args(argv)
 

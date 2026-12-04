@@ -208,6 +208,55 @@ def run():
         check(not codes(findings), "restored UVs still error")
         print("[test] per-part texel density floor caught")
 
+        # -- 2f2. tower kind (T326): the prop floor (30 px/m) does not apply, a collapsed part still fails ----
+        for d, uv in zip(uvl.data, saved):
+            d.uv = (uv[0] * 0.03, uv[1] * 0.03)  # ~6 px/m: a lattice-like density, fails as a prop
+        cs2_asset.export_fbx(lod0, os.path.join(root, f"{NAME}.fbx"))
+        f_tw = cs2_validate.validate_asset_folder_ex(root, NAME, {"kind": "tower"})[0]
+        check("texel-density" not in codes(f_tw) and "texel-density" not in codes(f_tw, "WARN"),
+              f"tower at ~6 px/m must be green: {[x for x in f_tw if x[1] == 'texel-density']}")
+        check(any(c == "texel-density" and l == "INFO" for l, c, m in f_tw), "tower: density is still reported")
+        for d, uv in zip(uvl.data, saved):
+            d.uv = (uv[0] * 0.003, uv[1] * 0.003)  # ~0.6 px/m: a collapsed island
+        cs2_asset.export_fbx(lod0, os.path.join(root, f"{NAME}.fbx"))
+        f_tw = cs2_validate.validate_asset_folder_ex(root, NAME, {"kind": "tower"})[0]
+        check("texel-density" in codes(f_tw), f"tower fault fixture (0.6 px/m part) not caught: {[x for x in f_tw if x[1] == 'texel-density']}")
+        for d, uv in zip(uvl.data, saved):
+            d.uv = uv
+        cs2_asset.export_fbx(lod0, os.path.join(root, f"{NAME}.fbx"))
+        # kind detection: the generator in the manifest -> tower; a decal template in settings -> decal
+        mpath = os.path.join(root, f"{NAME}.manifest.json")
+        with open(mpath, encoding="utf-8") as fh:
+            man_saved = fh.read()
+        cs2_validate.write_manifest(root, NAME, {"generator": "tram_tower.py", "kind": "support"})
+        check(cs2_validate.guess_kind(NAME, root) == "tower", f"tram_tower manifest -> {cs2_validate.guess_kind(NAME, root)}")
+        cs2_validate.write_manifest(root, NAME, {"generator": "lift_tower.py@abc1234"})
+        check(cs2_validate.guess_kind(NAME, root) == "tower", "lift_tower manifest (with @rev) -> tower")
+        with open(mpath, "w", encoding="utf-8") as fh:
+            fh.write(man_saved)
+        check(cs2_validate.guess_kind(NAME, root) == "prop", "plain folder stays prop")
+
+        # -- 2f3. decal kind (T326): no ControlMask needed; a prop without one still errors ----
+        cm = os.path.join(root, f"{NAME}_ControlMask.png")
+        cm_bytes = open(cm, "rb").read()
+        os.remove(cm)
+        f_np = cs2_validate.validate_asset_folder_ex(root, NAME, {"kind": "prop"})[0]
+        check("texture-missing" in codes(f_np), "a prop without ControlMask must error")
+        with open(os.path.join(root, "settings.json"), encoding="utf-8") as fh:
+            st_saved = fh.read()
+        cs2_asset.write_settings(root, NAME, supplied_lods=(1,), surface={"materialTemplate": "DefaultDecal"})
+        check(cs2_validate.guess_kind(NAME, root) == "decal", "DefaultDecal template -> decal")
+        f_dc = cs2_validate.validate_asset_folder_ex(root, NAME, {"kind": "decal"})[0]
+        check("texture-missing" not in codes(f_dc), f"a decal without ControlMask errored: {codes(f_dc)}")
+        f_dc2 = cs2_validate.validate_asset_folder_ex(root, NAME, {"kind": "prop"})[0]
+        check("texture-missing" not in codes(f_dc2), "the decal template alone (kind prop passed) must not need ControlMask")
+        with open(os.path.join(root, "settings.json"), "w", encoding="utf-8") as fh:
+            fh.write(st_saved)
+        with open(cm, "wb") as fh:
+            fh.write(cm_bytes)
+        check(not codes(cs2_validate.validate_asset_folder(root, NAME, {"kind": "prop"})), "folder restored")
+        print("[test] tower density floor + fault fixture, decal ControlMask, kind detection")
+
         # -- 2g. texture floor (REDO 2026-10-17: the wiki's 512 minimum, an ERROR for every kind) ----
         cs2_asset.make_texture_set(root, NAME, size=256, control_rgb=(1.0, 0.0, 0.0))
         for kind in ("prop", "building"):

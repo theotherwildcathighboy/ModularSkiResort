@@ -18,8 +18,8 @@ Checks (the test exits 1 on any failure):
   255. Rack has ControlMask G only in the accent rect, and R = B = A = 0 everywhere.
 - FP5 determinism: two in-process builds of every mesh hash identically. paint_* run twice gives
   equal output.
-- FP6 shipped: an in-process export to a temp root writes PNGs + settings.json byte-identical to
-  assets/import/probes/B. The FBX carries the clock, so the test compares it by mesh hash in the
+- FP6 shipped: an in-process export to a temp root writes PNGs (IHDR + IDAT identical; the ancillary chunks differ by
+  Blender version, T326) + settings.json byte-identical to assets/import/probes/B. The FBX carries the clock, so the test compares it by mesh hash in the
   manifest instead.
 - FP7 validator: owner / sign set / rack give 0 errors. Sharers give 0 errors when staged with the
   owner maps under their own names (the importer's view after sharedAssets).
@@ -58,6 +58,23 @@ def sha1(path):
     h = hashlib.sha1()
     with open(path, "rb") as fh:
         h.update(fh.read())
+    return h.hexdigest()
+
+
+def png_core(path):
+    """sha1 of a PNG's IHDR + PLTE + IDAT chunk data: the image itself, without the ancillary chunks. Blender 5.3 writes
+    cICP + iCCP ("Embedded Profile") into sRGB images that 5.2.2 did not (T326: BaseColor / Emissive +362 bytes, the IDAT
+    stream identical). A file that is not a PNG (settings.json) is hashed whole."""
+    with open(path, "rb") as fh:
+        b = fh.read()
+    if b[:8] != b"\x89PNG\r\n\x1a\n":
+        return hashlib.sha1(b).hexdigest()
+    h, o = hashlib.sha1(), 8
+    while o + 8 <= len(b):
+        n = int.from_bytes(b[o:o + 4], "big")
+        if b[o + 4:o + 8] in (b"IHDR", b"PLTE", b"IDAT"):
+            h.update(b[o + 4:o + 8] + b[o + 8:o + 8 + n])
+        o += 12 + n
     return h.hexdigest()
 
 
@@ -169,9 +186,10 @@ def main():
             sd = os.path.join(SHIPPED, name)
             files = sorted(f for f in os.listdir(d) if f.endswith((".png", ".json")) and "manifest" not in f)
             if os.path.isdir(sd):
-                same = all(os.path.isfile(os.path.join(sd, f)) and sha1(os.path.join(sd, f)) == sha1(os.path.join(d, f))
+                same = all(os.path.isfile(os.path.join(sd, f)) and png_core(os.path.join(sd, f)) == png_core(os.path.join(d, f))
                            for f in files)
-                ok(same, f"FP6 {name}: {len(files)} PNG / settings files byte-identical to the shipped folder")
+                ok(same, f"FP6 {name}: {len(files)} PNG / settings files identical to the shipped folder "
+                         f"(image data; ancillary PNG chunks may differ by Blender version)")
                 with open(os.path.join(sd, name + ".manifest.json"), encoding="utf-8") as fh:
                     man = json.load(fh)
                 ok(man["mesh_hash"] == data[name]["mesh_hash"], f"FP6 {name}: shipped manifest mesh hash = this build")

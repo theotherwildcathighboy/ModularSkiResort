@@ -28,7 +28,7 @@ one (the SKI AREA header in the sign set SkiSignSetGateB, the lanterns as WallLi
 `--no-fine` is the pre-pass sign. Added:
 - sign fine: the three header faces left the host (SG3) and form the sign set. SG1: UV = the painted rect. SG4:
   one identity row in the sub_objects of the manifest (+ 2 short-range wall lights ON the post fronts, facing the
-  road). SG5: inside the 2 x 1 lot. SG6: 6 tris. The band keeps the emblem only. The finish ships NO _Emissive (no
+  road). SG5: inside the 2 x 1 lot. SG6: 12 tris (3 front quads + 3 back labels, ec4b70aa). The band keeps the emblem only. The finish ships NO _Emissive (no
   lamp_ part), and the emblem rect is restored 1:1 (N3).
 - sign legacy: `--no-fine` blockout = the shipped pre-pass sign (LOD0_prebake 3d778a71a9ab), header band painted.
   Its finish keeps the _Emissive.
@@ -301,7 +301,7 @@ def check_sign(tmp):
     sd = os.path.join(os.path.dirname(out), "signs", WS.SIGN_SET.letter, WS.SIGN_SET.mesh)
     sett = json.load(open(os.path.join(sd, "settings.json"), encoding="utf-8"))
     want = {f"{WS.SIGN_SET.mesh}_{m}.png": f"../{SS.SHEET_OWNER}/{SS.SHEET_OWNER}_{m}.png" for m in SS.MAPS}
-    ok(sett == {"sharedAssets": want} and ss["validate"]["errors"] == [] and ss["tris"] == 6,
+    ok(sett == {"sharedAssets": want} and ss["validate"]["errors"] == [] and ss["tris"] == 12,
        f"sign set folder / validate {ss.get('validate')} tris {ss.get('tris')}")
     print(f"ok sign finish @ {A}: LOD {r['tris']}, engine base OK on 0-2, band rects {sorted(r['band']['rects'])} "
           f"restored 1:1 after AO (N3), no _Emissive; sign set {WS.SIGN_SET.mesh} {ss['tris']} tris, m_Bias "
@@ -331,7 +331,7 @@ def check_sign_fine(r, name):
     b = SS.bounds_game(sobj)
     ok(not SS.sg5_in_lot(b, (4.0 * WS.LOT[0], 4.0 * WS.LOT[1])), f"sign SG5 {b}")
     n = cs2_asset.tri_count(sobj)
-    ok(not SS.sg6_tris(n) and n == 6, f"sign SG6 {n}")
+    ok(not SS.sg6_tris(n) and n == 12, f"sign SG6 {n}")
     man = json.load(open(os.path.join(r["asset_dir"], f"{name}.manifest.json"), encoding="utf-8"))
     sub = man.get("sub_objects") or {}
     cid = FD.staged_cid(spec.prop, spec.letter, kind="signs") or SS.PLACEHOLDER_CID
@@ -348,7 +348,7 @@ def check_sign_fine(r, name):
     s_, z0, z1 = WS.POST
     ok(0.284 <= s_ and z0 <= lz - 0.058 and lz + 0.058 <= WS.LOWER_BEAM[0], "sign wall light fits the post front")
     print(f"ok sign fine: header faces routed (SG3), band {sorted(r['band']['rects'])}, sign set SG1 / SG5 {b} / "
-          f"SG6 {n} tris, SG4 one identity row (CID {cid[:8]}), 2 post-front WallLightShortRange rows, no lamp_")
+          f"SG6 {n} tris (6 front + 6 back labels, ec4b70aa), SG4 one identity row (CID {cid[:8]}), 2 post-front WallLightShortRange rows, no lamp_")
 
 
 # ======================================================================================

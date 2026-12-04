@@ -11,7 +11,8 @@
 #   - LOD budgets
 #   - sub-mesh transforms
 #   - engine-base ring on buildings
-#   - per-part texel density on props (MinPxM = the lowest px/m of any part >= 0.05 m2)
+#   - per-part texel density on props (MinPxM = the lowest px/m of any part >= 0.05 m2; towers: floor 2 px/m)
+#   - kind "auto" reads settings.json (decal template) and the manifest generator (tram_tower / lift_tower -> tower)
 # The process writes a JSON result. The table below is built from that result.
 # The full Blender log is kept next to the JSON in %TEMP%.
 # Exit code: 1 when any folder reports an ERROR (or Blender fails), else 0.
@@ -19,7 +20,7 @@
 
 param(
     [Parameter(Mandatory = $true)][string]$Root,
-    [ValidateSet("auto", "prop", "building", "hanging")][string]$Kind = "auto",
+    [ValidateSet("auto", "prop", "building", "hanging", "tower", "decal")][string]$Kind = "auto",
     [string]$Blender = "C:\Program Files (x86)\Steam\steamapps\common\Blender\blender.exe",
     [switch]$ShowLog
 )

@@ -69,8 +69,15 @@ def test_guess_kind(tmp):
     hang = manifest("SkiSafetyNetA", {"kind": "hanging (lane mesh tile; cs2_validate has no lane kind)"})
     check(cs2_validate.guess_kind("SkiSafetyNetA", hang) == "hanging", "'hanging (...)' not read")
     # a kind the validator does not know falls back to the name guess
-    other = manifest("SkiLiftTowerDQ10O", {"kind": "support"})
-    check(cs2_validate.guess_kind("SkiLiftTowerDQ10O", other) == "prop", "unknown kind must fall back")
+    other = manifest("SkiDressRackO", {"kind": "support"})
+    check(cs2_validate.guess_kind("SkiDressRackO", other) == "prop", "unknown kind must fall back")
+    # T326: a tower folder is kind tower (generator in the manifest, else the name), never prop: the 30 px/m prop floor
+    # failed every shipped tram tower
+    tw = manifest("SkiTramTower30O", {"kind": "support", "generator": "tram_tower.py"})
+    check(cs2_validate.guess_kind("SkiTramTower30O", tw) == "tower", "tram_tower manifest -> tower")
+    lt = manifest("SkiLiftTowerDQ10O", {"kind": "support", "generator": "lift_tower.py@3a92d4ee"})
+    check(cs2_validate.guess_kind("SkiLiftTowerDQ10O", lt) == "tower", "lift_tower manifest -> tower")
+    check(cs2_validate.guess_kind("SkiLiftTowerDQ10O") == "tower", "tower name fallback")
     # no manifest / broken manifest / nothing useful: the name guess, unchanged
     check(cs2_validate.guess_kind("SkiLodgeAFrameX", os.path.join(tmp, "nowhere")) == "building", "no-manifest fallback")
     bad = os.path.join(tmp, "SkiChairBrokenA")
