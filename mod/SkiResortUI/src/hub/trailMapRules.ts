@@ -40,8 +40,11 @@ export const MAP_COLOR_TOKEN: Readonly<Record<MapColorKey, string>> = {
   edge: "--hubDiffEdge",
 };
 
-/** The hillshade digit of flat ground (C# TrailMapRules.ShadeFlat: floor(cos 45 degrees x 10)). */
-export const SHADE_FLAT = 7;
+/** The hillshade digit of flat ground (C# TrailMapRules.ShadeFlat: the middle of the scale, 5 + round((lit - cos 45 degrees) x 14), T6b). */
+export const SHADE_FLAT = 5;
+
+/** Alpha per digit step away from flat, both sides (dark below, white above). */
+export const SHADE_STEP_ALPHA = 0.06;
 
 /** The color of a run on the map: its band in the grading the player sees (North American: green, blue, black; European: the class of
  *  the band and its crux). Pending and cannot-be-rated runs draw flat gray. */
@@ -66,31 +69,39 @@ export function mapColorKey(band: number, scheme: number, gradePct: number): Map
   }
 }
 
-/** One hillshade rect: row r, columns c0 .. c1 - 1, one digit. */
-export interface ShadeRun { r: number; c0: number; c1: number; d: number }
+/** One hillshade rect: rows r .. r + h - 1, columns c0 .. c1 - 1, one digit. */
+export interface ShadeRun { r: number; h: number; c0: number; c1: number; d: number }
 
-/** The hillshade as runs of equal digits per row, flat ground left out (the paper shows through). A string of the wrong length or a
- *  non-digit yields nothing for those cells. */
+/** The hillshade as rects of equal digits, flat ground left out (the paper shows through): equal digits merge along a row, and a run
+ *  equal to the one above it (same columns, same digit) grows that rect down (T6b: the 96 x 96 grid stays a few hundred rects). A string
+ *  of the wrong length or a non-digit yields nothing for those cells. */
 export function shadeRuns(shade: string, grid: number): ShadeRun[] {
   const out: ShadeRun[] = [];
   if (!shade || !(grid > 0) || shade.length < grid * grid) return out;
+  let above = new Map<string, ShadeRun>();
   for (let r = 0; r < grid; r++) {
+    const row = new Map<string, ShadeRun>();
     let c = 0;
     while (c < grid) {
       const d = shade.charCodeAt(r * grid + c) - 48;
       let e = c + 1;
       while (e < grid && shade.charCodeAt(r * grid + e) - 48 === d) e++;
-      if (d >= 0 && d <= 9 && d !== SHADE_FLAT) out.push({ r, c0: c, c1: e, d });
+      if (d >= 0 && d <= 9 && d !== SHADE_FLAT) {
+        const key = `${c},${e},${d}`;
+        const up = above.get(key);
+        if (up) { up.h++; row.set(key, up); } else { const run = { r, h: 1, c0: c, c1: e, d }; out.push(run); row.set(key, run); }
+      }
       c = e;
     }
+    above = row;
   }
   return out;
 }
 
-/** The fill of a hillshade digit: darker below flat (slopes away from the light), lighter above. */
+/** The fill of a hillshade digit: the same alpha step both ways, dark below flat (slopes away from the light), white above. */
 export function shadeFill(d: number): string {
-  if (d < SHADE_FLAT) return `rgba(40, 52, 70, ${((SHADE_FLAT - d) * 0.07).toFixed(2)})`;
-  return `rgba(255, 255, 255, ${((d - SHADE_FLAT) * 0.3).toFixed(2)})`;
+  if (d < SHADE_FLAT) return `rgba(40, 52, 70, ${((SHADE_FLAT - d) * SHADE_STEP_ALPHA).toFixed(2)})`;
+  return `rgba(255, 255, 255, ${((d - SHADE_FLAT) * SHADE_STEP_ALPHA).toFixed(2)})`;
 }
 
 /** "x,y x,y ..." for an SVG polyline from flat (x, y) pairs. */
@@ -159,33 +170,123 @@ export function labelAnchor(pts: readonly number[], loop: boolean): [number, num
   return pointAt(pts, acc, (acc[acc.length - 1] ?? 0) / 2);
 }
 
-/** A label to place: its anchor (map units), text length in characters and priority (higher first). */
-export interface LabelCand { x: number; y: number; chars: number; prio: number }
+/** A label to place: its anchor (map units), text length in characters and priority (higher first). `alt` are more spots to try, in
+ *  order, when the anchor overlaps a placed label (`labelSpots`); `mark` = the chip carries a rating mark. */
+export interface LabelCand { x: number; y: number; chars: number; prio: number; alt?: readonly (readonly [number, number])[]; mark?: boolean }
 
-/** Map units per character and per line of a label (the map draws LABEL_FONT text on a TRAIL_MAP_UNITS square of MAP_SIDE_REM). */
-export const LABEL_CHAR_U = 13;
-export const LABEL_LINE_U = 30;
+/** Map units per character and per line of a label (the map draws LABEL_FONT text on a TRAIL_MAP_UNITS square of MAP_SIDE_REM). The line
+ *  is the chip's height with its 1 rem border (T6b). */
+export const LABEL_CHAR_U = 13.5;
+export const LABEL_LINE_U = 34;
+/** A chip's padding and border width (each side) in map units, and the extra width of the rating mark in front of the name. */
+export const LABEL_PAD_U = 16;
+export const LABEL_MARK_U = 40;
+/** Candidate spots per label (the anchor and its alternatives). */
+export const LABEL_MAX_SPOTS = 6;
 
-/** Greedy placement: labels by priority, each centered on its anchor and kept inside the map, skipped when it overlaps one already
- *  placed. Returns the kept indices with their box's top-left corner. */
-export function placeLabels(cands: readonly LabelCand[]): { i: number; x: number; y: number; w: number }[] {
+/** The width of a chip in map units at text scale `scale` (the game's --fontScale; the text and the mark grow with it, the border does not). */
+export function labelWidthU(chars: number, mark: boolean, scale = 1): number {
+  return Math.max(1, chars) * LABEL_CHAR_U * scale + LABEL_PAD_U + (mark ? LABEL_MARK_U * scale : 0);
+}
+
+/** The height of a chip in map units at text scale `scale`: LABEL_LINE_U is the line (30) plus the border (4) at scale 1. */
+export function labelLineU(scale = 1): number {
+  return (LABEL_LINE_U - 4) * scale + 4;
+}
+
+/** A rectangle in map units that no label may cover (the scale bar, the north mark). */
+export interface MapRect { x: number; y: number; w: number; h: number }
+
+/** Up to LABEL_MAX_SPOTS places for a name along a spine (flat x, y pairs): at each share of its length in `fractions` the point on the
+ *  line moved off it to either side, just far enough that the chip box clears the line. The side that lies higher on the page comes first.
+ *  A short line (under two points) gives its one point. */
+export function labelSpots(pts: readonly number[], fractions: readonly number[], w: number, h = LABEL_LINE_U): [number, number][] {
+  if (pts.length < 2) return [];
+  if (pts.length < 4) return [[pts[0], pts[1]]];
+  const acc = lengths(pts);
+  const total = acc[acc.length - 1] ?? 0;
+  const out: [number, number][] = [];
+  for (const f of fractions) {
+    const d = total * f;
+    const [x, y] = pointAt(pts, acc, d);
+    const [x0, y0] = pointAt(pts, acc, Math.max(0, d - 8));
+    const [x1, y1] = pointAt(pts, acc, Math.min(total, d + 8));
+    const len = Math.hypot(x1 - x0, y1 - y0);
+    // normal of the local direction; a degenerate direction falls back to straight up
+    let nx = len > 0 ? -(y1 - y0) / len : 0, ny = len > 0 ? (x1 - x0) / len : -1;
+    if (ny > 0 || (ny === 0 && nx < 0)) { nx = -nx; ny = -ny; }   // first side: higher on the page
+    const off = Math.abs(nx) * (w / 2) + Math.abs(ny) * (h / 2) + 4;
+    out.push([x + nx * off, y + ny * off], [x - nx * off, y - ny * off]);
+  }
+  return out.slice(0, LABEL_MAX_SPOTS);
+}
+
+/** Up to LABEL_MAX_SPOTS places for a name inside an outline: the middle, then above and below it, then to either side. */
+export function loopLabelSpots(cx: number, cy: number, w: number, h = LABEL_LINE_U): [number, number][] {
+  return [[cx, cy], [cx, cy - h], [cx, cy + h], [cx - w / 2, cy], [cx + w / 2, cy], [cx, cy - 2 * h]];
+}
+
+/** Greedy placement: labels by priority, each centered on a spot (the anchor, then its alternatives) and kept inside the map, the first
+ *  spot that overlaps no label already placed and no reserved rectangle wins; a label with no free spot is dropped. Returns the kept
+ *  indices with their box's top-left corner. */
+export function placeLabels(cands: readonly LabelCand[], reserved: readonly MapRect[] = [], scale = 1): { i: number; x: number; y: number; w: number }[] {
+  const lineU = labelLineU(scale);
   const order = cands.map((_, i) => i).sort((a, b) => cands[b].prio - cands[a].prio || a - b);
   const kept: { i: number; x: number; y: number; w: number }[] = [];
+  const blocks: MapRect[] = reserved.map((r) => ({ ...r }));
   for (const i of order) {
     const c = cands[i];
-    const w = Math.max(1, c.chars) * LABEL_CHAR_U + 12;
-    const x = Math.max(0, Math.min(TRAIL_MAP_UNITS - w, c.x - w / 2));
-    const y = Math.max(0, Math.min(TRAIL_MAP_UNITS - LABEL_LINE_U, c.y - LABEL_LINE_U / 2));
-    const hit = kept.some((k) => x < k.x + k.w && k.x < x + w && y < k.y + LABEL_LINE_U && k.y < y + LABEL_LINE_U);
-    if (!hit) kept.push({ i, x, y, w });
+    const w = labelWidthU(c.chars, !!c.mark, scale);
+    const spots: readonly (readonly [number, number])[] = [[c.x, c.y], ...(c.alt ?? [])].slice(0, LABEL_MAX_SPOTS) as [number, number][];
+    for (const [sx, sy] of spots) {
+      const x = Math.max(0, Math.min(TRAIL_MAP_UNITS - w, sx - w / 2));
+      const y = Math.max(0, Math.min(TRAIL_MAP_UNITS - lineU, sy - lineU / 2));
+      const hit = blocks.some((k) => x < k.x + k.w && k.x < x + w && y < k.y + k.h && k.y < y + lineU);
+      if (!hit) {
+        kept.push({ i, x, y, w });
+        blocks.push({ x, y, w, h: lineU });
+        break;
+      }
+    }
   }
   return kept;
 }
 
-/** A spine's stroke width in map units: its mean width at the map's scale, never under `min` (a narrow trail still reads). */
+/** The longest round scale bar that fits `maxU` map units on a map `sizeM` meters wide: the length in meters (round in the player's
+ *  unit: 100, 200, 500 m ... or 100 yd, 440 yd, 0.5 mi ...) and its length in map units. Null for a map without a size. */
+export function scaleBar(sizeM: number, imperial: boolean, maxU: number): { m: number; u: number } | null {
+  if (!(sizeM > 0)) return null;
+  const metric = [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000];
+  const yd = 0.9144, mi = 1609.344;
+  const imp = [20 * yd, 50 * yd, 100 * yd, 200 * yd, 440 * yd, 0.5 * mi, 1 * mi, 2 * mi, 5 * mi, 10 * mi];
+  let best: { m: number; u: number } | null = null;
+  for (const m of imperial ? imp : metric) {
+    const u = (m / sizeM) * TRAIL_MAP_UNITS;
+    if (u <= maxU) best = { m, u };
+  }
+  return best;
+}
+
+/** The widest a spine is drawn, map units: a face wider than this is a poor picture as one stroke with ends (T6b). */
+export const STROKE_MAX_U = 28;
+
+/** A spine's stroke width in map units: its mean width at the map's scale, never under `min` (a narrow trail still reads), never over
+ *  STROKE_MAX_U. */
 export function strokeWidthU(widthM: number, sizeM: number, min: number): number {
   if (!(sizeM > 0) || !(widthM > 0)) return min;
-  return Math.max(min, Math.min(60, (widthM / sizeM) * TRAIL_MAP_UNITS));
+  return Math.max(min, Math.min(STROKE_MAX_U, (widthM / sizeM) * TRAIL_MAP_UNITS));
+}
+
+/** A natural trail's dash and gap for a stroke `w` wide, map units: the pattern grows with the stroke so a gap never closes (butt caps). */
+export function dashPattern(w: number): { dash: number; gap: number } {
+  return { dash: Math.max(16, 1.5 * w), gap: Math.max(10, w) };
+}
+
+/** A closed trail's two strokes: the rating color at the outer width, paper over it narrower (hollow, not dim). The rim is 4 units a side on
+ *  a wide stroke (a 2 unit rim made the wide dashed trails read as stray white boxes), 2 on a narrow one. */
+export function hollowWidths(w: number): { outer: number; inner: number } {
+  const outer = Math.max(w, 8);
+  return { outer, inner: outer - (outer >= 16 ? 8 : 4) };
 }
 
 /** Corridor trails draw as spines; a bowl, an old run area and anything sent as a loop draw as outlines. */

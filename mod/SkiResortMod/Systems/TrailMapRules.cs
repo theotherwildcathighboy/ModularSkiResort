@@ -2,7 +2,8 @@
 // * Box: the square the map shows, around every trail and lift (a margin each side, never smaller than MinSizeM).
 // * ToMap: a plan coordinate in map units, 0..MapUnits (the SVG view box of TrailMap.tsx), x right, z down the page (north up).
 // * Simplify: Douglas-Peucker on a spine or an outline, with a point cap (the binding stays small).
-// * Shade: the hillshade under the trails, one digit 0 (dark) .. 9 (light) per cell, light from the northwest at 45 degrees.
+// * Shade: the hillshade under the trails, one digit 0 (dark) .. 9 (light) per cell, light from the northwest at 45 degrees. Flat ground is
+//   the middle digit 5 with a dead band around it, and one 3 x 3 blur runs over the lit shares before the digits (T6b).
 // * Stretches / SnowMarks: the runs of equal-length snow segments (TrailSnowModel.Flags) that carry one TrailSnowRules.Seg* bit: the thin
 //   stretches (SegBare while some of the trail still has snow) and the icy ones, for the run tooltip and the map's marks.
 // Pure: System, System.Collections.Generic, System.Text, Unity.Mathematics. Linked into tests/TrailBatch (TB-M).
@@ -25,7 +26,7 @@ namespace SkiResortMod.Systems
         public const float MarginShare = 0.08f;
 
         /// <summary>Hillshade cells per side (bindings.ts TrailMapState.grid).</summary>
-        public const int ShadeCells = 48;
+        public const int ShadeCells = 96;
 
         /// <summary>Points kept per trail after Simplify, and the tolerance as a share of the map side.</summary>
         public const int MaxPointsPerTrail = 64;
@@ -138,7 +139,7 @@ namespace SkiResortMod.Systems
                 return null;
             // light from the northwest (azimuth 315 degrees) at 45 degrees: the map convention, slopes facing the viewer's top left are lit
             float3 light = math.normalize(new float3(-1f, 1f, math.SQRT2));   // x east, y north, z up
-            var sb = new StringBuilder(cells * cells);
+            var lit = new float[cells * cells];
             for (int r = 0; r < cells; r++)
             {
                 for (int c = 0; c < cells; c++)
@@ -147,20 +148,49 @@ namespace SkiResortMod.Systems
                     float dzdx = ((ne + se) - (nw + sw)) * 0.5f / cellM;   // rise to the east
                     float dzdy = ((nw + ne) - (sw + se)) * 0.5f / cellM;   // rise to the north (row 0 is the north edge)
                     float3 normal = math.normalize(new float3(-dzdx, -dzdy, 1f));
-                    float lit = math.saturate(math.dot(normal, light));
-                    sb.Append((char)('0' + ShadeDigit(lit)));
+                    lit[r * cells + c] = math.saturate(math.dot(normal, light));
+                }
+            }
+            // one 3 x 3 box pass (edge cells average the neighbors they have) removes the single-cell speckle before the digits
+            var sb = new StringBuilder(cells * cells);
+            for (int r = 0; r < cells; r++)
+            {
+                for (int c = 0; c < cells; c++)
+                {
+                    float sum = 0f;
+                    int n = 0;
+                    for (int dr = -1; dr <= 1; dr++)
+                    {
+                        int rr = r + dr;
+                        if (rr < 0 || rr >= cells)
+                            continue;
+                        for (int dc = -1; dc <= 1; dc++)
+                        {
+                            int cc = c + dc;
+                            if (cc < 0 || cc >= cells)
+                                continue;
+                            sum += lit[rr * cells + cc];
+                            n++;
+                        }
+                    }
+                    sb.Append((char)('0' + ShadeDigit(sum / n)));
                 }
             }
             return sb.ToString();
         }
 
-        /// <summary>The digit of flat ground (lit = cos 45 degrees).</summary>
+        /// <summary>The digit of flat ground (lit = cos 45 degrees): the middle of the scale, 5.</summary>
         public static int ShadeFlat => ShadeDigit(math.SQRT2 * 0.5f);
 
-        /// <summary>A lit share 0..1 as a digit 0..9 (the map draws darker below the flat digit only: TrailMap.tsx).</summary>
+        /// <summary>Digits per unit of lit share around flat ground (one step is about 4 degrees of tilt; |lit - flat| under half a step
+        /// stays flat: the dead band).</summary>
+        public const float ShadeStepsPerLit = 14f;
+
+        /// <summary>A lit share 0..1 as a digit 0..9, centered on flat ground: 5 + round((lit - flat) x ShadeStepsPerLit), clamped. Below 5
+        /// the ground faces away from the light, above 5 toward it (TrailMap.tsx draws both sides in equal alpha steps).</summary>
         public static int ShadeDigit(float lit)
         {
-            int d = (int)math.floor(math.saturate(lit) * 10f);
+            int d = 5 + (int)math.round((math.saturate(lit) - math.SQRT2 * 0.5f) * ShadeStepsPerLit);
             return d > 9 ? 9 : d < 0 ? 0 : d;
         }
 

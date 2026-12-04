@@ -369,6 +369,8 @@ const T6MAP = [
   ["t6map-04-empty-1080", 1080, { scenario: "Trail map empty, Resort 2", view: 1, tab: "runs", whole: 1 }],
   ["t6map-05-open-2160", 2160, { scenario: "Trail map open, Ash Flat (runs, lifts, problems)", view: 1, tab: "runs", whole: 1 }],
   ["t6map-06-open-1080-fs125", 1080, { scenario: "Trail map open, Ash Flat (runs, lifts, problems)", view: 1, tab: "runs", whole: 1, fs: 1.25 }],
+  ["t6map-07-open-eu-2160", 2160, { scenario: "Trail map open, European grading, Ash Flat (runs, lifts, problems)", view: 1, tab: "runs", whole: 1 }],
+  ["t6map-08-open-eu-1080-fs125", 1080, { scenario: "Trail map open, European grading, Ash Flat (runs, lifts, problems)", view: 1, tab: "runs", whole: 1, fs: 1.25 }],
 ];
 // beside the info panel (`whole: 1` = the whole game viewport, not the panel crop). `--list=merge` picks this list.
 const MERGE = [
