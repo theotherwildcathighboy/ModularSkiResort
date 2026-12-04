@@ -7,7 +7,8 @@
 // never draws behind its seat. Riders not drawn (CullingInfo.m_CullingIndex == 0) are skipped: nobody sees their stale pose, and the
 // game's own culling copies the chair's bounds to the rider every frame (PreCullingSystem.RelativeCullingJob).
 //
-// Cost: one job over the riders of SkiRiderSystem (a list copied each frame, ~500 entries), work only on drawn riders. No sync point:
+// Cost: one job over the riders of SkiRiderSystem and the skiers of SkiCarrierSystem (1.1 S1a) (a list copied each frame, ~500-1,500
+// entries), work only on drawn riders. No sync point:
 // the job chains on Dependency. Diagnostics: the largest correction of the last measured frame (DevRead "composeMax"), so a field test
 // can tell a real draw-time lag (> 0) from a measuring artifact (0).
 
@@ -24,6 +25,7 @@ namespace SkiResortMod.Systems
     public partial class SkiRiderComposeSystem : GameSystemBase
     {
         private SkiRiderSystem m_RiderSystem;
+        private SkiCarrierSystem m_CarrierSystem;   // 1.1 S1a: the skiers on ski carriers, same pass
         private NativeList<Entity> m_Bodies;
         private NativeList<Entity> m_Vehicles;
         private NativeArray<float> m_Diag;      // [0] largest correction (m) of the last job, [1] riders corrected, [2] riders drawn
@@ -73,6 +75,7 @@ namespace SkiResortMod.Systems
         {
             base.OnCreate();
             m_RiderSystem = World.GetOrCreateSystemManaged<SkiRiderSystem>();
+            m_CarrierSystem = World.GetOrCreateSystemManaged<SkiCarrierSystem>();
             m_Bodies = new NativeList<Entity>(512, Allocator.Persistent);
             m_Vehicles = new NativeList<Entity>(512, Allocator.Persistent);
             m_Diag = new NativeArray<float>(3, Allocator.Persistent);
@@ -102,6 +105,7 @@ namespace SkiResortMod.Systems
             m_Bodies.Clear();
             m_Vehicles.Clear();
             m_RiderSystem.CopySeated(m_Bodies, m_Vehicles);
+            m_CarrierSystem.CopySeated(m_Bodies, m_Vehicles);
             if (m_Bodies.Length == 0)
                 return;
             var job = new ComposeJob

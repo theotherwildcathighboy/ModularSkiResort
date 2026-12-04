@@ -130,11 +130,11 @@ type Game.City.Population struct 44f43669fb burst:r:SkiDaySystem m_Population:in
 type Game.City.StatisticType enum 9e2d610c2b Invalid=-1 Population=0 Money=1 Income=2 Expense=3 Trade=4 HouseholdWealth=5 HouseholdCount=6 ServiceWealth=7 ServiceCount=8 ServiceWorkers=9 ServiceMaxWorkers=10 ProcessingWealth=11 ProcessingCount=12 ProcessingWorkers=13 ProcessingMaxWorkers=14 Wellbeing=15 Health=16 WorkerCount=17 Unemployed=18 EducationCount=19 TouristCount=20 TouristIncome=21 LodgingUsed=22 LodgingTotal=23 DeathRate=24 CollectedMail=25 DeliveredMail=26 BirthRate=27 CitizensMovedIn=28 CitizensMovedAway=29 PassengerCountBus=30 PassengerCountSubway=31 PassengerCountTram=32 PassengerCountTrain=33 PassengerCountTaxi=34 PassengerCountAirplane=35 PassengerCountShip=36 CrimeRate=37 CityServiceWorkers=38 CityServiceMaxWorkers=39 OfficeWealth=40 OfficeCount=41 OfficeWorkers=42 OfficeMaxWorkers=43 ResidentialTaxableIncome=44 CommercialTaxableIncome=45 IndustrialTaxableIncome=46 OfficeTaxableIncome=47 CargoCountTruck=48 CargoCountTrain=49 CargoCountShip=50 CargoCountAirplane=51 SeniorWorkerInDemandPercentage=52 CrimeCount=53 EscapedArrestCount=54 AdultsCount=55 Age=56 WellbeingLevel=57 HealthLevel=58 HomelessCount=59 PassengerCountFerry=60 MovedAwayReason=61 Count=62
 type Game.Common.Applied struct eca5a7bf6d
 type Game.Common.BatchesUpdated struct b39801ce7b burst:w:SkiCustodyHeal
-type Game.Common.BoundsMask enum 47a3db94e4 burst:w:SkiGroomerSystem Debug=1 NormalLayers=2 PipelineLayer=4 SubPipelineLayer=8 WaterwayLayer=16 IsTree=32 OccupyZone=64 NotOverridden=128 NotWalkThrough=256 HasLot=512 AllLayers=30
+type Game.Common.BoundsMask enum 47a3db94e4 burst:w:SkiCarrierSystem,SkiGroomerSystem Debug=1 NormalLayers=2 PipelineLayer=4 SubPipelineLayer=8 WaterwayLayer=16 IsTree=32 OccupyZone=64 NotOverridden=128 NotWalkThrough=256 HasLot=512 AllLayers=30
 type Game.Common.CleanUpSystem class 22bcb5d99d
 type Game.Common.CollisionMask enum 2f5b69e20a OnGround=1 Overground=2 Underground=4 ExclusiveGround=8
 type Game.Common.Created struct f870e42a25
-type Game.Common.Deleted struct 8e708784d1 burst:w:ChairPinSystem,SkiCoachSystem,SkiCustodyHeal,SkiDaySystem,SkiGroomerSystem,SkiLodgeParkingSystem
+type Game.Common.Deleted struct 8e708784d1 burst:w:ChairPinSystem,SkiCarrierSystem,SkiCoachSystem,SkiCustodyHeal,SkiDaySystem,SkiGroomerSystem,SkiLodgeParkingSystem
 type Game.Common.Destroyed struct 5660f6bf3f burst:r:SkiDaySystem,SkiLodgeParkingSystem m_Event:Entity m_Cleared:float
 type Game.Common.EffectsUpdated struct b8c8135b48
 type Game.Common.Event struct 35af92b227
@@ -169,7 +169,7 @@ type Game.Companies.Workshift enum fe0b2865e8 burst:r:SkiDaySystem Day=0 Evening
 type Game.Creatures.CreatureLaneFlags enum 9770287c79 burst:r:SkiCustodyHeal EndOfPath=1 EndReached=2 TransformTarget=4 ParkingSpace=8 Obsolete=16 Transport=32 Connection=64 Taxi=128 Backward=256 WaitSignal=512 FindLane=1024 Stuck=2048 Area=4096 Hangaround=8192 Checked=16384 Action=32768 ActivityDone=65536 Swimming=131072 Flying=262144 WaitPosition=524288 Leader=1048576 EmergeUnspawned=2097152
 type Game.Creatures.CreatureUtils class de795a2742
 type Game.Creatures.CreatureVehicleFlags enum 6ed63c99fd burst:r:SkiDaySystem Ready=1 Leader=2 Driver=4 Entering=8 Exiting=16
-type Game.Creatures.CurrentVehicle struct 7c5c3c4d09 burst:r:SkiCustodyHeal,SkiDaySystem m_Vehicle:Entity m_Flags:CreatureVehicleFlags
+type Game.Creatures.CurrentVehicle struct 7c5c3c4d09 burst:r:SkiCarrierSystem,SkiCustodyHeal,SkiDaySystem m_Vehicle:Entity m_Flags:CreatureVehicleFlags
 type Game.Creatures.Divert struct 5b0252a885 burst:r:SkiDaySystem m_Target:Entity m_Resource:Resource m_Data:int m_Purpose:Game.Citizens.Purpose
 type Game.Creatures.HumanCurrentLane struct 9bd4d90b08 burst:w:SkiCustodyHeal m_Lane:Entity m_QueueEntity:Entity m_QueueArea:Sphere3 m_CurvePosition:float2 m_Flags:CreatureLaneFlags m_LanePosition:float
 type Game.Creatures.HumanNavigation struct fdcb0a3c50 m_TargetPosition:float3 m_TargetDirection:float2 m_MaxSpeed:float m_TransformState:TransformState m_LastActivity:byte m_TargetActivity:byte
@@ -303,7 +303,7 @@ type Game.Objects.SubObjectReferencesSystem class 5e3b294f15
 type Game.Objects.SubObjectSystem class b9b5725796
 type Game.Objects.SubObjectsUpdated struct b36d2975f0 m_Owner:Entity
 type Game.Objects.Surface struct 5b34f4bf1f m_Wetness:byte m_SnowAmount:byte m_AccumulatedWetness:byte m_AccumulatedSnow:byte m_Dirtyness:byte
-type Game.Objects.Transform struct bf5a59782d burst:w:ChairPinSystem,SkiCustodyHeal,SkiDaySystem,SkiGroomerSystem,SkiLiftTicketSystem,SkiLodgeParkingSystem,SkiReachCensusSystem m_Position:float3 m_Rotation:quaternion
+type Game.Objects.Transform struct bf5a59782d burst:w:ChairPinSystem,SkiCarrierSystem,SkiCustodyHeal,SkiDaySystem,SkiGroomerSystem,SkiLiftTicketSystem,SkiLodgeParkingSystem,SkiReachCensusSystem m_Position:float3 m_Rotation:quaternion
 type Game.Objects.TransformFlags enum 21b42811fd MainLights=1 ExtraLights=2 TurningLeft=4 TurningRight=8 Braking=16 RearLights=32 BoardingLeft=64 BoardingRight=128 InteriorLights=256 Pantograph=512 WarningLights=1024 Reversing=2048 WorkLights=4096 SignalAnimation1=8192 SignalAnimation2=16384 TakingOff=32768 Landing=65536 Flying=131072
 type Game.Objects.TransformFrame struct fbb1d2c2d2 m_Position:float3 m_Velocity:float3 m_Rotation:quaternion m_Flags:TransformFlags m_StateTimer:ushort m_State:TransformState m_Activity:byte
 type Game.Objects.TransformState enum eedcfa71fb Default=0 Idle=1 Move=2 Start=3 End=4 Action=5 Done=6
@@ -338,9 +338,16 @@ type Game.Pathfind.SetupTargetType enum 04e95f1ea2 None=-1 CurrentLocation=0 Res
 type Game.Policies.Modify struct 3f563fbe28 m_Entity:Entity m_Policy:Entity m_Flags:PolicyFlags m_Adjustment:float
 type Game.Policies.Policy struct 2b07f5105c m_Policy:Entity m_Flags:PolicyFlags m_Adjustment:float
 type Game.Policies.PolicyFlags enum 627c9fd6dd Active=1
+type Game.Prefabs.ActivityCondition enum 5523c99925 Homeless=1 Angry=2 Sad=4 Happy=8 Waiting=16 Collapsed=32
+type Game.Prefabs.ActivityFlags enum 3e560acabc InvertLefthandTraffic=1 InvertRighthandTraffic=2
 type Game.Prefabs.ActivityLocation class 0d0fe174db
+type Game.Prefabs.ActivityLocationElement struct c9649fec2a m_Prefab:Entity m_ActivityMask:ActivityMask m_ActivityFlags:ActivityFlags m_Position:float3 m_Rotation:quaternion m_PropID:AnimatedPropID
 type Game.Prefabs.ActivityMask struct f186f0acbd m_Mask:uint
 type Game.Prefabs.ActivityType enum 6b26f04cbc None=0 Standing=1 Walking=2 Running=3 BenchSitting=4 GroundSitting=5 GroundLaying=6 Selfies=7 Swimming=8 Flying=9 Enter=10 Exit=11 GarageSpot=12 Producing=13 Driving=14 PushUps=15 PullUps=16 SitUps=17 JumpingJacks=18 JumpingLunges=19 Squats=20 Mood=21 Yoga=22 Reading=23 Fishing=24 Biking=25 JoyRide=26 JoyRideSitting=27 WaitingAccess=28 ActivityExit=29
+type Game.Prefabs.AnimationClip struct 1800936707 m_AnimationLength:float m_MovementSpeed:float m_TargetValue:float m_FrameRate:float m_Acceleration:float m_RootMotionBone:int m_InfoIndex:int m_MotionRange:int2 m_SpeedRange:Bounds1 m_PropID:AnimatedPropID m_Type:AnimationType m_Layer:AnimationLayer m_ClipState:ClipState m_Activity:ActivityType m_Gender:GenderMask m_Conditions:ActivityCondition m_VariationIndex:byte m_Playback:AnimationPlayback m_VariationCount:byte m_PropVariationIndex:byte m_PropVariationCount:byte
+type Game.Prefabs.AnimationLayer enum 7d48dc4bfe None=0 Body=1 Prop=2 Facial=3 Corrective=4 PlaybackLayer0=5 PlaybackLayer1=6 PlaybackLayer2=7 PlaybackLayer3=8 PlaybackLayer4=9 PlaybackLayer5=10 PlaybackLayer6=11 PlaybackLayer7=12
+type Game.Prefabs.AnimationPlayback enum 24f950673e Once=0 RandomLoop=1 FullLoop=2 HalfLoop=3 OptionalOnce=4 SyncToRelative=5
+type Game.Prefabs.AnimationType enum c62e006f27 None=0 Idle=1 Move=2 Start=3 End=4 Action=5 LeftMin=6 LeftMax=7 RightMin=8 RightMax=9
 type Game.Prefabs.AreaData struct c4cd89421d m_Archetype:EntityArchetype
 type Game.Prefabs.AreaGeometryData struct 4c997acc89 burst:r:SkiRunOutlineSystem m_Type:AreaType m_Flags:GeometryFlags m_SnapDistance:float m_MaxHeight:float m_LodBias:float
 type Game.Prefabs.AreaInitializeSystem class 6ddf022b65
@@ -358,7 +365,10 @@ type Game.Prefabs.BuildingPrefab class 0bf2c36db0
 type Game.Prefabs.BuildingTerraformData struct 8181fae786 m_FlatX0:float3 m_FlatZ0:float3 m_FlatX1:float3 m_FlatZ1:float3 m_Smooth:float4 m_HeightOffset:float m_DontRaise:bool m_DontLower:bool
 type Game.Prefabs.CarData struct 17e6a1fbf0 m_SizeClass:SizeClass m_EnergyType:EnergyTypes m_MaxSpeed:float m_Acceleration:float m_Braking:float m_PivotOffset:float m_Turning:float2
 type Game.Prefabs.CarPrefab class f44b2fae3c
+type Game.Prefabs.CharacterElement struct 7eef654918 m_Style:Entity m_ShapeWeights:BlendWeights m_TextureWeights:BlendWeights m_OverlayWeights:BlendWeights m_MaskWeights:BlendWeights m_RestPoseClipIndex:int m_CorrectiveClipIndex:int
+type Game.Prefabs.CharacterStyle class baa14cb9ff
 type Game.Prefabs.Climate.ClimatePrefab class 8abbe99ed9
+type Game.Prefabs.ClipState enum e006c117f8 None=0 Operating=1 Driving=2 TakingOff=3 Landing=4
 type Game.Prefabs.CompositionFlags struct 831e987f91 m_General:General m_Left:Side m_Right:Side
 type Game.Prefabs.CompositionState enum 19c5de181b BlockUTurn=1 ExclusiveGround=2 HasSurface=4 HasForwardRoadLanes=8 SeparatedCarriageways=16 HasPedestrianLanes=32 HasBackwardRoadLanes=64 HasForwardTrackLanes=128 HasBackwardTrackLanes=256 Asymmetric=512 Marker=1024 BlockZone=2048 Multilane=4096 LowerToTerrain=8192 RaiseToTerrain=16384 NoSubCollisions=32768 Airspace=65536 HalfLength=131072 Hidden=262144
 type Game.Prefabs.ConsumptionData struct ec7135f74c m_Upkeep:int m_ElectricityConsumption:float m_WaterConsumption:float m_GarbageAccumulation:float m_TelecomNeed:float
@@ -376,6 +386,8 @@ type Game.Prefabs.ElectricityConnectionData struct 0c5e470775 m_Capacity:int m_D
 type Game.Prefabs.ElectricityParameterData struct 44301c37e3 m_InitialBatteryCharge:float m_TemperatureConsumptionMultiplier:AnimationCurve1 m_CloudinessSolarPenalty:float m_ElectricityServicePrefab:Entity m_ElectricityNotificationPrefab:Entity m_LowVoltageNotConnectedPrefab:Entity m_HighVoltageNotConnectedPrefab:Entity m_BottleneckNotificationPrefab:Entity m_BuildingBottleneckNotificationPrefab:Entity m_NotEnoughProductionNotificationPrefab:Entity m_TransformerNotificationPrefab:Entity m_NotEnoughConnectedNotificationPrefab:Entity m_BatteryEmptyNotificationPrefab:Entity m_ElectricityAssetMenuPrefab:Entity
 type Game.Prefabs.GarbageParameterData struct 7e7f6bfdc4 m_GarbageServicePrefab:Entity m_GarbageNotificationPrefab:Entity m_FacilityFullNotificationPrefab:Entity m_HomelessGarbageProduce:int m_CollectionGarbageLimit:int m_RequestGarbageLimit:int m_WarningGarbageLimit:int m_MaxGarbageAccumulation:int m_BuildingLevelBalance:float m_EducationBalance:float m_HappinessEffectBaseline:int m_HappinessEffectStep:int m_AdaptiveCollectionMargin:float
 type Game.Prefabs.Gate class 37f2202d29
+type Game.Prefabs.GenderMask enum dcffebdccc Female=1 Male=2 Other=4 Any=7
+type Game.Prefabs.HumanData struct 41f8abf7a8 m_WalkSpeed:float m_RunSpeed:float m_Acceleration:float
 type Game.Prefabs.HumanPrefab class 117ecbc0bb
 type Game.Prefabs.InfoviewInitializeSystem class 7800cd77ce
 type Game.Prefabs.InfoviewPrefab class 91e5098f0e
@@ -495,21 +507,24 @@ type Game.Prefabs.WorkplaceComplexity enum 12425ebea9 Manual=0 Simple=1 Complex=
 type Game.Prefabs.WorkplaceData struct 78821a6b84 m_Complexity:WorkplaceComplexity m_MaxWorkers:int m_EveningShiftProbability:float m_NightShiftProbability:float m_MinimumWorkersLimit:int m_WorkConditions:int
 type Game.Prefabs.ZoneData struct ce2d628ebc m_ZoneType:ZoneType m_AreaType:AreaType m_ZoneFlags:ZoneFlags m_MinOddHeight:ushort m_MinEvenHeight:ushort m_MaxHeight:ushort
 type Game.Prefabs.ZoneFlags enum dd8b5c73f8 SupportNarrow=1 SupportLeftCorner=2 SupportRightCorner=4 Office=8
+type Game.Rendering.AnimatedPropID struct 5a31ed2d8c m_Index:int
 type Game.Rendering.AreaBatchSystem class 35a3a66cac
 type Game.Rendering.AreaBorderRenderSystem class 468a0f4838
 type Game.Rendering.AreaBufferSystem class 87fea5465d
 type Game.Rendering.BatchDataHelpers class d39da36f65
 type Game.Rendering.BatchDataSystem class e9997122af
 type Game.Rendering.BatchInstanceSystem class c27d40509d
+type Game.Rendering.BlendWeight struct ee5c2a6102 m_Index:int m_Weight:float
+type Game.Rendering.BlendWeights struct 68cdd84cbb m_Weight0:BlendWeight m_Weight1:BlendWeight m_Weight2:BlendWeight m_Weight3:BlendWeight m_Weight4:BlendWeight m_Weight5:BlendWeight m_Weight6:BlendWeight m_Weight7:BlendWeight
 type Game.Rendering.Bone struct 8577b30561 burst:w:BullwheelBoneSystem,TrainBoneSystem m_Position:float3 m_Rotation:quaternion m_Scale:float3
 type Game.Rendering.BoneHistory struct 5fdafef2a5 m_Matrix:float4x4
 type Game.Rendering.CameraUpdateSystem class edf1128610
-type Game.Rendering.CullingInfo struct c3c14133b2 burst:w:SkiGroomerSystem m_Bounds:Bounds3 m_Radius:float m_CullingIndex:int m_Mask:BoundsMask m_MinLod:byte m_PassedCulling:byte
+type Game.Rendering.CullingInfo struct c3c14133b2 burst:w:SkiCarrierSystem,SkiGroomerSystem m_Bounds:Bounds3 m_Radius:float m_CullingIndex:int m_Mask:BoundsMask m_MinLod:byte m_PassedCulling:byte
 type Game.Rendering.DecalLayers enum 8ec5f41944 Terrain=1 Roads=2 Buildings=4 Vehicles=8 Creatures=16 Other=32
 type Game.Rendering.EffectRangeRenderSystem class 0b2f5d0a9f
 type Game.Rendering.IGameCameraController interface cca4690afe
 type Game.Rendering.InitializeBonesSystem class 24f3052631
-type Game.Rendering.InterpolatedTransform struct dbe3db572d m_Position:float3 m_Rotation:quaternion m_Flags:TransformFlags
+type Game.Rendering.InterpolatedTransform struct dbe3db572d burst:w:SkiCarrierSystem m_Position:float3 m_Rotation:quaternion m_Flags:TransformFlags
 type Game.Rendering.LightingSystem class d2432a3a5f
 type Game.Rendering.ManagedBatchSystem class 327471ad5a
 type Game.Rendering.NotificationIconRenderSystem class 83a26fc008
@@ -626,7 +641,7 @@ type Game.Simulation.StudentSystem class 798be2dd78
 type Game.Simulation.SurfaceWater struct 28c7707206 m_Depth:float m_Polluted:float m_Velocity:float2
 type Game.Simulation.TaxSystem class faa109d498
 type Game.Simulation.TelecomCoverageSystem class cd0ee9daa6
-type Game.Simulation.TerrainHeightData struct 7ce81e6b40 burst:r:SkiCustodyHeal,SkiSnowInjectionSystem heights:NativeArray<ushort> downscaledHeights:NativeArray<ushort> resolution:int3 downScaledResolution:int3 scale:float3 offset:float3 hasBackdrop:bool
+type Game.Simulation.TerrainHeightData struct 7ce81e6b40 burst:r:SkiCarrierSystem,SkiCustodyHeal,SkiSnowInjectionSystem heights:NativeArray<ushort> downscaledHeights:NativeArray<ushort> resolution:int3 downScaledResolution:int3 scale:float3 offset:float3 hasBackdrop:bool
 type Game.Simulation.TerrainSystem class 054fb31662
 type Game.Simulation.TerrainUtils class 24018acaba
 type Game.Simulation.TimeSystem class 7532023526
@@ -898,6 +913,7 @@ guid UnityObjectsMap:a1b9ab64e2f648a4da17231062c1e066 m_Material
 burstsystem BullwheelBoneSystem
 burstsystem ChairPinSystem
 burstsystem GameLayoutGuardSystem
+burstsystem SkiCarrierSystem
 burstsystem SkiCoachSystem
 burstsystem SkiCustodyHeal
 burstsystem SkiDayLunchShareSystem

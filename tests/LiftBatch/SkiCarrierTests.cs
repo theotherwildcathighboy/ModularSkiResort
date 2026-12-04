@@ -455,7 +455,7 @@ namespace LiftBatch
             s_Check(bad == 0, W, $"{bad} path faults (start, end, jumps, glide speed)");
             // Advance: the line's real speed is v. Measure the drawn length over 10 s at 1/60 s steps.
             SkiLine fast = SkiCarrierRules.FitToRun(SkiCarrierRules.LineFor(SkiCarrierRules.TierGreen, 42u), SkiCarrierRules.UsableRef(spine.Half));
-            float sNow = spine.LengthM * 0.4f, travelled = 0f, expected = 0f;
+            float sNow = spine.LengthM * 0.4f, traveled = 0f, expected = 0f;
             float2 at = SkiCarrierRules.Point(ref spine, fast, path, sNow);
             for (int f = 0; f < 600; f++)
             {
@@ -463,11 +463,11 @@ namespace LiftBatch
                 expected += pose.SpeedMps / 60f;
                 sNow = SkiCarrierRules.Advance(sNow, 1f / 60f, pose);
                 float2 next = SkiCarrierRules.Point(ref spine, fast, path, sNow);
-                travelled += math.distance(at, next);
+                traveled += math.distance(at, next);
                 at = next;
             }
-            s_Check(math.abs(travelled / expected - 1f) < 0.05f, W, $"advance: travelled {travelled:0.0} m, v x dt {expected:0.0} m");
-            Report.Add($"SC-9 advance on a green line: {travelled:0.0} m drawn vs {expected:0.0} m of v x dt");
+            s_Check(math.abs(traveled / expected - 1f) < 0.05f, W, $"advance: traveled {traveled:0.0} m, v x dt {expected:0.0} m");
+            Report.Add($"SC-9 advance on a green line: {traveled:0.0} m drawn vs {expected:0.0} m of v x dt");
         }
 
         // ---------------------------------------------------------------- SC-10

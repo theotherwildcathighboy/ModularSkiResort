@@ -458,6 +458,12 @@ namespace SkiResortMod
             // must hand its riders over in this frame: ResidentAISystem's next tick deletes a passenger whose vehicle has no PrefabRef
             // (:1136-1140). The phase must stay Modification4B or the anchor is skipped and riders of a deleted chair are deleted with it.
             updateSystem.UpdateBefore<SkiRiderSystem, SkiCustodyHeal>(SystemUpdatePhase.Modification4B);
+            // Ski carriers (1.1 S1a): skiers ski down the runs. Load-bearing: Modification4B, registered AFTER the SkiRiderSystem line (so
+            // it sorts after SkiRiderSystem, whose top unload calls this system's TopHandoff) and BEFORE SkiCustodyHeal: a ski carrier
+            // deleted this frame still carries Deleted here, and its skier must be moved onto a new carrier or released in this frame
+            // (ResidentAISystem's next tick deletes a passenger whose vehicle has no PrefabRef, :1136-1140). The job writes the carriers'
+            // Transform before Rendering, where SkiRiderComposeSystem composes the drawn skiers.
+            updateSystem.UpdateBefore<SkiCarrierSystem, SkiCustodyHeal>(SystemUpdatePhase.Modification4B);
             // The drawn pose of our riders (1.1 L1): Rendering, AFTER RelativeObjectSystem (SystemOrder.cs:701), which composes a seated
             // rider from its vehicle's InterpolatedTransform; this pass writes the same composition from the chair's final drawn pose of
             // the frame, so riders never draw a frame behind their chairs at high sim speed. Before it, vanilla's pose would win.
