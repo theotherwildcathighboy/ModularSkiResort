@@ -1035,26 +1035,10 @@ namespace SkiResortMod.Systems
             m_FrameBase = m_FrameComposed = 0;
         }
 
-        /// <summary>The walker state a seat leaves stale, reset the way vanilla's ride release resets it before its pathfind
-        /// (AmusementRideReleaseUtils.QueuePathfind :252-266 clears Failed / Obsolete / DivertObsolete): PathOwner = Obsolete only (no
-        /// Failed, no Stuck, no Pending), the old path elements gone, no blocker. Hypothesis H1 (L1-REPORT section 9): a seated rider keeps
-        /// its walking Blocker, StuckMovingObjectSystem (:66-170, each entity every 64 frames) can set PathFlags.Stuck on it while it sits,
-        /// HumanNavigationSystem (:621-636) only ORs Obsolete in on release, so Stuck survives and ResidentAISystem.TickWalking
-        /// (:1430-1435) deletes the creature as a StuckLoop. ResidentAISystem then finds a new path to the rider's Target (its trip is kept).</summary>
+        /// <summary>SkiCustodyRelease.ResetWalker (the reset every custody release runs; its header holds the why).</summary>
         private void ResetWalkerState(Entity c)
         {
-            EntityManager em = EntityManager;
-            if (em.HasComponent<PathOwner>(c))
-            {
-                PathOwner po = em.GetComponentData<PathOwner>(c);
-                po.m_State = PathFlags.Obsolete;
-                po.m_ElementIndex = 0;
-                em.SetComponentData(c, po);
-            }
-            if (em.HasBuffer<PathElement>(c))
-                em.GetBuffer<PathElement>(c).Clear();
-            if (em.HasComponent<Blocker>(c))
-                em.SetComponentData(c, default(Blocker));
+            SkiCustodyRelease.ResetWalker(EntityManager, c);
             m_PathResets++;
         }
 

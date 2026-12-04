@@ -83,6 +83,9 @@ namespace SkiResortMod.Systems
             [ReadOnly] public ComponentLookup<CurrentVehicle> CurrentVehicles;
             [ReadOnly] public ComponentLookup<Game.Creatures.Resident> Residents;
             [ReadOnly] public ComponentLookup<Relative> Relatives;
+            [ReadOnly] public ComponentLookup<Game.Pathfind.PathOwner> PathOwners;
+            [ReadOnly] public BufferLookup<Game.Pathfind.PathElement> Paths;
+            [ReadOnly] public ComponentLookup<Blocker> Blockers;
             [ReadOnly] public ComponentLookup<Transform> Transforms;
             [ReadOnly] public ComponentLookup<PrefabRef> PrefabRefs;
             [ReadOnly] public ComponentLookup<PrefabData> PrefabDatas;
@@ -192,6 +195,7 @@ namespace SkiResortMod.Systems
                 Commands.RemoveComponent<Unspawned>(c);
                 Commands.AddComponent(c, Grounded);
                 Commands.SetComponent(c, new HumanCurrentLane(CreatureLaneFlags.Obsolete));
+                SkiCustodyRelease.ResetWalker(Commands, c, PathOwners, Paths, Blockers);   // gate CUSTODYRESET
                 Commands.SetComponent(c, world);
                 Commands.AddComponent<Updated>(c);
                 Commands.RemoveComponent<CurrentVehicle>(c);
@@ -402,6 +406,9 @@ namespace SkiResortMod.Systems
                     CurrentVehicles = GetComponentLookup<CurrentVehicle>(true),
                     Residents = GetComponentLookup<Game.Creatures.Resident>(true),
                     Relatives = GetComponentLookup<Relative>(true),
+                    PathOwners = GetComponentLookup<Game.Pathfind.PathOwner>(true),
+                    Paths = GetBufferLookup<Game.Pathfind.PathElement>(true),
+                    Blockers = GetComponentLookup<Blocker>(true),
                     Transforms = GetComponentLookup<Transform>(true),
                     PrefabRefs = GetComponentLookup<PrefabRef>(true),
                     PrefabDatas = GetComponentLookup<PrefabData>(true),
