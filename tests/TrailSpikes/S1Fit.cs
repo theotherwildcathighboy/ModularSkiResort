@@ -147,20 +147,20 @@ namespace TrailSpikes
         public static string Steps(string kind, int flags) => kind == "CatTrack" ? "track" :
             string.Join("+", new[] { (flags & 4) != 0 ? "groomed" : null, (flags & 8) != 0 ? "snow" : null, (flags & 16) != 0 ? "lights" : null }.Where(x => x != null).DefaultIfEmpty("natural"));
 
-        /// <summary>The Corwen 1.0.5 runs one by one: class, fit error, real paid amount vs the trail's value, and what would get worse.</summary>
-        private static void CorwenSection(string root, List<FitRow> rows, StringBuilder md)
+        /// <summary>The runs of one saved city (Corwen, the torture save) one by one: class, fit error, real paid amount vs the trail's value, and what would get worse.</summary>
+        private static void SavedSection(string root, List<FitRow> rows, StringBuilder md, string source, string fixture, string title)
         {
-            var sel = rows.Where(r => r.Shape.Source == "corwen").ToList();
+            var sel = rows.Where(r => r.Shape.Source == source).ToList();
             if (sel.Count == 0)
                 return;
-            var meta = Corpus.SavedMeta(Path.Combine(root, "tests", "TrailSpikes", "data", "corwen-1.0.5.tsv"), "corwen-1.0.5");
-            md.AppendLine("### Corwen 1.0.5 (the save's bound runs)");
+            var meta = Corpus.SavedMeta(Path.Combine(root, "tests", "TrailSpikes", "data", fixture + ".tsv"), fixture);
+            md.AppendLine("### " + title);
             md.AppendLine();
             md.AppendLine("Fee now = the fee rule on the outline's plan area with the paid steps; trail value = the same on the regenerated area. " +
                 "Worse = the trail covers more than 5 % less than the 1.0.5 outline, the Hausdorff distance exceeds the rule, or the run does not stay a trail.");
             md.AppendLine();
-            md.AppendLine("| run | kind (paid steps) | nodes | area m2 | mean w | aspect | spines | class | area err | XOR | Hausdorff m (limit) | 2hw area err / Haus | paid | fee now | trail value | trail - paid | worse than 1.0.5 |");
-            md.AppendLine("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|");
+            md.AppendLine("| run | kind (paid steps) | trees | nodes | area m2 | mean w | aspect | spines | class | area err | XOR | Hausdorff m (limit) | 2hw area err / Haus | paid | fee now | trail value | trail - paid | worse than 1.0.5 |");
+            md.AppendLine("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|");
             long sp = 0, sv = 0;
             foreach (FitRow r in sel)
             {
@@ -172,14 +172,14 @@ namespace TrailSpikes
                 long value = trail ? FeeOfSteps(r.Shape.Kind, flags, r.TrailAreaM2) : r.Class == "bowl" ? now : 0;
                 double lim = Math.Max(CorridorHausAbsM, CorridorHausPerWidth * r.MeanW);
                 var worse = new List<string>();
-                if (!trail) worse.Add(r.Class);
-                if (!double.IsNaN(r.AreaErr) && r.AreaErr < -0.05) worse.Add($"area {P(r.AreaErr)}");
-                if (!double.IsNaN(r.Haus) && r.Haus > lim) worse.Add("Hausdorff");
+                if (!trail) worse.Add(r.Class == "bowl" ? "bowl (keeps the outline as a mask; needs T4)" : "lost");
+                if (trail && !double.IsNaN(r.AreaErr) && r.AreaErr < -0.05) worse.Add($"area {P(r.AreaErr)}");
+                if (trail && !double.IsNaN(r.Haus) && r.Haus > lim) worse.Add("Hausdorff");
                 sp += paid; sv += value;
-                md.AppendLine($"| {r.Shape.Id.Replace("corwen-1.0.5#", "")} | {r.Shape.Kind} ({Steps(r.Shape.Kind, flags)}) | {r.Shape.Ring.Length} | {area:F0} | {r.MeanW:F0} | {r.Fit.Aspect:F2} | {r.Fit.Spines.Count} | {r.Class} | " +
+                md.AppendLine($"| {r.Shape.Id.Replace(fixture + "#", "")} | {m?.Prefab.Replace("SkiRun", "").Replace("A", "") ?? r.Shape.Kind} ({Steps(r.Shape.Kind, flags)}{((flags & 2) != 0 ? ", restored" : "")}) | {m?.Trees ?? 0} | {r.Shape.Ring.Length} | {area:F0} | {r.MeanW:F0} | {r.Fit.Aspect:F2} | {r.Fit.Spines.Count} | {r.Class} | " +
                     $"{P(r.AreaErr)} | {P(r.Xor)} | {F(r.Haus, 1)} ({lim:F0}) | {P(r.AreaErr2)} / {F(r.Haus2, 1)} | {paid:N0} | {now:N0} | {value:N0} | {value - paid:+#,0;-#,0;0} | {(worse.Count == 0 ? "no" : string.Join(", ", worse))} |");
             }
-            md.AppendLine($"| **sum** | | | | | | | | | | | | **{sp:N0}** | | **{sv:N0}** | **{sv - sp:+#,0;-#,0;0}** | |");
+            md.AppendLine($"| **sum** | | | | | | | | | | | | | **{sp:N0}** | | **{sv:N0}** | **{sv - sp:+#,0;-#,0;0}** | |");
             md.AppendLine();
         }
 
@@ -191,6 +191,7 @@ namespace TrailSpikes
             shapes.AddRange(Corpus.Captures(Path.Combine(root, "tests", "SlopeBatch", "captures")));
             shapes.AddRange(Corpus.Realized(Path.Combine(root, "tests", "TrailSpikes", "data", "realized-ft5.rings")));
             shapes.AddRange(Corpus.Realized(Path.Combine(root, "tests", "TrailSpikes", "data", "corwen-1.0.5.rings"), "corwen"));
+            shapes.AddRange(Corpus.Realized(Path.Combine(root, "tests", "TrailSpikes", "data", "torture-1.0.5.rings"), "torture"));
             shapes.AddRange(Corpus.Synthetic());
             var rows = new List<FitRow>();
             var sw = System.Diagnostics.Stopwatch.StartNew();
@@ -290,7 +291,7 @@ namespace TrailSpikes
             md.AppendLine("|---|---|---|---|---|---|---|---|---|");
             foreach (string cls in new[] { "corridor", "network", "bowl", "lost" })
             {
-                var sel = rows.Where(r => r.Shape.Source != "synthetic" && r.Shape.Source != "corwen" && r.Class == cls).ToList();
+                var sel = rows.Where(r => r.Shape.Source != "synthetic" && r.Shape.Source != "corwen" && r.Shape.Source != "torture" && r.Class == cls).ToList();
                 if (sel.Count == 0)
                 {
                     md.AppendLine($"| {cls} | 0 | - | - | - | - | - | - | - |");
@@ -308,7 +309,8 @@ namespace TrailSpikes
                     $"{(cls == "lost" ? paid.ToString("N0", Inv) + " at conversion" : paid.ToString("N0", Inv))} |");
             }
             md.AppendLine();
-            CorwenSection(root, rows, md);
+            SavedSection(root, rows, md, "corwen", "corwen-1.0.5", "Corwen 1.0.5 (the save's bound runs)");
+            SavedSection(root, rows, md, "torture", "torture-1.0.5", "Torture save 1.0.5 (the save's bound runs)");
             Console.WriteLine($"S1: {rows.Count} runs, target {corr}/{target.Count} = {Pct(corr, target.Count)} groomed as corridor or network");
             return 0;
         }
@@ -320,6 +322,7 @@ namespace TrailSpikes
             yield return ("realized: natural", rows.Where(r => r.Shape.Source == "realized" && r.Shape.Kind == "Natural").ToList());
             yield return ("realized: cat tracks", rows.Where(r => r.Shape.Source == "realized" && r.Shape.Kind == "CatTrack").ToList());
             yield return ("Corwen 1.0.5 (player-built, all kinds)", rows.Where(r => r.Shape.Source == "corwen").ToList());
+            yield return ("torture save 1.0.5 (all kinds)", rows.Where(r => r.Shape.Source == "torture").ToList());
             yield return ("synthetic shapes", rows.Where(r => r.Shape.Source == "synthetic").ToList());
         }
 

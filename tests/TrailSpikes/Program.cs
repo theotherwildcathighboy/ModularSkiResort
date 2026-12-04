@@ -31,6 +31,8 @@ namespace TrailSpikes
                 var all = new System.Collections.Generic.List<RunShape>();
                 all.AddRange(Corpus.Captures(Path.Combine(root, "tests", "SlopeBatch", "captures")));
                 all.AddRange(Corpus.Realized(Path.Combine(root, "tests", "TrailSpikes", "data", "realized-ft5.rings")));
+                all.AddRange(Corpus.Realized(Path.Combine(root, "tests", "TrailSpikes", "data", "corwen-1.0.5.rings"), "corwen"));
+                all.AddRange(Corpus.Realized(Path.Combine(root, "tests", "TrailSpikes", "data", "torture-1.0.5.rings"), "torture"));
                 all.AddRange(Corpus.Synthetic());
                 RunShape s = all.Find(x => x.Id == args[1]);
                 if (s == null)
