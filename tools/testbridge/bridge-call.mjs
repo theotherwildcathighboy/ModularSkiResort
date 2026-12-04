@@ -69,7 +69,10 @@ async function awaitExpression(evaluate, expression) {
   const t0 = Date.now();
   while (Date.now() - t0 < timeoutMs) {
     await new Promise((r) => setTimeout(r, 150));
-    const s = await evaluate(`JSON.stringify(window.${slot} === undefined ? { lost: true } : window.${slot})`);
+    let s;
+    // The port does not answer while a load runs: one poll that times out is not the call's end, --timeout is.
+    try { s = await evaluate(`JSON.stringify(window.${slot} === undefined ? { lost: true } : window.${slot})`); }
+    catch (e) { if (/timed out/.test(e.message)) continue; throw e; }
     const st = JSON.parse(s);
     if (st.lost) throw new Error('the page reloaded while waiting (window slot gone)');
     if (st.done) {

@@ -6,7 +6,8 @@
 #   PLAYER  the published pack (the Paradox Mods subscription, playset "MSR Base Test"; owner 2026-12-02: "Standard Mod Set" is his own play set, never a test set) + the test bridge. ImportedData parked.
 #           Optionally with a candidate build laid over the pack (-Build, and -Cok for its new .cok). Used for ALL play, tests, field tests
 #           and baseline saves: it is what a player has.
-#   ASSET   the dev mod (Mods\SkiResortMod) + the test bridge + ImportedData, the pack not loaded (playset "SRM Test Asset"; "Standard Mod Set Unsub SRM" is still accepted).
+#   ASSET   the dev mod (Mods\SkiResortMod) + the test bridge + ImportedData, the pack not loaded (playset "SRM Test Asset Base": MSR
+#           Base Test with 167215 disabled; the older "SRM Test Asset" and "Standard Mod Set Unsub SRM" are still accepted).
 #           For Editor imports and previews only. Its saves are throwaway, named "DEV ...".
 #
 #   -World Status   (default) ONE line, e.g.
@@ -17,11 +18,13 @@
 #                   -Build <folder>  lays that build over the pack ("dev" = the dev mod folder, Mods\SkiResortMod or the parked copy),
 #                   -Cok also lays its ModularSkiResort.cok, -Label <text> names the overlay in Status. -NoBridge leaves the bridge out.
 #                   -ReplaceAside renames an old parked dev copy to SkiResortMod-dev.stale-<time> when a fresh deploy in Mods would collide.
-#   -World Asset    switches to ASSET (an active overlay is restored first).
+#                   Every switch ends with clean-stale.ps1: all but the newest 5 stale copies go to the Recycle Bin.
+#   -World Asset   switches to ASSET (an active overlay is restored first).
 #   -WhatIf         dry run: prints WOULD lines, moves and writes nothing. Allowed while Cities2 runs.
 #
 # It refuses a real switch while Cities2 runs. It CANNOT change playsets (they sync to Paradox, and the launcher and Skyve write them): it
-# reads the active playset and says which one to pick. -Playset <name> names another expected Player playset (the Vanilla / Light variants).
+# reads the active playset and says which one to pick. -Playset <name> names another expected playset for the world asked about (the
+# Vanilla / Light variants).
 # It does not set Steam launch options (--developerMode --uiDeveloperMode). PowerShell 5.1. Exit: 0 ok, 1 refused / mixed / wrong playset.
 param(
     [ValidateSet('Status', 'Player', 'Asset')][string]$World = 'Status',
@@ -41,8 +44,8 @@ $PackOverlay = Join-Path $PSScriptRoot 'pack-overlay.ps1'
 $UserData = Join-Path $env:USERPROFILE 'AppData\LocalLow\Colossal Order\Cities Skylines II'
 $AsideDir = Join-Path $env:USERPROFILE 'Documents\CS2-mods-aside'
 $PlayerPlayset = 'MSR Base Test'   # was 'Standard Mod Set' until 2026-12-02 (that set is the owner's own builds, not for tests)
-$AssetPlayset = 'SRM Test Asset'                  # preferred (167215 disabled); the older name below is still accepted
-$AssetPlaysetOld = 'Standard Mod Set Unsub SRM'
+$AssetPlayset = 'SRM Test Asset Base'             # preferred (MSR Base Test, 167215 disabled); the older names below are still accepted
+$AssetPlaysetsOld = 'SRM Test Asset', 'Standard Mod Set Unsub SRM'
 
 function Get-Dev { (& $DevMode -Mode Status -Json) -join '' | ConvertFrom-Json }
 function Get-Pack {
@@ -70,7 +73,7 @@ function Get-WorldState {
     # The files decide the world. Until the game runs once with the new playset, the pack still reads enabled and the world reads
     # MIXED: then the requested -World names the playset to pick.
     $target = if ($name -eq 'MIXED' -and $World -ne 'Status') { $World.ToUpper() } else { $name }
-    $want = if ($target -eq 'ASSET') { if ($d.playset -eq $AssetPlaysetOld) { $AssetPlaysetOld } else { $AssetPlayset } } elseif ($Playset) { $Playset } else { $PlayerPlayset }
+    $want = if ($Playset) { $Playset } elseif ($target -ne 'ASSET') { $PlayerPlayset } elseif ($AssetPlaysetsOld -contains $d.playset) { $d.playset } else { $AssetPlayset }
     $playsetOk = ($d.playset -eq $want)
     $bridgeText = if ($bridgeOn) { 'bridge on' } else { 'bridge off' }
     $overlayText = ''
@@ -156,6 +159,10 @@ try {
     exit 1
 }
 
+# Old stale copies to the Recycle Bin (the newest 5 stay). A failure there is reported and does not fail the switch.
+$clean = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $PSScriptRoot 'clean-stale.ps1'), '-Dir', $AsideDir)
+if ($WhatIf) { $clean += '-WhatIf' }
+& powershell @clean | ForEach-Object { Write-Host $_ }
 if ($WhatIf) { Write-Host 'dry run done. Nothing changed.'; exit 0 }
 $after = Get-WorldState
 Write-Host "now:  $($after.line)"

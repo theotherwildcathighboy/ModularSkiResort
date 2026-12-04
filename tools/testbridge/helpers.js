@@ -137,12 +137,18 @@ window.__dfindSave = async (name) => {
 window.__dhas = (sub) => [...document.querySelectorAll("*")].some(e => e.children.length === 0 && e.getBoundingClientRect().width > 0 && e.textContent.toLowerCase().includes(sub));
 // Answers the missing-content warning with Yes when it shows. Replies 1 when it clicked, else 0.
 window.__dmissing = () => (__dhas("missing content") && __dtext("Yes")) ? 1 : 0;
+// One look for a load dialog that showed after __dload returned (the missing-content warning can follow the discard dialog's Yes).
+// Replies "missing", "discard" or "". testbridge/wait-ready.ps1 -Load calls it until the load starts.
+window.__danswerLoad = () => __dmissing() ? "missing" : (__dhas("unsaved progress") && __dtext("Yes")) ? "discard" : "";
 // Opens Load Game, clicks the save, answers the missing-content warning (it comes on the row click or after Load Game, any number of times),
 // the load dialog and the "unsaved progress" discard dialog. Replies "loading <name> yes <0|1> missing <n> | ...", or why not:
 // "no save <name>" = the game does not list that file (T205: stage it with the game closed, see tools/loadcheck.ps1 -StageOnly),
 // "stuck ..." = after 30 s the warning or dialog was still there (nothing was loaded).
-// Polls every 300 ms. It ends when the discard dialog was answered (the load starts), or when no dialog has shown for 3 s after the
-// Load Game click (a load from the main menu has no discard dialog). The game stops answering the page once the load runs, so it returns at once then.
+// Polls every 300 ms and keeps answering dialogs until the bridge counts a new load (status.preloads): in a second load of a session the
+// missing-content warning came AFTER the discard dialog's Yes, the helper had returned, and nothing loaded (T1, 2026-12-03). No new load
+// within 60 s throws "LOAD DID NOT START". The reply means the load STARTED; whether the requested city is the one that loaded is checked
+// after it by testbridge/wait-ready.ps1 -Load -Expect <name> (testbridge/load-save.ps1 does both).
+window.__preloads = async () => { try { return JSON.parse(await __cmd({ op: "status" })).preloads; } catch (e) { return undefined; } };
 window.__dload = async (name) => {
   const log = [];
   let missing = 0;
@@ -156,18 +162,20 @@ window.__dload = async (name) => {
   const b = __dfind("Load Game", 2000);
   if (!b.length) return log.concat("no Load Game button in the panel" + (missing ? " (after the missing-content warning)" : "")).join(" | ");
   try { await __cmd({ op: "loadcheck", action: "loadMark" }); } catch (e) { }
+  const before = await __preloads();   // undefined: a bridge from before the counter
   __dclkEl(b[0]);
   const t0 = Date.now();
-  let quiet = Date.now(), discard = 0;
-  while (Date.now() - t0 < 30000) {
+  let quiet = Date.now(), discard = 0, started = false;
+  while (!started && Date.now() - t0 < 60000) {
     await __sleep(300);
-    if (__dhas("unsaved progress") && __dtext("Yes")) { discard = 1; break; }
+    if (before !== undefined && (await __preloads()) > before) { started = true; break; }
+    if (__dhas("unsaved progress") && __dtext("Yes")) { discard = 1; quiet = Date.now(); continue; }
     if (__dmissing()) { missing++; log.push("missing-content warning answered Yes (" + missing + ")"); quiet = Date.now(); continue; }
     if (__dfind("Yes").length) { __dtext("Yes"); quiet = Date.now(); continue; }   // another Yes dialog: answer it like the single click did
-    if (Date.now() - quiet > 3000) break;
+    if (before === undefined && Date.now() - quiet > 5000) break;
   }
-  if (!discard && Date.now() - t0 >= 30000) return "stuck after 30 s (missing-content answered " + missing + "x) | " + log.join(" | ");
-  return "loading " + name + " yes " + discard + " missing " + missing + " | " + log.join(" | ");
+  if (!started && before !== undefined) throw new Error("LOAD DID NOT START: " + name + " after 60 s (discard " + discard + ", missing-content answered " + missing + "x) | " + log.join(" | "));
+  return "loading " + name + " yes " + discard + " missing " + missing + " started " + (started ? 1 : "unknown") + " | " + log.join(" | ");
 };
 // A vanilla save from before some unlocks queues dozens of "New Signature Building Available" panels after the load (45 in Royston, 2026-11-16).
 // Each one pauses the simulation (TimeUISystem forced pause) until its OK is pressed, and only the React onClick prop dismisses it (DOM mouse
@@ -184,28 +192,56 @@ window.__dclearPopups = async () => {
   return "popups cleared: " + n;
 };
 window.__dsetInput = (inp, v) => { const d = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value"); if (d && d.set) d.set.call(inp, v); else inp.value = v; inp.dispatchEvent(new Event("input", { bubbles: true })); inp.dispatchEvent(new Event("change", { bubbles: true })); return inp.value; };
-// Saves under a NEW name to the Local target (saveTarget is restored afterward). Stops without clicking when an overwrite "Yes" shows
-// (an existing name), same rule as __save. Replies "saved <name> resume <0|1> target <previous> | ...".
+// The current value of a UI value binding ("menu", "lastSaveName"). undefined when the game does not answer in 2 s.
+window.__dbinding = (group, name) => new Promise(res => {
+  const id = group + "." + name; let h = null, done = false;
+  const finish = (v) => { if (done) return; done = true; if (h && h.clear) h.clear(); res(v); };
+  h = engine.on(id + ".update", finish);
+  engine.trigger(id + ".subscribe");
+  setTimeout(() => finish(undefined), 2000);
+});
+// Saves under a NEW name to the Local target (saveTarget is restored afterward). Replies "saved <name> resume <0|1> target <previous> | ...".
+// The name goes to the game with the panel's own trigger (menu.saveGame), not through the text field: the panel keeps the name in React
+// state, and a value set on the DOM input did not always reach it, so the save came out under the default (city) name (2026-12-03).
+// The trigger needs the open save panel (it holds the preview texture; without it the game throws, README), so the panel opens first.
+// "saved" is replied only when the game's menu.lastSaveName reads the name (it updates after the file is written).
+// Stops without clicking when an overwrite "Yes" shows (an existing name), same rule as __save.
 window.__dsave = async (name) => {
   const log = [];
   log.push(await __dpause());
   if (!__dtext("Save Game")) return "no Save Game | " + log.join(" | ");
   await __sleep(1500);
-  if (__dtext("New Save")) { log.push("new save"); await __sleep(600); }
+  if (!__dfind("Save", 2000).length) return "the save panel did not open | " + log.join(" | ");
   const tg = JSON.parse(await __cmd({ op: "saveTarget", name: "Local" }));
   try {
-    const inp = [...document.querySelectorAll("input")].filter(e => { const r = e.getBoundingClientRect(); return r.top < 2050 && r.top > 100 && r.width > 0; })[0];
-    if (!inp) return "no input | " + log.join(" | ");
-    __dclkEl(inp); await __sleep(200);
-    __dsetInput(inp, name); await __sleep(500);
-    if (inp.value !== name) return "name mismatch " + inp.value;
-    const sv = __dfind("Save", 2000);
-    if (!sv.length) return "no Save button | " + log.join(" | ");
-    __dclkEl(sv[0]); await __sleep(2500);
-    const ow = __dfind("Yes"); if (ow.length) { log.push("Yes shown (overwrite?) NOT clicked"); return "stopped " + log.join(" | "); }
+    engine.trigger("menu.saveGame", name);
+    let last;
+    for (let t0 = Date.now(); Date.now() - t0 < 90000;) {
+      await __sleep(1000);
+      if (__dfind("Yes").length) { log.push("Yes shown (overwrite?) NOT clicked"); return "stopped " + log.join(" | "); }
+      last = await __dbinding("menu", "lastSaveName");
+      if (last === name) break;
+    }
+    if (last !== name) return "not saved: lastSaveName reads " + JSON.stringify(last) + " after 90 s | " + log.join(" | ");
+    await __sleep(1000);
     const rs = __dtext("Resume Game");
     return "saved " + name + " resume " + (rs ? 1 : 0) + " target " + tg.previous + " | " + log.join(" | ");
   } finally { await __cmd({ op: "saveTarget", name: tg.previous }); }
 };
-// Quit to the desktop: pause menu, "Exit", then "Exit To Desktop" in the dialog (1.6.4f1). The game ends a moment later.
-window.__dexit = async () => { const log = [await __dpause()]; log.push(__dtext("Exit")); await __sleep(1200); log.push(__dtext("Exit To Desktop") || __dtext("Exit to Desktop")); return log.join(" | "); };
+// Quit to the desktop. In a city: pause menu, "Exit", then "Exit To Desktop" in the dialog (1.6.4f1). At the main menu and in the
+// Editor there is no such path (the main menu's "Exit" opens a question that stayed open), and with a blank UI there is no menu at all:
+// those quit with app.exitApplication (GameManager.QuitGame), as does a menu path that misses a step. A timer armed first triggers it
+// too when the game still runs after fallbackS seconds. The trigger waits 500 ms so this reply gets out.
+window.__dexit = async (fallbackS = 20) => {
+  const quit = () => engine.trigger("app.exitApplication");
+  setTimeout(quit, fallbackS * 1000);
+  const direct = (why) => { setTimeout(quit, 500); return "app.exitApplication (" + why + ")"; };
+  let mode = "unknown";
+  try { mode = JSON.parse(await Promise.race([__cmd({ op: "status" }), __sleep(3000).then(() => "{}")])).gameMode || "unknown"; } catch (e) { }
+  if (mode !== "Game") return direct("mode " + mode);
+  const log = [await __dpause()];
+  if (!__dtext("Exit")) return direct("no Exit in the menu | " + log.join(" | "));
+  await __sleep(1200);
+  if (!(__dtext("Exit To Desktop") || __dtext("Exit to Desktop"))) return direct("no Exit To Desktop | " + log.join(" | "));
+  return log.concat("Exit", "Exit To Desktop", "fallback in " + fallbackS + " s").join(" | ");
+};

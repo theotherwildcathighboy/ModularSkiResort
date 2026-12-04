@@ -62,6 +62,7 @@ namespace SkiTestBridge
             TickLoadCheck();
             TickTourism();
             TickMeltProbe();
+            TickSeat();
         }
 
         protected override void OnDestroy()
@@ -101,7 +102,7 @@ namespace SkiTestBridge
                 case "camera": SetCamera(args); return CameraState();
                 case "photo": return PhotoCommand(args);
                 case "sim": return SetSimulation(args);
-                case "time": m_Time.DebugAdvanceTime((int)args["minutes"]); return TimeState();
+                case "time": return AdvanceTime(args);
                 case "money": return AddMoney(args);
                 case "climate": return SetClimate(args);
                 case "seq": return StartSequence(args);
@@ -146,6 +147,9 @@ namespace SkiTestBridge
                 case "tourism": return TourismCommand(args);
                 case "meltprobe": return MeltProbeCommand(args);
                 case "vfxprobe": return VfxProbeCommand(args);
+                case "upkeep": return UpkeepCommand();
+                case "seat": return SeatCommand(args);
+                case "fixture": return FixtureCommand(args);
                 case "spawnprobe": return SpawnProbeCommand(args);
                 default: throw new ArgumentException($"unknown op '{op}'");
             }
@@ -160,6 +164,7 @@ namespace SkiTestBridge
                 ["frame"] = UnityEngine.Time.frameCount,
                 ["gameMode"] = GameManager.instance.gameMode.ToString(),
                 ["ready"] = ReadyState(),
+                ["preloads"] = m_Preloads,
                 ["focused"] = NativeInput.FocusedGameWindow() != IntPtr.Zero,
                 ["screen"] = new JArray(Screen.width, Screen.height),
                 ["hover"] = Hover(),
@@ -313,11 +318,47 @@ namespace SkiTestBridge
             };
         }
 
+        // A speed op replaces whatever is pending. While the game holds the pause itself (a dialog's pause barrier, or the app is
+        // constrained), TimeUISystem forces speed 0 and restores a remembered speed when the hold ends (TimeUISystem.cs:119-150,
+        // 1.7.0f1). A plain write of selectedSpeed was captured there: "8" then "0" during a hold came out as 8 afterward. So the
+        // op writes what the hold restores, the way the speed buttons do (SetSimulationSpeed / SetSimulationPaused, :234-253).
         private JObject SetSimulation(JObject args)
         {
+            bool held = false;
             if (args["speed"] != null)
-                m_Simulation.selectedSpeed = (float)args["speed"];
-            return new JObject { ["speed"] = m_Simulation.selectedSpeed, ["frameIndex"] = m_Simulation.frameIndex };
+            {
+                float speed = (float)args["speed"];
+                var ui = World.GetExistingSystemManaged<Game.UI.InGame.TimeUISystem>();
+                if (ui != null)
+                {
+                    held = !(bool)TimeUiField("m_HasFocus").GetValue(ui)
+                        || (bool)typeof(Game.UI.InGame.TimeUISystem).GetProperty("pausedBarrierActive", kFields).GetValue(ui);
+                    // Resume after the hold only for a running speed. Not held: nothing is pending.
+                    TimeUiField("m_UnpausedBeforeForcedPause").SetValue(ui, held && speed > 0f);
+                    if (speed > 0f)
+                        TimeUiField("m_SpeedBeforePause").SetValue(ui, speed);
+                }
+                m_Simulation.selectedSpeed = held ? 0f : speed;
+            }
+            var result = new JObject { ["speed"] = m_Simulation.selectedSpeed, ["frameIndex"] = m_Simulation.frameIndex };
+            if (held)
+                result["held"] = true; // the speed applies when the dialog closes or the window is back
+            return result;
+        }
+
+        private static System.Reflection.FieldInfo TimeUiField(string name)
+        {
+            return typeof(Game.UI.InGame.TimeUISystem).GetField(name, kFields)
+                ?? throw new InvalidOperationException($"TimeUISystem has no field {name} (game update?)");
+        }
+
+        // DebugAdvanceTime writes TimeData at once, but dateTime / normalizedTime / normalizedDate come from TimeSystem's cache, which
+        // updates only while the sim runs (SystemOrder.cs:369). Paused, a jump read as not applied, and a second one stacked on it.
+        private JObject AdvanceTime(JObject args)
+        {
+            m_Time.DebugAdvanceTime((int)args["minutes"]);
+            m_Time.Update();
+            return TimeState();
         }
 
         private JObject TimeState()
@@ -343,6 +384,9 @@ namespace SkiTestBridge
 
         private JObject SetClimate(JObject args)
         {
+            // The climate prefab is a saved value of the city: switch it on a throwaway run only.
+            if (args["prefab"] != null)
+                m_Climate.currentClimate = FindPrefabEntity((string)args["prefab"]);
             Override(m_Climate.currentDate, args["date"]);
             Override(m_Climate.temperature, args["temperature"]);
             Override(m_Climate.precipitation, args["precipitation"]);
@@ -365,6 +409,7 @@ namespace SkiTestBridge
         {
             return new JObject
             {
+                ["prefab"] = m_Climate.currentClimate == Unity.Entities.Entity.Null ? null : m_Prefabs.GetPrefabName(m_Climate.currentClimate),
                 ["date"] = Property(m_Climate.currentDate),
                 ["temperature"] = Property(m_Climate.temperature),
                 ["precipitation"] = Property(m_Climate.precipitation),

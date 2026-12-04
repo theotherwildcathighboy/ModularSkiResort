@@ -8,7 +8,8 @@
 #                  with -Force it does, for the owner's own override).
 #   -Release       gives the lock back. Refuses while Cities2 runs, and refuses unless `world.ps1 -World Status -Json` shows the
 #                  pristine Player world: world PLAYER, no overlay, ImportedData parked. A wrong playset is a warning only
-#                  (this script never edits playsets). -Name <name> must match the holder (or -Force). A lock reading "owner" is
+#                  (this script never edits playsets): expected is -Playset, default "MSR Base Test" (world.ps1's own default,
+#                  the baseline for all testing). -Name <name> must match the holder (or -Force). A lock reading "owner" is
 #                  released only with -Owner (the owner hands the game back).
 #   -Status        prints one line: free / held by <name> since <time> / game running without a lock (owner playing).
 #                  Exit 0 = free, 1 = held or owner playing. -Json: the same as one object.
@@ -21,6 +22,7 @@ param(
     [switch]$Owner,
     [string]$Name,
     [string]$Note = '',
+    [string]$Playset = 'MSR Base Test',
     [switch]$Force,
     [switch]$WhatIf,
     [switch]$Json
@@ -87,7 +89,7 @@ if ($Release) {
     if ($running -and -not $Force) { Out-State 'held' 'refused: Cities2 is running. Quit the game first, then put the machine back (world.ps1 -World Player).' 1 }
     if ($lock.holder -ne 'owner' -or -not $Owner) {
         # the owner handing back may skip the world check (their playsets and launch are theirs); sessions may not
-        $raw = (& $World -World Status -Json) -join ''
+        $raw = (& $World -World Status -Playset $Playset -Json) -join ''
         try { $w = $raw | ConvertFrom-Json } catch { Out-State 'held' "refused: world.ps1 -World Status gave no JSON: $raw" 1 }
         $why = @()
         if ($w.world -ne 'PLAYER') { $why += "world is $($w.world), not PLAYER" }
