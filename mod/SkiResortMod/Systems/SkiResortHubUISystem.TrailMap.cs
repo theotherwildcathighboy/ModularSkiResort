@@ -111,7 +111,9 @@ namespace SkiResortMod.Systems
             long sig = ((long)m_Stats.RunsRevision * 73856093L) ^ ((long)m_Stats.RunLiveRevision * 19349663L) ^ ((long)m_Stats.LiftsRevision * 83492791L) ^
                        ((long)(trails != null ? trails.Version : 0) << 32) ^ m_SelectedResort.Index ^ ((long)m_SelectedResort.Version << 20);
             int frame = UnityEngine.Time.frameCount;
-            bool due = !m_MapWasActive || (sig != m_MapSignature && frame - m_MapBuiltFrame >= TrailMapRebuildFrames);
+            // long: m_MapBuiltFrame starts at int.MinValue, and the int difference overflowed to a negative number, so a map opened while the
+            // binding was already observed (the header button reads trailMap.open) never built (wave-2 slot, "Drawing the map" for good).
+            bool due = !m_MapWasActive || (sig != m_MapSignature && (long)frame - m_MapBuiltFrame >= TrailMapRebuildFrames);
             m_MapWasActive = true;
             if (!due)
                 return;
