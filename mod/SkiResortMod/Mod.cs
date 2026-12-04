@@ -329,6 +329,9 @@ namespace SkiResortMod
             // sees it the same frame. PostTool runs paused or not, so a paused city still builds and deletes trails.
             updateSystem.UpdateBefore<TrailSystem, Game.Objects.SubElementDeleteSystem>(
                 SystemUpdatePhase.PostTool);
+            // The trails' load clear: the vanilla ClearSystem misses prefab-less entities, so a load from inside a city kept the session's
+            // trails beside the file's (T2a re-check). Load-bearing: Deserialize, before ClearSystem (before the new city's entities exist).
+            updateSystem.UpdateBefore<TrailClearSystem, Game.Serialization.ClearSystem>(SystemUpdatePhase.Deserialize);
 
             // A removed station's stub node that only carries a player's power line becomes a plain node of it. The city therefore does not
             // need this mod for that node. Same anchor: its Updated tag has to reach the Modification phases.

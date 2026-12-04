@@ -536,6 +536,7 @@ type Game.SceneFlow.AsyncHelpers class b5aa18ef13
 type Game.SceneFlow.GameManager class 1eecd4ac82
 type Game.SceneFlow.UserInterface class 1616cc85c1
 type Game.Serialization.ClearSystem class a188a4d32a
+type Game.Serialization.LoadGameSystem class cd00dc073f
 type Game.Serialization.PrimaryPrefabReferencesSystem class ef29316faf
 type Game.Serialization.RequiredComponentSystem class b646e8d719
 type Game.Serialization.SerializerSystem class 3ea2fbaeee
@@ -813,6 +814,7 @@ anchor StationFacingRefusalSystem before Game.Tools.ValidationSystem.Components 
 anchor StationFacingTooltipSystem after Game.UI.Tooltip.TempCostTooltipSystem UITooltip
 anchor StationLvMarkerSystem before Game.Rendering.OverlayRenderSystem Rendering
 anchor TowerLeanSystem after Game.Objects.AlignSystem Modification4
+anchor TrailClearSystem before Game.Serialization.ClearSystem Deserialize
 anchor TrailSystem before Game.Objects.SubElementDeleteSystem PostTool
 anchor TrailTooltipSystem after Game.UI.Tooltip.TempCostTooltipSystem UITooltip
 anchor TrainBoneSystem after Game.Rendering.InitializeBonesSystem Rendering

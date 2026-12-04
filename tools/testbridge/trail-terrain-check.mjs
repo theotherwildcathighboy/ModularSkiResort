@@ -7,7 +7,10 @@
 //   3  node tools/testbridge/trail-terrain-check.mjs strokes                           opens the tool, draws 3 strokes, closes it
 //   4  node tools/testbridge/trail-terrain-check.mjs snap  <scratch>/t-after.json
 //   5  node tools/testbridge/trail-terrain-check.mjs diff  <scratch>/t-before.json <scratch>/t-after.json
-//   6  save under a new bridge-* name (__dsave), load it fresh (__dload), wait-ready.ps1, snap t-load.json, diff before vs t-load.
+//   6  save under a new bridge-* name (__dsave), quit (__dexit), start-game.ps1, load it from the MAIN MENU (__dload), wait-ready.ps1,
+//      snap t-load.json, diff before vs t-load. Not a load from the pause menu: on this site a load from inside a city reads 63 points
+//      up to 0.8 m off even for the untouched original save (a vanilla load-path effect, T2a re-check 2026-12-03), so it cannot pass.
+//   The `before` snap must come from a city loaded from the main menu too.
 // Options: --x0 --z0 --x1 --z1 --step (default the T2a site: x -1440..-1060, z -2840..-2560, 5 m; bridgerel105corwen) and, for strokes,
 // --zoom / --tilt are not set here: frame the camera on the site first (the T2a slot used wx -1250, wz -2700, zoom 900, tilt 55, yaw 0).
 // The strokes run along +x at three z rows of the grid, the middle one with Ctrl + wheel twice mid-drag (a width change while drawing).
