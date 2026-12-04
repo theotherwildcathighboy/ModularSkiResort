@@ -4,6 +4,12 @@
 // Rule CUSTODYRESET (W14 round 2, L1-REPORT section 9): a method that takes CurrentVehicle off a creature (a release) also calls
 // ResetWalker / ResetWalkerState (SkiCustodyRelease: PathOwner, path and Blocker reset like vanilla's QueuePathfind), or carries
 // "// CUSTODYRESET-OK: <reason>" on the RemoveComponent line. The enclosing method is found by its signature line and brace depth.
+// Rule LANEOBJECT (W14 round 3, L1-REPORT section 10): a method that writes `new HumanCurrentLane(` (a placement: the creature's lane
+// changes behind vanilla's back) either takes CurrentVehicle off it (a vehicle exit: a seated creature is in no lane's buffer) or takes
+// it out of its old lane's LaneObject buffer first (LeaveWalkPlace / NetUtils.RemoveLaneObject), or carries
+// "// LANEOBJECT-OK: <reason>" on the write. A walker left in its old lane's buffer stays there as a stale entry, a dead one once it is
+// deleted; the round 3 control placement did that to 300 walkers and the game exited silently seconds after they were deleted.
+// It scans the mod and tools/testbridge (the dev seams place creatures too).
 // (The SPARE-OK rule on `new SkiCustodyVehicle(` is tools/check-spare-rule.js, SPARERULE.)
 // Heuristic by identifier names (a grep, not a type check): name a creature variable after what it is. --self-test runs the rules on
 // fixed lines.
@@ -64,6 +70,23 @@ function checkReset(file, text) {
   return out;
 }
 
+const laneWrite = /new\s+(Game\.Creatures\.)?HumanCurrentLane\s*\(/;
+const leaveLane = /\b(LeaveWalkPlace|RemoveLaneObject)\s*\(/;
+
+function checkLaneObject(file, text) {
+  const out = [];
+  const lines = text.split(/\r?\n/);
+  lines.forEach((line, i) => {
+    if (line.trim().startsWith("//") || !laneWrite.test(line.replace(/\/\/.*$/, "")) || /LANEOBJECT-OK:/.test(line))
+      return;
+    const body = enclosingMethod(lines, i);
+    if (!removeCv.test(body) && !leaveLane.test(body))
+      out.push(`LANEOBJECT ${file}:${i + 1}: a placement that leaves the creature in its old lane's LaneObject buffer ` +
+               `(no vehicle exit, no LeaveWalkPlace / RemoveLaneObject in its method): ${line.trim()}`);
+  });
+  return out;
+}
+
 function walk(dir, out) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     const p = path.join(dir, e.name);
@@ -98,8 +121,22 @@ if (process.argv.includes("--self-test")) {
     const got = checkReset("X.cs", text).length;
     if (got !== want) { console.error(`check-custody self-test (reset): ${JSON.stringify(text)}: ${got} findings, want ${want}`); bad++; }
   }
+  const laneCases = [
+    // the round 3 control placement: a walker on a lane moved without leaving its lane
+    ["public bool DevReleaseControl(Entity walker, float3 at)\n{\n    em.SetComponentData(walker, t);\n    em.SetComponentData(walker, new HumanCurrentLane(CreatureLaneFlags.Obsolete));\n}", 1],
+    ["public bool DevReleaseControl(Entity walker, float3 at)\n{\n    LeaveWalkPlace(walker);\n    em.SetComponentData(walker, new HumanCurrentLane(CreatureLaneFlags.Obsolete));\n}", 0],
+    ["private void Move(Entity c)\n{\n    NetUtils.RemoveLaneObject(em.GetBuffer<LaneObject>(lane), c);\n    em.SetComponentData(c, new HumanCurrentLane(CreatureLaneFlags.Obsolete));\n}", 0],
+    // a vehicle exit: the creature sat in a vehicle, in no lane's buffer
+    ["private void Release(Entity c)\n{\n    Commands.SetComponent(c, new HumanCurrentLane(CreatureLaneFlags.Obsolete));\n    Commands.RemoveComponent<CurrentVehicle>(c);\n}", 0],
+    ["private void Place(Entity c)\n{\n    em.SetComponentData(c, new Game.Creatures.HumanCurrentLane(0));   // LANEOBJECT-OK: spawned this frame, on no lane yet\n}", 0],
+    ["// em.SetComponentData(c, new HumanCurrentLane(CreatureLaneFlags.Obsolete));", 0],
+  ];
+  for (const [text, want] of laneCases) {
+    const got = checkLaneObject("X.cs", text).length;
+    if (got !== want) { console.error(`check-custody self-test (lane object): ${JSON.stringify(text)}: ${got} findings, want ${want}`); bad++; }
+  }
   if (bad) process.exit(1);
-  console.log(`check-custody self-test: PASS (${cases.length + resetCases.length} cases)`);
+  console.log(`check-custody self-test: PASS (${cases.length + resetCases.length + laneCases.length} cases)`);
   process.exit(0);
 }
 
@@ -107,10 +144,16 @@ const failures = [];
 const files = walk(root, []);
 for (const file of files) {
   const text = fs.readFileSync(file, "utf8");
-  failures.push(...check(path.relative(root, file), text), ...checkReset(path.relative(root, file), text));
+  failures.push(...check(path.relative(root, file), text), ...checkReset(path.relative(root, file), text),
+                ...checkLaneObject(path.relative(root, file), text));
 }
+const bridgeRoot = path.join(__dirname, "testbridge");
+const bridgeFiles = fs.existsSync(bridgeRoot) ? walk(bridgeRoot, []) : [];
+for (const file of bridgeFiles)
+  failures.push(...checkLaneObject(path.relative(path.join(__dirname, ".."), file), fs.readFileSync(file, "utf8")));
 if (failures.length) {
   console.error("check-custody: FAIL\n  " + failures.join("\n  "));
   process.exit(1);
 }
-console.log(`check-custody: PASS (${files.length} files; creature deletes only in ${[...owners].join(" / ")}; every release resets the walker)`);
+console.log(`check-custody: PASS (${files.length} mod + ${bridgeFiles.length} bridge files; creature deletes only in ${[...owners].join(" / ")}; ` +
+            `every release resets the walker; every placement leaves its old lane)`);

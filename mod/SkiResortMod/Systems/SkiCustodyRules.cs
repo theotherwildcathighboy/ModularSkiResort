@@ -226,6 +226,43 @@ namespace SkiResortMod.Systems
         /// <summary>Vanilla's lane search half-box (HumanNavigationSystem.cs:670): a lane farther than this is never found from the spot.</summary>
         public const float NearLaneRangeM = 100f;
 
+        /// <summary>The base-lane fallback's search rings (xz, m), first to last; the first ring with a walk lane wins. 100 m is the
+        /// station's own ring; a base whose nearest real walk lane is farther (a highway shoulder walkway is not one) widens up to 1.6 km
+        /// before the release falls back to the drawn pose.</summary>
+        public static readonly float[] BaseLaneRangesM = { 200f, 400f, 800f, 1600f };
+
+        /// <summary>A pedestrian lane a released rider may be put on: not Unsafe (a jaywalk lane), not a Crosswalk, not OnWater, and not
+        /// on a highway (an edge whose RoadData has UseHighwayRules). A highway carries "Highway Pedestrian Lane" shoulder walkways that are
+        /// not part of the walk network: W14 round 3 released hold-window riders onto one 80 m from a Corwen base, and every one got a
+        /// Failed path and was deleted (NoPathToHome) within ~80 frames. SkiRiderSystem.AddWalkLane asks this for every candidate.</summary>
+        public static bool IsReleaseLane(bool unsafeLane, bool crosswalk, bool onWater, bool onHighway) =>
+            !(unsafeLane || crosswalk || onWater || onHighway);
+
+        /// <summary>The base-lane ladder: the lanes of <paramref name="releasable"/> within the first ring of BaseLaneRangesM (xz, nearest
+        /// point of each lane to <paramref name="at"/>) that holds any, added to <paramref name="into"/>. Returns that ring's index, or -1
+        /// with no releasable lane within the last ring (the release then falls back to the drawn pose). The caller passes only lanes that
+        /// pass IsReleaseLane, so the ladder ends at the walk network, never at a highway shoulder.</summary>
+        public static int WidenToWalkLanes(float3 at, IReadOnlyList<WalkLane> releasable, List<WalkLane> into)
+        {
+            if (releasable == null || releasable.Count == 0)
+                return -1;
+            var dist = new float[releasable.Count];
+            for (int i = 0; i < releasable.Count; i++)
+            {
+                WalkLane l = releasable[i];
+                dist[i] = math.distance(NearestOnCubic(l.A, l.B, l.C, l.D, at, out _).xz, at.xz);
+            }
+            for (int r = 0; r < BaseLaneRangesM.Length; r++)
+            {
+                for (int i = 0; i < releasable.Count; i++)
+                    if (dist[i] <= BaseLaneRangesM[r])
+                        into.Add(releasable[i]);
+                if (into.Count > 0)
+                    return r;
+            }
+            return -1;
+        }
+
         /// <summary>One walk lane: its cubic Bezier control points and whether it belongs to the lift's station.</summary>
         public struct WalkLane
         {

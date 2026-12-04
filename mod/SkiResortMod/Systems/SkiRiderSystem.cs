@@ -113,6 +113,9 @@ namespace SkiResortMod.Systems
         // W14 release spot: the station walk lanes per host, cached for one frame (a power cut releases a whole loop at once)
         private readonly Dictionary<Entity, List<SkiCustodyRules.WalkLane>> m_StationLanes = new Dictionary<Entity, List<SkiCustodyRules.WalkLane>>();
         private readonly List<SkiCustodyRules.WalkLane> m_NearLanes = new List<SkiCustodyRules.WalkLane>();
+        private readonly Dictionary<Entity, List<SkiCustodyRules.WalkLane>> m_BaseLanes = new Dictionary<Entity, List<SkiCustodyRules.WalkLane>>();
+        private uint m_BaseLanesFrame;
+        private const uint BaseLanesKeepFrames = 4096;
         private uint m_StationLanesFrame = uint.MaxValue;
         private EntityQuery m_DeletedCarts, m_Seated;
 
@@ -236,6 +239,7 @@ namespace SkiResortMod.Systems
             m_TraceOn = false;
             ClearTrace();
             m_StationLanes.Clear();
+            m_BaseLanes.Clear();
             m_StationPos.Clear();
             m_Bases.Clear();
             m_StationLanesFrame = uint.MaxValue;
@@ -884,6 +888,24 @@ namespace SkiResortMod.Systems
                    !em.HasComponent<Temp>(c);
         }
 
+        /// <summary>Takes a walker out of its place the way vanilla boarding does: out of its lane's LaneObject buffer when it walks on a
+        /// lane, else out of the moving search tree. Every write that moves a walker off its lane (seat, the control placement) calls it
+        /// first; a walker left in a lane's buffer after its HumanCurrentLane changed stays there as a stale entry, and a dead one after
+        /// its deletion (W14 round 3: the game exited seconds after 300 control walkers placed without it were deleted).</summary>
+        private void LeaveWalkPlace(Entity c)
+        {
+            EntityManager em = EntityManager;
+            Entity lane = em.HasComponent<HumanCurrentLane>(c) ? em.GetComponentData<HumanCurrentLane>(c).m_Lane : Entity.Null;
+            if (lane != Entity.Null && em.Exists(lane) && em.HasBuffer<LaneObject>(lane))
+                NetUtils.RemoveLaneObject(em.GetBuffer<LaneObject>(lane), c);
+            else
+            {
+                NativeQuadTree<Entity, QuadTreeBoundsXZ> tree = m_Search.GetMovingSearchTree(false, out JobHandle deps);
+                deps.Complete();
+                tree.TryRemove(c);
+            }
+        }
+
         /// <summary>Vanilla boarding onto our vehicle (the header's "seat").</summary>
         private void Board(Rider r, Entity vehicle, float3 offset, ActivityType activity)
         {
@@ -896,15 +918,7 @@ namespace SkiResortMod.Systems
             res.m_Flags |= ResidentFlags.InVehicle;
             res.m_Timer = 0;
             em.SetComponentData(c, res);
-            Entity lane = em.HasComponent<HumanCurrentLane>(c) ? em.GetComponentData<HumanCurrentLane>(c).m_Lane : Entity.Null;
-            if (lane != Entity.Null && em.Exists(lane) && em.HasBuffer<LaneObject>(lane))
-                NetUtils.RemoveLaneObject(em.GetBuffer<LaneObject>(lane), c);
-            else
-            {
-                NativeQuadTree<Entity, QuadTreeBoundsXZ> tree = m_Search.GetMovingSearchTree(false, out JobHandle deps);
-                deps.Complete();
-                tree.TryRemove(c);
-            }
+            LeaveWalkPlace(c);
             Set(c, new CurrentVehicle(vehicle, CreatureVehicleFlags.Ready));
             Set(c, new Relative { m_Position = offset, m_Rotation = quaternion.identity, m_BoneIndex = new int3(0, -1, -1) });
             Set(c, new RidePassengerAnimation { m_Activity = (byte)activity });
@@ -1004,12 +1018,20 @@ namespace SkiResortMod.Systems
             {
                 FlushSpotLog();
                 m_StationLanes.Clear();
+                if (now - m_BaseLanesFrame > BaseLanesKeepFrames)
+                {
+                    m_BaseLanes.Clear();   // points, not lane entities: a wide ring is kept for a while (it is a wide tree search)
+                    m_BaseLanesFrame = now;
+                }
                 m_StationLanesFrame = now;
             }
             List<SkiCustodyRules.WalkLane> station = StationLanes(host);
             if (baseStation == Entity.Null)
                 baseStation = NearestBase(composed);   // a rider with no host (S1a ski carriers, an adopted stray): the nearest base
-            List<SkiCustodyRules.WalkLane> baseLanes = baseStation != host ? StationLanes(baseStation) : null;
+            // Also when the host is the base (Delete all, a power cut, the hold window release at the base): its 100 m lanes come first as
+            // station lanes, and with none the widened ladder still finds the walk network (W14 round 3: 158 of 837 Delete all releases
+            // fell back to the drawn pose at a base whose only lane within 100 m was a highway shoulder).
+            List<SkiCustodyRules.WalkLane> baseLanes = BaseLanes(baseStation);
             if (station != null && station.Count > 0)
                 return SkiCustodyRules.PickReleaseSpot(composed, station, baseLanes, out point);
             m_NearLanes.Clear();
@@ -1033,6 +1055,42 @@ namespace SkiResortMod.Systems
                 m_StationLanes[station] = lanes;
             }
             return lanes;
+        }
+
+        /// <summary>The base station's walk lanes for the no-lane fallback: its station lanes (cached for the frame), else the walk lanes
+        /// around it in widening rings (SkiCustodyRules.BaseLaneRangesM) until one ring holds a lane. The base is the last resort before
+        /// the drawn pose, and a teleport is fine there (PLAN rev 6, W14); a base whose only lane within 100 m was a highway shoulder
+        /// (W14 round 3, Corwen) otherwise sent its top unloads to the pose on the isolated mountain top, where every path failed.</summary>
+        private List<SkiCustodyRules.WalkLane> BaseLanes(Entity station)
+        {
+            if (station == Entity.Null)
+                return null;
+            List<SkiCustodyRules.WalkLane> lanes = StationLanes(station);
+            if (lanes == null || lanes.Count > 0)
+                return lanes;
+            if (!m_BaseLanes.TryGetValue(station, out List<SkiCustodyRules.WalkLane> wide))
+            {
+                wide = new List<SkiCustodyRules.WalkLane>();
+                bool known;
+                float3 at;
+                if (Live(station) && EntityManager.TryGetComponent(station, out Transform t))
+                {
+                    at = t.m_Position;
+                    known = true;
+                }
+                else
+                    known = m_StationPos.TryGetValue(station, out at);
+                if (known)
+                {
+                    // One search out to the last ring (AddWalkLane keeps only IsReleaseLane lanes), then the pure ladder picks the first
+                    // ring that holds any (SkiCustodyRules.WidenToWalkLanes, LiftBatch CR-10).
+                    var all = new List<SkiCustodyRules.WalkLane>();
+                    AddLanesAround(at, true, all, SkiCustodyRules.BaseLaneRangesM[SkiCustodyRules.BaseLaneRangesM.Length - 1]);
+                    SkiCustodyRules.WidenToWalkLanes(at, all, wide);
+                }
+                m_BaseLanes[station] = wide;
+            }
+            return wide;
         }
 
         /// <summary>At most one line per SpotLogEvery frames for the releases that found no walk lane within reach (moved to the base lane)
@@ -1105,10 +1163,9 @@ namespace SkiResortMod.Systems
         /// <summary>The walk lanes within NearLaneRangeM (xz) of <paramref name=center/>, found the way HumanNavigationSystem.TryFindCurrentLane
         /// finds them (FindLaneIterator): the sub-lanes of the nets in the net search tree and of the static objects in the static search
         /// tree. The lane search tree holds only lanes with LaneGeometry (no pedestrian lanes): it found none in game.</summary>
-        private void AddLanesAround(float3 center, bool station, List<SkiCustodyRules.WalkLane> into)
+        private void AddLanesAround(float3 center, bool station, List<SkiCustodyRules.WalkLane> into, float range = SkiCustodyRules.NearLaneRangeM)
         {
             EntityManager em = EntityManager;
-            float range = SkiCustodyRules.NearLaneRangeM;
             var it = new LaneBox { Bounds = new Bounds2(center.xz - range, center.xz + range), Results = new NativeList<Entity>(64, Allocator.Temp) };
             NativeQuadTree<Entity, QuadTreeBoundsXZ> nets = m_NetSearch.GetNetSearchTree(readOnly: true, out JobHandle d1);
             d1.Complete();
@@ -1131,14 +1188,18 @@ namespace SkiResortMod.Systems
                     into.Add(l);
         }
 
-        /// <summary>A pedestrian lane a person may stand on: not Deleted or Temp, not Unsafe (a jaywalk lane), not a Crosswalk, not OnWater.</summary>
+        /// <summary>A pedestrian lane a person may stand on: not Deleted or Temp, and SkiCustodyRules.IsReleaseLane (not Unsafe, Crosswalk,
+        /// OnWater, nor on a highway edge: its RoadData has UseHighwayRules; W14 round 3, lane 531072 on 'Highway Twoway - 2 lanes').</summary>
         private void AddWalkLane(Entity lane, bool station, List<SkiCustodyRules.WalkLane> into)
         {
             EntityManager em = EntityManager;
             if (lane == Entity.Null || !em.Exists(lane) || em.HasComponent<Deleted>(lane) || em.HasComponent<Temp>(lane) ||
                 !em.TryGetComponent(lane, out Game.Net.PedestrianLane ped) || !em.TryGetComponent(lane, out Curve curve))
                 return;
-            if ((ped.m_Flags & (PedestrianLaneFlags.Unsafe | PedestrianLaneFlags.Crosswalk | PedestrianLaneFlags.OnWater)) != 0)
+            bool onHighway = em.TryGetComponent(lane, out Owner owner) && em.TryGetComponent(owner.m_Owner, out PrefabRef ownerPrefab) &&
+                em.TryGetComponent(ownerPrefab.m_Prefab, out RoadData road) && (road.m_Flags & Game.Prefabs.RoadFlags.UseHighwayRules) != 0;
+            if (!SkiCustodyRules.IsReleaseLane((ped.m_Flags & PedestrianLaneFlags.Unsafe) != 0, (ped.m_Flags & PedestrianLaneFlags.Crosswalk) != 0,
+                                               (ped.m_Flags & PedestrianLaneFlags.OnWater) != 0, onHighway))
                 return;
             Bezier4x3 b = curve.m_Bezier;
             into.Add(new SkiCustodyRules.WalkLane(b.a, b.b, b.c, b.d, station));

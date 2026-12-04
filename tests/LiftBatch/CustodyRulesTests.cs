@@ -6,6 +6,7 @@
 //        (Run while the row is unknown, then Hold) never fire early; uint-wrap safe.
 // - CR-5 the hold window: wrap-safe expiry at exactly HoldWindowFrames.
 // - CR-6 slot and seat geometry: slots 0.8 m apart in files of 40, bench seats centered, floor rows centered, seat clamp.
+// - CR-10 no release on a highway pedestrian lane; the base-lane ladder 200 / 400 / 800 / 1600 m ends at the walk network.
 
 using System;
 using SkiResortMod.Systems;
@@ -29,6 +30,7 @@ namespace LiftBatch
             Cr7ReleaseSpot();
             Cr8BaseLane();
             Cr9VanishGate();
+            Cr10HighwayAndLadder();
             s_Check = null;
         }
 
@@ -272,6 +274,13 @@ namespace LiftBatch
                 var d = new float3(x1, y, z1);
                 return new SkiCustodyRules.WalkLane(a, math.lerp(a, d, 1f / 3f), math.lerp(a, d, 2f / 3f), d, station);
             }
+            // The base-lane rings widen past the station's own ring, strictly, so a base with no real walk lane within 100 m (W14 round 3:
+            // a highway shoulder was its only lane) still finds one before the drawn pose.
+            float[] rings = SkiCustodyRules.BaseLaneRangesM;
+            bool widening = rings.Length > 0 && rings[0] > SkiCustodyRules.NearLaneRangeM;
+            for (int i = 1; i < rings.Length; i++)
+                widening &= rings[i] > rings[i - 1];
+            s_Check(widening && rings[rings.Length - 1] >= 1000f, W, "base-lane rings must widen past " + SkiCustodyRules.NearLaneRangeM + " m to at least 1 km");
             var top = new float3(0f, 900f, 0f);
             var none = new System.Collections.Generic.List<SkiCustodyRules.WalkLane>();
             var far = new System.Collections.Generic.List<SkiCustodyRules.WalkLane> { Line(500, -50, 500, 50, false) };   // 500 m: out of reach
@@ -323,6 +332,95 @@ namespace LiftBatch
             s_Check(!SkiTestBridge.VanishGate.Pass(1, 10, 1, 10, out up), W, "tiny groups fail (bound " + up + ")");
             s_Check(!SkiTestBridge.VanishGate.Pass(0, 0, 3, 300, out _) && !SkiTestBridge.VanishGate.Pass(3, 300, 0, 0, out _), W, "an empty group fails");
             s_Check(SkiTestBridge.VanishGate.Pass(0, 300, 0, 300, out up) && up == 0, W, "0 vs 0 passes with bound 0");
+        }
+
+        /// <summary>CR-10 (W14 round 3): the release never lands on a highway pedestrian lane, and the base-lane ladder 200 / 400 / 800 /
+        /// 1600 m always ends at the walk network. Candidates carry their traits; the chain under test is the game's: IsReleaseLane
+        /// filters (SkiRiderSystem.AddWalkLane), WidenToWalkLanes picks the first ring (SkiRiderSystem.BaseLanes), PickReleaseSpot picks
+        /// the point. Round 3 case: a base whose only lane within 100 m is a highway shoulder 80 m away, the walk network 700 m away.</summary>
+        private static void Cr10HighwayAndLadder()
+        {
+            const string W = "custody/CR-10";
+            SkiCustodyRules.WalkLane Line(float x0, float z0, float x1, float z1, float y = 300f)
+            {
+                var a = new float3(x0, y, z0);
+                var d = new float3(x1, y, z1);
+                return new SkiCustodyRules.WalkLane(a, math.lerp(a, d, 1f / 3f), math.lerp(a, d, 2f / 3f), d, true);
+            }
+            // the predicate
+            s_Check(SkiCustodyRules.IsReleaseLane(false, false, false, false), W, "a plain walk lane is a release lane");
+            s_Check(!SkiCustodyRules.IsReleaseLane(false, false, false, true), W, "a highway pedestrian lane is not");
+            s_Check(!SkiCustodyRules.IsReleaseLane(true, false, false, false) && !SkiCustodyRules.IsReleaseLane(false, true, false, false) &&
+                    !SkiCustodyRules.IsReleaseLane(false, false, true, false), W, "unsafe, crosswalk and on-water lanes are not");
+
+            var top = new float3(0f, 900f, 2000f);   // a top unload far up the mountain: no lane within reach
+            var baseAt = new float3(0f, 300f, 0f);
+            // candidates as the game sees them: (lane, onHighway)
+            (SkiCustodyRules.WalkLane lane, bool highway)[] Round3(float walkAt) => new[]
+            {
+                (Line(80, -200, 80, 200), true),            // the highway shoulder, 80 m from the base
+                (Line(-60, -300, -60, 300), true),          // the other carriageway's shoulder
+                (Line(walkAt, -20, walkAt, 20), false),     // the walk network
+            };
+            System.Collections.Generic.List<SkiCustodyRules.WalkLane> Filter((SkiCustodyRules.WalkLane lane, bool highway)[] cands)
+            {
+                var keep = new System.Collections.Generic.List<SkiCustodyRules.WalkLane>();
+                foreach (var c in cands)
+                    if (SkiCustodyRules.IsReleaseLane(false, false, false, c.highway))
+                        keep.Add(c.lane);
+                return keep;
+            }
+            bool OnWalk(float3 p, float walkAt) => math.abs(p.x - walkAt) < 0.01f && math.abs(p.z) <= 20.01f;
+
+            // the round 3 base: the release lands on the walk network 700 m out, never on the shoulder 80 m out
+            var wide = new System.Collections.Generic.List<SkiCustodyRules.WalkLane>();
+            int ring = SkiCustodyRules.WidenToWalkLanes(baseAt, Filter(Round3(700f)), wide);
+            SkiCustodyRules.ReleaseSpot spot = SkiCustodyRules.PickReleaseSpot(top, null, wide, out float3 p0);
+            s_Check(ring == 2 && wide.Count == 1, W, "round 3 base: ring " + ring + " (want 2, 800 m), " + wide.Count + " lane(s)");
+            s_Check(spot == SkiCustodyRules.ReleaseSpot.BaseLane && OnWalk(p0, 700f), W, "round 3 base: " + spot + " at " + p0 + ", want the walk lane at x 700");
+
+            // every rung: a walk lane at d is found in the first ring that reaches it, the release on it
+            float[] at = { 150f, 350f, 700f, 1500f };
+            int[] want = { 0, 1, 2, 3 };
+            for (int i = 0; i < at.Length; i++)
+            {
+                wide.Clear();
+                ring = SkiCustodyRules.WidenToWalkLanes(baseAt, Filter(Round3(at[i])), wide);
+                spot = SkiCustodyRules.PickReleaseSpot(top, null, wide, out float3 p);
+                s_Check(ring == want[i] && spot == SkiCustodyRules.ReleaseSpot.BaseLane && OnWalk(p, at[i]), W,
+                        "walk lane at " + at[i] + " m: ring " + ring + " (want " + want[i] + "), " + spot + " at " + p);
+            }
+            // the first ring wins: a near walk lane keeps a farther one out
+            wide.Clear();
+            var two = Filter(Round3(150f));
+            two.Add(Line(700, -20, 700, 20));
+            ring = SkiCustodyRules.WidenToWalkLanes(baseAt, two, wide);
+            s_Check(ring == 0 && wide.Count == 1, W, "near lane first: ring " + ring + ", " + wide.Count + " lane(s)");
+            // beyond the last ring, or highways only: no base lane, the drawn pose (never a highway lane)
+            wide.Clear();
+            ring = SkiCustodyRules.WidenToWalkLanes(baseAt, Filter(Round3(2000f)), wide);
+            spot = SkiCustodyRules.PickReleaseSpot(top, null, wide, out float3 pf);
+            s_Check(ring == -1 && wide.Count == 0 && spot == SkiCustodyRules.ReleaseSpot.Composed && pf.Equals(top), W,
+                    "walk lane at 2000 m: ring " + ring + ", " + spot);
+            wide.Clear();
+            var highwaysOnly = new[] { (Line(80, -200, 80, 200), true), (Line(-60, -300, -60, 300), true) };
+            ring = SkiCustodyRules.WidenToWalkLanes(baseAt, Filter(highwaysOnly), wide);
+            s_Check(ring == -1 && wide.Count == 0, W, "highways only: no base lane (ring " + ring + ")");
+
+            // sweep: highway shoulders at every offset 10..190 m, the walk network at 120..1590 m; the release is always on the walk lane
+            int runs = 0, bad = 0;
+            for (float h = 10f; h < 200f; h += 30f)
+                for (float wx = 120f; wx < 1600f; wx += 70f)
+                {
+                    var cands = new[] { (Line(h, -300, h, 300), true), (Line(-h, -300, -h, 300), true), (Line(wx, -20, wx, 20), false) };
+                    wide.Clear();
+                    SkiCustodyRules.WidenToWalkLanes(baseAt, Filter(cands), wide);
+                    spot = SkiCustodyRules.PickReleaseSpot(top, null, wide, out float3 ps);
+                    runs++;
+                    if (spot != SkiCustodyRules.ReleaseSpot.BaseLane || !OnWalk(ps, wx))
+                        bad++;
+                }
+            s_Check(bad == 0, W, "sweep: " + bad + " of " + runs + " releases off the walk lane");
         }
     }
 }

@@ -255,8 +255,11 @@ namespace SkiTestBridge
         private JObject RiderControl(JObject args)
         {
             EntityManager em = EntityManager;
-            var spots = m_WatchRiders.Where(w => em.Exists(w.c) && !em.HasComponent<Deleted>(w.c) && !em.HasComponent<CurrentVehicle>(w.c))
-                .Select(w => em.GetComponentData<OTransform>(w.c).m_Position).ToList();
+            // The traced release points (deleted riders included, W14 round 3); without the trace, the live released riders' positions.
+            var spots = ((List<float3>)RiderCall("DevTraceSpots")).ToList();
+            if (spots.Count == 0)
+                spots = m_WatchRiders.Where(w => em.Exists(w.c) && !em.HasComponent<Deleted>(w.c) && !em.HasComponent<CurrentVehicle>(w.c))
+                    .Select(w => em.GetComponentData<OTransform>(w.c).m_Position).ToList();
             if (spots.Count == 0)
                 throw new InvalidOperationException("rider control: no released watched rider to match (call it after the release)");
             int n = (int?)args["n"] ?? Math.Max(300, spots.Count);
@@ -264,11 +267,16 @@ namespace SkiTestBridge
             float2 town = args["from"] is JArray a ? new float2((float)a[0], (float)a[1]) : float2.zero;
             List<Entity> walkers = SeatPickWalkers(town, n + watched.Count).Where(c => !watched.Contains(c)).Take(n).ToList();
             m_Matched = new List<(Entity, Entity, Entity)>();
+            // The riders' own lodge (their watched Target, the most common one), so the control walks to where the riders walk. The
+            // nearest lodge sent control walkers released on the mountain top to the summit lodge on the same walk island, while the riders
+            // aimed at the base lodge (W14 round 3). The nearest lodge only when no watched rider has a lodge target.
+            Entity ridersLodge = m_WatchRiders.Where(w => w.t != Entity.Null && em.Exists(w.t)).GroupBy(w => w.t)
+                .OrderByDescending(g => g.Count()).Select(g => g.Key).FirstOrDefault();
             int placed = 0;
             for (int i = 0; i < walkers.Count; i++)
             {
                 float3 at = spots[i % spots.Count];
-                Entity lodge = RiderNearestLodge(at.xz);
+                Entity lodge = ridersLodge != Entity.Null ? ridersLodge : RiderNearestLodge(at.xz);
                 if (lodge != Entity.Null)
                     RiderClaim(walkers[i], lodge);
                 if ((bool)RiderCall("DevReleaseControl", walkers[i], at))

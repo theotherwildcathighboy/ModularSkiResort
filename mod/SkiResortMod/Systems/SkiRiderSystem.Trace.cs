@@ -40,6 +40,7 @@ namespace SkiResortMod.Systems
         private readonly Dictionary<string, int>[] m_TraceClasses = { new Dictionary<string, int>(), new Dictionary<string, int>() };
         private readonly List<string>[] m_TraceSamples = { new List<string>(), new List<string>() };
         private readonly List<uint>[] m_TraceAges = { new List<uint>(), new List<uint>() };
+        private readonly List<float3> m_TraceSpots = new List<float3>();   // every traced rider's release point, kept after its deletion
 
         /// <summary>Dev seam (bridge rider trace): starts (clears) or stops the release trace.</summary>
         public bool DevTrace(bool on)
@@ -53,6 +54,7 @@ namespace SkiResortMod.Systems
         private void ClearTrace()
         {
             m_Trace.Clear();
+            m_TraceSpots.Clear();
             Array.Clear(m_TraceCounts, 0, m_TraceCounts.Length);
             for (int g = 0; g < 2; g++)
             {
@@ -69,7 +71,13 @@ namespace SkiResortMod.Systems
             if (!m_Trace.ContainsKey(c))
                 m_TraceCounts[0, 0]++;
             m_Trace[c] = new TraceEntry { Frame = m_Simulation.frameIndex, Group = 0, Reset = reset };
+            if (EntityManager.HasComponent<Transform>(c))
+                m_TraceSpots.Add(EntityManager.GetComponentData<Transform>(c).m_Position);
         }
+
+        /// <summary>Dev seam (bridge rider control): the release points of the riders traced since the trace went on, the deleted ones
+        /// included. The matched control is placed here, so a spot whose riders vanish fast still gets its control walkers.</summary>
+        public List<float3> DevTraceSpots() => new List<float3>(m_TraceSpots);
 
         /// <summary>Dev seam (bridge rider control): places a grounded walker at <paramref name="at"/> (one of our riders' release points)
         /// the way a release does it, minus the seat: the position, HumanCurrentLane(Obsolete) for vanilla's lane pick, the walker reset,
@@ -80,6 +88,7 @@ namespace SkiResortMod.Systems
             if (!em.Exists(walker) || em.HasComponent<Deleted>(walker) || em.HasComponent<CurrentVehicle>(walker) ||
                 !em.HasComponent<HumanCurrentLane>(walker) || !em.HasComponent<Transform>(walker))
                 return false;
+            LeaveWalkPlace(walker);   // before the lane write below: no stale LaneObject entry on the lane it walked on
             Transform t = em.GetComponentData<Transform>(walker);
             t.m_Position = at;
             em.SetComponentData(walker, t);
