@@ -210,6 +210,8 @@ function Wait-Report([int]$timeoutSec) {
         Start-Sleep -Seconds 5
         $s = Invoke-Bridge @{ op = 'loadcheck'; action = 'status' }
         if ($s.state -eq 'done' -or $s.state -eq 'failed') { return $s }
+        # A growing city queues unlock and milestone panels that force a pause: clear them so the motion sample and the month run.
+        try { $null = Invoke-Page '__dclearPopups()' 60 } catch { }
         if (((Get-Date) - $lastPrint).TotalSeconds -ge 30) {
             $lastPrint = Get-Date
             $extra = if ($s.phase -eq 'month') { " date $($s.date), $($s.monthFrames) frames, turned $($s.monthTurned), $($s.elapsedS) s" } else { '' }
