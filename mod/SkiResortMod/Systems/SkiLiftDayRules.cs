@@ -44,8 +44,8 @@ namespace SkiResortMod.Systems
         /// <summary>A skier joins the line only with at least this many frames left before its deadline (half a game hour).</summary>
         public const uint MinDayLeftFrames = 5461;
 
-        /// <summary>After its deadline a rider who joined the line before it still gets its last ride for this long (one game hour); then it
-        /// leaves. Run until empty, with an end.</summary>
+        /// <summary>A ride boarded by the deadline may end up to this long after it (one game hour): the lift runs until empty, with an end.
+        /// Since wave 3 (DECISIONS 745 call 3) nobody boards after the deadline (MayBoard); before, a rider in line still boarded within it.</summary>
         public const uint LastRideGraceFrames = 10923;
 
         /// <summary>Line slots drawn. Riders behind them wait hidden (a long line costs no draw calls).</summary>
@@ -87,16 +87,23 @@ namespace SkiResortMod.Systems
         public static bool RideEndsInTime(uint now, uint deadline, uint rideFrames) =>
             (int)(now + rideFrames - (deadline + LastRideGraceFrames)) <= 0;
 
+        /// <summary>The day rider's boarding gate (LD-11, wave 3 DECISIONS 745 call 3): never after its deadline (which is never past the
+        /// lift's closing, DayDeadline), and only when the ride ends by the deadline + LastRideGraceFrames (RideEndsInTime). The grace is
+        /// for the ride, not for the boarding: the wave-2 slot showed "Last ride 21:16" on a lift that closes at 21:00.</summary>
+        public static bool MayBoard(uint now, uint deadline, uint rideFrames) =>
+            (int)(now - deadline) <= 0 && RideEndsInTime(now, deadline, rideFrames);
+
         /// <summary>Simulation frames in a game day (SkiDayRules.TicksPerDay; a game hour is about LastRideGraceFrames).</summary>
         public const int FramesPerDay = 262144;
 
-        /// <summary>The hub's "Last ride" (1.1 T6, DECISIONS 736): the last minute of the day a day rider may board a lift whose ride takes
-        /// <paramref name="rideFrames"/>, so its ride ends by the closing (<paramref name="closeHour"/>, SkiDayRules.CloseHourOf) plus
-        /// LastRideGraceFrames: RideEndsInTime with the deadline at the closing. Minutes after midnight, floored (a boarding anywhere in that
-        /// minute ends in time); never before midnight.</summary>
+        /// <summary>The hub's "Last ride" (1.1 T6, DECISIONS 736; wave 3, 745 call 3): the last minute of the day a day rider may board a
+        /// lift whose ride takes <paramref name="rideFrames"/>: MayBoard with the deadline at the closing (<paramref name="closeHour"/>,
+        /// SkiDayRules.CloseHourOf). The closing itself at the latest; earlier on a lift whose ride would end past closing +
+        /// LastRideGraceFrames. Minutes after midnight, floored (the first frame of that minute boards); never before midnight.</summary>
         public static int LastRideMinute(double closeHour, uint rideFrames)
         {
-            double minutes = closeHour * 60.0 + ((double)LastRideGraceFrames - rideFrames) * 1440.0 / FramesPerDay;
+            double close = closeHour * 60.0;
+            double minutes = math.min(close, close + ((double)LastRideGraceFrames - rideFrames) * 1440.0 / FramesPerDay);
             return minutes <= 0.0 ? 0 : (int)math.floor(minutes);
         }
 
@@ -127,21 +134,18 @@ namespace SkiResortMod.Systems
         public static uint DayDeadline(uint leisureDeadline, bool inHours, uint closingFrame, uint now) =>
             !inHours ? now : AtOrAfter(leisureDeadline, closingFrame) ? closingFrame : leisureDeadline;
 
-        /// <summary>A rider in line: stays until boarded while its deadline has not passed; after it, a rider that reached the line before
-        /// the deadline stays for the last ride within LastRideGraceFrames, then leaves. One that reached the line after its deadline leaves.</summary>
+        /// <summary>A rider in line: stays until boarded while it may still board (up to its deadline); after the deadline it leaves (wave 3,
+        /// DECISIONS 745 call 3: the last boarding is never after closing; before, it stayed for a last ride within LastRideGraceFrames).
+        /// One that reached the line after its deadline leaves.</summary>
         public static LineExit InLine(uint now, uint deadline, uint readyFrame) => InLine(now, deadline, readyFrame, 0u);
 
-        /// <summary>InLine on a lift whose ride takes <paramref name="rideFrames"/>: a rider whose ride, boarded now, would end after its
-        /// deadline + LastRideGraceFrames leaves too, since it can never board in time (RideEndsInTime).</summary>
+        /// <summary>InLine on a lift whose ride takes <paramref name="rideFrames"/>: a rider who can no longer board (MayBoard: past its
+        /// deadline, or a ride that would end after the deadline + LastRideGraceFrames) leaves.</summary>
         public static LineExit InLine(uint now, uint deadline, uint readyFrame, uint rideFrames)
         {
             if (AtOrAfter(readyFrame, deadline) && readyFrame != deadline)
                 return LineExit.Leave;
-            if (!RideEndsInTime(now, deadline, rideFrames))
-                return LineExit.Leave;
-            if (!AtOrAfter(now, deadline) || now == deadline)
-                return LineExit.Stay;
-            return now - deadline <= LastRideGraceFrames ? LineExit.Stay : LineExit.Leave;
+            return MayBoard(now, deadline, rideFrames) ? LineExit.Stay : LineExit.Leave;
         }
 
         /// <summary>A day rider at the top: another lap when it would be back in line before its deadline, else it leaves.</summary>

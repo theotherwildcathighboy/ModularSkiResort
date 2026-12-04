@@ -79,7 +79,7 @@ Notes...
 - Close lift stops boarding. The lift runs until it is empty, then stops. The choice is saved.
 - Lifts limit how many skiers a resort serves a day. When the lifts are the limit, the hub says so.
 - A lift line keeps the trees that stand well below its chairs.
-- Each lift row shows its last ride: day skiers board until then, so the last ride ends by closing time.
+- Each lift row shows its last ride: day skiers board until then, never after closing time.
 
 **Skiing:**
 - Skiers ski from one trail onto the next where trails meet, all the way down to a lift.

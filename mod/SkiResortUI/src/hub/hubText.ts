@@ -825,7 +825,7 @@ export const HUB_LOC = {
   mapLegendIcy: ["SkiResort.Hub.TRAIL_MAP_LEGEND[Icy]", "Icy"],
   mapLoading: ["SkiResort.Hub.TRAIL_MAP_NOTE[Loading]", "Drawing the map"],
   mapEmpty: ["SkiResort.Hub.TRAIL_MAP_NOTE[Empty]", "No trails or lifts in this ski area yet."],
-  liftLastRideTip: ["SkiResort.Hub.LIFT_LAST_RIDE_TIP", "Last ride: day skiers board until then, so the last ride ends by closing time."],
+  liftLastRideTip: ["SkiResort.Hub.LIFT_LAST_RIDE_TIP", "Last ride: day skiers board until then, never after closing. A long lift stops earlier, so its last ride ends within an hour of closing."],
 } as const;
 
 /* Placeholder entries: only as <LocText entry={HUB_FMT.x} args={...} /> (gate R5, R13). */

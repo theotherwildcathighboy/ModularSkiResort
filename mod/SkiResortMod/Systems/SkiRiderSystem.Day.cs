@@ -547,9 +547,10 @@ namespace SkiResortMod.Systems
                     uint deadline = DayDeadline(leisure.m_LastPossibleFrame);
                     if (!SkiLiftDayRules.Intercept(toLodge, lift != Entity.Null, true, now, deadline))
                         continue;
-                    // T-L2 on long lifts: no walk to a line whose ride could not end within deadline + grace (vanilla keeps the visit)
+                    // T-L2 on long lifts: no walk to a line where the rider could not board in time (MayBoard: by the deadline, the ride
+                    // ending within deadline + grace; vanilla keeps the visit)
                     uint walk = SkiLiftDayRules.WalkFrames(math.distance(at.xz, LoadPointOf(lift).xz));
-                    if (!SkiLiftDayRules.RideEndsInTime(now + walk, deadline, RideFramesAt(lift)))
+                    if (!SkiLiftDayRules.MayBoard(now + walk, deadline, RideFramesAt(lift)))
                         continue;
                     Anchor a = AnchorAt(lift, SkiCustodyRules.KindLineAnchor);
                     if (a == null || !CanSeat(creature))

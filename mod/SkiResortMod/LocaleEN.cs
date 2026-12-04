@@ -1198,7 +1198,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.TRAIL_MAP_LEGEND[Icy]", "Icy" },
                 { "SkiResort.Hub.TRAIL_MAP_NOTE[Loading]", "Drawing the map" },
                 { "SkiResort.Hub.TRAIL_MAP_NOTE[Empty]", "No trails or lifts in this ski area yet." },
-                { "SkiResort.Hub.LIFT_LAST_RIDE_TIP", "Last ride: day skiers board until then, so the last ride ends by closing time." },
+                { "SkiResort.Hub.LIFT_LAST_RIDE_TIP", "Last ride: day skiers board until then, never after closing. A long lift stops earlier, so its last ride ends within an hour of closing." },
                 { "SkiResort.Hub.CONVERT_FMT[Intro]", "Painted runs in this save: {N}" },
                 { "SkiResort.Hub.CONVERT_FMT[Preparing]", "Planning run {DONE} of {TOTAL}" },
                 { "SkiResort.Hub.CONVERT_FMT[Corridors]", "One trail each: {N}" },

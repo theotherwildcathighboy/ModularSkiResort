@@ -776,8 +776,9 @@ namespace SkiResortMod.Systems
                     waitingNotReady++;
                     continue;
                 }
-                // T-L2 on long lifts: a day rider boards only when its ride ends within its deadline + grace (the line pass sends it home)
-                if (r.Day && !SkiLiftDayRules.RideEndsInTime(now, r.Deadline, RideFramesOf(loop)))
+                // T-L2 on long lifts + wave 3 (745 call 3): a day rider boards only up to its deadline (never after closing) and when its
+                // ride ends within its deadline + grace (the line pass sends it home)
+                if (r.Day && !SkiLiftDayRules.MayBoard(now, r.Deadline, RideFramesOf(loop)))
                     continue;
                 m_Scratch.Add(r);
             }
