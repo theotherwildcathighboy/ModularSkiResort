@@ -204,7 +204,7 @@ const GAME_SCREEN_MAIN = 0;
 
 /** Esc (DECISIONS 483, 745): the open map first, then the hub, like a vanilla panel. It acts only in the plain game view: the game's
  *  default tool active, nothing selected in the world, the main game screen (no pause menu, Options, Save, Load, free camera) and no
- *  vanilla game panel open (game.activeGamePanel$, GamePanelUISystem.cs:94 "game.activePanel": Economy, City info, Statistics, the
+ *  vanilla game panel open (game.activeGamePanel$, GamePanelUISystem.cs:94 (1.7.0f1) "game.activePanel": Economy, City info, Statistics, the
  *  infoview menu, ...). Each of those keeps the game's own Esc (wave-2 slot: with the pause menu open, Esc closed our map and hub behind
  *  it). The handler answers false when it passes the key on. */
 export function HubEscape({ onCloseHub }: { onCloseHub: () => void }): JSX.Element {
