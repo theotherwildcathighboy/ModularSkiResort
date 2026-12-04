@@ -1,44 +1,46 @@
 """
-trail_signs.py - the 1.1 T7 trail sign set, finished art (generation A). Six small scenery props that TrailSignSystem
-stands along the trails (code-placed, never saved). Object prefab names are the code's (TrailSignRules); the mesh assets
-carry the generation letter.
+trail_signs.py - the 1.1 T7 trail sign set, finished art (generation B; A was the first round, never imported). Six small
+scenery props that TrailSignSystem stands along the trails (code-placed, never saved). Object prefab names are the code's
+(TrailSignRules); the mesh assets carry the generation letter.
 
     cd assets/blender
     blender --background --factory-startup --python-exit-code 1 --python trail_signs.py -- \
         --out <scratch dir> --export [--only SkiTrailPole ...] [--preview <dir>] [--shots <dir>]
 
 THE SET (prefab-local meters: x lateral, y up, z = the readable side. Origin = post foot on the ground)
-    SkiTrailSignCircleA / SquareA / DiamondA / DoubleA   NA difficulty markers. A white sheet board 0.44 x 0.44 m (Double
-        0.64 x 0.44), 22 mm thick, center 1.55 m. Charcoal edge frame: a 6 mm chamfer plus a 14 mm painted band and charcoal
+    SkiTrailSignCircleB / SquareB / DiamondB / DoubleB   NA difficulty markers. A white board 0.60 x 0.60 m (Double
+        0.88 x 0.60), 12 mm thick, center 2.10 m. Charcoal edge frame: a 5 mm chamfer plus an 18 mm painted band and charcoal
         edges, so the white board keeps an outline against snow. Symbol: green circle, blue square, black diamond, two black
-        diamonds. Two galvanized bolt heads on the face at the rail heights. Two aluminum backing rails and two galvanized
-        clamp collars hold the board to a 60 mm galvanized pipe post (to 1.82 m, black plastic cap).
-    SkiTrailSignDiscA   EU pole-top piste marker. A 0.40 m disc, 14 mm thick with a 5 mm chamfer, both faces in the class
-        color (recolor slot 2) inside a white 30 mm rim, two bolt heads. A box bracket and a collar hold it to a 50 mm pole
-        in the same color (to 1.80 m). No trail number: per-instance numbers are out of reach, so the class color carries it.
-    SkiTrailPoleA   trail edge pole. 56 mm, 1.90 m body and a 5 cm tip, in the slot-2 color, with a black / reflective
-        white / black head (14 cm each, 1.44 - 1.86 m). The head reads on every color row (the black row shows the white band).
+        diamonds, printed on BOTH faces (BACK_PRINT; the back reuses the face texels, the post and rails cross it), so trails
+        read from below too. Two galvanized bolt heads at the rail heights. Two aluminum backing rails and two galvanized
+        clamp collars hold the board to a 60 mm galvanized pipe post (to 2.45 m, black plastic cap).
+    SkiTrailSignDiscB   EU pole-top piste marker. A 0.40 m disc (20 segments), 14 mm thick with a steep chamfer, both faces
+        plain in the class color (recolor slot 2) inside a white 30 mm rim. A box bracket and a collar hold it to a 50 mm
+        pole in the same color (to 2.10 m, disc center 2.0 m). No trail number and no face bolts: the class color carries it.
+    SkiTrailPoleB   trail edge pole. 56 mm, 1.90 m body and a 5 cm tip, in the slot-2 color, with a painted fluorescent
+        orange top (1.62 m to the tip, 33 cm) over one 8 cm reflective white band: a piste pole, not a road delineator.
 
 FACING
     The readable faces point to Blender -Y = prefab +Z. TrailSignSystem turns a sign with quaternion.RotateY(YawOf(-dir)),
     so prefab +Z faces uphill, toward the skier coming down. Unverified in game until the set is imported.
 
-COLOR ROWS (surgery, ColorProperties on the mesh prefab; the game reads them as sRGB)
-    ControlMask G = slot 2 = m_Colors[1] on the disc faces, the disc pole, the edge pole body and tip. Everything else is
-    painted in BaseColor (ControlMask 0). Rows follow TrailSignRules.EuDiscColors / PoleColors order (ROWS below). Slot 1 and
-    slot 3 stay at the defaults (no texel uses them). The NA markers carry no ColorProperties.
+COLOR (one palette for the set: the hub's difficulty tokens, see HUB_DIFF)
+    ControlMask G = slot 2 = m_Colors[1] on the disc faces, the disc pole, the edge pole body. Everything else is painted in
+    BaseColor (ControlMask 0). Rows follow TrailSignRules.EuDiscColors / PoleColors order (ROWS below) and store the hub
+    tokens; the NA symbols are painted as the tinted result, so both schemes show the same green and blue. Slot 1 and slot 3
+    stay at the defaults (no texel uses them). The NA markers carry no ColorProperties.
 
 MATERIALS (BaseColor sRGB as written, MaskMap R metal / A smoothness)
-    galvanized steel = the beacon / tower galv set (Metal032 mean), aluminum mill finish, charcoal powder coat, white sign
-    sheeting, black plastic, a near-white tint base under slot 2. Weathering is low-frequency only (a 2 % mottle of 16
-    cells, PIPELINE 5 cm rule). Detail under 5 cm (bolt heads) lives in the normal map and spans >= 6 texels.
+    galvanized steel = the beacon / tower galv set (Metal032 mean), aluminum mill finish (rails), charcoal powder coat, white
+    sign sheeting, black plastic, fluorescent orange paint, a near-white tint base under slot 2. Weathering is low-frequency
+    only (a 2 % mottle of 16 cells, PIPELINE 5 cm rule). Bolt heads live in the normal map and span >= 6 texels.
 
 UV / ATLAS
     One 512 px set per asset (the texture floor). Every face belongs to an island with one planar frame (or an unrolled
-    cylinder). A shelf packer places the islands at their target px/m times the largest common scale that fits, with a
-    3 px margin painted in the island's own material. Rotation by 90 degrees is allowed (never a mirror).
+    cylinder). A guillotine packer places the islands at their target px/m times the largest common scale that fits, with
+    a 3 px margin painted in the island's own material. Rotation by 90 degrees is allowed (never a mirror).
 
-One LOD on purpose: 24 - 144 tris, below any vanilla prop band's median LOD0; a chain saves nothing.
+One LOD on purpose: 24 - 168 tris, below any vanilla prop band's median LOD0; a chain saves nothing.
 Deterministic: explicit vertices, packed UVs, numpy maps from a fixed seed. No top-level side effects.
 """
 
@@ -66,31 +68,49 @@ V = mathutils.Vector
 # Budgets, atlas
 # --------------------------------------------------------------------------------------
 
-LETTER = "A"
+LETTER = "B"               # round B (critique 2026-12-04); A was never imported
 A = 512                    # px, every map (texture floor 512)
 PAD = 3                    # px margin around every island (mip bleed, painted in the island's material)
 SCALE_START = 2.5          # the packer tries this common px/m scale first, then shrinks 4 % per step
 SEED = 20261204
-CAPS = {"board": 120, "disc": 160, "pole": 32}
+CAPS = {"board": 120, "disc": 170, "pole": 32}   # disc 160 -> 170 in-round (20 rim segments, under 5 % over)
+BACK_PRINT = True          # NA board back carries the face print (white, frame, symbol); False = plain charcoal back
+
+
+def _s2l(c):
+    return (c / 12.92) if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+
+def _l2s(c):
+    return c * 12.92 if c <= 0.0031308 else 1.055 * c ** (1.0 / 2.4) - 0.055
+
 
 # --------------------------------------------------------------------------------------
 # Materials (sRGB, metal, smoothness)
 # --------------------------------------------------------------------------------------
 
 GALV = ((0.50, 0.53, 0.565), 1.0, 0.57)       # beacon / tower galv set (Metal032 mean)
-ALU = ((0.62, 0.63, 0.64), 1.0, 0.48)         # aluminum mill finish
+ALU = ((0.62, 0.63, 0.64), 1.0, 0.48)         # aluminum mill finish (rails only)
 CHARCOAL = ((0.11, 0.115, 0.12), 0.0, 0.42)   # powder coat
 SHEETING = ((0.86, 0.86, 0.84), 0.0, 0.55)    # white sign sheeting
 PLASTIC = ((0.045, 0.045, 0.05), 0.0, 0.35)
 TINT_BASE = ((0.94, 0.94, 0.94), 0.0, 0.55)   # under ControlMask G: the row color multiplies it
 REFLECT = ((0.84, 0.85, 0.86), 0.0, 0.72)     # reflective tape
-BLACK_TAPE = ((0.035, 0.035, 0.04), 0.0, 0.50)
-SYMBOL_SRGB = {"green": (0.0, 0.50, 0.24), "blue": (0.0, 0.30, 0.68), "black": (0.035, 0.035, 0.035)}
+ORANGE_TOP = ((1.00, 0.38, 0.04), 0.0, 0.55)  # fluorescent orange pole top (painted, not a color row)
+
+# ONE palette for the set: the hub's difficulty tokens (mod/SkiResortUI/src/hub/hub.module.scss --hubDiff*, the same values
+# as trailMapRules.ts MAP_COLOR). The EU rows store them as the slot-2 tint; the NA symbols are painted as the tinted result
+# (token x TINT_BASE in linear), so a green circle and a green disc render the same green.
+HUB_DIFF = {"green": (76, 175, 80), "blue": (52, 120, 220), "red": (214, 48, 40), "black": (14, 14, 18),
+            "route": (240, 130, 20)}
+HUB_SRGB = {k: tuple(round(c / 255.0, 4) for c in v) for k, v in HUB_DIFF.items()}
+SYMBOL_SRGB = {k: tuple(round(_l2s(_s2l(c) * _s2l(TINT_BASE[0][0])), 4) for c in HUB_SRGB[k])
+               for k in ("green", "blue", "black")}
 
 # Color rows (sRGB as the prefab stores them). Order = TrailSignRules.EuDiscColors / PoleColors.
-EU_ROWS = (("Green", (0.10, 0.62, 0.30)), ("Blue", (0.10, 0.40, 0.85)), ("Red", (0.90, 0.12, 0.12)),
-           ("Black", (0.10, 0.10, 0.10)), ("Route", (1.00, 0.70, 0.10)))
-NA_POLE_ROW = ("NaPole", (1.00, 0.42, 0.15))                      # PIPELINE's sRGB orange
+EU_ROWS = (("Green", HUB_SRGB["green"]), ("Blue", HUB_SRGB["blue"]), ("Red", HUB_SRGB["red"]),
+           ("Black", HUB_SRGB["black"]), ("Route", HUB_SRGB["route"]))
+NA_POLE_ROW = ("NaPole", (1.00, 0.42, 0.15))                      # PIPELINE's sRGB orange (safety, not a rating)
 ROWS = {"SkiTrailSignDisc": EU_ROWS, "SkiTrailPole": (NA_POLE_ROW,) + EU_ROWS}
 SLOT1_DEFAULT = (0.25, 0.26, 0.275)
 
@@ -98,39 +118,40 @@ SLOT1_DEFAULT = (0.25, 0.26, 0.275)
 # Geometry constants (meters, Blender Z up, readable side -Y)
 # --------------------------------------------------------------------------------------
 
-# NA boards
-POST_R, POST_TOP, POST_N = 0.030, 1.82, 8
-PLATE_H, PLATE_T, PLATE_C, PLATE_ZC = 0.44, 0.022, 0.006, 1.55
-FRAME_W = 0.014            # painted band from the outer edge (the 6 mm chamfer lies inside it)
-RAIL_DZ, RAIL_H = 0.18, 0.040
-CLAMP_R, CLAMP_H, CLAMP_N = 0.037, 0.050, 6
-BOLT_R = 0.009
+# NA boards (round B: 0.60 m, center 2.10 m, 12 mm HDPE-style board)
+POST_R, POST_TOP, POST_N = 0.030, 2.45, 8
+PLATE_H, PLATE_T, PLATE_C, PLATE_ZC = 0.60, 0.012, 0.005, 2.10
+FRAME_W = 0.018            # painted band from the outer edge (the 5 mm chamfer lies inside it)
+RAIL_DZ, RAIL_H = 0.245, 0.050
+CLAMP_R, CLAMP_H, CLAMP_N = 0.037, 0.060, 6
+BOLT_R = 0.011
 POST_APO = POST_R * math.cos(math.pi / POST_N)   # flat-to-axis distance (a flat faces -Y)
 PLATE_YB = -(POST_APO + 0.022)                   # board back (rails fill 22 mm to the post flat)
 PLATE_YF = PLATE_YB - PLATE_T
-SYMBOLS = {"circle": dict(r=0.14), "square": dict(h=0.125), "diamond": dict(d=0.155),
-           "double": dict(d=0.135, dx=0.15)}
+SYMBOLS = {"circle": dict(r=0.19), "square": dict(h=0.17), "diamond": dict(d=0.21),
+           "double": dict(d=0.18, dx=0.20)}
 
-# EU disc
-DPOLE_R, DPOLE_TOP, DPOLE_N = 0.025, 1.80, 8
-DISC_R, DISC_T, DISC_C, DISC_ZC, DISC_N = 0.20, 0.014, 0.005, 1.70, 16
+# EU disc (round B: center 2.0 m, 20 segments, steep 63 deg chamfer: sharp to the face, smooth into the rim)
+DPOLE_R, DPOLE_TOP, DPOLE_N = 0.025, 2.10, 8
+DISC_R, DISC_T, DISC_ZC, DISC_N = 0.20, 0.014, 2.00, 20
+DISC_C, DISC_CD = 0.004, 0.008       # chamfer radial inset, chamfer depth
 DISC_RIM = 0.030
-DISC_BOLT_DZ = 0.035
 DPOLE_APO = DPOLE_R * math.cos(math.pi / DPOLE_N)
 DISC_YB = -(DPOLE_APO + 0.016)
 DISC_YF = DISC_YB - DISC_T
 BRACKET = dict(hx=0.030, hz=0.060)
 COLLAR_R, COLLAR_H, COLLAR_N = 0.031, 0.080, 6
+DISC_SHARP_DEG = 50.0      # disc build shades at 50: face / chamfer (63) sharp, chamfer / rim (27) and 18 deg facets smooth
 
-# Edge pole
+# Edge pole (round B: piste pole head = an orange top and one reflective band; 56 mm kept)
 POLE_R, POLE_BODY, POLE_TIP, POLE_N = 0.028, 1.90, 1.95, 8
-POLE_BANDS = ((1.44, 1.58, BLACK_TAPE), (1.58, 1.72, REFLECT), (1.72, 1.86, BLACK_TAPE))
+POLE_BANDS = ((1.54, 1.62, REFLECT), (1.62, 1.95, ORANGE_TOP))   # the tip is orange too: a 33 cm top
 
 ASSETS = {
-    "SkiTrailSignCircle": dict(kind="board", symbol="circle", color="green", W=0.44),
-    "SkiTrailSignSquare": dict(kind="board", symbol="square", color="blue", W=0.44),
-    "SkiTrailSignDiamond": dict(kind="board", symbol="diamond", color="black", W=0.44),
-    "SkiTrailSignDouble": dict(kind="board", symbol="double", color="black", W=0.64),
+    "SkiTrailSignCircle": dict(kind="board", symbol="circle", color="green", W=0.60),
+    "SkiTrailSignSquare": dict(kind="board", symbol="square", color="blue", W=0.60),
+    "SkiTrailSignDiamond": dict(kind="board", symbol="diamond", color="black", W=0.60),
+    "SkiTrailSignDouble": dict(kind="board", symbol="double", color="black", W=0.88),
     "SkiTrailSignDisc": dict(kind="disc"),
     "SkiTrailPole": dict(kind="pole"),
 }
@@ -307,7 +328,7 @@ def build_board(spec):
     W, H = spec["W"], PLATE_H
     hx, hz, cz = W / 2.0, H / 2.0, PLATE_ZC
     face = B.isl("face", "face_na", 700, (0, -1, 0))
-    back = B.isl("back", "alu", 300, (0, 1, 0))
+    back = None if BACK_PRINT else B.isl("back", "charcoal", 300, (0, 1, 0))
     edges = {d: B.isl(f"edge{d}", "charcoal", 450, _DIR[d]) for d in ("-x", "+x", "-z", "+z")}
     # board: front F (inset by the chamfer), outer front rim O, back B
     p = B.part("board")
@@ -321,11 +342,17 @@ def build_board(spec):
         out = V(_DIR[d])
         p.face((O[i], O[j], F[j], F[i]), face, out + V((0, -1, 0)))
         p.face((O[i], O[j], Bk[j], Bk[i]), edges[d], out)
-    p.face(Bk, back, (0, 1, 0))
+    if BACK_PRINT:
+        # the back reuses the face island: seen from behind, (s, q) = (-x, z) is viewer-right / up, so the print is
+        # unmirrored (every symbol is symmetric in x) and costs no texels
+        bq = list(reversed(Bk))
+        p.face(bq, face, (0, 1, 0), st=[(-p.verts[i][0], p.verts[i][2]) for i in bq])
+    else:
+        p.face(Bk, back, (0, 1, 0))
     # post (a flat faces -Y), cap
     post = B.part("post")
     cylinder(post, (0, 0, 0), (0, 0, 1), POST_R, 0.0, POST_TOP, POST_N,
-             B.isl("post", "galv", 260), cap_top=B.isl("post_cap", "plastic", 300, (0, 0, 1)))
+             B.isl("post", "galv", 220), cap_top=B.isl("post_cap", "plastic", 300, (0, 0, 1)))
     # rails + clamp collars at the bolt heights
     for k, sz in enumerate((-1, 1)):
         z = cz + sz * RAIL_DZ
@@ -356,7 +383,7 @@ def build_disc(spec):
                 for i in range(DISC_N)]
 
     FI = ring(DISC_R - DISC_C, DISC_YF)
-    FO = ring(DISC_R, DISC_YF + DISC_C)
+    FO = ring(DISC_R, DISC_YF + DISC_CD)
     BK = ring(DISC_R, DISC_YB)
     p.face(FI, front, (0, -1, 0))
     arc = 2 * math.pi * DISC_R / DISC_N
@@ -367,7 +394,7 @@ def build_disc(spec):
         out = math.cos(mid) * e1 + math.sin(mid) * e2
         p.face((FO[i], FO[j], FI[j], FI[i]), front, out + V((0, -1, 0)))
         u0 = (i % per) * arc
-        y0, y1 = DISC_YF + DISC_C, DISC_YB
+        y0, y1 = DISC_YF + DISC_CD, DISC_YB
         p.face((FO[i], FO[j], BK[j], BK[i]), rim[i // per], out, st=[(u0, y0), (u0 + arc, y0), (u0 + arc, y1), (u0, y1)])
     p.face(BK, back, (0, 1, 0))
     pole = B.part("pole")
@@ -388,7 +415,7 @@ def build_pole(spec):
     B = Build()
     p = B.part("pole")
     cylinder(p, (0, 0, 0), (0, 0, 1), POLE_R, 0.0, POLE_BODY, POLE_N, B.isl("body", "pole_banded", 260),
-             tip=(POLE_TIP, B.isl("tip", "tint", 300)))
+             tip=(POLE_TIP, B.isl("tip", "orange", 300)))
     return B
 
 
@@ -497,7 +524,7 @@ def build_asset(prefab):
     bm.free()
     obj.data.update()
     cs2_asset.store_part_table(obj, table)
-    cs2_asset.shade_by_angle(obj, 66.0)
+    cs2_asset.shade_by_angle(obj, DISC_SHARP_DEG if spec["kind"] == "disc" else 66.0)
     return obj, B, g
 
 
@@ -588,15 +615,15 @@ def paint_island(prefab, isl, S, Q, k):
         x, z = S, Q - DISC_ZC
         P.solid(TINT_BASE, ctl=1.0)
         rho = np.hypot(x, z)
-        P.over(_cov((DISC_R - DISC_RIM) - rho, k), SHEETING, ctl=0.0)
-        for bz in (-DISC_BOLT_DZ, DISC_BOLT_DZ):
-            P.bolt(x, z, 0.0, bz, k)
+        P.over(_cov((DISC_R - DISC_RIM) - rho, k), SHEETING, ctl=0.0)       # plain face: no bolts (read as a button)
     elif m == "pole_banded":
         P.solid(TINT_BASE, ctl=1.0)
         for z0, z1, mat in POLE_BANDS:
             P.over(_cov(np.maximum(z0 - Q, Q - z1), k), mat, ctl=0.0)
     elif m == "tint":
         P.solid(TINT_BASE, ctl=1.0)
+    elif m == "orange":
+        P.solid(ORANGE_TOP)
     elif m == "rim":
         P.solid(SHEETING)
     else:
@@ -793,7 +820,7 @@ def export_one(prefab, out_root, preview_dir=None, args=None):
 # --------------------------------------------------------------------------------------
 
 def shots(built, out_dir, samples=None):
-    """`built`: {prefab: (obj, asset_dir)}. Renders T7Art_*.png into out_dir. Returns the paths."""
+    """`built`: {prefab: (obj, asset_dir)}. Renders T7Art<letter>_*.png into out_dir. Returns the paths."""
     import cs2_preview as P
     out_dir = os.path.abspath(out_dir)
     os.makedirs(out_dir, exist_ok=True)
@@ -814,7 +841,7 @@ def shots(built, out_dir, samples=None):
                 tint = {"G": srgb_to_linear(dict(ROWS[prefab])[tint_row])}
             me.materials.clear()
             me.materials.append(P._pbr_material(rig, adir, mesh_name(prefab), tint,
-                                                mat_name=f"T7Art_{prefab}_{tint_row}"))
+                                                mat_name=f"T7Art{LETTER}_{prefab}_{tint_row}"))
             meshes[key] = me
         return meshes[key]
 
@@ -839,7 +866,7 @@ def shots(built, out_dir, samples=None):
                     o.hide_render = o not in group
             sc.render.resolution_x, sc.render.resolution_y = res
             P._aim(cam, target, direction, distance)
-            path = os.path.join(out_dir, f"T7Art_{label}.png")
+            path = os.path.join(out_dir, f"T7Art{LETTER}_{label}.png")
             written.append(P._render(rig, path, engine="EEVEE"))
             print(f"[trail_signs] shot -> {path}")
 
@@ -849,7 +876,7 @@ def shots(built, out_dir, samples=None):
             row = ROWS[prefab][0][0] if prefab in ROWS else None
             o = inst(prefab, row, (0.0, 0.0, 0.0))
             tz = {"board": PLATE_ZC, "disc": DISC_ZC, "pole": 1.62}[kind]
-            dist = {"board": 1.25 if ASSETS[prefab].get("W", 0.0) < 0.5 else 1.5, "disc": 1.1, "pole": 1.0}[kind]
+            dist = {"board": 1.6 if ASSETS[prefab].get("W", 0.0) < 0.7 else 2.0, "disc": 1.1, "pole": 1.0}[kind]
             shot(f"{prefab}_close", [o], (0.0, 0.0, tz), (0.55, -1.0, 0.22), dist, (900, 900))
             shot(f"{prefab}_close_back", [o], (0.0, 0.0, tz), (-0.55, 1.0, 0.22), dist, (900, 900))
 
@@ -859,7 +886,7 @@ def shots(built, out_dir, samples=None):
         for prefab in ("SkiTrailSignCircle", "SkiTrailSignSquare", "SkiTrailSignDiamond", "SkiTrailSignDouble"):
             if prefab in built:
                 line.append(inst(prefab, None, (x, 0.0, 0.0)))
-                x += 0.95 if ASSETS[prefab]["W"] < 0.5 else 1.1
+                x += 1.05 if ASSETS[prefab]["W"] < 0.7 else 1.3
         if "SkiTrailSignDisc" in built:
             x += 0.2
             for n, _c in EU_ROWS:
@@ -871,7 +898,7 @@ def shots(built, out_dir, samples=None):
                 line.append(inst("SkiTrailPole", n, (x, 0.0, 0.0)))
                 x += 0.4
         mid = (x - 0.4) / 2.0
-        shot("lineup", line, (mid, 0.0, 1.1), (0.25, -1.0, 0.18), 0.5 * x + 0.3, (2000, 800))
+        shot("lineup", line, (mid, 0.0, 1.3), (0.25, -1.0, 0.18), 0.5 * x + 0.3, (2000, 800))
 
         # game distance: a 24 m wide trail edge pair, uphill = -Y, poles every 12 m (compressed from 50 m to fit the frame)
         scene = []
@@ -885,8 +912,11 @@ def shots(built, out_dir, samples=None):
             scene.append(inst("SkiTrailPole", "Red", (40.0, j * 12.0, 0.0)))
         scene.append(inst("SkiTrailSignDisc", "Red", (42.0, 0.0, 0.0)))
         scene.append(inst("SkiTrailSignDisc", "Blue", (42.0, 24.0, 0.0)))
-        for d in (30, 60, 120, 200):
+        for d in (15, 30, 60, 120):
             shot(f"game_{d}m", scene, (14.0, 0.0, 1.0), (0.35, -1.0, 0.85), float(d), (1920, 1080))
+        # up-slope: the camera below the trail looking up the mountain sees the backs
+        for d in (30, 60):
+            shot(f"game_upslope_{d}m", scene, (14.0, 0.0, 1.0), (0.35, 1.0, 0.85), float(d), (1920, 1080))
     finally:
         rig.restore()
         for me in list(meshes.values()):
@@ -919,7 +949,7 @@ def parse_args(argv):
     ap.add_argument("--export", action="store_true")
     ap.add_argument("--only", nargs="*", default=None, help="object prefab names (default: all six)")
     ap.add_argument("--preview", default=None, help="per-asset preview folder (pbr x 5 views, normals, density)")
-    ap.add_argument("--shots", default=None, help="folder for T7Art_* close-ups, lineup and game-distance shots")
+    ap.add_argument("--shots", default=None, help="folder for T7Art<letter>_* close-ups, lineup and game-distance shots")
     ap.add_argument("--samples", type=int, default=None)
     return ap.parse_args(argv)
 
