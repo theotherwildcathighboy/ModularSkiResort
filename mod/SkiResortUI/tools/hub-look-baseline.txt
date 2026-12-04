@@ -69,6 +69,7 @@ a03-attraction-1080 | control | areaName "Ash Flat" | h=26; pad=0 6 0 6; font=16
 a03-attraction-1080 | control | h-btn.h-iconbtn.headerButton #2 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a03-attraction-1080 | control | h-btn.h-iconbtn.headerButton #3 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a03-attraction-1080 | control | h-btn.h-iconbtn.headerButton #4 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
+a03-attraction-1080 | control | h-btn.h-iconbtn.headerButton #5 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a03-attraction-1080 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a03-attraction-1080 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=1 0 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a03-attraction-1080 | control | problemMoreButton "4 more problems" | h=20; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); color=rgb(75, 195, 241); border=-
@@ -91,7 +92,8 @@ a03-attraction-1080 | control | pickerChip "Resort Planner" | h=22; pad=0 4 0 4;
 a03-attraction-1080 | control | pickerChip "Delete cat tracks" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a03-attraction-1080 | control | pickerChip "Ski way" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a03-attraction-1080 | control | pickerChip "Slope colors" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
-a03-attraction-1080 | control | buildTile.buildTileActive.h-selected "Run" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgb(30, 131, 170); color=rgb(0, 0, 0); border=1 rgb(75, 195, 241)
+a03-attraction-1080 | control | pickerChip "Trail map" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
+a03-attraction-1080 | control | buildTile.buildTileActive.h-selected "Trail" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgb(30, 131, 170); color=rgb(0, 0, 0); border=1 rgb(75, 195, 241)
 a03-attraction-1080 | control | buildTile "Cat track" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
 a03-attraction-1080 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a03-attraction-1080 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
@@ -112,6 +114,7 @@ a03-attraction-2160 | control | areaName "Ash Flat" | h=26; pad=0 6 0 6; font=16
 a03-attraction-2160 | control | h-btn.h-iconbtn.headerButton #2 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a03-attraction-2160 | control | h-btn.h-iconbtn.headerButton #3 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a03-attraction-2160 | control | h-btn.h-iconbtn.headerButton #4 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
+a03-attraction-2160 | control | h-btn.h-iconbtn.headerButton #5 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a03-attraction-2160 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a03-attraction-2160 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=0.5 0 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a03-attraction-2160 | control | problemMoreButton "4 more problems" | h=20.5; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); color=rgb(75, 195, 241); border=-
@@ -134,7 +137,8 @@ a03-attraction-2160 | control | pickerChip "Resort Planner" | h=22; pad=0 4 0 4;
 a03-attraction-2160 | control | pickerChip "Delete cat tracks" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a03-attraction-2160 | control | pickerChip "Ski way" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a03-attraction-2160 | control | pickerChip "Slope colors" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
-a03-attraction-2160 | control | buildTile.buildTileActive.h-selected "Run" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgb(30, 131, 170); color=rgb(0, 0, 0); border=1.5 rgb(75, 195, 241)
+a03-attraction-2160 | control | pickerChip "Trail map" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
+a03-attraction-2160 | control | buildTile.buildTileActive.h-selected "Trail" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgb(30, 131, 170); color=rgb(0, 0, 0); border=1.5 rgb(75, 195, 241)
 a03-attraction-2160 | control | buildTile "Cat track" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
 a03-attraction-2160 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a03-attraction-2160 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
@@ -155,6 +159,7 @@ a04-attraction-fold0-1080 | control | areaName "Ash Flat" | h=26; pad=0 6 0 6; f
 a04-attraction-fold0-1080 | control | h-btn.h-iconbtn.headerButton #2 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a04-attraction-fold0-1080 | control | h-btn.h-iconbtn.headerButton #3 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a04-attraction-fold0-1080 | control | h-btn.h-iconbtn.headerButton #4 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
+a04-attraction-fold0-1080 | control | h-btn.h-iconbtn.headerButton #5 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a04-attraction-fold0-1080 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a04-attraction-fold0-1080 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=1 0 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a04-attraction-fold0-1080 | control | problemMoreButton "4 more problems" | h=20; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); color=rgb(75, 195, 241); border=-
@@ -177,7 +182,8 @@ a04-attraction-fold0-1080 | control | pickerChip "Resort Planner" | h=22; pad=0 
 a04-attraction-fold0-1080 | control | pickerChip "Delete cat tracks" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a04-attraction-fold0-1080 | control | pickerChip "Ski way" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a04-attraction-fold0-1080 | control | pickerChip "Slope colors" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
-a04-attraction-fold0-1080 | control | buildTile.buildTileActive.h-selected "Run" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgb(30, 131, 170); color=rgb(0, 0, 0); border=1 rgb(75, 195, 241)
+a04-attraction-fold0-1080 | control | pickerChip "Trail map" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
+a04-attraction-fold0-1080 | control | buildTile.buildTileActive.h-selected "Trail" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgb(30, 131, 170); color=rgb(0, 0, 0); border=1 rgb(75, 195, 241)
 a04-attraction-fold0-1080 | control | buildTile "Cat track" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
 a04-attraction-fold0-1080 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a04-attraction-fold0-1080 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
@@ -198,6 +204,7 @@ a04-attraction-fold0-2160 | control | areaName "Ash Flat" | h=26; pad=0 6 0 6; f
 a04-attraction-fold0-2160 | control | h-btn.h-iconbtn.headerButton #2 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a04-attraction-fold0-2160 | control | h-btn.h-iconbtn.headerButton #3 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a04-attraction-fold0-2160 | control | h-btn.h-iconbtn.headerButton #4 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
+a04-attraction-fold0-2160 | control | h-btn.h-iconbtn.headerButton #5 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a04-attraction-fold0-2160 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a04-attraction-fold0-2160 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=0.5 0 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a04-attraction-fold0-2160 | control | problemMoreButton "4 more problems" | h=20.5; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); color=rgb(75, 195, 241); border=-
@@ -220,7 +227,8 @@ a04-attraction-fold0-2160 | control | pickerChip "Resort Planner" | h=22; pad=0 
 a04-attraction-fold0-2160 | control | pickerChip "Delete cat tracks" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a04-attraction-fold0-2160 | control | pickerChip "Ski way" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a04-attraction-fold0-2160 | control | pickerChip "Slope colors" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
-a04-attraction-fold0-2160 | control | buildTile.buildTileActive.h-selected "Run" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgb(30, 131, 170); color=rgb(0, 0, 0); border=1.5 rgb(75, 195, 241)
+a04-attraction-fold0-2160 | control | pickerChip "Trail map" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
+a04-attraction-fold0-2160 | control | buildTile.buildTileActive.h-selected "Trail" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgb(30, 131, 170); color=rgb(0, 0, 0); border=1.5 rgb(75, 195, 241)
 a04-attraction-fold0-2160 | control | buildTile "Cat track" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
 a04-attraction-fold0-2160 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a04-attraction-fold0-2160 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
@@ -241,6 +249,7 @@ a05-attraction-fold1-1080 | control | areaName "Ash Flat" | h=26; pad=0 6 0 6; f
 a05-attraction-fold1-1080 | control | h-btn.h-iconbtn.headerButton #2 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a05-attraction-fold1-1080 | control | h-btn.h-iconbtn.headerButton #3 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a05-attraction-fold1-1080 | control | h-btn.h-iconbtn.headerButton #4 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
+a05-attraction-fold1-1080 | control | h-btn.h-iconbtn.headerButton #5 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a05-attraction-fold1-1080 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a05-attraction-fold1-1080 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=1 0 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a05-attraction-fold1-1080 | control | problemMoreButton "4 more problems" | h=20; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); color=rgb(75, 195, 241); border=-
@@ -263,7 +272,8 @@ a05-attraction-fold1-1080 | control | pickerChip "Resort Planner" | h=22; pad=0 
 a05-attraction-fold1-1080 | control | pickerChip "Delete cat tracks" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a05-attraction-fold1-1080 | control | pickerChip "Ski way" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a05-attraction-fold1-1080 | control | pickerChip "Slope colors" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
-a05-attraction-fold1-1080 | control | buildTile.buildTileActive.h-selected "Run" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgb(30, 131, 170); color=rgb(0, 0, 0); border=1 rgb(75, 195, 241)
+a05-attraction-fold1-1080 | control | pickerChip "Trail map" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
+a05-attraction-fold1-1080 | control | buildTile.buildTileActive.h-selected "Trail" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgb(30, 131, 170); color=rgb(0, 0, 0); border=1 rgb(75, 195, 241)
 a05-attraction-fold1-1080 | control | buildTile "Cat track" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
 a05-attraction-fold1-1080 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a05-attraction-fold1-1080 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
@@ -284,6 +294,7 @@ a05-attraction-fold1-2160 | control | areaName "Ash Flat" | h=26; pad=0 6 0 6; f
 a05-attraction-fold1-2160 | control | h-btn.h-iconbtn.headerButton #2 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a05-attraction-fold1-2160 | control | h-btn.h-iconbtn.headerButton #3 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a05-attraction-fold1-2160 | control | h-btn.h-iconbtn.headerButton #4 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
+a05-attraction-fold1-2160 | control | h-btn.h-iconbtn.headerButton #5 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a05-attraction-fold1-2160 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a05-attraction-fold1-2160 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=0.5 0 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a05-attraction-fold1-2160 | control | problemMoreButton "4 more problems" | h=20.5; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); color=rgb(75, 195, 241); border=-
@@ -306,7 +317,8 @@ a05-attraction-fold1-2160 | control | pickerChip "Resort Planner" | h=22; pad=0 
 a05-attraction-fold1-2160 | control | pickerChip "Delete cat tracks" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a05-attraction-fold1-2160 | control | pickerChip "Ski way" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a05-attraction-fold1-2160 | control | pickerChip "Slope colors" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
-a05-attraction-fold1-2160 | control | buildTile.buildTileActive.h-selected "Run" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgb(30, 131, 170); color=rgb(0, 0, 0); border=1.5 rgb(75, 195, 241)
+a05-attraction-fold1-2160 | control | pickerChip "Trail map" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
+a05-attraction-fold1-2160 | control | buildTile.buildTileActive.h-selected "Trail" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgb(30, 131, 170); color=rgb(0, 0, 0); border=1.5 rgb(75, 195, 241)
 a05-attraction-fold1-2160 | control | buildTile "Cat track" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
 a05-attraction-fold1-2160 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a05-attraction-fold1-2160 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
@@ -327,6 +339,7 @@ a06-attraction-fold2-1080 | control | areaName "Ash Flat" | h=26; pad=0 6 0 6; f
 a06-attraction-fold2-1080 | control | h-btn.h-iconbtn.headerButton #2 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a06-attraction-fold2-1080 | control | h-btn.h-iconbtn.headerButton #3 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a06-attraction-fold2-1080 | control | h-btn.h-iconbtn.headerButton #4 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
+a06-attraction-fold2-1080 | control | h-btn.h-iconbtn.headerButton #5 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a06-attraction-fold2-1080 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a06-attraction-fold2-1080 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=1 0 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a06-attraction-fold2-1080 | control | problemMoreButton "4 more problems" | h=20; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); color=rgb(75, 195, 241); border=-
@@ -349,7 +362,8 @@ a06-attraction-fold2-1080 | control | pickerChip "Resort Planner" | h=22; pad=0 
 a06-attraction-fold2-1080 | control | pickerChip "Delete cat tracks" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a06-attraction-fold2-1080 | control | pickerChip "Ski way" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a06-attraction-fold2-1080 | control | pickerChip "Slope colors" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
-a06-attraction-fold2-1080 | control | buildTile.buildTileActive.h-selected "Run" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgb(30, 131, 170); color=rgb(0, 0, 0); border=1 rgb(75, 195, 241)
+a06-attraction-fold2-1080 | control | pickerChip "Trail map" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
+a06-attraction-fold2-1080 | control | buildTile.buildTileActive.h-selected "Trail" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgb(30, 131, 170); color=rgb(0, 0, 0); border=1 rgb(75, 195, 241)
 a06-attraction-fold2-1080 | control | buildTile "Cat track" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
 a06-attraction-fold2-1080 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a06-attraction-fold2-1080 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
@@ -370,6 +384,7 @@ a06-attraction-fold2-2160 | control | areaName "Ash Flat" | h=26; pad=0 6 0 6; f
 a06-attraction-fold2-2160 | control | h-btn.h-iconbtn.headerButton #2 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a06-attraction-fold2-2160 | control | h-btn.h-iconbtn.headerButton #3 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a06-attraction-fold2-2160 | control | h-btn.h-iconbtn.headerButton #4 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
+a06-attraction-fold2-2160 | control | h-btn.h-iconbtn.headerButton #5 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a06-attraction-fold2-2160 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a06-attraction-fold2-2160 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=0.5 0 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a06-attraction-fold2-2160 | control | problemMoreButton "4 more problems" | h=20.5; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); color=rgb(75, 195, 241); border=-
@@ -392,7 +407,8 @@ a06-attraction-fold2-2160 | control | pickerChip "Resort Planner" | h=22; pad=0 
 a06-attraction-fold2-2160 | control | pickerChip "Delete cat tracks" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a06-attraction-fold2-2160 | control | pickerChip "Ski way" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a06-attraction-fold2-2160 | control | pickerChip "Slope colors" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
-a06-attraction-fold2-2160 | control | buildTile.buildTileActive.h-selected "Run" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgb(30, 131, 170); color=rgb(0, 0, 0); border=1.5 rgb(75, 195, 241)
+a06-attraction-fold2-2160 | control | pickerChip "Trail map" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
+a06-attraction-fold2-2160 | control | buildTile.buildTileActive.h-selected "Trail" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgb(30, 131, 170); color=rgb(0, 0, 0); border=1.5 rgb(75, 195, 241)
 a06-attraction-fold2-2160 | control | buildTile "Cat track" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
 a06-attraction-fold2-2160 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a06-attraction-fold2-2160 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
@@ -413,6 +429,7 @@ a07-runs-1080 | control | areaName "Ash Flat" | h=26; pad=0 6 0 6; font=16; radi
 a07-runs-1080 | control | h-btn.h-iconbtn.headerButton #2 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a07-runs-1080 | control | h-btn.h-iconbtn.headerButton #3 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a07-runs-1080 | control | h-btn.h-iconbtn.headerButton #4 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
+a07-runs-1080 | control | h-btn.h-iconbtn.headerButton #5 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a07-runs-1080 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a07-runs-1080 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=1 0 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a07-runs-1080 | control | problemMoreButton "4 more problems" | h=20; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); color=rgb(75, 195, 241); border=-
@@ -445,7 +462,8 @@ a07-runs-1080 | control | pickerChip "Resort Planner" | h=22; pad=0 4 0 4; font=
 a07-runs-1080 | control | pickerChip "Delete cat tracks" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a07-runs-1080 | control | pickerChip "Ski way" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a07-runs-1080 | control | pickerChip "Slope colors" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
-a07-runs-1080 | control | buildTile.buildTileActive.h-selected "Run" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgb(30, 131, 170); color=rgb(0, 0, 0); border=1 rgb(75, 195, 241)
+a07-runs-1080 | control | pickerChip "Trail map" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
+a07-runs-1080 | control | buildTile.buildTileActive.h-selected "Trail" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgb(30, 131, 170); color=rgb(0, 0, 0); border=1 rgb(75, 195, 241)
 a07-runs-1080 | control | buildTile "Cat track" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
 a07-runs-1080 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a07-runs-1080 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
@@ -466,6 +484,7 @@ a07-runs-2160 | control | areaName "Ash Flat" | h=26; pad=0 6 0 6; font=16; radi
 a07-runs-2160 | control | h-btn.h-iconbtn.headerButton #2 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a07-runs-2160 | control | h-btn.h-iconbtn.headerButton #3 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a07-runs-2160 | control | h-btn.h-iconbtn.headerButton #4 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
+a07-runs-2160 | control | h-btn.h-iconbtn.headerButton #5 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a07-runs-2160 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a07-runs-2160 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=0.5 0 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a07-runs-2160 | control | problemMoreButton "4 more problems" | h=20.5; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); color=rgb(75, 195, 241); border=-
@@ -498,7 +517,8 @@ a07-runs-2160 | control | pickerChip "Resort Planner" | h=22; pad=0 4 0 4; font=
 a07-runs-2160 | control | pickerChip "Delete cat tracks" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a07-runs-2160 | control | pickerChip "Ski way" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a07-runs-2160 | control | pickerChip "Slope colors" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
-a07-runs-2160 | control | buildTile.buildTileActive.h-selected "Run" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgb(30, 131, 170); color=rgb(0, 0, 0); border=1.5 rgb(75, 195, 241)
+a07-runs-2160 | control | pickerChip "Trail map" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
+a07-runs-2160 | control | buildTile.buildTileActive.h-selected "Trail" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgb(30, 131, 170); color=rgb(0, 0, 0); border=1.5 rgb(75, 195, 241)
 a07-runs-2160 | control | buildTile "Cat track" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
 a07-runs-2160 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a07-runs-2160 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
@@ -519,6 +539,7 @@ a08-lifts-1080 | control | areaName "Ash Flat" | h=26; pad=0 6 0 6; font=16; rad
 a08-lifts-1080 | control | h-btn.h-iconbtn.headerButton #2 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a08-lifts-1080 | control | h-btn.h-iconbtn.headerButton #3 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a08-lifts-1080 | control | h-btn.h-iconbtn.headerButton #4 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
+a08-lifts-1080 | control | h-btn.h-iconbtn.headerButton #5 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a08-lifts-1080 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a08-lifts-1080 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=1 0 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a08-lifts-1080 | control | problemMoreButton "4 more problems" | h=20; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); color=rgb(75, 195, 241); border=-
@@ -543,7 +564,8 @@ a08-lifts-1080 | control | pickerChip "Resort Planner" | h=22; pad=0 4 0 4; font
 a08-lifts-1080 | control | pickerChip "Delete cat tracks" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a08-lifts-1080 | control | pickerChip "Ski way" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a08-lifts-1080 | control | pickerChip "Slope colors" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
-a08-lifts-1080 | control | buildTile.buildTileActive.h-selected "Run" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgb(30, 131, 170); color=rgb(0, 0, 0); border=1 rgb(75, 195, 241)
+a08-lifts-1080 | control | pickerChip "Trail map" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
+a08-lifts-1080 | control | buildTile.buildTileActive.h-selected "Trail" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgb(30, 131, 170); color=rgb(0, 0, 0); border=1 rgb(75, 195, 241)
 a08-lifts-1080 | control | buildTile "Cat track" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
 a08-lifts-1080 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a08-lifts-1080 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
@@ -552,19 +574,20 @@ a08-lifts-1080 | control | pickerChip.pickerChipOn.h-selected "Mountain restaura
 a08-lifts-1080 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a08-lifts-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a08-lifts-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
-a08-lifts-1080 | font | 12 | buildStatusLine.buildLineName buildTileLabel liftLine2 mergeTierFee pickerLabel stableValue statusHint.statusHintOn tileCaption
+a08-lifts-1080 | font | 12 | buildStatusLine.buildLineName buildTileLabel liftLastRide liftLine2Main mergeTierFee pickerLabel stableValue statusHint.statusHintOn tileCaption
 a08-lifts-1080 | font | 14 | infoLabel infoValue problemMoreButton problemText rowName stableValue statusText tabLabel
 a08-lifts-1080 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText span tileValue
 a08-lifts-1080 | font | 22 | h-panel-close
 a08-lifts-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoValue mergeTierFee pickerLabel problemText rowName span stableValue statusHint.statusHintOn statusText tabLabel tileValue
 a08-lifts-1080 | color | rgb(255, 203, 0) | stableValue
 a08-lifts-1080 | color | rgb(75, 195, 241) | buildStatusLine.buildLineName busCardTitle problemMoreButton
-a08-lifts-1080 | color | rgba(240, 251, 255, 0.7) | infoLabel liftLine2 mergeTierFee pickerLabel stableValue tabLabel tileCaption
+a08-lifts-1080 | color | rgba(240, 251, 255, 0.7) | infoLabel liftLastRide liftLine2Main mergeTierFee pickerLabel stableValue tabLabel tileCaption
 a08-lifts-2160 | control | h-btn.h-iconbtn.headerButton | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a08-lifts-2160 | control | areaName "Ash Flat" | h=26; pad=0 6 0 6; font=16; radius=4; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a08-lifts-2160 | control | h-btn.h-iconbtn.headerButton #2 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a08-lifts-2160 | control | h-btn.h-iconbtn.headerButton #3 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a08-lifts-2160 | control | h-btn.h-iconbtn.headerButton #4 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
+a08-lifts-2160 | control | h-btn.h-iconbtn.headerButton #5 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a08-lifts-2160 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a08-lifts-2160 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=0.5 0 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a08-lifts-2160 | control | problemMoreButton "4 more problems" | h=20.5; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); color=rgb(75, 195, 241); border=-
@@ -589,7 +612,8 @@ a08-lifts-2160 | control | pickerChip "Resort Planner" | h=22; pad=0 4 0 4; font
 a08-lifts-2160 | control | pickerChip "Delete cat tracks" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a08-lifts-2160 | control | pickerChip "Ski way" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a08-lifts-2160 | control | pickerChip "Slope colors" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
-a08-lifts-2160 | control | buildTile.buildTileActive.h-selected "Run" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgb(30, 131, 170); color=rgb(0, 0, 0); border=1.5 rgb(75, 195, 241)
+a08-lifts-2160 | control | pickerChip "Trail map" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
+a08-lifts-2160 | control | buildTile.buildTileActive.h-selected "Trail" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgb(30, 131, 170); color=rgb(0, 0, 0); border=1.5 rgb(75, 195, 241)
 a08-lifts-2160 | control | buildTile "Cat track" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
 a08-lifts-2160 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a08-lifts-2160 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
@@ -598,19 +622,20 @@ a08-lifts-2160 | control | pickerChip.pickerChipOn.h-selected "Mountain restaura
 a08-lifts-2160 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a08-lifts-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a08-lifts-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
-a08-lifts-2160 | font | 12 | buildStatusLine.buildLineName buildTileLabel liftLine2 mergeTierFee pickerLabel stableValue statusHint.statusHintOn tileCaption
+a08-lifts-2160 | font | 12 | buildStatusLine.buildLineName buildTileLabel liftLastRide liftLine2Main mergeTierFee pickerLabel stableValue statusHint.statusHintOn tileCaption
 a08-lifts-2160 | font | 14 | infoLabel infoValue problemMoreButton problemText rowName stableValue statusText tabLabel
 a08-lifts-2160 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText span tileValue
 a08-lifts-2160 | font | 22 | h-panel-close
 a08-lifts-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoValue mergeTierFee pickerLabel problemText rowName span stableValue statusHint.statusHintOn statusText tabLabel tileValue
 a08-lifts-2160 | color | rgb(255, 203, 0) | stableValue
 a08-lifts-2160 | color | rgb(75, 195, 241) | buildStatusLine.buildLineName busCardTitle problemMoreButton
-a08-lifts-2160 | color | rgba(240, 251, 255, 0.7) | infoLabel liftLine2 mergeTierFee pickerLabel stableValue tabLabel tileCaption
+a08-lifts-2160 | color | rgba(240, 251, 255, 0.7) | infoLabel liftLastRide liftLine2Main mergeTierFee pickerLabel stableValue tabLabel tileCaption
 a09-guests-1080 | control | h-btn.h-iconbtn.headerButton | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a09-guests-1080 | control | areaName "Ash Flat" | h=26; pad=0 6 0 6; font=16; radius=4; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a09-guests-1080 | control | h-btn.h-iconbtn.headerButton #2 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a09-guests-1080 | control | h-btn.h-iconbtn.headerButton #3 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a09-guests-1080 | control | h-btn.h-iconbtn.headerButton #4 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
+a09-guests-1080 | control | h-btn.h-iconbtn.headerButton #5 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a09-guests-1080 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a09-guests-1080 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=1 0 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a09-guests-1080 | control | problemMoreButton "4 more problems" | h=20; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); color=rgb(75, 195, 241); border=-
@@ -633,7 +658,8 @@ a09-guests-1080 | control | pickerChip "Resort Planner" | h=22; pad=0 4 0 4; fon
 a09-guests-1080 | control | pickerChip "Delete cat tracks" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a09-guests-1080 | control | pickerChip "Ski way" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a09-guests-1080 | control | pickerChip "Slope colors" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
-a09-guests-1080 | control | buildTile.buildTileActive.h-selected "Run" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgb(30, 131, 170); color=rgb(0, 0, 0); border=1 rgb(75, 195, 241)
+a09-guests-1080 | control | pickerChip "Trail map" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
+a09-guests-1080 | control | buildTile.buildTileActive.h-selected "Trail" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgb(30, 131, 170); color=rgb(0, 0, 0); border=1 rgb(75, 195, 241)
 a09-guests-1080 | control | buildTile "Cat track" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
 a09-guests-1080 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a09-guests-1080 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
@@ -654,6 +680,7 @@ a09-guests-2160 | control | areaName "Ash Flat" | h=26; pad=0 6 0 6; font=16; ra
 a09-guests-2160 | control | h-btn.h-iconbtn.headerButton #2 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a09-guests-2160 | control | h-btn.h-iconbtn.headerButton #3 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a09-guests-2160 | control | h-btn.h-iconbtn.headerButton #4 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
+a09-guests-2160 | control | h-btn.h-iconbtn.headerButton #5 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a09-guests-2160 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a09-guests-2160 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=0.5 0 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a09-guests-2160 | control | problemMoreButton "4 more problems" | h=20.5; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); color=rgb(75, 195, 241); border=-
@@ -676,7 +703,8 @@ a09-guests-2160 | control | pickerChip "Resort Planner" | h=22; pad=0 4 0 4; fon
 a09-guests-2160 | control | pickerChip "Delete cat tracks" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a09-guests-2160 | control | pickerChip "Ski way" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a09-guests-2160 | control | pickerChip "Slope colors" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
-a09-guests-2160 | control | buildTile.buildTileActive.h-selected "Run" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgb(30, 131, 170); color=rgb(0, 0, 0); border=1.5 rgb(75, 195, 241)
+a09-guests-2160 | control | pickerChip "Trail map" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
+a09-guests-2160 | control | buildTile.buildTileActive.h-selected "Trail" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgb(30, 131, 170); color=rgb(0, 0, 0); border=1.5 rgb(75, 195, 241)
 a09-guests-2160 | control | buildTile "Cat track" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
 a09-guests-2160 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a09-guests-2160 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
@@ -697,6 +725,7 @@ a10-finances-1080 | control | areaName "Ash Flat" | h=26; pad=0 6 0 6; font=16; 
 a10-finances-1080 | control | h-btn.h-iconbtn.headerButton #2 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a10-finances-1080 | control | h-btn.h-iconbtn.headerButton #3 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a10-finances-1080 | control | h-btn.h-iconbtn.headerButton #4 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
+a10-finances-1080 | control | h-btn.h-iconbtn.headerButton #5 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a10-finances-1080 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a10-finances-1080 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=1 0 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a10-finances-1080 | control | problemMoreButton "4 more problems" | h=20; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); color=rgb(75, 195, 241); border=-
@@ -718,7 +747,8 @@ a10-finances-1080 | control | pickerChip "Resort Planner" | h=22; pad=0 4 0 4; f
 a10-finances-1080 | control | pickerChip "Delete cat tracks" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a10-finances-1080 | control | pickerChip "Ski way" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a10-finances-1080 | control | pickerChip "Slope colors" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
-a10-finances-1080 | control | buildTile.buildTileActive.h-selected "Run" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgb(30, 131, 170); color=rgb(0, 0, 0); border=1 rgb(75, 195, 241)
+a10-finances-1080 | control | pickerChip "Trail map" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
+a10-finances-1080 | control | buildTile.buildTileActive.h-selected "Trail" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgb(30, 131, 170); color=rgb(0, 0, 0); border=1 rgb(75, 195, 241)
 a10-finances-1080 | control | buildTile "Cat track" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
 a10-finances-1080 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a10-finances-1080 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
@@ -739,6 +769,7 @@ a10-finances-2160 | control | areaName "Ash Flat" | h=26; pad=0 6 0 6; font=16; 
 a10-finances-2160 | control | h-btn.h-iconbtn.headerButton #2 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a10-finances-2160 | control | h-btn.h-iconbtn.headerButton #3 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a10-finances-2160 | control | h-btn.h-iconbtn.headerButton #4 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
+a10-finances-2160 | control | h-btn.h-iconbtn.headerButton #5 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a10-finances-2160 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a10-finances-2160 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=0.5 0 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a10-finances-2160 | control | problemMoreButton "4 more problems" | h=20.5; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); color=rgb(75, 195, 241); border=-
@@ -760,7 +791,8 @@ a10-finances-2160 | control | pickerChip "Resort Planner" | h=22; pad=0 4 0 4; f
 a10-finances-2160 | control | pickerChip "Delete cat tracks" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a10-finances-2160 | control | pickerChip "Ski way" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a10-finances-2160 | control | pickerChip "Slope colors" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
-a10-finances-2160 | control | buildTile.buildTileActive.h-selected "Run" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgb(30, 131, 170); color=rgb(0, 0, 0); border=1.5 rgb(75, 195, 241)
+a10-finances-2160 | control | pickerChip "Trail map" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
+a10-finances-2160 | control | buildTile.buildTileActive.h-selected "Trail" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgb(30, 131, 170); color=rgb(0, 0, 0); border=1.5 rgb(75, 195, 241)
 a10-finances-2160 | control | buildTile "Cat track" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
 a10-finances-2160 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a10-finances-2160 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
@@ -781,6 +813,7 @@ a11-history-1080 | control | areaName "Ash Flat" | h=26; pad=0 6 0 6; font=16; r
 a11-history-1080 | control | h-btn.h-iconbtn.headerButton #2 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a11-history-1080 | control | h-btn.h-iconbtn.headerButton #3 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a11-history-1080 | control | h-btn.h-iconbtn.headerButton #4 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
+a11-history-1080 | control | h-btn.h-iconbtn.headerButton #5 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a11-history-1080 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a11-history-1080 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=1 0 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a11-history-1080 | control | problemMoreButton "4 more problems" | h=20; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); color=rgb(75, 195, 241); border=-
@@ -805,7 +838,8 @@ a11-history-1080 | control | pickerChip "Resort Planner" | h=22; pad=0 4 0 4; fo
 a11-history-1080 | control | pickerChip "Delete cat tracks" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a11-history-1080 | control | pickerChip "Ski way" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a11-history-1080 | control | pickerChip "Slope colors" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
-a11-history-1080 | control | buildTile.buildTileActive.h-selected "Run" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgb(30, 131, 170); color=rgb(0, 0, 0); border=1 rgb(75, 195, 241)
+a11-history-1080 | control | pickerChip "Trail map" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
+a11-history-1080 | control | buildTile.buildTileActive.h-selected "Trail" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgb(30, 131, 170); color=rgb(0, 0, 0); border=1 rgb(75, 195, 241)
 a11-history-1080 | control | buildTile "Cat track" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
 a11-history-1080 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a11-history-1080 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
@@ -826,6 +860,7 @@ a11-history-2160 | control | areaName "Ash Flat" | h=26; pad=0 6 0 6; font=16; r
 a11-history-2160 | control | h-btn.h-iconbtn.headerButton #2 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a11-history-2160 | control | h-btn.h-iconbtn.headerButton #3 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a11-history-2160 | control | h-btn.h-iconbtn.headerButton #4 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
+a11-history-2160 | control | h-btn.h-iconbtn.headerButton #5 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a11-history-2160 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a11-history-2160 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=0.5 0 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a11-history-2160 | control | problemMoreButton "4 more problems" | h=20.5; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); color=rgb(75, 195, 241); border=-
@@ -850,7 +885,8 @@ a11-history-2160 | control | pickerChip "Resort Planner" | h=22; pad=0 4 0 4; fo
 a11-history-2160 | control | pickerChip "Delete cat tracks" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a11-history-2160 | control | pickerChip "Ski way" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a11-history-2160 | control | pickerChip "Slope colors" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
-a11-history-2160 | control | buildTile.buildTileActive.h-selected "Run" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgb(30, 131, 170); color=rgb(0, 0, 0); border=1.5 rgb(75, 195, 241)
+a11-history-2160 | control | pickerChip "Trail map" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
+a11-history-2160 | control | buildTile.buildTileActive.h-selected "Trail" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgb(30, 131, 170); color=rgb(0, 0, 0); border=1.5 rgb(75, 195, 241)
 a11-history-2160 | control | buildTile "Cat track" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
 a11-history-2160 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a11-history-2160 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
@@ -871,6 +907,7 @@ a12-tab-lifts-1080 | control | areaName "Ash Flat" | h=26; pad=0 6 0 6; font=16;
 a12-tab-lifts-1080 | control | h-btn.h-iconbtn.headerButton #2 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a12-tab-lifts-1080 | control | h-btn.h-iconbtn.headerButton #3 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a12-tab-lifts-1080 | control | h-btn.h-iconbtn.headerButton #4 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
+a12-tab-lifts-1080 | control | h-btn.h-iconbtn.headerButton #5 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a12-tab-lifts-1080 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a12-tab-lifts-1080 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=1 0 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a12-tab-lifts-1080 | control | problemMoreButton "4 more problems" | h=20; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); color=rgb(75, 195, 241); border=-
@@ -915,6 +952,7 @@ a12-tab-lifts-2160 | control | areaName "Ash Flat" | h=26; pad=0 6 0 6; font=16;
 a12-tab-lifts-2160 | control | h-btn.h-iconbtn.headerButton #2 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a12-tab-lifts-2160 | control | h-btn.h-iconbtn.headerButton #3 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a12-tab-lifts-2160 | control | h-btn.h-iconbtn.headerButton #4 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
+a12-tab-lifts-2160 | control | h-btn.h-iconbtn.headerButton #5 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a12-tab-lifts-2160 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a12-tab-lifts-2160 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=0.5 0 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a12-tab-lifts-2160 | control | problemMoreButton "4 more problems" | h=20.5; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); color=rgb(75, 195, 241); border=-
@@ -959,6 +997,7 @@ a13-tab-runs-1080 | control | areaName "Ash Flat" | h=26; pad=0 6 0 6; font=16; 
 a13-tab-runs-1080 | control | h-btn.h-iconbtn.headerButton #2 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a13-tab-runs-1080 | control | h-btn.h-iconbtn.headerButton #3 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a13-tab-runs-1080 | control | h-btn.h-iconbtn.headerButton #4 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
+a13-tab-runs-1080 | control | h-btn.h-iconbtn.headerButton #5 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a13-tab-runs-1080 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a13-tab-runs-1080 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=1 0 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a13-tab-runs-1080 | control | problemMoreButton "4 more problems" | h=20; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); color=rgb(75, 195, 241); border=-
@@ -981,7 +1020,8 @@ a13-tab-runs-1080 | control | pickerChip "Resort Planner" | h=22; pad=0 4 0 4; f
 a13-tab-runs-1080 | control | pickerChip "Delete cat tracks" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a13-tab-runs-1080 | control | pickerChip "Ski way" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a13-tab-runs-1080 | control | pickerChip "Slope colors" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
-a13-tab-runs-1080 | control | buildTile.buildTileActive.h-selected "Run" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgb(30, 131, 170); color=rgb(0, 0, 0); border=1 rgb(75, 195, 241)
+a13-tab-runs-1080 | control | pickerChip "Trail map" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
+a13-tab-runs-1080 | control | buildTile.buildTileActive.h-selected "Trail" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgb(30, 131, 170); color=rgb(0, 0, 0); border=1 rgb(75, 195, 241)
 a13-tab-runs-1080 | control | buildTile "Cat track" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
 a13-tab-runs-1080 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a13-tab-runs-1080 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
@@ -1002,6 +1042,7 @@ a13-tab-runs-2160 | control | areaName "Ash Flat" | h=26; pad=0 6 0 6; font=16; 
 a13-tab-runs-2160 | control | h-btn.h-iconbtn.headerButton #2 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a13-tab-runs-2160 | control | h-btn.h-iconbtn.headerButton #3 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a13-tab-runs-2160 | control | h-btn.h-iconbtn.headerButton #4 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
+a13-tab-runs-2160 | control | h-btn.h-iconbtn.headerButton #5 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a13-tab-runs-2160 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a13-tab-runs-2160 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=0.5 0 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a13-tab-runs-2160 | control | problemMoreButton "4 more problems" | h=20.5; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); color=rgb(75, 195, 241); border=-
@@ -1024,7 +1065,8 @@ a13-tab-runs-2160 | control | pickerChip "Resort Planner" | h=22; pad=0 4 0 4; f
 a13-tab-runs-2160 | control | pickerChip "Delete cat tracks" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a13-tab-runs-2160 | control | pickerChip "Ski way" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a13-tab-runs-2160 | control | pickerChip "Slope colors" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
-a13-tab-runs-2160 | control | buildTile.buildTileActive.h-selected "Run" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgb(30, 131, 170); color=rgb(0, 0, 0); border=1.5 rgb(75, 195, 241)
+a13-tab-runs-2160 | control | pickerChip "Trail map" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
+a13-tab-runs-2160 | control | buildTile.buildTileActive.h-selected "Trail" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgb(30, 131, 170); color=rgb(0, 0, 0); border=1.5 rgb(75, 195, 241)
 a13-tab-runs-2160 | control | buildTile "Cat track" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
 a13-tab-runs-2160 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a13-tab-runs-2160 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
@@ -1045,6 +1087,7 @@ a14-tab-buildings-1080 | control | areaName "Ash Flat" | h=26; pad=0 6 0 6; font
 a14-tab-buildings-1080 | control | h-btn.h-iconbtn.headerButton #2 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a14-tab-buildings-1080 | control | h-btn.h-iconbtn.headerButton #3 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a14-tab-buildings-1080 | control | h-btn.h-iconbtn.headerButton #4 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
+a14-tab-buildings-1080 | control | h-btn.h-iconbtn.headerButton #5 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a14-tab-buildings-1080 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a14-tab-buildings-1080 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=1 0 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a14-tab-buildings-1080 | control | problemMoreButton "4 more problems" | h=20; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); color=rgb(75, 195, 241); border=-
@@ -1090,6 +1133,7 @@ a14-tab-buildings-2160 | control | areaName "Ash Flat" | h=26; pad=0 6 0 6; font
 a14-tab-buildings-2160 | control | h-btn.h-iconbtn.headerButton #2 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a14-tab-buildings-2160 | control | h-btn.h-iconbtn.headerButton #3 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a14-tab-buildings-2160 | control | h-btn.h-iconbtn.headerButton #4 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
+a14-tab-buildings-2160 | control | h-btn.h-iconbtn.headerButton #5 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a14-tab-buildings-2160 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a14-tab-buildings-2160 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=0.5 0 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a14-tab-buildings-2160 | control | problemMoreButton "4 more problems" | h=20.5; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); color=rgb(75, 195, 241); border=-
@@ -1135,6 +1179,7 @@ a15-problems-1080 | control | areaName "Mount Saint Bernadette Backc" | h=26; pa
 a15-problems-1080 | control | h-btn.h-iconbtn.headerButton #2 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a15-problems-1080 | control | h-btn.h-iconbtn.headerButton #3 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a15-problems-1080 | control | h-btn.h-iconbtn.headerButton #4 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
+a15-problems-1080 | control | h-btn.h-iconbtn.headerButton #5 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a15-problems-1080 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a15-problems-1080 | control | problemSlot.problemClickable "Unfinished: Lift 3, 4, 5" | h=20.3; pad=1 0 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a15-problems-1080 | control | problemMoreButton.problemMoreOn "5 more problems" | h=20; pad=0 4 0 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.1); color=rgb(75, 195, 241); border=-
@@ -1176,6 +1221,7 @@ a15-problems-2160 | control | areaName "Mount Saint Bernadette Backc" | h=26; pa
 a15-problems-2160 | control | h-btn.h-iconbtn.headerButton #2 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a15-problems-2160 | control | h-btn.h-iconbtn.headerButton #3 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a15-problems-2160 | control | h-btn.h-iconbtn.headerButton #4 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
+a15-problems-2160 | control | h-btn.h-iconbtn.headerButton #5 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a15-problems-2160 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a15-problems-2160 | control | problemSlot.problemClickable "Unfinished: Lift 3, 4, 5" | h=20.3; pad=0.5 0 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a15-problems-2160 | control | problemMoreButton.problemMoreOn "5 more problems" | h=20.5; pad=0 4 0 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.1); color=rgb(75, 195, 241); border=-
@@ -1217,6 +1263,7 @@ a16-areas-1080 | control | areaName.areaNameOpen "Ash Flat" | h=26; pad=0 6 0 6;
 a16-areas-1080 | control | h-btn.h-iconbtn.headerButton #2 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a16-areas-1080 | control | h-btn.h-iconbtn.headerButton #3 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a16-areas-1080 | control | h-btn.h-iconbtn.headerButton #4 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
+a16-areas-1080 | control | h-btn.h-iconbtn.headerButton #5 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a16-areas-1080 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a16-areas-1080 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=1 0 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a16-areas-1080 | control | problemMoreButton "4 more problems" | h=20; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); color=rgb(75, 195, 241); border=-
@@ -1242,7 +1289,8 @@ a16-areas-1080 | control | pickerChip "Resort Planner" | h=22; pad=0 4 0 4; font
 a16-areas-1080 | control | pickerChip "Delete cat tracks" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a16-areas-1080 | control | pickerChip "Ski way" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a16-areas-1080 | control | pickerChip "Slope colors" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
-a16-areas-1080 | control | buildTile.buildTileActive.h-selected "Run" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgb(30, 131, 170); color=rgb(0, 0, 0); border=1 rgb(75, 195, 241)
+a16-areas-1080 | control | pickerChip "Trail map" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
+a16-areas-1080 | control | buildTile.buildTileActive.h-selected "Trail" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgb(30, 131, 170); color=rgb(0, 0, 0); border=1 rgb(75, 195, 241)
 a16-areas-1080 | control | buildTile "Cat track" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
 a16-areas-1080 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a16-areas-1080 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
@@ -1264,6 +1312,7 @@ a16-areas-2160 | control | areaName.areaNameOpen "Ash Flat" | h=26; pad=0 6 0 6;
 a16-areas-2160 | control | h-btn.h-iconbtn.headerButton #2 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a16-areas-2160 | control | h-btn.h-iconbtn.headerButton #3 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a16-areas-2160 | control | h-btn.h-iconbtn.headerButton #4 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
+a16-areas-2160 | control | h-btn.h-iconbtn.headerButton #5 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a16-areas-2160 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a16-areas-2160 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=0.5 0 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a16-areas-2160 | control | problemMoreButton "4 more problems" | h=20.5; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); color=rgb(75, 195, 241); border=-
@@ -1289,7 +1338,8 @@ a16-areas-2160 | control | pickerChip "Resort Planner" | h=22; pad=0 4 0 4; font
 a16-areas-2160 | control | pickerChip "Delete cat tracks" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a16-areas-2160 | control | pickerChip "Ski way" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a16-areas-2160 | control | pickerChip "Slope colors" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
-a16-areas-2160 | control | buildTile.buildTileActive.h-selected "Run" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgb(30, 131, 170); color=rgb(0, 0, 0); border=1.5 rgb(75, 195, 241)
+a16-areas-2160 | control | pickerChip "Trail map" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
+a16-areas-2160 | control | buildTile.buildTileActive.h-selected "Trail" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgb(30, 131, 170); color=rgb(0, 0, 0); border=1.5 rgb(75, 195, 241)
 a16-areas-2160 | control | buildTile "Cat track" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
 a16-areas-2160 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a16-areas-2160 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
@@ -1311,6 +1361,7 @@ a17-merge-card-1080 | control | areaName "Ash Flat" | h=26; pad=0 6 0 6; font=16
 a17-merge-card-1080 | control | h-btn.h-iconbtn.headerButton #2 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a17-merge-card-1080 | control | h-btn.h-iconbtn.headerButton #3 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a17-merge-card-1080 | control | h-btn.h-iconbtn.headerButton #4 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
+a17-merge-card-1080 | control | h-btn.h-iconbtn.headerButton #5 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a17-merge-card-1080 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a17-merge-card-1080 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=1 0 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a17-merge-card-1080 | control | problemMoreButton "4 more problems" | h=20; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); color=rgb(75, 195, 241); border=-
@@ -1357,6 +1408,7 @@ a17-merge-card-2160 | control | areaName "Ash Flat" | h=26; pad=0 6 0 6; font=16
 a17-merge-card-2160 | control | h-btn.h-iconbtn.headerButton #2 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a17-merge-card-2160 | control | h-btn.h-iconbtn.headerButton #3 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a17-merge-card-2160 | control | h-btn.h-iconbtn.headerButton #4 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
+a17-merge-card-2160 | control | h-btn.h-iconbtn.headerButton #5 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a17-merge-card-2160 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a17-merge-card-2160 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=0.5 0 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a17-merge-card-2160 | control | problemMoreButton "4 more problems" | h=20.5; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); color=rgb(75, 195, 241); border=-
@@ -1403,6 +1455,7 @@ a18-planner-1080 | control | areaName "Ash Flat" | h=26; pad=0 6 0 6; font=16; r
 a18-planner-1080 | control | h-btn.h-iconbtn.headerButton #2 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a18-planner-1080 | control | h-btn.h-iconbtn.headerButton #3 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a18-planner-1080 | control | h-btn.h-iconbtn.headerButton #4 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
+a18-planner-1080 | control | h-btn.h-iconbtn.headerButton #5 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a18-planner-1080 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a18-planner-1080 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=1 0 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a18-planner-1080 | control | problemMoreButton "4 more problems" | h=20; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); color=rgb(75, 195, 241); border=-
@@ -1447,7 +1500,8 @@ a18-planner-1080 | control | pickerChip.pickerChipOn.h-selected "Resort Planner"
 a18-planner-1080 | control | pickerChip "Delete cat tracks" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a18-planner-1080 | control | pickerChip "Ski way" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a18-planner-1080 | control | pickerChip "Slope colors" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
-a18-planner-1080 | control | buildTile "Run" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
+a18-planner-1080 | control | pickerChip "Trail map" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
+a18-planner-1080 | control | buildTile "Trail" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
 a18-planner-1080 | control | buildTile "Cat track" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
 a18-planner-1080 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a18-planner-1080 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
@@ -1470,6 +1524,7 @@ a18-planner-2160 | control | areaName "Ash Flat" | h=26; pad=0 6 0 6; font=16; r
 a18-planner-2160 | control | h-btn.h-iconbtn.headerButton #2 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a18-planner-2160 | control | h-btn.h-iconbtn.headerButton #3 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a18-planner-2160 | control | h-btn.h-iconbtn.headerButton #4 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
+a18-planner-2160 | control | h-btn.h-iconbtn.headerButton #5 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a18-planner-2160 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a18-planner-2160 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=0.5 0 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a18-planner-2160 | control | problemMoreButton "4 more problems" | h=20.5; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); color=rgb(75, 195, 241); border=-
@@ -1514,7 +1569,8 @@ a18-planner-2160 | control | pickerChip.pickerChipOn.h-selected "Resort Planner"
 a18-planner-2160 | control | pickerChip "Delete cat tracks" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a18-planner-2160 | control | pickerChip "Ski way" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a18-planner-2160 | control | pickerChip "Slope colors" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
-a18-planner-2160 | control | buildTile "Run" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
+a18-planner-2160 | control | pickerChip "Trail map" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
+a18-planner-2160 | control | buildTile "Trail" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
 a18-planner-2160 | control | buildTile "Cat track" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
 a18-planner-2160 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a18-planner-2160 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
@@ -1537,6 +1593,7 @@ a19-runs-big-1080 | control | areaName "Mount Saint Bernadette Backc" | h=26; pa
 a19-runs-big-1080 | control | h-btn.h-iconbtn.headerButton #2 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a19-runs-big-1080 | control | h-btn.h-iconbtn.headerButton #3 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a19-runs-big-1080 | control | h-btn.h-iconbtn.headerButton #4 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
+a19-runs-big-1080 | control | h-btn.h-iconbtn.headerButton #5 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a19-runs-big-1080 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a19-runs-big-1080 | control | problemSlot.problemClickable "Unfinished: Lift 3, 4, 5" | h=20.3; pad=1 0 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a19-runs-big-1080 | control | problemMoreButton "5 more problems" | h=20; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); color=rgb(75, 195, 241); border=-
@@ -1630,6 +1687,7 @@ a19-runs-big-2160 | control | areaName "Mount Saint Bernadette Backc" | h=26; pa
 a19-runs-big-2160 | control | h-btn.h-iconbtn.headerButton #2 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a19-runs-big-2160 | control | h-btn.h-iconbtn.headerButton #3 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a19-runs-big-2160 | control | h-btn.h-iconbtn.headerButton #4 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
+a19-runs-big-2160 | control | h-btn.h-iconbtn.headerButton #5 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a19-runs-big-2160 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a19-runs-big-2160 | control | problemSlot.problemClickable "Unfinished: Lift 3, 4, 5" | h=20.3; pad=0.5 0 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a19-runs-big-2160 | control | problemMoreButton "5 more problems" | h=20.5; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); color=rgb(75, 195, 241); border=-
@@ -1723,6 +1781,7 @@ a20-tip-status-1080 | control | areaName "Ash Flat" | h=26; pad=0 6 0 6; font=16
 a20-tip-status-1080 | control | h-btn.h-iconbtn.headerButton #2 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a20-tip-status-1080 | control | h-btn.h-iconbtn.headerButton #3 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a20-tip-status-1080 | control | h-btn.h-iconbtn.headerButton #4 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
+a20-tip-status-1080 | control | h-btn.h-iconbtn.headerButton #5 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a20-tip-status-1080 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a20-tip-status-1080 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=1 0 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a20-tip-status-1080 | control | problemMoreButton "4 more problems" | h=20; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); color=rgb(75, 195, 241); border=-
@@ -1745,7 +1804,8 @@ a20-tip-status-1080 | control | pickerChip "Resort Planner" | h=22; pad=0 4 0 4;
 a20-tip-status-1080 | control | pickerChip "Delete cat tracks" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a20-tip-status-1080 | control | pickerChip "Ski way" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a20-tip-status-1080 | control | pickerChip "Slope colors" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
-a20-tip-status-1080 | control | buildTile.buildTileActive.h-selected "Run" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgb(30, 131, 170); color=rgb(0, 0, 0); border=1 rgb(75, 195, 241)
+a20-tip-status-1080 | control | pickerChip "Trail map" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
+a20-tip-status-1080 | control | buildTile.buildTileActive.h-selected "Trail" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgb(30, 131, 170); color=rgb(0, 0, 0); border=1 rgb(75, 195, 241)
 a20-tip-status-1080 | control | buildTile "Cat track" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
 a20-tip-status-1080 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a20-tip-status-1080 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
@@ -1766,6 +1826,7 @@ a20-tip-status-2160 | control | areaName "Ash Flat" | h=26; pad=0 6 0 6; font=16
 a20-tip-status-2160 | control | h-btn.h-iconbtn.headerButton #2 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a20-tip-status-2160 | control | h-btn.h-iconbtn.headerButton #3 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a20-tip-status-2160 | control | h-btn.h-iconbtn.headerButton #4 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
+a20-tip-status-2160 | control | h-btn.h-iconbtn.headerButton #5 | h=24; pad=4 4 4 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a20-tip-status-2160 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a20-tip-status-2160 | control | problemSlot.problemClickable "Lift 2: no power" | h=20.3; pad=0.5 0 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a20-tip-status-2160 | control | problemMoreButton "4 more problems" | h=20.5; pad=0 4 0 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); color=rgb(75, 195, 241); border=-
@@ -1788,7 +1849,8 @@ a20-tip-status-2160 | control | pickerChip "Resort Planner" | h=22; pad=0 4 0 4;
 a20-tip-status-2160 | control | pickerChip "Delete cat tracks" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a20-tip-status-2160 | control | pickerChip "Ski way" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a20-tip-status-2160 | control | pickerChip "Slope colors" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
-a20-tip-status-2160 | control | buildTile.buildTileActive.h-selected "Run" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgb(30, 131, 170); color=rgb(0, 0, 0); border=1.5 rgb(75, 195, 241)
+a20-tip-status-2160 | control | pickerChip "Trail map" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
+a20-tip-status-2160 | control | buildTile.buildTileActive.h-selected "Trail" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgb(30, 131, 170); color=rgb(0, 0, 0); border=1.5 rgb(75, 195, 241)
 a20-tip-status-2160 | control | buildTile "Cat track" | h=56; pad=8 0 0 0; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
 a20-tip-status-2160 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a20-tip-status-2160 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
