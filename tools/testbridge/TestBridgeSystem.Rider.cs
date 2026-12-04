@@ -76,6 +76,10 @@ namespace SkiTestBridge
                     return new JObject { ["groupGuard"] = (bool)RiderCall("DevGroupGuard", (bool?)args["on"] ?? true), ["frame"] = m_Simulation.frameIndex };
                 case "resetpath":
                     return new JObject { ["resetPath"] = (bool)RiderCall("DevResetPath", (bool?)args["on"] ?? true), ["frame"] = m_Simulation.frameIndex };
+                case "warmwrites":
+                    // wave 3: the release pre-warm's scratch-entity writes (step 3 of SkiRiderSystem.Warm.cs) from the next load on; the A/B
+                    // B side. Kept for the process; off by default.
+                    return new JObject { ["warmWrites"] = (bool)RiderCall("DevWarmWrites", (bool?)args["on"] ?? true), ["frame"] = m_Simulation.frameIndex };
                 case "hold":
                     {
                         Entity b = (Entity)RiderCall("DevHold", (bool?)args["on"] ?? true);
