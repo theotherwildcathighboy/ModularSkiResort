@@ -2,7 +2,7 @@
 // (ToolSystem.cs:312-327), so the key is polled here, the QuickRunsHotkeySystem pattern (EngineNotes/LiftLineHotkeySystem.md):
 //   * GetAction is null before RegisterKeyBindings (ModSetting.cs:289-292).
 //   * Mod actions start disabled (ProxyAction.cs:322-349): enabled here in a loaded city.
-// ToggleTrailTool (Options, no default key) opens or closes the trail tool. UIUpdate (SystemOrder.cs:67), every frame, paused or not.
+// ToggleTrailTool (Options, no default key) cycles the trail tool: open, the bowl brush (T4), closed. UIUpdate (SystemOrder.cs:67), every frame, paused or not.
 // Logs: one ARMED line per load (or NOT REGISTERED), one line on the first press of a load.
 
 using System;
@@ -46,7 +46,7 @@ namespace SkiResortMod.Systems
             if (m_Game)
                 Mod.Log.Info($"{Tag} [keys]: " + (m_Toggle == null
                     ? $"NOT REGISTERED ({SkiResortSettings.ActToggleTrailTool}; RegisterKeyBindings missing or failed)"
-                    : $"ARMED, {SkiResortSettings.ActToggleTrailTool} opens or closes the trail tool (no default key)"));
+                    : $"ARMED, {SkiResortSettings.ActToggleTrailTool} cycles the trail tool: open, bowl brush, closed (no default key)"));
         }
 
         protected override void OnUpdate()

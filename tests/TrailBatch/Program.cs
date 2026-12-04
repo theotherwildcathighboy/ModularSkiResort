@@ -10,6 +10,7 @@
 // - the stroke sampling of the trail tool's own cursor (AddSegment: density, end point, width, a jump capped)
 // - T2c (Parity.cs): the run seam's pure rules (TB-P1) and the host parity of a resort as polygons and as fitted trails (TB-P2, TB-P3)
 // - T2b (Edit.cs, TB-18..TB-24): handles, snapping, junctions, split / join / cut, the pinned band, the cat-track center line
+// - T4 (Bowl.cs, TB-B1..TB-B12): the bowl mask rules (CoverageRules.cs): brush, area, pieces, holes, outline, rows, fall lines, money
 // Run from the repo root: dotnet run --project tests/TrailBatch/TrailBatch.csproj -c Release
 // Prints `FAIL  where: msg` lines and one SUMMARY line. Environment.ExitCode = failures (the LiftBatch convention).
 
@@ -51,6 +52,7 @@ namespace TrailBatch
             EditJunctions();
             EditSections();
             EditPin();
+            BowlTests();
             Console.WriteLine($"SUMMARY TrailBatch: {s_Checks} checks, {s_Failures} failure(s)");
             Environment.ExitCode = s_Failures;
             return s_Failures;

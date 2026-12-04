@@ -8,6 +8,7 @@
 //   * T2b: the prompt names the handle under the cursor (node, wall, body); the snaps while drawing; while dragging a handle the
 //     new width and the fee of the edit;
 //   * a notice for NoticeSeconds after a create, delete, undo or refusal (TrailSystem.NoticeKey).
+//   * T4: in the tool's area mode (the bowl brush) the lines of TrailTooltipSystem.Bowls.cs instead.
 // A "!!!" ERROR disables the system until the next load.
 
 using System;
@@ -83,6 +84,12 @@ namespace SkiResortMod.Systems
 
         private void Lines()
         {
+            if (m_Tool.AreaMode)
+            {
+                AreaLines();   // the bowl brush (TrailTooltipSystem.Bowls.cs)
+                NoticeLine();
+                return;
+            }
             TrailStrokeToolSystem.Live live = m_Tool.Current;
             bool drawing = m_Tool.Drawing;
             TrailStrokeToolSystem.Mode mode = m_Tool.ModeNow;
@@ -139,14 +146,25 @@ namespace SkiResortMod.Systems
             }
             else if (hover != Entity.Null)
             {
-                m_HoverName.value = m_Tool.HoverPinned
-                    ? LocalizedString.Id(Prefix + "HOVER_PINNED", ("NAME", Name()), ("BAND", Band(m_Tool.HoverBand)))
-                    : LocalizedString.Id(Prefix + "HOVER", ("NAME", Name()), ("BAND", Band(m_Tool.HoverBand)), ("SD", DisplayText.Slope(m_Tool.HoverGrade)));
-                AddMouseTooltip(m_HoverName);
-                m_HoverRefund.value = LocalizedString.Id(Prefix + "HOVER_REFUND", ("MONEY", new LocalizedNumber<int>(m_Tool.HoverRefund, "money")));
-                AddMouseTooltip(m_HoverRefund);
+                HoverLines();
             }
+            NoticeLine();
+        }
 
+        /// <summary>A hovered trail or bowl: its name, rating and the refund a right click gives.</summary>
+        private void HoverLines()
+        {
+            m_HoverName.value = m_Tool.HoverPinned
+                ? LocalizedString.Id(Prefix + "HOVER_PINNED", ("NAME", Name()), ("BAND", Band(m_Tool.HoverBand)))
+                : LocalizedString.Id(Prefix + "HOVER", ("NAME", Name()), ("BAND", Band(m_Tool.HoverBand)), ("SD", DisplayText.Slope(m_Tool.HoverGrade)));
+            AddMouseTooltip(m_HoverName);
+            m_HoverRefund.value = LocalizedString.Id(Prefix + "HOVER_REFUND", ("MONEY", new LocalizedNumber<int>(m_Tool.HoverRefund, "money")));
+            AddMouseTooltip(m_HoverRefund);
+        }
+
+        /// <summary>The last result (TrailSystem.NoticeKey) for NoticeFrames.</summary>
+        private void NoticeLine()
+        {
             string notice = m_Trails.NoticeKey;
             if (notice != null && UnityEngine.Time.frameCount - m_Trails.NoticeFrame <= NoticeFrames)
             {
@@ -155,7 +173,9 @@ namespace SkiResortMod.Systems
                 m_Notice.value = LocalizedString.Id(Prefix + "NOTICE_" + notice,
                     ("MONEY", new LocalizedNumber<int>(m_Trails.NoticeMoney, "money")),
                     ("MIN", DisplayText.Length(TrailRules.MinLengthM)),
-                    ("BAND", Band(m_Trails.NoticeBand)));
+                    ("BAND", Band(m_Trails.NoticeBand)),
+                    ("MINAREA", DisplayText.Area(CoverageRules.MinAreaM2)),
+                    ("MAXAREA", DisplayText.Area(CoverageRules.MaxAreaM2)));
                 AddMouseTooltip(m_Notice);
             }
         }
@@ -182,7 +202,7 @@ namespace SkiResortMod.Systems
                 case TrailStrokeToolSystem.HandleKind.Edge:
                     return "PROMPT_EDGE";
                 default:
-                    return "PROMPT_HOVER";
+                    return m_Tool.HoverIsBowl ? "PROMPT_HOVER_BOWL" : "PROMPT_HOVER";
             }
         }
 

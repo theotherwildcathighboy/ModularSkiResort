@@ -174,7 +174,8 @@ namespace SkiResortMod.Systems
             m_DrawnVersion = -1;
             m_ShapesVersion = -1;
             m_LiftsFrame = int.MinValue;
-            Strokes = Edits = 0;
+            Strokes = Edits = BowlStrokes = 0;
+            AreaMode = false;
             if (m_Game)
                 Mod.Log.Info($"{Tag}: ARMED; width {TrailRules.MinWidthM:F0}-{TrailRules.MaxWidthM:F0} m (Ctrl + wheel), trails under " +
                              $"{TrailRules.MinLengthM:F0} m refused, undo {TrailRules.UndoDepth} steps (this session); snaps: lift stations within " +
@@ -239,13 +240,23 @@ namespace SkiResortMod.Systems
             return "trail tool: closed";
         }
 
-        /// <summary>The toggle key (TrailHotkeySystem): opens or closes the tool.</summary>
+        /// <summary>The toggle key (TrailHotkeySystem): cycles closed -> trail tool -> bowl brush (T4, the area mode) -> closed.</summary>
         internal void Toggle(string source)
         {
-            if (Active)
-                Deactivate(source);
-            else
+            if (!Active)
+            {
+                SetAreaMode(false, source);
                 Activate(0f, source);
+            }
+            else if (!AreaMode)
+            {
+                SetAreaMode(true, source);
+            }
+            else
+            {
+                SetAreaMode(false, source);
+                Deactivate(source);
+            }
         }
 
         // ------------------------------------------------------------------------------------------------------------ update
@@ -287,6 +298,7 @@ namespace SkiResortMod.Systems
             StartSnap = EndSnap = SnapPoint.None(float2.zero);
             EndDrag();
             ClearHover();
+            AreaClosed();
         }
 
         /// <summary>The snap targets: lift stations (every LiftsEveryFrames) and the trail shapes (on TrailSystem.Version).</summary>
@@ -334,6 +346,11 @@ namespace SkiResortMod.Systems
             ReadCursor();
             bool held = mouse != null && mouse.leftButton.isPressed;
             bool pressed = mouse != null && mouse.leftButton.wasPressedThisFrame && overWorld;
+            if (AreaMode)
+            {
+                UpdateArea(shift, held, pressed, mouse, overWorld);   // the bowl brush (TrailStrokeToolSystem.Area.cs)
+                return;
+            }
 
             switch (m_Mode)
             {
@@ -346,7 +363,7 @@ namespace SkiResortMod.Systems
                             SplitOrJoin();
                         break;   // a Shift click never starts a stroke
                     }
-                    if (alt && Hover != Entity.Null && HoverHandle != HandleKind.None)
+                    if (alt && Hover != Entity.Null && HoverHandle != HandleKind.None && !HoverIsBowl)
                     {
                         BeginInsert();
                         break;
@@ -417,7 +434,9 @@ namespace SkiResortMod.Systems
                     bool click = (mouse.position.ReadValue() - m_RightDownAt).magnitude <= ClickPixels;   // a drag turns the camera
                     if (click && m_Mode == Mode.Idle && Hover != Entity.Null)
                     {
-                        if (shift)
+                        if (shift && HoverIsBowl)
+                            m_Trails.ToolNotice("REFUSE_BOWL_EDIT");
+                        else if (shift)
                             CutUnderCursor();
                         else
                             m_Trails.RequestDelete(Hover, "right click");
@@ -613,13 +632,19 @@ namespace SkiResortMod.Systems
 
         private void UpdateHover()
         {
-            Entity best = Entity.Null;
+            Entity best = Entity.Null, bowl = Entity.Null;
             float bestD = float.MaxValue;
             if (m_HasCursor)
             {
                 IReadOnlyList<TrailSystem.Entry> trails = m_Trails.Trails();
                 for (int i = 0; i < trails.Count; i++)
                 {
+                    if (trails[i].Trail.m_Kind == TrailRules.TrailBowl)
+                    {
+                        if (bowl == Entity.Null && BowlHit(trails[i].Entity))
+                            bowl = trails[i].Entity;   // T4: a bowl by its mask, under any corridor that crosses it
+                        continue;
+                    }
                     // a handle on a wall lies on the edge: reach half the width + the pick distance
                     if (TrailRules.Hits(trails[i].Shape, m_Cursor, math.max(HoverMarginM, TrailEditRules.HandlePickM), out float d) && d < bestD)
                     {
@@ -628,18 +653,28 @@ namespace SkiResortMod.Systems
                     }
                 }
             }
-            if (best == Entity.Null)
+            TrailShape shape = best != Entity.Null ? m_Trails.ShapeOf(best) : null;
+            if (shape != null)
+                PickHandle(shape);
+            if (shape == null || HoverHandle == HandleKind.None)
             {
-                ClearHover();
-                return;
+                if (bowl == Entity.Null)
+                {
+                    ClearHover();   // nothing, or beside the trail in the handle margin, on no handle: not a hover
+                    return;
+                }
+                best = bowl;   // a bowl shows no handles: a body hover (right click deletes it)
+                shape = m_Trails.ShapeOf(bowl);
+                HoverHandle = HandleKind.Body;
+                HoverNode = -1;
             }
-            TrailShape shape = m_Trails.ShapeOf(best);
-            PickHandle(shape);
-            if (HoverHandle == HandleKind.None)
-            {
-                ClearHover();   // beside the trail in the handle margin, on no handle: not a hover
-                return;
-            }
+            HoverIsBowl = best == bowl;
+            SetHover(best, shape);
+        }
+
+        /// <summary>The hovered trail's readout (profile, rating, refund, name), recomputed when the trail or Version changed.</summary>
+        private void SetHover(Entity best, TrailShape shape)
+        {
             if (best == m_ProfiledHover && m_ProfiledVersion == m_Trails.Version)
                 return;
             m_ProfiledHover = best;
@@ -658,7 +693,10 @@ namespace SkiResortMod.Systems
             else
             {
                 HoverPinned = false;
-                if (m_Trails.RateRing(shape, out SlopeBand band, out float grade))
+                SlopeBand band;
+                float grade;
+                bool rated = HoverIsBowl ? m_Trails.RateBowl(best, out band, out grade) : m_Trails.RateRing(shape, out band, out grade);
+                if (rated)
                 {
                     HoverBand = band;
                     HoverGrade = grade;
@@ -720,6 +758,7 @@ namespace SkiResortMod.Systems
             HoverHandle = HandleKind.None;
             HoverNode = -1;
             HoverPinned = false;
+            HoverIsBowl = false;
         }
 
         // ------------------------------------------------------------------------------------------------------------ overlay
@@ -750,6 +789,7 @@ namespace SkiResortMod.Systems
                 }
             }
             DrawJunctions(buffer, ref hd);
+            DrawBowls(buffer, ref hd);
             if (m_HasCursor && m_Mode != Mode.DragNode && m_Mode != Mode.DragEdge && HoverHandle != HandleKind.Node && HoverHandle != HandleKind.Edge)
             {
                 // The cursor: a ring of the trail width (our stand-in for the vanilla brush outline).
@@ -757,7 +797,9 @@ namespace SkiResortMod.Systems
                 buffer.DrawCircle(ring, new UnityEngine.Color(1f, 1f, 1f, 0.06f), math.clamp(m_WidthM * 0.02f, 0.4f, 3f), projected,
                                   new float2(0f, 1f), m_Hit, m_WidthM);
             }
-            if (Hover != Entity.Null && m_Mode == Mode.Idle && m_Trails.IsLiveTrail(Hover))
+            if (AreaMode)
+                return;   // the bowl brush draws the bowls only (DrawBowls)
+            if (Hover != Entity.Null && m_Mode == Mode.Idle && !HoverIsBowl && m_Trails.IsLiveTrail(Hover))
             {
                 TrailShape hs = m_Trails.ShapeOf(Hover);
                 DrawSteepest(buffer, ref hd, hs, HoverProfile);
@@ -839,10 +881,13 @@ namespace SkiResortMod.Systems
             m_DrawnVersion = m_Trails.Version;
             m_DrawnFrame = m_Frame;
             m_Drawn.Clear();
+            BuildDrawnBowls(ref hd);
             IReadOnlyList<TrailSystem.Entry> trails = m_Trails.Trails();
             UnityEngine.Color[] colors = SkiRunDrawFeedbackSystem.BandColors;
             for (int t = 0; t < trails.Count; t++)
             {
+                if (trails[t].Trail.m_Kind == TrailRules.TrailBowl)
+                    continue;   // a bowl draws as its outline (DrawBowls), not as a corridor around its fall line
                 TrailShape s = trails[t].Shape;
                 var d = new Drawn
                 {

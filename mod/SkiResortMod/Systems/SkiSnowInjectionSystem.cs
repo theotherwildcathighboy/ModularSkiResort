@@ -1181,6 +1181,7 @@ namespace SkiResortMod.Systems
                     BottomY = bottomY,
                     TopY = topY,
                 };
+                BowlSnowInto(run, ref s);   // T4: a bowl reads the vanilla snow grid over its mask (SkiSnowInjectionSystem.Bowls.cs)
             }
             if (!m_SnowLineSystem.IsSnowGatingEnabled())
             {
@@ -1759,7 +1760,7 @@ namespace SkiResortMod.Systems
                 EndSkipIfOpen(stats, now);
                 // A natural-only city reads the snow map through the non-blocking measure-only readback (also ends an open episode when no natural
                 // run is left).
-                MaybeRequestMeasure(frame, "only natural runs are placed", stats.NaturalScheduled, now);
+                MaybeRequestMeasure(frame, "only natural runs are placed", stats.NaturalScheduled + BowlsToMeasure(), now);
                 if (stats.NaturalScheduled > 0)
                     SetIdle($"no injected run placed — {stats.NaturalScheduled} natural run(s) and cat track(s) measured only " +
                             $"(async snow-map readback every {RunSnowRules.MeasureIntervalFrames} sim frames)");

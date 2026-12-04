@@ -21,6 +21,7 @@
 //     pin <target> <rating 1-4>                                      W21 pinned band, immediate (no undo)
 //     junctions                                                      the junction census, to the log
 //     snap <x> <z> start|end                                         what a stroke end at (x, z) snaps to
+//   T4 bowls: bowl disc | blob | paint | brush | report | lines (TrailDevUISystem.Bowls.cs header)
 //     ribbon build [<target>] [profile | uniform <m> | thin]         the T1 S3 ribbon (TrailRibbonSpike) on a trail's spine
 //     ribbon on | off | clear | status | mode opaque|cutout|transparent | detail on|off | groove <pitch> [<strength>] | shader <name> |
 //            lift <base m> [<per m>] | feather <share> | smooth <0..1> | copies <n> [stack | spread [<m>]]
@@ -167,6 +168,8 @@ namespace SkiResortMod.Systems
                     return ToolCmd(t);
                 case "ribbon":
                     return RibbonCmd(t);
+                case "bowl":
+                    return BowlCmd(t);   // T4 (TrailDevUISystem.Bowls.cs)
                 default:
                     return "unknown command";
             }

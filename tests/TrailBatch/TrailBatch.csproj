@@ -22,6 +22,9 @@
     <Compile Include="Program.cs" />
     <Compile Include="Parity.cs" />
     <Compile Include="Edit.cs" />
+    <Compile Include="Bowl.cs" />
+    <!-- T4 (Bowl.cs): the bowl mask rules -->
+    <Compile Include="..\..\mod\SkiResortMod\Systems\CoverageRules.cs" Link="CoverageRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailEditRules.cs" Link="TrailEditRules.cs" />
     <!-- T2c parity (Parity.cs): T0's fit and corpus (tests/TrailSpikes, the T5 routing) and the consumer rules it compares through -->
     <Compile Include="..\TrailSpikes\TrailFit.cs" Link="TrailSpikes\TrailFit.cs" />

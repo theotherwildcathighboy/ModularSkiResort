@@ -201,10 +201,18 @@ namespace SkiResortMod.Systems
                     m_Sources.Add(e.Trail.m_Source);
                 TrailProfile p = m_Trails.ProfileOf(e.Shape);
                 em.TryGetComponent(e.Entity, out SkiRunBinding b);
-                float2[] ring = RunSourceRules.TrailRing(e.Shape);
+                // T4: a bowl's ring is its mask's outer outline and its area the mask's (the spine is only its main fall line)
+                float2[] bowlRing = e.Trail.m_Kind == TrailRules.TrailBowl ? m_Trails.OuterOf(e.Entity) : null;
+                float2[] ring = bowlRing ?? RunSourceRules.TrailRing(e.Shape);
                 float[] ringY = m_Trails.HeightsAt(ring);
-                RunSourceRules.RingFacts(ring, ringY, out float _, out float _, out float _, out float _, out ulong _, out ulong _,
+                RunSourceRules.RingFacts(ring, ringY, out float _, out float _, out float ringTop, out float ringBottom, out ulong _, out ulong _,
                     out float3 topNode);
+                if (bowlRing != null)
+                {
+                    p.AreaM2 = m_Trails.InfoOf(e.Entity).Facts.AreaM2;
+                    p.TopM = math.max(p.TopM, ringTop);
+                    p.BottomM = math.min(p.BottomM, ringBottom);
+                }
                 m_Index[e.Entity] = m_Views.Count;
                 m_Views.Add(new RunSourceView
                 {

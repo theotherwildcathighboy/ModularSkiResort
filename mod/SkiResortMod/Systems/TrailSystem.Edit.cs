@@ -96,6 +96,8 @@ namespace SkiResortMod.Systems
                 Refuse("NOTHING", 0, $"[{what}] {Id(e)} is not a live trail", source);
                 return;
             }
+            if (RefuseBowl(e, what, source))
+                return;
             string refusal = TrailRules.Refusal(shape);
             if (refusal != null)
             {
@@ -135,6 +137,8 @@ namespace SkiResortMod.Systems
                 Refuse("NOTHING", 0, $"[split] {Id(e)} is not a live trail", source);
                 return;
             }
+            if (RefuseBowl(e, "split", source))
+                return;
             TrailShape shape = ShapeOf(e);
             if (!TrailEditRules.Split(shape, k, out TrailShape head, out TrailShape tail))
             {
@@ -166,6 +170,8 @@ namespace SkiResortMod.Systems
                 Refuse("NOTHING", 0, $"[join] {Id(a)} + {Id(b)}: not two live trails", source);
                 return;
             }
+            if (RefuseBowl(a, "join", source) || RefuseBowl(b, "join", source))
+                return;
             TrailShape sa = ShapeOf(a), sb = ShapeOf(b);
             TrailShape j = TrailEditRules.Join(sa, sb);
             if (j == null && TrailEditRules.Join(sb, sa) != null)
@@ -225,6 +231,8 @@ namespace SkiResortMod.Systems
                 Refuse("NOTHING", 0, $"[cut] {Id(e)} is not a live trail", source);
                 return;
             }
+            if (RefuseBowl(e, "cut", source))
+                return;
             TrailShape shape = ShapeOf(e);
             if (!TrailEditRules.Cut(shape, fromK, toK, out TrailShape head, out TrailShape tail))
             {
@@ -282,6 +290,8 @@ namespace SkiResortMod.Systems
                 Refuse("REFUSE_KIND", 0, $"[features] {Id(e)}: kind {t.m_Kind} -> {k2} is not a Groomed toggle", source);
                 return;
             }
+            if ((mask & TrailRules.FeatureMask) != 0 && RefuseBowl(e, "features", source))
+                return;   // a bowl is natural (T4): no snowmaking, no lights; closing it and its sign bit stay open
             mask &= ~TrailRules.FlagBandPinned;   // the pin is T5's (conversion) and a geometry edit's, never a feature toggle's
             int f2 = (t.m_Flags & ~mask) | (bits & mask);
             int fee = TrailRules.Fee(k2, f2, TrailRules.AreaM2(ShapeOf(e)));
@@ -313,6 +323,15 @@ namespace SkiResortMod.Systems
         }
 
         private static bool Switchable(byte kind) => kind == TrailRules.TrailGroomed || kind == TrailRules.TrailNatural;
+
+        /// <summary>The corridor edits refuse a bowl (T4: a bowl changes by its brush, TrailSystem.Bowls.cs). True when refused.</summary>
+        private bool RefuseBowl(Entity e, string what, string source)
+        {
+            if (EntityManager.GetComponentData<SkiTrail>(e).m_Kind != TrailRules.TrailBowl)
+                return false;
+            Refuse("REFUSE_BOWL_EDIT", 0, $"[{what}] {Id(e)} is a bowl: its brush changes it", source);
+            return true;
+        }
 
         /// <summary>Dev / bridge only: pins a band on a trail (as T5's conversion will: m_Rating + FlagBandPinned) or clears the pin (band
         /// 0). Immediate, no undo, no money.</summary>
@@ -514,11 +533,14 @@ namespace SkiResortMod.Systems
 
         /// <summary>The area rater on the trail's outline ring (RunSourceRules.TrailRing at today's terrain): the catalog's and the hub's
         /// band (T2c call 1, W17). About a frame for a long trail. False without terrain heights or when the rater refuses.</summary>
-        internal bool RateRing(TrailShape shape, out SlopeBand band, out float ratingGrade)
+        internal bool RateRing(TrailShape shape, out SlopeBand band, out float ratingGrade) =>
+            RateRing(RunSourceRules.TrailRing(shape), out band, out ratingGrade);
+
+        /// <summary>The area rater on any plan ring (a bowl's outline, T4).</summary>
+        internal bool RateRing(float2[] ring, out SlopeBand band, out float ratingGrade)
         {
             band = SlopeBand.Flat;
             ratingGrade = 0f;
-            float2[] ring = RunSourceRules.TrailRing(shape);
             if (ring == null || ring.Length < 3)
                 return false;
             TerrainHeightData hd = m_Terrain.GetHeightData(true);
