@@ -281,7 +281,7 @@ namespace SkiTestBridge
         {
             EntityManager em = EntityManager;
             int slot = m_HookOnAnchor.Count;
-            em.SetComponentData(c, new CurrentVehicle(m_HookAnchor, CreatureVehicleFlags.Ready));
+            em.SetComponentData(c, new CurrentVehicle(m_HookAnchor, CreatureVehicleFlags.Ready));   // SEAT-OK: a seated rider moved between our vehicles
             em.SetComponentData(c, new Relative { m_Position = new float3(0f, 0f, -HookSlotM * (slot % 40)) + new float3(0.8f * (slot / 40), 0f, 0f),
                 m_Rotation = quaternion.identity, m_BoneIndex = new int3(0, -1, -1) });
             if (em.HasComponent<RidePassengerAnimation>(c))
@@ -360,7 +360,7 @@ namespace SkiTestBridge
                     if (!em.HasComponent<AmusementRideCart>(k.e))
                         em.AddComponent<AmusementRideCart>(k.e);
                     SeatMark(k.e, SeatKind(k.name));
-                    em.SetComponentData(c, new CurrentVehicle(k.e, CreatureVehicleFlags.Ready));
+                    em.SetComponentData(c, new CurrentVehicle(k.e, CreatureVehicleFlags.Ready));   // SEAT-OK: from the hook anchor onto a chair
                     em.SetComponentData(c, new Relative { m_Position = new float3((used % 4 - 1.5f) * 0.6f, 0f, 0.1f), m_Rotation = quaternion.identity,
                         m_BoneIndex = new int3(0, -1, -1) });
                     em.SetComponentData(c, new RidePassengerAnimation { m_Activity = (byte)ActivityType.JoyRideSitting });

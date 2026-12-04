@@ -70,6 +70,10 @@ namespace SkiTestBridge
                 case "trace":
                     return new JObject { ["trace"] = (bool)RiderCall("DevTrace", (bool?)args["on"] ?? true), ["frame"] = m_Simulation.frameIndex };
                 case "traceread": return RiderTraceRead();
+                case "dayparts":
+                    return new JObject { ["dayOff"] = (int)RiderCall("DevDayParts", (int?)args["mask"] ?? 0), ["frame"] = m_Simulation.frameIndex };
+                case "groupguard":
+                    return new JObject { ["groupGuard"] = (bool)RiderCall("DevGroupGuard", (bool?)args["on"] ?? true), ["frame"] = m_Simulation.frameIndex };
                 case "resetpath":
                     return new JObject { ["resetPath"] = (bool)RiderCall("DevResetPath", (bool?)args["on"] ?? true), ["frame"] = m_Simulation.frameIndex };
                 case "hold":
@@ -91,7 +95,7 @@ namespace SkiTestBridge
                         RiderCall(action == "close" ? "RequestClose" : "RequestOpen", bases[i]);
                         return new JObject { ["base"] = EntityId(bases[i]), ["action"] = action, ["frame"] = m_Simulation.frameIndex };
                     }
-                default: throw new ArgumentException($"rider: unknown action '{action}' (seat, read, follow, vanish, leisure, release, hold, watch, watchread, probe, resetpath, control, trace, traceread, day, close, open)");
+                default: throw new ArgumentException($"rider: unknown action '{action}' (seat, read, follow, vanish, leisure, release, hold, watch, watchread, probe, resetpath, control, trace, traceread, groupguard, dayparts, day, close, open)");
             }
         }
 

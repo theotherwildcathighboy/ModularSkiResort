@@ -1,4 +1,4 @@
-// LiftDayTests - the pure rules of the lift day, 1.1 L2 (SkiLiftDayRules.cs). Where-tags `lift-day/...`, LD-1..LD-9.
+// LiftDayTests - the pure rules of the lift day, 1.1 L2 (SkiLiftDayRules.cs). Where-tags `lift-day/...`, LD-1..LD-10.
 // - LD-1 line order: holding riders first, then FIFO by the frame each reached the line (wrap-safe), then entity index.
 // - LD-2 the arrival intercept: radius, a lift in reach, lift hours, enough of the day left.
 // - LD-3 closing in line: stay until the deadline, last ride within the grace, then leave; a late arrival leaves at once.
@@ -13,6 +13,8 @@
 //        (no carrier: the hidden lap, then L2's reroute; never home). After the deadline or with the lodge gone: the way home, no
 //        carrier. At the run's end a day rider takes even a closed lift's line (rerouted there). A lodge removed while the rider skis:
 //        no line at the run's end, released at the bottom station through the release ladder (CR-7).
+// - LD-10 the day deadline (wave-1 T-L2): the Leisure deadline capped at the day's latest closing (21:00), now outside the claim hours;
+//        custody drains within the grace after closing.
 
 using System;
 using SkiResortMod.Systems;
@@ -36,7 +38,25 @@ namespace LiftBatch
             Ld7Corral();
             Ld8Frames();
             Ld9TopHandoff();
+            Ld10DayDeadline();
             s_Check = null;
+        }
+
+        /// <summary>LD-10 (wave 1, WAVE1-MERGE 5.8, T-L2 closing): a day rider's deadline is its Leisure deadline, never past the day's latest
+        /// closing (21:00), and "now" outside the claim hours. With that, InLine sends every rider home within the grace after closing.</summary>
+        private static void Ld10DayDeadline()
+        {
+            const string W = "lift-day/LD-10";
+            uint now = 1000000, close = now + 4 * 10923;
+            s_Check(SkiLiftDayRules.DayDeadline(now + 10923, true, close, now) == now + 10923, W, "a claim's deadline before closing is kept");
+            s_Check(SkiLiftDayRules.DayDeadline(close, true, close, now) == close, W, "a deadline at closing is kept");
+            s_Check(SkiLiftDayRules.DayDeadline(close + 13000, true, close, now) == close, W, "a Leisure past closing is capped (the 22:14 rider)");
+            s_Check(SkiLiftDayRules.DayDeadline(close + 13000, false, 0u, now) == now, W, "outside the claim hours: now");
+            s_Check(SkiLiftDayRules.DayDeadline(5, true, uint.MaxValue - 10, uint.MaxValue - 100) == uint.MaxValue - 10, W, "wrap-safe cap");
+            // drain: a capped rider in line at closing + grace + 1 leaves; none taken in with less than MinDayLeftFrames before closing
+            uint d = SkiLiftDayRules.DayDeadline(close + 13000, true, close, now);
+            s_Check(SkiLiftDayRules.InLine(close + SkiLiftDayRules.LastRideGraceFrames + 1, d, close - 100) == LineExit.Leave, W, "drained within the grace");
+            s_Check(!SkiLiftDayRules.Intercept(30f, true, true, close - SkiLiftDayRules.MinDayLeftFrames + 1, d), W, "no intake in the last half hour");
         }
 
         private static void Ld1Order()

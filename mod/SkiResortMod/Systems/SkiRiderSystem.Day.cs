@@ -59,6 +59,7 @@ namespace SkiResortMod.Systems
         // Counters this load (bridge read, report).
         private int m_Intercepted, m_Boarded, m_Laps, m_Leaving, m_LeftDay, m_VisitsEnded, m_Rerouted, m_CloseApplied, m_OpenApplied;
         private int m_SkiLaps;   // of m_Laps: the laps run down on a ski carrier (DECISIONS 722)
+        private int m_SkiHome;   // of m_Leaving / m_LeftDay: day skiers released at a run's end (ReleaseFromCarrier)
 
         private void ForgetDay()
         {
@@ -66,9 +67,10 @@ namespace SkiResortMod.Systems
             m_CarrierCount.Clear();
             m_LodgeLift.Clear();
             m_Intercepted = m_Boarded = m_Laps = m_Leaving = m_LeftDay = m_VisitsEnded = m_Rerouted = m_CloseApplied = m_OpenApplied = 0;
-            m_SkiLaps = 0;
+            m_SkiLaps = m_SkiHome = 0;
             m_OnCarrier.Clear();
             m_LastDayLog = 0;
+            ForgetGroups();
         }
 
         protected override void OnDestroy()
@@ -141,10 +143,21 @@ namespace SkiResortMod.Systems
             }
             ApplyCloseRequests();
             CountCarrierRiders();
-            if (m_Frame % DayEvery == 0 && m_Riders.Count > 0)
+            if (m_Frame % DayEvery == 0 && m_Riders.Count > 0 && (m_DevDayOff & DayOffLinePass) == 0)
                 LinePass();
-            if (m_Frame % InterceptEvery == 0)
+            if (m_Frame % InterceptEvery == 0 && (m_DevDayOff & DayOffIntercept) == 0)
                 Intercept();
+        }
+
+        // Dev bisect (wave-1 silent exit, WAVE1-MERGE 5.8): parts of the day switched off by the bridge (rider dayparts mask).
+        internal const int DayOffHideShow = 1, DayOffIntercept = 2, DayOffLinePass = 4, DayOffRelease = 8, DayLogRelease = 16, DayAssertEveryFrame = 32;
+        private int m_DevDayOff;
+
+        public int DevDayParts(int offMask)
+        {
+            m_DevDayOff = offMask;
+            Mod.Log.Info($"Riders [dev]: day parts off mask {offMask} (1 hide/show, 2 intercept, 4 line pass, 8 day release)");
+            return offMask;
         }
 
         private void CountCarrierRiders()
@@ -270,12 +283,33 @@ namespace SkiResortMod.Systems
                 m_LastDayLog = now;
                 PruneOnCarrier();
                 Mod.Log.Info($"Riders [day]: {CountDay()} day skiers in custody, {m_OnCarrier.Count} skiing; this load {m_Intercepted} taken in, " +
-                             $"{m_Boarded} boardings, {m_Laps} laps ({m_SkiLaps} skied down), {m_Leaving} leaving, {m_LeftDay} released at their lodge ({m_VisitsEnded} visits ended at the " +
-                             $"deadline), {m_Rerouted} rerouted at frame {now}");
+                             $"{m_Boarded} boardings, {m_Laps} laps ({m_SkiLaps} skied down), {m_Leaving} leaving, {m_LeftDay} released at the end of their day " +
+                             $"({m_SkiHome} at a run's end, {m_VisitsEnded} visits ended at the deadline), {m_Rerouted} rerouted; latest deadline " +
+                             $"{LatestDeadlineText(now)}; walking groups: {m_GroupSkipped} passed over at the intercept, {m_GroupReleased} released " +
+                             $"from custody; {m_DisembarkHealed} riders healed of Disembarking, {m_AssertBreaches} custody breaches at frame {now}");
             }
         }
 
         private uint m_LastDayLog;
+
+        /// <summary>The latest day deadline in custody as a clock time ("none" without day riders): the closing check (T-L2) reads that
+        /// every deadline is the area's closing (16:30, 21:00 with an open night run) or earlier, and that custody drains past it.</summary>
+        private string LatestDeadlineText(uint now)
+        {
+            uint latest = now;
+            bool any = false;
+            foreach (Rider r in m_Riders.Values)
+                if (r.Day && (!any || SkiLiftDayRules.AtOrAfter(r.Deadline, latest)))
+                {
+                    latest = r.Deadline;
+                    any = true;
+                }
+            if (!any || m_Time == null)
+                return "none";
+            double hour = SkiDayRules.HourOf(m_Time.normalizedTime) + (int)(latest - now) / SkiDayRules.FramesPerHour;
+            hour = ((hour % 24.0) + 24.0) % 24.0;
+            return $"{(int)hour:D2}:{(int)((hour - (int)hour) * 60.0):D2}";
+        }
 
         /// <summary>The line at this base laid out: ready riders in line order on the corral slots, visible up to VisibleSlots.</summary>
         private void LayOutLine(Entity baseStation, uint now)
@@ -378,6 +412,8 @@ namespace SkiResortMod.Systems
         /// <summary>Released at its lodge's walk lanes (the station's when the lodge is gone); a day past its deadline ends the visit.</summary>
         private void LeaveNow(Rider r, uint now)
         {
+            if ((m_DevDayOff & DayOffRelease) != 0)
+                return;
             bool endVisit = r.Day && SkiLiftDayRules.AtOrAfter(now, r.Deadline);
             Entity spot = r.Day && Live(r.Lodge) ? r.Lodge : Entity.Null;
             ReleaseRider(r, null, spotHost: spot, endVisit: endVisit);
@@ -483,6 +519,11 @@ namespace SkiResortMod.Systems
                         em.HasComponent<CurrentVehicle>(creature) || em.HasComponent<Unspawned>(creature) || em.HasComponent<Temp>(creature) ||
                         !em.TryGetComponent(creature, out Target target) || m_Riders.ContainsKey(creature))
                         continue;
+                    if (m_GroupGuard && InWalkingGroup(em, creature))
+                    {
+                        m_GroupSkipped++;   // a family or a walker with a pet walks to the lodge as vanilla does (SkiRiderSystem.Group.cs)
+                        continue;
+                    }
                     Entity lodge = target.m_Target;
                     if (lodge == Entity.Null || lodge != leisure.m_TargetAgent || !Live(lodge) || !em.HasComponent<Transform>(lodge))
                         continue;
@@ -493,7 +534,8 @@ namespace SkiResortMod.Systems
                         continue;
                     if (!m_LodgeLift.TryGetValue(lodge, out Entity lift))
                         m_LodgeLift[lodge] = lift = NearestOpenLift(lodge, Entity.Null);
-                    if (!SkiLiftDayRules.Intercept(toLodge, lift != Entity.Null, true, now, leisure.m_LastPossibleFrame))
+                    uint deadline = DayDeadline(leisure.m_LastPossibleFrame);
+                    if (!SkiLiftDayRules.Intercept(toLodge, lift != Entity.Null, true, now, deadline))
                         continue;
                     Anchor a = AnchorAt(lift, SkiCustodyRules.KindLineAnchor);
                     if (a == null || !CanSeat(creature))
@@ -501,9 +543,11 @@ namespace SkiResortMod.Systems
                     var r = new Rider
                     {
                         Body = creature, State = CustodyState.Line, Vehicle = a.Entity, Host = lift, HeldSince = now, Day = true,
-                        Deadline = leisure.m_LastPossibleFrame,
+                        Deadline = deadline,
                         ReadyAt = now + SkiLiftDayRules.WalkFrames(math.distance(at.xz, LoadPointOf(lift).xz)),
                     };
+                    if (!m_GroupGuard && InWalkingGroup(em, creature))
+                        LogGroupIntercept(creature, a.Entity);
                     Board(r, a.Entity, float3.zero, ActivityType.Standing);
                     Hide(r);
                     m_DirtyLines.Add(lift);
@@ -525,7 +569,17 @@ namespace SkiResortMod.Systems
                 l.m_TargetAgent != r.Lodge)
                 return;
             r.Day = true;
-            r.Deadline = l.m_LastPossibleFrame;
+            r.Deadline = DayDeadline(l.m_LastPossibleFrame);
+        }
+
+        /// <summary>SkiLiftDayRules.DayDeadline at the current frame: the Leisure deadline, never past today's 21:00 closing.</summary>
+        private uint DayDeadline(uint leisureDeadline)
+        {
+            uint now = m_Simulation.frameIndex;
+            if (m_Time == null)
+                m_Time = World.GetOrCreateSystemManaged<TimeSystem>();
+            bool inHours = SkiDayRules.TryClosingFrame(now, m_Time.normalizedTime, true, out uint closing);
+            return SkiLiftDayRules.DayDeadline(leisureDeadline, inHours, closing, now);
         }
 
         // ================================================================ helpers
@@ -535,7 +589,7 @@ namespace SkiResortMod.Systems
         private void Hide(Rider r)
         {
             EntityManager em = EntityManager;
-            if (em.HasComponent<Unspawned>(r.Body))
+            if ((m_DevDayOff & DayOffHideShow) != 0 || em.HasComponent<Unspawned>(r.Body))
                 return;
             em.AddComponent<Unspawned>(r.Body);
             em.AddComponent<BatchesUpdated>(r.Body);
@@ -544,7 +598,7 @@ namespace SkiResortMod.Systems
         private void Show(Rider r)
         {
             EntityManager em = EntityManager;
-            if (!em.HasComponent<Unspawned>(r.Body))
+            if ((m_DevDayOff & DayOffHideShow) != 0 || !em.HasComponent<Unspawned>(r.Body))
                 return;
             em.RemoveComponent<Unspawned>(r.Body);
             em.AddComponent<BatchesUpdated>(r.Body);
@@ -586,7 +640,8 @@ namespace SkiResortMod.Systems
         private string DevDayJson() =>
             $"\"intercepted\":{m_Intercepted},\"boarded\":{m_Boarded},\"laps\":{m_Laps},\"leaving\":{m_Leaving},\"leftDay\":{m_LeftDay}," +
             $"\"visitsEnded\":{m_VisitsEnded},\"rerouted\":{m_Rerouted},\"closeApplied\":{m_CloseApplied},\"openApplied\":{m_OpenApplied}," +
-            $"\"dayRiders\":{CountDay()},\"skiLaps\":{m_SkiLaps},\"skiing\":{m_OnCarrier.Count},";
+            $"\"dayRiders\":{CountDay()},\"skiLaps\":{m_SkiLaps},\"skiing\":{m_OnCarrier.Count},\"skiHome\":{m_SkiHome},\"groupSkipped\":{m_GroupSkipped}," +
+            $"\"groupReleased\":{m_GroupReleased},\"disembarkHealed\":{m_DisembarkHealed},\"custodyBreaches\":{m_AssertBreaches},";
 
         private int CountDay()
         {

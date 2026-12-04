@@ -95,6 +95,14 @@ namespace SkiResortMod.Systems
         public static bool Intercept(float distanceToLodgeM, bool liftInReach, bool liftHours, uint now, uint deadline) =>
             distanceToLodgeM <= InterceptRadiusM && liftInReach && liftHours && !AtOrAfter(now + MinDayLeftFrames, deadline);
 
+        /// <summary>A day rider's deadline (wave-1 T-L2, WAVE1-MERGE 5.8): its Leisure's m_LastPossibleFrame, never past the latest lift
+        /// closing of the day (<paramref name="closingFrame"/>, 21:00: SkiDayRules.TryClosingFrame with a night run open). A claim already
+        /// caps its Leisure at its area's closing (SkiDayRules.ClaimDeadline); a Leisure from elsewhere (an adopted rider, a visit vanilla
+        /// started) did not, and kept custody filling past closing. Outside the claim hours (<paramref name="inHours"/> false: the day is
+        /// over) the deadline is now: the rider leaves on the next line pass.</summary>
+        public static uint DayDeadline(uint leisureDeadline, bool inHours, uint closingFrame, uint now) =>
+            !inHours ? now : AtOrAfter(leisureDeadline, closingFrame) ? closingFrame : leisureDeadline;
+
         /// <summary>A rider in line: stays until boarded while its deadline has not passed; after it, a rider that reached the line before
         /// the deadline stays for the last ride within LastRideGraceFrames, then leaves. One that reached the line after its deadline leaves.</summary>
         public static LineExit InLine(uint now, uint deadline, uint readyFrame)
