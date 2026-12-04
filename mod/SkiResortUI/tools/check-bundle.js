@@ -217,6 +217,7 @@ const ENUM_PAIRS = [
   ["SKI_DAY_STATE", "Systems/HubRules.cs", "HubSkiDayState"],
   ["SKI_DAY_LIMIT", "Systems/SkiDayRules.cs", "SkiDayLimit"],
   ["LIFT_WAIT", "Systems/LiftRiderRules.cs", "LiftWaitGrade"],
+  ["LIFT_SERVICE", "Systems/SkiLiftDayRules.cs", "LiftServiceState"],
   ["RIDER_STATE", "Systems/SkiCustodyRules.cs", "CustodyState"],
 ];
 /** Rule R19: components the game can render as a placeholder argument (a renderString and a propsAreEqual: LocText carries

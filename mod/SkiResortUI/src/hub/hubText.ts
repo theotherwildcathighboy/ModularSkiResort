@@ -478,10 +478,16 @@ export const HUB_LOC = {
   // Close lift does; this text says what the player gets: boarding stops, the chairs run empty, then stop (PLAN-1.1 L2).
   liftClose: ["SkiResort.Hub.LIFT_CLOSE", "Close lift"],
   liftCloseTip: ["SkiResort.Hub.LIFT_CLOSE_TIP", "Boarding stops. The chairs run until the skiers on them reach the top, then they stop. The choice is saved with the city."],
+  liftCloseTipLine: ["SkiResort.Hub.LIFT_CLOSE_TIP[Line]", "The skiers in line go to another lift in reach, or leave."],
+  // Contract 63 (1.1 L2 LQ6): the Close lift flag is the base station's, so it closes every lift loading there (LiftRiderCount.shared >= 2)
+  liftServiceClosing: ["SkiResort.Hub.LIFT_SERVICE[Closing]", "Closing"],
+  liftServiceClosed: ["SkiResort.Hub.LIFT_SERVICE[Closed]", "Closed"],
   liftRidersRiding: ["SkiResort.Hub.LIFT_RIDERS[Riding]", "Riding"],
   liftRidersRidingTip: ["SkiResort.Hub.LIFT_RIDERS_TIP[Riding]", "Skiers on the chairs or cabins of this lift now. Each one is a citizen of the city."],
   liftRidersLine: ["SkiResort.Hub.LIFT_RIDERS[Line]", "In line"],
   liftRidersLineTip: ["SkiResort.Hub.LIFT_RIDERS_TIP[Line]", "Skiers who wait at the base station. Each chair or cabin that passes takes as many as it has seats."],
+  liftRidersWay: ["SkiResort.Hub.LIFT_RIDERS[Way]", "On the way"],
+  liftRidersWayTip: ["SkiResort.Hub.LIFT_RIDERS_TIP[Way]", "Skiers who walk to the line or ski down for their next ride. They are hidden until they reach the line."],
   liftRidersNone: ["SkiResort.Hub.LIFT_RIDERS_NONE", "No riders now"],
   liftWait: ["SkiResort.Hub.LIFT_WAIT", "Wait"],
   liftWaitTip: ["SkiResort.Hub.LIFT_WAIT_TIP", "Time until the last skier in line boards, at 1× game speed: skiers in line divided by the capacity."],
@@ -529,7 +535,7 @@ export const HUB_LOC = {
   skiDaysTipRuns: ["SkiResort.Hub.SKI_DAYS_TIP[Runs]", "To raise the skier room, draw more or bigger runs. A green run holds 3 times a black one, a natural run half as much."],
   skiDaysTipLodges: ["SkiResort.Hub.SKI_DAYS_TIP[Lodges]", "To raise the skier room, build more or bigger lodges. Powder adds up to 25 %."],
   // Contract 63 (1.1 L3 owns the text, L2 the SKI_DAY_LIMIT.Lifts value and its hubRules mapping): the lift term of the skier room.
-  skiDaysTipLifts: ["SkiResort.Hub.SKI_DAYS_TIP[Lifts]", "To raise the skier room, build another lift or a lift type with more seats per hour."],
+  skiDaysTipLifts: ["SkiResort.Hub.SKI_DAYS_TIP[Lifts]", "To raise the skier room, build another lift or a lift type with more seats per hour. Powder adds no seats."],
   skiDaysTipParking: ["SkiResort.Hub.SKI_DAYS_TIP[Parking]", "Car guests need free parking within 600 m of a road lodge. Other guests still come. To raise it, add parking near a road lodge."],
   // T226 / T225 (DECISIONS 666, 668): the Overview tourism group.
   spendRow: ["SkiResort.Hub.SPEND_ROW", "Tourist spending drawn"],
@@ -939,6 +945,8 @@ export const HUB_FMT = {
   capacityValue: ["SkiResort.Hub.CAPACITY_VALUE", "{CAP} skiers/h"],
   /* Contract 63 (1.1 L3): {N} = LiftRiderCount.held, shown only when it is above 0. 1 hour = SkiCustodyRules.HoldWindowFrames (a game hour). */
   liftRidersHeldTip: ["SkiResort.Hub.LIFT_RIDERS_TIP[Held]", "{N} of them lost their chair when a lift section was rebuilt or removed. They board first and leave after 1 hour without a chair."],
+  /* Contract 63 (1.1 L2 LQ6): {N} = LiftRiderCount.shared, shown only when 2 or more lifts load at the base station */
+  liftCloseTipShared: ["SkiResort.Hub.LIFT_CLOSE_TIP[Shared]", "{N} lifts load at this base station. The choice applies to all of them."],
   /* {N} = LiftRidersState.more: the open lift's riders beyond the listed names */
   liftRidersMore: ["SkiResort.Hub.LIFT_RIDERS_MORE", "{N} more riders"],
   // The Guests view names a month bare, "{MONTH}" (bars, column heads and their tooltips). {MONTH} = monthName(city.month), last month's = city.month - 1.

@@ -519,7 +519,7 @@ for (const [h, scale] of [[1080, 1], [1080, 1.25], [1440, 1.25], [2160, 1]]) {
   L3.push(
     [`l3-01-lifts-${tag}`, h, { scenario: PICK, view: 2, fs: scale }],
     [`l3-02-lift-picked-${tag}`, h, { scenario: PICK, view: 2, fs: scale, clickLift: "Meadow Quad" }],
-    [`l3-03-closed-lift-picked-${tag}`, h, { scenario: PICK, view: 2, fs: scale, clickLift: "Lift 2" }]);
+    [`l3-03-closing-${tag}`, h, { scenario: PICK, view: 2, fs: scale, clickLift: "Meadow Quad", clickInLift: "Close lift" }]);
 }
 L3.push(
   ["l3-04-wait-tip-1080", 1080, { scenario: PICK, view: 2, clickLift: "Meadow Quad", hover: "Wait" }],
@@ -656,8 +656,8 @@ async function shots(b, base, dir, list) {
   for (const [file, h, p0] of list) {
     const w = Math.round(h * 16 / 9);
     const p = Object.assign({}, p0);
-    const { drag, hover, hoverIn, hoverSel, hoverIdx, click, clickRange, clickRun, clickLift, hoverPlot, whole, iconMode, scrollY, scrollIn, scrollInY } = p;
-    delete p.clickRun; delete p.clickLift; delete p.drag; delete p.hoverIdx; delete p.hover; delete p.hoverIn; delete p.hoverSel; delete p.click; delete p.clickRange; delete p.hoverPlot; delete p.whole; delete p.iconMode; delete p.scrollY; delete p.scrollIn; delete p.scrollInY;
+    const { drag, hover, hoverIn, hoverSel, hoverIdx, click, clickRange, clickRun, clickLift, clickInLift, hoverPlot, whole, iconMode, scrollY, scrollIn, scrollInY } = p;
+    delete p.clickRun; delete p.clickLift; delete p.clickInLift; delete p.drag; delete p.hoverIdx; delete p.hover; delete p.hoverIn; delete p.hoverSel; delete p.click; delete p.clickRange; delete p.hoverPlot; delete p.whole; delete p.iconMode; delete p.scrollY; delete p.scrollIn; delete p.scrollInY;
     await open(b, base, w, h);
     if (iconMode) await evalAsync(b, `(() => { window.skiResortIconMode = ${JSON.stringify(iconMode)}; return true; })()`, 10000);
     const m = await evalAsync(b, `(async () => { const p = new URLSearchParams(${JSON.stringify(new URLSearchParams(Object.assign({ clean: 1 }, p)).toString())});
@@ -680,6 +680,12 @@ async function shots(b, base, dir, list) {
         const el = Array.from(document.querySelectorAll('.h-panel button[class*="liftFly"]')).find((e) => (e.textContent || '').trim().startsWith(want));
         if (!el) return false; el.click(); await new Promise((r) => setTimeout(r, 400)); return true; })()`, 10000);
       if (!ok) console.log(`shot ${file}: lift row "${clickLift}" not found`);
+    }
+    if (clickInLift) {   // then a button of the picked lift's block by its exact text (e.g. "Close lift": the mock answers like C#)
+      const ok = await evalAsync(b, `(async () => { const want = ${JSON.stringify(clickInLift)};
+        const el = Array.from(document.querySelectorAll('.h-panel [class*="liftDetail"] button')).find((e) => (e.textContent || '').trim() === want);
+        if (!el) return false; el.click(); await new Promise((r) => setTimeout(r, 400)); return true; })()`, 10000);
+      if (!ok) console.log(`shot ${file}: button "${clickInLift}" not found in the lift block`);
     }
     if (drag) {   // r3/sliders: [slider index, from 0..1, to 0..1, release]. Real mouse input on the slider track; prints the triggers it sent
       const [k, from, to, release] = drag;

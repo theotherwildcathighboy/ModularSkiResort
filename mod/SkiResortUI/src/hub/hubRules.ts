@@ -1311,7 +1311,7 @@ export function lastMonthMark(l: ResortLive | null): LastMonthMark {
   return l && l.guestsLastMonth >= 0 ? "partial" : "none";
 }
 
-// "roomLifts" / "lifts" (contract 63, 1.1 L3): the texts are drawn; L2 appends SKI_DAY_LIMIT.Lifts and returns them from the two mappings below.
+// "roomLifts" / "lifts" (contract 63, 1.1 L2 + L3): SKI_DAY_LIMIT.Lifts (4, C# SkiDayLimit.Lifts) = the lifts' seats a day bind.
 export type SkiDayLine = "unknown" | "off" | "signOff" | "noRun" | "noLodge" | "night" | "roomRuns" | "roomLodges" | "roomParking" | "roomLifts" | "room" | "full";
 
 /** The Guests view's one ski-day state line. Room splits by the limit that binds.
@@ -1327,7 +1327,7 @@ export function skiDayLine(l: ResortLive | null): SkiDayLine {
     case SKI_DAY_STATE.Full: return "full";
     case SKI_DAY_STATE.Room:
       return l.skiDaysLimit === SKI_DAY_LIMIT.Runs ? "roomRuns" : l.skiDaysLimit === SKI_DAY_LIMIT.Lodges ? "roomLodges"
-        : l.skiDaysLimit === SKI_DAY_LIMIT.Parking ? "roomParking" : "room";
+        : l.skiDaysLimit === SKI_DAY_LIMIT.Parking ? "roomParking" : l.skiDaysLimit === SKI_DAY_LIMIT.Lifts ? "roomLifts" : "room";
     default: return "unknown";
   }
 }
@@ -1343,7 +1343,7 @@ export function skiDayTip(l: ResortLive | null): SkiDayTip {
     case SKI_DAY_STATE.NoLodge: return "noLodge";
     case SKI_DAY_STATE.Room: case SKI_DAY_STATE.Full:
       return l.skiDaysLimit === SKI_DAY_LIMIT.Runs ? "runs" : l.skiDaysLimit === SKI_DAY_LIMIT.Lodges ? "lodges"
-        : l.skiDaysLimit === SKI_DAY_LIMIT.Parking ? "parking" : null;
+        : l.skiDaysLimit === SKI_DAY_LIMIT.Parking ? "parking" : l.skiDaysLimit === SKI_DAY_LIMIT.Lifts ? "lifts" : null;
     default: return null;
   }
 }

@@ -353,13 +353,14 @@
     outcome: 0, charge: [180000, 120000, 410000, 640000, 0], monthly: [1800, 1200, 4200, 6100, 0], near: true, geometry: true, reachM: 800, affordMask: 31 };
   const snowCardHidden = { shown: false, report: Object.assign({}, snowReport, { known: false }) };
   // contract 63 (1.1 L3): the custody riders of Ash Flat's lifts. C# lists names only for the open lift (the mock's ridersOpen sets it).
-  // Meadow Quad: 300 in line at 2,400/h = 450 s, longer than its 420 s ride (the Long flag, the widest wait row).
+  // Meadow Quad: 300 in line at 2,400/h = 450 s, longer than its 420 s ride (the Long flag, the widest wait row); its base loads 2 lifts (LQ6).
+  // Lift 2: Close lift on, 6 skiers still riding to the top (Closing, the caution word).
   const cn = (name) => ({ __Type: "names.CustomName", name });
   const liftRiders = { ready: true, sign: SIGN, open: NULL, more: 334,
     lifts: [
-      { entity: E(301), chair: 38, line: 300, held: 3, waitS: 450, wait: 3, closed: false },
-      { entity: E(302), chair: 0, line: 0, held: 0, waitS: 0, wait: 0, closed: true },
-      { entity: E(303), chair: 0, line: 0, held: 0, waitS: 0, wait: 0, closed: false },
+      { entity: E(301), chair: 38, line: 300, held: 3, way: 164, waitS: 450, wait: 3, closed: false, service: 0, shared: 2 },
+      { entity: E(302), chair: 6, line: 0, held: 0, way: 0, waitS: 0, wait: 0, closed: true, service: 1, shared: 1 },
+      { entity: E(303), chair: 0, line: 0, held: 0, way: 0, waitS: 0, wait: 0, closed: false, service: 0, shared: 1 },
     ],
     riders: [
       { entity: E(901), name: cn("Maximiliana Oberhollenzer-Featherstonehaugh"), state: 1 },

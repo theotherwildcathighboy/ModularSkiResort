@@ -1,9 +1,11 @@
 /*
  * src/hub/LiftRiders.tsx - contract 63 (1.1 L3): the riders of the Lifts view. Real citizens ride our lifts in custody (C# SkiRiderSystem).
  * LiftRiderRows: the picked lift's rows in the view's context area (one context area, nothing when idle: the Runs view's idiom).
- *   - Close lift: a check box (an on / off feature is a ToggleAct). C# owns the value (LiftRiderCount.closed): a click sends !closed, and C#
- *     answers by pushing it. Drawn only for a complete lift with a base station (nothing to close otherwise).
- *   - Riding, In line, Wait: three data rows. The wait is C#'s (LiftRiderRules: line x 3600 / capacity, the ride time's clock); a wait
+ *   - Close lift: a check box (an on / off feature is a ToggleAct, DESIGN-SYSTEM.md). C# owns the value (LiftRiderCount.closed, the saved
+ *     SkiLiftService choice, L2): a click sends !closed, and C# answers by pushing it. Its right end says Closing (caution: skiers still
+ *     ride to the top) or Closed (LIFT_SERVICE), in a fixed-width cell. The tooltip adds the line's fate and, when 2 or more lifts load at
+ *     the base station (LQ6), that the choice closes all of them. Drawn only for a complete lift with a base station.
+ *   - Riding, In line, On the way, Wait: four data rows (L2 DayCounts: on the carriers, standing in line + held, walking or skiing down). The wait is C#'s (LiftRiderRules: line x 3600 / capacity, the ride time's clock); a wait
  *     longer than the ride carries the warning flag (LIFT_WAIT.Long: the lift limits the skiers it serves).
  *   - Up to RIDER_LIST_MAX rider names in fixed slots, then one "{N} more riders" slot. The slots keep their height when riders come and go,
  *     so the lift list below never moves. A name click selects that citizen (selectRider: the game's citizen panel opens). A world click
@@ -17,7 +19,7 @@ import { memo, useMemo } from "react";
 import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
 import { LocalizedEntityName, Unit } from "cs2/l10n";
-import { LIFT_STATE, LIFT_WAIT, RIDER_LIST_MAX, entityId, hubTriggers } from "../bindings";
+import { LIFT_SERVICE, LIFT_STATE, LIFT_WAIT, RIDER_LIST_MAX, entityId, hubTriggers } from "../bindings";
 import type { LiftRiderCount, LiftRidersState, LiftRow, RiderRow } from "../bindings";
 import { useT } from "../l10n";
 import type { Translate } from "../l10n";
@@ -52,6 +54,7 @@ const RiderSlot = memo(function RiderSlot({ rider, words, t }: { rider: RiderRow
 export function LiftRiderRows({ row, riders }: { row: LiftRow; riders: LiftRidersState }): JSX.Element | null {
   const t = useT();
   const words = useMemo(() => RIDER_STATE_TEXT.map((e) => t(e)), [t]);
+  const serviceWords = useMemo(() => [t(HUB_LOC.liftServiceClosing), t(HUB_LOC.liftServiceClosed)], [t]);
   const c = riderCountOf(riders, row);
   if (!c) return null;
   const complete = row.state === LIFT_STATE.Running || row.state === LIFT_STATE.Static;
@@ -59,14 +62,23 @@ export function LiftRiderRows({ row, riders }: { row: LiftRow; riders: LiftRider
   const more = entityId(riders.open) === entityId(row.entity) ? Math.max(0, riders.more | 0) : 0;
   const total = Math.max(0, c.chair | 0) + Math.max(0, c.line | 0);
   const long = c.wait === LIFT_WAIT.Long;
+  const closing = c.service === LIFT_SERVICE.Closing;
+  const serviceWord = closing ? serviceWords[0] : c.service === LIFT_SERVICE.Closed ? serviceWords[1] : "";
   const slots: Array<RiderRow | undefined> = [];
   for (let i = 0; i < RIDER_LIST_MAX; i++) slots.push(listed[i]);
   return (
     <>
       {complete && (
-        <div className={styles.quickRow}>
-          <ToggleAct label={t(HUB_LOC.liftClose)} tip={t(HUB_LOC.liftCloseTip)} on={!!c.closed}
-            onSelect={() => hubTriggers.setLiftClosed(row.entity, !c.closed)} />
+        <div className={cx(styles.quickRow, styles.liftCloseRow)}>
+          <ToggleAct label={t(HUB_LOC.liftClose)} on={!!c.closed} onSelect={() => hubTriggers.setLiftClosed(row.entity, !c.closed)}
+            tip={<TipLines lines={[
+              t(HUB_LOC.liftCloseTip),
+              t(HUB_LOC.liftCloseTipLine),
+              c.shared >= 2 && <LocText key="shared" entry={HUB_FMT.liftCloseTipShared} args={{ N: numArg(c.shared, Unit.Integer) }} />,
+            ]} />} />
+          <StableWidth samples={serviceWords} align="end" className={cx(styles.liftWord, closing ? styles.liftWordWarn : styles.liftWordDim)}>
+            {serviceWord}
+          </StableWidth>
         </div>
       )}
       <InfoLine label={t(HUB_LOC.liftRidersRiding)} value={<Num value={c.chair} unit={Unit.Integer} />} tip={t(HUB_LOC.liftRidersRidingTip)} />
@@ -78,6 +90,7 @@ export function LiftRiderRows({ row, riders }: { row: LiftRow; riders: LiftRider
           c.held > 0 && <LocText key="held" entry={HUB_FMT.liftRidersHeldTip} args={{ N: numArg(c.held, Unit.Integer) }} />,
         ]} />}
       />
+      <InfoLine label={t(HUB_LOC.liftRidersWay)} value={<Num value={c.way} unit={Unit.Integer} />} tip={t(HUB_LOC.liftRidersWayTip)} />
       <InfoLine
         label={t(HUB_LOC.liftWait)}
         value={c.waitS > 0 ? <LocText entry={HUB_FMT.liftRideMin} args={{ MIN: numArg(c.waitS / 60, Unit.FloatSingleFraction) }} /> : "–"}

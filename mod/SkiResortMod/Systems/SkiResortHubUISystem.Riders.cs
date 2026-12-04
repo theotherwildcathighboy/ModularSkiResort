@@ -1,15 +1,17 @@
 // SkiResortHubUISystem, the lift riders (contract 63, 1.1 L3, docs/research/1.1/PLAN-1.1.md "L3 Lift UI"). Real citizens ride our lifts in
 // custody (SkiRiderSystem, L1). The Lifts view shows, for the picked lift: Close lift (a check box), the riders on its chairs and in its
-// line, the wait for the last skier in line, and up to LiftRiderRules.ListMax rider names. A name click selects that citizen (vanilla
-// SetSelection: the game's own citizen panel opens). The view's "Follow a skier" button selects a random rider of the shown area and starts
-// the vanilla follow camera (SelectedInfoUISystem.Focus, the panel's own follow button: ActionsSection.cs:312-314, 1.7.0f1). A world click on
+// line, the skiers on the way, the wait for the last skier in line, and up to LiftRiderRules.ListMax rider names. A name click selects that
+// citizen (vanilla SetSelection: the game's own citizen panel opens). The block's "Follow a skier" button selects a random rider of that lift
+// and starts the vanilla follow camera (SelectedInfoUISystem.Focus, the panel's own follow button: ActionsSection.cs:312-314, 1.7.0f1). A world click on
 // a rider is not offered: keeping 500 riders in the moving search tree costs 1.4 ms per tick (SPIKE-RESULTS Problem 4).
-// Binding `liftRiders` (bindings.ts LiftRidersState): ready, sign, lifts [{entity, chair, line, held, waitS, wait, closed}] for the shown
-// area's lifts with a base station, open, riders [{entity, name, state}] of the open lift, more. Panel binding, no Demand (it reads the
+// Binding `liftRiders` (bindings.ts LiftRidersState): ready, sign, lifts [{entity, chair, line, held, way, waitS, wait, closed, service,
+// shared}] for the shown area's lifts with a base station (one entry per base station), open, riders [{entity, name, state}] of the open lift, more. Panel binding, no Demand (it reads the
 // stats rows the Lifts view's lifts$ already demands). Snapshot every LiftRiderRules.RefreshFrames frames while observed, and at once after
-// a trigger or an area switch; pushed only when the snapshot changed.
+// a trigger, an area switch or a Close lift / Open lift applied (SkiRiderSystem.ServiceRevision); pushed only when the snapshot changed.
 // Triggers: ridersOpen (lift: Null = none), selectRider (creature), followSkier (lift), setLiftClosed (lift, closed).
-// Reads SkiRiderSystem's public API only (L1-REPORT.md section 2): RidersOf, RequestClose. Main thread, UIUpdate.
+// Reads SkiRiderSystem's public API only (L1-REPORT.md section 2, L2-REPORT.md section 2): DayCounts, RidersOf(Holding), ServiceOf,
+// IsPlayerClosed, ServiceRevision, RequestClose / RequestOpen, and L3's HubRiders (SkiRiderSystem.Hub.cs: the visible riders to name).
+// Main thread, UIUpdate.
 // Engine notes: EngineNotes/SkiResortHubUISystem.md
 
 using System;
@@ -26,10 +28,11 @@ namespace SkiResortMod.Systems
         private struct RiderCount
         {
             public Entity Base;
-            public int Chair, Line, Held;
+            public int Chair, Line, Held, Way, Shared;
             public float WaitS;
             public LiftWaitGrade Grade;
             public bool Closed;
+            public LiftServiceState Service;
         }
 
         private struct RiderRowData
@@ -43,32 +46,28 @@ namespace SkiResortMod.Systems
         private bool m_RidersWasActive, m_RidersDirty, m_RidersReady;
         private int m_RidersFrame;
         private Entity m_RidersOpen, m_RidersSign;
-        private int m_RidersMore;
+        private int m_RidersMore, m_RidersServiceRev;
         private readonly List<RiderCount> m_RiderCounts = new List<RiderCount>(8);
         private readonly List<RiderRowData> m_RiderRows = new List<RiderRowData>(LiftRiderRules.ListMax);
         private readonly List<int> m_RidersSig = new List<int>(64), m_RidersSigNow = new List<int>(64);
-        private readonly List<Entity> m_RiderScratch = new List<Entity>(64);
+        private readonly List<Entity> m_RiderChair = new List<Entity>(64), m_RiderHeld = new List<Entity>(16), m_RiderLine = new List<Entity>(64);
         private readonly List<RiderRowData> m_RiderAll = new List<RiderRowData>(64);
         private readonly Random m_FollowRandom = new Random();
 
-        // ---- The Close lift seam. L2 owns the rule (boarding stops, the chairs run empty, then hold) and the saved choice
-        // (SkiLiftService bit 0 on the base station, SaveLayouts row 16); L3 owns the check box. Until L2 merges, the hub keeps the
-        // player's choice for this load and queues each close into L1's SkiRiderSystem.RequestClose. At the L2 merge, IsLiftCloseRequested
-        // reads SkiLiftService and SetLiftCloseRequested writes it (and keeps the RequestClose call). Nothing else here changes.
-        private readonly HashSet<Entity> m_CloseAsked = new HashSet<Entity>();
-
-        private bool IsLiftCloseRequested(Entity baseStation) => m_CloseAsked.Contains(baseStation);
-
+        // ---- Close lift (L2 owns the rule and the saved choice: SkiLiftService bit 0 on the base station, SaveLayouts row 16; L3 owns the
+        // check box). SkiRiderSystem queues the request and applies it at its next update; the box reads the saved choice back
+        // (IsPlayerClosed), and the Closing / Closed word reads ServiceOf. One base station may load two lifts (LQ6): the flag is the
+        // station's, so it closes both (the tooltip says so).
         private string SetLiftCloseRequested(Entity baseStation, bool closed)
         {
+            SkiRiderSystem riders = RiderSystem;
+            if (riders == null)
+                return "refused (no custody core)";
             if (closed)
-            {
-                m_CloseAsked.Add(baseStation);
-                RiderSystem?.RequestClose(baseStation);
-                return RiderSystem != null ? "close queued" : "close noted (no custody core)";
-            }
-            m_CloseAsked.Remove(baseStation);
-            return "open noted (L2 consumes it)";
+                riders.RequestClose(baseStation);
+            else
+                riders.RequestOpen(baseStation);
+            return closed ? "close queued" : "open queued";
         }
 
         private SkiRiderSystem RiderSystem => m_RiderSystem ?? (m_RiderSystem = World.GetExistingSystemManaged<SkiRiderSystem>());
@@ -85,7 +84,7 @@ namespace SkiResortMod.Systems
         private void OnSetLiftClosed(Entity lift, bool closed) =>
             Trigger("setLiftClosed", new Request { Kind = RequestKind.SetLiftClosed, Entity = lift, Bool = closed });
 
-        /// <summary>A load: no open list, no remembered choice (L2's saved flag replaces the memory), a fresh push.</summary>
+        /// <summary>A load: no open list, a fresh push (the Close lift choice is the saved SkiLiftService, read every snapshot).</summary>
         private void ResetRiders()
         {
             m_RidersOpen = m_RidersSign = Entity.Null;
@@ -95,7 +94,7 @@ namespace SkiResortMod.Systems
             m_RiderCounts.Clear();
             m_RiderRows.Clear();
             m_RidersMore = 0;
-            m_CloseAsked.Clear();
+            m_RidersServiceRev = 0;
         }
 
         private void ApplyRiders(Request r)
@@ -161,7 +160,8 @@ namespace SkiResortMod.Systems
             Mod.Log.Info($"Hub [riders] selected rider {Ent(body)}{SourceSuffix(source)}");
         }
 
-        /// <summary>"Follow a skier" of the picked lift: a random rider of that lift (on a chair when any, else in line), selected and
+        /// <summary>"Follow a skier" of the picked lift: a random visible rider of that lift (on a chair when any, else held or standing in
+        /// line; never one on the way, which is hidden), selected and
         /// followed by the vanilla orbit camera (SelectedInfoUISystem.Focus = the info panel's own follow button). The camera composes a seated
         /// rider from its carrier x Relative (SelectedInfoUISystem.GetRelativePosition, 1.7.0f1:735-759), so it tracks the rider on the moving
         /// chair. Any camera move by the player ends the follow (OrbitCameraController.EventCameraMove), as for every vanilla follow.
@@ -183,9 +183,7 @@ namespace SkiResortMod.Systems
             }
             var chair = new List<Entity>(32);
             var line = new List<Entity>(32);
-            riders.RidersOf(lift, CustodyState.Chair, chair);
-            riders.RidersOf(lift, CustodyState.Line, line);
-            riders.RidersOf(lift, CustodyState.Holding, line);
+            riders.HubRiders(lift, chair, line, line);
             Drop(chair);
             Drop(line);
             int k = LiftRiderRules.PickIndex(chair.Count, line.Count, m_FollowRandom.Next(), out bool fromChairs);
@@ -223,6 +221,12 @@ namespace SkiResortMod.Systems
             m_RidersWasActive = true;
             if (m_SelectedResort != m_RidersSign)
                 m_RidersDirty = true;
+            SkiRiderSystem rs = RiderSystem;
+            if (rs != null && rs.ServiceRevision != m_RidersServiceRev)
+            {
+                m_RidersServiceRev = rs.ServiceRevision;   // a Close lift / Open lift was applied: the box and the word follow at once
+                m_RidersDirty = true;
+            }
             if (!first && !m_RidersDirty && ++m_RidersFrame < LiftRiderRules.RefreshFrames)
                 return;
             m_RidersFrame = 0;
@@ -245,8 +249,8 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        /// <summary>Counts per lift of the shown area, and the open lift's first ListMax riders. RidersOf walks the rider table once per
-        /// call: 3 calls per lift of one area every RefreshFrames frames.</summary>
+        /// <summary>Counts per base station of the shown area, and the open lift's first ListMax riders. DayCounts and RidersOf walk the
+        /// rider table once per call: 2 walks per lift of one area every RefreshFrames frames, plus one HubRiders walk for the open lift.</summary>
         private void SnapshotRiders()
         {
             m_RiderCounts.Clear();
@@ -268,16 +272,21 @@ namespace SkiResortMod.Systems
             for (int i = 0; i < n; i++)
             {
                 LiftStats l = m_Stats.GetLift(i);
-                if (!l.HasBase || l.Sign != m_RidersSign)
+                if (!l.HasBase || l.Sign != m_RidersSign || HasCount(l.Entity))
                     continue;
+                // DayCounts: standing in line, on the carriers, on the way (hidden). Held riders board first, so they count in the line.
+                riders.DayCounts(l.Entity, out int standing, out int carriers, out int way);
                 var c = new RiderCount
                 {
                     Base = l.Entity,
-                    Chair = riders.RidersOf(l.Entity, CustodyState.Chair),
+                    Chair = carriers,
                     Held = riders.RidersOf(l.Entity, CustodyState.Holding),
-                    Closed = IsLiftCloseRequested(l.Entity),
+                    Way = way,
+                    Shared = LiftsAtBase(l.Entity),
+                    Closed = riders.IsPlayerClosed(l.Entity),
+                    Service = riders.ServiceOf(l.Entity),
                 };
-                c.Line = riders.RidersOf(l.Entity, CustodyState.Line) + c.Held;
+                c.Line = standing + c.Held;
                 c.WaitS = LiftRiderRules.WaitSeconds(c.Line, l.CapacityPerHour);
                 c.Grade = LiftRiderRules.Grade(c.Line, l.CapacityPerHour, l.RideTimeS);
                 m_RiderCounts.Add(c);
@@ -287,16 +296,23 @@ namespace SkiResortMod.Systems
                 m_RidersSigNow.Add(c.Held);
                 m_RidersSigNow.Add((int)c.Grade);
                 m_RidersSigNow.Add(c.WaitS < 0f ? -1 : (int)Math.Round(c.WaitS / 6f));   // a tenth of a minute moves the shown number
+                m_RidersSigNow.Add(c.Way);
+                m_RidersSigNow.Add(c.Shared);
                 m_RidersSigNow.Add(c.Closed ? 1 : 0);
+                m_RidersSigNow.Add((int)c.Service);
                 if (l.Entity == m_RidersOpen)
                     openSeen = true;
             }
             if (!openSeen)
                 return;
             m_RiderAll.Clear();
-            CollectRiders(riders, CustodyState.Chair);
-            CollectRiders(riders, CustodyState.Holding);
-            CollectRiders(riders, CustodyState.Line);
+            m_RiderChair.Clear();
+            m_RiderHeld.Clear();
+            m_RiderLine.Clear();
+            riders.HubRiders(m_RidersOpen, m_RiderChair, m_RiderHeld, m_RiderLine);
+            CollectRiders(m_RiderChair, CustodyState.Chair);
+            CollectRiders(m_RiderHeld, CustodyState.Holding);
+            CollectRiders(m_RiderLine, CustodyState.Line);
             m_RiderAll.Sort((a, b) =>
             {
                 int ra = LiftRiderRules.ListRank(a.State), rb = LiftRiderRules.ListRank(b.State);
@@ -312,11 +328,31 @@ namespace SkiResortMod.Systems
             m_RidersSigNow.Add(m_RidersMore);
         }
 
-        private void CollectRiders(SkiRiderSystem riders, CustodyState state)
+        /// <summary>The snapshot already counts this base station (two lifts loading at one station share one count, LQ6).</summary>
+        private bool HasCount(Entity baseStation)
         {
-            m_RiderScratch.Clear();
-            riders.RidersOf(m_RidersOpen, state, m_RiderScratch);
-            foreach (Entity body in m_RiderScratch)
+            foreach (RiderCount c in m_RiderCounts)
+                if (c.Base == baseStation)
+                    return true;
+            return false;
+        }
+
+        /// <summary>Lift rows that load at this base station (2 when two lines start at one station: Close lift closes both).</summary>
+        private int LiftsAtBase(Entity baseStation)
+        {
+            int k = 0, n = m_Stats.LiftCount;
+            for (int i = 0; i < n; i++)
+            {
+                LiftStats l = m_Stats.GetLift(i);
+                if (l.HasBase && l.Entity == baseStation)
+                    k++;
+            }
+            return k;
+        }
+
+        private void CollectRiders(List<Entity> bodies, CustodyState state)
+        {
+            foreach (Entity body in bodies)
             {
                 if (!EntityManager.Exists(body) || EntityManager.HasComponent<Deleted>(body))
                     continue;
@@ -358,12 +394,18 @@ namespace SkiResortMod.Systems
                 writer.Write(c.Line);
                 writer.PropertyName("held");
                 writer.Write(c.Held);
+                writer.PropertyName("way");
+                writer.Write(c.Way);
                 writer.PropertyName("waitS");
                 writer.Write(Fin(c.WaitS));
                 writer.PropertyName("wait");
                 writer.Write((int)c.Grade);
                 writer.PropertyName("closed");
                 writer.Write(c.Closed);
+                writer.PropertyName("service");
+                writer.Write((int)c.Service);
+                writer.PropertyName("shared");
+                writer.Write(c.Shared);
                 writer.TypeEnd();
             }
             writer.ArrayEnd();

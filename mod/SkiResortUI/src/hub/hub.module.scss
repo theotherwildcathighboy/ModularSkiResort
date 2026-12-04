@@ -4431,3 +4431,11 @@
   box-shadow: 0rem 6rem 18rem var(--hubShadow);
   pointer-events: auto;
 }
+
+// Contract 63 (1.1 L2 + L3): the Close lift row of the picked lift's block. The check box on the left, the Closing / Closed word (a
+// fixed-width .liftWord cell) at the right end, so the word never moves the box.
+.liftCloseRow {
+  justify-content: space-between;
+  flex-wrap: nowrap;
+  padding-right: 4rem;
+}

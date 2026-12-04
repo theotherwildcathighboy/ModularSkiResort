@@ -1153,10 +1153,16 @@ namespace SkiResortMod
                 // Contract 63 (1.1 L3): the picked lift's rider rows in the Lifts view (hubText.ts, LiftRiders.tsx).
                 { "SkiResort.Hub.LIFT_CLOSE", "Close lift" },
                 { "SkiResort.Hub.LIFT_CLOSE_TIP", "Boarding stops. The chairs run until the skiers on them reach the top, then they stop. The choice is saved with the city." },
+                { "SkiResort.Hub.LIFT_CLOSE_TIP[Line]", "The skiers in line go to another lift in reach, or leave." },
+                { "SkiResort.Hub.LIFT_CLOSE_TIP[Shared]", "{N} lifts load at this base station. The choice applies to all of them." },
+                { "SkiResort.Hub.LIFT_SERVICE[Closing]", "Closing" },
+                { "SkiResort.Hub.LIFT_SERVICE[Closed]", "Closed" },
                 { "SkiResort.Hub.LIFT_RIDERS[Riding]", "Riding" },
                 { "SkiResort.Hub.LIFT_RIDERS_TIP[Riding]", "Skiers on the chairs or cabins of this lift now. Each one is a citizen of the city." },
                 { "SkiResort.Hub.LIFT_RIDERS[Line]", "In line" },
                 { "SkiResort.Hub.LIFT_RIDERS_TIP[Line]", "Skiers who wait at the base station. Each chair or cabin that passes takes as many as it has seats." },
+                { "SkiResort.Hub.LIFT_RIDERS[Way]", "On the way" },
+                { "SkiResort.Hub.LIFT_RIDERS_TIP[Way]", "Skiers who walk to the line or ski down for their next ride. They are hidden until they reach the line." },
                 { "SkiResort.Hub.LIFT_RIDERS_TIP[Held]", "{N} of them lost their chair when a lift section was rebuilt or removed. They board first and leave after 1 hour without a chair." },
                 { "SkiResort.Hub.LIFT_RIDERS_NONE", "No riders now" },
                 { "SkiResort.Hub.LIFT_RIDERS_MORE", "{N} more riders" },
@@ -1992,7 +1998,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.SKI_DAYS_TIP[Parking]", "Car guests need free parking within 600 m of a road lodge. Other guests still come. To raise it, add parking near a road lodge." },
                 // Contract 63 (1.1 L3 text; L2 appends SkiDayLimit.Lifts and maps it): the lift term of the skier room.
                 { "SkiResort.Hub.SKI_DAYS[RoomLifts]", "Lifts limit it to {N}" },
-                { "SkiResort.Hub.SKI_DAYS_TIP[Lifts]", "To raise the skier room, build another lift or a lift type with more seats per hour." },
+                { "SkiResort.Hub.SKI_DAYS_TIP[Lifts]", "To raise the skier room, build another lift or a lift type with more seats per hour. Powder adds no seats." },
 
                 // --- Lift tooltips --------------------------------------------------------------------------
                 // Read by SkiLiftTooltipSystem through LocalizedString.Id(key), built once. These are not SkiResort.Hub.* keys, so the UI

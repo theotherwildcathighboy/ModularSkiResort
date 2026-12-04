@@ -26,6 +26,7 @@
  * in its own Tip (one focusable child per Tooltip FocusBoundary, TreeControls.tsx).
  * Engine notes: EngineNotes/QuickRunsControls.tsx.md
  */
+import type { ReactNode } from "react";
 import { useValue } from "cs2/api";
 import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
@@ -132,7 +133,7 @@ export function Act({ label, tip, on, disabled, onSelect, next }: {
 /* An on / off feature: a check box and its label, the plan rows' idiom (DECISIONS 668: a state is never coded by color alone). The button
    has its own Tip, like Act. */
 export function ToggleAct({ label, tip, on, disabled, onSelect }: {
-  label: string; tip?: string; on: boolean; disabled?: boolean; onSelect: () => void;
+  label: string; tip?: ReactNode; on: boolean; disabled?: boolean; onSelect: () => void;
 }): JSX.Element {
   return (
     <Tip tip={tip}>

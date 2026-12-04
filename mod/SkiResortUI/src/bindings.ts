@@ -162,6 +162,10 @@ export const SKI_DAY_LIMIT = { None: 0, Runs: 1, Lodges: 2, Parking: 3, Lifts: 4
  *  time. Long = longer than the ride: the lift limits the skiers it serves. */
 export const LIFT_WAIT = { None: 0, Short: 1, Medium: 2, Long: 3, Unknown: 4 } as const;
 
+/** Contract 63: LiftRiderCount.service. C# SkiLiftDayRules LiftServiceState (L2): Closing = Close lift on and skiers still on the chairs
+ *  (they ride to the top), Closed = Close lift on and the chairs empty. */
+export const LIFT_SERVICE = { Open: 0, Closing: 1, Closed: 2 } as const;
+
 /** Contract 63: RiderRow.state. C# SkiCustodyRules CustodyState. Holding = the rider's chair was removed: it waits at the station and
  *  boards first. SkiCarrier and DeckSeat are later rounds (S1a, S4). */
 export const RIDER_STATE = { Line: 0, Chair: 1, Holding: 2, SkiCarrier: 3, DeckSeat: 4 } as const;
@@ -1157,16 +1161,22 @@ export interface LiftRiderCount {
   entity: Entity;
   /** Riders on its chairs or cabins. */
   chair: number;
-  /** Riders in its line, `held` included. */
+  /** Riders standing in its line, `held` included (skiers on the way are `way`). */
   line: number;
   /** Of `line`: riders whose chair was removed. They board first and leave after 1 game hour without a chair. */
   held: number;
+  /** Day skiers on the way to this lift: walking to its line or skiing down for the next ride (hidden in the world). */
+  way: number;
   /** Seconds at 1x until the last skier in line boards (line x 3600 / capacity, the ride time's clock). 0 no line, -1 unknown. */
   waitS: number;
   /** LIFT_WAIT. */
   wait: number;
-  /** The player's Close lift choice. */
+  /** The player's Close lift choice (saved: SkiLiftService on the base station). */
   closed: boolean;
+  /** LIFT_SERVICE. */
+  service: number;
+  /** Lift rows that load at this base station (2: one Close lift choice closes both). */
+  shared: number;
 }
 
 /** Contract 63: one rider of the open lift. */

@@ -182,8 +182,11 @@ shape LiftRiderCount.closed : boolean
 shape LiftRiderCount.entity : Entity
 shape LiftRiderCount.held : number
 shape LiftRiderCount.line : number
+shape LiftRiderCount.service : number
+shape LiftRiderCount.shared : number
 shape LiftRiderCount.wait : number
 shape LiftRiderCount.waitS : number
+shape LiftRiderCount.way : number
 shape LiftRidersState.lifts : LiftRiderCount[]
 shape LiftRidersState.more : number
 shape LiftRidersState.open : Entity
