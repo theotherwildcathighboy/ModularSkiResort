@@ -361,6 +361,8 @@ namespace TrailSpikes
             public double BottomY, TopY, MeanW;
             public List<Spine> Spines;
             public AshRow Ash;
+            public string Class;      // the S1 class (corwen: corridor or network)
+            public Kind[] Kinds;      // null: both kinds (snowmaking and groomed)
         }
 
         private sealed class AshRow
@@ -436,7 +438,7 @@ namespace TrailSpikes
             return new S0Run
             {
                 Id = s.Id, Set = set, Ring = s.Ring, Height = s.Height, BottomY = s.BottomY, TopY = s.TopY, MeanW = row.MeanW,
-                Spines = row.Fit.Stored,
+                Spines = row.Fit.Stored, Class = row.Class,
             };
         }
 
@@ -481,12 +483,24 @@ namespace TrailSpikes
                 if (r != null) runs.Add(r);
             }
 
+            // Corwen 1.0.5: the bound pistes on their real outlines, with the features they paid for. Natural runs have no target, bill or
+            // guns (both models read the same vanilla snow); cat tracks run on SkiTrackPack in 1.0.x, not on the grid: both are left out.
+            var corwenMeta = Corpus.SavedMeta(Path.Combine(root, "tests", "TrailSpikes", "data", "corwen-1.0.5.tsv"), "corwen-1.0.5");
+            foreach (RunShape s in Corpus.Realized(Path.Combine(root, "tests", "TrailSpikes", "data", "corwen-1.0.5.rings"), "corwen").Where(x => x.Kind == "Groomed"))
+            {
+                S0Run r = FromShape(s, "corwen");
+                if (r == null) { Console.WriteLine($"S0: {s.Id} is not a trail, skipped"); continue; }
+                corwenMeta.TryGetValue(s.Id, out Corpus.SavedRun m);
+                r.Kinds = m != null && (m.Flags & 8) != 0 ? new[] { GunKind } : new[] { GroomedKind };
+                runs.Add(r);
+            }
+
             // per set: the height reference, so every set spans the same band above the climate's base height
             var yRef = runs.GroupBy(r => r.Set).ToDictionary(g => g.Key, g => g.Min(r => r.BottomY));
             var results = new List<Result>();
             var sw = System.Diagnostics.Stopwatch.StartNew();
             foreach (S0Run r in runs)
-                foreach (Kind kind in new[] { GunKind, GroomedKind })
+                foreach (Kind kind in r.Kinds ?? new[] { GunKind, GroomedKind })
                 {
                     Model g0 = GridOf(r.Ring, r.Height, kind.TargetM, r.BottomY, r.TopY);
                     Model l0 = SpineOf(r.Spines, r.Height, kind.TargetM);
@@ -596,6 +610,40 @@ namespace TrailSpikes
                         $"{sel.Count(x => x.Grid.OpenH - x.Grid.OpenNaturalOnlyH > 0)} / {sel.Count(x => x.Line.OpenH > 0)} |");
                 }
             md.AppendLine();
+
+            // E. Corwen 1.0.5 on the real outlines
+            var cw = results.Where(x => x.Run.Set == "corwen").ToList();
+            if (cw.Count > 0)
+            {
+                md.AppendLine("**E. Corwen 1.0.5** (the bound pistes on their real outlines, each with the features it paid for; heights from the outline " +
+                    "nodes, the lowest bottom " + BaseOffsetM.ToString("F0", CultureInfo.InvariantCulture) + " m above the climate base like every set). " +
+                    "Worse = the 1-D run opens fewer hours (over 5 % and 5 h), or bills more than 15 % more per open hour.");
+                md.AppendLine();
+                md.AppendLine("| run | mean w | class | kind | climate | grid texels full / fringe / dropped | open h g / 1 | natural-only h (g) | bill ha h g / 1 | bill money g / 1 | made m3 g / 1 | worse |");
+                md.AppendLine("|---|---|---|---|---|---|---|---|---|---|---|---|");
+                foreach (Result x in cw)
+                {
+                    Kind k = x.Kind == GunKind.Name ? GunKind : GroomedKind;
+                    var worse = new List<string>();
+                    if (x.Grid.OpenH - x.Line.OpenH > Math.Max(5.0, 0.05 * x.Grid.OpenH)) worse.Add("fewer open h");
+                    double gph = x.Grid.OpenH > 0 ? x.Grid.BillHaH / x.Grid.OpenH : double.NaN, lph = x.Line.OpenH > 0 ? x.Line.BillHaH / x.Line.OpenH : double.NaN;
+                    if (!double.IsNaN(gph) && !double.IsNaN(lph) && lph > 1.15 * gph) worse.Add("bill / open h +" + ((lph / gph - 1) * 100).ToString("F0", CultureInfo.InvariantCulture) + " %");
+                    md.AppendLine($"| {x.Run.Id.Replace("corwen-1.0.5#", "")} | {x.Run.MeanW:F0} | {x.Run.Class} | {x.Kind} | {x.Climate.Replace("Climate", "")} | {x.Grid.Full} / {x.Grid.Fringe} / {x.Grid.Dropped} | " +
+                        $"{x.Grid.OpenH:F0} / {x.Line.OpenH:F0} | {x.Grid.OpenNaturalOnlyH:F0} | {x.Grid.BillHaH:F1} / {x.Line.BillHaH:F1} | " +
+                        $"{x.Grid.BillHaH * k.BillPerHaMonth / 24.0:F0} / {x.Line.BillHaH * k.BillPerHaMonth / 24.0:F0} | {x.Grid.MadeM3:F0} / {x.Line.MadeM3:F0} | {(worse.Count == 0 ? "no" : string.Join(", ", worse))} |");
+                }
+                md.AppendLine();
+                md.AppendLine("| climate | open run-hours g / 1 | bill money g / 1 (per year) | made m3 g / 1 |");
+                md.AppendLine("|---|---|---|---|");
+                foreach (string c in climates)
+                {
+                    var s = cw.Where(x => x.Climate == c).ToList();
+                    double gm = s.Sum(x => x.Grid.BillHaH * (x.Kind == GunKind.Name ? GunKind : GroomedKind).BillPerHaMonth / 24.0);
+                    double lm = s.Sum(x => x.Line.BillHaH * (x.Kind == GunKind.Name ? GunKind : GroomedKind).BillPerHaMonth / 24.0);
+                    md.AppendLine($"| {c.Replace("Climate", "")} | {s.Sum(x => x.Grid.OpenH):F0} / {s.Sum(x => x.Line.OpenH):F0} | {gm:F0} / {lm:F0} | {s.Sum(x => x.Grid.MadeM3):F0} / {s.Sum(x => x.Line.MadeM3):F0} |");
+                }
+                md.AppendLine();
+            }
             return 0;
         }
 

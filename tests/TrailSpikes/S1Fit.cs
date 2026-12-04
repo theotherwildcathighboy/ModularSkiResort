@@ -41,7 +41,8 @@ namespace TrailSpikes
         {
             if (double.IsNaN(areaErr))
                 return false;
-            return aspect >= MinAspect && Math.Abs(areaErr) <= areaTol && xor <= xorTol && haus <= Math.Max(hausAbs, hausPerW * meanW);
+            // PLAN-1.1 rev 6: the route aspect is only a pre-check, never the filter (blobs at 2.8 fail on area, a 160 x 240 m rectangle at 2.51 passes)
+            return Math.Abs(areaErr) <= areaTol && xor <= xorTol && haus <= Math.Max(hausAbs, hausPerW * meanW);
         }
 
         public static FitRow Measure(RunShape s, TrailFitOptions o)
@@ -125,6 +126,63 @@ namespace TrailSpikes
             return (long)Math.Round((b + p * ha) / 10.0) * 10;
         }
 
+        /// <summary>The one-time fee of a run that paid these steps (SkiRunFees.FeeOfSteps, SkiRunBindingRules.cs:95-127): a cat track pays the
+        /// cat-track fee; a piste the natural fee plus each paid step (groomed 4, snowmaking 8, lights 16 in SkiRunBinding.m_Flags).</summary>
+        public static long FeeOfSteps(string kind, int flags, double areaM2)
+        {
+            double ha = Math.Min(Math.Max(areaM2, 0.0) / 10000.0, 2000.0);
+            int b, p;
+            if (kind == "CatTrack")
+            {
+                b = 2000; p = 1000;
+            }
+            else
+            {
+                b = 500 + ((flags & 4) != 0 ? 1500 : 0) + ((flags & 8) != 0 ? 2000 : 0) + ((flags & 16) != 0 ? 2000 : 0);
+                p = 250 + ((flags & 4) != 0 ? 750 : 0) + ((flags & 8) != 0 ? 3000 : 0) + ((flags & 16) != 0 ? 3000 : 0);
+            }
+            return (long)(Math.Floor((b + p * ha) / 10.0 + 0.5) * 10);
+        }
+
+        public static string Steps(string kind, int flags) => kind == "CatTrack" ? "track" :
+            string.Join("+", new[] { (flags & 4) != 0 ? "groomed" : null, (flags & 8) != 0 ? "snow" : null, (flags & 16) != 0 ? "lights" : null }.Where(x => x != null).DefaultIfEmpty("natural"));
+
+        /// <summary>The Corwen 1.0.5 runs one by one: class, fit error, real paid amount vs the trail's value, and what would get worse.</summary>
+        private static void CorwenSection(string root, List<FitRow> rows, StringBuilder md)
+        {
+            var sel = rows.Where(r => r.Shape.Source == "corwen").ToList();
+            if (sel.Count == 0)
+                return;
+            var meta = Corpus.SavedMeta(Path.Combine(root, "tests", "TrailSpikes", "data", "corwen-1.0.5.tsv"), "corwen-1.0.5");
+            md.AppendLine("### Corwen 1.0.5 (the save's bound runs)");
+            md.AppendLine();
+            md.AppendLine("Fee now = the fee rule on the outline's plan area with the paid steps; trail value = the same on the regenerated area. " +
+                "Worse = the trail covers more than 5 % less than the 1.0.5 outline, the Hausdorff distance exceeds the rule, or the run does not stay a trail.");
+            md.AppendLine();
+            md.AppendLine("| run | kind (paid steps) | nodes | area m2 | mean w | aspect | spines | class | area err | XOR | Hausdorff m (limit) | 2hw area err / Haus | paid | fee now | trail value | trail - paid | worse than 1.0.5 |");
+            md.AppendLine("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|");
+            long sp = 0, sv = 0;
+            foreach (FitRow r in sel)
+            {
+                meta.TryGetValue(r.Shape.Id, out Corpus.SavedRun m);
+                int flags = m?.Flags ?? 0, paid = m?.Paid ?? 0;
+                double area = Geo.Area(r.Shape.Ring);
+                long now = FeeOfSteps(r.Shape.Kind, flags, area);
+                bool trail = r.Class == "corridor" || r.Class == "network";
+                long value = trail ? FeeOfSteps(r.Shape.Kind, flags, r.TrailAreaM2) : r.Class == "bowl" ? now : 0;
+                double lim = Math.Max(CorridorHausAbsM, CorridorHausPerWidth * r.MeanW);
+                var worse = new List<string>();
+                if (!trail) worse.Add(r.Class);
+                if (!double.IsNaN(r.AreaErr) && r.AreaErr < -0.05) worse.Add($"area {P(r.AreaErr)}");
+                if (!double.IsNaN(r.Haus) && r.Haus > lim) worse.Add("Hausdorff");
+                sp += paid; sv += value;
+                md.AppendLine($"| {r.Shape.Id.Replace("corwen-1.0.5#", "")} | {r.Shape.Kind} ({Steps(r.Shape.Kind, flags)}) | {r.Shape.Ring.Length} | {area:F0} | {r.MeanW:F0} | {r.Fit.Aspect:F2} | {r.Fit.Spines.Count} | {r.Class} | " +
+                    $"{P(r.AreaErr)} | {P(r.Xor)} | {F(r.Haus, 1)} ({lim:F0}) | {P(r.AreaErr2)} / {F(r.Haus2, 1)} | {paid:N0} | {now:N0} | {value:N0} | {value - paid:+#,0;-#,0;0} | {(worse.Count == 0 ? "no" : string.Join(", ", worse))} |");
+            }
+            md.AppendLine($"| **sum** | | | | | | | | | | | | **{sp:N0}** | | **{sv:N0}** | **{sv - sp:+#,0;-#,0;0}** | |");
+            md.AppendLine();
+        }
+
         // ------------------------------------------------------------------ the report
         public static int Run(string root, string outDir, StringBuilder md)
         {
@@ -132,6 +190,7 @@ namespace TrailSpikes
             var shapes = new List<RunShape>();
             shapes.AddRange(Corpus.Captures(Path.Combine(root, "tests", "SlopeBatch", "captures")));
             shapes.AddRange(Corpus.Realized(Path.Combine(root, "tests", "TrailSpikes", "data", "realized-ft5.rings")));
+            shapes.AddRange(Corpus.Realized(Path.Combine(root, "tests", "TrailSpikes", "data", "corwen-1.0.5.rings"), "corwen"));
             shapes.AddRange(Corpus.Synthetic());
             var rows = new List<FitRow>();
             var sw = System.Diagnostics.Stopwatch.StartNew();
@@ -154,7 +213,7 @@ namespace TrailSpikes
             md.AppendLine($"{rows.Count} polygons ({ms / Math.Max(1, rows.Count):F0} ms per run, both fits). Options: sample {o.SampleStepM} m, branches depth <= {o.MaxDepth}, " +
                 $"branch reach >= max({o.BranchMinReachM} m, {o.BranchReachPerWidth} x its width), width cap {o.WidthCapR} x inscribed radius per side, " +
                 $"storage tolerance {o.PosTolM} m / {o.WidthTolM} m width. Corridor = |area error| <= {CorridorAreaTol:P0}, XOR <= {CorridorXorTol:P0}, " +
-                $"Hausdorff <= max({CorridorHausAbsM} m, {CorridorHausPerWidth} x mean width), aspect >= {MinAspect}.");
+                $"Hausdorff <= max({CorridorHausAbsM} m, {CorridorHausPerWidth} x mean width); the route aspect (>= {MinAspect}) is not part of the rule (PLAN-1.1 rev 6).");
             md.AppendLine();
             md.AppendLine("| set | runs | corridor | network | bowl | lost | corridor + network within 10 % area | median abs area err | median XOR | median Hausdorff m | p90 Hausdorff m | pts / km | truth dev m |");
             md.AppendLine("|---|---|---|---|---|---|---|---|---|---|---|---|---|");
@@ -225,13 +284,13 @@ namespace TrailSpikes
             md.AppendLine();
 
             // refund table
-            md.AppendLine("Refund table (one-time fee by plan area, SkiRunFees; trail value = the same rule on the regenerated area; network = one trail fee on the union):");
+            md.AppendLine("Refund table (all but Corwen, whose real paid amounts are in its own section; one-time fee by plan area, SkiRunFees; trail value = the same rule on the regenerated area; network = one trail fee on the union):");
             md.AppendLine();
             md.AppendLine("| class | runs | paid (sum) | trail value (sum) | delta | mean delta / run | worst under-value | worst over-value | refund if converted runs are deleted (carry paid) |");
             md.AppendLine("|---|---|---|---|---|---|---|---|---|");
             foreach (string cls in new[] { "corridor", "network", "bowl", "lost" })
             {
-                var sel = rows.Where(r => r.Shape.Source != "synthetic" && r.Class == cls).ToList();
+                var sel = rows.Where(r => r.Shape.Source != "synthetic" && r.Shape.Source != "corwen" && r.Class == cls).ToList();
                 if (sel.Count == 0)
                 {
                     md.AppendLine($"| {cls} | 0 | - | - | - | - | - | - | - |");
@@ -249,6 +308,7 @@ namespace TrailSpikes
                     $"{(cls == "lost" ? paid.ToString("N0", Inv) + " at conversion" : paid.ToString("N0", Inv))} |");
             }
             md.AppendLine();
+            CorwenSection(root, rows, md);
             Console.WriteLine($"S1: {rows.Count} runs, target {corr}/{target.Count} = {Pct(corr, target.Count)} groomed as corridor or network");
             return 0;
         }
@@ -259,6 +319,7 @@ namespace TrailSpikes
             yield return ("realized: groomed", rows.Where(r => r.Shape.Source == "realized" && r.Shape.Kind == "Groomed").ToList());
             yield return ("realized: natural", rows.Where(r => r.Shape.Source == "realized" && r.Shape.Kind == "Natural").ToList());
             yield return ("realized: cat tracks", rows.Where(r => r.Shape.Source == "realized" && r.Shape.Kind == "CatTrack").ToList());
+            yield return ("Corwen 1.0.5 (player-built, all kinds)", rows.Where(r => r.Shape.Source == "corwen").ToList());
             yield return ("synthetic shapes", rows.Where(r => r.Shape.Source == "synthetic").ToList());
         }
 

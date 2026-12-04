@@ -78,7 +78,7 @@ namespace TrailSpikes
             return o;
         }
 
-        public static List<RunShape> Realized(string file)
+        public static List<RunShape> Realized(string file, string source = "realized")
         {
             var o = new List<RunShape>();
             if (!File.Exists(file))
@@ -110,9 +110,32 @@ namespace TrailSpikes
                 string kind = h[3] == "CatTrack" ? "CatTrack" : h[3];
                 o.Add(new RunShape
                 {
-                    Id = h[1] + "#" + h[2], Source = "realized", Kind = kind, Family = h[4] == "1" ? "graded" : "planner",
+                    Id = h[1] + "#" + h[2], Source = source, Kind = kind, Family = source == "realized" ? (h[4] == "1" ? "graded" : "planner") : (h[4] == "1" ? "graded" : "drawn"),
                     Ring = ring, RingY = ys, Truth = truth,
                 });
+            }
+            return o;
+        }
+
+        /// <summary>A run of a saved city: the binding next to its outline (fixture .tsv: id, prefab, nodes, nameIndex, paid, flags, trees).</summary>
+        internal sealed class SavedRun
+        {
+            public string Prefab;
+            public int Paid, Flags, Trees;
+        }
+
+        /// <summary>Keyed like the .rings ids ("<set>#<id>"); empty when the file is missing.</summary>
+        public static Dictionary<string, SavedRun> SavedMeta(string file, string set)
+        {
+            var o = new Dictionary<string, SavedRun>();
+            if (!File.Exists(file))
+                return o;
+            foreach (string line in File.ReadAllLines(file))
+            {
+                string[] f = line.Split('\t');
+                if (f.Length < 7 || f[0] == "id")
+                    continue;
+                o[set + "#" + f[0]] = new SavedRun { Prefab = f[1], Paid = int.Parse(f[4], Inv), Flags = int.Parse(f[5], Inv), Trees = int.Parse(f[6], Inv) };
             }
             return o;
         }
