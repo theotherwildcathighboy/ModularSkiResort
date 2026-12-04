@@ -54,6 +54,9 @@ def parse_args(argv=None):
         argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     ap = argparse.ArgumentParser(prog="ski_bus_decal.py")
     ap.add_argument("--out", required=True, help="DIR/SkiBusDecalA/ receives the asset folder")
+    ap.add_argument("--emblem", choices=("peaks", "mark"), default="peaks",
+                    help="T316: the art's mark. mark = the designer's mark (lexa_mark, logo variant 01 without text), the "
+                         "asset becomes SkiBusDecalB; peaks = the shipped two peaks (SkiBusDecalA)")
     return ap.parse_args(argv)
 
 
@@ -125,6 +128,9 @@ def check_mesh(ob, rect):
 def run(args):
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.object.delete(use_global=False)
+    global NAME
+    P.EMBLEM = getattr(args, "emblem", "peaks")            # T316: every run follows its own args
+    NAME = "SkiBusDecalB" if P.EMBLEM == "mark" else "SkiBusDecalA"
     asset_dir = os.path.join(os.path.abspath(args.out), NAME)
     os.makedirs(asset_dir, exist_ok=True)
     cov, layout = P.paint_strip(P.FACE)
