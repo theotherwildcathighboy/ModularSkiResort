@@ -1,0 +1,160 @@
+// Pure rules of the lift day (1.1 L2, docs/research/1.1/PLAN-1.1.md "L2 The lift day", L2-REPORT.md): a claimed skier who reaches its
+// lodge is taken into custody, walks hidden to a base station, waits in the lift line (head at the load point, the rest single file
+// through an enclosed terminal and into a serpentine corral on the snow), boards, rides, and at the top laps (hidden run down, back in
+// line) or leaves (hidden walk to the lodge, released there, the leisure visit ends). The player's Close lift and the day's closing run
+// the lift until it is empty. SkiRiderSystem.Day.cs applies these rules; tests/LiftBatch LiftDayTests (LD-1..LD-8) pins them.
+// Time: simulation frames. A carrier's speed in m/s is meters per 60 simulation frames (the chair mover's clock), so a walk or a run
+// down is distance / speed x 60 frames. A game hour is SkiCustodyRules.HoldWindowFrames (10,923) frames.
+// Pure file: System and Unity.Mathematics only (Burst-safe).
+
+using Unity.Mathematics;
+
+namespace SkiResortMod.Systems
+{
+    /// <summary>The lift's service as the hub shows it (L3 owns the text). Open: boarding. Closing: Close lift requested, riders still on
+    /// the carriers (the lift runs until they are off). Closed: requested and empty (the carriers hold).</summary>
+    public enum LiftServiceState : byte { Open = 0, Closing = 1, Closed = 2 }
+
+    /// <summary>What a rider in line does now.</summary>
+    public enum LineExit : byte { Stay = 0, Leave = 1 }
+
+    /// <summary>What a day rider does at the top.</summary>
+    public enum TopExit : byte { Lap = 0, Leave = 1 }
+
+    public static class SkiLiftDayRules
+    {
+        /// <summary>Simulation frames per carrier-second (the mover's m/s clock).</summary>
+        public const int FramesPerSecond = 60;
+
+        /// <summary>Walking speed of a hidden walk (m/s, the vanilla pedestrian speed the SkiDay trip math uses).</summary>
+        public const float WalkMps = 1.67f;
+
+        /// <summary>Mean speed of a run down (m/s, estimate: a mixed-ability skier with stops, SKI-CAPACITY-REAL-WORLD s1.2) and the detour
+        /// of a trail against the lift line.</summary>
+        public const float SkiDownMps = 9f, RunDetour = 1.3f;
+
+        /// <summary>Within this distance (m) of its lodge a claimed walker is taken into custody (the arrival intercept).</summary>
+        public const float InterceptRadiusM = 60f;
+
+        /// <summary>A base station farther than this (m) from the lodge is out of reach on foot.</summary>
+        public const float LiftReachM = 1500f;
+
+        /// <summary>A skier joins the line only with at least this many frames left before its deadline (half a game hour).</summary>
+        public const uint MinDayLeftFrames = 5461;
+
+        /// <summary>After its deadline a rider who joined the line before it still gets its last ride for this long (one game hour); then it
+        /// leaves. Run until empty, with an end.</summary>
+        public const uint LastRideGraceFrames = 10923;
+
+        /// <summary>Line slots drawn. Riders behind them wait hidden (a long line costs no draw calls).</summary>
+        public const int VisibleSlots = 96;
+
+        /// <summary>Corral geometry: the head stands this far behind the load point; a corral lane holds LaneSlots slots; lanes are this
+        /// far apart; the corral starts this far behind the terminal's end.</summary>
+        public const float HeadBackM = 1.5f, LaneGapM = 1.2f, CorralGapM = 1.0f;
+        public const int LaneSlots = 12;
+
+        /// <summary>The terminal's depth (m) behind the load point that the line walks through single file before the corral (estimate per
+        /// station building; a critic look in game sets the final value). Fixed grip and tram load at an open platform: 0.</summary>
+        public static float TerminalDepthM(string liftTypeId)
+        {
+            switch (liftTypeId)
+            {
+                case "detachable": return 14f;
+                case "gondola": return 16f;
+                default: return 0f;
+            }
+        }
+
+        /// <summary>Frames of a hidden walk over this distance.</summary>
+        public static uint WalkFrames(float distanceM) =>
+            (uint)math.ceil(math.max(0f, distanceM) / WalkMps * FramesPerSecond);
+
+        /// <summary>Frames of a hidden run down a lift of this length (the run is RunDetour x the lift's length).</summary>
+        public static uint RunDownFrames(float liftLengthM) =>
+            (uint)math.ceil(math.max(0f, liftLengthM) * RunDetour / SkiDownMps * FramesPerSecond);
+
+        /// <summary>Wrap-safe "a is at or after b" for frame stamps less than half the uint range apart.</summary>
+        public static bool AtOrAfter(uint a, uint b) => (int)(a - b) >= 0;
+
+        /// <summary>Line order: holding riders first (their carrier was taken away), then by the frame the rider reached the line (FIFO),
+        /// then by entity index (a stable tie). Negative: a boards before b.</summary>
+        public static int LineOrder(bool holdingA, uint readyA, int indexA, bool holdingB, uint readyB, int indexB)
+        {
+            if (holdingA != holdingB)
+                return holdingA ? -1 : 1;
+            if (readyA != readyB)
+                return AtOrAfter(readyA, readyB) ? 1 : -1;
+            return indexA.CompareTo(indexB);
+        }
+
+        /// <summary>Whether a day skier walking to its lodge is taken into custody now: close enough to the lodge, a lift in reach, inside
+        /// the lift hours and enough of the day left.</summary>
+        public static bool Intercept(float distanceToLodgeM, bool liftInReach, bool liftHours, uint now, uint deadline) =>
+            distanceToLodgeM <= InterceptRadiusM && liftInReach && liftHours && !AtOrAfter(now + MinDayLeftFrames, deadline);
+
+        /// <summary>A rider in line: stays until boarded while its deadline has not passed; after it, a rider that reached the line before
+        /// the deadline stays for the last ride within LastRideGraceFrames, then leaves. One that reached the line after its deadline leaves.</summary>
+        public static LineExit InLine(uint now, uint deadline, uint readyFrame)
+        {
+            if (AtOrAfter(readyFrame, deadline) && readyFrame != deadline)
+                return LineExit.Leave;
+            if (!AtOrAfter(now, deadline) || now == deadline)
+                return LineExit.Stay;
+            return now - deadline <= LastRideGraceFrames ? LineExit.Stay : LineExit.Leave;
+        }
+
+        /// <summary>A day rider at the top: another lap when it would be back in line before its deadline, else it leaves.</summary>
+        public static TopExit AtTop(uint now, uint deadline, uint runDownFrames) =>
+            AtOrAfter(now + runDownFrames, deadline) ? TopExit.Leave : TopExit.Lap;
+
+        /// <summary>Whether a carrier at the base takes riders: the loop runs (not held for power or closing), the player has not closed
+        /// the lift, the area is open (a run is open) and the lift hours have begun.</summary>
+        public static bool BoardingOpen(bool held, bool playerClosed, bool areaClosed, bool liftHours) =>
+            !held && !playerClosed && !areaClosed && liftHours;
+
+        // ------------------------------------------------------------ Close lift (SkiLiftService.m_Flags, bit 0)
+
+        /// <summary>SkiLiftService.m_Flags bit 0: the player closed the lift. The only saved bit; the rest is rebuilt.</summary>
+        public const int FlagCloseRequested = 1;
+
+        /// <summary>A Close lift / Open lift request applied to the saved flags (read-modify-write: other bits kept).</summary>
+        public static int ApplyRequest(int flags, bool close) =>
+            close ? flags | FlagCloseRequested : flags & ~FlagCloseRequested;
+
+        public static bool CloseRequested(int flags) => (flags & FlagCloseRequested) != 0;
+
+        /// <summary>The service state from the saved choice and the riders still on the carriers.</summary>
+        public static LiftServiceState ServiceOf(bool closeRequested, int carrierRiders) =>
+            !closeRequested ? LiftServiceState.Open : carrierRiders > 0 ? LiftServiceState.Closing : LiftServiceState.Closed;
+
+        // ------------------------------------------------------------ the corral
+
+        /// <summary>Slot <paramref name="slot"/> of the line in the load point's frame (+z = the carriers' travel at the load point, uphill;
+        /// +x = right, the up lane's side, away from the down lane): the head HeadBackM behind the load point, single file back through the
+        /// terminal (<paramref name="terminalDepthM"/>), then a serpentine corral of lanes LaneSlots long on the right, each lane LaneGapM
+        /// farther back. <paramref name="facing"/> is the unit xz direction the rider looks (toward the slot ahead).</summary>
+        public static float2 CorralSlot(int slot, float terminalDepthM, out float2 facing)
+        {
+            float step = SkiCustodyRules.SlotSpacingM;
+            int inTerminal = terminalDepthM > 0f ? (int)math.floor(terminalDepthM / step) : 0;
+            if (slot < 0)
+                slot = 0;
+            if (slot <= inTerminal)
+            {
+                facing = new float2(0f, 1f);
+                return new float2(0f, -HeadBackM - slot * step);
+            }
+            int k = slot - inTerminal - 1;
+            int lane = k / LaneSlots, pos = k % LaneSlots;
+            float z = -HeadBackM - inTerminal * step - CorralGapM - lane * LaneGapM;
+            bool outward = (lane & 1) == 0;   // even lanes run from the terminal's line outward (+x), odd lanes back
+            float x = outward ? pos * step : (LaneSlots - 1 - pos) * step;
+            if (outward)
+                facing = pos == 0 ? new float2(0f, 1f) : new float2(-1f, 0f);
+            else
+                facing = pos == 0 ? new float2(0f, 1f) : new float2(1f, 0f);
+            return new float2(x, z);
+        }
+    }
+}

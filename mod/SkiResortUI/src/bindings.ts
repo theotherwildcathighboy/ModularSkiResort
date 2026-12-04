@@ -156,7 +156,7 @@ export const REACH_CAUSE = {
 export const SKI_DAY_STATE = { Unknown: 0, Off: 1, SignOff: 2, NoRun: 3, NoLodge: 4, Night: 5, Room: 6, Full: 7 } as const;
 
 /** ResortLive.skiDaysLimit. C# SkiDayRules SkiDayLimit: which term sets the capacity. */
-export const SKI_DAY_LIMIT = { None: 0, Runs: 1, Lodges: 2, Parking: 3 } as const;
+export const SKI_DAY_LIMIT = { None: 0, Runs: 1, Lodges: 2, Parking: 3, Lifts: 4 } as const;
 
 /** Contract 63 (1.1 L3): LiftRiderCount.wait. C# LiftRiderRules LiftWaitGrade: the wait for the last skier in line against the ride
  *  time. Long = longer than the ride: the lift limits the skiers it serves. */

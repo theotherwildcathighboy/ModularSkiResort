@@ -62,12 +62,28 @@ namespace SkiTestBridge
                 case "vanish": return RiderVanish(args);
                 case "leisure": return RiderLeisure();
                 case "release": return RiderReleaseAll();
+                case "watch": return RiderWatch(args);
+                case "watchread": return RiderWatchRead();
                 case "hold":
                     {
                         Entity b = (Entity)RiderCall("DevHold", (bool?)args["on"] ?? true);
                         return new JObject { ["holdBase"] = EntityId(b), ["frame"] = m_Simulation.frameIndex };
                     }
-                default: throw new ArgumentException($"rider: unknown action '{action}' (seat, read, follow, vanish, leisure, release, hold)");
+                case "day":
+                    // 1.1 L2: per base station its service (Open / Closing / Closed) and the day counts (line, carriers, on the way)
+                    return new JObject { ["lifts"] = JArray.Parse((string)RiderCall("DevDay")), ["frame"] = m_Simulation.frameIndex };
+                case "close":
+                case "open":
+                    {
+                        // 1.1 L2: Close lift / Open lift through the player's request queue on base station i of DevBaseStations (default 0)
+                        var bases = (List<Entity>)RiderCall("DevBaseStations");
+                        int i = (int?)args["i"] ?? 0;
+                        if (i < 0 || i >= bases.Count)
+                            throw new ArgumentException($"rider {action}: i {i} out of range ({bases.Count} base stations)");
+                        RiderCall(action == "close" ? "RequestClose" : "RequestOpen", bases[i]);
+                        return new JObject { ["base"] = EntityId(bases[i]), ["action"] = action, ["frame"] = m_Simulation.frameIndex };
+                    }
+                default: throw new ArgumentException($"rider: unknown action '{action}' (seat, read, follow, vanish, leisure, release, hold, watch, watchread, day, close, open)");
             }
         }
 
@@ -224,6 +240,55 @@ namespace SkiTestBridge
                 if ((bool)RiderCall("Release", r.creature))
                     n++;
             return new JObject { ["released"] = n };
+        }
+
+        // The W14 vanish gate (rider watch / watchread): the seated riders and a control group of ordinary walkers near them, snapshot at
+        // one frame. watchread counts, per group, the creatures gone since (not Exists or Deleted). Riders still seated are left out; the
+        // gate is released share <= control share over the same window.
+        private List<Entity> m_WatchRiders = new List<Entity>(), m_WatchControl = new List<Entity>();
+        private uint m_WatchFrame;
+
+        private JObject RiderWatch(JObject args)
+        {
+            EntityManager em = EntityManager;
+            m_WatchRiders = SeatScan(out int _).Select(r => r.creature).ToList();
+            float2 near = float2.zero;
+            if (args["at"] is JArray a)
+                near = new float2((float)a[0], (float)a[1]);
+            else if (m_WatchRiders.Count > 0)
+                near = m_WatchRiders.Aggregate(float2.zero, (s, c) => s + em.GetComponentData<InterpolatedTransform>(c).m_Position.xz) / m_WatchRiders.Count;
+            m_WatchControl = SeatPickWalkers(near, (int?)args["n"] ?? 300);
+            m_WatchFrame = m_Simulation.frameIndex;
+            Mod.Log.Info($"RiderOp watch: {m_WatchRiders.Count} riders, {m_WatchControl.Count} control walkers near ({near.x:F0}, {near.y:F0}) at frame {m_WatchFrame}");
+            return new JObject { ["riders"] = m_WatchRiders.Count, ["control"] = m_WatchControl.Count, ["at"] = new JArray(near.x, near.y), ["frame"] = m_WatchFrame };
+        }
+
+        private JObject RiderWatchRead()
+        {
+            EntityManager em = EntityManager;
+            bool Gone(Entity c) => !em.Exists(c) || em.HasComponent<Deleted>(c);
+            int seated = 0, released = 0, releasedGone = 0, walking = 0, controlGone = 0;
+            foreach (Entity c in m_WatchRiders)
+            {
+                if (Gone(c)) { released++; releasedGone++; continue; }
+                if (em.HasComponent<CurrentVehicle>(c)) { seated++; continue; }
+                released++;
+                if (em.HasComponent<HumanCurrentLane>(c) && em.GetComponentData<HumanCurrentLane>(c).m_Lane != Entity.Null)
+                    walking++;
+            }
+            foreach (Entity c in m_WatchControl)
+                if (Gone(c))
+                    controlGone++;
+            float rs = released > 0 ? releasedGone / (float)released : 0f, cs = m_WatchControl.Count > 0 ? controlGone / (float)m_WatchControl.Count : 0f;
+            bool pass = released > 0 && rs <= cs;
+            Mod.Log.Info($"RiderOp watchread: released {releasedGone}/{released} gone ({rs:P1}), control {controlGone}/{m_WatchControl.Count} gone ({cs:P1}), " +
+                         $"{seated} still seated, {walking} released on a lane, over {m_Simulation.frameIndex - m_WatchFrame} frames: {(pass ? "PASS" : "FAIL")}");
+            return new JObject
+            {
+                ["seated"] = seated, ["released"] = released, ["releasedGone"] = releasedGone, ["releasedOnLane"] = walking, ["releasedShare"] = rs,
+                ["control"] = m_WatchControl.Count, ["controlGone"] = controlGone, ["controlShare"] = cs, ["frames"] = m_Simulation.frameIndex - m_WatchFrame,
+                ["pass"] = pass,
+            };
         }
     }
 }

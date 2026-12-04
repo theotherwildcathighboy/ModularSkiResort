@@ -212,6 +212,11 @@ namespace SkiResortMod.Systems
         // NearJob's per-lodge result (aligned with m_Lodges) and its totals ([0] walkers scanned, [1] line stop points scanned).
         private NativeList<NearOut> m_NearOut;
         private NativeArray<int> m_NearTotals;
+        // 1.1 L2: day skiers in lift custody (citizen -> lodge), filled from SkiRiderSystem before the resolve job: they count as at their
+        // lodge. And the rider system's Close lift revision (a change re-reads the lift term).
+        private NativeParallelHashMap<Entity, Entity> m_Custody;
+        private SkiRiderSystem m_RiderSys;
+        private int m_SnapServiceRevision;
         private JobHandle m_PassHandle;
         private bool m_PassInFlight, m_CensusInFlight, m_NearInFlight;
 
@@ -787,6 +792,7 @@ namespace SkiResortMod.Systems
             m_ResidentNotes = new NativeList<ResidentNote>(16, Allocator.Persistent);
             m_NearOut = new NativeList<NearOut>(8, Allocator.Persistent);
             m_NearTotals = new NativeArray<int>(2, Allocator.Persistent);
+            m_Custody = new NativeParallelHashMap<Entity, Entity>(256, Allocator.Persistent);
             m_ResolveOut.Resize(1, NativeArrayOptions.ClearMemory); // the orphan row exists from the start
             m_ResolveMeasure.Resize(RM.Count, NativeArrayOptions.ClearMemory); // and its measure rows
             m_ResolveHours.Resize(RH.Count, NativeArrayOptions.ClearMemory);
@@ -853,6 +859,7 @@ namespace SkiResortMod.Systems
             if (m_ResidentNotes.IsCreated) m_ResidentNotes.Dispose();
             if (m_NearOut.IsCreated) m_NearOut.Dispose();
             if (m_NearTotals.IsCreated) m_NearTotals.Dispose();
+            if (m_Custody.IsCreated) m_Custody.Dispose();
             base.OnDestroy();
         }
 
@@ -3073,13 +3080,17 @@ namespace SkiResortMod.Systems
             int generation = m_Attraction.Generation;
             int lodgeRevision = m_Attraction.LodgeSetRevision;
             int liftRevision = m_LiftCensus.Revision;
+            if (m_RiderSys == null)
+                m_RiderSys = World.GetExistingSystemManaged<SkiRiderSystem>();
+            int serviceRevision = m_RiderSys != null ? m_RiderSys.ServiceRevision : 0;
             if (m_SnapshotValid && !settingsChanged && generation == m_SnapGeneration && lodgeRevision == m_SnapLodgeRevision &&
-                liftRevision == m_SnapLiftRevision && m_HourKey == m_SnapHourKey && m_PassesSinceRebuild < Tuning.BackstopPasses)
+                liftRevision == m_SnapLiftRevision && serviceRevision == m_SnapServiceRevision && m_HourKey == m_SnapHourKey && m_PassesSinceRebuild < Tuning.BackstopPasses)
                 return;
             m_SnapshotValid = true;
             m_SnapGeneration = generation;
             m_SnapLodgeRevision = lodgeRevision;
             m_SnapLiftRevision = liftRevision;
+            m_SnapServiceRevision = serviceRevision;
             m_SnapHourKey = m_HourKey;
             m_PassesSinceRebuild = 0;
 
@@ -3296,6 +3307,7 @@ namespace SkiResortMod.Systems
                     Ticket = areaPrice.R.Ticket,
                     PassEarly = areaPrice.R.Plan.Early,
                     OnDefault = areaPrice.R.OnDefault,
+                    LiftPeople = LiftPeopleOf(stationStart),
                 });
                 for (int c = 0; c < 3; c++)
                     m_Tracks.Add(mem.Tracks[c]);
@@ -3409,6 +3421,37 @@ namespace SkiResortMod.Systems
 
         /// <summary>Schedule's body. <paramref name="all"/> comes in as Dependency and holds the newest job's handle
         /// the moment that job exists (each job depends on the one before it).</summary>
+        /// <summary>1.1 L2, the lift term of the room on the hill (SkiDayRules.CapacityWithLifts): Σ LiftSkiersPerDay over the area's
+        /// Complete census rows whose base station is a site member (m_SiteStations from <paramref name="stationStart"/>), a lift the player
+        /// closed counting 0. -1 = ungated (no Complete lift: a lift-less area keeps the 1.0 room). Power is not read here (a transient cut
+        /// would make the room flicker; ReadLiftPower also feeds a hysteresis that only the hold poll may step).</summary>
+        private int LiftPeopleOf(int stationStart)
+        {
+            IReadOnlyList<LiftCensus.Row> rows = m_LiftCensus.CensusRows;
+            if (rows == null || stationStart >= m_SiteStations.Length)
+                return -1;
+            double sum = 0.0;
+            bool any = false;
+            for (int i = 0; i < rows.Count; i++)
+            {
+                LiftCensus.Row row = rows[i];
+                if (row.State != LiftCensus.State.Complete || row.Base.IsNull)
+                    continue;
+                var b = new Entity { Index = row.Base.Index, Version = row.Base.Version };
+                bool member = false;
+                for (int s = stationStart; s < m_SiteStations.Length && !member; s++)
+                    member = m_SiteStations[s] == b;
+                if (!member)
+                    continue;
+                any = true;
+                var top = new Entity { Index = row.Top.Index, Version = row.Top.Version };
+                if (m_RiderSys != null && (m_RiderSys.IsPlayerClosed(b) || (!row.Top.IsNull && m_RiderSys.IsPlayerClosed(top))))
+                    continue;
+                sum += SkiDayRules.LiftSkiersPerDay(SkiDayRules.LiftPeoplePerHour(SkiCatalog.LiftByIndex(row.Type), row.LengthM));
+            }
+            return any ? SkiDayRules.CapacityPeople(sum) : -1;
+        }
+
         private void ScheduleJobs(bool areas, uint now, ref JobHandle all)
         {
             NativeArray<AreaJob> areaArray = m_Areas.AsArray();
@@ -3480,8 +3523,13 @@ namespace SkiResortMod.Systems
             bool live = m_EconomyQuery.CalculateEntityCount() == 1 && m_TimeDataQuery.CalculateEntityCount() == 1 &&
                         m_PopulationQuery.CalculateEntityCount() == 1;
             m_ResidentNotes.Clear();
+            if (m_RiderSys != null)
+                m_RiderSys.CopyDayCustody(m_Custody);   // the previous pass completed at the pass start
+            else
+                m_Custody.Clear();
             var resolve = new ResolveJob
             {
+                Custody = m_Custody,
                 Leisures = m_LeisureRW,
                 CurrentBuildings = m_CurrentBuildingLookup,
                 AreaOfSign = m_AreaOfSign,

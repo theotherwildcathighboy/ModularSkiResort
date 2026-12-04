@@ -601,6 +601,7 @@ type Game.Simulation.GroundPollutionSystem class 0b7742f22e
 type Game.Simulation.HouseholdBehaviorSystem class ef6f3ec405
 type Game.Simulation.HouseholdMoveAwaySystem class 8de32ff254
 type Game.Simulation.HumanNavigationHelpers class 89610a3ecf
+type Game.Simulation.HumanNavigationSystem class 4de5887d72
 type Game.Simulation.LeisureSystem class efaa4ebc2e
 type Game.Simulation.LocationVisitorSystem class c62a23f423
 type Game.Simulation.MaintenanceType enum b950195528 Park=1 Road=2 Snow=4 Vehicle=8 None=0

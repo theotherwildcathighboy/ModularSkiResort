@@ -11,8 +11,12 @@
 //              removed (PIPELINE "custody exit").
 //   Drop       the game removed the creature or the citizen: forget it, free its seat, never touch the entity again (SPIKE problem 5).
 //   EngineLimit an outcome we cannot change and accept (a mod-less load keeps riders seated in placeholders, gate G-U).
-//   Later      a cell owned by a later round (S1a ski carriers, S4 deck seats, L2 Close lift); not a gate of L1.
+//   Later      a cell owned by a later round (S1a ski carriers, S4 deck seats); not a gate of L1 or L2.
+//   Reroute    (L2) the rider leaves this lift's line for the line of another lift in reach of its lodge that takes riders; with none it
+//              leaves for the day (a hidden walk to its lodge, released there, the leisure visit ends). Close lift on a line or a holding
+//              anchor. SkiLiftDayRules has the day's rules.
 
+using System.Collections.Generic;
 using Unity.Mathematics;
 
 namespace SkiResortMod.Systems
@@ -28,14 +32,16 @@ namespace SkiResortMod.Systems
         LiftRemoved = 2,      // the whole line gone (every section) or Delete all
         TrailEdit = 3,        // trail edit, delete, terraform refit, conversion
         PowerCut = 4,         // the loop gate reads Hold (no power or closed) for the debounce window
-        CloseLift = 5,        // Close lift, closing time (L2)
+        CloseLift = 5,        // the player's Close lift (L2): boarding stops, the carriers run until empty, then hold
         CitizenGone = 6,      // citizen vanished, dead, sick, arrested
         SaveLoad = 7,
         ModlessLoad = 8,
         ForeignCart = 9,      // a DLC ride or another mod's cart nearby
+        ClosingTime = 10,     // (L2) the rider's day deadline passed (the area's closing): run until empty (SkiLiftDayRules.InLine / AtTop)
+        LodgeRemoved = 11,    // (L2) the rider's lodge bulldozed or moved: it skis on; when it leaves it is released at the station walk lane
     }
 
-    public enum CustodyOutcome : byte { Untouched = 0, Hold = 1, Release = 2, Drop = 3, EngineLimit = 4, Later = 5 }
+    public enum CustodyOutcome : byte { Untouched = 0, Hold = 1, Release = 2, Drop = 3, EngineLimit = 4, Later = 5, Reroute = 6 }
 
     /// <summary>One matrix cell: the outcome, the test that proves it and who owns it.</summary>
     public readonly struct CustodyCell
@@ -57,7 +63,7 @@ namespace SkiResortMod.Systems
     public static class SkiCustodyRules
     {
         public const int StateCount = 5;
-        public const int EventCount = 10;
+        public const int EventCount = 12;
 
         /// <summary>Simulation frames the loop gate must read Hold, with the census armed and the row known, before riders are unloaded
         /// (about 11 game minutes; 4 s of wall time at speed 8). A flicker shorter than this does nothing. LiftLoopHold.GateOf reads Run while
@@ -95,7 +101,11 @@ namespace SkiResortMod.Systems
                 case CustodyEvent.PowerCut:
                     return state == CustodyState.Chair ? CustodyOutcome.Release : CustodyOutcome.Untouched;
                 case CustodyEvent.CloseLift:
-                    return CustodyOutcome.Later;
+                    // Boarding stops; the carriers run until empty (a chair rider rides to the top and gets off there).
+                    return state == CustodyState.Chair ? CustodyOutcome.Untouched : CustodyOutcome.Reroute;
+                case CustodyEvent.ClosingTime:
+                case CustodyEvent.LodgeRemoved:
+                    return CustodyOutcome.Untouched;
                 case CustodyEvent.CitizenGone:
                     return CustodyOutcome.Drop;
                 case CustodyEvent.SaveLoad:
@@ -122,7 +132,9 @@ namespace SkiResortMod.Systems
                 new CustodyCell(CustodyState.Line, CustodyEvent.LiftRemoved, CustodyOutcome.Release, "bridge: Delete all (L1 step 1 d)"),
                 new CustodyCell(CustodyState.Line, CustodyEvent.TrailEdit, CustodyOutcome.Untouched, "host: Decide; L1 has no trail (T2a re-checks)"),
                 new CustodyCell(CustodyState.Line, CustodyEvent.PowerCut, CustodyOutcome.Untouched, "host: Decide; the line waits (L2 empties it at closing)"),
-                new CustodyCell(CustodyState.Line, CustodyEvent.CloseLift, CustodyOutcome.Later, "L2 (Close lift, run until empty)"),
+                new CustodyCell(CustodyState.Line, CustodyEvent.CloseLift, CustodyOutcome.Reroute, "bridge: rider close on a lift with a line (L2-REPORT T-L3); host: Decide"),
+                new CustodyCell(CustodyState.Line, CustodyEvent.ClosingTime, CustodyOutcome.Untouched, "host: SkiLiftDayRules.InLine (LD-3, last ride then leave); bridge: T-L2 every skier off by closing + grace"),
+                new CustodyCell(CustodyState.Line, CustodyEvent.LodgeRemoved, CustodyOutcome.Untouched, "bridge: T-L6 bulldoze the lodge with a line, riders leave at the station walk lane"),
                 new CustodyCell(CustodyState.Line, CustodyEvent.CitizenGone, CustodyOutcome.Drop, "bridge: vanish probe + soak; Exists before each touch"),
                 new CustodyCell(CustodyState.Line, CustodyEvent.SaveLoad, CustodyOutcome.Untouched, "bridge: save / load with riders in every state"),
                 new CustodyCell(CustodyState.Line, CustodyEvent.ModlessLoad, CustodyOutcome.EngineLimit, "engine limit: riders stay in placeholders (SPIKE Q6, G-U); 1.0.6 heals"),
@@ -133,7 +145,9 @@ namespace SkiResortMod.Systems
                 new CustodyCell(CustodyState.Chair, CustodyEvent.LiftRemoved, CustodyOutcome.Release, Hook + " (c) bulldoze the lift, (d) Delete all"),
                 new CustodyCell(CustodyState.Chair, CustodyEvent.TrailEdit, CustodyOutcome.Untouched, "host: Decide; chairs never ride a trail"),
                 new CustodyCell(CustodyState.Chair, CustodyEvent.PowerCut, CustodyOutcome.Release, "host: PowerDebounce (CR-3); bridge: power cut on the lift"),
-                new CustodyCell(CustodyState.Chair, CustodyEvent.CloseLift, CustodyOutcome.Later, "L2 (Close lift, run until empty)"),
+                new CustodyCell(CustodyState.Chair, CustodyEvent.CloseLift, CustodyOutcome.Untouched, "host: LiftLoopHold.ClosedForGate (LH-C); bridge: T-L3 the carriers run until empty, then hold"),
+                new CustodyCell(CustodyState.Chair, CustodyEvent.ClosingTime, CustodyOutcome.Untouched, "host: ClosedForGate + SkiLiftDayRules.AtTop (LD-4); bridge: T-L2 run until empty at closing"),
+                new CustodyCell(CustodyState.Chair, CustodyEvent.LodgeRemoved, CustodyOutcome.Untouched, "bridge: T-L6 riders reach the top and leave at the station walk lane"),
                 new CustodyCell(CustodyState.Chair, CustodyEvent.CitizenGone, CustodyOutcome.Drop, "bridge: vanish probe + soak; Exists before each touch"),
                 new CustodyCell(CustodyState.Chair, CustodyEvent.SaveLoad, CustodyOutcome.Untouched, "bridge: save / load with riders in every state (SPIKE Q5)"),
                 new CustodyCell(CustodyState.Chair, CustodyEvent.ModlessLoad, CustodyOutcome.EngineLimit, "engine limit: riders stay in placeholders (SPIKE Q6, G-U); 1.0.6 heals"),
@@ -144,7 +158,9 @@ namespace SkiResortMod.Systems
                 new CustodyCell(CustodyState.Holding, CustodyEvent.LiftRemoved, CustodyOutcome.Release, "bridge: Delete all; a bulldozed line with the station standing: hold window, then release at the station"),
                 new CustodyCell(CustodyState.Holding, CustodyEvent.TrailEdit, CustodyOutcome.Untouched, "host: Decide"),
                 new CustodyCell(CustodyState.Holding, CustodyEvent.PowerCut, CustodyOutcome.Untouched, "host: Decide; re-board waits for a running loop"),
-                new CustodyCell(CustodyState.Holding, CustodyEvent.CloseLift, CustodyOutcome.Later, "L2 (Close lift)"),
+                new CustodyCell(CustodyState.Holding, CustodyEvent.CloseLift, CustodyOutcome.Reroute, "host: Decide; bridge: T-L3 (a held rider is rerouted like the line)"),
+                new CustodyCell(CustodyState.Holding, CustodyEvent.ClosingTime, CustodyOutcome.Untouched, "host: Decide; the hold window still ends the hold"),
+                new CustodyCell(CustodyState.Holding, CustodyEvent.LodgeRemoved, CustodyOutcome.Untouched, "host: Decide; released at the station like L1"),
                 new CustodyCell(CustodyState.Holding, CustodyEvent.CitizenGone, CustodyOutcome.Drop, "bridge: vanish probe; Exists before each touch"),
                 new CustodyCell(CustodyState.Holding, CustodyEvent.SaveLoad, CustodyOutcome.Untouched, "bridge: save / load, the anchor's m_Host rebuilds the station"),
                 new CustodyCell(CustodyState.Holding, CustodyEvent.ModlessLoad, CustodyOutcome.EngineLimit, "engine limit: placeholders (G-U); 1.0.6 heals and deletes the anchor"),
@@ -212,6 +228,102 @@ namespace SkiResortMod.Systems
 
         /// <summary>A held rider's hold has run out (released at the anchor).</summary>
         public static bool HoldExpired(uint heldSince, uint now) => FramesSince(heldSince, now) >= HoldWindowFrames;
+
+        // ---------------------------------------------------------------- the release spot (PLAN-1.1 rev 6, W14)
+        // Every release puts the rider on a walk lane, so vanilla's own lane pick (HumanNavigationSystem.TryFindCurrentLane, a +-100 m box
+        // around the creature, :662-671, decompile 1.7.0f1) finds a lane that leads somewhere. L1 step 1: 472 of 496 riders released at
+        // the composed pose off the paths despawned. The order: the nearest walk lane of the lift's station; else the nearest walk lane
+        // within NearLaneRangeM (xz) of the composed pose; else the composed pose.
+
+        public enum ReleaseSpot : byte { StationLane = 0, NearLane = 1, Composed = 2 }
+
+        /// <summary>Vanilla's lane search half-box (HumanNavigationSystem.cs:670): a lane farther than this is never found from the spot.</summary>
+        public const float NearLaneRangeM = 100f;
+
+        /// <summary>One walk lane: its cubic Bezier control points and whether it belongs to the lift's station.</summary>
+        public struct WalkLane
+        {
+            public float3 A, B, C, D;
+            public bool Station;
+
+            public WalkLane(float3 a, float3 b, float3 c, float3 d, bool station)
+            {
+                A = a; B = b; C = c; D = d; Station = station;
+            }
+        }
+
+        /// <summary>The release point. Station lanes win at any distance (the rider steps off at its station); other lanes count within
+        /// NearLaneRangeM in xz; with neither, the composed pose. Ties keep the earlier lane.</summary>
+        public static ReleaseSpot PickReleaseSpot(float3 composed, IReadOnlyList<WalkLane> lanes, out float3 point)
+        {
+            point = composed;
+            float bestStation = float.MaxValue, bestNear = float.MaxValue;
+            float3 stationPoint = composed, nearPoint = composed;
+            if (lanes != null)
+            {
+                for (int i = 0; i < lanes.Count; i++)
+                {
+                    WalkLane l = lanes[i];
+                    float3 p = NearestOnCubic(l.A, l.B, l.C, l.D, composed, out _);
+                    float d = math.distance(p.xz, composed.xz);
+                    if (l.Station)
+                    {
+                        if (d < bestStation) { bestStation = d; stationPoint = p; }
+                    }
+                    else if (d <= NearLaneRangeM && d < bestNear)
+                    {
+                        bestNear = d;
+                        nearPoint = p;
+                    }
+                }
+            }
+            if (bestStation < float.MaxValue)
+            {
+                point = stationPoint;
+                return ReleaseSpot.StationLane;
+            }
+            if (bestNear < float.MaxValue)
+            {
+                point = nearPoint;
+                return ReleaseSpot.NearLane;
+            }
+            return ReleaseSpot.Composed;
+        }
+
+        /// <summary>A point of the cubic Bezier a-b-c-d at t. Power form around a: a coordinate that is constant along the curve
+        /// stays exact (the Bernstein sum rounds it by ~1e-5 at 300 m, enough to steer the nearest-point refine).</summary>
+        public static float3 Cubic(float3 a, float3 b, float3 c, float3 d, float t)
+        {
+            float3 e1 = 3f * (b - a), e2 = 3f * (c - 2f * b + a), e3 = d - 3f * c + 3f * b - a;
+            return a + t * (e1 + t * (e2 + t * e3));
+        }
+
+        /// <summary>The point of the curve nearest to p in xz: 16 samples, then a bracketed refine (well under a centimeter on lanes
+        /// up to a few hundred meters).</summary>
+        public static float3 NearestOnCubic(float3 a, float3 b, float3 c, float3 d, float3 p, out float t)
+        {
+            const int Samples = 16;
+            float bestT = 0f, best = float.MaxValue;
+            for (int i = 0; i <= Samples; i++)
+            {
+                float s = i / (float)Samples;
+                float dd = math.distancesq(Cubic(a, b, c, d, s).xz, p.xz);
+                if (dd < best) { best = dd; bestT = s; }
+            }
+            float lo = math.max(0f, bestT - 1f / Samples), hi = math.min(1f, bestT + 1f / Samples);
+            for (int k = 0; k < 30; k++)
+            {
+                float m1 = lo + (hi - lo) / 3f, m2 = hi - (hi - lo) / 3f;
+                // |q1-p|^2 - |q2-p|^2 = (q1-q2)·(q1+q2-2p): no cancellation of two large squares far from the lane
+                float2 q1 = Cubic(a, b, c, d, m1).xz, q2 = Cubic(a, b, c, d, m2).xz;
+                if (math.dot(q1 - q2, q1 + q2 - 2f * p.xz) <= 0f)
+                    hi = m2;
+                else
+                    lo = m1;
+            }
+            t = (lo + hi) * 0.5f;
+            return Cubic(a, b, c, d, t);
+        }
     }
 
     /// <summary>The power-cut debounce of one loop (a value type a dictionary keeps per station pair). Feed every hold poll.</summary>

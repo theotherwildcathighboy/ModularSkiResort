@@ -1,0 +1,605 @@
+// The lift day (1.1 L2, docs/research/1.1/PLAN-1.1.md "L2 The lift day", L2-REPORT.md). The pure rules are SkiLiftDayRules.cs; this
+// partial applies them on top of the L1 custody core (SkiRiderSystem.cs: seat, hand, release, anchors).
+//   intercept  every InterceptEvery frames: each claimed skier (SkiDaySystem.CopyClaimedCitizens) whose creature walks (no vehicle, not
+//              hidden) within SkiLiftDayRules.InterceptRadiusM of its lodge (the creature's Target, = its Leisure target) is seated on the
+//              line anchor of the nearest base station in reach whose lift takes riders, hidden (Unspawned, the vanilla passenger
+//              precedent), ReadyAt = now + the walk to the load point. Custody starts at the lodge's door: the ticket counts there
+//              (SkiGuestCounterSystem reads CopyDayCustody as "on site").
+//   line       every DayEvery frames each line is laid out again: ready riders in SkiLiftDayRules.LineOrder on the corral slots
+//              (SkiLiftDayRules.CorralSlot, terrain height per slot), visible up to VisibleSlots, the rest hidden. Standing idle (the
+//              spike: WaitingAccess has no clip).
+//   top        a day rider who reached the top: TopHandoff first (S1a), else a lap (hidden on the line anchor for the run down) or, past
+//              its deadline, the way home (hidden for the run down and the walk to the lodge, then released at the lodge's walk lanes and
+//              its Leisure ends).
+//   closing    a day rider in line past its deadline + the grace leaves; the carriers run until empty (LiftLoopHold.ClosedForGate in
+//              ChairPinSystem / TramShuttleSystem reads CarrierRiders).
+//   Close lift RequestClose / RequestOpen queue -> SkiLiftService bit 0 on the lift's base station (the only saved bit); boarding stops,
+//              line and holding riders are rerouted to another lift in reach (SkiCustodyRules.Decide: Reroute) or leave.
+// Every touch of a rider goes through RiderLive (Exists, not Deleted, still on our vehicle) first; every exit is ReleaseRider (removes
+// EngagedInActivity). Nothing here deletes a creature.
+
+using System;
+using System.Collections.Generic;
+using Colossal.Entities;
+using Game.Citizens;
+using Game.Common;
+using Game.Creatures;
+using Game.Objects;
+using Game.Prefabs;
+using Game.Simulation;
+using Game.Tools;
+using Unity.Collections;
+using Unity.Entities;
+using Unity.Mathematics;
+using Transform = Game.Objects.Transform;
+
+namespace SkiResortMod.Systems
+{
+    public sealed partial class SkiRiderSystem
+    {
+        private const int DayEvery = 16;          // render frames between line passes (re-slot, leave, reroute)
+        private const int InterceptEvery = 64;    // render frames between arrival intercepts
+        private const int InterceptCap = 256;     // intercepts per pass at most (a burst of arrivals spreads over passes)
+
+        private TimeSystem m_Time;
+        private SkiLiftChargeSystem m_Charge;
+        private SkiDaySystem m_SkiDays;
+        private NativeParallelHashSet<Entity> m_Claimed;
+        private readonly HashSet<Entity> m_DirtyLines = new HashSet<Entity>();
+        private readonly Dictionary<Entity, int> m_CarrierCount = new Dictionary<Entity, int>();   // station (base and top) -> riders on carriers
+        private readonly Dictionary<Entity, Entity> m_LodgeLift = new Dictionary<Entity, Entity>(); // per intercept pass: lodge -> base (Null = none)
+        private readonly List<Entity> m_Bases = new List<Entity>();
+        private readonly List<Rider> m_DayScratch = new List<Rider>();
+
+        /// <summary>Bumped on every Close lift / Open lift applied (SkiDaySystem re-reads the lift term).</summary>
+        public int ServiceRevision { get; private set; }
+
+        // Counters this load (bridge read, report).
+        private int m_Intercepted, m_Boarded, m_Laps, m_Leaving, m_LeftDay, m_VisitsEnded, m_Rerouted, m_CloseApplied, m_OpenApplied;
+
+        private void ForgetDay()
+        {
+            m_DirtyLines.Clear();
+            m_CarrierCount.Clear();
+            m_LodgeLift.Clear();
+            m_Intercepted = m_Boarded = m_Laps = m_Leaving = m_LeftDay = m_VisitsEnded = m_Rerouted = m_CloseApplied = m_OpenApplied = 0;
+            m_LastDayLog = 0;
+        }
+
+        protected override void OnDestroy()
+        {
+            if (m_Claimed.IsCreated)
+                m_Claimed.Dispose();
+            base.OnDestroy();
+        }
+
+        // ================================================================ public API for L3 (contract: L2-REPORT.md)
+
+        /// <summary>The player's Close lift is on for this station (SkiLiftService bit 0). False for a station without the component.</summary>
+        public bool IsPlayerClosed(Entity station)
+        {
+            EntityManager em = EntityManager;
+            return station != Entity.Null && em.Exists(station) && em.TryGetComponent(station, out SkiLiftService s) && s.CloseRequested;
+        }
+
+        /// <summary>The lift's service for the hub: Open, Closing (Close lift on, riders still on the carriers) or Closed.</summary>
+        public LiftServiceState ServiceOf(Entity baseStation) =>
+            SkiLiftDayRules.ServiceOf(IsPlayerClosed(baseStation) || (TopOf(baseStation, out Entity top) && IsPlayerClosed(top)),
+                                      CarrierRiders(baseStation));
+
+        /// <summary>Riders of ours on the carriers of the lift(s) at this station (base or top). Last frame's count.</summary>
+        public int CarrierRiders(Entity station) => m_CarrierCount.TryGetValue(station, out int n) ? n : 0;
+
+        /// <summary>The day at this base station's lift: in line (standing in the corral), on the carriers, and on the way (walking to the
+        /// line or skiing down for the next lap, hidden).</summary>
+        public void DayCounts(Entity baseStation, out int line, out int carriers, out int onTheWay)
+        {
+            line = carriers = onTheWay = 0;
+            uint now = m_Simulation.frameIndex;
+            foreach (Rider r in m_Riders.Values)
+            {
+                if (r.Host != baseStation)
+                    continue;
+                if (r.State == CustodyState.Chair)
+                    carriers++;
+                else if (r.State == CustodyState.Line && !r.Leaving)
+                {
+                    if (SkiLiftDayRules.AtOrAfter(now, r.ReadyAt))
+                        line++;
+                    else
+                        onTheWay++;
+                }
+            }
+        }
+
+        /// <summary>Day skiers in our custody: citizen -> its lodge (SkiDaySystem's ResolveJob and SkiGuestCounterSystem read them as on
+        /// site at that lodge, so a skier pays one ticket a day and a save / load never charges another). Main thread.</summary>
+        internal void CopyDayCustody(NativeParallelHashMap<Entity, Entity> into)
+        {
+            into.Clear();
+            foreach (Rider r in m_Riders.Values)
+                if (r.Day && r.Citizen != Entity.Null && r.Lodge != Entity.Null)
+                    into.TryAdd(r.Citizen, r.Lodge);
+        }
+
+        // ================================================================ the update
+
+        private void DayUpdate()
+        {
+            if (m_Time == null)
+            {
+                m_Time = World.GetOrCreateSystemManaged<TimeSystem>();
+                m_Charge = World.GetExistingSystemManaged<SkiLiftChargeSystem>();
+                m_SkiDays = World.GetExistingSystemManaged<SkiDaySystem>();
+            }
+            ApplyCloseRequests();
+            CountCarrierRiders();
+            if (m_Frame % DayEvery == 0 && m_Riders.Count > 0)
+                LinePass();
+            if (m_Frame % InterceptEvery == 0)
+                Intercept();
+        }
+
+        private void CountCarrierRiders()
+        {
+            m_CarrierCount.Clear();
+            foreach (Rider r in m_Riders.Values)
+            {
+                if (r.State != CustodyState.Chair || !m_VehicleLoop.TryGetValue(r.Vehicle, out int l))
+                    continue;
+                RideLoop loop = m_Loops[l];
+                m_CarrierCount[loop.Base] = (m_CarrierCount.TryGetValue(loop.Base, out int b) ? b : 0) + 1;
+                if (loop.Top != Entity.Null)
+                    m_CarrierCount[loop.Top] = (m_CarrierCount.TryGetValue(loop.Top, out int t) ? t : 0) + 1;
+            }
+        }
+
+        // ================================================================ Close lift
+
+        private void ApplyCloseRequests()
+        {
+            if (m_CloseRequests.Count == 0)
+                return;
+            EntityManager em = EntityManager;
+            foreach ((Entity station, bool close) in m_CloseRequests)
+            {
+                Entity baseStation = BaseOf(station);
+                if (!Live(baseStation))
+                {
+                    Mod.Log.Info($"Riders [service]: {(close ? "Close" : "Open")} lift for station {station.Index}:{station.Version} ignored (no lift station)");
+                    continue;
+                }
+                if (em.TryGetComponent(baseStation, out SkiLiftService s))
+                    em.SetComponentData(baseStation, s.WithCloseRequested(close));   // read-modify-write (spare rule)
+                else if (close)
+                    em.AddComponentData(baseStation, new SkiLiftService(SkiLiftDayRules.FlagCloseRequested));   // SPARE-OK: a station that has none
+                // the other station of the pair never carries the bit (one owner: the base)
+                if (!close && TopOf(baseStation, out Entity top) && em.TryGetComponent(top, out SkiLiftService ts))
+                    em.SetComponentData(top, ts.WithCloseRequested(false));
+                if (close) m_CloseApplied++; else m_OpenApplied++;
+                ServiceRevision++;
+                m_DirtyLines.Add(baseStation);
+                Mod.Log.Info($"Riders [service]: {(close ? "Close" : "Open")} lift at station {baseStation.Index}:{baseStation.Version} — " +
+                             $"{CarrierRiders(baseStation)} riders on its carriers{(close ? " (it runs until empty, then holds)" : "")}, at frame {m_Simulation.frameIndex}");
+            }
+            m_CloseRequests.Clear();
+        }
+
+        /// <summary>The base station of the lift this station belongs to (the station itself when it is a known base, the loop's base when
+        /// it is a top, else the station as passed).</summary>
+        private Entity BaseOf(Entity station)
+        {
+            if (m_BaseLoop.ContainsKey(station))
+                return station;
+            foreach (RideLoop loop in m_Loops)
+                if (loop.Top == station)
+                    return loop.Base;
+            return station;
+        }
+
+        private bool TopOf(Entity baseStation, out Entity top)
+        {
+            top = m_BaseLoop.TryGetValue(baseStation, out int l) ? m_Loops[l].Top : Entity.Null;
+            return top != Entity.Null;
+        }
+
+        private bool AreaClosed(in RideLoop loop) => m_Charge != null && m_Charge.IsLiftClosed(loop.Base, loop.Top);
+
+        /// <summary>A day skier boards here now: the area has a run open and the lift hours have begun (held and Close lift are read by
+        /// Proximity for every rider).</summary>
+        private bool DayBoardingOpen(in RideLoop loop) =>
+            m_Time != null && SkiLiftDayRules.BoardingOpen(false, false, AreaClosed(loop),
+                                                            SkiDayRules.HourOf(m_Time.normalizedTime) >= SkiDayRules.LiftsOpenHour);
+
+        private bool ClosedForRiders(Entity baseStation)
+        {
+            if (IsPlayerClosed(baseStation) || (TopOf(baseStation, out Entity top) && IsPlayerClosed(top)))
+                return true;
+            return m_BaseLoop.TryGetValue(baseStation, out int l) && AreaClosed(m_Loops[l]);
+        }
+
+        // ================================================================ the line pass
+
+        private void LinePass()
+        {
+            uint now = m_Simulation.frameIndex;
+            m_DayScratch.Clear();
+            foreach (Rider r in m_Riders.Values)
+                if (r.State == CustodyState.Line || r.State == CustodyState.Holding)
+                    m_DayScratch.Add(r);
+            var closedMemo = new Dictionary<Entity, bool>();
+            foreach (Rider r in m_DayScratch)
+            {
+                if (!m_Riders.ContainsKey(r.Body) || !RiderLive(r))
+                    continue;
+                if (r.State == CustodyState.Line)
+                    m_DirtyLines.Add(r.Host);
+                if (r.Leaving)
+                {
+                    if (SkiLiftDayRules.AtOrAfter(now, r.ReadyAt))
+                        LeaveNow(r, now);
+                    continue;
+                }
+                if (!SkiLiftDayRules.AtOrAfter(now, r.ReadyAt))
+                    continue;   // still walking or skiing down
+                if (!closedMemo.TryGetValue(r.Host, out bool closed))
+                    closedMemo[r.Host] = closed = ClosedForRiders(r.Host);
+                if (closed)
+                {
+                    CustodyOutcome o = SkiCustodyRules.Decide(r.State, CustodyEvent.CloseLift, true, false);
+                    if (o == CustodyOutcome.Reroute)
+                        Reroute(r, now);
+                    continue;
+                }
+                if (r.Day && r.State == CustodyState.Line && SkiLiftDayRules.InLine(now, r.Deadline, r.ReadyAt) == LineExit.Leave)
+                    StartLeaving(r, now, r.Host);
+            }
+            foreach (Entity b in m_DirtyLines)
+                LayOutLine(b, now);
+            m_DirtyLines.Clear();
+            // one summary line per game hour while the day runs (log discipline: silence must be impossible)
+            if (m_Intercepted > 0 && (m_LastDayLog == 0 || now - m_LastDayLog >= SkiCustodyRules.HoldWindowFrames))
+            {
+                m_LastDayLog = now;
+                Mod.Log.Info($"Riders [day]: {CountDay()} day skiers in custody; this load {m_Intercepted} taken in, {m_Boarded} boardings, " +
+                             $"{m_Laps} laps, {m_Leaving} leaving, {m_LeftDay} released at their lodge ({m_VisitsEnded} visits ended at the " +
+                             $"deadline), {m_Rerouted} rerouted at frame {now}");
+            }
+        }
+
+        private uint m_LastDayLog;
+
+        /// <summary>The line at this base laid out: ready riders in line order on the corral slots, visible up to VisibleSlots.</summary>
+        private void LayOutLine(Entity baseStation, uint now)
+        {
+            if (!m_LineAnchors.TryGetValue(baseStation, out Anchor a) || !Live(a.Entity))
+                return;
+            EntityManager em = EntityManager;
+            m_DayScratch.Clear();
+            foreach (Rider r in m_Riders.Values)
+            {
+                if (r.Vehicle != a.Entity || r.State != CustodyState.Line)
+                    continue;
+                if (r.Leaving || !SkiLiftDayRules.AtOrAfter(now, r.ReadyAt))
+                {
+                    Hide(r);
+                    continue;
+                }
+                m_DayScratch.Add(r);
+            }
+            m_DayScratch.Sort((x, y) => SkiLiftDayRules.LineOrder(false, x.ReadyAt, x.Body.Index, false, y.ReadyAt, y.Body.Index));
+            Transform pose = em.GetComponentData<Transform>(a.Entity);
+            float depth = 0f;
+            if (m_BaseLoop.TryGetValue(baseStation, out int l))
+            {
+                int ti = m_Loops[l].TypeIndex;
+                if (ti >= 0 && ti < SkiCatalog.Lifts.Count)
+                    depth = SkiLiftDayRules.TerminalDepthM(SkiCatalog.Lifts[ti].Id);
+            }
+            TerrainHeightData heights = m_Terrain.GetHeightData();
+            for (int i = 0; i < m_DayScratch.Count; i++)
+            {
+                Rider r = m_DayScratch[i];
+                if (!RiderLive(r))
+                    continue;
+                if (i >= SkiLiftDayRules.VisibleSlots)
+                {
+                    Hide(r);
+                    continue;
+                }
+                float2 xz = SkiLiftDayRules.CorralSlot(i, depth, out float2 face);
+                float3 local = new float3(xz.x, 0f, xz.y);
+                if (heights.isCreated)
+                {
+                    float3 world = pose.m_Position + math.mul(pose.m_Rotation, local);
+                    local.y = TerrainUtils.SampleHeight(ref heights, world) - pose.m_Position.y;
+                }
+                quaternion look = quaternion.LookRotationSafe(new float3(face.x, 0f, face.y), math.up());
+                em.SetComponentData(r.Body, new Relative { m_Position = local, m_Rotation = look, m_BoneIndex = new int3(0, -1, -1) });
+                if (em.HasComponent<RidePassengerAnimation>(r.Body))
+                    em.SetComponentData(r.Body, new RidePassengerAnimation { m_Activity = (byte)ActivityType.Standing });
+                Show(r);
+            }
+        }
+
+        // ================================================================ top, leave, reroute
+
+        /// <summary>A day rider at the top (S1a did not take it): a lap or the way home, hidden on its lift's line anchor. False when the
+        /// line anchor cannot be made (the caller releases at the top as L1).</summary>
+        private bool DayAtTop(in RideLoop loop, Rider r)
+        {
+            uint now = m_Simulation.frameIndex;
+            Anchor line = AnchorAt(loop.Base, SkiCustodyRules.KindLineAnchor);
+            if (line == null)
+                return false;
+            uint run = SkiLiftDayRules.RunDownFrames(LengthOf(loop));
+            Hand(r, line.Entity, float3.zero, ActivityType.Standing);
+            r.State = CustodyState.Line;
+            r.Host = loop.Base;
+            r.HeldSince = now;
+            Hide(r);
+            if (SkiLiftDayRules.AtTop(now, r.Deadline, run) == TopExit.Lap)
+            {
+                r.ReadyAt = now + run;
+                m_Laps++;
+            }
+            else
+            {
+                r.Leaving = true;
+                r.ReadyAt = now + run + SkiLiftDayRules.WalkFrames(DistanceTo(loop.Base, r.Lodge));
+                m_Leaving++;
+            }
+            m_DirtyLines.Add(loop.Base);
+            return true;
+        }
+
+        /// <summary>The way home from the line: hidden, released at the lodge after the walk.</summary>
+        private void StartLeaving(Rider r, uint now, Entity from)
+        {
+            r.Leaving = true;
+            r.ReadyAt = now + SkiLiftDayRules.WalkFrames(DistanceTo(from, r.Lodge));
+            Hide(r);
+            m_Leaving++;
+            m_DirtyLines.Add(r.Host);
+        }
+
+        /// <summary>Released at its lodge's walk lanes (the station's when the lodge is gone); a day past its deadline ends the visit.</summary>
+        private void LeaveNow(Rider r, uint now)
+        {
+            bool endVisit = r.Day && SkiLiftDayRules.AtOrAfter(now, r.Deadline);
+            Entity spot = r.Day && Live(r.Lodge) ? r.Lodge : Entity.Null;
+            ReleaseRider(r, null, spot, endVisit);
+            m_LeftDay++;
+        }
+
+        /// <summary>Close lift on a line or holding rider: to the line of another lift in reach of its lodge (its station when it has no
+        /// lodge) that takes riders, after the walk there; with none, a day skier leaves for its lodge and any other rider is released at
+        /// its station.</summary>
+        private void Reroute(Rider r, uint now)
+        {
+            Entity from = r.Host;
+            Entity to = NearestOpenLift(Live(r.Lodge) ? r.Lodge : from, from);
+            Anchor line = to != Entity.Null ? AnchorAt(to, SkiCustodyRules.KindLineAnchor) : null;
+            if (line != null)
+            {
+                Hand(r, line.Entity, float3.zero, ActivityType.Standing);
+                r.State = CustodyState.Line;
+                r.Host = to;
+                r.HeldSince = now;
+                r.ReadyAt = now + SkiLiftDayRules.WalkFrames(DistanceTo(from, to));
+                Hide(r);
+                m_Rerouted++;
+                m_DirtyLines.Add(from);
+                m_DirtyLines.Add(to);
+                return;
+            }
+            if (r.Day)
+            {
+                if (r.State == CustodyState.Holding)
+                {
+                    Anchor own = AnchorAt(from, SkiCustodyRules.KindLineAnchor);
+                    if (own == null)
+                    {
+                        LeaveNow(r, now);
+                        return;
+                    }
+                    Hand(r, own.Entity, float3.zero, ActivityType.Standing);
+                    r.State = CustodyState.Line;
+                }
+                StartLeaving(r, now, from);
+                return;
+            }
+            ReleaseRider(r, null);
+            m_ReleasedEvent++;
+        }
+
+        /// <summary>The base station nearest <paramref name="near"/> within LiftReachM whose lift takes riders now (running, not closed by
+        /// the player, its area open), other than <paramref name="except"/>. Null when none.</summary>
+        private Entity NearestOpenLift(Entity near, Entity except)
+        {
+            EntityManager em = EntityManager;
+            if (!Live(near) || !em.HasComponent<Transform>(near))
+                return Entity.Null;
+            float3 p = em.GetComponentData<Transform>(near).m_Position;
+            Entity best = Entity.Null;
+            float bestD = SkiLiftDayRules.LiftReachM;
+            m_Bases.Clear();
+            foreach (KeyValuePair<Entity, int> kv in m_BaseLoop)
+                m_Bases.Add(kv.Key);
+            foreach (Entity b in m_Bases)
+            {
+                if (b == except || !AcceptsRiders(b) || ClosedForRiders(b))
+                    continue;
+                float d = math.distance(em.GetComponentData<Transform>(b).m_Position.xz, p.xz);
+                if (d <= bestD)
+                {
+                    bestD = d;
+                    best = b;
+                }
+            }
+            return best;
+        }
+
+        // ================================================================ the arrival intercept
+
+        private void Intercept()
+        {
+            if (m_SkiDays == null || m_BaseLoop.Count == 0 || m_Time == null)
+                return;
+            double hour = SkiDayRules.HourOf(m_Time.normalizedTime);
+            bool hours = hour >= SkiDayRules.ClaimStartHour && hour < SkiDayRules.NightCloseHour;
+            if (!hours)
+                return;
+            if (!m_Claimed.IsCreated)
+                m_Claimed = new NativeParallelHashSet<Entity>(256, Allocator.Persistent);
+            if (m_SkiDays.CopyClaimedCitizens(m_Claimed) == 0)
+                return;
+            EntityManager em = EntityManager;
+            uint now = m_Simulation.frameIndex;
+            m_LodgeLift.Clear();
+            int taken = 0;
+            using (NativeArray<Entity> citizens = m_Claimed.ToNativeArray(Allocator.Temp))
+            {
+                foreach (Entity citizen in citizens)
+                {
+                    if (taken >= InterceptCap)
+                        break;
+                    if (!em.Exists(citizen) || !em.TryGetComponent(citizen, out CurrentTransport ct) || !em.TryGetComponent(citizen, out Leisure leisure))
+                        continue;
+                    Entity creature = ct.m_CurrentTransport;
+                    if (!Live(creature) || !em.HasComponent<Game.Creatures.Resident>(creature) || !em.HasComponent<HumanCurrentLane>(creature) ||
+                        em.HasComponent<CurrentVehicle>(creature) || em.HasComponent<Unspawned>(creature) || em.HasComponent<Temp>(creature) ||
+                        !em.TryGetComponent(creature, out Target target) || m_Riders.ContainsKey(creature))
+                        continue;
+                    Entity lodge = target.m_Target;
+                    if (lodge == Entity.Null || lodge != leisure.m_TargetAgent || !Live(lodge) || !em.HasComponent<Transform>(lodge))
+                        continue;
+                    float3 at = em.GetComponentData<Transform>(creature).m_Position;
+                    float3 lodgePos = em.GetComponentData<Transform>(lodge).m_Position;
+                    float toLodge = math.distance(at.xz, lodgePos.xz);
+                    if (toLodge > SkiLiftDayRules.InterceptRadiusM)
+                        continue;
+                    if (!m_LodgeLift.TryGetValue(lodge, out Entity lift))
+                        m_LodgeLift[lodge] = lift = NearestOpenLift(lodge, Entity.Null);
+                    if (!SkiLiftDayRules.Intercept(toLodge, lift != Entity.Null, true, now, leisure.m_LastPossibleFrame))
+                        continue;
+                    Anchor a = AnchorAt(lift, SkiCustodyRules.KindLineAnchor);
+                    if (a == null || !CanSeat(creature))
+                        continue;
+                    var r = new Rider
+                    {
+                        Body = creature, State = CustodyState.Line, Vehicle = a.Entity, Host = lift, HeldSince = now, Day = true,
+                        Deadline = leisure.m_LastPossibleFrame,
+                        ReadyAt = now + SkiLiftDayRules.WalkFrames(math.distance(at.xz, LoadPointOf(lift).xz)),
+                    };
+                    Board(r, a.Entity, float3.zero, ActivityType.Standing);
+                    Hide(r);
+                    m_DirtyLines.Add(lift);
+                    m_Intercepted++;
+                    taken++;
+                }
+            }
+            if (taken > 0 && m_Intercepted == taken)
+                Mod.Log.Info($"Riders [day]: first arrivals taken into the lift lines ({taken} skiers this pass) at frame {now}");
+        }
+
+        /// <summary>Adoption at load (L1's rebuild): a rider whose citizen's Leisure aims at its lodge is a day skier again; its deadline is
+        /// the Leisure's; a hidden rider stays hidden until the next line pass lays it out (claims are memory-only: the guest counter's
+        /// first scan after the load takes these riders as its baseline, so nobody pays twice).</summary>
+        private void AdoptDay(Rider r)
+        {
+            EntityManager em = EntityManager;
+            if (r.Citizen == Entity.Null || !em.Exists(r.Citizen) || !em.TryGetComponent(r.Citizen, out Leisure l) || r.Lodge == Entity.Null ||
+                l.m_TargetAgent != r.Lodge)
+                return;
+            r.Day = true;
+            r.Deadline = l.m_LastPossibleFrame;
+        }
+
+        // ================================================================ helpers
+
+        /// <summary>Hidden (Unspawned): walking, skiing down or past the drawn slots. Vanilla hides passengers the same way
+        /// (FinishEnterVehicle).</summary>
+        private void Hide(Rider r)
+        {
+            EntityManager em = EntityManager;
+            if (em.HasComponent<Unspawned>(r.Body))
+                return;
+            em.AddComponent<Unspawned>(r.Body);
+            em.AddComponent<BatchesUpdated>(r.Body);
+        }
+
+        private void Show(Rider r)
+        {
+            EntityManager em = EntityManager;
+            if (!em.HasComponent<Unspawned>(r.Body))
+                return;
+            em.RemoveComponent<Unspawned>(r.Body);
+            em.AddComponent<BatchesUpdated>(r.Body);
+        }
+
+        private float DistanceTo(Entity a, Entity b)
+        {
+            EntityManager em = EntityManager;
+            if (!Live(a) || !Live(b) || !em.HasComponent<Transform>(a) || !em.HasComponent<Transform>(b))
+                return 0f;
+            return math.distance(em.GetComponentData<Transform>(a).m_Position.xz, em.GetComponentData<Transform>(b).m_Position.xz);
+        }
+
+        private float LengthOf(in RideLoop loop) => loop.LengthM > 0f ? loop.LengthM : DistanceTo(loop.Base, loop.Top);
+
+        private float3 LoadPointOf(Entity baseStation)
+        {
+            if (m_BaseLoop.TryGetValue(baseStation, out int l) && m_Loops[l].LoadKnown)
+                return m_Loops[l].LoadPoint;
+            return EntityManager.GetComponentData<Transform>(baseStation).m_Position;
+        }
+
+        /// <summary>The line anchor's pose: at the lift's load point on the terrain, facing the carriers' travel (CorralSlot's frame).</summary>
+        private bool LinePose(Entity station, out Transform pose)
+        {
+            pose = default;
+            if (!m_BaseLoop.TryGetValue(station, out int l) || !m_Loops[l].LoadKnown)
+                return false;
+            RideLoop loop = m_Loops[l];
+            float3 p = loop.LoadPoint;
+            TerrainHeightData heights = m_Terrain.GetHeightData();
+            if (heights.isCreated)
+                p.y = TerrainUtils.SampleHeight(ref heights, p);
+            float3 dir = math.normalizesafe(new float3(loop.LoadDir.x, 0f, loop.LoadDir.z), new float3(0f, 0f, 1f));
+            pose = new Transform(p, quaternion.LookRotationSafe(dir, math.up()));
+            return true;
+        }
+
+        private string DevDayJson() =>
+            $"\"intercepted\":{m_Intercepted},\"boarded\":{m_Boarded},\"laps\":{m_Laps},\"leaving\":{m_Leaving},\"leftDay\":{m_LeftDay}," +
+            $"\"visitsEnded\":{m_VisitsEnded},\"rerouted\":{m_Rerouted},\"closeApplied\":{m_CloseApplied},\"openApplied\":{m_OpenApplied}," +
+            $"\"dayRiders\":{CountDay()},";
+
+        private int CountDay()
+        {
+            int n = 0;
+            foreach (Rider r in m_Riders.Values)
+                if (r.Day)
+                    n++;
+            return n;
+        }
+
+        /// <summary>Dev (bridge op rider "day"): per base station of a known lift, its service and the day counts.</summary>
+        public string DevDay()
+        {
+            var parts = new List<string>();
+            foreach (KeyValuePair<Entity, int> kv in m_BaseLoop)
+            {
+                Entity b = kv.Key;
+                if (!Live(b))
+                    continue;
+                DayCounts(b, out int line, out int carriers, out int way);
+                RideLoop loop = m_Loops[kv.Value];
+                parts.Add($"{{\"base\":\"{b.Index}:{b.Version}\",\"service\":\"{ServiceOf(b)}\",\"line\":{line},\"carriers\":{carriers}," +
+                          $"\"onTheWay\":{way},\"loadKnown\":{(loop.LoadKnown ? "true" : "false")},\"areaClosed\":{(AreaClosed(loop) ? "true" : "false")}}}");
+            }
+            return "[" + string.Join(",", parts) + "]";
+        }
+    }
+}

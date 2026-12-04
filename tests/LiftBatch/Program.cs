@@ -132,6 +132,7 @@ namespace LiftBatch
             LoopHoldTests.Run(Check);
             CustodyRulesTests.Run(Check);
             LiftRiderTests.Run(Check);
+            LiftDayTests.Run(Check);
             ServedLinkTests.Run(Check);
             LiftPlannerTests.Run(Check);
             foreach (string line in LiftPlannerTests.Report)

@@ -28,6 +28,7 @@
     <Compile Include="RulesStampTests.cs" />
     <Compile Include="PassPlanTests.cs" />
     <Compile Include="CustodyVehicleTests.cs" />
+    <Compile Include="LiftServiceTests.cs" />
     <Compile Include="EngineShims.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SaveLayouts.cs" Link="SaveLayouts.cs" />
     <!-- the persisted types -->
@@ -46,6 +47,8 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiPassPlan.cs" Link="SkiPassPlan.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiSeasonPassArea.cs" Link="SkiSeasonPassArea.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiCustodyVehicle.cs" Link="SkiCustodyVehicle.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiLiftService.cs" Link="SkiLiftService.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiLiftDayRules.cs" Link="SkiLiftDayRules.cs" />
     <!-- SL-CV4: the pure custody rules mirror the kinds; PowerDebounce reads LiftLoopHold's LoopGate. -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiCustodyRules.cs" Link="SkiCustodyRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\LiftLoopHold.cs" Link="LiftLoopHold.cs" />

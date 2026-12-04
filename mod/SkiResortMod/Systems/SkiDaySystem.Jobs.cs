@@ -230,6 +230,7 @@ namespace SkiResortMod.Systems
             // destination fee's base), and OnDefault = its plan in force is the Options default (it honors pool passes).
             public int Ticket, PassEarly;
             public byte OnDefault;
+            public int LiftPeople;   // 1.1 L2: the lift term in skiers a day (SkiDaySystem.LiftPeopleOf), -1 = ungated
         }
 
         /// <summary>One active lodge of the snapshot (the sign itself excluded). Lodges of one area are contiguous.
@@ -273,6 +274,7 @@ namespace SkiResortMod.Systems
             // 1.0.5 parking gate: the room without parking (carless guests: walk, bus, transit), the parking term (-1 = ungated), the car claims
             // sent past a full lot to another lodge in reach, and the car decisions refused because every lot in reach was full (last sighting).
             public int CapacityCarless, ParkingPeople, ParkingRedirected, ParkingRefused;
+            public int LiftPeople;   // 1.1 L2: the lift term (-1 = ungated), the hub's limit row reads it with Limit == Lifts
             public byte ParkingFull;   // 1.0.5: every gated pool of the area's target lodges had no room at this pass (measure)
         }
 
@@ -440,6 +442,7 @@ namespace SkiResortMod.Systems
             // Read-write: the deadline pull writes Leisure.m_LastPossibleFrame of the claim's own citizen. It is the only RW lookup in the job
             // (engine notes).
             public ComponentLookup<Leisure> Leisures;
+            [ReadOnly] public NativeParallelHashMap<Entity, Entity> Custody;   // 1.1 L2: day skiers in lift custody -> their lodge (= at it)
             [ReadOnly] public ComponentLookup<CurrentBuilding> CurrentBuildings;
             [ReadOnly] public NativeParallelHashMap<Entity, int> AreaOfSign;
             [ReadOnly] public NativeParallelHashMap<Entity, int> LodgeIndex;
@@ -550,7 +553,8 @@ namespace SkiResortMod.Systems
                     bool gone = !Citizens.HasComponent(c.Citizen) || Deleteds.HasComponent(c.Citizen);
                     bool hasL = Leisures.TryGetComponent(c.Citizen, out Leisure l);
                     bool hasCb = CurrentBuildings.TryGetComponent(c.Citizen, out CurrentBuilding cb);
-                    bool at = hasCb && cb.m_CurrentBuilding == c.Lodge;
+                    bool at = (hasCb && cb.m_CurrentBuilding == c.Lodge) ||
+                              (Custody.TryGetValue(c.Citizen, out Entity custodyLodge) && custodyLodge == c.Lodge);
                     bool inBuilding = hasCb && cb.m_CurrentBuilding != Entity.Null;
                     bool atOrigin = inBuilding && cb.m_CurrentBuilding == c.Origin;
                     Entity building = inBuilding ? cb.m_CurrentBuilding : Entity.Null;   // exit place and follow
@@ -1713,6 +1717,7 @@ namespace SkiResortMod.Systems
                     int act = a < ActiveNow.Length ? ActiveNow[a] : 0;
                     // 1.0.5 parking gate. The area state follows the room without parking (carless guests still come when the lots are full);
                     // car guests check the room with parking (ClaimOut.CapacityPeople, the hub's number) and their pool's room.
+                    capacity = SkiDayRules.CapacityWithLifts(capacity, aj.LiftPeople, ref limit);   // 1.1 L2: every guest rides the lifts
                     int capacityCarless = SkiDayRules.CapacityPeople(capacity);
                     int parkingPeople = ParkingPeopleOf(aj, act);
                     capacity = SkiDayRules.CapacityWithParking(capacity, parkingPeople, ref limit);
@@ -1742,6 +1747,7 @@ namespace SkiResortMod.Systems
                         LodgeCapacity = (int)math.min(lodgeCapacity, (long)int.MaxValue),
                         CapacityCarless = capacityCarless,
                         ParkingPeople = parkingPeople,
+                        LiftPeople = aj.LiftPeople,
                         ParkingFull = (byte)(parkingPeople >= 0 && parkingPeople <= act ? 1 : 0),
                     };
                     if (state == SkiDayRules.AreaState.Open)
