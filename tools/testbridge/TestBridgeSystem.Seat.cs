@@ -241,7 +241,8 @@ namespace SkiTestBridge
                 em.AddComponent<AmusementRideCart>(vehicle);
             Entity citizen = em.GetComponentData<Game.Creatures.Resident>(c).m_Citizen;
             Game.Creatures.Resident res = em.GetComponentData<Game.Creatures.Resident>(c);
-            res.m_Flags &= ~(ResidentFlags.WaitingTransport | ResidentFlags.Arrived | ResidentFlags.Hangaround);
+            // = SkiCustodyRelease.SeatClearFlags: Disembarking left on a rider makes vanilla walk it out of our vehicle (WAVE1-MERGE 5.8)
+            res.m_Flags &= ~(ResidentFlags.WaitingTransport | ResidentFlags.Arrived | ResidentFlags.Hangaround | ResidentFlags.Disembarking);
             res.m_Flags |= ResidentFlags.InVehicle;
             res.m_Timer = 0;
             em.SetComponentData(c, res);

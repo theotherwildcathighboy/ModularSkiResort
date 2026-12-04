@@ -105,9 +105,26 @@ namespace SkiResortMod.Systems
         {
             if (!m_InGame || !OnCarrier(creature, carrier))
                 return false;
+            // A day skier that ends its day at the run's end (SkiCarrierRules.AtBottom: no lap before the deadline, or no line) goes home
+            // from the bottom: it counts as leaving and as released at the end of its day like a rider released at its lodge (wave-1 5.5.3:
+            // `leaving` missed them), and past its deadline its visit ends (LeaveNow's rule).
+            bool day = m_OnCarrier.TryGetValue(creature, out CarrierDay d) && d.Day;
             m_OnCarrier.Remove(creature);
             Rider r = Adopted(creature, carrier, host, CustodyState.SkiCarrier);
-            ReleaseRider(r, null);
+            if (day)
+            {
+                r.Day = true;
+                r.Lodge = d.Lodge;
+                r.Deadline = d.Deadline;
+            }
+            bool endVisit = day && SkiLiftDayRules.AtOrAfter(m_Simulation.frameIndex, d.Deadline);
+            ReleaseRider(r, null, endVisit: endVisit);
+            if (day)
+            {
+                m_Leaving++;
+                m_LeftDay++;
+                m_SkiHome++;
+            }
             return !EntityManager.HasComponent<CurrentVehicle>(creature);
         }
 

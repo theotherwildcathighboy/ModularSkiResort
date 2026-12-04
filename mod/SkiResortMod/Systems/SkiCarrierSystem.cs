@@ -1184,7 +1184,7 @@ namespace SkiResortMod.Systems
         private void HandTo(Entity body, Entity vehicle, byte board)
         {
             EntityManager em = EntityManager;
-            em.SetComponentData(body, new CurrentVehicle(vehicle, CreatureVehicleFlags.Ready));
+            em.SetComponentData(body, new CurrentVehicle(vehicle, CreatureVehicleFlags.Ready));   // SEAT-OK: a hand from L1's chair or carrier
             em.SetComponentData(body, new Relative { m_Position = float3.zero, m_Rotation = quaternion.identity, m_BoneIndex = new int3(0, -1, -1) });
             if (em.HasComponent<RidePassengerAnimation>(body))
                 em.SetComponentData(body, new RidePassengerAnimation { m_Activity = (byte)SkiStance.ActivityFor(board) });

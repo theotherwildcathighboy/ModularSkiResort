@@ -87,6 +87,34 @@ function checkLaneObject(file, text) {
   return out;
 }
 
+// Rule SEAT (wave 1, WAVE1-MERGE section 5.8): a method that writes `new CurrentVehicle(` (a seat) clears the exit-trigger Resident flags
+// (SkiCustodyRelease.SeatClearFlags, or ResidentFlags.Disembarking spelled out where the mod's constant is out of reach), or carries
+// "// SEAT-OK: <reason>" on the write (a hand between our own vehicles: the rider was seated, and cleared, before). A walker that just
+// left a car keeps Disembarking until its first walking tick; seated with it, vanilla's TickInVehicle walks it out of our vehicle.
+// Rule GROUPSEAT: custody never seats a walking group member (vanilla moves a follower into and out of its leader's vehicle). Every method
+// that calls `Board(` also calls `CanSeat(`, and the CanSeat method checks `InWalkingGroup(`.
+const seatWrite = /new\s+(Game\.Creatures\.)?CurrentVehicle\s*\(/;
+const seatClear = /\bSeatClearFlags\b|ResidentFlags\.Disembarking/;
+const boardCall = /(^|[^\w.])Board\s*\(/;
+const boardDef = /\bvoid\s+Board\s*\(/;
+
+function checkSeat(file, text) {
+  const out = [];
+  const lines = text.split(/\r?\n/);
+  lines.forEach((line, i) => {
+    const code = line.replace(/\/\/.*$/, "");
+    if (line.trim().startsWith("//"))
+      return;
+    if (seatWrite.test(code) && !/SEAT-OK:/.test(line) && !seatClear.test(enclosingMethod(lines, i)))
+      out.push(`SEAT ${file}:${i + 1}: a seat that leaves the exit-trigger flags (SkiCustodyRelease.SeatClearFlags: Disembarking) on the rider: ${line.trim()}`);
+    if (boardCall.test(code) && !boardDef.test(code) && !/\bCanSeat\s*\(/.test(enclosingMethod(lines, i)))
+      out.push(`GROUPSEAT ${file}:${i + 1}: a Board without CanSeat in its method (custody never seats a walking group member): ${line.trim()}`);
+    if (/\bbool\s+CanSeat\s*\(/.test(code) && !/\bInWalkingGroup\s*\(/.test(enclosingMethod(lines, i)))
+      out.push(`GROUPSEAT ${file}:${i + 1}: CanSeat does not check InWalkingGroup: ${line.trim()}`);
+  });
+  return out;
+}
+
 function walk(dir, out) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     const p = path.join(dir, e.name);
@@ -135,8 +163,22 @@ if (process.argv.includes("--self-test")) {
     const got = checkLaneObject("X.cs", text).length;
     if (got !== want) { console.error(`check-custody self-test (lane object): ${JSON.stringify(text)}: ${got} findings, want ${want}`); bad++; }
   }
+  const seatCases = [
+    // wave 1: the seat cleared WaitingTransport | Arrived | Hangaround only, a car arrival kept Disembarking
+    ["private void Board(Rider r, Entity vehicle)\n{\n    res.m_Flags &= ~(ResidentFlags.WaitingTransport | ResidentFlags.Arrived);\n    Set(c, new CurrentVehicle(vehicle, CreatureVehicleFlags.Ready));\n}", 1],
+    ["private void Board(Rider r, Entity vehicle)\n{\n    res.m_Flags &= ~SkiCustodyRelease.SeatClearFlags;\n    Set(c, new CurrentVehicle(vehicle, CreatureVehicleFlags.Ready));\n}", 0],
+    ["private void Hand(Rider r, Entity vehicle)\n{\n    em.SetComponentData(c, new CurrentVehicle(vehicle, 0));   // SEAT-OK: between our vehicles\n}", 0],
+    ["private void Intercept()\n{\n    Board(r, a.Entity, float3.zero, ActivityType.Standing);\n}", 1],
+    ["private void Intercept()\n{\n    if (!CanSeat(creature)) return;\n    Board(r, a.Entity, float3.zero, ActivityType.Standing);\n}", 0],
+    ["private bool CanSeat(Entity c)\n{\n    return Live(c) && !em.HasComponent<CurrentVehicle>(c);\n}", 1],
+    ["private bool CanSeat(Entity c)\n{\n    return Live(c) && !InWalkingGroup(em, c);\n}", 0],
+  ];
+  for (const [text, want] of seatCases) {
+    const got = checkSeat("X.cs", text).length;
+    if (got !== want) { console.error(`check-custody self-test (seat): ${JSON.stringify(text)}: ${got} findings, want ${want}`); bad++; }
+  }
   if (bad) process.exit(1);
-  console.log(`check-custody self-test: PASS (${cases.length + resetCases.length + laneCases.length} cases)`);
+  console.log(`check-custody self-test: PASS (${cases.length + resetCases.length + laneCases.length + seatCases.length} cases)`);
   process.exit(0);
 }
 
@@ -145,15 +187,17 @@ const files = walk(root, []);
 for (const file of files) {
   const text = fs.readFileSync(file, "utf8");
   failures.push(...check(path.relative(root, file), text), ...checkReset(path.relative(root, file), text),
-                ...checkLaneObject(path.relative(root, file), text));
+                ...checkLaneObject(path.relative(root, file), text), ...checkSeat(path.relative(root, file), text));
 }
 const bridgeRoot = path.join(__dirname, "testbridge");
 const bridgeFiles = fs.existsSync(bridgeRoot) ? walk(bridgeRoot, []) : [];
-for (const file of bridgeFiles)
-  failures.push(...checkLaneObject(path.relative(path.join(__dirname, ".."), file), fs.readFileSync(file, "utf8")));
+for (const file of bridgeFiles) {
+  const rel = path.relative(path.join(__dirname, ".."), file), text = fs.readFileSync(file, "utf8");
+  failures.push(...checkLaneObject(rel, text), ...checkSeat(rel, text));
+}
 if (failures.length) {
   console.error("check-custody: FAIL\n  " + failures.join("\n  "));
   process.exit(1);
 }
 console.log(`check-custody: PASS (${files.length} mod + ${bridgeFiles.length} bridge files; creature deletes only in ${[...owners].join(" / ")}; ` +
-            `every release resets the walker; every placement leaves its old lane)`);
+            `every release resets the walker; every placement leaves its old lane; every seat clears Disembarking and skips walking groups)`);

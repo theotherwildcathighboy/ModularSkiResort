@@ -18,6 +18,13 @@ namespace SkiResortMod.Systems
 {
     public static class SkiCustodyRelease
     {
+        /// <summary>The Resident flags a seat clears (gate SEAT in tools/check-custody.js; WAVE1-MERGE 5.8). Disembarking is the one that
+        /// matters: a walker that just left a car or bus keeps it until its first walking tick (ResidentAISystem.TickWalking :1418-1420,
+        /// decompile 1.7.0f1), and vanilla's TickInVehicle (:1302-1305) walks a rider that has it out of whatever vehicle it sits in, ours
+        /// included, behind custody's back (wave 1: day skiers arrive by car next to the lodge).</summary>
+        public const Game.Creatures.ResidentFlags SeatClearFlags = Game.Creatures.ResidentFlags.WaitingTransport | Game.Creatures.ResidentFlags.Arrived |
+            Game.Creatures.ResidentFlags.Hangaround | Game.Creatures.ResidentFlags.Disembarking;
+
         /// <summary>The released walker's PathOwner: Obsolete only, element index 0.</summary>
         public static PathOwner ResetPath(PathOwner po)
         {

@@ -268,6 +268,7 @@ namespace SkiResortMod.Systems
                 RefreshLoops();
                 if (m_AdoptPending)
                     Adopt();
+                GroupGuard();   // before anything else: no walking group stays in custody (SkiRiderSystem.Group.cs)
                 if (!m_DeletedCarts.IsEmptyIgnoreFilter)
                     OnCarriersDeleted();
                 if (m_Riders.Count > 0 || m_Anchors.Count > 0)
@@ -927,11 +928,13 @@ namespace SkiResortMod.Systems
 
         // ================================================================ primitives
 
+        /// <summary>Custody may take this creature: a live resident, on foot, in no table, and in no walking group (vanilla walks a follower
+        /// into and out of its leader's vehicle; SkiRiderSystem.Group.cs, PIPELINE "custody never takes a group member").</summary>
         private bool CanSeat(Entity c)
         {
             EntityManager em = EntityManager;
             return Live(c) && em.HasComponent<Game.Creatures.Resident>(c) && !em.HasComponent<CurrentVehicle>(c) && !m_Riders.ContainsKey(c) &&
-                   !em.HasComponent<Temp>(c);
+                   !em.HasComponent<Temp>(c) && (!m_GroupGuard || !InWalkingGroup(em, c));
         }
 
         /// <summary>Takes a walker out of its place the way vanilla boarding does: out of its lane's LaneObject buffer when it walks on a
@@ -960,7 +963,7 @@ namespace SkiResortMod.Systems
             Game.Creatures.Resident res = em.GetComponentData<Game.Creatures.Resident>(c);
             r.Citizen = res.m_Citizen;
             r.Lodge = em.HasComponent<Target>(c) ? em.GetComponentData<Target>(c).m_Target : Entity.Null;
-            res.m_Flags &= ~(ResidentFlags.WaitingTransport | ResidentFlags.Arrived | ResidentFlags.Hangaround);
+            res.m_Flags &= ~SkiCustodyRelease.SeatClearFlags;   // Disembarking among them: vanilla would walk the rider out of our vehicle
             res.m_Flags |= ResidentFlags.InVehicle;
             res.m_Timer = 0;
             em.SetComponentData(c, res);
@@ -987,7 +990,7 @@ namespace SkiResortMod.Systems
         {
             EntityManager em = EntityManager;
             Entity c = r.Body;
-            em.SetComponentData(c, new CurrentVehicle(vehicle, CreatureVehicleFlags.Ready));
+            em.SetComponentData(c, new CurrentVehicle(vehicle, CreatureVehicleFlags.Ready));   // SEAT-OK: a hand between our vehicles (seated by Board)
             em.SetComponentData(c, new Relative { m_Position = offset, m_Rotation = quaternion.identity, m_BoneIndex = new int3(0, -1, -1) });
             if (em.HasComponent<RidePassengerAnimation>(c))
                 em.SetComponentData(c, new RidePassengerAnimation { m_Activity = (byte)activity });
@@ -1070,6 +1073,10 @@ namespace SkiResortMod.Systems
             em.SetComponentData(c, res);
             TraceReleased(c, m_ResetPathOnRelease);
             Forget(r);
+            if ((m_DevDayOff & DayLogRelease) != 0)
+                Mod.Log.Info($"Riders [dev-release]: {c.Index}:{c.Version} {r.State} day={r.Day} leaving={r.Leaving} endVisit={endVisit} " +
+                             $"vehicle {r.Vehicle.Index}:{r.Vehicle.Version} host {host.Index}:{host.Version} -> {spot} at ({world.m_Position.x:F0}, " +
+                             $"{world.m_Position.y:F0}, {world.m_Position.z:F0}), group={InWalkingGroup(em, c)}, frame {m_Simulation.frameIndex}");
             if (why != null)
                 Mod.Log.Info($"Riders [release]: {c.Index}:{c.Version} released ({why}) to {spot} at frame {m_Simulation.frameIndex}");
         }
