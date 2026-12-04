@@ -17,7 +17,7 @@
 // - SC-10 run pick: fits by band, uniform among fits, the easiest run when none fits, -1 when empty.
 // - SC-11 the gear seam: the skis' axes are orthonormal, pitched along the slope, edged on the lean's side.
 // - SC-12 the boot oracle (DECISIONS 718): the 7 deg tilt + the slope share + leans to 25 deg keep the boot soles within 0.03 m of the
-//         ski plane, slopes 0 to 35 deg; the pole tips against the terrain go to the report.
+//         ski plane, slopes 0 to 35 deg; the pole tips (previews-d) stay above the terrain.
 // - SC-13 board roles: 25 % boarders, 35 % of them goofy, the same share in every tier.
 // - SC-14 the body frame: pitch 0 / yaw 0 = LookRotation, the tilt tips the up 7 deg forward, the lean survives, regular faces right.
 // - SC-P  host cost: 1,000 carriers posed and advanced per frame (managed .NET, no Burst: an upper bound of the job's worker time).
@@ -521,8 +521,8 @@ namespace LiftBatch
 
         /// <summary>SC-12 the boot oracle: at the production tilt (7 deg) and slope share, for slopes 0..35 deg and leans -25..25 deg, the
         /// boot soles (toe +0.15, heel -0.12, at the skis' boot points x +-0.10) stay within 0.03 m of the ski top plane (the skis are
-        /// edged by the lean, SkisAxes). The pole tips (authored at (-0.08 fwd, +-0.34 lat, 0.03 up) in the body frame) are measured
-        /// against the TERRAIN: the margin goes to the report (the inside tip of a hard turn digs in through the lean, not the tilt).</summary>
+        /// edged by the lean, SkisAxes). The pole tips (previews-d: authored at (-0.40 fwd, +-0.32 lat, 0.32 up) in the body frame) are measured
+        /// against the TERRAIN and stay above it at every slope and lean; the margin goes to the report.</summary>
         private static void Sc12BootOracle()
         {
             const string W = "skicarrier/SC-12";
@@ -551,9 +551,9 @@ namespace LiftBatch
                                 worstBootAt = $"slope {slope} lean {lean} boot ({x}, {z})";
                             }
                         }
-                    foreach (float x in new[] { -0.34f, 0.34f })
+                    foreach (float x in new[] { -0.32f, 0.32f })
                     {
-                        float h = math.dot(math.mul(body, new float3(x, 0.03f, -0.08f)), n);   // above the terrain plane
+                        float h = math.dot(math.mul(body, new float3(x, 0.32f, -0.40f)), n);   // above the terrain plane
                         if (h < worstTip)
                         {
                             worstTip = h;
@@ -565,7 +565,7 @@ namespace LiftBatch
                 }
             }
             s_Check(worstBoot <= 0.03f, W, $"boot off the skis {worstBoot:0.000} m at {worstBootAt}");
-            s_Check(worstTipNoLean >= 0f, W, $"a pole tip under the snow with no lean: {worstTipNoLean:0.000} m");
+            s_Check(worstTip >= 0f, W, $"a pole tip under the snow: {worstTip:0.000} m at {worstTipAt}");
             Report.Add($"SC-12 boots: worst {worstBoot:0.000} m off the ski plane ({worstBootAt}); pole tips: lowest {worstTipNoLean:0.000} m above the " +
                        $"snow with no lean, {worstTip:0.000} m with the lean ({worstTipAt})");
         }
