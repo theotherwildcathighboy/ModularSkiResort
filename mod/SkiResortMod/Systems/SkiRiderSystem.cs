@@ -354,6 +354,30 @@ namespace SkiResortMod.Systems
             return true;
         }
 
+        /// <summary>Dev (bridge op rider dayline, wave 4): puts a walking resident in this base station's line as a DAY rider, as the arrival
+        /// intercept takes one (Day, its lodge = the creature's Target, its deadline = DayDeadline of the citizen's Leisure), never ride-on: it
+        /// rides up, skis or transfers at the top (T317) and laps like any day skier. In line at once (no walk), standing visible. False when
+        /// the station has no lift, the anchor is missing, the creature has no live Target or its citizen no Leisure. Main thread.</summary>
+        public bool DevSeatDayInLine(Entity creature, Entity baseStation)
+        {
+            if (!m_InGame || m_Disabled || !CanSeat(creature) || !Live(baseStation) || !m_BaseLoop.ContainsKey(baseStation))
+                return false;
+            EntityManager em = EntityManager;
+            Entity citizen = em.GetComponentData<Game.Creatures.Resident>(creature).m_Citizen;
+            if (!em.TryGetComponent(creature, out Target target) || !Live(target.m_Target) || citizen == Entity.Null || !em.Exists(citizen) ||
+                !em.TryGetComponent(citizen, out Leisure leisure))
+                return false;
+            Anchor a = AnchorAt(baseStation, SkiCustodyRules.KindLineAnchor);
+            if (a == null)
+                return false;
+            uint now = m_Simulation.frameIndex;
+            var r = new Rider { Body = creature, State = CustodyState.Line, Vehicle = a.Entity, Host = baseStation, Day = true,
+                                Deadline = DayDeadline(leisure.m_LastPossibleFrame), HeldSince = now, ReadyAt = now };
+            Board(r, a.Entity, SkiCustodyRules.SlotOffset(a.NextSlot++), ActivityType.WaitingAccess);
+            m_DirtyLines.Add(baseStation);
+            return true;
+        }
+
         /// <summary>Releases a rider of ours the vanilla way at its composed pose (a custody exit). False when it is not ours.</summary>
         public bool Release(Entity creature)
         {
