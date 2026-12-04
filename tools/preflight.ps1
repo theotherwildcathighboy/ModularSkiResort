@@ -858,6 +858,16 @@ if ($LASTEXITCODE -ne 0) {
     $rows.Add("OK    LATEDELETE $(($ldOut | Select-Object -Last 1))")
 }
 
+# ---- 12c1. CUSTODY: no creature delete outside the custody core / heal; every new SkiCustodyVehicle marked SPARE-OK (1.1 L1, PIPELINE "custody") -----
+$cuOut = @(Invoke-Node (Join-Path $PSScriptRoot "check-custody.js"))
+$cuCode = $LASTEXITCODE
+$cuSelf = @(Invoke-Node (Join-Path $PSScriptRoot "check-custody.js") --self-test)
+if ($cuCode -ne 0 -or $LASTEXITCODE -ne 0) {
+    foreach ($l in ($cuOut + $cuSelf)) { $rows.Add("FAIL  CUSTODY $l"); $failures++ }
+} else {
+    $rows.Add("OK    CUSTODY $(($cuOut | Select-Object -Last 1)) | $(($cuSelf | Select-Object -Last 1))")
+}
+
 # ---- 12c2. PREFABID: a name-only PrefabID misses Editor-saved pack prefabs (r6-visuals, in game 2026-12-02; PIPELINE.md section 6) -----
 $piOut = @(Invoke-Node (Join-Path $PSScriptRoot "check-prefab-id.js"))
 if ($LASTEXITCODE -ne 0) {

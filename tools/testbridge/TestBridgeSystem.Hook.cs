@@ -14,7 +14,8 @@
 //   on      {mode:"auto" (hold while the host station stands, else release) | "hold" | "release", at:[x, z] (default: the lowest chair)}
 //   off     stops the hook (held riders stay on the anchor; use seat release)
 //   read    counters, held riders, orphaned EngagedInActivity, the anchor
-//   event   {what:"section" | "lift" | "station" | "poke"}: applied next PostTool. section = the line edge that carries the most riders.
+//   event   {what:"section" | "lift" | "station" | "poke" | "deleteall"}: applied next PostTool. section = the line edge that carries the
+//           most riders. deleteall = SkiDeleteAllSystem.Request (the Options button's path).
 
 using System;
 using System.Collections.Generic;
@@ -97,7 +98,18 @@ namespace SkiTestBridge
                 case "off": m_HookOn = false; return HookRead();
                 case "read": return HookRead();
                 case "event":
-                    m_HookEvent = (string)args["what"] ?? throw new ArgumentException("hook event: what (section, lift, station, poke)");
+                    m_HookEvent = (string)args["what"] ?? throw new ArgumentException("hook event: what (section, lift, station, poke, deleteall)");
+                    if (m_HookEvent == "deleteall")
+                    {
+                        // The production path: the Options button's request, run by SkiDeleteAllSystem within two frames.
+                        m_HookEvent = null;
+                        Type t = AppDomain.CurrentDomain.GetAssemblies().Select(x => x.GetType("SkiResortMod.Systems.SkiDeleteAllSystem")).FirstOrDefault(x => x != null)
+                            ?? throw new InvalidOperationException("SkiDeleteAllSystem is not loaded");
+                        t.GetMethod("Request").Invoke(null, new object[] { "bridge hook" });
+                        m_HookEvents++;
+                        HookNote("event deleteall: requested");
+                        return new JObject { ["queued"] = "deleteall" };
+                    }
                     return new JObject { ["queued"] = m_HookEvent };
                 default: throw new ArgumentException($"hook: unknown action '{action}' (on, off, read, event)");
             }

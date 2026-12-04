@@ -2,7 +2,10 @@
 // can hold citizens in custody: seated on our chairs, cabins and tram carriages, or held by 1.1 carriers and anchors. This build does not
 // drive them, so without this pass they would sit forever (spike Q6: a seated rider keeps EngagedInActivity, and CitizenBehaviorSystem,
 // TripNeededSystem, WorkerSystem and StudentSystem all skip a citizen with that tag), and the 1.1-only vehicles would show as checkered
-// placeholder boxes. The heal runs at each game load and once more 64 simulation frames later. Each pass takes two frames:
+// placeholder boxes. The heal runs at each game load, once more 64 simulation frames later, and (1.1 L1) every 4096 simulation frames after
+// that. 1.1 KEEP RULE (L1; the merge to main takes this version): a rider on a live carrier of ours (unmarked chair prefab with the cart tag,
+// or marked kinds 1-3) or on a marked anchor / carrier whose m_Host stands is SkiRiderSystem's and stays seated; only riders on placeholders,
+// kind-0 vehicles and anchors whose host is gone are released. Each pass takes two frames:
 //   frame A  1. A resident creature with CurrentVehicle = V is ours when V has SkiCustodyVehicle, OR V's prefab is one of our carrier
 //               prefabs (chair, cabin, carriage: SkiPrefabCatalogSystem.CarrierGripTops) and V has AmusementRideCart, OR V's prefab is a
 //               missing-prefab placeholder (PrefabData disabled, ResolvePrefabsSystem.cs:536-544, 1.7.0f1) and V has AmusementRideCart with
@@ -55,6 +58,9 @@ namespace SkiResortMod.Systems
         /// <summary>Simulation frames between the load pass and the second pass.</summary>
         internal const uint SecondPassFrames = 64;
 
+        /// <summary>Simulation frames between the periodic passes after the second one (1.1 L1: "at load and every 4096 frames").</summary>
+        internal const uint PeriodicFrames = 4096;
+
         /// <summary>Updates the release step waits for the CPU terrain heights after a load before it releases without the terrain drop.</summary>
         private const int TerrainWaitLimit = 300;
 
@@ -62,7 +68,7 @@ namespace SkiResortMod.Systems
         private const int SReleased = 0, SByMarker = 1, SByChair = 2, SByPlaceholder = 3, SForeign = 4, SNoCitizen = 5,
             SPhRiders = 6, SPhRidersMarker = 7, SPhRidersCart = 8,
             SDeleted = 9, SHeld = 10, SMarked = 11, SMarkedPh = 12, SMarkedPhCart = 13, SPhCartUnmarked = 14,
-            SHealed = 15, SEngaged = 16, SNoTerrain = 17, SCount = 18;
+            SHealed = 15, SEngaged = 16, SNoTerrain = 17, SKept = 18, SCount = 19;
 
         /// <summary>The newest pass line (dev read by the bridge, reflection). Null before the first pass of a load.</summary>
         public static string LastLine { get; private set; }
@@ -115,6 +121,12 @@ namespace SkiResortMod.Systems
                             Stats[SForeign]++;
                         continue;
                     }
+                    // 1.1: a rider SkiRiderSystem drives stays seated (a live carrier of ours, or an anchor whose station stands).
+                    if (!placeholder && Keeps(v, marked))
+                    {
+                        Stats[SKept]++;
+                        continue;
+                    }
                     if (placeholder)
                     {
                         Stats[SPhRiders]++;
@@ -127,6 +139,19 @@ namespace SkiResortMod.Systems
 
             private bool IsPlaceholder(Entity prefab) =>
                 PrefabDatas.HasComponent(prefab) && !PrefabDatas.IsComponentEnabled(prefab);
+
+            /// <summary>1.1's keep rule (SkiRiderSystem custody): our chair / cabin / tram cabin (unmarked: our carrier prefab with the cart
+            /// tag; marked: kinds 1-3), or a marked anchor or carrier whose m_Host stands. An anchor whose host is gone, a kind 0 or a
+            /// placeholder is released.</summary>
+            private bool Keeps(Entity v, bool marked)
+            {
+                if (!marked)
+                    return true;
+                SkiCustodyVehicle m = Markers[v];
+                if (m.m_Kind >= SkiCustodyRules.KindChair && m.m_Kind <= SkiCustodyRules.KindCarriage)
+                    return true;
+                return m.m_Kind != 0 && m.m_Host != Entity.Null && Exists.Exists(m.m_Host) && !Deleteds.HasComponent(m.m_Host);
+            }
 
             /// <summary>Vanilla's cart owner rule (AmusementRideSeatInitSystem.cs:44-52): the owner, or the property its renter rents, is a
             /// ride building.</summary>
@@ -324,7 +349,7 @@ namespace SkiResortMod.Systems
             m_Pass = 1;
             m_DueFrame = 0;
             Mod.Log.Info($"Custody heal: ARMED — releases riders of custody vehicles (SkiCustodyVehicle v{SkiCustodyVehicle.CurrentVersion}, our " +
-                         $"chairs with AmusementRideCart, ownerless placeholder carts) at load and {SecondPassFrames} frames later");
+                         $"chairs with AmusementRideCart, ownerless placeholder carts) that SkiRiderSystem does not drive, at load, {SecondPassFrames} frames later and every {PeriodicFrames} frames");
         }
 
         protected override void OnUpdate()
@@ -347,14 +372,10 @@ namespace SkiResortMod.Systems
                 {
                     RunSweep();
                     LogPass();
-                    if (m_Pass == 1)
-                    {
-                        m_Pass = 2;
-                        m_Step = Step.Release;
-                        m_DueFrame = m_Simulation.frameIndex + SecondPassFrames;
-                    }
-                    else
-                        m_Step = Step.Idle;
+                    // 1.1: the load pass, the second pass 64 frames later, then a periodic pass every PeriodicFrames (cheap queries).
+                    m_DueFrame = m_Simulation.frameIndex + (m_Pass == 1 ? SecondPassFrames : PeriodicFrames);
+                    m_Pass++;
+                    m_Step = Step.Release;
                 }
             }
             catch (Exception e)
@@ -453,13 +474,16 @@ namespace SkiResortMod.Systems
         private void LogPass()
         {
             int[] s = m_Stats.ToArray();
-            string when = m_Pass == 1 ? "load" : $"+{SecondPassFrames}";
+            string when = m_Pass == 1 ? "load" : m_Pass == 2 ? $"+{SecondPassFrames}" : "periodic";
+            bool quiet = m_Pass > 2 && s[SReleased] == 0 && s[SDeleted] == 0 && s[SHealed] == 0 && s[SHeld] == 0 && s[SNoTerrain] == 0;
             LastLine = $"Custody heal [{when}]: released {s[SReleased]}, deleted {s[SDeleted]} placeholders, healed {s[SHealed]} tags, " +
                        $"left alone {s[SForeign]} foreign riders (by marker {s[SByMarker]}, our chairs {s[SByChair]}, ownerless placeholder " +
                        $"carts {s[SByPlaceholder]}; placeholder riders {s[SPhRiders]}: marker {s[SPhRidersMarker]}, cart {s[SPhRidersCart]}; " +
                        $"marked vehicles {s[SMarked]}, placeholders {s[SMarkedPh]} (with cart {s[SMarkedPhCart]}), held {s[SHeld]}; " +
                        $"unmarked placeholder carts {s[SPhCartUnmarked]}; engaged citizens {s[SEngaged]}; no citizen {s[SNoCitizen]}; " +
-                       $"no terrain {s[SNoTerrain]}) at frame {m_Simulation.frameIndex}";
+                       $"no terrain {s[SNoTerrain]}; kept {s[SKept]} riders SkiRiderSystem drives) at frame {m_Simulation.frameIndex}";
+            if (quiet)
+                return;   // a periodic pass with nothing to do: no line (every 4096 frames would spam at speed 8)
             if (s[SHeld] > 0 || s[SNoTerrain] > 0)
                 Mod.Log.Warn(LastLine);
             else

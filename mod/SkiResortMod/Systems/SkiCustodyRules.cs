@@ -191,17 +191,20 @@ namespace SkiResortMod.Systems
             return new float3(SlotSpacingM * (s / SlotsPerFile), 0f, -SlotSpacingM * (s % SlotsPerFile));
         }
 
-        /// <summary>The Relative position of seat i on a chair of 'seats' seats (bench across x, 0.6 m apart, centered), or a cabin /
-        /// carriage floor (rows of 4 across x, 0.45 m apart, rows 0.6 m apart). Seats past the capacity return the last seat.</summary>
+        /// <summary>The Relative position of seat i on a chair of 'seats' seats (bench across x, 0.6 m apart, centered), or a cabin floor
+        /// (rows of 4 across x, 0.45 m apart, rows 0.6 m apart; a tram cabin of more than 8: rows of 10, 0.4 m both ways), centered.
+        /// Seats past the capacity return the last seat.</summary>
         public static float3 SeatOffset(int seat, int seats, bool bench)
         {
             int n = math.max(seats, 1);
             int i = math.clamp(seat, 0, n - 1);
             if (bench)
                 return new float3((i - (n - 1) * 0.5f) * 0.6f, 0f, 0.1f);
-            int perRow = math.min(4, n);
+            bool crowd = n > 8;
+            int perRow = crowd ? 10 : math.min(4, n);
+            float across = crowd ? 0.4f : 0.45f, along = crowd ? 0.4f : 0.6f;
             int rows = (n + perRow - 1) / perRow;
-            return new float3((i % perRow - (perRow - 1) * 0.5f) * 0.45f, 0f, (i / perRow - (rows - 1) * 0.5f) * 0.6f);
+            return new float3((i % perRow - (perRow - 1) * 0.5f) * across, 0f, (i / perRow - (rows - 1) * 0.5f) * along);
         }
 
         /// <summary>Wrap-safe frames from 'since' to 'now' (uint simulation frames).</summary>
