@@ -1,0 +1,1011 @@
+// Pure rules of the junction sign gantries and the lift-base status boards (1.1 T324; DECISIONS 754 / 756 / 763;
+// docs/research/1.1/JUNCTION-SIGNS-RESEARCH.md sections 4, 7, 9; the art contract in assets/blender/junction_signs.manifest.json, letter B).
+// Like the T7 trail signs, everything here is DERIVED and never saved: TrailSignSystem plans it with the T7 plan, stands it as LivePath
+// props and plans it again on a load, a trail edit, a lift edit or a grading change.
+//   * GANTRY at each T7 decision point (TrailSignRules: SignPlanOut.Decisions; forks, loose junctions, lift tops): a timber log gantry with
+//     a stack of blades, one per way on. It replaces the T7 signpost there; where no gantry fits (or the gantry prefabs are not loaded)
+//     the T7 signpost stays.
+//   * ROWS (Rows): one trail blade per exit with its signs on (a trail with FlagSignsOff gives no row), plus one lift blade for each lift
+//     whose base lies within LiftReachM of an exit's end (one hop, the run graph's LiftBase rule; owned by that exit). Order: lifts first,
+//     then easiest to hardest (band, then grade; unrated last), then by name (names on) or trail order. More than MaxRows: keep every lift
+//     and the first trail of each look, then the rest in order (RowsDropped).
+//   * ARROW (SideOf): the heading change from the reader's direction (the approach at the fork; a lift top or trails that start together:
+//     the mean exit direction) to the exit, measured to the exit's spine ArrowProbeM past where it leaves: within StraightDeg = C (up
+//     arrow), else L or R. Plan Left(d) = (-d.y, d.x) is the reader's left.
+//   * SYMBOL PLATE (PlateOf): North American circle / square / diamond / double, the lift icon on lift rows; European grading: the disc
+//     plate in the class color (SkiSignPlateDisc, EuDiscColors rows; NOT in art round B: skipped as a missing prefab, one log line).
+//   * WIDTH (BladeWidth, GantryFor): names off (Write Everywhere absent, JunctionSignSeam.NamesAvailable false) = every row the 0.9 m stub on
+//     a Gantry18 (the critique: stubs look lost in the 2.4 m gantry). Names on = 1.6 m blades on a Gantry18, the 2.0 m blades on a
+//     Gantry24 when a name does not fit the 1.6 name field (NameCharM estimate). One width per gantry, so arrows and symbols form columns.
+//   * STACKS: at most StackMax rows per face. More: two gantries side by side (L rows on the reader's left one, R rows on the right one,
+//     C rows on the shorter). A second approach from the other side (SignDecision.Approach2) reads the BACK face: Pair = one Gantry24
+//     with both faces at one width when the row counts differ by at most one and names are on, standing AT the fork (both readers meet
+//     it before they turn; the side away from the exits first, within JunctionSlideSteps steps); else a second gantry of its own.
+//   * PLACEMENT (Place): beside the approach's wall GantrySetbackM uphill of the fork on the branch side (T7's side rule), at a lift top
+//     GantryAheadM down the mean exit direction; candidates slide SlideStepM along the trail (and across, at a top) up to SlideSteps
+//     steps, then the other wall. At a lift top the wide trails often cover the open snow below the station (2 of 7 Corwen tops): then
+//     each exit's walls from its entry down, still GantryStationClearM from the top. A candidate is clear when the posts and the center stand FootMarginM outside every trail, GantryLineClearM
+//     (plan) from every lift line (the wave-5 slot: a T7 signpost stood by a gondola line and tower), GantryStationClearM from every station,
+//     GantrySpacingM from every other gantry or board, and the ground falls at most MaxFallM across the posts (the posts sink 0.75 m).
+//     No clear candidate: no gantry (the T7 signpost stays; NoSpot).
+//   * BOARD (PlanBoards) at each complete lift's base station: SkiLiftBoardPlain (names off) or SkiLiftBoard (names on, the WE rows),
+//     BoardBackM behind the station on the reader's left of the line (the corral lies on the right), facing down the line; the lamp
+//     (SkiLiftBoardLampOpen / Closed, swapped by the system) from LampOpen: the lift is complete, powered, not closed by the player or its
+//     area, and the lift hours run (LiftsOpenHour to the last ride).
+// Pure: System, System.Collections.Generic, Unity.Mathematics. Linked into tests/TrailBatch (TB-JS*) and tests/MigrationBatch (MB-JS).
+
+using System;
+using System.Collections.Generic;
+using Unity.Mathematics;
+
+namespace SkiResortMod.Systems
+{
+    /// <summary>The arrow of a blade (the blade prefab's side): to the reader's left, right, or ahead.</summary>
+    public enum BladeSide : byte { L = 0, R = 1, C = 2 }
+
+    /// <summary>What a blade names. The value is the blade mesh's ColorProperties row (0 Lift charcoal, 1 Trail), picked by seed.</summary>
+    public enum RowKind : byte { Lift = 0, Trail = 1 }
+
+    public enum GantryKind : byte { G18 = 0, G24 = 1 }
+
+    /// <summary>A back face's fate: no back rows, both faces on one Gantry24, or a gantry of its own.</summary>
+    public enum PairLayout : byte { Single = 0, Paired = 1, Split = 2 }
+
+    public enum SignPartRole : byte { Gantry = 0, Blade = 1, Plate = 2, Board = 3, Lamp = 4 }
+
+    /// <summary>The seam to the Write Everywhere integration (T325). False (the default) = no names on any sign: stub blades and the plain
+    /// board. T325 sets it true once WE is bound; the sign system then plans again with name blades and the WE board.</summary>
+    public static class JunctionSignSeam
+    {
+        public static volatile bool NamesAvailable;
+    }
+
+    /// <summary>One blade of a gantry face.</summary>
+    public struct BladeRow
+    {
+        public RowKind Kind;
+        public BladeSide Side;
+        /// <summary>The trail's look (Trail rows); None for a lift row and an unrated trail (no plate).</summary>
+        public SignStyle Style;
+        /// <summary>The trail index (Trail rows) or the lift index (Lift rows) in the caller's lists.</summary>
+        public int Target;
+        /// <summary>The exit trail whose signs flag the row follows.</summary>
+        public int Owner;
+        public float AngleDeg;
+        public int Band;
+        public float GradePct;
+        /// <summary>The destination's name when names are on (the WE text, T325), else null.</summary>
+        public string Name;
+    }
+
+    /// <summary>One gantry to stand.</summary>
+    public sealed class GantryPlan
+    {
+        /// <summary>The decision point, 1-based into SignPlanOut.Decisions.</summary>
+        public int Decision;
+        public GantryKind Kind;
+        /// <summary>Blade width class: 9 (0.9 m stub), 16 or 20.</summary>
+        public int Width;
+        public float2 Pos;
+        /// <summary>Facing: +Z (the readable side) toward the reader.</summary>
+        public float Yaw;
+        public readonly List<BladeRow> Front = new List<BladeRow>(), Back = new List<BladeRow>();
+    }
+
+    /// <summary>A lift as the sign rules read it (one census row).</summary>
+    public struct SignLift
+    {
+        public float2 Base;
+        /// <summary>The direction the line leaves the base station (uphill), unit; zero when unknown.</summary>
+        public float2 Axis;
+        public bool HasBase, Complete;
+        public string Name;
+    }
+
+    /// <summary>One lift-base status board to stand (the lamp is the system's live part).</summary>
+    public sealed class BoardPlan
+    {
+        public int Lift;
+        public float2 Pos;
+        public float Yaw;
+        public bool Names;
+    }
+
+    /// <summary>One prop of a gantry or a board, in world space (y = the ground height given).</summary>
+    public struct SignPart
+    {
+        public string Prefab;
+        /// <summary>The ColorProperties row to show (-1 = the prefab has one look) and the row count.</summary>
+        public int Variation, Variations;
+        public float3 Pos;
+        public quaternion Rot;
+        public SignPartRole Role;
+        public int Row;
+        public bool Back;
+    }
+
+    /// <summary>The result of one junction plan.</summary>
+    public sealed class JunctionPlanOut
+    {
+        public readonly List<GantryPlan> Gantries = new List<GantryPlan>();
+        public readonly List<BoardPlan> Boards = new List<BoardPlan>();
+        /// <summary>Decision points that got a gantry (1-based, SignPlanOut.Decisions).</summary>
+        public readonly HashSet<int> Signed = new HashSet<int>();
+        /// <summary>Decision points with no clear spot (1-based): their T7 signpost stays.</summary>
+        public readonly List<int> Unplaced = new List<int>();
+        /// <summary>Decisions with fewer than two rows (the T7 signpost stays), decisions with no clear spot, rows dropped over MaxRows,
+        /// faces paired on a Gantry24, lifts with no clear board spot.</summary>
+        public int FewRows, NoSpot, RowsDropped, Paired, BoardNoSpot;
+
+        public void Clear()
+        {
+            Gantries.Clear();
+            Boards.Clear();
+            Signed.Clear();
+            Unplaced.Clear();
+            FewRows = NoSpot = RowsDropped = Paired = BoardNoSpot = 0;
+        }
+    }
+
+    public static class JunctionSignRules
+    {
+        // ---- the art contract (junction_signs.manifest.json, letter B, game frame: +Z readable, y up; T324-IMPORT.md section 1)
+        public const int StackMax = 5;                 // rows per face (stack_max)
+        public const int MaxRows = 10;                 // rows per reader (two gantries side by side)
+        public const float PitchM = 0.38f;             // blade k hangs at the hang row origin - (0, k x pitch, 0)
+        public const float HangY = 3.905f;             // hang row origin height
+        public const float BackRowZ = 0.03f;           // Gantry24: the front row at +z, the back row at -z (yaw 180)
+        public const float FaceY = -0.22f, FaceZ = 0.0125f;   // a plate's origin (its back center) on the blade's front face
+        public const float Half18 = 1.33f, Post18 = 1.03f;    // Gantry18: half width (bounds), post centers
+        public const float Half24 = 1.63f, Post24 = 1.33f;
+        public const float BoardHalf = 0.82f, BoardPost = 0.7f;   // SkiLiftBoard footprint 1.64 x 0.575
+
+        // ---- rows and arrows
+        public const float ArrowProbeM = 40f;          // an exit's direction: to its spine this far past where it leaves
+        public const float StraightDeg = 20f;          // within this of the reader's heading: the up arrow (C)
+        public const float LiftReachM = 150f;          // = SkiRunGraphRules.BottomReachM: an exit whose end has a lift base this close
+        public const float NameCharM = 0.048f;         // [U] a name's width per character at the WE cap height (T325 checks in game)
+        public const float Field16M = 0.645f, Field20M = 1.045f;   // the name fields (name_field_width_m)
+
+        // ---- placement
+        public const float GantrySetbackM = 16f;       // uphill of the fork on the approach (reading time; T7's post uses 8)
+        public const float GantryAheadM = 22f;         // below a lift top, out of the unload zone (T7's post uses 18)
+        public const float SlideStepM = 2.5f;
+        public const int SlideSteps = 6;               // +-15 m
+        public const int JunctionSlideSteps = 2;       // a paired Gantry24 stays within +-5 m of the fork
+        public const float WallGapM = 1.5f;            // from the wall to the nearest gantry edge
+        public const float MemberGapM = 0.6f;          // between two gantries side by side
+        public const float FootMarginM = 1f;           // posts and center this far outside every trail
+        public const float GantryLineClearM = 8f;      // from every lift line (plan)
+        public const float GantryStationClearM = 20f;  // from every lift station
+        public const float GantrySpacingM = 6f;        // from every other gantry or board
+        public const float MaxFallM = 1.5f;            // ground fall across the posts (they sink 0.75 m)
+        public const float SignClearM = 6f;            // a T7 pole or marker this close to a gantry or a board goes
+
+        // ---- boards
+        public static readonly float[] BoardBackM = { 16f, 20f, 12f, 24f };
+        public const float BoardSideM = 7f;
+        public const float BoardLineClearM = 4f;
+        public const float BoardOwnClearM = 12f;       // from its own station
+        public const float BoardStationClearM = 14f;   // from every other station (T7's StationClearM)
+        public const float BoardFootMarginM = 0.5f;
+        public static readonly float3 LampOnBoard = new float3(0.45f, 2f, 0.1156f);       // lamp_origin_game, SkiLiftBoard
+        public static readonly float3 LampOnPlain = new float3(-0.4f, 1.91f, 0.1156f);    // lamp_origin_game, SkiLiftBoardPlain
+
+        // ---- the prefabs (the 27 object prefabs of T324-IMPORT.md section 1; PlateDisc is not in art B)
+        public const string Gantry18 = "SkiSignGantry18";
+        public const string Gantry24 = "SkiSignGantry24";
+        public const string PlateCircle = "SkiSignPlateCircle";
+        public const string PlateSquare = "SkiSignPlateSquare";
+        public const string PlateDiamond = "SkiSignPlateDiamond";
+        public const string PlateDouble = "SkiSignPlateDouble";
+        public const string PlateLift = "SkiSignPlateLift";
+        public const string PlateDisc = "SkiSignPlateDisc";   // EU disc in the class color (EuDiscColors rows): an art follow-up
+        public const string Board = "SkiLiftBoard";
+        public const string BoardPlain = "SkiLiftBoardPlain";
+        public const string LampOpen = "SkiLiftBoardLampOpen";
+        public const string LampClosed = "SkiLiftBoardLampClosed";
+
+        private static readonly string[] Sides = { "L", "R", "C" };
+
+        /// <summary>The blade prefab: SkiSignBlade09{L,R,C} (stubs, both colorways by row) or SkiSignBlade{16,20}{Lift,Trail}{L,R,C}.</summary>
+        public static string BladePrefab(int width, RowKind kind, BladeSide side) =>
+            width == 9 ? "SkiSignBlade09" + Sides[(int)side]
+                       : "SkiSignBlade" + (width == 20 ? "20" : "16") + (kind == RowKind.Lift ? "Lift" : "Trail") + Sides[(int)side];
+
+        /// <summary>Every prefab name the gantries and boards can use (resolved once per load).</summary>
+        public static readonly string[] AllPrefabs = BuildAll();
+
+        private static string[] BuildAll()
+        {
+            var all = new List<string> { Gantry18, Gantry24 };
+            foreach (BladeSide s in new[] { BladeSide.L, BladeSide.R, BladeSide.C })
+            {
+                all.Add(BladePrefab(9, RowKind.Trail, s));
+                foreach (int w in new[] { 16, 20 })
+                {
+                    all.Add(BladePrefab(w, RowKind.Lift, s));
+                    all.Add(BladePrefab(w, RowKind.Trail, s));
+                }
+            }
+            all.AddRange(new[] { PlateCircle, PlateSquare, PlateDiamond, PlateDouble, PlateLift, PlateDisc, Board, BoardPlain, LampOpen, LampClosed });
+            return all.ToArray();
+        }
+
+        /// <summary>The symbol plate of a row and its color row (-1 = one look). Null for a trail with no look (unrated).</summary>
+        public static string PlateOf(RowKind kind, SignStyle style, out int variation, out int variations)
+        {
+            variation = -1;
+            variations = 0;
+            if (kind == RowKind.Lift)
+                return PlateLift;
+            switch (style)
+            {
+                case SignStyle.NaGreen: return PlateCircle;
+                case SignStyle.NaBlue: return PlateSquare;
+                case SignStyle.NaBlack: return PlateDiamond;
+                case SignStyle.NaDouble: return PlateDouble;
+            }
+            variation = Array.IndexOf(TrailSignRules.EuDiscColors, style);
+            variations = TrailSignRules.EuDiscColors.Length;
+            return variation >= 0 ? PlateDisc : null;
+        }
+
+        /// <summary>The plate's x on the blade's front face (single_symbol_origin / double_symbol_origin per blade, game frame).</summary>
+        public static float PlateX(int width, BladeSide side, bool wide)
+        {
+            float x;
+            if (width == 9)
+                x = wide ? 0.21f : 0.14f;
+            else if (width == 20)
+                x = wide ? 0.34f : 0.41f;
+            else
+                x = wide ? 0.14f : 0.21f;
+            // the arrow end: +X on L and C blades of 16 / 20 (the symbol sits left of the name), the stubs mirror it
+            bool plus = width == 9 ? side == BladeSide.R : side != BladeSide.R;
+            return plus ? x : -x;
+        }
+
+        /// <summary>The arrow of an exit from the reader's heading: within StraightDeg = C, a left turn (counter-clockwise in plan) = L.</summary>
+        public static BladeSide SideOf(float2 readDir, float2 toExit, out float angleDeg)
+        {
+            float2 a = math.normalizesafe(readDir, new float2(0f, 1f)), b = math.normalizesafe(toExit, a);
+            angleDeg = math.degrees(math.atan2(a.x * b.y - a.y * b.x, math.dot(a, b)));
+            if (math.abs(angleDeg) <= StraightDeg)
+                return BladeSide.C;
+            return angleDeg > 0f ? BladeSide.L : BladeSide.R;
+        }
+
+        /// <summary>The blade width of a face: 9 without names; with names 16, or 20 when a name is wider than the 1.6 name field.</summary>
+        public static int BladeWidth(bool names, IReadOnlyList<BladeRow> rows)
+        {
+            if (!names)
+                return 9;
+            if (rows != null)
+                foreach (BladeRow r in rows)
+                    if (r.Name != null && r.Name.Length * NameCharM > Field16M)
+                        return 20;
+            return 16;
+        }
+
+        /// <summary>Gantry24 for the 2.0 blades and for two faces back to back; else Gantry18 (the stubs always hang on a Gantry18).</summary>
+        public static GantryKind GantryFor(int width, bool paired) => width == 20 || paired ? GantryKind.G24 : GantryKind.G18;
+
+        /// <summary>The art's pairing rule: back rows pair with the front rows on ONE Gantry24 at one width when names are on and the counts
+        /// differ by at most one; stubs never pair (they look lost on the 2.4 m gantry), two or more rows apart = a gantry of its own.</summary>
+        public static PairLayout Pair(int front, int back, bool names)
+        {
+            if (back <= 0)
+                return PairLayout.Single;
+            if (!names || front <= 0 || front > StackMax || back > StackMax || Math.Abs(front - back) > 1)
+                return PairLayout.Split;
+            return PairLayout.Paired;
+        }
+
+        /// <summary>The ordering: lifts first, then easiest to hardest (band, then grade; unrated last), then name, then target.</summary>
+        public static int Compare(BladeRow a, BladeRow b)
+        {
+            if (a.Kind != b.Kind)
+                return a.Kind == RowKind.Lift ? -1 : 1;
+            if (a.Kind == RowKind.Trail)
+            {
+                int ba = a.Band < 0 ? 99 : a.Band, bb = b.Band < 0 ? 99 : b.Band;
+                if (ba != bb)
+                    return ba.CompareTo(bb);
+                if (a.GradePct != b.GradePct)
+                    return a.GradePct.CompareTo(b.GradePct);
+            }
+            int n = string.CompareOrdinal(a.Name ?? "", b.Name ?? "");
+            return n != 0 ? n : a.Target.CompareTo(b.Target);
+        }
+
+        /// <summary>Over MaxRows: every lift, then the first trail of each look, then the rest in order, MaxRows in all; the order is kept.
+        /// Returns the rows dropped.</summary>
+        public static int Cap(List<BladeRow> rows)
+        {
+            if (rows.Count <= MaxRows)
+                return 0;
+            var keep = new bool[rows.Count];
+            int kept = 0;
+            for (int i = 0; i < rows.Count && kept < MaxRows; i++)
+                if (rows[i].Kind == RowKind.Lift)
+                {
+                    keep[i] = true;
+                    kept++;
+                }
+            var looks = new HashSet<SignStyle>();
+            for (int i = 0; i < rows.Count && kept < MaxRows; i++)
+                if (!keep[i] && rows[i].Kind == RowKind.Trail && looks.Add(rows[i].Style))
+                {
+                    keep[i] = true;
+                    kept++;
+                }
+            for (int i = 0; i < rows.Count && kept < MaxRows; i++)
+                if (!keep[i])
+                {
+                    keep[i] = true;
+                    kept++;
+                }
+            int dropped = 0;
+            for (int i = rows.Count - 1; i >= 0; i--)
+                if (!keep[i])
+                {
+                    rows.RemoveAt(i);
+                    dropped++;
+                }
+            return dropped;
+        }
+
+        /// <summary>Rows over StackMax split onto two faces side by side: L rows to the left gantry, R rows to the right one, C rows to the
+        /// shorter (left on a tie); an overfull side passes its last rows to the other. Each list keeps the order.</summary>
+        public static void SplitLeftRight(List<BladeRow> rows, List<BladeRow> left, List<BladeRow> right)
+        {
+            left.Clear();
+            right.Clear();
+            foreach (BladeRow r in rows)
+            {
+                if (r.Side == BladeSide.L)
+                    left.Add(r);
+                else if (r.Side == BladeSide.R)
+                    right.Add(r);
+            }
+            foreach (BladeRow r in rows)
+                if (r.Side == BladeSide.C)
+                    (left.Count <= right.Count ? left : right).Add(r);
+            while (left.Count > StackMax && right.Count < StackMax)
+            {
+                right.Add(left[left.Count - 1]);
+                left.RemoveAt(left.Count - 1);
+            }
+            while (right.Count > StackMax && left.Count < StackMax)
+            {
+                left.Add(right[right.Count - 1]);
+                right.RemoveAt(right.Count - 1);
+            }
+            left.Sort(Compare);
+            right.Sort(Compare);
+        }
+
+        /// <summary>The lamp: green while the lift takes riders. Complete, powered, not closed by the player (Close lift) nor by its area
+        /// (no open run), and inside the lift hours: from <paramref name="openHour"/> (SkiDayRules.LiftsOpenHour) through the last ride
+        /// minute (<paramref name="lastRideMin"/>, minutes after midnight, the hub's "Last ride").</summary>
+        public static bool IsLampOpen(bool complete, bool powered, bool playerClosed, bool areaClosed, double hour, double openHour, int lastRideMin) =>
+            complete && powered && !playerClosed && !areaClosed && hour >= openHour && hour * 60.0 < lastRideMin + 1;
+
+        // ---------------------------------------------------------------- the plan
+
+        private sealed class Ctx
+        {
+            public IReadOnlyList<SignTrail> Trails;
+            public TrailShape[] Shapes;
+            public float[][] Arcs;
+            public float[] Lens;
+            public float4[] Boxes;
+            public IReadOnlyList<SignLift> Lifts;
+            public IReadOnlyList<float4> Lines;
+            public IReadOnlyList<float2> Stations;
+            public IReadOnlyList<string> Names;
+            public GradeScheme Scheme;
+            public bool NamesOn;
+            public Func<float2, float> Height;
+            public readonly List<float2> Placed = new List<float2>();
+        }
+
+        /// <summary>Gantries at the decision points and boards at the lift bases (file header). <paramref name="trailNames"/> (null = none)
+        /// and SignLift.Name feed the rows only when <paramref name="names"/> is on. <paramref name="height"/> (null = flat) samples the
+        /// terrain for the fall check. <paramref name="into"/> is cleared first.</summary>
+        public static void Plan(IReadOnlyList<SignTrail> trails, IReadOnlyList<SignDecision> decisions, IReadOnlyList<SignLift> lifts,
+            IReadOnlyList<float4> lines, IReadOnlyList<float2> stations, GradeScheme scheme, bool names, IReadOnlyList<string> trailNames,
+            Func<float2, float> height, bool gantries, bool boards, JunctionPlanOut into)
+        {
+            into.Clear();
+            int n = trails == null ? 0 : trails.Count;
+            var c = new Ctx
+            {
+                Trails = trails, Lifts = lifts, Lines = lines, Stations = stations, Names = names ? trailNames : null, Scheme = scheme,
+                NamesOn = names, Height = height,
+                Shapes = new TrailShape[n], Arcs = new float[n][], Lens = new float[n], Boxes = new float4[n],
+            };
+            for (int i = 0; i < n; i++)
+            {
+                TrailShape s = trails[i].Shape;
+                if (s == null || s.Count < 2 || !TrailSignRules.Signed(trails[i].Kind))
+                    continue;
+                c.Shapes[i] = s;
+                c.Arcs[i] = TrailRules.Arc(s.Pos);
+                c.Lens[i] = c.Arcs[i][s.Count - 1];
+                c.Boxes[i] = BoxOf(s);
+            }
+            if (gantries && decisions != null)
+                for (int d = 0; d < decisions.Count; d++)
+                    PlanDecision(c, decisions[d], d + 1, into);
+            if (boards && lifts != null)
+                for (int l = 0; l < lifts.Count; l++)
+                    PlanBoard(c, l, into);
+        }
+
+        private static void PlanDecision(Ctx c, SignDecision dp, int decision, JunctionPlanOut into)
+        {
+            var rows = new List<BladeRow>();
+            into.RowsDropped += Rows(c, dp, dp.ReadDir, rows);
+            if (rows.Count < 2)
+            {
+                into.FewRows++;
+                return;
+            }
+            var back = new List<BladeRow>();
+            float2 read2 = float2.zero;
+            if (dp.Approach2 >= 0 && c.Shapes[dp.Approach2] != null)
+            {
+                Frame(c, dp.Approach2, dp.Approach2Arc, out float2 _, out read2, out float _);
+                into.RowsDropped += Rows(c, dp, read2, back);
+                if (back.Count < 2)
+                    back.Clear();
+            }
+            PairLayout pair = Pair(rows.Count, back.Count, c.NamesOn);
+            var group = new List<GantryPlan>();
+            if (pair == PairLayout.Paired)
+            {
+                int width = Math.Max(BladeWidth(true, rows), BladeWidth(true, back));
+                var g = new GantryPlan { Decision = decision, Kind = GantryKind.G24, Width = width };
+                g.Front.AddRange(rows);
+                g.Back.AddRange(back);
+                group.Add(g);
+                // both readers must meet it before the fork: it stands AT the junction (PlaceAtJunction); no spot = each its own gantry
+                if (PlaceAtJunction(c, dp, group))
+                {
+                    into.Paired++;
+                    Commit(c, group, decision, into);
+                    return;
+                }
+                pair = PairLayout.Split;
+            }
+            if (!Group(c, dp, dp.Approach, dp.ApproachArc, dp.ReadDir, rows, decision, into))
+                return;
+            if (pair == PairLayout.Split && dp.Approach2 >= 0)
+                Group(c, dp, dp.Approach2, dp.Approach2Arc, read2, back, decision, into);
+        }
+
+        /// <summary>One reader's rows on one gantry, or on two side by side; placed and committed. False when no spot is clear.</summary>
+        private static bool Group(Ctx c, SignDecision dp, int approach, float approachArc, float2 read, List<BladeRow> rows, int decision,
+            JunctionPlanOut into)
+        {
+            int width = BladeWidth(c.NamesOn, rows);
+            GantryKind kind = GantryFor(width, false);
+            var group = new List<GantryPlan>();
+            if (rows.Count <= StackMax)
+            {
+                var g = new GantryPlan { Decision = decision, Kind = kind, Width = width };
+                g.Front.AddRange(rows);
+                group.Add(g);
+            }
+            else
+            {
+                var left = new List<BladeRow>();
+                var right = new List<BladeRow>();
+                SplitLeftRight(rows, left, right);
+                var gl = new GantryPlan { Decision = decision, Kind = kind, Width = width };
+                var gr = new GantryPlan { Decision = decision, Kind = kind, Width = width };
+                gl.Front.AddRange(left);
+                gr.Front.AddRange(right);
+                group.Add(gl);
+                group.Add(gr);
+            }
+            if (!Place(c, dp, approach, approachArc, read, group))
+            {
+                into.NoSpot++;
+                if (!into.Unplaced.Contains(decision))
+                    into.Unplaced.Add(decision);
+                return false;
+            }
+            Commit(c, group, decision, into);
+            return true;
+        }
+
+        private static void Commit(Ctx c, List<GantryPlan> group, int decision, JunctionPlanOut into)
+        {
+            foreach (GantryPlan g in group)
+            {
+                into.Gantries.Add(g);
+                c.Placed.Add(g.Pos);
+            }
+            into.Signed.Add(decision);
+        }
+
+        /// <summary>The rows one reader sees (file header), sorted and capped. Returns the rows dropped over MaxRows.</summary>
+        private static int Rows(Ctx c, SignDecision dp, float2 read, List<BladeRow> rows)
+        {
+            rows.Clear();
+            var lifts = new HashSet<int>();
+            var liftRows = new List<BladeRow>();
+            for (int k = 0; k < dp.Exits.Count; k++)
+            {
+                int e = dp.Exits[k];
+                if (e < 0 || e >= c.Shapes.Length || c.Shapes[e] == null || (c.Trails[e].Flags & TrailRules.FlagSignsOff) != 0)
+                    continue;
+                float at = dp.ExitArcs[k];
+                float2 probe = TrailRules.PointAt(c.Shapes[e].Pos, c.Arcs[e], Math.Min(c.Lens[e], at + ArrowProbeM));
+                float2 to = probe - dp.Pos;
+                if (math.lengthsq(to) < 1f)
+                {
+                    Frame(c, e, at, out float2 _, out float2 de, out float _);
+                    to = de;
+                }
+                BladeSide side = SideOf(read, to, out float angle);
+                SignTrail t = c.Trails[e];
+                rows.Add(new BladeRow
+                {
+                    Kind = RowKind.Trail, Side = side, Style = TrailSignRules.DifficultyStyle(c.Scheme, t.Band, t.GradePct), Target = e, Owner = e,
+                    AngleDeg = angle, Band = t.Band, GradePct = t.GradePct, Name = c.Names != null && e < c.Names.Count ? c.Names[e] : null,
+                });
+                // one hop to a lift: the nearest complete lift base within LiftReachM of the exit's end
+                int lift = NearestLift(c, c.Shapes[e].Pos[c.Shapes[e].Count - 1]);
+                if (lift >= 0 && lifts.Add(lift))
+                    liftRows.Add(new BladeRow
+                    {
+                        Kind = RowKind.Lift, Side = side, Style = SignStyle.None, Target = lift, Owner = e, AngleDeg = angle, Band = -1,
+                        Name = c.NamesOn ? c.Lifts[lift].Name : null,
+                    });
+            }
+            rows.AddRange(liftRows);
+            rows.Sort(Compare);
+            return Cap(rows);
+        }
+
+        private static int NearestLift(Ctx c, float2 end)
+        {
+            if (c.Lifts == null)
+                return -1;
+            int best = -1;
+            float bestD = LiftReachM;
+            for (int i = 0; i < c.Lifts.Count; i++)
+            {
+                SignLift l = c.Lifts[i];
+                if (!l.HasBase || !l.Complete)
+                    continue;
+                float d = math.distance(end, l.Base);
+                if (d <= bestD)
+                {
+                    bestD = d;
+                    best = i;
+                }
+            }
+            return best;
+        }
+
+        // ---------------------------------------------------------------- placement
+
+        private static float HalfOf(GantryKind k) => k == GantryKind.G24 ? Half24 : Half18;
+        private static float PostOf(GantryKind k) => k == GantryKind.G24 ? Post24 : Post18;
+
+        /// <summary>Finds the first clear candidate for a group (one or two gantries side by side) and writes Pos and Yaw. The approach
+        /// case slides along the approach's wall (branch side first, then the other wall); a lift top slides along and across the mean
+        /// exit direction; trails that start together slide beside the first exit's wall.</summary>
+        private static bool Place(Ctx c, SignDecision dp, int approach, float approachArc, float2 read, List<GantryPlan> group)
+        {
+            float total = 0f;
+            foreach (GantryPlan g in group)
+                total += 2f * HalfOf(g.Kind);
+            total += MemberGapM * (group.Count - 1);
+            if (approach >= 0 && c.Shapes[approach] != null)
+            {
+                float baseAt = Math.Max(0f, approachArc - GantrySetbackM);
+                float maxAt = Math.Max(0f, approachArc - 4f);
+                Frame(c, approach, baseAt, out float2 p0, out float2 d0, out float _);
+                float pref = BranchSide(c, dp, approach, p0, d0);
+                for (int s = 0; s < 2; s++)
+                {
+                    float side = s == 0 ? pref : -pref;
+                    float lastAt = -1f;
+                    for (int k = 0; k <= 2 * SlideSteps; k++)
+                    {
+                        float at = math.clamp(baseAt + SlideStepM * Seq(k), 0f, maxAt);
+                        if (k > 0 && math.abs(at - lastAt) < 0.01f)
+                            continue;
+                        lastAt = at;
+                        Frame(c, approach, at, out float2 p, out float2 d, out float w);
+                        float2 outward = Left(d) * side;
+                        if (TryGroup(c, group, p + outward * (0.5f * w + WallGapM), outward, d))
+                            return true;
+                    }
+                }
+                return false;
+            }
+            float2 mean = math.normalizesafe(read, new float2(0f, 1f));
+            float2 lat = Left(mean);
+            if (dp.Top)
+            {
+                for (int k = 0; k <= 2 * SlideSteps; k++)
+                    for (int j = 0; j <= 8; j++)
+                    {
+                        float2 anchor = dp.Pos + mean * (GantryAheadM + SlideStepM * Seq(k)) + lat * (SlideStepM * Seq(j));
+                        if (TryGroup(c, group, anchor - lat * (0.5f * total), lat, mean))
+                            return true;
+                    }
+                // wide trails cover the open snow below the top: stand at an exit's wall instead (still facing the station side), from
+                // its entry down, either wall, the first exit first
+                for (int x = 0; x < dp.Exits.Count; x++)
+                {
+                    int e = dp.Exits[x];
+                    if (e < 0 || c.Shapes[e] == null)
+                        continue;
+                    for (int s = 0; s < 2; s++)
+                    {
+                        float side = s == 0 ? 1f : -1f;
+                        for (int k = 0; k <= 2 * SlideSteps; k++)
+                        {
+                            float at = math.clamp(dp.ExitArcs[x] + SlideStepM * k, 0f, c.Lens[e]);
+                            Frame(c, e, at, out float2 p, out float2 de, out float w);
+                            float2 wall = p + Left(de) * side * (0.5f * w + WallGapM);
+                            float2 outward = lat * (math.dot(Left(de) * side, lat) >= 0f ? 1f : -1f);
+                            if (math.distance(wall, dp.Pos) >= GantryStationClearM && TryGroup(c, group, wall, outward, mean))
+                                return true;
+                        }
+                    }
+                }
+                return false;
+            }
+            int f = dp.Exits.Count > 0 ? dp.Exits[0] : -1;
+            float wf = 0f;
+            if (f >= 0 && c.Shapes[f] != null)
+                Frame(c, f, Math.Min(c.Lens[f], dp.ExitArcs[0] + TrailSignRules.SignpostAheadM), out float2 _, out float2 _, out wf);
+            for (int s = 0; s < 2; s++)
+            {
+                float side = s == 0 ? 1f : -1f;
+                for (int k = 0; k <= 2 * SlideSteps; k++)
+                {
+                    float2 anchor = dp.Pos + mean * (TrailSignRules.SignpostAheadM + SlideStepM * Seq(k)) + lat * side * (0.5f * wf + WallGapM);
+                    if (TryGroup(c, group, anchor, lat * side, mean))
+                        return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>A paired Gantry24 (two readers from opposite sides): beside the first approach AT the fork, on the side away from the
+        /// exits first (the exits stay free), sliding at most JunctionSlideSteps steps either way. False when nothing there is clear.</summary>
+        private static bool PlaceAtJunction(Ctx c, SignDecision dp, List<GantryPlan> group)
+        {
+            int a = dp.Approach;
+            if (a < 0 || c.Shapes[a] == null)
+                return false;
+            float len = c.Lens[a];
+            Frame(c, a, dp.ApproachArc, out float2 p0, out float2 d0, out float _);
+            float pref = -BranchSide(c, dp, a, p0, d0);
+            for (int s = 0; s < 2; s++)
+            {
+                float side = s == 0 ? pref : -pref;
+                for (int k = 0; k <= 2 * JunctionSlideSteps; k++)
+                {
+                    float at = math.clamp(dp.ApproachArc + SlideStepM * Seq(k), 0f, len);
+                    Frame(c, a, at, out float2 p, out float2 d, out float w);
+                    float2 outward = Left(d) * side;
+                    if (TryGroup(c, group, p + outward * (0.5f * w + WallGapM), outward, dp.ReadDir))
+                        return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>0, +1, -1, +2, -2, ...</summary>
+        private static int Seq(int k) => k == 0 ? 0 : ((k + 1) / 2) * (k % 2 == 1 ? 1 : -1);
+
+        /// <summary>T7's side rule: the side of the approach the first other exit leaves to (+1 = the reader's left).</summary>
+        private static float BranchSide(Ctx c, SignDecision dp, int approach, float2 p, float2 d)
+        {
+            for (int k = 0; k < dp.Exits.Count; k++)
+            {
+                int e = dp.Exits[k];
+                if (e == approach || c.Shapes[e] == null)
+                    continue;
+                float2 probe = TrailRules.PointAt(c.Shapes[e].Pos, c.Arcs[e], Math.Min(c.Lens[e], dp.ExitArcs[k] + 20f));
+                return math.dot(Left(d), probe - p) >= 0f ? 1f : -1f;
+            }
+            return 1f;
+        }
+
+        /// <summary>Lays the group out from <paramref name="edge"/> outward (member 0 nearest) and writes it when every member is clear. Side
+        /// by side: the L rows go on the member farther to the reader's left.</summary>
+        private static bool TryGroup(Ctx c, List<GantryPlan> group, float2 edge, float2 outward, float2 read)
+        {
+            float run = 0f;
+            var centers = new float2[group.Count];
+            for (int i = 0; i < group.Count; i++)
+            {
+                float h = HalfOf(group[i].Kind);
+                centers[i] = edge + outward * (run + h);
+                run += 2f * h + MemberGapM;
+                if (!Clear(c, centers[i], outward, PostOf(group[i].Kind), FootMarginM, GantryLineClearM, GantryStationClearM, -1))
+                    return false;
+            }
+            float yaw = TrailSignRules.YawOf(-read);
+            if (group.Count == 2 && math.dot(outward, Left(read)) < 0f)
+            {
+                // outward points to the reader's right: member 0 is the left one
+                group[0].Pos = centers[0];
+                group[1].Pos = centers[1];
+            }
+            else if (group.Count == 2)
+            {
+                // outward points left: member 1 (farther out) is the left one; group[0] holds the L rows
+                group[0].Pos = centers[1];
+                group[1].Pos = centers[0];
+            }
+            else
+                group[0].Pos = centers[0];
+            foreach (GantryPlan g in group)
+                g.Yaw = yaw;
+            return true;
+        }
+
+        /// <summary>A footprint (center and the two posts on the lateral axis) clear of the trails, lines, stations, the placed signs and too
+        /// steep ground. <paramref name="own"/> = a station index exempt from the station rule (-1 none).</summary>
+        private static bool Clear(Ctx c, float2 center, float2 lateral, float post, float margin, float lineClear, float stationClear, int own)
+        {
+            float2 a = center + lateral * post, b = center - lateral * post;
+            for (int i = 0; i < c.Placed.Count; i++)
+                if (math.distance(center, c.Placed[i]) < GantrySpacingM)
+                    return false;
+            if (Blocked(c, center, margin, lineClear) || Blocked(c, a, margin, lineClear) || Blocked(c, b, margin, lineClear))
+                return false;
+            if (c.Stations != null)
+                for (int i = 0; i < c.Stations.Count; i++)
+                    if (i != own && (math.distance(center, c.Stations[i]) < stationClear || math.distance(a, c.Stations[i]) < stationClear ||
+                                     math.distance(b, c.Stations[i]) < stationClear))
+                        return false;
+            if (c.Height != null)
+            {
+                float ha = c.Height(a), hb = c.Height(b);
+                if (!(math.abs(ha - hb) <= MaxFallM))
+                    return false;
+            }
+            return true;
+        }
+
+        private static bool Blocked(Ctx c, float2 p, float margin, float lineClear)
+        {
+            if (!math.all(math.isfinite(p)))
+                return true;
+            for (int i = 0; i < c.Shapes.Length; i++)
+            {
+                if (c.Shapes[i] == null)
+                    continue;
+                float4 bx = c.Boxes[i];
+                if (p.x < bx.x - margin || p.y < bx.y - margin || p.x > bx.z + margin || p.y > bx.w + margin)
+                    continue;
+                if (TrailRules.Hits(c.Shapes[i], p, margin, out float _))
+                    return true;
+            }
+            return TrailSignRules.NearLine(p, c.Lines, lineClear);
+        }
+
+        // ---------------------------------------------------------------- boards
+
+        private static void PlanBoard(Ctx c, int l, JunctionPlanOut into)
+        {
+            SignLift lift = c.Lifts[l];
+            if (!lift.HasBase || !lift.Complete || !(math.lengthsq(lift.Axis) > 0.5f))
+                return;
+            float2 axis = math.normalize(lift.Axis);
+            int own = -1;
+            if (c.Stations != null)
+                for (int i = 0; i < c.Stations.Count; i++)
+                    if (math.distance(c.Stations[i], lift.Base) < 0.5f)
+                    {
+                        own = i;
+                        break;
+                    }
+            for (int s = 0; s < 2; s++)
+            {
+                float side = s == 0 ? 1f : -1f;   // the reader's left of the line first (the corral lies on the right)
+                foreach (float back in BoardBackM)
+                {
+                    float2 p = lift.Base - axis * back + Left(axis) * side * BoardSideM;
+                    if (math.distance(p, lift.Base) < BoardOwnClearM)
+                        continue;
+                    if (!Clear(c, p, Left(axis), BoardPost, BoardFootMarginM, BoardLineClearM, BoardStationClearM, own))
+                        continue;
+                    into.Boards.Add(new BoardPlan { Lift = l, Pos = p, Yaw = TrailSignRules.YawOf(-axis), Names = c.NamesOn });
+                    c.Placed.Add(p);
+                    return;
+                }
+            }
+            into.BoardNoSpot++;
+        }
+
+        // ---------------------------------------------------------------- parts and keys
+
+        /// <summary>The lateral axis of a facing (local +X in world plan): the reader's left.</summary>
+        public static float2 LateralOf(float yaw) => new float2(math.cos(yaw), -math.sin(yaw));
+
+        /// <summary>The two post feet of a gantry (for the ground height: the system stands it at their mean).</summary>
+        public static void Posts(GantryPlan g, out float2 a, out float2 b)
+        {
+            float2 lat = LateralOf(g.Yaw) * PostOf(g.Kind);
+            a = g.Pos + lat;
+            b = g.Pos - lat;
+        }
+
+        /// <summary>Every prop of a gantry: the frame, then per face each blade and its plate. <paramref name="groundY"/> = the gantry's
+        /// origin height. <paramref name="into"/> is appended to.</summary>
+        public static void Parts(GantryPlan g, float groundY, List<SignPart> into)
+        {
+            quaternion rot = quaternion.RotateY(g.Yaw);
+            var origin = new float3(g.Pos.x, groundY, g.Pos.y);
+            into.Add(new SignPart { Prefab = g.Kind == GantryKind.G24 ? Gantry24 : Gantry18, Variation = -1, Pos = origin, Rot = rot, Role = SignPartRole.Gantry, Row = -1 });
+            Face(g, g.Front, false, origin, rot, into);
+            Face(g, g.Back, true, origin, rot, into);
+        }
+
+        private static void Face(GantryPlan g, List<BladeRow> rows, bool back, float3 origin, quaternion rot, List<SignPart> into)
+        {
+            float z = g.Kind == GantryKind.G24 ? (back ? -BackRowZ : BackRowZ) : 0f;
+            quaternion bladeRot = back ? math.mul(rot, quaternion.RotateY(math.PI)) : rot;
+            for (int k = 0; k < rows.Count && k < StackMax; k++)
+            {
+                BladeRow r = rows[k];
+                float3 at = origin + math.mul(rot, new float3(0f, HangY - k * PitchM, z));
+                into.Add(new SignPart
+                {
+                    Prefab = BladePrefab(g.Width, r.Kind, r.Side), Variation = (int)r.Kind, Variations = 2, Pos = at, Rot = bladeRot,
+                    Role = SignPartRole.Blade, Row = k, Back = back,
+                });
+                string plate = PlateOf(r.Kind, r.Style, out int v, out int vs);
+                if (plate == null)
+                    continue;
+                float x = PlateX(g.Width, r.Side, plate == PlateDouble);
+                into.Add(new SignPart
+                {
+                    Prefab = plate, Variation = v, Variations = vs, Pos = at + math.mul(bladeRot, new float3(x, FaceY, FaceZ)), Rot = bladeRot,
+                    Role = SignPartRole.Plate, Row = k, Back = back,
+                });
+            }
+        }
+
+        /// <summary>The board prop of a board plan.</summary>
+        public static SignPart BoardPart(BoardPlan b, float groundY) => new SignPart
+        {
+            Prefab = b.Names ? Board : BoardPlain, Variation = -1, Pos = new float3(b.Pos.x, groundY, b.Pos.y), Rot = quaternion.RotateY(b.Yaw),
+            Role = SignPartRole.Board, Row = -1,
+        };
+
+        /// <summary>The lamp prop of a board plan in its state.</summary>
+        public static SignPart LampPart(BoardPlan b, float groundY, bool open)
+        {
+            quaternion rot = quaternion.RotateY(b.Yaw);
+            float3 local = b.Names ? LampOnBoard : LampOnPlain;
+            return new SignPart
+            {
+                Prefab = open ? LampOpen : LampClosed, Variation = -1, Pos = new float3(b.Pos.x, groundY, b.Pos.y) + math.mul(rot, local), Rot = rot,
+                Role = SignPartRole.Lamp, Row = -1,
+            };
+        }
+
+        /// <summary>A gantry's identity (the system re-stands it only when this changed): kind, width, position at 1 cm, facing, each row's
+        /// look and target, and the names when on.</summary>
+        public static ulong Key(GantryPlan g)
+        {
+            ulong h = 14695981039346656037UL;
+            void U(uint v)
+            {
+                for (int b = 0; b < 4; b++)
+                {
+                    h ^= (v >> (8 * b)) & 0xFFu;
+                    h *= 1099511628211UL;
+                }
+            }
+            void S(string s)
+            {
+                if (s == null)
+                {
+                    U(0xFFFFFFFFu);
+                    return;
+                }
+                foreach (char ch in s)
+                    U(ch);
+                U((uint)s.Length);
+            }
+            U((uint)g.Kind);
+            U((uint)g.Width);
+            U((uint)(int)math.round(g.Pos.x * 100f));
+            U((uint)(int)math.round(g.Pos.y * 100f));
+            U((uint)(int)math.round(g.Yaw * 1000f));
+            foreach (List<BladeRow> face in new[] { g.Front, g.Back })
+            {
+                U((uint)face.Count);
+                foreach (BladeRow r in face)
+                {
+                    U((uint)r.Kind | ((uint)r.Side << 4) | ((uint)r.Style << 8));
+                    U((uint)r.Target);
+                    S(r.Name);
+                }
+            }
+            return h == 0 ? 1 : h;
+        }
+
+        /// <summary>A board's identity (the lamp is not part of it).</summary>
+        public static ulong Key(BoardPlan b, string name)
+        {
+            ulong h = 1469598103934665603UL ^ (ulong)(b.Names ? 0x5A5A : 0);
+            h = (h ^ (uint)(int)math.round(b.Pos.x * 100f)) * 1099511628211UL;
+            h = (h ^ (uint)(int)math.round(b.Pos.y * 100f)) * 1099511628211UL;
+            h = (h ^ (uint)(int)math.round(b.Yaw * 1000f)) * 1099511628211UL;
+            if (b.Names && name != null)
+                foreach (char ch in name)
+                    h = (h ^ ch) * 1099511628211UL;
+            return h == 0 ? 1 : h;
+        }
+
+        /// <summary>The T7 spots a gantry or a board replaces: the signpost of each decision with a gantry, and every pole or marker within
+        /// SignClearM of a gantry or a board. Returns the spots removed.</summary>
+        public static int DropReplaced(List<SignSpot> spots, JunctionPlanOut plan)
+        {
+            if (plan.Gantries.Count == 0 && plan.Boards.Count == 0)
+                return 0;
+            float r2 = SignClearM * SignClearM;
+            return spots.RemoveAll(s =>
+            {
+                if (s.Kind == SignKind.Signpost && s.Decision > 0 && plan.Signed.Contains(s.Decision))
+                    return true;
+                if (s.Kind != SignKind.Pole && s.Kind != SignKind.Difficulty)
+                    return false;
+                foreach (GantryPlan g in plan.Gantries)
+                    if (math.distancesq(s.Pos, g.Pos) < r2)
+                        return true;
+                foreach (BoardPlan b in plan.Boards)
+                    if (math.distancesq(s.Pos, b.Pos) < r2)
+                        return true;
+                return false;
+            });
+        }
+
+        // ---------------------------------------------------------------- helpers
+
+        private static void Frame(Ctx c, int t, float at, out float2 p, out float2 dir, out float width)
+        {
+            TrailShape s = c.Shapes[t];
+            float[] arc = c.Arcs[t];
+            int k = TrailRules.SegmentAt(arc, at);
+            float seg = arc[k + 1] - arc[k];
+            float f = seg > 1e-6f ? math.saturate((at - arc[k]) / seg) : 0f;
+            p = math.lerp(s.Pos[k], s.Pos[k + 1], f);
+            dir = math.normalizesafe(s.Pos[k + 1] - s.Pos[k], new float2(0f, 1f));
+            width = math.lerp(s.Width[k], s.Width[k + 1], f);
+        }
+
+        private static float2 Left(float2 d) => new float2(-d.y, d.x);
+
+        private static float4 BoxOf(TrailShape s)
+        {
+            float2 lo = s.Pos[0], hi = s.Pos[0];
+            float half = 0f;
+            for (int k = 0; k < s.Count; k++)
+            {
+                lo = math.min(lo, s.Pos[k]);
+                hi = math.max(hi, s.Pos[k]);
+                half = math.max(half, 0.5f * s.Width[k]);
+            }
+            return new float4(lo - half - 1f, hi + half + 1f);
+        }
+    }
+}

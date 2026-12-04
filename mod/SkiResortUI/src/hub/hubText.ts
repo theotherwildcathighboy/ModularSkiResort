@@ -812,7 +812,7 @@ export const HUB_LOC = {
   trailPropsGroomedTip: ["SkiResort.Hub.TRAIL_PROPS[GroomedTip]", "A natural trail carries no snow guns or lights."],
   trailPropsNeedsGroomed: ["SkiResort.Hub.TRAIL_PROPS[NeedsGroomed]", "Snow guns and lights need a groomed trail."],
   trailSigns: ["SkiResort.Hub.TRAIL_SIGNS", "Signs"],
-  trailSignsTip: ["SkiResort.Hub.TRAIL_SIGNS_TIP", "Signposts at forks, difficulty markers and a board at the bottom. Groomed trails and cat tracks add edge poles. They follow the trail."],
+  trailSignsTip: ["SkiResort.Hub.TRAIL_SIGNS_TIP", "Junction signs, difficulty markers and a board at the bottom. Groomed trails and cat tracks add edge poles. They follow the trail."],
   trailSignsBowl: ["SkiResort.Hub.TRAIL_SIGNS_TIP[Bowl]", "A bowl carries no signs."],
   trailPropsSpacing: ["SkiResort.Hub.TRAIL_PROPS[Spacing]", "To change how many stand along the edges, set Guns and lights along trails in Options."],
   trailEdit: ["SkiResort.Hub.TRAIL_EDIT", "Edit"],
