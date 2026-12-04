@@ -4,7 +4,7 @@
 
 .DESCRIPTION
   helpers.js __dload (the pause menu by DOM events, dialogs answered until the load starts), then wait-ready.ps1 -Load -Expect
-  (READY, and the game's menu.lastSaveName reads the name), then the helpers again (a load can reload the page). It does not
+  (READY, and the game's menu.lastSaveName reads the name), then the helpers again (a load can reload the page): helpers.js plus -Extra (build-helpers.js, power-helpers.js, planner-helpers.js). It does not
   touch autosave or the sim speed: set them after (a load turns autosave back on).
 
   Exit 0 = loaded and verified. 1 = the load did not start or READY timed out, 2 = no game, 3 = loaded something else / not verifiable.
@@ -14,16 +14,30 @@
 #>
 param(
     [Parameter(Mandatory = $true)][string]$Name,
-    [int]$TimeoutSec = 900
+    [int]$TimeoutSec = 900,
+    # Helper files (beside this script) injected after helpers.js, before the load and again after it. T327: a load can reload the page and
+    # then every window.__ helper is gone, so `__doze` (build-helpers.js) read undefined in the wave-5 slot. pm-helpers.js is not in the
+    # default list: it subscribes to Placemaker's events. Pass -Extra @() for helpers.js alone.
+    [string[]]$Extra = @('build-helpers.js', 'power-helpers.js', 'planner-helpers.js')
 )
 
 $call = Join-Path $PSScriptRoot 'bridge-call.mjs'
 $helpers = Join-Path $PSScriptRoot 'helpers.js'
+function Install-Helpers {
+    & node $call --inject $helpers --force | Out-Null
+    if ($LASTEXITCODE -ne 0) { return $false }
+    foreach ($f in $Extra) {
+        $p = Join-Path $PSScriptRoot $f
+        if (-not (Test-Path $p)) { Write-Output "load-save: extra helper '$f' not found, skipped"; continue }
+        & node $call --inject $p --force | Out-Null
+        if ($LASTEXITCODE -ne 0) { Write-Output "load-save: extra helper '$f' did not inject"; return $false }
+    }
+    return $true
+}
 function ConvertTo-B64([string]$text) { [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($text)) }
 
 if (-not (Get-Process Cities2 -ErrorAction SilentlyContinue)) { Write-Output 'load-save: Cities2 is not running'; exit 2 }
-& node $call --inject $helpers --force | Out-Null
-if ($LASTEXITCODE -ne 0) { Write-Output 'load-save: the helpers could not be injected'; exit 1 }
+if (-not (Install-Helpers)) { Write-Output 'load-save: the helpers could not be injected'; exit 1 }
 $since = Get-Date
 $js = '__dload(' + (ConvertTo-Json $Name) + ')'
 $reply = (& node $call --js (ConvertTo-B64 $js) --timeout $TimeoutSec) -join '' | ConvertFrom-Json
@@ -32,5 +46,5 @@ if (-not $reply.ok -or "$($reply.value)" -notmatch '^loading ') { Write-Output "
 $wait = Join-Path $PSScriptRoot 'wait-ready.ps1'
 & powershell -NoProfile -ExecutionPolicy Bypass -File $wait -Load -Since $since.ToString('yyyy-MM-ddTHH:mm:ss.fff') -TimeoutSec $TimeoutSec -Expect $Name
 if ($LASTEXITCODE -ne 0) { Write-Output "load-save: '$Name' did NOT load (wait-ready exit $LASTEXITCODE)"; exit $LASTEXITCODE }
-& node $call --inject $helpers --force | Out-Null
+if (-not (Install-Helpers)) { Write-Output 'load-save: the helpers could not be injected after the load'; exit 1 }
 exit 0

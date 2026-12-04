@@ -115,6 +115,7 @@ Every reply is a JSON string with `ok`, and `error` when `ok` is false.
 | `prefabFlags` | `prefab`, optional `clear`, `set` (`BuildingFlags` names) | edits a prefab's `BuildingData.m_Flags` for this run of the game |
 | `autosave` | optional `on` | switches the autosave system for this run of the game, so a test on a save does not prune real autosaves |
 | `saveTarget` | optional `name` (`Local`, or a name from `available`) | the target the pause menu's Save Game writes to (UserState.lastCloudTarget). It replies with `previous`, `target`, `available`. The save helpers use it and restore `previous` after a save |
+| `saveat` | `action`: `start` (`name` = `bridge...`, `transferring` N default 2, `every` 3, `timeoutSeconds` 300, `pause` true, `resume` true), `status`, `cancel` | T327: waits until `SkiCarrierSystem.DevRead` reports `transferring >= N` (0 = save at once), stops the sim in that frame and saves to the Local target with the game's own save call, under a `bridge*` name only. `status` reads `phase` (waiting, saving, done, failed, timeout), `transferringAtTrigger`, `simFrameAtTrigger`, `exists`. See "Save at an instant" |
 | `u1probe` | `on`, `prefab` (a line prefab), `tilt` (deg), `frames` (log lines) | lift alignment risk U1: tilts the towers of that line when they update, at Modification3 and again after AlignSystem, and logs `[U1]` lines (Align reset, lane ends vs the tilted anchors, the tilt at +1 / +2 / +30 / +300 frames). Stop the probe after the test: it tilts every tower of the prefab that updates |
 | `bone` | `id`, optional `mesh` (sub-mesh index), `bone`, `rotX`, `rotY` (deg) | lists a skinned object's bones (type, rest and current pose). With `bone` and a rotation, it writes that bone as rest x RotateY x RotateX and flags the skeleton for upload, as our own bone writers will. Bones exist only near the camera |
 | `mprobe` | `action`: `tag` (`id`, `serial`, `provider`), `untag`, `list`, `trace` (`id`, `p`, `write`), `read`, `stop` | merge-asset P0 probe: tags a building with `tools/testbridge-mergetag`'s saved component. `trace` writes round(sqrt(V² + P²)) right after vanilla AttractionSystem and samples the value every frame |
@@ -216,6 +217,46 @@ writes a new `.cid`). UNVERIFIED in game: the game's AssetDatabase source is not
 Do not call `engine.trigger("menu.saveGame", name)` by hand. If the save panel is not open, the preview texture is null. Then the game
 throws a `NullReferenceException` and shows its error dialog (measured, see `MenuUISystem.cs:896-902` and `GameManager.cs:947`).
 `__dsave` calls it only with the panel open.
+
+### Save at an instant (T327)
+
+`__dsave` takes seconds of menu clicks and the sim runs on meanwhile, so it cannot save "while 2 skiers are mid-transfer-glide" (T317 step 5,
+WAVE5-MERGE finding 2). The `saveat` op polls from OnUpdate and calls `GameManager.Save` (the call the pause menu makes) in the frame the
+condition holds, with the sim stopped first. Slot recipe:
+
+1. Seat the day riders (`rider dayline`), run at 1x. `{op:"saveat",action:"start",name:"bridgeT317glide",transferring:2}` replies `waiting`.
+2. Poll `{op:"saveat",action:"status"}` until `phase` is `done` (`failed` and `timeout` carry `error` / `best`). `transferringAtTrigger` is the
+   number the save holds (T317 step 5 expects `transferAdopted` to equal it after the load). The sim stays paused until the save ends,
+   then the speed comes back (`resume:false` keeps it paused).
+3. `load-save.ps1 -Name bridgeT317glide`, then `skier read` and compare `transferAdopted` with `transferringAtTrigger`.
+
+Only `bridge[A-Za-z0-9_-]*` names are accepted; a bridge save of the same name is replaced. UNVERIFIED in game: that the call works outside the
+pause menu (the preview target is made by the op) and that the file lists in Load Game without a restart. If the list misses it, stage the
+load with `__dload` after one visit to the Load Game panel.
+
+### Helpers after a load (T327)
+
+Page helpers (`window.__...`) live in the UI page. A load that reloads the page drops them: the wave-5 slot found `__doze` undefined after a
+`LoadRo`. By design `load-save.ps1` injected only `helpers.js`; `build-helpers.js` (`__doze`, `__net`, `__put`, `__hubB`, `__track`) and
+the other files are separate. Since T327 `load-save.ps1` injects `helpers.js` plus `-Extra` (default `build-helpers.js`, `power-helpers.js`,
+`planner-helpers.js`; `pm-helpers.js` only on request, it subscribes to Placemaker events) before the load and again after it. A slot that
+loads another way (`__dload` by hand, `sheet.mjs`, `loadcheck.ps1`) re-injects itself:
+`node tools/testbridge/bridge-call.mjs --inject tools/testbridge/build-helpers.js --force` (`--force` evaluates even when `window.__st` exists).
+
+### The Resort Planner Build / fee / Undo (T327, `planner-helpers.js`)
+
+T7 sheet steps 6-8 by data (WAVE5-MERGE finding 8). The helpers read the city's money (`money` op) and the planner's `skiResort.quickRuns`
+binding, count `SkiTrail` entities before and after, and pause the sim while they measure (the speed comes back). Money must not be unlimited.
+
+- `await __plScan("ft5-r4")`: opens the tool and scans a region (`ft5-r1`..`ft5-r4` or corners `"x,z x,z x,z"`). Needs Measurement
+  diagnostics ON (the dev trigger refuses otherwise). Replies the state; `fee` is the preview total.
+- `await __plBuild()`: Build. Replies `fee`, `charged`, `feeMatches` (charged equals the preview fee), `trailsMade`, `batchRuns`, `notice`.
+- `await __plUndo()`: the hub's Undo. Replies `refund`, `expectedRefund`, `refundMatches`, `trailsGone`.
+- `await __plProve("ft5-r4")`: all three; `ok` is true when the charge equals the fee, the refund equals the charge and the trail count is
+  back. A region needs ground the planner accepts: scan a region of the loaded map (the ft5 regions belong to the field test 5 city).
+- `await __plState()`: the binding's phase, fee, runs, tracks, buildDone / buildTotal, batchRuns, notice.
+
+Felled trees do not come back on Undo (T7 report, call 4): not part of the proof. UNVERIFIED in game until a slot runs it.
 
 ### Wait for ready
 
@@ -677,8 +718,8 @@ Then poll `seqStatus` until `done`.
 
 ## Building a city from scratch (citybuilder, 2026-11-15)
 
-Four helper files, loaded into the game UI with `node tools/testbridge/cdp-eval.mjs --page gameui --file <file>` after
-`helpers.js`:
+Helper files, loaded into the game UI with `node tools/testbridge/cdp-eval.mjs --page gameui --file <file>` after
+`helpers.js` (or `bridge-call.mjs --inject <file> --force`; `load-save.ps1` re-injects them after a load, see "Helpers after a load"):
 
 - `cdp-eval.mjs` evaluates JS in one Gameface CDP page chosen by URL substring. The gameface MCP only reaches the game UI
   (`gameui`). The in-game Paradox Mods screen is a second page (`modsui`), and playsets are switched there by MouseEvent dispatch
@@ -687,6 +728,7 @@ Four helper files, loaded into the game UI with `node tools/testbridge/cdp-eval.
 - `build-helpers.js`: `__net` (draw a net), `__put` (place a building), `__doze` (bulldoze with the tooltip Yes), `__hubB` (hub
   Buildings tab), `__track` (cat track), `__count`.
 - `power-helpers.js`: `__lvFeed(marker, pts, match)` powers a lift base station.
+- `planner-helpers.js`: `__plScan`, `__plBuild`, `__plUndo`, `__plProve` (the Resort Planner's Build / fee / Undo by data, see its section).
 
 What worked and what did not:
 

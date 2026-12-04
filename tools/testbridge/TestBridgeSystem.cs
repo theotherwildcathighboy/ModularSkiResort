@@ -63,6 +63,7 @@ namespace SkiTestBridge
             TickTourism();
             TickMeltProbe();
             TickSeat();
+            TickSaveAt();
         }
 
         protected override void OnDestroy()
@@ -130,6 +131,7 @@ namespace SkiTestBridge
                 case "prefabFlags": return PrefabFlags(args);
                 case "autosave": return SetAutoSave(args);
                 case "saveTarget": return SaveTarget(args);
+                case "saveat": return SaveAtCommand(args);   // T327: save the instant a condition holds
                 case "u1probe": return U1ProbeCommand(args);
                 case "bone": return BoneCommand(args);
                 case "mprobe": return MergeProbe(args);

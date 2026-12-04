@@ -45,8 +45,8 @@ namespace SkiResortMod.Systems
         public static readonly int[] AgeNudge = { -300, 100, 0, -250 };
 
         /// <summary>The points of a season's first lesson for a skier at skill 0, before the slowdown (est): a green adult in the middle of
-        /// the tier (500) turns blue after about four seasons with one lesson each.</summary>
-        public const int LessonGain = 200;
+        /// the tier (500) turns blue after about two seasons with one lesson each (400 points: owner verdict, DECISIONS 763, halves the 1.1 draft's four).</summary>
+        public const int LessonGain = 400;
         /// <summary>The skill at which a lesson adds nothing: lessons lift a skier to the top of black at most, never into double black.</summary>
         public const int LessonCeiling = 3 * SkillPerTier;
         /// <summary>A second lesson in the same season adds this share of a first one (the practice comes with the season).</summary>

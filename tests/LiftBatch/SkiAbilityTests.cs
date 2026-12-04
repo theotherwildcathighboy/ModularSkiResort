@@ -13,7 +13,8 @@
 //         NoveltyRepeat of the weight.
 // - SA-9  the multi-season simulation: 20,000 residents over 12 seasons, ski days by hash, lessons at the default share (30 %): progress
 //         never falls, nobody passes the lesson ceiling by lessons, lesson takers move up (greens become blue over the seasons), the gain
-//         per season shrinks, non-takers stay where they are, aging changes the start but keeps the progress.
+//         per season shrinks, non-takers stay where they are, aging changes the start but keeps the progress; a mid-green adult with one
+//         lesson a season turns blue in exactly 2 seasons (400 points per first lesson, DECISIONS 763).
 // - SA-10 the pick seed: one skier at a top with two equal runs uses both over 200 laps (no saved RNG; the frame window draws again).
 // - SA-11 lesson points: falling with skill, 0 at the ceiling, half for a second lesson in a season, AfterLesson never lowers the progress.
 // - SA-12 the transfer weight is TransferShare of a run's; above the ceiling 0; WeightedPick follows the weights (chi-square-ish bound).
@@ -410,14 +411,14 @@ namespace LiftBatch
             s_Check(greenBorn > 100 && nowBlueUp / (float)greenBorn > 0.5f, W, $"green-born adult lesson takers skiing blue or harder after {seasons} seasons: {nowBlueUp}/{greenBorn}");
             double g1 = gainBySeason[0] / math.max(1, takersBySeason[0]), gL = gainBySeason[seasons - 1] / math.max(1, takersBySeason[seasons - 1]);
             s_Check(g1 > gL && gL > 0, W, $"the gain per learning resident should shrink over the seasons: season 1 {g1:0.0}, season {seasons} {gL:0.0}");
-            // one lesson a season from the middle of green: blue after a few seasons, not in one
+            // one lesson a season from the middle of green: blue after about two seasons, not in one (400 points per first lesson, DECISIONS 763)
             int p = 0, seasonsToBlue = 0, mid = 500;
             for (int s = 1; s <= 20 && SkiAbilityRules.TierOf(SkiAbilityRules.Effective(mid, p)) == 0; s++)
             {
                 p = SkiAbilityRules.AfterLesson(mid, p, s - 1, s);
                 seasonsToBlue = s;
             }
-            s_Check(seasonsToBlue >= 3 && seasonsToBlue <= 6, W, $"a mid-green adult with one lesson a season turns blue after {seasonsToBlue} seasons, want 3-6");
+            s_Check(seasonsToBlue == 2, W, $"a mid-green adult with one lesson a season turns blue after {seasonsToBlue} seasons, want 2 (DECISIONS 763)");
             Report.Add($"SA-9 {residents} residents x {seasons} seasons (lesson share {share} %): {string.Join("; ", mixLog)}; mean gain s1 {g1:0} pts, s{seasons} {gL:0} pts; " +
                        $"mid-green to blue in {seasonsToBlue} seasons at one lesson each; green-born adult takers now blue+ {nowBlueUp}/{greenBorn}");
         }
