@@ -1046,6 +1046,40 @@ def _face_frame(obj):
     return P, np.array(list(n)), R, U, (P - C) @ R, (P - C) @ U
 
 
+#: Back labels (1.1 backlog, B2 2026-12-03). A sign-set board is ONE front quad, so from behind a free-standing board
+#: shows the bare host frame, or nothing where the set is the only surface, and Write Everywhere text on the face showed
+#: mirrored from behind. {prop: {face: depth m}}: build_sign_set adds a second quad `depth` behind the face (the face's
+#: corners - n x depth), facing back, with the same sheet rect laid upright as seen from behind (u mirrored: the label reads
+#: left to right from that side). Its part entry is `<face>~back` (BACK_SUFFIX): sg1 / sg2 read it through front_face /
+#: back_depth. depth = the board behind the face + LABEL_PROUD, so the back quad sits LABEL_PROUD off the board's back face.
+#: A prop not listed here builds its mesh exactly as before.
+BACK_SUFFIX = "~back"
+BACK_FACES = {
+    # school lesson signs (recipes/school.py lesson_sign: the board LESSON_T 0.07 thick on its pole, the face
+    # LABEL_PROUD in front): 0.07 + 2 x 0.004. school.build asserts the number
+    "SkiSignSetSchool": {f"sign_lesson{k}_face": 0.078 for k in range(4)},
+    # the gate's header panels (welcome_sign.py: the faces ON the header beam's front, BEAM_D 0.30 deep, its back face
+    # whole): 0.30 + 0.004. Leaving the area, a driver reads SKI AREA and the flakes from behind too
+    "SkiSignSetGate": {f: 0.304 for f in ("sign_gateflakeL_face", "sign_gate_face", "sign_gateflakeR_face")},
+}
+
+
+def front_face(name):
+    """The routed face a sign-set part entry draws (`<face>~back` -> `<face>`)."""
+    return name[:-len(BACK_SUFFIX)] if name.endswith(BACK_SUFFIX) else name
+
+
+def back_depth(name):
+    """The BACK_FACES depth of a `<face>~back` part entry (None for a front entry)."""
+    if not name.endswith(BACK_SUFFIX):
+        return None
+    f = front_face(name)
+    ds = {d[f] for d in BACK_FACES.values() if f in d}
+    if len(ds) != 1:
+        raise RuntimeError(f"sign set: {name} has depths {sorted(ds)} in BACK_FACES")
+    return ds.pop()
+
+
 def build_sign_set(faces, spec, yaw_deg=0.0, kinds=SHEET, A=SHEET_A, size_tol=0.002):
     """The sign-set object (meters, Z up, the host's NET-ORIENTED frame, not linked to the scene): one quad per routed face
     at its own world position, UV layer "UVMap" = its sheet rect upright as seen from outside. Face attribute "part" + the
@@ -1077,6 +1111,17 @@ def build_sign_set(faces, spec, yaw_deg=0.0, kinds=SHEET, A=SHEET_A, size_tol=0.
         info[o.name] = {"kind": k.key, "rect": list(k.rect), "size_m": [round(s1 - s0, 4),
                                                                           round(t1 - t0, 4)],
                         "normal_authoring": [round(float(v), 4) for v in n]}
+        depth = BACK_FACES.get(spec.prop, {}).get(o.name)
+        if depth is not None:                   # the back label (BACK_FACES): reversed winding, u mirrored
+            base = len(verts)
+            for i in range(4):
+                verts.append(tuple(P[i] - n * float(depth)))
+                uvs.append(((x0 + (s1 - s[i]) / (s1 - s0) * (x1 - x0)) / A,
+                            (y0 + (t[i] - t0) / (t1 - t0) * (y1 - y0)) / A))
+            polys.append((base + 3, base + 2, base + 1, base))
+            table.append(o.name + BACK_SUFFIX)
+            part.append(len(table))
+            info[o.name]["back_m"] = round(float(depth), 4)
     me = bpy.data.meshes.new(spec.mesh)
     me.from_pydata(verts, [], polys)
     me.update()                                # loop order = the source quads': same normals
@@ -1433,7 +1478,7 @@ def sg1_uv_in_rect(obj, spec, kinds=SHEET, A=SHEET_A, tol=0.5):
     bad = []
     for p in me.polygons:
         face = table[pv[p.index] - 1]
-        r = kind(by_face[face]).rect
+        r = kind(by_face[front_face(face)]).rect
         uv = np.array([tuple(lay[li].uv) for li in p.loop_indices]) * A
         got = (uv[:, 0].min(), uv[:, 1].min(), uv[:, 0].max(), uv[:, 1].max())
         if max(abs(a - b) for a, b in zip(got, r)) > tol:
@@ -1443,16 +1488,19 @@ def sg1_uv_in_rect(obj, spec, kinds=SHEET, A=SHEET_A, tol=0.5):
 
 def sg2_positions(set_game_by_face, host_game_by_face, tol=0.001):
     """{face: (4, 3) game coords} of the sign set vs the pre-change host's own label quads:
-    every corner within tol (corner sets compared order-free). -> problems."""
+    every corner within tol (corner sets compared order-free). A back label (`<face>~back`, BACK_FACES) is checked
+    against its front's host quad: every corner its depth (within tol) from the nearest host corner. -> problems."""
     bad = []
     for f, P in sorted(set_game_by_face.items()):
-        Q = host_game_by_face.get(f)
+        Q = host_game_by_face.get(front_face(f))
         if Q is None:
             bad.append(f"{f}: not in the pre-change host")
             continue
-        d = max(float(np.min(np.linalg.norm(np.asarray(Q) - p, axis=1))) for p in np.asarray(P))
+        want = back_depth(f) or 0.0
+        dist = [float(np.min(np.linalg.norm(np.asarray(Q) - p, axis=1))) for p in np.asarray(P)]
+        d = max(abs(x - want) for x in dist)
         if d > tol:
-            bad.append(f"{f}: {d * 1000:.2f} mm from the host board")
+            bad.append(f"{f}: {d * 1000:.2f} mm off the host board" + (f" (back at {want} m)" if want else ""))
     return bad
 
 

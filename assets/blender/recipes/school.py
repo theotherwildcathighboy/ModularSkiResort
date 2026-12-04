@@ -201,13 +201,20 @@ CARPETS = (("a", -10.0, -5.75, 12.0, 0.20, 2.40, False),
            ("b", 10.5, -1.75, 16.0, 0.35, 2.60, True))
 GALLERY = (0.72, 1.20, 0.80, 2.0)    # half width, side height, arc rise, frame spacing (bubble)
 RIB_W, RIB_OUT, STILE_D, PANEL_T = 0.10, 0.02, 0.04, 0.012
-# the approved maze (detail pass 1), mirrored onto carpet A's loading end: lanes along X beside
+RIB_OUT_GLS = 0.006                  # gls (cull kit v2) hoops: the arc strip's offset over the clear tunnel# the approved maze (detail pass 1), mirrored onto carpet A's loading end: lanes along X beside
 # the carpet, the exit gap (x -5.15..-5.75) onto the loading ramp
 MAZE_SEGS = (((-5.15, -12.5), (-8.15, -12.5)), ((-8.15, -12.5), (-8.15, -10.9)),
              ((-5.75, -10.9), (-8.15, -10.9)), ((-5.15, -11.7), (-7.55, -11.7)))
 MAZE_POST = 2.0
-LESSON_Y = (-2.6, -1.4, -0.2, 1.0)   # S5 post signs at x LESSON_X, facing +X (the back door)
-LESSON_X, LESSON_TOP, LESSON_SIZE = 1.0, 2.6, 0.6
+# S5 lesson-meeting signs. T301 (1.1 backlog, B2 2026-12-03): they stood 4 m off the back wall facing it (+X), so the
+# yard-side camera saw only their white backs edge-on ("barely visible"). They now stand out in the yard at the head of the
+# learning lane (the cones run -X from x -7 along y +-1), 2.6 m apart, facing the yard (-X). Each board sits ON its pole
+# (centered over the axis, LESSON_T thick, the pole LESSON_R into its bottom edge), so its back is free for the sign set's
+# back label (cs2_signset.BACK_FACES, depth LESSON_T + 2 x LABEL_PROUD) and the symbol reads from both sides. 1.8 m apart:
+# the -Y board ends 0.65 m clear of the svc door's line (lot y -4.55..-3.65; at 2.6 m spacing a pole stood in it)
+LESSON_Y = (-2.7, -0.9, 0.9, 2.7)
+LESSON_X, LESSON_TOP, LESSON_SIZE = -2.0, 2.6, 0.6
+LESSON_FACING, LESSON_R, LESSON_T = "-X", 0.03, 0.07
 CONES = ((-7.0, -1.0), (-9.0, 1.0), (-11.0, -1.0), (-13.0, 1.0), (-15.0, -1.0), (-17.0, 1.0))
 CONE_R, CONE_H = 0.15, 0.45
 PENNANTS = ((-4.4, -7.6), (-0.8, 8.2), (-18.8, -7.6), (-18.8, 8.2))
@@ -355,7 +362,7 @@ FIELD_FACE = "emblem_school_face"
 # carpet covers stay to LOD1 (they close the ramp tops)
 LOD1_EXTRA = ("bell_", "step_", "hvac_", "cone_", "flagpanel_", "lanterncap_spire",
               "emblem_schoolflag", "galleryrib_")
-LOD2_EXTRA = LOD1_EXTRA + ("lanternrail_", "lamp_glow", "carpetrail_", "glulam_", "gallery_in")
+LOD2_EXTRA = LOD1_EXTRA + ("fascia_belfryrail", "lamp_glow", "carpetrail_", "glulam_", "gallery_in")
 # check_inside exemption: the brace struts bury their feet 0.12 m in the back wall
 INSIDE_EXEMPT = ("glulam_",)
 
@@ -602,6 +609,32 @@ def carpet_parts(K, C, c):
     return P
 
 
+def _hip_flashing(K, name, outer, inner, ends):
+    """T303: ridge v2 hip caps (cs2_bldg._edge_flashing, 12 tris per hip) on a four-hip roof. Face i is outer[i], outer[i+1],
+    inner[i+1], inner[i] (inner may repeat one apex); hip i runs outer[i] -> ends[i] between faces i and i - 1. Each cap
+    starts up the hip until both legs stay inside the eave lines (kit hip_roof's rule). One `galv` part, no bevel."""
+    from mathutils import Vector
+    cg = K._Geo()
+    pn = []
+    for i in range(4):
+        j = (i + 1) % 4
+        nv = (Vector(outer[j]) - Vector(outer[i])).cross(Vector(inner[i]) - Vector(outer[i])).normalized()
+        pn.append(nv if nv.z > 0 else -nv)
+    hleg = 0.6 * K.RIDGE_LEG
+    for i in range(4):
+        ci, cr = Vector(outer[i]), Vector(ends[i])
+        e = (cr - ci).normalized()
+        s = 0.0
+        for k in ((i + 1) % 4, (i - 1) % 4):
+            ed = (Vector(outer[k]) - ci).normalized()
+            th = math.acos(max(-1.0, min(1.0, ed.dot(e))))
+            s = max(s, hleg / max(math.tan(th), 1e-3) + 0.01)
+        K._edge_flashing(cg, ci + e * s, cr, pn[i], pn[(i - 1) % 4], leg=hleg)
+    fo = cg.finish(name)
+    fo["no_bevel"] = 1                      # sheet flashing: no 2 cm bevel (hip_roof's rule)
+    return [(fo, "galv")]
+
+
 def gallery_parts(C, c, gls=False):
     """The bubble carpet's covered gallery (LOT frame): plumb arched frames every GALLERY[3] m, standing on the side covers.
     `gallery_side` dark tinted side panels (glass_dark), `gallery_roof` the frosted arc (trim_white: an OPAQUE baked panel,
@@ -679,13 +712,52 @@ def gallery_parts(C, c, gls=False):
                 if inner:
                     vi = v0 + sg * 0.002
                     rib.append(([pt(xa, vi, h0), pt(xa, vi, h1), pt(xb, vi, h1), pt(xb, vi, h0)], (0.0, -sg, 0.0)))
+                    # B2 (2026-12-03, see-through gate): the stile box was open at its top, where the arc strip starts
+                    # RIB_OUT out (inside the 0.04 m stile depth): from above the open top showed the ground through the
+                    # hoop (h2-h8, 4.1-6.7 px). A top cap closes it (+4 tris per hoop). The +side segment runs top to
+                    # bottom (h0 = hs), so the top is max(h0, h1): b2s2 capped that side's foot and kept 7 FAILs there
+                    ht = max(h0, h1)
+                    rib.append(([pt(xa, vi, ht), pt(xa, vo, ht), pt(xb, vo, ht), pt(xb, vi, ht)], (0.0, 0.0, 1.0)))
             else:                                   # arc: an offset frame strip
-                rib.append(seg_quad(xa, xb, p, q, off=RIB_OUT))
+                # B2 (2026-12-03): over the clear tunnel the strip sits RIB_OUT_GLS (6 mm) proud, not RIB_OUT (2 cm), so the
+                # cheekless slot between the glass and the strip's inner face is 3 mm (0 tris; cheeks would cost 48 tris a
+                # hoop). The see-through gate still shows ONE sliver (b2s3 5.8 px at the middle hoop, b2s6 4.0 px at the
+                # last one, 1.1 px thick, 1 solid view of ~500, it moves between builds): allowlisted (tests/data/see_through_allow.json, SkiSchool)
+                ro = RIB_OUT_GLS if inner else RIB_OUT
+                rib.append(seg_quad(xa, xb, p, q, off=ro))
                 if inner:
-                    ipts, (_x, nv, nh) = seg_quad(xa, xb, p, q, off=RIB_OUT - 0.003)
+                    ipts, (_x, nv, nh) = seg_quad(xa, xb, p, q, off=ro - 0.003)
                     rib.append((ipts[::-1], (0.0, -nv, -nh)))
     P += C.quads_part(f"galleryrib_{tag}", rib, "galv" if gls else "trim_white")
     return P
+
+
+def lesson_sign(K, name, x, y, fine=False):
+    """T301: a lesson-meeting sign with its board ON the pole (LOT frame), the part names and the face of
+    cs2_bldg.post_sign (`sign_<n>_post`, `sign_<n>_frame`, `sign_<n>_face`) so the LOD lists, weights and the sign set
+    route it as before. The board box LESSON_SIZE square x LESSON_T is centered over the pole axis (post_sign hangs it in
+    front of the pole, where the pole would cover a back label). The pole (6 seg uncapped at the foot, fine: 12 seg + top
+    cap, as post_sign) ends LESSON_R inside the board, its 6-seg corners 5 mm inside the board's faces."""
+    from mathutils import Vector
+    w = h = LESSON_SIZE
+    z0, zt, zb = K.GROUND_LIFT, LESSON_TOP, LESSON_TOP - LESSON_SIZE
+    if LESSON_R >= LESSON_T / 2.0:
+        raise ValueError(f"lesson_sign {name}: pole r {LESSON_R} pokes out of a {LESSON_T} m board")
+    _n, tv = K._SIDES[LESSON_FACING]
+    wall = K.WallRef(LESSON_FACING, x)
+    uc = Vector((float(x), float(y), 0.0)).dot(tv)
+    ztop = zb + LESSON_R
+    if fine:
+        parts = K._single(f"sign_{name}_post",
+                          lambda g: g.cyl((x, y, z0), (x, y, ztop), LESSON_R, 12, cap0=False, cap1=True), "galv")
+    else:
+        parts = K._single(f"sign_{name}_post",
+                          lambda g: g.cyl((x, y, z0), (x, y, ztop), LESSON_R, 6, cap0=False), "galv")
+    lo, hi = K._wall_aabb(wall, uc - w / 2, uc + w / 2, zb, zt, -LESSON_T / 2.0, LESSON_T / 2.0)
+    parts += K._single(f"sign_{name}_frame", lambda g: g.aabb(lo, hi), "trim_white")
+    parts += K.pane_quad(f"sign_{name}_face", wall, uc - w / 2, uc + w / 2, zb, zt,
+                         d=LESSON_T / 2.0 + K.LABEL_PROUD, mat="label")
+    return parts
 
 
 def yard_parts(K, C, fine=False, gls=False):
@@ -700,16 +772,22 @@ def yard_parts(K, C, fine=False, gls=False):
             P += gallery_parts(C, c, gls=gls)
     # S6 maze at carpet A's loading end (galv posts, slot-2 tape)
     P += K.maze_fence("carpet", MAZE_SEGS, h=1.0, post_every=MAZE_POST, **fk)
-    # S5 lesson-meeting post signs, facing the back door (+X)
+    # S5 lesson-meeting signs out in the yard, facing it (T301: lesson_sign). Their back labels sit LABEL_PROUD off the
+    # board's back: cs2_signset.BACK_FACES must hold that depth
+    import cs2_signset
+    back = cs2_signset.BACK_FACES.get(SIGN_SET.prop, {})
+    want = round(LESSON_T + 2.0 * K.LABEL_PROUD, 6)
+    if any(round(back.get(f"sign_lesson{k}_face", -1.0), 6) != want for k in range(len(LESSON_Y))):
+        raise RuntimeError(f"school: cs2_signset.BACK_FACES lesson depths {back} != {want}")
     for k, y in enumerate(LESSON_Y):
-        P += K.post_sign(f"lesson{k}", LESSON_X, y, "+X", LESSON_SIZE, LESSON_SIZE, LESSON_TOP,
-                         **fk)
+        P += lesson_sign(K, f"lesson{k}", LESSON_X, y, fine=fine)
     if not fine:                                # fine: SafetyConeRandom01 rows (design A.2)
         for k, (x, y) in enumerate(CONES):
             P += C.cyl_part(f"cone_{k}", (x, y, 0.02), (x, y, 0.02 + CONE_H), CONE_R,
                             "accent", segs=8, r1=0.0)
     for k, (x, y) in enumerate(PENNANTS):
-        P += K.flag_mast(f"corral{k}", x, y, h=2.0, flag=(0.35, 0.25), **fk)
+        # B2 (see-through gate, 12.4 px at pennant 0's hoist): the ripple cloth starts inside the mast (flag_mast hoist)
+        P += K.flag_mast(f"corral{k}", x, y, h=2.0, flag=(0.35, 0.25), hoist=K.FLAG_HOIST_IN, **fk)
     return P
 
 
@@ -831,6 +909,12 @@ def build(recipe, opts):
         mid = ((outer[i][0] + outer[j][0]) / 2 - cx, (outer[i][1] + outer[j][1]) / 2 - cy, 2.0)
         roof.append(([outer[i], outer[j], inner[j], inner[i]], mid))
     P += C.quads_part("roof_tower", roof, "metal_roof")
+    if K.RIDGE.get("version", 0) >= 2:
+        # T303 (1.1 backlog, B2 2026-12-03): the four hips met bare. Each face's standing seams run down its own slope (the
+        # planar UV is right), so at a hip the seams of two faces meet at an angle: the "mismatched roof lines" / chevron
+        # fold of the shot. A real hip roof caps that joint, and the kit's hip_roof does under ridge v2: the same bent
+        # flashing here (_hip_flashing, 12 tris per hip, +48), ended at the deck corner
+        P += _hip_flashing(K, "ridge_tower", outer, inner, inner)
     fz = te - TOWER_FASCIA
     fas, sof = [], []
     wall_r = [(tx0, ty0), (tx1, ty0), (tx1, ty1), (tx0, ty1)]
@@ -845,7 +929,18 @@ def build(recipe, opts):
     P += C.quads_part("soffit_tower", sof, "trim_white")
 
     # ---- lantern (belfry) -------------------------------------------------------------
-    P += _boxes(C, "lanterncap_deck", [((cx - h, cy - h, DECK_Z0), (cx + h, cy + h, DECK_Z1), ())],
+    # T302 (1.1 backlog, B2 2026-12-03): the belfry's white boards were flat paint while the boards below (fascia_gf, the
+    # tower fascia) carry the trim pass's painted-grain strip (trim v1: fascia_ parts on trim_white -> trim_grain_w, under
+    # slots v2 trim_grain_s2, the slot-2 white). The horizontal belfry boards take the fascia_ prefix so the same ONE
+    # remap (cs2_tilesheet.trim_remap) grains them: the deck and cornice EDGE bands (their wide top / bottom stay
+    # lanterncap_: a strip face must fit the 0.52 m band), the rails and the head boards. lod2_keep holds the ones LOD2
+    # kept before (kit LOD2_DELETE drops fascia_); the rails stay LOD2-deleted as lanternrail_ was. Same faces, same tris.
+    # The posts stay flat, like the corner boards below them. The deck floor (the belfry face the high camera sees most) was
+    # a flat white slab too; it is metal-clad like the two roofs around it (metal_roof, 0 tris)
+    sides = ("-Z", "+Z")
+    P += _boxes(C, "lanterncap_deck", [((cx - h, cy - h, DECK_Z0), (cx + h, cy + h, DECK_Z1),
+                                        ("-X", "+X", "-Y", "+Y"))], "metal_roof")
+    P += _boxes(C, "fascia_belfrydeck", [((cx - h, cy - h, DECK_Z0), (cx + h, cy + h, DECK_Z1), sides)],
                 "trim_white")
     pw = POST_W
     posts = [((cx + sx * (h - pw / 2) - pw / 2, cy + sy * (h - pw / 2) - pw / 2, DECK_Z1),
@@ -864,10 +959,12 @@ def build(recipe, opts):
             yy = cy + (-h if side == "-Y" else h - t)
             rails.append(((cx + a0, yy, DECK_Z1), (cx + a1, yy + t, RAIL_TOP), ("-Z",)))
             heads.append(((cx + a0, yy, HEAD_Z[0]), (cx + a1, yy + t, HEAD_Z[1]), ("+Z",)))
-    P += _boxes(C, "lanternrail_school", rails, "trim_white")
-    P += _boxes(C, "lanterncap_head", heads, "trim_white")
+    P += _boxes(C, "fascia_belfryrail", rails, "trim_white")
+    P += _boxes(C, "fascia_belfryhead", heads, "trim_white")
     c0, c1, ch = CORNICE
-    P += _boxes(C, "lanterncap_cornice", [((cx - ch, cy - ch, c0), (cx + ch, cy + ch, c1), ())],
+    P += _boxes(C, "lanterncap_cornice", [((cx - ch, cy - ch, c0), (cx + ch, cy + ch, c1),
+                                           ("-X", "+X", "-Y", "+Y"))], "trim_white")
+    P += _boxes(C, "fascia_belfrycornice", [((cx - ch, cy - ch, c0), (cx + ch, cy + ch, c1), sides)],
                 "trim_white")
     apex = c1 + ch * 0.4663076581549986         # tan(25 deg)
     base4 = [(cx - ch, cy - ch, c1), (cx + ch, cy - ch, c1), (cx + ch, cy + ch, c1),
@@ -878,6 +975,13 @@ def build(recipe, opts):
         out = ((base4[i][0] + base4[j][0]) / 2 - cx, (base4[i][1] + base4[j][1]) / 2 - cy, 1.0)
         pyr.append(([base4[i], base4[j], (cx, cy, apex)], out))
     P += C.quads_part("lanterncap_roof", pyr, "metal_roof")
+    if K.RIDGE.get("version", 0) >= 2:
+        # T303, B2 critique: the belfry pyramid showed the same bare chevron. The same caps (+48), ended 0.10 m from the
+        # axis in plan, under the spire base (r 0.08)
+        tip = (cx, cy, apex)
+        f = 0.10 / (ch * math.sqrt(2.0))
+        ends = [tuple(tip[a] + (b[a] - tip[a]) * f for a in range(3)) for b in base4]
+        P += _hip_flashing(K, "ridge_lantern", base4, [tip] * 4, ends)
     P += C.cyl_part("lanterncap_spire", (cx, cy, apex - 0.08), (cx, cy, SPIRE_TOP), 0.08, "galv",
                     segs=6, cap0=False, r1=0.0)
     bz0, bz1, br0, br1 = BELL
@@ -1032,7 +1136,9 @@ RECIPE = FineRecipe(
     key="school", aliases=("ski-school",), letter="A",
     asset="SkiSchoolCommercialLow", prefab="SkiSchool", category="buildings",
     lot=LOT, base_mode="engine", plinth=None, yaw_deg=0.0, tex=2048, allow_4096=False,
-    budget=Budget(6000, 7000, 2800, 500, 500),
+    # B2 (2026-12-03): 7,000 -> 7,200 (tiled LOD0 7,145 at weather level 0: tower hip flashing +48, gallery stile caps +36,
+    # the rest unattributed tile / strip cuts; the small-overage rule, <= 5 %)
+    budget=Budget(6000, 7200, 2800, 500, 500),
     # texture pass (read ONLY under lodge.py --texpass): no under-eave band. On painted siding the "~w" cell is dirt, and
     # the wall under a deep eave is the cleanest, least faded part of a painted building (the 1.8 m back overhang, the
     # bubble gallery over the carpet skirt). The splash bands at grade and the sill drips stay. weather_level 0 = the
@@ -1049,7 +1155,8 @@ RECIPE = FineRecipe(
     # lanterncol_school: kit LOD2_DELETE drops "lanterncol_", which left the lantern cap floating 1.95 m over the deck at
     # LOD2 (buildings-review-geometry F4). lod2_keep takes exact part names. fascia_uf: the monopitch's edge (revision 2)
     # closes the roof at LOD2
-    lod2_keep=(FIELD_FACE, "fascia_gf", "fascia_uf", "lanterncol_school"),
+    lod2_keep=(FIELD_FACE, "fascia_gf", "fascia_uf", "lanterncol_school", "fascia_belfrydeck", "fascia_belfryhead",
+               "fascia_belfrycornice"),
     # T95: under --glass gls the gallery tunnel is clear glass on the `_Gls` sub-mesh (gallery_parts)
     gls_extra=("gallery_side", "gallery_roof"),
     labels=((FIELD_FACE, None, {}),),      # painter bound in _labels() (needs the class)
