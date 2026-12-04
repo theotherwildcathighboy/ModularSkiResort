@@ -85,7 +85,7 @@ namespace SkiTestBridge
         private string m_HookEvent;
         private int m_HookHeldSince = -1;
         private int m_HookDeletedChairs, m_HookHandoffs, m_HookReleasedInFrame, m_HookReboarded, m_HookTimedRelease, m_HookHostGoneRelease,
-            m_HookEvents, m_HookFrames, m_HookVanished;
+            m_HookEvents, m_HookFrames, m_HookVanished, m_HookLeftAnchor;
         private readonly HashSet<Entity> m_HookOnAnchor = new HashSet<Entity>();
         private readonly JArray m_HookLog = new JArray();
 
@@ -131,15 +131,14 @@ namespace SkiTestBridge
                 at = chairs.OrderBy(c => c.p.y).First().p.xz;
             }
             m_HookAnchorPos = new float3(at.x, TerrainHeight(at.x, at.y), at.y);
-            if (m_HookAnchor == Entity.Null || !EntityManager.Exists(m_HookAnchor))
-            {
-                m_HookAnchor = SeatSpawnVehicle(SeatGripPrefab(), m_HookAnchorPos);
-                SeatMark(m_HookAnchor, 5);
-            }
             m_HookHost = HookNearestStation(at);
+            if (m_HookAnchor == Entity.Null || !EntityManager.Exists(m_HookAnchor) || EntityManager.HasComponent<Deleted>(m_HookAnchor))
+                m_HookAnchor = SeatSpawnVehicle(SeatGripPrefab(), m_HookAnchorPos);
+            // A holding anchor with its host station, as SkiRiderSystem makes them: the heal keeps its riders while the host stands.
+            SeatMark(m_HookAnchor, 5, m_HookHost);
             m_HookOn = true;
             m_HookDeletedChairs = m_HookHandoffs = m_HookReleasedInFrame = m_HookReboarded = m_HookTimedRelease = m_HookHostGoneRelease = 0;
-            m_HookEvents = m_HookFrames = m_HookVanished = 0;
+            m_HookEvents = m_HookFrames = m_HookVanished = m_HookLeftAnchor = 0;
             m_HookHeldSince = -1;
             m_HookOnAnchor.Clear();
             m_HookLog.Clear();
@@ -328,9 +327,16 @@ namespace SkiTestBridge
         private void HookReboard()
         {
             EntityManager em = EntityManager;
+            // A held rider must still sit on the anchor: someone else (the heal, the game) may have released it, and re-seating a walker
+            // with a bare CurrentVehicle Set skips the lane / search-tree steps of a real seat.
             foreach (Entity c in m_HookOnAnchor.ToList())
                 if (!HookRiderLive(c))
                     m_HookOnAnchor.Remove(c);
+                else if (!em.HasComponent<CurrentVehicle>(c) || em.GetComponentData<CurrentVehicle>(c).m_Vehicle != m_HookAnchor)
+                {
+                    m_HookOnAnchor.Remove(c);
+                    m_HookLeftAnchor++;
+                }
             if (m_HookOnAnchor.Count == 0)
             {
                 m_HookHeldSince = -1;
@@ -495,7 +501,7 @@ namespace SkiTestBridge
                 ["host"] = EntityId(m_HookHost), ["hostLive"] = HookLive(m_HookHost), ["onAnchor"] = m_HookOnAnchor.Count,
                 ["deletedChairs"] = m_HookDeletedChairs, ["handoffs"] = m_HookHandoffs, ["releasedInFrame"] = m_HookReleasedInFrame,
                 ["reboarded"] = m_HookReboarded, ["timedRelease"] = m_HookTimedRelease, ["hostGoneRelease"] = m_HookHostGoneRelease,
-                ["events"] = m_HookEvents, ["hookVanished"] = m_HookVanished,
+                ["events"] = m_HookEvents, ["hookVanished"] = m_HookVanished, ["leftAnchor"] = m_HookLeftAnchor,
                 ["riders"] = riders.Count, ["otherCartRiders"] = foreign, ["engaged"] = engaged, ["orphans"] = orphans,
                 ["seatHeld"] = m_SeatHeld.Count, ["seatVanished"] = m_SeatVanished, ["seatGaps"] = m_SeatGaps,
                 ["frame"] = m_Simulation.frameIndex, ["log"] = new JArray(m_HookLog.Skip(Math.Max(0, m_HookLog.Count - 20))),
