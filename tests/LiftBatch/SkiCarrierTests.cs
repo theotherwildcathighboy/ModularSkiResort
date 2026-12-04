@@ -17,9 +17,12 @@
 // - SC-10 run pick: fits by band, uniform among fits, the easiest run when none fits, -1 when empty.
 // - SC-11 the gear seam: the skis' axes are orthonormal, pitched along the slope, edged on the lean's side.
 // - SC-12 the boot oracle (DECISIONS 718): the 7 deg tilt + the slope share + leans to 25 deg keep the boot soles within 0.03 m of the
-//         ski plane, slopes 0 to 35 deg; the pole tips (previews-d) stay above the terrain.
+//         ski plane, slopes 0 to 35 deg and travel up to 90 deg off the fall line (the cross slope); the pole tips (previews-d) stay
+//         above the terrain; the stack roll (lean + cross slope) never passes 32 deg; with no lean the skis lie on the terrain.
 // - SC-13 board roles: 25 % boarders, 35 % of them goofy, the same share in every tier.
 // - SC-14 the body frame: pitch 0 / yaw 0 = LookRotation, the tilt tips the up 7 deg forward, the lean survives, regular faces right.
+// - SC-15 gear colors: the replayed MeshColorSystem pick; 100 riders give at least 5 of the 6 worn colors (skis / board and poles apart).
+// - SC-16 the board on the terrain: flat on any cross slope with no lean, nose and tail above the snow, no edge deeper than 0.035 m.
 // - SC-P  host cost: 1,000 carriers posed and advanced per frame (managed .NET, no Burst: an upper bound of the job's worker time).
 
 using System;
@@ -53,6 +56,8 @@ namespace LiftBatch
             Sc12BootOracle();
             Sc13Boarders();
             Sc14BodyFrame();
+            Sc15GearColors();
+            Sc16BoardEdges();
             ScPerf();
             s_Check = null;
         }
@@ -510,64 +515,214 @@ namespace LiftBatch
 
         // ---------------------------------------------------------------- SC-12 .. SC-14 (DECISIONS 718)
 
-        /// <summary>The terrain plane falling along +z at slope deg (downhill ahead), as the two 1.5 m probes and its unit normal.</summary>
-        private static void Slope(float slopeDeg, out float3 behind, out float3 ahead, out float3 normal)
+        /// <summary>A terrain plane through the foot point (the origin) whose fall line is <paramref name="slopeDeg"/> steep and lies
+        /// <paramref name="traverseDeg"/> off the travel (+z): 0 = straight down, +90 = a traverse with the valley on the right (+x).
+        /// Returns the four 1.5 m probes the pose code samples and the plane's unit normal.</summary>
+        private static void Plane(float slopeDeg, float traverseDeg, out float3 behind, out float3 ahead, out float3 left, out float3 right,
+            out float3 normal)
         {
-            float t = math.tan(math.radians(slopeDeg));
-            behind = new float3(0f, SkiCarrierRules.SlopeProbeM * t, -SkiCarrierRules.SlopeProbeM);
-            ahead = new float3(0f, -SkiCarrierRules.SlopeProbeM * t, SkiCarrierRules.SlopeProbeM);
-            normal = math.normalize(new float3(0f, 1f, t));
+            float t = math.tan(math.radians(slopeDeg)), a = math.radians(traverseDeg);
+            float tz = t * math.cos(a), tx = t * math.sin(a);   // the height falls by tz per m along +z and by tx per m along +x
+            float P = SkiCarrierRules.SlopeProbeM;
+            behind = new float3(0f, P * tz, -P);
+            ahead = new float3(0f, -P * tz, P);
+            left = new float3(-P, P * tx, 0f);
+            right = new float3(P, -P * tx, 0f);
+            normal = math.normalize(new float3(tx, 1f, tz));
         }
 
-        /// <summary>SC-12 the boot oracle: at the production tilt (7 deg) and slope share, for slopes 0..35 deg and leans -25..25 deg, the
-        /// boot soles (toe +0.15, heel -0.12, at the skis' boot points x +-0.10) stay within 0.03 m of the ski top plane (the skis are
-        /// edged by the lean, SkisAxes). The pole tips (previews-d: authored at (-0.40 fwd, +-0.32 lat, 0.32 up) in the body frame) are measured
-        /// against the TERRAIN and stay above it at every slope and lean; the margin goes to the report.</summary>
+        private static readonly float[] s_Slopes = { 0f, 5f, 10f, 15f, 20f, 25f, 30f, 35f };
+        private static readonly float[] s_Traverses = { -90f, -60f, -30f, 0f, 30f, 60f, 90f };
+
+        /// <summary>The production pose at one terrain plane and lean (MoveJob's order): body rotation, gear axes, stack roll, cross slope.</summary>
+        private static void PoseOn(float slope, float traverse, float leanDeg, float tiltRad, out quaternion body, out float3 sf, out float3 su,
+            out float3 n, out float roll, out float cross)
+        {
+            float3 fwdH = new float3(0f, 0f, 1f);
+            Plane(slope, traverse, out float3 behind, out float3 ahead, out float3 left, out float3 right, out n);
+            float3 tn = SkiCarrierRules.TerrainNormal(behind, ahead, left, right);
+            cross = SkiCarrierRules.CrossSlope(tn, fwdH);
+            roll = SkiCarrierRules.StackRoll(math.radians(leanDeg), cross);
+            body = SkiCarrierRules.BodyRotation(fwdH, SkiCarrierRules.RollUp(fwdH, roll), SkiCarrierRules.SlopeDown(behind, ahead),
+                SkiCarrierRules.BodySlopeShare, tiltRad, 0f);
+            SkiCarrierRules.GearAxes(behind, ahead, tn, roll - cross, out sf, out su);
+        }
+
+        /// <summary>SC-12 the boot oracle: at the production tilt (7 deg) and slope share, for fall lines 0..35 deg, travel 0..90 deg off
+        /// the fall line either way (the cross slope) and leans -25..25 deg, the boot soles (toe +0.15, heel -0.12, at the skis' boot points
+        /// x +-0.10) stay within 0.03 m of the ski top plane. The pole tips (previews-d: authored at (-0.40 fwd, +-0.32 lat, 0.32 up) in the
+        /// body frame) are measured against the TERRAIN and stay above it at every slope, cross slope and lean; the margin goes to the report.
+        /// Also: the probes give the plane's normal, a straight run has no cross slope, the stack roll never passes 32 deg, and with no lean
+        /// the skis lie on the terrain.</summary>
         private static void Sc12BootOracle()
         {
             const string W = "skicarrier/SC-12";
-            float3 fwdH = new float3(0f, 0f, 1f);
             float tilt = math.radians(SkiCarrierRules.ForwardTiltDeg);
-            float worstBoot = 0f, worstTipNoLean = float.MaxValue, worstTip = float.MaxValue;
-            string worstBootAt = "", worstTipAt = "";
-            foreach (float slope in new[] { 0f, 5f, 10f, 15f, 20f, 25f, 30f, 35f })
-            {
-                Slope(slope, out float3 behind, out float3 ahead, out float3 n);
-                float down = SkiCarrierRules.SlopeDown(behind, ahead);
-                s_Check(math.abs(math.degrees(down) - slope) < 0.01f, W, $"SlopeDown {math.degrees(down):0.00} at {slope}");
-                for (float lean = -25f; lean <= 25.01f; lean += 5f)
+            float worstBoot = 0f, worstTipNoLean = float.MaxValue, worstTip = float.MaxValue, worstFlat = 0f, maxRoll = 0f, worstSki = float.MaxValue;
+            string worstBootAt = "", worstTipAt = "", worstSkiAt = "";
+            foreach (float slope in s_Slopes)
+                foreach (float trav in s_Traverses)
                 {
-                    float l = math.radians(lean);
-                    float3 up = new float3(math.sin(l), math.cos(l), 0f);
-                    quaternion body = SkiCarrierRules.BodyRotation(fwdH, up, down, SkiCarrierRules.BodySlopeShare, tilt, 0f);
-                    SkiCarrierRules.SkisAxes(behind, ahead, up, out float3 sf, out float3 su);
-                    foreach (float x in new[] { -0.10f, 0.10f })
-                        foreach (float z in new[] { 0.15f, 0f, -0.12f })
-                        {
-                            float d = math.abs(math.dot(math.mul(body, new float3(x, 0f, z)), su));
-                            if (d > worstBoot)
+                    Plane(slope, trav, out float3 behind, out float3 ahead, out float3 left, out float3 right, out float3 n0);
+                    float3 tn = SkiCarrierRules.TerrainNormal(behind, ahead, left, right);
+                    s_Check(math.dot(tn, n0) > 0.99999f, W, $"probe normal at slope {slope} traverse {trav}: {tn} vs {n0}");
+                    if (trav == 0f)
+                    {
+                        s_Check(math.abs(math.degrees(SkiCarrierRules.SlopeDown(behind, ahead)) - slope) < 0.01f, W, $"SlopeDown at {slope}");
+                        s_Check(math.abs(SkiCarrierRules.CrossSlope(tn, new float3(0f, 0f, 1f))) < 1e-5f, W, $"no cross slope straight down {slope}");
+                    }
+                    for (float lean = -25f; lean <= 25.01f; lean += 5f)
+                    {
+                        PoseOn(slope, trav, lean, tilt, out quaternion body, out float3 sf, out float3 su, out float3 n, out float roll, out float cross);
+                        maxRoll = math.max(maxRoll, math.degrees(math.abs(roll)));
+                        if (lean == 0f && math.abs(math.degrees(cross)) <= SkiCarrierRules.MaxLeanDeg)
+                            worstFlat = math.max(worstFlat, math.degrees(math.acos(math.saturate(math.dot(su, n)))));
+                        foreach (float x in new[] { -0.10f, 0.10f })
+                            foreach (float z in new[] { 0.15f, 0f, -0.12f })
                             {
-                                worstBoot = d;
-                                worstBootAt = $"slope {slope} lean {lean} boot ({x}, {z})";
+                                float d = math.abs(math.dot(math.mul(body, new float3(x, 0f, z)), su));
+                                if (d > worstBoot)
+                                {
+                                    worstBoot = d;
+                                    worstBootAt = $"slope {slope} traverse {trav} lean {lean} boot ({x}, {z})";
+                                }
+                            }
+                        // The skis' inside edge: boot point +-0.10 plus the widest half width (0.049 x 1.3), no lift (report only).
+                        float3 side = math.cross(su, sf);
+                        foreach (float x in new[] { -0.164f, 0.164f })
+                        {
+                            float h = math.dot(side * x, n);
+                            if (h < worstSki)
+                            {
+                                worstSki = h;
+                                worstSkiAt = $"slope {slope} traverse {trav} lean {lean}";
                             }
                         }
-                    foreach (float x in new[] { -0.32f, 0.32f })
-                    {
-                        float h = math.dot(math.mul(body, new float3(x, 0.32f, -0.40f)), n);   // above the terrain plane
-                        if (h < worstTip)
+                        foreach (float x in new[] { -0.32f, 0.32f })
                         {
-                            worstTip = h;
-                            worstTipAt = $"slope {slope} lean {lean} tip x {x}";
+                            float h = math.dot(math.mul(body, new float3(x, 0.32f, -0.40f)), n);   // above the terrain plane
+                            if (h < worstTip)
+                            {
+                                worstTip = h;
+                                worstTipAt = $"slope {slope} traverse {trav} lean {lean} tip x {x}";
+                            }
+                            if (lean == 0f)
+                                worstTipNoLean = math.min(worstTipNoLean, h);
                         }
-                        if (lean == 0f)
-                            worstTipNoLean = math.min(worstTipNoLean, h);
                     }
                 }
-            }
             s_Check(worstBoot <= 0.03f, W, $"boot off the skis {worstBoot:0.000} m at {worstBootAt}");
             s_Check(worstTip >= 0f, W, $"a pole tip under the snow: {worstTip:0.000} m at {worstTipAt}");
+            s_Check(maxRoll <= SkiCarrierRules.MaxLeanDeg + 1e-3f, W, $"stack roll {maxRoll:0.00} deg past the cap");
+            s_Check(worstFlat < 0.1f, W, $"no lean: the skis {worstFlat:0.000} deg off the terrain");
             Report.Add($"SC-12 boots: worst {worstBoot:0.000} m off the ski plane ({worstBootAt}); pole tips: lowest {worstTipNoLean:0.000} m above the " +
-                       $"snow with no lean, {worstTip:0.000} m with the lean ({worstTipAt})");
+                       $"snow with no lean, {worstTip:0.000} m with the lean ({worstTipAt}); stack roll max {maxRoll:0.0} deg; inside ski edge " +
+                       $"{worstSki:0.000} m (no lift, {worstSkiAt})");
+        }
+
+        /// <summary>SC-15 gear colors: GearColorIndex replays MeshColorSystem's pick (seed 0, the slot's one-color state, is variation 5);
+        /// 100 riders give at least 5 of the 6 worn colors on the skis or board and on the poles; the pick is uniform over 65,536 hashes
+        /// (each color within 2 points of 1/6); the seed is a pure function of the hash; the poles pick independently of the skis.</summary>
+        private static void Sc15GearColors()
+        {
+            const string W = "skicarrier/SC-15";
+            // Seed 0 (every gear entity in the 2026-12-04 slot) replays to variation 5, orange (0.95, 0.40, 0.05): the slot photos show
+            // red-orange gear in dim light, consistent with it. A regression pin for the replay, not a field measurement.
+            s_Check(SkiCarrierRules.GearColorIndex(0, SkiCarrierRules.GearColorCount) == 5, W, "seed 0 replays to variation 5");
+            var gear = new HashSet<int>();
+            var poles = new HashSet<int>();
+            int same = 0;
+            for (int i = 0; i < 100; i++)
+            {
+                uint h = SkiCarrierRules.SkierHash((ushort)(i * 641 + 17), (short)(i * 37));
+                SkiLine a = SkiCarrierRules.LineFor(SkiCarrierRules.TierOf(h), h), b = SkiCarrierRules.LineFor(SkiCarrierRules.TierOf(h), h);
+                s_Check(a.GearSeed == b.GearSeed && a.PoleSeed == b.PoleSeed, W, "seed stable per hash");
+                int g = SkiCarrierRules.GearColorIndex(a.GearSeed, SkiCarrierRules.GearColorCount);
+                int p = SkiCarrierRules.GearColorIndex(a.PoleSeed, SkiCarrierRules.GearColorCount);
+                gear.Add(g);
+                poles.Add(p);
+                if (g == p)
+                    same++;
+            }
+            s_Check(gear.Count >= 5, W, $"100 riders: {gear.Count} skis / board colors");
+            s_Check(poles.Count >= 5, W, $"100 riders: {poles.Count} pole colors");
+            s_Check(same < 40, W, $"poles independent of the skis: {same} of 100 match");
+            var counts = new int[SkiCarrierRules.GearColorCount];
+            for (uint h = 0; h < 65536; h++)
+                counts[SkiCarrierRules.GearColorIndex(SkiCarrierRules.GearSeedOf(h * 2654435761u, SkiCarrierRules.GearSaltSkisOrBoard),
+                    SkiCarrierRules.GearColorCount)]++;
+            string dist = "";
+            foreach (int c in counts)
+            {
+                s_Check(math.abs(c / 65536f - 1f / SkiCarrierRules.GearColorCount) < 0.02f, W, $"color share {c / 65536f:0.000}");
+                dist += $"{c / 65536f:P1} ";
+            }
+            Report.Add($"SC-15 colors: 100 riders {gear.Count} skis/board + {poles.Count} pole colors, {same} same; shares {dist.Trim()}");
+        }
+
+        /// <summary>SC-16 the board on the terrain: at every fall line 0..35 deg, travel 0..90 deg off it either way and lean -25..25 deg,
+        /// the board's base outline (cs2_bldg BOARD_STATIONS: the widest edges +-0.146 at +-0.60 m, the waist, the nose and tail kicks to
+        /// +-0.775 m) against the terrain plane, with the production lift (BoardLift). Gates: no lean on any cross slope = flat on the snow
+        /// within 0.005 m; nose and tail always above the snow; no edge deeper than 0.035 m (a carved edge in the snow). The worst case
+        /// with and without the lift goes to the report.</summary>
+        private static void Sc16BoardEdges()
+        {
+            const string W = "skicarrier/SC-16";
+            float tilt = math.radians(SkiCarrierRules.BoardTiltDeg);
+            // (along m, half width m, kick m) from BOARD_STATIONS (s / L, hw, kick), L = 1.55; s 0.5 = the waist.
+            float3[] st =
+            {
+                new float3(-0.775f, 0.070f, 0.050f), new float3(-0.721f, 0.128f, 0.030f), new float3(-0.6045f, 0.146f, 0f),
+                new float3(0f, 0.124f, 0f), new float3(0.6045f, 0.146f, 0f), new float3(0.721f, 0.128f, 0.030f), new float3(0.775f, 0.070f, 0.050f),
+            };
+            float worstEdge = float.MaxValue, worstEdgeNoLift = float.MaxValue, worstEnd = float.MaxValue, worstFlat = 0f, maxLift = 0f;
+            string worstEdgeAt = "", worstEndAt = "", worstNoLiftAt = "";
+            foreach (float slope in s_Slopes)
+                foreach (float trav in s_Traverses)
+                    for (float lean = -25f; lean <= 25.01f; lean += 5f)
+                    {
+                        PoseOn(slope, trav, lean, tilt, out _, out float3 sf, out float3 su, out float3 n, out float roll, out float cross);
+                        float lift = SkiCarrierRules.BoardLift(roll - cross);
+                        maxLift = math.max(maxLift, lift);
+                        float3 side = math.cross(su, sf);
+                        float lowFlat = float.MaxValue;
+                        foreach (float3 s in st)
+                            foreach (float sg in new[] { -1f, 1f })
+                            {
+                                float3 p = sf * s.x + side * (sg * s.y) + su * s.z;
+                                float h0 = math.dot(p, n), h = h0 + lift;   // the lift runs along the terrain normal
+                                bool end = math.abs(s.x) > 0.75f;   // the nose and tail tips; the kick start (0.72) is still edge
+                                if (lean == 0f && s.z == 0f)
+                                    lowFlat = math.min(lowFlat, h);
+                                if (end)
+                                {
+                                    if (h < worstEnd)
+                                    {
+                                        worstEnd = h;
+                                        worstEndAt = $"slope {slope} traverse {trav} lean {lean}";
+                                    }
+                                    continue;
+                                }
+                                if (h < worstEdge)
+                                {
+                                    worstEdge = h;
+                                    worstEdgeAt = $"slope {slope} traverse {trav} lean {lean} at ({s.x:0.00}, {sg * s.y:0.000})";
+                                }
+                                if (h0 < worstEdgeNoLift)
+                                {
+                                    worstEdgeNoLift = h0;
+                                    worstNoLiftAt = $"slope {slope} traverse {trav} lean {lean}";
+                                }
+                            }
+                        if (lean == 0f && math.abs(math.degrees(cross)) <= SkiCarrierRules.MaxLeanDeg)
+                            worstFlat = math.max(worstFlat, math.abs(lowFlat));
+                    }
+            s_Check(worstFlat <= 0.005f, W, $"no lean: the board {worstFlat:0.000} m off the snow");
+            s_Check(worstEnd >= 0f, W, $"nose / tail under the snow: {worstEnd:0.000} m at {worstEndAt}");
+            s_Check(worstEdge >= -0.035f, W, $"an edge {-worstEdge:0.000} m deep at {worstEdgeAt}");
+            s_Check(maxLift <= SkiCarrierRules.BoardLiftMaxM + 1e-6f, W, $"lift {maxLift:0.000} m");
+            Report.Add($"SC-16 board: worst edge {worstEdge:0.000} m vs the snow with the lift ({worstEdgeAt}), {worstEdgeNoLift:0.000} m without " +
+                       $"({worstNoLiftAt}); nose / tail lowest {worstEnd:0.000} m ({worstEndAt}); no lean flat within {worstFlat:0.0000} m; lift max {maxLift:0.000} m");
         }
 
         /// <summary>SC-13 the board roles: BoarderShare of 196,608 hashes board (within 1 point), GoofyShare of those goofy (within 2

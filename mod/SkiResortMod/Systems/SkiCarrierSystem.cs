@@ -31,12 +31,14 @@
 // SkiRiderComposeSystem), boarders the relabeled glide clip (relabeled in SetUpPrefab, once per load). The e-scooter prop ID above stays on
 // the prefab for L1's Standing anchor riders. The bridge op `skier pose` overrides the values until the next load (SkiCarrierSystem.Stance.cs).
 // Body frame (SkiCarrierRules.BodyRotation): the carrier origin is the boot midpoint on the snow. The carrier (so the rider) turns about it:
-// heading + lean, then BodySlopeShare of the slope pitch + ForwardTiltDeg about the side axis, then a boarder's side-on yaw.
+// heading + roll (the lean plus the cross slope, at most 32 deg: StackRoll), then BodySlopeShare of the slope pitch + ForwardTiltDeg about
+// the side axis, then a boarder's side-on yaw. A boarder's stack is lifted by BoardLift (at most 0.03 m) when the board is edged.
 // BoarderShare of the riders board (SkiCarrierRules.BoardOf, from the citizen hash: nothing saved), GoofyShare of those goofy.
 // Gear: SkiSkierSkis (skiers) or SkiSkierBoard (boarders), when loaded, one never-saved entity per carrier (LivePath) posed in the ski
-// frame (SkiCarrierRules.SkisAxes: slope pitch, edged by the lean; the board yawed per role). SkiSkierPoles (skiers) in the BODY frame,
-// since the hands move with the body. Object prefab names without a letter: a re-export only repoints their meshes. A missing prefab is
-// logged once per load and that gear is skipped.
+// frame (SkiCarrierRules.GearAxes: on the terrain normal from four probes, edged by the lean the cross slope leaves; the board yawed per
+// role). SkiSkierPoles (skiers) in the BODY frame, since the hands move with the body. Each gear entity gets a PseudoRandomSeed from the
+// rider hash (SkiLine.GearSeed / PoleSeed), so its worn color is the rider's own and the same after a reload. Object prefab names without
+// a letter: a re-export only repoints their meshes. A missing prefab is logged once per load and that gear is skipped.
 // Phase: Modification4B, AFTER SkiRiderSystem (its TopHandoff runs inside it) and BEFORE SkiCustodyHeal (Mod.cs). Main thread: events,
 // handoffs, structural changes (rare). Per frame: one IJobParallelFor over the carriers on Dependency, terrain heights as a CPU reader.
 // Hook for T3: SkierCounts(run) gives skiers per SegmentM segment of a run.
@@ -195,13 +197,24 @@ namespace SkiResortMod.Systems
                 float3 behind = pos - fwd * SkiCarrierRules.SlopeProbeM, ahead = pos + fwd * SkiCarrierRules.SlopeProbeM;
                 behind.y = TerrainUtils.SampleHeight(ref Heights, behind);
                 ahead.y = TerrainUtils.SampleHeight(ref Heights, ahead);
+                // The cross slope: two more probes across the heading. The whole stack rolls with it plus the lean (clamped at 32 deg);
+                // the gear lies on the terrain normal, edged by what is left of the lean.
+                float3 rightH = new float3(fwd.z, 0f, -fwd.x);
+                float3 left = pos - rightH * SkiCarrierRules.SlopeProbeM, right = pos + rightH * SkiCarrierRules.SlopeProbeM;
+                left.y = TerrainUtils.SampleHeight(ref Heights, left);
+                right.y = TerrainUtils.SampleHeight(ref Heights, right);
+                float3 normal = SkiCarrierRules.TerrainNormal(behind, ahead, left, right);
+                float crossRad = SkiCarrierRules.CrossSlope(normal, fwd);
+                float roll = SkiCarrierRules.StackRoll(p.LeanRad, crossRad);
                 byte board = c.Line.Board;
-                quaternion rot = SkiCarrierRules.BodyRotation(fwd, p.Up, SkiCarrierRules.SlopeDown(behind, ahead), SlopeShare,
+                if (board != SkiCarrierRules.BoardNone)
+                    pos += normal * SkiCarrierRules.BoardLift(roll - crossRad);   // off the snow along its normal; the rider moves with the board
+                quaternion rot = SkiCarrierRules.BodyRotation(fwd, SkiCarrierRules.RollUp(fwd, roll), SkiCarrierRules.SlopeDown(behind, ahead), SlopeShare,
                     board == SkiCarrierRules.BoardNone ? TiltRad : math.radians(SkiCarrierRules.BoardTiltDeg), SkiCarrierRules.BoardYawRad(board, BoardYawDeg));
                 Write(c.Carrier, pos, rot);
                 if (c.Gear != Entity.Null && Exists.Exists(c.Gear) && !Deleteds.HasComponent(c.Gear))
                 {
-                    SkiCarrierRules.SkisAxes(behind, ahead, p.Up, out float3 skiFwd, out float3 skiUp);
+                    SkiCarrierRules.GearAxes(behind, ahead, normal, roll - crossRad, out float3 skiFwd, out float3 skiUp);
                     quaternion gearRot = quaternion.LookRotationSafe(skiFwd, skiUp);
                     if (board != SkiCarrierRules.BoardNone)
                         gearRot = math.mul(gearRot, quaternion.RotateY(SkiCarrierRules.BoardMeshYawRad(board, BoardFlip)));
@@ -808,7 +821,7 @@ namespace SkiResortMod.Systems
                 }
                 m_States.Add(new CarrierState
                 {
-                    Carrier = carrier, Body = creature, Run = sp.Run, Gear = CreateGear(pose, line.Board), Poles = CreatePoles(pose, line.Board),
+                    Carrier = carrier, Body = creature, Run = sp.Run, Gear = CreateGear(pose, line), Poles = CreatePoles(pose, line),
                     Slice = sp.Slice,
                     S = path.Begin, Path = path, Line = line, LastPos = composed.m_Position, LastUp = math.up(),
                     Prev1 = composed.m_Position.xz, Prev2 = composed.m_Position.xz,
@@ -890,13 +903,17 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The gear seam: the skis (a skier) or the board (a boarder) when that prefab is loaded, else Null.</summary>
-        private Entity CreateGear(Transform pose, byte board) => CreateGearOf(board == SkiCarrierRules.BoardNone ? m_Skis : m_Board, pose);
+        private Entity CreateGear(Transform pose, SkiLine line) =>
+            CreateGearOf(line.Board == SkiCarrierRules.BoardNone ? m_Skis : m_Board, pose, line.GearSeed);
 
         /// <summary>The poles of a skier when the prefab is loaded; a boarder never carries poles.</summary>
-        private Entity CreatePoles(Transform pose, byte board) => board == SkiCarrierRules.BoardNone ? CreateGearOf(m_PolesPrefab, pose) : Entity.Null;
+        private Entity CreatePoles(Transform pose, SkiLine line) =>
+            line.Board == SkiCarrierRules.BoardNone ? CreateGearOf(m_PolesPrefab, pose, line.PoleSeed) : Entity.Null;
 
-        /// <summary>One never-saved gear entity (LivePath) of a resolved prefab, else Null.</summary>
-        private Entity CreateGearOf(GearPrefab kind, Transform pose)
+        /// <summary>One never-saved gear entity (LivePath) of a resolved prefab, else Null. <paramref name="seed"/> is its PseudoRandomSeed:
+        /// the archetype carries one (ObjectGeometryPrefab.cs:69) that stays 0 when nobody sets it, and MeshColorSystem picks the worn color
+        /// from it when the entity's Created / Updated frame runs (SkiCarrierRules.GearColorIndex).</summary>
+        private Entity CreateGearOf(GearPrefab kind, Transform pose, ushort seed)
         {
             if (kind.Prefab == Entity.Null)
                 return Entity.Null;
@@ -913,6 +930,7 @@ namespace SkiResortMod.Systems
             Set(gear, new PrefabRef(kind.Prefab));
             Set(gear, pose);
             Set(gear, new InterpolatedTransform(pose));
+            Set(gear, new PseudoRandomSeed(seed));
             return gear;
         }
 
@@ -1005,8 +1023,8 @@ namespace SkiResortMod.Systems
                     em.AddComponent<Deleted>(c.Gear);   // gear carries nobody
                 if (c.Poles != Entity.Null && Live(c.Poles))
                     em.AddComponent<Deleted>(c.Poles);
-                c.Gear = CreateGear(pose, c.Line.Board);
-                c.Poles = CreatePoles(pose, c.Line.Board);
+                c.Gear = CreateGear(pose, c.Line);
+                c.Poles = CreatePoles(pose, c.Line);
                 c.Carrier = carrier;
                 c.Flags &= unchecked((byte)~FlagGone);
                 return true;
@@ -1221,7 +1239,7 @@ namespace SkiResortMod.Systems
                         em.SetComponentData(body, new RidePassengerAnimation { m_Activity = (byte)SkiStance.ActivityFor(line.Board) });
                     m_States.Add(new CarrierState
                     {
-                        Carrier = v, Body = body, Run = sp.Run, Gear = CreateGear(t, line.Board), Poles = CreatePoles(t, line.Board), Slice = sp.Slice, S = s,
+                        Carrier = v, Body = body, Run = sp.Run, Gear = CreateGear(t, line), Poles = CreatePoles(t, line), Slice = sp.Slice, S = s,
                         Path = new SkiPath { SStart = 0f, SEnd = sp.Length, GlideFrom = t.m_Position.xz },
                         Line = line, LastPos = t.m_Position, LastUp = math.up(), Prev1 = t.m_Position.xz, Prev2 = t.m_Position.xz,
                     });

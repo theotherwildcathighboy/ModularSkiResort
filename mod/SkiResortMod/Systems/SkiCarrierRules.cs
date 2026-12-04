@@ -35,6 +35,8 @@ namespace SkiResortMod.Systems
         public float SpeedMps;     // speed along the line
         public float LeanCapRad;   // the tier cap (never above MaxLeanDeg)
         public byte Board;         // SkiCarrierRules.Board*: 0 skis, 1 snowboard regular (left foot forward), 2 snowboard goofy
+        public ushort GearSeed;    // the skis' or board's PseudoRandomSeed (its worn color), SkiCarrierRules.GearSeedOf
+        public ushort PoleSeed;    // the poles' PseudoRandomSeed
     }
 
     /// <summary>The arc-length layout of one carrier's trip: glide-in, the spine part, lead-out.</summary>
@@ -154,6 +156,8 @@ namespace SkiResortMod.Systems
                 SpeedMps = SpeedMps[t] * r.NextFloat(0.9f, 1.1f),
                 LeanCapRad = math.radians(math.min(LeanCapDeg[t], MaxLeanDeg)),
                 Board = BoardOf(hash),
+                GearSeed = GearSeedOf(hash, GearSaltSkisOrBoard),
+                PoleSeed = GearSeedOf(hash, GearSaltPoles),
             };
         }
 
@@ -574,6 +578,84 @@ namespace SkiResortMod.Systems
             float3 side = math.normalizesafe(math.cross(bodyUp, sf), math.cross(new float3(0f, 1f, 0f), sf));
             forward = sf;
             up = math.normalizesafe(math.cross(sf, side), bodyUp);
+        }
+
+        // ================================================================ the cross slope (2026-12-04, after the DECISIONS 719 slot)
+
+        /// <summary>How much of the cross slope the rider stack (body, skis or board, poles) rolls with: 1 = square to the terrain across
+        /// the travel. The lean adds on top; StackRoll clamps the sum at MaxLeanDeg.</summary>
+        public const float CrossSlopeShare = 1f;
+        /// <summary>The board's widest half width, m (cs2_bldg BOARD_STATIONS: 0.146 at s 0.11 and 0.89): the edge that sinks first.</summary>
+        public const float BoardEdgeHalfM = 0.146f;
+        /// <summary>The most a board (and its rider) is lifted off the foot point along the terrain normal, m. The lift is BoardEdgeHalfM x
+        /// sin(the board's roll against the terrain), so a flat glide gets none.</summary>
+        public const float BoardLiftMaxM = 0.03f;
+
+        /// <summary>The terrain normal from the four probes around the foot point (behind / ahead along the heading, left / right across it).
+        /// It is exactly square to ahead - behind, the skis' forward.</summary>
+        public static float3 TerrainNormal(float3 behind, float3 ahead, float3 left, float3 right) =>
+            math.normalizesafe(math.cross(ahead - behind, right - left), new float3(0f, 1f, 0f));
+
+        /// <summary>The cross slope about the plan heading, rad: + = the terrain falls to the right of the travel (its normal tips right,
+        /// the lean's sign convention).</summary>
+        public static float CrossSlope(float3 normal, float3 fwdH) =>
+            math.atan2(math.dot(normal, new float3(fwdH.z, 0f, -fwdH.x)), normal.y);
+
+        /// <summary>The rider stack's roll about the plan heading, rad: the lean plus CrossSlopeShare x the cross slope, never past
+        /// MaxLeanDeg either way.</summary>
+        public static float StackRoll(float leanRad, float crossRad)
+        {
+            float cap = math.radians(MaxLeanDeg);
+            return math.clamp(leanRad + CrossSlopeShare * crossRad, -cap, cap);
+        }
+
+        /// <summary>The up rolled about the plan heading <paramref name="fwdH"/> by <paramref name="rollRad"/> (+ = toward the right).
+        /// With the cross slope 0 it is Pose's leaned up.</summary>
+        public static float3 RollUp(float3 fwdH, float rollRad) =>
+            new float3(fwdH.z, 0f, -fwdH.x) * math.sin(rollRad) + new float3(0f, math.cos(rollRad), 0f);
+
+        /// <summary>The skis' or the board's axes on the terrain: forward along the slope chord, up = the terrain normal rolled about the
+        /// forward by <paramref name="relRollRad"/> (the stack roll minus the cross slope: the lean the terrain leaves, + = right).</summary>
+        public static void GearAxes(float3 behind, float3 ahead, float3 normal, float relRollRad, out float3 forward, out float3 up)
+        {
+            forward = math.normalizesafe(ahead - behind, new float3(0f, 0f, 1f));
+            float3 side = math.normalizesafe(math.cross(normal, forward), new float3(forward.z, 0f, -forward.x));
+            up = math.normalize(normal * math.cos(relRollRad) + side * math.sin(relRollRad));
+        }
+
+        /// <summary>The board's lift off the foot point, m: its widest edge's sink at this roll against the terrain, at most BoardLiftMaxM.</summary>
+        public static float BoardLift(float relRollRad) => math.min(BoardLiftMaxM, BoardEdgeHalfM * math.sin(math.abs(relRollRad)));
+
+        // ================================================================ gear colors (2026-12-04: every piece was the first color)
+
+        /// <summary>PseudoRandomSeed.kColorVariation (decompile 1.7.0f1 Game.Common/PseudoRandomSeed.cs:19).</summary>
+        public const uint ColorVariationReason = 47969u;
+        /// <summary>The worn colors per gear mesh (ColorProperties m_ColorVariations of SkiSkier{Skis,Board,Poles}A).</summary>
+        public const int GearColorCount = 6;
+        /// <summary>Per-piece salts for GearSeedOf: the skis or board and the poles pick independently.</summary>
+        public const uint GearSaltSkisOrBoard = 0x6A09E667u, GearSaltPoles = 0xBB67AE85u;
+
+        /// <summary>A gear entity's PseudoRandomSeed from the rider hash (citizen based, so stable over reloads) and a piece salt.</summary>
+        public static ushort GearSeedOf(uint hash, uint salt) => (ushort)(math.hash(new uint2(hash, salt)) >> 8);
+
+        /// <summary>The color variation the game picks for a gear seed: MeshColorSystem draws from
+        /// GetRandom(kColorVariation | subMesh.m_RandomSeed &lt;&lt; 16) (MeshColorSystem.cs:569; m_RandomSeed is 0 for a one-mesh object,
+        /// ObjectInitializeSystem.cs:1368-1373), then keeps variation i with probability 100 / (100 (i + 1)) (SetColor, :797-806; every
+        /// variation has m_Probability 100 and no sync flags, ColorProperties.cs:149-151). GetRandom is
+        /// Random(max(1, seed ^ reason)) and two NextUInt (PseudoRandomSeed.cs).</summary>
+        public static int GearColorIndex(ushort seed, int variations)
+        {
+            var r = new Unity.Mathematics.Random(math.max(1u, seed ^ ColorVariationReason));
+            r.NextUInt();
+            r.NextUInt();
+            int pick = 0, total = 0;
+            for (int i = 0; i < variations; i++)
+            {
+                total += 100;
+                if (r.NextInt(total) < 100)
+                    pick = i;
+            }
+            return pick;
         }
     }
 

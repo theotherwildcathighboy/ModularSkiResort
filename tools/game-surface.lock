@@ -373,6 +373,7 @@ type Game.Prefabs.CharacterElement struct 7eef654918 m_Style:Entity m_ShapeWeigh
 type Game.Prefabs.CharacterStyle class baa14cb9ff
 type Game.Prefabs.Climate.ClimatePrefab class 8abbe99ed9
 type Game.Prefabs.ClipState enum e006c117f8 None=0 Operating=1 Driving=2 TakingOff=3 Landing=4
+type Game.Prefabs.ColorProperties class 5d9997b3c8
 type Game.Prefabs.CompositionFlags struct 831e987f91 m_General:General m_Left:Side m_Right:Side
 type Game.Prefabs.CompositionState enum 19c5de181b BlockUTurn=1 ExclusiveGround=2 HasSurface=4 HasForwardRoadLanes=8 SeparatedCarriageways=16 HasPedestrianLanes=32 HasBackwardRoadLanes=64 HasForwardTrackLanes=128 HasBackwardTrackLanes=256 Asymmetric=512 Marker=1024 BlockZone=2048 Multilane=4096 LowerToTerrain=8192 RaiseToTerrain=16384 NoSubCollisions=32768 Airspace=65536 HalfLength=131072 Hidden=262144
 type Game.Prefabs.ConsumptionData struct ec7135f74c m_Upkeep:int m_ElectricityConsumption:float m_WaterConsumption:float m_GarbageAccumulation:float m_TelecomNeed:float
@@ -533,6 +534,7 @@ type Game.Rendering.InitializeBonesSystem class 24f3052631
 type Game.Rendering.InterpolatedTransform struct dbe3db572d burst:w:SkiCarrierSystem m_Position:float3 m_Rotation:quaternion m_Flags:TransformFlags
 type Game.Rendering.LightingSystem class d2432a3a5f
 type Game.Rendering.ManagedBatchSystem class 327471ad5a
+type Game.Rendering.MeshColorSystem class 0d5d44efbe
 type Game.Rendering.MeshGroup struct 8e95fba887 m_SubMeshGroup:ushort m_MeshOffset:byte m_ColorOffset:byte
 type Game.Rendering.NotificationIconRenderSystem class 83a26fc008
 type Game.Rendering.ObjectColorSystem class 028cddc878
