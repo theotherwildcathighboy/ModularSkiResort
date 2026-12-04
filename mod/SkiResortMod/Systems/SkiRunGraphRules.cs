@@ -15,7 +15,9 @@
 //   * Picks (DECISIONS "planner: plausibility over rules" spirit, soft rules): a skier takes a route that leads back to a lift before one that
 //     does not; among those, a run its ability fits (SkiCarrierRules.BandFits); with no fitting route to a lift it takes the easiest route to a
 //     lift (a resort with no intermediate way down still runs: an intermediate skis the black that leads home); with no route to a lift at
-//     all, the ability rule of S1a (fits, else the easiest).
+//     all, the ability rule of S1a (fits, else the easiest). S2 (SkiAbilityRules): inside the first class the pick is weighted (ceiling x
+//     crowd x novelty, SkiAbilityRules.RouteWeight) instead of uniform; the classes and the fallbacks stay, so a weight never refuses a
+//     route. With no weights (null) every pick is the uniform pick of S1b / T317, bit for bit.
 //   * Top transfer (T317, DECISIONS 740 A / 741): a lift whose base station lies within TransferM (150 m) of another lift's top station and at
 //     most TransferClimbM (5 m) above it is a link (BuildLifts): a skier at that top may glide or skate on its carrier to the lift's line.
 //     A top leads to a run, only to another lift, or nowhere (LiftTopEnd, the hub's LIFT_TOP_END). PickTop weighs a top's runs and
@@ -295,8 +297,10 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Picks among candidate runs (a lift top's runs, or the runs a run's end joins): a route to a lift the ability fits, else
-        /// the easiest route to a lift, else S1a's PickRun (fits, else the easiest). Uniform by hash inside a class. -1 when none.</summary>
-        public static int PickRoute(byte tier, IReadOnlyList<sbyte> bands, IReadOnlyList<bool> reachesLift, uint hash)
+        /// the easiest route to a lift, else S1a's PickRun (fits, else the easiest). Uniform by hash inside a class; with
+        /// <paramref name="weights"/> (S2: SkiAbilityRules.RouteWeight per candidate) the first class picks by weight. -1 when none.</summary>
+        public static int PickRoute(byte tier, IReadOnlyList<sbyte> bands, IReadOnlyList<bool> reachesLift, uint hash,
+                                    IReadOnlyList<float> weights = null)
         {
             int n = bands?.Count ?? 0;
             if (n == 0)
@@ -310,6 +314,12 @@ namespace SkiResortMod.Systems
                 reach++;
                 if (SkiCarrierRules.BandFits(tier, bands[i]))
                     fitsReach++;
+            }
+            if (fitsReach > 0 && weights != null)
+            {
+                int w = SkiAbilityRules.WeightedPick(weights, i => Reach(reachesLift, i) && SkiCarrierRules.BandFits(tier, bands[i]), n, hash);
+                if (w >= 0)
+                    return w;
             }
             if (fitsReach > 0)
             {
@@ -507,13 +517,16 @@ namespace SkiResortMod.Systems
         ///      black takes the lift above to its green).
         ///   3. Else the easiest route home: runs home, then transfers (a transfer only when strictly easier).
         ///   4. Else (no route home here or after a transfer) the nearest transfer: it reaches a lift, a dead-end run does not.
-        ///   5. Else S1a's PickRun over the runs; nothing at all: None.</summary>
+        ///   5. Else S1a's PickRun over the runs; nothing at all: None.
+        /// S2: with <paramref name="runWeights"/> / <paramref name="xferWeights"/> (SkiAbilityRules.RouteWeight / TransferWeight) step 1
+        /// picks by weight; null = uniform (T317 exactly).</summary>
         public static TopPick PickTop(byte tier, IReadOnlyList<sbyte> runBands, IReadOnlyList<bool> runReach, IReadOnlyList<sbyte> xferBands,
-                                      IReadOnlyList<bool> xferHome, IReadOnlyList<bool> xferBusy, uint hash)
+                                      IReadOnlyList<bool> xferHome, IReadOnlyList<bool> xferBusy, uint hash,
+                                      IReadOnlyList<float> runWeights = null, IReadOnlyList<float> xferWeights = null)
         {
             int nr = runBands?.Count ?? 0, nx = xferBands?.Count ?? 0;
             if (nx == 0)
-                return TopPick.RunAt(PickRoute(tier, runBands, runReach, hash));
+                return TopPick.RunAt(PickRoute(tier, runBands, runReach, hash, runWeights));
             bool Home(int i) => xferHome != null && i < xferHome.Count && xferHome[i];
             bool Busy(int i) => xferBusy != null && i < xferBusy.Count && xferBusy[i];
             int fits = 0;
@@ -523,6 +536,20 @@ namespace SkiResortMod.Systems
             for (int i = 0; i < nx; i++)
                 if (Home(i) && !Busy(i) && SkiCarrierRules.BandFits(tier, xferBands[i]))
                     fits++;
+            if (fits > 0 && (runWeights != null || xferWeights != null))
+            {
+                // one weighted draw over runs then transfers (the same eligibility as the uniform draw below)
+                bool RunOk(int i) => Reach(runReach, i) && SkiCarrierRules.BandFits(tier, runBands[i]);
+                bool XferOk(int i) => Home(i) && !Busy(i) && SkiCarrierRules.BandFits(tier, xferBands[i]);
+                var all = new float[nr + nx];
+                for (int i = 0; i < nr; i++)
+                    all[i] = runWeights == null || i >= runWeights.Count ? 1f : runWeights[i];
+                for (int i = 0; i < nx; i++)
+                    all[nr + i] = xferWeights == null || i >= xferWeights.Count ? 1f : xferWeights[i];
+                int w = SkiAbilityRules.WeightedPick(all, j => j < nr ? RunOk(j) : XferOk(j - nr), nr + nx, hash);
+                if (w >= 0)
+                    return w < nr ? TopPick.RunAt(w) : TopPick.TransferAt(w - nr);
+            }
             if (fits > 0)
             {
                 int k = (int)(math.hash(new uint2(hash, (uint)(nr + nx) * 7919u)) % (uint)fits);

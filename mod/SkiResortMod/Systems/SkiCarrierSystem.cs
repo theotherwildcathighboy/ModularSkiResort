@@ -5,9 +5,10 @@
 // (tests/LiftBatch SC-1..SC-11, SC-P).
 //
 // Life of a skier:
-//   top     L1 calls TopHandoff for a rider whose chair reached the top station. The skier's tier and line come from its citizen hash
-//           (Citizen.m_PseudoRandom, m_BirthDay: saved by vanilla, so nothing new is persisted); a run whose spine starts within
-//           GlideMaxM of the station is picked by band (SkiCarrierRules.PickRun). A carrier is created at the rider's composed pose with
+//   top     L1 calls TopHandoff for a rider whose chair reached the top station. The skier's skill, tier and line come from its citizen
+//           hash (Citizen.m_PseudoRandom, m_BirthDay: saved by vanilla), its age group and, for a resident who took lessons, SkiAbility (S2,
+//           SkiCarrierSystem.Ability.cs; the skill is frozen on the carrier's m_Aux for the run); a run whose spine starts within
+//           GlideMaxM of the station is picked by band and weight (SkiRunGraphRules.PickTop). A carrier is created at the rider's composed pose with
 //           SkiCustodyVehicle(kind 6, m_Host = the run), then L1's HandOff moves the rider onto it (one Set, RidePassengerAnimation
 //           = the stance below). No run: false, L1 releases the rider at the top (its default).
 //           T317: another lift's base within 150 m of the top (a stacked lift) is a top transfer: PickTop weighs it against the
@@ -125,6 +126,7 @@ namespace SkiResortMod.Systems
             public int GoneFrames;       // S1b: frames since its run left (waiting for a successor: a split, a conversion)
             public Entity From;          // T317: a transfer's top station (Null after a load)
             public float CruiseMps;      // T317: a transfer's cruise speed (SkiCarrierRules.TransferCruiseMps)
+            public int Skill;            // S2: the skier's skill frozen at the handoff (SkiAbilityRules points; also the carrier's m_Aux - 1)
             public float S;
             public SkiPath Path;
             public SkiLine Line;
@@ -504,6 +506,7 @@ namespace SkiResortMod.Systems
             m_JobMs = 0;
             m_Started = m_NoRun = m_Laps = m_Home = m_LineFail = m_Lost = m_Gone = m_Held = m_ReleasedEvent = m_HostLine = m_HostReleased = 0;
             m_Reprojected = m_Adopted = m_AdoptReleased = m_Retired = m_SpineBuilds = m_SpineFails = 0;
+            ForgetAbility();
         }
 
         protected override void OnUpdate()
@@ -545,7 +548,8 @@ namespace SkiResortMod.Systems
                                  $"leads nowhere, {m_RunOutHome} after a run-out), chained {m_Chained}, run-outs to a line {m_RunOutLap}, rehosted {m_Rehosted}, " +
                                  $"top transfers {m_Transfers} ({m_TransferLine} into a line, {m_TransferRefused} refused, {m_TransferReplanned} re-planned, " +
                                  $"{m_TransferReleased} released, {m_TransferLate} skipped for time), " +
-                                 $"no run at the top {m_NoRun}, line refused {m_LineFail}, lost {m_Lost}, at frame {m_Simulation.frameIndex}");
+                                 $"no run at the top {m_NoRun}, line refused {m_LineFail}, lost {m_Lost}, at frame {m_Simulation.frameIndex}; " +
+                                 $"ability: {AbilitySummary()}");
             }
             catch (Exception e)
             {
@@ -1056,9 +1060,11 @@ namespace SkiResortMod.Systems
                     return false;
                 List<Candidate> list = CandidatesAt(topStation);
                 EntityManager em = EntityManager;
-                uint hash = HashOf(creature);
-                byte tier = SkiCarrierRules.TierOf(hash);
-                GatherTransfers(topStation, creature, SkiCarrierRules.LineFor(tier, hash));   // T317: other lifts' lines in reach of this top
+                // S2: the skill is read here, once per carrier, and frozen on it (SkiCarrierSystem.Ability.cs)
+                int skill = SkillOf(creature, out uint hash);
+                byte tier = SkiAbilityRules.TierOf(skill);
+                SkiLine baseLine = SkiAbilityRules.LineOf(skill, hash);
+                GatherTransfers(topStation, creature, baseLine);   // T317: other lifts' lines in reach of this top
                 if (list.Count == 0 && m_XferBase.Count == 0)
                 {
                     m_NoRun++;
@@ -1071,10 +1077,18 @@ namespace SkiResortMod.Systems
                     m_BandScratch.Add(k.Spine.Band);
                     m_ReachScratch.Add(k.Spine.Reach);
                 }
-                // S1b: a route back to a lift first; T317: the top transfers are more routes (with none, this is S1b's PickRoute)
-                TopPick pick = SkiRunGraphRules.PickTop(tier, m_BandScratch, m_ReachScratch, m_XferBand, m_XferHome, m_XferBusy, hash);
+                // S1b: a route back to a lift first; T317: the top transfers are more routes (with none, this is S1b's PickRoute).
+                // S2: inside the first class by weight (ceiling x crowd x novelty), seeded per lap: no saved RNG.
+                RouteWeights(list, skill, creature);
+                TransferWeights(skill);
+                uint seed = SkiAbilityRules.PickSeed(hash, m_Simulation.frameIndex, SaltTop);
+                TopPick pick = SkiRunGraphRules.PickTop(tier, m_BandScratch, m_ReachScratch, m_XferBand, m_XferHome, m_XferBusy, seed,
+                                                        m_RouteWeights, m_XferWeights);
                 if (pick.Kind == TopPickKind.Transfer)
-                    return StartTransfer(creature, topStation, m_XferBase[pick.Index], SkiCarrierRules.LineFor(tier, hash));
+                {
+                    m_PicksTransfer++;
+                    return StartTransfer(creature, topStation, m_XferBase[pick.Index], baseLine, skill);
+                }
                 if (pick.Kind != TopPickKind.Run)
                 {
                     m_NoRun++;
@@ -1091,10 +1105,10 @@ namespace SkiResortMod.Systems
                     GlideFrom = composed.m_Position.xz,
                     GlideLen = math.max(1f, math.distance(composed.m_Position.xz, entry)),
                 };
-                SkiLine line = SkiCarrierRules.FitToRun(SkiCarrierRules.LineFor(tier, hash), sp.UsableRef);
+                SkiLine line = SkiCarrierRules.FitToRun(baseLine, sp.UsableRef);
                 float2 dir = math.normalizesafe(entry - composed.m_Position.xz, tangent);
                 var pose = new Transform(composed.m_Position, quaternion.LookRotationSafe(new float3(dir.x, 0f, dir.y), math.up()));
-                Entity carrier = CreateCarrier(sp.Run, pose);
+                Entity carrier = CreateCarrier(sp.Run, pose, skill);
                 if (!m_Riders.HandOff(creature, carrier, float3.zero, SkiStance.ActivityFor(line.Board)))
                 {
                     em.AddComponent<Deleted>(carrier);   // empty: HandOff seated nobody on it
@@ -1103,10 +1117,11 @@ namespace SkiResortMod.Systems
                 m_States.Add(new CarrierState
                 {
                     Carrier = carrier, Body = creature, Run = sp.Run, Gear = CreateGear(pose, line), Poles = CreatePoles(pose, line),
-                    Slice = sp.Slice, SpineId = sp.Id,
+                    Slice = sp.Slice, SpineId = sp.Id, Skill = skill,
                     S = path.Begin, Path = path, Line = line, LastPos = composed.m_Position, LastUp = math.up(),
                     Prev1 = composed.m_Position.xz, Prev2 = composed.m_Position.xz,
                 });
+                NoteRun(creature, sp);
                 m_Started++;
                 return true;
             }
@@ -1165,8 +1180,9 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>A ski carrier: SkiSkierCarrierA's archetype minus Static and Owner, plus Stopped, Unspawned, AmusementRideCart and
-        /// SkiCustodyVehicle(kind 6, m_Host = the run). No LivePath: vanilla saves it with its rider.</summary>
-        private Entity CreateCarrier(Entity run, Transform pose)
+        /// SkiCustodyVehicle(kind 6, m_Host = the run, S2: m_Aux = the skier's frozen skill + 1). No LivePath: vanilla saves it with its
+        /// rider.</summary>
+        private Entity CreateCarrier(Entity run, Transform pose, int skill)
         {
             EntityManager em = EntityManager;
             Entity carrier;
@@ -1181,7 +1197,8 @@ namespace SkiResortMod.Systems
             em.AddComponent<Stopped>(carrier);
             em.AddComponent<Unspawned>(carrier);
             em.AddComponent<AmusementRideCart>(carrier);
-            em.AddComponentData(carrier, new SkiCustodyVehicle(SkiCustodyRules.KindSkiCarrier, run));   // SPARE-OK: a new carrier, a new marker
+            // SPARE-OK: a new carrier, a new marker
+            em.AddComponentData(carrier, new SkiCustodyVehicle(SkiCustodyRules.KindSkiCarrier, run).WithAux(math.clamp(skill, 0, SkiAbilityRules.SkillMax) + 1));
             Set(carrier, new PrefabRef(m_CarrierPrefab));
             Set(carrier, pose);
             Set(carrier, new InterpolatedTransform(pose));
@@ -1339,7 +1356,7 @@ namespace SkiResortMod.Systems
             if (o == CustodyOutcome.Hold && SkiSkierCarrier.Ready(em, m_CarrierPrefab))
             {
                 Transform pose = em.HasComponent<Transform>(c.Carrier) ? em.GetComponentData<Transform>(c.Carrier) : new Transform(c.LastPos, quaternion.identity);
-                Entity carrier = CreateCarrier(host, pose);
+                Entity carrier = CreateCarrier(host, pose, c.Skill);   // S2: the frozen skill moves with the skier
                 HandTo(c.Body, carrier, c.Line.Board);
                 if (c.Gear != Entity.Null && Live(c.Gear))
                     em.AddComponent<Deleted>(c.Gear);   // gear carries nobody
@@ -1522,7 +1539,7 @@ namespace SkiResortMod.Systems
                                 sp = cand;
                             }
                         }
-                    if (sp == null && AdoptTransfer(v, body, mark.m_Host, t))
+                    if (sp == null && AdoptTransfer(v, mark, body, mark.m_Host, t))
                     {
                         adopted++;
                         continue;
@@ -1534,13 +1551,14 @@ namespace SkiResortMod.Systems
                         released++;
                         continue;
                     }
-                    uint hash = HashOf(body);
-                    SkiLine line = SkiCarrierRules.FitToRun(SkiCarrierRules.LineFor(SkiCarrierRules.TierOf(hash), hash), sp.UsableRef);
+                    int skill = AdoptSkill(v, mark, body, out uint hash);   // S2: the skill frozen at the handoff, not today's
+                    SkiLine line = SkiCarrierRules.FitToRun(SkiAbilityRules.LineOf(skill, hash), sp.UsableRef);
                     if (em.HasComponent<RidePassengerAnimation>(body))
                         em.SetComponentData(body, new RidePassengerAnimation { m_Activity = (byte)SkiStance.ActivityFor(line.Board) });
                     m_States.Add(new CarrierState
                     {
                         Carrier = v, Body = body, Run = sp.Run, Gear = CreateGear(t, line), Poles = CreatePoles(t, line), Slice = sp.Slice, SpineId = sp.Id, S = s,
+                        Skill = skill,
                         Path = new SkiPath { SStart = 0f, SEnd = sp.Length, GlideFrom = t.m_Position.xz },
                         Line = line, LastPos = t.m_Position, LastUp = math.up(), Prev1 = t.m_Position.xz, Prev2 = t.m_Position.xz,
                     });
@@ -1555,7 +1573,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>T317: a saved skier mid-transfer (its carrier's m_Host is a lift's base station, not a run) resumes the glide from the
         /// carrier's pose to that base's line gate. False when the host is no live base of a known lift (the caller releases it).</summary>
-        private bool AdoptTransfer(Entity carrier, Entity body, Entity host, Transform at)
+        private bool AdoptTransfer(Entity carrier, SkiCustodyVehicle mark, Entity body, Entity host, Transform at)
         {
             if (!Live(host))
                 return false;
@@ -1565,8 +1583,8 @@ namespace SkiResortMod.Systems
                 known |= loop.Base == host;
             if (!known)
                 return false;
-            uint hash = HashOf(body);
-            SkiLine line = SkiCarrierRules.LineFor(SkiCarrierRules.TierOf(hash), hash);
+            int skill = AdoptSkill(carrier, mark, body, out uint hash);
+            SkiLine line = SkiAbilityRules.LineOf(skill, hash);
             float2 from = at.m_Position.xz, gate = m_Riders.LineGateOf(host).xz;
             float len = math.max(1f, math.distance(from, gate));
             EntityManager em = EntityManager;
@@ -1575,7 +1593,7 @@ namespace SkiResortMod.Systems
             m_States.Add(new CarrierState
             {
                 Carrier = carrier, Body = body, Run = Entity.Null, Base = host, From = Entity.Null,
-                Gear = CreateGear(at, line), Poles = CreatePoles(at, line), Slice = -1, SpineId = 0,
+                Gear = CreateGear(at, line), Poles = CreatePoles(at, line), Slice = -1, SpineId = 0, Skill = skill,
                 Phase = PhaseTransfer, Decided = 1, S = 0f, CruiseMps = SkiCarrierRules.TransferCruiseMps(line.SpeedMps, HeightAt(from) - HeightAt(gate), len),
                 Path = new SkiPath { GlideFrom = from, OutTo = gate, OutLen = len },
                 Line = line, LastPos = at.m_Position, LastUp = math.up(), Prev1 = from, Prev2 = from,
@@ -1669,6 +1687,7 @@ namespace SkiResortMod.Systems
               .Append(",\"board\":").Append(m_Board.Prefab != Entity.Null ? "true" : "false")
               .Append(",\"poles\":").Append(m_PolesPrefab.Prefab != Entity.Null ? "true" : "false")
               .Append(",\"stance\":\"").Append(m_StanceLine.Replace("\"", "'")).Append('"')
+              .Append(AbilityJson())
               .Append(FormattableString.Invariant($",\"costP50\":{p50:F4},\"costP95\":{p95:F4},\"costMax\":{max:F4},\"costSamples\":{m_CostCount},\"jobMs\":{m_JobMs:F4},")).Append(m_Sections.Json()).Append('}');   // not "F4}}}": inside a format item "}}" joins the format string (invalid JSON)
             return sb.ToString();
         }

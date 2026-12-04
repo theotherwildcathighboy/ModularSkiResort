@@ -24,8 +24,8 @@ namespace SaveBatch
             C(row.Short == "Converted" && row.Kind == SaveLayouts.KindComponent && row.Versions.Length == 1 && row.Current.Bytes == 13 &&
               row.Current.Appended == "m_Flags:i32 m_Trail:entity m_Spare:i32", "SL-CN1",
               "Converted is one IComponentData layout of 13 bytes: m_Flags:i32 m_Trail:entity m_Spare:i32 (PLAN-1.1 T5)");
-            C(Array.IndexOf(SaveLayouts.All, row) == SaveLayouts.All.Length - 1 &&
-              Array.IndexOf(SaveLayouts.All, row) > Array.FindIndex(SaveLayouts.All, r => r.TypeName == "SkiCoverageRow"), "SL-CN1",
+            // S2 appended SkiAbility (row 22) after it: the T5 row stays right after the T4 CoverageRow row
+            C(Array.IndexOf(SaveLayouts.All, row) == Array.FindIndex(SaveLayouts.All, r => r.TypeName == "SkiCoverageRow") + 1, "SL-CN1",
               "the T5 row appends after the T4 CoverageRow row");
 
             // SL-CN2: every bit of m_Flags set, a trail link, a nonzero spare

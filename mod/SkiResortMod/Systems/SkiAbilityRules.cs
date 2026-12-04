@@ -1,0 +1,252 @@
+// Pure rules of a skier's ability (1.1 S2, docs/research/1.1/PLAN-1.1.md "S2 Ability, lines, snowboarders, Ski School"; W9, W10; layout
+// review LAYOUT-REVIEW.md 3.8). SkiCarrierSystem and SkiLiftTicketSystem apply them; tests/LiftBatch SkiAbilityTests (SA-1..SA-12, incl.
+// the multi-season simulation SA-9) pin them.
+//   Skill        one number per skier, SkillPerTier points per tier: 0..999 green, 1000..1999 blue, 2000..2999 black, 3000..3999 double
+//                black. The tier is the skill's thousands (SkiCarrierRules.Tier*); the rest is how far into the tier the skier is.
+//   Start        a stable hash of the citizen (SkiCarrierRules.SkierHash: Citizen.m_PseudoRandom + m_BirthDay, both saved by vanilla; never
+//                the Entity, whose index changes at load, R0b LQ2: 0 of 100 kept theirs) into the approved mix green 20 / blue 60 / black 15
+//                / double black 5. The same hash bits as S1a's TierOf, spread inside the tier: an adult with no lessons has exactly S1a's
+//                tier (SA-1), so S2 changes nothing for them. Nudged by the age group (AgeNudge: children and the elderly a little lower,
+//                teens a little higher; est). Nothing saved for the start: it is rebuilt from the hash at every use.
+//   Progress     lesson points, saved per resident in SkiAbility.m_Skill (row 22), added to the start. A lesson adds LessonGain points,
+//                fewer the better the skier is (none at LessonCeiling: lessons make good black skiers at most, never experts); a second
+//                lesson in the same season adds RepeatShare of that (SkiAbility.m_SeasonKey holds the season of the last one). So the
+//                skill rises over the seasons, not in one week. Tourists keep no progress (their lessons leave town with them).
+//   Run choice   a soft preference, never a refusal (PLAN "plausibility over rules"): SkiRunGraphRules.PickRoute / PickTop keep their
+//                classes (a route back to a lift first, the ability's ceiling = one band above the tier, the easiest route home as the
+//                fallback) and pick inside the first class by RouteWeight = ceiling x crowd x novelty instead of uniformly. Seeded from the
+//                skier hash and the frame window (PickSeed): no saved RNG, and a new lap draws again.
+//   The line     SkiCarrierRules.LineFor by the tier (lane, turn width and length, speed, the lean cap 15 / 19 / 23 / 25 deg), then LineOf:
+//                the speed moves with the skill inside the tier (SpeedSpan), and boarders ride wider, longer turns (BoardAmpScale,
+//                BoardWaveScale), still inside the usable width (|lane| + amplitude <= 1).
+//   Boarders     SkiCarrierRules.BoardOf(hash): BoarderShare (25 %, W10, est) of skiers board, by a hash flag that no lesson and no
+//                birthday changes: a skier never comes back as a snowboarder (SA-7).
+// Pure file: System, System.Collections.Generic, Unity.Mathematics and SkiCarrierRules (Burst-safe scalar members).
+
+using System.Collections.Generic;
+using Unity.Mathematics;
+
+namespace SkiResortMod.Systems
+{
+    public static class SkiAbilityRules
+    {
+        /// <summary>Skill points per tier: tier = skill / SkillPerTier.</summary>
+        public const int SkillPerTier = 1000;
+        /// <summary>The highest skill (the top of double black).</summary>
+        public const int SkillMax = SkiCarrierRules.TierCount * SkillPerTier - 1;
+
+        /// <summary>The age groups as Game.Citizens.CitizenAge numbers them (Child 0, Teen 1, Adult 2, Elderly 3; decompile 1.7.0f1
+        /// Game.Citizens/CitizenAge.cs). The pure file keeps its own copy; SkiCarrierSystem casts the game's enum.</summary>
+        public const byte AgeChild = 0, AgeTeen = 1, AgeAdult = 2, AgeElderly = 3;
+
+        /// <summary>The start nudge by age group, skill points (est, unverified): children start lower, teens a little higher, the elderly
+        /// lower. Adults 0, so an adult with no lessons keeps S1a's tier. A skier population of about 10 % children, 10 % teens, 65 % adults
+        /// and 15 % elderly stays within 5 points of the mix per tier (SA-2).</summary>
+        public static readonly int[] AgeNudge = { -300, 100, 0, -250 };
+
+        /// <summary>The points of a season's first lesson for a skier at skill 0, before the slowdown (est): a green adult in the middle of
+        /// the tier (500) turns blue after about four seasons with one lesson each.</summary>
+        public const int LessonGain = 200;
+        /// <summary>The skill at which a lesson adds nothing: lessons lift a skier to the top of black at most, never into double black.</summary>
+        public const int LessonCeiling = 3 * SkillPerTier;
+        /// <summary>A second lesson in the same season adds this share of a first one (the practice comes with the season).</summary>
+        public const float RepeatShare = 0.5f;
+        /// <summary>The most progress points a resident can hold (the whole range: a child that took lessons and then grew up).</summary>
+        public const int ProgressMax = SkillMax + 1;
+
+        /// <summary>The speed inside a tier: from (1 - SpeedSpan) at the tier's bottom to (1 + SpeedSpan) at its top, on top of
+        /// SkiCarrierRules.LineFor's own +-10 % draw. A lesson shows a little in the speed before the tier changes.</summary>
+        public const float SpeedSpan = 0.05f;
+        /// <summary>Boarders' turns (est, unverified): a little wider and longer than a skier's of the same tier (linked C-turns).</summary>
+        public const float BoardAmpScale = 1.15f, BoardWaveScale = 1.1f;
+
+        // Route weights (RouteWeight). The band a skier enjoys is its tier + 1 (SlopeBand: 1 green .. 4 double black). The weights are steep
+        // on purpose: in a resort that offers every band at a top, the picks by band land within 5 points of the mix (SA-5), because skiers
+        // spend most of their day on runs of their own level. The crowd and novelty spread them among the runs of that level.
+        /// <summary>Weight of a run at the skier's own level.</summary>
+        public const float WeightLevel = 1f;
+        /// <summary>Weight of a run one band easier, two bands easier, three or more easier.</summary>
+        public const float WeightEasier1 = 0.06f, WeightEasier2 = 0.02f, WeightEasier3 = 0.006f;
+        /// <summary>Weight of a run one band above (the ceiling): from CeilingLow at the bottom of the tier to CeilingHigh at its top, so a
+        /// skier close to the next tier tries the harder runs more often.</summary>
+        public const float CeilingLow = 0.02f, CeilingHigh = 0.14f;
+        /// <summary>The load (mean skiers on the run / its comfortable capacity) at which a run's weight halves.</summary>
+        public const float CrowdKnee = 1f;
+        /// <summary>A run never drops below this share for crowding (soft: a full run can still be picked).</summary>
+        public const float CrowdFloor = 0.1f;
+        /// <summary>The run the skier skied last gets this share: skiers vary their runs among the ones that fit.</summary>
+        public const float NoveltyRepeat = 0.4f;
+        /// <summary>A top transfer (T317) weighs this share of a run of the same band: it costs another ride, so fewer skiers take it.</summary>
+        public const float TransferShare = 0.5f;
+        /// <summary>No fitting route weighs less than this (a soft preference never becomes a refusal).</summary>
+        public const float WeightMin = 1e-3f;
+        /// <summary>The frame window of the pick seed (4,096 frames, about 68 s of movement): a skier's next lap draws a new pick.</summary>
+        public const int SeedWindowShift = 12;
+
+        // ================================================================ skill
+
+        /// <summary>The tier of a skill (SkiCarrierRules.Tier*), clamped.</summary>
+        public static byte TierOf(int skill) => (byte)math.clamp(skill / SkillPerTier, 0, SkiCarrierRules.TierCount - 1);
+
+        /// <summary>How far into its tier a skill is, [0, 1).</summary>
+        public static float FracOf(int skill)
+        {
+            int s = math.clamp(skill, 0, SkillMax);
+            return (s - TierOf(s) * SkillPerTier) / (float)SkillPerTier;
+        }
+
+        /// <summary>The hash's place in the mix before the age nudge: the tier of S1a's TierOf (the same bits, the same cumulative mix),
+        /// spread evenly inside the tier.</summary>
+        public static int BaseSkill(uint hash)
+        {
+            float u = (hash >> 8) * (1f / 16777216f);
+            float lo = 0f;
+            for (int t = 0; t < SkiCarrierRules.TierCount; t++)
+            {
+                float hi = SkiCarrierRules.MixCumulative[t];
+                if (u < hi || t == SkiCarrierRules.TierCount - 1)
+                {
+                    float frac = hi > lo ? (u - lo) / (hi - lo) : 0f;
+                    int inTier = math.clamp((int)(frac * SkillPerTier), 0, SkillPerTier - 1);
+                    return t * SkillPerTier + inTier;
+                }
+                lo = hi;
+            }
+            return SkillMax;
+        }
+
+        /// <summary>The starting skill: the hash's place in the mix, nudged by the age group (AgeAdult = no nudge).</summary>
+        public static int StartSkill(uint hash, byte ageGroup)
+        {
+            int nudge = ageGroup < AgeNudge.Length ? AgeNudge[ageGroup] : 0;
+            return math.clamp(BaseSkill(hash) + nudge, 0, SkillMax);
+        }
+
+        /// <summary>The skill a skier skis with: the start plus the saved lesson progress, clamped to the range.</summary>
+        public static int Effective(int start, int progress) => math.clamp(start + math.max(0, progress), 0, SkillMax);
+
+        /// <summary>The tier a skier skis with (hash, age group, lesson progress).</summary>
+        public static byte TierOf(uint hash, byte ageGroup, int progress) => TierOf(Effective(StartSkill(hash, ageGroup), progress));
+
+        // ================================================================ lessons (Ski School)
+
+        /// <summary>The points one lesson adds to a skier at this effective skill: LessonGain slowing to 0 at LessonCeiling; RepeatShare of
+        /// that for a second lesson in the same season. Never negative.</summary>
+        public static int LessonPoints(int effective, bool sameSeason)
+        {
+            float left = math.saturate(1f - math.max(0, effective) / (float)LessonCeiling);
+            float gain = LessonGain * left * (sameSeason ? RepeatShare : 1f);
+            return math.max(0, (int)math.round(gain));
+        }
+
+        /// <summary>One lesson: the new progress (m_Skill) after a lesson in season <paramref name="seasonKey"/>, for a skier who starts at
+        /// <paramref name="start"/> and holds <paramref name="progress"/> from earlier lessons, the last in <paramref name="lastSeason"/>
+        /// (0 = none). The progress never falls and stays within ProgressMax.</summary>
+        public static int AfterLesson(int start, int progress, int lastSeason, int seasonKey)
+        {
+            int p = math.clamp(progress, 0, ProgressMax);
+            bool same = lastSeason != 0 && lastSeason == seasonKey;
+            int add = LessonPoints(Effective(start, p), same);
+            return math.min(ProgressMax, p + add);
+        }
+
+        // ================================================================ the line
+
+        /// <summary>The skier's line from its skill: SkiCarrierRules.LineFor by the tier, the speed moved by the place inside the tier, and a
+        /// boarder's wider, longer turns (the lane shrinks so |lane| + amplitude stays within 1).</summary>
+        public static SkiLine LineOf(int skill, uint hash)
+        {
+            SkiLine line = SkiCarrierRules.LineFor(TierOf(skill), hash);
+            line.SpeedMps *= 1f + SpeedSpan * (2f * FracOf(skill) - 1f);
+            if (line.Board != SkiCarrierRules.BoardNone)
+            {
+                line.AmpFrac = math.min(0.95f, line.AmpFrac * BoardAmpScale);
+                float room = 1f - line.AmpFrac;
+                line.LaneFrac = math.clamp(line.LaneFrac, -room, room);
+                line.WaveM *= BoardWaveScale;
+            }
+            return line;
+        }
+
+        // ================================================================ run choice
+
+        /// <summary>The ceiling weight of a run of this band (SlopeBand: 0 flat, 1 green .. 4 double black; negative = unrated, read as
+        /// blue) for a skier of this skill: WeightLevel at its level, the Easier weights below, CeilingLow..CeilingHigh one band above (by
+        /// the place inside the tier), 0 above the ceiling (outside PickRoute's fitting class anyway).</summary>
+        public static float CeilingWeight(int skill, sbyte band)
+        {
+            int b = band < 0 ? 2 : math.max(1, (int)band);   // flat reads as green: an easy way along
+            int d = b - (TierOf(skill) + 1);
+            if (d >= 2)
+                return 0f;
+            if (d == 1)
+                return math.lerp(CeilingLow, CeilingHigh, FracOf(skill));
+            if (d == 0)
+                return WeightLevel;
+            if (d == -1)
+                return WeightEasier1;
+            return d == -2 ? WeightEasier2 : WeightEasier3;
+        }
+
+        /// <summary>The crowd factor of a run at this load (mean skiers / comfortable capacity): 1 empty, 0.5 at CrowdKnee, CrowdFloor at
+        /// the least.</summary>
+        public static float CrowdFactor(float load)
+        {
+            float x = math.max(0f, load) / CrowdKnee;
+            return math.max(CrowdFloor, 1f / (1f + x * x));
+        }
+
+        /// <summary>The weight of one route for PickRoute / PickTop: ceiling x crowd x novelty, at least WeightMin for a route the skier
+        /// can ski (a ceiling weight above 0).</summary>
+        public static float RouteWeight(int skill, sbyte band, float load, bool skiedLast)
+        {
+            float c = CeilingWeight(skill, band);
+            if (c <= 0f)
+                return 0f;
+            float w = c * CrowdFactor(load) * (skiedLast ? NoveltyRepeat : 1f);
+            return math.max(WeightMin, w);
+        }
+
+        /// <summary>A top transfer's weight: its home band's ceiling weight x TransferShare (its line is not long: PickTop drops busy ones).</summary>
+        public static float TransferWeight(int skill, sbyte homeBand)
+        {
+            float c = CeilingWeight(skill, homeBand);
+            return c <= 0f ? 0f : math.max(WeightMin, c * TransferShare);
+        }
+
+        /// <summary>The pick seed: the skier hash, the frame window and a salt per pick site (top, junction hop, replan). Deterministic from
+        /// saved values: no RNG is saved, and the next lap (thousands of frames later) draws again.</summary>
+        public static uint PickSeed(uint skierHash, uint frame, uint salt) =>
+            math.hash(new uint3(skierHash, frame >> SeedWindowShift, salt ^ 0x5EEDu));
+
+        /// <summary>A weighted pick among the indices whose <paramref name="eligible"/> is true: index i with probability w[i] / sum over the
+        /// seed. -1 when no eligible index has a weight above 0.</summary>
+        public static int WeightedPick(IReadOnlyList<float> weights, System.Func<int, bool> eligible, int count, uint seed)
+        {
+            double total = 0;
+            for (int i = 0; i < count; i++)
+                if (eligible(i))
+                    total += W(weights, i);
+            if (!(total > 0))
+                return -1;
+            double u = ((math.hash(new uint2(seed, 0xA5A5u)) >> 8) * (1.0 / 16777216.0)) * total;
+            int last = -1;
+            for (int i = 0; i < count; i++)
+            {
+                if (!eligible(i))
+                    continue;
+                double w = W(weights, i);
+                if (w <= 0)
+                    continue;
+                last = i;
+                if (u < w)
+                    return i;
+                u -= w;
+            }
+            return last;
+        }
+
+        private static double W(IReadOnlyList<float> weights, int i) =>
+            weights == null || i >= weights.Count ? 1.0 : math.max(0f, weights[i]);
+    }
+}

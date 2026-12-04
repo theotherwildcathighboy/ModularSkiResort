@@ -51,6 +51,10 @@ namespace SaveBatch
             SkiCustodyVehicle kb = RoundTrip(k.WithHost(Entity.Null), out _);
             C(kb.m_Flags == src.m_Flags && kb.m_Aux == src.m_Aux && kb.m_Kind == SkiCustodyVehicle.KindHoldingAnchor && kb.m_Host.Index <= 0,
               "SL-CV3", "a touched value lost its spare bits across save + reload");
+            // SL-CV3 (1.1 S2): WithAux writes only m_Aux (a ski carrier's frozen skill + 1) and survives a reload
+            SkiCustodyVehicle a = RoundTrip(back.WithAux(2501), out _);
+            C(a.m_Aux == 2501 && a.m_Kind == back.m_Kind && a.m_Flags == back.m_Flags && a.m_Host.Equals(back.m_Host),
+              "SL-CV3", "WithAux changed a field other than m_Aux, or m_Aux did not come back after save + reload");
             // SL-CV4: the pure rules' kind mirror (SkiCustodyRules, linked into LiftBatch without Entities) matches the component's kinds
             C(SkiCustodyRules.KindChair == SkiCustodyVehicle.KindChair && SkiCustodyRules.KindCabin == SkiCustodyVehicle.KindCabin
               && SkiCustodyRules.KindCarriage == SkiCustodyVehicle.KindCarriage && SkiCustodyRules.KindLineAnchor == SkiCustodyVehicle.KindLineAnchor

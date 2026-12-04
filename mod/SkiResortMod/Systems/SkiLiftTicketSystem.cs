@@ -49,7 +49,9 @@ namespace SkiResortMod.Systems
         // the party price check at the gate (SkiDayRules.PartyStays).
         // Covered (B5) = the guest is on the game's park district visit, whose entry fee the game booked: no ticket, pass sale, lesson or lodge spend
         // from us (DistrictCoverRule). Only ever set while a LeisureDistrict exists.
-        private struct TicketRequest { public int Slot; public Entity Household; public int People; public byte Tourist; public byte Outing; public int SpendPerPerson; public byte Covered; }
+        // Citizen (1.1 S2) = the one citizen of a leisure-scan arrival (People 1), Null for a party: a resident's paid lesson raises that
+        // citizen's SkiAbility on the main thread (ApplyAbility). The job never reads it.
+        private struct TicketRequest { public int Slot; public Entity Household; public int People; public byte Tourist; public byte Outing; public int SpendPerPerson; public byte Covered; public Entity Citizen; }
         // RunStateKnown = score present and not held. SchoolActive = the area's score is known and its ski school is installed and not
         // Inactive (Result.SchoolActive).
         // 1.0.3 destination pass (SkiPassRules): DestShare = the share of tourist parties on a pass at this area (its price tolerance prices the
@@ -316,6 +318,7 @@ namespace SkiResortMod.Systems
             m_PassFirstLogged = false;
             m_LessonsTotal = m_LessonIncomeTotal = 0;
             m_LessonFirstLogged = false;
+            AbilityOnLoad();   // S2
             m_DestGuests = m_DestIncomeTotal = m_DestUnpaid = 0;
             m_DestFirstLogged = false;
             m_PriceTurnedTotal = m_PriceTurnedParties = 0;
@@ -619,6 +622,7 @@ namespace SkiResortMod.Systems
                     // B5: with no LeisureDistrict in the city this is one bool read and false.
                     Covered = (byte)(districtInCity && DistrictCoverRule.Covered(true, a.OnLeisure, a.Citizen != Entity.Null,
                                                                                  m_District.CitizenOnDistrictVisit(a.Citizen)) ? 1 : 0),
+                    Citizen = a.People == 1 ? a.Citizen : Entity.Null,
                 });
             }
         }
@@ -637,6 +641,7 @@ namespace SkiResortMod.Systems
             // The fee queue and its dependency, as ResidentAISystem.cs:265 / :277 / :285 (ServiceFeeSystem.cs:443-452).
             NativeQueue<ServiceFeeSystem.FeeEvent> feeQueue = m_ServiceFeeSystem.GetFeeQueue(out JobHandle feeDeps);
             int seasonKey = SkiMoneyRules.SeasonKeyOfDate(m_TimeSystem.year, m_TimeSystem.normalizedDate, SkiClimateCalendar.SeasonFirstMonth(m_ClimateSystem, m_PrefabSystem));
+            m_JobSeasonKey = seasonKey;   // S2: the season the job's lessons count in (ApplyAbility)
             var job = new TicketJob
             {
                 Requests = m_Requests.AsArray(),
@@ -717,6 +722,9 @@ namespace SkiResortMod.Systems
                 }
                 lessons += r.Lessons;
                 lessonIncome += r.LessonIncome;
+                // S2: a resident who paid for a lesson keeps what it learned (a tourist's progress leaves town with the tourist)
+                if (!quiet && r.Lessons > 0 && q.Tourist == 0 && q.Citizen != Entity.Null)
+                    m_LessonTakers.Add(q.Citizen);
                 passSold += r.PassSold;
                 passIncome += r.PassIncome;
                 if (r.Covered > 0)
@@ -747,6 +755,7 @@ namespace SkiResortMod.Systems
             ApplyPassWrites(quiet, passSold, passIncome);   // the structural part, main thread
             ApplyDest(quiet, destBatch);
             ApplyLessons(quiet, lessons, lessonIncome, firstLessonSign, firstLessonPeople, firstLessonCount);
+            ApplyAbility(quiet);
             uint frame = m_SimulationSystem.frameIndex;
             m_LastLagTicks = (int)((frame - m_JobPendingFrame) / 16u);
             if (m_LastLagTicks > m_MaxLagTicks)
@@ -1190,7 +1199,7 @@ namespace SkiResortMod.Systems
                   .Append(m_SaleLastApplyMs.ToString("F2", CultureInfo.InvariantCulture)).Append(" ms apply / ")
                   .Append(m_SaleLastWaitMs.ToString("F2", CultureInfo.InvariantCulture)).Append(" ms wait")
                   .Append(", lessons share ").Append(LessonShare).Append(" % × ").Append(LessonMultiplier.ToString("0.0#", CultureInfo.InvariantCulture))
-                  .Append(" tickets: ").Append(m_LessonsTotal).Append(" taken +").Append(m_LessonIncomeTotal)
+                  .Append(" tickets: ").Append(m_LessonsTotal).Append(" taken +").Append(m_LessonIncomeTotal).Append(AbilitySummary())
                   .Append(", lag arrival → booked ").Append(m_LastLagTicks).Append(" tick(s) (max ").Append(m_MaxLagTicks)
                   .Append(") of 16 frames; gates (charged):");
                 if (m_LastGate.Count == 0)

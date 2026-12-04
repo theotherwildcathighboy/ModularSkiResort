@@ -1799,7 +1799,7 @@ namespace SkiResortMod
                 // 1.0.3 T258: game-sent tourist parties that walked away at the ticket price.
                 { "SkiResort.Hub.GUESTS_ROW[PriceTurned]", "Turned away by price" },
                 { "SkiResort.Hub.GUESTS_TIP[PriceTurned]", "Tourist groups on an outing who left at the ticket price, paying nothing. To keep them, lower the ticket or build better lodges." },
-                { "SkiResort.Hub.GUESTS_TIP[Lessons]", "Guests who took a lesson, one each." },
+                { "SkiResort.Hub.GUESTS_TIP[Lessons]", "Guests who took a lesson, one each. Residents who take lessons ski harder runs over the seasons." },
                 { "SkiResort.Hub.MONEY_TIP[Passes]", "Sold before the winter. Holders ski free all season and come more often. Share and price: Options > Modular Ski Resort > Ski area balance." },
                 { "SkiResort.Hub.MONEY_ROW[PassHolders]", "Pass holder visits, {MONTH}" },
                 { "SkiResort.Hub.MONEY_TIP[PassHolders]", "Visits by guests on a pass, not passes sold. A season pass pays nothing now, a destination pass pays its day fee." },
