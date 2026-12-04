@@ -3,7 +3,9 @@
 // ready, the box (minX, minZ, sizeM: the square the map shows, TrailMapRules.Box), the hillshade (grid cells per side, shade: one digit per
 // cell from the north edge), trails (the selected area's runs: a corridor trail as its simplified spine, a bowl and a 1.0.x run area as
 // their outline loop; name, band and grade for the NA / European color, kind, open state, thin and icy stretches along a spine in
-// permille), lifts (base and top in map units, status) and more (rows past the caps).
+// permille), lifts (base and top in map units, status), spots (contract 73, wave 4 R2: the spot heights, TrailMapRules.PickSpots over the
+// summit in the box, the lowest lift base and the lift tops highest first, each in map units with its height in m and kind) and more (rows
+// past the caps). The shade is one base-36 character per cell since contract 73 (TrailMapRules.Shade: tone x bands + band).
 // Trigger trailMapOpen(bool). Labels on the map send the existing focusRun / focusLift. The map closes with the hub.
 // Built only while open and observed: on a stats or trail change, at most every RebuildFrames; the hillshade only when the box moved.
 // Reads on the main thread at UIUpdate (stats rows, TrailSystem's cache, the catalog's outlines, the terrain heights); writes nothing.
@@ -33,6 +35,16 @@ namespace SkiResortMod.Systems
             public readonly List<int> Icy = new List<int>();
         }
 
+        /// <summary>bindings.ts TRAIL_MAP_SPOT: what a spot height marks.</summary>
+        private const int SpotSummit = 0, SpotBase = 1, SpotLiftTop = 2;
+
+        private struct MapSpot
+        {
+            public int2 Pts;
+            public float M;
+            public int Kind;
+        }
+
         private struct MapLift
         {
             public Entity Entity, Top;
@@ -48,6 +60,10 @@ namespace SkiResortMod.Systems
         private string m_MapShade = "";
         private float2 m_ShadeMin = new float2(float.NaN, float.NaN);
         private float m_ShadeSize = float.NaN;
+        /// <summary>The summit in the box from the shade's heights (x, z, height; NaN height = none), rebuilt with the shade.</summary>
+        private float3 m_MapPeak = new float3(0f, 0f, float.NaN);
+        private readonly List<MapSpot> m_MapSpots = new List<MapSpot>();
+        private readonly List<int2> m_MapSpotPts = new List<int2>();
         private int m_MapMore;
         private readonly List<MapTrail> m_MapTrails = new List<MapTrail>();
         private readonly List<MapLift> m_MapLifts = new List<MapLift>();
@@ -141,6 +157,7 @@ namespace SkiResortMod.Systems
             m_TrailMapReady = false;
             m_MapTrails.Clear();
             m_MapLifts.Clear();
+            m_MapSpots.Clear();
             m_MapMore = 0;
         }
 
@@ -186,6 +203,7 @@ namespace SkiResortMod.Systems
             }
             // 2) the area's lifts with both stations
             var liftEnds = new List<float4>();
+            var liftHeights = new List<float2>();   // base, top station height (m)
             for (int i = 0; i < m_Stats.LiftCount; i++)
             {
                 LiftStats l = m_Stats.GetLift(i);
@@ -201,6 +219,7 @@ namespace SkiResortMod.Systems
                 }
                 m_MapLifts.Add(new MapLift { Entity = l.Entity, Top = l.Top, Name = l.Name ?? "", Status = l.Status });
                 liftEnds.Add(new float4(a.m_Position.xz, b.m_Position.xz));
+                liftHeights.Add(new float2(a.m_Position.y, b.m_Position.y));
                 m_MapScratchPts.Add(a.m_Position.xz);
                 m_MapScratchPts.Add(b.m_Position.xz);
             }
@@ -265,6 +284,28 @@ namespace SkiResortMod.Systems
                 m_ShadeSize = m_MapSize;
                 m_MapShade = BuildShade(trails) ?? "";
             }
+            // 5) spot heights (R2): the summit, the lowest lift base, the lift tops highest first; TrailMapRules.PickSpots keeps them apart
+            var cands = new List<MapSpot>();
+            if (!float.IsNaN(m_MapPeak.z))
+                cands.Add(new MapSpot { Pts = TrailMapRules.ToMap(m_MapPeak.xy, m_MapMin, m_MapSize), M = m_MapPeak.z, Kind = SpotSummit });
+            int low = -1;
+            for (int i = 0; i < liftHeights.Count; i++)
+                if (low < 0 || liftHeights[i].x < liftHeights[low].x)
+                    low = i;
+            if (low >= 0)
+                cands.Add(new MapSpot { Pts = m_MapLifts[low].Pts.xy, M = liftHeights[low].x, Kind = SpotBase });
+            var tops = new List<int>();
+            for (int i = 0; i < liftHeights.Count; i++)
+                tops.Add(i);
+            tops.Sort((x, y) => liftHeights[y].y.CompareTo(liftHeights[x].y) != 0 ? liftHeights[y].y.CompareTo(liftHeights[x].y) : x.CompareTo(y));
+            foreach (int i in tops)
+                cands.Add(new MapSpot { Pts = m_MapLifts[i].Pts.zw, M = liftHeights[i].y, Kind = SpotLiftTop });
+            m_MapSpotPts.Clear();
+            foreach (MapSpot c in cands)
+                m_MapSpotPts.Add(c.Pts);
+            TrailMapRules.PickSpots(m_MapSpotPts, m_MapKeep);
+            foreach (int k in m_MapKeep)
+                m_MapSpots.Add(cands[k]);
             m_TrailMapReady = true;
         }
 
@@ -287,7 +328,9 @@ namespace SkiResortMod.Systems
             for (int r = 0; r < n1; r++)
                 for (int c = 0; c < n1; c++)
                     pts[r * n1 + c] = new float2(m_MapMin.x + c * cell, m_MapMin.y + m_MapSize - r * cell);   // row 0 = the north edge
-            return TrailMapRules.Shade(trails.HeightsAt(pts), cells, cell);
+            float[] h = trails.HeightsAt(pts);
+            m_MapPeak = TrailMapRules.Peak(h, n1, out int peak) ? new float3(pts[peak], h[peak]) : new float3(0f, 0f, float.NaN);
+            return TrailMapRules.Shade(h, cells, cell);
         }
 
         /// <summary>bindings.ts TrailMapState (one shape: every field, every time).</summary>
@@ -366,6 +409,24 @@ namespace SkiResortMod.Systems
                 writer.Write(l.Pts.w);
                 writer.PropertyName("status");
                 writer.Write(l.Status);
+                writer.TypeEnd();
+            }
+            writer.ArrayEnd();
+            writer.PropertyName("spots");
+            int ns = ready ? m_MapSpots.Count : 0;
+            writer.ArrayBegin((uint)ns);
+            for (int i = 0; i < ns; i++)
+            {
+                MapSpot p = m_MapSpots[i];
+                writer.TypeBegin("SkiResortMod.TrailMapSpot");
+                writer.PropertyName("x");
+                writer.Write(p.Pts.x);
+                writer.PropertyName("y");
+                writer.Write(p.Pts.y);
+                writer.PropertyName("m");
+                writer.Write(Fin(math.round(p.M)));   // whole meters
+                writer.PropertyName("kind");
+                writer.Write(p.Kind);
                 writer.TypeEnd();
             }
             writer.ArrayEnd();

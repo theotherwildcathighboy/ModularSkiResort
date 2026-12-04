@@ -369,11 +369,11 @@
       { entity: E(904), name: cn("Lea Novak"), state: 0 },
     ] };
   // Contract 70 (1.1 T6): the trail map, closed in every scenario but the trail map ones at the end of this file.
-  const trailMapClosed = { open: false, ready: false, minX: 0, minZ: 0, sizeM: 0, grid: 96, shade: "", trails: [], lifts: [], more: 0 };
+  const trailMapClosed = { open: false, ready: false, minX: 0, minZ: 0, sizeM: 0, grid: 96, shade: "", trails: [], lifts: [], spots: [], more: 0 };
   // Contract 66 (1.1 T5): the old-run conversion card. Hidden (phase 0) in every scenario but the three at the end of this file.
   const convertNone = { phase: 0, open: false, runs: 0, done: 0, total: 0, corridors: 0, networks: 0, bowls: 0, lost: 0, trails: 0, refund: 0,
     bandsKept: 0, featuresDropped: 0, backupFailed: false, backupName: "", undone: false, trailsLost: 0, refused: false, rows: [], more: 0 };
-  const base = { hubOpen: false, contract: 72, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
+  const base = { hubOpen: false, contract: 73, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
     resorts: [], resortLive: [], selectedResort: NULL, runs: [], runLive: [], lifts: [], problems: [], city, pisteMap: true, follow: 0, history: [],
     liftLine: { available: true, active: false, state: "PickBase" }, quickRuns, catTrackDeleteMode: false, catTrackSkiWay: false, lodgeParking,
     runReplaced: { seq: 0, from: { index: 0, version: 0 }, to: { index: 0, version: 0 } },
@@ -679,10 +679,11 @@
   window.SkiScenarios["Drawing a bowl, Ash Flat (runs, lifts, problems)"] = Object.assign({}, base, { hubOpen: true, resorts, resortLive: [live, live2],
     selectedResort: SIGN, runs, runLive, lifts, problems, history, build: buildItems({ active: "runGroomed", built: ["school"] }),
     drawRun: { active: true, bowl: true, groomed: false, guns: false, lights: false } });
-  // 96 x 96 cells (T6b). The digits come from the same math as C# TrailMapRules.Shade (light from the northwest at 45 degrees, lit share,
-  // one 3 x 3 box blur, 5 + round((lit - cos 45) x 14) clamped to 0..9), run over a smooth synthetic mountain: a ridge running north-south
-  // with a rounded shoulder, a gentle bowl on the east side and a flat plain along the bottom third. So the harness shows what the quantizer
-  // makes of real-looking ground, not hand-drawn bands.
+  // 96 x 96 cells (T6b). The codes come from the same math as C# TrailMapRules.Shade (contract 73, wave 4 R1: three lights at 315, 270 and
+  // 0 degrees weighted 0.5 / 0.25 / 0.25, a slope term capped at 40 degrees, one 3 x 3 blur, 12 tone steps centered on flat ground, 3
+  // elevation bands; one base-36 character per cell), run over a smooth synthetic mountain: a ridge running north-south with a rounded
+  // shoulder, a gentle bowl on the east side and a flat plain along the bottom third. So the harness shows what the quantizer makes of
+  // real-looking ground, not hand-drawn bands. TB-M4 holds the C# oracles; this copy only draws the picture.
   const G = 96, BOX_M = 1600, CELL_M = BOX_M / G;
   const heightAt = (xm, zm) => {   // xm east, zm from the north edge
     const u = xm / BOX_M, v = zm / BOX_M;
@@ -693,25 +694,46 @@
   };
   const hts = [];
   for (let r = 0; r <= G; r++) for (let c = 0; c <= G; c++) hts.push(heightAt(c * CELL_M, r * CELL_M));
-  const lit = [];
-  const LX = -1, LY = 1, LZ = Math.SQRT2, LL = Math.hypot(LX, LY, LZ);
+  const light = (az) => { const a = az * Math.PI / 180, e = Math.PI / 4; return [Math.sin(a) * Math.cos(e), Math.cos(a) * Math.cos(e), Math.sin(e)]; };
+  const LIGHTS = [[light(315), 0.5], [light(270), 0.25], [light(0), 0.25]];
+  const lo = Math.min(...hts), hi = Math.max(...hts), span = Math.max(hi - lo, 100);
+  const tone = [], band = [];
   for (let r = 0; r < G; r++) for (let c = 0; c < G; c++) {
     const nw = hts[r * (G + 1) + c], ne = hts[r * (G + 1) + c + 1], sw = hts[(r + 1) * (G + 1) + c], se = hts[(r + 1) * (G + 1) + c + 1];
     const dzdx = ((ne + se) - (nw + sw)) * 0.5 / CELL_M, dzdy = ((nw + ne) - (sw + se)) * 0.5 / CELL_M;
-    const nl = Math.hypot(dzdx, dzdy, 1);
-    lit.push(Math.max(0, Math.min(1, (-dzdx * LX - dzdy * LY + LZ) / (nl * LL))));
+    const nl = Math.hypot(dzdx, dzdy, 1), n3 = [-dzdx / nl, -dzdy / nl, 1 / nl];
+    let mdow = 0;
+    for (const [L, w] of LIGHTS) mdow += w * Math.max(0, Math.min(1, n3[0] * L[0] + n3[1] * L[1] + n3[2] * L[2]));
+    const slope = Math.min(40, Math.atan(Math.hypot(dzdx, dzdy)) * 180 / Math.PI);
+    tone.push(0.86 + 1.25 * (mdow - Math.SQRT1_2) - 0.0065 * slope);
+    band.push(Math.round(Math.max(0, Math.min(1, ((nw + ne + sw + se) / 4 - lo) / span)) * 2));
   }
   let shade = "";
   for (let r = 0; r < G; r++) for (let c = 0; c < G; c++) {
     let sum = 0, n = 0;
     for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
       const rr = r + dr, cc = c + dc;
-      if (rr >= 0 && rr < G && cc >= 0 && cc < G) { sum += lit[rr * G + cc]; n++; }
+      if (rr >= 0 && rr < G && cc >= 0 && cc < G) { sum += tone[rr * G + cc]; n++; }
     }
-    const d = 5 + Math.round((sum / n - Math.SQRT1_2) * 14);
-    shade += String(Math.max(0, Math.min(9, d)));
+    const t = Math.max(0, Math.min(1, sum / n));
+    const step = Math.max(0, Math.min(11, 9 + Math.round((t - 0.86) * 11)));
+    shade += (step * 3 + band[r * G + c]).toString(36);
   }
+  // spot heights (R2) as C# picks them: the summit (the highest inner corner, a local top), the lowest lift base, the lift tops
+  let peak = -1;
+  for (let r = 1; r < G; r++) for (let c = 1; c < G; c++) if (peak < 0 || hts[r * (G + 1) + c] > hts[peak]) peak = r * (G + 1) + c;
+  const peakXY = [Math.round((peak % (G + 1)) * 1000 / G), Math.round(Math.floor(peak / (G + 1)) * 1000 / G)];
+  const ELEV = 1400;   // the box's ground sits 1,400 m up (a mountain city)
+  const hAtMap = (x, y) => ELEV + heightAt(x / 1000 * BOX_M, y / 1000 * BOX_M);
+  const mapLiftEnds = [[340, 860, 230, 110], [780, 880, 560, 90]];   // the two lifts below (x0, y0, x1, y1)
+  const spotCands = [{ x: peakXY[0], y: peakXY[1], m: Math.round(ELEV + hts[peak]), kind: 0 }];
+  const lowBase = mapLiftEnds.reduce((b, l) => (hAtMap(l[0], l[1]) < hAtMap(b[0], b[1]) ? l : b));
+  spotCands.push({ x: lowBase[0], y: lowBase[1], m: Math.round(hAtMap(lowBase[0], lowBase[1])), kind: 1 });
+  mapLiftEnds.map((l) => ({ x: l[2], y: l[3], m: Math.round(hAtMap(l[2], l[3])), kind: 2 })).sort((p, q) => q.m - p.m).forEach((p) => spotCands.push(p));
+  const mapSpots = [];
+  for (const p of spotCands) if (mapSpots.length < 3 && mapSpots.every((k) => Math.hypot(k.x - p.x, k.y - p.y) >= 80)) mapSpots.push(p);
   const trailMapOpen = { open: true, ready: true, minX: -800, minZ: -800, sizeM: BOX_M, grid: G, shade, more: 2,
+    spots: mapSpots,
     trails: [
       { entity: E(201), name: "Ash Flat Meadow", band: 1, gradePct: 15, kind: 0, trailKind: 1, openState: 2, loop: false, widthM: 40,
         pts: [180, 120, 230, 260, 300, 420, 320, 600, 360, 820], thin: [400, 520], icy: [700, 820] },
@@ -742,5 +764,5 @@
     mergeCard: Object.assign({}, mergeCard, { shown: false }), trailMap: Object.assign({}, trailMapClosed, { open: true }) });
   window.SkiScenarios["Trail map empty, Resort 2"] = Object.assign({}, base, { hubOpen: true, resorts, resortLive: [live, live2],
     selectedResort: SIGN2, runs, runLive, lifts, problems, history, build: buildItems({ built: ["school"] }),
-    mergeCard: Object.assign({}, mergeCard, { shown: false }), trailMap: Object.assign({}, trailMapClosed, { open: true, ready: true, sizeM: 600, shade: "5".repeat(G * G) }) });
+    mergeCard: Object.assign({}, mergeCard, { shown: false }), trailMap: Object.assign({}, trailMapClosed, { open: true, ready: true, sizeM: 600, shade: "" }) });
 })();

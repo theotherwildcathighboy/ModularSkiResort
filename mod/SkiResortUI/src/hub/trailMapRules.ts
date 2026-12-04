@@ -40,11 +40,18 @@ export const MAP_COLOR_TOKEN: Readonly<Record<MapColorKey, string>> = {
   edge: "--hubDiffEdge",
 };
 
-/** The hillshade digit of flat ground (C# TrailMapRules.ShadeFlat: the middle of the scale, 5 + round((lit - cos 45 degrees) x 14), T6b). */
-export const SHADE_FLAT = 5;
+/** The terrain codes (contract 73, wave 4 R1): one base-36 character per cell = tone x SHADE_BANDS + band (C# TrailMapRules.ShadeChar).
+ *  Tone 0 (shadow) .. SHADE_TONES - 1 (snow) in steps centered on flat ground (SHADE_FLAT_TONE = relief TONE_FLAT); band 0 valley ..
+ *  SHADE_BANDS - 1 summit. test-hub-rules T-map.3 reads these values out of TrailMapRules.cs. */
+export const SHADE_TONES = 12;
+export const SHADE_BANDS = 3;
+export const SHADE_FLAT_TONE = 9;
+export const TONE_FLAT = 0.86;
 
-/** Alpha per digit step away from flat, both sides (dark below, white above). */
-export const SHADE_STEP_ALPHA = 0.06;
+/** The shadow hue every tone blends from, and each band's snow tint it blends to (valley cool gray, middle, summit snow). The middle is
+ *  the valley-to-summit mix at 0.5 ^ 0.8 (the research mock's height curve). */
+export const SHADE_SHADOW: readonly [number, number, number] = [62, 78, 104];
+export const SHADE_SNOW: readonly (readonly [number, number, number])[] = [[206, 214, 225], [232, 236, 242], [252, 253, 255]];
 
 /** The color of a run on the map: its band in the grading the player sees (North American: green, blue, black; European: the class of
  *  the band and its crux). Pending and cannot-be-rated runs draw flat gray. */
@@ -69,13 +76,31 @@ export function mapColorKey(band: number, scheme: number, gradePct: number): Map
   }
 }
 
-/** One hillshade rect: rows r .. r + h - 1, columns c0 .. c1 - 1, one digit. */
+/** One terrain rect: rows r .. r + h - 1, columns c0 .. c1 - 1, one code (d). */
 export interface ShadeRun { r: number; h: number; c0: number; c1: number; d: number }
 
-/** The hillshade as rects of equal digits, flat ground left out (the paper shows through): equal digits merge along a row, and a run
- *  equal to the one above it (same columns, same digit) grows that rect down (T6b: the 96 x 96 grid stays a few hundred rects). A string
- *  of the wrong length or a non-digit yields nothing for those cells. */
-export function shadeRuns(shade: string, grid: number): ShadeRun[] {
+/** A terrain character's code 0 .. SHADE_TONES x SHADE_BANDS - 1, -1 for anything else (C# TrailMapRules.ShadeCode). */
+export function shadeCode(ch: number): number {
+  if (ch >= 48 && ch <= 57) return ch - 48;
+  if (ch >= 97 && ch <= 122) return ch - 97 + 10;
+  return -1;
+}
+
+/** The most common code of a full grid (the lowest on a tie), -1 for a short string: the map paints it once as the background, and
+ *  shadeRuns leaves it out (wave 4: flat ground is no longer paper, so the skip is the commonest code, not a fixed one). */
+export function shadeBase(shade: string, grid: number): number {
+  if (!shade || !(grid > 0) || shade.length < grid * grid) return -1;
+  const counts = new Array<number>(SHADE_TONES * SHADE_BANDS).fill(0);
+  for (let i = 0; i < grid * grid; i++) { const d = shadeCode(shade.charCodeAt(i)); if (d >= 0) counts[d]++; }
+  let best = -1;
+  for (let d = 0; d < counts.length; d++) if (counts[d] > 0 && (best < 0 || counts[d] > counts[best])) best = d;
+  return best;
+}
+
+/** The terrain as rects of equal codes, `skip` left out (the background shows through): equal codes merge along a row, and a run equal to
+ *  the one above it (same columns, same code) grows that rect down (T6b). A string of the wrong length or a bad character yields nothing
+ *  for those cells. */
+export function shadeRuns(shade: string, grid: number, skip = -1): ShadeRun[] {
   const out: ShadeRun[] = [];
   if (!shade || !(grid > 0) || shade.length < grid * grid) return out;
   let above = new Map<string, ShadeRun>();
@@ -83,10 +108,10 @@ export function shadeRuns(shade: string, grid: number): ShadeRun[] {
     const row = new Map<string, ShadeRun>();
     let c = 0;
     while (c < grid) {
-      const d = shade.charCodeAt(r * grid + c) - 48;
+      const d = shadeCode(shade.charCodeAt(r * grid + c));
       let e = c + 1;
-      while (e < grid && shade.charCodeAt(r * grid + e) - 48 === d) e++;
-      if (d >= 0 && d <= 9 && d !== SHADE_FLAT) {
+      while (e < grid && shadeCode(shade.charCodeAt(r * grid + e)) === d) e++;
+      if (d >= 0 && d !== skip) {
         const key = `${c},${e},${d}`;
         const up = above.get(key);
         if (up) { up.h++; row.set(key, up); } else { const run = { r, h: 1, c0: c, c1: e, d }; out.push(run); row.set(key, run); }
@@ -98,10 +123,24 @@ export function shadeRuns(shade: string, grid: number): ShadeRun[] {
   return out;
 }
 
-/** The fill of a hillshade digit: the same alpha step both ways, dark below flat (slopes away from the light), white above. */
-export function shadeFill(d: number): string {
-  if (d < SHADE_FLAT) return `rgba(40, 52, 70, ${((SHADE_FLAT - d) * SHADE_STEP_ALPHA).toFixed(2)})`;
-  return `rgba(255, 255, 255, ${((d - SHADE_FLAT) * SHADE_STEP_ALPHA).toFixed(2)})`;
+/** The fill of a terrain code: the shadow hue blended toward the band's snow tint by the tone, TONE_FLAT + (step - SHADE_FLAT_TONE) /
+ *  (SHADE_TONES - 1) clamped to 0..1 (the C# steps are centered on flat ground). Opaque. */
+export function shadeFill(code: number): string {
+  const c = Math.max(0, Math.min(SHADE_TONES * SHADE_BANDS - 1, Math.floor(code)));
+  const step = Math.floor(c / SHADE_BANDS), band = c % SHADE_BANDS;
+  const t = Math.max(0, Math.min(1, TONE_FLAT + (step - SHADE_FLAT_TONE) / (SHADE_TONES - 1)));
+  const snow = SHADE_SNOW[band];
+  const ch = (k: number) => Math.round(SHADE_SHADOW[k] * (1 - t) + snow[k] * t);
+  return `rgba(${ch(0)}, ${ch(1)}, ${ch(2)}, 1)`;
+}
+
+/** The characters a spot height is placed as ("4,747 ft", "1,447 m" is shorter). */
+export const SPOT_CHARS = 8;
+
+/** Where a spot height's text may sit around its point (map units): right of it first, then left, above, below. The text box is `w` x `h`;
+ *  `gap` clears the point's own mark. */
+export function spotSpots(x: number, y: number, w: number, h: number, gap = 14): [number, number][] {
+  return [[x + gap + w / 2, y], [x - gap - w / 2, y], [x, y - gap - h / 2], [x, y + gap + h / 2]];
 }
 
 /** "x,y x,y ..." for an SVG polyline from flat (x, y) pairs. */

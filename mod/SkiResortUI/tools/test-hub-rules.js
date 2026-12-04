@@ -1780,15 +1780,28 @@ function run(srcDir) {
     eq("T-map.2b EU colors", [[1, 10], [1, 20], [2, 30], [3, 45], [4, 60]].map(([b, g]) => TM.mapColorKey(b, 1, g)),
       [U.euClassOf(1, 10), U.euClassOf(1, 20), U.euClassOf(2, 30), U.euClassOf(3, 45), U.euClassOf(4, 60)]
         .map((c) => ({ 1: "green", 2: "blue", 3: "red", 4: "black", 5: "route" })[c] || "flat"));
-    // T-map.3: hillshade runs leave flat (5, C# TrailMapRules.ShadeFlat) out and merge equal digits per row; a run equal to the one above
-    // grows down into a taller rect; a short string draws nothing.
-    eq("T-map.3 shade runs", TM.shadeRuns("556" + "777" + "555", 3), [{ r: 0, h: 1, c0: 2, c1: 3, d: 6 }, { r: 1, h: 1, c0: 0, c1: 3, d: 7 }]);
-    eq("T-map.3b short shade", TM.shadeRuns("55", 4), []);
-    eq("T-map.3c shade fills: the same alpha step both ways", [TM.shadeFill(3), TM.shadeFill(0), TM.shadeFill(7), TM.shadeFill(9)],
-      ["rgba(40, 52, 70, 0.12)", "rgba(40, 52, 70, 0.30)", "rgba(255, 255, 255, 0.12)", "rgba(255, 255, 255, 0.24)"]);
-    eq("T-map.3d flat digit is the middle of the scale (C# ShadeFlat)", TM.SHADE_FLAT, 5);
-    eq("T-map.3e rects merge down only on equal columns and digit", TM.shadeRuns("5665" + "5665" + "5666" + "5555", 4),
-      [{ r: 0, h: 2, c0: 1, c1: 3, d: 6 }, { r: 2, h: 1, c0: 1, c1: 4, d: 6 }]);
+    // T-map.3 (contract 73, wave 4 R1): the terrain is one base-36 code per cell, tone x 3 + band. The decode constants equal C#
+    // TrailMapRules (read from the source, so the two cannot drift); runs merge equal codes per row and down, the skip code (the
+    // background, shadeBase = the most common) is left out; fills run from the shadow hue to the band's snow tint.
+    const mapRulesCs = fs.readFileSync(path.join(csDir, "Systems", "TrailMapRules.cs"), "utf8");
+    const csConst = (name) => { const m = mapRulesCs.match(new RegExp("\\b" + name + "\\s*=\\s*([0-9.]+)f?[,;]")); return m ? Number(m[1]) : null; };
+    eq("T-map.3 decode constants equal C# TrailMapRules", [TM.SHADE_TONES, TM.SHADE_BANDS, TM.SHADE_FLAT_TONE, TM.TONE_FLAT],
+      [csConst("ShadeTones"), csConst("ShadeBands"), csConst("ShadeFlatTone"), csConst("ToneFlat")]);
+    eq("T-map.3a codes: digits then letters, anything else -1", ["0", "9", "a", "z", "A", "#"].map((ch) => TM.shadeCode(ch.charCodeAt(0))), [0, 9, 10, 35, -1, -1]);
+    eq("T-map.3b shade runs (skip r = flat valley, code 27)", TM.shadeRuns("rrs" + "ttt" + "rrr", 3, 27), [{ r: 0, h: 1, c0: 2, c1: 3, d: 28 }, { r: 1, h: 1, c0: 0, c1: 3, d: 29 }]);
+    eq("T-map.3c short shade, no skip", [TM.shadeRuns("rr", 4), TM.shadeRuns("ab" + "ab", 2).length], [[], 2]);
+    eq("T-map.3d background = the most common code (lowest on a tie), -1 short", [TM.shadeBase("rrs" + "ttt" + "rrr", 3), TM.shadeBase("ab" + "ba", 2), TM.shadeBase("r", 3)], [27, 10, -1]);
+    eq("T-map.3e rects merge down only on equal columns and code", TM.shadeRuns("rssr" + "rssr" + "rsss" + "rrrr", 4, 27),
+      [{ r: 0, h: 2, c0: 1, c1: 3, d: 28 }, { r: 2, h: 1, c0: 1, c1: 4, d: 28 }]);
+    // fills: flat valley (step 9, band 0) = shadow x 0.14 + valley x 0.86; the top step clamps to the snow tint; step 0 is near the shadow
+    eq("T-map.3f fills: shadow hue to the band's snow tint", [TM.shadeFill(27), TM.shadeFill(35), TM.shadeFill(33), TM.shadeFill(0), TM.shadeFill(29)],
+      ["rgba(186, 195, 208, 1)", "rgba(252, 253, 255, 1)", "rgba(206, 214, 225, 1)", "rgba(68, 84, 109, 1)", "rgba(225, 229, 234, 1)"]);
+    eq("T-map.3g a darker step is darker in every band", [0, 1, 2].every((band) => {
+      const sum = (code) => TM.shadeFill(code).match(/\d+/g).slice(0, 3).reduce((x, y) => x + Number(y), 0);
+      for (let step = 1; step < TM.SHADE_TONES; step++) if (!(sum(step * 3 + band) >= sum((step - 1) * 3 + band))) return false;
+      return sum(TM.SHADE_FLAT_TONE * 3 + band) > sum((TM.SHADE_FLAT_TONE - 2) * 3 + band);
+    }), true);
+    eq("T-map.3h spot text spots: right, left, above, below the point", TM.spotSpots(500, 500, 100, 30, 10), [[560, 500], [440, 500], [500, 475], [500, 525]]);
     // T-map.4: sub-polylines by permille of length, dashes, label anchors.
     const L = [0, 0, 100, 0, 100, 100];
     eq("T-map.4 sub polyline", TM.subPolyline(L, 250, 750), [50, 0, 100, 0, 100, 50]);

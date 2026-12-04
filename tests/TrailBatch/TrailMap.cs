@@ -2,8 +2,13 @@
 // - TB-M1 the box: square, around every point with the margin, centered, never under MinSizeM; no points = false
 // - TB-M2 ToMap: corners map to 0 / MapUnits, north is up (a larger z is a smaller y), points outside clamp
 // - TB-M3 Simplify: a straight line keeps its two ends, a corner is kept, the cap holds (tolerance doubles), tiny inputs pass through
-// - TB-M4 Shade: flat ground is the flat digit (5), a slope facing northwest is lighter than one facing southeast, one digit per cell, bad
-//         grids answer null; the dead band keeps a half-degree tilt flat, the 3 x 3 blur calms speckle, the run count at 96 cells stays sane
+// - TB-M4 Shade (wave 4, R1: three lights, a slope term, 12 tones x 3 bands in one base-36 character): flat ground is the flat tone in
+//         the valley band; the four aspects at 25 degrees (northwest lighter than flat by a step, northeast and southwest at least 2 darker,
+//         southeast darkest); the slope term is capped; bands follow height and a low-relief box is all valley; the character round trip;
+//         bad grids answer null; the dead band keeps a 1 degree tilt flat; the 3 x 3 blur calms speckle; the run count at 96 cells stays
+//         sane with the most common code left out (trailMapRules.ts draws it as the background)
+// - TB-M7 Peak / PickSpots (R2 spot heights): a hill's top is the summit, ground that keeps rising past the box edge has none, flat ground
+//         none; spots in priority order, apart, capped
 // - TB-M5 Stretches: runs of a bit as (first, last + 1) pairs, the count of segments, an edge run at either end
 // - TB-M6 SnowMarks: thin meters and stretches only while some of the trail has snow; a trail bare end to end reads none; icy meters
 
@@ -24,6 +29,7 @@ namespace TrailBatch
             MapShade();
             MapStretches();
             MapSnowMarks();
+            MapSpots();
         }
 
         private static void MapBox()
@@ -87,77 +93,149 @@ namespace TrailBatch
             Check(keep.Count == 0, W, "null: none");
         }
 
+        // One cell's tone step and band from a Shade character.
+        private static int ToneOf(char ch) => TrailMapRules.ShadeCode(ch) / TrailMapRules.ShadeBands;
+        private static int BandOfChar(char ch) => TrailMapRules.ShadeCode(ch) % TrailMapRules.ShadeBands;
+
+        // A plane over a cells x cells grid of 10 m cells, rising `deg` degrees toward the plan direction `up` (x east, y north).
+        private static float[] Plane(int cells, float deg, float2 up)
+        {
+            int n1 = cells + 1;
+            var h = new float[n1 * n1];
+            float g = math.tan(math.radians(deg));
+            float2 u = math.normalizesafe(up);
+            for (int r = 0; r < n1; r++)
+                for (int c = 0; c < n1; c++)
+                    h[r * n1 + c] = g * 10f * (u.x * c - u.y * r);   // row r lies r x 10 m south of the north edge
+            return h;
+        }
+
         private static void MapShade()
         {
             const string W = "trail-map/TB-M4";
             const int cells = 4, n1 = cells + 1;
             var flat = new float[n1 * n1];
             string s = TrailMapRules.Shade(flat, cells, 10f);
-            Check(s != null && s.Length == cells * cells, W, "one digit per cell");
+            Check(s != null && s.Length == cells * cells, W, "one character per cell");
             bool allFlat = true;
             for (int i = 0; s != null && i < s.Length; i++)
-                allFlat &= s[i] - '0' == TrailMapRules.ShadeFlat;
-            Check(allFlat, W, $"flat ground reads the flat digit {TrailMapRules.ShadeFlat}");
-            // ground rising to the northwest faces the light (row 0 = north, column 0 = west)
-            var nw = new float[n1 * n1];
-            var se = new float[n1 * n1];
+                allFlat &= ToneOf(s[i]) == TrailMapRules.ShadeFlatTone && BandOfChar(s[i]) == 0;
+            Check(allFlat, W, $"flat ground reads the flat tone {TrailMapRules.ShadeFlatTone} in the valley band: {s?[0]}");
+            Check(TrailMapRules.ShadeFlatTone == TrailMapRules.ToneStep(TrailMapRules.ToneFlat) && TrailMapRules.ShadeTones == 12 &&
+                  TrailMapRules.ShadeBands == 3 && TrailMapRules.ShadeFlatTone == 9, W,
+                  "the decode constants trailMapRules.ts mirrors (SHADE_TONES 12, SHADE_BANDS 3, SHADE_FLAT_TONE 9; test-hub-rules T-map.3)");
+            Check(Near(TrailMapRules.Relief(math.SQRT2 * 0.5f, math.SQRT2 * 0.5f, math.SQRT2 * 0.5f, 0f), TrailMapRules.ToneFlat, 1e-5f), W,
+                  "Relief of flat ground = ToneFlat");
+            // the four aspects at 25 degrees: the face looks the way the ground falls (a northwest face rises to the southeast)
+            int Aspect(float2 faces)
+            {
+                string t = TrailMapRules.Shade(Plane(cells, 25f, -faces), cells, 10f);
+                return t == null ? -1 : ToneOf(t[5]);
+            }
+            int nw = Aspect(new float2(-1f, 1f)), ne = Aspect(new float2(1f, 1f)), sw = Aspect(new float2(-1f, -1f)), se = Aspect(new float2(1f, -1f));
+            int f0 = TrailMapRules.ShadeFlatTone;
+            Console.WriteLine($"INFO  {W}: tone steps at 25 degrees: northwest {nw}, northeast {ne}, southwest {sw}, southeast {se}, flat {f0}");
+            Check(nw > f0, W, $"a 25 degree northwest face is lighter than flat ({nw} vs {f0})");
+            Check(ne <= f0 - 2 && sw <= f0 - 2, W, $"northeast and southwest faces read (at least 2 steps darker; one light gave them flat): {ne}, {sw}");
+            Check(ne == sw, W, $"northeast and southwest are symmetric about the 315 degree light: {ne} / {sw}");
+            Check(se < ne && se <= f0 - 4, W, $"southeast is the darkest aspect: {se}");
+            // the slope term: steeper reads darker whatever the aspect, capped at ToneSlopeCapDeg
+            float r40 = TrailMapRules.Relief(1f, 1f, 1f, 40f), r70 = TrailMapRules.Relief(1f, 1f, 1f, 70f), r20 = TrailMapRules.Relief(1f, 1f, 1f, 20f);
+            Check(r20 > r40 && Near(r40, r70, 1e-6f), W, $"the slope term darkens up to {TrailMapRules.ToneSlopeCapDeg} degrees, not past it ({r20:F3}, {r40:F3}, {r70:F3})");
+            Check(TrailMapRules.Relief(0f, 0f, 0f, 90f) == 0f && TrailMapRules.Relief(1f, 1f, 1f, 0f) == 1f, W, "Relief clamps to 0..1");
+            // the character round trip: 36 codes, '0'..'9' then 'a'..'z'
+            bool trip = true;
+            for (int t = 0; t < TrailMapRules.ShadeTones; t++)
+                for (int band = 0; band < TrailMapRules.ShadeBands; band++)
+                {
+                    char ch = TrailMapRules.ShadeChar(t, band);
+                    trip &= ToneOf(ch) == t && BandOfChar(ch) == band;
+                }
+            Check(trip && TrailMapRules.ShadeChar(0, 0) == '0' && TrailMapRules.ShadeChar(11, 2) == 'z' && TrailMapRules.ShadeCode('#') == -1, W,
+                  "tone x 3 + band in base 36 round-trips; '0' darkest valley, 'z' lightest summit");
+            Check(TrailMapRules.ToneStep(2f) == TrailMapRules.ShadeTones - 1 && TrailMapRules.ToneStep(-1f) == 0, W, "steps clamp to 0..11");
+            // bands: a 300 m rise over the grid puts the south row low, the north row high; a 12 m rise is all valley
+            var rise = Plane(cells, 0f, new float2(0f, 1f));
             for (int r = 0; r < n1; r++)
                 for (int c = 0; c < n1; c++)
-                {
-                    nw[r * n1 + c] = (r + c) * 4f;          // lower to the north and west: faces northwest
-                    se[r * n1 + c] = -(r + c) * 4f;         // higher to the north and west: faces southeast
-                }
-            string a = TrailMapRules.Shade(nw, cells, 10f), b = TrailMapRules.Shade(se, cells, 10f);
-            Check(a != null && b != null && a[0] > b[0], W, $"a northwest face is lighter than a southeast one ({a?[0]} vs {b?[0]})");
-            Check(a != null && a[0] - '0' > TrailMapRules.ShadeFlat && b[0] - '0' < TrailMapRules.ShadeFlat, W, "lit above flat, shaded below");
+                    rise[r * n1 + c] = (cells - r) * 75f;
+            string rs = TrailMapRules.Shade(rise, cells, 1000f);
+            Check(rs != null && BandOfChar(rs[0]) == 2 && BandOfChar(rs[cells * cells - 1]) == 0, W,
+                  $"bands follow height: the north row summit (2), the south row valley (0): {rs?[0]} / {rs?[cells * cells - 1]}");
+            var low = new float[n1 * n1];
+            for (int i = 0; i < low.Length; i++)
+                low[i] = (i % n1) * 5f;   // 20 m across
+            string ls = TrailMapRules.Shade(low, cells, 1000f);
+            bool allValley = true;
+            for (int i = 0; ls != null && i < ls.Length; i++)
+                allValley &= BandOfChar(ls[i]) == 0;
+            Check(allValley, W, $"a box with 20 m of relief is all valley (the bands span at least {TrailMapRules.BandMinReliefM} m)");
             Check(TrailMapRules.Shade(new float[3], cells, 10f) == null && TrailMapRules.Shade(flat, cells, 0f) == null, W, "a bad grid: null");
-            Check(TrailMapRules.ShadeDigit(1f) == 9 && TrailMapRules.ShadeDigit(0f) == 0 && TrailMapRules.ShadeDigit(-1f) == 0, W, "digit range 0..9");
-            Check(TrailMapRules.ShadeFlat == 5, W, $"flat ground is the middle digit ({TrailMapRules.ShadeFlat})");
-            // the dead band: a 1 degree tilt in any direction stays flat, a 10 degree tilt toward / away from the light leaves it
-            float tilt1 = math.tan(math.radians(1f)) * 10f, tilt10 = math.tan(math.radians(10f)) * 10f;
+            // the dead band: a 1 degree tilt in six directions stays flat; 10 degrees toward / away from the light leaves it
             bool bandFlat = true;
             foreach (float2 dir in new[] { new float2(1f, 0f), new float2(-1f, 0f), new float2(0f, 1f), new float2(0f, -1f), new float2(-1f, 1f), new float2(1f, -1f) })
             {
-                var t = new float[n1 * n1];
-                for (int r = 0; r < n1; r++)
-                    for (int c = 0; c < n1; c++)
-                        t[r * n1 + c] = tilt1 * (dir.x * c - dir.y * r);
-                string ts = TrailMapRules.Shade(t, cells, 10f);
+                string ts = TrailMapRules.Shade(Plane(cells, 1f, dir), cells, 10f);
                 for (int i = 0; ts != null && i < ts.Length; i++)
-                    bandFlat &= ts[i] - '0' == TrailMapRules.ShadeFlat;
+                    bandFlat &= ToneOf(ts[i]) == f0;
             }
             Check(bandFlat, W, "a 1 degree tilt in six directions stays flat (dead band)");
-            var toward = new float[n1 * n1];
-            var away = new float[n1 * n1];
-            for (int r = 0; r < n1; r++)
-                for (int c = 0; c < n1; c++)
-                {
-                    toward[r * n1 + c] = tilt10 * (c + r) * 0.5f;     // rises to the southeast: faces the northwest light
-                    away[r * n1 + c] = -tilt10 * (c + r) * 0.5f;
-                }
-            string tw = TrailMapRules.Shade(toward, cells, 10f), aw = TrailMapRules.Shade(away, cells, 10f);
-            Check(tw != null && aw != null && tw[5] - '0' > TrailMapRules.ShadeFlat && aw[5] - '0' < TrailMapRules.ShadeFlat, W,
-                  $"a 10 degree face leaves the dead band on both sides ({tw?[5]} / {aw?[5]})");
-            // the blur: noisy flat ground (per-corner noise of +-1 m on 10 m cells) leaves far fewer odd cells than the unblurred digits
+            string tw = TrailMapRules.Shade(Plane(cells, 10f, new float2(1f, -1f)), cells, 10f), aw = TrailMapRules.Shade(Plane(cells, 10f, new float2(-1f, 1f)), cells, 10f);
+            Check(tw != null && aw != null && ToneOf(aw[5]) < f0 && ToneOf(tw[5]) >= f0, W,
+                  $"a 10 degree face away from the light leaves the dead band; one toward it does not go darker ({tw?[5]} / {aw?[5]})");
+            // the blur: noisy flat ground (per-corner noise of +-1 m on 10 m cells) leaves far fewer odd cells than the unblurred steps
             const int nc = 32, nn1 = nc + 1;
             var noisy = new float[nn1 * nn1];
             for (int i = 0; i < noisy.Length; i++)
                 noisy[i] = (Hash01(i) - 0.5f) * 2f;
             string blurred = TrailMapRules.Shade(noisy, nc, 10f);
-            int oddBlur = 0, oddRaw = 0;
+            // speckle = neighbors (east and south) in different steps. The slope term darkens this noise evenly (about a third of a step:
+            // a bias, not speckle), which parks the blurred mean near a step edge, so the bar is 2x here (the one-light digits made 4x)
+            var raw = new int[nc * nc];
+            for (int r = 0; r < nc; r++)
+                for (int c = 0; c < nc; c++)
+                    raw[r * nc + c] = TrailMapRules.ToneStep(math.saturate(RawTone(noisy, nn1, r, c, 10f)));
+            int edgeBlur = 0, edgeRaw = 0;
             for (int r = 0; r < nc; r++)
                 for (int c = 0; c < nc; c++)
                 {
-                    if (blurred[r * nc + c] - '0' != TrailMapRules.ShadeFlat)
-                        oddBlur++;
-                    if (TrailMapRules.ShadeDigit(RawLit(noisy, nn1, r, c, 10f)) != TrailMapRules.ShadeFlat)
-                        oddRaw++;
+                    if (c + 1 < nc && ToneOf(blurred[r * nc + c]) != ToneOf(blurred[r * nc + c + 1])) edgeBlur++;
+                    if (r + 1 < nc && ToneOf(blurred[r * nc + c]) != ToneOf(blurred[(r + 1) * nc + c])) edgeBlur++;
+                    if (c + 1 < nc && raw[r * nc + c] != raw[r * nc + c + 1]) edgeRaw++;
+                    if (r + 1 < nc && raw[r * nc + c] != raw[(r + 1) * nc + c]) edgeRaw++;
                 }
-            Check(oddRaw > 100 && oddBlur * 4 < oddRaw, W, $"the 3 x 3 blur calms speckle: {oddBlur} odd cells blurred vs {oddRaw} raw of {nc * nc}");
-            // the rect count: hillshade runs (equal digits per row, flat left out) on a synthetic mountain over a plain, 48 vs 96 cells
+            Check(edgeRaw > 200 && edgeBlur * 2 < edgeRaw, W, $"the 3 x 3 blur calms speckle: {edgeBlur} step edges blurred vs {edgeRaw} raw ({nc} x {nc} noisy flat ground)");
+            // the rect count: runs of equal characters (the most common one left out: the map's background), 48 vs 96 cells
             int r48 = ShadeRunCount(48), r96 = ShadeRunCount(96);
-            Console.WriteLine($"INFO  trail-map/TB-M4: synthetic mountain over a plain, 3.2 km box: {r48} hillshade rects at 48 cells, {r96} at 96 (merged across rows)");
-            Check(r96 > 0 && r96 <= 1500, W, $"96-cell hillshade rect count stays sane ({r96}, cap 1500)");
+            Console.WriteLine($"INFO  trail-map/TB-M4: synthetic mountain over a plain, 3.2 km box: {r48} terrain rects at 48 cells, {r96} at 96 (merged across rows)");
+            Check(r96 > 0 && r96 <= 2000, W, $"96-cell terrain rect count stays sane ({r96}, cap 2000; the research mock read 1,525)");
+        }
+
+        private static void MapSpots()
+        {
+            const string W = "trail-map/TB-M7";
+            const int n1 = 9;
+            var hill = new float[n1 * n1];
+            for (int r = 0; r < n1; r++)
+                for (int c = 0; c < n1; c++)
+                    hill[r * n1 + c] = 100f - 10f * (math.abs(r - 3) + math.abs(c - 5));   // top at row 3, column 5
+            Check(TrailMapRules.Peak(hill, n1, out int at) && at == 3 * n1 + 5, W, $"a hill's top is the summit (index {at})");
+            var ramp = new float[n1 * n1];
+            for (int r = 0; r < n1; r++)
+                for (int c = 0; c < n1; c++)
+                    ramp[r * n1 + c] = 20f * c;   // keeps rising to the east edge
+            Check(!TrailMapRules.Peak(ramp, n1, out int _), W, "ground that keeps rising past the box edge: no summit");
+            Check(!TrailMapRules.Peak(new float[n1 * n1], n1, out int _), W, "flat ground: no summit");
+            var bump = new float[n1 * n1];
+            bump[4 * n1 + 4] = TrailMapRules.PeakMinReliefM * 0.5f;
+            Check(!TrailMapRules.Peak(bump, n1, out int _) && !TrailMapRules.Peak(null, n1, out int _), W, $"a bump under {TrailMapRules.PeakMinReliefM} m, or no grid: none");
+            var keep = new List<int>();
+            var spots = new List<int2> { new int2(500, 200), new int2(300, 900), new int2(520, 230), new int2(800, 400), new int2(100, 100) };
+            TrailMapRules.PickSpots(spots, keep);
+            Check(keep.Count == TrailMapRules.SpotCap && keep[0] == 0 && keep[1] == 1 && keep[2] == 3, W,
+                  $"priority order, a spot within {TrailMapRules.SpotApartU} units of a kept one left out, capped at {TrailMapRules.SpotCap}: {string.Join(", ", keep)}");
+            TrailMapRules.PickSpots(null, keep);
+            Check(keep.Count == 0, W, "no candidates: none");
         }
 
         private static float Hash01(int i)
@@ -169,12 +247,11 @@ namespace TrailBatch
             return (x & 0xFFFFFF) / (float)0x1000000;
         }
 
-        private static float RawLit(float[] h, int n1, int r, int c, float cellM)
+        private static float RawTone(float[] h, int n1, int r, int c, float cellM)
         {
-            float3 light = math.normalize(new float3(-1f, 1f, math.SQRT2));
             float nw = h[r * n1 + c], ne = h[r * n1 + c + 1], sw = h[(r + 1) * n1 + c], se = h[(r + 1) * n1 + c + 1];
             float dzdx = ((ne + se) - (nw + sw)) * 0.5f / cellM, dzdy = ((nw + ne) - (sw + se)) * 0.5f / cellM;
-            return math.saturate(math.dot(math.normalize(new float3(-dzdx, -dzdy, 1f)), light));
+            return TrailMapRules.ReliefOfGradient(dzdx, dzdy);
         }
 
         // Smooth value noise on a lattice (bilinear with smoothstep): the synthetic terrain of the rect-count check.
@@ -214,8 +291,15 @@ namespace TrailBatch
                 for (int c = 0; c < n1; c++)
                     h[r * n1 + c] = SyntheticHeight(c * cellM, r * cellM);
             string s = TrailMapRules.Shade(h, cells, cellM);
-            // rects as the map draws them (trailMapRules.shadeRuns): equal digits per row merged, then a run equal to the one above merged
-            // down into a taller rect
+            // rects as the map draws them (trailMapRules.shadeRuns): the most common character is the background, equal characters per row
+            // merged, then a run equal to the one above merged down into a taller rect
+            var counts = new Dictionary<char, int>();
+            foreach (char ch in s)
+                counts[ch] = counts.TryGetValue(ch, out int k) ? k + 1 : 1;
+            char mode = '\0';
+            foreach (KeyValuePair<char, int> kv in counts)
+                if (mode == '\0' || kv.Value > counts[mode] || (kv.Value == counts[mode] && kv.Key < mode))
+                    mode = kv.Key;
             int rects = 0;
             var above = new HashSet<(int, int, int)>();
             for (int r = 0; r < cells; r++)
@@ -226,7 +310,7 @@ namespace TrailBatch
                     int d = s[r * cells + c], e = c + 1;
                     while (e < cells && s[r * cells + e] == d)
                         e++;
-                    if (d - '0' != TrailMapRules.ShadeFlat)
+                    if (d != mode)
                     {
                         row.Add((c, e, d));
                         if (!above.Contains((c, e, d)))

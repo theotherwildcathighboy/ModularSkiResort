@@ -4557,6 +4557,19 @@ $tabH: calc(24rem * var(--fontScale));
   position: absolute;
 }
 
+// A spot height (contract 73, wave 4 R2): small text on a light backdrop beside its point (the summit's triangle, a lift's station), no
+// border, not a button. Its box is the chip estimate (trailMapRules SPOT_CHARS, labelLineU), so it never covers a name placed before it.
+.mapSpot {
+  position: absolute;
+  padding: 0 3rem;
+  font-size: var(--fontSizeXS);
+  line-height: 130%;
+  white-space: nowrap;
+  color: var(--hubMapLabelText);
+  background-color: var(--hubMapLabelBg);
+  border-radius: 3rem;
+}
+
 // A name chip: a 1 rem border in its trail's rating color at rest (the .mapChip* classes), the game's accent border and a full white chip
 // under the pointer, the active color while pressed. Its height is the text's line plus the border (trailMapRules LABEL_LINE_U).
 .mapLabel {
