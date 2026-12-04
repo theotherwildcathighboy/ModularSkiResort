@@ -13,6 +13,8 @@ export from the designer cannot silently drop a shape.
 API:
     coverage(px, ss=4)  -> (h, w) float32 0..1, rows TOP-DOWN, the ink cropped tight, the longer side = px
     ink_aspect()        -> w / h of the ink box
+    square_alpha(px)    -> (px, px) rows TOP-DOWN, the ink centered at GLYPH_INK_FRAC (T316: the old glyph's drop-in)
+    box_cov(x0, y0, S, w, h, pu, pv) -> (h, w) rows BOTTOM-UP, square_alpha placed in a meters square of a label
 """
 
 import os
@@ -163,4 +165,52 @@ def coverage(px, ss=4, path=SVG):
             if i1 >= i0:
                 big[row, max(i0, 0):min(i1 + 1, W)] = 1
     cov = big.reshape(h, ss, w, ss).mean(axis=(1, 3)).astype(np.float32)
+    return cov
+
+
+# T316: the drop-in for the old resort glyph (ski_launcher_glyph.cand_c, peak + snowflake) on the lift stations, boards and
+# cabins. cand_c's ink spans x 26..230 / y 28..228 of its 256 canvas, so the mark's longer ink side takes the same 0.80 of
+# the square: a swapped stamp keeps the old visual size and margin.
+GLYPH_INK_FRAC = 0.80
+_SQ = {}
+
+
+def square_alpha(px, frac=GLYPH_INK_FRAC, ss=4, path=SVG):
+    """(px, px) float32 coverage, rows TOP-DOWN: the mark's ink box (longer side = frac x px) centered in the square. The
+    same contract as ski_launcher_glyph.render_alpha(cand_c(), px): a square stamp at the destination's own pixel size."""
+    px = int(px)
+    key = (px, round(float(frac), 6), int(ss), path)
+    if key not in _SQ:
+        cov = coverage(max(4, int(round(frac * px))), ss=ss, path=path)
+        h, w = min(cov.shape[0], px), min(cov.shape[1], px)
+        out = np.zeros((px, px), np.float32)
+        i0, j0 = (px - h) // 2, (px - w) // 2
+        out[i0:i0 + h, j0:j0 + w] = cov[:h, :w]
+        _SQ[key] = out
+    return _SQ[key]
+
+
+def box_cov(x0, y0, S, w, h, pu, pv, frac=GLYPH_INK_FRAC, ss=4, path=SVG):
+    """(h, w) float32 coverage, rows BOTTOM-UP, of square_alpha drawn into the square [x0, x0 + S] x [y0, y0 + S] (meters,
+    y up) of a w x h texel label at pu / pv texels per meter. Rendered at the square's own texel size, bilinear-placed, so
+    it stays square in meters whatever pu / pv are (the cs2_liftdress _sdf_cov contract)."""
+    cov = np.zeros((h, w), np.float32)
+    j0, j1 = max(0, int(np.floor(x0 * pu))), min(w, int(np.ceil((x0 + S) * pu)))
+    i0, i1 = max(0, int(np.floor(y0 * pv))), min(h, int(np.ceil((y0 + S) * pv)))
+    if j1 <= j0 or i1 <= i0:
+        return cov
+    n = max(8, int(np.ceil(S * max(pu, pv))))
+    a = square_alpha(n, frac=frac, ss=ss, path=path)[::-1]        # rows bottom-up
+    gx = ((np.arange(j0, j1) + 0.5) / pu - x0) / S * n - 0.5
+    gy = ((np.arange(i0, i1) + 0.5) / pv - y0) / S * n - 0.5
+    X, Y = np.meshgrid(gx, gy)
+    xf, yf = np.floor(X).astype(int), np.floor(Y).astype(int)
+    fx, fy = (X - xf).astype(np.float32), (Y - yf).astype(np.float32)
+
+    def at(ii, jj):
+        ok = (ii >= 0) & (ii < n) & (jj >= 0) & (jj < n)
+        return np.where(ok, a[np.clip(ii, 0, n - 1), np.clip(jj, 0, n - 1)], 0.0)
+    v = ((1 - fx) * (1 - fy) * at(yf, xf) + fx * (1 - fy) * at(yf, xf + 1)
+         + (1 - fx) * fy * at(yf + 1, xf) + fx * fy * at(yf + 1, xf + 1))
+    cov[i0:i1, j0:j1] = v.astype(np.float32)
     return cov

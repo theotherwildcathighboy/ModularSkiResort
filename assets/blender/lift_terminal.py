@@ -6544,6 +6544,7 @@ def main_m(args):
         raise RuntimeError("lift_terminal generation M runs headless only (ROUND-SPEC R10)")
     import cs2_sheaves as S
     S.set_wheels(getattr(args, "wheels", "v2"))   # T62: before any part is built
+    LTD.EMBLEM = LD.EMBLEM = getattr(args, "emblem", "glyph")   # T316: the M11 badge + LIFT OPS; every run follows its args
     if getattr(args, "rope_on_crown", False):
         set_m_rope_on_crown(True)          # T27 preview flag: the anchors on the ET crown (surgery in M1)
     FINE_DETAIL_M = not bool(getattr(args, "no_fine", False))     # fine-detail step 3c: every run follows its args
@@ -6899,6 +6900,9 @@ def build_parser():
     ap.add_argument("--comm-arm", action="store_true", dest="comm_arm",
                     help="M drive + --rig, T279 (M_COMM_ARM): the comm arm + junction box at the comm anchor (the wire "
                          "ended in open air since art-601). Off = the shipped Q byte for byte.")
+    ap.add_argument("--emblem", choices=["glyph", "mark"], default="glyph",
+                    help="M, T316: the resort emblem on the M11 badge and the LIFT OPS board. mark = the designer's mark "
+                         "(lexa_mark, logo variant 01 without text), a new letter; glyph = the shipped peak + snowflake.")
     ap.add_argument("--kind", choices=["drive", "return"], default="drive")
     ap.add_argument("--name", default=None)
     ap.add_argument("--preview", default=None)

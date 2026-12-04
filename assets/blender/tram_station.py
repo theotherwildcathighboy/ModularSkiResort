@@ -7741,6 +7741,9 @@ def apply_texpass(args):
     global TEXPASS
     v = getattr(args, "texpass", None)
     TEXPASS = None if v in (None, "off") else v
+    em = getattr(args, "emblem", "glyph")               # T316: the boards' emblem follows the run's own args too
+    if em != "glyph" or "cs2_liftdress" in sys.modules:  # (glyph without the module loaded = its default; keep it lazy)
+        _LD().EMBLEM = em
     LOD0_CAP.clear()
     LOD0_CAP.update(LOD0_CAP_PASS if TEXPASS else LOD0_CAP_OFF)
     if TEXPASS or "tram_tilesheet" in sys.modules:
@@ -7813,6 +7816,9 @@ def parse_args(argv=None):
                     help="tiled: texture pass on the station sheet and the far set (tram_tilesheet.TEXPASS: swatch "
                          "sources at real-world scale, the period of every key kept); roof = the T272 standing-seam roof only "
                          "(tram_tilesheet.TEXPASS_PROC); off = byte-identical")
+    ap.add_argument("--emblem", default="glyph", choices=("glyph", "mark"),
+                    help="T316: the resort emblem on the station board and the LIFT OPS board (cs2_liftdress.EMBLEM). mark = "
+                         "the designer's mark (lexa_mark, logo variant 01 without text); glyph = the shipped peak + snowflake")
     a = ap.parse_args(argv)
     if a.tiled and not a.finish:
         ap.error("--tiled needs --finish (the sheet LOD0 is a finished build)")

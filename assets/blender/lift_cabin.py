@@ -3420,17 +3420,29 @@ def gondola_proxy(lod0, name, outboard):
 # ======================================================================================
 
 _GLYPH = {}
+# T316 --emblem: "glyph" = the shipped launcher glyph (c) (peak + snowflake); "mark" = the designer's mark (lexa_mark, logo
+# variant 01 without text) in the same stamp square at the old ink extent. The cabin then takes a new letter
+# (EMBLEM_CABIN_NAMES); the grip / carriage carry no logo and keep their names.
+EMBLEM = "glyph"
+EMBLEM_CABIN_NAMES = {"gondola": "SkiGondolaCabin8C", "tram": "SkiTramCabinC"}
 
 
 def glyph_alpha(size):
-    """The shipped launcher glyph (c) (peak + snowflake) as size x size coverage, row 0 = top,
-    rendered at the stamp square's own pixel size (Revision 1: no 256 -> N resampling)."""
+    """The resort emblem (EMBLEM) as size x size coverage, row 0 = top, rendered at the stamp square's own pixel size
+    (Revision 1: no 256 -> N resampling)."""
     size = int(size)
-    if size not in _GLYPH:
-        import ski_launcher_glyph as slg
-        _GLYPH[size] = np.asarray(slg.render_alpha(slg.cand_c(), size, ss=GLYPH_SS),
-                                  dtype=np.float32)
-    return _GLYPH[size]
+    key = (EMBLEM, size)
+    if key not in _GLYPH:
+        if EMBLEM == "mark":
+            import lexa_mark
+            _GLYPH[key] = np.asarray(lexa_mark.square_alpha(size, ss=GLYPH_SS), dtype=np.float32)
+        elif EMBLEM == "glyph":
+            import ski_launcher_glyph as slg
+            _GLYPH[key] = np.asarray(slg.render_alpha(slg.cand_c(), size, ss=GLYPH_SS),
+                                     dtype=np.float32)
+        else:
+            raise ValueError(f"EMBLEM {EMBLEM!r}")
+    return _GLYPH[key]
 
 
 def _island_boxes(me, lay, uv, faces, start, total):
@@ -5036,6 +5048,8 @@ def run_gondola_split(args):
     J = G_SPLIT
     shipped = SPLIT_NAMES["gondola"]
     names = (shipped[0], shipped[1][:-1] + GD_ENVELOPE["letter"]) if ENVELOPE else shipped
+    if EMBLEM == "mark":                        # T316: the logo is on the body; the grip keeps its name
+        names = (EMBLEM_CABIN_NAMES["gondola"], names[1])
     nb, ng = (cs2_asset.validate_asset_name(n) for n in names)
     for n in (nb, ng):
         _lint(n)
@@ -5290,9 +5304,12 @@ TRAM_TEXPASS_CHOICES = ("off", "v1")
 TRAM_TEXPASS_CARRIAGE = {"v1": "SkiTramCarriageC"}
 
 
-def tram_split_names(texpass="off"):
-    """(cabin, carriage) names of the tram --split pair: SPLIT_NAMES["tram"], the carriage renamed under the pass."""
+def tram_split_names(texpass="off", emblem="glyph"):
+    """(cabin, carriage) names of the tram --split pair: SPLIT_NAMES["tram"], the carriage renamed under the pass, the cabin
+    under --emblem mark (T316: the logos are on the cabin)."""
     cab, car = SPLIT_NAMES["tram"]
+    if emblem == "mark":
+        cab = EMBLEM_CABIN_NAMES["tram"]
     return cab, TRAM_TEXPASS_CARRIAGE.get(texpass, car)
 
 
@@ -5307,7 +5324,8 @@ def tram_margin(role, tex, texpass="off"):
 def run_tram(args):
     dims = tram_dims(args.hang)
     if args.split:
-        names = [cs2_asset.validate_asset_name(n) for n in tram_split_names(getattr(args, "tram_texpass", "off"))]
+        names = [cs2_asset.validate_asset_name(n) for n in tram_split_names(getattr(args, "tram_texpass", "off"),
+                                                                                  EMBLEM)]
     else:
         names = [cs2_asset.validate_asset_name(args.name or NAMES["tram"])]
     for n in names:
@@ -5558,7 +5576,12 @@ def parse_args(argv):
     ap.add_argument("--texpass", choices=("off", "v1"), default="off",
                     help="r4 texture pass, GONDOLA only: v1 = glossier shell and glazing + the carrier weathering layer "
                          "(pixels only, UVs and stamps unchanged); off = the shipped carrier byte for byte")
+    ap.add_argument("--emblem", choices=("glyph", "mark"), default="glyph",
+                    help="T316: the logo stamped on the cabin. mark = the designer's mark (lexa_mark, logo variant 01 "
+                         "without text), the cabin takes EMBLEM_CABIN_NAMES; glyph = the shipped peak + snowflake")
     args = ap.parse_args(argv)
+    if args.emblem != "glyph" and not args.split:
+        ap.error("--emblem mark is a --split option (it renames the split cabin)")
     if args.texpass != "off" and args.kind != "gondola":
         ap.error("--texpass v1 covers the gondola cabin only in this file")
     if args.outboard is None:          # nitpick A3: the gondola ships -Y. The tram is symmetric (R29)
@@ -5580,9 +5603,10 @@ def parse_args(argv):
 
 def run(argv):
     """Build one kind. Returns a list of per-asset result dicts. Clears the scene first."""
-    global ENVELOPE, TEXPASS
+    global ENVELOPE, TEXPASS, EMBLEM
     args = parse_args(argv)
     ENVELOPE = bool(args.envelope)
+    EMBLEM = args.emblem                        # T316: every run follows its own args
     TEXPASS = args.texpass if args.texpass != "off" else None      # r4: every run follows its own args
     if not bpy.app.background:
         raise RuntimeError("lift_cabin runs headless only (ROUND-SPEC R10)")

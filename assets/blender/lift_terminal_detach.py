@@ -8266,16 +8266,27 @@ def assert_contracts(t, table, p):
 # --------------------------------------------------------------------------------------
 
 _EMBLEM = {}
+# T316 --emblem: "glyph" = the shipped launcher glyph (c) (peak + snowflake), "mark" = the designer's mark (lexa_mark, logo
+# variant 01 without text) in the same square at the old ink extent. main() sets it from the args and hands it to cs2_liftdress
+# (the LIFT OPS board); lift_terminal sets it for the FG M11 badge. Off ("glyph") = the shipped station byte for byte.
+EMBLEM = "glyph"
 
 
 def emblem_alpha(px):
-    """The shipped launcher glyph (c) (peak + snowflake, ski_launcher_glyph.cand_c) as
-    px x px coverage, row 0 = top, rendered AT the destination size (signed-distance
-    coverage, 4x4 supersampled: no resampling, crisp at any atlas)."""
-    if px not in _EMBLEM:
-        import ski_launcher_glyph as slg
-        _EMBLEM[px] = np.asarray(slg.render_alpha(slg.cand_c(), int(px), ss=4), dtype=np.float32)
-    return _EMBLEM[px]
+    """The resort emblem (EMBLEM) as px x px coverage, row 0 = top, rendered AT the destination size (4x4 supersampled: no
+    resampling, crisp at any atlas). "glyph": ski_launcher_glyph.cand_c (signed-distance coverage); "mark":
+    lexa_mark.square_alpha."""
+    key = (EMBLEM, int(px))
+    if key not in _EMBLEM:
+        if EMBLEM == "mark":
+            import lexa_mark
+            _EMBLEM[key] = np.asarray(lexa_mark.square_alpha(int(px), ss=4), dtype=np.float32)
+        elif EMBLEM == "glyph":
+            import ski_launcher_glyph as slg
+            _EMBLEM[key] = np.asarray(slg.render_alpha(slg.cand_c(), int(px), ss=4), dtype=np.float32)
+        else:
+            raise ValueError(f"EMBLEM {EMBLEM!r}")
+    return _EMBLEM[key]
 
 
 _DIGIT_TRIS = {}
@@ -9993,7 +10004,11 @@ def parse_args(argv=None):
     ap.add_argument("--tex-sidecar", dest="tex_sidecar", default=None, metavar="DIR",
                     help="dev: write every weathering-ladder step's map set and the part map under DIR (review renders "
                          "of one build at several intensities); the asset folder is not touched")
+    ap.add_argument("--emblem", default="glyph", choices=("glyph", "mark"),
+                    help="T316: the resort emblem on the sign bands and the LIFT OPS board. mark = the designer's mark "
+                         "(lexa_mark, logo variant 01 without text), a new letter; glyph = the shipped peak + snowflake")
     args = ap.parse_args(argv)
+    args.argv = list(argv)                  # T316: the manifest records the run's own arguments (MANIFESTARGS)
     args.kind = {"drive": "base", "return": "top"}.get(args.kind, args.kind)
     return args
 
@@ -10121,6 +10136,9 @@ def main(argv=None):
     ROPE_R = THIN_ROPE_R if args.thin_rope else ROPE_R_SHIPPED   # every run follows its args (tests call main())
     global ROPE_KNUCKLE
     ROPE_KNUCKLE = bool(args.rope_knuckle)       # T307: every run follows its own args
+    global EMBLEM
+    EMBLEM = args.emblem                         # T316: every run follows its own args (the LIFT OPS board too)
+    _LD().EMBLEM = EMBLEM
     if BASE_NOSE_TRAIN and args.kind != "base":
         raise SystemExit("--no-hosted-tower is base only (DQ or gondola)")
     import cs2_sheaves as S
@@ -10424,6 +10442,9 @@ def main(argv=None):
     fine_block = fine_detail_block(p, name, table, fine_nums) if FINE_DETAIL else None
     cs2_validate.write_manifest(asset_dir, name, {
         "generator": GENERATOR, "kind": "building", "variant": p.variant, "rope_r_m": ROPE_R,
+        "args": ["lift_terminal_detach.py"] + list(args.argv),
+        **({"emblem": {"kind": EMBLEM, "source": "lexa_mark (logo variant 01 without text)", "ticket": "T316"}}
+           if EMBLEM != "glyph" else {}),
         **({"rope_knuckle": dict(ROPE_KNUCKLE_SPEC, r_m=round(ROPE_R + ROPE_KNUCKLE_SPEC["proud"], 4), ticket="T307")}
            if ROPE_KNUCKLE else {}),
         "spec": "dq-terminal.md + dq-terminal-skeptic.md MUST-CHANGE 1-13 + Revision 1 "

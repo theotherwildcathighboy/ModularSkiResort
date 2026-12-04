@@ -4357,7 +4357,11 @@ def plate_layout(W, H, px_per_m, numeral):
     field[b:H - b, b:W - b] = 1.0
     ink = np.zeros((H, W), np.float32)
     gs = H - 2 * (b + pad)
-    glyph = G.render_alpha(G.cand_c(), gs, ss=8)[::-1]            # top-down -> bottom-up
+    if EMBLEM == "mark":                                             # T316: the designer's mark, old ink extent
+        import lexa_mark
+        glyph = lexa_mark.square_alpha(gs, ss=8)[::-1]
+    else:
+        glyph = G.render_alpha(G.cand_c(), gs, ss=8)[::-1]        # top-down -> bottom-up
     r0, c0 = b + pad, b + pad
     ink[r0:r0 + gs, c0:c0 + gs] = np.maximum(ink[r0:r0 + gs, c0:c0 + gs], glyph)
     x0 = c0 + gs + pad
@@ -5483,6 +5487,9 @@ def parse_args(argv=None):
                     help="with --skinned --export --finish: folder for the round 2 views (skin_views)")
     ap.add_argument("--skin-no-sweep", action="store_true",
                     help="with --skinned (dry run): the rig and weights only, no G6 (tri studies)")
+    ap.add_argument("--emblem", choices=("glyph", "mark"), default="glyph",
+                    help="T316: the resort emblem on the tower plates (EMBLEM). mark = the designer's mark (lexa_mark, logo "
+                         "variant 01 without text), a new letter; glyph = the shipped peak + snowflake")
     a = ap.parse_args(argv)
     if a.skinned and a.family != "tram":
         ap.error("--skinned: the tram only (the lattice gondola heads: numbers only this round)")
@@ -5501,8 +5508,13 @@ def parse_args(argv=None):
     return a
 
 
+EMBLEM = "glyph"        # T316: main sets it from --emblem; "mark" = lexa_mark on the plates (plate_layout)
+
+
 def main():
+    global EMBLEM
     args = parse_args()
+    EMBLEM = args.emblem                     # T316: every run follows its args
     cs2_sheaves.set_wheels(args.wheels)      # T62: before any part is built
     # the wheel dress (materials only on the tram, 0 tris): on by default for skinned builds
     cs2_sheaves.set_wheel_dress(args.skinned if args.wheel_dress is None else args.wheel_dress)
