@@ -25,7 +25,7 @@ namespace TrailSpikes
         public bool Branches = true;
         public int MaxDepth = 2;
         public double BranchMinReachM = 30.0;          // a branch reaches at least this far past the parent's edge
-        public double BranchReachPerWidth = 1.0;       // ... and at least this many of its own mean widths
+        public double BranchReachPerWidth = EnvD("TRAILFIT_BRANCH_W", 1.0);     // ... and at least this many of its own mean widths
         public double WidthCapR = 1.6;                 // a side's ray is capped at this many inscribed radii
         public double PosTolM = 1.0;                   // storage: center line tolerance
         public double WidthTolM = 2.0;                 // storage: width tolerance
