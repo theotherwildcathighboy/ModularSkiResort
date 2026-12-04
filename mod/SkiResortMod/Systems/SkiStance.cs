@@ -42,8 +42,8 @@ namespace SkiResortMod.Systems
         internal static string MixToken = "ElectricScooterStopped";
         internal static int Version;          // bumped on each change: the compose system rebuilds its style map
 
-        private static readonly List<(Entity Style, int Index, AnimationType Type, ActivityType Activity)> s_Relabeled =
-            new List<(Entity, int, AnimationType, ActivityType)>();
+        // The whole original element: a relabel also changes the variation and playback fields (see Relabel).
+        private static readonly List<(Entity Style, int Index, AnimationClip Original)> s_Relabeled = new List<(Entity, int, AnimationClip)>();
 
         /// <summary>The activity a skier rides with: Standing (the e-scooter stance) unless the dev stance is on.</summary>
         internal static ActivityType SkierActivity => On ? (ActivityType)Activity : ActivityType.Standing;
@@ -116,10 +116,7 @@ namespace SkiResortMod.Systems
                 DynamicBuffer<AnimationClip> clips = em.GetBuffer<AnimationClip>(r.Style);
                 if (r.Index >= clips.Length)
                     continue;
-                AnimationClip c = clips[r.Index];
-                c.m_Type = r.Type;
-                c.m_Activity = r.Activity;
-                clips[r.Index] = c;
+                clips[r.Index] = r.Original;
             }
             s_Relabeled.Clear();
         }
@@ -169,11 +166,20 @@ namespace SkiResortMod.Systems
                     continue;
                 DynamicBuffer<AnimationClip> clips = em.GetBuffer<AnimationClip>(s);
                 AnimationClip c = clips[i];
-                s_Relabeled.Add((s, i, c.m_Type, c.m_Activity));
+                s_Relabeled.Add((s, i, c));
                 names.Append(names.Length > 0 ? "," : "").Append('"').Append(ClipName(prefabs, s, i)).Append(" was ").Append(c.m_Activity).Append('/')
-                     .Append(c.m_Type).Append('"');
+                     .Append(c.m_Type).Append(" var ").Append(c.m_VariationIndex).Append('/').Append(c.m_VariationCount).Append(' ')
+                     .Append(c.m_Playback).Append('"');
                 c.m_Type = AnimationType.Idle;
                 c.m_Activity = free;
+                // The skateboard clips are variations of one group (Skateboarding_Gliding: 54 of 69, slot test 2026-12-03). FindAnimationClip
+                // skips a clip whose variation index differs from a per-citizen random pick when the count is over 1
+                // [ObjectInterpolateSystem.cs:4721-4729], so without this only about 1 citizen in 69 gets it. Playback Once -> FullLoop.
+                c.m_VariationIndex = 0;
+                c.m_VariationCount = 1;
+                c.m_PropVariationIndex = 0;
+                c.m_PropVariationCount = 1;
+                c.m_Playback = AnimationPlayback.FullLoop;
                 clips[i] = c;
                 done++;
             }
