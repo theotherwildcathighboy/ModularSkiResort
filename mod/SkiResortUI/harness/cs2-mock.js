@@ -110,6 +110,10 @@
     setHubOpen: (open) => set("hubOpen", !!open),
     selectResort: (sign) => set("selectedResort", sign || { index: 0, version: 0 }),
     setPisteMap: (on) => set("pisteMap", !!on),
+    // contract 63 (1.1 L3): the open lift gets its name list (the sample's names stand for any lift); Close lift flips the pushed value
+    ridersOpen: (lift) => { const g = get("liftRiders"); if (g) set("liftRiders", Object.assign({}, g, { open: lift || { index: 0, version: 0 } })); },
+    setLiftClosed: (lift, closed) => { const g = get("liftRiders"); if (g) set("liftRiders", Object.assign({}, g, { lifts: (g.lifts || []).map((c) =>
+      (c.entity && lift && c.entity.index === lift.index ? Object.assign({}, c, { closed: !!closed }) : c)) })); },
     liftLineToggle: () => { const g = get("liftLine"); if (g) set("liftLine", Object.assign({}, g, { active: !g.active, state: "PickBase" })); },
     quickRunsToggle: () => { const g = get("quickRuns"); if (g && (g.available || g.active)) set("quickRuns", Object.assign({}, g, { active: !g.active })); },
     setCatTrackDeleteMode: (on) => set("catTrackDeleteMode", !!on),

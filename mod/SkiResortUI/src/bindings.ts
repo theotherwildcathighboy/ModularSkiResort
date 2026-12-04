@@ -9,6 +9,7 @@
 import { bindValue, trigger } from "cs2/api";
 import type { ValueBinding } from "cs2/api";
 import type { Entity } from "cs2/utils";
+import type { Name } from "cs2/l10n";
 
 // ---- identity -----------------------------------------------------------------------------------
 
@@ -21,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 62;
+export const HUB_CONTRACT = 63;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -156,6 +157,17 @@ export const SKI_DAY_STATE = { Unknown: 0, Off: 1, SignOff: 2, NoRun: 3, NoLodge
 
 /** ResortLive.skiDaysLimit. C# SkiDayRules SkiDayLimit: which term sets the capacity. */
 export const SKI_DAY_LIMIT = { None: 0, Runs: 1, Lodges: 2, Parking: 3 } as const;
+
+/** Contract 63 (1.1 L3): LiftRiderCount.wait. C# LiftRiderRules LiftWaitGrade: the wait for the last skier in line against the ride
+ *  time. Long = longer than the ride: the lift limits the skiers it serves. */
+export const LIFT_WAIT = { None: 0, Short: 1, Medium: 2, Long: 3, Unknown: 4 } as const;
+
+/** Contract 63: RiderRow.state. C# SkiCustodyRules CustodyState. Holding = the rider's chair was removed: it waits at the station and
+ *  boards first. SkiCarrier and DeckSeat are later rounds (S1a, S4). */
+export const RIDER_STATE = { Line: 0, Chair: 1, Holding: 2, SkiCarrier: 3, DeckSeat: 4 } as const;
+
+/** Contract 63: names listed per lift (C# LiftRiderRules.ListMax). The view keeps this many fixed slots. */
+export const RIDER_LIST_MAX = 4;
 
 /** Build-strip ids: the 26 ids of the ONE C# table, SkiCatalog.cs BUILD-ITEMS, in its order. Gate
  *  rule R16 compares the union, this list, BUILD_ITEM_PREFAB and buildItems.ts BUILD_ITEMS / BUILD_GROUPS /
@@ -1123,6 +1135,50 @@ export interface LiftRow {
   speedMps: number;
 }
 
+/** Contract 63 (1.1 L3): the riders of the shown area's lifts (SkiResortHubUISystem.Riders.cs). The Lifts view only (no Demand). */
+export interface LiftRidersState {
+  /** The custody core runs (SkiRiderSystem). false: the view draws no rider row. */
+  ready: boolean;
+  /** The area of `lifts` (the shown area when C# took the snapshot). */
+  sign: Entity;
+  /** One row per lift of the area with a base station (LiftRow.entity = that base station). */
+  lifts: LiftRiderCount[];
+  /** The lift whose riders `riders` lists (ridersOpen). Entity.Null = none. */
+  open: Entity;
+  /** The open lift's riders, at most RIDER_LIST_MAX: on a chair first, then held, then in line. */
+  riders: RiderRow[];
+  /** The open lift's riders beyond `riders`. */
+  more: number;
+}
+
+/** Contract 63: one lift's riders now. */
+export interface LiftRiderCount {
+  /** The base station (LiftRow.entity). */
+  entity: Entity;
+  /** Riders on its chairs or cabins. */
+  chair: number;
+  /** Riders in its line, `held` included. */
+  line: number;
+  /** Of `line`: riders whose chair was removed. They board first and leave after 1 game hour without a chair. */
+  held: number;
+  /** Seconds at 1x until the last skier in line boards (line x 3600 / capacity, the ride time's clock). 0 no line, -1 unknown. */
+  waitS: number;
+  /** LIFT_WAIT. */
+  wait: number;
+  /** The player's Close lift choice. */
+  closed: boolean;
+}
+
+/** Contract 63: one rider of the open lift. */
+export interface RiderRow {
+  /** The creature: selectRider selects it (the citizen panel opens). */
+  entity: Entity;
+  /** The citizen's name, the vanilla Name shape (LocalizedEntityName renders it). */
+  name: Name;
+  /** RIDER_STATE. */
+  state: number;
+}
+
 /** One problem of one area (band rows ranked by C#, then Factor rows). */
 export interface ProblemRow {
   sign: Entity;
@@ -1298,6 +1354,7 @@ export const BINDING = {
   displayUnits: "displayUnits",  // contract 46: the resolved unit and slope choices (UNITS bits), always observed
   sync: "sync",  // contract 51: Sync Resort (the Overview's button and card)
   snowCard: "snowCard",  // contract 48: the snow report card, always observed
+  liftRiders: "liftRiders",  // contract 63 (1.1 L3): the Lifts view's riders, Close lift and wait
 } as const;
 
 /** Trigger names (UI -> C#). */
@@ -1345,6 +1402,10 @@ export const TRIGGER = {
   setAreaPassRise: "setAreaPassRise",  // contract 62: the area's rise per step (sign, percent)
   setAreaPassMonths: "setAreaPassMonths",  // contract 62: the area's month strip (sign, saleMask | riseMask << 12)
   setAreaUseDefault: "setAreaUseDefault",  // contract 62: back to the Options default (sign, 1 ticket / 2 pass plan)
+  ridersOpen: "ridersOpen",  // contract 63 (1.1 L3): the lift whose riders liftRiders lists (lift; Null = none)
+  selectRider: "selectRider",  // contract 63: a rider name click (creature)
+  followSkier: "followSkier",  // contract 63: Follow a skier (sign)
+  setLiftClosed: "setLiftClosed",  // contract 63: the Close lift check box (lift, closed)
 } as const;
 
 /**
@@ -1426,6 +1487,7 @@ export const FALLBACK = {
   mergeOverlay: { armed: false, allowed: 0, tooSmall: 0, geometry: true, reachM: 0 } as MergeOverlayState,
   sync: { ready: false, areas: [], open: false, sign: { index: 0, version: 0 }, rows: [], running: false, done: 0, failed: 0, total: 0 } as SyncState,
   snowCard: { shown: false, report: UNKNOWN_SNOW_REPORT } as SnowCardState,
+  liftRiders: { ready: false, sign: { index: 0, version: 0 }, lifts: [], open: { index: 0, version: 0 }, riders: [], more: 0 } as LiftRidersState,
 } as const;
 
 // ---- value bindings -----------------------------------------------------------------------------
@@ -1500,6 +1562,9 @@ export const displayUnits$: ValueBinding<number> = bindValue<number>(GROUP, BIND
 /** The monthly history of every live ski area. Panel only, and only the History view subscribes it (no Demand).
  *  C# builds and sends it only while observed. The triggers are a stored month, an area change, or the month in progress (at most every 5 s). */
 export const history$: ValueBinding<readonly HistoryArea[]> = bindValue<readonly HistoryArea[]>(GROUP, BINDING.history, FALLBACK.history);
+/** Contract 63 (1.1 L3): the shown area's lift riders. Panel only, and only the Lifts view subscribes it (no Demand). C# takes a snapshot
+ *  about twice a second while observed and pushes it when it changed. */
+export const liftRiders$: ValueBinding<LiftRidersState> = bindValue<LiftRidersState>(GROUP, BINDING.liftRiders, FALLBACK.liftRiders);
 
 // ---- triggers -----------------------------------------------------------------------------------
 
@@ -1607,4 +1672,12 @@ export const hubTriggers = {
   setAreaPassMonths: (sign: Entity, masks: number): void => fire(TRIGGER.setAreaPassMonths, wire(sign), Math.round(masks)),
   /** Back to the Options default: part 1 the ticket, 2 the pass plan (from the next season once this season's sale started). */
   setAreaUseDefault: (sign: Entity, part: 1 | 2): void => fire(TRIGGER.setAreaUseDefault, wire(sign), part),
+  /** Contract 63 (1.1 L3): list this lift's riders in liftRiders$ (a lift row's entity = its base station). Null = none (the view unmounts). */
+  ridersOpen: (lift: Entity): void => fire(TRIGGER.ridersOpen, wire(lift)),
+  /** Select a rider (RiderRow.entity): the game's citizen panel opens. C# refuses a creature that is gone. */
+  selectRider: (creature: Entity): void => fire(TRIGGER.selectRider, wire(creature)),
+  /** Select a random rider on a lift of the area and follow it with the game's camera (any camera move ends the follow). */
+  followSkier: (sign: Entity): void => fire(TRIGGER.followSkier, wire(sign)),
+  /** The Close lift check box of a lift (its base station). The choice goes into the custody core's close queue. */
+  setLiftClosed: (lift: Entity, closed: boolean): void => fire(TRIGGER.setLiftClosed, wire(lift), closed),
 } as const;

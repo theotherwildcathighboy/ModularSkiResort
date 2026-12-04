@@ -534,6 +534,7 @@ a08-lifts-1080 | control | liftFly "Lift 2Fixed-gripFixed-gripDe" | h=19.6; pad=
 a08-lifts-1080 | control | h-btn.h-iconbtn.rowPen #2 | h=22; pad=4 4 4 4; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a08-lifts-1080 | control | liftFly "Lift 3GondolaFixed-gripDetac" | h=19.6; pad=1 0 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a08-lifts-1080 | control | h-btn.h-iconbtn.rowPen #3 | h=22; pad=4 4 4 4; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
+a08-lifts-1080 | control | h-btn.actionButton.fitText "Follow a skier" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a08-lifts-1080 | control | tabButton "Lifts" | h=24; pad=0 6 0 6; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a08-lifts-1080 | control | tabButton.tabButtonOn.h-selected "Runs" | h=24; pad=0 6 0 6; font=14; radius=3; bg=rgb(30, 131, 170); color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
 a08-lifts-1080 | control | tabButton "Buildings" | h=24; pad=0 6 0 6; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
@@ -553,10 +554,10 @@ a08-lifts-1080 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26
 a08-lifts-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a08-lifts-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a08-lifts-1080 | font | 12 | buildStatusLine.buildLineName buildTileLabel liftLine2 mergeTierFee pickerLabel stableValue statusHint.statusHintOn tileCaption
-a08-lifts-1080 | font | 14 | infoLabel infoValue problemMoreButton problemText rowName stableValue statusText tabLabel
+a08-lifts-1080 | font | 14 | h-btn.actionButton.fitText infoLabel infoValue problemMoreButton problemText rowName stableValue statusText tabLabel
 a08-lifts-1080 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText span tileValue
 a08-lifts-1080 | font | 22 | h-panel-close
-a08-lifts-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoValue mergeTierFee pickerLabel problemText rowName span stableValue statusHint.statusHintOn statusText tabLabel tileValue
+a08-lifts-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel h-btn.actionButton.fitText h-btn.actionButton.mergeAction.fitText h-panel-close infoValue mergeTierFee pickerLabel problemText rowName span stableValue statusHint.statusHintOn statusText tabLabel tileValue
 a08-lifts-1080 | color | rgb(255, 203, 0) | stableValue
 a08-lifts-1080 | color | rgb(75, 195, 241) | buildStatusLine.buildLineName busCardTitle problemMoreButton
 a08-lifts-1080 | color | rgba(240, 251, 255, 0.7) | infoLabel liftLine2 mergeTierFee pickerLabel stableValue tabLabel tileCaption
@@ -580,6 +581,7 @@ a08-lifts-2160 | control | liftFly "Lift 2Fixed-gripFixed-gripDe" | h=19.6; pad=
 a08-lifts-2160 | control | h-btn.h-iconbtn.rowPen #2 | h=22; pad=4 4 4 4; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a08-lifts-2160 | control | liftFly "Lift 3GondolaFixed-gripDetac" | h=19.6; pad=0.5 0 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); color=rgb(240, 251, 255); border=-
 a08-lifts-2160 | control | h-btn.h-iconbtn.rowPen #3 | h=22; pad=4 4 4 4; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
+a08-lifts-2160 | control | h-btn.actionButton.fitText "Follow a skier" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a08-lifts-2160 | control | tabButton "Lifts" | h=24; pad=0 6 0 6; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a08-lifts-2160 | control | tabButton.tabButtonOn.h-selected "Runs" | h=24; pad=0 6 0 6; font=14; radius=3; bg=rgb(30, 131, 170); color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
 a08-lifts-2160 | control | tabButton "Buildings" | h=24; pad=0 6 0 6; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
@@ -599,10 +601,10 @@ a08-lifts-2160 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26
 a08-lifts-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a08-lifts-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a08-lifts-2160 | font | 12 | buildStatusLine.buildLineName buildTileLabel liftLine2 mergeTierFee pickerLabel stableValue statusHint.statusHintOn tileCaption
-a08-lifts-2160 | font | 14 | infoLabel infoValue problemMoreButton problemText rowName stableValue statusText tabLabel
+a08-lifts-2160 | font | 14 | h-btn.actionButton.fitText infoLabel infoValue problemMoreButton problemText rowName stableValue statusText tabLabel
 a08-lifts-2160 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText span tileValue
 a08-lifts-2160 | font | 22 | h-panel-close
-a08-lifts-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoValue mergeTierFee pickerLabel problemText rowName span stableValue statusHint.statusHintOn statusText tabLabel tileValue
+a08-lifts-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel h-btn.actionButton.fitText h-btn.actionButton.mergeAction.fitText h-panel-close infoValue mergeTierFee pickerLabel problemText rowName span stableValue statusHint.statusHintOn statusText tabLabel tileValue
 a08-lifts-2160 | color | rgb(255, 203, 0) | stableValue
 a08-lifts-2160 | color | rgb(75, 195, 241) | buildStatusLine.buildLineName busCardTitle problemMoreButton
 a08-lifts-2160 | color | rgba(240, 251, 255, 0.7) | infoLabel liftLine2 mergeTierFee pickerLabel stableValue tabLabel tileCaption

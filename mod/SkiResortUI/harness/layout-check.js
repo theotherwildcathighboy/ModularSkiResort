@@ -315,6 +315,27 @@
         await settle();
       }
     }
+    // 1.1 L3 (contract 63): a picked lift draws its context rows (Close lift, Riding / In line / Wait, the rider names). The pick is a
+    // module-level focus that outlives the scenario, so the check drops it again by showing another area (HubPanel's area switch drops
+    // a focused row the shown area does not list): the Not linked row when an area is shown, else a linked area. A pick that survives
+    // the round trip fails the check (it would leak into the next scenario's default states).
+    const NULL_SIGN = { index: 0, version: 0 };
+    const shown = H().get("selectedResort") || NULL_SIGN;
+    const linked = (H().get("resorts") || []).filter((r) => r && r.kind === 0 && r.sign);
+    const away = shown.index ? NULL_SIGN : (linked.length > 1 ? linked[linked.length - 1].sign : null);
+    for (let v = 0; away && v < nViews; v++) {
+      tiles()[v].click();
+      await settle();
+      const lift = q('button[class*="liftFly"]', panel());
+      if (!lift) continue;
+      lift.click();
+      await settle();
+      await allPages(v, `lift picked (${lift.textContent.trim().slice(0, 24)})`);
+      H().set("selectedResort", away); await settle();
+      H().set("selectedResort", shown); await settle();
+      if (q(cls("riderMore"), panel())) fail(`lift pick survived the area round trip: view ${v}`);
+      break;
+    }
     // Overlays (on the Attraction view): the ski-area list and the +N popover.
     tiles()[0].click(); await settle();
     const nameBtn = q(cls("areaName"));

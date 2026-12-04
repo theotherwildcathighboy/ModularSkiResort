@@ -3078,6 +3078,37 @@
   color: var(--hubCaution);
 }
 
+// Contract 63 (1.1 L3): one rider name slot of the picked lift (LiftRiders.tsx). A fixed height, so the lift list below never moves when riders
+// come and go (a value change never changes the layout). The name button inside is a .liftFly, the lift row's own fly part.
+.riderSlot {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+  height: 1.4em;
+  padding-left: 22rem;
+  padding-right: 4rem;
+  font-size: var(--fontSizeS);
+  line-height: 130%;
+}
+
+// The slot text while the lift has no rider (one dim word group in the first slot).
+.riderNone {
+  font-size: var(--fontSizeXS);
+  color: var(--hubTextDim);
+}
+
+// The "{N} more riders" slot under the names: a fixed height, empty while every rider is listed.
+.riderMore {
+  flex-shrink: 0;
+  height: 1.35em;
+  padding-left: 22rem;
+  font-size: var(--fontSizeXS);
+  line-height: 130%;
+  color: var(--hubTextDim);
+}
+
 .liftWordDim {
   color: var(--hubTextDim);
 }

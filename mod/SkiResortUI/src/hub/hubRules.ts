@@ -1311,7 +1311,8 @@ export function lastMonthMark(l: ResortLive | null): LastMonthMark {
   return l && l.guestsLastMonth >= 0 ? "partial" : "none";
 }
 
-export type SkiDayLine = "unknown" | "off" | "signOff" | "noRun" | "noLodge" | "night" | "roomRuns" | "roomLodges" | "roomParking" | "room" | "full";
+// "roomLifts" / "lifts" (contract 63, 1.1 L3): the texts are drawn; L2 appends SKI_DAY_LIMIT.Lifts and returns them from the two mappings below.
+export type SkiDayLine = "unknown" | "off" | "signOff" | "noRun" | "noLodge" | "night" | "roomRuns" | "roomLodges" | "roomParking" | "roomLifts" | "room" | "full";
 
 /** The Guests view's one ski-day state line. Room splits by the limit that binds.
  *  An unknown state or a missing row is "unknown" ("–"). */
@@ -1331,7 +1332,7 @@ export function skiDayLine(l: ResortLive | null): SkiDayLine {
   }
 }
 
-export type SkiDayTip = "off" | "noLodge" | "runs" | "lodges" | "parking" | null;
+export type SkiDayTip = "off" | "noLodge" | "runs" | "lodges" | "parking" | "lifts" | null;
 
 /** The state line's tooltip: why it is off, what a ski-day lodge needs, or which limit binds
  *  (Room and Full). null = no tooltip (SignOff, NoRun, Night: the band or the line says why). */

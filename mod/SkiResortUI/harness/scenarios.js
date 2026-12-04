@@ -352,12 +352,28 @@
   const mergeCard = { shown: true, building: E(435), name: "Commercial Signature", area: "Ash Flat", tier: -1, allowedMask: 15, refusal: 0, state: 6,
     outcome: 0, charge: [180000, 120000, 410000, 640000, 0], monthly: [1800, 1200, 4200, 6100, 0], near: true, geometry: true, reachM: 800, affordMask: 31 };
   const snowCardHidden = { shown: false, report: Object.assign({}, snowReport, { known: false }) };
-  const base = { hubOpen: false, contract: 62, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
+  // contract 63 (1.1 L3): the custody riders of Ash Flat's lifts. C# lists names only for the open lift (the mock's ridersOpen sets it).
+  // Meadow Quad: 300 in line at 2,400/h = 450 s, longer than its 420 s ride (the Long flag, the widest wait row).
+  const cn = (name) => ({ __Type: "names.CustomName", name });
+  const liftRiders = { ready: true, sign: SIGN, open: NULL, more: 334,
+    lifts: [
+      { entity: E(301), chair: 38, line: 300, held: 3, waitS: 450, wait: 3, closed: false },
+      { entity: E(302), chair: 0, line: 0, held: 0, waitS: 0, wait: 0, closed: true },
+      { entity: E(303), chair: 0, line: 0, held: 0, waitS: 0, wait: 0, closed: false },
+    ],
+    riders: [
+      { entity: E(901), name: cn("Maximiliana Oberhollenzer-Featherstonehaugh"), state: 1 },
+      { entity: E(902), name: cn("Ana Silva"), state: 1 },
+      { entity: E(903), name: cn("Jonas Berg"), state: 2 },
+      { entity: E(904), name: cn("Lea Novak"), state: 0 },
+    ] };
+  const base = { hubOpen: false, contract: 63, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
     resorts: [], resortLive: [], selectedResort: NULL, runs: [], runLive: [], lifts: [], problems: [], city, pisteMap: true, follow: 0, history: [],
     liftLine: { available: true, active: false, state: "PickBase" }, quickRuns, catTrackDeleteMode: false, catTrackSkiWay: false, lodgeParking,
     runReplaced: { seq: 0, from: { index: 0, version: 0 }, to: { index: 0, version: 0 } },
     drawRun: { active: false, groomed: true, gunSpacingM: 0, lightSpacingM: 0 }, mergedLodges, mergeCard,
-    mergeOverlay: { armed: false, allowed: 0, tooSmall: 0, geometry: true, reachM: 800 }, snowCard: snowCardHidden };
+    mergeOverlay: { armed: false, allowed: 0, tooSmall: 0, geometry: true, reachM: 800 }, snowCard: snowCardHidden,
+    liftRiders };
 
   window.SkiScenarios = {
     "not connected (no C#)": Object.assign({}, base, { contract: 0, city: Object.assign({}, city, { known: false }) }),

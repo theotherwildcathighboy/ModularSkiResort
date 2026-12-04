@@ -455,7 +455,7 @@ export const HUB_LOC = {
   liftCapacity: ["SkiResort.Hub.LIFT_CAPACITY", "Capacity"],
   // LIFT_RIDE_TIP and LIFT_CAPACITY_TIP are in HUB_FMT ({SPEED}, {SEATS} per lift type). The totals row of the Lifts view sums
   // several types, so it takes this plain tip. The total sums only the lifts that carry.
-  liftsTotalCapacityTip: ["SkiResort.Hub.LIFTS_TOTAL_CAPACITY_TIP", "Sum over complete lifts with power and an open run. Tram: time at station stops included. Riders are not simulated."],
+  liftsTotalCapacityTip: ["SkiResort.Hub.LIFTS_TOTAL_CAPACITY_TIP", "Sum over complete lifts with power and an open run. Tram: time at station stops included."],
   liftRuns: ["SkiResort.Hub.LIFT_RUNS", "Runs it serves"],
   liftCost: ["SkiResort.Hub.LIFT_COST", "Upkeep"],
   // Power does not lower the bill, so a reduced row whose status is No power is billed reduced only for NoOpenRun.
@@ -474,6 +474,21 @@ export const HUB_LOC = {
   liftTowerRemoved: ["SkiResort.Hub.LIFT_TOWER_REMOVED", "A tower was removed by another tool."],
   liftNameTip: ["SkiResort.Hub.LIFT_NAME_TIP", "The name is stored on the base station, or on the top station while there is no base."],
   liftSignTip: ["SkiResort.Hub.LIFT_SIGN_TIP", "A lift is linked to the ski area of its base station. A run stays linked to the ski area it was drawn for."],
+  // Contract 63 (1.1 L3): the picked lift's rider rows (LiftRiders.tsx). Riders are citizens in custody (SkiRiderSystem). L2 owns what
+  // Close lift does; this text says what the player gets: boarding stops, the chairs run empty, then stop (PLAN-1.1 L2).
+  liftClose: ["SkiResort.Hub.LIFT_CLOSE", "Close lift"],
+  liftCloseTip: ["SkiResort.Hub.LIFT_CLOSE_TIP", "Boarding stops. The chairs run until the skiers on them reach the top, then they stop. The choice is saved with the city."],
+  liftRidersRiding: ["SkiResort.Hub.LIFT_RIDERS[Riding]", "Riding"],
+  liftRidersRidingTip: ["SkiResort.Hub.LIFT_RIDERS_TIP[Riding]", "Skiers on the chairs or cabins of this lift now. Each one is a citizen of the city."],
+  liftRidersLine: ["SkiResort.Hub.LIFT_RIDERS[Line]", "In line"],
+  liftRidersLineTip: ["SkiResort.Hub.LIFT_RIDERS_TIP[Line]", "Skiers who wait at the base station. Each chair or cabin that passes takes as many as it has seats."],
+  liftRidersNone: ["SkiResort.Hub.LIFT_RIDERS_NONE", "No riders now"],
+  liftWait: ["SkiResort.Hub.LIFT_WAIT", "Wait"],
+  liftWaitTip: ["SkiResort.Hub.LIFT_WAIT_TIP", "Time until the last skier in line boards, at 1× game speed: skiers in line divided by the capacity."],
+  liftWaitLongTip: ["SkiResort.Hub.LIFT_WAIT_TIP[Long]", "A wait longer than the ride means this lift limits the skiers here. To shorten it, build a second lift or a faster lift type."],
+  liftWaitLong: ["SkiResort.Hub.LIFT_WAIT_FLAG[Long]", "Longer than the ride"],
+  followSkier: ["SkiResort.Hub.FOLLOW_SKIER", "Follow a skier"],
+  followSkierTip: ["SkiResort.Hub.FOLLOW_SKIER_TIP", "The camera follows a random skier on a lift of this ski area. Any camera move ends it."],
   alignOffset: ["SkiResort.LiftTooltip.ALIGN_OFFSET", "Offset from the straight line"],
   alignAngle: ["SkiResort.LiftTooltip.ALIGN_ANGLE", "Angle off straight"],
 
@@ -513,6 +528,8 @@ export const HUB_LOC = {
   skiDaysTipNoLodge: ["SkiResort.Hub.SKI_DAYS_TIP[NoLodge]", "Needs an active lodge within 800 m of runs or stations, with a road or a cat track. The Hut and Summit need neither."],
   skiDaysTipRuns: ["SkiResort.Hub.SKI_DAYS_TIP[Runs]", "To raise the skier room, draw more or bigger runs. A green run holds 3 times a black one, a natural run half as much."],
   skiDaysTipLodges: ["SkiResort.Hub.SKI_DAYS_TIP[Lodges]", "To raise the skier room, build more or bigger lodges. Powder adds up to 25 %."],
+  // Contract 63 (1.1 L3 owns the text, L2 the SKI_DAY_LIMIT.Lifts value and its hubRules mapping): the lift term of the skier room.
+  skiDaysTipLifts: ["SkiResort.Hub.SKI_DAYS_TIP[Lifts]", "To raise the skier room, build another lift or a lift type with more seats per hour."],
   skiDaysTipParking: ["SkiResort.Hub.SKI_DAYS_TIP[Parking]", "Car guests need free parking within 600 m of a road lodge. Other guests still come. To raise it, add parking near a road lodge."],
   // T226 / T225 (DECISIONS 666, 668): the Overview tourism group.
   spendRow: ["SkiResort.Hub.SPEND_ROW", "Tourist spending drawn"],
@@ -918,8 +935,12 @@ export const HUB_FMT = {
   // LiftRow.seats / speedMps per lift type. Both texts hold for the tram too
   liftRideTip: ["SkiResort.Hub.LIFT_RIDE_TIP", "Base to top at {SPEED} line speed, at 1× game speed."],
   // an unpowered lift counts none
-  liftCapacityTip: ["SkiResort.Hub.LIFT_CAPACITY_TIP", "{SEATS} seats per chair or cabin at {SPEED}. Tram: time at stops included. None without power or an open run. Riders are not simulated."],
+  liftCapacityTip: ["SkiResort.Hub.LIFT_CAPACITY_TIP", "{SEATS} seats per chair or cabin at {SPEED}. Tram: time at stops included. None without power or an open run."],
   capacityValue: ["SkiResort.Hub.CAPACITY_VALUE", "{CAP} skiers/h"],
+  /* Contract 63 (1.1 L3): {N} = LiftRiderCount.held, shown only when it is above 0. 1 hour = SkiCustodyRules.HoldWindowFrames (a game hour). */
+  liftRidersHeldTip: ["SkiResort.Hub.LIFT_RIDERS_TIP[Held]", "{N} of them lost their chair when a lift section was rebuilt or removed. They board first and leave after 1 hour without a chair."],
+  /* {N} = LiftRidersState.more: the open lift's riders beyond the listed names */
+  liftRidersMore: ["SkiResort.Hub.LIFT_RIDERS_MORE", "{N} more riders"],
   // The Guests view names a month bare, "{MONTH}" (bars, column heads and their tooltips). {MONTH} = monthName(city.month), last month's = city.month - 1.
   guestsMonthThis: ["SkiResort.Hub.GUESTS_MONTH[This]", "{MONTH}"],
   /* one row per active road lodge of the area (own lodges only: a merged building has no parking row), {NAME} = its LODGE_BUILDING word */
@@ -935,6 +956,7 @@ export const HUB_FMT = {
   skiDaysRoomRuns: ["SkiResort.Hub.SKI_DAYS[RoomRuns]", "Runs limit it to {N}"],
   skiDaysRoomLodges: ["SkiResort.Hub.SKI_DAYS[RoomLodges]", "Lodges limit it to {N}"],
   skiDaysRoomParking: ["SkiResort.Hub.SKI_DAYS[RoomParking]", "Parking limits it to {N}"],
+  skiDaysRoomLifts: ["SkiResort.Hub.SKI_DAYS[RoomLifts]", "Lifts limit it to {N}"],
   skiDaysRoom: ["SkiResort.Hub.SKI_DAYS[Room]", "Room for {N}"],
   /* The Ski days row's tooltip: the three classes partition {SENT} ("close by" = the walk class). */
   skiDaysTipSent: ["SkiResort.Hub.SKI_DAYS_TIP[Sent]", "{MONTH}: {SENT} sent, {ARRIVED} reached a lodge"],
@@ -1148,6 +1170,17 @@ export const LIFT_STATUS_TEXT: readonly LocEntry[] = [
 
 export function liftStatusEntry(status: number): LocEntry {
   return status >= 0 && status < LIFT_STATUS_TEXT.length ? LIFT_STATUS_TEXT[status] : LIFT_STATUS_TEXT[4];
+}
+
+/* Contract 63: a listed rider's state word, index = RIDER_STATE value (Line, Chair, Holding). The list holds only these three. */
+export const RIDER_STATE_TEXT: readonly LocEntry[] = [
+  ["SkiResort.Hub.RIDER_STATE[Line]", "In line"],
+  ["SkiResort.Hub.RIDER_STATE[Chair]", "Riding"],
+  ["SkiResort.Hub.RIDER_STATE[Holding]", "Waiting"],   // its chair was removed: it waits at the station and boards first
+];
+
+export function riderStateEntry(state: number): LocEntry {
+  return state >= 0 && state < RIDER_STATE_TEXT.length ? RIDER_STATE_TEXT[state] : RIDER_STATE_TEXT[1];
 }
 
 /* A run's features as one name (sentence case, R3, DECISIONS 578): by RunKind for the draw tiles, runFeaturesEntry for a built run. */
