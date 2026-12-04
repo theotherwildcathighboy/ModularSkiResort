@@ -489,7 +489,8 @@ export const HUB_LOC = {
   liftRidersWayTip: ["SkiResort.Hub.LIFT_RIDERS_TIP[Way]", "Skiers who walk to the line, or come down from a top that no run leaves. They are hidden until they reach the line."],
   // Contract 65 (DECISIONS 722): skiers on a run after this lift (LiftRiderCount.skiing)
   liftRidersSkiing: ["SkiResort.Hub.LIFT_RIDERS[Skiing]", "Skiing"],
-  liftRidersSkiingTip: ["SkiResort.Hub.LIFT_RIDERS_TIP[Skiing]", "Skiers from this lift who ski down a run now. At the end of the run they join a lift line or go home."],
+  liftRidersSkiingTip: ["SkiResort.Hub.LIFT_RIDERS_TIP[Skiing]", "Skiers from this lift on a run, or gliding from its top to a lift nearby. Then they join a lift line or go home."],
+  liftTopNowhere: ["SkiResort.Hub.LIFT_TOP_NOWHERE", "No open run starts at its top and no other lift starts near it. Skiers who ride it come back down out of sight."],
   liftRidersNone: ["SkiResort.Hub.LIFT_RIDERS_NONE", "No riders now"],
   liftWait: ["SkiResort.Hub.LIFT_WAIT", "Wait"],
   liftWaitTip: ["SkiResort.Hub.LIFT_WAIT_TIP", "Time until the last skier in line boards, at 1× game speed: skiers in line divided by the capacity."],

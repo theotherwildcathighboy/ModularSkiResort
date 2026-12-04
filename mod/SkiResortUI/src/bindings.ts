@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 70;
+export const HUB_CONTRACT = 71;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -116,6 +116,10 @@ export const RUN_SNOW_GAP = { None: 0, Bottom: 1, Partway: 2 } as const;
 
 /** RunLive.runEnd. C# SkiRunGraphRules RunEnd (contract 69, 1.1 S1b): where the skiers' run graph says the run's end leads. */
 export const RUN_END = { Unknown: 0, Lift: 1, Nowhere: 2 } as const;
+
+/** LiftRiderCount.topEnd. C# SkiRunGraphRules LiftTopEnd (contract 71, 1.1 T317): where the skiers go at the lift's top. Run = an open run
+ *  starts there; Lift = no run, but another lift starts near it (they glide to its line); Nowhere = neither. */
+export const LIFT_TOP_END = { Unknown: 0, Run: 1, Lift: 2, Nowhere: 3 } as const;
 
 export const RUN_GUN_WHY = { None: 0, Making: 1, DepthReached: 2, TooWarm: 3, OutOfSeason: 4, Waiting: 5, Held: 6 } as const;
 
@@ -1304,6 +1308,8 @@ export interface LiftRiderCount {
   service: number;
   /** Lift rows that load at this base station (2: one Close lift choice closes both). */
   shared: number;
+  /** LIFT_TOP_END: where the skiers go at its top (a run, another lift's line, or nowhere). 0 unknown. */
+  topEnd: number;  // contract 71 (1.1 T317)
 }
 
 /** Contract 64: one rider of the open lift. */

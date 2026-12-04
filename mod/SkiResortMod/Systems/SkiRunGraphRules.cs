@@ -16,6 +16,11 @@
 //     does not; among those, a run its ability fits (SkiCarrierRules.BandFits); with no fitting route to a lift it takes the easiest route to a
 //     lift (a resort with no intermediate way down still runs: an intermediate skis the black that leads home); with no route to a lift at
 //     all, the ability rule of S1a (fits, else the easiest).
+//   * Top transfer (T317, DECISIONS 740 A / 741): a lift whose base station lies within TransferM (150 m) of another lift's top station and at
+//     most TransferClimbM (5 m) above it is a link (BuildLifts): a skier at that top may glide or skate on its carrier to the lift's line.
+//     A top leads to a run, only to another lift, or nowhere (LiftTopEnd, the hub's LIFT_TOP_END). PickTop weighs a top's runs and
+//     transfers (a transfer's band = the easiest route home from the target's top); Reachable follows lift tops, transfers, Run exits and
+//     the lifts at run ends. No paths: skiing never requires player-built paths.
 //   * Traffic (T3's hook): a segment's load = the skiers on it on average over the window / its comfortable carrying capacity (skiers per
 //     hectare by band x the kind factor, SkiResortScore.SkiersPerHa / SkiersFactorOf). TrailSnowSystem.SetTraffic takes it per 10 m segment.
 // Pure file: System + Unity.Mathematics only (net48 mod and the net8 hosts).
@@ -64,6 +69,49 @@ namespace SkiResortMod.Systems
         public float BaseY;
         public float2 Top;
         public float TopY;
+        /// <summary>T317: the lift has no top station (a half-built line): no top transfer from it.</summary>
+        public bool NoTop;
+    }
+
+    /// <summary>T317: where a lift's top leads (the hub's LIFT_TOP_END, LiftRiderCount.topEnd). Unknown = no top, no graph or skiers off;
+    /// Run = an open run starts there; Lift = no run, but another lift's base is in transfer reach; Nowhere = neither.</summary>
+    public enum LiftTopEnd : byte { Unknown = 0, Run = 1, Lift = 2, Nowhere = 3 }
+
+    /// <summary>T317: a top transfer, from a lift's top to another lift's base (its line).</summary>
+    public struct LiftLink
+    {
+        public int Target;         // the lift index
+        public float DistanceM;    // plan distance top -> base (m)
+    }
+
+    /// <summary>T317: the lift side of the graph: the top transfers, the runs each top offers, where each top leads and its easiest route
+    /// home.</summary>
+    public sealed class LiftGraph
+    {
+        public List<LiftLink>[] Links;   // per lift, nearest first
+        public List<int>[] TopRuns;      // per lift: the graph run indices its top offers (the caller's top candidates)
+        public LiftTopEnd[] TopEnd;
+        /// <summary>The easiest band of a route home from this top (a run that leads back to a lift, here or after transfers); valid
+        /// when HasHome.</summary>
+        public sbyte[] HomeBand;
+        public bool[] HasHome;
+        /// <summary>Counts over the lifts with a top: a run there, only another lift's line, nowhere; and the links.</summary>
+        public int Tops, TopRun, TopLift, TopNowhere, LinkCount;
+
+        public LiftTopEnd EndOf(int lift) => TopEnd == null || lift < 0 || lift >= TopEnd.Length ? LiftTopEnd.Unknown : TopEnd[lift];
+    }
+
+    /// <summary>T317: what a skier at a lift top does: a run (Index into the runs), a transfer (Index into the transfers) or nothing.</summary>
+    public enum TopPickKind : byte { None = 0, Run = 1, Transfer = 2 }
+
+    public struct TopPick
+    {
+        public TopPickKind Kind;
+        public int Index;
+
+        public static TopPick None => new TopPick { Kind = TopPickKind.None, Index = -1 };
+        public static TopPick RunAt(int i) => i < 0 ? None : new TopPick { Kind = TopPickKind.Run, Index = i };
+        public static TopPick TransferAt(int i) => new TopPick { Kind = TopPickKind.Transfer, Index = i };
     }
 
     /// <summary>The graph of one build: exits per run, the closure and the counts.</summary>
@@ -106,6 +154,13 @@ namespace SkiResortMod.Systems
         public const float ChainDropM = 1f;
         /// <summary>Hops between two lifts at most (a guard; the height rule already forbids loops).</summary>
         public const int MaxHops = 16;
+        /// <summary>T317 top transfer: another lift's base station within this of a lift's top station (plan, m) is a link: a skier at the
+        /// top glides to that lift's line. The same reach as a run's end to a base (BottomReachM).</summary>
+        public const float TransferM = BottomReachM;
+        /// <summary>...and that base at most this much higher than the top (a short skate up, never a climb: RunOutClimbM's rule).</summary>
+        public const float TransferClimbM = RunOutClimbM;
+        /// <summary>Two stations closer than this (plan, m) are one spot: a lift whose base is the other's base is no transfer target.</summary>
+        public const float SameSpotM = 1f;
 
         /// <summary>Fills Arc, LengthM and Box of each run (once per build).</summary>
         public static void Prepare(IReadOnlyList<GraphRun> runs)
@@ -296,6 +351,212 @@ namespace SkiResortMod.Systems
                 reach.Add(g.ReachesLift[ex[i].Target]);
             }
         }
+
+        // ---------------------------------------------------------------- the top transfer (T317)
+
+        /// <summary>The lift side of the graph: per lift with a top, the links to the lifts whose base station lies within TransferM of
+        /// its top and at most TransferClimbM above it (nearest first, then by index; never itself or a lift loading at its own base),
+        /// where the top leads (a run, only another lift, nowhere) and the easiest band of a route home from it (its top runs that lead
+        /// back to a lift, or through a transfer the target's own, to a fixpoint). <paramref name="topRuns"/>: per lift, the graph run
+        /// indices its top offers (open runs only; null = none).</summary>
+        public static LiftGraph BuildLifts(IReadOnlyList<GraphLift> lifts, IReadOnlyList<List<int>> topRuns, RunGraph g, IReadOnlyList<GraphRun> runs)
+        {
+            int n = lifts?.Count ?? 0;
+            var lg = new LiftGraph
+            {
+                Links = new List<LiftLink>[n], TopRuns = new List<int>[n], TopEnd = new LiftTopEnd[n], HomeBand = new sbyte[n], HasHome = new bool[n],
+            };
+            for (int a = 0; a < n; a++)
+            {
+                var links = new List<LiftLink>();
+                lg.Links[a] = links;
+                lg.TopRuns[a] = topRuns != null && a < topRuns.Count && topRuns[a] != null ? new List<int>(topRuns[a]) : new List<int>();
+                GraphLift la = lifts[a];
+                if (la.NoTop)
+                    continue;
+                for (int b = 0; b < n; b++)
+                {
+                    GraphLift lb = lifts[b];
+                    if (b == a || math.distance(lb.Base, la.Base) < SameSpotM)
+                        continue;
+                    float d = math.distance(la.Top, lb.Base);
+                    if (d <= TransferM && lb.BaseY <= la.TopY + TransferClimbM)
+                        links.Add(new LiftLink { Target = b, DistanceM = d });
+                }
+                links.Sort((x, y) => x.DistanceM != y.DistanceM ? x.DistanceM.CompareTo(y.DistanceM) : x.Target.CompareTo(y.Target));
+                lg.LinkCount += links.Count;
+            }
+            // the easiest route home from each top: its own runs home, then relaxed over the links (values only fall: n passes at most)
+            var order = new int[n];
+            for (int l = 0; l < n; l++)
+            {
+                order[l] = int.MaxValue;
+                if (lifts[l].NoTop)
+                    continue;
+                foreach (int r in lg.TopRuns[l])
+                    if (g?.ReachesLift != null && r >= 0 && r < g.ReachesLift.Length && g.ReachesLift[r] && runs != null && r < runs.Count &&
+                        BandOrder(runs[r].Band) < order[l])
+                    {
+                        order[l] = BandOrder(runs[r].Band);
+                        lg.HomeBand[l] = runs[r].Band;
+                    }
+            }
+            for (int pass = 0; pass < n; pass++)
+            {
+                bool changed = false;
+                for (int l = 0; l < n; l++)
+                    foreach (LiftLink k in lg.Links[l])
+                        if (order[k.Target] < order[l])
+                        {
+                            order[l] = order[k.Target];
+                            lg.HomeBand[l] = lg.HomeBand[k.Target];
+                            changed = true;
+                        }
+                if (!changed)
+                    break;
+            }
+            for (int l = 0; l < n; l++)
+            {
+                lg.HasHome[l] = order[l] != int.MaxValue;
+                if (lifts[l].NoTop)
+                {
+                    lg.TopEnd[l] = LiftTopEnd.Unknown;
+                    continue;
+                }
+                lg.Tops++;
+                if (lg.TopRuns[l].Count > 0)
+                {
+                    lg.TopEnd[l] = LiftTopEnd.Run;
+                    lg.TopRun++;
+                }
+                else if (lg.Links[l].Count > 0)
+                {
+                    lg.TopEnd[l] = LiftTopEnd.Lift;
+                    lg.TopLift++;
+                }
+                else
+                {
+                    lg.TopEnd[l] = LiftTopEnd.Nowhere;
+                    lg.TopNowhere++;
+                }
+            }
+            return lg;
+        }
+
+        /// <summary>The runs skiers can reach from the fed lifts (<paramref name="seedLifts"/>; null = every lift): a fed lift's top runs and
+        /// its top transfers (the target lift is fed), a reachable run's Run exits, and the lift at a reachable run's end (base or run-out)
+        /// is fed. <paramref name="fedLifts"/>: the lifts reached.</summary>
+        public static bool[] Reachable(RunGraph g, LiftGraph lg, IReadOnlyList<bool> seedLifts, out bool[] fedLifts)
+        {
+            int nr = g?.Exits?.Length ?? 0, nl = lg?.Links?.Length ?? 0;
+            var reach = new bool[nr];
+            fedLifts = new bool[nl];
+            var stack = new Stack<int>();   // >= 0: a lift; < 0: run ~index
+            for (int l = 0; l < nl; l++)
+                if (seedLifts == null || (l < seedLifts.Count && seedLifts[l]))
+                {
+                    fedLifts[l] = true;
+                    stack.Push(l);
+                }
+            while (stack.Count > 0)
+            {
+                int x = stack.Pop();
+                if (x >= 0)
+                {
+                    foreach (int r in lg.TopRuns[x])
+                        if (r >= 0 && r < nr && !reach[r])
+                        {
+                            reach[r] = true;
+                            stack.Push(~r);
+                        }
+                    foreach (LiftLink k in lg.Links[x])
+                        if (!fedLifts[k.Target])
+                        {
+                            fedLifts[k.Target] = true;
+                            stack.Push(k.Target);
+                        }
+                    continue;
+                }
+                foreach (RunExit e in g.Exits[~x])
+                {
+                    if (e.Kind == RunExitKind.Run)
+                    {
+                        if (e.Target >= 0 && e.Target < nr && !reach[e.Target])
+                        {
+                            reach[e.Target] = true;
+                            stack.Push(~e.Target);
+                        }
+                    }
+                    else if ((e.Kind == RunExitKind.LiftBase || e.Kind == RunExitKind.LiftRunOut) && e.Target >= 0 && e.Target < nl && !fedLifts[e.Target])
+                    {
+                        fedLifts[e.Target] = true;
+                        stack.Push(e.Target);
+                    }
+                }
+            }
+            return reach;
+        }
+
+        /// <summary>The choice at a lift top between its runs and its transfers (S1b's PickRoute with the transfers as more routes; with
+        /// no transfer it IS PickRoute). A transfer leads to a lift by itself; its band is the easiest band of a route home from the
+        /// target's top (<paramref name="xferHome"/> false: none). <paramref name="xferBusy"/>: the target's line is long (a wait over its
+        /// ride). Transfers come nearest first.
+        ///   1. Uniform by hash over the routes home the tier fits: runs home, and transfers to a line that is not long whose target
+        ///      offers a route home the tier fits.
+        ///   2. Else the nearest transfer whose target offers a fitting route home, its line long or not (a beginner at a top with only a
+        ///      black takes the lift above to its green).
+        ///   3. Else the easiest route home: runs home, then transfers (a transfer only when strictly easier).
+        ///   4. Else (no route home here or after a transfer) the nearest transfer: it reaches a lift, a dead-end run does not.
+        ///   5. Else S1a's PickRun over the runs; nothing at all: None.</summary>
+        public static TopPick PickTop(byte tier, IReadOnlyList<sbyte> runBands, IReadOnlyList<bool> runReach, IReadOnlyList<sbyte> xferBands,
+                                      IReadOnlyList<bool> xferHome, IReadOnlyList<bool> xferBusy, uint hash)
+        {
+            int nr = runBands?.Count ?? 0, nx = xferBands?.Count ?? 0;
+            if (nx == 0)
+                return TopPick.RunAt(PickRoute(tier, runBands, runReach, hash));
+            bool Home(int i) => xferHome != null && i < xferHome.Count && xferHome[i];
+            bool Busy(int i) => xferBusy != null && i < xferBusy.Count && xferBusy[i];
+            int fits = 0;
+            for (int i = 0; i < nr; i++)
+                if (Reach(runReach, i) && SkiCarrierRules.BandFits(tier, runBands[i]))
+                    fits++;
+            for (int i = 0; i < nx; i++)
+                if (Home(i) && !Busy(i) && SkiCarrierRules.BandFits(tier, xferBands[i]))
+                    fits++;
+            if (fits > 0)
+            {
+                int k = (int)(math.hash(new uint2(hash, (uint)(nr + nx) * 7919u)) % (uint)fits);
+                for (int i = 0; i < nr; i++)
+                    if (Reach(runReach, i) && SkiCarrierRules.BandFits(tier, runBands[i]) && k-- == 0)
+                        return TopPick.RunAt(i);
+                for (int i = 0; i < nx; i++)
+                    if (Home(i) && !Busy(i) && SkiCarrierRules.BandFits(tier, xferBands[i]) && k-- == 0)
+                        return TopPick.TransferAt(i);
+            }
+            for (int i = 0; i < nx; i++)
+                if (Home(i) && SkiCarrierRules.BandFits(tier, xferBands[i]))
+                    return TopPick.TransferAt(i);
+            int bestRun = -1, bestX = -1;
+            for (int i = 0; i < nr; i++)
+                if (Reach(runReach, i) && (bestRun < 0 || BandOrder(runBands[i]) < BandOrder(runBands[bestRun])))
+                    bestRun = i;
+            for (int i = 0; i < nx; i++)
+                if (Home(i) && (bestX < 0 || BandOrder(xferBands[i]) < BandOrder(xferBands[bestX])))
+                    bestX = i;
+            if (bestRun >= 0 && (bestX < 0 || BandOrder(runBands[bestRun]) <= BandOrder(xferBands[bestX])))
+                return TopPick.RunAt(bestRun);
+            if (bestX >= 0)
+                return TopPick.TransferAt(bestX);
+            return TopPick.TransferAt(0);   // step 4: nx > 0, and no route home from here or after a transfer
+        }
+
+        /// <summary>The time budget of a transfer (the 722 / 726 rule, as at a run's end): only when the time left before the claim deadline
+        /// covers the lap through the other lift (its line, its ride, a run from its top) plus HomeMarginFrames.</summary>
+        public static bool TransferInTime(uint now, uint deadline, bool hasDeadline, uint lapFramesViaTarget) =>
+            SkiCarrierRules.AtBottom(now, deadline, hasDeadline, lapFramesViaTarget, true) == BottomChoice.AnotherLap;
+
+        /// <summary>A long line at the target: the wait for the last skier in it is longer than the ride (LiftRiderRules' Long grade).</summary>
+        public static bool LineBusy(float waitS, float rideS) => rideS > 0f && waitS > rideS;
 
         // ---------------------------------------------------------------- traffic (T3's hook)
 

@@ -302,6 +302,47 @@ namespace SkiResortMod.Systems
             };
         }
 
+        // ================================================================ the top transfer (T317)
+
+        /// <summary>A transfer on the flat or a little uphill: a relaxed skate, m/s (about 12.6 km/h; est).</summary>
+        public const float SkateMps = 3.5f;
+        /// <summary>Downhill a transfer glides faster: up to this share of the skier's own speed at FullGlideGrade or steeper.</summary>
+        public const float TransferGlideShare = 0.6f;
+        /// <summary>The grade (drop / plan length) up to which a transfer is a skate, and from which it is a full glide.</summary>
+        public const float SkateGrade = 0.02f, FullGlideGrade = 0.15f;
+
+        /// <summary>The cruise speed of a transfer of plan length <paramref name="lengthM"/> that drops <paramref name="dropM"/> (negative:
+        /// it climbs): a skate on the flat or uphill, up to TransferGlideShare of the skier's speed downhill; never under GlideSpeedMps.</summary>
+        public static float TransferCruiseMps(float skierMps, float dropM, float lengthM)
+        {
+            float grade = dropM / math.max(lengthM, 1f);
+            float f = math.saturate((grade - SkateGrade) / (FullGlideGrade - SkateGrade));
+            return math.max(GlideSpeedMps, math.lerp(SkateMps, math.max(SkateMps, skierMps * TransferGlideShare), f));
+        }
+
+        /// <summary>The carrier pose of a transfer at s in [0, path.OutLen]: a straight line from path.GlideFrom (the unload point) to
+        /// path.OutTo (the target's line gate), upright (no turn, no lean), speed up from GlideSpeedMps over RampM to the cruise and down
+        /// again over the last RampM (SpeedAt's ramps).</summary>
+        public static SkiPose TransferPose(in SkiPath path, float s, float cruiseMps)
+        {
+            float len = math.max(path.OutLen, 1e-3f);
+            float u = math.saturate(s / len);
+            float2 d = path.OutTo - path.GlideFrom;
+            float2 h = math.normalizesafe(d, new float2(0f, 1f));
+            float up = math.smoothstep(0f, 1f, math.saturate(s / RampM));
+            float down = math.smoothstep(0f, 1f, math.saturate((len - s) / RampM));
+            return new SkiPose
+            {
+                Position = math.lerp(path.GlideFrom, path.OutTo, u),
+                Heading = h,
+                Up = new float3(0f, 1f, 0f),
+                LeanRad = 0f,
+                SideAccel = float2.zero,
+                Stretch = 1f,
+                SpeedMps = math.lerp(GlideSpeedMps, math.max(GlideSpeedMps, cruiseMps), math.min(up, down)),
+            };
+        }
+
         /// <summary>The next arc position after dt seconds: the line's real speed is v, so the spine parameter moves v / stretch.</summary>
         public static float Advance(float s, float dtS, in SkiPose pose) => s + math.max(0f, dtS) * pose.SpeedMps / pose.Stretch;
 

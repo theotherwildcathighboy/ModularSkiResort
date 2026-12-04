@@ -20,7 +20,7 @@ import { memo, useMemo } from "react";
 import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
 import { LocalizedEntityName, Unit } from "cs2/l10n";
-import { LIFT_SERVICE, LIFT_STATE, LIFT_WAIT, RIDER_LIST_MAX, entityId, hubTriggers } from "../bindings";
+import { LIFT_SERVICE, LIFT_STATE, LIFT_TOP_END, LIFT_WAIT, RIDER_LIST_MAX, entityId, hubTriggers } from "../bindings";
 import type { LiftRiderCount, LiftRidersState, LiftRow, RiderRow } from "../bindings";
 import { useT } from "../l10n";
 import type { Translate } from "../l10n";
@@ -83,7 +83,11 @@ export function LiftRiderRows({ row, riders }: { row: LiftRow; riders: LiftRider
         </div>
       )}
       <InfoLine label={t(HUB_LOC.liftRidersRiding)} value={<Num value={c.chair} unit={Unit.Integer} />} tip={t(HUB_LOC.liftRidersRidingTip)} />
-      <InfoLine label={t(HUB_LOC.liftRidersSkiing)} value={<Num value={c.skiing} unit={Unit.Integer} />} tip={t(HUB_LOC.liftRidersSkiingTip)} />
+      <InfoLine
+        label={t(HUB_LOC.liftRidersSkiing)}
+        value={<Num value={c.skiing} unit={Unit.Integer} />}
+        tip={<TipLines lines={[t(HUB_LOC.liftRidersSkiingTip), c.topEnd === LIFT_TOP_END.Nowhere && t(HUB_LOC.liftTopNowhere)]} />}
+      />
       <InfoLine
         label={t(HUB_LOC.liftRidersLine)}
         value={<Num value={c.line} unit={Unit.Integer} />}
