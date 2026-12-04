@@ -71,6 +71,7 @@ namespace SkiTestBridge
             DestroyReady();
             NativeInput.ReleaseAll();
             ReleasePointer();
+            ReleaseLiveMap();
             base.OnDestroy();
         }
 
@@ -155,6 +156,7 @@ namespace SkiTestBridge
                 case "skier": return SkierCommand(args);
                 case "spawnprobe": return SpawnProbeCommand(args);
                 case "trailprobe": return TrailProbeCommand(args);
+                case "livemap": return LiveMapCommand(args);   // wave 4: the live:// trail map texture spike (dev only)
                 default: throw new ArgumentException($"unknown op '{op}'");
             }
         }
