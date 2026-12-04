@@ -42,7 +42,14 @@ SKI_TH = 0.018                # ski thickness at the waist
 SKI_TH_TIP = 0.007            # thickness at the tip end (tapers from the shovel)
 # the rack stations plus two in-between tip stations, so the curl reads round from the side
 SKI_ST = tuple(sorted(set(SKI_STATIONS) | {(0.935, 0.0375, 0.024), (0.985, 0.021, 0.051)}))
-SKI_ST_LOD1 = ((0.00, 0.041, 0.0), (0.80, 0.049, 0.0), (1.00, 0.020, 0.055))
+# Toe / heel pieces (DECISIONS 714, LOD0 only): x ranges from the boot point, heights above the top sheet, half width.
+# Graphite, not black: black skis are 0.12 sRGB, so a black piece vanished on them; graphite reads on all 6 colors.
+BIND_TOE = (0.15, 0.23)
+BIND_HEEL = (-0.22, -0.12)
+BIND_H_TOE, BIND_H_HEEL = 0.048, 0.065     # toe at the boot face; heel lever peak at x = -0.19
+BIND_HW = 0.036
+BIND_RGB = (0.30, 0.31, 0.33)
+SKI_ST_LOD1 =((0.00, 0.041, 0.0), (0.80, 0.049, 0.0), (1.00, 0.020, 0.055))
 
 POLE_L = 1.20
 POLE_R = 0.011                # shaft radius (the rack's 11 mm, tapered to 7 mm at the tip). The shaft carries channel 0
@@ -152,7 +159,8 @@ def gear_mats(color):
             "black": mat("gear_black", (0.06, 0.06, 0.07), 0.6),
             "side": mat("gear_side", (0.16, 0.16, 0.17), 0.5),
             "galv": mat("gear_galv", (0.62, 0.64, 0.66), 0.35, 0.8),
-            "white": mat("gear_white", (0.93, 0.93, 0.93), 0.5)}
+            "white": mat("gear_white", (0.93, 0.93, 0.93), 0.5),
+            "bind": mat("gear_bind", BIND_RGB, 0.45)}                 # fixed, not a channel
 
 
 # ------------------------------------------------------------------------------------------------ skis
@@ -175,13 +183,52 @@ def _ski_into(mb, y0, stations, M):
     return tipk
 
 
+def _wedge_into(mb, x0, x1, h0, h1, hw0, hw1, y0, mi):
+    """A tapered block on the top sheet (no bottom face, it sits on the ski): x0 -> x1 along the ski, heights h0 / h1,
+    half widths at the base (hw0) and the top (hw1). 5 quads = 10 tris."""
+    z = SKI_TH
+    b = [(x0, y0 - hw0, z), (x1, y0 - hw0, z), (x1, y0 + hw0, z), (x0, y0 + hw0, z)]
+    t = [(x0, y0 - hw1, z + h0), (x1, y0 - hw1, z + h1), (x1, y0 + hw1, z + h1), (x0, y0 + hw1, z + h0)]
+    ib, it = [mb.vert(p) for p in b], [mb.vert(p) for p in t]
+    mb.face(it, mi)                                                   # top
+    for i in range(4):
+        j = (i + 1) % 4
+        mb.face([ib[i], ib[j], it[j], it[i]], mi)                     # sides
+
+
+def _profile_into(mb, prof, y0, mi):
+    """A side profile [(x, z, half width)] extruded across the ski, sitting on the top sheet. The first two points are the
+    base (z = 0, no face there); the rest run over the top. 2 side faces + one face per upper edge."""
+    z = SKI_TH
+    L = [mb.vert((x, y0 - hw, z + h)) for x, h, hw in prof]
+    R = [mb.vert((x, y0 + hw, z + h)) for x, h, hw in prof]
+    n = len(prof)
+    mb.face(L, mi)
+    mb.face(list(reversed(R)), mi)
+    for i in range(1, n):                                             # skip the base edge (0 -> 1)
+        j = (i + 1) % n
+        mb.face([L[i], L[j], R[j], R[i]], mi)
+
+
+def _bindings_into(mb, y0, mi):
+    """Toe and heel piece per ski (DECISIONS 714) at the ends of a ~0.27 m boot gap centered on the boot point. Vanilla
+    citizens wear street shoes, so these mark the binding. Toe: a wedge, tallest at the boot (a toe cup). Heel: a lever
+    silhouette, low at the boot face, rising to the back, then a raked rear face (critic C, so the two don't mirror)."""
+    _wedge_into(mb, BIND_TOE[0], BIND_TOE[1], BIND_H_TOE, 0.018, BIND_HW, BIND_HW * 0.80, y0, mi)
+    hb, ht = BIND_HW, BIND_HW * 0.80
+    _profile_into(mb, [(BIND_HEEL[0], 0.0, hb), (BIND_HEEL[1], 0.0, hb), (BIND_HEEL[1], 0.040, ht),
+                       (-0.19, BIND_H_HEEL, ht)], y0, mi)
+
+
 def build_skis(color, lod=0, name="SkiSkierSkis"):
     M = gear_mats(color)
-    order = [M["col"], M["black"], M["side"]]
+    order = [M["col"], M["black"], M["side"]] + ([M["bind"]] if lod == 0 else [])
     Mi = {k: order.index(M[k]) for k in ("col", "black", "side")}
     mb = MB()
     for sg in (-1, 1):
         _ski_into(mb, sg * SKI_HALF_GAP, SKI_ST if lod == 0 else SKI_ST_LOD1, Mi)
+        if lod == 0:                                                   # LOD1 has no binding pieces
+            _bindings_into(mb, sg * SKI_HALF_GAP, order.index(M["bind"]))
     return mb.build(f"{name}_LOD{lod}", order)
 
 
@@ -470,6 +517,63 @@ def set_col(objs, rgb):
                 m.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (*lin(rgb), 1.0)
 
 
+# ------------------------------------------------------------------------------------------------ phone set (C)
+def phone_set_c(out, res, cam, snow, skis, poles, px_ski):
+    """Previews C (toe / heel pieces, DECISIONS 714): phone-sized, at most 2 panels per image, stacked vertically."""
+    tmp = []
+
+    def r(name):
+        p = os.path.join(out, f"_{name}.png")
+        tmp.append(p)
+        return render(p)
+
+    sk_all = [skis, poles, px_ski]
+    # 1. close side: the gear alone at the boot zone, then on the proxy
+    px_ski.data.materials.append(mat("proxy_shoe", (0.45, 0.30, 0.20), 0.8))   # staging: shoes apart from the pieces
+    for p in px_ski.data.polygons:
+        if max(px_ski.data.vertices[v].co.z for v in p.vertices) < 0.12:
+            p.material_index = 1
+    show([skis], True)
+    aim(cam, (0.0, 0, 0.06), (0, -1, 0.10), 3, ortho=0.75); r("c_side_gear")
+    show(sk_all, True)
+    aim(cam, (0.05, 0, 0.75), (0, -1, 0.05), 7, ortho=2.0); r("c_side_proxy")
+    sheet(tmp[:], 1, os.path.join(out, "c1-close-side.png")); tmp.clear()
+    # 2. 3/4 back: the proxy, then the binding zone close up
+    aim(cam, (0.05, 0, 0.80), (-0.9, -0.8, 0.5), 4.2, lens=40); r("c_34back_proxy")
+    show([skis], True)
+    aim(cam, (0.0, 0, 0.05), (-0.9, -0.8, 0.75), 1.15, lens=50); r("c_34back_close")
+    sheet(tmp[:], 1, os.path.join(out, "c2-34-back.png")); tmp.clear()
+    # 3. the pieces on all 6 worn colors (graphite vs. each top sheet), boot zone close up
+    lineup = []
+    for k, col in enumerate(PALETTE):
+        sk = build_skis(col, name=f"c_var_{k}")
+        sk.location = (0.0, (k - 2.5) * 0.36, 0.0)
+        lineup.append(sk)
+    show(lineup, True)
+    aim(cam, (0.0, 0, 0.0), (-0.55, -0.35, 1.0), 3.1, lens=40); r("c_colors")
+    sheet(tmp[:], 1, os.path.join(out, "c3-bindings-on-6-colors.png")); tmp.clear()
+    # 4. game distance ~40 m: four skiers (red, yellow, black, green), 3x crop of a 1080p frame
+    crowd = list(sk_all)
+    for k, (ci, dx, dy) in enumerate(((2, -3.0, -2.0), (4, 2.5, -3.5), (3, -1.5, 4.5))):
+        sk = build_skis(PALETTE[ci], name=f"cg_ski_{k}")
+        pl = build_poles(PALETTE[ci], name=f"cg_pole_{k}")
+        px = build_proxy("ski", name=f"cg_proxy_{k}")
+        for o in (sk, pl, px):
+            o.location = (dx, dy, 0.0)
+        crowd += [sk, pl, px]
+    show(crowd, True)
+    sc = bpy.context.scene
+    sc.render.resolution_x, sc.render.resolution_y = 1920, 1080
+    aim(cam, (0, 0.5, 0.8), (0.55, -0.75, 0.55), 40, lens=21); r("cg_full")
+    a = load_px(tmp[-1])
+    h, w = a.shape[:2]
+    crop = a[h // 2 - 135:h // 2 + 135, w // 2 - 240:w // 2 + 240]
+    save_px(np.repeat(np.repeat(crop, 3, 0), 3, 1), os.path.join(out, "c4-game-distance-40m-crop-x3.png"))
+    os.remove(tmp.pop())
+    sc.render.resolution_x, sc.render.resolution_y = res, int(res * 0.75)
+    print("[gear] previews C ->", out)
+
+
 # ------------------------------------------------------------------------------------------------ main
 def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
@@ -504,6 +608,10 @@ def main():
     ang = math.degrees(math.atan2((gt[0][0] - gt[0][1]).xy.length, gt[0][0].z - gt[0][1].z))
     print(f"[gear] pole grip {tuple(round(x, 3) for x in gt[1][0])} tip {tuple(round(x, 3) for x in gt[1][1])} "
           f"angle from vertical {ang:.1f} deg")
+
+    if "--set" in argv and argv[argv.index("--set") + 1] == "c":
+        phone_set_c(out, res, cam, snow, skis, poles, px_ski)
+        return
 
     ski_set = [skis, poles]
     sk_all = [skis, poles, px_ski]
