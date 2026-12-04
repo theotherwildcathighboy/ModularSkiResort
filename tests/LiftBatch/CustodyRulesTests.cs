@@ -1,5 +1,6 @@
 // CustodyRulesTests - the pure custody rules of 1.1 L1 (SkiCustodyRules.cs). Where-tags `custody/...`, CR-1..CR-6.
-// - CR-1 the matrix is complete: every state x event cell exactly once, every cell has a proof, the S1a / S4 rows are all Later.
+// - CR-1 the matrix is complete: every state x event cell exactly once, every cell has a proof, the S4 row is all Later and the S1a
+//        ski carrier row has none (S1a decided it).
 // - CR-2 every L1 cell agrees with Decide (host stands, no Delete all; the LiftRemoved column is read as Delete all).
 // - CR-3 the removal policy: carrier Deleted holds only while the host stands and Delete all is not running.
 // - CR-4 the power debounce: fires once per Hold episode after the window; flicker, unarmed census, unknown row and the load sequence
@@ -40,11 +41,11 @@ namespace LiftBatch
             {
                 seen[(int)c.State, (int)c.Event]++;
                 s_Check(!string.IsNullOrEmpty(c.Proof), W, "no proof for " + c.State + " x " + c.Event);
-                if (c.State == CustodyState.SkiCarrier || c.State == CustodyState.DeckSeat)
+                if (c.State == CustodyState.DeckSeat)
                     s_Check(c.Outcome == CustodyOutcome.Later, W, c.State + " x " + c.Event + " is not Later");
                 if (c.Outcome == CustodyOutcome.Later)
-                    s_Check(c.State >= CustodyState.SkiCarrier || c.Event == CustodyEvent.CloseLift, W,
-                        "L1 cell " + c.State + " x " + c.Event + " left Later");
+                    s_Check(c.State == CustodyState.DeckSeat || (c.State < CustodyState.SkiCarrier && c.Event == CustodyEvent.CloseLift), W,
+                        "L1 / S1a cell " + c.State + " x " + c.Event + " left Later");
             }
             for (int s = 0; s < SkiCustodyRules.StateCount; s++)
                 for (int e = 0; e < SkiCustodyRules.EventCount; e++)

@@ -11,7 +11,7 @@
 //              removed (PIPELINE "custody exit").
 //   Drop       the game removed the creature or the citizen: forget it, free its seat, never touch the entity again (SPIKE problem 5).
 //   EngineLimit an outcome we cannot change and accept (a mod-less load keeps riders seated in placeholders, gate G-U).
-//   Later      a cell owned by a later round (S1a ski carriers, S4 deck seats, L2 Close lift); not a gate of L1.
+//   Later      a cell owned by a later round (S4 deck seats, L2 Close lift); not a gate of L1 or S1a. S1a decided the ski carrier row.
 
 using System.Collections.Generic;
 using Unity.Mathematics;
@@ -76,11 +76,14 @@ namespace SkiResortMod.Systems
         public const int SlotsPerFile = 40;
 
         /// <summary>The removal policy (PLAN-1.1 L1 "Removal policy", decided by the L1 hook proof). hostStands: the rider's base station
-        /// exists and is not Deleted. deleteAll: SkiDeleteAllSystem ran this frame. Only the L1 rows decide; S1a / S4 rows answer Later.</summary>
+        /// exists and is not Deleted (for a ski carrier: its run). deleteAll: SkiDeleteAllSystem ran this frame. The L1 rows and the S1a
+        /// ski-carrier row (DecideSki) decide; the S4 deck-seat row answers Later.</summary>
         public static CustodyOutcome Decide(CustodyState state, CustodyEvent ev, bool hostStands, bool deleteAll)
         {
-            if (state == CustodyState.SkiCarrier || state == CustodyState.DeckSeat)
+            if (state == CustodyState.DeckSeat)
                 return CustodyOutcome.Later;
+            if (state == CustodyState.SkiCarrier)
+                return DecideSki(ev, hostStands, deleteAll);
             switch (ev)
             {
                 case CustodyEvent.CarrierDeleted:
@@ -107,6 +110,30 @@ namespace SkiResortMod.Systems
                     return CustodyOutcome.Untouched;
                 default:
                     return CustodyOutcome.Untouched;
+            }
+        }
+
+        /// <summary>The ski carrier row (1.1 S1a, SkiCarrierSystem). Hold here means: the skier keeps custody without a release. A carrier
+        /// Deleted under a standing run: a fresh carrier at the same arc takes the rider (one Set). The run gone (deleted, unbound, no
+        /// spine after an edit): the rider goes into the line of its run's bottom lift (SkiRiderSystem.TakeIntoLine), else it is released at
+        /// the nearest walk lane. Delete all releases in the deletion frame. A lift bulldozed, closed or out of power does not touch a
+        /// skier on the run: at the run's end a lift that takes no riders sends it home (SkiCarrierRules.AtBottom).</summary>
+        private static CustodyOutcome DecideSki(CustodyEvent ev, bool hostStands, bool deleteAll)
+        {
+            switch (ev)
+            {
+                case CustodyEvent.CarrierDeleted:
+                    return hostStands && !deleteAll ? CustodyOutcome.Hold : CustodyOutcome.Release;
+                case CustodyEvent.HostRemoved:
+                    return deleteAll ? CustodyOutcome.Release : CustodyOutcome.Hold;
+                case CustodyEvent.LiftRemoved:
+                    return deleteAll ? CustodyOutcome.Release : CustodyOutcome.Untouched;
+                case CustodyEvent.CitizenGone:
+                    return CustodyOutcome.Drop;
+                case CustodyEvent.ModlessLoad:
+                    return CustodyOutcome.EngineLimit;
+                default:
+                    return CustodyOutcome.Untouched;   // TrailEdit (re-projected), PowerCut, CloseLift, SaveLoad, ForeignCart
             }
         }
 
@@ -151,9 +178,19 @@ namespace SkiResortMod.Systems
                 new CustodyCell(CustodyState.Holding, CustodyEvent.ModlessLoad, CustodyOutcome.EngineLimit, "engine limit: placeholders (G-U); 1.0.6 heals and deletes the anchor"),
                 new CustodyCell(CustodyState.Holding, CustodyEvent.ForeignCart, CustodyOutcome.Untouched, "bridge: DLC ride, foreign count unchanged"),
             };
-            // The rows of later rounds: every cell Later, owned by S1a (ski carriers) and S4 (deck seats).
-            for (int e = 0; e < EventCount; e++)
-                cells.Add(new CustodyCell(CustodyState.SkiCarrier, (CustodyEvent)e, CustodyOutcome.Later, "S1a"));
+            // on ski carrier (S1a, SkiCarrierSystem; bridge proofs are the S1a merge-pass spec, docs/research/1.1/S1a-REPORT.md section 6)
+            const string Ski = "S1a merge pass";
+            cells.Add(new CustodyCell(CustodyState.SkiCarrier, CustodyEvent.CarrierDeleted, CustodyOutcome.Hold, Ski + ": carrier deleted under a standing run, a fresh carrier at the same arc takes the rider"));
+            cells.Add(new CustodyCell(CustodyState.SkiCarrier, CustodyEvent.HostRemoved, CustodyOutcome.Hold, Ski + ": run deleted mid-run, riders into the line of its bottom lift (else released at a walk lane)"));
+            cells.Add(new CustodyCell(CustodyState.SkiCarrier, CustodyEvent.LiftRemoved, CustodyOutcome.Release, Ski + ": Delete all releases in the deletion frame; a lift bulldozed alone leaves skiers on the run"));
+            cells.Add(new CustodyCell(CustodyState.SkiCarrier, CustodyEvent.TrailEdit, CustodyOutcome.Untouched, Ski + ": run edit / terraform refit, carriers re-projected onto the new spine; host SC-3"));
+            cells.Add(new CustodyCell(CustodyState.SkiCarrier, CustodyEvent.PowerCut, CustodyOutcome.Untouched, "host: Decide; skiing needs no power, the bottom lift's gate decides the next lap"));
+            cells.Add(new CustodyCell(CustodyState.SkiCarrier, CustodyEvent.CloseLift, CustodyOutcome.Untouched, "host: SC-6 AtBottom, a lift that takes no riders sends the skier home at the run's end"));
+            cells.Add(new CustodyCell(CustodyState.SkiCarrier, CustodyEvent.CitizenGone, CustodyOutcome.Drop, Ski + ": vanish op, carrier retired empty; Exists before each touch"));
+            cells.Add(new CustodyCell(CustodyState.SkiCarrier, CustodyEvent.SaveLoad, CustodyOutcome.Untouched, Ski + ": save mid-run, carriers adopted from m_Host + Transform"));
+            cells.Add(new CustodyCell(CustodyState.SkiCarrier, CustodyEvent.ModlessLoad, CustodyOutcome.EngineLimit, "engine limit: placeholders (G-U); 1.0.6 heals and deletes the marked carrier"));
+            cells.Add(new CustodyCell(CustodyState.SkiCarrier, CustodyEvent.ForeignCart, CustodyOutcome.Untouched, Ski + ": ownerless carriers, no vanilla ride system reads them"));
+            // The row of a later round: every cell Later, owned by S4 (deck seats).
             for (int e = 0; e < EventCount; e++)
                 cells.Add(new CustodyCell(CustodyState.DeckSeat, (CustodyEvent)e, CustodyOutcome.Later, "S4"));
             return cells.ToArray();
