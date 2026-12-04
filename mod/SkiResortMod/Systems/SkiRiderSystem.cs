@@ -364,7 +364,6 @@ namespace SkiResortMod.Systems
                 FormattableString.Invariant($"\"costP50\":{p50:F4},\"costP95\":{p95:F4},\"costMax\":{max:F4},\"costSamples\":{m_CostCount}}}");
         }
 
-        /// <summary>Dev: base stations of the known lifts (bridge seat op).</summary>
         private Entity m_DevHoldBase;
 
         /// <summary>Dev seam (bridge op rider "hold"): on = the loop with the most chair riders reads as held (no power or closed) in
@@ -389,6 +388,7 @@ namespace SkiResortMod.Systems
             return m_DevHoldBase;
         }
 
+        /// <summary>Dev: base stations of the known lifts (bridge seat op).</summary>
         public List<Entity> DevBaseStations()
         {
             var list = new List<Entity>();
