@@ -144,8 +144,11 @@ window.__danswerLoad = () => __dmissing() ? "missing" : (__dhas("unsaved progres
 // the load dialog and the "unsaved progress" discard dialog. Replies "loading <name> yes <0|1> missing <n> | ...", or why not:
 // "no save <name>" = the game does not list that file (T205: stage it with the game closed, see tools/loadcheck.ps1 -StageOnly),
 // "stuck ..." = after 30 s the warning or dialog was still there (nothing was loaded).
-// Polls every 300 ms. It ends when the discard dialog was answered (the load starts), or when no dialog has shown for 3 s after the
-// Load Game click (a load from the main menu has no discard dialog). The game stops answering the page once the load runs, so it returns at once then.
+// Polls every 300 ms and keeps answering dialogs until the bridge counts a new load (status.preloads): in a second load of a session the
+// missing-content warning came AFTER the discard dialog's Yes, the helper had returned, and nothing loaded (T1, 2026-12-03). No new load
+// within 60 s throws "LOAD DID NOT START". The reply means the load STARTED; whether the requested city is the one that loaded is checked
+// after it by testbridge/wait-ready.ps1 -Load -Expect <name> (testbridge/load-save.ps1 does both).
+window.__preloads = async () => { try { return JSON.parse(await __cmd({ op: "status" })).preloads; } catch (e) { return undefined; } };
 window.__dload = async (name) => {
   const log = [];
   let missing = 0;
@@ -159,18 +162,20 @@ window.__dload = async (name) => {
   const b = __dfind("Load Game", 2000);
   if (!b.length) return log.concat("no Load Game button in the panel" + (missing ? " (after the missing-content warning)" : "")).join(" | ");
   try { await __cmd({ op: "loadcheck", action: "loadMark" }); } catch (e) { }
+  const before = await __preloads();   // undefined: a bridge from before the counter
   __dclkEl(b[0]);
   const t0 = Date.now();
-  let quiet = Date.now(), discard = 0;
-  while (Date.now() - t0 < 30000) {
+  let quiet = Date.now(), discard = 0, started = false;
+  while (!started && Date.now() - t0 < 60000) {
     await __sleep(300);
-    if (__dhas("unsaved progress") && __dtext("Yes")) { discard = 1; break; }
+    if (before !== undefined && (await __preloads()) > before) { started = true; break; }
+    if (__dhas("unsaved progress") && __dtext("Yes")) { discard = 1; quiet = Date.now(); continue; }
     if (__dmissing()) { missing++; log.push("missing-content warning answered Yes (" + missing + ")"); quiet = Date.now(); continue; }
     if (__dfind("Yes").length) { __dtext("Yes"); quiet = Date.now(); continue; }   // another Yes dialog: answer it like the single click did
-    if (Date.now() - quiet > 3000) break;
+    if (before === undefined && Date.now() - quiet > 5000) break;
   }
-  if (!discard && Date.now() - t0 >= 30000) return "stuck after 30 s (missing-content answered " + missing + "x) | " + log.join(" | ");
-  return "loading " + name + " yes " + discard + " missing " + missing + " | " + log.join(" | ");
+  if (!started && before !== undefined) throw new Error("LOAD DID NOT START: " + name + " after 60 s (discard " + discard + ", missing-content answered " + missing + "x) | " + log.join(" | "));
+  return "loading " + name + " yes " + discard + " missing " + missing + " started " + (started ? 1 : "unknown") + " | " + log.join(" | ");
 };
 // A vanilla save from before some unlocks queues dozens of "New Signature Building Available" panels after the load (45 in Royston, 2026-11-16).
 // Each one pauses the simulation (TimeUISystem forced pause) until its OK is pressed, and only the React onClick prop dismisses it (DOM mouse

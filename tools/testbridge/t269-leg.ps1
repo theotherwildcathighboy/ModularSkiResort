@@ -83,7 +83,7 @@ if ($st.gameMode -eq 'MainMenu') {
     $r = Page "__dload($(ConvertTo-Json $SaveName))" 180
     Say "__dload: $r"
     if ("$r" -notmatch '^loading ') { throw "load did not start: $r" }
-    & powershell -NoProfile -ExecutionPolicy Bypass -File $WaitReady -Since $t.ToString('yyyy-MM-ddTHH:mm:ss.fff') -TimeoutSec 900 | ForEach-Object { Say "  $_" }
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $WaitReady -Load -Since $t.ToString('yyyy-MM-ddTHH:mm:ss.fff') -TimeoutSec 900 -Expect $SaveName | ForEach-Object { Say "  $_" }
     if ($LASTEXITCODE -ne 0) { throw "not READY after load" }
     Invoke-Node @('--inject', $Helpers, '--force') | Out-Null
     Say ("popups: " + (Page '__dclearPopups()' 120))

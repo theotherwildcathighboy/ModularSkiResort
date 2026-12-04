@@ -147,6 +147,7 @@ namespace SkiTestBridge
                 case "tourism": return TourismCommand(args);
                 case "meltprobe": return MeltProbeCommand(args);
                 case "vfxprobe": return VfxProbeCommand(args);
+                case "upkeep": return UpkeepCommand();
                 case "seat": return SeatCommand(args);
                 case "fixture": return FixtureCommand(args);
                 case "spawnprobe": return SpawnProbeCommand(args);
@@ -163,6 +164,7 @@ namespace SkiTestBridge
                 ["frame"] = UnityEngine.Time.frameCount,
                 ["gameMode"] = GameManager.instance.gameMode.ToString(),
                 ["ready"] = ReadyState(),
+                ["preloads"] = m_Preloads,
                 ["focused"] = NativeInput.FocusedGameWindow() != IntPtr.Zero,
                 ["screen"] = new JArray(Screen.width, Screen.height),
                 ["hover"] = Hover(),

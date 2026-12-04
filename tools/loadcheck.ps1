@@ -195,9 +195,9 @@ function Install-SaveCopy([string]$source, [string]$gameName) {
     return $target
 }
 
-function Wait-Ready([datetime]$since) {
+function Wait-Ready([datetime]$since, [string]$expect) {
     # -Load: answers a dialog that shows after __dload returned, and does not take the READY that follows a save for a load.
-    $out = & powershell -NoProfile -ExecutionPolicy Bypass -File $WaitReady -Load -Since $since.ToString('yyyy-MM-ddTHH:mm:ss.fff') -TimeoutSec 900
+    $out = & powershell -NoProfile -ExecutionPolicy Bypass -File $WaitReady -Load -Since $since.ToString('yyyy-MM-ddTHH:mm:ss.fff') -TimeoutSec 900 -Expect $expect
     $code = $LASTEXITCODE
     $out | ForEach-Object { Write-Output "  $_" }
     if ($code -ne 0) { Stop-Check 3 "the game did not report READY after the load (wait-ready exit $code)" }
@@ -246,7 +246,7 @@ function Load-City([string[]]$names, [string]$label) {
         Stop-Check 2 "the load did not start ($r). 'no save <name>' means the game does not list the copy: stage it with the game closed (loadcheck.ps1 -StageOnly), then start the game (T205)."
     }
     # (The page helper __dload calls loadcheck/loadMark just before the load dialog click: the debug port does not answer while the load runs.)
-    Wait-Ready $t
+    Wait-Ready $t $script:StagedName
     Invoke-Node @('--inject', $Helpers, '--force') | Out-Null
     $pop = Invoke-Page '__dclearPopups()' 120
     if ("$pop" -notmatch ' 0$') { Write-Output "  $pop (each one paused the simulation)" }

@@ -69,9 +69,14 @@ namespace SkiTestBridge
                 m_ReadyView.Listener.FinishLoad -= OnPageLoaded;
         }
 
+        // Loads started since the bridge came up (status.preloads): helpers.js __dload waits for it to grow.
+        private int m_Preloads;
+
         // A load has started: wait-ready.ps1 -Load stops asking the page for load dialogs once it reads this line.
         private void OnPreload(Purpose purpose, GameMode mode)
         {
+            if (mode == GameMode.Game || mode == GameMode.Editor)
+                m_Preloads++;
             Mod.Log.Info($"PRELOAD {mode} at t={Now:F1}s ({purpose})");
         }
 

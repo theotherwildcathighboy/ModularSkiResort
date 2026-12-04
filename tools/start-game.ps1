@@ -101,7 +101,7 @@ while ((Get-Process Cities2 -ErrorAction SilentlyContinue) -and -not $answers -a
     if ($LASTEXITCODE -eq 0 -and (($raw | ForEach-Object { "$_" }) -join '') -match '"ok"\s*:\s*true') { $answers = $true }
 }
 if ($answers) {
-    Write-Output 'start-game: the game answers again with the new mod set loaded live; quitting it through the page (Exit to Desktop) for a clean start'
+    Write-Output 'start-game: the game answers again with the new mod set loaded live; quitting it through the page (__dexit) for a clean start'
     & node $bridgeCall --inject (Join-Path $PSScriptRoot 'testbridge\helpers.js') | Out-Null
     & node $bridgeCall --js ([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes('__dexit()'))) --timeout 60 | ForEach-Object { Write-Output "  $_" }
     $t0 = Get-Date
