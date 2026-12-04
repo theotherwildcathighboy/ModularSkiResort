@@ -1175,6 +1175,14 @@ def validate_asset_folder_ex(asset_dir, name, spec=None):
                         rep.info("budget", f"LOD{lvl} {tris[lvl]} tris (cap {spec['lod2_cap']})")
                     if lvl - 1 in tris and tris[lvl] > tris[lvl - 1]:
                         rep.error("budget", f"LOD{lvl} {tris[lvl]} tris > LOD{lvl - 1} {tris[lvl - 1]}")
+                    # B2 / T310 audit: the engine draws a level's sub-meshes (_Gls / _Win) with it, so the far budget
+                    # counts them too. The shipped L5 drew 480 body + 1,142 glass tris at LOD2 (3.2x the cap).
+                    sub_t = sum(cs2_asset.tri_count(v["obj"])
+                                for k, v in imported.items() if k[0] == "sub" and k[1] == lvl)
+                    if sub_t and tris[lvl] + sub_t > spec["lod2_cap"]:
+                        rep.warn("budget-submesh", f"LOD{lvl} body {tris[lvl]} + sub-meshes {sub_t} = "
+                                                   f"{tris[lvl] + sub_t} tris > cap {spec['lod2_cap']} "
+                                                   f"(drop or merge the far glass, PIPELINE section 1 LODs)")
             main0 = imported.get(("lod", 0))
             for lvl in sorted(tris):
                 if lvl == 0 or main0 is None:

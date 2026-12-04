@@ -229,6 +229,18 @@ def parse_args(argv=None):
     ap.add_argument("--trim-seg", type=float, default=None, metavar="M",
                     help="trim v1 A/B only: cut strip members into <= M m segments (costs tris)")
     # T85 / T89 (2026-10-19, docs/research/field/2026-10-19/fix-T85-T89.md). Both default off = byte-identical.
+    ap.add_argument("--interior-keyword", default=None,
+                    choices=("ResidentialLow", "ResidentialHigh", "CommercialLow", "CommercialHigh", "Office"),
+                    help="B2 / T304 (night lighting A/B, with --glass win): the _Win interior keyword in the asset name, in place of "
+                         "the recipe's. The importer matches it against the FILE name to pick vanilla's interior atlas "
+                         "(Colossal.AssetPipeline 1.6.2f1 SettingsImporter.cs:295-301; no Hotel set exists; a name with "
+                         "'Residential' also gets ResidentialDecoration, :305-307). _Win rooms light only at night "
+                         "(BatchDataSystem.cs:2644-2648, 1.6.4f1). Default: the recipe's keyword")
+    ap.add_argument("--far-glass", default="lod1", choices=("lod1", "lod12"),
+                    help="B2 / T310: which far LODs carry the plain-glass `_Gls` sub-mesh (tiled kit v2, --glass gls; `_Win` lit rooms keep LOD2 "
+                         "so rooms stay lit past the LOD2 switch). lod1 (default) = LOD1 only: "
+                         "LOD2 is a <= 500-tri silhouette and the shipped far glass doubled or tripled it (L5 480 + 1,142). "
+                         "lod12 = the 1.0.x export (LOD1 and LOD2)")
     ap.add_argument("--glass", default="win", choices=("win", "gls"),
                     help="gls = T85 plain glass: the panes go to a clear `_Gls` sub-mesh (no vanilla fake interiors), a "
                          "backing plate per light group sits behind the glass on an interior palette key (lit ones glow "
@@ -1836,6 +1848,12 @@ def run(recipe, args):
                           signset=not getattr(args, "no_signset", False))
     if getattr(args, "tiled", False):
         recipe = replace(recipe, tiled=True)
+    if getattr(args, "interior_keyword", None) and args.interior_keyword != recipe.interior:
+        if recipe.interior not in recipe.asset:
+            raise RuntimeError(f"{recipe.key}: --interior-keyword needs the recipe keyword {recipe.interior!r} in "
+                               f"its asset name {recipe.asset!r}")
+        recipe = replace(recipe, asset=recipe.asset.replace(recipe.interior, args.interior_keyword),
+                         interior=args.interior_keyword)
     cap_override = None
     if getattr(args, "lod0_cap", None):
         cap_override = {"recipe_cap": recipe.budget.lod0_cap, "proposed_cap": int(args.lod0_cap)}
@@ -2250,7 +2268,8 @@ def run(recipe, args):
             keep = win.name
             win.name = keep + "Near"
             try:
-                cs2_submesh.export_submeshes(win_far, name, subsfx, asset_dir, lods=(1, 2))
+                cs2_submesh.export_submeshes(win_far, name, subsfx, asset_dir,
+                                             lods=(1,) if (subsfx == "Gls" and args.far_glass == "lod1") else (1, 2))
             finally:
                 win.name = keep
         cs2_submesh.export_submeshes(win, name, subsfx, asset_dir, lods=())
@@ -2540,6 +2559,8 @@ def texpass_weather(W, recipe, tp):
         kw["band_skip"] = tuple(tp["band_skip"])
     if tp.get("drip_skip"):
         kw["drip_skip"] = tuple(tp["drip_skip"])
+    if tp.get("roof_skip"):             # B2 / T296: roof parts that stay clean (TileWeather.roof_skip)
+        kw["roof_skip"] = tuple(tp["roof_skip"])
     if tp.get("eave_fade"):             # T275: the slate roof-eave band fades out (TileWeather.eave_fade, cs2_tilesheet)
         kw["eave_fade"] = True
     return _rp(W, **kw) if kw else W

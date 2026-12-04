@@ -3051,8 +3051,8 @@
       "owner": "line lens (pre-pin fallback only)"
     },
     "emissive": {
-      "purpose": 72,
-      "intensity": 0.6,
+      "purpose": 34,
+      "intensity": 0,
       "lamps": 2
     },
     "lane_prefabs": {

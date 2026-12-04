@@ -18,7 +18,8 @@ Layout gates (no bake, seconds):
   the keyword under gls and raises if it is kept. The default build path (glass win, slots v1) never registers a v2 key.
 
 Folder gates (when a letter dir with the eight Y builds is given):
-- F1: each folder has <name>_Gls / _LOD1_Gls / _LOD2_Gls FBX, no _Win FBX, and no interior keyword in the name.
+- F1: each folder has <name>_Gls / _LOD1_Gls FBX (+ _LOD2_Gls only under --far-glass lod12), no _Win FBX, and no
+  interior keyword in the name.
 - F2: manifest. glass.plates >= 1, far_plates.moved >= 1 where a kit hole exists, LOD0 <= cap, LOD1 <= 0.5 LOD0, LOD2 <=
   500. tiled.sheet.emissive_bound is true (every building now has lit plates). tiled.slots_v2 is present with three
   defaults in [0, 1], and the ControlMask gate passed (slots_v2_report raises otherwise).
@@ -176,8 +177,11 @@ def check_folder(root):
         if "glass" not in m:
             continue
         fs = set(os.listdir(os.path.join(root, d)))
-        for sfx in ("_Gls.fbx", "_LOD1_Gls.fbx", "_LOD2_Gls.fbx"):
+        # B2 / T310: LOD2 carries the far glass only under --far-glass lod12 (the 1.0.x exports)
+        far12 = (m.get("args") or {}).get("far_glass", "lod12") == "lod12"
+        for sfx in ("_Gls.fbx", "_LOD1_Gls.fbx") + (("_LOD2_Gls.fbx",) if far12 else ()):
             assert d + sfx in fs, (d, sfx)
+        assert far12 or d + "_LOD2_Gls.fbx" not in fs, (d, "LOD2 glass under --far-glass lod1")
         assert not any(f.endswith("_Win.fbx") for f in fs), d
         assert "CommercialLow" not in d, d
         g = m["glass"]

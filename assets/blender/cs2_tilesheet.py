@@ -2010,6 +2010,10 @@ class TileWeather:
     # an upper window the 0.7 m strip ends mid-wall and reads as a hard gray rectangle hanging from the sill; under a
     # ground-floor window it reaches the base band or the plinth and reads as run-off
     drip_skip: tuple = ()
+    # B2 / T296 (recipe.texpass["roof_skip"]): roof part-name prefixes that take no roof weathering (no eave band, valley
+    # or moss): a 1.4 m entry canopy against the wall read as one big "valley", so the whole canopy sampled the
+    # half-density slate~w cell (slates twice the main roof's size). () = every flag-off build
+    roof_skip: tuple = ()
     # T275 (recipe.texpass["eave_fade"]): on slate roofs the roof-eave band ends at a cell row and the row above takes
     # MOSS_CELL (the moss fades out up the slope). False = the z-cut band (every flag-off build)
     eave_fade: bool = False
@@ -2084,8 +2088,10 @@ class _WeatherCtx:
         skip = tuple(getattr(rules, "band_skip", ()) or ())
         self.no_base = np.array([bool(skip) and part_name(int(p)).startswith(skip) for p in parts_t], bool)
         self.wall = np.abs(self.n[:, 2]) < 0.35
+        rskip = tuple(getattr(rules, "roof_skip", ()) or ())
         self.roof = np.array([(self.n[i, 2] >= 0.35 and self.wkey[i] is not None and
-                               _bt(W_CLASS, base_key(self.wkey[i])) in ("slate", "metal_roof")) for i in range(nt)])
+                               _bt(W_CLASS, base_key(self.wkey[i])) in ("slate", "metal_roof") and
+                               not (rskip and part_name(int(parts_t[i])).startswith(rskip))) for i in range(nt)])
         # roof eave height per part (lowest z of its roof-class faces)
         self.part_eave = {}
         self.fade_top = {}              # T275: tri -> the cell row its eave fade takes (setup_eave_fade)

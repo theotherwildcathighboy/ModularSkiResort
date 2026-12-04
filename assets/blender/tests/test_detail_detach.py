@@ -631,7 +631,10 @@ def shipped():
                   and em.get("map") is None and em.get("lit_texels", 1) == 0 and em.get("cool_texels", 1) == 0
                   and not fd.get("lamp_parts_left") and "emissive_map" in fd
                   and ce.get("lamps") == 0 and ce.get("map") is None and ce.get("purpose") is None
-                  and ce.get("intensity") is None and ce.get("was") == {"purpose": 72, "intensity": 0.6},
+                  # `was` records the generator contract at export time: the shipped A-F manifests carry the old 72 / 0.6
+                  # line, builds since B2 carry 34 / 0 (T310 emissive audit); neither is a value to paste (no map)
+                  and ce.get("intensity") is None
+                  and ce.get("was") in ({"purpose": 72, "intensity": 0.6}, {"purpose": 34, "intensity": 0.0}),
                   f"{kind} D2 fine: NO {name}_Emissive.png (folder {len(os.listdir(folder))} files), manifest "
                   f"files {len(m.get('files') or {})}, emissive block {em.get('map')} / lit {em.get('lit_texels')}, "
                   f"contract.emissive {ce.get('map')} / purpose {ce.get('purpose')}, lamp_ parts "

@@ -1072,6 +1072,7 @@ FLAG_RIPPLE2_AMP = 0.07        # 0.04 read as one crease, 0.10 folds the fly end
 FLAG_RIPPLE2_WAVES = 2.9
 FLAG_RIPPLE2_LEAN = -1.5
 FLAG_RIPPLE2_PHASE = 0.7
+FLAG_HOIST_IN = 0.03            # flag_mast(hoist=FLAG_HOIST_IN): the ripple cloth starts inside the 0.05 m mast
 
 
 class flag_kit:
@@ -1292,17 +1293,19 @@ def cull_selfcheck():
     return out
 
 
-def _flag_cloth_point(O, run, front, fw, fh, zc0, t, s, off=0.0):
+def _flag_cloth_point(O, run, front, fw, fh, zc0, t, s, off=0.0, hoist=None):
     """A point of the rippled cloth: t along the fly (0 hoist, 1 fly), s up the cloth (0 bottom, 1 top), off = the
-    sheet's own offset along `front` (+-0.005 for the two faces of the 1 cm cloth)."""
+    sheet's own offset along `front` (+-0.005 for the two faces of the 1 cm cloth). hoist (flag_mast's kwarg, None = the
+    old 0.06 m from the mast axis, vertex for vertex): the hoist edge's distance from the axis. The fly end stays put."""
     wave = FLAG_RIPPLE_AMP * fw * (t ** 0.8) * math.sin(2.0 * math.pi * FLAG_RIPPLE_WAVES * t - FLAG_RIPPLE_LEAN * s)
     wave += FLAG_RIPPLE2_AMP * fw * (t ** 1.3) * math.sin(2.0 * math.pi * FLAG_RIPPLE2_WAVES * t - FLAG_RIPPLE2_LEAN * s
                                                           + FLAG_RIPPLE2_PHASE)
     z = zc0 + s * fh * (1.0 - FLAG_RIPPLE_DROOP * t)
-    return O + run * (0.06 + fw * t) + front * (wave + off) + Vector((0.0, 0.0, z))
+    along = 0.06 + fw * t if hoist is None else hoist + (0.06 + fw - hoist) * t
+    return O + run * along + front * (wave + off) + Vector((0.0, 0.0, z))
 
 
-def _flag_ripple_slab(g, O, run, front, fw, fh, zc0):
+def _flag_ripple_slab(g, O, run, front, fw, fh, zc0, hoist=None):
     """The rippled accent cloth: both 1 cm-apart sheets and the hoist / fly edges. The top and bottom 1 cm rims are left
     open (4 x FLAG_RIPPLE_SEGS tris that no game camera resolves); that pays for the denser strips. 8 n + 4 -> 4 n + 4."""
     n = FLAG_RIPPLE_SEGS
@@ -1310,24 +1313,24 @@ def _flag_ripple_slab(g, O, run, front, fw, fh, zc0):
     for sg in (1.0, -1.0):
         off = 0.005 * sg
         for a, b in zip(ts, ts[1:]):
-            g.poly([_flag_cloth_point(O, run, front, fw, fh, zc0, a, 0.0, off),
-                    _flag_cloth_point(O, run, front, fw, fh, zc0, b, 0.0, off),
-                    _flag_cloth_point(O, run, front, fw, fh, zc0, b, 1.0, off),
-                    _flag_cloth_point(O, run, front, fw, fh, zc0, a, 1.0, off)], front * sg)
+            g.poly([_flag_cloth_point(O, run, front, fw, fh, zc0, a, 0.0, off, hoist=hoist),
+                    _flag_cloth_point(O, run, front, fw, fh, zc0, b, 0.0, off, hoist=hoist),
+                    _flag_cloth_point(O, run, front, fw, fh, zc0, b, 1.0, off, hoist=hoist),
+                    _flag_cloth_point(O, run, front, fw, fh, zc0, a, 1.0, off, hoist=hoist)], front * sg)
     for t, out in ((0.0, -run), (1.0, run)):
-        g.poly([_flag_cloth_point(O, run, front, fw, fh, zc0, t, 0.0, 0.005),
-                _flag_cloth_point(O, run, front, fw, fh, zc0, t, 0.0, -0.005),
-                _flag_cloth_point(O, run, front, fw, fh, zc0, t, 1.0, -0.005),
-                _flag_cloth_point(O, run, front, fw, fh, zc0, t, 1.0, 0.005)], out)
+        g.poly([_flag_cloth_point(O, run, front, fw, fh, zc0, t, 0.0, 0.005, hoist=hoist),
+                _flag_cloth_point(O, run, front, fw, fh, zc0, t, 0.0, -0.005, hoist=hoist),
+                _flag_cloth_point(O, run, front, fw, fh, zc0, t, 1.0, -0.005, hoist=hoist),
+                _flag_cloth_point(O, run, front, fw, fh, zc0, t, 1.0, 0.005, hoist=hoist)], out)
     if CULL_KIT.get("version", 1) >= 2:
         # cull kit v2 (T273): the see-through gate resolves the open 1 cm rims (L3, 6.7 px at 20 m), so they close again
         # (+4 n tris)
         for s, out in ((0.0, Vector((0.0, 0.0, -1.0))), (1.0, Vector((0.0, 0.0, 1.0)))):
             for a, b in zip(ts, ts[1:]):
-                g.poly([_flag_cloth_point(O, run, front, fw, fh, zc0, a, s, 0.005),
-                        _flag_cloth_point(O, run, front, fw, fh, zc0, b, s, 0.005),
-                        _flag_cloth_point(O, run, front, fw, fh, zc0, b, s, -0.005),
-                        _flag_cloth_point(O, run, front, fw, fh, zc0, a, s, -0.005)], out)
+                g.poly([_flag_cloth_point(O, run, front, fw, fh, zc0, a, s, 0.005, hoist=hoist),
+                        _flag_cloth_point(O, run, front, fw, fh, zc0, b, s, 0.005, hoist=hoist),
+                        _flag_cloth_point(O, run, front, fw, fh, zc0, b, s, -0.005, hoist=hoist),
+                        _flag_cloth_point(O, run, front, fw, fh, zc0, a, s, -0.005, hoist=hoist)], out)
 
 
 def _eave_tip(spec, g, side):
@@ -3063,7 +3066,7 @@ def door_unit(name, wall, u, w, h, zf, *, leaves=None, room=None, glass_room=Non
 
 
 def entry_v2(name, wall, u, w, h, sidelights, canopy, lamps, room, z, sidelight_w, surround_mat,
-             glass, glass_room):
+             glass, glass_room, canopy_mat="metal_roof"):
     """entry() under door_kit(): the old surround's half width still sizes the canopy and
     places the lamps (byte-identical canopy / brackets / lanterns)."""
     zf = _lift(z)
@@ -3091,7 +3094,7 @@ def entry_v2(name, wall, u, w, h, sidelights, canopy, lamps, room, z, sidelight_
         cc = cpt.y if ax == "X" else cpt.x
         for k, sg in enumerate((-1.0, 1.0)):
             parts += roof_slab(f"{name}canopy{k}", ax, a0, a1, cc + sg * cw, z_e,
-                               cc - sg * 0.1, ridge + 0.1 * tp, 0.16, mat="metal_roof")
+                               cc - sg * 0.1, ridge + 0.1 * tp, 0.16, mat=canopy_mat)
         for k, sg in enumerate((-1.0, 1.0)):
             at = wall_point(wall, u + sg * (cw - 0.3), z_e - 0.15, 0.0)
             parts += bracket(f"{name}canopy{k}", tuple(at), wall.side, span=depth - 0.2,
@@ -3138,12 +3141,14 @@ def curtain_wall(name, wall, u0, u1, z0, z1, grid_u=1.6, transom_at=3.0, mullion
 
 
 def entry(name, wall, u, w=1.8, h=2.4, sidelights=0, canopy=None, lamps=2, room=None,
-          z=0.0, sidelight_w=0.9, surround_mat="timber_heavy", glass=True, glass_room=None):
+          z=0.0, sidelight_w=0.9, surround_mat="timber_heavy", glass=True, glass_room=None,
+          canopy_mat="metal_roof"):
     """`entry_<name>` timber surround, with these parts:
     - the surround: 0.26 deep (0.18 proud, 0.08 buried), +0.2 each side, head 0.30 above the door
     - two cs2_kit.door leaves (`door_`, w/2 each)
     - sidelight panes `win_<room>_<name>s<k>`
-    - optional `canopy=(depth, pitch_deg)` gable porch (`roof_<name>canopy0/1`, `bracket_`)
+    - optional `canopy=(depth, pitch_deg)` gable porch (`roof_<name>canopy0/1`, `bracket_`), roofed in `canopy_mat`
+      (default "metal_roof"; T296: a recipe passes its main roof key: one architect, one palette)
     - `lamps` lanterns (`lamp_`) at 2.2 m.
 
     z = floor height of the doorway. Closed parts never start below GROUND_LIFT (engine band).
@@ -3153,7 +3158,7 @@ def entry(name, wall, u, w=1.8, h=2.4, sidelights=0, canopy=None, lamps=2, room=
     room = room or f"entry{name}"
     if DOOR_KIT["version"] == 2:
         return entry_v2(name, wall, u, w, h, sidelights, canopy, lamps, room, z, sidelight_w,
-                        surround_mat, glass, glass_room)
+                        surround_mat, glass, glass_room, canopy_mat)
     zf = _lift(z)
     n, _t = _SIDES[wall.side]
     sl = int(sidelights)
@@ -3188,7 +3193,7 @@ def entry(name, wall, u, w=1.8, h=2.4, sidelights=0, canopy=None, lamps=2, room=
         cc = cpt.y if ax == "X" else cpt.x
         for k, sg in enumerate((-1.0, 1.0)):
             parts += roof_slab(f"{name}canopy{k}", ax, a0, a1, cc + sg * cw, z_e,
-                               cc - sg * 0.1, ridge + 0.1 * tp, 0.16, mat="metal_roof")
+                               cc - sg * 0.1, ridge + 0.1 * tp, 0.16, mat=canopy_mat)
         for k, sg in enumerate((-1.0, 1.0)):
             at = wall_point(wall, u + sg * (cw - 0.3), z_e - 0.15, 0.0)
             parts += bracket(f"{name}canopy{k}", tuple(at), wall.side, span=depth - 0.2,
@@ -3775,7 +3780,7 @@ def lantern(name, at, normal, kind="wall", h=0.45, w=0.25):
 
 
 def flag_mast(name, x, y, h=8.0, flag=(1.6, 1.0), *, z0=GROUND_LIFT, along="X", face=False,
-              fine=False):
+              fine=False, hoist=None):
     """`flag_<name>` 6-seg mast r 0.05 from GROUND_LIFT (closed, not a ground part: it is deleted at LOD1) to h,
     `flagpanel_<name>` 0.01 slab (mat accent, slot 2).
 
@@ -3792,7 +3797,14 @@ def flag_mast(name, x, y, h=8.0, flag=(1.6, 1.0), *, z0=GROUND_LIFT, along="X", 
     its foot) and a 6 x 3 ball finial (FINIAL_R) sitting on the cap. The cloth is unchanged. 58 tris instead of 20.
 
     Flag kit v2 (FLAG_KIT, T174): the accent cloth ripples (_flag_cloth_point), 100 tris instead of 12. Emblem faces
-    (face=True) stay flat single quads: the label painter needs one quad."""
+    (face=True) stay flat single quads: the label painter needs one quad.
+
+    hoist (1.1 backlog B2, 2026-12-03; None = the old geometry, vertex for vertex): the rippled cloth's hoist edge this far
+    from the mast axis, the fly end unchanged. The old hoist stood 0.06 m out, 1 cm off the 0.05 m mast: the cull's contact
+    ray deleted that hoist edge (it faces the mast 1 cm away), and through the open edge the inside of the far sheet
+    showed (the see-through gate: L3 banner hoists 12.2 / 8.9 / 4.9 px, the school pennant 12.4 px). FLAG_HOIST_IN (0.03)
+    starts the cloth inside the mast (12-seg inradius 0.048, 6-seg 0.043), so no gap is left to see into. Ripple cloth
+    only (flags v2, face=False)."""
     if str(along).upper() not in ("X", "Y"):
         raise ValueError(f"flag_mast {name}: along {along!r} (X | Y)")
     _check_foot(f"flag_mast {name}", z0)
@@ -3814,7 +3826,7 @@ def flag_mast(name, x, y, h=8.0, flag=(1.6, 1.0), *, z0=GROUND_LIFT, along="X", 
         run = Vector((0.0, 1.0, 0.0)) if ay else Vector((1.0, 0.0, 0.0))
         O = Vector((float(x), float(y), 0.0))
         return parts + _single(f"flagpanel_{name}",
-                               lambda g: _flag_ripple_slab(g, O, run, front, fw, fh, zc0), "accent")
+                               lambda g: _flag_ripple_slab(g, O, run, front, fw, fh, zc0, hoist=hoist), "accent")
     if not face:
         if ay:
             parts += box_part(f"flagpanel_{name}", (x - 0.005, y + 0.06, zc0),
@@ -4197,9 +4209,25 @@ class _GeoSet:
             raise ValueError(f"gear matkey {mat!r} not in BLDG_MATERIALS")
         return self.g.setdefault(mat, _Geo())
 
-    def finish(self, base):
+    def finish(self, base, double_sided=False):
         parts = []
         keys = sorted(self.g, key=lambda m: GEAR_CODE.get(m, m))
+        if double_sided:                    # B2 OC5: every gear face gets its flipped twin (see ski_gear double_sided)
+            for mat in keys:
+                bm = self.g[mat].bm
+                dup = bmesh.ops.duplicate(bm, geom=list(bm.faces))
+                twins = [f for f in dup["geom"] if isinstance(f, bmesh.types.BMFace)]
+                bmesh.ops.reverse_faces(bm, faces=twins)
+                # 1 mm behind the original along the twin's normal: a later merge-by-distance never fuses the pair, and
+                # the see-through gate reads the twin as a front face within its 3 mm coplanar band
+                moves = {}
+                for tf in twins:
+                    tf.normal_update()
+                    for tv in tf.verts:
+                        moves.setdefault(tv, Vector()).__iadd__(tf.normal)
+                for tv, nv in moves.items():
+                    if nv.length > 1e-9:
+                        tv.co += nv.normalized() * GEAR_TWIN_GAP
         for mat in keys:
             zmin = min(v.co.z for v in self.g[mat].bm.verts)
             if zmin < GROUND_LIFT - 1e-6:
@@ -4219,7 +4247,10 @@ def _gear_entry(e, ski_mat):
     return j, sg, kind, colour, L
 
 
-def ski_gear(name, items, *, bindings=False):
+GEAR_TWIN_GAP = 0.001       # ski_gear(double_sided=True): the reversed twin sits 1 mm behind its face
+
+
+def ski_gear(name, items, *, bindings=False, double_sided=False):
     """Free-standing real gear leaning on something (detail pass 1: the "leaning singles"): items = ((kind, foot, lean_to,
     color, length), ...), kind in GEAR_KINDS. `foot` = the tail / basket end on grade (z >= GROUND_LIFT + 0.01), `lean_to` =
     the point of the support (post face, wall) the item's BACK touches. The width runs horizontally across the lean, and the
@@ -4227,7 +4258,12 @@ def ski_gear(name, items, *, bindings=False):
     the racks.
 
     bindings=False (default): no binding blocks on skis or boards, here or on any rack (2026-10-11). True is the
-    detail-pass-1 geometry, for tests only."""
+    detail-pass-1 geometry, for tests only.
+
+    double_sided=True (B2, OC5 / the see-through list): every face also gets a reversed twin (new vertices at the same
+    positions, so normals stay hard). The gear strips are single sheets (a ski pair = two top sheets 36 mm apart, a board =
+    top + base), and CS2 draws single-sided: the L1 leaning singles showed 14-208 px see-through clusters at play angles.
+    Twins never z-fight (only one of each pair faces the camera). Default False = every build byte-identical."""
     G = _GeoSet()
     for kind, foot, lean, colour, L in items:
         F, T = Vector(foot), Vector(lean)
@@ -4242,7 +4278,7 @@ def ski_gear(name, items, *, bindings=False):
         if n.dot(hz) < 0.0:
             n = -n
         _gear_into(G, kind, F + n * GEAR_BACK[kind], d, a, n, float(L), colour, bindings)
-    return G.finish(f"skirack_{name}g")
+    return G.finish(f"skirack_{name}g", double_sided=double_sided)
 
 
 def painted_board(name, wall, u, z, w, h, t=0.06, frame=0.06, mat="trim", density_w=None,

@@ -425,7 +425,8 @@ _FASCIA_X = AFRAME_L1["S2_X1"] + AFRAME_L1["OVER"] + 0.36     # just past the E 
 _POLE_X = AFRAME_L1["DECK_X1"] + 0.12                          # outside rail F
 L1_STRINGS = (-19.6, -15.3, 15.3, 19.6)     # festoon y: between / outside the umbrella rows
 L1_DETAIL = (
-    Extra("ski_gear", dict(name="lean", items=L1_LEANING)),
+    # B2 OC5: the leaning singles are drawn double-sided (single sheets read as 14-208 px see-through holes, r7-tex l1 NOTE 7)
+    Extra("ski_gear", dict(name="lean", items=L1_LEANING, double_sided=True)),
     Extra("painted_board", dict(name="resortE", wall=("-X", -17.15), u=0.0,
                                 z=3.31 + SIGN_FRAME, w=1.0 - 2 * SIGN_FRAME,
                                 h=1.0 - 2 * SIGN_FRAME, t=0.05, frame=SIGN_FRAME,

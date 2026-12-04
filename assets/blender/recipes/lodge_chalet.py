@@ -533,7 +533,8 @@ def build_chalet(recipe, opts):
                        ridge_at=0.5 * (py0 + py1), mat="timber_shake")
     # ---- flags (slot 2 banners) -----------------------------------------------------------------
     for k, y in enumerate(MAST_YS):
-        P += K.flag_mast(f"m{k}", MAST_X, y, h=8.0, flag=(0.8, 2.4), **fk)
+        # B2 see-through list: the banner's hoist edge starts inside the mast (the v2 cull deleted the 1 cm-off edge: slits)
+        P += K.flag_mast(f"m{k}", MAST_X, y, h=8.0, flag=(0.8, 2.4), hoist=K.FLAG_HOIST_IN, **fk)
     # ---- facades ----------------------------------------------------------------------------------
     gs, f1s, l2s = 0.90, G_TOP + 0.90, L1_TOP + 0.90
     wBE, wBS, wBN, wBW = (WallRef("+X", B_X1), WallRef("-Y", B_Y0), WallRef("+Y", B_Y1),

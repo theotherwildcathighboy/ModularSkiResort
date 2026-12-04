@@ -1398,6 +1398,9 @@ BOARDS = {
     "lowerbar": dict(layout="plate", size=(0.70, 0.55), style="yellow", picto="lowerbar", words=("LOWER", "BAR")),
     "raisebar": dict(layout="plate", size=(0.70, 0.55), style="yellow", picto="raisebar", words=("RAISE", "BAR")),
     "tipsup": dict(layout="plate", size=(0.70, 0.55), style="yellow", picto="tipsup", words=("KEEP", "TIPS UP")),
+    # T309: the same placard without the dark backer plate, wrapped on the FG top's attached end tower (lift_tower
+    # --tipsign paints it at the wrap's own size, height / width = PLACARD_RATIO)
+    "tipsup_wrap": dict(layout="placard", size=(0.42, 0.609), style="yellow", picto="tipsup", words=("KEEP", "TIPS UP")),
     "unload": dict(layout="plate", size=(0.70, 0.55), style="yellow", picto="unload", words=("UNLOAD",)),
     "stay": dict(layout="plate", size=(0.70, 0.55), style="yellow", picto="stay", words=("STAY", "SEATED")),
     "waithere": dict(layout="landscape", size=(0.60, 0.35), style="yellow", picto="feet", words=("WAIT", "HERE")),
