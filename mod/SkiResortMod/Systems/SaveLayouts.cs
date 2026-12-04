@@ -113,6 +113,10 @@ namespace SkiResortMod.Systems
                                    "m_Spare:i32")),
             new Layout("SkiTrailPoint", "TrailPoint", KindBuffer,
                 new LayoutVersion(1, 21, "m_X:i32 m_Z:i32 m_Width:i32 m_Flags:i32 m_Aux:i32")),
+            // 1.1 (T3, per-segment trail snow): one element per 10 m spine segment, a NEW type (PLAN-1.1 "New persisted types" row 19).
+            // Closes critique finding 7: the wear field and the groom / ice frame stamps (stamps, never ages).
+            new Layout("SkiTrailSnow", "TrailSnow", KindBuffer,
+                new LayoutVersion(1, 25, "m_DepthMm:i32 m_Wear:i32 m_GroomFrame:i32 m_IceFrame:i32 m_Flags:i32 m_Aux:i32")),
         };
         // FROZEN-END
 

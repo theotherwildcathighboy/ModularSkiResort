@@ -729,6 +729,7 @@ namespace SkiResortMod.Systems
         private SkiRunOwnershipSystem m_Ownership; // the bound test (IsRunBound)
         private SkiRunPropSystem m_RunProps;       // a cat track's gun switch (CatTrackGunsOn): Off opens on natural snow only (GetRunSnow)
         private TrailSystem m_Trails;              // the shadowed-area test (T2c): a converted area is never injected or billed
+        private TrailSnowSystem m_TrailSnow;       // T3: a trail's snow, open state and bill (GetRunSnow, PisteUpkeep, the cat-track reads)
 
         private EntityQuery m_RunScanQuery;        // live run polygons (prefab-filtered)
         private EntityQuery m_PrefabScanQuery;     // name-resolution fallback
@@ -966,6 +967,26 @@ namespace SkiResortMod.Systems
         /// <summary>False from a load to its first evaluated pass: GunSeasonNow is not observed yet (the hub's gun line waits).</summary>
         internal bool GunSeasonKnown => m_GunSeasonKnown;
 
+        /// <summary>T3: the gun season for the trail model: this pass's value once known, else the calendar rule on the climate's season and
+        /// date (the injection may be idle or off: a trail city with no polygon run never runs a real pass).</summary>
+        internal bool GunSeasonForTrails
+        {
+            get
+            {
+                if (m_GunSeasonKnown)
+                    return m_PassGunSeason;
+                if (m_ClimateSystem == null || m_TimeSystem == null)
+                    return true;
+                return SnowGunPlumeRules.InGunSeason(m_ClimateSystem.currentSeasonName, m_TimeSystem.normalizedDate, m_GunWinterStart, m_GunWinterEnd);
+            }
+        }
+
+        /// <summary>T3: the trails the measure-only readback keeps measured (their natural snow, TrySampleDepthM).</summary>
+        private int TrailsToMeasure => m_TrailSnow != null ? m_TrailSnow.TrailCount : 0;
+
+        /// <summary>T3: a trail's published state or multiplier changed (TrailSnowSystem): the score's watcher re-reads.</summary>
+        internal void NoteTrailSnowChanged() => m_RunSnowGeneration++;
+
         /// <summary>Whether a cat track's guns can run: bound (only bound runs are scheduled or billed, as for a gun run), the gun season and part of
         /// the track cold enough for the guns, with the switch on (their reach, freezing + the margin). While the injection runs and the track has
         /// a model: by the air at the track now (TrackMadeSnow.GunReach, RunSnowRules.TrackGunsCanRun), as its made snow follows (T220, bridge pass
@@ -974,6 +995,8 @@ namespace SkiResortMod.Systems
         /// (SkiRunUpkeepSystem.TrackUpkeepOf) and the stats' cost row. No state: a cat track stays out of the fold.</summary>
         internal bool CatTrackGunsCanRun(Entity run, float bottomY, float topY)
         {
+            if (m_TrailSnow != null && m_TrailSnow.ModelOf(run) is TrailSnowModel tm)   // T3: a cat-track trail's own model
+                return IsRunBound(run) && m_TrailSnow.GunSeason && tm.ColdAreaM2 > 0f && tm.Features.Snowmaking;
             if (!IsRunBound(run))
                 return false;
             bool inSeason = m_GunSeasonKnown && m_PassGunSeason;
@@ -987,6 +1010,8 @@ namespace SkiResortMod.Systems
         /// alone, T223). At the gun stop depth or too warm: no plume. Otherwise CatTrackGunsCanRun's day-mean rule.</summary>
         internal bool CatTrackGunsMakingSnow(Entity run, float bottomY, float topY)
         {
+            if (m_TrailSnow != null && m_TrailSnow.ModelOf(run) != null)   // T3: a cat-track trail's own model
+                return IsRunBound(run) && m_TrailSnow.GunsMaking(run);
             if (IsRunBound(run) && TryGetCatTrackModel(run, out RunSnowRules.TrackMadeSnow made))
                 return m_GunSeasonKnown && m_PassGunSeason && RunSnowRules.TrackGunsBuilding(made);
             return CatTrackGunsCanRun(run, bottomY, topY);
@@ -1007,6 +1032,8 @@ namespace SkiResortMod.Systems
         /// 0 for a track not stepped this load or out of the gun season.</summary>
         internal float CatTrackGunsMakingShare(Entity run)
         {
+            if (m_TrailSnow != null && m_TrailSnow.ModelOf(run) is TrailSnowModel tm)   // T3: a cat-track trail's own model
+                return tm.PlanAreaM2 > 0f ? tm.MakingAreaM2 / tm.PlanAreaM2 : 0f;
             if (!m_GunSeasonKnown || !m_PassGunSeason || !m_TrackMade.TryGetValue(run, out RunSnowRules.TrackMadeSnow made))
                 return 0f;
             return made.MakingShare;
@@ -1099,8 +1126,22 @@ namespace SkiResortMod.Systems
         /// <summary>The hectares a piste is billed for by feature (SkiRunUpkeepRates.PisteUpkeep): its active texels for snowmaking, those plus
         /// its stopped texels for grooming and lights, each capped at its plan area (SkiRunUpkeepSystem.BilledHa). The one rule the upkeep
         /// charge, its per-area booking and the hub's rows read. Main thread.</summary>
+        /// <summary>T3: a trail's bill, sum(segment area x rate) (TrailSnowRules.Upkeep), only while bound (as a run). False for a non-trail
+        /// or a trail before its first pass. The piste and the cat-track readers both go through it.</summary>
+        internal bool TryTrailUpkeep(Entity run, out RunUpkeep u)
+        {
+            u = default;
+            if (m_TrailSnow == null || !m_TrailSnow.TryUpkeep(run, out RunUpkeep t))
+                return false;
+            if (IsRunBound(run))
+                u = t;
+            return true;
+        }
+
         internal RunUpkeep PisteUpkeep(Entity run, RunFeatures f, float planAreaM2)
         {
+            if (TryTrailUpkeep(run, out RunUpkeep trailUpkeep))
+                return trailUpkeep;
             float texelHa = TexelAreaM2 / 10000f;
             int active = m_RunTexels.TryGetValue(run, out int a) ? a : 0;
             int stopped = RunStoppedTexels(run);
@@ -1147,7 +1188,12 @@ namespace SkiResortMod.Systems
         /// Open, Multiplier 1 (Share and depth are still the measured or estimated values, for display). Always answers.</summary>
         internal RunSnow GetRunSnow(Entity run, RunKind kind, float bottomY, float topY)
         {
-            if (!m_RunSnow.TryGetValue(run, out RunSnow s))
+            // T3: a trail reads its own per-segment model (TrailSnowSystem). Before its first pass it falls to the estimate below.
+            RunSnow s = default;
+            bool found = m_TrailSnow != null && m_TrailSnow.TryGetRunSnow(run, out s);
+            if (!found)
+                found = m_RunSnow.TryGetValue(run, out s);
+            if (!found)
             {
                 // not in the table (injection disabled or not armed, run unbound or off the map,
                 // no pass yet) → the day-mean estimate. A groomed run's prefab kind becomes its snow kind (its gun slider is its
@@ -1278,6 +1324,7 @@ namespace SkiResortMod.Systems
             m_Ownership = World.GetOrCreateSystemManaged<SkiRunOwnershipSystem>();
             m_RunProps = World.GetOrCreateSystemManaged<SkiRunPropSystem>();
             m_Trails = World.GetOrCreateSystemManaged<TrailSystem>();   // the shadowed-area test (T2c)
+            m_TrailSnow = World.GetOrCreateSystemManaged<TrailSnowSystem>();   // T3: the trail branch of the run reads
             m_ClimateSystem = World.GetOrCreateSystemManaged<ClimateSystem>();       // the season's name
 
             m_RunScanQuery = GetEntityQuery(new EntityQueryDesc
@@ -1759,14 +1806,14 @@ namespace SkiResortMod.Systems
                 EndSkipIfOpen(stats, now);
                 // A natural-only city reads the snow map through the non-blocking measure-only readback (also ends an open episode when no natural
                 // run is left).
-                MaybeRequestMeasure(frame, "only natural runs are placed", stats.NaturalScheduled, now);
+                MaybeRequestMeasure(frame, "only natural runs are placed", stats.NaturalScheduled + TrailsToMeasure, now);
                 if (stats.NaturalScheduled > 0)
                     SetIdle($"no injected run placed — {stats.NaturalScheduled} natural run(s) and cat track(s) measured only " +
                             $"(async snow-map readback every {RunSnowRules.MeasureIntervalFrames} sim frames)");
                 else
                 {
                     SetIdle("no run polygons placed");
-                    m_NoRunsSettled = stats.NaturalTotal == 0 && stats.UnboundRuns == 0;
+                    m_NoRunsSettled = stats.NaturalTotal == 0 && stats.UnboundRuns == 0 && TrailsToMeasure == 0;
                 }
                 return;
             }
@@ -1779,7 +1826,7 @@ namespace SkiResortMod.Systems
                 // T183: no real pass runs here, so the bound injected runs need the measure-only readback too. Without it their snapshot
                 // expires after MaxSnapshotAgeFrames and they fall to the day-mean estimate, which can call a bare run open (a summer city
                 // with no natural run). BuildMask measures them from the measure-only snapshot (ChooseSnapshot).
-                MaybeRequestMeasure(frame, "no managed texel to top up", stats.NaturalScheduled + (totalRuns - stats.UnboundRuns), now);
+                MaybeRequestMeasure(frame, "no managed texel to top up", stats.NaturalScheduled + (totalRuns - stats.UnboundRuns) + TrailsToMeasure, now);
                 SetIdle(stats.UnboundRuns == totalRuns
                     ? $"all {totalRuns} run(s) UNBOUND — no Ski Area Welcome Sign within " +
                       "5 km owns them; place a gate and the next sweep arms them"
@@ -1811,7 +1858,7 @@ namespace SkiResortMod.Systems
             if (skip != TopupSkip.None)
             {
                 NoteSkip(skip, stats, ambient, now, tMask);
-                MaybeRequestMeasure(frame, skip == TopupSkip.Dry ? "dry skip" : "packed skip", stats.NaturalScheduled, now);
+                MaybeRequestMeasure(frame, skip == TopupSkip.Dry ? "dry skip" : "packed skip", stats.NaturalScheduled + TrailsToMeasure, now);
                 m_LastIdleReason = null;   // not idle: the next idle spell logs again
                 return;
             }

@@ -1,0 +1,404 @@
+// The per-segment snow of the spine trails, live (1.1, PLAN-1.1 T3). The model is TrailSnowRules (pure, tests/TrailBatch TB-S*); this
+// system feeds it and owns the saved row 19 (SkiTrailSnow buffer, one element per 10 m segment).
+//   * Every StepFrames sim frames (GameSimulation, after the injection, so the snapshot it reads is the one the injection just used): the air
+//     (SnowLineSystem's coefficients), the gun season (the injection's pass value), the dark window (SkiDarkSignalSystem: grooming at
+//     night, traffic and sun by day), the natural snow per segment from the injection's newest snapshot (TrySampleDepthM, NaN without one)
+//     and the CCC traffic estimate (S1a's per-segment skiers replace it through SetTraffic). dt = the sim frames since the last pass.
+//   * Write-through: after each pass every trail's buffer holds the live fields (Write keeps the spare bits) and SkiTrail.m_Flags bit 7
+//     (TrailRules.FlagOpen) the open state, so a save at any frame holds them and a load does not flicker. Gun state and the band merge
+//     are rebuilt at load (TrailSnowRules.Seed), as in 1.0.x.
+//   * Shape edits (TrailSystem.Version): a trail whose segment count changed is resampled by arc length (TrailSnowRules.Resample) and logged;
+//     never an error. Every RelayoutPasses passes the geometry is laid again on today's terrain (a terraform brush moves heights).
+//   * Readers (main thread): GetRunSnow (score, stats, hub, groomers) through SkiSnowInjectionSystem.GetRunSnow's trail branch, the bill
+//     through SkiSnowInjectionSystem.PisteUpkeep and SkiRunUpkeepSystem.TrackUpkeepOf, the plumes (GunsMaking), the ribbon (ModelOf,
+//     LookVersion). A state or multiplier change bumps the injection's RunSnowGeneration, so the score's watcher re-reads.
+// Game mode only. A one-shot "!!!" disables the system until the next load.
+
+using System;
+using System.Collections.Generic;
+using Colossal.Serialization.Entities;
+using Game;
+using Game.Simulation;
+using Unity.Entities;
+using Unity.Mathematics;
+
+namespace SkiResortMod.Systems
+{
+    public sealed partial class TrailSnowSystem : GameSystemBase
+    {
+        private const string Tag = "TrailSnow";
+
+        /// <summary>Sim frames between two passes: 512 = 2.8 game minutes (the model's melt and build are integrated exactly over dt, so the
+        /// cadence only sets how fast a state change shows). At sim speed 8 (about 470 frames a second) a little under one pass a second.</summary>
+        private const uint StepFrames = 512;
+
+        /// <summary>Passes between two re-layouts on today's terrain (about 1.5 game hours).</summary>
+        private const int RelayoutPasses = 32;
+
+        /// <summary>Passes between two status lines in the log (about one game day).</summary>
+        private const int LogPasses = 512;
+
+        private TrailSystem m_Trails;
+        private SkiSnowInjectionSystem m_Injection;
+        private SnowLineSystem m_SnowLine;
+        private SimulationSystem m_Simulation;
+        private SkiDarkSignalSystem m_Dark;
+        private TerrainSystem m_Terrain;
+
+        private readonly Dictionary<Entity, TrailSnowModel> m_Models = new Dictionary<Entity, TrailSnowModel>();
+        private readonly Dictionary<Entity, float[]> m_Traffic = new Dictionary<Entity, float[]>();
+        private readonly List<Entity> m_Gone = new List<Entity>();
+        private int m_SeenVersion = -1;
+        private uint m_LastFrame;
+        private bool m_First = true;
+        private bool m_Game;
+        private bool m_Disabled;
+        private int m_Passes;
+        private int m_LookVersion;
+        private double m_PassMsSum;
+        private double m_PassMsMax;
+        private int m_Resampled;
+
+        /// <summary>++ when any trail's look changed (depth step, ice, bare, a trail added or removed): the ribbon rebuilds what changed.</summary>
+        internal int LookVersion => m_LookVersion;
+
+        /// <summary>Trails with a live model (the injection keeps its measure readback alive for them).</summary>
+        internal int TrailCount => m_Models.Count;
+
+        /// <summary>The gun season of the last pass.</summary>
+        internal bool GunSeason { get; private set; }
+
+        public override int GetUpdateInterval(SystemUpdatePhase phase) => 16;
+
+        protected override void OnCreate()
+        {
+            base.OnCreate();
+            m_Trails = World.GetOrCreateSystemManaged<TrailSystem>();
+            m_Injection = World.GetOrCreateSystemManaged<SkiSnowInjectionSystem>();
+            m_SnowLine = World.GetOrCreateSystemManaged<SnowLineSystem>();
+            m_Simulation = World.GetOrCreateSystemManaged<SimulationSystem>();
+            m_Dark = World.GetOrCreateSystemManaged<SkiDarkSignalSystem>();
+            m_Terrain = World.GetOrCreateSystemManaged<TerrainSystem>();
+            Mod.Log.Info($"{nameof(TrailSnowSystem)} created (per-segment trail snow: 1-D model, open state, bill, row 19)");
+        }
+
+        protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode)
+        {
+            base.OnGameLoadingComplete(purpose, mode);
+            m_Game = mode.IsGame();
+            m_Disabled = false;
+            m_Models.Clear();
+            m_Traffic.Clear();
+            m_SeenVersion = -1;
+            m_First = true;
+            m_Passes = 0;
+            m_PassMsSum = m_PassMsMax = 0.0;
+            m_Resampled = 0;
+            m_LookVersion++;
+        }
+
+        protected override void OnUpdate()
+        {
+            if (!m_Game || m_Disabled)
+                return;
+            try
+            {
+                uint frame = m_Simulation.frameIndex;
+                if (!m_First && frame - m_LastFrame < StepFrames)
+                    return;
+                float dtHours = m_First ? 0f : RunSnowRules.FramesToHours(frame - m_LastFrame);
+                m_LastFrame = frame;
+                m_First = false;
+                long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+                Pass(frame, dtHours);
+                double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+                m_PassMsSum += ms;
+                m_PassMsMax = Math.Max(m_PassMsMax, ms);
+                if (++m_Passes % LogPasses == 0 && m_Models.Count > 0)
+                    LogStatus();
+            }
+            catch (Exception ex)
+            {
+                m_Disabled = true;
+                Mod.Log.Error($"{Tag} !!! pass failed, trail snow disabled until the next load: {ex}");
+            }
+        }
+
+        private void Pass(uint frame, float dtHours)
+        {
+            Sync();
+            if (m_Models.Count == 0)
+                return;
+            m_SnowLine.GetLocalTemperatureCoefficients(out float ambient, out float baseHeight, out float lapse);
+            bool dark = m_Dark.Ready && m_Dark.DarkNow;
+            GunSeason = m_Injection.GunSeasonForTrails;
+            var env = new TrailSnowEnv
+            {
+                AirAtBaseC = ambient,
+                BaseHeight = baseHeight,
+                LapsePerM = lapse,
+                FreezingC = m_SnowLine.GetFreezingTemperature(),
+                MarginC = m_SnowLine.GetSnowmakingMarginC(),
+                GunSeason = GunSeason,
+                DtHours = dtHours,
+                Frame = frame,
+                Night = dark,
+                Day = !dark,
+                TrafficLoad = TrailSnowRules.EstimatedTrafficLoad,
+                Continuity = true,   // T311: the top-to-bottom rule is always on
+            };
+            bool relayout = m_Passes % RelayoutPasses == RelayoutPasses - 1;
+            bool generation = false;
+            foreach (KeyValuePair<Entity, TrailSnowModel> kv in m_Models)
+            {
+                Entity e = kv.Key;
+                TrailSnowModel m = kv.Value;
+                if (!EntityManager.Exists(e) || !EntityManager.HasComponent<SkiTrail>(e))
+                    continue;
+                if (relayout)
+                    Relayout(e, m);
+                float[] natural = NaturalOf(m);
+                m_Traffic.TryGetValue(e, out float[] traffic);
+                RunSnowState before = m.State;
+                int look = m.LookVersion;
+                TrailSnowRules.Step(m, env, natural, traffic);
+                bool published = TrailSnowRules.Publish(m);
+                if (published || m.State != before)
+                    generation = true;
+                if (m.LookVersion != look)
+                    m_LookVersion++;
+                WriteThrough(e, m);
+            }
+            if (generation)
+                m_Injection.NoteTrailSnowChanged();
+        }
+
+        /// <summary>Adds models for new trails, drops removed ones, resamples a trail whose segment count changed.</summary>
+        private void Sync()
+        {
+            if (m_SeenVersion == m_Trails.Version)
+                return;
+            m_SeenVersion = m_Trails.Version;
+            IReadOnlyList<TrailSystem.Entry> trails = m_Trails.Trails();
+            var live = new HashSet<Entity>();
+            foreach (TrailSystem.Entry t in trails)
+            {
+                live.Add(t.Entity);
+                int n = TrailSnowRules.SegmentCount(TrailRules.LengthM(t.Shape), t.Trail.m_StepCm);
+                if (m_Models.TryGetValue(t.Entity, out TrailSnowModel have) && have.Count == n && have.Kind == t.Trail.m_Kind &&
+                    have.TrailFlags == t.Trail.m_Flags && Math.Abs(have.LengthM - TrailRules.LengthM(t.Shape)) < 0.5f)
+                    continue;
+                m_Models[t.Entity] = Build(t, have);
+                m_LookVersion++;
+            }
+            m_Gone.Clear();
+            foreach (Entity e in m_Models.Keys)
+                if (!live.Contains(e))
+                    m_Gone.Add(e);
+            foreach (Entity e in m_Gone)
+            {
+                m_Models.Remove(e);
+                m_Traffic.Remove(e);
+                m_LookVersion++;
+            }
+        }
+
+        /// <summary>A model laid on the trail now, seeded from <paramref name="have"/> (an edit: its live fields resampled) or the saved
+        /// buffer (a load), else fresh. The open state comes from the live model, else the saved bit (Open), else Closed.</summary>
+        private TrailSnowModel Build(TrailSystem.Entry t, TrailSnowModel have)
+        {
+            TrailSnowModel m = TrailSnowRules.Layout(t.Shape, t.Trail.m_StepCm, t.Trail.m_Kind, t.Trail.m_Flags, HeightAt());
+            RunSnowRules.PackParams p = TrailSnowRules.PackFor(m.Features, m_SnowLine.GetFreezingTemperature(), m_SnowLine.GetSnowmakingMarginC(), out _);
+            SkiTrailSnow[] saved = null;
+            string from;
+            if (have != null)
+            {
+                saved = new SkiTrailSnow[have.Count];
+                TrailSnowRules.Write(have, saved, ReadBuffer(t.Entity));
+                from = "edit";
+            }
+            else
+            {
+                saved = ReadBuffer(t.Entity);
+                from = saved != null ? "save" : "new";
+            }
+            TrailSnowRules.Seed(m, saved, p, out bool resampled);
+            if (have != null)
+            {
+                m.State = have.State;
+                m.Published = have.Published;
+                m.TrailGun = have.TrailGun;
+                m.NaturalKnown = have.NaturalKnown;   // natural snow itself is re-read next pass
+            }
+            else
+                m.State = (t.Trail.m_Flags & TrailRules.FlagOpen) != 0 ? RunSnowState.Open : RunSnowState.Closed;
+            if (resampled)
+            {
+                m_Resampled++;
+                Mod.Log.Info($"{Tag} [resample] {TrailSystem.Id(t.Entity)} ({from}): {saved.Length} -> {m.Count} segment(s) by arc length " +
+                             $"({m.LengthM:F0} m at {m.StepM:F1} m)");
+            }
+            TrailSnowRules.Measure(m, true);
+            return m;
+        }
+
+        /// <summary>The geometry laid again on today's terrain (heights, grades, sun); live fields kept (same count) or resampled.</summary>
+        private void Relayout(Entity e, TrailSnowModel m)
+        {
+            if (!EntityManager.HasBuffer<SkiTrailPoint>(e))
+                return;
+            TrailShape s = m_Trails.ShapeOf(e);
+            TrailSnowModel fresh = TrailSnowRules.Layout(s, EntityManager.GetComponentData<SkiTrail>(e).m_StepCm, m.Kind, m.TrailFlags, HeightAt());
+            if (fresh.Count != m.Count)
+                return;   // a shape edit: Sync handles it on the version bump
+            Array.Copy(fresh.Elev, m.Elev, m.Count);
+            Array.Copy(fresh.Grade, m.Grade, m.Count);
+            Array.Copy(fresh.Sun, m.Sun, m.Count);
+            m.BottomY = fresh.BottomY;
+            m.TopY = fresh.TopY;
+        }
+
+        private Func<float2, float> HeightAt()
+        {
+            TerrainHeightData hd = m_Terrain.GetHeightData(true);
+            if (!hd.isCreated)
+                return null;
+            return p =>
+            {
+                TerrainHeightData h = hd;
+                return TerrainUtils.SampleHeight(ref h, new float3(p.x, 0f, p.y));
+            };
+        }
+
+        /// <summary>The natural snow per segment from the injection's newest snapshot; null without one (the last read stays).</summary>
+        private float[] NaturalOf(TrailSnowModel m)
+        {
+            float[] n = null;
+            for (int i = 0; i < m.Count; i++)
+            {
+                if (!m_Injection.TrySampleDepthM(m.Pos[i], out float d))
+                {
+                    if (n == null)
+                        return null;
+                    n[i] = float.NaN;
+                    continue;
+                }
+                if (n == null)
+                    n = new float[m.Count];
+                n[i] = d;
+            }
+            return n;
+        }
+
+        private SkiTrailSnow[] ReadBuffer(Entity e)
+        {
+            if (!EntityManager.HasBuffer<SkiTrailSnow>(e))
+                return null;
+            DynamicBuffer<SkiTrailSnow> b = EntityManager.GetBuffer<SkiTrailSnow>(e, true);
+            if (b.Length == 0)
+                return null;
+            var a = new SkiTrailSnow[b.Length];
+            for (int i = 0; i < b.Length; i++)
+                a[i] = b[i];
+            return a;
+        }
+
+        /// <summary>The live fields into the trail's buffer (resized to the segment count; unknown flag bits kept) and the open bit.</summary>
+        private void WriteThrough(Entity e, TrailSnowModel m)
+        {
+            SkiTrailSnow[] prev = ReadBuffer(e);
+            if (prev != null && prev.Length != m.Count)
+                prev = TrailSnowRules.Resample(prev, m.Count);
+            var into = new SkiTrailSnow[m.Count];
+            TrailSnowRules.Write(m, into, prev);
+            DynamicBuffer<SkiTrailSnow> b = EntityManager.HasBuffer<SkiTrailSnow>(e)
+                ? EntityManager.GetBuffer<SkiTrailSnow>(e)
+                : EntityManager.AddBuffer<SkiTrailSnow>(e);
+            b.ResizeUninitialized(m.Count);
+            for (int i = 0; i < m.Count; i++)
+                b[i] = into[i];
+            SkiTrail trail = EntityManager.GetComponentData<SkiTrail>(e);
+            int open = m.State == RunSnowState.Open ? TrailRules.FlagOpen : 0;
+            if ((trail.m_Flags & TrailRules.FlagOpen) != open)
+                EntityManager.SetComponentData(e, trail.WithFlags(TrailRules.FlagOpen, open));
+        }
+
+        private void LogStatus()
+        {
+            int open = 0, segs = 0;
+            float icy = 0f, bare = 0f;
+            foreach (TrailSnowModel m in m_Models.Values)
+            {
+                if (m.State == RunSnowState.Open)
+                    open++;
+                segs += m.Count;
+                icy += m.IcyShare;
+                bare += m.BareShare;
+            }
+            int n = m_Models.Count;
+            Mod.Log.Info($"{Tag} [status] {n} trail(s), {segs} segment(s), {open} open; mean icy {icy / n:P0}, bare {bare / n:P0}; " +
+                         $"gun season {GunSeason}; pass mean {m_PassMsSum / Math.Max(1, m_Passes):F3} ms, max {m_PassMsMax:F3} ms; " +
+                         $"{m_Resampled} resample(s) since the load");
+        }
+
+        // ------------------------------------------------------------------------------------------------------------ reads (main thread)
+
+        /// <summary>The live model of a trail, or null.</summary>
+        internal TrailSnowModel ModelOf(Entity trail) => m_Models.TryGetValue(trail, out TrailSnowModel m) ? m : null;
+
+        /// <summary>A trail's 1.0.x RunSnow view (the score, stats, hub and groomers read it through GetRunSnow).</summary>
+        internal bool TryGetRunSnow(Entity trail, out RunSnow s)
+        {
+            if (!m_Models.TryGetValue(trail, out TrailSnowModel m))
+            {
+                s = default;
+                return false;
+            }
+            s = TrailSnowRules.ToRunSnow(m, m.NaturalKnown);
+            return true;
+        }
+
+        /// <summary>A trail's monthly upkeep (sum of segment area x rate, TrailSnowRules.Upkeep).</summary>
+        internal bool TryUpkeep(Entity trail, out RunUpkeep u)
+        {
+            if (!m_Models.TryGetValue(trail, out TrailSnowModel m))
+            {
+                u = default;
+                return false;
+            }
+            u = TrailSnowRules.Upkeep(m, GunSeason);
+            return true;
+        }
+
+        /// <summary>Whether a trail's guns made snow on any segment in the last pass (plumes, the hub's gun line).</summary>
+        internal bool GunsMaking(Entity trail) => m_Models.TryGetValue(trail, out TrailSnowModel m) && TrailSnowRules.AnyMaking(m);
+
+        /// <summary>Whether the guns make snow on the segment nearest <paramref name="xz"/> (a plume at that gun).</summary>
+        internal bool GunsMakingAt(Entity trail, float2 xz)
+        {
+            if (!m_Models.TryGetValue(trail, out TrailSnowModel m) || m.Count == 0)
+                return false;
+            int best = 0;
+            float bd = float.MaxValue;
+            for (int i = 0; i < m.Count; i++)
+            {
+                float d = math.distancesq(m.Pos[i], xz);
+                if (d < bd)
+                {
+                    bd = d;
+                    best = i;
+                }
+            }
+            return (m.Flags[best] & TrailSnowRules.SegMaking) != 0;
+        }
+
+        /// <summary>S1a's hook: skiers on each segment per hour over the trail's capacity per hour (null = the CCC estimate).</summary>
+        internal void SetTraffic(Entity trail, float[] loadPerSegment)
+        {
+            if (loadPerSegment == null)
+                m_Traffic.Remove(trail);
+            else
+                m_Traffic[trail] = loadPerSegment;
+        }
+    }
+}

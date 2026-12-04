@@ -1,0 +1,542 @@
+// The per-segment snow model of a spine trail (1.1, PLAN-1.1 T3, DECISIONS 691). Pure: no ECS, no Unity engine types beyond
+// Unity.Mathematics, so tests/TrailBatch runs it headless (TB-S*) and TrailSnowSystem only feeds it the air, the natural snow and the clock.
+//
+// A trail is cut into segments of SkiTrail.m_StepCm (10 m) of arc, in skiing direction. Each segment keeps:
+//   - Made: the made pack (m, a float live; SkiTrailSnow.m_DepthMm saves it in whole mm). It melts at the segment's own air (PackMeltM) and
+//     the guns build it (PackStep) where the trail has them. Natural snow is not ours: the vanilla grid holds it, read per segment.
+//   - the effective depth = max(natural, made): the cat-track precedent (TrackMadeSnow). Made snow on top of natural snow is not added,
+//     so a grid read that already holds injected snow (a legacy run under the trail) is never counted twice.
+//   - the gun state per segment (T154: a segment whose natural pack reaches the stop depth stops its guns at once, its neighbors run on),
+//   - wear (traffic, permille), the groom and ice frame stamps, flags (making, bare, thawed, icy) and the natural depth when it iced.
+// The trail's open state is the 1.0.x rule (DECISIONS 574) on segment weights: area at the open bar (3 ft) for a closed trail, at the keep
+// bar (1 ft) for an open one (MeasuredShare), and the continuity walk over ContinuityBands bands of ARC (not elevation: a trail has a
+// skiing direction, so a bare run-out is a band at the end), the worst merged band mapped onto the run scale (OpenShare). Hysteresis:
+// NextState. Weights are areas in texel units (TexelAreaM2), so the band minimums (ContinuityMinBandTexels) mean what they mean on a run.
+// The bill: sum over segments of area x rate (SkiRunUpkeepRates): a piste through PisteUpkeep (making area, cold area), a cat track
+// through TrackUpkeep (plan area, making share), as 1.0.x bills them; the grooming plan (TrailRules.GroomingPlanMask) scales grooming.
+// Ice and bare spots (look and stats only; the open rule reads depth): a segment ices when its surface thawed (air plus the sun on a sunny
+// aspect above freezing) and refroze, it went ungroomed for IceUngroomedHours, and it is steep or worn. Grooming, fresh snow (natural
+// depth IceFreshSnowM above the depth when it iced) or the guns making snow on it clear the ice. Bare = effective under BareDepthM.
+
+using System;
+using Unity.Mathematics;
+
+namespace SkiResortMod.Systems
+{
+    /// <summary>The per-pass inputs of TrailSnowRules.Step: the air, the clock, the season and the traffic.</summary>
+    internal struct TrailSnowEnv
+    {
+        public float AirAtBaseC;       // the air at BaseHeight now (SnowLineSystem's coefficients)
+        public float BaseHeight;
+        public float LapsePerM;        // degrees per meter of height
+        public float FreezingC;        // ClimateSystem.freezingTemperature
+        public float MarginC;          // the gun margin above freezing (ClampMargin of the setting)
+        public bool GunSeason;         // the gun season (SnowGunPlumeRules.InGunSeason)
+        public float DtHours;          // game hours since the last pass (0 on the first pass of a load)
+        public uint Frame;             // the simulation frame (stamps)
+        public bool Night;             // the grooming window
+        public bool Day;               // the traffic and sun window
+        public float TrafficLoad;      // skiers on the trail per hour over its capacity per hour (the CCC estimate; S1a feeds a real value)
+        public bool Continuity;        // Options "Runs need snow top to bottom"
+    }
+
+    /// <summary>One trail's live snow: the segment arrays and the trail's state. Runtime only; SkiTrailSnow saves the segment fields.</summary>
+    internal sealed class TrailSnowModel
+    {
+        public int Count;
+        public float LengthM, PlanAreaM2, StepM;
+        public byte Kind;
+        public int TrailFlags;
+        public RunFeatures Features;
+        // geometry (rebuilt on a shape change, never saved)
+        public float[] AtM, AreaM2, WidthM, Elev, Grade, Sun;
+        public float2[] Pos;
+        public int[] Band;
+        public float BottomY, TopY;
+        // the saved fields, live
+        public float[] Made, Natural, Wear;
+        public int[] GroomFrame, IceFrame, Flags, Aux;
+        public RunSnowRules.PackGun[] Gun;               // per segment: Running = the trail's guns run AND this segment is under the stop depth
+        public RunSnowRules.PackGun TrailGun;            // the trail's one gun state (hysteresis on its mean pack), rebuilt at load
+        public bool NaturalKnown;      // at least one grid read since the load
+        // the trail
+        public RunSnowState State = RunSnowState.Unknown;
+        public float Share, OpenShare = float.NaN, WorstBand = float.NaN, MeanDepthM, Published = float.NaN;
+        public bool WorstIsBottom;
+        public float MakingAreaM2, ColdAreaM2, IcyShare, BareShare;
+        public int LookVersion;        // ++ when the ribbon would draw something else (depth quantum, ice, bare, groom)
+
+        public TrailSnowModel(int n)
+        {
+            Count = n;
+            AtM = new float[n]; AreaM2 = new float[n]; WidthM = new float[n]; Elev = new float[n]; Grade = new float[n]; Sun = new float[n];
+            Pos = new float2[n]; Band = new int[n];
+            Made = new float[n]; Natural = new float[n]; Wear = new float[n];
+            GroomFrame = new int[n]; IceFrame = new int[n]; Flags = new int[n]; Aux = new int[n];
+            Gun = new RunSnowRules.PackGun[n];
+        }
+
+        /// <summary>The effective depth of segment i: the larger of the natural and the made pack.</summary>
+        public float Depth(int i) => math.max(Natural[i] > 0f ? Natural[i] : 0f, Made[i] > 0f ? Made[i] : 0f);
+    }
+
+    internal static class TrailSnowRules
+    {
+        // ---- SkiTrailSnow.m_Flags (saved: never renumber)
+        public const int SegMaking = 1 << 0;   // the guns made snow on it in the last pass
+        public const int SegBare = 1 << 1;     // effective depth under BareDepthM
+        public const int SegThawed = 1 << 2;   // the surface thawed since the last grooming (the first half of an ice cycle)
+        public const int SegIcy = 1 << 3;      // iced over (m_IceFrame holds when)
+        public const int SegOwnMask = SegMaking | SegBare | SegThawed | SegIcy;   // the bits this build writes; others are kept as read
+
+        // ---- tuning (made over the weekend, owner to review; T3-REPORT "Decisions")
+        public const float TexelAreaM2 = (14336f / 1024f) * (14336f / 1024f);   // one snow-map texel (196 m2): the weight unit of the band rules
+        public const float BareDepthM = 0.10f;           // under this the ground shows (the ribbon draws it bare)
+        public const float IceUngroomedHours = 12f;      // a groomed surface does not ice within this
+        public const float IceSteepGrade = 0.40f;        // steeper scrapes off to ice (40 %: a red pitch)
+        public const float IceWearPermille = 400f;       // or this worn
+        public const float SunWarmC = 4f;                // the sun warms a fully sun-facing steep surface by this in the day window
+        public const float SunFullGrade = 0.30f;         // the sun term grows with the grade up to this
+        public const float RefreezeBelowC = 1f;          // it refreezes this far under freezing
+        public const float IceFreshSnowM = 0.05f;        // fresh natural snow over the ice clears it
+        public const float WearPerHourAtLoad1 = 1000f / 6f;   // permille: a trail at its capacity is chopped up in 6 open hours
+        public const float WearSteepGain = 1.5f;         // wear x (1 + gain x grade): skidding on the steeps
+        public const float GroomMinDepthM = 0.15f;       // a groomer needs this much snow
+        public const float EstimatedTrafficLoad = 0.6f;
+        /// <summary>The share of a piste trail's making area the snowmaking step bills (the G-B balance lever, T3-REPORT). 1.0.x billed
+        /// only the texels its guns raised, never a fringe texel, so on narrow runs the plan area bills more for the same snow (S0: +14-21 %;
+        /// G-B host at Polar: +19 % Corwen, +34 % torture per open run-hour). A faster build does not help: the bill is area x the time a
+        /// segment sits under the stop depth while the guns run, not the meters built (host sweep 1.0-2.0x: no change).</summary>
+        public const float SnowmakingBilledShare = 0.75f;  // the CCC estimate until S1a's skiers run (0.6 of capacity, an average day)
+
+        /// <summary>The direction a sun-facing slope falls toward, in plan (x, z). UNVERIFIED: CS2's map north is taken as +z, so the sun
+        /// at noon stands in -z (northern hemisphere). The bridge's sun direction check (T3 test sheet) confirms or flips it.</summary>
+        public static readonly float2 SunFacing = new float2(0f, -1f);
+
+        /// <summary>Grooming interval in game days by plan (TrailRules.GroomingPlanMask >> 4): 0 nightly, 1 every second night, 2 every
+        /// fourth night, 3 never. 0 = never.</summary>
+        public static int GroomIntervalDays(int plan)
+        {
+            switch (plan & 3)
+            {
+                case 0: return 1;
+                case 1: return 2;
+                case 2: return 4;
+                default: return 0;
+            }
+        }
+
+        /// <summary>The grooming bill factor of a plan: one night in N bills 1/N (never: 0).</summary>
+        public static float GroomBillFactor(int plan)
+        {
+            int n = GroomIntervalDays(plan);
+            return n > 0 ? 1f / n : 0f;
+        }
+
+        public static int PlanOf(int trailFlags) => (trailFlags & TrailRules.GroomingPlanMask) >> 4;
+
+        // ---- layout
+
+        /// <summary>The segment count of a trail: its length over the step, rounded, at least 1.</summary>
+        public static int SegmentCount(float lengthM, int stepCm)
+        {
+            float step = stepCm > 0 ? stepCm / 100f : TrailRules.DefaultStepCm / 100f;
+            if (!(lengthM > 0f))
+                return 1;
+            return math.max(1, (int)math.round(lengthM / step));
+        }
+
+        /// <summary>A model laid on <paramref name="s"/>: n = SegmentCount segments of equal arc, each at its arc midpoint with the width
+        /// there, its plan area (width x step), height, grade (fall over 10 m around it) and sun factor (aspect x grade).</summary>
+        public static TrailSnowModel Layout(TrailShape s, int stepCm, byte kind, int trailFlags, Func<float2, float> heightAt)
+        {
+            float len = s != null && s.Count >= 2 ? TrailRules.LengthM(s) : 0f;
+            int n = SegmentCount(len, stepCm);
+            var m = new TrailSnowModel(n) { LengthM = len, StepM = len > 0f ? len / n : 0f, Kind = kind, TrailFlags = trailFlags };
+            m.Features = TrailRules.FeaturesOf(kind, trailFlags);
+            if (len <= 0f)
+                return m;
+            float[] arc = TrailRules.Arc(s.Pos);
+            m.BottomY = float.MaxValue;
+            m.TopY = float.MinValue;
+            for (int i = 0; i < n; i++)
+            {
+                float mid = (i + 0.5f) * m.StepM;
+                int k = TrailRules.SegmentAt(arc, mid);
+                float seg = arc[k + 1] - arc[k];
+                float f = seg > 1e-6f ? math.saturate((mid - arc[k]) / seg) : 0f;
+                float2 p = math.lerp(s.Pos[k], s.Pos[k + 1], f);
+                float w = math.lerp(s.Width[k], s.Width[k + 1], f);
+                m.AtM[i] = mid;
+                m.Pos[i] = p;
+                m.WidthM[i] = w;
+                m.AreaM2[i] = w * m.StepM;
+                m.PlanAreaM2 += m.AreaM2[i];
+                float h = heightAt != null ? heightAt(p) : 0f;
+                m.Elev[i] = h;
+                m.BottomY = math.min(m.BottomY, h);
+                m.TopY = math.max(m.TopY, h);
+                // the fall line: 5 m back and ahead along the spine
+                float2 a = TrailRules.PointAt(s.Pos, arc, math.max(0f, mid - 5f)), b = TrailRules.PointAt(s.Pos, arc, math.min(len, mid + 5f));
+                float run = math.distance(a, b);
+                float ha = heightAt != null ? heightAt(a) : 0f, hb = heightAt != null ? heightAt(b) : 0f;
+                m.Grade[i] = run > 0.5f ? math.abs(ha - hb) / run : 0f;
+                float2 down = run > 0.5f ? (ha >= hb ? (b - a) : (a - b)) / run : float2.zero;
+                m.Sun[i] = SunFactor(down, m.Grade[i]);
+                m.Band[i] = math.min(RunSnowRules.ContinuityBands - 1, (int)(mid / len * RunSnowRules.ContinuityBands));
+            }
+            return m;
+        }
+
+        /// <summary>How much the sun warms a slope falling toward <paramref name="downXZ"/> (unit, plan) at <paramref name="grade"/>:
+        /// the aspect toward SunFacing (0..1) times the grade share up to SunFullGrade. Flat or shady: 0.</summary>
+        public static float SunFactor(float2 downXZ, float grade)
+        {
+            float aspect = math.saturate(math.dot(downXZ, SunFacing));
+            return aspect * math.saturate(grade / SunFullGrade);
+        }
+
+        /// <summary>Seeds the live fields from the saved buffer (index-aligned when the counts agree; resampled by arc length otherwise,
+        /// <paramref name="resampled"/> true). The gun state starts as PackGunAfterLoad; natural snow is unknown until the first grid read.</summary>
+        public static void Seed(TrailSnowModel m, SkiTrailSnow[] saved, in RunSnowRules.PackParams p, out bool resampled)
+        {
+            resampled = false;
+            if (saved == null || saved.Length == 0)
+            {
+                for (int i = 0; i < m.Count; i++)
+                    m.Gun[i] = RunSnowRules.PackGunAfterLoad(p, 0f);
+                return;
+            }
+            SkiTrailSnow[] src = saved;
+            double sum = 0.0, w = 0.0;
+            if (saved.Length != m.Count)
+            {
+                src = Resample(saved, m.Count);
+                resampled = true;
+            }
+            for (int i = 0; i < m.Count; i++)
+            {
+                m.Made[i] = RunSnowRules.PackDepthFromMm(src[i].m_DepthMm);
+                m.Wear[i] = math.clamp(src[i].m_Wear, 0, 1000);
+                m.GroomFrame[i] = src[i].m_GroomFrame;
+                m.IceFrame[i] = src[i].m_IceFrame;
+                m.Flags[i] = src[i].m_Flags;
+                m.Aux[i] = src[i].m_Aux;
+                m.Gun[i] = RunSnowRules.PackGunAfterLoad(p, m.Made[i]);
+                sum += m.AreaM2[i] * math.min(m.Made[i], p.StopDepthM);
+                w += m.AreaM2[i];
+            }
+            m.TrailGun = RunSnowRules.PackGunAfterLoad(p, w > 0.0 ? (float)(sum / w) : 0f);
+        }
+
+        /// <summary>The buffer resampled to <paramref name="n"/> segments by arc length: each new segment reads the old ones at its own
+        /// arc fraction; the made depth and the wear are interpolated linearly, the stamps, flags and aux come from the nearest old segment.
+        /// An empty source gives n fresh segments. Never throws.</summary>
+        public static SkiTrailSnow[] Resample(SkiTrailSnow[] old, int n)
+        {
+            var r = new SkiTrailSnow[math.max(0, n)];
+            if (n <= 0)
+                return r;
+            if (old == null || old.Length == 0)
+            {
+                for (int i = 0; i < n; i++)
+                    r[i] = SkiTrailSnow.New(0);
+                return r;
+            }
+            int m = old.Length;
+            for (int i = 0; i < n; i++)
+            {
+                float x = (i + 0.5f) / n * m - 0.5f;   // the position in old segment centers
+                int a = math.clamp((int)math.floor(x), 0, m - 1), b = math.min(m - 1, a + 1);
+                float f = math.saturate(x - a);
+                int near = f < 0.5f ? a : b;
+                SkiTrailSnow v = old[near];
+                v.m_DepthMm = (int)math.round(math.lerp(old[a].m_DepthMm, old[b].m_DepthMm, f));
+                v.m_Wear = (int)math.round(math.lerp(old[a].m_Wear, old[b].m_Wear, f));
+                v.m_Version = SkiTrailSnow.CurrentVersion;
+                r[i] = v;
+            }
+            return r;
+        }
+
+        /// <summary>The live fields as the buffer saves them, keeping each element's unknown flag bits (the spare rule: <paramref name="prev"/>
+        /// holds the elements as read, index-aligned, or null).</summary>
+        public static void Write(TrailSnowModel m, SkiTrailSnow[] into, SkiTrailSnow[] prev)
+        {
+            for (int i = 0; i < m.Count && i < into.Length; i++)
+            {
+                SkiTrailSnow v = prev != null && i < prev.Length ? prev[i] : SkiTrailSnow.New(0);
+                v.m_DepthMm = RunSnowRules.PackDepthToMm(m.Made[i]);
+                v.m_Wear = (int)math.round(math.clamp(m.Wear[i], 0f, 1000f));
+                v.m_GroomFrame = m.GroomFrame[i];
+                v.m_IceFrame = m.IceFrame[i];
+                v.m_Aux = m.Aux[i];
+                into[i] = v.WithFlags(SegOwnMask, m.Flags[i]);
+            }
+        }
+
+        /// <summary>The pack parameters of a trail's features: snowmaking (a piste or a cat track with guns) builds to the 2.0 m base at
+        /// the gun margin; a groomed piste without guns ramps to GroomedTargetDepthM at freezing (the 1.0.x groomed gate). Others build nothing
+        /// (<paramref name="builds"/> false).</summary>
+        public static RunSnowRules.PackParams PackFor(RunFeatures f, float freezingC, float marginC, out bool builds)
+        {
+            if (f.Snowmaking)
+            {
+                builds = true;
+                return RunSnowRules.PackParams.For(freezingC, RunSnowRules.ClampMargin(marginC));
+            }
+            if (f.IsPiste && f.Groomed)
+            {
+                builds = true;
+                RunSnowRules.PackParams p = RunSnowRules.PackParams.With(RunSnowRules.GroomedTargetDepthM, RunSnowRules.GroomedMarginC);
+                p.FreezingC = float.IsNaN(freezingC) ? 0f : freezingC;
+                return p;
+            }
+            builds = false;
+            RunSnowRules.PackParams q = RunSnowRules.PackParams.For(freezingC, RunSnowRules.ClampMargin(marginC));
+            return q;
+        }
+
+        /// <summary>The air at segment i now.</summary>
+        public static float AirAt(TrailSnowModel m, int i, in TrailSnowEnv e) => e.AirAtBaseC - (m.Elev[i] - e.BaseHeight) * e.LapsePerM;
+
+        /// <summary>ONE pass of the model (see the file header). <paramref name="natural"/>: the grid's depth per segment (m), NaN keeps
+        /// the last read; null = no read this pass. <paramref name="traffic"/>: S1a's per-segment load (skiers per hour over capacity),
+        /// null = e.TrafficLoad everywhere. Order per segment: the made pack melts at its air, the natural read lands, the gun state steps
+        /// on max(made, natural) (cold segments only), the guns build, then grooming, wear and ice; then the trail's open state.</summary>
+        public static void Step(TrailSnowModel m, in TrailSnowEnv e, float[] natural, float[] traffic)
+        {
+            RunFeatures f = m.Features;
+            RunSnowRules.PackParams p = PackFor(f, e.FreezingC, e.MarginC, out bool builds);
+            float dt = e.DtHours > 0f ? math.min(e.DtHours, RunSnowRules.MaxPackStepHours) : 0f;
+            float threshold = p.FreezingC + p.MarginC;
+            bool gunKind = f.Snowmaking;
+            bool available = builds && e.GunSeason;
+            bool groomed = f.Groomed;
+            int interval = groomed ? GroomIntervalDays(PlanOf(m.TrailFlags)) : 0;
+            uint groomGap = interval > 0 ? (uint)(interval * RunSnowRules.TicksPerDay - RunSnowRules.TicksPerDay / 2f) : uint.MaxValue;
+            uint iceGap = (uint)(IceUngroomedHours * RunSnowRules.FramesPerGameHour);
+            int lookBefore = LookKey(m);
+            m.MakingAreaM2 = 0f;
+            m.ColdAreaM2 = 0f;
+            // Pass 1: the made pack melts at each segment's air, the natural read lands; the trail's gun state steps on the mean pack of
+            // its cold segments (min(max(made, natural), stop), area weighted), as a 1.0.x run's does (one state per run, S0). G-B decided
+            // it (T3-REPORT): per-segment restarts kept the guns running on every segment that dipped under the restart line and billed
+            // +19 % (Corwen) / +34 % (torture) per open run-hour at Polar; one state per trail bills like 1.0.x.
+            double packSum = 0.0, coldW = 0.0;
+            for (int i = 0; i < m.Count; i++)
+            {
+                float air = AirAt(m, i, e);
+                float made = m.Made[i] >= 0f ? m.Made[i] : 0f;   // NaN from a hand-edited save
+                m.Made[i] = math.max(0f, made - RunSnowRules.PackMeltM(p, made, air, dt));
+                if (natural != null && i < natural.Length && !float.IsNaN(natural[i]))
+                {
+                    m.Natural[i] = math.max(0f, natural[i]);
+                    m.NaturalKnown = true;
+                }
+                if (builds && air <= threshold)
+                {
+                    packSum += m.AreaM2[i] * math.min(math.max(m.Made[i], m.Natural[i]), p.StopDepthM);
+                    coldW += m.AreaM2[i];
+                }
+            }
+            if (builds && coldW > 0.0)
+                m.TrailGun = gunKind ? RunSnowRules.NextPackGun(p, m.TrailGun, (float)(packSum / coldW))
+                                     : RunSnowRules.PackGun.Running;   // a groomed run has no gun state: the ramp runs while cold (S0, 1.0.x)
+            for (int i = 0; i < m.Count; i++)
+            {
+                float air = AirAt(m, i, e);
+                float made = m.Made[i];
+                int flags = m.Flags[i] & ~SegMaking;
+                bool cold = air <= threshold;
+                // T154: a segment whose own pack (natural snow included) is at the stop depth stops at once, whatever the trail's state
+                m.Gun[i] = m.TrailGun == RunSnowRules.PackGun.Running && math.max(made, m.Natural[i]) < p.StopDepthM - RunSnowRules.HalfQuantum * RunSnowRules.SnowHeightScaleM
+                    ? RunSnowRules.PackGun.Running : RunSnowRules.PackGun.Stopped;
+                if (available && cold)
+                    m.ColdAreaM2 += m.AreaM2[i];
+                if (RunSnowRules.PackGunsMaking(p, m.Gun[i], air, available))
+                {
+                    RunSnowRules.PackResult r = RunSnowRules.PackStep(p, made, air, true, m.Gun[i], dt, RunSnowRules.MeanRampRate, applyMelt: false);
+                    made = r.DepthM;
+                    flags |= SegMaking;
+                    m.MakingAreaM2 += m.AreaM2[i];
+                }
+                m.Made[i] = made;
+                float depth = math.max(made, m.Natural[i]);
+                uint gf = unchecked((uint)m.GroomFrame[i]);
+                // grooming: once per night per plan interval, on a segment with enough snow to work
+                if (groomed && interval > 0 && e.Night && depth >= GroomMinDepthM && (gf == 0u || e.Frame - gf >= groomGap))
+                {
+                    m.GroomFrame[i] = unchecked((int)(e.Frame == 0u ? 1u : e.Frame));
+                    gf = unchecked((uint)m.GroomFrame[i]);
+                    m.Wear[i] = 0f;
+                    flags &= ~(SegThawed | SegIcy);
+                    m.IceFrame[i] = 0;
+                    m.Aux[i] = 0;
+                }
+                // wear: skiers in the day window on an open trail
+                if (e.Day && m.State == RunSnowState.Open && dt > 0f)
+                {
+                    float load = traffic != null && i < traffic.Length && traffic[i] >= 0f ? traffic[i] : math.max(0f, e.TrafficLoad);
+                    m.Wear[i] = math.min(1000f, m.Wear[i] + WearPerHourAtLoad1 * load * (1f + WearSteepGain * m.Grade[i]) * dt);
+                }
+                // ice: thaw, then refreeze on an ungroomed, steep or worn surface
+                float surface = air + (e.Day ? SunWarmC * m.Sun[i] : 0f);
+                bool hasSnow = depth >= BareDepthM;
+                if (hasSnow && surface > p.FreezingC)
+                    flags |= SegThawed;
+                bool ungroomed = gf == 0u || e.Frame - gf >= iceGap;
+                if ((flags & SegThawed) != 0 && (flags & SegIcy) == 0 && hasSnow && surface <= p.FreezingC - RefreezeBelowC && ungroomed &&
+                    (m.Grade[i] >= IceSteepGrade || m.Wear[i] >= IceWearPermille))
+                {
+                    flags = (flags | SegIcy) & ~SegThawed;
+                    m.IceFrame[i] = unchecked((int)(e.Frame == 0u ? 1u : e.Frame));
+                    m.Aux[i] = RunSnowRules.PackDepthToMm(m.Natural[i]);
+                }
+                if ((flags & SegIcy) != 0 && ((flags & SegMaking) != 0 || !hasSnow ||
+                                              m.Natural[i] >= RunSnowRules.PackDepthFromMm(m.Aux[i]) + IceFreshSnowM))
+                {
+                    flags &= ~(SegIcy | SegThawed);   // a new surface: the thaw before it no longer counts
+                    m.IceFrame[i] = 0;
+                    m.Aux[i] = 0;
+                }
+                flags = hasSnow ? flags & ~SegBare : flags | SegBare;
+                m.Flags[i] = flags;
+            }
+            Measure(m, e.Continuity && f.IsPiste);   // cat tracks keep the area rule (T268, 1.0.x)
+            if (LookKey(m) != lookBefore)
+                m.LookVersion++;
+        }
+
+        /// <summary>The trail's open share and state from the segments (see the header). Sets Share (the area share the label reads),
+        /// OpenShare (with the continuity walk), WorstBand, State, MeanDepthM, IcyShare and BareShare.</summary>
+        public static void Measure(TrailSnowModel m, bool continuity)
+        {
+            double foot = 0, open = 0, keep = 0, depthW = 0, icy = 0, bare = 0;
+            var footB = new double[RunSnowRules.ContinuityBands];
+            var skiB = new double[RunSnowRules.ContinuityBands];
+            for (int i = 0; i < m.Count; i++)
+            {
+                double w = m.AreaM2[i] / TexelAreaM2;
+                float d = m.Depth(i);
+                foot += w;
+                depthW += w * d;
+                if (d >= RunSnowRules.SkiableDepthM)
+                    open += w;
+                if (d >= RunSnowRules.KeepDepthM)
+                {
+                    keep += w;
+                    skiB[m.Band[i]] += w;
+                }
+                footB[m.Band[i]] += w;
+                if ((m.Flags[i] & SegIcy) != 0)
+                    icy += w;
+                if ((m.Flags[i] & SegBare) != 0)
+                    bare += w;
+            }
+            if (!(foot > 0))
+            {
+                m.Share = m.OpenShare = 0f;
+                m.WorstBand = float.NaN;
+                m.State = RunSnowRules.NextState(m.State, 0f);
+                return;
+            }
+            float area = RunSnowRules.MeasuredShare(m.State, (float)(open / foot), (float)(keep / foot));
+            float worst = continuity ? RunSnowRules.WorstBandShare(footB, skiB, 0, out m.WorstIsBottom) : float.NaN;
+            if (!continuity)
+                m.WorstIsBottom = false;
+            m.Share = area;
+            m.WorstBand = worst;
+            m.OpenShare = RunSnowRules.OpenShare(area, worst);
+            m.State = RunSnowRules.NextState(m.State, m.OpenShare);
+            m.MeanDepthM = (float)(depthW / foot);
+            m.IcyShare = (float)(icy / foot);
+            m.BareShare = (float)(bare / foot);
+        }
+
+        /// <summary>A key of what the ribbon draws: per segment the depth in 5 cm steps (up to 1.2 m) and the icy and bare bits, hashed.</summary>
+        public static int LookKey(TrailSnowModel m)
+        {
+            unchecked
+            {
+                int h = 17;
+                for (int i = 0; i < m.Count; i++)
+                {
+                    int q = (int)math.min(24f, m.Depth(i) / 0.05f);
+                    h = h * 31 + (q | ((m.Flags[i] & (SegIcy | SegBare)) << 8));
+                }
+                return h;
+            }
+        }
+
+        /// <summary>The published multiplier with the 1.0.x dead band (RunSnowRules.Republish). True when it changed.</summary>
+        public static bool Publish(TrailSnowModel m)
+        {
+            float now = RunSnowRules.OpenMultiplier(m.OpenShare);
+            if (!RunSnowRules.Republish(m.Published, now))
+                return false;
+            m.Published = now;
+            return true;
+        }
+
+        // ---- the bill
+
+        /// <summary>The trail's monthly upkeep by feature, the 1.0.x rules on the segment areas (sum of segment area x rate): a piste
+        /// through PisteUpkeep (snowmaking on the area its guns make snow on now, grooming and lights on the cold area in the gun season,
+        /// the grooming step scaled by the plan), a cat track through TrackUpkeep (its plan area while its guns can run and are on, the
+        /// making share of it). Natural and unknown: zero.</summary>
+        public static RunUpkeep Upkeep(TrailSnowModel m, bool gunSeason)
+        {
+            RunFeatures f = m.Features;
+            if (!f.Known || !f.Groomed || !gunSeason)
+                return default;
+            float plan = m.PlanAreaM2;
+            if (f.IsCatTrack)
+            {
+                bool canRun = gunSeason && m.ColdAreaM2 > 0f;
+                float share = plan > 0f ? m.MakingAreaM2 / plan : 0f;
+                RunUpkeep t = SkiRunUpkeepRates.TrackUpkeep(f, plan, canRun, f.Snowmaking, share);
+                return ScaleGrooming(t, GroomBillFactor(PlanOf(m.TrailFlags)));
+            }
+            float making = math.min(m.MakingAreaM2, plan) / 10000f;
+            float cold = math.min(m.ColdAreaM2, plan) / 10000f;
+            float snowHa = f.Snowmaking ? making * SnowmakingBilledShare : cold;
+            RunUpkeep u = SkiRunUpkeepRates.PisteUpkeep(f, snowHa, cold);
+            return ScaleGrooming(u, GroomBillFactor(PlanOf(m.TrailFlags)));
+        }
+
+        private static RunUpkeep ScaleGrooming(RunUpkeep u, float factor)
+        {
+            if (factor >= 1f)
+                return u;
+            u.GroomedHa *= factor;
+            u.Grooming *= factor;
+            return u;
+        }
+
+        /// <summary>The 1.0.x RunSnow view of a trail for GetRunSnow's readers (score, stats, groomers, hub).</summary>
+        public static RunSnow ToRunSnow(TrailSnowModel m, bool measured)
+        {
+            RunFeatures f = m.Features;
+            return new RunSnow
+            {
+                Kind = f.Known ? f.SnowKind : RunKind.Natural,
+                Source = measured ? RunSnowSource.Measured : RunSnowSource.Estimated,
+                State = m.State == RunSnowState.Unknown ? RunSnowState.Closed : m.State,
+                Share = m.Share,
+                Multiplier = float.IsNaN(m.Published) ? RunSnowRules.OpenMultiplier(m.OpenShare) : m.Published,
+                MeanDepthM = m.MeanDepthM,
+                FootprintTexels = m.PlanAreaM2 / TexelAreaM2,
+                BottomY = m.BottomY,
+                TopY = m.TopY,
+                OpenShare = m.OpenShare,
+                WorstBand = m.WorstBand,
+                WorstIsBottom = m.WorstIsBottom,
+                Gap = RunSnowRules.Gap(m.Share, m.OpenShare, m.WorstIsBottom),
+            };
+        }
+
+        /// <summary>Whether any segment's guns made snow in the last pass (plumes, the hub's gun line).</summary>
+        public static bool AnyMaking(TrailSnowModel m) => m.MakingAreaM2 > 0f;
+    }
+}

@@ -233,6 +233,11 @@ namespace SkiResortMod
 
             // Snow-gun plumes. Phase is load-bearing: GameSimulation lets the tag live into the next frame's PreCulling, where
             // EffectControlSystem consumes it. The anchor after the injection is NOT load-bearing. Game mode only.
+            // Trail snow (1.1, T3): the per-segment model of the spine trails, its open state, bill and saved row 19. GameSimulation (pause
+            // stops it, the Editor never runs it). The anchor after the injection is load-bearing for freshness only: it reads the snapshot
+            // the injection just chose (TrySampleDepthM) and bumps its RunSnowGeneration; the plumes and the upkeep read the pass after.
+            updateSystem.UpdateAfter<TrailSnowSystem, SkiSnowInjectionSystem>(SystemUpdatePhase.GameSimulation);
+
             updateSystem.UpdateAfter<SkiSnowGunPlumeSystem, SkiSnowInjectionSystem>(
                 SystemUpdatePhase.GameSimulation);
 

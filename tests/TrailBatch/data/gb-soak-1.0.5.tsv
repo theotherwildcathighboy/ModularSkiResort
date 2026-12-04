@@ -1,0 +1,105 @@
+# G-B soak of 1.0.5 (R0b, frozen noon legs, one game month = 24 game h each). Extracted from the R0b fixtures by T3.
+# leg	save	climate	temperatureC	hours	snowmaking	grooming	lights	openRunHours
+# run	save	climate	name	snowKind	centerX	centerZ	startDepthCm	endDepthCm	openHours	patchyHours
+leg	corwen	ContinentalLakelandClimate	-8.622	24.3	0.0	3913.3	2291.8	266.6
+run	corwen	ContinentalLakelandClimate	Upper Village Way	4	-1717.4	-2756.7	197	197	24.2	0
+run	corwen	ContinentalLakelandClimate	Steep Gullies	3	-2187.9	-2368.3	169	169	24.2	0
+run	corwen	ContinentalLakelandClimate	Mountain Goat	3	-1809	-2408.3	168	168	24.2	0
+run	corwen	ContinentalLakelandClimate	Gully Washer	3	-1206.6	-2130.5	168	168	24.2	0
+run	corwen	ContinentalLakelandClimate	Falcon Plunge	0	-1176.3	-2138.3	341	341	24.2	0
+run	corwen	ContinentalLakelandClimate	Promenade	4	-1058.3	-2175.2	197	197	24.2	0
+run	corwen	ContinentalLakelandClimate	Upper Badger Way	4	-1251.2	-2531.4	197	197	24.2	0
+run	corwen	ContinentalLakelandClimate	Sawmill	0	-960.6	-2046.2	343	343	24.2	0
+run	corwen	ContinentalLakelandClimate	Lower Whistle Stop	0	-612.1	-2421.1	343	343	24.2	0
+run	corwen	ContinentalLakelandClimate	Lower Highland Way	4	-1556	-1796.2	196	196	24.2	0
+run	corwen	ContinentalLakelandClimate	Lower Chickadee	0	-833.9	-1739.2	342	342	24.2	0
+leg	corwen	PolarTwinMountainClimate	3.749	24.2	5790.6	2981.1	1325.9	135
+run	corwen	PolarTwinMountainClimate	Upper Village Way	4	-1717.4	-2756.7	195	200	24.2	0
+run	corwen	PolarTwinMountainClimate	Steep Gullies	3	-2187.9	-2368.3	166	7	4	0
+run	corwen	PolarTwinMountainClimate	Mountain Goat	3	-1809	-2408.3	166	0	4	0
+run	corwen	PolarTwinMountainClimate	Gully Washer	3	-1206.6	-2130.5	167	0	4	0
+run	corwen	PolarTwinMountainClimate	Falcon Plunge	0	-1176.3	-2138.3	287	106	9.4	5.4
+run	corwen	PolarTwinMountainClimate	Promenade	4	-1058.3	-2175.2	195	175	24.2	0
+run	corwen	PolarTwinMountainClimate	Upper Badger Way	4	-1251.2	-2531.4	195	200	24.2	0
+run	corwen	PolarTwinMountainClimate	Sawmill	0	-960.6	-2046.2	293	81	9.1	5.2
+run	corwen	PolarTwinMountainClimate	Lower Whistle Stop	0	-612.1	-2421.1	283	87	4	0
+run	corwen	PolarTwinMountainClimate	Lower Highland Way	4	-1556	-1796.2	195	101	24.2	0
+run	corwen	PolarTwinMountainClimate	Lower Chickadee	0	-833.9	-1739.2	229	0	4	0
+leg	corwen	TemperateRiverDeltaClimate	9.853	24.1	0.0	0.0	0.0	17
+run	corwen	TemperateRiverDeltaClimate	Upper Village Way	4	-1717.4	-2756.7	-1	-1	4.5	0
+run	corwen	TemperateRiverDeltaClimate	Steep Gullies	3	-2187.9	-2368.3	-1	-1	0	0
+run	corwen	TemperateRiverDeltaClimate	Mountain Goat	3	-1809	-2408.3	-1	-1	0	0
+run	corwen	TemperateRiverDeltaClimate	Gully Washer	3	-1206.6	-2130.5	-1	-1	0	0
+run	corwen	TemperateRiverDeltaClimate	Falcon Plunge	0	-1176.3	-2138.3	-1	-1	0	0
+run	corwen	TemperateRiverDeltaClimate	Promenade	4	-1058.3	-2175.2	-1	-1	4.2	0.3
+run	corwen	TemperateRiverDeltaClimate	Upper Badger Way	4	-1251.2	-2531.4	-1	-1	4.2	0
+run	corwen	TemperateRiverDeltaClimate	Sawmill	0	-960.6	-2046.2	-1	-1	0	0
+run	corwen	TemperateRiverDeltaClimate	Lower Whistle Stop	0	-612.1	-2421.1	-1	-1	0	0
+run	corwen	TemperateRiverDeltaClimate	Lower Highland Way	4	-1556	-1796.2	-1	-1	4	0
+run	corwen	TemperateRiverDeltaClimate	Lower Chickadee	0	-833.9	-1739.2	-1	-1	0	0
+leg	torture	ContinentalLakelandClimate	-8.622	24.1	0.0	5833.6	3610.5	506.1
+run	torture	ContinentalLakelandClimate	Upper Village Way	4	-1717.4	-2756.7	589	589	24.1	0
+run	torture	ContinentalLakelandClimate	Steep Gullies	3	-2187.9	-2368.3	589	589	24.1	0
+run	torture	ContinentalLakelandClimate	Mountain Goat	3	-1809	-2408.3	589	589	24.1	0
+run	torture	ContinentalLakelandClimate	Gully Washer	3	-1206.6	-2130.5	589	589	24.1	0
+run	torture	ContinentalLakelandClimate	Falcon Plunge	0	-1176.3	-2138.3	761	761	24.1	0
+run	torture	ContinentalLakelandClimate	Promenade	4	-1058.3	-2175.2	589	589	24.1	0
+run	torture	ContinentalLakelandClimate	Upper Cliffside	3	-2830.1	-3060	589	589	24.1	0
+run	torture	ContinentalLakelandClimate	Upper Badger Way	4	-1251.2	-2531.4	589	589	24.1	0
+run	torture	ContinentalLakelandClimate	Cornice Drop	0	-1205.1	-3150	589	589	24.1	0
+run	torture	ContinentalLakelandClimate	Sawmill	0	-960.6	-2046.2	763	763	24.1	0
+run	torture	ContinentalLakelandClimate	Lower Whistle Stop	0	-612.1	-2421.1	762	762	24.1	0
+run	torture	ContinentalLakelandClimate	Fall Line	0	-1420	-3174.9	612	612	24.1	0
+run	torture	ContinentalLakelandClimate	Granite Chute	0	-1057	-3150	589	589	24.1	0
+run	torture	ContinentalLakelandClimate	Rampart	2	-2219.8	-3230.2	609	609	24.1	0
+run	torture	ContinentalLakelandClimate	Backbone	1	-2359.9	-3225	609	609	24.1	0
+run	torture	ContinentalLakelandClimate	Sawtooth	3	-2010	-3240	589	589	24.1	0
+run	torture	ContinentalLakelandClimate	Grizzly Chute	0	-1650	-3200	589	589	24.1	0
+run	torture	ContinentalLakelandClimate	Narrows	0	-997	-3140	589	589	24.1	0
+run	torture	ContinentalLakelandClimate	Lower Breezeway	4	-830.1	-3149.9	589	589	24.1	0
+run	torture	ContinentalLakelandClimate	Lower Highland Way	4	-1556	-1796.2	589	589	24.1	0
+run	torture	ContinentalLakelandClimate	Lower Chickadee	0	-833.9	-1739.2	762	762	24.1	0
+leg	torture	PolarTwinMountainClimate	3.749	24.1	3685.3	4163.7	1852.4	412.4
+run	torture	PolarTwinMountainClimate	Upper Village Way	4	-1717.4	-2756.7	586	200	24.1	0
+run	torture	PolarTwinMountainClimate	Steep Gullies	3	-2187.9	-2368.3	586	7	16.7	0
+run	torture	PolarTwinMountainClimate	Mountain Goat	3	-1809	-2408.3	586	0	16.7	0
+run	torture	PolarTwinMountainClimate	Gully Washer	3	-1206.6	-2130.5	586	0	16.7	0
+run	torture	PolarTwinMountainClimate	Falcon Plunge	0	-1176.3	-2138.3	707	114	21.9	5.2
+run	torture	PolarTwinMountainClimate	Promenade	4	-1058.3	-2175.2	586	158	24.1	0
+run	torture	PolarTwinMountainClimate	Upper Cliffside	3	-2830.1	-3060	586	0	16.7	0
+run	torture	PolarTwinMountainClimate	Upper Badger Way	4	-1251.2	-2531.4	586	200	24.1	0
+run	torture	PolarTwinMountainClimate	Cornice Drop	0	-1205.1	-3150	586	0	16.7	0
+run	torture	PolarTwinMountainClimate	Sawmill	0	-960.6	-2046.2	713	97	21.9	5.2
+run	torture	PolarTwinMountainClimate	Lower Whistle Stop	0	-612.1	-2421.1	703	94	16.7	0
+run	torture	PolarTwinMountainClimate	Fall Line	0	-1420	-3174.9	609	189	24.1	0
+run	torture	PolarTwinMountainClimate	Granite Chute	0	-1057	-3150	586	0	16.7	0
+run	torture	PolarTwinMountainClimate	Rampart	2	-2219.8	-3230.2	607	198	24.1	0
+run	torture	PolarTwinMountainClimate	Backbone	1	-2359.9	-3225	607	193	24.1	0
+run	torture	PolarTwinMountainClimate	Sawtooth	3	-2010	-3240	586	0	16.7	0
+run	torture	PolarTwinMountainClimate	Grizzly Chute	0	-1650	-3200	586	0	16.7	0
+run	torture	PolarTwinMountainClimate	Narrows	0	-997	-3140	586	0	16.7	0
+run	torture	PolarTwinMountainClimate	Lower Breezeway	4	-830.1	-3149.9	586	67	24.1	7.4
+run	torture	PolarTwinMountainClimate	Lower Highland Way	4	-1556	-1796.2	586	36	16.7	0
+run	torture	PolarTwinMountainClimate	Lower Chickadee	0	-833.9	-1739.2	649	0	16.7	0
+leg	torture	TemperateRiverDeltaClimate	9.853	24.2	0.0	0.0	0.0	18.7
+run	torture	TemperateRiverDeltaClimate	Upper Village Way	4	-1717.4	-2756.7	-1	-1	4.5	0.3
+run	torture	TemperateRiverDeltaClimate	Steep Gullies	3	-2187.9	-2368.3	-1	-1	0	0
+run	torture	TemperateRiverDeltaClimate	Mountain Goat	3	-1809	-2408.3	-1	-1	0	0
+run	torture	TemperateRiverDeltaClimate	Gully Washer	3	-1206.6	-2130.5	-1	-1	0	0
+run	torture	TemperateRiverDeltaClimate	Falcon Plunge	0	-1176.3	-2138.3	-1	-1	0	0
+run	torture	TemperateRiverDeltaClimate	Promenade	4	-1058.3	-2175.2	-1	-1	4.3	0.3
+run	torture	TemperateRiverDeltaClimate	Upper Cliffside	3	-2830.1	-3060	-1	-1	0	0
+run	torture	TemperateRiverDeltaClimate	Upper Badger Way	4	-1251.2	-2531.4	-1	-1	4.3	0
+run	torture	TemperateRiverDeltaClimate	Cornice Drop	0	-1205.1	-3150	-1	-1	0	0
+run	torture	TemperateRiverDeltaClimate	Sawmill	0	-960.6	-2046.2	-1	-1	0	0
+run	torture	TemperateRiverDeltaClimate	Lower Whistle Stop	0	-612.1	-2421.1	-1	-1	0	0
+run	torture	TemperateRiverDeltaClimate	Fall Line	0	-1420	-3174.9	-1	-1	0	0
+run	torture	TemperateRiverDeltaClimate	Granite Chute	0	-1057	-3150	-1	-1	0	0
+run	torture	TemperateRiverDeltaClimate	Rampart	2	-2219.8	-3230.2	-1	-1	0	0
+run	torture	TemperateRiverDeltaClimate	Backbone	1	-2359.9	-3225	-1	-1	0	0
+run	torture	TemperateRiverDeltaClimate	Sawtooth	3	-2010	-3240	-1	-1	0	0
+run	torture	TemperateRiverDeltaClimate	Grizzly Chute	0	-1650	-3200	-1	-1	0	0
+run	torture	TemperateRiverDeltaClimate	Narrows	0	-997	-3140	-1	-1	0	0
+run	torture	TemperateRiverDeltaClimate	Lower Breezeway	4	-830.1	-3149.9	-1	-1	1.7	0
+run	torture	TemperateRiverDeltaClimate	Lower Highland Way	4	-1556	-1796.2	-1	-1	4	0
+run	torture	TemperateRiverDeltaClimate	Lower Chickadee	0	-833.9	-1739.2	-1	-1	0	0
