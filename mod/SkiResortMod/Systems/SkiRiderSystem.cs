@@ -88,6 +88,8 @@ namespace SkiResortMod.Systems
             public CustodyState State;
             public uint HeldSince;    // simulation frame the hold began (Holding)
             public bool RideOn;       // dev: never unload at the top (soak tests)
+            public bool Loopless;     // Chair: its carrier is in no known loop (a broken line, the chairs stand) since LooplessSince
+            public uint LooplessSince;
         }
 
         private sealed class Anchor
@@ -355,13 +357,26 @@ namespace SkiResortMod.Systems
                 else if (r.State == CustodyState.Holding) hold++;
             }
             CostPercentiles(out double p50, out double p95, out double max);
+            float composeMax = 0f;
+            int composeFrames = 0, composeCorrected = 0;
+            World.GetExistingSystemManaged<SkiRiderComposeSystem>()?.DevDiag(out composeMax, out composeFrames, out composeCorrected);
             return
                 $"{{\"riders\":{m_Riders.Count},\"line\":{line},\"chair\":{chair},\"holding\":{hold},\"anchors\":{m_Anchors.Count},\"loops\":{m_Loops.Count}," +
                 $"\"seated\":{m_Seated_},\"handoffs\":{m_Handoffs},\"reboarded\":{m_Reboarded},\"releasedEvent\":{m_ReleasedEvent},\"releasedTop\":{m_ReleasedTop}," +
                 $"\"releasedPower\":{m_ReleasedPower},\"releasedHold\":{m_ReleasedHold},\"releasedHost\":{m_ReleasedHost},\"vanished\":{m_Vanished},\"lost\":{m_Lost}," +
                 $"\"events\":{m_Events},\"adopted\":{m_Adopted},\"tagged\":{m_Tagged},\"anchorsMade\":{m_AnchorsMade},\"anchorsDeleted\":{m_AnchorsDeleted}," +
                 $"\"disabled\":{(m_Disabled ? "true" : "false")}," +
-                FormattableString.Invariant($"\"costP50\":{p50:F4},\"costP95\":{p95:F4},\"costMax\":{max:F4},\"costSamples\":{m_CostCount}}}");
+                FormattableString.Invariant($"\"composeMax\":{composeMax:F3},\"composeFrames\":{composeFrames},\"composeCorrected\":{composeCorrected},\"costP50\":{p50:F4},\"costP95\":{p95:F4},\"costMax\":{max:F4},\"costSamples\":{m_CostCount}}}");
+        }
+
+        /// <summary>Every rider of ours with its vehicle (chair, cabin, anchor), for SkiRiderComposeSystem's drawn-pose pass.</summary>
+        internal void CopySeated(NativeList<Entity> bodies, NativeList<Entity> vehicles)
+        {
+            foreach (Rider r in m_Riders.Values)
+            {
+                bodies.Add(r.Body);
+                vehicles.Add(r.Vehicle);
+            }
         }
 
         private Entity m_DevHoldBase;
@@ -743,6 +758,25 @@ namespace SkiResortMod.Systems
                 {
                     ReleaseRider(r, null);
                     timedOut++;
+                    continue;
+                }
+                // 3b. a chair whose loop is gone (a section left standing, the line unclosed): the rider stays seated through the hold
+                // window (a redo brings the loop back and the chair moves on), then is released. L1 step 2: 145 riders sat on standing
+                // chairs of a broken line with no rule to end it.
+                if (r.State == CustodyState.Chair)
+                {
+                    if (m_VehicleLoop.ContainsKey(r.Vehicle))
+                        r.Loopless = false;
+                    else if (!r.Loopless)
+                    {
+                        r.Loopless = true;
+                        r.LooplessSince = now;
+                    }
+                    else if (SkiCustodyRules.HoldExpired(r.LooplessSince, now))
+                    {
+                        ReleaseRider(r, null);
+                        timedOut++;
+                    }
                 }
             }
             if (vanished > 0 && m_VanishedLogged++ < 20)
@@ -755,7 +789,7 @@ namespace SkiResortMod.Systems
             if (timedOut > 0)
             {
                 m_ReleasedHold += timedOut;
-                Mod.Log.Info($"Riders [hold]: {timedOut} held riders found no carrier within the hold window — released at their station at frame {now}");
+                Mod.Log.Info($"Riders [hold]: {timedOut} riders timed out after the hold window (held or in line with no carrier, or on standing chairs of a lift with no running loop) — released at frame {now}");
             }
             // 4. anchors of a gone station retire (their riders were released above)
             foreach (Anchor a in m_Anchors.Values)

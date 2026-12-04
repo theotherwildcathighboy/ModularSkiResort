@@ -162,7 +162,11 @@ namespace SkiTestBridge
                 if (!em.HasComponent<InterpolatedTransform>(c) || !em.HasComponent<InterpolatedTransform>(v) || !em.HasComponent<Relative>(c))
                     continue;
                 InterpolatedTransform ic = em.GetComponentData<InterpolatedTransform>(c);
-                if (math.distance(ic.m_Position, cam) > radius)
+                // Only riders drawn now: RelativeObjectSystem composes a rider only while it is NearCamera (RelativeObjectSystem.cs:145),
+                // so a culled rider keeps a stale InterpolatedTransform that nobody sees. Filter on culling, not on that stale position.
+                if (!em.HasComponent<CullingInfo>(c) || em.GetComponentData<CullingInfo>(c).m_CullingIndex == 0)
+                    continue;
+                if (math.distance(em.GetComponentData<InterpolatedTransform>(v).m_Position, cam) > radius)
                     continue;
                 OTransform composed = ObjectUtils.LocalToWorld(em.GetComponentData<InterpolatedTransform>(v).ToTransform(), em.GetComponentData<Relative>(c).ToTransform());
                 errors.Add(math.distance(ic.m_Position, composed.m_Position));

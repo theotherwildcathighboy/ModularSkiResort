@@ -521,6 +521,7 @@ type Game.Rendering.OverlayRenderSystem.BoundsData struct e9faffedcc burst:r:Ski
 type Game.Rendering.OverlayRenderSystem.Buffer struct e9faffedcc burst:r:SkiPisteMapSystem,SkiRunDrawFeedbackSystem,SkiRunOutlineSystem,SkiSlopeContourBuilder m_ProjectedCurves:NativeList<CurveData> m_AbsoluteCurves:NativeList<CurveData> m_CustomMeshes:NativeList<CustomMeshdData> m_TextMeshes:NativeList<TextMeshData> m_Bounds:NativeValue<BoundsData> m_PositionY:float m_ScaleY:float
 type Game.Rendering.PreCullingSystem class e9fec4e152
 type Game.Rendering.ProceduralUploadSystem class a30866798e
+type Game.Rendering.RelativeObjectSystem class e3a2a73dda
 type Game.Rendering.RenderingSystem class 577547827a
 type Game.Rendering.RouteBufferSystem class 0610c4b152
 type Game.Rendering.RouteRenderSystem class 09cafeaf5a
@@ -812,6 +813,7 @@ anchor SkiParkingRingTooltipSystem after Game.UI.Tooltip.TempCostTooltipSystem U
 anchor SkiPisteMapSystem before Game.Rendering.OverlayRenderSystem Rendering
 anchor SkiPlacementInfoviewSystem before Game.UI.InGame.InfoviewsUISystem UIUpdate
 anchor SkiResortAttractivenessSystem after Game.Simulation.AttractionSystem GameSimulation interval{return 16;}
+anchor SkiRiderComposeSystem after Game.Rendering.RelativeObjectSystem Rendering
 anchor SkiRunContourSystem before Game.Rendering.UndergroundViewSystem PreCulling
 anchor SkiRunDecalSystem after Game.Rendering.AreaBatchSystem PreCulling
 anchor SkiRunDrawFeedbackSystem before Game.Rendering.OverlayRenderSystem Rendering
