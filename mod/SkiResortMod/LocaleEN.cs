@@ -1220,7 +1220,10 @@ namespace SkiResortMod
                 { "SkiResort.Hub.LIFT_RIDERS[Line]", "In line" },
                 { "SkiResort.Hub.LIFT_RIDERS_TIP[Line]", "Skiers who wait at the base station. Each chair or cabin that passes takes as many as it has seats." },
                 { "SkiResort.Hub.LIFT_RIDERS[Way]", "On the way" },
-                { "SkiResort.Hub.LIFT_RIDERS_TIP[Way]", "Skiers who walk to the line or ski down for their next ride. They are hidden until they reach the line." },
+                { "SkiResort.Hub.LIFT_RIDERS_TIP[Way]", "Skiers who walk to the line, or come down from a top that no run leaves. They are hidden until they reach the line." },
+                // Contract 65 (DECISIONS 722): skiers on a run after this lift.
+                { "SkiResort.Hub.LIFT_RIDERS[Skiing]", "Skiing" },
+                { "SkiResort.Hub.LIFT_RIDERS_TIP[Skiing]", "Skiers from this lift who ski down a run now. At the end of the run they join a lift line or go home." },
                 { "SkiResort.Hub.LIFT_RIDERS_TIP[Held]", "{N} of them lost their chair when a lift section was rebuilt or removed. They board first and leave after 1 hour without a chair." },
                 { "SkiResort.Hub.LIFT_RIDERS_NONE", "No riders now" },
                 { "SkiResort.Hub.LIFT_RIDERS_MORE", "{N} more riders" },

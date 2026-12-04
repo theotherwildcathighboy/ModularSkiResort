@@ -1,11 +1,11 @@
-// SkiResortHubUISystem, the lift riders (contract 64, 1.1 L3, docs/research/1.1/PLAN-1.1.md "L3 Lift UI"). Real citizens ride our lifts in
+// SkiResortHubUISystem, the lift riders (contract 64, 1.1 L3; contract 65 adds `skiing`, DECISIONS 722; docs/research/1.1/PLAN-1.1.md "L3 Lift UI"). Real citizens ride our lifts in
 // custody (SkiRiderSystem, L1). The Lifts view shows, for the picked lift: Close lift (a check box), the riders on its chairs and in its
-// line, the skiers on the way, the wait for the last skier in line, and up to LiftRiderRules.ListMax rider names. A name click selects that
+// line, the skiers on a run after it (on ski carriers, visible), the skiers on the way (hidden), the wait for the last skier in line, and up to LiftRiderRules.ListMax rider names. A name click selects that
 // citizen (vanilla SetSelection: the game's own citizen panel opens). The block's "Follow a skier" button selects a random rider of that lift
 // and starts the vanilla follow camera (SelectedInfoUISystem.Focus, the panel's own follow button: ActionsSection.cs:312-314, 1.7.0f1). A world click on
 // a rider is not offered: keeping 500 riders in the moving search tree costs 1.4 ms per tick (SPIKE-RESULTS Problem 4).
-// Binding `liftRiders` (bindings.ts LiftRidersState): ready, sign, lifts [{entity, chair, line, held, way, waitS, wait, closed, service,
-// shared}] for the shown area's lifts with a base station (one entry per base station), open, riders [{entity, name, state}] of the open lift, more. Panel binding, no Demand (it reads the
+// Binding `liftRiders` (bindings.ts LiftRidersState): ready, sign, lifts [{entity, chair, line, held, way, skiing, waitS, wait, closed,
+// service, shared}] for the shown area's lifts with a base station (one entry per base station), open, riders [{entity, name, state}] of the open lift, more. Panel binding, no Demand (it reads the
 // stats rows the Lifts view's lifts$ already demands). Snapshot every LiftRiderRules.RefreshFrames frames while observed, and at once after
 // a trigger, an area switch or a Close lift / Open lift applied (SkiRiderSystem.ServiceRevision); pushed only when the snapshot changed.
 // Triggers: ridersOpen (lift: Null = none), selectRider (creature), followSkier (lift), setLiftClosed (lift, closed).
@@ -28,7 +28,7 @@ namespace SkiResortMod.Systems
         private struct RiderCount
         {
             public Entity Base;
-            public int Chair, Line, Held, Way, Shared;
+            public int Chair, Line, Held, Way, Skiing, Shared;
             public float WaitS;
             public LiftWaitGrade Grade;
             public bool Closed;
@@ -274,14 +274,16 @@ namespace SkiResortMod.Systems
                 LiftStats l = m_Stats.GetLift(i);
                 if (!l.HasBase || l.Sign != m_RidersSign || HasCount(l.Entity))
                     continue;
-                // DayCounts: standing in line, on the carriers, on the way (hidden). Held riders board first, so they count in the line.
-                riders.DayCounts(l.Entity, out int standing, out int carriers, out int way);
+                // DayCounts: standing in line, on the carriers, on the way (hidden), skiing down after this lift (on ski carriers). Held
+                // riders board first, so they count in the line.
+                riders.DayCounts(l.Entity, out int standing, out int carriers, out int way, out int skiing);
                 var c = new RiderCount
                 {
                     Base = l.Entity,
                     Chair = carriers,
                     Held = riders.RidersOf(l.Entity, CustodyState.Holding),
                     Way = way,
+                    Skiing = skiing,
                     Shared = LiftsAtBase(l.Entity),
                     Closed = riders.IsPlayerClosed(l.Entity),
                     Service = riders.ServiceOf(l.Entity),
@@ -297,6 +299,7 @@ namespace SkiResortMod.Systems
                 m_RidersSigNow.Add((int)c.Grade);
                 m_RidersSigNow.Add(c.WaitS < 0f ? -1 : (int)Math.Round(c.WaitS / 6f));   // a tenth of a minute moves the shown number
                 m_RidersSigNow.Add(c.Way);
+                m_RidersSigNow.Add(c.Skiing);
                 m_RidersSigNow.Add(c.Shared);
                 m_RidersSigNow.Add(c.Closed ? 1 : 0);
                 m_RidersSigNow.Add((int)c.Service);
@@ -396,6 +399,8 @@ namespace SkiResortMod.Systems
                 writer.Write(c.Held);
                 writer.PropertyName("way");
                 writer.Write(c.Way);
+                writer.PropertyName("skiing");
+                writer.Write(c.Skiing);
                 writer.PropertyName("waitS");
                 writer.Write(Fin(c.WaitS));
                 writer.PropertyName("wait");

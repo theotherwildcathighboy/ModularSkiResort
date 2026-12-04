@@ -2,7 +2,9 @@
 // lodge is taken into custody, walks hidden to a base station, waits in the lift line (head at the load point, the rest single file
 // through an enclosed terminal and into a serpentine corral on the snow), boards, rides, and at the top laps (hidden run down, back in
 // line) or leaves (hidden walk to the lodge, released there, the leisure visit ends). The player's Close lift and the day's closing run
-// the lift until it is empty. SkiRiderSystem.Day.cs applies these rules; tests/LiftBatch LiftDayTests (LD-1..LD-8) pins them.
+// the lift until it is empty. Since the wave-1 merge (DECISIONS 722) the run down is a ski carrier when S1a takes the rider: the
+// ski-down IS the lap's way down, and the lap bookkeeping runs before the hand-off (DayTop). SkiRiderSystem.Day.cs applies these rules;
+// tests/LiftBatch LiftDayTests (LD-1..LD-9) pins them.
 // Time: simulation frames. A carrier's speed in m/s is meters per 60 simulation frames (the chair mover's clock), so a walk or a run
 // down is distance / speed x 60 frames. A game hour is SkiCustodyRules.HoldWindowFrames (10,923) frames.
 // Pure file: System and Unity.Mathematics only (Burst-safe).
@@ -107,6 +109,17 @@ namespace SkiResortMod.Systems
         /// <summary>A day rider at the top: another lap when it would be back in line before its deadline, else it leaves.</summary>
         public static TopExit AtTop(uint now, uint deadline, uint runDownFrames) =>
             AtOrAfter(now + runDownFrames, deadline) ? TopExit.Leave : TopExit.Lap;
+
+        /// <summary>A day rider at the top, before any ski carrier (DECISIONS 722): the lap bookkeeping first. The lift closing or Closed
+        /// (the player's Close lift or the area closed), the rider's lodge gone, or a run down that ends past the deadline: Leave (the way
+        /// home, never a carrier). Else Lap: a ski carrier when S1a takes the rider, else the hidden run down. Both count as a lap.</summary>
+        public static TopExit DayTop(uint now, uint deadline, uint runDownFrames, bool liftClosed, bool lodgeStands) =>
+            liftClosed || !lodgeStands ? TopExit.Leave : AtTop(now, deadline, runDownFrames);
+
+        /// <summary>At a ski run's end (DECISIONS 722): a skier takes the next lift's line when that lift takes riders and, for a day rider,
+        /// its lodge still stands. Otherwise it is released at the bottom station (the release ladder: its walk lanes, else the nearest).</summary>
+        public static bool CarrierLapAtBottom(bool liftAccepts, bool dayRider, bool lodgeStands) =>
+            liftAccepts && (!dayRider || lodgeStands);
 
         /// <summary>Whether a carrier at the base takes riders: the loop runs (not held for power or closing), the player has not closed
         /// the lift, the area is open (a run is open) and the lift hours have begun.</summary>

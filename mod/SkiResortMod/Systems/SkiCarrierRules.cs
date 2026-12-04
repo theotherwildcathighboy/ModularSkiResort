@@ -587,8 +587,8 @@ namespace SkiResortMod.Systems
         public const float CrossSlopeShare = 1f;
         /// <summary>The board's widest half width, m (cs2_bldg BOARD_STATIONS: 0.146 at s 0.11 and 0.89): the edge that sinks first.</summary>
         public const float BoardEdgeHalfM = 0.146f;
-        /// <summary>The most a board (and its rider) is lifted off the foot point along the terrain normal, m. The lift is BoardEdgeHalfM x
-        /// sin(the board's roll against the terrain), so a flat glide gets none.</summary>
+        /// <summary>The most a board or the skis (and the rider) are lifted off the foot point along the terrain normal, m. The lift is
+        /// BoardEdgeHalfM x sin(the gear's roll against the terrain), so a flat glide gets none. The skis get the same lift (DECISIONS 724).</summary>
         public const float BoardLiftMaxM = 0.03f;
 
         /// <summary>The terrain normal from the four probes around the foot point (behind / ahead along the heading, left / right across it).
@@ -623,7 +623,8 @@ namespace SkiResortMod.Systems
             up = math.normalize(normal * math.cos(relRollRad) + side * math.sin(relRollRad));
         }
 
-        /// <summary>The board's lift off the foot point, m: its widest edge's sink at this roll against the terrain, at most BoardLiftMaxM.</summary>
+        /// <summary>The gear's lift off the foot point, m: the board's widest edge's sink at this roll against the terrain, at most
+        /// BoardLiftMaxM. The skis use it too (their inside edge reaches 0.164 m out, so up to the cap they still sink a little).</summary>
         public static float BoardLift(float relRollRad) => math.min(BoardLiftMaxM, BoardEdgeHalfM * math.sin(math.abs(relRollRad)));
 
         // ================================================================ gear colors (2026-12-04: every piece was the first color)

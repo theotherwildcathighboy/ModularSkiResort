@@ -521,6 +521,10 @@ Appended fields and bindings by contract:
 - 61 (1.0.4, T268, r5/open-rule): `RunLive` appends `snowGap` after `gunWhy` (0 none, 1 bottom, 2 partway: `RunSnowRules.Gap`,
   set only while the top-to-bottom rule holds a measured run under fully open). It is in `HashRunLive`. The run tooltip shows the gap
   line and the Closed line drops "opens at 60 %" while it binds.
+- 65 (1.1 wave-1 merge, DECISIONS 722): `LiftRiderCount` appends `skiing` after `way`. It counts the skiers who left the lift at the
+  top and ski down a run on a ski carrier now (SkiRiderSystem.DayCounts). The count is memory only. A skier already on a run when a
+  save loads counts from its next lap. `way` keeps only the hidden skiers. The Lifts view draws a "Skiing" row under "Riding".
+  Contract 64 is L3's `liftRiders` binding (SkiResortHubUISystem.Riders.cs header).
 - 42: the runs-first plans (Resort Planner round, task R2-b). `QuickRunsState` loses `mix`, `liftsKnob` and `home`. `QuickRunsLift` loses
   `wantedKey` and gains `flagged`, `waits`, `overLimitTowers`. `QuickRunsPlan` loses `pods` and gains `trackKm`. `QuickRunsState` gains `tracks`
   and `QuickRunsPod` gains `tracks`. `runs`, `enabled`, `count` and `variety` count pistes only. `QuickRunsSheetRow` gains `flagged`, `waits`,

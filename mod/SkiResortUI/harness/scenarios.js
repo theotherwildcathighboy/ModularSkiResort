@@ -354,13 +354,13 @@
   const snowCardHidden = { shown: false, report: Object.assign({}, snowReport, { known: false }) };
   // contract 64 (1.1 L3): the custody riders of Ash Flat's lifts. C# lists names only for the open lift (the mock's ridersOpen sets it).
   // Meadow Quad: 300 in line at 2,400/h = 450 s, longer than its 420 s ride (the Long flag, the widest wait row); its base loads 2 lifts (LQ6).
-  // Lift 2: Close lift on, 6 skiers still riding to the top (Closing, the caution word).
+  // Lift 2: Close lift on, 6 skiers still riding to the top (Closing, the caution word), 9 skiing down after it (contract 65).
   const cn = (name) => ({ __Type: "names.CustomName", name });
   const liftRiders = { ready: true, sign: SIGN, open: NULL, more: 334,
     lifts: [
-      { entity: E(301), chair: 38, line: 300, held: 3, way: 164, waitS: 450, wait: 3, closed: false, service: 0, shared: 2 },
-      { entity: E(302), chair: 6, line: 0, held: 0, way: 0, waitS: 0, wait: 0, closed: true, service: 1, shared: 1 },
-      { entity: E(303), chair: 0, line: 0, held: 0, way: 0, waitS: 0, wait: 0, closed: false, service: 0, shared: 1 },
+      { entity: E(301), chair: 38, line: 300, held: 3, way: 12, skiing: 152, waitS: 450, wait: 3, closed: false, service: 0, shared: 2 },
+      { entity: E(302), chair: 6, line: 0, held: 0, way: 0, skiing: 9, waitS: 0, wait: 0, closed: true, service: 1, shared: 1 },
+      { entity: E(303), chair: 0, line: 0, held: 0, way: 0, skiing: 0, waitS: 0, wait: 0, closed: false, service: 0, shared: 1 },
     ],
     riders: [
       { entity: E(901), name: cn("Maximiliana Oberhollenzer-Featherstonehaugh"), state: 1 },
@@ -368,7 +368,7 @@
       { entity: E(903), name: cn("Jonas Berg"), state: 2 },
       { entity: E(904), name: cn("Lea Novak"), state: 0 },
     ] };
-  const base = { hubOpen: false, contract: 64, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
+  const base = { hubOpen: false, contract: 65, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
     resorts: [], resortLive: [], selectedResort: NULL, runs: [], runLive: [], lifts: [], problems: [], city, pisteMap: true, follow: 0, history: [],
     liftLine: { available: true, active: false, state: "PickBase" }, quickRuns, catTrackDeleteMode: false, catTrackSkiWay: false, lodgeParking,
     runReplaced: { seq: 0, from: { index: 0, version: 0 }, to: { index: 0, version: 0 } },

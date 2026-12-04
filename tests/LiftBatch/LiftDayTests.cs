@@ -1,4 +1,4 @@
-// LiftDayTests - the pure rules of the lift day, 1.1 L2 (SkiLiftDayRules.cs). Where-tags `lift-day/...`, LD-1..LD-8.
+// LiftDayTests - the pure rules of the lift day, 1.1 L2 (SkiLiftDayRules.cs). Where-tags `lift-day/...`, LD-1..LD-9.
 // - LD-1 line order: holding riders first, then FIFO by the frame each reached the line (wrap-safe), then entity index.
 // - LD-2 the arrival intercept: radius, a lift in reach, lift hours, enough of the day left.
 // - LD-3 closing in line: stay until the deadline, last ride within the grace, then leave; a late arrival leaves at once.
@@ -8,6 +8,10 @@
 // - LD-7 the corral: slots 0.8 m apart, the head behind the load point, single file through the terminal, serpentine lanes beside it,
 //        no two slots on one spot, each rider facing the slot ahead.
 // - LD-8 hidden walk and run-down frames.
+// - LD-9 the top hand-off against the laps (DECISIONS 722, the wave-1 merge): the lap bookkeeping runs before any ski carrier. Before
+//        the deadline on an open lift with the lodge standing: a lap (a carrier when S1a takes it, and the lap counts). After the
+//        deadline, on a closing or Closed lift, or with the lodge gone: the way home, no carrier. A lodge removed while the rider skis:
+//        no line at the run's end, released at the bottom station through the release ladder (CR-7).
 
 using System;
 using SkiResortMod.Systems;
@@ -30,6 +34,7 @@ namespace LiftBatch
             Ld6CloseLift();
             Ld7Corral();
             Ld8Frames();
+            Ld9TopHandoff();
             s_Check = null;
         }
 
@@ -71,6 +76,60 @@ namespace LiftBatch
             s_Check(SkiLiftDayRules.InLine(d + SkiLiftDayRules.LastRideGraceFrames + 1, d, d - 2000) == LineExit.Leave, W, "grace over");
             s_Check(SkiLiftDayRules.InLine(d + 10, d, d + 5) == LineExit.Leave, W, "reached the line after the deadline");
             s_Check(SkiLiftDayRules.InLine(5, 3, uint.MaxValue - 2) == LineExit.Stay, W, "wrap-safe grace");
+        }
+
+        /// <summary>LD-9 (DECISIONS 722). The system mirror: SkiRiderSystem.UnloadAtTop asks DayTop first and calls TopHandoff only on a Lap;
+        /// a Lap counts once whether a carrier took the rider (m_SkiLaps) or it ran down hidden. SkiCarrierSystem.Decide and TakeIntoLine
+        /// ask CarrierLapAtBottom with the noted lodge.</summary>
+        private static void Ld9TopHandoff()
+        {
+            const string W = "lift-day/LD-9";
+            uint d = 500000, run = 2000;
+            // the top before the deadline, open lift, lodge standing: a lap; a carrier takes it and the lap counts (and without a carrier too)
+            s_Check(SkiLiftDayRules.DayTop(d - 10000, d, run, false, true) == TopExit.Lap, W, "before the deadline: a lap");
+            int laps = 0, carriers = 0;
+            foreach (bool carrierTakes in new[] { true, false })
+            {
+                TopExit e = SkiLiftDayRules.DayTop(d - 10000, d, run, false, true);
+                bool onCarrier = e == TopExit.Lap && carrierTakes;   // only a lap may ask TopHandoff
+                if (e == TopExit.Lap)
+                    laps++;
+                if (onCarrier)
+                    carriers++;
+            }
+            s_Check(laps == 2 && carriers == 1, W, $"a lap counts with and without a carrier: {laps} laps, {carriers} on a carrier");
+            // after the deadline (or a run down that would end past it): home, never a carrier
+            s_Check(SkiLiftDayRules.DayTop(d - 500, d, run, false, true) == TopExit.Leave, W, "the run down ends past the deadline: home");
+            s_Check(SkiLiftDayRules.DayTop(d + 1, d, run, false, true) == TopExit.Leave, W, "after the deadline: home");
+            // a closing or Closed lift (Close lift, area closed): home even with time left
+            s_Check(SkiLiftDayRules.DayTop(d - 10000, d, run, true, true) == TopExit.Leave, W, "closed lift: home");
+            // the lodge gone: home (released at the station's walk lanes, L2's lodge-removed rule)
+            s_Check(SkiLiftDayRules.DayTop(d - 10000, d, run, false, false) == TopExit.Leave, W, "lodge gone: home");
+            // DayTop never laps where AtTop would leave (the bookkeeping only adds reasons to go home)
+            for (uint now = d - 6000; now != d + 6000; now += 250)
+                foreach (bool closed in new[] { false, true })
+                    foreach (bool lodge in new[] { false, true })
+                        if (SkiLiftDayRules.AtTop(now, d, run) == TopExit.Leave)
+                            s_Check(SkiLiftDayRules.DayTop(now, d, run, closed, lodge) == TopExit.Leave, W, $"DayTop laps past AtTop at {now}");
+            // a lodge removed while the rider skis: no line at the run's end
+            s_Check(SkiLiftDayRules.CarrierLapAtBottom(true, true, true), W, "day rider, lodge standing, lift open: the line");
+            s_Check(!SkiLiftDayRules.CarrierLapAtBottom(true, true, false), W, "day rider, lodge gone: no line");
+            s_Check(!SkiLiftDayRules.CarrierLapAtBottom(false, true, true), W, "the lift takes no riders: no line");
+            s_Check(SkiLiftDayRules.CarrierLapAtBottom(true, false, false), W, "not a day rider: the lift decides");
+            // ... and the release goes through the ladder at the bottom station: its station lane first, else a near lane, else the
+            // widened base rings (W14), never the bare pose while a lane is in reach
+            var bottom = new float3(0f, 100f, 0f);
+            SkiCustodyRules.WalkLane Lane(float3 a, float3 b, bool station) =>
+                new SkiCustodyRules.WalkLane(a, math.lerp(a, b, 1f / 3f), math.lerp(a, b, 2f / 3f), b, station);
+            var lanes = new System.Collections.Generic.List<SkiCustodyRules.WalkLane>
+            {
+                Lane(new float3(-5f, 100f, 8f), new float3(5f, 100f, 8f), true),
+                Lane(new float3(-40f, 100f, 30f), new float3(40f, 100f, 30f), false),
+            };
+            s_Check(SkiCustodyRules.PickReleaseSpot(bottom, lanes, out float3 p) == SkiCustodyRules.ReleaseSpot.StationLane &&
+                    math.abs(p.z - 8f) < 0.01f, W, "lodge gone on a carrier: released on the bottom station's walk lane " + p);
+            lanes.RemoveAt(0);
+            s_Check(SkiCustodyRules.PickReleaseSpot(bottom, lanes, out p) == SkiCustodyRules.ReleaseSpot.NearLane, W, "no station lane: the near lane");
         }
 
         private static void Ld4AtTop()

@@ -5,7 +5,8 @@
  *     SkiLiftService choice, L2): a click sends !closed, and C# answers by pushing it. Its right end says Closing (caution: skiers still
  *     ride to the top) or Closed (LIFT_SERVICE), in a fixed-width cell. The tooltip adds the line's fate and, when 2 or more lifts load at
  *     the base station (LQ6), that the choice closes all of them. Drawn only for a complete lift with a base station.
- *   - Riding, In line, On the way, Wait: four data rows (L2 DayCounts: on the carriers, standing in line + held, walking or skiing down). The wait is C#'s (LiftRiderRules: line x 3600 / capacity, the ride time's clock); a wait
+ *   - Riding, Skiing, In line, On the way, Wait: five data rows (L2 DayCounts: on the carriers, on a run after the lift (contract 65,
+ *     DECISIONS 722), standing in line + held, walking or back down hidden). The wait is C#'s (LiftRiderRules: line x 3600 / capacity, the ride time's clock); a wait
  *     longer than the ride carries the warning flag (LIFT_WAIT.Long: the lift limits the skiers it serves).
  *   - Up to RIDER_LIST_MAX rider names in fixed slots, then one "{N} more riders" slot. The slots keep their height when riders come and go,
  *     so the lift list below never moves. A name click selects that citizen (selectRider: the game's citizen panel opens). A world click
@@ -82,6 +83,7 @@ export function LiftRiderRows({ row, riders }: { row: LiftRow; riders: LiftRider
         </div>
       )}
       <InfoLine label={t(HUB_LOC.liftRidersRiding)} value={<Num value={c.chair} unit={Unit.Integer} />} tip={t(HUB_LOC.liftRidersRidingTip)} />
+      <InfoLine label={t(HUB_LOC.liftRidersSkiing)} value={<Num value={c.skiing} unit={Unit.Integer} />} tip={t(HUB_LOC.liftRidersSkiingTip)} />
       <InfoLine
         label={t(HUB_LOC.liftRidersLine)}
         value={<Num value={c.line} unit={Unit.Integer} />}

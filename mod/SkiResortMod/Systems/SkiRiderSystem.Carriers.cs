@@ -5,6 +5,9 @@
 //   ReleaseFromCarrier  the vanilla release at the release spot (the station's walk lanes, else the nearest walk lane, else the composed
 //                       pose on the terrain), EngagedInActivity removed. Works while L1 is switched off for the load (m_Disabled): a
 //                       release must never depend on the rest of custody running.
+// Since the wave-1 merge (DECISIONS 722) a rider handed to a ski carrier at the top is noted in m_OnCarrier (the lift it came off, and
+// for a day rider its lodge and deadline): the hub's "Skiing" count per lift, and TakeIntoLine gives the day back. Memory only: after a
+// load a skier on a run is adopted by AdoptDay (its Leisure aims at its lodge) when it comes back into a line.
 
 using System.Collections.Generic;
 using Game.Common;
@@ -17,6 +20,52 @@ namespace SkiResortMod.Systems
 {
     public sealed partial class SkiRiderSystem
     {
+        /// <summary>A rider on a ski carrier: the base station of the lift it came off and, for a day rider, its day (DECISIONS 722).</summary>
+        private struct CarrierDay
+        {
+            public Entity Base, Lodge;
+            public uint Deadline;
+            public bool Day;
+        }
+
+        private readonly Dictionary<Entity, CarrierDay> m_OnCarrier = new Dictionary<Entity, CarrierDay>();   // creature -> its day
+
+        /// <summary>A rider just handed to a ski carrier at the top of the lift at <paramref name="baseStation"/>.</summary>
+        private void NoteOnCarrier(Rider r, Entity baseStation) =>
+            m_OnCarrier[r.Body] = new CarrierDay { Base = baseStation, Lodge = r.Lodge, Deadline = r.Deadline, Day = r.Day };
+
+        /// <summary>Skiers on a ski carrier down a run after the lift at this base station (the hub's "Skiing").</summary>
+        private int SkiingFrom(Entity baseStation)
+        {
+            int n = 0;
+            foreach (KeyValuePair<Entity, CarrierDay> kv in m_OnCarrier)
+                if (kv.Value.Base == baseStation && Live(kv.Key))
+                    n++;
+            return n;
+        }
+
+        /// <summary>Drops the notes of skiers that left a carrier without a handback (citizen gone, the carrier system switched off).</summary>
+        private void PruneOnCarrier()
+        {
+            EntityManager em = EntityManager;
+            m_DayScratchBodies.Clear();
+            foreach (Entity body in m_OnCarrier.Keys)
+                if (!Live(body) || !em.HasComponent<CurrentVehicle>(body) || m_Riders.ContainsKey(body))
+                    m_DayScratchBodies.Add(body);
+            foreach (Entity body in m_DayScratchBodies)
+                m_OnCarrier.Remove(body);
+        }
+
+        private readonly List<Entity> m_DayScratchBodies = new List<Entity>();
+
+        /// <summary>The bottom decision's day side (SkiLiftDayRules.CarrierLapAtBottom): the next lift's line only while a day rider's lodge
+        /// stands; a skier with no note (adopted after a load) is not a known day rider. Main thread.</summary>
+        internal bool LapAtBottom(Entity creature, bool liftAccepts)
+        {
+            bool day = m_OnCarrier.TryGetValue(creature, out CarrierDay d) && d.Day;
+            return SkiLiftDayRules.CarrierLapAtBottom(liftAccepts, day, day && Live(d.Lodge));
+        }
+
         /// <summary>Puts a skier from its ski carrier into the line of <paramref name="baseStation"/>'s lift (one Set onto the line anchor,
         /// WaitingAccess). False when the station has no lift of ours, the anchor prefab is not ready, the rider is not on that carrier
         /// or custody is off: the caller releases instead. Main thread.</summary>
@@ -24,11 +73,25 @@ namespace SkiResortMod.Systems
         {
             if (!m_InGame || m_Disabled || !Live(baseStation) || !m_BaseLoop.ContainsKey(baseStation) || !OnCarrier(creature, fromCarrier))
                 return false;
+            if (!LapAtBottom(creature, true))
+                return false;   // a day rider whose lodge is gone: the caller releases it (the release ladder at the bottom station)
             Anchor a = AnchorAt(baseStation, SkiCustodyRules.KindLineAnchor);
             if (a == null)
                 return false;
             Rider r = Adopted(creature, fromCarrier, baseStation, CustodyState.Line);
+            // The day comes back (DECISIONS 722): from the note made at the top, else as at a load (the Leisure aims at the lodge).
+            if (m_OnCarrier.TryGetValue(creature, out CarrierDay d) && d.Day)
+            {
+                r.Day = true;
+                r.Lodge = d.Lodge;
+                r.Deadline = d.Deadline;
+            }
+            else
+                AdoptDay(r);
+            m_OnCarrier.Remove(creature);
+            r.ReadyAt = m_Simulation.frameIndex;   // at the line now: the next line pass lays it out in the corral
             Hand(r, a.Entity, SkiCustodyRules.SlotOffset(a.NextSlot++), ActivityType.WaitingAccess);
+            m_DirtyLines.Add(baseStation);
             m_Handoffs++;
             return true;
         }
@@ -40,6 +103,7 @@ namespace SkiResortMod.Systems
         {
             if (!m_InGame || !OnCarrier(creature, carrier))
                 return false;
+            m_OnCarrier.Remove(creature);
             Rider r = Adopted(creature, carrier, host, CustodyState.SkiCarrier);
             ReleaseRider(r, null);
             return !EntityManager.HasComponent<CurrentVehicle>(creature);

@@ -795,10 +795,26 @@ namespace SkiResortMod.Systems
                 if (!RiderLive(r))
                     continue;
                 Func<Entity, Entity, bool> handoff = TopHandoff;
-                if (handoff != null && handoff(r.Body, loop.Top))
+                if (r.Day)
+                {
+                    // DECISIONS 722: the ski-down IS the lap's way down. The lap bookkeeping first (deadline, lift closing or Closed,
+                    // lodge gone); only a lap may take a ski carrier, and a lap counts either way.
+                    TopExit exit = DayExitAtTop(loop, r);
+                    if (exit == TopExit.Lap && handoff != null && handoff(r.Body, loop.Top))
+                    {
+                        NoteOnCarrier(r, loop.Base);   // HandOff removed it from the table: keep its day for TakeIntoLine
+                        m_Laps++;
+                        m_SkiLaps++;
+                        continue;
+                    }
+                    if (DayAtTop(loop, r, exit))
+                        continue;   // a hidden lap or the way home on the line anchor (L2)
+                }
+                else if (handoff != null && handoff(r.Body, loop.Top))
+                {
+                    NoteOnCarrier(r, loop.Base);
                     continue;   // S1a took it (HandOff removed it from the table)
-                if (r.Day && DayAtTop(loop, r))
-                    continue;   // a lap or the way home, hidden on the line anchor (L2)
+                }
                 ReleaseRider(r, null, loop.Top);   // unloaded at the top: the top station's walk lanes; none in reach -> the base lane
                 m_ReleasedTop++;
             }

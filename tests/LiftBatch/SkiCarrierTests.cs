@@ -18,11 +18,13 @@
 // - SC-11 the gear seam: the skis' axes are orthonormal, pitched along the slope, edged on the lean's side.
 // - SC-12 the boot oracle (DECISIONS 718): the 7 deg tilt + the slope share + leans to 25 deg keep the boot soles within 0.03 m of the
 //         ski plane, slopes 0 to 35 deg and travel up to 90 deg off the fall line (the cross slope); the pole tips (previews-d) stay
-//         above the terrain; the stack roll (lean + cross slope) never passes 32 deg; with no lean the skis lie on the terrain.
+//         above the terrain; the stack roll (lean + cross slope) never passes 32 deg; with no lean the skis lie on the terrain; with the
+//         board's lift (DECISIONS 724) no ski edge is deeper than 0.04 m.
 // - SC-13 board roles: 25 % boarders, 35 % of them goofy, the same share in every tier.
 // - SC-14 the body frame: pitch 0 / yaw 0 = LookRotation, the tilt tips the up 7 deg forward, the lean survives, regular faces right.
 // - SC-15 gear colors: the replayed MeshColorSystem pick; 100 riders give at least 5 of the 6 worn colors (skis / board and poles apart).
 // - SC-16 the board on the terrain: flat on any cross slope with no lean, nose and tail above the snow, no edge deeper than 0.035 m.
+//         The skis get the same lift (BoardLift, at most 0.03 m along the terrain normal; DECISIONS 724): SC-12 gates their edge.
 // - SC-P  host cost: 1,000 carriers posed and advanced per frame (managed .NET, no Burst: an upper bound of the job's worker time).
 
 using System;
@@ -559,7 +561,8 @@ namespace LiftBatch
             const string W = "skicarrier/SC-12";
             float tilt = math.radians(SkiCarrierRules.ForwardTiltDeg);
             float worstBoot = 0f, worstTipNoLean = float.MaxValue, worstTip = float.MaxValue, worstFlat = 0f, maxRoll = 0f, worstSki = float.MaxValue;
-            string worstBootAt = "", worstTipAt = "", worstSkiAt = "";
+            float worstSkiLift = float.MaxValue;
+            string worstBootAt = "", worstTipAt = "", worstSkiAt = "", worstSkiLiftAt = "";
             foreach (float slope in s_Slopes)
                 foreach (float trav in s_Traverses)
                 {
@@ -587,8 +590,10 @@ namespace LiftBatch
                                     worstBootAt = $"slope {slope} traverse {trav} lean {lean} boot ({x}, {z})";
                                 }
                             }
-                        // The skis' inside edge: boot point +-0.10 plus the widest half width (0.049 x 1.3), no lift (report only).
+                        // The skis' inside edge: boot point +-0.10 plus the widest half width (0.049 x 1.3), without and with the lift (the
+                        // board's BoardLift along the terrain normal, DECISIONS 724).
                         float3 side = math.cross(su, sf);
+                        float skiLift = SkiCarrierRules.BoardLift(roll - cross);
                         foreach (float x in new[] { -0.164f, 0.164f })
                         {
                             float h = math.dot(side * x, n);
@@ -596,6 +601,11 @@ namespace LiftBatch
                             {
                                 worstSki = h;
                                 worstSkiAt = $"slope {slope} traverse {trav} lean {lean}";
+                            }
+                            if (h + skiLift < worstSkiLift)
+                            {
+                                worstSkiLift = h + skiLift;
+                                worstSkiLiftAt = $"slope {slope} traverse {trav} lean {lean}";
                             }
                         }
                         foreach (float x in new[] { -0.32f, 0.32f })
@@ -615,9 +625,11 @@ namespace LiftBatch
             s_Check(worstTip >= 0f, W, $"a pole tip under the snow: {worstTip:0.000} m at {worstTipAt}");
             s_Check(maxRoll <= SkiCarrierRules.MaxLeanDeg + 1e-3f, W, $"stack roll {maxRoll:0.00} deg past the cap");
             s_Check(worstFlat < 0.1f, W, $"no lean: the skis {worstFlat:0.000} deg off the terrain");
+            s_Check(worstSkiLift >= -0.04f, W, $"a ski edge {-worstSkiLift:0.000} m deep with the lift at {worstSkiLiftAt}");
+            s_Check(worstSkiLift >= worstSki, W, "the lift never sinks a ski deeper");
             Report.Add($"SC-12 boots: worst {worstBoot:0.000} m off the ski plane ({worstBootAt}); pole tips: lowest {worstTipNoLean:0.000} m above the " +
                        $"snow with no lean, {worstTip:0.000} m with the lean ({worstTipAt}); stack roll max {maxRoll:0.0} deg; inside ski edge " +
-                       $"{worstSki:0.000} m (no lift, {worstSkiAt})");
+                       $"{worstSkiLift:0.000} m with the lift ({worstSkiLiftAt}), {worstSki:0.000} m without ({worstSkiAt})");
         }
 
         /// <summary>SC-15 gear colors: GearColorIndex replays MeshColorSystem's pick (seed 0, the slot's one-color state, is variation 5);

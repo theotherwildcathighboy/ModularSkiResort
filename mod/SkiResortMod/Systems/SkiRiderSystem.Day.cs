@@ -8,9 +8,11 @@
 //   line       every DayEvery frames each line is laid out again: ready riders in SkiLiftDayRules.LineOrder on the corral slots
 //              (SkiLiftDayRules.CorralSlot, terrain height per slot), visible up to VisibleSlots, the rest hidden. Standing idle (the
 //              spike: WaitingAccess has no clip).
-//   top        a day rider who reached the top: TopHandoff first (S1a), else a lap (hidden on the line anchor for the run down) or, past
-//              its deadline, the way home (hidden for the run down and the walk to the lodge, then released at the lodge's walk lanes and
-//              its Leisure ends).
+//   top        a day rider who reached the top (DECISIONS 722: the ski-down IS the lap's way down): the lap bookkeeping first
+//              (SkiLiftDayRules.DayTop: the deadline, the lift closing or Closed, the lodge gone). A lap: TopHandoff (S1a) puts it on a
+//              ski carrier (its day kept in m_OnCarrier, SkiRiderSystem.Carriers.cs, until TakeIntoLine brings it back), else it runs down
+//              hidden on the line anchor; both count as a lap. Otherwise the way home, never a carrier (hidden for the run down and the
+//              walk to the lodge, then released at the lodge's walk lanes and its Leisure ends).
 //   closing    a day rider in line past its deadline + the grace leaves; the carriers run until empty (LiftLoopHold.ClosedForGate in
 //              ChairPinSystem / TramShuttleSystem reads CarrierRiders).
 //   Close lift RequestClose / RequestOpen queue -> SkiLiftService bit 0 on the lift's base station (the only saved bit); boarding stops,
@@ -56,6 +58,7 @@ namespace SkiResortMod.Systems
 
         // Counters this load (bridge read, report).
         private int m_Intercepted, m_Boarded, m_Laps, m_Leaving, m_LeftDay, m_VisitsEnded, m_Rerouted, m_CloseApplied, m_OpenApplied;
+        private int m_SkiLaps;   // of m_Laps: the laps run down on a ski carrier (DECISIONS 722)
 
         private void ForgetDay()
         {
@@ -63,6 +66,8 @@ namespace SkiResortMod.Systems
             m_CarrierCount.Clear();
             m_LodgeLift.Clear();
             m_Intercepted = m_Boarded = m_Laps = m_Leaving = m_LeftDay = m_VisitsEnded = m_Rerouted = m_CloseApplied = m_OpenApplied = 0;
+            m_SkiLaps = 0;
+            m_OnCarrier.Clear();
             m_LastDayLog = 0;
         }
 
@@ -90,11 +95,13 @@ namespace SkiResortMod.Systems
         /// <summary>Riders of ours on the carriers of the lift(s) at this station (base or top). Last frame's count.</summary>
         public int CarrierRiders(Entity station) => m_CarrierCount.TryGetValue(station, out int n) ? n : 0;
 
-        /// <summary>The day at this base station's lift: in line (standing in the corral), on the carriers, and on the way (walking to the
-        /// line or skiing down for the next lap, hidden).</summary>
-        public void DayCounts(Entity baseStation, out int line, out int carriers, out int onTheWay)
+        /// <summary>The day at this base station's lift: in line (standing in the corral), on the carriers, on the way (walking to the
+        /// line or running down for the next lap, hidden) and skiing (on a ski carrier down a run after this lift, visible; DECISIONS 722).
+        /// A skier already on a run when a save loads counts again from its next lap (m_OnCarrier is memory only).</summary>
+        public void DayCounts(Entity baseStation, out int line, out int carriers, out int onTheWay, out int skiing)
         {
             line = carriers = onTheWay = 0;
+            skiing = SkiingFrom(baseStation);
             uint now = m_Simulation.frameIndex;
             foreach (Rider r in m_Riders.Values)
             {
@@ -261,8 +268,9 @@ namespace SkiResortMod.Systems
             if (m_Intercepted > 0 && (m_LastDayLog == 0 || now - m_LastDayLog >= SkiCustodyRules.HoldWindowFrames))
             {
                 m_LastDayLog = now;
-                Mod.Log.Info($"Riders [day]: {CountDay()} day skiers in custody; this load {m_Intercepted} taken in, {m_Boarded} boardings, " +
-                             $"{m_Laps} laps, {m_Leaving} leaving, {m_LeftDay} released at their lodge ({m_VisitsEnded} visits ended at the " +
+                PruneOnCarrier();
+                Mod.Log.Info($"Riders [day]: {CountDay()} day skiers in custody, {m_OnCarrier.Count} skiing; this load {m_Intercepted} taken in, " +
+                             $"{m_Boarded} boardings, {m_Laps} laps ({m_SkiLaps} skied down), {m_Leaving} leaving, {m_LeftDay} released at their lodge ({m_VisitsEnded} visits ended at the " +
                              $"deadline), {m_Rerouted} rerouted at frame {now}");
             }
         }
@@ -324,9 +332,14 @@ namespace SkiResortMod.Systems
 
         // ================================================================ top, leave, reroute
 
-        /// <summary>A day rider at the top (S1a did not take it): a lap or the way home, hidden on its lift's line anchor. False when the
-        /// line anchor cannot be made (the caller releases at the top as L1).</summary>
-        private bool DayAtTop(in RideLoop loop, Rider r)
+        /// <summary>The lap bookkeeping at the top, before any ski carrier (DECISIONS 722, SkiLiftDayRules.DayTop).</summary>
+        private TopExit DayExitAtTop(in RideLoop loop, Rider r) =>
+            SkiLiftDayRules.DayTop(m_Simulation.frameIndex, r.Deadline, SkiLiftDayRules.RunDownFrames(LengthOf(loop)),
+                                   ClosedForRiders(loop.Base), Live(r.Lodge));
+
+        /// <summary>A day rider at the top that no ski carrier took: <paramref name="exit"/> (DayExitAtTop) is a lap (hidden on its lift's
+        /// line anchor for the run down) or the way home. False when the line anchor cannot be made (the caller releases at the top as L1).</summary>
+        private bool DayAtTop(in RideLoop loop, Rider r, TopExit exit)
         {
             uint now = m_Simulation.frameIndex;
             Anchor line = AnchorAt(loop.Base, SkiCustodyRules.KindLineAnchor);
@@ -338,7 +351,7 @@ namespace SkiResortMod.Systems
             r.Host = loop.Base;
             r.HeldSince = now;
             Hide(r);
-            if (SkiLiftDayRules.AtTop(now, r.Deadline, run) == TopExit.Lap)
+            if (exit == TopExit.Lap)
             {
                 r.ReadyAt = now + run;
                 m_Laps++;
@@ -574,7 +587,7 @@ namespace SkiResortMod.Systems
         private string DevDayJson() =>
             $"\"intercepted\":{m_Intercepted},\"boarded\":{m_Boarded},\"laps\":{m_Laps},\"leaving\":{m_Leaving},\"leftDay\":{m_LeftDay}," +
             $"\"visitsEnded\":{m_VisitsEnded},\"rerouted\":{m_Rerouted},\"closeApplied\":{m_CloseApplied},\"openApplied\":{m_OpenApplied}," +
-            $"\"dayRiders\":{CountDay()},";
+            $"\"dayRiders\":{CountDay()},\"skiLaps\":{m_SkiLaps},\"skiing\":{m_OnCarrier.Count},";
 
         private int CountDay()
         {
@@ -594,10 +607,10 @@ namespace SkiResortMod.Systems
                 Entity b = kv.Key;
                 if (!Live(b))
                     continue;
-                DayCounts(b, out int line, out int carriers, out int way);
+                DayCounts(b, out int line, out int carriers, out int way, out int skiing);
                 RideLoop loop = m_Loops[kv.Value];
                 parts.Add($"{{\"base\":\"{b.Index}:{b.Version}\",\"service\":\"{ServiceOf(b)}\",\"line\":{line},\"carriers\":{carriers}," +
-                          $"\"onTheWay\":{way},\"loadKnown\":{(loop.LoadKnown ? "true" : "false")},\"areaClosed\":{(AreaClosed(loop) ? "true" : "false")}}}");
+                          $"\"onTheWay\":{way},\"skiing\":{skiing},\"loadKnown\":{(loop.LoadKnown ? "true" : "false")},\"areaClosed\":{(AreaClosed(loop) ? "true" : "false")}}}");
             }
             return "[" + string.Join(",", parts) + "]";
         }

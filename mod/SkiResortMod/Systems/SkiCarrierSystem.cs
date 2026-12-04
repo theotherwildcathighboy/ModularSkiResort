@@ -32,7 +32,8 @@
 // the prefab for L1's Standing anchor riders. The bridge op `skier pose` overrides the values until the next load (SkiCarrierSystem.Stance.cs).
 // Body frame (SkiCarrierRules.BodyRotation): the carrier origin is the boot midpoint on the snow. The carrier (so the rider) turns about it:
 // heading + roll (the lean plus the cross slope, at most 32 deg: StackRoll), then BodySlopeShare of the slope pitch + ForwardTiltDeg about
-// the side axis, then a boarder's side-on yaw. A boarder's stack is lifted by BoardLift (at most 0.03 m) when the board is edged.
+// the side axis, then a boarder's side-on yaw. The stack (skis or board and their rider) is lifted by BoardLift (at most 0.03 m) when
+// the gear is edged (the skis since the wave-1 merge, DECISIONS 724).
 // BoarderShare of the riders board (SkiCarrierRules.BoardOf, from the citizen hash: nothing saved), GoofyShare of those goofy.
 // Gear: SkiSkierSkis (skiers) or SkiSkierBoard (boarders), when loaded, one never-saved entity per carrier (LivePath) posed in the ski
 // frame (SkiCarrierRules.GearAxes: on the terrain normal from four probes, edged by the lean the cross slope leaves; the board yawed per
@@ -207,8 +208,7 @@ namespace SkiResortMod.Systems
                 float crossRad = SkiCarrierRules.CrossSlope(normal, fwd);
                 float roll = SkiCarrierRules.StackRoll(p.LeanRad, crossRad);
                 byte board = c.Line.Board;
-                if (board != SkiCarrierRules.BoardNone)
-                    pos += normal * SkiCarrierRules.BoardLift(roll - crossRad);   // off the snow along its normal; the rider moves with the board
+                pos += normal * SkiCarrierRules.BoardLift(roll - crossRad);   // skis or board off the snow along its normal; the rider moves with them
                 quaternion rot = SkiCarrierRules.BodyRotation(fwd, SkiCarrierRules.RollUp(fwd, roll), SkiCarrierRules.SlopeDown(behind, ahead), SlopeShare,
                     board == SkiCarrierRules.BoardNone ? TiltRad : math.radians(SkiCarrierRules.BoardTiltDeg), SkiCarrierRules.BoardYawRad(board, BoardYawDeg));
                 Write(c.Carrier, pos, rot);
@@ -1056,7 +1056,8 @@ namespace SkiResortMod.Systems
             sp.U.Sample(sp.Length, out float2 end, out _, out _);
             Entity bottom = NearestBase(end);
             c.Base = bottom;
-            bool accepts = bottom != Entity.Null && m_Riders.AcceptsRiders(bottom);
+            // A day rider whose lodge is gone takes no line (DECISIONS 722): released at the run's end through the release ladder.
+            bool accepts = m_Riders.LapAtBottom(c.Body, bottom != Entity.Null && m_Riders.AcceptsRiders(bottom));
             BottomChoice choice;
             if (m_DevEndless && accepts)
                 choice = BottomChoice.AnotherLap;

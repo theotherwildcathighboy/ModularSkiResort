@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 64;
+export const HUB_CONTRACT = 65;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -1155,7 +1155,7 @@ export interface LiftRidersState {
   more: number;
 }
 
-/** Contract 64: one lift's riders now. */
+/** Contract 64: one lift's riders now (contract 65 adds `skiing`, DECISIONS 722). */
 export interface LiftRiderCount {
   /** The base station (LiftRow.entity). */
   entity: Entity;
@@ -1165,8 +1165,10 @@ export interface LiftRiderCount {
   line: number;
   /** Of `line`: riders whose chair was removed. They board first and leave after 1 game hour without a chair. */
   held: number;
-  /** Day skiers on the way to this lift: walking to its line or skiing down for the next ride (hidden in the world). */
+  /** Day skiers on the way to this lift, hidden in the world: walking to its line, or back down from a top no ski run leaves. */
   way: number;
+  /** Contract 65: skiers who left this lift at the top and ski down a run now (on ski carriers, visible; C# SkiRiderSystem DayCounts). */
+  skiing: number;
   /** Seconds at 1x until the last skier in line boards (line x 3600 / capacity, the ride time's clock). 0 no line, -1 unknown. */
   waitS: number;
   /** LIFT_WAIT. */
