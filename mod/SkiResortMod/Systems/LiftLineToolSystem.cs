@@ -1309,7 +1309,10 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The station's own net node nearest its stub tip (the node the vanilla net tool snaps a line to: the station-owned
-        /// stub node, LiftCensusSystem.StationOfNode), from its SubNet buffer.</summary>
+        /// stub node, LiftCensusSystem.StationOfNode), from its SubNet buffer. Only power nodes count (the net prefab carries
+        /// ElectricityConnectionData, as LiftReconnect, LvServiceBackfill, PowerBridge and LiftLineIcon filter): a walk-path sub-net node
+        /// near the stub tip is never taken for the stub (docs/research/1.1/PEDLANES-RESEARCH.md C5; stations carry no walk lanes, gate
+        /// STATIONLANES).</summary>
         private bool TryStubNode(Entity station, float3 stubTip, out Entity node, bool quiet = false)
         {
             node = Entity.Null;
@@ -1319,7 +1322,9 @@ namespace SkiResortMod.Systems
                 for (int i = 0; i < subNets.Length; i++)
                 {
                     Entity e = subNets[i].m_SubNet;
-                    if (!EntityManager.TryGetComponent<Game.Net.Node>(e, out var n) || EntityManager.HasComponent<Deleted>(e))
+                    if (!EntityManager.TryGetComponent<Game.Net.Node>(e, out var n) || EntityManager.HasComponent<Deleted>(e) ||
+                        !EntityManager.TryGetComponent<PrefabRef>(e, out var nodePrefab) ||
+                        !EntityManager.HasComponent<ElectricityConnectionData>(nodePrefab.m_Prefab))
                         continue;
                     float d = math.distance(n.m_Position.xz, stubTip.xz);
                     if (d <= best)
