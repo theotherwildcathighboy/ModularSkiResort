@@ -16,7 +16,8 @@
 // - LD-10 the day deadline (wave-1 T-L2): the Leisure deadline capped at the day's latest closing (21:00), now outside the claim hours;
 //        custody drains within the grace after closing.
 // - LD-11 the last boarding on a long lift (wave-1 round 5, WAVE1-MERGE 5.10): a day rider boards only when its ride ends within its
-//        deadline + grace; on Gully (2,630 m fixed grip) the line empties early and no carrier holds a rider past closing + grace.
+//        deadline + grace; on Gully (1,284 m fixed grip one way, a 2.8-hour ride) the line empties at about 19:10 and no carrier holds
+//        a rider past closing + grace.
 
 using System;
 using SkiResortMod.Systems;
@@ -69,11 +70,11 @@ namespace LiftBatch
         {
             const string W = "lift-day/LD-11";
             const uint hour = 10923, grace = SkiLiftDayRules.LastRideGraceFrames;
-            s_Check(SkiLiftDayRules.RideFrames(2630f, 2.5f) == 63120u, W, "Gully: 2,630 m at 2.5 m/s = 63,120 frames (5.8 game hours)");
+            s_Check(SkiLiftDayRules.RideFrames(1284f, 2.5f) == 30816u, W, "Gully: 1,284 m at 2.5 m/s = 30,816 frames (2.8 game hours)");
             s_Check(SkiLiftDayRules.RideFrames(800f, 5f) == 9600u && SkiLiftDayRules.RideFrames(800f, 0f) == 0u, W,
                     "800 m detachable 9,600 frames; unknown speed 0");
             uint close = 2000000;   // 21:00 (a night run open)
-            uint ride = SkiLiftDayRules.RideFrames(2630f, 2.5f);
+            uint ride = SkiLiftDayRules.RideFrames(1284f, 2.5f);
             uint last = close + grace - ride;   // the last frame a Gully rider may board
             s_Check(SkiLiftDayRules.RideEndsInTime(last, close, ride), W, "boards at the last frame: off at closing + grace exactly");
             s_Check(!SkiLiftDayRules.RideEndsInTime(last + 1, close, ride), W, "one frame later: refused");

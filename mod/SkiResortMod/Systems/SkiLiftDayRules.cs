@@ -82,8 +82,8 @@ namespace SkiResortMod.Systems
             speedMps > 0f ? (uint)math.ceil(math.max(0f, liftLengthM) / speedMps * FramesPerSecond) : 0u;
 
         /// <summary>Whether a day rider boarding now gets off within its deadline + LastRideGraceFrames (wave-1 T-L2 on long lifts,
-        /// WAVE1-MERGE 5.10: Gully, 2,630 m of fixed grip, still carried riders 2.5 game hours after the 21:00 closing). The deadline is
-        /// never past the day's closing (DayDeadline), so no carrier holds a day rider past closing + grace.</summary>
+        /// WAVE1-MERGE 5.10: Gully, 1,284 m of fixed grip one way, a 2.8-hour ride, still carried riders 2.5 game hours after the 21:00
+        /// closing). The deadline is never past the day's closing (DayDeadline), so no carrier holds a day rider past closing + grace.</summary>
         public static bool RideEndsInTime(uint now, uint deadline, uint rideFrames) =>
             (int)(now + rideFrames - (deadline + LastRideGraceFrames)) <= 0;
 
