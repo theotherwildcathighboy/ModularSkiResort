@@ -3,6 +3,8 @@
 // way, after the drive they are on when it is short). A prop, not a vehicle:
 // no pathfinding, no lanes, no traffic, no effect on snow, rating or upkeep. Never more than one per track.
 // The trip is a pure function of the render clock (GroomerRules). The path comes from the run's outline (GroomerCenterline).
+// 1.1 T3: a groomed trail (a groomed piste on a grooming plan, or a cat track as a trail) drives its spine instead (GroomerCenterline.FromSpine,
+// no ring guess); its season is the trail snow model's (SkiSnowInjectionSystem.GetRunSnow reads TrailSnowSystem first).
 // The ground comes from the terrain's CPU heights. This system computes poses on the main thread.
 // One Burst job on Dependency writes them (Transform + CullingInfo).
 // The entity is the prefab's archetype minus Static, plus Stopped, InterpolatedTransform and LivePath. It has no search tree
@@ -61,6 +63,10 @@ namespace SkiResortMod.Systems
             public int Kind;
             public float BottomM, TopM;
             public float2[] Outline;     // the catalog's array: the same object until the outline moves
+            public bool IsTrail;         // 1.1 T3: drives the spine below, not the outline
+            public float2[] Spine;
+            public float[] Widths;
+            public int SpineKey;
             public bool PathOwed;
             public GroomerPath Path;
             public double PhaseS;
@@ -128,6 +134,7 @@ namespace SkiResortMod.Systems
         private SkiSnowInjectionSystem m_Injection;
         private EffectFlagSystem m_EffectFlags;
         private SkiDarkSignalSystem m_Dark;
+        private TrailSystem m_Trails;
         private EntityQuery m_PrefabQuery;
 
         private ComponentLookup<Transform> m_TransformLookup;
@@ -189,6 +196,7 @@ namespace SkiResortMod.Systems
             m_Injection = World.GetOrCreateSystemManaged<SkiSnowInjectionSystem>();
             m_EffectFlags = World.GetOrCreateSystemManaged<EffectFlagSystem>();
             m_Dark = World.GetOrCreateSystemManaged<SkiDarkSignalSystem>();
+            m_Trails = World.GetOrCreateSystemManaged<TrailSystem>();
             m_PrefabQuery = GetEntityQuery(ComponentType.ReadOnly<PrefabData>(), ComponentType.ReadOnly<ObjectData>());
             m_TransformLookup = GetComponentLookup<Transform>(isReadOnly: false);
             m_CullingLookup = GetComponentLookup<CullingInfo>(isReadOnly: false);
@@ -445,7 +453,8 @@ namespace SkiResortMod.Systems
             for (int r = 0; r < rows; r++)
             {
                 SkiRunCatalogSystem.RunRow row = m_Catalog.GetRow(r);
-                if (!row.Bound || GroomerRules.SourceFor(row.Kind) == null)
+                TrailShape spine = null;
+                if (!row.Bound || (row.IsTrail ? !GroomedTrail(row.Entity, out spine) : GroomerRules.SourceFor(row.Kind) == null))
                     continue;
                 if (!m_TrackByRun.TryGetValue(row.Entity, out Track track))
                 {
@@ -457,7 +466,21 @@ namespace SkiResortMod.Systems
                 track.Name = row.Name;
                 track.BottomM = row.NodeBottomM;
                 track.TopM = row.NodeTopM;
-                if (!ReferenceEquals(track.Outline, row.OutlineXZ))
+                if (spine != null)
+                {
+                    int key = SpineKey(spine);
+                    if (!track.IsTrail || key != track.SpineKey)
+                    {
+                        track.IsTrail = true;
+                        track.Spine = spine.Pos;
+                        track.Widths = spine.Width;
+                        track.SpineKey = key;
+                        track.Outline = row.OutlineXZ;
+                        track.PathOwed = true;
+                        m_AnyPathOwed = true;
+                    }
+                }
+                else if (!ReferenceEquals(track.Outline, row.OutlineXZ))
                 {
                     track.Outline = row.OutlineXZ;
                     track.PathOwed = true;
@@ -472,6 +495,31 @@ namespace SkiResortMod.Systems
             }
             if (removed > 0)
                 LogState($"removed {removed} with their tracks");
+        }
+
+        /// <summary>1.1 T3: a trail gets a groomer when it is groomed (a groomed piste or a cat track) on a plan that grooms at all (not
+        /// "never", TrailSnowRules.GroomIntervalDays). The spine comes with it.</summary>
+        private bool GroomedTrail(Entity trail, out TrailShape spine)
+        {
+            spine = null;
+            if (!m_Trails.IsLiveTrail(trail))
+                return false;
+            SkiTrail t = EntityManager.GetComponentData<SkiTrail>(trail);
+            if (!TrailRules.FeaturesOf(t.m_Kind, t.m_Flags).Groomed || TrailSnowRules.GroomIntervalDays(TrailSnowRules.PlanOf(t.m_Flags)) <= 0)
+                return false;
+            spine = m_Trails.ShapeOf(trail);
+            return spine.Count >= 2;
+        }
+
+        private static int SpineKey(TrailShape s)
+        {
+            unchecked
+            {
+                int h = s.Count;
+                for (int i = 0; i < s.Count; i++)
+                    h = h * 31 + s.Pos[i].GetHashCode() * 7 + s.Width[i].GetHashCode();
+                return h;
+            }
         }
 
         /// <summary>Every delete route (bulldoze, hub trash, delete mode, delete-all) ends in a Deleted tag on the run or in its absence.
@@ -524,7 +572,9 @@ namespace SkiResortMod.Systems
                 if (!track.PathOwed)
                     continue;
                 long t0 = Stopwatch.GetTimestamp();
-                GroomerPath path = GroomerRules.SourceFor(track.Kind).Build(track.Outline, out GroomerPathFail fail);
+                GroomerPath path = track.IsTrail
+                    ? GroomerCenterline.FromSpine(track.Spine, track.Widths, out GroomerPathFail fail)
+                    : GroomerRules.SourceFor(track.Kind).Build(track.Outline, out fail);
                 float ms = (float)((Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency);
                 m_PathBuilds++;
                 m_PathSlowestMs = math.max(m_PathSlowestMs, ms);
@@ -534,13 +584,16 @@ namespace SkiResortMod.Systems
                 track.WriteNow = true;
                 if (path != null)
                 {
-                    uint seed = track.Outline.Length > 0 ? math.hash(track.Outline[0]) : 0u;
+                    float2[] anchor = track.IsTrail ? track.Spine : track.Outline;
+                    uint seed = anchor != null && anchor.Length > 0 ? math.hash(anchor[0]) : 0u;
                     track.PhaseS = GroomerRules.PhaseFor(seed, GroomerRules.PeriodSeconds(path.LengthM));
                     track.PivotSign = GroomerRules.PivotSignFor(seed);
                 }
                 else
                 {
-                    Mod.Log.Info($"Groomers [no path]: cat track \"{track.Name}\" ({track.Outline?.Length ?? 0} outline nodes): {fail}; no groomer on it until its outline changes");
+                    Mod.Log.Info(track.IsTrail
+                        ? $"Groomers [no path]: trail \"{track.Name}\" ({track.Spine?.Length ?? 0} spine points): {fail}; no groomer on it until its spine changes"
+                        : $"Groomers [no path]: cat track \"{track.Name}\" ({track.Outline?.Length ?? 0} outline nodes): {fail}; no groomer on it until its outline changes");
                 }
                 for (int k = i + 1; k < m_Tracks.Count; k++)
                 {

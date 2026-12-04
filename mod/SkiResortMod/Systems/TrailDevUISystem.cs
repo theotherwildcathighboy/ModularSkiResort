@@ -21,9 +21,8 @@
 //     pin <target> <rating 1-4>                                      W21 pinned band, immediate (no undo)
 //     junctions                                                      the junction census, to the log
 //     snap <x> <z> start|end                                         what a stroke end at (x, z) snaps to
-//     ribbon build [<target>] [profile | uniform <m> | thin]         the T1 S3 ribbon (TrailRibbonSpike) on a trail's spine
-//     ribbon on | off | clear | status | mode opaque|cutout|transparent | detail on|off | groove <pitch> [<strength>] | shader <name> |
-//            lift <base m> [<per m>] | feather <share> | smooth <0..1> | copies <n> [stack | spread [<m>]]
+//     ribbon status | rebuild                                       the T3 production ribbons (TrailRibbonSystem)
+//     snow [<target> | all]                                          the T3 snow model of a trail (all: one line per trail, to the log)
 // The trigger body only queues; OnUpdate (UIUpdate, main thread) hands requests to TrailSystem (applied at the next PostTool) or reads.
 // Logs: one line per call, "Trail [dev]". No Measurement diagnostics gate: SKI_DEV is the gate.
 
@@ -49,14 +48,8 @@ namespace SkiResortMod.Systems
         private TrailSystem m_Trails;
         private TrailStrokeToolSystem m_Tool;
         private NameSystem m_Names;
-        private TerrainSystem m_Terrain;
         private CitySystem m_City;
         private readonly List<string> m_Queue = new List<string>();
-        private readonly TrailRibbonSpike m_Ribbon = new TrailRibbonSpike();
-        private readonly TrailRibbonSpike.Options m_RibbonOptions = new TrailRibbonSpike.Options();
-        private string m_DepthMode = "profile";
-        private float m_DepthUniform = 0.5f;
-        private Entity m_RibbonOn = Entity.Null;
 
         protected override void OnCreate()
         {
@@ -64,7 +57,6 @@ namespace SkiResortMod.Systems
             m_Trails = World.GetOrCreateSystemManaged<TrailSystem>();
             m_Tool = World.GetOrCreateSystemManaged<TrailStrokeToolSystem>();
             m_Names = World.GetOrCreateSystemManaged<NameSystem>();
-            m_Terrain = World.GetOrCreateSystemManaged<TerrainSystem>();
             m_City = World.GetOrCreateSystemManaged<CitySystem>();
             AddBinding(new TriggerBinding<string>(StationPlaceProbeUISystem.Group, "trail", OnCommand));
             Mod.Log.Info($"{nameof(TrailDevUISystem)} created (trigger {StationPlaceProbeUISystem.Group}.trail, dev build only)");
@@ -74,14 +66,6 @@ namespace SkiResortMod.Systems
         {
             base.OnGameLoadingComplete(purpose, mode);
             m_Queue.Clear();
-            m_Ribbon.Dispose();
-            m_RibbonOn = Entity.Null;
-        }
-
-        protected override void OnDestroy()
-        {
-            m_Ribbon.Dispose();
-            base.OnDestroy();
         }
 
         private void OnCommand(string command)
@@ -167,6 +151,8 @@ namespace SkiResortMod.Systems
                     return ToolCmd(t);
                 case "ribbon":
                     return RibbonCmd(t);
+                case "snow":
+                    return SnowCmd(t);
                 default:
                     return "unknown command";
             }
@@ -342,104 +328,62 @@ namespace SkiResortMod.Systems
             }
         }
 
-        // ------------------------------------------------------------------------------------------------------------ ribbon (T1 S3, for T3)
+        // ------------------------------------------------------------------------------------------------------------ snow (T3)
 
-        private string RibbonCmd(string[] t)
+        /// <summary>One trail's model in one line (state, shares, depths, guns, ice, bill), or every trail's to the log.</summary>
+        private string SnowCmd(string[] t)
         {
-            if (t.Length < 2)
-                return "ribbon: subcommand missing";
-            TrailRibbonSpike.Options o = m_RibbonOptions;
-            switch (t[1])
+            TrailSnowSystem snow = World.GetExistingSystemManaged<TrailSnowSystem>();
+            if (snow == null)
+                return "snow: TrailSnowSystem missing";
+            if (t.Length > 1 && t[1] == "all")
             {
-                case "build":
+                int n = 0;
+                foreach (TrailSystem.Entry e in m_Trails.Trails())
                 {
-                    int at = 2;
-                    if (t.Length > at && (t[at] == "last" || t[at].StartsWith("#", StringComparison.Ordinal) || t[at].Contains(":")))
-                        m_RibbonOn = Target(t[at++]);
-                    else if (m_RibbonOn == Entity.Null)
-                        m_RibbonOn = m_Trails.LastCreated;
-                    if (t.Length > at)
-                    {
-                        m_DepthMode = t[at];
-                        if (m_DepthMode == "uniform" && t.Length > at + 1)
-                            m_DepthUniform = F(t[at + 1]);
-                    }
-                    return BuildRibbon();
+                    Mod.Log.Info($"{Tag} snow {SnowLine(snow, e.Entity)}");
+                    n++;
                 }
-                case "on":
-                    m_Ribbon.Visible = true;
-                    return "ribbon visible " + m_Ribbon.Visible;
-                case "off":
-                    m_Ribbon.Visible = false;
-                    return "ribbon visible " + m_Ribbon.Visible;
-                case "clear":
-                    m_Ribbon.Dispose();
-                    return "ribbon cleared";
-                case "mode":
-                    o.Mode = t.Length > 2 && t[2] == "opaque" ? TrailRibbonSpike.Surface.Opaque
-                        : t.Length > 2 && t[2] == "cutout" ? TrailRibbonSpike.Surface.Cutout : TrailRibbonSpike.Surface.Transparent;
-                    return BuildRibbon();
-                case "detail":
-                    o.Detail = t.Length > 2 && t[2] == "on";
-                    return BuildRibbon();
-                case "groove":
-                    o.GroovePitchM = F(t[2]);
-                    if (t.Length > 3)
-                        o.GrooveStrength = F(t[3]);
-                    return BuildRibbon();
-                case "shader":
-                    o.ShaderName = string.Join(" ", t, 2, t.Length - 2);
-                    return BuildRibbon();
-                case "lift":
-                    o.BaseLiftM = F(t[2]);
-                    if (t.Length > 3)
-                        o.DepthLift = F(t[3]);
-                    return BuildRibbon();
-                case "feather":
-                    o.FeatherShare = F(t[2]);
-                    return BuildRibbon();
-                case "smooth":
-                    o.Smoothness = F(t[2]);
-                    return BuildRibbon();
-                case "copies":
-                    return m_Ribbon.SetCopies(int.Parse(t[2], CultureInfo.InvariantCulture), t.Length > 3 && t[3] == "stack", t.Length > 4 ? F(t[4]) : 150f);
-                case "status":
-                    return $"on {TrailSystem.Id(m_RibbonOn)}, built {m_Ribbon.Built}, visible {m_Ribbon.Visible}, {m_Ribbon.Vertices} vertices, " +
-                           $"{m_Ribbon.Triangles} triangles, {m_Ribbon.LengthM:F0} m, build {m_Ribbon.BuildMs:F1} ms, depth {m_DepthMode}; " +
-                           $"{o.Describe()}; material {m_Ribbon.MaterialReport}";
-                default:
-                    return "unknown ribbon subcommand";
+                return $"{n} trail(s) to the log; {snow.TrailCount} model(s), gun season {snow.GunSeason}";
             }
+            return SnowLine(snow, t.Length > 1 ? Target(t[1]) : m_Trails.LastCreated);
         }
 
-        private string BuildRibbon()
+        private static string SnowLine(TrailSnowSystem snow, Entity e)
         {
-            if (!m_Trails.IsLiveTrail(m_RibbonOn))
-                return "no live trail to put the ribbon on (ribbon build <target>)";
-            TrailShape s = m_Trails.ShapeOf(m_RibbonOn);
-            int n = s.Count;
-            var half = new float[n];
-            var d = new float[n];
-            for (int i = 0; i < n; i++)
+            TrailSnowModel m = snow.ModelOf(e);
+            if (m == null)
+                return TrailSystem.Id(e) + ": no model (not a live trail, or a bowl)";
+            float made = 0f, nat = 0f, minD = float.MaxValue;
+            int making = 0, icy = 0, bare = 0;
+            for (int i = 0; i < m.Count; i++)
             {
-                half[i] = s.Width[i] * 0.5f;   // the spine centered between the walls (W16)
-                float f = n > 1 ? (float)i / (n - 1) : 0f;
-                switch (m_DepthMode)
-                {
-                    case "uniform":
-                        d[i] = m_DepthUniform;
-                        break;
-                    case "thin":
-                        d[i] = 0.08f + 0.1f * math.sin(f * 17f) * math.sin(f * 5f);
-                        break;
-                    default:
-                        // a season-like profile: deep made snow on top, a thin patch in the middle, a bare run-out at the bottom
-                        d[i] = math.lerp(0.9f, 0.35f, f) * (math.abs(f - 0.55f) < 0.05f ? 0.25f : 1f) * (f > 0.9f ? math.saturate((1f - f) * 10f) : 1f);
-                        break;
-                }
+                made += m.Made[i];
+                nat += m.Natural[i];
+                minD = Math.Min(minD, m.Depth(i));
+                if ((m.Flags[i] & TrailSnowRules.SegMaking) != 0) making++;
+                if ((m.Flags[i] & TrailSnowRules.SegIcy) != 0) icy++;
+                if ((m.Flags[i] & TrailSnowRules.SegBare) != 0) bare++;
             }
-            TerrainHeightData hd = m_Terrain.GetHeightData(true);
-            return m_Ribbon.Build(s.Pos, half, half, d, ref hd, m_RibbonOptions) + $"; on {TrailSystem.Id(m_RibbonOn)}, depth {m_DepthMode}";
+            string bill = snow.TryUpkeep(e, out RunUpkeep u) ? FormattableString.Invariant($"bill {u.Total:F0} (grooming {u.Grooming:F0}, snowmaking {u.Snowmaking:F0}, lights {u.Lights:F0})") : "no bill";
+            return string.Format(CultureInfo.InvariantCulture,
+                "{0}: {1} seg, {2:F0} m, state {3}, share {4:P0}, worst band {5:P0}{6}, mean made {7:F2} m, natural {8:F2} m, min depth {9:F2} m, " +
+                "gun {10}, making {11}, icy {12}, bare {13}, {14}",
+                TrailSystem.Id(e), m.Count, m.LengthM, m.State, m.Share, m.WorstBand, m.WorstIsBottom ? " (bottom)" : "", made / m.Count, nat / m.Count,
+                minD, m.TrailGun, making, icy, bare, bill);
+        }
+
+        // ------------------------------------------------------------------------------------------------------------ ribbon (T3)
+
+        /// <summary>The production ribbons (TrailRibbonSystem): status, or rebuild every trail's ribbon at the next frames.</summary>
+        private string RibbonCmd(string[] t)
+        {
+            TrailRibbonSystem r = World.GetExistingSystemManaged<TrailRibbonSystem>();
+            if (r == null)
+                return "ribbon: TrailRibbonSystem missing";
+            if (t.Length > 1 && t[1] == "rebuild")
+                r.RebuildAll();
+            return r.Status;
         }
     }
 }

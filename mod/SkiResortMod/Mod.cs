@@ -296,6 +296,11 @@ namespace SkiResortMod
             updateSystem.UpdateAfter<SkiRunDecalSystem, Game.Rendering.AreaBatchSystem>(
                 SystemUpdatePhase.PreCulling);
 
+            // Trail snow ribbons (1.1, T3): one runtime mesh per trail from TrailSnowSystem's segments, never saved. PreCulling runs every
+            // frame, paused too, so a hidden toggle or an edit shows at once; no anchor (it reads main-thread state and completes its own
+            // height job). Game mode only (OnGameLoadingComplete).
+            updateSystem.UpdateAt<TrailRibbonSystem>(SystemUpdatePhase.PreCulling);
+
             // Glade tool: registration order between these four is not load-bearing (UpdateAt creates each system immediately,
             // UpdateSystem.cs:158-161). The tool goes first only so its "created" log line precedes its dependents'.
 

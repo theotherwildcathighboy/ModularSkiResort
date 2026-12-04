@@ -520,7 +520,7 @@ namespace SkiResortMod.Systems
             RunFeatures f = m.Features;
             return new RunSnow
             {
-                Kind = f.Known ? f.SnowKind : RunKind.Natural,
+                Kind = (f.Known ? f : RunFeatures.Of(RunBase.Piste, false, false, false)).SnowKind,   // an unknown kind reads as a natural piste
                 Source = measured ? RunSnowSource.Measured : RunSnowSource.Estimated,
                 State = m.State == RunSnowState.Unknown ? RunSnowState.Closed : m.State,
                 Share = m.Share,

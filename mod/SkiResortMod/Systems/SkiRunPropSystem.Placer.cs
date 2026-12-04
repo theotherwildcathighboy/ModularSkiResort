@@ -4,6 +4,8 @@
 // same phase when the run carries Deleted. Bulldoze, hub trash, delete mode, the sign cascade and delete-all all mark the area before Modification4B.
 // Old saves: the load sweep deletes the run's vanilla corner props once (Secondary + Owner == run). This is idempotent, and they cannot come back
 // with the corner chances at 0. Game mode only. House contract: ARMED line, one-shot "!!!" catch, one [cost] line per rebuild burst.
+// 1.1 T3 (V2 A32, A29): trails take the same walk along their two walls (TrailPropRules): every live trail re-plans when any trail or the
+// global density changes, the diff keeps what stands, and its props carry SkiRunPropMember.m_Run = the trail.
 // Engine notes: EngineNotes/SkiRunPropSystem.md, EngineNotes/SkiRunPropMember.md
 
 using System;
@@ -80,9 +82,33 @@ namespace SkiResortMod.Systems
         private readonly List<int> m_ToCreate = new List<int>(128);
         private readonly List<int> m_ToRemove = new List<int>(128);
 
+        // Trails (1.1 T3): the version and density the last note saw, and a stamp per trail that moves when its props change (the ribbon's
+        // keep-clear key).
+        private TrailSystem m_Trails;
+        private int m_SeenTrailVersion = int.MinValue;
+        private int m_SeenDensity = -1;
+        private readonly Dictionary<Entity, int> m_TrailPropStamp = new Dictionary<Entity, int>();
+        private readonly List<float2> m_StationTops = new List<float2>();
+        private readonly List<float2> m_StationBottoms = new List<float2>();
+        private const float StationKeepOutM = 16f;   // a lift station's plan radius plus a margin (UNVERIFIED per lift type)
+
+        /// <summary>Moves whenever any trail's props were created or deleted (TrailRibbonSystem re-reads its keep-clear points then).</summary>
+        internal int TrailPropsChanged { get; private set; }
+
+        /// <summary>The trail's props stamp: equal values = the same standing props.</summary>
+        internal int TrailPropStamp(Entity trail) => m_TrailPropStamp.TryGetValue(trail, out int v) ? v : 0;
+
+        /// <summary>The A29 density (percent), clamped to the slider's range.</summary>
+        internal static int TrailDensityPct()
+        {
+            int v = Mod.Settings?.TrailPropDensityPct ?? SkiResortMod.Settings.SkiResortSettings.DefaultTrailPropDensityPct;
+            return math.clamp(v, SkiResortMod.Settings.SkiResortSettings.TrailPropDensityMinPct, SkiResortMod.Settings.SkiResortSettings.TrailPropDensityMaxPct);
+        }
+
         private void CreatePlacerQueries()
         {
             m_TerrainSystem = World.GetOrCreateSystemManaged<TerrainSystem>();
+            m_Trails = World.GetOrCreateSystemManaged<TrailSystem>();
             m_MemberQuery = GetEntityQuery(new EntityQueryDesc
             {
                 All = new[] { ComponentType.ReadOnly<SkiRunPropMember>() },
@@ -163,6 +189,9 @@ namespace SkiResortMod.Systems
             m_PlanQueued.Clear();
             m_Ops.Clear();
             m_BurstOn = false;
+            m_SeenTrailVersion = int.MinValue;
+            m_SeenDensity = -1;
+            m_TrailPropStamp.Clear();
 
             try
             {
@@ -215,6 +244,7 @@ namespace SkiResortMod.Systems
                 if (m_LoadSweepDue)
                     LoadSweep();
                 NoteFreshRuns();
+                NoteTrails();
                 Settle();
                 StepQueue(t0);
             }
@@ -479,6 +509,22 @@ namespace SkiResortMod.Systems
             }
         }
 
+        /// <summary>Trails (1.1 T3): when any trail or the density changed, every live trail is dirty. The plan is a few microseconds and the diff
+        /// leaves an unchanged trail's props alone, so a full re-plan costs no entity work.</summary>
+        private void NoteTrails()
+        {
+            int density = TrailDensityPct();
+            if (m_Trails.Version == m_SeenTrailVersion && density == m_SeenDensity)
+                return;
+            m_SeenTrailVersion = m_Trails.Version;
+            m_SeenDensity = density;
+            IReadOnlyList<TrailSystem.Entry> trails = m_Trails.Trails();
+            for (int i = 0; i < trails.Count; i++)
+                m_Dirty.Add(trails[i].Entity);
+            if (trails.Count > 0)
+                m_ChangedThisFrame = true;
+        }
+
         /// <summary>A run is dirty when the key of what its ring and sliders ask for differs from the key of what stands.</summary>
         private void NoteRun(Entity run, int kind, SkiRunPropSettings settings)
         {
@@ -565,6 +611,11 @@ namespace SkiResortMod.Systems
 
         private void PlanRun(Entity run, NativeArray<Entity> members, NativeArray<SkiRunPropMember> tags)
         {
+            if (EntityManager.Exists(run) && EntityManager.HasComponent<SkiTrail>(run))
+            {
+                PlanTrail(run, members, tags);
+                return;
+            }
             if (!EntityManager.Exists(run) || EntityManager.HasComponent<Deleted>(run) || !EntityManager.HasComponent<SkiRunPropSettings>(run) ||
                 !EntityManager.HasBuffer<Node>(run) || !EntityManager.HasComponent<PrefabRef>(run) ||
                 !m_RunKindOf.TryGetValue(EntityManager.GetComponentData<PrefabRef>(run).m_Prefab, out int kind))
@@ -574,19 +625,7 @@ namespace SkiResortMod.Systems
             PlacerRing ring = ReadRing(run);
             RunPropPlacerRules.Plan(ring, kind, settings.m_GunSpacingM, settings.m_LightSpacingM, m_Plan);
 
-            m_Standing.Clear();
-            m_StandingEntities.Clear();
-            for (int i = 0; i < members.Length; i++)
-            {
-                if (tags[i].m_Run != run)
-                    continue;
-                Entity prop = members[i];
-                Game.Objects.Transform t = EntityManager.GetComponentData<Game.Objects.Transform>(prop);
-                float3 fwd = math.mul(t.m_Rotation, new float3(0f, 0f, 1f));
-                int index = m_PropIndexOf.TryGetValue(EntityManager.GetComponentData<PrefabRef>(prop).m_Prefab, out int known) ? known : -1;
-                m_Standing.Add(new StandingProp { Prop = index, X = t.m_Position.x, Z = t.m_Position.z, FwdX = fwd.x, FwdZ = fwd.z });
-                m_StandingEntities.Add(prop);
-            }
+            CollectStanding(run, members, tags);
 
             RunPropPlacerRules.Diff(m_Plan, m_Standing, m_ToCreate, m_ToRemove);
             m_BurstRuns++;
@@ -604,6 +643,66 @@ namespace SkiResortMod.Systems
             });
         }
 
+        /// <summary>One trail's walk (TrailPropRules) against what stands on it. No Applied op: the trail keeps no saved key, the diff is
+        /// the memory (a load re-plans every trail once and keeps every prop that still matches).</summary>
+        private void PlanTrail(Entity trail, NativeArray<Entity> members, NativeArray<SkiRunPropMember> tags)
+        {
+            if (!m_Trails.IsLiveTrail(trail))
+                return;
+            SkiTrail t = EntityManager.GetComponentData<SkiTrail>(trail);
+            TrailShape shape = m_Trails.ShapeOf(trail);
+            IReadOnlyList<TrailSystem.Entry> all = m_Trails.Trails();
+            m_Trails.LiftStations(m_StationTops, m_StationBottoms);
+            var keep = new float3[m_StationTops.Count + m_StationBottoms.Count];
+            for (int i = 0; i < m_StationTops.Count; i++)
+                keep[i] = new float3(m_StationTops[i], StationKeepOutM);
+            for (int i = 0; i < m_StationBottoms.Count; i++)
+                keep[m_StationTops.Count + i] = new float3(m_StationBottoms[i], StationKeepOutM);
+            Func<float2, bool> blocked = p =>
+            {
+                for (int i = 0; i < all.Count; i++)
+                {
+                    if (TrailRules.Hits(all[i].Shape, p, 0f, out _))
+                        return true;
+                }
+                return false;
+            };
+            TrailPropRules.Plan(shape, m_Trails.HeightsAt(shape.Pos), t.m_Kind, t.m_Flags, TrailDensityPct(), blocked, keep, m_Plan);
+            CollectStanding(trail, members, tags);
+            RunPropPlacerRules.Diff(m_Plan, m_Standing, m_ToCreate, m_ToRemove);
+            m_BurstRuns++;
+            m_BurstKept += m_Plan.Count - m_ToCreate.Count;
+            for (int i = 0; i < m_ToRemove.Count; i++)
+                m_Ops.Enqueue(new Op { Kind = OpKind.Delete, Run = trail, Target = m_StandingEntities[m_ToRemove[i]] });
+            for (int i = 0; i < m_ToCreate.Count; i++)
+                m_Ops.Enqueue(new Op { Kind = OpKind.Create, Run = trail, Prop = m_Plan[m_ToCreate[i]] });
+        }
+
+        private void CollectStanding(Entity run, NativeArray<Entity> members, NativeArray<SkiRunPropMember> tags)
+        {
+            m_Standing.Clear();
+            m_StandingEntities.Clear();
+            for (int i = 0; i < members.Length; i++)
+            {
+                if (tags[i].m_Run != run)
+                    continue;
+                Entity prop = members[i];
+                Game.Objects.Transform t = EntityManager.GetComponentData<Game.Objects.Transform>(prop);
+                float3 fwd = math.mul(t.m_Rotation, new float3(0f, 0f, 1f));
+                int index = m_PropIndexOf.TryGetValue(EntityManager.GetComponentData<PrefabRef>(prop).m_Prefab, out int known) ? known : -1;
+                m_Standing.Add(new StandingProp { Prop = index, X = t.m_Position.x, Z = t.m_Position.z, FwdX = fwd.x, FwdZ = fwd.z });
+                m_StandingEntities.Add(prop);
+            }
+        }
+
+        private void NoteTrailProps(Entity run)
+        {
+            if (!EntityManager.Exists(run) || !EntityManager.HasComponent<SkiTrail>(run))
+                return;
+            m_TrailPropStamp[run] = TrailPropStamp(run) + 1;
+            TrailPropsChanged++;
+        }
+
         private int ApplyOps(int done)
         {
             while (done < MaxOpsPerFrame && m_Ops.Count > 0)
@@ -617,6 +716,7 @@ namespace SkiResortMod.Systems
                             RunAreaEmit.DeleteLikeBulldozer(EntityManager, op.Target);
                             m_BurstDeleted++;
                             done++;
+                            NoteTrailProps(op.Run);
                         }
                         break;
                     case OpKind.Create:
@@ -624,6 +724,7 @@ namespace SkiResortMod.Systems
                         {
                             m_BurstCreated++;
                             done++;
+                            NoteTrailProps(op.Run);
                         }
                         break;
                     case OpKind.Applied:
@@ -712,12 +813,21 @@ namespace SkiResortMod.Systems
             var runs = new Dictionary<int, HashSet<Entity>>();
             var counts = new Dictionary<int, int[]>();
             int orphans = 0;
+            var trailRuns = new HashSet<Entity>();
+            var trailCounts = new int[5];
             using (var members = m_MemberQuery.ToEntityArray(Allocator.Temp))
             using (var tags = m_MemberQuery.ToComponentDataArray<SkiRunPropMember>(Allocator.Temp))
             {
                 for (int i = 0; i < members.Length; i++)
                 {
                     Entity run = tags[i].m_Run;
+                    if (run != Entity.Null && EntityManager.Exists(run) && EntityManager.HasComponent<SkiTrail>(run))
+                    {
+                        trailRuns.Add(run);
+                        byte tc = tags[i].m_Class;
+                        trailCounts[tc < 5 ? tc : 0]++;
+                        continue;
+                    }
                     if (run == Entity.Null || !EntityManager.Exists(run) || !EntityManager.HasComponent<PrefabRef>(run) ||
                         !m_RunKindOf.TryGetValue(EntityManager.GetComponentData<PrefabRef>(run).m_Prefab, out int kind))
                     {
@@ -737,6 +847,10 @@ namespace SkiResortMod.Systems
             }
             Mod.Log.Info("Props: census — " + CensusPart("snowmaking", (int)RunKind.Snowmaking, runs, counts) + "; " +
                          CensusPart("night", (int)RunKind.Night, runs, counts) + "; " + CensusPart("cat track", (int)RunKind.CatTrack, runs, counts) +
+                         (trailRuns.Count > 0
+                             ? $"; trails {trailRuns.Count}: guns {trailCounts[RunPropDensityRules.ClassGun]}, hydrants {trailCounts[RunPropDensityRules.ClassHydrant]}, " +
+                               $"masts {trailCounts[RunPropDensityRules.ClassMast]} (density {TrailDensityPct()} %)"
+                             : "") +
                          (orphans > 0 ? $"; {orphans} with no live run" : ""));
         }
 

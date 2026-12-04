@@ -3,6 +3,10 @@
 // - The Options toggle is on.
 // - The run's guns ran in the injection's last pass. A cat track has no injection, so there the test is that its guns can run.
 // - The gun's own elevation is cold.
+// 1.1 T3: a trail's gun follows its own 10 m segment (TrailSnowSystem.GunsMakingAt: making snow now), not one flag per run (T154: a
+// segment stops when ITS depth reaches the stop, so a deep top stops while a thin run-out keeps going).
+// T156: the effect shows at most PlumeMaxCount instances. When more guns want a plume, the ones nearest the camera keep it and the rest
+// wait (re-chosen every pass), so the cap never drops the guns in view.
 // FanIdle, hydrants and the folded lance carry no plume entry. The system never touches them.
 // Scope: Game mode only. The system handles the guns the placer tagged with SkiRunPropMember (groomed runs with their guns
 // on, and cat tracks).
@@ -11,7 +15,7 @@
 // - An ARMED / inert line per load.
 // - Per-run start/stop lines.
 // - A census on change.
-// - A WARN once per load when guns exceed the effect's m_MaxCount.
+// - A [cap] line once per load when guns exceed the effect's m_MaxCount (T156: the nearest keep their plume).
 // - The house one-shot "!!!" catch.
 // Engine notes: EngineNotes/SkiSnowGunPlumeSystem.md
 
@@ -78,7 +82,22 @@ namespace SkiResortMod.Systems
         {
             public int On, Guns;
             public bool Running;
+            public bool Trail;
         }
+
+        private struct Candidate
+        {
+            public Entity Gun, Run;
+            public bool Want, Has;
+            public uint End;
+            public float DistSq;
+        }
+
+        private readonly List<Candidate> m_Candidates = new List<Candidate>(256);
+        private readonly List<float> m_WantDist = new List<float>(256);
+        private TrailSnowSystem m_TrailSnow;
+        private Game.Rendering.CameraUpdateSystem m_Camera;
+        private int m_CapHeld;
         private readonly Dictionary<Entity, RunTally> m_Tally = new Dictionary<Entity, RunTally>();
 
         protected override void OnCreate()
@@ -89,6 +108,8 @@ namespace SkiResortMod.Systems
             m_Simulation = World.GetOrCreateSystemManaged<SimulationSystem>();
             m_PrefabSystem = World.GetOrCreateSystemManaged<PrefabSystem>();
             m_Catalog = World.GetOrCreateSystemManaged<SkiRunCatalogSystem>();
+            m_TrailSnow = World.GetOrCreateSystemManaged<TrailSnowSystem>();
+            m_Camera = World.GetOrCreateSystemManaged<Game.Rendering.CameraUpdateSystem>();
             m_MemberQuery = GetEntityQuery(new EntityQueryDesc
             {
                 All = new[]
@@ -192,6 +213,9 @@ namespace SkiResortMod.Systems
             int total = 0;
 
             m_Tally.Clear();
+            m_Candidates.Clear();
+            bool haveCamera = m_Camera != null && m_Camera.TryGetViewer(out _);
+            Unity.Mathematics.float3 camera = haveCamera ? m_Camera.position : default;
             using (var members = m_MemberQuery.ToEntityArray(Allocator.Temp))
             using (var tags = m_MemberQuery.ToComponentDataArray<SkiRunPropMember>(Allocator.Temp))
             {
@@ -204,22 +228,66 @@ namespace SkiResortMod.Systems
                         continue;
                     Entity run = tags[i].m_Run;
                     if (!m_Tally.TryGetValue(run, out RunTally tally))
-                        tally = new RunTally { Running = RunGunsRunning(run) };
+                    {
+                        bool trail = run != Entity.Null && EntityManager.Exists(run) && EntityManager.HasComponent<SkiTrail>(run);
+                        tally = new RunTally { Trail = trail, Running = trail ? m_TrailSnow.GunsMaking(run) : RunGunsRunning(run) };
+                    }
                     tally.Guns++;
-                    float gunC = lapseAmbient -
-                                 (EntityManager.GetComponentData<Game.Objects.Transform>(gun).m_Position.y - lapseBase) * lapseScale;
-                    bool want = SnowGunPlumeRules.PlumeOn(setting, tally.Running, gunC, thresholdC);
-                    if (want)
-                        tally.On++;
-                    m_Tally[run] = tally;
+                    Unity.Mathematics.float3 at = EntityManager.GetComponentData<Game.Objects.Transform>(gun).m_Position;
+                    float gunC = lapseAmbient - (at.y - lapseBase) * lapseScale;
+                    // a trail gun runs with its own segment (T3); a run area's with the run
+                    bool running = tally.Running && (!tally.Trail || m_TrailSnow.GunsMakingAt(run, at.xz));
+                    bool want = SnowGunPlumeRules.PlumeOn(setting, running, gunC, thresholdC);
                     bool has = EntityManager.HasComponent<Game.Buildings.EarlyDisasterWarningDuration>(gun);
                     uint end = has ? EntityManager.GetComponentData<Game.Buildings.EarlyDisasterWarningDuration>(gun).m_EndFrame : 0u;
-                    if (!SnowGunPlumeRules.NeedsWrite(want, has, end, frame))
-                        continue;
-                    m_Write.Add(gun);
-                    m_WriteEnd.Add(want ? SnowGunPlumeRules.LeaseEnd(frame) : 0u);
-                    m_WriteFlip.Add(SnowGunPlumeRules.Flips(want, has, end, frame));
+                    m_Tally[run] = tally;
+                    m_Candidates.Add(new Candidate
+                    {
+                        Gun = gun, Run = run, Want = want, Has = has, End = end,
+                        DistSq = haveCamera ? Unity.Mathematics.math.distancesq(at, camera) : 0f,
+                    });
                 }
+            }
+
+            // T156: over the cap, only the nearest PlumeMaxCount keep their plume this pass.
+            int wanted = 0;
+            m_WantDist.Clear();
+            for (int i = 0; i < m_Candidates.Count; i++)
+            {
+                if (!m_Candidates[i].Want)
+                    continue;
+                wanted++;
+                m_WantDist.Add(m_Candidates[i].DistSq);
+            }
+            float cutSq = float.MaxValue;
+            m_CapHeld = 0;
+            if (wanted > SnowGunPlumeRules.PlumeMaxCount && haveCamera)
+            {
+                m_WantDist.Sort();
+                cutSq = m_WantDist[SnowGunPlumeRules.PlumeMaxCount - 1];
+            }
+            int kept = 0;
+            for (int i = 0; i < m_Candidates.Count; i++)
+            {
+                Candidate c = m_Candidates[i];
+                bool want = c.Want;
+                if (want && (c.DistSq > cutSq || kept >= SnowGunPlumeRules.PlumeMaxCount && cutSq < float.MaxValue))
+                {
+                    want = false;
+                    m_CapHeld++;
+                }
+                if (want)
+                {
+                    kept++;
+                    RunTally tally = m_Tally[c.Run];
+                    tally.On++;
+                    m_Tally[c.Run] = tally;
+                }
+                if (!SnowGunPlumeRules.NeedsWrite(want, c.Has, c.End, frame))
+                    continue;
+                m_Write.Add(c.Gun);
+                m_WriteEnd.Add(want ? SnowGunPlumeRules.LeaseEnd(frame) : 0u);
+                m_WriteFlip.Add(SnowGunPlumeRules.Flips(want, c.Has, c.End, frame));
             }
             foreach (KeyValuePair<Entity, RunTally> pair in m_Tally)
             {
@@ -245,12 +313,13 @@ namespace SkiResortMod.Systems
                 }
             }
 
-            if (total > SnowGunPlumeRules.PlumeMaxCount && !m_CapWarned)
+            if (wanted > SnowGunPlumeRules.PlumeMaxCount && !m_CapWarned)
             {
                 m_CapWarned = true;
-                Mod.Log.Warn($"Plume: WARN — {total} gun(s) want a plume, more than the effect's cap of " +
-                             $"{SnowGunPlumeRules.PlumeMaxCount}: with all of them on screen the game shows the first " +
-                             $"{SnowGunPlumeRules.PlumeMaxCount} and drops the rest silently (once per load)");
+                Mod.Log.Info($"Plume: [cap] {wanted} gun(s) want a plume, more than the effect's cap of {SnowGunPlumeRules.PlumeMaxCount}: " +
+                             (haveCamera
+                                 ? $"the {SnowGunPlumeRules.PlumeMaxCount} nearest the camera keep it, {m_CapHeld} wait (re-chosen every pass; once per load)"
+                                 : $"no camera this pass, so the game shows the first {SnowGunPlumeRules.PlumeMaxCount} it meets (once per load)"));
             }
             Census(total, flips);
         }

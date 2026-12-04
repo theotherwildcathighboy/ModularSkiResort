@@ -183,6 +183,10 @@ namespace SkiResortMod.Systems
             var live = new HashSet<Entity>();
             foreach (TrailSystem.Entry t in trails)
             {
+                // A bowl (T4) is an area, not a corridor: its snow stays on the grid measure (SkiSnowInjectionSystem.Bowls), the 1-D model
+                // and the ribbon skip it (PLAN-1.1 T3: "the grid only as a projection for wide trails").
+                if (t.Trail.m_Kind == TrailRules.TrailBowl)
+                    continue;
                 live.Add(t.Entity);
                 int n = TrailSnowRules.SegmentCount(TrailRules.LengthM(t.Shape), t.Trail.m_StepCm);
                 if (m_Models.TryGetValue(t.Entity, out TrailSnowModel have) && have.Count == n && have.Kind == t.Trail.m_Kind &&

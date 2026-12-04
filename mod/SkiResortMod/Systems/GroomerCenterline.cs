@@ -581,6 +581,62 @@ namespace SkiResortMod.Systems
             return best;
         }
 
+        /// <summary>1.1 T3: the drive path of a trail, from its spine (the trail's own centerline: no triangulation, no corridor guess). The
+        /// spine is trimmed at both ends by half the mean width (EndTrimMinM..EndTrimMaxM, the machine turns inside the trail), smoothed
+        /// over half a mean width like a ring path and resampled at PathStepM (at most MaxPathPoints). Null and a reason for a spine with
+        /// fewer than two distinct points, a non-finite point, or a drive under MinPathLengthM.</summary>
+        public static GroomerPath FromSpine(float2[] spine, float[] widths, out GroomerPathFail fail)
+        {
+            fail = GroomerPathFail.None;
+            if (spine == null || spine.Length < 2)
+            {
+                fail = GroomerPathFail.NoOutline;
+                return null;
+            }
+            var pts = new List<double2>(spine.Length);
+            double widthSum = 0.0;
+            for (int i = 0; i < spine.Length; i++)
+            {
+                double2 q = spine[i];
+                if (!math.all(math.isfinite(q)))
+                {
+                    fail = GroomerPathFail.NotFinite;
+                    return null;
+                }
+                widthSum += widths != null && i < widths.Length ? widths[i] : 0.0;
+                if (pts.Count == 0 || math.distance(pts[pts.Count - 1], q) > DuplicateM)
+                    pts.Add(q);
+            }
+            if (pts.Count < 2)
+            {
+                fail = GroomerPathFail.NoOutline;
+                return null;
+            }
+            double2[] poly = pts.ToArray();
+            double length = Length(poly);
+            double width = widthSum / spine.Length;
+            double trim = math.clamp(width * 0.5, EndTrimMinM, EndTrimMaxM);
+            double drive = length - 2.0 * trim;
+            if (drive < MinPathLengthM)
+            {
+                fail = GroomerPathFail.TooShort;
+                return null;
+            }
+            int count = Math.Min(MaxPathPoints, (int)Math.Ceiling(drive / PathStepM) + 1);
+            double2[] raw = Resample(poly, trim, length - trim, count);
+            double stepM = drive / (count - 1);
+            int half = (int)Math.Round(math.clamp(width * 0.5, SmoothWindowMinM, SmoothWindowMaxM) / stepM);
+            double2[] path = half > 0 ? Smooth(raw, half) : raw;
+            var o = new float2[path.Length];
+            for (int i = 0; i < path.Length; i++)
+                o[i] = (float2)path[i];
+            // the smoothing shortens a bend a little: the uniform step is re-measured so At(s) stays on the drawn length
+            var r = Resample(path, count);
+            for (int i = 0; i < r.Length; i++)
+                o[i] = (float2)r[i];
+            return new GroomerPath(o, (float)(Length(path) / (count - 1)), (float)width);
+        }
+
         /// <summary>count points at a uniform step between meters s0 and s1 of the polyline.</summary>
         private static double2[] Resample(double2[] poly, double s0, double s1, int count)
         {

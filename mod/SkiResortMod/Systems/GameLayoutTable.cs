@@ -34,6 +34,7 @@ namespace SkiResortMod.Systems
             "SkiRunOutlineSystem",
             "SkiSlopeContourBuilder",
             "SkiSnowInjectionSystem",
+            "TrailRibbonSystem",
             "TrainBoneSystem",
         };
 
@@ -225,15 +226,15 @@ namespace SkiResortMod.Systems
             0x8u,   // Game.Prefabs.PrefabData: SkiCustodyHeal
             0x422cu,   // Game.Prefabs.PrefabRef: SkiCoachSystem, SkiCustodyHeal, SkiDaySystem, SkiLodgeParkingSystem, SkiRunOutlineSystem
             0x20u,   // Game.Prefabs.PublicTransportVehicleData: SkiDaySystem
-            0x20001u,   // Game.Rendering.Bone: BullwheelBoneSystem, TrainBoneSystem
+            0x40001u,   // Game.Rendering.Bone: BullwheelBoneSystem, TrainBoneSystem
             0x40u,   // Game.Rendering.CullingInfo: SkiGroomerSystem
             0xa000u,   // Game.Rendering.OverlayRenderSystem.BoundsData: SkiRunDrawFeedbackSystem, SkiSlopeContourBuilder
             0xe400u,   // Game.Rendering.OverlayRenderSystem.Buffer: SkiPisteMapSystem, SkiRunDrawFeedbackSystem, SkiRunOutlineSystem, SkiSlopeContourBuilder
-            0x20001u,   // Game.Rendering.Skeleton: BullwheelBoneSystem, TrainBoneSystem
+            0x40001u,   // Game.Rendering.Skeleton: BullwheelBoneSystem, TrainBoneSystem
             0x200u,   // Game.Routes.CarParking: SkiLodgeParkingSystem
             0x20u,   // Game.Routes.Position: SkiDaySystem
             0x20u,   // Game.Routes.WaitingPassengers: SkiDaySystem
-            0x10008u,   // Game.Simulation.TerrainHeightData: SkiCustodyHeal, SkiSnowInjectionSystem
+            0x30008u,   // Game.Simulation.TerrainHeightData: SkiCustodyHeal, SkiSnowInjectionSystem, TrailRibbonSystem
             0x20u,   // Game.Simulation.UpdateFrame: SkiDaySystem
             0x4000u,   // Game.Tools.Error: SkiRunOutlineSystem
             0x4000u,   // Game.Tools.Temp: SkiRunOutlineSystem

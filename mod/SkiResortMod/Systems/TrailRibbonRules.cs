@@ -1,0 +1,394 @@
+// The trail ribbon's layout and textures (1.1, PLAN-1.1 T3, the T1 S3 fix list). Pure: no Unity engine types beyond Unity.Mathematics,
+// so tests/TrailBatch lays ribbons and writes the texture previews headless (TB-R*). TrailRibbonSystem samples the terrain under the
+// plan (a Burst job) and turns it into a mesh with one submesh per surface.
+//
+// Geometry: rows every RowStepM of arc along the spine, columns evenly across the full width at most MaxColumnSpacingM apart. Each vertex
+// is lifted over the terrain along its normal: EdgeLiftM at the walls and the ends, up to BaseLiftM plus a depth term in the middle, the
+// taper over FeatherM from each wall and EndTaperM from each end, and down to 0 near a keep-clear point (a lift station, a gun or mast
+// base: no buried pedestal, no bright sliver at the station). The terrain normal is the vertex normal (no faceting on banks).
+// Cells: each quad between two rows and two columns gets one surface from the segment under its center: Groomed (corduroy), Packed
+// (worn or never groomed), Icy, or a hole: bare ground (under BareDepthM), patchy thin snow (a share of cells by a stable hash, the
+// thinner the more), the noisy feather (the outer FeatherM of each wall loses cells by hash, more toward the wall, so the edge is
+// ragged, not a fringe), and keep-clear circles. Opaque surfaces only: no sorting, no transparency overdraw, no alpha fringe (T1 S3 found
+// the transparent ribbon's edge fringe and its cost; the cutout of the hash does the feather at cell size).
+// UVs: meters along and across the trail over TileM (two groomer passes), so the corduroy keeps its scale at any width and runs down the
+// fall line (the spine is the fall line of a trail).
+// Textures (procedural, RGBA32, linear): the corduroy albedo (snow albedo 0.88 with the vanilla snow's cool tint, a +-3 % stripe per
+// groomer pass that reads at 250 m, groove bottoms a touch darker), its normal map (strong grooves every GroovePitchM across), the packed
+// normal (low chopped bumps) and the icy albedo (gray-blue, never darker than 0.78).
+
+using System;
+using Unity.Mathematics;
+
+namespace SkiResortMod.Systems
+{
+    /// <summary>A laid ribbon: the plan positions and lifts per vertex (rows x cols, row-major), the UVs and one surface per cell.</summary>
+    internal sealed class RibbonPlan
+    {
+        public int Rows, Cols;
+        public float2[] Xz;
+        public float[] Lift;
+        public float2[] Uv;
+        public byte[] Cell;            // (Rows - 1) x (Cols - 1): TrailRibbonRules.Surface*, or Hole
+        public float LengthM;
+        public int Holes;
+
+        public int CellIndex(int row, int col) => row * (Cols - 1) + col;
+    }
+
+    /// <summary>What the ribbon reads of one segment: depth, ice, groomed.</summary>
+    internal struct RibbonSegment
+    {
+        public float DepthM;
+        public bool Icy;
+        public bool Groomed;
+    }
+
+    internal static class TrailRibbonRules
+    {
+        public const byte SurfaceGroomed = 0, SurfacePacked = 1, SurfaceIcy = 2, Hole = 255;
+        public const int Surfaces = 3;
+
+        // ---- tuning (made over the weekend, owner to review; the Fable critique and the phone verdict decide the look)
+        public const float RowStepM = 2f;
+        public const float MaxColumnSpacingM = 2.5f;
+        public const int MinColumns = 5, MaxColumns = 41;
+        public const int MaxRows = 8192;               // 16 km at 2 m: a guard
+        public const float EdgeLiftM = 0.03f;          // at the walls and ends: just over the terrain, under the feather holes
+        public const float BaseLiftM = 0.10f;          // the middle of a trail with no snow depth
+        public const float DepthLiftPerM = 0.12f, MaxDepthLiftM = 0.15f;
+        public const float FeatherM = 2.5f;            // the noisy band at each wall
+        public const float EndTaperM = 6f;             // the lift tapers to EdgeLiftM over this at each end
+        public const float KeepClearPadM = 2f;         // the lift goes to 0 within the radius plus this; cells inside the radius are holes
+        public const float PatchyFullM = 0.30f;        // the 1.0.x keep bar: full cover from here
+        public const float PatchyNoneM = 0.03f;        // nothing under this
+        public const float GroomedWearMax = 400f;      // worn past this a groomed segment draws packed
+        public const float TileM = 11.2f;              // two groomer passes of 5.6 m
+        public const float GroovePitchM = 0.35f;
+        public const float SnowAlbedo = 0.88f;
+
+        /// <summary>The column count for a trail whose widest point is <paramref name="maxWidthM"/>.</summary>
+        public static int Columns(float maxWidthM) =>
+            math.clamp((int)math.ceil(math.max(0f, maxWidthM) / MaxColumnSpacingM) + 1, MinColumns, MaxColumns);
+
+        /// <summary>Lays the ribbon on <paramref name="s"/>. <paramref name="segment"/> gives the segment state at an arc length (m);
+        /// <paramref name="keepClear"/>: points (x, z) and radii (w) the ribbon stays off. Deterministic for a seed (the hash).</summary>
+        public static RibbonPlan Lay(TrailShape s, Func<float, RibbonSegment> segment, float3[] keepClear, uint seed)
+        {
+            var p = new RibbonPlan();
+            if (s == null || s.Count < 2)
+                return p;
+            float[] arc = TrailRules.Arc(s.Pos);
+            float len = arc[arc.Length - 1];
+            if (!(len >= 4f))
+                return p;
+            float maxW = 0f;
+            for (int i = 0; i < s.Count; i++)
+                maxW = math.max(maxW, s.Width[i]);
+            int rows = math.clamp((int)math.ceil(len / RowStepM) + 1, 2, MaxRows);
+            int cols = Columns(maxW);
+            p.Rows = rows;
+            p.Cols = cols;
+            p.LengthM = len;
+            p.Xz = new float2[rows * cols];
+            p.Lift = new float[rows * cols];
+            p.Uv = new float2[rows * cols];
+            p.Cell = new byte[(rows - 1) * (cols - 1)];
+            var center = new float2[rows];
+            var right = new float2[rows];
+            var half = new float[rows];
+            var at = new float[rows];
+            var seg = new RibbonSegment[rows];
+            for (int k = 0; k < rows; k++)
+            {
+                float d = len * k / (rows - 1);
+                at[k] = d;
+                int j = TrailRules.SegmentAt(arc, d);
+                float span = math.max(1e-4f, arc[j + 1] - arc[j]);
+                float f = math.saturate((d - arc[j]) / span);
+                center[k] = math.lerp(s.Pos[j], s.Pos[j + 1], f);
+                half[k] = 0.5f * math.lerp(s.Width[j], s.Width[j + 1], f);
+                // the tangent over +-6 m (smooth through the 10 m points)
+                float2 t = TrailRules.PointAt(s.Pos, arc, math.min(len, d + 6f)) - TrailRules.PointAt(s.Pos, arc, math.max(0f, d - 6f));
+                float tl = math.length(t);
+                t = tl > 1e-4f ? t / tl : new float2(0f, 1f);
+                right[k] = new float2(t.y, -t.x);
+                seg[k] = segment != null ? segment(d) : new RibbonSegment { DepthM = 1f, Groomed = true };
+            }
+            // vertices
+            for (int k = 0; k < rows; k++)
+            {
+                float depthLift = math.min(MaxDepthLiftM, DepthLiftPerM * math.max(0f, seg[k].DepthM));
+                float endT = math.saturate(math.min(at[k], len - at[k]) / EndTaperM);
+                for (int c = 0; c < cols; c++)
+                {
+                    float u = (float)c / (cols - 1);
+                    float off = math.lerp(-half[k], half[k], u);
+                    float2 q = center[k] + right[k] * off;
+                    float wallT = math.saturate((half[k] - math.abs(off)) / FeatherM);
+                    float keep = KeepFactor(q, keepClear);
+                    float lift = EdgeLiftM + (BaseLiftM + depthLift - EdgeLiftM) * Smooth(wallT) * Smooth(endT);
+                    int vi = k * cols + c;
+                    p.Xz[vi] = q;
+                    p.Lift[vi] = lift * keep;
+                    p.Uv[vi] = new float2(off / TileM, at[k] / TileM);
+                }
+            }
+            // cells
+            for (int k = 0; k < rows - 1; k++)
+            {
+                RibbonSegment sg = seg[k].DepthM <= seg[k + 1].DepthM ? seg[k] : seg[k + 1];   // the thinner row decides
+                for (int c = 0; c < cols - 1; c++)
+                {
+                    int ci = p.CellIndex(k, c);
+                    float uMid = (c + 0.5f) / (cols - 1);
+                    float hMid = 0.5f * (half[k] + half[k + 1]);
+                    float offMid = math.lerp(-hMid, hMid, uMid);
+                    float2 qMid = 0.5f * (center[k] + center[k + 1]) + 0.5f * (right[k] + right[k + 1]) * offMid;
+                    float h = Hash01((uint)k, (uint)c, seed);
+                    byte surface = SurfaceOf(sg);
+                    float wallT = math.saturate((hMid - math.abs(offMid)) / FeatherM);
+                    if (surface != Hole && FeatherDrops(wallT, h))
+                        surface = Hole;
+                    if (surface != Hole && Patchy(sg.DepthM, Hash01((uint)k, (uint)c, seed ^ 0x9E3779B9u)))
+                        surface = Hole;
+                    if (surface != Hole && InsideKeepClear(qMid, keepClear))
+                        surface = Hole;
+                    p.Cell[ci] = surface;
+                    if (surface == Hole)
+                        p.Holes++;
+                }
+            }
+            return p;
+        }
+
+        /// <summary>The surface a segment draws: Hole when bare, Icy, Groomed (a groomed segment not yet worn), else Packed.</summary>
+        public static byte SurfaceOf(RibbonSegment s)
+        {
+            if (!(s.DepthM >= TrailSnowRules.BareDepthM))
+                return Hole;
+            if (s.Icy)
+                return SurfaceIcy;
+            return s.Groomed ? SurfaceGroomed : SurfacePacked;
+        }
+
+        /// <summary>The ragged wall: a cell in the outer FeatherM drops with probability (1 - wallT)^1.5 (a stable hash, so a rebuild
+        /// keeps the same edge).</summary>
+        public static bool FeatherDrops(float wallT, float hash01) => hash01 < math.pow(1f - math.saturate(wallT), 1.5f) * 0.9f;
+
+        /// <summary>Thin snow shows the ground: a share of cells drops, all of them at PatchyNoneM, none from PatchyFullM.</summary>
+        public static bool Patchy(float depthM, float hash01)
+        {
+            float cover = math.saturate((depthM - PatchyNoneM) / (PatchyFullM - PatchyNoneM));
+            return hash01 >= cover;
+        }
+
+        /// <summary>The ribbon state of a model segment: depth, ice, groomed (a groomed or cat-track trail, groomed and not worn).</summary>
+        public static RibbonSegment SegmentOf(TrailSnowModel m, int i)
+        {
+            if (m == null || i < 0 || i >= m.Count)
+                return new RibbonSegment { DepthM = 1f, Groomed = true };
+            return new RibbonSegment
+            {
+                DepthM = m.Depth(i),
+                Icy = (m.Flags[i] & TrailSnowRules.SegIcy) != 0,
+                Groomed = m.Features.Groomed && m.GroomFrame[i] != 0 && m.Wear[i] < GroomedWearMax,
+            };
+        }
+
+        /// <summary>The segment under arc length <paramref name="atM"/> of a model (its 10 m segments).</summary>
+        public static RibbonSegment SegmentAt(TrailSnowModel m, float atM)
+        {
+            if (m == null || m.Count == 0 || !(m.StepM > 0f))
+                return new RibbonSegment { DepthM = 1f, Groomed = true };
+            return SegmentOf(m, math.clamp((int)(atM / m.StepM), 0, m.Count - 1));
+        }
+
+        private static float KeepFactor(float2 q, float3[] keep)
+        {
+            if (keep == null)
+                return 1f;
+            float f = 1f;
+            for (int i = 0; i < keep.Length; i++)
+            {
+                float d = math.distance(q, keep[i].xy);
+                f = math.min(f, math.saturate((d - keep[i].z) / KeepClearPadM));
+            }
+            return f;
+        }
+
+        private static bool InsideKeepClear(float2 q, float3[] keep)
+        {
+            if (keep == null)
+                return false;
+            for (int i = 0; i < keep.Length; i++)
+                if (math.distance(q, keep[i].xy) < keep[i].z)
+                    return true;
+            return false;
+        }
+
+        private static float Smooth(float t) => t * t * (3f - 2f * t);
+
+        public static float Hash01(uint x, uint y, uint seed)
+        {
+            uint h = x * 374761393u + y * 668265263u + seed * 2246822519u;
+            h = (h ^ (h >> 13)) * 1274126177u;
+            return (h ^ (h >> 16)) / 4294967295f;
+        }
+
+        /// <summary>The triangle lists per surface: two triangles per cell, (a, e, b) and (b, e, f) with a = (row, col), b = (row, col + 1),
+        /// e = (row + 1, col), f = (row + 1, col + 1). <paramref name="flip"/> reverses the winding (the caller picks it so the faces look up).</summary>
+        public static int[][] Triangles(RibbonPlan p, bool flip)
+        {
+            var count = new int[Surfaces];
+            for (int i = 0; i < p.Cell.Length; i++)
+                if (p.Cell[i] < Surfaces)
+                    count[p.Cell[i]]++;
+            var tris = new int[Surfaces][];
+            var at = new int[Surfaces];
+            for (int s = 0; s < Surfaces; s++)
+                tris[s] = new int[count[s] * 6];
+            for (int k = 0; k < p.Rows - 1; k++)
+            {
+                for (int c = 0; c < p.Cols - 1; c++)
+                {
+                    byte s = p.Cell[p.CellIndex(k, c)];
+                    if (s >= Surfaces)
+                        continue;
+                    int a = k * p.Cols + c, b = a + 1, e = a + p.Cols, f = e + 1;
+                    int[] t = tris[s];
+                    int n = at[s];
+                    if (!flip)
+                    {
+                        t[n] = a; t[n + 1] = e; t[n + 2] = b;
+                        t[n + 3] = b; t[n + 4] = e; t[n + 5] = f;
+                    }
+                    else
+                    {
+                        t[n] = a; t[n + 1] = b; t[n + 2] = e;
+                        t[n + 3] = b; t[n + 4] = f; t[n + 5] = e;
+                    }
+                    at[s] = n + 6;
+                }
+            }
+            return tris;
+        }
+
+        /// <summary>Whether the (a, e, b) winding faces up for a ribbon whose columns run along <paramref name="right"/> and rows along
+        /// <paramref name="forward"/> (plan vectors). Unity's front face is clockwise seen from the front: the face looks up when
+        /// cross(e - a, b - a).y &gt; 0, i.e. cross(forward, right).y &gt; 0.</summary>
+        public static bool UpWinding(float2 forward, float2 right)
+        {
+            float3 f = new float3(forward.x, 0f, forward.y), r = new float3(right.x, 0f, right.y);
+            return math.cross(f, r).y > 0f;
+        }
+
+        // ---- textures (RGBA32, row-major from the bottom row, linear)
+
+        /// <summary>The corduroy albedo: snow white with a cool tint; across (x) a +-3 % stripe per groomer pass (two passes per tile) and
+        /// grooves every GroovePitchM a touch darker in the bottoms; along (y) faint low-frequency noise so the tile does not read.</summary>
+        public static byte[] CorduroyAlbedo(int size)
+        {
+            var px = new byte[size * size * 4];
+            float grooves = TileM / GroovePitchM;
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    float u = (x + 0.5f) / size, v = (y + 0.5f) / size;
+                    float pass = math.sin(u * 2f * math.PI * 2f) >= 0f ? 1.03f : 0.97f;   // two passes across the tile
+                    float groove = 0.5f + 0.5f * math.sin(u * grooves * 2f * math.PI);
+                    float g = 1f - 0.035f * (1f - groove);
+                    float n = 1f + 0.01f * (math.sin(v * 2f * math.PI * 3f + u * 2f * math.PI) + math.sin(v * 2f * math.PI * 7f));   // whole cycles: tiles
+                    float a = SnowAlbedo * pass * g * n;
+                    Put(px, x, y, size, new float3(a * 0.985f, a * 0.995f, math.min(1f, a * 1.03f)), 1f);
+                }
+            return px;
+        }
+
+        /// <summary>The corduroy normal map (tangent space, x across, y along): grooves every GroovePitchM across, strong.</summary>
+        public static byte[] CorduroyNormal(int size, float strength = 0.9f)
+        {
+            var px = new byte[size * size * 4];
+            float grooves = TileM / GroovePitchM;
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    float u = (x + 0.5f) / size;
+                    float slope = math.cos(u * grooves * 2f * math.PI);
+                    float3 n = math.normalize(new float3(-slope * strength, 0f, 1f));
+                    PutNormal(px, x, y, size, n);
+                }
+            return px;
+        }
+
+        /// <summary>The packed (worn, ungroomed) normal: low chopped bumps, about 1.6 m across (7 per tile), no direction. Every term has a
+        /// whole number of cycles per tile, so the tile wraps without a seam.</summary>
+        public static byte[] PackedNormal(int size, float strength = 0.35f)
+        {
+            var px = new byte[size * size * 4];
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    float u = (x + 0.5f) / size * 2f * math.PI, v = (y + 0.5f) / size * 2f * math.PI;
+                    float dx = math.cos(7f * u) * math.sin(5f * v + 1.3f) + 0.5f * math.cos(16f * u + 7f * v);
+                    float dy = math.sin(6f * u + 0.4f) * math.cos(7f * v) + 0.5f * math.cos(7f * u + 13f * v);
+                    PutNormal(px, x, y, size, math.normalize(new float3(-dx * strength, -dy * strength, 1f)));
+                }
+            return px;
+        }
+
+        /// <summary>The packed albedo: snow, a little grayer than the corduroy (traffic), faint mottling.</summary>
+        public static byte[] PackedAlbedo(int size)
+        {
+            var px = new byte[size * size * 4];
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    float u = (x + 0.5f) / size, v = (y + 0.5f) / size;
+                    float m = 1f + 0.02f * math.sin(u * 2f * math.PI * 5f + math.sin(v * 2f * math.PI * 3f) * 2f);
+                    float a = SnowAlbedo * 0.97f * m;
+                    Put(px, x, y, size, new float3(a * 0.99f, a, math.min(1f, a * 1.02f)), 1f);
+                }
+            return px;
+        }
+
+        /// <summary>The icy albedo: a gray-blue glaze, never darker than 0.78 (the band is never darker than the snow by much).</summary>
+        public static byte[] IcyAlbedo(int size)
+        {
+            var px = new byte[size * size * 4];
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    float u = (x + 0.5f) / size, v = (y + 0.5f) / size;
+                    float s = 1f + 0.03f * math.sin(u * 2f * math.PI * 2f + v * 2f * math.PI * 9f);
+                    Put(px, x, y, size, new float3(0.78f * s, 0.82f * s, 0.88f * s), 1f);
+                }
+            return px;
+        }
+
+        /// <summary>A flat normal map (the icy glaze).</summary>
+        public static byte[] FlatNormal(int size)
+        {
+            var px = new byte[size * size * 4];
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                    PutNormal(px, x, y, size, new float3(0f, 0f, 1f));
+            return px;
+        }
+
+        /// <summary>The smoothness per surface (HDRP _Smoothness): groomed 0.25, packed 0.2, icy 0.7.</summary>
+        public static float Smoothness(byte surface) => surface == SurfaceIcy ? 0.7f : surface == SurfacePacked ? 0.2f : 0.25f;
+
+        private static void Put(byte[] px, int x, int y, int size, float3 rgb, float a)
+        {
+            int i = (y * size + x) * 4;
+            px[i] = (byte)math.round(math.saturate(rgb.x) * 255f);
+            px[i + 1] = (byte)math.round(math.saturate(rgb.y) * 255f);
+            px[i + 2] = (byte)math.round(math.saturate(rgb.z) * 255f);
+            px[i + 3] = (byte)math.round(math.saturate(a) * 255f);
+        }
+
+        private static void PutNormal(byte[] px, int x, int y, int size, float3 n) =>
+            Put(px, x, y, size, 0.5f + 0.5f * n, 1f);
+    }
+}
