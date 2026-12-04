@@ -797,8 +797,9 @@ namespace SkiResortMod.Systems
                 Func<Entity, Entity, bool> handoff = TopHandoff;
                 if (r.Day)
                 {
-                    // DECISIONS 722: the ski-down IS the lap's way down. The lap bookkeeping first (deadline, lift closing or Closed,
-                    // lodge gone); only a lap may take a ski carrier, and a lap counts either way.
+                    // DECISIONS 722: the ski-down IS the lap's way down. The lap bookkeeping first: only the deadline or the lodge gone
+                    // send the rider home. A closed lift with day left is a lap too: a ski carrier, else the hidden run down and L2's
+                    // reroute from the line. Only a lap may take a ski carrier, and a lap counts either way.
                     TopExit exit = DayExitAtTop(loop, r);
                     if (exit == TopExit.Lap && handoff != null && handoff(r.Body, loop.Top))
                     {

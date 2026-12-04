@@ -58,12 +58,14 @@ namespace SkiResortMod.Systems
 
         private readonly List<Entity> m_DayScratchBodies = new List<Entity>();
 
-        /// <summary>The bottom decision's day side (SkiLiftDayRules.CarrierLapAtBottom): the next lift's line only while a day rider's lodge
-        /// stands; a skier with no note (adopted after a load) is not a known day rider. Main thread.</summary>
-        internal bool LapAtBottom(Entity creature, bool liftAccepts)
+        /// <summary>The bottom decision's day side (SkiLiftDayRules.CarrierLapAtBottom): a day rider takes the line of a known lift while its
+        /// lodge stands (L2 reroutes it from a closed lift); another skier only when the lift takes riders. A skier with no note (adopted
+        /// after a load) is not a known day rider. Main thread.</summary>
+        internal bool LapAtBottom(Entity creature, Entity bottom)
         {
+            bool known = bottom != Entity.Null && m_BaseLoop.ContainsKey(bottom);
             bool day = m_OnCarrier.TryGetValue(creature, out CarrierDay d) && d.Day;
-            return SkiLiftDayRules.CarrierLapAtBottom(liftAccepts, day, day && Live(d.Lodge));
+            return SkiLiftDayRules.CarrierLapAtBottom(known, known && AcceptsRiders(bottom), day, day && Live(d.Lodge));
         }
 
         /// <summary>Puts a skier from its ski carrier into the line of <paramref name="baseStation"/>'s lift (one Set onto the line anchor,
@@ -73,8 +75,8 @@ namespace SkiResortMod.Systems
         {
             if (!m_InGame || m_Disabled || !Live(baseStation) || !m_BaseLoop.ContainsKey(baseStation) || !OnCarrier(creature, fromCarrier))
                 return false;
-            if (!LapAtBottom(creature, true))
-                return false;   // a day rider whose lodge is gone: the caller releases it (the release ladder at the bottom station)
+            if (!LapAtBottom(creature, baseStation))
+                return false;   // a day rider whose lodge is gone, or another skier at a lift that takes no riders: the caller releases it
             Anchor a = AnchorAt(baseStation, SkiCustodyRules.KindLineAnchor);
             if (a == null)
                 return false;

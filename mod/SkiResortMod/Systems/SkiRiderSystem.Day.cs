@@ -9,7 +9,7 @@
 //              (SkiLiftDayRules.CorralSlot, terrain height per slot), visible up to VisibleSlots, the rest hidden. Standing idle (the
 //              spike: WaitingAccess has no clip).
 //   top        a day rider who reached the top (DECISIONS 722: the ski-down IS the lap's way down): the lap bookkeeping first
-//              (SkiLiftDayRules.DayTop: the deadline, the lift closing or Closed, the lodge gone). A lap: TopHandoff (S1a) puts it on a
+//              (SkiLiftDayRules.DayTop: only the deadline or the lodge gone send it home; a closed lift does not). A lap: TopHandoff (S1a) puts it on a
 //              ski carrier (its day kept in m_OnCarrier, SkiRiderSystem.Carriers.cs, until TakeIntoLine brings it back), else it runs down
 //              hidden on the line anchor; both count as a lap. Otherwise the way home, never a carrier (hidden for the run down and the
 //              walk to the lodge, then released at the lodge's walk lanes and its Leisure ends).
@@ -334,8 +334,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The lap bookkeeping at the top, before any ski carrier (DECISIONS 722, SkiLiftDayRules.DayTop).</summary>
         private TopExit DayExitAtTop(in RideLoop loop, Rider r) =>
-            SkiLiftDayRules.DayTop(m_Simulation.frameIndex, r.Deadline, SkiLiftDayRules.RunDownFrames(LengthOf(loop)),
-                                   ClosedForRiders(loop.Base), Live(r.Lodge));
+            SkiLiftDayRules.DayTop(m_Simulation.frameIndex, r.Deadline, SkiLiftDayRules.RunDownFrames(LengthOf(loop)), Live(r.Lodge));
 
         /// <summary>A day rider at the top that no ski carrier took: <paramref name="exit"/> (DayExitAtTop) is a lap (hidden on its lift's
         /// line anchor for the run down) or the way home. False when the line anchor cannot be made (the caller releases at the top as L1).</summary>

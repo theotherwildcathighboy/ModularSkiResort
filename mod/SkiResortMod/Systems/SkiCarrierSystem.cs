@@ -1039,7 +1039,7 @@ namespace SkiResortMod.Systems
         {
             CustodyOutcome o = SkiCustodyRules.Decide(CustodyState.SkiCarrier, CustodyEvent.HostRemoved, false, deleteAll);
             Entity bottom = c.Base != Entity.Null ? c.Base : NearestBase(c.LastPos.xz);
-            if (o == CustodyOutcome.Hold && bottom != Entity.Null && m_Riders.AcceptsRiders(bottom) && m_Riders.TakeIntoLine(c.Body, c.Carrier, bottom))
+            if (o == CustodyOutcome.Hold && m_Riders.LapAtBottom(c.Body, bottom) && m_Riders.TakeIntoLine(c.Body, c.Carrier, bottom))
                 return true;
             m_Riders.ReleaseFromCarrier(c.Body, c.Carrier, Entity.Null);
             return false;
@@ -1056,8 +1056,9 @@ namespace SkiResortMod.Systems
             sp.U.Sample(sp.Length, out float2 end, out _, out _);
             Entity bottom = NearestBase(end);
             c.Base = bottom;
-            // A day rider whose lodge is gone takes no line (DECISIONS 722): released at the run's end through the release ladder.
-            bool accepts = m_Riders.LapAtBottom(c.Body, bottom != Entity.Null && m_Riders.AcceptsRiders(bottom));
+            // DECISIONS 722: a day rider takes the bottom lift's line even when it is closed (L2 reroutes it there); one whose lodge is gone
+            // takes none and is released at the run's end through the release ladder. Other skiers: only a lift that takes riders.
+            bool accepts = m_Riders.LapAtBottom(c.Body, bottom);
             BottomChoice choice;
             if (m_DevEndless && accepts)
                 choice = BottomChoice.AnotherLap;
