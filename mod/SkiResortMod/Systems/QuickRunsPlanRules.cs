@@ -123,7 +123,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>One row per pod: totals over the pod's runs (enabled[i] for result.Runs[i]. A null or short array counts a run as
         /// enabled).</summary>
-        public static QuickPodRow[] PodRows(AutoPlanResult result, bool[] enabled, HashSet<uint> offPods, HashSet<uint> offLifts)
+        public static QuickPodRow[] PodRows(AutoPlanResult result, bool[] enabled, HashSet<uint> offPods, HashSet<uint> offLifts, int[] fees = null)
         {
             ResortPlan plan = result?.Resort;
             if (plan == null)
@@ -150,7 +150,7 @@ namespace SkiResortMod.Systems
                 int band = (int)run.Band;
                 if (band >= 0 && band < 5)
                     row.Count[band]++;
-                row.Fee += QuickRunsRules.FeeOf(run.Kind, run.AreaM2);
+                row.Fee += QuickRunsRules.FeeAt(run, i, fees);   // 1.1 T7: the trail fee when given
                 row.Skiers += QuickRunsRules.SkiersOf(run.Kind, run.Band, run.AreaM2);
             }
             return rows;

@@ -128,6 +128,7 @@
     setDrawRun: (k, v) => { const g = get("drawRun"); if (g && ["bowl", "groomed", "guns", "lights"].includes(k)) set("drawRun", Object.assign({}, g, { [k]: !!v })); },
     // contract 70: a trail's features On / Off (the spacing in use is C#'s; the mock shows 90 m), delete, edit (the tool toggles), the map
     setTrailGuns: (run, on) => set("runs", (get("runs") || []).map((r) => (r.entity && run && r.entity.index === run.index ? Object.assign({}, r, { gunSpacingM: on ? 90 : 0 }) : r))),
+    setTrailSigns: (run, on) => set("runs", (get("runs") || []).map((r) => (r.entity && run && r.entity.index === run.index ? Object.assign({}, r, { signsOff: !on }) : r))),
     setTrailLights: (run, on) => set("runs", (get("runs") || []).map((r) => (r.entity && run && r.entity.index === run.index ? Object.assign({}, r, { lightSpacingM: on ? 90 : 0 }) : r))),
     deleteTrail: (run) => { const k = (e) => e && run && e.index === run.index && e.version === run.version; set("runs", (get("runs") || []).filter((r) => !k(r.entity))); set("runLive", (get("runLive") || []).filter((r) => !k(r.entity))); },
     editTrail: () => { const d = get("drawRun"); if (d) set("drawRun", Object.assign({}, d, { active: !d.active })); },

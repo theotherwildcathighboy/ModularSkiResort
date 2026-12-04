@@ -52,7 +52,7 @@ namespace SkiResortMod.Systems
                 {
                     m_PodRowsRevision = HubRevision;
                     m_PodRowsFor = m_Published;
-                    m_PodRows = Plan == null ? new QuickPodRow[0] : QuickRunsPlanRules.PodRows(m_Published, m_EnabledByIndex, m_OffPods, m_OffLifts);
+                    m_PodRows = Plan == null ? new QuickPodRow[0] : QuickRunsPlanRules.PodRows(m_Published, m_EnabledByIndex, m_OffPods, m_OffLifts, PlanFees());
                 }
                 return m_PodRows;
             }

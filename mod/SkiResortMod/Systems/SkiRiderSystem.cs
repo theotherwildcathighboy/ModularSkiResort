@@ -1397,7 +1397,7 @@ namespace SkiResortMod.Systems
                 em.CreateEntity(em.GetComponentData<ObjectData>(m_CarrierPrefab).m_Archetype, one);
                 e = one[0];
             }
-            em.RemoveComponent<Static>(e);
+            em.RemoveComponent<Static>(e);   // SAVED-OK: an anchor carrier holds a citizen, vanilla saves it (NEVERSAVED)
             if (em.HasComponent<Owner>(e))
                 em.RemoveComponent<Owner>(e);   // ownerless: no Owner component at all
             em.AddComponent<Stopped>(e);

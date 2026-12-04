@@ -43,7 +43,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The contract number (bindings.ts HUB_CONTRACT). Bump both together whenever a binding, trigger, field or meaning
         /// changes (Engine notes: Near HubContract lists what each number appended).</summary>
-        public const int HubContract = 70;
+        public const int HubContract = 71;
 
         /// <summary>The `contract` value the UI reads as "C# absent" (bindings.ts CONTRACT_ABSENT). Pushed after the one-shot "!!!"
         /// until the next load: the UI then shows its "not connected" notice instead of launchers that do nothing.</summary>
@@ -539,6 +539,7 @@ namespace SkiResortMod.Systems
             ConvertCard, ConvertRun, ConvertKeep, ConvertUndo,   // contract 66 (1.1 T5): the old-run conversion card (SkiResortHubUISystem.Convert.cs)
             SetTrailFeature, DeleteTrail, EditTrail,   // contract 70 (1.1 T6): the trail rows (SkiResortHubUISystem.Trails.cs; Int = the flag, Bool = on)
             TrailMapOpen,                    // contract 70 (1.1 T6): the trail map (SkiResortHubUISystem.TrailMap.cs)
+            SetTrailSigns,                   // contract 71 (1.1 T7): a trail's generated signs on / off (Bool = on)
         }
 
         private struct Request
@@ -935,6 +936,8 @@ namespace SkiResortMod.Systems
             AddBinding(new TriggerBinding<Entity>(Group, "deleteTrail", OnDeleteTrail));
             AddBinding(new TriggerBinding<Entity>(Group, "editTrail", OnEditTrail));
             AddBinding(new TriggerBinding<bool>(Group, "trailMapOpen", OnTrailMapOpen));
+            // Contract 71 (1.1 T7): a trail's generated signs on / off (SkiResortHubUISystem.Trails.cs).
+            AddBinding(new TriggerBinding<Entity, bool>(Group, "setTrailSigns", OnSetTrailSigns));
 
             Mod.Log.Info($"{nameof(SkiResortHubUISystem)} created — group '{Group}', contract {HubContract}, " +
                          $"DLL stamp {s_DllStamp} (UI bundled at build: {BuildStamp.UiBundled}); 21 value bindings, " +
@@ -1372,6 +1375,7 @@ namespace SkiResortMod.Systems
                 case RequestKind.SetLiftClosed:
                 case RequestKind.FollowSkier:     // contract 64: the picked lift's base station
                 case RequestKind.SetTrailFeature: // contract 70: a trail gone since the push is refused here
+                case RequestKind.SetTrailSigns:   // contract 71
                 case RequestKind.DeleteTrail:
                 case RequestKind.EditTrail:
                     return true;
@@ -1571,6 +1575,7 @@ namespace SkiResortMod.Systems
                     ApplyRiders(r);
                     break;
                 case RequestKind.SetTrailFeature:
+                case RequestKind.SetTrailSigns:
                 case RequestKind.DeleteTrail:
                 case RequestKind.EditTrail:
                     ApplyTrailRequest(r);
@@ -4214,6 +4219,8 @@ namespace SkiResortMod.Systems
                 writer.Write(r.PaidSteps);
                 writer.PropertyName("trailKind");     // contract 70 (1.1 T6): TRAIL_KIND, 0 = a 1.0.x run area
                 writer.Write(r.TrailKind);
+                writer.PropertyName("signsOff");      // contract 71 (1.1 T7): the trail's generated signs are off
+                writer.Write(r.SignsOff);
                 writer.TypeEnd();
             }
             writer.ArrayEnd();

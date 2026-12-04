@@ -6,8 +6,9 @@
 // cat tracks. A click leaves a run, a group or a lift out (or puts it back). The knobs live in the hub. Runs-first reads Density (a new
 // plan, RunsFirstOptions.ForDensity) and Kinds (the realizer only). Lifts, Way home, Mix and Shuffle do nothing in runs-first: the tool
 // logs and ignores them (plan 7.4, DECISIONS 632).
-// Enter builds the enabled runs in one batch (emit, then Temp, then Apply, RunAreaEmit shared with the cat track tool). A refused run is
-// dropped and the rest are re-emitted once. The hub's Undo removes the batch with a refund of exactly what the binds charged (never right
+// Enter builds the enabled runs in one batch: since 1.1 (T7) as spine trails through TrailSystem (QuickRunsToolSystem.Trails.cs; the
+// wild trees inside them felled). The released area emission (emit, then Temp, then Apply, RunAreaEmit shared with the cat track tool; a
+// refused run dropped and the rest re-emitted once) stays behind the dev flag TrailOutput. The hub's Undo removes the batch with a refund of exactly what the binds charged (never right
 // click). The same tool fills the region with trees below a tree line (the glade compose path with a fill mask,
 // QuickRunsToolSystem.Trees.cs).
 // The skeleton is CatTrackGradeToolSystem's (a prefab-less ToolBaseSystem, point editing, emit then Temp then Apply, hotkey + tooltip
@@ -185,7 +186,7 @@ namespace SkiResortMod.Systems
             Mod.Log.Info($"QuickRuns [tool]: ARMED — '{toolID}' (experimental, DECISIONS 404; setting {(OptionOn ? "ON" : "OFF: the tool cannot open")}): " +
                          "click the corners of a region (drag one to move it, right click steps back), Enter scans it " +
                          $"(cap {PlanGeometry.V1MaxAreaM2 / 1e6f:F0} km2), a click leaves a run out, Enter builds the enabled runs in one batch " +
-                         $"(refused when the city cannot pay the total; a refused run is dropped and the rest re-emitted once), the hub's Undo (not right click) removes the " +
+                         $"({(TrailOutput ? "as spine trails, 1.1 T7" : "as run areas (dev output)")}; refused when the city cannot pay the total), the hub's Undo (not right click) removes the " +
                          $"batch with a refund of what the binds charged; tree filler below a tree line (glade compose with a fill mask). Run prefabs: " +
                          $"{(missing == 0 ? "all found" : missing + " MISSING (those kinds are never proposed)")}; probes with Measurement diagnostics " +
                          $"{(SkiResortSettings.DiagnosticsOn ? "ON" : "off")}");
@@ -241,7 +242,10 @@ namespace SkiResortMod.Systems
             {
                 Mod.Log.Info($"QuickRuns [tool]: closed in phase {m_Phase} with {m_Edit.Count} corner(s), {m_Batch.Count} run(s) and " +
                              $"{m_TreeBatch.Count} tree(s) undoable — the undo lists end with the session");
-                if (m_Phase == ToolPhase.Emitted || m_Phase == ToolPhase.Retry)
+                if (m_TrailBuild && (m_Phase == ToolPhase.Emitted || m_Phase == ToolPhase.Retry))
+                    Mod.Log.Info($"QuickRuns [build]: closed mid-build — {m_BuildDone} of {m_BuildTotal} trail(s) built before stay as ordinary " +
+                                 $"trails (the {(m_Phase == ToolPhase.Emitted ? m_EmitIdx.Count : 0)} of the chunk in flight are built by TrailSystem this frame and stay too); the rest is not built");
+                else if (m_Phase == ToolPhase.Emitted || m_Phase == ToolPhase.Retry)
                 {
                     // ToolSystem reads the NEW tool's applyMode on a switch (ToolSystem.cs:147-156). Here we delete our run Temps with
                     // plain Deleted, as ToolClearSystem does (ToolClearSystem.cs:101). This is the cat track tool's idiom.
@@ -362,8 +366,12 @@ namespace SkiResortMod.Systems
                     RequestStopBuild("right click");
                 DrainHub(false);   // Stop acts. Any other hub action is refused as busy
                 m_EnterRequested = false;
-                if (m_Phase == ToolPhase.Emitted)
+                if (m_Phase == ToolPhase.Emitted && m_TrailBuild)
+                    UpdateTrailsEmitted();   // 1.1 T7 (Trails.cs)
+                else if (m_Phase == ToolPhase.Emitted)
                     UpdateEmitted();
+                else if (m_Phase == ToolPhase.Retry && m_TrailBuild)
+                    EmitTrails(m_EmitWhy);
                 else if (m_Phase == ToolPhase.Retry)
                     EmitBatch(m_EmitWhy);
                 else

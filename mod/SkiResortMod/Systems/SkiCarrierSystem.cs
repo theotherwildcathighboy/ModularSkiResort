@@ -1130,7 +1130,7 @@ namespace SkiResortMod.Systems
                 em.CreateEntity(em.GetComponentData<ObjectData>(m_CarrierPrefab).m_Archetype, one);
                 carrier = one[0];
             }
-            em.RemoveComponent<Static>(carrier);
+            em.RemoveComponent<Static>(carrier);   // SAVED-OK: a carrier holds its rider, vanilla saves both (NEVERSAVED)
             if (em.HasComponent<Owner>(carrier))
                 em.RemoveComponent<Owner>(carrier);   // ownerless: no Owner component at all
             em.AddComponent<Stopped>(carrier);

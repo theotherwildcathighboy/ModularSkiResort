@@ -90,7 +90,7 @@ namespace SkiResortMod.Systems
             public int Charged;
         }
 
-        private enum Op : byte { Create, Delete, Undo, Rename, Edit, Split, Join, Cut, Features, Bowl, BowlMask }
+        private enum Op : byte { Create, Delete, Undo, Rename, Edit, Split, Join, Cut, Features, Bowl, BowlMask, Planned }
 
         private sealed class Request
         {
@@ -104,6 +104,7 @@ namespace SkiResortMod.Systems
             public string Text;
             public string Source;
             public CoverageMask Coverage;   // Op.Bowl / Op.BowlMask (TrailSystem.Bowls.cs)
+            public bool NoUndo;             // Op.Delete from the planner's batch Undo (T7): no trail-tool undo step
         }
 
         private CitySystem m_City;
@@ -183,6 +184,7 @@ namespace SkiResortMod.Systems
             m_Errors = 0;
             m_Requests.Clear();
             m_PendingNames.Clear();
+            m_PlannedOut.Clear();   // T7: a planner build never spans a load
             m_Undo.Clear();   // undo never crosses a load
             m_Cache.Clear();
             m_CacheVersion = -1;
@@ -205,6 +207,13 @@ namespace SkiResortMod.Systems
         public void RequestDelete(Entity trail, string source)
         {
             m_Requests.Add(new Request { Op = Op.Delete, Target = trail, Source = source });
+        }
+
+        /// <summary>T7: the Resort Planner's batch Undo. The trail is deleted and refunded (m_Paid) like any delete, but without a trail-tool
+        /// undo step (the planner's Undo is the batch's undo; 170 steps would flood the tool's UndoDepth).</summary>
+        public void RequestDeleteNoUndo(Entity trail, string source)
+        {
+            m_Requests.Add(new Request { Op = Op.Delete, Target = trail, Source = source, NoUndo = true });
         }
 
         /// <summary>Queues one undo step.</summary>
@@ -300,7 +309,7 @@ namespace SkiResortMod.Systems
                     Create(r.Shape, r.Kind, r.Flags, r.Source, true);
                     break;
                 case Op.Delete:
-                    Delete(r.Target, r.Source, true);
+                    Delete(r.Target, r.Source, !r.NoUndo);
                     break;
                 case Op.Undo:
                     Undo(r.Source);
@@ -329,6 +338,9 @@ namespace SkiResortMod.Systems
                     break;
                 case Op.BowlMask:
                     EditBowl(r.Target, r.Coverage, r.Text, r.Source);
+                    break;
+                case Op.Planned:
+                    CreatePlanned(r);
                     break;
             }
         }
@@ -845,6 +857,8 @@ namespace SkiResortMod.Systems
 
         private void Notice(string key, int money, SlopeBand band = SlopeBand.Flat)
         {
+            if (m_QuietNotices)
+                return;   // T7: a planner build sets no trail-tool notice per trail (the planner says what it built)
             NoticeKey = key;
             NoticeMoney = money;
             NoticeBand = band;
