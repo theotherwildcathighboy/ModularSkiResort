@@ -369,7 +369,7 @@
       { entity: E(904), name: cn("Lea Novak"), state: 0 },
     ] };
   // Contract 70 (1.1 T6): the trail map, closed in every scenario but the trail map ones at the end of this file.
-  const trailMapClosed = { open: false, ready: false, minX: 0, minZ: 0, sizeM: 0, grid: 48, shade: "", trails: [], lifts: [], more: 0 };
+  const trailMapClosed = { open: false, ready: false, minX: 0, minZ: 0, sizeM: 0, grid: 96, shade: "", trails: [], lifts: [], more: 0 };
   // Contract 66 (1.1 T5): the old-run conversion card. Hidden (phase 0) in every scenario but the three at the end of this file.
   const convertNone = { phase: 0, open: false, runs: 0, done: 0, total: 0, corridors: 0, networks: 0, bowls: 0, lost: 0, trails: 0, refund: 0,
     bandsKept: 0, featuresDropped: 0, backupFailed: false, backupName: "", undone: false, trailsLost: 0, refused: false, rows: [], more: 0 };
@@ -679,9 +679,15 @@
   window.SkiScenarios["Drawing a bowl, Ash Flat (runs, lifts, problems)"] = Object.assign({}, base, { hubOpen: true, resorts, resortLive: [live, live2],
     selectedResort: SIGN, runs, runLive, lifts, problems, history, build: buildItems({ active: "runGroomed", built: ["school"] }),
     drawRun: { active: true, bowl: true, groomed: false, guns: false, lights: false } });
-  const G = 48;
+  // 96 x 96 cells (T6b), digits as C# TrailMapRules.Shade writes them: 5 = flat, 6..9 lit, 0..4 shaded. A ridge running north-south
+  // (lit west face, shaded east face) with a rounded shoulder, flat ground along the bottom third (some one-step noise, as a real plain has).
+  const G = 96;
   let shade = "";
-  for (let r = 0; r < G; r++) for (let c = 0; c < G; c++) shade += c < 20 ? (c > 14 ? "9" : "8") : c < 24 ? "7" : c < 30 ? "4" : "6";
+  for (let r = 0; r < G; r++) for (let c = 0; c < G; c++) {
+    if (r > 64) { shade += (r * 31 + c * 17) % 23 === 0 ? "4" : "5"; continue; }
+    const x = c - 44 + Math.round(Math.sin(r / 7) * 3);
+    shade += x < -26 ? "5" : x < -14 ? "6" : x < -4 ? "7" : x < 0 ? "8" : x < 6 ? "5" : x < 14 ? "3" : x < 24 ? "2" : "4";
+  }
   const trailMapOpen = { open: true, ready: true, minX: -800, minZ: -800, sizeM: 1600, grid: G, shade, more: 2,
     trails: [
       { entity: E(201), name: "Ash Flat Meadow", band: 1, gradePct: 15, kind: 0, trailKind: 1, openState: 2, loop: false, widthM: 40,
@@ -692,7 +698,11 @@
         pts: [820, 90, 860, 250, 900, 420], thin: [0, 300], icy: [] },
       { entity: E(205), name: "Cat Track", band: 1, gradePct: 4, kind: 4, trailKind: 3, openState: 2, loop: false, widthM: 8,
         pts: [150, 900, 400, 930, 650, 920, 900, 900], thin: [], icy: [] },
-      { entity: E(207), name: "Maximiliana Oberhollenzer Bowl", band: 4, gradePct: 52, kind: 3, trailKind: 4, openState: 0, loop: true, widthM: 0,
+      { entity: E(206), name: "Steep Gullies", band: 3, gradePct: 45, kind: 3, trailKind: 2, openState: 0, loop: false, widthM: 240,
+        pts: [610, 120, 640, 300, 600, 460], thin: [], icy: [] },
+      { entity: E(208), name: "Old Sawmill Run", band: 2, gradePct: 26, kind: 1, trailKind: 1, openState: 0, loop: false, widthM: 30,
+        pts: [60, 160, 90, 340, 130, 520, 110, 700], thin: [], icy: [] },
+      { entity: E(207), name: "Maximiliana Oberhollenzer Bowl", band: 4, gradePct: 52, kind: 3, trailKind: 4, openState: 2, loop: true, widthM: 0,
         pts: [420, 520, 520, 500, 560, 600, 500, 680, 410, 640], thin: [], icy: [] },
     ],
     lifts: [
@@ -709,5 +719,5 @@
     trailMap: Object.assign({}, trailMapClosed, { open: true }) });
   window.SkiScenarios["Trail map empty, Resort 2"] = Object.assign({}, base, { hubOpen: true, resorts, resortLive: [live, live2],
     selectedResort: SIGN2, runs, runLive, lifts, problems, history, build: buildItems({ built: ["school"] }),
-    trailMap: Object.assign({}, trailMapClosed, { open: true, ready: true, sizeM: 600, shade: "7".repeat(G * G) }) });
+    trailMap: Object.assign({}, trailMapClosed, { open: true, ready: true, sizeM: 600, shade: "5".repeat(G * G) }) });
 })();

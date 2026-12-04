@@ -60,6 +60,9 @@ $tabH: calc(24rem * var(--fontScale));
   --hubMapIcy: rgba(120, 210, 250, 1);     // an icy stretch
   --hubMapLabelBg: rgba(255, 255, 255, 0.78);
   --hubMapLabelText: rgba(20, 24, 32, 1);
+  --hubMapLabelBgOn: rgba(255, 255, 255, 1);       // a name chip under the pointer
+  --hubMapBowlTint: rgba(170, 180, 190, 0.28);     // the legend's bowl swatch (the map tints a bowl in its rating color)
+  --hubMapStripEdge: rgba(170, 180, 190, 1);       // the line between the map and its legend strip
   --hubMergeFits: rgb(110, 220, 120);
   --hubMergeTooSmall: rgb(170, 170, 170);
   --hubTrack: rgba(255, 255, 255, 0.08);
@@ -4350,7 +4353,7 @@ $tabH: calc(24rem * var(--fontScale));
   display: flex;
   flex-direction: row;
   align-items: center;
-  margin-right: 10rem;
+  margin-right: 6rem;
 }
 
 // -- Sync Resort (contract 51, SyncCard.tsx) ---------------------------------------------------------------
@@ -4516,7 +4519,10 @@ $tabH: calc(24rem * var(--fontScale));
   width: 520rem;
   height: 520rem;
   overflow: hidden;
-  border-radius: 3rem;
+  border-top-left-radius: 3rem;
+  border-top-right-radius: 3rem;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
   background-color: var(--hubMapPaper);
 }
 
@@ -4532,6 +4538,8 @@ $tabH: calc(24rem * var(--fontScale));
   position: absolute;
 }
 
+// A name chip: a 1 rem border in its trail's rating color at rest (the .mapChip* classes), the game's accent border and a full white chip
+// under the pointer, the active color while pressed. Its height is the text's line plus the border (trailMapRules LABEL_LINE_U).
 .mapLabel {
   padding: 0 3rem;
   font-size: var(--fontSizeXS);
@@ -4540,14 +4548,93 @@ $tabH: calc(24rem * var(--fontScale));
   color: var(--hubMapLabelText);
   background-color: var(--hubMapLabelBg);
   border-radius: 3rem;
+  border-style: solid;
+  border-top-width: 1rem;
+  border-right-width: 1rem;
+  border-bottom-width: 1rem;
+  border-left-width: 1rem;
+}
+
+.mapLabelRow {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+}
+
+.mapLabelName {
+  white-space: nowrap;
+}
+
+.mapChipFlat {
+  border-top-color: var(--hubDiffFlat);
+  border-right-color: var(--hubDiffFlat);
+  border-bottom-color: var(--hubDiffFlat);
+  border-left-color: var(--hubDiffFlat);
+}
+
+.mapChipGreen {
+  border-top-color: var(--hubDiffGreen);
+  border-right-color: var(--hubDiffGreen);
+  border-bottom-color: var(--hubDiffGreen);
+  border-left-color: var(--hubDiffGreen);
+}
+
+.mapChipBlue {
+  border-top-color: var(--hubDiffBlue);
+  border-right-color: var(--hubDiffBlue);
+  border-bottom-color: var(--hubDiffBlue);
+  border-left-color: var(--hubDiffBlue);
+}
+
+.mapChipRed {
+  border-top-color: var(--hubDiffRed);
+  border-right-color: var(--hubDiffRed);
+  border-bottom-color: var(--hubDiffRed);
+  border-left-color: var(--hubDiffRed);
+}
+
+.mapChipRoute {
+  border-top-color: var(--hubDiffRoute);
+  border-right-color: var(--hubDiffRoute);
+  border-bottom-color: var(--hubDiffRoute);
+  border-left-color: var(--hubDiffRoute);
+}
+
+.mapChipBlack {
+  border-top-color: var(--hubDiffBlack);
+  border-right-color: var(--hubDiffBlack);
+  border-bottom-color: var(--hubDiffBlack);
+  border-left-color: var(--hubDiffBlack);
+}
+
+// A lift's chip is the lift line's color: a trail chip is light, a lift chip is dark, so no second font is needed to tell them apart.
+.mapLabelLift {
+  color: var(--normalTextColor);
+  background-color: var(--hubMapLift);
+  border-top-color: var(--hubMapLift);
+  border-right-color: var(--hubMapLift);
+  border-bottom-color: var(--hubMapLift);
+  border-left-color: var(--hubMapLift);
 }
 
 .mapLabel:hover {
-  background-color: var(--hubMapPaper);
+  background-color: var(--hubMapLabelBgOn);
+  border-top-color: var(--accentColorNormal);
+  border-right-color: var(--accentColorNormal);
+  border-bottom-color: var(--accentColorNormal);
+  border-left-color: var(--accentColorNormal);
 }
 
-.mapLabelLift {
-  font-style: italic;
+.mapLabelLift:hover {
+  background-color: var(--hubMapLift);
+}
+
+.mapLabel:active {
+  border-top-color: var(--activeColorNormal);
+  border-right-color: var(--activeColorNormal);
+  border-bottom-color: var(--activeColorNormal);
+  border-left-color: var(--activeColorNormal);
 }
 
 .mapNote {
@@ -4560,45 +4647,164 @@ $tabH: calc(24rem * var(--fontScale));
   color: var(--hubMapLabelText);
 }
 
-.mapLegend {
+// The scale bar (bottom left, its width = the bar's length in map units, set inline) and the north mark (top right). Corners no name may cover.
+.mapScale {
+  position: absolute;
+  left: 2%;
+  bottom: 2%;
+}
+
+.mapScaleText {
+  font-size: var(--fontSizeXS);
+  line-height: 130%;
+  white-space: nowrap;
+  color: var(--hubMapLabelText);
+}
+
+.mapScaleBar {
+  height: 5rem;
+  border-style: solid;
+  border-top-width: 0;
+  border-right-width: 1rem;
+  border-bottom-width: 1rem;
+  border-left-width: 1rem;
+  border-top-color: var(--hubMapLabelText);
+  border-right-color: var(--hubMapLabelText);
+  border-bottom-color: var(--hubMapLabelText);
+  border-left-color: var(--hubMapLabelText);
+}
+
+.mapNorth {
+  position: absolute;
+  right: 2%;
+  top: 2%;
   display: flex;
   flex-direction: row;
-  flex-wrap: wrap;
   align-items: center;
-  padding-top: 6rem;
-  font-size: var(--fontSizeXS);
-  color: var(--hubTextDim);
-}
-
-.mapLegendText {
-  padding: 0 10rem 0 4rem;
-}
-
-.mapSwatch {
-  width: 16rem;
-  height: 5rem;
-  border-radius: 2rem;
-  margin-left: 6rem;
-}
-
-.mapSwatchLift {
-  background-color: var(--hubMapLift);
+  justify-content: center;
+  width: 18rem;
+  height: 18rem;
+  border-radius: 50%;
   border-style: solid;
   border-top-width: 1rem;
   border-right-width: 1rem;
   border-bottom-width: 1rem;
   border-left-width: 1rem;
-  border-top-color: var(--hubDiffEdge);
-  border-right-color: var(--hubDiffEdge);
-  border-bottom-color: var(--hubDiffEdge);
-  border-left-color: var(--hubDiffEdge);
+  border-top-color: var(--hubMapLabelText);
+  border-right-color: var(--hubMapLabelText);
+  border-bottom-color: var(--hubMapLabelText);
+  border-left-color: var(--hubMapLabelText);
+  background-color: var(--hubMapLabelBg);
+}
+
+.mapNorthText {
+  font-size: var(--fontSizeXS);
+  line-height: 100%;
+  color: var(--hubMapLabelText);
+}
+
+// The legend: a paper strip joined to the map, two fixed rows (no flex-wrap: Gameface), each swatch on the paper its mark is drawn on.
+.mapLegend {
+  display: flex;
+  flex-direction: column;
+  padding: 3rem 6rem 3rem 6rem;
+  font-size: var(--fontSizeXS);
+  color: var(--hubMapLabelText);
+  background-color: var(--hubMapPaper);
+  border-top-style: solid;
+  border-top-width: 1rem;
+  border-top-color: var(--hubMapStripEdge);
+  border-bottom-left-radius: 3rem;
+  border-bottom-right-radius: 3rem;
+}
+
+.mapLegendRow {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  height: 1.7em;
+  overflow: hidden;
+}
+
+.mapLegendItem {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+  align-items: center;
+  margin-right: 10rem;
+}
+
+.mapLegendText {
+  white-space: nowrap;
+  padding-left: 2rem;
+}
+
+.mapSwatchLift {
+  width: 18rem;
+  height: 8rem;
+  border-radius: 2rem;
+  background-color: var(--hubMapLift);
+}
+
+.mapSwatchDashes {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+}
+
+.mapDash {
+  width: 4rem;
+  height: 6rem;
+  margin-right: 2rem;
+  background-color: var(--hubMapLabelText);
+}
+
+.mapSwatchClosed {
+  width: 18rem;
+  height: 8rem;
+  box-sizing: border-box;
+  border-style: solid;
+  border-top-width: 2rem;
+  border-right-width: 2rem;
+  border-bottom-width: 2rem;
+  border-left-width: 2rem;
+  border-top-color: var(--hubMapLabelText);
+  border-right-color: var(--hubMapLabelText);
+  border-bottom-color: var(--hubMapLabelText);
+  border-left-color: var(--hubMapLabelText);
+}
+
+.mapSwatchBowl {
+  width: 16rem;
+  height: 10rem;
+  box-sizing: border-box;
+  border-radius: 3rem;
+  background-color: var(--hubMapBowlTint);
+  border-style: solid;
+  border-top-width: 2rem;
+  border-right-width: 2rem;
+  border-bottom-width: 2rem;
+  border-left-width: 2rem;
+  border-top-color: var(--hubDiffFlat);
+  border-right-color: var(--hubDiffFlat);
+  border-bottom-color: var(--hubDiffFlat);
+  border-left-color: var(--hubDiffFlat);
 }
 
 .mapSwatchThin {
+  width: 16rem;
+  height: 5rem;
+  border-radius: 2rem;
   background-color: var(--hubMapThin);
 }
 
 .mapSwatchIcy {
+  width: 16rem;
+  height: 5rem;
+  border-radius: 2rem;
   background-color: var(--hubMapIcy);
 }
 

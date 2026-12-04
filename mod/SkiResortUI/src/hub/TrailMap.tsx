@@ -4,9 +4,12 @@
  * (trailMap$, trailMapOpen) and builds the map only while it is open (SkiResortHubUISystem.TrailMap.cs).
  * Drawing (SVG, map units 0..TRAIL_MAP_UNITS): the hillshade (runs of equal digits, flat ground left as paper), bowls and old run areas
  * as tinted outlines, trails as their spines in the rating colors of the grading in use (North American or European, A13) at their
- * width, natural trails dashed (separate polylines: dash arrays are not proven in Gameface), thin and icy stretches over the spine, lifts
- * as dark lines with a dot at each station. Names are HTML buttons over the SVG (greedy placement, trailMapRules.placeLabels): a click
- * flies the camera there (focusRun / focusLift). The legend names the colors and the marks.
+ * width (at most STROKE_MAX_U), natural trails dashed (separate polylines with butt caps, the pattern scaled to the stroke: dash arrays are
+ * not proven in Gameface), a closed trail hollow in its rating color (paper core), thin and icy stretches over the spine, lifts as thin
+ * dark lines with a square base station and a round top station. Names are HTML buttons over the SVG (greedy placement with up to six
+ * spots each, trailMapRules.placeLabels): a trail chip carries its rating mark and a rating-colored border, a lift chip is the lift
+ * line's color; a click flies the camera there (focusRun / focusLift). The scale bar and the north mark are HTML corners. The legend is
+ * a paper strip of two fixed rows (T6b, critique T6-LOOK-CRITIQUE).
  * Esc (DECISIONS 483): HubEscape closes the map first, then the hub, only while no tool is active and nothing is selected in the world
  * (those keep the game's own Esc). Panel file (R11): trailMap$, resorts$, selectedResort$.
  */
@@ -16,38 +19,67 @@ import { selectedInfo, tool } from "cs2/bindings";
 import { Button, Panel } from "cs2/ui";
 import { FOCUS_DISABLED, InputActionConsumer } from "cs2/input";
 import { Unit } from "cs2/l10n";
-import { BAND, GRADE_SCHEME, LIFT_STATUS, OPEN_STATE, TRAIL_MAP_UNITS, gradeScheme$, hubTriggers, isNullEntity, resorts$, selectedResort$, trailMap$ } from "../bindings";
+import { BAND, GRADE_SCHEME, LIFT_STATUS, OPEN_STATE, TRAIL_MAP_UNITS, displayUnits$, gradeScheme$, hubTriggers, isNullEntity, resorts$, selectedResort$, trailMap$ } from "../bindings";
 import type { TrailMapLift, TrailMapTrail } from "../bindings";
 import { useT } from "../l10n";
 import type { Translate } from "../l10n";
 import { HUB_FMT, HUB_LOC } from "./hubText";
-import { BandMarker, LocText, TipLines, cx, numArg } from "./parts";
+import { BandMarker, LocText, Num, TipLines, cx, numArg } from "./parts";
 import { currentResort, resortEntries } from "./resortData";
 import {
-  LABEL_LINE_U, MAP_COLOR, dashes, isSpine, labelAnchor, mapColorKey, placeLabels, pointsAttr, shadeFill, shadeRuns, strokeWidthU, subPolyline,
+  MAP_COLOR, dashPattern, dashes, hollowWidths, isSpine, labelAnchor, labelSpots, labelWidthU, loopLabelSpots, mapColorKey, placeLabels, pointsAttr,
+  scaleBar, shadeFill, shadeRuns, strokeWidthU, subPolyline,
 } from "./trailMapRules";
-import { EU_CLASS } from "./units";
+import type { MapColorKey, MapRect } from "./trailMapRules";
+import { EU_CLASS, unpackUnits } from "./units";
 import styles from "./hub.module.scss";
 
-/** Left of the hub, near the top (the hub sits at the right edge). */
-export const TRAIL_MAP_INITIAL_POSITION = { x: 0.5, y: 0.12 };
+/** At the left screen edge, near the top: the hub takes the right edge (x 0.98) and a click on a name moves the camera pivot to the screen
+ *  center, so the middle stays free (T6b, 2026-12-04: a map that touched the hub covered 47 % to 75 % of the width). y 0.12 clears the
+ *  two top-left buttons. */
+export const TRAIL_MAP_INITIAL_POSITION = { x: 0.02, y: 0.12 };
 
-/** A natural trail's dash and gap, map units. */
-const DASH_U = 16, GAP_U = 10;
+/** The chip border class of a rating color (hub.module.scss: the color is the rating token). */
+const CHIP_CLASS: Readonly<Record<MapColorKey, string>> = {
+  flat: styles.mapChipFlat, green: styles.mapChipGreen, blue: styles.mapChipBlue, red: styles.mapChipRed, route: styles.mapChipRoute,
+  black: styles.mapChipBlack, paper: styles.mapChipFlat, lift: styles.mapLabelLift, thin: styles.mapChipFlat, icy: styles.mapChipFlat, edge: styles.mapChipFlat,
+};
+
+/** The scale bar may take at most this many map units of width. */
+const SCALE_MAX_U = 280;
+/** The corner zones no name may cover: the scale bar (bottom left) and the north mark (top right), map units. */
+const NORTH_ZONE: MapRect = { x: 925, y: 0, w: 75, h: 75 };
 
 function Spine({ r, color, sizeM }: { r: TrailMapTrail; color: string; sizeM: number }): JSX.Element {
   const w = strokeWidthU(r.widthM, sizeM, 5);
   const natural = r.trailKind === 2;
   const closed = r.openState === OPEN_STATE.Closed;
-  const pieces = natural ? dashes(r.pts, DASH_U, GAP_U) : [r.pts];
+  const { dash, gap } = dashPattern(w);
+  const pieces = natural ? dashes(r.pts, dash, gap) : [r.pts];
+  // dash pieces end square (a round cap would add half the stroke to each end and close every gap); a solid trail keeps round ends
+  const cap = natural ? "butt" : "round";
+  const hollow = hollowWidths(w);
   return (
-    <g opacity={closed ? 0.45 : 1}>
-      {pieces.map((p, i) => (
-        <polyline key={`e${i}`} points={pointsAttr(p)} fill="none" stroke={MAP_COLOR.edge} strokeWidth={w + 4} strokeLinecap="round" strokeLinejoin="round" />
-      ))}
-      {pieces.map((p, i) => (
-        <polyline key={`c${i}`} points={pointsAttr(p)} fill="none" stroke={color} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" />
-      ))}
+    <g>
+      {closed ? (
+        <>
+          {pieces.map((p, i) => (
+            <polyline key={`h${i}`} points={pointsAttr(p)} fill="none" stroke={color} strokeWidth={hollow.outer} strokeLinecap={cap} strokeLinejoin="round" />
+          ))}
+          {pieces.map((p, i) => (
+            <polyline key={`k${i}`} points={pointsAttr(p)} fill="none" stroke={MAP_COLOR.paper} strokeWidth={hollow.inner} strokeLinecap={cap} strokeLinejoin="round" />
+          ))}
+        </>
+      ) : (
+        <>
+          {pieces.map((p, i) => (
+            <polyline key={`e${i}`} points={pointsAttr(p)} fill="none" stroke={MAP_COLOR.edge} strokeWidth={w + 4} strokeLinecap={cap} strokeLinejoin="round" />
+          ))}
+          {pieces.map((p, i) => (
+            <polyline key={`c${i}`} points={pointsAttr(p)} fill="none" stroke={color} strokeWidth={w} strokeLinecap={cap} strokeLinejoin="round" />
+          ))}
+        </>
+      )}
       {marks(r.thin, r.pts).map((p, i) => (
         <polyline key={`t${i}`} points={pointsAttr(p)} fill="none" stroke={MAP_COLOR.thin} strokeWidth={Math.max(3, w * 0.45)} strokeLinecap="butt" />
       ))}
@@ -68,41 +100,65 @@ function marks(pairs: readonly number[], pts: readonly number[]): number[][] {
   return out;
 }
 
+/** A bowl or an old run area: a tinted outline; a closed one is the outline alone, no tint (hollow, like a closed spine). */
 function Outline({ r, color }: { r: TrailMapTrail; color: string }): JSX.Element {
   const closed = r.openState === OPEN_STATE.Closed;
   return (
-    <polygon points={pointsAttr(r.pts)} fill={color} fillOpacity={closed ? 0.12 : 0.28} stroke={color} strokeWidth={3}
-      strokeOpacity={closed ? 0.5 : 1} />
+    <polygon points={pointsAttr(r.pts)} fill={closed ? "none" : color} fillOpacity={0.28} stroke={color} strokeWidth={3} strokeLinejoin="round" />
   );
 }
 
+/** A lift: a thin dark line in a white casing, a square at the base station and a dot at the top, so the line has a direction. */
 function Lift({ l }: { l: TrailMapLift }): JSX.Element {
   const dim = l.status === LIFT_STATUS.Closed || l.status === LIFT_STATUS.Unfinished;
   return (
     <g opacity={dim ? 0.5 : 1}>
-      <line x1={l.x0} y1={l.y0} x2={l.x1} y2={l.y1} stroke={MAP_COLOR.edge} strokeWidth={8} strokeLinecap="round" />
-      <line x1={l.x0} y1={l.y0} x2={l.x1} y2={l.y1} stroke={MAP_COLOR.lift} strokeWidth={4} strokeLinecap="round" />
-      <circle cx={l.x0} cy={l.y0} r={8} fill={MAP_COLOR.lift} stroke={MAP_COLOR.edge} strokeWidth={2} />
-      <circle cx={l.x1} cy={l.y1} r={8} fill={MAP_COLOR.lift} stroke={MAP_COLOR.edge} strokeWidth={2} />
+      <line x1={l.x0} y1={l.y0} x2={l.x1} y2={l.y1} stroke={MAP_COLOR.edge} strokeWidth={7} strokeLinecap="round" />
+      <line x1={l.x0} y1={l.y0} x2={l.x1} y2={l.y1} stroke={MAP_COLOR.lift} strokeWidth={3} strokeLinecap="round" />
+      <rect x={l.x0 - 7} y={l.y0 - 7} width={14} height={14} fill={MAP_COLOR.lift} stroke={MAP_COLOR.edge} strokeWidth={2} />
+      <circle cx={l.x1} cy={l.y1} r={7} fill={MAP_COLOR.lift} stroke={MAP_COLOR.edge} strokeWidth={2} />
     </g>
   );
 }
 
-/** The legend: the rating marks of the grading in use, then the map's own marks. */
-function Legend({ t, scheme }: { t: Translate; scheme: number }): JSX.Element {
+/** What the map shows that the legend's second row names: only the marks this map draws. */
+interface LegendHas { natural: boolean; closed: boolean; bowl: boolean; thin: boolean; icy: boolean }
+
+/** The legend, a paper strip joined to the map (so each swatch looks like its mark): two fixed rows, no wrap. Row 1: the rating marks of
+ *  the grading in use with their words, then the lift. Row 2: natural, closed, bowl, too thin, icy (the ones this map has). */
+function Legend({ t, scheme, has }: { t: Translate; scheme: number; has: LegendHas }): JSX.Element {
   const eu = scheme === GRADE_SCHEME.European;
-  const classes = eu ? [EU_CLASS.Green, EU_CLASS.Blue, EU_CLASS.Red, EU_CLASS.Black, EU_CLASS.Route] : [];
-  const bands = eu ? [] : [BAND.Green, BAND.Blue, BAND.Black, BAND.DoubleBlack];
+  const item = (key: string, swatch: JSX.Element, word: string): JSX.Element => (
+    <div key={key} className={styles.mapLegendItem}>{swatch}<div className={styles.mapLegendText}>{word}</div></div>
+  );
+  const rating = (key: string, mark: JSX.Element, word: string): JSX.Element => (
+    <div key={key} className={styles.mapLegendItem}>{mark}<div className={styles.mapLegendText}>{word}</div></div>
+  );
+  const row1: JSX.Element[] = eu
+    ? [
+      rating("g", <BandMarker band={BAND.Green} euClass={EU_CLASS.Green} />, t(HUB_LOC.mapLegendGreen)),
+      rating("b", <BandMarker band={BAND.Green} euClass={EU_CLASS.Blue} />, t(HUB_LOC.mapLegendBlue)),
+      rating("r", <BandMarker band={BAND.Green} euClass={EU_CLASS.Red} />, t(HUB_LOC.mapLegendRed)),
+      rating("k", <BandMarker band={BAND.Green} euClass={EU_CLASS.Black} />, t(HUB_LOC.mapLegendBlack)),
+      rating("o", <BandMarker band={BAND.Green} euClass={EU_CLASS.Route} />, t(HUB_LOC.mapLegendRoute)),
+    ]
+    : [
+      rating("g", <BandMarker band={BAND.Green} gradePct={0} />, t(HUB_LOC.iconGreen)),
+      rating("b", <BandMarker band={BAND.Blue} gradePct={0} />, t(HUB_LOC.iconBlue)),
+      rating("k", <BandMarker band={BAND.Black} gradePct={0} />, t(HUB_LOC.iconBlack)),
+      rating("d", <BandMarker band={BAND.DoubleBlack} gradePct={0} />, t(HUB_LOC.iconDblack)),
+    ];
+  row1.push(item("lift", <div className={styles.mapSwatchLift} />, t(HUB_LOC.mapLegendLift)));
+  const row2: JSX.Element[] = [];
+  if (has.natural) row2.push(item("nat", <div className={styles.mapSwatchDashes}><div className={styles.mapDash} /><div className={styles.mapDash} /><div className={styles.mapDash} /></div>, t(HUB_LOC.mapLegendNatural)));
+  if (has.closed) row2.push(item("cl", <div className={styles.mapSwatchClosed} />, t(HUB_LOC.mapLegendClosed)));
+  if (has.bowl) row2.push(item("bw", <div className={styles.mapSwatchBowl} />, t(HUB_LOC.mapLegendBowl)));
+  if (has.thin) row2.push(item("th", <div className={styles.mapSwatchThin} />, t(HUB_LOC.mapLegendThin)));
+  if (has.icy) row2.push(item("ic", <div className={styles.mapSwatchIcy} />, t(HUB_LOC.mapLegendIcy)));
   return (
     <div className={styles.mapLegend}>
-      {bands.map((b) => <BandMarker key={`b${b}`} band={b} gradePct={0} />)}
-      {classes.map((c) => <BandMarker key={`c${c}`} band={BAND.Green} euClass={c} />)}
-      <div className={cx(styles.mapSwatch, styles.mapSwatchLift)} />
-      <div className={styles.mapLegendText}>{t(HUB_LOC.mapLegendLift)}</div>
-      <div className={cx(styles.mapSwatch, styles.mapSwatchThin)} />
-      <div className={styles.mapLegendText}>{t(HUB_LOC.mapLegendThin)}</div>
-      <div className={cx(styles.mapSwatch, styles.mapSwatchIcy)} />
-      <div className={styles.mapLegendText}>{t(HUB_LOC.mapLegendIcy)}</div>
+      <div className={styles.mapLegendRow}>{row1}</div>
+      <div className={styles.mapLegendRow}>{row2}</div>
     </div>
   );
 }
@@ -111,20 +167,37 @@ export function TrailMapPanel(): JSX.Element | null {
   const t = useT();
   const map = useValue(trailMap$);
   const scheme = useValue(gradeScheme$);
+  const units = unpackUnits(useValue(displayUnits$));
   const resorts = useValue(resorts$);
   const selected = useValue(selectedResort$);
 
   const shade = useMemo(() => shadeRuns(map.shade, map.grid), [map.shade, map.grid]);
+  const bar = useMemo(() => scaleBar(map.sizeM, units.lengthImperial, SCALE_MAX_U), [map.sizeM, units.lengthImperial]);
+  const has = useMemo<LegendHas>(() => ({
+    natural: map.trails.some((r) => r.trailKind === 2 && isSpine(r.trailKind, r.loop)),
+    closed: map.trails.some((r) => r.openState === OPEN_STATE.Closed),
+    bowl: map.trails.some((r) => !isSpine(r.trailKind, r.loop) && r.pts.length >= 6),
+    thin: map.trails.some((r) => r.thin.length > 0),
+    icy: map.trails.some((r) => r.icy.length > 0),
+  }), [map.trails]);
   const labels = useMemo(() => {
     const cands = [
       ...map.trails.map((r) => {
         const [x, y] = labelAnchor(r.pts, r.loop);
-        return { x, y, chars: r.name.length, prio: r.pts.length };
+        const w = labelWidthU(r.name.length, true);
+        const alt = r.loop ? loopLabelSpots(x, y, w).slice(1) : labelSpots(r.pts, [0.5, 0.35, 0.65], w);
+        return { x, y, chars: r.name.length, prio: r.pts.length, alt, mark: true };
       }),
-      ...map.lifts.map((l) => ({ x: (l.x0 + l.x1) / 2, y: (l.y0 + l.y1) / 2 - LABEL_LINE_U, chars: l.name.length, prio: 1000 })),
+      ...map.lifts.map((l) => {
+        const w = labelWidthU(l.name.length, false);
+        const [x, y] = [(l.x0 + l.x1) / 2, (l.y0 + l.y1) / 2];
+        return { x, y, chars: l.name.length, prio: 1000, alt: labelSpots([l.x0, l.y0, l.x1, l.y1], [0.5, 0.3, 0.7], w), mark: false };
+      }),
     ];
-    return placeLabels(cands);
-  }, [map.trails, map.lifts]);
+    const reserved: MapRect[] = [NORTH_ZONE];
+    if (bar) reserved.push({ x: 0, y: 925, w: Math.max(bar.u, 70) + 50, h: 75 });
+    return placeLabels(cands, reserved);
+  }, [map.trails, map.lifts, bar]);
 
   if (!map.open) return null;
 
@@ -148,7 +221,7 @@ export function TrailMapPanel(): JSX.Element | null {
         <svg viewBox={`0 0 ${TRAIL_MAP_UNITS} ${TRAIL_MAP_UNITS}`} className={styles.mapSvg}>
           <rect x={0} y={0} width={TRAIL_MAP_UNITS} height={TRAIL_MAP_UNITS} fill={MAP_COLOR.paper} />
           {shade.map((s, i) => (
-            <rect key={`s${i}`} x={s.c0 * cell} y={s.r * cell} width={(s.c1 - s.c0) * cell + 0.5} height={cell + 0.5} fill={shadeFill(s.d)} />
+            <rect key={`s${i}`} x={s.c0 * cell} y={s.r * cell} width={(s.c1 - s.c0) * cell + 0.5} height={s.h * cell + 0.5} fill={shadeFill(s.d)} />
           ))}
           {map.trails.map((r, i) => (!isSpine(r.trailKind, r.loop) && r.pts.length >= 6
             ? <Outline key={`o${i}`} r={r} color={MAP_COLOR[mapColorKey(r.band, scheme, r.gradePct)]} /> : null))}
@@ -161,9 +234,11 @@ export function TrailMapPanel(): JSX.Element | null {
           const name = isLift ? map.lifts[k.i - nTrails].name : map.trails[k.i].name;
           if (!name) return null;
           const style = { left: `${k.x / 10}%`, top: `${k.y / 10}%` };
+          const r = isLift ? null : map.trails[k.i];
+          const chip = isLift ? styles.mapLabelLift : CHIP_CLASS[mapColorKey(r!.band, scheme, r!.gradePct)];
           return (
             <div key={`n${k.i}`} className={styles.mapLabelSlot} style={style}>
-              <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.mapLabel, isLift && styles.mapLabelLift) }}
+              <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.mapLabel, chip) }}
                 onSelect={() => {
                   if (isLift) {
                     const l = map.lifts[k.i - nTrails];
@@ -172,15 +247,25 @@ export function TrailMapPanel(): JSX.Element | null {
                     hubTriggers.focusRun(map.trails[k.i].entity);
                   }
                 }}>
-                {name}
+                <div className={styles.mapLabelRow}>
+                  {r && <BandMarker band={r.band} gradePct={r.gradePct} />}
+                  <div className={styles.mapLabelName}>{name}</div>
+                </div>
               </Button>
             </div>
           );
         })}
+        {bar && map.ready && (
+          <div className={styles.mapScale} style={{ width: `${bar.u / 10}%` }}>
+            <div className={styles.mapScaleText}><Num value={bar.m} unit={Unit.Length} /></div>
+            <div className={styles.mapScaleBar} />
+          </div>
+        )}
+        <div className={styles.mapNorth}><div className={styles.mapNorthText}>{t(HUB_LOC.mapNorth)}</div></div>
         {!map.ready && <div className={styles.mapNote}>{t(HUB_LOC.mapLoading)}</div>}
         {empty && <div className={styles.mapNote}>{t(HUB_LOC.mapEmpty)}</div>}
       </div>
-      <Legend t={t} scheme={scheme} />
+      <Legend t={t} scheme={scheme} has={has} />
       {map.more > 0 && <div className={styles.mapMore}><LocText entry={HUB_FMT.mapMore} args={{ N: numArg(map.more, Unit.Integer) }} /></div>}
     </Panel>
   );

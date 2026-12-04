@@ -1114,7 +1114,7 @@ function run(srcDir) {
       "areaNameOpen", "buildTileActive", "buildTileLocked", "buttonOn", "fitText", "foldRow", "foldRowLast", "foldRowOpen", "hiddenKeepSpace", "histSeg",
       "histSegNext", "infoHeader", "lodgeRow", "mergeAction", "monthNow", "monthRise", "monthSale", "monthWinter", "overlayItemOn", "pagerButtonOff", "pagerButtonText", "pickerChipOn", "planRow", "planRowOff",
       "problemClickable", "problemDim", "problemMoreButton", "problemMoreOn", "rowTrashArmed", "segButtonNext", "tabButtonOn", "tileOn",
-      "mapLabel", "mapLabelLift",
+      "mapLabel",
     ]);
     const hubDir = path.join(srcDir, "hub");
     const scssNoComments = fs.readFileSync(path.join(hubDir, "hub.module.scss"), "utf8").replace(/\/\/[^\n]*/g, "");
@@ -1780,10 +1780,15 @@ function run(srcDir) {
     eq("T-map.2b EU colors", [[1, 10], [1, 20], [2, 30], [3, 45], [4, 60]].map(([b, g]) => TM.mapColorKey(b, 1, g)),
       [U.euClassOf(1, 10), U.euClassOf(1, 20), U.euClassOf(2, 30), U.euClassOf(3, 45), U.euClassOf(4, 60)]
         .map((c) => ({ 1: "green", 2: "blue", 3: "red", 4: "black", 5: "route" })[c] || "flat"));
-    // T-map.3: hillshade runs leave flat (7) out and merge equal digits per row; a short string draws nothing.
-    eq("T-map.3 shade runs", TM.shadeRuns("778" + "999" + "777", 3), [{ r: 0, c0: 2, c1: 3, d: 8 }, { r: 1, c0: 0, c1: 3, d: 9 }]);
-    eq("T-map.3b short shade", TM.shadeRuns("77", 4), []);
-    eq("T-map.3c shade fills", [TM.shadeFill(5), TM.shadeFill(9)], ["rgba(40, 52, 70, 0.14)", "rgba(255, 255, 255, 0.60)"]);
+    // T-map.3: hillshade runs leave flat (5, C# TrailMapRules.ShadeFlat) out and merge equal digits per row; a run equal to the one above
+    // grows down into a taller rect; a short string draws nothing.
+    eq("T-map.3 shade runs", TM.shadeRuns("556" + "777" + "555", 3), [{ r: 0, h: 1, c0: 2, c1: 3, d: 6 }, { r: 1, h: 1, c0: 0, c1: 3, d: 7 }]);
+    eq("T-map.3b short shade", TM.shadeRuns("55", 4), []);
+    eq("T-map.3c shade fills: the same alpha step both ways", [TM.shadeFill(3), TM.shadeFill(0), TM.shadeFill(7), TM.shadeFill(9)],
+      ["rgba(40, 52, 70, 0.12)", "rgba(40, 52, 70, 0.30)", "rgba(255, 255, 255, 0.12)", "rgba(255, 255, 255, 0.24)"]);
+    eq("T-map.3d flat digit is the middle of the scale (C# ShadeFlat)", TM.SHADE_FLAT, 5);
+    eq("T-map.3e rects merge down only on equal columns and digit", TM.shadeRuns("5665" + "5665" + "5666" + "5555", 4),
+      [{ r: 0, h: 2, c0: 1, c1: 3, d: 6 }, { r: 2, h: 1, c0: 1, c1: 4, d: 6 }]);
     // T-map.4: sub-polylines by permille of length, dashes, label anchors.
     const L = [0, 0, 100, 0, 100, 100];
     eq("T-map.4 sub polyline", TM.subPolyline(L, 250, 750), [50, 0, 100, 0, 100, 50]);
@@ -1792,14 +1797,52 @@ function run(srcDir) {
     eq("T-map.4d anchors", [TM.labelAnchor(L, false), TM.labelAnchor([0, 0, 10, 0, 10, 10, 0, 10], true)], [[100, 0], [5, 5]]);
     // T-map.5: greedy labels by priority, clamped to the map, overlaps dropped.
     const placed = TM.placeLabels([{ x: 500, y: 500, chars: 10, prio: 1 }, { x: 505, y: 505, chars: 10, prio: 5 }, { x: 0, y: 0, chars: 4, prio: 0 }]);
-    eq("T-map.5 labels", placed.map((k) => [k.i, Math.round(k.x), Math.round(k.y)]), [[1, 434, 490], [2, 0, 0]]);
+    eq("T-map.5 labels", placed.map((k) => [k.i, Math.round(k.x), Math.round(k.y)]), [[1, 432, 488], [2, 0, 0]]);
+    // T-map.5b..5f (T6b): up to six spots per label, the first free one wins, none free drops it, reserved corners hold, spots clear the line.
+    const wide = TM.labelWidthU(10, false);
+    const blocker = { x: 500, y: 500, chars: 10, prio: 9 };
+    const free = TM.placeLabels([blocker, { x: 505, y: 505, chars: 10, prio: 1, alt: [[500, 400], [500, 600]] }]);
+    eq("T-map.5b the next spot is tried when the anchor is taken", free.map((k) => [k.i, Math.round(k.x + wide / 2), Math.round(k.y + TM.LABEL_LINE_U / 2)]),
+      [[0, 500, 500], [1, 500, 400]]);
+    const dropped = TM.placeLabels([blocker, { x: 505, y: 505, chars: 10, prio: 1, alt: [[502, 500], [498, 503]] }]);
+    eq("T-map.5c a label with no free spot is dropped", dropped.map((k) => k.i), [0]);
+    const six = TM.placeLabels([blocker, { x: 505, y: 505, chars: 10, prio: 1, alt: [[501, 500], [502, 500], [503, 500], [504, 500], [505, 500], [500, 300]] }]);
+    eq("T-map.5d only six spots count (the seventh is never tried)", six.map((k) => k.i), [0]);
+    const held = TM.placeLabels([{ x: 20, y: 980, chars: 4, prio: 1 }], [{ x: 0, y: 925, w: 120, h: 75 }]);
+    eq("T-map.5e a reserved corner holds", held, []);
+    const spots = TM.labelSpots([0, 500, 1000, 500], [0.5, 0.35, 0.65], wide);
+    eq("T-map.5f six spots on a horizontal line, above first, each box clear of the line",
+      [spots.length, spots[0][1] < 500, spots[1][1] > 500, spots.every(([, y]) => Math.abs(y - 500) >= TM.LABEL_LINE_U / 2)], [6, true, true, true]);
+    const vspots = TM.labelSpots([500, 0, 500, 1000], [0.5], wide);
+    eq("T-map.5g on a vertical line the spots move sideways by half the chip width", vspots.map(([x]) => Math.round(Math.abs(x - 500) - wide / 2)), [4, 4]);
+    eq("T-map.5h loop spots: up to six, the middle first", [TM.loopLabelSpots(500, 500, wide).length, TM.loopLabelSpots(500, 500, wide)[0]], [6, [500, 500]]);
+    eq("T-map.5i chip width: the mark adds a fixed width", [TM.labelWidthU(5, false), TM.labelWidthU(5, true) - TM.labelWidthU(5, false)], [5 * 13 + 16, 40]);
+    // T-map.5j: the scale bar is the longest round length that fits (metric and imperial)
+    const sb = TM.scaleBar(1600, false, 280), sbi = TM.scaleBar(1600, true, 280);
+    eq("T-map.5j scale bar", [sb.m, Math.round(sb.u), Math.round(sbi.m), TM.scaleBar(0, false, 280)], [200, 125, 402, null]);
     // T-map.6: widths, spines, the clock.
-    eq("T-map.6 stroke width", [TM.strokeWidthU(40, 1600, 5), TM.strokeWidthU(2, 1600, 5), TM.strokeWidthU(500, 1000, 5), TM.strokeWidthU(10, 0, 5)], [25, 5, 60, 5]);
+    eq("T-map.6 stroke width, capped at 28 units", [TM.strokeWidthU(40, 1600, 5), TM.strokeWidthU(2, 1600, 5), TM.strokeWidthU(500, 1000, 5), TM.strokeWidthU(10, 0, 5)], [25, 5, 28, 5]);
+    eq("T-map.6f dash pattern grows with the stroke so a gap never closes", [TM.dashPattern(5), TM.dashPattern(20), TM.dashPattern(28)],
+      [{ dash: 16, gap: 10 }, { dash: 30, gap: 20 }, { dash: 42, gap: 28 }]);
+    eq("T-map.6g a closed trail is hollow: paper core 4 units narrower, never thinner than a 4 unit core", [TM.hollowWidths(5), TM.hollowWidths(20)],
+      [{ outer: 8, inner: 4 }, { outer: 20, inner: 16 }]);
     eq("T-map.6b spines", [1, 2, 3, 4, 0].map((k) => TM.isSpine(k, false)).concat([TM.isSpine(1, true)]), [true, true, true, false, false, false]);
     eq("T-map.6c clock 24 h", [0, 963, 1150, 1439].map((m) => TM.clockText(m, false)), ["00:00", "16:03", "19:10", "23:59"]);
     eq("T-map.6d clock 12 h", [0, 59, 720, 963].map((m) => TM.clockText(m, true)), ["12:00 AM", "12:59 AM", "12:00 PM", "4:03 PM"]);
     eq("T-map.6e no clock", [TM.clockText(-1, false), TM.clockText(NaN, true)], [null, null]);
     eq("T-map.7 map units match C# TrailMapRules.MapUnits", BIND.TRAIL_MAP_UNITS, 1000);
+    // T-map.8 (T6b): the typewriter lesson. Gameface has no italic face in the game's font family, so an italic label falls back to a
+    // monospace face and breaks the width estimate. No font-style anywhere in the hub CSS (DESIGN-SYSTEM section 2: uppercase and bold only).
+    const scssClean = scss.replace(/\/\/[^\n]*/g, "").replace(/\/\*[\s\S]*?\*\//g, "");
+    eq("T-map.8 no font-style in the hub CSS", (scssClean.match(/font-style\s*:/g) || []).length, 0);
+    // T-map.9: the map blocks (.map*) never use flex-wrap: wrap (DESIGN-SYSTEM section 2: Gameface layouts never wrap); the legend is two fixed rows.
+    const mapBlocks = [...scssClean.matchAll(/(?:^|\n)(\.map[A-Za-z]*(?::[a-z]+)?)\s*\{([^}]*)\}/g)];
+    eq("T-map.9 the map blocks exist", mapBlocks.length > 20, true);
+    eq("T-map.9b no flex-wrap: wrap in a .map* block", mapBlocks.filter((m) => /flex-wrap\s*:\s*wrap\b/.test(m[2])).map((m) => m[1]), []);
+    // T-map.10: the map opens at the left screen edge, clear of the fly-to target (the hub is at the right edge).
+    const tm = fs.readFileSync(path.join(srcDir, "hub", "TrailMap.tsx"), "utf8");
+    eq("T-map.10 initial position x 0.02", /TRAIL_MAP_INITIAL_POSITION = \{ x: 0\.02,/.test(tm), true);
+    eq("T-map.11 the legend has two fixed rows", (tm.match(/className=\{styles\.mapLegendRow\}/g) || []).length, 2);
   }
 
   const hr = require("./test-history-rules").run(srcDir);
