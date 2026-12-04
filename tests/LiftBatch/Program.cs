@@ -137,6 +137,9 @@ namespace LiftBatch
             foreach (string line in SkiCarrierTests.Report)
                 Console.WriteLine("SKI   " + line);
             RunGraphTests.Run(Check);
+            SkiAbilityTests.Run(Check);
+            foreach (string line in SkiAbilityTests.Report)
+                Console.WriteLine("ABIL  " + line);
             ServedLinkTests.Run(Check);
             LiftPlannerTests.Run(Check);
             foreach (string line in LiftPlannerTests.Report)

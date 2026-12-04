@@ -28,7 +28,7 @@ Notes...
 ## 1.1.0 (unreleased)
 
 - Save compatible with previous: yes
-- Layout versions: Binding 1, TreeMember 2, SeasonPass 1, HistoryMonth 2, MonthInProgress 2, RunPropMember 1, RunPropSettings 1, LodgeNumber 1, TrackSnow 1, RunName 1, MergedLodge 1, TrackPack 2, RulesStamp 1, PassPlan 1, PassArea 1, CustodyVehicle 1, LiftService 1, Trail 1, TrailPoint 1, TrailSnow 1, CoverageRow 1, Converted 1
+- Layout versions: Binding 1, TreeMember 2, SeasonPass 1, HistoryMonth 2, MonthInProgress 2, RunPropMember 1, RunPropSettings 1, LodgeNumber 1, TrackSnow 1, RunName 1, MergedLodge 1, TrackPack 2, RulesStamp 1, PassPlan 1, PassArea 1, CustodyVehicle 1, LiftService 1, Trail 1, TrailPoint 1, TrailSnow 1, CoverageRow 1, Converted 1, Ability 1
 - Do not load in older versions: yes
 
 **Trails:**
@@ -86,6 +86,12 @@ Notes...
 **Skiing:**
 - Skiers ski from one trail onto the next where trails meet, all the way down to a lift.
 - Skiers pick runs that lead back to a lift and suit their ability. If none suits them, they take the easiest run that leads back.
+- Each skier has an ability, from beginner to expert. Most are intermediate. Children and older citizens start lower.
+- Skiers favor runs at their own level, prefer an emptier run to a crowded one, and often try another run on the next lap.
+- Beginners ski slowly, in long turns across the whole trail. Experts ski fast, in short, quick turns down the fall line.
+- One skier in four is a snowboarder, with wider turns.
+- Residents who take lessons at a ski school get better over the seasons and move on to harder runs. Their progress is saved.
+- A skier keeps the same ability and line after a save and load.
 - Trail wear follows the skiers who really ski each trail.
 - The run tooltip says when a run's end leads to no lift. Skiers who finish that run go home.
 - A lift that starts near the top of another lift now gets skiers from it: they glide over to its line, no run or path needed in between.

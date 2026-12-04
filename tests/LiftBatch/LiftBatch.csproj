@@ -78,6 +78,9 @@
     <!-- The run graph (1.1 S1b): chains, merges, bowls, run-outs, the closure, picks by ability and reach, traffic (RG-1..RG-10). -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiRunGraphRules.cs" Link="SkiRunGraphRules.cs" />
     <Compile Include="RunGraphTests.cs" />
+    <!-- Ability, lessons, run choice and boarders (1.1 S2): SA-1..SA-12, incl. the multi-season simulation. -->
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiAbilityRules.cs" Link="SkiAbilityRules.cs" />
+    <Compile Include="SkiAbilityTests.cs" />
     <!-- Runs linked to a served run are served. -->
     <Compile Include="ServedLinkTests.cs" />
     <!-- The pure tower planner and its tests. -->

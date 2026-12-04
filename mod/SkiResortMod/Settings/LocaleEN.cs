@@ -236,7 +236,7 @@ namespace SkiResortMod.Settings
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.LessonShare)),
                     "At a ski area with a working ski school, this share of the people who go skiing that day also take " +
-                    "a lesson. The household pays from what it has left after the lift ticket or pass. 0 turns lessons " +
+                    "a lesson. The household pays from what it has left after the lift ticket or pass. Residents who take lessons ski harder runs over the seasons. 0 turns lessons " +
                     "off. Default 30 %."
                 },
                 {

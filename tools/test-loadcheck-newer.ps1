@@ -20,11 +20,11 @@ function Check($stem, [string[]]$want, $wantRelease) {
     if (-not $ok) { $script:fail++ }
     Write-Output ("{0} {1}: release={2} newer=[{3}] note={4}" -f $(if ($ok) { 'PASS' } else { 'FAIL' }), $stem, $r.release, $got, $r.note)
 }
-Check '1.0.3_pdx4_2026-11-19_ashflat' @('SkiConverted', 'SkiCoverageRow', 'SkiCustodyVehicle', 'SkiLiftService', 'SkiPassPlan', 'SkiSeasonPassArea', 'SkiTrail', 'SkiTrailPoint', 'SkiTrailSnow') '1.0.3'
-Check 'loadcheck_1.0.3_pdx4_2026-11-19_ashflat' @('SkiConverted', 'SkiCoverageRow', 'SkiCustodyVehicle', 'SkiLiftService', 'SkiPassPlan', 'SkiSeasonPassArea', 'SkiTrail', 'SkiTrailPoint', 'SkiTrailSnow') '1.0.3'
-Check '1.0.0_pdx1_2026-11-12_ashflat' @('SkiConverted', 'SkiCoverageRow', 'SkiCustodyVehicle', 'SkiLiftService', 'SkiPassPlan', 'SkiRulesStamp', 'SkiSeasonPassArea', 'SkiTrackPack', 'SkiTrail', 'SkiTrailPoint', 'SkiTrailSnow') '1.0.0'
-Check '1.0.1_pdx2_x' @('SkiConverted', 'SkiCoverageRow', 'SkiCustodyVehicle', 'SkiLiftService', 'SkiPassPlan', 'SkiRulesStamp', 'SkiSeasonPassArea', 'SkiTrail', 'SkiTrailPoint', 'SkiTrailSnow') '1.0.1'
-Check '1.0.5_pdx6_2026-12-03_corwen' @('SkiConverted', 'SkiCoverageRow', 'SkiCustodyVehicle', 'SkiLiftService', 'SkiTrail', 'SkiTrailPoint', 'SkiTrailSnow') '1.0.5'
+Check '1.0.3_pdx4_2026-11-19_ashflat' @('SkiAbility', 'SkiConverted', 'SkiCoverageRow', 'SkiCustodyVehicle', 'SkiLiftService', 'SkiPassPlan', 'SkiSeasonPassArea', 'SkiTrail', 'SkiTrailPoint', 'SkiTrailSnow') '1.0.3'
+Check 'loadcheck_1.0.3_pdx4_2026-11-19_ashflat' @('SkiAbility', 'SkiConverted', 'SkiCoverageRow', 'SkiCustodyVehicle', 'SkiLiftService', 'SkiPassPlan', 'SkiSeasonPassArea', 'SkiTrail', 'SkiTrailPoint', 'SkiTrailSnow') '1.0.3'
+Check '1.0.0_pdx1_2026-11-12_ashflat' @('SkiAbility', 'SkiConverted', 'SkiCoverageRow', 'SkiCustodyVehicle', 'SkiLiftService', 'SkiPassPlan', 'SkiRulesStamp', 'SkiSeasonPassArea', 'SkiTrackPack', 'SkiTrail', 'SkiTrailPoint', 'SkiTrailSnow') '1.0.0'
+Check '1.0.1_pdx2_x' @('SkiAbility', 'SkiConverted', 'SkiCoverageRow', 'SkiCustodyVehicle', 'SkiLiftService', 'SkiPassPlan', 'SkiRulesStamp', 'SkiSeasonPassArea', 'SkiTrail', 'SkiTrailPoint', 'SkiTrailSnow') '1.0.1'
+Check '1.0.5_pdx6_2026-12-03_corwen' @('SkiAbility', 'SkiConverted', 'SkiCoverageRow', 'SkiCustodyVehicle', 'SkiLiftService', 'SkiTrail', 'SkiTrailPoint', 'SkiTrailSnow') '1.0.5'
 Check '1.0.6_dev_x' @() ''
 Check 'loaded-city' @() ''
 Check '0.9.0_beta' @() ''

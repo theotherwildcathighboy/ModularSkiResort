@@ -127,6 +127,11 @@ namespace SkiResortMod.Systems
             // re-hides the area at load until "Keep trails" deletes it or "Undo conversion" removes the mark.
             new Layout("SkiConverted", "Converted", KindComponent,
                 new LayoutVersion(1, 13, "m_Flags:i32 m_Trail:entity m_Spare:i32")),
+            // 1.1 S2 (ability, Ski School): a resident's lesson progress on the CITIZEN, a NEW type (PLAN-1.1 "New persisted types" row 22,
+            // LAYOUT-REVIEW 3.8). Added only to residents who took a lesson. m_Skill = progress points (1000 = one tier), m_SeasonKey = the
+            // season of the last lesson; m_Flags and m_Spare reserved (spare rule). Absent = no lessons: the hash-built start only.
+            new Layout("SkiAbility", "Ability", KindComponent,
+                new LayoutVersion(1, 14, "m_Skill:i32 m_Flags:u8 m_SeasonKey:i32 m_Spare:i32")),
         };
         // FROZEN-END
 

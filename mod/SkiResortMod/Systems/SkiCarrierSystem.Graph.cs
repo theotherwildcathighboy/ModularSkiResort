@@ -321,7 +321,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>Starts a transfer: a carrier at the rider's composed pose (m_Host = the target's base station) facing the target's line
         /// gate, L1's HandOff (one Set), the state in PhaseTransfer. False when the handoff seated nobody (the carrier is deleted empty).</summary>
-        private bool StartTransfer(Entity creature, Entity topStation, Entity targetBase, SkiLine line)
+        private bool StartTransfer(Entity creature, Entity topStation, Entity targetBase, SkiLine line, int skill)
         {
             EntityManager em = EntityManager;
             Transform composed = SkiRiderSystem.Compose(em, creature);
@@ -331,7 +331,7 @@ namespace SkiResortMod.Systems
             float drop = HeightAt(from) - HeightAt(gate);
             float2 dir = math.normalizesafe(gate - from, new float2(0f, 1f));
             var pose = new Transform(composed.m_Position, quaternion.LookRotationSafe(new float3(dir.x, 0f, dir.y), math.up()));
-            Entity carrier = CreateCarrier(targetBase, pose);
+            Entity carrier = CreateCarrier(targetBase, pose, skill);
             if (!m_Riders.HandOff(creature, carrier, float3.zero, SkiStance.ActivityFor(line.Board)))
             {
                 em.AddComponent<Deleted>(carrier);   // empty: HandOff seated nobody on it
@@ -340,7 +340,7 @@ namespace SkiResortMod.Systems
             m_States.Add(new CarrierState
             {
                 Carrier = carrier, Body = creature, Run = Entity.Null, Base = targetBase, From = topStation,
-                Gear = CreateGear(pose, line), Poles = CreatePoles(pose, line), Slice = -1, SpineId = 0,
+                Gear = CreateGear(pose, line), Poles = CreatePoles(pose, line), Slice = -1, SpineId = 0, Skill = skill,
                 Phase = PhaseTransfer, Decided = 1, S = 0f, CruiseMps = SkiCarrierRules.TransferCruiseMps(line.SpeedMps, drop, len),
                 Path = new SkiPath { GlideFrom = from, OutTo = gate, OutLen = len },
                 Line = line, LastPos = composed.m_Position, LastUp = math.up(), Prev1 = from, Prev2 = from,
@@ -368,9 +368,12 @@ namespace SkiResortMod.Systems
                 m_BandScratch.Add(k.Spine.Band);
                 m_ReachScratch.Add(k.Spine.Reach);
             }
-            int pick = SkiRunGraphRules.PickRoute(SkiCarrierRules.TierOf(hash), m_BandScratch, m_ReachScratch, hash);
+            RouteWeights(list, c.Skill, c.Body);   // S2: the skill frozen at the handoff
+            int pick = SkiRunGraphRules.PickRoute(SkiAbilityRules.TierOf(c.Skill), m_BandScratch, m_ReachScratch,
+                                                  SkiAbilityRules.PickSeed(hash, m_Simulation.frameIndex, SaltReplan), m_RouteWeights);
             if (pick < 0)
                 return false;
+            NoteRun(c.Body, list[pick].Spine);
             MoveOnto(ref c, list[pick].Spine, list[pick].SEntry, true);   // m_Host moves to the run
             c.Base = Entity.Null;
             c.From = Entity.Null;
@@ -461,7 +464,7 @@ namespace SkiResortMod.Systems
             // base here, only towards a lift (a base is where a skier goes home).
             if (gi >= 0 && c.Hops < SkiRunGraphRules.MaxHops && (timeLeft || !directBase))
             {
-                int pick = PickExit(g, gi, c.Body, c.Hops, onlyReach: directBase || !timeLeft);
+                int pick = PickExit(g, gi, c.Body, c.Skill, c.Hops, onlyReach: directBase || !timeLeft);
                 if (pick >= 0)
                 {
                     RunExit e = g.Exits[gi][pick];
@@ -492,8 +495,9 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The exit (index into Exits[gi]) a skier takes onto another run: SkiRunGraphRules.PickRoute over the Run exits (only those
-        /// that lead back to a lift when <paramref name="onlyReach"/>), by the skier's tier and a hash per hop. -1 when none.</summary>
-        private int PickExit(RunGraph g, int gi, Entity body, int hops, bool onlyReach)
+        /// that lead back to a lift when <paramref name="onlyReach"/>), by the skier's frozen skill (S2: weighted by ceiling x crowd x
+        /// novelty) and a seed per hop and lap. -1 when none.</summary>
+        private int PickExit(RunGraph g, int gi, Entity body, int skill, int hops, bool onlyReach)
         {
             SkiRunGraphRules.RunExitsOf(g, m_GraphRuns, gi, m_ExitScratch, m_BandScratch, m_ReachScratch);
             m_PickExit.Clear();
@@ -513,7 +517,12 @@ namespace SkiResortMod.Systems
             if (m_PickExit.Count == 0)
                 return -1;
             uint hash = HashOf(body);
-            int k = SkiRunGraphRules.PickRoute(SkiCarrierRules.TierOf(hash), m_PickBand, m_PickReach, math.hash(new uint2(hash, (uint)hops + 1u)));
+            m_WeightSpines.Clear();
+            foreach (int x in m_PickExit)
+                m_WeightSpines.Add(m_GraphSpines[g.Exits[gi][x].Target]);
+            RouteWeights(m_WeightSpines, skill, body);
+            int k = SkiRunGraphRules.PickRoute(SkiAbilityRules.TierOf(skill), m_PickBand, m_PickReach,
+                                               SkiAbilityRules.PickSeed(hash, m_Simulation.frameIndex, SaltExit + (uint)hops), m_RouteWeights);
             return k < 0 ? -1 : m_PickExit[k];
         }
 
@@ -526,6 +535,7 @@ namespace SkiResortMod.Systems
                 case PhaseChain:
                     if (m_SpineById.TryGetValue(c.NextSpine, out Spine next) && next.Slice >= 0 && next.Owner.Open && Live(next.Run))
                     {
+                        NoteRun(c.Body, next, remember: false);   // S2: picks by band (the novelty memory keeps the top pick)
                         MoveOnto(ref c, next, c.NextEntry, true);
                         c.Hops++;
                         c.Base = Entity.Null;

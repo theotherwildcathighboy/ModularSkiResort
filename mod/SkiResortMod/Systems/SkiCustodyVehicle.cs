@@ -9,7 +9,8 @@
 // A NEW type with a new SaveLayouts row (production mode: never a longer layout of a shipped type). A 1.0.5 or older build skips this
 // unknown type cleanly (ComponentSerializer.cs:51-73, the SkiTrackPack precedent of 1.0.1).
 // Layout v1 (14 bytes): m_Kind (u8: Kind* below, 0 = unknown, 8-255 reserved), m_Flags (i32, reserved, 0), m_Host (entity: the station,
-// trail or lodge the vehicle serves; Null for chairs, cabins, carriages, whose vanilla Owner says it), m_Aux (i32, reserved, 0).
+// trail or lodge the vehicle serves; Null for chairs, cabins, carriages, whose vanilla Owner says it), m_Aux (i32, reserved, 0; since 1.1
+// S2 a ski carrier's frozen skier skill + 1, 0 = not set: WithAux. A spare given a meaning under P3, so no version bump; 1.0.6 never reads it).
 // SPARE RULE (layout review P3): a later build gives m_Flags bits, m_Aux or a new kind a meaning WITHOUT a version bump. So every writer
 // changes only its own field (WithKind / WithHost below) and keeps the rest as read; never `new SkiCustodyVehicle(...)` over an existing
 // value. Gate: SaveBatch SL-CV. This layout never changes; a new field is a new type. Never rename the type or move its namespace without
@@ -77,6 +78,16 @@ namespace SkiResortMod.Systems
         {
             SkiCustodyVehicle v = this;
             v.m_Host = host;
+            return v;
+        }
+
+        /// <summary>The value with only m_Aux changed (spare rule: kind, flags, host kept as read). 1.1 S2 (spare use, no version bump):
+        /// on a ski carrier (KindSkiCarrier) m_Aux = the skier's skill + 1 frozen at the top handoff (SkiAbilityRules points, 0 = not
+        /// set: rebuild it), so a load mid-run adopts the skier with the line it had, even if a lesson or a birthday came in between.</summary>
+        public SkiCustodyVehicle WithAux(int aux)
+        {
+            SkiCustodyVehicle v = this;
+            v.m_Aux = aux;
             return v;
         }
 
