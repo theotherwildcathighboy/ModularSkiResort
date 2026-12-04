@@ -21,6 +21,11 @@ Export/import staging for CS2 Editor assets, organized `<category>/<generation l
   These are plain StaticObjectPrefabs — no utility or net components. The origin sits at
   ground level on the machine's own footprint center. The per-instance offset and yaw come
   from the prefab's SubObject transform, NOT from baked mesh offsets.
+- **gear/** — worn skier gear, posed by code every frame (never placed, never saved):
+  `SkiSkierSkis<L>` (the pair side by side, origin = boot midpoint on the base) and `SkiSkierBoard<L>`
+  (origin = midpoint between the binding centers, on the base). Generator `assets/blender/skier_gear.py
+  --export --letter <L>`. Top sheet = ControlMask R (ColorVariation channel 0). Specs:
+  docs/research/skiers-as-citizens/SKIS-POLES-ASSET-SPEC.md and SNOWBOARD-ASSET-SPEC.md.
 
 - **lodges/** — resort lodges from `assets/blender/lodge.py` (recipe engine on the
   `cs2_bldg.py` kit, recipes in `bldg_recipes.py` + `recipes/`). `A/` = the legacy
@@ -79,6 +84,7 @@ Nothing from the 2026-10 round is imported yet (STATE section 1). Current genera
 - fences **B** (net) and **A** (end post)
 - surfaces **A**
 - vehicles **A** (groomer) and **B** (coach decal)
+- gear **A** (skis with toe / heel pieces, snowboard; poles wait for the hand pose)
 
 Generator `--out` paths must target the letter folder, e.g. `--out ../import/towers/N`.
 Never reuse a generation letter. The Editor mints a new mesh CID per import, and hand-made

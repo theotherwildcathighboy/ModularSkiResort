@@ -1,0 +1,11 @@
+{
+  "sharedAssets": {
+    "SkiSkierSkisA_LOD1_BaseColor.png": "SkiSkierSkisA_BaseColor.png",
+    "SkiSkierSkisA_LOD1_ControlMask.png": "SkiSkierSkisA_ControlMask.png",
+    "SkiSkierSkisA_LOD1_MaskMap.png": "SkiSkierSkisA_MaskMap.png",
+    "SkiSkierSkisA_LOD1_Normal.png": "SkiSkierSkisA_Normal.png"
+  },
+  "LOD1": {
+    "mode": "Skip"
+  }
+}

@@ -574,6 +574,121 @@ def phone_set_c(out, res, cam, snow, skis, poles, px_ski):
     print("[gear] previews C ->", out)
 
 
+# ------------------------------------------------------------------------------------------------ export
+# One 512^2 four-map set per asset (the texture floor), flat swatches: every material slot owns a horizontal band of the
+# atlas and its faces are planar-projected into that band (flat color, so overlap inside a band is harmless). ControlMask
+# R (ColorVariation channel 0) marks the top sheet, albedo 0.80 under the mask (the dress-kit rule). Materials are dropped
+# before the FBX (CS2 binds textures by mesh name only).
+EXPORT_A = 512
+SWATCH = {   # material-name prefix -> (sRGB albedo, smoothness, ControlMask R)
+    "gear_col": ((0.80, 0.80, 0.80), 0.45, 1.0),
+    "gear_black": ((0.06, 0.06, 0.07), 0.40, 0.0),
+    "gear_side": ((0.16, 0.16, 0.17), 0.50, 0.0),
+    "gear_bind": (BIND_RGB, 0.55, 0.0),
+    "gear_white": ((0.93, 0.93, 0.93), 0.50, 0.0),
+    "gear_strap": ((0.30, 0.31, 0.33), 0.50, 0.0),
+}
+ASSETS = {"SkiSkierSkis": build_skis, "SkiSkierBoard": build_board}
+
+
+def _swatch_key(mname):
+    return next(k for k in SWATCH if mname.startswith(k))
+
+
+def swatch_uv(ob):
+    """Band k of the atlas = material slot k. Per-face planar projection along the dominant normal axis, one uniform scale
+    per band (texel density = 512 px / the band's largest extent)."""
+    me = ob.data
+    n = len(me.materials)
+    band = 1.0 / max(n, 1)
+    ins = 3.0 / EXPORT_A
+    uvl = me.uv_layers.new(name="UVMap")
+    proj = {}
+    for p in me.polygons:
+        ax = max(range(3), key=lambda i: abs(p.normal[i]))
+        keep = [i for i in range(3) if i != ax]
+        proj[p.index] = [(me.vertices[me.loops[li].vertex_index].co[keep[0]],
+                          me.vertices[me.loops[li].vertex_index].co[keep[1]]) for li in p.loop_indices]
+    for k in range(n):
+        faces = [p for p in me.polygons if p.material_index == k]
+        if not faces:
+            continue
+        pts = [uv for p in faces for uv in proj[p.index]]
+        u0, v0 = min(q[0] for q in pts), min(q[1] for q in pts)
+        s = min((1.0 - 2 * ins) / max(max(q[0] for q in pts) - u0, 1e-4), (band - 2 * ins) / max(max(q[1] for q in pts) - v0, 1e-4))
+        for p in faces:
+            for li, (a, b) in zip(p.loop_indices, proj[p.index]):
+                uvl.data[li].uv = (ins + (a - u0) * s, k * band + ins + (b - v0) * s)
+    return [_swatch_key(m.name) for m in me.materials]
+
+
+def write_maps(out_dir, name, keys):
+    import cs2_asset
+    A = EXPORT_A
+    n = len(keys)
+    base, nrm, msk, ctl = (np.zeros((A, A, 4), np.float32) for _ in range(4))
+    nrm[...] = (0.5, 0.5, 1.0, 1.0)
+    base[..., 3] = 1.0
+    for k, key in enumerate(keys):
+        rgb, smooth, cr = SWATCH[key]
+        r0 = int(round(k * A / n))
+        r1 = A if k == n - 1 else int(round((k + 1) * A / n))
+        rows = slice(A - r1, A - r0)                       # _write_png flips: row 0 = top = v 1
+        base[rows, :, :3] = rgb
+        msk[rows, :, 3] = smooth
+        ctl[rows, :, 0] = cr
+    for m, a, data in (("BaseColor", base, False), ("Normal", nrm, True), ("MaskMap", msk, True), ("ControlMask", ctl, True)):
+        cs2_asset._write_png(os.path.join(out_dir, f"{name}_{m}.png"), f"{name}_{m}", a, A, is_data=data)
+
+
+def export_gear(import_root, letter):
+    import cs2_asset
+    import cs2_validate
+    repo = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
+    report = {}
+    for base, fn in ASSETS.items():
+        name = f"{base}{letter}"
+        cs2_asset.validate_asset_name(name)
+        cs2_asset.assert_new_asset_name(name, repo)
+        d = os.path.join(import_root, "gear", letter, name)
+        os.makedirs(d, exist_ok=True)
+        cs2_asset.clean_asset_folder(d, name)
+        lods = [fn(WORN_PALETTE[0], lod=0, name=f"x{base}"), fn(WORN_PALETTE[0], lod=1, name=f"x{base}")]
+        keys = None
+        for lod, ob in enumerate(lods):
+            kk = swatch_uv(ob)
+            if lod == 0:
+                keys = kk
+            else:                                           # LOD1 slots are a subset: remap into LOD0's bands
+                remap = [keys.index(k) for k in kk]
+                n0 = len(keys)
+                band1, band0 = 1.0 / len(kk), 1.0 / n0
+                for p in ob.data.polygons:
+                    for li in p.loop_indices:
+                        u, v = ob.data.uv_layers.active.data[li].uv
+                        kb = p.material_index
+                        ob.data.uv_layers.active.data[li].uv = (u, remap[kb] * band0 + (v - kb * band1) * band0 / band1)
+            ob.data.materials.clear()
+            cs2_asset.orient_for_net(ob)
+            ob.name = name if lod == 0 else f"{name}_LOD1"
+            cs2_asset.export_fbx(ob, os.path.join(d, f"{ob.name}.fbx"))
+        write_maps(d, name, keys)
+        cs2_asset.write_settings(d, name, supplied_lods=(1,))
+        cap0, cap1 = BUDGET[base]
+        findings = cs2_validate.validate_asset_folder(d, name, {"kind": "prop", "lod0_cap": int(cap0 * 1.05),
+                                                                 "expected_lods": (1,)})
+        report[name] = {"dir": d, "tris": (tris(lods[0]), tris(lods[1])),
+                        "findings": [f for f in findings if f[0] != "INFO"]}
+        print(f"[gear] exported {name}: tris {report[name]['tris']} -> {d}")
+        for f in report[name]["findings"]:
+            print(f"[gear]   {f[0]} {f[1]}: {f[2]}")
+    # attachment points in the CS2 mesh frame (x lateral, y up, z forward), BEFORE the game's import-time x negation
+    print("[gear] SkiSkierSkis boot points (CS2 mesh frame):", [(sg * SKI_HALF_GAP, 0.0, 0.0) for sg in (-1, 1)])
+    print("[gear] SkiSkierBoard binding centers (CS2 mesh frame, plate top y):",
+          [(0.0, round(BOARD_TH + 0.016, 3), round(x, 3)) for x in (BOARD_STANCE / 2, -BOARD_STANCE / 2)])
+    return report
+
+
 # ------------------------------------------------------------------------------------------------ main
 def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
@@ -581,6 +696,12 @@ def main():
     res = int(argv[argv.index("--res") + 1]) if "--res" in argv else 900
     os.makedirs(out, exist_ok=True)
     bpy.ops.wm.read_factory_settings(use_empty=True)
+    if "--export" in argv:          # skis + board only (approved, DECISIONS 712 / 717). Poles wait for the HAND verdict.
+        letter = argv[argv.index("--letter") + 1]
+        root = argv[argv.index("--import-root") + 1] if "--import-root" in argv else os.path.join(
+            os.path.dirname(os.path.abspath(__file__)), "..", "import")
+        export_gear(os.path.abspath(root), letter)
+        return
     cam, snow = setup_scene(res)
 
     red, blue = PALETTE[0], PALETTE[1]
