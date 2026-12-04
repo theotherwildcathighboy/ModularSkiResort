@@ -707,7 +707,10 @@ SWATCH = {   # material-name prefix -> (sRGB albedo, smoothness, ControlMask R)
     "gear_white": ((0.93, 0.93, 0.93), 0.50, 0.0),
     "gear_strap": ((0.30, 0.31, 0.33), 0.50, 0.0),
 }
-ASSETS = {"SkiSkierSkis": build_skis, "SkiSkierBoard": build_board}
+# name -> (builder(color, lod, name), the supplied LODs beyond LOD0). The poles ship LOD0 only (DECISIONS 719, 108 tris):
+# empty tuple = no LOD1 FBX, no LOD1 remap, settings.json without LOD rows.
+ASSETS = {"SkiSkierSkis": (build_skis, (1,)), "SkiSkierBoard": (build_board, (1,)),
+          "SkiSkierPoles": (lambda color, lod=0, name="SkiSkierPoles": build_poles(color, name=name), ())}
 
 
 def _swatch_key(mname):
@@ -765,14 +768,14 @@ def export_gear(import_root, letter):
     import cs2_validate
     repo = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
     report = {}
-    for base, fn in ASSETS.items():
+    for base, (fn, extra_lods) in ASSETS.items():
         name = f"{base}{letter}"
         cs2_asset.validate_asset_name(name)
         cs2_asset.assert_new_asset_name(name, repo)
         d = os.path.join(import_root, "gear", letter, name)
         os.makedirs(d, exist_ok=True)
         cs2_asset.clean_asset_folder(d, name)
-        lods = [fn(WORN_PALETTE[0], lod=0, name=f"x{base}"), fn(WORN_PALETTE[0], lod=1, name=f"x{base}")]
+        lods = [fn(WORN_PALETTE[0], lod=lod, name=f"x{base}") for lod in (0,) + extra_lods]
         keys = None
         for lod, ob in enumerate(lods):
             kk = swatch_uv(ob)
@@ -792,11 +795,11 @@ def export_gear(import_root, letter):
             ob.name = name if lod == 0 else f"{name}_LOD1"
             cs2_asset.export_fbx(ob, os.path.join(d, f"{ob.name}.fbx"))
         write_maps(d, name, keys)
-        cs2_asset.write_settings(d, name, supplied_lods=(1,))
+        cs2_asset.write_settings(d, name, supplied_lods=extra_lods)
         cap0, cap1 = BUDGET[base]
         findings = cs2_validate.validate_asset_folder(d, name, {"kind": "prop", "lod0_cap": int(cap0 * 1.05),
-                                                                 "expected_lods": (1,)})
-        report[name] = {"dir": d, "tris": (tris(lods[0]), tris(lods[1])),
+                                                                 "expected_lods": extra_lods})
+        report[name] = {"dir": d, "tris": tuple(tris(ob) for ob in lods),
                         "findings": [f for f in findings if f[0] != "INFO"]}
         print(f"[gear] exported {name}: tris {report[name]['tris']} -> {d}")
         for f in report[name]["findings"]:
@@ -805,6 +808,8 @@ def export_gear(import_root, letter):
     print("[gear] SkiSkierSkis boot points (CS2 mesh frame):", [(sg * SKI_HALF_GAP, 0.0, 0.0) for sg in (-1, 1)])
     print("[gear] SkiSkierBoard binding centers (CS2 mesh frame, plate top y):",
           [(0.0, round(BOARD_TH + 0.016, 3), round(x, 3)) for x in (BOARD_STANCE / 2, -BOARD_STANCE / 2)])
+    print("[gear] SkiSkierPoles grip / tip per side (body frame before the tilt: x fwd, y lat, z up; origin = boot midpoint):",
+          [tuple(tuple(round(c, 3) for c in v) for v in pole_points(sg)) for sg in (-1, 1)])
     return report
 
 
@@ -815,7 +820,7 @@ def main():
     res = int(argv[argv.index("--res") + 1]) if "--res" in argv else 900
     os.makedirs(out, exist_ok=True)
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    if "--export" in argv:          # skis + board only (approved, DECISIONS 712 / 717). Poles wait for the HAND verdict.
+    if "--export" in argv:          # skis + board (DECISIONS 712 / 717) and poles, LOD0 only (DECISIONS 719)
         letter = argv[argv.index("--letter") + 1]
         root = argv[argv.index("--import-root") + 1] if "--import-root" in argv else os.path.join(
             os.path.dirname(os.path.abspath(__file__)), "..", "import")
