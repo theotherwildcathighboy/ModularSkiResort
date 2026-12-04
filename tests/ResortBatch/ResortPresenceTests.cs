@@ -33,6 +33,7 @@ namespace ResortBatch
             HealthyLoad();
             EmptyCity();
             LiftsOnlyCity();
+            TrailsOnlyCity();
             s_Check = null;
         }
 
@@ -50,8 +51,8 @@ namespace ResortBatch
             ResortPresence.SetLifts(5);
             ResortPresence.SetSignsRuns(1, 13);
             Check(Lines.Count == 2, "presence", "healthy load logs " + Lines.Count + " lines, expected 2: " + string.Join(" | ", Lines));
-            Check(Lines.Count > 0 && Lines[0] == "Resort [present] yes (signs 1, runs 12, lifts 0)", "presence", "first line " + At(0));
-            Check(Lines.Count > 1 && Lines[1] == "Resort [present] yes (signs 1, runs 12, lifts 4; census)", "presence", "census line " + At(1));
+            Check(Lines.Count > 0 && Lines[0] == "Resort [present] yes (signs 1, runs 12, trails 0, lifts 0)", "presence", "first line " + At(0));
+            Check(Lines.Count > 1 && Lines[1] == "Resort [present] yes (signs 1, runs 12, trails 0, lifts 4; census)", "presence", "census line " + At(1));
 
             // The next load logs its census line again.
             Lines.Clear();
@@ -71,8 +72,8 @@ namespace ResortBatch
             ResortPresence.SetLifts(0);
             ResortPresence.SetLifts(1);
             Check(Lines.Count == 3, "presence", "empty city logs " + Lines.Count + " lines, expected 3: " + string.Join(" | ", Lines));
-            Check(At(1) == "Resort [present] no (signs 0, runs 0, lifts 0; census)", "presence", "empty census line " + At(1));
-            Check(At(2) == "Resort [present] yes (signs 0, runs 0, lifts 1)", "presence", "lift placed line " + At(2));
+            Check(At(1) == "Resort [present] no (signs 0, runs 0, trails 0, lifts 0; census)", "presence", "empty census line " + At(1));
+            Check(At(2) == "Resort [present] yes (signs 0, runs 0, trails 0, lifts 1)", "presence", "lift placed line " + At(2));
             Check(ResortPresence.Present && ResortPresence.EverSeen, "presence", "a lift alone sets Present and EverSeen");
         }
 
@@ -83,8 +84,21 @@ namespace ResortBatch
             ResortPresence.Reset();
             ResortPresence.SetSignsRuns(0, 0);
             ResortPresence.SetLifts(3);
-            Check(Lines.Count == 2 && At(1) == "Resort [present] yes (signs 0, runs 0, lifts 3; census)", "presence",
+            Check(Lines.Count == 2 && At(1) == "Resort [present] yes (signs 0, runs 0, trails 0, lifts 3; census)", "presence",
                 "lifts-only census line " + string.Join(" | ", Lines));
+        }
+
+        // 1.1 (T2c): a city with trails only (every run converted, the old areas kept away) is a resort. TrailSystem's sweep sets the count.
+        private static void TrailsOnlyCity()
+        {
+            Lines.Clear();
+            ResortPresence.Reset();
+            ResortPresence.SetSignsRuns(0, 0);
+            ResortPresence.SetLifts(0);
+            ResortPresence.SetTrails(5);
+            Check(Lines.Count == 3 && At(2) == "Resort [present] yes (signs 0, runs 0, trails 5, lifts 0)", "presence",
+                "trails-only line " + string.Join(" | ", Lines));
+            Check(ResortPresence.Present && ResortPresence.EverSeen && ResortPresence.Trails == 5, "presence", "trails alone set Present and EverSeen");
         }
 
         private static string At(int i) => i < Lines.Count ? Lines[i] : "(none)";

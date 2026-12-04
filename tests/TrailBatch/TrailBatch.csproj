@@ -20,6 +20,17 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Program.cs" />
+    <Compile Include="Parity.cs" />
+    <!-- T2c parity (Parity.cs): T0's fit and corpus (tests/TrailSpikes, the T5 routing) and the consumer rules it compares through -->
+    <Compile Include="..\TrailSpikes\TrailFit.cs" Link="TrailSpikes\TrailFit.cs" />
+    <Compile Include="..\TrailSpikes\Geo.cs" Link="TrailSpikes\Geo.cs" />
+    <Compile Include="..\TrailSpikes\Corpus.cs" Link="TrailSpikes\Corpus.cs" />
+    <Compile Include="..\TrailSpikes\S1Fit.cs" Link="TrailSpikes\S1Fit.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\GroomerCenterline.cs" Link="GroomerCenterline.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\RunSourceRules.cs" Link="RunSourceRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiRunRater.cs" Link="SkiRunRater.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\DisplayUnits.cs" Link="DisplayUnits.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiRunNameRules.cs" Link="SkiRunNameRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailRules.cs" Link="TrailRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\ISpineSource.cs" Link="ISpineSource.cs" />
     <!-- TrailRules' pure dependencies: the fee table, the feature view, the capacity rule and the rater's bands -->

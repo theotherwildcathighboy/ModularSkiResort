@@ -1091,18 +1091,37 @@ namespace SkiResortMod.Systems
             }
 
             // Every run of ours but cat tracks (a cat track over a cat track is the game's OverlapExisting, ValidationHelpers.cs:566-582)
+            TrailSystem trailSystem = World.GetOrCreateSystemManaged<TrailSystem>();
             using (var runs = m_RunAreaQuery.ToEntityArray(Allocator.Temp))
             using (var prefabs = m_RunAreaQuery.ToComponentDataArray<PrefabRef>(Allocator.Temp))
             {
                 for (int k = 0; k < runs.Length; k++)
                 {
                     int kind = m_Ownership.KindOf(prefabs[k].m_Prefab);
-                    if (kind < 0 || kind == (int)RunKind.CatTrack)
-                        continue;
+                    if (kind < 0 || kind == (int)RunKind.CatTrack || trailSystem.IsShadowedArea(runs[k]))
+                        continue;   // a shadowed area: its trails stand for it (T2c), one crossed run, not two
                     float2[] outline = RunAreaEmit.ReadRing(EntityManager, runs[k], out Bounds2 b);
                     if (outline != null && MathUtils.Intersect(b, area))
                         m_Obstacles.Runs.Add(outline);
                 }
+            }
+
+            // T2c: every trail of ours but cat tracks, by its outline ring (a trail has no area entity)
+            TrailRunSource trails = trailSystem.RunSource;
+            int trailCount = trails.Count;
+            for (int i = 0; i < trailCount; i++)
+            {
+                RunSourceView v = trails.Get(i);
+                if (v.Outline == null || v.Outline.Length < 3 || !v.Features.Known || v.Features.IsCatTrack)
+                    continue;
+                float2 lo = v.Outline[0], hi = v.Outline[0];
+                for (int k = 1; k < v.Outline.Length; k++)
+                {
+                    lo = math.min(lo, v.Outline[k]);
+                    hi = math.max(hi, v.Outline[k]);
+                }
+                if (MathUtils.Intersect(new Bounds2(lo, hi), area))
+                    m_Obstacles.Runs.Add((float2[])v.Outline.Clone());   // the worker job holds it past the next trail change
             }
         }
 

@@ -361,6 +361,8 @@ namespace SkiResortMod.Systems
             [ReadOnly] public NativeArray<AreaJob> Areas;
             [ReadOnly] public NativeArray<LodgeJob> Lodges;
             [ReadOnly] public NativeArray<Entity> Runs;
+            [ReadOnly] public NativeArray<int2> RunRings;      // aligned with Runs: a trail's ring span in RingPoints (T2c), count 0 for an area
+            [ReadOnly] public NativeArray<float2> RingPoints;
             [ReadOnly] public NativeArray<Entity> Stations;
             public NativeArray<SiteOut> Out;   // aligned with Lodges
 
@@ -381,6 +383,25 @@ namespace SkiResortMod.Systems
                 }
             }
 
+            /// <summary>A trail ring's distance (0 inside, else the nearest edge): the same even-odd and edge rule as an area outline.</summary>
+            private float RingDistance(int2 span, float2 p)
+            {
+                int k = span.y, s0 = span.x;
+                if (s0 < 0 || s0 + k > RingPoints.Length)
+                    return float.PositiveInfinity;
+                bool inside = false;
+                float edge = float.PositiveInfinity;
+                for (int i = 0; i < k; i++)
+                {
+                    float2 a = RingPoints[s0 + i];
+                    float2 b = RingPoints[s0 + (i + 1 < k ? i + 1 : 0)];
+                    if (SkiDayRules.CrossesRayXZ(p, a, b))
+                        inside = !inside;
+                    edge = SkiDayRules.NearestOf(edge, SkiDayRules.DistanceToSegmentXZ(p, a, b));
+                }
+                return inside ? 0f : edge;
+            }
+
             private float Nearest(AreaJob aj, float2 p)
             {
                 float nearest = float.PositiveInfinity;
@@ -389,7 +410,11 @@ namespace SkiResortMod.Systems
                 {
                     Entity run = Runs[r];
                     if (!Geometries.TryGetComponent(run, out Game.Areas.Geometry g))
+                    {
+                        if (r < RunRings.Length && RunRings[r].y >= 3)
+                            nearest = SkiDayRules.NearestOf(nearest, RingDistance(RunRings[r], p));   // a trail (T2c)
                         continue;
+                    }
                     float box = SkiDayRules.DistanceToBoundsXZ(p, g.m_Bounds.min.xz, g.m_Bounds.max.xz);
                     if (box >= nearest)
                         continue;   // exact: the box is never farther than the polygon

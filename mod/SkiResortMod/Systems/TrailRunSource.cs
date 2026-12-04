@@ -1,14 +1,16 @@
-// The two seams T2a hands on (1.1, PLAN-1.1 T2a; PLAN-1.1-CRITIQUE finding 1):
+// The two seams T2a handed on (1.1, PLAN-1.1 T2a / T2c; PLAN-1.1-CRITIQUE finding 1):
 //   * ISpineSource for S1a (the ski carriers): TrailBufferSpine, a struct over a trail's SkiTrailPoint buffer (no managed allocation, so a
 //     job can hold one), and TrailSpines.Of, a PolylineSpine per trail for main-thread readers. Contract: ISpineSource.cs.
-//   * IRunSource for T2c (consumer parity): what a run consumer needs to know about "a run", whether an old run area or a trail. Every
-//     consumer of today (hub capacity and ratings, the rating stamp, the gate cascade, snow, glade and gun members, the run labels,
-//     DayRules) reads runs through SkiRunBinding + Area + the area geometry. T2c ports them, one by one, to IRunSource, with AreaRunSource
-//     (the 1.0.x runs, T2c) and TrailRunSource (here) behind it. T2a ports NO consumer: this file only fixes the shape and backs the trail
-//     half, so T2c can start from a tested trail side.
-// RunSourceView carries the facts each consumer reads today, in meters and the run's own terms: the sign (gate) and the bind flags of
-// SkiRunBinding, the features (groomed, snowmaking, lights, base kind), the rating band, the plan area (the capacity's base), length,
-// vertical, top and bottom in plan, and open (not closed by the player; the snow and season gates stay with their systems).
+//   * IRunSource (T2c, consumer parity): what a run consumer needs to know about "a run", whether an old run area or a trail.
+//     - TrailRunSource (here) backs the trail half from TrailSystem: kind, features, binding, the outline ring and its heights, the
+//       spine profile. It is what SkiRunCatalogSystem reads to make a trail row.
+//     - SkiRunCatalogSystem is the union source every consumer reads (it implements IRunSource): the area rows of 1.0.x and the trail
+//       rows, both rated by the same rater (the trail on its ring), shadowed areas (RunSourceRules.Shadowed) left out. The T2c parity
+//       table (docs/research/1.1/T2c-REPORT.md) lists every consumer and how it reads the union.
+// RunSourceView carries the facts each consumer reads, in meters and the run's own terms: the sign (gate), bound, the bind flags, the run
+// kind (RunKind of the features) and the features, the rating state and band, plan area (the capacity's base), length, vertical, the top
+// and bottom heights, the plan top / bottom / center, the top node (the served rule's test point), the outline ring with its heights,
+// and open (not closed by the player; the snow and season gates stay with their systems).
 // Main thread only (EntityManager reads); TrailRunSource rebuilds its views when TrailSystem.Version changes.
 
 using System.Collections.Generic;
@@ -93,22 +95,32 @@ namespace SkiResortMod.Systems
     {
         /// <summary>The run entity: the area for a 1.0.x run, the trail entity for a trail.</summary>
         public Entity Run;
-        /// <summary>SkiRunBinding.m_Gate (Null = no sign) and m_Flags.</summary>
+        /// <summary>SkiRunBinding.m_Gate (Null = no sign) and m_Flags; Bound = the ownership bound test (a live sign).</summary>
         public Entity Gate;
         public byte BindFlags;
+        public bool Bound;
+        /// <summary>The 1.0.x run kind (RunKind as int): the prefab kind of an area, RunSourceRules.KindOf for a trail.</summary>
+        public int Kind;
         public RunFeatures Features;
         /// <summary>True for a trail (SkiTrail), false for an area run.</summary>
         public bool IsTrail;
-        /// <summary>The rating band (the steepest window for a trail; the run classifier for an area).</summary>
+        /// <summary>SkiRunRatingRules.Rate* state and the band (valid when RateState is RateRated).</summary>
+        public byte RateState;
         public SlopeBand Band;
-        public float AreaM2, LengthM, VerticalM;
-        /// <summary>Plan positions of the top and the bottom (m).</summary>
-        public float2 Top, Bottom;
+        public float AreaM2, LengthM, VerticalM, TopM, BottomM;
+        /// <summary>Plan positions of the top, the bottom and the center (m). The catalog keeps no lowest node of an area row: its Bottom
+        /// reads the center there (a trail row of the catalog too; TrailRunSource gives a trail's real spine end).</summary>
+        public float2 Top, Bottom, Center;
+        /// <summary>The highest outline point (x, y, z): the lift-served test point.</summary>
+        public float3 TopNode;
+        /// <summary>The outline ring in plan and its heights (shared arrays, read only; null when unknown).</summary>
+        public float2[] Outline;
+        public float[] OutlineY;
         /// <summary>Not closed by the player.</summary>
         public bool Open;
     }
 
-    /// <summary>The run seam of T2c (consumer parity). TrailRunSource backs it for trails; AreaRunSource (T2c) for the 1.0.x runs.</summary>
+    /// <summary>The run seam of T2c. TrailRunSource backs it for trails; SkiRunCatalogSystem is the union (areas + trails) consumers read.</summary>
     public interface IRunSource
     {
         /// <summary>Changes whenever a run of this source was added, removed or changed (consumers rebuild their caches on a change).</summary>
@@ -118,13 +130,17 @@ namespace SkiResortMod.Systems
         bool TryGet(Entity run, out RunSourceView view);
     }
 
-    /// <summary>The trails as runs. Views are rebuilt on the main thread when TrailSystem.Version changes (the profile samples the terrain:
-    /// a terraform under a trail shows at the next trail change, the same staleness as an area run's cached rating).</summary>
+    /// <summary>The trails as runs. Views are rebuilt on the main thread when TrailSystem.Version changes (the profile and the ring heights
+    /// sample the terrain: a terraform under a trail shows at the next trail change, and the catalog re-rates on its terrain epoch). The
+    /// Band here is the spine's steepest window (the trail tool's preview); the catalog's row band is the rater's on the ring, and that one
+    /// counts (T2c call 1). The ring and its height array are new objects only when the trail changed, so a consumer's reference test
+    /// sees "unchanged".</summary>
     public sealed class TrailRunSource : IRunSource
     {
         private readonly TrailSystem m_Trails;
         private readonly List<RunSourceView> m_Views = new List<RunSourceView>();
         private readonly Dictionary<Entity, int> m_Index = new Dictionary<Entity, int>();
+        private readonly HashSet<Entity> m_Sources = new HashSet<Entity>();
         private int m_Built = -1;
 
         public TrailRunSource(TrailSystem trails)
@@ -161,6 +177,13 @@ namespace SkiResortMod.Systems
             return false;
         }
 
+        /// <summary>Is this old run area the SkiTrail.m_Source of a live trail (converted, its trails stand for it)?</summary>
+        public bool IsSourceOfLiveTrail(Entity area)
+        {
+            Refresh();
+            return area != Entity.Null && m_Sources.Contains(area);
+        }
+
         private void Refresh()
         {
             if (m_Built == m_Trails.Version)
@@ -168,27 +191,43 @@ namespace SkiResortMod.Systems
             m_Built = m_Trails.Version;
             m_Views.Clear();
             m_Index.Clear();
+            m_Sources.Clear();
             IReadOnlyList<TrailSystem.Entry> trails = m_Trails.Trails();
             EntityManager em = m_Trails.EntityManager;
             for (int i = 0; i < trails.Count; i++)
             {
                 TrailSystem.Entry e = trails[i];
+                if (e.Trail.m_Source != Entity.Null)
+                    m_Sources.Add(e.Trail.m_Source);
                 TrailProfile p = m_Trails.ProfileOf(e.Shape);
                 em.TryGetComponent(e.Entity, out SkiRunBinding b);
+                float2[] ring = RunSourceRules.TrailRing(e.Shape);
+                float[] ringY = m_Trails.HeightsAt(ring);
+                RunSourceRules.RingFacts(ring, ringY, out float _, out float _, out float _, out float _, out ulong _, out ulong _,
+                    out float3 topNode);
                 m_Index[e.Entity] = m_Views.Count;
                 m_Views.Add(new RunSourceView
                 {
                     Run = e.Entity,
                     Gate = b.m_Gate,
                     BindFlags = b.m_Flags,
+                    Bound = m_Trails.IsBound(e.Entity),
+                    Kind = RunSourceRules.KindOf(e.Trail.m_Kind, e.Trail.m_Flags),
                     Features = TrailRules.FeaturesOf(e.Trail.m_Kind, e.Trail.m_Flags),
                     IsTrail = true,
+                    RateState = SkiRunRatingRules.RateRated,
                     Band = p.Band,
                     AreaM2 = p.AreaM2,
                     LengthM = p.LengthM,
                     VerticalM = p.TopM - p.BottomM,
+                    TopM = p.TopM,
+                    BottomM = p.BottomM,
                     Top = e.Shape.Pos[0],
                     Bottom = e.Shape.Pos[e.Shape.Count - 1],
+                    Center = RunSourceRules.Centroid(ring),
+                    TopNode = topNode,
+                    Outline = ring,
+                    OutlineY = ringY,
                     Open = (e.Trail.m_Flags & TrailRules.FlagClosed) == 0,
                 });
             }
