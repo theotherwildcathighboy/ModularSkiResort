@@ -305,10 +305,12 @@ namespace SkiResortMod.Systems
             if (releasable == null || releasable.Count == 0)
                 return -1;
             var dist = new float[releasable.Count];
+            float last = BaseLaneRangesM[BaseLaneRangesM.Length - 1];
             for (int i = 0; i < releasable.Count; i++)
             {
                 WalkLane l = releasable[i];
-                dist[i] = math.distance(NearestOnCubic(l.A, l.B, l.C, l.D, at, out _).xz, at.xz);
+                float lb = LowerBoundXZ(l, at);   // past the last ring: in no ring, no curve walk (r8 perf)
+                dist[i] = lb > last + BoundSlackM ? lb : math.distance(NearestOnCubic(l.A, l.B, l.C, l.D, at, out _).xz, at.xz);
             }
             for (int r = 0; r < BaseLaneRangesM.Length; r++)
             {
@@ -351,6 +353,10 @@ namespace SkiResortMod.Systems
                 for (int i = 0; i < lanes.Count; i++)
                 {
                     WalkLane l = lanes[i];
+                    // r8 perf: a lane whose bound is past the best so far cannot win (strict <, so ties still keep the earlier lane)
+                    float lb = LowerBoundXZ(l, composed);
+                    if (l.Station ? lb > bestStation + BoundSlackM : lb > math.min(bestNear, NearLaneRangeM) + BoundSlackM)
+                        continue;
                     float3 p = NearestOnCubic(l.A, l.B, l.C, l.D, composed, out _);
                     float d = math.distance(p.xz, composed.xz);
                     if (l.Station)
@@ -380,6 +386,8 @@ namespace SkiResortMod.Systems
                 for (int i = 0; i < baseLanes.Count; i++)
                 {
                     WalkLane l = baseLanes[i];
+                    if (LowerBoundXZ(l, composed) > best + BoundSlackM)
+                        continue;   // r8 perf: a base ring holds ~1,000 lanes on Corwen; one curve walk each was ~7 ms per release
                     float3 p = NearestOnCubic(l.A, l.B, l.C, l.D, composed, out _);
                     float d = math.distance(p.xz, composed.xz);
                     if (d < best) { best = d; point = p; }
@@ -388,6 +396,19 @@ namespace SkiResortMod.Systems
             }
             point = composed;
             return ReleaseSpot.Composed;
+        }
+
+        /// <summary>Slack (m) on LowerBoundXZ before a lane is skipped: covers float rounding, so a skipped lane could never have won.</summary>
+        public const float BoundSlackM = 0.01f;
+
+        /// <summary>A lower bound of the xz distance from <paramref name="p"/> to the lane: the distance to the xz box of its four control
+        /// points (a Bezier lies in their convex hull). Cheap; NearestOnCubic is ~80 curve points. r8 perf: the release pick, the base ring
+        /// and the lane search skip a lane whose bound already loses.</summary>
+        public static float LowerBoundXZ(in WalkLane l, float3 p)
+        {
+            float2 lo = math.min(math.min(l.A.xz, l.B.xz), math.min(l.C.xz, l.D.xz));
+            float2 hi = math.max(math.max(l.A.xz, l.B.xz), math.max(l.C.xz, l.D.xz));
+            return math.length(math.max(math.max(lo - p.xz, p.xz - hi), 0f));
         }
 
         /// <summary>A point of the cubic Bezier a-b-c-d at t. Power form around a: a coordinate that is constant along the curve

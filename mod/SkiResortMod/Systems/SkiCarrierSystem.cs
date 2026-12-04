@@ -347,6 +347,9 @@ namespace SkiResortMod.Systems
         private double m_LastTimeS = -1.0;
         private readonly double[] m_Cost = new double[CostSamples];
         private int m_CostCount, m_CostNext;
+        // r8 perf: the OnUpdate sections of the "Skiers [cost] spike" line and the "sections" of skier read (SkiFrameCost)
+        private const int SecPrefab = 0, SecRetire = 1, SecSpines = 2, SecAdopt = 3, SecEvents = 4, SecSchedule = 5, SecLog = 6;
+        private readonly SkiFrameCost m_Sections = new SkiFrameCost("Skiers", "prefab", "retire", "spines", "adopt", "events", "schedule", "log");
         private string m_StanceLine = "-";
 
         // dev (bridge op "skier")
@@ -471,6 +474,7 @@ namespace SkiResortMod.Systems
             m_Frame = m_AdoptFrames = 0;
             m_LastTimeS = -1.0;
             m_CostCount = m_CostNext = 0;
+            m_Sections.Reset();
             m_DevEndless = m_DevSyncTiming = false;
             m_JobMs = 0;
             m_Started = m_NoRun = m_Laps = m_Home = m_LineFail = m_Lost = m_Gone = m_Held = m_ReleasedEvent = m_HostLine = m_HostReleased = 0;
@@ -483,6 +487,7 @@ namespace SkiResortMod.Systems
             if (!m_Armed || m_Disabled)
                 return;
             long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+            m_Sections.Start();
             try
             {
                 m_Frame++;
@@ -491,17 +496,23 @@ namespace SkiResortMod.Systems
                 m_LastTimeS = timeS;
                 if (!m_StanceDone)
                     SetUpPrefab();
+                m_Sections.Lap(SecPrefab);
                 RetireCarriers();
+                m_Sections.Lap(SecRetire);
                 SyncSpines();
                 UpdateGraph();
+                m_Sections.Lap(SecSpines);
                 if (m_AdoptPending)
                     Adopt();
+                m_Sections.Lap(SecAdopt);
                 if (m_States.Length > 0)
                 {
                     HandleEvents();
                     SampleTraffic();
+                    m_Sections.Lap(SecEvents);
                     if (m_States.Length > 0)
                         Schedule(dt);
+                    m_Sections.Lap(SecSchedule);
                 }
                 PushTraffic();
                 if (m_Frame % SummaryEveryFrames == 0 && m_States.Length > 0)
@@ -517,10 +528,13 @@ namespace SkiResortMod.Systems
                 Mod.Log.Error($"!!! {nameof(SkiCarrierSystem)} EXCEPTION — skiers off until the next load (skiers on the runs stay seated; SkiCustodyHeal " +
                               $"releases them when their run is gone):\n{e}");
             }
-            m_Cost[m_CostNext] = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+            m_Sections.Lap(SecLog);
+            double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+            m_Cost[m_CostNext] = ms;
             m_CostNext = (m_CostNext + 1) % CostSamples;
             if (m_CostCount < CostSamples)
                 m_CostCount++;
+            m_Sections.End(ms, m_Simulation.frameIndex);
         }
 
         private void Schedule(float dt)
@@ -1242,15 +1256,21 @@ namespace SkiResortMod.Systems
                 }
                 if ((c.Flags & (FlagNearEnd | FlagAtEnd)) != 0 && c.Decided == 0)
                 {
+                    long d0 = System.Diagnostics.Stopwatch.GetTimestamp();
                     Decide(ref c);
                     m_States[i] = c;
+                    SkiWaitProbe.DecideMs += SkiWaitProbe.Ms(d0);
+                    SkiWaitProbe.Decides++;
                 }
                 if ((c.Flags & FlagAtEnd) != 0 && c.Decided != 0)
                 {
+                    long f0 = System.Diagnostics.Stopwatch.GetTimestamp();
                     if (Finish(ref c))
                         m_States[i] = c;   // chained onto the next run: still skiing
                     else
                         Remove(i, c);
+                    SkiWaitProbe.FinishMs += SkiWaitProbe.Ms(f0);
+                    SkiWaitProbe.Finishes++;
                 }
             }
             m_Held += held;
@@ -1558,7 +1578,7 @@ namespace SkiResortMod.Systems
               .Append(",\"board\":").Append(m_Board.Prefab != Entity.Null ? "true" : "false")
               .Append(",\"poles\":").Append(m_PolesPrefab.Prefab != Entity.Null ? "true" : "false")
               .Append(",\"stance\":\"").Append(m_StanceLine.Replace("\"", "'")).Append('"')
-              .Append(FormattableString.Invariant($",\"costP50\":{p50:F4},\"costP95\":{p95:F4},\"costMax\":{max:F4},\"costSamples\":{m_CostCount},\"jobMs\":{m_JobMs:F4}")).Append('}');   // not "F4}}}": inside a format item "}}" joins the format string (invalid JSON)
+              .Append(FormattableString.Invariant($",\"costP50\":{p50:F4},\"costP95\":{p95:F4},\"costMax\":{max:F4},\"costSamples\":{m_CostCount},\"jobMs\":{m_JobMs:F4},")).Append(m_Sections.Json()).Append('}');   // not "F4}}}": inside a format item "}}" joins the format string (invalid JSON)
             return sb.ToString();
         }
 

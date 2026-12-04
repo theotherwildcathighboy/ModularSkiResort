@@ -8,6 +8,7 @@
 // - CR-5 the hold window: wrap-safe expiry at exactly HoldWindowFrames.
 // - CR-6 slot and seat geometry: slots 0.8 m apart in files of 40, bench seats centered, floor rows centered, seat clamp.
 // - CR-10 no release on a highway pedestrian lane; the base-lane ladder 200 / 400 / 800 / 1600 m ends at the walk network.
+// - CR-11 the bound-pruned pick, ladder and lane filter equal the brute-force answers (r8 perf).
 
 using System;
 using SkiResortMod.Systems;
@@ -32,6 +33,7 @@ namespace LiftBatch
             Cr8BaseLane();
             Cr9VanishGate();
             Cr10HighwayAndLadder();
+            Cr11BoundPruning();
             s_Check = null;
         }
 
@@ -427,6 +429,97 @@ namespace LiftBatch
                         bad++;
                 }
             s_Check(bad == 0, W, "sweep: " + bad + " of " + runs + " releases off the walk lane");
+        }
+
+        /// <summary>CR-11 (r8 perf): the bound-pruned release pick, base ladder and lane filter give exactly the brute-force answers. The
+        /// game picked over ~1,000 base-ring lanes with one curve walk each (~7 ms per release on Corwen); LowerBoundXZ now skips a lane
+        /// that cannot win. Random straight and curved lanes, random points: same spot, same point (bitwise), same ring and lane list;
+        /// the bound never exceeds the curve distance.</summary>
+        private static void Cr11BoundPruning()
+        {
+            const string W = "custody/CR-11";
+            var rng = new System.Random(20261204);
+            float R(float lo, float hi) => lo + (float)rng.NextDouble() * (hi - lo);
+            float Dist(SkiCustodyRules.WalkLane l, float3 p) => math.distance(SkiCustodyRules.NearestOnCubic(l.A, l.B, l.C, l.D, p, out _).xz, p.xz);
+            // the pre-r8 pick, verbatim in effect: one curve walk per lane
+            SkiCustodyRules.ReleaseSpot Brute(float3 c, System.Collections.Generic.List<SkiCustodyRules.WalkLane> lanes,
+                                              System.Collections.Generic.List<SkiCustodyRules.WalkLane> bases, out float3 point)
+            {
+                float bs = float.MaxValue, bn = float.MaxValue;
+                float3 sp = c, np = c;
+                foreach (var l in lanes)
+                {
+                    float3 q = SkiCustodyRules.NearestOnCubic(l.A, l.B, l.C, l.D, c, out _);
+                    float d = math.distance(q.xz, c.xz);
+                    if (l.Station) { if (d < bs) { bs = d; sp = q; } }
+                    else if (d <= SkiCustodyRules.NearLaneRangeM && d < bn) { bn = d; np = q; }
+                }
+                if (bs < float.MaxValue) { point = sp; return SkiCustodyRules.ReleaseSpot.StationLane; }
+                if (bn < float.MaxValue) { point = np; return SkiCustodyRules.ReleaseSpot.NearLane; }
+                if (bases.Count > 0)
+                {
+                    float best = float.MaxValue; point = c;
+                    foreach (var l in bases)
+                    {
+                        float3 q = SkiCustodyRules.NearestOnCubic(l.A, l.B, l.C, l.D, c, out _);
+                        float d = math.distance(q.xz, c.xz);
+                        if (d < best) { best = d; point = q; }
+                    }
+                    return SkiCustodyRules.ReleaseSpot.BaseLane;
+                }
+                point = c;
+                return SkiCustodyRules.ReleaseSpot.Composed;
+            }
+            SkiCustodyRules.WalkLane Lane(float span, bool station)
+            {
+                var a = new float3(R(-span, span), R(0f, 50f), R(-span, span));
+                float len = R(2f, 120f), dir = R(0f, 6.2832f), bend = R(-0.6f, 0.6f);
+                var d = a + new float3(len * math.cos(dir), R(-5f, 5f), len * math.sin(dir));
+                var side = new float3(-(d.z - a.z), 0f, d.x - a.x) * bend;
+                return new SkiCustodyRules.WalkLane(a, math.lerp(a, d, 1f / 3f) + side, math.lerp(a, d, 2f / 3f) + side, d, station);
+            }
+            int picks = 0, pickBad = 0, ladders = 0, ladderBad = 0, bounds = 0, boundBad = 0;
+            for (int trial = 0; trial < 400; trial++)
+            {
+                float span = trial % 4 == 0 ? 1800f : trial % 4 == 1 ? 400f : 150f;
+                var lanes = new System.Collections.Generic.List<SkiCustodyRules.WalkLane>();
+                var bases = new System.Collections.Generic.List<SkiCustodyRules.WalkLane>();
+                int nl = rng.Next(0, 30), nb = rng.Next(0, 400);
+                for (int i = 0; i < nl; i++) lanes.Add(Lane(span, rng.Next(0, 6) == 0));
+                for (int i = 0; i < nb; i++) bases.Add(Lane(span, true));
+                if (trial % 10 == 0 && nb > 1) bases.Add(bases[0]);   // an exact tie: the earlier lane keeps it
+                var c = new float3(R(-span, span), R(0f, 50f), R(-span, span));
+                SkiCustodyRules.ReleaseSpot a = SkiCustodyRules.PickReleaseSpot(c, lanes, bases, out float3 pa);
+                SkiCustodyRules.ReleaseSpot b = Brute(c, lanes, bases, out float3 pb);
+                picks++;
+                if (a != b || !pa.Equals(pb)) pickBad++;
+                // the ladder against its brute form
+                var wide = new System.Collections.Generic.List<SkiCustodyRules.WalkLane>();
+                int ring = SkiCustodyRules.WidenToWalkLanes(c, bases, wide);
+                var want = new System.Collections.Generic.List<SkiCustodyRules.WalkLane>();
+                int wantRing = -1;
+                for (int r = 0; r < SkiCustodyRules.BaseLaneRangesM.Length && wantRing < 0; r++)
+                {
+                    foreach (var l in bases) if (Dist(l, c) <= SkiCustodyRules.BaseLaneRangesM[r]) want.Add(l);
+                    if (want.Count > 0) wantRing = r;
+                }
+                ladders++;
+                bool same = ring == wantRing && wide.Count == want.Count;
+                for (int i = 0; same && i < want.Count; i++) same = wide[i].A.Equals(want[i].A) && wide[i].D.Equals(want[i].D);
+                if (!same) ladderBad++;
+                foreach (var l in bases)
+                {
+                    bounds++;
+                    if (SkiCustodyRules.LowerBoundXZ(l, c) > Dist(l, c) + SkiCustodyRules.BoundSlackM) boundBad++;
+                }
+            }
+            s_Check(pickBad == 0, W, "pick: " + pickBad + " of " + picks + " differ from the brute-force pick");
+            s_Check(ladderBad == 0, W, "ladder: " + ladderBad + " of " + ladders + " differ from the brute-force ladder");
+            s_Check(boundBad == 0 && bounds > 10000, W, "bound: " + boundBad + " of " + bounds + " lanes bound above the curve distance");
+            // a lane exactly on the point has bound 0; a lane far off has a bound near its distance
+            var on = new SkiCustodyRules.WalkLane(new float3(-5, 0, 0), new float3(-2, 0, 0), new float3(2, 0, 0), new float3(5, 0, 0), false);
+            s_Check(SkiCustodyRules.LowerBoundXZ(on, new float3(0, 10, 0)) == 0f && math.abs(SkiCustodyRules.LowerBoundXZ(on, new float3(0, 0, 40)) - 40f) < 1e-4f,
+                    W, "bound: 0 on the lane, 40 at 40 m");
         }
     }
 }

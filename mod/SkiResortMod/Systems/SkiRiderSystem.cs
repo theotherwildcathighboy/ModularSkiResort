@@ -125,7 +125,14 @@ namespace SkiResortMod.Systems
         private readonly List<SkiCustodyRules.WalkLane> m_NearLanes = new List<SkiCustodyRules.WalkLane>();
         private readonly Dictionary<Entity, List<SkiCustodyRules.WalkLane>> m_BaseLanes = new Dictionary<Entity, List<SkiCustodyRules.WalkLane>>();
         private uint m_BaseLanesFrame;
-        private const uint BaseLanesKeepFrames = 4096;
+        // r8 perf: was 4096 frames. The wide ring search (out to 1.6 km) cost ~15 ms plus ~6 ms to sort it into rings, and with every
+        // base ring dropped each 4096 frames (~9 s at 8x) it was the "28 ms" skier spike. Now kept one game day; PickSpot checks each
+        // base pick against the live walk network (WalkLaneAt) and searches that base again when its lane is gone. A walk lane built
+        // nearer to a base meanwhile is found at the next day's search: the pick stays valid, only perhaps not the nearest.
+        private const uint BaseLanesKeepFrames = 262144;
+        private const float BaseCheckM = 2f;
+        private readonly List<SkiCustodyRules.WalkLane> m_CheckLanes = new List<SkiCustodyRules.WalkLane>();
+        private int m_BaseSearches, m_BaseDropped;
         private uint m_StationLanesFrame = uint.MaxValue;
         private EntityQuery m_DeletedCarts, m_Seated;
 
@@ -153,6 +160,9 @@ namespace SkiResortMod.Systems
         private int m_ChairRev = int.MinValue, m_TramRev = int.MinValue, m_Frame;
         private ComponentTypeSet m_Grounded;
         private readonly double[] m_Cost = new double[CostSamples];
+        // r8 perf: the OnUpdate sections of the "Riders [cost] spike" line and the "sections" of rider read (SkiFrameCost)
+        private const int SecLoops = 0, SecGuard = 1, SecDeleted = 2, SecProximity = 3, SecSweep = 4, SecDay = 5, SecRetire = 6;
+        private readonly SkiFrameCost m_Sections = new SkiFrameCost("Riders", "loops", "guard", "deleted", "proximity", "sweep", "day", "retire");
         private int m_CostCount, m_CostNext;
 
         // Counters this load (bridge read, report).
@@ -243,7 +253,7 @@ namespace SkiResortMod.Systems
             m_PrefabLogged = false;
             m_Seated_ = m_Handoffs = m_Reboarded = m_ReleasedEvent = m_ReleasedTop = m_ReleasedPower = m_ReleasedHold = m_ReleasedHost = 0;
             m_Vanished = m_Lost = m_Events = m_Adopted = m_Tagged = m_AnchorsMade = m_AnchorsDeleted = 0;
-            m_SpotStation = m_SpotNear = m_SpotComposed = m_SpotBase = m_PathResets = m_FrameBase = m_FrameComposed = 0;
+            m_SpotStation = m_SpotNear = m_SpotComposed = m_SpotBase = m_PathResets = m_FrameBase = m_FrameComposed = m_BaseSearches = m_BaseDropped = 0;
             m_ResetPathOnRelease = true;
             m_SpotLogLast = 0;
             m_TraceOn = false;
@@ -256,6 +266,7 @@ namespace SkiResortMod.Systems
             m_StationLanesFrame = uint.MaxValue;
             m_VanishedLogged = 0;
             m_CostCount = m_CostNext = 0;
+            m_Sections.Reset();
         }
 
         protected override void OnUpdate()
@@ -263,36 +274,46 @@ namespace SkiResortMod.Systems
             if (!m_InGame || m_Disabled)
                 return;
             long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+            m_Sections.Start();
             try
             {
                 m_Frame++;
                 RefreshLoops();
                 if (m_AdoptPending)
                     Adopt();
+                m_Sections.Lap(SecLoops);
                 GroupGuard();   // before anything else: no walking group stays in custody (SkiRiderSystem.Group.cs)
+                m_Sections.Lap(SecGuard);
                 if (!m_DeletedCarts.IsEmptyIgnoreFilter)
                     OnCarriersDeleted();
+                m_Sections.Lap(SecDeleted);
                 if (m_Riders.Count > 0 || m_Anchors.Count > 0)
                 {
                     if (m_Frame % ProximityEvery == 0)
                         Proximity();
+                    m_Sections.Lap(SecProximity);
                     if (m_Frame % SweepEvery == 0)
                         Sweep();
+                    m_Sections.Lap(SecSweep);
                 }
                 DayUpdate();
+                m_Sections.Lap(SecDay);
                 RetireAnchors();
                 FlushSpotLog();
                 TickTrace();
+                m_Sections.Lap(SecRetire);
             }
             catch (Exception e)
             {
                 m_Disabled = true;
                 Mod.Log.Error($"!!! {nameof(SkiRiderSystem)} EXCEPTION — custody off until the next load (SkiCustodyHeal still runs):\n{e}");
             }
-            m_Cost[m_CostNext] = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+            double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+            m_Cost[m_CostNext] = ms;
             m_CostNext = (m_CostNext + 1) % CostSamples;
             if (m_CostCount < CostSamples)
                 m_CostCount++;
+            m_Sections.End(ms, m_Simulation.frameIndex);
         }
 
         // ================================================================ public API (contracts: L1-REPORT.md)
@@ -405,10 +426,10 @@ namespace SkiResortMod.Systems
                 $"\"seated\":{m_Seated_},\"handoffs\":{m_Handoffs},\"reboarded\":{m_Reboarded},\"releasedEvent\":{m_ReleasedEvent},\"releasedTop\":{m_ReleasedTop}," +
                 $"\"releasedPower\":{m_ReleasedPower},\"releasedHold\":{m_ReleasedHold},\"releasedHost\":{m_ReleasedHost},\"vanished\":{m_Vanished},\"lost\":{m_Lost}," +
                 $"\"events\":{m_Events},\"adopted\":{m_Adopted},\"tagged\":{m_Tagged},\"anchorsMade\":{m_AnchorsMade},\"anchorsDeleted\":{m_AnchorsDeleted}," +
-                $"\"spotStation\":{m_SpotStation},\"spotNear\":{m_SpotNear},\"spotComposed\":{m_SpotComposed},\"spotBase\":{m_SpotBase},\"pathResets\":{m_PathResets},\"resetPath\":{(m_ResetPathOnRelease ? "true" : "false")}," +
+                $"\"spotStation\":{m_SpotStation},\"spotNear\":{m_SpotNear},\"spotComposed\":{m_SpotComposed},\"spotBase\":{m_SpotBase},\"pathResets\":{m_PathResets},\"baseSearches\":{m_BaseSearches},\"baseDropped\":{m_BaseDropped},\"resetPath\":{(m_ResetPathOnRelease ? "true" : "false")}," +
                 DevDayJson() +
                 $"\"disabled\":{(m_Disabled ? "true" : "false")}," +
-                FormattableString.Invariant($"\"composeMax\":{composeMax:F3},\"composeFrames\":{composeFrames},\"composeCorrected\":{composeCorrected},\"costP50\":{p50:F4},\"costP95\":{p95:F4},\"costMax\":{max:F4},\"costSamples\":{m_CostCount}}}");
+                FormattableString.Invariant($"\"composeMax\":{composeMax:F3},\"composeFrames\":{composeFrames},\"composeCorrected\":{composeCorrected},\"costP50\":{p50:F4},\"costP95\":{p95:F4},\"costMax\":{max:F4},\"costSamples\":{m_CostCount},") + m_Sections.Json() + "}";
         }
 
         /// <summary>Every rider of ours with its vehicle (chair, cabin, anchor), for SkiRiderComposeSystem's drawn-pose pass.</summary>
@@ -957,7 +978,10 @@ namespace SkiResortMod.Systems
             else
             {
                 NativeQuadTree<Entity, QuadTreeBoundsXZ> tree = m_Search.GetMovingSearchTree(false, out JobHandle deps);
+                long w0 = System.Diagnostics.Stopwatch.GetTimestamp();
                 deps.Complete();
+                SkiWaitProbe.TreeWaitMs += SkiWaitProbe.Ms(w0);
+                SkiWaitProbe.TreeWaits++;
                 tree.TryRemove(c);
             }
         }
@@ -1024,7 +1048,9 @@ namespace SkiResortMod.Systems
             Entity c = r.Body;
             if (!RiderLive(r))
                 return;
+            long r0 = System.Diagnostics.Stopwatch.GetTimestamp();
             Transform world = Compose(em, c);
+            SkiWaitProbe.ComposeMs += SkiWaitProbe.Ms(r0);
             // r.Host is the base station of the rider's lift (chairs, cabins, line and holding anchors): the base lane of the no-lane rule.
             // A power cut, the hold window, a gone host and Delete all release at the base (spotStation default); a top unload names the top.
             Entity host = spotStation != Entity.Null ? spotStation : r.Host;
@@ -1051,6 +1077,7 @@ namespace SkiResortMod.Systems
             }
             float3 fwd = math.forward(world.m_Rotation);
             world.m_Rotation = quaternion.LookRotationSafe(math.normalizesafe(new float3(fwd.x, 0f, fwd.z), new float3(0f, 0f, 1f)), math.up());
+            long x0 = System.Diagnostics.Stopwatch.GetTimestamp();
             Game.Creatures.Resident res = em.GetComponentData<Game.Creatures.Resident>(c);
             if (res.m_Citizen != Entity.Null && em.Exists(res.m_Citizen))
             {
@@ -1061,7 +1088,9 @@ namespace SkiResortMod.Systems
                     m_VisitsEnded++;
                 }
             }
+            long f0 = System.Diagnostics.Stopwatch.GetTimestamp();
             em.RemoveComponent<Relative>(c);
+            SkiWaitProbe.FirstWriteMs += SkiWaitProbe.Ms(f0);
             em.RemoveComponent<Unspawned>(c);
             em.AddComponent(c, m_Grounded);
             em.SetComponentData(c, new HumanCurrentLane(CreatureLaneFlags.Obsolete));
@@ -1078,6 +1107,9 @@ namespace SkiResortMod.Systems
                              ResidentFlags.IgnoreAreas | ResidentFlags.CannotIgnore);
             res.m_Timer = 0;
             em.SetComponentData(c, res);
+            SkiWaitProbe.StructMs += SkiWaitProbe.Ms(x0);
+            SkiWaitProbe.ReleaseMs += SkiWaitProbe.Ms(r0);
+            SkiWaitProbe.Releases++;
             TraceReleased(c, m_ResetPathOnRelease);
             Forget(r);
             if ((m_DevDayOff & DayLogRelease) != 0)
@@ -1116,7 +1148,25 @@ namespace SkiResortMod.Systems
                 return SkiCustodyRules.PickReleaseSpot(composed, station, baseLanes, out point);
             m_NearLanes.Clear();
             AddLanesAround(composed, false, m_NearLanes);
-            return SkiCustodyRules.PickReleaseSpot(composed, m_NearLanes, baseLanes, out point);
+            SkiCustodyRules.ReleaseSpot spot = SkiCustodyRules.PickReleaseSpot(composed, m_NearLanes, baseLanes, out point);
+            // r8 perf: the wide base ring is kept up to BaseLanesKeepFrames (a game day), so its pick is checked against the live walk
+            // network: a walk lane (AddWalkLane: not Deleted, no deleted owner, a release lane) must still lie at the point. Gone (a road
+            // bulldozed, Delete all): that base's ring is searched again now and picked again.
+            if (spot == SkiCustodyRules.ReleaseSpot.BaseLane && baseStation != Entity.Null && m_BaseLanes.ContainsKey(baseStation) && !WalkLaneAt(point))
+            {
+                m_BaseLanes.Remove(baseStation);
+                m_BaseDropped++;
+                spot = SkiCustodyRules.PickReleaseSpot(composed, m_NearLanes, BaseLanes(baseStation), out point);
+            }
+            return spot;
+        }
+
+        /// <summary>True when a releasable walk lane passes within BaseCheckM (xz) of <paramref name="point"/> (a small tree search).</summary>
+        private bool WalkLaneAt(float3 point)
+        {
+            m_CheckLanes.Clear();
+            AddLanesAround(point, false, m_CheckLanes, BaseCheckM);
+            return m_CheckLanes.Count > 0;
         }
 
         /// <summary>The walk lanes of one station, cached for the frame: its own and those within NearLaneRangeM of it, from its remembered
@@ -1165,6 +1215,7 @@ namespace SkiResortMod.Systems
                     // One search out to the last ring (AddWalkLane keeps only IsReleaseLane lanes), then the pure ladder picks the first
                     // ring that holds any (SkiCustodyRules.WidenToWalkLanes, LiftBatch CR-10).
                     var all = new List<SkiCustodyRules.WalkLane>();
+                    m_BaseSearches++;
                     AddLanesAround(at, true, all, SkiCustodyRules.BaseLaneRangesM[SkiCustodyRules.BaseLaneRangesM.Length - 1]);
                     SkiCustodyRules.WidenToWalkLanes(at, all, wide);
                 }
@@ -1245,13 +1296,19 @@ namespace SkiResortMod.Systems
         /// tree. The lane search tree holds only lanes with LaneGeometry (no pedestrian lanes): it found none in game.</summary>
         private void AddLanesAround(float3 center, bool station, List<SkiCustodyRules.WalkLane> into, float range = SkiCustodyRules.NearLaneRangeM)
         {
+            long s0 = System.Diagnostics.Stopwatch.GetTimestamp();
             EntityManager em = EntityManager;
             var it = new LaneBox { Bounds = new Bounds2(center.xz - range, center.xz + range), Results = new NativeList<Entity>(64, Allocator.Temp) };
             NativeQuadTree<Entity, QuadTreeBoundsXZ> nets = m_NetSearch.GetNetSearchTree(readOnly: true, out JobHandle d1);
+            long w0 = System.Diagnostics.Stopwatch.GetTimestamp();
             d1.Complete();
+            SkiWaitProbe.TreeWaitMs += SkiWaitProbe.Ms(w0);
             nets.Iterate(ref it);
             NativeQuadTree<Entity, QuadTreeBoundsXZ> statics = m_Search.GetStaticSearchTree(readOnly: true, out JobHandle d2);
+            w0 = System.Diagnostics.Stopwatch.GetTimestamp();
             d2.Complete();
+            SkiWaitProbe.TreeWaitMs += SkiWaitProbe.Ms(w0);
+            SkiWaitProbe.TreeWaits += 2;
             statics.Iterate(ref it);
             var found = new List<SkiCustodyRules.WalkLane>();
             for (int i = 0; i < it.Results.Length; i++)
@@ -1264,8 +1321,11 @@ namespace SkiResortMod.Systems
             }
             it.Results.Dispose();
             foreach (SkiCustodyRules.WalkLane l in found)
-                if (math.distance(SkiCustodyRules.NearestOnCubic(l.A, l.B, l.C, l.D, center, out _).xz, center.xz) <= range)
+                if (SkiCustodyRules.LowerBoundXZ(l, center) <= range + SkiCustodyRules.BoundSlackM &&
+                    math.distance(SkiCustodyRules.NearestOnCubic(l.A, l.B, l.C, l.D, center, out _).xz, center.xz) <= range)
                     into.Add(l);
+            SkiWaitProbe.LaneSearchMs += SkiWaitProbe.Ms(s0);
+            SkiWaitProbe.LaneSearches++;
         }
 
         /// <summary>A pedestrian lane a person may stand on: not Deleted or Temp, and SkiCustodyRules.IsReleaseLane (not Unsafe, Crosswalk,
