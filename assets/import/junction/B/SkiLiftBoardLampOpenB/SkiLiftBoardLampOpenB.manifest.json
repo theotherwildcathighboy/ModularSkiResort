@@ -1,0 +1,135 @@
+{
+  "name": "SkiLiftBoardLampOpenB",
+  "written_utc": "2026-12-04T21:40:13Z",
+  "blender": "5.3.0",
+  "files": {
+    "SkiLiftBoardLampOpenB.fbx": {
+      "bytes": 15436,
+      "sha1": "2ab068b2346bb3de2e204bf58e27cf5c82b93b82"
+    },
+    "SkiLiftBoardLampOpenB_BaseColor.png": {
+      "bytes": 69671,
+      "sha1": "32b8fb41d0b100894a07fadc702cad818d9ef0b0"
+    },
+    "SkiLiftBoardLampOpenB_ControlMask.png": {
+      "bytes": 4836,
+      "sha1": "4a12ebc1072ce2cffe126d5d5150ac60563c4561"
+    },
+    "SkiLiftBoardLampOpenB_Emissive.png": {
+      "bytes": 10586,
+      "sha1": "abc7a1f101399ca5ff1aa9ebc397ee33f10a0aa9"
+    },
+    "SkiLiftBoardLampOpenB_MaskMap.png": {
+      "bytes": 47628,
+      "sha1": "8b05c7f2f98b9710915d7ff7cb0f0b704b84db13"
+    },
+    "SkiLiftBoardLampOpenB_Normal.png": {
+      "bytes": 23591,
+      "sha1": "51c5dcd3b0e820499e20d854469dc3bac45392e5"
+    },
+    "settings.json": {
+      "bytes": 2,
+      "sha1": "bf21a9e8fbc5a3846fb05b4fa0859e0917b2202f"
+    }
+  },
+  "generator": "assets/blender/junction_signs.py",
+  "args": [
+    "--out",
+    "../import/junction/B",
+    "--export"
+  ],
+  "ticket": "T324 art B",
+  "kind": "prop (code-placed by the T324 sign system, never saved)",
+  "object_prefabs": [
+    "SkiLiftBoardLampOpen"
+  ],
+  "mesh_prefab": "SkiLiftBoardLampOpenB Mesh",
+  "tris": {
+    "LOD0": 42
+  },
+  "lod0_cap": 60,
+  "lods": "LOD0 only",
+  "texture_px": 512,
+  "maps": [
+    "BaseColor",
+    "Normal",
+    "MaskMap",
+    "ControlMask",
+    "Emissive"
+  ],
+  "pack_scale": 1.731,
+  "bounds_m": {
+    "min": [
+      -0.145,
+      -0.075,
+      -0.0
+    ],
+    "max": [
+      0.145,
+      0.075,
+      0.076
+    ]
+  },
+  "contracts": {
+    "tris": 42,
+    "cap": 60,
+    "verts": 48,
+    "faces": 21,
+    "bounds_blender_m": [
+      [
+        -0.145,
+        -0.076,
+        -0.075
+      ],
+      [
+        0.145,
+        0.0,
+        0.075
+      ]
+    ],
+    "px_per_m": {
+      "face": 1731.3,
+      "housing-x": 1038.8,
+      "housing+x": 1038.8,
+      "housing-z": 1038.8,
+      "housing+z": 1038.8,
+      "visor0o": 1038.8,
+      "visor0i": 1038.8,
+      "visor1o": 1038.8,
+      "visor1i": 1038.8
+    }
+  },
+  "facing": "readable side = prefab +Z (Blender -Y)",
+  "code_contract": {
+    "origin": "back face center (on the board panel)",
+    "lit": "green",
+    "emissive_properties_surgery": {
+      "purpose": 34,
+      "color": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "colorOff": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "intensity": 2.0,
+      "luminance": 0,
+      "responseTime": 0.05,
+      "animationIndex": -1,
+      "materialId": 0
+    }
+  },
+  "color_properties_surgery": null,
+  "validation": {
+    "errors": 0,
+    "warnings": 1,
+    "warn_list": [
+      "fbx-extent: SkiLiftBoardLampOpenB.fbx: geometry 7.5 cm below y = 0"
+    ]
+  }
+}

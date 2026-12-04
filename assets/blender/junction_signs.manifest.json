@@ -1,10 +1,12 @@
 {
  "generator": "assets/blender/junction_signs.py",
- "ticket": "T324 art B (previews only: not exported to assets/import)",
+ "ticket": "T324 art B (final export: assets/import/junction/B; owner verdict DECISIONS 763)",
  "note": "Mesh facts and the code contract per asset, game frame (x negated vs Blender, y up, +Z = readable side). WE layouts: assets/we/junction/.",
  "assets": {
   "SkiLiftBoardB": {
-   "object_prefab": "SkiLiftBoard",
+   "object_prefabs": [
+    "SkiLiftBoard"
+   ],
    "mesh_prefab": "SkiLiftBoardB Mesh",
    "tris": 166,
    "lod0_cap": 200,
@@ -58,7 +60,9 @@
    }
   },
   "SkiLiftBoardLampClosedB": {
-   "object_prefab": "SkiLiftBoardLampClosed",
+   "object_prefabs": [
+    "SkiLiftBoardLampClosed"
+   ],
    "mesh_prefab": "SkiLiftBoardLampClosedB Mesh",
    "tris": 42,
    "lod0_cap": 60,
@@ -119,7 +123,9 @@
    }
   },
   "SkiLiftBoardLampOpenB": {
-   "object_prefab": "SkiLiftBoardLampOpen",
+   "object_prefabs": [
+    "SkiLiftBoardLampOpen"
+   ],
    "mesh_prefab": "SkiLiftBoardLampOpenB Mesh",
    "tris": 42,
    "lod0_cap": 60,
@@ -180,7 +186,9 @@
    }
   },
   "SkiLiftBoardPlainB": {
-   "object_prefab": "SkiLiftBoardPlain",
+   "object_prefabs": [
+    "SkiLiftBoardPlain"
+   ],
    "mesh_prefab": "SkiLiftBoardPlainB Mesh",
    "tris": 166,
    "lod0_cap": 200,
@@ -234,7 +242,9 @@
    }
   },
   "SkiSignBlade09CB": {
-   "object_prefab": "SkiSignBlade09C",
+   "object_prefabs": [
+    "SkiSignBlade09C"
+   ],
    "mesh_prefab": "SkiSignBlade09CB Mesh",
    "tris": 40,
    "lod0_cap": 60,
@@ -352,7 +362,9 @@
    }
   },
   "SkiSignBlade09LB": {
-   "object_prefab": "SkiSignBlade09L",
+   "object_prefabs": [
+    "SkiSignBlade09L"
+   ],
    "mesh_prefab": "SkiSignBlade09LB Mesh",
    "tris": 46,
    "lod0_cap": 60,
@@ -470,7 +482,9 @@
    }
   },
   "SkiSignBlade09RB": {
-   "object_prefab": "SkiSignBlade09R",
+   "object_prefabs": [
+    "SkiSignBlade09R"
+   ],
    "mesh_prefab": "SkiSignBlade09RB Mesh",
    "tris": 46,
    "lod0_cap": 60,
@@ -588,7 +602,10 @@
    }
   },
   "SkiSignBlade16CB": {
-   "object_prefab": "SkiSignBlade16C",
+   "object_prefabs": [
+    "SkiSignBlade16LiftC",
+    "SkiSignBlade16TrailC"
+   ],
    "mesh_prefab": "SkiSignBlade16CB Mesh",
    "tris": 40,
    "lod0_cap": 60,
@@ -710,7 +727,10 @@
    }
   },
   "SkiSignBlade16LB": {
-   "object_prefab": "SkiSignBlade16L",
+   "object_prefabs": [
+    "SkiSignBlade16LiftL",
+    "SkiSignBlade16TrailL"
+   ],
    "mesh_prefab": "SkiSignBlade16LB Mesh",
    "tris": 46,
    "lod0_cap": 60,
@@ -832,7 +852,10 @@
    }
   },
   "SkiSignBlade16RB": {
-   "object_prefab": "SkiSignBlade16R",
+   "object_prefabs": [
+    "SkiSignBlade16LiftR",
+    "SkiSignBlade16TrailR"
+   ],
    "mesh_prefab": "SkiSignBlade16RB Mesh",
    "tris": 46,
    "lod0_cap": 60,
@@ -954,7 +977,10 @@
    }
   },
   "SkiSignBlade20CB": {
-   "object_prefab": "SkiSignBlade20C",
+   "object_prefabs": [
+    "SkiSignBlade20LiftC",
+    "SkiSignBlade20TrailC"
+   ],
    "mesh_prefab": "SkiSignBlade20CB Mesh",
    "tris": 40,
    "lod0_cap": 60,
@@ -1076,7 +1102,10 @@
    }
   },
   "SkiSignBlade20LB": {
-   "object_prefab": "SkiSignBlade20L",
+   "object_prefabs": [
+    "SkiSignBlade20LiftL",
+    "SkiSignBlade20TrailL"
+   ],
    "mesh_prefab": "SkiSignBlade20LB Mesh",
    "tris": 46,
    "lod0_cap": 60,
@@ -1198,7 +1227,10 @@
    }
   },
   "SkiSignBlade20RB": {
-   "object_prefab": "SkiSignBlade20R",
+   "object_prefabs": [
+    "SkiSignBlade20LiftR",
+    "SkiSignBlade20TrailR"
+   ],
    "mesh_prefab": "SkiSignBlade20RB Mesh",
    "tris": 46,
    "lod0_cap": 60,
@@ -1320,7 +1352,9 @@
    }
   },
   "SkiSignGantry18B": {
-   "object_prefab": "SkiSignGantry18",
+   "object_prefabs": [
+    "SkiSignGantry18"
+   ],
    "mesh_prefab": "SkiSignGantry18B Mesh",
    "tris": 156,
    "lod0_cap": 200,
@@ -1390,7 +1424,9 @@
    }
   },
   "SkiSignGantry24B": {
-   "object_prefab": "SkiSignGantry24",
+   "object_prefabs": [
+    "SkiSignGantry24"
+   ],
    "mesh_prefab": "SkiSignGantry24B Mesh",
    "tris": 176,
    "lod0_cap": 200,
@@ -1469,7 +1505,9 @@
    }
   },
   "SkiSignPlateCircleB": {
-   "object_prefab": "SkiSignPlateCircle",
+   "object_prefabs": [
+    "SkiSignPlateCircle"
+   ],
    "mesh_prefab": "SkiSignPlateCircleB Mesh",
    "tris": 12,
    "lod0_cap": 16,
@@ -1513,7 +1551,9 @@
    }
   },
   "SkiSignPlateDiamondB": {
-   "object_prefab": "SkiSignPlateDiamond",
+   "object_prefabs": [
+    "SkiSignPlateDiamond"
+   ],
    "mesh_prefab": "SkiSignPlateDiamondB Mesh",
    "tris": 12,
    "lod0_cap": 16,
@@ -1557,7 +1597,9 @@
    }
   },
   "SkiSignPlateDoubleB": {
-   "object_prefab": "SkiSignPlateDouble",
+   "object_prefabs": [
+    "SkiSignPlateDouble"
+   ],
    "mesh_prefab": "SkiSignPlateDoubleB Mesh",
    "tris": 12,
    "lod0_cap": 16,
@@ -1601,7 +1643,9 @@
    }
   },
   "SkiSignPlateLiftB": {
-   "object_prefab": "SkiSignPlateLift",
+   "object_prefabs": [
+    "SkiSignPlateLift"
+   ],
    "mesh_prefab": "SkiSignPlateLiftB Mesh",
    "tris": 12,
    "lod0_cap": 16,
@@ -1645,7 +1689,9 @@
    }
   },
   "SkiSignPlateSquareB": {
-   "object_prefab": "SkiSignPlateSquare",
+   "object_prefabs": [
+    "SkiSignPlateSquare"
+   ],
    "mesh_prefab": "SkiSignPlateSquareB Mesh",
    "tris": 12,
    "lod0_cap": 16,
@@ -1689,7 +1735,9 @@
    }
   },
   "SkiTrailMapBoardB": {
-   "object_prefab": "SkiTrailMapBoard",
+   "object_prefabs": [
+    "SkiTrailMapBoard"
+   ],
    "mesh_prefab": "SkiTrailMapBoardB Mesh",
    "tris": 166,
    "lod0_cap": 200,

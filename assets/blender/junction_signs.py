@@ -1199,7 +1199,8 @@ def export_one(prefab, out_root, preview_dir=None, args=None):
         raise RuntimeError(f"{name}: validation errors: {errors}")
     data = {
         "generator": "assets/blender/junction_signs.py", "args": list(args or []), "ticket": f"T324 art {LETTER}",
-        "kind": "prop (code-placed by the T324 sign system, never saved)", "object_prefab": prefab,
+        "kind": "prop (code-placed by the T324 sign system, never saved)",
+        "object_prefabs": sorted(o for o, (m, _c, _w) in blade_objects().items() if m == prefab) or [prefab],
         "mesh_prefab": f"{name} Mesh", "tris": {"LOD0": held["tris"]}, "lod0_cap": held["cap"], "lods": "LOD0 only",
         "texture_px": A, "maps": maps, "pack_scale": round(g, 3), "bounds_m": bounds_prefab(obj), "contracts": held,
         "facing": "readable side = prefab +Z (Blender -Y)", "code_contract": code_contract(prefab),

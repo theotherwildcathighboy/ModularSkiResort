@@ -1,0 +1,111 @@
+{
+  "name": "SkiSignPlateLiftB",
+  "written_utc": "2026-12-04T21:40:12Z",
+  "blender": "5.3.0",
+  "files": {
+    "SkiSignPlateLiftB.fbx": {
+      "bytes": 13276,
+      "sha1": "ef2af7be84b0a9eba1670191a515e79bc68de7d4"
+    },
+    "SkiSignPlateLiftB_BaseColor.png": {
+      "bytes": 27948,
+      "sha1": "c5f4f7e0629d833c2712d6bb83629c6cbe501caf"
+    },
+    "SkiSignPlateLiftB_ControlMask.png": {
+      "bytes": 4836,
+      "sha1": "4a12ebc1072ce2cffe126d5d5150ac60563c4561"
+    },
+    "SkiSignPlateLiftB_MaskMap.png": {
+      "bytes": 30671,
+      "sha1": "5aab28ca2185778ad0455781c39e6cfb404e5665"
+    },
+    "SkiSignPlateLiftB_Normal.png": {
+      "bytes": 5805,
+      "sha1": "c8069272138f21a14c943c76a0d5158bbe235ec0"
+    },
+    "settings.json": {
+      "bytes": 2,
+      "sha1": "bf21a9e8fbc5a3846fb05b4fa0859e0917b2202f"
+    }
+  },
+  "generator": "assets/blender/junction_signs.py",
+  "args": [
+    "--out",
+    "../import/junction/B",
+    "--export"
+  ],
+  "ticket": "T324 art B",
+  "kind": "prop (code-placed by the T324 sign system, never saved)",
+  "object_prefabs": [
+    "SkiSignPlateLift"
+  ],
+  "mesh_prefab": "SkiSignPlateLiftB Mesh",
+  "tris": {
+    "LOD0": 12
+  },
+  "lod0_cap": 16,
+  "lods": "LOD0 only",
+  "texture_px": 512,
+  "maps": [
+    "BaseColor",
+    "Normal",
+    "MaskMap",
+    "ControlMask"
+  ],
+  "pack_scale": 1.151,
+  "bounds_m": {
+    "min": [
+      -0.14,
+      -0.14,
+      -0.0
+    ],
+    "max": [
+      0.14,
+      0.14,
+      0.006
+    ]
+  },
+  "contracts": {
+    "tris": 12,
+    "cap": 16,
+    "verts": 8,
+    "faces": 6,
+    "bounds_blender_m": [
+      [
+        -0.14,
+        -0.006,
+        -0.14
+      ],
+      [
+        0.14,
+        0.0,
+        0.14
+      ]
+    ],
+    "px_per_m": {
+      "face": 1151.0,
+      "plate-x": 575.5,
+      "plate+x": 575.5,
+      "plate+y": 575.5,
+      "plate-z": 575.5,
+      "plate+z": 575.5
+    }
+  },
+  "facing": "readable side = prefab +Z (Blender -Y)",
+  "code_contract": {
+    "origin": "back face center",
+    "size_m": [
+      0.28,
+      0.28
+    ],
+    "thickness_m": 0.006
+  },
+  "color_properties_surgery": null,
+  "validation": {
+    "errors": 0,
+    "warnings": 1,
+    "warn_list": [
+      "fbx-extent: SkiSignPlateLiftB.fbx: geometry 14.0 cm below y = 0"
+    ]
+  }
+}

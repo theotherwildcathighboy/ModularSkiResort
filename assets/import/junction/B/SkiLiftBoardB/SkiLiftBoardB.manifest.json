@@ -1,0 +1,162 @@
+{
+  "name": "SkiLiftBoardB",
+  "written_utc": "2026-12-04T21:40:12Z",
+  "blender": "5.3.0",
+  "files": {
+    "SkiLiftBoardB.fbx": {
+      "bytes": 23372,
+      "sha1": "da98736084958b440dc2a3a7004d89756f667ce3"
+    },
+    "SkiLiftBoardB_BaseColor.png": {
+      "bytes": 153883,
+      "sha1": "b462b2b6dc7db605f739e27a5ee9736bdcebf520"
+    },
+    "SkiLiftBoardB_ControlMask.png": {
+      "bytes": 18578,
+      "sha1": "3f482da71773e1ad33f1a24a4cc5e5bf79dfe969"
+    },
+    "SkiLiftBoardB_MaskMap.png": {
+      "bytes": 106595,
+      "sha1": "433aabfacb0c6cf980df2a5b7a98ed8612f6bc69"
+    },
+    "SkiLiftBoardB_Normal.png": {
+      "bytes": 99210,
+      "sha1": "d97cf8b0f178501a0a888f7c417d4ede6640cbec"
+    },
+    "settings.json": {
+      "bytes": 2,
+      "sha1": "bf21a9e8fbc5a3846fb05b4fa0859e0917b2202f"
+    }
+  },
+  "generator": "assets/blender/junction_signs.py",
+  "args": [
+    "--out",
+    "../import/junction/B",
+    "--export"
+  ],
+  "ticket": "T324 art B",
+  "kind": "prop (code-placed by the T324 sign system, never saved)",
+  "object_prefabs": [
+    "SkiLiftBoard"
+  ],
+  "mesh_prefab": "SkiLiftBoardB Mesh",
+  "tris": {
+    "LOD0": 166
+  },
+  "lod0_cap": 200,
+  "lods": "LOD0 only",
+  "texture_px": 1024,
+  "maps": [
+    "BaseColor",
+    "Normal",
+    "MaskMap",
+    "ControlMask"
+  ],
+  "pack_scale": 1.018,
+  "bounds_m": {
+    "min": [
+      -0.82,
+      -0.75,
+      -0.3008
+    ],
+    "max": [
+      0.82,
+      2.627,
+      0.3008
+    ]
+  },
+  "contracts": {
+    "tris": 166,
+    "cap": 200,
+    "verts": 126,
+    "faces": 85,
+    "bounds_blender_m": [
+      [
+        -0.82,
+        -0.3008,
+        -0.75
+      ],
+      [
+        0.82,
+        0.3008,
+        2.627
+      ]
+    ],
+    "px_per_m": {
+      "bark_post_lo": 203.7,
+      "bark_post_hi": 203.7,
+      "panel-x": 203.7,
+      "panel+x": 203.7,
+      "panel-z": 203.7,
+      "panel+z": 203.7,
+      "panelL": 611.0,
+      "panelbackL": 162.9,
+      "panelR": 611.0,
+      "panelbackR": 162.9,
+      "frame0-x": 254.6,
+      "frame0+x": 254.6,
+      "frame0-y": 254.6,
+      "frame0-z": 254.6,
+      "frame0+z": 254.6,
+      "frame1-x": 254.6,
+      "frame1+x": 254.6,
+      "frame1-y": 254.6,
+      "frame1-z": 254.6,
+      "frame1+z": 254.6,
+      "frame2-x": 254.6,
+      "frame2+x": 254.6,
+      "frame2-y": 254.6,
+      "frame3-x": 254.6,
+      "frame3+x": 254.6,
+      "frame3-y": 254.6,
+      "roof_f-x": 203.7,
+      "roof_f+x": 203.7,
+      "roof_f-y": 203.7,
+      "roof_f+y": 203.7,
+      "roof_f-z": 203.7,
+      "roof_f+z": 203.7,
+      "roof_b-x": 203.7,
+      "roof_b+x": 203.7,
+      "roof_b-y": 203.7,
+      "roof_b+y": 203.7,
+      "roof_b-z": 203.7,
+      "roof_b+z": 203.7,
+      "gable-1o": 203.7,
+      "gable-1i": 203.7,
+      "gable+1o": 203.7,
+      "gable+1i": 203.7,
+      "ridge-x": 183.3,
+      "ridge+x": 183.3,
+      "ridge-y": 183.3,
+      "ridge+y": 183.3,
+      "ridge-z": 183.3
+    }
+  },
+  "facing": "readable side = prefab +Z (Blender -Y)",
+  "code_contract": {
+    "face": "Write Everywhere rows",
+    "lamp_origin_game": [
+      0.45,
+      2.0,
+      0.1156
+    ],
+    "lamp_meshes": {
+      "open": "SkiLiftBoardLampOpen",
+      "closed": "SkiLiftBoardLampClosed"
+    },
+    "pick": "SkiLiftBoard when Write Everywhere is loaded, else SkiLiftBoardPlain",
+    "posts_sink_m": 0.75,
+    "footprint_m": [
+      1.64,
+      0.575
+    ]
+  },
+  "color_properties_surgery": null,
+  "validation": {
+    "errors": 0,
+    "warnings": 1,
+    "warn_list": [
+      "fbx-extent: SkiLiftBoardB.fbx: geometry 75.0 cm below y = 0"
+    ]
+  }
+}

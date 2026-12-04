@@ -60,6 +60,11 @@ Export/import staging for CS2 Editor assets, organized `<category>/<generation l
   action). `A.manifest.json` sits beside the letter folder. Import note: docs/research/lifts/tower-numbers-build-2026-10-20.md §5.2.
 - **surfaces/** - `A/SkiRunGroomedA`, `A/SkiRunSnowmakingA` (`ski_surface.py`): run-surface
   textures plus hand-made SurfacePrefab staging. See `surfaces/A/README.md`.
+- **junction/** - `B/` (`junction_signs.py`, T324): the junction sign gantries `SkiSignGantry{18,24}B`, blades
+  `SkiSignBlade{09,16,20}{L,R,C}B`, plates `SkiSignPlate{Circle,Square,Diamond,Double,Lift}B`, the lift-base boards
+  `SkiLiftBoardB` / `SkiLiftBoardPlainB` with the lamps `SkiLiftBoardLamp{Open,Closed}B`, and `SkiTrailMapBoardB`. Code-placed
+  props, never saved. Object prefab names and the code contract: `assets/blender/junction_signs.manifest.json`; WE layouts in
+  `assets/we/junction/`. Import plan: docs/research/1.1/T324-IMPORT.md.
 - **vehicles/** - `A/SkiGroomerA` (`groomer.py`): the snow groomer that the code mod drives on cat tracks. It is a
   StaticObjectPrefab with a purpose 71 light (docs/PIPELINE.md section 6, "Lights on a prop our code moves").
   `B/SkiBusDecalA`: the ski coach livery decal.
@@ -79,6 +84,7 @@ Nothing from the 2026-10 round is imported yet (STATE section 1). Current genera
 - fences **B** (net) and **A** (end post)
 - surfaces **A**
 - vehicles **A** (groomer) and **B** (coach decal)
+- junction **B** (junction signs, T324)
 
 Generator `--out` paths must target the letter folder, e.g. `--out ../import/towers/N`.
 Never reuse a generation letter. The Editor mints a new mesh CID per import, and hand-made
