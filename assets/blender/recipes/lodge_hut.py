@@ -316,7 +316,8 @@ KIT_NEEDS = (
     "ski_rack_frame / bench / string_lights / flag_mast stand on a deck through z0 (detail "
     "pass 1); grade-standing dressing (wing posts, fuel cradle, crib) reaches below the "
     "design grade by explicit boxes / leg_to",
-    "slate is slot 0 (not recolorable); slot 3 only reaches the metal_roof entry canopy",
+    "slate is slot 0 (not recolorable); slot 3 reached only the metal_roof entry canopy, which is slate since T296 "
+    "(slot 3 kept in the VariationSet: shipped prefab values never change)",
 )
 
 
@@ -561,8 +562,10 @@ def build_hut(recipe, opts):
     bas = WinSpec(1.0, BAS_H, BAS_SILL, lights=2)
     # +X arrival (uphill): entry + canopy + 2 lanterns, windows y +-3.0, attic pair, sign
     # (fine: lamps 0, the two lanterns are WallLightShortRangeRandom01 rows, FINE_SUB_OBJECTS)
+    # T296: the door canopy is roofed in the main roof key (slate shingle), not the kit default metal: one architect, one
+    # palette (the gray standing seam read as a second building material on the only hut roof below the main one)
     P += K.entry("hut", wE, 0.0, w=1.2, h=2.2, sidelights=0, canopy=(1.4, 28.0),
-                 lamps=0 if fine else 2, room="fl1E", z=FL1_Z)
+                 lamps=0 if fine else 2, room="fl1E", z=FL1_Z, canopy_mat="slate")
     for k, y in enumerate((-3.0, 3.0)):
         P += _window(K, f"E{k}", wE, y, win, "fl1E", shutters=True)
         P += _window(K, f"aE{k}", wE, -1.2 if k == 0 else 1.2, att, "attE")
@@ -674,7 +677,8 @@ RECIPE = FineRecipe(
     asset="SkiLodgeHutCommercialLow", prefab="SkiLodgeHut", category="lodges",
     lot=LOT, base_mode="plinth", plinth=(-SUPPORT_Z0, PL_TOP), yaw_deg=0.0, tex=2048,
     allow_4096=False,
-    budget=Budget(5500, 6300, 2400, 450, 450),   # r7 (T273): 6,000 -> 6,300; tiled LOD0 6,297 at weather level 0 under cull v2 + gutter backs (DECISIONS 585)
+    budget=Budget(5500, 6400, 2400, 450, 450),   # r7 (T273): 6,000 -> 6,300; tiled LOD0 6,297 at weather level 0 under cull v2 + gutter backs (DECISIONS 585)
+    # B2 (T296): 6,300 -> 6,400; the slate entry canopy puts tiled LOD0 at 6,313 (weather level 0), small-overage rule
     # tiled rollout (texture-parity-rollout-2026-10-16.md section 2, --tiled only): columns, snow guards and decking at 2 x 2
     # tiles keep the tiled LOD0 under the 6,000 cap
     tile_scale=(("timber_heavy", 2), ("galv", 2), ("deck", 2)),
@@ -687,11 +691,13 @@ RECIPE = FineRecipe(
     # foot onto the lap boards below (the weathered shingle cell is tan on the dark gable: a hard rectangle, partly
     # over boards); the ten ground-floor strips reach the plinth and stay (letter Z: LOD0 5,947 -> 5,915 tris)
     texpass={"grade": {"slope": SLOPE, "anchor_x": ANCHOR_X}, "eave_h": 0.0, "band_skip": ("col_",),
-             "drip_skip": ("sill_aE", "sill_aW"), "weather_level": 0},
+             "drip_skip": ("sill_aE", "sill_aW"), "weather_level": 0,
+             # T296: the slate canopy stays clean slate (the valley rule took all of it: twice-size slates, B2 critique)
+             "roof_skip": ("roof_hutcanopy",)},
     massing="custom", builder=build_hut,
     rooms=ROOMS, interior="CommercialLow",
     # one resort, one trim (lodges-basic Q6): slot 1 = L1's shipped green VariationSet, slot 2 house orange (no slot-2
-    # surface on L2), slot 3 slate gray (entry canopy only)
+    # surface on L2), slot 3 slate gray (no surface since T296: the canopy is slate; kept so the prefab stays as shipped)
     slots={1: (0.0625, 0.3125, 0.25), 2: (0.85, 0.25, 0.10), 3: (0.30, 0.31, 0.325)},
     ground_prefixes=("plinth_", "pier_", "deck_"),
     arrival_prefixes=("entry_", "deck_bridge", "step_"),
