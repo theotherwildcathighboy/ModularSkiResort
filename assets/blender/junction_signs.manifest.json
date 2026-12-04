@@ -1,12 +1,12 @@
 {
  "generator": "assets/blender/junction_signs.py",
- "ticket": "T324 art A (previews only: not exported to assets/import)",
+ "ticket": "T324 art B (previews only: not exported to assets/import)",
  "note": "Mesh facts and the code contract per asset, game frame (x negated vs Blender, y up, +Z = readable side). WE layouts: assets/we/junction/.",
  "assets": {
-  "SkiLiftBoardA": {
+  "SkiLiftBoardB": {
    "object_prefab": "SkiLiftBoard",
-   "mesh_prefab": "SkiLiftBoardA Mesh",
-   "tris": 162,
+   "mesh_prefab": "SkiLiftBoardB Mesh",
+   "tris": 166,
    "lod0_cap": 200,
    "texture_px": 1024,
    "maps": [
@@ -22,17 +22,18 @@
     "min": [
      -0.82,
      -0.75,
-     -0.2152
+     -0.3008
     ],
     "max": [
      0.82,
-     2.6478,
-     0.3821
+     2.627,
+     0.3008
     ]
    },
    "code_contract": {
+    "face": "Write Everywhere rows",
     "lamp_origin_game": [
-     0.47,
+     0.45,
      2,
      0.1156
     ],
@@ -40,10 +41,11 @@
      "open": "SkiLiftBoardLampOpen",
      "closed": "SkiLiftBoardLampClosed"
     },
+    "pick": "SkiLiftBoard when Write Everywhere is loaded, else SkiLiftBoardPlain",
     "posts_sink_m": 0.75,
     "footprint_m": [
      1.64,
-     0.62
+     0.575
     ]
    },
    "color_properties_surgery": null,
@@ -51,13 +53,13 @@
     "errors": 0,
     "warnings": 1,
     "warn_list": [
-     "fbx-extent: SkiLiftBoardA.fbx: geometry 75.0 cm below y = 0"
+     "fbx-extent: SkiLiftBoardB.fbx: geometry 75.0 cm below y = 0"
     ]
    }
   },
-  "SkiLiftBoardLampClosedA": {
+  "SkiLiftBoardLampClosedB": {
    "object_prefab": "SkiLiftBoardLampClosed",
-   "mesh_prefab": "SkiLiftBoardLampClosedA Mesh",
+   "mesh_prefab": "SkiLiftBoardLampClosedB Mesh",
    "tris": 42,
    "lod0_cap": 60,
    "texture_px": 512,
@@ -68,19 +70,19 @@
     "ControlMask",
     "Emissive"
    ],
-   "px_per_m_min": 1082.1,
-   "px_per_m_max": 1803.5,
-   "px_per_m_readable": 1803.5,
+   "px_per_m_min": 1038.8,
+   "px_per_m_max": 1731.3,
+   "px_per_m_readable": 1731.3,
    "bounds_m": {
     "min": [
-     -0.13,
-     -0.065,
+     -0.145,
+     -0.075,
      0
     ],
     "max": [
-     0.13,
-     0.065,
-     0.115
+     0.145,
+     0.075,
+     0.076
     ]
    },
    "code_contract": {
@@ -112,13 +114,13 @@
     "errors": 0,
     "warnings": 1,
     "warn_list": [
-     "fbx-extent: SkiLiftBoardLampClosedA.fbx: geometry 6.5 cm below y = 0"
+     "fbx-extent: SkiLiftBoardLampClosedB.fbx: geometry 7.5 cm below y = 0"
     ]
    }
   },
-  "SkiLiftBoardLampOpenA": {
+  "SkiLiftBoardLampOpenB": {
    "object_prefab": "SkiLiftBoardLampOpen",
-   "mesh_prefab": "SkiLiftBoardLampOpenA Mesh",
+   "mesh_prefab": "SkiLiftBoardLampOpenB Mesh",
    "tris": 42,
    "lod0_cap": 60,
    "texture_px": 512,
@@ -129,19 +131,19 @@
     "ControlMask",
     "Emissive"
    ],
-   "px_per_m_min": 1082.1,
-   "px_per_m_max": 1803.5,
-   "px_per_m_readable": 1803.5,
+   "px_per_m_min": 1038.8,
+   "px_per_m_max": 1731.3,
+   "px_per_m_readable": 1731.3,
    "bounds_m": {
     "min": [
-     -0.13,
-     -0.065,
+     -0.145,
+     -0.075,
      0
     ],
     "max": [
-     0.13,
-     0.065,
-     0.115
+     0.145,
+     0.075,
+     0.076
     ]
    },
    "code_contract": {
@@ -173,13 +175,67 @@
     "errors": 0,
     "warnings": 1,
     "warn_list": [
-     "fbx-extent: SkiLiftBoardLampOpenA.fbx: geometry 6.5 cm below y = 0"
+     "fbx-extent: SkiLiftBoardLampOpenB.fbx: geometry 7.5 cm below y = 0"
     ]
    }
   },
-  "SkiSignBlade12A": {
-   "object_prefab": "SkiSignBlade12",
-   "mesh_prefab": "SkiSignBlade12A Mesh",
+  "SkiLiftBoardPlainB": {
+   "object_prefab": "SkiLiftBoardPlain",
+   "mesh_prefab": "SkiLiftBoardPlainB Mesh",
+   "tris": 166,
+   "lod0_cap": 200,
+   "texture_px": 1024,
+   "maps": [
+    "BaseColor",
+    "Normal",
+    "MaskMap",
+    "ControlMask"
+   ],
+   "px_per_m_min": 162.9,
+   "px_per_m_max": 611,
+   "px_per_m_readable": 611,
+   "bounds_m": {
+    "min": [
+     -0.82,
+     -0.75,
+     -0.3008
+    ],
+    "max": [
+     0.82,
+     2.627,
+     0.3008
+    ]
+   },
+   "code_contract": {
+    "face": "complete without text (no WE)",
+    "lamp_origin_game": [
+     -0.4,
+     1.91,
+     0.1156
+    ],
+    "lamp_meshes": {
+     "open": "SkiLiftBoardLampOpen",
+     "closed": "SkiLiftBoardLampClosed"
+    },
+    "pick": "SkiLiftBoard when Write Everywhere is loaded, else SkiLiftBoardPlain",
+    "posts_sink_m": 0.75,
+    "footprint_m": [
+     1.64,
+     0.575
+    ]
+   },
+   "color_properties_surgery": null,
+   "validation": {
+    "errors": 0,
+    "warnings": 1,
+    "warn_list": [
+     "fbx-extent: SkiLiftBoardPlainB.fbx: geometry 75.0 cm below y = 0"
+    ]
+   }
+  },
+  "SkiSignBlade09CB": {
+   "object_prefab": "SkiSignBlade09C",
+   "mesh_prefab": "SkiSignBlade09CB Mesh",
    "tris": 40,
    "lod0_cap": 60,
    "texture_px": 512,
@@ -189,85 +245,49 @@
     "MaskMap",
     "ControlMask"
    ],
-   "px_per_m_min": 270.8,
-   "px_per_m_max": 406.2,
-   "px_per_m_readable": 406.2,
+   "px_per_m_min": 360.4,
+   "px_per_m_max": 540.6,
+   "px_per_m_readable": 540.6,
    "bounds_m": {
     "min": [
-     -0.6,
-     -0.32,
+     -0.45,
+     -0.38,
      -0.0125
     ],
     "max": [
-     0.6,
+     0.45,
      0,
      0.0125
     ]
    },
    "code_contract": {
     "origin": "hang point (strap tops, blade mid-plane)",
+    "side": "C",
+    "points_to": "none (square ends)",
+    "arrow": "painted (up) on the flush panel at [0.17, -0.22, 0.0125]",
     "front_face_z_game": 0.0125,
-    "face_center_y_game": -0.19,
-    "pitch_m": 0.32,
+    "face_center_y_game": -0.22,
+    "pitch_m": 0.38,
     "color_rows": [
      "Lift",
      "Trail"
     ],
     "plates_mount": "plate origin (its back center) on the front face: z_game = front_face_z_game",
-    "layout_L": {
-     "arrow_plate_origin_game": [
-      0.47,
-      -0.19,
-      0.0125
-     ],
-     "arrow_roll_deg_about_+Z": 0,
-     "symbol_slot_x_game": [
-      0.05,
-      0.35
-     ],
-     "single_symbol_origin_game": [
-      0.15,
-      -0.19,
-      0.0125
-     ],
-     "double_symbol_origin_game": [
-      0.2,
-      -0.19,
-      0.0125
-     ],
-     "name_field_x_game": [
-      -0.57,
-      0.03
-     ],
-     "name_field_width_m": 0.6
-    },
-    "layout_R": {
-     "arrow_plate_origin_game": [
-      -0.47,
-      -0.19,
-      0.0125
-     ],
-     "arrow_roll_deg_about_+Z": 180,
-     "symbol_slot_x_game": [
-      -0.35,
-      -0.05
-     ],
-     "single_symbol_origin_game": [
-      -0.15,
-      -0.19,
-      0.0125
-     ],
-     "double_symbol_origin_game": [
-      -0.2,
-      -0.19,
-      0.0125
-     ],
-     "name_field_x_game": [
-      -0.03,
-      0.57
-     ],
-     "name_field_width_m": 0.6
-    }
+    "single_symbol_origin_game": [
+     -0.14,
+     -0.22,
+     0.0125
+    ],
+    "double_symbol_origin_game": [
+     -0.21,
+     -0.22,
+     0.0125
+    ],
+    "name_field_x_game": null,
+    "name_field_width_m": 0,
+    "object_prefabs": [
+     "SkiSignBlade09C"
+    ]
    },
    "color_properties_surgery": {
     "slot": "G = slot 2 = m_Colors[1]",
@@ -327,13 +347,249 @@
     "errors": 0,
     "warnings": 1,
     "warn_list": [
-     "fbx-extent: SkiSignBlade12A.fbx: geometry 32.0 cm below y = 0"
+     "fbx-extent: SkiSignBlade09CB.fbx: geometry 38.0 cm below y = 0"
     ]
    }
   },
-  "SkiSignBlade16A": {
-   "object_prefab": "SkiSignBlade16",
-   "mesh_prefab": "SkiSignBlade16A Mesh",
+  "SkiSignBlade09LB": {
+   "object_prefab": "SkiSignBlade09L",
+   "mesh_prefab": "SkiSignBlade09LB Mesh",
+   "tris": 46,
+   "lod0_cap": 60,
+   "texture_px": 512,
+   "maps": [
+    "BaseColor",
+    "Normal",
+    "MaskMap",
+    "ControlMask"
+   ],
+   "px_per_m_min": 360.4,
+   "px_per_m_max": 540.6,
+   "px_per_m_readable": 540.6,
+   "bounds_m": {
+    "min": [
+     -0.45,
+     -0.38,
+     -0.0125
+    ],
+    "max": [
+     0.45,
+     0,
+     0.0125
+    ]
+   },
+   "code_contract": {
+    "origin": "hang point (strap tops, blade mid-plane)",
+    "side": "L",
+    "points_to": "viewer's left (game +X)",
+    "arrow": "painted (left) on the flush panel at [0.17, -0.22, 0.0125]",
+    "front_face_z_game": 0.0125,
+    "face_center_y_game": -0.22,
+    "pitch_m": 0.38,
+    "color_rows": [
+     "Lift",
+     "Trail"
+    ],
+    "plates_mount": "plate origin (its back center) on the front face: z_game = front_face_z_game",
+    "single_symbol_origin_game": [
+     -0.14,
+     -0.22,
+     0.0125
+    ],
+    "double_symbol_origin_game": [
+     -0.21,
+     -0.22,
+     0.0125
+    ],
+    "name_field_x_game": null,
+    "name_field_width_m": 0,
+    "object_prefabs": [
+     "SkiSignBlade09L"
+    ]
+   },
+   "color_properties_surgery": {
+    "slot": "G = slot 2 = m_Colors[1]",
+    "rows_srgb": [
+     {
+      "row": 0,
+      "name": "Lift",
+      "m_Colors": [
+       [
+        0.25,
+        0.26,
+        0.275,
+        1
+       ],
+       [
+        0.11,
+        0.115,
+        0.12,
+        1
+       ],
+       [
+        1,
+        1,
+        1,
+        1
+       ]
+      ]
+     },
+     {
+      "row": 1,
+      "name": "Trail",
+      "m_Colors": [
+       [
+        0.25,
+        0.26,
+        0.275,
+        1
+       ],
+       [
+        0.6667,
+        0.7059,
+        0.7451,
+        1
+       ],
+       [
+        1,
+        1,
+        1,
+        1
+       ]
+      ]
+     }
+    ],
+    "pick": "by seed (TrailSignSystem.SeedOf idiom)"
+   },
+   "validation": {
+    "errors": 0,
+    "warnings": 1,
+    "warn_list": [
+     "fbx-extent: SkiSignBlade09LB.fbx: geometry 38.0 cm below y = 0"
+    ]
+   }
+  },
+  "SkiSignBlade09RB": {
+   "object_prefab": "SkiSignBlade09R",
+   "mesh_prefab": "SkiSignBlade09RB Mesh",
+   "tris": 46,
+   "lod0_cap": 60,
+   "texture_px": 512,
+   "maps": [
+    "BaseColor",
+    "Normal",
+    "MaskMap",
+    "ControlMask"
+   ],
+   "px_per_m_min": 360.4,
+   "px_per_m_max": 540.6,
+   "px_per_m_readable": 540.6,
+   "bounds_m": {
+    "min": [
+     -0.45,
+     -0.38,
+     -0.0125
+    ],
+    "max": [
+     0.45,
+     0,
+     0.0125
+    ]
+   },
+   "code_contract": {
+    "origin": "hang point (strap tops, blade mid-plane)",
+    "side": "R",
+    "points_to": "viewer's right (game -X)",
+    "arrow": "painted (right) on the flush panel at [-0.17, -0.22, 0.0125]",
+    "front_face_z_game": 0.0125,
+    "face_center_y_game": -0.22,
+    "pitch_m": 0.38,
+    "color_rows": [
+     "Lift",
+     "Trail"
+    ],
+    "plates_mount": "plate origin (its back center) on the front face: z_game = front_face_z_game",
+    "single_symbol_origin_game": [
+     0.14,
+     -0.22,
+     0.0125
+    ],
+    "double_symbol_origin_game": [
+     0.21,
+     -0.22,
+     0.0125
+    ],
+    "name_field_x_game": null,
+    "name_field_width_m": 0,
+    "object_prefabs": [
+     "SkiSignBlade09R"
+    ]
+   },
+   "color_properties_surgery": {
+    "slot": "G = slot 2 = m_Colors[1]",
+    "rows_srgb": [
+     {
+      "row": 0,
+      "name": "Lift",
+      "m_Colors": [
+       [
+        0.25,
+        0.26,
+        0.275,
+        1
+       ],
+       [
+        0.11,
+        0.115,
+        0.12,
+        1
+       ],
+       [
+        1,
+        1,
+        1,
+        1
+       ]
+      ]
+     },
+     {
+      "row": 1,
+      "name": "Trail",
+      "m_Colors": [
+       [
+        0.25,
+        0.26,
+        0.275,
+        1
+       ],
+       [
+        0.6667,
+        0.7059,
+        0.7451,
+        1
+       ],
+       [
+        1,
+        1,
+        1,
+        1
+       ]
+      ]
+     }
+    ],
+    "pick": "by seed (TrailSignSystem.SeedOf idiom)"
+   },
+   "validation": {
+    "errors": 0,
+    "warnings": 1,
+    "warn_list": [
+     "fbx-extent: SkiSignBlade09RB.fbx: geometry 38.0 cm below y = 0"
+    ]
+   }
+  },
+  "SkiSignBlade16CB": {
+   "object_prefab": "SkiSignBlade16C",
+   "mesh_prefab": "SkiSignBlade16CB Mesh",
    "tris": 40,
    "lod0_cap": 60,
    "texture_px": 512,
@@ -349,7 +605,7 @@
    "bounds_m": {
     "min": [
      -0.8,
-     -0.32,
+     -0.38,
      -0.0125
     ],
     "max": [
@@ -360,68 +616,36 @@
    },
    "code_contract": {
     "origin": "hang point (strap tops, blade mid-plane)",
+    "side": "C",
+    "points_to": "none (square ends)",
+    "arrow": "painted (up) on the flush panel at [0.52, -0.22, 0.0125]",
     "front_face_z_game": 0.0125,
-    "face_center_y_game": -0.19,
-    "pitch_m": 0.32,
+    "face_center_y_game": -0.22,
+    "pitch_m": 0.38,
     "color_rows": [
      "Lift",
      "Trail"
     ],
     "plates_mount": "plate origin (its back center) on the front face: z_game = front_face_z_game",
-    "layout_L": {
-     "arrow_plate_origin_game": [
-      0.67,
-      -0.19,
-      0.0125
-     ],
-     "arrow_roll_deg_about_+Z": 0,
-     "symbol_slot_x_game": [
-      0.25,
-      0.55
-     ],
-     "single_symbol_origin_game": [
-      0.35,
-      -0.19,
-      0.0125
-     ],
-     "double_symbol_origin_game": [
-      0.4,
-      -0.19,
-      0.0125
-     ],
-     "name_field_x_game": [
-      -0.77,
-      0.23
-     ],
-     "name_field_width_m": 1
-    },
-    "layout_R": {
-     "arrow_plate_origin_game": [
-      -0.67,
-      -0.19,
-      0.0125
-     ],
-     "arrow_roll_deg_about_+Z": 180,
-     "symbol_slot_x_game": [
-      -0.55,
-      -0.25
-     ],
-     "single_symbol_origin_game": [
-      -0.35,
-      -0.19,
-      0.0125
-     ],
-     "double_symbol_origin_game": [
-      -0.4,
-      -0.19,
-      0.0125
-     ],
-     "name_field_x_game": [
-      -0.23,
-      0.77
-     ],
-     "name_field_width_m": 1
-    }
+    "single_symbol_origin_game": [
+     0.21,
+     -0.22,
+     0.0125
+    ],
+    "double_symbol_origin_game": [
+     0.14,
+     -0.22,
+     0.0125
+    ],
+    "name_field_x_game": [
+     -0.755,
+     -0.11
+    ],
+    "name_field_width_m": 0.645,
+    "object_prefabs": [
+     "SkiSignBlade16LiftC",
+     "SkiSignBlade16TrailC"
+    ]
    },
    "color_properties_surgery": {
     "slot": "G = slot 2 = m_Colors[1]",
@@ -481,13 +705,257 @@
     "errors": 0,
     "warnings": 1,
     "warn_list": [
-     "fbx-extent: SkiSignBlade16A.fbx: geometry 32.0 cm below y = 0"
+     "fbx-extent: SkiSignBlade16CB.fbx: geometry 38.0 cm below y = 0"
     ]
    }
   },
-  "SkiSignBlade20A": {
-   "object_prefab": "SkiSignBlade20",
-   "mesh_prefab": "SkiSignBlade20A Mesh",
+  "SkiSignBlade16LB": {
+   "object_prefab": "SkiSignBlade16L",
+   "mesh_prefab": "SkiSignBlade16LB Mesh",
+   "tris": 46,
+   "lod0_cap": 60,
+   "texture_px": 512,
+   "maps": [
+    "BaseColor",
+    "Normal",
+    "MaskMap",
+    "ControlMask"
+   ],
+   "px_per_m_min": 203.5,
+   "px_per_m_max": 305.3,
+   "px_per_m_readable": 305.3,
+   "bounds_m": {
+    "min": [
+     -0.8,
+     -0.38,
+     -0.0125
+    ],
+    "max": [
+     0.8,
+     0,
+     0.0125
+    ]
+   },
+   "code_contract": {
+    "origin": "hang point (strap tops, blade mid-plane)",
+    "side": "L",
+    "points_to": "viewer's left (game +X)",
+    "arrow": "painted (left) on the flush panel at [0.52, -0.22, 0.0125]",
+    "front_face_z_game": 0.0125,
+    "face_center_y_game": -0.22,
+    "pitch_m": 0.38,
+    "color_rows": [
+     "Lift",
+     "Trail"
+    ],
+    "plates_mount": "plate origin (its back center) on the front face: z_game = front_face_z_game",
+    "single_symbol_origin_game": [
+     0.21,
+     -0.22,
+     0.0125
+    ],
+    "double_symbol_origin_game": [
+     0.14,
+     -0.22,
+     0.0125
+    ],
+    "name_field_x_game": [
+     -0.755,
+     -0.11
+    ],
+    "name_field_width_m": 0.645,
+    "object_prefabs": [
+     "SkiSignBlade16LiftL",
+     "SkiSignBlade16TrailL"
+    ]
+   },
+   "color_properties_surgery": {
+    "slot": "G = slot 2 = m_Colors[1]",
+    "rows_srgb": [
+     {
+      "row": 0,
+      "name": "Lift",
+      "m_Colors": [
+       [
+        0.25,
+        0.26,
+        0.275,
+        1
+       ],
+       [
+        0.11,
+        0.115,
+        0.12,
+        1
+       ],
+       [
+        1,
+        1,
+        1,
+        1
+       ]
+      ]
+     },
+     {
+      "row": 1,
+      "name": "Trail",
+      "m_Colors": [
+       [
+        0.25,
+        0.26,
+        0.275,
+        1
+       ],
+       [
+        0.6667,
+        0.7059,
+        0.7451,
+        1
+       ],
+       [
+        1,
+        1,
+        1,
+        1
+       ]
+      ]
+     }
+    ],
+    "pick": "by seed (TrailSignSystem.SeedOf idiom)"
+   },
+   "validation": {
+    "errors": 0,
+    "warnings": 1,
+    "warn_list": [
+     "fbx-extent: SkiSignBlade16LB.fbx: geometry 38.0 cm below y = 0"
+    ]
+   }
+  },
+  "SkiSignBlade16RB": {
+   "object_prefab": "SkiSignBlade16R",
+   "mesh_prefab": "SkiSignBlade16RB Mesh",
+   "tris": 46,
+   "lod0_cap": 60,
+   "texture_px": 512,
+   "maps": [
+    "BaseColor",
+    "Normal",
+    "MaskMap",
+    "ControlMask"
+   ],
+   "px_per_m_min": 203.5,
+   "px_per_m_max": 305.3,
+   "px_per_m_readable": 305.3,
+   "bounds_m": {
+    "min": [
+     -0.8,
+     -0.38,
+     -0.0125
+    ],
+    "max": [
+     0.8,
+     0,
+     0.0125
+    ]
+   },
+   "code_contract": {
+    "origin": "hang point (strap tops, blade mid-plane)",
+    "side": "R",
+    "points_to": "viewer's right (game -X)",
+    "arrow": "painted (right) on the flush panel at [-0.52, -0.22, 0.0125]",
+    "front_face_z_game": 0.0125,
+    "face_center_y_game": -0.22,
+    "pitch_m": 0.38,
+    "color_rows": [
+     "Lift",
+     "Trail"
+    ],
+    "plates_mount": "plate origin (its back center) on the front face: z_game = front_face_z_game",
+    "single_symbol_origin_game": [
+     -0.21,
+     -0.22,
+     0.0125
+    ],
+    "double_symbol_origin_game": [
+     -0.14,
+     -0.22,
+     0.0125
+    ],
+    "name_field_x_game": [
+     0.11,
+     0.755
+    ],
+    "name_field_width_m": 0.645,
+    "object_prefabs": [
+     "SkiSignBlade16LiftR",
+     "SkiSignBlade16TrailR"
+    ]
+   },
+   "color_properties_surgery": {
+    "slot": "G = slot 2 = m_Colors[1]",
+    "rows_srgb": [
+     {
+      "row": 0,
+      "name": "Lift",
+      "m_Colors": [
+       [
+        0.25,
+        0.26,
+        0.275,
+        1
+       ],
+       [
+        0.11,
+        0.115,
+        0.12,
+        1
+       ],
+       [
+        1,
+        1,
+        1,
+        1
+       ]
+      ]
+     },
+     {
+      "row": 1,
+      "name": "Trail",
+      "m_Colors": [
+       [
+        0.25,
+        0.26,
+        0.275,
+        1
+       ],
+       [
+        0.6667,
+        0.7059,
+        0.7451,
+        1
+       ],
+       [
+        1,
+        1,
+        1,
+        1
+       ]
+      ]
+     }
+    ],
+    "pick": "by seed (TrailSignSystem.SeedOf idiom)"
+   },
+   "validation": {
+    "errors": 0,
+    "warnings": 1,
+    "warn_list": [
+     "fbx-extent: SkiSignBlade16RB.fbx: geometry 38.0 cm below y = 0"
+    ]
+   }
+  },
+  "SkiSignBlade20CB": {
+   "object_prefab": "SkiSignBlade20C",
+   "mesh_prefab": "SkiSignBlade20CB Mesh",
    "tris": 40,
    "lod0_cap": 60,
    "texture_px": 512,
@@ -503,7 +971,7 @@
    "bounds_m": {
     "min": [
      -1,
-     -0.32,
+     -0.38,
      -0.0125
     ],
     "max": [
@@ -514,68 +982,36 @@
    },
    "code_contract": {
     "origin": "hang point (strap tops, blade mid-plane)",
+    "side": "C",
+    "points_to": "none (square ends)",
+    "arrow": "painted (up) on the flush panel at [0.72, -0.22, 0.0125]",
     "front_face_z_game": 0.0125,
-    "face_center_y_game": -0.19,
-    "pitch_m": 0.32,
+    "face_center_y_game": -0.22,
+    "pitch_m": 0.38,
     "color_rows": [
      "Lift",
      "Trail"
     ],
     "plates_mount": "plate origin (its back center) on the front face: z_game = front_face_z_game",
-    "layout_L": {
-     "arrow_plate_origin_game": [
-      0.87,
-      -0.19,
-      0.0125
-     ],
-     "arrow_roll_deg_about_+Z": 0,
-     "symbol_slot_x_game": [
-      0.45,
-      0.75
-     ],
-     "single_symbol_origin_game": [
-      0.55,
-      -0.19,
-      0.0125
-     ],
-     "double_symbol_origin_game": [
-      0.6,
-      -0.19,
-      0.0125
-     ],
-     "name_field_x_game": [
-      -0.97,
-      0.43
-     ],
-     "name_field_width_m": 1.4
-    },
-    "layout_R": {
-     "arrow_plate_origin_game": [
-      -0.87,
-      -0.19,
-      0.0125
-     ],
-     "arrow_roll_deg_about_+Z": 180,
-     "symbol_slot_x_game": [
-      -0.75,
-      -0.45
-     ],
-     "single_symbol_origin_game": [
-      -0.55,
-      -0.19,
-      0.0125
-     ],
-     "double_symbol_origin_game": [
-      -0.6,
-      -0.19,
-      0.0125
-     ],
-     "name_field_x_game": [
-      -0.43,
-      0.97
-     ],
-     "name_field_width_m": 1.4
-    }
+    "single_symbol_origin_game": [
+     0.41,
+     -0.22,
+     0.0125
+    ],
+    "double_symbol_origin_game": [
+     0.34,
+     -0.22,
+     0.0125
+    ],
+    "name_field_x_game": [
+     -0.955,
+     0.09
+    ],
+    "name_field_width_m": 1.045,
+    "object_prefabs": [
+     "SkiSignBlade20LiftC",
+     "SkiSignBlade20TrailC"
+    ]
    },
    "color_properties_surgery": {
     "slot": "G = slot 2 = m_Colors[1]",
@@ -635,15 +1071,15 @@
     "errors": 0,
     "warnings": 1,
     "warn_list": [
-     "fbx-extent: SkiSignBlade20A.fbx: geometry 32.0 cm below y = 0"
+     "fbx-extent: SkiSignBlade20CB.fbx: geometry 38.0 cm below y = 0"
     ]
    }
   },
-  "SkiSignGantry18A": {
-   "object_prefab": "SkiSignGantry18",
-   "mesh_prefab": "SkiSignGantry18A Mesh",
-   "tris": 214,
-   "lod0_cap": 240,
+  "SkiSignBlade20LB": {
+   "object_prefab": "SkiSignBlade20L",
+   "mesh_prefab": "SkiSignBlade20LB Mesh",
+   "tris": 46,
+   "lod0_cap": 60,
    "texture_px": 512,
    "maps": [
     "BaseColor",
@@ -651,62 +1087,243 @@
     "MaskMap",
     "ControlMask"
    ],
-   "px_per_m_min": 162.2,
-   "px_per_m_max": 187.2,
-   "px_per_m_readable": null,
+   "px_per_m_min": 165.9,
+   "px_per_m_max": 248.9,
+   "px_per_m_readable": 248.9,
    "bounds_m": {
     "min": [
-     -1.31,
-     -0.75,
-     -0.11
+     -1,
+     -0.38,
+     -0.0125
     ],
     "max": [
-     1.31,
-     3.99,
-     0.11
+     1,
+     0,
+     0.0125
     ]
    },
    "code_contract": {
-    "stack": "one-sided",
-    "hang_rows": [
+    "origin": "hang point (strap tops, blade mid-plane)",
+    "side": "L",
+    "points_to": "viewer's left (game +X)",
+    "arrow": "painted (left) on the flush panel at [0.72, -0.22, 0.0125]",
+    "front_face_z_game": 0.0125,
+    "face_center_y_game": -0.22,
+    "pitch_m": 0.38,
+    "color_rows": [
+     "Lift",
+     "Trail"
+    ],
+    "plates_mount": "plate origin (its back center) on the front face: z_game = front_face_z_game",
+    "single_symbol_origin_game": [
+     0.41,
+     -0.22,
+     0.0125
+    ],
+    "double_symbol_origin_game": [
+     0.34,
+     -0.22,
+     0.0125
+    ],
+    "name_field_x_game": [
+     -0.955,
+     0.09
+    ],
+    "name_field_width_m": 1.045,
+    "object_prefabs": [
+     "SkiSignBlade20LiftL",
+     "SkiSignBlade20TrailL"
+    ]
+   },
+   "color_properties_surgery": {
+    "slot": "G = slot 2 = m_Colors[1]",
+    "rows_srgb": [
      {
-      "origin_game": [
-       0,
-       3.725,
-       0
-      ],
-      "blade_facing": "+Z"
+      "row": 0,
+      "name": "Lift",
+      "m_Colors": [
+       [
+        0.25,
+        0.26,
+        0.275,
+        1
+       ],
+       [
+        0.11,
+        0.115,
+        0.12,
+        1
+       ],
+       [
+        1,
+        1,
+        1,
+        1
+       ]
+      ]
+     },
+     {
+      "row": 1,
+      "name": "Trail",
+      "m_Colors": [
+       [
+        0.25,
+        0.26,
+        0.275,
+        1
+       ],
+       [
+        0.6667,
+        0.7059,
+        0.7451,
+        1
+       ],
+       [
+        1,
+        1,
+        1,
+        1
+       ]
+      ]
      }
     ],
-    "blade_k_origin": "hang row origin - (0, k * pitch, 0)",
-    "pitch_m": 0.32,
-    "stack_max": 5,
-    "lowest_blade_bottom_m": 2.125,
-    "blade_widths": [
-     1.2,
-     1.6
-    ],
-    "post_centers_x_game": [
-     1.01,
-     -1.01
-    ],
-    "posts_sink_m": 0.75,
-    "max_fall_across_posts_m": 1.5
+    "pick": "by seed (TrailSignSystem.SeedOf idiom)"
    },
-   "color_properties_surgery": null,
    "validation": {
     "errors": 0,
     "warnings": 1,
     "warn_list": [
-     "fbx-extent: SkiSignGantry18A.fbx: geometry 75.0 cm below y = 0"
+     "fbx-extent: SkiSignBlade20LB.fbx: geometry 38.0 cm below y = 0"
     ]
    }
   },
-  "SkiSignGantry18BareA": {
-   "object_prefab": "SkiSignGantry18Bare",
-   "mesh_prefab": "SkiSignGantry18BareA Mesh",
+  "SkiSignBlade20RB": {
+   "object_prefab": "SkiSignBlade20R",
+   "mesh_prefab": "SkiSignBlade20RB Mesh",
+   "tris": 46,
+   "lod0_cap": 60,
+   "texture_px": 512,
+   "maps": [
+    "BaseColor",
+    "Normal",
+    "MaskMap",
+    "ControlMask"
+   ],
+   "px_per_m_min": 165.9,
+   "px_per_m_max": 248.9,
+   "px_per_m_readable": 248.9,
+   "bounds_m": {
+    "min": [
+     -1,
+     -0.38,
+     -0.0125
+    ],
+    "max": [
+     1,
+     0,
+     0.0125
+    ]
+   },
+   "code_contract": {
+    "origin": "hang point (strap tops, blade mid-plane)",
+    "side": "R",
+    "points_to": "viewer's right (game -X)",
+    "arrow": "painted (right) on the flush panel at [-0.72, -0.22, 0.0125]",
+    "front_face_z_game": 0.0125,
+    "face_center_y_game": -0.22,
+    "pitch_m": 0.38,
+    "color_rows": [
+     "Lift",
+     "Trail"
+    ],
+    "plates_mount": "plate origin (its back center) on the front face: z_game = front_face_z_game",
+    "single_symbol_origin_game": [
+     -0.41,
+     -0.22,
+     0.0125
+    ],
+    "double_symbol_origin_game": [
+     -0.34,
+     -0.22,
+     0.0125
+    ],
+    "name_field_x_game": [
+     -0.09,
+     0.955
+    ],
+    "name_field_width_m": 1.045,
+    "object_prefabs": [
+     "SkiSignBlade20LiftR",
+     "SkiSignBlade20TrailR"
+    ]
+   },
+   "color_properties_surgery": {
+    "slot": "G = slot 2 = m_Colors[1]",
+    "rows_srgb": [
+     {
+      "row": 0,
+      "name": "Lift",
+      "m_Colors": [
+       [
+        0.25,
+        0.26,
+        0.275,
+        1
+       ],
+       [
+        0.11,
+        0.115,
+        0.12,
+        1
+       ],
+       [
+        1,
+        1,
+        1,
+        1
+       ]
+      ]
+     },
+     {
+      "row": 1,
+      "name": "Trail",
+      "m_Colors": [
+       [
+        0.25,
+        0.26,
+        0.275,
+        1
+       ],
+       [
+        0.6667,
+        0.7059,
+        0.7451,
+        1
+       ],
+       [
+        1,
+        1,
+        1,
+        1
+       ]
+      ]
+     }
+    ],
+    "pick": "by seed (TrailSignSystem.SeedOf idiom)"
+   },
+   "validation": {
+    "errors": 0,
+    "warnings": 1,
+    "warn_list": [
+     "fbx-extent: SkiSignBlade20RB.fbx: geometry 38.0 cm below y = 0"
+    ]
+   }
+  },
+  "SkiSignGantry18B": {
+   "object_prefab": "SkiSignGantry18",
+   "mesh_prefab": "SkiSignGantry18B Mesh",
    "tris": 156,
-   "lod0_cap": 240,
+   "lod0_cap": 200,
    "texture_px": 512,
    "maps": [
     "BaseColor",
@@ -719,14 +1336,14 @@
    "px_per_m_readable": null,
    "bounds_m": {
     "min": [
-     -1.31,
+     -1.33,
      -0.75,
-     -0.11
+     -0.13
     ],
     "max": [
-     1.31,
-     3.9551,
-     0.11
+     1.33,
+     4.1741,
+     0.13
     ]
    },
    "code_contract": {
@@ -735,41 +1352,48 @@
      {
       "origin_game": [
        0,
-       3.725,
+       3.905,
        0
       ],
       "blade_facing": "+Z"
      }
     ],
     "blade_k_origin": "hang row origin - (0, k * pitch, 0)",
-    "pitch_m": 0.32,
+    "pitch_m": 0.38,
     "stack_max": 5,
-    "lowest_blade_bottom_m": 2.125,
+    "lowest_blade_bottom_m": 2.005,
     "blade_widths": [
-     1.2,
+     0.9,
      1.6
     ],
     "post_centers_x_game": [
-     1.01,
-     -1.01
+     1.03,
+     -1.03
     ],
     "posts_sink_m": 0.75,
-    "max_fall_across_posts_m": 1.5
+    "max_fall_across_posts_m": 1.5,
+    "rules": [
+     "One blade width per gantry: every row of one gantry uses the same width, so arrows and symbols form columns.",
+     "Without Write Everywhere every row is the 0.9 stub (SkiSignBlade09L / R / C: arrow + symbol, no name field).",
+     "With WE: Gantry18 hangs 16 blades, Gantry24 hangs 20 blades (16 when every name fits).",
+     "Side per row: L / R for a turn to the viewer's left / right, C for ahead; the symbol plate sits at single_symbol_origin (double: double_symbol_origin).",
+     "Gantry24 (two-sided): row k of the back stack pairs with row k of the front stack at the same width. Prefer equal row counts; a difference of one row is allowed (the longer side's last blade shows a finished back: rim, bolts); two or more rows apart = use two Gantry18 instead."
+    ]
    },
    "color_properties_surgery": null,
    "validation": {
     "errors": 0,
     "warnings": 1,
     "warn_list": [
-     "fbx-extent: SkiSignGantry18BareA.fbx: geometry 75.0 cm below y = 0"
+     "fbx-extent: SkiSignGantry18B.fbx: geometry 75.0 cm below y = 0"
     ]
    }
   },
-  "SkiSignGantry24A": {
+  "SkiSignGantry24B": {
    "object_prefab": "SkiSignGantry24",
-   "mesh_prefab": "SkiSignGantry24A Mesh",
-   "tris": 234,
-   "lod0_cap": 240,
+   "mesh_prefab": "SkiSignGantry24B Mesh",
+   "tris": 176,
+   "lod0_cap": 200,
    "texture_px": 512,
    "maps": [
     "BaseColor",
@@ -777,19 +1401,19 @@
     "MaskMap",
     "ControlMask"
    ],
-   "px_per_m_min": 155.7,
-   "px_per_m_max": 179.7,
+   "px_per_m_min": 152.6,
+   "px_per_m_max": 152.6,
    "px_per_m_readable": null,
    "bounds_m": {
     "min": [
-     -1.61,
+     -1.63,
      -0.75,
-     -0.11
+     -0.13
     ],
     "max": [
-     1.61,
-     3.99,
-     0.11
+     1.63,
+     4.1741,
+     0.13
     ]
    },
    "code_contract": {
@@ -798,7 +1422,7 @@
      {
       "origin_game": [
        0,
-       3.725,
+       3.905,
        0.03
       ],
       "blade_facing": "+Z"
@@ -806,85 +1430,47 @@
      {
       "origin_game": [
        0,
-       3.725,
+       3.905,
        -0.03
       ],
       "blade_facing": "-Z (yaw 180)"
      }
     ],
     "blade_k_origin": "hang row origin - (0, k * pitch, 0)",
-    "pitch_m": 0.32,
+    "pitch_m": 0.38,
     "stack_max": 5,
-    "lowest_blade_bottom_m": 2.125,
+    "lowest_blade_bottom_m": 2.005,
     "blade_widths": [
-     1.2,
+     0.9,
      1.6,
      2
     ],
     "post_centers_x_game": [
-     1.31,
-     -1.31
+     1.33,
+     -1.33
     ],
     "posts_sink_m": 0.75,
-    "max_fall_across_posts_m": 1.5
+    "max_fall_across_posts_m": 1.5,
+    "rules": [
+     "One blade width per gantry: every row of one gantry uses the same width, so arrows and symbols form columns.",
+     "Without Write Everywhere every row is the 0.9 stub (SkiSignBlade09L / R / C: arrow + symbol, no name field).",
+     "With WE: Gantry18 hangs 16 blades, Gantry24 hangs 20 blades (16 when every name fits).",
+     "Side per row: L / R for a turn to the viewer's left / right, C for ahead; the symbol plate sits at single_symbol_origin (double: double_symbol_origin).",
+     "Gantry24 (two-sided): row k of the back stack pairs with row k of the front stack at the same width. Prefer equal row counts; a difference of one row is allowed (the longer side's last blade shows a finished back: rim, bolts); two or more rows apart = use two Gantry18 instead."
+    ]
    },
    "color_properties_surgery": null,
    "validation": {
     "errors": 0,
     "warnings": 1,
     "warn_list": [
-     "fbx-extent: SkiSignGantry24A.fbx: geometry 75.0 cm below y = 0"
+     "fbx-extent: SkiSignGantry24B.fbx: geometry 75.0 cm below y = 0"
     ]
    }
   },
-  "SkiSignPlateArrowA": {
-   "object_prefab": "SkiSignPlateArrow",
-   "mesh_prefab": "SkiSignPlateArrowA Mesh",
-   "tris": 12,
-   "lod0_cap": 16,
-   "texture_px": 512,
-   "maps": [
-    "BaseColor",
-    "Normal",
-    "MaskMap",
-    "ControlMask"
-   ],
-   "px_per_m_min": 831,
-   "px_per_m_max": 1662.1,
-   "px_per_m_readable": 1662.1,
-   "bounds_m": {
-    "min": [
-     -0.1,
-     -0.1,
-     0
-    ],
-    "max": [
-     0.1,
-     0.1,
-     0.006
-    ]
-   },
-   "code_contract": {
-    "origin": "back face center",
-    "size_m": [
-     0.2,
-     0.2
-    ],
-    "thickness_m": 0.006,
-    "arrow": "points to the viewer's left; right = roll 180 about the face normal; ahead = roll 90 (sign [U])"
-   },
-   "color_properties_surgery": null,
-   "validation": {
-    "errors": 0,
-    "warnings": 1,
-    "warn_list": [
-     "fbx-extent: SkiSignPlateArrowA.fbx: geometry 10.0 cm below y = 0"
-    ]
-   }
-  },
-  "SkiSignPlateCircleA": {
+  "SkiSignPlateCircleB": {
    "object_prefab": "SkiSignPlateCircle",
-   "mesh_prefab": "SkiSignPlateCircleA Mesh",
+   "mesh_prefab": "SkiSignPlateCircleB Mesh",
    "tris": 12,
    "lod0_cap": 16,
    "texture_px": 512,
@@ -894,42 +1480,41 @@
     "MaskMap",
     "ControlMask"
    ],
-   "px_per_m_min": 831,
-   "px_per_m_max": 1662.1,
-   "px_per_m_readable": 1662.1,
+   "px_per_m_min": 575.5,
+   "px_per_m_max": 1151,
+   "px_per_m_readable": 1151,
    "bounds_m": {
     "min": [
-     -0.1,
-     -0.1,
+     -0.14,
+     -0.14,
      0
     ],
     "max": [
-     0.1,
-     0.1,
+     0.14,
+     0.14,
      0.006
     ]
    },
    "code_contract": {
     "origin": "back face center",
     "size_m": [
-     0.2,
-     0.2
+     0.28,
+     0.28
     ],
-    "thickness_m": 0.006,
-    "arrow": null
+    "thickness_m": 0.006
    },
    "color_properties_surgery": null,
    "validation": {
     "errors": 0,
     "warnings": 1,
     "warn_list": [
-     "fbx-extent: SkiSignPlateCircleA.fbx: geometry 10.0 cm below y = 0"
+     "fbx-extent: SkiSignPlateCircleB.fbx: geometry 14.0 cm below y = 0"
     ]
    }
   },
-  "SkiSignPlateDiamondA": {
+  "SkiSignPlateDiamondB": {
    "object_prefab": "SkiSignPlateDiamond",
-   "mesh_prefab": "SkiSignPlateDiamondA Mesh",
+   "mesh_prefab": "SkiSignPlateDiamondB Mesh",
    "tris": 12,
    "lod0_cap": 16,
    "texture_px": 512,
@@ -939,42 +1524,41 @@
     "MaskMap",
     "ControlMask"
    ],
-   "px_per_m_min": 831,
-   "px_per_m_max": 1662.1,
-   "px_per_m_readable": 1662.1,
+   "px_per_m_min": 575.5,
+   "px_per_m_max": 1151,
+   "px_per_m_readable": 1151,
    "bounds_m": {
     "min": [
-     -0.1,
-     -0.1,
+     -0.14,
+     -0.14,
      0
     ],
     "max": [
-     0.1,
-     0.1,
+     0.14,
+     0.14,
      0.006
     ]
    },
    "code_contract": {
     "origin": "back face center",
     "size_m": [
-     0.2,
-     0.2
+     0.28,
+     0.28
     ],
-    "thickness_m": 0.006,
-    "arrow": null
+    "thickness_m": 0.006
    },
    "color_properties_surgery": null,
    "validation": {
     "errors": 0,
     "warnings": 1,
     "warn_list": [
-     "fbx-extent: SkiSignPlateDiamondA.fbx: geometry 10.0 cm below y = 0"
+     "fbx-extent: SkiSignPlateDiamondB.fbx: geometry 14.0 cm below y = 0"
     ]
    }
   },
-  "SkiSignPlateDoubleA": {
+  "SkiSignPlateDoubleB": {
    "object_prefab": "SkiSignPlateDouble",
-   "mesh_prefab": "SkiSignPlateDoubleA Mesh",
+   "mesh_prefab": "SkiSignPlateDoubleB Mesh",
    "tris": 12,
    "lod0_cap": 16,
    "texture_px": 512,
@@ -984,42 +1568,41 @@
     "MaskMap",
     "ControlMask"
    ],
-   "px_per_m_min": 831,
-   "px_per_m_max": 1662.1,
-   "px_per_m_readable": 1662.1,
+   "px_per_m_min": 575.5,
+   "px_per_m_max": 1151,
+   "px_per_m_readable": 1151,
    "bounds_m": {
     "min": [
-     -0.15,
-     -0.1,
+     -0.21,
+     -0.14,
      0
     ],
     "max": [
-     0.15,
-     0.1,
+     0.21,
+     0.14,
      0.006
     ]
    },
    "code_contract": {
     "origin": "back face center",
     "size_m": [
-     0.3,
-     0.2
+     0.42,
+     0.28
     ],
-    "thickness_m": 0.006,
-    "arrow": null
+    "thickness_m": 0.006
    },
    "color_properties_surgery": null,
    "validation": {
     "errors": 0,
     "warnings": 1,
     "warn_list": [
-     "fbx-extent: SkiSignPlateDoubleA.fbx: geometry 10.0 cm below y = 0"
+     "fbx-extent: SkiSignPlateDoubleB.fbx: geometry 14.0 cm below y = 0"
     ]
    }
   },
-  "SkiSignPlateLiftA": {
+  "SkiSignPlateLiftB": {
    "object_prefab": "SkiSignPlateLift",
-   "mesh_prefab": "SkiSignPlateLiftA Mesh",
+   "mesh_prefab": "SkiSignPlateLiftB Mesh",
    "tris": 12,
    "lod0_cap": 16,
    "texture_px": 512,
@@ -1029,42 +1612,41 @@
     "MaskMap",
     "ControlMask"
    ],
-   "px_per_m_min": 831,
-   "px_per_m_max": 1662.1,
-   "px_per_m_readable": 1662.1,
+   "px_per_m_min": 575.5,
+   "px_per_m_max": 1151,
+   "px_per_m_readable": 1151,
    "bounds_m": {
     "min": [
-     -0.1,
-     -0.1,
+     -0.14,
+     -0.14,
      0
     ],
     "max": [
-     0.1,
-     0.1,
+     0.14,
+     0.14,
      0.006
     ]
    },
    "code_contract": {
     "origin": "back face center",
     "size_m": [
-     0.2,
-     0.2
+     0.28,
+     0.28
     ],
-    "thickness_m": 0.006,
-    "arrow": null
+    "thickness_m": 0.006
    },
    "color_properties_surgery": null,
    "validation": {
     "errors": 0,
     "warnings": 1,
     "warn_list": [
-     "fbx-extent: SkiSignPlateLiftA.fbx: geometry 10.0 cm below y = 0"
+     "fbx-extent: SkiSignPlateLiftB.fbx: geometry 14.0 cm below y = 0"
     ]
    }
   },
-  "SkiSignPlateSquareA": {
+  "SkiSignPlateSquareB": {
    "object_prefab": "SkiSignPlateSquare",
-   "mesh_prefab": "SkiSignPlateSquareA Mesh",
+   "mesh_prefab": "SkiSignPlateSquareB Mesh",
    "tris": 12,
    "lod0_cap": 16,
    "texture_px": 512,
@@ -1074,43 +1656,42 @@
     "MaskMap",
     "ControlMask"
    ],
-   "px_per_m_min": 831,
-   "px_per_m_max": 1662.1,
-   "px_per_m_readable": 1662.1,
+   "px_per_m_min": 575.5,
+   "px_per_m_max": 1151,
+   "px_per_m_readable": 1151,
    "bounds_m": {
     "min": [
-     -0.1,
-     -0.1,
+     -0.14,
+     -0.14,
      0
     ],
     "max": [
-     0.1,
-     0.1,
+     0.14,
+     0.14,
      0.006
     ]
    },
    "code_contract": {
     "origin": "back face center",
     "size_m": [
-     0.2,
-     0.2
+     0.28,
+     0.28
     ],
-    "thickness_m": 0.006,
-    "arrow": null
+    "thickness_m": 0.006
    },
    "color_properties_surgery": null,
    "validation": {
     "errors": 0,
     "warnings": 1,
     "warn_list": [
-     "fbx-extent: SkiSignPlateSquareA.fbx: geometry 10.0 cm below y = 0"
+     "fbx-extent: SkiSignPlateSquareB.fbx: geometry 14.0 cm below y = 0"
     ]
    }
   },
-  "SkiTrailMapBoardA": {
+  "SkiTrailMapBoardB": {
    "object_prefab": "SkiTrailMapBoard",
-   "mesh_prefab": "SkiTrailMapBoardA Mesh",
-   "tris": 162,
+   "mesh_prefab": "SkiTrailMapBoardB Mesh",
+   "tris": 166,
    "lod0_cap": 200,
    "texture_px": 1024,
    "maps": [
@@ -1126,12 +1707,12 @@
     "min": [
      -1.22,
      -0.75,
-     -0.2152
+     -0.3008
     ],
     "max": [
      1.22,
-     2.8978,
-     0.3821
+     2.877,
+     0.3008
     ]
    },
    "code_contract": {
@@ -1142,7 +1723,7 @@
     "errors": 0,
     "warnings": 1,
     "warn_list": [
-     "fbx-extent: SkiTrailMapBoardA.fbx: geometry 75.0 cm below y = 0"
+     "fbx-extent: SkiTrailMapBoardB.fbx: geometry 75.0 cm below y = 0"
     ]
    }
   }
