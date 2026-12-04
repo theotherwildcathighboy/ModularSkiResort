@@ -127,7 +127,10 @@ namespace SkiResortMod.Systems
         /// Deleted under a standing run: a fresh carrier at the same arc takes the rider (one Set). The run gone (deleted, unbound, no
         /// spine after an edit): the rider goes into the line of its run's bottom lift (SkiRiderSystem.TakeIntoLine), else it is released at
         /// the nearest walk lane. Delete all releases in the deletion frame. A lift bulldozed, closed or out of power does not touch a
-        /// skier on the run: at the run's end a lift that takes no riders sends it home (SkiCarrierRules.AtBottom).</summary>
+        /// skier on the run: at the run's end a lift that takes no riders sends it home (SkiCarrierRules.AtBottom).
+        /// S1b (run graph): no new cell. A chain to the next run and a rehost (the run left: a trail deleted, converted, split, cut or joined;
+        /// the skier moves onto the run it stands on) keep the SAME carrier and seat: only the carrier's m_Host moves (WithHost), no
+        /// CurrentVehicle is written. HostRemoved waits up to SuccessorWaitFrames for that run, then this row's Hold / Release as before.</summary>
         private static CustodyOutcome DecideSki(CustodyEvent ev, bool hostStands, bool deleteAll)
         {
             switch (ev)
@@ -197,9 +200,9 @@ namespace SkiResortMod.Systems
             // on ski carrier (S1a, SkiCarrierSystem; bridge proofs are the S1a merge-pass spec, docs/research/1.1/S1a-REPORT.md section 6)
             const string Ski = "S1a merge pass";
             cells.Add(new CustodyCell(CustodyState.SkiCarrier, CustodyEvent.CarrierDeleted, CustodyOutcome.Hold, Ski + ": carrier deleted under a standing run, a fresh carrier at the same arc takes the rider"));
-            cells.Add(new CustodyCell(CustodyState.SkiCarrier, CustodyEvent.HostRemoved, CustodyOutcome.Hold, Ski + ": run deleted mid-run, riders into the line of its bottom lift (else released at a walk lane)"));
+            cells.Add(new CustodyCell(CustodyState.SkiCarrier, CustodyEvent.HostRemoved, CustodyOutcome.Hold, Ski + ": run deleted mid-run, riders onto the run they stand on (S1b rehost, same carrier), else into the line of its bottom lift (else released at a walk lane)"));
             cells.Add(new CustodyCell(CustodyState.SkiCarrier, CustodyEvent.LiftRemoved, CustodyOutcome.Release, Ski + ": Delete all releases in the deletion frame; a lift bulldozed alone leaves skiers on the run"));
-            cells.Add(new CustodyCell(CustodyState.SkiCarrier, CustodyEvent.TrailEdit, CustodyOutcome.Untouched, Ski + ": run edit / terraform refit, carriers re-projected onto the new spine; host SC-3"));
+            cells.Add(new CustodyCell(CustodyState.SkiCarrier, CustodyEvent.TrailEdit, CustodyOutcome.Untouched, Ski + ": run edit / trail edit / conversion / terraform refit, carriers re-projected onto the new spine (S1b: a skier left off it moves to the run it stands on); host SC-3"));
             cells.Add(new CustodyCell(CustodyState.SkiCarrier, CustodyEvent.PowerCut, CustodyOutcome.Untouched, "host: Decide; skiing needs no power, the bottom lift's gate decides the next lap"));
             cells.Add(new CustodyCell(CustodyState.SkiCarrier, CustodyEvent.CloseLift, CustodyOutcome.Untouched, "host: SC-6 AtBottom, a lift that takes no riders sends the skier home at the run's end"));
             cells.Add(new CustodyCell(CustodyState.SkiCarrier, CustodyEvent.ClosingTime, CustodyOutcome.Untouched, "host: LD-9 (DECISIONS 722) a rider past its deadline gets no carrier at the top; SC-6 AtBottom sends a skier home at the run's end"));

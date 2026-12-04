@@ -43,7 +43,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The contract number (bindings.ts HUB_CONTRACT). Bump both together whenever a binding, trigger, field or meaning
         /// changes (Engine notes: Near HubContract lists what each number appended).</summary>
-        public const int HubContract = 68;
+        public const int HubContract = 69;
 
         /// <summary>The `contract` value the UI reads as "C# absent" (bindings.ts CONTRACT_ABSENT). Pushed after the one-shot "!!!"
         /// until the next load: the UI then shows its "not connected" notice instead of launchers that do nothing.</summary>
@@ -4220,6 +4220,8 @@ namespace SkiResortMod.Systems
                 writer.Write(r.GunWhy);
                 writer.PropertyName("snowGap");       // contract 61 (T268): RunSnowGap
                 writer.Write(r.SnowGap);
+                writer.PropertyName("runEnd");        // contract 69 (1.1 S1b): RunEnd, where the skiers' run graph says its end leads
+                writer.Write((int)RunEndOf(r.Entity));
                 writer.TypeEnd();
             }
             writer.ArrayEnd();

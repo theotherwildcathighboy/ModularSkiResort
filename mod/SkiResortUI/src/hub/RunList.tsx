@@ -14,7 +14,7 @@ import type { MouseEvent } from "react";
 import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
 import { Unit } from "cs2/l10n";
-import { OPEN_STATE, RUN_GUN_WHY, RUN_KIND, RUN_SNOW_GAP, gradeScheme$, hubTriggers } from "../bindings";
+import { OPEN_STATE, RUN_END, RUN_GUN_WHY, RUN_KIND, RUN_SNOW_GAP, gradeScheme$, hubTriggers } from "../bindings";
 import type { RunLive, RunRow } from "../bindings";
 import type { Translate } from "../l10n";
 import { isRunKind } from "./buildItems";
@@ -114,6 +114,8 @@ function runTip(p: RunLineProps, name: string, typeName: string, units: DisplayU
         depthLine,
         gunLine,
         servedLine,
+        // 1.1 S1b: a served run whose end reaches no lift (directly, by a run-out or through other runs) sends its skiers home there
+        row.served && live && live.runEnd === RUN_END.Nowhere && t(HUB_LOC.runEndNowhere),
         row.member && row.typeFactor < 1 && row.kind !== RUN_KIND.CatTrack && t(HUB_LOC.runTypeNote),
         row.kind === RUN_KIND.CatTrack && t(HUB_LOC.runCatTrackNote),   // counts a quarter in the score and the capacity; always green
         row.member && {

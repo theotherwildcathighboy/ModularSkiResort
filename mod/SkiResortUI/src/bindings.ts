@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 68;
+export const HUB_CONTRACT = 69;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -113,6 +113,9 @@ export const LIFT_STATUS = { Running: 0, NoPower: 1, ChairsStopped: 2, SectionMi
 /** RunLive.gunWhy. C# HubRules RunGunWhy. Held (contract 49): a cat track whose guns are off, too warm, while its made snow is held. */
 /** RunLive.snowGap. C# RunSnowRules RunSnowGap (T268). */
 export const RUN_SNOW_GAP = { None: 0, Bottom: 1, Partway: 2 } as const;
+
+/** RunLive.runEnd. C# SkiRunGraphRules RunEnd (contract 69, 1.1 S1b): where the skiers' run graph says the run's end leads. */
+export const RUN_END = { Unknown: 0, Lift: 1, Nowhere: 2 } as const;
 
 export const RUN_GUN_WHY = { None: 0, Making: 1, DepthReached: 2, TooWarm: 3, OutOfSeason: 4, Waiting: 5, Held: 6 } as const;
 
@@ -1089,6 +1092,8 @@ export interface RunLive {
   gunWhy: number;
   /** RUN_SNOW_GAP: where the snow is too thin for the run to open (T268, the top-to-bottom rule). 0 none. */
   snowGap: number;  // contract 61 (T268): RUN_SNOW_GAP
+  /** RUN_END: where the run's end leads for the skiers (a lift, directly, by a run-out or through other runs; or nowhere). 0 unknown. */
+  runEnd: number;  // contract 69 (1.1 S1b): RUN_END
 }
 
 /** One lift (LiftCensus row). */

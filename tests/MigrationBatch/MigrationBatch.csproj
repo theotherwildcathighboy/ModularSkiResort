@@ -21,6 +21,10 @@
   <ItemGroup>
     <Compile Include="Program.cs" />
     <Compile Include="RoundTrip.cs" />
+    <Compile Include="Graph.cs" />
+    <!-- 1.1 S1b MB-RG: the run graph (its picks read SkiCarrierRules' ability rule) -->
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiRunGraphRules.cs" Link="SkiRunGraphRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiCarrierRules.cs" Link="SkiCarrierRules.cs" />
     <!-- The conversion itself -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailConvertFit.cs" Link="TrailConvertFit.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailConvertRules.cs" Link="TrailConvertRules.cs" />

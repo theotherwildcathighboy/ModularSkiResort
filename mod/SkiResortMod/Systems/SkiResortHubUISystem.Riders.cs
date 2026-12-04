@@ -72,6 +72,16 @@ namespace SkiResortMod.Systems
 
         private SkiRiderSystem RiderSystem => m_RiderSystem ?? (m_RiderSystem = World.GetExistingSystemManaged<SkiRiderSystem>());
 
+        private SkiCarrierSystem m_CarrierSystem;
+
+        /// <summary>RunLive.runEnd (contract 69, 1.1 S1b): SkiCarrierSystem.EndOf, Unknown without the skiers.</summary>
+        private byte RunEndOf(Entity run)
+        {
+            if (m_CarrierSystem == null)
+                m_CarrierSystem = World.GetExistingSystemManaged<SkiCarrierSystem>();
+            return m_CarrierSystem != null ? m_CarrierSystem.EndOf(run) : (byte)RunEnd.Unknown;
+        }
+
         private void OnRidersOpen(Entity lift) =>
             Trigger("ridersOpen", new Request { Kind = RequestKind.RidersOpen, Entity = lift });
 

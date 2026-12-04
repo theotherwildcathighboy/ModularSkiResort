@@ -7,12 +7,16 @@
 //   endless  {on (true)}: every skier whose bottom lift takes riders goes another lap (the 99-lap soak); on:false = the time budget.
 //   timing   {on (true)}: the job completes right after scheduling and DevRead reports its time as jobMs (perf runs only).
 //   counts   {run (id)}: the T3 hook, skiers per 10 m segment of that run.
+//   graph    SkiCarrierSystem.DevGraph (1.1 S1b): the run graph's counts (ends to a lift, onto a run, by a run-out, nowhere), the lift
+//            share, the S1b counters (chained, deadEnd, runOutHome, runOutLap, rehosted, trafficPushes) and one row per spine with its
+//            exits (L lift base, O run-out, R run with the entry arc). The merge pass's "share of run ends that reach a lift" read.
 //   pose     the stance's dev override (DECISIONS 718, STANCE-SPIKE.md), SkiCarrierSystem.DevStance. Every field is optional and keeps
 //            the live value when absent: {reset (false: the production values first), on (true; false = everyone Standing, the old
 //            e-scooter stance), activity (the skiers' ActivityType name or "relabel"), t (the held frame as a fraction of the clip, -1 =
-//            loop), mix (blend clip name token), w (blend weight, 0 = none), relabel (the boarders' clip token), boardT, tilt (deg),
-//            slope (the body's share of the slope pitch), boardYaw (deg), flip (0 / 1: the board mesh 180 deg more)}. Returns the
-//            per-style clip indices, names and lengths and the live values. A load puts the production values back.
+//            loop), mix (blend clip name token), w (blend weight, 0 = none), relabel (the boarders' carrier clip token; reset puts the
+//            production one back), boardT, boardMix (the boarders' blend clip token), boardW (its weight, 0 = none), tilt (deg), slope
+//            (the body's share of the slope pitch), boardYaw (deg), flip (0 / 1: the board mesh 180 deg more)}. Returns the per-style
+//            clip indices, names and lengths and the live values. A load puts the production values back.
 //   riders   {n (8), board (-1 any, 0 skis, 1 regular, 2 goofy)}: SkiCarrierSystem.DevRiders: body, carrier, gear, poles, role, tier.
 //   poseread {limit (8), activity (any)}: drawn ride passengers (RidePassengerAnimation) with their Animated state: Body0 / Body1 / Body0I
 //            clip names, m_Time.x, m_MovementSpeed.x, m_Interpolation; plus the compose pass's pin counts. Call twice a few seconds apart:
@@ -58,6 +62,7 @@ namespace SkiTestBridge
                         return r;
                     }
                 case "check": return JObject.Parse((string)CarrierCall("DevCheck"));
+                case "graph": return JObject.Parse((string)CarrierCall("DevGraph"));
                 case "endless":
                     CarrierCall("DevEndless", (bool?)args["on"] ?? true);
                     return new JObject { ["endless"] = (bool?)args["on"] ?? true, ["frame"] = m_Simulation.frameIndex };
@@ -77,7 +82,8 @@ namespace SkiTestBridge
                         JObject r = JObject.Parse((string)CarrierCall("DevStance", (bool?)args["on"] ?? true, (bool?)args["reset"] ?? false,
                             (string)args["activity"], (float?)args["t"] ?? float.NaN, (string)args["mix"], (float?)args["w"] ?? float.NaN,
                             (string)args["relabel"], (float?)args["boardT"] ?? float.NaN, (float?)args["tilt"] ?? float.NaN,
-                            (float?)args["slope"] ?? float.NaN, (float?)args["boardYaw"] ?? float.NaN, (int?)args["flip"] ?? -1));
+                            (float?)args["slope"] ?? float.NaN, (float?)args["boardYaw"] ?? float.NaN, (int?)args["flip"] ?? -1,
+                            (string)args["boardMix"], (float?)args["boardW"] ?? float.NaN));
                         r["frame"] = m_Simulation.frameIndex;
                         return r;
                     }
@@ -88,7 +94,7 @@ namespace SkiTestBridge
                         r["frame"] = m_Simulation.frameIndex;
                         return r;
                     }
-                default: throw new ArgumentException($"skier: unknown action '{action}' (read, check, endless, timing, counts, pose, poseread, riders)");
+                default: throw new ArgumentException($"skier: unknown action '{action}' (read, check, graph, endless, timing, counts, pose, poseread, riders)");
             }
         }
 

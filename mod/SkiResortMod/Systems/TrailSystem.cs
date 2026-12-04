@@ -440,11 +440,14 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        /// <summary>The seam for riders on a trail (S1a carriers, L1's removal policy): it must release or hand over every rider of these
-        /// trails BEFORE their Deleted tag. Nothing rides a trail in T2a, so it only counts. Delete all calls it too.</summary>
+        /// <summary>The seam for riders on a trail (S1a carriers, L1's removal policy), called BEFORE the trails' Deleted tag (delete, Delete
+        /// all, the sign cascade, Undo conversion, a cut or join). S1b: SkiCarrierSystem.NoteTrailsLeaving logs the skiers on them. A deleted
+        /// trail's skiers move to the run they stand on, else into the bottom lift's line or home; a cut trail re-projects its skiers
+        /// (SkiCustodyRules, SkiCarrier row, TrailEdit / HostRemoved). The carriers keep their riders: a trail's Deleted tag never touches a
+        /// carrier.</summary>
         internal void ReleaseRidersOn(NativeArray<Entity> trails, string source)
         {
-            // S1a: carriers with SkiCustodyVehicle.m_Host in `trails` hand their riders over here (L1's policy), in this frame.
+            World.GetExistingSystemManaged<SkiCarrierSystem>()?.NoteTrailsLeaving(trails, source);
         }
 
         /// <summary>Empties the undo stack (Delete all: an undo must not bring back what the button removed). Bumps Version: the caller

@@ -53,7 +53,7 @@ namespace SkiResortMod.Systems
             [ReadOnly] public NativeArray<Entity> Bodies;
             public int Start;
             public byte Activity, BoardActivity;
-            public float PinT, MixW, BoardPinT;
+            public float PinT, MixW, BoardPinT, BoardMixW;
             [ReadOnly] public NativeParallelHashMap<Entity, SkiStance.StyleClips> Styles;
             [ReadOnly] public ComponentLookup<CullingInfo> Culling;
             [ReadOnly] public ComponentLookup<RidePassengerAnimation> Rides;
@@ -93,10 +93,17 @@ namespace SkiResortMod.Systems
                             continue;
                         if (board)
                         {
-                            if (BoardPinT < 0f)
-                                continue;
-                            a.m_MovementSpeed.x = 1f;
-                            a.m_Time.x = BoardPinT * sc.BoardLength;
+                            // the carrier clip pinned, the look from the blend clip (DECISIONS 734: Vehicle_Scooter01Stopped at w 1)
+                            if (BoardPinT >= 0f)
+                            {
+                                a.m_MovementSpeed.x = 1f;
+                                a.m_Time.x = BoardPinT * sc.BoardLength;
+                            }
+                            if (BoardMixW > 0f && sc.BoardMix >= 0)
+                            {
+                                a.m_ClipIndexBody0I = sc.BoardMix;
+                                a.m_Interpolation = BoardMixW;
+                            }
                             anims[k] = a;
                             pinned++;
                             continue;
@@ -229,6 +236,7 @@ namespace SkiResortMod.Systems
                     PinT = SkiStance.PinT,
                     MixW = SkiStance.MixW,
                     BoardPinT = SkiStance.BoardPinT,
+                    BoardMixW = SkiStance.BoardMixW,
                     Styles = m_StyleMap,
                     Culling = GetComponentLookup<CullingInfo>(true),
                     Rides = GetComponentLookup<RidePassengerAnimation>(true),

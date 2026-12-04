@@ -71,6 +71,12 @@ Notes...
 - Lifts limit how many skiers a resort serves a day. When the lifts are the limit, the hub says so.
 - A lift line keeps the trees that stand well below its chairs.
 
+**Skiing:**
+- Skiers ski from one trail onto the next where trails meet, all the way down to a lift.
+- Skiers pick runs that lead back to a lift and suit their ability. If none suits them, they take the easiest run that leads back.
+- Trail wear follows the skiers who really ski each trail.
+- The run tooltip says when a run's end leads to no lift. Skiers who finish that run go home.
+
 **Options:**
 - The options "Runs need snow top to bottom" and "Moving parts for older lift stations" are gone. Both rules are always on.
 - The cold weather option is now a threshold slider, -10 to -40 °C. Your old setting carries over.
