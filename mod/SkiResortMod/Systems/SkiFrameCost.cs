@@ -1,0 +1,128 @@
+// SkiFrameCost (r8 perf): per-section main-thread timing of one system's OnUpdate, for the "[cost] spike" line and the bridge reads
+// ("skier read", "rider read": "sections"). A frame whose total is at or over SpikeMs writes one line that names every section and the
+// wait points inside them (SkiWaitProbe), so the game pins the hot path. The line prints only with Options > Diagnostics > Measurement
+// diagnostics on; the section maxima (since the load) are always kept (a Stopwatch tick per section, no allocation).
+using System;
+using System.Diagnostics;
+using System.Text;
+
+namespace SkiResortMod.Systems
+{
+    /// <summary>Wait points inside the sections, summed over one frame of the system that resets them (both custody systems run on the main
+    /// thread one after the other, each resets at its own start). Times are main-thread ms.</summary>
+    internal static class SkiWaitProbe
+    {
+        /// <summary>Search-tree dependency waits (net + static trees of the walk-lane search, the moving tree of a boarding).</summary>
+        public static double TreeWaitMs;
+        public static int TreeWaits;
+        /// <summary>Walk-lane searches (AddLanesAround: the tree waits, the iteration and the lane filter) and their count.</summary>
+        public static double LaneSearchMs;
+        public static int LaneSearches;
+        /// <summary>ReleaseRider in full (spot pick included) and the count.</summary>
+        public static double ReleaseMs;
+        public static int Releases;
+        /// <summary>ReleaseRider's EntityManager writes (structural changes complete every tracked job).</summary>
+        public static double StructMs;
+        /// <summary>ReleaseRider's first structural change alone (the one that completes the tracked jobs, when any are running).</summary>
+        public static double FirstWriteMs;
+        /// <summary>ReleaseRider's Compose (main-thread Transform reads: they complete the jobs that write Transform).</summary>
+        public static double ComposeMs;
+        /// <summary>SkiCarrierSystem.HandleEvents: the bottom decisions (Decide) and the finishes (Finish: a line or a release).</summary>
+        public static double DecideMs, FinishMs;
+        public static int Decides, Finishes;
+
+        public static void Reset()
+        {
+            TreeWaitMs = LaneSearchMs = ReleaseMs = StructMs = FirstWriteMs = ComposeMs = DecideMs = FinishMs = 0.0;
+            TreeWaits = LaneSearches = Releases = Decides = Finishes = 0;
+        }
+
+        public static string Text() =>
+            FormattableString.Invariant($"decides {Decides} ({DecideMs:F2} ms), finishes {Finishes} ({FinishMs:F2} ms), ") +
+            FormattableString.Invariant($"releases {Releases} ({ReleaseMs:F2} ms: compose {ComposeMs:F2}, writes {StructMs:F2}, first write {FirstWriteMs:F2}), ") +
+            FormattableString.Invariant($"lane searches {LaneSearches} ({LaneSearchMs:F2} ms), tree waits {TreeWaits} ({TreeWaitMs:F2} ms)");
+
+        public static double Ms(long fromTicks) => (Stopwatch.GetTimestamp() - fromTicks) * 1000.0 / Stopwatch.Frequency;
+    }
+
+    internal sealed class SkiFrameCost
+    {
+        /// <summary>A frame at or over this total writes the spike line (Measurement diagnostics on).</summary>
+        public const double SpikeMs = 3.0;
+        /// <summary>At most this many spike lines per load, then one per SpikeLogEvery spikes.</summary>
+        private const int SpikeLinesPerLoad = 300, SpikeLogEvery = 50;
+
+        private readonly string m_Prefix;
+        private readonly string[] m_Names;
+        private readonly double[] m_Frame, m_Max;
+        private long m_Last;
+        private int m_Spikes;
+        private double m_Probe, m_ProbeMax;   // SkiWaitProbe.TreeWaitMs of the frame, the largest seen
+
+        public SkiFrameCost(string prefix, params string[] names)
+        {
+            m_Prefix = prefix;
+            m_Names = names;
+            m_Frame = new double[names.Length];
+            m_Max = new double[names.Length];
+        }
+
+        public void Reset()
+        {
+            Array.Clear(m_Frame, 0, m_Frame.Length);
+            Array.Clear(m_Max, 0, m_Max.Length);
+            m_Spikes = 0;
+            m_ProbeMax = 0.0;
+        }
+
+        /// <summary>The frame starts: sections zero, the wait probe resets.</summary>
+        public void Start()
+        {
+            Array.Clear(m_Frame, 0, m_Frame.Length);
+            SkiWaitProbe.Reset();
+            m_Last = Stopwatch.GetTimestamp();
+        }
+
+        /// <summary>The time since the last Start / Lap goes to <paramref name="section"/>.</summary>
+        public void Lap(int section)
+        {
+            long now = Stopwatch.GetTimestamp();
+            m_Frame[section] += (now - m_Last) * 1000.0 / Stopwatch.Frequency;
+            m_Last = now;
+        }
+
+        /// <summary>The frame ends with <paramref name="totalMs"/> (the system's own cost sample): maxima, and the spike line.</summary>
+        public void End(double totalMs, uint frame)
+        {
+            for (int i = 0; i < m_Frame.Length; i++)
+                if (m_Frame[i] > m_Max[i])
+                    m_Max[i] = m_Frame[i];
+            m_Probe = SkiWaitProbe.TreeWaitMs;
+            if (m_Probe > m_ProbeMax)
+                m_ProbeMax = m_Probe;
+            if (totalMs < SpikeMs || !SkiResortMod.Settings.SkiResortSettings.DiagnosticsOn)
+                return;
+            m_Spikes++;
+            if (m_Spikes > SpikeLinesPerLoad && m_Spikes % SpikeLogEvery != 0)
+                return;
+            var sb = new StringBuilder(256);
+            sb.Append(m_Prefix).Append(" [cost] spike ").Append(totalMs.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)).Append(" ms:");
+            for (int i = 0; i < m_Names.Length; i++)
+                sb.Append(' ').Append(m_Names[i]).Append(' ').Append(m_Frame[i].ToString("F2", System.Globalization.CultureInfo.InvariantCulture)).Append(i < m_Names.Length - 1 ? "," : ";");
+            sb.Append(' ').Append(SkiWaitProbe.Text()).Append("; spike ").Append(m_Spikes).Append(" at frame ").Append(frame);
+            Mod.Log.Info(sb.ToString());
+        }
+
+        /// <summary>JSON members (no braces): "sections":{name: max ms since the load}, "treeWaitMax".</summary>
+        public string Json()
+        {
+            var sb = new StringBuilder(160);
+            sb.Append("\"sections\":{");
+            for (int i = 0; i < m_Names.Length; i++)
+                sb.Append(i > 0 ? "," : "").Append('"').Append(m_Names[i]).Append("\":").Append(m_Max[i].ToString("F4", System.Globalization.CultureInfo.InvariantCulture));
+            sb.Append("},\"treeWaitMax\":").Append(m_ProbeMax.ToString("F4", System.Globalization.CultureInfo.InvariantCulture))
+              .Append(",\"spikes\":").Append(m_Spikes);
+            return sb.ToString();
+        }
+    }
+}
