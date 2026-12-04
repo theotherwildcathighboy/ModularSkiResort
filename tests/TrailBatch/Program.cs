@@ -12,6 +12,7 @@
 // - T2b (Edit.cs, TB-18..TB-24): handles, snapping, junctions, split / join / cut, the pinned band, the cat-track center line
 // - T3 (TrailSnow.cs, TB-S1..TB-S9): the per-segment snow model, its buffer, ice, continuity, the bill, G-P6 and G-B
 // - T3 look (TrailLook.cs, TB-R1..R8, TB-E1..E7, TB-G1..G4, TB-S10): the ribbon, props along the walls, the groomer spine, T154
+// - T4 (Bowl.cs, TB-B1..TB-B12): the bowl mask rules (CoverageRules.cs): brush, area, pieces, holes, outline, rows, fall lines, money
 // Run from the repo root: dotnet run --project tests/TrailBatch/TrailBatch.csproj -c Release
 // Prints `FAIL  where: msg` lines and one SUMMARY line. Environment.ExitCode = failures (the LiftBatch convention).
 
@@ -55,6 +56,7 @@ namespace TrailBatch
             EditPin();
             TrailSnowTests();
             TrailLookTests();
+            BowlTests();
             Console.WriteLine($"SUMMARY TrailBatch: {s_Checks} checks, {s_Failures} failure(s)");
             Environment.ExitCode = s_Failures;
             return s_Failures;

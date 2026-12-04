@@ -662,6 +662,13 @@ namespace SkiResortMod.Systems
             {
                 for (int i = 0; i < all.Count; i++)
                 {
+                    // A bowl (T4) is its coverage mask, not the strip around its main fall line (wave-2 merge).
+                    if (all[i].Trail.m_Kind == TrailRules.TrailBowl)
+                    {
+                        if (CoverageRules.Hits(m_Trails.InfoOf(all[i].Entity)?.Mask, p))
+                            return true;
+                        continue;
+                    }
                     if (TrailRules.Hits(all[i].Shape, p, 0f, out _))
                         return true;
                 }

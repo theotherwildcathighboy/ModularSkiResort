@@ -705,8 +705,9 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.ToggleTrailToolBinding)),
-                    "Opens or closes the trail tool. Drag along the slope to draw a trail. Ctrl + mouse wheel sets its width. A right " +
-                    "click on a trail deletes it and refunds what it cost. Ctrl+Z undoes the last change. No key by default."
+                    "Opens the trail tool, then the bowl brush, then closes. Drag along the slope to draw a trail, or drag to paint a " +
+                    "bowl. Ctrl + mouse wheel sets the width or the brush size. A right click on a trail or a bowl deletes it and refunds " +
+                    "what it cost. Ctrl+Z undoes the last change. No key by default."
                 },
                 { m_Setting.GetBindingKeyLocaleID(SkiResortSettings.ActToggleTrailTool), "Toggle trail tool" },
                 { m_Setting.GetBindingKeyHintLocaleID(SkiResortSettings.ActToggleTrailTool), "Trail tool" },

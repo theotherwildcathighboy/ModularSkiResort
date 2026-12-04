@@ -470,6 +470,28 @@ namespace SkiResortMod
                 { "SkiResort.Trail.NOTICE_REFUSE_SHAPE", "Not built: the stroke could not become a trail" },
                 { "SkiResort.Trail.NOTICE_REFUSE_MONEY", "Not built: it costs {MONEY}, more than the city has" },
                 { "SkiResort.Trail.NOTICE_REFUSE_UNDO_MONEY", "Not restored: it costs {MONEY}, more than the city has" },
+                // 1.1 T4: the bowl brush (the trail tool's area mode; TrailTooltipSystem.Bowls.cs, TrailSystem.Bowls.cs)
+                { "SkiResort.Trail.PROMPT_BOWL", "Drag to paint a bowl. Paint over a bowl to grow it" },
+                { "SkiResort.Trail.PROMPT_BOWL_HOVER", "Drag to grow this bowl, Shift+drag to make it smaller. Right-click deletes it" },
+                { "SkiResort.Trail.PROMPT_BOWL_PAINTING", "Release to build the bowl" },
+                { "SkiResort.Trail.PROMPT_BOWL_GROWING", "Release to change the bowl" },
+                { "SkiResort.Trail.PROMPT_BOWL_ERASING", "Release to cut this part out of the bowl" },
+                { "SkiResort.Trail.PROMPT_HOVER_BOWL", "Right-click deletes this bowl. The bowl brush reshapes it" },
+                { "SkiResort.Trail.BRUSH", "Brush {W}" },
+                { "SkiResort.Trail.BOWL_RATING", "{BAND}, rated on its outline" },
+                { "SkiResort.Trail.BOWL_SIZE", "Area {A}" },
+                { "SkiResort.Trail.BOWL_FEE", "Bowl fee (one-time)" },
+                { "SkiResort.Trail.BOWL_SMALL", "Too small: a bowl covers at least {MINAREA}" },
+                { "SkiResort.Trail.BOWL_LARGE", "Too large: a bowl covers at most {MAXAREA}" },
+                { "SkiResort.Trail.BOWL_SPLIT", "In pieces: a bowl must be one connected area" },
+                { "SkiResort.Trail.NOTICE_BOWL_BUILT", "{BAND} bowl built for {MONEY}" },
+                { "SkiResort.Trail.NOTICE_BOWL_EDITED", "Bowl changed for {MONEY}, now {BAND}" },
+                { "SkiResort.Trail.NOTICE_BOWL_EDITED_FREE", "Bowl changed, now {BAND}" },
+                { "SkiResort.Trail.NOTICE_REFUSE_BOWL_SMALL", "Not done: a bowl covers at least {MINAREA}" },
+                { "SkiResort.Trail.NOTICE_REFUSE_BOWL_LARGE", "Not done: a bowl covers at most {MAXAREA}" },
+                { "SkiResort.Trail.NOTICE_REFUSE_BOWL_SPLIT", "Not done: a bowl must stay one connected area" },
+                { "SkiResort.Trail.NOTICE_REFUSE_BOWL_FLAT", "Not done: no way down fits through this bowl" },
+                { "SkiResort.Trail.NOTICE_REFUSE_BOWL_EDIT", "A bowl changes with the bowl brush only" },
 
                 // --- Display units (T161) ----------------------------------------------------------------------------
                 // The units the game's formatter does not have. {N} arrives converted for the game's unit setting (DisplayUnits / units.ts).

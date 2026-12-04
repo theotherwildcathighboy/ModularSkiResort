@@ -23,6 +23,7 @@
 //     snap <x> <z> start|end                                         what a stroke end at (x, z) snaps to
 //     ribbon status | rebuild                                       the T3 production ribbons (TrailRibbonSystem)
 //     snow [<target> | all]                                          the T3 snow model of a trail (all: one line per trail, to the log)
+//   T4 bowls: bowl disc | blob | paint | brush | report | lines (TrailDevUISystem.Bowls.cs header)
 // The trigger body only queues; OnUpdate (UIUpdate, main thread) hands requests to TrailSystem (applied at the next PostTool) or reads.
 // Logs: one line per call, "Trail [dev]". No Measurement diagnostics gate: SKI_DEV is the gate.
 
@@ -153,6 +154,8 @@ namespace SkiResortMod.Systems
                     return RibbonCmd(t);
                 case "snow":
                     return SnowCmd(t);
+                case "bowl":
+                    return BowlCmd(t);   // T4 (TrailDevUISystem.Bowls.cs)
                 default:
                     return "unknown command";
             }

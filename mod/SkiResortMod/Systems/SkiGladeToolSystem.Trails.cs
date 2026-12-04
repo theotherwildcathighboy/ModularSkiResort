@@ -34,10 +34,12 @@ namespace SkiResortMod.Systems
                    !EntityManager.HasComponent<Temp>(e);
         }
 
-        /// <summary>A trail a glade can be planned on: any live trail but a cat track.</summary>
+        /// <summary>A trail a glade can be planned on: any live trail but a cat track or a bowl (T4: a bowl's outline is no two-wall strip,
+        /// so TryTrailGeometry's triangles do not fit it; a tree island in a bowl is a hole in its mask instead).</summary>
         private bool IsGladeTrail(Entity e)
         {
-            return IsOurTrail(e) && Trails.RunSource.TryGet(e, out RunSourceView v) && !v.Features.IsCatTrack && v.Outline != null;
+            return IsOurTrail(e) && EntityManager.GetComponentData<SkiTrail>(e).m_Kind != TrailRules.TrailBowl &&
+                   Trails.RunSource.TryGet(e, out RunSourceView v) && !v.Features.IsCatTrack && v.Outline != null;
         }
 
         /// <summary>A run the tool plans on: a run area of a glade-able prefab, or a glade-able trail.</summary>

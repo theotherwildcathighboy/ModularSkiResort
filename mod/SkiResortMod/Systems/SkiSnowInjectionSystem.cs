@@ -981,7 +981,8 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>T3: the trails the measure-only readback keeps measured (their natural snow, TrySampleDepthM).</summary>
+        /// <summary>T3: the trails the measure-only readback keeps measured (their natural snow, TrySampleDepthM). Bowls are not in it (TrailSnowSystem
+        /// skips them); every measure request adds BowlsToMeasure() next to it (T4, wave-2 merge).</summary>
         private int TrailsToMeasure => m_TrailSnow != null ? m_TrailSnow.TrailCount : 0;
 
         /// <summary>T3: a trail's published state or multiplier changed (TrailSnowSystem): the score's watcher re-reads.</summary>
@@ -1227,6 +1228,7 @@ namespace SkiResortMod.Systems
                     BottomY = bottomY,
                     TopY = topY,
                 };
+                BowlSnowInto(run, ref s);   // T4: a bowl reads the vanilla snow grid over its mask (SkiSnowInjectionSystem.Bowls.cs)
             }
             if (!m_SnowLineSystem.IsSnowGatingEnabled())
             {
@@ -1806,14 +1808,14 @@ namespace SkiResortMod.Systems
                 EndSkipIfOpen(stats, now);
                 // A natural-only city reads the snow map through the non-blocking measure-only readback (also ends an open episode when no natural
                 // run is left).
-                MaybeRequestMeasure(frame, "only natural runs are placed", stats.NaturalScheduled + TrailsToMeasure, now);
+                MaybeRequestMeasure(frame, "only natural runs are placed", stats.NaturalScheduled + TrailsToMeasure + BowlsToMeasure(), now);
                 if (stats.NaturalScheduled > 0)
                     SetIdle($"no injected run placed — {stats.NaturalScheduled} natural run(s) and cat track(s) measured only " +
                             $"(async snow-map readback every {RunSnowRules.MeasureIntervalFrames} sim frames)");
                 else
                 {
                     SetIdle("no run polygons placed");
-                    m_NoRunsSettled = stats.NaturalTotal == 0 && stats.UnboundRuns == 0 && TrailsToMeasure == 0;
+                    m_NoRunsSettled = stats.NaturalTotal == 0 && stats.UnboundRuns == 0 && TrailsToMeasure == 0 && BowlsToMeasure() == 0;
                 }
                 return;
             }
@@ -1826,7 +1828,7 @@ namespace SkiResortMod.Systems
                 // T183: no real pass runs here, so the bound injected runs need the measure-only readback too. Without it their snapshot
                 // expires after MaxSnapshotAgeFrames and they fall to the day-mean estimate, which can call a bare run open (a summer city
                 // with no natural run). BuildMask measures them from the measure-only snapshot (ChooseSnapshot).
-                MaybeRequestMeasure(frame, "no managed texel to top up", stats.NaturalScheduled + (totalRuns - stats.UnboundRuns) + TrailsToMeasure, now);
+                MaybeRequestMeasure(frame, "no managed texel to top up", stats.NaturalScheduled + (totalRuns - stats.UnboundRuns) + TrailsToMeasure + BowlsToMeasure(), now);
                 SetIdle(stats.UnboundRuns == totalRuns
                     ? $"all {totalRuns} run(s) UNBOUND — no Ski Area Welcome Sign within " +
                       "5 km owns them; place a gate and the next sweep arms them"
@@ -1858,7 +1860,7 @@ namespace SkiResortMod.Systems
             if (skip != TopupSkip.None)
             {
                 NoteSkip(skip, stats, ambient, now, tMask);
-                MaybeRequestMeasure(frame, skip == TopupSkip.Dry ? "dry skip" : "packed skip", stats.NaturalScheduled + TrailsToMeasure, now);
+                MaybeRequestMeasure(frame, skip == TopupSkip.Dry ? "dry skip" : "packed skip", stats.NaturalScheduled + TrailsToMeasure + BowlsToMeasure(), now);
                 m_LastIdleReason = null;   // not idle: the next idle spell logs again
                 return;
             }

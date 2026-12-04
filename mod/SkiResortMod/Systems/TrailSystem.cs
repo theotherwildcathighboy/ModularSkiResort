@@ -17,6 +17,7 @@
 //   * Edits (T2b, TrailSystem.Edit.cs): the handles' new shape, split at a node, join two chained trails, cut one section out, the kind and
 //     feature flags. Section by section, like lifts: never a delete and redraw. Money through m_Paid; a geometry edit clears the pinned
 //     band (W21). Junctions are rebuilt from the end points (TrailEditRules.FindJunctions), never saved.
+//   * Bowls (T4, TrailSystem.Bowls.cs): a trail of kind TrailBowl that owns its coverage mask (SkiCoverageRow); create and brush edits.
 //   * Sweep (every SweepFrames): a trail whose sign is Null or gone re-links free to the nearest sign in the tether (the 1.0.x paid-orphan
 //     rule). What a deleted sign does to its trails (cascade or orphan) is T2c's consumer parity; until then they become orphans.
 //   * Load: one census line (trails, points, paid, kinds, orphans, malformed buffers) and the 1.0.6 husk count (SkiRunBinding without Area
@@ -68,6 +69,7 @@ namespace SkiResortMod.Systems
             public SkiRulesStamp Stamp;
             public string CustomName;
             public int Refunded;
+            public MaskRow[] Coverage;   // a bowl's SkiCoverageRow buffer as read (T4); null for a corridor trail
         }
 
         /// <summary>One undo step: what it created, changed in place and deleted, and the money it took. Undo books -Charged (a refund
@@ -83,7 +85,7 @@ namespace SkiResortMod.Systems
             public int Charged;
         }
 
-        private enum Op : byte { Create, Delete, Undo, Rename, Edit, Split, Join, Cut, Features }
+        private enum Op : byte { Create, Delete, Undo, Rename, Edit, Split, Join, Cut, Features, Bowl, BowlMask }
 
         private sealed class Request
         {
@@ -96,6 +98,7 @@ namespace SkiResortMod.Systems
             public Entity Target, Other;
             public string Text;
             public string Source;
+            public CoverageMask Coverage;   // Op.Bowl / Op.BowlMask (TrailSystem.Bowls.cs)
         }
 
         private CitySystem m_City;
@@ -275,6 +278,12 @@ namespace SkiResortMod.Systems
                 case Op.Features:
                     SetFeatures(r.Target, r.Kind, r.Mask, r.Flags, r.Source);
                     break;
+                case Op.Bowl:
+                    CreateBowl(r.Coverage, r.Flags, r.Source);
+                    break;
+                case Op.BowlMask:
+                    EditBowl(r.Target, r.Coverage, r.Text, r.Source);
+                    break;
             }
         }
 
@@ -421,6 +430,7 @@ namespace SkiResortMod.Systems
                 s.Points[i] = pts[i];
             if (m_Names.TryGetCustomName(trail, out string custom))
                 s.CustomName = custom;
+            s.Coverage = TakeCoverage(trail);
             return s;
         }
 
@@ -491,6 +501,7 @@ namespace SkiResortMod.Systems
             buf.ResizeUninitialized(s.Points.Length);
             for (int i = 0; i < s.Points.Length; i++)
                 buf[i] = s.Points[i];
+            PutCoverage(e, s.Coverage);
             if (s.HasBinding)
             {
                 SkiRunBinding b = s.Binding;
@@ -522,6 +533,7 @@ namespace SkiResortMod.Systems
             buf.ResizeUninitialized(s.Points.Length);
             for (int i = 0; i < s.Points.Length; i++)
                 buf[i] = s.Points[i];
+            PutCoverage(e, s.Coverage);
             if (s.HasBinding && EntityManager.TryGetComponent(e, out SkiRunBinding now))
             {
                 SkiRunBinding b = s.Binding;
@@ -641,9 +653,11 @@ namespace SkiResortMod.Systems
             int trails = 0, points = 0, orphans = 0, malformed = 0;
             long paid = 0;
             var kinds = new int[5];
+            string bowls;
             using (NativeArray<Entity> es = m_Trails.ToEntityArray(Allocator.Temp))
             {
                 trails = es.Length;
+                bowls = BowlCensus(es.ToArray());
                 for (int i = 0; i < es.Length; i++)
                 {
                     SkiTrail t = EntityManager.GetComponentData<SkiTrail>(es[i]);
@@ -663,7 +677,7 @@ namespace SkiResortMod.Systems
                          $"{JunctionPointCount} point(s) (rebuilt from the end points, never saved); kinds groomed {kinds[1]}, natural {kinds[2]}, " +
                          $"cat track {kinds[3]}, bowl {kinds[4]}, unknown {kinds[0]}; {orphans} without a live sign (re-linked by the sweep), " +
                          $"{malformed} with under 2 points (kept, never deleted on load), {husks} husk(s) with SkiRunBinding and neither Area " +
-                         $"nor SkiTrail (a 1.1 trail through 1.0.6; T5 removes them)");
+                         $"nor SkiTrail (a 1.1 trail through 1.0.6; T5 removes them){bowls}");
         }
 
         // ------------------------------------------------------------------------------------------------------------ reads

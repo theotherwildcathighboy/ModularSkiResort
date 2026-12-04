@@ -28,7 +28,7 @@ Notes...
 ## 1.1.0 (unreleased)
 
 - Save compatible with previous: yes
-- Layout versions: Binding 1, TreeMember 2, SeasonPass 1, HistoryMonth 2, MonthInProgress 2, RunPropMember 1, RunPropSettings 1, LodgeNumber 1, TrackSnow 1, RunName 1, MergedLodge 1, TrackPack 2, RulesStamp 1, PassPlan 1, PassArea 1, CustodyVehicle 1, LiftService 1, Trail 1, TrailPoint 1, TrailSnow 1
+- Layout versions: Binding 1, TreeMember 2, SeasonPass 1, HistoryMonth 2, MonthInProgress 2, RunPropMember 1, RunPropSettings 1, LodgeNumber 1, TrackSnow 1, RunName 1, MergedLodge 1, TrackPack 2, RulesStamp 1, PassPlan 1, PassArea 1, CustodyVehicle 1, LiftService 1, Trail 1, TrailPoint 1, TrailSnow 1, CoverageRow 1
 - Do not load in older versions: yes
 
 **Trails:**
@@ -45,6 +45,12 @@ Notes...
 - Trails show their snow: corduroy where groomed, packed snow, an icy glaze, and the ground where the snow is gone.
 - Snow guns and light masts stand along the edges of trails with snowmaking or lights.
 - At night, snow groomers drive the groomed trails and cat tracks.
+
+**Bowls:**
+- Bowls are painted with a brush: press the trail tool key a second time for the bowl brush, then drag over the slope. Ctrl + mouse wheel sets the brush size.
+- Paint over a bowl to grow it. Shift + drag cuts a part out of it, so a stand of trees can stay inside a bowl.
+- A bowl costs its build fee by area. Deleting it refunds everything it paid, and Ctrl+Z undoes the last bowl change.
+- A bowl is ungroomed natural snow. Skiers enter at its top and leave at its lowest point.
 
 **Lifts:**
 - Skiers line up at the lifts, ride the chairs, cabins and trams, and get off at the top.

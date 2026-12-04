@@ -117,6 +117,11 @@ namespace SkiResortMod.Systems
             // Closes critique finding 7: the wear field and the groom / ice frame stamps (stamps, never ages).
             new Layout("SkiTrailSnow", "TrailSnow", KindBuffer,
                 new LayoutVersion(1, 25, "m_DepthMm:i32 m_Wear:i32 m_GroomFrame:i32 m_IceFrame:i32 m_Flags:i32 m_Aux:i32")),
+            // 1.1 T4 (bowls): a Bowl-kind trail's coverage mask, a NEW buffer type on the trail entity (LAYOUT-REVIEW row 20; PLAN-1.1 T4).
+            // 64 cells of one u8 coverage per element; m_Key = grid row (high 16) and 64-cell column chunk (low 16) of a world grid of
+            // SkiTrail.m_StepCm cells (SkiCoverageRow.cs "THE SAVE CONTRACT"). Final order at the wave-2 merge: TrailSnow (19, T3) before it.
+            new Layout("SkiCoverageRow", "CoverageRow", KindBuffer,
+                new LayoutVersion(1, 69, "m_Key:i32 m_C0:i64 m_C1:i64 m_C2:i64 m_C3:i64 m_C4:i64 m_C5:i64 m_C6:i64 m_C7:i64")),
         };
         // FROZEN-END
 
