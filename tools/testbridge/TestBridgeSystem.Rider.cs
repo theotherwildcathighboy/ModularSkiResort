@@ -229,21 +229,31 @@ namespace SkiTestBridge
         }
 
         // The W14 vanish gate (rider watch / watchread): the seated riders and a control group of ordinary walkers near them, snapshot at
-        // one frame. watchread counts, per group, the creatures gone since (not Exists or Deleted). Riders still seated are left out; the
-        // gate is released share <= control share over the same window.
-        private List<Entity> m_WatchRiders = new List<Entity>(), m_WatchControl = new List<Entity>();
+        // one frame with each creature's citizen and Target. watchread sorts each group's creatures that are gone since (not Exists or
+        // Deleted): ARRIVED = the citizen is now in the building it was walking to (CurrentBuilding == the watched Target), VANISHED =
+        // every other gone creature (a no-path despawn, a stuck loop). Riders still seated are left out. Gate: released vanished share
+        // <= control vanished share over the same window. The raw gone shares are reported too.
+        private List<(Entity c, Entity z, Entity t)> m_WatchRiders = new List<(Entity, Entity, Entity)>(), m_WatchControl = new List<(Entity, Entity, Entity)>();
         private uint m_WatchFrame;
+
+        private (Entity c, Entity z, Entity t) WatchEntry(Entity c)
+        {
+            EntityManager em = EntityManager;
+            Entity z = em.HasComponent<Game.Creatures.Resident>(c) ? em.GetComponentData<Game.Creatures.Resident>(c).m_Citizen : Entity.Null;
+            Entity t = em.HasComponent<Target>(c) ? em.GetComponentData<Target>(c).m_Target : Entity.Null;
+            return (c, z, t);
+        }
 
         private JObject RiderWatch(JObject args)
         {
             EntityManager em = EntityManager;
-            m_WatchRiders = SeatScan(out int _).Select(r => r.creature).ToList();
+            m_WatchRiders = SeatScan(out int _).Select(r => WatchEntry(r.creature)).ToList();
             float2 near = float2.zero;
             if (args["at"] is JArray a)
                 near = new float2((float)a[0], (float)a[1]);
             else if (m_WatchRiders.Count > 0)
-                near = m_WatchRiders.Aggregate(float2.zero, (s, c) => s + em.GetComponentData<InterpolatedTransform>(c).m_Position.xz) / m_WatchRiders.Count;
-            m_WatchControl = SeatPickWalkers(near, (int?)args["n"] ?? 300);
+                near = m_WatchRiders.Aggregate(float2.zero, (s, w) => s + em.GetComponentData<InterpolatedTransform>(w.c).m_Position.xz) / m_WatchRiders.Count;
+            m_WatchControl = SeatPickWalkers(near, (int?)args["n"] ?? 300).Select(WatchEntry).ToList();
             m_WatchFrame = m_Simulation.frameIndex;
             Mod.Log.Info($"RiderOp watch: {m_WatchRiders.Count} riders, {m_WatchControl.Count} control walkers near ({near.x:F0}, {near.y:F0}) at frame {m_WatchFrame}");
             return new JObject { ["riders"] = m_WatchRiders.Count, ["control"] = m_WatchControl.Count, ["at"] = new JArray(near.x, near.y), ["frame"] = m_WatchFrame };
@@ -253,27 +263,30 @@ namespace SkiTestBridge
         {
             EntityManager em = EntityManager;
             bool Gone(Entity c) => !em.Exists(c) || em.HasComponent<Deleted>(c);
-            int seated = 0, released = 0, releasedGone = 0, walking = 0, controlGone = 0;
-            foreach (Entity c in m_WatchRiders)
+            bool Arrived((Entity c, Entity z, Entity t) w) => w.t != Entity.Null && w.z != Entity.Null && em.Exists(w.z) && !em.HasComponent<Deleted>(w.z) &&
+                em.HasComponent<CurrentBuilding>(w.z) && em.GetComponentData<CurrentBuilding>(w.z).m_CurrentBuilding == w.t;
+            int seated = 0, released = 0, rGone = 0, rArrived = 0, walking = 0, cGone = 0, cArrived = 0;
+            foreach (var w in m_WatchRiders)
             {
-                if (Gone(c)) { released++; releasedGone++; continue; }
-                if (em.HasComponent<CurrentVehicle>(c)) { seated++; continue; }
+                if (Gone(w.c)) { released++; rGone++; if (Arrived(w)) rArrived++; continue; }
+                if (em.HasComponent<CurrentVehicle>(w.c)) { seated++; continue; }
                 released++;
-                if (em.HasComponent<HumanCurrentLane>(c) && em.GetComponentData<HumanCurrentLane>(c).m_Lane != Entity.Null)
+                if (em.HasComponent<HumanCurrentLane>(w.c) && em.GetComponentData<HumanCurrentLane>(w.c).m_Lane != Entity.Null)
                     walking++;
             }
-            foreach (Entity c in m_WatchControl)
-                if (Gone(c))
-                    controlGone++;
-            float rs = released > 0 ? releasedGone / (float)released : 0f, cs = m_WatchControl.Count > 0 ? controlGone / (float)m_WatchControl.Count : 0f;
+            foreach (var w in m_WatchControl)
+                if (Gone(w.c)) { cGone++; if (Arrived(w)) cArrived++; }
+            int n = m_WatchControl.Count;
+            float rs = released > 0 ? (rGone - rArrived) / (float)released : 0f, cs = n > 0 ? (cGone - cArrived) / (float)n : 0f;
             bool pass = released > 0 && rs <= cs;
-            Mod.Log.Info($"RiderOp watchread: released {releasedGone}/{released} gone ({rs:P1}), control {controlGone}/{m_WatchControl.Count} gone ({cs:P1}), " +
-                         $"{seated} still seated, {walking} released on a lane, over {m_Simulation.frameIndex - m_WatchFrame} frames: {(pass ? "PASS" : "FAIL")}");
+            Mod.Log.Info($"RiderOp watchread: released {released}: gone {rGone} (arrived {rArrived}, vanished {rGone - rArrived} = {rs:P1}), on a lane {walking}; " +
+                         $"control {n}: gone {cGone} (arrived {cArrived}, vanished {cGone - cArrived} = {cs:P1}); {seated} still seated; over " +
+                         $"{m_Simulation.frameIndex - m_WatchFrame} frames: {(pass ? "PASS" : "FAIL")}");
             return new JObject
             {
-                ["seated"] = seated, ["released"] = released, ["releasedGone"] = releasedGone, ["releasedOnLane"] = walking, ["releasedShare"] = rs,
-                ["control"] = m_WatchControl.Count, ["controlGone"] = controlGone, ["controlShare"] = cs, ["frames"] = m_Simulation.frameIndex - m_WatchFrame,
-                ["pass"] = pass,
+                ["seated"] = seated, ["released"] = released, ["releasedGone"] = rGone, ["releasedArrived"] = rArrived, ["releasedOnLane"] = walking,
+                ["releasedShare"] = rs, ["control"] = n, ["controlGone"] = cGone, ["controlArrived"] = cArrived, ["controlShare"] = cs,
+                ["frames"] = m_Simulation.frameIndex - m_WatchFrame, ["pass"] = pass,
             };
         }
     }
