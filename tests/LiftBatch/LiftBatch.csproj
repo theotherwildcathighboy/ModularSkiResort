@@ -75,6 +75,9 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiCarrierRules.cs" Link="SkiCarrierRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\GroomerCenterline.cs" Link="GroomerCenterline.cs" />
     <Compile Include="SkiCarrierTests.cs" />
+    <!-- The run graph (1.1 S1b): chains, merges, bowls, run-outs, the closure, picks by ability and reach, traffic (RG-1..RG-10). -->
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiRunGraphRules.cs" Link="SkiRunGraphRules.cs" />
+    <Compile Include="RunGraphTests.cs" />
     <!-- Runs linked to a served run are served. -->
     <Compile Include="ServedLinkTests.cs" />
     <!-- The pure tower planner and its tests. -->

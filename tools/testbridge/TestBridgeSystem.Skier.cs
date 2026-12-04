@@ -7,6 +7,9 @@
 //   endless  {on (true)}: every skier whose bottom lift takes riders goes another lap (the 99-lap soak); on:false = the time budget.
 //   timing   {on (true)}: the job completes right after scheduling and DevRead reports its time as jobMs (perf runs only).
 //   counts   {run (id)}: the T3 hook, skiers per 10 m segment of that run.
+//   graph    SkiCarrierSystem.DevGraph (1.1 S1b): the run graph's counts (ends to a lift, onto a run, by a run-out, nowhere), the lift
+//            share, the S1b counters (chained, deadEnd, runOutHome, runOutLap, rehosted, trafficPushes) and one row per spine with its
+//            exits (L lift base, O run-out, R run with the entry arc). The merge pass's "share of run ends that reach a lift" read.
 //   pose     the stance's dev override (DECISIONS 718, STANCE-SPIKE.md), SkiCarrierSystem.DevStance. Every field is optional and keeps
 //            the live value when absent: {reset (false: the production values first), on (true; false = everyone Standing, the old
 //            e-scooter stance), activity (the skiers' ActivityType name or "relabel"), t (the held frame as a fraction of the clip, -1 =
@@ -58,6 +61,7 @@ namespace SkiTestBridge
                         return r;
                     }
                 case "check": return JObject.Parse((string)CarrierCall("DevCheck"));
+                case "graph": return JObject.Parse((string)CarrierCall("DevGraph"));
                 case "endless":
                     CarrierCall("DevEndless", (bool?)args["on"] ?? true);
                     return new JObject { ["endless"] = (bool?)args["on"] ?? true, ["frame"] = m_Simulation.frameIndex };
@@ -88,7 +92,7 @@ namespace SkiTestBridge
                         r["frame"] = m_Simulation.frameIndex;
                         return r;
                     }
-                default: throw new ArgumentException($"skier: unknown action '{action}' (read, check, endless, timing, counts, pose, poseread, riders)");
+                default: throw new ArgumentException($"skier: unknown action '{action}' (read, check, graph, endless, timing, counts, pose, poseread, riders)");
             }
         }
 

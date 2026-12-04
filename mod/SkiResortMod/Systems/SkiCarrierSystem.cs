@@ -43,8 +43,15 @@
 // Phase: Modification4B, AFTER SkiRiderSystem (its TopHandoff runs inside it) and BEFORE SkiCustodyHeal (Mod.cs). Main thread: events,
 // handoffs, structural changes (rare). Per frame: one IJobParallelFor over the carriers on Dependency, terrain heights as a CPU reader.
 // Hook for T3: SkierCounts(run) gives skiers per SegmentM segment of a run.
+// S1b (PLAN-1.1 "S1b Run graph on trails", SkiCarrierSystem.Graph.cs): the spines come from the trails' own points (a trail), a bowl's fall
+// lines (TrailSystem.LinesOf: one spine per line, entry in the top band, all ending at the exit) or the 1.0.x run area's centerline (above);
+// the run graph (SkiRunGraphRules) chains a run's end to a lift base, another run or a run-out, the skier picks by ability and by "leads back
+// to a lift", the real per-segment traffic goes to TrailSnowSystem.SetTraffic, a run whose end leads nowhere is named in the hub
+// (RunLive.runEnd) and in the "Skiers [graph]" line. A chain keeps the skier on its carrier (no seat change): only the carrier's m_Host moves to
+// the next run, so a load adopts it on the run it skis.
 // LOG DISCIPLINE: "Skiers" lines: created, the stance and gear lines once per load, ARMED + adoption per load, one line per removal
-// event, a summary of handoffs every 4096 frames while skiers ski, an EXCEPTION line that disables the system for the load.
+// event, a summary of handoffs every 4096 frames while skiers ski, the graph line when its counts change, an EXCEPTION line that disables
+// the system for the load.
 
 using System;
 using System.Collections.Generic;
@@ -92,7 +99,8 @@ namespace SkiResortMod.Systems
         private const int SummaryEveryFrames = 4096;
 
         private const byte FlagNearEnd = 1, FlagAtEnd = 2, FlagLost = 4, FlagGone = 8;
-        private const byte PhaseSki = 0, PhaseLeadOut = 1, PhaseHome = 2;
+        // S1b: PhaseChain = at the end, onto the next run (NextSpine at NextEntry); PhaseHomeOut = a run-out to a base, released there.
+        private const byte PhaseSki = 0, PhaseLeadOut = 1, PhaseHome = 2, PhaseChain = 3, PhaseHomeOut = 4;
 
         /// <summary>One packed spine in the native arrays.</summary>
         private struct SpineSlice
@@ -106,6 +114,11 @@ namespace SkiResortMod.Systems
         {
             public Entity Carrier, Body, Run, Gear, Poles, Base;   // Gear: skis or board
             public int Slice;            // the spine slice, -1 = none (held still)
+            public int SpineId;          // S1b: the spine (Spine.Id) it skis; a bowl has one per fall line
+            public int NextSpine;        // S1b: PhaseChain's next spine and its entry arc
+            public float NextEntry;
+            public byte Hops;            // S1b: runs chained since the lift (SkiRunGraphRules.MaxHops)
+            public int GoneFrames;       // S1b: frames since its run left (waiting for a successor: a split, a conversion)
             public float S;
             public SkiPath Path;
             public SkiLine Line;
@@ -245,18 +258,50 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>One run's spine (managed side).</summary>
-        private sealed class Spine
+        private const byte SourceArea = 0, SourceTrail = 1, SourceBowl = 2;
+
+        /// <summary>One run of the catalog (a 1.0.x run area, a trail or a bowl) and its spines (managed side).</summary>
+        private sealed class RunEntry
         {
             public Entity Run;
             public string Name;
-            public float2[] Outline;     // the catalog's array: a new reference = the outline moved
+            public float2[] Outline;     // the catalog's array: a new reference = the outline moved (the trail, the mask)
             public float2 TopXZ;
             public sbyte Band;
+            public bool Open = true;     // the player's open flag (catalog row): a closed run takes no skiers (S1b)
             public bool Owed, Seen;
-            public UniformSpine U;       // Pos == null: no spine (the centerline failed)
+            public byte Source;          // SourceArea / SourceTrail / SourceBowl
+            public Entity TrailSource;   // SkiTrail.m_Source (a converted run's old area), Null otherwise
+            public RunFeatures Features;
+            public readonly List<Spine> Spines = new List<Spine>();   // empty: no spine (the centerline failed, a bowl with no line)
+        }
+
+        /// <summary>One spine of a run (managed side): the run's centerline or trail spine, or one fall line of a bowl.</summary>
+        private sealed class Spine
+        {
+            public int Id;
+            public RunEntry Owner;
+            public int Line;             // a bowl's fall line index, else 0
+            public UniformSpine U;       // Pos == null: no spine
             public float Length, UsableRef;
             public int Slice = -1;
+            // trails (S1b traffic): the spine runs against the points when Reversed; the trail's own length and T3's segments
+            public bool Reversed;
+            public float TrailLengthM;
+            public int Segments;
+            public float[] SegCapacity;  // comfortable skiers at once per segment (SkiRunGraphRules.SegmentCapacity)
+            public double[] Acc;         // skier-frames per segment since the last push, and the frames they cover
+            public double AccFrames;
+            public float[] Load;         // the last load pushed (smoothed)
+            // the graph (SkiCarrierSystem.Graph.cs)
+            public int Graph = -1;       // index into m_GraphRuns, -1 = not in the graph yet
+            public bool Reach = true;    // its end leads back to a lift (true until the first graph)
+            public bool Reachable;       // a lift top or a reachable run's end leads onto it
+
+            public Entity Run => Owner.Run;
+            public string Name => Owner.Name;
+            public sbyte Band => Owner.Band;
+            public float2[] Outline => Owner.Outline;
         }
 
         private struct Candidate
@@ -271,6 +316,8 @@ namespace SkiResortMod.Systems
         private PrefabSystem m_Prefabs;
         private SkiRiderSystem m_Riders;
         private SkiRunCatalogSystem m_Catalog;
+        private TrailSystem m_Trails;
+        private TrailSnowSystem m_TrailSnow;
         private EntityQuery m_Seated, m_Marked, m_DeletedMarked;
 
         private NativeList<CarrierState> m_States;
@@ -280,12 +327,16 @@ namespace SkiResortMod.Systems
         private JobHandle m_Job;
         private bool m_Allocated;
 
-        private readonly List<Spine> m_Spines = new List<Spine>();
-        private readonly Dictionary<Entity, Spine> m_SpineByRun = new Dictionary<Entity, Spine>();
+        private readonly List<RunEntry> m_RunList = new List<RunEntry>();
+        private readonly Dictionary<Entity, RunEntry> m_Runs = new Dictionary<Entity, RunEntry>();
+        private readonly List<Spine> m_Spines = new List<Spine>();            // every live spine (rebuilt with the run list)
+        private readonly Dictionary<int, Spine> m_SpineById = new Dictionary<int, Spine>();
+        private int m_NextSpineId = 1;
         private readonly Dictionary<Entity, List<Candidate>> m_TopCache = new Dictionary<Entity, List<Candidate>>();
         private readonly List<RideLoop> m_Lifts = new List<RideLoop>();
         private readonly List<(Entity Carrier, Entity Body, Entity Gear, Entity Poles)> m_Retire = new List<(Entity, Entity, Entity, Entity)>();
         private readonly List<sbyte> m_BandScratch = new List<sbyte>();
+        private readonly List<bool> m_ReachScratch = new List<bool>();
         private readonly Func<Entity, Entity, bool> m_Handoff;
 
         private Entity m_CarrierPrefab;
@@ -320,6 +371,8 @@ namespace SkiResortMod.Systems
             m_Prefabs = World.GetOrCreateSystemManaged<PrefabSystem>();
             m_Riders = World.GetOrCreateSystemManaged<SkiRiderSystem>();
             m_Catalog = World.GetOrCreateSystemManaged<SkiRunCatalogSystem>();
+            m_Trails = World.GetOrCreateSystemManaged<TrailSystem>();
+            m_TrailSnow = World.GetOrCreateSystemManaged<TrailSnowSystem>();
             m_Seated = GetEntityQuery(new EntityQueryDesc
             {
                 All = new[] { ComponentType.ReadOnly<Game.Creatures.Resident>(), ComponentType.ReadOnly<CurrentVehicle>() },
@@ -401,8 +454,12 @@ namespace SkiResortMod.Systems
                 m_Half.Clear();
                 m_Slices.Clear();
             }
+            m_RunList.Clear();
+            m_Runs.Clear();
             m_Spines.Clear();
-            m_SpineByRun.Clear();
+            m_SpineById.Clear();
+            m_NextSpineId = 1;
+            ForgetGraph();
             m_TopCache.Clear();
             m_Lifts.Clear();
             m_Retire.Clear();
@@ -436,22 +493,27 @@ namespace SkiResortMod.Systems
                     SetUpPrefab();
                 RetireCarriers();
                 SyncSpines();
+                UpdateGraph();
                 if (m_AdoptPending)
                     Adopt();
                 if (m_States.Length > 0)
                 {
                     HandleEvents();
+                    SampleTraffic();
                     if (m_States.Length > 0)
                         Schedule(dt);
                 }
+                PushTraffic();
                 if (m_Frame % SummaryEveryFrames == 0 && m_States.Length > 0)
-                    Mod.Log.Info($"Skiers: {m_States.Length} on the runs; started {m_Started}, laps {m_Laps}, home {m_Home}, no run at the top {m_NoRun}, " +
-                                 $"line refused {m_LineFail}, lost {m_Lost}, at frame {m_Simulation.frameIndex}");
+                    Mod.Log.Info($"Skiers: {m_States.Length} on the runs; started {m_Started}, laps {m_Laps}, home {m_Home} ({m_DeadEnd} at a run that " +
+                                 $"leads nowhere, {m_RunOutHome} after a run-out), chained {m_Chained}, run-outs to a line {m_RunOutLap}, rehosted {m_Rehosted}, " +
+                                 $"no run at the top {m_NoRun}, line refused {m_LineFail}, lost {m_Lost}, at frame {m_Simulation.frameIndex}");
             }
             catch (Exception e)
             {
                 m_Disabled = true;
                 m_Riders.TopHandoff = null;   // L1 releases at the top again
+                DropTraffic();                // T3's estimate again
                 Mod.Log.Error($"!!! {nameof(SkiCarrierSystem)} EXCEPTION — skiers off until the next load (skiers on the runs stay seated; SkiCustodyHeal " +
                               $"releases them when their run is gone):\n{e}");
             }
@@ -612,100 +674,159 @@ namespace SkiResortMod.Systems
 
         // ================================================================ spines
 
-        /// <summary>Catalog rows -> spines at the catalog's cadence; at most one centerline build per frame; the native arrays repacked
+        /// <summary>Catalog rows -> runs at the catalog's cadence; at most one run's spines built per frame; the native arrays repacked
         /// after any change.</summary>
         private void SyncSpines()
         {
-            EntityManager em = EntityManager;
             if (m_Catalog.Rebuilds != m_SyncedRebuilds)
             {
                 m_SyncedRebuilds = m_Catalog.Rebuilds;
-                foreach (Spine sp in m_Spines)
-                    sp.Seen = false;
+                foreach (RunEntry run in m_RunList)
+                    run.Seen = false;
                 int rows = m_Catalog.RowCount;
                 for (int r = 0; r < rows; r++)
                 {
                     SkiRunCatalogSystem.RunRow row = m_Catalog.GetRow(r);
                     if (!row.Bound || row.OutlineXZ == null || row.OutlineXZ.Length < 3)
                         continue;
-                    if (!m_SpineByRun.TryGetValue(row.Entity, out Spine sp))
+                    if (!m_Runs.TryGetValue(row.Entity, out RunEntry run))
                     {
-                        sp = new Spine { Run = row.Entity };
-                        m_Spines.Add(sp);
-                        m_SpineByRun[row.Entity] = sp;
+                        run = new RunEntry { Run = row.Entity };
+                        m_RunList.Add(run);
+                        m_Runs[row.Entity] = run;
                     }
-                    sp.Seen = true;
-                    sp.Name = row.Name;
-                    if (sp.Band != row.Band)
+                    run.Seen = true;
+                    run.Name = row.Name;
+                    run.Features = row.Features;
+                    if (run.Band != row.Band || run.Open != row.Open)
                     {
-                        sp.Band = row.Band;
+                        run.Band = row.Band;
+                        run.Open = row.Open;
                         m_TopCache.Clear();
+                        m_GraphOwed = true;
                     }
-                    if (!ReferenceEquals(sp.Outline, row.OutlineXZ))
+                    if (!ReferenceEquals(run.Outline, row.OutlineXZ))
                     {
-                        sp.Outline = row.OutlineXZ;
-                        sp.TopXZ = row.NodeTopPos.xz;
-                        sp.Owed = true;
+                        run.Outline = row.OutlineXZ;
+                        run.TopXZ = row.NodeTopPos.xz;
+                        run.Owed = true;
                         m_AnyOwed = true;
                     }
                 }
-                for (int i = m_Spines.Count - 1; i >= 0; i--)
+                for (int i = m_RunList.Count - 1; i >= 0; i--)
                 {
-                    if (m_Spines[i].Seen)
+                    if (m_RunList[i].Seen)
                         continue;
-                    DropSpine(i);
+                    DropRun(i);
                 }
             }
-            for (int i = m_Spines.Count - 1; i >= 0; i--)
-                if (!Live(m_Spines[i].Run))
-                    DropSpine(i);
-            BuildOneSpine();
+            for (int i = m_RunList.Count - 1; i >= 0; i--)
+                if (!Live(m_RunList[i].Run))
+                    DropRun(i);
+            BuildOneRun();
             if (m_RepackOwed)
                 Repack();
         }
 
-        private void DropSpine(int i)
+        private void DropRun(int i)
         {
-            Spine sp = m_Spines[i];
-            m_SpineByRun.Remove(sp.Run);
-            m_Spines.RemoveAt(i);
-            m_TopCache.Clear();
-            m_RepackOwed = true;
+            RunEntry run = m_RunList[i];
+            m_Runs.Remove(run.Run);
+            m_RunList.RemoveAt(i);
+            if (run.TrailSource != Entity.Null)
+                m_SourceOf[run.Run] = run.TrailSource;   // a deleted trail's old area: where its skiers may go when the area comes back (Undo)
+            foreach (Spine sp in run.Spines)
+                m_SpineById.Remove(sp.Id);
+            run.Spines.Clear();
+            RelistSpines();
+            if (run.Source == SourceTrail)
+                m_TrafficGone.Add(run.Run);
         }
 
-        private void BuildOneSpine()
+        /// <summary>m_Spines = every spine of every run, in run order.</summary>
+        private void RelistSpines()
+        {
+            m_Spines.Clear();
+            foreach (RunEntry run in m_RunList)
+                m_Spines.AddRange(run.Spines);
+            m_TopCache.Clear();
+            m_RepackOwed = true;
+            m_GraphOwed = true;
+        }
+
+        /// <summary>Builds the spines of one owed run: a trail from its own points, a bowl from its fall lines (TrailSystem.LinesOf), a 1.0.x
+        /// run area from its outline's centerline (S1a). Its skiers are re-projected.</summary>
+        private void BuildOneRun()
         {
             if (!m_AnyOwed)
                 return;
             m_AnyOwed = false;
-            foreach (Spine sp in m_Spines)
+            foreach (RunEntry run in m_RunList)
             {
-                if (!sp.Owed)
+                if (!run.Owed)
                     continue;
-                sp.Owed = false;
-                GroomerPath path = GroomerCenterline.Build(sp.Outline, out GroomerPathFail fail);
-                if (path == null || path.Points == null || path.Points.Length < 2)
+                run.Owed = false;
+                foreach (Spine old in run.Spines)
+                    m_SpineById.Remove(old.Id);
+                run.Spines.Clear();
+                run.Source = SourceArea;
+                run.TrailSource = Entity.Null;
+                string fail = null;
+                if (m_Trails.IsLiveTrail(run.Run))
                 {
-                    sp.U = default;
-                    sp.Length = 0f;
-                    m_SpineFails++;
-                    Mod.Log.Info($"Skiers [spine]: run \"{sp.Name}\" has no centerline ({fail}); no skiers on it until its outline changes");
+                    SkiTrail trail = EntityManager.GetComponentData<SkiTrail>(run.Run);
+                    run.TrailSource = trail.m_Source;
+                    if (trail.m_Kind == TrailRules.TrailBowl)
+                    {
+                        run.Source = SourceBowl;
+                        BowlLines lines = m_Trails.LinesOf(run.Run);
+                        if (lines == null || lines.Lines.Count == 0)
+                            fail = "no fall line";
+                        else
+                            for (int k = 0; k < lines.Lines.Count; k++)
+                                AddSpine(run, lines.Lines[k].Pos, lines.Lines[k].Width, k, false, null, 0);
+                    }
+                    else
+                    {
+                        run.Source = SourceTrail;
+                        TrailShape shape = m_Trails.ShapeOf(run.Run);
+                        if (shape.Count < 2)
+                            fail = "under 2 points";
+                        else
+                        {
+                            float2[] pts = (float2[])shape.Pos.Clone();
+                            float[] w = (float[])shape.Width.Clone();
+                            bool reversed = HeightAt(pts[0]) < HeightAt(pts[pts.Length - 1]);   // ski downhill, whatever way it was drawn
+                            if (reversed)
+                            {
+                                Array.Reverse(pts);
+                                Array.Reverse(w);
+                            }
+                            AddSpine(run, pts, w, 0, reversed, shape, trail.m_StepCm);
+                        }
+                    }
                 }
                 else
                 {
-                    float2[] pts = (float2[])path.Points.Clone();
-                    float[] w = SkiCarrierRules.WidthsFromOutline(pts, sp.Outline);
-                    SkiCarrierRules.OrientDownhill(pts, w, sp.TopXZ);
-                    var poly = new PolylineSpine(pts, w);
-                    sp.U = UniformSpine.Of(ref poly);
-                    sp.Length = sp.U.LengthM;
-                    sp.UsableRef = SkiCarrierRules.UsableRef(sp.U.Half);
-                    m_SpineBuilds++;
+                    GroomerPath path = GroomerCenterline.Build(run.Outline, out GroomerPathFail gf);
+                    if (path == null || path.Points == null || path.Points.Length < 2)
+                        fail = gf.ToString();
+                    else
+                    {
+                        float2[] pts = (float2[])path.Points.Clone();
+                        float[] w = SkiCarrierRules.WidthsFromOutline(pts, run.Outline);
+                        SkiCarrierRules.OrientDownhill(pts, w, run.TopXZ);
+                        AddSpine(run, pts, w, 0, false, null, 0);
+                    }
                 }
-                m_TopCache.Clear();
-                m_RepackOwed = true;
-                Reproject(sp);
-                foreach (Spine other in m_Spines)
+                if (run.Spines.Count == 0)
+                {
+                    m_SpineFails++;
+                    Mod.Log.Info($"Skiers [spine]: run \"{run.Name}\" has no spine ({fail ?? "too short"}); no skiers on it until it changes");
+                }
+                RelistSpines();
+                Reproject(run);
+                foreach (RunEntry other in m_RunList)
                     if (other.Owed)
                     {
                         m_AnyOwed = true;
@@ -715,7 +836,25 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>Every spine with points into the native arrays; every carrier's slice index follows its run.</summary>
+        /// <summary>One spine of a run from points in skiing order and their FULL widths. <paramref name="trailShape"/> (a trail): the trail's
+        /// own shape, for T3's segments.</summary>
+        private void AddSpine(RunEntry run, float2[] pts, float[] fullWidths, int line, bool reversed, TrailShape trailShape, int stepCm)
+        {
+            var poly = new PolylineSpine(pts, fullWidths);
+            if (poly.LengthM < 2f * SkiCarrierRules.PackStepM)
+                return;
+            var sp = new Spine { Id = m_NextSpineId++, Owner = run, Line = line, Reversed = reversed };
+            sp.U = UniformSpine.Of(ref poly);
+            sp.Length = sp.U.LengthM;
+            sp.UsableRef = SkiCarrierRules.UsableRef(sp.U.Half);
+            if (trailShape != null)
+                SetSegments(sp, trailShape, stepCm);
+            run.Spines.Add(sp);
+            m_SpineById[sp.Id] = sp;
+            m_SpineBuilds++;
+        }
+
+        /// <summary>Every spine with points into the native arrays; every carrier's slice index follows its spine.</summary>
         private void Repack()
         {
             m_RepackOwed = false;
@@ -740,37 +879,130 @@ namespace SkiResortMod.Systems
             for (int i = 0; i < m_States.Length; i++)
             {
                 CarrierState c = m_States[i];
-                c.Slice = m_SpineByRun.TryGetValue(c.Run, out Spine sp) ? sp.Slice : -1;
+                c.Slice = m_SpineById.TryGetValue(c.SpineId, out Spine sp) ? sp.Slice : -1;
+                if (c.Phase == PhaseChain && !m_SpineById.ContainsKey(c.NextSpine))
+                {
+                    c.Phase = PhaseSki;   // the next run changed under it: decide again at the end
+                    c.Decided = 0;
+                }
                 m_States[i] = c;
             }
         }
 
-        /// <summary>A run's outline moved: its skiers continue from the nearest point of the new spine (their own line, no glide). A run
-        /// that lost its spine leaves its skiers still until HandleEvents sends them to the line or home.</summary>
-        private void Reproject(Spine sp)
+        /// <summary>A run's shape moved: its skiers continue from the nearest point of its new spines (their own line, no glide). A skier
+        /// left far from them (a trail split, a cut) moves onto the spine it now stands on, if any (Rehost). A run that lost every spine
+        /// leaves its skiers still until HandleEvents sends them on.</summary>
+        private void Reproject(RunEntry run)
         {
             for (int i = 0; i < m_States.Length; i++)
             {
                 CarrierState c = m_States[i];
-                if (c.Run != sp.Run)
+                if (c.Run != run.Run)
                     continue;
-                if (sp.U.Pos == null)
+                Spine best = null;
+                float bestS = 0f, bestD = float.MaxValue;
+                foreach (Spine sp in run.Spines)
                 {
-                    c.Slice = -1;
-                    m_States[i] = c;
-                    continue;
+                    float s = SkiCarrierRules.NearestArc(ref sp.U, c.LastPos.xz, out float d);
+                    if (d < bestD)
+                    {
+                        bestD = d;
+                        bestS = s;
+                        best = sp;
+                    }
                 }
-                float s = SkiCarrierRules.NearestArc(ref sp.U, c.LastPos.xz, out _);
-                c.S = s;
-                c.Path = new SkiPath { SStart = 0f, SEnd = sp.Length, GlideFrom = c.LastPos.xz, GlideLen = 0f };
-                c.Line = SkiCarrierRules.FitToRun(c.Line, sp.UsableRef);
-                c.Phase = PhaseSki;
-                c.Decided = 0;
-                c.Flags = 0;
+                if (best == null || bestD > HalfAt(best, bestS) + SkiRunGraphRules.JoinMarginM)
+                {
+                    if (Rehost(ref c, Entity.Null))
+                    {
+                        m_States[i] = c;
+                        continue;
+                    }
+                    if (best == null)
+                    {
+                        c.Slice = -1;
+                        m_States[i] = c;
+                        continue;
+                    }
+                }
+                MoveOnto(ref c, best, bestS, false);
                 m_States[i] = c;
                 m_Reprojected++;
             }
         }
+
+        /// <summary>Puts a skier state on a spine at arc s, its line fitted to the run, the bottom decided again. A chain (<paramref name="chain"/>)
+        /// enters there: the path starts at s with a glide from where the skier is (the lane eases in). A re-projection keeps its lane: the path
+        /// starts at the spine's top and the skier continues at s. The carrier's m_Host follows the run (a load adopts it there).</summary>
+        private void MoveOnto(ref CarrierState c, Spine sp, float s, bool chain)
+        {
+            if (c.Run != sp.Run && Live(c.Carrier) && EntityManager.HasComponent<SkiCustodyVehicle>(c.Carrier))
+                EntityManager.SetComponentData(c.Carrier, EntityManager.GetComponentData<SkiCustodyVehicle>(c.Carrier).WithHost(sp.Run));
+            c.Run = sp.Run;
+            c.SpineId = sp.Id;
+            c.Slice = sp.Slice;
+            if (chain)
+            {
+                sp.U.Sample(s, out float2 entry, out _, out _);
+                c.Path = new SkiPath { SStart = s, SEnd = sp.Length, GlideFrom = c.LastPos.xz, GlideLen = math.max(1f, math.distance(c.LastPos.xz, entry)) };
+                c.S = c.Path.Begin;
+            }
+            else
+            {
+                c.Path = new SkiPath { SStart = 0f, SEnd = sp.Length, GlideFrom = c.LastPos.xz, GlideLen = 0f };
+                c.S = s;
+            }
+            c.Line = SkiCarrierRules.FitToRun(c.Line, sp.UsableRef);
+            c.Phase = PhaseSki;
+            c.Decided = 0;
+            c.Flags = 0;
+            c.GoneFrames = 0;
+        }
+
+        /// <summary>The run a skier skied left (deleted, converted, split): the spine it now stands on, preferring the trails made from its
+        /// run (a conversion: SkiTrail.m_Source) and its run's old area (Undo), else any open spine within its half width + JoinMarginM with
+        /// ChainMinM left below. True when moved (a "rehost": the same carrier, no seat change).</summary>
+        private bool Rehost(ref CarrierState c, Entity goneRun)
+        {
+            Entity run = goneRun != Entity.Null ? goneRun : c.Run;
+            m_SourceOf.TryGetValue(run, out Entity oldArea);
+            Spine best = null;
+            float bestS = 0f, bestScore = float.MaxValue;
+            foreach (Spine sp in m_Spines)
+            {
+                if (sp.Run == run || sp.U.Pos == null || sp.Slice < 0 || !sp.Owner.Open)
+                    continue;
+                float s = SkiCarrierRules.NearestArc(ref sp.U, c.LastPos.xz, out float d);
+                if (d > HalfAt(sp, s) + SkiRunGraphRules.JoinMarginM || sp.Length - s < SkiRunGraphRules.ChainMinM)
+                    continue;
+                bool related = sp.Owner.TrailSource == run || (oldArea != Entity.Null && sp.Run == oldArea);
+                float score = related ? d - 1000f : d;
+                if (score < bestScore)
+                {
+                    bestScore = score;
+                    bestS = s;
+                    best = sp;
+                }
+            }
+            if (best == null)
+                return false;
+            MoveOnto(ref c, best, bestS, false);
+            m_Rehosted++;
+            return true;
+        }
+
+        private static float HalfAt(Spine sp, float s)
+        {
+            sp.U.Sample(s, out _, out _, out float half);
+            return half;
+        }
+
+        private float HeightAt(float2 p)
+        {
+            TerrainHeightData heights = m_Terrain.GetHeightData();
+            return heights.isCreated ? TerrainUtils.SampleHeight(ref heights, new float3(p.x, 0f, p.y)) : 0f;
+        }
+
 
         // ================================================================ the top handoff (L1 calls it inside its Proximity pass)
 
@@ -791,9 +1023,13 @@ namespace SkiResortMod.Systems
                 uint hash = HashOf(creature);
                 byte tier = SkiCarrierRules.TierOf(hash);
                 m_BandScratch.Clear();
+                m_ReachScratch.Clear();
                 foreach (Candidate k in list)
+                {
                     m_BandScratch.Add(k.Spine.Band);
-                int pick = SkiCarrierRules.PickRun(tier, m_BandScratch, hash);
+                    m_ReachScratch.Add(k.Spine.Reach);
+                }
+                int pick = SkiRunGraphRules.PickRoute(tier, m_BandScratch, m_ReachScratch, hash);   // S1b: a route back to a lift first
                 if (pick < 0)
                 {
                     m_NoRun++;
@@ -822,7 +1058,7 @@ namespace SkiResortMod.Systems
                 m_States.Add(new CarrierState
                 {
                     Carrier = carrier, Body = creature, Run = sp.Run, Gear = CreateGear(pose, line), Poles = CreatePoles(pose, line),
-                    Slice = sp.Slice,
+                    Slice = sp.Slice, SpineId = sp.Id,
                     S = path.Begin, Path = path, Line = line, LastPos = composed.m_Position, LastUp = math.up(),
                     Prev1 = composed.m_Position.xz, Prev2 = composed.m_Position.xz,
                 });
@@ -833,13 +1069,16 @@ namespace SkiResortMod.Systems
             {
                 m_Disabled = true;
                 m_Riders.TopHandoff = null;
+                DropTraffic();
                 Mod.Log.Error($"!!! {nameof(SkiCarrierSystem)} EXCEPTION in the top handoff — skiers off until the next load:\n{e}");
                 return false;
             }
         }
 
         /// <summary>The runs a skier can start from this top station: the spine's nearest point within GlideMaxM, at least MinRunM left
-        /// below it, its terrain not above the station plus EntryAboveStationM. Cached per station until a spine or a band changes.</summary>
+        /// below it, its terrain not above the station plus EntryAboveStationM; open runs only (S1b); a bowl's fall line only when that
+        /// point lies in its top band (BowlTopBandShare: skiers enter a bowl at the top). Cached per station until a spine, a band or an
+        /// open flag changes.</summary>
         private List<Candidate> CandidatesAt(Entity topStation)
         {
             if (m_TopCache.TryGetValue(topStation, out List<Candidate> list))
@@ -850,10 +1089,12 @@ namespace SkiResortMod.Systems
             TerrainHeightData heights = m_Terrain.GetHeightData();
             foreach (Spine sp in m_Spines)
             {
-                if (sp.U.Pos == null || sp.Slice < 0)
+                if (sp.U.Pos == null || sp.Slice < 0 || !sp.Owner.Open)
                     continue;
                 float s = SkiCarrierRules.NearestArc(ref sp.U, top.xz, out float d);
                 if (d > SkiCarrierRules.GlideMaxM || sp.Length - s < SkiCarrierRules.MinRunM)
+                    continue;
+                if (sp.Owner.Source == SourceBowl && s > BowlTopBandShare * sp.Length)
                     continue;
                 if (heights.isCreated)
                 {
@@ -968,17 +1209,35 @@ namespace SkiResortMod.Systems
                     Remove(i, c);
                     continue;
                 }
-                bool runStands = m_SpineByRun.TryGetValue(c.Run, out Spine sp);   // SyncSpines dropped every dead run this frame
-                if (!runStands || sp.U.Pos == null)
+                bool runStands = m_Runs.TryGetValue(c.Run, out RunEntry run);   // SyncSpines dropped every dead run this frame
+                if (!runStands || !m_SpineById.TryGetValue(c.SpineId, out Spine sp))
                 {
-                    if (!runStands || !m_AnyOwed)   // a spine still owed: wait for it (Reproject)
+                    // S1b: the run left (deleted, converted, split) or its spine is being rebuilt. The skier holds still for up to
+                    // SuccessorWaitFrames while the successor's spine builds (a conversion's trails, a split's tail), then moves onto the
+                    // spine it stands on (Rehost); else, and at once with Delete all, S1a's run-gone rule (the bottom line, else released).
+                    bool deleteNow = deleteAll && !runStands;
+                    if (!deleteNow)
                     {
-                        if (OnRunGone(c, deleteAll && !runStands))
-                            hostLine++;
-                        else
-                            hostReleased++;
-                        Remove(i, c);
+                        c.Slice = -1;
+                        c.GoneFrames++;
+                        // a rehost scans every spine: only with no spine owed, and every RehostEveryFrames while it waits
+                        bool tryNow = !m_AnyOwed && (c.GoneFrames % RehostEveryFrames == 1 || c.GoneFrames >= SuccessorWaitFrames);
+                        if (tryNow && Rehost(ref c, c.Run))
+                        {
+                            m_States[i] = c;
+                            continue;
+                        }
+                        if (m_AnyOwed || c.GoneFrames < SuccessorWaitFrames)
+                        {
+                            m_States[i] = c;
+                            continue;
+                        }
                     }
+                    if (OnRunGone(c, deleteNow))
+                        hostLine++;
+                    else
+                        hostReleased++;
+                    Remove(i, c);
                     continue;
                 }
                 if ((c.Flags & (FlagNearEnd | FlagAtEnd)) != 0 && c.Decided == 0)
@@ -988,8 +1247,10 @@ namespace SkiResortMod.Systems
                 }
                 if ((c.Flags & FlagAtEnd) != 0 && c.Decided != 0)
                 {
-                    Finish(c);
-                    Remove(i, c);
+                    if (Finish(ref c))
+                        m_States[i] = c;   // chained onto the next run: still skiing
+                    else
+                        Remove(i, c);
                 }
             }
             m_Held += held;
@@ -1045,59 +1306,7 @@ namespace SkiResortMod.Systems
             return false;
         }
 
-        /// <summary>The bottom decision (SkiCarrierRules.AtBottom): another lap = a lead-out to the base station's line gate; home = stop at the
-        /// run's end and release there.</summary>
-        private void Decide(ref CarrierState c)
-        {
-            c.Decided = 1;
-            c.Flags &= unchecked((byte)~FlagNearEnd);
-            if (!m_SpineByRun.TryGetValue(c.Run, out Spine sp) || sp.U.Pos == null)
-                return;
-            sp.U.Sample(sp.Length, out float2 end, out _, out _);
-            Entity bottom = NearestBase(end);
-            c.Base = bottom;
-            // DECISIONS 722: a day rider takes the bottom lift's line even when it is closed (L2 reroutes it there); one whose lodge is gone
-            // takes none and is released at the run's end through the release ladder. Other skiers: only a lift that takes riders.
-            bool accepts = m_Riders.LapAtBottom(c.Body, bottom);
-            BottomChoice choice;
-            if (m_DevEndless && accepts)
-                choice = BottomChoice.AnotherLap;
-            else
-            {
-                Entity citizen = CitizenOf(c.Body);
-                bool hasDeadline = citizen != Entity.Null && EntityManager.HasComponent<Leisure>(citizen);
-                uint deadline = hasDeadline ? EntityManager.GetComponentData<Leisure>(citizen).m_LastPossibleFrame : 0u;
-                choice = SkiCarrierRules.AtBottom(m_Simulation.frameIndex, deadline, hasDeadline, accepts ? LapFramesAt(bottom, sp, c.Line) : 0u, accepts);
-            }
-            if (choice == BottomChoice.AnotherLap)
-            {
-                float3 gate = m_Riders.LineGateOf(bottom);
-                c.Path.OutTo = gate.xz;
-                c.Path.OutLen = math.clamp(math.distance(end, gate.xz), 1f, SkiCarrierRules.BottomReachM + 20f);
-                c.Phase = PhaseLeadOut;
-                c.Flags &= unchecked((byte)~FlagAtEnd);   // the finish moved on: ski the lead-out
-            }
-            else
-                c.Phase = PhaseHome;
-        }
-
-        /// <summary>At the finish: into the line (lead-out) or home. A refused line sends the skier home.</summary>
-        private void Finish(CarrierState c)
-        {
-            if (c.Phase == PhaseLeadOut)
-            {
-                if (m_Riders.TakeIntoLine(c.Body, c.Carrier, c.Base))
-                {
-                    m_Laps++;
-                    return;
-                }
-                m_LineFail++;
-            }
-            m_Riders.ReleaseFromCarrier(c.Body, c.Carrier, c.Base);
-            m_Home++;
-        }
-
-        private uint LapFramesAt(Entity bottom, Spine sp, in SkiLine line)
+        private uint LapFramesAt(Entity bottom, float runLengthM, in SkiLine line)
         {
             RefreshLifts();
             foreach (RideLoop loop in m_Lifts)
@@ -1115,7 +1324,7 @@ namespace SkiResortMod.Systems
                     spacing = SkiCatalog.Lifts[loop.TypeIndex].DesignSpacingM;
                 }
                 float wait = SkiCarrierRules.LineWaitS(m_Riders.RidersOf(bottom, CustodyState.Line), seats, speed, spacing);
-                return SkiCarrierRules.LapFrames(wait, liftLen, speed, sp.Length, line.SpeedMps);
+                return SkiCarrierRules.LapFrames(wait, liftLen, speed, runLengthM, line.SpeedMps);
             }
             return uint.MaxValue / 2;
         }
@@ -1226,22 +1435,36 @@ namespace SkiResortMod.Systems
                         emptied++;
                         continue;
                     }
-                    if (!m_SpineByRun.TryGetValue(mark.m_Host, out Spine sp) || sp.U.Pos == null || sp.Slice < 0)
+                    Transform t = em.GetComponentData<Transform>(v);
+                    Spine sp = null;
+                    float s = 0f, bestD = float.MaxValue;
+                    if (m_Runs.TryGetValue(mark.m_Host, out RunEntry hostRun))
+                        foreach (Spine cand in hostRun.Spines)
+                        {
+                            if (cand.U.Pos == null || cand.Slice < 0)
+                                continue;
+                            float cs = SkiCarrierRules.NearestArc(ref cand.U, t.m_Position.xz, out float cd);
+                            if (cd < bestD)
+                            {
+                                bestD = cd;
+                                s = cs;
+                                sp = cand;
+                            }
+                        }
+                    if (sp == null)
                     {
                         if (m_Riders.ReleaseFromCarrier(body, v, Entity.Null))
                             m_Retire.Add((v, body, Entity.Null, Entity.Null));
                         released++;
                         continue;
                     }
-                    Transform t = em.GetComponentData<Transform>(v);
-                    float s = SkiCarrierRules.NearestArc(ref sp.U, t.m_Position.xz, out _);
                     uint hash = HashOf(body);
                     SkiLine line = SkiCarrierRules.FitToRun(SkiCarrierRules.LineFor(SkiCarrierRules.TierOf(hash), hash), sp.UsableRef);
                     if (em.HasComponent<RidePassengerAnimation>(body))
                         em.SetComponentData(body, new RidePassengerAnimation { m_Activity = (byte)SkiStance.ActivityFor(line.Board) });
                     m_States.Add(new CarrierState
                     {
-                        Carrier = v, Body = body, Run = sp.Run, Gear = CreateGear(t, line), Poles = CreatePoles(t, line), Slice = sp.Slice, S = s,
+                        Carrier = v, Body = body, Run = sp.Run, Gear = CreateGear(t, line), Poles = CreatePoles(t, line), Slice = sp.Slice, SpineId = sp.Id, S = s,
                         Path = new SkiPath { SStart = 0f, SEnd = sp.Length, GlideFrom = t.m_Position.xz },
                         Line = line, LastPos = t.m_Position, LastUp = math.up(), Prev1 = t.m_Position.xz, Prev2 = t.m_Position.xz,
                     });
@@ -1262,8 +1485,9 @@ namespace SkiResortMod.Systems
         {
             m_Job.Complete();
             into.Clear();
-            if (!m_SpineByRun.TryGetValue(run, out Spine sp) || sp.U.Pos == null)
+            if (!m_Runs.TryGetValue(run, out RunEntry entry) || entry.Spines.Count == 0 || entry.Spines[0].U.Pos == null)
                 return 0;
+            Spine sp = entry.Spines[0];   // a bowl: its first fall line's length; the other lines map by their share of their own length
             int n = SkiCarrierRules.SegmentCount(sp.Length);
             for (int k = 0; k < n; k++)
                 into.Add(0);
@@ -1273,7 +1497,8 @@ namespace SkiResortMod.Systems
                 CarrierState c = m_States[i];
                 if (c.Run != run || c.S < c.Path.SStart || c.S > c.Path.SEnd)
                     continue;
-                into[SkiCarrierRules.SegmentOf(c.S, sp.Length)]++;
+                float own = m_SpineById.TryGetValue(c.SpineId, out Spine on) && on.Length > 0f ? on.Length : sp.Length;
+                into[SkiCarrierRules.SegmentOf(c.S / own * sp.Length, sp.Length)]++;
                 total++;
             }
             return total;
@@ -1303,26 +1528,32 @@ namespace SkiResortMod.Systems
         public string DevRead()
         {
             m_Job.Complete();
-            int ski = 0, lead = 0, home = 0, glide = 0;
+            int ski = 0, lead = 0, home = 0, glide = 0, chain = 0, homeOut = 0, waiting = 0;
             for (int i = 0; i < m_States.Length; i++)
             {
                 CarrierState c = m_States[i];
+                if (c.GoneFrames > 0) waiting++;
                 if (c.Phase == PhaseLeadOut) lead++;
                 else if (c.Phase == PhaseHome) home++;
+                else if (c.Phase == PhaseChain) chain++;
+                else if (c.Phase == PhaseHomeOut) homeOut++;
                 else if (c.S < c.Path.SStart) glide++;
                 else ski++;
             }
             CostPercentiles(out double p50, out double p95, out double max);
             var sb = new StringBuilder();
             sb.Append("{\"skiers\":").Append(m_States.Length).Append(",\"skiing\":").Append(ski).Append(",\"gliding\":").Append(glide)
-              .Append(",\"leadOut\":").Append(lead).Append(",\"goingHome\":").Append(home).Append(",\"spines\":").Append(m_Slices.Length)
-              .Append(",\"runs\":").Append(m_Spines.Count).Append(",\"spineBuilds\":").Append(m_SpineBuilds).Append(",\"spineFails\":").Append(m_SpineFails)
+              .Append(",\"leadOut\":").Append(lead).Append(",\"goingHome\":").Append(home).Append(",\"chaining\":").Append(chain)
+              .Append(",\"runOutHome\":").Append(homeOut).Append(",\"waiting\":").Append(waiting).Append(",\"spines\":").Append(m_Slices.Length)
+              .Append(",\"runs\":").Append(m_RunList.Count).Append(",\"spineBuilds\":").Append(m_SpineBuilds).Append(",\"spineFails\":").Append(m_SpineFails)
               .Append(",\"started\":").Append(m_Started).Append(",\"noRun\":").Append(m_NoRun).Append(",\"laps\":").Append(m_Laps)
               .Append(",\"home\":").Append(m_Home).Append(",\"lineFail\":").Append(m_LineFail).Append(",\"lost\":").Append(m_Lost)
               .Append(",\"gone\":").Append(m_Gone).Append(",\"held\":").Append(m_Held).Append(",\"releasedEvent\":").Append(m_ReleasedEvent)
               .Append(",\"hostLine\":").Append(m_HostLine).Append(",\"hostReleased\":").Append(m_HostReleased).Append(",\"reprojected\":").Append(m_Reprojected)
               .Append(",\"adopted\":").Append(m_Adopted).Append(",\"adoptReleased\":").Append(m_AdoptReleased).Append(",\"retired\":").Append(m_Retired)
-              .Append(",\"retirePending\":").Append(m_Retire.Count).Append(",\"endless\":").Append(m_DevEndless ? "true" : "false")
+              .Append(",\"retirePending\":").Append(m_Retire.Count)
+              .Append(",\"deadEnd\":").Append(m_DeadEnd).Append(",\"runOutHomeDone\":").Append(m_RunOutHome).Append(",\"chained\":").Append(m_Chained)
+              .Append(",\"runOutLap\":").Append(m_RunOutLap).Append(",\"rehosted\":").Append(m_Rehosted).Append(",\"endless\":").Append(m_DevEndless ? "true" : "false")
               .Append(",\"disabled\":").Append(m_Disabled ? "true" : "false").Append(",\"gear\":").Append(m_Skis.Prefab != Entity.Null ? "true" : "false")
               .Append(",\"board\":").Append(m_Board.Prefab != Entity.Null ? "true" : "false")
               .Append(",\"poles\":").Append(m_PolesPrefab.Prefab != Entity.Null ? "true" : "false")
@@ -1341,7 +1572,7 @@ namespace SkiResortMod.Systems
             for (int i = 0; i < m_States.Length; i++)
             {
                 CarrierState c = m_States[i];
-                if (c.Phase != PhaseSki || c.S < c.Path.SStart || c.S > c.Path.SEnd || !m_SpineByRun.TryGetValue(c.Run, out Spine sp))
+                if (c.Phase != PhaseSki || c.S < c.Path.SStart || c.S > c.Path.SEnd || !m_SpineById.TryGetValue(c.SpineId, out Spine sp))
                     continue;
                 onRun++;
                 if (sp.Outline != null && !SkiCarrierRules.InsidePolygon(c.LastPos.xz, sp.Outline))

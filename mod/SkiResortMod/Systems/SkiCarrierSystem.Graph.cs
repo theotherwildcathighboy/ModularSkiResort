@@ -1,0 +1,556 @@
+// SkiCarrierSystem, the run graph side (1.1 S1b, PLAN-1.1 "S1b Run graph on trails"). The pure rules are SkiRunGraphRules.cs (tests/LiftBatch
+// RG-*, tests/MigrationBatch MB-G); this file feeds them the live spines and lifts and acts on the answer.
+//   graph    UpdateGraph: one GraphRun per live spine (a trail, a bowl fall line, a 1.0.x run's centerline; a run's spines share a group),
+//            one GraphLift per lift of ours. Rebuilt when a spine, a band, an open flag or the lift list changed (once the owed spines
+//            are built), and every GraphRefreshFrames for the terrain. Spine.Reach = its end leads back to a lift; Spine.Reachable = a
+//            lift top's candidates or a reachable run's end lead onto it. "Skiers [graph]" logs the counts when they change and names
+//            the runs whose end leads nowhere.
+//   bottom   Decide (near the end): another lap at the base at the end (S1a), else at a run-out's base (a longer lead-out); else onto
+//            another run (PhaseChain: PickRoute by "leads back to a lift" and ability, the same carrier, only m_Host moves); else a run-out
+//            home (PhaseHomeOut: released at that base); else home at the end (a dead end: released at the nearest walk lane by L1's
+//            release ladder, m_DeadEnd). A skier with no time left takes no chain away from a base at the end: it goes home there.
+//   traffic  SampleTraffic every TrafficSampleFrames: skier-frames per trail segment (TrailSnowRules' segments); PushTraffic every
+//            TrafficPushFrames: the mean skiers over the segment's capacity (SkiRunGraphRules.Load), smoothed by half, to
+//            TrailSnowSystem.SetTraffic, for every trail a skier can reach, once skiers ski this load. A trail no skier can reach keeps T3's
+//            estimate (the graph may miss a connection the player meant). A trail that left gets null.
+//   seam     TrailSystem.ReleaseRidersOn -> NoteTrailsLeaving: a log line only. A deleted trail drops at the next frame (Live); its skiers
+//            wait up to SuccessorWaitFrames for the run they now stand on (a conversion's trails, a join's survivor), else S1a's run-gone
+//            rule. A cut keeps the trail alive: its new shape re-projects its skiers, and one left off it moves to the cut-off part.
+
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
+using Game.Citizens;
+using Game.Objects;
+using Unity.Collections;
+using Unity.Entities;
+using Unity.Mathematics;
+using Transform = Game.Objects.Transform;
+
+namespace SkiResortMod.Systems
+{
+    public sealed partial class SkiCarrierSystem
+    {
+        /// <summary>A bowl's fall line takes skiers from a lift top only in its top band (this share of its length).</summary>
+        private const float BowlTopBandShare = 0.35f;
+        /// <summary>A skier whose run left waits this many frames for the run it now stands on (a conversion, a split) before S1a's rule.</summary>
+        private const int SuccessorWaitFrames = 120;
+        /// <summary>While it waits, it looks for a spine every this many frames (a rehost scans every spine).</summary>
+        private const int RehostEveryFrames = 15;
+        private const int GraphRefreshFrames = 8192;
+        private const int TrafficSampleFrames = 16;      // system frames between samples
+        private const uint TrafficPushFrames = 2048;     // simulation frames between pushes (about 11 game minutes)
+        private const uint TrafficMaxGapFrames = 4096;   // a longer gap between two samples (a pause, a load) is not counted
+        private const byte FlagRunOut = 16;              // the lead-out is a run-out (counted as m_RunOutLap); the job never sets or reads it
+
+        private bool m_GraphOwed;
+        private readonly Dictionary<Entity, Entity> m_SourceOf = new Dictionary<Entity, Entity>();   // a trail that left -> its old run area
+        private readonly HashSet<Entity> m_TrafficGone = new HashSet<Entity>();
+        private readonly HashSet<Entity> m_TrafficPushed = new HashSet<Entity>();
+
+        private readonly List<GraphRun> m_GraphRuns = new List<GraphRun>();
+        private readonly List<Spine> m_GraphSpines = new List<Spine>();
+        private readonly List<GraphLift> m_GraphLifts = new List<GraphLift>();
+        private readonly List<Entity> m_GraphLiftBase = new List<Entity>();
+        private readonly List<int> m_ExitScratch = new List<int>();
+        private readonly List<int> m_PickExit = new List<int>();
+        private readonly List<sbyte> m_PickBand = new List<sbyte>();
+        private readonly List<bool> m_PickReach = new List<bool>();
+        private RunGraph m_Graph;
+        private int m_GraphLiftsRev = int.MinValue, m_GraphFrame = int.MinValue / 2, m_GraphReachable;
+        private string m_GraphLine;
+
+        private uint m_TrafficSampleAt, m_TrafficPushAt;
+        private bool m_TrafficClock;
+
+        // counters this load (S1b)
+        private int m_DeadEnd, m_RunOutHome, m_Chained, m_RunOutLap, m_Rehosted, m_GraphBuilds, m_TrafficPushes;
+
+        private void ForgetGraph()
+        {
+            m_GraphOwed = false;
+            m_SourceOf.Clear();
+            m_TrafficGone.Clear();
+            m_TrafficPushed.Clear();
+            m_GraphRuns.Clear();
+            m_GraphSpines.Clear();
+            m_GraphLifts.Clear();
+            m_GraphLiftBase.Clear();
+            m_Graph = null;
+            m_GraphLiftsRev = int.MinValue;
+            m_GraphFrame = int.MinValue / 2;
+            m_GraphReachable = 0;
+            m_GraphLine = null;
+            m_TrafficSampleAt = m_TrafficPushAt = 0;
+            m_TrafficClock = false;
+            m_DeadEnd = m_RunOutHome = m_Chained = m_RunOutLap = m_Rehosted = m_GraphBuilds = m_TrafficPushes = 0;
+        }
+
+        // ================================================================ the graph
+
+        /// <summary>Rebuilds the graph when owed (spines, bands, open flags, lifts), once every owed spine is built; else every
+        /// GraphRefreshFrames (terrain).</summary>
+        private void UpdateGraph()
+        {
+            int rev = m_Riders.LiftsRevision;
+            bool owed = m_GraphOwed || rev != m_GraphLiftsRev || m_Frame - m_GraphFrame >= GraphRefreshFrames;
+            if (!owed || m_AnyOwed || m_RepackOwed)
+                return;
+            m_GraphOwed = false;
+            m_GraphLiftsRev = rev;
+            m_GraphFrame = m_Frame;
+            RefreshLifts();
+            EntityManager em = EntityManager;
+
+            m_GraphLifts.Clear();
+            m_GraphLiftBase.Clear();
+            foreach (RideLoop loop in m_Lifts)
+            {
+                if (!Live(loop.Base) || !em.HasComponent<Transform>(loop.Base))
+                    continue;
+                float3 b = em.GetComponentData<Transform>(loop.Base).m_Position;
+                float3 t = Live(loop.Top) && em.HasComponent<Transform>(loop.Top) ? em.GetComponentData<Transform>(loop.Top).m_Position : b;
+                m_GraphLifts.Add(new GraphLift { Base = b.xz, BaseY = b.y, Top = t.xz, TopY = t.y });
+                m_GraphLiftBase.Add(loop.Base);
+            }
+
+            m_GraphRuns.Clear();
+            m_GraphSpines.Clear();
+            for (int r = 0; r < m_RunList.Count; r++)
+            {
+                RunEntry run = m_RunList[r];
+                foreach (Spine sp in run.Spines)
+                {
+                    sp.Graph = -1;
+                    sp.Reach = true;
+                    sp.Reachable = false;
+                    if (sp.U.Pos == null || sp.U.Pos.Length < 2 || sp.Slice < 0)
+                        continue;
+                    int n = sp.U.Pos.Length;
+                    var shape = new TrailShape(n);
+                    for (int k = 0; k < n; k++)
+                    {
+                        shape.Pos[k] = sp.U.Pos[k];
+                        shape.Width[k] = 2f * sp.U.Half[k];
+                    }
+                    sp.Graph = m_GraphRuns.Count;
+                    m_GraphRuns.Add(new GraphRun
+                    {
+                        Shape = shape, EndY = HeightAt(sp.U.Pos[n - 1]), Band = run.Band, Bowl = run.Source == SourceBowl, Open = run.Open, Group = r,
+                    });
+                    m_GraphSpines.Add(sp);
+                }
+            }
+            m_Graph = SkiRunGraphRules.Build(m_GraphRuns, m_GraphLifts);
+            m_GraphBuilds++;
+
+            // Reach: the closure. Reachable: from every lift top's candidates down the Run exits (each hop ends lower: highest end first).
+            for (int i = 0; i < m_GraphSpines.Count; i++)
+                m_GraphSpines[i].Reach = m_Graph.ReachesLift[i];
+            foreach (RideLoop loop in m_Lifts)
+                if (Live(loop.Top) && em.HasComponent<Transform>(loop.Top))
+                    foreach (Candidate k in CandidatesAt(loop.Top))
+                        k.Spine.Reachable = true;
+            var order = new int[m_GraphSpines.Count];
+            for (int i = 0; i < order.Length; i++)
+                order[i] = i;
+            Array.Sort(order, (x, y) =>
+            {
+                float hx = m_GraphRuns[x].EndY, hy = m_GraphRuns[y].EndY;
+                return hx != hy ? hy.CompareTo(hx) : x.CompareTo(y);
+            });
+            foreach (int i in order)
+            {
+                if (!m_GraphSpines[i].Reachable)
+                    continue;
+                foreach (RunExit e in m_Graph.Exits[i])
+                    if (e.Kind == RunExitKind.Run)
+                        m_GraphSpines[e.Target].Reachable = true;
+            }
+            m_GraphReachable = 0;
+            foreach (Spine sp in m_GraphSpines)
+                if (sp.Reachable)
+                    m_GraphReachable++;
+            LogGraph();
+        }
+
+        /// <summary>"Skiers [graph]" when the counts or the dead-end runs changed (not per rebuild).</summary>
+        private void LogGraph()
+        {
+            RunGraph g = m_Graph;
+            var nowhere = new List<string>();
+            foreach (RunEntry run in m_RunList)
+                if (EndOf(run) == RunEnd.Nowhere && nowhere.Count < 12)
+                    nowhere.Add("\"" + run.Name + "\"");
+            string line = $"{g.Ends} run ends from {m_RunList.Count} runs and {m_GraphLifts.Count} lifts: {g.ToLift} at a lift, {g.ToRun} onto another run, " +
+                          $"{g.RunOut} by a run-out to a lift, {g.Nowhere} lead nowhere; {SkiRunGraphRules.LiftShare(g):P0} lead back to a lift; " +
+                          $"{m_GraphReachable} of {m_GraphSpines.Count} spines reachable from a lift top" +
+                          (nowhere.Count > 0 ? $"; runs whose end leads nowhere (skiers go home there): {string.Join(", ", nowhere)}" : "");
+            if (line == m_GraphLine)
+                return;
+            m_GraphLine = line;
+            Mod.Log.Info($"Skiers [graph]: {line}");
+        }
+
+        /// <summary>Where a run's end leads, for the hub (RunLive.runEnd, RUN_END): Lift when one of its spines leads back to a lift,
+        /// Nowhere when none does, Unknown with no graph, no spine or the skiers off. Main thread.</summary>
+        public byte EndOf(Entity run)
+        {
+            if (!m_Armed || m_Disabled || m_Graph == null || !m_Runs.TryGetValue(run, out RunEntry entry))
+                return (byte)RunEnd.Unknown;
+            return (byte)EndOf(entry);
+        }
+
+        private RunEnd EndOf(RunEntry run)
+        {
+            bool any = false;
+            foreach (Spine sp in run.Spines)
+            {
+                if (sp.Graph < 0)
+                    continue;
+                any = true;
+                if (sp.Reach)
+                    return RunEnd.Lift;
+            }
+            return any ? RunEnd.Nowhere : RunEnd.Unknown;
+        }
+
+        // ================================================================ the bottom
+
+        /// <summary>The bottom decision (see the file header). Sets Phase, Base and, for a chain, NextSpine / NextEntry.</summary>
+        private void Decide(ref CarrierState c)
+        {
+            c.Decided = 1;
+            c.Flags &= unchecked((byte)~FlagNearEnd);
+            if (!m_SpineById.TryGetValue(c.SpineId, out Spine sp) || sp.U.Pos == null)
+            {
+                c.Phase = PhaseHome;
+                return;
+            }
+            sp.U.Sample(sp.Length, out float2 end, out _, out _);
+            RunGraph g = m_Graph;
+            int gi = g != null ? sp.Graph : -1;
+            Entity bottom = Entity.Null;
+            bool runOut = false;
+            if (gi >= 0)
+            {
+                RunExit lift = g.First(gi, RunExitKind.LiftBase);
+                if (lift.Kind == RunExitKind.None)
+                {
+                    lift = g.First(gi, RunExitKind.LiftRunOut);
+                    runOut = lift.Kind != RunExitKind.None;
+                }
+                if (lift.Kind != RunExitKind.None && lift.Target < m_GraphLiftBase.Count && Live(m_GraphLiftBase[lift.Target]))
+                    bottom = m_GraphLiftBase[lift.Target];
+                else
+                    runOut = false;
+            }
+            else
+                bottom = NearestBase(end);   // no graph yet (the first frames of a load): S1a's rule
+            c.Base = bottom;
+            // DECISIONS 722: a day rider takes the bottom lift's line even when it is closed (L2 reroutes it there); one whose lodge is gone
+            // takes none and is released through the release ladder. Other skiers: only a lift that takes riders.
+            bool accepts = bottom != Entity.Null && m_Riders.LapAtBottom(c.Body, bottom);
+            Entity citizen = CitizenOf(c.Body);
+            bool hasDeadline = citizen != Entity.Null && EntityManager.HasComponent<Leisure>(citizen);
+            uint deadline = hasDeadline ? EntityManager.GetComponentData<Leisure>(citizen).m_LastPossibleFrame : 0u;
+            uint now = m_Simulation.frameIndex;
+            BottomChoice choice = m_DevEndless && accepts
+                ? BottomChoice.AnotherLap
+                : SkiCarrierRules.AtBottom(now, deadline, hasDeadline, accepts ? LapFramesAt(bottom, sp.Length, c.Line) : 0u, accepts);
+            if (choice == BottomChoice.AnotherLap)
+            {
+                LeadOut(ref c, end, bottom, runOut, PhaseLeadOut);
+                if (runOut)
+                    c.Flags |= FlagRunOut;
+                return;
+            }
+            bool timeLeft = m_DevEndless || (hasDeadline && unchecked((int)(deadline - now)) >= (long)SkiCarrierRules.HomeMarginFrames);
+            bool directBase = bottom != Entity.Null && !runOut;
+            if (runOut && !timeLeft)
+            {
+                LeadOut(ref c, end, bottom, true, PhaseHomeOut);   // the run-out is the way home
+                return;
+            }
+            // Onto another run: with time left (from a base whose lift takes no lap, only towards another lift); with no time left and no
+            // base here, only towards a lift (a base is where a skier goes home).
+            if (gi >= 0 && c.Hops < SkiRunGraphRules.MaxHops && (timeLeft || !directBase))
+            {
+                int pick = PickExit(g, gi, c.Body, c.Hops, onlyReach: directBase || !timeLeft);
+                if (pick >= 0)
+                {
+                    RunExit e = g.Exits[gi][pick];
+                    c.Phase = PhaseChain;
+                    c.NextSpine = m_GraphSpines[e.Target].Id;
+                    c.NextEntry = e.EntryM;
+                    return;
+                }
+            }
+            if (runOut)
+            {
+                LeadOut(ref c, end, bottom, true, PhaseHomeOut);
+                return;
+            }
+            c.Phase = PhaseHome;
+            if (bottom == Entity.Null)
+                m_DeadEnd++;   // the run's end leads nowhere: home at the nearest walk lane
+        }
+
+        /// <summary>The lead-out (a lap, or a run-out home) from the run's end to the line gate of <paramref name="bottom"/>.</summary>
+        private void LeadOut(ref CarrierState c, float2 end, Entity bottom, bool runOut, byte phase)
+        {
+            float3 gate = m_Riders.LineGateOf(bottom);
+            c.Path.OutTo = gate.xz;
+            c.Path.OutLen = math.clamp(math.distance(end, gate.xz), 1f, (runOut ? SkiRunGraphRules.RunOutM : SkiCarrierRules.BottomReachM) + 20f);
+            c.Phase = phase;
+            c.Flags &= unchecked((byte)~FlagAtEnd);   // the finish moved on: ski the lead-out
+        }
+
+        /// <summary>The exit (index into Exits[gi]) a skier takes onto another run: SkiRunGraphRules.PickRoute over the Run exits (only those
+        /// that lead back to a lift when <paramref name="onlyReach"/>), by the skier's tier and a hash per hop. -1 when none.</summary>
+        private int PickExit(RunGraph g, int gi, Entity body, int hops, bool onlyReach)
+        {
+            SkiRunGraphRules.RunExitsOf(g, m_GraphRuns, gi, m_ExitScratch, m_BandScratch, m_ReachScratch);
+            m_PickExit.Clear();
+            m_PickBand.Clear();
+            m_PickReach.Clear();
+            for (int i = 0; i < m_ExitScratch.Count; i++)
+            {
+                if (onlyReach && !m_ReachScratch[i])
+                    continue;
+                Spine next = m_GraphSpines[g.Exits[gi][m_ExitScratch[i]].Target];
+                if (next.Slice < 0 || !next.Owner.Open || !m_SpineById.ContainsKey(next.Id))
+                    continue;
+                m_PickExit.Add(m_ExitScratch[i]);
+                m_PickBand.Add(m_BandScratch[i]);
+                m_PickReach.Add(m_ReachScratch[i]);
+            }
+            if (m_PickExit.Count == 0)
+                return -1;
+            uint hash = HashOf(body);
+            int k = SkiRunGraphRules.PickRoute(SkiCarrierRules.TierOf(hash), m_PickBand, m_PickReach, math.hash(new uint2(hash, (uint)hops + 1u)));
+            return k < 0 ? -1 : m_PickExit[k];
+        }
+
+        /// <summary>At the finish: onto the next run (the same carrier: true), into the line, or home (released at the base, else at the
+        /// nearest walk lane). False when the state ends.</summary>
+        private bool Finish(ref CarrierState c)
+        {
+            switch (c.Phase)
+            {
+                case PhaseChain:
+                    if (m_SpineById.TryGetValue(c.NextSpine, out Spine next) && next.Slice >= 0 && next.Owner.Open && Live(next.Run))
+                    {
+                        MoveOnto(ref c, next, c.NextEntry, true);
+                        c.Hops++;
+                        c.Base = Entity.Null;
+                        m_Chained++;
+                        return true;
+                    }
+                    break;   // the next run changed or closed under it: home here
+                case PhaseLeadOut:
+                    if (m_Riders.TakeIntoLine(c.Body, c.Carrier, c.Base))
+                    {
+                        m_Laps++;
+                        if ((c.Flags & FlagRunOut) != 0)
+                            m_RunOutLap++;
+                        return false;
+                    }
+                    m_LineFail++;
+                    break;
+                case PhaseHomeOut:
+                    m_RunOutHome++;
+                    break;
+            }
+            m_Riders.ReleaseFromCarrier(c.Body, c.Carrier, c.Base);
+            m_Home++;
+            return false;
+        }
+
+        // ================================================================ the seam and the traffic
+
+        /// <summary>TrailSystem.ReleaseRidersOn (delete, Delete all, the sign cascade, Undo conversion, a cut or join): the log line. Nothing
+        /// else is needed here: a deleted trail drops at the next frame (SyncSpines, Live) and its skiers move to the run they stand on, else
+        /// S1a's run-gone rule (HandleEvents); a cut trail stays and re-projects. The carriers keep their riders: a trail's Deleted tag never
+        /// touches a carrier. Main thread.</summary>
+        internal void NoteTrailsLeaving(NativeArray<Entity> trails, string source)
+        {
+            if (!m_Armed || m_Disabled || !trails.IsCreated || trails.Length == 0)
+                return;
+            m_Job.Complete();
+            int skiers = 0;
+            for (int t = 0; t < trails.Length; t++)
+                for (int i = 0; i < m_States.Length; i++)
+                    if (m_States[i].Run == trails[t])
+                        skiers++;
+            if (skiers > 0)
+                Mod.Log.Info($"Skiers [run]: {skiers} skiers on {trails.Length} trails that change or leave ({source}): they stay on their carriers " +
+                             "and move to the run they stand on, else into the bottom lift's line or home");
+        }
+
+        /// <summary>A trail spine's segments (TrailSnowRules' count over the trail's own length) and each segment's comfortable skiers
+        /// (SkiRunGraphRules.SegmentCapacity of its plan area: the trail width at the segment's middle x its length).</summary>
+        private void SetSegments(Spine sp, TrailShape shape, int stepCm)
+        {
+            float[] arc = TrailRules.Arc(shape.Pos);
+            float len = arc[arc.Length - 1];
+            int n = TrailSnowRules.SegmentCount(len, stepCm);
+            float step = len / n;
+            sp.TrailLengthM = len;
+            sp.Segments = n;
+            sp.SegCapacity = new float[n];
+            sp.Acc = new double[n];
+            sp.AccFrames = 0.0;
+            for (int k = 0; k < n; k++)
+            {
+                float mid = (k + 0.5f) * step;
+                int i = TrailRules.SegmentAt(arc, mid);
+                float seg = arc[i + 1] - arc[i];
+                float t = seg > 1e-4f ? math.saturate((mid - arc[i]) / seg) : 0f;
+                float width = math.lerp(shape.Width[i], shape.Width[i + 1], t);
+                sp.SegCapacity[k] = SkiRunGraphRules.SegmentCapacity(sp.Owner.Band, sp.Owner.Features, width * step);
+            }
+        }
+
+        /// <summary>Skier-frames per trail segment, weighted by the simulation frames since the last sample (the job is complete).</summary>
+        private void SampleTraffic()
+        {
+            if (m_Frame % TrafficSampleFrames != 0)
+                return;
+            uint now = m_Simulation.frameIndex;
+            if (!m_TrafficClock)
+            {
+                m_TrafficClock = true;
+                m_TrafficSampleAt = m_TrafficPushAt = now;
+                return;
+            }
+            uint dt = unchecked(now - m_TrafficSampleAt);
+            m_TrafficSampleAt = now;
+            if (dt == 0 || dt > TrafficMaxGapFrames)
+                return;
+            foreach (Spine sp in m_Spines)
+                if (sp.Segments > 0)
+                    sp.AccFrames += dt;
+            for (int i = 0; i < m_States.Length; i++)
+            {
+                CarrierState c = m_States[i];
+                if (c.S < c.Path.SStart || c.S > c.Path.SEnd || !m_SpineById.TryGetValue(c.SpineId, out Spine sp) || sp.Segments <= 0)
+                    continue;
+                sp.Acc[SkiRunGraphRules.TrailSegmentOf(c.S, sp.Length, sp.Reversed, sp.TrailLengthM, sp.Segments)] += dt;
+            }
+        }
+
+        /// <summary>Every TrafficPushFrames: the measured load of every reachable trail to TrailSnowSystem (null for a trail that left or
+        /// that no skier can reach any more). Nothing before the first skier of the load: T3's estimate stands.</summary>
+        private void PushTraffic()
+        {
+            if (!m_TrafficClock)
+                return;
+            uint now = m_Simulation.frameIndex;
+            if (unchecked(now - m_TrafficPushAt) < TrafficPushFrames)
+                return;
+            m_TrafficPushAt = now;
+            foreach (Entity gone in m_TrafficGone)
+            {
+                m_TrailSnow.SetTraffic(gone, null);
+                m_TrafficPushed.Remove(gone);
+            }
+            m_TrafficGone.Clear();
+            if (m_Started + m_Adopted == 0)
+                return;
+            foreach (RunEntry run in m_RunList)
+            {
+                if (run.Source != SourceTrail || run.Spines.Count != 1)
+                    continue;
+                Spine sp = run.Spines[0];
+                if (!sp.Reachable || sp.Segments <= 0)
+                {
+                    if (m_TrafficPushed.Remove(run.Run))
+                        m_TrailSnow.SetTraffic(run.Run, null);
+                    continue;
+                }
+                if (!(sp.AccFrames > 0.0))
+                    continue;
+                var load = new float[sp.Segments];
+                bool smooth = sp.Load != null && sp.Load.Length == sp.Segments;
+                for (int k = 0; k < sp.Segments; k++)
+                {
+                    float window = SkiRunGraphRules.Load(sp.Acc[k], sp.AccFrames, sp.SegCapacity[k]);
+                    load[k] = smooth ? 0.5f * (sp.Load[k] + window) : window;
+                    sp.Acc[k] = 0.0;
+                }
+                sp.AccFrames = 0.0;
+                sp.Load = load;
+                m_TrailSnow.SetTraffic(run.Run, load);
+                m_TrafficPushed.Add(run.Run);
+            }
+            m_TrafficPushes++;
+        }
+
+        /// <summary>The skiers stop for the load (an exception): every trail gets T3's estimate back. Never throws.</summary>
+        private void DropTraffic()
+        {
+            try
+            {
+                foreach (Entity e in m_TrafficPushed)
+                    m_TrailSnow.SetTraffic(e, null);
+                m_TrafficPushed.Clear();
+            }
+            catch (Exception)
+            {
+                // the next load starts from the estimate
+            }
+        }
+
+        // ================================================================ dev
+
+        /// <summary>Dev (bridge op skier "graph"): the counts, the shares, the S1b counters and one row per spine (its exits as L = lift base,
+        /// O = run-out, R = run, with the target index and the entry arc).</summary>
+        public string DevGraph()
+        {
+            m_Job.Complete();
+            var sb = new StringBuilder();
+            RunGraph g = m_Graph;
+            sb.Append("{\"built\":").Append(g != null ? "true" : "false").Append(",\"builds\":").Append(m_GraphBuilds)
+              .Append(",\"lifts\":").Append(m_GraphLifts.Count).Append(",\"runs\":").Append(m_RunList.Count).Append(",\"spines\":").Append(m_GraphSpines.Count)
+              .Append(",\"reachable\":").Append(m_GraphReachable);
+            if (g != null)
+                sb.Append(",\"ends\":").Append(g.Ends).Append(",\"toLift\":").Append(g.ToLift).Append(",\"toRun\":").Append(g.ToRun)
+                  .Append(",\"runOut\":").Append(g.RunOut).Append(",\"nowhere\":").Append(g.Nowhere)
+                  .Append(FormattableString.Invariant($",\"reachShare\":{SkiRunGraphRules.ReachShare(g):F3},\"liftShare\":{SkiRunGraphRules.LiftShare(g):F3}"));
+            sb.Append(",\"deadEnd\":").Append(m_DeadEnd).Append(",\"runOutHome\":").Append(m_RunOutHome).Append(",\"chained\":").Append(m_Chained)
+              .Append(",\"runOutLap\":").Append(m_RunOutLap).Append(",\"rehosted\":").Append(m_Rehosted).Append(",\"trafficPushes\":").Append(m_TrafficPushes)
+              .Append(",\"trafficTrails\":").Append(m_TrafficPushed.Count).Append(",\"spineRows\":[");
+            for (int i = 0; i < m_GraphSpines.Count; i++)
+            {
+                Spine sp = m_GraphSpines[i];
+                GraphRun gr = m_GraphRuns[i];
+                if (i > 0)
+                    sb.Append(',');
+                sb.Append("{\"i\":").Append(i).Append(",\"run\":\"").Append((sp.Name ?? "").Replace("\"", "'")).Append("\",\"line\":").Append(sp.Line)
+                  .Append(",\"src\":").Append(sp.Owner.Source).Append(",\"band\":").Append(sp.Band).Append(",\"open\":").Append(sp.Owner.Open ? "true" : "false")
+                  .Append(FormattableString.Invariant($",\"len\":{sp.Length:F0},\"endY\":{gr.EndY:F1}"))
+                  .Append(",\"reach\":").Append(sp.Reach ? "true" : "false").Append(",\"reachable\":").Append(sp.Reachable ? "true" : "false")
+                  .Append(",\"exits\":\"");
+                if (g != null)
+                {
+                    bool first = true;
+                    foreach (RunExit e in g.Exits[i])
+                    {
+                        if (!first)
+                            sb.Append(' ');
+                        first = false;
+                        char kind = e.Kind == RunExitKind.LiftBase ? 'L' : e.Kind == RunExitKind.LiftRunOut ? 'O' : 'R';
+                        sb.Append(kind).Append(e.Target.ToString(CultureInfo.InvariantCulture));
+                        if (e.Kind == RunExitKind.Run)
+                            sb.Append('@').Append(e.EntryM.ToString("F0", CultureInfo.InvariantCulture));
+                    }
+                }
+                sb.Append("\"}");
+            }
+            sb.Append("]}");
+            return sb.ToString();
+        }
+    }
+}

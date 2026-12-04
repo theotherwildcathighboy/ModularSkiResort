@@ -525,6 +525,9 @@ Appended fields and bindings by contract:
   top and ski down a run on a ski carrier now (SkiRiderSystem.DayCounts). The count is memory only. A skier already on a run when a
   save loads counts from its next lap. `way` keeps only the hidden skiers. The Lifts view draws a "Skiing" row under "Riding".
   Contract 64 is L3's `liftRiders` binding (SkiResortHubUISystem.Riders.cs header).
+- 69 (1.1 S1b, run graph): `RunLive` appends `runEnd` after `snowGap`. `SkiCarrierSystem.EndOf` gives it (`RunEnd`).
+  0 is unknown. 1 means the run's end leads back to a lift. 2 means it leads nowhere, and skiers who finish it go home.
+  The run tooltip of a served run names such a dead end.
 - 68 (1.1 T5 third round): `ConvertState` appends `refused` (the bulldozer was refused on an old run in the last seconds).
 - 67 (1.1 T5 fix round): `ConvertState` appends `undone` (the last choice was Undo conversion) and `trailsLost` (a notice count).
   Both are unreleased with 66. The lock rule asks for a bump on any shape change.

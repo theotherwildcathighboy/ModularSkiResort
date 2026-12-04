@@ -363,6 +363,7 @@ export const HUB_LOC = {
   runOpenGating: ["SkiResort.Hub.RUN_OPEN_GATING", "Counts as open: Snow & season gating is off in Options."],
   runOpenNone: ["SkiResort.Hub.RUN_OPEN_NONE", "Not linked: belongs to no ski area, so it has no open or closed state."],
   runServedAnon: ["SkiResort.Hub.RUN_SERVED_ANON", "A running lift reaches its top."],
+  runEndNowhere: ["SkiResort.Hub.RUN_END_NOWHERE", "Its end leads to no lift, not even through other runs. Skiers who finish it go home."],
   runTypeNote: ["SkiResort.Hub.RUN_TYPE_NOTE", "Natural green and blue runs count less. To count this run in full, groom it."],
   runCatTrackNote: ["SkiResort.Hub.RUN_CAT_TRACK_NOTE", "A cat track always rates green and counts a quarter of a run its size, in the score and the skier room."],
   runValue: ["SkiResort.Hub.RUN_VALUE", "Score value"],
