@@ -1,5 +1,6 @@
 // CustodyRulesTests - the pure custody rules of 1.1 L1 (SkiCustodyRules.cs). Where-tags `custody/...`, CR-1..CR-6.
-// - CR-1 the matrix is complete: every state x event cell exactly once, every cell has a proof, the S1a / S4 rows are all Later.
+// - CR-1 the matrix is complete: every state x event cell exactly once, every cell has a proof, the S1a / S4 rows are all Later and
+//        no other cell is (L2 filled Close lift, closing time, lodge removed).
 // - CR-2 every L1 cell agrees with Decide (host stands, no Delete all; the LiftRemoved column is read as Delete all).
 // - CR-3 the removal policy: carrier Deleted holds only while the host stands and Delete all is not running.
 // - CR-4 the power debounce: fires once per Hold episode after the window; flicker, unarmed census, unknown row and the load sequence
@@ -43,8 +44,7 @@ namespace LiftBatch
                 if (c.State == CustodyState.SkiCarrier || c.State == CustodyState.DeckSeat)
                     s_Check(c.Outcome == CustodyOutcome.Later, W, c.State + " x " + c.Event + " is not Later");
                 if (c.Outcome == CustodyOutcome.Later)
-                    s_Check(c.State >= CustodyState.SkiCarrier || c.Event == CustodyEvent.CloseLift, W,
-                        "L1 cell " + c.State + " x " + c.Event + " left Later");
+                    s_Check(c.State >= CustodyState.SkiCarrier, W, "L1 / L2 cell " + c.State + " x " + c.Event + " left Later");
             }
             for (int s = 0; s < SkiCustodyRules.StateCount; s++)
                 for (int e = 0; e < SkiCustodyRules.EventCount; e++)
@@ -77,6 +77,12 @@ namespace LiftBatch
             }
             s_Check(SkiCustodyRules.Decide(CustodyState.Chair, CustodyEvent.PowerCut, true, false) == CustodyOutcome.Release, W, "chair power");
             s_Check(SkiCustodyRules.Decide(CustodyState.Line, CustodyEvent.PowerCut, true, false) == CustodyOutcome.Untouched, W, "line power");
+            // L2: Close lift reroutes the waiting riders and lets the carriers run until empty
+            s_Check(SkiCustodyRules.Decide(CustodyState.Line, CustodyEvent.CloseLift, true, false) == CustodyOutcome.Reroute, W, "line close");
+            s_Check(SkiCustodyRules.Decide(CustodyState.Holding, CustodyEvent.CloseLift, true, false) == CustodyOutcome.Reroute, W, "holding close");
+            s_Check(SkiCustodyRules.Decide(CustodyState.Chair, CustodyEvent.CloseLift, true, false) == CustodyOutcome.Untouched, W, "chair close");
+            s_Check(SkiCustodyRules.Decide(CustodyState.Chair, CustodyEvent.ClosingTime, true, false) == CustodyOutcome.Untouched, W, "chair closing");
+            s_Check(SkiCustodyRules.Decide(CustodyState.Line, CustodyEvent.LodgeRemoved, true, false) == CustodyOutcome.Untouched, W, "line lodge gone");
             s_Check(SkiCustodyRules.StateOfKind(SkiCustodyRules.KindChair) == CustodyState.Chair, W, "kind chair");
             s_Check(SkiCustodyRules.StateOfKind(SkiCustodyRules.KindCabin) == CustodyState.Chair, W, "kind cabin");
             s_Check(SkiCustodyRules.StateOfKind(SkiCustodyRules.KindCarriage) == CustodyState.Chair, W, "kind carriage");

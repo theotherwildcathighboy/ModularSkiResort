@@ -55,6 +55,8 @@
     <!-- The custody core's pure rules (1.1 L1): the state x event matrix, the removal policy, the power debounce (CR-1..CR-6). -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiCustodyRules.cs" Link="SkiCustodyRules.cs" />
     <Compile Include="CustodyRulesTests.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiLiftDayRules.cs" Link="SkiLiftDayRules.cs" />
+    <Compile Include="LiftDayTests.cs" />
     <!-- Runs linked to a served run are served. -->
     <Compile Include="ServedLinkTests.cs" />
     <!-- The pure tower planner and its tests. -->

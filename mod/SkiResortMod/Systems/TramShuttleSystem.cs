@@ -908,7 +908,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The shuttle's lift is closed when its ski area
-        /// has no open run. The signal is SkiLiftChargeSystem.IsLiftClosed, the one per-lift signal the chairs read too (LiftClosedRule: the
+        /// has no open run or the player closed it (1.1 L2), and no rider of ours is aboard (run until empty). The signal is SkiLiftChargeSystem.IsLiftClosed, the one per-lift signal the chairs read too (LiftClosedRule: the
         /// state the 25 % billing reads, held one game hour before it flips). No census row, or no ski area: never closed.</summary>
         private bool IsClosed(Run run)
         {
@@ -916,8 +916,16 @@ namespace SkiResortMod.Systems
                 return false;
             if (m_Charge == null)
                 m_Charge = World.GetExistingSystemManaged<SkiLiftChargeSystem>();
-            return m_Charge != null && m_Charge.IsLiftClosed(run.Base, run.Top);
+            if (m_Riders == null)
+                m_Riders = World.GetExistingSystemManaged<SkiRiderSystem>();
+            // 1.1 L2: the player's Close lift closes it too, and a closed tram runs until no rider of ours is in a cabin
+            bool area = m_Charge != null && m_Charge.IsLiftClosed(run.Base, run.Top);
+            bool player = m_Riders != null && (m_Riders.IsPlayerClosed(run.Base) || m_Riders.IsPlayerClosed(run.Top));
+            bool occupied = m_Riders != null && m_Riders.CarrierRiders(run.Base) > 0;
+            return LiftLoopHold.ClosedForGate(area, player, occupied);
         }
+
+        private SkiRiderSystem m_Riders;   // resolved lazily (GetExistingSystemManaged, never created here)
 
         private SkiLiftChargeSystem m_Charge;  // resolved lazily (GetExistingSystemManaged, never created here)
 

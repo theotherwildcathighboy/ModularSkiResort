@@ -120,6 +120,43 @@ namespace ResortBatch
             s_Check(!SkiDayRules.LunchKeep(5, 1, 0) && SkiDayRules.LunchKeep(5, 1, 1000), W, "0 keeps none, 1000 keeps all");
         }
 
+        /// <summary>ST-LT (1.1 L2): the lift term of the room on the hill. Real-world anchors: a fixed-grip triple 1800 pph, a detachable
+        /// quad 2400 pph, an 8-seat gondola 2640 pph at the catalog design spacing; skiers a day = pph x 8.5 h x 0.85 / 12.375 laps.</summary>
+        private static void LiftTerm()
+        {
+            const string W = "skiday lift term";
+            System.Collections.Generic.IReadOnlyList<LiftTypeDef> lifts = SkiCatalog.Lifts;
+            LiftTypeDef fg = null, dq = null, gondola = null, tram = null;
+            foreach (LiftTypeDef d in lifts)
+            {
+                if (d.Id == "fixedGrip") fg = d;
+                else if (d.Id == "detachable") dq = d;
+                else if (d.Id == "gondola") gondola = d;
+                else if (d.Id == "tram") tram = d;
+            }
+            s_Check(fg != null && dq != null && gondola != null && tram != null, W, "the four lift types");
+            if (fg == null || dq == null || gondola == null || tram == null)
+                return;
+            double pFg = SkiDayRules.LiftPeoplePerHour(fg, 900.0), pDq = SkiDayRules.LiftPeoplePerHour(dq, 900.0),
+                   pG = SkiDayRules.LiftPeoplePerHour(gondola, 900.0), pT = SkiDayRules.LiftPeoplePerHour(tram, 1500.0);
+            s_Check(Math.Abs(pFg - 1800.0) < 1e-6, W, "fixed grip pph " + pFg);
+            s_Check(Math.Abs(pDq - 2400.0) < 1e-6, W, "detachable pph " + pDq);
+            s_Check(Math.Abs(pG - 2640.0) < 1e-3, W, "gondola pph " + pG);
+            s_Check(pT > 800.0 && pT < 2000.0, W, "tram pph " + pT.ToString("0") + " (one trip 1500 m)");
+            s_Check(SkiDayRules.LiftPeoplePerHour(tram, 3000.0) < pT, W, "a longer tram carries fewer an hour");
+            s_Check(SkiDayRules.LiftPeoplePerHour(null, 900.0) == 0.0, W, "no type: 0");
+            double day = SkiDayRules.LiftSkiersPerDay(1800.0);
+            s_Check(Math.Abs(day - 1800.0 * 8.5 * 0.85 / 12.375) < 1e-9 && day > 1000.0 && day < 1100.0, W, "fixed grip skiers a day " + day.ToString("0.0"));
+            s_Check(SkiDayRules.LiftSkiersPerDay(0.0) == 0.0 && SkiDayRules.LiftSkiersPerDay(-5.0) == 0.0, W, "0 pph: 0");
+            SkiDayLimit l = SkiDayLimit.Runs;
+            s_Check(SkiDayRules.CapacityWithLifts(900.0, -1, ref l) == 900.0 && l == SkiDayLimit.Runs, W, "ungated keeps capacity and limit");
+            s_Check(SkiDayRules.CapacityWithLifts(900.0, 900, ref l) == 900.0 && l == SkiDayLimit.Runs, W, "a tie keeps the old limit");
+            s_Check(SkiDayRules.CapacityWithLifts(900.0, 400, ref l) == 400.0 && l == SkiDayLimit.Lifts, W, "lifts smaller sets Lifts");
+            s_Check(SkiDayRules.CapacityWithParking(400.0, 120, ref l) == 120.0 && l == SkiDayLimit.Parking, W, "parking after lifts can bind tighter");
+            SkiDayLimit l0 = SkiDayLimit.Lodges;
+            s_Check(SkiDayRules.CapacityWithLifts(0.0, 0, ref l0) == 0.0 && l0 == SkiDayLimit.Lodges, W, "no room: the lodge limit stays");
+        }
+
         /// <summary>ST-PG (1.0.5): the parking gate's pure rules.</summary>
         private static void ParkingGate()
         {
@@ -133,6 +170,7 @@ namespace ResortBatch
             s_Check(SkiDayRules.CapacityWithParking(300.0, 300, ref l) == 300.0 && l == SkiDayLimit.Runs, W, "a tie keeps the old limit");
             s_Check(SkiDayRules.CapacityWithParking(300.0, 120, ref l) == 120.0 && l == SkiDayLimit.Parking, W, "parking smaller sets Parking");
             s_Check(SkiDayRules.ParkingPoolM == 1200f, W, "pool distance " + SkiDayRules.ParkingPoolM);
+            LiftTerm();
 
             // Drive share (only the Car-class guests who drive park).
             const string D = "skiday parking drive share";
@@ -203,7 +241,8 @@ namespace ResortBatch
                   Ascii(Rules.ResidentSalt) == "SKIDAYS1" && Ascii(Rules.TouristSalt) == "SKIDAYS2", w, "salts \"SKIDAYS1\" / \"SKIDAYS2\"");
 
             // Enum literals: the DUMP counters index by them. SkiDayLimit is gate R17's SKI_DAY_LIMIT.
-            Check((byte)SkiDayLimit.None == 0 && (byte)SkiDayLimit.Runs == 1 && (byte)SkiDayLimit.Lodges == 2 && (byte)SkiDayLimit.Parking == 3, w, "SkiDayLimit 0/1/2/3");
+            Check((byte)SkiDayLimit.None == 0 && (byte)SkiDayLimit.Runs == 1 && (byte)SkiDayLimit.Lodges == 2 && (byte)SkiDayLimit.Parking == 3 &&
+                  (byte)SkiDayLimit.Lifts == 4, w, "SkiDayLimit 0/1/2/3/4");
             Check((byte)GK.Resident == 0 && (byte)GK.Tourist == 1, w, "GuestKind 0/1");
             Check((byte)TC.Walk == 0 && (byte)TC.Car == 1 && (byte)TC.NoCarFar == 2 && (byte)TC.None == 3, w, "TravelClass 0-3");
             Check((byte)Reject.None == 0 && (byte)Reject.NotDeciding == 1 && (byte)Reject.Busy == 2 && (byte)Reject.Ill == 3 &&

@@ -25,6 +25,18 @@ Template (copy above the newest entry):
 Notes...
 ```
 
+## 1.1.0 (unreleased)
+
+- Save compatible with previous: yes
+- Layout versions: Binding 1, TreeMember 2, SeasonPass 1, HistoryMonth 2, MonthInProgress 2, RunPropMember 1, RunPropSettings 1, LodgeNumber 1, TrackSnow 1, RunName 1, MergedLodge 1, TrackPack 2, RulesStamp 1, PassPlan 1, PassArea 1, CustodyVehicle 1, LiftService 1
+- Do not load in older versions: yes
+
+**Lifts:**
+- Skiers line up at the lifts, ride the chairs, cabins and trams, and get off at the top.
+- At closing time, every lift runs until the last skier is off.
+- Close lift stops boarding. The lift runs until it is empty, then stops. The choice is saved.
+- Lifts limit how many skiers a resort serves a day. When the lifts are the limit, the hub says so.
+
 ## 1.0.6 (unreleased)
 
 - Save compatible with previous: yes

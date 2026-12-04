@@ -33,6 +33,7 @@ namespace LiftBatch
             Lh6ExpectsLoop();
             Lh7HeldSuffix();
             Lh8TramSummer();
+            LhCRunUntilEmpty();
             LvIconRule();
             LvMarkRule();
             s_Check = null;
@@ -82,6 +83,21 @@ namespace LiftBatch
 
         /// <summary>A Shuttle type is exempt from the no-open-run hold's billing (trams run in summer as sightseeing). Every
         /// Loop type and an untyped row keep it. A complete, powered tram with the area closed (summer, snow 0) carries.</summary>
+        /// <summary>LH-C (1.1 L2): a closed lift (no open run, or Close lift) holds only once no rider is on a carrier; an open lift never
+        /// reads closed; through GateOf a closed, empty, powered Complete loop holds and an occupied one runs.</summary>
+        private static void LhCRunUntilEmpty()
+        {
+            const string W = "loop-hold/LH-C";
+            Eq(false, LiftLoopHold.ClosedForGate(false, false, false), W, "open, empty");
+            Eq(false, LiftLoopHold.ClosedForGate(false, false, true), W, "open, occupied");
+            Eq(true, LiftLoopHold.ClosedForGate(true, false, false), W, "area closed, empty");
+            Eq(false, LiftLoopHold.ClosedForGate(true, false, true), W, "area closed, occupied: runs until empty");
+            Eq(true, LiftLoopHold.ClosedForGate(false, true, false), W, "Close lift, empty");
+            Eq(false, LiftLoopHold.ClosedForGate(false, true, true), W, "Close lift, occupied: runs until empty");
+            Eq(LoopGate.Hold, LiftLoopHold.GateOf(true, true, LiftPower.Powered, LiftLoopHold.ClosedForGate(false, true, false)), W, "gate: closed + empty holds");
+            Eq(LoopGate.Run, LiftLoopHold.GateOf(true, true, LiftPower.Powered, LiftLoopHold.ClosedForGate(false, true, true)), W, "gate: closed + occupied runs");
+        }
+
         private static void Lh8TramSummer()
         {
             const string W = "loop-hold/LH-8";
