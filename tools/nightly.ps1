@@ -82,7 +82,7 @@ else {
 if (-not $skip -and (Test-Path -LiteralPath (Join-Path $env:TEMP 'srm-game.lock'))) { $skip = "the game lock is held: $((& $PS -NoProfile -File $Lock -Status) -join ' ')" }
 if ($skip) { Write-Output "nightly: nothing to do: $skip"; exit 0 }
 
-if (-not $Save) { $Save = Get-ChildItem (Join-Path $Main 'release\saves-by-release') -Filter *.cok -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1 -ExpandProperty FullName }
+if (-not $Save) { $Save = Get-ChildItem (Join-Path $Main 'release\saves-by-release') -Filter *.cok -ErrorAction SilentlyContinue | Where-Object { $_.Name -notlike '*_fixture-*' } | Sort-Object LastWriteTime -Descending | Select-Object -First 1 -ExpandProperty FullName }
 if (-not $Save) { Write-Output 'nightly: no baseline in release\saves-by-release'; exit 0 }
 $stem = [IO.Path]::GetFileNameWithoutExtension($Save)
 

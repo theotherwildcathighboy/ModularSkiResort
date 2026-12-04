@@ -42,7 +42,7 @@
   Exit: 0 every part PASS, 1 a part FAILed, 2 a precondition failed (game, bridge, save), 3 the run broke off.
 
 .PARAMETER Save
-  The baseline .cok. Default: the newest *.cok in release/saves-by-release/.
+  The baseline .cok. Default: the newest *.cok in release/saves-by-release/ (never a *_fixture-* file).
 
 .PARAMETER NoLoad
   Check the city that is loaded now (no copy, no load). The log scan then covers the whole session. The baseline diff runs
@@ -348,7 +348,7 @@ function ConvertTo-OrderedCounts($obj) {
 if ($StageOnly) {
     if (Get-Process Cities2 -ErrorAction SilentlyContinue) { Stop-Check 2 '-StageOnly runs with the game CLOSED: it indexes the Saves folder at its start (T205).' }
     if (-not $Save) {
-        $Save = Get-ChildItem $SavesByRelease -Filter *.cok -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending |
+        $Save = Get-ChildItem $SavesByRelease -Filter *.cok -ErrorAction SilentlyContinue | Where-Object { $_.Name -notlike '*_fixture-*' } | Sort-Object LastWriteTime -Descending |
             Select-Object -First 1 -ExpandProperty FullName
     }
     if (-not $Save -or -not (Test-Path $Save)) { Stop-Check 2 "no baseline save to stage (-Save <file> or $SavesByRelease)" }
@@ -377,7 +377,7 @@ if ($world) {
 $worldGate = [bool]($world -and $world.world -eq 'PLAYER' -and $world.playsetOk)
 
 if (-not $Save -and -not $NoLoad) {
-    $Save = Get-ChildItem $SavesByRelease -Filter *.cok -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending |
+    $Save = Get-ChildItem $SavesByRelease -Filter *.cok -ErrorAction SilentlyContinue | Where-Object { $_.Name -notlike '*_fixture-*' } | Sort-Object LastWriteTime -Descending |
         Select-Object -First 1 -ExpandProperty FullName
     if (-not $Save) { Stop-Check 2 "no baseline save in $SavesByRelease (README there: how to make one)" }
 }
