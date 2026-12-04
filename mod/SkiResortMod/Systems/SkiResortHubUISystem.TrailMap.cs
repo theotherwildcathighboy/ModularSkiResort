@@ -1,0 +1,383 @@
+// SkiResortHubUISystem.TrailMap.cs - the hub's trail map (1.1 T6, PLAN-1.1 "T6 Trail map and hub trails", contract 70).
+// Binding `trailMap` (bindings.ts TrailMapState, one shape: every field, every time): open (C# owns it, so a harness scenario can show it),
+// ready, the box (minX, minZ, sizeM: the square the map shows, TrailMapRules.Box), the hillshade (grid cells per side, shade: one digit per
+// cell from the north edge), trails (the selected area's runs: a corridor trail as its simplified spine, a bowl and a 1.0.x run area as
+// their outline loop; name, band and grade for the NA / European color, kind, open state, thin and icy stretches along a spine in
+// permille), lifts (base and top in map units, status) and more (rows past the caps).
+// Trigger trailMapOpen(bool). Labels on the map send the existing focusRun / focusLift. The map closes with the hub.
+// Built only while open and observed: on a stats or trail change, at most every RebuildFrames; the hillshade only when the box moved.
+// Reads on the main thread at UIUpdate (stats rows, TrailSystem's cache, the catalog's outlines, the terrain heights); writes nothing.
+
+using System.Collections.Generic;
+using Colossal.Entities;
+using Colossal.UI.Binding;
+using Unity.Entities;
+using Unity.Mathematics;
+
+namespace SkiResortMod.Systems
+{
+    public sealed partial class SkiResortHubUISystem
+    {
+        /// <summary>Frames between two rebuilds while something moved (the snow marks and open states change every stats pass).</summary>
+        private const int TrailMapRebuildFrames = 30;
+
+        private sealed class MapTrail
+        {
+            public Entity Entity;
+            public string Name;
+            public int Band, Kind, TrailKind, OpenState;
+            public float GradePct, WidthM;
+            public bool Loop;
+            public readonly List<int> Pts = new List<int>();
+            public readonly List<int> Thin = new List<int>();
+            public readonly List<int> Icy = new List<int>();
+        }
+
+        private struct MapLift
+        {
+            public Entity Entity, Top;
+            public string Name;
+            public int4 Pts;
+            public int Status;
+        }
+
+        private RawValueBinding m_TrailMapBinding;
+        private bool m_TrailMapOpen, m_TrailMapReady;
+        private float2 m_MapMin;
+        private float m_MapSize;
+        private string m_MapShade = "";
+        private float2 m_ShadeMin = new float2(float.NaN, float.NaN);
+        private float m_ShadeSize = float.NaN;
+        private int m_MapMore;
+        private readonly List<MapTrail> m_MapTrails = new List<MapTrail>();
+        private readonly List<MapLift> m_MapLifts = new List<MapLift>();
+        private readonly List<float2> m_MapScratchPts = new List<float2>();
+        private readonly List<int> m_MapKeep = new List<int>();
+        private readonly List<int2> m_MapRuns = new List<int2>();
+        private readonly List<float2[]> m_MapGeom = new List<float2[]>();
+        private long m_MapSignature = long.MinValue;
+        private int m_MapBuiltFrame = int.MinValue;
+        private bool m_MapWasActive, m_MapFailedLogged;
+
+        private void OnTrailMapOpen(bool open) => Trigger("trailMapOpen", new Request { Kind = RequestKind.TrailMapOpen, Bool = open });
+
+        private void ApplyTrailMapOpen(bool open, string source)
+        {
+            if (m_TrailMapOpen == open)
+            {
+                LastTriggerText = $"trailMapOpen({open}): no change";
+                return;
+            }
+            m_TrailMapOpen = open;
+            m_MapSignature = long.MinValue;   // rebuild at the next push
+            Mod.Log.Info($"Hub [trail map] {(open ? "open" : "closed")} ({source})");
+            LastTriggerText = $"trailMapOpen({open})";
+            m_TrailMapBinding?.Update();
+        }
+
+        /// <summary>The map closes with the hub.</summary>
+        private void CloseTrailMapWithHub()
+        {
+            if (m_TrailMapOpen)
+                ApplyTrailMapOpen(false, "hub closed");
+        }
+
+        /// <summary>Whether the stats rows must stay built for the map (PushPanelData's Demand).</summary>
+        private bool TrailMapNeedsStats => m_TrailMapOpen && m_TrailMapBinding != null && m_TrailMapBinding.active;
+
+        /// <summary>`trailMap`: rebuilds and pushes while open and observed, when a row or a trail changed (at most every
+        /// TrailMapRebuildFrames), or right after a subscribe.</summary>
+        private void PushTrailMap()
+        {
+            if (m_TrailMapBinding == null)
+                return;
+            bool active = m_TrailMapBinding.active;
+            if (!active)
+            {
+                m_MapWasActive = false;
+                return;
+            }
+            if (!m_TrailMapOpen)
+            {
+                if (!m_MapWasActive || m_TrailMapReady)
+                {
+                    ClearMap();
+                    m_TrailMapBinding.Update();
+                }
+                m_MapWasActive = true;
+                return;
+            }
+            TrailSystem trails = Trails;
+            long sig = ((long)m_Stats.RunsRevision * 73856093L) ^ ((long)m_Stats.RunLiveRevision * 19349663L) ^ ((long)m_Stats.LiftsRevision * 83492791L) ^
+                       ((long)(trails != null ? trails.Version : 0) << 32) ^ m_SelectedResort.Index ^ ((long)m_SelectedResort.Version << 20);
+            int frame = UnityEngine.Time.frameCount;
+            bool due = !m_MapWasActive || (sig != m_MapSignature && frame - m_MapBuiltFrame >= TrailMapRebuildFrames);
+            m_MapWasActive = true;
+            if (!due)
+                return;
+            m_MapSignature = sig;
+            m_MapBuiltFrame = frame;
+            try
+            {
+                BuildMap(trails);
+            }
+            catch (System.Exception e)
+            {
+                // The map is a view: a failed build shows an empty map and keeps the hub running (HandleException would disable it).
+                ClearMap();
+                if (!m_MapFailedLogged)
+                {
+                    m_MapFailedLogged = true;
+                    Mod.Log.Error($"!!! Hub [trail map] build EXCEPTION — the map shows nothing; logged once per load. Please report this stack:\n{e}");
+                }
+            }
+            m_TrailMapBinding.Update();
+        }
+
+        private void ClearMap()
+        {
+            m_TrailMapReady = false;
+            m_MapTrails.Clear();
+            m_MapLifts.Clear();
+            m_MapMore = 0;
+        }
+
+        private void BuildMap(TrailSystem trails)
+        {
+            ClearMap();
+            m_MapScratchPts.Clear();
+            m_MapGeom.Clear();
+            Entity area = m_SelectedResort;
+            TrailSnowSystem snow = World.GetExistingSystemManaged<TrailSnowSystem>();
+            int more = 0;
+            // 1) the runs of the area: geometry in meters first (the box needs all of it)
+            var picked = new List<int>();
+            for (int i = 0; i < m_Stats.RunCount; i++)
+            {
+                RunStats r = m_Stats.GetRun(i);
+                if (r.Sign != area)   // the Not linked view (Null) maps the unlinked runs
+                    continue;
+                float2[] geom = null;
+                bool loop = true;
+                bool corridor = r.TrailKind == TrailRules.TrailGroomed || r.TrailKind == TrailRules.TrailNatural || r.TrailKind == TrailRules.TrailCatTrack;
+                if (corridor && trails != null && trails.IsLiveTrail(r.Entity))
+                {
+                    geom = trails.ShapeOf(r.Entity).Pos;
+                    loop = false;
+                }
+                else if (((IRunSource)m_Catalog).TryGet(r.Entity, out RunSourceView v) && v.Outline != null && v.Outline.Length >= 3)
+                {
+                    geom = v.Outline;
+                }
+                if (geom == null || geom.Length < 2)
+                    continue;
+                if (picked.Count >= TrailMapRules.MaxTrails)
+                {
+                    more++;
+                    continue;
+                }
+                picked.Add(i);
+                m_MapGeom.Add(geom);
+                m_MapTrails.Add(new MapTrail { Loop = loop });
+                for (int k = 0; k < geom.Length; k++)
+                    m_MapScratchPts.Add(geom[k]);
+            }
+            // 2) the area's lifts with both stations
+            var liftEnds = new List<float4>();
+            for (int i = 0; i < m_Stats.LiftCount; i++)
+            {
+                LiftStats l = m_Stats.GetLift(i);
+                if (l.Sign != area)
+                    continue;
+                if (!l.HasBase || !l.HasTop || !EntityManager.TryGetComponent(l.Entity, out Game.Objects.Transform a) ||
+                    !EntityManager.TryGetComponent(l.Top, out Game.Objects.Transform b))
+                    continue;
+                if (m_MapLifts.Count >= TrailMapRules.MaxLifts)
+                {
+                    more++;
+                    continue;
+                }
+                m_MapLifts.Add(new MapLift { Entity = l.Entity, Top = l.Top, Name = l.Name ?? "", Status = l.Status });
+                liftEnds.Add(new float4(a.m_Position.xz, b.m_Position.xz));
+                m_MapScratchPts.Add(a.m_Position.xz);
+                m_MapScratchPts.Add(b.m_Position.xz);
+            }
+            m_MapMore = more;
+            if (!TrailMapRules.Box(m_MapScratchPts, out m_MapMin, out m_MapSize))
+            {
+                m_TrailMapReady = true;   // an empty area: the map says so
+                m_MapShade = "";
+                return;
+            }
+            // 3) map units
+            float tol = m_MapSize * TrailMapRules.SimplifyShare;
+            for (int t = 0; t < m_MapTrails.Count; t++)
+            {
+                RunStats r = m_Stats.GetRun(picked[t]);
+                RunLiveStats live = picked[t] < m_Stats.RunLiveCount ? m_Stats.GetRunLive(picked[t]) : default;
+                MapTrail mt = m_MapTrails[t];
+                mt.Entity = r.Entity;
+                mt.Name = r.Name ?? "";
+                mt.Band = r.Band;
+                mt.GradePct = r.GradePct;
+                mt.Kind = r.Kind;
+                mt.TrailKind = r.TrailKind;
+                mt.OpenState = live.Entity == r.Entity ? live.OpenState : -1;
+                float2[] geom = m_MapGeom[t];
+                TrailMapRules.Simplify(geom, tol, TrailMapRules.MaxPointsPerTrail, m_MapKeep);
+                for (int k = 0; k < m_MapKeep.Count; k++)
+                {
+                    int2 p = TrailMapRules.ToMap(geom[m_MapKeep[k]], m_MapMin, m_MapSize);
+                    mt.Pts.Add(p.x);
+                    mt.Pts.Add(p.y);
+                }
+                mt.WidthM = 0f;
+                if (!mt.Loop && trails != null)
+                {
+                    TrailShape shape = trails.ShapeOf(r.Entity);
+                    float sum = 0f;
+                    for (int k = 0; k < shape.Count; k++)
+                        sum += shape.Width[k];
+                    mt.WidthM = shape.Count > 0 ? sum / shape.Count : 0f;
+                    if (snow?.ModelOf(r.Entity) is TrailSnowModel tm && tm.Count > 0)
+                    {
+                        int bare = TrailMapRules.Stretches(tm.Flags, tm.Count, TrailSnowRules.SegBare, m_MapRuns);
+                        if (bare > 0 && bare < tm.Count)   // as SnowMarks: a trail bare end to end is simply closed
+                            AddPermille(mt.Thin, m_MapRuns, tm.Count);
+                        TrailMapRules.Stretches(tm.Flags, tm.Count, TrailSnowRules.SegIcy, m_MapRuns);
+                        AddPermille(mt.Icy, m_MapRuns, tm.Count);
+                    }
+                }
+            }
+            for (int i = 0; i < m_MapLifts.Count; i++)
+            {
+                MapLift ml = m_MapLifts[i];
+                int2 a = TrailMapRules.ToMap(liftEnds[i].xy, m_MapMin, m_MapSize), b = TrailMapRules.ToMap(liftEnds[i].zw, m_MapMin, m_MapSize);
+                ml.Pts = new int4(a, b);
+                m_MapLifts[i] = ml;
+            }
+            // 4) the hillshade, only when the box moved
+            if (!m_ShadeMin.Equals(m_MapMin) || m_ShadeSize != m_MapSize)
+            {
+                m_ShadeMin = m_MapMin;
+                m_ShadeSize = m_MapSize;
+                m_MapShade = BuildShade(trails) ?? "";
+            }
+            m_TrailMapReady = true;
+        }
+
+        private static void AddPermille(List<int> into, List<int2> runs, int count)
+        {
+            for (int k = 0; k < runs.Count; k++)
+            {
+                into.Add(TrailMapRules.Permille(runs[k].x, count));
+                into.Add(TrailMapRules.Permille(runs[k].y, count));
+            }
+        }
+
+        private string BuildShade(TrailSystem trails)
+        {
+            if (trails == null)
+                return null;
+            int cells = TrailMapRules.ShadeCells, n1 = cells + 1;
+            float cell = m_MapSize / cells;
+            var pts = new float2[n1 * n1];
+            for (int r = 0; r < n1; r++)
+                for (int c = 0; c < n1; c++)
+                    pts[r * n1 + c] = new float2(m_MapMin.x + c * cell, m_MapMin.y + m_MapSize - r * cell);   // row 0 = the north edge
+            return TrailMapRules.Shade(trails.HeightsAt(pts), cells, cell);
+        }
+
+        /// <summary>bindings.ts TrailMapState (one shape: every field, every time).</summary>
+        private void WriteTrailMap(IJsonWriter writer)
+        {
+            bool ready = m_TrailMapOpen && m_TrailMapReady;
+            writer.TypeBegin("SkiResortMod.TrailMapState");
+            writer.PropertyName("open");
+            writer.Write(m_TrailMapOpen);
+            writer.PropertyName("ready");
+            writer.Write(ready);
+            writer.PropertyName("minX");
+            writer.Write(Fin(ready ? m_MapMin.x : 0f));
+            writer.PropertyName("minZ");
+            writer.Write(Fin(ready ? m_MapMin.y : 0f));
+            writer.PropertyName("sizeM");
+            writer.Write(Fin(ready ? m_MapSize : 0f));
+            writer.PropertyName("grid");
+            writer.Write(TrailMapRules.ShadeCells);
+            writer.PropertyName("shade");
+            writer.Write(ready ? m_MapShade ?? "" : "");
+            writer.PropertyName("trails");
+            int nt = ready ? m_MapTrails.Count : 0;
+            writer.ArrayBegin((uint)nt);
+            for (int i = 0; i < nt; i++)
+            {
+                MapTrail t = m_MapTrails[i];
+                writer.TypeBegin("SkiResortMod.TrailMapTrail");
+                writer.PropertyName("entity");
+                UnityWriters.Write(writer, t.Entity);
+                writer.PropertyName("name");
+                writer.Write(t.Name ?? "");
+                writer.PropertyName("band");
+                writer.Write(t.Band);
+                writer.PropertyName("gradePct");
+                writer.Write(Fin(t.GradePct));
+                writer.PropertyName("kind");
+                writer.Write(t.Kind);
+                writer.PropertyName("trailKind");
+                writer.Write(t.TrailKind);
+                writer.PropertyName("openState");
+                writer.Write(t.OpenState);
+                writer.PropertyName("loop");
+                writer.Write(t.Loop);
+                writer.PropertyName("widthM");
+                writer.Write(Fin(t.WidthM));
+                writer.PropertyName("pts");
+                WriteInts(writer, t.Pts);
+                writer.PropertyName("thin");
+                WriteInts(writer, t.Thin);
+                writer.PropertyName("icy");
+                WriteInts(writer, t.Icy);
+                writer.TypeEnd();
+            }
+            writer.ArrayEnd();
+            writer.PropertyName("lifts");
+            int nl = ready ? m_MapLifts.Count : 0;
+            writer.ArrayBegin((uint)nl);
+            for (int i = 0; i < nl; i++)
+            {
+                MapLift l = m_MapLifts[i];
+                writer.TypeBegin("SkiResortMod.TrailMapLift");
+                writer.PropertyName("entity");
+                UnityWriters.Write(writer, l.Entity);
+                writer.PropertyName("top");
+                UnityWriters.Write(writer, l.Top);
+                writer.PropertyName("name");
+                writer.Write(l.Name ?? "");
+                writer.PropertyName("x0");
+                writer.Write(l.Pts.x);
+                writer.PropertyName("y0");
+                writer.Write(l.Pts.y);
+                writer.PropertyName("x1");
+                writer.Write(l.Pts.z);
+                writer.PropertyName("y1");
+                writer.Write(l.Pts.w);
+                writer.PropertyName("status");
+                writer.Write(l.Status);
+                writer.TypeEnd();
+            }
+            writer.ArrayEnd();
+            writer.PropertyName("more");
+            writer.Write(ready ? m_MapMore : 0);
+            writer.TypeEnd();
+        }
+
+        private static void WriteInts(IJsonWriter writer, List<int> values)
+        {
+            writer.ArrayBegin((uint)values.Count);
+            for (int i = 0; i < values.Count; i++)
+                writer.Write(values[i]);
+            writer.ArrayEnd();
+        }
+    }
+}

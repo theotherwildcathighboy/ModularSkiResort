@@ -1,7 +1,7 @@
 /*
  * src/hub/RunList.tsx - one run row of the Runs view (RunLine) and the list header (RunHeader).
  * Row `div.runRow` (fixed 1.9 em): [fly part | pen]. The fly part leads with the state dot (RunDot). A cat track's trash lives in the
- * context area once the track is picked (TrashButton, exported for RunPropRows). The pen is a
+ * context area once the track is picked (TrashButton, exported for RunPropRows; 1.1 T6: a trail's too). The pen is a
  * sibling Button, never nested. While a row renames, the fly part is a plain div
  * with RenameField (an <input> is never inside a <button>).
  * Mouse enter sends hoverRun through hubState.sendHoverRun (dedup). Click -> onPick (every Button FOCUS_DISABLED, as in all of the hub: rule R15).
@@ -14,7 +14,7 @@ import type { MouseEvent } from "react";
 import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
 import { Unit } from "cs2/l10n";
-import { OPEN_STATE, RUN_END, RUN_GUN_WHY, RUN_KIND, RUN_SNOW_GAP, gradeScheme$, hubTriggers } from "../bindings";
+import { OPEN_STATE, RUN_END, RUN_GUN_WHY, RUN_KIND, RUN_SNOW_GAP, gradeScheme$ } from "../bindings";
 import type { RunLive, RunRow } from "../bindings";
 import type { Translate } from "../l10n";
 import { isRunKind } from "./buildItems";
@@ -85,6 +85,11 @@ function runTip(p: RunLineProps, name: string, typeName: string, units: DisplayU
   const gapLine = !row.bound || !gating || !live ? null
     : live.snowGap === RUN_SNOW_GAP.Bottom ? t(HUB_LOC.runGapBottom)
       : live.snowGap === RUN_SNOW_GAP.Partway ? t(HUB_LOC.runGapPartway) : null;
+  // 1.1 T6: a trail's stretches too thin to ski while some of it has snow, and its icy meters (TrailSnowModel segments)
+  const thinLine = !live || !(live.thinM > 0) ? null
+    : live.thinCount === 1 ? <LocText key="th" entry={HUB_FMT.runThinOne} args={{ M: numArg(live.thinM, Unit.Length) }} />
+      : <LocText key="th" entry={HUB_FMT.runThin} args={{ M: numArg(live.thinM, Unit.Length), N: numArg(live.thinCount, Unit.Integer) }} />;
+  const icyLine = live && live.icyM > 0 ? <LocText key="ic" entry={HUB_FMT.runIcy} args={{ M: numArg(live.icyM, Unit.Length) }} /> : null;
   // Why it is open or closed (the measured mean depth) and, on a gun run, what its snow guns do now
   const depthLine = row.bound && gating && live && live.snowDepthCm >= 0
     ? (imperial
@@ -111,6 +116,8 @@ function runTip(p: RunLineProps, name: string, typeName: string, units: DisplayU
         `${typeName} · ${t(bandEntry(row.band, gradeScheme$.value, row.gradePct))}`,
         openLine,
         gapLine,
+        thinLine,
+        icyLine,
         depthLine,
         gunLine,
         servedLine,
@@ -156,16 +163,19 @@ function RunDot({ state }: { state: number }): JSX.Element {
   return <div className={cx(styles.liftDot, cls)} />;
 }
 
-/** The cat track's trash (the Runs view's context area, RunPropRows). The first click arms (tinted, the tooltip asks again).
- *  The second click sends deleteCatTrack. 4 s or leaving the row disarms. A plain two-click confirm: the hub has no modal confirm. */
-export function TrashButton({ row, t, armed, setArmed }: { row: RunRow; t: Translate; armed: boolean; setArmed: (on: boolean) => void }): JSX.Element {
+/** A picked row's trash (the Runs view's context area, RunPropRows): an old cat track (deleteCatTrack) or a trail (1.1 T6, deleteTrail).
+ *  The first click arms (tinted, the tooltip asks again). The second click calls onDelete. 4 s or leaving the row disarms. A plain
+ *  two-click confirm: the hub has no modal confirm. `lines` = title, the fact line, the confirm line. */
+export function TrashButton({ lines, armed, setArmed, onDelete }: {
+  lines: readonly [string, string, string]; armed: boolean; setArmed: (on: boolean) => void; onDelete: () => void;
+}): JSX.Element {
   useEffect(() => {
     if (!armed) return undefined;
     const id = setTimeout(() => setArmed(false), 4000);
     return () => clearTimeout(id);
   }, [armed, setArmed]);
   return (
-    <Tip tip={<TipLines lines={[t(HUB_LOC.runDelete), armed ? t(HUB_LOC.runDeleteConfirm) : t(HUB_LOC.runDeleteTip)]} />}>
+    <Tip tip={<TipLines lines={[lines[0], armed ? lines[2] : lines[1]]} />}>
       <Button
         focusKey={FOCUS_DISABLED}
         variant="icon"
@@ -179,7 +189,7 @@ export function TrashButton({ row, t, armed, setArmed }: { row: RunRow; t: Trans
             return;
           }
           setArmed(false);
-          hubTriggers.deleteCatTrack(row.entity);
+          onDelete();
         }}
       />
     </Tip>
@@ -248,6 +258,7 @@ function sameRunRow(a: RunRow, b: RunRow): boolean {
     a.servedBy?.index === b.servedBy?.index && a.servedBy?.version === b.servedBy?.version &&
     a.valueFull === b.valueFull && a.bandValue === b.bandValue && a.sizeFactor === b.sizeFactor &&
     a.typeFactor === b.typeFactor && a.servedFactor === b.servedFactor &&
+    a.gunSpacingM === b.gunSpacingM && a.lightSpacingM === b.lightSpacingM && a.trailKind === b.trailKind &&
     a.entity?.index === b.entity?.index && a.entity?.version === b.entity?.version;
 }
 
@@ -256,7 +267,9 @@ function sameRunLive(a: RunLive | undefined, b: RunLive | undefined): boolean {
   if (!a || !b) return false;
   return a.openState === b.openState && a.openFactor === b.openFactor && a.snowPct === b.snowPct &&
     a.snowEstimated === b.snowEstimated && a.valueNow === b.valueNow && a.costMonth === b.costMonth &&
-    a.snowDepthCm === b.snowDepthCm && a.gunWhy === b.gunWhy;
+    a.snowDepthCm === b.snowDepthCm && a.gunWhy === b.gunWhy &&
+    a.snowGap === b.snowGap && a.runEnd === b.runEnd &&   // 1.1 T6: both drive tooltip lines and were missing here
+    a.thinM === b.thinM && a.thinCount === b.thinCount && a.icyM === b.icyM;
 }
 
 /** Re-render a row only when something it shows or uses changed. */

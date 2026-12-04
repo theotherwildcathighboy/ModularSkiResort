@@ -173,6 +173,7 @@ namespace SkiResortMod.Systems
         public float ValueFull, BandValue, SizeFactor, TypeFactor, ServedFactor;
         public int GunSpacingM, LightSpacingM; // the run's two prop sliders: meters, 0 = off, -1 = its kind carries none
         public int PaidSteps;                  // the one-time steps already paid by this run (SkiRunFees.PaidSteps bits of its binding): on again is free
+        public int TrailKind;                  // 1.1 T6: the SkiTrail kind (TrailRules.Trail*), 0 = a 1.0.x run area
     }
 
     /// <summary>bindings.ts RunLive. Same order and count as the runs rows.</summary>
@@ -183,6 +184,7 @@ namespace SkiResortMod.Systems
         public int SnowDepthCm; // mean depth, cm. -1 not measured
         public int GunWhy;
         public int SnowGap;     // T268: RunSnowGap (0 none, 1 bottom, 2 partway), only while the band rule keeps the run from opening
+        public int ThinM, ThinCount, IcyM;   // 1.1 T6: a trail's snow marks (TrailMapRules.SnowMarks), 0 for a run area
     }
 
     /// <summary>bindings.ts LiftRow: Entity = the census row id (base station, else top station, else the lowest-index line
@@ -198,6 +200,9 @@ namespace SkiResortMod.Systems
         // RunsServed = run tops within the lift's reach, power ignored (LiftServedRule.CountInReach): an unpowered or pending lift still
         // reads its runs. Service and scoring keep the power-gated count (m_ServedCount)
         public float RideTimeS; public int RunsServed, CostMonth; public bool BilledReduced;
+        // 1.1 T6 (DECISIONS 736): the last minute of the day a day rider may board (SkiLiftDayRules.LastRideMinute), -1 = none shown (no
+        // area, no ski days armed yet, an unfinished lift or no ride known)
+        public int LastRideMin;
         // The census row's lift type. Type = its LiftTypeDef.Id ("" unknown, LiftRow.type). TypeIndex = its SkiCatalog.Lifts index
         // (LiftCensus.NoType when unknown, the hub's per-type hints and items). Mixed = the row's component mixes lift types
         // (Unfinished). Seats / SpeedMps = the type's (0 unknown, LiftRow.seats / speedMps, the capacity and ride-time tips).
@@ -396,6 +401,13 @@ namespace SkiResortMod.Systems
         // Resolved at each load with GetExistingSystemManaged, so the creation order stays Mod.cs's (a GetOrCreate in OnCreate could
         // create them first). Null-safe everywhere.
         private SkiDaySystem m_SkiDays;
+        // 1.1 T6: a trail's snow marks (TrailSnowSystem) and a lift's ride as the boarding rule reads it (SkiRiderSystem), resolved on first use
+        // with GetExistingSystemManaged (creation order stays Mod.cs's; null = not registered: no marks, the catalog ride time).
+        private TrailSnowSystem m_TrailSnow;
+        private SkiRiderSystem m_Riders;
+        private readonly List<int2> m_StretchScratch = new List<int2>();
+        private TrailSnowSystem TrailSnow => m_TrailSnow ?? (m_TrailSnow = World.GetExistingSystemManaged<TrailSnowSystem>());
+        private SkiRiderSystem Riders => m_Riders ?? (m_Riders = World.GetExistingSystemManaged<SkiRiderSystem>());
         private SkiLodgeParkingSystem m_LodgeParking; // DUMP only
         // The prefab catalog's views (lodge rows for the building walk, fetched once with no per-building delegate, and station rows for
         // the per-row stub tip).
@@ -1630,6 +1642,17 @@ namespace SkiResortMod.Systems
                 }
 
                 m_RunProps.TryGetSpacing(row.Entity, out int gunSpacing, out int lightSpacing);
+                // 1.1 T6: a trail's features are flags (on / off at the density's spacing), not a per-run spacing: the spacing in use, 0 = off,
+                // -1 = its kind carries none (natural, bowl). And its snow marks from the per-segment model.
+                int trailKind = 0, thinM = 0, thinCount = 0, icyM = 0;
+                if (row.IsTrail && EntityManager.TryGetComponent(row.Entity, out SkiTrail trail))
+                {
+                    trailKind = trail.m_Kind;
+                    TrailFeatureSpacing(trail, out gunSpacing, out lightSpacing);
+                    if (TrailSnow?.ModelOf(row.Entity) is TrailSnowModel tm)
+                        TrailMapRules.SnowMarks(tm.Flags, tm.Count, tm.StepM, TrailSnowRules.SegBare, TrailSnowRules.SegIcy, m_StretchScratch,
+                            out thinM, out thinCount, out icyM);
+                }
                 m_RunIn.Add(new SkiResortAggregate.RunIn
                 {
                     Resort = resort,
@@ -1672,6 +1695,7 @@ namespace SkiResortMod.Systems
                     GunSpacingM = gunSpacing,
                     LightSpacingM = lightSpacing,
                     PaidSteps = EntityManager.TryGetComponent(row.Entity, out SkiRunBinding binding) ? binding.m_Flags & SkiRunFees.PaidSteps : 0,
+                    TrailKind = trailKind,
                 });
                 m_RunLiveNext.Add(new RunLiveStats
                 {
@@ -1684,6 +1708,9 @@ namespace SkiResortMod.Systems
                     CostMonth = (int)Math.Round(cost, MidpointRounding.AwayFromZero),
                     SnowDepthCm = bound && snow.Source == RunSnowSource.Measured ? HubRules.DepthCm(snow.MeanDepthM) : -1,
                     SnowGap = bound && snow.Source == RunSnowSource.Measured ? (int)snow.Gap : 0,   // GatingOff / Estimated: no gap line
+                    ThinM = thinM,
+                    ThinCount = thinCount,
+                    IcyM = icyM,
                     GunWhy = catTrack   // a track set to Off is not a gun run: no gun line
                         ? (int)TrackGunWhyOf(row, bound && trackGunsOn)
                         : (int)GunWhyOf(row.Entity, bound && row.Features.Snowmaking),
@@ -2013,6 +2040,7 @@ namespace SkiResortMod.Systems
                     l.CustomName = false;
                     l.Name = defaultName;
                 }
+                l.LastRideMin = LastRideMinOf(in l, baseE);
                 m_LiftsNext[k] = l;
             }
             // Row order: by resort (Not linked last), then the name ordinal.
@@ -2068,6 +2096,38 @@ namespace SkiResortMod.Systems
         private bool IsLive(Entity e)
         {
             return e != Entity.Null && EntityManager.Exists(e) && !EntityManager.HasComponent<Deleted>(e);
+        }
+
+        /// <summary>1.1 T6: a trail's two feature values in the RunRow's slider terms: the spacing its walls use now (TrailPropRules at the
+        /// trail density), 0 = the feature is off, -1 = its kind carries none (a natural trail, a bowl).</summary>
+        private static void TrailFeatureSpacing(SkiTrail trail, out int gunM, out int lightM)
+        {
+            RunFeatures f = TrailRules.FeaturesOf(trail.m_Kind, trail.m_Flags);
+            bool carries = trail.m_Kind == TrailRules.TrailGroomed || trail.m_Kind == TrailRules.TrailCatTrack;
+            if (!carries)
+            {
+                gunM = lightM = -1;
+                return;
+            }
+            int density = SkiRunPropSystem.TrailDensityPct();
+            gunM = TrailPropRules.SpacingFor(TrailPropRules.GunBaseM(f), density);
+            lightM = TrailPropRules.SpacingFor(TrailPropRules.MastBaseM(f), density);
+        }
+
+        /// <summary>1.1 T6 (DECISIONS 736): the lift row's "Last ride" minute, SkiLiftDayRules.LastRideMinute at its area's closing today
+        /// (the night run's 21:00 when it was open at the area's last ski-day pass, else 16:30) and the ride the boarding rule reads
+        /// (SkiRiderSystem, else the row's ride time). -1 without an area, before the area's first pass, for an unfinished lift or with no
+        /// ride known.</summary>
+        private int LastRideMinOf(in LiftStats l, Entity baseStation)
+        {
+            if (l.Sign == Entity.Null || !l.HasBase || l.State >= 3 || m_SkiDays == null || !m_SkiDays.TryNightRunOpen(l.Sign, out bool night))
+                return -1;
+            uint ride = Riders != null && IsLive(baseStation) ? Riders.RideFramesAtBase(baseStation) : 0u;
+            if (ride == 0u && l.RideTimeS > 0f && IsFinite(l.RideTimeS))
+                ride = (uint)math.ceil(l.RideTimeS * SkiLiftDayRules.FramesPerSecond);
+            if (ride == 0u)
+                return -1;
+            return SkiLiftDayRules.LastRideMinute(SkiDayRules.CloseHourOf(night), ride);
         }
 
         /// <summary>NameSystem's non-empty custom name (NameSystem.cs:209-212). False for Entity.Null.</summary>
@@ -3440,6 +3500,7 @@ namespace SkiResortMod.Systems
                 h = Mix(h, (uint)r.GunSpacingM);
                 h = Mix(h, (uint)r.LightSpacingM);
                 h = Mix(h, (uint)r.PaidSteps);
+                h = Mix(h, (uint)r.TrailKind);   // 1.1 T6
             }
             return Mix(h, (uint)rows.Count);
         }
@@ -3460,6 +3521,9 @@ namespace SkiResortMod.Systems
                 h = Mix(h, (uint)r.SnowDepthCm);
                 h = Mix(h, (uint)r.GunWhy);
                 h = Mix(h, (uint)r.SnowGap);   // T268
+                h = Mix(h, (uint)r.ThinM);     // 1.1 T6
+                h = Mix(h, (uint)r.ThinCount);
+                h = Mix(h, (uint)r.IcyM);
             }
             return Mix(h, (uint)rows.Count);
         }
@@ -3491,6 +3555,7 @@ namespace SkiResortMod.Systems
                 h = MixF(h, r.CapacityPerHour);
                 h = Mix(h, (uint)r.Status);
                 h = MixF(h, r.RideTimeS);
+                h = Mix(h, (uint)r.LastRideMin);   // 1.1 T6
                 h = Mix(h, (uint)r.RunsServed);
                 h = Mix(h, (uint)r.CostMonth);
                 h = MixS(h, r.Type);

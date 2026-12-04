@@ -1,24 +1,24 @@
 /*
- * src/hub/RunPropControls.tsx - the Runs view's feature rows for the focused run (run types R3, DECISIONS 578).
- * The rows are Groomed (on / off, a re-emit), then how far apart its snow guns and floodlights stand.
- * Each spacing row is caption, slider, readout (r3/sliders; it was caption, Fewer, value, More, DECISIONS 601). Off is the left end
- * and the right end is the densest spacing, so right is always more.
- * The run is the focused row of the list. The rows draw only while a run is picked (hub redesign 2026-11-07: one context area,
- * nothing when idle). A cat track's trash sits on its name line.
- * The values are C#'s (RunRow.gunSpacingM / lightSpacingM: 0 = off, -1 = it carries none, a natural run).
- * A slider release sends the new value, and C# answers by pushing the row.
- * The sliders are the Snowmaking and Lights features (DECISIONS 577): Off = no guns, no made snow, no bill. Each tip says
- * whether turning the feature on pays its one-time step or is free again (RunRow.paidSteps). A cat track has no Groomed row.
- * T170: a piste's name line carries Reshape. It opens the Run tool (launch of the Run tile) and names the run in reshapeRun$, so the view
- * keeps these rows while the tool is on. A second click closes the tool (the tile's own toggle). A cat track has no Reshape (tool-built).
- * Panel file: no subscription of its own. RunsView passes the row and whether this run is being reshaped.
+ * src/hub/RunPropControls.tsx - the Runs view's rows for the trail tool and the focused run (run types R3, DECISIONS 578; 1.1 T6).
+ * Trail tool open (the Trail tile, contract 70): DrawRunRows. Trail or Bowl (the tool's stroke or bowl brush), then for a trail Groomed
+ * and its Snow guns / Lights as On / Off (a trail's features are flags; the props stand at the Options density's spacing). A bowl carries
+ * none of them: one note says so.
+ * A picked trail (RunRow.trailKind > 0): its name line carries Edit (editTrail: the trail tool in the trail's mode, flown to it; a second
+ * click closes the tool) and the trash (deleteTrail: refunded). Then Groomed (groomed and natural trails), Snow guns and Lights On / Off
+ * (setTrailGuns / setTrailLights; a natural trail and a bowl carry none, the rows say why).
+ * A picked 1.0.x run area (trailKind 0): Groomed, then the spacing sliders as before (r3/sliders). It has no Reshape any more: no hub path
+ * paints a 1.0-style area (1.1 T6). An old cat track keeps its trash (deleteCatTrack, not refunded).
+ * The values are C#'s (RunRow.gunSpacingM / lightSpacingM: the spacing, 0 = off, -1 = it carries none). A click sends one trigger and C#
+ * answers by pushing the row.
+ * Panel file: no subscription of its own. RunsView passes the row and whether this trail's Edit opened the tool (reshapeRun$).
  */
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { Unit } from "cs2/l10n";
-import { NULL_ENTITY, RUN_KIND, RUN_PAID, RUN_PROP_SPACING_OFF, hubTriggers } from "../bindings";
+import { NULL_ENTITY, RUN_KIND, RUN_PAID, RUN_PROP_SPACING_OFF, TRAIL_KIND, hubTriggers } from "../bindings";
 import type { DrawRun, RunRow } from "../bindings";
 import { useT } from "../l10n";
+import type { Translate } from "../l10n";
 import { RUN_PROP_SPACING_STOPS } from "./hubRules";
 import { HUB_LOC } from "./hubText";
 import { TipLines, cx, numArg } from "./parts";
@@ -46,7 +46,7 @@ function SpacingRow({ caption, tip, value, onSet }: { caption: string; tip: Reac
 const SPACING_SAMPLES: readonly number[] = [RUN_PROP_SPACING_OFF, 200];
 
 /* The feature tooltip, one idea per line (r3/sliders): what the spacing is on, what it does, what Off saves, and the one-time fee. */
-function spacingTip(t: ReturnType<typeof useT>, what: "guns" | "lights", catTrack: boolean, fee: string | null): JSX.Element {
+function spacingTip(t: Translate, what: "guns" | "lights", catTrack: boolean, fee: string | null): JSX.Element {
   const lines = what === "guns"
     ? catTrack ? [t(HUB_LOC.runPropsSpacingTipCatTrack), t(HUB_LOC.runPropsGunsCatTrack), t(HUB_LOC.runPropsGunsOffCatTrack)]
       : [t(HUB_LOC.runPropsSpacingTip), t(HUB_LOC.runPropsGunsOff)]
@@ -55,35 +55,56 @@ function spacingTip(t: ReturnType<typeof useT>, what: "guns" | "lights", catTrac
   return <TipLines lines={[...lines, fee]} />;
 }
 
-/* The Run tile's option row while a run is drawn (contract 33): the same three rows, for the run about to be drawn. */
+/* A trail feature's tooltip (On / Off): what it does and what Off saves. A cat track's own lines. */
+function featureTip(t: Translate, what: "guns" | "lights", catTrack: boolean): string {
+  const lines = what === "guns"
+    ? catTrack ? [t(HUB_LOC.runPropsGunsCatTrack), t(HUB_LOC.runPropsGunsOffCatTrack)] : [t(HUB_LOC.runPropsGunsOff)]
+    : catTrack ? [t(HUB_LOC.runPropsLightsCatTrack), t(HUB_LOC.runPropsLightsOff)] : [t(HUB_LOC.runPropsLightsEvening), t(HUB_LOC.runPropsLightsOff)];
+  return [...lines, t(HUB_LOC.trailPropsSpacing)].join(" ");
+}
+
+/* An On / Off row. `on` null = the feature is not carried: both disabled, the tip says why. */
+function OnOffRow({ caption, tip, on, onSet }: { caption: string; tip: string; on: boolean | null; onSet: (on: boolean) => void }): JSX.Element {
+  const t = useT();
+  const carried = on !== null;
+  return (
+    <div className={styles.quickRow}>
+      <Caption text={caption} />
+      <Act label={t(HUB_LOC.runPropsOn)} tip={tip} on={on === true} disabled={!carried} onSelect={() => onSet(true)} />
+      <Act label={t(HUB_LOC.runPropsOff)} tip={tip} next on={on === false} disabled={!carried} onSelect={() => onSet(false)} />
+    </div>
+  );
+}
+
+/* The Trail tile's option rows while the trail tool is open (contract 70): what the next stroke builds. */
 export function DrawRunRows({ draw }: { draw: DrawRun }): JSX.Element {
   const t = useT();
-  const groomedTip = `${t(HUB_LOC.runPropsGroomedTip)} ${t(HUB_LOC.runPropsUnpaid)}`;
-  const fee = t(HUB_LOC.runPropsFeeFirst);
+  const needs = t(HUB_LOC.trailPropsNeedsGroomed);
   return (
     <>
-      <div className={styles.quickLine}>{t(HUB_LOC.drawRunTitle)}</div>
+      <div className={styles.quickLine}>{t(draw.bowl ? HUB_LOC.drawBowlTitle : HUB_LOC.drawRunTitle)}</div>
       <div className={styles.quickRow}>
-        <Caption text={t(HUB_LOC.runPropsGroomed)} />
-        <Act label={t(HUB_LOC.runPropsOn)} tip={groomedTip} on={draw.groomed} onSelect={() => hubTriggers.setDrawRun("groomed", 1)} />
-        <Act label={t(HUB_LOC.runPropsOff)} tip={groomedTip} next on={!draw.groomed} onSelect={() => hubTriggers.setDrawRun("groomed", 0)} />
+        <Caption text={t(HUB_LOC.drawShape)} />
+        <Act label={t(HUB_LOC.drawShapeTrail)} tip={t(HUB_LOC.drawShapeTrailTip)} on={!draw.bowl} onSelect={() => hubTriggers.setDrawRun("bowl", 0)} />
+        <Act label={t(HUB_LOC.drawShapeBowl)} tip={t(HUB_LOC.trailBowlNote)} next on={draw.bowl} onSelect={() => hubTriggers.setDrawRun("bowl", 1)} />
       </div>
-      <SpacingRow
-        caption={t(HUB_LOC.runPropsGuns)}
-        tip={draw.groomed ? spacingTip(t, "guns", false, fee) : t(HUB_LOC.runPropsNeedsGroomed)}
-        value={draw.groomed ? draw.gunSpacingM : -1}
-        onSet={(m) => hubTriggers.setDrawRun("guns", m)}
-      />
-      <SpacingRow
-        caption={t(HUB_LOC.runPropsLights)}
-        tip={draw.groomed ? spacingTip(t, "lights", false, fee) : t(HUB_LOC.runPropsNeedsGroomed)}
-        value={draw.groomed ? draw.lightSpacingM : -1}
-        onSet={(m) => hubTriggers.setDrawRun("lights", m)}
-      />
+      {draw.bowl ? (
+        <div className={styles.dimLine}>{t(HUB_LOC.trailBowlNote)}</div>
+      ) : (
+        <>
+          <OnOffRow caption={t(HUB_LOC.runPropsGroomed)} tip={t(HUB_LOC.trailPropsGroomedTip)} on={draw.groomed}
+            onSet={(on) => hubTriggers.setDrawRun("groomed", on ? 1 : 0)} />
+          <OnOffRow caption={t(HUB_LOC.runPropsGuns)} tip={draw.groomed ? featureTip(t, "guns", false) : needs} on={draw.groomed ? draw.guns : null}
+            onSet={(on) => hubTriggers.setDrawRun("guns", on ? 1 : 0)} />
+          <OnOffRow caption={t(HUB_LOC.runPropsLights)} tip={draw.groomed ? featureTip(t, "lights", false) : needs} on={draw.groomed ? draw.lights : null}
+            onSet={(on) => hubTriggers.setDrawRun("lights", on ? 1 : 0)} />
+        </>
+      )}
     </>
   );
 }
 
+/* A 1.0.x run area's Groomed row (a re-emit). */
 function GroomedRow({ row }: { row: RunRow | undefined }): JSX.Element {
   const t = useT();
   const piste = !!row && row.kind !== RUN_KIND.CatTrack;
@@ -102,11 +123,48 @@ function GroomedRow({ row }: { row: RunRow | undefined }): JSX.Element {
 
 /* The paid-once note of a feature. The feature is free again once its step is paid. Otherwise its first time on pays a step.
  * A cat track pays its fee once at bind and nothing per feature (SkiRunFees), so its sliders say nothing about fees. */
-function paidNote(t: ReturnType<typeof useT>, row: RunRow, bit: number): string {
+function paidNote(t: Translate, row: RunRow, bit: number): string {
   return (row.paidSteps & bit) !== 0 ? t(HUB_LOC.runPropsPaid) : t(HUB_LOC.runPropsUnpaid);
 }
 
-export function RunPropRows({ row, reshaping }: { row: RunRow; reshaping: boolean }): JSX.Element {
+/* A picked trail's rows (1.1 T6). */
+function TrailPropRows({ row, editing }: { row: RunRow; editing: boolean }): JSX.Element {
+  const t = useT();
+  const [armed, setArmed] = useState(false);
+  const kind = row.trailKind;
+  const bowl = kind === TRAIL_KIND.Bowl;
+  const catTrack = kind === TRAIL_KIND.CatTrack;
+  const groomable = kind === TRAIL_KIND.Groomed || kind === TRAIL_KIND.Natural;
+  const carries = kind === TRAIL_KIND.Groomed || catTrack;
+  const needs = bowl ? t(HUB_LOC.trailBowlNote) : t(HUB_LOC.trailPropsNeedsGroomed);
+  const del: readonly [string, string, string] = catTrack
+    ? [t(HUB_LOC.runDelete), t(HUB_LOC.trailDeleteTip), t(HUB_LOC.runDeleteConfirm)]
+    : [t(HUB_LOC.trailDelete), t(HUB_LOC.trailDeleteTip), t(HUB_LOC.trailDeleteConfirm)];
+  return (
+    <>
+      <div className={cx(styles.quickLine, styles.quickLineRow)}>
+        <div className={styles.quickLineText}>{row.name}</div>
+        <Act label={t(HUB_LOC.trailEdit)} tip={t(bowl ? HUB_LOC.trailEditBowlTip : HUB_LOC.trailEditTip)} on={editing}
+          onSelect={() => {
+            reshapeRun$.update(editing ? NULL_ENTITY : row.entity);
+            hubTriggers.editTrail(row.entity);
+          }} />
+        <TrashButton lines={del} armed={armed} setArmed={setArmed} onDelete={() => hubTriggers.deleteTrail(row.entity)} />
+      </div>
+      {groomable && (
+        <OnOffRow caption={t(HUB_LOC.runPropsGroomed)} tip={t(HUB_LOC.trailPropsGroomedTip)} on={kind === TRAIL_KIND.Groomed}
+          onSet={(on) => hubTriggers.setRunGroomed(row.entity, on)} />
+      )}
+      <OnOffRow caption={t(HUB_LOC.runPropsGuns)} tip={carries ? featureTip(t, "guns", catTrack) : needs}
+        on={carries ? row.gunSpacingM > 0 : null} onSet={(on) => hubTriggers.setTrailGuns(row.entity, on)} />
+      <OnOffRow caption={t(HUB_LOC.runPropsLights)} tip={carries ? featureTip(t, "lights", catTrack) : needs}
+        on={carries ? row.lightSpacingM > 0 : null} onSet={(on) => hubTriggers.setTrailLights(row.entity, on)} />
+    </>
+  );
+}
+
+/* A picked 1.0.x run area's rows: Groomed and the spacing sliders. An old cat track keeps its trash. No Reshape (1.1 T6). */
+function AreaPropRows({ row }: { row: RunRow }): JSX.Element {
   const t = useT();
   const [armed, setArmed] = useState(false);
   const guns = row.gunSpacingM;
@@ -117,13 +175,9 @@ export function RunPropRows({ row, reshaping }: { row: RunRow; reshaping: boolea
     <>
       <div className={cx(styles.quickLine, styles.quickLineRow)}>
         <div className={styles.quickLineText}>{row.name}</div>
-        {catTrack && <TrashButton row={row} t={t} armed={armed} setArmed={setArmed} />}
-        {!catTrack && (
-          <Act label={t(HUB_LOC.runPropsReshape)} tip={t(HUB_LOC.runPropsReshapeTip)} on={reshaping}
-            onSelect={() => {
-              reshapeRun$.update(reshaping ? NULL_ENTITY : row.entity);
-              hubTriggers.launch("runGroomed");
-            }} />
+        {catTrack && (
+          <TrashButton lines={[t(HUB_LOC.runDelete), t(HUB_LOC.runDeleteTip), t(HUB_LOC.runDeleteConfirm)]} armed={armed} setArmed={setArmed}
+            onDelete={() => hubTriggers.deleteCatTrack(row.entity)} />
         )}
       </div>
       {!catTrack && <GroomedRow row={row} />}
@@ -141,4 +195,9 @@ export function RunPropRows({ row, reshaping }: { row: RunRow; reshaping: boolea
       />
     </>
   );
+}
+
+/** The picked run's rows: a trail's (contract 70) or a 1.0.x run area's. `editing` = this trail's Edit opened the trail tool. */
+export function RunPropRows({ row, editing }: { row: RunRow; editing: boolean }): JSX.Element {
+  return row.trailKind > 0 ? <TrailPropRows row={row} editing={editing} /> : <AreaPropRows row={row} />;
 }

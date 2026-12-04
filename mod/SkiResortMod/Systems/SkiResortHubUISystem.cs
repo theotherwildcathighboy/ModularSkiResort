@@ -43,7 +43,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The contract number (bindings.ts HUB_CONTRACT). Bump both together whenever a binding, trigger, field or meaning
         /// changes (Engine notes: Near HubContract lists what each number appended).</summary>
-        public const int HubContract = 69;
+        public const int HubContract = 70;
 
         /// <summary>The `contract` value the UI reads as "C# absent" (bindings.ts CONTRACT_ABSENT). Pushed after the one-shot "!!!"
         /// until the next load: the UI then shows its "not connected" notice instead of launchers that do nothing.</summary>
@@ -537,6 +537,8 @@ namespace SkiResortMod.Systems
             SetAreaPrice,                    // contract 62 (T284): one area's prices (Entity = sign, Bool unused, Int = value, Text = the edit kind)
             RidersOpen, SelectRider, FollowSkier, SetLiftClosed,   // contract 64 (1.1 L3): the lift riders (SkiResortHubUISystem.Riders.cs)
             ConvertCard, ConvertRun, ConvertKeep, ConvertUndo,   // contract 66 (1.1 T5): the old-run conversion card (SkiResortHubUISystem.Convert.cs)
+            SetTrailFeature, DeleteTrail, EditTrail,   // contract 70 (1.1 T6): the trail rows (SkiResortHubUISystem.Trails.cs; Int = the flag, Bool = on)
+            TrailMapOpen,                    // contract 70 (1.1 T6): the trail map (SkiResortHubUISystem.TrailMap.cs)
         }
 
         private struct Request
@@ -871,6 +873,7 @@ namespace SkiResortMod.Systems
             AddBinding(m_SnowCard = new ValueBinding<HubSnowCardState>(Group, "snowCard", SnowCardHidden));   // contract 48: always observed, like busCard
             AddBinding(m_LiftRidersBinding = new RawValueBinding(Group, "liftRiders", WriteLiftRiders));   // contract 64 (1.1 L3): panel binding, no Demand
             AddBinding(m_ConvertBinding = new RawValueBinding(Group, "convert", WriteConvert));   // contract 66 (1.1 T5): panel binding, no Demand
+            AddBinding(m_TrailMapBinding = new RawValueBinding(Group, "trailMap", WriteTrailMap));   // contract 70 (1.1 T6): panel binding, Demand while open
 
             // Triggers (UI → C#): bindings.ts TRIGGER.
             AddBinding(new TriggerBinding(Group, "toggleHub", OnToggleHub));
@@ -926,6 +929,12 @@ namespace SkiResortMod.Systems
             AddBinding(new TriggerBinding<Entity>(Group, "selectRider", OnSelectRider));
             AddBinding(new TriggerBinding<Entity>(Group, "followSkier", OnFollowSkier));
             AddBinding(new TriggerBinding<Entity, bool>(Group, "setLiftClosed", OnSetLiftClosed));
+            // Contract 70 (1.1 T6): the trail rows and the trail map (SkiResortHubUISystem.Trails.cs, .TrailMap.cs).
+            AddBinding(new TriggerBinding<Entity, bool>(Group, "setTrailGuns", OnSetTrailGuns));
+            AddBinding(new TriggerBinding<Entity, bool>(Group, "setTrailLights", OnSetTrailLights));
+            AddBinding(new TriggerBinding<Entity>(Group, "deleteTrail", OnDeleteTrail));
+            AddBinding(new TriggerBinding<Entity>(Group, "editTrail", OnEditTrail));
+            AddBinding(new TriggerBinding<bool>(Group, "trailMapOpen", OnTrailMapOpen));
 
             Mod.Log.Info($"{nameof(SkiResortHubUISystem)} created — group '{Group}', contract {HubContract}, " +
                          $"DLL stamp {s_DllStamp} (UI bundled at build: {BuildStamp.UiBundled}); 21 value bindings, " +
@@ -983,6 +992,10 @@ namespace SkiResortMod.Systems
                 HandshakeText = "no uiHello yet this load";
                 m_ActiveItem = -1;
                 m_SelectedResort = Entity.Null;   // rule 1: Null at load
+                m_TrailMapOpen = false;           // contract 70: the trail map starts closed
+                m_MapSignature = long.MinValue;
+                m_MapFailedLogged = false;
+                m_ShadeSize = float.NaN;
                 m_SelectedBinding.Update(Entity.Null);
                 m_SignBaselineSet = false;
                 m_SignsKnown.Clear();
@@ -1358,6 +1371,9 @@ namespace SkiResortMod.Systems
                 case RequestKind.SelectRider:     // contract 64: a rider gone since the push is refused here
                 case RequestKind.SetLiftClosed:
                 case RequestKind.FollowSkier:     // contract 64: the picked lift's base station
+                case RequestKind.SetTrailFeature: // contract 70: a trail gone since the push is refused here
+                case RequestKind.DeleteTrail:
+                case RequestKind.EditTrail:
                     return true;
                 case RequestKind.SelectResort:
                     return entity != Entity.Null;
@@ -1553,6 +1569,14 @@ namespace SkiResortMod.Systems
                 case RequestKind.FollowSkier:
                 case RequestKind.SetLiftClosed:
                     ApplyRiders(r);
+                    break;
+                case RequestKind.SetTrailFeature:
+                case RequestKind.DeleteTrail:
+                case RequestKind.EditTrail:
+                    ApplyTrailRequest(r);
+                    break;
+                case RequestKind.TrailMapOpen:
+                    ApplyTrailMapOpen(r.Bool, "hub" + SourceSuffix(r.Source));
                     break;
             }
         }
@@ -1763,6 +1787,7 @@ namespace SkiResortMod.Systems
             {
                 CloseSyncCardWithHub();
                 CloseConvertCardWithHub();
+                CloseTrailMapWithHub();
             }
             Mod.Log.Info($"Hub [{(open ? "open" : "close")}] {why}");
             LastTriggerText = why + (open ? ": opened" : ": closed");
@@ -2544,7 +2569,7 @@ namespace SkiResortMod.Systems
                 LastTriggerText = $"launch '{shown}': unknown id";
                 return;
             }
-            PrefabBase prefab = DrawPrefab(item, m_ItemPrefab[item]);   // the Run tile draws the natural look while Groomed is off
+            PrefabBase prefab = m_ItemPrefab[item];
             if (prefab == null)
             {
                 // A pending item that is MISSING is never sent, so only the dev tab (every id) or an
@@ -2589,6 +2614,13 @@ namespace SkiResortMod.Systems
                 LastTriggerText = $"launch {id}: {(opened ? "lift tool" : "lift tool refused")}";
                 if (opened)
                     return;
+            }
+            // 1.1 T6: the Trail tile (id runGroomed) opens THE trail tool (SkiResortHubUISystem.DrawRun.cs) and nothing else: no hub path paints
+            // a 1.0-style run area. Its prefab only carries the tile's progression lock (checked above).
+            if (IsTrailItem(item))
+            {
+                LaunchTrailTool(id, source);
+                return;
             }
             // The Cat track tile opens THE cat track tool (CatTrackGradeToolSystem: grades the corridor and builds the run in one action,
             // 2026-10-24) and nothing else. Every cat track is tool-built, which makes it green by construction
@@ -2735,6 +2767,8 @@ namespace SkiResortMod.Systems
                         return i;
                 return -1;
             }
+            if (TrailTool != null && tool == m_TrailTool)   // 1.1 T6: the trail tool (both modes) lights the Trail tile
+                return IndexOfItem(RunItemId);
             if (m_GradeTool != null && tool == m_GradeTool)   // The cat track tool lights the Cat track tile
             {
                 for (int i = 0; i < ItemCount; i++)
@@ -3209,7 +3243,8 @@ namespace SkiResortMod.Systems
             bool demand = buildActive || resortsActive || resortLiveActive || runsActive || runLiveActive ||
                           liftsActive || problemsActive || cityActive ||     // pisteMap and follow do NOT demand
                           m_BusCardDepot != Entity.Null ||                    // the card's ski area name comes from the stats rows
-                          MergeCardNeedsStats();                             // a merged building's card names its area
+                          MergeCardNeedsStats() ||                           // a merged building's card names its area
+                          TrailMapNeedsStats;                                // contract 70: the open trail map draws the stats rows
             m_Catalog.Demand = demand;   // catalog and stats follow every panel binding
             m_Stats.Demand = demand;
 
@@ -3232,6 +3267,9 @@ namespace SkiResortMod.Systems
             PushSync();
             PushConvert();   // contract 66 (1.1 T5): also opens the hub once at a load with old runs waiting
             PushLiftRiders();   // contract 64: after the lifts push (it reads the same stats rows)
+            PushTrailMap();     // contract 70 (1.1 T6): while open and observed
+            if (m_DrawRunBinding.active)
+                PushDrawRun();  // contract 70: the trail tool's mode follows its toggle key too (ValueBinding dedups)
 
             if (cityActive)
                 m_City.Update(m_Stats.City);   // our comparer dedups (struct, field by field)
@@ -4174,6 +4212,8 @@ namespace SkiResortMod.Systems
                 writer.Write(r.LightSpacingM);
                 writer.PropertyName("paidSteps");
                 writer.Write(r.PaidSteps);
+                writer.PropertyName("trailKind");     // contract 70 (1.1 T6): TRAIL_KIND, 0 = a 1.0.x run area
+                writer.Write(r.TrailKind);
                 writer.TypeEnd();
             }
             writer.ArrayEnd();
@@ -4222,6 +4262,12 @@ namespace SkiResortMod.Systems
                 writer.Write(r.SnowGap);
                 writer.PropertyName("runEnd");        // contract 69 (1.1 S1b): RunEnd, where the skiers' run graph says its end leads
                 writer.Write((int)RunEndOf(r.Entity));
+                writer.PropertyName("thinM");         // contract 70 (1.1 T6): a trail's thin stretches (TrailMapRules.SnowMarks)
+                writer.Write(r.ThinM);
+                writer.PropertyName("thinCount");
+                writer.Write(r.ThinCount);
+                writer.PropertyName("icyM");
+                writer.Write(r.IcyM);
                 writer.TypeEnd();
             }
             writer.ArrayEnd();
@@ -4312,6 +4358,8 @@ namespace SkiResortMod.Systems
                 writer.Write(Fin(r.Seats));
                 writer.PropertyName("speedMps");
                 writer.Write(Fin(r.SpeedMps));
+                writer.PropertyName("lastRideMin");   // contract 70 (1.1 T6, DECISIONS 736): minutes after midnight, -1 = none
+                writer.Write(r.LastRideMin);
                 writer.TypeEnd();
             }
             writer.ArrayEnd();

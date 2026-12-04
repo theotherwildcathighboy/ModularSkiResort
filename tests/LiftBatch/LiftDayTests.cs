@@ -1,4 +1,4 @@
-// LiftDayTests - the pure rules of the lift day, 1.1 L2 (SkiLiftDayRules.cs). Where-tags `lift-day/...`, LD-1..LD-11.
+// LiftDayTests - the pure rules of the lift day, 1.1 L2 (SkiLiftDayRules.cs). Where-tags `lift-day/...`, LD-1..LD-12.
 // - LD-1 line order: holding riders first, then FIFO by the frame each reached the line (wrap-safe), then entity index.
 // - LD-2 the arrival intercept: radius, a lift in reach, lift hours, enough of the day left.
 // - LD-3 closing in line: stay until the deadline, last ride within the grace, then leave; a late arrival leaves at once.
@@ -18,6 +18,7 @@
 // - LD-11 the last boarding on a long lift (wave-1 round 5, WAVE1-MERGE 5.10): a day rider boards only when its ride ends within its
 //        deadline + grace; on Gully (1,284 m fixed grip one way, a 2.8-hour ride) the line empties at about 19:10 and no carrier holds
 //        a rider past closing + grace.
+// - LD-12 the hub's "Last ride HH:MM" (1.1 T6, DECISIONS 736): LD-11's last boarding as a clock time, floored to the minute.
 
 using System;
 using SkiResortMod.Systems;
@@ -43,7 +44,33 @@ namespace LiftBatch
             Ld9TopHandoff();
             Ld10DayDeadline();
             Ld11LastBoarding();
+            Ld12LastRideTime();
             s_Check = null;
+        }
+
+        /// <summary>LD-12 (1.1 T6, DECISIONS 736): the hub's "Last ride HH:MM" is LD-11's last boarding as a clock time: closing + grace -
+        /// the ride, floored to the minute. A boarding at that minute's first frame ends in time; one a minute later does not.</summary>
+        private static void Ld12LastRideTime()
+        {
+            const string W = "lift-day/LD-12";
+            uint gully = SkiLiftDayRules.RideFrames(1284f, 2.5f);
+            int last = SkiLiftDayRules.LastRideMinute(21.0, gully);
+            s_Check(last == 19 * 60 + 10, W, $"Gully at a 21:00 closing: last ride 19:10 (LD-11's line empties then), got {last / 60}:{last % 60:00}");
+            int none = SkiLiftDayRules.LastRideMinute(16.5, 0u);
+            s_Check(none == 17 * 60 + 30, W, $"no ride known at a 16:30 closing: the plain grace, 17:30 ({none})");
+            int shortLift = SkiLiftDayRules.LastRideMinute(16.5, SkiLiftDayRules.RideFrames(400f, 5f));
+            s_Check(shortLift == 17 * 60 + 3, W, $"a 400 m detachable (4,800 frames, about 26 game minutes): 17:03 ({shortLift})");
+            s_Check(SkiLiftDayRules.LastRideMinute(1.0, 100000u) == 0, W, "a ride longer than the day so far: never before midnight");
+            // the minute agrees with RideEndsInTime: the frame at the start of the minute boards, the start of the next one does not
+            const double framesPerMin = SkiLiftDayRules.FramesPerDay / 1440.0;
+            uint dayStart = 1000000, close = dayStart + (uint)System.Math.Round(21.0 * 60.0 * framesPerMin);
+            foreach (uint ride in new[] { 0u, 4800u, 9600u, gully })
+            {
+                int m = SkiLiftDayRules.LastRideMinute(21.0, ride);
+                uint at = dayStart + (uint)System.Math.Ceiling(m * framesPerMin), next = dayStart + (uint)System.Math.Ceiling((m + 1) * framesPerMin);
+                s_Check(SkiLiftDayRules.RideEndsInTime(at, close, ride) && !SkiLiftDayRules.RideEndsInTime(next, close, ride), W,
+                        $"ride {ride}: minute {m} boards, minute {m + 1} does not");
+            }
         }
 
         /// <summary>LD-10 (wave 1, WAVE1-MERGE 5.8, T-L2 closing): a day rider's deadline is its Leisure deadline, never past the day's latest

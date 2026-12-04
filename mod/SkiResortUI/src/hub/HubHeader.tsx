@@ -5,6 +5,7 @@
  * The arrows cycle the entries (resortData.ts) and send selectResort(sign | Null). C# may refuse, and the UI never assumes.
  * The Not linked entry has no sign: its pen / fly keep their space (visibility hidden). The arrows also keep their space with one area.
  * Rename: pen -> RenameField. Commit -> rename(sign, text).
+ * 1.1 T6: the map button (the game's MapTile glyph) opens and closes the trail map of the shown area (trailMapOpen; TrailMap.tsx).
  * The row ends with the icon legend: an Info glyph that looks and hovers like the header buttons, whose tooltip is the symbol table
  * "Symbols" (iconText.tsx IconLegend). Every tooltip with icon images also carries its own key (iconKey.tsx).
  * Every button stops mousedown (the Panel title bar is a drag handle) and passes focusKey={FOCUS_DISABLED} (rule R15).
@@ -26,6 +27,7 @@ import { areaListOpen$ } from "./hubState";
 import { HUB_FMT, HUB_LOC } from "./hubText";
 import { Glyph, LocText, Tip, TipLines, cx, numArg } from "./parts";
 import { RenameField } from "./RenameField";
+import { trailMapTip, useTrailMapOpen } from "./TrailMap";
 import { currentResort, entryKey, entrySign, resortEntries, stepResort } from "./resortData";
 import styles from "./hub.module.scss";
 
@@ -148,6 +150,7 @@ export function HubHeader(): JSX.Element {
   const resorts = useValue(resorts$);
   const selected = useValue(selectedResort$);
   const [renaming, setRenaming] = useState<string | null>(null);
+  const mapOpen = useTrailMapOpen();
 
   const e = resortEntries(resorts);
   const cur = currentResort(e, selected);
@@ -200,6 +203,7 @@ export function HubHeader(): JSX.Element {
           if (!isNullEntity(row.sign)) hubTriggers.focusBuilding(row.sign);
         }}
       />
+      <HeaderButton src="Media/Game/Icons/MapTile.svg" tip={trailMapTip(t)} onSelect={() => hubTriggers.trailMapOpen(!mapOpen)} />
       {/* The icon legend (icon scheme): an Info glyph styled as a header button, whose tooltip is the symbol table. Hover only. */}
       <Tip tip={<IconLegend t={t} />}>
         <div className={styles.legendInfoBox}>

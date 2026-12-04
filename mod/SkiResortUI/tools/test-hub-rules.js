@@ -52,12 +52,13 @@ function load(srcDir, ts) {
   // (the purity check above applies to hubRules.ts only). The last is historyRules.ts for T20, pure like hubRules.ts (its own
   // purity check is in tools/test-history-rules.js).
   return { rules, bindings: compile(path.join(srcDir, "bindings.ts")), items: compile(path.join(srcDir, "hub", "buildItems.ts")),
-    history: compile(path.join(srcDir, "hub", "historyRules.ts")), units: compile(path.join(srcDir, "hub", "units.ts")) };
+    history: compile(path.join(srcDir, "hub", "historyRules.ts")), units: compile(path.join(srcDir, "hub", "units.ts")),
+    map: compile(path.join(srcDir, "hub", "trailMapRules.ts")) };
 }
 
 function run(srcDir) {
   const ts = require("typescript");
-  const { rules: R, bindings: BIND, items: ITEMS, history: HR, units: U } = load(srcDir, ts);
+  const { rules: R, bindings: BIND, items: ITEMS, history: HR, units: U, map: TM } = load(srcDir, ts);
   const failures = [];
   let checks = 0;
   const eq = (name, got, want) => {
@@ -905,12 +906,14 @@ function run(srcDir) {
   // Since the 2026-11-07 redesign the trash sits on the picked cat track's name line in the Runs view's context area (RunPropRows), so
   // every list row keeps the same columns without an empty slot.
   const propRowsSrc = read(path.join("hub", "RunPropControls.tsx"));
-  eq("T31.1 the trash is the picked cat track's only (RunPropRows), no list row draws one",
-    [propRowsSrc.includes("{catTrack && <TrashButton row={row} t={t} armed={armed} setArmed={setArmed} />}"), runList.includes("<TrashButton")], [true, false]);
-  eq("T31.2 two clicks: the first arms (setArmed(true); return), the second sends hubTriggers.deleteCatTrack(row.entity)",
-    [/if \(!armed\) \{\s*setArmed\(true\);\s*return;/.test(runList), runList.includes("hubTriggers.deleteCatTrack(row.entity)")], [true, true]);
+  // 1.1 T6: a picked trail's name line carries a trash too (deleteTrail, refunded); an old cat track keeps deleteCatTrack.
+  eq("T31.1 the trash is the picked cat track's or trail's only (RunPropRows), no list row draws one",
+    [/\{catTrack && \(\s*<TrashButton [^]*?onDelete=\{\(\) => hubTriggers\.deleteCatTrack\(row\.entity\)\} \/>/.test(propRowsSrc),
+      propRowsSrc.includes("onDelete={() => hubTriggers.deleteTrail(row.entity)}"), runList.includes("<TrashButton")], [true, true, false]);
+  eq("T31.2 two clicks: the first arms (setArmed(true); return), the second calls onDelete",
+    [/if \(!armed\) \{\s*setArmed\(true\);\s*return;/.test(runList), /setArmed\(false\);\s*onDelete\(\);/.test(runList)], [true, true]);
   eq("T31.3 the arm times out (4 s) and picking another run disarms (RunPropRows keyed by the focused run)",
-    [runList.includes("setTimeout(() => setArmed(false), 4000)"), read(path.join("hub", "RunsView.tsx")).includes("<RunPropRows key={focusedId} row={focusedRow} reshaping={false} />")], [true, true]);
+    [runList.includes("setTimeout(() => setArmed(false), 4000)"), read(path.join("hub", "RunsView.tsx")).includes("<RunPropRows key={focusedId} row={focusedRow} editing={false} />")], [true, true]);
   // T32 (contract 19, field test 2026-10-26b) the Runs tab's Delete cat tracks chip: the catTrackDeleteMode value (off by default, C#
   // owns it and follows the tool) and the setCatTrackDeleteMode(bool) trigger. The chip flips the C# value and is drawn on the ok panel
   // only, beside the Quick runs chip, always (nothing moves under the mouse).
@@ -975,11 +978,12 @@ function run(srcDir) {
   eq("T35.2 the rows send the two triggers, read C#'s value and are the context area's last choice (Quick runs, draw, tree tool, then the picked run)",
     [propRows.includes("hubTriggers.setRunGunSpacing(row.entity, m)"), propRows.includes("hubTriggers.setRunLightSpacing(row.entity, m)"), propRows.includes("row.gunSpacingM"), propRows.includes("row.lightSpacingM"),
       // contract 33: the Run tile's option row takes their place while a run is drawn. T170: not while the picked run is reshaped.
-      /quick\?\.active \? <QuickRunsRows \/>\s*: reshaping && focusedRow \? <RunPropRows key=\{focusedId\} row=\{focusedRow\} reshaping \/>\s*: draw\.active \? <DrawRunRows draw=\{draw\} \/>\s*: glade\?\.active \? <TreeRows toggle=\{false\} \/>\s*: focusedRow \? <RunPropRows key=\{focusedId\} row=\{focusedRow\} reshaping=\{false\} \/> : null;/.test(runsView)],
+      /quick\?\.active \? <QuickRunsRows \/>\s*: reshaping && focusedRow \? <RunPropRows key=\{focusedId\} row=\{focusedRow\} editing \/>\s*: draw\.active \? <DrawRunRows draw=\{draw\} \/>\s*: glade\?\.active \? <TreeRows toggle=\{false\} \/>\s*: focusedRow \? <RunPropRows key=\{focusedId\} row=\{focusedRow\} editing=\{false\} \/> : null;/.test(runsView)],
     [true, true, true, true, true]);
-  // T170: Reshape opens the Run tile's tool and names the run; a pick or the tool closing clears it. A cat track has none.
-  eq("T35.4 Reshape (T170)", [propRows.includes("{!catTrack && (") && propRows.includes('hubTriggers.launch("runGroomed")'),
-    propRows.includes("reshapeRun$.update(reshaping ? NULL_ENTITY : row.entity)"),
+  // T170 -> 1.1 T6: a trail's Edit opens the trail tool at it (editTrail) and names it; a pick or the tool closing clears it. A 1.0.x run area
+  // has no Reshape any more (no hub path paints an area run), and nothing launches the Run tile from a row.
+  eq("T35.4 Edit (T6, was Reshape T170)", [propRows.includes("hubTriggers.editTrail(row.entity)") && !propRows.includes('hubTriggers.launch("runGroomed")'),
+    propRows.includes("reshapeRun$.update(editing ? NULL_ENTITY : row.entity)"),
     runsView.includes("if (drawWas.current && !draw.active) reshapeRun$.update(NULL_ENTITY);"),
     /const onPick = useCallback\(\(row: RunRow\) => \{\s*reshapeRun\$\.update\(NULL_ENTITY\);/.test(runsView)], [true, true, true, true]);
   eq("T35.3 a cat track row shows its running cost (billed by plan area while its guns can run)",
@@ -1105,10 +1109,12 @@ function run(srcDir) {
       infoLine: "calc(1.3em + 10rem)", overlayItem: "calc(1.3em + 10rem)", liftFly: "1.4em", pisteToggle: "1.6em", popoverRow: "1.45em",
       problemSlot: "1.45em", runFly: "1.9em",
     };
+    // 1.1 T6: the trail map's name chips sit at map positions and take their height from their text (line-height), like a tooltip.
     const NO_OWN_HEIGHT = new Set([
       "areaNameOpen", "buildTileActive", "buildTileLocked", "buttonOn", "fitText", "foldRow", "foldRowLast", "foldRowOpen", "hiddenKeepSpace", "histSeg",
       "histSegNext", "infoHeader", "lodgeRow", "mergeAction", "monthNow", "monthRise", "monthSale", "monthWinter", "overlayItemOn", "pagerButtonOff", "pagerButtonText", "pickerChipOn", "planRow", "planRowOff",
       "problemClickable", "problemDim", "problemMoreButton", "problemMoreOn", "rowTrashArmed", "segButtonNext", "tabButtonOn", "tileOn",
+      "mapLabel", "mapLabelLift",
     ]);
     const hubDir = path.join(srcDir, "hub");
     const scssNoComments = fs.readFileSync(path.join(hubDir, "hub.module.scss"), "utf8").replace(/\/\/[^\n]*/g, "");
@@ -1759,6 +1765,41 @@ function run(srcDir) {
       eq("T284.12 the month strip legend (on sale / price rise / winter / now)",
         ["moneyLegendSale", "moneyLegendRise", "moneyLegendWinter", "moneyLegendNow"].map((k) => mv.includes(`HUB_LOC.${k}`)), [true, true, true, true]);
     }
+  }
+
+  // T-map (1.1 T6, contract 70): the trail map's pure rules (trailMapRules.ts) and the lift rows' clock.
+  {
+    // T-map.1: every MAP_COLOR literal equals the hub.module.scss token it mirrors (an SVG attribute takes no CSS variable).
+    const scss = fs.readFileSync(path.join(srcDir, "hub", "hub.module.scss"), "utf8");
+    const tokenValue = (name) => { const m = scss.match(new RegExp(name.replace(/[-]/g, "\\-") + ":\\s*([^;]+);")); return m ? m[1].trim() : null; };
+    const keys = Object.keys(TM.MAP_COLOR);
+    eq("T-map.1 MAP_COLOR mirrors its tokens", keys.map((k) => tokenValue(TM.MAP_COLOR_TOKEN[k]) === TM.MAP_COLOR[k]), keys.map(() => true));
+    eq("T-map.1b every color has a token", keys.every((k) => typeof TM.MAP_COLOR_TOKEN[k] === "string"), true);
+    // T-map.2: colors by grading. North American: green / blue / black (double black too). European: the class (crux splits Green).
+    eq("T-map.2 NA colors", [0, 1, 2, 3, 4, -1, -2].map((b) => TM.mapColorKey(b, 0, 10)), ["flat", "green", "blue", "black", "black", "flat", "flat"]);
+    eq("T-map.2b EU colors", [[1, 10], [1, 20], [2, 30], [3, 45], [4, 60]].map(([b, g]) => TM.mapColorKey(b, 1, g)),
+      [U.euClassOf(1, 10), U.euClassOf(1, 20), U.euClassOf(2, 30), U.euClassOf(3, 45), U.euClassOf(4, 60)]
+        .map((c) => ({ 1: "green", 2: "blue", 3: "red", 4: "black", 5: "route" })[c] || "flat"));
+    // T-map.3: hillshade runs leave flat (7) out and merge equal digits per row; a short string draws nothing.
+    eq("T-map.3 shade runs", TM.shadeRuns("778" + "999" + "777", 3), [{ r: 0, c0: 2, c1: 3, d: 8 }, { r: 1, c0: 0, c1: 3, d: 9 }]);
+    eq("T-map.3b short shade", TM.shadeRuns("77", 4), []);
+    eq("T-map.3c shade fills", [TM.shadeFill(5), TM.shadeFill(9)], ["rgba(40, 52, 70, 0.14)", "rgba(255, 255, 255, 0.60)"]);
+    // T-map.4: sub-polylines by permille of length, dashes, label anchors.
+    const L = [0, 0, 100, 0, 100, 100];
+    eq("T-map.4 sub polyline", TM.subPolyline(L, 250, 750), [50, 0, 100, 0, 100, 50]);
+    eq("T-map.4b empty range", [TM.subPolyline(L, 600, 600), TM.subPolyline(L, 700, 300), TM.subPolyline([0, 0], 0, 1000)], [[], [], []]);
+    eq("T-map.4c dashes", TM.dashes([0, 0, 100, 0], 20, 10).map((d) => [d[0], d[d.length - 2]]), [[0, 20], [30, 50], [60, 80], [90, 100]]);
+    eq("T-map.4d anchors", [TM.labelAnchor(L, false), TM.labelAnchor([0, 0, 10, 0, 10, 10, 0, 10], true)], [[100, 0], [5, 5]]);
+    // T-map.5: greedy labels by priority, clamped to the map, overlaps dropped.
+    const placed = TM.placeLabels([{ x: 500, y: 500, chars: 10, prio: 1 }, { x: 505, y: 505, chars: 10, prio: 5 }, { x: 0, y: 0, chars: 4, prio: 0 }]);
+    eq("T-map.5 labels", placed.map((k) => [k.i, Math.round(k.x), Math.round(k.y)]), [[1, 434, 490], [2, 0, 0]]);
+    // T-map.6: widths, spines, the clock.
+    eq("T-map.6 stroke width", [TM.strokeWidthU(40, 1600, 5), TM.strokeWidthU(2, 1600, 5), TM.strokeWidthU(500, 1000, 5), TM.strokeWidthU(10, 0, 5)], [25, 5, 60, 5]);
+    eq("T-map.6b spines", [1, 2, 3, 4, 0].map((k) => TM.isSpine(k, false)).concat([TM.isSpine(1, true)]), [true, true, true, false, false, false]);
+    eq("T-map.6c clock 24 h", [0, 963, 1150, 1439].map((m) => TM.clockText(m, false)), ["00:00", "16:03", "19:10", "23:59"]);
+    eq("T-map.6d clock 12 h", [0, 59, 720, 963].map((m) => TM.clockText(m, true)), ["12:00 AM", "12:59 AM", "12:00 PM", "4:03 PM"]);
+    eq("T-map.6e no clock", [TM.clockText(-1, false), TM.clockText(NaN, true)], [null, null]);
+    eq("T-map.7 map units match C# TrailMapRules.MapUnits", BIND.TRAIL_MAP_UNITS, 1000);
   }
 
   const hr = require("./test-history-rules").run(srcDir);

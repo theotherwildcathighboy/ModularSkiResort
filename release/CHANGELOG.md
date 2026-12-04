@@ -45,6 +45,15 @@ Notes...
 - Trails show their snow: corduroy where groomed, packed snow, an icy glaze, and the ground where the snow is gone.
 - Snow guns and light masts stand along the edges of trails with snowmaking or lights.
 - At night, snow groomers drive the groomed trails and cat tracks.
+- The hub's Run tile is now the Trail tile. Its rows pick a trail or a bowl, groomed or natural, and snow guns and lights. The hub no longer paints runs.
+- Pick a trail in the hub to edit it, delete it, groom it, or turn its snow guns and lights on or off.
+- A trail's tooltip names its stretches with snow too thin to ski, and its icy meters.
+
+**Trail map:**
+- A trail map shows the ski area from above: trails in their rating colors at their width, natural trails dashed, bowls, lifts, names and the shape of the terrain.
+- Open it from the hub's title bar or the Runs tab. Click a name to fly there.
+- Its colors follow the grading set in Options, North American or European. Thin and icy stretches show on each trail.
+- Esc closes the trail map first, then the hub.
 
 **Bowls:**
 - Bowls are painted with a brush: press the trail tool key a second time for the bowl brush, then drag over the slope. Ctrl + mouse wheel sets the brush size.
@@ -70,6 +79,7 @@ Notes...
 - Close lift stops boarding. The lift runs until it is empty, then stops. The choice is saved.
 - Lifts limit how many skiers a resort serves a day. When the lifts are the limit, the hub says so.
 - A lift line keeps the trees that stand well below its chairs.
+- Each lift row shows its last ride: day skiers board until then, so the last ride ends by closing time.
 
 **Skiing:**
 - Skiers ski from one trail onto the next where trails meet, all the way down to a lift.

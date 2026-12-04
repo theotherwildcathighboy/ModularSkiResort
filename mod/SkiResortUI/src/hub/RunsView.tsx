@@ -9,7 +9,7 @@
  * RunLine sends hoverRun on enter (dedup). Leaving the list and unmounting send Null once (HubPanel covers the area switch and the panel unmount).
  * Joins: runLive by entityId (hubRules.runLiveMap), lift names by LiftRow.entity. The code memoizes both, so a live push re-renders only the
  * rows that moved. Panel file: subscribes selectedResort$, runs$, runLive$, lifts$, pisteMap$, city$, quickRuns$ and glade$, and the
- * locals focused$ and reshapeRun$. T170: while the Run tool is on for the picked run's Reshape, the area keeps that run's rows. The prop rows (RunPropRows) act on the focused run: a click on its row picks it.
+ * locals focused$ and reshapeRun$. 1.1 T6: while the trail tool is on for the picked trail's Edit, the area keeps that trail's rows. The prop rows (RunPropRows) act on the focused run: a click on its row picks it.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { RefObject } from "react";
@@ -56,7 +56,7 @@ export function RunsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): J
   // A view switch unmounts this view: clear the hover in C# once.
   useEffect(() => () => sendHoverRun(NULL_ENTITY), []);
 
-  // The Run tool closed (on -> off): no reshape any more. A refused launch leaves it set until the next pick.
+  // The trail tool closed (on -> off): no trail edit any more. A refused launch leaves it set until the next pick.
   const drawWas = useRef(draw.active);
   useEffect(() => {
     if (drawWas.current && !draw.active) reshapeRun$.update(NULL_ENTITY);
@@ -88,10 +88,10 @@ export function RunsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): J
   const focusedRow = focusedId ? rows.find((r) => r.entity && entityId(r.entity) === focusedId) : undefined;
   const reshaping = !!focusedRow && draw.active && sameEntity(reshape, focusedRow.entity);
   const toolRows = quick?.active ? <QuickRunsRows />
-    : reshaping && focusedRow ? <RunPropRows key={focusedId} row={focusedRow} reshaping />
+    : reshaping && focusedRow ? <RunPropRows key={focusedId} row={focusedRow} editing />
     : draw.active ? <DrawRunRows draw={draw} />
       : glade?.active ? <TreeRows toggle={false} />
-        : focusedRow ? <RunPropRows key={focusedId} row={focusedRow} reshaping={false} /> : null;
+        : focusedRow ? <RunPropRows key={focusedId} row={focusedRow} editing={false} /> : null;
   // The plan sheet's lifts (R1-d) stay with the planner closed, above whatever else the area holds (the open planner draws them itself).
   const contextRows = !quick?.active && sheetShows(quick) ? (toolRows ? <><LiftSheetRows /><Divider />{toolRows}</> : <LiftSheetRows />) : toolRows;
   const context = contextRows && <>{contextRows}<Divider /></>;

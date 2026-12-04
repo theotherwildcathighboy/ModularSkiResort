@@ -642,6 +642,9 @@ namespace SkiResortMod.Systems
         private uint RideFramesAt(Entity baseStation) =>
             m_BaseLoop.TryGetValue(baseStation, out int l) ? RideFramesOf(m_Loops[l]) : 0u;
 
+        /// <summary>1.1 T6: RideFramesAt for the hub's "Last ride" line (the same ride the boarding rule reads). Main thread.</summary>
+        internal uint RideFramesAtBase(Entity baseStation) => RideFramesAt(baseStation);
+
         /// <summary>Records a finished ride (boarded at <paramref name="boardedAt"/>) as this lift's observed ride.</summary>
         private void NoteRide(Entity baseStation, uint boardedAt)
         {
