@@ -39,6 +39,8 @@
 using System;
 using System.Collections.Generic;
 using Colossal.Collections;
+using Colossal.Entities;
+using Colossal.Mathematics;
 using Colossal.Serialization.Entities;
 using Game;
 using Game.Citizens;
@@ -106,6 +108,11 @@ namespace SkiResortMod.Systems
         private ChairPinSystem m_ChairPin;
         private TramShuttleSystem m_Tram;
         private Game.Objects.SearchSystem m_Search;
+        private Game.Net.SearchSystem m_NetSearch;
+        // W14 release spot: the station walk lanes per host, cached for one frame (a power cut releases a whole loop at once)
+        private readonly Dictionary<Entity, List<SkiCustodyRules.WalkLane>> m_StationLanes = new Dictionary<Entity, List<SkiCustodyRules.WalkLane>>();
+        private readonly List<SkiCustodyRules.WalkLane> m_NearLanes = new List<SkiCustodyRules.WalkLane>();
+        private uint m_StationLanesFrame = uint.MaxValue;
         private EntityQuery m_DeletedCarts, m_Seated;
 
         private readonly Dictionary<Entity, Rider> m_Riders = new Dictionary<Entity, Rider>();
@@ -132,7 +139,7 @@ namespace SkiResortMod.Systems
 
         // Counters this load (bridge read, report).
         private int m_Seated_, m_Handoffs, m_Reboarded, m_ReleasedEvent, m_ReleasedTop, m_ReleasedPower, m_ReleasedHold, m_ReleasedHost,
-            m_Vanished, m_Lost, m_Events, m_Adopted, m_Tagged, m_AnchorsMade, m_AnchorsDeleted;
+            m_Vanished, m_Lost, m_Events, m_Adopted, m_Tagged, m_AnchorsMade, m_AnchorsDeleted, m_SpotStation, m_SpotNear, m_SpotComposed;
         private int m_VanishedLogged;
 
         protected override void OnCreate()
@@ -145,6 +152,7 @@ namespace SkiResortMod.Systems
             m_ChairPin = World.GetOrCreateSystemManaged<ChairPinSystem>();
             m_Tram = World.GetOrCreateSystemManaged<TramShuttleSystem>();
             m_Search = World.GetOrCreateSystemManaged<Game.Objects.SearchSystem>();
+            m_NetSearch = World.GetOrCreateSystemManaged<Game.Net.SearchSystem>();
             m_DeletedCarts = GetEntityQuery(ComponentType.ReadOnly<AmusementRideCart>(), ComponentType.ReadOnly<Deleted>());
             m_Seated = GetEntityQuery(new EntityQueryDesc
             {
@@ -211,6 +219,9 @@ namespace SkiResortMod.Systems
             m_PrefabLogged = false;
             m_Seated_ = m_Handoffs = m_Reboarded = m_ReleasedEvent = m_ReleasedTop = m_ReleasedPower = m_ReleasedHold = m_ReleasedHost = 0;
             m_Vanished = m_Lost = m_Events = m_Adopted = m_Tagged = m_AnchorsMade = m_AnchorsDeleted = 0;
+            m_SpotStation = m_SpotNear = m_SpotComposed = 0;
+            m_StationLanes.Clear();
+            m_StationLanesFrame = uint.MaxValue;
             m_VanishedLogged = 0;
             m_CostCount = m_CostNext = 0;
         }
@@ -365,6 +376,7 @@ namespace SkiResortMod.Systems
                 $"\"seated\":{m_Seated_},\"handoffs\":{m_Handoffs},\"reboarded\":{m_Reboarded},\"releasedEvent\":{m_ReleasedEvent},\"releasedTop\":{m_ReleasedTop}," +
                 $"\"releasedPower\":{m_ReleasedPower},\"releasedHold\":{m_ReleasedHold},\"releasedHost\":{m_ReleasedHost},\"vanished\":{m_Vanished},\"lost\":{m_Lost}," +
                 $"\"events\":{m_Events},\"adopted\":{m_Adopted},\"tagged\":{m_Tagged},\"anchorsMade\":{m_AnchorsMade},\"anchorsDeleted\":{m_AnchorsDeleted}," +
+                $"\"spotStation\":{m_SpotStation},\"spotNear\":{m_SpotNear},\"spotComposed\":{m_SpotComposed}," +
                 $"\"disabled\":{(m_Disabled ? "true" : "false")}," +
                 FormattableString.Invariant($"\"composeMax\":{composeMax:F3},\"composeFrames\":{composeFrames},\"composeCorrected\":{composeCorrected},\"costP50\":{p50:F4},\"costP95\":{p95:F4},\"costMax\":{max:F4},\"costSamples\":{m_CostCount}}}");
         }
@@ -893,7 +905,11 @@ namespace SkiResortMod.Systems
             m_Load[vehicle] = LoadOf(vehicle) + 1;
         }
 
-        /// <summary>The vanilla release at the composed pose (the header's "release"). Drops the rider from the table.</summary>
+        /// <summary>The vanilla release (the header's "release") at the release spot (PLAN rev 6 W14, SkiCustodyRules.PickReleaseSpot): the
+        /// nearest walk lane of the host station, else the nearest walk lane within NearLaneRangeM, else the composed pose on the terrain.
+        /// The lane itself is vanilla's pick: HumanCurrentLane(Obsolete) makes HumanNavigationSystem.TryFindCurrentLane snap the rider to
+        /// the nearest lane around its position, as AmusementRideReleaseUtils.PlaceAtVirtualRideExit does with FindLane. We only choose
+        /// the position. Drops the rider from the table.</summary>
         private void ReleaseRider(Rider r, string why)
         {
             EntityManager em = EntityManager;
@@ -901,9 +917,20 @@ namespace SkiResortMod.Systems
             if (!RiderLive(r))
                 return;
             Transform world = Compose(em, c);
-            TerrainHeightData heights = m_Terrain.GetHeightData();
-            if (heights.isCreated)
-                world.m_Position.y = TerrainUtils.SampleHeight(ref heights, world.m_Position);
+            SkiCustodyRules.ReleaseSpot spot = PickSpot(r.Host, world.m_Position, out float3 point);
+            if (spot == SkiCustodyRules.ReleaseSpot.Composed)
+            {
+                TerrainHeightData heights = m_Terrain.GetHeightData();
+                if (heights.isCreated)
+                    world.m_Position.y = TerrainUtils.SampleHeight(ref heights, world.m_Position);
+                m_SpotComposed++;
+            }
+            else
+            {
+                world.m_Position = point;
+                if (spot == SkiCustodyRules.ReleaseSpot.StationLane) m_SpotStation++;
+                else m_SpotNear++;
+            }
             float3 fwd = math.forward(world.m_Rotation);
             world.m_Rotation = quaternion.LookRotationSafe(math.normalizesafe(new float3(fwd.x, 0f, fwd.z), new float3(0f, 0f, 1f)), math.up());
             Game.Creatures.Resident res = em.GetComponentData<Game.Creatures.Resident>(c);
@@ -926,7 +953,86 @@ namespace SkiResortMod.Systems
             em.SetComponentData(c, res);
             Forget(r);
             if (why != null)
-                Mod.Log.Info($"Riders [release]: {c.Index}:{c.Version} released ({why}) at frame {m_Simulation.frameIndex}");
+                Mod.Log.Info($"Riders [release]: {c.Index}:{c.Version} released ({why}) to {spot} at frame {m_Simulation.frameIndex}");
+        }
+
+        /// <summary>SkiCustodyRules.PickReleaseSpot over the host station's walk lanes (cached per frame), then, when the station has none
+        /// or is gone, over the walk lanes of the lane search tree within NearLaneRangeM of <paramref name="composed"/>.</summary>
+        private SkiCustodyRules.ReleaseSpot PickSpot(Entity host, float3 composed, out float3 point)
+        {
+            uint now = m_Simulation.frameIndex;
+            if (m_StationLanesFrame != now)
+            {
+                m_StationLanes.Clear();
+                m_StationLanesFrame = now;
+            }
+            if (Live(host))
+            {
+                if (!m_StationLanes.TryGetValue(host, out List<SkiCustodyRules.WalkLane> station))
+                {
+                    station = new List<SkiCustodyRules.WalkLane>();
+                    AddStationLanes(host, station);
+                    m_StationLanes[host] = station;
+                }
+                if (station.Count > 0)
+                    return SkiCustodyRules.PickReleaseSpot(composed, station, out point);
+            }
+            m_NearLanes.Clear();
+            NativeQuadTree<Entity, QuadTreeBoundsXZ> tree = m_NetSearch.GetLaneSearchTree(readOnly: true, out JobHandle deps);
+            deps.Complete();
+            float range = SkiCustodyRules.NearLaneRangeM;
+            var it = new LaneBox { Bounds = new Bounds2(composed.xz - range, composed.xz + range), Results = new NativeList<Entity>(64, Allocator.Temp) };
+            tree.Iterate(ref it);
+            for (int i = 0; i < it.Results.Length; i++)
+                AddWalkLane(it.Results[i], false, m_NearLanes);
+            it.Results.Dispose();
+            return SkiCustodyRules.PickReleaseSpot(composed, m_NearLanes, out point);
+        }
+
+        /// <summary>The station's own walk lanes: its Game.Net.SubLane buffer and the sub-lanes of its sub-net edges (walkways it owns).</summary>
+        private void AddStationLanes(Entity station, List<SkiCustodyRules.WalkLane> into)
+        {
+            EntityManager em = EntityManager;
+            if (em.TryGetBuffer(station, true, out DynamicBuffer<Game.Net.SubLane> lanes))
+                for (int i = 0; i < lanes.Length; i++)
+                    AddWalkLane(lanes[i].m_SubLane, true, into);
+            if (!em.TryGetBuffer(station, true, out DynamicBuffer<Game.Net.SubNet> nets))
+                return;
+            for (int n = 0; n < nets.Length; n++)
+            {
+                Entity net = nets[n].m_SubNet;
+                if (!Live(net) || !em.TryGetBuffer(net, true, out DynamicBuffer<Game.Net.SubLane> netLanes))
+                    continue;
+                for (int i = 0; i < netLanes.Length; i++)
+                    AddWalkLane(netLanes[i].m_SubLane, true, into);
+            }
+        }
+
+        /// <summary>A pedestrian lane a person may stand on: not Deleted or Temp, not Unsafe (a jaywalk lane), not a Crosswalk, not OnWater.</summary>
+        private void AddWalkLane(Entity lane, bool station, List<SkiCustodyRules.WalkLane> into)
+        {
+            EntityManager em = EntityManager;
+            if (lane == Entity.Null || !em.Exists(lane) || em.HasComponent<Deleted>(lane) || em.HasComponent<Temp>(lane) ||
+                !em.TryGetComponent(lane, out Game.Net.PedestrianLane ped) || !em.TryGetComponent(lane, out Curve curve))
+                return;
+            if ((ped.m_Flags & (PedestrianLaneFlags.Unsafe | PedestrianLaneFlags.Crosswalk | PedestrianLaneFlags.OnWater)) != 0)
+                return;
+            Bezier4x3 b = curve.m_Bezier;
+            into.Add(new SkiCustodyRules.WalkLane(b.a, b.b, b.c, b.d, station));
+        }
+
+        private struct LaneBox : INativeQuadTreeIterator<Entity, QuadTreeBoundsXZ>, IUnsafeQuadTreeIterator<Entity, QuadTreeBoundsXZ>
+        {
+            public Bounds2 Bounds;
+            public NativeList<Entity> Results;
+
+            public bool Intersect(QuadTreeBoundsXZ bounds) => MathUtils.Intersect(bounds.m_Bounds.xz, Bounds);
+
+            public void Iterate(QuadTreeBoundsXZ bounds, Entity entity)
+            {
+                if (MathUtils.Intersect(bounds.m_Bounds.xz, Bounds))
+                    Results.Add(entity);
+            }
         }
 
         /// <summary>Exists, not Deleted and still on the vehicle we put it on. Otherwise the rider is dropped (seat freed, never touched

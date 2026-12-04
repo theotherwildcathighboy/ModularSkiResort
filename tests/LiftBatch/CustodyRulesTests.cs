@@ -26,6 +26,7 @@ namespace LiftBatch
             Cr4Debounce();
             Cr5HoldWindow();
             Cr6Geometry();
+            Cr7ReleaseSpot();
             s_Check = null;
         }
 
@@ -192,6 +193,70 @@ namespace LiftBatch
                 c += SkiCustodyRules.SeatOffset(i, 8, false);
             s_Check(math.all(math.abs(c) < 1e-4f), W, "floor centered");
             s_Check(math.abs(SkiCustodyRules.SeatOffset(4, 8, false).z - SkiCustodyRules.SeatOffset(0, 8, false).z - 0.6f) < Eps, W, "row pitch");
+        }
+
+        /// <summary>CR-7: the release spot (PLAN rev 6 W14). Station lanes at any distance, then other lanes within NearLaneRangeM (xz),
+        /// then the composed pose; the nearest point on a curve.</summary>
+        private static void Cr7ReleaseSpot()
+        {
+            const string W = "custody/CR-7";
+            SkiCustodyRules.WalkLane Line(float x0, float z0, float x1, float z1, bool station, float y = 0f)
+            {
+                var a = new float3(x0, y, z0);
+                var d = new float3(x1, y, z1);
+                return new SkiCustodyRules.WalkLane(a, math.lerp(a, d, 1f / 3f), math.lerp(a, d, 2f / 3f), d, station);
+            }
+            var at = new float3(0f, 50f, 0f);
+
+            // nearest point on a straight lane: the foot of the perpendicular, y from the lane
+            float3 p = SkiCustodyRules.NearestOnCubic(new float3(-10, 2, 5), new float3(-10f / 3f, 2, 5), new float3(10f / 3f, 2, 5), new float3(10, 2, 5), at, out float t);
+            s_Check(math.distance(p, new float3(0, 2, 5)) < 0.01f && math.abs(t - 0.5f) < 0.01f, W, "foot of perpendicular " + p);
+            // clamped to the end of the lane
+            p = SkiCustodyRules.NearestOnCubic(new float3(20, 0, 0), new float3(25, 0, 0), new float3(30, 0, 0), new float3(40, 0, 0), at, out t);
+            s_Check(math.distance(p, new float3(20, 0, 0)) < 0.01f && t < 0.01f, W, "end clamp " + p);
+            // a curved lane: the result is no farther than any of 1000 samples
+            float3 qa = new float3(-30, 0, 40), qb = new float3(-10, 0, -20), qc = new float3(10, 0, -20), qd = new float3(30, 0, 40);
+            p = SkiCustodyRules.NearestOnCubic(qa, qb, qc, qd, at, out _);
+            float brute = float.MaxValue;
+            for (int i = 0; i <= 1000; i++)
+                brute = math.min(brute, math.distance(SkiCustodyRules.Cubic(qa, qb, qc, qd, i / 1000f).xz, at.xz));
+            s_Check(math.distance(p.xz, at.xz) <= brute + 0.01f, W, "curve nearest " + math.distance(p.xz, at.xz) + " vs " + brute);
+
+            // no lanes: the composed pose
+            s_Check(SkiCustodyRules.PickReleaseSpot(at, null, out p) == SkiCustodyRules.ReleaseSpot.Composed && p.Equals(at), W, "no lanes");
+            var lanes = new System.Collections.Generic.List<SkiCustodyRules.WalkLane>();
+            s_Check(SkiCustodyRules.PickReleaseSpot(at, lanes, out p) == SkiCustodyRules.ReleaseSpot.Composed, W, "empty list");
+            // a near lane within range wins over the pose
+            lanes.Add(Line(-50, 60, 50, 60, false, 3f));
+            s_Check(SkiCustodyRules.PickReleaseSpot(at, lanes, out p) == SkiCustodyRules.ReleaseSpot.NearLane && math.distance(p, new float3(0, 3, 60)) < 0.01f,
+                W, "near lane " + p);
+            // out of range (xz 100.5 m): the pose
+            lanes.Clear();
+            lanes.Add(Line(-50, 100.5f, 50, 100.5f, false));
+            s_Check(SkiCustodyRules.PickReleaseSpot(at, lanes, out _) == SkiCustodyRules.ReleaseSpot.Composed, W, "near lane out of range");
+            // exactly at range: inside (inclusive)
+            lanes.Clear();
+            lanes.Add(Line(-50, SkiCustodyRules.NearLaneRangeM, 50, SkiCustodyRules.NearLaneRangeM, false));
+            s_Check(SkiCustodyRules.PickReleaseSpot(at, lanes, out _) == SkiCustodyRules.ReleaseSpot.NearLane, W, "range inclusive");
+            // height does not count (xz only): a lane 300 m below, 10 m away in xz
+            lanes.Clear();
+            lanes.Add(Line(-50, 10, 50, 10, false, -250f));
+            s_Check(SkiCustodyRules.PickReleaseSpot(at, lanes, out _) == SkiCustodyRules.ReleaseSpot.NearLane, W, "xz distance");
+            // a station lane wins at any distance, over a nearer lane
+            lanes.Clear();
+            lanes.Add(Line(-5, 5, 5, 5, false));
+            lanes.Add(Line(900, 900, 910, 900, true, 7f));
+            s_Check(SkiCustodyRules.PickReleaseSpot(at, lanes, out p) == SkiCustodyRules.ReleaseSpot.StationLane && math.distance(p, new float3(900, 7, 900)) < 0.01f,
+                W, "station lane first " + p);
+            // of two station lanes, the nearer
+            lanes.Add(Line(300, 0, 300, 10, true));
+            s_Check(SkiCustodyRules.PickReleaseSpot(at, lanes, out p) == SkiCustodyRules.ReleaseSpot.StationLane && math.distance(p.xz, new float2(300, 0)) < 0.01f,
+                W, "nearest station lane " + p);
+            // ties keep the earlier lane
+            lanes.Clear();
+            lanes.Add(Line(-10, 20, 10, 20, false, 1f));
+            lanes.Add(Line(-10, -20, 10, -20, false, 2f));
+            s_Check(SkiCustodyRules.PickReleaseSpot(at, lanes, out p) == SkiCustodyRules.ReleaseSpot.NearLane && math.abs(p.y - 1f) < 1e-4f, W, "tie keeps first");
         }
     }
 }

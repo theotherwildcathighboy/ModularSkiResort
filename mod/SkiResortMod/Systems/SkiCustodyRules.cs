@@ -13,6 +13,7 @@
 //   EngineLimit an outcome we cannot change and accept (a mod-less load keeps riders seated in placeholders, gate G-U).
 //   Later      a cell owned by a later round (S1a ski carriers, S4 deck seats, L2 Close lift); not a gate of L1.
 
+using System.Collections.Generic;
 using Unity.Mathematics;
 
 namespace SkiResortMod.Systems
@@ -212,6 +213,102 @@ namespace SkiResortMod.Systems
 
         /// <summary>A held rider's hold has run out (released at the anchor).</summary>
         public static bool HoldExpired(uint heldSince, uint now) => FramesSince(heldSince, now) >= HoldWindowFrames;
+
+        // ---------------------------------------------------------------- the release spot (PLAN-1.1 rev 6, W14)
+        // Every release puts the rider on a walk lane, so vanilla's own lane pick (HumanNavigationSystem.TryFindCurrentLane, a +-100 m box
+        // around the creature, :662-671, decompile 1.7.0f1) finds a lane that leads somewhere. L1 step 1: 472 of 496 riders released at
+        // the composed pose off the paths despawned. The order: the nearest walk lane of the lift's station; else the nearest walk lane
+        // within NearLaneRangeM (xz) of the composed pose; else the composed pose.
+
+        public enum ReleaseSpot : byte { StationLane = 0, NearLane = 1, Composed = 2 }
+
+        /// <summary>Vanilla's lane search half-box (HumanNavigationSystem.cs:670): a lane farther than this is never found from the spot.</summary>
+        public const float NearLaneRangeM = 100f;
+
+        /// <summary>One walk lane: its cubic Bezier control points and whether it belongs to the lift's station.</summary>
+        public struct WalkLane
+        {
+            public float3 A, B, C, D;
+            public bool Station;
+
+            public WalkLane(float3 a, float3 b, float3 c, float3 d, bool station)
+            {
+                A = a; B = b; C = c; D = d; Station = station;
+            }
+        }
+
+        /// <summary>The release point. Station lanes win at any distance (the rider steps off at its station); other lanes count within
+        /// NearLaneRangeM in xz; with neither, the composed pose. Ties keep the earlier lane.</summary>
+        public static ReleaseSpot PickReleaseSpot(float3 composed, IReadOnlyList<WalkLane> lanes, out float3 point)
+        {
+            point = composed;
+            float bestStation = float.MaxValue, bestNear = float.MaxValue;
+            float3 stationPoint = composed, nearPoint = composed;
+            if (lanes != null)
+            {
+                for (int i = 0; i < lanes.Count; i++)
+                {
+                    WalkLane l = lanes[i];
+                    float3 p = NearestOnCubic(l.A, l.B, l.C, l.D, composed, out _);
+                    float d = math.distance(p.xz, composed.xz);
+                    if (l.Station)
+                    {
+                        if (d < bestStation) { bestStation = d; stationPoint = p; }
+                    }
+                    else if (d <= NearLaneRangeM && d < bestNear)
+                    {
+                        bestNear = d;
+                        nearPoint = p;
+                    }
+                }
+            }
+            if (bestStation < float.MaxValue)
+            {
+                point = stationPoint;
+                return ReleaseSpot.StationLane;
+            }
+            if (bestNear < float.MaxValue)
+            {
+                point = nearPoint;
+                return ReleaseSpot.NearLane;
+            }
+            return ReleaseSpot.Composed;
+        }
+
+        /// <summary>A point of the cubic Bezier a-b-c-d at t. Power form around a: a coordinate that is constant along the curve
+        /// stays exact (the Bernstein sum rounds it by ~1e-5 at 300 m, enough to steer the nearest-point refine).</summary>
+        public static float3 Cubic(float3 a, float3 b, float3 c, float3 d, float t)
+        {
+            float3 e1 = 3f * (b - a), e2 = 3f * (c - 2f * b + a), e3 = d - 3f * c + 3f * b - a;
+            return a + t * (e1 + t * (e2 + t * e3));
+        }
+
+        /// <summary>The point of the curve nearest to p in xz: 16 samples, then a bracketed refine (well under a centimeter on lanes
+        /// up to a few hundred meters).</summary>
+        public static float3 NearestOnCubic(float3 a, float3 b, float3 c, float3 d, float3 p, out float t)
+        {
+            const int Samples = 16;
+            float bestT = 0f, best = float.MaxValue;
+            for (int i = 0; i <= Samples; i++)
+            {
+                float s = i / (float)Samples;
+                float dd = math.distancesq(Cubic(a, b, c, d, s).xz, p.xz);
+                if (dd < best) { best = dd; bestT = s; }
+            }
+            float lo = math.max(0f, bestT - 1f / Samples), hi = math.min(1f, bestT + 1f / Samples);
+            for (int k = 0; k < 30; k++)
+            {
+                float m1 = lo + (hi - lo) / 3f, m2 = hi - (hi - lo) / 3f;
+                // |q1-p|^2 - |q2-p|^2 = (q1-q2)·(q1+q2-2p): no cancellation of two large squares far from the lane
+                float2 q1 = Cubic(a, b, c, d, m1).xz, q2 = Cubic(a, b, c, d, m2).xz;
+                if (math.dot(q1 - q2, q1 + q2 - 2f * p.xz) <= 0f)
+                    hi = m2;
+                else
+                    lo = m1;
+            }
+            t = (lo + hi) * 0.5f;
+            return Cubic(a, b, c, d, t);
+        }
     }
 
     /// <summary>The power-cut debounce of one loop (a value type a dictionary keeps per station pair). Feed every hold poll.</summary>
