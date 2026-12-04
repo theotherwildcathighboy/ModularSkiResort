@@ -12,6 +12,9 @@ E3 flag off = shipped: lift_terminal_detach.emblem_alpha, lift_cabin.glyph_alpha
 E4 flag on: the three switch to the mark; an unknown EMBLEM raises.
 E5 names: the cabin takes a new letter under the mark (SkiGondolaCabin8C / SkiTramCabinC), the grip / carriage keep theirs;
    --emblem mark is a --split option; the station / tower parsers accept --emblem and default to "glyph".
+E6 the owner's verdict (2026-12-04): the tram tower plates take the mark through tram_saddle (mesh F on the maps of E, a
+   tram_tower.py --letter E --emblem mark bake); the chair tower plates keep the old glyph (lift_tower has no --emblem: the
+   mark blurs at 48 px); the ski bus panel paints the mark MARK_MARK_H_M (0.40 m) tall and still passes check_strip.
 No build, no bake: seconds.
 """
 import os
@@ -130,8 +133,35 @@ def e5_names_args():
     return "E5 cabin letters under the mark, --split only; every parser defaults to glyph"
 
 
+def e6_verdict():
+    import lift_tower as LTW
+    import ski_bus_panel as BP
+    import tram_saddle as TSD
+    check(TSD.EMBLEM_LETTERS == {"glyph": ("D", "C"), "mark": ("F", "E")}, f"E6 tram saddle letters {TSD.EMBLEM_LETTERS}")
+    check(TSD.parse([]).emblem == "glyph" and TSD.parse(["--emblem", "mark"]).emblem == "mark", "E6 tram_saddle --emblem")
+    try:
+        LTW.parse_args_v2(["--variant", "ET62", "--out", "x", "--emblem", "mark"])
+    except SystemExit:
+        pass
+    else:
+        raise AssertionError("E6 lift_tower accepts --emblem (the chair tower plates keep the old glyph)")
+    old = BP.EMBLEM
+    try:
+        BP.EMBLEM = "mark"
+        cov, lay = BP.paint_strip(BP.FACE)
+        ink = BP.check_strip(cov, lay)
+        check(lay["mark"]["height_m"] == BP.MARK_MARK_H_M == 0.40, f"E6 bus mark height {lay['mark']}")
+        check(min(ink.values()) >= 0.05, f"E6 bus margins {ink}")
+        BP.EMBLEM = "peaks"
+        _c, lay_p = BP.paint_strip(BP.FACE)
+        check(lay_p["mark"]["height_m"] == BP.MARK_H_M == 0.32, "E6 bus peaks unchanged")
+    finally:
+        BP.EMBLEM = old
+    return "E6 verdict: tram plates via tram_saddle E / F, chair plates keep the glyph, the bus mark 0.40 m"
+
+
 def main():
-    lines = [e1_square(), e2_box(), e3_e4_switch(), e5_names_args()]
+    lines = [e1_square(), e2_box(), e3_e4_switch(), e5_names_args(), e6_verdict()]
     for ln in lines:
         print("[test]", ln)
     print(f"PASS test_emblem_mark ({N_CHECKS[0]} checks)")

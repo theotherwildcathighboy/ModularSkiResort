@@ -3194,7 +3194,6 @@ def crashpad_parts(z0=None, radius=None):
 # rims + end caps = `tipsign_rim`. Height = width x the board aspect (0.55 / 0.70). Deleted at LOD1 (unreadable there; the
 # collapse would fold the painted face).
 TIPSIGN = None                  # main_v2 sets it from --tipsign; None = off (the crash pad, as shipped)
-EMBLEM = "glyph"                # T316: main_v2 sets it from --emblem; "mark" = lexa_mark on the plates (plate_raster)
 # Critic pass (round B2): 6 facets carried the station's 0.70 x 0.55 plate board, whose dark backer filled about 45 % of the
 # wrap and read as an artifact next to the junction box. Now 4 facets carry the placard alone (tipsup_wrap, height = width x
 # its size ratio), 0.25 m under the deflector so the cone's lip does not shade the top from a 30-50 deg camera
@@ -4927,11 +4926,7 @@ def plate_raster(spec, h, w):
     gx0 = int(round(bpx + 1.0)) if num else int(round((w - sq) / 2.0))
     gy0 = int(round((h - sq) / 2.0))
     if sq >= 1:     # T62 round 2: a test atlas (256) can leave the plate < 3 px tall (sq 0: render_alpha divides by it)
-        if EMBLEM == "mark":        # T316: the designer's mark at the old glyph's ink extent
-            import lexa_mark
-            glyph = lexa_mark.square_alpha(sq, ss=8)[::-1]
-        else:
-            glyph = G.render_alpha(G.cand_c(), sq, ss=8)[::-1]    # top-down -> bottom-up
+        glyph = G.render_alpha(G.cand_c(), sq, ss=8)[::-1]        # top-down -> bottom-up
         ink[gy0:gy0 + sq, gx0:gx0 + sq] = np.maximum(ink[gy0:gy0 + sq, gx0:gx0 + sq], glyph)
     cap_px = 0.0
     if num and sq >= 1 and int(w - bpx - 2) - (gx0 + sq + 2) >= 1 and inner_h - 6.0 >= 1.0:
@@ -7131,9 +7126,6 @@ def parse_args_v2(argv):
     ap.add_argument("--texpass", choices=TEXPASS_CHOICES, default="off",
                     help="r4/tex: texture pass per family, pixels only (FG TEXPASS_MATERIALS, DQ TEXPASS_TOWER); the "
                          "FBX stays identical; off = the shipped maps")
-    ap.add_argument("--emblem", choices=("glyph", "mark"), default="glyph",
-                    help="T316: the resort emblem on the tower plates (EMBLEM). mark = the designer's mark (lexa_mark, logo "
-                         "variant 01 without text), a new letter; glyph = the shipped peak + snowflake")
     ap.add_argument("--tipsign", action="store_true",
                     help="T309, ET62 only: no crash pad; the KEEP TIPS UP board wrapped on the mast under the head "
                          "(TIPSIGN). Off = the shipped tower")
@@ -7153,8 +7145,6 @@ def main_v2(argv):
     if args.tipsign and args.variant != "ET62":
         raise SystemExit("--tipsign applies to ET62 only (T309: the FG top station's hosted end tower)")
     TIPSIGN = "v1" if args.tipsign else None
-    global EMBLEM
-    EMBLEM = args.emblem               # T316: every run follows its args
     S.set_wheels(args.wheels)          # T62: before any part is built
     # the wheel dress (materials + relief rings, 0 tris): on by default for skinned builds, unskinned stay as shipped
     S.set_wheel_dress(args.skinned if args.wheel_dress is None else args.wheel_dress)

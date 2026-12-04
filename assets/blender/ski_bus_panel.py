@@ -142,16 +142,18 @@ def peaks_cov():
 
 
 # T316: "peaks" = the two peaks of ski_launcher_glyph.cand_c (the shipped art); "mark" = the designer's mark (lexa_mark, logo
-# variant 01 without text) at the same MARK_H_M ink height. ski_bus_decal --emblem sets it.
+# variant 01 without text), MARK_MARK_H_M tall: its open lift and flakes read smaller than the solid peaks at the same height,
+# so it stands taller (top margin 0.12 m, over the 0.05 m floor of check_strip). ski_bus_decal --emblem sets it.
 EMBLEM = "peaks"
+MARK_MARK_H_M = 0.40
 
 
 def mark_cov():
-    """(square coverage, bottom-up rows, mark width m): the designer's mark, MARK_H_M tall, its ink centered across the
+    """(square coverage, bottom-up rows, mark width m): the designer's mark, MARK_MARK_H_M tall, its ink centered across the
     square's width (paint_strip trims the empty rows and stands the ink on the baseline)."""
     import lexa_mark
     asp = lexa_mark.ink_aspect()
-    hpx = int(round(MARK_H_M * PPM))
+    hpx = int(round(MARK_MARK_H_M * PPM))
     cov = lexa_mark.coverage(int(round(hpx * max(asp, 1.0))), ss=8)      # top-down, ink-tight
     s = max(cov.shape)
     sq = np.zeros((s, s), np.float32)
@@ -199,7 +201,8 @@ def paint_strip(face, mark=True):
         x_out = (W / 2.0 - total / 2.0 - MARK_GAP_M - mark_w, W / 2.0 + total / 2.0 + MARK_GAP_M + mark_w)
         mark_rec = {"glyph": ("lexa_mark (logo variant 01 without text, T316)" if EMBLEM == "mark"
                               else "two peaks of ski_launcher_glyph.cand_c"),
-                    "width_m": round(mark_w, 3), "height_m": MARK_H_M}
+                    "width_m": round(mark_w, 3),
+                    "height_m": MARK_MARK_H_M if EMBLEM == "mark" else MARK_H_M}
     stripes = None
     if STRIPE_H_M > 0.0:
         for sy in (-1.0, 1.0):
