@@ -1,0 +1,240 @@
+// 1.1 T3 (V2 A32, A29): where snow guns, hydrants and light masts stand along a trail's edges. A trail has a spine and a width, not a ring,
+// so the walk runs along the two walls (spine +- half width) instead of around an outline. SkiRunPropSystem.Placer.cs does the entities
+// with the same Diff and the same prop table as the area walk (RunPropPlacerRules.Props, Pick).
+// Rules:
+//   * Guns and hydrants stand when the trail has Snowmaking, masts when it has Lights (TrailRules.FeaturesOf: the flags, never the count,
+//     decide snow and the bill).
+//   * Spacing = the kind's area default (guns 50 m on a piste, 60 m on a cat track; masts 90 m) x 100 / the global density (A29 slider,
+//     25-200 %), clamped to MinSpacingM..MaxSpacingM.
+//   * A trail narrower than BothSidesFromM stands guns on its left wall and masts on its right (left / right of the spine's direction).
+//     A wider trail alternates both walls slot by slot (guns start left, masts start right), so a 60 m bowl-like piste is covered evenly.
+//   * Props stand EdgeOutsideM outside the wall (the ribbon feathers to the wall, so a base never sits on the snow band), keep EndClearM
+//     off the spine's ends, skip a slot inside another trail or a keep-out circle (lift stations) and move a gun off a mast by MastClearM.
+//   * Masts aim into the trail and a little downhill (MastAimRules). Guns face along the edge, as on a run area.
+// Pure: System, System.Collections.Generic, Unity.Mathematics. Linked into tests/TrailBatch (TB-P).
+
+using System;
+using System.Collections.Generic;
+using Unity.Mathematics;
+
+namespace SkiResortMod.Systems
+{
+    internal static class TrailPropRules
+    {
+        public const float EdgeOutsideM = 1.5f;
+        public const float EndClearM = 10f;
+        public const float BothSidesFromM = 40f;
+        public const int MinSpacingM = 10;
+        public const int MaxSpacingM = 400;
+        public const float MastClearM = RunPropPlacerRules.MastClearM;
+
+        /// <summary>Bumped when the plan changes for the same input, so standing props re-place once.</summary>
+        public const uint PlanVersion = 1;
+
+        private const int WalkGuns = 1, WalkMasts = 2;
+
+        /// <summary>The spacing a trail walk uses: <paramref name="baseM"/> scaled by the density, 0 = off.</summary>
+        public static int SpacingFor(int baseM, int densityPct)
+        {
+            if (baseM <= 0 || densityPct <= 0)
+                return 0;
+            int m = (int)Math.Round(baseM * 100.0 / densityPct, MidpointRounding.AwayFromZero);
+            return m < MinSpacingM ? MinSpacingM : m > MaxSpacingM ? MaxSpacingM : m;
+        }
+
+        public static int GunBaseM(RunFeatures f) =>
+            !f.Snowmaking ? 0 : f.IsCatTrack ? RunPropPlacerRules.GunSpacingCatTrackM : RunPropPlacerRules.GunSpacingSnowmakingM;
+
+        public static int MastBaseM(RunFeatures f) => f.Lights ? RunPropPlacerRules.LightSpacingNightM : 0;
+
+        /// <summary>The plan of one trail, masts first, then guns and hydrants. <paramref name="heights"/> (one per spine point, may be null)
+        /// tilts the masts downhill. <paramref name="blocked"/> (may be null) rejects a slot (another trail's surface). <paramref name="keepOut"/>
+        /// (xy = center, z = radius; may be null) rejects a slot within a circle. Same input, same plan, bit for bit.</summary>
+        public static void Plan(TrailShape shape, float[] heights, byte kind, int flags, int densityPct, Func<float2, bool> blocked,
+            float3[] keepOut, List<PlacedProp> into)
+        {
+            into.Clear();
+            if (shape == null || shape.Count < 2)
+                return;
+            RunFeatures f = TrailRules.FeaturesOf(kind, flags);
+            int gunM = SpacingFor(GunBaseM(f), densityPct), mastM = SpacingFor(MastBaseM(f), densityPct);
+            if (gunM <= 0 && mastM <= 0)
+                return;
+            float meanWidth = 0f;
+            for (int i = 0; i < shape.Count; i++)
+                meanWidth += shape.Width[i];
+            meanWidth /= shape.Count;
+            bool both = meanWidth >= BothSidesFromM;
+            Edge left = Edge.Of(shape, heights, +1), right = Edge.Of(shape, heights, -1);
+            if (left == null || right == null)
+                return;
+            uint seed = Seed(shape, kind);
+            if (mastM > 0)
+                Walk(left, right, both, -1, mastM, seed, true, blocked, keepOut, null, into);
+            if (gunM > 0)
+            {
+                var masts = new List<float2>(into.Count);
+                for (int i = 0; i < into.Count; i++)
+                    masts.Add(new float2(into[i].X, into[i].Z));
+                Walk(left, right, both, +1, gunM, seed, false, blocked, keepOut, masts, into);
+            }
+        }
+
+        /// <summary>A hash of what the plan reads from the trail and the density (not the neighbors: the placer re-plans every trail when any
+        /// trail changes, and the diff keeps what already stands).</summary>
+        public static uint Key(TrailShape shape, byte kind, int flags, int densityPct)
+        {
+            unchecked
+            {
+                RunFeatures f = TrailRules.FeaturesOf(kind, flags);
+                uint h = 2166136261u;
+                h = Mix(h, PlanVersion);
+                h = Mix(h, kind);
+                h = Mix(h, (uint)SpacingFor(GunBaseM(f), densityPct));
+                h = Mix(h, (uint)SpacingFor(MastBaseM(f), densityPct));
+                int n = shape?.Count ?? 0;
+                for (int i = 0; i < n; i++)
+                {
+                    h = Mix(h, (uint)(int)Math.Round(shape.Pos[i].x * 10.0));
+                    h = Mix(h, (uint)(int)Math.Round(shape.Pos[i].y * 10.0));
+                    h = Mix(h, (uint)(int)Math.Round(shape.Width[i] * 10.0));
+                }
+                return h;
+            }
+        }
+
+        /// <summary>One wall of the trail, offset EdgeOutsideM outward, as a polyline with its arc length and (when known) heights.</summary>
+        private sealed class Edge
+        {
+            public float2[] P;
+            public float[] Y;
+            public double[] Cum;
+            public double Length;
+            public int Side;
+
+            public static Edge Of(TrailShape s, float[] heights, int side)
+            {
+                int n = s.Count;
+                var e = new Edge { P = new float2[n], Y = heights != null && heights.Length == n ? heights : null, Cum = new double[n], Side = side };
+                for (int i = 0; i < n; i++)
+                {
+                    float2 a = s.Pos[i > 0 ? i - 1 : 0], b = s.Pos[i < n - 1 ? i + 1 : n - 1];
+                    float2 t = b - a;
+                    float len = math.length(t);
+                    if (!(len > 1e-4f))
+                        return null;
+                    t /= len;
+                    float2 leftN = new float2(-t.y, t.x);
+                    e.P[i] = s.Pos[i] + side * leftN * (s.Width[i] * 0.5f + EdgeOutsideM);
+                    if (i > 0)
+                        e.Cum[i] = e.Cum[i - 1] + math.distance(e.P[i - 1], e.P[i]);
+                }
+                e.Length = e.Cum[n - 1];
+                return e.Length > 1e-3 ? e : null;
+            }
+
+            /// <summary>Position, unit tangent and fall per meter (positive = downhill along the edge) at arc length s.</summary>
+            public void At(double s, out float2 p, out float2 t, out float fall)
+            {
+                int n = P.Length;
+                s = s < 0 ? 0 : s > Length ? Length : s;
+                int i = Array.BinarySearch(Cum, s);
+                if (i < 0)
+                    i = ~i - 1;
+                i = i < 0 ? 0 : i >= n - 1 ? n - 2 : i;
+                double seg = Cum[i + 1] - Cum[i];
+                float u = seg > 1e-9 ? (float)((s - Cum[i]) / seg) : 0f;
+                p = math.lerp(P[i], P[i + 1], u);
+                float2 d = P[i + 1] - P[i];
+                float len = math.length(d);
+                t = len > 1e-6f ? d / len : new float2(0f, 1f);
+                fall = Y != null && seg > 1e-6 ? (float)((Y[i] - Y[i + 1]) / seg) : 0f;
+            }
+        }
+
+        /// <summary>One walk. <paramref name="firstSide"/> is the wall slot 0 stands on (+1 left, -1 right); a narrow trail keeps it for
+        /// every slot, a wide one alternates. Slots sit at (k + 0.5) x step along the reference (left) wall's length, mapped by share to the
+        /// right wall, so the two walls of a bend stay level with each other.</summary>
+        private static void Walk(Edge left, Edge right, bool both, int firstSide, int spacingM, uint seed, bool mastWalk,
+            Func<float2, bool> blocked, float3[] keepOut, List<float2> masts, List<PlacedProp> into)
+        {
+            double usable = Math.Max(left.Length, right.Length) - 2.0 * EndClearM;
+            int count = RunPropPlacerRules.ClosedSlots(usable, spacingM);
+            if (count <= 0)
+                return;
+            double step = usable / count;
+            for (int k = 0; k < count; k++)
+            {
+                int side = both && (k & 1) == 1 ? -firstSide : firstSide;
+                Edge e = side > 0 ? left : right;
+                double share = (EndClearM + (k + 0.5) * step) / (usable + 2.0 * EndClearM);
+                double s = share * e.Length;
+                e.At(s, out float2 p, out float2 t, out float fall);
+                if (masts != null)
+                {
+                    for (int m = 0; m < masts.Count; m++)
+                    {
+                        if (math.distance(masts[m], p) >= MastClearM)
+                            continue;
+                        s = Math.Min(e.Length - EndClearM * 0.5, s + MastClearM);
+                        e.At(s, out p, out t, out fall);
+                        break;
+                    }
+                }
+                if (blocked != null && blocked(p))
+                    continue;
+                if (InKeepOut(p, keepOut))
+                    continue;
+                int prop = RunPropPlacerRules.Pick(seed, mastWalk, k);
+                if (prop < 0)
+                    continue;
+                float fx = t.x, fz = t.y;
+                // A mast on the right wall has the trail on its left (ccw); on the left wall, on its right.
+                if (mastWalk && !MastAimRules.AimFromTangent(t.x, t.y, side < 0, fall, out fx, out fz))
+                    continue;
+                into.Add(new PlacedProp
+                {
+                    Prop = prop,
+                    Class = RunPropPlacerRules.Props[prop].Class,
+                    X = p.x,
+                    Z = p.y,
+                    FwdX = fx,
+                    FwdZ = fz,
+                    S = s,
+                    Slot = k,
+                });
+            }
+        }
+
+        private static bool InKeepOut(float2 p, float3[] keepOut)
+        {
+            if (keepOut == null)
+                return false;
+            for (int i = 0; i < keepOut.Length; i++)
+            {
+                if (math.distancesq(p, keepOut[i].xy) < keepOut[i].z * keepOut[i].z)
+                    return true;
+            }
+            return false;
+        }
+
+        private static uint Seed(TrailShape s, byte kind)
+        {
+            unchecked
+            {
+                uint h = 2166136261u;
+                h = Mix(h, (uint)(int)Math.Round(s.Pos[0].x * 10.0));
+                h = Mix(h, (uint)(int)Math.Round(s.Pos[0].y * 10.0));
+                return Mix(h, kind);
+            }
+        }
+
+        private static uint Mix(uint h, uint v)
+        {
+            unchecked
+            {
+                return (h ^ v) * 16777619u;
+            }
+        }
+    }
+}

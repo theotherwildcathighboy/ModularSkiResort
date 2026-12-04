@@ -94,7 +94,7 @@
 		<Reference Include="Unity.RenderPipelines.Core.Runtime">
 			<Private>false</Private>
 		</Reference>
-		<!-- HDMaterial (the public HDRP material setup API): used only by the T1 ribbon spike (TrailRibbonSpike.cs, SKI_DEV builds). -->
+		<!-- HDMaterial (the public HDRP material setup API): the trail ribbon materials (TrailRibbonSystem.cs). -->
 		<Reference Include="Unity.RenderPipelines.HighDefinition.Runtime">
 			<Private>false</Private>
 		</Reference>

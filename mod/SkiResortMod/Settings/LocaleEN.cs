@@ -429,8 +429,28 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.Groomers)),
-                    "From dusk to dawn, one snow groomer drives each linked cat track that is open. Look only: snow, rating " +
+                    "From dusk to dawn, one snow groomer drives each linked cat track and groomed trail that is open. Look only: snow, rating " +
                     "and upkeep do not change. Default on."
+                },
+                // Look only (1.1 T3). Snow and the bill never read the ribbon
+                {
+                    m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.ShowTrailRibbons)),
+                    "Snow on trails"
+                },
+                {
+                    m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.ShowTrailRibbons)),
+                    "Each trail shows its snow: corduroy where it is groomed, packed snow elsewhere, a glaze where it is icy, and " +
+                    "gaps where it is bare. Look only: snow, rating and upkeep do not change. Default on."
+                },
+                // V2 A29: one global density over the per-kind spacings. The flags, not the count, decide snow and the bill
+                {
+                    m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.TrailPropDensityPct)),
+                    "Guns and lights along trails"
+                },
+                {
+                    m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.TrailPropDensityPct)),
+                    "How many snow guns and light masts stand along the edges of trails with snowmaking or lights. 200 % stands " +
+                    "twice as many, 25 % a quarter. Look only: snowmaking, lights and upkeep stay the same. Default 100 %."
                 },
                 // The cat track tool's knobs
                 {

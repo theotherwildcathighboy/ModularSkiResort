@@ -28,7 +28,7 @@ Notes...
 ## 1.1.0 (unreleased)
 
 - Save compatible with previous: yes
-- Layout versions: Binding 1, TreeMember 2, SeasonPass 1, HistoryMonth 2, MonthInProgress 2, RunPropMember 1, RunPropSettings 1, LodgeNumber 1, TrackSnow 1, RunName 1, MergedLodge 1, TrackPack 2, RulesStamp 1, PassPlan 1, PassArea 1, CustodyVehicle 1, LiftService 1, Trail 1, TrailPoint 1
+- Layout versions: Binding 1, TreeMember 2, SeasonPass 1, HistoryMonth 2, MonthInProgress 2, RunPropMember 1, RunPropSettings 1, LodgeNumber 1, TrackSnow 1, RunName 1, MergedLodge 1, TrackPack 2, RulesStamp 1, PassPlan 1, PassArea 1, CustodyVehicle 1, LiftService 1, Trail 1, TrailPoint 1, TrailSnow 1
 - Do not load in older versions: yes
 
 **Trails:**
@@ -41,6 +41,10 @@ Notes...
 - Drag a point of a trail to move it, or drag one side to widen or narrow that side. Shift + click splits a trail or joins two that meet. Shift + right click deletes one section.
 - Each finished trail shows its rating at once.
 - The cat track tool builds its cat tracks as trails.
+- Each trail keeps its own snow every 10 m: made snow, grooming, ice and bare spots. Its snow bill follows that snow.
+- Trails show their snow: corduroy where groomed, packed snow, an icy glaze, and the ground where the snow is gone.
+- Snow guns and light masts stand along the edges of trails with snowmaking or lights.
+- At night, snow groomers drive the groomed trails and cat tracks.
 
 **Lifts:**
 - Skiers line up at the lifts, ride the chairs, cabins and trams, and get off at the top.
@@ -52,6 +56,8 @@ Notes...
 **Options:**
 - The options "Runs need snow top to bottom" and "Moving parts for older lift stations" are gone. Both rules are always on.
 - The cold weather option is now a threshold slider, -10 to -40 °C. Your old setting carries over.
+- New option "Snow on trails" shows or hides the snow on trails.
+- New option "Guns and lights along trails" sets how many snow guns and light masts stand along trails.
 
 **Money:**
 - Resort income now shows on the Park Fees line of the Budget instead of Public Transport Fees. Income booked before this version stays on the old line, so a year's chart splits between the two.

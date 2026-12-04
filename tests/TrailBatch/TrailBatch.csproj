@@ -22,7 +22,21 @@
     <Compile Include="Program.cs" />
     <Compile Include="Parity.cs" />
     <Compile Include="Edit.cs" />
+    <Compile Include="TrailSnow.cs" />
+    <!-- T3 (TrailSnow.cs): the per-segment snow model, its saved element (against SaveBatch's engine shims) and the 1.0.x snow rules it reuses -->
+    <Compile Include="..\SaveBatch\EngineShims.cs" Link="EngineShims.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiTrailSnow.cs" Link="SkiTrailSnow.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\TrailSnowRules.cs" Link="TrailSnowRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\RunSnowRules.cs" Link="RunSnowRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SnowGunPlumeRules.cs" Link="SnowGunPlumeRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SnowLineRules.cs" Link="SnowLineRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailEditRules.cs" Link="TrailEditRules.cs" />
+    <!-- T3 look (TrailLook.cs): the ribbon, the props along the walls (with the area walk's table and mast aim) and the groomer's spine path -->
+    <Compile Include="TrailLook.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\TrailRibbonRules.cs" Link="TrailRibbonRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\TrailPropRules.cs" Link="TrailPropRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\RunPropPlacerRules.cs" Link="RunPropPlacerRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\RunPropDensityRules.cs" Link="RunPropDensityRules.cs" />
     <!-- T2c parity (Parity.cs): T0's fit and corpus (tests/TrailSpikes, the T5 routing) and the consumer rules it compares through -->
     <Compile Include="..\TrailSpikes\TrailFit.cs" Link="TrailSpikes\TrailFit.cs" />
     <Compile Include="..\TrailSpikes\Geo.cs" Link="TrailSpikes\Geo.cs" />

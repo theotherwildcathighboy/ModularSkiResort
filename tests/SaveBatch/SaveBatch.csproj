@@ -30,6 +30,7 @@
     <Compile Include="CustodyVehicleTests.cs" />
     <Compile Include="LiftServiceTests.cs" />
     <Compile Include="TrailLayoutTests.cs" />
+    <Compile Include="TrailSnowLayoutTests.cs" />
     <Compile Include="EngineShims.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SaveLayouts.cs" Link="SaveLayouts.cs" />
     <!-- the persisted types -->
@@ -56,6 +57,7 @@
     <!-- the 1.1 trail rows and the pure trail rules their SL-TR tests use -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiTrail.cs" Link="SkiTrail.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiTrailPoint.cs" Link="SkiTrailPoint.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiTrailSnow.cs" Link="SkiTrailSnow.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailRules.cs" Link="TrailRules.cs" />
     <!-- T2b SL-TR6: the junction census and the edit rules on a reloaded network (TrailEditRules needs RunSourceRules' normals) -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailEditRules.cs" Link="TrailEditRules.cs" />

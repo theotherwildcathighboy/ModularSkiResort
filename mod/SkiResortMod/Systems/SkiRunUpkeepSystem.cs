@@ -397,6 +397,8 @@ namespace SkiResortMod.Systems
         /// track's gun switch. The one track rule the charge, its per-area booking and the hub's rows read. Main thread.</summary>
         internal static RunUpkeep TrackUpkeepOf(SkiSnowInjectionSystem injection, SkiRunPropSystem props, in SkiRunCatalogSystem.RunRow row)
         {
+            if (injection.TryTrailUpkeep(row.Entity, out RunUpkeep trail))   // T3: a cat-track trail bills its segments (TrailSnowRules.Upkeep)
+                return trail;
             bool gunsCanRun = injection.CatTrackGunsCanRun(row.Entity, row.NodeBottomM, row.NodeTopM);
             return SkiRunUpkeepRates.TrackUpkeep(row.Features, row.AreaM2, gunsCanRun, props.CatTrackGunsOn(row.Entity),
                 gunsCanRun ? injection.CatTrackGunsMakingShare(row.Entity) : 0f);

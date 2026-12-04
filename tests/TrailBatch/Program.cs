@@ -10,6 +10,8 @@
 // - the stroke sampling of the trail tool's own cursor (AddSegment: density, end point, width, a jump capped)
 // - T2c (Parity.cs): the run seam's pure rules (TB-P1) and the host parity of a resort as polygons and as fitted trails (TB-P2, TB-P3)
 // - T2b (Edit.cs, TB-18..TB-24): handles, snapping, junctions, split / join / cut, the pinned band, the cat-track center line
+// - T3 (TrailSnow.cs, TB-S1..TB-S9): the per-segment snow model, its buffer, ice, continuity, the bill, G-P6 and G-B
+// - T3 look (TrailLook.cs, TB-R1..R8, TB-E1..E7, TB-G1..G4, TB-S10): the ribbon, props along the walls, the groomer spine, T154
 // Run from the repo root: dotnet run --project tests/TrailBatch/TrailBatch.csproj -c Release
 // Prints `FAIL  where: msg` lines and one SUMMARY line. Environment.ExitCode = failures (the LiftBatch convention).
 
@@ -51,6 +53,8 @@ namespace TrailBatch
             EditJunctions();
             EditSections();
             EditPin();
+            TrailSnowTests();
+            TrailLookTests();
             Console.WriteLine($"SUMMARY TrailBatch: {s_Checks} checks, {s_Failures} failure(s)");
             Environment.ExitCode = s_Failures;
             return s_Failures;

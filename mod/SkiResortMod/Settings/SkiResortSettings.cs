@@ -70,6 +70,10 @@ namespace SkiResortMod.Settings
         public const bool DefaultEnableSnowGating = true;
         public const bool DefaultSnowGunPlumes = true;
         public const bool DefaultGroomers = true;
+        public const bool DefaultShowTrailRibbons = true;            // 1.1 T3
+        public const int DefaultTrailPropDensityPct = 100;           // 1.1 T3 (V2 A29): 100 = the kind spacings of RunPropPlacerRules
+        public const int TrailPropDensityMinPct = 25;
+        public const int TrailPropDensityMaxPct = 200;
         public const bool DefaultDiagnosticMeasurements = false;
         public const bool DefaultAnimatedLiftCarriers = true;
         public const bool DefaultQuickRunsEnabled = true;   // T193: the Resort Planner is on by default (DECISIONS 659)
@@ -381,6 +385,18 @@ namespace SkiResortMod.Settings
         [SettingsUISection(SectionMain, GroupRuns)]
         public bool Groomers { get; set; }
 
+        /// <summary>Look only (1.1 T3): the snow ribbon on each trail (TrailRibbonSystem, read every frame). Off hides every ribbon within a
+        /// frame. Snow, rating and upkeep never read it.</summary>
+        [SettingsUISection(SectionMain, GroupRuns)]
+        public bool ShowTrailRibbons { get; set; }
+
+        /// <summary>V2 A29 (1.1 T3): how many snow guns and light masts stand along trail edges, percent of the kind spacings
+        /// (TrailPropRules.SpacingFor: 200 = twice as many, 25 = a quarter). Read by SkiRunPropSystem's trail walk; a change re-places every
+        /// trail's props after the settle. Look only: snow and the bill read the trail's Snowmaking / Lights flags, never the count.</summary>
+        [SettingsUISlider(min = TrailPropDensityMinPct, max = TrailPropDensityMaxPct, step = 25f, unit = "percentage")]
+        [SettingsUISection(SectionMain, GroupRuns)]
+        public int TrailPropDensityPct { get; set; }
+
         // Cat track tool (grades the corridor and builds the run in one action). Read live by CatTrackGradeToolSystem.ReadParams. Values
         // are clamped there. A change re-solves the open plan.
 
@@ -627,6 +643,8 @@ namespace SkiResortMod.Settings
             RunOutlineSize = DefaultRunOutlineSize;
             SnowGunPlumes = DefaultSnowGunPlumes;
             Groomers = DefaultGroomers;
+            ShowTrailRibbons = DefaultShowTrailRibbons;
+            TrailPropDensityPct = DefaultTrailPropDensityPct;
             CatTrackGradeMaxPct = DisplayUnits.LegacyCatTrackPctDefault;
             CatTrackGradeMaxDeg = DisplayUnits.CatTrackDegMax;
             RunGradeScheme = GradeSchemeOption.Auto;
