@@ -153,6 +153,7 @@ namespace SkiTestBridge
                 case "hook": return HookCommand(args);
                 case "rider": return RiderCommand(args);
                 case "spawnprobe": return SpawnProbeCommand(args);
+                case "trailprobe": return TrailProbeCommand(args);
                 default: throw new ArgumentException($"unknown op '{op}'");
             }
         }

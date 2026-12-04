@@ -567,8 +567,13 @@ namespace SkiResortMod.Systems
             m_DelRingsFrame = m_Frame;
             m_DelTracks.Clear();
             m_DelRings.Clear();
+            AddTrailCatTrackRings();   // T2b: trail cat tracks
             if (m_RunPrefab == Entity.Null)
+            {
+                if (m_DelArmed != Entity.Null && !m_DelTracks.Contains(m_DelArmed))
+                    m_DelArmed = Entity.Null;
                 return;
+            }
             using (var runs = m_RunAreaQuery.ToEntityArray(Allocator.Temp))
             using (var prefabs = m_RunAreaQuery.ToComponentDataArray<PrefabRef>(Allocator.Temp))
             {
@@ -1091,18 +1096,37 @@ namespace SkiResortMod.Systems
             }
 
             // Every run of ours but cat tracks (a cat track over a cat track is the game's OverlapExisting, ValidationHelpers.cs:566-582)
+            TrailSystem trailSystem = World.GetOrCreateSystemManaged<TrailSystem>();
             using (var runs = m_RunAreaQuery.ToEntityArray(Allocator.Temp))
             using (var prefabs = m_RunAreaQuery.ToComponentDataArray<PrefabRef>(Allocator.Temp))
             {
                 for (int k = 0; k < runs.Length; k++)
                 {
                     int kind = m_Ownership.KindOf(prefabs[k].m_Prefab);
-                    if (kind < 0 || kind == (int)RunKind.CatTrack)
-                        continue;
+                    if (kind < 0 || kind == (int)RunKind.CatTrack || trailSystem.IsShadowedArea(runs[k]))
+                        continue;   // a shadowed area: its trails stand for it (T2c), one crossed run, not two
                     float2[] outline = RunAreaEmit.ReadRing(EntityManager, runs[k], out Bounds2 b);
                     if (outline != null && MathUtils.Intersect(b, area))
                         m_Obstacles.Runs.Add(outline);
                 }
+            }
+
+            // T2c: every trail of ours but cat tracks, by its outline ring (a trail has no area entity)
+            TrailRunSource trails = trailSystem.RunSource;
+            int trailCount = trails.Count;
+            for (int i = 0; i < trailCount; i++)
+            {
+                RunSourceView v = trails.Get(i);
+                if (v.Outline == null || v.Outline.Length < 3 || !v.Features.Known || v.Features.IsCatTrack)
+                    continue;
+                float2 lo = v.Outline[0], hi = v.Outline[0];
+                for (int k = 1; k < v.Outline.Length; k++)
+                {
+                    lo = math.min(lo, v.Outline[k]);
+                    hi = math.max(hi, v.Outline[k]);
+                }
+                if (MathUtils.Intersect(new Bounds2(lo, hi), area))
+                    m_Obstacles.Runs.Add((float2[])v.Outline.Clone());   // the worker job holds it past the next trail change
             }
         }
 
@@ -1182,6 +1206,11 @@ namespace SkiResortMod.Systems
                 Say($"Grade [apply]: REFUSED — too steep for the {m_Params.MaxGrade * 100f:F0} % limit (max {m_Prof.MaxGradeAbs * 100f:F0} %, " +
                     $"shortfall {m_Prof.ShortfallM:F0} m)",
                     GradeMsg.Of("TOO_STEEP", ("SHORT", math.ceil(m_Prof.ShortfallM))));
+                return;
+            }
+            if (TrailOutput)
+            {
+                BuildTrail();   // T2b: a spine trail (CatTrackGradeToolSystem.Trails.cs)
                 return;
             }
             if (m_RunPrefab == Entity.Null)
@@ -1348,6 +1377,7 @@ namespace SkiResortMod.Systems
             }
             if (changed == 0)
             {
+                m_AlreadyFits = true;
                 Say($"Grade [apply:{label}]: nothing to change — the ground already fits", GradeMsg.Of("ALREADY_FITS"));
                 return false;
             }
@@ -1435,6 +1465,12 @@ namespace SkiResortMod.Systems
         /// reused).</summary>
         public bool DeleteTrack(Entity e, string why)
         {
+            if (IsTrailCatTrack(e))
+            {
+                Trails.RequestDelete(e, "cat track tool: " + why);   // T2b: a trail goes through TrailSystem (its fee refunded, undoable)
+                Mod.Log.Info($"Grade [delete]: cat-track trail {Describe(e)} queued for delete ({why}); the ground stays graded");
+                return true;
+            }
             if (m_RunPrefab == Entity.Null && m_Catalog != null)
                 m_RunPrefab = m_Catalog.EntityOf(SkiCatalog.Names.RunCatTrack);
             if (!IsCatTrack(e))

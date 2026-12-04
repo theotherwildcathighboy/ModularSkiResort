@@ -77,7 +77,8 @@ namespace SkiResortMod.Systems
         private SkiPrefabCatalogSystem m_PrefabCatalog;
         private SkiRunOwnershipSystem m_Ownership;       // sign set, run kinds, BindGeneration
         private SkiRunPropSystem m_RunProps;             // FeaturesOf: a run's score kind (R2)
-        private SkiRunCatalogSystem m_Catalog;           // ratings, run tops, rating service
+        private SkiRunCatalogSystem m_Catalog;           // ratings, run tops, rating service; the run union (IRunSource, T2c)
+        private TrailSystem m_Trails;                    // the shadowed-area test (T2c)
         private LiftCensusSystem m_Census;               // rows, serve lifts, power
         private SkiSnowInjectionSystem m_Injection;      // run open state, SnowSettled
         private SnowLineSystem m_SnowLine;               // the one snow gating read
@@ -831,6 +832,7 @@ namespace SkiResortMod.Systems
             m_Ownership = World.GetOrCreateSystemManaged<SkiRunOwnershipSystem>();
             m_RunProps = World.GetOrCreateSystemManaged<SkiRunPropSystem>();
             m_Catalog = World.GetOrCreateSystemManaged<SkiRunCatalogSystem>();
+            m_Trails = World.GetOrCreateSystemManaged<TrailSystem>();
             m_Census = World.GetOrCreateSystemManaged<LiftCensusSystem>();
             m_Injection = World.GetOrCreateSystemManaged<SkiSnowInjectionSystem>();
             m_SnowLine = World.GetOrCreateSystemManaged<SnowLineSystem>();
@@ -2038,7 +2040,52 @@ namespace SkiResortMod.Systems
             m_RunHeights.Clear();
             m_RunAreas.Clear();
             m_RunRefs.Clear();
-            if (next.SlotCount == 0 || m_RunQuery.IsEmptyIgnoreFilter)
+            if (next.SlotCount == 0)
+                return;
+            CollectAreaRuns(next);
+            CollectTrailRuns(next);
+        }
+
+        /// <summary>The trail half of the member runs (T2c): the catalog's trail rows (IRunSource), bound to a live slot's sign, a kind that
+        /// counts. Area and heights come from the row (spine x width area; rated heights, else the ring's), so AddRun scores a trail
+        /// exactly as an area run with the same facts.</summary>
+        private void CollectTrailRuns(Snapshot next)
+        {
+            IRunSource runs = m_Catalog;
+            int n = runs.Count;
+            for (int i = 0; i < n; i++)
+            {
+                RunSourceView v = runs.Get(i);
+                if (!v.IsTrail || v.Gate == Entity.Null || !v.Bound || !next.SlotOfSign.TryGetValue(v.Gate, out int slotIndex))
+                    continue;
+                if (v.Kind < 0 || !RunKindRules.CountsTowardResort(v.Kind))
+                    continue;
+                float bottomY = v.OutlineY != null ? MinOf(v.OutlineY) : v.BottomM;
+                float topY = v.OutlineY != null ? MaxOf(v.OutlineY) : v.TopM;
+                AddRun(next.Slots[slotIndex], slotIndex, v.Run, v.Kind, v.Features, v.AreaM2, bottomY, topY);
+            }
+        }
+
+        private static float MinOf(float[] a)
+        {
+            float m = float.PositiveInfinity;
+            for (int i = 0; i < a.Length; i++)
+                m = math.min(m, a[i]);
+            return m;
+        }
+
+        private static float MaxOf(float[] a)
+        {
+            float m = float.NegativeInfinity;
+            for (int i = 0; i < a.Length; i++)
+                m = math.max(m, a[i]);
+            return m;
+        }
+
+        /// <summary>The 1.0.x half: our bound run areas (chunk walk, unchanged for an unconverted save), shadowed areas left out (T2c).</summary>
+        private void CollectAreaRuns(Snapshot next)
+        {
+            if (m_RunQuery.IsEmptyIgnoreFilter)
                 return;
             m_RunQuery.CompleteDependency();
             var entityHandle = GetEntityTypeHandle();
@@ -2065,21 +2112,24 @@ namespace SkiResortMod.Systems
                         // The whitelist keeps an unknown kind out.
                         if (!RunKindRules.CountsTowardResort(kind))
                             continue;
-                        AddRun(next.Slots[slotIndex], slotIndex, entities[i], kind, geometries[i]);
+                        if (m_Trails.IsShadowedArea(entities[i]))
+                            continue;   // converted: its trails are the members (T2c)
+                        Geometry g = geometries[i];
+                        // node heights (GeometrySystem.cs:499-576)
+                        AddRun(next.Slots[slotIndex], slotIndex, entities[i], kind, m_RunProps.FeaturesOf(entities[i], kind),
+                            g.m_SurfaceArea, g.m_Bounds.min.y, g.m_Bounds.max.y);
                     }
                 }
             }
         }
 
-        private void AddRun(AreaSlot slot, int slotIndex, Entity run, int kind, Geometry geometry)
+        private void AddRun(AreaSlot slot, int slotIndex, Entity run, int kind, RunFeatures features, float areaM2, float bottomY, float topY)
         {
-            float bottomY = geometry.m_Bounds.min.y;  // node heights (GeometrySystem.cs:499-576)
-            float topY = geometry.m_Bounds.max.y;
             var input = new SkiResortScore.RunInput
             {
                 // The score reads the base, Groomed and Lights (RunFeatures.ScoreKind): a lit groomed run scores as a night run (R2, DECISIONS 577).
-                Kind = m_RunProps.FeaturesOf(run, kind).ScoreKind,
-                AreaM2 = geometry.m_SurfaceArea,
+                Kind = features.ScoreKind,
+                AreaM2 = areaM2,
                 TopM = topY,
                 BottomM = bottomY,
             };

@@ -13,6 +13,7 @@
 //   * SL-R / SL-S: RulesStampTests (every release line against the table; the 1.0.2 rules stamp across saves).
 //   * SL-CV: CustodyVehicleTests (the 1.0.6 marker row; nonzero spares survive save + reload and the touch helpers).
 //   * SL-LS: LiftServiceTests (the 1.1 lift service row; Close lift is bit 0, spares survive save + reload and the touch helper).
+//   * SL-TR: TrailLayoutTests (the 1.1 trail rows, the spare rule, ten trails saved / reloaded / deleted / undone).
 
 using System;
 using System.Globalization;
@@ -44,6 +45,7 @@ namespace SaveBatch
             PassPlanTests.Run(Check, root);
             CustodyVehicleTests.Run(Check, root);
             LiftServiceTests.Run(Check);
+            TrailLayoutTests.Run(Check, root);
             Console.WriteLine(string.Format(CultureInfo.InvariantCulture,
                 "SUMMARY  SaveBatch checks={0} failures={1}", s_Checks, s_Failures));
             Environment.ExitCode = s_Failures;

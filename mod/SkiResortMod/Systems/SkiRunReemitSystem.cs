@@ -52,6 +52,7 @@ namespace SkiResortMod.Systems
         private SkiResortHubUISystem m_Hub;
         private QuickRunsToolSystem m_QuickRuns;
         private NameSystem m_NameSystem;
+        private TrailSystem m_Trails;
         private EntityQuery m_TreeMemberQuery;
 
         private readonly List<Pending> m_Pending = new List<Pending>(2);
@@ -69,6 +70,7 @@ namespace SkiResortMod.Systems
             m_Hub = World.GetOrCreateSystemManaged<SkiResortHubUISystem>();
             m_QuickRuns = World.GetOrCreateSystemManaged<QuickRunsToolSystem>();
             m_NameSystem = World.GetOrCreateSystemManaged<NameSystem>();
+            m_Trails = World.GetOrCreateSystemManaged<TrailSystem>();
             m_TreeMemberQuery = GetEntityQuery(ComponentType.ReadOnly<SkiRunTreeMember>(), ComponentType.Exclude<Deleted>());
             Mod.Log.Info($"{nameof(SkiRunReemitSystem)} created (the Groomed toggle: a run re-emitted as the other surface, its state kept)");
         }
@@ -85,6 +87,9 @@ namespace SkiResortMod.Systems
         /// (for the trigger's log line). The re-emit itself runs at the next Modification1.</summary>
         internal string Request(Entity run, bool groomed)
         {
+            // T2b: a spine trail has no area to re-emit; its kind switches in place through TrailSystem (an undoable edit).
+            if (run != Entity.Null && EntityManager.Exists(run) && EntityManager.HasComponent<SkiTrail>(run))
+                return m_Trails.RequestGroomed(run, groomed, "hub");
             if (!m_Armed || m_Disabled)
                 return m_Disabled ? "refused: re-emits are disabled until the next load" : "refused: not in a game";
             string why = Check(run, groomed, out _, out _);

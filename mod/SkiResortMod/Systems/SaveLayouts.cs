@@ -105,6 +105,14 @@ namespace SkiResortMod.Systems
             // PLAN-1.1 types table row 16.
             new Layout("SkiLiftService", "LiftService", KindComponent,
                 new LayoutVersion(1, 13, "m_Flags:i32 m_Spare0:i32 m_Spare1:i32")),
+            // 1.1 (T2a, spine trails, DECISIONS 691): the trail entity's own rows, NEW types (LAYOUT-REVIEW section 6 rows 17 and 18; PLAN-1.1
+            // "New persisted types"). Final row order at the wave merges: CustodyVehicle (15, R1), LiftService (16, L2), then these two.
+            // The spine is the polyline through the SkiTrailPoint buffer (cm, one width per point, W16).
+            new Layout("SkiTrail", "Trail", KindComponent,
+                new LayoutVersion(1, 31, "m_Kind:u8 m_Rating:u8 m_Flags:i32 m_StepCm:i32 m_Source:entity m_Link:entity m_Paid:i32 m_Created:i32 " +
+                                   "m_Spare:i32")),
+            new Layout("SkiTrailPoint", "TrailPoint", KindBuffer,
+                new LayoutVersion(1, 21, "m_X:i32 m_Z:i32 m_Width:i32 m_Flags:i32 m_Aux:i32")),
         };
         // FROZEN-END
 

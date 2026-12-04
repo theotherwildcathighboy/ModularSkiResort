@@ -333,6 +333,15 @@ namespace SkiResortMod
             updateSystem.UpdateBefore<SkiCatTrackDeleteSystem, Game.Objects.SubElementDeleteSystem>(
                 SystemUpdatePhase.PostTool);
 
+            // Spine trails (1.1 T2a): create, delete (the Deleted tag, never DestroyEntity), undo, money, the sign link. Same anchor, same
+            // reason: a trail's Deleted must stand before ModificationSystem (gate LATEDELETE), so SkiGladeCleanupSystem (Modification2)
+            // sees it the same frame. PostTool runs paused or not, so a paused city still builds and deletes trails.
+            updateSystem.UpdateBefore<TrailSystem, Game.Objects.SubElementDeleteSystem>(
+                SystemUpdatePhase.PostTool);
+            // The trails' load clear: the vanilla ClearSystem misses prefab-less entities, so a load from inside a city kept the session's
+            // trails beside the file's (T2a re-check). Load-bearing: Deserialize, before ClearSystem (before the new city's entities exist).
+            updateSystem.UpdateBefore<TrailClearSystem, Game.Serialization.ClearSystem>(SystemUpdatePhase.Deserialize);
+
             // A removed station's stub node that only carries a player's power line becomes a plain node of it. The city therefore does not
             // need this mod for that node. Same anchor: its Updated tag has to reach the Modification phases.
             updateSystem.UpdateBefore<SkiStubCleanupSystem, Game.Objects.SubElementDeleteSystem>(
@@ -526,6 +535,18 @@ namespace SkiResortMod
             // queues for the tool's own update (the hub's idiom).
 #if SKI_DEV
             updateSystem.UpdateAt<QuickRunsDevUISystem>(SystemUpdatePhase.UIUpdate);   // dev builds only (SKI_DEV)
+#endif
+            // Spine trails (1.1, PLAN-1.1 T2a). The trail tool: our own ToolBaseSystem (terrain raycast only, never writes the terrain;
+            // preflight TRAILTERRAIN) with stroke sampling, the width wheel, hover, right-click delete, Ctrl+Z and the overlay, at ToolUpdate
+            // like the other tools (ToolSystem ticks only the active tool). Its toggle key in TrailHotkeySystem at UIUpdate (an inactive tool
+            // never ticks). Its tooltip after TempCostTooltipSystem (load-bearing: TooltipUISystem clears the mouse group each frame,
+            // TooltipUISystem.cs:48-55). TrailSystem (the life cycle) is registered with the PostTool deletes below.
+            updateSystem.UpdateAt<TrailStrokeToolSystem>(SystemUpdatePhase.ToolUpdate);
+            updateSystem.UpdateAt<TrailHotkeySystem>(SystemUpdatePhase.UIUpdate);
+            updateSystem.UpdateAfter<TrailTooltipSystem, Game.UI.Tooltip.TempCostTooltipSystem>(SystemUpdatePhase.UITooltip);
+#if SKI_DEV
+            // The trails' dev trigger (dev builds only): it queues at UIUpdate (the dev triggers' idiom) and hands requests to TrailSystem.
+            updateSystem.UpdateAt<TrailDevUISystem>(SystemUpdatePhase.UIUpdate);
 #endif
             updateSystem.UpdateAfter<QuickRunsTooltipSystem, Game.UI.Tooltip.TempCostTooltipSystem>(SystemUpdatePhase.UITooltip);
 

@@ -1,0 +1,542 @@
+// The trails' edits (1.1, PLAN-1.1 T2b), the partial of TrailSystem that applies them at PostTool (same phase and rules as create and
+// delete: TrailSystem.cs header). Section by section, like lifts: a handle reshapes the two sections next to one node, a split, a join or a
+// section cut leaves the rest of the trail as it was. Shape rules: TrailEditRules (pure, tests/TrailBatch TB-18..TB-24, SaveBatch SL-TR6).
+//   * Edit: the handles' new shape (node move, one-sided width, inserted node). The fee of the new shape minus m_Paid is charged (never a
+//     refund: TrailRules.EditCharge); the pinned band bit is cleared (W21).
+//   * Split at a node: the trail keeps the upper piece, a new trail gets the lower one (binding, rules stamp, kind and flags copied, a name
+//     pick of its own); m_Paid splits by plan area (TrailEditRules.SplitPaid), so nothing is charged or refunded; glade trees in the lower
+//     piece follow it.
+//   * Join: two trails of the same kind, features and m_Source whose end and start meet (TrailEditRules.JoinM) become the upper one; the
+//     lower one is tagged Deleted (no refund: its m_Paid moves over); its glade trees move first, or the cleanup would take them.
+//   * Cut: the section between two nodes goes: its share of m_Paid (by area) is refunded, its glade trees go with it (W19), the pieces left
+//     keep theirs (a piece under TrailRules.MinLengthM goes with the section).
+//   * Features: the kind (groomed / natural; a cat track or a bowl keeps its kind) and the feature flags; a richer trail pays the fee
+//     delta and its binding gets the paid steps. The pinned band stays (no geometry changed).
+//   * Every edit is one undo step (TrailSystem.Undo) and bumps Version (catalog, consumers, the tool's cache).
+// Riders: the cut and the join release riders on the trail that loses ground first (ReleaseRidersOn, the S1a seam), as a delete does.
+// Never DestroyEntity (preflight TRAILDEL); never a terrain write (preflight TRAILTERRAIN).
+
+using System.Collections.Generic;
+using Colossal.Entities;
+using Game.Common;
+using Game.Simulation;
+using Game.Tools;
+using Unity.Collections;
+using Unity.Entities;
+using Unity.Mathematics;
+
+namespace SkiResortMod.Systems
+{
+    public sealed partial class TrailSystem
+    {
+        /// <summary>RequestFeatures: keep the trail's kind.</summary>
+        public const byte KeepKind = 255;
+
+        private EntityQuery m_TreeMembers;
+        private bool m_EditQueries;
+        private readonly List<TrailJunction> m_Junctions = new List<TrailJunction>();
+        private readonly List<TrailShape> m_JunctionShapes = new List<TrailShape>();
+        private int m_JunctionVersion = -1;
+        private SlopeGrid m_RateGrid = new SlopeGrid();
+        private SlopeResult m_RateResult = new SlopeResult();
+        private LiftCensusSystem m_LiftCensus;
+
+        /// <summary>Distinct junction points of the last Junctions() build.</summary>
+        public int JunctionPointCount { get; private set; }
+
+        // ------------------------------------------------------------------------------------------------------------ requests
+
+        /// <summary>Queues a new shape for a trail (the tool's node and edge handles, an inserted node). <paramref name="what"/> names the
+        /// edit in the log and the undo step.</summary>
+        public void RequestEdit(Entity trail, TrailShape shape, string what, string source) =>
+            m_Requests.Add(new Request { Op = Op.Edit, Target = trail, Shape = shape, Text = what, Source = source });
+
+        /// <summary>Queues a split at control node <paramref name="node"/> (an index into the trail's points).</summary>
+        public void RequestSplit(Entity trail, int node, string source) =>
+            m_Requests.Add(new Request { Op = Op.Split, Target = trail, Index = node, Source = source });
+
+        /// <summary>Queues a join of two trails whose end and start meet (either order).</summary>
+        public void RequestJoin(Entity a, Entity b, string source) =>
+            m_Requests.Add(new Request { Op = Op.Join, Target = a, Other = b, Source = source });
+
+        /// <summary>Queues the cut of the section between control nodes <paramref name="fromNode"/> and <paramref name="toNode"/>.</summary>
+        public void RequestCut(Entity trail, int fromNode, int toNode, string source) =>
+            m_Requests.Add(new Request { Op = Op.Cut, Target = trail, Index = fromNode, Index2 = toNode, Source = source });
+
+        /// <summary>Queues a kind and flag change (KeepKind keeps the kind; only the bits in <paramref name="mask"/> change).</summary>
+        public void RequestFeatures(Entity trail, byte kind, int mask, int bits, string source) =>
+            m_Requests.Add(new Request { Op = Op.Features, Target = trail, Kind = kind, Mask = mask, Flags = bits, Source = source });
+
+        /// <summary>The hub's Groomed toggle on a trail (SkiRunReemitSystem routes trails here): checks now, applies at the next PostTool.
+        /// Returns what happens (the trigger's log line).</summary>
+        internal string RequestGroomed(Entity trail, bool groomed, string source)
+        {
+            if (!m_Game || m_Disabled)
+                return m_Disabled ? "refused: trail edits are off until the next load" : "refused: not in a game";
+            if (!IsLiveTrail(trail))
+                return "refused: not a live trail";
+            SkiTrail t = EntityManager.GetComponentData<SkiTrail>(trail);
+            if (t.m_Kind == TrailRules.TrailCatTrack)
+                return "refused: a cat track is always groomed";
+            if (t.m_Kind != TrailRules.TrailGroomed && t.m_Kind != TrailRules.TrailNatural)
+                return "refused: this trail kind has no Groomed toggle";
+            if ((t.m_Kind == TrailRules.TrailGroomed) == groomed)
+                return groomed ? "nothing to do: already groomed" : "nothing to do: already natural";
+            RequestFeatures(trail, groomed ? TrailRules.TrailGroomed : TrailRules.TrailNatural, 0, 0, source);
+            return "queued (trail kind)";
+        }
+
+        // ------------------------------------------------------------------------------------------------------------ edits
+
+        private void Edit(Entity e, TrailShape shape, string what, string source)
+        {
+            what = what ?? "edit";
+            if (!IsLiveTrail(e))
+            {
+                Refuse("NOTHING", 0, $"[{what}] {Id(e)} is not a live trail", source);
+                return;
+            }
+            string refusal = TrailRules.Refusal(shape);
+            if (refusal != null)
+            {
+                Refuse(refusal, 0, $"[{what}] {Id(e)}: {refusal}", source);
+                return;
+            }
+            SkiTrail t = EntityManager.GetComponentData<SkiTrail>(e);
+            int fee = TrailRules.Fee(t.m_Kind, t.m_Flags, TrailRules.AreaM2(shape));
+            if (fee < 0)
+            {
+                Refuse("REFUSE_SHAPE", 0, $"[{what}] {Id(e)}: unknown kind {t.m_Kind}", source);
+                return;
+            }
+            int charge = TrailRules.EditCharge(t.m_Paid, fee, out int newPaid);
+            if (!TryPay(charge, out long money))
+            {
+                Refuse("REFUSE_MONEY", charge, $"[{what}] {Id(e)}: costs {charge}, the city has {money}", source);
+                return;
+            }
+            Snapshot snap = Take(e);
+            WritePoints(e, shape, snap.Points);
+            EntityManager.SetComponentData(e, t.WithPaid(newPaid).WithFlags(TrailRules.FlagBandPinned, 0));
+            var step = new UndoStep { What = what, Charged = charge };
+            step.Changed.Add(new KeyValuePair<Entity, Snapshot>(e, snap));
+            PushUndo(step);
+            Version++;
+            SlopeBand band = RateRing(shape, out SlopeBand b, out float _) ? b : SlopeBand.Flat;
+            Notice(charge > 0 ? "EDITED" : "EDITED_FREE", charge, band);
+            Mod.Log.Info($"{Tag} [{what}] {Id(e)}: {snap.Points.Length} -> {shape.Count} points, fee now {fee}, charged {charge}, m_Paid " +
+                         $"{t.m_Paid} -> {newPaid}, rated {band} (ring){((t.m_Flags & TrailRules.FlagBandPinned) != 0 ? ", band pin cleared" : "")} ({source})");
+        }
+
+        private void SplitAt(Entity e, int k, string source)
+        {
+            if (!IsLiveTrail(e))
+            {
+                Refuse("NOTHING", 0, $"[split] {Id(e)} is not a live trail", source);
+                return;
+            }
+            TrailShape shape = ShapeOf(e);
+            if (!TrailEditRules.Split(shape, k, out TrailShape head, out TrailShape tail))
+            {
+                Refuse("REFUSE_SPLIT", 0, $"[split] {Id(e)} at point {k} of {shape.Count}: not an inner node, or a piece under " +
+                                           $"{TrailRules.MinLengthM:F0} m", source);
+                return;
+            }
+            SkiTrail t = EntityManager.GetComponentData<SkiTrail>(e);
+            int[] paid = TrailEditRules.SplitPaid(t.m_Paid, new[] { TrailRules.AreaM2(head), TrailRules.AreaM2(tail) });
+            Snapshot snap = Take(e);
+            WritePoints(e, head, snap.Points);
+            EntityManager.SetComponentData(e, t.WithPaid(paid[0]).WithFlags(TrailRules.FlagBandPinned, 0));
+            Entity f = NewPiece(snap, tail, t.WithPaid(paid[1]).WithFlags(TrailRules.FlagBandPinned, 0));
+            int trees = MoveTrees(e, f, RunSourceRules.TrailRing(tail), RunSourceRules.TrailRing(head));
+            var step = new UndoStep { What = "split", Charged = 0 };
+            step.Changed.Add(new KeyValuePair<Entity, Snapshot>(e, snap));
+            step.Created.Add(f);
+            PushUndo(step);
+            Version++;
+            Notice("SPLIT", 0);
+            Mod.Log.Info($"{Tag} [split] {Id(e)} at point {k}: upper {head.Count} points (m_Paid {paid[0]}), lower {Id(f)} {tail.Count} points " +
+                         $"(m_Paid {paid[1]}), {trees} glade tree(s) moved to the lower piece ({source})");
+        }
+
+        private void JoinTrails(Entity a, Entity b, string source)
+        {
+            if (!IsLiveTrail(a) || !IsLiveTrail(b) || a == b)
+            {
+                Refuse("NOTHING", 0, $"[join] {Id(a)} + {Id(b)}: not two live trails", source);
+                return;
+            }
+            TrailShape sa = ShapeOf(a), sb = ShapeOf(b);
+            TrailShape j = TrailEditRules.Join(sa, sb);
+            if (j == null && TrailEditRules.Join(sb, sa) != null)
+            {
+                Entity x = a; a = b; b = x;
+                TrailShape xs = sa; sa = sb; sb = xs;
+                j = TrailEditRules.Join(sa, sb);
+            }
+            if (j == null)
+            {
+                Refuse("REFUSE_JOIN", 0, $"[join] {Id(a)} + {Id(b)}: no end meets a start within {TrailEditRules.JoinM:F0} m", source);
+                return;
+            }
+            SkiTrail ta = EntityManager.GetComponentData<SkiTrail>(a), tb = EntityManager.GetComponentData<SkiTrail>(b);
+            if (ta.m_Kind != tb.m_Kind || (ta.m_Flags & TrailRules.FeatureMask) != (tb.m_Flags & TrailRules.FeatureMask) || ta.m_Source != tb.m_Source)
+            {
+                Refuse("REFUSE_JOIN_KIND", 0, $"[join] {Id(a)} + {Id(b)}: kind {ta.m_Kind}/{tb.m_Kind}, features 0x{ta.m_Flags & TrailRules.FeatureMask:X}/" +
+                                               $"0x{tb.m_Flags & TrailRules.FeatureMask:X} or source {Id(ta.m_Source)}/{Id(tb.m_Source)} differ", source);
+                return;
+            }
+            string refusal = TrailRules.Refusal(j);
+            if (refusal != null)
+            {
+                Refuse(refusal, 0, $"[join] {Id(a)} + {Id(b)}: {refusal}", source);
+                return;
+            }
+            int fee = TrailRules.Fee(ta.m_Kind, ta.m_Flags, TrailRules.AreaM2(j));
+            int charge = TrailRules.EditCharge(ta.m_Paid + tb.m_Paid, fee, out int newPaid);
+            if (!TryPay(charge, out long money))
+            {
+                Refuse("REFUSE_MONEY", charge, $"[join] {Id(a)} + {Id(b)}: costs {charge}, the city has {money}", source);
+                return;
+            }
+            Snapshot snapA = Take(a), snapB = Take(b);
+            ReleaseOne(b, "join, " + source);
+            int trees = MoveTrees(b, a, null, null);
+            var old = new SkiTrailPoint[snapA.Points.Length + snapB.Points.Length];
+            snapA.Points.CopyTo(old, 0);
+            snapB.Points.CopyTo(old, snapA.Points.Length);
+            WritePoints(a, j, old);
+            EntityManager.SetComponentData(a, ta.WithPaid(newPaid).WithFlags(TrailRules.FlagBandPinned, 0));
+            EntityManager.AddComponent<Deleted>(b);
+            var step = new UndoStep { What = "join", Charged = charge };
+            step.Changed.Add(new KeyValuePair<Entity, Snapshot>(a, snapA));
+            step.Deleted.Add(snapB);
+            PushUndo(step);
+            Version++;
+            Notice(charge > 0 ? "JOINED" : "JOINED_FREE", charge);
+            Mod.Log.Info($"{Tag} [join] {Id(a)} + {Id(b)} -> {Id(a)}: {j.Count} points, m_Paid {ta.m_Paid} + {tb.m_Paid} -> {newPaid} (charged " +
+                         $"{charge}), {trees} glade tree(s) moved, {Id(b)} tagged Deleted ({source})");
+        }
+
+        private void CutSection(Entity e, int fromK, int toK, string source)
+        {
+            if (!IsLiveTrail(e))
+            {
+                Refuse("NOTHING", 0, $"[cut] {Id(e)} is not a live trail", source);
+                return;
+            }
+            TrailShape shape = ShapeOf(e);
+            if (!TrailEditRules.Cut(shape, fromK, toK, out TrailShape head, out TrailShape tail))
+            {
+                Refuse("REFUSE_SHAPE", 0, $"[cut] {Id(e)} points {fromK}-{toK} of {shape.Count}: not two nodes in order", source);
+                return;
+            }
+            if (head == null && tail == null)
+            {
+                Delete(e, "cut of its only section, " + source, true);   // the whole trail: a plain delete (refund of m_Paid, undoable)
+                return;
+            }
+            SkiTrail t = EntityManager.GetComponentData<SkiTrail>(e);
+            float aH = head != null ? TrailRules.AreaM2(head) : 0f, aT = tail != null ? TrailRules.AreaM2(tail) : 0f;
+            float rest = math.max(0f, TrailRules.AreaM2(shape) - aH - aT);
+            int[] paid = TrailEditRules.SplitPaid(t.m_Paid, new[] { aH, aT, rest });
+            int refund = TrailRules.Refund(t.m_Paid - (head != null ? paid[0] : 0) - (tail != null ? paid[1] : 0));
+            Snapshot snap = Take(e);
+            float2[] ringHead = head != null ? RunSourceRules.TrailRing(head) : null;
+            float2[] ringTail = tail != null ? RunSourceRules.TrailRing(tail) : null;
+            ReleaseOne(e, "cut, " + source);
+            int felled = DeleteTreesIn(e, RunSourceRules.TrailRing(TrailEditRules.Slice(shape, fromK, toK)), ringHead, ringTail);
+            WritePoints(e, head ?? tail, snap.Points);
+            EntityManager.SetComponentData(e, t.WithPaid(head != null ? paid[0] : paid[1]).WithFlags(TrailRules.FlagBandPinned, 0));
+            Entity f = Entity.Null;
+            int moved = 0;
+            if (head != null && tail != null)
+            {
+                f = NewPiece(snap, tail, t.WithPaid(paid[1]).WithFlags(TrailRules.FlagBandPinned, 0));
+                moved = MoveTrees(e, f, ringTail, ringHead);
+            }
+            AddMoney(refund);
+            var step = new UndoStep { What = "cut", Charged = -refund };
+            step.Changed.Add(new KeyValuePair<Entity, Snapshot>(e, snap));
+            if (f != Entity.Null)
+                step.Created.Add(f);
+            PushUndo(step);
+            Version++;
+            Notice("CUT", refund);
+            Mod.Log.Info($"{Tag} [cut] {Id(e)} points {fromK}-{toK}: upper {(head != null ? head.Count + " points" : "gone")}, lower " +
+                         $"{(tail != null ? (f != Entity.Null ? Id(f) + " " : "") + tail.Count + " points" : "gone")}; refunded {refund} of m_Paid " +
+                         $"{t.m_Paid}; {felled} glade tree(s) of the section deleted, {moved} moved ({source})");
+        }
+
+        private void SetFeatures(Entity e, byte kind, int mask, int bits, string source)
+        {
+            if (!IsLiveTrail(e))
+            {
+                Refuse("NOTHING", 0, $"[features] {Id(e)} is not a live trail", source);
+                return;
+            }
+            SkiTrail t = EntityManager.GetComponentData<SkiTrail>(e);
+            byte k2 = kind == KeepKind ? t.m_Kind : kind;
+            if (k2 != t.m_Kind && (!Switchable(t.m_Kind) || !Switchable(k2)))
+            {
+                Refuse("REFUSE_KIND", 0, $"[features] {Id(e)}: kind {t.m_Kind} -> {k2} is not a Groomed toggle", source);
+                return;
+            }
+            mask &= ~TrailRules.FlagBandPinned;   // the pin is T5's (conversion) and a geometry edit's, never a feature toggle's
+            int f2 = (t.m_Flags & ~mask) | (bits & mask);
+            int fee = TrailRules.Fee(k2, f2, TrailRules.AreaM2(ShapeOf(e)));
+            if (fee < 0)
+            {
+                Refuse("REFUSE_SHAPE", 0, $"[features] {Id(e)}: unknown kind {k2}", source);
+                return;
+            }
+            int charge = TrailRules.EditCharge(t.m_Paid, fee, out int newPaid);
+            if (!TryPay(charge, out long money))
+            {
+                Refuse("REFUSE_MONEY", charge, $"[features] {Id(e)}: costs {charge}, the city has {money}", source);
+                return;
+            }
+            Snapshot snap = Take(e);
+            EntityManager.SetComponentData(e, t.WithKind(k2).WithFlags(mask, bits).WithPaid(newPaid));
+            if (EntityManager.TryGetComponent(e, out SkiRunBinding b))
+            {
+                b.m_Flags = (byte)(b.m_Flags | TrailRules.PaidStepsOf(k2, f2));   // a step paid once stays paid (spare rule: only these bits)
+                EntityManager.SetComponentData(e, b);
+            }
+            var step = new UndoStep { What = "features", Charged = charge };
+            step.Changed.Add(new KeyValuePair<Entity, Snapshot>(e, snap));
+            PushUndo(step);
+            Version++;
+            Notice(charge > 0 ? "FEATURES" : "FEATURES_FREE", charge);
+            Mod.Log.Info($"{Tag} [features] {Id(e)}: kind {t.m_Kind} -> {k2}, flags 0x{t.m_Flags:X} -> 0x{f2:X}, fee now {fee}, charged {charge} " +
+                         $"(m_Paid {t.m_Paid} -> {newPaid}){((f2 & TrailRules.FlagBandPinned) != 0 ? ", band pin kept" : "")} ({source})");
+        }
+
+        private static bool Switchable(byte kind) => kind == TrailRules.TrailGroomed || kind == TrailRules.TrailNatural;
+
+        /// <summary>Dev / bridge only: pins a band on a trail (as T5's conversion will: m_Rating + FlagBandPinned) or clears the pin (band
+        /// 0). Immediate, no undo, no money.</summary>
+        internal string DevPin(Entity e, byte band)
+        {
+            if (!IsLiveTrail(e))
+                return "not a live trail";
+            SkiTrail t = EntityManager.GetComponentData<SkiTrail>(e);
+            SkiTrail v = band == 0 ? t.WithFlags(TrailRules.FlagBandPinned, 0)
+                                   : t.WithFlags(TrailRules.FlagBandPinned, TrailRules.FlagBandPinned);
+            v.m_Rating = band;   // m_Rating is the pin's band (LAYOUT-REVIEW 3.3); only this field and the bit change
+            EntityManager.SetComponentData(e, v);
+            Version++;
+            return $"{Id(e)} pin {(band == 0 ? "cleared" : "band " + (SlopeBand)band)}, flags 0x{v.m_Flags:X}";
+        }
+
+        // ------------------------------------------------------------------------------------------------------------ helpers
+
+        /// <summary>A notice from the tool (a Shift click with nothing to join).</summary>
+        internal void ToolNotice(string key) => Notice(key, 0);
+
+        private void Refuse(string key, int money, string line, string source)
+        {
+            Notice(key, money);
+            Mod.Log.Info($"{Tag} {line} ({source})");
+        }
+
+        /// <summary>Writes a shape into a trail's point buffer. A point at the same cm position as an old one keeps that one's m_Aux
+        /// (spare rule P3); the flags come from the shape (ShapeOf keeps every bit as read).</summary>
+        private void WritePoints(Entity e, TrailShape shape, SkiTrailPoint[] old)
+        {
+            var aux = new Dictionary<long, int>();
+            if (old != null)
+                foreach (SkiTrailPoint p in old)
+                    if (p.m_Aux != 0)
+                        aux[Key(p.m_X, p.m_Z)] = p.m_Aux;
+            DynamicBuffer<SkiTrailPoint> buf = EntityManager.GetBuffer<SkiTrailPoint>(e);
+            buf.ResizeUninitialized(shape.Count);
+            for (int i = 0; i < shape.Count; i++)
+            {
+                SkiTrailPoint p = SkiTrailPoint.New(TrailRules.ToCm(shape.Pos[i].x), TrailRules.ToCm(shape.Pos[i].y), TrailRules.ToCm(shape.Width[i]), shape.Flags[i]);
+                if (aux.TryGetValue(Key(p.m_X, p.m_Z), out int a))
+                    p.m_Aux = a;
+                buf[i] = p;
+            }
+        }
+
+        private static long Key(int x, int z) => ((long)x << 32) ^ (uint)z;
+
+        /// <summary>A new trail for a piece of <paramref name="from"/> (split, cut): the given SkiTrail value, the shape, the binding (its bind
+        /// fee stays with the original), the rules stamp, a name pick of its own.</summary>
+        private Entity NewPiece(Snapshot from, TrailShape shape, SkiTrail value)
+        {
+            Entity f = EntityManager.CreateEntity();
+            EntityManager.AddComponentData(f, value);
+            EntityManager.AddBuffer<SkiTrailPoint>(f);
+            WritePoints(f, shape, from.Points);
+            if (from.HasBinding)
+            {
+                SkiRunBinding b = from.Binding;
+                b.m_PaidAmount = 0;   // the bind fee is the original's (SkiRunBinding.m_PaidAmount); m_Paid carries the trail money
+                if (!m_Ownership.IsLiveGate(b.m_Gate))
+                    b.m_Gate = NearestGate(shape);
+                EntityManager.AddComponentData(f, b);
+            }
+            if (from.HasStamp)
+                EntityManager.AddComponentData(f, from.Stamp);
+            SlopeBand band = RateRing(shape, out SlopeBand rb, out float _) ? rb : ProfileOf(shape).Band;
+            int index = PickName(shape, band, value.m_Kind, out byte form);
+            EntityManager.AddComponentData(f, new SkiRunName(index, form));
+            LastCreated = f;
+            Created++;
+            return f;
+        }
+
+        private void ReleaseOne(Entity e, string source)
+        {
+            using (var one = new NativeArray<Entity>(1, Allocator.Temp))
+            {
+                var arr = one;
+                arr[0] = e;
+                ReleaseRidersOn(arr, source);
+            }
+        }
+
+        private void EnsureEditQueries()
+        {
+            if (m_EditQueries)
+                return;
+            m_EditQueries = true;
+            m_TreeMembers = GetEntityQuery(new EntityQueryDesc
+            {
+                All = new[] { ComponentType.ReadOnly<SkiRunTreeMember>(), ComponentType.ReadOnly<Game.Objects.Transform>() },
+                None = new[] { ComponentType.ReadOnly<Deleted>(), ComponentType.ReadOnly<Temp>() },
+            });
+        }
+
+        /// <summary>Glade trees of <paramref name="from"/> now belong to <paramref name="to"/>: all of them (null rings), or those inside
+        /// <paramref name="inside"/> and not inside <paramref name="except"/>. Returns how many moved.</summary>
+        private int MoveTrees(Entity from, Entity to, float2[] inside, float2[] except)
+        {
+            EnsureEditQueries();
+            if (m_TreeMembers.IsEmptyIgnoreFilter)
+                return 0;
+            int moved = 0;
+            using (NativeArray<Entity> trees = m_TreeMembers.ToEntityArray(Allocator.Temp))
+            using (NativeArray<SkiRunTreeMember> tags = m_TreeMembers.ToComponentDataArray<SkiRunTreeMember>(Allocator.Temp))
+            using (NativeArray<Game.Objects.Transform> xf = m_TreeMembers.ToComponentDataArray<Game.Objects.Transform>(Allocator.Temp))
+            {
+                for (int i = 0; i < trees.Length; i++)
+                {
+                    if (tags[i].m_Run != from)
+                        continue;
+                    float2 p = xf[i].m_Position.xz;
+                    if (inside != null && (!RunSourceRules.Inside(inside, p) || (except != null && RunSourceRules.Inside(except, p))))
+                        continue;
+                    SkiRunTreeMember tag = tags[i];
+                    tag.m_Run = to;   // spare rule: the tag as read, only the run changed
+                    EntityManager.SetComponentData(trees[i], tag);
+                    moved++;
+                }
+            }
+            return moved;
+        }
+
+        /// <summary>Deletes the glade trees of <paramref name="run"/> inside <paramref name="ring"/> and outside the keep rings (a cut
+        /// section's trees, W19: as a deleted trail's). Plain Deleted (the bulldozer's end state).</summary>
+        private int DeleteTreesIn(Entity run, float2[] ring, float2[] keepA, float2[] keepB)
+        {
+            EnsureEditQueries();
+            if (ring == null || m_TreeMembers.IsEmptyIgnoreFilter)
+                return 0;
+            var doomed = new List<Entity>();
+            using (NativeArray<Entity> trees = m_TreeMembers.ToEntityArray(Allocator.Temp))
+            using (NativeArray<SkiRunTreeMember> tags = m_TreeMembers.ToComponentDataArray<SkiRunTreeMember>(Allocator.Temp))
+            using (NativeArray<Game.Objects.Transform> xf = m_TreeMembers.ToComponentDataArray<Game.Objects.Transform>(Allocator.Temp))
+            {
+                for (int i = 0; i < trees.Length; i++)
+                {
+                    if (tags[i].m_Run != run)
+                        continue;
+                    float2 p = xf[i].m_Position.xz;
+                    if (RunSourceRules.Inside(ring, p) && (keepA == null || !RunSourceRules.Inside(keepA, p)) &&
+                        (keepB == null || !RunSourceRules.Inside(keepB, p)))
+                        doomed.Add(trees[i]);
+                }
+            }
+            foreach (Entity t in doomed)
+                RunAreaEmit.DeleteLikeBulldozer(EntityManager, t);
+            return doomed.Count;
+        }
+
+        // ------------------------------------------------------------------------------------------------------------ reads
+
+        /// <summary>Every junction between the live trails (TrailEditRules.FindJunctions; From / To index Trails()), rebuilt when Version
+        /// changed. Never saved: a load rebuilds them from the end points.</summary>
+        public IReadOnlyList<TrailJunction> Junctions()
+        {
+            if (m_JunctionVersion == Version)
+                return m_Junctions;
+            m_JunctionVersion = Version;
+            IReadOnlyList<Entry> trails = Trails();
+            m_JunctionShapes.Clear();
+            for (int i = 0; i < trails.Count; i++)
+                m_JunctionShapes.Add(trails[i].Shape);
+            TrailEditRules.FindJunctions(m_JunctionShapes, m_Junctions);
+            JunctionPointCount = TrailEditRules.JunctionPoints(m_Junctions);
+            return m_Junctions;
+        }
+
+        /// <summary>The index of a trail in Trails(), -1 when it is not a live trail.</summary>
+        internal int IndexOf(Entity e)
+        {
+            IReadOnlyList<Entry> trails = Trails();
+            for (int i = 0; i < trails.Count; i++)
+                if (trails[i].Entity == e)
+                    return i;
+            return -1;
+        }
+
+        /// <summary>The lift stations' plan positions (LiftCensusSystem, its last build): tops and bottoms, the snap targets of a stroke.
+        /// Empty when the census is not armed.</summary>
+        internal void LiftStations(List<float2> tops, List<float2> bottoms)
+        {
+            tops.Clear();
+            bottoms.Clear();
+            if (m_LiftCensus == null)
+                m_LiftCensus = World.GetExistingSystemManaged<LiftCensusSystem>();
+            if (m_LiftCensus == null || !m_LiftCensus.IsArmed)
+                return;
+            for (int i = 0; i < m_LiftCensus.StationCount; i++)
+            {
+                LiftCensus.Station st = m_LiftCensus.StationAt(i);
+                if (!math.all(math.isfinite(st.Position)))
+                    continue;
+                (st.IsBase ? bottoms : tops).Add(st.Position.xz);
+            }
+        }
+
+        /// <summary>The area rater on the trail's outline ring (RunSourceRules.TrailRing at today's terrain): the catalog's and the hub's
+        /// band (T2c call 1, W17). About a frame for a long trail. False without terrain heights or when the rater refuses.</summary>
+        internal bool RateRing(TrailShape shape, out SlopeBand band, out float ratingGrade)
+        {
+            band = SlopeBand.Flat;
+            ratingGrade = 0f;
+            float2[] ring = RunSourceRules.TrailRing(shape);
+            if (ring == null || ring.Length < 3)
+                return false;
+            TerrainHeightData hd = m_Terrain.GetHeightData(true);
+            if (!hd.isCreated)
+                return false;
+            var nodes = new float3[ring.Length];
+            for (int k = 0; k < ring.Length; k++)
+                nodes[k] = new float3(ring[k].x, TerrainUtils.SampleHeight(ref hd, new float3(ring[k].x, 0f, ring[k].y)), ring[k].y);
+            float texel = 1f / hd.scale.x;                            // the catalog's RateOne (TerrainSystem.cs:2619-2620)
+            var origin = new double2(-hd.offset.x, -hd.offset.z);
+            var sampler = new TerrainHeightSampler(hd);
+            RateStatus status = SkiRunRater.Rate(nodes, nodes.Length, origin, ref sampler, texel, 0, m_RateGrid, null, m_RateResult,
+                out int _, out float _, out float _);
+            if (status != RateStatus.Rated)
+                return false;
+            band = m_RateResult.Band;
+            ratingGrade = m_RateResult.RatingGrade;
+            return true;
+        }
+    }
+}

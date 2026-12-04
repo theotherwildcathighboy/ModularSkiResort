@@ -1,0 +1,924 @@
+// The trail tool (1.1, DECISIONS 691; PLAN-1.1 T2a, T2b): draw a trail with a brush stroke, then edit it section by section with handles.
+// Our own prefab-less ToolBaseSystem (the skeleton of CatTrackGradeToolSystem / LiftLineToolSystem): a terrain raycast for the cursor,
+// our samples, our overlay. It never writes the terrain and nothing in its path can: no terrain tool, no terraforming prefab or data, no
+// brush entities, no creation definitions (preflight TRAILTERRAIN). History: the T2a build drove the vanilla terrain tool with a runtime
+// terraforming prefab whose target was meant to be None; in game 3 strokes raised the terrain by up to 92 m and the next save kept it
+// (T2a-REPORT 8). A guard on that path depends on vanilla defaults and initialization order, so the path itself was removed (weekend call,
+// T2a-REPORT 3).
+//   * Draw: while the left button is down, each frame's move of the terrain hit is sampled every width x 0.25 m (TrailRules.AddSegment,
+//     x, z, width). On release the samples become a shape (TrailRules.Smooth) and TrailSystem.RequestCreate gets it (fee, money, sign
+//     link, name: TrailSystem). Snapping (T2b, TrailEditRules): the start snaps to a lift top station, the end to a lift bottom station,
+//     either end to another trail (its spine: a junction; its start or end: a chain). The snap target shows as a ring while drawing.
+//   * Handles (T2b): on the hovered trail, a dot on each control node and on both walls at each node. Drag a node: it moves and the two
+//     sections next to it follow (an end node re-snaps). Drag a wall: the one-sided width (W16: width by the drag, the point by half, the
+//     other wall holds; at a snapped end only the width). Alt + drag on the trail adds a node there and drags it. The edit applies on
+//     release (TrailSystem.RequestEdit: the fee delta, the pinned band cleared).
+//   * Sections (T2b): Shift + click a node splits the trail there; Shift + click an end node that meets another trail's start or end joins
+//     the two; Shift + right click on a trail cuts the section under the cursor out (between its two nodes, its share refunded).
+//   * Width: Ctrl + mouse wheel scales it (TrailRules.MinWidthM-MaxWidthM), also mid-drag. While Ctrl is held a vanilla InputBarrier blocks
+//     "Camera / Zoom" (InputManager.CreateActionBarrier, InputBarrier.cs:27-40), so the wheel does not also zoom.
+//   * Delete: a right click (press and release within ClickPixels) on a trail deletes it with the refund of m_Paid (TrailSystem).
+//   * Undo: Ctrl+Z while the tool is open (raw keyboard like Ctrl + wheel; vanilla 1.7.0f1 has no undo action to clash with). Every
+//     create, delete and edit is one step.
+//   * Readout (TrailTooltipSystem): while drawing, the live shape every LiveEveryFrames (the steepest window and where it lies, length,
+//     drop, width, fee, skiers a day, winter snow shares, a missing sign, the snaps); on a hovered trail its rating by the ring rater (the
+//     hub's band, W17), refund and name; while dragging a handle, the new width and the fee delta.
+//   * Overlay: the cursor ring (the width), every trail (spine colored by the local grade band, two edge lines), the hovered one brighter
+//     with its handles, the junctions, the stroke or the dragged preview, the snap target, the steepest window.
+// Raw input (Shift, Alt, right click, Ctrl+Z) like T2a's Ctrl + wheel: no vanilla action covers them (weekend call, T2b-REPORT).
+// Entry: the ToggleTrailTool key (Options, no default key; TrailHotkeySystem, an inactive tool never ticks) and the dev trigger
+// (TrailDevUISystem). The build-strip tile comes with T5.
+// Phase: ToolUpdate (Mod.cs; ToolSystem runs only the active tool). Game mode only. An exception disables the tool until the next load
+// (one "!!!" line).
+
+using System;
+using System.Collections.Generic;
+using Colossal.Mathematics;
+using Colossal.Serialization.Entities;
+using Game;
+using Game.Common;
+using Game.Input;
+using Game.Prefabs;
+using Game.Rendering;
+using Game.Simulation;
+using Game.Tools;
+using Unity.Entities;
+using Unity.Jobs;
+using Unity.Mathematics;
+using UnityEngine;
+
+namespace SkiResortMod.Systems
+{
+    public sealed partial class TrailStrokeToolSystem : ToolBaseSystem
+    {
+        private const string Tag = "Trail tool";
+        private const float SizeStep = 1.12f;
+        private const float DefaultWidthM = 30f;
+        private const float HoverMarginM = 2f;
+        private const float ClickPixels = 6f;
+        private const int LiveEveryFrames = 6;
+        private const int RedrawEveryFrames = 120;
+        private const int LiftsEveryFrames = 30;
+
+        /// <summary>What the left button does now.</summary>
+        internal enum Mode : byte { Idle, Drawing, DragNode, DragEdge }
+
+        /// <summary>The handle under the cursor on the hovered trail.</summary>
+        internal enum HandleKind : byte { None, Node, Edge, Body }
+
+        /// <summary>The live readout of the stroke being drawn (null while not drawing or too short).</summary>
+        internal sealed class Live
+        {
+            public TrailShape Shape;
+            public TrailProfile Profile;
+            public int Fee, SkiersPerDay;
+            public bool CanPay, HasGate;
+            public float NaturalShare = float.NaN, GunsShare = float.NaN;
+            public string Refusal;
+        }
+
+        private sealed class Drawn
+        {
+            public Entity Entity;
+            public float3[] Spine, Left, Right;
+            public UnityEngine.Color[] Colors;
+        }
+
+        private OverlayRenderSystem m_Overlay;
+        private TerrainSystem m_TerrainSystem;
+        private TrailSystem m_Trails;
+        private SkiRunOwnershipSystem m_Ownership;
+        private SkiSnowLineOverlaySystem m_SnowLine;
+
+        private InputBarrier m_ZoomBarrier;
+        private bool m_Game, m_Disabled;
+        private Mode m_Mode;
+        private readonly List<float3> m_Raw = new List<float3>();   // x, z, size
+        private int m_RawAtLive = -1, m_Frame, m_DrawnVersion = -1, m_DrawnFrame, m_LiftsFrame = int.MinValue;
+        private float3 m_Hit;
+        private bool m_HasCursor;
+        private float2 m_Cursor;
+        private Vector2 m_RightDownAt;
+        private bool m_RightDown;
+        private float m_WidthM = DefaultWidthM;
+        private readonly List<Drawn> m_Drawn = new List<Drawn>();
+        private Entity m_ProfiledHover = Entity.Null;
+        private int m_ProfiledVersion = -1;
+        private readonly List<float2> m_LiftTops = new List<float2>(), m_LiftBottoms = new List<float2>();
+        private readonly List<TrailShape> m_Shapes = new List<TrailShape>();
+        private int m_ShapesVersion = -1;
+
+        // the handle drag
+        private Entity m_DragTrail = Entity.Null;
+        private TrailShape m_DragBase;
+        private int m_DragNode;
+        private bool m_DragLeft, m_DragHeld;
+        private int m_DragSelf = -1;
+
+        /// <summary>The kind and flags the next stroke draws (groomed, no features; the dev trigger sets others until the T6 picker).</summary>
+        internal byte Kind = TrailRules.TrailGroomed;
+        internal int Flags;
+
+        public override string toolID => "SkiResort Trail Tool";
+        internal bool Active => m_ToolSystem != null && m_ToolSystem.activeTool == this;
+        internal bool Drawing => m_Mode == Mode.Drawing;
+        internal Mode ModeNow => m_Mode;
+        internal float WidthM => m_WidthM;
+        internal Live Current { get; private set; }
+
+        /// <summary>The snaps of the stroke being drawn (the start from the press, the end from the cursor now).</summary>
+        internal SnapPoint StartSnap { get; private set; }
+        internal SnapPoint EndSnap { get; private set; }
+
+        /// <summary>The trail under the cursor (not while drawing or dragging) and its rating (the ring rater, W17), refund and name.</summary>
+        internal Entity Hover { get; private set; } = Entity.Null;
+        internal TrailProfile HoverProfile { get; private set; }
+        internal SlopeBand HoverBand { get; private set; }
+        internal float HoverGrade { get; private set; }
+        internal int HoverRefund { get; private set; }
+        internal SkiRunName HoverName { get; private set; }
+        internal bool HoverHasName { get; private set; }
+        internal string HoverCustomName { get; private set; }
+        internal bool HoverPinned { get; private set; }
+        internal HandleKind HoverHandle { get; private set; }
+        internal int HoverNode { get; private set; } = -1;
+        internal bool HoverLeft { get; private set; }
+
+        /// <summary>While dragging a handle: the preview shape, the dragged node's width and what the edit would charge.</summary>
+        internal TrailShape DragPreview { get; private set; }
+        internal float DragWidthM { get; private set; }
+        internal int DragCharge { get; private set; }
+
+        /// <summary>Strokes finished this load (the dev report) and handle edits sent.</summary>
+        internal int Strokes, Edits;
+
+        protected override void OnCreate()
+        {
+            base.OnCreate();
+            m_Overlay = World.GetOrCreateSystemManaged<OverlayRenderSystem>();
+            m_TerrainSystem = World.GetOrCreateSystemManaged<TerrainSystem>();
+            m_Trails = World.GetOrCreateSystemManaged<TrailSystem>();
+            m_Ownership = World.GetOrCreateSystemManaged<SkiRunOwnershipSystem>();
+            m_SnowLine = World.GetOrCreateSystemManaged<SkiSnowLineOverlaySystem>();
+            Mod.Log.Info($"{nameof(TrailStrokeToolSystem)} created (trail tool: own ToolBaseSystem, terrain raycast only; brush stroke with snaps, " +
+                         "node and edge handles, split / join / section cut, right-click delete, Ctrl+Z undo)");
+        }
+
+        protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode)
+        {
+            base.OnGameLoadingComplete(purpose, mode);
+            m_Game = mode.IsGame();
+            m_Disabled = false;
+            Closed();
+            m_Drawn.Clear();
+            m_DrawnVersion = -1;
+            m_ShapesVersion = -1;
+            m_LiftsFrame = int.MinValue;
+            Strokes = Edits = 0;
+            if (m_Game)
+                Mod.Log.Info($"{Tag}: ARMED; width {TrailRules.MinWidthM:F0}-{TrailRules.MaxWidthM:F0} m (Ctrl + wheel), trails under " +
+                             $"{TrailRules.MinLengthM:F0} m refused, undo {TrailRules.UndoDepth} steps (this session); snaps: lift stations within " +
+                             $"{TrailEditRules.SnapLiftM:F0} m, trails within half their width + {TrailEditRules.SnapTrailMarginM:F0} m; handles within " +
+                             $"{TrailEditRules.HandlePickM:F0} m; the tool never writes the terrain (own tool, raycast only)");
+        }
+
+        protected override void OnDestroy()
+        {
+            m_ZoomBarrier?.Dispose();
+            base.OnDestroy();
+        }
+
+        public override PrefabBase GetPrefab() => null;
+        public override bool TrySetPrefab(PrefabBase prefab) => false;
+
+        public override void InitializeRaycast()
+        {
+            base.InitializeRaycast();
+            m_ToolRaycastSystem.typeMask = TypeMask.Terrain;
+        }
+
+        protected override void OnStartRunning()
+        {
+            base.OnStartRunning();
+            applyMode = ApplyMode.None;
+            Closed();
+            m_DrawnVersion = -1;
+        }
+
+        protected override void OnStopRunning()
+        {
+            Closed();   // a stroke or a drag cut by a tool switch is dropped, never built
+            base.OnStopRunning();
+        }
+
+        // ------------------------------------------------------------------------------------------------------------ activation
+
+        /// <summary>Opens the trail tool. <paramref name="widthM"/> > 0 sets the width.</summary>
+        internal string Activate(float widthM, string source)
+        {
+            if (!m_Game)
+                return "trail tool: not in a game";
+            if (m_Disabled)
+                return "trail tool: disabled after an exception until the next load";
+            if (widthM > 0f)
+                m_WidthM = math.clamp(widthM, TrailRules.MinWidthM, TrailRules.MaxWidthM);
+            if (!Active)
+                m_ToolSystem.activeTool = this;
+            bool ok = Active;
+            Mod.Log.Info($"{Tag} [open] {(ok ? "ok" : "REFUSED")} ({source}), width {m_WidthM:F0} m");
+            return $"trail tool: {(ok ? "open" : "REFUSED")}, width {m_WidthM:F0} m";
+        }
+
+        internal string Deactivate(string source)
+        {
+            if (Active)
+                m_ToolSystem.activeTool = m_DefaultToolSystem;
+            if (m_ZoomBarrier != null)
+                m_ZoomBarrier.blocked = false;
+            Mod.Log.Info($"{Tag} [close] ({source})");
+            return "trail tool: closed";
+        }
+
+        /// <summary>The toggle key (TrailHotkeySystem): opens or closes the tool.</summary>
+        internal void Toggle(string source)
+        {
+            if (Active)
+                Deactivate(source);
+            else
+                Activate(0f, source);
+        }
+
+        // ------------------------------------------------------------------------------------------------------------ update
+
+        protected override JobHandle OnUpdate(JobHandle inputDeps)
+        {
+            applyMode = ApplyMode.None;   // nothing to apply: the tool emits no definitions; TrailSystem builds the entities
+            if (!m_Game || m_Disabled)
+                return inputDeps;
+            try
+            {
+                m_Frame++;
+                RefreshTargets();
+                UpdateInput();
+                Draw();
+            }
+            catch (Exception e)
+            {
+                m_Disabled = true;
+                if (m_ZoomBarrier != null)
+                    m_ZoomBarrier.blocked = false;
+                Mod.Log.Error($"!!! {nameof(TrailStrokeToolSystem)} EXCEPTION, the trail tool is off until the next load (saved trails are " +
+                              $"untouched):\n{e}");
+                try { Deactivate("exception"); } catch (Exception) { /* logged above */ }
+            }
+            return inputDeps;
+        }
+
+        private void Closed()
+        {
+            if (m_ZoomBarrier != null)
+                m_ZoomBarrier.blocked = false;
+            m_Mode = Mode.Idle;
+            m_Raw.Clear();
+            m_RawAtLive = -1;
+            Current = null;
+            m_RightDown = false;
+            m_HasCursor = false;
+            StartSnap = EndSnap = SnapPoint.None(float2.zero);
+            EndDrag();
+            ClearHover();
+        }
+
+        /// <summary>The snap targets: lift stations (every LiftsEveryFrames) and the trail shapes (on TrailSystem.Version).</summary>
+        private void RefreshTargets()
+        {
+            if (m_LiftsFrame == int.MinValue || m_Frame - m_LiftsFrame >= LiftsEveryFrames)
+            {
+                m_LiftsFrame = m_Frame;
+                m_Trails.LiftStations(m_LiftTops, m_LiftBottoms);
+            }
+            if (m_ShapesVersion != m_Trails.Version)
+            {
+                m_ShapesVersion = m_Trails.Version;
+                m_Shapes.Clear();
+                IReadOnlyList<TrailSystem.Entry> trails = m_Trails.Trails();
+                for (int i = 0; i < trails.Count; i++)
+                    m_Shapes.Add(trails[i].Shape);
+            }
+        }
+
+        private void UpdateInput()
+        {
+            var keyboard = UnityEngine.InputSystem.Keyboard.current;
+            var mouse = UnityEngine.InputSystem.Mouse.current;
+            bool ctrl = keyboard != null && keyboard.ctrlKey.isPressed;
+            bool shift = keyboard != null && keyboard.shiftKey.isPressed;
+            bool alt = keyboard != null && keyboard.altKey.isPressed;
+            if (m_ZoomBarrier == null)
+                m_ZoomBarrier = InputManager.instance.CreateActionBarrier("Camera", "Zoom", "SkiTrailWidth");
+            m_ZoomBarrier.blocked = ctrl;
+            if (ctrl && mouse != null)
+            {
+                float wheel = mouse.scroll.ReadValue().y;
+                if (wheel != 0f)
+                    m_WidthM = math.clamp(m_WidthM * (wheel > 0f ? SizeStep : 1f / SizeStep), TrailRules.MinWidthM, TrailRules.MaxWidthM);
+            }
+            bool overWorld = InputManager.instance.controlOverWorld;
+            if (applyAction != null && applyAction.shouldBeEnabled != overWorld)
+                applyAction.shouldBeEnabled = overWorld;   // the left button belongs to the tool over the world (no vanilla click-through)
+            if (ctrl && keyboard.zKey.wasPressedThisFrame && overWorld && !InputManager.instance.hasInputFieldFocus && m_Mode == Mode.Idle)
+                m_Trails.RequestUndo("Ctrl+Z");
+
+            float2 last = m_Cursor;
+            bool hadCursor = m_HasCursor;
+            ReadCursor();
+            bool held = mouse != null && mouse.leftButton.isPressed;
+            bool pressed = mouse != null && mouse.leftButton.wasPressedThisFrame && overWorld;
+
+            switch (m_Mode)
+            {
+                case Mode.Idle:
+                    if (!pressed || !m_HasCursor)
+                        break;
+                    if (shift)
+                    {
+                        if (HoverHandle == HandleKind.Node && Hover != Entity.Null)
+                            SplitOrJoin();
+                        break;   // a Shift click never starts a stroke
+                    }
+                    if (alt && Hover != Entity.Null && HoverHandle != HandleKind.None)
+                    {
+                        BeginInsert();
+                        break;
+                    }
+                    if (HoverHandle == HandleKind.Node)
+                    {
+                        BeginDrag(Mode.DragNode, Hover, HoverNode, false);
+                        break;
+                    }
+                    if (HoverHandle == HandleKind.Edge)
+                    {
+                        BeginDrag(Mode.DragEdge, Hover, HoverNode, HoverLeft);
+                        break;
+                    }
+                    m_Mode = Mode.Drawing;
+                    ClearHover();
+                    StartSnap = TrailEditRules.SnapStart(m_Cursor, m_LiftTops, m_Shapes, -1);
+                    TrailRules.AddSegment(m_Raw, m_Cursor, m_Cursor, m_WidthM);
+                    break;
+                case Mode.Drawing:
+                    if (held)
+                    {
+                        if (m_HasCursor)
+                        {
+                            TrailRules.AddSegment(m_Raw, hadCursor ? last : m_Cursor, m_Cursor, m_WidthM);
+                            EndSnap = TrailEditRules.SnapEnd(m_Cursor, m_LiftBottoms, m_Shapes, -1);
+                        }
+                        if (m_Raw.Count != m_RawAtLive && m_Frame % LiveEveryFrames == 0)
+                            Recompute();
+                    }
+                    else
+                    {
+                        Finish();
+                    }
+                    break;
+                case Mode.DragNode:
+                case Mode.DragEdge:
+                    if (!m_Trails.IsLiveTrail(m_DragTrail))
+                    {
+                        EndDrag();   // deleted meanwhile (the hub, a cascade)
+                        break;
+                    }
+                    if (held)
+                    {
+                        if (m_HasCursor)
+                            UpdateDrag();
+                    }
+                    else
+                    {
+                        FinishDrag();
+                    }
+                    break;
+            }
+
+            if (m_Mode == Mode.Idle)
+                UpdateHover();
+
+            if (mouse != null)
+            {
+                if (mouse.rightButton.wasPressedThisFrame && overWorld)
+                {
+                    m_RightDown = true;
+                    m_RightDownAt = mouse.position.ReadValue();
+                }
+                else if (m_RightDown && mouse.rightButton.wasReleasedThisFrame)
+                {
+                    m_RightDown = false;
+                    bool click = (mouse.position.ReadValue() - m_RightDownAt).magnitude <= ClickPixels;   // a drag turns the camera
+                    if (click && m_Mode == Mode.Idle && Hover != Entity.Null)
+                    {
+                        if (shift)
+                            CutUnderCursor();
+                        else
+                            m_Trails.RequestDelete(Hover, "right click");
+                    }
+                }
+            }
+        }
+
+        /// <summary>The cursor in plan: this frame's terrain raycast hit (ToolRaycastSystem, Terrain only). No hit (off the map, over
+        /// the UI): no cursor ring and no sample; the next hit continues the stroke from its last sample.</summary>
+        private void ReadCursor()
+        {
+            if (GetRaycastResult(out Entity _, out RaycastHit hit) && math.all(math.isfinite(hit.m_HitPosition)))
+            {
+                m_Hit = hit.m_HitPosition;
+                m_Cursor = m_Hit.xz;
+                m_HasCursor = true;
+                return;
+            }
+            m_HasCursor = false;
+        }
+
+        private void Finish()
+        {
+            m_Mode = Mode.Idle;
+            SnapPoint start = StartSnap, end = EndSnap;
+            List<float3> raw = TrailEditRules.SnapRaw(m_Raw, start, end);
+            TrailShape shape = TrailRules.Smooth(raw);
+            TrailEditRules.PinEnds(shape, start, end);
+            int samples = m_Raw.Count;
+            m_Raw.Clear();
+            m_RawAtLive = -1;
+            Current = null;
+            StartSnap = EndSnap = SnapPoint.None(float2.zero);
+            Strokes++;
+            string src = $"stroke {Strokes}, {samples} samples, start {start.Kind}, end {end.Kind}";
+            m_Trails.RequestCreate(shape, Kind, Flags, src);   // a null shape is refused there (REFUSE_SHORT)
+        }
+
+        /// <summary>The live readout of the stroke so far (the start snap applied, the end as drawn).</summary>
+        private void Recompute()
+        {
+            m_RawAtLive = m_Raw.Count;
+            TrailShape shape = TrailRules.Smooth(TrailEditRules.SnapRaw(m_Raw, StartSnap, SnapPoint.None(float2.zero)));
+            if (shape == null)
+            {
+                Current = null;
+                return;
+            }
+            var live = new Live { Shape = shape, Refusal = TrailRules.Refusal(shape) };
+            Func<float2, float> height = Height();
+            live.Profile = TrailRules.Profile(shape, height);
+            live.Fee = TrailRules.Fee(Kind, Flags, live.Profile.AreaM2);
+            live.CanPay = TrailRules.CanPay(m_Trails.CityMoney, live.Fee);
+            live.SkiersPerDay = TrailRules.Capacity(live.Profile.Band, Kind, Flags, live.Profile.AreaM2);
+            float[] arc = TrailRules.Arc(shape.Pos);
+            float2 mid = TrailRules.PointAt(shape.Pos, arc, arc[arc.Length - 1] * 0.5f);
+            live.HasGate = m_Ownership.TryNearestGateEntity(mid, out _, out float d) && d <= SkiRunOwnershipSystem.TetherMeters;
+            if (height != null && m_SnowLine.TryWinterLines(out float snow, out float guns))
+            {
+                TrailRules.SnowShares(shape, height, snow, guns, out float nat, out float g);
+                live.NaturalShare = nat;
+                live.GunsShare = g;
+            }
+            Current = live;
+        }
+
+        private Func<float2, float> Height()
+        {
+            TerrainHeightData hd = m_TerrainSystem.GetHeightData();
+            if (!hd.isCreated)
+                return null;
+            return p => { TerrainHeightData h = hd; return TerrainUtils.SampleHeight(ref h, new float3(p.x, 0f, p.y)); };
+        }
+
+        // ------------------------------------------------------------------------------------------------------------ handles
+
+        private void BeginDrag(Mode mode, Entity trail, int node, bool left)
+        {
+            m_DragTrail = trail;
+            m_DragBase = m_Trails.ShapeOf(trail);
+            m_DragNode = node;
+            m_DragLeft = left;
+            m_DragSelf = m_Trails.IndexOf(trail);
+            m_DragHeld = false;
+            if (mode == Mode.DragEdge && (node == 0 || node == m_DragBase.Count - 1))
+                m_DragHeld = TrailEditRules.Held(m_DragBase.Pos[node], node == 0, m_LiftTops, m_LiftBottoms, m_Shapes, m_DragSelf).Snapped;
+            m_Mode = mode;
+            DragPreview = null;
+            DragWidthM = m_DragBase.Width[node];
+            DragCharge = 0;
+            ClearHover();
+        }
+
+        /// <summary>Alt + press on a trail: a node at the cursor's place on the spine (the preview shape), dragged from there.</summary>
+        private void BeginInsert()
+        {
+            Entity trail = Hover;
+            TrailShape s = m_Trails.ShapeOf(trail);
+            TrailRules.DistanceToSpine(s, m_Cursor, out float at, out float _);
+            TrailShape withNode = TrailEditRules.InsertNode(s, at, out int k);
+            BeginDrag(Mode.DragNode, trail, k, false);
+            m_DragBase = withNode;
+            DragWidthM = withNode.Width[k];
+        }
+
+        private void UpdateDrag()
+        {
+            TrailShape preview;
+            if (m_Mode == Mode.DragNode)
+            {
+                float2 to = m_Cursor;
+                int last = m_DragBase.Count - 1;
+                if (m_DragNode == 0 || m_DragNode == last)
+                {
+                    SnapPoint snap = m_DragNode == 0 ? TrailEditRules.SnapStart(to, m_LiftTops, m_Shapes, m_DragSelf)
+                                                     : TrailEditRules.SnapEnd(to, m_LiftBottoms, m_Shapes, m_DragSelf);
+                    EndSnap = snap;
+                    to = snap.Pos;
+                }
+                preview = TrailEditRules.MoveNode(m_DragBase, m_DragNode, to, out int k);
+                DragWidthM = preview != null ? preview.Width[k] : DragWidthM;
+            }
+            else
+            {
+                float drag = TrailEditRules.EdgeDragOf(m_DragBase, m_DragNode, m_DragLeft, m_Cursor);
+                preview = TrailEditRules.EdgeDrag(m_DragBase, m_DragNode, m_DragLeft, drag, m_DragHeld, out int k, out float _);
+                DragWidthM = preview != null ? preview.Width[k] : DragWidthM;
+            }
+            DragPreview = preview;
+            if (preview != null && m_Trails.IsLiveTrail(m_DragTrail))
+            {
+                SkiTrail t = EntityManager.GetComponentData<SkiTrail>(m_DragTrail);
+                DragCharge = TrailRules.EditCharge(t.m_Paid, TrailRules.Fee(t.m_Kind, t.m_Flags, TrailRules.AreaM2(preview)), out int _);
+            }
+        }
+
+        private void FinishDrag()
+        {
+            TrailShape preview = DragPreview;
+            Entity trail = m_DragTrail;
+            string what = m_Mode == Mode.DragNode ? "node" : m_DragHeld ? "width at a snapped end" : "width";
+            EndDrag();
+            if (preview == null)
+                return;   // a press without a move: nothing changes
+            Edits++;
+            m_Trails.RequestEdit(trail, preview, what, "handle");
+        }
+
+        private void EndDrag()
+        {
+            m_Mode = m_Mode == Mode.Drawing ? Mode.Drawing : Mode.Idle;
+            m_DragTrail = Entity.Null;
+            m_DragBase = null;
+            m_DragSelf = -1;
+            DragPreview = null;
+            DragCharge = 0;
+            EndSnap = SnapPoint.None(float2.zero);
+        }
+
+        /// <summary>Shift + click on a node: an inner node splits the trail; an end node that meets another trail's start (from its end) or
+        /// end (from its start) joins the two.</summary>
+        private void SplitOrJoin()
+        {
+            Entity trail = Hover;
+            int k = HoverNode;
+            TrailShape s = m_Trails.ShapeOf(trail);
+            if (k > 0 && k < s.Count - 1)
+            {
+                m_Trails.RequestSplit(trail, k, "Shift+click");
+                return;
+            }
+            int self = m_Trails.IndexOf(trail);
+            SnapPoint other = TrailEditRules.SnapToTrail(s.Pos[k], m_Shapes, self, false);
+            bool chain = other.Snapped && ((k == 0 && other.Kind == SnapKind.TrailEnd) || (k > 0 && other.Kind == SnapKind.TrailStart));
+            if (!chain)
+            {
+                m_Trails.ToolNotice("REFUSE_JOIN");
+                return;
+            }
+            Entity o = m_Trails.Trails()[other.Target].Entity;
+            m_Trails.RequestJoin(k == 0 ? o : trail, k == 0 ? trail : o, "Shift+click");
+        }
+
+        /// <summary>Shift + right click on a trail: cut the section under the cursor out (between its two control nodes).</summary>
+        private void CutUnderCursor()
+        {
+            TrailShape s = m_Trails.ShapeOf(Hover);
+            TrailRules.DistanceToSpine(s, m_Cursor, out float at, out float _);
+            TrailEditRules.SectionAt(s, at, out int from, out int to);
+            m_Trails.RequestCut(Hover, from, to, "Shift+right click");
+        }
+
+        private void UpdateHover()
+        {
+            Entity best = Entity.Null;
+            float bestD = float.MaxValue;
+            if (m_HasCursor)
+            {
+                IReadOnlyList<TrailSystem.Entry> trails = m_Trails.Trails();
+                for (int i = 0; i < trails.Count; i++)
+                {
+                    // a handle on a wall lies on the edge: reach half the width + the pick distance
+                    if (TrailRules.Hits(trails[i].Shape, m_Cursor, math.max(HoverMarginM, TrailEditRules.HandlePickM), out float d) && d < bestD)
+                    {
+                        bestD = d;
+                        best = trails[i].Entity;
+                    }
+                }
+            }
+            if (best == Entity.Null)
+            {
+                ClearHover();
+                return;
+            }
+            TrailShape shape = m_Trails.ShapeOf(best);
+            PickHandle(shape);
+            if (HoverHandle == HandleKind.None)
+            {
+                ClearHover();   // beside the trail in the handle margin, on no handle: not a hover
+                return;
+            }
+            if (best == m_ProfiledHover && m_ProfiledVersion == m_Trails.Version)
+                return;
+            m_ProfiledHover = best;
+            m_ProfiledVersion = m_Trails.Version;
+            Hover = best;
+            SkiTrail t = EntityManager.GetComponentData<SkiTrail>(best);
+            HoverRefund = TrailRules.Refund(t.m_Paid);
+            HoverProfile = m_Trails.ProfileOf(shape);
+            // W17: the hovered trail reads the ring rater's band (the hub's); a pinned band (W21, T5) is what the catalog shows until an edit
+            if (TrailEditRules.PinnedBand(t.m_Flags, t.m_Rating, out SlopeBand pinned))
+            {
+                HoverBand = pinned;
+                HoverGrade = HoverProfile.MaxGrade;
+                HoverPinned = true;
+            }
+            else
+            {
+                HoverPinned = false;
+                if (m_Trails.RateRing(shape, out SlopeBand band, out float grade))
+                {
+                    HoverBand = band;
+                    HoverGrade = grade;
+                }
+                else
+                {
+                    HoverBand = HoverProfile.Band;
+                    HoverGrade = HoverProfile.MaxGrade;
+                }
+            }
+            HoverHasName = EntityManager.HasComponent<SkiRunName>(best);
+            HoverName = HoverHasName ? EntityManager.GetComponentData<SkiRunName>(best) : default;
+            HoverCustomName = World.GetOrCreateSystemManaged<Game.UI.NameSystem>().TryGetCustomName(best, out string custom) ? custom : null;
+        }
+
+        /// <summary>The handle under the cursor: the nearest node or wall point within HandlePickM, else the trail body when the cursor is
+        /// on it, else none (the cursor is beside the trail, in the pick margin).</summary>
+        private void PickHandle(TrailShape s)
+        {
+            HoverHandle = HandleKind.None;
+            HoverNode = -1;
+            float best = TrailEditRules.HandlePickM;
+            int[] nodes = TrailEditRules.Controls(s);
+            foreach (int k in nodes)
+            {
+                float dn = math.distance(m_Cursor, s.Pos[k]);
+                if (dn <= best)
+                {
+                    best = dn;
+                    HoverHandle = HandleKind.Node;
+                    HoverNode = k;
+                }
+            }
+            foreach (int k in nodes)
+            {
+                for (int side = 0; side < 2; side++)
+                {
+                    bool left = side == 0;
+                    float de = math.distance(m_Cursor, TrailEditRules.EdgePoint(s, k, left));
+                    if (de < best)
+                    {
+                        best = de;
+                        HoverHandle = HandleKind.Edge;
+                        HoverNode = k;
+                        HoverLeft = left;
+                    }
+                }
+            }
+            if (HoverHandle == HandleKind.None && TrailRules.Hits(s, m_Cursor, HoverMarginM, out float _))
+                HoverHandle = HandleKind.Body;
+        }
+
+        private void ClearHover()
+        {
+            Hover = Entity.Null;
+            m_ProfiledHover = Entity.Null;
+            m_ProfiledVersion = -1;
+            HoverCustomName = null;
+            HoverHandle = HandleKind.None;
+            HoverNode = -1;
+            HoverPinned = false;
+        }
+
+        // ------------------------------------------------------------------------------------------------------------ overlay
+
+        private void Draw()
+        {
+            OverlayRenderSystem.Buffer buffer = m_Overlay.GetBuffer(out JobHandle deps);
+            deps.Complete();
+            TerrainHeightData hd = m_TerrainSystem.GetHeightData();
+            var projected = OverlayRenderSystem.StyleFlags.Projected;
+            var round = new float2(1f, 1f);
+            if (m_DrawnVersion != m_Trails.Version || m_Frame - m_DrawnFrame >= RedrawEveryFrames)
+                BuildDrawn(ref hd);
+            var edge = new UnityEngine.Color(1f, 1f, 1f, 0.45f);
+            var edgeHover = new UnityEngine.Color(1f, 0.35f, 0.25f, 0.95f);
+            for (int t = 0; t < m_Drawn.Count; t++)
+            {
+                Drawn d = m_Drawn[t];
+                if (d.Entity == m_DragTrail)
+                    continue;   // the preview stands for it
+                bool hover = d.Entity == Hover;
+                UnityEngine.Color e = hover ? edgeHover : edge;
+                for (int i = 1; i < d.Spine.Length; i++)
+                {
+                    buffer.DrawLine(d.Colors[i], d.Colors[i], 0f, projected, new Line3.Segment(d.Spine[i - 1], d.Spine[i]), hover ? 3.5f : 2.5f, round);
+                    buffer.DrawLine(e, e, 0f, projected, new Line3.Segment(d.Left[i - 1], d.Left[i]), hover ? 1.4f : 0.8f, round);
+                    buffer.DrawLine(e, e, 0f, projected, new Line3.Segment(d.Right[i - 1], d.Right[i]), hover ? 1.4f : 0.8f, round);
+                }
+            }
+            DrawJunctions(buffer, ref hd);
+            if (m_HasCursor && m_Mode != Mode.DragNode && m_Mode != Mode.DragEdge && HoverHandle != HandleKind.Node && HoverHandle != HandleKind.Edge)
+            {
+                // The cursor: a ring of the trail width (our stand-in for the vanilla brush outline).
+                var ring = new UnityEngine.Color(1f, 1f, 1f, m_Mode == Mode.Drawing ? 0.9f : 0.6f);
+                buffer.DrawCircle(ring, new UnityEngine.Color(1f, 1f, 1f, 0.06f), math.clamp(m_WidthM * 0.02f, 0.4f, 3f), projected,
+                                  new float2(0f, 1f), m_Hit, m_WidthM);
+            }
+            if (Hover != Entity.Null && m_Mode == Mode.Idle && m_Trails.IsLiveTrail(Hover))
+            {
+                TrailShape hs = m_Trails.ShapeOf(Hover);
+                DrawSteepest(buffer, ref hd, hs, HoverProfile);
+                DrawHandles(buffer, ref hd, hs);
+            }
+            if (m_Mode == Mode.DragNode || m_Mode == Mode.DragEdge)
+            {
+                if (DragPreview != null)
+                {
+                    DrawShape(buffer, ref hd, DragPreview, 0.95f);
+                    DrawHandles(buffer, ref hd, DragPreview);
+                }
+                DrawSnap(buffer, ref hd, EndSnap);
+                return;
+            }
+            if (m_Mode != Mode.Drawing)
+                return;
+            DrawSnap(buffer, ref hd, StartSnap);
+            DrawSnap(buffer, ref hd, EndSnap);
+            var white = new UnityEngine.Color(1f, 1f, 1f, 0.9f);
+            for (int i = 1; i < m_Raw.Count; i++)
+                buffer.DrawLine(white, white, 0f, projected,
+                    new Line3.Segment(RunAreaEmit.Ground(ref hd, m_Raw[i - 1].xy), RunAreaEmit.Ground(ref hd, m_Raw[i].xy)), 1.2f, round);
+            Live live = Current;
+            if (live == null)
+                return;
+            DrawShape(buffer, ref hd, live.Shape, 0.85f);
+            DrawSteepest(buffer, ref hd, live.Shape, live.Profile);
+        }
+
+        /// <summary>The handles of a trail: a filled dot on each control node, a smaller one on each wall at the node; the one under the
+        /// cursor brighter.</summary>
+        private void DrawHandles(OverlayRenderSystem.Buffer buffer, ref TerrainHeightData hd, TrailShape s)
+        {
+            var projected = OverlayRenderSystem.StyleFlags.Projected;
+            var node = new UnityEngine.Color(0.3f, 0.6f, 1f, 0.95f);
+            var wall = new UnityEngine.Color(1f, 1f, 1f, 0.85f);
+            var hot = new UnityEngine.Color(1f, 0.85f, 0.2f, 1f);
+            foreach (int k in TrailEditRules.Controls(s))
+            {
+                bool hotNode = HoverHandle == HandleKind.Node && HoverNode == k;
+                UnityEngine.Color c = hotNode ? hot : node;
+                buffer.DrawCircle(c, c, 0f, projected, new float2(0f, 1f), RunAreaEmit.Ground(ref hd, s.Pos[k]), hotNode ? 7f : 5f);
+                for (int side = 0; side < 2; side++)
+                {
+                    bool left = side == 0;
+                    bool hotEdge = HoverHandle == HandleKind.Edge && HoverNode == k && HoverLeft == left;
+                    UnityEngine.Color w = hotEdge ? hot : wall;
+                    buffer.DrawCircle(w, w, 0f, projected, new float2(0f, 1f), RunAreaEmit.Ground(ref hd, TrailEditRules.EdgePoint(s, k, left)),
+                                      hotEdge ? 5f : 3.5f);
+                }
+            }
+        }
+
+        private void DrawJunctions(OverlayRenderSystem.Buffer buffer, ref TerrainHeightData hd)
+        {
+            IReadOnlyList<TrailJunction> js = m_Trails.Junctions();
+            if (js.Count == 0)
+                return;
+            var projected = OverlayRenderSystem.StyleFlags.Projected;
+            var c = new UnityEngine.Color(1f, 0.85f, 0.2f, 0.9f);
+            var fill = new UnityEngine.Color(1f, 0.85f, 0.2f, 0.25f);
+            for (int i = 0; i < js.Count; i++)
+                buffer.DrawCircle(c, fill, 0.8f, projected, new float2(0f, 1f), RunAreaEmit.Ground(ref hd, js[i].Pos), 9f);
+        }
+
+        /// <summary>The snap target: a ring at the snapped point (blue: a lift station; yellow: another trail).</summary>
+        private static void DrawSnap(OverlayRenderSystem.Buffer buffer, ref TerrainHeightData hd, SnapPoint snap)
+        {
+            if (!snap.Snapped)
+                return;
+            var projected = OverlayRenderSystem.StyleFlags.Projected;
+            UnityEngine.Color c = snap.OnLift ? new UnityEngine.Color(0.35f, 0.75f, 1f, 1f) : new UnityEngine.Color(1f, 0.85f, 0.2f, 1f);
+            buffer.DrawCircle(c, new UnityEngine.Color(c.r, c.g, c.b, 0.15f), 1.2f, projected, new float2(0f, 1f), RunAreaEmit.Ground(ref hd, snap.Pos), 12f);
+        }
+
+        private void BuildDrawn(ref TerrainHeightData hd)
+        {
+            m_DrawnVersion = m_Trails.Version;
+            m_DrawnFrame = m_Frame;
+            m_Drawn.Clear();
+            IReadOnlyList<TrailSystem.Entry> trails = m_Trails.Trails();
+            UnityEngine.Color[] colors = SkiRunDrawFeedbackSystem.BandColors;
+            for (int t = 0; t < trails.Count; t++)
+            {
+                TrailShape s = trails[t].Shape;
+                var d = new Drawn
+                {
+                    Entity = trails[t].Entity,
+                    Spine = new float3[s.Count],
+                    Left = new float3[s.Count],
+                    Right = new float3[s.Count],
+                    Colors = new UnityEngine.Color[s.Count],
+                };
+                for (int i = 0; i < s.Count; i++)
+                {
+                    float2 tan = SpineMath.Tangent(i > 0 ? s.Pos[i - 1] : s.Pos[i], i < s.Count - 1 ? s.Pos[i + 1] : s.Pos[i]);
+                    d.Spine[i] = RunAreaEmit.Ground(ref hd, s.Pos[i]);
+                    d.Left[i] = RunAreaEmit.Ground(ref hd, SpineMath.Offset(s.Pos[i], tan, -s.Width[i] * 0.5f));
+                    d.Right[i] = RunAreaEmit.Ground(ref hd, SpineMath.Offset(s.Pos[i], tan, s.Width[i] * 0.5f));
+                    if (i > 0)
+                    {
+                        float run = math.distance(d.Spine[i - 1].xz, d.Spine[i].xz);
+                        float grade = run > 0.5f ? math.abs(d.Spine[i - 1].y - d.Spine[i].y) / run : 0f;
+                        UnityEngine.Color c = colors[(int)SkiSlopeClassifier.BandOf(grade)];
+                        c.a = 0.9f;
+                        d.Colors[i] = c;
+                    }
+                }
+                m_Drawn.Add(d);
+            }
+        }
+
+        private void DrawShape(OverlayRenderSystem.Buffer buffer, ref TerrainHeightData hd, TrailShape s, float alpha)
+        {
+            var projected = OverlayRenderSystem.StyleFlags.Projected;
+            var round = new float2(1f, 1f);
+            var edge = new UnityEngine.Color(1f, 1f, 1f, 0.6f);
+            UnityEngine.Color[] colors = SkiRunDrawFeedbackSystem.BandColors;
+            for (int i = 1; i < s.Count; i++)
+            {
+                float3 a = RunAreaEmit.Ground(ref hd, s.Pos[i - 1]);
+                float3 b = RunAreaEmit.Ground(ref hd, s.Pos[i]);
+                float run = math.distance(a.xz, b.xz);
+                float grade = run > 0.5f ? math.abs(a.y - b.y) / run : 0f;
+                UnityEngine.Color c = colors[(int)SkiSlopeClassifier.BandOf(grade)];
+                c.a = alpha;
+                buffer.DrawLine(c, c, 0f, projected, new Line3.Segment(a, b), 3f, round);
+                float2 tan = SpineMath.Tangent(s.Pos[i - 1], s.Pos[i]);
+                buffer.DrawLine(edge, edge, 0f, projected, new Line3.Segment(
+                    RunAreaEmit.Ground(ref hd, SpineMath.Offset(s.Pos[i - 1], tan, s.Width[i - 1] * 0.5f)),
+                    RunAreaEmit.Ground(ref hd, SpineMath.Offset(s.Pos[i], tan, s.Width[i] * 0.5f))), 0.8f, round);
+                buffer.DrawLine(edge, edge, 0f, projected, new Line3.Segment(
+                    RunAreaEmit.Ground(ref hd, SpineMath.Offset(s.Pos[i - 1], tan, -s.Width[i - 1] * 0.5f)),
+                    RunAreaEmit.Ground(ref hd, SpineMath.Offset(s.Pos[i], tan, -s.Width[i] * 0.5f))), 0.8f, round);
+            }
+        }
+
+        /// <summary>The steepest window (the rating) as a thick band-colored bar with a white rim between its two ends on the spine.</summary>
+        private static void DrawSteepest(OverlayRenderSystem.Buffer buffer, ref TerrainHeightData hd, TrailShape s, TrailProfile p)
+        {
+            if (s == null || s.Count < 2 || !(p.SteepToM > p.SteepFromM))
+                return;
+            var projected = OverlayRenderSystem.StyleFlags.Projected;
+            var round = new float2(1f, 1f);
+            UnityEngine.Color c = SkiRunDrawFeedbackSystem.BandColors[(int)p.Band];
+            c.a = 1f;
+            var rim = new UnityEngine.Color(1f, 1f, 1f, 0.95f);
+            float[] arc = TrailRules.Arc(s.Pos);
+            const float stepM = 2f;
+            float3 prev = RunAreaEmit.Ground(ref hd, TrailRules.PointAt(s.Pos, arc, p.SteepFromM));
+            for (float at = p.SteepFromM + stepM; ; at += stepM)
+            {
+                float d = math.min(at, p.SteepToM);
+                float3 next = RunAreaEmit.Ground(ref hd, TrailRules.PointAt(s.Pos, arc, d));
+                buffer.DrawLine(rim, rim, 0f, projected, new Line3.Segment(prev, next), 7f, round);
+                buffer.DrawLine(c, c, 0f, projected, new Line3.Segment(prev, next), 5f, round);
+                prev = next;
+                if (d >= p.SteepToM)
+                    break;
+            }
+        }
+    }
+}

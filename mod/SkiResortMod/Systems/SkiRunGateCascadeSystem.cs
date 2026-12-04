@@ -1,4 +1,4 @@
-// When a sign is deleted, our own code deletes its bound runs. Runs carry no Owner and the sign has no SubArea buffer, so vanilla's
+// When a sign is deleted, our own code deletes its bound runs: run areas and (1.1, T2c) trails. Runs carry no Owner and the sign has no SubArea buffer, so vanilla's
 // delete cascades ignore the relation. The link is SkiRunBinding.m_Gate and this system walks it.
 // The system runs at Modification2, anchored BEFORE SkiGladeCleanupSystem so the glade cleanup sees the deleted runs the same frame (Mod.cs).
 // Only Deleted triggers it, not Destroyed: a disaster keeps the sign, so its runs stay bound.
@@ -30,6 +30,7 @@ namespace SkiResortMod.Systems
         }
 
         private SkiRunOwnershipSystem m_Ownership;
+        private TrailSystem m_Trails;
         private PrefabSystem m_PrefabSystem;
 
         private EntityQuery m_DeletedGates;
@@ -47,6 +48,7 @@ namespace SkiResortMod.Systems
         {
             base.OnCreate();
             m_Ownership = World.GetOrCreateSystemManaged<SkiRunOwnershipSystem>();
+            m_Trails = World.GetOrCreateSystemManaged<TrailSystem>();
             m_PrefabSystem = World.GetOrCreateSystemManaged<PrefabSystem>();
 
             m_DeletedGates = GetEntityQuery(new EntityQueryDesc
@@ -67,7 +69,12 @@ namespace SkiResortMod.Systems
                 All = new[]
                 {
                     ComponentType.ReadOnly<SkiRunBinding>(),
+                },
+                // A run area or a trail (T2c). A 1.0.6 husk (SkiRunBinding and neither) is T5's to remove, never a cascade's.
+                Any = new[]
+                {
                     ComponentType.ReadOnly<Area>(),
+                    ComponentType.ReadOnly<SkiTrail>(),
                 },
                 None = new[]
                 {
@@ -185,7 +192,25 @@ namespace SkiResortMod.Systems
                 foreach (Entity sign in m_DeletedSigns)
                     lines.Add(SignLine(sign, runs, runSigns));
 
-                DeleteLikeOwnerCascade(runs);
+                // Trails: the riders seam first (TrailSystem.ReleaseRidersOn, L1's removal policy), then the same plain Deleted tag (the
+                // NameSystem drops a typed name on Deleted; never DestroyEntity, gate TRAILDEL), then TrailSystem's caches move on.
+                var trails = new NativeList<Entity>(4, Allocator.Temp);
+                try
+                {
+                    for (int i = 0; i < runs.Length; i++)
+                    {
+                        if (EntityManager.HasComponent<SkiTrail>(runs[i]))
+                            trails.Add(runs[i]);
+                    }
+                    if (trails.Length > 0)
+                        m_Trails.ReleaseRidersOn(trails.AsArray(), "sign deleted");
+                    DeleteLikeOwnerCascade(runs);
+                    m_Trails.NoteDeletedElsewhere(trails.Length, "the sign cascade");
+                }
+                finally
+                {
+                    trails.Dispose();
+                }
 
                 for (int i = 0; i < lines.Count; i++)
                     Mod.Log.Info($"RunCascade: {lines[i]}");
@@ -273,6 +298,8 @@ namespace SkiResortMod.Systems
             string name = "?";
             if (EntityManager.HasComponent<PrefabRef>(e))
                 name = m_PrefabSystem.GetPrefabName(EntityManager.GetComponentData<PrefabRef>(e).m_Prefab);
+            else if (EntityManager.HasComponent<SkiTrail>(e))
+                name = "trail";
             return $"{name} {e.Index}:{e.Version}";
         }
     }

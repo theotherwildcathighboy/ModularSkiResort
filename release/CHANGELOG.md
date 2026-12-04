@@ -28,14 +28,26 @@ Notes...
 ## 1.1.0 (unreleased)
 
 - Save compatible with previous: yes
-- Layout versions: Binding 1, TreeMember 2, SeasonPass 1, HistoryMonth 2, MonthInProgress 2, RunPropMember 1, RunPropSettings 1, LodgeNumber 1, TrackSnow 1, RunName 1, MergedLodge 1, TrackPack 2, RulesStamp 1, PassPlan 1, PassArea 1, CustodyVehicle 1, LiftService 1
+- Layout versions: Binding 1, TreeMember 2, SeasonPass 1, HistoryMonth 2, MonthInProgress 2, RunPropMember 1, RunPropSettings 1, LodgeNumber 1, TrackSnow 1, RunName 1, MergedLodge 1, TrackPack 2, RulesStamp 1, PassPlan 1, PassArea 1, CustodyVehicle 1, LiftService 1, Trail 1, TrailPoint 1
 - Do not load in older versions: yes
+
+**Trails:**
+- Trails are drawn with a brush stroke: drag along the slope, and Ctrl + mouse wheel sets the width.
+- The trail tool opens with its own key. Set one under Options, Keybindings: it has no default key.
+- A trail costs its build fee by width and length. Deleting it refunds everything it paid.
+- A right click deletes a trail, and Ctrl+Z undoes the last trail change.
+- Delete all ski resort content removes trails too.
+- A trail end snaps to a lift station or to another trail, and trails that meet form junctions.
+- Drag a point of a trail to move it, or drag one side to widen or narrow that side. Shift + click splits a trail or joins two that meet. Shift + right click deletes one section.
+- Each finished trail shows its rating at once.
+- The cat track tool builds its cat tracks as trails.
 
 **Lifts:**
 - Skiers line up at the lifts, ride the chairs, cabins and trams, and get off at the top.
 - At closing time, every lift runs until the last skier is off.
 - Close lift stops boarding. The lift runs until it is empty, then stops. The choice is saved.
 - Lifts limit how many skiers a resort serves a day. When the lifts are the limit, the hub says so.
+- A lift line keeps the trees that stand well below its chairs.
 
 **Options:**
 - The options "Runs need snow top to bottom" and "Moving parts for older lift stations" are gone. Both rules are always on.
@@ -47,6 +59,9 @@ Notes...
 
 **Lodges:**
 - Off-road lodges no longer need a power line. They work without one and take power when a line reaches them.
+
+**Glades:**
+- Glade trees stay off cat tracks.
 
 **Saves from a newer version:**
 - A save made with a newer version of the mod loads cleanly in this one. Citizens riding the lifts get off and go on with their day.

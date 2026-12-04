@@ -50,6 +50,7 @@ namespace SkiResortMod.Systems
         private ToolSystem m_ToolSystem;
         private AreaToolSystem m_AreaTool;
         private ObjectToolSystem m_ObjectTool;
+        private TrailStrokeToolSystem m_TrailTool;
         private PrefabSystem m_PrefabSystem;
         private SkiRunOwnershipSystem m_Ownership;
         private SnowLineSystem m_SnowLine;
@@ -235,6 +236,15 @@ namespace SkiResortMod.Systems
         }
 
 
+        /// <summary>The winter snow line and the snowmaking line (m); false while no climate gave them. 1.1 T2a: the trail tool's snow
+        /// reliability readout. The guns line follows the margin option while the overlay shows (it does while the trail tool is open).</summary>
+        internal bool TryWinterLines(out float snowLineM, out float gunsLineM)
+        {
+            snowLineM = m_SnowLineM;
+            gunsLineM = m_GunsLineM;
+            return m_Armed && m_WinterValid && !float.IsNaN(m_SnowLineM) && !float.IsNaN(m_GunsLineM);
+        }
+
         private bool WantsOverlay()
         {
             SkiResortMod.Settings.SkiResortSettings s = Mod.Settings;
@@ -242,6 +252,11 @@ namespace SkiResortMod.Systems
                 return false;
             if (!m_Ownership.PrefabSetsReady)
                 return false;
+            // 1.1 T2a: the trail tool shows the lines like the run tool. Looked up here, not in OnCreate: TrailStrokeToolSystem reads this
+            // system in its own OnCreate (no creation cycle).
+            m_TrailTool ??= World.GetExistingSystemManaged<TrailStrokeToolSystem>();
+            if (m_TrailTool != null && m_TrailTool.Active)
+                return true;
             ToolBaseSystem tool = m_ToolSystem.activeTool;                    // ToolSystem.cs:84-99
             if (tool == m_AreaTool)
             {

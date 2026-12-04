@@ -32,6 +32,7 @@ namespace SkiResortMod.Settings
     [SettingsUIKeyboardAction(ActCatTrackSkiWay)]
     [SettingsUIKeyboardAction(ActToggleQuickRuns)]
     [SettingsUIKeyboardAction(ActToggleSlopeOverlay)]
+    [SettingsUIKeyboardAction(ActToggleTrailTool)]
     public sealed class SkiResortSettings : ModSetting
     {
         public const string SectionMain = "Main";
@@ -62,6 +63,7 @@ namespace SkiResortMod.Settings
         public const string ActCatTrackSkiWay = "CatTrackSkiWay";
         public const string ActToggleQuickRuns = "ToggleQuickRunsTool";
         public const string ActToggleSlopeOverlay = "ToggleSlopeOverlay";
+        public const string ActToggleTrailTool = "ToggleTrailTool";   // 1.1 T2a
 
         public const int DefaultAttractivenessScaleK = 4;
         public const int DefaultBackcountryValuePercent = 40;
@@ -544,6 +546,13 @@ namespace SkiResortMod.Settings
         [SettingsUIKeyboardBinding(ActToggleSlopeOverlay)]
         [SettingsUISection(SectionMain, GroupKeybindings)]
         public ProxyBinding ToggleSlopeOverlayBinding { get; set; }
+
+        /// <summary>1.1 T2a: opens or closes the trail tool (TrailStrokeToolSystem; TrailHotkeySystem polls the key in a loaded city).
+        /// No default key, as ToggleSlopeOverlay (the default-chord rule): the build-strip tile comes with T5, until then the player
+        /// binds a key in Options.</summary>
+        [SettingsUIKeyboardBinding(ActToggleTrailTool)]
+        [SettingsUISection(SectionMain, GroupKeybindings)]
+        public ProxyBinding ToggleTrailToolBinding { get; set; }
 
         /// <summary>Write-only button with the game's confirmation dialog (message: GetOptionWarningLocaleID,
         /// AutomaticSettings.cs:1146-1166). Same pattern as GeneralSettings.resetSettings (GeneralSettings.cs:138-146). Restores every

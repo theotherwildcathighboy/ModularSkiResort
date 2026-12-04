@@ -869,6 +869,30 @@ if ($cuCode -ne 0 -or $LASTEXITCODE -ne 0) {
     $rows.Add("OK    CUSTODY $(($cuOut | Select-Object -Last 1)) | $(($cuSelf | Select-Object -Last 1))")
 }
 
+# ---- 12c1a. TRAILDEL: trails are deleted with the Deleted tag, never DestroyEntity (NameSystem names; 1.1 T2a, T1-SPIKES 2.2) -----
+$tdSelf = @(Invoke-Node (Join-Path $PSScriptRoot "check-trail-deletes.js") --self-test)
+$tdSelfOk = ($LASTEXITCODE -eq 0)
+$tdOut = @(Invoke-Node (Join-Path $PSScriptRoot "check-trail-deletes.js"))
+if ($LASTEXITCODE -ne 0 -or -not $tdSelfOk) {
+    $tdFails = @(($tdOut + $tdSelf) | Where-Object { "$_" -match 'FAIL' })
+    if ($tdFails.Count -eq 0) { $tdFails = @("non-zero exit: $($tdOut + $tdSelf -join ' ')") }
+    foreach ($l in $tdFails) { $rows.Add("FAIL  TRAILDEL $l"); $failures++ }
+} else {
+    $rows.Add("OK    TRAILDEL $(($tdOut | Select-Object -Last 1)) | $(($tdSelf | Select-Object -Last 1))")
+}
+
+# ---- 12c1b. TRAILTERRAIN: the trail tool never writes the terrain; no terrain tool / terraforming / brush type in Trail*.cs (1.1 T2a) -----
+$ttSelf = @(Invoke-Node (Join-Path $PSScriptRoot "check-trail-terrain.js") --self-test)
+$ttSelfOk = ($LASTEXITCODE -eq 0)
+$ttOut = @(Invoke-Node (Join-Path $PSScriptRoot "check-trail-terrain.js"))
+if ($LASTEXITCODE -ne 0 -or -not $ttSelfOk) {
+    $ttFails = @(($ttOut + $ttSelf) | Where-Object { "$_" -match 'FAIL|in:' })
+    if ($ttFails.Count -eq 0) { $ttFails = @("non-zero exit: $($ttOut + $ttSelf -join ' ')") }
+    foreach ($l in $ttFails) { $rows.Add("FAIL  TRAILTERRAIN $l"); $failures++ }
+} else {
+    $rows.Add("OK    TRAILTERRAIN $(($ttOut | Select-Object -Last 1)) | $(($ttSelf | Select-Object -Last 1))")
+}
+
 # ---- 12c2. PREFABID: a name-only PrefabID misses Editor-saved pack prefabs (r6-visuals, in game 2026-12-02; PIPELINE.md section 6) -----
 $piOut = @(Invoke-Node (Join-Path $PSScriptRoot "check-prefab-id.js"))
 if ($LASTEXITCODE -ne 0) {

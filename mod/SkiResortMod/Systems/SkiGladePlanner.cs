@@ -163,6 +163,10 @@ namespace SkiResortMod.Systems
 
     public static class SkiGladePlanner
     {
+        /// <summary>DECISIONS 601 (T2b): whether a neighboring run outline keeps a glade belt off it. A cat track always does (the groomer
+        /// lane stays clear, bound or not); any other run only when it is bound to a resort (an unbound run is not ours to protect).</summary>
+        public static bool ExcludesGlade(bool catTrack, bool bound) => catTrack || bound;
+
         // Vanilla ToolUtils.GetRandomAge constants (ToolUtils.cs:158-165, Mature at :162-163). Both 0.425f and the vanilla value map to
         // TreeState.Adult in ObjectUtils.InitializeTreeState :438-442
         public const float AgeSapling = 0f, AgeYoung = 0.17500001f, AgeMature = 0.425f, AgeElderly = 0.77500004f;

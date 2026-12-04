@@ -27,7 +27,7 @@ namespace SkiResortMod.Systems
         private readonly List<LiftTreeCorridor.Segment> m_FellLine = new List<LiftTreeCorridor.Segment>();
         private readonly HashSet<Entity> m_FellSeen = new HashSet<Entity>();
         private readonly List<Entity> m_Felled = new List<Entity>();   // the originals of the last emission's tree Delete definitions
-        private int m_FellCapped, m_FellStubEdges;
+        private int m_FellCapped, m_FellStubEdges, m_FellUnder;
 
         /// <summary>The corridor width of the current type (0 with no type: the logs never throw).</summary>
         private float CorridorWidthM => m_Type != null ? LiftTreeCorridor.WidthM(m_Type) : 0f;
@@ -38,12 +38,13 @@ namespace SkiResortMod.Systems
         {
             m_Felled.Clear();
             m_FellCapped = 0;
+            m_FellUnder = 0;
             m_FellStubEdges = 0;
             if (m_Type == null || nodes.Count < 2)
                 return 0;
             m_FellLine.Clear();
             for (int i = 0; i < nodes.Count - 1; i++)
-                m_FellLine.Add(new LiftTreeCorridor.Segment(nodes[i].Position.xz, nodes[i + 1].Position.xz));
+                m_FellLine.Add(new LiftTreeCorridor.Segment(nodes[i].Position, nodes[i + 1].Position));
             m_FellStubEdges = AddStubEdges(m_Base) + AddStubEdges(m_Top);
 
             if (m_TreeSearch == null)
@@ -72,10 +73,15 @@ namespace SkiResortMod.Systems
                     for (int r = 0; r < results.Length; r++)
                     {
                         Entity e = results[r];
-                        if (!m_FellSeen.Add(e) || !Fellable(e, out float2 trunk, out float crown))
+                        if (!m_FellSeen.Add(e) || !Fellable(e, out float2 trunk, out float crown, out float top))
                             continue;
                         if (!LiftTreeCorridor.Fells(LiftTreeCorridor.DistanceM(trunk, m_FellLine), crown, envelope))
                             continue;
+                        if (LiftTreeCorridor.ClearsUnder(top, LiftTreeCorridor.RopeYAt(trunk, m_FellLine), m_Type.HangM))
+                        {
+                            m_FellUnder++;   // 601: well under the carriers, it stands
+                            continue;
+                        }
                         if (m_Felled.Count >= LiftTreeCorridor.MaxFellPerBuild)
                         {
                             m_FellCapped++;
@@ -97,10 +103,11 @@ namespace SkiResortMod.Systems
         /// glade trees too). Not Deleted (it lingers in the static tree until Modification5, SearchSystem.cs:91-99), no Owner (a building's
         /// or net's own tree: its delete could block the whole apply, ValidationSystem.cs:920-929), not burning, a TreeData prefab. Crown =
         /// the prefab bounds' widest xz reach from the pivot.</summary>
-        private bool Fellable(Entity e, out float2 trunk, out float crown)
+        private bool Fellable(Entity e, out float2 trunk, out float crown, out float top)
         {
             trunk = default;
             crown = 0f;
+            top = float.NaN;
             if (EntityManager.HasComponent<Deleted>(e) || EntityManager.HasComponent<Owner>(e) ||
                 EntityManager.HasComponent<Game.Events.OnFire>(e))
                 return false;
@@ -110,7 +117,10 @@ namespace SkiResortMod.Systems
                 return false;
             trunk = tr.m_Position.xz;
             if (EntityManager.TryGetComponent(pr.m_Prefab, out ObjectGeometryData geo))
+            {
                 crown = math.cmax(math.max(math.abs(geo.m_Bounds.min.xz), math.abs(geo.m_Bounds.max.xz)));
+                top = tr.m_Position.y + geo.m_Bounds.max.y;   // the full-grown top: a smaller tree only clears more
+            }
             return true;
         }
 

@@ -5,6 +5,9 @@
 // the haul-rope lanes at +-x, + CarrierHalfWidthM + MarginM), or when its crown reaches into the carrier envelope (trunk distance - crown
 // radius <= GaugeHalfM + CarrierHalfWidthM + CrownClearM). The line = the planned nodes (ground ends, towers, station stub nodes) plus the
 // station's own stub edges. The distance is to the nearest segment, so the ends are round.
+// Height (DECISIONS 601, T2b): a tree whose top stays HeightClearM under the carrier floor stands, whatever its plan distance. The rope
+// height comes from the segment ends (the net nodes: conservative, the rope lanes sit on or above them), less a mid-span sag allowance
+// of SagShare x span; the carrier floor is HangM under the rope. A segment without heights (NaN) keeps the plan-only rule.
 // Pure file: System.Collections.Generic, Unity.Mathematics, SkiCatalog (LiftTypeDef). Linked into tests/LiftBatch (TreeCorridorTests).
 // The tool side (query, filter, the vanilla delete definition): LiftLineToolSystem.Trees.cs. Engine notes: EngineNotes/LiftTreeCorridor.md
 
@@ -29,6 +32,12 @@ namespace SkiResortMod.Systems
         /// left standing.</summary>
         public const int MaxFellPerBuild = 5000;
 
+        /// <summary>A tree top at least this far under the carrier floor stands (m).</summary>
+        public const float HeightClearM = 2f;
+
+        /// <summary>The mid-span sag allowance as a share of the span (m per m): 4 % covers a loaded haul rope between towers.</summary>
+        public const float SagShare = 0.04f;
+
         /// <summary>Rope gauge + half the carrier's width (m): the carrier envelope's half width.</summary>
         public static float EnvelopeHalfM(LiftTypeDef d) => d.GaugeHalfM + d.CarrierHalfWidthM;
 
@@ -45,11 +54,21 @@ namespace SkiResortMod.Systems
         public struct Segment
         {
             public float2 A, B;
+            public float Ay, By;   // the rope height at A and B (world y); NaN = unknown (plan-only rule)
 
             public Segment(float2 a, float2 b)
             {
                 A = a;
                 B = b;
+                Ay = By = float.NaN;
+            }
+
+            public Segment(float3 a, float3 b)
+            {
+                A = a.xz;
+                B = b.xz;
+                Ay = a.y;
+                By = b.y;
             }
         }
 
@@ -89,6 +108,40 @@ namespace SkiResortMod.Systems
             float2 e = u * halfM;
             float2 p0 = a - e - n, p1 = b + e - n, p2 = b + e + n, p3 = a - e + n;
             return new[] { new float3(p0.x, 0f, p0.y), new float3(p1.x, 0f, p1.y), new float3(p2.x, 0f, p2.y), new float3(p3.x, 0f, p3.y) };
+        }
+
+        /// <summary>The rope height over p (world y) on the nearest segment, less the sag allowance there (4 t (1 - t) x SagShare x span);
+        /// NaN when the nearest segment has no heights or there is none.</summary>
+        public static float RopeYAt(float2 p, IReadOnlyList<Segment> line)
+        {
+            float best = float.PositiveInfinity, y = float.NaN;
+            for (int i = 0; i < line.Count; i++)
+            {
+                Segment s = line[i];
+                float d = LiftServedRule.DistanceSqXZ(p, s.A, s.B);
+                if (!(d < best))
+                    continue;
+                best = d;
+                float2 ab = s.B - s.A;
+                float len2 = math.dot(ab, ab);
+                float t = len2 > 1e-8f ? math.clamp(math.dot(p - s.A, ab) / len2, 0f, 1f) : 0f;
+                y = math.lerp(s.Ay, s.By, t) - 4f * t * (1f - t) * SagShare * math.sqrt(len2);
+            }
+            return y;
+        }
+
+        /// <summary>The height rule: true when the tree top (world y) stays HeightClearM under the carrier floor (rope y - hang). False
+        /// for an unknown height (NaN on either side).</summary>
+        public static bool ClearsUnder(float treeTopY, float ropeY, float hangM) =>
+            math.isfinite(treeTopY) && math.isfinite(ropeY) && treeTopY + HeightClearM <= ropeY - math.max(0f, hangM);
+
+        /// <summary>Fells for a tree at p with its top at <paramref name="treeTopY"/> against a line of lift type d: the plan rule, then the
+        /// height rule (a tree well under the carriers stands).</summary>
+        public static bool Fells(float2 p, float crownRadiusM, float treeTopY, IReadOnlyList<Segment> line, LiftTypeDef d)
+        {
+            if (!Fells(DistanceM(p, line), crownRadiusM, EnvelopeHalfM(d)))
+                return false;
+            return !ClearsUnder(treeTopY, RopeYAt(p, line), d.HangM);
         }
 
         /// <summary>Fells for a tree at p against a line of lift type d.</summary>
