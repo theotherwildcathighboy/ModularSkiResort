@@ -230,6 +230,7 @@ namespace SkiResortMod.Systems
             m_InGame = mode == GameMode.Game;
             m_Disabled = false;
             m_AdoptPending = m_InGame;
+            m_WarmPending = m_InGame;
             if (m_InGame)
                 Mod.Log.Info("Riders: ARMED — custody of riders on chairs, cabins and anchors; removal policy hold-at-station / release " +
                              $"(hold window {SkiCustodyRules.HoldWindowFrames} frames, power debounce {SkiCustodyRules.PowerDebounceFrames} frames)");
@@ -281,6 +282,8 @@ namespace SkiResortMod.Systems
                 RefreshLoops();
                 if (m_AdoptPending)
                     Adopt();
+                if (m_WarmPending && m_Bases.Count > 0)
+                    WarmReleasePath();   // once per load, at the first frame that knows a base station (SkiRiderSystem.Warm.cs)
                 m_Sections.Lap(SecLoops);
                 GroupGuard();   // before anything else: no walking group stays in custody (SkiRiderSystem.Group.cs)
                 m_Sections.Lap(SecGuard);
@@ -1079,35 +1082,10 @@ namespace SkiResortMod.Systems
             float3 fwd = math.forward(world.m_Rotation);
             world.m_Rotation = quaternion.LookRotationSafe(math.normalizesafe(new float3(fwd.x, 0f, fwd.z), new float3(0f, 0f, 1f)), math.up());
             long x0 = System.Diagnostics.Stopwatch.GetTimestamp();
-            Game.Creatures.Resident res = em.GetComponentData<Game.Creatures.Resident>(c);
-            if (res.m_Citizen != Entity.Null && em.Exists(res.m_Citizen))
-            {
-                em.RemoveComponent<EngagedInActivity>(res.m_Citizen);
-                if (endVisit && r.Lodge != Entity.Null && em.TryGetComponent(res.m_Citizen, out Leisure leisure) && leisure.m_TargetAgent == r.Lodge)
-                {
-                    em.RemoveComponent<Leisure>(res.m_Citizen);
-                    m_VisitsEnded++;
-                }
-            }
-            long f0 = System.Diagnostics.Stopwatch.GetTimestamp();
-            em.RemoveComponent<Relative>(c);
-            SkiWaitProbe.FirstWriteMs += SkiWaitProbe.Ms(f0);
-            em.RemoveComponent<Unspawned>(c);
-            em.AddComponent(c, m_Grounded);
-            em.SetComponentData(c, new HumanCurrentLane(CreatureLaneFlags.Obsolete));
+            if (ReleaseWrites(em, c, world, r.Lodge, endVisit, m_ResetPathOnRelease))
+                m_VisitsEnded++;
             if (m_ResetPathOnRelease)
-                ResetWalkerState(c);
-            em.SetComponentData(c, world);
-            em.AddComponent<Updated>(c);
-            em.RemoveComponent<CurrentVehicle>(c);
-            em.RemoveComponent<RidePassengerAnimation>(c);
-            em.AddComponent<BatchesUpdated>(c);
-            // AmusementRideReleaseUtils.ClearRiderTripFlags (:40-48)
-            res.m_Flags &= ~(ResidentFlags.WaitingTransport | ResidentFlags.Arrived | ResidentFlags.Hangaround | ResidentFlags.InVehicle |
-                             ResidentFlags.PreferredLeader | ResidentFlags.NoLateDeparture | ResidentFlags.IgnoreBenches |
-                             ResidentFlags.IgnoreAreas | ResidentFlags.CannotIgnore);
-            res.m_Timer = 0;
-            em.SetComponentData(c, res);
+                m_PathResets++;
             SkiWaitProbe.StructMs += SkiWaitProbe.Ms(x0);
             SkiWaitProbe.ReleaseMs += SkiWaitProbe.Ms(r0);
             SkiWaitProbe.Releases++;
@@ -1119,6 +1097,45 @@ namespace SkiResortMod.Systems
                              $"{world.m_Position.y:F0}, {world.m_Position.z:F0}), group={InWalkingGroup(em, c)}, frame {m_Simulation.frameIndex}");
             if (why != null)
                 Mod.Log.Info($"Riders [release]: {c.Index}:{c.Version} released ({why}) to {spot} at frame {m_Simulation.frameIndex}");
+        }
+
+        /// <summary>ReleaseRider's writes on creature <paramref name="c"/>, placed at <paramref name="world"/>: EngagedInActivity off the citizen
+        /// (and its Leisure at <paramref name="lodge"/> when <paramref name="endVisit"/>), the vehicle exit, the grounded locomotion set,
+        /// HumanCurrentLane Obsolete, the walker reset (<paramref name="resetPath"/>), the trip flags cleared. True when the visit ended.
+        /// Its own method so the load pre-warm (SkiRiderSystem.Warm.cs) runs the very same writes on a scratch entity.</summary>
+        private bool ReleaseWrites(EntityManager em, Entity c, Transform world, Entity lodge, bool endVisit, bool resetPath)
+        {
+            bool visitEnded = false;
+            Game.Creatures.Resident res = em.GetComponentData<Game.Creatures.Resident>(c);
+            if (res.m_Citizen != Entity.Null && em.Exists(res.m_Citizen))
+            {
+                em.RemoveComponent<EngagedInActivity>(res.m_Citizen);
+                if (endVisit && lodge != Entity.Null && em.TryGetComponent(res.m_Citizen, out Leisure leisure) && leisure.m_TargetAgent == lodge)
+                {
+                    em.RemoveComponent<Leisure>(res.m_Citizen);
+                    visitEnded = true;
+                }
+            }
+            long f0 = System.Diagnostics.Stopwatch.GetTimestamp();
+            em.RemoveComponent<Relative>(c);
+            SkiWaitProbe.FirstWriteMs += SkiWaitProbe.Ms(f0);
+            em.RemoveComponent<Unspawned>(c);
+            em.AddComponent(c, m_Grounded);
+            em.SetComponentData(c, new HumanCurrentLane(CreatureLaneFlags.Obsolete));
+            if (resetPath)
+                SkiCustodyRelease.ResetWalker(em, c);
+            em.SetComponentData(c, world);
+            em.AddComponent<Updated>(c);
+            em.RemoveComponent<CurrentVehicle>(c);
+            em.RemoveComponent<RidePassengerAnimation>(c);
+            em.AddComponent<BatchesUpdated>(c);
+            // AmusementRideReleaseUtils.ClearRiderTripFlags (:40-48)
+            res.m_Flags &= ~(ResidentFlags.WaitingTransport | ResidentFlags.Arrived | ResidentFlags.Hangaround | ResidentFlags.InVehicle |
+                             ResidentFlags.PreferredLeader | ResidentFlags.NoLateDeparture | ResidentFlags.IgnoreBenches |
+                             ResidentFlags.IgnoreAreas | ResidentFlags.CannotIgnore);
+            res.m_Timer = 0;
+            em.SetComponentData(c, res);
+            return visitEnded;
         }
 
         /// <summary>SkiCustodyRules.PickReleaseSpot over the walk lanes of <paramref name="host"/> (the station the rider steps off at, cached
@@ -1241,13 +1258,6 @@ namespace SkiResortMod.Systems
             if (m_FrameComposed > 0)
                 Mod.Log.Info($"Riders [spot]: {m_FrameComposed} releases found no walk lane and no base lane - released at the drawn pose (up to frame {now})");
             m_FrameBase = m_FrameComposed = 0;
-        }
-
-        /// <summary>SkiCustodyRelease.ResetWalker (the reset every custody release runs; its header holds the why).</summary>
-        private void ResetWalkerState(Entity c)
-        {
-            SkiCustodyRelease.ResetWalker(EntityManager, c);
-            m_PathResets++;
         }
 
         /// <summary>The nearest base station (xz) of the lifts seen this session, standing or remembered; Null with none.</summary>
