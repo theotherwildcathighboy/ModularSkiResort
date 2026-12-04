@@ -1021,7 +1021,7 @@ namespace SkiResortMod.Systems
                 // A requested re-plan (after apply / skip set learned) does not wait for the cursor
                 if (m_ReplanWhy != null)
                 {
-                    Entity again = IsOurRunPrefabArea(m_PlannedRun) && m_Ownership.IsBound(m_PlannedRun)
+                    Entity again = IsGladeSubject(m_PlannedRun) && m_Ownership.IsBound(m_PlannedRun)
                         ? m_PlannedRun
                         : Entity.Null;
                     Replan(again);
@@ -1330,7 +1330,7 @@ namespace SkiResortMod.Systems
                 Entity chosen = hit;
                 // Tie rule: keep the planned run when it also contains the point (two of our runs overlapping tie arbitrarily,
                 // RaycastResult.cs:12-18). This avoids re-plan flicker.
-                if (hit != m_PlannedRun && m_PlannedRun != Entity.Null && IsOurRunPrefabArea(m_PlannedRun) &&
+                if (hit != m_PlannedRun && m_PlannedRun != Entity.Null && IsGladeSubject(m_PlannedRun) &&
                     m_Ownership.IsBound(m_PlannedRun) && RunContainsPoint(m_PlannedRun, p))
                     chosen = m_PlannedRun;
                 r.Kind = GladeHoverKind.Bound;
@@ -1418,6 +1418,8 @@ namespace SkiResortMod.Systems
         /// uses (MathUtils.Intersect(Triangle2, float2, out float2))</summary>
         private bool RunContainsPoint(Entity run, float2 p)
         {
+            if (IsTrailEntity(run))
+                return TrailContainsPoint(run, p);   // T2c
             if (!EntityManager.TryGetComponent(run, out Geometry geometry) ||
                 !MathUtils.Intersect(geometry.m_Bounds.xz, p) ||
                 !EntityManager.HasBuffer<Node>(run) || !EntityManager.HasBuffer<Triangle>(run))
@@ -1495,6 +1497,8 @@ namespace SkiResortMod.Systems
                     }
                 }
             }
+            if (!boundIsPlanned)
+                PointScanTrails(p, ref bound, ref boundIsPlanned, ref catTrack);   // T2c: trails are never a raycast hit
             float us = (float)((System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000000.0 /
                                System.Diagnostics.Stopwatch.Frequency);
             m_PointScans++;
@@ -1661,9 +1665,12 @@ namespace SkiResortMod.Systems
                        $"left alone by the binding rules){notReady}";
             }
 
-            if (!EntityManager.TryGetComponent(run, out Geometry geometry))
+            float2 center;
+            if (EntityManager.TryGetComponent(run, out Geometry geometry))
+                center = geometry.m_CenterPosition.xz;
+            else if (!TryTrailCenter(run, out center))
                 return $"{UnboundStatus} ({label}; no Geometry, distance unknown){notReady}";
-            bool inRange = m_Ownership.TryNearestGateEntity(geometry.m_CenterPosition.xz, out Entity _, out distance);
+            bool inRange = m_Ownership.TryNearestGateEntity(center, out Entity _, out distance);
             if (reason == ReasonOrphan)
             {
                 return $"unbound run {label} — paid orphan (its Welcome Sign is gone); nearest sign " +
@@ -1715,6 +1722,7 @@ namespace SkiResortMod.Systems
             count = 0;
             nearest = Entity.Null;
             distance = float.PositiveInfinity;
+            NearestBoundTrail(p, ref count, ref nearest, ref distance);   // T2c
             if (m_RunQuery.IsEmptyIgnoreFilter)
                 return;
             m_RunQuery.CompleteDependency();
@@ -1756,6 +1764,8 @@ namespace SkiResortMod.Systems
             triangles = null;
             runBounds = default;
             why = null;
+            if (IsOurTrail(run))
+                return TryTrailGeometry(run, out ring, out triangles, out runBounds, out why);   // T2c
             if (!EntityManager.Exists(run) || !EntityManager.HasBuffer<Node>(run) ||
                 !EntityManager.HasBuffer<Triangle>(run) || !EntityManager.HasComponent<Geometry>(run))
             {
@@ -2408,8 +2418,9 @@ namespace SkiResortMod.Systems
         {
             Bounds2 near = new Bounds2(runBounds.min.xz - Tuning.BeltDepth, runBounds.max.xz + Tuning.BeltDepth);
             var rings = new List<float3[]>();
+            AddTrailExclusionRings(run, near, rings);   // T2c
             if (m_RunQuery.IsEmptyIgnoreFilter)
-                return null;
+                return rings.Count > 0 ? rings.ToArray() : null;
             m_RunQuery.CompleteDependency();
             using (var chunks = m_RunQuery.ToArchetypeChunkArray(Allocator.Temp))
             {
@@ -3149,6 +3160,7 @@ namespace SkiResortMod.Systems
                     }
                 }
             }
+            AddTrailCandidates(ref runs, ref points, ref bound);   // T2c
             // The dashed pieces of every candidate ring (cut along the whole perimeter, not per edge)
             m_CandidateDashA.Clear();
             m_CandidateDashB.Clear();
@@ -3441,7 +3453,7 @@ namespace SkiResortMod.Systems
         {
             if (e != Entity.Null && EntityManager.Exists(e) && EntityManager.TryGetComponent(e, out PrefabRef pr))
                 return m_PrefabSystem.GetPrefabName(pr.m_Prefab);
-            return "?";
+            return IsTrailEntity(e) ? "trail" : "?";
         }
 
         private string HitText(Entity hit)

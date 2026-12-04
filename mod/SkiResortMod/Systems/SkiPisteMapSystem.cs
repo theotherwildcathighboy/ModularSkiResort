@@ -374,13 +374,25 @@ namespace SkiResortMod.Systems
                 SkiRunCatalogSystem.RunRow row = m_Catalog.GetRow(i);
                 if (row.Gate != shown)
                     continue;   // shown Null = the Not linked entry → the unlinked runs
-                if (!EntityManager.Exists(row.Entity) ||
-                    !EntityManager.TryGetBuffer(row.Entity, isReadOnly: true, out DynamicBuffer<Game.Areas.Node> nodes) ||
-                    nodes.Length < 2)
+                if (!EntityManager.Exists(row.Entity))
                     continue;
                 m_Ring.Clear();
-                for (int k = 0; k < nodes.Length; k++)
-                    m_Ring.Add(nodes[k].m_Position);
+                if (row.IsTrail)
+                {
+                    // A trail row (T2c): its outline ring and heights from the catalog row (no Node buffer)
+                    if (row.OutlineXZ == null || row.OutlineXZ.Length < 2)
+                        continue;
+                    for (int k = 0; k < row.OutlineXZ.Length; k++)
+                        m_Ring.Add(new float3(row.OutlineXZ[k].x, row.OutlineY != null && k < row.OutlineY.Length ? row.OutlineY[k] : 0f,
+                            row.OutlineXZ[k].y));
+                }
+                else
+                {
+                    if (!EntityManager.TryGetBuffer(row.Entity, isReadOnly: true, out DynamicBuffer<Game.Areas.Node> nodes) || nodes.Length < 2)
+                        continue;
+                    for (int k = 0; k < nodes.Length; k++)
+                        m_Ring.Add(nodes[k].m_Position);
+                }
                 m_PieceA.Clear();
                 m_PieceB.Clear();
                 int room = Tuning.MaxSegments - m_Count;

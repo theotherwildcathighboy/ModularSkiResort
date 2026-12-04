@@ -372,6 +372,32 @@ namespace SkiResortMod.Systems
                     }
                 }
             }
+            // T2c: our trails are runs too (no area entity): an existing run, or a soft cat track, by their outline ring
+            TrailRunSource trails = World.GetOrCreateSystemManaged<TrailSystem>().RunSource;
+            int trailCount = trails.Count;
+            for (int i = 0; i < trailCount; i++)
+            {
+                RunSourceView v = trails.Get(i);
+                if (v.Outline == null || v.Outline.Length < 3 || v.Kind < 0)
+                    continue;
+                float2 lo = v.Outline[0], hi = v.Outline[0];
+                for (int k = 1; k < v.Outline.Length; k++)
+                {
+                    lo = math.min(lo, v.Outline[k]);
+                    hi = math.max(hi, v.Outline[k]);
+                }
+                if (!MathUtils.Intersect(new Bounds2(lo, hi), area))
+                    continue;
+                AutoObstacleKind kind = v.Kind == (int)RunKind.CatTrack ? AutoObstacleKind.CatTrack : AutoObstacleKind.ExistingRun;
+                float2[] ring = (float2[])v.Outline.Clone();   // the planner may hold it past the next trail change
+                m_Obstacles.Add(new AutoObstacle { Kind = kind, Ring = ring });
+                h = (h ^ (ulong)kind) * 1099511628211UL;
+                for (int k = 0; k < ring.Length; k++)
+                {
+                    h = (h ^ (ulong)(uint)math.asint(ring[k].x)) * 1099511628211UL;
+                    h = (h ^ (ulong)(uint)math.asint(ring[k].y)) * 1099511628211UL;
+                }
+            }
             m_ObstaclePrint = h;
             m_ObstacleMs = QuickRunsRules.MsSince(t0);
         }

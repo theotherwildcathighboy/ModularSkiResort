@@ -43,6 +43,7 @@ namespace SkiResortMod.Systems
         private TerrainSystem m_TerrainSystem;
         private EntityQuery m_MemberQuery;
         private EntityQuery m_DeletedAreaQuery;
+        private EntityQuery m_DeletedTrailQuery;
         private EntityQuery m_FreshRunQuery;
         private EntityQuery m_AllRunQuery;
 
@@ -102,6 +103,13 @@ namespace SkiResortMod.Systems
                     ComponentType.ReadOnly<PrefabRef>(),
                     ComponentType.ReadOnly<Deleted>(),
                 },
+                None = new[] { ComponentType.ReadOnly<Temp>() },
+            });
+            // T2c: a deleted trail (TrailSystem at PostTool, the sign cascade at Modification2) takes its props too (T5 re-places a converted
+            // run's props along its trail; T3 places guns and lights along trail edges).
+            m_DeletedTrailQuery = GetEntityQuery(new EntityQueryDesc
+            {
+                All = new[] { ComponentType.ReadOnly<SkiTrail>(), ComponentType.ReadOnly<Deleted>() },
                 None = new[] { ComponentType.ReadOnly<Temp>() },
             });
             m_FreshRunQuery = GetEntityQuery(new EntityQueryDesc
@@ -321,9 +329,14 @@ namespace SkiResortMod.Systems
         /// here reach the search tree at Modification5 like vanilla's own (SecondaryObjectSystem deletes in this phase too).</summary>
         private void CascadeDeletes()
         {
-            if (m_DeletedAreaQuery.IsEmptyIgnoreFilter)
+            if (m_DeletedAreaQuery.IsEmptyIgnoreFilter && m_DeletedTrailQuery.IsEmptyIgnoreFilter)
                 return;
             HashSet<Entity> gone = null;
+            using (var trails = m_DeletedTrailQuery.ToEntityArray(Allocator.Temp))
+            {
+                for (int i = 0; i < trails.Length; i++)
+                    (gone ??= new HashSet<Entity>()).Add(trails[i]);
+            }
             using (var areas = m_DeletedAreaQuery.ToEntityArray(Allocator.Temp))
             {
                 for (int i = 0; i < areas.Length; i++)

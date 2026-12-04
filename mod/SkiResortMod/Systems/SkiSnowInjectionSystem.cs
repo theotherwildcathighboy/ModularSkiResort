@@ -728,6 +728,7 @@ namespace SkiResortMod.Systems
         private PrefabSystem m_PrefabSystem;
         private SkiRunOwnershipSystem m_Ownership; // the bound test (IsRunBound)
         private SkiRunPropSystem m_RunProps;       // a cat track's gun switch (CatTrackGunsOn): Off opens on natural snow only (GetRunSnow)
+        private TrailSystem m_Trails;              // the shadowed-area test (T2c): a converted area is never injected or billed
 
         private EntityQuery m_RunScanQuery;        // live run polygons (prefab-filtered)
         private EntityQuery m_PrefabScanQuery;     // name-resolution fallback
@@ -1276,6 +1277,7 @@ namespace SkiResortMod.Systems
             m_PrefabSystem = World.GetOrCreateSystemManaged<PrefabSystem>();
             m_Ownership = World.GetOrCreateSystemManaged<SkiRunOwnershipSystem>();
             m_RunProps = World.GetOrCreateSystemManaged<SkiRunPropSystem>();
+            m_Trails = World.GetOrCreateSystemManaged<TrailSystem>();   // the shadowed-area test (T2c)
             m_ClimateSystem = World.GetOrCreateSystemManaged<ClimateSystem>();       // the season's name
 
             m_RunScanQuery = GetEntityQuery(new EntityQueryDesc
@@ -3253,6 +3255,8 @@ namespace SkiResortMod.Systems
                         // Anything else groomed = the groomed class (guns Off: no made snow, no snowmaking bill. SkiRunUpkeepSystem bills
                         // a lit groomed run's lights on top of the groomed rate).
                         Entity runPrefab = prefabRefs[i].m_Prefab;
+                        if (m_Trails.IsShadowedArea(entities[i]))
+                            continue;   // converted (T2c): no injection, measurement or bill; its trails stand for it (T3 snows them)
                         bool groomedPrefab = m_NightPrefabs.Contains(runPrefab) || m_SnowmakingPrefabs.Contains(runPrefab) ||
                                              m_GroomedPrefabs.Contains(runPrefab);
                         RunFeatures features = groomedPrefab ? m_RunProps.FeaturesOf(entities[i], m_Ownership.KindOf(runPrefab)) : RunFeatures.Unknown;

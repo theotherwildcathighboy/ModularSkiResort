@@ -39,6 +39,7 @@ namespace SkiResortMod.Systems
         private PrefabSystem m_PrefabSystem;
 
         private EntityQuery m_DeletedAreaQuery;
+        private EntityQuery m_DeletedTrailQuery;   // T2c: a deleted trail takes its member trees, like a deleted run area
         private EntityQuery m_MemberQuery;
         private EntityQuery m_PrefabScanQuery;
 
@@ -78,6 +79,19 @@ namespace SkiResortMod.Systems
                     ComponentType.ReadOnly<Area>(),
                     ComponentType.ReadOnly<Deleted>(),
                     ComponentType.ReadOnly<PrefabRef>(),
+                },
+                None = new[]
+                {
+                    ComponentType.ReadOnly<Temp>(),
+                },
+            });
+            // Our trails on their Deleted frame (TrailSystem's delete and the sign cascade tag them before this system, gate LATEDELETE).
+            m_DeletedTrailQuery = GetEntityQuery(new EntityQueryDesc
+            {
+                All = new[]
+                {
+                    ComponentType.ReadOnly<SkiTrail>(),
+                    ComponentType.ReadOnly<Deleted>(),
                 },
                 None = new[]
                 {
@@ -167,7 +181,7 @@ namespace SkiResortMod.Systems
                 }
 
                 // Steady state: near-free. No deleted area anywhere this frame.
-                if (m_DeletedAreaQuery.IsEmptyIgnoreFilter)
+                if (m_DeletedAreaQuery.IsEmptyIgnoreFilter && m_DeletedTrailQuery.IsEmptyIgnoreFilter)
                     return;
 
                 CollectDeletedRuns();
@@ -192,10 +206,20 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>Fills m_DeletedRuns with this frame's Deleted, non-Temp areas whose prefab is one of our runs.</summary>
+        /// <summary>Fills m_DeletedRuns with this frame's Deleted trails (T2c) and Deleted, non-Temp areas whose prefab is one of our runs.</summary>
         private void CollectDeletedRuns()
         {
             m_DeletedRuns.Clear();
+            if (!m_DeletedTrailQuery.IsEmptyIgnoreFilter)
+            {
+                using (var trails = m_DeletedTrailQuery.ToEntityArray(Allocator.Temp))
+                {
+                    for (int i = 0; i < trails.Length; i++)
+                        m_DeletedRuns.Add(trails[i]);
+                }
+            }
+            if (m_DeletedAreaQuery.IsEmptyIgnoreFilter)
+                return;
             using (var chunks = m_DeletedAreaQuery.ToArchetypeChunkArray(Allocator.Temp))
             {
                 var entityHandle = GetEntityTypeHandle();

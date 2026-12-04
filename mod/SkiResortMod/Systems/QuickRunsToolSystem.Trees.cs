@@ -974,6 +974,27 @@ namespace SkiResortMod.Systems
                         holes.Add(ring);
                 }
             }
+            // T2c: trail outlines are holes too (no filler tree on a trail)
+            TrailRunSource trails = World.GetOrCreateSystemManaged<TrailSystem>().RunSource;
+            int trailCount = trails.Count;
+            for (int i = 0; i < trailCount; i++)
+            {
+                RunSourceView v = trails.Get(i);
+                if (v.Outline == null || v.Outline.Length < 3)
+                    continue;
+                float2 lo = v.Outline[0], hi = v.Outline[0];
+                for (int k = 1; k < v.Outline.Length; k++)
+                {
+                    lo = math.min(lo, v.Outline[k]);
+                    hi = math.max(hi, v.Outline[k]);
+                }
+                if (!MathUtils.Intersect(new Bounds2(lo - HoleMarginM, hi + HoleMarginM), rb))
+                    continue;
+                var ring3 = new float3[v.Outline.Length];
+                for (int k = 0; k < ring3.Length; k++)
+                    ring3[k] = new float3(v.Outline[k].x, v.OutlineY != null && k < v.OutlineY.Length ? v.OutlineY[k] : 0f, v.Outline[k].y);
+                holes.Add(ring3);
+            }
             AddLiftCorridorHoles(holes, rb);
             if (m_Phase == ToolPhase.Preview)
             {

@@ -209,6 +209,7 @@ namespace SkiResortMod.Systems
                 {
                     m_Frames = 0;
                     SweepGates();
+                    ResortPresence.SetTrails(Trails().Count);   // the resort bit counts trails (T2c: a trails-only resort is a resort)
                 }
             }
             catch (Exception e)
@@ -628,6 +629,42 @@ namespace SkiResortMod.Systems
                 TerrainHeightData h = hd;
                 return TerrainUtils.SampleHeight(ref h, new float3(p.x, 0f, p.y));
             });
+        }
+
+        /// <summary>The terrain height at each plan point (0 without height data: the catalog re-rates on its terrain epoch). Null for null.</summary>
+        internal float[] HeightsAt(float2[] pts)
+        {
+            if (pts == null)
+                return null;
+            var y = new float[pts.Length];
+            TerrainHeightData hd = m_Terrain.GetHeightData(true);
+            if (!hd.isCreated)
+                return y;
+            for (int i = 0; i < pts.Length; i++)
+                y[i] = TerrainUtils.SampleHeight(ref hd, new float3(pts[i].x, 0f, pts[i].y));
+            return y;
+        }
+
+        /// <summary>The ownership bound test (a live sign in SkiRunBinding.m_Gate).</summary>
+        internal bool IsBound(Entity trail) => m_Ownership.IsBound(trail);
+
+        /// <summary>The trails as runs (T2c seam), one instance per system.</summary>
+        public TrailRunSource RunSource => m_RunSource ?? (m_RunSource = new TrailRunSource(this));
+        private TrailRunSource m_RunSource;
+
+        /// <summary>Is this old run area invisible to the run consumers (RunSourceRules.Shadowed): Hidden (T5 hides converted areas at load)
+        /// or the m_Source of a live trail. Main thread.</summary>
+        internal bool IsShadowedArea(Entity area) =>
+            area != Entity.Null && RunSourceRules.Shadowed(EntityManager.HasComponent<Hidden>(area), RunSource.IsSourceOfLiveTrail(area));
+
+        /// <summary>Another system tagged trails Deleted (the gate cascade): the caches and the T2c consumers rebuild.</summary>
+        internal void NoteDeletedElsewhere(int count, string source)
+        {
+            if (count <= 0)
+                return;
+            DeletedCount += count;
+            Version++;
+            Mod.Log.Info($"{Tag} [delete] {count} trail(s) deleted by {source} (no refund, no undo)");
         }
 
         /// <summary>The money the city has now (long.MaxValue without a city or PlayerMoney): the tool's cost color.</summary>

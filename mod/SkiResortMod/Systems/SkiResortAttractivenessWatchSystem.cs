@@ -4,6 +4,7 @@
 // Why ModificationEnd (Mod.cs): Cleanup strips Created / Updated / Applied before GameSimulation runs (CleanUpSystem.cs:24-32).
 // So a tool-made tag never reaches it. ModificationEnd runs last in MainLoop, before Cleanup (ModificationSystem.cs:19-26).
 // While the game is paused, this watcher runs the recompute at once (RecomputeWhilePaused).
+// A trail (1.1, T2c) carries no Created / Updated tag: its TrailSystem.Version counts every create, edit, bind and delete instead.
 // Bindings, lift census, ratings, settings, efficiency, lodge on/off and lift power raise no tag.
 // The attractiveness system compares them on its own tick.
 // Engine notes: EngineNotes/SkiResortAttractivenessWatchSystem.md
@@ -29,6 +30,8 @@ namespace SkiResortMod.Systems
         internal const string ReasonBoth = "buildings and ski runs changed";
 
         private SkiResortAttractivenessSystem m_Attractiveness;
+        private TrailSystem m_Trails;
+        private int m_TrailVersion;
         private Game.Simulation.SimulationSystem m_Simulation;   // selectedSpeed 0 = paused
         private EntityQuery m_BuildingEvents;
         private EntityQuery m_MergedEvents;   // a merged building (SkiMergedLodge) Updated or Deleted: moved, relocated, bulldozed
@@ -49,6 +52,7 @@ namespace SkiResortMod.Systems
         {
             base.OnCreate();
             m_Attractiveness = World.GetOrCreateSystemManaged<SkiResortAttractivenessSystem>();
+            m_Trails = World.GetOrCreateSystemManaged<TrailSystem>();
             m_Simulation = World.GetOrCreateSystemManaged<Game.Simulation.SimulationSystem>();
             m_BuildingEvents = GetEntityQuery(new EntityQueryDesc
             {
@@ -130,6 +134,7 @@ namespace SkiResortMod.Systems
             m_Disabled = false;
             m_ErrorLogged = false;
             Triggers = 0;
+            m_TrailVersion = m_Trails.Version;
             if (m_Armed)
                 Mod.Log.Info("Attractiveness [watch]: ARMED — ModificationEnd every frame (paused included): a lodge, ski school, " +
                              "patrol hut, lift station, Welcome Sign or ski run of ours Created, Updated or Deleted asks the attractiveness system to recompute " +
@@ -152,14 +157,17 @@ namespace SkiResortMod.Systems
                 EntityQuery areaQuery = present ? m_AreaEvents : m_AreaCreated;
                 bool buildingEvents = !buildingQuery.IsEmptyIgnoreFilter;
                 bool areaEvents = !areaQuery.IsEmptyIgnoreFilter;
-                if (!buildingEvents && !areaEvents)
+                int trailVersion = m_Trails.Version;
+                bool trailEvents = trailVersion != m_TrailVersion;
+                if (!buildingEvents && !areaEvents && !trailEvents)
                     return;
                 GameManager gm = GameManager.instance;
                 if (gm == null || gm.isGameLoading)
                     return;
 
                 bool buildings = buildingEvents && (AnyWatched(buildingQuery, areas: false) || !m_MergedEvents.IsEmptyIgnoreFilter);
-                bool runs = areaEvents && AnyWatched(areaQuery, areas: true);
+                bool runs = (areaEvents && AnyWatched(areaQuery, areas: true)) || trailEvents;
+                m_TrailVersion = trailVersion;
                 if (!buildings && !runs)
                     return;
 

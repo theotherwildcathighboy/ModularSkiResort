@@ -2314,8 +2314,11 @@ namespace SkiResortMod.Systems
         {
             if (m_Ownership.IsLiveGate(entity))
                 return "sign";
-            if (entity == Entity.Null || !EntityManager.Exists(entity) || EntityManager.HasComponent<Deleted>(entity) ||
-                !EntityManager.TryGetComponent(entity, out PrefabRef prefabRef))
+            if (entity == Entity.Null || !EntityManager.Exists(entity) || EntityManager.HasComponent<Deleted>(entity))
+                return null;
+            if (EntityManager.HasComponent<SkiTrail>(entity))
+                return "run";   // a trail is a run (T2c): its name is a NameSystem custom name like an area run's
+            if (!EntityManager.TryGetComponent(entity, out PrefabRef prefabRef))
                 return null;
             if (m_Ownership.IsRunPrefab(prefabRef.m_Prefab))
                 return "run";
@@ -2737,6 +2740,11 @@ namespace SkiResortMod.Systems
 
         private void ApplyFocusRun(Entity run, string source)
         {
+            if (EntityManager.Exists(run) && !EntityManager.HasComponent<Deleted>(run) && EntityManager.HasComponent<SkiTrail>(run))
+            {
+                FocusTrail(run, source);
+                return;
+            }
             if (!EntityManager.Exists(run) || EntityManager.HasComponent<Deleted>(run) ||
                 !EntityManager.TryGetComponent(run, out PrefabRef prefabRef) || m_Ownership.KindOf(prefabRef.m_Prefab) < 0 ||
                 !EntityManager.TryGetComponent(run, out Game.Areas.Geometry geometry))
@@ -2941,6 +2949,36 @@ namespace SkiResortMod.Systems
 
         /// <summary>The shared camera move (Engine notes: Focus). follow != Null: the orbit camera follows it.
         /// Else it flies to <paramref name="point"/> and follows nothing.</summary>
+        /// <summary>The camera fly to a trail (T2c): no follow (a trail has no transform), the pivot on its outline center, the zoom from the
+        /// outline's extent like a run area's bounds.</summary>
+        private void FocusTrail(Entity trail, string source)
+        {
+            if (!((IRunSource)m_Catalog).TryGet(trail, out RunSourceView v) || v.Outline == null || v.Outline.Length < 2)
+            {
+                Mod.Log.Info($"Hub [focus] refused — trail {Ent(trail)} has no outline in the catalog yet ({source})");
+                LastTriggerText = $"focusRun {Ent(trail)}: refused";
+                return;
+            }
+            float2 lo = v.Outline[0], hi = v.Outline[0];
+            for (int k = 1; k < v.Outline.Length; k++)
+            {
+                lo = math.min(lo, v.Outline[k]);
+                hi = math.max(hi, v.Outline[k]);
+            }
+            float2 half = (hi - lo) * 0.5f, c = (hi + lo) * 0.5f;
+            float y = v.TopNode.y;
+            if (!Fly(Entity.Null, new float3(c.x, y, c.y), math.length(half) * Tuning.FocusZoomFactor, out float zoom, out string failure))
+            {
+                Mod.Log.Warn($"Hub [focus] trail {Ent(trail)} refused — {failure} ({source})");
+                LastTriggerText = $"focusRun {Ent(trail)}: {failure}";
+                return;
+            }
+            string name = RunName(trail);
+            Mod.Log.Info($"Hub [focus] trail {Ent(trail)} \"{name}\" zoom={zoom:F0} (outline {half.x * 2f:F0} x {half.y * 2f:F0} m, " +
+                         $"center {c.x:F0}, {c.y:F0}) ({source})");
+            LastTriggerText = $"focusRun {Ent(trail)} \"{name}\": zoom {zoom:F0}";
+        }
+
         private bool Fly(Entity follow, float3 point, float wantedZoom, out float zoom, out string failure)
         {
             zoom = 0f;

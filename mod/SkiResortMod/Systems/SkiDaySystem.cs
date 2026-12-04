@@ -183,6 +183,11 @@ namespace SkiResortMod.Systems
         private NativeList<LodgeJob> m_Lodges;
         private NativeList<SiteOut> m_SiteOut;
         private NativeList<Entity> m_SiteRuns, m_SiteStations;
+        // T2c: a trail member has no Geometry / Node. Its outline ring (the catalog row's OutlineXZ) goes to the site job here: per site run
+        // (aligned with m_SiteRuns) the span (start, count) in m_SiteRingPoints, count 0 for an area run.
+        private NativeList<int2> m_SiteRunRings;
+        private NativeList<float2> m_SiteRingPoints;
+        private SkiRunCatalogSystem m_Catalog;
         private NativeList<SkiDayRules.ClassTrack> m_Tracks;   // RW in ResolveJob, RO in ClaimJob
         private NativeList<ClaimOut> m_ClaimOut;
         private NativeList<ResolveOut> m_ResolveOut;           // areas + 1 (orphan row)
@@ -612,6 +617,7 @@ namespace SkiResortMod.Systems
             m_ResourceBuyer = World.GetExistingSystemManaged<ResourceBuyerSystem>();
             m_NameSystem = World.GetOrCreateSystemManaged<Game.UI.NameSystem>();
             m_Attraction = World.GetOrCreateSystemManaged<SkiResortAttractivenessSystem>();
+            m_Catalog = World.GetOrCreateSystemManaged<SkiRunCatalogSystem>();
             m_Ticket = World.GetOrCreateSystemManaged<SkiLiftTicketSystem>();
             m_SnowLine = World.GetOrCreateSystemManaged<SnowLineSystem>();
             m_LiftCensus = World.GetOrCreateSystemManaged<LiftCensusSystem>();
@@ -764,6 +770,8 @@ namespace SkiResortMod.Systems
             m_SiteOut = new NativeList<SiteOut>(8, Allocator.Persistent);
             m_SiteRuns = new NativeList<Entity>(32, Allocator.Persistent);
             m_SiteStations = new NativeList<Entity>(16, Allocator.Persistent);
+            m_SiteRunRings = new NativeList<int2>(32, Allocator.Persistent);
+            m_SiteRingPoints = new NativeList<float2>(64, Allocator.Persistent);
             m_Tracks = new NativeList<SkiDayRules.ClassTrack>(12, Allocator.Persistent);
             m_ClaimOut = new NativeList<ClaimOut>(4, Allocator.Persistent);
             m_ResolveOut = new NativeList<ResolveOut>(5, Allocator.Persistent);
@@ -830,6 +838,8 @@ namespace SkiResortMod.Systems
             if (m_SiteOut.IsCreated) m_SiteOut.Dispose();
             if (m_SiteRuns.IsCreated) m_SiteRuns.Dispose();
             if (m_SiteStations.IsCreated) m_SiteStations.Dispose();
+            if (m_SiteRunRings.IsCreated) m_SiteRunRings.Dispose();
+            if (m_SiteRingPoints.IsCreated) m_SiteRingPoints.Dispose();
             if (m_Tracks.IsCreated) m_Tracks.Dispose();
             if (m_ClaimOut.IsCreated) m_ClaimOut.Dispose();
             if (m_ResolveOut.IsCreated) m_ResolveOut.Dispose();
@@ -965,6 +975,8 @@ namespace SkiResortMod.Systems
             m_SiteOut.Clear();
             m_SiteRuns.Clear();
             m_SiteStations.Clear();
+            m_SiteRunRings.Clear();
+            m_SiteRingPoints.Clear();
             m_Tracks.Clear();
             m_ClaimOut.Clear();
             m_ResolveOut.Clear();
@@ -3202,6 +3214,21 @@ namespace SkiResortMod.Systems
             return lodgeIndex >= 0 && lodgeIndex < SkiCatalog.Lodges.Count ? SkiCatalog.Lodges[lodgeIndex].Id : "?";
         }
 
+        /// <summary>A site run and its ring span: a trail's outline (the catalog row, IRunSource) for the site job, none for an area run (the
+        /// job reads its Geometry and Node buffer). Main thread.</summary>
+        private void AddSiteRun(Entity run)
+        {
+            m_SiteRuns.Add(run);
+            int start = m_SiteRingPoints.Length, count = 0;
+            if (((IRunSource)m_Catalog).TryGet(run, out RunSourceView v) && v.IsTrail && v.Outline != null)
+            {
+                for (int k = 0; k < v.Outline.Length; k++)
+                    m_SiteRingPoints.Add(v.Outline[k]);
+                count = v.Outline.Length;
+            }
+            m_SiteRunRings.Add(new int2(start, count));
+        }
+
         /// <summary>One AreaJob per live sign (CopySigns order). The job holds the sign's active lodges (the sign itself excluded, one area
         /// per lodge), its member runs and lift stations, score inputs and powder, and tracks from AreaMemory. Main thread, between jobs
         /// (step 1 completed them). No EntityManager read.</summary>
@@ -3211,6 +3238,8 @@ namespace SkiResortMod.Systems
             m_Lodges.Clear();
             m_SiteRuns.Clear();
             m_SiteStations.Clear();
+            m_SiteRunRings.Clear();
+            m_SiteRingPoints.Clear();
             m_Tracks.Clear();
             m_AreaOfSign.Clear();
             m_LodgeIndex.Clear();
@@ -3260,7 +3289,7 @@ namespace SkiResortMod.Systems
                 for (int i = 0; i < m_RunScratch.Count; i++)
                 {
                     if (m_RunScratch[i] != Entity.Null)
-                        m_SiteRuns.Add(m_RunScratch[i]);
+                        AddSiteRun(m_RunScratch[i]);
                 }
                 for (int i = 0; i < m_StationScratch.Count; i++)
                 {
@@ -3431,6 +3460,8 @@ namespace SkiResortMod.Systems
                     Areas = areaArray,
                     Lodges = lodgeArray,
                     Runs = m_SiteRuns.AsArray(),
+                    RunRings = m_SiteRunRings.AsArray(),
+                    RingPoints = m_SiteRingPoints.AsArray(),
                     Stations = m_SiteStations.AsArray(),
                     Out = siteArray,
                 };

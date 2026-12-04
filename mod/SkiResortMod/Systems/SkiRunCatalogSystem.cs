@@ -32,7 +32,7 @@ using Unity.Mathematics;
 
 namespace SkiResortMod.Systems
 {
-    public sealed partial class SkiRunCatalogSystem : GameSystemBase
+    public sealed partial class SkiRunCatalogSystem : GameSystemBase, IRunSource
     {
         private static class Tuning
         {
@@ -90,6 +90,9 @@ namespace SkiResortMod.Systems
         /// <summary>Why-text of a coalesced panel-open rebuild on one of our bound runs (a signature reason, like the closed one)</summary>
         private const string WhyRunChanged = "run changed";
 
+        /// <summary>Why-text of a rebuild after TrailSystem.Version moved (a trail created, deleted, re-linked or renamed; a signature reason)</summary>
+        private const string WhyTrailsChanged = "trails changed";
+
         /// <summary>One run of ours, as the hub sends it (mod/SkiResortUI/src/bindings.ts RunRow) plus the ordering keys. LengthM /
         /// DropM are the rated values when Approx is false.</summary>
         public struct RunRow
@@ -111,6 +114,8 @@ namespace SkiResortMod.Systems
             public float CenterZ;
 
             public Entity Gate;
+            public bool IsTrail;         // a 1.1 trail row (SkiTrail, rated on its outline ring; T2c), else a 1.0.x run area
+            public bool Open;            // not closed by the player (a trail flag; an area run is always open here)
             public byte RateState;
             public sbyte Band;           // -1 pending, -2 cannot be rated (states 2-4), else SlopeBand 0..4 (SkiSlopeClassifier.cs:441-448)
             public float GradePct, SteepestPct;
@@ -166,6 +171,8 @@ namespace SkiResortMod.Systems
         private const string OrdinalPlaceholder = "{N}", NamePlaceholder = "{NAME}";
 
         private SkiRunOwnershipSystem m_Ownership;
+        private TrailSystem m_TrailSystem;   // the trail rows (T2c): TrailSystem.RunSource, and the shadowed-area test
+        private int m_SigTrails = int.MinValue;
         private SkiRunPropSystem m_RunProps;
         private NameSystem m_NameSystem;
         private TerrainSystem m_TerrainSystem;
@@ -429,6 +436,52 @@ namespace SkiResortMod.Systems
         /// SlopeResult.MaxHeight / MinHeight when state 1, else NaN. False when the run is unknown or pending. Works whether or not the
         /// hub was ever opened. "Current" = the rating's outline key matched the row's key at the last rebuild (ApplyRating). The next rebuild
         /// sees an outline edited since that rebuild (hub open: that frame, closed: within ClosedMinRebuildIntervalS).</summary>
+        // ---- IRunSource (T2c): the union every run consumer reads. Rows = the 1.0.x run areas (shadowed ones left out) + the trails, in
+        //      display order. Version = RatingRevision (any fact a consumer reads moved, a run arrived or left, a load). Main thread.
+
+        int IRunSource.Version => RatingRevision;
+        int IRunSource.Count => m_Rows.Count;
+        RunSourceView IRunSource.Get(int index) => ViewOf(m_Rows[index]);
+
+        bool IRunSource.TryGet(Entity run, out RunSourceView view)
+        {
+            if (TryGetRow(run, out RunRow row))
+            {
+                view = ViewOf(row);
+                return true;
+            }
+            view = default;
+            return false;
+        }
+
+        /// <summary>The seam's view of a row: the rated heights when rated, else the node estimates (the same rule as RunFacts).</summary>
+        internal static RunSourceView ViewOf(in RunRow row)
+        {
+            return new RunSourceView
+            {
+                Run = row.Entity,
+                Gate = row.Gate,
+                Bound = row.Bound,
+                Kind = row.Kind,
+                Features = row.Features,
+                IsTrail = row.IsTrail,
+                RateState = row.RateState,
+                Band = row.RateState == RateRated && row.Band >= 0 ? (SlopeBand)row.Band : SlopeBand.Flat,
+                AreaM2 = row.AreaM2,
+                LengthM = row.LengthM,
+                VerticalM = row.DropM,
+                TopM = row.TopM,
+                BottomM = row.BottomM,
+                Top = row.NodeTopPos.xz,
+                Bottom = new float2(row.CenterX, row.CenterZ),
+                Center = new float2(row.CenterX, row.CenterZ),
+                TopNode = row.NodeTopPos,
+                Outline = row.OutlineXZ,
+                OutlineY = row.OutlineY,
+                Open = row.Open,
+            };
+        }
+
         public bool TryGetRating(Entity run, out byte state, out sbyte band, out float topM, out float bottomM)
         {
             if (TryGetRow(run, out RunRow row) && row.RateState != RatePending)
@@ -451,6 +504,7 @@ namespace SkiResortMod.Systems
         {
             base.OnCreate();
             m_Ownership = World.GetOrCreateSystemManaged<SkiRunOwnershipSystem>();
+            m_TrailSystem = World.GetOrCreateSystemManaged<TrailSystem>();
             m_RunProps = World.GetOrCreateSystemManaged<SkiRunPropSystem>();
             m_NameSystem = World.GetOrCreateSystemManaged<NameSystem>();
             m_TerrainSystem = World.GetOrCreateSystemManaged<TerrainSystem>();
@@ -581,6 +635,7 @@ namespace SkiResortMod.Systems
             m_RebuildRequest = null;
             m_SoonRequest = null;
             m_SigBindGeneration = int.MinValue;
+            m_SigTrails = int.MinValue;
             m_SigNames = -1;
             m_NextHeartbeat = 0f;
             m_LastHash = 0;
@@ -763,6 +818,8 @@ namespace SkiResortMod.Systems
                 return WhyRunChanged;   // Rebuild clears the pending flag
             if (m_Ownership.BindGeneration != m_SigBindGeneration)
                 return "bind generation";
+            if (m_TrailSystem.Version != m_SigTrails)
+                return WhyTrailsChanged;
             if (m_NamesGeneration != m_SigNames)
                 return "language";
             return now >= m_NextHeartbeat ? WhyHeartbeat : null;
@@ -773,7 +830,8 @@ namespace SkiResortMod.Systems
         /// ClosedMinRebuildIntervalS. Otherwise the heartbeat triggers it. Per frame: one IsEmptyIgnoreFilter, one int compare, two float compares.</summary>
         private string ClosedSignatureWhy(float now)
         {
-            if (!m_RunChangeQuery.IsEmptyIgnoreFilter || m_Ownership.BindGeneration != m_SigBindGeneration)
+            if (!m_RunChangeQuery.IsEmptyIgnoreFilter || m_Ownership.BindGeneration != m_SigBindGeneration ||
+                m_TrailSystem.Version != m_SigTrails)
                 m_ClosedChangePending = true;
             if (m_ClosedChangePending && now - m_LastRebuildTime >= Tuning.ClosedMinRebuildIntervalS)
             {
@@ -792,6 +850,7 @@ namespace SkiResortMod.Systems
             // The signature this rebuild answers (read before the walk, so a change during it re-runs). Any rebuild answers a pending
             // panel-open run change (it walks every run).
             m_SigBindGeneration = m_Ownership.BindGeneration;
+            m_SigTrails = m_TrailSystem.Version;
             m_SigNames = m_NamesGeneration;
             m_OpenChangePending = false;
             m_SoonRequest = null;
@@ -965,7 +1024,7 @@ namespace SkiResortMod.Systems
         /// <summary>Signature-driven rebuilds with an unchanged result are counted, not logged</summary>
         private static bool IsSignatureWhy(string why)
         {
-            return why == WhyRunChanged || why == "bind generation" || why == "language" || why == WhyRunChangedClosed;
+            return why == WhyRunChanged || why == "bind generation" || why == "language" || why == WhyRunChangedClosed || why == WhyTrailsChanged;
         }
 
         /// <summary>RatingRevision++ when the hash of every RunFacts field moved</summary>
@@ -1071,8 +1130,13 @@ namespace SkiResortMod.Systems
         /// and geometry. The code reads the node buffers and the bound test after it releases the chunk array.</summary>
         private void CollectRuns()
         {
+            TrailRunSource trails = m_TrailSystem.RunSource;
+            int trailCount = trails.Count;   // refreshes the trail views and the converted-area set before the chunk walk
             if (m_RunQuery.IsEmptyIgnoreFilter)
+            {
+                CollectTrailRows(trails, trailCount);
                 return;
+            }
             m_RunQuery.CompleteDependency();
             var entityHandle = GetEntityTypeHandle();
             var prefabRefHandle = GetComponentTypeHandle<PrefabRef>(isReadOnly: true);
@@ -1089,6 +1153,8 @@ namespace SkiResortMod.Systems
                         int kind = m_Ownership.KindOf(prefabRefs[i].m_Prefab);
                         if (kind < 0)
                             continue;
+                        if (m_TrailSystem.IsShadowedArea(entities[i]))
+                            continue;   // converted (hidden, or the m_Source of a live trail): its trails stand for it (T2c)
                         Game.Areas.Geometry g = geometries[i];
                         m_Scratch.Add(new RunRow
                         {
@@ -1099,14 +1165,18 @@ namespace SkiResortMod.Systems
                             TopY = Finite(g.m_Bounds.max.y),
                             CenterX = Finite(g.m_CenterPosition.x),
                             CenterZ = Finite(g.m_CenterPosition.z),
+                            Open = true,
                         });
                     }
                 }
             }
+            CollectTrailRows(trails, trailCount);
 
             for (int r = 0; r < m_Scratch.Count; r++)
             {
                 RunRow row = m_Scratch[r];
+                if (row.IsTrail)
+                    continue;   // filled by CollectTrailRows
                 SkiRunName pick = EntityManager.HasComponent<SkiRunName>(row.Entity)
                     ? EntityManager.GetComponentData<SkiRunName>(row.Entity) : new SkiRunName(SkiRunNameRules.None, SkiRunNameRules.FormNone);
                 row.NameIndex = pick.m_Index;
@@ -1152,6 +1222,43 @@ namespace SkiResortMod.Systems
                 // The bound test, returning the sign (the run's resort)
                 row.Bound = m_Ownership.TryGetBoundGate(row.Entity, out row.Gate);
                 m_Scratch[r] = row;
+            }
+        }
+
+        /// <summary>The trail rows (T2c): one per live trail of TrailSystem.RunSource, in the shape of an area row. The outline is the trail
+        /// ring (RunSourceRules.TrailRing) with its terrain heights: the node estimates, the rating keys and the top node come from it
+        /// (RunSourceRules.RingFacts, the RingMetrics arithmetic), and RateOne rates it like an area ring. The ring arrays are the source's
+        /// objects, new only when the trail changed. Kind = RunSourceRules.KindOf; area = spine x width (TrailRules.AreaM2, the fee
+        /// area); bound = the ownership test on its SkiRunBinding.</summary>
+        private void CollectTrailRows(TrailRunSource trails, int count)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                RunSourceView v = trails.Get(i);
+                if (v.Kind < 0 || v.Outline == null)
+                    continue;
+                var row = new RunRow
+                {
+                    Entity = v.Run,
+                    IsTrail = true,
+                    Kind = v.Kind,
+                    Features = v.Features,
+                    AreaM2 = Finite(v.AreaM2),
+                    CenterX = Finite(v.Center.x),
+                    CenterZ = Finite(v.Center.y),
+                    Open = v.Open,
+                    OutlineXZ = v.Outline,
+                    OutlineY = v.OutlineY,
+                };
+                RunSourceRules.RingFacts(v.Outline, v.OutlineY, out row.NodeLengthM, out row.NodeDropM, out row.NodeTopM,
+                    out row.NodeBottomM, out row.Key, out row.YKey, out row.NodeTopPos);
+                row.TopY = row.NodeTopM;
+                SkiRunName pick = EntityManager.HasComponent<SkiRunName>(v.Run)
+                    ? EntityManager.GetComponentData<SkiRunName>(v.Run) : new SkiRunName(SkiRunNameRules.None, SkiRunNameRules.FormNone);
+                row.NameIndex = pick.m_Index;
+                row.NameForm = pick.m_Form;
+                row.Bound = m_Ownership.TryGetBoundGate(v.Run, out row.Gate);
+                m_Scratch.Add(row);
             }
         }
 
@@ -1445,7 +1552,19 @@ namespace SkiResortMod.Systems
 
             long t0 = Stopwatch.GetTimestamp();
             int n = 0;
-            if (EntityManager.HasBuffer<Game.Areas.Node>(entry.Run))
+            if (row.IsTrail)
+            {
+                // A trail rates on its outline ring (T2c call 1: the area rater, so a converted run keeps its band). The ring heights are
+                // the terrain now (an area ring carries its nodes' snapped heights).
+                float2[] ring = row.OutlineXZ;
+                n = ring == null ? 0 : ring.Length;
+                if (m_RateNodes.Length < n)
+                    m_RateNodes = new float3[math.max(n, m_RateNodes.Length * 2)];
+                TerrainHeightData th = hd;
+                for (int k = 0; k < n; k++)
+                    m_RateNodes[k] = new float3(ring[k].x, TerrainUtils.SampleHeight(ref th, new float3(ring[k].x, 0f, ring[k].y)), ring[k].y);
+            }
+            else if (EntityManager.HasBuffer<Game.Areas.Node>(entry.Run))
             {
                 DynamicBuffer<Game.Areas.Node> nodes = EntityManager.GetBuffer<Game.Areas.Node>(entry.Run, isReadOnly: true);
                 n = nodes.Length;
