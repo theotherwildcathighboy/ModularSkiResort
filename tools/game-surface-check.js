@@ -53,6 +53,15 @@ const MOD_DIR = path.join(ROOT, "mod", "SkiResortMod");
 const MOD_CS = path.join(MOD_DIR, "Mod.cs");
 const MIRROR = path.join(ROOT, "gamedata-mirror", "ImportedData");
 const DEFAULT_LOCK = path.join(__dirname, "game-surface.lock");
+// The main checkout of a git worktree: its .git file names <main>/.git/worktrees/<name>. null in a normal checkout.
+function mainCheckout() {
+  try {
+    const m = fs.readFileSync(path.join(ROOT, ".git"), "utf8").match(/^gitdir:\s*(.+?)[\\/]\.git[\\/]worktrees[\\/]/m);
+    return m ? path.resolve(ROOT, m[1]) : null;
+  } catch {
+    return null;
+  }
+}
 // An exit code wraps at 256, so a count alone could read as success.
 const FATAL = 100;
 
@@ -1018,8 +1027,12 @@ function main() {
   const lockText = fs.existsSync(lockPath) ? fs.readFileSync(lockPath, "utf8") : null;
   const lock = lockText ? parseLock(lockText) : null;
 
-  // Beside the repo in a normal checkout. An extra level up from a worktree under ClaudeProjects is the same folder.
-  const defaultTree = (v) => path.resolve(ROOT, "..", "tools", "decompile", v);
+  // Beside the repo; a git worktree has none there, so the main checkout's neighbor is tried next.
+  const defaultTree = (v) => {
+    const beside = path.resolve(ROOT, "..", "tools", "decompile", v);
+    const main = fs.existsSync(beside) ? null : mainCheckout();
+    return main ? path.resolve(main, "..", "tools", "decompile", v) : beside;
+  };
 
   if (flag("write") || flag("list")) {
     const tree = arg("decompile") ? path.resolve(arg("decompile")) : lock ? defaultTree(lock.version) : null;

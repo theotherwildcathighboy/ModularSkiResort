@@ -23,7 +23,7 @@
 #   user-paths  node tools\check-no-user-paths.js passes (tracked files: no absolute user path, no owner name)
 #   surface     node tools\game-surface-check.js --require-decompile passes. The code, the prefabs, the vanilla references and the
 #               tested-version strings all match tools\game-surface.lock. The lock matches the decompile of the game it names
-#               (docs/PIPELINE.md section 7)
+#               (docs/PIPELINE.md section 7). In a git worktree the decompile beside the main checkout is used; -DecompileDir names another
 #   version     one release number (T255): the built SkiResortMod.dll carries AssemblyVersion and FileVersion = ModVersion in
 #               Properties/PublishConfiguration.xml plus ".0" (1.0.3 and 1.0.3.0). The csproj derives both from ModVersion; old saves
 #               resolve our types through the [FormerlySerializedAs] self-aliases (tests/SaveBatch SL-A), so the version may move
@@ -31,7 +31,7 @@
 #               the commit pushed and a clean tracked tree: a dirty tree builds code CI never saw). -SkipCi leaves the check out for an
 #               offline dry run. Never skip it for a real upload
 
-param([string]$DeployDir, [switch]$SkipCi)
+param([string]$DeployDir, [switch]$SkipCi, [string]$DecompileDir)
 
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
@@ -210,7 +210,9 @@ try {
 }
 
 try {
-    $out = @(& node (Join-Path $root "tools\game-surface-check.js") --require-decompile)
+    $surfaceArgs = @("--require-decompile")
+    if ($DecompileDir) { $surfaceArgs += "--decompile=$((Resolve-Path -LiteralPath $DecompileDir).Path)" }
+    $out = @(& node (Join-Path $root "tools\game-surface-check.js") @surfaceArgs)
     $code = $LASTEXITCODE
     $last = if ($out.Count -gt 0) { $out[$out.Count - 1] } else { "no output" }
     if ($code -eq 0) { Add-Result "surface" "PASS" $last }

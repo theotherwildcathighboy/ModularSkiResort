@@ -117,7 +117,8 @@ namespace SkiTestBridge
         private readonly Dictionary<Entity, string> m_LcPrefabNames = new Dictionary<Entity, string>();
 
         // args: action = begin (save: a label for the report) | report (month, default true; speed, default 8; motionFrames, default 300;
-        // monthTimeoutMinutes, default 45) | status | census (counts now, no motion, no logs).
+        // monthTimeoutMinutes, default 45) | status | census (counts now, no motion, no logs) | citizens (probe LQ2: 100 sample rows
+        // [index, version, m_PseudoRandom, m_BirthDay]; with `rows` from before a save and load, how many entity ids still name that citizen).
         private JObject LoadCheckCommand(JObject args)
         {
             string action = (string)args["action"] ?? "status";
@@ -128,7 +129,8 @@ namespace SkiTestBridge
                 case "report": return LoadCheckStart(args);
                 case "status": return LoadCheckStatus();
                 case "census": return new JObject { ["census"] = LcCensus(null, null) };
-                default: throw new ArgumentException($"loadcheck: unknown action '{action}' (begin, loadMark, report, status, census)");
+                case "citizens": return LcCitizens(args["rows"] as JArray);
+                default: throw new ArgumentException($"loadcheck: unknown action '{action}' (begin, loadMark, report, status, census, citizens)");
             }
         }
 
@@ -691,6 +693,50 @@ namespace SkiTestBridge
             if (!m_LcPrefabNames.TryGetValue(prefab, out string name))
                 m_LcPrefabNames[prefab] = name = m_Prefabs.GetPrefabName(prefab);
             return name;
+        }
+
+        /// <summary>LQ2: do citizen entity ids (index, version) survive a save and load? The mod's lunch share, resident roll and pass
+        /// share hash on them. m_PseudoRandom and m_BirthDay are saved fields, so they identify the citizen across the load.</summary>
+        private JObject LcCitizens(JArray rows)
+        {
+            EntityManager em = EntityManager;
+            EntityQuery q = GetEntityQuery(ComponentType.ReadOnly<Game.Citizens.Citizen>(), ComponentType.Exclude<Deleted>(), ComponentType.Exclude<Game.Tools.Temp>());
+            using (NativeArray<Entity> all = q.ToEntityArray(Allocator.Temp))
+            {
+                if (rows == null)
+                {
+                    var sample = new JArray();
+                    int step = math.max(1, all.Length / 100);
+                    for (int i = 0; i < all.Length && sample.Count < 100; i += step)
+                    {
+                        Game.Citizens.Citizen z = em.GetComponentData<Game.Citizens.Citizen>(all[i]);
+                        sample.Add(new JArray(all[i].Index, all[i].Version, z.m_PseudoRandom, z.m_BirthDay));
+                    }
+                    return new JObject { ["citizens"] = all.Length, ["rows"] = sample };
+                }
+                var keys = new HashSet<long>();
+                foreach (Entity e in all)
+                {
+                    Game.Citizens.Citizen z = em.GetComponentData<Game.Citizens.Citizen>(e);
+                    keys.Add(((long)z.m_PseudoRandom << 16) | (ushort)z.m_BirthDay);
+                }
+                int same = 0, otherCitizen = 0, gone = 0, stillPresent = 0;
+                foreach (JArray row in rows)
+                {
+                    var e = new Entity { Index = (int)row[0], Version = (int)row[1] };
+                    ushort random = (ushort)row[2];
+                    short birth = (short)row[3];
+                    if (keys.Contains(((long)random << 16) | (ushort)birth))
+                        stillPresent++;
+                    if (!em.Exists(e) || !em.HasComponent<Game.Citizens.Citizen>(e))
+                        gone++;
+                    else if (em.GetComponentData<Game.Citizens.Citizen>(e).m_PseudoRandom == random && em.GetComponentData<Game.Citizens.Citizen>(e).m_BirthDay == birth)
+                        same++;
+                    else
+                        otherCitizen++;
+                }
+                return new JObject { ["asked"] = rows.Count, ["sameEntity"] = same, ["otherCitizen"] = otherCitizen, ["noCitizen"] = gone, ["citizenStillInCity"] = stillPresent };
+            }
         }
 
         /// <summary>Counts of live (not Deleted, not Temp) entities. With `positions`, also records every carrier's position for the
