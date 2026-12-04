@@ -2,8 +2,8 @@
  * src/hub/fit.tsx - "never a scrollbar": the fold rows and the view pager.
  * The panel keeps a fixed height (HubPanel .panelFixed). Its content must fit at UI text scale 1.0 and 1.25 (harness/layout-check.js,
  * tools/test-hub-layout.js).
- * Fold: a section header row with a chevron. One fold per view is open at a time (accordion), so a view's height is its closed
- * height plus its tallest fold. Rows render flat, so useViewPager can page them when a view is still taller than the box.
+ * Fold: a section header row with a chevron. Folds open and close independently (T299, 1.1), so a view's height is its closed
+ * height plus every open fold; the pager pages what no longer fits. Rows render flat, so useViewPager can page them when a view is still taller than the box.
  * FitContext carries the panel body's ref. Without it nothing is measured.
  * The fold and pager buttons pass focusKey={FOCUS_DISABLED} like every hub control (rule R15). The hub is mouse-only and never
  * takes the game's key focus.
@@ -15,7 +15,7 @@ import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
 import { Unit } from "cs2/l10n";
 import { useT } from "../l10n";
-import { folds$, openFold, toggleFold } from "./hubState";
+import { foldLast$, folds$, isFoldOpen, toggleFold } from "./hubState";
 import { PAGER_DOTS_MAX, anchoredPage, cssPx, nextPageTitleRow, rootFontPx } from "./hubRules";
 import { HUB_FMT, HUB_LOC } from "./hubText";
 import { Glyph, LocText, MarkSlot, Tip, cx, numArg } from "./parts";
@@ -27,7 +27,7 @@ export const GLYPH_FOLD_OPEN = "Media/Glyphs/ThickStrokeArrowDown.svg";
 /** The panel body (HubPanel's `.body`): what the pager measures against */
 export const FitContext = createContext<RefObject<HTMLDivElement> | null>(null);
 
-/** A fold: a header row (label, optional value) with a chevron. Its children render only while it is the view's open fold */
+/** A fold: a header row (label, optional value) with a chevron. Its children render only while it is open. Folds are independent (T299). */
 export function Fold({ view, id, label, value, mark, tip, header, children }: {
   view: string;
   id: string;
@@ -40,11 +40,12 @@ export function Fold({ view, id, label, value, mark, tip, header, children }: {
   children: ReactNode;
 }): JSX.Element {
   const folds = useValue(folds$);
-  const open = openFold(folds, view) === id;
+  const open = isFoldOpen(folds, view, id);
+  const last = useValue(foldLast$) === view + "|" + id;
   return (
     <>
       <Tip tip={tip}>
-        <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.infoLine, styles.foldRow, header && styles.infoHeader, open && styles.foldRowOpen) }}
+        <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.infoLine, styles.foldRow, header && styles.infoHeader, open && styles.foldRowOpen, last && styles.foldRowLast) }}
           onSelect={() => toggleFold(view, id)}>
           <Glyph src={open ? GLYPH_FOLD_OPEN : GLYPH_FOLD_CLOSED} className={styles.foldMark} />
           <div className={styles.infoLabel}>{label}</div>
@@ -176,6 +177,8 @@ function rowTitle(r: HTMLElement, titleClasses: readonly string[], labelClasses:
 const VIEW_PAGER_POLL_MS = 400;
 /** How long after a fold toggle the pager keeps that fold's header on the shown page (until the player pages) */
 const FOLD_FOCUS_MS = 1000;
+/** T298: the most time a new view's slot stays hidden while its rows are measured (the fresh pass takes two frames, about 35 ms) */
+const SETTLE_MS = 500;
 
 /**
  * Pages the view slot's top-level rows when the body is taller than the content box. The rows are the slot's DOM children: our
@@ -187,6 +190,9 @@ const FOLD_FOCUS_MS = 1000;
  * A change of `resetKey` (view + open fold) returns to page 1. One exception: a fold toggle (`foldSeq` changed) shows the page
  * that holds that fold's header (`openRowClass`) for FOLD_FOCUS_MS or until the player pages. Reason: opening a fold whose rows
  * push it past page 1 must not hide the header the player just clicked.
+ * T298 (1.1): a change of `settleKey` (another view or ski area) hides the slot (visibility, the layout stays) until a fresh pass has
+ * paged the new rows, or SETTLE_MS pass. Before, the new rows had no measured height (0 each), so for two frames the pass kept the old
+ * room and showed EVERY row of the new view, the next pages included: the History tab "flashed another page".
  * A change of `geometryKey` (what changes the box, the Buildings tab's taller footer) drops the measured room. It also keeps an
  * open fold's page in view.
  * 1.0.4 price edges: between a pass and the next, the shown page follows its first row (hubRules.anchoredPage) until the player pages.
@@ -205,7 +211,7 @@ const FOLD_FOCUS_MS = 1000;
  */
 export function useViewPager(viewRef: RefObject<HTMLElement>, bodyRef: RefObject<HTMLElement>, enabled: boolean, resetKey: string,
   foldRowClass: string, geometryKey = "", openRowClass = "", foldSeq = 0, keepTailClass = "",
-  titleClasses: readonly string[] = [], labelClasses: readonly string[] = [], skipClass = ""): FitPage {
+  titleClasses: readonly string[] = [], labelClasses: readonly string[] = [], skipClass = "", settleKey = ""): FitPage {
   const [pages, setPages] = useState(1);
   const [page, setPage] = useState(0);
   // T283: the next page's title (nextPageTitleRow over the rows' titles) and the pager row, drawn in the footer by HubPanel
@@ -223,6 +229,13 @@ export function useViewPager(viewRef: RefObject<HTMLElement>, bodyRef: RefObject
   if (foldSeqRef.current !== foldSeq) {
     foldSeqRef.current = foldSeq;
     focusUntil.current = Date.now() + FOLD_FOCUS_MS;
+  }
+  // T298: another view or area hides the slot until the new rows are measured and paged (see the header)
+  const settleRef = useRef(settleKey);
+  const settleUntil = useRef(0);
+  if (settleRef.current !== settleKey) {
+    settleRef.current = settleKey;
+    settleUntil.current = Date.now() + SETTLE_MS;
   }
   const nextTitleRef = useRef(nextTitle);
   const state = useRef({ page, pages, enabled });
@@ -259,7 +272,15 @@ export function useViewPager(viewRef: RefObject<HTMLElement>, bodyRef: RefObject
       let wrote = false;
       const setDisplay = (r: HTMLElement, want: string): void => { if (r.style.display !== want) { r.style.display = want; wrote = true; } };
       const finish = (): void => { if (wrote) markStale(); };
+      // T298: hidden while settling. Shown again once a fresh pass wrote nothing (the paged state is what is drawn) or SETTLE_MS passed.
+      const hide = (on: boolean): void => { const want = on ? "hidden" : ""; if (slot.style.visibility !== want) slot.style.visibility = want; };
+      const settling = settleUntil.current > 0 && Date.now() < settleUntil.current;
+      if (!settling) settleUntil.current = 0;
+      const unhideIfDrawn = (isFreshNow: boolean): void => { if (settleUntil.current > 0 && isFreshNow && !wrote) { settleUntil.current = 0; hide(false); } };
+      if (settling) hide(true); else hide(false);
       if (!state.current.enabled) {
+        settleUntil.current = 0;
+        hide(false);
         for (const r of rows) setDisplay(r, "");
         roomRef.current = null;
         if (state.current.pages !== 1) setPages(1);
@@ -296,7 +317,7 @@ export function useViewPager(viewRef: RefObject<HTMLElement>, bodyRef: RefObject
         });
         if (drawn.length === rows.length) {
           // Every row drawn: the geometry is the view's own
-          if (!pagerOn && bodyH <= inner + 0.5) { roomRef.current = null; if (state.current.pages !== 1) setPages(1); return; }
+          if (!pagerOn && bodyH <= inner + 0.5) { roomRef.current = null; if (state.current.pages !== 1) setPages(1); unhideIfDrawn(true); return; }
           // Room for the view = the box minus everything in the body that is not the view (the pager row included once it is drawn)
           room = inner - (bodyH - slotRect.height) - (pagerOn ? 0 : (heightOf.current.get(rows[0]) ?? 20));
         } else {
@@ -376,6 +397,7 @@ export function useViewPager(viewRef: RefObject<HTMLElement>, bodyRef: RefObject
       if (title !== nextTitleRef.current) { nextTitleRef.current = title; setNextTitle(title); }
       if (n !== state.current.pages) setPages(n);
       if (shown !== state.current.page) setPage(shown);
+      unhideIfDrawn(isFresh);
       finish();
     } catch { /* paging is best effort */ }
   };

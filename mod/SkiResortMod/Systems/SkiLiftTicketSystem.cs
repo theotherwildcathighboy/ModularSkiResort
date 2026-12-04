@@ -1,7 +1,7 @@
 // Lift tickets: each arriving guest (SkiGuestCounterSystem.DrainArrivals) pays the ticket price from their household into the city's
 // balance when the gate is open (SkiMoneyRules.TicketGateOf). Never into debt: TicketsPaid = min(people, money / price). The rest
 // are admitted free and counted as unpaid. Money moves like the vanilla transit fare (ResidentAISystem.cs:3922-3935). One Burst IJob.
-// Every payment is one FeeEvent (public transportation, like the bus fare). The job must NOT add it to PlayerMoney.
+// Every payment is one FeeEvent on the vanilla Leisure fee line ("Park Fees", T-OPP2; it was public transportation before 1.1). The job must NOT add it to PlayerMoney.
 // BudgetApplySystem.cs:28-60 credits the fee line itself, so adding it here would pay the city twice.
 // Phase: GameSimulation, UpdateAfter<SkiLiftTicketSystem, SkiGuestCounterSystem> (Mod.cs). Not load-bearing: the counter's pending list
 // is DRAINED. Interval 16. OnGamePreload books the job's results first, after the counter's (BookInFlightForPreload).
@@ -30,6 +30,11 @@ namespace SkiResortMod.Systems
 {
     public sealed partial class SkiLiftTicketSystem : GameSystemBase
     {
+        /// <summary>The fee line our income is booked on: the vanilla leisure fee, shown as "Park Fees" in the Budget (1.7.0f1, EconomyUtils.cs:1549-1550,
+        /// CityServiceBudgetSystem.cs:233). Before 1.1 it was PlayerResource.PublicTransport. A const: both Burst jobs read it. Old income stays in the
+        /// public transport history (R13).</summary>
+        internal const PlayerResource FeeLine = PlayerResource.Leisure;
+
         private static class Tuning
         {
             /// <summary>At most one gate line per this many wall-clock seconds.</summary>
@@ -1421,7 +1426,7 @@ namespace SkiResortMod.Systems
             }
 
             /// <summary>Books <paramref name="count"/> × <paramref name="unit"/> for a ticket, pass, lesson or lodge spend: one
-            /// FeeEvent{PublicTransport, 1, unit} per item as the bus fare (ResidentAISystem.cs:3929-3935). The budget credits the fee line to
+            /// FeeEvent{FeeLine (Leisure), 1, unit} per item (the bus fare pattern) (ResidentAISystem.cs:3929-3935). The budget credits the fee line to
             /// PlayerMoney (BudgetApplySystem.cs:57-59), so no direct add.</summary>
             private void Book(ref TicketResult r, int unit, int count)
             {
@@ -1431,7 +1436,7 @@ namespace SkiResortMod.Systems
                     {
                         m_Amount = 1f,
                         m_Cost = unit,
-                        m_Resource = PlayerResource.PublicTransport,
+                        m_Resource = FeeLine,
                         m_Outside = false,
                     });
             }

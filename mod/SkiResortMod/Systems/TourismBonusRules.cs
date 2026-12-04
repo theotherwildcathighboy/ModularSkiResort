@@ -114,31 +114,48 @@ namespace SkiResortMod.Systems
     /// <summary>T289 cold-weather tourism (study docs/research/round3-2026-11-18/t289-tourism-weather.md). Vanilla cuts tourist arrivals
     /// below AttractivenessParameterData.m_ExtremeTemperature.x (prefab -10 C), lerping to m_TemperatureAffect.y (-0.3) at 10 C colder
     /// (TourismSystem.GetWeatherEffect, TourismSystem.cs:215-217; AttractivenessParametersPrefab.cs:27, 52; same lines in 1.6.0f1 and
-    /// 1.6.4f1). While a ski area is open and the option is on, ResortTourismBonusSystem lowers only that .x to ColdThresholdOpenC.
+    /// 1.6.4f1). While a ski area is open, ResortTourismBonusSystem lowers only that .x to the player's threshold (T313: a slider,
+    /// -10 C = the game's own rule ... -40 C, default -30 C; the 1.0.4 on / off option maps on = -30, off = -10).
     /// m_TemperatureAffect is never touched: its y is shared with the hot side (above m_ExtremeTemperature.y).</summary>
     public static class ColdTourismRules
     {
-        /// <summary>The cold threshold while at least one ski area is open, Celsius. The full -30 % then needs -40 C.</summary>
-        public const float ColdThresholdOpenC = -30f;
+        /// <summary>The slider's coldest value, Celsius.</summary>
+        public const int MinThresholdC = -40;
 
-        /// <summary>The option "Cold weather keeps no tourists away while a ski area is open" (SkiResortSettings.ColdWeatherTourism).</summary>
-        public const bool DefaultEnabled = true;
+        /// <summary>The slider's warmest value, Celsius: the game's own rule (vanilla's prefab value). Nothing is lowered at this value.</summary>
+        public const int OffThresholdC = -10;
+
+        public const int StepC = 5;
+
+        /// <summary>The default threshold while at least one ski area is open, Celsius (the 1.0.4 option's fixed -30).</summary>
+        public const int DefaultThresholdC = -30;
+
+        /// <summary>Legacy bool of 1.0.4 / 1.0.5 ("Cold weather keeps no tourists away", default on): the threshold it stands for.</summary>
+        public static int FromLegacy(bool legacyOn) => legacyOn ? DefaultThresholdC : OffThresholdC;
+
+        /// <summary>A threshold as the slider stores it: snapped to the nearest step (half away from the warm end) and clamped to -40..-10.</summary>
+        public static int Clamp(int c)
+        {
+            int snapped = (int)Math.Round(c / (double)StepC, MidpointRounding.AwayFromZero) * StepC;
+            return snapped < MinThresholdC ? MinThresholdC : snapped > OffThresholdC ? OffThresholdC : snapped;
+        }
 
         /// <summary>An area counts as open when its sign works (efficiency above 0) and its last score counts at least one run (the same
         /// "open run" test as OffSeasonStaffSystem: Result.RunsCounted).</summary>
         public static bool IsOpenArea(double efficiency, int runsCounted) => efficiency > 0.0 && runsCounted > 0;
 
-        /// <summary>True when the lowered threshold applies: the option is on and at least one ski area is open.</summary>
-        public static bool Engaged(bool optionOn, int openAreas) => optionOn && openAreas > 0;
+        /// <summary>True when the lowered threshold applies: the threshold is colder than the game's own and at least one ski area is open.</summary>
+        public static bool Engaged(int thresholdC, int openAreas) => thresholdC < OffThresholdC && openAreas > 0;
 
         /// <summary>The cold threshold to apply, Celsius. <paramref name="vanillaC"/> = the PREFAB's m_ExtremeTemperature.x. Engaged:
-        /// the colder of vanilla and ColdThresholdOpenC (a vanilla value already colder stays). Otherwise, or when vanilla is not finite:
-        /// vanilla unchanged.</summary>
-        public static float ThresholdC(bool optionOn, int openAreas, float vanillaC)
+        /// the colder of vanilla and the clamped threshold (a vanilla value already colder stays). Otherwise, or when vanilla is not
+        /// finite: vanilla unchanged.</summary>
+        public static float ThresholdC(int thresholdC, int openAreas, float vanillaC)
         {
-            if (!Engaged(optionOn, openAreas) || float.IsNaN(vanillaC) || float.IsInfinity(vanillaC))
+            int c = Clamp(thresholdC);
+            if (!Engaged(c, openAreas) || float.IsNaN(vanillaC) || float.IsInfinity(vanillaC))
                 return vanillaC;
-            return Math.Min(vanillaC, ColdThresholdOpenC);
+            return Math.Min(vanillaC, c);
         }
     }
 

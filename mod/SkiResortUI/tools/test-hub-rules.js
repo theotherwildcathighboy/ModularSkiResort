@@ -610,8 +610,11 @@ function run(srcDir) {
       [{ built: 1, drawn: 5 }, null, null, { built: 2, drawn: 2 }]);
     const read = (n) => fs.readFileSync(path.join(srcDir, "hub", n), "utf8");
     const fit = read("fit.tsx"), state = read("hubState.ts"), strip = read("BuildStrip.tsx"), tiles = read("ViewTiles.tsx");
-    eq("T26.7 never a scrollbar, source facts: folds closed by default + accordion, pager always drawn, folds in Attraction (3 since T226) / Guests / Finances, no pager in Runs / Lifts (T131)",
-      [/export const FOLD_DEFAULT: Readonly<Record<string, string>> = \{\};/.test(state), /open \? "" : id/.test(state),
+    eq("T299 folds are independent: opening one never closes another; a click on an open one closes only it",
+      [R.toggledFolds("", "a"), R.toggledFolds("a", "b"), R.toggledFolds("a,b", "a"), R.toggledFolds("a,b", "b"), R.toggledFolds("b", "b")],
+      ["a", "a,b", "b", "a", ""]);
+    eq("T26.7 never a scrollbar, source facts: folds closed by default + independent folds (T299), pager always drawn, folds in Attraction (3 since T226) / Guests / Finances, no pager in Runs / Lifts (T131)",
+      [/export const FOLD_DEFAULT: Readonly<Record<string, string>> = \{\};/.test(state), /toggledFolds[(]openFold[(]cur, view[)], id[)]/.test(state),
         /<div ref=\{fit\.rowRef\} className=\{styles\.pagerRow\}/.test(fit),
         (read("OverviewView.tsx").match(/<Fold\b/g) || []).length, (read("GuestsView.tsx").match(/<Fold\b/g) || []).length,
         (read("MoneyView.tsx").match(/<Fold\b/g) || []).length, /<Pager fit=\{fit\} \/>/.test(read("RunsView.tsx")), /<Pager fit=\{fit\} \/>/.test(read("LiftsView.tsx"))],
@@ -1089,7 +1092,7 @@ function run(srcDir) {
       // text buttons: one height
       actionButton: TEXT, segButton: TEXT, startButton: TEXT, treeToolButton: TEXT, areaName: TEXT,
       // icon buttons, tabs, chips, check rows
-      headerButton: "calc(24rem * var(--fontScale))", tabButton: "calc(24rem * var(--fontScale))", tabChevron: "calc(24rem * var(--fontScale))", rowPen: "calc(22rem * var(--fontScale))",
+      headerButton: "calc(24rem * var(--fontScale))", tabButton: "$tabH", tabChevron: "$tabH", rowPen: "calc(22rem * var(--fontScale))",
       pickerChip: "calc(22rem * var(--fontScale))", toggleAct: "calc(22rem * var(--fontScale))", pagerButton: "calc(20rem * var(--fontScale))",
       monthChip: "calc(22rem * var(--fontScale))",
       // tiles
@@ -1100,7 +1103,7 @@ function run(srcDir) {
       problemSlot: "1.45em", runFly: "1.9em",
     };
     const NO_OWN_HEIGHT = new Set([
-      "areaNameOpen", "buildTileActive", "buildTileLocked", "buttonOn", "fitText", "foldRow", "foldRowOpen", "hiddenKeepSpace", "histSeg",
+      "areaNameOpen", "buildTileActive", "buildTileLocked", "buttonOn", "fitText", "foldRow", "foldRowLast", "foldRowOpen", "hiddenKeepSpace", "histSeg",
       "histSegNext", "infoHeader", "lodgeRow", "mergeAction", "monthNow", "monthRise", "monthSale", "monthWinter", "overlayItemOn", "pagerButtonOff", "pagerButtonText", "pickerChipOn", "planRow", "planRowOff",
       "problemClickable", "problemDim", "problemMoreButton", "problemMoreOn", "rowTrashArmed", "segButtonNext", "tabButtonOn", "tileOn",
     ]);
@@ -1135,6 +1138,20 @@ function run(srcDir) {
     eq("T46.2 the text-button classes all share one height", [...["actionButton", "segButton", "startButton", "treeToolButton"].map(heightOf)], Array(4).fill(TEXT));
     // r3/sliders: the slider row is a control of the scale too (the chip / check row height), so a slider row and a chip row line up.
     eq("T46.3 the slider row is 22 rem x fontScale", heightOf("slider"), "calc(22rem * var(--fontScale))");
+    // T300 (third round, 1.1): the build strip chevron and the tabs are ONE box model. They share the $tabH size token and declare the same
+    // box-sizing, border widths and radius, so Gameface draws the two at the same size (1.0.4 matched the heights only and the chevron
+    // was 4 px taller at 3840 in game). The measured gate is the bridge test in the B1 report; the harness checks the same in Chrome.
+    {
+      const block = (cls) => { const m = scssNoComments.match(new RegExp("(?:^|[\\s,}])\\." + cls + "\\s*\\{([^}]*)\\}", "m")); return m ? m[1] : ""; };
+      const prop = (b, p) => { const m = b.match(new RegExp("(?<![-\\w])" + p + ":\\s*([^;]+);")); return m ? m[1].trim() : null; };
+      const tab = block("tabButton"), chev = block("tabChevron"), cell = block("tabChevronCell"), row = block("tabRow");
+      const SHAPE = ["box-sizing", "height", "border-style", "border-top-width", "border-right-width", "border-bottom-width", "border-left-width", "border-top-color", "border-right-color", "border-bottom-color", "border-left-color", "border-radius"];
+      eq("T300.1 tab button and chevron declare the same box (one token, one border model)",
+        SHAPE.filter((p) => prop(tab, p) === null || prop(tab, p) !== prop(chev, p)), []);
+      eq("T300.2 the size token: $tabH is declared once and the tab, the chevron, its cell width and the row use it",
+        [(scssNoComments.match(/^\$tabH:/gm) || []).length, prop(tab, "height"), prop(chev, "height"), prop(cell, "width"), prop(row, "height")],
+        [1, "$tabH", "$tabH", "$tabH", "$tabH"]);
+    }
   }
 
   // T41 a count names what it counts (hub redesign 2026-11-07, DECISIONS 613): the band's "+3" read as an attraction delta and

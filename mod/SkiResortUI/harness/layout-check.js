@@ -294,8 +294,28 @@
       }
       return pt;
     };
+    // T298: after a view switch, every drawn frame must show either a hidden slot or a body that fits (before 1.1 the new rows had no
+    // measured height for two frames and the pass showed ALL of them: the History tab flashed its other pages). Sampled on every animation
+    // frame for 8 frames after the click, so it needs no game: the same two-frame measurement lag is modeled by the harness.
+    const switchFrames = (v) => new Promise((resolve) => {
+      const bad = [];
+      let n = 0;
+      const step = () => {
+        const slot = q(cls("viewSlot"), panel());
+        const m = measure();
+        const hidden = slot && getComputedStyle(slot).visibility === "hidden";
+        if (m && !hidden && !q(cls("listAll"), panel()) && m.overPx > 1) bad.push({ frame: n, overPx: m.overPx });
+        if (++n < 8) requestAnimationFrame(step); else resolve(bad);
+      };
+      requestAnimationFrame(step);
+    });
     for (let v = 0; v < nViews; v++) {
+      // go to another view first, so the switch is a real one
+      tiles()[(v + 1) % nViews].click();
+      await settle();
       tiles()[v].click();
+      const flash = await switchFrames(v);
+      if (flash.length) fail(`a frame after the switch to view ${v} showed rows past the box (T298): ${JSON.stringify(flash.slice(0, 3))}`);
       await settle();
       await closeFolds();
       await settle();
@@ -311,6 +331,16 @@
         await settle();
         const fp = await allPages(v, `fold ${i} (${label})`);
         if (fp) out.pagers.push({ scenario: name, fs, view: v, pager: `fold ${i}: ${fp}` });
+        await closeFolds();
+        await settle();
+      }
+      // T299 (1.1): folds are independent. Open them ALL: each stays open (none closes another), and every page still fits.
+      if (n > 1) {
+        for (let i = 0; i < n; i++) { const f = folds()[i]; if (f) { f.click(); await settle(); } }
+        const openN = openFolds().length;
+        if (openN !== n) fail(`folds closed each other: ${openN} of ${n} open after opening all (view ${v}, T299)`);
+        const ap = await allPages(v, "all folds open");
+        if (ap) out.pagers.push({ scenario: name, fs, view: v, pager: `all folds: ${ap}` });
         await closeFolds();
         await settle();
       }
@@ -379,6 +409,14 @@
       onTabBtn.click(); await settle();
       if (!footerOpen()) fail("A click on the open build tab closed the strip (T246: only the chevron closes it)");
       const chev = q(cls("tabChevron"));
+      // T300 (1.1): the chevron draws the same box as a tab (same top, same height), at this text scale and window height
+      const tab0 = buildTabs()[0];
+      if (chev && tab0) {
+        const a = chev.getBoundingClientRect(), b = tab0.getBoundingClientRect();
+        if (Math.abs(a.height - b.height) > 0.5 || Math.abs(a.top - b.top) > 0.5) {
+          fail(`build strip chevron is not the tabs' size: chevron ${a.height.toFixed(1)} px at top ${a.top.toFixed(1)}, tab ${b.height.toFixed(1)} px at top ${b.top.toFixed(1)} (T300)`);
+        }
+      }
       if (!chev) fail("The build strip has no chevron (T246)");
       else if (!chev.disabled) {   // disabled while a mode the strip started is engaged (the strip stays open then)
         chev.click(); await settle();
