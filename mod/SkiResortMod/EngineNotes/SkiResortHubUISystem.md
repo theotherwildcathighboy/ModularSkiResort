@@ -525,6 +525,10 @@ Appended fields and bindings by contract:
   top and ski down a run on a ski carrier now (SkiRiderSystem.DayCounts). The count is memory only. A skier already on a run when a
   save loads counts from its next lap. `way` keeps only the hidden skiers. The Lifts view draws a "Skiing" row under "Riding".
   Contract 64 is L3's `liftRiders` binding (SkiResortHubUISystem.Riders.cs header).
+- 71 (1.1 T317, top transfer): `LiftRiderCount` appends `topEnd` after `shared` (`LiftTopEnd`, `SkiCarrierSystem.TopEndOf`).
+  0 is unknown (no top, or the skiers are off). 1 means an open run starts at the top. 2 means no run starts there, but another
+  lift's base is in transfer reach, and the skiers glide to its line. 3 means neither. The "Skiing" row's tooltip names a top that leads nowhere. (T7 also bumps 70 -> 71 on r8/t7: the
+  merge takes the higher number plus one.)
 - 69 (1.1 S1b, run graph): `RunLive` appends `runEnd` after `snowGap`. `SkiCarrierSystem.EndOf` gives it (`RunEnd`).
   0 is unknown. 1 means the run's end leads back to a lift. 2 means it leads nowhere, and skiers who finish it go home.
   The run tooltip of a served run names such a dead end.

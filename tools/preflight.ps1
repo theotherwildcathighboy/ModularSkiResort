@@ -41,6 +41,8 @@
 #                  (MeshColor, Stack, Skeleton, Momentum, PlaybackLayer, Emissive, Animated) its meshes did not need at a release
 #                  tag; old saves never get them (T256 F1). Bones on Ski prefabs are covered by BoneRetrofitSystem. Needs the tags.
 #  12c2. SPARERULE - tools/check-spare-rule.js: every `new SkiCustodyVehicle(` (a spare-rule type) carries `// SPARE-OK: <reason>`.
+#  12c3. STATIONLANES - tools/check-station-lanes.js: no walk lane in a station's ObjectSubLanes, no walk-path sub-net in its ObjectSubNets
+#                  (DECISIONS 742, PEDLANES-RESEARCH option A: island lanes switch the road-front fallback off; releases onto them vanish).
 #  12e. GAMESURFACE - tools/game-surface-check.js: the code, prefabs and vanilla references against tools/game-surface.lock.
 #                  It also checks the lock against the decompile of its game version, when that tree is beside the repo (patch readiness).
 #  12e2. LAYOUTGUARD - tools/layout-guard-gen.js --check: mod/SkiResortMod/Systems/GameLayoutTable.cs (the Burst-held vanilla structs the
@@ -954,6 +956,16 @@ if ($LASTEXITCODE -ne 0) {
     foreach ($l in $srOut) { $rows.Add("FAIL  SPARERULE $l"); $failures++ }
 } else {
     $rows.Add("OK    SPARERULE $(($srOut | Select-Object -Last 1))")
+}
+
+# ---- 12c3. STATIONLANES: no walk lanes on lift stations (DECISIONS 742, docs/research/1.1/PEDLANES-RESEARCH.md option A) -----------
+$slSelf = @(Invoke-Node (Join-Path $PSScriptRoot "check-station-lanes.js") --self-test)
+if ($LASTEXITCODE -ne 0) { foreach ($l in $slSelf) { $rows.Add("FAIL  STATIONLANES self-test: $l"); $failures++ } }
+$slOut = @(Invoke-Node (Join-Path $PSScriptRoot "check-station-lanes.js") --imported $ImportedData)
+if ($LASTEXITCODE -ne 0) {
+    foreach ($l in $slOut) { $rows.Add("FAIL  STATIONLANES $l"); $failures++ }
+} else {
+    $rows.Add("OK    STATIONLANES $(($slOut | Select-Object -Last 1))")
 }
 
 # ---- 12e. GAMESURFACE: the mod's whole dependency on Game.dll against tools/game-surface.lock (patch readiness, 2026-11-03) ------

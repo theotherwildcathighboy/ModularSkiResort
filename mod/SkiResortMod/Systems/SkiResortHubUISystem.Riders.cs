@@ -5,7 +5,7 @@
 // and starts the vanilla follow camera (SelectedInfoUISystem.Focus, the panel's own follow button: ActionsSection.cs:312-314, 1.7.0f1). A world click on
 // a rider is not offered: keeping 500 riders in the moving search tree costs 1.4 ms per tick (SPIKE-RESULTS Problem 4).
 // Binding `liftRiders` (bindings.ts LiftRidersState): ready, sign, lifts [{entity, chair, line, held, way, skiing, waitS, wait, closed,
-// service, shared}] for the shown area's lifts with a base station (one entry per base station), open, riders [{entity, name, state}] of the open lift, more. Panel binding, no Demand (it reads the
+// service, shared, topEnd (contract 71, T317)}] for the shown area's lifts with a base station (one entry per base station), open, riders [{entity, name, state}] of the open lift, more. Panel binding, no Demand (it reads the
 // stats rows the Lifts view's lifts$ already demands). Snapshot every LiftRiderRules.RefreshFrames frames while observed, and at once after
 // a trigger, an area switch or a Close lift / Open lift applied (SkiRiderSystem.ServiceRevision); pushed only when the snapshot changed.
 // Triggers: ridersOpen (lift: Null = none), selectRider (creature), followSkier (lift), setLiftClosed (lift, closed).
@@ -33,6 +33,7 @@ namespace SkiResortMod.Systems
             public LiftWaitGrade Grade;
             public bool Closed;
             public LiftServiceState Service;
+            public byte TopEnd;   // contract 71 (1.1 T317): LiftTopEnd of the lift at this base (SkiCarrierSystem.TopEndOf)
         }
 
         private struct RiderRowData
@@ -73,6 +74,14 @@ namespace SkiResortMod.Systems
         private SkiRiderSystem RiderSystem => m_RiderSystem ?? (m_RiderSystem = World.GetExistingSystemManaged<SkiRiderSystem>());
 
         private SkiCarrierSystem m_CarrierSystem;
+
+        /// <summary>LiftRiderCount.topEnd (contract 71, 1.1 T317): SkiCarrierSystem.TopEndOf, Unknown without the skiers.</summary>
+        private byte TopEndOf(Entity baseStation)
+        {
+            if (m_CarrierSystem == null)
+                m_CarrierSystem = World.GetExistingSystemManaged<SkiCarrierSystem>();
+            return m_CarrierSystem != null ? m_CarrierSystem.TopEndOf(baseStation) : (byte)LiftTopEnd.Unknown;
+        }
 
         /// <summary>RunLive.runEnd (contract 69, 1.1 S1b): SkiCarrierSystem.EndOf, Unknown without the skiers.</summary>
         private byte RunEndOf(Entity run)
@@ -297,6 +306,7 @@ namespace SkiResortMod.Systems
                     Shared = LiftsAtBase(l.Entity),
                     Closed = riders.IsPlayerClosed(l.Entity),
                     Service = riders.ServiceOf(l.Entity),
+                    TopEnd = TopEndOf(l.Entity),
                 };
                 c.Line = standing + c.Held;
                 c.WaitS = LiftRiderRules.WaitSeconds(c.Line, l.CapacityPerHour);
@@ -313,6 +323,7 @@ namespace SkiResortMod.Systems
                 m_RidersSigNow.Add(c.Shared);
                 m_RidersSigNow.Add(c.Closed ? 1 : 0);
                 m_RidersSigNow.Add((int)c.Service);
+                m_RidersSigNow.Add(c.TopEnd);
                 if (l.Entity == m_RidersOpen)
                     openSeen = true;
             }
@@ -421,6 +432,8 @@ namespace SkiResortMod.Systems
                 writer.Write((int)c.Service);
                 writer.PropertyName("shared");
                 writer.Write(c.Shared);
+                writer.PropertyName("topEnd");   // contract 71 (1.1 T317): LIFT_TOP_END, where the lift's top leads for the skiers
+                writer.Write((int)c.TopEnd);
                 writer.TypeEnd();
             }
             writer.ArrayEnd();

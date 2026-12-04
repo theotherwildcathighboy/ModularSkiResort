@@ -13,6 +13,10 @@
 //            TrafficPushFrames: the mean skiers over the segment's capacity (SkiRunGraphRules.Load), smoothed by half, to
 //            TrailSnowSystem.SetTraffic, for every trail a skier can reach, once skiers ski this load. A trail no skier can reach keeps T3's
 //            estimate (the graph may miss a connection the player meant). A trail that left gets null.
+//   transfer T317 (DECISIONS 741): at a lift top the skier may glide on its carrier to another lift's line (GatherTransfers: the links of
+//            the top, to a lift that takes riders and is not closed, within the skier's time; PickTop). The carrier's m_Host is the target's
+//            base station (a load adopts the glide). At the gate: TakeIntoLine, else released at that base. The base gone mid-glide: another
+//            route from the top it left (Replan), else the release at that top. Hub: TopEndOf (LiftRiderCount.topEnd).
 //   seam     TrailSystem.ReleaseRidersOn -> NoteTrailsLeaving: a log line only. A deleted trail drops at the next frame (Live); its skiers
 //            wait up to SuccessorWaitFrames for the run they now stand on (a conversion's trails, a join's survivor), else S1a's run-gone
 //            rule. A cut keeps the trail alive: its new shape re-projects its skiers, and one left off it moves to the cut-off part.
@@ -22,6 +26,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 using Game.Citizens;
+using Game.Common;
 using Game.Objects;
 using Unity.Collections;
 using Unity.Entities;
@@ -53,6 +58,9 @@ namespace SkiResortMod.Systems
         private readonly List<Spine> m_GraphSpines = new List<Spine>();
         private readonly List<GraphLift> m_GraphLifts = new List<GraphLift>();
         private readonly List<Entity> m_GraphLiftBase = new List<Entity>();
+        private readonly List<Entity> m_GraphLiftTop = new List<Entity>();     // T317: parallel to m_GraphLifts, Null = no top
+        private readonly List<List<int>> m_TopRunScratch = new List<List<int>>();
+        private LiftGraph m_LiftGraph;                                          // T317: the top transfers
         private readonly List<int> m_ExitScratch = new List<int>();
         private readonly List<int> m_PickExit = new List<int>();
         private readonly List<sbyte> m_PickBand = new List<sbyte>();
@@ -77,6 +85,9 @@ namespace SkiResortMod.Systems
             m_GraphSpines.Clear();
             m_GraphLifts.Clear();
             m_GraphLiftBase.Clear();
+            m_GraphLiftTop.Clear();
+            m_TopRunScratch.Clear();
+            m_LiftGraph = null;
             m_Graph = null;
             m_GraphLiftsRev = int.MinValue;
             m_GraphFrame = int.MinValue / 2;
@@ -85,6 +96,7 @@ namespace SkiResortMod.Systems
             m_TrafficSampleAt = m_TrafficPushAt = 0;
             m_TrafficClock = false;
             m_DeadEnd = m_RunOutHome = m_Chained = m_RunOutLap = m_Rehosted = m_GraphBuilds = m_TrafficPushes = 0;
+            ForgetTransfers();
         }
 
         // ================================================================ the graph
@@ -105,14 +117,17 @@ namespace SkiResortMod.Systems
 
             m_GraphLifts.Clear();
             m_GraphLiftBase.Clear();
+            m_GraphLiftTop.Clear();
             foreach (RideLoop loop in m_Lifts)
             {
                 if (!Live(loop.Base) || !em.HasComponent<Transform>(loop.Base))
                     continue;
                 float3 b = em.GetComponentData<Transform>(loop.Base).m_Position;
-                float3 t = Live(loop.Top) && em.HasComponent<Transform>(loop.Top) ? em.GetComponentData<Transform>(loop.Top).m_Position : b;
-                m_GraphLifts.Add(new GraphLift { Base = b.xz, BaseY = b.y, Top = t.xz, TopY = t.y });
+                bool hasTop = Live(loop.Top) && em.HasComponent<Transform>(loop.Top);
+                float3 t = hasTop ? em.GetComponentData<Transform>(loop.Top).m_Position : b;
+                m_GraphLifts.Add(new GraphLift { Base = b.xz, BaseY = b.y, Top = t.xz, TopY = t.y, NoTop = !hasTop });
                 m_GraphLiftBase.Add(loop.Base);
+                m_GraphLiftTop.Add(hasTop ? loop.Top : Entity.Null);
             }
 
             m_GraphRuns.Clear();
@@ -145,33 +160,31 @@ namespace SkiResortMod.Systems
             m_Graph = SkiRunGraphRules.Build(m_GraphRuns, m_GraphLifts);
             m_GraphBuilds++;
 
-            // Reach: the closure. Reachable: from every lift top's candidates down the Run exits (each hop ends lower: highest end first).
+            // Reach: the closure. T317: the lift side (each top's runs, its top transfers, where each top leads). Reachable: from every lift
+            // (each can get riders: the lodge intercept, L2's reroute, the lift's own line) through its top's runs and its top transfers,
+            // down the Run exits, and on through the lift at a reachable run's end (SkiRunGraphRules.Reachable).
             for (int i = 0; i < m_GraphSpines.Count; i++)
                 m_GraphSpines[i].Reach = m_Graph.ReachesLift[i];
-            foreach (RideLoop loop in m_Lifts)
-                if (Live(loop.Top) && em.HasComponent<Transform>(loop.Top))
-                    foreach (Candidate k in CandidatesAt(loop.Top))
-                        k.Spine.Reachable = true;
-            var order = new int[m_GraphSpines.Count];
-            for (int i = 0; i < order.Length; i++)
-                order[i] = i;
-            Array.Sort(order, (x, y) =>
+            m_TopRunScratch.Clear();
+            for (int l = 0; l < m_GraphLifts.Count; l++)
             {
-                float hx = m_GraphRuns[x].EndY, hy = m_GraphRuns[y].EndY;
-                return hx != hy ? hy.CompareTo(hx) : x.CompareTo(y);
-            });
-            foreach (int i in order)
-            {
-                if (!m_GraphSpines[i].Reachable)
-                    continue;
-                foreach (RunExit e in m_Graph.Exits[i])
-                    if (e.Kind == RunExitKind.Run)
-                        m_GraphSpines[e.Target].Reachable = true;
+                var top = new List<int>();
+                Entity ts = m_GraphLiftTop[l];
+                if (ts != Entity.Null)
+                    foreach (Candidate k in CandidatesAt(ts))
+                        if (k.Spine.Graph >= 0)
+                            top.Add(k.Spine.Graph);
+                m_TopRunScratch.Add(top);
             }
+            m_LiftGraph = SkiRunGraphRules.BuildLifts(m_GraphLifts, m_TopRunScratch, m_Graph, m_GraphRuns);
+            bool[] reachable = SkiRunGraphRules.Reachable(m_Graph, m_LiftGraph, null, out _);
             m_GraphReachable = 0;
-            foreach (Spine sp in m_GraphSpines)
-                if (sp.Reachable)
+            for (int i = 0; i < m_GraphSpines.Count; i++)
+            {
+                m_GraphSpines[i].Reachable = reachable[i];
+                if (reachable[i])
                     m_GraphReachable++;
+            }
             LogGraph();
         }
 
@@ -186,6 +199,10 @@ namespace SkiResortMod.Systems
             string line = $"{g.Ends} run ends from {m_RunList.Count} runs and {m_GraphLifts.Count} lifts: {g.ToLift} at a lift, {g.ToRun} onto another run, " +
                           $"{g.RunOut} by a run-out to a lift, {g.Nowhere} lead nowhere; {SkiRunGraphRules.LiftShare(g):P0} lead back to a lift; " +
                           $"{m_GraphReachable} of {m_GraphSpines.Count} spines reachable from a lift top" +
+                          (m_LiftGraph != null
+                              ? $"; lift tops: {m_LiftGraph.TopRun} with a run, {m_LiftGraph.TopLift} only to another lift's line, {m_LiftGraph.TopNowhere} " +
+                                $"lead nowhere; {m_LiftGraph.LinkCount} top transfers"
+                              : "") +
                           (nowhere.Count > 0 ? $"; runs whose end leads nowhere (skiers go home there): {string.Join(", ", nowhere)}" : "");
             if (line == m_GraphLine)
                 return;
@@ -214,6 +231,173 @@ namespace SkiResortMod.Systems
                     return RunEnd.Lift;
             }
             return any ? RunEnd.Nowhere : RunEnd.Unknown;
+        }
+
+        /// <summary>T317: where the top of the lift at this base station leads, for the hub (LiftRiderCount.topEnd, LIFT_TOP_END): Unknown
+        /// with no graph, the skiers off, or no top. Main thread.</summary>
+        public byte TopEndOf(Entity baseStation)
+        {
+            if (!m_Armed || m_Disabled || m_LiftGraph == null || baseStation == Entity.Null)
+                return (byte)LiftTopEnd.Unknown;
+            int l = m_GraphLiftBase.IndexOf(baseStation);
+            return (byte)m_LiftGraph.EndOf(l);
+        }
+
+        // ================================================================ the top transfer (T317)
+
+        private readonly List<Entity> m_XferBase = new List<Entity>();
+        private readonly List<int> m_XferLift = new List<int>();
+        private readonly List<sbyte> m_XferBand = new List<sbyte>();
+        private readonly List<bool> m_XferHome = new List<bool>();
+        private readonly List<bool> m_XferBusy = new List<bool>();
+        // counters this load (T317)
+        private int m_Transfers, m_TransferLine, m_TransferRefused, m_TransferReleased, m_TransferReplanned, m_TransferLate, m_TransferAdopted;
+
+        private void ForgetTransfers()
+        {
+            m_XferBase.Clear();
+            m_XferLift.Clear();
+            m_XferBand.Clear();
+            m_XferHome.Clear();
+            m_XferBusy.Clear();
+            m_Transfers = m_TransferLine = m_TransferRefused = m_TransferReleased = m_TransferReplanned = m_TransferLate = m_TransferAdopted = 0;
+        }
+
+        /// <summary>The transfers a skier at this top may take, nearest first (m_Xfer*): every link of a lift whose top this is, to a base
+        /// whose lift takes riders now and is not closed for riders (SkiRiderSystem.TakesTransfer), within the skier's time (the lap via
+        /// that lift: its line, its ride, a mean run from its top; SkiRunGraphRules.TransferInTime). Band = the easiest route home from the
+        /// target's top; Busy = its line waits longer than its ride.</summary>
+        private void GatherTransfers(Entity topStation, Entity creature, in SkiLine line)
+        {
+            m_XferBase.Clear();
+            m_XferLift.Clear();
+            m_XferBand.Clear();
+            m_XferHome.Clear();
+            m_XferBusy.Clear();
+            if (m_LiftGraph == null || m_Graph == null)
+                return;
+            Entity citizen = CitizenOf(creature);
+            bool hasDeadline = citizen != Entity.Null && EntityManager.HasComponent<Leisure>(citizen);
+            uint deadline = hasDeadline ? EntityManager.GetComponentData<Leisure>(citizen).m_LastPossibleFrame : 0u;
+            uint now = m_Simulation.frameIndex;
+            for (int a = 0; a < m_GraphLiftTop.Count; a++)
+            {
+                if (m_GraphLiftTop[a] != topStation)
+                    continue;
+                foreach (LiftLink k in m_LiftGraph.Links[a])
+                {
+                    Entity b = m_GraphLiftBase[k.Target];
+                    if (m_XferBase.Contains(b) || !Live(b) || !m_Riders.TakesTransfer(b))
+                        continue;
+                    LiftNumbersAt(b, out float liftLen, out float speed, out float waitS);
+                    float runLen = MeanTopRunM(k.Target);
+                    if (!m_DevEndless &&
+                        !SkiRunGraphRules.TransferInTime(now, deadline, hasDeadline,
+                            SkiCarrierRules.LapFrames(waitS, liftLen, speed, runLen, line.SpeedMps)))
+                    {
+                        m_TransferLate++;
+                        continue;
+                    }
+                    m_XferBase.Add(b);
+                    m_XferLift.Add(k.Target);
+                    m_XferBand.Add(m_LiftGraph.HomeBand[k.Target]);
+                    m_XferHome.Add(m_LiftGraph.HasHome[k.Target]);
+                    m_XferBusy.Add(SkiRunGraphRules.LineBusy(waitS, speed > 0f ? liftLen / speed : 0f));
+                }
+            }
+        }
+
+        /// <summary>The mean spine length of the runs a lift's top offers (m), 0 with none: the run part of a transfer's lap estimate.</summary>
+        private float MeanTopRunM(int lift)
+        {
+            List<int> runs = m_LiftGraph.TopRuns[lift];
+            if (runs.Count == 0)
+                return 0f;
+            float sum = 0f;
+            foreach (int r in runs)
+                sum += m_GraphSpines[r].Length;
+            return sum / runs.Count;
+        }
+
+        /// <summary>Starts a transfer: a carrier at the rider's composed pose (m_Host = the target's base station) facing the target's line
+        /// gate, L1's HandOff (one Set), the state in PhaseTransfer. False when the handoff seated nobody (the carrier is deleted empty).</summary>
+        private bool StartTransfer(Entity creature, Entity topStation, Entity targetBase, SkiLine line)
+        {
+            EntityManager em = EntityManager;
+            Transform composed = SkiRiderSystem.Compose(em, creature);
+            float2 from = composed.m_Position.xz;
+            float2 gate = m_Riders.LineGateOf(targetBase).xz;
+            float len = math.max(1f, math.distance(from, gate));
+            float drop = HeightAt(from) - HeightAt(gate);
+            float2 dir = math.normalizesafe(gate - from, new float2(0f, 1f));
+            var pose = new Transform(composed.m_Position, quaternion.LookRotationSafe(new float3(dir.x, 0f, dir.y), math.up()));
+            Entity carrier = CreateCarrier(targetBase, pose);
+            if (!m_Riders.HandOff(creature, carrier, float3.zero, SkiStance.ActivityFor(line.Board)))
+            {
+                em.AddComponent<Deleted>(carrier);   // empty: HandOff seated nobody on it
+                return false;
+            }
+            m_States.Add(new CarrierState
+            {
+                Carrier = carrier, Body = creature, Run = Entity.Null, Base = targetBase, From = topStation,
+                Gear = CreateGear(pose, line), Poles = CreatePoles(pose, line), Slice = -1, SpineId = 0,
+                Phase = PhaseTransfer, Decided = 1, S = 0f, CruiseMps = SkiCarrierRules.TransferCruiseMps(line.SpeedMps, drop, len),
+                Path = new SkiPath { GlideFrom = from, OutTo = gate, OutLen = len },
+                Line = line, LastPos = composed.m_Position, LastUp = math.up(), Prev1 = from, Prev2 = from,
+            });
+            m_Started++;
+            m_Transfers++;
+            return true;
+        }
+
+        /// <summary>A transfer whose target base left mid-glide (bulldozed, a section redo that took the station): another route from the
+        /// top it left (S1b's PickRoute over that top's runs; the skier glides from where it is to the run's entry, same carrier). False
+        /// when the top is gone or offers no run: the caller releases the rider through L1's ladder at that top.</summary>
+        private bool Replan(ref CarrierState c)
+        {
+            if (!Live(c.From) || !EntityManager.HasComponent<Transform>(c.From))
+                return false;
+            List<Candidate> list = CandidatesAt(c.From);
+            if (list.Count == 0)
+                return false;
+            uint hash = HashOf(c.Body);
+            m_BandScratch.Clear();
+            m_ReachScratch.Clear();
+            foreach (Candidate k in list)
+            {
+                m_BandScratch.Add(k.Spine.Band);
+                m_ReachScratch.Add(k.Spine.Reach);
+            }
+            int pick = SkiRunGraphRules.PickRoute(SkiCarrierRules.TierOf(hash), m_BandScratch, m_ReachScratch, hash);
+            if (pick < 0)
+                return false;
+            MoveOnto(ref c, list[pick].Spine, list[pick].SEntry, true);   // m_Host moves to the run
+            c.Base = Entity.Null;
+            c.From = Entity.Null;
+            c.CruiseMps = 0f;
+            c.Hops = 0;
+            return true;
+        }
+
+        /// <summary>A transfer state this frame (HandleEvents): its target base gone -> Replan, else the release at the top it left (with
+        /// Delete all: at once); at the gate -> Finish (TakeIntoLine, else released at the target base). True when the state stays.</summary>
+        private bool TransferEvents(ref CarrierState c, bool deleteAll)
+        {
+            if (!Live(c.Base))
+            {
+                if (!deleteAll && Replan(ref c))
+                {
+                    m_TransferReplanned++;
+                    return true;
+                }
+                m_Riders.ReleaseFromCarrier(c.Body, c.Carrier, Live(c.From) ? c.From : Entity.Null);
+                m_TransferReleased++;
+                m_Home++;
+                return false;
+            }
+            if ((c.Flags & FlagAtEnd) == 0)
+                return true;
+            return Finish(ref c);
         }
 
         // ================================================================ the bottom
@@ -361,6 +545,16 @@ namespace SkiResortMod.Systems
                     break;
                 case PhaseHomeOut:
                     m_RunOutHome++;
+                    break;
+                case PhaseTransfer:
+                    // T317: into the other lift's line. Refused (a non-day skier at a lift that closed or lost power mid-glide, a day skier
+                    // whose lodge is gone, the lift's loop gone): released at that base's walk lanes, like a refused lead-out.
+                    if (m_Riders.TakeIntoLine(c.Body, c.Carrier, c.Base))
+                    {
+                        m_TransferLine++;
+                        return false;
+                    }
+                    m_TransferRefused++;
                     break;
             }
             m_Riders.ReleaseFromCarrier(c.Body, c.Carrier, c.Base);
@@ -549,7 +743,32 @@ namespace SkiResortMod.Systems
                 }
                 sb.Append("\"}");
             }
-            sb.Append("]}");
+            sb.Append(']');
+            // T317: one row per lift: where its top leads (1 run, 2 only another lift, 3 nowhere), its top runs, its transfers (target @ m)
+            // and the easiest band home from its top (-9 = none)
+            LiftGraph lg = m_LiftGraph;
+            if (lg != null)
+            {
+                sb.Append(",\"tops\":").Append(lg.Tops).Append(",\"topRun\":").Append(lg.TopRun).Append(",\"topLift\":").Append(lg.TopLift)
+                  .Append(",\"topNowhere\":").Append(lg.TopNowhere).Append(",\"links\":").Append(lg.LinkCount).Append(",\"liftRows\":[");
+                for (int l = 0; l < lg.Links.Length; l++)
+                {
+                    if (l > 0)
+                        sb.Append(',');
+                    sb.Append("{\"i\":").Append(l).Append(",\"base\":").Append(m_GraphLiftBase[l].Index).Append(",\"topEnd\":").Append((int)lg.TopEnd[l])
+                      .Append(",\"topRuns\":").Append(lg.TopRuns[l].Count).Append(",\"home\":").Append(lg.HasHome[l] ? lg.HomeBand[l] : -9).Append(",\"links\":\"");
+                    for (int k = 0; k < lg.Links[l].Count; k++)
+                    {
+                        if (k > 0)
+                            sb.Append(' ');
+                        sb.Append(lg.Links[l][k].Target.ToString(CultureInfo.InvariantCulture)).Append('@')
+                          .Append(lg.Links[l][k].DistanceM.ToString("F0", CultureInfo.InvariantCulture));
+                    }
+                    sb.Append("\"}");
+                }
+                sb.Append(']');
+            }
+            sb.Append('}');
             return sb.ToString();
         }
     }

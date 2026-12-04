@@ -86,6 +86,8 @@ Notes...
 - Skiers pick runs that lead back to a lift and suit their ability. If none suits them, they take the easiest run that leads back.
 - Trail wear follows the skiers who really ski each trail.
 - The run tooltip says when a run's end leads to no lift. Skiers who finish that run go home.
+- A lift that starts near the top of another lift now gets skiers from it: they glide over to its line, no run or path needed in between.
+- The Skiing tooltip of a lift says when no run and no other lift starts at its top.
 
 **Options:**
 - The options "Runs need snow top to bottom" and "Moving parts for older lift stations" are gone. Both rules are always on.

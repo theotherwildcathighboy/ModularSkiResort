@@ -1313,7 +1313,8 @@ namespace SkiResortMod
                 { "SkiResort.Hub.LIFT_RIDERS_TIP[Way]", "Skiers who walk to the line, or come down from a top that no run leaves. They are hidden until they reach the line." },
                 // Contract 65 (DECISIONS 722): skiers on a run after this lift.
                 { "SkiResort.Hub.LIFT_RIDERS[Skiing]", "Skiing" },
-                { "SkiResort.Hub.LIFT_RIDERS_TIP[Skiing]", "Skiers from this lift who ski down a run now. At the end of the run they join a lift line or go home." },
+                { "SkiResort.Hub.LIFT_RIDERS_TIP[Skiing]", "Skiers from this lift on a run, or gliding from its top to a lift nearby. Then they join a lift line or go home." },
+                { "SkiResort.Hub.LIFT_TOP_NOWHERE", "No open run starts at its top and no other lift starts near it. Skiers who ride it come back down out of sight." },
                 { "SkiResort.Hub.LIFT_RIDERS_TIP[Held]", "{N} of them lost their chair when a lift section was rebuilt or removed. They board first and leave after 1 hour without a chair." },
                 { "SkiResort.Hub.LIFT_RIDERS_NONE", "No riders now" },
                 { "SkiResort.Hub.LIFT_RIDERS_MORE", "{N} more riders" },

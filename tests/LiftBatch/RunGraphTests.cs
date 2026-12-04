@@ -12,6 +12,15 @@
 // - RG-9 traffic: the segment capacity (skiers per hectare by band x the kind factor), the load (mean skiers / capacity), the trail segment of
 //        a spine arc (reversed spines map from the other end; the ends clamp).
 // - RG-10 a long chain closes in one pass (the closure runs in end-height order), and the box prefilter agrees with a brute force pass.
+// T317 top transfer (BuildLifts, Reachable, PickTop, the glide):
+// - RG-11 stacked pair: A's top 50 m from B's base is a link; A's top leads to B's line, B's run is reachable from A alone; 200 m: none.
+// - RG-12 the choice at a top: a beginner with only a black takes the transfer to a green; a black skier splits; a long line above keeps
+//         skiers the run fits; no easier route above: the run; no run: the transfer; with no transfer PickTop == PickRoute (5,000 cases).
+// - RG-13 closed or gone: B's only run closed, B removed, B filtered out (closed); no top station; a lift loading at the same base.
+// - RG-14 reach and uphill limit: 150 m and 5 m inclusive; a base far below links; links nearest first.
+// - RG-15 the deadline: the lap via the other lift + the home margin; past it, or no deadline: no transfer; the long-line test.
+// - RG-16 the glide: straight, upright, ramps, arrival time; the cruise (skate on the flat and uphill, glide downhill).
+// - RG-17 the route home through several lifts; a runless pair of lifts leads home nowhere.
 
 using System;
 using System.Collections.Generic;
@@ -37,7 +46,233 @@ namespace LiftBatch
             Rg8Picks();
             Rg9Traffic();
             Rg10LongChain();
+            Rg11Stacked();
+            Rg12TopChoice();
+            Rg13ClosedOrGone();
+            Rg14Reach();
+            Rg15Deadline();
+            Rg16Glide();
+            Rg17HomeThroughLifts();
             s_Check = null;
+        }
+
+        // ---------------------------------------------------------------- T317 top transfer
+
+        /// <summary>A lift from (x, baseZ) at baseY up to (x, topZ) at topY.</summary>
+        private static GraphLift LT(float x, float baseZ, float baseY, float topZ, float topY) =>
+            new GraphLift { Base = new float2(x, baseZ), BaseY = baseY, Top = new float2(x, topZ), TopY = topY };
+
+        private static List<List<int>> Tops(params int[][] perLift)
+        {
+            var list = new List<List<int>>();
+            foreach (int[] t in perLift)
+                list.Add(new List<int>(t));
+            return list;
+        }
+
+        // RG-11 stacked pair: A's top (0, 800) at 1300, B's base 50 m beyond and 2 m up; B's top offers run 0, which ends at A's base.
+        // A's top has no run: it leads to B's line (TopEnd Lift), B's top leads to a run; from A alone, B is fed and run 0 is reachable.
+        private static void Rg11Stacked()
+        {
+            const string W = "rungraph/RG-11";
+            List<GraphRun> runs = Groups(R(0, 1600, 0, 20, 1000, band: 2));
+            var lifts = new List<GraphLift> { LT(0, 0, 1000, 800, 1300), LT(0, 850, 1302, 1600, 1600) };
+            RunGraph g = SkiRunGraphRules.Build(runs, lifts);
+            LiftGraph lg = SkiRunGraphRules.BuildLifts(lifts, Tops(new int[0], new[] { 0 }), g, runs);
+            s_Check(lg.Links[0].Count == 1 && lg.Links[0][0].Target == 1 && math.abs(lg.Links[0][0].DistanceM - 50f) < 0.01f, W, "A's top links to B's base 50 m away");
+            s_Check(lg.Links[1].Count == 0, W, "B's top (far above A's base) links nowhere");
+            s_Check(lg.EndOf(0) == LiftTopEnd.Lift && lg.EndOf(1) == LiftTopEnd.Run && lg.EndOf(5) == LiftTopEnd.Unknown, W, "top ends");
+            s_Check(lg.Tops == 2 && lg.TopLift == 1 && lg.TopRun == 1 && lg.TopNowhere == 0 && lg.LinkCount == 1, W, "top counts");
+            s_Check(lg.HasHome[0] && lg.HomeBand[0] == 2 && lg.HasHome[1] && lg.HomeBand[1] == 2, W, "the route home from A's top runs through B (blue)");
+            bool[] reach = SkiRunGraphRules.Reachable(g, lg, new List<bool> { true, false }, out bool[] fed);
+            s_Check(reach[0] && fed[0] && fed[1], W, "from A alone, the transfer feeds B and B's run is reachable");
+            // B 200 m away: no link, A's top leads nowhere, B is not fed from A, its run not reachable
+            lifts[1] = LT(0, 1000, 1302, 1600, 1600);
+            g = SkiRunGraphRules.Build(runs, lifts);
+            lg = SkiRunGraphRules.BuildLifts(lifts, Tops(new int[0], new[] { 0 }), g, runs);
+            s_Check(lg.Links[0].Count == 0 && lg.EndOf(0) == LiftTopEnd.Nowhere && !lg.HasHome[0], W, "200 m: no link, A's top leads nowhere");
+            reach = SkiRunGraphRules.Reachable(g, lg, new List<bool> { true, false }, out fed);
+            s_Check(!reach[0] && !fed[1], W, "200 m: B not fed from A");
+            // every lift seeded (the live system): the same reachable runs as S1b's top candidates + Run exits
+            reach = SkiRunGraphRules.Reachable(g, lg, null, out fed);
+            s_Check(reach[0] && fed[0] && fed[1], W, "all seeds: B's run reachable");
+        }
+
+        // RG-12 the choice at A's top: a black run home there, a transfer to B whose top offers a green home.
+        private static void Rg12TopChoice()
+        {
+            const string W = "rungraph/RG-12";
+            var runBands = new List<sbyte> { 3 };
+            var runReach = new List<bool> { true };
+            var xBands = new List<sbyte> { 1 };
+            var xHome = new List<bool> { true };
+            var idle = new List<bool> { false };
+            var busy = new List<bool> { true };
+            int beginnerX = 0, blackX = 0, blackBusyX = 0, beginnerBusyX = 0;
+            const int N = 20000;
+            for (uint h = 0; h < N; h++)
+            {
+                uint hh = math.hash(new uint2(h, 17u));
+                if (SkiRunGraphRules.PickTop(0, runBands, runReach, xBands, xHome, idle, hh).Kind == TopPickKind.Transfer) beginnerX++;
+                if (SkiRunGraphRules.PickTop(2, runBands, runReach, xBands, xHome, idle, hh).Kind == TopPickKind.Transfer) blackX++;
+                if (SkiRunGraphRules.PickTop(2, runBands, runReach, xBands, xHome, busy, hh).Kind == TopPickKind.Transfer) blackBusyX++;
+                if (SkiRunGraphRules.PickTop(0, runBands, runReach, xBands, xHome, busy, hh).Kind == TopPickKind.Transfer) beginnerBusyX++;
+            }
+            s_Check(beginnerX == N, W, $"a beginner at a top with only a black takes the transfer to the green ({beginnerX} of {N})");
+            s_Check(math.abs(blackX / (float)N - 0.5f) < 0.02f, W, $"a black skier splits between the black and the transfer ({blackX / (float)N:F3}, want 0.5)");
+            s_Check(blackBusyX == 0, W, $"a long line above: a skier the run fits skis it ({blackBusyX})");
+            s_Check(beginnerBusyX == N, W, $"a long line above: the beginner still takes the transfer ({beginnerBusyX})");
+            // B's top only black too: a beginner skis the black here (the transfer is not easier)
+            TopPick p = SkiRunGraphRules.PickTop(0, runBands, runReach, new List<sbyte> { 3 }, xHome, idle, 5u);
+            s_Check(p.Kind == TopPickKind.Run && p.Index == 0, W, "no easier route above: the black here");
+            // B's top a blue, a beginner: the blue (easier than the black) through the transfer
+            p = SkiRunGraphRules.PickTop(0, runBands, runReach, new List<sbyte> { 2 }, xHome, idle, 5u);
+            s_Check(p.Kind == TopPickKind.Transfer, W, "an easier route above: the transfer");
+            // no run at A's top: the transfer, whatever the tier and B's top
+            for (byte t = 0; t < 4; t++)
+            {
+                p = SkiRunGraphRules.PickTop(t, new List<sbyte>(), new List<bool>(), new List<sbyte> { 4 }, xHome, busy, 9u);
+                s_Check(p.Kind == TopPickKind.Transfer && p.Index == 0, W, $"tier {t}: no run at the top, the transfer");
+            }
+            // only dead-end runs at A's top, a transfer to a lift whose top leads nowhere: the transfer (it reaches a lift)
+            p = SkiRunGraphRules.PickTop(1, new List<sbyte> { 2 }, new List<bool> { false }, new List<sbyte> { 0 }, new List<bool> { false }, idle, 3u);
+            s_Check(p.Kind == TopPickKind.Transfer, W, "a dead-end run vs a transfer: the transfer");
+            // two transfers, the nearer first: a beginner takes the nearest fitting one when every fitting line is long
+            p = SkiRunGraphRules.PickTop(0, runBands, runReach, new List<sbyte> { 3, 1, 1 }, new List<bool> { true, true, true },
+                                         new List<bool> { true, true, true }, 3u);
+            s_Check(p.Kind == TopPickKind.Transfer && p.Index == 1, W, "the nearest fitting transfer");
+            // no transfers: PickTop is S1b's PickRoute, bit for bit
+            var rnd = new System.Random(23);
+            int diff = 0;
+            for (int k = 0; k < 5000; k++)
+            {
+                int n = rnd.Next(1, 6);
+                var b = new List<sbyte>();
+                var r = new List<bool>();
+                for (int i = 0; i < n; i++)
+                {
+                    b.Add((sbyte)rnd.Next(-1, 5));
+                    r.Add(rnd.Next(0, 3) > 0);
+                }
+                byte tier = (byte)rnd.Next(0, 4);
+                uint hh = (uint)rnd.Next();
+                TopPick tp = SkiRunGraphRules.PickTop(tier, b, r, new List<sbyte>(), new List<bool>(), new List<bool>(), hh);
+                if (tp.Kind != TopPickKind.Run || tp.Index != SkiRunGraphRules.PickRoute(tier, b, r, hh))
+                    diff++;
+            }
+            s_Check(diff == 0, W, $"with no transfer PickTop differs from PickRoute {diff} times");
+            s_Check(SkiRunGraphRules.PickTop(1, new List<sbyte>(), new List<bool>(), new List<sbyte>(), xHome, idle, 1u).Kind == TopPickKind.None, W,
+                "nothing at the top: None (L1's default)");
+        }
+
+        // RG-13 closed or gone: a closed run at B's top is no top run (the caller's candidates are open runs only), so A's route home
+        // through B goes; a lift B removed from the list leaves A's top leading nowhere; a closed B is filtered by the caller
+        // (SkiRiderSystem.TakesTransfer): with its transfer dropped and no run at A's top, the pick is None (L1's default).
+        private static void Rg13ClosedOrGone()
+        {
+            const string W = "rungraph/RG-13";
+            List<GraphRun> runs = Groups(R(0, 1600, 0, 20, 1000, band: 1));
+            runs[0].Open = false;
+            var lifts = new List<GraphLift> { LT(0, 0, 1000, 800, 1300), LT(0, 850, 1302, 1600, 1600) };
+            RunGraph g = SkiRunGraphRules.Build(runs, lifts);
+            LiftGraph lg = SkiRunGraphRules.BuildLifts(lifts, Tops(new int[0], new int[0]), g, runs);
+            s_Check(lg.EndOf(0) == LiftTopEnd.Lift && lg.EndOf(1) == LiftTopEnd.Nowhere && !lg.HasHome[0], W, "B's only run closed: no route home via B");
+            lifts.RemoveAt(1);
+            g = SkiRunGraphRules.Build(runs, lifts);
+            lg = SkiRunGraphRules.BuildLifts(lifts, Tops(new int[0]), g, runs);
+            s_Check(lg.Links[0].Count == 0 && lg.EndOf(0) == LiftTopEnd.Nowhere, W, "B gone: A's top leads nowhere");
+            TopPick p = SkiRunGraphRules.PickTop(0, new List<sbyte>(), new List<bool>(), new List<sbyte>(), new List<bool>(), new List<bool>(), 4u);
+            s_Check(p.Kind == TopPickKind.None, W, "B closed (filtered out) and no run: None");
+            // a lift with no top station links from nowhere; a lift loading at the same base is no target; never itself
+            lifts = new List<GraphLift> { LT(0, 0, 1000, 800, 1300), LT(0, 0, 1000, 100, 1010), LT(0, 900, 1300, 1500, 1500) };
+            var noTop = lifts[2];
+            noTop.NoTop = true;
+            noTop.Top = noTop.Base;
+            lifts[2] = noTop;
+            lg = SkiRunGraphRules.BuildLifts(lifts, null, SkiRunGraphRules.Build(new List<GraphRun>(), lifts), new List<GraphRun>());
+            s_Check(lg.Links[1].Count == 0, W, "a lift whose base is the other's base is no target (a 100 m lift)");
+            s_Check(lg.Links[2].Count == 0 && lg.EndOf(2) == LiftTopEnd.Unknown, W, "no top station: no link, top end unknown");
+            s_Check(lg.Links[0].Count == 1 && lg.Links[0][0].Target == 2, W, "A's top links to the lift above (its base 100 m on)");
+        }
+
+        // RG-14 the reach and the uphill limit: a base at most TransferClimbM above the top and within TransferM (both inclusive).
+        private static void Rg14Reach()
+        {
+            const string W = "rungraph/RG-14";
+            int Links(float baseZ, float baseY)
+            {
+                var lifts = new List<GraphLift> { LT(0, 0, 1000, 800, 1300), LT(0, baseZ, baseY, baseZ + 600, baseY + 200) };
+                return SkiRunGraphRules.BuildLifts(lifts, null, SkiRunGraphRules.Build(new List<GraphRun>(), lifts), new List<GraphRun>()).Links[0].Count;
+            }
+            s_Check(Links(949, 1300) == 1 && Links(950, 1300) == 1 && Links(951, 1300) == 0, W, "149 / 150 m link, 151 m none");
+            s_Check(Links(900, 1304.9f) == 1 && Links(900, 1305f) == 1 && Links(900, 1305.1f) == 0, W, "4.9 / 5 m up link, 5.1 m none");
+            s_Check(Links(900, 1100) == 1, W, "a base far below the top links (a glide down)");
+            // nearest first, ties by index
+            var three = new List<GraphLift> { LT(0, 0, 1000, 800, 1300), LT(100, 800, 1290, 1400, 1500), LT(0, 840, 1290, 1400, 1500), LT(-40, 800, 1290, 1400, 1500) };
+            LiftGraph lg = SkiRunGraphRules.BuildLifts(three, null, SkiRunGraphRules.Build(new List<GraphRun>(), three), new List<GraphRun>());
+            s_Check(lg.Links[0].Count == 3 && lg.Links[0][0].Target == 2 && lg.Links[0][1].Target == 3 && lg.Links[0][2].Target == 1, W,
+                "links nearest first");
+        }
+
+        // RG-15 the deadline (the 722 / 726 rule at a top): a transfer only when the lap through the other lift plus the home margin fits.
+        private static void Rg15Deadline()
+        {
+            const string W = "rungraph/RG-15";
+            uint lap = 20000, now = 100000;
+            s_Check(SkiRunGraphRules.TransferInTime(now, now + lap + SkiCarrierRules.HomeMarginFrames, true, lap), W, "exactly enough time: transfer");
+            s_Check(!SkiRunGraphRules.TransferInTime(now, now + lap + SkiCarrierRules.HomeMarginFrames - 1, true, lap), W, "one frame short: no transfer");
+            s_Check(!SkiRunGraphRules.TransferInTime(now, now - 10, true, lap), W, "past the deadline: no transfer");
+            s_Check(!SkiRunGraphRules.TransferInTime(now, 0, false, lap), W, "no deadline (no Leisure): no transfer, as no lap at a run's end");
+            s_Check(SkiRunGraphRules.TransferInTime(0xFFFFF000u, 0x00100000u, true, 1000), W, "the frame counter wraps");
+            s_Check(SkiRunGraphRules.LineBusy(301f, 300f) && !SkiRunGraphRules.LineBusy(300f, 300f) && !SkiRunGraphRules.LineBusy(50f, 0f), W, "a long line");
+        }
+
+        // RG-16 the glide: straight from the unload point to the gate, upright, ramps from GlideSpeedMps to the cruise and back.
+        private static void Rg16Glide()
+        {
+            const string W = "rungraph/RG-16";
+            var path = new SkiPath { GlideFrom = new float2(10f, 20f), OutTo = new float2(10f, 140f), OutLen = 120f };
+            SkiPose a = SkiCarrierRules.TransferPose(path, 0f, 4f), m = SkiCarrierRules.TransferPose(path, 60f, 4f), e = SkiCarrierRules.TransferPose(path, 120f, 4f);
+            s_Check(math.distance(a.Position, path.GlideFrom) < 1e-4f && math.distance(e.Position, path.OutTo) < 1e-4f, W, "ends");
+            s_Check(math.distance(m.Position, new float2(10f, 80f)) < 1e-3f && math.abs(m.Heading.y - 1f) < 1e-5f, W, "middle and heading");
+            s_Check(m.Up.y == 1f && m.LeanRad == 0f && m.Stretch == 1f, W, "upright, no lean");
+            s_Check(math.abs(a.SpeedMps - SkiCarrierRules.GlideSpeedMps) < 1e-4f && math.abs(e.SpeedMps - SkiCarrierRules.GlideSpeedMps) < 1e-4f &&
+                    math.abs(m.SpeedMps - 4f) < 1e-4f, W, $"speeds {a.SpeedMps:F2} / {m.SpeedMps:F2} / {e.SpeedMps:F2}");
+            // reaches the gate in about len / cruise + the ramps (at 60 fps)
+            float s = 0f;
+            int frames = 0;
+            while (s < path.OutLen && frames < 100000)
+            {
+                s = SkiCarrierRules.Advance(s, 1f / 60f, SkiCarrierRules.TransferPose(path, s, 4f));
+                frames++;
+            }
+            s_Check(frames > 120f / 4f * 60f && frames < 120f / 3f * 60f + 60, W, $"120 m in {frames} frames");
+            s_Check(math.abs(SkiCarrierRules.TransferCruiseMps(12f, 0f, 150f) - SkiCarrierRules.SkateMps) < 1e-5f, W, "flat: a skate");
+            s_Check(math.abs(SkiCarrierRules.TransferCruiseMps(12f, -5f, 150f) - SkiCarrierRules.SkateMps) < 1e-5f, W, "uphill: a skate");
+            s_Check(math.abs(SkiCarrierRules.TransferCruiseMps(12f, 30f, 150f) - 12f * SkiCarrierRules.TransferGlideShare) < 1e-4f, W, "steep down: a glide");
+            s_Check(SkiCarrierRules.TransferCruiseMps(2f, 30f, 150f) >= SkiCarrierRules.GlideSpeedMps, W, "never under the glide speed");
+            float mid = SkiCarrierRules.TransferCruiseMps(12f, 12.75f, 150f);
+            s_Check(mid > SkiCarrierRules.SkateMps && mid < 12f * SkiCarrierRules.TransferGlideShare, W, "a gentle descent: between");
+            SkiPose zero = SkiCarrierRules.TransferPose(new SkiPath { GlideFrom = new float2(1f, 1f), OutTo = new float2(1f, 1f), OutLen = 0f }, 0f, 4f);
+            s_Check(math.isfinite(zero.Position.x) && math.isfinite(zero.SpeedMps) && math.abs(math.length(zero.Heading) - 1f) < 1e-4f, W, "zero length is finite");
+        }
+
+        // RG-17 the route home through several lifts: A -> B -> C, only C's top has a run home (green); a runless A <-> B pair leads to
+        // each other but home nowhere.
+        private static void Rg17HomeThroughLifts()
+        {
+            const string W = "rungraph/RG-17";
+            List<GraphRun> runs = Groups(R(0, 2400, 0, 20, 1000, band: 1));
+            var lifts = new List<GraphLift> { LT(0, 0, 1000, 800, 1300), LT(0, 850, 1300, 1600, 1600), LT(0, 1650, 1600, 2400, 1900) };
+            RunGraph g = SkiRunGraphRules.Build(runs, lifts);
+            LiftGraph lg = SkiRunGraphRules.BuildLifts(lifts, Tops(new int[0], new int[0], new[] { 0 }), g, runs);
+            s_Check(lg.HasHome[0] && lg.HomeBand[0] == 1 && lg.HasHome[1] && lg.HomeBand[1] == 1, W, "the green home from C's top reaches A's top");
+            bool[] reach = SkiRunGraphRules.Reachable(g, lg, new List<bool> { true, false, false }, out bool[] fed);
+            s_Check(fed[1] && fed[2] && reach[0], W, "A feeds B feeds C");
+            // A <-> B, both tops at the other's base, no run
+            var pair = new List<GraphLift> { LT(0, 0, 1000, 100, 1000), LT(0, 100, 1000, 0, 1000) };
+            lg = SkiRunGraphRules.BuildLifts(pair, null, SkiRunGraphRules.Build(new List<GraphRun>(), pair), new List<GraphRun>());
+            s_Check(lg.EndOf(0) == LiftTopEnd.Lift && lg.EndOf(1) == LiftTopEnd.Lift && !lg.HasHome[0] && !lg.HasHome[1], W, "a runless loop: no home");
         }
 
         private static GraphRun R(float ax, float az, float bx, float bz, float endY, float width = 30f, sbyte band = 2, int group = -1, bool bowl = false)
