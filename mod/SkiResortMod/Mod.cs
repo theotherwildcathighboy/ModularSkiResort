@@ -461,6 +461,16 @@ namespace SkiResortMod
             // SystemOrder.cs:668), writing to the same ModificationBarrier4B, so the release lands in the frame's barrier before
             // Modification5 (search trees, references). The phase must stay Modification4B or the anchor is skipped and the heal never runs.
             updateSystem.UpdateBefore<SkiCustodyHeal, Game.Simulation.AmusementRideDeletedBuildingCleanupSystem>(SystemUpdatePhase.Modification4B);
+            // Custody core (1.1 L1): seat, hand, release, the removal hook. Load-bearing: Modification4B, BEFORE SkiCustodyHeal (so a rider
+            // this system releases is gone from the heal's query: one release per rider) and so before vanilla's ride release. A chair
+            // bulldozed or respawned carries Deleted here (SubObjectSystem, 2B) until CleanUpSystem at the end of the frame, and the hook
+            // must hand its riders over in this frame: ResidentAISystem's next tick deletes a passenger whose vehicle has no PrefabRef
+            // (:1136-1140). The phase must stay Modification4B or the anchor is skipped and riders of a deleted chair are deleted with it.
+            updateSystem.UpdateBefore<SkiRiderSystem, SkiCustodyHeal>(SystemUpdatePhase.Modification4B);
+            // The drawn pose of our riders (1.1 L1): Rendering, AFTER RelativeObjectSystem (SystemOrder.cs:701), which composes a seated
+            // rider from its vehicle's InterpolatedTransform; this pass writes the same composition from the chair's final drawn pose of
+            // the frame, so riders never draw a frame behind their chairs at high sim speed. Before it, vanilla's pose would win.
+            updateSystem.UpdateAfter<SkiRiderComposeSystem, Game.Rendering.RelativeObjectSystem>(SystemUpdatePhase.Rendering);
 
             // Old saves (T256 F1): a station placed before its mesh had bones loads without a skeleton (the archetype comes from the
             // save). The retrofit adds Skeleton + Bone + BoneHistory once per load, in Deserialize right AFTER vanilla's

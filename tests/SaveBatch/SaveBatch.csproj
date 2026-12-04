@@ -46,6 +46,9 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiPassPlan.cs" Link="SkiPassPlan.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiSeasonPassArea.cs" Link="SkiSeasonPassArea.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiCustodyVehicle.cs" Link="SkiCustodyVehicle.cs" />
+    <!-- SL-CV4: the pure custody rules mirror the kinds; PowerDebounce reads LiftLoopHold's LoopGate. -->
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiCustodyRules.cs" Link="SkiCustodyRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\LiftLoopHold.cs" Link="LiftLoopHold.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiPassPlanRules.cs" Link="SkiPassPlanRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiPassRules.cs" Link="SkiPassRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiResortHistory.cs" Link="SkiResortHistory.cs" />

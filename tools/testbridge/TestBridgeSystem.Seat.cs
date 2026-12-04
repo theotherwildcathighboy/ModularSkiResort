@@ -12,6 +12,8 @@
 //           (a held rider without a live tagged vehicle).
 //   release releases every custody rider on one of our vehicles (found by a world scan, so it works after a load) and deletes the
 //           spawned anchors / carriers.
+//   cycle   {n, after (sim frames, 0 = same frame), cycles (1), plus the seat args}: release every custody rider, then seat n again `after`
+//           sim frames later, `cycles` times (R1 crash lead: a release followed closely by a reseat). The result and read carry the log.
 //   gear    {prefab, per (2)}: a perf stand-in for skier gear, `per` static objects of any prefab at each custody rider. They do
 //           not follow the rider (draw cost only). Without prefab: deletes them. release deletes them too; never save with gear on.
 // Op {op:"fixture", action:"register" | "spawn" {n (200), at}}: register clones a grip prefab at run time as SkiFixtureCarrier; spawn
@@ -71,6 +73,7 @@ namespace SkiTestBridge
         /// <summary>Every 30 UI frames: count held riders the game removed, and held riders that lost their vehicle.</summary>
         private void TickSeat()
         {
+            TickCycle();
             if (m_SeatHeld.Count == 0 || ++m_SeatTick < 30)
                 return;
             m_SeatTick = 0;
@@ -109,7 +112,8 @@ namespace SkiTestBridge
                 case "read": return SeatRead();
                 case "release": return SeatRelease();
                 case "gear": return SeatGear(args);
-                default: throw new ArgumentException($"seat: unknown action '{action}' (seat, read, release, gear)");
+                case "cycle": return SeatCycle(args);
+                default: throw new ArgumentException($"seat: unknown action '{action}' (seat, read, release, gear, cycle)");
             }
         }
 
@@ -373,13 +377,14 @@ namespace SkiTestBridge
         }
 
         /// <summary>Adds SkiCustodyVehicle {m_Kind} to the vehicle when the loaded mod has the type (1.0.6 on). False when it has not.</summary>
-        private bool SeatMark(Entity vehicle, byte kind)
+        private bool SeatMark(Entity vehicle, byte kind, Entity host = default)
         {
             Type type = CustodyType();
             if (type == null)
                 return false;
             object value = Activator.CreateInstance(type);
             type.GetField("m_Kind")?.SetValue(value, kind);
+            type.GetField("m_Host")?.SetValue(value, host);
             typeof(TestBridgeSystem).GetMethod(nameof(SeatSetBoxed), BindingFlags.Instance | BindingFlags.NonPublic)
                 .MakeGenericMethod(type).Invoke(this, new[] { vehicle, value });
             return true;
@@ -518,7 +523,56 @@ namespace SkiTestBridge
             {
                 ["riders"] = riders.Count, ["byPrefab"] = byPrefab, ["vehicles"] = riders.Select(r => r.vehicle).Distinct().Count(), ["otherCartRiders"] = foreign,
                 ["held"] = m_SeatHeld.Count, ["vanished"] = m_SeatVanished, ["gaps"] = m_SeatGaps, ["frame"] = m_Simulation.frameIndex,
+                ["cycle"] = new JObject { ["pending"] = m_CycleArgs != null, ["log"] = m_CycleLog.DeepClone() },
             };
+        }
+
+        // ---------------------------------------------------------------- release then reseat
+
+        private JObject m_CycleArgs;
+        private uint m_CycleReleasedAt;
+        private int m_CycleAfter, m_CycleLeft;
+        private readonly JArray m_CycleLog = new JArray();
+
+        private JObject SeatCycle(JObject args)
+        {
+            m_CycleArgs = args;
+            m_CycleAfter = math.max(0, (int?)args["after"] ?? 1);
+            m_CycleLeft = math.max(1, (int?)args["cycles"] ?? 1);
+            m_CycleLog.Clear();
+            CycleRelease();
+            return new JObject { ["after"] = m_CycleAfter, ["pending"] = m_CycleArgs != null, ["log"] = m_CycleLog.DeepClone() };
+        }
+
+        private void CycleRelease()
+        {
+            JObject released = SeatRelease();
+            m_CycleReleasedAt = m_Simulation.frameIndex;
+            m_CycleLog.Add(new JObject { ["released"] = released["released"], ["frame"] = m_CycleReleasedAt });
+            Mod.Log.Info($"SeatOp cycle: released {released["released"]} at frame {m_CycleReleasedAt}, reseat after {m_CycleAfter}");
+            if (m_CycleAfter == 0)
+                CycleSeat();
+        }
+
+        private void CycleSeat()
+        {
+            JObject seated = SeatRiders(m_CycleArgs);
+            uint gap = m_Simulation.frameIndex - m_CycleReleasedAt;
+            m_CycleLog.Add(new JObject { ["seated"] = seated["seated"], ["frame"] = m_Simulation.frameIndex, ["gap"] = gap });
+            Mod.Log.Info($"SeatOp cycle: seated {seated["seated"]} at frame {m_Simulation.frameIndex}, gap {gap}");
+            if (--m_CycleLeft <= 0)
+                m_CycleArgs = null;
+            else
+                CycleRelease();
+        }
+
+        /// <summary>Every UI frame: the pending reseat of a cycle, once `after` sim frames passed since its release.</summary>
+        private void TickCycle()
+        {
+            if (m_CycleArgs == null || m_Simulation.frameIndex - m_CycleReleasedAt < (uint)m_CycleAfter)
+                return;
+            try { CycleSeat(); }
+            catch (Exception e) { m_CycleArgs = null; m_CycleLog.Add(new JObject { ["error"] = e.Message }); Mod.Log.Info($"SeatOp cycle failed: {e}"); }
         }
 
         private readonly List<Entity> m_SeatGear = new List<Entity>();

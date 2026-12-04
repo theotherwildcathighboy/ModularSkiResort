@@ -51,6 +51,11 @@ namespace SaveBatch
             SkiCustodyVehicle kb = RoundTrip(k.WithHost(Entity.Null), out _);
             C(kb.m_Flags == src.m_Flags && kb.m_Aux == src.m_Aux && kb.m_Kind == SkiCustodyVehicle.KindHoldingAnchor && kb.m_Host.Index <= 0,
               "SL-CV3", "a touched value lost its spare bits across save + reload");
+            // SL-CV4: the pure rules' kind mirror (SkiCustodyRules, linked into LiftBatch without Entities) matches the component's kinds
+            C(SkiCustodyRules.KindChair == SkiCustodyVehicle.KindChair && SkiCustodyRules.KindCabin == SkiCustodyVehicle.KindCabin
+              && SkiCustodyRules.KindCarriage == SkiCustodyVehicle.KindCarriage && SkiCustodyRules.KindLineAnchor == SkiCustodyVehicle.KindLineAnchor
+              && SkiCustodyRules.KindHoldingAnchor == SkiCustodyVehicle.KindHoldingAnchor && SkiCustodyRules.KindSkiCarrier == SkiCustodyVehicle.KindSkiCarrier
+              && SkiCustodyRules.KindDeckSeat == SkiCustodyVehicle.KindDeckSeat, "SL-CV4", "SkiCustodyRules kind constants drifted from SkiCustodyVehicle");
             Program.Info("SL-CV CustodyVehicle v" + row.Current.Number + " = " + row.Current.Bytes + " B; spares kept across touch + reload");
         }
 

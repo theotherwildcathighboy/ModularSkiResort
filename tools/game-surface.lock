@@ -524,6 +524,7 @@ type Game.Rendering.OverlayRenderSystem.BoundsData struct e9faffedcc burst:r:Ski
 type Game.Rendering.OverlayRenderSystem.Buffer struct e9faffedcc burst:r:SkiPisteMapSystem,SkiRunDrawFeedbackSystem,SkiRunOutlineSystem,SkiSlopeContourBuilder m_ProjectedCurves:NativeList<CurveData> m_AbsoluteCurves:NativeList<CurveData> m_CustomMeshes:NativeList<CustomMeshdData> m_TextMeshes:NativeList<TextMeshData> m_Bounds:NativeValue<BoundsData> m_PositionY:float m_ScaleY:float
 type Game.Rendering.PreCullingSystem class e9fec4e152
 type Game.Rendering.ProceduralUploadSystem class a30866798e
+type Game.Rendering.RelativeObjectSystem class e3a2a73dda
 type Game.Rendering.RenderingSystem class 577547827a
 type Game.Rendering.RouteBufferSystem class 0610c4b152
 type Game.Rendering.RouteRenderSystem class 09cafeaf5a
@@ -603,6 +604,7 @@ type Game.Simulation.GroundPollutionSystem class 0b7742f22e
 type Game.Simulation.HouseholdBehaviorSystem class ef6f3ec405
 type Game.Simulation.HouseholdMoveAwaySystem class 8de32ff254
 type Game.Simulation.HumanNavigationHelpers class 89610a3ecf
+type Game.Simulation.HumanNavigationSystem class 4de5887d72
 type Game.Simulation.LeisureSystem class efaa4ebc2e
 type Game.Simulation.LocationVisitorSystem class c62a23f423
 type Game.Simulation.MaintenanceType enum b950195528 Park=1 Road=2 Snow=4 Vehicle=8 None=0
@@ -757,6 +759,8 @@ type Game.UpdateSystem class 407c5a78f3
 type Game.Vehicles.AmusementRideCart struct 351283dd60 burst:r:SkiCustodyHeal
 type Game.Vehicles.AmusementRideFlags enum f3ed8197c0 burst:r:SkiCustodyHeal None=0 AtStation=1 Departure=2 Running=4 Unloading=8 OutOfOrder=16 Stopping=32
 type Game.Vehicles.Bicycle struct fa78669bdc burst:r:SkiDaySystem
+type Game.Vehicles.Blocker struct 415b10adcd m_Blocker:Entity m_Type:BlockerType m_MaxSpeed:byte
+type Game.Vehicles.BlockerType enum 45e6b6bca8 None=0 Continuing=1 Crossing=2 Signal=3 Temporary=4 Limit=5 Caution=6 Spawn=7 Oncoming=8
 type Game.Vehicles.CarCurrentLane struct 43b6e892b8 burst:w:SkiCoachSystem m_Lane:Entity m_ChangeLane:Entity m_CurvePosition:float3 m_LaneFlags:CarLaneFlags m_ChangeProgress:float m_Duration:float m_Distance:float m_LanePosition:float
 type Game.Vehicles.CarLaneFlags enum 437de119c6 burst:r:SkiCoachSystem EndOfPath=1 EndReached=2 UpdateOptimalLane=4 TransformTarget=8 ParkingSpace=16 EnteringRoad=32 Obsolete=64 Reserved=128 FixedLane=256 Waypoint=512 Checked=1024 GroupTarget=2048 Queue=4096 IgnoreBlocker=8192 IsBlocked=16384 QueueReached=32768 Validated=65536 Interruption=131072 TurnLeft=262144 TurnRight=524288 PushBlockers=1048576 HighBeams=2097152 RequestSpace=4194304 FixedStart=8388608 Connection=16777216 ResetSpeed=33554432 Area=67108864 Roundabout=134217728 CanReverse=268435456 ClearedForPathfind=536870912
 type Game.Vehicles.CarTypes enum 4f8c428622 None=0 PersonalCar=1 Taxi=2 PublicTransport=4 WorkCar=8 DeliveryTruck=16 Maintenance=32 Ambulance=64 Hearse=128 GarbageTruck=256 FireTruck=512 Police=1024 PostVan=2048
@@ -815,6 +819,7 @@ anchor SkiParkingRingTooltipSystem after Game.UI.Tooltip.TempCostTooltipSystem U
 anchor SkiPisteMapSystem before Game.Rendering.OverlayRenderSystem Rendering
 anchor SkiPlacementInfoviewSystem before Game.UI.InGame.InfoviewsUISystem UIUpdate
 anchor SkiResortAttractivenessSystem after Game.Simulation.AttractionSystem GameSimulation interval{return 16;}
+anchor SkiRiderComposeSystem after Game.Rendering.RelativeObjectSystem Rendering
 anchor SkiRunContourSystem before Game.Rendering.UndergroundViewSystem PreCulling
 anchor SkiRunDecalSystem after Game.Rendering.AreaBatchSystem PreCulling
 anchor SkiRunDrawFeedbackSystem before Game.Rendering.OverlayRenderSystem Rendering

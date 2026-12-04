@@ -1,0 +1,406 @@
+// Pure rules of the custody core (1.1 L1, docs/research/1.1/PLAN-1.1.md section 2 "custody state x event matrix" and the L1 block):
+// what happens to a citizen in our custody (in a lift line, on a chair / cabin / tram carriage, on a holding anchor, later on a ski carrier
+// or a deck seat) when an event hits it. SkiRiderSystem asks Decide; the matrix table below is the round's gate and the report's source, and
+// tests/LiftBatch CustodyRulesTests (CR-1..CR-6) pins both. Also the power debounce, the hold window and the seat / slot geometry.
+// Pure file: System and Unity.Mathematics only (Burst-safe except the string members, which are for logs and the host).
+// Outcomes:
+//   Untouched  the event does not touch this rider.
+//   Hold       the rider goes to (or stays on) the holding anchor at its base station: one Set of CurrentVehicle + Relative, no structural
+//              change on the rider (spike handoffs, SPIKE-RESULTS.md Q4); it re-boards a chair of that station when one is there.
+//   Release    the vanilla release (AmusementRideDeletedBuildingCleanupSystem.DetachOccupant recipe) at the composed pose, EngagedInActivity
+//              removed (PIPELINE "custody exit").
+//   Drop       the game removed the creature or the citizen: forget it, free its seat, never touch the entity again (SPIKE problem 5).
+//   EngineLimit an outcome we cannot change and accept (a mod-less load keeps riders seated in placeholders, gate G-U).
+//   Later      a cell owned by a later round (S1a ski carriers, S4 deck seats, L2 Close lift); not a gate of L1.
+
+using System.Collections.Generic;
+using Unity.Mathematics;
+
+namespace SkiResortMod.Systems
+{
+    /// <summary>The matrix rows: where the rider is.</summary>
+    public enum CustodyState : byte { Line = 0, Chair = 1, Holding = 2, SkiCarrier = 3, DeckSeat = 4 }
+
+    /// <summary>The matrix columns: what happens.</summary>
+    public enum CustodyEvent : byte
+    {
+        CarrierDeleted = 0,   // the rider's own chair / anchor / carrier gets Deleted (section edit, reconnect respawn, a foreign delete)
+        HostRemoved = 1,      // the base station (or lodge) bulldozed; Move It is a reconnect (CarrierDeleted) plus a host move
+        LiftRemoved = 2,      // the whole line gone (every section) or Delete all
+        TrailEdit = 3,        // trail edit, delete, terraform refit, conversion
+        PowerCut = 4,         // the loop gate reads Hold (no power or closed) for the debounce window
+        CloseLift = 5,        // Close lift, closing time (L2)
+        CitizenGone = 6,      // citizen vanished, dead, sick, arrested
+        SaveLoad = 7,
+        ModlessLoad = 8,
+        ForeignCart = 9,      // a DLC ride or another mod's cart nearby
+    }
+
+    public enum CustodyOutcome : byte { Untouched = 0, Hold = 1, Release = 2, Drop = 3, EngineLimit = 4, Later = 5 }
+
+    /// <summary>One matrix cell: the outcome, the test that proves it and who owns it.</summary>
+    public readonly struct CustodyCell
+    {
+        public readonly CustodyState State;
+        public readonly CustodyEvent Event;
+        public readonly CustodyOutcome Outcome;
+        public readonly string Proof;   // bridge test / host test / "engine limit: ..." / the owning round
+
+        public CustodyCell(CustodyState state, CustodyEvent ev, CustodyOutcome outcome, string proof)
+        {
+            State = state;
+            Event = ev;
+            Outcome = outcome;
+            Proof = proof;
+        }
+    }
+
+    public static class SkiCustodyRules
+    {
+        public const int StateCount = 5;
+        public const int EventCount = 10;
+
+        /// <summary>Simulation frames the loop gate must read Hold, with the census armed and the row known, before riders are unloaded
+        /// (about 11 game minutes; 4 s of wall time at speed 8). A flicker shorter than this does nothing. LiftLoopHold.GateOf reads Run while
+        /// the row is unknown (a load reads Run, then Hold), so the window starts only once the row is known.</summary>
+        public const uint PowerDebounceFrames = 2048;
+
+        /// <summary>Simulation frames a rider waits on a holding anchor for a chair of its station (one game hour, 10,923 frames). Then it
+        /// is released at the anchor: the lift was bulldozed, or its redo takes long. A paused game never times out.</summary>
+        public const uint HoldWindowFrames = 10923;
+
+        /// <summary>Line slot spacing on an anchor (m), single file along the anchor's -z (spike Q9: 0.8 m reads as a queue).</summary>
+        public const float SlotSpacingM = 0.8f;
+
+        /// <summary>Slots per file on a holding anchor before the next file starts 0.8 m to the side.</summary>
+        public const int SlotsPerFile = 40;
+
+        /// <summary>The removal policy (PLAN-1.1 L1 "Removal policy", decided by the L1 hook proof). hostStands: the rider's base station
+        /// exists and is not Deleted. deleteAll: SkiDeleteAllSystem ran this frame. Only the L1 rows decide; S1a / S4 rows answer Later.</summary>
+        public static CustodyOutcome Decide(CustodyState state, CustodyEvent ev, bool hostStands, bool deleteAll)
+        {
+            if (state == CustodyState.SkiCarrier || state == CustodyState.DeckSeat)
+                return CustodyOutcome.Later;
+            switch (ev)
+            {
+                case CustodyEvent.CarrierDeleted:
+                    return hostStands && !deleteAll ? CustodyOutcome.Hold : CustodyOutcome.Release;
+                case CustodyEvent.HostRemoved:
+                    return CustodyOutcome.Release;
+                case CustodyEvent.LiftRemoved:
+                    // Delete all takes the stations in the same frame: release there. A line bulldozed section by section with the station
+                    // standing is a run of CarrierDeleted: held, then released at the station when the hold window ends.
+                    return deleteAll || !hostStands ? CustodyOutcome.Release : CustodyOutcome.Hold;
+                case CustodyEvent.TrailEdit:
+                    return CustodyOutcome.Untouched;
+                case CustodyEvent.PowerCut:
+                    return state == CustodyState.Chair ? CustodyOutcome.Release : CustodyOutcome.Untouched;
+                case CustodyEvent.CloseLift:
+                    return CustodyOutcome.Later;
+                case CustodyEvent.CitizenGone:
+                    return CustodyOutcome.Drop;
+                case CustodyEvent.SaveLoad:
+                    return CustodyOutcome.Untouched;
+                case CustodyEvent.ModlessLoad:
+                    return CustodyOutcome.EngineLimit;
+                case CustodyEvent.ForeignCart:
+                    return CustodyOutcome.Untouched;
+                default:
+                    return CustodyOutcome.Untouched;
+            }
+        }
+
+        /// <summary>The matrix as the L1 report states it: every cell with its outcome and its proof. Rows SkiCarrier and DeckSeat belong to
+        /// S1a / S4. CR-2 checks that every L1 cell agrees with Decide (host stands, no Delete all; LiftRemoved row = Delete all).</summary>
+        public static CustodyCell[] Matrix()
+        {
+            const string Hook = "bridge: hook proof (L1 step 1)";
+            var cells = new System.Collections.Generic.List<CustodyCell>
+            {
+                // in line (anchor)
+                new CustodyCell(CustodyState.Line, CustodyEvent.CarrierDeleted, CustodyOutcome.Hold, Hook + ": riders of a Deleted anchor move to the station's holding anchor"),
+                new CustodyCell(CustodyState.Line, CustodyEvent.HostRemoved, CustodyOutcome.Release, Hook + " event station"),
+                new CustodyCell(CustodyState.Line, CustodyEvent.LiftRemoved, CustodyOutcome.Release, "bridge: Delete all (L1 step 1 d)"),
+                new CustodyCell(CustodyState.Line, CustodyEvent.TrailEdit, CustodyOutcome.Untouched, "host: Decide; L1 has no trail (T2a re-checks)"),
+                new CustodyCell(CustodyState.Line, CustodyEvent.PowerCut, CustodyOutcome.Untouched, "host: Decide; the line waits (L2 empties it at closing)"),
+                new CustodyCell(CustodyState.Line, CustodyEvent.CloseLift, CustodyOutcome.Later, "L2 (Close lift, run until empty)"),
+                new CustodyCell(CustodyState.Line, CustodyEvent.CitizenGone, CustodyOutcome.Drop, "bridge: vanish probe + soak; Exists before each touch"),
+                new CustodyCell(CustodyState.Line, CustodyEvent.SaveLoad, CustodyOutcome.Untouched, "bridge: save / load with riders in every state"),
+                new CustodyCell(CustodyState.Line, CustodyEvent.ModlessLoad, CustodyOutcome.EngineLimit, "engine limit: riders stay in placeholders (SPIKE Q6, G-U); 1.0.6 heals"),
+                new CustodyCell(CustodyState.Line, CustodyEvent.ForeignCart, CustodyOutcome.Untouched, "bridge: DLC ride next to the lift, foreign count unchanged"),
+                // boarding / on chair / unloading
+                new CustodyCell(CustodyState.Chair, CustodyEvent.CarrierDeleted, CustodyOutcome.Hold, Hook + " (a) section redo, (b) reconnect respawn: hold, re-board"),
+                new CustodyCell(CustodyState.Chair, CustodyEvent.HostRemoved, CustodyOutcome.Release, Hook + " event station"),
+                new CustodyCell(CustodyState.Chair, CustodyEvent.LiftRemoved, CustodyOutcome.Release, Hook + " (c) bulldoze the lift, (d) Delete all"),
+                new CustodyCell(CustodyState.Chair, CustodyEvent.TrailEdit, CustodyOutcome.Untouched, "host: Decide; chairs never ride a trail"),
+                new CustodyCell(CustodyState.Chair, CustodyEvent.PowerCut, CustodyOutcome.Release, "host: PowerDebounce (CR-3); bridge: power cut on the lift"),
+                new CustodyCell(CustodyState.Chair, CustodyEvent.CloseLift, CustodyOutcome.Later, "L2 (Close lift, run until empty)"),
+                new CustodyCell(CustodyState.Chair, CustodyEvent.CitizenGone, CustodyOutcome.Drop, "bridge: vanish probe + soak; Exists before each touch"),
+                new CustodyCell(CustodyState.Chair, CustodyEvent.SaveLoad, CustodyOutcome.Untouched, "bridge: save / load with riders in every state (SPIKE Q5)"),
+                new CustodyCell(CustodyState.Chair, CustodyEvent.ModlessLoad, CustodyOutcome.EngineLimit, "engine limit: riders stay in placeholders (SPIKE Q6, G-U); 1.0.6 heals"),
+                new CustodyCell(CustodyState.Chair, CustodyEvent.ForeignCart, CustodyOutcome.Untouched, "bridge: DLC ride next to the lift, foreign count unchanged"),
+                // on holding anchor
+                new CustodyCell(CustodyState.Holding, CustodyEvent.CarrierDeleted, CustodyOutcome.Hold, Hook + ": a fresh holding anchor takes them"),
+                new CustodyCell(CustodyState.Holding, CustodyEvent.HostRemoved, CustodyOutcome.Release, Hook + " event station"),
+                new CustodyCell(CustodyState.Holding, CustodyEvent.LiftRemoved, CustodyOutcome.Release, "bridge: Delete all; a bulldozed line with the station standing: hold window, then release at the station"),
+                new CustodyCell(CustodyState.Holding, CustodyEvent.TrailEdit, CustodyOutcome.Untouched, "host: Decide"),
+                new CustodyCell(CustodyState.Holding, CustodyEvent.PowerCut, CustodyOutcome.Untouched, "host: Decide; re-board waits for a running loop"),
+                new CustodyCell(CustodyState.Holding, CustodyEvent.CloseLift, CustodyOutcome.Later, "L2 (Close lift)"),
+                new CustodyCell(CustodyState.Holding, CustodyEvent.CitizenGone, CustodyOutcome.Drop, "bridge: vanish probe; Exists before each touch"),
+                new CustodyCell(CustodyState.Holding, CustodyEvent.SaveLoad, CustodyOutcome.Untouched, "bridge: save / load, the anchor's m_Host rebuilds the station"),
+                new CustodyCell(CustodyState.Holding, CustodyEvent.ModlessLoad, CustodyOutcome.EngineLimit, "engine limit: placeholders (G-U); 1.0.6 heals and deletes the anchor"),
+                new CustodyCell(CustodyState.Holding, CustodyEvent.ForeignCart, CustodyOutcome.Untouched, "bridge: DLC ride, foreign count unchanged"),
+            };
+            // The rows of later rounds: every cell Later, owned by S1a (ski carriers) and S4 (deck seats).
+            for (int e = 0; e < EventCount; e++)
+                cells.Add(new CustodyCell(CustodyState.SkiCarrier, (CustodyEvent)e, CustodyOutcome.Later, "S1a"));
+            for (int e = 0; e < EventCount; e++)
+                cells.Add(new CustodyCell(CustodyState.DeckSeat, (CustodyEvent)e, CustodyOutcome.Later, "S4"));
+            return cells.ToArray();
+        }
+
+        // SkiCustodyVehicle.m_Kind values, mirrored here so this file stays pure (LiftBatch links it without Unity.Entities).
+        // SaveBatch (which links SkiCustodyVehicle.cs) checks that both lists agree.
+        public const byte KindChair = 1, KindCabin = 2, KindCarriage = 3, KindLineAnchor = 4, KindHoldingAnchor = 5,
+            KindSkiCarrier = 6, KindDeckSeat = 7;
+
+        /// <summary>Which matrix row a custody vehicle kind (SkiCustodyVehicle.m_Kind) is. Chairs, cabins and tram carriages are the
+        /// Chair row; an unknown or reserved kind is the Holding row (released with its host, never re-boarded by kind).</summary>
+        public static CustodyState StateOfKind(byte kind)
+        {
+            switch (kind)
+            {
+                case KindChair:
+                case KindCabin:
+                case KindCarriage:
+                    return CustodyState.Chair;
+                case KindLineAnchor:
+                    return CustodyState.Line;
+                case KindSkiCarrier:
+                    return CustodyState.SkiCarrier;
+                case KindDeckSeat:
+                    return CustodyState.DeckSeat;
+                default:
+                    return CustodyState.Holding;
+            }
+        }
+
+        /// <summary>The Relative position of slot i on an anchor: single file along -z, a new file every SlotsPerFile, 0.8 m apart.</summary>
+        public static float3 SlotOffset(int slot)
+        {
+            int s = math.max(slot, 0);
+            return new float3(SlotSpacingM * (s / SlotsPerFile), 0f, -SlotSpacingM * (s % SlotsPerFile));
+        }
+
+        /// <summary>The Relative position of seat i on a chair of 'seats' seats (bench across x, 0.6 m apart, centered), or a cabin floor
+        /// (rows of 4 across x, 0.45 m apart, rows 0.6 m apart; a tram cabin of more than 8: rows of 10, 0.4 m both ways), centered.
+        /// Seats past the capacity return the last seat.</summary>
+        public static float3 SeatOffset(int seat, int seats, bool bench)
+        {
+            int n = math.max(seats, 1);
+            int i = math.clamp(seat, 0, n - 1);
+            if (bench)
+                return new float3((i - (n - 1) * 0.5f) * 0.6f, 0f, 0.1f);
+            bool crowd = n > 8;
+            int perRow = crowd ? 10 : math.min(4, n);
+            float across = crowd ? 0.4f : 0.45f, along = crowd ? 0.4f : 0.6f;
+            int rows = (n + perRow - 1) / perRow;
+            return new float3((i % perRow - (perRow - 1) * 0.5f) * across, 0f, (i / perRow - (rows - 1) * 0.5f) * along);
+        }
+
+        /// <summary>Wrap-safe frames from 'since' to 'now' (uint simulation frames).</summary>
+        public static uint FramesSince(uint since, uint now) => unchecked(now - since);
+
+        /// <summary>A held rider's hold has run out (released at the anchor).</summary>
+        public static bool HoldExpired(uint heldSince, uint now) => FramesSince(heldSince, now) >= HoldWindowFrames;
+
+        // ---------------------------------------------------------------- the release spot (PLAN-1.1 rev 6, W14)
+        // Every release puts the rider on a walk lane, so vanilla's own lane pick (HumanNavigationSystem.TryFindCurrentLane, a +-100 m box
+        // around the creature, :662-671, decompile 1.7.0f1) finds a lane that leads somewhere. L1 step 1: 472 of 496 riders released at
+        // the composed pose off the paths despawned. The order: the nearest walk lane of the lift's station; else the nearest walk lane
+        // within NearLaneRangeM (xz) of the composed pose; else (no walk lane within reach: a top station far up the mountain) the base
+        // station's walk lane, a teleport the player never sees (the rider is hidden); else the composed pose (no base lane either).
+
+        public enum ReleaseSpot : byte { StationLane = 0, NearLane = 1, Composed = 2, BaseLane = 3 }
+
+        /// <summary>Vanilla's lane search half-box (HumanNavigationSystem.cs:670): a lane farther than this is never found from the spot.</summary>
+        public const float NearLaneRangeM = 100f;
+
+        /// <summary>The base-lane fallback's search rings (xz, m), first to last; the first ring with a walk lane wins. 100 m is the
+        /// station's own ring; a base whose nearest real walk lane is farther (a highway shoulder walkway is not one) widens up to 1.6 km
+        /// before the release falls back to the drawn pose.</summary>
+        public static readonly float[] BaseLaneRangesM = { 200f, 400f, 800f, 1600f };
+
+        /// <summary>A pedestrian lane a released rider may be put on: not Unsafe (a jaywalk lane), not a Crosswalk, not OnWater, and not
+        /// on a highway (an edge whose RoadData has UseHighwayRules). A highway carries "Highway Pedestrian Lane" shoulder walkways that are
+        /// not part of the walk network: W14 round 3 released hold-window riders onto one 80 m from a Corwen base, and every one got a
+        /// Failed path and was deleted (NoPathToHome) within ~80 frames. SkiRiderSystem.AddWalkLane asks this for every candidate.</summary>
+        public static bool IsReleaseLane(bool unsafeLane, bool crosswalk, bool onWater, bool onHighway) =>
+            !(unsafeLane || crosswalk || onWater || onHighway);
+
+        /// <summary>The base-lane ladder: the lanes of <paramref name="releasable"/> within the first ring of BaseLaneRangesM (xz, nearest
+        /// point of each lane to <paramref name="at"/>) that holds any, added to <paramref name="into"/>. Returns that ring's index, or -1
+        /// with no releasable lane within the last ring (the release then falls back to the drawn pose). The caller passes only lanes that
+        /// pass IsReleaseLane, so the ladder ends at the walk network, never at a highway shoulder.</summary>
+        public static int WidenToWalkLanes(float3 at, IReadOnlyList<WalkLane> releasable, List<WalkLane> into)
+        {
+            if (releasable == null || releasable.Count == 0)
+                return -1;
+            var dist = new float[releasable.Count];
+            for (int i = 0; i < releasable.Count; i++)
+            {
+                WalkLane l = releasable[i];
+                dist[i] = math.distance(NearestOnCubic(l.A, l.B, l.C, l.D, at, out _).xz, at.xz);
+            }
+            for (int r = 0; r < BaseLaneRangesM.Length; r++)
+            {
+                for (int i = 0; i < releasable.Count; i++)
+                    if (dist[i] <= BaseLaneRangesM[r])
+                        into.Add(releasable[i]);
+                if (into.Count > 0)
+                    return r;
+            }
+            return -1;
+        }
+
+        /// <summary>One walk lane: its cubic Bezier control points and whether it belongs to the lift's station.</summary>
+        public struct WalkLane
+        {
+            public float3 A, B, C, D;
+            public bool Station;
+
+            public WalkLane(float3 a, float3 b, float3 c, float3 d, bool station)
+            {
+                A = a; B = b; C = c; D = d; Station = station;
+            }
+        }
+
+        /// <summary>The release point. Station lanes win at any distance (the rider steps off at its station); other lanes count within
+        /// NearLaneRangeM in xz; with neither, the composed pose. Ties keep the earlier lane.</summary>
+        public static ReleaseSpot PickReleaseSpot(float3 composed, IReadOnlyList<WalkLane> lanes, out float3 point) =>
+            PickReleaseSpot(composed, lanes, null, out point);
+
+        /// <summary>PickReleaseSpot with the no-lane rule: when <paramref name="lanes"/> give neither a station lane nor a lane within
+        /// NearLaneRangeM, the nearest of <paramref name="baseLanes"/> (the base station's walk lanes, at any distance) is the spot
+        /// (BaseLane). Never a release where no walk lane is within reach while the base has one.</summary>
+        public static ReleaseSpot PickReleaseSpot(float3 composed, IReadOnlyList<WalkLane> lanes, IReadOnlyList<WalkLane> baseLanes, out float3 point)
+        {
+            point = composed;
+            float bestStation = float.MaxValue, bestNear = float.MaxValue;
+            float3 stationPoint = composed, nearPoint = composed;
+            if (lanes != null)
+            {
+                for (int i = 0; i < lanes.Count; i++)
+                {
+                    WalkLane l = lanes[i];
+                    float3 p = NearestOnCubic(l.A, l.B, l.C, l.D, composed, out _);
+                    float d = math.distance(p.xz, composed.xz);
+                    if (l.Station)
+                    {
+                        if (d < bestStation) { bestStation = d; stationPoint = p; }
+                    }
+                    else if (d <= NearLaneRangeM && d < bestNear)
+                    {
+                        bestNear = d;
+                        nearPoint = p;
+                    }
+                }
+            }
+            if (bestStation < float.MaxValue)
+            {
+                point = stationPoint;
+                return ReleaseSpot.StationLane;
+            }
+            if (bestNear < float.MaxValue)
+            {
+                point = nearPoint;
+                return ReleaseSpot.NearLane;
+            }
+            if (baseLanes != null && baseLanes.Count > 0)
+            {
+                float best = float.MaxValue;
+                for (int i = 0; i < baseLanes.Count; i++)
+                {
+                    WalkLane l = baseLanes[i];
+                    float3 p = NearestOnCubic(l.A, l.B, l.C, l.D, composed, out _);
+                    float d = math.distance(p.xz, composed.xz);
+                    if (d < best) { best = d; point = p; }
+                }
+                return ReleaseSpot.BaseLane;
+            }
+            point = composed;
+            return ReleaseSpot.Composed;
+        }
+
+        /// <summary>A point of the cubic Bezier a-b-c-d at t. Power form around a: a coordinate that is constant along the curve
+        /// stays exact (the Bernstein sum rounds it by ~1e-5 at 300 m, enough to steer the nearest-point refine).</summary>
+        public static float3 Cubic(float3 a, float3 b, float3 c, float3 d, float t)
+        {
+            float3 e1 = 3f * (b - a), e2 = 3f * (c - 2f * b + a), e3 = d - 3f * c + 3f * b - a;
+            return a + t * (e1 + t * (e2 + t * e3));
+        }
+
+        /// <summary>The point of the curve nearest to p in xz: 16 samples, then a bracketed refine (well under a centimeter on lanes
+        /// up to a few hundred meters).</summary>
+        public static float3 NearestOnCubic(float3 a, float3 b, float3 c, float3 d, float3 p, out float t)
+        {
+            const int Samples = 16;
+            float bestT = 0f, best = float.MaxValue;
+            for (int i = 0; i <= Samples; i++)
+            {
+                float s = i / (float)Samples;
+                float dd = math.distancesq(Cubic(a, b, c, d, s).xz, p.xz);
+                if (dd < best) { best = dd; bestT = s; }
+            }
+            float lo = math.max(0f, bestT - 1f / Samples), hi = math.min(1f, bestT + 1f / Samples);
+            for (int k = 0; k < 30; k++)
+            {
+                float m1 = lo + (hi - lo) / 3f, m2 = hi - (hi - lo) / 3f;
+                // |q1-p|^2 - |q2-p|^2 = (q1-q2)·(q1+q2-2p): no cancellation of two large squares far from the lane
+                float2 q1 = Cubic(a, b, c, d, m1).xz, q2 = Cubic(a, b, c, d, m2).xz;
+                if (math.dot(q1 - q2, q1 + q2 - 2f * p.xz) <= 0f)
+                    hi = m2;
+                else
+                    lo = m1;
+            }
+            t = (lo + hi) * 0.5f;
+            return Cubic(a, b, c, d, t);
+        }
+    }
+
+    /// <summary>The power-cut debounce of one loop (a value type a dictionary keeps per station pair). Feed every hold poll.</summary>
+    public struct PowerDebounce
+    {
+        private uint m_HoldSince;
+        private byte m_Holding;   // 1 = a Hold episode is running since m_HoldSince
+        private byte m_Fired;     // 1 = this episode already unloaded
+
+        /// <summary>True exactly once per Hold episode: when the gate has read Hold for PowerDebounceFrames with the census armed and the
+        /// row known. Run, an unarmed census or an unknown row end the episode (a load reads Run first, then Hold: the window starts there).</summary>
+        public bool Step(LoopGate gate, bool censusArmed, bool rowKnown, uint frame)
+        {
+            if (gate != LoopGate.Hold || !censusArmed || !rowKnown)
+            {
+                m_Holding = 0;
+                m_Fired = 0;
+                return false;
+            }
+            if (m_Holding == 0)
+            {
+                m_Holding = 1;
+                m_HoldSince = frame;
+                return false;
+            }
+            if (m_Fired != 0 || SkiCustodyRules.FramesSince(m_HoldSince, frame) < SkiCustodyRules.PowerDebounceFrames)
+                return false;
+            m_Fired = 1;
+            return true;
+        }
+
+        /// <summary>A Hold episode is running and has already unloaded (riders boarding now would be unloaded again only next episode).</summary>
+        public bool Fired => m_Fired != 0;
+
+        /// <summary>The gate has read Hold (armed, known) for at least one poll.</summary>
+        public bool Holding => m_Holding != 0;
+    }
+}

@@ -150,6 +150,8 @@ namespace SkiTestBridge
                 case "upkeep": return UpkeepCommand();
                 case "seat": return SeatCommand(args);
                 case "fixture": return FixtureCommand(args);
+                case "hook": return HookCommand(args);
+                case "rider": return RiderCommand(args);
                 case "spawnprobe": return SpawnProbeCommand(args);
                 default: throw new ArgumentException($"unknown op '{op}'");
             }

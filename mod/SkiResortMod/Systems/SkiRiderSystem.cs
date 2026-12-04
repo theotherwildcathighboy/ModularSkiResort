@@ -1,0 +1,1418 @@
+// The custody core (1.1 L1, docs/research/1.1/PLAN-1.1.md section 2a "L1", the custody state x event matrix, L1-REPORT.md): real
+// citizens ride our chairs, gondola cabins and tram cabins as ride passengers (vanilla's ride-passenger primitive), wait in a line on a
+// line anchor at the base station, and stay safe in every state and event. The pure rules (removal policy, power debounce, hold window,
+// slot / seat geometry) are SkiCustodyRules.cs; this system applies them.
+//
+// Custody, the vanilla way (PIPELINE "custody"):
+//   seat     AmusementRideOnboardingSystem's write (:390-427, 1.7.0f1): CurrentVehicle Ready + Relative (bone 0,-1,-1) + RidePassengerAnimation,
+//            Moving / TransformFrame / HumanNavigation / HumanCurrentLane off, EngagedInActivity on the citizen, InVehicle. The walker leaves
+//            its place as vanilla boarding does: out of its lane's LaneObject buffer, else out of the moving search tree
+//            (ResidentAISystem.cs:4098-4104). A stale lane entry ends the game after the release (spike problem 1).
+//   hand     a rider moves between our vehicles with ONE Set of CurrentVehicle + Relative + RidePassengerAnimation: no structural change
+//            (spike handoffs, SPIKE-RESULTS Q4: 0 gaps in 117,000 checks).
+//   release  AmusementRideDeletedBuildingCleanupSystem.DetachOccupant (:97-116) + the RidePassengerAnimation removal of
+//            AmusementRideReleaseUtils.DetachOccupant (:131-135), at the composed pose (Compose: parent Transform x Relative; a culled
+//            rider's own Transform is stale, spike Q1), upright, on the terrain; HumanCurrentLane Obsolete (vanilla finds the lane);
+//            EngagedInActivity removed (every custody exit).
+//   never    delete a seated creature while its vehicle exists (the game ends); touch a rider without Exists and not Deleted first (the
+//            game deletes a seated rider when the citizen dies or moves out: such a rider is dropped, its seat freed, logged once).
+// The removal policy (L1 step 1 hook proof): a carrier Deleted while its base station stands -> the rider goes to the station's holding
+// anchor in that frame (one Set) and re-boards a carrier of that station; with no carrier for SkiCustodyRules.HoldWindowFrames it is
+// released at the anchor. Station gone, Delete all -> the vanilla release in that frame at the composed pose. A lift bulldozed section by
+// section with its station standing is a run of carrier deletes: held, then released at the station when the window ends.
+// Power cut / closed: SkiCustodyRules.PowerDebounce per lift; after the window the chair riders of that lift are released (L2 replaces this
+// for Close lift with run-until-empty).
+// Carriers: every live carrier of a chair loop (ChairPinSystem) and every tram cabin (TramShuttleSystem) gets AmusementRideCart (ResidentAISystem
+// skips its riders, :1136-1140) and SkiCustodyVehicle with its kind when the loop lists change. Never a Temp tool-preview carrier (the loop
+// lists hold none: ChairPinSystem.cs:324-330; checked again here). Anchors are SkiSkierCarrierA entities (SkiSkierCarrier.cs), ownerless,
+// with SkiCustodyVehicle.m_Host = the base station.
+// Nothing persisted of ours beyond SkiCustodyVehicle: at load the rider table is rebuilt from the saved ride components (vanilla saves
+// them, SPIKE Q5): state from the vehicle's kind, host from the marker (anchors) or the loop (carriers), slot from the order, the home
+// lodge from the creature's Target. Unrebuildable: nothing (a rider who had passed the top rides up again: L1 unloads at the top).
+// Phase: Modification4B, BEFORE SkiCustodyHeal and vanilla's ride release (AmusementRideDeletedBuildingCleanupSystem, SystemOrder.cs:668):
+// chairs carry Deleted from SubObjectSystem (2B) until CleanUpSystem at the end of the frame, and TickInVehicle deletes a passenger whose
+// vehicle has no PrefabRef (ResidentAISystem.cs:1136-1140) at the next simulation tick. Main thread, EntityManager (structural changes
+// are rare: seat, release, anchor create); the per-frame work is a query emptiness check and, every 8 frames, a proximity pass.
+// LOG DISCIPLINE: "Riders" lines: created, the prefab line per session, ARMED + adoption per load, one line per removal event, per power
+// unload, per hold timeout, a vanished summary at most once per 64 frames, an EXCEPTION line that disables the system for the load.
+
+using System;
+using System.Collections.Generic;
+using Colossal.Collections;
+using Colossal.Entities;
+using Colossal.Mathematics;
+using Colossal.Serialization.Entities;
+using Game;
+using Game.Citizens;
+using Game.Common;
+using Game.Creatures;
+using Game.Net;
+using Game.Objects;
+using Game.Pathfind;
+using Game.Prefabs;
+using Game.Rendering;
+using Game.Simulation;
+using Game.Tools;
+using Game.Vehicles;
+using Unity.Collections;
+using Unity.Entities;
+using Unity.Jobs;
+using Unity.Mathematics;
+using Transform = Game.Objects.Transform;
+using Purpose = Colossal.Serialization.Entities.Purpose;   // Game.Citizens has a Purpose too
+
+namespace SkiResortMod.Systems
+{
+    /// <summary>One lift as the custody core sees it: its stations and its riding carriers (chairs, gondola cabins or tram cabins).</summary>
+    internal struct RideLoop
+    {
+        public Entity Base, Top;
+        public int TypeIndex;      // SkiCatalog.Lifts index, -1 unknown
+        public bool Shuttle;       // the tram
+        public Entity[] Vehicles;
+    }
+
+    public sealed partial class SkiRiderSystem : GameSystemBase
+    {
+        /// <summary>Meters from a station's origin within which a carrier boards (base) or unloads (top). The spike's 14 m.</summary>
+        internal const float StationRadiusM = 14f;
+        private const int ProximityEvery = 8;        // render frames between board / unload passes
+        private const int SweepEvery = 64;           // render frames between vanished / host / hold-window / power checks
+        private const int CostSamples = 600;
+
+        /// <summary>S1a's handoff at the top (contract in L1-REPORT.md): called for a rider whose carrier reached the top station.
+        /// Returns true when the callee took custody (it handed the rider to its own carrier through Hand). Null or false: the rider is
+        /// released at the top (L1's default).</summary>
+        public Func<Entity, Entity, bool> TopHandoff { get; set; }
+
+        private sealed class Rider
+        {
+            public Entity Body, Citizen, Vehicle, Host, Lodge;
+            public CustodyState State;
+            public uint HeldSince;    // simulation frame the hold began (Holding)
+            public bool RideOn;       // dev: never unload at the top (soak tests)
+            public bool Loopless;     // Chair: its carrier is in no known loop (a broken line, the chairs stand) since LooplessSince
+            public uint LooplessSince;
+        }
+
+        private sealed class Anchor
+        {
+            public Entity Entity, Host;
+            public byte Kind;
+            public int NextSlot;
+        }
+
+        private SimulationSystem m_Simulation;
+        private TerrainSystem m_Terrain;
+        private PrefabSystem m_Prefabs;
+        private SkiPrefabCatalogSystem m_Catalog;
+        private ChairPinSystem m_ChairPin;
+        private TramShuttleSystem m_Tram;
+        private Game.Objects.SearchSystem m_Search;
+        private Game.Net.SearchSystem m_NetSearch;
+        // W14 release spot: the station walk lanes per host, cached for one frame (a power cut releases a whole loop at once)
+        private readonly Dictionary<Entity, List<SkiCustodyRules.WalkLane>> m_StationLanes = new Dictionary<Entity, List<SkiCustodyRules.WalkLane>>();
+        private readonly List<SkiCustodyRules.WalkLane> m_NearLanes = new List<SkiCustodyRules.WalkLane>();
+        private readonly Dictionary<Entity, List<SkiCustodyRules.WalkLane>> m_BaseLanes = new Dictionary<Entity, List<SkiCustodyRules.WalkLane>>();
+        private uint m_BaseLanesFrame;
+        private const uint BaseLanesKeepFrames = 4096;
+        private uint m_StationLanesFrame = uint.MaxValue;
+        private EntityQuery m_DeletedCarts, m_Seated;
+
+        private readonly Dictionary<Entity, Rider> m_Riders = new Dictionary<Entity, Rider>();
+        private readonly Dictionary<Entity, int> m_Load = new Dictionary<Entity, int>();
+        private readonly Dictionary<Entity, Anchor> m_Anchors = new Dictionary<Entity, Anchor>();
+        private readonly Dictionary<Entity, Anchor> m_LineAnchors = new Dictionary<Entity, Anchor>();   // base station -> anchor
+        private readonly Dictionary<Entity, Anchor> m_HoldAnchors = new Dictionary<Entity, Anchor>();
+        private readonly List<RideLoop> m_Loops = new List<RideLoop>();
+        private readonly Dictionary<Entity, int> m_VehicleLoop = new Dictionary<Entity, int>();
+        private readonly Dictionary<Entity, int> m_BaseLoop = new Dictionary<Entity, int>();
+        // W14: where each station stood (bases and tops of the known loops), so a release after Delete all / a bulldozed station still
+        // finds the walk lanes next to it. Never cleared on a loop rebuild: a deleted station drops out of the loops before its riders go.
+        private readonly Dictionary<Entity, float3> m_StationPos = new Dictionary<Entity, float3>();
+        private readonly HashSet<Entity> m_Bases = new HashSet<Entity>();   // the base stations among m_StationPos
+        private readonly Dictionary<(Entity, Entity), PowerDebounce> m_Debounce = new Dictionary<(Entity, Entity), PowerDebounce>();
+        private readonly List<Entity> m_Retire = new List<Entity>();
+        private readonly List<Entity> m_CloseRequests = new List<Entity>();
+        private readonly List<Rider> m_Scratch = new List<Rider>();
+        private readonly List<Entity> m_EntityScratch = new List<Entity>();
+        private readonly HashSet<Entity> m_DeletedScratch = new HashSet<Entity>();
+
+        private Entity m_CarrierPrefab;
+        private bool m_PrefabLogged, m_InGame, m_Disabled, m_AdoptPending;
+        private int m_ChairRev = int.MinValue, m_TramRev = int.MinValue, m_Frame;
+        private ComponentTypeSet m_Grounded;
+        private readonly double[] m_Cost = new double[CostSamples];
+        private int m_CostCount, m_CostNext;
+
+        // Counters this load (bridge read, report).
+        private int m_Seated_, m_Handoffs, m_Reboarded, m_ReleasedEvent, m_ReleasedTop, m_ReleasedPower, m_ReleasedHold, m_ReleasedHost,
+            m_Vanished, m_Lost, m_Events, m_Adopted, m_Tagged, m_AnchorsMade, m_AnchorsDeleted, m_SpotStation, m_SpotNear, m_SpotComposed, m_SpotBase,
+            m_PathResets, m_FrameBase, m_FrameComposed;
+        // W14 / L1 section 9: on release, reset the walker state a seat left stale (PathOwner, path, Blocker). A dev seam turns it off for
+        // the A/B that proves the hold-window vanish (DevResetPath).
+        private bool m_ResetPathOnRelease = true;
+        private uint m_SpotLogLast;
+        private const uint SpotLogEvery = 4096;
+        private int m_VanishedLogged;
+
+        protected override void OnCreate()
+        {
+            base.OnCreate();
+            m_Simulation = World.GetOrCreateSystemManaged<SimulationSystem>();
+            m_Terrain = World.GetOrCreateSystemManaged<TerrainSystem>();
+            m_Prefabs = World.GetOrCreateSystemManaged<PrefabSystem>();
+            m_Catalog = World.GetOrCreateSystemManaged<SkiPrefabCatalogSystem>();
+            m_ChairPin = World.GetOrCreateSystemManaged<ChairPinSystem>();
+            m_Tram = World.GetOrCreateSystemManaged<TramShuttleSystem>();
+            m_Search = World.GetOrCreateSystemManaged<Game.Objects.SearchSystem>();
+            m_NetSearch = World.GetOrCreateSystemManaged<Game.Net.SearchSystem>();
+            m_DeletedCarts = GetEntityQuery(ComponentType.ReadOnly<AmusementRideCart>(), ComponentType.ReadOnly<Deleted>());
+            m_Seated = GetEntityQuery(new EntityQueryDesc
+            {
+                All = new[] { ComponentType.ReadOnly<Game.Creatures.Resident>(), ComponentType.ReadOnly<CurrentVehicle>() },
+                None = new[] { ComponentType.ReadOnly<Deleted>(), ComponentType.ReadOnly<Temp>() },
+            });
+            // AmusementRideDeletedBuildingCleanupSystem's grounded locomotion set (:243-249)
+            m_Grounded = new ComponentTypeSet(new[]
+            {
+                ComponentType.ReadWrite<Moving>(), ComponentType.ReadWrite<TransformFrame>(),
+                ComponentType.ReadWrite<HumanNavigation>(), ComponentType.ReadWrite<HumanCurrentLane>(),
+            });
+            Mod.Log.Info($"{nameof(SkiRiderSystem)} created");
+        }
+
+        protected override void OnGamePreload(Purpose purpose, GameMode mode)
+        {
+            base.OnGamePreload(purpose, mode);
+            ForgetAll();
+            m_InGame = false;
+            if (SkiSkierCarrier.Find(m_Prefabs) != Entity.Null)
+                return;
+            try
+            {
+                bool ok = SkiSkierCarrier.Register(m_Prefabs, m_Catalog.GripTypes.Keys, out string report);
+                if (ok)
+                    Mod.Log.Info($"Riders [prefab]: {report}");
+                else
+                    Mod.Log.Error($"!!! Riders [prefab]: {report} — no line or holding anchors this session (riders of a deleted chair are released)");
+            }
+            catch (Exception e)
+            {
+                Mod.Log.Error($"!!! Riders [prefab]: registering {SkiSkierCarrier.PrefabName} threw — no anchors this session:\n{e}");
+            }
+        }
+
+        protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode)
+        {
+            base.OnGameLoadingComplete(purpose, mode);
+            ForgetAll();
+            m_InGame = mode == GameMode.Game;
+            m_Disabled = false;
+            m_AdoptPending = m_InGame;
+            if (m_InGame)
+                Mod.Log.Info("Riders: ARMED — custody of riders on chairs, cabins and anchors; removal policy hold-at-station / release " +
+                             $"(hold window {SkiCustodyRules.HoldWindowFrames} frames, power debounce {SkiCustodyRules.PowerDebounceFrames} frames)");
+        }
+
+        private void ForgetAll()
+        {
+            m_Riders.Clear();
+            m_Load.Clear();
+            m_Anchors.Clear();
+            m_LineAnchors.Clear();
+            m_HoldAnchors.Clear();
+            m_Loops.Clear();
+            m_VehicleLoop.Clear();
+            m_BaseLoop.Clear();
+            m_Debounce.Clear();
+            m_Retire.Clear();
+            m_CloseRequests.Clear();
+            m_ChairRev = m_TramRev = int.MinValue;
+            m_CarrierPrefab = Entity.Null;
+            m_PrefabLogged = false;
+            m_Seated_ = m_Handoffs = m_Reboarded = m_ReleasedEvent = m_ReleasedTop = m_ReleasedPower = m_ReleasedHold = m_ReleasedHost = 0;
+            m_Vanished = m_Lost = m_Events = m_Adopted = m_Tagged = m_AnchorsMade = m_AnchorsDeleted = 0;
+            m_SpotStation = m_SpotNear = m_SpotComposed = m_SpotBase = m_PathResets = m_FrameBase = m_FrameComposed = 0;
+            m_ResetPathOnRelease = true;
+            m_SpotLogLast = 0;
+            m_TraceOn = false;
+            ClearTrace();
+            m_StationLanes.Clear();
+            m_BaseLanes.Clear();
+            m_StationPos.Clear();
+            m_Bases.Clear();
+            m_StationLanesFrame = uint.MaxValue;
+            m_VanishedLogged = 0;
+            m_CostCount = m_CostNext = 0;
+        }
+
+        protected override void OnUpdate()
+        {
+            if (!m_InGame || m_Disabled)
+                return;
+            long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+            try
+            {
+                m_Frame++;
+                RefreshLoops();
+                if (m_AdoptPending)
+                    Adopt();
+                if (!m_DeletedCarts.IsEmptyIgnoreFilter)
+                    OnCarriersDeleted();
+                if (m_Riders.Count > 0 || m_Anchors.Count > 0)
+                {
+                    if (m_Frame % ProximityEvery == 0)
+                        Proximity();
+                    if (m_Frame % SweepEvery == 0)
+                        Sweep();
+                }
+                RetireAnchors();
+                FlushSpotLog();
+                TickTrace();
+            }
+            catch (Exception e)
+            {
+                m_Disabled = true;
+                Mod.Log.Error($"!!! {nameof(SkiRiderSystem)} EXCEPTION — custody off until the next load (SkiCustodyHeal still runs):\n{e}");
+            }
+            m_Cost[m_CostNext] = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+            m_CostNext = (m_CostNext + 1) % CostSamples;
+            if (m_CostCount < CostSamples)
+                m_CostCount++;
+        }
+
+        // ================================================================ public API (contracts: L1-REPORT.md)
+
+        /// <summary>Seats a walking resident on a carrier of one of our lifts (a chair, gondola cabin or tram cabin), vanilla boarding.
+        /// False when the creature or the carrier is not usable or the carrier is full. Main thread.</summary>
+        public bool SeatOnCarrier(Entity creature, Entity carrier, bool rideOn = false)
+        {
+            if (!m_InGame || m_Disabled || !CanSeat(creature) || !Live(carrier) || EntityManager.HasComponent<Temp>(carrier) ||
+                !m_VehicleLoop.TryGetValue(carrier, out int l))
+                return false;
+            int seats = SeatsOf(m_Loops[l]);
+            int used = LoadOf(carrier);
+            if (used >= seats)
+                return false;
+            EnsureTagged(carrier, KindOf(m_Loops[l]));
+            var r = new Rider { Body = creature, State = CustodyState.Chair, Vehicle = carrier, Host = m_Loops[l].Base, RideOn = rideOn };
+            Board(r, carrier, SkiCustodyRules.SeatOffset(used, seats, !m_Loops[l].Shuttle && KindOf(m_Loops[l]) == SkiCustodyRules.KindChair),
+                  ActivityOf(m_Loops[l]));
+            return true;
+        }
+
+        /// <summary>Puts a walking resident in the line at a base station of ours (the station's line anchor); it boards the next carrier
+        /// with a free seat. False when the station has no lift or the anchor prefab is missing. Main thread.</summary>
+        public bool SeatInLine(Entity creature, Entity baseStation, bool rideOn = false)
+        {
+            if (!m_InGame || m_Disabled || !CanSeat(creature) || !Live(baseStation) || !m_BaseLoop.ContainsKey(baseStation))
+                return false;
+            Anchor a = AnchorAt(baseStation, SkiCustodyRules.KindLineAnchor);
+            if (a == null)
+                return false;
+            var r = new Rider { Body = creature, State = CustodyState.Line, Vehicle = a.Entity, Host = baseStation, RideOn = rideOn,
+                                HeldSince = m_Simulation.frameIndex };
+            Board(r, a.Entity, SkiCustodyRules.SlotOffset(a.NextSlot++), ActivityType.WaitingAccess);
+            return true;
+        }
+
+        /// <summary>Releases a rider of ours the vanilla way at its composed pose (a custody exit). False when it is not ours.</summary>
+        public bool Release(Entity creature)
+        {
+            if (!m_Riders.TryGetValue(creature, out Rider r))
+                return false;
+            ReleaseRider(r, "api");
+            return true;
+        }
+
+        /// <summary>Riders of ours at this base station's lift in the given state (Line, Chair, Holding). Returns the count; appends the
+        /// creatures to <paramref name="into"/> when given.</summary>
+        public int RidersOf(Entity baseStation, CustodyState state, List<Entity> into = null)
+        {
+            int n = 0;
+            foreach (Rider r in m_Riders.Values)
+            {
+                if (r.Host != baseStation || r.State != state)
+                    continue;
+                n++;
+                into?.Add(r.Body);
+            }
+            return n;
+        }
+
+        /// <summary>"Lifts acceptable from here" (S1a, L2): the lift at this base station takes riders now (a known lift with carriers, its
+        /// station standing, not held for power or closing).</summary>
+        public bool AcceptsRiders(Entity baseStation)
+        {
+            if (!m_InGame || m_Disabled || !Live(baseStation) || !m_BaseLoop.TryGetValue(baseStation, out int l))
+                return false;
+            RideLoop loop = m_Loops[l];
+            return loop.Vehicles.Length > 0 && !(TryGate(loop, out bool held, out _) && held);
+        }
+
+        /// <summary>The Close lift request queue (L2 / L3 consume it with TryTakeCloseRequest). L1 only queues.</summary>
+        public void RequestClose(Entity baseStation) => m_CloseRequests.Add(baseStation);
+
+        public bool TryTakeCloseRequest(out Entity baseStation)
+        {
+            if (m_CloseRequests.Count > 0)
+            {
+                baseStation = m_CloseRequests[0];
+                m_CloseRequests.RemoveAt(0);
+                return true;
+            }
+            baseStation = Entity.Null;
+            return false;
+        }
+
+        /// <summary>S1a's handoff primitive: moves a rider of ours to another custody vehicle with one Set (no structural change). The
+        /// vehicle must carry AmusementRideCart and SkiCustodyVehicle. The rider leaves this system's table: the caller owns it now.</summary>
+        public bool HandOff(Entity creature, Entity vehicle, float3 offset, ActivityType activity)
+        {
+            if (!m_Riders.TryGetValue(creature, out Rider r) || !Live(vehicle) || !EntityManager.HasComponent<AmusementRideCart>(vehicle) ||
+                !EntityManager.HasComponent<SkiCustodyVehicle>(vehicle))
+                return false;
+            if (!RiderLive(r))
+                return false;
+            Hand(r, vehicle, offset, activity);
+            Forget(r);
+            return true;
+        }
+
+        /// <summary>Counters and state for the dev bridge and the report (reflection).</summary>
+        public string DevRead()
+        {
+            int line = 0, chair = 0, hold = 0;
+            foreach (Rider r in m_Riders.Values)
+            {
+                if (r.State == CustodyState.Line) line++;
+                else if (r.State == CustodyState.Chair) chair++;
+                else if (r.State == CustodyState.Holding) hold++;
+            }
+            CostPercentiles(out double p50, out double p95, out double max);
+            float composeMax = 0f;
+            int composeFrames = 0, composeCorrected = 0;
+            World.GetExistingSystemManaged<SkiRiderComposeSystem>()?.DevDiag(out composeMax, out composeFrames, out composeCorrected);
+            return
+                $"{{\"riders\":{m_Riders.Count},\"line\":{line},\"chair\":{chair},\"holding\":{hold},\"anchors\":{m_Anchors.Count},\"loops\":{m_Loops.Count}," +
+                $"\"seated\":{m_Seated_},\"handoffs\":{m_Handoffs},\"reboarded\":{m_Reboarded},\"releasedEvent\":{m_ReleasedEvent},\"releasedTop\":{m_ReleasedTop}," +
+                $"\"releasedPower\":{m_ReleasedPower},\"releasedHold\":{m_ReleasedHold},\"releasedHost\":{m_ReleasedHost},\"vanished\":{m_Vanished},\"lost\":{m_Lost}," +
+                $"\"events\":{m_Events},\"adopted\":{m_Adopted},\"tagged\":{m_Tagged},\"anchorsMade\":{m_AnchorsMade},\"anchorsDeleted\":{m_AnchorsDeleted}," +
+                $"\"spotStation\":{m_SpotStation},\"spotNear\":{m_SpotNear},\"spotComposed\":{m_SpotComposed},\"spotBase\":{m_SpotBase},\"pathResets\":{m_PathResets},\"resetPath\":{(m_ResetPathOnRelease ? "true" : "false")}," +
+                $"\"disabled\":{(m_Disabled ? "true" : "false")}," +
+                FormattableString.Invariant($"\"composeMax\":{composeMax:F3},\"composeFrames\":{composeFrames},\"composeCorrected\":{composeCorrected},\"costP50\":{p50:F4},\"costP95\":{p95:F4},\"costMax\":{max:F4},\"costSamples\":{m_CostCount}}}");
+        }
+
+        /// <summary>Every rider of ours with its vehicle (chair, cabin, anchor), for SkiRiderComposeSystem's drawn-pose pass.</summary>
+        internal void CopySeated(NativeList<Entity> bodies, NativeList<Entity> vehicles)
+        {
+            foreach (Rider r in m_Riders.Values)
+            {
+                bodies.Add(r.Body);
+                vehicles.Add(r.Vehicle);
+            }
+        }
+
+        private Entity m_DevHoldBase;
+
+        /// <summary>Dev seam (bridge op rider "hold"): on = the loop with the most chair riders reads as held (no power or closed) in
+        /// PowerPass, so the custody response (debounce, then release) is tested without cutting a real grid; ChairPinSystem's own power
+        /// read stays untouched. off = cleared. Returns the base station of the held loop (Entity.Null when off or no rider rides).
+        /// Player code never calls it.</summary>
+        /// <summary>Dev seam (bridge rider resetpath): turns the release path reset off / on for an A/B. Returns the new value.</summary>
+        public bool DevResetPath(bool on)
+        {
+            m_ResetPathOnRelease = on;
+            Mod.Log.Info($"Riders [dev]: path reset on release {(on ? "ON" : "OFF")}");
+            return on;
+        }
+
+        public Entity DevHold(bool on)
+        {
+            m_DevHoldBase = Entity.Null;
+            if (!on)
+                return Entity.Null;
+            var count = new Dictionary<int, int>();
+            foreach (Rider r in m_Riders.Values)
+                if (r.State == CustodyState.Chair && m_VehicleLoop.TryGetValue(r.Vehicle, out int l))
+                    count[l] = (count.TryGetValue(l, out int c) ? c : 0) + 1;
+            int best = -1, bestN = 0;
+            foreach (KeyValuePair<int, int> kv in count)
+                if (kv.Value > bestN) { best = kv.Key; bestN = kv.Value; }
+            if (best >= 0)
+                m_DevHoldBase = m_Loops[best].Base;
+            Mod.Log.Info($"Riders [dev]: hold {(on ? "on" : "off")} — loop at station {m_DevHoldBase.Index}:{m_DevHoldBase.Version} with {bestN} chair riders");
+            return m_DevHoldBase;
+        }
+
+        /// <summary>Dev: base stations of the known lifts (bridge seat op).</summary>
+        public List<Entity> DevBaseStations()
+        {
+            var list = new List<Entity>();
+            foreach (RideLoop loop in m_Loops)
+                if (Live(loop.Base))
+                    list.Add(loop.Base);
+            return list;
+        }
+
+        /// <summary>Dev: every riding carrier of the known lifts.</summary>
+        public List<Entity> DevCarriers()
+        {
+            var list = new List<Entity>();
+            foreach (RideLoop loop in m_Loops)
+                foreach (Entity v in loop.Vehicles)
+                    if (Live(v))
+                        list.Add(v);
+            return list;
+        }
+
+        // ================================================================ the compose helper (every position read)
+
+        /// <summary>The world pose of a rider: its vehicle's Transform x Relative (AmusementRideReleaseUtils.TryGetSeatTransform, :189-199).
+        /// Its own Transform when it has no vehicle or no Relative (a culled rider's own Transform is stale, spike Q1).</summary>
+        internal static Transform Compose(EntityManager em, Entity creature)
+        {
+            Transform own = em.HasComponent<Transform>(creature) ? em.GetComponentData<Transform>(creature) : default;
+            if (!em.HasComponent<CurrentVehicle>(creature) || !em.HasComponent<Relative>(creature))
+                return own;
+            Entity v = em.GetComponentData<CurrentVehicle>(creature).m_Vehicle;
+            if (v == Entity.Null || !em.Exists(v) || !em.HasComponent<Transform>(v))
+                return own;
+            return ObjectUtils.LocalToWorld(em.GetComponentData<Transform>(v), em.GetComponentData<Relative>(creature).ToTransform());
+        }
+
+        // ================================================================ loops and tags
+
+        private void RefreshLoops()
+        {
+            int chairRev = m_ChairPin.RiderRebuilds, tramRev = m_Tram.RiderRebuilds;
+            if (chairRev == m_ChairRev && tramRev == m_TramRev)
+                return;
+            m_ChairRev = chairRev;
+            m_TramRev = tramRev;
+            m_Loops.Clear();
+            m_VehicleLoop.Clear();
+            m_BaseLoop.Clear();
+            m_ChairPin.CopyRideLoops(m_Loops);
+            m_Tram.CopyRideLoops(m_Loops);
+            int tagged = 0;
+            for (int l = 0; l < m_Loops.Count; l++)
+            {
+                RideLoop loop = m_Loops[l];
+                if (loop.Base != Entity.Null && !m_BaseLoop.ContainsKey(loop.Base))
+                    m_BaseLoop[loop.Base] = l;
+                RememberStation(loop.Base);
+                if (loop.Base != Entity.Null)
+                    m_Bases.Add(loop.Base);
+                RememberStation(loop.Top);
+                byte kind = KindOf(loop);
+                foreach (Entity v in loop.Vehicles)
+                {
+                    if (!Live(v) || EntityManager.HasComponent<Temp>(v))
+                        continue;   // never a tool-preview carrier
+                    m_VehicleLoop[v] = l;
+                    if (EnsureTagged(v, kind))
+                        tagged++;
+                }
+            }
+            m_Tagged += tagged;
+            // Chair riders take their lift's base station as host (adoption leaves it Null until the loops are known).
+            foreach (Rider r in m_Riders.Values)
+                if (r.State == CustodyState.Chair && m_VehicleLoop.TryGetValue(r.Vehicle, out int vl))
+                    r.Host = m_Loops[vl].Base;
+            if (tagged > 0)
+                Mod.Log.Info($"Riders [tag]: {tagged} carriers tagged (AmusementRideCart + SkiCustodyVehicle) on {m_Loops.Count} lifts");
+        }
+
+        /// <summary>AmusementRideCart + SkiCustodyVehicle(kind) on a live, non-Temp carrier. True when anything was added.</summary>
+        private bool EnsureTagged(Entity v, byte kind)
+        {
+            EntityManager em = EntityManager;
+            bool added = false;
+            if (!em.HasComponent<AmusementRideCart>(v))
+            {
+                em.AddComponent<AmusementRideCart>(v);
+                added = true;
+            }
+            if (!em.HasComponent<SkiCustodyVehicle>(v))
+            {
+                em.AddComponentData(v, new SkiCustodyVehicle(kind, Entity.Null));   // SPARE-OK: a new marker on a carrier that has none
+                added = true;
+            }
+            return added;
+        }
+
+        private byte KindOf(in RideLoop loop)
+        {
+            if (loop.Shuttle)
+                return SkiCustodyRules.KindCarriage;
+            if (loop.TypeIndex >= 0 && loop.TypeIndex < SkiCatalog.Lifts.Count && SkiCatalog.Lifts[loop.TypeIndex].Id == "gondola")
+                return SkiCustodyRules.KindCabin;
+            return SkiCustodyRules.KindChair;
+        }
+
+        private static int SeatsOf(in RideLoop loop)
+        {
+            if (loop.TypeIndex >= 0 && loop.TypeIndex < SkiCatalog.Lifts.Count)
+                return math.max(1, SkiCatalog.Lifts[loop.TypeIndex].SeatsPerCarrier);
+            return 4;
+        }
+
+        private ActivityType ActivityOf(in RideLoop loop) =>
+            KindOf(loop) == SkiCustodyRules.KindChair ? ActivityType.JoyRideSitting : ActivityType.Standing;
+
+        private bool TryGate(in RideLoop loop, out bool held, out bool rowKnown) =>
+            loop.Shuttle ? m_Tram.TryGetRideGate(loop.Base, loop.Top, out held, out rowKnown)
+                         : m_ChairPin.TryGetRideGate(loop.Base, loop.Top, out held, out rowKnown);
+
+        // ================================================================ adoption at load
+
+        /// <summary>Rebuilds the rider table from the saved ride components: every resident on a live, non-placeholder vehicle that carries
+        /// SkiCustodyVehicle of a kind this build drives (1-5). Waits for the first loop rebuild so chair riders find their lift.</summary>
+        private void Adopt()
+        {
+            if (m_Loops.Count == 0 && m_Frame < 600)
+                return;   // the loop cache is not built yet (ten seconds at most)
+            m_AdoptPending = false;
+            EntityManager em = EntityManager;
+            int adopted = 0, skipped = 0;
+            var slots = new Dictionary<Entity, int>();
+            using (NativeArray<Entity> all = m_Seated.ToEntityArray(Allocator.Temp))
+            {
+                foreach (Entity c in all)
+                {
+                    Entity v = em.GetComponentData<CurrentVehicle>(c).m_Vehicle;
+                    if (!Live(v) || !em.HasComponent<SkiCustodyVehicle>(v) || IsPlaceholder(v))
+                        continue;
+                    SkiCustodyVehicle mark = em.GetComponentData<SkiCustodyVehicle>(v);
+                    if (mark.m_Kind < SkiCustodyRules.KindChair || mark.m_Kind > SkiCustodyRules.KindHoldingAnchor)
+                    {
+                        skipped++;
+                        continue;   // a ski carrier or deck seat (S1a / S4) or a kind of a later build: not ours to drive
+                    }
+                    CustodyState state = SkiCustodyRules.StateOfKind(mark.m_Kind);
+                    Entity host = mark.m_Host;
+                    if (state == CustodyState.Chair)
+                        host = m_VehicleLoop.TryGetValue(v, out int l) ? m_Loops[l].Base : Entity.Null;
+                    else
+                        AdoptAnchor(v, mark);
+                    var r = new Rider
+                    {
+                        Body = c, State = state, Vehicle = v, Host = host,
+                        Citizen = em.GetComponentData<Game.Creatures.Resident>(c).m_Citizen,
+                        Lodge = em.HasComponent<Target>(c) ? em.GetComponentData<Target>(c).m_Target : Entity.Null,
+                        HeldSince = m_Simulation.frameIndex,
+                    };
+                    m_Riders[c] = r;
+                    m_Load[v] = LoadOf(v) + 1;
+                    slots[v] = (slots.TryGetValue(v, out int s) ? s : 0) + 1;
+                    adopted++;
+                }
+            }
+            foreach (KeyValuePair<Entity, int> s in slots)
+                if (m_Anchors.TryGetValue(s.Key, out Anchor a))
+                    a.NextSlot = math.max(a.NextSlot, s.Value);
+            // Empty anchors of a live station are reused; anchors of a gone station are retired by the next sweep.
+            EntityQuery anchors = GetEntityQuery(ComponentType.ReadOnly<SkiCustodyVehicle>(), ComponentType.Exclude<Deleted>(), ComponentType.Exclude<Owner>());
+            using (NativeArray<Entity> all = anchors.ToEntityArray(Allocator.Temp))
+                foreach (Entity v in all)
+                {
+                    SkiCustodyVehicle mark = em.GetComponentData<SkiCustodyVehicle>(v);
+                    if ((mark.m_Kind == SkiCustodyRules.KindLineAnchor || mark.m_Kind == SkiCustodyRules.KindHoldingAnchor) && !IsPlaceholder(v))
+                        AdoptAnchor(v, mark);
+                }
+            m_Adopted += adopted;
+            Mod.Log.Info($"Riders [load]: adopted {adopted} riders from the save ({m_Anchors.Count} anchors, {m_Loops.Count} lifts known; " +
+                         $"{skipped} on vehicles of other rounds' kinds left alone)");
+        }
+
+        private void AdoptAnchor(Entity v, SkiCustodyVehicle mark)
+        {
+            if (m_Anchors.ContainsKey(v))
+                return;
+            var a = new Anchor { Entity = v, Host = mark.m_Host, Kind = mark.m_Kind };
+            m_Anchors[v] = a;
+            Dictionary<Entity, Anchor> map = a.Kind == SkiCustodyRules.KindLineAnchor ? m_LineAnchors : m_HoldAnchors;
+            if (a.Host != Entity.Null && !map.ContainsKey(a.Host))
+                map[a.Host] = a;
+        }
+
+        // ================================================================ the removal hook
+
+        /// <summary>Carriers Deleted this frame (the tag stands until CleanUpSystem at the end of the frame): every rider of ours on one is
+        /// held at its station or released, in this frame (SkiCustodyRules.Decide).</summary>
+        private void OnCarriersDeleted()
+        {
+            m_DeletedScratch.Clear();
+            using (NativeArray<Entity> all = m_DeletedCarts.ToEntityArray(Allocator.Temp))
+                foreach (Entity v in all)
+                    m_DeletedScratch.Add(v);
+            m_Scratch.Clear();
+            foreach (Rider r in m_Riders.Values)
+                if (m_DeletedScratch.Contains(r.Vehicle))
+                    m_Scratch.Add(r);
+            foreach (Entity v in m_DeletedScratch)
+            {
+                if (m_Anchors.TryGetValue(v, out Anchor a))
+                    DropAnchor(a);
+                m_Load.Remove(v);
+                m_VehicleLoop.Remove(v);
+            }
+            if (m_Scratch.Count == 0)
+                return;
+            bool deleteAll = SkiDeleteAllSystem.RanThisFrame;
+            int held = 0, released = 0, gone = 0;
+            foreach (Rider r in m_Scratch)
+            {
+                if (!RiderLive(r))
+                {
+                    gone++;
+                    continue;
+                }
+                bool hostStands = Live(r.Host);
+                CustodyOutcome o = SkiCustodyRules.Decide(r.State, CustodyEvent.CarrierDeleted, hostStands, deleteAll);
+                Anchor hold = o == CustodyOutcome.Hold ? AnchorAt(r.Host, SkiCustodyRules.KindHoldingAnchor) : null;
+                if (hold != null)
+                {
+                    Hand(r, hold.Entity, SkiCustodyRules.SlotOffset(hold.NextSlot++), ActivityType.Standing);
+                    r.State = CustodyState.Holding;
+                    r.HeldSince = m_Simulation.frameIndex;
+                    held++;
+                }
+                else
+                {
+                    ReleaseRider(r, null);
+                    released++;
+                }
+            }
+            m_Events++;
+            m_Handoffs += held;
+            m_ReleasedEvent += released;
+            Mod.Log.Info($"Riders [event]: {m_DeletedScratch.Count} carriers deleted with {m_Scratch.Count} riders of ours: held {held} at their " +
+                         $"stations, released {released}{(deleteAll ? " (Delete all)" : "")}, {gone} already gone, at frame {m_Simulation.frameIndex}");
+        }
+
+        // ================================================================ board and unload
+
+        private void Proximity()
+        {
+            EntityManager em = EntityManager;
+            for (int l = 0; l < m_Loops.Count; l++)
+            {
+                RideLoop loop = m_Loops[l];
+                if (!Live(loop.Base) || loop.Vehicles.Length == 0)
+                    continue;
+                bool waiting = (m_LineAnchors.TryGetValue(loop.Base, out Anchor line) && LoadOf(line.Entity) > 0) |
+                               (m_HoldAnchors.TryGetValue(loop.Base, out Anchor hold) && LoadOf(hold.Entity) > 0);
+                bool held = TryGate(loop, out bool h, out _) && h;
+                float3 basePos = em.GetComponentData<Transform>(loop.Base).m_Position;
+                float3 topPos = Live(loop.Top) ? em.GetComponentData<Transform>(loop.Top).m_Position : new float3(float.NaN);
+                int seats = SeatsOf(loop);
+                bool bench = KindOf(loop) == SkiCustodyRules.KindChair;
+                foreach (Entity v in loop.Vehicles)
+                {
+                    if (!Live(v))
+                        continue;
+                    float3 p = em.GetComponentData<Transform>(v).m_Position;
+                    if (waiting && !held && math.distancesq(p.xz, basePos.xz) < StationRadiusM * StationRadiusM)
+                        waiting = BoardFrom(loop, v, seats, bench, hold, line);
+                    else if (!math.isnan(topPos.x) && LoadOf(v) > 0 && math.distancesq(p.xz, topPos.xz) < StationRadiusM * StationRadiusM)
+                        UnloadAtTop(loop, v);
+                }
+            }
+        }
+
+        /// <summary>Fills the free seats of carrier v from the holding anchor first, then the line (slot order). True while riders wait.</summary>
+        private bool BoardFrom(in RideLoop loop, Entity v, int seats, bool bench, Anchor hold, Anchor line)
+        {
+            int used = LoadOf(v);
+            if (used >= seats)
+                return true;
+            m_Scratch.Clear();
+            foreach (Rider r in m_Riders.Values)
+                if ((hold != null && r.Vehicle == hold.Entity) || (line != null && r.Vehicle == line.Entity))
+                    m_Scratch.Add(r);
+            m_Scratch.Sort((a, b) => a.State != b.State ? (a.State == CustodyState.Holding ? -1 : 1) : a.Body.Index.CompareTo(b.Body.Index));
+            EnsureTagged(v, KindOf(loop));
+            int boarded = 0;
+            foreach (Rider r in m_Scratch)
+            {
+                if (used >= seats)
+                    break;
+                if (!RiderLive(r))
+                    continue;
+                bool fromHold = r.State == CustodyState.Holding;
+                Hand(r, v, SkiCustodyRules.SeatOffset(used++, seats, bench), ActivityOf(loop));
+                r.State = CustodyState.Chair;
+                r.Host = loop.Base;
+                boarded++;
+                if (fromHold)
+                    m_Reboarded++;
+            }
+            if (hold != null && LoadOf(hold.Entity) == 0)
+                hold.NextSlot = 0;
+            if (line != null && LoadOf(line.Entity) == 0)
+                line.NextSlot = 0;
+            return m_Scratch.Count > boarded;
+        }
+
+        private void UnloadAtTop(in RideLoop loop, Entity v)
+        {
+            m_Scratch.Clear();
+            foreach (Rider r in m_Riders.Values)
+                if (r.Vehicle == v && r.State == CustodyState.Chair && !r.RideOn)
+                    m_Scratch.Add(r);
+            foreach (Rider r in m_Scratch)
+            {
+                if (!RiderLive(r))
+                    continue;
+                Func<Entity, Entity, bool> handoff = TopHandoff;
+                if (handoff != null && handoff(r.Body, loop.Top))
+                    continue;   // S1a took it (HandOff removed it from the table)
+                ReleaseRider(r, null, loop.Top);   // unloaded at the top: the top station's walk lanes; none in reach -> the base lane
+                m_ReleasedTop++;
+            }
+        }
+
+        // ================================================================ sweep: vanished, host gone, hold window, power
+
+        private void Sweep()
+        {
+            uint now = m_Simulation.frameIndex;
+            // 1. vanished or taken: the game removed the creature, or someone else moved it off our vehicle
+            m_Scratch.Clear();
+            foreach (Rider r in m_Riders.Values)
+                m_Scratch.Add(r);
+            int vanished = 0, hostGone = 0, timedOut = 0;
+            foreach (Rider r in m_Scratch)
+            {
+                if (!RiderLive(r))
+                {
+                    vanished++;
+                    continue;
+                }
+                // 2. the host station gone (bulldozed, Delete all): release in place (HostRemoved)
+                if (r.Host != Entity.Null && !Live(r.Host))
+                {
+                    ReleaseRider(r, null);
+                    hostGone++;
+                    continue;
+                }
+                // 3. the hold window (a line at a station whose lift is gone waits the same window)
+                if ((r.State == CustodyState.Holding || (r.State == CustodyState.Line && !m_BaseLoop.ContainsKey(r.Host))) &&
+                    SkiCustodyRules.HoldExpired(r.HeldSince, now))
+                {
+                    ReleaseRider(r, null);
+                    timedOut++;
+                    continue;
+                }
+                // 3b. a chair whose loop is gone (a section left standing, the line unclosed): the rider stays seated through the hold
+                // window (a redo brings the loop back and the chair moves on), then is released. L1 step 2: 145 riders sat on standing
+                // chairs of a broken line with no rule to end it.
+                if (r.State == CustodyState.Chair)
+                {
+                    if (m_VehicleLoop.ContainsKey(r.Vehicle))
+                        r.Loopless = false;
+                    else if (!r.Loopless)
+                    {
+                        r.Loopless = true;
+                        r.LooplessSince = now;
+                    }
+                    else if (SkiCustodyRules.HoldExpired(r.LooplessSince, now))
+                    {
+                        ReleaseRider(r, null);
+                        timedOut++;
+                    }
+                }
+            }
+            if (vanished > 0 && m_VanishedLogged++ < 20)
+                Mod.Log.Info($"Riders [vanished]: {vanished} riders the game removed (citizen died, moved out or deleted) dropped, seats freed, at frame {now}");
+            if (hostGone > 0)
+            {
+                m_ReleasedHost += hostGone;
+                Mod.Log.Info($"Riders [host]: station gone — released {hostGone} riders in place at frame {now}");
+            }
+            if (timedOut > 0)
+            {
+                m_ReleasedHold += timedOut;
+                Mod.Log.Info($"Riders [hold]: {timedOut} riders timed out after the hold window (held or in line with no carrier, or on standing chairs of a lift with no running loop) — released at frame {now}");
+            }
+            // 4. anchors of a gone station retire (their riders were released above)
+            foreach (Anchor a in m_Anchors.Values)
+                if (!Live(a.Host) && !m_Retire.Contains(a.Entity))
+                    m_Retire.Add(a.Entity);
+            // 5. the power / closed debounce per lift
+            PowerPass(now);
+        }
+
+        private void PowerPass(uint now)
+        {
+            bool ready = m_ChairPin.RiderGateReady;
+            for (int l = 0; l < m_Loops.Count; l++)
+            {
+                RideLoop loop = m_Loops[l];
+                bool known = TryGate(loop, out bool held, out bool rowKnown);
+                if (m_DevHoldBase != Entity.Null && loop.Base == m_DevHoldBase)
+                    known = held = rowKnown = true;   // dev seam (DevHold): this loop reads as held
+                var key = (loop.Base, loop.Top);
+                m_Debounce.TryGetValue(key, out PowerDebounce d);
+                bool fire = d.Step(known && held ? LoopGate.Hold : LoopGate.Run, ready, known && rowKnown, now);
+                m_Debounce[key] = d;
+                if (!fire)
+                    continue;
+                int n = 0;
+                m_Scratch.Clear();
+                foreach (Rider r in m_Riders.Values)
+                    if (r.State == CustodyState.Chair && m_VehicleLoop.TryGetValue(r.Vehicle, out int vl) && vl == l)
+                        m_Scratch.Add(r);
+                foreach (Rider r in m_Scratch)
+                {
+                    if (!RiderLive(r))
+                        continue;
+                    ReleaseRider(r, null);
+                    n++;
+                }
+                m_ReleasedPower += n;
+                Mod.Log.Info($"Riders [power]: lift at station {loop.Base.Index}:{loop.Base.Version} held (no power or closed) for " +
+                             $"{SkiCustodyRules.PowerDebounceFrames} frames — released {n} riders from its carriers at frame {now}");
+            }
+        }
+
+        // ================================================================ primitives
+
+        private bool CanSeat(Entity c)
+        {
+            EntityManager em = EntityManager;
+            return Live(c) && em.HasComponent<Game.Creatures.Resident>(c) && !em.HasComponent<CurrentVehicle>(c) && !m_Riders.ContainsKey(c) &&
+                   !em.HasComponent<Temp>(c);
+        }
+
+        /// <summary>Takes a walker out of its place the way vanilla boarding does: out of its lane's LaneObject buffer when it walks on a
+        /// lane, else out of the moving search tree. Every write that moves a walker off its lane (seat, the control placement) calls it
+        /// first; a walker left in a lane's buffer after its HumanCurrentLane changed stays there as a stale entry, and a dead one after
+        /// its deletion (W14 round 3: the game exited seconds after 300 control walkers placed without it were deleted).</summary>
+        private void LeaveWalkPlace(Entity c)
+        {
+            EntityManager em = EntityManager;
+            Entity lane = em.HasComponent<HumanCurrentLane>(c) ? em.GetComponentData<HumanCurrentLane>(c).m_Lane : Entity.Null;
+            if (lane != Entity.Null && em.Exists(lane) && em.HasBuffer<LaneObject>(lane))
+                NetUtils.RemoveLaneObject(em.GetBuffer<LaneObject>(lane), c);
+            else
+            {
+                NativeQuadTree<Entity, QuadTreeBoundsXZ> tree = m_Search.GetMovingSearchTree(false, out JobHandle deps);
+                deps.Complete();
+                tree.TryRemove(c);
+            }
+        }
+
+        /// <summary>Vanilla boarding onto our vehicle (the header's "seat").</summary>
+        private void Board(Rider r, Entity vehicle, float3 offset, ActivityType activity)
+        {
+            EntityManager em = EntityManager;
+            Entity c = r.Body;
+            Game.Creatures.Resident res = em.GetComponentData<Game.Creatures.Resident>(c);
+            r.Citizen = res.m_Citizen;
+            r.Lodge = em.HasComponent<Target>(c) ? em.GetComponentData<Target>(c).m_Target : Entity.Null;
+            res.m_Flags &= ~(ResidentFlags.WaitingTransport | ResidentFlags.Arrived | ResidentFlags.Hangaround);
+            res.m_Flags |= ResidentFlags.InVehicle;
+            res.m_Timer = 0;
+            em.SetComponentData(c, res);
+            LeaveWalkPlace(c);
+            Set(c, new CurrentVehicle(vehicle, CreatureVehicleFlags.Ready));
+            Set(c, new Relative { m_Position = offset, m_Rotation = quaternion.identity, m_BoneIndex = new int3(0, -1, -1) });
+            Set(c, new RidePassengerAnimation { m_Activity = (byte)activity });
+            em.RemoveComponent<Moving>(c);
+            em.RemoveComponent<TransformFrame>(c);
+            em.RemoveComponent<HumanNavigation>(c);
+            em.RemoveComponent<HumanCurrentLane>(c);
+            em.AddComponent<Updated>(c);
+            em.AddComponent<BatchesUpdated>(c);
+            if (r.Citizen != Entity.Null && em.Exists(r.Citizen) && !em.HasComponent<EngagedInActivity>(r.Citizen))
+                em.AddComponent<EngagedInActivity>(r.Citizen);
+            r.Vehicle = vehicle;
+            m_Riders[c] = r;
+            m_Load[vehicle] = LoadOf(vehicle) + 1;
+            m_Seated_++;
+        }
+
+        /// <summary>One Set of CurrentVehicle + Relative + RidePassengerAnimation (the header's "hand").</summary>
+        private void Hand(Rider r, Entity vehicle, float3 offset, ActivityType activity)
+        {
+            EntityManager em = EntityManager;
+            Entity c = r.Body;
+            em.SetComponentData(c, new CurrentVehicle(vehicle, CreatureVehicleFlags.Ready));
+            em.SetComponentData(c, new Relative { m_Position = offset, m_Rotation = quaternion.identity, m_BoneIndex = new int3(0, -1, -1) });
+            if (em.HasComponent<RidePassengerAnimation>(c))
+                em.SetComponentData(c, new RidePassengerAnimation { m_Activity = (byte)activity });
+            Unload(r.Vehicle);
+            r.Vehicle = vehicle;
+            m_Load[vehicle] = LoadOf(vehicle) + 1;
+        }
+
+        /// <summary>The vanilla release (the header's "release") at the release spot (PLAN rev 6 W14, SkiCustodyRules.PickReleaseSpot): the
+        /// nearest walk lane of the host station, else the nearest walk lane within NearLaneRangeM, else the composed pose on the terrain.
+        /// The lane itself is vanilla's pick: HumanCurrentLane(Obsolete) makes HumanNavigationSystem.TryFindCurrentLane snap the rider to
+        /// the nearest lane around its position, as AmusementRideReleaseUtils.PlaceAtVirtualRideExit does with FindLane. We only choose
+        /// the position. Drops the rider from the table.</summary>
+        private void ReleaseRider(Rider r, string why, Entity spotStation = default)
+        {
+            EntityManager em = EntityManager;
+            Entity c = r.Body;
+            if (!RiderLive(r))
+                return;
+            Transform world = Compose(em, c);
+            // r.Host is the base station of the rider's lift (chairs, cabins, line and holding anchors): the base lane of the no-lane rule.
+            // A power cut, the hold window, a gone host and Delete all release at the base (spotStation default); a top unload names the top.
+            SkiCustodyRules.ReleaseSpot spot = PickSpot(spotStation != Entity.Null ? spotStation : r.Host, r.Host, world.m_Position, out float3 point);
+            if (spot == SkiCustodyRules.ReleaseSpot.Composed)
+            {
+                TerrainHeightData heights = m_Terrain.GetHeightData();
+                if (heights.isCreated)
+                    world.m_Position.y = TerrainUtils.SampleHeight(ref heights, world.m_Position);
+                m_SpotComposed++;
+                m_FrameComposed++;
+            }
+            else
+            {
+                world.m_Position = point;
+                if (spot == SkiCustodyRules.ReleaseSpot.StationLane) m_SpotStation++;
+                else if (spot == SkiCustodyRules.ReleaseSpot.NearLane) m_SpotNear++;
+                else { m_SpotBase++; m_FrameBase++; }
+            }
+            float3 fwd = math.forward(world.m_Rotation);
+            world.m_Rotation = quaternion.LookRotationSafe(math.normalizesafe(new float3(fwd.x, 0f, fwd.z), new float3(0f, 0f, 1f)), math.up());
+            Game.Creatures.Resident res = em.GetComponentData<Game.Creatures.Resident>(c);
+            if (res.m_Citizen != Entity.Null && em.Exists(res.m_Citizen))
+                em.RemoveComponent<EngagedInActivity>(res.m_Citizen);
+            em.RemoveComponent<Relative>(c);
+            em.RemoveComponent<Unspawned>(c);
+            em.AddComponent(c, m_Grounded);
+            em.SetComponentData(c, new HumanCurrentLane(CreatureLaneFlags.Obsolete));
+            if (m_ResetPathOnRelease)
+                ResetWalkerState(c);
+            em.SetComponentData(c, world);
+            em.AddComponent<Updated>(c);
+            em.RemoveComponent<CurrentVehicle>(c);
+            em.RemoveComponent<RidePassengerAnimation>(c);
+            em.AddComponent<BatchesUpdated>(c);
+            // AmusementRideReleaseUtils.ClearRiderTripFlags (:40-48)
+            res.m_Flags &= ~(ResidentFlags.WaitingTransport | ResidentFlags.Arrived | ResidentFlags.Hangaround | ResidentFlags.InVehicle |
+                             ResidentFlags.PreferredLeader | ResidentFlags.NoLateDeparture | ResidentFlags.IgnoreBenches |
+                             ResidentFlags.IgnoreAreas | ResidentFlags.CannotIgnore);
+            res.m_Timer = 0;
+            em.SetComponentData(c, res);
+            TraceReleased(c, m_ResetPathOnRelease);
+            Forget(r);
+            if (why != null)
+                Mod.Log.Info($"Riders [release]: {c.Index}:{c.Version} released ({why}) to {spot} at frame {m_Simulation.frameIndex}");
+        }
+
+        /// <summary>SkiCustodyRules.PickReleaseSpot over the walk lanes of <paramref name="host"/> (the station the rider steps off at, cached
+        /// per frame), else the walk lanes within NearLaneRangeM of <paramref name="composed"/>, else (no walk lane within reach) the walk
+        /// lanes of <paramref name="baseStation"/>.</summary>
+        private SkiCustodyRules.ReleaseSpot PickSpot(Entity host, Entity baseStation, float3 composed, out float3 point)
+        {
+            uint now = m_Simulation.frameIndex;
+            if (m_StationLanesFrame != now)
+            {
+                FlushSpotLog();
+                m_StationLanes.Clear();
+                if (now - m_BaseLanesFrame > BaseLanesKeepFrames)
+                {
+                    m_BaseLanes.Clear();   // points, not lane entities: a wide ring is kept for a while (it is a wide tree search)
+                    m_BaseLanesFrame = now;
+                }
+                m_StationLanesFrame = now;
+            }
+            List<SkiCustodyRules.WalkLane> station = StationLanes(host);
+            if (baseStation == Entity.Null)
+                baseStation = NearestBase(composed);   // a rider with no host (S1a ski carriers, an adopted stray): the nearest base
+            // Also when the host is the base (Delete all, a power cut, the hold window release at the base): its 100 m lanes come first as
+            // station lanes, and with none the widened ladder still finds the walk network (W14 round 3: 158 of 837 Delete all releases
+            // fell back to the drawn pose at a base whose only lane within 100 m was a highway shoulder).
+            List<SkiCustodyRules.WalkLane> baseLanes = BaseLanes(baseStation);
+            if (station != null && station.Count > 0)
+                return SkiCustodyRules.PickReleaseSpot(composed, station, baseLanes, out point);
+            m_NearLanes.Clear();
+            AddLanesAround(composed, false, m_NearLanes);
+            return SkiCustodyRules.PickReleaseSpot(composed, m_NearLanes, baseLanes, out point);
+        }
+
+        /// <summary>The walk lanes of one station, cached for the frame: its own and those within NearLaneRangeM of it, from its remembered
+        /// position when Delete all or a bulldozer removed it. Null for no station.</summary>
+        private List<SkiCustodyRules.WalkLane> StationLanes(Entity station)
+        {
+            if (station == Entity.Null)
+                return null;
+            if (!m_StationLanes.TryGetValue(station, out List<SkiCustodyRules.WalkLane> lanes))
+            {
+                lanes = new List<SkiCustodyRules.WalkLane>();
+                if (Live(station))
+                    AddStationLanes(station, lanes);
+                else if (m_StationPos.TryGetValue(station, out float3 stood))
+                    AddLanesAround(stood, true, lanes);   // Delete all, bulldozed: the walk network next to where it stood
+                m_StationLanes[station] = lanes;
+            }
+            return lanes;
+        }
+
+        /// <summary>The base station's walk lanes for the no-lane fallback: its station lanes (cached for the frame), else the walk lanes
+        /// around it in widening rings (SkiCustodyRules.BaseLaneRangesM) until one ring holds a lane. The base is the last resort before
+        /// the drawn pose, and a teleport is fine there (PLAN rev 6, W14); a base whose only lane within 100 m was a highway shoulder
+        /// (W14 round 3, Corwen) otherwise sent its top unloads to the pose on the isolated mountain top, where every path failed.</summary>
+        private List<SkiCustodyRules.WalkLane> BaseLanes(Entity station)
+        {
+            if (station == Entity.Null)
+                return null;
+            List<SkiCustodyRules.WalkLane> lanes = StationLanes(station);
+            if (lanes == null || lanes.Count > 0)
+                return lanes;
+            if (!m_BaseLanes.TryGetValue(station, out List<SkiCustodyRules.WalkLane> wide))
+            {
+                wide = new List<SkiCustodyRules.WalkLane>();
+                bool known;
+                float3 at;
+                if (Live(station) && EntityManager.TryGetComponent(station, out Transform t))
+                {
+                    at = t.m_Position;
+                    known = true;
+                }
+                else
+                    known = m_StationPos.TryGetValue(station, out at);
+                if (known)
+                {
+                    // One search out to the last ring (AddWalkLane keeps only IsReleaseLane lanes), then the pure ladder picks the first
+                    // ring that holds any (SkiCustodyRules.WidenToWalkLanes, LiftBatch CR-10).
+                    var all = new List<SkiCustodyRules.WalkLane>();
+                    AddLanesAround(at, true, all, SkiCustodyRules.BaseLaneRangesM[SkiCustodyRules.BaseLaneRangesM.Length - 1]);
+                    SkiCustodyRules.WidenToWalkLanes(at, all, wide);
+                }
+                m_BaseLanes[station] = wide;
+            }
+            return wide;
+        }
+
+        /// <summary>At most one line per SpotLogEvery frames for the releases that found no walk lane within reach (moved to the base lane)
+        /// or no lane at all (pose). Top unloads come one chair at a time: a line per release was one every ~660 frames in game.</summary>
+        private void FlushSpotLog()
+        {
+            if (m_FrameBase == 0 && m_FrameComposed == 0)
+                return;
+            uint now = m_Simulation.frameIndex;
+            if (m_SpotLogLast != 0 && now - m_SpotLogLast < SpotLogEvery)
+                return;   // keep counting
+            m_SpotLogLast = now;
+            if (m_FrameBase > 0)
+                Mod.Log.Info($"Riders [spot]: {m_FrameBase} releases had no walk lane within {SkiCustodyRules.NearLaneRangeM:F0} m - moved to the base " +
+                             $"station's walk lane (up to frame {now})");
+            if (m_FrameComposed > 0)
+                Mod.Log.Info($"Riders [spot]: {m_FrameComposed} releases found no walk lane and no base lane - released at the drawn pose (up to frame {now})");
+            m_FrameBase = m_FrameComposed = 0;
+        }
+
+        /// <summary>SkiCustodyRelease.ResetWalker (the reset every custody release runs; its header holds the why).</summary>
+        private void ResetWalkerState(Entity c)
+        {
+            SkiCustodyRelease.ResetWalker(EntityManager, c);
+            m_PathResets++;
+        }
+
+        /// <summary>The nearest base station (xz) of the lifts seen this session, standing or remembered; Null with none.</summary>
+        private Entity NearestBase(float3 at)
+        {
+            Entity best = Entity.Null;
+            float bestD = float.MaxValue;
+            foreach (Entity b in m_Bases)
+                if (m_StationPos.TryGetValue(b, out float3 p))
+                {
+                    float d = math.distancesq(p.xz, at.xz);
+                    if (d < bestD) { bestD = d; best = b; }
+                }
+            return best;
+        }
+
+        private void RememberStation(Entity station)
+        {
+            if (Live(station) && EntityManager.TryGetComponent(station, out Transform t))
+                m_StationPos[station] = t.m_Position;
+        }
+
+        /// <summary>The station's walk lanes: its own (Game.Net.SubLane, and the sub-lanes of its sub-nets), and every walk lane within
+        /// NearLaneRangeM (xz) of the station. Our station prefabs carry no walk lanes of their own (their sub-nets are the power stubs, their
+        /// spawn locations have no connected lane), so in practice this is the walk network next to the station.</summary>
+        private void AddStationLanes(Entity station, List<SkiCustodyRules.WalkLane> into)
+        {
+            EntityManager em = EntityManager;
+            if (em.TryGetBuffer(station, true, out DynamicBuffer<Game.Net.SubLane> lanes))
+                for (int i = 0; i < lanes.Length; i++)
+                    AddWalkLane(lanes[i].m_SubLane, true, into);
+            if (em.TryGetBuffer(station, true, out DynamicBuffer<Game.Net.SubNet> nets))
+                for (int n = 0; n < nets.Length; n++)
+                {
+                    Entity net = nets[n].m_SubNet;
+                    if (!Live(net) || !em.TryGetBuffer(net, true, out DynamicBuffer<Game.Net.SubLane> netLanes))
+                        continue;
+                    for (int i = 0; i < netLanes.Length; i++)
+                        AddWalkLane(netLanes[i].m_SubLane, true, into);
+                }
+            if (em.TryGetComponent(station, out Transform t))
+                AddLanesAround(t.m_Position, true, into);
+        }
+
+        /// <summary>The walk lanes within NearLaneRangeM (xz) of <paramref name=center/>, found the way HumanNavigationSystem.TryFindCurrentLane
+        /// finds them (FindLaneIterator): the sub-lanes of the nets in the net search tree and of the static objects in the static search
+        /// tree. The lane search tree holds only lanes with LaneGeometry (no pedestrian lanes): it found none in game.</summary>
+        private void AddLanesAround(float3 center, bool station, List<SkiCustodyRules.WalkLane> into, float range = SkiCustodyRules.NearLaneRangeM)
+        {
+            EntityManager em = EntityManager;
+            var it = new LaneBox { Bounds = new Bounds2(center.xz - range, center.xz + range), Results = new NativeList<Entity>(64, Allocator.Temp) };
+            NativeQuadTree<Entity, QuadTreeBoundsXZ> nets = m_NetSearch.GetNetSearchTree(readOnly: true, out JobHandle d1);
+            d1.Complete();
+            nets.Iterate(ref it);
+            NativeQuadTree<Entity, QuadTreeBoundsXZ> statics = m_Search.GetStaticSearchTree(readOnly: true, out JobHandle d2);
+            d2.Complete();
+            statics.Iterate(ref it);
+            var found = new List<SkiCustodyRules.WalkLane>();
+            for (int i = 0; i < it.Results.Length; i++)
+            {
+                Entity e = it.Results[i];
+                if (!Live(e) || !em.TryGetBuffer(e, true, out DynamicBuffer<Game.Net.SubLane> lanes))
+                    continue;
+                for (int k = 0; k < lanes.Length; k++)
+                    AddWalkLane(lanes[k].m_SubLane, station, found);
+            }
+            it.Results.Dispose();
+            foreach (SkiCustodyRules.WalkLane l in found)
+                if (math.distance(SkiCustodyRules.NearestOnCubic(l.A, l.B, l.C, l.D, center, out _).xz, center.xz) <= range)
+                    into.Add(l);
+        }
+
+        /// <summary>A pedestrian lane a person may stand on: not Deleted or Temp, and SkiCustodyRules.IsReleaseLane (not Unsafe, Crosswalk,
+        /// OnWater, nor on a highway edge: its RoadData has UseHighwayRules; W14 round 3, lane 531072 on 'Highway Twoway - 2 lanes').</summary>
+        private void AddWalkLane(Entity lane, bool station, List<SkiCustodyRules.WalkLane> into)
+        {
+            EntityManager em = EntityManager;
+            if (lane == Entity.Null || !em.Exists(lane) || em.HasComponent<Deleted>(lane) || em.HasComponent<Temp>(lane) ||
+                !em.TryGetComponent(lane, out Game.Net.PedestrianLane ped) || !em.TryGetComponent(lane, out Curve curve))
+                return;
+            // A lane whose owner chain is being deleted goes with it (W14 round 4: Delete all marks our buildings Deleted before their
+            // sub-nets' lanes are; 16 of 837 riders released onto such lanes were deleted 1-17 frames later).
+            Entity up = lane;
+            for (int depth = 0; depth < 4 && em.TryGetComponent(up, out Owner link) && link.m_Owner != Entity.Null; depth++)
+            {
+                up = link.m_Owner;
+                if (!em.Exists(up) || em.HasComponent<Deleted>(up))
+                    return;
+            }
+            bool onHighway = em.TryGetComponent(lane, out Owner owner) && em.TryGetComponent(owner.m_Owner, out PrefabRef ownerPrefab) &&
+                em.TryGetComponent(ownerPrefab.m_Prefab, out RoadData road) && (road.m_Flags & Game.Prefabs.RoadFlags.UseHighwayRules) != 0;
+            if (!SkiCustodyRules.IsReleaseLane((ped.m_Flags & PedestrianLaneFlags.Unsafe) != 0, (ped.m_Flags & PedestrianLaneFlags.Crosswalk) != 0,
+                                               (ped.m_Flags & PedestrianLaneFlags.OnWater) != 0, onHighway))
+                return;
+            Bezier4x3 b = curve.m_Bezier;
+            into.Add(new SkiCustodyRules.WalkLane(b.a, b.b, b.c, b.d, station));
+        }
+
+        private struct LaneBox : INativeQuadTreeIterator<Entity, QuadTreeBoundsXZ>, IUnsafeQuadTreeIterator<Entity, QuadTreeBoundsXZ>
+        {
+            public Bounds2 Bounds;
+            public NativeList<Entity> Results;
+
+            public bool Intersect(QuadTreeBoundsXZ bounds) => MathUtils.Intersect(bounds.m_Bounds.xz, Bounds);
+
+            public void Iterate(QuadTreeBoundsXZ bounds, Entity entity)
+            {
+                if (MathUtils.Intersect(bounds.m_Bounds.xz, Bounds))
+                    Results.Add(entity);
+            }
+        }
+
+        /// <summary>Exists, not Deleted and still on the vehicle we put it on. Otherwise the rider is dropped (seat freed, never touched
+        /// again) and the answer is false.</summary>
+        private bool RiderLive(Rider r)
+        {
+            EntityManager em = EntityManager;
+            Entity c = r.Body;
+            if (!em.Exists(c) || em.HasComponent<Deleted>(c))
+            {
+                m_Vanished++;
+                Forget(r);
+                return false;
+            }
+            if (!em.HasComponent<CurrentVehicle>(c) || em.GetComponentData<CurrentVehicle>(c).m_Vehicle != r.Vehicle)
+            {
+                m_Lost++;   // released or moved by someone else (the heal, vanilla): not ours any more
+                Forget(r);
+                return false;
+            }
+            return true;
+        }
+
+        private void Forget(Rider r)
+        {
+            if (m_Riders.Remove(r.Body))
+                Unload(r.Vehicle);
+        }
+
+        private void Unload(Entity vehicle)
+        {
+            if (m_Load.TryGetValue(vehicle, out int n))
+            {
+                if (n <= 1)
+                    m_Load.Remove(vehicle);
+                else
+                    m_Load[vehicle] = n - 1;
+            }
+        }
+
+        private int LoadOf(Entity vehicle) => m_Load.TryGetValue(vehicle, out int n) ? n : 0;
+
+        private bool Live(Entity e) => e != Entity.Null && EntityManager.Exists(e) && !EntityManager.HasComponent<Deleted>(e);
+
+        private bool IsPlaceholder(Entity v)
+        {
+            EntityManager em = EntityManager;
+            if (!em.HasComponent<PrefabRef>(v))
+                return true;
+            Entity p = em.GetComponentData<PrefabRef>(v).m_Prefab;
+            return !em.HasComponent<PrefabData>(p) || !em.IsComponentEnabled<PrefabData>(p);
+        }
+
+        private void Set<T>(Entity e, T value) where T : unmanaged, IComponentData
+        {
+            if (EntityManager.HasComponent<T>(e))
+                EntityManager.SetComponentData(e, value);
+            else
+                EntityManager.AddComponentData(e, value);
+        }
+
+        // ================================================================ anchors
+
+        /// <summary>The station's line or holding anchor, made on first use (SkiSkierCarrierA, ownerless, m_Host = the station). Null when
+        /// the prefab is not ready or the station has no known lift.</summary>
+        private Anchor AnchorAt(Entity station, byte kind)
+        {
+            if (!Live(station))
+                return null;
+            Dictionary<Entity, Anchor> map = kind == SkiCustodyRules.KindLineAnchor ? m_LineAnchors : m_HoldAnchors;
+            if (map.TryGetValue(station, out Anchor a) && Live(a.Entity) && !m_Retire.Contains(a.Entity))
+                return a;
+            if (m_CarrierPrefab == Entity.Null)
+                m_CarrierPrefab = SkiSkierCarrier.Find(m_Prefabs);
+            EntityManager em = EntityManager;
+            if (!SkiSkierCarrier.Ready(em, m_CarrierPrefab))
+            {
+                if (!m_PrefabLogged)
+                {
+                    m_PrefabLogged = true;
+                    Mod.Log.Warn($"Riders [anchor]: {SkiSkierCarrier.PrefabName} is not ready — riders that would wait at a station are released instead");
+                }
+                return null;
+            }
+            Transform pose = AnchorPose(station, kind);
+            Entity e;
+            using (var one = new NativeArray<Entity>(1, Allocator.Temp))
+            {
+                em.CreateEntity(em.GetComponentData<ObjectData>(m_CarrierPrefab).m_Archetype, one);
+                e = one[0];
+            }
+            em.RemoveComponent<Static>(e);
+            if (em.HasComponent<Owner>(e))
+                em.RemoveComponent<Owner>(e);   // ownerless: no Owner component at all
+            em.AddComponent<Stopped>(e);
+            em.AddComponent<Unspawned>(e);
+            em.AddComponent<AmusementRideCart>(e);
+            em.AddComponentData(e, new SkiCustodyVehicle(kind, station));   // SPARE-OK: a new anchor, a new marker
+            Set(e, new PrefabRef(m_CarrierPrefab));
+            Set(e, pose);
+            Set(e, new InterpolatedTransform(pose));
+            a = new Anchor { Entity = e, Host = station, Kind = kind };
+            map[station] = a;
+            m_Anchors[e] = a;
+            m_AnchorsMade++;
+            return a;
+        }
+
+        /// <summary>Beside the station, 4 m toward the lift's top and 4 m to the side (line on the right, holding on the left), facing
+        /// across the line so the slots run away from it; on the terrain.</summary>
+        private Transform AnchorPose(Entity station, byte kind)
+        {
+            EntityManager em = EntityManager;
+            float3 s = em.GetComponentData<Transform>(station).m_Position;
+            float3 dir = new float3(0f, 0f, 1f);
+            if (m_BaseLoop.TryGetValue(station, out int l) && Live(m_Loops[l].Top))
+            {
+                float3 t = em.GetComponentData<Transform>(m_Loops[l].Top).m_Position;
+                dir = math.normalizesafe(new float3(t.x - s.x, 0f, t.z - s.z), dir);
+            }
+            float3 side = math.cross(math.up(), dir) * (kind == SkiCustodyRules.KindLineAnchor ? 1f : -1f);
+            float3 p = s + dir * 4f + side * 4f;
+            TerrainHeightData heights = m_Terrain.GetHeightData();
+            if (heights.isCreated)
+                p.y = TerrainUtils.SampleHeight(ref heights, p);
+            return new Transform(p, quaternion.LookRotationSafe(-side, math.up()));
+        }
+
+        private void DropAnchor(Anchor a)
+        {
+            m_Anchors.Remove(a.Entity);
+            if (m_LineAnchors.TryGetValue(a.Host, out Anchor l) && l == a)
+                m_LineAnchors.Remove(a.Host);
+            if (m_HoldAnchors.TryGetValue(a.Host, out Anchor h) && h == a)
+                m_HoldAnchors.Remove(a.Host);
+        }
+
+        /// <summary>Deletes retired anchors that carry nobody (never a vehicle with a seated creature: the game would delete the rider).</summary>
+        private void RetireAnchors()
+        {
+            if (m_Retire.Count == 0)
+                return;
+            EntityManager em = EntityManager;
+            m_EntityScratch.Clear();
+            foreach (Entity e in m_Retire)
+            {
+                if (LoadOf(e) > 0)
+                {
+                    m_EntityScratch.Add(e);   // still occupied: next frame
+                    continue;
+                }
+                if (m_Anchors.TryGetValue(e, out Anchor a))
+                    DropAnchor(a);
+                if (Live(e) && !AnyCreatureOn(e))
+                {
+                    em.AddComponent<Deleted>(e);
+                    m_AnchorsDeleted++;
+                }
+                else if (Live(e))
+                    m_EntityScratch.Add(e);
+            }
+            m_Retire.Clear();
+            m_Retire.AddRange(m_EntityScratch);
+        }
+
+        private bool AnyCreatureOn(Entity v)
+        {
+            using (NativeArray<CurrentVehicle> all = m_Seated.ToComponentDataArray<CurrentVehicle>(Allocator.Temp))
+                foreach (CurrentVehicle cv in all)
+                    if (cv.m_Vehicle == v)
+                        return true;
+            return false;
+        }
+
+        private void CostPercentiles(out double p50, out double p95, out double max)
+        {
+            if (m_CostCount == 0)
+            {
+                p50 = p95 = max = 0;
+                return;
+            }
+            var s = new double[m_CostCount];
+            Array.Copy(m_Cost, s, m_CostCount);
+            Array.Sort(s);
+            p50 = s[m_CostCount / 2];
+            p95 = s[math.min(m_CostCount - 1, (int)(m_CostCount * 0.95))];
+            max = s[m_CostCount - 1];
+        }
+    }
+}

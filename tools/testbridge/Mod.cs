@@ -35,6 +35,10 @@ namespace SkiTestBridge
             updateSystem.UpdateAfter<TestBridgeMergeProbeSystem, Game.Simulation.AttractionSystem>(SystemUpdatePhase.GameSimulation);
             // Zone spawn probe (TestBridgeSystem.SpawnProbe.cs): reads ZoneSpawnSystem's definitions before GenerateObjectsSystem consumes them.
             updateSystem.UpdateBefore<TestBridgeSpawnProbeSystem, Game.Tools.GenerateObjectsSystem>(SystemUpdatePhase.Modification1);
+            // L1 hook proof (TestBridgeSystem.Hook.cs): idle until the hook op arms it. The hook sits in vanilla's ride release slot; the
+            // test events where a bulldoze's Deleted stands (the SkiDeleteAllSystem slot).
+            updateSystem.UpdateBefore<TestBridgeCustodyHookSystem, Game.Simulation.AmusementRideDeletedBuildingCleanupSystem>(SystemUpdatePhase.Modification4B);
+            updateSystem.UpdateBefore<TestBridgeCustodyEventSystem, Game.Objects.SubElementDeleteSystem>(SystemUpdatePhase.PostTool);
             Log.Info("Active: commands on engine.call(\"skitest.cmd\", json).");
         }
 

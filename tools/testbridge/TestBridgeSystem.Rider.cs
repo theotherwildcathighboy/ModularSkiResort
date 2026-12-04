@@ -1,0 +1,482 @@
+// L1 dev op on the PRODUCTION custody API (SkiRiderSystem, reflection: the bridge does not reference the mod). Dev bridge code, never player
+// code. Riders come from the seat op's pickers (lone walkers near `at`, then residents spawned for citizens inside buildings).
+// Op {op:"rider", action:...}:
+//   seat    {n, on:"chairs" (default) | "line", rideOn (true: never unload at the top), claim (true: Leisure + Target = the nearest lodge of
+//           ours, the way a claimed skier travels), at:[x, z]}: SeatOnCarrier over every riding carrier, or SeatInLine at each base station.
+//   read    SkiRiderSystem.DevRead + orphaned EngagedInActivity + other cart riders + the heal's last line.
+//   follow  {radius (150)}: the drawn follow error of riders near the camera: rider InterpolatedTransform vs vehicle InterpolatedTransform
+//           x Relative (both from the last Rendering pass: this op runs at UIUpdate, before Rendering).
+//   vanish  {n (1)}: Deleted on the citizens of n riders (HouseholdAndCitizenRemoveSystem then deletes the seated creature, the game's path).
+//   leisure checks every custody rider's citizen: TravelPurpose Leisure and the creature's Target a building of ours (save / load assert).
+//   release releases every rider of ours through SkiRiderSystem.Release.
+//   hold    {on (true)}: SkiRiderSystem.DevHold: the loop with the most chair riders reads as held (no power or closed) in its PowerPass;
+//           the riders are released after the power debounce. on:false clears it.
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using Game.Buildings;
+using Game.Citizens;
+using Game.Common;
+using Game.Creatures;
+using Game.Objects;
+using Game.Pathfind;
+using Game.Prefabs;
+using Game.Rendering;
+using Game.Vehicles;
+using Newtonsoft.Json.Linq;
+using Unity.Collections;
+using Unity.Entities;
+using Unity.Mathematics;
+using OTransform = Game.Objects.Transform;
+
+namespace SkiTestBridge
+{
+    public partial class TestBridgeSystem
+    {
+        private object m_RiderSystem;
+        private Type m_RiderType;
+
+        private object RiderSystem()
+        {
+            if (m_RiderSystem != null)
+                return m_RiderSystem;
+            m_RiderType = AppDomain.CurrentDomain.GetAssemblies().Select(a => a.GetType("SkiResortMod.Systems.SkiRiderSystem")).FirstOrDefault(t => t != null)
+                ?? throw new InvalidOperationException("SkiRiderSystem is not loaded (the mod is older than 1.1 L1)");
+            m_RiderSystem = World.GetExistingSystemManaged(m_RiderType) ?? throw new InvalidOperationException("SkiRiderSystem is not registered");
+            return m_RiderSystem;
+        }
+
+        private object RiderCall(string method, params object[] args) =>
+            m_RiderType.GetMethod(method, BindingFlags.Instance | BindingFlags.Public).Invoke(RiderSystem(), args);
+
+        private JObject RiderCommand(JObject args)
+        {
+            RiderSystem();
+            string action = (string)args["action"] ?? "read";
+            switch (action)
+            {
+                case "seat": return RiderSeat(args);
+                case "read": return RiderRead();
+                case "follow": return RiderFollow(args);
+                case "vanish": return RiderVanish(args);
+                case "leisure": return RiderLeisure();
+                case "release": return RiderReleaseAll();
+                case "watch": return RiderWatch(args);
+                case "watchread": return RiderWatchRead();
+                case "probe": return RiderProbe(args);
+                case "control": return RiderControl(args);
+                case "trace":
+                    return new JObject { ["trace"] = (bool)RiderCall("DevTrace", (bool?)args["on"] ?? true), ["frame"] = m_Simulation.frameIndex };
+                case "traceread": return RiderTraceRead();
+                case "resetpath":
+                    return new JObject { ["resetPath"] = (bool)RiderCall("DevResetPath", (bool?)args["on"] ?? true), ["frame"] = m_Simulation.frameIndex };
+                case "hold":
+                    {
+                        Entity b = (Entity)RiderCall("DevHold", (bool?)args["on"] ?? true);
+                        return new JObject { ["holdBase"] = EntityId(b), ["frame"] = m_Simulation.frameIndex };
+                    }
+                default: throw new ArgumentException($"rider: unknown action '{action}' (seat, read, follow, vanish, leisure, release, hold, watch, watchread, probe, resetpath, control, trace, traceread)");
+            }
+        }
+
+        private JObject RiderSeat(JObject args)
+        {
+            int n = (int?)args["n"] ?? throw new ArgumentException("rider seat: n");
+            string on = (string)args["on"] ?? "chairs";
+            bool rideOn = (bool?)args["rideOn"] ?? true;
+            bool claim = (bool?)args["claim"] ?? true;
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            float2 near = args["at"] is JArray a ? new float2((float)a[0], (float)a[1]) : float2.zero;
+            List<Entity> riders = SeatPickWalkers(near, n);
+            int walkers = riders.Count;
+            riders.AddRange(SeatSpawnResidents(n - walkers));
+            var carriers = (List<Entity>)RiderCall("DevCarriers");
+            var bases = (List<Entity>)RiderCall("DevBaseStations");
+            Entity lodge = claim ? RiderNearestLodge(near) : Entity.Null;
+            int seated = 0, refused = 0, ci = 0;
+            foreach (Entity c in riders)
+            {
+                if (claim && lodge != Entity.Null)
+                    RiderClaim(c, lodge);
+                bool ok = false;
+                if (on == "line")
+                {
+                    if (bases.Count > 0)
+                        ok = (bool)RiderCall("SeatInLine", c, bases[seated % bases.Count], rideOn);
+                }
+                else
+                {
+                    for (int tries = 0; tries < carriers.Count && !ok; tries++, ci++)
+                        ok = (bool)RiderCall("SeatOnCarrier", c, carriers[ci % carriers.Count], rideOn);
+                }
+                if (ok) seated++; else refused++;
+            }
+            Mod.Log.Info($"RiderOp seated {seated} ({on}), refused {refused}, {walkers} walkers, {riders.Count - walkers} spawned in {watch.ElapsedMilliseconds} ms at frame {m_Simulation.frameIndex}");
+            return new JObject { ["seated"] = seated, ["refused"] = refused, ["walkers"] = walkers, ["spawned"] = riders.Count - walkers, ["ms"] = watch.ElapsedMilliseconds,
+                ["lodge"] = EntityId(lodge), ["carriers"] = carriers.Count, ["bases"] = bases.Count };
+        }
+
+        private Entity RiderNearestLodge(float2 near)
+        {
+            EntityQuery q = GetEntityQuery(ComponentType.ReadOnly<Building>(), ComponentType.ReadOnly<PrefabRef>(), ComponentType.ReadOnly<OTransform>(),
+                ComponentType.Exclude<Deleted>(), ComponentType.Exclude<Game.Tools.Temp>());
+            Entity best = Entity.Null;
+            float bestD = float.MaxValue;
+            using (NativeArray<Entity> all = q.ToEntityArray(Allocator.Temp))
+                foreach (Entity b in all)
+                {
+                    string name = PrefabNameOf(b) ?? "";
+                    if (!name.StartsWith("Ski") || !name.Contains("Lodge"))
+                        continue;
+                    float d = math.distance(EntityManager.GetComponentData<OTransform>(b).m_Position.xz, near);
+                    if (d < bestD) { bestD = d; best = b; }
+                }
+            return best;
+        }
+
+        /// <summary>A claimed skier's trip: the citizen's TravelPurpose Leisure, the creature's Target the lodge.</summary>
+        private void RiderClaim(Entity creature, Entity lodge)
+        {
+            EntityManager em = EntityManager;
+            Entity z = em.GetComponentData<Game.Creatures.Resident>(creature).m_Citizen;
+            if (z != Entity.Null && em.Exists(z))
+                SeatSet(z, new TravelPurpose { m_Purpose = Game.Citizens.Purpose.Leisure });
+            SeatSet(creature, new Target { m_Target = lodge });
+        }
+
+        private JObject RiderRead()
+        {
+            JObject r = JObject.Parse((string)RiderCall("DevRead"));
+            r["orphans"] = HookOrphans(out int engaged);
+            r["engaged"] = engaged;
+            SeatScan(out int foreign);
+            r["otherCartRiders"] = foreign;
+            Type heal = AppDomain.CurrentDomain.GetAssemblies().Select(a => a.GetType("SkiResortMod.Systems.SkiCustodyHeal")).FirstOrDefault(t => t != null);
+            r["healLine"] = (string)heal?.GetProperty("LastLine", BindingFlags.Static | BindingFlags.Public)?.GetValue(null);
+            r["frame"] = m_Simulation.frameIndex;
+            return r;
+        }
+
+        private JObject RiderFollow(JObject args)
+        {
+            float radius = (float?)args["radius"] ?? 150f;
+            EntityManager em = EntityManager;
+            float3 cam = UnityEngine.Camera.main != null ? (float3)UnityEngine.Camera.main.transform.position : float3.zero;
+            var riders = SeatScan(out int _);
+            var errors = new List<float>();
+            foreach (var r in riders)
+            {
+                Entity c = r.creature, v = r.vehicle;
+                if (!em.HasComponent<InterpolatedTransform>(c) || !em.HasComponent<InterpolatedTransform>(v) || !em.HasComponent<Relative>(c))
+                    continue;
+                InterpolatedTransform ic = em.GetComponentData<InterpolatedTransform>(c);
+                // Only riders drawn now: RelativeObjectSystem composes a rider only while it is NearCamera (RelativeObjectSystem.cs:145),
+                // so a culled rider keeps a stale InterpolatedTransform that nobody sees. Filter on culling, not on that stale position.
+                if (!em.HasComponent<CullingInfo>(c) || em.GetComponentData<CullingInfo>(c).m_CullingIndex == 0)
+                    continue;
+                if (math.distance(em.GetComponentData<InterpolatedTransform>(v).m_Position, cam) > radius)
+                    continue;
+                OTransform composed = ObjectUtils.LocalToWorld(em.GetComponentData<InterpolatedTransform>(v).ToTransform(), em.GetComponentData<Relative>(c).ToTransform());
+                errors.Add(math.distance(ic.m_Position, composed.m_Position));
+            }
+            errors.Sort();
+            return new JObject
+            {
+                ["near"] = errors.Count, ["riders"] = riders.Count, ["mean"] = errors.Count > 0 ? errors.Average() : 0f,
+                ["p95"] = errors.Count > 0 ? errors[Math.Min(errors.Count - 1, (int)(errors.Count * 0.95f))] : 0f,
+                ["max"] = errors.Count > 0 ? errors[errors.Count - 1] : 0f, ["cam"] = new JArray(cam.x, cam.y, cam.z), ["frame"] = m_Simulation.frameIndex,
+            };
+        }
+
+        private JObject RiderVanish(JObject args)
+        {
+            int n = (int?)args["n"] ?? 1;
+            EntityManager em = EntityManager;
+            var done = new JArray();
+            foreach (var r in SeatScan(out int _).Take(n))
+            {
+                Entity z = em.GetComponentData<Game.Creatures.Resident>(r.creature).m_Citizen;
+                if (z == Entity.Null || !em.Exists(z) || em.HasComponent<Deleted>(z))
+                    continue;
+                em.AddComponent<Deleted>(z);
+                done.Add($"{EntityId(r.creature)} citizen {EntityId(z)} on {r.name}");
+            }
+            Mod.Log.Info($"RiderOp vanish: {done.Count} citizens deleted at frame {m_Simulation.frameIndex}");
+            return new JObject { ["deleted"] = done.Count, ["which"] = done };
+        }
+
+        private JObject RiderLeisure()
+        {
+            EntityManager em = EntityManager;
+            int total = 0, leisure = 0, target = 0;
+            var bad = new JArray();
+            foreach (var r in SeatScan(out int _))
+            {
+                total++;
+                Entity z = em.GetComponentData<Game.Creatures.Resident>(r.creature).m_Citizen;
+                bool l = z != Entity.Null && em.HasComponent<TravelPurpose>(z) && em.GetComponentData<TravelPurpose>(z).m_Purpose == Game.Citizens.Purpose.Leisure;
+                Entity t = em.HasComponent<Target>(r.creature) ? em.GetComponentData<Target>(r.creature).m_Target : Entity.Null;
+                bool ok = t != Entity.Null && em.Exists(t) && (PrefabNameOf(t) ?? "").StartsWith("Ski");
+                if (l) leisure++;
+                if (ok) target++;
+                if ((!l || !ok) && bad.Count < 10)
+                    bad.Add($"{EntityId(r.creature)} leisure {l} target {EntityId(t)} {PrefabNameOf(t)}");
+            }
+            return new JObject { ["riders"] = total, ["leisure"] = leisure, ["lodgeTarget"] = target, ["bad"] = bad };
+        }
+
+        private JObject RiderReleaseAll()
+        {
+            int n = 0;
+            foreach (var r in SeatScan(out int _))
+                if ((bool)RiderCall("Release", r.creature))
+                    n++;
+            return new JObject { ["released"] = n };
+        }
+
+        // The W14 vanish gate (rider watch / watchread): the seated riders and a control group of ordinary walkers near them, snapshot at
+        // one frame with each creature's citizen and Target. watchread sorts each group's creatures that are gone since (not Exists or
+        // Deleted): ARRIVED = the citizen is now in the building it was walking to (CurrentBuilding == the watched Target), VANISHED =
+        // every other gone creature (a no-path despawn, a stuck loop). Riders still seated are left out. Gate: released vanished share
+        // <= control vanished share over the same window. The raw gone shares are reported too.
+        private List<(Entity c, Entity z, Entity t)> m_WatchRiders = new List<(Entity, Entity, Entity)>(), m_WatchControl = new List<(Entity, Entity, Entity)>();
+        private uint m_WatchFrame;
+        private int[] m_WatchDeleted;
+        private readonly List<Entity> m_Probe = new List<Entity>();
+        private List<(Entity c, Entity z, Entity t)> m_Matched = new List<(Entity, Entity, Entity)>();
+        private uint m_MatchedFrame;
+
+        /// <summary>{n}: the matched control. Takes n ordinary walkers (not watched, claimed like the riders: Leisure, the nearest ski lodge)
+        /// and places each at the release point of one of the released watched riders (cycled), the way a release does it
+        /// (SkiRiderSystem.DevReleaseControl: position, HumanCurrentLane Obsolete, walker reset; traced as control). Call it right after the
+        /// release. Default n = the released count, at least 300.</summary>
+        private JObject RiderControl(JObject args)
+        {
+            EntityManager em = EntityManager;
+            // The traced release points (deleted riders included, W14 round 3); without the trace, the live released riders' positions.
+            var spots = ((List<float3>)RiderCall("DevTraceSpots")).ToList();
+            if (spots.Count == 0)
+                spots = m_WatchRiders.Where(w => em.Exists(w.c) && !em.HasComponent<Deleted>(w.c) && !em.HasComponent<CurrentVehicle>(w.c))
+                    .Select(w => em.GetComponentData<OTransform>(w.c).m_Position).ToList();
+            if (spots.Count == 0)
+                throw new InvalidOperationException("rider control: no released watched rider to match (call it after the release)");
+            int n = (int?)args["n"] ?? Math.Max(300, spots.Count);
+            var watched = new HashSet<Entity>(m_WatchRiders.Select(w => w.c));
+            float2 town = args["from"] is JArray a ? new float2((float)a[0], (float)a[1]) : float2.zero;
+            List<Entity> walkers = SeatPickWalkers(town, n + watched.Count).Where(c => !watched.Contains(c)).Take(n).ToList();
+            m_Matched = new List<(Entity, Entity, Entity)>();
+            // The riders' own lodge (their watched Target, the most common one), so the control walks to where the riders walk. The
+            // nearest lodge sent control walkers released on the mountain top to the summit lodge on the same walk island, while the riders
+            // aimed at the base lodge (W14 round 3). The nearest lodge only when no watched rider has a lodge target.
+            Entity ridersLodge = m_WatchRiders.Where(w => w.t != Entity.Null && em.Exists(w.t)).GroupBy(w => w.t)
+                .OrderByDescending(g => g.Count()).Select(g => g.Key).FirstOrDefault();
+            int placed = 0;
+            for (int i = 0; i < walkers.Count; i++)
+            {
+                float3 at = spots[i % spots.Count];
+                Entity lodge = ridersLodge != Entity.Null ? ridersLodge : RiderNearestLodge(at.xz);
+                if (lodge != Entity.Null)
+                    RiderClaim(walkers[i], lodge);
+                if ((bool)RiderCall("DevReleaseControl", walkers[i], at))
+                {
+                    m_Matched.Add(WatchEntry(walkers[i]));
+                    placed++;
+                }
+            }
+            m_MatchedFrame = m_Simulation.frameIndex;
+            Mod.Log.Info($"RiderOp control: {placed} matched control walkers placed at {spots.Count} release points at frame {m_MatchedFrame}");
+            return new JObject { ["placed"] = placed, ["spots"] = spots.Count, ["frame"] = m_MatchedFrame };
+        }
+
+        // ResidentAISystem.DeletedResidentType (decompile 1.7.0f1 ResidentAISystem.cs:467-477), the index of m_DeletedResidents (:4743).
+        private static readonly string[] s_DeletedNames =
+            { "StuckLoop", "NoPathToHome", "NoPathToHome_AlreadyOutside", "WaitingHome_AlreadyOutside", "NoPath_AlreadyMovingAway", "InvalidVehicleTarget", "Dead" };
+
+        /// <summary>Vanilla's cumulative resident-deletion counters by reason (a [DebugWatchValue] NativeArray, read by reflection after the
+        /// tracked jobs complete). Null when the field is missing (another game version).</summary>
+        private int[] ResidentDeleted()
+        {
+            try
+            {
+                var sys = World.GetExistingSystemManaged<Game.Simulation.ResidentAISystem>();
+                FieldInfo f = typeof(Game.Simulation.ResidentAISystem).GetField("m_DeletedResidents", BindingFlags.Instance | BindingFlags.NonPublic);
+                if (sys == null || f == null)
+                    return null;
+                EntityManager.CompleteAllTrackedJobs();
+                return ((NativeArray<int>)f.GetValue(sys)).ToArray();
+            }
+            catch (Exception e)
+            {
+                Mod.Log.Warn($"RiderOp: ResidentAISystem.m_DeletedResidents unreadable: {e.Message}");
+                return null;
+            }
+        }
+
+        private JObject DeletedDelta()
+        {
+            int[] now = ResidentDeleted();
+            var o = new JObject();
+            if (now == null || m_WatchDeleted == null)
+                return o;
+            for (int i = 0; i < now.Length && i < m_WatchDeleted.Length; i++)
+                if (now[i] != m_WatchDeleted[i])
+                    o[i < s_DeletedNames.Length ? s_DeletedNames[i] : i.ToString()] = now[i] - m_WatchDeleted[i];
+            return o;
+        }
+
+        /// <summary>{n: 5}: the walker state of n watched riders (picked once per watch, released ones first): PathOwner, path length,
+        /// Blocker, Target, Divert, the citizen's TravelPurpose, HumanCurrentLane and Resident flags. A rider still seated shows the state
+        /// its seat keeps (the Stuck bit of hypothesis H1 shows up here before the release).</summary>
+        private JObject RiderProbe(JObject args)
+        {
+            EntityManager em = EntityManager;
+            int n = (int?)args["n"] ?? 5;
+            if (m_Probe.Count == 0)
+            {
+                IEnumerable<Entity> alive = m_WatchRiders.Select(w => w.c).Where(c => em.Exists(c) && !em.HasComponent<Deleted>(c));
+                m_Probe.AddRange(alive.Where(c => !em.HasComponent<CurrentVehicle>(c)).Take(n));
+                m_Probe.AddRange(alive.Where(c => em.HasComponent<CurrentVehicle>(c)).Take(n - m_Probe.Count));
+            }
+            var rows = new JArray();
+            int stuckBits = 0, failedBits = 0;
+            foreach (Entity c in m_Probe)
+            {
+                var row = new JObject { ["id"] = EntityId(c) };
+                if (!em.Exists(c) || em.HasComponent<Deleted>(c)) { row["gone"] = true; rows.Add(row); continue; }
+                row["seated"] = em.HasComponent<CurrentVehicle>(c);
+                if (em.HasComponent<PathOwner>(c))
+                {
+                    PathOwner po = em.GetComponentData<PathOwner>(c);
+                    row["path"] = po.m_State.ToString();
+                    row["pathIndex"] = po.m_ElementIndex;
+                    if ((po.m_State & PathFlags.Stuck) != 0) stuckBits++;
+                    if ((po.m_State & PathFlags.Failed) != 0) failedBits++;
+                }
+                if (em.HasBuffer<PathElement>(c))
+                    row["pathLen"] = em.GetBuffer<PathElement>(c, true).Length;
+                if (em.HasComponent<Blocker>(c))
+                {
+                    Blocker b = em.GetComponentData<Blocker>(c);
+                    row["blocker"] = $"{EntityId(b.m_Blocker)} {b.m_Type} {b.m_MaxSpeed}";
+                }
+                Entity t = em.HasComponent<Target>(c) ? em.GetComponentData<Target>(c).m_Target : Entity.Null;
+                row["target"] = $"{EntityId(t)} {PrefabNameOf(t)}";
+                if (em.HasComponent<Divert>(c))
+                {
+                    Divert d = em.GetComponentData<Divert>(c);
+                    row["divert"] = $"{d.m_Purpose} {EntityId(d.m_Target)} {d.m_Data}";
+                }
+                if (em.HasComponent<HumanCurrentLane>(c))
+                {
+                    HumanCurrentLane l = em.GetComponentData<HumanCurrentLane>(c);
+                    row["lane"] = $"{EntityId(l.m_Lane)} {l.m_Flags}";
+                }
+                Game.Creatures.Resident res = em.GetComponentData<Game.Creatures.Resident>(c);
+                row["resident"] = $"{res.m_Flags} timer {res.m_Timer}";
+                Entity z = res.m_Citizen;
+                if (z != Entity.Null && em.Exists(z))
+                {
+                    row["purpose"] = em.HasComponent<TravelPurpose>(z) ? em.GetComponentData<TravelPurpose>(z).m_Purpose.ToString() : "none";
+                    row["citizenIn"] = em.HasComponent<CurrentBuilding>(z) ? EntityId(em.GetComponentData<CurrentBuilding>(z).m_CurrentBuilding) : "-";
+                }
+                rows.Add(row);
+            }
+            return new JObject { ["rows"] = rows, ["stuck"] = stuckBits, ["failed"] = failedBits, ["deletedSinceWatch"] = DeletedDelta(),
+                ["frame"] = m_Simulation.frameIndex };
+        }
+
+        private (Entity c, Entity z, Entity t) WatchEntry(Entity c)
+        {
+            EntityManager em = EntityManager;
+            Entity z = em.HasComponent<Game.Creatures.Resident>(c) ? em.GetComponentData<Game.Creatures.Resident>(c).m_Citizen : Entity.Null;
+            Entity t = em.HasComponent<Target>(c) ? em.GetComponentData<Target>(c).m_Target : Entity.Null;
+            return (c, z, t);
+        }
+
+        private JObject RiderWatch(JObject args)
+        {
+            EntityManager em = EntityManager;
+            m_WatchRiders = SeatScan(out int _).Select(r => WatchEntry(r.creature)).ToList();
+            float2 near = float2.zero;
+            if (args["at"] is JArray a)
+                near = new float2((float)a[0], (float)a[1]);
+            else if (m_WatchRiders.Count > 0)
+                near = m_WatchRiders.Aggregate(float2.zero, (s, w) => s + em.GetComponentData<InterpolatedTransform>(w.c).m_Position.xz) / m_WatchRiders.Count;
+            m_WatchControl = SeatPickWalkers(near, (int?)args["n"] ?? 300).Select(WatchEntry).ToList();
+            m_WatchFrame = m_Simulation.frameIndex;
+            m_WatchDeleted = ResidentDeleted();
+            m_Probe.Clear();
+            m_Matched.Clear();
+            Mod.Log.Info($"RiderOp watch: {m_WatchRiders.Count} riders, {m_WatchControl.Count} control walkers near ({near.x:F0}, {near.y:F0}) at frame {m_WatchFrame}");
+            return new JObject { ["riders"] = m_WatchRiders.Count, ["control"] = m_WatchControl.Count, ["at"] = new JArray(near.x, near.y), ["frame"] = m_WatchFrame };
+        }
+
+        /// <summary>rider traceread: the trace, plus the window-matched gate (W14 round 4). Both groups over the same age since release
+        /// (SkiRiderSystem.EarlyWindowFrames): vanished = deleted within it and not arrived, out of the exposed (alive at its end or deleted
+        /// before). PASS = VanishGate on riders vs control (one-sided 95 % bound of the share difference <= 5 points). Read it once every
+        /// traced creature is at least the window old (the slot waits that long after the control placement).</summary>
+        private JObject RiderTraceRead()
+        {
+            JObject t = JObject.Parse((string)RiderCall("DevTraceRead"));
+            int rk = (int)t["riders"]["early"]["vanished"], rn = (int)t["riders"]["early"]["exposed"];
+            int ck = (int)t["control"]["early"]["vanished"], cn = (int)t["control"]["early"]["exposed"];
+            bool pass = VanishGate.Pass(rk, rn, ck, cn, out double upper);
+            VanishGate.Wilson(rk, rn, out double rLo, out double rHi);
+            VanishGate.Wilson(ck, cn, out double cLo, out double cHi);
+            t["earlyGate"] = new JObject
+            {
+                ["pass"] = pass, ["upper95"] = double.IsInfinity(upper) ? -1 : Math.Round(upper, 4),
+                ["riders"] = $"{rk} / {rn}", ["riderShare"] = rn > 0 ? Math.Round(rk / (double)rn, 4) : 0,
+                ["control"] = $"{ck} / {cn}", ["controlShare"] = cn > 0 ? Math.Round(ck / (double)cn, 4) : 0,
+                ["riderCI"] = new JArray(Math.Round(rLo, 4), Math.Round(rHi, 4)), ["controlCI"] = new JArray(Math.Round(cLo, 4), Math.Round(cHi, 4)),
+            };
+            Mod.Log.Info($"RiderOp traceread: early window riders {rk}/{rn}, control {ck}/{cn}, upper95 {upper:F4}: {(pass ? "PASS" : "FAIL")}");
+            return t;
+        }
+
+        private JObject RiderWatchRead()
+        {
+            EntityManager em = EntityManager;
+            bool Gone(Entity c) => !em.Exists(c) || em.HasComponent<Deleted>(c);
+            bool Arrived((Entity c, Entity z, Entity t) w) => w.t != Entity.Null && w.z != Entity.Null && em.Exists(w.z) && !em.HasComponent<Deleted>(w.z) &&
+                em.HasComponent<CurrentBuilding>(w.z) && em.GetComponentData<CurrentBuilding>(w.z).m_CurrentBuilding == w.t;
+            int seated = 0, released = 0, rGone = 0, rArrived = 0, walking = 0, cGone = 0, cArrived = 0;
+            foreach (var w in m_WatchRiders)
+            {
+                if (Gone(w.c)) { released++; rGone++; if (Arrived(w)) rArrived++; continue; }
+                if (em.HasComponent<CurrentVehicle>(w.c)) { seated++; continue; }
+                released++;
+                if (em.HasComponent<HumanCurrentLane>(w.c) && em.GetComponentData<HumanCurrentLane>(w.c).m_Lane != Entity.Null)
+                    walking++;
+            }
+            foreach (var w in m_WatchControl)
+                if (Gone(w.c)) { cGone++; if (Arrived(w)) cArrived++; }
+            int mGone = 0, mArrived = 0;
+            foreach (var w in m_Matched)
+                if (Gone(w.c)) { mGone++; if (Arrived(w)) mArrived++; }
+            int rVan = rGone - rArrived, mVan = mGone - mArrived, mN = m_Matched.Count;
+            bool gate = VanishGate.Pass(rVan, released, mVan, mN, out double upper);
+            VanishGate.Wilson(rVan, released, out double rLo, out double rHi);
+            VanishGate.Wilson(mVan, mN, out double mLo, out double mHi);
+            int n = m_WatchControl.Count;
+            float rs = released > 0 ? (rGone - rArrived) / (float)released : 0f, cs = n > 0 ? (cGone - cArrived) / (float)n : 0f;
+            bool pass = mN > 0 ? gate : released > 0 && rs <= cs;   // the matched control when placed, else the city sample
+            Mod.Log.Info($"RiderOp watchread: released {released}: gone {rGone} (arrived {rArrived}, vanished {rGone - rArrived} = {rs:P1}), on a lane {walking}; " +
+                         $"control {n}: gone {cGone} (arrived {cArrived}, vanished {cGone - cArrived} = {cs:P1}); {seated} still seated; over " +
+                         $"{m_Simulation.frameIndex - m_WatchFrame} frames: {(pass ? "PASS" : "FAIL")}");
+            return new JObject
+            {
+                ["seated"] = seated, ["released"] = released, ["releasedGone"] = rGone, ["releasedArrived"] = rArrived, ["releasedOnLane"] = walking,
+                ["releasedShare"] = rs, ["control"] = n, ["controlGone"] = cGone, ["controlArrived"] = cArrived, ["controlShare"] = cs,
+                ["frames"] = m_Simulation.frameIndex - m_WatchFrame, ["pass"] = pass, ["deletedSinceWatch"] = DeletedDelta(),
+                ["matched"] = mN, ["matchedGone"] = mGone, ["matchedArrived"] = mArrived, ["matchedShare"] = mN > 0 ? mVan / (float)mN : 0f,
+                ["matchedFrames"] = mN > 0 ? m_Simulation.frameIndex - m_MatchedFrame : 0,
+                ["ratio"] = mVan > 0 && mN > 0 && released > 0 ? (rVan / (float)released) / (mVan / (float)mN) : 0f,
+                ["upper95"] = double.IsInfinity(upper) ? -1 : Math.Round(upper, 4),
+                ["releasedCI"] = new JArray(Math.Round(rLo, 4), Math.Round(rHi, 4)), ["matchedCI"] = new JArray(Math.Round(mLo, 4), Math.Round(mHi, 4)),
+            };
+        }
+    }
+}

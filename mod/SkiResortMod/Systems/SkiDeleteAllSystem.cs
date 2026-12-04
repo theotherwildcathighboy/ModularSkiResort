@@ -37,6 +37,11 @@ namespace SkiResortMod.Systems
         // Set by the Options button (UI thread = main thread), read and cleared here
         private static bool s_Requested;
         private static string s_RequestedBy;
+        private static int s_RanAtFrame = -1;
+
+        /// <summary>The delete ran in this Unity frame (PostTool); the chairs it removes read Deleted at Modification4B of the same frame.
+        /// SkiRiderSystem's removal policy: Delete all releases riders, it never holds them (SkiCustodyRules.Decide).</summary>
+        internal static bool RanThisFrame => s_RanAtFrame == UnityEngine.Time.frameCount;
 
         private SkiPrefabCatalogSystem m_Catalog;
         private ToolSystem m_ToolSystem;
@@ -154,6 +159,7 @@ namespace SkiResortMod.Systems
                     Mod.Log.Info("DeleteAll: canceled — the city is no longer loaded in Game mode");
                     return;
                 }
+                s_RanAtFrame = UnityEngine.Time.frameCount;
                 Run();
             }
             catch (Exception e)
