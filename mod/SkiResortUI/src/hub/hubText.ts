@@ -798,6 +798,7 @@ export const HUB_LOC = {
   convertLater: ["SkiResort.Hub.CONVERT_CARD[Later]", "Decide later"],
   convertLineOffer: ["SkiResort.Hub.CONVERT_LINE[Offer]", "Old runs wait for conversion"],
   convertLineReview: ["SkiResort.Hub.CONVERT_LINE[Review]", "Converted runs wait for Keep trails or Undo"],
+  convertRefused: ["SkiResort.Hub.CONVERT_CARD[Refused]", "Old runs stay until you keep the trails or undo the conversion."],
   convertUndone: ["SkiResort.Hub.CONVERT_CARD[Undone]", "Conversion undone. The old runs stay out of service until they are converted."],
   convertLineOpen: ["SkiResort.Hub.CONVERT_LINE[Open]", "Open"],
   convertLineDismiss: ["SkiResort.Hub.CONVERT_LINE[Dismiss]", "Dismiss"],

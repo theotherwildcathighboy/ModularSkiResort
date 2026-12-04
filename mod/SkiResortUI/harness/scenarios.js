@@ -370,8 +370,8 @@
     ] };
   // Contract 66 (1.1 T5): the old-run conversion card. Hidden (phase 0) in every scenario but the three at the end of this file.
   const convertNone = { phase: 0, open: false, runs: 0, done: 0, total: 0, corridors: 0, networks: 0, bowls: 0, lost: 0, trails: 0, refund: 0,
-    bandsKept: 0, featuresDropped: 0, backupFailed: false, backupName: "", undone: false, trailsLost: 0, rows: [], more: 0 };
-  const base = { hubOpen: false, contract: 67, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
+    bandsKept: 0, featuresDropped: 0, backupFailed: false, backupName: "", undone: false, trailsLost: 0, refused: false, rows: [], more: 0 };
+  const base = { hubOpen: false, contract: 68, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
     resorts: [], resortLive: [], selectedResort: NULL, runs: [], runLive: [], lifts: [], problems: [], city, pisteMap: true, follow: 0, history: [],
     liftLine: { available: true, active: false, state: "PickBase" }, quickRuns, catTrackDeleteMode: false, catTrackSkiWay: false, lodgeParking,
     runReplaced: { seq: 0, from: { index: 0, version: 0 }, to: { index: 0, version: 0 } },
@@ -649,7 +649,7 @@
     { name: "Run 2", what: 2, refund: 0, band: 0, shapeBand: 0 },
   ];
   const convertOffer = { phase: 2, open: true, runs: 21, done: 21, total: 21, corridors: 14, networks: 3, bowls: 3, lost: 1, trails: 24, refund: 12450,
-    bandsKept: 18, featuresDropped: 1, backupFailed: true, backupName: "", undone: false, trailsLost: 0, rows: convertRows, more: 2 };
+    bandsKept: 18, featuresDropped: 1, backupFailed: true, backupName: "", undone: false, trailsLost: 0, refused: false, rows: convertRows, more: 2 };
   window.SkiScenarios["Ash Flat, old runs: conversion offer"] = Object.assign({}, base, { hubOpen: true, resorts, resortLive: [live, live2],
     selectedResort: SIGN, runs, runLive, lifts, problems, history, build: buildItems({ built: ["school"] }), convert: convertOffer });
   window.SkiScenarios["Ash Flat, old runs: conversion review"] = Object.assign({}, base, { hubOpen: true, resorts, resortLive: [live, live2],
@@ -665,4 +665,8 @@
   window.SkiScenarios["Ash Flat, trails lost notice"] = Object.assign({}, base, { hubOpen: true, resorts, resortLive: [live, live2],
     selectedResort: SIGN, runs, runLive, lifts, problems, history, build: buildItems({ built: ["school"] }),
     convert: Object.assign({}, convertNone, { trailsLost: 1284 }) });
+  // Review with the card closed, right after a refused bulldozer click on an old run: the notice line carries the refusal text.
+  window.SkiScenarios["Ash Flat, old runs: bulldozer refused"] = Object.assign({}, base, { hubOpen: true, resorts, resortLive: [live, live2],
+    selectedResort: SIGN, runs, runLive, lifts, problems, history, build: buildItems({ built: ["school"] }),
+    convert: Object.assign({}, convertOffer, { phase: 4, open: false, backupFailed: false, refused: true }) });
 })();

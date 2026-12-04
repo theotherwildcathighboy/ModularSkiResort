@@ -437,6 +437,18 @@ namespace SkiResortMod.Systems
         public static bool IsOrphanSource(bool sourceSet, bool sourceExists, bool sourceIsOurRunArea) =>
             sourceSet && (!sourceExists || !sourceIsOurRunArea);
 
+        /// <summary>How long the hub shows the refusal notice after the last refused bulldozer click (s).</summary>
+        public const float RefusalNoticeS = 8f;
+
+        /// <summary>The least time between two hub openings for a refusal (s): a run of clicks opens the hub once.</summary>
+        public const float RefusalOpenGapS = 30f;
+
+        /// <summary>The refusal notice shows while the last refusal is less than RefusalNoticeS old (last &lt; 0 = never).</summary>
+        public static bool RefusalShown(float now, float lastRefusal) => lastRefusal >= 0f && now - lastRefusal < RefusalNoticeS;
+
+        /// <summary>A refusal opens the hub when the last opening for a refusal is RefusalOpenGapS old or more (last &lt; 0 = never).</summary>
+        public static bool RefusalOpensHub(float now, float lastOpen) => lastOpen < 0f || now - lastOpen >= RefusalOpenGapS;
+
         /// <summary>The guard refuses a tool delete of a converted area: the bulldozer's TempFlags.Delete on an original with SkiConverted.
         /// A replace (the area tool made a new area in its place) is not refused: the new area takes over, the trails are released.</summary>
         public static bool RefusesDelete(bool originalConverted, bool delete, bool replace) => originalConverted && delete && !replace;

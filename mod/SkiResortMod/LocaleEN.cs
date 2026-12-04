@@ -1171,6 +1171,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.CONVERT_CARD[Later]", "Decide later" },
                 { "SkiResort.Hub.CONVERT_LINE[Offer]", "Old runs wait for conversion" },
                 { "SkiResort.Hub.CONVERT_LINE[Review]", "Converted runs wait for Keep trails or Undo" },
+                { "SkiResort.Hub.CONVERT_CARD[Refused]", "Old runs stay until you keep the trails or undo the conversion." },
                 { "SkiResort.Hub.CONVERT_CARD[Undone]", "Conversion undone. The old runs stay out of service until they are converted." },
                 { "SkiResort.Hub.CONVERT_LINE[Open]", "Open" },
                 { "SkiResort.Hub.CONVERT_LINE[Dismiss]", "Dismiss" },

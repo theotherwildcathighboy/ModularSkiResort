@@ -6,17 +6,30 @@
 //   1. direct: a late-phase system's own files hold a banned call (the first version of this gate).
 //   2. reach (UIPHASEDEL): a late-phase system calls a method, of its own class or of another class, that reaches a banned call through
 //      any chain of calls. The scan strips comments and strings, splits every class (partial files merged) into methods, and follows
-//      unqualified calls (same class), `x.M(` where x is a field, property, local or parameter declared with a class type of the mod, and
-//      `Class.M(` (static). Overloads merge (conservative). A call through an interface, a delegate or `var` from an unknown source is not
-//      followed: the gate is a net, not a proof.
+//      unqualified calls (same class), `x.M(` and `x?.M(` where x is a field, property, local or parameter declared with a class type
+//      of the mod, `Class.M(` (static), and an inline `Get(OrCreate|Existing)SystemManaged<T>().M(`. Overloads merge (conservative).
+// Late phases: every phase after ModificationSystem's Areas.SearchSystem pass or beside it (Modification5, ModificationEnd, UIUpdate,
+// UITooltip, Rendering, PreCulling, Cleanup, LateUpdate) and MainLoop. The simulation phases are safe: SimulationSystem runs in LateUpdate
+// after Cleanup, so their tags stand for the next frame's Modification.
+// Banned: AddComponent / AddComponentData with Deleted in any form (`<Deleted>`, `default(Deleted)`, `ComponentType.ReadWrite<Deleted>()`,
+// `typeof(Deleted)`), DeleteLikeBulldozer(, .DeleteTrack(.
+// Known limits (the gate is a net, not a proof): a method stored in an Action / Func field or passed as a delegate, a call through an
+// interface, a `var` from an unknown source, a call on a chain's tail (`a.B().C(`) and reflection are not followed. Review those by hand.
 // Options: --root=<dir> scans another tree (a folder with Mod.cs, for example an older commit's mod/SkiResortMod); --self-test runs the
 // planted fixtures (a reach through another system must fail, a flag must pass, a call in a comment or a string must pass).
 "use strict";
 const fs = require("fs");
 const path = require("path");
 
-const LATE = /Update(?:At|Before|After)<(\w+)(?:,\s*[\w.]+)?>\(\s*SystemUpdatePhase\.(UIUpdate|UITooltip|Rendering|PreCulling|Cleanup|LateUpdate)\b/g;
-const BANNED = /AddComponent<Deleted>|DeleteLikeBulldozer\(|\.DeleteTrack\(/;
+const LATE = /Update(?:At|Before|After)<(\w+)(?:,\s*[\w.]+)?>\(\s*SystemUpdatePhase\.(UIUpdate|UITooltip|Rendering|PreCulling|Cleanup|LateUpdate|ModificationEnd|Modification5|MainLoop)\b/g;
+const BANNED = /AddComponent(?:Data)?\s*(?:<Deleted>|\([^;]*\bDeleted\b)|DeleteLikeBulldozer\(|\.DeleteTrack\(/;
+
+/** Mod.cs text -> Map(system -> phase) of the late-phase registrations. */
+function lateSystemsOf(modText) {
+  const systems = new Map();
+  for (const m of strip(modText).matchAll(LATE)) systems.set(m[1], m[2]);
+  return systems;
+}
 const KEYWORDS = new Set([
   "if", "for", "foreach", "while", "switch", "catch", "using", "lock", "return", "new", "base", "this", "nameof", "typeof", "sizeof",
   "default", "checked", "unchecked", "fixed", "when", "throw", "await", "is", "as", "in", "out", "ref", "get", "set", "where", "stackalloc",
@@ -213,7 +226,12 @@ function analyze(files, lateSystems) {
           const at = d.start + hit.index;
           direct.set(k, `${d.file.name}:${lineOf(t, at)}: ${d.file.text.split(/\r?\n/)[lineOf(t, at) - 1].trim()}`);
         }
-        for (const m of body.matchAll(/(?:(\w+)\s*\.\s*)?(\w+)\s*(?:<[^<>(){};]*>)?\s*\(/g)) {
+        // An inline system lookup: World.GetOrCreateSystemManaged<T>().M( or ?.M(
+        for (const m of body.matchAll(/Get(?:OrCreate|Existing)SystemManaged\s*<\s*(\w+)\s*>\s*\(\s*\)\s*\??\.\s*(\w+)\s*(?:<[^<>(){};]*>)?\s*\(/g)) {
+          if (classes.has(m[1]) && classes.get(m[1]).methods.has(m[2]))
+            edges.push({ to: key(m[1], m[2]), line: `${d.file.name}:${lineOf(t, d.start + m.index)}` });
+        }
+        for (const m of body.matchAll(/(?:(\w+)\s*\??\.\s*)?(\w+)\s*(?:<[^<>(){};]*>)?\s*\(/g)) {
           const q = m[1], callee = m[2];
           if (KEYWORDS.has(callee)) continue;
           const line = `${d.file.name}:${lineOf(t, d.start + m.index)}`;
@@ -279,9 +297,7 @@ function walk(dir, out) {
 }
 
 function scan(root) {
-  const mod = fs.readFileSync(path.join(root, "Mod.cs"), "utf8");
-  const systems = new Map();
-  for (const m of mod.matchAll(LATE)) systems.set(m[1], m[2]);
+  const systems = lateSystemsOf(fs.readFileSync(path.join(root, "Mod.cs"), "utf8"));
   const failures = [];
   const files = [];
   for (const file of walk(root, [])) {
@@ -341,7 +357,65 @@ function selfTest() {
         { name: "Helper.cs", text: `static class Helper { internal static void Kill() { em.AddComponent<Deleted>(x); } }` },
       ],
     },
+    {
+      name: "a null-conditional call (m_W?.Kill) fails",
+      expect: true, late,
+      files: [
+        { name: "HubSys.cs", text: `class HubSys { private Worker m_W; void Apply() { m_W?.Kill(e); } }` },
+        { name: "Worker.cs", text: `class Worker { internal void Kill(Entity e) { EntityManager.AddComponent<Deleted>(e); } }` },
+      ],
+    },
+    {
+      name: "an inline GetOrCreateSystemManaged<T>().Kill fails",
+      expect: true, late,
+      files: [
+        { name: "HubSys.cs", text: `class HubSys { void Apply() { World.GetOrCreateSystemManaged<Worker>().Kill(e); } }` },
+        { name: "Worker.cs", text: `class Worker { internal void Kill(Entity e) { EntityManager.AddComponent<Deleted>(e); } }` },
+      ],
+    },
+    {
+      name: "the non-generic AddComponent(e, default(Deleted)) fails",
+      expect: true, late,
+      files: [
+        { name: "HubSys.cs", text: `class HubSys { private Worker m_W; void Apply() { m_W.Kill(e); } }` },
+        { name: "Worker.cs", text: `class Worker { internal void Kill(Entity e) { m_Buffer.AddComponent(0, e, default(Deleted)); } }` },
+      ],
+    },
+    {
+      name: "AddComponent(e, ComponentType.ReadWrite<Deleted>()) fails, also direct",
+      expect: true, late,
+      files: [
+        { name: "HubSys.cs", text: `class HubSys { void Apply() { EntityManager.AddComponent(e, ComponentType.ReadWrite<Deleted>()); } }` },
+      ],
+    },
+    {
+      name: "a query that names Deleted (None = ReadOnly<Deleted>) passes",
+      expect: false, late,
+      files: [
+        { name: "HubSys.cs", text: `class HubSys { void Create() { q = GetEntityQuery(new EntityQueryDesc { None = new[] { ComponentType.ReadOnly<Deleted>() } }); EntityManager.AddComponent<Updated>(e); } }` },
+      ],
+    },
   ];
+  // The phase list: a system registered in ModificationEnd, Modification5 or MainLoop is late (Mod.cs registrations parsed)
+  for (const phase of ["ModificationEnd", "Modification5", "MainLoop"]) {
+    const mod = `updateSystem.UpdateAt<HubSys>(SystemUpdatePhase.${phase});`;
+    cases.push({
+      name: `a system registered in ${phase} is late`,
+      expect: true, late: lateSystemsOf(mod),
+      files: [
+        { name: "HubSys.cs", text: `class HubSys { private Worker m_W; void OnUpdate() { m_W.Kill(e); } }` },
+        { name: "Worker.cs", text: `class Worker { internal void Kill(Entity e) { EntityManager.AddComponent<Deleted>(e); } }` },
+      ],
+    });
+  }
+  cases.push({
+    name: "a system registered in Modification4 (before the area search) is not late",
+    expect: false, late: lateSystemsOf(`updateSystem.UpdateAt<HubSys>(SystemUpdatePhase.Modification4);`),
+    files: [
+      { name: "HubSys.cs", text: `class HubSys { private Worker m_W; void OnUpdate() { m_W.Kill(e); } }` },
+      { name: "Worker.cs", text: `class Worker { internal void Kill(Entity e) { EntityManager.AddComponent<Deleted>(e); } }` },
+    ],
+  });
   let bad = 0;
   for (const c of cases) {
     const r = analyze(c.files, c.late);

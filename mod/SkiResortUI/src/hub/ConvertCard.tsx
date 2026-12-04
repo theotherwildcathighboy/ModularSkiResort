@@ -5,7 +5,8 @@
  * - ConvertCard: in place of the panel body while convert$.open. Its phases: Preparing (progress), Offer (the totals, the runs that need
  *   the player's eye, Convert), Saving (the backup), Review (Keep trails, Undo conversion). Decide later hides it.
  * - ConvertLine: one notice line at the top of the body while the card is hidden and a choice is due (W6: a persistent notice), or,
- *   with no choice due, the trails-lost notice (trails a load by an older version took away) with its Dismiss.
+ *   with no choice due, the trails-lost notice (trails a load by an older version took away) with its Dismiss. After a refused
+ *   bulldozer click on an old run (convert$.refused, a few seconds), the line and the card show the refusal notice.
  * While the card shows in Offer, C# draws every planned trail on the map. The card decides nothing. The look reuses the Sync card's
  * classes (the same card shape). Panel file: HubPanel subscribes convert$ and passes it down.
  */
@@ -76,6 +77,7 @@ export function ConvertCard({ state }: { state: ConvertState }): JSX.Element {
           <LocText entry={HUB_FMT.convertPreparing} args={{ DONE: n(state.done), TOTAL: n(state.total) }} />
         </div>
       )}
+      {state.refused && <div className={styles.syncNote}>{t(HUB_LOC.convertRefused)}</div>}
       {!review && state.undone && <div className={styles.syncNote}>{t(HUB_LOC.convertUndone)}</div>}
       {!preparing && !review && (
         <div className={styles.syncNote}>
@@ -151,7 +153,7 @@ export function ConvertLine({ state }: { state: ConvertState }): JSX.Element | n
       </div>
     );
   }
-  const text = state.phase === CONVERT_PHASE.Review ? HUB_LOC.convertLineReview : HUB_LOC.convertLineOffer;
+  const text = state.refused ? HUB_LOC.convertRefused : state.phase === CONVERT_PHASE.Review ? HUB_LOC.convertLineReview : HUB_LOC.convertLineOffer;
   return (
     <div className={styles.syncLine}>
       <Tip tip={t(HUB_LOC.convertFrozen)}>

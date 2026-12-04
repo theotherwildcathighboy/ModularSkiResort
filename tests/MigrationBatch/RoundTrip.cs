@@ -529,6 +529,17 @@ namespace MigrationBatch
                 W + "4", "runs and cat tracks built now carry the trail-era bit");
             Check(SkiRulesLevel.NewFlags(SkiRulesKind.Station) == 0 && SkiRulesLevel.NewFlags(SkiRulesKind.LiftEdge) == 0, W + "4", "other kinds do not");
             Check((SkiRulesLevel.FlagTrailEra & (SkiRulesLevel.FlagKept | SkiRulesLevel.FlagHandEdited)) == 0, W + "4", "the bit is a free one");
+
+            // X5: the refusal notice is debounced: it shows for a few seconds after the last refused click; a run of clicks opens the hub once
+            Check(!TrailConvertRules.RefusalShown(100f, -1f), W + "5", "no refusal yet: no notice");
+            Check(TrailConvertRules.RefusalShown(100f, 99f) && !TrailConvertRules.RefusalShown(100f + TrailConvertRules.RefusalNoticeS, 100f), W + "5",
+                "the notice shows for RefusalNoticeS after the last refusal");
+            float lastOpen = -1f;
+            int opens = 0;
+            for (float t = 10f; t < 30f; t += 0.5f)   // a click every half second for 20 s
+                if (TrailConvertRules.RefusalOpensHub(t, lastOpen)) { lastOpen = t; opens++; }
+            Check(opens == 1, W + "5", $"20 s of clicks open the hub once ({opens})");
+            Check(TrailConvertRules.RefusalOpensHub(lastOpen + TrailConvertRules.RefusalOpenGapS, lastOpen), W + "5", "after the gap a click opens it again");
         }
     }
 }

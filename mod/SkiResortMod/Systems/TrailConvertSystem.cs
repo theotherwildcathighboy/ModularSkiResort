@@ -26,7 +26,8 @@
 //   3. every SkiConverted area is hidden again (cosmetic, see Review).
 // The guard (every frame, before the phases; PostTool sees the bulldozer's Deleted tag before ModificationSystem, ApplyAreasSystem.cs:194-201):
 //   * a bulldozer delete (TempFlags.Delete) of a converted area is refused: the Deleted tag comes off the original, so no search tree,
-//     glade cleanup or prop cascade ever sees it. Undo can therefore always restore every converted area.
+//     glade cleanup or prop cascade ever sees it. Undo can therefore always restore every converted area. The click gives no sign by
+//     itself, so the hub shows a short notice (RefusalNotice) and opens itself, at most once per TrailConvertRules.RefusalOpenGapS.
 //   * a converted area deleted any other way (Delete all, an area-tool replace) releases its trails (m_Source cleared): they are the
 //     player's from then on, like Keep trails for that run.
 // Apply is one frame (atomic: a save sees all of a run's trails with SkiConverted on its area, or none). Never deletes a 1.0.x entity before
@@ -90,7 +91,8 @@ namespace SkiResortMod.Systems
         private readonly Dictionary<Entity, string> m_Names = new Dictionary<Entity, string>();
         private readonly Dictionary<Entity, byte> m_ShapeBand = new Dictionary<Entity, byte>();
         private int m_PrepIndex, m_PrepWait;
-        private bool m_ConvertAsked, m_NoBackupOk, m_KeepAsked, m_UndoAsked, m_GuardOff;
+        private bool m_ConvertAsked, m_NoBackupOk, m_KeepAsked, m_UndoAsked, m_GuardOff, m_RefusalShown;
+        private float m_LastRefusal = -1f, m_LastRefusalOpen = -1f;
         private int m_FrozenDay = -1;
 
         /// <summary>Bumps whenever anything the card shows changed.</summary>
@@ -110,6 +112,10 @@ namespace SkiResortMod.Systems
         /// <summary>Trails that a load by an older version took away (husks found while no old run waits): the hub shows a notice until the
         /// player dismisses it. 0 = no notice.</summary>
         public int TrailsLost { get; private set; }
+
+        /// <summary>The guard refused a bulldozer click on an old run in the last TrailConvertRules.RefusalNoticeS seconds: the hub shows a
+        /// short notice (the click itself gives no sign).</summary>
+        public bool RefusalNotice => m_RefusalShown;
 
         private bool m_OpenHubRequest;
 
@@ -182,6 +188,8 @@ namespace SkiResortMod.Systems
             m_ConvertAsked = m_NoBackupOk = m_KeepAsked = m_UndoAsked = m_GuardOff = false;
             Undone = false;
             TrailsLost = 0;
+            m_RefusalShown = false;
+            m_LastRefusal = m_LastRefusalOpen = -1f;
             BackupFailed = false;
             BackupName = "";
             CardOpen = false;
@@ -260,6 +268,7 @@ namespace SkiResortMod.Systems
                 try
                 {
                     Guard();
+                    TickRefusalNotice();
                 }
                 catch (Exception e)
                 {
@@ -299,6 +308,9 @@ namespace SkiResortMod.Systems
                         PollBackup();
                         break;
                     case Phase.Review:
+                        RecountReview();
+                        if (m_Phase != Phase.Review)
+                            break;
                         if (m_KeepAsked)
                         {
                             m_KeepAsked = false;
@@ -380,7 +392,19 @@ namespace SkiResortMod.Systems
                     }
                 }
                 if (refused > 0)
-                    Mod.Log.Info($"{Tag} [guard] bulldozer refused on {refused} converted old run(s): they stay until Keep trails or Undo");
+                {
+                    float now = UnityEngine.Time.realtimeSinceStartup;
+                    bool open = TrailConvertRules.RefusalOpensHub(now, m_LastRefusalOpen);
+                    if (open)
+                    {
+                        m_LastRefusalOpen = now;
+                        m_OpenHubRequest = true;
+                    }
+                    if (!m_RefusalShown)
+                        Mod.Log.Info($"{Tag} [guard] bulldozer refused on {refused} converted old run(s): they stay until Keep trails or Undo; " +
+                                     $"hub notice{(open ? ", hub opened" : "")}");
+                    m_LastRefusal = now;
+                }
                 if (gone > 0)
                 {
                     Mod.Log.Info($"{Tag} [guard] {gone} converted old run(s) deleted outside the card: {released} trail(s) are the player's now");
@@ -403,6 +427,49 @@ namespace SkiResortMod.Systems
                         EntityManager.AddComponent<BatchesUpdated>(shown[i]);
                     }
                 }
+            }
+        }
+
+        /// <summary>The refusal notice's window (TrailConvertRules.RefusalShown): the card's Revision moves only when it starts or ends.</summary>
+        private void TickRefusalNotice()
+        {
+            bool shown = TrailConvertRules.RefusalShown(UnityEngine.Time.realtimeSinceStartup, m_LastRefusal);
+            if (shown == m_RefusalShown)
+                return;
+            m_RefusalShown = shown;
+            Revision++;
+        }
+
+        /// <summary>Review: the converted areas counted every frame. A delete in a later phase (the Welcome Sign cascade in Modification2)
+        /// is past the guard, so the count is the only sign. On a change: the card's count moves, trail sources that no longer exist are
+        /// cleared, and with none left the phase moves on.</summary>
+        private void RecountReview()
+        {
+            int n = m_Converted.CalculateEntityCount();
+            if (n == ReviewRuns)
+                return;
+            int cleared = 0;
+            using (NativeArray<Entity> trails = m_TrailQuery.ToEntityArray(Allocator.Temp))
+            {
+                for (int i = 0; i < trails.Length; i++)
+                {
+                    Entity src = EntityManager.GetComponentData<SkiTrail>(trails[i]).m_Source;
+                    if (src != Entity.Null && !EntityManager.Exists(src))
+                    {
+                        m_Trails.ClearSource(trails[i]);
+                        cleared++;
+                    }
+                }
+            }
+            Mod.Log.Info($"{Tag} [review] converted old run(s) {ReviewRuns} -> {n} (deleted outside the card); {cleared} trail source link(s) cleared");
+            ReviewRuns = n;
+            Revision++;
+            if (n == 0)
+            {
+                CollectPending();
+                NextPhase("converted runs gone");
+                if (m_Phase == Phase.None)
+                    CardOpen = false;
             }
         }
 

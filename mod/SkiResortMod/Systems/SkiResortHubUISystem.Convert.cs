@@ -1,9 +1,10 @@
-// SkiResortHubUISystem, the old-run conversion card (contracts 66 and 67, 1.1 PLAN-1.1 T5; DECISIONS 712 Q4 (a), critique W6). TrailConvertSystem
+// SkiResortHubUISystem, the old-run conversion card (contracts 66 to 68, 1.1 PLAN-1.1 T5; DECISIONS 712 Q4 (a), critique W6). TrailConvertSystem
 // decides everything; this file shows it and passes the player's choice on.
 // Binding `convert` (bindings.ts ConvertState, one shape, every field every time): phase (TrailConvertSystem.Phase), open (the card is
 // shown in place of the panel body; closed, a one-line notice stays), runs, done / total (Preparing), the plan totals, backupFailed,
 // backupName, undone (contract 67: the last choice was Undo conversion: the card says the old runs stay out of service), trailsLost (trails a load by
-// an older version took away: a notice line with a Dismiss button, 0 = none), rows (at most AttentionMax runs that need the player's eye)
+// an older version took away: a notice line with a Dismiss button, 0 = none), refused (contract 68: the bulldozer was refused on an old
+// run in the last seconds; the hub opens at most once per TrailConvertRules.RefusalOpenGapS and shows a short notice), rows (at most AttentionMax runs that need the player's eye)
 // and more (the rest).
 // Keep trails and Undo conversion are flags here (UIUpdate); TrailConvertSystem applies them in PostTool (gate UIPHASEDEL).
 // Triggers: convertCard (open; false also dismisses the trails-lost notice), convertRun (Convert, or Convert without a backup after a failed one), convertKeep, convertUndo.
@@ -72,7 +73,7 @@ namespace SkiResortMod.Systems
         {
             TrailConvertSystem c = ConvertSystem;
             if (c.TakeOpenHubRequest())
-                SetOpen(true, "old runs wait for the conversion choice, or trails were lost");
+                SetOpen(true, "old runs wait for the conversion choice, trails were lost, or the bulldozer was refused on an old run");
             bool active = m_ConvertBinding.active;
             if (!active)
             {
@@ -129,6 +130,8 @@ namespace SkiResortMod.Systems
             writer.Write(c.Undone);
             writer.PropertyName("trailsLost");
             writer.Write(c.TrailsLost);
+            writer.PropertyName("refused");
+            writer.Write(c.RefusalNotice);
             writer.PropertyName("rows");
             writer.ArrayBegin(m_ConvertRows.Count);
             foreach (TrailConvertSystem.AttentionRow row in m_ConvertRows)
