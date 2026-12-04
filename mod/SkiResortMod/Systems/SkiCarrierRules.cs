@@ -516,6 +516,9 @@ namespace SkiResortMod.Systems
         /// <summary>A boarder's body yaw from the travel direction, deg, regular (goofy = minus this). +90 = facing the right of the
         /// travel, the regular rider's toe side. UNVERIFIED for the glide clip's own facing: checked in the slot, a dev override.</summary>
         public const float BoardBodyYawDeg = 90f;
+        /// <summary>The board mesh yawed 180 deg more (DECISIONS 719 slot, 2026-12-04): without it the highbacks stood on the toe side
+        /// (SkiSkierBoardA has them at the mesh +x, bounds x -0.147..0.176, the side a regular rider faces).</summary>
+        public const bool BoardMeshFlip = true;
         /// <summary>The half length of the terrain probe for the slope pitch, m (the skis' 1.5 m).</summary>
         public const float SlopeProbeM = 1.5f;
 

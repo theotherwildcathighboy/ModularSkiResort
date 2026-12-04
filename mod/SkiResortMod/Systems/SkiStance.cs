@@ -61,7 +61,7 @@ namespace SkiResortMod.Systems
         internal static float TiltDeg = SkiCarrierRules.ForwardTiltDeg;
         internal static float SlopeShare = SkiCarrierRules.BodySlopeShare;
         internal static float BoardYawDeg = SkiCarrierRules.BoardBodyYawDeg;
-        internal static bool BoardFlip;                                // the board mesh yawed 180 more (toe side seen mirrored at import)
+        internal static bool BoardFlip = SkiCarrierRules.BoardMeshFlip; // the board mesh yawed 180 more (the highbacks on the heel side)
         internal static int Version;                                   // bumped on each change: the compose system rebuilds its style map
 
         // The whole original element: a relabel also changes the variation and playback fields (see Relabel).
@@ -171,7 +171,7 @@ namespace SkiResortMod.Systems
             TiltDeg = SkiCarrierRules.ForwardTiltDeg;
             SlopeShare = SkiCarrierRules.BodySlopeShare;
             BoardYawDeg = SkiCarrierRules.BoardBodyYawDeg;
-            BoardFlip = false;
+            BoardFlip = SkiCarrierRules.BoardMeshFlip;
             Version++;
         }
 
