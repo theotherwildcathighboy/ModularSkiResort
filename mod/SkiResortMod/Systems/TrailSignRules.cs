@@ -18,7 +18,18 @@
 //     American grading: the orange pole; European: the pole in the trail's class color.
 //   * Natural trails get signposts, difficulty markers and boards but no poles. Bowls get no signs (their outline is a brushed mask, not a
 //     corridor with walls). Nothing stands within StationClearM of a lift station.
-// Determinism: trails in list order, junctions in TrailEditRules.FindJunctions order; the same input gives the same spots.
+// Decision points (wave 4, 2026-12-04 slot: converted Corwen planned 313 spots and 0 signposts): FindJunctions finds only ends within
+// TrailEditRules.HoldM (1 m) of another trail, the drawn and snapped case. Converted trails (and unsnapped strokes) meet loosely: an end
+// lies inside the other trail's corridor, not on its spine, so they had no junction at all. Two more sources now, each the skiers' own rule:
+//   * LOOSE junctions: an end within half the other trail's width + LooseJoinM of its spine (the run graph's "Run" exit,
+//     where a skier really goes on): a start near the other's start = a shared start, near its middle = a branch (Split), near its end =
+//     a chain; an end near the other's start = a chain, near its middle = a merge (no board: the skier goes on). Ends already in an
+//     exact junction are left to it.
+//   * LIFT TOPS: every trail a skier can start from a lift top (the nearest spine point within TopReachM, at least TopMinRunM left
+//     below it: SkiCarrierSystem.CandidatesAt) is an exit of one decision point at the top. Two or more: a
+//     signpost SignpostAheadM from the top station toward the exits, facing the station (the unloading skier reads it).
+// Determinism: trails in list order, junctions in TrailEditRules.FindJunctions order, then loose junctions in (trail, end, other trail)
+// order, then lift tops in list order; the same input gives the same spots.
 // Pure: System, System.Collections.Generic, Unity.Mathematics. Linked into tests/TrailBatch (TB-S*).
 
 using System;
@@ -90,6 +101,9 @@ namespace SkiResortMod.Systems
         public const float PoleClearM = 12f;          // no pole this close to another sign
         public const float EndClearM = 10f;           // no pole this close to a trail end
         public const float StationClearM = 14f;       // nothing this close to a lift station (TrailRibbonSystem's footprint radius)
+        public const float LooseJoinM = 12f;          // = SkiRunGraphRules.JoinMarginM (a run end joins a spine within half its width + this)
+        public const float TopReachM = 150f;          // = SkiCarrierRules.GlideMaxM (a skier at a lift top starts a spine this close)
+        public const float TopMinRunM = 60f;          // = SkiCarrierRules.MinRunM (with at least this much of it below the entry)
         public const int MaxSpotsPerTrail = 600;      // a guard: 600 spots = 14 km of poled trail
         public const int MaxSpots = 20000;            // a guard for the whole city
 
@@ -187,9 +201,15 @@ namespace SkiResortMod.Systems
         /// <summary>Yaw (radians about +Y) that turns +Z to face <paramref name="dir"/> (plan).</summary>
         public static float YawOf(float2 dir) => math.lengthsq(dir) > 1e-12f ? math.atan2(dir.x, dir.y) : 0f;
 
+        /// <summary>Every sign spot of the trails, without lift-top decision points (the tests' exact fixtures).</summary>
+        public static void Plan(IReadOnlyList<SignTrail> trails, IReadOnlyList<float2> stations, GradeScheme scheme, List<SignSpot> into) =>
+            Plan(trails, stations, null, scheme, into);
+
         /// <summary>Every sign spot of the trails (file header). <paramref name="into"/> is cleared first. <paramref name="stations"/> =
-        /// lift station plan positions (null = none).</summary>
-        public static void Plan(IReadOnlyList<SignTrail> trails, IReadOnlyList<float2> stations, GradeScheme scheme, List<SignSpot> into)
+        /// lift station plan positions (null = none); <paramref name="tops"/> = the lift top stations among them (null = none), each a
+        /// decision point when two or more trails start from it.</summary>
+        public static void Plan(IReadOnlyList<SignTrail> trails, IReadOnlyList<float2> stations, IReadOnlyList<float2> tops, GradeScheme scheme,
+            List<SignSpot> into)
         {
             into.Clear();
             int n = trails == null ? 0 : trails.Count;
@@ -226,6 +246,64 @@ namespace SkiResortMod.Systems
                 }
             }
 
+            // ---- loose junctions (file header): ends that lie in another trail's corridor, not on its spine
+            var exactEnd = new bool[n, 2];   // [trail, 0 start / 1 end] already in an exact junction
+            foreach (TrailJunction j in js)
+            {
+                exactEnd[j.From, j.FromStart ? 0 : 1] = true;
+                if (j.Kind == JunctionKind.Chain)
+                    exactEnd[j.To, 0] = true;
+                else if (j.Kind == JunctionKind.SharedStart)
+                    exactEnd[j.To, 0] = true;
+                else if (j.Kind == JunctionKind.SharedEnd)
+                    exactEnd[j.To, 1] = true;
+            }
+            var loose = new List<TrailJunction>();
+            for (int i = 0; i < n; i++)
+            {
+                if (shapes[i] == null)
+                    continue;
+                for (int e = 0; e < 2; e++)
+                {
+                    if (exactEnd[i, e])
+                        continue;
+                    bool fromStart = e == 0;
+                    float2 p = fromStart ? shapes[i].Pos[0] : shapes[i].Pos[shapes[i].Count - 1];
+                    for (int j = 0; j < n; j++)
+                    {
+                        if (j == i || shapes[j] == null)
+                            continue;
+                        float d = TrailRules.DistanceToSpine(shapes[j], p, out float at, out float w);
+                        if (d > 0.5f * w + LooseJoinM)
+                            continue;
+                        bool nearStart = at <= ClusterM, nearEnd = at >= lens[j] - ClusterM;
+                        JunctionKind kind;
+                        if (fromStart)
+                            kind = nearStart ? JunctionKind.SharedStart : nearEnd ? JunctionKind.Chain : JunctionKind.Split;
+                        else
+                            kind = nearStart ? JunctionKind.Chain : nearEnd ? JunctionKind.SharedEnd : JunctionKind.Merge;
+                        if (kind == JunctionKind.SharedEnd)
+                            continue;   // two bottoms together share one board (below): no junction needed
+                        // FindJunctions' convention: a Chain runs From (the upper trail, its end) To (the lower trail, its start)
+                        if (kind == JunctionKind.Chain && fromStart)
+                            loose.Add(new TrailJunction { Kind = kind, From = j, To = i, FromStart = false, AtM = 0f, Pos = p });
+                        else
+                            loose.Add(new TrailJunction { Kind = kind, From = i, To = j, FromStart = fromStart, AtM = at, Pos = p });
+                    }
+                }
+            }
+            foreach (TrailJunction j in loose)
+            {
+                switch (j.Kind)
+                {
+                    case JunctionKind.Split: startTaken[j.From] = true; break;
+                    case JunctionKind.Merge: endTouches[j.From] = true; break;
+                    case JunctionKind.Chain: endTouches[j.From] = true; startTaken[j.To] = true; break;
+                    case JunctionKind.SharedStart: startTaken[j.From] = true; startTaken[j.To] = true; break;
+                }
+            }
+            js.AddRange(loose);
+
             // ---- decision points: clusters of exits (trail, arc where it leaves) and approaches (trail, arc where it arrives)
             var clusters = new List<Cluster>();
             foreach (TrailJunction j in js)
@@ -251,12 +329,39 @@ namespace SkiResortMod.Systems
                     case JunctionKind.Chain:
                     {
                         Cluster c = ClusterAt(clusters, j.Pos);
-                        c.AddExit(j.To, 0f);
+                        c.AddExit(j.To, j.AtM);
+                        c.AddApproach(j.From, lens[j.From]);
+                        break;
+                    }
+                    case JunctionKind.Merge:
+                    {
+                        // the arriving trail approaches, the joined trail goes on: one way on, so a decision only when another trail
+                        // leaves at the same spot (a branch within ClusterM)
+                        Cluster c = ClusterAt(clusters, j.Pos);
+                        if (j.AtM < lens[j.To] - MinContinueM)
+                            c.AddExit(j.To, j.AtM);
                         c.AddApproach(j.From, lens[j.From]);
                         break;
                     }
                 }
             }
+            // ---- lift tops (file header): every trail a skier can start there is an exit
+            if (tops != null)
+                for (int t = 0; t < tops.Count; t++)
+                {
+                    Cluster c = null;
+                    for (int i = 0; i < n; i++)
+                    {
+                        if (shapes[i] == null)
+                            continue;
+                        float d = TrailRules.DistanceToSpine(shapes[i], tops[t], out float at, out float _);
+                        if (d > TopReachM || lens[i] - at < TopMinRunM)
+                            continue;
+                        if (c == null)
+                            c = TopCluster(clusters, tops[t]);
+                        c.AddExit(i, at);
+                    }
+                }
             var marks = new List<float>[n];   // difficulty marker arcs per trail
             for (int i = 0; i < n; i++)
                 marks[i] = new List<float>();
@@ -269,6 +374,13 @@ namespace SkiResortMod.Systems
                     continue;   // one way on: no decision (a chain is one line in two trails)
                 // the signpost
                 int owner = c.ApproachTrails.Count > 0 ? c.ApproachTrails[0] : c.ExitTrails[0];
+                if (c.Top)   // a lift top's signpost serves every exit: the first exit whose signs are on owns it
+                    foreach (int e in c.ExitTrails)
+                        if (on[e])
+                        {
+                            owner = e;
+                            break;
+                        }
                 if (on[owner])
                 {
                     if (c.ApproachTrails.Count > 0)
@@ -285,6 +397,21 @@ namespace SkiResortMod.Systems
                             side = math.dot(Left(d), probe - p) >= 0f ? 1f : -1f;
                         }
                         Add(spots[a], SignKind.Signpost, SignStyle.None, p + Left(d) * side * (0.5f * w + WallOffsetM), YawOf(-d), a);
+                    }
+                    else if (c.Top)
+                    {
+                        // toward the exits from the station: the mean of the directions to each entry point (the spine direction where
+                        // the entry is at the station itself), SignpostAheadM out, facing back to the station
+                        float2 mean = float2.zero;
+                        for (int k = 0; k < c.ExitTrails.Count; k++)
+                        {
+                            int e = c.ExitTrails[k];
+                            Frame(shapes[e], arcs[e], c.ExitArcs[k], out float2 pe, out float2 de, out float _);
+                            float2 to = pe - c.Pos;
+                            mean += math.lengthsq(to) > 25f ? math.normalize(to) : de;
+                        }
+                        mean = math.normalizesafe(mean, new float2(0f, 1f));
+                        Add(spots[owner], SignKind.Signpost, SignStyle.None, c.Pos + mean * SignpostAheadM, YawOf(-mean), owner);
                     }
                     else
                     {
@@ -427,6 +554,8 @@ namespace SkiResortMod.Systems
         {
             public float2 Pos;
             public int Points;
+            /// <summary>A lift top's decision point: Pos is the top station.</summary>
+            public bool Top;
             public readonly List<int> ExitTrails = new List<int>(), ApproachTrails = new List<int>();
             public readonly List<float> ExitArcs = new List<float>(), ApproachArcs = new List<float>();
 
@@ -453,6 +582,21 @@ namespace SkiResortMod.Systems
                 if (math.distance(c.Pos, p) <= ClusterM)
                     return c;
             var nc = new Cluster { Pos = p, Points = 1 };
+            clusters.Add(nc);
+            return nc;
+        }
+
+        /// <summary>The decision point of a lift top: a junction cluster within ClusterM of the station becomes it (one signpost), else a new one.</summary>
+        private static Cluster TopCluster(List<Cluster> clusters, float2 top)
+        {
+            foreach (Cluster c in clusters)
+                if (math.distance(c.Pos, top) <= ClusterM && c.ApproachTrails.Count == 0)
+                {
+                    c.Pos = top;
+                    c.Top = true;
+                    return c;
+                }
+            var nc = new Cluster { Pos = top, Points = 1, Top = true };
             clusters.Add(nc);
             return nc;
         }

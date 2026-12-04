@@ -298,7 +298,7 @@ namespace SkiResortMod.Systems
             m_Stations.AddRange(m_Tops);
             m_Stations.AddRange(m_Bottoms);
             GradeScheme scheme = DisplayState.Scheme;
-            TrailSignRules.Plan(m_PlanTrails, m_Stations, scheme, m_Spots);
+            TrailSignRules.Plan(m_PlanTrails, m_Stations, m_Tops, scheme, m_Spots);   // wave 4: lift tops are decision points
 
             int n = m_PlanTrails.Count;
             if (m_ByTrail.Length < n)
