@@ -1,8 +1,9 @@
 // SkiStance (1.1, DECISIONS 716 / 718): the ski stance from vanilla clips. Spike and slot: docs/research/skiers-as-citizens/STANCE-SPIKE.md.
 // Production: every slope skier rides with RidePassengerAnimation { Squats }, the frame pinned at SquatT0 of the clip and blended SquatMixW
-// toward Vehicle_ElectricScooterStopped (the owner's "Best", DECISIONS 718). Snowboarders ride the relabeled Skateboarding_Gliding, pinned
-// at BoardT0. Nothing here is saved (Animated is IEmptySerializable, the relabel is a run-time edit of prefab-entity buffers, redone at
-// every load; RidePassengerAnimation holds a vanilla activity). Mod removed: a saved Squats rider plays the squat loop (vanilla picks it).
+// toward Vehicle_ElectricScooterStopped (the owner's "Best", DECISIONS 718). Snowboarders show Vehicle_Scooter01Stopped (DECISIONS 734):
+// their relabeled Skateboarding_Gliding, pinned at BoardT0, blended at BoardMixW0 = 1 toward that clip (route 1b). Nothing here is
+// saved (Animated is IEmptySerializable, the relabel is a run-time edit of prefab-entity buffers, redone at every load;
+// RidePassengerAnimation holds a vanilla activity). Mod removed: a saved Squats rider plays the squat loop (vanilla picks it).
 // The bridge op `skier pose` overrides any value for a test (dev only); a load puts the production values back.
 //
 // Route 1  squat: with an activity other than None / Standing / Enter / Exit, GetPropID returns Any and FindAnimationClip(Idle, Squats,
@@ -17,6 +18,10 @@
 //          69-clip group. Its buffer element becomes Idle + an activity no human Body Idle clip uses, variation 0 of 1, FullLoop, so the
 //          passenger path picks it for every boarder (FindAnimationClip, :4721-4729; slot 2026-12-03: 15/15 after the variation fix).
 //          Restored at every load's OnGamePreload (prefab entities live for the whole session) and redone by SkiCarrierSystem's prefab step.
+//          The look is Vehicle_Scooter01Stopped at w 1 (feet about +-0.25 m on the +-0.265 bindings, knees bent; wave-1 slot 2026-12-04).
+//          That clip is not relabeled itself: it is Standing / Idle with the Scooter01 prop, the clip vanilla asks for when a Scooter01
+//          rider stops (GetPropID, ObjectInterpolateSystem.cs:4807-4828). A relabel would leave that rider without it: on a miss
+//          FindAnimationClip gives clips[0] (:4713-4715). The Body0I slot plays it at the Body0 time (AnimatedSystem.cs:426-430).
 
 using System;
 using System.Collections.Generic;
@@ -38,6 +43,7 @@ namespace SkiResortMod.Systems
             public short Mix;        // the blend clip, -1 = none
             public short Board;      // the boarder's Body Idle clip (the boarder activity), -1 = none
             public float BoardLength;
+            public short BoardMix;   // the boarders' blend clip, -1 = none
         }
 
         // ---- production values (DECISIONS 718) ----
@@ -46,9 +52,13 @@ namespace SkiResortMod.Systems
         /// <summary>The blend weight toward the e-scooter clip: bends the arms to a pole grip, keeps the knee flex.</summary>
         internal const float SquatMixW = 0.5f;
         internal const string SquatMixClip = "ElectricScooterStopped";
-        /// <summary>The boarders' clip (relabeled at load) and its held frame (the frames look alike; the pin stops the stroll).</summary>
+        /// <summary>The boarders' carrier clip (relabeled at load: it gives the boarders their own activity) and its held frame. The pin also
+        /// holds the blend clip still (Body0I plays at the Body0 time).</summary>
         internal const string GlideClip = "Skateboarding_Gliding";
         internal const float BoardT0 = 0.5f;
+        /// <summary>The boarders' look (DECISIONS 734): the blend clip and weight. w 1 = that whole clip.</summary>
+        internal const string BoardMixClip = "Vehicle_Scooter01Stopped";
+        internal const float BoardMixW0 = 1f;
 
         // ---- the live values (main thread): production, unless the bridge overrides them until the next load ----
         internal static bool On = true;                                // false = the dev comparison: everyone Standing (the e-scooter stance)
@@ -58,6 +68,8 @@ namespace SkiResortMod.Systems
         internal static float MixW = SquatMixW;                        // 0 = no blend
         internal static string MixToken = SquatMixClip;
         internal static float BoardPinT = BoardT0;
+        internal static float BoardMixW = BoardMixW0;                  // 0 = no blend (the boarders show the carrier clip)
+        internal static string BoardMixToken = BoardMixClip;
         internal static float TiltDeg = SkiCarrierRules.ForwardTiltDeg;
         internal static float SlopeShare = SkiCarrierRules.BodySlopeShare;
         internal static float BoardYawDeg = SkiCarrierRules.BoardBodyYawDeg;
@@ -77,7 +89,7 @@ namespace SkiResortMod.Systems
             return (ActivityType)Activity;
         }
 
-        internal static bool Pinning => On && (PinT >= 0f || MixW > 0f || BoardPinT >= 0f);
+        internal static bool Pinning => On && (PinT >= 0f || MixW > 0f || BoardPinT >= 0f || BoardMixW > 0f);
 
         /// <summary>Every distinct character style of the human prefabs.</summary>
         internal static List<Entity> HumanStyles(EntityManager em, EntityQuery humans)
@@ -168,6 +180,8 @@ namespace SkiResortMod.Systems
             MixW = SquatMixW;
             MixToken = SquatMixClip;
             BoardPinT = BoardT0;
+            BoardMixW = BoardMixW0;
+            BoardMixToken = BoardMixClip;
             TiltDeg = SkiCarrierRules.ForwardTiltDeg;
             SlopeShare = SkiCarrierRules.BodySlopeShare;
             BoardYawDeg = SkiCarrierRules.BoardBodyYawDeg;
@@ -248,17 +262,20 @@ namespace SkiResortMod.Systems
                 int clip = FindIdle(em, s, (ActivityType)Activity);
                 int mix = MixW > 0f ? FindByName(em, prefabs, s, MixToken) : -1;
                 int board = BoardActivity != (byte)ActivityType.None ? FindIdle(em, s, (ActivityType)BoardActivity) : -1;
+                int bmix = board >= 0 && BoardMixW > 0f ? FindByName(em, prefabs, s, BoardMixToken) : -1;
                 DynamicBuffer<AnimationClip> clips = em.GetBuffer<AnimationClip>(s, true);
                 float len = clip >= 0 ? clips[clip].m_AnimationLength : 0f;
                 float blen = board >= 0 ? clips[board].m_AnimationLength : 0f;
-                map.TryAdd(s, new StyleClips { Clip = (short)clip, Length = len, Mix = (short)mix, Board = (short)board, BoardLength = blen });
+                map.TryAdd(s, new StyleClips { Clip = (short)clip, Length = len, Mix = (short)mix, Board = (short)board, BoardLength = blen,
+                    BoardMix = (short)bmix });
                 if (report != null)
                 {
                     report.Append(first ? "" : ",").Append("{\"style\":\"").Append(prefabs.GetPrefabName(s)).Append("\",\"clip\":").Append(clip)
                           .Append(",\"name\":\"").Append(clip >= 0 ? ClipName(prefabs, s, clip) : "-").Append('"')
                           .Append(",\"length\":").Append(len.ToString("F3", CultureInfo.InvariantCulture))
                           .Append(",\"mix\":").Append(mix).Append(",\"mixName\":\"").Append(mix >= 0 ? ClipName(prefabs, s, mix) : "-").Append('"')
-                          .Append(",\"board\":").Append(board).Append(",\"boardName\":\"").Append(board >= 0 ? ClipName(prefabs, s, board) : "-").Append("\"}");
+                          .Append(",\"board\":").Append(board).Append(",\"boardName\":\"").Append(board >= 0 ? ClipName(prefabs, s, board) : "-").Append('"')
+                          .Append(",\"boardMix\":").Append(bmix).Append(",\"boardMixName\":\"").Append(bmix >= 0 ? ClipName(prefabs, s, bmix) : "-").Append("\"}");
                     first = false;
                 }
             }
@@ -267,6 +284,6 @@ namespace SkiResortMod.Systems
 
         /// <summary>One log line: the live values.</summary>
         internal static string Describe() => FormattableString.Invariant(
-            $"{(On ? "squat" : "OFF (e-scooter)")} {(ActivityType)Activity} pin {PinT:F2} + {MixW:F2} {MixToken}; boarders {(ActivityType)BoardActivity} pin {BoardPinT:F2}; tilt {TiltDeg:F1} deg, slope share {SlopeShare:F2}, board yaw {BoardYawDeg:F0}{(BoardFlip ? " flipped" : "")}");
+            $"{(On ? "squat" : "OFF (e-scooter)")} {(ActivityType)Activity} pin {PinT:F2} + {MixW:F2} {MixToken}; boarders {(ActivityType)BoardActivity} pin {BoardPinT:F2} + {BoardMixW:F2} {BoardMixToken}; tilt {TiltDeg:F1} deg, slope share {SlopeShare:F2}, board yaw {BoardYawDeg:F0}{(BoardFlip ? " flipped" : "")}");
     }
 }

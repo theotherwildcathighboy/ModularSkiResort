@@ -29,10 +29,12 @@ namespace SkiResortMod.Systems
         /// <summary>Dev (bridge op skier "pose"). reset: the production values first. on = false: everyone Standing (the e-scooter stance,
         /// for a comparison). activity: the skiers' ActivityType name ("Squats", "JumpingLunges", ...) or "relabel" (the boarders' clip),
         /// null = keep. pinT / boardT: the held frame as a fraction of the clip (&lt; 0 = the clip loops). mixClip / mixW: the Body0I blend
-        /// (w 0 = none). relabelClip: another clip name token for the boarders, null = keep. tiltDeg, slopeShare, boardYawDeg: the body
-        /// frame. boardFlip: 0 / 1, -1 = keep. NaN = keep. Every current rider gets its activity at once. Returns a JSON report.</summary>
+        /// (w 0 = none). relabelClip: another carrier clip name token for the boarders, null = keep; reset relabels the production clip
+        /// again, so a dev relabel is undone. boardMix / boardW: the boarders' blend clip and weight (null / NaN = keep). tiltDeg,
+        /// slopeShare, boardYawDeg: the body frame. boardFlip: 0 / 1, -1 = keep. NaN = keep. Every current rider gets its activity at
+        /// once. Returns a JSON report.</summary>
         public string DevStance(bool on, bool reset, string activity, float pinT, string mixClip, float mixW, string relabelClip, float boardT,
-            float tiltDeg, float slopeShare, float boardYawDeg, int boardFlip)
+            float tiltDeg, float slopeShare, float boardYawDeg, int boardFlip, string boardMix, float boardW)
         {
             m_Job.Complete();
             EntityManager em = EntityManager;
@@ -40,7 +42,7 @@ namespace SkiResortMod.Systems
             var sb = new StringBuilder("{");
             if (reset)
                 SkiStance.SetProduction();
-            if (!string.IsNullOrEmpty(relabelClip) || (reset && SkiStance.BoardActivity == (byte)ActivityType.None))
+            if (!string.IsNullOrEmpty(relabelClip) || reset)
             {
                 SkiStance.Relabel(em, m_Prefabs, styles, string.IsNullOrEmpty(relabelClip) ? SkiStance.GlideClip : relabelClip, sb);
                 sb.Append(',');
@@ -63,6 +65,10 @@ namespace SkiResortMod.Systems
                 SkiStance.MixToken = mixClip;
             if (!float.IsNaN(boardT))
                 SkiStance.BoardPinT = boardT;
+            if (!float.IsNaN(boardW))
+                SkiStance.BoardMixW = Math.Max(0f, Math.Min(1f, boardW));
+            if (!string.IsNullOrEmpty(boardMix))
+                SkiStance.BoardMixToken = boardMix;
             if (!float.IsNaN(tiltDeg))
                 SkiStance.TiltDeg = tiltDeg;
             if (!float.IsNaN(slopeShare))
@@ -92,6 +98,8 @@ namespace SkiResortMod.Systems
               .Append(",\"mixW\":").Append(SkiStance.MixW.ToString("F3", CultureInfo.InvariantCulture))
               .Append(",\"mixClip\":\"").Append(SkiStance.MixToken).Append('"')
               .Append(",\"boardT\":").Append(SkiStance.BoardPinT.ToString("F3", CultureInfo.InvariantCulture))
+              .Append(",\"boardW\":").Append(SkiStance.BoardMixW.ToString("F3", CultureInfo.InvariantCulture))
+              .Append(",\"boardMix\":\"").Append(SkiStance.BoardMixToken).Append('"')
               .Append(",\"tiltDeg\":").Append(SkiStance.TiltDeg.ToString("F2", CultureInfo.InvariantCulture))
               .Append(",\"slopeShare\":").Append(SkiStance.SlopeShare.ToString("F2", CultureInfo.InvariantCulture))
               .Append(",\"boardYawDeg\":").Append(SkiStance.BoardYawDeg.ToString("F1", CultureInfo.InvariantCulture))

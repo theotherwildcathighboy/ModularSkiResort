@@ -592,7 +592,7 @@ namespace SkiResortMod.Systems
                 m_StanceLine = $"e-scooter stance (prop {pid.index}, from clip {clip})";
             }
             Mod.Log.Info($"Skiers [stance]: {m_StanceLine}");
-            // The boarders' clip (DECISIONS 718): relabeled once per load (OnGamePreload put the last load's relabel back).
+            // The boarders' carrier clip (DECISIONS 718 / 734): relabeled once per load (OnGamePreload put the last load's relabel back).
             var relabel = new System.Text.StringBuilder();
             SkiStance.Relabel(em, m_Prefabs, SkiStance.HumanStyles(em, HumanStylesQuery()), SkiStance.GlideClip, relabel);
             Mod.Log.Info($"Skiers [stance]: {SkiStance.Describe()}; boarders {SkiCarrierRules.BoarderShare:P0} of riders ({relabel})");
