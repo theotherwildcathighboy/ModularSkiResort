@@ -8,7 +8,7 @@
 // area's lifts with a base station, open, riders [{entity, name, state}] of the open lift, more. Panel binding, no Demand (it reads the
 // stats rows the Lifts view's lifts$ already demands). Snapshot every LiftRiderRules.RefreshFrames frames while observed, and at once after
 // a trigger or an area switch; pushed only when the snapshot changed.
-// Triggers: ridersOpen (lift: Null = none), selectRider (creature), followSkier (sign), setLiftClosed (lift, closed).
+// Triggers: ridersOpen (lift: Null = none), selectRider (creature), followSkier (lift), setLiftClosed (lift, closed).
 // Reads SkiRiderSystem's public API only (L1-REPORT.md section 2): RidersOf, RequestClose. Main thread, UIUpdate.
 // Engine notes: EngineNotes/SkiResortHubUISystem.md
 
@@ -79,8 +79,8 @@ namespace SkiResortMod.Systems
         private void OnSelectRider(Entity creature) =>
             Trigger("selectRider", new Request { Kind = RequestKind.SelectRider, Entity = creature });
 
-        private void OnFollowSkier(Entity sign) =>
-            Trigger("followSkier", new Request { Kind = RequestKind.FollowSkier, Entity = sign });
+        private void OnFollowSkier(Entity lift) =>
+            Trigger("followSkier", new Request { Kind = RequestKind.FollowSkier, Entity = lift });
 
         private void OnSetLiftClosed(Entity lift, bool closed) =>
             Trigger("setLiftClosed", new Request { Kind = RequestKind.SetLiftClosed, Entity = lift, Bool = closed });
@@ -161,11 +161,12 @@ namespace SkiResortMod.Systems
             Mod.Log.Info($"Hub [riders] selected rider {Ent(body)}{SourceSuffix(source)}");
         }
 
-        /// <summary>"Follow a skier": a random rider on a lift of the area (on a chair when any, else in line), selected and followed by
-        /// the vanilla orbit camera (SelectedInfoUISystem.Focus = the info panel's own follow button). The camera composes a seated rider from
-        /// its carrier x Relative (SelectedInfoUISystem.GetRelativePosition, 1.7.0f1:735-759), so it tracks the rider on the moving chair.
-        /// Any camera move by the player ends the follow (OrbitCameraController.EventCameraMove), as for every vanilla follow.</summary>
-        private void ApplyFollowSkier(Entity sign, string source)
+        /// <summary>"Follow a skier" of the picked lift: a random rider of that lift (on a chair when any, else in line), selected and
+        /// followed by the vanilla orbit camera (SelectedInfoUISystem.Focus = the info panel's own follow button). The camera composes a seated
+        /// rider from its carrier x Relative (SelectedInfoUISystem.GetRelativePosition, 1.7.0f1:735-759), so it tracks the rider on the moving
+        /// chair. Any camera move by the player ends the follow (OrbitCameraController.EventCameraMove), as for every vanilla follow.
+        /// `lift` is the lift row's entity (its base station); anything else is refused.</summary>
+        private void ApplyFollowSkier(Entity lift, string source)
         {
             SkiRiderSystem riders = RiderSystem;
             if (riders == null)
@@ -174,33 +175,32 @@ namespace SkiResortMod.Systems
                 Mod.Log.Info($"Hub [riders] follow refused: no SkiRiderSystem{SourceSuffix(source)}");
                 return;
             }
+            if (!IsBaseStationRow(lift))
+            {
+                LastTriggerText = $"followSkier {Ent(lift)}: refused, not a lift base station";
+                Mod.Log.Info($"Hub [riders] follow refused for {Ent(lift)}: not the base station of a lift{SourceSuffix(source)}");
+                return;
+            }
             var chair = new List<Entity>(32);
             var line = new List<Entity>(32);
-            int n = m_Stats.LiftCount;
-            for (int i = 0; i < n; i++)
-            {
-                LiftStats l = m_Stats.GetLift(i);
-                if (!l.HasBase || l.Sign != sign)
-                    continue;
-                riders.RidersOf(l.Entity, CustodyState.Chair, chair);
-                riders.RidersOf(l.Entity, CustodyState.Line, line);
-                riders.RidersOf(l.Entity, CustodyState.Holding, line);
-            }
+            riders.RidersOf(lift, CustodyState.Chair, chair);
+            riders.RidersOf(lift, CustodyState.Line, line);
+            riders.RidersOf(lift, CustodyState.Holding, line);
             Drop(chair);
             Drop(line);
             int k = LiftRiderRules.PickIndex(chair.Count, line.Count, m_FollowRandom.Next(), out bool fromChairs);
             if (k < 0)
             {
-                LastTriggerText = $"followSkier {Ent(sign)}: no rider";
-                Mod.Log.Info($"Hub [riders] follow: no rider on a lift of {ResortLabel(sign)}{SourceSuffix(source)}");
+                LastTriggerText = $"followSkier {Ent(lift)}: no rider";
+                Mod.Log.Info($"Hub [riders] follow: no rider on lift {Ent(lift)}{SourceSuffix(source)}");
                 return;
             }
             Entity body = fromChairs ? chair[k] : line[k];
             m_SelectedInfo.SetSelection(body);
             m_SelectedInfo.Focus(body);
-            LastTriggerText = $"followSkier {Ent(sign)}: {Ent(body)}";
+            LastTriggerText = $"followSkier {Ent(lift)}: {Ent(body)}";
             Mod.Log.Info($"Hub [riders] follow {Ent(body)} ({(fromChairs ? "on a chair" : "in line")}; {chair.Count} on chairs, {line.Count} in line " +
-                         $"in {ResortLabel(sign)}){SourceSuffix(source)}");
+                         $"on lift {Ent(lift)}){SourceSuffix(source)}");
         }
 
         /// <summary>Drops a creature that is gone or Deleted (L1 drops a vanished rider at its next sweep; until then it may still list).</summary>

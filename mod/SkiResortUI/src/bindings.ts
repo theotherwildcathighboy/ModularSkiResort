@@ -1404,7 +1404,7 @@ export const TRIGGER = {
   setAreaUseDefault: "setAreaUseDefault",  // contract 62: back to the Options default (sign, 1 ticket / 2 pass plan)
   ridersOpen: "ridersOpen",  // contract 63 (1.1 L3): the lift whose riders liftRiders lists (lift; Null = none)
   selectRider: "selectRider",  // contract 63: a rider name click (creature)
-  followSkier: "followSkier",  // contract 63: Follow a skier (sign)
+  followSkier: "followSkier",  // contract 63: Follow a skier (lift: the picked row's base station)
   setLiftClosed: "setLiftClosed",  // contract 63: the Close lift check box (lift, closed)
 } as const;
 
@@ -1677,7 +1677,7 @@ export const hubTriggers = {
   /** Select a rider (RiderRow.entity): the game's citizen panel opens. C# refuses a creature that is gone. */
   selectRider: (creature: Entity): void => fire(TRIGGER.selectRider, wire(creature)),
   /** Select a random rider on a lift of the area and follow it with the game's camera (any camera move ends the follow). */
-  followSkier: (sign: Entity): void => fire(TRIGGER.followSkier, wire(sign)),
+  followSkier: (lift: Entity): void => fire(TRIGGER.followSkier, wire(lift)),
   /** The Close lift check box of a lift (its base station). The choice goes into the custody core's close queue. */
   setLiftClosed: (lift: Entity, closed: boolean): void => fire(TRIGGER.setLiftClosed, wire(lift), closed),
 } as const;

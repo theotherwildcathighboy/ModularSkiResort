@@ -525,7 +525,7 @@ L3.push(
   ["l3-04-wait-tip-1080", 1080, { scenario: PICK, view: 2, clickLift: "Meadow Quad", hover: "Wait" }],
   ["l3-05-line-tip-1080", 1080, { scenario: PICK, view: 2, clickLift: "Meadow Quad", hover: "In line" }],
   ["l3-06-close-tip-1080", 1080, { scenario: PICK, view: 2, clickLift: "Meadow Quad", hover: "Close lift" }],
-  ["l3-07-follow-tip-1080", 1080, { scenario: PICK, view: 2, hover: "Follow a skier" }]);
+  ["l3-07-follow-tip-1080", 1080, { scenario: PICK, view: 2, clickLift: "Meadow Quad", hover: "Follow a skier" }]);
 const R3PRICE = [
   ["p01-money-price-pass-1080", 1080, { scenario: ASH, view: 4, fold: 0 }],
   ["p02-price-120-tip-1080", 1080, { scenario: ASH, view: 4, fold: 0, drag: [0, 0.5, 0.6, true], hoverSel: PRICE_TEXT }],

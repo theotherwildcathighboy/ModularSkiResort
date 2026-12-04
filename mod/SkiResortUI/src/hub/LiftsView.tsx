@@ -7,9 +7,10 @@
  * Pen -> rename(row.entity, text). C# renames the base station, else the top.
  * T168: the Resort Planner's plan sheet (LiftSheetAside) sits on top while the planner is closed and lifts are planned.
  * One list, no pager: this view and the Runs view may scroll. Panel file (gate R11): subscribes resorts$, selectedResort$, lifts$, liftRiders$.
- * Contract 63 (1.1 L3): the picked lift's rider rows (LiftRiders.tsx LiftRiderRows) sit in one context area above the list, as the picked run's
- * rows do in the Runs view; nothing is drawn while no lift is picked. The view tells C# which lift's riders to list (ridersOpen: the picked
- * row's base station, Null when none or on unmount). "Follow a skier" closes the view, under the totals, while a lift of the area has a rider.
+ * Contract 63 (1.1 L3): the picked lift's rider rows (LiftRiders.tsx LiftRiderRows) open under its row as one expanded block (.liftOpen: the
+ * row and its .liftDetail share the focus tint), so the rows plainly belong to that lift. Nothing is drawn while no lift is picked or while
+ * C# lists no count for it. The view tells C# which lift's riders to list (ridersOpen: the picked row's base station, Null when none or on
+ * unmount). "Follow a skier" is in the block and follows a rider of that lift.
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { RefObject } from "react";
@@ -22,7 +23,7 @@ import { liftTypesOf, loneStations, partnerPlaced } from "./hubRules";
 import { focused$ } from "./hubState";
 import { HUB_FMT, HUB_LOC, LIFT_STATUS_TEXT, LIFT_TYPE } from "./hubText";
 import { LiftLine2, liftId } from "./LiftTable";
-import { FollowSkierLine, LiftRiderRows } from "./LiftRiders";
+import { LiftRiderRows, riderCountOf } from "./LiftRiders";
 import { Divider, InfoLine, LocText, Num, TipLines, cx, numArg } from "./parts";
 import { LiftSheetAside } from "./QuickRunsControls";
 import { currentResort, liftsOf, resortEntries } from "./resortData";
@@ -69,12 +70,11 @@ export function LiftsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): 
     // keyed on the base station, not on the row object (a stats push renews it)
   }, [openKey]);
   useEffect(() => () => hubTriggers.ridersOpen(NULL_ENTITY), []);
-  const riderRows = focusedRow ? <LiftRiderRows key={openKey} row={focusedRow} riders={riders} /> : null;
+  const detail = focusedRow && riderCountOf(riders, focusedRow) ? <LiftRiderRows key={openKey} row={focusedRow} riders={riders} /> : null;
 
   return (
     <>
       <LiftSheetAside />
-      {riderRows && <>{riderRows}<Divider /></>}
       {lifts.length === 0 ? (
         <div className={styles.dimLine}>{t(HUB_LOC.liftsEmpty)}</div>
       ) : (
@@ -85,7 +85,7 @@ export function LiftsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): 
             keyCount.set(id, seen + 1);
             return { l, id, seen };
           }).map(({ l, id, seen }) => {
-            return (
+            const line = (
               <LiftLine2
                 key={seen === 0 ? id : `${id}#${seen}`}
                 row={l}
@@ -101,6 +101,13 @@ export function LiftsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): 
                 onRenameClose={onRenameClose}
               />
             );
+            if (!detail || seen !== 0 || id !== focusedId) return line;
+            return (
+              <div key={id} className={styles.liftOpen}>
+                {line}
+                <div className={styles.liftDetail}>{detail}</div>
+              </div>
+            );
           })}
         </div>
       )}
@@ -114,7 +121,6 @@ export function LiftsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): 
           { label: t(HUB_LOC.liftsTotalLength), value: row ? <Num value={row.liftLengthM} unit={Unit.Length} /> : "–" },
         ]} />}
       />
-      <FollowSkierLine sign={selected} riders={riders} />
     </>
   );
 }

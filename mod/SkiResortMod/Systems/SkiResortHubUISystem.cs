@@ -1069,7 +1069,7 @@ namespace SkiResortMod.Systems
                              "toggleHub, setHubOpen, uiHello, uiError, launch, focusRun, deleteCatTrack (contract 18), gladeToggle, gladeSetLevel, " +
                              "gladeSetTreeLine, dumpHub, selectResort, rename, focusLift, focusBuilding, uiLayout, setPisteMap " +
                              "liftLineToggle (contract 12), setCatTrackDeleteMode (contract 19), setCatTrackSkiWay (contract 45), setSlopeOverlay (contract 60), " +
-                             "ridersOpen, selectRider, followSkier, setLiftClosed (contract 63; binding liftRiders, the Lifts view only, no Demand) (queued, applied in OnUpdate, one line each; uiLayout only when changed) and hoverRun (a field " +
+                             "ridersOpen, selectRider, followSkier (lift), setLiftClosed (contract 63; binding liftRiders, the Lifts view only, no Demand) (queued, applied in OnUpdate, one line each; uiLayout only when changed) and hoverRun (a field " +
                              "write, validated next update, counted; first per load logged); settings " +
                              $"ShowHubButton={Mod.Settings == null || Mod.Settings.ShowHubButton} OpenHubOnSignSelect=" +
                              $"{Mod.Settings == null || Mod.Settings.OpenHubOnSignSelect}; {itemText}; {catalogItems}; item " +
@@ -1347,6 +1347,7 @@ namespace SkiResortMod.Systems
                 case RequestKind.SetRunGroomed:
                 case RequestKind.SelectRider:     // contract 63: a rider gone since the push is refused here
                 case RequestKind.SetLiftClosed:
+                case RequestKind.FollowSkier:     // contract 63: the picked lift's base station
                     return true;
                 case RequestKind.SelectResort:
                     return entity != Entity.Null;

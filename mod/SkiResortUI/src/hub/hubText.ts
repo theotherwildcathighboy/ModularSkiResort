@@ -488,7 +488,7 @@ export const HUB_LOC = {
   liftWaitLongTip: ["SkiResort.Hub.LIFT_WAIT_TIP[Long]", "A wait longer than the ride means this lift limits the skiers here. To shorten it, build a second lift or a faster lift type."],
   liftWaitLong: ["SkiResort.Hub.LIFT_WAIT_FLAG[Long]", "Longer than the ride"],
   followSkier: ["SkiResort.Hub.FOLLOW_SKIER", "Follow a skier"],
-  followSkierTip: ["SkiResort.Hub.FOLLOW_SKIER_TIP", "The camera follows a random skier on a lift of this ski area. Any camera move ends it."],
+  followSkierTip: ["SkiResort.Hub.FOLLOW_SKIER_TIP", "The camera follows a random skier of this lift. Any camera move ends it."],
   alignOffset: ["SkiResort.LiftTooltip.ALIGN_OFFSET", "Offset from the straight line"],
   alignAngle: ["SkiResort.LiftTooltip.ALIGN_ANGLE", "Angle off straight"],
 

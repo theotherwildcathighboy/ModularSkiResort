@@ -8,8 +8,8 @@
  *   - Up to RIDER_LIST_MAX rider names in fixed slots, then one "{N} more riders" slot. The slots keep their height when riders come and go,
  *     so the lift list below never moves. A name click selects that citizen (selectRider: the game's citizen panel opens). A world click
  *     on a rider is not offered (the moving search tree would cost 1.4 ms per tick for 500 riders, SPIKE-RESULTS Problem 4).
- * FollowSkierLine: "Follow a skier", drawn only while a lift of the shown area has a rider. C# picks a rider (on a chair when any) and
- *   starts the game's follow camera.
+ *   - The foot row: "{N} more riders" and "Follow a skier" (this lift's riders only, drawn while it has one). C# picks a rider (on a chair
+ *     when any) and starts the game's follow camera. The row keeps its height without the button.
  * The names are the game's Name shape (RiderRow.name), rendered by LocalizedEntityName as vanilla's citizen lists do.
  * Panel file (gate R11): LiftsView passes liftRiders$ in; nothing here subscribes.
  */
@@ -18,7 +18,6 @@ import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
 import { LocalizedEntityName, Unit } from "cs2/l10n";
 import { LIFT_STATE, LIFT_WAIT, RIDER_LIST_MAX, entityId, hubTriggers } from "../bindings";
-import type { Entity } from "cs2/utils";
 import type { LiftRiderCount, LiftRidersState, LiftRow, RiderRow } from "../bindings";
 import { useT } from "../l10n";
 import type { Translate } from "../l10n";
@@ -32,14 +31,6 @@ export function riderCountOf(state: LiftRidersState, row: LiftRow | undefined): 
   if (!row || !state || !state.ready || !row.hasBase) return undefined;
   const id = entityId(row.entity);
   return (state.lifts ?? []).find((c) => c && entityId(c.entity) === id);
-}
-
-/** Riders on the lifts of the shown area (the Follow line's condition). */
-export function areaRiders(state: LiftRidersState): number {
-  if (!state || !state.ready) return 0;
-  let n = 0;
-  for (const c of state.lifts ?? []) if (c) n += Math.max(0, c.chair | 0) + Math.max(0, c.line | 0);
-  return n;
 }
 
 /** One name slot: the citizen's name and its state word, or an empty slot of the same height. */
@@ -96,24 +87,18 @@ export function LiftRiderRows({ row, riders }: { row: LiftRow; riders: LiftRider
       {slots.map((r, i) => i === 0 && !r && total === 0
         ? <div key={i} className={styles.riderSlot}><div className={styles.riderNone}>{t(HUB_LOC.liftRidersNone)}</div></div>
         : <RiderSlot key={i} rider={r} words={words} t={t} />)}
-      <div className={styles.riderMore}>
-        {more > 0 ? <LocText entry={HUB_FMT.liftRidersMore} args={{ N: numArg(more, Unit.Integer) }} /> : ""}
+      <div className={styles.riderFoot}>
+        <div className={styles.riderMore}>
+          {more > 0 ? <LocText entry={HUB_FMT.liftRidersMore} args={{ N: numArg(more, Unit.Integer) }} /> : ""}
+        </div>
+        {total > 0 && (
+          <Tip tip={t(HUB_LOC.followSkierTip)}>
+            <Button focusKey={FOCUS_DISABLED} variant="flat" className={cx(styles.actionButton, styles.fitText)} onSelect={() => hubTriggers.followSkier(row.entity)}>
+              {t(HUB_LOC.followSkier)}
+            </Button>
+          </Tip>
+        )}
       </div>
     </>
-  );
-}
-
-/** "Follow a skier": one action line, only while a lift of the shown area has a rider. */
-export function FollowSkierLine({ sign, riders }: { sign: Entity; riders: LiftRidersState }): JSX.Element | null {
-  const t = useT();
-  if (areaRiders(riders) === 0) return null;
-  return (
-    <div className={styles.syncLine}>
-      <Tip tip={t(HUB_LOC.followSkierTip)}>
-        <Button focusKey={FOCUS_DISABLED} variant="flat" className={cx(styles.actionButton, styles.fitText)} onSelect={() => hubTriggers.followSkier(sign)}>
-          {t(HUB_LOC.followSkier)}
-        </Button>
-      </Tip>
-    </div>
   );
 }

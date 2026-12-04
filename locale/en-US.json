@@ -1145,7 +1145,7 @@
   "SkiResort.Hub.RIDER_STATE[Chair]": "Riding",
   "SkiResort.Hub.RIDER_STATE[Holding]": "Waiting",
   "SkiResort.Hub.FOLLOW_SKIER": "Follow a skier",
-  "SkiResort.Hub.FOLLOW_SKIER_TIP": "The camera follows a random skier on a lift of this ski area. Any camera move ends it.",
+  "SkiResort.Hub.FOLLOW_SKIER_TIP": "The camera follows a random skier of this lift. Any camera move ends it.",
   "SkiResort.Hub.BUILD_HINT_SIGN": "Starts a ski area: lifts and runs within its radius, measured in a straight line from the sign, join it.",
   "SkiResort.Hub.CONTRACT_MISMATCH_CORE": "This panel (version {UI}) and the mod's DLL (version {DLL}) come from different builds. Building still works. The resort statistics stay hidden until the mod is reinstalled.",
   "SkiResort.Hub.START_TITLE": "Start a ski area",
