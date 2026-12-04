@@ -3,6 +3,8 @@
  * Line 1 = [fly part | pen]. It holds the status mark, the name, and the status word in a StableWidth of the five LIFT_STATUS words,
  * so the name never moves. Line 2 is ONE inert nowrap text node from hubRules.liftLine2. It shows what the lift does for the resort
  * (skiers/h and runs served, DECISIONS 613). The row's tooltip, one layer down, shows the length, rise and ride time.
+ * 1.1 T6 (DECISIONS 736): line 2 ends with "Last ride HH:MM" (LiftRow.lastRideMin, the game's 12 / 24 hour clock), right-aligned beside
+ * the text node, which keeps its ellipsis. -1 = no time (no area, a lift not running for day riders): nothing shown.
  * LiftRow.powered is the raw LiftPower. `counted` follows the one predicate LiftServedRule.IsPowered.
  * Both arrive from C#, and the UI decides nothing. While renaming, the fly part is a plain div (an <input> is never inside a <button>).
  * hubRules.liftCostReason gives the "billed at 25 %" reason, and liftCostReducedEntry maps it. The row shows the rise with its sign
@@ -14,7 +16,7 @@
 import { memo } from "react";
 import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
-import { Unit } from "cs2/l10n";
+import { Unit, useLocalization } from "cs2/l10n";
 import { LocalizedFraction } from "../cs2shim";
 import { LIFT_STATE, LIFT_STATUS, entityId } from "../bindings";
 import type { LiftRow } from "../bindings";
@@ -22,6 +24,7 @@ import type { LocEntry, Translate } from "../l10n";
 import { liftCostReason, liftLine2, liftMark } from "./hubRules";
 import type { LiftCostReason } from "./hubRules";
 import { HUB_FMT, HUB_LOC, LIFT_TYPE, liftStatusEntry } from "./hubText";
+import { clockText } from "./trailMapRules";
 import { HalfDot, LocText, Num, StableWidth, Tip, TipLines, cx, numArg, speedArg, useUnits } from "./parts";
 import { RenameField } from "./RenameField";
 import { keepFocus } from "./RunList";
@@ -114,6 +117,7 @@ function liftTip(row: LiftRow, partner: boolean, t: Translate): JSX.Element {
         row.alignKnown && !straight && { label: t(HUB_LOC.alignOffset), value: <Num value={row.alignOffsetM} unit={Unit.Length} signed /> },
         row.alignKnown && !straight && { label: t(HUB_LOC.alignAngle), value: <Num value={row.alignYawDeg} unit={Unit.Angle} signed /> },
         row.towersRemoved > 0 && t(HUB_LOC.liftTowerRemoved),
+        row.lastRideMin >= 0 && t(HUB_LOC.liftLastRideTip),
         t(HUB_LOC.liftSignTip),
       ]}
     />
@@ -139,6 +143,8 @@ export interface LiftLineProps {
 }
 
 function LiftLine2Impl({ row, partner, t, words, typeWords, focused, renaming, onPick, onPen, onRename, onRenameClose }: LiftLineProps): JSX.Element {
+  const loc = useLocalization();
+  const lastRide = clockText(row.lastRideMin, !!loc && !!loc.unitSettings && loc.unitSettings.timeFormat === 1);   // TimeFormat.TwelveHours (the enum is not a cs2/l10n runtime export)
   const mark = liftMark(row.status);
   const markCls = mark.ring
     ? cx(styles.liftDot, styles.liftDotRing, mark.tone === "warn" ? styles.liftRingWarn : styles.liftRingDim)
@@ -189,7 +195,10 @@ function LiftLine2Impl({ row, partner, t, words, typeWords, focused, renaming, o
           />
         </Tip>
       </div>
-      <div className={styles.liftLine2}><Line2Text row={row} partner={partner} t={t} /></div>
+      <div className={styles.liftLine2}>
+        <div className={styles.liftLine2Main}><Line2Text row={row} partner={partner} t={t} /></div>
+        {lastRide && <div className={styles.liftLastRide}><LocText entry={HUB_FMT.liftLastRide} args={{ TIME: lastRide }} /></div>}
+      </div>
     </div>
   );
 }
@@ -207,6 +216,6 @@ export const LiftLine2 = memo(LiftLine2Impl, (a, b) =>
   a.row.alignYawDeg === b.row.alignYawDeg && a.row.capacityPerHour === b.row.capacityPerHour &&
   a.row.hasBase === b.row.hasBase && a.row.hasTop === b.row.hasTop && a.row.powered === b.row.powered &&
   a.row.counted === b.row.counted && a.row.status === b.row.status && a.row.rideTimeS === b.row.rideTimeS &&
-  a.row.runsServed === b.row.runsServed && a.row.costMonth === b.row.costMonth && a.row.billedReduced === b.row.billedReduced &&
+  a.row.runsServed === b.row.runsServed && a.row.lastRideMin === b.row.lastRideMin && a.row.costMonth === b.row.costMonth && a.row.billedReduced === b.row.billedReduced &&
   a.row.entity?.index === b.row.entity?.index && a.row.entity?.version === b.row.entity?.version &&
   a.row.top?.index === b.row.top?.index && a.row.top?.version === b.row.top?.version);

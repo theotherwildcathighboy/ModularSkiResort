@@ -375,9 +375,7 @@ export const HUB_LOC = {
   /* a cat track: its guns at Off also stop its snowmaking bill and its made snow (see DECISIONS 563, 568 and SkiRunPropSystem.CatTrackGunsOn) */
   /* run types R3: the Groomed row (a re-emit, DECISIONS 577) and the paid-once note (RunRow.paidSteps) */
   runPropsGroomed: ["SkiResort.Hub.RUN_PROPS_GROOMED", "Groomed"],
-  runPropsReshape: ["SkiResort.Hub.RUN_PROPS_RESHAPE", "Reshape"],
-  runPropsReshapeTip: ["SkiResort.Hub.RUN_PROPS_RESHAPE_TIP", "Opens the Run tool. It moves the corners of any run on the map. Reshaping costs nothing more."],
-  drawRunTitle: ["SkiResort.Hub.DRAW_RUN_TITLE", "New run"],
+  drawRunTitle: ["SkiResort.Hub.DRAW_RUN_TITLE", "New trail"],
   runPropsOn: ["SkiResort.Hub.RUN_PROPS_ON", "On"],
   runPropsGroomedTip: ["SkiResort.Hub.RUN_PROPS_GROOMED_TIP", "A groomed run counts in full and can carry snow guns and lights. Off: no upkeep, nothing drawn on the ground, natural snow only."],
   runPropsNeedsGroomed: ["SkiResort.Hub.RUN_PROPS_NEEDS_GROOMED", "Snow guns and lights need a groomed run."],
@@ -631,7 +629,7 @@ export const HUB_LOC = {
   buildTipMonth: ["SkiResort.Hub.BUILD_TIP_MONTH", "Per month"],
   buildMonthNone: ["SkiResort.Hub.BUILD_MONTH_NONE", "Nothing"],
   buildMonthStation: ["SkiResort.Hub.BUILD_MONTH_STATION", "The whole lift is priced by its length: both stations and the line. This station is one part."],
-  buildTipReshape: ["SkiResort.Hub.BUILD_TIP_RESHAPE", "Reshaping a run later costs nothing more."],
+  buildTipReshape: ["SkiResort.Hub.BUILD_TIP_RESHAPE", "A trail made larger later pays only the difference."],
   buildTipGroomedOff: ["SkiResort.Hub.BUILD_TIP_GROOMED_OFF", "Not groomed"],
   buildTipStepsOnce: ["SkiResort.Hub.BUILD_TIP_STEPS_ONCE", "Each feature charges a one-time fee per run the first time it is turned on."],
   // a building tile's draw rows (vanilla's labels, DRAW_LABEL) end with Workers. Then comes one terrain line from the prefab's
@@ -803,6 +801,30 @@ export const HUB_LOC = {
   convertUndone: ["SkiResort.Hub.CONVERT_CARD[Undone]", "Conversion undone. The old runs stay out of service until they are converted."],
   convertLineOpen: ["SkiResort.Hub.CONVERT_LINE[Open]", "Open"],
   convertLineDismiss: ["SkiResort.Hub.CONVERT_LINE[Dismiss]", "Dismiss"],
+  /* 1.1 T6: the trail tool rows, a trail's rows, the trail map, the lift rows' last ride */
+  drawBowlTitle: ["SkiResort.Hub.DRAW_BOWL_TITLE", "New bowl"],
+  drawShape: ["SkiResort.Hub.DRAW_SHAPE", "Shape"],
+  drawShapeTrail: ["SkiResort.Hub.DRAW_SHAPE[Trail]", "Trail"],
+  drawShapeBowl: ["SkiResort.Hub.DRAW_SHAPE[Bowl]", "Bowl"],
+  drawShapeTrailTip: ["SkiResort.Hub.DRAW_SHAPE[TrailTip]", "A trail follows a center line at a set width."],
+  trailBowlNote: ["SkiResort.Hub.TRAIL_PROPS[BowlNote]", "A bowl is never groomed and carries no snow guns or lights."],
+  trailPropsGroomedTip: ["SkiResort.Hub.TRAIL_PROPS[GroomedTip]", "A natural trail carries no snow guns or lights."],
+  trailPropsNeedsGroomed: ["SkiResort.Hub.TRAIL_PROPS[NeedsGroomed]", "Snow guns and lights need a groomed trail."],
+  trailPropsSpacing: ["SkiResort.Hub.TRAIL_PROPS[Spacing]", "To change how many stand along the edges, set Guns and lights along trails in Options."],
+  trailEdit: ["SkiResort.Hub.TRAIL_EDIT", "Edit"],
+  trailEditTip: ["SkiResort.Hub.TRAIL_EDIT_TIP", "Opens the trail tool at this trail. A larger trail pays the difference, a smaller one gets nothing back until it is deleted."],
+  trailEditBowlTip: ["SkiResort.Hub.TRAIL_EDIT_TIP[Bowl]", "Opens the bowl brush at this bowl. A larger bowl pays the difference, a smaller one gets nothing back until it is deleted."],
+  trailDelete: ["SkiResort.Hub.TRAIL_DELETE", "Delete this trail"],
+  trailDeleteTip: ["SkiResort.Hub.TRAIL_DELETE_TIP", "Everything it paid is refunded."],
+  trailDeleteConfirm: ["SkiResort.Hub.TRAIL_DELETE_CONFIRM", "Click again to delete this trail."],
+  mapOpen: ["SkiResort.Hub.TRAIL_MAP", "Trail map"],
+  mapOpenTip: ["SkiResort.Hub.TRAIL_MAP_TIP", "This ski area's trails and lifts from above, north up. A name flies the camera there."],
+  mapLegendLift: ["SkiResort.Hub.TRAIL_MAP_LEGEND[Lift]", "Lift"],
+  mapLegendThin: ["SkiResort.Hub.TRAIL_MAP_LEGEND[Thin]", "Too thin to ski"],
+  mapLegendIcy: ["SkiResort.Hub.TRAIL_MAP_LEGEND[Icy]", "Icy"],
+  mapLoading: ["SkiResort.Hub.TRAIL_MAP_NOTE[Loading]", "Drawing the map"],
+  mapEmpty: ["SkiResort.Hub.TRAIL_MAP_NOTE[Empty]", "No trails or lifts in this ski area yet."],
+  liftLastRideTip: ["SkiResort.Hub.LIFT_LAST_RIDE_TIP", "Last ride: day skiers board until then, so the last ride ends by closing time."],
 } as const;
 
 /* Placeholder entries: only as <LocText entry={HUB_FMT.x} args={...} /> (gate R5, R13). */
@@ -1154,6 +1176,13 @@ export const HUB_FMT = {
   convertRowBand: ["SkiResort.Hub.CONVERT_FMT[RowBand]", "{NAME}: keeps {BAND}, the new shape reads {SHAPE}"],
   convertMore: ["SkiResort.Hub.CONVERT_FMT[More]", "{N} more runs"],
   convertTrailsLost: ["SkiResort.Hub.CONVERT_FMT[TrailsLost]", "Trails lost in a load by an older version: {N}"],
+  /* 1.1 T6: the trail map, a trail's snow lines, the lift rows' last ride */
+  mapTitle: ["SkiResort.Hub.TRAIL_MAP_FMT[Title]", "Trail map: {NAME}"],
+  mapMore: ["SkiResort.Hub.TRAIL_MAP_FMT[More]", "{N} more not shown"],
+  runThin: ["SkiResort.Hub.RUN_SNOW_FMT[Thin]", "Too thin to ski: {M} in {N} stretches"],
+  runThinOne: ["SkiResort.Hub.RUN_SNOW_FMT[ThinOne]", "Too thin to ski: {M} in one stretch"],
+  runIcy: ["SkiResort.Hub.RUN_SNOW_FMT[Icy]", "Icy: {M}"],
+  liftLastRide: ["SkiResort.Hub.LIFT_FMT[LastRide]", "Last ride {TIME}"],
 } as const;
 
 /* STATUS_WORD by hubRules.statusWord. */
@@ -1367,7 +1396,7 @@ export const BUILD_LABEL: Readonly<Record<string, LocEntry>> = {
   patrolHut: ["SkiResort.Hub.BUILD_LABEL[PatrolHut]", "Patrol hut"],
   patrolHQ: ["SkiResort.Hub.BUILD_LABEL[PatrolHQ]", "Patrol HQ"],
   run3: ["SkiResort.Hub.BUILD_LABEL[Natural]", "Natural"],
-  run0: ["SkiResort.Hub.BUILD_LABEL[Groomed]", "Run"],
+  run0: ["SkiResort.Hub.BUILD_LABEL[Groomed]", "Trail"],
   run1: ["SkiResort.Hub.BUILD_LABEL[Snowmaking]", "Snowmaking"],
   run2: ["SkiResort.Hub.BUILD_LABEL[Night]", "Night"],
 };

@@ -78,6 +78,13 @@ namespace SkiResortMod.Systems
             return r + (Active ? ", bowl brush" : "");
         }
 
+        /// <summary>1.1 T6: opens the tool in trail mode (the hub's Trail tile and its Trail | Bowl row; leaves the bowl brush when it was on).</summary>
+        internal string ActivateStroke(string source)
+        {
+            SetAreaMode(false, source);
+            return Activate(0f, source);
+        }
+
         private void SetAreaMode(bool on, string source)
         {
             if (AreaMode == on)

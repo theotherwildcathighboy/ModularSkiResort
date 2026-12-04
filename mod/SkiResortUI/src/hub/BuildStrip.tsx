@@ -44,6 +44,7 @@ import { AssetIcon, Glyph, LocText, Tip, TipLines, cx, numArg } from "./parts";
 import { IconText } from "./iconText";
 import { CatTrackDeleteChip, CatTrackSkiWayChip } from "./CatTrackControls";
 import { QuickRunsChip } from "./QuickRunsControls";
+import { trailMapTip, useTrailMapOpen } from "./TrailMap";
 import { MergeLegend } from "./MergedFold";
 import type { TipLine } from "./parts";
 import { currentResort, resortEntries } from "./resortData";
@@ -412,11 +413,12 @@ function TreeToolSet({ t, quick }: { t: Translate; quick: boolean }): JSX.Elemen
         </div>
       </div>
       {/* T202 mockup: four equal chips (Tree tool was 2 of 5, so Resort Planner and Delete cat tracks shrank). T253: Slope colors is the fifth. */}
-      <div className={cx(styles.pickerSet, styles.pickerSetNext)} style={{ flexGrow: quick ? 4 : 3 }}>
+      <div className={cx(styles.pickerSet, styles.pickerSetNext)} style={{ flexGrow: quick ? 5 : 3 }}>
         {quick && <QuickRunsChip t={t} />}
         {quick && <CatTrackDeleteChip t={t} />}
         {quick && <CatTrackSkiWayChip t={t} />}
         {quick && <SlopeOverlayChip t={t} />}
+        {quick && <TrailMapChip t={t} />}
       </div>
     </>
   );
@@ -440,6 +442,28 @@ function SlopeOverlayChip({ t }: { t: Translate }): JSX.Element {
           onSelect={() => hubTriggers.setSlopeOverlay(!on)}
         >
           <div className={styles.pickerLabel}>{t(HUB_LOC.slopeOverlay)}</div>
+        </Button>
+      </Tip>
+    </div>
+  );
+}
+
+/*
+ * 1.1 T6: the Runs tab's Trail map chip, after Slope colors: the same toggle as the header's map button (trailMapOpen; C# owns the value).
+ * focusKey={FOCUS_DISABLED} (R15).
+ */
+function TrailMapChip({ t }: { t: Translate }): JSX.Element {
+  const on = useTrailMapOpen();
+  return (
+    <div className={cx(styles.pickerCell, styles.pickerCellNext)}>
+      <Tip tip={trailMapTip(t)}>
+        <Button
+          focusKey={FOCUS_DISABLED}
+          theme={{ button: cx(styles.pickerChip, on && styles.pickerChipOn) }}
+          selected={on}
+          onSelect={() => hubTriggers.trailMapOpen(!on)}
+        >
+          <div className={styles.pickerLabel}>{t(HUB_LOC.mapOpen)}</div>
         </Button>
       </Tip>
     </div>

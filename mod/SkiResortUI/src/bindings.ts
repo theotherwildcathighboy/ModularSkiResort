@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 69;
+export const HUB_CONTRACT = 70;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -339,13 +339,71 @@ export interface RunReplaced {
   to: Entity;
 }
 
-/** Contract 33: the Run tile's option row (run types R3). Active while the area tool draws one of our pistes. `groomed` picks the look it
- *  draws. The spacings are the sliders a new groomed run starts with (0 = off). */
+/** Contract 70 (1.1 T6): the Trail tile's option row. Active while the trail tool is open. `bowl` = the tool's bowl brush (else a stroke
+ *  draws a trail). `groomed` picks the trail kind it builds; `guns` and `lights` the features a new groomed trail starts with. */
 export interface DrawRun {
   active: boolean;
+  bowl: boolean;
   groomed: boolean;
-  gunSpacingM: number;
-  lightSpacingM: number;
+  guns: boolean;
+  lights: boolean;
+}
+
+/** Contract 70 (1.1 T6): RunRow.trailKind and TrailMapTrail.trailKind (C# TrailRules.Trail*). 0 = a 1.0.x run area. */
+export const TRAIL_KIND = { Area: 0, Groomed: 1, Natural: 2, CatTrack: 3, Bowl: 4 } as const;
+
+/** Contract 70: the trail map's view box side in map units (C# TrailMapRules.MapUnits). */
+export const TRAIL_MAP_UNITS = 1000;
+
+/** Contract 70: one run on the trail map. A corridor trail is its spine (`pts` x, y pairs in map units, north up), a bowl or an old run
+ *  area its outline loop (`loop`). `thin` and `icy` are stretches along a spine as (from, to) permille pairs. */
+export interface TrailMapTrail {
+  entity: Entity;
+  name: string;
+  /** BAND. */
+  band: number;
+  gradePct: number;
+  /** RunKind. */
+  kind: number;
+  /** TRAIL_KIND. */
+  trailKind: number;
+  /** OPEN_STATE, -1 unknown. */
+  openState: number;
+  loop: boolean;
+  /** Mean width of a spine, m (0 for a loop). */
+  widthM: number;
+  pts: number[];
+  thin: number[];
+  icy: number[];
+}
+
+/** Contract 70: one lift on the trail map, base (x0, y0) to top (x1, y1) in map units. */
+export interface TrailMapLift {
+  entity: Entity;
+  top: Entity;
+  name: string;
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  /** LIFT_STATUS. */
+  status: number;
+}
+
+/** Contract 70 (1.1 T6): the trail map of the shown area (SkiResortHubUISystem.TrailMap.cs). C# owns `open` (trailMapOpen) and builds
+ *  the rest only while open: `ready` false = nothing built yet. The box is the square the map shows (m); `shade` = `grid` x `grid`
+ *  digits 0 dark .. 9 light, rows from the north edge. `more` = runs and lifts past the caps. */
+export interface TrailMapState {
+  open: boolean;
+  ready: boolean;
+  minX: number;
+  minZ: number;
+  sizeM: number;
+  grid: number;
+  shade: string;
+  trails: TrailMapTrail[];
+  lifts: TrailMapLift[];
+  more: number;
 }
 
 /** Contract 35: the merge card beside the game's selected-info panel. Sent while the city has a ski area and one of these is selected:
@@ -1074,6 +1132,9 @@ export interface RunRow {
   lightSpacingM: number;
   /** The one-time steps already paid for this run (RUN_PAID bits, contract 33). Turning a paid feature on again is free. */
   paidSteps: number;
+  /** TRAIL_KIND: the 1.1 trail kind, 0 = a 1.0.x run area (contract 70). A trail's gunSpacingM / lightSpacingM are the spacing its props
+   *  use now (the density option), 0 = off, -1 = it carries none; the row sets them on / off (setTrailGuns, setTrailLights). */
+  trailKind: number;
 }
 
 /** Per-run values that move (same order and count as `runs`, joined by `entity`). */
@@ -1094,6 +1155,11 @@ export interface RunLive {
   snowGap: number;  // contract 61 (T268): RUN_SNOW_GAP
   /** RUN_END: where the run's end leads for the skiers (a lift, directly, by a run-out or through other runs; or nowhere). 0 unknown. */
   runEnd: number;  // contract 69 (1.1 S1b): RUN_END
+  /** A trail's stretches too thin to ski (snow under 10 cm while some of it has snow): meters and how many stretches. 0 none. */
+  thinM: number;  // contract 70 (1.1 T6)
+  thinCount: number;
+  /** A trail's icy meters. 0 none. */
+  icyM: number;
 }
 
 /** One lift (LiftCensus row). */
@@ -1142,6 +1208,9 @@ export interface LiftRow {
   seats: number;
   /** Cable speed of that type, m/s (the capacity and ride tooltips' {SPEED}). 0 unknown. */
   speedMps: number;
+  /** The last minute of the day a day rider may board (minutes after midnight; its ride ends by the closing plus the grace). -1 = none
+   *  shown. Contract 70 (1.1 T6, DECISIONS 736). */
+  lastRideMin: number;
 }
 
 /** Contract 64 (1.1 L3): the riders of the shown area's lifts (SkiResortHubUISystem.Riders.cs). The Lifts view only (no Demand). */
@@ -1427,6 +1496,7 @@ export const BINDING = {
   snowCard: "snowCard",  // contract 48: the snow report card, always observed
   liftRiders: "liftRiders",  // contract 64 (1.1 L3): the Lifts view's riders, Close lift and wait
   convert: "convert",  // contract 66 (1.1 T5): the old-run conversion card
+  trailMap: "trailMap",  // contract 70 (1.1 T6): the trail map
 } as const;
 
 /** Trigger names (UI -> C#). */
@@ -1482,6 +1552,11 @@ export const TRIGGER = {
   convertRun: "convertRun",  // contract 66: Convert (after a failed backup: Convert without a backup)
   convertKeep: "convertKeep",  // contract 66: Keep trails
   convertUndo: "convertUndo",  // contract 66: Undo conversion
+  setTrailGuns: "setTrailGuns",  // contract 70 (1.1 T6): a trail row's Snow guns on / off (trail, on)
+  setTrailLights: "setTrailLights",  // contract 70: a trail row's Lights on / off (trail, on)
+  deleteTrail: "deleteTrail",  // contract 70: a trail row's trash (trail)
+  editTrail: "editTrail",  // contract 70: a trail row's Edit (trail): the trail tool in its mode
+  trailMapOpen: "trailMapOpen",  // contract 70: the trail map open / closed (open)
 } as const;
 
 /**
@@ -1557,7 +1632,7 @@ export const FALLBACK = {
   busCard: { shown: false, area: "", guestsMonth: -1, billMonth: 0, distanceM: 0, state: "off" } as BusCardState,
   lodgeParking: EMPTY_LODGE_PARKING,
   runReplaced: { seq: 0, from: NULL_ENTITY, to: NULL_ENTITY } as RunReplaced,
-  drawRun: { active: false, groomed: true, gunSpacingM: 0, lightSpacingM: 0 } as DrawRun,
+  drawRun: { active: false, bowl: false, groomed: true, guns: false, lights: false } as DrawRun,
   mergeCard: { shown: false, building: { index: 0, version: 0 }, name: "", area: "", tier: -1, allowedMask: 0, refusal: 0, state: 6, outcome: 0, charge: [], monthly: [], near: false, geometry: true, reachM: 0, affordMask: 0 } as MergeCardState,
   mergedLodges: EMPTY_MERGED,
   mergeOverlay: { armed: false, allowed: 0, tooSmall: 0, geometry: true, reachM: 0 } as MergeOverlayState,
@@ -1565,6 +1640,7 @@ export const FALLBACK = {
   snowCard: { shown: false, report: UNKNOWN_SNOW_REPORT } as SnowCardState,
   liftRiders: { ready: false, sign: { index: 0, version: 0 }, lifts: [], open: { index: 0, version: 0 }, riders: [], more: 0 } as LiftRidersState,
   convert: { phase: 0, open: false, runs: 0, done: 0, total: 0, corridors: 0, networks: 0, bowls: 0, lost: 0, trails: 0, refund: 0, bandsKept: 0, featuresDropped: 0, backupFailed: false, backupName: "", undone: false, trailsLost: 0, refused: false, rows: [], more: 0 } as ConvertState,
+  trailMap: { open: false, ready: false, minX: 0, minZ: 0, sizeM: 0, grid: 48, shade: "", trails: [], lifts: [], more: 0 } as TrailMapState,
 } as const;
 
 // ---- value bindings -----------------------------------------------------------------------------
@@ -1624,7 +1700,7 @@ export const problems$: ValueBinding<readonly ProblemRow[]> = bindValue<readonly
 export const lodgeParking$: ValueBinding<readonly LodgeParkingRow[]> = bindValue<readonly LodgeParkingRow[]>(GROUP, BINDING.lodgeParking, FALLBACK.lodgeParking);
 /** Contract 32: the last re-emitted run (HubPanel moves the focus to the new entity). */
 export const runReplaced$: ValueBinding<RunReplaced> = bindValue<RunReplaced>(GROUP, BINDING.runReplaced, FALLBACK.runReplaced);
-/** Contract 33: the Run tile's option row (the Runs view shows it while a run is drawn). */
+/** Contract 33 (70: the Trail tile): the option row (the Runs view shows it while the trail tool is open). */
 export const drawRun$: ValueBinding<DrawRun> = bindValue<DrawRun>(GROUP, BINDING.drawRun, FALLBACK.drawRun);
 /** City-wide settings and session facts. Panel only. */
 export const city$: ValueBinding<CityStats> = bindValue<CityStats>(GROUP, BINDING.city, FALLBACK.city);
@@ -1644,6 +1720,8 @@ export const history$: ValueBinding<readonly HistoryArea[]> = bindValue<readonly
 export const liftRiders$: ValueBinding<LiftRidersState> = bindValue<LiftRidersState>(GROUP, BINDING.liftRiders, FALLBACK.liftRiders);
 /** Contract 66 (1.1 T5): the old-run conversion. Panel only, the panel subscribes it (no Demand). */
 export const convert$: ValueBinding<ConvertState> = bindValue<ConvertState>(GROUP, BINDING.convert, FALLBACK.convert);
+/** Contract 70 (1.1 T6): the trail map. Panel only, the map panel subscribes it; C# builds it only while open (and demands the stats). */
+export const trailMap$: ValueBinding<TrailMapState> = bindValue<TrailMapState>(GROUP, BINDING.trailMap, FALLBACK.trailMap);
 
 // ---- triggers -----------------------------------------------------------------------------------
 
@@ -1696,8 +1774,8 @@ export const hubTriggers = {
   setRunLightSpacing: (run: Entity, meters: number): void => fire(TRIGGER.setRunLightSpacing, wire(run), Math.round(meters)),
   /** Contract 32: Groomed on or off. C# re-emits the run under a new entity (runReplaced). */
   setRunGroomed: (run: Entity, groomed: boolean): void => fire(TRIGGER.setRunGroomed, wire(run), groomed),
-  /** Contract 33: the Run tile's option row: "groomed" 0 / 1, "guns" and "lights" meters (0 = off). */
-  setDrawRun: (key: "groomed" | "guns" | "lights", value: number): void => fire(TRIGGER.setDrawRun, key, value),
+  /** Contract 70: the Trail tile's option row, each 0 / 1: "bowl" (the tool's mode), "groomed", "guns", "lights". */
+  setDrawRun: (key: "bowl" | "groomed" | "guns" | "lights", value: number): void => fire(TRIGGER.setDrawRun, key, value),
   /** Tree density level, clamped 1..8 here and again in C#. */
   gladeSetLevel: (level: number): void => fire(TRIGGER.gladeSetLevel, clampGladeLevel(level)),
   /** false = run interior, true = tree line. */
@@ -1767,4 +1845,14 @@ export const hubTriggers = {
   convertKeep: (): void => fire(TRIGGER.convertKeep),
   /** Undo conversion: the trails go, the old runs come back as they were. */
   convertUndo: (): void => fire(TRIGGER.convertUndo),
+  /** Contract 70 (1.1 T6): a trail's Snow guns on / off. C# queues TrailSystem.RequestFeatures (the one-time step billed there). */
+  setTrailGuns: (trail: Entity, on: boolean): void => fire(TRIGGER.setTrailGuns, wire(trail), on),
+  /** A trail's Lights on / off (as setTrailGuns). */
+  setTrailLights: (trail: Entity, on: boolean): void => fire(TRIGGER.setTrailLights, wire(trail), on),
+  /** Delete a trail (its row's trash, after the second click). C# queues TrailSystem.RequestDelete: refunded, Ctrl+Z in the tool undoes it. */
+  deleteTrail: (trail: Entity): void => fire(TRIGGER.deleteTrail, wire(trail)),
+  /** Edit a trail: C# opens the trail tool in the trail's mode and flies to it; again closes the tool. */
+  editTrail: (trail: Entity): void => fire(TRIGGER.editTrail, wire(trail)),
+  /** Open (true) or close (false) the trail map. C# owns the value (trailMap$.open). */
+  trailMapOpen: (open: boolean): void => fire(TRIGGER.trailMapOpen, open),
 } as const;

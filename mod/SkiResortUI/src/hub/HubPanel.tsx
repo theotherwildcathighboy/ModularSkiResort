@@ -32,6 +32,7 @@ import { LocText, cx } from "./parts";
 import { RunsView } from "./RunsView";
 import { StartCard } from "./StartCard";
 import { StatusBlock } from "./StatusBlock";
+import { HubEscape, TrailMapPanel } from "./TrailMap";
 import { TreesFoldout } from "./TreeControls";
 import { ViewTiles } from "./ViewTiles";
 import { activeToolKey, toolTabFollow } from "./hubRules";
@@ -197,7 +198,9 @@ function OkPanel({ onClose, stampNote }: HubPanelProps & { stampNote: string | n
     );
   }
 
+  // 1.1 T6: the trail map is a second panel beside this one (it exists only while the hub is open), and Esc closes it first (483)
   return (
+    <>
     <Panel
       draggable
       header={
@@ -239,6 +242,13 @@ function OkPanel({ onClose, stampNote }: HubPanelProps & { stampNote: string | n
         </div>
       </FitContext.Provider>
     </Panel>
+    <ErrorBoundary where="panel.trailMap" fallback={null}>
+      <TrailMapPanel />
+    </ErrorBoundary>
+    <ErrorBoundary where="panel.escape" fallback={null}>
+      <HubEscape onCloseHub={onClose} />
+    </ErrorBoundary>
+    </>
   );
 }
 

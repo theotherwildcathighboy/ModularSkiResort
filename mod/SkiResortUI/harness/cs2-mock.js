@@ -124,9 +124,14 @@
     // run types R3: a natural run carries no sliders (-1). A groomed one gets them back at Off, and the Groomed step is paid once
     setRunGroomed: (run, on) => set("runs", (get("runs") || []).map((r) => (r.entity && run && r.entity.index === run.index && r.kind !== 4
       ? Object.assign({}, r, { kind: on ? 0 : 3, gunSpacingM: on ? 0 : -1, lightSpacingM: on ? 0 : -1, paidSteps: on ? (r.paidSteps | 4) : r.paidSteps }) : r))),
-    // contract 33: the Run tile's option row
-    setDrawRun: (k, v) => { const g = get("drawRun"); if (g && ["groomed", "guns", "lights"].includes(k)) set("drawRun", Object.assign({}, g,
-      k === "groomed" ? { groomed: !!v } : k === "guns" ? { gunSpacingM: v } : { lightSpacingM: v })); },
+    // contract 70 (1.1 T6): the Trail tile's option rows, each 0 / 1
+    setDrawRun: (k, v) => { const g = get("drawRun"); if (g && ["bowl", "groomed", "guns", "lights"].includes(k)) set("drawRun", Object.assign({}, g, { [k]: !!v })); },
+    // contract 70: a trail's features On / Off (the spacing in use is C#'s; the mock shows 90 m), delete, edit (the tool toggles), the map
+    setTrailGuns: (run, on) => set("runs", (get("runs") || []).map((r) => (r.entity && run && r.entity.index === run.index ? Object.assign({}, r, { gunSpacingM: on ? 90 : 0 }) : r))),
+    setTrailLights: (run, on) => set("runs", (get("runs") || []).map((r) => (r.entity && run && r.entity.index === run.index ? Object.assign({}, r, { lightSpacingM: on ? 90 : 0 }) : r))),
+    deleteTrail: (run) => { const k = (e) => e && run && e.index === run.index && e.version === run.version; set("runs", (get("runs") || []).filter((r) => !k(r.entity))); set("runLive", (get("runLive") || []).filter((r) => !k(r.entity))); },
+    editTrail: () => { const d = get("drawRun"); if (d) set("drawRun", Object.assign({}, d, { active: !d.active })); },
+    trailMapOpen: (open) => { const g = get("trailMap"); if (g) set("trailMap", Object.assign({}, g, { open: !!open })); },
     quickRunsSet: (k, v) => { const g = get("quickRuns"); if (g && ["density", "trees", "group", "species", "level"].includes(k)) set("quickRuns", Object.assign({}, g, { [k === "level" ? "treeLevel" : k]: k === "trees" ? !!v : v })); },
     deleteCatTrack: (run) => { const k = (e) => e && run && e.index === run.index && e.version === run.version; set("runs", (get("runs") || []).filter((r) => !k(r.entity))); set("runLive", (get("runLive") || []).filter((r) => !k(r.entity))); },
     gladeToggle: () => { const g = get("glade"); if (g) set("glade", Object.assign({}, g, { active: !g.active })); },
@@ -273,9 +278,15 @@
   };
 
   // ---- cs2/input / cs2/utils / cs2/bindings / cs2/modding ------------------------------------
-  window["cs2/input"] = { FOCUS_DISABLED: "FOCUS_DISABLED", FOCUS_AUTO: "FOCUS_AUTO", useUniqueFocusKey: () => "focus" };
+  // 1.1 T6: InputActionConsumer (HubEscape) draws nothing; the harness has no game input.
+  window["cs2/input"] = { FOCUS_DISABLED: "FOCUS_DISABLED", FOCUS_AUTO: "FOCUS_AUTO", useUniqueFocusKey: () => "focus",
+    InputActionConsumer: (props) => (props && props.children) || null };
   window["cs2/utils"] = { entityEquals: sameEntity, Entity: { Null: { index: 0, version: 0 } } };
-  window["cs2/bindings"] = {};
+  // 1.1 T6: the two vanilla values HubEscape reads (the default tool, nothing selected).
+  window["cs2/bindings"] = {
+    tool: { DEFAULT_TOOL: "Default Tool", activeTool$: bindLocalValue({ id: "Default Tool" }) },
+    selectedInfo: { selectedEntity$: bindLocalValue({ index: 0, version: 0 }) },
+  };
   window["cs2/modding"] = {};
 
   // ---- cs2/ui ---------------------------------------------------------------------------------

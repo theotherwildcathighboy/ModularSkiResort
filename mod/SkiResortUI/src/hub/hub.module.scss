@@ -26,6 +26,7 @@
 $tabH: calc(24rem * var(--fontScale));
 
 .panel,
+.mapPanel,
 .busCard,
 .tipLines {
   --hubTextDim: rgba(240, 251, 255, 0.7);
@@ -51,6 +52,14 @@ $tabH: calc(24rem * var(--fontScale));
   --hubPlanRise: rgba(255, 196, 70, 0.5);   // T284: a pass plan month that starts a price rise
   --hubKindCatTrack: rgba(110, 200, 120, 1);
   --hubKindUnknown: rgba(150, 160, 170, 1);
+  // 1.1 T6: the trail map (TrailMap.tsx). An SVG attribute cannot read a variable, so trailMapRules.ts MAP_COLOR repeats these and the
+  // run ratings above; test-hub-rules T-map.1 checks the copies.
+  --hubMapPaper: rgba(232, 237, 242, 1);   // the snow the map is drawn on
+  --hubMapLift: rgba(64, 68, 78, 1);       // lift lines and stations
+  --hubMapThin: rgba(150, 105, 60, 1);     // a stretch with too little snow (the ground shows)
+  --hubMapIcy: rgba(120, 210, 250, 1);     // an icy stretch
+  --hubMapLabelBg: rgba(255, 255, 255, 0.78);
+  --hubMapLabelText: rgba(20, 24, 32, 1);
   --hubMergeFits: rgb(110, 220, 120);
   --hubMergeTooSmall: rgb(170, 170, 170);
   --hubTrack: rgba(255, 255, 255, 0.08);
@@ -3003,6 +3012,9 @@ $tabH: calc(24rem * var(--fontScale));
 }
 
 .liftLine2 {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
   height: 1.35em;
   padding-left: 1.15em;
   font-size: var(--fontSizeXS);
@@ -3010,7 +3022,22 @@ $tabH: calc(24rem * var(--fontScale));
   color: var(--hubTextDim);
   white-space: nowrap;
   overflow: hidden;
+}
+
+/* 1.1 T6: line 2's text node keeps the ellipsis; the last ride time sits at the right end and never shrinks. */
+.liftLine2Main {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.liftLastRide {
+  flex: 0 0 auto;
+  padding-left: 0.6em;
+  padding-right: 0.35em;
+  white-space: nowrap;
 }
 
 .liftDot {
@@ -4461,4 +4488,122 @@ $tabH: calc(24rem * var(--fontScale));
   justify-content: space-between;
   flex-wrap: nowrap;
   padding-right: 4rem;
+}
+
+// 1.1 T6: the trail map (TrailMap.tsx), a second draggable panel. The map is a fixed square: trailMapRules.LABEL_CHAR_U / LABEL_LINE_U
+// assume MAP_SIDE (520 rem) and the label font below. The SVG takes no CSS variables, so its colors are the MAP_COLOR literals
+// (test-hub-rules T-map checks them against the tokens). Labels are HTML over the SVG, black on a light chip, readable on any rating.
+.mapPanel {
+  width: 548rem;
+}
+
+.mapContent {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 6rem 14rem 8rem 14rem;
+}
+
+.mapTitle {
+  font-size: var(--fontSizeM);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mapBox {
+  position: relative;
+  width: 520rem;
+  height: 520rem;
+  overflow: hidden;
+  border-radius: 3rem;
+  background-color: var(--hubMapPaper);
+}
+
+.mapSvg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 520rem;
+  height: 520rem;
+}
+
+.mapLabelSlot {
+  position: absolute;
+}
+
+.mapLabel {
+  padding: 0 3rem;
+  font-size: var(--fontSizeXS);
+  line-height: 130%;
+  white-space: nowrap;
+  color: var(--hubMapLabelText);
+  background-color: var(--hubMapLabelBg);
+  border-radius: 3rem;
+}
+
+.mapLabel:hover {
+  background-color: var(--hubMapPaper);
+}
+
+.mapLabelLift {
+  font-style: italic;
+}
+
+.mapNote {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 46%;
+  text-align: center;
+  font-size: var(--fontSizeS);
+  color: var(--hubMapLabelText);
+}
+
+.mapLegend {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  padding-top: 6rem;
+  font-size: var(--fontSizeXS);
+  color: var(--hubTextDim);
+}
+
+.mapLegendText {
+  padding: 0 10rem 0 4rem;
+}
+
+.mapSwatch {
+  width: 16rem;
+  height: 5rem;
+  border-radius: 2rem;
+  margin-left: 6rem;
+}
+
+.mapSwatchLift {
+  background-color: var(--hubMapLift);
+  border-style: solid;
+  border-top-width: 1rem;
+  border-right-width: 1rem;
+  border-bottom-width: 1rem;
+  border-left-width: 1rem;
+  border-top-color: var(--hubDiffEdge);
+  border-right-color: var(--hubDiffEdge);
+  border-bottom-color: var(--hubDiffEdge);
+  border-left-color: var(--hubDiffEdge);
+}
+
+.mapSwatchThin {
+  background-color: var(--hubMapThin);
+}
+
+.mapSwatchIcy {
+  background-color: var(--hubMapIcy);
+}
+
+.mapMore {
+  padding-top: 4rem;
+  font-size: var(--fontSizeXS);
+  color: var(--hubTextDim);
 }

@@ -4,7 +4,7 @@
 // line) or leaves (hidden walk to the lodge, released there, the leisure visit ends). The player's Close lift and the day's closing run
 // the lift until it is empty. Since the wave-1 merge (DECISIONS 722) the run down is a ski carrier when S1a takes the rider: the
 // ski-down IS the lap's way down, and the lap bookkeeping runs before the hand-off (DayTop). SkiRiderSystem.Day.cs applies these rules;
-// tests/LiftBatch LiftDayTests (LD-1..LD-11) pins them.
+// tests/LiftBatch LiftDayTests (LD-1..LD-12) pins them. T6 reads LastRideMinute for the hub's "Last ride" line.
 // Time: simulation frames. A carrier's speed in m/s is meters per 60 simulation frames (the chair mover's clock), so a walk or a run
 // down is distance / speed x 60 frames. A game hour is SkiCustodyRules.HoldWindowFrames (10,923) frames.
 // Pure file: System and Unity.Mathematics only (Burst-safe).
@@ -86,6 +86,19 @@ namespace SkiResortMod.Systems
         /// closing). The deadline is never past the day's closing (DayDeadline), so no carrier holds a day rider past closing + grace.</summary>
         public static bool RideEndsInTime(uint now, uint deadline, uint rideFrames) =>
             (int)(now + rideFrames - (deadline + LastRideGraceFrames)) <= 0;
+
+        /// <summary>Simulation frames in a game day (SkiDayRules.TicksPerDay; a game hour is about LastRideGraceFrames).</summary>
+        public const int FramesPerDay = 262144;
+
+        /// <summary>The hub's "Last ride" (1.1 T6, DECISIONS 736): the last minute of the day a day rider may board a lift whose ride takes
+        /// <paramref name="rideFrames"/>, so its ride ends by the closing (<paramref name="closeHour"/>, SkiDayRules.CloseHourOf) plus
+        /// LastRideGraceFrames: RideEndsInTime with the deadline at the closing. Minutes after midnight, floored (a boarding anywhere in that
+        /// minute ends in time); never before midnight.</summary>
+        public static int LastRideMinute(double closeHour, uint rideFrames)
+        {
+            double minutes = closeHour * 60.0 + ((double)LastRideGraceFrames - rideFrames) * 1440.0 / FramesPerDay;
+            return minutes <= 0.0 ? 0 : (int)math.floor(minutes);
+        }
 
         /// <summary>Wrap-safe "a is at or after b" for frame stamps less than half the uint range apart.</summary>
         public static bool AtOrAfter(uint a, uint b) => (int)(a - b) >= 0;
