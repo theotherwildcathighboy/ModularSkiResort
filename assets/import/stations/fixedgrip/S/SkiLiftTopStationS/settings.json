@@ -1,0 +1,19 @@
+{
+  "sharedAssets": {
+    "SkiLiftTopStationS_LOD1_BaseColor.png": "SkiLiftTopStationS_BaseColor.png",
+    "SkiLiftTopStationS_LOD1_ControlMask.png": "SkiLiftTopStationS_ControlMask.png",
+    "SkiLiftTopStationS_LOD1_MaskMap.png": "SkiLiftTopStationS_MaskMap.png",
+    "SkiLiftTopStationS_LOD1_Normal.png": "SkiLiftTopStationS_Normal.png",
+    "SkiLiftTopStationS_LOD2_BaseColor.png": "SkiLiftTopStationS_BaseColor.png",
+    "SkiLiftTopStationS_LOD2_ControlMask.png": "SkiLiftTopStationS_ControlMask.png",
+    "SkiLiftTopStationS_LOD2_MaskMap.png": "SkiLiftTopStationS_MaskMap.png",
+    "SkiLiftTopStationS_LOD2_Normal.png": "SkiLiftTopStationS_Normal.png"
+  },
+  "LOD1": {
+    "mode": "Skip"
+  },
+  "LOD2": {
+    "mode": "Skip"
+  },
+  "useProceduralAnimation": true
+}

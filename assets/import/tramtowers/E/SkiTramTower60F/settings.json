@@ -1,0 +1,23 @@
+{
+  "sharedAssets": {
+    "SkiTramTower60F_BaseColor.png": "../SkiTramTower60E/SkiTramTower60E_BaseColor.png",
+    "SkiTramTower60F_ControlMask.png": "../SkiTramTower60E/SkiTramTower60E_ControlMask.png",
+    "SkiTramTower60F_MaskMap.png": "../SkiTramTower60E/SkiTramTower60E_MaskMap.png",
+    "SkiTramTower60F_Normal.png": "../SkiTramTower60E/SkiTramTower60E_Normal.png",
+    "SkiTramTower60F_LOD1_BaseColor.png": "../SkiTramTower60E/SkiTramTower60E_BaseColor.png",
+    "SkiTramTower60F_LOD1_ControlMask.png": "../SkiTramTower60E/SkiTramTower60E_ControlMask.png",
+    "SkiTramTower60F_LOD1_MaskMap.png": "../SkiTramTower60E/SkiTramTower60E_MaskMap.png",
+    "SkiTramTower60F_LOD1_Normal.png": "../SkiTramTower60E/SkiTramTower60E_Normal.png",
+    "SkiTramTower60F_LOD2_BaseColor.png": "../SkiTramTower60E/SkiTramTower60E_BaseColor.png",
+    "SkiTramTower60F_LOD2_ControlMask.png": "../SkiTramTower60E/SkiTramTower60E_ControlMask.png",
+    "SkiTramTower60F_LOD2_MaskMap.png": "../SkiTramTower60E/SkiTramTower60E_MaskMap.png",
+    "SkiTramTower60F_LOD2_Normal.png": "../SkiTramTower60E/SkiTramTower60E_Normal.png"
+  },
+  "LOD1": {
+    "mode": "Skip"
+  },
+  "LOD2": {
+    "mode": "Skip"
+  },
+  "useProceduralAnimation": true
+}
