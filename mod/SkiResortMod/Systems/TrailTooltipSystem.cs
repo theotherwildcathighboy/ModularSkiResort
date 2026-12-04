@@ -4,7 +4,9 @@
 //   * always: the prompt (drawing, a hovered trail, or idle) and the width;
 //   * while drawing (TrailStrokeToolSystem.Current): the rating band and the steepest window (marked on the trail), length and drop, the
 //     fee (the vanilla money row; red when the city cannot pay), skiers a day, the winter snow shares, no sign in range, too short;
-//   * on a hovered trail: its name, rating and the refund a right click gives;
+//   * on a hovered trail: its name, rating (the ring rater, the hub band, W17; a pinned band says so) and the refund a right click gives;
+//   * T2b: the prompt names the handle under the cursor (node, wall, body); the snaps while drawing; while dragging a handle the
+//     new width and the fee of the edit;
 //   * a notice for NoticeSeconds after a create, delete, undo or refusal (TrailSystem.NoticeKey).
 // A "!!!" ERROR disables the system until the next load.
 
@@ -25,8 +27,8 @@ namespace SkiResortMod.Systems
 
         private TrailStrokeToolSystem m_Tool;
         private TrailSystem m_Trails;
-        private StringTooltip m_Prompt, m_Width, m_Rating, m_Size, m_Skiers, m_Snow, m_Warn, m_Notice, m_HoverName, m_HoverRefund;
-        private IntTooltip m_Fee;
+        private StringTooltip m_Prompt, m_Width, m_Rating, m_Size, m_Skiers, m_Snow, m_Warn, m_Notice, m_HoverName, m_HoverRefund, m_SnapStart, m_SnapEnd;
+        private IntTooltip m_Fee, m_EditFee;
         private bool m_Disabled;
 
         protected override void OnCreate()
@@ -44,6 +46,15 @@ namespace SkiResortMod.Systems
             m_Notice = new StringTooltip { path = "skiTrailNotice", color = TooltipColor.Info };
             m_HoverName = new StringTooltip { path = "skiTrailHoverName", color = TooltipColor.Info };
             m_HoverRefund = new StringTooltip { path = "skiTrailHoverRefund", color = TooltipColor.Info };
+            m_SnapStart = new StringTooltip { path = "skiTrailSnapStart", color = TooltipColor.Success };
+            m_SnapEnd = new StringTooltip { path = "skiTrailSnapEnd", color = TooltipColor.Success };
+            m_EditFee = new IntTooltip
+            {
+                path = "skiTrailEditFee",
+                icon = "Media/Game/Icons/Money.svg",
+                label = LocalizedString.Id(Prefix + "EDIT_FEE"),
+                unit = "money",
+            };
             // The vanilla cost row's widget shape (TempCostTooltipSystem.cs:44-56) with our label, as SkiRunTooltipSystem's fee row.
             m_Fee = new IntTooltip
             {
@@ -74,11 +85,21 @@ namespace SkiResortMod.Systems
         {
             TrailStrokeToolSystem.Live live = m_Tool.Current;
             bool drawing = m_Tool.Drawing;
-            Entity hover = drawing ? Entity.Null : m_Tool.Hover;
-            m_Prompt.value = LocalizedString.Id(Prefix + (drawing ? "PROMPT_DRAWING" : hover != Entity.Null ? "PROMPT_HOVER" : "PROMPT"));
+            TrailStrokeToolSystem.Mode mode = m_Tool.ModeNow;
+            bool dragging = mode == TrailStrokeToolSystem.Mode.DragNode || mode == TrailStrokeToolSystem.Mode.DragEdge;
+            Entity hover = drawing || dragging ? Entity.Null : m_Tool.Hover;
+            m_Prompt.value = LocalizedString.Id(Prefix + PromptKey(mode, hover));
             AddMouseTooltip(m_Prompt);
-            m_Width.value = LocalizedString.Id(Prefix + "WIDTH", ("W", DisplayText.Length(m_Tool.WidthM)));
+            m_Width.value = LocalizedString.Id(Prefix + "WIDTH", ("W", DisplayText.Length(dragging ? m_Tool.DragWidthM : m_Tool.WidthM)));
             AddMouseTooltip(m_Width);
+            if (drawing || dragging)
+                Snaps(drawing);
+            if (dragging && m_Tool.DragPreview != null)
+            {
+                m_EditFee.value = m_Tool.DragCharge;
+                m_EditFee.color = TrailRules.CanPay(m_Trails.CityMoney, m_Tool.DragCharge) ? TooltipColor.Info : TooltipColor.Error;
+                AddMouseTooltip(m_EditFee);
+            }
 
             if (drawing && live != null)
             {
@@ -118,8 +139,9 @@ namespace SkiResortMod.Systems
             }
             else if (hover != Entity.Null)
             {
-                m_HoverName.value = LocalizedString.Id(Prefix + "HOVER", ("NAME", Name()), ("BAND", Band(m_Tool.HoverProfile.Band)),
-                    ("SD", DisplayText.Slope(m_Tool.HoverProfile.MaxGrade)));
+                m_HoverName.value = m_Tool.HoverPinned
+                    ? LocalizedString.Id(Prefix + "HOVER_PINNED", ("NAME", Name()), ("BAND", Band(m_Tool.HoverBand)))
+                    : LocalizedString.Id(Prefix + "HOVER", ("NAME", Name()), ("BAND", Band(m_Tool.HoverBand)), ("SD", DisplayText.Slope(m_Tool.HoverGrade)));
                 AddMouseTooltip(m_HoverName);
                 m_HoverRefund.value = LocalizedString.Id(Prefix + "HOVER_REFUND", ("MONEY", new LocalizedNumber<int>(m_Tool.HoverRefund, "money")));
                 AddMouseTooltip(m_HoverRefund);
@@ -132,8 +154,51 @@ namespace SkiResortMod.Systems
                 m_Notice.color = bad ? TooltipColor.Warning : TooltipColor.Success;
                 m_Notice.value = LocalizedString.Id(Prefix + "NOTICE_" + notice,
                     ("MONEY", new LocalizedNumber<int>(m_Trails.NoticeMoney, "money")),
-                    ("MIN", DisplayText.Length(TrailRules.MinLengthM)));
+                    ("MIN", DisplayText.Length(TrailRules.MinLengthM)),
+                    ("BAND", Band(m_Trails.NoticeBand)));
                 AddMouseTooltip(m_Notice);
+            }
+        }
+
+        /// <summary>The prompt: what the left button does now (T2b: the handle under the cursor).</summary>
+        private string PromptKey(TrailStrokeToolSystem.Mode mode, Entity hover)
+        {
+            switch (mode)
+            {
+                case TrailStrokeToolSystem.Mode.Drawing:
+                    return "PROMPT_DRAWING";
+                case TrailStrokeToolSystem.Mode.DragNode:
+                    return "PROMPT_DRAG_NODE";
+                case TrailStrokeToolSystem.Mode.DragEdge:
+                    return "PROMPT_DRAG_EDGE";
+            }
+            if (hover == Entity.Null)
+                return "PROMPT";
+            switch (m_Tool.HoverHandle)
+            {
+                case TrailStrokeToolSystem.HandleKind.Node:
+                    return m_Tool.HoverNode == 0 || (m_Trails.IsLiveTrail(hover) && m_Tool.HoverNode >= m_Trails.ShapeOf(hover).Count - 1)
+                        ? "PROMPT_END" : "PROMPT_NODE";
+                case TrailStrokeToolSystem.HandleKind.Edge:
+                    return "PROMPT_EDGE";
+                default:
+                    return "PROMPT_HOVER";
+            }
+        }
+
+        /// <summary>The snaps of the stroke (start and end) or of a dragged end node.</summary>
+        private void Snaps(bool drawing)
+        {
+            SnapPoint start = m_Tool.StartSnap, end = m_Tool.EndSnap;
+            if (drawing && start.Snapped)
+            {
+                m_SnapStart.value = LocalizedString.Id(Prefix + "SNAP_START_" + start.Kind);
+                AddMouseTooltip(m_SnapStart);
+            }
+            if (end.Snapped)
+            {
+                m_SnapEnd.value = LocalizedString.Id(Prefix + "SNAP_END_" + end.Kind);
+                AddMouseTooltip(m_SnapEnd);
             }
         }
 

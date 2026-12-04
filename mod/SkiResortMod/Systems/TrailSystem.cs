@@ -12,8 +12,11 @@
 //   * Delete: riders first (ReleaseRidersOn, the S1a seam; L1's removal policy), the refund of m_Paid, a snapshot for undo, then the
 //     Deleted tag. NEVER DestroyEntity: the NameSystem drops a custom name only on Deleted (NameSystem.cs:176-197, 1.7.0f1); CleanUpSystem
 //     destroys the entity at the end of the frame (PrepareCleanUpSystem.cs:21-51). Preflight TRAILDEL.
-//   * Undo (this session, TrailRules.UndoDepth deep, cleared at load): a created trail is deleted with its refund; a deleted trail is
-//     re-created from its snapshot (every saved field as it was, spares included) and its refund is charged back.
+//   * Undo (this session, TrailRules.UndoDepth deep, cleared at load): one step per action; it books the step's money back, deletes what
+//     the step created, restores what it changed in place and re-creates what it deleted (every saved field as it was, spares included).
+//   * Edits (T2b, TrailSystem.Edit.cs): the handles' new shape, split at a node, join two chained trails, cut one section out, the kind and
+//     feature flags. Section by section, like lifts: never a delete and redraw. Money through m_Paid; a geometry edit clears the pinned
+//     band (W21). Junctions are rebuilt from the end points (TrailEditRules.FindJunctions), never saved.
 //   * Sweep (every SweepFrames): a trail whose sign is Null or gone re-links free to the nearest sign in the tether (the 1.0.x paid-orphan
 //     rule). What a deleted sign does to its trails (cascade or orphan) is T2c's consumer parity; until then they become orphans.
 //   * Load: one census line (trails, points, paid, kinds, orphans, malformed buffers) and the 1.0.6 husk count (SkiRunBinding without Area
@@ -56,6 +59,7 @@ namespace SkiResortMod.Systems
         /// <summary>What a deleted trail was, for undo: every saved component as read (spare rule), its custom name and its refund.</summary>
         private sealed class Snapshot
         {
+            public Entity Entity;
             public SkiTrail Trail;
             public SkiTrailPoint[] Points;
             public bool HasBinding, HasName, HasStamp;
@@ -66,13 +70,20 @@ namespace SkiResortMod.Systems
             public int Refunded;
         }
 
+        /// <summary>One undo step: what it created, changed in place and deleted, and the money it took. Undo books -Charged (a refund
+        /// when the step charged, a charge back when it refunded; refused, and kept on the stack, when the city cannot pay), then deletes
+        /// what it created, restores what it changed and re-creates what it deleted (T2b: one step per create, delete, edit, split, join,
+        /// cut or feature change).</summary>
         private sealed class UndoStep
         {
-            public Entity Created;        // a create (undo = delete with refund)
-            public Snapshot Deleted;      // a delete (undo = re-create, refund charged back)
+            public string What;
+            public readonly List<Entity> Created = new List<Entity>();
+            public readonly List<KeyValuePair<Entity, Snapshot>> Changed = new List<KeyValuePair<Entity, Snapshot>>();
+            public readonly List<Snapshot> Deleted = new List<Snapshot>();
+            public int Charged;
         }
 
-        private enum Op : byte { Create, Delete, Undo, Rename }
+        private enum Op : byte { Create, Delete, Undo, Rename, Edit, Split, Join, Cut, Features }
 
         private sealed class Request
         {
@@ -80,7 +91,9 @@ namespace SkiResortMod.Systems
             public TrailShape Shape;
             public byte Kind;
             public int Flags;
-            public Entity Target;
+            public int Mask;
+            public int Index, Index2;
+            public Entity Target, Other;
             public string Text;
             public string Source;
         }
@@ -108,6 +121,8 @@ namespace SkiResortMod.Systems
         /// <summary>The last result for the tool's notice line: a LocaleEN key SkiResort.Trail.* and its money value, and the frame.</summary>
         public string NoticeKey { get; private set; }
         public int NoticeMoney { get; private set; }
+        /// <summary>The ring band of a built or edited trail (W17), Flat when the notice has none.</summary>
+        public SlopeBand NoticeBand { get; private set; }
         public int NoticeFrame { get; private set; } = -100000;
 
         /// <summary>Created / deleted / undone this load (the dev report).</summary>
@@ -245,6 +260,21 @@ namespace SkiResortMod.Systems
                         Mod.Log.Info($"{Tag} [rename] {Id(r.Target)} \"{r.Text}\" ({r.Source})");
                     }
                     break;
+                case Op.Edit:
+                    Edit(r.Target, r.Shape, r.Text, r.Source);
+                    break;
+                case Op.Split:
+                    SplitAt(r.Target, r.Index, r.Source);
+                    break;
+                case Op.Join:
+                    JoinTrails(r.Target, r.Other, r.Source);
+                    break;
+                case Op.Cut:
+                    CutSection(r.Target, r.Index, r.Index2, r.Source);
+                    break;
+                case Op.Features:
+                    SetFeatures(r.Target, r.Kind, r.Mask, r.Flags, r.Source);
+                    break;
             }
         }
 
@@ -274,6 +304,9 @@ namespace SkiResortMod.Systems
                 return Entity.Null;
             }
             TrailProfile profile = ProfileOf(shape);
+            // W17: the band of a new trail is the area rater's on its outline ring (the catalog's and the hub's), rated once per stroke
+            // end; the steepest window stays the live readout while drawing. Without terrain heights the window band stands in.
+            SlopeBand band = RateRing(shape, out SlopeBand ringBand, out float _) ? ringBand : profile.Band;
             int day = SkiDayRules.DayKey(m_Time.year, m_Time.normalizedDate, m_Time.daysPerYear);
             Entity e = EntityManager.CreateEntity();
             EntityManager.AddComponentData(e, SkiTrail.New(kind, flags, TrailRules.DefaultStepCm, fee, day));
@@ -285,18 +318,22 @@ namespace SkiResortMod.Systems
             byte bindFlags = (byte)(SkiRunBinding.FlagPaid | SkiRunBinding.FlagStepsKnown | TrailRules.PaidStepsOf(kind, flags));
             EntityManager.AddComponentData(e, new SkiRunBinding(gate, bindFlags, 0));
             EntityManager.AddComponentData(e, new SkiRulesStamp(SkiRulesLevel.Current));
-            int nameIndex = PickName(shape, profile.Band, kind, out byte form);
+            int nameIndex = PickName(shape, band, kind, out byte form);
             EntityManager.AddComponentData(e, new SkiRunName(nameIndex, form));
             if (pushUndo)
-                PushUndo(new UndoStep { Created = e });
+            {
+                var step = new UndoStep { What = "create", Charged = fee };
+                step.Created.Add(e);
+                PushUndo(step);
+            }
             LastCreated = e;
             Created++;
             Version++;
-            Notice("BUILT", fee);
+            Notice("BUILT", fee, band);
             Mod.Log.Info($"{Tag} [create] {Id(e)} kind {kind} flags 0x{flags:X}: {shape.Count} points, {profile.LengthM:F0} m, width " +
                          $"{profile.MinWidthM:F0}-{profile.MaxWidthM:F0} m, {area / 10000f:F2} ha, drop {profile.DropM:F0} m, steepest " +
-                         $"{TrailRules.GradeWindowM:F0} m {profile.MaxGrade:P0} = {profile.Band}; fee {fee} (m_Paid), sign {Id(gate)}, name " +
-                         $"{nameIndex}; day {day} ({source})");
+                         $"{TrailRules.GradeWindowM:F0} m {profile.MaxGrade:P0} = {profile.Band} (window), rated {band} (ring); fee {fee} " +
+                         $"(m_Paid), sign {Id(gate)}, name {nameIndex}; day {day} ({source})");
             return e;
         }
 
@@ -335,7 +372,11 @@ namespace SkiResortMod.Systems
             AddMoney(snap.Refunded);
             EntityManager.AddComponent<Deleted>(trail);
             if (pushUndo)
-                PushUndo(new UndoStep { Deleted = snap });
+            {
+                var step = new UndoStep { What = "delete", Charged = -snap.Refunded };
+                step.Deleted.Add(snap);
+                PushUndo(step);
+            }
             DeletedCount++;
             Version++;
             Notice("DELETED", snap.Refunded);
@@ -365,6 +406,7 @@ namespace SkiResortMod.Systems
         {
             var s = new Snapshot
             {
+                Entity = trail,
                 Trail = EntityManager.GetComponentData<SkiTrail>(trail),
                 HasBinding = EntityManager.TryGetComponent(trail, out SkiRunBinding b),
                 HasName = EntityManager.TryGetComponent(trail, out SkiRunName n),
@@ -394,20 +436,55 @@ namespace SkiResortMod.Systems
             }
             UndoStep step = m_Undo[m_Undo.Count - 1];
             m_Undo.RemoveAt(m_Undo.Count - 1);
-            if (step.Deleted == null)
-            {
-                if (Delete(step.Created, "undo of a create, " + source, false))
-                    Undone++;
-                return;
-            }
-            Snapshot s = step.Deleted;
-            if (!TryPay(s.Refunded, out long money))
+            int back = -step.Charged;   // > 0: the city gets it back; < 0: the undo charges it back
+            if (back < 0 && !TryPay(-back, out long money))
             {
                 m_Undo.Add(step);   // keep it: the player may undo once the money is there
-                Notice("REFUSE_UNDO_MONEY", s.Refunded);
-                Mod.Log.Info($"{Tag} [undo] refused: the re-created trail charges back {s.Refunded}, the city has {money} ({source})");
+                Notice("REFUSE_UNDO_MONEY", -back);
+                Mod.Log.Info($"{Tag} [undo] refused: undoing the {step.What} charges back {-back}, the city has {money} ({source})");
                 return;
             }
+            if (back > 0)
+                AddMoney(back);
+            Entity keeper = step.Changed.Count > 0 ? step.Changed[0].Key : Entity.Null;
+            // 1. What the step created goes (its glade trees back to the trail it was cut from first: the cleanup deletes a deleted trail's trees)
+            int removed = 0;
+            foreach (Entity c in step.Created)
+            {
+                if (!IsLiveTrail(c))
+                    continue;
+                if (keeper != Entity.Null && IsLiveTrail(keeper))
+                    MoveTrees(c, keeper, null, null);
+                ReleaseOne(c, "undo of a " + step.What);
+                EntityManager.AddComponent<Deleted>(c);
+                removed++;
+            }
+            // 2. What it changed comes back in place (every saved field as it was, spares included)
+            foreach (KeyValuePair<Entity, Snapshot> ch in step.Changed)
+                if (IsLiveTrail(ch.Key))
+                    Restore(ch.Key, ch.Value);
+            // 3. What it deleted is re-created (a new entity: later steps of the stack follow it)
+            int recreated = 0;
+            foreach (Snapshot s in step.Deleted)
+            {
+                Entity old = s.Entity;
+                Entity e = Recreate(s);
+                Remap(old, e);
+                if (keeper != Entity.Null && IsLiveTrail(keeper))
+                    MoveTrees(keeper, e, RunSourceRules.TrailRing(ShapeOf(s.Points)), RunSourceRules.TrailRing(ShapeOf(keeper)));
+                recreated++;
+            }
+            Undone++;
+            Version++;
+            Notice(back < 0 ? "UNDONE" : back > 0 ? "UNDONE_REFUND" : "UNDONE_FREE", math.abs(back));
+            Mod.Log.Info($"{Tag} [undo] the {step.What}: {removed} removed, {step.Changed.Count} restored, {recreated} re-created, money " +
+                         $"{(back >= 0 ? "+" : "")}{back} ({source})");
+        }
+
+        /// <summary>A deleted trail from its snapshot: every saved field as it was, the sign re-linked when it is gone, a name pick when the
+        /// index was taken meanwhile, the custom name. No money (the undo step books it).</summary>
+        private Entity Recreate(Snapshot s)
+        {
             Entity e = EntityManager.CreateEntity();
             EntityManager.AddComponentData(e, s.Trail);   // the whole saved value as it was (spares and unknown bits included)
             DynamicBuffer<SkiTrailPoint> buf = EntityManager.AddBuffer<SkiTrailPoint>(e);
@@ -433,10 +510,40 @@ namespace SkiResortMod.Systems
             if (!string.IsNullOrEmpty(s.CustomName))
                 m_Names.SetCustomName(e, s.CustomName);
             LastCreated = e;
-            Undone++;
-            Version++;
-            Notice("UNDONE", s.Refunded);
-            Mod.Log.Info($"{Tag} [undo] re-created {Id(e)} from its snapshot: {s.Points.Length} points, charged back {s.Refunded} ({source})");
+            Mod.Log.Info($"{Tag} [undo] re-created {Id(e)} (was {Id(s.Entity)}) from its snapshot: {s.Points.Length} points");
+            return e;
+        }
+
+        /// <summary>A changed trail back as its snapshot (SkiTrail, the points, the binding with today's gate). In place: same entity.</summary>
+        private void Restore(Entity e, Snapshot s)
+        {
+            EntityManager.SetComponentData(e, s.Trail);
+            DynamicBuffer<SkiTrailPoint> buf = EntityManager.GetBuffer<SkiTrailPoint>(e);
+            buf.ResizeUninitialized(s.Points.Length);
+            for (int i = 0; i < s.Points.Length; i++)
+                buf[i] = s.Points[i];
+            if (s.HasBinding && EntityManager.TryGetComponent(e, out SkiRunBinding now))
+            {
+                SkiRunBinding b = s.Binding;
+                b.m_Gate = now.m_Gate;   // the sign link is the sweep's, not the snapshot's
+                EntityManager.SetComponentData(e, b);
+            }
+        }
+
+        /// <summary>Later undo steps that name <paramref name="from"/> follow its re-created entity.</summary>
+        private void Remap(Entity from, Entity to)
+        {
+            if (from == Entity.Null)
+                return;
+            foreach (UndoStep st in m_Undo)
+            {
+                for (int i = 0; i < st.Created.Count; i++)
+                    if (st.Created[i] == from)
+                        st.Created[i] = to;
+                for (int i = 0; i < st.Changed.Count; i++)
+                    if (st.Changed[i].Key == from)
+                        st.Changed[i] = new KeyValuePair<Entity, Snapshot>(to, st.Changed[i].Value);
+            }
         }
 
         private void PushUndo(UndoStep step)
@@ -551,7 +658,9 @@ namespace SkiResortMod.Systems
                 }
             }
             int husks = m_Husks.CalculateEntityCount();
-            Mod.Log.Info($"{Tag} [census] load: {trails} trail(s), {points} points, paid {paid}; kinds groomed {kinds[1]}, natural {kinds[2]}, " +
+            IReadOnlyList<TrailJunction> js = Junctions();
+            Mod.Log.Info($"{Tag} [census] load: {trails} trail(s), {points} points, paid {paid}; {js.Count} junction(s) at " +
+                         $"{JunctionPointCount} point(s) (rebuilt from the end points, never saved); kinds groomed {kinds[1]}, natural {kinds[2]}, " +
                          $"cat track {kinds[3]}, bowl {kinds[4]}, unknown {kinds[0]}; {orphans} without a live sign (re-linked by the sweep), " +
                          $"{malformed} with under 2 points (kept, never deleted on load), {husks} husk(s) with SkiRunBinding and neither Area " +
                          $"nor SkiTrail (a 1.1 trail through 1.0.6; T5 removes them)");
@@ -670,10 +779,11 @@ namespace SkiResortMod.Systems
         /// <summary>The money the city has now (long.MaxValue without a city or PlayerMoney): the tool's cost color.</summary>
         internal long CityMoney => Money();
 
-        private void Notice(string key, int money)
+        private void Notice(string key, int money, SlopeBand band = SlopeBand.Flat)
         {
             NoticeKey = key;
             NoticeMoney = money;
+            NoticeBand = band;
             NoticeFrame = UnityEngine.Time.frameCount;
         }
 
