@@ -1,0 +1,147 @@
+{
+  "name": "SkiTrailMapBoardB",
+  "written_utc": "2026-12-04T21:40:14Z",
+  "blender": "5.3.0",
+  "files": {
+    "SkiTrailMapBoardB.fbx": {
+      "bytes": 23404,
+      "sha1": "e5be06a647d1c60147d6d8f4058ef3a3a51f0e45"
+    },
+    "SkiTrailMapBoardB_BaseColor.png": {
+      "bytes": 367199,
+      "sha1": "72ce2372cb18bf5b5c1447abef960728c4da2cff"
+    },
+    "SkiTrailMapBoardB_ControlMask.png": {
+      "bytes": 18578,
+      "sha1": "3f482da71773e1ad33f1a24a4cc5e5bf79dfe969"
+    },
+    "SkiTrailMapBoardB_MaskMap.png": {
+      "bytes": 133109,
+      "sha1": "330d28aeb6700f7ca5619965cf2858a678eb6607"
+    },
+    "SkiTrailMapBoardB_Normal.png": {
+      "bytes": 88130,
+      "sha1": "630ae8bd7cd1e0ca67c50e0c6e977eb31f8ce072"
+    },
+    "settings.json": {
+      "bytes": 2,
+      "sha1": "bf21a9e8fbc5a3846fb05b4fa0859e0917b2202f"
+    }
+  },
+  "generator": "assets/blender/junction_signs.py",
+  "args": [
+    "--out",
+    "../import/junction/B",
+    "--export"
+  ],
+  "ticket": "T324 art B",
+  "kind": "prop (code-placed by the T324 sign system, never saved)",
+  "object_prefabs": [
+    "SkiTrailMapBoard"
+  ],
+  "mesh_prefab": "SkiTrailMapBoardB Mesh",
+  "tris": {
+    "LOD0": 166
+  },
+  "lod0_cap": 200,
+  "lods": "LOD0 only",
+  "texture_px": 1024,
+  "maps": [
+    "BaseColor",
+    "Normal",
+    "MaskMap",
+    "ControlMask"
+  ],
+  "pack_scale": 0.765,
+  "bounds_m": {
+    "min": [
+      -1.22,
+      -0.75,
+      -0.3008
+    ],
+    "max": [
+      1.22,
+      2.877,
+      0.3008
+    ]
+  },
+  "contracts": {
+    "tris": 166,
+    "cap": 200,
+    "verts": 126,
+    "faces": 85,
+    "bounds_blender_m": [
+      [
+        -1.22,
+        -0.3008,
+        -0.75
+      ],
+      [
+        1.22,
+        0.3008,
+        2.877
+      ]
+    ],
+    "px_per_m": {
+      "bark_post_lo": 153.1,
+      "bark_post_hi": 153.1,
+      "panel-x": 153.1,
+      "panel+x": 153.1,
+      "panel-z": 153.1,
+      "panel+z": 153.1,
+      "panelL": 459.2,
+      "panelbackL": 122.4,
+      "panelR": 459.2,
+      "panelbackR": 122.4,
+      "frame0-x": 191.3,
+      "frame0+x": 191.3,
+      "frame0-y": 191.3,
+      "frame0-z": 191.3,
+      "frame0+z": 191.3,
+      "frame1-x": 191.3,
+      "frame1+x": 191.3,
+      "frame1-y": 191.3,
+      "frame1-z": 191.3,
+      "frame1+z": 191.3,
+      "frame2-x": 191.3,
+      "frame2+x": 191.3,
+      "frame2-y": 191.3,
+      "frame3-x": 191.3,
+      "frame3+x": 191.3,
+      "frame3-y": 191.3,
+      "roof_f-x": 153.1,
+      "roof_f+x": 153.1,
+      "roof_f-y": 153.1,
+      "roof_f+y": 153.1,
+      "roof_f-z": 153.1,
+      "roof_f+z": 153.1,
+      "roof_b-x": 153.1,
+      "roof_b+x": 153.1,
+      "roof_b-y": 153.1,
+      "roof_b+y": 153.1,
+      "roof_b-z": 153.1,
+      "roof_b+z": 153.1,
+      "gable-1o": 153.1,
+      "gable-1i": 153.1,
+      "gable+1o": 153.1,
+      "gable+1i": 153.1,
+      "ridge-x": 137.7,
+      "ridge+x": 137.7,
+      "ridge-y": 137.7,
+      "ridge+y": 137.7,
+      "ridge-z": 137.7
+    }
+  },
+  "facing": "readable side = prefab +Z (Blender -Y)",
+  "code_contract": {
+    "posts_sink_m": 0.75
+  },
+  "color_properties_surgery": null,
+  "validation": {
+    "errors": 0,
+    "warnings": 1,
+    "warn_list": [
+      "fbx-extent: SkiTrailMapBoardB.fbx: geometry 75.0 cm below y = 0"
+    ]
+  }
+}

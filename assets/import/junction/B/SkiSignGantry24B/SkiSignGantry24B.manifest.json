@@ -1,0 +1,166 @@
+{
+  "name": "SkiSignGantry24B",
+  "written_utc": "2026-12-04T21:40:11Z",
+  "blender": "5.3.0",
+  "files": {
+    "SkiSignGantry24B.fbx": {
+      "bytes": 23468,
+      "sha1": "0b0d5cec3b3253b1ed80a3b6d072eb157262f095"
+    },
+    "SkiSignGantry24B_BaseColor.png": {
+      "bytes": 72099,
+      "sha1": "0a84450ffcdc773e01978bd7e294ebd3938f1daf"
+    },
+    "SkiSignGantry24B_ControlMask.png": {
+      "bytes": 4836,
+      "sha1": "4a12ebc1072ce2cffe126d5d5150ac60563c4561"
+    },
+    "SkiSignGantry24B_MaskMap.png": {
+      "bytes": 14073,
+      "sha1": "567c38087b5ca40fc6d6ade693a7faa40da1a64a"
+    },
+    "SkiSignGantry24B_Normal.png": {
+      "bytes": 64022,
+      "sha1": "3b7bc894e00faf24da4ceff7a7314060d55970fd"
+    },
+    "settings.json": {
+      "bytes": 2,
+      "sha1": "bf21a9e8fbc5a3846fb05b4fa0859e0917b2202f"
+    }
+  },
+  "generator": "assets/blender/junction_signs.py",
+  "args": [
+    "--out",
+    "../import/junction/B",
+    "--export"
+  ],
+  "ticket": "T324 art B",
+  "kind": "prop (code-placed by the T324 sign system, never saved)",
+  "object_prefabs": [
+    "SkiSignGantry24"
+  ],
+  "mesh_prefab": "SkiSignGantry24B Mesh",
+  "tris": {
+    "LOD0": 176
+  },
+  "lod0_cap": 200,
+  "lods": "LOD0 only",
+  "texture_px": 512,
+  "maps": [
+    "BaseColor",
+    "Normal",
+    "MaskMap",
+    "ControlMask"
+  ],
+  "pack_scale": 0.509,
+  "bounds_m": {
+    "min": [
+      -1.63,
+      -0.75,
+      -0.13
+    ],
+    "max": [
+      1.63,
+      4.1741,
+      0.13
+    ]
+  },
+  "contracts": {
+    "tris": 176,
+    "cap": 200,
+    "verts": 122,
+    "faces": 96,
+    "bounds_blender_m": [
+      [
+        -1.63,
+        -0.13,
+        -0.75
+      ],
+      [
+        1.63,
+        0.13,
+        4.1741
+      ]
+    ],
+    "px_per_m": {
+      "bark_post_lo": 152.6,
+      "bark_post_hi": 152.6,
+      "end+1": 152.6,
+      "end-1": 152.6,
+      "bark_beam_lo": 152.6,
+      "bark_beam_hi": 152.6,
+      "eye00-x": 152.6,
+      "eye00+x": 152.6,
+      "eye00-y": 152.6,
+      "eye00+y": 152.6,
+      "eye00-z": 152.6,
+      "eye01-x": 152.6,
+      "eye01+x": 152.6,
+      "eye01-y": 152.6,
+      "eye01+y": 152.6,
+      "eye01-z": 152.6,
+      "eye10-x": 152.6,
+      "eye10+x": 152.6,
+      "eye10-y": 152.6,
+      "eye10+y": 152.6,
+      "eye10-z": 152.6,
+      "eye11-x": 152.6,
+      "eye11+x": 152.6,
+      "eye11-y": 152.6,
+      "eye11+y": 152.6,
+      "eye11-z": 152.6
+    }
+  },
+  "facing": "readable side = prefab +Z (Blender -Y)",
+  "code_contract": {
+    "stack": "two-sided (back-to-back)",
+    "hang_rows": [
+      {
+        "origin_game": [
+          0.0,
+          3.905,
+          0.03
+        ],
+        "blade_facing": "+Z"
+      },
+      {
+        "origin_game": [
+          0.0,
+          3.905,
+          -0.03
+        ],
+        "blade_facing": "-Z (yaw 180)"
+      }
+    ],
+    "blade_k_origin": "hang row origin - (0, k * pitch, 0)",
+    "pitch_m": 0.38,
+    "stack_max": 5,
+    "lowest_blade_bottom_m": 2.005,
+    "blade_widths": [
+      0.9,
+      1.6,
+      2.0
+    ],
+    "post_centers_x_game": [
+      1.33,
+      -1.33
+    ],
+    "posts_sink_m": 0.75,
+    "max_fall_across_posts_m": 1.5,
+    "rules": [
+      "One blade width per gantry: every row of one gantry uses the same width, so arrows and symbols form columns.",
+      "Without Write Everywhere every row is the 0.9 stub (SkiSignBlade09L / R / C: arrow + symbol, no name field).",
+      "With WE: Gantry18 hangs 16 blades, Gantry24 hangs 20 blades (16 when every name fits).",
+      "Side per row: L / R for a turn to the viewer's left / right, C for ahead; the symbol plate sits at single_symbol_origin (double: double_symbol_origin).",
+      "Gantry24 (two-sided): row k of the back stack pairs with row k of the front stack at the same width. Prefer equal row counts; a difference of one row is allowed (the longer side's last blade shows a finished back: rim, bolts); two or more rows apart = use two Gantry18 instead."
+    ]
+  },
+  "color_properties_surgery": null,
+  "validation": {
+    "errors": 0,
+    "warnings": 1,
+    "warn_list": [
+      "fbx-extent: SkiSignGantry24B.fbx: geometry 75.0 cm below y = 0"
+    ]
+  }
+}

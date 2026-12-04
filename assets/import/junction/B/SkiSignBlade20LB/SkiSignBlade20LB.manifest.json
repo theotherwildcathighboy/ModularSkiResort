@@ -1,0 +1,201 @@
+{
+  "name": "SkiSignBlade20LB",
+  "written_utc": "2026-12-04T21:40:12Z",
+  "blender": "5.3.0",
+  "files": {
+    "SkiSignBlade20LB.fbx": {
+      "bytes": 15660,
+      "sha1": "e4fdd718ae35098da3ae9e94959c7371c292e060"
+    },
+    "SkiSignBlade20LB_BaseColor.png": {
+      "bytes": 20066,
+      "sha1": "a161c33c17c42d7f3dd7431c3ec27fbec99221a3"
+    },
+    "SkiSignBlade20LB_ControlMask.png": {
+      "bytes": 7457,
+      "sha1": "d6cd4b810931c98a50ed736b5d4d8a850ded6850"
+    },
+    "SkiSignBlade20LB_MaskMap.png": {
+      "bytes": 23777,
+      "sha1": "0226f0236f1a2195891aa4749119e0284e64e221"
+    },
+    "SkiSignBlade20LB_Normal.png": {
+      "bytes": 6988,
+      "sha1": "b53ef50dcdb885aca44e35685647307c4285259c"
+    },
+    "settings.json": {
+      "bytes": 2,
+      "sha1": "bf21a9e8fbc5a3846fb05b4fa0859e0917b2202f"
+    }
+  },
+  "generator": "assets/blender/junction_signs.py",
+  "args": [
+    "--out",
+    "../import/junction/B",
+    "--export"
+  ],
+  "ticket": "T324 art B",
+  "kind": "prop (code-placed by the T324 sign system, never saved)",
+  "object_prefabs": [
+    "SkiSignBlade20LiftL",
+    "SkiSignBlade20TrailL"
+  ],
+  "mesh_prefab": "SkiSignBlade20LB Mesh",
+  "tris": {
+    "LOD0": 46
+  },
+  "lod0_cap": 60,
+  "lods": "LOD0 only",
+  "texture_px": 512,
+  "maps": [
+    "BaseColor",
+    "Normal",
+    "MaskMap",
+    "ControlMask"
+  ],
+  "pack_scale": 0.415,
+  "bounds_m": {
+    "min": [
+      -1.0,
+      -0.38,
+      -0.0125
+    ],
+    "max": [
+      1.0,
+      0.0,
+      0.0125
+    ]
+  },
+  "contracts": {
+    "tris": 46,
+    "cap": 60,
+    "verts": 31,
+    "faces": 26,
+    "bounds_blender_m": [
+      [
+        -1.0,
+        -0.0125,
+        -0.38
+      ],
+      [
+        1.0,
+        0.0125,
+        0.0
+      ]
+    ],
+    "px_per_m": {
+      "face": 248.9,
+      "back": 165.9,
+      "edge0": 165.9,
+      "edge1": 165.9,
+      "edge2": 165.9,
+      "edge3": 165.9,
+      "edge4": 165.9,
+      "strap0-x": 186.7,
+      "strap0+x": 186.7,
+      "strap0-y": 186.7,
+      "strap0+y": 186.7,
+      "strap0+z": 186.7,
+      "strap1-x": 186.7,
+      "strap1+x": 186.7,
+      "strap1-y": 186.7,
+      "strap1+y": 186.7,
+      "strap1+z": 186.7
+    }
+  },
+  "facing": "readable side = prefab +Z (Blender -Y)",
+  "code_contract": {
+    "origin": "hang point (strap tops, blade mid-plane)",
+    "side": "L",
+    "points_to": "viewer's left (game +X)",
+    "arrow": "painted (left) on the flush panel at [0.72, -0.22, 0.0125]",
+    "front_face_z_game": 0.0125,
+    "face_center_y_game": -0.22,
+    "pitch_m": 0.38,
+    "color_rows": [
+      "Lift",
+      "Trail"
+    ],
+    "plates_mount": "plate origin (its back center) on the front face: z_game = front_face_z_game",
+    "single_symbol_origin_game": [
+      0.41,
+      -0.22,
+      0.0125
+    ],
+    "double_symbol_origin_game": [
+      0.34,
+      -0.22,
+      0.0125
+    ],
+    "name_field_x_game": [
+      -0.955,
+      0.09
+    ],
+    "name_field_width_m": 1.045,
+    "object_prefabs": [
+      "SkiSignBlade20LiftL",
+      "SkiSignBlade20TrailL"
+    ]
+  },
+  "color_properties_surgery": {
+    "slot": "G = slot 2 = m_Colors[1]",
+    "rows_srgb": [
+      {
+        "row": 0,
+        "name": "Lift",
+        "m_Colors": [
+          [
+            0.25,
+            0.26,
+            0.275,
+            1
+          ],
+          [
+            0.11,
+            0.115,
+            0.12,
+            1
+          ],
+          [
+            1,
+            1,
+            1,
+            1
+          ]
+        ]
+      },
+      {
+        "row": 1,
+        "name": "Trail",
+        "m_Colors": [
+          [
+            0.25,
+            0.26,
+            0.275,
+            1
+          ],
+          [
+            0.6667,
+            0.7059,
+            0.7451,
+            1
+          ],
+          [
+            1,
+            1,
+            1,
+            1
+          ]
+        ]
+      }
+    ],
+    "pick": "by seed (TrailSignSystem.SeedOf idiom)"
+  },
+  "validation": {
+    "errors": 0,
+    "warnings": 1,
+    "warn_list": [
+      "fbx-extent: SkiSignBlade20LB.fbx: geometry 38.0 cm below y = 0"
+    ]
+  }
+}

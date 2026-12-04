@@ -1,0 +1,196 @@
+{
+  "name": "SkiSignBlade09RB",
+  "written_utc": "2026-12-04T21:40:11Z",
+  "blender": "5.3.0",
+  "files": {
+    "SkiSignBlade09RB.fbx": {
+      "bytes": 15596,
+      "sha1": "12f48007f0934142887829c4fd5e66ed47786ee2"
+    },
+    "SkiSignBlade09RB_BaseColor.png": {
+      "bytes": 28546,
+      "sha1": "7308214461b8cb3fce07be7df5973e05b966dd77"
+    },
+    "SkiSignBlade09RB_ControlMask.png": {
+      "bytes": 9000,
+      "sha1": "d619c1f2d0c24e70a13f90f77148ed0ffd1a7cea"
+    },
+    "SkiSignBlade09RB_MaskMap.png": {
+      "bytes": 33807,
+      "sha1": "40f221bf14613b762a97dee55fa6ee2d2ff55b5b"
+    },
+    "SkiSignBlade09RB_Normal.png": {
+      "bytes": 7599,
+      "sha1": "ffa184f87c0f6129d6c0e6871371d556ba230a7c"
+    },
+    "settings.json": {
+      "bytes": 2,
+      "sha1": "bf21a9e8fbc5a3846fb05b4fa0859e0917b2202f"
+    }
+  },
+  "generator": "assets/blender/junction_signs.py",
+  "args": [
+    "--out",
+    "../import/junction/B",
+    "--export"
+  ],
+  "ticket": "T324 art B",
+  "kind": "prop (code-placed by the T324 sign system, never saved)",
+  "object_prefabs": [
+    "SkiSignBlade09R"
+  ],
+  "mesh_prefab": "SkiSignBlade09RB Mesh",
+  "tris": {
+    "LOD0": 46
+  },
+  "lod0_cap": 60,
+  "lods": "LOD0 only",
+  "texture_px": 512,
+  "maps": [
+    "BaseColor",
+    "Normal",
+    "MaskMap",
+    "ControlMask"
+  ],
+  "pack_scale": 0.901,
+  "bounds_m": {
+    "min": [
+      -0.45,
+      -0.38,
+      -0.0125
+    ],
+    "max": [
+      0.45,
+      0.0,
+      0.0125
+    ]
+  },
+  "contracts": {
+    "tris": 46,
+    "cap": 60,
+    "verts": 31,
+    "faces": 26,
+    "bounds_blender_m": [
+      [
+        -0.45,
+        -0.0125,
+        -0.38
+      ],
+      [
+        0.45,
+        0.0125,
+        0.0
+      ]
+    ],
+    "px_per_m": {
+      "face": 540.6,
+      "back": 360.4,
+      "edge0": 360.4,
+      "edge1": 360.4,
+      "edge2": 360.4,
+      "edge3": 360.4,
+      "edge4": 360.4,
+      "strap0-x": 405.4,
+      "strap0+x": 405.4,
+      "strap0-y": 405.4,
+      "strap0+y": 405.4,
+      "strap0+z": 405.4,
+      "strap1-x": 405.4,
+      "strap1+x": 405.4,
+      "strap1-y": 405.4,
+      "strap1+y": 405.4,
+      "strap1+z": 405.4
+    }
+  },
+  "facing": "readable side = prefab +Z (Blender -Y)",
+  "code_contract": {
+    "origin": "hang point (strap tops, blade mid-plane)",
+    "side": "R",
+    "points_to": "viewer's right (game -X)",
+    "arrow": "painted (right) on the flush panel at [-0.17, -0.22, 0.0125]",
+    "front_face_z_game": 0.0125,
+    "face_center_y_game": -0.22,
+    "pitch_m": 0.38,
+    "color_rows": [
+      "Lift",
+      "Trail"
+    ],
+    "plates_mount": "plate origin (its back center) on the front face: z_game = front_face_z_game",
+    "single_symbol_origin_game": [
+      0.14,
+      -0.22,
+      0.0125
+    ],
+    "double_symbol_origin_game": [
+      0.21,
+      -0.22,
+      0.0125
+    ],
+    "name_field_x_game": null,
+    "name_field_width_m": 0.0,
+    "object_prefabs": [
+      "SkiSignBlade09R"
+    ]
+  },
+  "color_properties_surgery": {
+    "slot": "G = slot 2 = m_Colors[1]",
+    "rows_srgb": [
+      {
+        "row": 0,
+        "name": "Lift",
+        "m_Colors": [
+          [
+            0.25,
+            0.26,
+            0.275,
+            1
+          ],
+          [
+            0.11,
+            0.115,
+            0.12,
+            1
+          ],
+          [
+            1,
+            1,
+            1,
+            1
+          ]
+        ]
+      },
+      {
+        "row": 1,
+        "name": "Trail",
+        "m_Colors": [
+          [
+            0.25,
+            0.26,
+            0.275,
+            1
+          ],
+          [
+            0.6667,
+            0.7059,
+            0.7451,
+            1
+          ],
+          [
+            1,
+            1,
+            1,
+            1
+          ]
+        ]
+      }
+    ],
+    "pick": "by seed (TrailSignSystem.SeedOf idiom)"
+  },
+  "validation": {
+    "errors": 0,
+    "warnings": 1,
+    "warn_list": [
+      "fbx-extent: SkiSignBlade09RB.fbx: geometry 38.0 cm below y = 0"
+    ]
+  }
+}
