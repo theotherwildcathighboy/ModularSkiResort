@@ -259,6 +259,7 @@ function sameRunRow(a: RunRow, b: RunRow): boolean {
     a.valueFull === b.valueFull && a.bandValue === b.bandValue && a.sizeFactor === b.sizeFactor &&
     a.typeFactor === b.typeFactor && a.servedFactor === b.servedFactor &&
     a.gunSpacingM === b.gunSpacingM && a.lightSpacingM === b.lightSpacingM && a.trailKind === b.trailKind &&
+    a.paidSteps === b.paidSteps &&   // wave 3 (T7 found it): the paid-once lines read it
     a.entity?.index === b.entity?.index && a.entity?.version === b.entity?.version;
 }
 
