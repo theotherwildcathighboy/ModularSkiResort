@@ -319,13 +319,13 @@ type Game.Objects.ValidationHelpers class 2b126593b0
 type Game.OrbitCameraController class b7ac942b53
 type Game.Pathfind.ParkingLaneDataSystem class 67ff0adc99
 type Game.Pathfind.PathAccess enum e341c777cf None=0 Entry=1 Exit=2
-type Game.Pathfind.PathElement struct 47d795b39b m_Target:Entity m_TargetDelta:float2 m_Flags:PathElementFlags
-type Game.Pathfind.PathElementFlags enum c3af46c3ed Secondary=1 PathStart=2 Action=4 Return=8 Reverse=16 WaitPosition=32 Leader=64 Hangaround=128
+type Game.Pathfind.PathElement struct 47d795b39b burst:r:SkiCustodyHeal m_Target:Entity m_TargetDelta:float2 m_Flags:PathElementFlags
+type Game.Pathfind.PathElementFlags enum c3af46c3ed burst:r:SkiCustodyHeal Secondary=1 PathStart=2 Action=4 Return=8 Reverse=16 WaitPosition=32 Leader=64 Hangaround=128
 type Game.Pathfind.PathFlags enum 30e547f563 burst:r:SkiCoachSystem,SkiDaySystem Pending=1 Failed=2 Obsolete=4 Scheduled=8 Append=16 Updated=32 Stuck=64 WantsEvent=128 AddDestination=256 Debug=512 Divert=1024 DivertObsolete=2048 CachedObsolete=4096
 type Game.Pathfind.PathInformation struct d60090df3e m_Origin:Entity m_Destination:Entity m_Distance:float m_Duration:float m_TotalCost:float m_Methods:PathMethod m_State:PathFlags m_TargetAvailability:PathTargetAvailability
 type Game.Pathfind.PathMethod enum bee07f105e Pedestrian=1 Road=2 Parking=4 PublicTransportDay=8 Track=16 Taxi=32 CargoTransport=64 CargoLoading=128 Flying=256 PublicTransportNight=512 Boarding=1024 Offroad=2048 SpecialParking=4096 MediumRoad=8192 Bicycle=16384 BicycleParking=32768
 type Game.Pathfind.PathNode struct 1624920ef5 burst:r:SkiLodgeParkingSystem m_SearchKey:ulong
-type Game.Pathfind.PathOwner struct 8fc3643a68 burst:w:SkiCoachSystem,SkiDaySystem m_ElementIndex:int m_State:PathFlags
+type Game.Pathfind.PathOwner struct 8fc3643a68 burst:w:SkiCoachSystem,SkiCustodyHeal,SkiDaySystem m_ElementIndex:int m_State:PathFlags
 type Game.Pathfind.PathTargetAvailability enum c9f9a5b808 Unknown=0 HadTargets=1 NoStartTargets=2 NoEndTargets=3
 type Game.Pathfind.PathUtils class 4980bfa10d
 type Game.Pathfind.PathfindFlags enum 42a171e2a9 Stable=1 IgnoreFlow=2 ForceForward=4 ForceBackward=8 NoHeuristics=16 ParkingReset=32 Simplified=64 MultipleOrigins=128 MultipleDestinations=256 IgnoreExtraStartAccessRequirements=512 IgnoreExtraEndAccessRequirements=1024 IgnorePath=2048 SkipPathfind=4096 IgnoreParkPathCosts=8192
@@ -761,8 +761,8 @@ type Game.UpdateSystem class 407c5a78f3
 type Game.Vehicles.AmusementRideCart struct 351283dd60 burst:r:SkiCustodyHeal
 type Game.Vehicles.AmusementRideFlags enum f3ed8197c0 burst:r:SkiCustodyHeal None=0 AtStation=1 Departure=2 Running=4 Unloading=8 OutOfOrder=16 Stopping=32
 type Game.Vehicles.Bicycle struct fa78669bdc burst:r:SkiDaySystem
-type Game.Vehicles.Blocker struct 415b10adcd m_Blocker:Entity m_Type:BlockerType m_MaxSpeed:byte
-type Game.Vehicles.BlockerType enum 45e6b6bca8 None=0 Continuing=1 Crossing=2 Signal=3 Temporary=4 Limit=5 Caution=6 Spawn=7 Oncoming=8
+type Game.Vehicles.Blocker struct 415b10adcd burst:r:SkiCustodyHeal m_Blocker:Entity m_Type:BlockerType m_MaxSpeed:byte
+type Game.Vehicles.BlockerType enum 45e6b6bca8 burst:r:SkiCustodyHeal None=0 Continuing=1 Crossing=2 Signal=3 Temporary=4 Limit=5 Caution=6 Spawn=7 Oncoming=8
 type Game.Vehicles.CarCurrentLane struct 43b6e892b8 burst:w:SkiCoachSystem m_Lane:Entity m_ChangeLane:Entity m_CurvePosition:float3 m_LaneFlags:CarLaneFlags m_ChangeProgress:float m_Duration:float m_Distance:float m_LanePosition:float
 type Game.Vehicles.CarLaneFlags enum 437de119c6 burst:r:SkiCoachSystem EndOfPath=1 EndReached=2 UpdateOptimalLane=4 TransformTarget=8 ParkingSpace=16 EnteringRoad=32 Obsolete=64 Reserved=128 FixedLane=256 Waypoint=512 Checked=1024 GroupTarget=2048 Queue=4096 IgnoreBlocker=8192 IsBlocked=16384 QueueReached=32768 Validated=65536 Interruption=131072 TurnLeft=262144 TurnRight=524288 PushBlockers=1048576 HighBeams=2097152 RequestSpace=4194304 FixedStart=8388608 Connection=16777216 ResetSpeed=33554432 Area=67108864 Roundabout=134217728 CanReverse=268435456 ClearedForPathfind=536870912
 type Game.Vehicles.CarTypes enum 4f8c428622 None=0 PersonalCar=1 Taxi=2 PublicTransport=4 WorkCar=8 DeliveryTruck=16 Maintenance=32 Ambulance=64 Hearse=128 GarbageTruck=256 FireTruck=512 Police=1024 PostVan=2048
