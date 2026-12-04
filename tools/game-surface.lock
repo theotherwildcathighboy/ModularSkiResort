@@ -433,6 +433,7 @@ type Game.Prefabs.ObjectPrefab class 0b3dc04860
 type Game.Prefabs.ObjectRequirementElement struct d9fac0bdc0 m_Requirement:Entity m_Group:ushort m_Type:ObjectRequirementType m_RequireFlags:ObjectRequirementFlags m_ForbidFlags:ObjectRequirementFlags
 type Game.Prefabs.ObjectRequirementFlags enum fb9096d474 Renter=1 Children=2 Snow=4 Teens=8 GoodWealth=16 Dogs=32 Homeless=64
 type Game.Prefabs.ObjectRequirementType enum 82e490bf5a SelectOnly=1 IgnoreExplicit=2
+type Game.Prefabs.ObsoleteIdentifiers class dadc9e6964
 type Game.Prefabs.OverlayConfigurationData struct 23dd49ef1a
 type Game.Prefabs.OverlayConfigurationPrefab class 71fe60614c
 type Game.Prefabs.Park class 355800f36c

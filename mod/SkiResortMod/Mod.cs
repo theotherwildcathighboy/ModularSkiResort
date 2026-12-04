@@ -440,12 +440,13 @@ namespace SkiResortMod
             // the lists. ONE registration only: an UpdateAt as well would run it twice a frame (UpdateSystem.cs:158-176).
             updateSystem.UpdateBefore<SkiRunOutlineSystem, Game.Rendering.OverlayRenderSystem>(SystemUpdatePhase.Rendering);
 
-            // Ski Resort hub. All four run at UIUpdate (every frame, paused included, UIUpdateSystem.cs:17-20). The ORDER of these lines is
-            // load-bearing (plain UpdateAt runs in add order, UpdateSystem.cs:158-161). Sign names come first. SkiRunBindTriggerSystem
-            // queues them, and NameSystem.SetCustomName needs EndFrameBarrier (re-allowed at SystemOrder.cs:62). Then come the catalog, the
-            // stats and the hub, in that order. The hub's OnCreate runs here. userInterface.bindings exists by then (GameManager.cs:593,
-            // :618).
+            // Ski Resort hub. All five run at UIUpdate (every frame, paused included, UIUpdateSystem.cs:17-20). The ORDER of these lines is
+            // load-bearing (plain UpdateAt runs in add order, UpdateSystem.cs:158-161). Sign names come first, then trail names.
+            // SkiRunBindTriggerSystem and TrailSystem queue them, and NameSystem.SetCustomName needs EndFrameBarrier (re-allowed at
+            // SystemOrder.cs:62). Then come the catalog, the stats and the hub, in that order. The hub's OnCreate runs here.
+            // userInterface.bindings exists by then (GameManager.cs:593, :618).
             updateSystem.UpdateAt<SkiSignNameSystem>(SystemUpdatePhase.UIUpdate);
+            updateSystem.UpdateAt<TrailNameSystem>(SystemUpdatePhase.UIUpdate);
             updateSystem.UpdateAt<SkiRunCatalogSystem>(SystemUpdatePhase.UIUpdate);
             updateSystem.UpdateAt<SkiResortStatsSystem>(SystemUpdatePhase.UIUpdate);
             updateSystem.UpdateAt<SkiResortHubUISystem>(SystemUpdatePhase.UIUpdate);

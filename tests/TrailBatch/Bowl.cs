@@ -11,6 +11,9 @@
 // - TB-B9 money: a bowl pays the natural piste fee by its area; an edit pays the delta only
 // - TB-B10 the snow share: coverage-weighted, unmeasured samples count nowhere, none measured = NaN
 // - TB-B11 the drape mesh data and TB-B12 the snow sample points
+// - TB-B13 / TB-B14 (wave-2 merge, after wave 1's TrailRules.UndoMoney, TB-25): a bowl create + undo and a cut-out + undo book money
+//         through ChargedForCost / UndoMoney (each nets 0, a redo books the step alone); the cut-out pays 0 and keeps m_Paid, and its
+//         undo restores the mask from the snapshot rows
 
 using System;
 using System.Collections.Generic;
@@ -34,6 +37,7 @@ namespace TrailBatch
             BowlMoney();
             BowlSnow();
             BowlDrapeAndSamples();
+            BowlUndoMoney();
         }
 
         private static CoverageMask DiscMask(float2 c, float r) => DiscMask(c, r, CoverageRules.DefaultStepCm);
@@ -298,6 +302,46 @@ namespace TrailBatch
             foreach (float3 p in pts)
                 weights &= p.z >= CoverageRules.InsideValue / 255f - 1e-4f && p.z <= 1f && m.At(p.xy) >= CoverageRules.InsideValue;
             Check(weights, "TB-B12", "a snow sample outside the bowl or with a weight out of range");
+        }
+
+        /// <summary>TB-B13 / TB-B14: the money of a bowl step and its undo (TrailSystem.Bowls: CreateBowl pushes ChargedForCost(fee), EditBowl
+        /// ChargedForCost(EditCharge); Undo books TrailRules.UndoMoney(Charged) and restores the snapshot's coverage rows).</summary>
+        private static void BowlUndoMoney()
+        {
+            CoverageMask m = DiscMask(new float2(-2400f, 1800f), 220f);
+            float area = CoverageRules.AreaM2(m);
+            int fee = TrailRules.Fee(TrailRules.TrailBowl, 0, area);
+            int create = TrailRules.ChargedForCost(fee);
+            Check(fee > 0 && TrailRules.StepMoney(create) == -fee, "TB-B13", $"a bowl create takes its fee {fee}");
+            Check(TrailRules.StepMoney(create) + TrailRules.UndoMoney(create) == 0 && TrailRules.UndoMoney(create) == fee, "TB-B13",
+                  "bowl create + undo nets 0 (the undo gives the fee back, never charges it again)");
+            Check(TrailRules.StepMoney(create) + TrailRules.UndoMoney(create) + TrailRules.StepMoney(create) == -fee, "TB-B13",
+                  "bowl create + undo + redo = the create alone");
+
+            // grow first (the edit pays the delta), then cut a 40 m tree island out of the grown bowl
+            CoverageMask grown = m.Clone();
+            CoverageRules.Disc(grown, new float2(-2400f + 200f, 1800f), 120f, false);
+            int grownFee = TrailRules.Fee(TrailRules.TrailBowl, 0, CoverageRules.AreaM2(grown));
+            int grow = TrailRules.ChargedForCost(TrailRules.EditCharge(fee, grownFee, out int paidGrown));
+            Check(grow > 0 && paidGrown == grownFee && TrailRules.StepMoney(grow) + TrailRules.UndoMoney(grow) == 0, "TB-B14",
+                  $"bowl grow pays the delta {grow} and its undo gives it back");
+            MaskRow[] before = CoverageRules.ToRows(grown);
+            CoverageMask cut = grown.Clone();
+            CoverageRules.Disc(cut, new float2(-2400f, 1800f), 40f, true);
+            float cutArea = CoverageRules.AreaM2(cut);
+            int cutFee = TrailRules.Fee(TrailRules.TrailBowl, 0, cutArea);
+            int cutCharge = TrailRules.EditCharge(paidGrown, cutFee, out int paidCut);
+            int cutStep = TrailRules.ChargedForCost(cutCharge);
+            Check(cutArea < CoverageRules.AreaM2(grown) && cutFee < grownFee && cutCharge == 0 && paidCut == paidGrown, "TB-B14",
+                  "a cut-out pays 0 and keeps m_Paid (edits never refund, T4 call 7)");
+            Check(TrailRules.StepMoney(cutStep) == 0 && TrailRules.UndoMoney(cutStep) == 0, "TB-B14", "a cut-out and its undo book no money");
+            CoverageMask restored = CoverageRules.FromRows(before, cut.StepCm, out int dups);
+            Check(dups == 0 && CoverageRules.Checksum(restored) == CoverageRules.Checksum(grown) && CoverageRules.Checksum(cut) != CoverageRules.Checksum(grown),
+                  "TB-B14", "the cut-out's undo does not restore the grown mask from its snapshot rows");
+            // the field sequence: create, grow, cut, undo x3: the city ends where it started
+            int city = TrailRules.StepMoney(create) + TrailRules.StepMoney(grow) + TrailRules.StepMoney(cutStep);
+            city += TrailRules.UndoMoney(cutStep) + TrailRules.UndoMoney(grow) + TrailRules.UndoMoney(create);
+            Check(city == 0, "TB-B14", $"create, grow, cut, undo x3: the city is back to its start ({city})");
         }
 
         private static bool Check2(bool ok, string where, string msg)

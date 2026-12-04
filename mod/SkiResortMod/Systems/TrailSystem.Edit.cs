@@ -71,8 +71,8 @@ namespace SkiResortMod.Systems
         /// Returns what happens (the trigger's log line).</summary>
         internal string RequestGroomed(Entity trail, bool groomed, string source)
         {
-            if (!m_Game || m_Disabled)
-                return m_Disabled ? "refused: trail edits are off until the next load" : "refused: not in a game";
+            if (!m_Game)
+                return "refused: not in a game";
             if (!IsLiveTrail(trail))
                 return "refused: not a live trail";
             SkiTrail t = EntityManager.GetComponentData<SkiTrail>(trail);
@@ -120,7 +120,7 @@ namespace SkiResortMod.Systems
             Snapshot snap = Take(e);
             WritePoints(e, shape, snap.Points);
             EntityManager.SetComponentData(e, t.WithPaid(newPaid).Unpinned());
-            var step = new UndoStep { What = what, Charged = charge };
+            var step = new UndoStep { What = what, Charged = TrailRules.ChargedForCost(charge) };
             step.Changed.Add(new KeyValuePair<Entity, Snapshot>(e, snap));
             PushUndo(step);
             Version++;
@@ -214,7 +214,7 @@ namespace SkiResortMod.Systems
             WritePoints(a, j, old);
             EntityManager.SetComponentData(a, ta.WithPaid(newPaid).Unpinned());
             EntityManager.AddComponent<Deleted>(b);
-            var step = new UndoStep { What = "join", Charged = charge };
+            var step = new UndoStep { What = "join", Charged = TrailRules.ChargedForCost(charge) };
             step.Changed.Add(new KeyValuePair<Entity, Snapshot>(a, snapA));
             step.Deleted.Add(snapB);
             PushUndo(step);
@@ -264,7 +264,7 @@ namespace SkiResortMod.Systems
                 moved = MoveTrees(e, f, ringTail, ringHead);
             }
             AddMoney(refund);
-            var step = new UndoStep { What = "cut", Charged = -refund };
+            var step = new UndoStep { What = "cut", Charged = TrailRules.ChargedForRefund(refund) };
             step.Changed.Add(new KeyValuePair<Entity, Snapshot>(e, snap));
             if (f != Entity.Null)
                 step.Created.Add(f);
@@ -313,7 +313,7 @@ namespace SkiResortMod.Systems
                 b.m_Flags = (byte)(b.m_Flags | TrailRules.PaidStepsOf(k2, f2));   // a step paid once stays paid (spare rule: only these bits)
                 EntityManager.SetComponentData(e, b);
             }
-            var step = new UndoStep { What = "features", Charged = charge };
+            var step = new UndoStep { What = "features", Charged = TrailRules.ChargedForCost(charge) };
             step.Changed.Add(new KeyValuePair<Entity, Snapshot>(e, snap));
             PushUndo(step);
             Version++;

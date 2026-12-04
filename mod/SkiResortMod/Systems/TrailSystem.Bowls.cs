@@ -93,7 +93,7 @@ namespace SkiResortMod.Systems
             EntityManager.AddComponentData(e, new SkiRulesStamp(SkiRulesLevel.Current));
             int nameIndex = PickName(spine, band, TrailRules.TrailBowl, out byte form);
             EntityManager.AddComponentData(e, new SkiRunName(nameIndex, form));
-            var step = new UndoStep { What = "bowl", Charged = fee };
+            var step = new UndoStep { What = "bowl", Charged = TrailRules.ChargedForCost(fee) };   // undo gives the fee back (TrailRules.UndoMoney)
             step.Created.Add(e);
             PushUndo(step);
             LastCreated = e;
@@ -139,7 +139,7 @@ namespace SkiResortMod.Systems
             MaskRow[] rows = CoverageRules.ToRows(mask);
             PutCoverage(e, rows);
             EntityManager.SetComponentData(e, t.WithPaid(newPaid).Unpinned());
-            var step = new UndoStep { What = what, Charged = charge };
+            var step = new UndoStep { What = what, Charged = TrailRules.ChargedForCost(charge) };   // a grow pays the delta, a cut-out pays 0 (never a refund)
             step.Changed.Add(new KeyValuePair<Entity, Snapshot>(e, snap));
             PushUndo(step);
             Version++;

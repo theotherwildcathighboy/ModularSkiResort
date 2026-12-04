@@ -112,7 +112,7 @@ namespace SkiResortMod.Systems
             {
                 EntityManager.AddComponentData(e, oldName);
                 if (m_Names.TryGetCustomName(source, out string custom) && !string.IsNullOrEmpty(custom))
-                    m_Names.SetCustomName(e, custom);
+                    QueueName(e, custom, "convert");   // written at UIUpdate (TrailNameSystem): SetCustomName throws at PostTool (wave 1 round 5)
             }
             else
             {

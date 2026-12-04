@@ -234,5 +234,47 @@ namespace TrailBatch
             TrailShape narrow = TrailEditRules.FromLine(line, 2f);
             Check(narrow != null && Near(narrow.Width[0], TrailRules.MinWidthM, 1e-4f), "TB-24i", "the width is clamped to the trail range");
         }
+
+        /// <summary>Wave 1 round 5 (WAVE1-MERGE 5.9: an undone delete refunded twice): the money of an action plus its undo nets 0, and
+        /// doing the action again books the action alone. TrailSystem books StepMoney through TryPay / AddMoney and UndoMoney on undo.
+        /// There is no redo command: a redo is the action done again.</summary>
+        private static void EditUndoMoney()
+        {
+            int fee = TrailRules.Fee(TrailRules.TrailGroomed, TrailRules.FlagSnowmaking, 25000f);
+            // create: TryPay(fee), UndoStep.Charged = ChargedForCost(fee)
+            int create = TrailRules.ChargedForCost(fee);
+            Check(fee > 0 && TrailRules.StepMoney(create) == -fee, "TB-25a", $"a create takes its fee {fee}");
+            Check(TrailRules.StepMoney(create) + TrailRules.UndoMoney(create) == 0 && TrailRules.UndoMoney(create) == fee, "TB-25b",
+                  "create + undo nets 0 (the undo gives the fee back)");
+            Check(TrailRules.StepMoney(create) + TrailRules.UndoMoney(create) + TrailRules.StepMoney(create) == -fee, "TB-25c",
+                  "create + undo + redo = the create alone");
+            // delete: AddMoney(Refund(m_Paid)), Charged = ChargedForRefund(refund)
+            int refund = TrailRules.Refund(fee);
+            int del = TrailRules.ChargedForRefund(refund);
+            Check(TrailRules.StepMoney(del) == refund && refund == fee, "TB-25d", "a delete refunds m_Paid");
+            Check(TrailRules.StepMoney(del) + TrailRules.UndoMoney(del) == 0 && TrailRules.UndoMoney(del) == -refund, "TB-25e",
+                  "delete + undo nets 0 (the undo charges the refund back, never refunds twice)");
+            Check(TrailRules.StepMoney(del) + TrailRules.UndoMoney(del) + TrailRules.StepMoney(del) == refund, "TB-25f",
+                  "delete + undo + redo = the delete alone");
+            // cut: the middle section's share of m_Paid comes back (SplitPaid by plan area), Charged = ChargedForRefund(refund)
+            int[] paid = TrailEditRules.SplitPaid(fee, new[] { 4000f, 6000f, 15000f });
+            int cutRefund = TrailRules.Refund(fee - paid[0] - paid[1]);
+            int cut = TrailRules.ChargedForRefund(cutRefund);
+            Check(cutRefund > 0 && cutRefund < fee && TrailRules.StepMoney(cut) == cutRefund, "TB-25g", $"a cut refunds the cut share {cutRefund} of {fee}");
+            Check(TrailRules.StepMoney(cut) + TrailRules.UndoMoney(cut) == 0, "TB-25h", "cut + undo nets 0");
+            Check(TrailRules.StepMoney(cut) + TrailRules.UndoMoney(cut) + TrailRules.StepMoney(cut) == cutRefund, "TB-25i",
+                  "cut + undo + redo = the cut alone");
+            // an edit charge and a free split follow the same rule
+            int edit = TrailRules.ChargedForCost(TrailRules.EditCharge(fee, fee + 700, out _));
+            Check(TrailRules.StepMoney(edit) + TrailRules.UndoMoney(edit) == 0 && TrailRules.UndoMoney(edit) == 700 &&
+                  TrailRules.UndoMoney(0) == 0, "TB-25j", "edit + undo nets 0; a free split books nothing");
+            // the field sequence: create, delete, undo the delete, undo the create: the city ends where it started
+            int city = 0;
+            city += TrailRules.StepMoney(create);
+            city += TrailRules.StepMoney(del);
+            city += TrailRules.UndoMoney(del);
+            city += TrailRules.UndoMoney(create);
+            Check(city == 0, "TB-25k", $"create, delete, undo, undo: the city is back to its start ({city})");
+        }
     }
 }

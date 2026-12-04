@@ -22,7 +22,12 @@
 //     rule). What a deleted sign does to its trails (cascade or orphan) is T2c's consumer parity; until then they become orphans.
 //   * Load: one census line (trails, points, paid, kinds, orphans, malformed buffers) and the 1.0.6 husk count (SkiRunBinding without Area
 //     and without SkiTrail: a 1.1 trail that went through 1.0.6; T5 removes them). Never deletes on an inferred event.
-// Game mode only. A one-shot "!!!" disables the system until the next load.
+//   * Names: a typed rename and an undone delete's custom name are queued here and written at UIUpdate (TrailNameSystem): NameSystem's
+//     SetCustomName makes an EndFrameBarrier command buffer, refused at PostTool ("Trying to create EntityCommandBuffer when it's not
+//     allowed", wave 1 part 2), allowed at UIUpdate (SkiSignNameSystem's rule).
+// Game mode only. An exception is caught per request and per pass: logged ("!!!" with the stack the first time, one line after that),
+// the request is dropped and the system keeps running, so trails can still be built (wave 1 round 5: it used to switch the system off
+// until the next load).
 
 using System;
 using System.Collections.Generic;
@@ -72,10 +77,10 @@ namespace SkiResortMod.Systems
             public MaskRow[] Coverage;   // a bowl's SkiCoverageRow buffer as read (T4); null for a corridor trail
         }
 
-        /// <summary>One undo step: what it created, changed in place and deleted, and the money it took. Undo books -Charged (a refund
-        /// when the step charged, a charge back when it refunded; refused, and kept on the stack, when the city cannot pay), then deletes
-        /// what it created, restores what it changed and re-creates what it deleted (T2b: one step per create, delete, edit, split, join,
-        /// cut or feature change).</summary>
+        /// <summary>One undo step: what it created, changed in place and deleted, and the money it took (Charged: > 0 a cost, < 0 a
+        /// refund). Undo books +Charged (TrailRules.UndoMoney: a cost comes back, a refund is charged back; refused, and kept on the
+        /// stack, when the city cannot pay), then deletes what it created, restores what it changed and re-creates what it deleted (T2b:
+        /// one step per create, delete, edit, split, join, cut or feature change).</summary>
         private sealed class UndoStep
         {
             public string What;
@@ -115,7 +120,16 @@ namespace SkiResortMod.Systems
         private readonly List<Entry> m_Cache = new List<Entry>();
         private readonly bool[] m_Used = new bool[SkiRunNameRules.Count];
         private int m_CacheVersion = -1;
-        private bool m_Game, m_Disabled, m_ErrorLogged, m_CensusDone;
+        private bool m_Game, m_CensusDone;
+        private int m_Errors;
+        private readonly List<PendingName> m_PendingNames = new List<PendingName>();
+
+        private struct PendingName
+        {
+            public Entity Trail;
+            public string Name;
+            public string Source;
+        }
         private int m_Frames;
 
         /// <summary>Changes whenever a trail is created, deleted, re-linked or renamed (the tool's cache and T2c consumers watch it).</summary>
@@ -166,9 +180,9 @@ namespace SkiResortMod.Systems
         {
             base.OnGameLoadingComplete(purpose, mode);
             m_Game = mode.IsGame();
-            m_Disabled = false;
-            m_ErrorLogged = false;
+            m_Errors = 0;
             m_Requests.Clear();
+            m_PendingNames.Clear();
             m_Undo.Clear();   // undo never crosses a load
             m_Cache.Clear();
             m_CacheVersion = -1;
@@ -207,40 +221,76 @@ namespace SkiResortMod.Systems
 
         protected override void OnUpdate()
         {
-            if (!m_Game || m_Disabled)
+            if (!m_Game)
                 return;
-            try
+            if (!m_CensusDone)
             {
-                if (!m_CensusDone)
+                m_CensusDone = true;
+                Guard("the load census", Census);
+            }
+            if (m_Requests.Count > 0)
+            {
+                Request[] reqs = m_Requests.ToArray();
+                m_Requests.Clear();
+                foreach (Request r in reqs)
+                    Guard($"the {r.Op} request ({r.Source})", () => Apply(r));   // one failing request never drops the others
+            }
+            if (++m_Frames >= SweepFrames)
+            {
+                m_Frames = 0;
+                Guard("the sign sweep", () =>
                 {
-                    m_CensusDone = true;
-                    Census();
-                }
-                if (m_Requests.Count > 0)
-                {
-                    Request[] reqs = m_Requests.ToArray();
-                    m_Requests.Clear();
-                    foreach (Request r in reqs)
-                        Apply(r);
-                }
-                if (++m_Frames >= SweepFrames)
-                {
-                    m_Frames = 0;
                     SweepGates();
                     ResortPresence.SetTrails(Trails().Count);   // the resort bit counts trails (T2c: a trails-only resort is a resort)
-                }
+                });
+            }
+        }
+
+        /// <summary>Runs one step and catches what it throws: the first exception of a load is logged with its stack, later ones as one
+        /// line each (the first 20, then every 100th). The step is lost; the system keeps running.</summary>
+        private void Guard(string what, Action step)
+        {
+            try
+            {
+                step();
             }
             catch (Exception e)
             {
-                m_Disabled = true;
-                if (!m_ErrorLogged)
-                {
-                    m_ErrorLogged = true;
-                    Mod.Log.Error($"!!! {nameof(TrailSystem)} EXCEPTION — trails cannot be built or deleted until the next load (the saved " +
+                m_Errors++;
+                if (m_Errors == 1)
+                    Mod.Log.Error($"!!! {nameof(TrailSystem)} EXCEPTION in {what}: that step is dropped, trails keep working (the saved " +
                                   $"trails are untouched). Please report this stack:\n{e}");
-                }
+                else if (m_Errors <= 20 || m_Errors % 100 == 0)
+                    Mod.Log.Error($"!!! {nameof(TrailSystem)} exception #{m_Errors} in {what}: {e.GetType().Name}: {e.Message}");
             }
         }
+
+        /// <summary>Names queued for TrailNameSystem (UIUpdate).</summary>
+        internal int PendingNameCount => m_PendingNames.Count;
+
+        /// <summary>WRITTEN AT UIUpdate (TrailNameSystem): every queued name through NameSystem.SetCustomName, where its EndFrameBarrier
+        /// command buffer is allowed (SkiRunBindTriggerSystem.FlushPendingNames' rule). A trail gone meanwhile is skipped. One name that
+        /// throws is logged and dropped; the rest are still written.</summary>
+        internal void FlushPendingNames()
+        {
+            PendingName[] names = m_PendingNames.ToArray();
+            m_PendingNames.Clear();
+            foreach (PendingName n in names)
+                Guard($"the name of {Id(n.Trail)} ({n.Source})", () =>
+                {
+                    if (!IsLiveTrail(n.Trail))
+                    {
+                        Mod.Log.Info($"{Tag} [rename] {Id(n.Trail)} is gone before its name \"{n.Name}\" was written: skipped ({n.Source})");
+                        return;
+                    }
+                    m_Names.SetCustomName(n.Trail, n.Name ?? string.Empty);
+                    Version++;
+                    Mod.Log.Info($"{Tag} [rename] {Id(n.Trail)} \"{n.Name}\" ({n.Source})");
+                });
+        }
+
+        private void QueueName(Entity trail, string name, string source) =>
+            m_PendingNames.Add(new PendingName { Trail = trail, Name = name, Source = source });
 
         private void Apply(Request r)
         {
@@ -257,11 +307,7 @@ namespace SkiResortMod.Systems
                     break;
                 case Op.Rename:
                     if (IsLiveTrail(r.Target))
-                    {
-                        m_Names.SetCustomName(r.Target, r.Text ?? string.Empty);
-                        Version++;
-                        Mod.Log.Info($"{Tag} [rename] {Id(r.Target)} \"{r.Text}\" ({r.Source})");
-                    }
+                        QueueName(r.Target, r.Text, r.Source);   // written at UIUpdate (header, Names)
                     break;
                 case Op.Edit:
                     Edit(r.Target, r.Shape, r.Text, r.Source);
@@ -331,7 +377,7 @@ namespace SkiResortMod.Systems
             EntityManager.AddComponentData(e, new SkiRunName(nameIndex, form));
             if (pushUndo)
             {
-                var step = new UndoStep { What = "create", Charged = fee };
+                var step = new UndoStep { What = "create", Charged = TrailRules.ChargedForCost(fee) };
                 step.Created.Add(e);
                 PushUndo(step);
             }
@@ -382,7 +428,7 @@ namespace SkiResortMod.Systems
             EntityManager.AddComponent<Deleted>(trail);
             if (pushUndo)
             {
-                var step = new UndoStep { What = "delete", Charged = -snap.Refunded };
+                var step = new UndoStep { What = "delete", Charged = TrailRules.ChargedForRefund(snap.Refunded) };
                 step.Deleted.Add(snap);
                 PushUndo(step);
             }
@@ -446,7 +492,7 @@ namespace SkiResortMod.Systems
             }
             UndoStep step = m_Undo[m_Undo.Count - 1];
             m_Undo.RemoveAt(m_Undo.Count - 1);
-            int back = -step.Charged;   // > 0: the city gets it back; < 0: the undo charges it back
+            int back = TrailRules.UndoMoney(step.Charged);   // > 0: the city gets it back; < 0: the undo charges it back
             if (back < 0 && !TryPay(-back, out long money))
             {
                 m_Undo.Add(step);   // keep it: the player may undo once the money is there
@@ -519,7 +565,7 @@ namespace SkiResortMod.Systems
                 EntityManager.AddComponentData(e, n);
             }
             if (!string.IsNullOrEmpty(s.CustomName))
-                m_Names.SetCustomName(e, s.CustomName);
+                QueueName(e, s.CustomName, "undo");   // written at UIUpdate (header, Names)
             LastCreated = e;
             Mod.Log.Info($"{Tag} [undo] re-created {Id(e)} (was {Id(s.Entity)}) from its snapshot: {s.Points.Length} points");
             return e;

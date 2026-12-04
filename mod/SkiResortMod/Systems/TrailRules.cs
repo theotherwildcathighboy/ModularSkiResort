@@ -140,6 +140,20 @@ namespace SkiResortMod.Systems
         /// balance change or a rules sync must not change a refund). Negative or zero: nothing.</summary>
         public static int Refund(int paid) => paid > 0 ? paid : 0;
 
+        /// <summary>The Charged of an undo step that took <paramref name="cost"/> from the city (create, edit, join, feature change).</summary>
+        public static int ChargedForCost(int cost) => cost;
+
+        /// <summary>The Charged of an undo step that paid <paramref name="refund"/> to the city (delete, cut): negative.</summary>
+        public static int ChargedForRefund(int refund) => -refund;
+
+        /// <summary>The city money the step itself booked: -Charged (a cost takes money, a refund gives it).</summary>
+        public static int StepMoney(int charged) => -charged;
+
+        /// <summary>The city money its undo books: the step's money reversed, +Charged. A cost comes back to the city; a refund is charged
+        /// back, and the undo is refused when the city cannot pay it. Action + undo nets 0; doing the action again books StepMoney again
+        /// (wave 1 round 5: the undo booked -Charged, so undoing a delete or cut refunded twice and undoing a create charged twice).</summary>
+        public static int UndoMoney(int charged) => charged;
+
         /// <summary>Can the city pay <paramref name="cost"/>? Unlimited money reads PlayerMoney.kMaxMoney. A free action always passes.</summary>
         public static bool CanPay(long money, int cost) => cost <= 0 || money >= cost;
 

@@ -102,6 +102,7 @@ namespace SkiResortMod.Systems
             // to the lodge, hidden, released there at ReadyAt. Deadline = its Leisure's last frame (the area's closing).
             public bool Day, Leaving;
             public uint ReadyAt, Deadline;
+            public uint BoardedAt;    // (T-L2) the frame it boarded its current lift carrier, 0 = unknown (adopted, or not on a carrier)
         }
 
         private sealed class Anchor
@@ -754,6 +755,9 @@ namespace SkiResortMod.Systems
                     waitingNotReady++;
                     continue;
                 }
+                // T-L2 on long lifts: a day rider boards only when its ride ends within its deadline + grace (the line pass sends it home)
+                if (r.Day && !SkiLiftDayRules.RideEndsInTime(now, r.Deadline, RideFramesOf(loop)))
+                    continue;
                 m_Scratch.Add(r);
             }
             m_Scratch.Sort((a, b) => SkiLiftDayRules.LineOrder(a.State == CustodyState.Holding, a.ReadyAt, a.Body.Index,
@@ -771,6 +775,7 @@ namespace SkiResortMod.Systems
                 Show(r);   // a rider past the drawn slots rides visible
                 r.State = CustodyState.Chair;
                 r.Host = loop.Base;
+                r.BoardedAt = now;
                 boarded++;
                 m_Boarded++;
                 if (fromHold)
@@ -795,6 +800,8 @@ namespace SkiResortMod.Systems
             {
                 if (!RiderLive(r))
                     continue;
+                NoteRide(loop.Base, r.BoardedAt);   // T-L2: the observed ride of this lift
+                r.BoardedAt = 0;
                 Func<Entity, Entity, bool> handoff = TopHandoff;
                 if (r.Day)
                 {
