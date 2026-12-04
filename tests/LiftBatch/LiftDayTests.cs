@@ -1,4 +1,4 @@
-// LiftDayTests - the pure rules of the lift day, 1.1 L2 (SkiLiftDayRules.cs). Where-tags `lift-day/...`, LD-1..LD-10.
+// LiftDayTests - the pure rules of the lift day, 1.1 L2 (SkiLiftDayRules.cs). Where-tags `lift-day/...`, LD-1..LD-11.
 // - LD-1 line order: holding riders first, then FIFO by the frame each reached the line (wrap-safe), then entity index.
 // - LD-2 the arrival intercept: radius, a lift in reach, lift hours, enough of the day left.
 // - LD-3 closing in line: stay until the deadline, last ride within the grace, then leave; a late arrival leaves at once.
@@ -15,6 +15,8 @@
 //        no line at the run's end, released at the bottom station through the release ladder (CR-7).
 // - LD-10 the day deadline (wave-1 T-L2): the Leisure deadline capped at the day's latest closing (21:00), now outside the claim hours;
 //        custody drains within the grace after closing.
+// - LD-11 the last boarding on a long lift (wave-1 round 5, WAVE1-MERGE 5.10): a day rider boards only when its ride ends within its
+//        deadline + grace; on Gully (2,630 m fixed grip) the line empties early and no carrier holds a rider past closing + grace.
 
 using System;
 using SkiResortMod.Systems;
@@ -39,6 +41,7 @@ namespace LiftBatch
             Ld8Frames();
             Ld9TopHandoff();
             Ld10DayDeadline();
+            Ld11LastBoarding();
             s_Check = null;
         }
 
@@ -57,6 +60,39 @@ namespace LiftBatch
             uint d = SkiLiftDayRules.DayDeadline(close + 13000, true, close, now);
             s_Check(SkiLiftDayRules.InLine(close + SkiLiftDayRules.LastRideGraceFrames + 1, d, close - 100) == LineExit.Leave, W, "drained within the grace");
             s_Check(!SkiLiftDayRules.Intercept(30f, true, true, close - SkiLiftDayRules.MinDayLeftFrames + 1, d), W, "no intake in the last half hour");
+        }
+
+        /// <summary>LD-11 (wave 1 round 5, T-L2 on long lifts). The system mirror: SkiRiderSystem.BoardFrom skips a day rider whose
+        /// RideEndsInTime is false, the line pass sends it home (InLine with the ride), and the intercept takes no one in whose ride could
+        /// not end in time. The ride is RideFrames (length / rope speed x 60), or the observed ride when longer.</summary>
+        private static void Ld11LastBoarding()
+        {
+            const string W = "lift-day/LD-11";
+            const uint hour = 10923, grace = SkiLiftDayRules.LastRideGraceFrames;
+            s_Check(SkiLiftDayRules.RideFrames(2630f, 2.5f) == 63120u, W, "Gully: 2,630 m at 2.5 m/s = 63,120 frames (5.8 game hours)");
+            s_Check(SkiLiftDayRules.RideFrames(800f, 5f) == 9600u && SkiLiftDayRules.RideFrames(800f, 0f) == 0u, W,
+                    "800 m detachable 9,600 frames; unknown speed 0");
+            uint close = 2000000;   // 21:00 (a night run open)
+            uint ride = SkiLiftDayRules.RideFrames(2630f, 2.5f);
+            uint last = close + grace - ride;   // the last frame a Gully rider may board
+            s_Check(SkiLiftDayRules.RideEndsInTime(last, close, ride), W, "boards at the last frame: off at closing + grace exactly");
+            s_Check(!SkiLiftDayRules.RideEndsInTime(last + 1, close, ride), W, "one frame later: refused");
+            s_Check(SkiLiftDayRules.InLine(last + 1, close, last - 5000, ride) == LineExit.Leave, W, "in line past the last boarding: home");
+            s_Check(SkiLiftDayRules.InLine(last, close, last - 5000, ride) == LineExit.Stay, W, "in line at the last boarding: stays");
+            // every boarding the rule allows ends by closing + grace: sweep the boarding frame across the evening
+            bool allEnd = true;
+            for (uint t = close - 8 * hour; t <= close + 2 * hour; t += 97)
+                if (SkiLiftDayRules.RideEndsInTime(t, close, ride) && SkiLiftDayRules.AtOrAfter(t + ride, close + grace + 1))
+                    allEnd = false;
+            s_Check(allEnd, W, "no allowed boarding ends past closing + grace (the T-L2 bound)");
+            // a short lift keeps the old grace: a 10-minute ride boards up to closing + grace - ride
+            uint shortRide = SkiLiftDayRules.RideFrames(400f, 5f);
+            s_Check(SkiLiftDayRules.InLine(close + grace - shortRide, close, close - 100, shortRide) == LineExit.Stay &&
+                    SkiLiftDayRules.InLine(close + grace - shortRide + 1, close, close - 100, shortRide) == LineExit.Leave, W,
+                    "a short lift boards until closing + grace - its ride");
+            // the 3-argument InLine is the 0-ride case (LD-3 unchanged)
+            s_Check(SkiLiftDayRules.InLine(close + grace, close, close - 100) == LineExit.Stay, W, "no ride known: the plain grace");
+            s_Check(SkiLiftDayRules.RideEndsInTime(5, uint.MaxValue - 100, 50), W, "wrap-safe");
         }
 
         private static void Ld1Order()

@@ -4,7 +4,7 @@
 // line) or leaves (hidden walk to the lodge, released there, the leisure visit ends). The player's Close lift and the day's closing run
 // the lift until it is empty. Since the wave-1 merge (DECISIONS 722) the run down is a ski carrier when S1a takes the rider: the
 // ski-down IS the lap's way down, and the lap bookkeeping runs before the hand-off (DayTop). SkiRiderSystem.Day.cs applies these rules;
-// tests/LiftBatch LiftDayTests (LD-1..LD-9) pins them.
+// tests/LiftBatch LiftDayTests (LD-1..LD-11) pins them.
 // Time: simulation frames. A carrier's speed in m/s is meters per 60 simulation frames (the chair mover's clock), so a walk or a run
 // down is distance / speed x 60 frames. A game hour is SkiCustodyRules.HoldWindowFrames (10,923) frames.
 // Pure file: System and Unity.Mathematics only (Burst-safe).
@@ -76,6 +76,17 @@ namespace SkiResortMod.Systems
         public static uint RunDownFrames(float liftLengthM) =>
             (uint)math.ceil(math.max(0f, liftLengthM) * RunDetour / SkiDownMps * FramesPerSecond);
 
+        /// <summary>Frames of a ride up a lift of this length at this rope speed (the mover's clock: m/s per 60 simulation frames). An
+        /// unknown speed (0, the tram's shuttle) reads 0: the observed ride (SkiRiderSystem) stands in.</summary>
+        public static uint RideFrames(float liftLengthM, float speedMps) =>
+            speedMps > 0f ? (uint)math.ceil(math.max(0f, liftLengthM) / speedMps * FramesPerSecond) : 0u;
+
+        /// <summary>Whether a day rider boarding now gets off within its deadline + LastRideGraceFrames (wave-1 T-L2 on long lifts,
+        /// WAVE1-MERGE 5.10: Gully, 2,630 m of fixed grip, still carried riders 2.5 game hours after the 21:00 closing). The deadline is
+        /// never past the day's closing (DayDeadline), so no carrier holds a day rider past closing + grace.</summary>
+        public static bool RideEndsInTime(uint now, uint deadline, uint rideFrames) =>
+            (int)(now + rideFrames - (deadline + LastRideGraceFrames)) <= 0;
+
         /// <summary>Wrap-safe "a is at or after b" for frame stamps less than half the uint range apart.</summary>
         public static bool AtOrAfter(uint a, uint b) => (int)(a - b) >= 0;
 
@@ -105,9 +116,15 @@ namespace SkiResortMod.Systems
 
         /// <summary>A rider in line: stays until boarded while its deadline has not passed; after it, a rider that reached the line before
         /// the deadline stays for the last ride within LastRideGraceFrames, then leaves. One that reached the line after its deadline leaves.</summary>
-        public static LineExit InLine(uint now, uint deadline, uint readyFrame)
+        public static LineExit InLine(uint now, uint deadline, uint readyFrame) => InLine(now, deadline, readyFrame, 0u);
+
+        /// <summary>InLine on a lift whose ride takes <paramref name="rideFrames"/>: a rider whose ride, boarded now, would end after its
+        /// deadline + LastRideGraceFrames leaves too, since it can never board in time (RideEndsInTime).</summary>
+        public static LineExit InLine(uint now, uint deadline, uint readyFrame, uint rideFrames)
         {
             if (AtOrAfter(readyFrame, deadline) && readyFrame != deadline)
+                return LineExit.Leave;
+            if (!RideEndsInTime(now, deadline, rideFrames))
                 return LineExit.Leave;
             if (!AtOrAfter(now, deadline) || now == deadline)
                 return LineExit.Stay;

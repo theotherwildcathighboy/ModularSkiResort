@@ -51,6 +51,7 @@ namespace TrailBatch
             EditJunctions();
             EditSections();
             EditPin();
+            EditUndoMoney();
             Console.WriteLine($"SUMMARY TrailBatch: {s_Checks} checks, {s_Failures} failure(s)");
             Environment.ExitCode = s_Failures;
             return s_Failures;

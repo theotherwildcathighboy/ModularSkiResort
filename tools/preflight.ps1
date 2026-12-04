@@ -894,11 +894,14 @@ if ($LASTEXITCODE -ne 0 -or -not $ttSelfOk) {
 }
 
 # ---- 12c2. PREFABID: a name-only PrefabID misses Editor-saved pack prefabs (r6-visuals, in game 2026-12-02; PIPELINE.md section 6) -----
+# Rule CLONE (wave 1 round 5): a code clone strips ObsoleteIdentifiers and takes a name no shipped or mirror prefab has.
+$piSelf = @(Invoke-Node (Join-Path $PSScriptRoot "check-prefab-id.js") --self-test)
+$piSelfOk = ($LASTEXITCODE -eq 0)
 $piOut = @(Invoke-Node (Join-Path $PSScriptRoot "check-prefab-id.js"))
-if ($LASTEXITCODE -ne 0) {
-    foreach ($l in $piOut) { $rows.Add("FAIL  PREFABID $l"); $failures++ }
+if ($LASTEXITCODE -ne 0 -or -not $piSelfOk) {
+    foreach ($l in ($piOut + $piSelf)) { $rows.Add("FAIL  PREFABID $l"); $failures++ }
 } else {
-    $rows.Add("OK    PREFABID $(($piOut | Select-Object -Last 1))")
+    $rows.Add("OK    PREFABID $(($piOut | Select-Object -Last 1)) | $(($piSelf | Select-Object -Last 1))")
 }
 
 # ---- 12c. TOOLTIPUNITS: a ProgressTooltip only with a unit the game formats (raw "<percentage>" in the planner scan, T155) ------

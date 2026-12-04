@@ -656,6 +656,7 @@ namespace SkiTestBridge
                 if (!m_Prefabs.TryGetPrefab(SeatGripPrefab(), out PrefabBase grip))
                     throw new InvalidOperationException("the grip prefab has no prefab object");
                 PrefabBase clone = grip.Clone(kFixtureName);
+                clone.Remove<ObsoleteIdentifiers>();   // the grip's legacy IDs stay the grip's (SkiSkierCarrier.cs header, PREFABID CLONE)
                 if (!m_Prefabs.AddPrefab(clone))
                     throw new InvalidOperationException($"AddPrefab refused {kFixtureName}");
                 Mod.Log.Info($"SeatOp fixture: registered {kFixtureName} from {grip.name}");

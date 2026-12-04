@@ -52,6 +52,8 @@ namespace SkiResortMod.Systems
         private readonly Dictionary<Entity, Entity> m_LodgeLift = new Dictionary<Entity, Entity>(); // per intercept pass: lodge -> base (Null = none)
         private readonly List<Entity> m_OpenLiftScratch = new List<Entity>();   // NearestOpenLift scratch (named apart from L1's m_Bases at the wave-1 merge)
         private readonly List<Rider> m_DayScratch = new List<Rider>();
+        private readonly Dictionary<Entity, uint> m_RideSeen = new Dictionary<Entity, uint>();   // base -> the last ride observed (frames)
+        private int m_LateRideRefused;   // day riders sent home from a line because their ride would end past deadline + grace
 
         /// <summary>Bumped on every Close lift / Open lift applied (SkiDaySystem re-reads the lift term).</summary>
         public int ServiceRevision { get; private set; }
@@ -66,6 +68,8 @@ namespace SkiResortMod.Systems
             m_DirtyLines.Clear();
             m_CarrierCount.Clear();
             m_LodgeLift.Clear();
+            m_RideSeen.Clear();
+            m_LateRideRefused = 0;
             m_Intercepted = m_Boarded = m_Laps = m_Leaving = m_LeftDay = m_VisitsEnded = m_Rerouted = m_CloseApplied = m_OpenApplied = 0;
             m_SkiLaps = m_SkiHome = 0;
             m_OnCarrier.Clear();
@@ -271,8 +275,13 @@ namespace SkiResortMod.Systems
                         Reroute(r, now);
                     continue;
                 }
-                if (r.Day && r.State == CustodyState.Line && SkiLiftDayRules.InLine(now, r.Deadline, r.ReadyAt) == LineExit.Leave)
+                if (r.Day && r.State == CustodyState.Line &&
+                    SkiLiftDayRules.InLine(now, r.Deadline, r.ReadyAt, RideFramesAt(r.Host)) == LineExit.Leave)
+                {
+                    if (!SkiLiftDayRules.RideEndsInTime(now, r.Deadline, RideFramesAt(r.Host)))
+                        m_LateRideRefused++;
                     StartLeaving(r, now, r.Host);
+                }
             }
             foreach (Entity b in m_DirtyLines)
                 LayOutLine(b, now);
@@ -284,7 +293,8 @@ namespace SkiResortMod.Systems
                 PruneOnCarrier();
                 Mod.Log.Info($"Riders [day]: {CountDay()} day skiers in custody, {m_OnCarrier.Count} skiing; this load {m_Intercepted} taken in, " +
                              $"{m_Boarded} boardings, {m_Laps} laps ({m_SkiLaps} skied down), {m_Leaving} leaving, {m_LeftDay} released at the end of their day " +
-                             $"({m_SkiHome} at a run's end, {m_VisitsEnded} visits ended at the deadline), {m_Rerouted} rerouted; latest deadline " +
+                             $"({m_SkiHome} at a run's end, {m_VisitsEnded} visits ended at the deadline), {m_Rerouted} rerouted, " +
+                             $"{m_LateRideRefused} sent home from a line whose ride would end past closing + grace; latest deadline " +
                              $"{LatestDeadlineText(now)}; walking groups: {m_GroupSkipped} passed over at the intercept, {m_GroupReleased} released " +
                              $"from custody; {m_DisembarkHealed} riders healed of Disembarking, {m_AssertBreaches} custody breaches at frame {now}");
             }
@@ -537,6 +547,10 @@ namespace SkiResortMod.Systems
                     uint deadline = DayDeadline(leisure.m_LastPossibleFrame);
                     if (!SkiLiftDayRules.Intercept(toLodge, lift != Entity.Null, true, now, deadline))
                         continue;
+                    // T-L2 on long lifts: no walk to a line whose ride could not end within deadline + grace (vanilla keeps the visit)
+                    uint walk = SkiLiftDayRules.WalkFrames(math.distance(at.xz, LoadPointOf(lift).xz));
+                    if (!SkiLiftDayRules.RideEndsInTime(now + walk, deadline, RideFramesAt(lift)))
+                        continue;
                     Anchor a = AnchorAt(lift, SkiCustodyRules.KindLineAnchor);
                     if (a == null || !CanSeat(creature))
                         continue;
@@ -614,6 +628,30 @@ namespace SkiResortMod.Systems
 
         private float LengthOf(in RideLoop loop) => loop.LengthM > 0f ? loop.LengthM : DistanceTo(loop.Base, loop.Top);
 
+        /// <summary>The ride up this lift in simulation frames: its length at the catalog rope speed (SkiLiftDayRules.RideFrames, the mover's
+        /// clock), or the last ride observed when that took longer (a power hold, the tram's shuttle).</summary>
+        private uint RideFramesOf(in RideLoop loop)
+        {
+            int ti = loop.TypeIndex;
+            float speed = ti >= 0 && ti < SkiCatalog.Lifts.Count ? SkiCatalog.Lifts[ti].SpeedMps : 0f;
+            uint est = SkiLiftDayRules.RideFrames(LengthOf(loop), speed);
+            return m_RideSeen.TryGetValue(loop.Base, out uint seen) && seen > est ? seen : est;
+        }
+
+        /// <summary>RideFramesOf the lift at this base station; 0 for an unknown base (the line rules then read the deadline alone).</summary>
+        private uint RideFramesAt(Entity baseStation) =>
+            m_BaseLoop.TryGetValue(baseStation, out int l) ? RideFramesOf(m_Loops[l]) : 0u;
+
+        /// <summary>Records a finished ride (boarded at <paramref name="boardedAt"/>) as this lift's observed ride.</summary>
+        private void NoteRide(Entity baseStation, uint boardedAt)
+        {
+            if (boardedAt == 0)
+                return;
+            uint ride = m_Simulation.frameIndex - boardedAt;
+            if (ride < SkiCustodyRules.HoldWindowFrames * 24u)   // one game day: never a wrapped or stale stamp
+                m_RideSeen[baseStation] = ride;
+        }
+
         private float3 LoadPointOf(Entity baseStation)
         {
             if (m_BaseLoop.TryGetValue(baseStation, out int l) && m_Loops[l].LoadKnown)
@@ -639,7 +677,8 @@ namespace SkiResortMod.Systems
 
         private string DevDayJson() =>
             $"\"intercepted\":{m_Intercepted},\"boarded\":{m_Boarded},\"laps\":{m_Laps},\"leaving\":{m_Leaving},\"leftDay\":{m_LeftDay}," +
-            $"\"visitsEnded\":{m_VisitsEnded},\"rerouted\":{m_Rerouted},\"closeApplied\":{m_CloseApplied},\"openApplied\":{m_OpenApplied}," +
+            $"\"visitsEnded\":{m_VisitsEnded},\"rerouted\":{m_Rerouted},\"lateRideRefused\":{m_LateRideRefused}," +
+            $"\"closeApplied\":{m_CloseApplied},\"openApplied\":{m_OpenApplied}," +
             $"\"dayRiders\":{CountDay()},\"skiLaps\":{m_SkiLaps},\"skiing\":{m_OnCarrier.Count},\"skiHome\":{m_SkiHome},\"groupSkipped\":{m_GroupSkipped}," +
             $"\"groupReleased\":{m_GroupReleased},\"disembarkHealed\":{m_DisembarkHealed},\"custodyBreaches\":{m_AssertBreaches},";
 
