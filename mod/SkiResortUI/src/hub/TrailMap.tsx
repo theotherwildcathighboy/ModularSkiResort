@@ -7,12 +7,13 @@
  * width, natural trails dashed (separate polylines: dash arrays are not proven in Gameface), thin and icy stretches over the spine, lifts
  * as dark lines with a dot at each station. Names are HTML buttons over the SVG (greedy placement, trailMapRules.placeLabels): a click
  * flies the camera there (focusRun / focusLift). The legend names the colors and the marks.
- * Esc (DECISIONS 483): HubEscape closes the map first, then the hub, only while no tool is active and nothing is selected in the world
- * (those keep the game's own Esc). Panel file (R11): trailMap$, resorts$, selectedResort$.
+ * Esc (DECISIONS 483, 745): HubEscape closes the map first, then the hub, only in the plain game view: no tool active, nothing selected
+ * in the world, no pause menu or other game screen, no vanilla game panel (those keep the game's own Esc). Panel file (R11): trailMap$,
+ * resorts$, selectedResort$.
  */
 import { useMemo } from "react";
 import { useValue } from "cs2/api";
-import { selectedInfo, tool } from "cs2/bindings";
+import { game, selectedInfo, tool } from "cs2/bindings";
 import { Button, Panel } from "cs2/ui";
 import { FOCUS_DISABLED, InputActionConsumer } from "cs2/input";
 import { Unit } from "cs2/l10n";
@@ -196,15 +197,24 @@ export function useTrailMapOpen(): boolean {
   return !!useValue(trailMap$).open;
 }
 
-/** Esc (DECISIONS 483): the open map first, then the hub, like a vanilla panel. It acts only while the game's default tool is active and
- *  nothing is selected in the world (a tool's Esc cancels the tool, a selection's Esc closes its info panel: the game's own order).
- *  The handler answers false when it passes the key on. In-game precedence against the other vanilla panels is on the T6 sheet. */
+/** game.activeGameScreen$ in the plain game view: GameScreen.main (0). GameScreenUISystem.cs:54 (1.7.0f1) binds "game.activeScreen"; the
+ *  pause menu (10), Save (11), New game (12), Load (13), Options (14) and the free camera (1) are other screens. A number, not
+ *  game.GameScreen.main: the enum is a declaration, not proven at run time. */
+const GAME_SCREEN_MAIN = 0;
+
+/** Esc (DECISIONS 483, 745): the open map first, then the hub, like a vanilla panel. It acts only in the plain game view: the game's
+ *  default tool active, nothing selected in the world, the main game screen (no pause menu, Options, Save, Load, free camera) and no
+ *  vanilla game panel open (game.activeGamePanel$, GamePanelUISystem.cs:94 "game.activePanel": Economy, City info, Statistics, the
+ *  infoview menu, ...). Each of those keeps the game's own Esc (wave-2 slot: with the pause menu open, Esc closed our map and hub behind
+ *  it). The handler answers false when it passes the key on. */
 export function HubEscape({ onCloseHub }: { onCloseHub: () => void }): JSX.Element {
   const open = !!useValue(trailMap$).open;
   const active = useValue(tool.activeTool$);
   const picked = useValue(selectedInfo.selectedEntity$);
+  const screen = useValue(game.activeGameScreen$);
+  const panel = useValue(game.activeGamePanel$);
   const toolOn = !!active && active.id !== tool.DEFAULT_TOOL;
-  const passOn = toolOn || !isNullEntity(picked);
+  const passOn = toolOn || !isNullEntity(picked) || screen !== GAME_SCREEN_MAIN || panel != null;
   return (
     <InputActionConsumer
       ignoreFocusState

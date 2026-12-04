@@ -282,10 +282,11 @@
   window["cs2/input"] = { FOCUS_DISABLED: "FOCUS_DISABLED", FOCUS_AUTO: "FOCUS_AUTO", useUniqueFocusKey: () => "focus",
     InputActionConsumer: (props) => (props && props.children) || null };
   window["cs2/utils"] = { entityEquals: sameEntity, Entity: { Null: { index: 0, version: 0 } } };
-  // 1.1 T6: the two vanilla values HubEscape reads (the default tool, nothing selected).
+  // 1.1 T6 + wave 3: the vanilla values HubEscape reads (the default tool, nothing selected, the main game screen, no game panel).
   window["cs2/bindings"] = {
     tool: { DEFAULT_TOOL: "Default Tool", activeTool$: bindLocalValue({ id: "Default Tool" }) },
     selectedInfo: { selectedEntity$: bindLocalValue({ index: 0, version: 0 }) },
+    game: { activeGameScreen$: bindLocalValue(0), activeGamePanel$: bindLocalValue(null) },
   };
   window["cs2/modding"] = {};
 
