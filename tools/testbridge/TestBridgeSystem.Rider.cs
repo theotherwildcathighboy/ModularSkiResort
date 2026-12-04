@@ -21,6 +21,7 @@ using Game.Citizens;
 using Game.Common;
 using Game.Creatures;
 using Game.Objects;
+using Game.Pathfind;
 using Game.Prefabs;
 using Game.Rendering;
 using Game.Vehicles;
@@ -64,12 +65,15 @@ namespace SkiTestBridge
                 case "release": return RiderReleaseAll();
                 case "watch": return RiderWatch(args);
                 case "watchread": return RiderWatchRead();
+                case "probe": return RiderProbe(args);
+                case "resetpath":
+                    return new JObject { ["resetPath"] = (bool)RiderCall("DevResetPath", (bool?)args["on"] ?? true), ["frame"] = m_Simulation.frameIndex };
                 case "hold":
                     {
                         Entity b = (Entity)RiderCall("DevHold", (bool?)args["on"] ?? true);
                         return new JObject { ["holdBase"] = EntityId(b), ["frame"] = m_Simulation.frameIndex };
                     }
-                default: throw new ArgumentException($"rider: unknown action '{action}' (seat, read, follow, vanish, leisure, release, hold, watch, watchread)");
+                default: throw new ArgumentException($"rider: unknown action '{action}' (seat, read, follow, vanish, leisure, release, hold, watch, watchread, probe, resetpath)");
             }
         }
 
@@ -235,6 +239,105 @@ namespace SkiTestBridge
         // <= control vanished share over the same window. The raw gone shares are reported too.
         private List<(Entity c, Entity z, Entity t)> m_WatchRiders = new List<(Entity, Entity, Entity)>(), m_WatchControl = new List<(Entity, Entity, Entity)>();
         private uint m_WatchFrame;
+        private int[] m_WatchDeleted;
+        private readonly List<Entity> m_Probe = new List<Entity>();
+
+        // ResidentAISystem.DeletedResidentType (decompile 1.7.0f1 ResidentAISystem.cs:467-477), the index of m_DeletedResidents (:4743).
+        private static readonly string[] s_DeletedNames =
+            { "StuckLoop", "NoPathToHome", "NoPathToHome_AlreadyOutside", "WaitingHome_AlreadyOutside", "NoPath_AlreadyMovingAway", "InvalidVehicleTarget", "Dead" };
+
+        /// <summary>Vanilla's cumulative resident-deletion counters by reason (a [DebugWatchValue] NativeArray, read by reflection after the
+        /// tracked jobs complete). Null when the field is missing (another game version).</summary>
+        private int[] ResidentDeleted()
+        {
+            try
+            {
+                var sys = World.GetExistingSystemManaged<Game.Simulation.ResidentAISystem>();
+                FieldInfo f = typeof(Game.Simulation.ResidentAISystem).GetField("m_DeletedResidents", BindingFlags.Instance | BindingFlags.NonPublic);
+                if (sys == null || f == null)
+                    return null;
+                EntityManager.CompleteAllTrackedJobs();
+                return ((NativeArray<int>)f.GetValue(sys)).ToArray();
+            }
+            catch (Exception e)
+            {
+                Mod.Log.Warn($"RiderOp: ResidentAISystem.m_DeletedResidents unreadable: {e.Message}");
+                return null;
+            }
+        }
+
+        private JObject DeletedDelta()
+        {
+            int[] now = ResidentDeleted();
+            var o = new JObject();
+            if (now == null || m_WatchDeleted == null)
+                return o;
+            for (int i = 0; i < now.Length && i < m_WatchDeleted.Length; i++)
+                if (now[i] != m_WatchDeleted[i])
+                    o[i < s_DeletedNames.Length ? s_DeletedNames[i] : i.ToString()] = now[i] - m_WatchDeleted[i];
+            return o;
+        }
+
+        /// <summary>{n: 5}: the walker state of n watched riders (picked once per watch, released ones first): PathOwner, path length,
+        /// Blocker, Target, Divert, the citizen's TravelPurpose, HumanCurrentLane and Resident flags. A rider still seated shows the state
+        /// its seat keeps (the Stuck bit of hypothesis H1 shows up here before the release).</summary>
+        private JObject RiderProbe(JObject args)
+        {
+            EntityManager em = EntityManager;
+            int n = (int?)args["n"] ?? 5;
+            if (m_Probe.Count == 0)
+            {
+                IEnumerable<Entity> alive = m_WatchRiders.Select(w => w.c).Where(c => em.Exists(c) && !em.HasComponent<Deleted>(c));
+                m_Probe.AddRange(alive.Where(c => !em.HasComponent<CurrentVehicle>(c)).Take(n));
+                m_Probe.AddRange(alive.Where(c => em.HasComponent<CurrentVehicle>(c)).Take(n - m_Probe.Count));
+            }
+            var rows = new JArray();
+            int stuckBits = 0, failedBits = 0;
+            foreach (Entity c in m_Probe)
+            {
+                var row = new JObject { ["id"] = EntityId(c) };
+                if (!em.Exists(c) || em.HasComponent<Deleted>(c)) { row["gone"] = true; rows.Add(row); continue; }
+                row["seated"] = em.HasComponent<CurrentVehicle>(c);
+                if (em.HasComponent<PathOwner>(c))
+                {
+                    PathOwner po = em.GetComponentData<PathOwner>(c);
+                    row["path"] = po.m_State.ToString();
+                    row["pathIndex"] = po.m_ElementIndex;
+                    if ((po.m_State & PathFlags.Stuck) != 0) stuckBits++;
+                    if ((po.m_State & PathFlags.Failed) != 0) failedBits++;
+                }
+                if (em.HasBuffer<PathElement>(c))
+                    row["pathLen"] = em.GetBuffer<PathElement>(c, true).Length;
+                if (em.HasComponent<Blocker>(c))
+                {
+                    Blocker b = em.GetComponentData<Blocker>(c);
+                    row["blocker"] = $"{EntityId(b.m_Blocker)} {b.m_Type} {b.m_MaxSpeed}";
+                }
+                Entity t = em.HasComponent<Target>(c) ? em.GetComponentData<Target>(c).m_Target : Entity.Null;
+                row["target"] = $"{EntityId(t)} {PrefabNameOf(t)}";
+                if (em.HasComponent<Divert>(c))
+                {
+                    Divert d = em.GetComponentData<Divert>(c);
+                    row["divert"] = $"{d.m_Purpose} {EntityId(d.m_Target)} {d.m_Data}";
+                }
+                if (em.HasComponent<HumanCurrentLane>(c))
+                {
+                    HumanCurrentLane l = em.GetComponentData<HumanCurrentLane>(c);
+                    row["lane"] = $"{EntityId(l.m_Lane)} {l.m_Flags}";
+                }
+                Game.Creatures.Resident res = em.GetComponentData<Game.Creatures.Resident>(c);
+                row["resident"] = $"{res.m_Flags} timer {res.m_Timer}";
+                Entity z = res.m_Citizen;
+                if (z != Entity.Null && em.Exists(z))
+                {
+                    row["purpose"] = em.HasComponent<TravelPurpose>(z) ? em.GetComponentData<TravelPurpose>(z).m_Purpose.ToString() : "none";
+                    row["citizenIn"] = em.HasComponent<CurrentBuilding>(z) ? EntityId(em.GetComponentData<CurrentBuilding>(z).m_CurrentBuilding) : "-";
+                }
+                rows.Add(row);
+            }
+            return new JObject { ["rows"] = rows, ["stuck"] = stuckBits, ["failed"] = failedBits, ["deletedSinceWatch"] = DeletedDelta(),
+                ["frame"] = m_Simulation.frameIndex };
+        }
 
         private (Entity c, Entity z, Entity t) WatchEntry(Entity c)
         {
@@ -255,6 +358,8 @@ namespace SkiTestBridge
                 near = m_WatchRiders.Aggregate(float2.zero, (s, w) => s + em.GetComponentData<InterpolatedTransform>(w.c).m_Position.xz) / m_WatchRiders.Count;
             m_WatchControl = SeatPickWalkers(near, (int?)args["n"] ?? 300).Select(WatchEntry).ToList();
             m_WatchFrame = m_Simulation.frameIndex;
+            m_WatchDeleted = ResidentDeleted();
+            m_Probe.Clear();
             Mod.Log.Info($"RiderOp watch: {m_WatchRiders.Count} riders, {m_WatchControl.Count} control walkers near ({near.x:F0}, {near.y:F0}) at frame {m_WatchFrame}");
             return new JObject { ["riders"] = m_WatchRiders.Count, ["control"] = m_WatchControl.Count, ["at"] = new JArray(near.x, near.y), ["frame"] = m_WatchFrame };
         }
@@ -286,7 +391,7 @@ namespace SkiTestBridge
             {
                 ["seated"] = seated, ["released"] = released, ["releasedGone"] = rGone, ["releasedArrived"] = rArrived, ["releasedOnLane"] = walking,
                 ["releasedShare"] = rs, ["control"] = n, ["controlGone"] = cGone, ["controlArrived"] = cArrived, ["controlShare"] = cs,
-                ["frames"] = m_Simulation.frameIndex - m_WatchFrame, ["pass"] = pass,
+                ["frames"] = m_Simulation.frameIndex - m_WatchFrame, ["pass"] = pass, ["deletedSinceWatch"] = DeletedDelta(),
             };
         }
     }

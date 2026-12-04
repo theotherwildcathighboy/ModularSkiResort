@@ -756,6 +756,8 @@ type Game.UpdateSystem class 407c5a78f3
 type Game.Vehicles.AmusementRideCart struct 351283dd60 burst:r:SkiCustodyHeal
 type Game.Vehicles.AmusementRideFlags enum f3ed8197c0 burst:r:SkiCustodyHeal None=0 AtStation=1 Departure=2 Running=4 Unloading=8 OutOfOrder=16 Stopping=32
 type Game.Vehicles.Bicycle struct fa78669bdc burst:r:SkiDaySystem
+type Game.Vehicles.Blocker struct 415b10adcd m_Blocker:Entity m_Type:BlockerType m_MaxSpeed:byte
+type Game.Vehicles.BlockerType enum 45e6b6bca8 None=0 Continuing=1 Crossing=2 Signal=3 Temporary=4 Limit=5 Caution=6 Spawn=7 Oncoming=8
 type Game.Vehicles.CarCurrentLane struct 43b6e892b8 burst:w:SkiCoachSystem m_Lane:Entity m_ChangeLane:Entity m_CurvePosition:float3 m_LaneFlags:CarLaneFlags m_ChangeProgress:float m_Duration:float m_Distance:float m_LanePosition:float
 type Game.Vehicles.CarLaneFlags enum 437de119c6 burst:r:SkiCoachSystem EndOfPath=1 EndReached=2 UpdateOptimalLane=4 TransformTarget=8 ParkingSpace=16 EnteringRoad=32 Obsolete=64 Reserved=128 FixedLane=256 Waypoint=512 Checked=1024 GroupTarget=2048 Queue=4096 IgnoreBlocker=8192 IsBlocked=16384 QueueReached=32768 Validated=65536 Interruption=131072 TurnLeft=262144 TurnRight=524288 PushBlockers=1048576 HighBeams=2097152 RequestSpace=4194304 FixedStart=8388608 Connection=16777216 ResetSpeed=33554432 Area=67108864 Roundabout=134217728 CanReverse=268435456 ClearedForPathfind=536870912
 type Game.Vehicles.CarTypes enum 4f8c428622 None=0 PersonalCar=1 Taxi=2 PublicTransport=4 WorkCar=8 DeliveryTruck=16 Maintenance=32 Ambulance=64 Hearse=128 GarbageTruck=256 FireTruck=512 Police=1024 PostVan=2048

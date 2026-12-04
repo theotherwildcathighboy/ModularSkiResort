@@ -48,6 +48,7 @@ using Game.Common;
 using Game.Creatures;
 using Game.Net;
 using Game.Objects;
+using Game.Pathfind;
 using Game.Prefabs;
 using Game.Rendering;
 using Game.Simulation;
@@ -142,7 +143,11 @@ namespace SkiResortMod.Systems
 
         // Counters this load (bridge read, report).
         private int m_Seated_, m_Handoffs, m_Reboarded, m_ReleasedEvent, m_ReleasedTop, m_ReleasedPower, m_ReleasedHold, m_ReleasedHost,
-            m_Vanished, m_Lost, m_Events, m_Adopted, m_Tagged, m_AnchorsMade, m_AnchorsDeleted, m_SpotStation, m_SpotNear, m_SpotComposed;
+            m_Vanished, m_Lost, m_Events, m_Adopted, m_Tagged, m_AnchorsMade, m_AnchorsDeleted, m_SpotStation, m_SpotNear, m_SpotComposed, m_SpotBase,
+            m_PathResets, m_FrameBase, m_FrameComposed;
+        // W14 / L1 section 9: on release, reset the walker state a seat left stale (PathOwner, path, Blocker). A dev seam turns it off for
+        // the A/B that proves the hold-window vanish (DevResetPath).
+        private bool m_ResetPathOnRelease = true;
         private int m_VanishedLogged;
 
         protected override void OnCreate()
@@ -222,7 +227,8 @@ namespace SkiResortMod.Systems
             m_PrefabLogged = false;
             m_Seated_ = m_Handoffs = m_Reboarded = m_ReleasedEvent = m_ReleasedTop = m_ReleasedPower = m_ReleasedHold = m_ReleasedHost = 0;
             m_Vanished = m_Lost = m_Events = m_Adopted = m_Tagged = m_AnchorsMade = m_AnchorsDeleted = 0;
-            m_SpotStation = m_SpotNear = m_SpotComposed = 0;
+            m_SpotStation = m_SpotNear = m_SpotComposed = m_SpotBase = m_PathResets = m_FrameBase = m_FrameComposed = 0;
+            m_ResetPathOnRelease = true;
             m_StationLanes.Clear();
             m_StationPos.Clear();
             m_StationLanesFrame = uint.MaxValue;
@@ -251,6 +257,7 @@ namespace SkiResortMod.Systems
                         Sweep();
                 }
                 RetireAnchors();
+                FlushSpotLog();
             }
             catch (Exception e)
             {
@@ -380,7 +387,7 @@ namespace SkiResortMod.Systems
                 $"\"seated\":{m_Seated_},\"handoffs\":{m_Handoffs},\"reboarded\":{m_Reboarded},\"releasedEvent\":{m_ReleasedEvent},\"releasedTop\":{m_ReleasedTop}," +
                 $"\"releasedPower\":{m_ReleasedPower},\"releasedHold\":{m_ReleasedHold},\"releasedHost\":{m_ReleasedHost},\"vanished\":{m_Vanished},\"lost\":{m_Lost}," +
                 $"\"events\":{m_Events},\"adopted\":{m_Adopted},\"tagged\":{m_Tagged},\"anchorsMade\":{m_AnchorsMade},\"anchorsDeleted\":{m_AnchorsDeleted}," +
-                $"\"spotStation\":{m_SpotStation},\"spotNear\":{m_SpotNear},\"spotComposed\":{m_SpotComposed}," +
+                $"\"spotStation\":{m_SpotStation},\"spotNear\":{m_SpotNear},\"spotComposed\":{m_SpotComposed},\"spotBase\":{m_SpotBase},\"pathResets\":{m_PathResets},\"resetPath\":{(m_ResetPathOnRelease ? "true" : "false")}," +
                 $"\"disabled\":{(m_Disabled ? "true" : "false")}," +
                 FormattableString.Invariant($"\"composeMax\":{composeMax:F3},\"composeFrames\":{composeFrames},\"composeCorrected\":{composeCorrected},\"costP50\":{p50:F4},\"costP95\":{p95:F4},\"costMax\":{max:F4},\"costSamples\":{m_CostCount}}}");
         }
@@ -401,6 +408,14 @@ namespace SkiResortMod.Systems
         /// PowerPass, so the custody response (debounce, then release) is tested without cutting a real grid; ChairPinSystem's own power
         /// read stays untouched. off = cleared. Returns the base station of the held loop (Entity.Null when off or no rider rides).
         /// Player code never calls it.</summary>
+        /// <summary>Dev seam (bridge rider resetpath): turns the release path reset off / on for an A/B. Returns the new value.</summary>
+        public bool DevResetPath(bool on)
+        {
+            m_ResetPathOnRelease = on;
+            Mod.Log.Info($"Riders [dev]: path reset on release {(on ? "ON" : "OFF")}");
+            return on;
+        }
+
         public Entity DevHold(bool on)
         {
             m_DevHoldBase = Entity.Null;
@@ -741,7 +756,7 @@ namespace SkiResortMod.Systems
                 Func<Entity, Entity, bool> handoff = TopHandoff;
                 if (handoff != null && handoff(r.Body, loop.Top))
                     continue;   // S1a took it (HandOff removed it from the table)
-                ReleaseRider(r, null, loop.Top);   // unloaded at the top: the top station's walk lanes, never the base's
+                ReleaseRider(r, null, loop.Top);   // unloaded at the top: the top station's walk lanes; none in reach -> the base lane
                 m_ReleasedTop++;
             }
         }
@@ -923,19 +938,23 @@ namespace SkiResortMod.Systems
             if (!RiderLive(r))
                 return;
             Transform world = Compose(em, c);
-            SkiCustodyRules.ReleaseSpot spot = PickSpot(spotStation != Entity.Null ? spotStation : r.Host, world.m_Position, out float3 point);
+            // r.Host is the base station of the rider's lift (chairs, cabins, line and holding anchors): the base lane of the no-lane rule.
+            // A power cut, the hold window, a gone host and Delete all release at the base (spotStation default); a top unload names the top.
+            SkiCustodyRules.ReleaseSpot spot = PickSpot(spotStation != Entity.Null ? spotStation : r.Host, r.Host, world.m_Position, out float3 point);
             if (spot == SkiCustodyRules.ReleaseSpot.Composed)
             {
                 TerrainHeightData heights = m_Terrain.GetHeightData();
                 if (heights.isCreated)
                     world.m_Position.y = TerrainUtils.SampleHeight(ref heights, world.m_Position);
                 m_SpotComposed++;
+                m_FrameComposed++;
             }
             else
             {
                 world.m_Position = point;
                 if (spot == SkiCustodyRules.ReleaseSpot.StationLane) m_SpotStation++;
-                else m_SpotNear++;
+                else if (spot == SkiCustodyRules.ReleaseSpot.NearLane) m_SpotNear++;
+                else { m_SpotBase++; m_FrameBase++; }
             }
             float3 fwd = math.forward(world.m_Rotation);
             world.m_Rotation = quaternion.LookRotationSafe(math.normalizesafe(new float3(fwd.x, 0f, fwd.z), new float3(0f, 0f, 1f)), math.up());
@@ -946,6 +965,8 @@ namespace SkiResortMod.Systems
             em.RemoveComponent<Unspawned>(c);
             em.AddComponent(c, m_Grounded);
             em.SetComponentData(c, new HumanCurrentLane(CreatureLaneFlags.Obsolete));
+            if (m_ResetPathOnRelease)
+                ResetWalkerState(c);
             em.SetComponentData(c, world);
             em.AddComponent<Updated>(c);
             em.RemoveComponent<CurrentVehicle>(c);
@@ -962,33 +983,79 @@ namespace SkiResortMod.Systems
                 Mod.Log.Info($"Riders [release]: {c.Index}:{c.Version} released ({why}) to {spot} at frame {m_Simulation.frameIndex}");
         }
 
-        /// <summary>SkiCustodyRules.PickReleaseSpot over the host station's walk lanes (cached per frame), then, when the station has none
-        /// or is gone, over the walk lanes within NearLaneRangeM of <paramref name="composed"/>.</summary>
-        private SkiCustodyRules.ReleaseSpot PickSpot(Entity host, float3 composed, out float3 point)
+        /// <summary>SkiCustodyRules.PickReleaseSpot over the walk lanes of <paramref name="host"/> (the station the rider steps off at, cached
+        /// per frame), else the walk lanes within NearLaneRangeM of <paramref name="composed"/>, else (no walk lane within reach) the walk
+        /// lanes of <paramref name="baseStation"/>.</summary>
+        private SkiCustodyRules.ReleaseSpot PickSpot(Entity host, Entity baseStation, float3 composed, out float3 point)
         {
             uint now = m_Simulation.frameIndex;
             if (m_StationLanesFrame != now)
             {
+                FlushSpotLog();
                 m_StationLanes.Clear();
                 m_StationLanesFrame = now;
             }
-            if (host != Entity.Null)
-            {
-                if (!m_StationLanes.TryGetValue(host, out List<SkiCustodyRules.WalkLane> station))
-                {
-                    station = new List<SkiCustodyRules.WalkLane>();
-                    if (Live(host))
-                        AddStationLanes(host, station);
-                    else if (m_StationPos.TryGetValue(host, out float3 stood))
-                        AddLanesAround(stood, true, station);   // Delete all, bulldozed: the walk network next to where it stood
-                    m_StationLanes[host] = station;
-                }
-                if (station.Count > 0)
-                    return SkiCustodyRules.PickReleaseSpot(composed, station, out point);
-            }
+            List<SkiCustodyRules.WalkLane> station = StationLanes(host);
+            List<SkiCustodyRules.WalkLane> baseLanes = baseStation != host ? StationLanes(baseStation) : null;
+            if (station != null && station.Count > 0)
+                return SkiCustodyRules.PickReleaseSpot(composed, station, baseLanes, out point);
             m_NearLanes.Clear();
             AddLanesAround(composed, false, m_NearLanes);
-            return SkiCustodyRules.PickReleaseSpot(composed, m_NearLanes, out point);
+            return SkiCustodyRules.PickReleaseSpot(composed, m_NearLanes, baseLanes, out point);
+        }
+
+        /// <summary>The walk lanes of one station, cached for the frame: its own and those within NearLaneRangeM of it, from its remembered
+        /// position when Delete all or a bulldozer removed it. Null for no station.</summary>
+        private List<SkiCustodyRules.WalkLane> StationLanes(Entity station)
+        {
+            if (station == Entity.Null)
+                return null;
+            if (!m_StationLanes.TryGetValue(station, out List<SkiCustodyRules.WalkLane> lanes))
+            {
+                lanes = new List<SkiCustodyRules.WalkLane>();
+                if (Live(station))
+                    AddStationLanes(station, lanes);
+                else if (m_StationPos.TryGetValue(station, out float3 stood))
+                    AddLanesAround(stood, true, lanes);   // Delete all, bulldozed: the walk network next to where it stood
+                m_StationLanes[station] = lanes;
+            }
+            return lanes;
+        }
+
+        /// <summary>One line per frame of releases that found no walk lane within reach (moved to the base lane) or no lane at all (pose).</summary>
+        private void FlushSpotLog()
+        {
+            if (m_FrameBase == 0 && m_FrameComposed == 0)
+                return;
+            if (m_FrameBase > 0)
+                Mod.Log.Info($"Riders [spot]: {m_FrameBase} releases had no walk lane within {SkiCustodyRules.NearLaneRangeM:F0} m - moved to the base " +
+                             $"station's walk lane at frame {m_StationLanesFrame}");
+            if (m_FrameComposed > 0)
+                Mod.Log.Info($"Riders [spot]: {m_FrameComposed} releases found no walk lane and no base lane - released at the drawn pose at frame {m_StationLanesFrame}");
+            m_FrameBase = m_FrameComposed = 0;
+        }
+
+        /// <summary>The walker state a seat leaves stale, reset the way vanilla's ride release resets it before its pathfind
+        /// (AmusementRideReleaseUtils.QueuePathfind :252-266 clears Failed / Obsolete / DivertObsolete): PathOwner = Obsolete only (no
+        /// Failed, no Stuck, no Pending), the old path elements gone, no blocker. Hypothesis H1 (L1-REPORT section 9): a seated rider keeps
+        /// its walking Blocker, StuckMovingObjectSystem (:66-170, each entity every 64 frames) can set PathFlags.Stuck on it while it sits,
+        /// HumanNavigationSystem (:621-636) only ORs Obsolete in on release, so Stuck survives and ResidentAISystem.TickWalking
+        /// (:1430-1435) deletes the creature as a StuckLoop. ResidentAISystem then finds a new path to the rider's Target (its trip is kept).</summary>
+        private void ResetWalkerState(Entity c)
+        {
+            EntityManager em = EntityManager;
+            if (em.HasComponent<PathOwner>(c))
+            {
+                PathOwner po = em.GetComponentData<PathOwner>(c);
+                po.m_State = PathFlags.Obsolete;
+                po.m_ElementIndex = 0;
+                em.SetComponentData(c, po);
+            }
+            if (em.HasBuffer<PathElement>(c))
+                em.GetBuffer<PathElement>(c).Clear();
+            if (em.HasComponent<Blocker>(c))
+                em.SetComponentData(c, default(Blocker));
+            m_PathResets++;
         }
 
         private void RememberStation(Entity station)

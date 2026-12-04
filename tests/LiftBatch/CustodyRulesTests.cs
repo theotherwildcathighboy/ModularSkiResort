@@ -27,6 +27,7 @@ namespace LiftBatch
             Cr5HoldWindow();
             Cr6Geometry();
             Cr7ReleaseSpot();
+            Cr8BaseLane();
             s_Check = null;
         }
 
@@ -257,6 +258,53 @@ namespace LiftBatch
             lanes.Add(Line(-10, 20, 10, 20, false, 1f));
             lanes.Add(Line(-10, -20, 10, -20, false, 2f));
             s_Check(SkiCustodyRules.PickReleaseSpot(at, lanes, out p) == SkiCustodyRules.ReleaseSpot.NearLane && math.abs(p.y - 1f) < 1e-4f, W, "tie keeps first");
+        }
+
+        /// <summary>CR-8: no walk lane within reach (a top station far up the mountain) -> the base station's walk lane, never the pose
+        /// while the base has a lane; the pose only with no base lane either; a station or near lane still wins over the base.</summary>
+        private static void Cr8BaseLane()
+        {
+            const string W = "custody/CR-8";
+            SkiCustodyRules.WalkLane Line(float x0, float z0, float x1, float z1, bool station, float y = 0f)
+            {
+                var a = new float3(x0, y, z0);
+                var d = new float3(x1, y, z1);
+                return new SkiCustodyRules.WalkLane(a, math.lerp(a, d, 1f / 3f), math.lerp(a, d, 2f / 3f), d, station);
+            }
+            var top = new float3(0f, 900f, 0f);
+            var none = new System.Collections.Generic.List<SkiCustodyRules.WalkLane>();
+            var far = new System.Collections.Generic.List<SkiCustodyRules.WalkLane> { Line(500, -50, 500, 50, false) };   // 500 m: out of reach
+            var bases = new System.Collections.Generic.List<SkiCustodyRules.WalkLane> { Line(1200, 0, 1200, 40, true, 300f), Line(1000, 900, 1010, 900, true, 300f) };
+
+            // nothing within reach -> the base lane nearest the rider, at any distance, with the lane's height
+            var spot = SkiCustodyRules.PickReleaseSpot(top, far, bases, out float3 p);
+            s_Check(spot == SkiCustodyRules.ReleaseSpot.BaseLane && math.distance(p, new float3(1200, 300, 0)) < 0.01f, W, "top, no lane in reach -> base " + spot + " " + p);
+            spot = SkiCustodyRules.PickReleaseSpot(top, none, bases, out p);
+            s_Check(spot == SkiCustodyRules.ReleaseSpot.BaseLane, W, "no lanes at all -> base " + spot);
+            spot = SkiCustodyRules.PickReleaseSpot(top, null, bases, out _);
+            s_Check(spot == SkiCustodyRules.ReleaseSpot.BaseLane, W, "null lanes -> base " + spot);
+            // no base lane either -> the pose
+            spot = SkiCustodyRules.PickReleaseSpot(top, far, none, out p);
+            s_Check(spot == SkiCustodyRules.ReleaseSpot.Composed && p.Equals(top), W, "no base lane -> pose " + spot);
+            spot = SkiCustodyRules.PickReleaseSpot(top, far, null, out p);
+            s_Check(spot == SkiCustodyRules.ReleaseSpot.Composed && p.Equals(top), W, "null base -> pose " + spot);
+            // a lane within reach still wins over the base
+            var near = new System.Collections.Generic.List<SkiCustodyRules.WalkLane> { Line(-50, 60, 50, 60, false, 880f) };
+            spot = SkiCustodyRules.PickReleaseSpot(top, near, bases, out p);
+            s_Check(spot == SkiCustodyRules.ReleaseSpot.NearLane && math.distance(p, new float3(0, 880, 60)) < 0.01f, W, "near wins over base " + spot);
+            // the top station's own lane (any distance) wins over the base
+            var topStation = new System.Collections.Generic.List<SkiCustodyRules.WalkLane> { Line(700, 0, 700, 10, true, 890f) };
+            spot = SkiCustodyRules.PickReleaseSpot(top, topStation, bases, out p);
+            s_Check(spot == SkiCustodyRules.ReleaseSpot.StationLane && math.distance(p.xz, new float2(700, 0)) < 0.01f, W, "station wins over base " + spot);
+            // property: over a grid of rider spots with no lane in reach, the pick is never Composed while a base lane exists
+            int composed = 0;
+            for (int x = -2000; x <= 2000; x += 250)
+                for (int z = -2000; z <= 2000; z += 250)
+                    if (SkiCustodyRules.PickReleaseSpot(new float3(x, 500, z), none, bases, out _) == SkiCustodyRules.ReleaseSpot.Composed)
+                        composed++;
+            s_Check(composed == 0, W, "never the pose while a base lane exists (" + composed + " of 289)");
+            // the three-argument form keeps the old contract (no base tier)
+            s_Check(SkiCustodyRules.PickReleaseSpot(top, far, out _) == SkiCustodyRules.ReleaseSpot.Composed, W, "3-arg form has no base tier");
         }
     }
 }

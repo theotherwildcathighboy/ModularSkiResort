@@ -218,9 +218,10 @@ namespace SkiResortMod.Systems
         // Every release puts the rider on a walk lane, so vanilla's own lane pick (HumanNavigationSystem.TryFindCurrentLane, a +-100 m box
         // around the creature, :662-671, decompile 1.7.0f1) finds a lane that leads somewhere. L1 step 1: 472 of 496 riders released at
         // the composed pose off the paths despawned. The order: the nearest walk lane of the lift's station; else the nearest walk lane
-        // within NearLaneRangeM (xz) of the composed pose; else the composed pose.
+        // within NearLaneRangeM (xz) of the composed pose; else (no walk lane within reach: a top station far up the mountain) the base
+        // station's walk lane, a teleport the player never sees (the rider is hidden); else the composed pose (no base lane either).
 
-        public enum ReleaseSpot : byte { StationLane = 0, NearLane = 1, Composed = 2 }
+        public enum ReleaseSpot : byte { StationLane = 0, NearLane = 1, Composed = 2, BaseLane = 3 }
 
         /// <summary>Vanilla's lane search half-box (HumanNavigationSystem.cs:670): a lane farther than this is never found from the spot.</summary>
         public const float NearLaneRangeM = 100f;
@@ -239,7 +240,13 @@ namespace SkiResortMod.Systems
 
         /// <summary>The release point. Station lanes win at any distance (the rider steps off at its station); other lanes count within
         /// NearLaneRangeM in xz; with neither, the composed pose. Ties keep the earlier lane.</summary>
-        public static ReleaseSpot PickReleaseSpot(float3 composed, IReadOnlyList<WalkLane> lanes, out float3 point)
+        public static ReleaseSpot PickReleaseSpot(float3 composed, IReadOnlyList<WalkLane> lanes, out float3 point) =>
+            PickReleaseSpot(composed, lanes, null, out point);
+
+        /// <summary>PickReleaseSpot with the no-lane rule: when <paramref name="lanes"/> give neither a station lane nor a lane within
+        /// NearLaneRangeM, the nearest of <paramref name="baseLanes"/> (the base station's walk lanes, at any distance) is the spot
+        /// (BaseLane). Never a release where no walk lane is within reach while the base has one.</summary>
+        public static ReleaseSpot PickReleaseSpot(float3 composed, IReadOnlyList<WalkLane> lanes, IReadOnlyList<WalkLane> baseLanes, out float3 point)
         {
             point = composed;
             float bestStation = float.MaxValue, bestNear = float.MaxValue;
@@ -272,6 +279,19 @@ namespace SkiResortMod.Systems
                 point = nearPoint;
                 return ReleaseSpot.NearLane;
             }
+            if (baseLanes != null && baseLanes.Count > 0)
+            {
+                float best = float.MaxValue;
+                for (int i = 0; i < baseLanes.Count; i++)
+                {
+                    WalkLane l = baseLanes[i];
+                    float3 p = NearestOnCubic(l.A, l.B, l.C, l.D, composed, out _);
+                    float d = math.distance(p.xz, composed.xz);
+                    if (d < best) { best = d; point = p; }
+                }
+                return ReleaseSpot.BaseLane;
+            }
+            point = composed;
             return ReleaseSpot.Composed;
         }
 
