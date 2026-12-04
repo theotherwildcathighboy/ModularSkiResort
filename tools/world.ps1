@@ -18,7 +18,8 @@
 #                   -Build <folder>  lays that build over the pack ("dev" = the dev mod folder, Mods\SkiResortMod or the parked copy),
 #                   -Cok also lays its ModularSkiResort.cok, -Label <text> names the overlay in Status. -NoBridge leaves the bridge out.
 #                   -ReplaceAside renames an old parked dev copy to SkiResortMod-dev.stale-<time> when a fresh deploy in Mods would collide.
-#   -World Asset    switches to ASSET (an active overlay is restored first).
+#                   Every switch ends with clean-stale.ps1: all but the newest 5 stale copies go to the Recycle Bin.
+#   -World Asset   switches to ASSET (an active overlay is restored first).
 #   -WhatIf         dry run: prints WOULD lines, moves and writes nothing. Allowed while Cities2 runs.
 #
 # It refuses a real switch while Cities2 runs. It CANNOT change playsets (they sync to Paradox, and the launcher and Skyve write them): it
@@ -158,6 +159,10 @@ try {
     exit 1
 }
 
+# Old stale copies to the Recycle Bin (the newest 5 stay). A failure there is reported and does not fail the switch.
+$clean = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $PSScriptRoot 'clean-stale.ps1'), '-Dir', $AsideDir)
+if ($WhatIf) { $clean += '-WhatIf' }
+& powershell @clean | ForEach-Object { Write-Host $_ }
 if ($WhatIf) { Write-Host 'dry run done. Nothing changed.'; exit 0 }
 $after = Get-WorldState
 Write-Host "now:  $($after.line)"
