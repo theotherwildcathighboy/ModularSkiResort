@@ -20,6 +20,21 @@ using Unity.Mathematics;
 
 namespace SkiResortMod.Systems
 {
+    /// <summary>The geometry edits' pin clear on a whole SkiTrail value (TrailEditRules.ClearPin: the bit, and m_Rating with it when the bit
+    /// was set).</summary>
+    internal static class TrailPin
+    {
+        internal static SkiTrail Unpinned(this SkiTrail t)
+        {
+            int flags = t.m_Flags;
+            byte rating = t.m_Rating;
+            TrailEditRules.ClearPin(ref flags, ref rating);
+            SkiTrail v = t.WithFlags(~0, flags);
+            v.m_Rating = rating;
+            return v;
+        }
+    }
+
     public sealed partial class TrailSystem
     {
         private readonly HashSet<Entity> m_Frozen = new HashSet<Entity>();

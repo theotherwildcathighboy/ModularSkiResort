@@ -134,7 +134,7 @@ namespace TrailBatch
             Check(key == k2 && yKey == y2, "TB-P1l", "rating keys == SkiRunRatingRules.Keys over the same nodes (the catalog's rerate test)");
 
             Check(!RunSourceRules.Shadowed(false, false) && RunSourceRules.Shadowed(true, false) && RunSourceRules.Shadowed(false, true),
-                "TB-P1m", "an area is shadowed when hidden or the source of a live trail");
+                "TB-P1m", "an area is shadowed when converted (SkiConverted) or the source of a live trail");
             for (int kind = 0; kind <= (int)RunKind.CatTrack; kind++)
             {
                 ToTrail(RunFeatures.FromKind(kind), out byte tk, out int flags);

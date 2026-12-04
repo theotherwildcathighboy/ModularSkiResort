@@ -1,8 +1,10 @@
 // Serializable conversion mark of one OLD run area (1.1, PLAN-1.1 T5; "New persisted types" row 21). TrailConvertSystem writes it in the
-// frame that creates the area's trails (or plans it as lost). The area then stays in the save, hidden, until the player chooses
+// frame that creates the area's trails (or plans it as lost). The area then stays in the save, out of service, until the player chooses
 // "Keep trails" (the area is deleted) or "Undo conversion" (the mark and the trails go, the area is a run again).
-// Why a saved mark and not only "the m_Source of a live trail": a lost run has no trail, and Game.Tools.Hidden is not saved
-// (IComponentData without ISerializable, 1.7.0f1), so the system re-hides every marked area at load from this mark.
+// This mark is the only truth for "converted" (TrailSystem.IsShadowedArea). Why a saved mark and not only "the m_Source of a live trail":
+// a lost run has no trail. Why not Game.Tools.Hidden: it is not saved (IComponentData without ISerializable, 1.7.0f1), vanilla tools add
+// and strip it on any hover, and no render, raycast or search system reads it on an area. TrailConvertSystem keeps Hidden on marked areas
+// for the name and the overlap check only.
 // A build that does not know the type skips it cleanly (ComponentSerializer.cs:51-73, the SkiTrackPack precedent): in 1.0.x the area
 // loads as a normal, visible run again. That is the rollback path (G-M D).
 // Layout v1 (13 bytes): version (u8), m_Flags (i32: low byte = ConvertClass; other bits reserved), m_Trail (entity: the first trail made

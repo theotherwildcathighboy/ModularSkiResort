@@ -33,6 +33,7 @@ type Game.Areas.Triangle struct a590abe66d m_Indices:int3 m_HeightRange:Bounds1 
 type Game.Areas.UpdateCollectSystem class ea00f96ff1
 type Game.Areas.ValidationHelpers class a95a5eb167
 type Game.Assets.SaveInfo class 562a631b64
+type Game.AutoSaveSystem class bcc115c693
 type Game.Buildings.Abandoned struct 9d2d4b103e m_AbandonmentTime:uint
 type Game.Buildings.AmusementRideBuilding struct a826f35f20 burst:r:SkiCustodyHeal m_Flags:AmusementRideFlags m_StateStartFrame:uint m_MaxPassengers:int
 type Game.Buildings.AttractivenessProvider struct 568ad4de58 burst:w:SkiResortAttractivenessSystem m_Attractiveness:int

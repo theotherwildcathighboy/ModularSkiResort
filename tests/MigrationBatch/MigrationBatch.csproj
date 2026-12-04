@@ -25,6 +25,7 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailConvertFit.cs" Link="TrailConvertFit.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailConvertRules.cs" Link="TrailConvertRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiConverted.cs" Link="SkiConverted.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiRulesLevel.cs" Link="SkiRulesLevel.cs" />
     <Compile Include="..\SaveBatch\EngineShims.cs" Link="EngineShims.cs" />
     <!-- MB-F1 parity: T0's fit and corpus (tests/TrailSpikes) -->
     <Compile Include="..\TrailSpikes\TrailFit.cs" Link="TrailSpikes\TrailFit.cs" />

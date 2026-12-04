@@ -7,18 +7,28 @@
 //              open. Until the player chooses, the old runs are FROZEN: no score, no snow, no upkeep (TrailSystem.IsOutOfService).
 //   Saving     Convert writes a backup save first (TrailConvertSystem.Backup.cs, the AutoSaveSystem recipe). A failed save returns to Offer
 //              with the failure named, and Convert then runs without a backup on a second press.
-//   Review     the trails stand; the old areas carry SkiConverted and Game.Tools.Hidden (Hidden is not saved: re-applied at every load from
-//              SkiConverted). "Keep trails" deletes the old areas (lost runs refunded in full) and makes the trails the player's (m_Source
-//              cleared). "Undo conversion" deletes the trails (no refund of the old fee; edit money paid since is booked back), puts the glade
-//              trees back and shows the old areas again: the save then equals the one before Convert.
-// Needs migration = a live run area of ours without SkiConverted (critique 5: by the old areas, not by a flag). A run painted in 1.1 with
-// the Run tile is offered at the next load too, until the hub retires that tile.
+//   Review     the trails stand; the old areas carry SkiConverted (saved). SkiConverted is the ONLY truth for "converted": every consumer
+//              asks TrailSystem.IsShadowedArea, never Hidden. Game.Tools.Hidden is cosmetic here (no render, raycast or search system reads
+//              it on an area: it hides the name and the area overlap check). Vanilla drops it after a tool hover (ToolClearSystem.cs:93-106),
+//              so the guard puts it back every frame. The surface still draws and the bulldozer can still pick the area: the guard refuses
+//              a bulldozer delete of a converted area in the same frame (below). "Keep trails" deletes the old areas (lost runs refunded in
+//              full) and makes the trails the player's (m_Source cleared). "Undo conversion" deletes the trails, books the signed money
+//              difference per area (TrailConvertRules.UndoBooking), puts the glade trees back and shows the old areas again.
+//              Both choices are flags from the hub (UIUpdate) that this system applies in PostTool (gate UIPHASEDEL).
+// Needs migration = a live run area of ours without SkiConverted and without SkiRulesLevel.FlagTrailEra on its stamp (critique 5: by the
+// old areas, not by a flag; an area painted in 1.1 carries the trail-era bit from SkiRulesStampSystem and is never offered).
 // Load pass, before anything is offered (each step is idempotent, so a load in any state, or a save taken between two frames, resumes):
 //   1. husks (SkiRunBinding, neither Area nor SkiTrail: a 1.1 trail through 1.0.x) are deleted; their glade trees move to the old area that
 //      holds them, if any.
-//   2. a trail whose m_Source is a live area WITHOUT SkiConverted is a stale half of a conversion that a 1.0.x round trip undid: deleted (no
-//      refund), so the area is never converted twice. A trail whose m_Source is gone gets the link cleared.
-//   3. every SkiConverted area is hidden again.
+//   2. a trail whose m_Source is a live run area of ours WITHOUT SkiConverted is a stale half of a conversion that a 1.0.x round trip undid:
+//      deleted (no refund), so the area is never converted twice. A trail whose m_Source is gone, or is not a run area of ours, gets the
+//      link cleared.
+//   3. every SkiConverted area is hidden again (cosmetic, see Review).
+// The guard (every frame, before the phases; PostTool sees the bulldozer's Deleted tag before ModificationSystem, ApplyAreasSystem.cs:194-201):
+//   * a bulldozer delete (TempFlags.Delete) of a converted area is refused: the Deleted tag comes off the original, so no search tree,
+//     glade cleanup or prop cascade ever sees it. Undo can therefore always restore every converted area.
+//   * a converted area deleted any other way (Delete all, an area-tool replace) releases its trails (m_Source cleared): they are the
+//     player's from then on, like Keep trails for that run.
 // Apply is one frame (atomic: a save sees all of a run's trails with SkiConverted on its area, or none). Never deletes a 1.0.x entity before
 // the player confirms (Keep trails, or the vanilla bulldozer, or Delete all).
 // PostTool BEFORE SubElementDeleteSystem (Mod.cs), like TrailSystem: the Deleted tags it sets reach SkiGladeCleanupSystem (Modification2) and
@@ -70,6 +80,7 @@ namespace SkiResortMod.Systems
         private TimeSystem m_Time;
 
         private EntityQuery m_RunAreas, m_Converted, m_Husks, m_TreeMembers, m_TrailQuery, m_History;
+        private EntityQuery m_ConvertedShown, m_ConvertedDeleted, m_AreaTemps;
 
         private bool m_Game, m_Disabled, m_ErrorLogged, m_LoadPassDone;
         private Phase m_Phase;
@@ -79,7 +90,7 @@ namespace SkiResortMod.Systems
         private readonly Dictionary<Entity, string> m_Names = new Dictionary<Entity, string>();
         private readonly Dictionary<Entity, byte> m_ShapeBand = new Dictionary<Entity, byte>();
         private int m_PrepIndex, m_PrepWait;
-        private bool m_ConvertAsked, m_NoBackupOk;
+        private bool m_ConvertAsked, m_NoBackupOk, m_KeepAsked, m_UndoAsked, m_GuardOff;
         private int m_FrozenDay = -1;
 
         /// <summary>Bumps whenever anything the card shows changed.</summary>
@@ -91,6 +102,15 @@ namespace SkiResortMod.Systems
         public int PrepDone => m_PrepIndex;
         public int PrepTotal => m_Pending.Count;
         public int ReviewRuns { get; private set; }
+
+        /// <summary>The last choice was Undo conversion: the card says the old runs stay out of service until they are converted. Cleared at
+        /// the next Convert and at every load.</summary>
+        public bool Undone { get; private set; }
+
+        /// <summary>Trails that a load by an older version took away (husks found while no old run waits): the hub shows a notice until the
+        /// player dismisses it. 0 = no notice.</summary>
+        public int TrailsLost { get; private set; }
+
         private bool m_OpenHubRequest;
 
         protected override void OnCreate()
@@ -129,6 +149,19 @@ namespace SkiResortMod.Systems
             });
             m_TrailQuery = GetEntityQuery(new EntityQueryDesc { All = new[] { ComponentType.ReadOnly<SkiTrail>() }, None = none });
             m_History = GetEntityQuery(ComponentType.ReadOnly<SkiResortHistoryMonth>());
+            // The guard's three reads. Converted areas that lost Hidden (a tool hover); converted areas that carry Deleted this frame; the
+            // area tool's and the bulldozer's temps (Deleted included: ApplyAreasSystem tags the temp too).
+            m_ConvertedShown = GetEntityQuery(new EntityQueryDesc
+            {
+                All = new[] { ComponentType.ReadOnly<SkiConverted>() },
+                None = new[] { ComponentType.ReadOnly<Hidden>(), ComponentType.ReadOnly<Temp>(), ComponentType.ReadOnly<Deleted>() },
+            });
+            m_ConvertedDeleted = GetEntityQuery(new EntityQueryDesc
+            {
+                All = new[] { ComponentType.ReadOnly<SkiConverted>(), ComponentType.ReadOnly<Deleted>() },
+                None = new[] { ComponentType.ReadOnly<Temp>() },
+            });
+            m_AreaTemps = GetEntityQuery(ComponentType.ReadOnly<Temp>(), ComponentType.ReadOnly<Area>());
             Mod.Log.Info($"{nameof(TrailConvertSystem)} created (old-run conversion: preview, backup save, keep or undo)");
         }
 
@@ -146,7 +179,9 @@ namespace SkiResortMod.Systems
             m_Names.Clear();
             m_ShapeBand.Clear();
             m_PrepIndex = m_PrepWait = 0;
-            m_ConvertAsked = m_NoBackupOk = false;
+            m_ConvertAsked = m_NoBackupOk = m_KeepAsked = m_UndoAsked = m_GuardOff = false;
+            Undone = false;
+            TrailsLost = 0;
             BackupFailed = false;
             BackupName = "";
             CardOpen = false;
@@ -169,20 +204,36 @@ namespace SkiResortMod.Systems
             Mod.Log.Info($"{Tag} [convert] asked{(BackupFailed ? " again after a failed backup: no backup this time" : "")} ({source})");
         }
 
+        /// <summary>The card's Keep trails. A flag only: the hub calls this in UIUpdate, after ModificationSystem, so a Deleted tag set here
+        /// would never reach the area search tree (gate UIPHASEDEL). OnUpdate (PostTool) applies it next frame.</summary>
         internal void RequestKeep(string source)
         {
-            if (m_Phase == Phase.Review)
-                Keep(source);
+            if (m_Phase != Phase.Review)
+                return;
+            m_KeepAsked = true;
+            m_UndoAsked = false;
+            Mod.Log.Info($"{Tag} [keep] asked ({source})");
         }
 
+        /// <summary>The card's Undo conversion. A flag only, like RequestKeep.</summary>
         internal void RequestUndo(string source)
         {
-            if (m_Phase == Phase.Review)
-                UndoConversion(source);
+            if (m_Phase != Phase.Review)
+                return;
+            m_UndoAsked = true;
+            m_KeepAsked = false;
+            Mod.Log.Info($"{Tag} [undo] asked ({source})");
         }
 
         internal void SetCard(bool open, string source)
         {
+            if (!open && TrailsLost > 0)
+            {
+                // The trails-lost notice's Dismiss shares this trigger (the notice shows with the card closed)
+                TrailsLost = 0;
+                Revision++;
+                Mod.Log.Info($"{Tag} [notice] trails-lost notice dismissed ({source})");
+            }
             if (CardOpen == open)
                 return;
             CardOpen = open;
@@ -202,7 +253,22 @@ namespace SkiResortMod.Systems
 
         protected override void OnUpdate()
         {
-            if (!m_Game || m_Disabled)
+            if (!m_Game)
+                return;
+            if (m_LoadPassDone && !m_GuardOff)
+            {
+                try
+                {
+                    Guard();
+                }
+                catch (Exception e)
+                {
+                    m_GuardOff = true;
+                    Mod.Log.Error($"!!! {nameof(TrailConvertSystem)} guard EXCEPTION: converted areas are not protected from the bulldozer until " +
+                                  $"the next load. Please report this stack:\n{e}");
+                }
+            }
+            if (m_Disabled)
                 return;
             try
             {
@@ -232,18 +298,123 @@ namespace SkiResortMod.Systems
                     case Phase.Saving:
                         PollBackup();
                         break;
+                    case Phase.Review:
+                        if (m_KeepAsked)
+                        {
+                            m_KeepAsked = false;
+                            Keep("card");
+                        }
+                        else if (m_UndoAsked)
+                        {
+                            m_UndoAsked = false;
+                            UndoConversion("card");
+                        }
+                        break;
                 }
             }
             catch (Exception e)
             {
                 m_Disabled = true;
+                // The card must not stay on a phase that can no longer move: close it, unfreeze the waiting runs (they score again; the
+                // offer comes back at the next load). Converted areas stay converted (SkiConverted is saved) and the guard still runs.
+                m_Phase = Phase.None;
+                CardOpen = false;
+                m_ConvertAsked = m_KeepAsked = m_UndoAsked = false;
+                m_Trails.SetFrozen(null);
+                Revision++;
                 if (!m_ErrorLogged)
                 {
                     m_ErrorLogged = true;
-                    Mod.Log.Error($"!!! {nameof(TrailConvertSystem)} EXCEPTION: the old-run conversion is off until the next load. Old runs stay " +
-                                  $"as they are (hidden ones stay hidden until the next load). Please report this stack:\n{e}");
+                    Mod.Log.Error($"!!! {nameof(TrailConvertSystem)} EXCEPTION: the old-run conversion is off until the next load. The card is " +
+                                  $"closed, waiting old runs are back in service, converted ones stay converted. Please report this stack:\n{e}");
                 }
             }
+        }
+
+        // ------------------------------------------------------------------------------------------------------------ guard
+
+        /// <summary>Every frame in PostTool: refuse the bulldozer on a converted area, release the trails of a converted area deleted any
+        /// other way, and put Hidden back on converted areas that a tool hover uncovered (file header).</summary>
+        private void Guard()
+        {
+            if (!m_ConvertedDeleted.IsEmptyIgnoreFilter)
+            {
+                var refuse = new HashSet<Entity>();
+                if (!m_AreaTemps.IsEmptyIgnoreFilter)
+                {
+                    using (NativeArray<Temp> temps = m_AreaTemps.ToComponentDataArray<Temp>(Allocator.Temp))
+                    {
+                        for (int i = 0; i < temps.Length; i++)
+                        {
+                            Temp t = temps[i];
+                            if (TrailConvertRules.RefusesDelete(t.m_Original != Entity.Null && EntityManager.HasComponent<SkiConverted>(t.m_Original),
+                                    (t.m_Flags & TempFlags.Delete) != 0, (t.m_Flags & TempFlags.Replace) != 0))
+                                refuse.Add(t.m_Original);
+                        }
+                    }
+                }
+                int refused = 0, released = 0, gone = 0;
+                Dictionary<Entity, List<Entity>> bySource = null;
+                using (NativeArray<Entity> del = m_ConvertedDeleted.ToEntityArray(Allocator.Temp))
+                {
+                    for (int i = 0; i < del.Length; i++)
+                    {
+                        Entity area = del[i];
+                        if (refuse.Contains(area))
+                        {
+                            EntityManager.RemoveComponent<Deleted>(area);
+                            refused++;
+                            continue;
+                        }
+                        bySource = bySource ?? TrailsBySource();
+                        if (bySource.TryGetValue(area, out List<Entity> trails))
+                        {
+                            Entity group = GroupOf(area, trails);
+                            foreach (Entity t in trails)
+                            {
+                                m_Trails.ReleaseSource(t, group);
+                                released++;
+                            }
+                        }
+                        gone++;
+                    }
+                }
+                if (refused > 0)
+                    Mod.Log.Info($"{Tag} [guard] bulldozer refused on {refused} converted old run(s): they stay until Keep trails or Undo");
+                if (gone > 0)
+                {
+                    Mod.Log.Info($"{Tag} [guard] {gone} converted old run(s) deleted outside the card: {released} trail(s) are the player's now");
+                    ReviewRuns = m_Converted.CalculateEntityCount();
+                    Revision++;
+                    if (ReviewRuns == 0 && m_Phase == Phase.Review)
+                    {
+                        CollectPending();
+                        NextPhase("converted runs deleted");
+                    }
+                }
+            }
+            if (!m_ConvertedShown.IsEmptyIgnoreFilter)
+            {
+                using (NativeArray<Entity> shown = m_ConvertedShown.ToEntityArray(Allocator.Temp))
+                {
+                    for (int i = 0; i < shown.Length; i++)
+                    {
+                        EntityManager.AddComponent<Hidden>(shown[i]);
+                        EntityManager.AddComponent<BatchesUpdated>(shown[i]);
+                    }
+                }
+            }
+        }
+
+        /// <summary>The trail group of a converted network (W22: scored as one run): the area's first trail (SkiConverted.m_Trail) when it is
+        /// one of the trails, else the lowest index. Null for a single trail.</summary>
+        private Entity GroupOf(Entity area, List<Entity> trails)
+        {
+            if (trails.Count < 2)
+                return Entity.Null;
+            if (EntityManager.TryGetComponent(area, out SkiConverted c) && c.m_Trail != Entity.Null && trails.Contains(c.m_Trail))
+                return c.m_Trail;
+            return trails[0];
         }
 
         // ------------------------------------------------------------------------------------------------------------ load
@@ -260,9 +431,10 @@ namespace SkiResortMod.Systems
                     SkiTrail t = EntityManager.GetComponentData<SkiTrail>(trails[i]);
                     bool set = t.m_Source != Entity.Null;
                     bool exists = set && EntityManager.Exists(t.m_Source) && !EntityManager.HasComponent<Deleted>(t.m_Source);
-                    if (TrailConvertRules.IsStaleTrail(set, exists, exists && EntityManager.HasComponent<SkiConverted>(t.m_Source)))
+                    bool ours = exists && IsOurRunArea(t.m_Source);
+                    if (TrailConvertRules.IsStaleTrail(set, exists, ours, ours && EntityManager.HasComponent<SkiConverted>(t.m_Source)))
                         staleList.Add(trails[i]);
-                    else if (TrailConvertRules.IsOrphanSource(set, exists))
+                    else if (TrailConvertRules.IsOrphanSource(set, exists, ours))
                     {
                         m_Trails.ClearSource(trails[i]);
                         cleared++;
@@ -293,6 +465,14 @@ namespace SkiResortMod.Systems
             }
             ReviewRuns = hidden;
             CollectPending();
+            // Trails that a load by an older version took away: the husks are what is left of them. With old runs waiting, the offer
+            // covers it (the runs come back as trails); without, the player gets a notice (the trails are gone for good).
+            if (husks > 0 && m_Pending.Count == 0 && hidden == 0)
+            {
+                TrailsLost = husks;
+                m_OpenHubRequest = true;
+                Mod.Log.Info($"{Tag} [notice] {husks} trail(s) were lost in a load by an older version; the hub shows a notice");
+            }
             Mod.Log.Info($"{Tag} [load] {m_Pending.Count} old run(s) wait for conversion, {hidden} converted run(s) hidden until Keep trails or " +
                          $"Undo; {husks} husk(s) removed, {stale} stale trail(s) of an undone conversion deleted, {cleared} trail source link(s) " +
                          "cleared");
@@ -335,14 +515,19 @@ namespace SkiResortMod.Systems
                 for (int i = 0; i < areas.Length; i++)
                 {
                     Entity a = areas[i];
-                    bool run = m_Ownership.KindOf(EntityManager.GetComponentData<PrefabRef>(a).m_Prefab) >= 0 && !EntityManager.HasComponent<Owner>(a);
-                    if (TrailConvertRules.IsPending(run, EntityManager.HasComponent<SkiConverted>(a), false, false))
+                    bool era = EntityManager.TryGetComponent(a, out SkiRulesStamp st) && (st.m_Flags & SkiRulesLevel.FlagTrailEra) != 0;
+                    if (TrailConvertRules.IsPending(IsOurRunArea(a), EntityManager.HasComponent<SkiConverted>(a), false, false, era))
                         m_Pending.Add(a);
                 }
             }
             // A stable order (top of the run first, then entity) so the preview and the log read the same on every load
             m_Pending.Sort((x, y) => x.Index.CompareTo(y.Index));
         }
+
+        /// <summary>A top-level area of one of our run prefabs (the pending rule and the stale-trail rule).</summary>
+        private bool IsOurRunArea(Entity e) =>
+            EntityManager.HasComponent<Area>(e) && EntityManager.TryGetComponent(e, out PrefabRef pr) && m_Ownership.KindOf(pr.m_Prefab) >= 0 &&
+            !EntityManager.HasComponent<Owner>(e);
 
         private int RemoveHusks()
         {
@@ -498,13 +683,30 @@ namespace SkiResortMod.Systems
         {
             var members = MembersByRun();
             int day = Today();
-            int areas = 0, trails = 0, lost = 0, refusedBowls = 0, retagged = 0;
+            int areas = 0, trails = 0, lost = 0, refusedBowls = 0, retagged = 0, replanned = 0;
+            Undone = false;
             foreach (Entity area in m_Pending)
             {
                 if (!m_Plans.TryGetValue(area, out ConvertPlan plan) || !EntityManager.Exists(area) || EntityManager.HasComponent<Deleted>(area) ||
                     EntityManager.HasComponent<SkiConverted>(area))
                     continue;
                 OldRun old = m_Old[area];
+                // The plan is from Preparing. The player may have edited the area, toggled a feature or paid since: read it again and
+                // re-plan on any difference (the trails must match the area as it is now, not as it was at the preview).
+                byte bandNow = m_Catalog.TryGetRating(area, out byte _, out sbyte bn, out float _, out float _) && bn >= (sbyte)SlopeBand.Green &&
+                               bn <= (sbyte)SlopeBand.DoubleBlack ? (byte)bn : old.Band;
+                OldRun now = ReadOld(area, bandNow);
+                if (!TrailConvertRules.SameInput(old, now))
+                {
+                    ConvertPlan fresh = TrailConvertRules.Plan(now, HeightFunc());
+                    Mod.Log.Info($"{Tag} [apply] {TrailSystem.Id(area)}: the run changed since the preview; planned again: {plan.Class} -> " +
+                                 $"{fresh.Class}");
+                    plan = fresh;
+                    m_Plans[area] = plan;
+                    replanned++;
+                }
+                old = now;   // the snow pack is read fresh in any case
+                m_Old[area] = old;
                 bool hasBinding = EntityManager.TryGetComponent(area, out SkiRunBinding bind);
                 var made = new List<Entity>();
                 byte shapeBand = 0;
@@ -551,7 +753,8 @@ namespace SkiResortMod.Systems
             m_Pending.Clear();
             BackupFailed = false;
             Mod.Log.Info($"{Tag} [apply] {areas} old run(s) converted ({why}): {trails} trail(s), {lost} lost ({refusedBowls} refused by the bowl " +
-                         $"rules at apply), {retagged} glade tree(s) moved to their trails; old areas hidden until Keep trails or Undo");
+                         $"rules at apply), {replanned} planned again (changed since the preview), {retagged} glade tree(s) moved to their " +
+                         "trails; old areas out of service until Keep trails or Undo");
             NextPhase("converted");
         }
 
@@ -619,7 +822,7 @@ namespace SkiResortMod.Systems
                     SkiConverted c = EntityManager.GetComponentData<SkiConverted>(area);
                     if (bySource.TryGetValue(area, out List<Entity> trails))
                     {
-                        Entity group = trails.Count > 1 ? trails[0] : Entity.Null;
+                        Entity group = GroupOf(area, trails);
                         foreach (Entity t in trails)
                         {
                             m_Trails.ReleaseSource(t, group);
@@ -629,6 +832,11 @@ namespace SkiResortMod.Systems
                     if (c.Class == ConvertClass.Lost && EntityManager.TryGetComponent(area, out SkiRunBinding b) && b.m_PaidAmount > 0)
                         refund += b.m_PaidAmount;
                     del.Add(area);
+                }
+                // The mark goes with the delete: the guard must not take these areas for converted runs deleted outside the card
+                for (int i = 0; i < del.Length; i++)
+                {
+                    EntityManager.RemoveComponent<SkiConverted>(del[i]);
                 }
             }
             DeleteAreas(del);
@@ -650,26 +858,29 @@ namespace SkiResortMod.Systems
         private void UndoConversion(string source)
         {
             Dictionary<Entity, List<Entity>> bySource = TrailsBySource();
-            int back = 0, deletedTrails = 0, retagged = 0;
+            long back = 0;
+            int deletedTrails = 0, retagged = 0;
             var toDelete = new NativeList<Entity>(8, Allocator.Temp);
             using (NativeArray<Entity> conv = m_Converted.ToEntityArray(Allocator.Temp))
             {
                 for (int i = 0; i < conv.Length; i++)
                 {
                     Entity area = conv[i];
+                    // Every converted area books, also one whose trails are all gone: the area comes back with its old fee, so the city
+                    // gets back what was paid on the trails since and pays back refunds it already had (TrailConvertRules.UndoBooking).
+                    ConvertClass cls = EntityManager.GetComponentData<SkiConverted>(area).Class;
+                    int oldPaid = EntityManager.TryGetComponent(area, out SkiRunBinding b) ? Math.Max(0, b.m_PaidAmount) : 0;
+                    int paid = 0;
                     if (bySource.TryGetValue(area, out List<Entity> trails))
                     {
-                        int paid = 0;
                         foreach (Entity t in trails)
                         {
-                            paid += EntityManager.GetComponentData<SkiTrail>(t).m_Paid;
+                            paid += Math.Max(0, EntityManager.GetComponentData<SkiTrail>(t).m_Paid);
                             toDelete.Add(t);
                         }
-                        // Edits since the conversion were paid on top of the old fee: that part comes back. The old fee stays with the area.
-                        int oldPaid = EntityManager.TryGetComponent(area, out SkiRunBinding b) ? Math.Max(0, b.m_PaidAmount) : 0;
-                        back += Math.Max(0, paid - oldPaid);
                         retagged += RetagMembersTo(trails, area);
                     }
+                    back += TrailConvertRules.UndoBooking(cls, oldPaid, paid);
                     EntityManager.RemoveComponent<SkiConverted>(area);
                     EntityManager.RemoveComponent<Hidden>(area);
                     EntityManager.AddComponent<BatchesUpdated>(area);
@@ -680,12 +891,14 @@ namespace SkiResortMod.Systems
                 m_Trails.DeleteConverted(toDelete.AsArray(), "undo conversion");
             deletedTrails = toDelete.Length;
             toDelete.Dispose();
-            if (back > 0)
-                m_Trails.BookConversion(back);
+            int booked = (int)Math.Max(int.MinValue, Math.Min(int.MaxValue, back));
+            if (booked != 0)
+                m_Trails.BookConversion(booked);
             m_Trails.ClearUndoForConversion("undo conversion");
             ReviewRuns = 0;
-            Mod.Log.Info($"{Tag} [undo] {deletedTrails} trail(s) deleted, {retagged} glade tree(s) back on their old runs, edit money booked back " +
-                         $"{back}; the old runs are back as they were ({source})");
+            Undone = true;
+            Mod.Log.Info($"{Tag} [undo] {deletedTrails} trail(s) deleted, {retagged} glade tree(s) back on their old runs, money booked {booked} " +
+                         $"(signed: trails paid since minus the old fees); the old runs are back, out of service until converted ({source})");
             CollectPending();
             NextPhase("undo conversion");
         }

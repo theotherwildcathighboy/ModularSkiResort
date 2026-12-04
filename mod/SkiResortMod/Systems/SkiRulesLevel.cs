@@ -41,6 +41,15 @@ namespace SkiResortMod.Systems
         /// design 4.6). A step that re-plans towers lists and skips it. Never cleared. Other bits are reserved and never reused.</summary>
         public const byte FlagHandEdited = 2;
 
+        /// <summary>SkiRulesStamp.m_Flags bit: a run or cat track area built under the trail rules (1.1 and later; SkiRulesStampSystem
+        /// StampNew). The old-run conversion never offers or freezes such an area (TrailConvertRules.IsPending). Never cleared; a re-emit
+        /// carries it (CarryOver copies the flags). An area from a 1.0.x save has no stamp or a stamp without it.</summary>
+        public const byte FlagTrailEra = 4;
+
+        /// <summary>The flags the stamp-new pass sets for a kind: the trail-era bit on runs and cat tracks.</summary>
+        public static byte NewFlags(SkiRulesKind kind) =>
+            kind == SkiRulesKind.Run || kind == SkiRulesKind.CatTrack ? FlagTrailEra : (byte)0;
+
         /// <summary>Kinds in census order.</summary>
         public const int KindCount = 10;
 

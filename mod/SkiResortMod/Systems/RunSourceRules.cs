@@ -7,8 +7,8 @@
 //     rates it with the SAME rater as a run area (SkiRunRater on the ring), so a run converted to a trail keeps its band (T2c call 1).
 //     The served rule, the run links, the lodge distance, the labels and the glade tool read the ring like an area's node ring.
 //   * The ring facts: the catalog's area-run node metrics (length estimate, drop, top, bottom, rating keys, top node) over a float ring.
-//   * Shadowing: an old run area that a live trail names as SkiTrail.m_Source, or one carrying Game.Tools.Hidden (T5 hides converted
-//     areas at every load), is invisible to every consumer, so a converted run never counts twice.
+//   * Shadowing: an old run area that a live trail names as SkiTrail.m_Source, or one carrying SkiConverted (T5's saved mark on a converted
+//     area), is invisible to every consumer, so a converted run never counts twice.
 // Pure file: System + Unity.Mathematics only (net48 mod and the net8 hosts, tests/TrailBatch parity tests). No ECS, no Unity engine types.
 
 using System;
@@ -168,10 +168,10 @@ namespace SkiResortMod.Systems
             topNode = P(topIndex);
         }
 
-        /// <summary>Is an old run area invisible to the run consumers? Hidden (T5 hides a converted area at every load from SkiConverted) or
-        /// named as SkiTrail.m_Source by a live trail (converted, before "Keep trails" deletes it). A shadowed area is no row, no score, no
-        /// snow and no bill: its trails stand for it.</summary>
-        public static bool Shadowed(bool hidden, bool sourceOfLiveTrail) => hidden || sourceOfLiveTrail;
+        /// <summary>Is an old run area invisible to the run consumers? It carries SkiConverted (T5's saved mark) or a live trail names it as
+        /// SkiTrail.m_Source (converted, before "Keep trails" deletes it). A shadowed area is no row, no score, no snow and no bill: its trails
+        /// stand for it.</summary>
+        public static bool Shadowed(bool converted, bool sourceOfLiveTrail) => converted || sourceOfLiveTrail;
 
         /// <summary>Even-odd point in ring (plan).</summary>
         public static bool Inside(float2[] ring, float2 p)

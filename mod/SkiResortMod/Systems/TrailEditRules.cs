@@ -577,6 +577,16 @@ namespace SkiResortMod.Systems
         /// read (spare rule P3).</summary>
         public static int ClearPin(int flags) => flags & ~TrailRules.FlagBandPinned;
 
+        /// <summary>A geometry edit's pin clear on the whole value: with the bit set, m_Rating held the pinned band, so it goes to 0 with the
+        /// bit (a later meaning of m_Rating 1-4, the player's override, must never inherit an old run's band). Without the bit, both stay.</summary>
+        public static void ClearPin(ref int flags, ref byte rating)
+        {
+            if ((flags & TrailRules.FlagBandPinned) == 0)
+                return;
+            flags &= ~TrailRules.FlagBandPinned;
+            rating = 0;
+        }
+
         /// <summary>The pinned band of a trail: true with the band when the pin bit is set and m_Rating holds a band (1-4 = SlopeBand Green
         /// .. DoubleBlack); otherwise false (the trail is rated from its geometry).</summary>
         public static bool PinnedBand(int flags, byte rating, out SlopeBand band)

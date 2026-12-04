@@ -55,11 +55,14 @@ Notes...
 **Runs from older saves:**
 - The first load of a save from an older version offers to turn its painted runs into trails and bowls. A preview shows what each run becomes.
 - The game writes a backup save before it changes anything.
-- The old runs stay hidden until you choose Keep trails. Undo conversion brings them back as they were.
+- The old runs stay on the map, out of service, until you choose Keep trails or Undo conversion. The bulldozer cannot remove them in that time.
+- Undo conversion brings the old runs back with what they paid. They stay out of service until they are converted.
 - A run that cannot become a trail is removed at Keep trails, and everything it paid comes back.
 - Converted runs keep their names, ratings, paid fees, snow and glade trees. Cat tracks keep their graded ground.
 - Until you choose, the old runs earn nothing and draw no skiers.
 - Trails do not load in older versions. A save made before Keep trails still loads in 1.0.6 with its old runs. In 1.0.5, the glade trees of those runs lose their run.
+- Runs painted in this version are never offered for conversion.
+- When a load in an older version removed trails, the hub says how many.
 
 **Lifts:**
 - Skiers line up at the lifts, ride the chairs, cabins and trams, and get off at the top.

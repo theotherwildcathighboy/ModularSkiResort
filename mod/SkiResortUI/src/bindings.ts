@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 66;
+export const HUB_CONTRACT = 67;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -1178,7 +1178,7 @@ export interface ConvertRow {
 export interface ConvertState {
   phase: number;
   open: boolean;
-  /** Old runs waiting (Offer) or converted and hidden (Review). */
+  /** Old runs waiting (Offer) or converted and out of service (Review). */
   runs: number;
   /** Preparing: runs planned so far of total. */
   done: number;
@@ -1196,6 +1196,10 @@ export interface ConvertState {
   backupFailed: boolean;
   /** The backup save written before Convert (empty before it). */
   backupName: string;
+  /** Contract 67: the last choice was Undo conversion: the old runs are out of service until they are converted. */
+  undone: boolean;
+  /** Contract 67: trails a load by an older version took away (a notice line with Dismiss; 0 = none). Shows also while phase is None. */
+  trailsLost: number;
   rows: readonly ConvertRow[];
   more: number;
 }
@@ -1553,7 +1557,7 @@ export const FALLBACK = {
   sync: { ready: false, areas: [], open: false, sign: { index: 0, version: 0 }, rows: [], running: false, done: 0, failed: 0, total: 0 } as SyncState,
   snowCard: { shown: false, report: UNKNOWN_SNOW_REPORT } as SnowCardState,
   liftRiders: { ready: false, sign: { index: 0, version: 0 }, lifts: [], open: { index: 0, version: 0 }, riders: [], more: 0 } as LiftRidersState,
-  convert: { phase: 0, open: false, runs: 0, done: 0, total: 0, corridors: 0, networks: 0, bowls: 0, lost: 0, trails: 0, refund: 0, bandsKept: 0, featuresDropped: 0, backupFailed: false, backupName: "", rows: [], more: 0 } as ConvertState,
+  convert: { phase: 0, open: false, runs: 0, done: 0, total: 0, corridors: 0, networks: 0, bowls: 0, lost: 0, trails: 0, refund: 0, bandsKept: 0, featuresDropped: 0, backupFailed: false, backupName: "", undone: false, trailsLost: 0, rows: [], more: 0 } as ConvertState,
 } as const;
 
 // ---- value bindings -----------------------------------------------------------------------------

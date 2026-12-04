@@ -119,7 +119,7 @@ namespace SkiResortMod.Systems
             }
             Snapshot snap = Take(e);
             WritePoints(e, shape, snap.Points);
-            EntityManager.SetComponentData(e, t.WithPaid(newPaid).WithFlags(TrailRules.FlagBandPinned, 0));
+            EntityManager.SetComponentData(e, t.WithPaid(newPaid).Unpinned());
             var step = new UndoStep { What = what, Charged = charge };
             step.Changed.Add(new KeyValuePair<Entity, Snapshot>(e, snap));
             PushUndo(step);
@@ -150,8 +150,8 @@ namespace SkiResortMod.Systems
             int[] paid = TrailEditRules.SplitPaid(t.m_Paid, new[] { TrailRules.AreaM2(head), TrailRules.AreaM2(tail) });
             Snapshot snap = Take(e);
             WritePoints(e, head, snap.Points);
-            EntityManager.SetComponentData(e, t.WithPaid(paid[0]).WithFlags(TrailRules.FlagBandPinned, 0));
-            Entity f = NewPiece(snap, tail, t.WithPaid(paid[1]).WithFlags(TrailRules.FlagBandPinned, 0));
+            EntityManager.SetComponentData(e, t.WithPaid(paid[0]).Unpinned());
+            Entity f = NewPiece(snap, tail, t.WithPaid(paid[1]).Unpinned());
             int trees = MoveTrees(e, f, RunSourceRules.TrailRing(tail), RunSourceRules.TrailRing(head));
             var step = new UndoStep { What = "split", Charged = 0 };
             step.Changed.Add(new KeyValuePair<Entity, Snapshot>(e, snap));
@@ -212,7 +212,7 @@ namespace SkiResortMod.Systems
             snapA.Points.CopyTo(old, 0);
             snapB.Points.CopyTo(old, snapA.Points.Length);
             WritePoints(a, j, old);
-            EntityManager.SetComponentData(a, ta.WithPaid(newPaid).WithFlags(TrailRules.FlagBandPinned, 0));
+            EntityManager.SetComponentData(a, ta.WithPaid(newPaid).Unpinned());
             EntityManager.AddComponent<Deleted>(b);
             var step = new UndoStep { What = "join", Charged = charge };
             step.Changed.Add(new KeyValuePair<Entity, Snapshot>(a, snapA));
@@ -255,12 +255,12 @@ namespace SkiResortMod.Systems
             ReleaseOne(e, "cut, " + source);
             int felled = DeleteTreesIn(e, RunSourceRules.TrailRing(TrailEditRules.Slice(shape, fromK, toK)), ringHead, ringTail);
             WritePoints(e, head ?? tail, snap.Points);
-            EntityManager.SetComponentData(e, t.WithPaid(head != null ? paid[0] : paid[1]).WithFlags(TrailRules.FlagBandPinned, 0));
+            EntityManager.SetComponentData(e, t.WithPaid(head != null ? paid[0] : paid[1]).Unpinned());
             Entity f = Entity.Null;
             int moved = 0;
             if (head != null && tail != null)
             {
-                f = NewPiece(snap, tail, t.WithPaid(paid[1]).WithFlags(TrailRules.FlagBandPinned, 0));
+                f = NewPiece(snap, tail, t.WithPaid(paid[1]).Unpinned());
                 moved = MoveTrees(e, f, ringTail, ringHead);
             }
             AddMoney(refund);
@@ -340,7 +340,7 @@ namespace SkiResortMod.Systems
             if (!IsLiveTrail(e))
                 return "not a live trail";
             SkiTrail t = EntityManager.GetComponentData<SkiTrail>(e);
-            SkiTrail v = band == 0 ? t.WithFlags(TrailRules.FlagBandPinned, 0)
+            SkiTrail v = band == 0 ? t.Unpinned()
                                    : t.WithFlags(TrailRules.FlagBandPinned, TrailRules.FlagBandPinned);
             v.m_Rating = band;   // m_Rating is the pin's band (LAYOUT-REVIEW 3.3); only this field and the bit change
             EntityManager.SetComponentData(e, v);

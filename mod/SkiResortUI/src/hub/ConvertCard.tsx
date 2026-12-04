@@ -1,10 +1,11 @@
 /*
  * src/hub/ConvertCard.tsx - the old-run conversion (contract 66, 1.1 PLAN-1.1 T5; DECISIONS 712 Q4 (a), critique W6).
  * A save from an older version holds painted runs. C# (TrailConvertSystem) plans each one as trails or a bowl, writes a backup save on
- * Convert, then keeps the old runs hidden until Keep trails or Undo conversion. This file only shows C#'s state (convert$):
+ * Convert, then keeps the old runs out of service until Keep trails or Undo conversion. This file only shows C#'s state (convert$):
  * - ConvertCard: in place of the panel body while convert$.open. Its phases: Preparing (progress), Offer (the totals, the runs that need
  *   the player's eye, Convert), Saving (the backup), Review (Keep trails, Undo conversion). Decide later hides it.
- * - ConvertLine: one notice line at the top of the body while the card is hidden and a choice is due (W6: a persistent notice).
+ * - ConvertLine: one notice line at the top of the body while the card is hidden and a choice is due (W6: a persistent notice), or,
+ *   with no choice due, the trails-lost notice (trails a load by an older version took away) with its Dismiss.
  * While the card shows in Offer, C# draws every planned trail on the map. The card decides nothing. The look reuses the Sync card's
  * classes (the same card shape). Panel file: HubPanel subscribes convert$ and passes it down.
  */
@@ -22,6 +23,11 @@ import styles from "./hub.module.scss";
 /** A choice is due: the card or its notice line shows. */
 export function convertDue(state: ConvertState | null | undefined): boolean {
   return !!state && state.phase !== CONVERT_PHASE.None;
+}
+
+/** The notice line shows: a choice is due with the card hidden, or trails were lost. */
+export function convertLineShown(state: ConvertState | null | undefined): boolean {
+  return !!state && ((convertDue(state) && !state.open) || (!convertDue(state) && state.trailsLost > 0));
 }
 
 function ActionButton({ label, tip, disabled, onSelect }: { label: string; tip?: string; disabled?: boolean; onSelect: () => void }): JSX.Element {
@@ -70,6 +76,7 @@ export function ConvertCard({ state }: { state: ConvertState }): JSX.Element {
           <LocText entry={HUB_FMT.convertPreparing} args={{ DONE: n(state.done), TOTAL: n(state.total) }} />
         </div>
       )}
+      {!review && state.undone && <div className={styles.syncNote}>{t(HUB_LOC.convertUndone)}</div>}
       {!preparing && !review && (
         <div className={styles.syncNote}>
           <LocText entry={HUB_FMT.convertIntro} args={{ N: n(state.runs) }} />
@@ -128,10 +135,22 @@ export function ConvertCard({ state }: { state: ConvertState }): JSX.Element {
   );
 }
 
-/** The notice line while the card is hidden and a choice is due. */
+/** The notice line while the card is hidden and a choice is due; else the trails-lost notice. */
 export function ConvertLine({ state }: { state: ConvertState }): JSX.Element | null {
   const t = useT();
-  if (!convertDue(state) || state.open) return null;
+  if (!convertLineShown(state)) return null;
+  if (!convertDue(state)) {
+    return (
+      <div className={styles.syncLine}>
+        <LocText entry={HUB_FMT.convertTrailsLost} args={{ N: numArg(state.trailsLost, Unit.Integer) }} />
+        <div className={styles.syncGap}>
+          <Button focusKey={FOCUS_DISABLED} variant="flat" className={cx(styles.actionButton, styles.fitText)} onSelect={() => hubTriggers.convertCard(false)}>
+            {t(HUB_LOC.convertLineDismiss)}
+          </Button>
+        </div>
+      </div>
+    );
+  }
   const text = state.phase === CONVERT_PHASE.Review ? HUB_LOC.convertLineReview : HUB_LOC.convertLineOffer;
   return (
     <div className={styles.syncLine}>

@@ -5,7 +5,9 @@
 //           (link cleared), converted areas hidden, pending = live run areas without SkiConverted
 //   Apply   one step: per pending area its plan's trails (paid shares, m_Source = the area), trees re-tagged, SkiConverted on the area
 //   Keep    trails released (m_Link = the first trail of a network), lost runs refunded, areas deleted (their trees go with them)
-//   Undo    trails deleted, edit money back, trees back on the area, SkiConverted removed
+//   Undo    trails deleted, the signed money difference per area (TrailConvertRules.UndoBooking), trees back on the area, SkiConverted
+//           removed
+//   DeleteTrail / NarrowTrail  the trail tool's refunds in Review (m_Paid comes back to the city)
 //   Load10x a build without the 1.1 types: SkiTrail, its buffers and SkiConverted are dropped (the binding stays: a husk); the glade
 //           cleanup's orphan rule of that build runs (1.0.6: IsOrphanRun, binding = live; 1.0.5: no Area = orphan)
 // The ECS half (queries, Hidden, the backup save, the hub) is the in-game sheet's (T5-REPORT G-M).
@@ -22,7 +24,7 @@ namespace MigrationBatch
     internal sealed class SimEnt
     {
         public int Id;
-        public bool Area, Trail, Binding, Converted, Prefab = true, Deleted;
+        public bool Area, Trail, Binding, Converted, Prefab = true, Deleted, TrailEra;
         public int Source = -1, Link = -1, Paid;
         public ConvertClass Class;
         public OldRun Old;
@@ -53,7 +55,7 @@ namespace MigrationBatch
                 c.Ents.Add(new SimEnt
                 {
                     Id = e.Id, Area = e.Area, Trail = e.Trail, Binding = e.Binding, Converted = e.Converted, Prefab = e.Prefab, Source = e.Source,
-                    Link = e.Link, Paid = e.Paid, Class = e.Class, Old = e.Old,
+                    Link = e.Link, Paid = e.Paid, Class = e.Class, Old = e.Old, TrailEra = e.TrailEra,
                 });
             foreach (SimTree t in Trees)
                 c.Trees.Add(new SimTree { Run = t.Run, Pos = t.Pos });
@@ -85,22 +87,27 @@ namespace MigrationBatch
                 bool set = t.Source >= 0;
                 SimEnt src = set ? Get(t.Source) : null;
                 bool exists = src != null;
-                if (TrailConvertRules.IsStaleTrail(set, exists, exists && src.Converted))
+                bool ours = exists && src.Area && src.Prefab;
+                if (TrailConvertRules.IsStaleTrail(set, exists, ours, ours && src.Converted))
                 {
                     foreach (SimTree tree in Trees.Where(x => x.Run == t.Id))
                         tree.Run = t.Source;
                     t.Deleted = true;
                     stale++;
                 }
-                else if (TrailConvertRules.IsOrphanSource(set, exists))
+                else if (TrailConvertRules.IsOrphanSource(set, exists, ours))
                 {
                     t.Source = -1;
                     cleared++;
                 }
             }
             Hidden = Ents.Count(e => !e.Deleted && e.Area && e.Converted);
-            Pending = Ents.Where(e => !e.Deleted && TrailConvertRules.IsPending(e.Area && e.Prefab, e.Converted, false, false)).Select(e => e.Id).ToList();
+            CollectPending();
         }
+
+        private void CollectPending() =>
+            Pending = Ents.Where(e => !e.Deleted && TrailConvertRules.IsPending(e.Area && e.Prefab, e.Converted, false, false, e.TrailEra))
+                .Select(e => e.Id).ToList();
 
         public void Prepare()
         {
@@ -166,7 +173,7 @@ namespace MigrationBatch
             {
                 List<SimEnt> trails = Ents.Where(t => !t.Deleted && t.Trail && t.Source == a.Id).ToList();
                 int paid = trails.Sum(t => t.Paid);
-                Money += Math.Max(0, paid - Math.Max(0, a.Paid));
+                Money += TrailConvertRules.UndoBooking(a.Class, a.Paid, paid);
                 var ids = new HashSet<int>(trails.Select(t => t.Id));
                 foreach (SimTree tree in Trees.Where(x => ids.Contains(x.Run)))
                     tree.Run = a.Id;
@@ -176,7 +183,30 @@ namespace MigrationBatch
                 a.Class = ConvertClass.None;
             }
             Hidden = 0;
-            Pending = Ents.Where(e => !e.Deleted && TrailConvertRules.IsPending(e.Area && e.Prefab, e.Converted, false, false)).Select(e => e.Id).ToList();
+            CollectPending();
+        }
+
+        /// <summary>The trail tool's delete: refunds the trail's m_Paid (TrailSystem's delete).</summary>
+        public void DeleteTrail(SimEnt t)
+        {
+            Money += t.Paid;
+            t.Deleted = true;
+        }
+
+        /// <summary>A narrowing edit: the width difference comes back.</summary>
+        public void NarrowTrail(SimEnt t, int refund)
+        {
+            t.Paid -= refund;
+            Money += refund;
+        }
+
+        /// <summary>The bulldozer on an area. The guard refuses it on a converted area (TrailConvertRules.RefusesDelete): false.</summary>
+        public bool Bulldoze(SimEnt a)
+        {
+            if (TrailConvertRules.RefusesDelete(a.Converted, true, false))
+                return false;
+            a.Deleted = true;
+            return true;
         }
 
         // ---- an older build
@@ -335,7 +365,7 @@ namespace MigrationBatch
             area.Converted = false;
             int trailsOfArea = st.Ents.Count(e => e.Trail && e.Source == area.Id);
             SimEnt straight = st.Ents.First(e => e.Area && e.Class == ConvertClass.Corridor);
-            straight.Deleted = true;   // bulldozed while hidden
+            straight.Deleted = true;   // deleted outside the card (Delete all); the bulldozer is refused, R7
             st.Load11(out _, out stale, out cleared);
             Check(stale == trailsOfArea && st.Ents.Count(e => !e.Deleted && e.Trail && e.Source == area.Id) == 0, W + "5",
                 $"{stale} stale trail(s) deleted (expected {trailsOfArea})");
@@ -356,6 +386,149 @@ namespace MigrationBatch
             Check(husks == 0, W + "6", "an entity with a prefab is never removed as a husk");
             Check(!TrailConvertRules.IsPending(true, true, false, false) && TrailConvertRules.IsPending(true, false, false, false) &&
                   !TrailConvertRules.IsPending(false, false, false, false), W + "6", "pending = a live run area without the mark");
+            Check(!TrailConvertRules.IsPending(true, false, false, false, true), W + "6", "an area painted under the trail rules is never pending");
+
+            RoundTripMoneyTests();
+        }
+
+        /// <summary>MB-R7..R9: the money of Review edits and Undo; the bulldozer guard; the trail-era mark; the stale rule's source check.</summary>
+        private static void RoundTripMoneyTests()
+        {
+            const string W = "MB-R";
+            // R7: convert, delete the corridor's trail (refunded), Undo: the refund is charged back. Three loops: money and the area's fee
+            // never move (the review's farm loop).
+            SimSave s = NewSave();
+            s.Load11(out _, out _, out _);
+            long m0 = s.Money;
+            SimEnt corridor = null;
+            for (int loop = 0; loop < 3; loop++)
+            {
+                s.Prepare();
+                s.Apply();
+                corridor = s.Ents.First(e => !e.Deleted && e.Area && e.Class == ConvertClass.Corridor);
+                foreach (SimEnt t in s.Ents.Where(e => !e.Deleted && e.Trail && e.Source == corridor.Id).ToList())
+                    s.DeleteTrail(t);
+                Check(s.Money - m0 == 1200, W + "7", $"loop {loop}: the trail delete refunds 1200 ({s.Money - m0})");
+                s.Undo();
+                Check(s.Money == m0, W + "7", $"loop {loop}: Undo charges the refund back (money {s.Money - m0:+0;-0;0})");
+                Check(corridor.Paid == 1200 && s.Pending.Count == 4, W + "7", $"loop {loop}: the area keeps its 1200 fee and is pending again");
+            }
+            Check(TrailConvertRules.UndoBooking(ConvertClass.Corridor, 1200, 0) == -1200, W + "7", "an area with no trail left books -old");
+
+            // R7b: narrow a trail, delete one arm of the network, widen another; Undo settles all of it
+            SimSave n = NewSave();
+            n.Load11(out _, out _, out _);
+            n.Prepare();
+            n.Apply();
+            long n0 = n.Money;
+            SimEnt net = n.Ents.First(e => !e.Deleted && e.Area && e.Class == ConvertClass.Network);
+            List<SimEnt> arms = n.Ents.Where(e => !e.Deleted && e.Trail && e.Source == net.Id).OrderBy(e => e.Id).ToList();
+            n.NarrowTrail(arms[0], 300);
+            n.DeleteTrail(arms[arms.Count - 1]);
+            SimEnt bowlTrail = n.Ents.First(e => !e.Deleted && e.Trail && n.Get(e.Source)?.Class == ConvertClass.Corridor);
+            bowlTrail.Paid += 500;   // a widening, paid
+            n.Money -= 500;
+            n.Undo();
+            Check(n.Money == n0, W + "7", $"narrow, arm delete and widen, then Undo: money back to the apply state ({n.Money - n0:+0;-0;0})");
+            Check(TrailConvertRules.UndoBooking(ConvertClass.Lost, 450, 0) == 0, W + "7", "a lost run books nothing at Undo (it keeps its fee)");
+            Check(TrailConvertRules.UndoBooking(ConvertClass.Corridor, -5, 100) == 100, W + "7", "a negative old fee reads as 0");
+
+            // R8: the bulldozer guard. A converted area stays; Undo brings every area back
+            SimSave g = NewSave();
+            g.Load11(out _, out _, out _);
+            g.Prepare();
+            g.Apply();
+            int refused = g.Ents.Where(e => !e.Deleted && e.Area).ToList().Count(a => !g.Bulldoze(a));
+            Check(refused == 4 && g.Ents.Count(e => !e.Deleted && e.Area) == 4, W + "8", $"the bulldozer is refused on all {refused} converted areas");
+            g.Undo();
+            Check(g.Pending.Count == 4, W + "8", "Undo after the refused bulldozer brings all four runs back");
+            Check(TrailConvertRules.RefusesDelete(true, true, false) && !TrailConvertRules.RefusesDelete(true, true, true) &&
+                  !TrailConvertRules.RefusesDelete(false, true, false) && !TrailConvertRules.RefusesDelete(true, false, false), W + "8",
+                "refused = a delete (not a replace) of a converted area");
+
+            // R9: an area painted in 1.1 (the trail-era stamp bit) is never offered, also not after Undo; the stale rule needs our run area
+            SimSave e9 = NewSave();
+            var painted = new SimEnt { Id = e9.NextId++, Area = true, Binding = true, Paid = 900, Old = e9.Ents[2].Old, TrailEra = true };
+            e9.Ents.Add(painted);
+            e9.Load11(out _, out _, out _);
+            Check(e9.Pending.Count == 4 && !e9.Pending.Contains(painted.Id), W + "9", "a 1.1-painted area is not pending at load");
+            e9.Prepare();
+            e9.Apply();
+            e9.Undo();
+            Check(!e9.Pending.Contains(painted.Id) && !painted.Converted, W + "9", "nor after Undo; it never freezes");
+            SimSave st = NewSave();
+            st.Load11(out _, out _, out _);
+            st.Prepare();
+            st.Apply();
+            SimEnt anyTrail = st.Ents.First(e => !e.Deleted && e.Trail);
+            var notRun = new SimEnt { Id = st.NextId++, Prefab = true };   // a live entity that is not a run area (a building, a prop)
+            st.Ents.Add(notRun);
+            anyTrail.Source = notRun.Id;
+            SimSave st2 = st.Copy();
+            st2.Load11(out _, out int stale, out int cleared);
+            SimEnt kept = st2.Get(anyTrail.Id);
+            Check(stale == 0 && cleared == 1 && kept != null && kept.Source < 0, W + "9",
+                $"a source that is not a run area is an orphan link (cleared {cleared}, deleted {stale})");
+            Check(!TrailConvertRules.IsStaleTrail(true, true, false, false) && TrailConvertRules.IsOrphanSource(true, true, false) &&
+                  TrailConvertRules.IsStaleTrail(true, true, true, false) && !TrailConvertRules.IsOrphanSource(true, true, true), W + "9",
+                "stale only for our run area; anything else is an orphan");
+
+            FixRoundRules();
+        }
+
+        /// <summary>MB-X: the plan's staleness check, the backup name, the pin clear, the trail-era stamp.</summary>
+        private static void FixRoundRules()
+        {
+            const string W = "MB-X";
+            OldRun a = Old(Syn("straight-35"), 1200, 2);
+            OldRun Clone(OldRun o) => new OldRun
+            {
+                Id = o.Id, Ring = (float2[])o.Ring.Clone(), Kind = o.Kind, Features = o.Features, HasBinding = o.HasBinding,
+                BindingFlags = o.BindingFlags, PaidAmount = o.PaidAmount, Band = o.Band, PackDepthMm = o.PackDepthMm, PackOpen = o.PackOpen,
+            };
+            Check(TrailConvertRules.SameInput(a, Clone(a)), W + "1", "the same run reads the same");
+            OldRun moved = Clone(a);
+            moved.Ring[3] += new float2(0.5f, 0f);
+            Check(!TrailConvertRules.SameInput(a, moved), W + "1", "a moved node re-plans");
+            OldRun paid = Clone(a);
+            paid.PaidAmount += 3000;   // snowmaking bought while the card was closed
+            Check(!TrailConvertRules.SameInput(a, paid), W + "1", "a fee paid since the preview re-plans");
+            OldRun feat = Clone(a);
+            feat.Features = RunFeatures.FromKind((int)RunKind.Night, true, false);
+            Check(!TrailConvertRules.SameInput(a, feat), W + "1", "a feature toggled since the preview re-plans");
+            OldRun band = Clone(a);
+            band.Band = 3;
+            Check(!TrailConvertRules.SameInput(a, band), W + "1", "a new band re-plans");
+            OldRun pack = Clone(a);
+            pack.PackDepthMm = 420;
+            pack.PackOpen = true;
+            Check(TrailConvertRules.SameInput(a, pack), W + "1", "the snow pack does not re-plan (Apply reads it fresh)");
+            Check(!TrailConvertRules.SameInput(a, null) && !TrailConvertRules.SameInput(null, a), W + "1", "a missing read re-plans");
+            ConvertPlan p0 = TrailConvertRules.Plan(a, null);
+            ConvertPlan p1 = TrailConvertRules.Plan(paid, null);
+            Check(PaidOf(p1) == 4200 && PaidOf(p0) == 1200, W + "1", $"the re-plan carries the fee paid since ({PaidOf(p1)}, was {PaidOf(p0)})");
+
+            char[] bad = System.IO.Path.GetInvalidFileNameChars();
+            string n1 = TrailConvertRules.BackupNameOf("Mt. A/B: C*D?\\E|\"F\"<G>", "2026-12-04 09-41");
+            Check(n1.IndexOfAny(bad) < 0 && n1.EndsWith(" before trails 2026-12-04 09-41"), W + "2", $"no character a file name cannot hold: '{n1}'");
+            Check(TrailConvertRules.BackupNameOf("  ... ", "s") == "City before trails s" && TrailConvertRules.BackupNameOf(null, "s") == "City before trails s",
+                W + "2", "an empty name reads City");
+            Check(TrailConvertRules.BackupNameOf(new string('x', 200), "s").Length == 60 + " before trails s".Length, W + "2", "at most 60 characters of the city");
+            Check(TrailConvertRules.BackupNameOf("Mount Saint Bernadette", "s") == "Mount Saint Bernadette before trails s", W + "2", "a plain name stays");
+
+            int f = TrailRules.FlagBandPinned | 1;
+            byte r = 2;
+            TrailEditRules.ClearPin(ref f, ref r);
+            Check((f & TrailRules.FlagBandPinned) == 0 && (f & 1) == 1 && r == 0, W + "3", "a geometry edit clears the pin bit and m_Rating with it");
+            int g = 0;
+            byte over = 3;   // a future player override (no pin bit): an edit keeps it
+            TrailEditRules.ClearPin(ref g, ref over);
+            Check(g == 0 && over == 3, W + "3", "without the pin bit, m_Rating stays (the 1.2 override slot)");
+
+            Check(SkiRulesLevel.NewFlags(SkiRulesKind.Run) == SkiRulesLevel.FlagTrailEra && SkiRulesLevel.NewFlags(SkiRulesKind.CatTrack) == SkiRulesLevel.FlagTrailEra,
+                W + "4", "runs and cat tracks built now carry the trail-era bit");
+            Check(SkiRulesLevel.NewFlags(SkiRulesKind.Station) == 0 && SkiRulesLevel.NewFlags(SkiRulesKind.LiftEdge) == 0, W + "4", "other kinds do not");
+            Check((SkiRulesLevel.FlagTrailEra & (SkiRulesLevel.FlagKept | SkiRulesLevel.FlagHandEdited)) == 0, W + "4", "the bit is a free one");
         }
     }
 }

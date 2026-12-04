@@ -239,6 +239,7 @@ namespace SkiResortMod.Systems
                     if (kind < 0)
                         continue;
                     var stamp = new SkiRulesStamp(SkiRulesLevel.Current);
+                    stamp.m_Flags |= SkiRulesLevel.NewFlags((SkiRulesKind)kind);   // runs and cat tracks: never an old run to convert
                     if (handTool != null && kind == (int)SkiRulesKind.LiftEdge)
                         stamp.m_Flags |= SkiRulesLevel.FlagHandEdited;   // a section drawn by a tool that is not ours (MarkHandEdited logs it)
                     EntityManager.AddComponentData(entities[i], stamp);

@@ -775,10 +775,11 @@ namespace SkiResortMod.Systems
         public TrailRunSource RunSource => m_RunSource ?? (m_RunSource = new TrailRunSource(this));
         private TrailRunSource m_RunSource;
 
-        /// <summary>Is this old run area invisible to the run consumers (RunSourceRules.Shadowed): Hidden (T5 hides converted areas at load)
-        /// or the m_Source of a live trail. Main thread.</summary>
+        /// <summary>Is this old run area invisible to the run consumers (RunSourceRules.Shadowed): it carries SkiConverted (T5, saved) or it
+        /// is the m_Source of a live trail. Never Game.Tools.Hidden: vanilla tools add and strip that tag on any hover (GenerateAreasSystem.cs:176-178,
+        /// ToolClearSystem.cs:93-106). Main thread.</summary>
         internal bool IsShadowedArea(Entity area) =>
-            area != Entity.Null && RunSourceRules.Shadowed(EntityManager.HasComponent<Hidden>(area), RunSource.IsSourceOfLiveTrail(area));
+            area != Entity.Null && RunSourceRules.Shadowed(EntityManager.HasComponent<SkiConverted>(area), RunSource.IsSourceOfLiveTrail(area));
 
         /// <summary>Another system tagged trails Deleted (the gate cascade): the caches and the T2c consumers rebuild.</summary>
         internal void NoteDeletedElsewhere(int count, string source)

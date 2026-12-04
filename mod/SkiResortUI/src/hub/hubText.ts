@@ -781,16 +781,16 @@ export const HUB_LOC = {
   quickLiftWaits: ["SkiResort.Tooltip.QUICK_LIFT_FIT[Waits]", "Towers need fitting by hand"],
   /* Old-run conversion (contract 66, 1.1 T5): the conversion card and its notice line */
   convertTitle: ["SkiResort.Hub.CONVERT_CARD[Title]", "Runs from an older version"],
-  convertTip: ["SkiResort.Hub.CONVERT_CARD[Tip]", "Painted runs become trails and bowls. The old runs stay hidden until you keep the trails or undo the conversion."],
+  convertTip: ["SkiResort.Hub.CONVERT_CARD[Tip]", "Painted runs become trails and bowls. The old runs stay on the map, out of service, until you keep the trails or undo the conversion."],
   convertCarry: ["SkiResort.Hub.CONVERT_CARD[Carry]", "Names, ratings, paid fees, snow and glade trees carry over. Cat tracks keep their graded ground."],
   convertFrozen: ["SkiResort.Hub.CONVERT_CARD[Frozen]", "Until you choose, the old runs earn nothing and draw no skiers."],
   convertBackup: ["SkiResort.Hub.CONVERT_CARD[Backup]", "A backup save is written before anything changes."],
   convertBackupFailed: ["SkiResort.Hub.CONVERT_CARD[BackupFailed]", "The backup save failed. Nothing changed."],
   convertSaving: ["SkiResort.Hub.CONVERT_CARD[Saving]", "Writing the backup save."],
   convertMap: ["SkiResort.Hub.CONVERT_CARD[Map]", "On the map: green is one trail, blue a trail with branches, violet a bowl, red a run that cannot convert."],
-  convertReview: ["SkiResort.Hub.CONVERT_CARD[Review]", "The trails are built. The old runs are hidden, not deleted."],
-  convertKeepTip: ["SkiResort.Hub.CONVERT_CARD[KeepTip]", "The hidden old runs are deleted. Runs that could not convert pay back everything they paid."],
-  convertUndoTip: ["SkiResort.Hub.CONVERT_CARD[UndoTip]", "The new trails are deleted and the old runs come back as they were. Money paid for trail edits comes back."],
+  convertReview: ["SkiResort.Hub.CONVERT_CARD[Review]", "The trails are built. The old runs stay on the map, out of service, and the bulldozer cannot remove them."],
+  convertKeepTip: ["SkiResort.Hub.CONVERT_CARD[KeepTip]", "The old runs are deleted. Runs that could not convert pay back everything they paid."],
+  convertUndoTip: ["SkiResort.Hub.CONVERT_CARD[UndoTip]", "The new trails are deleted. The old runs come back, out of service until they are converted. Money from trail edits since the conversion is settled both ways."],
   convertRun: ["SkiResort.Hub.CONVERT_CARD[Run]", "Convert"],
   convertRunNoBackup: ["SkiResort.Hub.CONVERT_CARD[RunNoBackup]", "Convert without a backup"],
   convertKeep: ["SkiResort.Hub.CONVERT_CARD[Keep]", "Keep trails"],
@@ -798,7 +798,9 @@ export const HUB_LOC = {
   convertLater: ["SkiResort.Hub.CONVERT_CARD[Later]", "Decide later"],
   convertLineOffer: ["SkiResort.Hub.CONVERT_LINE[Offer]", "Old runs wait for conversion"],
   convertLineReview: ["SkiResort.Hub.CONVERT_LINE[Review]", "Converted runs wait for Keep trails or Undo"],
+  convertUndone: ["SkiResort.Hub.CONVERT_CARD[Undone]", "Conversion undone. The old runs stay out of service until they are converted."],
   convertLineOpen: ["SkiResort.Hub.CONVERT_LINE[Open]", "Open"],
+  convertLineDismiss: ["SkiResort.Hub.CONVERT_LINE[Dismiss]", "Dismiss"],
 } as const;
 
 /* Placeholder entries: only as <LocText entry={HUB_FMT.x} args={...} /> (gate R5, R13). */
@@ -1149,6 +1151,7 @@ export const HUB_FMT = {
   convertRowBowlFeatures: ["SkiResort.Hub.CONVERT_FMT[RowBowlFeatures]", "{NAME}: becomes a bowl, without its snow guns and lights"],
   convertRowBand: ["SkiResort.Hub.CONVERT_FMT[RowBand]", "{NAME}: keeps {BAND}, the new shape reads {SHAPE}"],
   convertMore: ["SkiResort.Hub.CONVERT_FMT[More]", "{N} more runs"],
+  convertTrailsLost: ["SkiResort.Hub.CONVERT_FMT[TrailsLost]", "Trails lost in a load by an older version: {N}"],
 } as const;
 
 /* STATUS_WORD by hubRules.statusWord. */

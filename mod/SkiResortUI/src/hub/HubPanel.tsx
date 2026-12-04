@@ -15,7 +15,7 @@ import { Panel } from "cs2/ui";
 import { HUB_CONTRACT, NULL_ENTITY, build$, convert$, liftLine$, lifts$, quickRuns$, resorts$, runReplaced$, runs$, sameEntity, selectedResort$ } from "../bindings";
 import { LOC, useT } from "../l10n";
 import { BuildStrip, MISMATCH_FOOTER, OkFooter } from "./BuildStrip";
-import { ConvertCard, ConvertLine, convertDue } from "./ConvertCard";
+import { ConvertCard, ConvertLine, convertDue, convertLineShown } from "./ConvertCard";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { GuestsView } from "./GuestsView";
 import { HistoryView } from "./HistoryView";
@@ -224,7 +224,7 @@ function OkPanel({ onClose, stampNote }: HubPanelProps & { stampNote: string | n
     >
       <FitContext.Provider value={contentRef}>
         <div ref={contentRef} className={cx(styles.body, styles.bodyAnchor)}>
-          {due && !convertShown && (
+          {convertLineShown(convert) && (
             <ErrorBoundary where="panel.convertLine" fallback={failed}>
               <ConvertLine state={convert} />
             </ErrorBoundary>

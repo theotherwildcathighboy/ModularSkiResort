@@ -1,40 +1,371 @@
-// Gate: no system registered in a phase after ModificationSystem tags an entity Deleted.
+// Gate: no system registered in a phase after ModificationSystem tags an entity Deleted, directly or through a call.
 // CleanUpSystem destroys Deleted entities right after MainLoop. So vanilla's Modification systems never see such a tag.
 // An area then stays in Game.Areas.SearchSystem's tree, and a later Burst job crashes on it (field test 2026-10-31).
-// UIUpdate is the phase a request from the hub lands in. Queue it for PostTool instead.
+// UIUpdate is the phase a request from the hub lands in. Queue it for PostTool instead (set a flag; the PostTool system applies it).
+// Two checks:
+//   1. direct: a late-phase system's own files hold a banned call (the first version of this gate).
+//   2. reach (UIPHASEDEL): a late-phase system calls a method, of its own class or of another class, that reaches a banned call through
+//      any chain of calls. The scan strips comments and strings, splits every class (partial files merged) into methods, and follows
+//      unqualified calls (same class), `x.M(` where x is a field, property, local or parameter declared with a class type of the mod, and
+//      `Class.M(` (static). Overloads merge (conservative). A call through an interface, a delegate or `var` from an unknown source is not
+//      followed: the gate is a net, not a proof.
+// Options: --root=<dir> scans another tree (a folder with Mod.cs, for example an older commit's mod/SkiResortMod); --self-test runs the
+// planted fixtures (a reach through another system must fail, a flag must pass, a call in a comment or a string must pass).
 "use strict";
 const fs = require("fs");
 const path = require("path");
 
-const root = path.join(__dirname, "..", "mod", "SkiResortMod");
-const late = /Update(?:At|Before|After)<(\w+)(?:,\s*[\w.]+)?>\(\s*SystemUpdatePhase\.(UIUpdate|UITooltip|Rendering|PreCulling|Cleanup|LateUpdate)\b/g;
-const banned = /AddComponent<Deleted>|DeleteLikeBulldozer\(|\.DeleteTrack\(/;
+const LATE = /Update(?:At|Before|After)<(\w+)(?:,\s*[\w.]+)?>\(\s*SystemUpdatePhase\.(UIUpdate|UITooltip|Rendering|PreCulling|Cleanup|LateUpdate)\b/g;
+const BANNED = /AddComponent<Deleted>|DeleteLikeBulldozer\(|\.DeleteTrack\(/;
+const KEYWORDS = new Set([
+  "if", "for", "foreach", "while", "switch", "catch", "using", "lock", "return", "new", "base", "this", "nameof", "typeof", "sizeof",
+  "default", "checked", "unchecked", "fixed", "when", "throw", "await", "is", "as", "in", "out", "ref", "get", "set", "where", "stackalloc",
+]);
 
-const mod = fs.readFileSync(path.join(root, "Mod.cs"), "utf8");
-const systems = new Map();
-for (const m of mod.matchAll(late)) systems.set(m[1], m[2]);
+// ---------------------------------------------------------------------------------------------------------------- lexing
+
+/** Comments, strings and chars become spaces (newlines kept, so line numbers hold). Interpolation holes are blanked with their string. */
+function strip(src) {
+  const out = src.split("");
+  const n = src.length;
+  const blank = (a, b) => { for (let k = a; k < b; k++) if (out[k] !== "\n" && out[k] !== "\r") out[k] = " "; };
+
+  // Returns the index after the string that starts at i (i at the first prefix char or the quote).
+  function skipString(i) {
+    let interp = false, verbatim = false, j = i;
+    while (src[j] === "$" || src[j] === "@") { if (src[j] === "$") interp = true; else verbatim = true; j++; }
+    let raw = 0;
+    while (src[j + raw] === '"') raw++;
+    if (raw >= 3) {   // raw string literal: ends at the same count of quotes
+      j += raw;
+      while (j < n) {
+        if (src[j] === '"') { let q = 0; while (src[j + q] === '"') q++; if (q >= raw) return j + q; j += q; continue; }
+        j++;
+      }
+      return n;
+    }
+    j++;   // the opening quote
+    while (j < n) {
+      const c = src[j];
+      if (!verbatim && c === "\\") { j += 2; continue; }
+      if (c === '"') {
+        if (verbatim && src[j + 1] === '"') { j += 2; continue; }
+        return j + 1;
+      }
+      if (interp && c === "{") {
+        if (src[j + 1] === "{") { j += 2; continue; }
+        j = skipCode(j + 1, "}");
+        continue;
+      }
+      if (!verbatim && c === "\n") return j;   // broken literal: stop at the line end
+      j++;
+    }
+    return n;
+  }
+
+  // Code inside an interpolation hole: up to the matching close char, strings nested.
+  function skipCode(i, close) {
+    let depth = 0, j = i;
+    while (j < n) {
+      const c = src[j];
+      if (c === '"' || ((c === "$" || c === "@") && /["$@]/.test(src[j + 1] || ""))) { j = skipString(j); continue; }
+      if (c === "'") { j = skipChar(j); continue; }
+      if (c === "{" || c === "(" || c === "[") depth++;
+      else if (c === ")" || c === "]") depth--;
+      else if (c === "}") { if (depth === 0 && close === "}") return j + 1; depth--; }
+      j++;
+    }
+    return n;
+  }
+
+  function skipChar(i) {
+    let j = i + 1;
+    while (j < n && j < i + 12) {
+      if (src[j] === "\\") { j += 2; continue; }
+      if (src[j] === "'") return j + 1;
+      if (src[j] === "\n") return j;
+      j++;
+    }
+    return i + 1;   // a lone apostrophe: leave it
+  }
+
+  let i = 0;
+  while (i < n) {
+    const c = src[i];
+    if (c === "/" && src[i + 1] === "/") { let j = i; while (j < n && src[j] !== "\n") j++; blank(i, j); i = j; continue; }
+    if (c === "/" && src[i + 1] === "*") { const e = src.indexOf("*/", i + 2); const j = e < 0 ? n : e + 2; blank(i, j); i = j; continue; }
+    if (c === '"' || ((c === "$" || c === "@") && /["$@]/.test(src[i + 1] || "") && /["$@]/.test(src[i + 1]) && (src[i + 1] === '"' || src[i + 2] === '"'))) {
+      const j = skipString(i); blank(i, j); i = j; continue;
+    }
+    if (c === "'") { const j = skipChar(i); blank(i, j); i = j; continue; }
+    i++;
+  }
+  return out.join("");
+}
+
+function matchClose(text, open) {
+  const pairs = { "{": "}", "(": ")" };
+  const o = text[open], cl = pairs[o];
+  let d = 0;
+  for (let k = open; k < text.length; k++) {
+    if (text[k] === o) d++;
+    else if (text[k] === cl) { d--; if (d === 0) return k; }
+  }
+  return text.length - 1;
+}
+
+const lineOf = (text, idx) => { let l = 1; for (let k = 0; k < idx; k++) if (text.charCodeAt(k) === 10) l++; return l; };
+
+// ---------------------------------------------------------------------------------------------------------------- model
+
+/** files: [{ name, text }] -> { classes: Map(className -> { methods: Map(name -> [{ file, start, end, body }]), decls: Map(ident -> Set(type)) }) } */
+function model(files) {
+  const classes = new Map();
+  const cls = name => {
+    if (!classes.has(name)) classes.set(name, { methods: new Map(), decls: new Map(), bodies: [] });
+    return classes.get(name);
+  };
+  const typeRanges = [];   // per file, every type body, to skip nested types when reading members
+  for (const f of files) {
+    const t = strip(f.text);
+    f.stripped = t;
+    const re = /\b(?:class|struct|record|interface)\s+(\w+)[^{;=()]*\{/g;
+    let m;
+    while ((m = re.exec(t))) {
+      const open = m.index + m[0].length - 1;
+      const close = matchClose(t, open);
+      typeRanges.push({ file: f, name: m[1], open, close });
+    }
+  }
+  for (const r of typeRanges) {
+    const c = cls(r.name);
+    const t = r.file.stripped;
+    const nested = typeRanges.filter(o => o.file === r.file && o.open > r.open && o.close < r.close);
+    c.bodies.push({ file: r.file, open: r.open, close: r.close });
+    // Members at depth 1 of this type body
+    let depth = 0;
+    for (let k = r.open + 1; k < r.close; k++) {
+      const inNested = nested.find(o => k >= o.open && k <= o.close);
+      if (inNested) { k = inNested.close; continue; }
+      const ch = t[k];
+      if (ch === "{") { depth++; continue; }
+      if (ch === "}") { depth--; continue; }
+      if (depth !== 0 || !/[A-Za-z_]/.test(ch) || /\w/.test(t[k - 1])) continue;
+      const head = /^(\w+)\s*(?:<[^<>(){};]*>)?\s*\(/.exec(t.slice(k, k + 300));
+      if (!head || KEYWORDS.has(head[1])) continue;
+      const parOpen = k + head[0].length - 1;
+      const parClose = matchClose(t, parOpen);
+      let j = parClose + 1;
+      while (j < r.close && /\s/.test(t[j])) j++;
+      if (t[j] === ":") { const b = t.indexOf("{", j); if (b < 0 || b > r.close) continue; j = b; }   // constructor initializer
+      if (t.startsWith("where", j)) { const b = t.slice(j, r.close).search(/\{|=>/); if (b < 0) continue; j += b; }
+      let start, end;
+      if (t[j] === "{") { start = j; end = matchClose(t, j); }
+      else if (t[j] === "=" && t[j + 1] === ">") {
+        start = j + 2; let d = 0; end = start;
+        for (; end < r.close; end++) {
+          const e = t[end];
+          if (e === "(" || e === "{" || e === "[") d++;
+          else if (e === ")" || e === "}" || e === "]") d--;
+          else if (e === ";" && d <= 0) break;
+        }
+      } else { k = parClose; continue; }
+      const name = head[1];
+      if (!c.methods.has(name)) c.methods.set(name, []);
+      c.methods.get(name).push({ file: r.file, start, end, header: k });
+      k = end;
+    }
+  }
+  const known = new Set(classes.keys());
+  // Declarations: ident -> types, per class (fields, properties, locals, parameters; scopes merge)
+  for (const [name, c] of classes) {
+    for (const b of c.bodies) {
+      const t = b.file.stripped.slice(b.open, b.close);
+      const add = (ident, type) => { if (!c.decls.has(ident)) c.decls.set(ident, new Set()); c.decls.get(ident).add(type); };
+      for (const m of t.matchAll(/\b([A-Z]\w*)(?:<[^<>;{}()]*>)?\??\s+(\w+)\s*(?=[;=,)]|=>|\{|\bin\b)/g))
+        if (known.has(m[1])) add(m[2], m[1]);
+      for (const m of t.matchAll(/\bvar\s+(\w+)\s*=\s*[\w.]*Get(?:OrCreate|Existing)SystemManaged<(\w+)>/g))
+        if (known.has(m[2])) add(m[1], m[2]);
+      for (const pass of [0, 1])
+        for (const m of t.matchAll(/\bvar\s+(\w+)\s*=\s*(\w+)\s*;/g))
+          if (c.decls.has(m[2])) for (const ty of c.decls.get(m[2])) add(m[1], ty);
+    }
+  }
+  return classes;
+}
+
+// ---------------------------------------------------------------------------------------------------------------- reach
+
+function analyze(files, lateSystems) {
+  const classes = model(files);
+  const key = (c, m) => `${c}.${m}`;
+  const direct = new Map();   // key -> "file:line: text"
+  const calls = new Map();    // key -> [{ to, line }]
+  for (const [cname, c] of classes) {
+    for (const [mname, defs] of c.methods) {
+      const k = key(cname, mname);
+      const edges = [];
+      for (const d of defs) {
+        const t = d.file.stripped;
+        const body = t.slice(d.start, d.end + 1);
+        const hit = BANNED.exec(body);
+        if (hit && !direct.has(k)) {
+          const at = d.start + hit.index;
+          direct.set(k, `${d.file.name}:${lineOf(t, at)}: ${d.file.text.split(/\r?\n/)[lineOf(t, at) - 1].trim()}`);
+        }
+        for (const m of body.matchAll(/(?:(\w+)\s*\.\s*)?(\w+)\s*(?:<[^<>(){};]*>)?\s*\(/g)) {
+          const q = m[1], callee = m[2];
+          if (KEYWORDS.has(callee)) continue;
+          const line = `${d.file.name}:${lineOf(t, d.start + m.index)}`;
+          if (!q || q === "this") {
+            if (m.index > 0 && body[m.index - 1] === ".") continue;   // a chain's tail (a.b().c): unknown receiver
+            if (c.methods.has(callee)) edges.push({ to: key(cname, callee), line });
+            continue;
+          }
+          const types = new Set();
+          if (c.decls.has(q)) for (const ty of c.decls.get(q)) types.add(ty);
+          if (classes.has(q)) types.add(q);   // static call
+          for (const ty of types) if (classes.get(ty).methods.has(callee)) edges.push({ to: key(ty, callee), line });
+        }
+      }
+      calls.set(k, edges);
+    }
+  }
+  // Fixpoint: a method reaches a delete when it deletes or calls one that does
+  const reach = new Map();   // key -> { via, line } | { direct }
+  for (const [k, v] of direct) reach.set(k, { direct: v });
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const [k, edges] of calls) {
+      if (reach.has(k)) continue;
+      const e = edges.find(x => reach.has(x.to));
+      if (e) { reach.set(k, { via: e.to, line: e.line }); changed = true; }
+    }
+  }
+  const chain = k => {
+    const parts = [];
+    let cur = k, guard = 0;
+    while (cur && guard++ < 40) {
+      const r = reach.get(cur);
+      if (!r) break;
+      if (r.direct) { parts.push(`${cur} [${r.direct}]`); break; }
+      parts.push(`${cur} (${r.line})`);
+      cur = r.via;
+    }
+    return parts.join(" -> ");
+  };
+  const failures = [];
+  for (const [sys, phase] of lateSystems) {
+    const c = classes.get(sys);
+    if (!c) continue;
+    for (const mname of c.methods.keys()) {
+      const k = key(sys, mname);
+      if (reach.has(k)) failures.push(`${sys} (${phase}): ${chain(k)}`);
+    }
+  }
+  return { failures, classes: classes.size, methods: calls.size, reaching: reach.size };
+}
+
+// ---------------------------------------------------------------------------------------------------------------- tree scan
 
 function walk(dir, out) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     const p = path.join(dir, e.name);
-    if (e.isDirectory()) walk(p, out);
+    if (e.isDirectory()) { if (e.name !== "bin" && e.name !== "obj") walk(p, out); }
     else if (e.name.endsWith(".cs")) out.push(p);
   }
   return out;
 }
 
-const failures = [];
-for (const file of walk(root, [])) {
-  const owner = path.basename(file).split(".")[0];
-  if (!systems.has(owner)) continue;
-  fs.readFileSync(file, "utf8").split(/\r?\n/).forEach((line, i) => {
-    if (!line.trim().startsWith("//") && banned.test(line))
-      failures.push(`${path.relative(root, file)}:${i + 1} (${systems.get(owner)}): ${line.trim()}`);
-  });
+function scan(root) {
+  const mod = fs.readFileSync(path.join(root, "Mod.cs"), "utf8");
+  const systems = new Map();
+  for (const m of mod.matchAll(LATE)) systems.set(m[1], m[2]);
+  const failures = [];
+  const files = [];
+  for (const file of walk(root, [])) {
+    const text = fs.readFileSync(file, "utf8");
+    const name = path.relative(root, file).replace(/\\/g, "/");
+    files.push({ name, text });
+    // 1. direct (kept from the first version: a late system's own files, by file name)
+    const owner = path.basename(file).split(".")[0];
+    if (!systems.has(owner)) continue;
+    const stripped = strip(text).split(/\r?\n/);
+    text.split(/\r?\n/).forEach((line, i) => {
+      if (BANNED.test(stripped[i] || "")) failures.push(`direct: ${name}:${i + 1} (${systems.get(owner)}): ${line.trim()}`);
+    });
+  }
+  // 2. reach
+  const r = analyze(files, systems);
+  for (const f of r.failures) failures.push(`reach: ${f}`);
+  return { systems, failures, stats: r };
 }
 
-if (failures.length) {
-  console.error("check-ui-phase-deletes: FAIL, a Deleted tag after ModificationSystem:\n  " + failures.join("\n  "));
-  process.exit(1);
+// ---------------------------------------------------------------------------------------------------------------- self-test
+
+function selfTest() {
+  const late = new Map([["HubSys", "UIUpdate"]]);
+  const late2 = new Map([["HubSys", "UIUpdate"]]);
+  const cases = [
+    {
+      name: "reach through another system's public method fails",
+      expect: true, late,
+      files: [
+        { name: "HubSys.cs", text: `class HubSys { private LateSys m_Late; void OnUpdate() { Apply(); } void Apply() { LateSys s = m_Late; s.Ask("hub"); } }` },
+        { name: "LateSys.cs", text: `partial class LateSys { internal void Ask(string w) { if (w != "x") Do(); } }` },
+        { name: "LateSys.Part.cs", text: `partial class LateSys { private void Do() { EntityManager.AddComponent<Deleted>(e); } }` },
+      ],
+    },
+    {
+      name: "a flag applied by the PostTool system passes",
+      expect: false, late,
+      files: [
+        { name: "HubSys.cs", text: `class HubSys { private LateSys m_Late; void Apply() { m_Late.Ask("hub"); } }` },
+        { name: "LateSys.cs", text: `class LateSys { bool m_Asked; internal void Ask(string w) { m_Asked = true; } void OnUpdate() { if (m_Asked) Do(); } void Do() { EntityManager.AddComponent<Deleted>(e); } }` },
+      ],
+    },
+    {
+      name: "a call in a comment or a string passes",
+      expect: false, late,
+      files: [
+        { name: "HubSys.cs", text: `class HubSys { private LateSys m_Late; void Apply() { // m_Late.Do();\n Log($"{(true ? "m_Late.Do(" : "x")} AddComponent<Deleted>"); /* m_Late.Do(); */ } }` },
+        { name: "LateSys.cs", text: `class LateSys { internal void Do() { EntityManager.AddComponent<Deleted>(e); } }` },
+      ],
+    },
+    {
+      name: "a static call and an own-class call that delete fail",
+      expect: true, late: late2,
+      files: [
+        { name: "HubSys.cs", text: `class HubSys { void Apply() => Helper.Kill(); }` },
+        { name: "Helper.cs", text: `static class Helper { internal static void Kill() { em.AddComponent<Deleted>(x); } }` },
+      ],
+    },
+  ];
+  let bad = 0;
+  for (const c of cases) {
+    const r = analyze(c.files, c.late);
+    const failed = r.failures.length > 0;
+    const ok = failed === c.expect;
+    if (!ok) bad++;
+    console.log(`  ${ok ? "ok  " : "FAIL"} ${c.name}${failed ? ": " + r.failures[0] : ""}`);
+  }
+  if (bad) { console.error(`check-ui-phase-deletes --self-test: FAIL (${bad} case(s))`); process.exit(1); }
+  console.log(`check-ui-phase-deletes --self-test: PASS (${cases.length} cases)`);
 }
-console.log(`check-ui-phase-deletes: PASS (${systems.size} late-phase systems scanned)`);
+
+// ---------------------------------------------------------------------------------------------------------------- main
+
+if (process.argv.includes("--self-test")) {
+  selfTest();
+} else {
+  const arg = process.argv.find(a => a.startsWith("--root="));
+  const root = arg ? path.resolve(arg.slice("--root=".length)) : path.join(__dirname, "..", "mod", "SkiResortMod");
+  const r = scan(root);
+  if (r.failures.length) {
+    console.error("check-ui-phase-deletes: FAIL, a Deleted tag after ModificationSystem:\n  " + r.failures.join("\n  "));
+    process.exit(1);
+  }
+  console.log(`check-ui-phase-deletes: PASS (${r.systems.size} late-phase systems; reach over ${r.stats.classes} classes, ` +
+              `${r.stats.methods} methods, ${r.stats.reaching} reach a delete)`);
+}

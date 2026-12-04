@@ -658,7 +658,8 @@ namespace SkiResortMod.Systems
 
         private const int ShadowKeyMask = 0x5A17C0DE;
 
-        /// <summary>T5: the conversion hid or showed this area (no Updated tag comes with Hidden): re-place its props after the settle.</summary>
+        /// <summary>T5: the conversion marked or unmarked this area (SkiConverted; no Updated tag comes with it): re-place its props after the
+        /// settle.</summary>
         internal void Replan(Entity run)
         {
             if (run == Entity.Null)

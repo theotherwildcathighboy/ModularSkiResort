@@ -420,17 +420,76 @@ namespace SkiResortMod.Systems
         public static bool IsHusk(bool hasBinding, bool hasArea, bool hasTrail, bool deleted, bool temp) =>
             hasBinding && !hasArea && !hasTrail && !deleted && !temp;
 
-        /// <summary>An old run waits for conversion: a live area of a run prefab without SkiConverted.</summary>
-        public static bool IsPending(bool isRunArea, bool converted, bool deleted, bool temp) => isRunArea && !converted && !deleted && !temp;
+        /// <summary>An old run waits for conversion: a live area of a run prefab without SkiConverted, not painted under the trail rules
+        /// (SkiRulesLevel.FlagTrailEra on its stamp: an area painted in 1.1 or later is never offered, never frozen).</summary>
+        public static bool IsPending(bool isRunArea, bool converted, bool deleted, bool temp, bool trailEra = false) =>
+            isRunArea && !converted && !deleted && !temp && !trailEra;
 
-        /// <summary>A trail of an unfinished conversion: its m_Source is an area that is still pending (no SkiConverted). An apply writes
-        /// trails and SkiConverted in one frame, so this needs a load that dropped SkiConverted (a round trip through 1.0.x). Such
-        /// trails are deleted before the area is converted again, so the area never has two sets.</summary>
-        public static bool IsStaleTrail(bool sourceSet, bool sourceExists, bool sourceConverted) => sourceSet && sourceExists && !sourceConverted;
+        /// <summary>A trail of an unfinished conversion: its m_Source is one of OUR run areas that is still pending (no SkiConverted). An
+        /// apply writes trails and SkiConverted in one frame, so this needs a load that dropped SkiConverted but kept the trail. Such
+        /// trails are deleted before the area is converted again, so the area never has two sets. A source that resolves to anything else
+        /// (not a run area of ours) is an orphan link, never a reason to delete.</summary>
+        public static bool IsStaleTrail(bool sourceSet, bool sourceExists, bool sourceIsOurRunArea, bool sourceConverted) =>
+            sourceSet && sourceExists && sourceIsOurRunArea && !sourceConverted;
 
-        /// <summary>A trail whose m_Source is gone (bulldozed while hidden, or the area deleted elsewhere): the link is cleared, the trail
+        /// <summary>A trail whose m_Source is gone, or resolves to something that is not a run area of ours: the link is cleared, the trail
         /// stays (it is the player's now).</summary>
-        public static bool IsOrphanSource(bool sourceSet, bool sourceExists) => sourceSet && !sourceExists;
+        public static bool IsOrphanSource(bool sourceSet, bool sourceExists, bool sourceIsOurRunArea) =>
+            sourceSet && (!sourceExists || !sourceIsOurRunArea);
+
+        /// <summary>The guard refuses a tool delete of a converted area: the bulldozer's TempFlags.Delete on an original with SkiConverted.
+        /// A replace (the area tool made a new area in its place) is not refused: the new area takes over, the trails are released.</summary>
+        public static bool RefusesDelete(bool originalConverted, bool delete, bool replace) => originalConverted && delete && !replace;
+
+        // ---- money and staleness
+
+        /// <summary>Undo conversion's booking for one converted area (positive = to the city). The area comes back with its old paid amount;
+        /// its trails' m_Paid is what the player has paid on them since (the share at apply, plus widenings, minus narrowings and deletes
+        /// that were refunded). So the city gets back sum - old: a widening comes back, a refund already paid out (a narrower or deleted
+        /// trail) is charged back. A lost run had no trail and keeps its old fee: 0. An area whose trails were all deleted books -old.</summary>
+        public static int UndoBooking(ConvertClass cls, int oldPaid, int trailPaidSum)
+        {
+            if (cls == ConvertClass.Lost)
+                return 0;
+            long d = (long)Math.Max(0, trailPaidSum) - Math.Max(0, oldPaid);
+            return (int)Math.Max(int.MinValue, Math.Min(int.MaxValue, d));
+        }
+
+        /// <summary>Is the cached old run still what the area is now? Outline (exact), kind, features, binding and the band. The snow pack is
+        /// not compared (it changes every snow pass; Apply reads it fresh). A mismatch re-plans the run at Apply.</summary>
+        public static bool SameInput(OldRun a, OldRun b)
+        {
+            if (a == null || b == null)
+                return false;
+            if (a.Kind != b.Kind || !a.Features.Equals(b.Features) || a.HasBinding != b.HasBinding || a.BindingFlags != b.BindingFlags ||
+                a.PaidAmount != b.PaidAmount || a.Band != b.Band)
+                return false;
+            if (a.Ring == null || b.Ring == null || a.Ring.Length != b.Ring.Length)
+                return a.Ring == null && b.Ring == null;
+            for (int i = 0; i < a.Ring.Length; i++)
+                if (!a.Ring[i].Equals(b.Ring[i]))
+                    return false;
+            return true;
+        }
+
+        /// <summary>The backup save's name: the city name with every character a file name cannot hold replaced by a space, trimmed, at most
+        /// 60 characters; "City" when nothing is left.</summary>
+        public static string BackupNameOf(string city, string stamp)
+        {
+            var sb = new System.Text.StringBuilder();
+            string c = city ?? "";
+            char[] bad = System.IO.Path.GetInvalidFileNameChars();
+            foreach (char ch in c)
+                sb.Append(Array.IndexOf(bad, ch) >= 0 || char.IsControl(ch) ? ' ' : ch);
+            string clean = sb.ToString().Trim().TrimEnd('.');
+            while (clean.Contains("  "))
+                clean = clean.Replace("  ", " ");
+            if (clean.Length > 60)
+                clean = clean.Substring(0, 60).TrimEnd();
+            if (clean.Length == 0)
+                clean = "City";
+            return $"{clean} before trails {stamp}";
+        }
 
         // ---- totals
 
