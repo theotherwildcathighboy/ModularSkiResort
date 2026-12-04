@@ -9,6 +9,8 @@
 //   vanish  {n (1)}: Deleted on the citizens of n riders (HouseholdAndCitizenRemoveSystem then deletes the seated creature, the game's path).
 //   leisure checks every custody rider's citizen: TravelPurpose Leisure and the creature's Target a building of ours (save / load assert).
 //   release releases every rider of ours through SkiRiderSystem.Release.
+//   hold    {on (true)}: SkiRiderSystem.DevHold: the loop with the most chair riders reads as held (no power or closed) in its PowerPass;
+//           the riders are released after the power debounce. on:false clears it.
 
 using System;
 using System.Collections.Generic;
@@ -60,7 +62,12 @@ namespace SkiTestBridge
                 case "vanish": return RiderVanish(args);
                 case "leisure": return RiderLeisure();
                 case "release": return RiderReleaseAll();
-                default: throw new ArgumentException($"rider: unknown action '{action}' (seat, read, follow, vanish, leisure, release)");
+                case "hold":
+                    {
+                        Entity b = (Entity)RiderCall("DevHold", (bool?)args["on"] ?? true);
+                        return new JObject { ["holdBase"] = EntityId(b), ["frame"] = m_Simulation.frameIndex };
+                    }
+                default: throw new ArgumentException($"rider: unknown action '{action}' (seat, read, follow, vanish, leisure, release, hold)");
             }
         }
 

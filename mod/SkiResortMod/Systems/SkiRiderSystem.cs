@@ -365,6 +365,30 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Dev: base stations of the known lifts (bridge seat op).</summary>
+        private Entity m_DevHoldBase;
+
+        /// <summary>Dev seam (bridge op rider "hold"): on = the loop with the most chair riders reads as held (no power or closed) in
+        /// PowerPass, so the custody response (debounce, then release) is tested without cutting a real grid; ChairPinSystem's own power
+        /// read stays untouched. off = cleared. Returns the base station of the held loop (Entity.Null when off or no rider rides).
+        /// Player code never calls it.</summary>
+        public Entity DevHold(bool on)
+        {
+            m_DevHoldBase = Entity.Null;
+            if (!on)
+                return Entity.Null;
+            var count = new Dictionary<int, int>();
+            foreach (Rider r in m_Riders.Values)
+                if (r.State == CustodyState.Chair && m_VehicleLoop.TryGetValue(r.Vehicle, out int l))
+                    count[l] = (count.TryGetValue(l, out int c) ? c : 0) + 1;
+            int best = -1, bestN = 0;
+            foreach (KeyValuePair<int, int> kv in count)
+                if (kv.Value > bestN) { best = kv.Key; bestN = kv.Value; }
+            if (best >= 0)
+                m_DevHoldBase = m_Loops[best].Base;
+            Mod.Log.Info($"Riders [dev]: hold {(on ? "on" : "off")} — loop at station {m_DevHoldBase.Index}:{m_DevHoldBase.Version} with {bestN} chair riders");
+            return m_DevHoldBase;
+        }
+
         public List<Entity> DevBaseStations()
         {
             var list = new List<Entity>();
@@ -748,6 +772,8 @@ namespace SkiResortMod.Systems
             {
                 RideLoop loop = m_Loops[l];
                 bool known = TryGate(loop, out bool held, out bool rowKnown);
+                if (m_DevHoldBase != Entity.Null && loop.Base == m_DevHoldBase)
+                    known = held = rowKnown = true;   // dev seam (DevHold): this loop reads as held
                 var key = (loop.Base, loop.Top);
                 m_Debounce.TryGetValue(key, out PowerDebounce d);
                 bool fire = d.Step(known && held ? LoopGate.Hold : LoopGate.Run, ready, known && rowKnown, now);
