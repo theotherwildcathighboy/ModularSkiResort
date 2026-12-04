@@ -55,11 +55,17 @@ POLE_L = 1.20
 POLE_R = 0.011                # shaft radius (the rack's 11 mm, tapered to 7 mm at the tip). The shaft carries channel 0
 POLE_R_TIP = 0.007            # (a galv shaft mirrored the snow and vanished at 40 m); the grip is black
 GRIP_ABOVE = 0.06             # the fist wraps the grip's middle: the pole top sits this far up the axis past the hand
-# e-scooter "stopped" stance hand position (ESTIMATE, see SKIS-POLES-ASSET-SPEC "Pole pose"): forward of the boot line,
-# lateral, height. Read from the q14 / q15 spike photos; the clip itself was not measured.
-HAND = (0.35, 0.22, 1.08)
-POLE_TIP_Z = 0.03             # tip just off the snow
-POLE_OUT = 0.12               # tip lands this much further out than the grip
+# Poles ride the BODY frame (origin = boot midpoint on the snow, axes before the 7 deg forward tilt; DECISIONS 718 stance:
+# squat t 0.19 + 50 % ElectricScooterStopped). HAND measured by the stance spike (r8/stance-spike 08710e53) from calibrated
+# side photos: forward / up +-0.04 m, lateral unverified (front photo pending); the far hand sits ~0.07 m higher (ignored,
+# symmetric poles).
+HAND = (0.45, 0.20, 1.07)
+# Tips tucked back and up (a carving skier's tucked poles): the old tips (0.03 m up, 0.12 out) went 0.11 m under the snow
+# at lean 25 deg. pole_clearance() is the margin check (spec, Build D).
+# Critic D: splayed 6 deg out (thigh clearance ~7 cm, poles read apart from the legs at 40 m) and trailing longer.
+POLE_TIP_Z = 0.32             # tip at (-0.40, +-0.32, 0.32), 48.5 deg from vertical
+POLE_OUT = 0.12               # tip this much further out than the grip
+BODY_TILT = 7.0               # deg, forward, applied by the code about the boot midpoint (previews only here)
 GRIP_L, GRIP_R = 0.14, 0.015
 BASKET_UP, BASKET_R = 0.10, 0.045
 
@@ -244,6 +250,30 @@ def pole_points(sg):
     return grip, tip
 
 
+def body_matrix(lean=0.0, slope=0.0, share=1.0, tilt=BODY_TILT):
+    """Body frame -> world: pitch forward by share x slope + tilt, then roll by the lean (both about the boot midpoint)."""
+    return (Matrix.Rotation(math.radians(share * slope + tilt), 4, "Y")
+            @ Matrix.Rotation(math.radians(lean), 4, "X"))
+
+
+def pole_clearance(lean=25.0, slope=35.0, share=0.5, tilt=BODY_TILT):
+    """Worst height of a pole tip / basket rim above the slope plane (both turn directions). The slope descends along +X;
+    the body origin sits on the snow (no lean lift: conservative)."""
+    n = Matrix.Rotation(math.radians(slope), 3, "Y") @ Vector((0, 0, 1))
+    worst = 1e9
+    for sg in (-1, 1):
+        hand, tip = pole_points(sg)
+        d = (hand - tip).normalized()
+        bc = tip + d * BASKET_UP
+        u = d.orthogonal().normalized()
+        w = d.cross(u)
+        pts = [tip] + [bc + BASKET_R * (math.cos(k * math.pi / 6) * u + math.sin(k * math.pi / 6) * w) for k in range(12)]
+        for side in (-1, 1):
+            R = body_matrix(lean * side, slope, share, tilt).to_3x3()
+            worst = min(worst, min((R @ p).dot(n) for p in pts))
+    return worst
+
+
 def build_poles(color, name="SkiSkierPoles"):
     M = gear_mats(color)
     order = [M["col"], M["black"]]
@@ -375,7 +405,17 @@ def build_proxy(kind="ski", name="HumanProxy175"):
     spike photos (upright, knees bent, hands forward at chest height); board = side-on, knees bent, arms low."""
     pm = mat("proxy_gray", (0.42, 0.44, 0.48), 0.8)
     mb = MB()
-    if kind == "ski":
+    if kind == "squat":   # DECISIONS 718 stance (stance-1-today-vs-best.png, lower panel), body frame before the tilt
+        feet = [(0.0, s * SKI_HALF_GAP, 0.05) for s in (-1, 1)]
+        knees = [(0.17, s * 0.12, 0.43) for s in (-1, 1)]
+        hips = [(-0.13, s * 0.10, 0.74) for s in (-1, 1)]
+        pelvis, chest, neck = (-0.13, 0, 0.76), (-0.04, 0, 1.18), (0.0, 0, 1.36)
+        sh = [(-0.01, s * 0.19, 1.31) for s in (-1, 1)]
+        el = [(0.21, s * 0.22, 1.17) for s in (-1, 1)]
+        hands = [(HAND[0], s * HAND[1], HAND[2]) for s in (-1, 1)]
+        head = (0.04, 0.0, 1.50)
+        fwd = Vector((1, 0, 0))
+    elif kind == "ski":
         feet = [(0.0, s * SKI_HALF_GAP, 0.05) for s in (-1, 1)]
         knees = [(0.07, s * 0.12, 0.47) for s in (-1, 1)]
         hips = [(-0.03, s * 0.10, 0.90) for s in (-1, 1)]
@@ -574,6 +614,85 @@ def phone_set_c(out, res, cam, snow, skis, poles, px_ski):
     print("[gear] previews C ->", out)
 
 
+# ------------------------------------------------------------------------------------------------ phone set (D)
+def phone_set_d(out, res, cam, snow, skis, poles):
+    """Previews D (poles on the measured HAND, DECISIONS 718 stance): side, 3/4 back, a carve check on a slope, 40 m crop.
+    Body (proxy + poles) carries the 7 deg tilt about the boot midpoint; the skis stay in the ski frame."""
+    tmp = []
+
+    def r(name):
+        p = os.path.join(out, f"_{name}.png")
+        tmp.append(p)
+        return render(p)
+
+    px = build_proxy("squat", name="SquatProxy")
+    body = [poles, px]
+    for o in body:
+        o.matrix_world = body_matrix() @ o.matrix_world
+    bpy.context.view_layer.update()
+    allo = [skis, poles, px]
+    show(allo, True)
+    # 1. side: full figure, then the grip / hand close up
+    aim(cam, (0.05, 0, 0.75), (0, -1, 0.05), 7, ortho=2.0); r("d_side")
+    hw = body_matrix() @ Vector(HAND).to_4d()
+    aim(cam, hw.xyz - Vector((0, 0.20, 0)), (0.35, -1.0, 0.25), 1.2, lens=50); r("d_side_grip")
+    sheet(tmp[:], 1, os.path.join(out, "d1-side.png")); tmp.clear()
+    # 2. 3/4 back: full figure, then the tucked tips behind the boots
+    aim(cam, (0.0, 0, 0.75), (-0.9, -0.8, 0.5), 4.2, lens=40); r("d_34back")
+    aim(cam, (-0.30, 0, 0.25), (-0.9, -0.9, 0.55), 1.8, lens=45); r("d_34back_tips")
+    sheet(tmp[:], 1, os.path.join(out, "d2-34-back.png")); tmp.clear()
+    # front: the only view that shows the splay and the thigh clearance
+    aim(cam, (0.05, 0, 0.75), (1, 0, 0.08), 7, ortho=1.9); r("d_front")
+    aim(cam, (0.05, 0, 0.60), (1, -0.25, 0.35), 2.6, lens=45); r("d_front_34")
+    sheet(tmp[:], 1, os.path.join(out, "d5-front.png")); tmp.clear()
+    # 3. carve check: lean 25 deg on a 35 deg slope, body slope share 0.5 (the margin case), seen from behind and downhill
+    slope, lean, share = 35.0, 25.0, 0.5
+    for o in body:
+        o.matrix_world = body_matrix().inverted() @ o.matrix_world
+    # the lean lift the pose code owes (spec Build A): along the slope normal, skis and body together. pole_clearance()
+    # leaves it out (conservative); the render includes it, so the inside ski is not shown buried.
+    nrm = Matrix.Rotation(math.radians(slope), 3, "Y") @ Vector((0, 0, 1))
+    lift = Matrix.Translation(nrm * (SKI_HALF_GAP + 0.049 * SKI_W) * math.sin(math.radians(lean)))
+    ski_m = lift @ Matrix.Rotation(math.radians(slope), 4, "Y") @ Matrix.Rotation(math.radians(lean), 4, "X")
+    body_m = lift @ body_matrix(lean, slope, share)
+    skis.matrix_world = ski_m @ skis.matrix_world
+    for o in body:
+        o.matrix_world = body_m @ o.matrix_world
+    snow.rotation_euler = (0, math.radians(slope), 0)
+    bpy.context.view_layer.update()
+    nrm = Matrix.Rotation(math.radians(slope), 3, "Y") @ Vector((0, 0, 1))
+    aim(cam, nrm * 0.6, Vector((-0.8, -0.25, 0.0)) + nrm * 0.9, 4.0, lens=40); r("d_carve_back")   # uphill, behind
+    aim(cam, nrm * 0.6, Vector((-0.3, -1.0, 0.0)) + nrm * 0.15, 3.6, lens=40); r("d_carve_side")   # sun side
+    sheet(tmp[:], 1, os.path.join(out, "d3-carve-lean25-slope35.png")); tmp.clear()
+    skis.matrix_world = ski_m.inverted() @ skis.matrix_world
+    for o in body:
+        o.matrix_world = body_m.inverted() @ body_matrix() @ o.matrix_world
+    snow.rotation_euler = (0, 0, 0)
+    # 4. game distance ~40 m: four skiers (red, yellow, black, green), 3x crop of a 1080p frame
+    crowd = list(allo)
+    for k, (ci, dx, dy, yaw) in enumerate(((2, -3.0, -2.0, 40), (4, 2.5, -3.5, -55), (3, -1.5, 4.5, 110))):
+        sk = build_skis(PALETTE[ci], name=f"dg_ski_{k}")
+        pl = build_poles(PALETTE[ci], name=f"dg_pole_{k}")
+        pp = build_proxy("squat", name=f"dg_proxy_{k}")
+        for o in (pl, pp):
+            o.matrix_world = body_matrix() @ o.matrix_world
+        for o in (sk, pl, pp):
+            o.matrix_world = Matrix.Translation((dx, dy, 0.0)) @ Matrix.Rotation(math.radians(yaw), 4, "Z") @ o.matrix_world
+        crowd += [sk, pl, pp]
+    show(crowd, True)
+    sc = bpy.context.scene
+    sc.render.resolution_x, sc.render.resolution_y = 1920, 1080
+    snow.data.materials[0].node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (*lin((0.78, 0.84, 0.93)), 1)
+    aim(cam, (0, 0.5, 0.8), (0.5, -0.7, 0.85), 40, lens=21); r("dg_full")      # higher camera, blue-shaded snow
+    a = load_px(tmp[-1])
+    h, w = a.shape[:2]
+    crop = a[h // 2 - 135:h // 2 + 135, w // 2 - 240:w // 2 + 240]
+    save_px(np.repeat(np.repeat(crop, 3, 0), 3, 1), os.path.join(out, "d4-game-distance-40m-crop-x3.png"))
+    os.remove(tmp.pop())
+    sc.render.resolution_x, sc.render.resolution_y = res, int(res * 0.75)
+    print("[gear] previews D ->", out)
+
+
 # ------------------------------------------------------------------------------------------------ export
 # One 512^2 four-map set per asset (the texture floor), flat swatches: every material slot owns a horizontal band of the
 # atlas and its faces are planar-projected into that band (flat color, so overlap inside a band is harmless). ControlMask
@@ -730,6 +849,12 @@ def main():
     print(f"[gear] pole grip {tuple(round(x, 3) for x in gt[1][0])} tip {tuple(round(x, 3) for x in gt[1][1])} "
           f"angle from vertical {ang:.1f} deg")
 
+    for sh in (1.0, 0.75, 0.5, 0.0):
+        print(f"[gear] pole clearance lean 25 / slope 35 / tilt {BODY_TILT:.0f} / body slope share {sh:.2f}: "
+              f"{pole_clearance(share=sh):+.3f} m (flat, lean 25: {pole_clearance(slope=0.0):+.3f})")
+    if "--set" in argv and argv[argv.index("--set") + 1] == "d":
+        phone_set_d(out, res, cam, snow, skis, poles)
+        return
     if "--set" in argv and argv[argv.index("--set") + 1] == "c":
         phone_set_c(out, res, cam, snow, skis, poles, px_ski)
         return
