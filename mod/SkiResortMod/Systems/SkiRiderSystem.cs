@@ -275,7 +275,8 @@ namespace SkiResortMod.Systems
             Anchor a = AnchorAt(baseStation, SkiCustodyRules.KindLineAnchor);
             if (a == null)
                 return false;
-            var r = new Rider { Body = creature, State = CustodyState.Line, Vehicle = a.Entity, Host = baseStation, RideOn = rideOn };
+            var r = new Rider { Body = creature, State = CustodyState.Line, Vehicle = a.Entity, Host = baseStation, RideOn = rideOn,
+                                HeldSince = m_Simulation.frameIndex };
             Board(r, a.Entity, SkiCustodyRules.SlotOffset(a.NextSlot++), ActivityType.WaitingAccess);
             return true;
         }
@@ -712,8 +713,9 @@ namespace SkiResortMod.Systems
                     hostGone++;
                     continue;
                 }
-                // 3. the hold window
-                if (r.State == CustodyState.Holding && SkiCustodyRules.HoldExpired(r.HeldSince, now))
+                // 3. the hold window (a line at a station whose lift is gone waits the same window)
+                if ((r.State == CustodyState.Holding || (r.State == CustodyState.Line && !m_BaseLoop.ContainsKey(r.Host))) &&
+                    SkiCustodyRules.HoldExpired(r.HeldSince, now))
                 {
                     ReleaseRider(r, null);
                     timedOut++;
