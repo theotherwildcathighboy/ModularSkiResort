@@ -114,6 +114,10 @@ namespace SkiResortMod.Systems
         // 1.0.5: the citizens of our tracked ski days (SkiDaySystem.CopyClaimedCitizens), refreshed before each leisure scan. Game 1.7.0f1
         // made leisure types preferences, so vanilla seekers of any type now visit our lodges and depots; 1.0.4 counted the ski days.
         private NativeParallelHashSet<Entity> m_Claimed;
+        // 1.1 L2: day skiers in lift custody (citizen -> lodge). They are on site at that lodge: counted once at the intercept (the lodge's
+        // door), never again while in custody, and a save / load re-adopts them into the first scan's baseline (no second ticket).
+        private NativeParallelHashMap<Entity, Entity> m_Custody;
+        private SkiRiderSystem m_RiderSys;
         private int m_VanillaOnSiteLast, m_VanillaOnSitePeak;   // [7] of the last scan, and its peak since the last month line
         private JobHandle m_ScanHandle;
         private bool m_MeetingInFlight, m_LeisureInFlight;
@@ -429,6 +433,7 @@ namespace SkiResortMod.Systems
             m_HouseholdsToday = new NativeParallelHashMap<int4, byte>(128, Allocator.Persistent);
             m_Stats = new NativeArray<int>(8, Allocator.Persistent);
             m_Claimed = new NativeParallelHashSet<Entity>(256, Allocator.Persistent);
+            m_Custody = new NativeParallelHashMap<Entity, Entity>(256, Allocator.Persistent);
 
             // Job reflection data and JIT before the first Schedule (the PrewarmJit precedent of SkiRunDrawFeedbackSystem). Process-wide.
             // Schedules nothing.
@@ -469,6 +474,7 @@ namespace SkiResortMod.Systems
             if (m_HouseholdsToday.IsCreated) m_HouseholdsToday.Dispose();
             if (m_Stats.IsCreated) m_Stats.Dispose();
             if (m_Claimed.IsCreated) m_Claimed.Dispose();
+            if (m_Custody.IsCreated) m_Custody.Dispose();
             base.OnDestroy();
         }
 
@@ -1228,6 +1234,12 @@ namespace SkiResortMod.Systems
                 m_Stats[5] = 0;
                 m_Stats[7] = 0;
                 m_SkiDays.CopyClaimedCitizens(m_Claimed);
+                if (m_RiderSys == null)
+                    m_RiderSys = World.GetExistingSystemManaged<SkiRiderSystem>();
+                if (m_RiderSys != null)
+                    m_RiderSys.CopyDayCustody(m_Custody);
+                else
+                    m_Custody.Clear();
             }
 
             m_EntityType.Update(ref CheckedStateRef);
@@ -1277,6 +1289,7 @@ namespace SkiResortMod.Systems
                     TouristHouseholds = m_TouristHouseholdLookup,
                     TargetSign = m_TargetSign,
                     Claimed = m_Claimed,
+                    Custody = m_Custody,
                     OnSiteBefore = m_OnSiteBefore,
                     NewTargets = m_NewTargets,
                     OnSiteNow = m_OnSiteNow,
@@ -1499,6 +1512,7 @@ namespace SkiResortMod.Systems
             [ReadOnly] public ComponentLookup<TouristHousehold> TouristHouseholds;
             [ReadOnly] public NativeParallelHashMap<Entity, Entity> TargetSign;
             [ReadOnly] public NativeParallelHashSet<Entity> Claimed;      // our ski days' citizens (1.0.5)
+            [ReadOnly] public NativeParallelHashMap<Entity, Entity> Custody;   // 1.1 L2: day skiers in lift custody -> their lodge (on site there)
             [ReadOnly] public NativeParallelHashSet<Entity> OnSiteBefore;
             [ReadOnly] public NativeParallelHashSet<Entity> NewTargets;   // per-target baseline (targets new since the last scan)
             public NativeParallelHashSet<Entity> OnSiteNow;
@@ -1531,7 +1545,8 @@ namespace SkiResortMod.Systems
                         bool tourist = TouristHouseholds.HasComponent(household);
                         if (tourist && target == sign)
                             continue;                                                       // lodges only
-                        bool onSite = hasCb && current[i].m_CurrentBuilding == target;
+                        bool onSite = (hasCb && current[i].m_CurrentBuilding == target) ||
+                                      (Custody.TryGetValue(entities[i], out Entity custodyLodge) && custodyLodge == target);
                         bool claimed = Claimed.Contains(entities[i]);
                         if (onSite)
                         {

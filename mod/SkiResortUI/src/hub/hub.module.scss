@@ -3095,6 +3095,76 @@ $tabH: calc(24rem * var(--fontScale));
   color: var(--hubCaution);
 }
 
+// Contract 64 (1.1 L3): one rider name slot of the picked lift (LiftRiders.tsx). A fixed height, so the lift list below never moves when riders
+// come and go (a value change never changes the layout). The name button inside is a .liftFly, the lift row's own fly part.
+.riderSlot {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+  height: 1.4em;
+  padding-left: 22rem;
+  padding-right: 4rem;
+  font-size: var(--fontSizeS);
+  line-height: 130%;
+}
+
+// The slot text while the lift has no rider (one dim word group in the first slot).
+.riderNone {
+  font-size: var(--fontSizeXS);
+  color: var(--hubTextDim);
+}
+
+// The foot row of the picked lift's block: "{N} more riders" on the left, "Follow a skier" on the right. Its min-height holds the button, so
+// the row keeps its height when the lift has no rider (no button).
+.riderFoot {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+  min-height: 1.9em;
+  padding-right: 4rem;
+  font-size: var(--fontSizeS);
+}
+
+// The "{N} more riders" text: empty while every rider is listed.
+.riderMore {
+  flex-grow: 1;
+  flex-shrink: 1;
+  min-width: 0rem;
+  padding-left: 22rem;
+  font-size: var(--fontSizeXS);
+  line-height: 130%;
+  color: var(--hubTextDim);
+}
+
+// The picked lift as one expanded block (LiftsView): its row on top, its .liftDetail under it, one focus tint, round outer corners only.
+.liftOpen {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  flex-shrink: 0;
+}
+
+.liftOpen > .liftRow2 {
+  border-radius: 3rem 3rem 0rem 0rem;
+}
+
+.liftDetail {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  flex-shrink: 0;
+  padding-top: 2rem;
+  padding-bottom: 4rem;
+  padding-left: 8rem;
+  padding-right: 4rem;
+  border-radius: 0rem 0rem 3rem 3rem;
+  background-color: var(--hubFocusHover);
+}
+
 .liftWordDim {
   color: var(--hubTextDim);
 }
@@ -4383,4 +4453,12 @@ $tabH: calc(24rem * var(--fontScale));
   border-radius: 4rem;
   box-shadow: 0rem 6rem 18rem var(--hubShadow);
   pointer-events: auto;
+}
+
+// Contract 64 (1.1 L2 + L3): the Close lift row of the picked lift's block. The check box on the left, the Closing / Closed word (a
+// fixed-width .liftWord cell) at the right end, so the word never moves the box.
+.liftCloseRow {
+  justify-content: space-between;
+  flex-wrap: nowrap;
+  padding-right: 4rem;
 }

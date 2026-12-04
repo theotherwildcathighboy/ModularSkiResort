@@ -35,7 +35,7 @@
 *            --height=1080|1440|2160   one size     --scenario=<regex>   only the scenarios it matches (case-insensitive; a partial run)
 *            --workers=<n>   browsers in parallel  --no-wait   fail (exit 3) when another run holds the lock, instead of waiting
 *            --fixed-settle   the old fixed waits in settle(), to cross-check a doubt about the quiet condition
-*          node tools/test-hub-layout.js --shots=<dir> [--before | --list=t142 | --list=intuitive | --list=merge | --list=merge2 | --list=tips | --list=icons | --list=icons2 | --list=tiers | --list=polish | --list=r1f | --list=r2b | --list=plantext | --list=r2hub | --list=r2fix | --list=r2views | --list=r3sliders | --list=r3price]   # the harness screenshots listed in SHOTS / BEFORE / T142
+*          node tools/test-hub-layout.js --shots=<dir> [--before | --list=t142 | --list=intuitive | --list=merge | --list=merge2 | --list=tips | --list=icons | --list=icons2 | --list=tiers | --list=polish | --list=r1f | --list=r2b | --list=plantext | --list=r2hub | --list=r2fix | --list=r2views | --list=r3sliders | --list=r3price | --list=l3]   # the harness screenshots listed in SHOTS / BEFORE / T142
 * The harness is not the game's chrome (harness/README.md). The panel frame is a stand-in. So the report prints the smallest slack
 * (rem of content height left) next to the verdict.
 */
@@ -511,6 +511,21 @@ const R3SLIDERS = R3SLIDERS_BEFORE.concat([
 // money price (the harness ticket is 65, so the pass limit is 260). `--list=r3price`.
 const PRICE_TEXT = '.h-panel [class*="sr-priceRowText_"]';
 const PASS_AT = (p) => (p - 20) / 1980;
+// 1.1 L3 (contract 64): the Lifts view with a lift picked (Close lift, Riding / In line / Wait, the rider names, "{N} more riders"),
+// Follow a skier and the tooltips, at 1080 / 1440 / 2160 and text scale 1.25. "clickLift" picks a lift row by its name. `--list=l3`.
+const L3 = [];
+for (const [h, scale] of [[1080, 1], [1080, 1.25], [1440, 1.25], [2160, 1]]) {
+  const tag = `${h}${scale === 1 ? "" : "-fs125"}`;
+  L3.push(
+    [`l3-01-lifts-${tag}`, h, { scenario: PICK, view: 2, fs: scale }],
+    [`l3-02-lift-picked-${tag}`, h, { scenario: PICK, view: 2, fs: scale, clickLift: "Meadow Quad" }],
+    [`l3-03-closing-${tag}`, h, { scenario: PICK, view: 2, fs: scale, clickLift: "Meadow Quad", clickInLift: "Close lift" }]);
+}
+L3.push(
+  ["l3-04-wait-tip-1080", 1080, { scenario: PICK, view: 2, clickLift: "Meadow Quad", hover: "Wait" }],
+  ["l3-05-line-tip-1080", 1080, { scenario: PICK, view: 2, clickLift: "Meadow Quad", hover: "In line" }],
+  ["l3-06-close-tip-1080", 1080, { scenario: PICK, view: 2, clickLift: "Meadow Quad", hover: "Close lift" }],
+  ["l3-07-follow-tip-1080", 1080, { scenario: PICK, view: 2, clickLift: "Meadow Quad", hover: "Follow a skier" }]);
 const R3PRICE = [
   ["p01-money-price-pass-1080", 1080, { scenario: ASH, view: 4, fold: 0 }],
   ["p02-price-120-tip-1080", 1080, { scenario: ASH, view: 4, fold: 0, drag: [0, 0.5, 0.6, true], hoverSel: PRICE_TEXT }],
@@ -641,8 +656,8 @@ async function shots(b, base, dir, list) {
   for (const [file, h, p0] of list) {
     const w = Math.round(h * 16 / 9);
     const p = Object.assign({}, p0);
-    const { drag, hover, hoverIn, hoverSel, hoverIdx, click, clickRange, clickRun, hoverPlot, whole, iconMode, scrollY, scrollIn, scrollInY } = p;
-    delete p.clickRun; delete p.drag; delete p.hoverIdx; delete p.hover; delete p.hoverIn; delete p.hoverSel; delete p.click; delete p.clickRange; delete p.hoverPlot; delete p.whole; delete p.iconMode; delete p.scrollY; delete p.scrollIn; delete p.scrollInY;
+    const { drag, hover, hoverIn, hoverSel, hoverIdx, click, clickRange, clickRun, clickLift, clickInLift, hoverPlot, whole, iconMode, scrollY, scrollIn, scrollInY } = p;
+    delete p.clickRun; delete p.clickLift; delete p.clickInLift; delete p.drag; delete p.hoverIdx; delete p.hover; delete p.hoverIn; delete p.hoverSel; delete p.click; delete p.clickRange; delete p.hoverPlot; delete p.whole; delete p.iconMode; delete p.scrollY; delete p.scrollIn; delete p.scrollInY;
     await open(b, base, w, h);
     if (iconMode) await evalAsync(b, `(() => { window.skiResortIconMode = ${JSON.stringify(iconMode)}; return true; })()`, 10000);
     const m = await evalAsync(b, `(async () => { const p = new URLSearchParams(${JSON.stringify(new URLSearchParams(Object.assign({ clean: 1 }, p)).toString())});
@@ -659,6 +674,18 @@ async function shots(b, base, dir, list) {
         const el = Array.from(document.querySelectorAll('.h-panel button[class*="runFly"]')).find((e) => (e.textContent || '').trim().startsWith(want));
         if (!el) return false; el.click(); await new Promise((r) => setTimeout(r, 400)); return true; })()`, 10000);
       if (!ok) console.log(`shot ${file}: run row "${clickRun}" not found`);
+    }
+    if (clickLift) {   // 1.1 L3: pick a lift row by its name (the lift table's first liftFly buttons; rider names come after a pick)
+      const ok = await evalAsync(b, `(async () => { const want = ${JSON.stringify(clickLift)};
+        const el = Array.from(document.querySelectorAll('.h-panel button[class*="liftFly"]')).find((e) => (e.textContent || '').trim().startsWith(want));
+        if (!el) return false; el.click(); await new Promise((r) => setTimeout(r, 400)); return true; })()`, 10000);
+      if (!ok) console.log(`shot ${file}: lift row "${clickLift}" not found`);
+    }
+    if (clickInLift) {   // then a button of the picked lift's block by its exact text (e.g. "Close lift": the mock answers like C#)
+      const ok = await evalAsync(b, `(async () => { const want = ${JSON.stringify(clickInLift)};
+        const el = Array.from(document.querySelectorAll('.h-panel [class*="liftDetail"] button')).find((e) => (e.textContent || '').trim() === want);
+        if (!el) return false; el.click(); await new Promise((r) => setTimeout(r, 400)); return true; })()`, 10000);
+      if (!ok) console.log(`shot ${file}: button "${clickInLift}" not found in the lift block`);
     }
     if (drag) {   // r3/sliders: [slider index, from 0..1, to 0..1, release]. Real mouse input on the slider track; prints the triggers it sent
       const [k, from, to, release] = drag;
@@ -828,7 +855,7 @@ async function main() {
     const b = browsers[0];
     if (shotsArg) {
       await shots(b, base, path.resolve(shotsArg),
-        process.argv.includes("--list=r3price") ? R3PRICE : process.argv.includes("--list=r3sliders-before") ? R3SLIDERS_BEFORE : process.argv.includes("--list=r3sliders") ? R3SLIDERS : process.argv.includes("--list=r3ui") ? R3UI : process.argv.includes("--list=r2fix") ? R2FIX : process.argv.includes("--list=r2tourism") ? R2TOURISM : process.argv.includes("--list=r2hub") ? R2HUB : process.argv.includes("--list=r2views") ? R2VIEWS : process.argv.includes("--list=r2sf") ? R2SF : process.argv.includes("--list=uiaudit") ? UIAUDIT : process.argv.includes("--list=plantext") ? PLANTEXT : process.argv.includes("--list=r2b") ? R2B : process.argv.includes("--list=r1f") ? R1F : process.argv.includes("--list=polish") ? POLISH : process.argv.includes("--list=icons2") ? ICONS2 : process.argv.includes("--list=tiers") ? TIERS : process.argv.includes("--list=icons") ? ICONS : process.argv.includes("--list=tips") ? TIPS616 : process.argv.includes("--list=t142") ? T142 : process.argv.includes("--list=intuitive") ? INTUITIVE : process.argv.includes("--list=merge2") ? MERGE2 : process.argv.includes("--list=merge") ? MERGE : process.argv.includes("--before") ? BEFORE : SHOTS);
+        process.argv.includes("--list=l3") ? L3 : process.argv.includes("--list=r3price") ? R3PRICE : process.argv.includes("--list=r3sliders-before") ? R3SLIDERS_BEFORE : process.argv.includes("--list=r3sliders") ? R3SLIDERS : process.argv.includes("--list=r3ui") ? R3UI : process.argv.includes("--list=r2fix") ? R2FIX : process.argv.includes("--list=r2tourism") ? R2TOURISM : process.argv.includes("--list=r2hub") ? R2HUB : process.argv.includes("--list=r2views") ? R2VIEWS : process.argv.includes("--list=r2sf") ? R2SF : process.argv.includes("--list=uiaudit") ? UIAUDIT : process.argv.includes("--list=plantext") ? PLANTEXT : process.argv.includes("--list=r2b") ? R2B : process.argv.includes("--list=r1f") ? R1F : process.argv.includes("--list=polish") ? POLISH : process.argv.includes("--list=icons2") ? ICONS2 : process.argv.includes("--list=tiers") ? TIERS : process.argv.includes("--list=icons") ? ICONS : process.argv.includes("--list=tips") ? TIPS616 : process.argv.includes("--list=t142") ? T142 : process.argv.includes("--list=intuitive") ? INTUITIVE : process.argv.includes("--list=merge2") ? MERGE2 : process.argv.includes("--list=merge") ? MERGE : process.argv.includes("--before") ? BEFORE : SHOTS);
       return 0;
     }
     const styleFails = styleFailures();

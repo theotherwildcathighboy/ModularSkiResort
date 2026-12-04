@@ -4,6 +4,8 @@
 
 using System.Collections.Generic;
 using Unity.Entities;
+using Unity.Mathematics;
+using Transform = Game.Objects.Transform;
 
 namespace SkiResortMod.Systems
 {
@@ -22,15 +24,50 @@ namespace SkiResortMod.Systems
             for (int l = 0; l < m_LoopCache.m_Loops.Count; l++)
             {
                 LiftLoopCache.Loop loop = m_LoopCache.m_Loops[l];
-                into.Add(new RideLoop
+                var ride = new RideLoop
                 {
                     Base = loop.m_BaseStation,
                     Top = loop.m_TopStation,
                     TypeIndex = loop.m_TypeIndex,
                     Shuttle = false,
                     Vehicles = loop.m_Chairs.ToArray(),
-                });
+                    LengthM = (float)(loop.m_Length * 0.5),
+                };
+                ride.LoadKnown = TryLoadPoint(loop, out ride.LoadPoint, out ride.LoadDir);
+                into.Add(ride);
             }
+        }
+
+        private const int LoadSamples = 256;
+
+        /// <summary>(L2) The load point: of LoadSamples points along the loop, the one nearest the base station (xz) where the carriers
+        /// travel toward the top (the up side), with the travel direction there. False without both stations or a loop length.</summary>
+        private bool TryLoadPoint(LiftLoopCache.Loop loop, out float3 point, out float3 dir)
+        {
+            point = dir = float3.zero;
+            EntityManager em = EntityManager;
+            if (!(loop.m_Length > 1.0) || loop.m_Segments.Count == 0 || loop.m_BaseStation == Entity.Null || loop.m_TopStation == Entity.Null ||
+                !em.Exists(loop.m_BaseStation) || !em.Exists(loop.m_TopStation) || !em.HasComponent<Transform>(loop.m_BaseStation) ||
+                !em.HasComponent<Transform>(loop.m_TopStation))
+                return false;
+            float3 b = em.GetComponentData<Transform>(loop.m_BaseStation).m_Position;
+            float3 t = em.GetComponentData<Transform>(loop.m_TopStation).m_Position;
+            float2 up = math.normalizesafe(t.xz - b.xz);
+            float best = float.MaxValue;
+            for (int i = 0; i < LoadSamples; i++)
+            {
+                LiftLoopCache.Sample(loop, loop.m_Length * i / LoadSamples, out float3 p, out float3 tan);
+                if (math.dot(tan.xz, up) <= 0f)
+                    continue;
+                float d = math.distancesq(p.xz, b.xz);
+                if (d < best)
+                {
+                    best = d;
+                    point = p;
+                    dir = tan;
+                }
+            }
+            return best < float.MaxValue;
         }
 
         /// <summary>The gate of the loop between these stations at the last hold poll: held (no power or closed) and whether its census row

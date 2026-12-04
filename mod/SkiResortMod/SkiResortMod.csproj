@@ -243,11 +243,14 @@
 		nothing (and adds no input) until the lock file exists.
 		-->
 		<SkiUiInput Include="$(MSBuildProjectDirectory)\Systems\SkiResortHubUISystem.cs" />
+		<!-- Contract 64 (1.1 L3): the liftRiders TypeBegin blocks live in this partial (rule R2). -->
+		<SkiUiInput Include="$(MSBuildProjectDirectory)\Systems\SkiResortHubUISystem.Riders.cs" />
 		<!--
 		Gate rule R17: the gate compares these files' enums with bindings.ts, so a C#-only change of a compared enum must re-run it.
-		SkiDayRules.cs is appended: its top-level SkiDayLimit is the SKI_DAY_LIMIT pair.
+		SkiDayRules.cs is appended: its top-level SkiDayLimit is the SKI_DAY_LIMIT pair. Contract 64 appends LiftRiderRules.cs (LIFT_WAIT)
+		and SkiCustodyRules.cs (RIDER_STATE).
 		-->
-		<SkiUiInput Include="$(MSBuildProjectDirectory)\Systems\HubRules.cs;$(MSBuildProjectDirectory)\Systems\EntityRef.cs;$(MSBuildProjectDirectory)\Systems\SkiMoneyRules.cs;$(MSBuildProjectDirectory)\Systems\SkiDayRules.cs" />
+		<SkiUiInput Include="$(MSBuildProjectDirectory)\Systems\HubRules.cs;$(MSBuildProjectDirectory)\Systems\EntityRef.cs;$(MSBuildProjectDirectory)\Systems\SkiMoneyRules.cs;$(MSBuildProjectDirectory)\Systems\SkiDayRules.cs;$(MSBuildProjectDirectory)\Systems\LiftRiderRules.cs;$(MSBuildProjectDirectory)\Systems\SkiCustodyRules.cs" />
 		<!-- check-bundle R16 parses the NAMES and BUILD-ITEMS blocks of Systems\SkiCatalog.cs, so a SkiCatalog-only edit must re-run the gate. -->
 		<SkiUiInput Include="$(MSBuildProjectDirectory)\Systems\SkiCatalog.cs" />
 		<!--

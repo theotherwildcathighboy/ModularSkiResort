@@ -2138,17 +2138,26 @@ namespace SkiResortMod.Systems
             return changed;
         }
 
-        /// <summary>The loop's lift is closed when its ski area has no open run: SkiLiftChargeSystem.IsLiftClosed (LiftClosedRule: the
-        /// state the 25 % billing reads, held one game hour before it flips). A loop with no census row is never closed (fail open, like
-        /// GateOf). Neither is a lift with no ski area. LiftLoopHold.GateOf and the [state] lines take it from here.</summary>
+        /// <summary>The loop's lift is closed when its ski area has no open run (SkiLiftChargeSystem.IsLiftClosed, LiftClosedRule: the
+        /// state the 25 % billing reads, held one game hour before it flips) or the player closed it (1.1 L2, SkiLiftService bit 0), and
+        /// no rider of ours is on its carriers: it runs until empty, then holds (LiftLoopHold.ClosedForGate). A loop with no census row is
+        /// never closed (fail open, like GateOf). Neither is a lift with no ski area. LiftLoopHold.GateOf and the [state] lines take it
+        /// from here.</summary>
         private bool IsLoopClosed(LoopHold hold)
         {
             if (!hold.RowKnown)
                 return false;
             if (m_HoldCharge == null)
                 m_HoldCharge = World.GetExistingSystemManaged<SkiLiftChargeSystem>();
-            return m_HoldCharge != null && m_HoldCharge.IsLiftClosed(hold.Base, hold.Top);
+            if (m_HoldRiders == null)
+                m_HoldRiders = World.GetExistingSystemManaged<SkiRiderSystem>();
+            bool area = m_HoldCharge != null && m_HoldCharge.IsLiftClosed(hold.Base, hold.Top);
+            bool player = m_HoldRiders != null && (m_HoldRiders.IsPlayerClosed(hold.Base) || m_HoldRiders.IsPlayerClosed(hold.Top));
+            bool occupied = m_HoldRiders != null && m_HoldRiders.CarrierRiders(hold.Base) > 0;
+            return LiftLoopHold.ClosedForGate(area, player, occupied);
         }
+
+        private SkiRiderSystem m_HoldRiders;   // resolved lazily (GetExistingSystemManaged, never created here)
 
         private SkiLiftChargeSystem m_HoldCharge;   // resolved lazily (GetExistingSystemManaged, never created here)
 

@@ -43,7 +43,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The contract number (bindings.ts HUB_CONTRACT). Bump both together whenever a binding, trigger, field or meaning
         /// changes (Engine notes: Near HubContract lists what each number appended).</summary>
-        public const int HubContract = 63;
+        public const int HubContract = 64;
 
         /// <summary>The `contract` value the UI reads as "C# absent" (bindings.ts CONTRACT_ABSENT). Pushed after the one-shot "!!!"
         /// until the next load: the UI then shows its "not connected" notice instead of launchers that do nothing.</summary>
@@ -535,6 +535,7 @@ namespace SkiResortMod.Systems
             SetTicketPrice,                  // contract 54: the Money view's price slider (Int = price), T240
             SetPassPrice,                    // contract 56: the Money view's season pass slider (Int = the price in money), r3/sliders
             SetAreaPrice,                    // contract 62 (T284): one area's prices (Entity = sign, Bool unused, Int = value, Text = the edit kind)
+            RidersOpen, SelectRider, FollowSkier, SetLiftClosed,   // contract 64 (1.1 L3): the lift riders (SkiResortHubUISystem.Riders.cs)
         }
 
         private struct Request
@@ -867,6 +868,7 @@ namespace SkiResortMod.Systems
             AddBinding(m_MergeOverlayBinding = new ValueBinding<HubMergeOverlay>(Group, "mergeOverlay", default));   // contract 36: panel binding, no Demand
             AddBinding(m_SyncBinding = new RawValueBinding(Group, "sync", WriteSync));   // contract 51: Sync Resort, panel binding, no Demand
             AddBinding(m_SnowCard = new ValueBinding<HubSnowCardState>(Group, "snowCard", SnowCardHidden));   // contract 48: always observed, like busCard
+            AddBinding(m_LiftRidersBinding = new RawValueBinding(Group, "liftRiders", WriteLiftRiders));   // contract 64 (1.1 L3): panel binding, no Demand
 
             // Triggers (UI → C#): bindings.ts TRIGGER.
             AddBinding(new TriggerBinding(Group, "toggleHub", OnToggleHub));
@@ -913,10 +915,15 @@ namespace SkiResortMod.Systems
             AddBinding(new TriggerBinding<Entity, int>(Group, "setAreaPassRise", OnSetAreaPassRise));
             AddBinding(new TriggerBinding<Entity, int>(Group, "setAreaPassMonths", OnSetAreaPassMonths));
             AddBinding(new TriggerBinding<Entity, int>(Group, "setAreaUseDefault", OnSetAreaUseDefault));
+            // Contract 64 (1.1 L3): the lift riders (SkiResortHubUISystem.Riders.cs).
+            AddBinding(new TriggerBinding<Entity>(Group, "ridersOpen", OnRidersOpen));
+            AddBinding(new TriggerBinding<Entity>(Group, "selectRider", OnSelectRider));
+            AddBinding(new TriggerBinding<Entity>(Group, "followSkier", OnFollowSkier));
+            AddBinding(new TriggerBinding<Entity, bool>(Group, "setLiftClosed", OnSetLiftClosed));
 
             Mod.Log.Info($"{nameof(SkiResortHubUISystem)} created — group '{Group}', contract {HubContract}, " +
-                         $"DLL stamp {s_DllStamp} (UI bundled at build: {BuildStamp.UiBundled}); 20 value bindings, " +
-                         "26 triggers");
+                         $"DLL stamp {s_DllStamp} (UI bundled at build: {BuildStamp.UiBundled}); 21 value bindings, " +
+                         "30 triggers");
         }
 
         protected override void OnGamePreload(Purpose purpose, GameMode mode)
@@ -990,6 +997,7 @@ namespace SkiResortMod.Systems
                 HoverCalls = HoverAccepted = HoverRefused = 0;
                 m_FollowCount = 0;
                 m_FollowBinding.Update(0);
+                ResetRiders();   // contract 64: no open rider list, no remembered Close lift choice
                 m_RunReplacedSeq = 0;
                 m_RunReplaced.Update(default);
                 FollowsSuppressedClosed = FollowsSuppressedRule = FollowsSuppressedUser = FollowsSuppressedSoon = 0;
@@ -1064,7 +1072,8 @@ namespace SkiResortMod.Systems
                              "stats revision (slow rows and live rows apart), logged only when a row count changes; triggers " +
                              "toggleHub, setHubOpen, uiHello, uiError, launch, focusRun, deleteCatTrack (contract 18), gladeToggle, gladeSetLevel, " +
                              "gladeSetTreeLine, dumpHub, selectResort, rename, focusLift, focusBuilding, uiLayout, setPisteMap " +
-                             "liftLineToggle (contract 12), setCatTrackDeleteMode (contract 19), setCatTrackSkiWay (contract 45), setSlopeOverlay (contract 60) (queued, applied in OnUpdate, one line each; uiLayout only when changed) and hoverRun (a field " +
+                             "liftLineToggle (contract 12), setCatTrackDeleteMode (contract 19), setCatTrackSkiWay (contract 45), setSlopeOverlay (contract 60), " +
+                             "ridersOpen, selectRider, followSkier (lift), setLiftClosed (contract 64; binding liftRiders, the Lifts view only, no Demand) (queued, applied in OnUpdate, one line each; uiLayout only when changed) and hoverRun (a field " +
                              "write, validated next update, counted; first per load logged); settings " +
                              $"ShowHubButton={Mod.Settings == null || Mod.Settings.ShowHubButton} OpenHubOnSignSelect=" +
                              $"{Mod.Settings == null || Mod.Settings.OpenHubOnSignSelect}; {itemText}; {catalogItems}; item " +
@@ -1340,6 +1349,9 @@ namespace SkiResortMod.Systems
                 case RequestKind.UnmergeBuilding:
                 case RequestKind.SetRunPropSpacing:
                 case RequestKind.SetRunGroomed:
+                case RequestKind.SelectRider:     // contract 64: a rider gone since the push is refused here
+                case RequestKind.SetLiftClosed:
+                case RequestKind.FollowSkier:     // contract 64: the picked lift's base station
                     return true;
                 case RequestKind.SelectResort:
                     return entity != Entity.Null;
@@ -1523,6 +1535,12 @@ namespace SkiResortMod.Systems
                     break;
                 case RequestKind.SetAreaPrice:
                     ApplyAreaPrice(r);
+                    break;
+                case RequestKind.RidersOpen:
+                case RequestKind.SelectRider:
+                case RequestKind.FollowSkier:
+                case RequestKind.SetLiftClosed:
+                    ApplyRiders(r);
                     break;
             }
         }
@@ -3159,6 +3177,7 @@ namespace SkiResortMod.Systems
             PushMerged();
             PushMergeOverlay();
             PushSync();
+            PushLiftRiders();   // contract 64: after the lifts push (it reads the same stats rows)
 
             if (cityActive)
                 m_City.Update(m_Stats.City);   // our comparer dedups (struct, field by field)

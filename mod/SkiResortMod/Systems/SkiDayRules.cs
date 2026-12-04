@@ -15,7 +15,7 @@ namespace SkiResortMod.Systems
 {
     /// <summary>What limits a ski area's ski-day capacity. Literal values: gate rule R17 pairs it with
     /// SKI_DAY_LIMIT (bindings.ts).</summary>
-    public enum SkiDayLimit : byte { None = 0, Runs = 1, Lodges = 2, Parking = 3 }   // Parking: 1.0.5 (append only)
+    public enum SkiDayLimit : byte { None = 0, Runs = 1, Lodges = 2, Parking = 3, Lifts = 4 }   // Parking: 1.0.5, Lifts: 1.1 L2 (append only)
 
     /// <summary>The ski-day rules. Pure, static, Burst-callable.</summary>
     public static class SkiDayRules
@@ -995,6 +995,45 @@ namespace SkiResortMod.Systems
                 return capacity;
             limit = SkiDayLimit.Parking;
             return parkingPeople;
+        }
+
+        // ------------------------------------------------------------ 1.1 L2: the lift term of the capacity
+
+        /// <summary>The lift term (PLAN-1.1 L2, SKI-CAPACITY-REAL-WORLD s1.2 and s5): skiers a day = people per hour x lift hours x
+        /// LiftOperatingShare / MeanLapsPerSkier. Laps by ability (beginner 5-10, intermediate 10-15, advanced 15-20, expert 10-20; mix
+        /// 20 / 60 / 15 / 5 at the band middles) average 12.375 (estimate). Lift hours: LiftsOpenHour to CloseHour.</summary>
+        public const double LiftOperatingShare = 0.85, MeanLapsPerSkier = 12.375;
+
+        /// <summary>Uphill capacity of one lift (people per hour). A loop: seats x carriers passing per hour at the design spacing
+        /// (3600 x speed / spacing). A shuttle (two cabins, one up while the other comes down): seats x 3600 / one trip, a trip = length /
+        /// speed + speed / acceleration (ramp up and down) + the dwell. 0 for an unknown type or a bad number.</summary>
+        public static double LiftPeoplePerHour(LiftTypeDef type, double lengthM)
+        {
+            if (type == null || type.SeatsPerCarrier <= 0 || !(type.SpeedMps > 0f))
+                return 0.0;
+            if (type.Mover == MoverKind.Shuttle)
+            {
+                double accel = type.AccelMps2 > 0f ? type.AccelMps2 : 1.0;
+                double trip = math.max(0.0, lengthM) / type.SpeedMps + type.SpeedMps / accel + math.max(0f, type.DwellS);
+                return trip > 0.0 ? type.SeatsPerCarrier * 3600.0 / trip : 0.0;
+            }
+            double spacing = type.DesignSpacingM > 0f ? type.DesignSpacingM : type.SpacingM;
+            return spacing > 0f ? 3600.0 * type.SpeedMps / spacing * type.SeatsPerCarrier : 0.0;
+        }
+
+        /// <summary>Skiers a day one lift serves (see LiftOperatingShare).</summary>
+        public static double LiftSkiersPerDay(double peoplePerHour) =>
+            peoplePerHour > 0.0 ? peoplePerHour * (CloseHour - LiftsOpenHour) * LiftOperatingShare / MeanLapsPerSkier : 0.0;
+
+        /// <summary>The lift gate on the room on the hill (applied after the powder boost: a powder day adds no chairs, as with parking).
+        /// <paramref name="liftPeople"/> &lt; 0 = ungated (no Complete lift known: a lift-less area is limited by its runs and lodges as in
+        /// 1.0). The limit becomes Lifts only when the lift term is strictly smaller (a tie keeps the earlier limit).</summary>
+        public static double CapacityWithLifts(double capacity, int liftPeople, ref SkiDayLimit limit)
+        {
+            if (liftPeople < 0 || !(liftPeople < capacity))
+                return capacity;
+            limit = SkiDayLimit.Lifts;
+            return liftPeople;
         }
 
         /// <summary>Lodge leisure points (1.0.5, DECISIONS 704): the smallest points 1..<paramref name="maxPoints"/> whose visit grade at a FULL

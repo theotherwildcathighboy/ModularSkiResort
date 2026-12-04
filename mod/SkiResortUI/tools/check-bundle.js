@@ -111,7 +111,7 @@
  *         this rule does not strip comments. It compares the blocks with bindings.ts BuildItemId / BUILD_ITEM_IDS /
  *         BUILD_ITEM_PREFAB / LIFT_TYPE_IDS and src/hub/buildItems.ts BUILD_ITEMS / BUILD_GROUPS / BUILD_ITEM_ICON
  *         (checkBuildItems).
- *      R17 enum parity: eight TS const objects against their C# enums.
+ *      R17 enum parity: the TS const objects of ENUM_PAIRS against their C# enums.
  *      R18 the UI rules self-test (tools/test-hub-rules.js).
  *      R19 an element argument of <LocText> / <LocalizedString> (directly, through ?: && || ??, or one same-file variable) is a
  *         loc component (LOC_ARG_COMPONENTS). The game renders it through its type's renderString and prints "[name/]" for any
@@ -171,13 +171,14 @@ const BINDINGS_TS = "bindings.ts";
  * panel. An always-mounted subscriber (index.tsx, HubRoot, HubLauncher, hubState) would keep the catalog / stats running
  * with the panel closed. Add a new panel file here on purpose. SkiResortHubUISystem's Demand = build, resorts,
  * resortLive, runs, runLive, lifts, problems, city observed. selectedResort and glade are panel bindings too. pisteMap, follow,
- * history and liftLine are panel bindings without Demand.
+ * history, liftLine and liftRiders (contract 64) are panel bindings without Demand.
  */
 const PANEL_BINDINGS = new Set([
   "resorts$", "resortLive$", "selectedResort$", "runs$", "runLive$", "lifts$", "problems$", "city$",
   "build$", "glade$", "pisteMap$", "follow$",
   "history$",
   "liftLine$",
+  "liftRiders$",
 ]);
 /**
  * Rule R11: the always-mounted files (they render while the hub is closed) may import only HubPanel from the panel files. The rule
@@ -194,6 +195,7 @@ const PANEL_FILES = new Set([
   "hub/OverviewView.tsx", "hub/RunsView.tsx", "hub/RunList.tsx", "hub/LiftsView.tsx", "hub/LiftTable.tsx",
   "hub/GuestsView.tsx", "hub/MoneyView.tsx", "hub/BuildStrip.tsx", "hub/TreeControls.tsx",
   "hub/HistoryView.tsx", "hub/HistoryChart.tsx",
+  "hub/LiftRiders.tsx",
 ]);
 /** Rule R16: the TS file that holds BUILD_GROUPS */
 const BUILD_ITEMS_TS = path.join("hub", "buildItems.ts");
@@ -214,6 +216,9 @@ const ENUM_PAIRS = [
   ["TICKET_GATE", "Systems/SkiMoneyRules.cs", "TicketGate"],
   ["SKI_DAY_STATE", "Systems/HubRules.cs", "HubSkiDayState"],
   ["SKI_DAY_LIMIT", "Systems/SkiDayRules.cs", "SkiDayLimit"],
+  ["LIFT_WAIT", "Systems/LiftRiderRules.cs", "LiftWaitGrade"],
+  ["LIFT_SERVICE", "Systems/SkiLiftDayRules.cs", "LiftServiceState"],
+  ["RIDER_STATE", "Systems/SkiCustodyRules.cs", "CustodyState"],
 ];
 /** Rule R19: components the game can render as a placeholder argument (a renderString and a propsAreEqual: LocText carries
  * LocalizedString's, src/hub/parts.tsx) */

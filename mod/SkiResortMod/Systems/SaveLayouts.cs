@@ -101,6 +101,10 @@ namespace SkiResortMod.Systems
             // on every vehicle that holds custody riders. Absent = not a custody vehicle. Fields: layout review LAYOUT-REVIEW.md row 15.
             new Layout("SkiCustodyVehicle", "CustodyVehicle", KindComponent,
                 new LayoutVersion(1, 14, "m_Kind:u8 m_Flags:i32 m_Host:entity m_Aux:i32")),
+            // 1.1 L2: a lift's service choice on its base station (bit 0 = Close lift requested), a NEW type. Absent = open. Fields:
+            // PLAN-1.1 types table row 16.
+            new Layout("SkiLiftService", "LiftService", KindComponent,
+                new LayoutVersion(1, 13, "m_Flags:i32 m_Spare0:i32 m_Spare1:i32")),
         };
         // FROZEN-END
 

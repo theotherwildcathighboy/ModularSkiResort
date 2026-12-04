@@ -56,6 +56,12 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiCustodyRules.cs" Link="SkiCustodyRules.cs" />
     <Compile Include="CustodyRulesTests.cs" />
     <Compile Include="..\..\tools\testbridge\VanishGate.cs" Link="VanishGate.cs" />
+    <!-- The hub lift riders (1.1 L3): the wait grade, the list order, the follow pick (LR-1..LR-4). -->
+    <Compile Include="..\..\mod\SkiResortMod\Systems\LiftRiderRules.cs" Link="LiftRiderRules.cs" />
+    <Compile Include="LiftRiderTests.cs" />
+    <!-- The lift day's pure rules (1.1 L2): LD-1..LD-8. -->
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiLiftDayRules.cs" Link="SkiLiftDayRules.cs" />
+    <Compile Include="LiftDayTests.cs" />
     <!-- Runs linked to a served run are served. -->
     <Compile Include="ServedLinkTests.cs" />
     <!-- The pure tower planner and its tests. -->

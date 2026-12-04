@@ -1150,6 +1150,31 @@ namespace SkiResortMod
                 // A lift without a base station stores its name on the top.
                 { "SkiResort.Hub.LIFT_NAME_TIP", "The name is stored on the base station, or on the top station while there is no base." },
                 { "SkiResort.Hub.LIFT_SIGN_TIP", "A lift is linked to the ski area of its base station. A run stays linked to the ski area it was drawn for." },
+                // Contract 64 (1.1 L3): the picked lift's rider rows in the Lifts view (hubText.ts, LiftRiders.tsx).
+                { "SkiResort.Hub.LIFT_CLOSE", "Close lift" },
+                { "SkiResort.Hub.LIFT_CLOSE_TIP", "Boarding stops. The chairs run until the skiers on them reach the top, then they stop. The choice is saved with the city." },
+                { "SkiResort.Hub.LIFT_CLOSE_TIP[Line]", "The skiers in line go to another lift in reach, or leave." },
+                { "SkiResort.Hub.LIFT_CLOSE_TIP[Shared]", "{N} lifts load at this base station. The choice applies to all of them." },
+                { "SkiResort.Hub.LIFT_SERVICE[Closing]", "Closing" },
+                { "SkiResort.Hub.LIFT_SERVICE[Closed]", "Closed" },
+                { "SkiResort.Hub.LIFT_RIDERS[Riding]", "Riding" },
+                { "SkiResort.Hub.LIFT_RIDERS_TIP[Riding]", "Skiers on the chairs or cabins of this lift now. Each one is a citizen of the city." },
+                { "SkiResort.Hub.LIFT_RIDERS[Line]", "In line" },
+                { "SkiResort.Hub.LIFT_RIDERS_TIP[Line]", "Skiers who wait at the base station. Each chair or cabin that passes takes as many as it has seats." },
+                { "SkiResort.Hub.LIFT_RIDERS[Way]", "On the way" },
+                { "SkiResort.Hub.LIFT_RIDERS_TIP[Way]", "Skiers who walk to the line or ski down for their next ride. They are hidden until they reach the line." },
+                { "SkiResort.Hub.LIFT_RIDERS_TIP[Held]", "{N} of them lost their chair when a lift section was rebuilt or removed. They board first and leave after 1 hour without a chair." },
+                { "SkiResort.Hub.LIFT_RIDERS_NONE", "No riders now" },
+                { "SkiResort.Hub.LIFT_RIDERS_MORE", "{N} more riders" },
+                { "SkiResort.Hub.LIFT_WAIT", "Wait" },
+                { "SkiResort.Hub.LIFT_WAIT_TIP", "Time until the last skier in line boards, at 1× game speed: skiers in line divided by the capacity." },
+                { "SkiResort.Hub.LIFT_WAIT_TIP[Long]", "A wait longer than the ride means this lift limits the skiers here. To shorten it, build a second lift or a faster lift type." },
+                { "SkiResort.Hub.LIFT_WAIT_FLAG[Long]", "Longer than the ride" },
+                { "SkiResort.Hub.RIDER_STATE[Line]", "In line" },
+                { "SkiResort.Hub.RIDER_STATE[Chair]", "Riding" },
+                { "SkiResort.Hub.RIDER_STATE[Holding]", "Waiting" },
+                { "SkiResort.Hub.FOLLOW_SKIER", "Follow a skier" },
+                { "SkiResort.Hub.FOLLOW_SKIER_TIP", "The camera follows a random skier of this lift. Any camera move ends it." },
                 // Build strip.
                 { "SkiResort.Hub.BUILD_HINT_SIGN", "Starts a ski area: lifts and runs within its radius, measured in a straight line from the sign, join it." },
                 // An extra TOOLTIP line of the base, top and lift tiles (the footer's two
@@ -1474,9 +1499,9 @@ namespace SkiResortMod
                 // CG-T2: {SEATS} and {SPEED}, no digit; a placeholder text, LiftRow.seats / speedMps per lift type (hubText.ts
                 // HUB_FMT.liftCapacityTip). CG-T7: no "spaced"; a tram row's capacity includes its station stops
                 // (HubRules.ShuttleCapacityPerHour). An unpowered lift shows capacity – (SkiResortStatsSystem, HubRules.LiftCapacityShown).
-                { "SkiResort.Hub.LIFT_CAPACITY_TIP", "{SEATS} seats per chair or cabin at {SPEED}. Tram: time at stops included. None without power or an open run. Riders are not simulated." },
+                { "SkiResort.Hub.LIFT_CAPACITY_TIP", "{SEATS} seats per chair or cabin at {SPEED}. Tram: time at stops included. None without power or an open run." },
                 // The Lifts view's totals row (it sums several lift types: no {SEATS} / {SPEED}); the area total sums only the lifts that carry.
-                { "SkiResort.Hub.LIFTS_TOTAL_CAPACITY_TIP", "Sum over complete lifts with power and an open run. Tram: time at station stops included. Riders are not simulated." },
+                { "SkiResort.Hub.LIFTS_TOTAL_CAPACITY_TIP", "Sum over complete lifts with power and an open run. Tram: time at station stops included." },
                 { "SkiResort.Hub.LIFT_RUNS", "Runs it serves" },
                 { "SkiResort.Hub.LIFT_COST", "Upkeep" },
                 // Power does not lower the bill (SkiMoneyRules.LiftUpkeepBillingOf), so a reduced row whose status is No power is billed
@@ -1974,6 +1999,9 @@ namespace SkiResortMod
                 // B5 park district note (contract 63): the Finances view, under the ticket row, while any resort building stands in a vanilla park district.
                 { "SkiResort.Hub.MONEY_NOTE[District]", "A park district covers part of your resort. Guests who paid its entry fee skip the lift ticket." },
                 { "SkiResort.Hub.MONEY_TIP[District]", "Guests on the game's park district visit pay its entry fee, not the lift ticket. Ski-day guests pay the ticket." },
+                // Contract 64 (1.1 L3 text; L2 appends SkiDayLimit.Lifts and maps it): the lift term of the skier room.
+                { "SkiResort.Hub.SKI_DAYS[RoomLifts]", "Lifts limit it to {N}" },
+                { "SkiResort.Hub.SKI_DAYS_TIP[Lifts]", "To raise the skier room, build another lift or a lift type with more seats per hour. Powder adds no seats." },
 
                 // --- Lift tooltips --------------------------------------------------------------------------
                 // Read by SkiLiftTooltipSystem through LocalizedString.Id(key), built once. These are not SkiResort.Hub.* keys, so the UI

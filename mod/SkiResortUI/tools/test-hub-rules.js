@@ -250,6 +250,9 @@ function run(srcDir) {
     R.skiDayWalk({ skiDaysSent: -1, skiDaysSentCar: -1, skiDaysSentNoCar: -1 }), R.skiDayWalk(null)], [8, 0, -1, -1]);
   eq("T9.4 skiDayTip", [R.skiDayTip(sd(1)), R.skiDayTip(sd(4)), R.skiDayTip(sd(6, 1)), R.skiDayTip(sd(7, 2)), R.skiDayTip(sd(5)), R.skiDayTip(sd(6, 0)), R.skiDayTip(sd(6, 3)), R.skiDayTip(sd(7, 3))],
     ["off", "noLodge", "runs", "lodges", null, null, "parking", "parking"]);
+  // 1.1 L2 + L3: SKI_DAY_LIMIT.Lifts (4) = the lifts' seats a day bind; an unknown limit (9) stays the generic room line, no tip
+  eq("T9.5 skiDayLine / skiDayTip lifts", [R.skiDayLine(sd(6, 4)), R.skiDayTip(sd(6, 4)), R.skiDayTip(sd(7, 4)), R.skiDayLine(sd(6, 9)), R.skiDayTip(sd(6, 9))],
+    ["roomLifts", "lifts", "lifts", "room", null]);
 
   // T10 ticket price line: the price factor. T10.1's table is also ResortBatch HubRulesTests H17 (the C# half, on factors).
   const prices = [0, 5, 40, 45, 80, 100, 120, 150, 200, 260];

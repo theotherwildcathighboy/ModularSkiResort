@@ -97,6 +97,7 @@ function SkiDayLineText({ l, t, trip, tripName }: { l: ResortLive | null; t: Tra
     case "roomRuns": return <LocText entry={HUB_FMT.skiDaysRoomRuns} args={{ N }} />;
     case "roomLodges": return <LocText entry={HUB_FMT.skiDaysRoomLodges} args={{ N }} />;
     case "roomParking": return <LocText entry={HUB_FMT.skiDaysRoomParking} args={{ N }} />;
+    case "roomLifts": return <LocText entry={HUB_FMT.skiDaysRoomLifts} args={{ N }} />;
     case "room": return <LocText entry={HUB_FMT.skiDaysRoom} args={{ N }} />;
     default: return <>{DASH}</>;
   }
@@ -110,6 +111,7 @@ function skiDayLineTip(l: ResortLive | null, t: Translate, trip: TripPlannerNote
     case "noLodge": return t(HUB_LOC.skiDaysTipNoLodge);
     case "runs": return t(HUB_LOC.skiDaysTipRuns);
     case "parking": return t(HUB_LOC.skiDaysTipParking);
+    case "lifts": return t(HUB_LOC.skiDaysTipLifts);
     case "lodges": return <TipLines lines={[t(HUB_LOC.skiDaysTipLodges), ...LODGE_SKIER_ROOM.map(([id, n]) => {
       const name = LODGE_BUILDING[id];
       return { label: name ? t(name) : id, value: numArg(n, Unit.Integer) };

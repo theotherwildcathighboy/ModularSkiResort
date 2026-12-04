@@ -1320,7 +1320,8 @@ export function lastMonthMark(l: ResortLive | null): LastMonthMark {
   return l && l.guestsLastMonth >= 0 ? "partial" : "none";
 }
 
-export type SkiDayLine = "unknown" | "off" | "signOff" | "noRun" | "noLodge" | "night" | "roomRuns" | "roomLodges" | "roomParking" | "room" | "full";
+// "roomLifts" / "lifts" (contract 64, 1.1 L2 + L3): SKI_DAY_LIMIT.Lifts (4, C# SkiDayLimit.Lifts) = the lifts' seats a day bind.
+export type SkiDayLine = "unknown" | "off" | "signOff" | "noRun" | "noLodge" | "night" | "roomRuns" | "roomLodges" | "roomParking" | "roomLifts" | "room" | "full";
 
 /** The Guests view's one ski-day state line. Room splits by the limit that binds.
  *  An unknown state or a missing row is "unknown" ("–"). */
@@ -1335,12 +1336,12 @@ export function skiDayLine(l: ResortLive | null): SkiDayLine {
     case SKI_DAY_STATE.Full: return "full";
     case SKI_DAY_STATE.Room:
       return l.skiDaysLimit === SKI_DAY_LIMIT.Runs ? "roomRuns" : l.skiDaysLimit === SKI_DAY_LIMIT.Lodges ? "roomLodges"
-        : l.skiDaysLimit === SKI_DAY_LIMIT.Parking ? "roomParking" : "room";
+        : l.skiDaysLimit === SKI_DAY_LIMIT.Parking ? "roomParking" : l.skiDaysLimit === SKI_DAY_LIMIT.Lifts ? "roomLifts" : "room";
     default: return "unknown";
   }
 }
 
-export type SkiDayTip = "off" | "noLodge" | "runs" | "lodges" | "parking" | null;
+export type SkiDayTip = "off" | "noLodge" | "runs" | "lodges" | "parking" | "lifts" | null;
 
 /** The state line's tooltip: why it is off, what a ski-day lodge needs, or which limit binds
  *  (Room and Full). null = no tooltip (SignOff, NoRun, Night: the band or the line says why). */
@@ -1351,7 +1352,7 @@ export function skiDayTip(l: ResortLive | null): SkiDayTip {
     case SKI_DAY_STATE.NoLodge: return "noLodge";
     case SKI_DAY_STATE.Room: case SKI_DAY_STATE.Full:
       return l.skiDaysLimit === SKI_DAY_LIMIT.Runs ? "runs" : l.skiDaysLimit === SKI_DAY_LIMIT.Lodges ? "lodges"
-        : l.skiDaysLimit === SKI_DAY_LIMIT.Parking ? "parking" : null;
+        : l.skiDaysLimit === SKI_DAY_LIMIT.Parking ? "parking" : l.skiDaysLimit === SKI_DAY_LIMIT.Lifts ? "lifts" : null;
     default: return null;
   }
 }

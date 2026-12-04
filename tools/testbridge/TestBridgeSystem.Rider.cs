@@ -77,7 +77,21 @@ namespace SkiTestBridge
                         Entity b = (Entity)RiderCall("DevHold", (bool?)args["on"] ?? true);
                         return new JObject { ["holdBase"] = EntityId(b), ["frame"] = m_Simulation.frameIndex };
                     }
-                default: throw new ArgumentException($"rider: unknown action '{action}' (seat, read, follow, vanish, leisure, release, hold, watch, watchread, probe, resetpath, control, trace, traceread)");
+                case "day":
+                    // 1.1 L2: per base station its service (Open / Closing / Closed) and the day counts (line, carriers, on the way)
+                    return new JObject { ["lifts"] = JArray.Parse((string)RiderCall("DevDay")), ["frame"] = m_Simulation.frameIndex };
+                case "close":
+                case "open":
+                    {
+                        // 1.1 L2: Close lift / Open lift through the player's request queue on base station i of DevBaseStations (default 0)
+                        var bases = (List<Entity>)RiderCall("DevBaseStations");
+                        int i = (int?)args["i"] ?? 0;
+                        if (i < 0 || i >= bases.Count)
+                            throw new ArgumentException($"rider {action}: i {i} out of range ({bases.Count} base stations)");
+                        RiderCall(action == "close" ? "RequestClose" : "RequestOpen", bases[i]);
+                        return new JObject { ["base"] = EntityId(bases[i]), ["action"] = action, ["frame"] = m_Simulation.frameIndex };
+                    }
+                default: throw new ArgumentException($"rider: unknown action '{action}' (seat, read, follow, vanish, leisure, release, hold, watch, watchread, probe, resetpath, control, trace, traceread, day, close, open)");
             }
         }
 
