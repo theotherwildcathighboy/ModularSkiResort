@@ -1,0 +1,19 @@
+{
+  "sharedAssets": {
+    "SkiLiftTowerET62V_LOD1_BaseColor.png": "SkiLiftTowerET62V_BaseColor.png",
+    "SkiLiftTowerET62V_LOD1_ControlMask.png": "SkiLiftTowerET62V_ControlMask.png",
+    "SkiLiftTowerET62V_LOD1_MaskMap.png": "SkiLiftTowerET62V_MaskMap.png",
+    "SkiLiftTowerET62V_LOD1_Normal.png": "SkiLiftTowerET62V_Normal.png",
+    "SkiLiftTowerET62V_LOD2_BaseColor.png": "SkiLiftTowerET62V_BaseColor.png",
+    "SkiLiftTowerET62V_LOD2_ControlMask.png": "SkiLiftTowerET62V_ControlMask.png",
+    "SkiLiftTowerET62V_LOD2_MaskMap.png": "SkiLiftTowerET62V_MaskMap.png",
+    "SkiLiftTowerET62V_LOD2_Normal.png": "SkiLiftTowerET62V_Normal.png"
+  },
+  "LOD1": {
+    "mode": "Skip"
+  },
+  "LOD2": {
+    "mode": "Skip"
+  },
+  "useProceduralAnimation": true
+}

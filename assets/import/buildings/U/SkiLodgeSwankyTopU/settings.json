@@ -1,0 +1,23 @@
+{
+  "sharedAssets": {
+    "SkiLodgeSwankyTopU_BaseColor.png": "../SkiSchoolU/SkiSchoolU_BaseColor.png",
+    "SkiLodgeSwankyTopU_Normal.png": "../SkiSchoolU/SkiSchoolU_Normal.png",
+    "SkiLodgeSwankyTopU_MaskMap.png": "../SkiSchoolU/SkiSchoolU_MaskMap.png",
+    "SkiLodgeSwankyTopU_ControlMask.png": "../SkiSchoolU/SkiSchoolU_ControlMask.png",
+    "SkiLodgeSwankyTopU_Emissive.png": "../SkiSchoolU/SkiSchoolU_Emissive.png",
+    "SkiLodgeSwankyTopU_LOD1_BaseColor.png": "SkiLodgeSwankyTopU_LOD1_BaseColor.png",
+    "SkiLodgeSwankyTopU_LOD1_Normal.png": "SkiLodgeSwankyTopU_LOD1_Normal.png",
+    "SkiLodgeSwankyTopU_LOD1_MaskMap.png": "SkiLodgeSwankyTopU_LOD1_MaskMap.png",
+    "SkiLodgeSwankyTopU_LOD1_ControlMask.png": "SkiLodgeSwankyTopU_LOD1_ControlMask.png",
+    "SkiLodgeSwankyTopU_LOD2_BaseColor.png": "SkiLodgeSwankyTopU_LOD1_BaseColor.png",
+    "SkiLodgeSwankyTopU_LOD2_Normal.png": "SkiLodgeSwankyTopU_LOD1_Normal.png",
+    "SkiLodgeSwankyTopU_LOD2_MaskMap.png": "SkiLodgeSwankyTopU_LOD1_MaskMap.png",
+    "SkiLodgeSwankyTopU_LOD2_ControlMask.png": "SkiLodgeSwankyTopU_LOD1_ControlMask.png"
+  },
+  "LOD1": {
+    "mode": "Skip"
+  },
+  "LOD2": {
+    "mode": "Skip"
+  }
+}
