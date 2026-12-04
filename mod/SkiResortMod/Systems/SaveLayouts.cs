@@ -122,6 +122,11 @@ namespace SkiResortMod.Systems
             // SkiTrail.m_StepCm cells (SkiCoverageRow.cs "THE SAVE CONTRACT"). Final order at the wave-2 merge: TrailSnow (19, T3) before it.
             new Layout("SkiCoverageRow", "CoverageRow", KindBuffer,
                 new LayoutVersion(1, 69, "m_Key:i32 m_C0:i64 m_C1:i64 m_C2:i64 m_C3:i64 m_C4:i64 m_C5:i64 m_C6:i64 m_C7:i64")),
+            // 1.1 T5 (old-run conversion): the conversion mark on an OLD run area, a NEW type (PLAN-1.1 T5 "SkiConverted"). Low byte of
+            // m_Flags = ConvertClass; m_Trail = the first trail made from it (information only). Hidden is not saved, so the mark
+            // re-hides the area at load until "Keep trails" deletes it or "Undo conversion" removes the mark.
+            new Layout("SkiConverted", "Converted", KindComponent,
+                new LayoutVersion(1, 13, "m_Flags:i32 m_Trail:entity m_Spare:i32")),
         };
         // FROZEN-END
 

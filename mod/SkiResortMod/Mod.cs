@@ -348,6 +348,10 @@ namespace SkiResortMod
             // sees it the same frame. PostTool runs paused or not, so a paused city still builds and deletes trails.
             updateSystem.UpdateBefore<TrailSystem, Game.Objects.SubElementDeleteSystem>(
                 SystemUpdatePhase.PostTool);
+            // The old-run conversion (1.1 T5): hides converted areas, deletes husks, stale trails and (at Keep trails) the old areas. Same
+            // anchor, same reason: its Deleted tags and the trails it makes reach SkiGladeCleanupSystem and the prop placer this frame.
+            updateSystem.UpdateBefore<TrailConvertSystem, Game.Objects.SubElementDeleteSystem>(
+                SystemUpdatePhase.PostTool);
             // The trails' load clear: the vanilla ClearSystem misses prefab-less entities, so a load from inside a city kept the session's
             // trails beside the file's (T2a re-check). Load-bearing: Deserialize, before ClearSystem (before the new city's entities exist).
             updateSystem.UpdateBefore<TrailClearSystem, Game.Serialization.ClearSystem>(SystemUpdatePhase.Deserialize);
@@ -523,6 +527,8 @@ namespace SkiResortMod
             // Read-only overlay of the planned towers and rope. Before OverlayRenderSystem (same reason as the piste map below).
             // Gated by the LiftBuildAids setting inside the system.
             updateSystem.UpdateBefore<LiftTowerPlanOverlaySystem, Game.Rendering.OverlayRenderSystem>(SystemUpdatePhase.Rendering);
+            // The conversion preview (1.1 T5): same anchor. It draws only while the conversion card is open.
+            updateSystem.UpdateBefore<TrailConvertOverlaySystem, Game.Rendering.OverlayRenderSystem>(SystemUpdatePhase.Rendering);
 
             // Tower fit. Phase is load-bearing. Modification1 is the chain's first phase. Therefore every consumer of the Updated tag it
             // writes (GroundHeightSystem, SubObjectSystem, LaneSystem, census, ChairPinSystem...) runs after it in the SAME frame, before

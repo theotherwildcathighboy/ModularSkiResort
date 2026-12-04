@@ -1,0 +1,123 @@
+// The conversion preview on the map (1.1, PLAN-1.1 T5; critique finding 5): while the conversion card is open in the Offer or Saving
+// phase, every planned trail is drawn as its two edges and its center line, projected on the terrain, and every run that cannot convert
+// as its outline. Colors: a corridor green, a network's trails blue, a bowl violet (its old outline, the cells it becomes), a lost run red.
+// Read-only: it draws from TrailConvertSystem.Plans and changes nothing. Buffer use is the main-thread pattern of
+// LiftTowerPlanOverlaySystem (GetBuffer(out deps), deps.Complete()). Mod.cs: UpdateBefore<TrailConvertOverlaySystem, OverlayRenderSystem>
+// (Rendering), so the renderer reads the lines this frame.
+
+using System;
+using System.Collections.Generic;
+using Colossal.Mathematics;
+using Colossal.Serialization.Entities;
+using Game;
+using Game.Rendering;
+using Unity.Entities;
+using Unity.Jobs;
+using Unity.Mathematics;
+
+namespace SkiResortMod.Systems
+{
+    public sealed partial class TrailConvertOverlaySystem : GameSystemBase
+    {
+        private const float EdgeWidthM = 1.5f;
+        private const float CenterWidthM = 0.8f;
+        private static readonly UnityEngine.Color Corridor = new UnityEngine.Color(0.3f, 0.85f, 0.4f, 0.9f);
+        private static readonly UnityEngine.Color Network = new UnityEngine.Color(0.35f, 0.65f, 1f, 0.9f);
+        private static readonly UnityEngine.Color Bowl = new UnityEngine.Color(0.7f, 0.45f, 1f, 0.9f);
+        private static readonly UnityEngine.Color Lost = new UnityEngine.Color(0.95f, 0.25f, 0.2f, 0.95f);
+
+        private TrailConvertSystem m_Convert;
+        private OverlayRenderSystem m_Overlay;
+        private bool m_Disabled, m_ErrorLogged;
+
+        protected override void OnCreate()
+        {
+            base.OnCreate();
+            m_Convert = World.GetOrCreateSystemManaged<TrailConvertSystem>();
+            m_Overlay = World.GetOrCreateSystemManaged<OverlayRenderSystem>();
+            Mod.Log.Info($"{nameof(TrailConvertOverlaySystem)} created");
+        }
+
+        protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode)
+        {
+            base.OnGameLoadingComplete(purpose, mode);
+            m_Disabled = false;
+            m_ErrorLogged = false;
+        }
+
+        protected override void OnUpdate()
+        {
+            if (m_Disabled || !m_Convert.ShowOverlay)
+                return;
+            try
+            {
+                OverlayRenderSystem.Buffer buffer = m_Overlay.GetBuffer(out JobHandle deps);
+                deps.Complete();
+                foreach (KeyValuePair<Entity, ConvertPlan> kv in m_Convert.Plans)
+                    Draw(buffer, kv.Value, m_Convert.OldRingOf(kv.Key));
+            }
+            catch (Exception e)
+            {
+                m_Disabled = true;
+                if (!m_ErrorLogged)
+                {
+                    m_ErrorLogged = true;
+                    Mod.Log.Error($"!!! {nameof(TrailConvertOverlaySystem)} EXCEPTION: the conversion preview is off until the next load (the " +
+                                  $"card still works). Please report this stack:\n{e}");
+                }
+            }
+        }
+
+        private static void Draw(OverlayRenderSystem.Buffer buffer, ConvertPlan plan, float2[] oldRing)
+        {
+            if (plan.Class == ConvertClass.Lost || plan.Class == ConvertClass.Bowl)
+            {
+                if (oldRing != null)
+                    Ring(buffer, oldRing, plan.Class == ConvertClass.Lost ? Lost : Bowl, EdgeWidthM);
+                return;
+            }
+            UnityEngine.Color c = plan.Class == ConvertClass.Network ? Network : Corridor;
+            foreach (ConvertTrail t in plan.Trails)
+            {
+                TrailShape s = t.Shape;
+                if (s == null || s.Count < 2)
+                    continue;
+                float2[] left = new float2[s.Count], right = new float2[s.Count];
+                for (int i = 0; i < s.Count; i++)
+                {
+                    float2 tg = s.Pos[math.min(s.Count - 1, i + 1)] - s.Pos[math.max(0, i - 1)];
+                    float l = math.length(tg);
+                    tg = l > 1e-4f ? tg / l : new float2(1f, 0f);
+                    float2 n = new float2(-tg.y, tg.x) * (0.5f * s.Width[i]);
+                    left[i] = s.Pos[i] + n;
+                    right[i] = s.Pos[i] - n;
+                }
+                Line(buffer, left, c, EdgeWidthM, false);
+                Line(buffer, right, c, EdgeWidthM, false);
+                Line(buffer, s.Pos, c, CenterWidthM, false);
+                Segment(buffer, left[0], right[0], c, EdgeWidthM);
+                Segment(buffer, left[s.Count - 1], right[s.Count - 1], c, EdgeWidthM);
+            }
+        }
+
+        private static void Ring(OverlayRenderSystem.Buffer buffer, float2[] ring, UnityEngine.Color c, float w) => Line(buffer, ring, c, w, true);
+
+        private static void Line(OverlayRenderSystem.Buffer buffer, float2[] pts, UnityEngine.Color c, float w, bool closed)
+        {
+            int n = pts.Length;
+            for (int i = 0; i + 1 < n; i++)
+                Segment(buffer, pts[i], pts[i + 1], c, w);
+            if (closed && n > 2)
+                Segment(buffer, pts[n - 1], pts[0], c, w);
+        }
+
+        private static void Segment(OverlayRenderSystem.Buffer buffer, float2 a, float2 b, UnityEngine.Color c, float w)
+        {
+            if (math.distancesq(a, b) < 1e-4f)
+                return;
+            // Projected: drawn on the terrain whatever the y (OverlayRenderSystem.StyleFlags.Projected)
+            buffer.DrawLine(c, c, 0f, OverlayRenderSystem.StyleFlags.Projected, new Line3.Segment(new float3(a.x, 0f, a.y), new float3(b.x, 0f, b.y)), w,
+                new float2(1f, 1f));
+        }
+    }
+}

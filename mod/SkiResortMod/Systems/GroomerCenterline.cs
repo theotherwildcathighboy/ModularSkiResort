@@ -199,7 +199,7 @@ namespace SkiResortMod.Systems
         // ---- the ring -------------------------------------------------------------------------------------------------------------
 
         /// <summary>Finite nodes without consecutive duplicates, a closing duplicate or zero-width out-and-back spikes.</summary>
-        private static double2[] Clean(float2[] outline, out GroomerPathFail fail)
+        internal static double2[] Clean(float2[] outline, out GroomerPathFail fail)
         {
             fail = GroomerPathFail.NoOutline;
             if (outline == null || outline.Length < 3)
@@ -243,7 +243,7 @@ namespace SkiResortMod.Systems
             return list.ToArray();
         }
 
-        private static double SignedArea(double2[] p)
+        internal static double SignedArea(double2[] p)
         {
             double a = 0.0;
             for (int i = 0, j = p.Length - 1; i < p.Length; j = i++)
@@ -251,7 +251,7 @@ namespace SkiResortMod.Systems
             return 0.5 * a;
         }
 
-        private static double Perimeter(double2[] p)
+        internal static double Perimeter(double2[] p)
         {
             double sum = 0.0;
             for (int i = 0, j = p.Length - 1; i < p.Length; j = i++)
@@ -274,7 +274,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>No two non-adjacent edges cross or touch (the rule the engine holds a finished area to, ValidationHelpers.cs:887-943).</summary>
-        private static bool IsSimple(double2[] p)
+        internal static bool IsSimple(double2[] p)
         {
             int n = p.Length;
             for (int i = 0; i < n; i++)
@@ -309,7 +309,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Long edges cut to about 3/4 of the mean width. The added nodes are exactly collinear with their edge.</summary>
-        private static double2[] Subdivide(double2[] ring, double perimeter, double area)
+        internal static double2[] Subdivide(double2[] ring, double perimeter, double area)
         {
             double width = 2.0 * area / perimeter;
             double spacing = Math.Min(Math.Max(SubdivideWidthShare * width, SubdivideMinM), SubdivideMaxM);
@@ -331,7 +331,7 @@ namespace SkiResortMod.Systems
         /// <summary>Ear clipping over a counterclockwise ring. A node that lies on a would-be diagonal blocks it, so collinear nodes stay
         /// in the triangulation. When stuck (rounding on near-collinear runs), the code drops one collinear node. This only removes a
         /// subdivision.</summary>
-        private static bool EarClip(double2[] p, List<int> tris)
+        internal static bool EarClip(double2[] p, List<int> tris)
         {
             int n = p.Length;
             var prev = new int[n];
@@ -407,7 +407,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>For triangle t, entry 3t + k = the triangle across the edge v[k] -> v[k + 1], or -1 on the boundary. Null when an edge is
         /// shared by more than two triangles.</summary>
-        private static int[] BuildNeighbors(int[] t)
+        internal static int[] BuildNeighbors(int[] t)
         {
             var nbr = new int[t.Length];
             var open = new Dictionary<long, int>(t.Length);
@@ -436,7 +436,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>Lawson flips to the constrained Delaunay triangulation: ear clipping leaves slivers along the track whose midpoints sit
         /// off center. A bounded number of passes: an unfinished triangulation is still valid, only less centered.</summary>
-        private static void MakeDelaunay(double2[] p, int[] t, int[] nbr)
+        internal static void MakeDelaunay(double2[] p, int[] t, int[] nbr)
         {
             int triCount = t.Length / 3;
             for (int pass = 0; pass < MaxFlipPasses; pass++)

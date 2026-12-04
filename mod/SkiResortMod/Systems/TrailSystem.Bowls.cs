@@ -138,7 +138,7 @@ namespace SkiResortMod.Systems
             WritePoints(e, lines.Main, snap.Points);
             MaskRow[] rows = CoverageRules.ToRows(mask);
             PutCoverage(e, rows);
-            EntityManager.SetComponentData(e, t.WithPaid(newPaid).WithFlags(TrailRules.FlagBandPinned, 0));
+            EntityManager.SetComponentData(e, t.WithPaid(newPaid).Unpinned());
             var step = new UndoStep { What = what, Charged = charge };
             step.Changed.Add(new KeyValuePair<Entity, Snapshot>(e, snap));
             PushUndo(step);

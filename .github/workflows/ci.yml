@@ -31,7 +31,7 @@ jobs:
         shell: pwsh
         run: |
           $failed = @()
-          foreach ($h in 'LiftBatch','ResortBatch','SlopeBatch','GladeBatch','GradeBatch','BuildingBatch','BindingBatch','AutoGenBatch','TrailBatch') {
+          foreach ($h in 'LiftBatch','ResortBatch','SlopeBatch','GladeBatch','GradeBatch','BuildingBatch','BindingBatch','AutoGenBatch','TrailBatch','MigrationBatch') {
             Write-Host "::group::$h"
             dotnet run --project "tests/$h/$h.csproj" -c Release
             if ($LASTEXITCODE -ne 0) { $failed += $h }
@@ -62,8 +62,8 @@ jobs:
         run: node tools/check-manifest-args.js --self-test && node tools/check-manifest-args.js
       - name: Archetype swap gate self-test (the full check needs the release tags, so it runs in preflight)
         run: node tools/check-archetype-swap.js --self-test
-      - name: No late-phase deletes
-        run: node tools/check-ui-phase-deletes.js
+      - name: No late-phase deletes, direct or through a call (self-test plants a reach through another system)
+        run: node tools/check-ui-phase-deletes.js --self-test && node tools/check-ui-phase-deletes.js
       - name: Custody (no creature delete outside the custody core)
         run: node tools/check-custody.js && node tools/check-custody.js --self-test
       - name: Trails are deleted with the Deleted tag (no DestroyEntity in trail code; self-test plants one)

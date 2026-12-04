@@ -32,6 +32,8 @@ type Game.Areas.SurfaceLayerData struct 7ccdd8e72a m_Layer:SurfaceLayer
 type Game.Areas.Triangle struct a590abe66d m_Indices:int3 m_HeightRange:Bounds1 m_MinLod:int
 type Game.Areas.UpdateCollectSystem class ea00f96ff1
 type Game.Areas.ValidationHelpers class a95a5eb167
+type Game.Assets.SaveInfo class 562a631b64
+type Game.AutoSaveSystem class bcc115c693
 type Game.Buildings.Abandoned struct 9d2d4b103e m_AbandonmentTime:uint
 type Game.Buildings.AmusementRideBuilding struct a826f35f20 burst:r:SkiCustodyHeal m_Flags:AmusementRideFlags m_StateStartFrame:uint m_MaxPassengers:int
 type Game.Buildings.AttractivenessProvider struct 568ad4de58 burst:w:SkiResortAttractivenessSystem m_Attractiveness:int
@@ -753,7 +755,10 @@ type Game.UI.Localization.LocalizedNumber struct 7c2a9a7d3f m_ValueWriter:IWrite
 type Game.UI.Localization.LocalizedString struct b6d71ca8dd id:string value:string args:IReadOnlyDictionary<string,ILocElement>
 type Game.UI.Menu.AutomaticSettings class d198c2258f
 type Game.UI.Menu.InputRebindingUISystem class 185cf385ca
+type Game.UI.Menu.MenuHelpers class 792d7213ae
+type Game.UI.Menu.MenuUISystem class c6b307863b
 type Game.UI.NameSystem class 92ea1a3dcd
+type Game.UI.ScreenCaptureHelper class 84f40045af
 type Game.UI.Tooltip.AreaToolTooltipSystem class 2a73ebc794
 type Game.UI.Tooltip.CityPolicyTooltipSystem class 8d38b43ceb
 type Game.UI.Tooltip.FloatTooltip class ae9a391bfc
@@ -865,6 +870,8 @@ anchor StationFacingTooltipSystem after Game.UI.Tooltip.TempCostTooltipSystem UI
 anchor StationLvMarkerSystem before Game.Rendering.OverlayRenderSystem Rendering
 anchor TowerLeanSystem after Game.Objects.AlignSystem Modification4
 anchor TrailClearSystem before Game.Serialization.ClearSystem Deserialize
+anchor TrailConvertOverlaySystem before Game.Rendering.OverlayRenderSystem Rendering
+anchor TrailConvertSystem before Game.Objects.SubElementDeleteSystem PostTool
 anchor TrailSystem before Game.Objects.SubElementDeleteSystem PostTool
 anchor TrailTooltipSystem after Game.UI.Tooltip.TempCostTooltipSystem UITooltip
 anchor TrainBoneSystem after Game.Rendering.InitializeBonesSystem Rendering

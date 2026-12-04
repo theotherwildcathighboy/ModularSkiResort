@@ -16,6 +16,7 @@
 //   * SL-TR: TrailLayoutTests (the 1.1 trail rows, the spare rule, ten trails saved / reloaded / deleted / undone).
 //   * SL-TS: TrailSnowLayoutTests (the 1.1 per-segment trail snow row 19 and its spare rule, T3).
 //   * SL-CR: CoverageLayoutTests (T4: the bowl coverage row; a 20 ha bowl with a tree island saved / reloaded; save growth <= 1 MB).
+//   * SL-CN: ConvertedLayoutTests (T5: the conversion mark on an old run area; class byte, link and spare survive save + reload).
 
 using System;
 using System.Globalization;
@@ -50,6 +51,7 @@ namespace SaveBatch
             TrailLayoutTests.Run(Check, root);
             TrailSnowLayoutTests.Run(Check, root);
             CoverageLayoutTests.Run(Check, root);
+            ConvertedLayoutTests.Run(Check);
             Console.WriteLine(string.Format(CultureInfo.InvariantCulture,
                 "SUMMARY  SaveBatch checks={0} failures={1}", s_Checks, s_Failures));
             Environment.ExitCode = s_Failures;

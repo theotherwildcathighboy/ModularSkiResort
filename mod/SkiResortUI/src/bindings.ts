@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 65;
+export const HUB_CONTRACT = 68;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -1155,6 +1155,57 @@ export interface LiftRidersState {
   more: number;
 }
 
+/** Contract 66 (1.1 T5): TrailConvertSystem.Phase of the old-run conversion. */
+export const CONVERT_PHASE = { None: 0, Preparing: 1, Offer: 2, Saving: 3, Review: 4 } as const;
+
+/** Contract 66: ConvertRow.what (TrailConvertSystem.Row*). */
+export const CONVERT_ROW = { Lost: 1, Bowl: 2, BowlFeatures: 3, Band: 4 } as const;
+
+/** Contract 66: one old run that needs the player's eye (at most 4; ConvertState.more counts the rest). */
+export interface ConvertRow {
+  name: string;
+  /** CONVERT_ROW. */
+  what: number;
+  /** A lost run: what Keep trails pays back. */
+  refund: number;
+  /** The kept band (BAND index; 0 none) and the band the new shape reads (Band rows). */
+  band: number;
+  shapeBand: number;
+}
+
+/** Contract 66 (1.1 T5): the old-run conversion (SkiResortHubUISystem.Convert.cs). The panel shows the card in place of its body while
+ *  `open`, else one notice line while phase is not None. Every number is C#'s. */
+export interface ConvertState {
+  phase: number;
+  open: boolean;
+  /** Old runs waiting (Offer) or converted and out of service (Review). */
+  runs: number;
+  /** Preparing: runs planned so far of total. */
+  done: number;
+  total: number;
+  corridors: number;
+  networks: number;
+  bowls: number;
+  lost: number;
+  trails: number;
+  /** Paid back to the lost runs at Keep trails. */
+  refund: number;
+  bandsKept: number;
+  /** Bowls from gun or night runs: their snow guns and lights do not carry. */
+  featuresDropped: number;
+  backupFailed: boolean;
+  /** The backup save written before Convert (empty before it). */
+  backupName: string;
+  /** Contract 67: the last choice was Undo conversion: the old runs are out of service until they are converted. */
+  undone: boolean;
+  /** Contract 67: trails a load by an older version took away (a notice line with Dismiss; 0 = none). Shows also while phase is None. */
+  trailsLost: number;
+  /** Contract 68: the bulldozer was refused on an old run in the last seconds (C# debounces it): a short notice. */
+  refused: boolean;
+  rows: readonly ConvertRow[];
+  more: number;
+}
+
 /** Contract 64: one lift's riders now (contract 65 adds `skiing`, DECISIONS 722). */
 export interface LiftRiderCount {
   /** The base station (LiftRow.entity). */
@@ -1370,6 +1421,7 @@ export const BINDING = {
   sync: "sync",  // contract 51: Sync Resort (the Overview's button and card)
   snowCard: "snowCard",  // contract 48: the snow report card, always observed
   liftRiders: "liftRiders",  // contract 64 (1.1 L3): the Lifts view's riders, Close lift and wait
+  convert: "convert",  // contract 66 (1.1 T5): the old-run conversion card
 } as const;
 
 /** Trigger names (UI -> C#). */
@@ -1421,6 +1473,10 @@ export const TRIGGER = {
   selectRider: "selectRider",  // contract 64: a rider name click (creature)
   followSkier: "followSkier",  // contract 64: Follow a skier (lift: the picked row's base station)
   setLiftClosed: "setLiftClosed",  // contract 64: the Close lift check box (lift, closed)
+  convertCard: "convertCard",  // contract 66 (1.1 T5): the conversion card open / closed (open)
+  convertRun: "convertRun",  // contract 66: Convert (after a failed backup: Convert without a backup)
+  convertKeep: "convertKeep",  // contract 66: Keep trails
+  convertUndo: "convertUndo",  // contract 66: Undo conversion
 } as const;
 
 /**
@@ -1503,6 +1559,7 @@ export const FALLBACK = {
   sync: { ready: false, areas: [], open: false, sign: { index: 0, version: 0 }, rows: [], running: false, done: 0, failed: 0, total: 0 } as SyncState,
   snowCard: { shown: false, report: UNKNOWN_SNOW_REPORT } as SnowCardState,
   liftRiders: { ready: false, sign: { index: 0, version: 0 }, lifts: [], open: { index: 0, version: 0 }, riders: [], more: 0 } as LiftRidersState,
+  convert: { phase: 0, open: false, runs: 0, done: 0, total: 0, corridors: 0, networks: 0, bowls: 0, lost: 0, trails: 0, refund: 0, bandsKept: 0, featuresDropped: 0, backupFailed: false, backupName: "", undone: false, trailsLost: 0, refused: false, rows: [], more: 0 } as ConvertState,
 } as const;
 
 // ---- value bindings -----------------------------------------------------------------------------
@@ -1580,6 +1637,8 @@ export const history$: ValueBinding<readonly HistoryArea[]> = bindValue<readonly
 /** Contract 64 (1.1 L3): the shown area's lift riders. Panel only, and only the Lifts view subscribes it (no Demand). C# takes a snapshot
  *  about twice a second while observed and pushes it when it changed. */
 export const liftRiders$: ValueBinding<LiftRidersState> = bindValue<LiftRidersState>(GROUP, BINDING.liftRiders, FALLBACK.liftRiders);
+/** Contract 66 (1.1 T5): the old-run conversion. Panel only, the panel subscribes it (no Demand). */
+export const convert$: ValueBinding<ConvertState> = bindValue<ConvertState>(GROUP, BINDING.convert, FALLBACK.convert);
 
 // ---- triggers -----------------------------------------------------------------------------------
 
@@ -1695,4 +1754,12 @@ export const hubTriggers = {
   followSkier: (lift: Entity): void => fire(TRIGGER.followSkier, wire(lift)),
   /** The Close lift check box of a lift (its base station). The choice goes into the custody core's close queue. */
   setLiftClosed: (lift: Entity, closed: boolean): void => fire(TRIGGER.setLiftClosed, wire(lift), closed),
+  /** Contract 66 (1.1 T5): show (true) or hide (false) the conversion card. C# draws the map preview only while it shows. */
+  convertCard: (open: boolean): void => fire(TRIGGER.convertCard, open),
+  /** Convert the old runs (a backup save first; after a failed backup, without one). */
+  convertRun: (): void => fire(TRIGGER.convertRun),
+  /** Keep trails: the hidden old runs are deleted, the lost ones paid back. */
+  convertKeep: (): void => fire(TRIGGER.convertKeep),
+  /** Undo conversion: the trails go, the old runs come back as they were. */
+  convertUndo: (): void => fire(TRIGGER.convertUndo),
 } as const;

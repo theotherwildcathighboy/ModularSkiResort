@@ -529,7 +529,7 @@ namespace SkiResortMod.Systems
         private void NoteRun(Entity run, int kind, SkiRunPropSettings settings)
         {
             PlacerRing ring = ReadRing(run);
-            int key = unchecked((int)RunPropPlacerRules.RingKey(ring, kind, settings.m_GunSpacingM, settings.m_LightSpacingM));
+            int key = AppliedKeyOf(run, RunPropPlacerRules.RingKey(ring, kind, settings.m_GunSpacingM, settings.m_LightSpacingM));
             if (key == settings.m_AppliedKey)
             {
                 m_Dirty.Remove(run);
@@ -624,6 +624,11 @@ namespace SkiResortMod.Systems
             SkiRunPropSettings settings = EntityManager.GetComponentData<SkiRunPropSettings>(run);
             PlacerRing ring = ReadRing(run);
             RunPropPlacerRules.Plan(ring, kind, settings.m_GunSpacingM, settings.m_LightSpacingM, m_Plan);
+            // T5: a converted area (hidden until Keep trails, or the m_Source of live trails) stands for nothing: its props go, and the
+            // trails' own props stand along the trails. Undo conversion re-plans it (Replan), and the shadow key differs from the
+            // normal key, so the full set comes back.
+            if (m_Trails.IsShadowedArea(run))
+                m_Plan.Clear();
 
             CollectStanding(run, members, tags);
 
@@ -639,8 +644,28 @@ namespace SkiResortMod.Systems
             {
                 Kind = OpKind.Applied,
                 Run = run,
-                Key = unchecked((int)RunPropPlacerRules.RingKey(ring, kind, settings.m_GunSpacingM, settings.m_LightSpacingM)),
+                Key = AppliedKeyOf(run, RunPropPlacerRules.RingKey(ring, kind, settings.m_GunSpacingM, settings.m_LightSpacingM)),
             });
+        }
+
+        /// <summary>The applied key a run should carry: the ring key, or for a shadowed (converted) area a different key, so the switch
+        /// in either direction makes the run dirty.</summary>
+        private int AppliedKeyOf(Entity run, long ringKey)
+        {
+            int key = unchecked((int)ringKey);
+            return m_Trails.IsShadowedArea(run) ? key ^ ShadowKeyMask : key;
+        }
+
+        private const int ShadowKeyMask = 0x5A17C0DE;
+
+        /// <summary>T5: the conversion marked or unmarked this area (SkiConverted; no Updated tag comes with it): re-place its props after the
+        /// settle.</summary>
+        internal void Replan(Entity run)
+        {
+            if (run == Entity.Null)
+                return;
+            m_Dirty.Add(run);
+            m_ChangedThisFrame = true;
         }
 
         /// <summary>One trail's walk (TrailPropRules) against what stands on it. No Applied op: the trail keeps no saved key, the diff is

@@ -338,6 +338,8 @@ namespace SkiResortMod.Systems
             for (int i = 0; i < rows; i++)
             {
                 SkiRunCatalogSystem.RunRow row = m_Catalog.GetRow(i);
+                if (IsFrozen(row.Entity))
+                    continue;   // T5: an old run that waits for the conversion choice bills nothing
                 if (!row.Features.Groomed)   // natural and unknown (a cat track is groomed)
                     continue;
                 double w;
@@ -406,6 +408,11 @@ namespace SkiResortMod.Systems
 
         private RunUpkeep TrackUpkeepOf(in SkiRunCatalogSystem.RunRow row) => TrackUpkeepOf(m_SnowInjectionSystem, m_RunProps, row);
 
+        private TrailSystem m_TrailsForFreeze;
+
+        private bool IsFrozen(Entity run) =>
+            (m_TrailsForFreeze ?? (m_TrailsForFreeze = World.GetOrCreateSystemManaged<TrailSystem>())).IsFrozenArea(run);
+
         /// <summary>Every cataloged cat track's upkeep by feature, summed. Main thread. No allocation.</summary>
         private RunUpkeep TrackUpkeepSum()
         {
@@ -414,6 +421,8 @@ namespace SkiResortMod.Systems
             for (int i = 0; i < rows; i++)
             {
                 SkiRunCatalogSystem.RunRow row = m_Catalog.GetRow(i);
+                if (IsFrozen(row.Entity))
+                    continue;   // T5: an old run that waits for the conversion choice bills nothing
                 if (row.Kind != (int)RunKind.CatTrack)
                     continue;
                 RunUpkeep u = TrackUpkeepOf(row);
@@ -435,6 +444,8 @@ namespace SkiResortMod.Systems
             for (int i = 0; i < rows; i++)
             {
                 SkiRunCatalogSystem.RunRow row = m_Catalog.GetRow(i);
+                if (IsFrozen(row.Entity))
+                    continue;   // T5: an old run that waits for the conversion choice bills nothing
                 if (!row.Features.IsPiste || !row.Features.Groomed)
                     continue;
                 RunUpkeep u = m_SnowInjectionSystem.PisteUpkeep(row.Entity, row.Features, row.AreaM2);

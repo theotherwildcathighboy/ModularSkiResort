@@ -3304,8 +3304,8 @@ namespace SkiResortMod.Systems
                         // Anything else groomed = the groomed class (guns Off: no made snow, no snowmaking bill. SkiRunUpkeepSystem bills
                         // a lit groomed run's lights on top of the groomed rate).
                         Entity runPrefab = prefabRefs[i].m_Prefab;
-                        if (m_Trails.IsShadowedArea(entities[i]))
-                            continue;   // converted (T2c): no injection, measurement or bill; its trails stand for it (T3 snows them)
+                        if (m_Trails.IsOutOfService(entities[i]))
+                            continue;   // converted (T2c): no injection, measurement or bill; its trails stand for it (T3 snows them); frozen (T5): waits for the conversion choice
                         bool groomedPrefab = m_NightPrefabs.Contains(runPrefab) || m_SnowmakingPrefabs.Contains(runPrefab) ||
                                              m_GroomedPrefabs.Contains(runPrefab);
                         RunFeatures features = groomedPrefab ? m_RunProps.FeaturesOf(entities[i], m_Ownership.KindOf(runPrefab)) : RunFeatures.Unknown;
