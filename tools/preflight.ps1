@@ -859,7 +859,7 @@ if ($LASTEXITCODE -ne 0) {
     $rows.Add("OK    LATEDELETE $(($ldOut | Select-Object -Last 1))")
 }
 
-# ---- 12c1. CUSTODY: no creature delete outside the custody core / heal; every new SkiCustodyVehicle marked SPARE-OK (1.1 L1, PIPELINE "custody") -----
+# ---- 12c1. CUSTODY: no creature delete outside the custody core / heal (1.1 L1, PIPELINE "custody") -----
 $cuOut = @(Invoke-Node (Join-Path $PSScriptRoot "check-custody.js"))
 $cuCode = $LASTEXITCODE
 $cuSelf = @(Invoke-Node (Join-Path $PSScriptRoot "check-custody.js") --self-test)

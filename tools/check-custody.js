@@ -1,9 +1,7 @@
-// Gate CUSTODY (1.1 L1, docs/PIPELINE.md "custody"): two machine-checkable custody lessons.
-//   CUSTODYDEL  no DestroyEntity / AddComponent<Deleted> on a creature, rider, resident, passenger or walker outside SkiRiderSystem and
-//               SkiCustodyHeal. Deleting a seated creature while its vehicle exists ends the game (spike problem 2); only the custody
-//               core and the heal may touch custody lifetimes, and neither deletes a creature.
-//   SPARERULE   every `new SkiCustodyVehicle(` carries `// SPARE-OK: <reason>` on its line (layout review P3: over an existing value use
-//               WithKind / WithHost, never a new value).
+// Gate CUSTODY (1.1 L1, docs/PIPELINE.md "Code mod: citizens in custody"): no DestroyEntity / AddComponent<Deleted> on a creature,
+// rider, resident, passenger or walker outside SkiRiderSystem and SkiCustodyHeal. Deleting a seated creature while its vehicle exists
+// ends the game (spike problem 2); only the custody core and the heal may touch custody lifetimes, and neither deletes a creature.
+// (The SPARE-OK rule on `new SkiCustodyVehicle(` is tools/check-spare-rule.js, SPARERULE.)
 // Heuristic by identifier names (a grep, not a type check): name a creature variable after what it is. --self-test runs the rules on
 // fixed lines.
 "use strict";
@@ -14,7 +12,6 @@ const root = path.join(__dirname, "..", "mod", "SkiResortMod");
 const owners = new Set(["SkiRiderSystem", "SkiCustodyHeal"]);
 const del = /(DestroyEntity|AddComponent<Deleted>)\s*\(([^)]*)\)/;
 const creatureName = /creature|rider|resident|passenger|walker/i;
-const spare = /new\s+SkiCustodyVehicle\s*\(/;
 
 function check(file, text) {
   const out = [];
@@ -25,8 +22,6 @@ function check(file, text) {
       const m = code.match(del);
       if (m && creatureName.test(m[2]) && !owners.has(owner))
         out.push(`CUSTODYDEL ${file}:${i + 1}: ${line.trim()}`);
-      if (spare.test(code) && owner !== "SkiCustodyVehicle" && !/\/\/\s*SPARE-OK:\s*\S/.test(line))
-        out.push(`SPARERULE ${file}:${i + 1}: new SkiCustodyVehicle without "// SPARE-OK: <reason>": ${line.trim()}`);
     }
   });
   return out;
@@ -48,9 +43,6 @@ if (process.argv.includes("--self-test")) {
     ["X.cs", "EntityManager.AddComponent<Deleted>(edge);", 0],
     ["SkiRiderSystem.cs", "em.AddComponent<Deleted>(walker);", 0],
     ["X.cs", "// EntityManager.AddComponent<Deleted>(creature);", 0],
-    ["X.cs", "var m = new SkiCustodyVehicle(1, host);", 1],
-    ["X.cs", "var m = new SkiCustodyVehicle(1, host);   // SPARE-OK: a new anchor", 0],
-    ["SkiCustodyVehicle.cs", "var m = new SkiCustodyVehicle(1, host);", 0],
   ];
   let bad = 0;
   for (const [f, line, want] of cases) {
@@ -70,4 +62,4 @@ if (failures.length) {
   console.error("check-custody: FAIL\n  " + failures.join("\n  "));
   process.exit(1);
 }
-console.log(`check-custody: PASS (${files.length} files; custody deletes only in ${[...owners].join(" / ")}, every new SkiCustodyVehicle marked SPARE-OK)`);
+console.log(`check-custody: PASS (${files.length} files; creature deletes only in ${[...owners].join(" / ")})`);

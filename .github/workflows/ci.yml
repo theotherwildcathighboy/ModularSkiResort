@@ -64,7 +64,7 @@ jobs:
         run: node tools/check-archetype-swap.js --self-test
       - name: No late-phase deletes
         run: node tools/check-ui-phase-deletes.js
-      - name: Custody (no creature delete outside the custody core; SPARE-OK on new SkiCustodyVehicle)
+      - name: Custody (no creature delete outside the custody core)
         run: node tools/check-custody.js && node tools/check-custody.js --self-test
       - name: Name-only PrefabID lookups (scan fallback or reason marker; version-0 dependencies)
         run: node tools/check-prefab-id.js
