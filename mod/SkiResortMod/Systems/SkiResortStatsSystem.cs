@@ -174,6 +174,7 @@ namespace SkiResortMod.Systems
         public int GunSpacingM, LightSpacingM; // the run's two prop sliders: meters, 0 = off, -1 = its kind carries none
         public int PaidSteps;                  // the one-time steps already paid by this run (SkiRunFees.PaidSteps bits of its binding): on again is free
         public int TrailKind;                  // 1.1 T6: the SkiTrail kind (TrailRules.Trail*), 0 = a 1.0.x run area
+        public bool SignsOff;                  // 1.1 T7: the trail's FlagSignsOff (no generated signs); false for a run area
     }
 
     /// <summary>bindings.ts RunLive. Same order and count as the runs rows.</summary>
@@ -1645,9 +1646,11 @@ namespace SkiResortMod.Systems
                 // 1.1 T6: a trail's features are flags (on / off at the density's spacing), not a per-run spacing: the spacing in use, 0 = off,
                 // -1 = its kind carries none (natural, bowl). And its snow marks from the per-segment model.
                 int trailKind = 0, thinM = 0, thinCount = 0, icyM = 0;
+                bool signsOff = false;
                 if (row.IsTrail && EntityManager.TryGetComponent(row.Entity, out SkiTrail trail))
                 {
                     trailKind = trail.m_Kind;
+                    signsOff = (trail.m_Flags & TrailRules.FlagSignsOff) != 0;
                     TrailFeatureSpacing(trail, out gunSpacing, out lightSpacing);
                     if (TrailSnow?.ModelOf(row.Entity) is TrailSnowModel tm)
                         TrailMapRules.SnowMarks(tm.Flags, tm.Count, tm.StepM, TrailSnowRules.SegBare, TrailSnowRules.SegIcy, m_StretchScratch,
@@ -1696,6 +1699,7 @@ namespace SkiResortMod.Systems
                     LightSpacingM = lightSpacing,
                     PaidSteps = EntityManager.TryGetComponent(row.Entity, out SkiRunBinding binding) ? binding.m_Flags & SkiRunFees.PaidSteps : 0,
                     TrailKind = trailKind,
+                    SignsOff = signsOff,
                 });
                 m_RunLiveNext.Add(new RunLiveStats
                 {
@@ -3501,6 +3505,7 @@ namespace SkiResortMod.Systems
                 h = Mix(h, (uint)r.LightSpacingM);
                 h = Mix(h, (uint)r.PaidSteps);
                 h = Mix(h, (uint)r.TrailKind);   // 1.1 T6
+                h = Mix(h, r.SignsOff ? 1u : 0u);   // 1.1 T7
             }
             return Mix(h, (uint)rows.Count);
         }

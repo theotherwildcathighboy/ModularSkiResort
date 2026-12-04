@@ -529,6 +529,8 @@ Appended fields and bindings by contract:
   0 is unknown (no top, or the skiers are off). 1 means an open run starts at the top. 2 means no run starts there, but another
   lift's base is in transfer reach, and the skiers glide to its line. 3 means neither. The "Skiing" row's tooltip names a top that leads nowhere. (T7 also bumps 70 -> 71 on r8/t7: the
   merge takes the higher number plus one.)
+- 72 (1.1 wave-3 merge): T317's 71 and T7's 71 (r8/t7) together. T7 appends `RunRow.signsOff` (the player turned the trail's signs
+  off) and the trigger `setTrailSigns(Entity, boolean)`. No other change.
 - 69 (1.1 S1b, run graph): `RunLive` appends `runEnd` after `snowGap`. `SkiCarrierSystem.EndOf` gives it (`RunEnd`).
   0 is unknown. 1 means the run's end leads back to a lift. 2 means it leads nowhere, and skiers who finish it go home.
   The run tooltip of a served run names such a dead end.

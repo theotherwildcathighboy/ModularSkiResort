@@ -187,6 +187,12 @@ namespace SkiResortMod
             // EffectControlSystem reads it. Not load-bearing beyond that order.
             updateSystem.UpdateBefore<SkiDarkSignalSystem, SkiGroomerSystem>(SystemUpdatePhase.Modification4B);
 
+            // Trail signs (1.1 T7): never-saved props (LivePath) derived from the trails. Phase is load-bearing like the groomers': a Deleted
+            // tag at 4B still reaches vanilla's Modification5 systems before CleanUpSystem, and a new sign's Created / Updated reach
+            // PreCulling's first culling pass this frame. Modification4B is MainLoop, so a trail edited while paused re-signs while paused.
+            // It reads TrailSystem (PostTool, earlier in the frame): a trail made this frame is planned at the next check.
+            updateSystem.UpdateAt<TrailSignSystem>(SystemUpdatePhase.Modification4B);
+
             // Power bridging must run BEFORE ElectricityBuildingGraphSystem in the same phase. Then the valve we add to the station stub is
             // visible the frame a station is created/updated (ElectricityBuildingGraphSystem's orphan gate otherwise deletes the connection).
             updateSystem.UpdateBefore<PowerBridgeSystem, Game.Simulation.ElectricityBuildingGraphSystem>(

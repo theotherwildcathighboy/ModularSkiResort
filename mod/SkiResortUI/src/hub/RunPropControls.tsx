@@ -5,7 +5,8 @@
  * none of them: one note says so.
  * A picked trail (RunRow.trailKind > 0): its name line carries Edit (editTrail: the trail tool in the trail's mode, flown to it; a second
  * click closes the tool) and the trash (deleteTrail: refunded). Then Groomed (groomed and natural trails), Snow guns and Lights On / Off
- * (setTrailGuns / setTrailLights; a natural trail and a bowl carry none, the rows say why).
+ * (setTrailGuns / setTrailLights; a natural trail and a bowl carry none, the rows say why), then Signs On / Off (1.1 T7, setTrailSigns:
+ * the trail's generated signs; a bowl carries none).
  * A picked 1.0.x run area (trailKind 0): Groomed, then the spacing sliders as before (r3/sliders). It has no Reshape any more: no hub path
  * paints a 1.0-style area (1.1 T6). An old cat track keeps its trash (deleteCatTrack, not refunded).
  * The values are C#'s (RunRow.gunSpacingM / lightSpacingM: the spacing, 0 = off, -1 = it carries none). A click sends one trigger and C#
@@ -159,6 +160,8 @@ function TrailPropRows({ row, editing }: { row: RunRow; editing: boolean }): JSX
         on={carries ? row.gunSpacingM > 0 : null} onSet={(on) => hubTriggers.setTrailGuns(row.entity, on)} />
       <OnOffRow caption={t(HUB_LOC.runPropsLights)} tip={carries ? featureTip(t, "lights", catTrack) : needs}
         on={carries ? row.lightSpacingM > 0 : null} onSet={(on) => hubTriggers.setTrailLights(row.entity, on)} />
+      <OnOffRow caption={t(HUB_LOC.trailSigns)} tip={bowl ? t(HUB_LOC.trailSignsBowl) : t(HUB_LOC.trailSignsTip)}
+        on={bowl ? null : !row.signsOff} onSet={(on) => hubTriggers.setTrailSigns(row.entity, on)} />
     </>
   );
 }

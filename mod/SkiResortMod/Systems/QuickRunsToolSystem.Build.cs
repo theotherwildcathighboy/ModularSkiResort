@@ -1,4 +1,5 @@
-// Quick runs tool: the build. Enter refuses a stale plan (re-scan) and a batch the city cannot pay. Otherwise the enabled candidates are
+// Quick runs tool: the build. 1.1 (T7): with TrailOutput on (the default) BuildFromTool hands over to BuildTrails (Trails.cs) after its
+// checks; what follows describes the released area output, kept for the dev comparison. Enter refuses a stale plan (re-scan) and a batch the city cannot pay. Otherwise the enabled candidates are
 // built in chunks of BuildChunkRuns (smoothness over speed: no long single-frame hitch, "Building runs 4 / 11"). Order (plan 7.6): the cat
 // tracks first, then the pistes, then the lifts switched on (ResortLiftBuildSystem's queue, after the last chunk). Round 2 paints the cat
 // tracks as cat track areas (no grading yet). A runs-first plan has up to about 170 areas. The tool emits each chunk
@@ -104,6 +105,12 @@ namespace SkiResortMod.Systems
                     QuickRunsRules.TipPrefix + "WARN[" + QuickToolWarning.MoneyShort + "]");
                 return;
             }
+            if (TrailOutput)
+            {
+                BuildTrails(why);   // 1.1 T7: spine trails (QuickRunsToolSystem.Trails.cs)
+                return;
+            }
+            m_TrailBuild = false;
             AutoPlanResult r = m_Published;
             m_BuildQueue.Clear();
             int noPrefab = 0;
@@ -157,7 +164,8 @@ namespace SkiResortMod.Systems
         private void TakeChunk()
         {
             m_EmitIdx.Clear();
-            while (m_EmitIdx.Count < BuildChunkRuns && m_BuildQueue.Count > 0)
+            int size = m_TrailBuild ? TrailChunkRuns : BuildChunkRuns;
+            while (m_EmitIdx.Count < size && m_BuildQueue.Count > 0)
             {
                 m_EmitIdx.Add(m_BuildQueue[0]);
                 m_BuildQueue.RemoveAt(0);
@@ -411,9 +419,19 @@ namespace SkiResortMod.Systems
                             $"{(stopped ? ", stopped" : m_BuildPartial ? ", partly refused" : string.Empty)}";
             string wall = string.Format(CultureInfo.InvariantCulture, "{0:F0} ms wall", QuickRunsRules.MsSince(m_BuildStartTicks));
             string notice = stopped ? NoticeKey("STOPPED") : m_BuildPartial ? NoticeKey("PARTIAL") : NoticeKey("BUILT");
-            Say($"QuickRuns [build]: {(stopped ? "STOPPED" : m_BuildPartial ? "PARTLY BUILT" : "BUILT")} — {m_Batch.Count} of {m_BuildTotal} " +
-                $"run(s) permanent in {m_BuildChunk} chunk(s), {wall} (they bind to the nearest Ski Area Welcome Sign and pay their fees like " +
-                $"drawn runs; bind line in {BindCheckFrames} frames); the hub's Undo removes the batch with a refund (right click does not)", notice);
+            if (m_TrailBuild)
+            {
+                if (m_BuildPartial && !stopped)
+                    notice = NoticeKey("PARTIAL_TRAILS");
+                Say($"QuickRuns [build]: {(stopped ? "STOPPED" : m_BuildPartial ? "PARTLY BUILT" : "BUILT")} — {m_Batch.Count} of {m_BuildTotal} " +
+                    $"trail(s) in {m_BuildChunk} chunk(s), {wall}; {m_TrailRefused} refused (trail rules or money), {m_TrailMissing} without an answer, " +
+                    $"{m_TreesFelled} wild tree(s) felled inside them (they paid at create like drawn trails and link to the nearest Ski Area Welcome " +
+                    $"Sign; bind line in {BindCheckFrames} frames); the hub's Undo removes the batch with a refund (right click does not)", notice);
+            }
+            else
+                Say($"QuickRuns [build]: {(stopped ? "STOPPED" : m_BuildPartial ? "PARTLY BUILT" : "BUILT")} — {m_Batch.Count} of {m_BuildTotal} " +
+                    $"run(s) permanent in {m_BuildChunk} chunk(s), {wall} (they bind to the nearest Ski Area Welcome Sign and pay their fees like " +
+                    $"drawn runs; bind line in {BindCheckFrames} frames); the hub's Undo removes the batch with a refund (right click does not)", notice);
             if (SkiResortSettings.DiagnosticsOn && m_BuildChunk > 0)
                 Mod.Log.Info(string.Format(CultureInfo.InvariantCulture,
                     "QuickRuns [probe] build summary: {0} chunk(s) of {1}, {2} cat track(s) and {3} piste(s) queued, {4:F0} ms wall ({5:F0} ms and " +
@@ -421,6 +439,7 @@ namespace SkiResortMod.Systems
                     m_BuildTotal - m_BuildTracks, QuickRunsRules.MsSince(m_BuildStartTicks), QuickRunsRules.MsSince(m_BuildStartTicks) / m_BuildChunk,
                     (m_Frame - m_BuildStartFrame) / (double)m_BuildChunk, m_ChunkMaxMs, m_ChunkMaxFrames));
             m_StopBuild = m_BuildPartial = false;
+            m_TrailBuild = false;
             Bump();
             // The lifts do not follow on their own: the hub's "Build lifts" starts the queue (the strings say so). The queue makes the station
             // placer the active tool, which closes this tool and ends its Undo, so a chained start would take the Undo of every run build.
@@ -444,6 +463,18 @@ namespace SkiResortMod.Systems
                 if (!EntityManager.Exists(b.Run) || EntityManager.HasComponent<Deleted>(b.Run))
                 {
                     gone++;
+                    continue;
+                }
+                if (TrailBind(b, out Entity trailGate, out int trailPaid))
+                {
+                    // 1.1 T7: a trail paid its fee at create (m_Paid); its binding only links the sign
+                    if (trailGate != Entity.Null)
+                    {
+                        bound++;
+                        gates.Add(trailGate);
+                    }
+                    paid++;
+                    sum += trailPaid;
                     continue;
                 }
                 if (!EntityManager.TryGetComponent(b.Run, out SkiRunBinding binding))
@@ -498,10 +529,22 @@ namespace SkiResortMod.Systems
                 Say($"QuickRuns [undo]: nothing to undo ({why})", NoticeKey("NOTHING_TO_UNDO"));
                 return;
             }
-            long refund = 0;
+            long refund = 0, trailRefund = 0;
             int deleted = 0, skipped = 0, unbound = 0;
             foreach (BatchRun b in m_Batch)
             {
+                if (b.Prefab == Entity.Null)
+                {
+                    // 1.1 T7: a trail. TrailSystem refunds its m_Paid when the queued delete applies (no refund here)
+                    if (UndoTrail(b, out int trailPaid))
+                    {
+                        trailRefund += trailPaid;
+                        deleted++;
+                    }
+                    else
+                        skipped++;
+                    continue;
+                }
                 if (!EntityManager.Exists(b.Run) || EntityManager.HasComponent<Deleted>(b.Run) ||
                     !EntityManager.TryGetComponent(b.Run, out PrefabRef pr) || pr.m_Prefab != b.Prefab)
                 {
@@ -529,7 +572,8 @@ namespace SkiResortMod.Systems
             if (rescan)
                 m_ScanAfterUndoFrame = m_Frame + ScanAfterUndoFrames;
             Say($"QuickRuns [undo]: UNDONE ({why}) — {deleted} of {count} run(s) deleted, {skipped} already gone, {unbound} not bound yet " +
-                $"(never charged); refund {refund}{(paidBack ? string.Empty : " NOT PAID: the city has no PlayerMoney")}; " +
+                $"(never charged); refund {refund + trailRefund}{(trailRefund > 0 ? $" ({trailRefund} of it by TrailSystem with the trail deletes)" : string.Empty)}" +
+                $"{(paidBack ? string.Empty : " NOT PAID: the city has no PlayerMoney")}; " +
                 (rescan ? $"the region is scanned again in {ScanAfterUndoFrames} frame(s)" : "no scan: " + noScan),
                 NoticeKey(rescan ? "UNDONE_RESCAN" : "UNDONE"));
             Bump();
@@ -584,6 +628,7 @@ namespace SkiResortMod.Systems
             m_BuildQueue.Clear();
             m_BuildTotal = m_BuildDone = 0;
             m_StopBuild = m_BuildPartial = false;
+            m_TrailBuild = false;
             m_AppliedTemps.Clear();
             m_AppliedIdx.Clear();
             m_EmitIdx.Clear();

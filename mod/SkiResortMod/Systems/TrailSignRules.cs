@@ -1,0 +1,551 @@
+// Pure rules of the trail signs (1.1, PLAN-1.1 T7; critique W5, forum #29, V2-IDEAS A34 / A59, OPP #4). The signs are DERIVED from the
+// trails every time they are built (a load, a trail change, a grading change): nothing about a sign is saved (W8). A trail with
+// SkiTrail.m_Flags FlagSignsOff gets none of its own signs; there is no per-sign removal (W5: that needs a persisted list; the layout keeps
+// SkiTrailPoint bit 3 "no sign here" reserved for it).
+// What stands where (all positions in plan; the system puts them on the terrain):
+//   * SIGNPOST (vanilla ParkSignpost01) at each decision point: where two or more trails leave one spot downhill (a branch leaving a trail's
+//     spine, two trails starting at one spot, a chain whose end is also a branch). With an approach trail (the trail the skier is on) it
+//     stands SignpostSetbackM uphill of the fork beside the approach's wall, on the branch's side, facing uphill; without one (trails that
+//     start together, a lift top) SignpostAheadM down the mean exit direction, beside the first exit's wall. Owner: the approach, else the
+//     first exit.
+//   * DIFFICULTY marker (our small sign set, by the grading in use, A13): DifficultyInM down each trail from its top (a start on nothing
+//     but a lift or open snow), from each decision point it leaves (the branch, and the trail that goes on), then every DifficultyEveryM
+//     along a long trail. On the skier's right wall. A trail whose band is unknown (not rated yet) gets none until it is rated.
+//   * BOARD (vanilla ParkInfosign01) at each trail bottom: an end that runs into no other trail (two trails ending at one spot share one
+//     board), BottomBackM up from the end on the right wall, facing uphill.
+//   * EDGE POLES (our small sign set) along both walls of groomed trails and cat tracks every PoleSpacingM, PoleOffsetM outside the wall:
+//     not within EndClearM of either end, not within PoleClearM of another sign, not inside another trail, not at a lift station. North
+//     American grading: the orange pole; European: the pole in the trail's class color.
+//   * Natural trails get signposts, difficulty markers and boards but no poles. Bowls get no signs (their outline is a brushed mask, not a
+//     corridor with walls). Nothing stands within StationClearM of a lift station.
+// Determinism: trails in list order, junctions in TrailEditRules.FindJunctions order; the same input gives the same spots.
+// Pure: System, System.Collections.Generic, Unity.Mathematics. Linked into tests/TrailBatch (TB-S*).
+
+using System;
+using System.Collections.Generic;
+using Unity.Mathematics;
+
+namespace SkiResortMod.Systems
+{
+    /// <summary>What a sign spot is (never saved).</summary>
+    public enum SignKind : byte
+    {
+        Signpost = 1,
+        Board = 2,
+        Difficulty = 3,
+        Pole = 4,
+    }
+
+    /// <summary>The look of a difficulty marker or an edge pole (never saved). None for a signpost or a board.</summary>
+    public enum SignStyle : byte
+    {
+        None = 0,
+        NaGreen = 1,     // green circle
+        NaBlue = 2,      // blue square
+        NaBlack = 3,     // black diamond
+        NaDouble = 4,    // double black diamond
+        EuGreen = 5,
+        EuBlue = 6,
+        EuRed = 7,
+        EuBlack = 8,
+        EuRoute = 9,     // ski route (yellow-orange)
+        NaPole = 10,     // the North American orange edge pole
+    }
+
+    /// <summary>One trail as the sign rules read it.</summary>
+    public struct SignTrail
+    {
+        public TrailShape Shape;
+        public byte Kind;
+        public int Flags;
+        /// <summary>SlopeBand as int (0 flat .. 4 double black), -1 = not rated yet.</summary>
+        public int Band;
+        /// <summary>The rating grade in percent (the European green / blue split).</summary>
+        public float GradePct;
+    }
+
+    /// <summary>One sign to stand: kind, look, plan position, facing (yaw in radians about +Y, 0 = facing +Z) and the owner trail index.</summary>
+    public struct SignSpot
+    {
+        public SignKind Kind;
+        public SignStyle Style;
+        public float2 Pos;
+        public float Yaw;
+        public int Trail;
+    }
+
+    public static class TrailSignRules
+    {
+        public const float ClusterM = 20f;            // junction points closer than this are one decision point / one bottom
+        public const float MinContinueM = 30f;        // a trail goes on past a branch when this much of it is left
+        public const float SignpostSetbackM = 8f;     // a signpost stands this far uphill of the fork, on the approach
+        public const float SignpostAheadM = 18f;      // without an approach: this far down the exits (below a lift top)
+        public const float WallOffsetM = 1.5f;        // signs stand this far outside the wall
+        public const float DifficultyInM = 15f;       // a difficulty marker this far into a trail from its top or a fork
+        public const float DifficultyEveryM = 400f;   // and again every this much along a long trail
+        public const float DifficultyGapM = 120f;     // never two markers of one trail closer than this along it
+        public const float BottomBackM = 10f;         // the bottom board this far up from the end
+        public const float PoleSpacingM = 50f;        // edge poles along each wall
+        public const float PoleOffsetM = 1f;          // outside the wall
+        public const float PoleClearM = 12f;          // no pole this close to another sign
+        public const float EndClearM = 10f;           // no pole this close to a trail end
+        public const float StationClearM = 14f;       // nothing this close to a lift station (TrailRibbonSystem's footprint radius)
+        public const int MaxSpotsPerTrail = 600;      // a guard: 600 spots = 14 km of poled trail
+        public const int MaxSpots = 20000;            // a guard for the whole city
+
+        // ---- the prefabs (vanilla first; our small set only where no vanilla prop reads as a piste sign: T7 report, call 3)
+        public const string SignpostPrefab = "ParkSignpost01";     // vanilla: a post with direction arms
+        public const string BoardPrefab = "ParkInfosign01";        // vanilla: an information board
+        public const string MarkerCircle = "SkiTrailSignCircle";   // ours (not imported yet): NA green circle plate on a post
+        public const string MarkerSquare = "SkiTrailSignSquare";   // NA blue square
+        public const string MarkerDiamond = "SkiTrailSignDiamond"; // NA black diamond
+        public const string MarkerDouble = "SkiTrailSignDouble";   // NA double black diamond
+        public const string MarkerDisc = "SkiTrailSignDisc";       // EU disc, color variations in EuDiscColors order
+        public const string PolePrefab = "SkiTrailPole";           // edge pole, color variations in PoleColors order
+
+        /// <summary>The color variation order of SkiTrailSignDisc (its ColorProperties rows).</summary>
+        public static readonly SignStyle[] EuDiscColors = { SignStyle.EuGreen, SignStyle.EuBlue, SignStyle.EuRed, SignStyle.EuBlack, SignStyle.EuRoute };
+
+        /// <summary>The color variation order of SkiTrailPole (its ColorProperties rows): NA orange first.</summary>
+        public static readonly SignStyle[] PoleColors =
+            { SignStyle.NaPole, SignStyle.EuGreen, SignStyle.EuBlue, SignStyle.EuRed, SignStyle.EuBlack, SignStyle.EuRoute };
+
+        /// <summary>The prefab name of a spot and the color variation it must show (-1 = the prefab has one look). Null for a style that
+        /// has no prefab.</summary>
+        public static string PrefabOf(SignKind kind, SignStyle style, out int variation, out int variations)
+        {
+            variation = -1;
+            variations = 0;
+            switch (kind)
+            {
+                case SignKind.Signpost: return SignpostPrefab;
+                case SignKind.Board: return BoardPrefab;
+                case SignKind.Difficulty:
+                    switch (style)
+                    {
+                        case SignStyle.NaGreen: return MarkerCircle;
+                        case SignStyle.NaBlue: return MarkerSquare;
+                        case SignStyle.NaBlack: return MarkerDiamond;
+                        case SignStyle.NaDouble: return MarkerDouble;
+                    }
+                    variation = Array.IndexOf(EuDiscColors, style);
+                    variations = EuDiscColors.Length;
+                    return variation >= 0 ? MarkerDisc : null;
+                case SignKind.Pole:
+                    variation = Array.IndexOf(PoleColors, style);
+                    variations = PoleColors.Length;
+                    return variation >= 0 ? PolePrefab : null;
+            }
+            return null;
+        }
+
+        /// <summary>Every prefab name the signs can use (the system resolves them once per load).</summary>
+        public static readonly string[] AllPrefabs =
+            { SignpostPrefab, BoardPrefab, MarkerCircle, MarkerSquare, MarkerDiamond, MarkerDouble, MarkerDisc, PolePrefab };
+
+        /// <summary>Do signs stand on this trail kind at all (corridors: groomed, natural, cat track)?</summary>
+        public static bool Signed(byte kind) =>
+            kind == TrailRules.TrailGroomed || kind == TrailRules.TrailNatural || kind == TrailRules.TrailCatTrack;
+
+        /// <summary>Edge poles stand on groomed trails and cat tracks.</summary>
+        public static bool Poled(byte kind) => kind == TrailRules.TrailGroomed || kind == TrailRules.TrailCatTrack;
+
+        /// <summary>The difficulty marker of a band in a grading scheme. Flat reads as the easiest class. None for an unknown band.</summary>
+        public static SignStyle DifficultyStyle(GradeScheme scheme, int band, float gradePct)
+        {
+            if (band < 0 || band > 4)
+                return SignStyle.None;
+            if (scheme == GradeScheme.European)
+            {
+                switch (DisplayUnits.EuClassOf(band, gradePct))
+                {
+                    case EuClass.Blue: return SignStyle.EuBlue;
+                    case EuClass.Red: return SignStyle.EuRed;
+                    case EuClass.Black: return SignStyle.EuBlack;
+                    case EuClass.Route: return SignStyle.EuRoute;
+                    default: return SignStyle.EuGreen;   // Flat and Green
+                }
+            }
+            switch (band)
+            {
+                case 2: return SignStyle.NaBlue;
+                case 3: return SignStyle.NaBlack;
+                case 4: return SignStyle.NaDouble;
+                default: return SignStyle.NaGreen;       // Flat and Green
+            }
+        }
+
+        /// <summary>The edge pole of a trail: North American orange, European the class color (green for an unknown band).</summary>
+        public static SignStyle PoleStyle(GradeScheme scheme, int band, float gradePct)
+        {
+            if (scheme != GradeScheme.European)
+                return SignStyle.NaPole;
+            SignStyle s = DifficultyStyle(scheme, band, gradePct);
+            return s == SignStyle.None ? SignStyle.EuGreen : s;
+        }
+
+        /// <summary>Yaw (radians about +Y) that turns +Z to face <paramref name="dir"/> (plan).</summary>
+        public static float YawOf(float2 dir) => math.lengthsq(dir) > 1e-12f ? math.atan2(dir.x, dir.y) : 0f;
+
+        /// <summary>Every sign spot of the trails (file header). <paramref name="into"/> is cleared first. <paramref name="stations"/> =
+        /// lift station plan positions (null = none).</summary>
+        public static void Plan(IReadOnlyList<SignTrail> trails, IReadOnlyList<float2> stations, GradeScheme scheme, List<SignSpot> into)
+        {
+            into.Clear();
+            int n = trails == null ? 0 : trails.Count;
+            if (n == 0)
+                return;
+            var shapes = new TrailShape[n];
+            var arcs = new float[n][];
+            var lens = new float[n];
+            var on = new bool[n];
+            for (int i = 0; i < n; i++)
+            {
+                TrailShape s = trails[i].Shape;
+                if (s == null || s.Count < 2 || !Signed(trails[i].Kind))
+                    continue;
+                shapes[i] = s;
+                arcs[i] = TrailRules.Arc(s.Pos);
+                lens[i] = arcs[i][s.Count - 1];
+                on[i] = (trails[i].Flags & TrailRules.FlagSignsOff) == 0;
+            }
+            var js = new List<TrailJunction>();
+            TrailEditRules.FindJunctions(shapes, js);
+
+            // ---- what each end touches
+            var startTaken = new bool[n];   // the start is a branch, a chain's next trail or a shared start: no "top"
+            var endTouches = new bool[n];   // the end runs into another trail (merge or chain): no bottom
+            foreach (TrailJunction j in js)
+            {
+                switch (j.Kind)
+                {
+                    case JunctionKind.Split: startTaken[j.From] = true; break;
+                    case JunctionKind.Merge: endTouches[j.From] = true; break;
+                    case JunctionKind.Chain: endTouches[j.From] = true; startTaken[j.To] = true; break;
+                    case JunctionKind.SharedStart: startTaken[j.From] = true; startTaken[j.To] = true; break;
+                }
+            }
+
+            // ---- decision points: clusters of exits (trail, arc where it leaves) and approaches (trail, arc where it arrives)
+            var clusters = new List<Cluster>();
+            foreach (TrailJunction j in js)
+            {
+                switch (j.Kind)
+                {
+                    case JunctionKind.Split:
+                    {
+                        Cluster c = ClusterAt(clusters, j.Pos);
+                        c.AddExit(j.From, 0f);
+                        if (j.AtM < lens[j.To] - MinContinueM)
+                            c.AddExit(j.To, j.AtM);
+                        c.AddApproach(j.To, j.AtM);
+                        break;
+                    }
+                    case JunctionKind.SharedStart:
+                    {
+                        Cluster c = ClusterAt(clusters, j.Pos);
+                        c.AddExit(j.From, 0f);
+                        c.AddExit(j.To, 0f);
+                        break;
+                    }
+                    case JunctionKind.Chain:
+                    {
+                        Cluster c = ClusterAt(clusters, j.Pos);
+                        c.AddExit(j.To, 0f);
+                        c.AddApproach(j.From, lens[j.From]);
+                        break;
+                    }
+                }
+            }
+            var marks = new List<float>[n];   // difficulty marker arcs per trail
+            for (int i = 0; i < n; i++)
+                marks[i] = new List<float>();
+            var spots = new List<SignSpot>[n];
+            for (int i = 0; i < n; i++)
+                spots[i] = new List<SignSpot>();
+            foreach (Cluster c in clusters)
+            {
+                if (c.ExitTrails.Count < 2)
+                    continue;   // one way on: no decision (a chain is one line in two trails)
+                // the signpost
+                int owner = c.ApproachTrails.Count > 0 ? c.ApproachTrails[0] : c.ExitTrails[0];
+                if (on[owner])
+                {
+                    if (c.ApproachTrails.Count > 0)
+                    {
+                        int a = c.ApproachTrails[0];
+                        float at = Math.Max(0f, c.ApproachArcs[0] - SignpostSetbackM);
+                        Frame(shapes[a], arcs[a], at, out float2 p, out float2 d, out float w);
+                        int branch = FirstOther(c, a);
+                        float side = 1f;
+                        if (branch >= 0)
+                        {
+                            float bAt = Math.Min(lens[branch], ArcOfExit(c, branch) + 20f);
+                            float2 probe = TrailRules.PointAt(shapes[branch].Pos, arcs[branch], bAt);
+                            side = math.dot(Left(d), probe - p) >= 0f ? 1f : -1f;
+                        }
+                        Add(spots[a], SignKind.Signpost, SignStyle.None, p + Left(d) * side * (0.5f * w + WallOffsetM), YawOf(-d), a);
+                    }
+                    else
+                    {
+                        float2 mean = float2.zero;
+                        for (int k = 0; k < c.ExitTrails.Count; k++)
+                        {
+                            int e = c.ExitTrails[k];
+                            Frame(shapes[e], arcs[e], c.ExitArcs[k], out float2 _, out float2 de, out float _);
+                            mean += de;
+                        }
+                        mean = math.normalizesafe(mean, new float2(0f, 1f));
+                        int f = c.ExitTrails[0];
+                        Frame(shapes[f], arcs[f], Math.Min(lens[f], c.ExitArcs[0] + SignpostAheadM), out float2 _, out float2 _, out float wf);
+                        float2 p = c.Pos + mean * SignpostAheadM + Left(mean) * (0.5f * wf + WallOffsetM);
+                        Add(spots[owner], SignKind.Signpost, SignStyle.None, p, YawOf(-mean), owner);
+                    }
+                }
+                // a difficulty marker into each exit
+                for (int k = 0; k < c.ExitTrails.Count; k++)
+                    AddMark(marks[c.ExitTrails[k]], Math.Min(lens[c.ExitTrails[k]], c.ExitArcs[k] + DifficultyInM));
+            }
+
+            // ---- tops, repeats, bottoms
+            for (int i = 0; i < n; i++)
+            {
+                if (shapes[i] == null)
+                    continue;
+                if (!startTaken[i])
+                    AddMark(marks[i], Math.Min(lens[i], DifficultyInM));
+                marks[i].Sort();
+                if (marks[i].Count > 0)
+                {
+                    for (float at = marks[i][0] + DifficultyEveryM; at < lens[i] - 0.5f * DifficultyEveryM; at += DifficultyEveryM)
+                        AddMark(marks[i], at);
+                    marks[i].Sort();
+                }
+            }
+            var bottoms = new List<float2>();
+            for (int i = 0; i < n; i++)
+            {
+                if (shapes[i] == null || !on[i])
+                    continue;
+                SignStyle style = DifficultyStyle(scheme, trails[i].Band, trails[i].GradePct);
+                if (style != SignStyle.None)
+                    foreach (float at in marks[i])
+                    {
+                        Frame(shapes[i], arcs[i], at, out float2 p, out float2 d, out float w);
+                        Add(spots[i], SignKind.Difficulty, style, p - Left(d) * (0.5f * w + WallOffsetM), YawOf(-d), i);
+                    }
+                if (!endTouches[i])
+                {
+                    float2 end = shapes[i].Pos[shapes[i].Count - 1];
+                    bool shared = false;
+                    foreach (float2 b in bottoms)
+                        if (math.distance(b, end) <= ClusterM)
+                        {
+                            shared = true;
+                            break;
+                        }
+                    if (!shared)
+                    {
+                        bottoms.Add(end);
+                        Frame(shapes[i], arcs[i], Math.Max(0f, lens[i] - BottomBackM), out float2 p, out float2 d, out float w);
+                        Add(spots[i], SignKind.Board, SignStyle.None, p - Left(d) * (0.5f * w + WallOffsetM), YawOf(-d), i);
+                    }
+                }
+            }
+
+            // ---- stations: nothing stands on a lift station
+            for (int i = 0; i < n; i++)
+                spots[i].RemoveAll(s => NearStation(s.Pos, stations));
+
+            // ---- edge poles (the other signs and each trail's box collected once: a big resort plans in milliseconds)
+            var fixedSigns = new List<float2>();
+            foreach (List<SignSpot> list in spots)
+                foreach (SignSpot s in list)
+                    fixedSigns.Add(s.Pos);
+            var boxes = new float4[n];   // min x, min y, max x, max y, padded by half the widest width
+            for (int i = 0; i < n; i++)
+                boxes[i] = BoxOf(shapes[i]);
+            for (int i = 0; i < n; i++)
+            {
+                if (shapes[i] == null || !on[i] || !Poled(trails[i].Kind))
+                    continue;
+                SignStyle style = PoleStyle(scheme, trails[i].Band, trails[i].GradePct);
+                for (float at = 0.5f * PoleSpacingM; at <= lens[i] - EndClearM; at += PoleSpacingM)
+                {
+                    if (at < EndClearM)
+                        continue;
+                    Frame(shapes[i], arcs[i], at, out float2 c, out float2 d, out float w);
+                    for (int side = 0; side < 2; side++)
+                    {
+                        if (spots[i].Count >= MaxSpotsPerTrail)
+                            break;
+                        float2 p = c + Left(d) * (side == 0 ? 1f : -1f) * (0.5f * w + PoleOffsetM);
+                        if (NearStation(p, stations) || NearAny(p, fixedSigns, PoleClearM) || InsideOther(p, shapes, boxes, i))
+                            continue;
+                        Add(spots[i], SignKind.Pole, style, p, YawOf(-d), i);
+                    }
+                }
+            }
+
+            for (int i = 0; i < n && into.Count < MaxSpots; i++)
+            {
+                List<SignSpot> s = spots[i];
+                int take = Math.Min(Math.Min(s.Count, MaxSpotsPerTrail), MaxSpots - into.Count);
+                for (int k = 0; k < take; k++)
+                    into.Add(s[k]);
+            }
+        }
+
+        /// <summary>A hash of one trail's spots (the system rebuilds a trail's signs only when it changed). Positions at 1 cm.</summary>
+        public static ulong Key(List<SignSpot> spots, int trail)
+        {
+            ulong h = 14695981039346656037UL;
+            void U(uint v)
+            {
+                for (int b = 0; b < 4; b++)
+                {
+                    h ^= (v >> (8 * b)) & 0xFFu;
+                    h *= 1099511628211UL;
+                }
+            }
+            foreach (SignSpot s in spots)
+            {
+                if (s.Trail != trail)
+                    continue;
+                U((uint)s.Kind);
+                U((uint)s.Style);
+                U((uint)(int)math.round(s.Pos.x * 100f));
+                U((uint)(int)math.round(s.Pos.y * 100f));
+                U((uint)(int)math.round(s.Yaw * 1000f));
+            }
+            return h;
+        }
+
+        // ---------------------------------------------------------------- helpers
+
+        private sealed class Cluster
+        {
+            public float2 Pos;
+            public int Points;
+            public readonly List<int> ExitTrails = new List<int>(), ApproachTrails = new List<int>();
+            public readonly List<float> ExitArcs = new List<float>(), ApproachArcs = new List<float>();
+
+            public void AddExit(int t, float at)
+            {
+                if (ExitTrails.Contains(t))
+                    return;
+                ExitTrails.Add(t);
+                ExitArcs.Add(at);
+            }
+
+            public void AddApproach(int t, float at)
+            {
+                if (ApproachTrails.Contains(t))
+                    return;
+                ApproachTrails.Add(t);
+                ApproachArcs.Add(at);
+            }
+        }
+
+        private static Cluster ClusterAt(List<Cluster> clusters, float2 p)
+        {
+            foreach (Cluster c in clusters)
+                if (math.distance(c.Pos, p) <= ClusterM)
+                    return c;
+            var nc = new Cluster { Pos = p, Points = 1 };
+            clusters.Add(nc);
+            return nc;
+        }
+
+        private static int FirstOther(Cluster c, int t)
+        {
+            foreach (int e in c.ExitTrails)
+                if (e != t)
+                    return e;
+            return -1;
+        }
+
+        private static float ArcOfExit(Cluster c, int t)
+        {
+            int k = c.ExitTrails.IndexOf(t);
+            return k >= 0 ? c.ExitArcs[k] : 0f;
+        }
+
+        private static void AddMark(List<float> marks, float at)
+        {
+            foreach (float m in marks)
+                if (Math.Abs(m - at) < DifficultyGapM)
+                    return;
+            marks.Add(at);
+        }
+
+        /// <summary>The spine point, the unit direction (skiing) and the full width at arc length <paramref name="at"/>.</summary>
+        private static void Frame(TrailShape s, float[] arc, float at, out float2 p, out float2 dir, out float width)
+        {
+            int k = TrailRules.SegmentAt(arc, at);
+            float seg = arc[k + 1] - arc[k];
+            float f = seg > 1e-6f ? math.saturate((at - arc[k]) / seg) : 0f;
+            p = math.lerp(s.Pos[k], s.Pos[k + 1], f);
+            dir = math.normalizesafe(s.Pos[k + 1] - s.Pos[k], new float2(0f, 1f));
+            width = math.lerp(s.Width[k], s.Width[k + 1], f);
+        }
+
+        private static float2 Left(float2 d) => new float2(-d.y, d.x);
+
+        private static void Add(List<SignSpot> list, SignKind kind, SignStyle style, float2 pos, float yaw, int trail)
+        {
+            if (list.Count >= MaxSpotsPerTrail || !math.all(math.isfinite(pos)))
+                return;
+            list.Add(new SignSpot { Kind = kind, Style = style, Pos = pos, Yaw = yaw, Trail = trail });
+        }
+
+        private static bool NearStation(float2 p, IReadOnlyList<float2> stations)
+        {
+            if (stations == null)
+                return false;
+            for (int i = 0; i < stations.Count; i++)
+                if (math.distance(p, stations[i]) < StationClearM)
+                    return true;
+            return false;
+        }
+
+        private static bool NearAny(float2 p, List<float2> points, float r)
+        {
+            float r2 = r * r;
+            for (int i = 0; i < points.Count; i++)
+                if (math.distancesq(p, points[i]) < r2)
+                    return true;
+            return false;
+        }
+
+        private static float4 BoxOf(TrailShape s)
+        {
+            if (s == null || s.Count < 2)
+                return new float4(float.MaxValue, float.MaxValue, float.MinValue, float.MinValue);
+            float2 lo = s.Pos[0], hi = s.Pos[0];
+            float half = 0f;
+            for (int k = 0; k < s.Count; k++)
+            {
+                lo = math.min(lo, s.Pos[k]);
+                hi = math.max(hi, s.Pos[k]);
+                half = math.max(half, 0.5f * s.Width[k]);
+            }
+            return new float4(lo - half - 1f, hi + half + 1f);
+        }
+
+        private static bool InsideOther(float2 p, TrailShape[] shapes, float4[] boxes, int self)
+        {
+            for (int j = 0; j < shapes.Length; j++)
+            {
+                if (j == self || shapes[j] == null)
+                    continue;
+                float4 b = boxes[j];
+                if (p.x < b.x || p.y < b.y || p.x > b.z || p.y > b.w)
+                    continue;
+                if (TrailRules.Hits(shapes[j], p, 0.5f, out float _))
+                    return true;
+            }
+            return false;
+        }
+    }
+}

@@ -167,6 +167,8 @@ namespace SkiResortMod.Systems
         public float2[] Ring;
         public float3[] Nodes;
         public float2[] Centerline;    // top to bottom
+        public float[] HalfLeft, HalfRight;   // 1.1 T7: the half widths left / right of the skiing direction per Centerline sample that made
+                                       // Ring (pistes); null when the element has one ribbon width (cat tracks). PlannerTrailRules.ShapeOf
         public float RatingGrade, MeanGrade, SteepestGrade, DropM, AreaM2, LengthM, TopY, BottomY;
         public bool Merge;             // ends at another run (trail merge) instead of the base
         public int MergeInto = -1;     // Runs index of that run

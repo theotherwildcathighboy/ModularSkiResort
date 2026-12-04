@@ -589,7 +589,7 @@ namespace SkiResortMod.Systems
             return new AutoRun
             {
                 Id = id, Band = a.Band, PassBand = a.Planned, Kind = RunFeatures.Of(a.Track ? RunBase.CatTrack : RunBase.Piste, true, false, false).SnowKind, Ring = a.Ring, Nodes = a.Nodes,
-                Centerline = a.Line, RatingGrade = a.RatingGrade, MeanGrade = a.MeanGrade, SteepestGrade = a.SteepestGrade, DropM = a.DropM,
+                Centerline = a.Line, HalfLeft = a.Hl, HalfRight = a.Hr, RatingGrade = a.RatingGrade, MeanGrade = a.MeanGrade, SteepestGrade = a.SteepestGrade, DropM = a.DropM,
                 AreaM2 = a.AreaM2, LengthM = a.LengthM, TopY = a.TopY, BottomY = a.BottomY,
                 CrossesCatTrack = a.CrossesTrack, TouchesBase = a.EndY <= m_BottomTop,
                 Graded = a.Graded || a.Track, PlannedBand = a.Planned, Source = e.Source, Segment = a.Segment,

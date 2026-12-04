@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 71;
+export const HUB_CONTRACT = 72;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -1139,6 +1139,8 @@ export interface RunRow {
   /** TRAIL_KIND: the 1.1 trail kind, 0 = a 1.0.x run area (contract 70). A trail's gunSpacingM / lightSpacingM are the spacing its props
    *  use now (the density option), 0 = off, -1 = it carries none; the row sets them on / off (setTrailGuns, setTrailLights). */
   trailKind: number;
+  /** Contract 71 (1.1 T7): the trail's generated signs are off (C# SkiTrail FlagSignsOff; setTrailSigns). False for a run area. */
+  signsOff: boolean;
 }
 
 /** Per-run values that move (same order and count as `runs`, joined by `entity`). */
@@ -1563,6 +1565,7 @@ export const TRIGGER = {
   deleteTrail: "deleteTrail",  // contract 70: a trail row's trash (trail)
   editTrail: "editTrail",  // contract 70: a trail row's Edit (trail): the trail tool in its mode
   trailMapOpen: "trailMapOpen",  // contract 70: the trail map open / closed (open)
+  setTrailSigns: "setTrailSigns",  // contract 71 (1.1 T7): a trail row's Signs on / off (trail, on)
 } as const;
 
 /**
@@ -1855,6 +1858,8 @@ export const hubTriggers = {
   setTrailGuns: (trail: Entity, on: boolean): void => fire(TRIGGER.setTrailGuns, wire(trail), on),
   /** A trail's Lights on / off (as setTrailGuns). */
   setTrailLights: (trail: Entity, on: boolean): void => fire(TRIGGER.setTrailLights, wire(trail), on),
+  /** Contract 71 (1.1 T7): a trail's generated signs on / off. C# queues TrailSystem.RequestFeatures on FlagSignsOff (free, undoable). */
+  setTrailSigns: (trail: Entity, on: boolean): void => fire(TRIGGER.setTrailSigns, wire(trail), on),
   /** Delete a trail (its row's trash, after the second click). C# queues TrailSystem.RequestDelete: refunded, Ctrl+Z in the tool undoes it. */
   deleteTrail: (trail: Entity): void => fire(TRIGGER.deleteTrail, wire(trail)),
   /** Edit a trail: C# opens the trail tool in the trail's mode and flies to it; again closes the tool. */

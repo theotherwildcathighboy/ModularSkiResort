@@ -3,6 +3,8 @@
 // and Snow guns / Lights as on / off (TrailSystem.RequestFeatures with KeepKind: the one-time step is billed there, the props follow).
 // Groomed stays setRunGroomed (SkiRunReemitSystem already routes a trail to TrailSystem.RequestGroomed). A cat track keeps deleteCatTrack
 // (CatTrackGradeToolSystem routes a trail cat track to TrailSystem itself).
+// 1.1 T7 (contract 71): Signs on / off sets the trail's FlagSignsOff through the same RequestFeatures (free, undoable, any corridor kind;
+// TrailSignSystem re-plans from the flag).
 // Every request is queued: TrailSystem applies it at its PostTool update, so no Deleted tag is added from UIUpdate (gate UIPHASEDEL).
 
 using Unity.Entities;
@@ -16,6 +18,9 @@ namespace SkiResortMod.Systems
 
         private void OnSetTrailLights(Entity trail, bool on) =>
             Trigger("setTrailLights", new Request { Kind = RequestKind.SetTrailFeature, Entity = trail, Bool = on, Int = TrailRules.FlagLights });
+
+        private void OnSetTrailSigns(Entity trail, bool on) =>
+            Trigger("setTrailSigns", new Request { Kind = RequestKind.SetTrailSigns, Entity = trail, Bool = on });
 
         private void OnDeleteTrail(Entity trail) =>
             Trigger("deleteTrail", new Request { Kind = RequestKind.DeleteTrail, Entity = trail });
@@ -47,6 +52,19 @@ namespace SkiResortMod.Systems
                     trails.RequestFeatures(r.Entity, TrailSystem.KeepKind, r.Int, r.Bool ? r.Int : 0, source);
                     Mod.Log.Info($"Hub [trail] feature 0x{r.Int:X} {(r.Bool ? "on" : "off")} on {Ent(r.Entity)}: queued ({r.Source})");
                     LastTriggerText = $"trail feature 0x{r.Int:X} {r.Bool} {Ent(r.Entity)}: queued";
+                    break;
+                }
+                case RequestKind.SetTrailSigns:
+                {
+                    if (!TrailSignRules.Signed(t.m_Kind))
+                    {
+                        LastTriggerText = $"trail signs {Ent(r.Entity)}: kind {t.m_Kind} carries none";
+                        Mod.Log.Info($"Hub [trail] signs on {Ent(r.Entity)} refused: kind {t.m_Kind} carries no signs ({r.Source})");
+                        return;
+                    }
+                    trails.RequestFeatures(r.Entity, TrailSystem.KeepKind, TrailRules.FlagSignsOff, r.Bool ? 0 : TrailRules.FlagSignsOff, source);
+                    Mod.Log.Info($"Hub [trail] signs {(r.Bool ? "on" : "off")} on {Ent(r.Entity)}: queued ({r.Source})");
+                    LastTriggerText = $"trail signs {r.Bool} {Ent(r.Entity)}: queued";
                     break;
                 }
                 case RequestKind.DeleteTrail:

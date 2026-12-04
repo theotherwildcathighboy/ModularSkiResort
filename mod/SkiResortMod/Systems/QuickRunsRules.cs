@@ -258,8 +258,9 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Totals over the enabled candidates (enabled[i] for result.Runs[i]). A null or short array counts a run as enabled.
-        /// Variety = the score's rule (green, blue and black or double black, SkiResortScore.cs:407).</summary>
-        public static void Sum(AutoPlanResult result, bool[] enabled, QuickTotals t)
+        /// Variety = the score's rule (green, blue and black or double black, SkiResortScore.cs:407). <paramref name="fees"/> (1.1 T7): the
+        /// fee of each run as built (the planner's trails: TrailRules.Fee on the trail shape; -1 = not built, counts 0), null = the area fee.</summary>
+        public static void Sum(AutoPlanResult result, bool[] enabled, QuickTotals t, int[] fees = null)
         {
             t.Clear();
             if (result == null)
@@ -279,13 +280,17 @@ namespace SkiResortMod.Systems
                 int kind = (int)run.Kind;
                 if (kind >= 0 && kind < t.Kinds.Length)
                     t.Kinds[kind]++;
-                t.Fee += FeeOf(run.Kind, run.AreaM2);
+                t.Fee += FeeAt(run, i, fees);
                 t.SkiersPerDay += SkiersOf(run.Kind, run.Band, run.AreaM2);
                 t.AreaM2 += run.AreaM2;
             }
             t.Variety = t.Count[(int)SlopeBand.Green] > 0 && t.Count[(int)SlopeBand.Blue] > 0 &&
                         t.Count[(int)SlopeBand.Black] + t.Count[(int)SlopeBand.DoubleBlack] > 0;
         }
+
+        /// <summary>The fee of result run i: fees[i] when given (a negative entry = not built = 0), else the area fee (FeeOf).</summary>
+        public static int FeeAt(AutoRun run, int i, int[] fees) =>
+            fees != null && i < fees.Length ? System.Math.Max(0, fees[i]) : FeeOf(run.Kind, run.AreaM2);
 
         /// <summary>Enter is allowed only when the city can pay the whole batch (PlayerMoney.money: unlimited money reads 2e9,
         /// Game.City/PlayerMoney.cs:15-24).</summary>
