@@ -3,6 +3,11 @@
 // Op {op:"rider", action:...}:
 //   seat    {n, on:"chairs" (default) | "line", rideOn (true: never unload at the top), claim (true: Leisure + Target = the nearest lodge of
 //           ours, the way a claimed skier travels), at:[x, z]}: SeatOnCarrier over every riding carrier, or SeatInLine at each base station.
+//   dayline {lift: "index[:version]" of a base station (as rider day and skier graph print it) | i: index into rider day, n (8), at, hours (6)}
+//           (wave 4, T317 tests): n DAY riders into that one lift's line, never ride-on: each walker or spawned resident is claimed (Leisure
+//           TravelPurpose, Target = the nearest lodge of ours, a Leisure component aimed at it ending in `hours` game hours when the citizen
+//           has none), then SkiRiderSystem.DevSeatDayInLine takes it in as the arrival intercept takes a day skier. They ride up, ski or
+//           transfer at the top (T317), and lap: a transfer test no longer depends on where the city's skiers go.
 //   read    SkiRiderSystem.DevRead + orphaned EngagedInActivity + other cart riders + the heal's last line.
 //   follow  {radius (150)}: the drawn follow error of riders near the camera: rider InterpolatedTransform vs vehicle InterpolatedTransform
 //           x Relative (both from the last Rendering pass: this op runs at UIUpdate, before Rendering).
@@ -58,6 +63,7 @@ namespace SkiTestBridge
             switch (action)
             {
                 case "seat": return RiderSeat(args);
+                case "dayline": return RiderDayLine(args);
                 case "read": return RiderRead();
                 case "follow": return RiderFollow(args);
                 case "vanish": return RiderVanish(args);
@@ -99,7 +105,7 @@ namespace SkiTestBridge
                         RiderCall(action == "close" ? "RequestClose" : "RequestOpen", bases[i]);
                         return new JObject { ["base"] = EntityId(bases[i]), ["action"] = action, ["frame"] = m_Simulation.frameIndex };
                     }
-                default: throw new ArgumentException($"rider: unknown action '{action}' (seat, read, follow, vanish, leisure, release, hold, watch, watchread, probe, resetpath, control, trace, traceread, groupguard, dayparts, day, close, open)");
+                default: throw new ArgumentException($"rider: unknown action '{action}' (seat, dayline, read, follow, vanish, leisure, release, hold, watch, watchread, probe, resetpath, control, trace, traceread, groupguard, dayparts, day, close, open)");
             }
         }
 
@@ -138,6 +144,65 @@ namespace SkiTestBridge
             Mod.Log.Info($"RiderOp seated {seated} ({on}), refused {refused}, {walkers} walkers, {riders.Count - walkers} spawned in {watch.ElapsedMilliseconds} ms at frame {m_Simulation.frameIndex}");
             return new JObject { ["seated"] = seated, ["refused"] = refused, ["walkers"] = walkers, ["spawned"] = riders.Count - walkers, ["ms"] = watch.ElapsedMilliseconds,
                 ["lodge"] = EntityId(lodge), ["carriers"] = carriers.Count, ["bases"] = bases.Count };
+        }
+
+        /// <summary>rider dayline (header): n day riders into one base station's line.</summary>
+        private JObject RiderDayLine(JObject args)
+        {
+            int n = (int?)args["n"] ?? 8;
+            float hours = (float?)args["hours"] ?? 6f;
+            var bases = (List<Entity>)RiderCall("DevBaseStations");
+            Entity station = Entity.Null;
+            if (args["lift"] != null)
+            {
+                string[] id = ((string)args["lift"]).Split(':');
+                int index = int.Parse(id[0]);
+                station = bases.FirstOrDefault(b => b.Index == index && (id.Length < 2 || b.Version == int.Parse(id[1])));
+                if (station == Entity.Null)
+                    throw new ArgumentException($"rider dayline: no base station {args["lift"]} among {bases.Count} ({string.Join(", ", bases.Select(EntityId))})");
+            }
+            else
+            {
+                int i = (int?)args["i"] ?? throw new ArgumentException("rider dayline: lift (a base station id) or i");
+                if (i < 0 || i >= bases.Count)
+                    throw new ArgumentException($"rider dayline: i {i} out of range ({bases.Count} base stations)");
+                station = bases[i];
+            }
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            float2 basePos = EntityManager.GetComponentData<OTransform>(station).m_Position.xz;
+            float2 near = args["at"] is JArray a ? new float2((float)a[0], (float)a[1]) : basePos;
+            Entity lodge = RiderNearestLodge(near);
+            if (lodge == Entity.Null)
+                throw new InvalidOperationException("rider dayline: no lodge of ours (a day rider needs one: its Target and Leisure aim at it)");
+            List<Entity> riders = SeatPickWalkers(near, n);
+            int walkers = riders.Count;
+            riders.AddRange(SeatSpawnResidents(n - walkers));
+            uint now = m_Simulation.frameIndex;
+            uint until = now + (uint)math.max(1f, hours * 262144f / 24f);   // TimeSystem.kTicksPerDay (Game.Simulation/TimeSystem.cs:18) frames per game day
+            int seated = 0, refused = 0, leisureAdded = 0;
+            EntityManager em = EntityManager;
+            foreach (Entity c in riders)
+            {
+                RiderClaim(c, lodge);
+                Entity z = em.GetComponentData<Game.Creatures.Resident>(c).m_Citizen;
+                if (z != Entity.Null && em.Exists(z) && !em.HasComponent<Leisure>(z))
+                {
+                    em.AddComponentData(z, new Leisure { m_TargetAgent = lodge, m_LastPossibleFrame = until, m_LastPossibleFrameSkippingWork = until });
+                    leisureAdded++;
+                }
+                else if (z != Entity.Null && em.Exists(z))
+                {
+                    Leisure l = em.GetComponentData<Leisure>(z);
+                    l.m_TargetAgent = lodge;
+                    em.SetComponentData(z, l);
+                }
+                if ((bool)RiderCall("DevSeatDayInLine", c, station)) seated++; else refused++;
+            }
+            Mod.Log.Info($"RiderOp dayline: {seated} day riders into the line of base {EntityId(station)}, refused {refused}, {walkers} walkers, " +
+                         $"{riders.Count - walkers} spawned, lodge {EntityId(lodge)}, {leisureAdded} Leisure added, in {watch.ElapsedMilliseconds} ms at frame {now}");
+            return new JObject { ["base"] = EntityId(station), ["seated"] = seated, ["refused"] = refused, ["walkers"] = walkers,
+                ["spawned"] = riders.Count - walkers, ["lodge"] = EntityId(lodge), ["leisureAdded"] = leisureAdded, ["until"] = until,
+                ["ms"] = watch.ElapsedMilliseconds, ["frame"] = now };
         }
 
         private Entity RiderNearestLodge(float2 near)

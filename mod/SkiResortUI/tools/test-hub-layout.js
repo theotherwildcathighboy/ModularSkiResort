@@ -18,6 +18,8 @@
 *   - (1.0.4 price edges) the Finances view's price controls at their edges (harness/layout-check.js edgePass, text scale 1 and 1.25,
 *     season plan locked and not): after each slider end, month chip and "Use the default" click, the same page and first row, the same
 *     rows, the edited control in place, an end thumb still live, no overflow. --edges-only runs just that pass.
+*   - (wave 4, 2026-12-04 slot) the trail map panel at every size and text scale 1 and 1.25: a scroll track (in Chrome, or in the
+*     Gameface pixel-snap model of harness/layout-check.js mapPass) or a cut legend / count row. --map-only runs just that pass.
 * Before the browser runs, the test checks a stylesheet rule. The note classes (NOTE_CLASSES) wrap. Every other class that cuts text with an
 * ellipsis is a written decision (CUT_DECIDED). So a new one-line note with an ellipsis fails at once.
 * The Runs and Lifts views are the exception. They list every row and may scroll (their list carries class listAll). For them
@@ -35,7 +37,7 @@
 *            --height=1080|1440|2160   one size     --scenario=<regex>   only the scenarios it matches (case-insensitive; a partial run)
 *            --workers=<n>   browsers in parallel  --no-wait   fail (exit 3) when another run holds the lock, instead of waiting
 *            --fixed-settle   the old fixed waits in settle(), to cross-check a doubt about the quiet condition
-*          node tools/test-hub-layout.js --shots=<dir> [--before | --list=t142 | --list=intuitive | --list=merge | --list=merge2 | --list=tips | --list=icons | --list=icons2 | --list=tiers | --list=polish | --list=r1f | --list=r2b | --list=plantext | --list=r2hub | --list=r2fix | --list=r2views | --list=r3sliders | --list=r3price | --list=l3 | --list=t6map]   # the harness screenshots listed in SHOTS / BEFORE / T142
+*          node tools/test-hub-layout.js --shots=<dir> [--before | --list=t142 | --list=intuitive | --list=merge | --list=merge2 | --list=tips | --list=icons | --list=icons2 | --list=tiers | --list=polish | --list=r1f | --list=r2b | --list=plantext | --list=r2hub | --list=r2fix | --list=r2views | --list=r3sliders | --list=r3price | --list=l3 | --list=t6map | --list=wave4map]   # the harness screenshots listed in SHOTS / BEFORE / T142
 * The harness is not the game's chrome (harness/README.md). The panel frame is a stand-in. So the report prints the smallest slack
 * (rem of content height left) next to the verdict.
 */
@@ -361,6 +363,17 @@ const INTUITIVE = [
 ];
 
 // 2026-11-06 merge discoverability round: the Overview, its Merged buildings fold, the overlay armed, the Buildings tab and the merge card
+// Wave 4 trail map (terrain relief, spot heights, the one-box stack): 1080, 4K (2160) and text scale 1.25, North American and European.
+// `--list=wave4map` picks this list.
+const WAVE4MAP = [
+  ["w4map-01-na-1080", 1080, { scenario: "Trail map open, Ash Flat (runs, lifts, problems)", view: 1, tab: "runs", whole: 1 }],
+  ["w4map-02-eu-1080", 1080, { scenario: "Trail map open, European grading, Ash Flat (runs, lifts, problems)", view: 1, tab: "runs", whole: 1 }],
+  ["w4map-03-na-2160", 2160, { scenario: "Trail map open, Ash Flat (runs, lifts, problems)", view: 1, tab: "runs", whole: 1 }],
+  ["w4map-04-eu-2160", 2160, { scenario: "Trail map open, European grading, Ash Flat (runs, lifts, problems)", view: 1, tab: "runs", whole: 1 }],
+  ["w4map-05-na-1080-fs125", 1080, { scenario: "Trail map open, Ash Flat (runs, lifts, problems)", view: 1, tab: "runs", whole: 1, fs: 1.25 }],
+  ["w4map-06-eu-2160-fs125", 2160, { scenario: "Trail map open, European grading, Ash Flat (runs, lifts, problems)", view: 1, tab: "runs", whole: 1, fs: 1.25 }],
+  ["w4map-07-empty-1080", 1080, { scenario: "Trail map empty, Resort 2", view: 1, tab: "runs", whole: 1 }],
+];
 // T6 trail map (wave-2 slot, 2026-12-04): the map panel beside the hub, whole viewport, at 1080 and 2160. `--list=t6map` picks this list.
 const T6MAP = [
   ["t6map-01-open-1080", 1080, { scenario: "Trail map open, Ash Flat (runs, lifts, problems)", view: 1, tab: "runs", whole: 1 }],
@@ -778,7 +791,7 @@ async function shots(b, base, dir, list) {
 /** One unit's result appended to the size's merged result. Units arrive in report order (scenario, then text scale), as one run() makes them. */
 function mergeInto(r, u) {
   r.remPx = u.remPx;
-  for (const k of ["cases", "fails", "pagers", "buildings", "liftsTile", "band", "liftTool", "tabShape", "edges"]) r[k].push(...(u[k] || []));
+  for (const k of ["cases", "fails", "pagers", "buildings", "liftsTile", "band", "liftTool", "tabShape", "edges", "maps"]) r[k].push(...(u[k] || []));
   for (const [k, v] of Object.entries(u.clipped)) if (!r.clipped[k]) r.clipped[k] = v;   // first sighting wins, as in one page
   for (const [fs, x] of Object.entries(u.fullest)) if (!r.fullest[fs] || x.full > r.fullest[fs].full) r.fullest[fs] = x;
   r.maxOverRem = r.cases.reduce((m, c) => Math.max(m, c.overRem || 0), 0);
@@ -788,7 +801,7 @@ function mergeInto(r, u) {
   r.tips.n += u.tips.n; r.tips.keys += u.tips.keys; r.tips.keyRows = Math.max(r.tips.keyRows, u.tips.keyRows);
   for (const n of u.tips.scenarios) if (!r.tips.scenarios.includes(n)) r.tips.scenarios.push(n);
 }
-const emptyResult = () => ({ remPx: 0, cases: [], fails: [], pagers: [], edges: [], buildings: [], liftsTile: [], band: [], liftTool: [], tabShape: [], clipped: {}, fullest: {},
+const emptyResult = () => ({ remPx: 0, cases: [], fails: [], pagers: [], edges: [], maps: [], buildings: [], liftsTile: [], band: [], liftTool: [], tabShape: [], clipped: {}, fullest: {},
   maxOverRem: 0, minSlackRem: 1e9, timing: { ms: 0, settles: 0, frames: 0, capped: 0, cappedWhere: [] }, tips: { n: 0, keys: 0, keyRows: 0, scenarios: [] } });
 
 /**
@@ -823,9 +836,10 @@ async function runSharded(browsers, base, sizes, units, opts) {
         const o = u.kind === "tip"
           ? { scenarios: [], units: opts.units, tipScenarios: [u.name], tipScales: [u.fs] }
           : u.kind === "edge" ? { scenarios: [], edges: [u.name], scales: [u.fs] }
-            : { scenarios: [u.name], scales: [u.fs] };
+            : u.kind === "map" ? { scenarios: [], maps: [u.name], scales: [u.fs] }
+              : { scenarios: [u.name], scales: [u.fs] };
         const r = await evalAsync(b, `window.SkiLayout.run(${JSON.stringify(Object.assign(o, { keepScale: true, fixedSettle: opts.fixedSettle }))})`, 600000);
-        r.timing.where = `${u.kind === "tip" ? "tooltip pass" : u.kind === "edge" ? "price edges" : "check"} [${u.name}] fs ${u.fs}`;
+        r.timing.where = `${u.kind === "tip" ? "tooltip pass" : u.kind === "edge" ? "price edges" : u.kind === "map" ? "trail map" : "check"} [${u.name}] fs ${u.fs}`;
         done.get(u.h)[u.idx] = r;
         last = u;
       } catch (e) {
@@ -868,7 +882,7 @@ async function main() {
     const b = browsers[0];
     if (shotsArg) {
       await shots(b, base, path.resolve(shotsArg),
-        process.argv.includes("--list=t6map") ? T6MAP : process.argv.includes("--list=l3") ? L3 : process.argv.includes("--list=r3price") ? R3PRICE : process.argv.includes("--list=r3sliders-before") ? R3SLIDERS_BEFORE : process.argv.includes("--list=r3sliders") ? R3SLIDERS : process.argv.includes("--list=r3ui") ? R3UI : process.argv.includes("--list=r2fix") ? R2FIX : process.argv.includes("--list=r2tourism") ? R2TOURISM : process.argv.includes("--list=r2hub") ? R2HUB : process.argv.includes("--list=r2views") ? R2VIEWS : process.argv.includes("--list=r2sf") ? R2SF : process.argv.includes("--list=uiaudit") ? UIAUDIT : process.argv.includes("--list=plantext") ? PLANTEXT : process.argv.includes("--list=r2b") ? R2B : process.argv.includes("--list=r1f") ? R1F : process.argv.includes("--list=polish") ? POLISH : process.argv.includes("--list=icons2") ? ICONS2 : process.argv.includes("--list=tiers") ? TIERS : process.argv.includes("--list=icons") ? ICONS : process.argv.includes("--list=tips") ? TIPS616 : process.argv.includes("--list=t142") ? T142 : process.argv.includes("--list=intuitive") ? INTUITIVE : process.argv.includes("--list=merge2") ? MERGE2 : process.argv.includes("--list=merge") ? MERGE : process.argv.includes("--before") ? BEFORE : SHOTS);
+        process.argv.includes("--list=wave4map") ? WAVE4MAP : process.argv.includes("--list=t6map") ? T6MAP : process.argv.includes("--list=l3") ? L3 : process.argv.includes("--list=r3price") ? R3PRICE : process.argv.includes("--list=r3sliders-before") ? R3SLIDERS_BEFORE : process.argv.includes("--list=r3sliders") ? R3SLIDERS : process.argv.includes("--list=r3ui") ? R3UI : process.argv.includes("--list=r2fix") ? R2FIX : process.argv.includes("--list=r2tourism") ? R2TOURISM : process.argv.includes("--list=r2hub") ? R2HUB : process.argv.includes("--list=r2views") ? R2VIEWS : process.argv.includes("--list=r2sf") ? R2SF : process.argv.includes("--list=uiaudit") ? UIAUDIT : process.argv.includes("--list=plantext") ? PLANTEXT : process.argv.includes("--list=r2b") ? R2B : process.argv.includes("--list=r1f") ? R1F : process.argv.includes("--list=polish") ? POLISH : process.argv.includes("--list=icons2") ? ICONS2 : process.argv.includes("--list=tiers") ? TIERS : process.argv.includes("--list=icons") ? ICONS : process.argv.includes("--list=tips") ? TIPS616 : process.argv.includes("--list=t142") ? T142 : process.argv.includes("--list=intuitive") ? INTUITIVE : process.argv.includes("--list=merge2") ? MERGE2 : process.argv.includes("--list=merge") ? MERGE : process.argv.includes("--before") ? BEFORE : SHOTS);
       return 0;
     }
     const styleFails = styleFailures();
@@ -878,21 +892,25 @@ async function main() {
     let failures = styleFails.length;
     // The scenario lists come from the page (harness/scenarios.js)
     await open(b, base, sizes[0][0], sizes[0][1]);
-    const lists = await evalAsync(b, "({ check: window.SkiLayout.checkScenarios(), tip: window.SkiLayout.tipScenarios(), edge: window.SkiLayout.edgeScenarios(), tipScales: window.SkiLayout.TIP_SCALES })", 10000);
-    let names = lists.check, tipNames = lists.tip, edgeNames = lists.edge;
+    const lists = await evalAsync(b, "({ check: window.SkiLayout.checkScenarios(), tip: window.SkiLayout.tipScenarios(), edge: window.SkiLayout.edgeScenarios(), map: window.SkiLayout.mapScenarios(), tipScales: window.SkiLayout.TIP_SCALES })", 10000);
+    let names = lists.check, tipNames = lists.tip, edgeNames = lists.edge, mapNames = lists.map;
     // --edges-only: only the T284 price edge pass (edgePass), for iteration on the Finances controls
-    if (process.argv.includes("--edges-only")) { names = []; tipNames = []; }
+    if (process.argv.includes("--edges-only")) { names = []; tipNames = []; mapNames = []; }
+    // --map-only: only the wave-4 trail map case (mapPass)
+    if (process.argv.includes("--map-only")) { names = []; tipNames = []; edgeNames = []; }
     if (filter) {
       const re = new RegExp(filter, "i");
       names = names.filter((n) => re.test(n));
       tipNames = tipNames.filter((n) => re.test(n));
       edgeNames = edgeNames.filter((n) => re.test(n));
-      if (names.length + tipNames.length + edgeNames.length === 0) throw new Error(`test-hub-layout: --scenario=${filter} matches no scenario`);
+      mapNames = mapNames.filter((n) => re.test(n));
+      if (names.length + tipNames.length + edgeNames.length + mapNames.length === 0) throw new Error(`test-hub-layout: --scenario=${filter} matches no scenario`);
     }
     const scales = [1, 1.25];
     const units = [...names.flatMap((name) => scales.map((fs) => ({ kind: "check", name, fs }))),
       ...tipNames.flatMap((name) => lists.tipScales.map((fs) => ({ kind: "tip", name, fs }))),
-      ...edgeNames.flatMap((name) => scales.map((fs) => ({ kind: "edge", name, fs })))];
+      ...edgeNames.flatMap((name) => scales.map((fs) => ({ kind: "edge", name, fs }))),
+      ...mapNames.flatMap((name) => scales.map((fs) => ({ kind: "map", name, fs })))];
     const nUnits = sizes.length * units.length;
     const workers = Math.min(nWorkers, nUnits);
     browsers.push(...await Promise.all(Array.from({ length: workers - 1 }, () => startBrowser())));
@@ -930,6 +948,9 @@ async function main() {
       const edgeStates = r.edges.filter((x) => x.fs === 1).map((x) => `${x.state}: ${x.sliders} slider(s), ${x.chips} chip(s), ${x.defaults} default button(s)`);
       console.log(`  price edges (T284, Finances / Income, text scale 1 and 1.25): ${r.edges.length} page state(s)${edgeStates.length ? " [fs 1: " + edgeStates.join("; ") + "]" : ""}`);
       if (r.edges.length === 0 && edgeNames.length > 0) r.fails.push({ scenario: "price edges", what: "no page with a price control: the pass checked nothing" });
+      const mapLine = (x) => `${/European/.test(x.scenario) ? "EU" : "NA"} fs ${x.fs}: ${x.kids.length} box(es) ${x.kids.join(" + ")} = ${x.sum} px, Gameface snap ${x.snapped} in ${x.client} (over ${x.gfOver}), Chrome over ${x.chromeOver}${x.slack != null ? `, slack ${x.slack} px` : ""}`;
+      console.log(`  trail map (wave 4, a scroll track or a cut legend row fails): ${r.maps.length ? r.maps.map(mapLine).join("; ") : "not run"}`);
+      if (r.maps.length === 0 && mapNames.length > 0) r.fails.push({ scenario: "trail map", what: "no map panel measured: the pass checked nothing" });
       if (r.tips.n === 0 && tipNames.length > 0) r.fails.push({ scenario: "tooltip pass", what: "no tooltip opened: the pass checked nothing" });
       for (const f of r.fails) console.log(`  FAIL ${f.scenario || ""} fs ${f.fs || ""}: ${f.what}` + (f.overRem !== undefined ? ` (over ${f.overRem} rem, slack ${f.slackRem} rem)` : ""));
       if (process.argv.includes("--verbose")) for (const c of r.cases) console.log(`    ${c.scenario.slice(0, 22)} fs ${c.fs} view ${c.view} ${c.state}: over ${c.overRem} slack ${c.slackRem} header ${c.headerRem}`);

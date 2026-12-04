@@ -531,6 +531,12 @@ Appended fields and bindings by contract:
   merge takes the higher number plus one.)
 - 72 (1.1 wave-3 merge): T317's 71 and T7's 71 (r8/t7) together. T7 appends `RunRow.signsOff` (the player turned the trail's signs
   off) and the trigger `setTrailSigns(Entity, boolean)`. No other change.
+- 73 (1.1 wave 4, R1 + R2 of the trail map terrain research): `TrailMapState` appends `spots` before `more`.
+  A `TrailMapSpot` has x and y in map units, m in whole meters and a kind (0 summit, 1 base, 2 lift top).
+  C# sends at most `TrailMapRules.SpotCap` spots, and `PickSpots` keeps them apart. The `shade` string keeps its shape.
+  Its meaning changes: one base-36 character per cell, the tone step x 3 + the elevation band (`TrailMapRules.Shade`).
+  trailMapRules.ts `shadeFill` draws each code, and the most common code is the background.
+  test-hub-rules T-map.3 reads the decode constants out of TrailMapRules.cs.
 - 69 (1.1 S1b, run graph): `RunLive` appends `runEnd` after `snowGap`. `SkiCarrierSystem.EndOf` gives it (`RunEnd`).
   0 is unknown. 1 means the run's end leads back to a lift. 2 means it leads nowhere, and skiers who finish it go home.
   The run tooltip of a served run names such a dead end.

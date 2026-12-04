@@ -14,6 +14,12 @@
 // - TB-SG10 two trails ending together share one board; nothing stands within StationClearM of a lift station
 // - TB-SG11 a long trail repeats its marker every 400 m; the guards hold on a big resort (60 trails)
 // - TB-SG12 Key: the same plan the same key, a moved trail a new key for that trail only; deterministic
+// - TB-SG13..15 (wave 4: the 2026-12-04 slot stood 0 signposts on converted Corwen; MigrationBatch MB-SG plans the real layout): a
+//          converted-shape fixture whose trails meet loosely (no end within HoldM of another trail, as the conversion leaves them): two
+//          trails start below one lift top, a third leaves the first one 8 m off its spine, a fourth ends about 6 m off the second one.
+//          Lift top: one signpost SignpostAheadM from the station toward the exits, facing it. Loose branch: a signpost 8 m uphill on the
+//          approach, on the branch side. Loose merge: no board at the merging end (the skier goes on), no signpost (one way on). Signs
+//          off, no tops, determinism.
 
 using System;
 using System.Collections.Generic;
@@ -39,6 +45,7 @@ namespace TrailBatch
             SignBottomsStations();
             SignLongAndBig();
             SignKey();
+            SignLoose();
         }
 
         private static SignTrail ST(TrailShape s, byte kind = TrailRules.TrailGroomed, int band = 2, float grade = 30f, int flags = 0) =>
@@ -252,6 +259,54 @@ namespace TrailBatch
             Check(b.Count > 60 * 60 && b.Count < TrailSignRules.MaxSpots && big.Select((_, i) => b.Count(x => x.Trail == i)).All(n => n <= TrailSignRules.MaxSpotsPerTrail),
                 "TB-SG11b", $"60 trails: {b.Count} spots within the guards");
             Console.WriteLine($"REPORT TB-SG11c: 60 x 2 km trails planned in {best:F1} ms (best of 3, warm) ({b.Count} spots)");
+        }
+
+        /// <summary>The converted-shape fixture (TB-SG13..15). The top station at (0, 0); skiing toward +y.</summary>
+        private static List<SignTrail> Loose(int flagsA = 0) => new List<SignTrail>
+        {
+            ST(SL(new float2(-30f, 40f), new float2(-60f, 700f), 30f), flags: flagsA),           // A: starts 50 m below the top
+            ST(SL(new float2(45f, 50f), new float2(90f, 650f), 30f)),                            // B: starts 67 m below the top, 75 m from A
+            ST(SL(new float2(-49.8f, 300f), new float2(-300f, 640f), 20f), band: 3, grade: 45f), // C: leaves A at y 300, 8 m west of its spine
+            ST(SL(new float2(300f, 100f), new float2(80f, 430f), 20f), band: 1, grade: 10f),    // D: ends about 6 m off the spine of B
+        };
+
+        private static void SignLoose()
+        {
+            var top = new List<float2> { new float2(0f, 0f) };
+            List<SignTrail> t = Loose();
+            var js = new List<TrailJunction>();
+            TrailEditRules.FindJunctions(t.Select(x => x.Shape).ToList(), js);
+            Check(js.Count == 0, "TB-SG13a", $"the fixture has no exact (HoldM) junction, as the converted layouts: {js.Count}");
+            var s = new List<SignSpot>();
+            TrailSignRules.Plan(t, top, top, GradeScheme.NorthAmerican, s);
+            SignSpot[] posts = Of(s, SignKind.Signpost).OrderBy(p => p.Pos.y).ToArray();
+            Check(posts.Length == 2, "TB-SG13b", $"two signposts (the lift top and the loose branch): {posts.Length}");
+            if (posts.Length == 2)
+            {
+                SignSpot tp = posts[0];
+                Check(Near(math.length(tp.Pos), TrailSignRules.SignpostAheadM, 0.01f) && tp.Pos.y > 0f, "TB-SG13c",
+                    $"the top signpost stands {TrailSignRules.SignpostAheadM} m from the station toward the exits: {tp.Pos}");
+                float2 face = new float2(math.sin(tp.Yaw), math.cos(tp.Yaw));
+                Check(math.dot(face, math.normalize(-tp.Pos)) > 0.99f, "TB-SG13d", "it faces the station");
+                Check(math.length(tp.Pos) >= TrailSignRules.StationClearM, "TB-SG13e", "it stands clear of the station");
+                SignSpot bp = posts[1];
+                Check(bp.Trail == 0 && Near(bp.Pos.y, 300f - TrailSignRules.SignpostSetbackM, 1.5f) && bp.Pos.x < -50f, "TB-SG14a",
+                    $"the loose branch signpost: on A, about 8 m uphill of the fork, on the side of C (west of the spine of A at x -41.4): {bp.Pos}");
+            }
+            Check(Of(s, SignKind.Board, 3).Count() == 0, "TB-SG14b", "no board where D runs into B (the skier goes on)");
+            Check(Of(s, SignKind.Board).Count() == 3, "TB-SG14c", $"boards at the bottoms of A, B, C: {Of(s, SignKind.Board).Count()}");
+            Check(Of(s, SignKind.Difficulty, 2).Any(m => m.Pos.y < 340f), "TB-SG14d", "a marker just into the branch C");
+
+            var noTop = new List<SignSpot>();
+            TrailSignRules.Plan(t, top, null, GradeScheme.NorthAmerican, noTop);
+            Check(Of(noTop, SignKind.Signpost).Count() == 1, "TB-SG15a", "without the lift top: only the branch signpost");
+            var off = new List<SignSpot>();
+            TrailSignRules.Plan(Loose(TrailRules.FlagSignsOff), top, top, GradeScheme.NorthAmerican, off);
+            Check(Of(off, SignKind.Signpost).Count() == 1, "TB-SG15b",
+                $"A with signs off: its branch signpost goes, the top one stays: {string.Join(", ", Of(off, SignKind.Signpost).Select(p => p.Trail))}");
+            var again = new List<SignSpot>();
+            TrailSignRules.Plan(Loose(), top, top, GradeScheme.NorthAmerican, again);
+            Check(TrailSignRules.Key(again, 0) == TrailSignRules.Key(s, 0) && again.Count == s.Count, "TB-SG15c", "deterministic");
         }
 
         private static void SignKey()

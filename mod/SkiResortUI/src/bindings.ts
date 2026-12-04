@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 72;
+export const HUB_CONTRACT = 73;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -394,9 +394,23 @@ export interface TrailMapLift {
   status: number;
 }
 
+/** Contract 73 (wave 4 R2): TrailMapSpot.kind, what a spot height marks (C# SkiResortHubUISystem SpotSummit / SpotBase / SpotLiftTop). */
+export const TRAIL_MAP_SPOT = { Summit: 0, Base: 1, LiftTop: 2 } as const;
+
+/** Contract 73: one spot height on the trail map, its point in map units and its height (m, the game's height). C# sends at most 3
+ *  (TrailMapRules.SpotCap), apart: the summit in the box, the lowest lift base, the lift tops highest first. */
+export interface TrailMapSpot {
+  x: number;
+  y: number;
+  m: number;
+  /** TRAIL_MAP_SPOT. */
+  kind: number;
+}
+
 /** Contract 70 (1.1 T6): the trail map of the shown area (SkiResortHubUISystem.TrailMap.cs). C# owns `open` (trailMapOpen) and builds
  *  the rest only while open: `ready` false = nothing built yet. The box is the square the map shows (m); `shade` = `grid` x `grid`
- *  digits 0 dark .. 9 light, rows from the north edge. `more` = runs and lifts past the caps. */
+ *  characters, rows from the north edge: since contract 73 one base-36 code per cell, tone x 3 + elevation band (C# TrailMapRules.Shade,
+ *  trailMapRules.ts shadeFill). `spots` (contract 73) = the spot heights. `more` = runs and lifts past the caps. */
 export interface TrailMapState {
   open: boolean;
   ready: boolean;
@@ -407,6 +421,7 @@ export interface TrailMapState {
   shade: string;
   trails: TrailMapTrail[];
   lifts: TrailMapLift[];
+  spots: TrailMapSpot[];
   more: number;
 }
 
@@ -1649,7 +1664,7 @@ export const FALLBACK = {
   snowCard: { shown: false, report: UNKNOWN_SNOW_REPORT } as SnowCardState,
   liftRiders: { ready: false, sign: { index: 0, version: 0 }, lifts: [], open: { index: 0, version: 0 }, riders: [], more: 0 } as LiftRidersState,
   convert: { phase: 0, open: false, runs: 0, done: 0, total: 0, corridors: 0, networks: 0, bowls: 0, lost: 0, trails: 0, refund: 0, bandsKept: 0, featuresDropped: 0, backupFailed: false, backupName: "", undone: false, trailsLost: 0, refused: false, rows: [], more: 0 } as ConvertState,
-  trailMap: { open: false, ready: false, minX: 0, minZ: 0, sizeM: 0, grid: 48, shade: "", trails: [], lifts: [], more: 0 } as TrailMapState,
+  trailMap: { open: false, ready: false, minX: 0, minZ: 0, sizeM: 0, grid: 48, shade: "", trails: [], lifts: [], spots: [], more: 0 } as TrailMapState,
 } as const;
 
 // ---- value bindings -----------------------------------------------------------------------------
