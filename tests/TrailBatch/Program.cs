@@ -1,4 +1,4 @@
-// Headless tests for the pure rules of the 1.1 spine trails (PLAN-1.1 T2a): TrailRules.cs and ISpineSource.cs. Cases TB-1..TB-16:
+// Headless tests for the pure rules of the 1.1 spine trails (PLAN-1.1 T2a): TrailRules.cs and ISpineSource.cs. Cases TB-1..TB-17:
 // - the cm encoding (round trip, non-finite values)
 // - the stroke smoothing (ends kept, spacing, control nodes, width clamp, determinism, a zig-zag calmed, too short)
 // - Line (scripted trails), Refusal (short, long, non-finite, width out of range)
@@ -7,6 +7,7 @@
 // - money (fee = the 1.0.x run fee by plan area, unknown kinds, edit charge = delta only, refund = m_Paid, can pay)
 // - capacity (skiers a day by band and kind) and the winter snow shares
 // - PolylineSpine (ends, middle, clamping, tangent, half-width)
+// - the stroke sampling of the trail tool's own cursor (AddSegment: density, end point, width, a jump capped)
 // Run from the repo root: dotnet run --project tests/TrailBatch/TrailBatch.csproj -c Release
 // Prints `FAIL  where: msg` lines and one SUMMARY line. Environment.ExitCode = failures (the LiftBatch convention).
 
@@ -38,6 +39,7 @@ namespace TrailBatch
             Capacity();
             Snow();
             Spine();
+            Stroke();
             Console.WriteLine($"SUMMARY TrailBatch: {s_Checks} checks, {s_Failures} failure(s)");
             Environment.ExitCode = s_Failures;
             return s_Failures;
@@ -295,6 +297,27 @@ namespace TrailBatch
             ISpineSource one = new PolylineSpine(new[] { new float2(3f, 4f) }, new[] { 12f });
             one.Sample(5f, out float2 op, out _, out float ohw);
             Check(one.LengthM == 0f && op.Equals(new float2(3f, 4f)) && ohw == 6f, "TB-16c", "one point");
+        }
+
+        // TB-17: the trail tool samples its own raycast cursor (AddSegment), no vanilla brush entities
+        private static void Stroke()
+        {
+            var raw = new List<float3>();
+            int k0 = TrailRules.AddSegment(raw, new float2(10f, 20f), new float2(10f, 20f), 30f);
+            Check(k0 == 1 && raw.Count == 1 && raw[0].Equals(new float3(10f, 20f, 30f)), "TB-17a", "the press frame keeps the cursor with the width");
+            int k1 = TrailRules.AddSegment(raw, new float2(0f, 0f), new float2(10f, 50f), 30f);   // 30 m at 7.5 m steps
+            Check(k1 == 4 && raw.Count == 5 && raw[4].Equals(new float3(10f, 50f, 30f)), "TB-17b", $"a 30 m move at width 30: 4 samples, end kept ({k1}, {raw.Count})");
+            bool even = true;
+            for (int i = 1; i < raw.Count; i++)
+                even &= Near(math.distance(raw[i - 1].xy, raw[i].xy), 7.5f, 1e-3f);
+            Check(even, "TB-17c", "samples every width x 0.25 (the vanilla brush drag density)");
+            TrailRules.AddSegment(raw, default, new float2(10f, 51f), 45f);
+            Check(raw[raw.Count - 1].z == 45f, "TB-17d", "a width change mid-drag goes with the next sample");
+            int k2 = TrailRules.AddSegment(raw, default, new float2(10.2f, 51f), 45f);
+            Check(k2 == 0, "TB-17e", "a move under RawMinStepM adds nothing");
+            var jump = new List<float3> { new float3(0f, 0f, 6f) };
+            int k3 = TrailRules.AddSegment(jump, default, new float2(100000f, 0f), 6f);
+            Check(k3 == TrailRules.MaxStrokeSamplesPerFrame && jump[jump.Count - 1].x == 100000f, "TB-17f", "a cursor jump is capped and still ends at the cursor");
         }
     }
 }

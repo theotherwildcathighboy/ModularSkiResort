@@ -1,25 +1,25 @@
 // The trail tool (1.1, DECISIONS 691; PLAN-1.1 T2a): draw a trail with a brush stroke, delete one with a right click, undo with Ctrl+Z.
-// From the T1 spike S6 (T1-SPIKES): the vanilla TerrainToolSystem driven with our runtime TerraformingPrefab "SkiTrailStroke"
-// (m_Target = None). Vanilla gives the cursor, the drag interpolation (GenerateBrushesSystem: one Brush every size x 0.25 m along the drag
-// segment, GenerateBrushesSystem.cs:94-117 in 1.7.0f1) and the brush size; with m_Target None GenerateBrushesSystem marks every Brush
-// Temp + Cancel (:73-76) and ApplyBrushesSystem has no None case (ApplyBrushesSystem.cs:265-290), so the terrain is never touched. That
-// holds only if the prefab's TerraformingData really says None: the T2a game slot measured a raise of up to 92 m along 3 strokes, so
-// Activate writes and checks the data itself (see there). The terrain check must pass in game before the tool ships (T2a-REPORT 8). BrushRenderSystem draws the cursor with the prefab's m_BrushMaterial (a null
-// material throws in Graphics.DrawMesh), copied from a vanilla TerraformingPrefab.
-//   * Draw: while the left button is down, the Brush entities of our prefab are the samples (x, z, size = the full width). On release the
-//     samples become a shape (TrailRules.Smooth) and TrailSystem.RequestCreate gets it (fee, money, sign link, name: TrailSystem).
-//   * Width: Ctrl + mouse wheel scales the brush (TrailRules.MinWidthM-MaxWidthM). While Ctrl is held a vanilla InputBarrier blocks
+// Our own prefab-less ToolBaseSystem (the skeleton of CatTrackGradeToolSystem / LiftLineToolSystem): a terrain raycast for the cursor,
+// our samples, our overlay. It never writes the terrain and nothing in its path can: no terrain tool, no terraforming prefab or data, no
+// brush entities, no creation definitions (preflight TRAILTERRAIN). History: the T2a build drove the vanilla terrain tool with a runtime
+// terraforming prefab whose target was meant to be None; in game 3 strokes raised the terrain by up to 92 m and the next save kept it
+// (T2a-REPORT 8). A guard on that path depends on vanilla defaults and initialization order, so the path itself was removed (weekend call,
+// T2a-REPORT 3).
+//   * Draw: while the left button is down, each frame's move of the terrain hit is sampled every width x 0.25 m (TrailRules.AddSegment,
+//     x, z, width). On release the samples become a shape (TrailRules.Smooth) and TrailSystem.RequestCreate gets it (fee, money, sign
+//     link, name: TrailSystem).
+//   * Width: Ctrl + mouse wheel scales it (TrailRules.MinWidthM-MaxWidthM), also mid-drag. While Ctrl is held a vanilla InputBarrier blocks
 //     "Camera / Zoom" (InputManager.CreateActionBarrier, InputBarrier.cs:27-40), so the wheel does not also zoom.
 //   * Delete: a right click (press and release within ClickPixels) on a trail deletes it with the refund of m_Paid (TrailSystem).
 //   * Undo: Ctrl+Z while the tool is open (raw keyboard like Ctrl + wheel; vanilla 1.7.0f1 has no undo action to clash with).
 //   * Readout (TrailTooltipSystem): while drawing, the live shape every LiveEveryFrames (rating band and where the steepest window lies,
 //     length, drop, width, fee, skiers a day, winter snow shares, a missing sign); on a hovered trail its rating, refund and name.
-//   * Overlay: every trail (spine colored by the local grade band, two edge lines), the hovered one brighter, the stroke while drawing,
-//     and the steepest window of the live shape or the hovered trail.
-// Entry: the ToggleTrailTool key (Options, no default key) and the dev trigger (TrailDevUISystem). The build-strip tile comes with T5.
-// Phase: Rendering, before OverlayRenderSystem (Mod.cs): this frame's overlay buffer, and the Brush entities of this frame exist (the
-// BrushRenderSystem draws them in the same phase). The toggle key is polled here too (an InputAction press holds for the whole frame).
-// Game mode only. An exception disables the tool until the next load (one "!!!" line).
+//   * Overlay: the cursor ring (the width), every trail (spine colored by the local grade band, two edge lines), the hovered one brighter,
+//     the stroke while drawing, and the steepest window of the live shape or the hovered trail.
+// Entry: the ToggleTrailTool key (Options, no default key; TrailHotkeySystem, an inactive tool never ticks) and the dev trigger
+// (TrailDevUISystem). The build-strip tile comes with T5.
+// Phase: ToolUpdate (Mod.cs; ToolSystem runs only the active tool). Game mode only. An exception disables the tool until the next load
+// (one "!!!" line).
 
 using System;
 using System.Collections.Generic;
@@ -32,8 +32,6 @@ using Game.Prefabs;
 using Game.Rendering;
 using Game.Simulation;
 using Game.Tools;
-using SkiResortMod.Settings;
-using Unity.Collections;
 using Unity.Entities;
 using Unity.Jobs;
 using Unity.Mathematics;
@@ -41,10 +39,9 @@ using UnityEngine;
 
 namespace SkiResortMod.Systems
 {
-    public sealed partial class TrailStrokeToolSystem : GameSystemBase
+    public sealed partial class TrailStrokeToolSystem : ToolBaseSystem
     {
         private const string Tag = "Trail tool";
-        internal const string StrokePrefabName = "SkiTrailStroke";
         private const float SizeStep = 1.12f;
         private const float DefaultWidthM = 30f;
         private const float HoverMarginM = 2f;
@@ -70,25 +67,19 @@ namespace SkiResortMod.Systems
             public UnityEngine.Color[] Colors;
         }
 
-        private ToolSystem m_ToolSystem;
-        private TerrainToolSystem m_TerrainTool;
-        private PrefabSystem m_PrefabSystem;
         private OverlayRenderSystem m_Overlay;
         private TerrainSystem m_TerrainSystem;
         private TrailSystem m_Trails;
         private SkiRunOwnershipSystem m_Ownership;
         private SkiSnowLineOverlaySystem m_SnowLine;
-        private EntityQuery m_BrushQuery;
 
-        private TerraformingPrefab m_StrokePrefab;
-        private Entity m_StrokePrefabEntity;
         private InputBarrier m_ZoomBarrier;
-        private ProxyAction m_Toggle;
-        private bool m_Game, m_Disabled, m_Drawing, m_WasActive, m_KeyLogged;
+        private bool m_Game, m_Disabled, m_Drawing;
         private readonly List<float3> m_Raw = new List<float3>();   // x, z, size
         private int m_RawAtLive = -1, m_Frame, m_DrawnVersion = -1, m_DrawnFrame;
-        private float2 m_Cursor;
+        private float3 m_Hit;
         private bool m_HasCursor;
+        private float2 m_Cursor;
         private Vector2 m_RightDownAt;
         private bool m_RightDown;
         private float m_WidthM = DefaultWidthM;
@@ -100,9 +91,10 @@ namespace SkiResortMod.Systems
         internal byte Kind = TrailRules.TrailGroomed;
         internal int Flags;
 
-        internal bool Active => m_StrokePrefab != null && m_ToolSystem.activeTool == m_TerrainTool && m_TerrainTool.prefab == m_StrokePrefab;
+        public override string toolID => "SkiResort Trail Tool";
+        internal bool Active => m_ToolSystem != null && m_ToolSystem.activeTool == this;
         internal bool Drawing => m_Drawing;
-        internal float WidthM => m_TerrainTool != null && Active ? m_TerrainTool.brushSize : m_WidthM;
+        internal float WidthM => m_WidthM;
         internal Live Current { get; private set; }
 
         /// <summary>The trail under the cursor (not while drawing) and its profile, refund and name.</summary>
@@ -119,16 +111,13 @@ namespace SkiResortMod.Systems
         protected override void OnCreate()
         {
             base.OnCreate();
-            m_ToolSystem = World.GetOrCreateSystemManaged<ToolSystem>();
-            m_TerrainTool = World.GetOrCreateSystemManaged<TerrainToolSystem>();
-            m_PrefabSystem = World.GetOrCreateSystemManaged<PrefabSystem>();
             m_Overlay = World.GetOrCreateSystemManaged<OverlayRenderSystem>();
             m_TerrainSystem = World.GetOrCreateSystemManaged<TerrainSystem>();
             m_Trails = World.GetOrCreateSystemManaged<TrailSystem>();
             m_Ownership = World.GetOrCreateSystemManaged<SkiRunOwnershipSystem>();
             m_SnowLine = World.GetOrCreateSystemManaged<SkiSnowLineOverlaySystem>();
-            m_BrushQuery = GetEntityQuery(ComponentType.ReadOnly<Brush>(), ComponentType.ReadOnly<Temp>(), ComponentType.Exclude<Deleted>());
-            Mod.Log.Info($"{nameof(TrailStrokeToolSystem)} created (trail tool: brush stroke, right-click delete, Ctrl+Z undo)");
+            Mod.Log.Info($"{nameof(TrailStrokeToolSystem)} created (trail tool: own ToolBaseSystem, terrain raycast only; brush stroke, right-click " +
+                         "delete, Ctrl+Z undo)");
         }
 
         protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode)
@@ -136,30 +125,14 @@ namespace SkiResortMod.Systems
             base.OnGameLoadingComplete(purpose, mode);
             m_Game = mode.IsGame();
             m_Disabled = false;
-            m_Drawing = false;
-            m_WasActive = false;
-            m_KeyLogged = false;
-            m_Raw.Clear();
+            Closed();
             m_Drawn.Clear();
             m_DrawnVersion = -1;
-            Current = null;
-            ClearHover();
             Strokes = 0;
-            try
-            {
-                m_Toggle = Mod.Settings != null ? Mod.Settings.GetAction(SkiResortSettings.ActToggleTrailTool) : null;   // ModSetting.cs:289-292
-            }
-            catch (Exception)
-            {
-                m_Toggle = null;
-            }
-            if (m_Toggle != null)
-                m_Toggle.shouldBeEnabled = m_Game;
             if (m_Game)
-                Mod.Log.Info($"{Tag}: ARMED — key {SkiResortSettings.ActToggleTrailTool}" +
-                             (m_Toggle == null ? " NOT REGISTERED (RegisterKeyBindings missing or failed)" : "") +
-                             $"; width {TrailRules.MinWidthM:F0}-{TrailRules.MaxWidthM:F0} m (Ctrl + wheel), trails under " +
-                             $"{TrailRules.MinLengthM:F0} m refused, undo {TrailRules.UndoDepth} steps (this session)");
+                Mod.Log.Info($"{Tag}: ARMED; width {TrailRules.MinWidthM:F0}-{TrailRules.MaxWidthM:F0} m (Ctrl + wheel), trails under " +
+                             $"{TrailRules.MinLengthM:F0} m refused, undo {TrailRules.UndoDepth} steps (this session); the tool never writes " +
+                             "the terrain (own tool, raycast only)");
         }
 
         protected override void OnDestroy()
@@ -168,101 +141,76 @@ namespace SkiResortMod.Systems
             base.OnDestroy();
         }
 
+        public override PrefabBase GetPrefab() => null;
+        public override bool TrySetPrefab(PrefabBase prefab) => false;
+
+        public override void InitializeRaycast()
+        {
+            base.InitializeRaycast();
+            m_ToolRaycastSystem.typeMask = TypeMask.Terrain;
+        }
+
+        protected override void OnStartRunning()
+        {
+            base.OnStartRunning();
+            applyMode = ApplyMode.None;
+            Closed();
+            m_DrawnVersion = -1;
+        }
+
+        protected override void OnStopRunning()
+        {
+            Closed();   // a stroke cut by a tool switch is dropped, never built
+            base.OnStopRunning();
+        }
+
         // ------------------------------------------------------------------------------------------------------------ activation
 
-        /// <summary>Opens the trail tool (registers the runtime prefab once per session). <paramref name="widthM"/> > 0 sets the width.</summary>
+        /// <summary>Opens the trail tool. <paramref name="widthM"/> > 0 sets the width.</summary>
         internal string Activate(float widthM, string source)
         {
             if (!m_Game)
                 return "trail tool: not in a game";
-            if (m_StrokePrefab == null)
-            {
-                TerraformingPrefab template = null;
-                using (EntityQuery q = EntityManager.CreateEntityQuery(ComponentType.ReadOnly<TerraformingData>(), ComponentType.ReadOnly<PrefabData>()))
-                using (NativeArray<Entity> tools = q.ToEntityArray(Allocator.Temp))
-                {
-                    for (int i = 0; i < tools.Length; i++)
-                    {
-                        if (m_PrefabSystem.TryGetPrefab(tools[i], out TerraformingPrefab tp) && tp.m_BrushMaterial != null)
-                        {
-                            template = tp;
-                            if (tp.m_Target == TerraformingTarget.Material)
-                                break;
-                        }
-                    }
-                }
-                if (template == null)
-                {
-                    Mod.Log.Warn($"{Tag}: no vanilla TerraformingPrefab with a brush material found; the tool cannot open");
-                    return "trail tool: no vanilla brush material";
-                }
-                var prefab = ScriptableObject.CreateInstance<TerraformingPrefab>();
-                prefab.name = StrokePrefabName;
-                prefab.m_Type = TerraformingType.Shift;
-                prefab.m_Target = TerraformingTarget.None;   // load-bearing: nothing is ever applied to the terrain (header)
-                prefab.m_BrushMaterial = template.m_BrushMaterial;
-                if (!m_PrefabSystem.AddPrefab(prefab))
-                {
-                    Mod.Log.Warn($"{Tag}: PrefabSystem.AddPrefab refused {StrokePrefabName}");
-                    return "trail tool: AddPrefab refused";
-                }
-                m_StrokePrefab = prefab;
-                m_StrokePrefabEntity = m_PrefabSystem.GetEntity(prefab);
-                // T2a game slot: 3 strokes raised the terrain by up to 92 m along the strokes. Suspected cause (unverified): AddPrefab
-                // tags the entity Created, but PrefabInitializeSystem (PrefabUpdate, inside PrefabSystem.OnUpdate at the start of
-                // MainLoop) runs TerraformingPrefab.Initialize only on Created entities, and a prefab added later in the frame loses
-                // Created at that frame's cleanup (PrepareCleanUpSystem). TerraformingData then keeps its default {Shift, Height = 0}
-                // (TerraformingTarget.None is -1), which raises the terrain. So the data is written here, logged, and checked before
-                // every activation.
-                TerraformingData before = EntityManager.GetComponentData<TerraformingData>(m_StrokePrefabEntity);
-                EntityManager.SetComponentData(m_StrokePrefabEntity, new TerraformingData { m_Type = TerraformingType.Shift, m_Target = TerraformingTarget.None });
-                Mod.Log.Info($"{Tag}: registered {StrokePrefabName} (TerraformingPrefab, target None, brush material of {template.name}); "
-                    + $"TerraformingData before the write: type {before.m_Type}, target {before.m_Target}");
-            }
-            if (!EntityManager.HasComponent<TerraformingData>(m_StrokePrefabEntity)
-                || EntityManager.GetComponentData<TerraformingData>(m_StrokePrefabEntity).m_Target != TerraformingTarget.None)
-            {
-                Mod.Log.Warn($"{Tag}: {StrokePrefabName} TerraformingData target is not None; the tool stays closed (it would edit the terrain)");
-                return "trail tool: REFUSED (terraforming target not None)";
-            }
-            bool ok = m_ToolSystem.ActivatePrefabTool(m_StrokePrefab);
-            m_TerrainTool.brushSize = math.clamp(widthM > 0f ? widthM : m_WidthM, TrailRules.MinWidthM, TrailRules.MaxWidthM);
-            Mod.Log.Info($"{Tag} [open] {(ok ? "ok" : "REFUSED")} ({source}), width {m_TerrainTool.brushSize:F0} m");
-            return $"trail tool: {(ok ? "open" : "REFUSED")}, width {m_TerrainTool.brushSize:F0} m";
+            if (m_Disabled)
+                return "trail tool: disabled after an exception until the next load";
+            if (widthM > 0f)
+                m_WidthM = math.clamp(widthM, TrailRules.MinWidthM, TrailRules.MaxWidthM);
+            if (!Active)
+                m_ToolSystem.activeTool = this;
+            bool ok = Active;
+            Mod.Log.Info($"{Tag} [open] {(ok ? "ok" : "REFUSED")} ({source}), width {m_WidthM:F0} m");
+            return $"trail tool: {(ok ? "open" : "REFUSED")}, width {m_WidthM:F0} m";
         }
 
         internal string Deactivate(string source)
         {
             if (Active)
-                m_ToolSystem.activeTool = World.GetOrCreateSystemManaged<DefaultToolSystem>();
+                m_ToolSystem.activeTool = m_DefaultToolSystem;
             if (m_ZoomBarrier != null)
                 m_ZoomBarrier.blocked = false;
             Mod.Log.Info($"{Tag} [close] ({source})");
             return "trail tool: closed";
         }
 
+        /// <summary>The toggle key (TrailHotkeySystem): opens or closes the tool.</summary>
+        internal void Toggle(string source)
+        {
+            if (Active)
+                Deactivate(source);
+            else
+                Activate(0f, source);
+        }
+
         // ------------------------------------------------------------------------------------------------------------ update
 
-        protected override void OnUpdate()
+        protected override JobHandle OnUpdate(JobHandle inputDeps)
         {
+            applyMode = ApplyMode.None;   // nothing to apply: the tool emits no definitions; TrailSystem builds the entities
             if (!m_Game || m_Disabled)
-                return;
+                return inputDeps;
             try
             {
-                PollToggle();
-                if (!Active)
-                {
-                    if (m_WasActive)
-                        Closed();
-                    return;
-                }
-                if (!m_WasActive)
-                {
-                    m_WasActive = true;
-                    m_DrawnVersion = -1;
-                }
                 m_Frame++;
-                m_WidthM = m_TerrainTool.brushSize;
                 UpdateInput();
                 Draw();
             }
@@ -271,36 +219,23 @@ namespace SkiResortMod.Systems
                 m_Disabled = true;
                 if (m_ZoomBarrier != null)
                     m_ZoomBarrier.blocked = false;
-                Mod.Log.Error($"!!! {nameof(TrailStrokeToolSystem)} EXCEPTION — the trail tool is off until the next load (saved trails are " +
+                Mod.Log.Error($"!!! {nameof(TrailStrokeToolSystem)} EXCEPTION, the trail tool is off until the next load (saved trails are " +
                               $"untouched):\n{e}");
+                try { Deactivate("exception"); } catch (Exception) { /* logged above */ }
             }
-        }
-
-        private void PollToggle()
-        {
-            ProxyAction a = m_Toggle;
-            if (a == null || !a.WasPressedThisFrame())
-                return;
-            if (!m_KeyLogged)
-            {
-                m_KeyLogged = true;
-                Mod.Log.Info($"{Tag} [keys]: first press of {a.name} this load");
-            }
-            if (Active)
-                Deactivate("key");
-            else
-                Activate(0f, "key");
+            return inputDeps;
         }
 
         private void Closed()
         {
-            m_WasActive = false;
             if (m_ZoomBarrier != null)
                 m_ZoomBarrier.blocked = false;
-            m_Drawing = false;   // a stroke cut by a tool switch is dropped, never built
+            m_Drawing = false;
             m_Raw.Clear();
+            m_RawAtLive = -1;
             Current = null;
             m_RightDown = false;
+            m_HasCursor = false;
             ClearHover();
         }
 
@@ -316,18 +251,22 @@ namespace SkiResortMod.Systems
             {
                 float wheel = mouse.scroll.ReadValue().y;
                 if (wheel != 0f)
-                    m_TerrainTool.brushSize = math.clamp(m_TerrainTool.brushSize * (wheel > 0f ? SizeStep : 1f / SizeStep),
-                                                         TrailRules.MinWidthM, TrailRules.MaxWidthM);
+                    m_WidthM = math.clamp(m_WidthM * (wheel > 0f ? SizeStep : 1f / SizeStep), TrailRules.MinWidthM, TrailRules.MaxWidthM);
             }
             bool overWorld = InputManager.instance.controlOverWorld;
+            if (applyAction != null && applyAction.shouldBeEnabled != overWorld)
+                applyAction.shouldBeEnabled = overWorld;   // the left button belongs to the tool over the world (no vanilla click-through)
             if (ctrl && keyboard.zKey.wasPressedThisFrame && overWorld && !InputManager.instance.hasInputFieldFocus && !m_Drawing)
                 m_Trails.RequestUndo("Ctrl+Z");
 
+            float2 last = m_Cursor;
+            bool hadCursor = m_HasCursor;
             ReadCursor();
             bool down = mouse != null && mouse.leftButton.isPressed && (m_Drawing || overWorld);
             if (down)
             {
-                SampleBrushes();
+                if (m_HasCursor)
+                    TrailRules.AddSegment(m_Raw, m_Drawing && hadCursor ? last : m_Cursor, m_Cursor, m_WidthM);
                 m_Drawing = true;
                 if (m_Raw.Count != m_RawAtLive && m_Frame % LiveEveryFrames == 0)
                     Recompute();
@@ -357,42 +296,18 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The cursor in plan: the Brush of our prefab farthest from the last cursor (vanilla interpolates a drag from the last
-        /// point to the new one, GenerateBrushesSystem.cs:94-117; idle, there is one Brush at the cursor).</summary>
+        /// <summary>The cursor in plan: this frame's terrain raycast hit (ToolRaycastSystem, Terrain only). No hit (off the map, over
+        /// the UI): no cursor ring and no sample; the next hit continues the stroke from its last sample.</summary>
         private void ReadCursor()
         {
-            using (NativeArray<Brush> brushes = m_BrushQuery.ToComponentDataArray<Brush>(Allocator.Temp))
+            if (GetRaycastResult(out Entity _, out RaycastHit hit) && math.all(math.isfinite(hit.m_HitPosition)))
             {
-                float best = -1f;
-                float2 at = m_Cursor;
-                for (int i = 0; i < brushes.Length; i++)
-                {
-                    if (brushes[i].m_Tool != m_StrokePrefabEntity)
-                        continue;
-                    float2 p = brushes[i].m_Position.xz;
-                    float d = m_HasCursor ? math.distancesq(p, m_Cursor) : 0f;
-                    if (d > best)
-                    {
-                        best = d;
-                        at = p;
-                    }
-                }
-                m_HasCursor = best >= 0f;
-                m_Cursor = at;
+                m_Hit = hit.m_HitPosition;
+                m_Cursor = m_Hit.xz;
+                m_HasCursor = true;
+                return;
             }
-        }
-
-        private void SampleBrushes()
-        {
-            using (NativeArray<Brush> brushes = m_BrushQuery.ToComponentDataArray<Brush>(Allocator.Temp))
-            {
-                for (int i = 0; i < brushes.Length; i++)
-                {
-                    Brush b = brushes[i];
-                    if (b.m_Tool == m_StrokePrefabEntity)
-                        TrailRules.AddRaw(m_Raw, b.m_Position.x, b.m_Position.z, b.m_Size);
-                }
-            }
+            m_HasCursor = false;
         }
 
         private void Finish()
@@ -509,6 +424,13 @@ namespace SkiResortMod.Systems
                     buffer.DrawLine(e, e, 0f, projected, new Line3.Segment(d.Left[i - 1], d.Left[i]), hover ? 1.4f : 0.8f, round);
                     buffer.DrawLine(e, e, 0f, projected, new Line3.Segment(d.Right[i - 1], d.Right[i]), hover ? 1.4f : 0.8f, round);
                 }
+            }
+            if (m_HasCursor)
+            {
+                // The cursor: a ring of the trail width (our stand-in for the vanilla brush outline).
+                var ring = new UnityEngine.Color(1f, 1f, 1f, m_Drawing ? 0.9f : 0.6f);
+                buffer.DrawCircle(ring, new UnityEngine.Color(1f, 1f, 1f, 0.06f), math.clamp(m_WidthM * 0.02f, 0.4f, 3f), projected,
+                                  new float2(0f, 1f), m_Hit, m_WidthM);
             }
             if (Hover != Entity.Null && !m_Drawing && EntityManager.Exists(Hover) && EntityManager.HasBuffer<SkiTrailPoint>(Hover))
                 DrawSteepest(buffer, ref hd, m_Trails.ShapeOf(Hover), HoverProfile);

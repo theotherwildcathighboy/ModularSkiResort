@@ -72,11 +72,13 @@ namespace SkiResortMod.Systems
 
         // ---- the stroke (T1 S6 spike values)
         public const float RawMinStepM = 0.5f;       // raw brush samples closer than this to the last one are dropped
+        public const float StrokeStepShare = 0.25f;  // a drag is sampled every width x this (the vanilla brush drag density)
+        public const int MaxStrokeSamplesPerFrame = 256;
         public const float SmoothStepM = 2f;         // the resample step before the moving average
         public const float PointStepM = 10f;         // the saved point spacing (about; the points split the length evenly)
         public const float ControlEveryM = 50f;      // a control node about every 50 m, plus both ends
         public const float GradeWindowM = 30f;       // the rating window (the steepest 30 m)
-        public const float MinWidthM = 6f, MaxWidthM = 400f;   // = the brush size range of the tool
+        public const float MinWidthM = 6f, MaxWidthM = 400f;   // the width range of the trail tool
         public const float MinLengthM = 30f;         // shorter strokes are refused (one grade window)
         public const int MaxPoints = 4000;           // 40 km at 10 m: a guard, not a design limit
 
@@ -243,6 +245,28 @@ namespace SkiResortMod.Systems
                 return false;
             raw.Add(s);
             return true;
+        }
+
+        /// <summary>Samples the cursor's move of one frame: points every <c>size x StrokeStepShare</c> from the last kept sample (or
+        /// <paramref name="from"/> when there is none) to <paramref name="to"/>, the end point included, each through AddRaw. The same
+        /// density the vanilla brush drag had (one sample every size x 0.25 m), so a fast drag does not leave long straight chords.
+        /// Returns the number of samples kept. Capped at MaxStrokeSamplesPerFrame (a cursor jump across the map is not a stroke).</summary>
+        public static int AddSegment(List<float3> raw, float2 from, float2 to, float size)
+        {
+            float2 a = raw.Count > 0 ? raw[raw.Count - 1].xy : from;
+            float step = math.max(RawMinStepM, size * StrokeStepShare);
+            float len = math.distance(a, to);
+            int n = math.min(MaxStrokeSamplesPerFrame, math.max(1, (int)math.ceil(len / step)));
+            int kept = 0;
+            for (int i = 1; i <= n; i++)
+            {
+                float2 p = math.lerp(a, to, i / (float)n);
+                if (AddRaw(raw, p.x, p.y, size))
+                    kept++;
+            }
+            if (raw.Count == 0 && AddRaw(raw, to.x, to.y, size))
+                kept++;
+            return kept;
         }
 
         /// <summary>Raw samples (x, z, brush size = full width) to a trail shape: resample every SmoothStepM, a moving average over

@@ -1,7 +1,7 @@
 // The spine trails' life cycle (1.1, DECISIONS 691; PLAN-1.1 T2a): create, delete, undo, money, the sign link, the load census.
 // A trail is a prefab-less entity: SkiTrail (row 17) + SkiTrailPoint[] (row 18) + the reused shipped SkiRunBinding, SkiRunName and
 // SkiRulesStamp (same layouts, LAYOUT-REVIEW 3.3). Shape and money rules: TrailRules (pure, tests/TrailBatch + SaveBatch SL-TR).
-// Requests come from the trail tool (TrailStrokeToolSystem, Rendering) and the dev trigger (UIUpdate); this system applies them at
+// Requests come from the trail tool (TrailStrokeToolSystem, ToolUpdate) and the dev trigger (UIUpdate); this system applies them at
 // PostTool BEFORE SubElementDeleteSystem (Mod.cs; load-bearing: a Deleted tag must stand before ModificationSystem, gate LATEDELETE, so
 // SkiGladeCleanupSystem at Modification2 sees it the same frame; PostTool runs paused or not, ToolSystem.cs:251-257).
 //   * Create: TrailRules.Refusal, the fee by plan area (TrailRules.Fee), PlayerMoney (refused when the city cannot pay), the entity, the

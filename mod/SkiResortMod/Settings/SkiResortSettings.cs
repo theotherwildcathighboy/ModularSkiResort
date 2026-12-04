@@ -543,8 +543,9 @@ namespace SkiResortMod.Settings
         [SettingsUISection(SectionMain, GroupKeybindings)]
         public ProxyBinding ToggleSlopeOverlayBinding { get; set; }
 
-        /// <summary>1.1 T2a: opens or closes the trail tool (TrailStrokeToolSystem, which polls it in a loaded city). No default key, as
-        /// ToggleSlopeOverlay (the default-chord rule): the build-strip tile comes with T5, until then the player binds a key in Options.</summary>
+        /// <summary>1.1 T2a: opens or closes the trail tool (TrailStrokeToolSystem; TrailHotkeySystem polls the key in a loaded city).
+        /// No default key, as ToggleSlopeOverlay (the default-chord rule): the build-strip tile comes with T5, until then the player
+        /// binds a key in Options.</summary>
         [SettingsUIKeyboardBinding(ActToggleTrailTool)]
         [SettingsUISection(SectionMain, GroupKeybindings)]
         public ProxyBinding ToggleTrailToolBinding { get; set; }

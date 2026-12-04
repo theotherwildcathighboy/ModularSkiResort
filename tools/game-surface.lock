@@ -456,10 +456,6 @@ type Game.Prefabs.SurfaceData struct ecdda11976
 type Game.Prefabs.SurfacePrefab class cd5a3227a6
 type Game.Prefabs.TaxiwayData struct d29fe60af9 m_SpeedLimit:float m_Flags:TaxiwayFlags
 type Game.Prefabs.TaxiwayFlags enum b940614bbc Runway=1 Airspace=2
-type Game.Prefabs.TerraformingData struct 1fb813a8a1 m_Type:TerraformingType m_Target:TerraformingTarget
-type Game.Prefabs.TerraformingPrefab class 0ec84dcd39
-type Game.Prefabs.TerraformingTarget enum 97f53bfe65 None=-1 Height=0 Ore=1 Oil=2 FertileLand=3 GroundWater=4 Material=5
-type Game.Prefabs.TerraformingType enum 713c261447 Shift=0 Level=1 Soften=2 Slope=3 Count=4
 type Game.Prefabs.TerrainComposition struct cdaa4110fe m_WidthOffset:float2 m_ClipHeightOffset:float2 m_MinHeightOffset:float3 m_MaxHeightOffset:float3
 type Game.Prefabs.ThemePrefab class c18c0532da
 type Game.Prefabs.ToolErrorData struct 3488cdeabc m_Error:ErrorType m_Flags:ToolErrorFlags
@@ -638,7 +634,6 @@ type Game.Simulation.WorkerSystem class f8190f8dc7
 type Game.SystemUpdatePhase enum d19d8ab79d Invalid=-1 MainLoop=0 LateUpdate=1 Modification1=2 Modification2=3 Modification2B=4 Modification3=5 Modification4=6 Modification4B=7 Modification5=8 ModificationEnd=9 PreSimulation=10 PostSimulation=11 GameSimulation=12 EditorSimulation=13 Rendering=14 PreTool=15 PostTool=16 ToolUpdate=17 ClearTool=18 ApplyTool=19 Serialize=20 Deserialize=21 UIUpdate=22 UITooltip=23 PrefabUpdate=24 DebugGizmos=25 LoadSimulation=26 PreCulling=27 CompleteRendering=28 Raycast=29 PrefabReferences=30 Cleanup=31
 type Game.Tools.AgeMask enum 8ce860139e None=0 Sapling=1 Young=2 Mature=4 Elderly=8 Dead=16 AllGame=15 AllEditor=31
 type Game.Tools.ApplyAreasSystem class 829bc5903b
-type Game.Tools.ApplyBrushesSystem class e2e3623cf5
 type Game.Tools.ApplyMode enum 246396531d None=0 Apply=1 Clear=2
 type Game.Tools.ApplyNetSystem class 9b1b809bb4
 type Game.Tools.ApplyObjectsSystem class 5b0cfcdc52
@@ -657,7 +652,6 @@ type Game.Tools.Error struct a2d69ceeeb burst:r:SkiRunOutlineSystem
 type Game.Tools.ErrorSeverity enum aac8215bf4 None=0 Override=1 Warning=2 Error=3 Cancel=4 CancelError=5
 type Game.Tools.ErrorType enum 0f5d951d7c burst:r:SkiRunOutlineSystem None=0 OverlapExisting=1 InvalidShape=2 NotEnoughMoney=3 PathfindFailed=4 NoRoadAccess=5 NoCarAccess=6 NoPedestrianAccess=7 LongDistance=8 TightCurve=9 NoTrainAccess=10 NoTrackAccess=11 AlreadyUpgraded=12 InWater=13 NoCargoAccess=14 NoWater=15 ExceedsCityLimits=16 NotOnShoreline=17 AlreadyExists=18 ShortDistance=19 LowElevation=20 SmallArea=21 SteepSlope=22 ExceedsLotLimits=23 NotOnBorder=24 NoGroundWater=25 OnFire=26 NoPortAccess=27 NotEnoughClearance=28 NoBicycleAccess=29 NotEditable=30 NotAllowedOnNet=31 BlocksConnection=32 Count=33
 type Game.Tools.GenerateAreasSystem class e7657eecd8
-type Game.Tools.GenerateBrushesSystem class 2a8cad5760
 type Game.Tools.GenerateEdgesSystem class bcd6615063
 type Game.Tools.GenerateNodesSystem class 3d781a185b
 type Game.Tools.GenerateObjectsSystem class 5914204906
@@ -819,7 +813,6 @@ anchor StationFacingRefusalSystem before Game.Tools.ValidationSystem.Components 
 anchor StationFacingTooltipSystem after Game.UI.Tooltip.TempCostTooltipSystem UITooltip
 anchor StationLvMarkerSystem before Game.Rendering.OverlayRenderSystem Rendering
 anchor TowerLeanSystem after Game.Objects.AlignSystem Modification4
-anchor TrailStrokeToolSystem before Game.Rendering.OverlayRenderSystem Rendering
 anchor TrailSystem before Game.Objects.SubElementDeleteSystem PostTool
 anchor TrailTooltipSystem after Game.UI.Tooltip.TempCostTooltipSystem UITooltip
 anchor TrainBoneSystem after Game.Rendering.InitializeBonesSystem Rendering

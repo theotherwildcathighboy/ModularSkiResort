@@ -66,6 +66,8 @@ jobs:
         run: node tools/check-ui-phase-deletes.js
       - name: Trails are deleted with the Deleted tag (no DestroyEntity in trail code; self-test plants one)
         run: node tools/check-trail-deletes.js --self-test && node tools/check-trail-deletes.js
+      - name: Trail tool never writes the terrain (no terrain tool, terraforming or brush type in Trail*.cs)
+        run: node tools/check-trail-terrain.js --self-test && node tools/check-trail-terrain.js
       - name: Name-only PrefabID lookups (scan fallback or reason marker; version-0 dependencies)
         run: node tools/check-prefab-id.js
       - name: Run prop placer rules

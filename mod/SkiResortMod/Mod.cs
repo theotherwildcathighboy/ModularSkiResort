@@ -508,12 +508,13 @@ namespace SkiResortMod
 #if SKI_DEV
             updateSystem.UpdateAt<QuickRunsDevUISystem>(SystemUpdatePhase.UIUpdate);   // dev builds only (SKI_DEV)
 #endif
-            // Spine trails (1.1, PLAN-1.1 T2a). The trail tool: stroke sampling, the width wheel, the toggle key, hover, right-click delete,
-            // Ctrl+Z and the overlay in Rendering before OverlayRenderSystem (load-bearing: this frame's overlay buffer, and the frame's Brush
-            // entities exist by then; BrushRenderSystem draws them in the same phase). Its tooltip after TempCostTooltipSystem (load-bearing:
-            // TooltipUISystem clears the mouse group each frame, TooltipUISystem.cs:48-55). TrailSystem (the life cycle) is registered with
-            // the PostTool deletes below.
-            updateSystem.UpdateBefore<TrailStrokeToolSystem, Game.Rendering.OverlayRenderSystem>(SystemUpdatePhase.Rendering);
+            // Spine trails (1.1, PLAN-1.1 T2a). The trail tool: our own ToolBaseSystem (terrain raycast only, never writes the terrain;
+            // preflight TRAILTERRAIN) with stroke sampling, the width wheel, hover, right-click delete, Ctrl+Z and the overlay, at ToolUpdate
+            // like the other tools (ToolSystem ticks only the active tool). Its toggle key in TrailHotkeySystem at UIUpdate (an inactive tool
+            // never ticks). Its tooltip after TempCostTooltipSystem (load-bearing: TooltipUISystem clears the mouse group each frame,
+            // TooltipUISystem.cs:48-55). TrailSystem (the life cycle) is registered with the PostTool deletes below.
+            updateSystem.UpdateAt<TrailStrokeToolSystem>(SystemUpdatePhase.ToolUpdate);
+            updateSystem.UpdateAt<TrailHotkeySystem>(SystemUpdatePhase.UIUpdate);
             updateSystem.UpdateAfter<TrailTooltipSystem, Game.UI.Tooltip.TempCostTooltipSystem>(SystemUpdatePhase.UITooltip);
 #if SKI_DEV
             // The trails' dev trigger (dev builds only): it queues at UIUpdate (the dev triggers' idiom) and hands requests to TrailSystem.
