@@ -81,6 +81,8 @@ jobs:
           node tools/game-surface-check.js --self-test
           node tools/game-surface-check.js
           node tools/layout-guard-gen.js --check
+      - name: Spare rule (no new T over an existing persisted value)
+        run: node tools/check-spare-rule.js --self-test && node tools/check-spare-rule.js
       - name: Prefab-keyed lodge lookups reviewed for merged buildings
         run: node tools/check-lodge-identity.js
       - name: Listing text matches DESCRIPTION.md

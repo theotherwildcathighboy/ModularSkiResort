@@ -40,6 +40,7 @@
 #  12b3. ARCHSWAP - tools/check-archetype-swap.js: no released prefab's mesh rows point to meshes that need archetype components
 #                  (MeshColor, Stack, Skeleton, Momentum, PlaybackLayer, Emissive, Animated) its meshes did not need at a release
 #                  tag; old saves never get them (T256 F1). Bones on Ski prefabs are covered by BoneRetrofitSystem. Needs the tags.
+#  12c2. SPARERULE - tools/check-spare-rule.js: every `new SkiCustodyVehicle(` (a spare-rule type) carries `// SPARE-OK: <reason>`.
 #  12e. GAMESURFACE - tools/game-surface-check.js: the code, prefabs and vanilla references against tools/game-surface.lock.
 #                  It also checks the lock against the decompile of its game version, when that tree is beside the repo (patch readiness).
 #  12e2. LAYOUTGUARD - tools/layout-guard-gen.js --check: mod/SkiResortMod/Systems/GameLayoutTable.cs (the Burst-held vanilla structs the
@@ -914,6 +915,14 @@ if ($LASTEXITCODE -ne 0) {
     foreach ($l in $liOut) { $rows.Add("FAIL  LODGEID $l"); $failures++ }
 } else {
     $rows.Add("OK    LODGEID $(($liOut | Select-Object -Last 1))")
+}
+
+# ---- 12c2. SPARERULE: no `new T(...)` of a spare-rule type over an existing value (layout review P3, R1 1.0.6) -------------------
+$srOut = @(Invoke-Node (Join-Path $PSScriptRoot "check-spare-rule.js"))
+if ($LASTEXITCODE -ne 0) {
+    foreach ($l in $srOut) { $rows.Add("FAIL  SPARERULE $l"); $failures++ }
+} else {
+    $rows.Add("OK    SPARERULE $(($srOut | Select-Object -Last 1))")
 }
 
 # ---- 12e. GAMESURFACE: the mod's whole dependency on Game.dll against tools/game-surface.lock (patch readiness, 2026-11-03) ------
