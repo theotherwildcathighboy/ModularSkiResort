@@ -5100,7 +5100,8 @@ def run_gondola_split(args):
     remap = {}
     if ENVELOPE:                       # GD_ENVELOPE: the shipped atlas first, then the jaw edit
         src_dir = os.path.abspath(args.remap_from)
-        for o, sn in ((ob, shipped[0]), (og, shipped[1])):
+        # T316: under the mark the body is baked (the shipped body atlas holds the old glyph); only the grip remaps
+        for o, sn in ((ob, shipped[0]), (og, shipped[1])) if EMBLEM != "mark" else ((og, shipped[1]),):
             remap[o.name] = dict(gondola_shipped_uvs(o, os.path.join(src_dir, sn, sn + ".fbx")),
                                  dir=os.path.join(src_dir, sn))
         added = gondola_envelope_jaw(og, args.outboard, G["rope"] - gz0)
@@ -5158,7 +5159,8 @@ def run_gondola_split(args):
                                  "note": "split grip: base pivot = the cheek bottom; the rope point "
                                          "and the pin are relative to it"})
     if ENVELOPE:                       # no bake. The unchanged body goes to _unchanged/ (pair LODs only)
-        cfg_b.update(remap=remap[nb], out_root=os.path.join(os.path.abspath(args.out), "_unchanged"))
+        if EMBLEM != "mark":           # T316: the mark body is a new bake (SkiGondolaCabin8C), not the unchanged B
+            cfg_b.update(remap=remap[nb], out_root=os.path.join(os.path.abspath(args.out), "_unchanged"))
         cfg_g.update(remap=remap[ng], manifest_extra={"envelope": dict(
             GD_ENVELOPE, remap={k: v for k, v in remap[ng].items() if k != "dir"})})
     for nm, obj, src, cfg, table in ((nb, ob, src_b, cfg_b, table_b), (ng, og, src_g, cfg_g, table_g)):
