@@ -25,6 +25,19 @@ Template (copy above the newest entry):
 Notes...
 ```
 
+## 1.1.0 (unreleased)
+
+- Save compatible with previous: yes
+- Layout versions: Binding 1, TreeMember 2, SeasonPass 1, HistoryMonth 2, MonthInProgress 2, RunPropMember 1, RunPropSettings 1, LodgeNumber 1, TrackSnow 1, RunName 1, MergedLodge 1, TrackPack 2, RulesStamp 1, PassPlan 1, PassArea 1, Trail 1, TrailPoint 1
+- Do not load in older versions: yes
+
+**Trails:**
+- Trails are drawn with a brush stroke: drag along the slope, and Ctrl + mouse wheel sets the width.
+- The trail tool opens with its own key. Set one under Options, Keybindings: it has no default key.
+- A trail costs its build fee by width and length. Deleting it refunds everything it paid.
+- A right click deletes a trail, and Ctrl+Z undoes the last trail change.
+- Delete all ski resort content removes trails too.
+
 ## 1.0.5 (PDX version 6, 2026-12-03)
 
 - Save compatible with previous: yes

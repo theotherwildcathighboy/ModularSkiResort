@@ -1,0 +1,461 @@
+// Pure rules of the spine trails (1.1, DECISIONS 691; PLAN-1.1 T2a, LAYOUT-REVIEW rows 17 / 18, T0-SPIKES W16).
+// A trail is a prefab-less entity: SkiTrail (row 17) + a SkiTrailPoint buffer (row 18) + the reused SkiRunBinding, SkiRunName and
+// SkiRulesStamp. Every number a system or the tool needs about a trail comes from here, so tests/TrailBatch can pin it:
+//   * the save contract of the shape: THE SPINE IS THE POLYLINE THROUGH THE SAVED POINTS (cm, order = skiing direction), one width per
+//     point with the spine centered between the walls (W16). The smoothing that made the points is not a contract: a later version may
+//     smooth better without a layout change. Handles (T2b) move control nodes (PointControl) and regenerate the points between them.
+//   * the stroke smoothing (from the T1 spike S6, T1-SPIKES): raw brush samples -> points every PointStepM of arc;
+//   * the profile: length, drop, the steepest GradeWindowM window (where it lies), the rating band;
+//   * money: the fee by plan area (width x length) with the 1.0.x fee table (SkiRunFees), m_Paid as the truth for refunds and deltas;
+//   * the tool readouts: capacity (skiers at once) and winter snow reliability.
+// Pure file: System + Unity.Mathematics only (net48 mod and the net8 host). No ECS, no Unity engine types.
+
+using System;
+using System.Collections.Generic;
+using Unity.Mathematics;
+
+namespace SkiResortMod.Systems
+{
+    /// <summary>A trail shape in meters (the unsaved, float side of SkiTrailPoint): positions in plan, one full width per point, point
+    /// flags. Order = skiing direction.</summary>
+    public sealed class TrailShape
+    {
+        public float2[] Pos;
+        public float[] Width;
+        public int[] Flags;
+
+        public int Count => Pos == null ? 0 : Pos.Length;
+
+        public TrailShape(int n)
+        {
+            Pos = new float2[n];
+            Width = new float[n];
+            Flags = new int[n];
+        }
+    }
+
+    /// <summary>A trail's profile on the terrain (never saved: the terrain is the truth).</summary>
+    public struct TrailProfile
+    {
+        public float LengthM, AreaM2, DropM, TopM, BottomM, MeanGrade, MaxGrade, MinWidthM, MaxWidthM;
+        /// <summary>The steepest window: its start and end as arc lengths (m) along the spine.</summary>
+        public float SteepFromM, SteepToM;
+        public SlopeBand Band;
+    }
+
+    public static class TrailRules
+    {
+        // ---- SkiTrail.m_Kind (saved: never renumber). 0 = unknown. Reserved (LAYOUT-REVIEW 3.3): 5 glade, 6 park, 7 moguls, 8 race,
+        //      9 tubing. Snowmaking and night lights are flags, not kinds.
+        public const byte TrailUnknown = 0, TrailGroomed = 1, TrailNatural = 2, TrailCatTrack = 3, TrailBowl = 4;
+
+        // ---- SkiTrail.m_Flags bits (saved). Bits 8 and up are reserved (park, moguls, race, avalanche control). A writer changes only
+        //      its own bits (spare rule P3, SkiTrail.WithFlags).
+        public const int FlagSignsOff = 1 << 0;      // T7: no generated signs on this trail
+        public const int FlagClosed = 1 << 1;        // closed by the player
+        public const int FlagSnowmaking = 1 << 2;    // snowmaking on this trail
+        public const int FlagLights = 1 << 3;        // night lights on this trail
+        public const int GroomingPlanMask = 3 << 4;  // T3: grooming plan (0 = nightly)
+        public const int FlagTwoWay = 1 << 6;        // cat tracks (T2b)
+        public const int FlagOpen = 1 << 7;          // T3: the saved open state, so a load does not flicker (as SkiTrackPack)
+        public const int FeatureMask = FlagSnowmaking | FlagLights;
+
+        // ---- SkiTrailPoint.m_Flags bits (saved). Bit 3 and 4 are reserved by the layout review ("no sign here", rope line).
+        public const int PointControl = 1 << 0;      // a control node (a handle in T2b); points without it are generated between
+        public const int PointCorner = 1 << 1;       // a hard corner (no smoothing through it)
+        public const int PointWidthByHand = 1 << 2;  // the width was set by hand (an auto-width pass leaves it)
+        public const int PointNoSign = 1 << 3;       // reserved
+        public const int PointRope = 1 << 4;         // reserved
+
+        /// <summary>SkiTrail.m_StepCm of a new trail: one SkiTrailSnow element per 10 m of arc (T0 S0; P6).</summary>
+        public const int DefaultStepCm = 1000;
+
+        // ---- the stroke (T1 S6 spike values)
+        public const float RawMinStepM = 0.5f;       // raw brush samples closer than this to the last one are dropped
+        public const float SmoothStepM = 2f;         // the resample step before the moving average
+        public const float PointStepM = 10f;         // the saved point spacing (about; the points split the length evenly)
+        public const float ControlEveryM = 50f;      // a control node about every 50 m, plus both ends
+        public const float GradeWindowM = 30f;       // the rating window (the steepest 30 m)
+        public const float MinWidthM = 6f, MaxWidthM = 400f;   // = the brush size range of the tool
+        public const float MinLengthM = 30f;         // shorter strokes are refused (one grade window)
+        public const int MaxPoints = 4000;           // 40 km at 10 m: a guard, not a design limit
+
+        /// <summary>Undo depth of the trail tool (create and delete, this session only; cleared at load).</summary>
+        public const int UndoDepth = 16;
+
+        // ---- encoding (cm)
+
+        public static int ToCm(float m)
+        {
+            if (float.IsNaN(m) || float.IsInfinity(m))
+                return 0;
+            double cm = Math.Round(m * 100.0);
+            return cm > int.MaxValue ? int.MaxValue : cm < int.MinValue ? int.MinValue : (int)cm;
+        }
+
+        public static float FromCm(int cm) => cm / 100f;
+
+        // ---- features and money
+
+        /// <summary>The 1.0.x feature view of a trail: groomed / natural piste, cat track; snowmaking and lights from the flags. A bowl
+        /// counts as a natural piste until T4 says otherwise. Unknown kinds: RunFeatures.Unknown (no fee, no capacity).</summary>
+        public static RunFeatures FeaturesOf(byte kind, int flags)
+        {
+            bool snow = (flags & FlagSnowmaking) != 0, lights = (flags & FlagLights) != 0;
+            switch (kind)
+            {
+                case TrailGroomed: return RunFeatures.Of(RunBase.Piste, true, snow, lights);
+                case TrailNatural: return RunFeatures.Of(RunBase.Piste, false, false, false);
+                case TrailBowl: return RunFeatures.Of(RunBase.Piste, false, false, false);
+                case TrailCatTrack: return RunFeatures.Of(RunBase.CatTrack, true, snow, lights);
+                default: return RunFeatures.Unknown;
+            }
+        }
+
+        /// <summary>The build fee of a trail: the 1.0.x one-time run fee (SkiRunFees) by plan area = width x length, every feature step
+        /// it has included. -1 for an unknown kind. The same rule T0 S1 used for the refund table, so a converted run's paid fee and a
+        /// drawn trail's fee agree within rounding.</summary>
+        public static int Fee(byte kind, int flags, float areaM2) => SkiRunFees.Fee(FeaturesOf(kind, flags), areaM2);
+
+        /// <summary>The paid-steps bits a new trail's SkiRunBinding carries (SkiRunFees.PaidSteps): every step its fee included.</summary>
+        public static byte PaidStepsOf(byte kind, int flags) => SkiRunFees.StepsOf(FeaturesOf(kind, flags));
+
+        /// <summary>What an edit (a width change, a reshape, a feature added) costs: the new fee minus what the trail paid so far, never
+        /// below 0. A smaller trail is not refunded now: m_Paid keeps the most it ever paid and the delete refunds it all. So any
+        /// sequence of edits pays exactly the fee of the largest version (the 1.0.x StepCharge idea). <paramref name="newPaid"/> is the
+        /// m_Paid to write.</summary>
+        public static int EditCharge(int paid, int newFee, out int newPaid)
+        {
+            int p = paid > 0 ? paid : 0;
+            int charge = newFee > p ? newFee - p : 0;
+            newPaid = p + charge;
+            return charge;
+        }
+
+        /// <summary>The refund of a deleted trail: everything it paid (SkiTrail.m_Paid), never a fee recomputed from today's rates (a
+        /// balance change or a rules sync must not change a refund). Negative or zero: nothing.</summary>
+        public static int Refund(int paid) => paid > 0 ? paid : 0;
+
+        /// <summary>Can the city pay <paramref name="cost"/>? Unlimited money reads PlayerMoney.kMaxMoney. A free action always passes.</summary>
+        public static bool CanPay(long money, int cost) => cost <= 0 || money >= cost;
+
+        /// <summary>Skiers a day on the trail, the hub's capacity rule (SkiResortScore.RunSkiersPerDay without the served and open
+        /// factors): ha x skiers per ha by band (45 / 25 / 15 / 7.5) x the natural (0.5) or cat track (0.25) factor. Flat: 0.</summary>
+        public static int Capacity(SlopeBand band, byte kind, int flags, float areaM2)
+        {
+            RunFeatures f = FeaturesOf(kind, flags);
+            if (!f.Known || !(areaM2 > 0f))
+                return 0;
+            double area = areaM2 < SkiResortScore.MaxCapacityAreaM2 ? areaM2 : SkiResortScore.MaxCapacityAreaM2;
+            double skiers = area / 10000.0 * SkiResortScore.SkiersPerHa(SkiResortScore.BandState.Rated,(byte)band) * SkiResortScore.SkiersFactorOf(f);
+            return (int)Math.Floor(skiers + 0.5);
+        }
+
+        // ---- geometry
+
+        /// <summary>The spine length in plan (m): the polyline through the points.</summary>
+        public static float LengthM(TrailShape s)
+        {
+            float len = 0f;
+            for (int i = 1; i < s.Count; i++)
+                len += math.distance(s.Pos[i - 1], s.Pos[i]);
+            return len;
+        }
+
+        /// <summary>The plan area (m2): each segment's length x the mean of its two widths.</summary>
+        public static float AreaM2(TrailShape s)
+        {
+            double a = 0.0;
+            for (int i = 1; i < s.Count; i++)
+                a += math.distance(s.Pos[i - 1], s.Pos[i]) * 0.5 * (s.Width[i - 1] + s.Width[i]);
+            return (float)a;
+        }
+
+        /// <summary>The arc length (m) at each point.</summary>
+        public static float[] Arc(float2[] pos)
+        {
+            var arc = new float[pos.Length];
+            for (int i = 1; i < pos.Length; i++)
+                arc[i] = arc[i - 1] + math.distance(pos[i - 1], pos[i]);
+            return arc;
+        }
+
+        /// <summary>The segment index k with arc[k] &lt;= s &lt;= arc[k + 1] (binary search; s clamped to the ends).</summary>
+        public static int SegmentAt(float[] arc, float s)
+        {
+            int n = arc.Length;
+            if (n < 2 || s <= arc[0])
+                return 0;
+            if (s >= arc[n - 1])
+                return n - 2;
+            int lo = 0, hi = n - 1;
+            while (hi - lo > 1)
+            {
+                int mid = (lo + hi) >> 1;
+                if (arc[mid] <= s)
+                    lo = mid;
+                else
+                    hi = mid;
+            }
+            return lo;
+        }
+
+        /// <summary>Distance in plan from <paramref name="p"/> to the spine, the arc length of the closest spine point and the full width
+        /// there. float.MaxValue for a shape with no segment.</summary>
+        public static float DistanceToSpine(TrailShape s, float2 p, out float atM, out float widthM)
+        {
+            float best = float.MaxValue, run = 0f;
+            atM = 0f;
+            widthM = 0f;
+            for (int i = 1; i < s.Count; i++)
+            {
+                float2 a = s.Pos[i - 1], b = s.Pos[i];
+                float2 ab = b - a;
+                float len2 = math.lengthsq(ab);
+                float t = len2 > 1e-8f ? math.saturate(math.dot(p - a, ab) / len2) : 0f;
+                float d = math.distance(p, a + ab * t);
+                float seg = math.sqrt(len2);
+                if (d < best)
+                {
+                    best = d;
+                    atM = run + seg * t;
+                    widthM = math.lerp(s.Width[i - 1], s.Width[i], t);
+                }
+                run += seg;
+            }
+            return best;
+        }
+
+        /// <summary>True when <paramref name="p"/> lies on the trail: within half its width of the spine (plus a pick margin).</summary>
+        public static bool Hits(TrailShape s, float2 p, float marginM, out float distanceM)
+        {
+            distanceM = DistanceToSpine(s, p, out _, out float w);
+            return distanceM <= w * 0.5f + marginM;
+        }
+
+        // ---- the stroke
+
+        /// <summary>Adds a raw sample (x, z, brush size) unless it lies closer than RawMinStepM to the last kept one. True when kept.</summary>
+        public static bool AddRaw(List<float3> raw, float x, float z, float size)
+        {
+            var s = new float3(x, z, size);
+            if (raw.Count > 0 && math.distance(raw[raw.Count - 1].xy, s.xy) < RawMinStepM)
+                return false;
+            raw.Add(s);
+            return true;
+        }
+
+        /// <summary>Raw samples (x, z, brush size = full width) to a trail shape: resample every SmoothStepM, a moving average over
+        /// about half the mean width (3 passes, ends fixed), then points every ~PointStepM (the length split evenly) with the averaged
+        /// width clamped to [MinWidthM, MaxWidthM], control nodes at both ends and about every ControlEveryM. Null when shorter than two
+        /// smoothing steps. Deterministic: the same samples give the same shape.</summary>
+        public static TrailShape Smooth(IReadOnlyList<float3> raw)
+        {
+            if (raw == null || raw.Count < 2)
+                return null;
+            var arc = new float[raw.Count];
+            for (int i = 1; i < raw.Count; i++)
+                arc[i] = arc[i - 1] + math.distance(raw[i - 1].xy, raw[i].xy);
+            float len = arc[arc.Length - 1];
+            if (!(len >= SmoothStepM * 2f))
+                return null;
+            int m = (int)math.ceil(len / SmoothStepM) + 1;
+            var pos = new float2[m];
+            var size = new float[m];
+            int seg = 0;
+            for (int k = 0; k < m; k++)
+            {
+                float at = math.min(len, k * SmoothStepM);
+                while (seg < raw.Count - 2 && arc[seg + 1] < at)
+                    seg++;
+                float f = math.saturate((at - arc[seg]) / math.max(1e-4f, arc[seg + 1] - arc[seg]));
+                pos[k] = math.lerp(raw[seg].xy, raw[seg + 1].xy, f);
+                size[k] = math.lerp(raw[seg].z, raw[seg + 1].z, f);
+            }
+            float meanSize = 0f;
+            for (int k = 0; k < m; k++)
+                meanSize += size[k];
+            meanSize /= m;
+            int half = math.max(1, (int)math.round(math.clamp(meanSize * 0.5f, 4f, 24f) / SmoothStepM / 2f));
+            for (int pass = 0; pass < 3; pass++)
+            {
+                var np = new float2[m];
+                var ns = new float[m];
+                for (int k = 0; k < m; k++)
+                {
+                    if (k == 0 || k == m - 1)
+                    {
+                        np[k] = pos[k];
+                        ns[k] = size[k];
+                        continue;
+                    }
+                    int a = math.max(0, k - half), b = math.min(m - 1, k + half);
+                    float2 sp = 0f;
+                    float ss = 0f;
+                    for (int j = a; j <= b; j++)
+                    {
+                        sp += pos[j];
+                        ss += size[j];
+                    }
+                    np[k] = sp / (b - a + 1);
+                    ns[k] = ss / (b - a + 1);
+                }
+                pos = np;
+                size = ns;
+            }
+            float[] s = Arc(pos);
+            float total = s[m - 1];
+            int pc = math.max(2, (int)math.ceil(total / PointStepM) + 1);
+            if (pc > MaxPoints)
+                pc = MaxPoints;
+            var shape = new TrailShape(pc);
+            int at2 = 0;
+            int controlEvery = math.max(1, (int)math.round(ControlEveryM / (total / (pc - 1))));
+            for (int k = 0; k < pc; k++)
+            {
+                float target = math.min(total, k * total / (pc - 1));
+                while (at2 < m - 2 && s[at2 + 1] < target)
+                    at2++;
+                float f = math.saturate((target - s[at2]) / math.max(1e-4f, s[at2 + 1] - s[at2]));
+                shape.Pos[k] = math.lerp(pos[at2], pos[at2 + 1], f);
+                shape.Width[k] = math.clamp(math.lerp(size[at2], size[at2 + 1], f), MinWidthM, MaxWidthM);
+                shape.Flags[k] = k == 0 || k == pc - 1 || k % controlEvery == 0 ? PointControl : 0;
+            }
+            return shape;
+        }
+
+        /// <summary>A straight trail from a to b with points every ~PointStepM (scripted tests, the dev trigger).</summary>
+        public static TrailShape Line(float2 a, float2 b, float widthM)
+        {
+            float len = math.distance(a, b);
+            int pc = math.clamp((int)math.ceil(len / PointStepM) + 1, 2, MaxPoints);
+            var shape = new TrailShape(pc);
+            int controlEvery = math.max(1, (int)math.round(ControlEveryM / PointStepM));
+            for (int k = 0; k < pc; k++)
+            {
+                shape.Pos[k] = math.lerp(a, b, (float)k / (pc - 1));
+                shape.Width[k] = math.clamp(widthM, MinWidthM, MaxWidthM);
+                shape.Flags[k] = k == 0 || k == pc - 1 || k % controlEvery == 0 ? PointControl : 0;
+            }
+            return shape;
+        }
+
+        /// <summary>Why a shape cannot become a trail, or null when it can: too few points, too many, too short, a non-finite value or a
+        /// width out of range. The key names a LocaleEN line SkiResort.Trail.REFUSE_*.</summary>
+        public static string Refusal(TrailShape s)
+        {
+            if (s == null || s.Count < 2)
+                return "REFUSE_SHORT";
+            if (s.Count > MaxPoints)
+                return "REFUSE_LONG";
+            for (int i = 0; i < s.Count; i++)
+            {
+                if (!math.all(math.isfinite(s.Pos[i])) || !math.isfinite(s.Width[i]))
+                    return "REFUSE_SHAPE";
+                if (s.Width[i] < MinWidthM - 0.01f || s.Width[i] > MaxWidthM + 0.01f)
+                    return "REFUSE_SHAPE";
+            }
+            return LengthM(s) < MinLengthM ? "REFUSE_SHORT" : null;
+        }
+
+        // ---- the profile
+
+        /// <summary>The profile over the terrain: heights every SmoothStepM along the spine (<paramref name="heightAt"/> = the terrain
+        /// height at a plan point), the drop (first minus last), the mean grade, and the steepest GradeWindowM window of the spine with its
+        /// place (the tool marks it). The band is SkiSlopeClassifier.BandOf(the steepest window's grade), the trail's rating while
+        /// SkiTrail.m_Rating is 0.</summary>
+        public static TrailProfile Profile(TrailShape s, Func<float2, float> heightAt)
+        {
+            var p = new TrailProfile { MinWidthM = float.MaxValue };
+            if (s == null || s.Count < 2)
+                return default;
+            float[] arc = Arc(s.Pos);
+            float total = arc[arc.Length - 1];
+            p.LengthM = total;
+            p.AreaM2 = AreaM2(s);
+            for (int i = 0; i < s.Count; i++)
+            {
+                p.MinWidthM = math.min(p.MinWidthM, s.Width[i]);
+                p.MaxWidthM = math.max(p.MaxWidthM, s.Width[i]);
+            }
+            int m = math.max(2, (int)math.ceil(total / SmoothStepM) + 1);
+            var h = new float[m];
+            var at = new float[m];
+            p.TopM = float.MinValue;
+            p.BottomM = float.MaxValue;
+            for (int k = 0; k < m; k++)
+            {
+                float d = math.min(total, k * total / (m - 1));
+                at[k] = d;
+                h[k] = heightAt != null ? heightAt(PointAt(s.Pos, arc, d)) : 0f;
+                p.TopM = math.max(p.TopM, h[k]);
+                p.BottomM = math.min(p.BottomM, h[k]);
+            }
+            p.DropM = h[0] - h[m - 1];
+            p.MeanGrade = total > 1f ? math.abs(p.DropM) / total : 0f;
+            // the steepest window: GradeWindowM of arc (or the whole trail when shorter)
+            float window = math.min(GradeWindowM, total);
+            int j = 0;
+            for (int i = 0; i < m; i++)
+            {
+                if (j < i)
+                    j = i;
+                while (j < m - 1 && at[j] - at[i] < window - 1e-3f)
+                    j++;
+                float run = at[j] - at[i];
+                if (run < window - 1e-3f || run <= 0.5f)
+                    break;
+                float g = math.abs(h[i] - h[j]) / run;
+                if (g > p.MaxGrade)
+                {
+                    p.MaxGrade = g;
+                    p.SteepFromM = at[i];
+                    p.SteepToM = at[j];
+                }
+            }
+            p.Band = SkiSlopeClassifier.BandOf(p.MaxGrade);
+            return p;
+        }
+
+        /// <summary>The plan point at arc length <paramref name="d"/> (clamped to the ends).</summary>
+        public static float2 PointAt(float2[] pos, float[] arc, float d)
+        {
+            int k = SegmentAt(arc, d);
+            float seg = arc[k + 1] - arc[k];
+            float f = seg > 1e-6f ? math.saturate((d - arc[k]) / seg) : 0f;
+            return math.lerp(pos[k], pos[k + 1], f);
+        }
+
+        /// <summary>Winter snow reliability of a trail by height: the share of its length (0..1) above the winter snow line (natural
+        /// snow) and above the snowmaking line (guns can work). Heights every SmoothStepM along the spine. A NaN line (no climate) gives
+        /// NaN shares; a shape without length gives 0.</summary>
+        public static void SnowShares(TrailShape s, Func<float2, float> heightAt, float snowLineM, float gunsLineM,
+                                      out float naturalShare, out float gunsShare)
+        {
+            naturalShare = gunsShare = 0f;
+            if (s == null || s.Count < 2 || heightAt == null)
+                return;
+            if (float.IsNaN(snowLineM) || float.IsNaN(gunsLineM))
+            {
+                naturalShare = gunsShare = float.NaN;
+                return;
+            }
+            float[] arc = Arc(s.Pos);
+            float total = arc[arc.Length - 1];
+            if (!(total > 0f))
+                return;
+            int m = math.max(2, (int)math.ceil(total / SmoothStepM) + 1);
+            int nat = 0, guns = 0;
+            for (int k = 0; k < m; k++)
+            {
+                float hgt = heightAt(PointAt(s.Pos, arc, math.min(total, k * total / (m - 1))));
+                if (hgt >= snowLineM)
+                    nat++;
+                if (hgt >= gunsLineM)
+                    guns++;
+            }
+            naturalShare = (float)nat / m;
+            gunsShare = (float)guns / m;
+        }
+    }
+}

@@ -324,6 +324,12 @@ namespace SkiResortMod
             updateSystem.UpdateBefore<SkiCatTrackDeleteSystem, Game.Objects.SubElementDeleteSystem>(
                 SystemUpdatePhase.PostTool);
 
+            // Spine trails (1.1 T2a): create, delete (the Deleted tag, never DestroyEntity), undo, money, the sign link. Same anchor, same
+            // reason: a trail's Deleted must stand before ModificationSystem (gate LATEDELETE), so SkiGladeCleanupSystem (Modification2)
+            // sees it the same frame. PostTool runs paused or not, so a paused city still builds and deletes trails.
+            updateSystem.UpdateBefore<TrailSystem, Game.Objects.SubElementDeleteSystem>(
+                SystemUpdatePhase.PostTool);
+
             // A removed station's stub node that only carries a player's power line becomes a plain node of it. The city therefore does not
             // need this mod for that node. Same anchor: its Updated tag has to reach the Modification phases.
             updateSystem.UpdateBefore<SkiStubCleanupSystem, Game.Objects.SubElementDeleteSystem>(
@@ -502,12 +508,16 @@ namespace SkiResortMod
 #if SKI_DEV
             updateSystem.UpdateAt<QuickRunsDevUISystem>(SystemUpdatePhase.UIUpdate);   // dev builds only (SKI_DEV)
 #endif
+            // Spine trails (1.1, PLAN-1.1 T2a). The trail tool: stroke sampling, the width wheel, the toggle key, hover, right-click delete,
+            // Ctrl+Z and the overlay in Rendering before OverlayRenderSystem (load-bearing: this frame's overlay buffer, and the frame's Brush
+            // entities exist by then; BrushRenderSystem draws them in the same phase). Its tooltip after TempCostTooltipSystem (load-bearing:
+            // TooltipUISystem clears the mouse group each frame, TooltipUISystem.cs:48-55). TrailSystem (the life cycle) is registered with
+            // the PostTool deletes below.
+            updateSystem.UpdateBefore<TrailStrokeToolSystem, Game.Rendering.OverlayRenderSystem>(SystemUpdatePhase.Rendering);
+            updateSystem.UpdateAfter<TrailTooltipSystem, Game.UI.Tooltip.TempCostTooltipSystem>(SystemUpdatePhase.UITooltip);
 #if SKI_DEV
-            // T1 trail spikes (r8/t1-spikes, dev builds only): the trigger and the probe entity work at UIUpdate (the dev triggers' idiom), the
-            // stroke sampling, the size wheel and the overlay in Rendering before OverlayRenderSystem (this frame's buffer; the frame's Brush
-            // entities exist by then, BrushRenderSystem draws them in the same phase).
-            updateSystem.UpdateAt<TrailSpikeUISystem>(SystemUpdatePhase.UIUpdate);
-            updateSystem.UpdateBefore<TrailSpikeSystem, Game.Rendering.OverlayRenderSystem>(SystemUpdatePhase.Rendering);
+            // The trails' dev trigger (dev builds only): it queues at UIUpdate (the dev triggers' idiom) and hands requests to TrailSystem.
+            updateSystem.UpdateAt<TrailDevUISystem>(SystemUpdatePhase.UIUpdate);
 #endif
             updateSystem.UpdateAfter<QuickRunsTooltipSystem, Game.UI.Tooltip.TempCostTooltipSystem>(SystemUpdatePhase.UITooltip);
 

@@ -49,6 +49,7 @@ namespace SkiResortMod.Systems
         private EntityQuery m_Trees;
         private EntityQuery m_RunProps;
         private EntityQuery m_Passes;
+        private EntityQuery m_TrailQuery;
 
         private int m_Countdown;   // 0 = idle, 2 = tool reset this frame, 1 = delete this frame
         private bool m_ErrorLogged;
@@ -120,6 +121,12 @@ namespace SkiResortMod.Systems
                 None = none,
             });
             m_Passes = GetEntityQuery(ComponentType.ReadOnly<SkiSeasonPass>());
+            // 1.1 T2a: the prefab-less trails (SkiTrail). Not a prefab target: selected by their own component.
+            m_TrailQuery = GetEntityQuery(new EntityQueryDesc
+            {
+                All = new[] { ComponentType.ReadOnly<SkiTrail>() },
+                None = none,
+            });
 
             Mod.Log.Info($"{nameof(SkiDeleteAllSystem)} created");
         }
@@ -222,6 +229,20 @@ namespace SkiResortMod.Systems
                     }
                 }
                 counts[(int)DeleteKind.RunProps] = runProps;
+                // The trails (1.1 T2a): riders first (TrailSystem.ReleaseRidersOn, the S1a seam for L1's removal policy), then the Deleted
+                // tag only, never DestroyEntity (the NameSystem drops a custom name only on Deleted; preflight TRAILDEL). No refund, like the
+                // runs this button deletes.
+                using (var trailArray = m_TrailQuery.ToEntityArray(Allocator.Temp))
+                {
+                    if (trailArray.Length > 0)
+                    {
+                        TrailSystem trails = World.GetOrCreateSystemManaged<TrailSystem>();
+                        trails.ReleaseRidersOn(trailArray, "delete all");
+                        trails.ClearUndo("delete all");   // an undo must not bring back what the button removed
+                        EntityManager.AddComponent<Deleted>(trailArray);
+                    }
+                    counts[(int)DeleteKind.Trails] = trailArray.Length;
+                }
 
                 // 3. Remove our component from vanilla households. The households stay
                 if (passes > 0)

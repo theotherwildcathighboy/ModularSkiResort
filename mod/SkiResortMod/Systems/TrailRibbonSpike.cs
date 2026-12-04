@@ -1,5 +1,6 @@
 #if SKI_DEV
-// T1 spike S3 (PLAN-1.1 T1 block): one ribbon on one trail with per-vertex depth. Dev builds only (SKI_DEV), never ships.
+// T1 spike S3 (PLAN-1.1 T1 block), kept for T3: one ribbon on one trail with per-vertex depth. Dev builds only (SKI_DEV), never ships.
+// Driven by the trails' dev trigger (TrailDevUISystem: "ribbon build <trail>"); the T1 probe trail it first ran on is gone (T2a).
 // A runtime GameObject + MeshFilter + MeshRenderer (conforming-run-mesh.md option (a)): nothing is an entity, so nothing can reach a save.
 // Mesh: the spine resampled every StepM of arc, Columns vertices across from the right half-width to the left one, each vertex on the
 // terrain (TerrainUtils.SampleHeight with the terrain normal) plus a lift that grows with the snow depth and fades at the edges.

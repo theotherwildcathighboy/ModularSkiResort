@@ -15,6 +15,13 @@ namespace Unity.Entities
     public interface IBufferElementData { }
     public interface IQueryTypeParameter { }
 
+    [AttributeUsage(AttributeTargets.Struct)]
+    public sealed class InternalBufferCapacityAttribute : Attribute
+    {
+        public readonly int Capacity;
+        public InternalBufferCapacityAttribute(int capacity) { Capacity = capacity; }
+    }
+
     public struct Entity : IEquatable<Entity>
     {
         public int Index;

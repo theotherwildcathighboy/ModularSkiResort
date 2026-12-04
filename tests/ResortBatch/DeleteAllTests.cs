@@ -178,6 +178,10 @@ namespace ResortBatch
             d[(int)DeleteKind.Depots] = 2;
             string ds = DeleteAllRules.Summary(d);
             s_Check(ds.Contains("2 bus depots") && ds.EndsWith("(deleted 2)", StringComparison.Ordinal), "DA-7d", "depots are counted and removed: " + ds);
+            var t = new int[DeleteAllRules.KindCount];
+            t[(int)DeleteKind.Trails] = 3;
+            string ts = DeleteAllRules.Summary(t);
+            s_Check(ts.EndsWith("3 trails (deleted 3)", StringComparison.Ordinal), "DA-7e", "1.1 trails are counted and deleted (last kind): " + ts);
         }
     }
 }

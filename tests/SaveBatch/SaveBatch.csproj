@@ -27,6 +27,7 @@
     <Compile Include="ChangelogTests.cs" />
     <Compile Include="RulesStampTests.cs" />
     <Compile Include="PassPlanTests.cs" />
+    <Compile Include="TrailLayoutTests.cs" />
     <Compile Include="EngineShims.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SaveLayouts.cs" Link="SaveLayouts.cs" />
     <!-- the persisted types -->
@@ -44,6 +45,12 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiSeasonPass.cs" Link="SkiSeasonPass.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiPassPlan.cs" Link="SkiPassPlan.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiSeasonPassArea.cs" Link="SkiSeasonPassArea.cs" />
+    <!-- the 1.1 trail rows and the pure trail rules their SL-TR tests use -->
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiTrail.cs" Link="SkiTrail.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiTrailPoint.cs" Link="SkiTrailPoint.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\TrailRules.cs" Link="TrailRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiRunBindingRules.cs" Link="SkiRunBindingRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiSlopeClassifier.cs" Link="SkiSlopeClassifier.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiPassPlanRules.cs" Link="SkiPassPlanRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiPassRules.cs" Link="SkiPassRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiResortHistory.cs" Link="SkiResortHistory.cs" />

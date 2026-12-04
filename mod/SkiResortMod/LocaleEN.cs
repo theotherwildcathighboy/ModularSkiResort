@@ -413,6 +413,33 @@ namespace SkiResortMod
                 // (SkiRunTooltipSystem.KeyLength).
                 { "SkiResort.Tooltip.RUN_LENGTH", "Length" },
 
+                // --- The trail tool (1.1 T2a, TrailTooltipSystem) ---------------------------------------------------------
+                { "SkiResort.Trail.PROMPT", "Drag along the slope to draw a trail" },
+                { "SkiResort.Trail.PROMPT_DRAWING", "Release to build the trail" },
+                { "SkiResort.Trail.PROMPT_HOVER", "Right-click deletes this trail" },
+                { "SkiResort.Trail.WIDTH", "Width {W}" },
+                { "SkiResort.Trail.RATING", "{BAND}: steepest {SD} over {WIN}, marked on the trail" },
+                { "SkiResort.Trail.SIZE", "Length {L} · drop {D}" },
+                { "SkiResort.Trail.FEE", "Trail fee (one-time)" },
+                { "SkiResort.Trail.SKIERS", "Room for {N} skiers a day" },
+                { "SkiResort.Trail.SNOW", "Winter snow: natural on {NAT} of its length, snowmaking on {GUNS}" },
+                { "SkiResort.Trail.TOO_SHORT", "Too short: a trail is at least {MIN} long" },
+                { "SkiResort.Trail.NO_MONEY", "The city cannot pay this fee" },
+                { "SkiResort.Trail.NO_SIGN", "No Ski Area Welcome Sign within {RADIUS}: this trail will not count until one is placed nearby" },
+                { "SkiResort.Trail.HOVER", "{NAME}: {BAND}, steepest {SD}" },
+                { "SkiResort.Trail.HOVER_REFUND", "Deleting it refunds {MONEY}" },
+                { "SkiResort.Trail.UNNAMED", "Trail" },
+                { "SkiResort.Trail.NOTICE_BUILT", "Trail built for {MONEY}" },
+                { "SkiResort.Trail.NOTICE_DELETED", "Trail deleted, {MONEY} refunded" },
+                { "SkiResort.Trail.NOTICE_UNDONE", "Trail restored for {MONEY}" },
+                { "SkiResort.Trail.NOTICE_UNDO_NONE", "Nothing to undo" },
+                { "SkiResort.Trail.NOTICE_NOTHING", "That trail is already gone" },
+                { "SkiResort.Trail.NOTICE_REFUSE_SHORT", "Not built: a trail is at least {MIN} long" },
+                { "SkiResort.Trail.NOTICE_REFUSE_LONG", "Not built: the trail is too long" },
+                { "SkiResort.Trail.NOTICE_REFUSE_SHAPE", "Not built: the stroke could not become a trail" },
+                { "SkiResort.Trail.NOTICE_REFUSE_MONEY", "Not built: it costs {MONEY}, more than the city has" },
+                { "SkiResort.Trail.NOTICE_REFUSE_UNDO_MONEY", "Not restored: it costs {MONEY}, more than the city has" },
+
                 // --- Display units (T161) ----------------------------------------------------------------------------
                 // The units the game's formatter does not have. {N} arrives converted for the game's unit setting (DisplayUnits / units.ts).
                 { "SkiResort.Unit.CUBIC_METERS", "{N} m³" },

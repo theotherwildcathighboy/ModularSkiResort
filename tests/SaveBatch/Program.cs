@@ -11,6 +11,7 @@
 //   * SL-AV AssemblyVersion == ModVersion + ".0" (T255); the 1.0.0-1.0.2 saves' Version=1.0.0.0 names still strip to their types.
 //   * SL-CL: ChangelogTests.
 //   * SL-R / SL-S: RulesStampTests (every release line against the table; the 1.0.2 rules stamp across saves).
+//   * SL-TR: TrailLayoutTests (the 1.1 trail rows, the spare rule, ten trails saved / reloaded / deleted / undone).
 
 using System;
 using System.Globalization;
@@ -40,6 +41,7 @@ namespace SaveBatch
             ChangelogTests.Run(Check, root);
             RulesStampTests.Run(Check, root);
             PassPlanTests.Run(Check, root);
+            TrailLayoutTests.Run(Check, root);
             Console.WriteLine(string.Format(CultureInfo.InvariantCulture,
                 "SUMMARY  SaveBatch checks={0} failures={1}", s_Checks, s_Failures));
             Environment.ExitCode = s_Failures;

@@ -819,7 +819,9 @@ anchor StationFacingRefusalSystem before Game.Tools.ValidationSystem.Components 
 anchor StationFacingTooltipSystem after Game.UI.Tooltip.TempCostTooltipSystem UITooltip
 anchor StationLvMarkerSystem before Game.Rendering.OverlayRenderSystem Rendering
 anchor TowerLeanSystem after Game.Objects.AlignSystem Modification4
-anchor TrailSpikeSystem before Game.Rendering.OverlayRenderSystem Rendering
+anchor TrailStrokeToolSystem before Game.Rendering.OverlayRenderSystem Rendering
+anchor TrailSystem before Game.Objects.SubElementDeleteSystem PostTool
+anchor TrailTooltipSystem after Game.UI.Tooltip.TempCostTooltipSystem UITooltip
 anchor TrainBoneSystem after Game.Rendering.InitializeBonesSystem Rendering
 guid UnityGUID:024ff26a34d89b241b55fd5ea12c5dcc m_Object
 guid UnityGUID:03b1510ce391829409b4f09a7bffaa49 m_Object

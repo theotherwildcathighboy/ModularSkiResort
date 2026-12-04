@@ -858,6 +858,18 @@ if ($LASTEXITCODE -ne 0) {
     $rows.Add("OK    LATEDELETE $(($ldOut | Select-Object -Last 1))")
 }
 
+# ---- 12c1. TRAILDEL: trails are deleted with the Deleted tag, never DestroyEntity (NameSystem names; 1.1 T2a, T1-SPIKES 2.2) -----
+$tdSelf = @(Invoke-Node (Join-Path $PSScriptRoot "check-trail-deletes.js") --self-test)
+$tdSelfOk = ($LASTEXITCODE -eq 0)
+$tdOut = @(Invoke-Node (Join-Path $PSScriptRoot "check-trail-deletes.js"))
+if ($LASTEXITCODE -ne 0 -or -not $tdSelfOk) {
+    $tdFails = @(($tdOut + $tdSelf) | Where-Object { "$_" -match 'FAIL' })
+    if ($tdFails.Count -eq 0) { $tdFails = @("non-zero exit: $($tdOut + $tdSelf -join ' ')") }
+    foreach ($l in $tdFails) { $rows.Add("FAIL  TRAILDEL $l"); $failures++ }
+} else {
+    $rows.Add("OK    TRAILDEL $(($tdOut | Select-Object -Last 1)) | $(($tdSelf | Select-Object -Last 1))")
+}
+
 # ---- 12c2. PREFABID: a name-only PrefabID misses Editor-saved pack prefabs (r6-visuals, in game 2026-12-02; PIPELINE.md section 6) -----
 $piOut = @(Invoke-Node (Join-Path $PSScriptRoot "check-prefab-id.js"))
 if ($LASTEXITCODE -ne 0) {

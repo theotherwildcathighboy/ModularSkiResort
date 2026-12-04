@@ -1,5 +1,5 @@
 // SL-P (T284, 1.0.4): the per-area prices across saves. See the Program.cs header.
-//   SL-P1 the two new rows (PassPlan 36 bytes on the sign, PassArea 6 bytes on the household) sit at the end of the table, and no
+//   SL-P1 the two new rows (PassPlan 36 bytes on the sign, PassArea 6 bytes on the household) follow RulesStamp in order, and no
 //         released save holds either (every release line lacks them): an older build skips both as unknown types.
 //   SL-P2 save + reload keeps every field of both types byte for byte (the never-locked sentinel, the masks, a Null sign included).
 //   SL-P3 the old-save case: a 1.0.3 save holds SkiSeasonPass (v1 bytes) and neither new type. Its households' standings load whole,
@@ -52,7 +52,10 @@ namespace SaveBatch
             C(area.TypeName == "SkiSeasonPassArea" && area.Kind == SaveLayouts.KindComponent && area.Versions.Length == 1 && area.Current.Bytes == 6,
               "SL-P1", "PassArea is one IComponentData layout of 6 bytes (u8 version, u8 m_Flags, entity m_Sign)");
             int n = SaveLayouts.All.Length;
-            C(n >= 2 && SaveLayouts.All[n - 2] == plan && SaveLayouts.All[n - 1] == area, "SL-P1", "the two 1.0.4 rows are the last two rows of the table");
+            // 1.0.6 appended CustodyVehicle after them: the 1.0.4 rows stay in place, right after the 1.0.2 RulesStamp row, in order.
+            int at = Array.IndexOf(SaveLayouts.All, plan);
+            C(at >= 1 && at + 1 < n && SaveLayouts.All[at + 1] == area && SaveLayouts.All[at - 1].TypeName == "SkiRulesStamp", "SL-P1",
+              "the two 1.0.4 rows follow the 1.0.2 RulesStamp row, in order (later rows append after them)");
             string path = System.IO.Path.Combine(root, "release", "CHANGELOG.md");
             if (C(System.IO.File.Exists(path), "SL-P1", "release/CHANGELOG.md not found"))
             {

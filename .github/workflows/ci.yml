@@ -31,7 +31,7 @@ jobs:
         shell: pwsh
         run: |
           $failed = @()
-          foreach ($h in 'LiftBatch','ResortBatch','SlopeBatch','GladeBatch','GradeBatch','BuildingBatch','BindingBatch','AutoGenBatch') {
+          foreach ($h in 'LiftBatch','ResortBatch','SlopeBatch','GladeBatch','GradeBatch','BuildingBatch','BindingBatch','AutoGenBatch','TrailBatch') {
             Write-Host "::group::$h"
             dotnet run --project "tests/$h/$h.csproj" -c Release
             if ($LASTEXITCODE -ne 0) { $failed += $h }
@@ -64,6 +64,8 @@ jobs:
         run: node tools/check-archetype-swap.js --self-test
       - name: No late-phase deletes
         run: node tools/check-ui-phase-deletes.js
+      - name: Trails are deleted with the Deleted tag (no DestroyEntity in trail code; self-test plants one)
+        run: node tools/check-trail-deletes.js --self-test && node tools/check-trail-deletes.js
       - name: Name-only PrefabID lookups (scan fallback or reason marker; version-0 dependencies)
         run: node tools/check-prefab-id.js
       - name: Run prop placer rules
