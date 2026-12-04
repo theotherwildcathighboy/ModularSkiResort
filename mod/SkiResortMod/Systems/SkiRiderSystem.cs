@@ -125,7 +125,14 @@ namespace SkiResortMod.Systems
         private readonly List<SkiCustodyRules.WalkLane> m_NearLanes = new List<SkiCustodyRules.WalkLane>();
         private readonly Dictionary<Entity, List<SkiCustodyRules.WalkLane>> m_BaseLanes = new Dictionary<Entity, List<SkiCustodyRules.WalkLane>>();
         private uint m_BaseLanesFrame;
-        private const uint BaseLanesKeepFrames = 4096;
+        // r8 perf: was 4096 frames. The wide ring search (out to 1.6 km) cost ~15 ms plus ~6 ms to sort it into rings, and with every
+        // base ring dropped each 4096 frames (~9 s at 8x) it was the "28 ms" skier spike. Now kept one game day; PickSpot checks each
+        // base pick against the live walk network (WalkLaneAt) and searches that base again when its lane is gone. A walk lane built
+        // nearer to a base meanwhile is found at the next day's search: the pick stays valid, only perhaps not the nearest.
+        private const uint BaseLanesKeepFrames = 262144;
+        private const float BaseCheckM = 2f;
+        private readonly List<SkiCustodyRules.WalkLane> m_CheckLanes = new List<SkiCustodyRules.WalkLane>();
+        private int m_BaseSearches, m_BaseDropped;
         private uint m_StationLanesFrame = uint.MaxValue;
         private EntityQuery m_DeletedCarts, m_Seated;
 
@@ -246,7 +253,7 @@ namespace SkiResortMod.Systems
             m_PrefabLogged = false;
             m_Seated_ = m_Handoffs = m_Reboarded = m_ReleasedEvent = m_ReleasedTop = m_ReleasedPower = m_ReleasedHold = m_ReleasedHost = 0;
             m_Vanished = m_Lost = m_Events = m_Adopted = m_Tagged = m_AnchorsMade = m_AnchorsDeleted = 0;
-            m_SpotStation = m_SpotNear = m_SpotComposed = m_SpotBase = m_PathResets = m_FrameBase = m_FrameComposed = 0;
+            m_SpotStation = m_SpotNear = m_SpotComposed = m_SpotBase = m_PathResets = m_FrameBase = m_FrameComposed = m_BaseSearches = m_BaseDropped = 0;
             m_ResetPathOnRelease = true;
             m_SpotLogLast = 0;
             m_TraceOn = false;
@@ -419,7 +426,7 @@ namespace SkiResortMod.Systems
                 $"\"seated\":{m_Seated_},\"handoffs\":{m_Handoffs},\"reboarded\":{m_Reboarded},\"releasedEvent\":{m_ReleasedEvent},\"releasedTop\":{m_ReleasedTop}," +
                 $"\"releasedPower\":{m_ReleasedPower},\"releasedHold\":{m_ReleasedHold},\"releasedHost\":{m_ReleasedHost},\"vanished\":{m_Vanished},\"lost\":{m_Lost}," +
                 $"\"events\":{m_Events},\"adopted\":{m_Adopted},\"tagged\":{m_Tagged},\"anchorsMade\":{m_AnchorsMade},\"anchorsDeleted\":{m_AnchorsDeleted}," +
-                $"\"spotStation\":{m_SpotStation},\"spotNear\":{m_SpotNear},\"spotComposed\":{m_SpotComposed},\"spotBase\":{m_SpotBase},\"pathResets\":{m_PathResets},\"resetPath\":{(m_ResetPathOnRelease ? "true" : "false")}," +
+                $"\"spotStation\":{m_SpotStation},\"spotNear\":{m_SpotNear},\"spotComposed\":{m_SpotComposed},\"spotBase\":{m_SpotBase},\"pathResets\":{m_PathResets},\"baseSearches\":{m_BaseSearches},\"baseDropped\":{m_BaseDropped},\"resetPath\":{(m_ResetPathOnRelease ? "true" : "false")}," +
                 DevDayJson() +
                 $"\"disabled\":{(m_Disabled ? "true" : "false")}," +
                 FormattableString.Invariant($"\"composeMax\":{composeMax:F3},\"composeFrames\":{composeFrames},\"composeCorrected\":{composeCorrected},\"costP50\":{p50:F4},\"costP95\":{p95:F4},\"costMax\":{max:F4},\"costSamples\":{m_CostCount},") + m_Sections.Json() + "}";
@@ -1141,7 +1148,25 @@ namespace SkiResortMod.Systems
                 return SkiCustodyRules.PickReleaseSpot(composed, station, baseLanes, out point);
             m_NearLanes.Clear();
             AddLanesAround(composed, false, m_NearLanes);
-            return SkiCustodyRules.PickReleaseSpot(composed, m_NearLanes, baseLanes, out point);
+            SkiCustodyRules.ReleaseSpot spot = SkiCustodyRules.PickReleaseSpot(composed, m_NearLanes, baseLanes, out point);
+            // r8 perf: the wide base ring is kept up to BaseLanesKeepFrames (a game day), so its pick is checked against the live walk
+            // network: a walk lane (AddWalkLane: not Deleted, no deleted owner, a release lane) must still lie at the point. Gone (a road
+            // bulldozed, Delete all): that base's ring is searched again now and picked again.
+            if (spot == SkiCustodyRules.ReleaseSpot.BaseLane && baseStation != Entity.Null && m_BaseLanes.ContainsKey(baseStation) && !WalkLaneAt(point))
+            {
+                m_BaseLanes.Remove(baseStation);
+                m_BaseDropped++;
+                spot = SkiCustodyRules.PickReleaseSpot(composed, m_NearLanes, BaseLanes(baseStation), out point);
+            }
+            return spot;
+        }
+
+        /// <summary>True when a releasable walk lane passes within BaseCheckM (xz) of <paramref name="point"/> (a small tree search).</summary>
+        private bool WalkLaneAt(float3 point)
+        {
+            m_CheckLanes.Clear();
+            AddLanesAround(point, false, m_CheckLanes, BaseCheckM);
+            return m_CheckLanes.Count > 0;
         }
 
         /// <summary>The walk lanes of one station, cached for the frame: its own and those within NearLaneRangeM of it, from its remembered
@@ -1190,6 +1215,7 @@ namespace SkiResortMod.Systems
                     // One search out to the last ring (AddWalkLane keeps only IsReleaseLane lanes), then the pure ladder picks the first
                     // ring that holds any (SkiCustodyRules.WidenToWalkLanes, LiftBatch CR-10).
                     var all = new List<SkiCustodyRules.WalkLane>();
+                    m_BaseSearches++;
                     AddLanesAround(at, true, all, SkiCustodyRules.BaseLaneRangesM[SkiCustodyRules.BaseLaneRangesM.Length - 1]);
                     SkiCustodyRules.WidenToWalkLanes(at, all, wide);
                 }
@@ -1295,7 +1321,8 @@ namespace SkiResortMod.Systems
             }
             it.Results.Dispose();
             foreach (SkiCustodyRules.WalkLane l in found)
-                if (math.distance(SkiCustodyRules.NearestOnCubic(l.A, l.B, l.C, l.D, center, out _).xz, center.xz) <= range)
+                if (SkiCustodyRules.LowerBoundXZ(l, center) <= range + SkiCustodyRules.BoundSlackM &&
+                    math.distance(SkiCustodyRules.NearestOnCubic(l.A, l.B, l.C, l.D, center, out _).xz, center.xz) <= range)
                     into.Add(l);
             SkiWaitProbe.LaneSearchMs += SkiWaitProbe.Ms(s0);
             SkiWaitProbe.LaneSearches++;
