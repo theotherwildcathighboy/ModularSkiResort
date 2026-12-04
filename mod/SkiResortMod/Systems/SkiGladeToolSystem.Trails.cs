@@ -37,7 +37,7 @@ namespace SkiResortMod.Systems
         /// <summary>A trail a glade can be planned on: any live trail but a cat track.</summary>
         private bool IsGladeTrail(Entity e)
         {
-            return IsOurTrail(e) && Trails.RunSource.TryGet(e, out RunSourceView v) && v.Kind != (int)RunKind.CatTrack && v.Outline != null;
+            return IsOurTrail(e) && Trails.RunSource.TryGet(e, out RunSourceView v) && !v.Features.IsCatTrack && v.Outline != null;
         }
 
         /// <summary>A run the tool plans on: a run area of a glade-able prefab, or a glade-able trail.</summary>
@@ -95,7 +95,7 @@ namespace SkiResortMod.Systems
                 if (v.Outline == null || !RunSourceRules.Inside(v.Outline, p))
                     continue;
                 Entity e = v.Run;
-                if (v.Kind == (int)RunKind.CatTrack)
+                if (v.Features.IsCatTrack)
                 {
                     if (catTrack == Entity.Null || e.Index < catTrack.Index)
                         catTrack = e;
@@ -122,7 +122,7 @@ namespace SkiResortMod.Systems
             for (int i = 0; i < n; i++)
             {
                 RunSourceView v = trails.Get(i);
-                if (v.Outline == null || v.Kind == (int)RunKind.CatTrack || !m_Ownership.IsBound(v.Run))
+                if (v.Outline == null || v.Features.IsCatTrack || !m_Ownership.IsBound(v.Run))
                     continue;
                 count++;
                 float d = RunSourceRules.DistanceToRing(v.Outline, p);
@@ -168,7 +168,7 @@ namespace SkiResortMod.Systems
             for (int i = 0; i < n; i++)
             {
                 RunSourceView v = trails.Get(i);
-                if (v.Outline == null || v.Kind == (int)RunKind.CatTrack || !m_Ownership.IsBound(v.Run))
+                if (v.Outline == null || v.Features.IsCatTrack || !m_Ownership.IsBound(v.Run))
                     continue;
                 bound++;
                 int count = v.Outline.Length;

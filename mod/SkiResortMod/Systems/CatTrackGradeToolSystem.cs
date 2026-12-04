@@ -1112,7 +1112,7 @@ namespace SkiResortMod.Systems
             for (int i = 0; i < trailCount; i++)
             {
                 RunSourceView v = trails.Get(i);
-                if (v.Outline == null || v.Outline.Length < 3 || v.Kind < 0 || v.Kind == (int)RunKind.CatTrack)
+                if (v.Outline == null || v.Outline.Length < 3 || !v.Features.Known || v.Features.IsCatTrack)
                     continue;
                 float2 lo = v.Outline[0], hi = v.Outline[0];
                 for (int k = 1; k < v.Outline.Length; k++)

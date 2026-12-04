@@ -8,6 +8,7 @@
 // - capacity (skiers a day by band and kind) and the winter snow shares
 // - PolylineSpine (ends, middle, clamping, tangent, half-width)
 // - the stroke sampling of the trail tool's own cursor (AddSegment: density, end point, width, a jump capped)
+// - T2c (Parity.cs): the run seam's pure rules (TB-P1) and the host parity of a resort as polygons and as fitted trails (TB-P2, TB-P3)
 // Run from the repo root: dotnet run --project tests/TrailBatch/TrailBatch.csproj -c Release
 // Prints `FAIL  where: msg` lines and one SUMMARY line. Environment.ExitCode = failures (the LiftBatch convention).
 
@@ -19,7 +20,7 @@ using Unity.Mathematics;
 
 namespace TrailBatch
 {
-    internal static class Program
+    internal static partial class Program
     {
         private static int s_Failures;
         private static int s_Checks;
@@ -40,6 +41,8 @@ namespace TrailBatch
             Snow();
             Spine();
             Stroke();
+            RunSourcePure();
+            ParityCorpus();
             Console.WriteLine($"SUMMARY TrailBatch: {s_Checks} checks, {s_Failures} failure(s)");
             Environment.ExitCode = s_Failures;
             return s_Failures;

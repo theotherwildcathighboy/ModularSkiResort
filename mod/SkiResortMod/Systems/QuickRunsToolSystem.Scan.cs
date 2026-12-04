@@ -378,7 +378,7 @@ namespace SkiResortMod.Systems
             for (int i = 0; i < trailCount; i++)
             {
                 RunSourceView v = trails.Get(i);
-                if (v.Outline == null || v.Outline.Length < 3 || v.Kind < 0)
+                if (v.Outline == null || v.Outline.Length < 3 || !v.Features.Known)
                     continue;
                 float2 lo = v.Outline[0], hi = v.Outline[0];
                 for (int k = 1; k < v.Outline.Length; k++)
@@ -388,7 +388,7 @@ namespace SkiResortMod.Systems
                 }
                 if (!MathUtils.Intersect(new Bounds2(lo, hi), area))
                     continue;
-                AutoObstacleKind kind = v.Kind == (int)RunKind.CatTrack ? AutoObstacleKind.CatTrack : AutoObstacleKind.ExistingRun;
+                AutoObstacleKind kind = v.Features.IsCatTrack ? AutoObstacleKind.CatTrack : AutoObstacleKind.ExistingRun;
                 float2[] ring = (float2[])v.Outline.Clone();   // the planner may hold it past the next trail change
                 m_Obstacles.Add(new AutoObstacle { Kind = kind, Ring = ring });
                 h = (h ^ (ulong)kind) * 1099511628211UL;
