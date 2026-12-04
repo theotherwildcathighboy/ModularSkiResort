@@ -127,6 +127,7 @@ namespace SkiResortMod.Systems
         // W14: where each station stood (bases and tops of the known loops), so a release after Delete all / a bulldozed station still
         // finds the walk lanes next to it. Never cleared on a loop rebuild: a deleted station drops out of the loops before its riders go.
         private readonly Dictionary<Entity, float3> m_StationPos = new Dictionary<Entity, float3>();
+        private readonly HashSet<Entity> m_Bases = new HashSet<Entity>();   // the base stations among m_StationPos
         private readonly Dictionary<(Entity, Entity), PowerDebounce> m_Debounce = new Dictionary<(Entity, Entity), PowerDebounce>();
         private readonly List<Entity> m_Retire = new List<Entity>();
         private readonly List<Entity> m_CloseRequests = new List<Entity>();
@@ -231,6 +232,7 @@ namespace SkiResortMod.Systems
             m_ResetPathOnRelease = true;
             m_StationLanes.Clear();
             m_StationPos.Clear();
+            m_Bases.Clear();
             m_StationLanesFrame = uint.MaxValue;
             m_VanishedLogged = 0;
             m_CostCount = m_CostNext = 0;
@@ -491,6 +493,8 @@ namespace SkiResortMod.Systems
                 if (loop.Base != Entity.Null && !m_BaseLoop.ContainsKey(loop.Base))
                     m_BaseLoop[loop.Base] = l;
                 RememberStation(loop.Base);
+                if (loop.Base != Entity.Null)
+                    m_Bases.Add(loop.Base);
                 RememberStation(loop.Top);
                 byte kind = KindOf(loop);
                 foreach (Entity v in loop.Vehicles)
@@ -996,6 +1000,8 @@ namespace SkiResortMod.Systems
                 m_StationLanesFrame = now;
             }
             List<SkiCustodyRules.WalkLane> station = StationLanes(host);
+            if (baseStation == Entity.Null)
+                baseStation = NearestBase(composed);   // a rider with no host (S1a ski carriers, an adopted stray): the nearest base
             List<SkiCustodyRules.WalkLane> baseLanes = baseStation != host ? StationLanes(baseStation) : null;
             if (station != null && station.Count > 0)
                 return SkiCustodyRules.PickReleaseSpot(composed, station, baseLanes, out point);
@@ -1040,6 +1046,20 @@ namespace SkiResortMod.Systems
         {
             SkiCustodyRelease.ResetWalker(EntityManager, c);
             m_PathResets++;
+        }
+
+        /// <summary>The nearest base station (xz) of the lifts seen this session, standing or remembered; Null with none.</summary>
+        private Entity NearestBase(float3 at)
+        {
+            Entity best = Entity.Null;
+            float bestD = float.MaxValue;
+            foreach (Entity b in m_Bases)
+                if (m_StationPos.TryGetValue(b, out float3 p))
+                {
+                    float d = math.distancesq(p.xz, at.xz);
+                    if (d < bestD) { bestD = d; best = b; }
+                }
+            return best;
         }
 
         private void RememberStation(Entity station)
