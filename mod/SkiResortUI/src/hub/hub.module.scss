@@ -4504,7 +4504,25 @@ $tabH: calc(24rem * var(--fontScale));
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  padding: 6rem 14rem 8rem 14rem;
+  padding: 6rem 14rem 4rem 14rem;
+}
+
+// Wave 4 (2026-12-04 slot: a scroll track at 3840 x 2160, content 1178 px in 1176). The vanilla Panel wraps the children in a Scrollable
+// whose max-height is 100%; Gameface snaps each child box to whole pixels on its own, so the map, the legend and the count line (three
+// boxes with sub-pixel em heights) added up to 2 px more than the box they sat in. Now the Scrollable holds this ONE box: a fixed height
+// (the map, the legend border and padding, three 1.7em lines, the count line gap) plus MAP_STACK_SLACK, overflow hidden. It snaps once
+// (at most 1 px, under the vanilla bar threshold), and nothing inside can reach the Scrollable. The em is the text size of every line
+// inside (font-size here, inherited), so the height follows the text scale. test-hub-layout mapPass fails on more than one box under the
+// Scrollable, a scroll track, or a legend / count line past this box.
+.mapStack {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  overflow: hidden;
+  font-size: var(--fontSizeXS);
+  // 520 map + 1 legend border + 6 legend padding + 4 count gap + 4 slack (rem) + 3 lines of 1.7em
+  height: calc(535rem + 5.1em);
 }
 
 .mapTitle {
@@ -4516,6 +4534,7 @@ $tabH: calc(24rem * var(--fontScale));
 
 .mapBox {
   position: relative;
+  flex-shrink: 0;
   width: 520rem;
   height: 520rem;
   overflow: hidden;
@@ -4707,8 +4726,8 @@ $tabH: calc(24rem * var(--fontScale));
 .mapLegend {
   display: flex;
   flex-direction: column;
+  flex-shrink: 0;
   padding: 3rem 6rem 3rem 6rem;
-  font-size: var(--fontSizeXS);
   color: var(--hubMapLabelText);
   background-color: var(--hubMapPaper);
   border-top-style: solid;
@@ -4722,6 +4741,7 @@ $tabH: calc(24rem * var(--fontScale));
   display: flex;
   flex-direction: row;
   flex-wrap: nowrap;
+  flex-shrink: 0;
   align-items: center;
   height: 1.7em;
   overflow: hidden;
@@ -4814,11 +4834,12 @@ $tabH: calc(24rem * var(--fontScale));
   display: flex;
   flex-direction: row;
   flex-wrap: nowrap;
+  flex-shrink: 0;
   justify-content: space-between;
   align-items: center;
   height: 1.7em;
-  padding-top: 4rem;
-  font-size: var(--fontSizeXS);
+  margin-top: 4rem;
+  overflow: hidden;
   color: var(--hubTextDim);
 }
 

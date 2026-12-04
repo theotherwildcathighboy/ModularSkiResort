@@ -228,58 +228,62 @@ export function TrailMapPanel(): JSX.Element | null {
       className={styles.mapPanel}
       contentClassName={styles.mapContent}
     >
-      <div className={styles.mapBox}>
-        <svg viewBox={`0 0 ${TRAIL_MAP_UNITS} ${TRAIL_MAP_UNITS}`} className={styles.mapSvg}>
-          <rect x={0} y={0} width={TRAIL_MAP_UNITS} height={TRAIL_MAP_UNITS} fill={MAP_COLOR.paper} />
-          {shade.map((s, i) => (
-            <rect key={`s${i}`} x={s.c0 * cell} y={s.r * cell} width={(s.c1 - s.c0) * cell + 0.5} height={s.h * cell + 0.5} fill={shadeFill(s.d)} />
-          ))}
-          {map.trails.map((r, i) => (!isSpine(r.trailKind, r.loop) && r.pts.length >= 6
-            ? <Outline key={`o${i}`} r={r} color={MAP_COLOR[mapColorKey(r.band, scheme, r.gradePct)]} /> : null))}
-          {map.trails.map((r, i) => (isSpine(r.trailKind, r.loop) && r.pts.length >= 4
-            ? <Spine key={`p${i}`} r={r} color={MAP_COLOR[mapColorKey(r.band, scheme, r.gradePct)]} sizeM={map.sizeM} /> : null))}
-          {map.lifts.map((l, i) => <Lift key={`l${i}`} l={l} />)}
-        </svg>
-        {labels.map((k) => {
-          const isLift = k.i >= nTrails;
-          const name = isLift ? map.lifts[k.i - nTrails].name : map.trails[k.i].name;
-          if (!name) return null;
-          const style = { left: `${k.x / 10}%`, top: `${k.y / 10}%` };
-          const r = isLift ? null : map.trails[k.i];
-          const chip = isLift ? styles.mapLabelLift : CHIP_CLASS[mapColorKey(r!.band, scheme, r!.gradePct)];
-          return (
-            <div key={`n${k.i}`} className={styles.mapLabelSlot} style={style}>
-              <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.mapLabel, chip) }}
-                onSelect={() => {
-                  if (isLift) {
-                    const l = map.lifts[k.i - nTrails];
-                    hubTriggers.focusLift(l.entity, l.top);
-                  } else if (!isNullEntity(map.trails[k.i].entity)) {
-                    hubTriggers.focusRun(map.trails[k.i].entity);
-                  }
-                }}>
-                <div className={styles.mapLabelRow}>
-                  {r && <BandMarker band={r.band} gradePct={r.gradePct} />}
-                  <div className={styles.mapLabelName}>{name}</div>
-                </div>
-              </Button>
+      <div className={styles.mapStack}>
+        <div className={styles.mapBox}>
+          <svg viewBox={`0 0 ${TRAIL_MAP_UNITS} ${TRAIL_MAP_UNITS}`} className={styles.mapSvg}>
+            <rect x={0} y={0} width={TRAIL_MAP_UNITS} height={TRAIL_MAP_UNITS} fill={MAP_COLOR.paper} />
+            {shade.map((s, i) => (
+              <rect key={`s${i}`} x={s.c0 * cell} y={s.r * cell} width={(s.c1 - s.c0) * cell + 0.5} height={s.h * cell + 0.5} fill={shadeFill(s.d)} />
+            ))}
+            {map.trails.map((r, i) => (!isSpine(r.trailKind, r.loop) && r.pts.length >= 6
+              ? <Outline key={`o${i}`} r={r} color={MAP_COLOR[mapColorKey(r.band, scheme, r.gradePct)]} /> : null))}
+            {map.trails.map((r, i) => (isSpine(r.trailKind, r.loop) && r.pts.length >= 4
+              ? <Spine key={`p${i}`} r={r} color={MAP_COLOR[mapColorKey(r.band, scheme, r.gradePct)]} sizeM={map.sizeM} /> : null))}
+            {map.lifts.map((l, i) => <Lift key={`l${i}`} l={l} />)}
+          </svg>
+          {labels.map((k) => {
+            const isLift = k.i >= nTrails;
+            const name = isLift ? map.lifts[k.i - nTrails].name : map.trails[k.i].name;
+            if (!name) return null;
+            const style = { left: `${k.x / 10}%`, top: `${k.y / 10}%` };
+            const r = isLift ? null : map.trails[k.i];
+            const chip = isLift ? styles.mapLabelLift : CHIP_CLASS[mapColorKey(r!.band, scheme, r!.gradePct)];
+            return (
+              <div key={`n${k.i}`} className={styles.mapLabelSlot} style={style}>
+                <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.mapLabel, chip) }}
+                  onSelect={() => {
+                    if (isLift) {
+                      const l = map.lifts[k.i - nTrails];
+                      hubTriggers.focusLift(l.entity, l.top);
+                    } else if (!isNullEntity(map.trails[k.i].entity)) {
+                      hubTriggers.focusRun(map.trails[k.i].entity);
+                    }
+                  }}>
+                  <div className={styles.mapLabelRow}>
+                    {r && <BandMarker band={r.band} gradePct={r.gradePct} />}
+                    <div className={styles.mapLabelName}>{name}</div>
+                  </div>
+                </Button>
+              </div>
+            );
+          })}
+          {bar && map.ready && (
+            <div className={styles.mapScale} style={{ width: `${bar.u / 10}%` }}>
+              <div className={styles.mapScaleText}><Num value={bar.m} unit={Unit.Length} /></div>
+              <div className={styles.mapScaleBar} />
             </div>
-          );
-        })}
-        {bar && map.ready && (
-          <div className={styles.mapScale} style={{ width: `${bar.u / 10}%` }}>
-            <div className={styles.mapScaleText}><Num value={bar.m} unit={Unit.Length} /></div>
-            <div className={styles.mapScaleBar} />
-          </div>
-        )}
-        <div className={styles.mapNorth}><div className={styles.mapNorthText}>{t(HUB_LOC.mapNorth)}</div></div>
-        {!map.ready && <div className={styles.mapNote}>{t(HUB_LOC.mapLoading)}</div>}
-        {empty && <div className={styles.mapNote}>{t(HUB_LOC.mapEmpty)}</div>}
-      </div>
-      <Legend t={t} scheme={scheme} has={has} />
-      <div className={styles.mapMore}>
-        <div className={styles.mapMoreItem}>{dropped > 0 && <LocText entry={HUB_FMT.mapNames} args={{ N: numArg(dropped, Unit.Integer) }} />}</div>
-        <div className={styles.mapMoreItem}>{map.more > 0 && <LocText entry={HUB_FMT.mapMore} args={{ N: numArg(map.more, Unit.Integer) }} />}</div>
+          )}
+          <div className={styles.mapNorth}><div className={styles.mapNorthText}>{t(HUB_LOC.mapNorth)}</div></div>
+          {!map.ready && <div className={styles.mapNote}>{t(HUB_LOC.mapLoading)}</div>}
+          {empty && <div className={styles.mapNote}>{t(HUB_LOC.mapEmpty)}</div>}
+        </div>
+        <Legend t={t} scheme={scheme} has={has} />
+        <div className={styles.mapMore}>
+          <div className={styles.mapMoreItem}>{dropped === 1 ? <LocText entry={HUB_FMT.mapNamesOne} args={{}} />
+            : dropped > 1 && <LocText entry={HUB_FMT.mapNames} args={{ N: numArg(dropped, Unit.Integer) }} />}</div>
+          <div className={styles.mapMoreItem}>{map.more === 1 ? <LocText entry={HUB_FMT.mapMoreOne} args={{}} />
+            : map.more > 1 && <LocText entry={HUB_FMT.mapMore} args={{ N: numArg(map.more, Unit.Integer) }} />}</div>
+        </div>
       </div>
     </Panel>
   );

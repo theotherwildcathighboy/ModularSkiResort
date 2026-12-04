@@ -54,6 +54,7 @@ Notes...
 - Open it from the hub's title bar or the Runs tab. Click a name to fly there.
 - Its colors follow the grading set in Options, North American or European. Thin and icy stretches show on each trail.
 - Esc closes the trail map first, then the hub.
+- The Runs tab's "Piste map" check box is now called "Ground colors", so it is not mixed up with the trail map.
 
 **Bowls:**
 - Bowls are painted with a brush: press the trail tool key a second time for the bowl brush, then drag over the slope. Ctrl + mouse wheel sets the brush size.

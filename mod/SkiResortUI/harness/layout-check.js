@@ -584,6 +584,62 @@
    *   - a slider dragged to an end still has its thumb and takes input (a minimum stays grabbable), and the rise line at 0 says so,
    *   - nothing overflows.
    */
+  /**
+   * Wave 4 map case (the 2026-12-04 slot: a scroll track on the trail map at 3840 x 2160, content_gqa scrollHeight 1178 vs clientHeight
+   * 1176, the legend's second row cut; not seen at 1080). Chrome resolves the vanilla Scrollable's max-height 100% against an auto
+   * height as none, so a plain overflow read never sees it. The pass models what Gameface did instead (GF_SNAP below) and also fails on
+   * a cut legend or count row. MAP_SCENARIOS run at every size and at text scale 1 and 1.25.
+   */
+  const MAP_SCENARIOS = ["Trail map open, Ash Flat (runs, lifts, problems)", "Trail map open, European grading, Ash Flat (runs, lifts, problems)"];
+  async function mapPass(name, fs, out) {
+    await applyScenario(name);
+    setScale(fs);
+    await settle();
+    const fail = (what, m) => out.fails.push(Object.assign({ scenario: name, fs, what: "trail map: " + what }, m || {}));
+    const p = qa(".h-panel").find((e) => /sr-mapPanel_/.test(String(e.className)));
+    if (!p) { fail("no trail map panel"); return; }
+    const scr = q(".h-pscroll", p);
+    const box = scr && scr.firstElementChild;
+    if (!box) { fail("no Scrollable in the map panel"); return; }
+    const kids = Array.from(box.children).filter((e) => getComputedStyle(e).position !== "absolute");
+    const hs = kids.map((e) => e.getBoundingClientRect().height);
+    const sum = hs.reduce((x, y) => x + y, 0);
+    // The Gameface model, from the slot numbers (old map at 2160, rem 2 px: 1040 + 95.6 + 40.8 = 1176.4 drew clientHeight 1176 and
+    // scrollHeight 1178): Gameface snaps each in-flow box under the Scrollable to whole pixels on its own (text that overhangs a box
+    // snaps with it), while the height the Scrollable's max-height resolves to keeps the unsnapped sum. So:
+    //   (1) one box only: more than one box under the Scrollable can add a pixel each, and Chrome (sub-pixel layout) never shows it;
+    //   (2) that box has a fixed height and clips (overflow hidden), so what is inside cannot reach the Scrollable;
+    //   (3) GF_SNAP: the sum of the boxes rounded up, minus the unsnapped sum rounded down, at most 1 px (the vanilla bar shows at
+    //       scrollHeight - 1 > height, index.js@638418).
+    const snapped = hs.reduce((x, h) => x + Math.ceil(h - 0.001), 0);
+    const client = Math.floor(sum + 0.001);
+    const chromeOver = scr.scrollHeight - scr.clientHeight;
+    const gfOver = snapped - client;
+    const stack = kids.length === 1 ? kids[0] : null;
+    const cs = stack ? getComputedStyle(stack) : null;
+    const fixed = !!cs && cs.overflowY === "hidden" && /px$/.test(cs.height) && Math.abs(parseFloat(cs.height) - hs[0]) < 0.6;
+    const clip = (stack || box).getBoundingClientRect();
+    const rows = qa(`${cls("mapLegendRow")}, ${cls("mapMore")}`, p);
+    const cut = [];
+    const nameOf = (e) => (String(e.className).match(/sr-([A-Za-z]+)_/) || [])[1];
+    for (const r of rows) {
+      const rr = r.getBoundingClientRect();
+      if (r.scrollHeight > r.clientHeight + 1) cut.push(`${nameOf(r)}: its text is taller than the line (+${r.scrollHeight - r.clientHeight} px)`);
+      for (const c of Array.from(r.children)) {
+        const cr = c.getBoundingClientRect();
+        if (cr.bottom > rr.bottom + 0.5 || cr.top < rr.top - 0.5) cut.push(`${nameOf(r)}: "${c.textContent.trim()}" reaches past its line`);
+      }
+      if (rr.bottom > clip.bottom + 0.5) cut.push(`${nameOf(r)} ends ${Math.round((rr.bottom - clip.bottom) * 10) / 10} px below the map box (clipped)`);
+    }
+    out.maps.push({ scenario: name, fs, kids: hs.map((h) => Math.round(h * 100) / 100), sum: Math.round(sum * 100) / 100, snapped, client, chromeOver, gfOver,
+      slack: stack ? Math.round((clip.bottom - Math.max(...rows.map((r) => r.getBoundingClientRect().bottom))) * 10) / 10 : null });
+    if (chromeOver > 1) fail(`the Scrollable overflows by ${chromeOver} px (a scroll track)`);
+    if (kids.length !== 1) fail(`${kids.length} boxes under the Scrollable (Gameface snaps each one; the 2026-12-04 slot at 2160 drew 1178 px in 1176): wrap them in one fixed-height box`);
+    else if (!fixed) fail(`the box under the Scrollable has no fixed height with overflow hidden (height ${cs.height}, overflow-y ${cs.overflowY})`);
+    if (gfOver > 1) fail(`Gameface pixel snap: ${snapped} px of content in ${client} px (a scroll track)`);
+    for (const c of cut) fail(`cut row: ${c}`);
+  }
+
   const EDGE_SCENARIOS = ["Ash Flat (runs, lifts, problems)"];
   async function edgePass(name, fs, out) {
     await applyScenario(name);
@@ -714,14 +770,17 @@
     fixedSettle = !!o.fixedSettle;
     gameRem();
     const t0 = performance.now(), s0 = Object.assign({}, stats);
-    const out = { viewport: `${window.innerWidth}x${window.innerHeight}`, remPx: 0, cases: [], fails: [], pagers: [], edges: [], buildings: [], liftsTile: [], band: [], liftTool: [], tabShape: [], clipped: {}, fullest: {} };
+    const out = { viewport: `${window.innerWidth}x${window.innerHeight}`, remPx: 0, cases: [], fails: [], pagers: [], edges: [], maps: [], buildings: [], liftsTile: [], band: [], liftTool: [], tabShape: [], clipped: {}, fullest: {} };
     out.remPx = Math.round(rem() * 1000) / 1000;
-    const names = o.scenarios || (o.edges ? [] : checkScenarios());
+    const names = o.scenarios || (o.edges || o.maps ? [] : checkScenarios());
     for (const name of names) for (const fs of o.scales || SCALES) {
       try { await checkOne(name, fs, out); } catch (e) { out.fails.push({ scenario: name, fs, what: "exception: " + (e && e.message || e) }); }
     }
     for (const name of o.edges || []) for (const fs of o.scales || SCALES) {
       try { await edgePass(name, fs, out); } catch (e) { out.fails.push({ scenario: name, fs, what: "price edges exception: " + (e && e.message || e) }); }
+    }
+    for (const name of o.maps || []) for (const fs of o.scales || SCALES) {
+      try { await mapPass(name, fs, out); } catch (e) { out.fails.push({ scenario: name, fs, what: "trail map exception: " + (e && e.message || e) }); }
     }
     out.tips = { n: 0, keys: 0, keyRows: 0, scenarios: [] };
     if (o.units && o.units.length) {
@@ -798,5 +857,5 @@
     }
   }
 
-  window.SkiLayout = { run, prime, checkScenarios, tipScenarios, edgeScenarios: () => EDGE_SCENARIOS.slice(), TIP_SCALES, boot, shot, measure, setScale, stats };
+  window.SkiLayout = { run, prime, checkScenarios, tipScenarios, edgeScenarios: () => EDGE_SCENARIOS.slice(), mapScenarios: () => MAP_SCENARIOS.slice(), TIP_SCALES, boot, shot, measure, setScale, stats };
 })();
