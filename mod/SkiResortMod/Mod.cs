@@ -456,6 +456,10 @@ namespace SkiResortMod
             updateSystem.UpdateAt<SkiRunCatalogSystem>(SystemUpdatePhase.UIUpdate);
             updateSystem.UpdateAt<SkiResortStatsSystem>(SystemUpdatePhase.UIUpdate);
             updateSystem.UpdateAt<SkiResortHubUISystem>(SystemUpdatePhase.UIUpdate);
+            // T328: the trail map's relief texture (two Burst jobs, an upload when they are done). After the hub, so a box the hub asks for
+            // this frame is scheduled this frame; NOT load-bearing (the hub reads the URL one frame late at most). Its own system so the
+            // layout guard can switch it off alone (its jobs hold TerrainHeightData, WaterSurfaceData, QuadTreeBoundsXZ): the map keeps its cells.
+            updateSystem.UpdateAt<TrailMapReliefSystem>(SystemUpdatePhase.UIUpdate);
 
             // Lift census: BEFORE ChairPinSystem in Modification4B so its RequestImmediateRebuild("lift topology") is served in the same
             // frame. The anchor must stay at Modification4B or the census silently never runs.

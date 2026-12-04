@@ -14,6 +14,7 @@
 // - T3 look (TrailLook.cs, TB-R1..R8, TB-E1..E7, TB-G1..G4, TB-S10): the ribbon, props along the walls, the groomer spine, T154
 // - T4 (Bowl.cs, TB-B1..TB-B12): the bowl mask rules (CoverageRules.cs): brush, area, pieces, holes, outline, rows, fall lines, money
 // - T6 (TrailMap.cs, TB-M1..TB-M6): the hub's trail map (box, map units, simplify, hillshade) and the snow marks (thin, icy stretches)
+// - T328 (Relief.cs, TB-M8, TB-M9): the map relief texture per pixel (relief, snow tint, forest, water) and the harness picture
 // - T7 (Planner.cs, TB-PL1..TB-PL8): the Resort Planner's trails (PlannerTrailRules.cs): centered spine, widths, points, kinds, fee, snapped ends
 // - T7 (Signs.cs, TB-SG1..TB-SG12): the trail signs (TrailSignRules.cs): looks by grading, prefabs, placement, signs off, junctions, keys
 // Run from the repo root: dotnet run --project tests/TrailBatch/TrailBatch.csproj -c Release
@@ -62,6 +63,7 @@ namespace TrailBatch
             BowlTests();
             EditUndoMoney();
             TrailMapTests();
+            ReliefTests();
             PlannerTests();
             SignTests();
             Console.WriteLine($"SUMMARY TrailBatch: {s_Checks} checks, {s_Failures} failure(s)");

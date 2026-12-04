@@ -4545,6 +4545,16 @@ $tabH: calc(24rem * var(--fontScale));
   background-color: var(--hubMapPaper);
 }
 
+// Contract 74 (T328): the relief image under the SVG, the map box's fixed size (Gameface: every image has a fixed box). The SVG above it
+// draws no background then, so the image shows through.
+.mapRelief {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 520rem;
+  height: 520rem;
+}
+
 .mapSvg {
   position: absolute;
   left: 0;

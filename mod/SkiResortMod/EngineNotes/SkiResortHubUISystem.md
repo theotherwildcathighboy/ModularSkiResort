@@ -537,6 +537,12 @@ Appended fields and bindings by contract:
   Its meaning changes: one base-36 character per cell, the tone step x 3 + the elevation band (`TrailMapRules.Shade`).
   trailMapRules.ts `shadeFill` draws each code, and the most common code is the background.
   test-hub-rules T-map.3 reads the decode constants out of TrailMapRules.cs.
+- 74 (1.1 T328, R3 + R4 of the trail map terrain research): `TrailMapState` appends `relief` after `shade`, and the trigger
+  `trailMapReliefFailed()` is new. `relief` is the live:// URL of the shaded relief texture (`TrailMapLiveImage.Url`).
+  It is "" while the texture of the shown box is not ready, and after a failure. `TrailMapReliefSystem.UrlFor` gives the URL
+  only when the texture holds the same box as the map. The UI draws the image under the SVG and skips the shade cells. The image
+  fails on onError, or when it does not load in `RELIEF_LOAD_MS`. Then the UI fires the trigger and draws the cells. C# switches
+  the relief off for this load and writes one log line.
 - 69 (1.1 S1b, run graph): `RunLive` appends `runEnd` after `snowGap`. `SkiCarrierSystem.EndOf` gives it (`RunEnd`).
   0 is unknown. 1 means the run's end leads back to a lift. 2 means it leads nowhere, and skiers who finish it go home.
   The run tooltip of a served run names such a dead end.

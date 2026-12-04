@@ -3,7 +3,9 @@
  * trails and lifts from above, north up. HubPanel's OkPanel renders it, so it exists only while the hub is open. C# owns `open`
  * (trailMap$, trailMapOpen) and builds the map only while it is open (SkiResortHubUISystem.TrailMap.cs).
  * Drawing (SVG, map units 0..TRAIL_MAP_UNITS): the terrain (contract 73, wave 4 R1: its most common code painted once as the background,
- * then runs of equal codes, each the shadow hue toward its elevation band's snow tint; paper while nothing is built), bowls and old run areas
+ * then runs of equal codes, each the shadow hue toward its elevation band's snow tint; paper while nothing is built; since contract 74 (T328)
+ * the smooth relief image C# makes of the same box replaces the cells when it is there: one <img> under the SVG, the cells again on its
+ * error or when it does not load in RELIEF_LOAD_MS, and C# hears it through trailMapReliefFailed), bowls and old run areas
  * as tinted outlines, trails as their spines in the rating colors of the grading in use (North American or European, A13) at their
  * width (at most STROKE_MAX_U), natural trails dashed (separate polylines with butt caps, the pattern scaled to the stroke: dash arrays are
  * not proven in Gameface), a closed trail hollow in its rating color (paper core), thin and icy stretches over the spine, lifts as thin
@@ -17,7 +19,7 @@
  * in the world, no pause menu or other game screen, no vanilla game panel (those keep the game's own Esc). Panel file (R11): trailMap$,
  * resorts$, selectedResort$.
  */
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useValue } from "cs2/api";
 import { game, selectedInfo, tool } from "cs2/bindings";
 import { Button, Panel } from "cs2/ui";
@@ -31,8 +33,8 @@ import { HUB_FMT, HUB_LOC } from "./hubText";
 import { BandMarker, LocText, Num, TipLines, cx, numArg } from "./parts";
 import { currentResort, resortEntries } from "./resortData";
 import {
-  MAP_COLOR, dashPattern, dashes, hollowWidths, isSpine, labelAnchor, labelSpots, labelWidthU, loopLabelSpots, mapColorKey, placeLabels, pointsAttr,
-  SPOT_CHARS, labelLineU, scaleBar, shadeBase, shadeFill, shadeRuns, spotSpots, strokeWidthU, subPolyline,
+  MAP_COLOR, RELIEF_LOAD_MS, dashPattern, dashes, hollowWidths, isSpine, labelAnchor, labelSpots, labelWidthU, loopLabelSpots, mapColorKey, placeLabels,
+  pointsAttr, reliefShown, SPOT_CHARS, labelLineU, scaleBar, shadeBase, shadeFill, shadeRuns, spotSpots, strokeWidthU, subPolyline,
 } from "./trailMapRules";
 import { textScale } from "./iconKey";
 import type { MapColorKey, MapRect } from "./trailMapRules";
@@ -176,8 +178,29 @@ export function TrailMapPanel(): JSX.Element | null {
   const resorts = useValue(resorts$);
   const selected = useValue(selectedResort$);
 
-  const shadeBg = useMemo(() => shadeBase(map.shade, map.grid), [map.shade, map.grid]);
-  const shade = useMemo(() => shadeRuns(map.shade, map.grid, shadeBg), [map.shade, map.grid, shadeBg]);
+  // Contract 74 (T328): the relief image, or the cells. A URL that errored or did not load in RELIEF_LOAD_MS is not tried again here, and
+  // C# hears it (it logs one line and sends "" for the rest of the load). The cells are built only while they draw.
+  const relief = map.relief ?? "";
+  const [failedUrl, setFailedUrl] = useState("");
+  const [loadedUrl, setLoadedUrl] = useState("");
+  const reliefImg = useRef<HTMLImageElement>(null);
+  const showRelief = map.open && map.ready && reliefShown(relief, failedUrl);
+  const failRelief = (url: string): void => {
+    setFailedUrl(url);
+    hubTriggers.trailMapReliefFailed();
+  };
+  useEffect(() => {
+    if (!showRelief || loadedUrl === relief) return undefined;
+    const url = relief;
+    const timer = setTimeout(() => {
+      const img = reliefImg.current;
+      if (img && img.complete && img.naturalWidth > 0) setLoadedUrl(url);   // shown without a load event: keep it
+      else failRelief(url);
+    }, RELIEF_LOAD_MS);
+    return () => clearTimeout(timer);
+  }, [showRelief, relief, loadedUrl]);
+  const shadeBg = useMemo(() => (showRelief ? -1 : shadeBase(map.shade, map.grid)), [showRelief, map.shade, map.grid]);
+  const shade = useMemo(() => (showRelief ? [] : shadeRuns(map.shade, map.grid, shadeBg)), [showRelief, map.shade, map.grid, shadeBg]);
   const spots = map.spots ?? [];
   const bar = useMemo(() => scaleBar(map.sizeM, units.lengthImperial, SCALE_MAX_U), [map.sizeM, units.lengthImperial]);
   const has = useMemo<LegendHas>(() => ({
@@ -242,8 +265,12 @@ export function TrailMapPanel(): JSX.Element | null {
     >
       <div className={styles.mapStack}>
         <div className={styles.mapBox}>
+          {showRelief && (
+            <img ref={reliefImg} src={relief} className={styles.mapRelief}
+              onLoad={() => setLoadedUrl(relief)} onError={() => failRelief(relief)} />
+          )}
           <svg viewBox={`0 0 ${TRAIL_MAP_UNITS} ${TRAIL_MAP_UNITS}`} className={styles.mapSvg}>
-            <rect x={0} y={0} width={TRAIL_MAP_UNITS} height={TRAIL_MAP_UNITS} fill={shadeBg >= 0 ? shadeFill(shadeBg) : MAP_COLOR.paper} />
+            {!showRelief && <rect x={0} y={0} width={TRAIL_MAP_UNITS} height={TRAIL_MAP_UNITS} fill={shadeBg >= 0 ? shadeFill(shadeBg) : MAP_COLOR.paper} />}
             {shade.map((s, i) => (
               <rect key={`s${i}`} x={s.c0 * cell} y={s.r * cell} width={(s.c1 - s.c0) * cell + 0.5} height={s.h * cell + 0.5} fill={shadeFill(s.d)} />
             ))}

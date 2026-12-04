@@ -12,7 +12,7 @@ namespace SkiResortMod.Systems
     {
         /// <summary>The game version of the lock this table was written from.</summary>
         public const string LockVersion = "1.7.0f1";
-        public const int Count = 103;
+        public const int Count = 105;
 
         /// <summary>Our systems that hold a vanilla struct in a Burst job (bit i of OwnerMask = Owners[i]).</summary>
         public static readonly string[] Owners =
@@ -35,6 +35,7 @@ namespace SkiResortMod.Systems
             "SkiRunOutlineSystem",
             "SkiSlopeContourBuilder",
             "SkiSnowInjectionSystem",
+            "TrailMapReliefSystem",
             "TrailRibbonSystem",
             "TrainBoneSystem",
         };
@@ -129,8 +130,10 @@ namespace SkiResortMod.Systems
             "Game.Routes.CarParking",
             "Game.Routes.Position",
             "Game.Routes.WaitingPassengers",
+            "Game.Simulation.SurfaceWater",
             "Game.Simulation.TerrainHeightData",
             "Game.Simulation.UpdateFrame",
+            "Game.Simulation.WaterSurfaceData",
             "Game.Tools.Error",
             "Game.Tools.Temp",
             "Game.Tools.Warning",
@@ -193,7 +196,7 @@ namespace SkiResortMod.Systems
             0x4deu,   // Game.Common.Deleted: ChairPinSystem, SkiCarrierSystem, SkiCoachSystem, SkiCustodyHeal, SkiDaySystem, SkiGroomerSystem, SkiLodgeParkingSystem
             0x440u,   // Game.Common.Destroyed: SkiDaySystem, SkiLodgeParkingSystem
             0x20418u,   // Game.Common.Owner: SkiCoachSystem, SkiCustodyHeal, SkiLodgeParkingSystem, SkiSnowInjectionSystem
-            0x400u,   // Game.Common.QuadTreeBoundsXZ: SkiLodgeParkingSystem
+            0x40400u,   // Game.Common.QuadTreeBoundsXZ: SkiLodgeParkingSystem, TrailMapReliefSystem
             0x40u,   // Game.Common.TimeData: SkiDaySystem
             0x10u,   // Game.Common.Updated: SkiCustodyHeal
             0x40u,   // Game.Companies.LodgingProvider: SkiDaySystem
@@ -228,17 +231,19 @@ namespace SkiResortMod.Systems
             0x10u,   // Game.Prefabs.PrefabData: SkiCustodyHeal
             0x8458u,   // Game.Prefabs.PrefabRef: SkiCoachSystem, SkiCustodyHeal, SkiDaySystem, SkiLodgeParkingSystem, SkiRunOutlineSystem
             0x40u,   // Game.Prefabs.PublicTransportVehicleData: SkiDaySystem
-            0x80001u,   // Game.Rendering.Bone: BullwheelBoneSystem, TrainBoneSystem
+            0x100001u,   // Game.Rendering.Bone: BullwheelBoneSystem, TrainBoneSystem
             0x84u,   // Game.Rendering.CullingInfo: SkiCarrierSystem, SkiGroomerSystem
             0x4u,   // Game.Rendering.InterpolatedTransform: SkiCarrierSystem
             0x14000u,   // Game.Rendering.OverlayRenderSystem.BoundsData: SkiRunDrawFeedbackSystem, SkiSlopeContourBuilder
             0x1c800u,   // Game.Rendering.OverlayRenderSystem.Buffer: SkiPisteMapSystem, SkiRunDrawFeedbackSystem, SkiRunOutlineSystem, SkiSlopeContourBuilder
-            0x80001u,   // Game.Rendering.Skeleton: BullwheelBoneSystem, TrainBoneSystem
+            0x100001u,   // Game.Rendering.Skeleton: BullwheelBoneSystem, TrainBoneSystem
             0x400u,   // Game.Routes.CarParking: SkiLodgeParkingSystem
             0x40u,   // Game.Routes.Position: SkiDaySystem
             0x40u,   // Game.Routes.WaitingPassengers: SkiDaySystem
-            0x60014u,   // Game.Simulation.TerrainHeightData: SkiCarrierSystem, SkiCustodyHeal, SkiSnowInjectionSystem, TrailRibbonSystem
+            0x40000u,   // Game.Simulation.SurfaceWater: TrailMapReliefSystem
+            0xe0014u,   // Game.Simulation.TerrainHeightData: SkiCarrierSystem, SkiCustodyHeal, SkiSnowInjectionSystem, TrailMapReliefSystem, TrailRibbonSystem
             0x40u,   // Game.Simulation.UpdateFrame: SkiDaySystem
+            0x40000u,   // Game.Simulation.WaterSurfaceData: TrailMapReliefSystem
             0x8000u,   // Game.Tools.Error: SkiRunOutlineSystem
             0x8000u,   // Game.Tools.Temp: SkiRunOutlineSystem
             0x8000u,   // Game.Tools.Warning: SkiRunOutlineSystem
@@ -346,22 +351,24 @@ namespace SkiResortMod.Systems
             o[84] = UnsafeUtility.SizeOf<Game.Routes.CarParking>();
             o[85] = UnsafeUtility.SizeOf<Game.Routes.Position>();
             o[86] = UnsafeUtility.SizeOf<Game.Routes.WaitingPassengers>();
-            o[87] = UnsafeUtility.SizeOf<Game.Simulation.TerrainHeightData>();
-            o[88] = UnsafeUtility.SizeOf<Game.Simulation.UpdateFrame>();
-            o[89] = UnsafeUtility.SizeOf<Game.Tools.Error>();
-            o[90] = UnsafeUtility.SizeOf<Game.Tools.Temp>();
-            o[91] = UnsafeUtility.SizeOf<Game.Tools.Warning>();
-            o[92] = UnsafeUtility.SizeOf<Game.Vehicles.AmusementRideCart>();
-            o[93] = UnsafeUtility.SizeOf<Game.Vehicles.Bicycle>();
-            o[94] = UnsafeUtility.SizeOf<Game.Vehicles.Blocker>();
-            o[95] = UnsafeUtility.SizeOf<Game.Vehicles.CarCurrentLane>();
-            o[96] = UnsafeUtility.SizeOf<Game.Vehicles.Controller>();
-            o[97] = UnsafeUtility.SizeOf<Game.Vehicles.OwnedVehicle>();
-            o[98] = UnsafeUtility.SizeOf<Game.Vehicles.ParkedCar>();
-            o[99] = UnsafeUtility.SizeOf<Game.Vehicles.PersonalCar>();
-            o[100] = UnsafeUtility.SizeOf<Game.Vehicles.PublicTransport>();
-            o[101] = UnsafeUtility.SizeOf<Game.Vehicles.Taxi>();
-            o[102] = UnsafeUtility.SizeOf<Game.Vehicles.Vehicle>();
+            o[87] = UnsafeUtility.SizeOf<Game.Simulation.SurfaceWater>();
+            o[88] = UnsafeUtility.SizeOf<Game.Simulation.TerrainHeightData>();
+            o[89] = UnsafeUtility.SizeOf<Game.Simulation.UpdateFrame>();
+            o[90] = UnsafeUtility.SizeOf<Game.Simulation.WaterSurfaceData<byte>>();
+            o[91] = UnsafeUtility.SizeOf<Game.Tools.Error>();
+            o[92] = UnsafeUtility.SizeOf<Game.Tools.Temp>();
+            o[93] = UnsafeUtility.SizeOf<Game.Tools.Warning>();
+            o[94] = UnsafeUtility.SizeOf<Game.Vehicles.AmusementRideCart>();
+            o[95] = UnsafeUtility.SizeOf<Game.Vehicles.Bicycle>();
+            o[96] = UnsafeUtility.SizeOf<Game.Vehicles.Blocker>();
+            o[97] = UnsafeUtility.SizeOf<Game.Vehicles.CarCurrentLane>();
+            o[98] = UnsafeUtility.SizeOf<Game.Vehicles.Controller>();
+            o[99] = UnsafeUtility.SizeOf<Game.Vehicles.OwnedVehicle>();
+            o[100] = UnsafeUtility.SizeOf<Game.Vehicles.ParkedCar>();
+            o[101] = UnsafeUtility.SizeOf<Game.Vehicles.PersonalCar>();
+            o[102] = UnsafeUtility.SizeOf<Game.Vehicles.PublicTransport>();
+            o[103] = UnsafeUtility.SizeOf<Game.Vehicles.Taxi>();
+            o[104] = UnsafeUtility.SizeOf<Game.Vehicles.Vehicle>();
         }
     }
 }

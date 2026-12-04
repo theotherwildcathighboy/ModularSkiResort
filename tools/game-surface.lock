@@ -1,6 +1,7 @@
 # tools/game-surface.lock - the mod's dependency surface on Game.dll, as of the last reviewed game version. Written by
 # `node tools/game-surface-check.js --write --decompile=<tree>`; never by hand. Rows: type <full name> <kind> <file hash> [burst:r|w:<our systems>] [fields...];
-# anchor <our system> <before|after> <vanilla system> <phase> [cadence]; guid <ref> <prefab fields>; burstsystem <our class with a Burst job>. Header: tools/game-surface-check.js. Patch-day steps: docs/PIPELINE.md section 7.
+# anchor <our system> <before|after> <vanilla system> <phase> [cadence]; guid <ref> <prefab fields>; burstsystem <our class with a Burst job>;
+# extern <mod file that calls Colossal.UI outside Colossal.UI.Binding, or cohtml> <code hash>. Header: tools/game-surface-check.js. Patch-day steps: docs/PIPELINE.md section 7.
 version 1.7.0f1
 tree 1.7.0f1
 type Game.Agents.LeisureType enum 88ed7beb8a burst:r:SkiDaySystem Meals=0 Entertainment=1 Commercial=2 CityIndoors=3 Travel=4 CityPark=5 CityBeach=6 Attractions=7 Relaxation=8 Sightseeing=9 CityPark2=10 Zoo=11 NatureReserve=12 AmusementPark=13 Amenities=14 Count=15
@@ -152,7 +153,7 @@ type Game.Common.Overridden struct ba6380ad22
 type Game.Common.Owner struct eb6654f5df burst:r:SkiCoachSystem,SkiCustodyHeal,SkiLodgeParkingSystem,SkiSnowInjectionSystem m_Owner:Entity
 type Game.Common.PrepareCleanUpSystem class 3ca442c7f4
 type Game.Common.PseudoRandomSeed struct 2ceae343e9 m_Seed:ushort
-type Game.Common.QuadTreeBoundsXZ struct 4827c1d17d burst:r:SkiLodgeParkingSystem m_Bounds:Bounds3 m_Mask:BoundsMask m_MinLod:byte m_MaxLod:byte
+type Game.Common.QuadTreeBoundsXZ struct 4827c1d17d burst:r:SkiLodgeParkingSystem,TrailMapReliefSystem m_Bounds:Bounds3 m_Mask:BoundsMask m_MinLod:byte m_MaxLod:byte
 type Game.Common.RandomSeed struct 9c704970e0 m_Seed:uint
 type Game.Common.RaycastFlags enum 5f69cdc16d DebugDisable=1 UIDisable=2 ToolDisable=4 FreeCameraDisable=8 ElevateOffset=16 SubElements=32 Placeholders=64 Markers=128 NoMainElements=256 UpgradeIsMain=512 OutsideConnections=1024 Outside=2048 Cargo=4096 Passenger=8192 Decals=16384 EditorContainers=32768 SubBuildings=65536 PartialSurface=131072 BuildingLots=262144 IgnoreSecondary=524288
 type Game.Common.RaycastHit struct 1a50deee23 m_HitEntity:Entity m_Position:float3 m_HitPosition:float3 m_HitDirection:float3 m_CellIndex:int2 m_NormalizedDistance:float m_CurvePosition:float
@@ -654,10 +655,10 @@ type Game.Simulation.SimulationUtils class 55f62ace1c
 type Game.Simulation.SnowSystem class 035219d164
 type Game.Simulation.StreetLightSystem class 757f8622d1
 type Game.Simulation.StudentSystem class 798be2dd78
-type Game.Simulation.SurfaceWater struct 28c7707206 m_Depth:float m_Polluted:float m_Velocity:float2
+type Game.Simulation.SurfaceWater struct 28c7707206 burst:r:TrailMapReliefSystem m_Depth:float m_Polluted:float m_Velocity:float2
 type Game.Simulation.TaxSystem class faa109d498
 type Game.Simulation.TelecomCoverageSystem class cd0ee9daa6
-type Game.Simulation.TerrainHeightData struct 7ce81e6b40 burst:r:SkiCarrierSystem,SkiCustodyHeal,SkiSnowInjectionSystem,TrailRibbonSystem heights:NativeArray<ushort> downscaledHeights:NativeArray<ushort> resolution:int3 downScaledResolution:int3 scale:float3 offset:float3 hasBackdrop:bool
+type Game.Simulation.TerrainHeightData struct 7ce81e6b40 burst:r:SkiCarrierSystem,SkiCustodyHeal,SkiSnowInjectionSystem,TrailMapReliefSystem,TrailRibbonSystem heights:NativeArray<ushort> downscaledHeights:NativeArray<ushort> resolution:int3 downScaledResolution:int3 scale:float3 offset:float3 hasBackdrop:bool
 type Game.Simulation.TerrainSystem class 054fb31662
 type Game.Simulation.TerrainUtils class 24018acaba
 type Game.Simulation.TimeSystem class 7532023526
@@ -671,7 +672,7 @@ type Game.Simulation.TripNeededSystem class 1920ab3abc
 type Game.Simulation.UpdateFrame struct 8832b52d2e burst:w:SkiDaySystem m_Index:uint
 type Game.Simulation.UpdateGroupSystem class 2ca474491e
 type Game.Simulation.WaitingPassengersSystem class 13c3c41b8b
-type Game.Simulation.WaterSurfaceData struct e664cfb3eb depths:NativeArray<T> resolution:int3 scale:float3 offset:float3 hasDepths:bool
+type Game.Simulation.WaterSurfaceData struct e664cfb3eb burst:r:TrailMapReliefSystem depths:NativeArray<T> resolution:int3 scale:float3 offset:float3 hasDepths:bool
 type Game.Simulation.WaterSystem class cb020a83cd
 type Game.Simulation.WaterUtils class 58852ffedf
 type Game.Simulation.WetnessSystem class 962fba1342
@@ -730,6 +731,7 @@ type Game.Tools.Warning struct 367be99ae7 burst:r:SkiRunOutlineSystem
 type Game.Tutorials.TutorialSystem class 4933be65d9
 type Game.UI.ConfirmationDialog class 58fb84f455
 type Game.UI.CustomName struct 13807eee1a
+type Game.UI.GameUIResourceHandler class c3c7e3bdf3
 type Game.UI.InGame.ActionsSection class 856aebd139
 type Game.UI.InGame.BudgetUISystem class 356a4d4031
 type Game.UI.InGame.EfficiencySection class cd6283df3b
@@ -955,5 +957,7 @@ burstsystem SkiRunDrawFeedbackSystem
 burstsystem SkiRunOutlineSystem
 burstsystem SkiSlopeContourBuilder
 burstsystem SkiSnowInjectionSystem
+burstsystem TrailMapReliefSystem
 burstsystem TrailRibbonSystem
 burstsystem TrainBoneSystem
+extern Systems/TrailMapLiveImage.cs d1bb9794bc

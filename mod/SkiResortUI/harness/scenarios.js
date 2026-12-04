@@ -369,11 +369,11 @@
       { entity: E(904), name: cn("Lea Novak"), state: 0 },
     ] };
   // Contract 70 (1.1 T6): the trail map, closed in every scenario but the trail map ones at the end of this file.
-  const trailMapClosed = { open: false, ready: false, minX: 0, minZ: 0, sizeM: 0, grid: 96, shade: "", trails: [], lifts: [], spots: [], more: 0 };
+  const trailMapClosed = { open: false, ready: false, minX: 0, minZ: 0, sizeM: 0, grid: 96, shade: "", relief: "", trails: [], lifts: [], spots: [], more: 0 };
   // Contract 66 (1.1 T5): the old-run conversion card. Hidden (phase 0) in every scenario but the three at the end of this file.
   const convertNone = { phase: 0, open: false, runs: 0, done: 0, total: 0, corridors: 0, networks: 0, bowls: 0, lost: 0, trails: 0, refund: 0,
     bandsKept: 0, featuresDropped: 0, backupFailed: false, backupName: "", undone: false, trailsLost: 0, refused: false, rows: [], more: 0 };
-  const base = { hubOpen: false, contract: 73, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
+  const base = { hubOpen: false, contract: 74, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
     resorts: [], resortLive: [], selectedResort: NULL, runs: [], runLive: [], lifts: [], problems: [], city, pisteMap: true, follow: 0, history: [],
     liftLine: { available: true, active: false, state: "PickBase" }, quickRuns, catTrackDeleteMode: false, catTrackSkiWay: false, lodgeParking,
     runReplaced: { seq: 0, from: { index: 0, version: 0 }, to: { index: 0, version: 0 } },
@@ -689,7 +689,8 @@
     const u = xm / BOX_M, v = zm / BOX_M;
     const ridge = 420 * Math.exp(-Math.pow((u - 0.52 + 0.04 * Math.sin(v * 7)) / 0.17, 2));
     const shoulder = 160 * Math.exp(-Math.pow((u - 0.82) / 0.2, 2)) * Math.exp(-Math.pow((v - 0.3) / 0.25, 2));
-    const fall = Math.max(0, Math.min(1, (0.68 - v) / 0.3));
+    const s = Math.max(0, Math.min(1, (0.68 - v) / 0.45));
+    const fall = s * s * (3 - 2 * s);   // smoothstep: the foot of the mountain has no crease (T328: TrailBatch TB-M9 renders the same ground)
     return fall * fall * (ridge + shoulder) + 3 * Math.sin(u * 40) * Math.sin(v * 33) * 0.1;
   };
   const hts = [];
@@ -732,7 +733,9 @@
   mapLiftEnds.map((l) => ({ x: l[2], y: l[3], m: Math.round(hAtMap(l[2], l[3])), kind: 2 })).sort((p, q) => q.m - p.m).forEach((p) => spotCands.push(p));
   const mapSpots = [];
   for (const p of spotCands) if (mapSpots.length < 3 && mapSpots.every((k) => Math.hypot(k.x - p.x, k.y - p.y) >= 80)) mapSpots.push(p);
-  const trailMapOpen = { open: true, ready: true, minX: -800, minZ: -800, sizeM: BOX_M, grid: G, shade, more: 2,
+  // Contract 74 (T328): the relief image. The harness cannot load live://, so it shows a static PNG of the same C# rule over this same
+  // ground (TrailBatch TB-M9 renders it from TrailMapRules.ReliefPixelOf and fails when the committed file is stale).
+  const trailMapOpen = { open: true, ready: true, minX: -800, minZ: -800, sizeM: BOX_M, grid: G, shade, relief: "/harness/relief-ashflat.png", more: 2,
     spots: mapSpots,
     trails: [
       { entity: E(201), name: "Ash Flat Meadow", band: 1, gradePct: 15, kind: 0, trailKind: 1, openState: 2, loop: false, widthM: 40,
@@ -759,6 +762,10 @@
   window.SkiScenarios["Trail map open, European grading, Ash Flat (runs, lifts, problems)"] = Object.assign({}, base, { hubOpen: true, resorts,
     resortLive: [live, live2], selectedResort: SIGN, runs, runLive, lifts, problems, history, gradeScheme: 1, build: buildItems({ built: ["school"] }),
     mergeCard: Object.assign({}, mergeCard, { shown: false }), trailMap: trailMapOpen });
+  // T328: the relief image fails (a 404 here, a live:// error in the game): the map draws its cells, never a blank map.
+  window.SkiScenarios["Trail map open, relief failed, Ash Flat (runs, lifts, problems)"] = Object.assign({}, base, { hubOpen: true, resorts,
+    resortLive: [live, live2], selectedResort: SIGN, runs, runLive, lifts, problems, history, build: buildItems({ built: ["school"] }),
+    mergeCard: Object.assign({}, mergeCard, { shown: false }), trailMap: Object.assign({}, trailMapOpen, { relief: "/harness/relief-missing.png" }) });
   window.SkiScenarios["Trail map loading, Ash Flat (runs, lifts, problems)"] = Object.assign({}, base, { hubOpen: true, resorts, resortLive: [live, live2],
     selectedResort: SIGN, runs, runLive, lifts, problems, history, build: buildItems({ built: ["school"] }),
     mergeCard: Object.assign({}, mergeCard, { shown: false }), trailMap: Object.assign({}, trailMapClosed, { open: true }) });

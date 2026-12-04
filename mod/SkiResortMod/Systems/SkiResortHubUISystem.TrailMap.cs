@@ -6,6 +6,9 @@
 // permille), lifts (base and top in map units, status), spots (contract 73, wave 4 R2: the spot heights, TrailMapRules.PickSpots over the
 // summit in the box, the lowest lift base and the lift tops highest first, each in map units with its height in m and kind) and more (rows
 // past the caps). The shade is one base-36 character per cell since contract 73 (TrailMapRules.Shade: tone x bands + band).
+// Contract 74 (T328): relief = the live:// URL of TrailMapReliefSystem's texture of this box ("" while it has none: the UI draws the cells);
+// the hub asks for it whenever the box moves or the map opens (trees and water may have changed). Trigger trailMapReliefFailed: the UI
+// could not show the image (error or no load in time); the relief system logs one line and the cells draw for the rest of the load.
 // Trigger trailMapOpen(bool). Labels on the map send the existing focusRun / focusLift. The map closes with the hub.
 // Built only while open and observed: on a stats or trail change, at most every RebuildFrames; the hillshade only when the box moved.
 // Reads on the main thread at UIUpdate (stats rows, TrailSystem's cache, the catalog's outlines, the terrain heights); writes nothing.
@@ -74,8 +77,26 @@ namespace SkiResortMod.Systems
         private long m_MapSignature = long.MinValue;
         private int m_MapBuiltFrame = int.MinValue;
         private bool m_MapWasActive, m_MapFailedLogged;
+        /// <summary>T328: the box's height range from the shade grid (the relief's bands), a forced relief build at the next BuildMap (the map
+        /// was opened), the relief revision last pushed.</summary>
+        private float2 m_MapRange = new float2(float.NaN, float.NaN);
+        private bool m_MapReliefForce;
+        private int m_MapReliefRevision = int.MinValue;
+        private TrailMapReliefSystem m_Relief;
+
+        private TrailMapReliefSystem Relief => m_Relief ?? (m_Relief = World.GetExistingSystemManaged<TrailMapReliefSystem>());
 
         private void OnTrailMapOpen(bool open) => Trigger("trailMapOpen", new Request { Kind = RequestKind.TrailMapOpen, Bool = open });
+
+        /// <summary>Contract 74 (T328): the map's relief image failed in the UI.</summary>
+        private void OnTrailMapReliefFailed() => Trigger("trailMapReliefFailed", new Request { Kind = RequestKind.TrailMapReliefFailed });
+
+        private void ApplyTrailMapReliefFailed(string source)
+        {
+            Relief?.UiFailed(source);
+            LastTriggerText = "trailMapReliefFailed";
+            m_TrailMapBinding?.Update();
+        }
 
         private void ApplyTrailMapOpen(bool open, string source)
         {
@@ -86,6 +107,7 @@ namespace SkiResortMod.Systems
             }
             m_TrailMapOpen = open;
             m_MapSignature = long.MinValue;   // rebuild at the next push
+            m_MapReliefForce |= open;         // T328: a fresh relief (trees, water) each time the map opens
             Mod.Log.Info($"Hub [trail map] {(open ? "open" : "closed")} ({source})");
             LastTriggerText = $"trailMapOpen({open})";
             m_TrailMapBinding?.Update();
@@ -127,6 +149,14 @@ namespace SkiResortMod.Systems
             long sig = ((long)m_Stats.RunsRevision * 73856093L) ^ ((long)m_Stats.RunLiveRevision * 19349663L) ^ ((long)m_Stats.LiftsRevision * 83492791L) ^
                        ((long)(trails != null ? trails.Version : 0) << 32) ^ m_SelectedResort.Index ^ ((long)m_SelectedResort.Version << 20);
             int frame = UnityEngine.Time.frameCount;
+            // T328: the relief texture of this box got built (or turned off): push the URL (one re-serialize per build, not per frame)
+            TrailMapReliefSystem relief = Relief;
+            if (relief != null && relief.Revision != m_MapReliefRevision)
+            {
+                m_MapReliefRevision = relief.Revision;
+                if (m_MapWasActive)
+                    m_TrailMapBinding.Update();
+            }
             // long: m_MapBuiltFrame starts at int.MinValue, and the int difference overflowed to a negative number, so a map opened while the
             // binding was already observed (the header button reads trailMap.open) never built (wave-2 slot, "Drawing the map" for good).
             bool due = !m_MapWasActive || (sig != m_MapSignature && (long)frame - m_MapBuiltFrame >= TrailMapRebuildFrames);
@@ -284,6 +314,9 @@ namespace SkiResortMod.Systems
                 m_ShadeSize = m_MapSize;
                 m_MapShade = BuildShade(trails) ?? "";
             }
+            // 4b) the relief texture of this box (T328): built off the main frame by TrailMapReliefSystem; the cells stay the fallback
+            Relief?.Request(m_MapMin, m_MapSize, m_MapRange.x, m_MapRange.y, m_MapReliefForce);
+            m_MapReliefForce = false;
             // 5) spot heights (R2): the summit, the lowest lift base, the lift tops highest first; TrailMapRules.PickSpots keeps them apart
             var cands = new List<MapSpot>();
             if (!float.IsNaN(m_MapPeak.z))
@@ -329,6 +362,13 @@ namespace SkiResortMod.Systems
                 for (int c = 0; c < n1; c++)
                     pts[r * n1 + c] = new float2(m_MapMin.x + c * cell, m_MapMin.y + m_MapSize - r * cell);   // row 0 = the north edge
             float[] h = trails.HeightsAt(pts);
+            float lo = float.MaxValue, hi = float.MinValue;
+            for (int i = 0; h != null && i < h.Length; i++)
+            {
+                lo = math.min(lo, h[i]);
+                hi = math.max(hi, h[i]);
+            }
+            m_MapRange = h != null && h.Length > 0 ? new float2(lo, hi) : new float2(float.NaN, float.NaN);
             m_MapPeak = TrailMapRules.Peak(h, n1, out int peak) ? new float3(pts[peak], h[peak]) : new float3(0f, 0f, float.NaN);
             return TrailMapRules.Shade(h, cells, cell);
         }
@@ -352,6 +392,9 @@ namespace SkiResortMod.Systems
             writer.Write(TrailMapRules.ShadeCells);
             writer.PropertyName("shade");
             writer.Write(ready ? m_MapShade ?? "" : "");
+            string reliefUrl = ready && m_MapSize > 0f ? Relief?.UrlFor(m_MapMin, m_MapSize) ?? "" : "";
+            writer.PropertyName("relief");
+            writer.Write(reliefUrl);
             writer.PropertyName("trails");
             int nt = ready ? m_MapTrails.Count : 0;
             writer.ArrayBegin((uint)nt);

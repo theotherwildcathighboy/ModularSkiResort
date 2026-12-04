@@ -74,6 +74,17 @@
 		<Reference Include="Colossal.UI.Binding">
 			<Private>false</Private>
 		</Reference>
+		<!--
+		T328: the trail map relief texture is answered to Gameface's live:// image request (Systems/TrailMapLiveImage.cs, the ONE file that
+		names these two assemblies: UIManager / UserImagesManager and cohtml.Net.ResourceResponse.UserImageData). No decompile is kept;
+		game-surface-check holds the file in an extern row and the compile against the installed DLLs is the signature check (PIPELINE 7).
+		-->
+		<Reference Include="Colossal.UI">
+			<Private>false</Private>
+		</Reference>
+		<Reference Include="cohtml.Net">
+			<Private>false</Private>
+		</Reference>
 		<Reference Include="Colossal.Mathematics">
 			<Private>false</Private>
 		</Reference>

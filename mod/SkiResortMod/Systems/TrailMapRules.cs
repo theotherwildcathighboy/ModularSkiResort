@@ -12,6 +12,8 @@
 // * Peak / PickSpots (R2): the spot heights (the summit in the box, the lowest lift base, the lift tops), at most SpotCap, apart.
 // * Stretches / SnowMarks: the runs of equal-length snow segments (TrailSnowModel.Flags) that carry one TrailSnowRules.Seg* bit: the thin
 //   stretches (SegBare while some of the trail still has snow) and the icy ones, for the run tooltip and the map's marks.
+// * ReliefColor / ReliefPixelOf / ForestShares / ForestAt (T328, R3 + R4): the same relief per pixel for one texture (no steps, the snow
+//   tint continuous through the band colors), the forest tint from tree counts and water. Burst-safe (TrailMapReliefSystem's jobs).
 // Pure: System, System.Collections.Generic, System.Text, Unity.Mathematics. Linked into tests/TrailBatch (TB-M).
 
 using System.Collections.Generic;
@@ -151,7 +153,9 @@ namespace SkiResortMod.Systems
         /// span, band 0), not three bands over a few meters.</summary>
         public const float BandMinReliefM = 100f;
 
-        private static readonly float3 LightNw = Light(315f), LightW = Light(270f), LightN = Light(0f);
+        /// <summary>cos 45 degrees: the lights' elevation share. The three light vectors below are Light(315), Light(270) and Light(0) as
+        /// literals (TB-M8 checks them against Light), so the per-pixel rule needs no static field (a Burst job calls it).</summary>
+        private const float Cos45 = 0.70710678f;
 
         /// <summary>A light from azimuth <paramref name="azimuthDeg"/> (0 north, 90 east) at 45 degrees up: x east, y north, z up.</summary>
         public static float3 Light(float azimuthDeg)
@@ -160,6 +164,11 @@ namespace SkiResortMod.Systems
             return new float3(math.sin(a) * math.cos(e), math.cos(a) * math.cos(e), math.sin(e));
         }
 
+        /// <summary>The three lights as literals: 315 degrees (-0.5, 0.5, cos 45), 270 (-cos 45, 0, cos 45), 0 (0, cos 45, cos 45).</summary>
+        public static float3 LightNw => new float3(-0.5f, 0.5f, Cos45);
+        public static float3 LightW => new float3(-Cos45, 0f, Cos45);
+        public static float3 LightN => new float3(0f, Cos45, Cos45);
+
         /// <summary>The relief tone 0 (shadow) .. 1 (snow) of a face from its lit shares under the three lights and its slope: ToneFlat +
         /// ToneGain x (weighted lit - cos 45 degrees) - ToneSlopePerDeg x min(slope, ToneSlopeCapDeg), clamped. Flat ground = ToneFlat.</summary>
         public static float Relief(float litNw, float litW, float litN, float slopeDeg) => math.saturate(ReliefRaw(litNw, litW, litN, slopeDeg));
@@ -167,7 +176,7 @@ namespace SkiResortMod.Systems
         private static float ReliefRaw(float litNw, float litW, float litN, float slopeDeg)
         {
             float mdow = LightWeightNw * litNw + LightWeightW * litW + LightWeightN * litN;
-            return ToneFlat + ToneGain * (mdow - math.SQRT2 * 0.5f) - ToneSlopePerDeg * math.clamp(slopeDeg, 0f, ToneSlopeCapDeg);
+            return ToneFlat + ToneGain * (mdow - Cos45) - ToneSlopePerDeg * math.clamp(slopeDeg, 0f, ToneSlopeCapDeg);
         }
 
         /// <summary>The relief tone of a face with gradient (<paramref name="dzdx"/> rise to the east, <paramref name="dzdy"/> rise to the
@@ -262,6 +271,159 @@ namespace SkiResortMod.Systems
                 }
             }
             return sb.ToString();
+        }
+
+        // ---- R3 + R4 (T328): the relief as one texture, per pixel ---------------------------------------------------------------------
+        // The same Relief and the same colors as the cells above, without the steps: the tone is continuous, the snow tint runs through the
+        // three band colors by the height share (valley at 0, middle at 0.5, summit at 1, the bands' centers). Then the forest tint (R4,
+        // tree density from the static search tree) and water (WaterUtils depth). Burst-safe: constants and Unity.Mathematics only, no
+        // static field, no managed object (TrailMapReliefSystem's job calls ReliefPixelOf per pixel; TrailBatch TB-M8 / TB-M9 call it too).
+
+        /// <summary>The texture's side in pixels (RGBA32, 1 MB). The map box is 520 rem: about 1:1 at 1080, 2x at 2160.</summary>
+        public const int ReliefPx = 512;
+
+        /// <summary>Forest density cells per side at most (the tree count grid the pixels sample bilinearly; ForestCellsFor).</summary>
+        public const int ForestCells = 512;
+
+        /// <summary>Trees per hectare that read as full forest (UNVERIFIED against vanilla forests: the game slot tunes it). A denser cell
+        /// clamps to 1.</summary>
+        public const float ForestFullPerHa = 100f;
+
+        /// <summary>The shadow hue (trailMapRules.ts SHADE_SHADOW) and the three snow tints by height (SHADE_SNOW): valley, middle, summit.
+        /// T328 lightened the valley (WAVE4 open call 6: flat valley ground read darker than the paper strip). The middle is the valley-to-
+        /// summit mix at 0.5 ^ 0.8 (the research mock's height curve), rounded: test-hub-rules T-map.3 checks it, so the valley is the one
+        /// tuned constant. TB-M8 holds the flat valley's color.</summary>
+        public const int ShadowR = 62, ShadowG = 78, ShadowB = 104;
+        public const int ValleyR = 240, ValleyG = 244, ValleyB = 250;
+        public const int MiddleR = 247, MiddleG = 249, MiddleB = 253;
+        public const int SummitR = 252, SummitG = 253, SummitB = 255;
+
+        /// <summary>Forest: the green a full cell multiplies the relief color toward, and how far (0..1). Multiplying keeps the relief: a
+        /// shadow side under trees is a darker green than a lit one.</summary>
+        public const int ForestR = 92, ForestG = 140, ForestB = 96;
+        public const float ForestAlpha = 0.62f;
+
+        /// <summary>Water: a pale gray-blue (not a rating blue), full from WaterFullDepthM, none under WaterMinDepthM (wet ground).</summary>
+        public const int WaterR = 158, WaterG = 188, WaterB = 210;
+        public const float WaterMinDepthM = 0.3f, WaterFullDepthM = 1.5f;
+
+        /// <summary>The height share of <paramref name="hM"/> in the box's range (BandOf's share before the rounding).</summary>
+        public static float HeightShare(float hM, float lo, float hi) => math.saturate((hM - lo) / math.max(hi - lo, BandMinReliefM));
+
+        /// <summary>The snow tint at height share <paramref name="share"/> (0..1): valley to middle over the lower half, middle to summit
+        /// over the upper half (RGB 0..255).</summary>
+        public static float3 SnowTint(float share)
+        {
+            float s = math.saturate(share);
+            float3 valley = new float3(ValleyR, ValleyG, ValleyB), middle = new float3(MiddleR, MiddleG, MiddleB), summit = new float3(SummitR, SummitG, SummitB);
+            return s <= 0.5f ? math.lerp(valley, middle, s * 2f) : math.lerp(middle, summit, (s - 0.5f) * 2f);
+        }
+
+        /// <summary>The forest share (0..1) of a cell with <paramref name="trees"/> trees and side <paramref name="cellM"/> m.</summary>
+        public static float ForestShare(float trees, float cellM) =>
+            cellM > 0f ? math.saturate(trees / (cellM * cellM / 10000f * ForestFullPerHa)) : 0f;
+
+        /// <summary>One pixel as RGB 0..255: the shadow hue toward the snow tint by the relief tone, the forest tint, then water.
+        /// <paramref name="dzdx"/> rise to the east, <paramref name="dzdy"/> rise to the north (m per m).</summary>
+        public static float3 ReliefColor(float dzdx, float dzdy, float hM, float lo, float hi, float forest, float waterDepthM)
+        {
+            float tone = math.saturate(ReliefOfGradient(dzdx, dzdy));
+            float3 c = math.lerp(new float3(ShadowR, ShadowG, ShadowB), SnowTint(HeightShare(hM, lo, hi)), tone);
+            float f = math.saturate(forest) * ForestAlpha;
+            c = math.lerp(c, c * (new float3(ForestR, ForestG, ForestB) / 255f), f);
+            float w = math.saturate((waterDepthM - WaterMinDepthM) / (WaterFullDepthM - WaterMinDepthM));
+            return math.lerp(c, new float3(WaterR, WaterG, WaterB), w);
+        }
+
+        /// <summary>RGB 0..255 as one RGBA32 texel for Texture2D.SetPixelData&lt;uint&gt; (bytes R, G, B, A in memory: little endian), opaque.</summary>
+        public static uint PackRgba(float3 rgb)
+        {
+            uint3 b = (uint3)math.clamp(math.round(rgb), 0f, 255f);
+            return b.x | (b.y << 8) | (b.z << 16) | 0xFF000000u;
+        }
+
+        /// <summary>A pixel from five heights: its center and the ground <paramref name="spanM"/> east, west, north and south of it (central
+        /// differences; the caller takes the span at least one heightmap texel wide, so the bilinear facets of the terrain do not show).</summary>
+        public static uint ReliefPixelOf(float hC, float hE, float hW, float hN, float hS, float spanM, float lo, float hi, float forest, float waterDepthM)
+        {
+            float inv = spanM > 0f ? 0.5f / spanM : 0f;
+            return PackRgba(ReliefColor((hE - hW) * inv, (hN - hS) * inv, hC, lo, hi, forest, waterDepthM));
+        }
+
+        /// <summary>The forest grid's side in meters per cell: about ForestCellM whatever the box (a fixed world size keeps the count noise
+        /// the same at every scale), between ForestMinCells and ForestCells per side. 8 m keeps a 30 m trail corridor through a forest
+        /// visible after the 3 x 3 pass (24 m cells blurred it away in the TB-M9 picture); the count noise of so few trees per cell reads
+        /// as a stipple, the research mock C look.</summary>
+        public const float ForestCellM = 8f;
+        public const int ForestMinCells = 8;
+
+        /// <summary>The forest grid's cells per side for a box <paramref name="sizeM"/> wide.</summary>
+        public static int ForestCellsFor(float sizeM) =>
+            sizeM > 0f ? math.clamp((int)math.ceil(sizeM / ForestCellM), ForestMinCells, ForestCells) : ForestMinCells;
+
+        /// <summary>A float grid the forest rules read and write: a NativeArray in the job (TrailMapReliefSystem), a float[] in TrailBatch.
+        /// A struct constraint, so Burst calls it without a virtual call.</summary>
+        public interface IFloatGrid
+        {
+            float Get(int i);
+            void Set(int i, float v);
+        }
+
+        /// <summary>The forest share at pixel (<paramref name="px"/>, <paramref name="py"/>) of a <paramref name="size"/>-pixel texture from
+        /// a cells x cells grid of shares (row 0 = south, as the texture's rows): bilinear between cell centers, clamped at the edges.</summary>
+        public static float ForestAt<T>(ref T grid, int cells, int px, int py, int size) where T : struct, IFloatGrid
+        {
+            if (cells <= 0 || size <= 0)
+                return 0f;
+            float gx = (px + 0.5f) * cells / size - 0.5f, gy = (py + 0.5f) * cells / size - 0.5f;
+            int x0 = (int)math.floor(gx), y0 = (int)math.floor(gy);
+            float tx = gx - x0, ty = gy - y0;
+            int xa = math.clamp(x0, 0, cells - 1), xb = math.clamp(x0 + 1, 0, cells - 1);
+            int ya = math.clamp(y0, 0, cells - 1), yb = math.clamp(y0 + 1, 0, cells - 1);
+            float a = math.lerp(grid.Get(ya * cells + xa), grid.Get(ya * cells + xb), tx);
+            float b = math.lerp(grid.Get(yb * cells + xa), grid.Get(yb * cells + xb), tx);
+            return math.lerp(a, b, ty);
+        }
+
+        /// <summary>Tree counts per cell (<paramref name="counts"/>) to forest shares in <paramref name="shares"/> (both cells x cells): one
+        /// 3 x 3 box pass (edge cells average the neighbors they have: a forest edge spreads over one cell, the count noise calms), then
+        /// ForestShare at <paramref name="cellM"/>.</summary>
+        public static void ForestShares<T>(ref T counts, ref T shares, int cells, float cellM) where T : struct, IFloatGrid
+        {
+            for (int r = 0; r < cells; r++)
+                for (int c = 0; c < cells; c++)
+                {
+                    float sum = 0f;
+                    int n = 0;
+                    for (int dr = -1; dr <= 1; dr++)
+                    {
+                        int rr = r + dr;
+                        if (rr < 0 || rr >= cells)
+                            continue;
+                        for (int dc = -1; dc <= 1; dc++)
+                        {
+                            int cc = c + dc;
+                            if (cc < 0 || cc >= cells)
+                                continue;
+                            sum += counts.Get(rr * cells + cc);
+                            n++;
+                        }
+                    }
+                    shares.Set(r * cells + c, ForestShare(sum / n, cellM));
+                }
+        }
+
+        /// <summary>The forest cell (column, row from the south) of a tree at <paramref name="x"/>, <paramref name="z"/> in a box with
+        /// southwest corner <paramref name="min"/> and side <paramref name="sizeM"/>; -1 outside the box.</summary>
+        public static int ForestCellOf(float x, float z, float2 min, float sizeM, int cells)
+        {
+            if (!(sizeM > 0f) || cells <= 0)
+                return -1;
+            float u = (x - min.x) / sizeM, v = (z - min.y) / sizeM;
+            if (!(u >= 0f && u < 1f && v >= 0f && v < 1f))
+                return -1;
+            int c = math.min((int)(u * cells), cells - 1), r = math.min((int)(v * cells), cells - 1);
+            return r * cells + c;
         }
 
         /// <summary>Spot heights shown at most (R2: they are the lowest-priority labels of a placer that already drops names).</summary>
