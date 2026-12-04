@@ -9,7 +9,7 @@
 //           (Citizen.m_PseudoRandom, m_BirthDay: saved by vanilla, so nothing new is persisted); a run whose spine starts within
 //           GlideMaxM of the station is picked by band (SkiCarrierRules.PickRun). A carrier is created at the rider's composed pose with
 //           SkiCustodyVehicle(kind 6, m_Host = the run), then L1's HandOff moves the rider onto it (one Set, RidePassengerAnimation
-//           Standing: the e-scooter stance below). No run: false, L1 releases the rider at the top (its default).
+//           = the stance below). No run: false, L1 releases the rider at the top (its default).
 //   down    the job glides from the unload point to the run, skis the line (its own lane and turns, leaning INTO the turn by the sideways
 //           acceleration only, the tier cap, 32 deg at most) and writes Transform, InterpolatedTransform and the culling bounds.
 //   bottom  near the end the time budget decides (SkiCarrierRules.AtBottom: Leisure.m_LastPossibleFrame vs a lap estimate, the bottom
@@ -27,10 +27,16 @@
 // ActivityLocationElement[0].m_PropID (ObjectInterpolateSystem.GetPropID :4807, RelativeObjectSystem :307-370). At load this system writes
 // the e-scooter prop ID (found by clip name, "ElectricScooter") on the SkiSkierCarrierA prefab: skiers stand like an e-scooter rider
 // (DECISIONS 708). Side effect: L1's holding-anchor riders (Standing) take the same stance; line riders (WaitingAccess) do not.
-// Stance spike (dev only, OFF by default): every skier activity write goes through SkiStance.SkierActivity (Standing unless the bridge op
-// `skier pose` turns the dev stance on: SkiStance.cs, SkiCarrierSystem.Stance.cs).
-// Gear (A1 not shipped): a skis prefab named GearPrefabName, when one is loaded, gets one never-saved entity per carrier (LivePath) that the
-// job poses under the feet (SkiCarrierRules.SkisAxes). None ships in S1a: the log says so once per load.
+// Stance (DECISIONS 718): every rider activity write goes through SkiStance.ActivityFor(line.Board): skiers Squats (pinned + blended by
+// SkiRiderComposeSystem), boarders the relabeled glide clip (relabeled in SetUpPrefab, once per load). The e-scooter prop ID above stays on
+// the prefab for L1's Standing anchor riders. The bridge op `skier pose` overrides the values until the next load (SkiCarrierSystem.Stance.cs).
+// Body frame (SkiCarrierRules.BodyRotation): the carrier origin is the boot midpoint on the snow. The carrier (so the rider) turns about it:
+// heading + lean, then BodySlopeShare of the slope pitch + ForwardTiltDeg about the side axis, then a boarder's side-on yaw.
+// BoarderShare of the riders board (SkiCarrierRules.BoardOf, from the citizen hash: nothing saved), GoofyShare of those goofy.
+// Gear: SkiSkierSkis (skiers) or SkiSkierBoard (boarders), when loaded, one never-saved entity per carrier (LivePath) posed in the ski
+// frame (SkiCarrierRules.SkisAxes: slope pitch, edged by the lean; the board yawed per role). SkiSkierPoles (skiers) in the BODY frame,
+// since the hands move with the body. Object prefab names without a letter: a re-export only repoints their meshes. A missing prefab is
+// logged once per load and that gear is skipped.
 // Phase: Modification4B, AFTER SkiRiderSystem (its TopHandoff runs inside it) and BEFORE SkiCustodyHeal (Mod.cs). Main thread: events,
 // handoffs, structural changes (rare). Per frame: one IJobParallelFor over the carriers on Dependency, terrain heights as a CPU reader.
 // Hook for T3: SkierCounts(run) gives skiers per SegmentM segment of a run.
@@ -66,8 +72,15 @@ namespace SkiResortMod.Systems
 {
     public sealed partial class SkiCarrierSystem : GameSystemBase
     {
-        /// <summary>The skis prefab the gear seam looks for (A1). None ships in S1a.</summary>
-        internal const string GearPrefabName = "SkiGearSkisA";
+        /// <summary>The gear object prefabs (A1, DECISIONS 718). The meshes are lettered (SkiSkierSkisA Mesh); these names are not.</summary>
+        internal const string SkisPrefabName = "SkiSkierSkis", BoardPrefabName = "SkiSkierBoard", PolesPrefabName = "SkiSkierPoles";
+
+        /// <summary>One resolved gear prefab.</summary>
+        private struct GearPrefab
+        {
+            public Entity Prefab;
+            public EntityArchetype Archetype;
+        }
 
         private const float NearEndM = 45f;           // decide the bottom this far before the run's end (the slow-down ramp is RampM)
         private const float EntryAboveStationM = 15f; // a run start higher than the top station plus this is not reachable from it
@@ -88,7 +101,7 @@ namespace SkiResortMod.Systems
         /// <summary>One ski carrier and its skier (job-visible).</summary>
         private struct CarrierState
         {
-            public Entity Carrier, Body, Run, Gear, Base;
+            public Entity Carrier, Body, Run, Gear, Poles, Base;   // Gear: skis or board
             public int Slice;            // the spine slice, -1 = none (held still)
             public float S;
             public SkiPath Path;
@@ -142,6 +155,8 @@ namespace SkiResortMod.Systems
             public Bounds3 LocalBounds;
             public float DtS;
             public float NearEnd;
+            public float TiltRad, SlopeShare, BoardYawDeg;
+            public bool BoardFlip;
 
             public void Execute(int index)
             {
@@ -177,16 +192,23 @@ namespace SkiResortMod.Systems
                 float3 pos = new float3(p.Position.x, 0f, p.Position.y);
                 pos.y = TerrainUtils.SampleHeight(ref Heights, pos);
                 float3 fwd = new float3(p.Heading.x, 0f, p.Heading.y);
-                quaternion rot = quaternion.LookRotationSafe(fwd, p.Up);
+                float3 behind = pos - fwd * SkiCarrierRules.SlopeProbeM, ahead = pos + fwd * SkiCarrierRules.SlopeProbeM;
+                behind.y = TerrainUtils.SampleHeight(ref Heights, behind);
+                ahead.y = TerrainUtils.SampleHeight(ref Heights, ahead);
+                byte board = c.Line.Board;
+                quaternion rot = SkiCarrierRules.BodyRotation(fwd, p.Up, SkiCarrierRules.SlopeDown(behind, ahead), SlopeShare,
+                    board == SkiCarrierRules.BoardNone ? TiltRad : math.radians(SkiCarrierRules.BoardTiltDeg), SkiCarrierRules.BoardYawRad(board, BoardYawDeg));
                 Write(c.Carrier, pos, rot);
                 if (c.Gear != Entity.Null && Exists.Exists(c.Gear) && !Deleteds.HasComponent(c.Gear))
                 {
-                    float3 behind = pos - fwd * 1.5f, ahead = pos + fwd * 1.5f;
-                    behind.y = TerrainUtils.SampleHeight(ref Heights, behind);
-                    ahead.y = TerrainUtils.SampleHeight(ref Heights, ahead);
                     SkiCarrierRules.SkisAxes(behind, ahead, p.Up, out float3 skiFwd, out float3 skiUp);
-                    Write(c.Gear, pos, quaternion.LookRotationSafe(skiFwd, skiUp));
+                    quaternion gearRot = quaternion.LookRotationSafe(skiFwd, skiUp);
+                    if (board != SkiCarrierRules.BoardNone)
+                        gearRot = math.mul(gearRot, quaternion.RotateY(SkiCarrierRules.BoardMeshYawRad(board, BoardFlip)));
+                    Write(c.Gear, pos, gearRot);
                 }
+                if (c.Poles != Entity.Null && Exists.Exists(c.Poles) && !Deleteds.HasComponent(c.Poles))
+                    Write(c.Poles, pos, rot);   // the body frame: the grips stay in the hands
                 c.Prev2 = c.Prev1;
                 c.Prev1 = c.LastPos.xz;
                 c.LastPos = pos;
@@ -249,12 +271,12 @@ namespace SkiResortMod.Systems
         private readonly Dictionary<Entity, Spine> m_SpineByRun = new Dictionary<Entity, Spine>();
         private readonly Dictionary<Entity, List<Candidate>> m_TopCache = new Dictionary<Entity, List<Candidate>>();
         private readonly List<RideLoop> m_Lifts = new List<RideLoop>();
-        private readonly List<(Entity Carrier, Entity Body, Entity Gear)> m_Retire = new List<(Entity, Entity, Entity)>();
+        private readonly List<(Entity Carrier, Entity Body, Entity Gear, Entity Poles)> m_Retire = new List<(Entity, Entity, Entity, Entity)>();
         private readonly List<sbyte> m_BandScratch = new List<sbyte>();
         private readonly Func<Entity, Entity, bool> m_Handoff;
 
-        private Entity m_CarrierPrefab, m_GearPrefab;
-        private EntityArchetype m_GearArchetype;
+        private Entity m_CarrierPrefab;
+        private GearPrefab m_Skis, m_Board, m_PolesPrefab;
         private bool m_Armed, m_Disabled, m_AdoptPending, m_StanceDone, m_GearResolved, m_AnyOwed, m_RepackOwed;
         private long m_SyncedRebuilds = -1;
         private int m_LiftsRev = int.MinValue, m_Frame, m_AdoptFrames;
@@ -371,7 +393,8 @@ namespace SkiResortMod.Systems
             m_TopCache.Clear();
             m_Lifts.Clear();
             m_Retire.Clear();
-            m_CarrierPrefab = m_GearPrefab = Entity.Null;
+            m_CarrierPrefab = Entity.Null;
+            m_Skis = m_Board = m_PolesPrefab = default;
             m_StanceDone = m_GearResolved = m_AnyOwed = m_RepackOwed = false;
             m_SyncedRebuilds = -1;
             m_LiftsRev = int.MinValue;
@@ -447,6 +470,10 @@ namespace SkiResortMod.Systems
                 LocalBounds = new Bounds3(new float3(-1f, 0f, -1f), new float3(1f, 2f, 1f)),
                 DtS = dt,
                 NearEnd = NearEndM,
+                TiltRad = math.radians(SkiStance.TiltDeg),
+                SlopeShare = SkiStance.SlopeShare,
+                BoardYawDeg = SkiStance.BoardYawDeg,
+                BoardFlip = SkiStance.BoardFlip,
             };
             long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
             m_Job = job.Schedule(m_States.Length, 32, Dependency);
@@ -461,8 +488,8 @@ namespace SkiResortMod.Systems
 
         // ================================================================ the prefab: stance and gear
 
-        /// <summary>Once per load, when SkiSkierCarrierA is ready: the e-scooter prop ID on its ActivityLocationElement[0] (the stance), and the
-        /// gear prefab lookup.</summary>
+        /// <summary>Once per load, when SkiSkierCarrierA is ready: the e-scooter prop ID on its ActivityLocationElement[0] (L1's Standing anchor
+        /// riders), the boarders' glide relabel and the gear prefab lookup.</summary>
         private void SetUpPrefab()
         {
             if (m_CarrierPrefab == Entity.Null)
@@ -490,6 +517,10 @@ namespace SkiResortMod.Systems
                 m_StanceLine = $"e-scooter stance (prop {pid.index}, from clip {clip})";
             }
             Mod.Log.Info($"Skiers [stance]: {m_StanceLine}");
+            // The boarders' clip (DECISIONS 718): relabeled once per load (OnGamePreload put the last load's relabel back).
+            var relabel = new System.Text.StringBuilder();
+            SkiStance.Relabel(em, m_Prefabs, SkiStance.HumanStyles(em, HumanStylesQuery()), SkiStance.GlideClip, relabel);
+            Mod.Log.Info($"Skiers [stance]: {SkiStance.Describe()}; boarders {SkiCarrierRules.BoarderShare:P0} of riders ({relabel})");
             ResolveGear();
         }
 
@@ -535,29 +566,35 @@ namespace SkiResortMod.Systems
         private void ResolveGear()
         {
             m_GearResolved = true;
+            m_Skis = FindGear(SkisPrefabName);
+            m_Board = FindGear(BoardPrefabName);
+            m_PolesPrefab = FindGear(PolesPrefabName);
+            Mod.Log.Info($"Skiers [gear]: {SkisPrefabName} {(m_Skis.Prefab != Entity.Null ? "found" : "not loaded")}, " +
+                         $"{BoardPrefabName} {(m_Board.Prefab != Entity.Null ? "found" : "not loaded")}, " +
+                         $"{PolesPrefabName} {(m_PolesPrefab.Prefab != Entity.Null ? "found" : "not loaded")} — one per rider, never saved; a missing piece is skipped");
+        }
+
+        /// <summary>A gear object prefab by name: the name-only PrefabID, else the name scan (a pack prefab is filed under its asset hash,
+        /// PIPELINE PREFABID), once per load.</summary>
+        private GearPrefab FindGear(string name)
+        {
             Entity e = Entity.Null;
-            if (m_Prefabs.TryGetPrefab(new PrefabID(nameof(StaticObjectPrefab), GearPrefabName), out PrefabBase p) && p != null)
+            if (m_Prefabs.TryGetPrefab(new PrefabID(nameof(StaticObjectPrefab), name), out PrefabBase p) && p != null)
                 m_Prefabs.TryGetEntity(p, out e);
             if (e == Entity.Null)
             {
-                // A pack prefab is filed under its asset hash (PIPELINE PREFABID): the name scan, once per load.
                 EntityQuery objects = GetEntityQuery(ComponentType.ReadOnly<PrefabData>(), ComponentType.ReadOnly<ObjectData>());
                 using (NativeArray<Entity> all = objects.ToEntityArray(Allocator.Temp))
                     foreach (Entity candidate in all)
-                        if (m_Prefabs.GetPrefabName(candidate) == GearPrefabName)
+                        if (m_Prefabs.GetPrefabName(candidate) == name)
                         {
                             e = candidate;
                             break;
                         }
             }
             if (e != Entity.Null && EntityManager.HasComponent<ObjectData>(e) && EntityManager.GetComponentData<ObjectData>(e).m_Archetype.Valid)
-            {
-                m_GearPrefab = e;
-                m_GearArchetype = EntityManager.GetComponentData<ObjectData>(e).m_Archetype;
-                Mod.Log.Info($"Skiers [gear]: {GearPrefabName} found — one per skier, never saved");
-            }
-            else
-                Mod.Log.Info($"Skiers [gear]: none ({GearPrefabName} not loaded; A1 pending) — skiers ski without visible skis");
+                return new GearPrefab { Prefab = e, Archetype = EntityManager.GetComponentData<ObjectData>(e).m_Archetype };
+            return default;
         }
 
         // ================================================================ spines
@@ -764,14 +801,15 @@ namespace SkiResortMod.Systems
                 float2 dir = math.normalizesafe(entry - composed.m_Position.xz, tangent);
                 var pose = new Transform(composed.m_Position, quaternion.LookRotationSafe(new float3(dir.x, 0f, dir.y), math.up()));
                 Entity carrier = CreateCarrier(sp.Run, pose);
-                if (!m_Riders.HandOff(creature, carrier, float3.zero, SkiStance.SkierActivity))
+                if (!m_Riders.HandOff(creature, carrier, float3.zero, SkiStance.ActivityFor(line.Board)))
                 {
                     em.AddComponent<Deleted>(carrier);   // empty: HandOff seated nobody on it
                     return false;
                 }
                 m_States.Add(new CarrierState
                 {
-                    Carrier = carrier, Body = creature, Run = sp.Run, Gear = CreateGear(pose), Slice = sp.Slice,
+                    Carrier = carrier, Body = creature, Run = sp.Run, Gear = CreateGear(pose, line.Board), Poles = CreatePoles(pose, line.Board),
+                    Slice = sp.Slice,
                     S = path.Begin, Path = path, Line = line, LastPos = composed.m_Position, LastUp = math.up(),
                     Prev1 = composed.m_Position.xz, Prev2 = composed.m_Position.xz,
                 });
@@ -851,22 +889,28 @@ namespace SkiResortMod.Systems
             return carrier;
         }
 
-        /// <summary>The gear seam: one skis entity per carrier when the gear prefab is loaded (never saved: LivePath), else Null.</summary>
-        private Entity CreateGear(Transform pose)
+        /// <summary>The gear seam: the skis (a skier) or the board (a boarder) when that prefab is loaded, else Null.</summary>
+        private Entity CreateGear(Transform pose, byte board) => CreateGearOf(board == SkiCarrierRules.BoardNone ? m_Skis : m_Board, pose);
+
+        /// <summary>The poles of a skier when the prefab is loaded; a boarder never carries poles.</summary>
+        private Entity CreatePoles(Transform pose, byte board) => board == SkiCarrierRules.BoardNone ? CreateGearOf(m_PolesPrefab, pose) : Entity.Null;
+
+        /// <summary>One never-saved gear entity (LivePath) of a resolved prefab, else Null.</summary>
+        private Entity CreateGearOf(GearPrefab kind, Transform pose)
         {
-            if (m_GearPrefab == Entity.Null)
+            if (kind.Prefab == Entity.Null)
                 return Entity.Null;
             EntityManager em = EntityManager;
             Entity gear;
             using (var one = new NativeArray<Entity>(1, Allocator.Temp))
             {
-                em.CreateEntity(m_GearArchetype, one);
+                em.CreateEntity(kind.Archetype, one);
                 gear = one[0];
             }
             em.RemoveComponent<Static>(gear);
             em.AddComponent<Stopped>(gear);
             em.AddComponent<LivePath>(gear);
-            Set(gear, new PrefabRef(m_GearPrefab));
+            Set(gear, new PrefabRef(kind.Prefab));
             Set(gear, pose);
             Set(gear, new InterpolatedTransform(pose));
             return gear;
@@ -956,10 +1000,13 @@ namespace SkiResortMod.Systems
             {
                 Transform pose = em.HasComponent<Transform>(c.Carrier) ? em.GetComponentData<Transform>(c.Carrier) : new Transform(c.LastPos, quaternion.identity);
                 Entity carrier = CreateCarrier(c.Run, pose);
-                HandTo(c.Body, carrier);
+                HandTo(c.Body, carrier, c.Line.Board);
                 if (c.Gear != Entity.Null && Live(c.Gear))
                     em.AddComponent<Deleted>(c.Gear);   // gear carries nobody
-                c.Gear = CreateGear(pose);
+                if (c.Poles != Entity.Null && Live(c.Poles))
+                    em.AddComponent<Deleted>(c.Poles);
+                c.Gear = CreateGear(pose, c.Line.Board);
+                c.Poles = CreatePoles(pose, c.Line.Board);
                 c.Carrier = carrier;
                 c.Flags &= unchecked((byte)~FlagGone);
                 return true;
@@ -1086,7 +1133,7 @@ namespace SkiResortMod.Systems
         private void Remove(int i, CarrierState c)
         {
             m_States.RemoveAtSwapBack(i);
-            m_Retire.Add((c.Carrier, c.Body, c.Gear));
+            m_Retire.Add((c.Carrier, c.Body, c.Gear, c.Poles));
         }
 
         /// <summary>Deletes retired carriers whose skier no longer sits in them (never a vehicle with a seated creature).</summary>
@@ -1097,7 +1144,7 @@ namespace SkiResortMod.Systems
             EntityManager em = EntityManager;
             for (int i = m_Retire.Count - 1; i >= 0; i--)
             {
-                (Entity carrier, Entity body, Entity gear) = m_Retire[i];
+                (Entity carrier, Entity body, Entity gear, Entity poles) = m_Retire[i];
                 if (Live(carrier) && SeatedOn(body, carrier))
                     continue;   // still occupied (a handback that failed): next frame
                 if (Live(carrier))
@@ -1107,18 +1154,20 @@ namespace SkiResortMod.Systems
                 }
                 if (gear != Entity.Null && Live(gear))
                     em.AddComponent<Deleted>(gear);
+                if (poles != Entity.Null && Live(poles))
+                    em.AddComponent<Deleted>(poles);
                 m_Retire.RemoveAt(i);
             }
         }
 
-        /// <summary>The handoff primitive (L1 "hand"): one Set of CurrentVehicle + Relative + RidePassengerAnimation Standing.</summary>
-        private void HandTo(Entity body, Entity vehicle)
+        /// <summary>The handoff primitive (L1 "hand"): one Set of CurrentVehicle + Relative + RidePassengerAnimation (the stance).</summary>
+        private void HandTo(Entity body, Entity vehicle, byte board)
         {
             EntityManager em = EntityManager;
             em.SetComponentData(body, new CurrentVehicle(vehicle, CreatureVehicleFlags.Ready));
             em.SetComponentData(body, new Relative { m_Position = float3.zero, m_Rotation = quaternion.identity, m_BoneIndex = new int3(0, -1, -1) });
             if (em.HasComponent<RidePassengerAnimation>(body))
-                em.SetComponentData(body, new RidePassengerAnimation { m_Activity = (byte)SkiStance.SkierActivity });
+                em.SetComponentData(body, new RidePassengerAnimation { m_Activity = (byte)SkiStance.ActivityFor(board) });
         }
 
         // ================================================================ adoption at load
@@ -1160,7 +1209,7 @@ namespace SkiResortMod.Systems
                     if (!m_SpineByRun.TryGetValue(mark.m_Host, out Spine sp) || sp.U.Pos == null || sp.Slice < 0)
                     {
                         if (m_Riders.ReleaseFromCarrier(body, v, Entity.Null))
-                            m_Retire.Add((v, body, Entity.Null));
+                            m_Retire.Add((v, body, Entity.Null, Entity.Null));
                         released++;
                         continue;
                     }
@@ -1169,10 +1218,10 @@ namespace SkiResortMod.Systems
                     uint hash = HashOf(body);
                     SkiLine line = SkiCarrierRules.FitToRun(SkiCarrierRules.LineFor(SkiCarrierRules.TierOf(hash), hash), sp.UsableRef);
                     if (em.HasComponent<RidePassengerAnimation>(body))
-                        em.SetComponentData(body, new RidePassengerAnimation { m_Activity = (byte)SkiStance.SkierActivity });
+                        em.SetComponentData(body, new RidePassengerAnimation { m_Activity = (byte)SkiStance.ActivityFor(line.Board) });
                     m_States.Add(new CarrierState
                     {
-                        Carrier = v, Body = body, Run = sp.Run, Gear = CreateGear(t), Slice = sp.Slice, S = s,
+                        Carrier = v, Body = body, Run = sp.Run, Gear = CreateGear(t, line.Board), Poles = CreatePoles(t, line.Board), Slice = sp.Slice, S = s,
                         Path = new SkiPath { SStart = 0f, SEnd = sp.Length, GlideFrom = t.m_Position.xz },
                         Line = line, LastPos = t.m_Position, LastUp = math.up(), Prev1 = t.m_Position.xz, Prev2 = t.m_Position.xz,
                     });
@@ -1254,9 +1303,11 @@ namespace SkiResortMod.Systems
               .Append(",\"hostLine\":").Append(m_HostLine).Append(",\"hostReleased\":").Append(m_HostReleased).Append(",\"reprojected\":").Append(m_Reprojected)
               .Append(",\"adopted\":").Append(m_Adopted).Append(",\"adoptReleased\":").Append(m_AdoptReleased).Append(",\"retired\":").Append(m_Retired)
               .Append(",\"retirePending\":").Append(m_Retire.Count).Append(",\"endless\":").Append(m_DevEndless ? "true" : "false")
-              .Append(",\"disabled\":").Append(m_Disabled ? "true" : "false").Append(",\"gear\":").Append(m_GearPrefab != Entity.Null ? "true" : "false")
+              .Append(",\"disabled\":").Append(m_Disabled ? "true" : "false").Append(",\"gear\":").Append(m_Skis.Prefab != Entity.Null ? "true" : "false")
+              .Append(",\"board\":").Append(m_Board.Prefab != Entity.Null ? "true" : "false")
+              .Append(",\"poles\":").Append(m_PolesPrefab.Prefab != Entity.Null ? "true" : "false")
               .Append(",\"stance\":\"").Append(m_StanceLine.Replace("\"", "'")).Append('"')
-              .Append(FormattableString.Invariant($",\"costP50\":{p50:F4},\"costP95\":{p95:F4},\"costMax\":{max:F4},\"costSamples\":{m_CostCount},\"jobMs\":{m_JobMs:F4}}}"));
+              .Append(FormattableString.Invariant($",\"costP50\":{p50:F4},\"costP95\":{p95:F4},\"costMax\":{max:F4},\"costSamples\":{m_CostCount},\"jobMs\":{m_JobMs:F4}")).Append('}');   // not "F4}}}": inside a format item "}}" joins the format string (invalid JSON)
             return sb.ToString();
         }
 

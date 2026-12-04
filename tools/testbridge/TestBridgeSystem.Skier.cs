@@ -7,10 +7,13 @@
 //   endless  {on (true)}: every skier whose bottom lift takes riders goes another lap (the 99-lap soak); on:false = the time budget.
 //   timing   {on (true)}: the job completes right after scheduling and DevRead reports its time as jobMs (perf runs only).
 //   counts   {run (id)}: the T3 hook, skiers per 10 m segment of that run.
-//   pose     stance spike (docs/research/skiers-as-citizens/STANCE-SPIKE.md), SkiCarrierSystem.DevStance: {on (true), activity ("Squats";
-//            an ActivityType name or "relabel"), t (held frame as a fraction of the clip, -1 = loop), mix (blend clip name token, default
-//            "ElectricScooterStopped"), w (blend weight, 0 = none), relabel (clip name token, e.g. "Skateboarding_Gliding")}. on:false =
-//            the shipped e-scooter stance. Returns the per-style clip indices, names and lengths. A load turns it off.
+//   pose     the stance's dev override (DECISIONS 718, STANCE-SPIKE.md), SkiCarrierSystem.DevStance. Every field is optional and keeps
+//            the live value when absent: {reset (false: the production values first), on (true; false = everyone Standing, the old
+//            e-scooter stance), activity (the skiers' ActivityType name or "relabel"), t (the held frame as a fraction of the clip, -1 =
+//            loop), mix (blend clip name token), w (blend weight, 0 = none), relabel (the boarders' clip token), boardT, tilt (deg),
+//            slope (the body's share of the slope pitch), boardYaw (deg), flip (0 / 1: the board mesh 180 deg more)}. Returns the
+//            per-style clip indices, names and lengths and the live values. A load puts the production values back.
+//   riders   {n (8), board (-1 any, 0 skis, 1 regular, 2 goofy)}: SkiCarrierSystem.DevRiders: body, carrier, gear, poles, role, tier.
 //   poseread {limit (8), activity (any)}: drawn ride passengers (RidePassengerAnimation) with their Animated state: Body0 / Body1 / Body0I
 //            clip names, m_Time.x, m_MovementSpeed.x, m_Interpolation; plus the compose pass's pin counts. Call twice a few seconds apart:
 //            a pinned skier shows the same time.
@@ -70,14 +73,22 @@ namespace SkiTestBridge
                     }
                 case "pose":
                     {
-                        // stance spike: SkiCarrierSystem.DevStance (STANCE-SPIKE.md routes 1, 1b, relabel)
-                        JObject r = JObject.Parse((string)CarrierCall("DevStance", (bool?)args["on"] ?? true, (string)args["activity"] ?? "Squats",
-                            (float?)args["t"] ?? -1f, (string)args["mix"], (float?)args["w"] ?? 0f, (string)args["relabel"]));
+                        // the stance's dev override: SkiCarrierSystem.DevStance (NaN / null / -1 = keep the live value)
+                        JObject r = JObject.Parse((string)CarrierCall("DevStance", (bool?)args["on"] ?? true, (bool?)args["reset"] ?? false,
+                            (string)args["activity"], (float?)args["t"] ?? float.NaN, (string)args["mix"], (float?)args["w"] ?? float.NaN,
+                            (string)args["relabel"], (float?)args["boardT"] ?? float.NaN, (float?)args["tilt"] ?? float.NaN,
+                            (float?)args["slope"] ?? float.NaN, (float?)args["boardYaw"] ?? float.NaN, (int?)args["flip"] ?? -1));
                         r["frame"] = m_Simulation.frameIndex;
                         return r;
                     }
                 case "poseread": return SkierPoseRead(args);
-                default: throw new ArgumentException($"skier: unknown action '{action}' (read, check, endless, timing, counts, pose, poseread)");
+                case "riders":
+                    {
+                        JObject r = JObject.Parse((string)CarrierCall("DevRiders", (int?)args["n"] ?? 8, (int?)args["board"] ?? -1));
+                        r["frame"] = m_Simulation.frameIndex;
+                        return r;
+                    }
+                default: throw new ArgumentException($"skier: unknown action '{action}' (read, check, endless, timing, counts, pose, poseread, riders)");
             }
         }
 

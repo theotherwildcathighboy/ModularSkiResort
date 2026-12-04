@@ -16,6 +16,10 @@
 //         Advance moves the skier v x dt along its winding line.
 // - SC-10 run pick: fits by band, uniform among fits, the easiest run when none fits, -1 when empty.
 // - SC-11 the gear seam: the skis' axes are orthonormal, pitched along the slope, edged on the lean's side.
+// - SC-12 the boot oracle (DECISIONS 718): the 7 deg tilt + the slope share + leans to 25 deg keep the boot soles within 0.03 m of the
+//         ski plane, slopes 0 to 35 deg; the pole tips against the terrain go to the report.
+// - SC-13 board roles: 25 % boarders, 35 % of them goofy, the same share in every tier.
+// - SC-14 the body frame: pitch 0 / yaw 0 = LookRotation, the tilt tips the up 7 deg forward, the lean survives, regular faces right.
 // - SC-P  host cost: 1,000 carriers posed and advanced per frame (managed .NET, no Burst: an upper bound of the job's worker time).
 
 using System;
@@ -46,6 +50,9 @@ namespace LiftBatch
             Sc9Path();
             Sc10PickRun();
             Sc11Gear();
+            Sc12BootOracle();
+            Sc13Boarders();
+            Sc14BodyFrame();
             ScPerf();
             s_Check = null;
         }
@@ -499,6 +506,134 @@ namespace LiftBatch
             s_Check(math.abs(math.dot(f, u)) < 1e-4f && math.abs(math.length(f) - 1f) < 1e-4f && math.abs(math.length(u) - 1f) < 1e-4f, W, "orthonormal");
             s_Check(f.y < -0.2f, W, $"pitched down the slope: f.y {f.y}");
             s_Check(u.x > 0.2f, W, $"edged on the lean's side: u.x {u.x}");
+        }
+
+        // ---------------------------------------------------------------- SC-12 .. SC-14 (DECISIONS 718)
+
+        /// <summary>The terrain plane falling along +z at slope deg (downhill ahead), as the two 1.5 m probes and its unit normal.</summary>
+        private static void Slope(float slopeDeg, out float3 behind, out float3 ahead, out float3 normal)
+        {
+            float t = math.tan(math.radians(slopeDeg));
+            behind = new float3(0f, SkiCarrierRules.SlopeProbeM * t, -SkiCarrierRules.SlopeProbeM);
+            ahead = new float3(0f, -SkiCarrierRules.SlopeProbeM * t, SkiCarrierRules.SlopeProbeM);
+            normal = math.normalize(new float3(0f, 1f, t));
+        }
+
+        /// <summary>SC-12 the boot oracle: at the production tilt (7 deg) and slope share, for slopes 0..35 deg and leans -25..25 deg, the
+        /// boot soles (toe +0.15, heel -0.12, at the skis' boot points x +-0.10) stay within 0.03 m of the ski top plane (the skis are
+        /// edged by the lean, SkisAxes). The pole tips (authored at (-0.08 fwd, +-0.34 lat, 0.03 up) in the body frame) are measured
+        /// against the TERRAIN: the margin goes to the report (the inside tip of a hard turn digs in through the lean, not the tilt).</summary>
+        private static void Sc12BootOracle()
+        {
+            const string W = "skicarrier/SC-12";
+            float3 fwdH = new float3(0f, 0f, 1f);
+            float tilt = math.radians(SkiCarrierRules.ForwardTiltDeg);
+            float worstBoot = 0f, worstTipNoLean = float.MaxValue, worstTip = float.MaxValue;
+            string worstBootAt = "", worstTipAt = "";
+            foreach (float slope in new[] { 0f, 5f, 10f, 15f, 20f, 25f, 30f, 35f })
+            {
+                Slope(slope, out float3 behind, out float3 ahead, out float3 n);
+                float down = SkiCarrierRules.SlopeDown(behind, ahead);
+                s_Check(math.abs(math.degrees(down) - slope) < 0.01f, W, $"SlopeDown {math.degrees(down):0.00} at {slope}");
+                for (float lean = -25f; lean <= 25.01f; lean += 5f)
+                {
+                    float l = math.radians(lean);
+                    float3 up = new float3(math.sin(l), math.cos(l), 0f);
+                    quaternion body = SkiCarrierRules.BodyRotation(fwdH, up, down, SkiCarrierRules.BodySlopeShare, tilt, 0f);
+                    SkiCarrierRules.SkisAxes(behind, ahead, up, out float3 sf, out float3 su);
+                    foreach (float x in new[] { -0.10f, 0.10f })
+                        foreach (float z in new[] { 0.15f, 0f, -0.12f })
+                        {
+                            float d = math.abs(math.dot(math.mul(body, new float3(x, 0f, z)), su));
+                            if (d > worstBoot)
+                            {
+                                worstBoot = d;
+                                worstBootAt = $"slope {slope} lean {lean} boot ({x}, {z})";
+                            }
+                        }
+                    foreach (float x in new[] { -0.34f, 0.34f })
+                    {
+                        float h = math.dot(math.mul(body, new float3(x, 0.03f, -0.08f)), n);   // above the terrain plane
+                        if (h < worstTip)
+                        {
+                            worstTip = h;
+                            worstTipAt = $"slope {slope} lean {lean} tip x {x}";
+                        }
+                        if (lean == 0f)
+                            worstTipNoLean = math.min(worstTipNoLean, h);
+                    }
+                }
+            }
+            s_Check(worstBoot <= 0.03f, W, $"boot off the skis {worstBoot:0.000} m at {worstBootAt}");
+            s_Check(worstTipNoLean >= 0f, W, $"a pole tip under the snow with no lean: {worstTipNoLean:0.000} m");
+            Report.Add($"SC-12 boots: worst {worstBoot:0.000} m off the ski plane ({worstBootAt}); pole tips: lowest {worstTipNoLean:0.000} m above the " +
+                       $"snow with no lean, {worstTip:0.000} m with the lean ({worstTipAt})");
+        }
+
+        /// <summary>SC-13 the board roles: BoarderShare of 196,608 hashes board (within 1 point), GoofyShare of those goofy (within 2
+        /// points), the boarder share the same in every tier (within 2 points), stable per hash.</summary>
+        private static void Sc13Boarders()
+        {
+            const string W = "skicarrier/SC-13";
+            int n = 0, boarders = 0, goofy = 0;
+            var perTier = new int[SkiCarrierRules.TierCount];
+            var perTierBoard = new int[SkiCarrierRules.TierCount];
+            for (uint pr = 0; pr < 65536; pr += 1)
+                for (short bd = 0; bd < 3; bd++)
+                {
+                    uint h = SkiCarrierRules.SkierHash((ushort)pr, (short)(bd * 977));
+                    byte b = SkiCarrierRules.BoardOf(h);
+                    byte t = SkiCarrierRules.TierOf(h);
+                    n++;
+                    perTier[t]++;
+                    if (b != SkiCarrierRules.BoardNone)
+                    {
+                        boarders++;
+                        perTierBoard[t]++;
+                        if (b == SkiCarrierRules.BoardGoofy)
+                            goofy++;
+                    }
+                    if (pr % 4096 == 0)
+                        s_Check(SkiCarrierRules.LineFor(t, h).Board == b, W, "LineFor carries BoardOf");
+                }
+            float share = boarders / (float)n, gshare = goofy / (float)math.max(1, boarders);
+            s_Check(math.abs(share - SkiCarrierRules.BoarderShare) < 0.01f, W, $"boarder share {share:0.0000}");
+            s_Check(math.abs(gshare - SkiCarrierRules.GoofyShare) < 0.02f, W, $"goofy share {gshare:0.0000}");
+            for (int t = 0; t < SkiCarrierRules.TierCount; t++)
+                s_Check(math.abs(perTierBoard[t] / (float)perTier[t] - SkiCarrierRules.BoarderShare) < 0.02f, W, $"tier {t} boarder share {perTierBoard[t] / (float)perTier[t]:0.0000} of {perTier[t]}");
+            Report.Add($"SC-13 boarders {share:P1}, goofy {gshare:P1} of them");
+        }
+
+        /// <summary>SC-14 the body frame: no pitch and no yaw is S1a's LookRotation; the tilt alone on flat snow tips the up 7 deg toward the
+        /// travel; the lean's side survives the tilt; a regular boarder faces the right of the travel, a goofy one the left; the board mesh
+        /// yaw is 0 / 180 deg.</summary>
+        private static void Sc14BodyFrame()
+        {
+            const string W = "skicarrier/SC-14";
+            float3 fwd = math.normalize(new float3(0.6f, 0f, 0.8f));
+            float3 up = math.normalize(new float3(0.24f, 1f, -0.18f) - fwd * math.dot(new float3(0.24f, 1f, -0.18f), fwd));
+            quaternion a = SkiCarrierRules.BodyRotation(fwd, up, 0f, SkiCarrierRules.BodySlopeShare, 0f, 0f);
+            quaternion b = quaternion.LookRotationSafe(fwd, up);
+            s_Check(math.abs(math.dot(a.value, b.value)) > 0.99999f, W, "pitch 0 yaw 0 = LookRotation");
+            float tilt = math.radians(SkiCarrierRules.ForwardTiltDeg);
+            quaternion t = SkiCarrierRules.BodyRotation(new float3(0f, 0f, 1f), new float3(0f, 1f, 0f), 0f, SkiCarrierRules.BodySlopeShare, tilt, 0f);
+            float3 tu = math.mul(t, new float3(0f, 1f, 0f));
+            s_Check(math.abs(math.degrees(math.acos(tu.y)) - SkiCarrierRules.ForwardTiltDeg) < 0.01f && tu.z > 0f, W, $"tilt: up {tu}");
+            float l = math.radians(20f);
+            quaternion tl = SkiCarrierRules.BodyRotation(new float3(0f, 0f, 1f), new float3(math.sin(l), math.cos(l), 0f), math.radians(20f),
+                SkiCarrierRules.BodySlopeShare, tilt, 0f);
+            float3 tlu = math.mul(tl, new float3(0f, 1f, 0f));
+            s_Check(tlu.x > 0.3f && tlu.z > 0.1f, W, $"lean right + forward pitch both kept: up {tlu}");
+            quaternion reg = SkiCarrierRules.BodyRotation(new float3(0f, 0f, 1f), new float3(0f, 1f, 0f), 0f, 0f, 0f,
+                SkiCarrierRules.BoardYawRad(SkiCarrierRules.BoardRegular, SkiCarrierRules.BoardBodyYawDeg));
+            quaternion goo = SkiCarrierRules.BodyRotation(new float3(0f, 0f, 1f), new float3(0f, 1f, 0f), 0f, 0f, 0f,
+                SkiCarrierRules.BoardYawRad(SkiCarrierRules.BoardGoofy, SkiCarrierRules.BoardBodyYawDeg));
+            s_Check(math.mul(reg, new float3(0f, 0f, 1f)).x > 0.99f, W, "regular faces +x (right of the travel)");
+            s_Check(math.mul(goo, new float3(0f, 0f, 1f)).x < -0.99f, W, "goofy faces -x (left of the travel)");
+            s_Check(SkiCarrierRules.BoardYawRad(SkiCarrierRules.BoardNone, 90f) == 0f, W, "skis: no yaw");
+            s_Check(SkiCarrierRules.BoardMeshYawRad(SkiCarrierRules.BoardRegular, false) == 0f &&
+                    math.abs(SkiCarrierRules.BoardMeshYawRad(SkiCarrierRules.BoardGoofy, false) - math.PI) < 1e-6f &&
+                    math.abs(SkiCarrierRules.BoardMeshYawRad(SkiCarrierRules.BoardGoofy, true) - 2f * math.PI) < 1e-6f, W, "board mesh yaw");
         }
 
         // ---------------------------------------------------------------- SC-P

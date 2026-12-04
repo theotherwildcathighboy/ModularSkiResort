@@ -1,18 +1,22 @@
-// SkiStance (1.1 stance spike, dev only, OFF by default): a ski stance from vanilla clips. docs/research/skiers-as-citizens/STANCE-SPIKE.md.
-// Nothing here runs in play unless the bridge op `skier pose` switches it on; nothing is saved (Animated is IEmptySerializable, the
-// relabel is a run-time edit of prefab-entity buffers, RidePassengerAnimation holds a vanilla activity).
+// SkiStance (1.1, DECISIONS 716 / 718): the ski stance from vanilla clips. Spike and slot: docs/research/skiers-as-citizens/STANCE-SPIKE.md.
+// Production: every slope skier rides with RidePassengerAnimation { Squats }, the frame pinned at SquatT0 of the clip and blended SquatMixW
+// toward Vehicle_ElectricScooterStopped (the owner's "Best", DECISIONS 718). Snowboarders ride the relabeled Skateboarding_Gliding, pinned
+// at BoardT0. Nothing here is saved (Animated is IEmptySerializable, the relabel is a run-time edit of prefab-entity buffers, redone at
+// every load; RidePassengerAnimation holds a vanilla activity). Mod removed: a saved Squats rider plays the squat loop (vanilla picks it).
+// The bridge op `skier pose` overrides any value for a test (dev only); a load puts the production values back.
 //
-// Route 1  squat: the skier rides with RidePassengerAnimation { Squats }. With an activity other than None / Standing / Enter / Exit,
-//          GetPropID returns Any and FindAnimationClip(Idle, Squats, Body, Any) picks *_Gympark_Squats (ObjectInterpolateSystem.cs:4807-4828,
-//          4711-4748, decompile 1.7.0f1). SkiRiderComposeSystem then pins the clip time: m_MovementSpeed.x = 1 and m_Time.x = t x length.
-//          In RelativeObjectSystem the movement delta of a Relative rider is 0 (:346/353/355, ObjectInterpolateSystem.cs:4385), so with
-//          a nonzero speed the time stays put (:4498-4500). The write lands after RelativeObjectSystem queued this frame, so it shapes the
-//          next frame (RelativeObjectSystem.cs:373).
-// Route 1b blend: Body0I + m_Interpolation, vanilla's turning-blend slot (AnimatedSystem.cs:426-430), toward a named clip (default
-//          Vehicle_ElectricScooterStopped). The passenger path never resets Body0I while the clip matches (:4405-4450).
-// Relabel  snowboard: *_Skateboarding_Gliding is activity None / type None, a pair no human code path asks for. Setting its buffer element
-//          to Idle + an activity no human Body Idle clip uses lets the passenger path pick it like any idle (FindAnimationClip). Restored
-//          on off and at every load's OnGamePreload (prefab entities live for the whole session).
+// Route 1  squat: with an activity other than None / Standing / Enter / Exit, GetPropID returns Any and FindAnimationClip(Idle, Squats,
+//          Body, Any) picks *_Gympark_Squats (ObjectInterpolateSystem.cs:4807-4828, 4711-4748, decompile 1.7.0f1). SkiRiderComposeSystem
+//          pins the clip time: m_MovementSpeed.x = 1 and m_Time.x = t x length. In RelativeObjectSystem the movement delta of a Relative
+//          rider is 0 (:346/353/355, ObjectInterpolateSystem.cs:4385), so with a nonzero speed the time stays put (:4498-4500). The write
+//          lands after RelativeObjectSystem queued this frame, so it shapes the next frame (RelativeObjectSystem.cs:373). Slot 2026-12-03:
+//          held 14/14 paused, 13/13 moving.
+// Route 1b blend: Body0I + m_Interpolation, vanilla's turning-blend slot (AnimatedSystem.cs:426-430), toward the e-scooter clip. The
+//          passenger path never resets Body0I while the clip matches (:4405-4450).
+// Relabel  snowboard: *_Skateboarding_Gliding is activity None / type None, a pair no human code path asks for, and variation 54 of a
+//          69-clip group. Its buffer element becomes Idle + an activity no human Body Idle clip uses, variation 0 of 1, FullLoop, so the
+//          passenger path picks it for every boarder (FindAnimationClip, :4721-4729; slot 2026-12-03: 15/15 after the variation fix).
+//          Restored at every load's OnGamePreload (prefab entities live for the whole session) and redone by SkiCarrierSystem's prefab step.
 
 using System;
 using System.Collections.Generic;
@@ -29,26 +33,51 @@ namespace SkiResortMod.Systems
         /// <summary>The per-style clip indices the compose job writes.</summary>
         internal struct StyleClips
         {
-            public short Clip;       // the Body Idle clip of Activity in this style, -1 = none
+            public short Clip;       // the skier's Body Idle clip (the skier activity) in this style, -1 = none
             public float Length;     // its m_AnimationLength
             public short Mix;        // the blend clip, -1 = none
+            public short Board;      // the boarder's Body Idle clip (the boarder activity), -1 = none
+            public float BoardLength;
         }
 
-        // The dev config (main thread). On = false is the shipped behavior: RidePassengerAnimation Standing, the e-scooter stance.
-        internal static bool On;
-        internal static byte Activity = (byte)ActivityType.Standing;
-        internal static float PinT = -1f;     // fraction of the clip, < 0 = no pin (the clip loops)
-        internal static float MixW;           // 0 = no blend
-        internal static string MixToken = "ElectricScooterStopped";
-        internal static int Version;          // bumped on each change: the compose system rebuilds its style map
+        // ---- production values (DECISIONS 718) ----
+        /// <summary>The held squat frame, a fraction of Gympark_Squats (11.73 s): mid flex, the owner's pick.</summary>
+        internal const float SquatT0 = 0.19f;
+        /// <summary>The blend weight toward the e-scooter clip: bends the arms to a pole grip, keeps the knee flex.</summary>
+        internal const float SquatMixW = 0.5f;
+        internal const string SquatMixClip = "ElectricScooterStopped";
+        /// <summary>The boarders' clip (relabeled at load) and its held frame (the frames look alike; the pin stops the stroll).</summary>
+        internal const string GlideClip = "Skateboarding_Gliding";
+        internal const float BoardT0 = 0.5f;
+
+        // ---- the live values (main thread): production, unless the bridge overrides them until the next load ----
+        internal static bool On = true;                                // false = the dev comparison: everyone Standing (the e-scooter stance)
+        internal static byte Activity = (byte)ActivityType.Squats;     // the skiers
+        internal static byte BoardActivity = (byte)ActivityType.None;  // the boarders: the relabel's activity, None until it ran
+        internal static float PinT = SquatT0;                          // < 0 = no pin (the clip loops)
+        internal static float MixW = SquatMixW;                        // 0 = no blend
+        internal static string MixToken = SquatMixClip;
+        internal static float BoardPinT = BoardT0;
+        internal static float TiltDeg = SkiCarrierRules.ForwardTiltDeg;
+        internal static float SlopeShare = SkiCarrierRules.BodySlopeShare;
+        internal static float BoardYawDeg = SkiCarrierRules.BoardBodyYawDeg;
+        internal static bool BoardFlip;                                // the board mesh yawed 180 more (toe side seen mirrored at import)
+        internal static int Version;                                   // bumped on each change: the compose system rebuilds its style map
 
         // The whole original element: a relabel also changes the variation and playback fields (see Relabel).
         private static readonly List<(Entity Style, int Index, AnimationClip Original)> s_Relabeled = new List<(Entity, int, AnimationClip)>();
 
-        /// <summary>The activity a skier rides with: Standing (the e-scooter stance) unless the dev stance is on.</summary>
-        internal static ActivityType SkierActivity => On ? (ActivityType)Activity : ActivityType.Standing;
+        /// <summary>The ride activity of a skier (board = 0) or a boarder. A boarder without its relabeled clip rides the skier stance.</summary>
+        internal static ActivityType ActivityFor(byte board)
+        {
+            if (!On)
+                return ActivityType.Standing;
+            if (board != SkiCarrierRules.BoardNone && BoardActivity != (byte)ActivityType.None)
+                return (ActivityType)BoardActivity;
+            return (ActivityType)Activity;
+        }
 
-        internal static bool Pinning => On && (PinT >= 0f || MixW > 0f);
+        internal static bool Pinning => On && (PinT >= 0f || MixW > 0f || BoardPinT >= 0f);
 
         /// <summary>Every distinct character style of the human prefabs.</summary>
         internal static List<Entity> HumanStyles(EntityManager em, EntityQuery humans)
@@ -106,7 +135,7 @@ namespace SkiResortMod.Systems
             return -1;
         }
 
-        /// <summary>Puts every relabeled clip back (off, a new relabel, a new load). Safe to call when nothing is relabeled.</summary>
+        /// <summary>Puts every relabeled clip back (a new relabel, a new load). Safe to call when nothing is relabeled.</summary>
         internal static void RestoreRelabels(EntityManager em)
         {
             foreach (var r in s_Relabeled)
@@ -119,23 +148,35 @@ namespace SkiResortMod.Systems
                 clips[r.Index] = r.Original;
             }
             s_Relabeled.Clear();
+            BoardActivity = (byte)ActivityType.None;
         }
 
-        /// <summary>A new load (OnGamePreload): prefab entities live for the whole session, so the relabels are put back here; the dev config
-        /// goes back to off.</summary>
+        /// <summary>A new load (OnGamePreload): the relabels are put back (prefab entities live for the whole session; SkiCarrierSystem's
+        /// prefab step relabels again) and every dev override goes back to the production values.</summary>
         internal static void ResetForLoad(EntityManager em)
         {
             RestoreRelabels(em);
-            On = false;
-            Activity = (byte)ActivityType.Standing;
-            PinT = -1f;
-            MixW = 0f;
-            MixToken = "ElectricScooterStopped";
+            SetProduction();
+        }
+
+        /// <summary>The production values (DECISIONS 718), the relabel's activity untouched.</summary>
+        internal static void SetProduction()
+        {
+            On = true;
+            Activity = (byte)ActivityType.Squats;
+            PinT = SquatT0;
+            MixW = SquatMixW;
+            MixToken = SquatMixClip;
+            BoardPinT = BoardT0;
+            TiltDeg = SkiCarrierRules.ForwardTiltDeg;
+            SlopeShare = SkiCarrierRules.BodySlopeShare;
+            BoardYawDeg = SkiCarrierRules.BoardBodyYawDeg;
+            BoardFlip = false;
             Version++;
         }
 
-        /// <summary>Relabels the clip named token in every human style to Idle + an activity that no Body Idle clip of any style uses.
-        /// Returns that activity (None when the clip or a free activity is missing) and writes a report.</summary>
+        /// <summary>Relabels the clip named token in every human style to Idle + an activity that no Body Idle clip of any style uses, and
+        /// makes it the boarders' activity. Returns that activity (None when the clip or a free activity is missing) and writes a report.</summary>
         internal static ActivityType Relabel(EntityManager em, PrefabSystem prefabs, List<Entity> styles, string token, StringBuilder report)
         {
             RestoreRelabels(em);
@@ -155,6 +196,7 @@ namespace SkiResortMod.Systems
             if (free == ActivityType.None)
             {
                 report.Append("\"relabel\":\"no free activity\"");
+                Mod.Log.Warn($"Skiers [stance]: no free activity for '{token}': boarders ride the ski stance");
                 return ActivityType.None;
             }
             int done = 0;
@@ -186,10 +228,11 @@ namespace SkiResortMod.Systems
             report.Append("\"relabel\":{\"as\":\"").Append(free).Append("\",\"styles\":").Append(done).Append(",\"clips\":[").Append(names).Append("]}");
             if (done == 0)
             {
-                Mod.Log.Warn($"Skiers [stance dev]: relabel found no clip named like '{token}'");
+                Mod.Log.Warn($"Skiers [stance]: no clip named like '{token}': boarders ride the ski stance");
                 return ActivityType.None;
             }
-            Mod.Log.Info($"Skiers [stance dev]: relabeled '{token}' in {done} style(s) as {free}/Idle");
+            BoardActivity = (byte)free;
+            Version++;
             return free;
         }
 
@@ -204,19 +247,26 @@ namespace SkiResortMod.Systems
             {
                 int clip = FindIdle(em, s, (ActivityType)Activity);
                 int mix = MixW > 0f ? FindByName(em, prefabs, s, MixToken) : -1;
+                int board = BoardActivity != (byte)ActivityType.None ? FindIdle(em, s, (ActivityType)BoardActivity) : -1;
                 DynamicBuffer<AnimationClip> clips = em.GetBuffer<AnimationClip>(s, true);
                 float len = clip >= 0 ? clips[clip].m_AnimationLength : 0f;
-                map.TryAdd(s, new StyleClips { Clip = (short)clip, Length = len, Mix = (short)mix });
+                float blen = board >= 0 ? clips[board].m_AnimationLength : 0f;
+                map.TryAdd(s, new StyleClips { Clip = (short)clip, Length = len, Mix = (short)mix, Board = (short)board, BoardLength = blen });
                 if (report != null)
                 {
                     report.Append(first ? "" : ",").Append("{\"style\":\"").Append(prefabs.GetPrefabName(s)).Append("\",\"clip\":").Append(clip)
                           .Append(",\"name\":\"").Append(clip >= 0 ? ClipName(prefabs, s, clip) : "-").Append('"')
                           .Append(",\"length\":").Append(len.ToString("F3", CultureInfo.InvariantCulture))
-                          .Append(",\"mix\":").Append(mix).Append(",\"mixName\":\"").Append(mix >= 0 ? ClipName(prefabs, s, mix) : "-").Append("\"}");
+                          .Append(",\"mix\":").Append(mix).Append(",\"mixName\":\"").Append(mix >= 0 ? ClipName(prefabs, s, mix) : "-").Append('"')
+                          .Append(",\"board\":").Append(board).Append(",\"boardName\":\"").Append(board >= 0 ? ClipName(prefabs, s, board) : "-").Append("\"}");
                     first = false;
                 }
             }
             report?.Append(']');
         }
+
+        /// <summary>One log line: the live values.</summary>
+        internal static string Describe() => FormattableString.Invariant(
+            $"{(On ? "squat" : "OFF (e-scooter)")} {(ActivityType)Activity} pin {PinT:F2} + {MixW:F2} {MixToken}; boarders {(ActivityType)BoardActivity} pin {BoardPinT:F2}; tilt {TiltDeg:F1} deg, slope share {SlopeShare:F2}, board yaw {BoardYawDeg:F0}{(BoardFlip ? " flipped" : "")}");
     }
 }

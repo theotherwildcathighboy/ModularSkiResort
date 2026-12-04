@@ -12,9 +12,9 @@
 // the job chains on Dependency. Diagnostics: the largest correction of the last measured frame (DevRead "composeMax"), so a field test
 // can tell a real draw-time lag (> 0) from a measuring artifact (0).
 //
-// Stance spike (dev only, OFF unless the bridge op `skier pose` turns SkiStance on; SkiStance.cs has the citations): a second job over the
-// drawn skiers whose RidePassengerAnimation activity is the dev activity and whose Body0 clip is the Idle clip of that activity. It pins
-// the clip time (m_MovementSpeed.x = 1, m_Time.x = t x length: the passenger path then adds 0 to the time) and writes the Body0I blend.
+// The stance (DECISIONS 718; SkiStance.cs has the citations): a second job over the drawn skiers. A skier whose RidePassengerAnimation
+// activity is the skier activity (Squats) and whose Body0 is its Idle clip gets the clip time pinned (m_MovementSpeed.x = 1, m_Time.x =
+// t x length: the passenger path then adds 0 to the time) and the Body0I blend. A boarder (the relabeled glide activity) gets the pin only.
 // The write shapes the next frame: RelativeObjectSystem queued this frame already (RelativeObjectSystem.cs:373, decompile 1.7.0f1).
 
 using System.Collections.Generic;
@@ -41,19 +41,19 @@ namespace SkiResortMod.Systems
         private float m_MaxSeen;                // since the last DevDiag
         private int m_Frames, m_FramesCorrected;
 
-        // stance spike (dev)
+        // the stance
         private PrefabSystem m_Prefabs;
         private EntityQuery m_Humans;
         private NativeParallelHashMap<Entity, SkiStance.StyleClips> m_StyleMap;
         private int m_StyleVersion = -1;
-        private NativeArray<int> m_PoseDiag;    // [0] Animated entries pinned in the last job, [1] skiers of the dev activity drawn
+        private NativeArray<int> m_PoseDiag;    // [0] Animated entries pinned in the last job, [1] skiers + boarders of the stance drawn
 
         private struct PoseJob : IJob
         {
             [ReadOnly] public NativeArray<Entity> Bodies;
             public int Start;
-            public byte Activity;
-            public float PinT, MixW;
+            public byte Activity, BoardActivity;
+            public float PinT, MixW, BoardPinT;
             [ReadOnly] public NativeParallelHashMap<Entity, SkiStance.StyleClips> Styles;
             [ReadOnly] public ComponentLookup<CullingInfo> Culling;
             [ReadOnly] public ComponentLookup<RidePassengerAnimation> Rides;
@@ -71,7 +71,10 @@ namespace SkiResortMod.Systems
                     Entity b = Bodies[i];
                     if (!Culling.TryGetComponent(b, out CullingInfo ci) || ci.m_CullingIndex == 0)
                         continue;
-                    if (!Rides.TryGetComponent(b, out RidePassengerAnimation ride) || ride.m_Activity != Activity)
+                    if (!Rides.TryGetComponent(b, out RidePassengerAnimation ride))
+                        continue;
+                    bool board = BoardActivity != 0 && ride.m_Activity == BoardActivity;
+                    if (!board && ride.m_Activity != Activity)
                         continue;
                     if (!Animateds.TryGetBuffer(b, out DynamicBuffer<Animated> anims) || !Prefabs.TryGetComponent(b, out PrefabRef pr) ||
                         !Characters.TryGetBuffer(pr.m_Prefab, out DynamicBuffer<CharacterElement> chars))
@@ -84,9 +87,20 @@ namespace SkiResortMod.Systems
                         int sub = groups.IsCreated && k < groups.Length ? groups[k].m_SubMeshGroup : 0;
                         if (sub >= chars.Length || !Styles.TryGetValue(chars[sub].m_Style, out SkiStance.StyleClips sc))
                             continue;
+                        short clip = board ? sc.Board : sc.Clip;
                         // only once vanilla has settled on the clip: no transition in flight
-                        if (sc.Clip < 0 || a.m_ClipIndexBody0 != sc.Clip || a.m_ClipIndexBody1 != -1)
+                        if (clip < 0 || a.m_ClipIndexBody0 != clip || a.m_ClipIndexBody1 != -1)
                             continue;
+                        if (board)
+                        {
+                            if (BoardPinT < 0f)
+                                continue;
+                            a.m_MovementSpeed.x = 1f;
+                            a.m_Time.x = BoardPinT * sc.BoardLength;
+                            anims[k] = a;
+                            pinned++;
+                            continue;
+                        }
                         if (PinT >= 0f)
                         {
                             a.m_MovementSpeed.x = 1f;
@@ -211,8 +225,10 @@ namespace SkiResortMod.Systems
                     Bodies = m_Bodies.AsArray(),
                     Start = skierStart,
                     Activity = SkiStance.Activity,
+                    BoardActivity = SkiStance.BoardActivity,
                     PinT = SkiStance.PinT,
                     MixW = SkiStance.MixW,
+                    BoardPinT = SkiStance.BoardPinT,
                     Styles = m_StyleMap,
                     Culling = GetComponentLookup<CullingInfo>(true),
                     Rides = GetComponentLookup<RidePassengerAnimation>(true),
@@ -227,7 +243,7 @@ namespace SkiResortMod.Systems
             Dependency = m_Last;
         }
 
-        /// <summary>Dev (bridge op skier "pose"): Animated entries pinned in the last pose job and skiers of the dev activity drawn.</summary>
+        /// <summary>Dev (bridge op skier "pose"): Animated entries pinned in the last pose job and skiers + boarders of the stance drawn.</summary>
         public string DevPoseDiag()
         {
             m_Last.Complete();

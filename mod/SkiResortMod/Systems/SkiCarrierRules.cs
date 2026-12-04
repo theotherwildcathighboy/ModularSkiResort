@@ -34,6 +34,7 @@ namespace SkiResortMod.Systems
         public float Phase;        // rad
         public float SpeedMps;     // speed along the line
         public float LeanCapRad;   // the tier cap (never above MaxLeanDeg)
+        public byte Board;         // SkiCarrierRules.Board*: 0 skis, 1 snowboard regular (left foot forward), 2 snowboard goofy
     }
 
     /// <summary>The arc-length layout of one carrier's trip: glide-in, the spine part, lead-out.</summary>
@@ -152,6 +153,7 @@ namespace SkiResortMod.Systems
                 Phase = r.NextFloat(0f, 2f * math.PI),
                 SpeedMps = SpeedMps[t] * r.NextFloat(0.9f, 1.1f),
                 LeanCapRad = math.radians(math.min(LeanCapDeg[t], MaxLeanDeg)),
+                Board = BoardOf(hash),
             };
         }
 
@@ -494,6 +496,68 @@ namespace SkiResortMod.Systems
             long left = unchecked((int)(deadline - now));
             return left >= (long)lapFrames + HomeMarginFrames ? BottomChoice.AnotherLap : BottomChoice.GoHome;
         }
+
+        // ================================================================ snowboarders and the body frame (DECISIONS 718)
+
+        public const byte BoardNone = 0, BoardRegular = 1, BoardGoofy = 2;
+        /// <summary>The share of riders on a snowboard (PLAN-1.1 W10: 25 %, est; S2 decides the real mix).</summary>
+        public const float BoarderShare = 0.25f;
+        /// <summary>The goofy share among boarders (left foot back). ESTIMATE, unverified: roughly a third of riders are goofy.</summary>
+        public const float GoofyShare = 0.35f;
+
+        /// <summary>The forward body tilt of a skier about the boot midpoint, deg (DECISIONS 718: 5-10, 7 picked).</summary>
+        public const float ForwardTiltDeg = 7f;
+        /// <summary>How much of the slope pitch the body follows (0 = plumb, 1 = square to the slope). With the 7 deg tilt the boot soles
+        /// then pitch at most 7 deg off the skis from flat to 35 deg (0.6 = 1 - 2 x 7 / 35): SC-12 keeps them within 0.03 m. A dev override
+        /// (bridge `skier pose` slope) for the photo verdict.</summary>
+        public const float BodySlopeShare = 0.6f;
+        /// <summary>A boarder's forward tilt, deg: none (the glide clip bends the knees itself).</summary>
+        public const float BoardTiltDeg = 0f;
+        /// <summary>A boarder's body yaw from the travel direction, deg, regular (goofy = minus this). +90 = facing the right of the
+        /// travel, the regular rider's toe side. UNVERIFIED for the glide clip's own facing: checked in the slot, a dev override.</summary>
+        public const float BoardBodyYawDeg = 90f;
+        /// <summary>The half length of the terrain probe for the slope pitch, m (the skis' 1.5 m).</summary>
+        public const float SlopeProbeM = 1.5f;
+
+        /// <summary>The board role of a skier hash: BoarderShare of riders board, GoofyShare of those goofy (bits independent of the tier).</summary>
+        public static byte BoardOf(uint hash)
+        {
+            // Random over a second hash, not the raw bits: the raw hash bits leaned on the tier (2.4 points in SC-13).
+            var r = new Unity.Mathematics.Random(math.hash(new uint2(hash, 0xB0A2D5EDu)) | 1u);
+            r.NextUInt();
+            float u = r.NextFloat();
+            if (u >= BoarderShare)
+                return BoardNone;
+            return u < BoarderShare * GoofyShare ? BoardGoofy : BoardRegular;
+        }
+
+        /// <summary>The slope pitch along the heading from two terrain points behind and ahead, rad: + = downhill ahead.</summary>
+        public static float SlopeDown(float3 behind, float3 ahead) =>
+            math.atan2(behind.y - ahead.y, math.max(1e-3f, math.distance(behind.xz, ahead.xz)));
+
+        /// <summary>The body's rotation about the boot midpoint (the carrier origin). Built in this order: heading + lean (the carrier pose,
+        /// <paramref name="fwdH"/> plan heading, <paramref name="up"/> the leaned up), then a pitch about the body's side axis of
+        /// slopeShare x slope + tilt (forward = the top moves ahead), then the boarder's yaw about the pitched up. With pitch 0 and yaw 0
+        /// it is S1a's LookRotation(fwdH, up) exactly.</summary>
+        public static quaternion BodyRotation(float3 fwdH, float3 up, float slopeDownRad, float slopeShare, float tiltRad, float yawRad)
+        {
+            quaternion r = quaternion.LookRotationSafe(fwdH, up);
+            float pitch = slopeShare * slopeDownRad + tiltRad;
+            if (pitch != 0f)
+                r = math.mul(r, quaternion.RotateX(pitch));   // local X = the side axis; +angle tips the up toward +Z (forward)
+            if (yawRad != 0f)
+                r = math.mul(r, quaternion.RotateY(yawRad));
+            return r;
+        }
+
+        /// <summary>The body yaw of a board role, rad (0 for skis). Regular faces the right of the travel, goofy the left.</summary>
+        public static float BoardYawRad(byte board, float regularYawDeg) =>
+            board == BoardRegular ? math.radians(regularYawDeg) : board == BoardGoofy ? -math.radians(regularYawDeg) : 0f;
+
+        /// <summary>The board's yaw on the ski frame, rad: nose = travel. A goofy rider's board is the twin mesh yawed 180 deg so its toe side
+        /// faces the rider (SNOWBOARD-ASSET-SPEC). <paramref name="flip"/> adds 180 deg when the first import shows the toe side mirrored.</summary>
+        public static float BoardMeshYawRad(byte board, bool flip) =>
+            (board == BoardGoofy ? math.PI : 0f) + (flip ? math.PI : 0f);
 
         // ================================================================ the gear seam (A1: no mesh ships before the owner's verdict)
 
