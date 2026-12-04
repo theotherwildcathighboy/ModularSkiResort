@@ -2467,6 +2467,20 @@ def finalize_family_sheet(args):
         raise RuntimeError("--finalize needs --letter")
     sdir, sname = sheet_paths(args, letter)
     odir, oname = sheet_owner(args, letter)
+    # T316 gate: the wave-0 finalize ran without --texpass v1 and rebuilt the U sheet with no texture pass (hash
+    # fc7dc07ba0849367 against the builds' ba7c8366e01e1f4b); the in-game A-frame canopy then drew the orphaned slot-3
+    # recolor cell. The recompose must reproduce the owner build's layout hash, so every flag that feeds it (--texpass,
+    # --trim, --slots, --glass, --sheet-tex) must equal the builds'.
+    import cs2_tilesheet as TS
+    want = TS.sheet_layout(int(args.sheet_tex), "rollout", _sheet_repeats(), trim=args.trim == "v1",
+                           slots=args.slots == "v2", glass=args.glass == "gls")["hash"]
+    mp = os.path.join(odir, f"{oname}.manifest.json")
+    if os.path.isfile(mp):
+        with open(mp, encoding="utf-8") as f:
+            built = ((json.load(f).get("tiled") or {}).get("sheet") or {}).get("hash")
+        if built and built != want:
+            raise RuntimeError(f"--finalize: the sheet flags give layout hash {want}, the owner build {oname} has {built}; "
+                               f"pass the builds' --texpass / --trim / --slots / --glass / --sheet-tex")
     lay = recompose_family_sheet(sdir, sname, int(args.sheet_tex), trim=args.trim == "v1",
                                  slots=args.slots == "v2", glass=args.glass == "gls")
     files = install_owner_maps(sdir, sname, odir, oname)

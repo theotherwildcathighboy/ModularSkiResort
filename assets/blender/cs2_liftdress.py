@@ -1661,6 +1661,22 @@ def _glyph_prims():
     return slg.cand_c()
 
 
+# T316: the resort emblem the LIFT OPS and tram station boards carry. "glyph" = ski_launcher_glyph.cand_c (peak + snowflake,
+# the shipped boards byte for byte); "mark" = the designer's mark (lexa_mark, logo variant 01 without text) at the old glyph's
+# ink extent. The station generators set it from their --emblem (lift_terminal_detach, lift_terminal, tram_station).
+EMBLEM = "glyph"
+
+
+def _emblem_cov(x0, y0, S, w, h, pu, pv):
+    """(h, w) coverage (rows bottom-up) of the resort emblem (EMBLEM) in the board square [x0, x0 + S] x [y0, y0 + S]."""
+    if EMBLEM == "mark":
+        import lexa_mark
+        return lexa_mark.box_cov(x0, y0, S, w, h, pu, pv, ss=SDF_SS)
+    if EMBLEM != "glyph":
+        raise ValueError(f"EMBLEM {EMBLEM!r}")
+    return _sdf_cov(_glyph_prims(), x0, y0, S, w, h, pu, pv)
+
+
 # -- the redraw's layout pieces (board meters, y up) ------------------------------------
 
 class _Canvas:
@@ -1833,10 +1849,10 @@ def _lay_landscape(cv, spec):
 
 
 def _lay_row(cv, spec):
-    """LIFT OPS: border, bolts, the resort glyph (cand_c) at the left in the ink, the words right."""
+    """LIFT OPS: border, bolts, the resort emblem (EMBLEM: cand_c or the T316 mark) at the left in the ink, the words right."""
     field, ink, (ix0, iy0, ix1, iy1), (cx0, cx1) = _landscape_blank(cv, spec)
     S = (iy1 - iy0) - 0.03
-    _over(cv.col, _sdf_cov(_glyph_prims(), cx0, (cv.H - S) / 2.0, S, cv.w, cv.h, cv.pu, cv.pv), INK[ink])
+    _over(cv.col, _emblem_cov(cx0, (cv.H - S) / 2.0, S, cv.w, cv.h, cv.pu, cv.pv), INK[ink])
     tx0 = cx0 + S + 0.03
     cap, cond = _fit_block(list(spec["words"]), 0.20, cx1 - tx0, (iy1 - iy0) - 0.04)
     cv.words(spec["words"], cap, cond, (tx0 + cx1) / 2.0, cv.H / 2.0 + cap / 2.0, ink)
@@ -1859,7 +1875,7 @@ def _lay_stn(cv, spec):
     field, ink, (ix0, iy0, ix1, iy1), _cx = _landscape_blank(cv, spec, edge=0.010, radius=0.020, bolts=False)
     S = (iy1 - iy0) - 0.024
     gx0 = ix0 + 0.020
-    _over(cv.col, _sdf_cov(_glyph_prims(), gx0, (cv.H - S) / 2.0, S, cv.w, cv.h, cv.pu, cv.pv), INK[ink])
+    _over(cv.col, _emblem_cov(gx0, (cv.H - S) / 2.0, S, cv.w, cv.h, cv.pu, cv.pv), INK[ink])
     bx0, bx1 = gx0 + S + 0.03, ix1 - 0.02
     cap, cond = _fit_block(list(spec["words"]), 0.10, bx1 - bx0, 0.10)
     P = (iy1 - iy0) - 0.024 - cap - 0.03

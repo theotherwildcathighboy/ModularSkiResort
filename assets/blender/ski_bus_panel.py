@@ -141,6 +141,27 @@ def peaks_cov():
     return G.render_alpha(prims, s, ss=8)[::-1], float(hi[0] - lo[0]) * k * m_per_unit   # top-down -> bottom-up
 
 
+# T316: "peaks" = the two peaks of ski_launcher_glyph.cand_c (the shipped art); "mark" = the designer's mark (lexa_mark, logo
+# variant 01 without text), MARK_MARK_H_M tall: its open lift and flakes read smaller than the solid peaks at the same height,
+# so it stands taller (top margin 0.12 m, over the 0.05 m floor of check_strip). ski_bus_decal --emblem sets it.
+EMBLEM = "peaks"
+MARK_MARK_H_M = 0.40
+
+
+def mark_cov():
+    """(square coverage, bottom-up rows, mark width m): the designer's mark, MARK_MARK_H_M tall, its ink centered across the
+    square's width (paint_strip trims the empty rows and stands the ink on the baseline)."""
+    import lexa_mark
+    asp = lexa_mark.ink_aspect()
+    hpx = int(round(MARK_MARK_H_M * PPM))
+    cov = lexa_mark.coverage(int(round(hpx * max(asp, 1.0))), ss=8)      # top-down, ink-tight
+    s = max(cov.shape)
+    sq = np.zeros((s, s), np.float32)
+    i0, j0 = (s - cov.shape[0]) // 2, (s - cov.shape[1]) // 2
+    sq[i0:i0 + cov.shape[0], j0:j0 + cov.shape[1]] = cov
+    return sq[::-1], cov.shape[1] / PPM
+
+
 def paint_strip(face, mark=True):
     """The whole face as one coverage strip (rows bottom-up): -> (cov (ROW_H, W), layout dict). x runs along the
     viewer's left to right, which is authoring y from -BOARD_W / 2. seam_px is the column in the word gap."""
@@ -167,7 +188,7 @@ def paint_strip(face, mark=True):
     mark_rec = None
     x_out = (W / 2.0 - total / 2.0 - 0.02, W / 2.0 + total / 2.0 + 0.02)     # where the stripes stop, inner end
     if mark:
-        glyph, mark_w = peaks_cov()
+        glyph, mark_w = mark_cov() if EMBLEM == "mark" else peaks_cov()
         s = glyph.shape[0]
         ink_rows = np.where(glyph.max(axis=1) > 0.0)[0]
         glyph = glyph[ink_rows[0]:ink_rows[-1] + 1]          # the ink only. Its bottom row goes on the baseline
@@ -178,7 +199,10 @@ def paint_strip(face, mark=True):
             r1, c1 = r0 + glyph.shape[0], c0 + s
             cov[r0:r1, c0:c1] = np.maximum(cov[r0:r1, c0:c1], glyph)
         x_out = (W / 2.0 - total / 2.0 - MARK_GAP_M - mark_w, W / 2.0 + total / 2.0 + MARK_GAP_M + mark_w)
-        mark_rec = {"glyph": "two peaks of ski_launcher_glyph.cand_c", "width_m": round(mark_w, 3), "height_m": MARK_H_M}
+        mark_rec = {"glyph": ("lexa_mark (logo variant 01 without text, T316)" if EMBLEM == "mark"
+                              else "two peaks of ski_launcher_glyph.cand_c"),
+                    "width_m": round(mark_w, 3),
+                    "height_m": MARK_MARK_H_M if EMBLEM == "mark" else MARK_H_M}
     stripes = None
     if STRIPE_H_M > 0.0:
         for sy in (-1.0, 1.0):

@@ -93,7 +93,8 @@ maps, no map file, no stale file). The gondola's is still lit (the linear soffit
 
 3. --review byte identity, DQ TOP: main() runs twice in this process (FBX header clock frozen, as
    tests/test_review_side_effects.py), without and with --review <tmp>. Every file in the asset folder must be
-   byte-identical (FBX included: same process = same UID salt) and the manifests equal without written_utc. The
+   byte-identical (FBX included: same process = same UID salt) and the manifests equal without written_utc and args
+   (the recorded argv carries --review / --out). The
    pack lands in <tmp>, never in the asset folder. The top build gets the channel / T2 / T3 / T5 / T6 checks as
    well.
 
@@ -936,6 +937,7 @@ def manifest_core(path):
     with open(path, encoding="utf-8") as fh:
         m = json.load(fh)
     m.pop("written_utc", None)
+    m.pop("args", None)             # T316: the manifest records its argv, which carries --review / --out
     return m
 
 
@@ -958,7 +960,7 @@ def review_identity(work):
               f"{(hb.get(fn) or '-')[:12]}")
         check(same, f"--review: {fn} byte-identical")
     check(manifest_core(os.path.join(a, mf)) == manifest_core(os.path.join(b, mf)),
-          "--review: manifests equal without written_utc")
+          "--review: manifests equal without written_utc and args")
     check(os.path.isfile(os.path.join(pack_dir, f"{name}.blend")), "--review: pack written")
     check(not any(f.endswith(".blend") for f in os.listdir(b)), "--review: no pack in the asset folder")
 

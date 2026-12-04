@@ -57,6 +57,11 @@ import tram_tower as TT  # noqa: E402
 
 _REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 LETTER, SOURCE = "D", "C"
+# T316 (--emblem mark): the resort mark on the tram tower plates. The plate lives in the texture owner's maps, so the owner is
+# rebuilt: letter E = tram_tower.py --letter E --emblem mark (C's geometry, a new bake with the mark), and the mesh letter F
+# = D's geometry on E's UVs and maps. main_cli sets them; LiftAlignMath.WideTramSaddle covers "D or later".
+EMBLEM_LETTERS = {"glyph": ("D", "C"), "mark": ("F", "E")}
+ARGS = None                     # main_cli: vars(args) for the export manifest (MANIFESTARGS)
 HEIGHTS = (30, 45, 60)
 TYPE_MAX = 68.2                 # deg: the planner's tram max slope (atan 2.5)
 SADDLE_MAX = 60.0               # deg: each half's clamp = LiftAlignMath.TramSaddlePitchLimitDeg (the rope reach)
@@ -369,11 +374,14 @@ def export_height(H, t, arm, lods, spec, sk, rep, asset_dir):
     man = {k: v for k, v in rep.items() if k not in ("frames", "seconds", "weights")}
     man.update({
         "generator": f"tram_saddle.py --export --letter {LETTER}", "family": "tram", "H": H, "letter": LETTER,
+        "args": ARGS,
         "skin": TT.skin_manifest_block(spec, dict(sk, roundtrip=rt)),
         "textures": {"shared_from": f"../{owner}/{owner}", "maps": list(cs2_asset.SIBLING_MAPS),
                      "levels": list(range(len(lods) + 1)), "added_mb": 0.0,
-                     "surgery": "the Surfaces carry C's texture GUIDs (C was imported in an earlier action, so this "
-                                "import copies its maps byte for byte; repoint them, drop the copies)"},
+                     "surgery": ("the Surfaces carry C's texture GUIDs (C was imported in an earlier action, so this "
+                                 "import copies its maps byte for byte; repoint them, drop the copies)" if SOURCE == "C" else
+                                 f"T316: {owner} is the texture donor only and is not imported. This import copies its maps "
+                                 f"into {name}, which keeps them (no repoint)")},
         "export": {"folder": f"assets/import/tramtowers/{SOURCE}/{name}",
                    "donor_folder": f"assets/import/tramtowers/{SOURCE}/{owner}", "lods": list(range(len(lods) + 1))},
         "prefab": "SkiTramTower{H} keeps its name; the import round repoints its mesh to this one (the code keys the "
@@ -670,12 +678,18 @@ def parse(argv):
     ap.add_argument("--negative", action="store_true", help="also C's geometry at the D grid (must fail G6)")
     ap.add_argument("--report", default=None)
     ap.add_argument("--sheets", default=None, help="only build the sheets in this preview folder")
+    ap.add_argument("--emblem", choices=tuple(EMBLEM_LETTERS), default="glyph",
+                    help="T316: glyph = the shipped round (mesh D on C's maps); mark = mesh F on the maps of E (tram_tower.py "
+                         "--letter E --emblem mark: the plates carry the designer's mark); --letter F with --export")
     return ap.parse_args(argv)
 
 
 def main_cli():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     args = parse(argv)
+    global LETTER, SOURCE, ARGS
+    LETTER, SOURCE = EMBLEM_LETTERS[args.emblem]          # T316: every run follows its args
+    ARGS = vars(args)
     if args.sheets:
         sheets(os.path.abspath(args.sheets))
         print("PASS tram_saddle: sheets")

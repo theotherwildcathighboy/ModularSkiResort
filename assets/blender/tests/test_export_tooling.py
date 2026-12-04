@@ -16,7 +16,8 @@ parent (assets/import/buildings/<letter>) with the owner at `../<Owner>`. An unt
 category.
 
 E. lodge.py --finalize recomposes the family sheet and installs the owner maps (no building built).
-The argument guards always run. The sheet build itself (2048 px, ~7.5 min) runs only
+The argument guards always run, including the T316 owner-hash guard (a finalize whose flags give another layout
+hash than the owner build's manifest refuses). The sheet build itself (2048 px, ~7.5 min) runs only
 with `-- --full`.
 
 Prints one PASS line and exits 0. Any failure raises (exit 1 with --python-exit-code 1).
@@ -189,6 +190,20 @@ def test_finalize(tmp):
         except RuntimeError:
             continue
         raise AssertionError(f"--finalize accepted {bad}")
+    # T316: the owner build's layout hash must match the finalize flags (the wave-0 run without --texpass v1 rebuilt
+    # the U sheet with no texture pass). A mismatched owner manifest stops it before any sheet is built.
+    odir, oname = lodge.sheet_owner(args, "Z")
+    os.makedirs(odir, exist_ok=True)
+    mp = os.path.join(odir, f"{oname}.manifest.json")
+    with open(mp, "w", encoding="utf-8") as f:
+        json.dump({"tiled": {"sheet": {"hash": "0000000000000000"}}}, f)
+    try:
+        lodge.finalize_family_sheet(args)
+    except RuntimeError as e:
+        check("layout hash" in str(e), f"wrong refusal: {e}")
+    else:
+        raise AssertionError("--finalize ignored the owner build's layout hash")
+    os.remove(mp)
     if "--full" not in sys.argv:
         print("[test] E --finalize: parse + guards ok (sheet build skipped, pass '-- --full' to run it)")
         return

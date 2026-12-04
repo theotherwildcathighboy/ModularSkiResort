@@ -346,8 +346,9 @@ L1_LEANING = (
     ("ski", (15.72, -20.95, 0.04), (15.15, -20.95, 1.45), (_A, _K), 1.64),
     ("board", (15.66, -16.76, 0.04), (15.15, -16.76, 1.32), (_W, _R), 1.50),
 )
-# "our icon" = the cabins' glyph (lift_cabin.glyph_alpha: ski_launcher_glyph cand_c, peak + snowflake). It is white on
-# deck-sign green. cs2_bldg.paint_glyph stamps it on two painted_board signs in a raised white frame. One sign is over
+# "our icon" = the designer's mark since T316 (lexa_mark, logo variant 01 without text; until U it was the cabins' glyph,
+# ski_launcher_glyph cand_c, peak + snowflake). It is white on deck-sign green. cs2_bldg.paint_glyph stamps it on two
+# painted_board signs in a raised white frame. One sign is over
 # the entry on the porch gable (road side, 1.00 m board). The other is on the prow glass gable (slope side, 1.16 m, on
 # galv brackets to the clerestory mullions). SIGN_W = texel-density weight of the two glyph faces (part_weights
 # w_override): >= 400 px/m shipped. The 8 cm frame is geometry, so only the 0.84 / 1.00 m faces pay for the density.
@@ -448,10 +449,12 @@ L1_DETAIL = (
                                 anchors=((_FASCIA_X, y, _EAVE - 0.26, None),
                                          (_POLE_X, y, _EAVE - 0.40, _DTOP))))
     for k, y in enumerate(L1_STRINGS))
+# T316: both resort signs carry the designer's mark (paint_glyph kind "mark": logo variant 01 without text, lexa_mark) in
+# place of the old peak + snowflake; same ground, frame and face size
 L1_LABELS = (("sign_resortE_face", "paint_glyph",
-              {"face": "sign_resortE_face", "keyline": None}),
+              {"face": "sign_resortE_face", "keyline": None, "kind": "mark"}),
              ("sign_resortP_face", "paint_glyph",
-              {"face": "sign_resortP_face", "keyline": None}),
+              {"face": "sign_resortP_face", "keyline": None, "kind": "mark"}),
              ("sign_menu_face", "paint_glyph", {"face": "sign_menu_face", "kind": "menu"}))
 
 
@@ -500,7 +503,11 @@ L1 = Recipe(
     # A-frame lost its ridge line. mat {"ridge_": "trim"} replaces ridge_key: the three ridge flashings take the trim
     # paint (the rakes', fascias' and mullions' green), so the ridge closes the green gable outline, the way a metal
     # roof's trim package colors ridge, rake and eave alike (r7-tex/l1/NOTE.md, owner question 1)
-    texpass={"eave_h": 0.0, "weather_level": 0, "mat": {"ridge_": "trim"}, "drip_skip": ("sill_Loft",)},
+    # T316 (wave-0 photo: the entry canopy read as two finishes): roof_skip keeps the porch roof clean. Against the wall
+    # the weathering took its upper pieces into the metal_roof_lt~w cell, so the 3.6 m canopy drew clean and washed
+    # panels side by side (the B2 / T296 hut canopy case); the main roof keeps its weathering
+    texpass={"eave_h": 0.0, "weather_level": 0, "mat": {"ridge_": "trim"}, "drip_skip": ("sill_Loft",),
+             "roof_skip": ("roof_porch",)},
     views=(("prow", (0.55, 1.0, 0.30)), ("entry", (0.35, -1.0, 0.22)),
            ("roofwindows", (-1.0, 0.25, 0.85))),
     notes="base_lodge.py port: skirt deleted, porch slab a ground part, entry surround on "

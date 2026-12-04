@@ -1,0 +1,23 @@
+{
+  "sharedAssets": {
+    "SkiLodgeChaletT_BaseColor.png": "../SkiSchoolT/SkiSchoolT_BaseColor.png",
+    "SkiLodgeChaletT_Normal.png": "../SkiSchoolT/SkiSchoolT_Normal.png",
+    "SkiLodgeChaletT_MaskMap.png": "../SkiSchoolT/SkiSchoolT_MaskMap.png",
+    "SkiLodgeChaletT_ControlMask.png": "../SkiSchoolT/SkiSchoolT_ControlMask.png",
+    "SkiLodgeChaletT_Emissive.png": "../SkiSchoolT/SkiSchoolT_Emissive.png",
+    "SkiLodgeChaletT_LOD1_BaseColor.png": "SkiLodgeChaletT_LOD1_BaseColor.png",
+    "SkiLodgeChaletT_LOD1_Normal.png": "SkiLodgeChaletT_LOD1_Normal.png",
+    "SkiLodgeChaletT_LOD1_MaskMap.png": "SkiLodgeChaletT_LOD1_MaskMap.png",
+    "SkiLodgeChaletT_LOD1_ControlMask.png": "SkiLodgeChaletT_LOD1_ControlMask.png",
+    "SkiLodgeChaletT_LOD2_BaseColor.png": "SkiLodgeChaletT_LOD1_BaseColor.png",
+    "SkiLodgeChaletT_LOD2_Normal.png": "SkiLodgeChaletT_LOD1_Normal.png",
+    "SkiLodgeChaletT_LOD2_MaskMap.png": "SkiLodgeChaletT_LOD1_MaskMap.png",
+    "SkiLodgeChaletT_LOD2_ControlMask.png": "SkiLodgeChaletT_LOD1_ControlMask.png"
+  },
+  "LOD1": {
+    "mode": "Skip"
+  },
+  "LOD2": {
+    "mode": "Skip"
+  }
+}

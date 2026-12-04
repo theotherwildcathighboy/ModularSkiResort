@@ -6774,6 +6774,8 @@ def paint_glyph(face, kind="resort", bg=None, fg_lin=GLYPH_LIN, glyph_frac=0.86,
     """Painter factory (PAINTER_FACTORIES "paint_glyph", recipe label kwargs carry `face`, the label's part prefix).
     - kind "resort": the cabins' glyph in white on SIGN_GREEN, inside a white keyline (inset, stroke as fractions of the face
       height), glyph square = glyph_frac x the face's short side, centered.
+    - kind "mark" (T316): the same ground and keyline, the designer's mark (lexa_mark, logo variant 01 without text) in
+      place of the old glyph, its ink box fitted to the same square.
     - kind "menu": chalkboard ground, a title bar and six item / price rows. The painter paints every texel of the rect (the
       island's UV bbox) with the ground, so no gray label texel survives at the island edge."""
     def painter(rect, base, ctl):
@@ -6794,13 +6796,30 @@ def paint_glyph(face, kind="resort", bg=None, fg_lin=GLYPH_LIN, glyph_frac=0.86,
             cov = np.clip(0.5 - _menu_sdf(X, Y) / pix, 0.0, 1.0)
             _blend(base, cov, srgb_to_linear(_rgb3(MENU_INK_SRGB)))
             return
-        if kind != "resort":
+        if kind not in ("resort", "mark"):
             raise ValueError(f"paint_glyph: kind {kind!r}")
         if keyline:
             ins, st = keyline
             ring = np.abs(_sd_box(X, Y, 0.5, 0.5, 0.5 - ins, 0.5 - ins)) - st / 2
             _blend(base, np.clip(0.5 - ring / pix, 0.0, 1.0), fg_lin)
         side = glyph_frac * min(wq, hq)
+        if kind == "mark":
+            # T316: the designer's mark (lexa_mark, variant 01 without text, the hub launcher's master) replaces the old
+            # peak + snowflake. Its ink box (not square: ink_aspect) fits the same glyph square, centered; the coverage
+            # is area-supersampled at one source pixel per texel, as the old glyph's
+            import lexa_mark as LM          # noqa: E402  (lazy; numpy only)
+            asp = LM.ink_aspect()
+            mw_m, mh_m = (side, side / asp) if asp >= 1.0 else (side * asp, side)
+            N = max(16, int(round(max(mw_m, mh_m) * ppm)))
+            cov = LM.coverage(N, ss=GLYPH_SS)
+            iw, ih = (N, N / asp) if asp >= 1.0 else (N * asp, N)
+            sc, tc = 0.5 * (s0 + s1), 0.5 * (t0 + t1)
+            gx = ((s - sc) / mw_m + 0.5) * iw - 0.5
+            gy = (0.5 - (t - tc) / mh_m) * ih - 0.5
+            inside = (np.abs(s - sc) <= mw_m / 2) & (np.abs(t - tc) <= mh_m / 2)
+            g = np.where(inside, _bilinear(cov, gx, gy), 0.0).astype(np.float32)
+            _blend(base, g, fg_lin)
+            return
         N = max(16, int(round(side * ppm)))
         cov = _glyph_cov(N)
         gx = ((s - 0.5 * (s0 + s1)) / side + 0.5) * N - 0.5
