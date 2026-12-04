@@ -1,6 +1,9 @@
 // In-game winter soak (docs/research/1.1/PLAN-1.1.md, gate G-B): one climate, one month, from a freshly loaded save. Records the
 // snowmaking bill, the open run-hours and the persisted census, and appends one row to <out dir>/gb-soak.md.
-//   node tools/testbridge/soak.mjs <label> <out dir> --climate <climate prefab> [--months 1] [--speed 8] [--every 5]
+//   node tools/testbridge/soak.mjs <label> <out dir> --climate <climate prefab> [--months 1] [--speed 8] [--every 5] [--hour 12]
+// The date override freezes ONE instant of the climate curve for the whole leg (date x daysPerYear: the fraction of a month is the time
+// of day). --hour picks that time of day; the default 12 keeps the dates comparable with earlier runs. Every run also records a night
+// probe per season (NIGHT_HOUR), so a leg that never freezes while its nights do is visible.
 // Needs a running game with the test bridge and the mod, a loaded city, autosave off. The city's climate and money change: it is a
 // throwaway run and this never saves. Load the save again before the next climate (snow carries over otherwise).
 import { execFileSync } from 'node:child_process';
@@ -12,12 +15,15 @@ const [label, outDir, ...rest] = process.argv.slice(2);
 const opt = {};
 for (let i = 0; i < rest.length; i += 2) opt[rest[i].replace(/^--/, '')] = rest[i + 1];
 if (!label || !outDir || !opt.climate) {
-    console.error('usage: node soak.mjs <label> <out dir> --climate <prefab> [--months 1] [--speed 8] [--every 5]');
+    console.error('usage: node soak.mjs <label> <out dir> --climate <prefab> [--months 1] [--speed 8] [--every 5] [--hour 12]');
     process.exit(2);
 }
 const months = Number(opt.months || 1);
 const speed = Number(opt.speed || 8);
 const everyMs = Number(opt.every || 5) * 1000;
+const hour = Number(opt.hour ?? 12);
+const NIGHT_HOUR = 3;                        // night probe, one per season (mid-month of months 1, 4, 7, 10)
+const dateAt = (month, h) => Math.round((month + h / 24) / 12 * 10000) / 10000;
 const call = join(dirname(fileURLToPath(import.meta.url)), 'bridge-call.mjs');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -32,19 +38,21 @@ function op(request) {
 const page = (code) => execFileSync(process.execPath, [call, '--js', Buffer.from(code).toString('base64'), '--timeout', '120']).toString();
 
 // The runSnow rows refresh only while the hub panel is open.
-page('engine.trigger("skiResort.setHubOpen", true); 1');
+page('(engine.trigger("skiResort.setHubOpen", true), 1)');   // --js takes one expression
 
 // The coldest of twelve mid-month dates, read with the sim running so the climate updates.
 op({ op: 'sim', speed: 0 });
 op({ op: 'climate', prefab: opt.climate });
 op({ op: 'sim', speed: 1 });
-const probes = [];
-for (let k = 0; k < 12; k++) {
-    const date = Math.round((k + 0.5) / 12 * 10000) / 10000;
+const probe = async (date) => {
     op({ op: 'climate', date });
     await sleep(1500);
-    probes.push({ date, temperature: op({ op: 'climate' }).temperature.value });
-}
+    return { date, temperature: op({ op: 'climate' }).temperature.value };
+};
+const probes = [];
+for (let k = 0; k < 12; k++) probes.push(await probe(dateAt(k, hour)));
+const nightProbes = [];
+for (const k of [0, 3, 6, 9]) nightProbes.push(await probe(dateAt(k, NIGHT_HOUR)));
 const coldest = probes.reduce((a, b) => (b.temperature < a.temperature ? b : a));
 op({ op: 'climate', date: coldest.date });
 op({ op: 'sim', speed });
@@ -106,7 +114,7 @@ const frames = end.upkeep.frame - startFrame;
 const openRunHours = [...open.values()].reduce((s, r) => s + r.hours, 0);
 const round = (v) => Math.round(v * 10) / 10;
 const result = {
-    label, climate: opt.climate, date: coldest.date, probes, speed,
+    label, climate: opt.climate, date: coldest.date, hour, probes, nightProbes, speed,
     frames, monthFrames, inGameHours: round(frames / hourFrames),
     simFramesPerSecond: round(frames / ((Date.now() - wallStart) / 1000)),
     bill, debited: end.upkeep.debited - startDebited,

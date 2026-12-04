@@ -703,7 +703,7 @@ What worked and what did not:
   in the middle of `__tips()`; `__lvFeed` prints it as an `ERR` line.
 - **Water on Lakeland.** The lake pump and the sewage outlet were refused at the west lake, and there is no groundwater west of the
   town. Groundwater pumps inside the town grid and an outlet on the north shore worked.
-- **Winter soak.** `node tools/testbridge/soak.mjs <label> <out dir> --climate <prefab>` runs one month at 8x on the climate's coldest date and writes the snowmaking bill, open run-hours and census (`gb-soak.md` plus one JSON per run). It changes the city's climate and money: never save, and load the save again before the next climate.
+- **Winter soak.** `node tools/testbridge/soak.mjs <label> <out dir> --climate <prefab>` runs one month at 8x on the climate's coldest date and writes the snowmaking bill, open run-hours and census (`gb-soak.md` plus one JSON per run). The date override freezes one instant (the fraction of a month is the time of day): the default is 12:00, `--hour 3` runs the leg at night, and every run records a night probe per season. It changes the city's climate and money: never save, and load the save again before the next climate.
 - **Skipping months.** The bridge op `time` with `minutes` moves the clock: 1440 minutes is one month (one in-game day is one month).
   At 8x a month takes about 9 minutes. The date bar shows short month names ("Dec 2026"): a wait loop that looks for "December"
   never ends.
