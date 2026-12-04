@@ -28,6 +28,10 @@
 //   * LIFT TOPS: every trail a skier can start from a lift top (the nearest spine point within TopReachM, at least TopMinRunM left
 //     below it: SkiCarrierSystem.CandidatesAt) is an exit of one decision point at the top. Two or more: a
 //     signpost SignpostAheadM from the top station toward the exits, facing the station (the unloading skier reads it).
+// Lift lines (T324; wave-5 slot: a signpost stood by a gondola line and a tower): with the lift-line chords given, a signpost or a board
+// within SignLineClearM of a line moves in LiftNudgeM steps (along its trail, then sideways; never into a trail or onto a station) or
+// goes; a marker or a pole within PoleTowerClearM of a chord end (a tower) goes. Decision points go out in SignPlanOut.Decisions for the
+// junction gantries (JunctionSignRules), and each signpost carries its decision (SignSpot.Decision) so a gantry can replace it.
 // Determinism: trails in list order, junctions in TrailEditRules.FindJunctions order, then loose junctions in (trail, end, other trail)
 // order, then lift tops in list order; the same input gives the same spots.
 // Pure: System, System.Collections.Generic, Unity.Mathematics. Linked into tests/TrailBatch (TB-S*).
@@ -75,7 +79,9 @@ namespace SkiResortMod.Systems
         public float GradePct;
     }
 
-    /// <summary>One sign to stand: kind, look, plan position, facing (yaw in radians about +Y, 0 = facing +Z) and the owner trail index.</summary>
+    /// <summary>One sign to stand: kind, look, plan position, facing (yaw in radians about +Y, 0 = facing +Z) and the owner trail index.
+    /// Decision: a signpost's decision point, 1-based into SignPlanOut.Decisions (0 = none; T324 drops the signpost where a gantry
+    /// stands). Not part of Key.</summary>
     public struct SignSpot
     {
         public SignKind Kind;
@@ -83,6 +89,41 @@ namespace SkiResortMod.Systems
         public float2 Pos;
         public float Yaw;
         public int Trail;
+        public int Decision;
+    }
+
+    /// <summary>One decision point as the plan found it (never saved; T324 hangs a junction gantry there). Exits in plan order.</summary>
+    public sealed class SignDecision
+    {
+        /// <summary>The cluster point (a lift top: the station).</summary>
+        public float2 Pos;
+        public bool Top;
+        /// <summary>The trail the reader arrives on and the arc where it arrives; -1 = none (a lift top, trails that start together).</summary>
+        public int Approach = -1;
+        public float ApproachArc;
+        /// <summary>A second approach from the other side (its heading more than 90 degrees off the first): the back face's reader. -1 = none.</summary>
+        public int Approach2 = -1;
+        public float Approach2Arc;
+        /// <summary>The reader's heading at the decision: the approach's direction at the fork, else the mean exit direction.</summary>
+        public float2 ReadDir;
+        /// <summary>T7's owner of the signpost (the approach, else the first exit, a lift top: the first exit with signs on).</summary>
+        public int Owner;
+        public readonly List<int> Exits = new List<int>();
+        public readonly List<float> ExitArcs = new List<float>();
+    }
+
+    /// <summary>What Plan reports beside the spots (null = not wanted).</summary>
+    public sealed class SignPlanOut
+    {
+        public readonly List<SignDecision> Decisions = new List<SignDecision>();
+        /// <summary>Signposts and boards moved off a lift line, and signs dropped there (no clear spot nearby).</summary>
+        public int MovedForLifts, DroppedForLifts;
+
+        public void Clear()
+        {
+            Decisions.Clear();
+            MovedForLifts = DroppedForLifts = 0;
+        }
     }
 
     public static class TrailSignRules
@@ -104,6 +145,10 @@ namespace SkiResortMod.Systems
         public const float LooseJoinM = 12f;          // = SkiRunGraphRules.JoinMarginM (a run end joins a spine within half its width + this)
         public const float TopReachM = 150f;          // = SkiCarrierRules.GlideMaxM (a skier at a lift top starts a spine this close)
         public const float TopMinRunM = 60f;          // = SkiCarrierRules.MinRunM (with at least this much of it below the entry)
+        public const float SignLineClearM = 6f;       // T324 (wave-5 slot: a signpost by a gondola line and tower): a signpost or a board
+                                                      // stands this far (plan) from every lift line, else it moves (LiftNudgeM steps) or goes
+        public const float LiftNudgeM = 4f;
+        public const float PoleTowerClearM = 4f;      // a marker or a pole never stands this close to a lift tower or a line end
         public const int MaxSpotsPerTrail = 600;      // a guard: 600 spots = 14 km of poled trail
         public const int MaxSpots = 20000;            // a guard for the whole city
 
@@ -209,9 +254,18 @@ namespace SkiResortMod.Systems
         /// lift station plan positions (null = none); <paramref name="tops"/> = the lift top stations among them (null = none), each a
         /// decision point when two or more trails start from it.</summary>
         public static void Plan(IReadOnlyList<SignTrail> trails, IReadOnlyList<float2> stations, IReadOnlyList<float2> tops, GradeScheme scheme,
-            List<SignSpot> into)
+            List<SignSpot> into) =>
+            Plan(trails, stations, tops, null, scheme, into, null);
+
+        /// <summary>Plan with the lift lines (T324): <paramref name="lines"/> = plan chords (xz of A, xz of B) of every lift-line section
+        /// (null = none). A signpost or a board closer than SignLineClearM to a line moves (LiftNudgeM steps along and across its facing,
+        /// never into a trail or onto a station) or goes; a marker or a pole within PoleTowerClearM of a chord end (a tower) goes.
+        /// <paramref name="report"/> (null = not wanted) gets the decision points and the lift counts.</summary>
+        public static void Plan(IReadOnlyList<SignTrail> trails, IReadOnlyList<float2> stations, IReadOnlyList<float2> tops,
+            IReadOnlyList<float4> lines, GradeScheme scheme, List<SignSpot> into, SignPlanOut report)
         {
             into.Clear();
+            report?.Clear();
             int n = trails == null ? 0 : trails.Count;
             if (n == 0)
                 return;
@@ -381,6 +435,42 @@ namespace SkiResortMod.Systems
                             owner = e;
                             break;
                         }
+                // the decision point (T324): every cluster with two or more ways on, whatever the owner's signs flag
+                SignDecision dp = null;
+                if (report != null)
+                {
+                    dp = new SignDecision { Pos = c.Pos, Top = c.Top, Owner = owner };
+                    dp.Exits.AddRange(c.ExitTrails);
+                    dp.ExitArcs.AddRange(c.ExitArcs);
+                    report.Decisions.Add(dp);
+                }
+                int decision = report != null ? report.Decisions.Count : 0;
+                float2 readDir;
+                if (c.ApproachTrails.Count > 0)
+                {
+                    int a0 = c.ApproachTrails[0];
+                    Frame(shapes[a0], arcs[a0], c.ApproachArcs[0], out float2 _, out readDir, out float _);
+                    if (dp != null)
+                    {
+                        dp.Approach = a0;
+                        dp.ApproachArc = c.ApproachArcs[0];
+                        for (int k = 1; k < c.ApproachTrails.Count; k++)
+                        {
+                            int a2 = c.ApproachTrails[k];
+                            Frame(shapes[a2], arcs[a2], c.ApproachArcs[k], out float2 _, out float2 d2, out float _);
+                            if (math.dot(d2, readDir) < 0f)
+                            {
+                                dp.Approach2 = a2;
+                                dp.Approach2Arc = c.ApproachArcs[k];
+                                break;
+                            }
+                        }
+                    }
+                }
+                else
+                    readDir = c.Top ? TopMean(c, shapes, arcs) : ExitMean(c, shapes, arcs);
+                if (dp != null)
+                    dp.ReadDir = readDir;
                 if (on[owner])
                 {
                     if (c.ApproachTrails.Count > 0)
@@ -396,37 +486,22 @@ namespace SkiResortMod.Systems
                             float2 probe = TrailRules.PointAt(shapes[branch].Pos, arcs[branch], bAt);
                             side = math.dot(Left(d), probe - p) >= 0f ? 1f : -1f;
                         }
-                        Add(spots[a], SignKind.Signpost, SignStyle.None, p + Left(d) * side * (0.5f * w + WallOffsetM), YawOf(-d), a);
+                        Add(spots[a], SignKind.Signpost, SignStyle.None, p + Left(d) * side * (0.5f * w + WallOffsetM), YawOf(-d), a, decision);
                     }
                     else if (c.Top)
                     {
                         // toward the exits from the station: the mean of the directions to each entry point (the spine direction where
                         // the entry is at the station itself), SignpostAheadM out, facing back to the station
-                        float2 mean = float2.zero;
-                        for (int k = 0; k < c.ExitTrails.Count; k++)
-                        {
-                            int e = c.ExitTrails[k];
-                            Frame(shapes[e], arcs[e], c.ExitArcs[k], out float2 pe, out float2 de, out float _);
-                            float2 to = pe - c.Pos;
-                            mean += math.lengthsq(to) > 25f ? math.normalize(to) : de;
-                        }
-                        mean = math.normalizesafe(mean, new float2(0f, 1f));
-                        Add(spots[owner], SignKind.Signpost, SignStyle.None, c.Pos + mean * SignpostAheadM, YawOf(-mean), owner);
+                        float2 mean = readDir;
+                        Add(spots[owner], SignKind.Signpost, SignStyle.None, c.Pos + mean * SignpostAheadM, YawOf(-mean), owner, decision);
                     }
                     else
                     {
-                        float2 mean = float2.zero;
-                        for (int k = 0; k < c.ExitTrails.Count; k++)
-                        {
-                            int e = c.ExitTrails[k];
-                            Frame(shapes[e], arcs[e], c.ExitArcs[k], out float2 _, out float2 de, out float _);
-                            mean += de;
-                        }
-                        mean = math.normalizesafe(mean, new float2(0f, 1f));
+                        float2 mean = readDir;
                         int f = c.ExitTrails[0];
                         Frame(shapes[f], arcs[f], Math.Min(lens[f], c.ExitArcs[0] + SignpostAheadM), out float2 _, out float2 _, out float wf);
                         float2 p = c.Pos + mean * SignpostAheadM + Left(mean) * (0.5f * wf + WallOffsetM);
-                        Add(spots[owner], SignKind.Signpost, SignStyle.None, p, YawOf(-mean), owner);
+                        Add(spots[owner], SignKind.Signpost, SignStyle.None, p, YawOf(-mean), owner, decision);
                     }
                 }
                 // a difficulty marker into each exit
@@ -484,14 +559,40 @@ namespace SkiResortMod.Systems
             for (int i = 0; i < n; i++)
                 spots[i].RemoveAll(s => NearStation(s.Pos, stations));
 
+            // ---- lift lines (T324): a signpost or a board moves off a line; none of them stands by a tower
+            var boxes = new float4[n];   // min x, min y, max x, max y, padded by half the widest width
+            for (int i = 0; i < n; i++)
+                boxes[i] = BoxOf(shapes[i]);
+            if (lines != null && lines.Count > 0)
+                for (int i = 0; i < n; i++)
+                {
+                    List<SignSpot> list = spots[i];
+                    for (int k = list.Count - 1; k >= 0; k--)
+                    {
+                        SignSpot s = list[k];
+                        bool post = s.Kind == SignKind.Signpost || s.Kind == SignKind.Board;
+                        if (post ? !NearLine(s.Pos, lines, SignLineClearM) : !NearLineEnd(s.Pos, lines, PoleTowerClearM))
+                            continue;
+                        if (post && NudgeOffLines(ref s, lines, stations, shapes, boxes))
+                        {
+                            list[k] = s;
+                            if (report != null)
+                                report.MovedForLifts++;
+                        }
+                        else
+                        {
+                            list.RemoveAt(k);
+                            if (report != null)
+                                report.DroppedForLifts++;
+                        }
+                    }
+                }
+
             // ---- edge poles (the other signs and each trail's box collected once: a big resort plans in milliseconds)
             var fixedSigns = new List<float2>();
             foreach (List<SignSpot> list in spots)
                 foreach (SignSpot s in list)
                     fixedSigns.Add(s.Pos);
-            var boxes = new float4[n];   // min x, min y, max x, max y, padded by half the widest width
-            for (int i = 0; i < n; i++)
-                boxes[i] = BoxOf(shapes[i]);
             for (int i = 0; i < n; i++)
             {
                 if (shapes[i] == null || !on[i] || !Poled(trails[i].Kind))
@@ -507,7 +608,8 @@ namespace SkiResortMod.Systems
                         if (spots[i].Count >= MaxSpotsPerTrail)
                             break;
                         float2 p = c + Left(d) * (side == 0 ? 1f : -1f) * (0.5f * w + PoleOffsetM);
-                        if (NearStation(p, stations) || NearAny(p, fixedSigns, PoleClearM) || InsideOther(p, shapes, boxes, i))
+                        if (NearStation(p, stations) || NearAny(p, fixedSigns, PoleClearM) || InsideOther(p, shapes, boxes, i) ||
+                            NearLineEnd(p, lines, PoleTowerClearM))
                             continue;
                         Add(spots[i], SignKind.Pole, style, p, YawOf(-d), i);
                     }
@@ -636,11 +738,103 @@ namespace SkiResortMod.Systems
 
         private static float2 Left(float2 d) => new float2(-d.y, d.x);
 
-        private static void Add(List<SignSpot> list, SignKind kind, SignStyle style, float2 pos, float yaw, int trail)
+        private static void Add(List<SignSpot> list, SignKind kind, SignStyle style, float2 pos, float yaw, int trail, int decision = 0)
         {
             if (list.Count >= MaxSpotsPerTrail || !math.all(math.isfinite(pos)))
                 return;
-            list.Add(new SignSpot { Kind = kind, Style = style, Pos = pos, Yaw = yaw, Trail = trail });
+            list.Add(new SignSpot { Kind = kind, Style = style, Pos = pos, Yaw = yaw, Trail = trail, Decision = decision });
+        }
+
+        /// <summary>A lift top's reading direction: the mean of the directions from the station to each entry point (the spine direction
+        /// where the entry is at the station itself).</summary>
+        private static float2 TopMean(Cluster c, TrailShape[] shapes, float[][] arcs)
+        {
+            float2 mean = float2.zero;
+            for (int k = 0; k < c.ExitTrails.Count; k++)
+            {
+                int e = c.ExitTrails[k];
+                Frame(shapes[e], arcs[e], c.ExitArcs[k], out float2 pe, out float2 de, out float _);
+                float2 to = pe - c.Pos;
+                mean += math.lengthsq(to) > 25f ? math.normalize(to) : de;
+            }
+            return math.normalizesafe(mean, new float2(0f, 1f));
+        }
+
+        /// <summary>Trails that start together: the mean of the exits' directions where they leave.</summary>
+        private static float2 ExitMean(Cluster c, TrailShape[] shapes, float[][] arcs)
+        {
+            float2 mean = float2.zero;
+            for (int k = 0; k < c.ExitTrails.Count; k++)
+            {
+                int e = c.ExitTrails[k];
+                Frame(shapes[e], arcs[e], c.ExitArcs[k], out float2 _, out float2 de, out float _);
+                mean += de;
+            }
+            return math.normalizesafe(mean, new float2(0f, 1f));
+        }
+
+        /// <summary>Plan distance from <paramref name="p"/> to the segment a-b.</summary>
+        public static float SegmentDistance(float2 p, float2 a, float2 b)
+        {
+            float2 ab = b - a;
+            float len2 = math.lengthsq(ab);
+            float t = len2 > 1e-8f ? math.saturate(math.dot(p - a, ab) / len2) : 0f;
+            return math.distance(p, a + ab * t);
+        }
+
+        /// <summary>A lift line (chord xz A, xz B) passes closer than <paramref name="r"/> in plan.</summary>
+        public static bool NearLine(float2 p, IReadOnlyList<float4> lines, float r)
+        {
+            if (lines == null)
+                return false;
+            for (int i = 0; i < lines.Count; i++)
+                if (SegmentDistance(p, lines[i].xy, lines[i].zw) < r)
+                    return true;
+            return false;
+        }
+
+        /// <summary>A chord end (a tower or a station's line end) lies closer than <paramref name="r"/>.</summary>
+        public static bool NearLineEnd(float2 p, IReadOnlyList<float4> lines, float r)
+        {
+            if (lines == null)
+                return false;
+            float r2 = r * r;
+            for (int i = 0; i < lines.Count; i++)
+                if (math.distancesq(p, lines[i].xy) < r2 || math.distancesq(p, lines[i].zw) < r2)
+                    return true;
+            return false;
+        }
+
+        /// <summary>Moves a signpost or a board off the lift lines: LiftNudgeM steps along its trail (across its facing) and then sideways,
+        /// the first spot clear of every line (SignLineClearM), every station and every trail. False when none is.</summary>
+        private static bool NudgeOffLines(ref SignSpot s, IReadOnlyList<float4> lines, IReadOnlyList<float2> stations, TrailShape[] shapes,
+            float4[] boxes)
+        {
+            float2 face = new float2(math.sin(s.Yaw), math.cos(s.Yaw));   // toward the reader (uphill on a trail)
+            float2 side = Left(face);
+            for (int k = 1; k <= 6; k++)
+            {
+                float step = LiftNudgeM * ((k + 1) / 2) * (k % 2 == 1 ? 1f : -1f);   // +4, -4, +8, -8, +12, -12
+                if (TryNudge(ref s, s.Pos + face * step, lines, stations, shapes, boxes))
+                    return true;
+            }
+            for (int k = 1; k <= 4; k++)
+            {
+                float step = LiftNudgeM * ((k + 1) / 2) * (k % 2 == 1 ? 1f : -1f);   // +4, -4, +8, -8 sideways
+                if (TryNudge(ref s, s.Pos + side * step, lines, stations, shapes, boxes))
+                    return true;
+            }
+            return false;
+        }
+
+        private static bool TryNudge(ref SignSpot s, float2 p, IReadOnlyList<float4> lines, IReadOnlyList<float2> stations, TrailShape[] shapes,
+            float4[] boxes)
+        {
+            if (NearLine(p, lines, SignLineClearM) || NearLineEnd(p, lines, PoleTowerClearM) || NearStation(p, stations) ||
+                InsideOther(p, shapes, boxes, -1))
+                return false;
+            s.Pos = p;
+            return true;
         }
 
         private static bool NearStation(float2 p, IReadOnlyList<float2> stations)

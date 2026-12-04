@@ -77,6 +77,8 @@
     <Compile Include="Signs.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\PlannerTrailRules.cs" Link="PlannerTrailRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailSignRules.cs" Link="TrailSignRules.cs" />
+    <Compile Include="Junctions.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\JunctionSignRules.cs" Link="JunctionSignRules.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="UnityMathematics.NoDeps" Version="1.3.2" />

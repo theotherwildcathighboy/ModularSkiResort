@@ -1,0 +1,598 @@
+// Junction sign gantries and lift-base status boards (1.1 T324; DECISIONS 754 / 756 / 763). The plan is the pure JunctionSignRules.Plan on
+// the T7 decision points; this partial stands it with the T7 never-saved idiom and keeps it current.
+//   * Never saved, like every T7 sign: the prefab's archetype minus Static, plus Stopped, InterpolatedTransform and LivePath (Spawn). A
+//     load stands everything again from the trails and the lift census (OnGamePreload forgets the lists; ClearSystem destroys the props).
+//   * Re-plan: in the same pass as the T7 signs (TrailSignSystem.Replan). The input hash also reads the lift census (revision, line
+//     chords) and JunctionSignSeam.NamesAvailable (and the lift names while names are on), so a lift edit or a Write Everywhere bind re-plans.
+//     A gantry stands again only when its JunctionSignRules.Key changed; a board when its key changed. Everything else stays.
+//   * A gantry stands at the mean ground height of its two posts (they sink 0.75 m: a fall up to MaxFallM across them keeps both feet in
+//     the ground). The 60 s height check re-plans a gantry or a board whose ground moved more than HeightDriftM.
+//   * The lamp is live and cheap: every LampCheckFrames frames (no re-plan, no burst running) each board's state is read (SkiLiftChargeSystem
+//     row: complete, powered, area closed; SkiRiderSystem: Close lift, the ride for the last ride; SkiDaySystem: the night run; TimeSystem:
+//     the hour) and JunctionSignRules.IsLampOpen decides. A change swaps the lamp prop (one delete, one stand). One [lamp] line per 60 s
+//     of real time at most.
+//   * The seam to T325 (Write Everywhere): JunctionSignSeam.NamesAvailable (false = stub blades and the plain board) and, per standing
+//     blade and board, the data its formulas will read (TryGetBladeText, TryGetBoardRows; TextRevision moves when any of it changed).
+//   * Prefabs: JunctionSignRules.AllPrefabs, resolved with the T7 set (one [prefab] line names the missing ones). No gantry prefab: no
+//     gantry is planned and the T7 signposts stand; no board prefab: no board. A missing blade or plate prefab skips that prop only.
+
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using Game.Common;
+using Game.Objects;
+using Game.Prefabs;
+using Game.Rendering;
+using Game.Routes;
+using Game.Simulation;
+using Game.UI;
+using Unity.Collections;
+using Unity.Entities;
+using Unity.Mathematics;
+using Transform = Game.Objects.Transform;
+
+namespace SkiResortMod.Systems
+{
+    public sealed partial class TrailSignSystem
+    {
+        private const int LampCheckFrames = 64;
+        private const double LampLogS = 60.0;
+
+        /// <summary>T325's data for one blade: what it names (a trail or a lift's base station), the name when names are on, its arrow.</summary>
+        public struct BladeText
+        {
+            public RowKind Kind;
+            public Entity Target;
+            public string Name;
+            public BladeSide Side;
+        }
+
+        /// <summary>T325's data for one lift-base board: the lift (its base station), its name when names are on, the lamp state, the
+        /// service (Close lift) and the last ride minute (minutes after midnight, -1 unknown).</summary>
+        public struct BoardRows
+        {
+            public Entity Lift;
+            public string Name;
+            public bool Open;
+            public LiftServiceState Service;
+            public int LastRideMin;
+        }
+
+        private sealed class GantryStanding
+        {
+            public GantryPlan Plan;
+            public bool Seen, Stood;
+            public float Y;
+            public readonly List<Entity> Parts = new List<Entity>();
+        }
+
+        private sealed class BoardStanding
+        {
+            public ulong Key;
+            public BoardPlan Plan;
+            public Entity Top;
+            public bool Seen, Stood, LampOpen;
+            public float Y;
+            public Entity Board, Lamp;
+        }
+
+        private LiftCensusSystem m_Census;
+        private SkiLiftChargeSystem m_Charge;
+        private SkiRiderSystem m_Riders;
+        private SkiDaySystem m_SkiDays;
+        private TimeSystem m_Time;
+        private NameSystem m_Names;
+
+        private readonly SignPlanOut m_PlanOut = new SignPlanOut();
+        private readonly JunctionPlanOut m_Junctions = new JunctionPlanOut();
+        private readonly List<float4> m_Lines = new List<float4>();
+        private readonly List<SignLift> m_Lifts = new List<SignLift>();
+        private readonly List<Entity> m_LiftBases = new List<Entity>(), m_LiftTops = new List<Entity>();
+        private readonly List<string> m_TrailNames = new List<string>();
+        private readonly Dictionary<Entity, int> m_StationIndex = new Dictionary<Entity, int>();
+        private readonly Dictionary<ulong, GantryStanding> m_Gantries = new Dictionary<ulong, GantryStanding>();
+        private readonly Dictionary<Entity, BoardStanding> m_Boards = new Dictionary<Entity, BoardStanding>();
+        private readonly List<ulong> m_GantryQueue = new List<ulong>();
+        private readonly List<Entity> m_BoardQueue = new List<Entity>();
+        private readonly Dictionary<Entity, BladeText> m_BladeText = new Dictionary<Entity, BladeText>();
+        private readonly Dictionary<Entity, BoardRows> m_BoardRows = new Dictionary<Entity, BoardRows>();
+        private readonly List<SignPart> m_Parts = new List<SignPart>();
+        private int m_LampFrame, m_LampSwaps, m_LampOpened, m_LampClosed;
+        private double m_LampLogAt;
+        private long m_LampMaxTicks;
+
+        /// <summary>Gantries and boards standing now (dev / bridge).</summary>
+        public int GantryCount { get; private set; }
+        public int BoardCount { get; private set; }
+
+        /// <summary>Moves whenever a blade's or a board's T325 data changed (a re-stand, a lamp or service change).</summary>
+        public int TextRevision { get; private set; }
+
+        /// <summary>T325: the blade's target and name. False for an entity that is not one of our standing blades.</summary>
+        public bool TryGetBladeText(Entity blade, out BladeText text) => m_BladeText.TryGetValue(blade, out text);
+
+        /// <summary>T325: the board's rows. False for an entity that is not one of our standing boards.</summary>
+        public bool TryGetBoardRows(Entity board, out BoardRows rows) => m_BoardRows.TryGetValue(board, out rows);
+
+        private bool JunctionBusy => m_GantryQueue.Count > 0 || m_BoardQueue.Count > 0;
+
+        private void ResetJunctions()
+        {
+            m_Gantries.Clear();
+            m_Boards.Clear();
+            m_GantryQueue.Clear();
+            m_BoardQueue.Clear();
+            m_BladeText.Clear();
+            m_BoardRows.Clear();
+            m_StationIndex.Clear();
+            GantryCount = BoardCount = 0;
+            m_LampFrame = m_LampSwaps = m_LampOpened = m_LampClosed = 0;
+            m_LampLogAt = 0;
+            m_LampMaxTicks = 0;
+            TextRevision++;
+        }
+
+        private void JunctionSystems()
+        {
+            if (m_Census == null)
+                m_Census = World.GetExistingSystemManaged<LiftCensusSystem>();
+            if (m_Charge == null)
+                m_Charge = World.GetExistingSystemManaged<SkiLiftChargeSystem>();
+            if (m_Riders == null)
+                m_Riders = World.GetExistingSystemManaged<SkiRiderSystem>();
+            if (m_SkiDays == null)
+                m_SkiDays = World.GetExistingSystemManaged<SkiDaySystem>();
+            if (m_Time == null)
+                m_Time = World.GetOrCreateSystemManaged<TimeSystem>();
+            if (m_Names == null)
+                m_Names = World.GetOrCreateSystemManaged<NameSystem>();
+        }
+
+        // ---------------------------------------------------------------------------------------------------------------- inputs
+
+        /// <summary>The lift side of the input hash: the census revision, the line chords (a tower move), the names seam and, while names
+        /// are on, the lift names.</summary>
+        private void HashJunctionInputs(Action<uint> u)
+        {
+            JunctionSystems();
+            bool names = JunctionSignSeam.NamesAvailable;
+            u(names ? 1u : 0u);
+            if (m_Census == null || !m_Census.IsArmed)
+                return;
+            u((uint)m_Census.Revision);
+            m_Census.CopyLineChords(m_Lines);
+            u((uint)m_Lines.Count);
+            foreach (float4 l in m_Lines)
+                u(math.hash(math.round(l)));
+            if (!names)
+                return;
+            IReadOnlyList<LiftCensus.Row> rows = m_Census.CensusRows;
+            for (int i = 0; i < rows.Count; i++)
+            {
+                string n = LiftName(LiftCensusSystem.Ent(rows[i].Base), LiftCensusSystem.Ent(rows[i].Top));
+                u(n == null ? 0u : (uint)n.GetHashCode());
+            }
+        }
+
+        /// <summary>The lift's custom name: its base station's, else its top's; null when neither is named (T325 decides a default).</summary>
+        private string LiftName(Entity baseStation, Entity top)
+        {
+            if (m_Names == null)
+                return null;
+            if (baseStation != Entity.Null && EntityManager.Exists(baseStation) && m_Names.TryGetCustomName(baseStation, out string b) && !string.IsNullOrEmpty(b))
+                return b;
+            if (top != Entity.Null && EntityManager.Exists(top) && m_Names.TryGetCustomName(top, out string t) && !string.IsNullOrEmpty(t))
+                return t;
+            return null;
+        }
+
+        /// <summary>The census rows as the sign rules read them (index-aligned with m_LiftBases / m_LiftTops) and the line chords.</summary>
+        private void CollectLifts(bool names)
+        {
+            m_Lifts.Clear();
+            m_LiftBases.Clear();
+            m_LiftTops.Clear();
+            m_StationIndex.Clear();
+            if (m_Census == null || !m_Census.IsArmed)
+            {
+                m_Lines.Clear();
+                return;
+            }
+            m_Census.CopyLineChords(m_Lines);
+            for (int i = 0; i < m_Census.StationCount; i++)
+                m_StationIndex[m_Census.StationEntityAt(i)] = i;
+            IReadOnlyList<LiftCensus.Row> rows = m_Census.CensusRows;
+            for (int i = 0; i < rows.Count; i++)
+            {
+                LiftCensus.Row row = rows[i];
+                Entity b = LiftCensusSystem.Ent(row.Base), t = LiftCensusSystem.Ent(row.Top);
+                var lift = new SignLift { Complete = row.State == LiftCensus.State.Complete, Name = names ? LiftName(b, t) : null };
+                if (!row.Base.IsNull && m_StationIndex.TryGetValue(b, out int si))
+                {
+                    LiftCensus.Station st = m_Census.StationAt(si);
+                    if (math.all(math.isfinite(st.Position)))
+                    {
+                        lift.HasBase = true;
+                        lift.Base = st.Position.xz;
+                        lift.Axis = st.Axis;
+                    }
+                }
+                m_Lifts.Add(lift);
+                m_LiftBases.Add(b);
+                m_LiftTops.Add(t);
+            }
+        }
+
+        /// <summary>The junction plan of this re-plan (after TrailSignRules.Plan), and the T7 spots it replaces dropped from m_Spots.</summary>
+        private void PlanJunctions(GradeScheme scheme, TerrainHeightData heights)
+        {
+            bool names = JunctionSignSeam.NamesAvailable;
+            m_TrailNames.Clear();
+            if (names)
+                for (int i = 0; i < m_PlanEntities.Count; i++)
+                    m_TrailNames.Add(m_Catalog.TryGetRow(m_PlanEntities[i], out SkiRunCatalogSystem.RunRow row) ? row.Name : null);
+            bool gantries = m_PrefabByName.ContainsKey(JunctionSignRules.Gantry18) || m_PrefabByName.ContainsKey(JunctionSignRules.Gantry24);
+            bool boards = m_PrefabByName.ContainsKey(names ? JunctionSignRules.Board : JunctionSignRules.BoardPlain);
+            Func<float2, float> height = null;
+            if (heights.isCreated)
+                height = p => TerrainUtils.SampleHeight(ref heights, new float3(p.x, 0f, p.y));
+            JunctionSignRules.Plan(m_PlanTrails, m_PlanOut.Decisions, m_Lifts, m_Lines, m_Stations, scheme, names, names ? m_TrailNames : null, height,
+                gantries, boards, m_Junctions);
+            JunctionSignRules.DropReplaced(m_Spots, m_Junctions);
+        }
+
+        /// <summary>Diffs the planned gantries and boards against the standing ones: unchanged keys stay, the rest is queued. Returns the
+        /// gantries and boards queued and removed.</summary>
+        private void RestandJunctions(out int queued, out int gone)
+        {
+            queued = gone = 0;
+            foreach (GantryStanding st in m_Gantries.Values)
+                st.Seen = false;
+            foreach (GantryPlan g in m_Junctions.Gantries)
+            {
+                ulong key = JunctionSignRules.Key(g);
+                if (m_Gantries.TryGetValue(key, out GantryStanding st))
+                {
+                    st.Seen = true;
+                    continue;
+                }
+                m_Gantries[key] = new GantryStanding { Plan = g, Seen = true };
+                m_GantryQueue.Add(key);
+                queued++;
+            }
+            var goneKeys = new List<ulong>();
+            foreach (KeyValuePair<ulong, GantryStanding> kv in m_Gantries)
+                if (!kv.Value.Seen)
+                    goneKeys.Add(kv.Key);
+            foreach (ulong k in goneKeys)
+            {
+                UnstandGantry(m_Gantries[k]);
+                m_Gantries.Remove(k);
+                m_GantryQueue.Remove(k);
+                gone++;
+            }
+
+            foreach (BoardStanding st in m_Boards.Values)
+                st.Seen = false;
+            foreach (BoardPlan b in m_Junctions.Boards)
+            {
+                Entity baseStation = m_LiftBases[b.Lift];
+                ulong key = JunctionSignRules.Key(b, m_Lifts[b.Lift].Name);
+                if (m_Boards.TryGetValue(baseStation, out BoardStanding st))
+                {
+                    st.Seen = true;
+                    if (st.Key == key)
+                        continue;
+                    UnstandBoard(st);
+                    gone++;
+                }
+                m_Boards[baseStation] = new BoardStanding { Key = key, Plan = b, Top = m_LiftTops[b.Lift], Seen = true };
+                if (!m_BoardQueue.Contains(baseStation))
+                    m_BoardQueue.Add(baseStation);
+                queued++;
+            }
+            var goneBases = new List<Entity>();
+            foreach (KeyValuePair<Entity, BoardStanding> kv in m_Boards)
+                if (!kv.Value.Seen)
+                    goneBases.Add(kv.Key);
+            foreach (Entity b in goneBases)
+            {
+                UnstandBoard(m_Boards[b]);
+                m_Boards.Remove(b);
+                m_BoardQueue.Remove(b);
+                gone++;
+            }
+        }
+
+        private void UnstandGantry(GantryStanding st)
+        {
+            foreach (Entity e in st.Parts)
+                m_BladeText.Remove(e);
+            m_Deletes.AddRange(st.Parts);
+            if (st.Stood)
+                GantryCount = Math.Max(0, GantryCount - 1);
+            st.Parts.Clear();
+            st.Stood = false;
+            TextRevision++;
+        }
+
+        private void UnstandBoard(BoardStanding st)
+        {
+            if (st.Board != Entity.Null)
+            {
+                m_BoardRows.Remove(st.Board);
+                m_Deletes.Add(st.Board);
+            }
+            if (st.Lamp != Entity.Null)
+                m_Deletes.Add(st.Lamp);
+            if (st.Stood)
+                BoardCount = Math.Max(0, BoardCount - 1);
+            st.Board = st.Lamp = Entity.Null;
+            st.Stood = false;
+            TextRevision++;
+        }
+
+        // ---------------------------------------------------------------------------------------------------------------- stand
+
+        /// <summary>Stands queued gantries and boards within the frame's budget (a gantry's parts count; one gantry may overrun it).</summary>
+        private void DrainJunctions(ref TerrainHeightData heights, int budget)
+        {
+            while (budget > 0 && m_GantryQueue.Count > 0)
+            {
+                ulong key = m_GantryQueue[0];
+                m_GantryQueue.RemoveAt(0);
+                if (m_Gantries.TryGetValue(key, out GantryStanding st) && !st.Stood)
+                    budget -= StandGantry(st, ref heights);
+            }
+            while (budget > 0 && m_BoardQueue.Count > 0)
+            {
+                Entity b = m_BoardQueue[0];
+                m_BoardQueue.RemoveAt(0);
+                if (m_Boards.TryGetValue(b, out BoardStanding st) && !st.Stood)
+                    budget -= StandBoard(b, st, ref heights);
+            }
+        }
+
+        private int StandGantry(GantryStanding st, ref TerrainHeightData heights)
+        {
+            JunctionSignRules.Posts(st.Plan, out float2 a, out float2 b);
+            st.Y = 0.5f * (Sample(ref heights, a) + Sample(ref heights, b));
+            m_Parts.Clear();
+            JunctionSignRules.Parts(st.Plan, st.Y, m_Parts);
+            int made = 0;
+            foreach (SignPart p in m_Parts)
+            {
+                if (!m_PrefabByName.TryGetValue(p.Prefab, out PrefabInfo info))
+                {
+                    m_BurstSkipped++;
+                    continue;
+                }
+                Entity e = Spawn(info, p.Pos, p.Rot, SeedAt(p.Pos, (int)p.Role, p.Variation, p.Variations));
+                st.Parts.Add(e);
+                made++;
+                if (p.Role == SignPartRole.Blade)
+                {
+                    List<BladeRow> face = p.Back ? st.Plan.Back : st.Plan.Front;
+                    if (p.Row >= 0 && p.Row < face.Count)
+                    {
+                        BladeRow r = face[p.Row];
+                        Entity target = r.Kind == RowKind.Trail
+                            ? (r.Target >= 0 && r.Target < m_PlanEntities.Count ? m_PlanEntities[r.Target] : Entity.Null)
+                            : (r.Target >= 0 && r.Target < m_LiftBases.Count ? m_LiftBases[r.Target] : Entity.Null);
+                        m_BladeText[e] = new BladeText { Kind = r.Kind, Target = target, Name = r.Name, Side = r.Side };
+                    }
+                }
+            }
+            st.Stood = true;
+            GantryCount++;
+            StandingCount += made;
+            m_BurstCreated += made;
+            TextRevision++;
+            return Math.Max(1, made);
+        }
+
+        private int StandBoard(Entity baseStation, BoardStanding st, ref TerrainHeightData heights)
+        {
+            float2 lat = JunctionSignRules.LateralOf(st.Plan.Yaw) * JunctionSignRules.BoardPost;
+            st.Y = 0.5f * (Sample(ref heights, st.Plan.Pos + lat) + Sample(ref heights, st.Plan.Pos - lat));
+            SignPart board = JunctionSignRules.BoardPart(st.Plan, st.Y);
+            if (!m_PrefabByName.TryGetValue(board.Prefab, out PrefabInfo info))
+            {
+                m_BurstSkipped++;
+                st.Stood = true;   // nothing to stand: the plan stays, the next prefab resolve (a load) tries again
+                return 1;
+            }
+            st.Board = Spawn(info, board.Pos, board.Rot, SeedAt(board.Pos, (int)board.Role, -1, 0));
+            st.LampOpen = LampStateOf(baseStation, st.Top, out LiftServiceState service, out int lastRide);
+            st.Lamp = StandLamp(st);
+            st.Stood = true;
+            BoardCount++;
+            int made = st.Lamp != Entity.Null ? 2 : 1;
+            StandingCount += made;
+            m_BurstCreated += made;
+            m_BoardRows[st.Board] = new BoardRows
+            {
+                Lift = baseStation, Name = st.Plan.Names ? m_Lifts[st.Plan.Lift].Name : null, Open = st.LampOpen, Service = service, LastRideMin = lastRide,
+            };
+            TextRevision++;
+            return made;
+        }
+
+        private Entity StandLamp(BoardStanding st)
+        {
+            SignPart lamp = JunctionSignRules.LampPart(st.Plan, st.Y, st.LampOpen);
+            if (!m_PrefabByName.TryGetValue(lamp.Prefab, out PrefabInfo info))
+            {
+                m_BurstSkipped++;
+                return Entity.Null;
+            }
+            return Spawn(info, lamp.Pos, lamp.Rot, SeedAt(lamp.Pos, (int)lamp.Role, -1, 0));
+        }
+
+        /// <summary>One never-saved prop (the T7 archetype changes, TrailSignSystem.Stand).</summary>
+        private Entity Spawn(PrefabInfo info, float3 pos, quaternion rot, ushort seed)
+        {
+            Entity prop;
+            using (var one = new NativeArray<Entity>(1, Allocator.Temp))
+            {
+                EntityManager.CreateEntity(info.Archetype, one);
+                prop = one[0];
+            }
+            var transform = new Transform(pos, rot);
+            EntityManager.RemoveComponent<Static>(prop);
+            EntityManager.AddComponent<Stopped>(prop);
+            EntityManager.AddComponent<InterpolatedTransform>(prop);
+            EntityManager.AddComponent<LivePath>(prop);
+            EntityManager.SetComponentData(prop, new PrefabRef(info.Prefab));
+            EntityManager.SetComponentData(prop, transform);
+            EntityManager.SetComponentData(prop, new InterpolatedTransform(transform));
+            if (EntityManager.HasComponent<PseudoRandomSeed>(prop))
+                EntityManager.SetComponentData(prop, new PseudoRandomSeed(seed));
+            return prop;
+        }
+
+        /// <summary>A part's seed: stable for its place; for a colored prefab the first seed whose color pick is the wanted row (SeedOf).</summary>
+        private static ushort SeedAt(float3 pos, int salt, int variation, int variations)
+        {
+            uint h = math.hash(new int4((int)math.round(pos.x * 100f), (int)math.round(pos.y * 100f), (int)math.round(pos.z * 100f), salt + 16));
+            ushort seed = (ushort)math.max(1u, h & 0xFFFFu);
+            if (variation < 0 || variations <= 1)
+                return seed;
+            for (int k = 0; k < SeedTries; k++)
+            {
+                ushort s = (ushort)math.max(1u, (h + (uint)k * 40503u) & 0xFFFFu);
+                if (SkiCarrierRules.GearColorIndex(s, variations) == variation)
+                    return s;
+            }
+            return seed;
+        }
+
+        private static float Sample(ref TerrainHeightData heights, float2 p) => TerrainUtils.SampleHeight(ref heights, new float3(p.x, 0f, p.y));
+
+        // ---------------------------------------------------------------------------------------------------------------- the lamp
+
+        /// <summary>The lamp of one lift (JunctionSignRules.IsLampOpen) and its service and last ride (T325's board rows).</summary>
+        private bool LampStateOf(Entity baseStation, Entity top, out LiftServiceState service, out int lastRideMin)
+        {
+            JunctionSystems();
+            service = LiftServiceState.Open;
+            lastRideMin = -1;
+            bool complete = true, powered = true, areaClosed = false;
+            Entity sign = Entity.Null;
+            if (m_Charge != null && m_Charge.TryGetLift(baseStation, top, out SkiLiftChargeSystem.LiftCharge charge))
+            {
+                complete = charge.State == LiftCensus.State.Complete;
+                powered = charge.Powered;
+                areaClosed = charge.Closed;
+                sign = charge.Sign;
+            }
+            bool playerClosed = false;
+            uint ride = 0u;
+            if (m_Riders != null)
+            {
+                playerClosed = m_Riders.IsPlayerClosed(baseStation) || m_Riders.IsPlayerClosed(top);
+                service = m_Riders.ServiceOf(baseStation);
+                ride = m_Riders.RideFramesAtBase(baseStation);
+            }
+            bool night = false;
+            if (m_SkiDays != null && sign != Entity.Null)
+                m_SkiDays.TryNightRunOpen(sign, out night);
+            double close = SkiDayRules.CloseHourOf(night);
+            lastRideMin = ride > 0u ? SkiLiftDayRules.LastRideMinute(close, ride) : (int)math.floor(close * 60.0);
+            double hour = m_Time != null ? SkiDayRules.HourOf(m_Time.normalizedTime) : 12.0;
+            return JunctionSignRules.IsLampOpen(complete, powered, playerClosed, areaClosed, hour, SkiDayRules.LiftsOpenHour, lastRideMin);
+        }
+
+        /// <summary>Every LampCheckFrames frames: each standing board's lamp against the lift's state; a change swaps the lamp prop.</summary>
+        private void CheckLamps()
+        {
+            if (++m_LampFrame % LampCheckFrames != 0 || m_Boards.Count == 0)
+                return;
+            long start = Stopwatch.GetTimestamp();
+            int swaps = 0;
+            foreach (KeyValuePair<Entity, BoardStanding> kv in m_Boards)
+            {
+                BoardStanding st = kv.Value;
+                if (!st.Stood || st.Board == Entity.Null)
+                    continue;
+                bool open = LampStateOf(kv.Key, st.Top, out LiftServiceState service, out int lastRide);
+                if (m_BoardRows.TryGetValue(st.Board, out BoardRows rows) && (rows.Open != open || rows.Service != service || rows.LastRideMin != lastRide))
+                {
+                    rows.Open = open;
+                    rows.Service = service;
+                    rows.LastRideMin = lastRide;
+                    m_BoardRows[st.Board] = rows;
+                    TextRevision++;
+                }
+                if (open == st.LampOpen)
+                    continue;
+                if (st.Lamp != Entity.Null && EntityManager.Exists(st.Lamp) && !EntityManager.HasComponent<Deleted>(st.Lamp))
+                {
+                    EntityManager.AddComponent<Deleted>(st.Lamp);
+                    StandingCount = Math.Max(0, StandingCount - 1);
+                }
+                st.LampOpen = open;
+                st.Lamp = StandLamp(st);
+                if (st.Lamp != Entity.Null)
+                    StandingCount++;
+                swaps++;
+                if (open)
+                    m_LampOpened++;
+                else
+                    m_LampClosed++;
+            }
+            if (swaps == 0)
+                return;
+            m_LampSwaps += swaps;
+            m_LampMaxTicks = Math.Max(m_LampMaxTicks, Stopwatch.GetTimestamp() - start);
+            double now = m_Clock.Elapsed.TotalSeconds;
+            if (now < m_LampLogAt)
+                return;
+            m_LampLogAt = now + LampLogS;
+            Mod.Log.Info($"TrailSigns [lamp]: {m_LampSwaps} lamp swap(s) since the last line ({m_LampOpened} to open, {m_LampClosed} to closed) on " +
+                         $"{m_Boards.Count} board(s); worst pass {m_LampMaxTicks * 1000.0 / Stopwatch.Frequency:F3} ms");
+            m_LampSwaps = m_LampOpened = m_LampClosed = 0;
+            m_LampMaxTicks = 0;
+        }
+
+        // ---------------------------------------------------------------------------------------------------------------- terrain
+
+        /// <summary>Gantries and boards off the ground by more than HeightDriftM: removed and planned again at the next check.</summary>
+        private int CheckJunctionHeights(ref TerrainHeightData heights)
+        {
+            int moved = 0;
+            var stale = new List<ulong>();
+            foreach (KeyValuePair<ulong, GantryStanding> kv in m_Gantries)
+            {
+                if (!kv.Value.Stood)
+                    continue;
+                JunctionSignRules.Posts(kv.Value.Plan, out float2 a, out float2 b);
+                if (math.abs(0.5f * (Sample(ref heights, a) + Sample(ref heights, b)) - kv.Value.Y) > HeightDriftM)
+                    stale.Add(kv.Key);
+            }
+            foreach (ulong k in stale)
+            {
+                UnstandGantry(m_Gantries[k]);
+                m_Gantries.Remove(k);
+                moved++;
+            }
+            var staleBoards = new List<Entity>();
+            foreach (KeyValuePair<Entity, BoardStanding> kv in m_Boards)
+            {
+                BoardStanding st = kv.Value;
+                if (!st.Stood || st.Board == Entity.Null)
+                    continue;
+                float2 lat = JunctionSignRules.LateralOf(st.Plan.Yaw) * JunctionSignRules.BoardPost;
+                if (math.abs(0.5f * (Sample(ref heights, st.Plan.Pos + lat) + Sample(ref heights, st.Plan.Pos - lat)) - st.Y) > HeightDriftM)
+                    staleBoards.Add(kv.Key);
+            }
+            foreach (Entity b in staleBoards)
+            {
+                UnstandBoard(m_Boards[b]);
+                m_Boards.Remove(b);
+                moved++;
+            }
+            return moved;
+        }
+    }
+}

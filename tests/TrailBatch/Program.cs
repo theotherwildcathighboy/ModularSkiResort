@@ -17,6 +17,7 @@
 // - T328 (Relief.cs, TB-M8, TB-M9): the map relief texture per pixel (relief, snow tint, forest, water) and the harness picture
 // - T7 (Planner.cs, TB-PL1..TB-PL8): the Resort Planner's trails (PlannerTrailRules.cs): centered spine, widths, points, kinds, fee, snapped ends
 // - T7 (Signs.cs, TB-SG1..TB-SG12): the trail signs (TrailSignRules.cs): looks by grading, prefabs, placement, signs off, junctions, keys
+// - T324 (Junctions.cs, TB-JS1..TB-JS14): junction sign gantries and lift-base boards (JunctionSignRules.cs), the T7 lift-line rule
 // Run from the repo root: dotnet run --project tests/TrailBatch/TrailBatch.csproj -c Release
 // Prints `FAIL  where: msg` lines and one SUMMARY line. Environment.ExitCode = failures (the LiftBatch convention).
 
@@ -66,6 +67,7 @@ namespace TrailBatch
             ReliefTests();
             PlannerTests();
             SignTests();
+            JunctionTests();
             Console.WriteLine($"SUMMARY TrailBatch: {s_Checks} checks, {s_Failures} failure(s)");
             Environment.ExitCode = s_Failures;
             return s_Failures;

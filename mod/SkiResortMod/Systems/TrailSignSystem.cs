@@ -17,8 +17,10 @@
 //     (SkiCarrierRules.GearColorIndex, MeshColorSystem's rule) is the wanted row.
 // Phase: Modification4B (Mod.cs): MainLoop, so it runs while paused; a Deleted tag still reaches vanilla's Modification5 systems before
 // CleanUpSystem; the new entities' Created / Updated give the first culling pass at PreCulling. Game mode only.
-// Log discipline: one ARMED line per load, one [prefab] line, one [plan] line per re-plan that changed anything, one [cost] line per burst,
-// a one-shot "!!!" catch that turns the system off until the next load.
+// T324 (TrailSignSystem.Junctions.cs): junction sign gantries at the decision points (they replace the signpost there) and a status board
+// at each lift base with a live open / closed lamp; the lift lines feed the plan (signs keep clear of them).
+// Log discipline: one ARMED line per load, one [prefab] line, one [plan] line per re-plan that changed anything (+ one [junction] line), one
+// [cost] line per burst, at most one [lamp] line per minute, a one-shot "!!!" catch that turns the system off until the next load.
 
 using System;
 using System.Collections.Generic;
@@ -145,6 +147,7 @@ namespace SkiResortMod.Systems
             m_NextHeightS = m_Clock.Elapsed.TotalSeconds + HeightCheckS;
             StandingCount = 0;
             m_BurstOn = false;
+            ResetJunctions();
         }
 
         protected override void OnUpdate()
@@ -157,10 +160,11 @@ namespace SkiResortMod.Systems
                     Resolve();
                 if (++m_Frame % CheckEveryFrames == 0)
                     CheckInputs();
-                if (m_Deletes.Count == 0 && m_Queue.Count == 0)
+                if (m_Deletes.Count == 0 && m_Queue.Count == 0 && !JunctionBusy)
                 {
                     if (m_BurstOn)
                         EndBurst();
+                    CheckLamps();
                     double now = m_Clock.Elapsed.TotalSeconds;
                     if (now >= m_NextHeightS)
                     {
@@ -187,6 +191,17 @@ namespace SkiResortMod.Systems
 
         // ---------------------------------------------------------------------------------------------------------------- prefabs
 
+        /// <summary>The T7 set and the junction set (T324), resolved together once per load.</summary>
+        private static readonly string[] AllSignPrefabs = Concat(TrailSignRules.AllPrefabs, JunctionSignRules.AllPrefabs);
+
+        private static string[] Concat(string[] a, string[] b)
+        {
+            var all = new string[a.Length + b.Length];
+            a.CopyTo(all, 0);
+            b.CopyTo(all, a.Length);
+            return all;
+        }
+
         private void Resolve()
         {
             m_Resolved = true;
@@ -196,7 +211,7 @@ namespace SkiResortMod.Systems
             NativeArray<Entity> all = default;
             try
             {
-                foreach (string name in TrailSignRules.AllPrefabs)
+                foreach (string name in AllSignPrefabs)
                 {
                     Entity e = Entity.Null;
                     if (m_Prefabs.TryGetPrefab(new PrefabID(nameof(StaticObjectPrefab), name), out PrefabBase p) && p != null)
@@ -226,7 +241,8 @@ namespace SkiResortMod.Systems
                 if (all.IsCreated)
                     all.Dispose();
             }
-            Mod.Log.Info($"TrailSigns [prefab]: {m_PrefabByName.Count} of {TrailSignRules.AllPrefabs.Length} found" +
+            Mod.Log.Info($"TrailSigns [prefab]: {m_PrefabByName.Count} of {AllSignPrefabs.Length} found (T7 {TrailSignRules.AllPrefabs.Length}, junction " +
+                         $"{JunctionSignRules.AllPrefabs.Length})" +
                          (missing.Count > 0 ? $"; not loaded (their signs are skipped): {string.Join(", ", missing)}" : ""));
         }
 
@@ -263,6 +279,7 @@ namespace SkiResortMod.Systems
             foreach (float2 p in m_Bottoms)
                 U((uint)math.hash(math.round(p)));
             U((uint)trails.Count);
+            HashJunctionInputs(U);   // T324: the lift census, the line chords, the names seam
             return h == 0 ? 1 : h;
         }
 
@@ -272,11 +289,14 @@ namespace SkiResortMod.Systems
             ulong h = InputHash(trails);
             if (h == m_InputHash)
                 return;
+            TerrainHeightData heights = m_Terrain.GetHeightData();
+            if (!heights.isCreated)
+                return;   // the gantries' fall check reads the terrain: plan once it is there
             m_InputHash = h;
-            Replan(trails);
+            Replan(trails, heights);
         }
 
-        private void Replan(IReadOnlyList<TrailSystem.Entry> trails)
+        private void Replan(IReadOnlyList<TrailSystem.Entry> trails, TerrainHeightData heights)
         {
             long start = Stopwatch.GetTimestamp();
             m_PlanTrails.Clear();
@@ -298,7 +318,10 @@ namespace SkiResortMod.Systems
             m_Stations.AddRange(m_Tops);
             m_Stations.AddRange(m_Bottoms);
             GradeScheme scheme = DisplayState.Scheme;
-            TrailSignRules.Plan(m_PlanTrails, m_Stations, m_Tops, scheme, m_Spots);   // wave 4: lift tops are decision points
+            CollectLifts(JunctionSignSeam.NamesAvailable);   // T324: the lift rows and the line chords
+            // wave 4: lift tops are decision points; T324: the lift lines push signposts and boards off them, the decisions feed the gantries
+            TrailSignRules.Plan(m_PlanTrails, m_Stations, m_Tops, m_Lines, scheme, m_Spots, m_PlanOut);
+            PlanJunctions(scheme, heights);   // drops the T7 signposts a gantry replaces and the poles / markers by a gantry or a board
 
             int n = m_PlanTrails.Count;
             if (m_ByTrail.Length < n)
@@ -354,7 +377,23 @@ namespace SkiResortMod.Systems
                 Unstand(trail, m_Standing[trail]);
                 m_Standing.Remove(trail);
             }
+            RestandJunctions(out int jQueued, out int jGone);
             Plans++;
+            if (jQueued > 0 || jGone > 0 || m_PlanOut.MovedForLifts > 0 || m_PlanOut.DroppedForLifts > 0)
+            {
+                int blades = 0, back = 0;
+                foreach (GantryPlan g in m_Junctions.Gantries)
+                {
+                    blades += g.Front.Count + g.Back.Count;
+                    back += g.Back.Count;
+                }
+                Mod.Log.Info($"TrailSigns [junction]: {m_PlanOut.Decisions.Count} decision point(s) -> {m_Junctions.Gantries.Count} gantr(ies) " +
+                             $"({blades} blade(s), {back} on back faces, {m_Junctions.Paired} paired), {m_Junctions.FewRows} with under 2 rows, " +
+                             $"{m_Junctions.NoSpot} with no clear spot (signpost kept), {m_Junctions.RowsDropped} row(s) over {JunctionSignRules.MaxRows} dropped; " +
+                             $"{m_Junctions.Boards.Count} board(s) of {m_Lifts.Count} lift(s) ({m_Junctions.BoardNoSpot} with no clear spot); names " +
+                             $"{(JunctionSignSeam.NamesAvailable ? "on" : "off")}; lift lines {m_Lines.Count}: {m_PlanOut.MovedForLifts} T7 sign(s) moved off, " +
+                             $"{m_PlanOut.DroppedForLifts} dropped; {jQueued} queued, {jGone} removed");
+            }
             if (changed > 0 || gone.Count > 0)
             {
                 double ms = (Stopwatch.GetTimestamp() - start) * 1000.0 / Stopwatch.Frequency;
@@ -392,12 +431,13 @@ namespace SkiResortMod.Systems
 
         private void DrainCreates()
         {
-            if (m_Queue.Count == 0)
+            if (m_Queue.Count == 0 && !JunctionBusy)
                 return;
             TerrainHeightData heights = m_Terrain.GetHeightData();
             if (!heights.isCreated)
                 return;   // no terrain yet: the next frame
             int take = Math.Min(MaxCreatesPerFrame, m_Queue.Count);
+            DrainJunctionsAfter(take, ref heights);
             for (int i = 0; i < take; i++)
             {
                 Pending p = m_Queue[i];
@@ -414,6 +454,13 @@ namespace SkiResortMod.Systems
                 m_BurstCreated++;
             }
             m_Queue.RemoveRange(0, take);
+        }
+
+        /// <summary>The frame's budget left after the T7 signs goes to the gantries and boards (T324).</summary>
+        private void DrainJunctionsAfter(int t7Take, ref TerrainHeightData heights)
+        {
+            if (JunctionBusy && MaxCreatesPerFrame - t7Take > 0)
+                DrainJunctions(ref heights, MaxCreatesPerFrame - t7Take);
         }
 
         /// <summary>One never-saved sign (the file header's archetype changes). False when its prefab is not loaded.</summary>
@@ -465,9 +512,9 @@ namespace SkiResortMod.Systems
         private void CheckHeights()
         {
             TerrainHeightData heights = m_Terrain.GetHeightData();
-            if (!heights.isCreated || m_Standing.Count == 0)
+            if (!heights.isCreated)
                 return;
-            int moved = 0;
+            int junctions = CheckJunctionHeights(ref heights), moved = 0;
             foreach (Standing st in m_Standing.Values)
             {
                 for (int i = 0; i < st.At.Count; i++)
@@ -481,10 +528,11 @@ namespace SkiResortMod.Systems
                     }
                 }
             }
-            if (moved == 0)
+            if (moved == 0 && junctions == 0)
                 return;
             m_InputHash = 0;
-            Mod.Log.Info($"TrailSigns [terrain]: {moved} trail(s) with a sign off the ground, standing them again");
+            Mod.Log.Info($"TrailSigns [terrain]: {moved} trail(s) with a sign off the ground, {junctions} gantr(ies) or board(s) off the ground, " +
+                         "standing them again");
         }
 
         private void EndBurst()
@@ -493,7 +541,7 @@ namespace SkiResortMod.Systems
             double toMs = 1000.0 / Stopwatch.Frequency;
             Mod.Log.Info($"TrailSigns [cost]: {m_BurstCreated} stood, {m_BurstDeleted} removed, {m_BurstSkipped} skipped (prefab not loaded) over " +
                          $"{m_BurstFrames} frame(s): {m_BurstTicks * toMs:F2} ms total, {m_BurstMaxTicks * toMs:F2} ms in the worst frame; " +
-                         $"{StandingCount} standing");
+                         $"{StandingCount} standing ({GantryCount} gantr(ies), {BoardCount} board(s))");
             m_BurstCreated = m_BurstDeleted = m_BurstSkipped = m_BurstFrames = 0;
             m_BurstTicks = m_BurstMaxTicks = 0;
         }

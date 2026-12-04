@@ -171,6 +171,22 @@ namespace SkiResortMod.Systems
             return LiftLaneScope.OwnersOf(m_OwnerEdgeScratch, into, m_OwnerSeen);
         }
 
+        /// <summary>T324: every lift-line edge of the last build as a plan chord (StartPos.xz, EndPos.xz), edge order; the junction signs keep
+        /// clear of them. <paramref name="into"/> is cleared first. Returns the count (0 when the census is not armed or has not built).
+        /// Main thread, no allocation once grown.</summary>
+        internal int CopyLineChords(List<float4> into)
+        {
+            into.Clear();
+            if (!IsArmed || Builds == 0)
+                return 0;
+            for (int i = 0; i < m_Edges.Count; i++)
+            {
+                LiftCensus.Edge e = m_Edges[i];
+                into.Add(new float4(e.StartPos.x, e.StartPos.z, e.EndPos.x, e.EndPos.z));
+            }
+            return into.Count;
+        }
+
         private readonly List<LiftLaneScope.LineEdge<Entity>> m_OwnerEdgeScratch = new List<LiftLaneScope.LineEdge<Entity>>();
         private readonly HashSet<Entity> m_OwnerSeen = new HashSet<Entity>();
 
