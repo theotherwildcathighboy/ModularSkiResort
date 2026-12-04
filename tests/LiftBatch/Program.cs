@@ -133,6 +133,9 @@ namespace LiftBatch
             CustodyRulesTests.Run(Check);
             LiftRiderTests.Run(Check);
             LiftDayTests.Run(Check);
+            SkiCarrierTests.Run(Check);
+            foreach (string line in SkiCarrierTests.Report)
+                Console.WriteLine("SKI   " + line);
             ServedLinkTests.Run(Check);
             LiftPlannerTests.Run(Check);
             foreach (string line in LiftPlannerTests.Report)

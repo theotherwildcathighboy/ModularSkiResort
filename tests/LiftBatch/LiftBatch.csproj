@@ -62,6 +62,19 @@
     <!-- The lift day's pure rules (1.1 L2): LD-1..LD-8. -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiLiftDayRules.cs" Link="SkiLiftDayRules.cs" />
     <Compile Include="LiftDayTests.cs" />
+    <!-- The ski carriers' pure rules (1.1 S1a): the spine seam, ability lines, lean, the time budget (SC-1..SC-11, SC-P). GroomerCenterline
+         makes real spines from synthetic run outlines for the inside-the-width test. ISpineSource is T2a's file (wave-1 merge 5), whose
+         PolylineSpine reads TrailRules' arc table (TrailRules reads SlopeBand, the run fees and the score). -->
+    <Compile Include="..\..\mod\SkiResortMod\Systems\ISpineSource.cs" Link="ISpineSource.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\TrailRules.cs" Link="TrailRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiSlopeClassifier.cs" Link="SkiSlopeClassifier.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiRunBindingRules.cs" Link="SkiRunBindingRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiResortScore.cs" Link="SkiResortScore.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SchoolRule.cs" Link="SchoolRule.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\PatrolRule.cs" Link="PatrolRule.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiCarrierRules.cs" Link="SkiCarrierRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\GroomerCenterline.cs" Link="GroomerCenterline.cs" />
+    <Compile Include="SkiCarrierTests.cs" />
     <!-- Runs linked to a served run are served. -->
     <Compile Include="ServedLinkTests.cs" />
     <!-- The pure tower planner and its tests. -->

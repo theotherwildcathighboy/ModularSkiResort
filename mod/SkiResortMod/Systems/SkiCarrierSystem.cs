@@ -1,0 +1,1418 @@
+// SkiCarrierSystem (1.1 S1a, PLAN-1.1 "S1a Carriers on an abstract spine", DECISIONS 705 / 708): real citizens ski down. A skier rides an
+// invisible ski carrier (SkiSkierCarrierA, kind 6) that a Burst job moves along a spine (ISpineSource: arc length -> plan position,
+// tangent, half width). Wave 1 backs the spine with the GroomerCenterline of each bound run (T2a's trails replace it at the wave merge).
+// The pure rules (lines across the width, S-turns, the lean, the time budget, the packed spine) are SkiCarrierRules.cs, host-tested
+// (tests/LiftBatch SC-1..SC-11, SC-P).
+//
+// Life of a skier:
+//   top     L1 calls TopHandoff for a rider whose chair reached the top station. The skier's tier and line come from its citizen hash
+//           (Citizen.m_PseudoRandom, m_BirthDay: saved by vanilla, so nothing new is persisted); a run whose spine starts within
+//           GlideMaxM of the station is picked by band (SkiCarrierRules.PickRun). A carrier is created at the rider's composed pose with
+//           SkiCustodyVehicle(kind 6, m_Host = the run), then L1's HandOff moves the rider onto it (one Set, RidePassengerAnimation
+//           = the stance below). No run: false, L1 releases the rider at the top (its default).
+//   down    the job glides from the unload point to the run, skis the line (its own lane and turns, leaning INTO the turn by the sideways
+//           acceleration only, the tier cap, 32 deg at most) and writes Transform, InterpolatedTransform and the culling bounds.
+//   bottom  near the end the time budget decides (SkiCarrierRules.AtBottom: Leisure.m_LastPossibleFrame vs a lap estimate, the bottom
+//           lift accepting riders). Another lap: a lead-out to the line gate of the base station within BottomReachM of the run's end,
+//           then L1's TakeIntoLine. Home: L1's ReleaseFromCarrier (the station's walk lanes, else the nearest walk lane).
+//   retire  the empty carrier is deleted the next frame, after checking that its skier no longer sits in it.
+// Custody rules (PIPELINE "custody", never broken here): the seat is L1's vanilla boarding; a carrier is never deleted while a creature
+// sits in it; every exit goes through L1 (EngagedInActivity removed); Exists and not Deleted before every touch; every carrier carries
+// SkiCustodyVehicle with m_Host set; positions of off-screen riders are composed (parent Transform x Relative), never their own Transform.
+// The matrix row (SkiCustodyRules.DecideSki): a carrier Deleted while its run stands -> a new carrier at the same arc, one Set (Hold);
+// with Delete all -> release. The run removed -> into the bottom lift's line (Hold), released with Delete all. A run edit -> the skier
+// is re-projected on the new spine. A lift removed, closed or out of power -> nothing on the run; at the end the lift takes no riders and
+// the skier goes home. Save / load: vanilla saves carrier + rider; adoption rebuilds the state from the carrier's Transform and m_Host.
+// Stance (decompile 1.7.0f1): a ride passenger with RidePassengerAnimation Standing plays the clip whose prop ID is the parent prefab's
+// ActivityLocationElement[0].m_PropID (ObjectInterpolateSystem.GetPropID :4807, RelativeObjectSystem :307-370). At load this system writes
+// the e-scooter prop ID (found by clip name, "ElectricScooter") on the SkiSkierCarrierA prefab: skiers stand like an e-scooter rider
+// (DECISIONS 708). Side effect: L1's holding-anchor riders (Standing) take the same stance; line riders (WaitingAccess) do not.
+// Stance (DECISIONS 718): every rider activity write goes through SkiStance.ActivityFor(line.Board): skiers Squats (pinned + blended by
+// SkiRiderComposeSystem), boarders the relabeled glide clip (relabeled in SetUpPrefab, once per load). The e-scooter prop ID above stays on
+// the prefab for L1's Standing anchor riders. The bridge op `skier pose` overrides the values until the next load (SkiCarrierSystem.Stance.cs).
+// Body frame (SkiCarrierRules.BodyRotation): the carrier origin is the boot midpoint on the snow. The carrier (so the rider) turns about it:
+// heading + roll (the lean plus the cross slope, at most 32 deg: StackRoll), then BodySlopeShare of the slope pitch + ForwardTiltDeg about
+// the side axis, then a boarder's side-on yaw. A boarder's stack is lifted by BoardLift (at most 0.03 m) when the board is edged.
+// BoarderShare of the riders board (SkiCarrierRules.BoardOf, from the citizen hash: nothing saved), GoofyShare of those goofy.
+// Gear: SkiSkierSkis (skiers) or SkiSkierBoard (boarders), when loaded, one never-saved entity per carrier (LivePath) posed in the ski
+// frame (SkiCarrierRules.GearAxes: on the terrain normal from four probes, edged by the lean the cross slope leaves; the board yawed per
+// role). SkiSkierPoles (skiers) in the BODY frame, since the hands move with the body. Each gear entity gets a PseudoRandomSeed from the
+// rider hash (SkiLine.GearSeed / PoleSeed), so its worn color is the rider's own and the same after a reload. Object prefab names without
+// a letter: a re-export only repoints their meshes. A missing prefab is logged once per load and that gear is skipped.
+// Phase: Modification4B, AFTER SkiRiderSystem (its TopHandoff runs inside it) and BEFORE SkiCustodyHeal (Mod.cs). Main thread: events,
+// handoffs, structural changes (rare). Per frame: one IJobParallelFor over the carriers on Dependency, terrain heights as a CPU reader.
+// Hook for T3: SkierCounts(run) gives skiers per SegmentM segment of a run.
+// LOG DISCIPLINE: "Skiers" lines: created, the stance and gear lines once per load, ARMED + adoption per load, one line per removal
+// event, a summary of handoffs every 4096 frames while skiers ski, an EXCEPTION line that disables the system for the load.
+
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
+using Colossal.Mathematics;
+using Colossal.Serialization.Entities;
+using Game;
+using Game.Citizens;
+using Game.Common;
+using Game.Creatures;
+using Game.Objects;
+using Game.Prefabs;
+using Game.Rendering;
+using Game.Routes;
+using Game.Simulation;
+using Game.Tools;
+using Game.Vehicles;
+using Unity.Burst;
+using Unity.Collections;
+using Unity.Entities;
+using Unity.Jobs;
+using Unity.Mathematics;
+using Transform = Game.Objects.Transform;
+using Purpose = Colossal.Serialization.Entities.Purpose;   // Game.Citizens has a Purpose too
+
+namespace SkiResortMod.Systems
+{
+    public sealed partial class SkiCarrierSystem : GameSystemBase
+    {
+        /// <summary>The gear object prefabs (A1, DECISIONS 718). The meshes are lettered (SkiSkierSkisA Mesh); these names are not.</summary>
+        internal const string SkisPrefabName = "SkiSkierSkis", BoardPrefabName = "SkiSkierBoard", PolesPrefabName = "SkiSkierPoles";
+
+        /// <summary>One resolved gear prefab.</summary>
+        private struct GearPrefab
+        {
+            public Entity Prefab;
+            public EntityArchetype Archetype;
+        }
+
+        private const float NearEndM = 45f;           // decide the bottom this far before the run's end (the slow-down ramp is RampM)
+        private const float EntryAboveStationM = 15f; // a run start higher than the top station plus this is not reachable from it
+        private const int AdoptWaitFrames = 1800;     // the catalog's first rebuild and the spines of a load: thirty seconds at most
+        private const int CostSamples = 600;
+        private const int SummaryEveryFrames = 4096;
+
+        private const byte FlagNearEnd = 1, FlagAtEnd = 2, FlagLost = 4, FlagGone = 8;
+        private const byte PhaseSki = 0, PhaseLeadOut = 1, PhaseHome = 2;
+
+        /// <summary>One packed spine in the native arrays.</summary>
+        private struct SpineSlice
+        {
+            public int Offset, Count;
+            public float Step;
+        }
+
+        /// <summary>One ski carrier and its skier (job-visible).</summary>
+        private struct CarrierState
+        {
+            public Entity Carrier, Body, Run, Gear, Poles, Base;   // Gear: skis or board
+            public int Slice;            // the spine slice, -1 = none (held still)
+            public float S;
+            public SkiPath Path;
+            public SkiLine Line;
+            public byte Flags, Phase, Decided;
+            public float3 LastPos, LastUp;
+            public float2 Prev1, Prev2;  // the two positions written before LastPos (dev lean check)
+        }
+
+        /// <summary>The Burst twin of UniformSpine over the packed native arrays (same Locate, same interpolation).</summary>
+        private struct PackedSpine : ISpineSource
+        {
+            public NativeArray<float2> Pos, Tan;
+            public NativeArray<float> Half;
+            public int Offset, Count;
+            public float Step;
+
+            public float LengthM => Count < 2 ? 0f : Step * (Count - 1);
+
+            public void Sample(float s, out float2 position, out float2 tangent, out float halfWidthM)
+            {
+                if (Count < 2)
+                {
+                    position = Count > 0 ? Pos[Offset] : float2.zero;
+                    tangent = new float2(0f, 1f);
+                    halfWidthM = Count > 0 ? Half[Offset] : 0f;
+                    return;
+                }
+                SkiCarrierRules.Locate(s, Step, Count, LengthM, out int i, out float t);
+                int a = Offset + i;
+                position = math.lerp(Pos[a], Pos[a + 1], t);
+                tangent = math.normalizesafe(math.lerp(Tan[a], Tan[a + 1], t), SpineMath.Tangent(Pos[a], Pos[a + 1]));
+                halfWidthM = math.lerp(Half[a], Half[a + 1], t);
+            }
+        }
+
+        [BurstCompile]
+        private struct MoveJob : IJobParallelFor
+        {
+            public NativeArray<CarrierState> States;
+            [ReadOnly] public NativeArray<float2> Pos, Tan;
+            [ReadOnly] public NativeArray<float> Half;
+            [ReadOnly] public NativeArray<SpineSlice> Slices;
+            [ReadOnly] public TerrainHeightData Heights;
+            [ReadOnly] public EntityStorageInfoLookup Exists;
+            [ReadOnly] public ComponentLookup<Deleted> Deleteds;
+            [ReadOnly] public ComponentLookup<CurrentVehicle> Vehicles;
+            [NativeDisableParallelForRestriction] public ComponentLookup<Transform> Transforms;
+            [NativeDisableParallelForRestriction] public ComponentLookup<InterpolatedTransform> Interpolated;
+            [NativeDisableParallelForRestriction] public ComponentLookup<CullingInfo> Culling;
+            public Bounds3 LocalBounds;
+            public float DtS;
+            public float NearEnd;
+            public float TiltRad, SlopeShare, BoardYawDeg;
+            public bool BoardFlip;
+
+            public void Execute(int index)
+            {
+                CarrierState c = States[index];
+                if (!Exists.Exists(c.Carrier) || Deleteds.HasComponent(c.Carrier))
+                {
+                    c.Flags |= FlagGone;
+                    States[index] = c;
+                    return;
+                }
+                if (!Exists.Exists(c.Body) || Deleteds.HasComponent(c.Body) || !Vehicles.TryGetComponent(c.Body, out CurrentVehicle cv) ||
+                    cv.m_Vehicle != c.Carrier)
+                {
+                    c.Flags |= FlagLost;
+                    States[index] = c;
+                    return;
+                }
+                if (c.Slice < 0 || (c.Flags & FlagAtEnd) != 0)
+                    return;   // no spine (held still until the main thread decides) or parked at the end
+                SpineSlice slice = Slices[c.Slice];
+                var spine = new PackedSpine { Pos = Pos, Tan = Tan, Half = Half, Offset = slice.Offset, Count = slice.Count, Step = slice.Step };
+                SkiPose here = SkiCarrierRules.Pose(ref spine, c.Line, c.Path, c.S);
+                float s = SkiCarrierRules.Advance(c.S, DtS, here);
+                if (s >= c.Path.Finish)
+                {
+                    s = c.Path.Finish;
+                    c.Flags |= FlagAtEnd;
+                }
+                if (c.Decided == 0 && s >= c.Path.SEnd - NearEnd)
+                    c.Flags |= FlagNearEnd;
+                SkiPose p = SkiCarrierRules.Pose(ref spine, c.Line, c.Path, s);
+                c.S = s;
+                float3 pos = new float3(p.Position.x, 0f, p.Position.y);
+                pos.y = TerrainUtils.SampleHeight(ref Heights, pos);
+                float3 fwd = new float3(p.Heading.x, 0f, p.Heading.y);
+                float3 behind = pos - fwd * SkiCarrierRules.SlopeProbeM, ahead = pos + fwd * SkiCarrierRules.SlopeProbeM;
+                behind.y = TerrainUtils.SampleHeight(ref Heights, behind);
+                ahead.y = TerrainUtils.SampleHeight(ref Heights, ahead);
+                // The cross slope: two more probes across the heading. The whole stack rolls with it plus the lean (clamped at 32 deg);
+                // the gear lies on the terrain normal, edged by what is left of the lean.
+                float3 rightH = new float3(fwd.z, 0f, -fwd.x);
+                float3 left = pos - rightH * SkiCarrierRules.SlopeProbeM, right = pos + rightH * SkiCarrierRules.SlopeProbeM;
+                left.y = TerrainUtils.SampleHeight(ref Heights, left);
+                right.y = TerrainUtils.SampleHeight(ref Heights, right);
+                float3 normal = SkiCarrierRules.TerrainNormal(behind, ahead, left, right);
+                float crossRad = SkiCarrierRules.CrossSlope(normal, fwd);
+                float roll = SkiCarrierRules.StackRoll(p.LeanRad, crossRad);
+                byte board = c.Line.Board;
+                if (board != SkiCarrierRules.BoardNone)
+                    pos += normal * SkiCarrierRules.BoardLift(roll - crossRad);   // off the snow along its normal; the rider moves with the board
+                quaternion rot = SkiCarrierRules.BodyRotation(fwd, SkiCarrierRules.RollUp(fwd, roll), SkiCarrierRules.SlopeDown(behind, ahead), SlopeShare,
+                    board == SkiCarrierRules.BoardNone ? TiltRad : math.radians(SkiCarrierRules.BoardTiltDeg), SkiCarrierRules.BoardYawRad(board, BoardYawDeg));
+                Write(c.Carrier, pos, rot);
+                if (c.Gear != Entity.Null && Exists.Exists(c.Gear) && !Deleteds.HasComponent(c.Gear))
+                {
+                    SkiCarrierRules.GearAxes(behind, ahead, normal, roll - crossRad, out float3 skiFwd, out float3 skiUp);
+                    quaternion gearRot = quaternion.LookRotationSafe(skiFwd, skiUp);
+                    if (board != SkiCarrierRules.BoardNone)
+                        gearRot = math.mul(gearRot, quaternion.RotateY(SkiCarrierRules.BoardMeshYawRad(board, BoardFlip)));
+                    Write(c.Gear, pos, gearRot);
+                }
+                if (c.Poles != Entity.Null && Exists.Exists(c.Poles) && !Deleteds.HasComponent(c.Poles))
+                    Write(c.Poles, pos, rot);   // the body frame: the grips stay in the hands
+                c.Prev2 = c.Prev1;
+                c.Prev1 = c.LastPos.xz;
+                c.LastPos = pos;
+                c.LastUp = p.Up;
+                States[index] = c;
+            }
+
+            private void Write(Entity e, float3 pos, quaternion rot)
+            {
+                if (!Transforms.HasComponent(e))
+                    return;
+                var t = new Transform(pos, rot);
+                Transforms[e] = t;
+                if (Interpolated.HasComponent(e))
+                    Interpolated[e] = new InterpolatedTransform(t);
+                if (Culling.TryGetComponent(e, out CullingInfo ci))
+                {
+                    ci.m_Bounds = ObjectUtils.CalculateBounds(pos, rot, LocalBounds);
+                    Culling[e] = ci;
+                }
+            }
+        }
+
+        /// <summary>One run's spine (managed side).</summary>
+        private sealed class Spine
+        {
+            public Entity Run;
+            public string Name;
+            public float2[] Outline;     // the catalog's array: a new reference = the outline moved
+            public float2 TopXZ;
+            public sbyte Band;
+            public bool Owed, Seen;
+            public UniformSpine U;       // Pos == null: no spine (the centerline failed)
+            public float Length, UsableRef;
+            public int Slice = -1;
+        }
+
+        private struct Candidate
+        {
+            public Spine Spine;
+            public float SEntry;
+        }
+
+        private SimulationSystem m_Simulation;
+        private RenderingSystem m_Rendering;
+        private TerrainSystem m_Terrain;
+        private PrefabSystem m_Prefabs;
+        private SkiRiderSystem m_Riders;
+        private SkiRunCatalogSystem m_Catalog;
+        private EntityQuery m_Seated, m_Marked, m_DeletedMarked;
+
+        private NativeList<CarrierState> m_States;
+        private NativeList<float2> m_Pos, m_Tan;
+        private NativeList<float> m_Half;
+        private NativeList<SpineSlice> m_Slices;
+        private JobHandle m_Job;
+        private bool m_Allocated;
+
+        private readonly List<Spine> m_Spines = new List<Spine>();
+        private readonly Dictionary<Entity, Spine> m_SpineByRun = new Dictionary<Entity, Spine>();
+        private readonly Dictionary<Entity, List<Candidate>> m_TopCache = new Dictionary<Entity, List<Candidate>>();
+        private readonly List<RideLoop> m_Lifts = new List<RideLoop>();
+        private readonly List<(Entity Carrier, Entity Body, Entity Gear, Entity Poles)> m_Retire = new List<(Entity, Entity, Entity, Entity)>();
+        private readonly List<sbyte> m_BandScratch = new List<sbyte>();
+        private readonly Func<Entity, Entity, bool> m_Handoff;
+
+        private Entity m_CarrierPrefab;
+        private GearPrefab m_Skis, m_Board, m_PolesPrefab;
+        private bool m_Armed, m_Disabled, m_AdoptPending, m_StanceDone, m_GearResolved, m_AnyOwed, m_RepackOwed;
+        private long m_SyncedRebuilds = -1;
+        private int m_LiftsRev = int.MinValue, m_Frame, m_AdoptFrames;
+        private double m_LastTimeS = -1.0;
+        private readonly double[] m_Cost = new double[CostSamples];
+        private int m_CostCount, m_CostNext;
+        private string m_StanceLine = "-";
+
+        // dev (bridge op "skier")
+        private bool m_DevEndless, m_DevSyncTiming;
+        private double m_JobMs;
+
+        // counters this load
+        private int m_Started, m_NoRun, m_Laps, m_Home, m_LineFail, m_Lost, m_Gone, m_Held, m_ReleasedEvent, m_HostLine, m_HostReleased,
+            m_Reprojected, m_Adopted, m_AdoptReleased, m_Retired, m_SpineBuilds, m_SpineFails;
+
+        public SkiCarrierSystem()
+        {
+            m_Handoff = OnTopHandoff;
+        }
+
+        protected override void OnCreate()
+        {
+            base.OnCreate();
+            m_Simulation = World.GetOrCreateSystemManaged<SimulationSystem>();
+            m_Rendering = World.GetOrCreateSystemManaged<RenderingSystem>();
+            m_Terrain = World.GetOrCreateSystemManaged<TerrainSystem>();
+            m_Prefabs = World.GetOrCreateSystemManaged<PrefabSystem>();
+            m_Riders = World.GetOrCreateSystemManaged<SkiRiderSystem>();
+            m_Catalog = World.GetOrCreateSystemManaged<SkiRunCatalogSystem>();
+            m_Seated = GetEntityQuery(new EntityQueryDesc
+            {
+                All = new[] { ComponentType.ReadOnly<Game.Creatures.Resident>(), ComponentType.ReadOnly<CurrentVehicle>() },
+                None = new[] { ComponentType.ReadOnly<Deleted>(), ComponentType.ReadOnly<Temp>() },
+            });
+            m_Marked = GetEntityQuery(ComponentType.ReadOnly<SkiCustodyVehicle>(), ComponentType.Exclude<Deleted>(), ComponentType.Exclude<Temp>());
+            m_DeletedMarked = GetEntityQuery(ComponentType.ReadOnly<SkiCustodyVehicle>(), ComponentType.ReadOnly<Deleted>());
+            m_States = new NativeList<CarrierState>(256, Allocator.Persistent);
+            m_Pos = new NativeList<float2>(4096, Allocator.Persistent);
+            m_Tan = new NativeList<float2>(4096, Allocator.Persistent);
+            m_Half = new NativeList<float>(4096, Allocator.Persistent);
+            m_Slices = new NativeList<SpineSlice>(64, Allocator.Persistent);
+            m_Allocated = true;
+            Mod.Log.Info($"{nameof(SkiCarrierSystem)} created");
+        }
+
+        protected override void OnDestroy()
+        {
+            try
+            {
+                m_Job.Complete();
+                if (m_Allocated)
+                {
+                    m_States.Dispose();
+                    m_Pos.Dispose();
+                    m_Tan.Dispose();
+                    m_Half.Dispose();
+                    m_Slices.Dispose();
+                    m_Allocated = false;
+                }
+            }
+            catch (Exception)
+            {
+                // teardown never throws
+            }
+            base.OnDestroy();
+        }
+
+        /// <summary>Never throws (GameSystemBase disables a system whose OnGamePreload throws). ClearSystem destroys the carriers' and the
+        /// gear's entities on a load; the state is forgotten here.</summary>
+        protected override void OnGamePreload(Purpose purpose, GameMode mode)
+        {
+            base.OnGamePreload(purpose, mode);
+            try
+            {
+                m_Job.Complete();
+                ForgetAll();
+                SkiStance.ResetForLoad(EntityManager);   // stance spike (dev): relabels back, config off
+            }
+            catch (Exception)
+            {
+                // the next load re-arms
+            }
+            m_Armed = false;
+        }
+
+        protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode)
+        {
+            base.OnGameLoadingComplete(purpose, mode);
+            m_Job.Complete();
+            ForgetAll();
+            m_Armed = mode == GameMode.Game;
+            m_Disabled = false;
+            m_AdoptPending = m_Armed;
+            m_Riders.TopHandoff = m_Armed ? m_Handoff : null;
+            if (m_Armed)
+                Mod.Log.Info("Skiers: ARMED — skiers ski down the runs from the lift tops on ski carriers (S1a: run centerline spines); " +
+                             $"ability mix {SkiCarrierRules.MixCumulative[0]:F2}/{SkiCarrierRules.MixCumulative[1]:F2}/{SkiCarrierRules.MixCumulative[2]:F2}/1, " +
+                             $"lean caps {SkiCarrierRules.LeanCapDeg[0]}/{SkiCarrierRules.LeanCapDeg[1]}/{SkiCarrierRules.LeanCapDeg[2]}/{SkiCarrierRules.LeanCapDeg[3]} deg");
+        }
+
+        private void ForgetAll()
+        {
+            if (m_Allocated)
+            {
+                m_States.Clear();
+                m_Pos.Clear();
+                m_Tan.Clear();
+                m_Half.Clear();
+                m_Slices.Clear();
+            }
+            m_Spines.Clear();
+            m_SpineByRun.Clear();
+            m_TopCache.Clear();
+            m_Lifts.Clear();
+            m_Retire.Clear();
+            m_CarrierPrefab = Entity.Null;
+            m_Skis = m_Board = m_PolesPrefab = default;
+            m_StanceDone = m_GearResolved = m_AnyOwed = m_RepackOwed = false;
+            m_SyncedRebuilds = -1;
+            m_LiftsRev = int.MinValue;
+            m_Frame = m_AdoptFrames = 0;
+            m_LastTimeS = -1.0;
+            m_CostCount = m_CostNext = 0;
+            m_DevEndless = m_DevSyncTiming = false;
+            m_JobMs = 0;
+            m_Started = m_NoRun = m_Laps = m_Home = m_LineFail = m_Lost = m_Gone = m_Held = m_ReleasedEvent = m_HostLine = m_HostReleased = 0;
+            m_Reprojected = m_Adopted = m_AdoptReleased = m_Retired = m_SpineBuilds = m_SpineFails = 0;
+        }
+
+        protected override void OnUpdate()
+        {
+            m_Job.Complete();
+            if (!m_Armed || m_Disabled)
+                return;
+            long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+            try
+            {
+                m_Frame++;
+                double timeS = ((double)m_Rendering.frameIndex + m_Rendering.frameTime) / 60.0;
+                float dt = m_LastTimeS >= 0.0 ? (float)math.clamp(timeS - m_LastTimeS, 0.0, 0.5) : 0f;
+                m_LastTimeS = timeS;
+                if (!m_StanceDone)
+                    SetUpPrefab();
+                RetireCarriers();
+                SyncSpines();
+                if (m_AdoptPending)
+                    Adopt();
+                if (m_States.Length > 0)
+                {
+                    HandleEvents();
+                    if (m_States.Length > 0)
+                        Schedule(dt);
+                }
+                if (m_Frame % SummaryEveryFrames == 0 && m_States.Length > 0)
+                    Mod.Log.Info($"Skiers: {m_States.Length} on the runs; started {m_Started}, laps {m_Laps}, home {m_Home}, no run at the top {m_NoRun}, " +
+                                 $"line refused {m_LineFail}, lost {m_Lost}, at frame {m_Simulation.frameIndex}");
+            }
+            catch (Exception e)
+            {
+                m_Disabled = true;
+                m_Riders.TopHandoff = null;   // L1 releases at the top again
+                Mod.Log.Error($"!!! {nameof(SkiCarrierSystem)} EXCEPTION — skiers off until the next load (skiers on the runs stay seated; SkiCustodyHeal " +
+                              $"releases them when their run is gone):\n{e}");
+            }
+            m_Cost[m_CostNext] = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+            m_CostNext = (m_CostNext + 1) % CostSamples;
+            if (m_CostCount < CostSamples)
+                m_CostCount++;
+        }
+
+        private void Schedule(float dt)
+        {
+            TerrainHeightData heights = m_Terrain.GetHeightData();
+            if (!heights.isCreated)
+                return;
+            var job = new MoveJob
+            {
+                States = m_States.AsArray(),
+                Pos = m_Pos.AsArray(),
+                Tan = m_Tan.AsArray(),
+                Half = m_Half.AsArray(),
+                Slices = m_Slices.AsArray(),
+                Heights = heights,
+                Exists = GetEntityStorageInfoLookup(),
+                Deleteds = GetComponentLookup<Deleted>(true),
+                Vehicles = GetComponentLookup<CurrentVehicle>(true),
+                Transforms = GetComponentLookup<Transform>(false),
+                Interpolated = GetComponentLookup<InterpolatedTransform>(false),
+                Culling = GetComponentLookup<CullingInfo>(false),
+                LocalBounds = new Bounds3(new float3(-1f, 0f, -1f), new float3(1f, 2f, 1f)),
+                DtS = dt,
+                NearEnd = NearEndM,
+                TiltRad = math.radians(SkiStance.TiltDeg),
+                SlopeShare = SkiStance.SlopeShare,
+                BoardYawDeg = SkiStance.BoardYawDeg,
+                BoardFlip = SkiStance.BoardFlip,
+            };
+            long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+            m_Job = job.Schedule(m_States.Length, 32, Dependency);
+            m_Terrain.AddCPUHeightReader(m_Job);
+            Dependency = m_Job;
+            if (m_DevSyncTiming)
+            {
+                m_Job.Complete();
+                m_JobMs = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+            }
+        }
+
+        // ================================================================ the prefab: stance and gear
+
+        /// <summary>Once per load, when SkiSkierCarrierA is ready: the e-scooter prop ID on its ActivityLocationElement[0] (L1's Standing anchor
+        /// riders), the boarders' glide relabel and the gear prefab lookup.</summary>
+        private void SetUpPrefab()
+        {
+            if (m_CarrierPrefab == Entity.Null)
+                m_CarrierPrefab = SkiSkierCarrier.Find(m_Prefabs);
+            EntityManager em = EntityManager;
+            if (!SkiSkierCarrier.Ready(em, m_CarrierPrefab))
+                return;
+            m_StanceDone = true;
+            AnimatedPropID pid = FindScooterProp(out string clip);
+            if (pid == AnimatedPropID.None)
+                m_StanceLine = "no ElectricScooter clip found: skiers use the plain standing pose";
+            else
+            {
+                DynamicBuffer<ActivityLocationElement> al = em.HasBuffer<ActivityLocationElement>(m_CarrierPrefab)
+                    ? em.GetBuffer<ActivityLocationElement>(m_CarrierPrefab)
+                    : em.AddBuffer<ActivityLocationElement>(m_CarrierPrefab);
+                if (al.Length == 0)
+                    al.Add(new ActivityLocationElement { m_PropID = pid, m_Rotation = quaternion.identity });
+                else
+                {
+                    ActivityLocationElement a0 = al[0];
+                    a0.m_PropID = pid;
+                    al[0] = a0;
+                }
+                m_StanceLine = $"e-scooter stance (prop {pid.index}, from clip {clip})";
+            }
+            Mod.Log.Info($"Skiers [stance]: {m_StanceLine}");
+            // The boarders' clip (DECISIONS 718): relabeled once per load (OnGamePreload put the last load's relabel back).
+            var relabel = new System.Text.StringBuilder();
+            SkiStance.Relabel(em, m_Prefabs, SkiStance.HumanStyles(em, HumanStylesQuery()), SkiStance.GlideClip, relabel);
+            Mod.Log.Info($"Skiers [stance]: {SkiStance.Describe()}; boarders {SkiCarrierRules.BoarderShare:P0} of riders ({relabel})");
+            ResolveGear();
+        }
+
+        /// <summary>The prop ID of the first Body-layer clip whose animation name contains "ElectricScooter", over the human prefabs'
+        /// character styles (prop IDs are global: AnimatedSystem.GetPropID by prop name). None when no style has one.</summary>
+        private AnimatedPropID FindScooterProp(out string clip)
+        {
+            clip = null;
+            EntityManager em = EntityManager;
+            EntityQuery humans = GetEntityQuery(ComponentType.ReadOnly<PrefabData>(), ComponentType.ReadOnly<HumanData>(), ComponentType.ReadOnly<CharacterElement>());
+            var seen = new HashSet<Entity>();
+            using (NativeArray<Entity> prefabs = humans.ToEntityArray(Allocator.Temp))
+            {
+                foreach (Entity h in prefabs)
+                {
+                    DynamicBuffer<CharacterElement> styles = em.GetBuffer<CharacterElement>(h, true);
+                    for (int s = 0; s < styles.Length; s++)
+                    {
+                        Entity style = styles[s].m_Style;
+                        if (!seen.Add(style) || !em.HasBuffer<Game.Prefabs.AnimationClip>(style) ||
+                            !m_Prefabs.TryGetPrefab(style, out PrefabBase sp) || !(sp is CharacterStyle cs) || cs.m_Animations == null)
+                            continue;
+                        DynamicBuffer<Game.Prefabs.AnimationClip> clips = em.GetBuffer<Game.Prefabs.AnimationClip>(style, true);
+                        for (int i = 0; i < clips.Length; i++)
+                        {
+                            Game.Prefabs.AnimationClip c = clips[i];
+                            if (!c.m_PropID.isValid || c.m_Layer != AnimationLayer.Body)
+                                continue;
+                            int info = c.m_InfoIndex >= 0 && c.m_InfoIndex < cs.m_Animations.Length ? c.m_InfoIndex : i;
+                            string name = info < cs.m_Animations.Length ? cs.m_Animations[info]?.name : null;
+                            if (name != null && name.IndexOf("ElectricScooter", StringComparison.OrdinalIgnoreCase) >= 0)
+                            {
+                                clip = name;
+                                return c.m_PropID;
+                            }
+                        }
+                    }
+                }
+            }
+            return AnimatedPropID.None;
+        }
+
+        private void ResolveGear()
+        {
+            m_GearResolved = true;
+            m_Skis = FindGear(SkisPrefabName);
+            m_Board = FindGear(BoardPrefabName);
+            m_PolesPrefab = FindGear(PolesPrefabName);
+            Mod.Log.Info($"Skiers [gear]: {SkisPrefabName} {(m_Skis.Prefab != Entity.Null ? "found" : "not loaded")}, " +
+                         $"{BoardPrefabName} {(m_Board.Prefab != Entity.Null ? "found" : "not loaded")}, " +
+                         $"{PolesPrefabName} {(m_PolesPrefab.Prefab != Entity.Null ? "found" : "not loaded")} — one per rider, never saved; a missing piece is skipped");
+        }
+
+        /// <summary>A gear object prefab by name: the name-only PrefabID, else the name scan (a pack prefab is filed under its asset hash,
+        /// PIPELINE PREFABID), once per load.</summary>
+        private GearPrefab FindGear(string name)
+        {
+            Entity e = Entity.Null;
+            if (m_Prefabs.TryGetPrefab(new PrefabID(nameof(StaticObjectPrefab), name), out PrefabBase p) && p != null)
+                m_Prefabs.TryGetEntity(p, out e);
+            if (e == Entity.Null)
+            {
+                EntityQuery objects = GetEntityQuery(ComponentType.ReadOnly<PrefabData>(), ComponentType.ReadOnly<ObjectData>());
+                using (NativeArray<Entity> all = objects.ToEntityArray(Allocator.Temp))
+                    foreach (Entity candidate in all)
+                        if (m_Prefabs.GetPrefabName(candidate) == name)
+                        {
+                            e = candidate;
+                            break;
+                        }
+            }
+            if (e != Entity.Null && EntityManager.HasComponent<ObjectData>(e) && EntityManager.GetComponentData<ObjectData>(e).m_Archetype.Valid)
+                return new GearPrefab { Prefab = e, Archetype = EntityManager.GetComponentData<ObjectData>(e).m_Archetype };
+            return default;
+        }
+
+        // ================================================================ spines
+
+        /// <summary>Catalog rows -> spines at the catalog's cadence; at most one centerline build per frame; the native arrays repacked
+        /// after any change.</summary>
+        private void SyncSpines()
+        {
+            EntityManager em = EntityManager;
+            if (m_Catalog.Rebuilds != m_SyncedRebuilds)
+            {
+                m_SyncedRebuilds = m_Catalog.Rebuilds;
+                foreach (Spine sp in m_Spines)
+                    sp.Seen = false;
+                int rows = m_Catalog.RowCount;
+                for (int r = 0; r < rows; r++)
+                {
+                    SkiRunCatalogSystem.RunRow row = m_Catalog.GetRow(r);
+                    if (!row.Bound || row.OutlineXZ == null || row.OutlineXZ.Length < 3)
+                        continue;
+                    if (!m_SpineByRun.TryGetValue(row.Entity, out Spine sp))
+                    {
+                        sp = new Spine { Run = row.Entity };
+                        m_Spines.Add(sp);
+                        m_SpineByRun[row.Entity] = sp;
+                    }
+                    sp.Seen = true;
+                    sp.Name = row.Name;
+                    if (sp.Band != row.Band)
+                    {
+                        sp.Band = row.Band;
+                        m_TopCache.Clear();
+                    }
+                    if (!ReferenceEquals(sp.Outline, row.OutlineXZ))
+                    {
+                        sp.Outline = row.OutlineXZ;
+                        sp.TopXZ = row.NodeTopPos.xz;
+                        sp.Owed = true;
+                        m_AnyOwed = true;
+                    }
+                }
+                for (int i = m_Spines.Count - 1; i >= 0; i--)
+                {
+                    if (m_Spines[i].Seen)
+                        continue;
+                    DropSpine(i);
+                }
+            }
+            for (int i = m_Spines.Count - 1; i >= 0; i--)
+                if (!Live(m_Spines[i].Run))
+                    DropSpine(i);
+            BuildOneSpine();
+            if (m_RepackOwed)
+                Repack();
+        }
+
+        private void DropSpine(int i)
+        {
+            Spine sp = m_Spines[i];
+            m_SpineByRun.Remove(sp.Run);
+            m_Spines.RemoveAt(i);
+            m_TopCache.Clear();
+            m_RepackOwed = true;
+        }
+
+        private void BuildOneSpine()
+        {
+            if (!m_AnyOwed)
+                return;
+            m_AnyOwed = false;
+            foreach (Spine sp in m_Spines)
+            {
+                if (!sp.Owed)
+                    continue;
+                sp.Owed = false;
+                GroomerPath path = GroomerCenterline.Build(sp.Outline, out GroomerPathFail fail);
+                if (path == null || path.Points == null || path.Points.Length < 2)
+                {
+                    sp.U = default;
+                    sp.Length = 0f;
+                    m_SpineFails++;
+                    Mod.Log.Info($"Skiers [spine]: run \"{sp.Name}\" has no centerline ({fail}); no skiers on it until its outline changes");
+                }
+                else
+                {
+                    float2[] pts = (float2[])path.Points.Clone();
+                    float[] w = SkiCarrierRules.WidthsFromOutline(pts, sp.Outline);
+                    SkiCarrierRules.OrientDownhill(pts, w, sp.TopXZ);
+                    var poly = new PolylineSpine(pts, w);
+                    sp.U = UniformSpine.Of(ref poly);
+                    sp.Length = sp.U.LengthM;
+                    sp.UsableRef = SkiCarrierRules.UsableRef(sp.U.Half);
+                    m_SpineBuilds++;
+                }
+                m_TopCache.Clear();
+                m_RepackOwed = true;
+                Reproject(sp);
+                foreach (Spine other in m_Spines)
+                    if (other.Owed)
+                    {
+                        m_AnyOwed = true;
+                        break;
+                    }
+                return;
+            }
+        }
+
+        /// <summary>Every spine with points into the native arrays; every carrier's slice index follows its run.</summary>
+        private void Repack()
+        {
+            m_RepackOwed = false;
+            m_Pos.Clear();
+            m_Tan.Clear();
+            m_Half.Clear();
+            m_Slices.Clear();
+            foreach (Spine sp in m_Spines)
+            {
+                sp.Slice = -1;
+                if (sp.U.Pos == null || sp.U.Pos.Length < 2)
+                    continue;
+                sp.Slice = m_Slices.Length;
+                m_Slices.Add(new SpineSlice { Offset = m_Pos.Length, Count = sp.U.Pos.Length, Step = sp.U.Step });
+                for (int k = 0; k < sp.U.Pos.Length; k++)
+                {
+                    m_Pos.Add(sp.U.Pos[k]);
+                    m_Tan.Add(sp.U.Tan[k]);
+                    m_Half.Add(sp.U.Half[k]);
+                }
+            }
+            for (int i = 0; i < m_States.Length; i++)
+            {
+                CarrierState c = m_States[i];
+                c.Slice = m_SpineByRun.TryGetValue(c.Run, out Spine sp) ? sp.Slice : -1;
+                m_States[i] = c;
+            }
+        }
+
+        /// <summary>A run's outline moved: its skiers continue from the nearest point of the new spine (their own line, no glide). A run
+        /// that lost its spine leaves its skiers still until HandleEvents sends them to the line or home.</summary>
+        private void Reproject(Spine sp)
+        {
+            for (int i = 0; i < m_States.Length; i++)
+            {
+                CarrierState c = m_States[i];
+                if (c.Run != sp.Run)
+                    continue;
+                if (sp.U.Pos == null)
+                {
+                    c.Slice = -1;
+                    m_States[i] = c;
+                    continue;
+                }
+                float s = SkiCarrierRules.NearestArc(ref sp.U, c.LastPos.xz, out _);
+                c.S = s;
+                c.Path = new SkiPath { SStart = 0f, SEnd = sp.Length, GlideFrom = c.LastPos.xz, GlideLen = 0f };
+                c.Line = SkiCarrierRules.FitToRun(c.Line, sp.UsableRef);
+                c.Phase = PhaseSki;
+                c.Decided = 0;
+                c.Flags = 0;
+                m_States[i] = c;
+                m_Reprojected++;
+            }
+        }
+
+        // ================================================================ the top handoff (L1 calls it inside its Proximity pass)
+
+        private bool OnTopHandoff(Entity creature, Entity topStation)
+        {
+            try
+            {
+                m_Job.Complete();
+                if (!Enabled || !m_Armed || m_Disabled || !SkiSkierCarrier.Ready(EntityManager, m_CarrierPrefab) || !Live(creature) || !Live(topStation))
+                    return false;
+                List<Candidate> list = CandidatesAt(topStation);
+                if (list.Count == 0)
+                {
+                    m_NoRun++;
+                    return false;
+                }
+                EntityManager em = EntityManager;
+                uint hash = HashOf(creature);
+                byte tier = SkiCarrierRules.TierOf(hash);
+                m_BandScratch.Clear();
+                foreach (Candidate k in list)
+                    m_BandScratch.Add(k.Spine.Band);
+                int pick = SkiCarrierRules.PickRun(tier, m_BandScratch, hash);
+                if (pick < 0)
+                {
+                    m_NoRun++;
+                    return false;
+                }
+                Candidate cand = list[pick];
+                Spine sp = cand.Spine;
+                Transform composed = SkiRiderSystem.Compose(em, creature);
+                sp.U.Sample(cand.SEntry, out float2 entry, out float2 tangent, out _);
+                var path = new SkiPath
+                {
+                    SStart = cand.SEntry,
+                    SEnd = sp.Length,
+                    GlideFrom = composed.m_Position.xz,
+                    GlideLen = math.max(1f, math.distance(composed.m_Position.xz, entry)),
+                };
+                SkiLine line = SkiCarrierRules.FitToRun(SkiCarrierRules.LineFor(tier, hash), sp.UsableRef);
+                float2 dir = math.normalizesafe(entry - composed.m_Position.xz, tangent);
+                var pose = new Transform(composed.m_Position, quaternion.LookRotationSafe(new float3(dir.x, 0f, dir.y), math.up()));
+                Entity carrier = CreateCarrier(sp.Run, pose);
+                if (!m_Riders.HandOff(creature, carrier, float3.zero, SkiStance.ActivityFor(line.Board)))
+                {
+                    em.AddComponent<Deleted>(carrier);   // empty: HandOff seated nobody on it
+                    return false;
+                }
+                m_States.Add(new CarrierState
+                {
+                    Carrier = carrier, Body = creature, Run = sp.Run, Gear = CreateGear(pose, line), Poles = CreatePoles(pose, line),
+                    Slice = sp.Slice,
+                    S = path.Begin, Path = path, Line = line, LastPos = composed.m_Position, LastUp = math.up(),
+                    Prev1 = composed.m_Position.xz, Prev2 = composed.m_Position.xz,
+                });
+                m_Started++;
+                return true;
+            }
+            catch (Exception e)
+            {
+                m_Disabled = true;
+                m_Riders.TopHandoff = null;
+                Mod.Log.Error($"!!! {nameof(SkiCarrierSystem)} EXCEPTION in the top handoff — skiers off until the next load:\n{e}");
+                return false;
+            }
+        }
+
+        /// <summary>The runs a skier can start from this top station: the spine's nearest point within GlideMaxM, at least MinRunM left
+        /// below it, its terrain not above the station plus EntryAboveStationM. Cached per station until a spine or a band changes.</summary>
+        private List<Candidate> CandidatesAt(Entity topStation)
+        {
+            if (m_TopCache.TryGetValue(topStation, out List<Candidate> list))
+                return list;
+            list = new List<Candidate>();
+            m_TopCache[topStation] = list;
+            float3 top = EntityManager.GetComponentData<Transform>(topStation).m_Position;
+            TerrainHeightData heights = m_Terrain.GetHeightData();
+            foreach (Spine sp in m_Spines)
+            {
+                if (sp.U.Pos == null || sp.Slice < 0)
+                    continue;
+                float s = SkiCarrierRules.NearestArc(ref sp.U, top.xz, out float d);
+                if (d > SkiCarrierRules.GlideMaxM || sp.Length - s < SkiCarrierRules.MinRunM)
+                    continue;
+                if (heights.isCreated)
+                {
+                    sp.U.Sample(s, out float2 p, out _, out _);
+                    if (TerrainUtils.SampleHeight(ref heights, new float3(p.x, 0f, p.y)) > top.y + EntryAboveStationM)
+                        continue;
+                }
+                list.Add(new Candidate { Spine = sp, SEntry = s });
+            }
+            return list;
+        }
+
+        private uint HashOf(Entity creature)
+        {
+            EntityManager em = EntityManager;
+            Entity citizen = em.GetComponentData<Game.Creatures.Resident>(creature).m_Citizen;
+            if (citizen != Entity.Null && em.Exists(citizen) && em.HasComponent<Citizen>(citizen))
+            {
+                Citizen c = em.GetComponentData<Citizen>(citizen);
+                return SkiCarrierRules.SkierHash(c.m_PseudoRandom, c.m_BirthDay);
+            }
+            return math.hash(new int2(creature.Index, creature.Version));
+        }
+
+        /// <summary>A ski carrier: SkiSkierCarrierA's archetype minus Static and Owner, plus Stopped, Unspawned, AmusementRideCart and
+        /// SkiCustodyVehicle(kind 6, m_Host = the run). No LivePath: vanilla saves it with its rider.</summary>
+        private Entity CreateCarrier(Entity run, Transform pose)
+        {
+            EntityManager em = EntityManager;
+            Entity carrier;
+            using (var one = new NativeArray<Entity>(1, Allocator.Temp))
+            {
+                em.CreateEntity(em.GetComponentData<ObjectData>(m_CarrierPrefab).m_Archetype, one);
+                carrier = one[0];
+            }
+            em.RemoveComponent<Static>(carrier);
+            if (em.HasComponent<Owner>(carrier))
+                em.RemoveComponent<Owner>(carrier);   // ownerless: no Owner component at all
+            em.AddComponent<Stopped>(carrier);
+            em.AddComponent<Unspawned>(carrier);
+            em.AddComponent<AmusementRideCart>(carrier);
+            em.AddComponentData(carrier, new SkiCustodyVehicle(SkiCustodyRules.KindSkiCarrier, run));   // SPARE-OK: a new carrier, a new marker
+            Set(carrier, new PrefabRef(m_CarrierPrefab));
+            Set(carrier, pose);
+            Set(carrier, new InterpolatedTransform(pose));
+            return carrier;
+        }
+
+        /// <summary>The gear seam: the skis (a skier) or the board (a boarder) when that prefab is loaded, else Null.</summary>
+        private Entity CreateGear(Transform pose, SkiLine line) =>
+            CreateGearOf(line.Board == SkiCarrierRules.BoardNone ? m_Skis : m_Board, pose, line.GearSeed);
+
+        /// <summary>The poles of a skier when the prefab is loaded; a boarder never carries poles.</summary>
+        private Entity CreatePoles(Transform pose, SkiLine line) =>
+            line.Board == SkiCarrierRules.BoardNone ? CreateGearOf(m_PolesPrefab, pose, line.PoleSeed) : Entity.Null;
+
+        /// <summary>One never-saved gear entity (LivePath) of a resolved prefab, else Null. <paramref name="seed"/> is its PseudoRandomSeed:
+        /// the archetype carries one (ObjectGeometryPrefab.cs:69) that stays 0 when nobody sets it, and MeshColorSystem picks the worn color
+        /// from it when the entity's Created / Updated frame runs (SkiCarrierRules.GearColorIndex).</summary>
+        private Entity CreateGearOf(GearPrefab kind, Transform pose, ushort seed)
+        {
+            if (kind.Prefab == Entity.Null)
+                return Entity.Null;
+            EntityManager em = EntityManager;
+            Entity gear;
+            using (var one = new NativeArray<Entity>(1, Allocator.Temp))
+            {
+                em.CreateEntity(kind.Archetype, one);
+                gear = one[0];
+            }
+            em.RemoveComponent<Static>(gear);
+            em.AddComponent<Stopped>(gear);
+            em.AddComponent<LivePath>(gear);
+            Set(gear, new PrefabRef(kind.Prefab));
+            Set(gear, pose);
+            Set(gear, new InterpolatedTransform(pose));
+            Set(gear, new PseudoRandomSeed(seed));
+            return gear;
+        }
+
+        // ================================================================ events, the bottom, retire
+
+        /// <summary>The job's flags of the last frame and the run checks: carrier gone, skier lost, run gone or spineless, the bottom.</summary>
+        private void HandleEvents()
+        {
+            bool deleteAll = SkiDeleteAllSystem.RanThisFrame;
+            // A carrier Deleted THIS frame (the tag stands until CleanUpSystem) must be handled now, not after the next job: one query
+            // emptiness check per frame, the per-carrier Live only in such a frame. Lost riders and gone runs need no same-frame answer:
+            // the job's flags (last frame) and SyncSpines (dead runs dropped this frame) say it, with no EntityManager call per skier.
+            bool deletedNow = !m_DeletedMarked.IsEmptyIgnoreFilter;
+            int held = 0, released = 0, hostLine = 0, hostReleased = 0;
+            for (int i = m_States.Length - 1; i >= 0; i--)
+            {
+                CarrierState c = m_States[i];
+                if ((c.Flags & FlagGone) != 0 || (deletedNow && !Live(c.Carrier)))
+                {
+                    if (OnCarrierGone(ref c, deleteAll))
+                    {
+                        m_States[i] = c;
+                        held++;
+                    }
+                    else
+                    {
+                        released++;
+                        Remove(i, c);
+                    }
+                    continue;
+                }
+                if ((c.Flags & FlagLost) != 0)
+                {
+                    m_Lost++;   // the game removed the citizen, or someone else took the rider: the carrier is empty
+                    Remove(i, c);
+                    continue;
+                }
+                bool runStands = m_SpineByRun.TryGetValue(c.Run, out Spine sp);   // SyncSpines dropped every dead run this frame
+                if (!runStands || sp.U.Pos == null)
+                {
+                    if (!runStands || !m_AnyOwed)   // a spine still owed: wait for it (Reproject)
+                    {
+                        if (OnRunGone(c, deleteAll && !runStands))
+                            hostLine++;
+                        else
+                            hostReleased++;
+                        Remove(i, c);
+                    }
+                    continue;
+                }
+                if ((c.Flags & (FlagNearEnd | FlagAtEnd)) != 0 && c.Decided == 0)
+                {
+                    Decide(ref c);
+                    m_States[i] = c;
+                }
+                if ((c.Flags & FlagAtEnd) != 0 && c.Decided != 0)
+                {
+                    Finish(c);
+                    Remove(i, c);
+                }
+            }
+            m_Held += held;
+            m_ReleasedEvent += released;
+            m_HostLine += hostLine;
+            m_HostReleased += hostReleased;
+            if (held + released > 0)
+                Mod.Log.Info($"Skiers [event]: {held + released} ski carriers deleted under their skiers: {held} re-seated on a new carrier, " +
+                             $"{released} released{(deleteAll ? " (Delete all)" : "")}, at frame {m_Simulation.frameIndex}");
+            if (hostLine + hostReleased > 0)
+                Mod.Log.Info($"Skiers [run]: run gone or without a spine — {hostLine} skiers into the bottom lift's line, {hostReleased} released" +
+                             $"{(deleteAll ? " (Delete all)" : "")}, at frame {m_Simulation.frameIndex}");
+        }
+
+        /// <summary>CarrierDeleted (DecideSki): Hold = a new carrier at the same pose and the skier moved onto it with one Set (the run goes
+        /// on); Release = L1's release. True when held (the state now names the new carrier).</summary>
+        private bool OnCarrierGone(ref CarrierState c, bool deleteAll)
+        {
+            m_Gone++;
+            EntityManager em = EntityManager;
+            bool seated = SeatedOn(c.Body, c.Carrier);   // a carrier already destroyed still names the rider's CurrentVehicle: release it
+            if (!seated)
+                return false;   // the rider went with it (citizen gone) or was taken: nothing to hold
+            CustodyOutcome o = SkiCustodyRules.Decide(CustodyState.SkiCarrier, CustodyEvent.CarrierDeleted, Live(c.Run), deleteAll);
+            if (o == CustodyOutcome.Hold && SkiSkierCarrier.Ready(em, m_CarrierPrefab))
+            {
+                Transform pose = em.HasComponent<Transform>(c.Carrier) ? em.GetComponentData<Transform>(c.Carrier) : new Transform(c.LastPos, quaternion.identity);
+                Entity carrier = CreateCarrier(c.Run, pose);
+                HandTo(c.Body, carrier, c.Line.Board);
+                if (c.Gear != Entity.Null && Live(c.Gear))
+                    em.AddComponent<Deleted>(c.Gear);   // gear carries nobody
+                if (c.Poles != Entity.Null && Live(c.Poles))
+                    em.AddComponent<Deleted>(c.Poles);
+                c.Gear = CreateGear(pose, c.Line);
+                c.Poles = CreatePoles(pose, c.Line);
+                c.Carrier = carrier;
+                c.Flags &= unchecked((byte)~FlagGone);
+                return true;
+            }
+            m_Riders.ReleaseFromCarrier(c.Body, c.Carrier, Entity.Null);
+            return false;
+        }
+
+        /// <summary>HostRemoved / the run's spine failed (DecideSki): Hold = into the line of the bottom lift (when it takes riders), else and
+        /// with Delete all the release. True when taken into a line.</summary>
+        private bool OnRunGone(CarrierState c, bool deleteAll)
+        {
+            CustodyOutcome o = SkiCustodyRules.Decide(CustodyState.SkiCarrier, CustodyEvent.HostRemoved, false, deleteAll);
+            Entity bottom = c.Base != Entity.Null ? c.Base : NearestBase(c.LastPos.xz);
+            if (o == CustodyOutcome.Hold && bottom != Entity.Null && m_Riders.AcceptsRiders(bottom) && m_Riders.TakeIntoLine(c.Body, c.Carrier, bottom))
+                return true;
+            m_Riders.ReleaseFromCarrier(c.Body, c.Carrier, Entity.Null);
+            return false;
+        }
+
+        /// <summary>The bottom decision (SkiCarrierRules.AtBottom): another lap = a lead-out to the base station's line gate; home = stop at the
+        /// run's end and release there.</summary>
+        private void Decide(ref CarrierState c)
+        {
+            c.Decided = 1;
+            c.Flags &= unchecked((byte)~FlagNearEnd);
+            if (!m_SpineByRun.TryGetValue(c.Run, out Spine sp) || sp.U.Pos == null)
+                return;
+            sp.U.Sample(sp.Length, out float2 end, out _, out _);
+            Entity bottom = NearestBase(end);
+            c.Base = bottom;
+            bool accepts = bottom != Entity.Null && m_Riders.AcceptsRiders(bottom);
+            BottomChoice choice;
+            if (m_DevEndless && accepts)
+                choice = BottomChoice.AnotherLap;
+            else
+            {
+                Entity citizen = CitizenOf(c.Body);
+                bool hasDeadline = citizen != Entity.Null && EntityManager.HasComponent<Leisure>(citizen);
+                uint deadline = hasDeadline ? EntityManager.GetComponentData<Leisure>(citizen).m_LastPossibleFrame : 0u;
+                choice = SkiCarrierRules.AtBottom(m_Simulation.frameIndex, deadline, hasDeadline, accepts ? LapFramesAt(bottom, sp, c.Line) : 0u, accepts);
+            }
+            if (choice == BottomChoice.AnotherLap)
+            {
+                float3 gate = m_Riders.LineGateOf(bottom);
+                c.Path.OutTo = gate.xz;
+                c.Path.OutLen = math.clamp(math.distance(end, gate.xz), 1f, SkiCarrierRules.BottomReachM + 20f);
+                c.Phase = PhaseLeadOut;
+                c.Flags &= unchecked((byte)~FlagAtEnd);   // the finish moved on: ski the lead-out
+            }
+            else
+                c.Phase = PhaseHome;
+        }
+
+        /// <summary>At the finish: into the line (lead-out) or home. A refused line sends the skier home.</summary>
+        private void Finish(CarrierState c)
+        {
+            if (c.Phase == PhaseLeadOut)
+            {
+                if (m_Riders.TakeIntoLine(c.Body, c.Carrier, c.Base))
+                {
+                    m_Laps++;
+                    return;
+                }
+                m_LineFail++;
+            }
+            m_Riders.ReleaseFromCarrier(c.Body, c.Carrier, c.Base);
+            m_Home++;
+        }
+
+        private uint LapFramesAt(Entity bottom, Spine sp, in SkiLine line)
+        {
+            RefreshLifts();
+            foreach (RideLoop loop in m_Lifts)
+            {
+                if (loop.Base != bottom)
+                    continue;
+                float liftLen = Live(loop.Top) ? math.distance(EntityManager.GetComponentData<Transform>(loop.Base).m_Position,
+                                                               EntityManager.GetComponentData<Transform>(loop.Top).m_Position) : 500f;
+                float speed = 5f, spacing = 12f;
+                int seats = 4;
+                if (loop.TypeIndex >= 0 && loop.TypeIndex < SkiCatalog.Lifts.Count)
+                {
+                    speed = SkiCatalog.Lifts[loop.TypeIndex].SpeedMps;
+                    seats = SkiCatalog.Lifts[loop.TypeIndex].SeatsPerCarrier;
+                    spacing = SkiCatalog.Lifts[loop.TypeIndex].DesignSpacingM;
+                }
+                float wait = SkiCarrierRules.LineWaitS(m_Riders.RidersOf(bottom, CustodyState.Line), seats, speed, spacing);
+                return SkiCarrierRules.LapFrames(wait, liftLen, speed, sp.Length, line.SpeedMps);
+            }
+            return uint.MaxValue / 2;
+        }
+
+        /// <summary>The base station of a lift of ours within BottomReachM of the point, nearest first; Null when none.</summary>
+        private Entity NearestBase(float2 point)
+        {
+            RefreshLifts();
+            Entity best = Entity.Null;
+            float bestD = SkiCarrierRules.BottomReachM * SkiCarrierRules.BottomReachM;
+            foreach (RideLoop loop in m_Lifts)
+            {
+                if (!Live(loop.Base))
+                    continue;
+                float d = math.distancesq(EntityManager.GetComponentData<Transform>(loop.Base).m_Position.xz, point);
+                if (d <= bestD)
+                {
+                    bestD = d;
+                    best = loop.Base;
+                }
+            }
+            return best;
+        }
+
+        private void RefreshLifts()
+        {
+            int rev = m_Riders.LiftsRevision;
+            if (rev == m_LiftsRev)
+                return;
+            m_LiftsRev = rev;
+            m_Riders.CopyLifts(m_Lifts);
+        }
+
+        /// <summary>Drops a state; its carrier (and gear) retire next frame once nobody sits in it.</summary>
+        private void Remove(int i, CarrierState c)
+        {
+            m_States.RemoveAtSwapBack(i);
+            m_Retire.Add((c.Carrier, c.Body, c.Gear, c.Poles));
+        }
+
+        /// <summary>Deletes retired carriers whose skier no longer sits in them (never a vehicle with a seated creature).</summary>
+        private void RetireCarriers()
+        {
+            if (m_Retire.Count == 0)
+                return;
+            EntityManager em = EntityManager;
+            for (int i = m_Retire.Count - 1; i >= 0; i--)
+            {
+                (Entity carrier, Entity body, Entity gear, Entity poles) = m_Retire[i];
+                if (Live(carrier) && SeatedOn(body, carrier))
+                    continue;   // still occupied (a handback that failed): next frame
+                if (Live(carrier))
+                {
+                    em.AddComponent<Deleted>(carrier);
+                    m_Retired++;
+                }
+                if (gear != Entity.Null && Live(gear))
+                    em.AddComponent<Deleted>(gear);
+                if (poles != Entity.Null && Live(poles))
+                    em.AddComponent<Deleted>(poles);
+                m_Retire.RemoveAt(i);
+            }
+        }
+
+        /// <summary>The handoff primitive (L1 "hand"): one Set of CurrentVehicle + Relative + RidePassengerAnimation (the stance).</summary>
+        private void HandTo(Entity body, Entity vehicle, byte board)
+        {
+            EntityManager em = EntityManager;
+            em.SetComponentData(body, new CurrentVehicle(vehicle, CreatureVehicleFlags.Ready));
+            em.SetComponentData(body, new Relative { m_Position = float3.zero, m_Rotation = quaternion.identity, m_BoneIndex = new int3(0, -1, -1) });
+            if (em.HasComponent<RidePassengerAnimation>(body))
+                em.SetComponentData(body, new RidePassengerAnimation { m_Activity = (byte)SkiStance.ActivityFor(board) });
+        }
+
+        // ================================================================ adoption at load
+
+        /// <summary>Rebuilds the state from the save: every kind-6 carrier with a resident seated in it, its run from m_Host, its arc from the
+        /// carrier's Transform. Waits for the spines (AdoptWaitFrames at most). Empty kind-6 carriers are deleted; a skier whose run has no
+        /// spine is released.</summary>
+        private void Adopt()
+        {
+            m_AdoptFrames++;
+            if ((m_Catalog.Rebuilds == 0 || m_AnyOwed || !m_StanceDone) && m_AdoptFrames < AdoptWaitFrames)
+                return;
+            m_AdoptPending = false;
+            if (m_RepackOwed)
+                Repack();
+            EntityManager em = EntityManager;
+            var bodyOf = new Dictionary<Entity, Entity>();
+            using (NativeArray<Entity> seated = m_Seated.ToEntityArray(Allocator.Temp))
+                foreach (Entity c in seated)
+                {
+                    Entity v = em.GetComponentData<CurrentVehicle>(c).m_Vehicle;
+                    if (v != Entity.Null)
+                        bodyOf[v] = c;
+                }
+            int adopted = 0, emptied = 0, released = 0;
+            using (NativeArray<Entity> marked = m_Marked.ToEntityArray(Allocator.Temp))
+            {
+                foreach (Entity v in marked)
+                {
+                    SkiCustodyVehicle mark = em.GetComponentData<SkiCustodyVehicle>(v);
+                    if (mark.m_Kind != SkiCustodyRules.KindSkiCarrier || IsPlaceholder(v))
+                        continue;
+                    if (!bodyOf.TryGetValue(v, out Entity body))
+                    {
+                        em.AddComponent<Deleted>(v);   // nobody sits in it
+                        emptied++;
+                        continue;
+                    }
+                    if (!m_SpineByRun.TryGetValue(mark.m_Host, out Spine sp) || sp.U.Pos == null || sp.Slice < 0)
+                    {
+                        if (m_Riders.ReleaseFromCarrier(body, v, Entity.Null))
+                            m_Retire.Add((v, body, Entity.Null, Entity.Null));
+                        released++;
+                        continue;
+                    }
+                    Transform t = em.GetComponentData<Transform>(v);
+                    float s = SkiCarrierRules.NearestArc(ref sp.U, t.m_Position.xz, out _);
+                    uint hash = HashOf(body);
+                    SkiLine line = SkiCarrierRules.FitToRun(SkiCarrierRules.LineFor(SkiCarrierRules.TierOf(hash), hash), sp.UsableRef);
+                    if (em.HasComponent<RidePassengerAnimation>(body))
+                        em.SetComponentData(body, new RidePassengerAnimation { m_Activity = (byte)SkiStance.ActivityFor(line.Board) });
+                    m_States.Add(new CarrierState
+                    {
+                        Carrier = v, Body = body, Run = sp.Run, Gear = CreateGear(t, line), Poles = CreatePoles(t, line), Slice = sp.Slice, S = s,
+                        Path = new SkiPath { SStart = 0f, SEnd = sp.Length, GlideFrom = t.m_Position.xz },
+                        Line = line, LastPos = t.m_Position, LastUp = math.up(), Prev1 = t.m_Position.xz, Prev2 = t.m_Position.xz,
+                    });
+                    adopted++;
+                }
+            }
+            m_Adopted += adopted;
+            m_AdoptReleased += released;
+            Mod.Log.Info($"Skiers [load]: adopted {adopted} skiers from the save on {m_Spines.Count} run spines; {released} released (run without a " +
+                         $"spine), {emptied} empty ski carriers deleted");
+        }
+
+        // ================================================================ T3 hook, compose, dev
+
+        /// <summary>The T3 hook: skiers per SkiCarrierRules.SegmentM segment of this run's spine, from the top (into is cleared). Returns the
+        /// total; 0 and an empty list when the run has no spine. Main thread.</summary>
+        public int SkierCounts(Entity run, List<int> into)
+        {
+            m_Job.Complete();
+            into.Clear();
+            if (!m_SpineByRun.TryGetValue(run, out Spine sp) || sp.U.Pos == null)
+                return 0;
+            int n = SkiCarrierRules.SegmentCount(sp.Length);
+            for (int k = 0; k < n; k++)
+                into.Add(0);
+            int total = 0;
+            for (int i = 0; i < m_States.Length; i++)
+            {
+                CarrierState c = m_States[i];
+                if (c.Run != run || c.S < c.Path.SStart || c.S > c.Path.SEnd)
+                    continue;
+                into[SkiCarrierRules.SegmentOf(c.S, sp.Length)]++;
+                total++;
+            }
+            return total;
+        }
+
+        /// <summary>Every skier with its carrier, for SkiRiderComposeSystem's drawn-pose pass.</summary>
+        internal void CopySeated(NativeList<Entity> bodies, NativeList<Entity> vehicles)
+        {
+            m_Job.Complete();
+            for (int i = 0; i < m_States.Length; i++)
+            {
+                bodies.Add(m_States[i].Body);
+                vehicles.Add(m_States[i].Carrier);
+            }
+        }
+
+        /// <summary>Dev (bridge op skier "endless"): every skier whose bottom lift takes riders goes another lap, time budget ignored.</summary>
+        public void DevEndless(bool on)
+        {
+            m_DevEndless = on;
+            Mod.Log.Info($"Skiers [dev]: endless laps {(on ? "on" : "off")}");
+        }
+
+        /// <summary>Dev (bridge op skier "timing"): completes the job right after scheduling to time it (DevRead "jobMs"). Off in play.</summary>
+        public void DevSyncTiming(bool on) => m_DevSyncTiming = on;
+
+        public string DevRead()
+        {
+            m_Job.Complete();
+            int ski = 0, lead = 0, home = 0, glide = 0;
+            for (int i = 0; i < m_States.Length; i++)
+            {
+                CarrierState c = m_States[i];
+                if (c.Phase == PhaseLeadOut) lead++;
+                else if (c.Phase == PhaseHome) home++;
+                else if (c.S < c.Path.SStart) glide++;
+                else ski++;
+            }
+            CostPercentiles(out double p50, out double p95, out double max);
+            var sb = new StringBuilder();
+            sb.Append("{\"skiers\":").Append(m_States.Length).Append(",\"skiing\":").Append(ski).Append(",\"gliding\":").Append(glide)
+              .Append(",\"leadOut\":").Append(lead).Append(",\"goingHome\":").Append(home).Append(",\"spines\":").Append(m_Slices.Length)
+              .Append(",\"runs\":").Append(m_Spines.Count).Append(",\"spineBuilds\":").Append(m_SpineBuilds).Append(",\"spineFails\":").Append(m_SpineFails)
+              .Append(",\"started\":").Append(m_Started).Append(",\"noRun\":").Append(m_NoRun).Append(",\"laps\":").Append(m_Laps)
+              .Append(",\"home\":").Append(m_Home).Append(",\"lineFail\":").Append(m_LineFail).Append(",\"lost\":").Append(m_Lost)
+              .Append(",\"gone\":").Append(m_Gone).Append(",\"held\":").Append(m_Held).Append(",\"releasedEvent\":").Append(m_ReleasedEvent)
+              .Append(",\"hostLine\":").Append(m_HostLine).Append(",\"hostReleased\":").Append(m_HostReleased).Append(",\"reprojected\":").Append(m_Reprojected)
+              .Append(",\"adopted\":").Append(m_Adopted).Append(",\"adoptReleased\":").Append(m_AdoptReleased).Append(",\"retired\":").Append(m_Retired)
+              .Append(",\"retirePending\":").Append(m_Retire.Count).Append(",\"endless\":").Append(m_DevEndless ? "true" : "false")
+              .Append(",\"disabled\":").Append(m_Disabled ? "true" : "false").Append(",\"gear\":").Append(m_Skis.Prefab != Entity.Null ? "true" : "false")
+              .Append(",\"board\":").Append(m_Board.Prefab != Entity.Null ? "true" : "false")
+              .Append(",\"poles\":").Append(m_PolesPrefab.Prefab != Entity.Null ? "true" : "false")
+              .Append(",\"stance\":\"").Append(m_StanceLine.Replace("\"", "'")).Append('"')
+              .Append(FormattableString.Invariant($",\"costP50\":{p50:F4},\"costP95\":{p95:F4},\"costMax\":{max:F4},\"costSamples\":{m_CostCount},\"jobMs\":{m_JobMs:F4}")).Append('}');   // not "F4}}}": inside a format item "}}" joins the format string (invalid JSON)
+            return sb.ToString();
+        }
+
+        /// <summary>Dev (bridge op skier "check"): skiers on the spine part of their run that stand outside the run's outline, and skiers in a
+        /// clear turn that lean out of it (from the last three written positions and the written body up).</summary>
+        public string DevCheck()
+        {
+            m_Job.Complete();
+            int onRun = 0, outside = 0, turning = 0, leanWrong = 0;
+            float maxLean = 0f;
+            for (int i = 0; i < m_States.Length; i++)
+            {
+                CarrierState c = m_States[i];
+                if (c.Phase != PhaseSki || c.S < c.Path.SStart || c.S > c.Path.SEnd || !m_SpineByRun.TryGetValue(c.Run, out Spine sp))
+                    continue;
+                onRun++;
+                if (sp.Outline != null && !SkiCarrierRules.InsidePolygon(c.LastPos.xz, sp.Outline))
+                    outside++;
+                float2 d1 = c.Prev1 - c.Prev2, d2 = c.LastPos.xz - c.Prev1;
+                float l1 = math.length(d1), l2 = math.length(d2);
+                float lean = math.degrees(math.acos(math.saturate(c.LastUp.y)));
+                maxLean = math.max(maxLean, lean);
+                if (l1 < 1e-3f || l2 < 1e-3f)
+                    continue;
+                float turn = (d1.x * d2.y - d1.y * d2.x) / (l1 * l2);   // < 0: a right turn (right = (t.y, -t.x))
+                if (math.abs(turn) < 0.002f || lean < 1f)
+                    continue;
+                turning++;
+                float2 h = d2 / l2;
+                float leanRight = math.dot(c.LastUp.xz, new float2(h.y, -h.x));
+                if ((turn < 0f) != (leanRight > 0f))
+                    leanWrong++;
+            }
+            return FormattableString.Invariant(
+                $"{{\"onRun\":{onRun},\"outside\":{outside},\"turning\":{turning},\"leanWrong\":{leanWrong},\"maxLeanDeg\":{maxLean:F2},\"frame\":{m_Simulation.frameIndex}}}");
+        }
+
+        // ================================================================ helpers
+
+        private bool SeatedOn(Entity body, Entity carrier)
+        {
+            EntityManager em = EntityManager;
+            return body != Entity.Null && em.Exists(body) && !em.HasComponent<Deleted>(body) && em.HasComponent<CurrentVehicle>(body) &&
+                   em.GetComponentData<CurrentVehicle>(body).m_Vehicle == carrier;
+        }
+
+        private Entity CitizenOf(Entity body)
+        {
+            EntityManager em = EntityManager;
+            if (!Live(body) || !em.HasComponent<Game.Creatures.Resident>(body))
+                return Entity.Null;
+            Entity c = em.GetComponentData<Game.Creatures.Resident>(body).m_Citizen;
+            return c != Entity.Null && em.Exists(c) ? c : Entity.Null;
+        }
+
+        private bool Live(Entity e) => e != Entity.Null && EntityManager.Exists(e) && !EntityManager.HasComponent<Deleted>(e);
+
+        private bool IsPlaceholder(Entity v)
+        {
+            EntityManager em = EntityManager;
+            if (!em.HasComponent<PrefabRef>(v))
+                return true;
+            Entity p = em.GetComponentData<PrefabRef>(v).m_Prefab;
+            return !em.HasComponent<PrefabData>(p) || !em.IsComponentEnabled<PrefabData>(p);
+        }
+
+        private void Set<T>(Entity e, T value) where T : unmanaged, IComponentData
+        {
+            if (EntityManager.HasComponent<T>(e))
+                EntityManager.SetComponentData(e, value);
+            else
+                EntityManager.AddComponentData(e, value);
+        }
+
+        private void CostPercentiles(out double p50, out double p95, out double max)
+        {
+            if (m_CostCount == 0)
+            {
+                p50 = p95 = max = 0;
+                return;
+            }
+            var s = new double[m_CostCount];
+            Array.Copy(m_Cost, s, m_CostCount);
+            Array.Sort(s);
+            p50 = s[m_CostCount / 2];
+            p95 = s[math.min(m_CostCount - 1, (int)(m_CostCount * 0.95))];
+            max = s[m_CostCount - 1];
+        }
+    }
+}

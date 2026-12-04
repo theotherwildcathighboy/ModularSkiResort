@@ -1,0 +1,703 @@
+// Pure rules of the ski carriers (1.1 S1a, docs/research/1.1/PLAN-1.1.md "S1a Carriers on an abstract spine"; spike
+// SPIKE-RESULTS.md rows 11-12, "Problem 3"; RUNS.md 3.2-3.4). SkiCarrierSystem applies them; tests/LiftBatch SkiCarrierTests (SC-1..SC-10)
+// pins them.
+//   Ability tier  a stable hash of the citizen (Citizen.m_PseudoRandom + m_BirthDay, both saved by vanilla) into the approved mix
+//                 green 20 / blue 60 / black 15 / double black 5 (DESIGN-REFERENCES 1.5, est). Not saved: the S1a stand-in until S2's
+//                 SkiAbility row. S2 keeps the seed or replaces TierOf.
+//   The line      every skier has its own line down the spine (DECISIONS 705 / 708): a lane across the trail width plus its own S-turns,
+//                 both in units of the usable half width, so |lane| + amplitude <= 1 keeps the line inside the width at every point.
+//                 Ability sets them: beginners traverse the whole width in long, wide turns; experts stay near the fall line (the spine)
+//                 with short, tight turns. Lane and turns taper to the spine over the first / last meters, so handoff points sit on it.
+//   Lean          INTO the turn, from the sideways acceleration only (the along-track part tipped bodies forward in the spike, Q12), capped
+//                 by tier at 15 / 19 / 23 / 25 deg and never past MaxLeanDeg = 32 (Problem 3). Body up = normalize(g up + a_side).
+//   The path      glide-in from the lift top (the unload point) to the entry arc, the spine, then a lead-out to the lift gate. Speed ramps
+//                 from GlideSpeedMps to the skier's speed and back near the end. The spine parameter advances at v / |dP/ds|, so the
+//                 skier's real speed along its winding line is v.
+//   Time budget   at the run's end: another lap only if the time left before the claim deadline covers one more lap (line + ride + run)
+//                 plus HomeMarginFrames (RUNS 3.4 rule 1: 30 game minutes); else home (release at a walk lane).
+// Frames: plan coordinates are (x, z) of Unity's left-handed world, y up. "Right" of a direction t is (t.y, -t.x) (SpineMath.Offset).
+// Pure file: System, Unity.Mathematics and ISpineSource.cs (Burst-safe: the generic members take a struct spine).
+
+using System;
+using System.Collections.Generic;
+using Unity.Mathematics;
+
+namespace SkiResortMod.Systems
+{
+    /// <summary>One skier's line down a spine (not saved: rebuilt from the citizen's hash).</summary>
+    public struct SkiLine
+    {
+        public byte Tier;          // SkiCarrierRules.Tier* (0 green .. 3 double black)
+        public float LaneFrac;     // the line's center across the usable half width, [-1, 1]
+        public float AmpFrac;      // the turn amplitude as a share of the usable half width; |LaneFrac| + AmpFrac <= 1
+        public float WaveM;        // one full left-right turn cycle, m along the spine
+        public float Phase;        // rad
+        public float SpeedMps;     // speed along the line
+        public float LeanCapRad;   // the tier cap (never above MaxLeanDeg)
+        public byte Board;         // SkiCarrierRules.Board*: 0 skis, 1 snowboard regular (left foot forward), 2 snowboard goofy
+        public ushort GearSeed;    // the skis' or board's PseudoRandomSeed (its worn color), SkiCarrierRules.GearSeedOf
+        public ushort PoleSeed;    // the poles' PseudoRandomSeed
+    }
+
+    /// <summary>The arc-length layout of one carrier's trip: glide-in, the spine part, lead-out.</summary>
+    public struct SkiPath
+    {
+        public float SStart;       // entry arc on the spine (the lift top's nearest point)
+        public float SEnd;         // the end arc (the spine's length)
+        public float2 GlideFrom;   // plan point the glide starts at (the unload point)
+        public float GlideLen;     // m; the glide covers s in [SStart - GlideLen, SStart)
+        public float2 OutTo;       // plan point of the lift gate
+        public float OutLen;       // m; the lead-out covers s in (SEnd, SEnd + OutLen]; 0 = none (decided at the end)
+
+        public float Begin => SStart - GlideLen;
+        public float Finish => SEnd + OutLen;
+    }
+
+    /// <summary>A carrier pose in plan plus the body's up (world, y up).</summary>
+    public struct SkiPose
+    {
+        public float2 Position;    // plan
+        public float2 Heading;     // unit, plan
+        public float3 Up;          // the body's up: leaned INTO the turn
+        public float LeanRad;      // signed: + = leaning to the right of the heading
+        public float2 SideAccel;   // the sideways acceleration used (after the cap), m/s2, plan; points to the turn's center
+        public float Stretch;      // |dP/ds|: line meters per spine meter
+        public float SpeedMps;     // speed along the line here
+    }
+
+    public enum BottomChoice : byte { AnotherLap = 0, GoHome = 1 }
+
+    public static class SkiCarrierRules
+    {
+        public const byte TierGreen = 0, TierBlue = 1, TierBlack = 2, TierDoubleBlack = 3;
+        public const int TierCount = 4;
+
+        /// <summary>The approved ability mix, cumulative: green 20 / blue 60 / black 15 / double black 5 (est).</summary>
+        public static readonly float[] MixCumulative = { 0.20f, 0.80f, 0.95f, 1.00f };
+        /// <summary>The lean cap by tier, deg (spike Problem 3, PASS: each cap hit exactly).</summary>
+        public static readonly float[] LeanCapDeg = { 15f, 19f, 23f, 25f };
+        /// <summary>The hard cap above every tier, deg (spike Q12: at 40 a stiff standing body read as falling over).</summary>
+        public const float MaxLeanDeg = 32f;
+        /// <summary>Speed by tier, m/s: 20 / 32 / 44 / 50 km/h (DESIGN-REFERENCES 1.x, weak; est). Each skier draws +-10 %.</summary>
+        public static readonly float[] SpeedMps = { 5.6f, 8.9f, 12.2f, 13.9f };
+        /// <summary>Turn amplitude as a share of the usable half width, min / max by tier: beginners traverse wide, experts turn tight.</summary>
+        public static readonly float[] AmpMin = { 0.55f, 0.35f, 0.15f, 0.08f };
+        public static readonly float[] AmpMax = { 0.85f, 0.60f, 0.35f, 0.20f };
+        /// <summary>One full turn cycle, m, min / max by tier: long traverses for beginners, short turns for experts.</summary>
+        public static readonly float[] WaveMin = { 60f, 36f, 22f, 14f };
+        public static readonly float[] WaveMax = { 90f, 56f, 34f, 22f };
+        /// <summary>How far the lane may sit from the spine, as a share of the room the turns leave: experts keep near the fall line.</summary>
+        public static readonly float[] LaneSpread = { 1.0f, 1.0f, 0.6f, 0.35f };
+        /// <summary>The steepest the line may cross the fall line, as lateral meters per spine meter (tan of the angle: 61 / 54 / 48 /
+        /// 45 deg). On a wide trail the turn length grows so a traverse stays a traverse, not a walk across the slope (FitToRun).</summary>
+        public static readonly float[] MaxCrossSlope = { 1.8f, 1.4f, 1.1f, 1.0f };
+
+        /// <summary>Kept free at each trail edge, m (a body plus skis).</summary>
+        public const float EdgeMarginM = 1.5f;
+        /// <summary>The lane tapers to the spine over this length at each end of the spine part, m (spike Q12: 40 m).</summary>
+        public const float LaneTaperM = 40f;
+        /// <summary>Speed at the glide start and at the lead-out end, m/s, and the ramp length, m.</summary>
+        public const float GlideSpeedMps = 3f;
+        public const float RampM = 30f;
+        /// <summary>Half the second-difference window for heading and acceleration, m. 3 m keeps 0.86 of a 14 m turn's acceleration and
+        /// spreads a 2 m spine vertex over 6 m (spike: 1.5 m made corners cusp).</summary>
+        public const float PoseWindowM = 3f;
+        public const float Gravity = 9.81f;
+
+        /// <summary>A run's nearest spine point may lie this far from the lift top (plan, m) for a glide off the ramp (LiftServedRule's
+        /// fixed-grip ServeRadiusM).</summary>
+        public const float GlideMaxM = 150f;
+        /// <summary>A lift base within this distance of a spine's end (plan, m) takes its skiers into the line.</summary>
+        public const float BottomReachM = 150f;
+        /// <summary>A run is skied from an entry only if at least this much spine is left below it, m.</summary>
+        public const float MinRunM = 60f;
+        /// <summary>Per-segment skier counts (the T3 traffic hook): one bucket per this many meters of spine.</summary>
+        public const float SegmentM = 10f;
+        /// <summary>The uniform spine step the system packs every spine at, m.</summary>
+        public const float PackStepM = 2f;
+
+        /// <summary>Sim frames per movement second (TimeSystem: 262,144 frames a game day; a game hour is about 182 s of movement).</summary>
+        public const float FramesPerSecond = 60f;
+        /// <summary>RUNS 3.4 rule 1: a skier goes home when the time left is under one more lap plus 30 game minutes.</summary>
+        public const uint HomeMarginFrames = 5461;
+        /// <summary>Glide-in, lead-out and the unload in a lap estimate, s.</summary>
+        public const float LapOverheadS = 30f;
+
+        // ================================================================ ability
+
+        /// <summary>The stable skier hash from saved citizen fields (Citizen.m_PseudoRandom, m_BirthDay).</summary>
+        public static uint SkierHash(ushort pseudoRandom, short birthDay) =>
+            math.hash(new uint2(pseudoRandom, unchecked((uint)(ushort)birthDay) ^ 0x5A170000u));
+
+        /// <summary>The tier of a skier hash, by the approved mix.</summary>
+        public static byte TierOf(uint hash)
+        {
+            float u = (hash >> 8) * (1f / 16777216f);
+            for (byte t = 0; t < TierCount - 1; t++)
+                if (u < MixCumulative[t])
+                    return t;
+            return TierDoubleBlack;
+        }
+
+        /// <summary>The skier's own line: lane, turn width and length, phase, speed and lean cap from its tier and hash.</summary>
+        public static SkiLine LineFor(byte tier, uint hash)
+        {
+            int t = math.min((int)tier, TierCount - 1);
+            var r = new Unity.Mathematics.Random(math.hash(new uint2(hash, 0x9E3779B9u)) | 1u);
+            float amp = math.lerp(AmpMin[t], AmpMax[t], r.NextFloat());
+            float room = 1f - amp;
+            return new SkiLine
+            {
+                Tier = (byte)t,
+                AmpFrac = amp,
+                LaneFrac = r.NextFloat(-1f, 1f) * room * LaneSpread[t],
+                WaveM = math.lerp(WaveMin[t], WaveMax[t], r.NextFloat()),
+                Phase = r.NextFloat(0f, 2f * math.PI),
+                SpeedMps = SpeedMps[t] * r.NextFloat(0.9f, 1.1f),
+                LeanCapRad = math.radians(math.min(LeanCapDeg[t], MaxLeanDeg)),
+                Board = BoardOf(hash),
+                GearSeed = GearSeedOf(hash, GearSaltSkisOrBoard),
+                PoleSeed = GearSeedOf(hash, GearSaltPoles),
+            };
+        }
+
+        /// <summary>The line fitted to a run of this typical usable half width (m): the turn length grows until the line crosses the fall
+        /// line no steeper than the tier's MaxCrossSlope (the sine's steepest slope is 2 pi x amplitude / wave).</summary>
+        public static SkiLine FitToRun(SkiLine line, float usableRefM)
+        {
+            int t = math.min((int)line.Tier, TierCount - 1);
+            float ampM = line.AmpFrac * math.max(0f, usableRefM);
+            line.WaveM = math.max(line.WaveM, 2f * math.PI * ampM / MaxCrossSlope[t]);
+            return line;
+        }
+
+        /// <summary>The typical usable half width of a packed spine: the mean over its samples.</summary>
+        public static float UsableRef(float[] half)
+        {
+            if (half == null || half.Length == 0)
+                return 0f;
+            double sum = 0;
+            foreach (float h in half)
+                sum += UsableHalfWidth(h);
+            return (float)(sum / half.Length);
+        }
+
+        /// <summary>Does a run of this rating band (SlopeBand: 0 flat, 1 green .. 4 double black; negative = pending or unrated, read as
+        /// blue) suit this tier? A skier takes runs up to one band above its own (green skier: flat and green).</summary>
+        public static bool BandFits(byte tier, sbyte band)
+        {
+            int b = band < 0 ? 2 : band;
+            return b <= tier + 1;
+        }
+
+        /// <summary>Picks a run index from the candidates' bands: uniform over the ones that fit (by hash), else the easiest one (a skier
+        /// never gets stuck at a top). -1 when there is none.</summary>
+        public static int PickRun(byte tier, IReadOnlyList<sbyte> bands, uint hash)
+        {
+            if (bands == null || bands.Count == 0)
+                return -1;
+            int fits = 0;
+            for (int i = 0; i < bands.Count; i++)
+                if (BandFits(tier, bands[i]))
+                    fits++;
+            if (fits > 0)
+            {
+                int k = (int)(math.hash(new uint2(hash, (uint)bands.Count)) % (uint)fits);
+                for (int i = 0; i < bands.Count; i++)
+                    if (BandFits(tier, bands[i]) && k-- == 0)
+                        return i;
+            }
+            int easiest = 0;
+            for (int i = 1; i < bands.Count; i++)
+                if ((bands[i] < 0 ? 2 : bands[i]) < (bands[easiest] < 0 ? 2 : bands[easiest]))
+                    easiest = i;
+            return easiest;
+        }
+
+        // ================================================================ the line and the pose
+
+        public static float UsableHalfWidth(float halfWidthM) => math.max(0f, halfWidthM - EdgeMarginM);
+
+        /// <summary>The lateral offset at s in the spine part (positive = right), within +-usable.</summary>
+        public static float Lateral(in SkiLine line, in SkiPath path, float s, float usableHalfM)
+        {
+            float edge = math.max(0f, math.min(s - path.SStart, path.SEnd - s));
+            float laneTaper = math.smoothstep(0f, 1f, math.saturate(edge / LaneTaperM));
+            float wave = math.max(1f, line.WaveM);
+            float turnTaper = math.saturate(edge / (wave * 0.5f));
+            float frac = line.LaneFrac * laneTaper +
+                         line.AmpFrac * math.sin(2f * math.PI * (s - path.SStart) / wave + line.Phase) * turnTaper;
+            return frac * usableHalfM;
+        }
+
+        /// <summary>The line's plan point at s (clamped to the path).</summary>
+        public static float2 Point<TSpine>(ref TSpine spine, in SkiLine line, in SkiPath path, float s) where TSpine : ISpineSource
+        {
+            s = math.clamp(s, path.Begin, path.Finish);
+            if (s < path.SStart)
+            {
+                spine.Sample(path.SStart, out float2 entry, out _, out _);
+                float f = path.GlideLen > 1e-3f ? (path.SStart - s) / path.GlideLen : 0f;
+                return math.lerp(entry, path.GlideFrom, math.saturate(f));
+            }
+            if (s > path.SEnd)
+            {
+                spine.Sample(path.SEnd, out float2 end, out _, out _);
+                float f = path.OutLen > 1e-3f ? (s - path.SEnd) / path.OutLen : 0f;
+                return math.lerp(end, path.OutTo, math.saturate(f));
+            }
+            spine.Sample(s, out float2 p, out float2 t, out float half);
+            return SpineMath.Offset(p, t, Lateral(line, path, s, UsableHalfWidth(half)));
+        }
+
+        /// <summary>The speed along the line at s: up from GlideSpeedMps over RampM after the path's begin, down to it over RampM before
+        /// the finish.</summary>
+        public static float SpeedAt(in SkiLine line, in SkiPath path, float s)
+        {
+            float up = math.smoothstep(0f, 1f, math.saturate((s - path.Begin) / RampM));
+            float down = math.smoothstep(0f, 1f, math.saturate((path.Finish - s) / RampM));
+            return math.lerp(GlideSpeedMps, math.max(GlideSpeedMps, line.SpeedMps), math.min(up, down));
+        }
+
+        /// <summary>The carrier pose at s: heading along the line, body up leaned INTO the turn by the sideways acceleration only, capped
+        /// by the tier.</summary>
+        public static SkiPose Pose<TSpine>(ref TSpine spine, in SkiLine line, in SkiPath path, float s) where TSpine : ISpineSource
+        {
+            const float ds = PoseWindowM;
+            float2 p0 = Point(ref spine, line, path, s - ds);
+            float2 p1 = Point(ref spine, line, path, s);
+            float2 p2 = Point(ref spine, line, path, s + ds);
+            float2 d1 = (p2 - p0) / (2f * ds);
+            float2 d2 = (p2 - 2f * p1 + p0) / (ds * ds);
+            float stretch = math.length(d1);
+            float2 h;
+            if (stretch > 1e-4f)
+                h = d1 / stretch;
+            else
+            {
+                spine.Sample(math.clamp(s, 0f, spine.LengthM), out _, out h, out _);
+                stretch = 1f;
+            }
+            float v = SpeedAt(line, path, s);
+            // The curvature vector (the part of d2 across the heading) x v^2: the sideways acceleration, toward the turn's center. The
+            // along-track part is dropped (spike Q12).
+            float2 a = (d2 - h * math.dot(d2, h)) * (v * v / math.max(stretch * stretch, 1e-4f));
+            float cap = math.min(line.LeanCapRad, math.radians(MaxLeanDeg));
+            float maxA = Gravity * math.tan(cap);
+            float am = math.length(a);
+            if (am > maxA)
+                a *= maxA / am;
+            float3 up = math.normalize(new float3(a.x, Gravity, a.y));
+            float lean = math.atan2(math.length(a), Gravity);
+            float2 right = new float2(h.y, -h.x);
+            return new SkiPose
+            {
+                Position = p1,
+                Heading = h,
+                Up = up,
+                LeanRad = math.dot(a, right) >= 0f ? lean : -lean,
+                SideAccel = a,
+                Stretch = math.max(stretch, 0.2f),
+                SpeedMps = v,
+            };
+        }
+
+        /// <summary>The next arc position after dt seconds: the line's real speed is v, so the spine parameter moves v / stretch.</summary>
+        public static float Advance(float s, float dtS, in SkiPose pose) => s + math.max(0f, dtS) * pose.SpeedMps / pose.Stretch;
+
+        // ================================================================ entry and the spine geometry
+
+        /// <summary>The arc of the spine point nearest to <paramref name="point"/> (plan) and its distance. A 2 m scan, then a refine.</summary>
+        public static float NearestArc<TSpine>(ref TSpine spine, float2 point, out float distM) where TSpine : ISpineSource
+        {
+            float len = spine.LengthM;
+            float best = 0f, bestD = float.MaxValue;
+            int n = math.max(1, (int)math.ceil(len / 2f));
+            for (int i = 0; i <= n; i++)
+            {
+                float s = math.min(len, i * 2f);
+                spine.Sample(s, out float2 p, out _, out _);
+                float d = math.distancesq(p, point);
+                if (d < bestD)
+                {
+                    bestD = d;
+                    best = s;
+                }
+            }
+            float lo = math.max(0f, best - 2f), hi = math.min(len, best + 2f);
+            for (int k = 0; k < 24; k++)
+            {
+                float m1 = lo + (hi - lo) / 3f, m2 = hi - (hi - lo) / 3f;
+                spine.Sample(m1, out float2 q1, out _, out _);
+                spine.Sample(m2, out float2 q2, out _, out _);
+                if (math.distancesq(q1, point) <= math.distancesq(q2, point))
+                    hi = m2;
+                else
+                    lo = m1;
+            }
+            float sOut = (lo + hi) * 0.5f;
+            spine.Sample(sOut, out float2 q, out _, out _);
+            distM = math.distance(q, point);
+            return sOut;
+        }
+
+        /// <summary>Full widths from an outline: twice the distance from each spine point to the nearest outline edge.</summary>
+        public static float[] WidthsFromOutline(float2[] points, float2[] outline)
+        {
+            var w = new float[points.Length];
+            int m = outline?.Length ?? 0;
+            for (int i = 0; i < points.Length; i++)
+            {
+                float best = float.MaxValue;
+                for (int j = 0; j < m; j++)
+                {
+                    float2 a = outline[j], b = outline[(j + 1) % m];
+                    float2 ab = b - a;
+                    float t = math.dot(ab, ab) > 1e-9f ? math.saturate(math.dot(points[i] - a, ab) / math.dot(ab, ab)) : 0f;
+                    best = math.min(best, math.distancesq(points[i], a + ab * t));
+                }
+                w[i] = m > 0 ? 2f * math.sqrt(best) : 0f;
+            }
+            return w;
+        }
+
+        /// <summary>Smooths widths without ever raising one: a moving minimum over +-k, then a moving mean of that over +-k (each mean
+        /// value is a mean of minima that all include the point's own raw width, so it never exceeds it). In place.</summary>
+        public static void ErodeBlur(float[] w, int k)
+        {
+            int n = w.Length;
+            if (n == 0 || k <= 0)
+                return;
+            var eroded = new float[n];
+            for (int i = 0; i < n; i++)
+            {
+                float m = float.MaxValue;
+                for (int j = math.max(0, i - k); j <= math.min(n - 1, i + k); j++)
+                    m = math.min(m, w[j]);
+                eroded[i] = m;
+            }
+            for (int i = 0; i < n; i++)
+            {
+                float sum = 0f;
+                int c = 0;
+                for (int j = math.max(0, i - k); j <= math.min(n - 1, i + k); j++)
+                {
+                    sum += eroded[j];
+                    c++;
+                }
+                w[i] = math.min(w[i], sum / c);
+            }
+        }
+
+        /// <summary>Reverses the points (and widths) so the first is the end nearer to the run's top point. True when it reversed.</summary>
+        public static bool OrientDownhill(float2[] points, float[] widths, float2 topXZ)
+        {
+            int n = points.Length;
+            if (n < 2 || math.distancesq(points[0], topXZ) <= math.distancesq(points[n - 1], topXZ))
+                return false;
+            Array.Reverse(points);
+            if (widths != null)
+                Array.Reverse(widths);
+            return true;
+        }
+
+        /// <summary>Resamples any spine at a uniform step (the last step adjusted so the length is exact): positions and half widths.</summary>
+        public static void Resample<TSpine>(ref TSpine spine, float stepM, out float2[] pos, out float[] half, out float step)
+            where TSpine : ISpineSource
+        {
+            float len = spine.LengthM;
+            int n = math.max(2, (int)math.ceil(len / math.max(0.1f, stepM)) + 1);
+            step = len / (n - 1);
+            pos = new float2[n];
+            half = new float[n];
+            for (int i = 0; i < n; i++)
+            {
+                spine.Sample(math.min(len, i * step), out pos[i], out _, out half[i]);
+            }
+        }
+
+        /// <summary>Smoothing passes over the packed positions ([1/4, 1/2, 1/4], ends fixed) and the width erode / blur radius (samples).</summary>
+        public const int PackSmoothPasses = 2;
+        public const int PackWidthRadius = 3;
+
+        /// <summary>Packs any spine for the carriers: a uniform PackStepM resample, light smoothing of the positions (a polyline corner
+        /// would cusp an offset line), per-vertex tangents (central differences, so a lateral offset is continuous across vertices) and
+        /// half widths that never exceed the source's (ErodeBlur).</summary>
+        public static void Pack<TSpine>(ref TSpine spine, out float2[] pos, out float2[] tan, out float[] half, out float step)
+            where TSpine : ISpineSource
+        {
+            Resample(ref spine, PackStepM, out pos, out half, out step);
+            int n = pos.Length;
+            var tmp = new float2[n];
+            for (int pass = 0; pass < PackSmoothPasses; pass++)
+            {
+                tmp[0] = pos[0];
+                tmp[n - 1] = pos[n - 1];
+                for (int i = 1; i < n - 1; i++)
+                    tmp[i] = 0.25f * pos[i - 1] + 0.5f * pos[i] + 0.25f * pos[i + 1];
+                Array.Copy(tmp, pos, n);
+            }
+            tan = new float2[n];
+            for (int i = 0; i < n; i++)
+                tan[i] = SpineMath.Tangent(pos[math.max(0, i - 1)], pos[math.min(n - 1, i + 1)]);
+            ErodeBlur(half, PackWidthRadius);
+        }
+
+        /// <summary>The uniform-step lookup shared by UniformSpine (host) and SkiCarrierSystem's packed spine (Burst): sample index i and
+        /// fraction t for arc s.</summary>
+        public static void Locate(float s, float step, int count, float length, out int i, out float t)
+        {
+            if (count < 2 || step <= 1e-6f)
+            {
+                i = 0;
+                t = 0f;
+                return;
+            }
+            float f = math.clamp(s, 0f, length) / step;
+            i = math.min((int)f, count - 2);
+            t = math.saturate(f - i);
+        }
+
+        public static int SegmentCount(float lengthM) => math.max(1, (int)math.ceil(lengthM / SegmentM));
+
+        public static int SegmentOf(float s, float lengthM) => math.clamp((int)(s / SegmentM), 0, SegmentCount(lengthM) - 1);
+
+        /// <summary>Even-odd point-in-polygon (dev check and the host tests: lanes inside the run edges).</summary>
+        public static bool InsidePolygon(float2 p, float2[] ring)
+        {
+            bool inside = false;
+            for (int i = 0, j = ring.Length - 1; i < ring.Length; j = i++)
+            {
+                float2 a = ring[i], b = ring[j];
+                if ((a.y > p.y) != (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x)
+                    inside = !inside;
+            }
+            return inside;
+        }
+
+        // ================================================================ the time budget (RUNS 3.2 / 3.4)
+
+        /// <summary>Sim frames one more lap takes: the line wait, the ride up, the overhead and the run down.</summary>
+        public static uint LapFrames(float lineWaitS, float liftLengthM, float liftSpeedMps, float runLengthM, float skiSpeedMps)
+        {
+            float s = math.max(0f, lineWaitS) + math.max(0f, liftLengthM) / math.max(0.5f, liftSpeedMps) + LapOverheadS +
+                      math.max(0f, runLengthM) / math.max(1f, skiSpeedMps);
+            return (uint)math.min(s * FramesPerSecond, 1e9f);
+        }
+
+        /// <summary>The line wait in seconds: riders ahead over the lift's seats per second (seats per carrier x speed / spacing).</summary>
+        public static float LineWaitS(int ridersAhead, int seatsPerCarrier, float speedMps, float spacingM)
+        {
+            float perS = math.max(1, seatsPerCarrier) * math.max(0.1f, speedMps) / math.max(1f, spacingM);
+            return math.max(0, ridersAhead) / perS;
+        }
+
+        /// <summary>The decision at a run's end. No deadline, a closed lift or too little time: home. Wrap-safe (signed frame difference).</summary>
+        public static BottomChoice AtBottom(uint now, uint deadline, bool hasDeadline, uint lapFrames, bool liftAccepts)
+        {
+            if (!hasDeadline || !liftAccepts)
+                return BottomChoice.GoHome;
+            long left = unchecked((int)(deadline - now));
+            return left >= (long)lapFrames + HomeMarginFrames ? BottomChoice.AnotherLap : BottomChoice.GoHome;
+        }
+
+        // ================================================================ snowboarders and the body frame (DECISIONS 718)
+
+        public const byte BoardNone = 0, BoardRegular = 1, BoardGoofy = 2;
+        /// <summary>The share of riders on a snowboard (PLAN-1.1 W10: 25 %, est; S2 decides the real mix).</summary>
+        public const float BoarderShare = 0.25f;
+        /// <summary>The goofy share among boarders (left foot back). ESTIMATE, unverified: roughly a third of riders are goofy.</summary>
+        public const float GoofyShare = 0.35f;
+
+        /// <summary>The forward body tilt of a skier about the boot midpoint, deg (DECISIONS 718: 5-10, 7 picked).</summary>
+        public const float ForwardTiltDeg = 7f;
+        /// <summary>How much of the slope pitch the body follows (0 = plumb, 1 = square to the slope). With the 7 deg tilt the boot soles
+        /// then pitch at most 7 deg off the skis from flat to 35 deg (0.6 = 1 - 2 x 7 / 35): SC-12 keeps them within 0.03 m. A dev override
+        /// (bridge `skier pose` slope) for the photo verdict.</summary>
+        public const float BodySlopeShare = 0.6f;
+        /// <summary>A boarder's forward tilt, deg: none (the glide clip bends the knees itself).</summary>
+        public const float BoardTiltDeg = 0f;
+        /// <summary>A boarder's body yaw from the travel direction, deg, regular (goofy = minus this). +90 = facing the right of the
+        /// travel, the regular rider's toe side. UNVERIFIED for the glide clip's own facing: checked in the slot, a dev override.</summary>
+        public const float BoardBodyYawDeg = 90f;
+        /// <summary>The board mesh yawed 180 deg more (DECISIONS 719 slot, 2026-12-04): without it the highbacks stood on the toe side
+        /// (SkiSkierBoardA has them at the mesh +x, bounds x -0.147..0.176, the side a regular rider faces).</summary>
+        public const bool BoardMeshFlip = true;
+        /// <summary>The half length of the terrain probe for the slope pitch, m (the skis' 1.5 m).</summary>
+        public const float SlopeProbeM = 1.5f;
+
+        /// <summary>The board role of a skier hash: BoarderShare of riders board, GoofyShare of those goofy (bits independent of the tier).</summary>
+        public static byte BoardOf(uint hash)
+        {
+            // Random over a second hash, not the raw bits: the raw hash bits leaned on the tier (2.4 points in SC-13).
+            var r = new Unity.Mathematics.Random(math.hash(new uint2(hash, 0xB0A2D5EDu)) | 1u);
+            r.NextUInt();
+            float u = r.NextFloat();
+            if (u >= BoarderShare)
+                return BoardNone;
+            return u < BoarderShare * GoofyShare ? BoardGoofy : BoardRegular;
+        }
+
+        /// <summary>The slope pitch along the heading from two terrain points behind and ahead, rad: + = downhill ahead.</summary>
+        public static float SlopeDown(float3 behind, float3 ahead) =>
+            math.atan2(behind.y - ahead.y, math.max(1e-3f, math.distance(behind.xz, ahead.xz)));
+
+        /// <summary>The body's rotation about the boot midpoint (the carrier origin). Built in this order: heading + lean (the carrier pose,
+        /// <paramref name="fwdH"/> plan heading, <paramref name="up"/> the leaned up), then a pitch about the body's side axis of
+        /// slopeShare x slope + tilt (forward = the top moves ahead), then the boarder's yaw about the pitched up. With pitch 0 and yaw 0
+        /// it is S1a's LookRotation(fwdH, up) exactly.</summary>
+        public static quaternion BodyRotation(float3 fwdH, float3 up, float slopeDownRad, float slopeShare, float tiltRad, float yawRad)
+        {
+            quaternion r = quaternion.LookRotationSafe(fwdH, up);
+            float pitch = slopeShare * slopeDownRad + tiltRad;
+            if (pitch != 0f)
+                r = math.mul(r, quaternion.RotateX(pitch));   // local X = the side axis; +angle tips the up toward +Z (forward)
+            if (yawRad != 0f)
+                r = math.mul(r, quaternion.RotateY(yawRad));
+            return r;
+        }
+
+        /// <summary>The body yaw of a board role, rad (0 for skis). Regular faces the right of the travel, goofy the left.</summary>
+        public static float BoardYawRad(byte board, float regularYawDeg) =>
+            board == BoardRegular ? math.radians(regularYawDeg) : board == BoardGoofy ? -math.radians(regularYawDeg) : 0f;
+
+        /// <summary>The board's yaw on the ski frame, rad: nose = travel. A goofy rider's board is the twin mesh yawed 180 deg so its toe side
+        /// faces the rider (SNOWBOARD-ASSET-SPEC). <paramref name="flip"/> adds 180 deg when the first import shows the toe side mirrored.</summary>
+        public static float BoardMeshYawRad(byte board, bool flip) =>
+            (board == BoardGoofy ? math.PI : 0f) + (flip ? math.PI : 0f);
+
+        // ================================================================ the gear seam (A1: no mesh ships before the owner's verdict)
+
+        /// <summary>The skis' pose under a carrier pose (the spike Q11 rule, mechanics PASS with a stand-in): origin at the foot point
+        /// (the carrier's position), forward pitched along the slope from <paramref name="behind"/> to <paramref name="ahead"/> (terrain
+        /// points 1.5 m either side along the heading), side axis from the body's up, so the skis are edged INTO the turn by the lean.
+        /// Returns the forward and up axes; the caller builds the rotation (LookRotation(forward, up)).</summary>
+        public static void SkisAxes(float3 behind, float3 ahead, float3 bodyUp, out float3 forward, out float3 up)
+        {
+            float3 sf = math.normalizesafe(ahead - behind, new float3(0f, 0f, 1f));
+            float3 side = math.normalizesafe(math.cross(bodyUp, sf), math.cross(new float3(0f, 1f, 0f), sf));
+            forward = sf;
+            up = math.normalizesafe(math.cross(sf, side), bodyUp);
+        }
+
+        // ================================================================ the cross slope (2026-12-04, after the DECISIONS 719 slot)
+
+        /// <summary>How much of the cross slope the rider stack (body, skis or board, poles) rolls with: 1 = square to the terrain across
+        /// the travel. The lean adds on top; StackRoll clamps the sum at MaxLeanDeg.</summary>
+        public const float CrossSlopeShare = 1f;
+        /// <summary>The board's widest half width, m (cs2_bldg BOARD_STATIONS: 0.146 at s 0.11 and 0.89): the edge that sinks first.</summary>
+        public const float BoardEdgeHalfM = 0.146f;
+        /// <summary>The most a board (and its rider) is lifted off the foot point along the terrain normal, m. The lift is BoardEdgeHalfM x
+        /// sin(the board's roll against the terrain), so a flat glide gets none.</summary>
+        public const float BoardLiftMaxM = 0.03f;
+
+        /// <summary>The terrain normal from the four probes around the foot point (behind / ahead along the heading, left / right across it).
+        /// It is exactly square to ahead - behind, the skis' forward.</summary>
+        public static float3 TerrainNormal(float3 behind, float3 ahead, float3 left, float3 right) =>
+            math.normalizesafe(math.cross(ahead - behind, right - left), new float3(0f, 1f, 0f));
+
+        /// <summary>The cross slope about the plan heading, rad: + = the terrain falls to the right of the travel (its normal tips right,
+        /// the lean's sign convention).</summary>
+        public static float CrossSlope(float3 normal, float3 fwdH) =>
+            math.atan2(math.dot(normal, new float3(fwdH.z, 0f, -fwdH.x)), normal.y);
+
+        /// <summary>The rider stack's roll about the plan heading, rad: the lean plus CrossSlopeShare x the cross slope, never past
+        /// MaxLeanDeg either way.</summary>
+        public static float StackRoll(float leanRad, float crossRad)
+        {
+            float cap = math.radians(MaxLeanDeg);
+            return math.clamp(leanRad + CrossSlopeShare * crossRad, -cap, cap);
+        }
+
+        /// <summary>The up rolled about the plan heading <paramref name="fwdH"/> by <paramref name="rollRad"/> (+ = toward the right).
+        /// With the cross slope 0 it is Pose's leaned up.</summary>
+        public static float3 RollUp(float3 fwdH, float rollRad) =>
+            new float3(fwdH.z, 0f, -fwdH.x) * math.sin(rollRad) + new float3(0f, math.cos(rollRad), 0f);
+
+        /// <summary>The skis' or the board's axes on the terrain: forward along the slope chord, up = the terrain normal rolled about the
+        /// forward by <paramref name="relRollRad"/> (the stack roll minus the cross slope: the lean the terrain leaves, + = right).</summary>
+        public static void GearAxes(float3 behind, float3 ahead, float3 normal, float relRollRad, out float3 forward, out float3 up)
+        {
+            forward = math.normalizesafe(ahead - behind, new float3(0f, 0f, 1f));
+            float3 side = math.normalizesafe(math.cross(normal, forward), new float3(forward.z, 0f, -forward.x));
+            up = math.normalize(normal * math.cos(relRollRad) + side * math.sin(relRollRad));
+        }
+
+        /// <summary>The board's lift off the foot point, m: its widest edge's sink at this roll against the terrain, at most BoardLiftMaxM.</summary>
+        public static float BoardLift(float relRollRad) => math.min(BoardLiftMaxM, BoardEdgeHalfM * math.sin(math.abs(relRollRad)));
+
+        // ================================================================ gear colors (2026-12-04: every piece was the first color)
+
+        /// <summary>PseudoRandomSeed.kColorVariation (decompile 1.7.0f1 Game.Common/PseudoRandomSeed.cs:19).</summary>
+        public const uint ColorVariationReason = 47969u;
+        /// <summary>The worn colors per gear mesh (ColorProperties m_ColorVariations of SkiSkier{Skis,Board,Poles}A).</summary>
+        public const int GearColorCount = 6;
+        /// <summary>Per-piece salts for GearSeedOf: the skis or board and the poles pick independently.</summary>
+        public const uint GearSaltSkisOrBoard = 0x6A09E667u, GearSaltPoles = 0xBB67AE85u;
+
+        /// <summary>A gear entity's PseudoRandomSeed from the rider hash (citizen based, so stable over reloads) and a piece salt.</summary>
+        public static ushort GearSeedOf(uint hash, uint salt) => (ushort)(math.hash(new uint2(hash, salt)) >> 8);
+
+        /// <summary>The color variation the game picks for a gear seed: MeshColorSystem draws from
+        /// GetRandom(kColorVariation | subMesh.m_RandomSeed &lt;&lt; 16) (MeshColorSystem.cs:569; m_RandomSeed is 0 for a one-mesh object,
+        /// ObjectInitializeSystem.cs:1368-1373), then keeps variation i with probability 100 / (100 (i + 1)) (SetColor, :797-806; every
+        /// variation has m_Probability 100 and no sync flags, ColorProperties.cs:149-151). GetRandom is
+        /// Random(max(1, seed ^ reason)) and two NextUInt (PseudoRandomSeed.cs).</summary>
+        public static int GearColorIndex(ushort seed, int variations)
+        {
+            var r = new Unity.Mathematics.Random(math.max(1u, seed ^ ColorVariationReason));
+            r.NextUInt();
+            r.NextUInt();
+            int pick = 0, total = 0;
+            for (int i = 0; i < variations; i++)
+            {
+                total += 100;
+                if (r.NextInt(total) < 100)
+                    pick = i;
+            }
+            return pick;
+        }
+    }
+
+    /// <summary>A packed spine over managed arrays (the host twin of SkiCarrierSystem's Burst spine; same Locate, same interpolation):
+    /// positions and half widths linear between samples, the tangent interpolated between the vertex tangents.</summary>
+    public struct UniformSpine : ISpineSource
+    {
+        public float2[] Pos;
+        public float2[] Tan;
+        public float[] Half;
+        public float Step;
+
+        public UniformSpine(float2[] pos, float2[] tan, float[] half, float step)
+        {
+            Pos = pos;
+            Tan = tan;
+            Half = half;
+            Step = step;
+        }
+
+        /// <summary>Packs a source spine (SkiCarrierRules.Pack).</summary>
+        public static UniformSpine Of<TSpine>(ref TSpine source) where TSpine : ISpineSource
+        {
+            SkiCarrierRules.Pack(ref source, out float2[] pos, out float2[] tan, out float[] half, out float step);
+            return new UniformSpine(pos, tan, half, step);
+        }
+
+        public float LengthM => Pos == null || Pos.Length < 2 ? 0f : Step * (Pos.Length - 1);
+
+        public void Sample(float s, out float2 position, out float2 tangent, out float halfWidthM)
+        {
+            SkiCarrierRules.Locate(s, Step, Pos.Length, LengthM, out int i, out float t);
+            if (Pos.Length < 2)
+            {
+                position = Pos.Length > 0 ? Pos[0] : float2.zero;
+                tangent = new float2(0f, 1f);
+                halfWidthM = Half.Length > 0 ? Half[0] : 0f;
+                return;
+            }
+            position = math.lerp(Pos[i], Pos[i + 1], t);
+            tangent = math.normalizesafe(math.lerp(Tan[i], Tan[i + 1], t), SpineMath.Tangent(Pos[i], Pos[i + 1]));
+            halfWidthM = math.lerp(Half[i], Half[i + 1], t);
+        }
+    }
+}
