@@ -116,11 +116,15 @@
  *      R19 an element argument of <LocText> / <LocalizedString> (directly, through ?: && || ??, or one same-file variable) is a
  *         loc component (LOC_ARG_COMPONENTS). The game renders it through its type's renderString and prints "[name/]" for any
  *         other component (2026-11-02: "Car spaces at [_i/]" while LocText had no renderString).
+ *      R20 (wave 3, DECISIONS 745 call 2) an <InputActionConsumer> with a Back action stands aside for the game's own Esc: the
+ *         component that renders it reads game.activeGameScreen$ and game.activeGamePanel$ and passes a disabled= attribute. The
+ *         wave-2 slot saw our Esc close the map and the hub behind an open pause menu. A source with such a consumer that the walk
+ *         does not see FAILS too (matcher drift). PIPELINE.md "Esc in the hub".
  *      R-icon (icon scheme, hub contract 40) an entry whose English holds an icon tag (`<icon:NAME>` / `<mark:NAME>`) is referenced only
  *         as the `entry` prop of <IconText> (src/hub/iconText.tsx), and t() / translate() on it FAILS: anything else prints the tag. R13
  *         accepts <IconText entry={...}> for a placeholder entry as it accepts <LocText>, and R19 checks its `args`. The text side of the
  *         rule (NAME in HUB_ICON, the word keys, tag positions, the 10-word missing lines, the SVG colors) is tools/test-hub-rules.js T42.
- *      `node tools/check-bundle.js --contract-only` runs R1-R7, R10 and R11-R19 plus the source lint without a bundle.
+ *      `node tools/check-bundle.js --contract-only` runs R1-R7, R10 and R11-R20 plus the source lint without a bundle.
  *      `--hub-cs=`, `--catalog-cs=`, `--locale=`, `--lock=`, `--src=` and `--cs-dir=` point the checks at other files (fault
  *      tests). The gate reports any override as a WARNING.
  *
@@ -1486,7 +1490,12 @@ function checkContract(errors, warnings, report, opts = {}) {
   const fixer = lintFixerRules(ts, parsed, entryMaps, errors);
   report.push(`contract R11-R14: ${fixer.panelRefs} panel-binding reference(s) in ${PANEL_FILES.size} panel file(s); ` +
     `${fixer.hookFns} function(s) hook-order checked; ${fixer.fmtRefs} placeholder-entry reference(s); ` +
-    `${fixer.createCalls} createElement/jsx call(s); ${fixer.visible} visible JSX string(s) checked; ${fixer.locArgs} placeholder element argument(s) (R19); ${fixer.iconRefs} icon-tag entry reference(s) (R-icon)`);
+    `${fixer.createCalls} createElement/jsx call(s); ${fixer.visible} visible JSX string(s) checked; ${fixer.locArgs} placeholder element argument(s) (R19); ${fixer.iconRefs} icon-tag entry reference(s) (R-icon); ` +
+    `${fixer.backConsumers} Back <InputActionConsumer>(s) checked for the game's screens and panels (R20)`);
+  // R20 must never pass by not seeing: a source that names InputActionConsumer and a Back action while the walk found none is drift
+  if (fixer.backConsumers === 0 && parsed.some(({ sf }) => /<InputActionConsumer\b/.test(sf.text) && /\bBack\s*:/.test(sf.text))) {
+    errors.push("contract R20: a source renders <InputActionConsumer> with a Back action, but the walk found none - the rule's matcher drifted (rule R20)");
+  }
 
   const edge = lintPanelEdgeFocus(ts, parsed, errors);
   report.push(`contract R15: ${edge.edges} Panel header/footer slot(s); ${edge.buttons} focusable cs2/ui JSX element(s) ` +
@@ -1538,7 +1547,7 @@ function checkContract(errors, warnings, report, opts = {}) {
  * Returns counters for the report line.
  */
 function lintFixerRules(ts, parsed, entryMaps, errors) {
-  const out = { panelRefs: 0, hookFns: 0, fmtRefs: 0, createCalls: 0, visible: 0, alwaysMountedImports: 0, locArgs: 0, iconRefs: 0 };
+  const out = { panelRefs: 0, hookFns: 0, fmtRefs: 0, createCalls: 0, visible: 0, alwaysMountedImports: 0, locArgs: 0, iconRefs: 0, backConsumers: 0 };
   const isHookName = (n) => /^use[A-Z0-9]/.test(n);
   const isFn = (n) => ts.isFunctionDeclaration(n) || ts.isFunctionExpression(n) || ts.isArrowFunction(n) ||
     ts.isMethodDeclaration(n) || ts.isGetAccessorDeclaration(n) || ts.isSetAccessorDeclaration(n) || ts.isConstructorDeclaration(n);
@@ -1721,6 +1730,28 @@ function lintFixerRules(ts, parsed, entryMaps, errors) {
                 errors.push(`${at(el)}: <${name}> is an argument of <${tag}> at ${at(node)} - the game turns an element argument into text through its type's renderString and prints "[${name}/]" for anything else; pass a string or one of ${[...LOC_ARG_COMPONENTS].join(", ")} (rule R19)`);
               }
             }
+          }
+        }
+      }
+
+      // R20: a Back consumer stands aside for the game's screens and panels (wave 3, DECISIONS 745 call 2; PIPELINE "Esc in the hub")
+      if (ts.isJsxAttribute(node) && node.name.getText(sf) === "actions" && node.initializer && ts.isJsxExpression(node.initializer)) {
+        const owner = node.parent && node.parent.parent;
+        const tag = owner && (ts.isJsxOpeningElement(owner) || ts.isJsxSelfClosingElement(owner)) ? owner.tagName.getText(sf) : "";
+        const obj = node.initializer.expression;
+        const back = tag === "InputActionConsumer" && obj && ts.isObjectLiteralExpression(obj) &&
+          obj.properties.some((p) => p.name && (ts.isIdentifier(p.name) || ts.isStringLiteral(p.name)) && p.name.text === "Back");
+        if (back) {
+          out.backConsumers++;
+          let fn = owner.parent;
+          while (fn && !isFn(fn)) fn = fn.parent;
+          const body = fn ? fn.getText(sf) : sf.text;
+          const missing = ["game.activeGameScreen$", "game.activeGamePanel$"].filter((b) => !body.includes(b));
+          const hasDisabled = owner.attributes.properties.some((a) => ts.isJsxAttribute(a) && a.name.getText(sf) === "disabled");
+          if (missing.length > 0 || !hasDisabled) {
+            errors.push(`${at(owner)}: an <InputActionConsumer> with a Back action must stand aside for the game's own Esc: its component reads ` +
+              `game.activeGameScreen$ and game.activeGamePanel$ (pause menu, Options, Save / Load, a vanilla panel) and passes them into ` +
+              `disabled=; missing: ${[...missing, ...(hasDisabled ? [] : ["disabled="])].join(", ")} (rule R20)`);
           }
         }
       }

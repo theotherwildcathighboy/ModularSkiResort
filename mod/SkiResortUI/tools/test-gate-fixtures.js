@@ -8,6 +8,7 @@
 *   R11  an always-mounted file (hub/HubRoot.tsx) importing a panel component (StatusBlock)
 *   R15  a hub cs2/ui Button without focusKey={FOCUS_DISABLED} (the Runs view piste-map toggle)
 *   R19  a plain element (<span>) as a LocText argument through a variable (the Guests view lodge name)
+*   R20  a Back <InputActionConsumer> that no longer reads game.activeGamePanel$ (the trail map's HubEscape)
 * Nothing under mod/ or src/ changes. The faults live only in the temp copies.
 * Usage: node tools/test-gate-fixtures.js      -> `test-gate-fixtures: N fixture(s), failures=0` (exit 0)
 */
@@ -108,6 +109,16 @@ function main() {
     const r6 = runGate(f6.cs, f6.src);
     expect(r6.code !== 0 && /HUB_LOC\.statusTipRule holds an icon tag and is used outside <IconText entry=\{\.\.\.\}>.*rule R-icon/.test(r6.text),
       `R-icon fixture did not fail with the icon-tag message (exit ${r6.code})`);
+
+    // R20: the hub's Esc consumer must stand aside for vanilla screens and panels. This copy drops the panel read from HubEscape,
+    // so Esc with the Economy panel open would close the hub instead of the panel.
+    const f7 = fresh("r20");
+    const map = path.join(f7.src, "hub", "TrailMap.tsx");
+    edit(map, "  const panel = useValue(game.activeGamePanel$);\n", "");
+    edit(map, " || screen !== GAME_SCREEN_MAIN || panel != null;", " || screen !== GAME_SCREEN_MAIN;");
+    const r7 = runGate(f7.cs, f7.src);
+    expect(r7.code !== 0 && /src\/hub\/TrailMap\.tsx:\d+: .*game\.activeGamePanel\$.*rule R20/.test(r7.text),
+      `R20 fixture did not fail with the Esc-consumer message (exit ${r7.code})`);
   } finally {
     try { fs.rmSync(tmp, { recursive: true, force: true }); } catch { /* temp dir: leave it */ }
   }
