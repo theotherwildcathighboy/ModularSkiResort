@@ -10,6 +10,9 @@
 // "// LANEOBJECT-OK: <reason>" on the write. A walker left in its old lane's buffer stays there as a stale entry, a dead one once it is
 // deleted; the round 3 control placement did that to 300 walkers and the game exited silently seconds after they were deleted.
 // It scans the mod and tools/testbridge (the dev seams place creatures too).
+// Rule LANEBOUND (r8 perf): a NearestOnCubic call (a curve walk, ~80 curve points) has SkiCustodyRules.LowerBoundXZ on its line or the
+// 3 lines above (skip a lane whose bound already loses), or carries "// LANEBOUND-OK: <reason>". The release pick walked ~1,000 base-ring
+// lanes per release without it: the ~7 ms and ~28 ms skier spikes (WAVE1-MERGE 5.11).
 // (The SPARE-OK rule on `new SkiCustodyVehicle(` is tools/check-spare-rule.js, SPARERULE.)
 // Heuristic by identifier names (a grep, not a type check): name a creature variable after what it is. --self-test runs the rules on
 // fixed lines.
@@ -115,6 +118,22 @@ function checkSeat(file, text) {
   return out;
 }
 
+const curveWalk = /\bNearestOnCubic\s*\(/;
+const curveDef = /\bstatic\s+float3\s+NearestOnCubic\s*\(/;
+const laneBound = /\bLowerBoundXZ\s*\(/;
+function checkLaneBound(file, text) {
+  const out = [], lines = text.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (line.trim().startsWith("//") || !curveWalk.test(line.replace(/\/\/.*$/, "")) || curveDef.test(line) || /LANEBOUND-OK:/.test(line))
+      continue;
+    if (!laneBound.test(lines.slice(Math.max(0, i - 3), i + 1).join("\n")))
+      out.push(`LANEBOUND ${file}:${i + 1}: a curve walk (NearestOnCubic) without a LowerBoundXZ skip on its line or the 3 above ` +
+               `(or "// LANEBOUND-OK: <reason>")`);
+  }
+  return out;
+}
+
 function walk(dir, out) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     const p = path.join(dir, e.name);
@@ -177,8 +196,19 @@ if (process.argv.includes("--self-test")) {
     const got = checkSeat("X.cs", text).length;
     if (got !== want) { console.error(`check-custody self-test (seat): ${JSON.stringify(text)}: ${got} findings, want ${want}`); bad++; }
   }
+  const boundCases = [
+    // the pre-r8 base pick: one curve walk per lane
+    ["for (int i = 0; i < baseLanes.Count; i++)\n{\n    WalkLane l = baseLanes[i];\n    float3 p = NearestOnCubic(l.A, l.B, l.C, l.D, composed, out _);\n}", 1],
+    ["for (int i = 0; i < baseLanes.Count; i++)\n{\n    WalkLane l = baseLanes[i];\n    if (LowerBoundXZ(l, composed) > best) continue;\n    float3 p = NearestOnCubic(l.A, l.B, l.C, l.D, composed, out _);\n}", 0],
+    ["float3 q = SkiCustodyRules.NearestOnCubic(a, b, c, d, p, out _);   // LANEBOUND-OK: one lane, not a loop", 0],
+    ["public static float3 NearestOnCubic(float3 a, float3 b, float3 c, float3 d, float3 p, out float t)", 0],
+  ];
+  for (const [text, want] of boundCases) {
+    const got = checkLaneBound("X.cs", text).length;
+    if (got !== want) { console.error(`check-custody self-test (lane bound): ${JSON.stringify(text)}: ${got} findings, want ${want}`); bad++; }
+  }
   if (bad) process.exit(1);
-  console.log(`check-custody self-test: PASS (${cases.length + resetCases.length + laneCases.length + seatCases.length} cases)`);
+  console.log(`check-custody self-test: PASS (${cases.length + resetCases.length + laneCases.length + seatCases.length + boundCases.length} cases)`);
   process.exit(0);
 }
 
@@ -187,7 +217,8 @@ const files = walk(root, []);
 for (const file of files) {
   const text = fs.readFileSync(file, "utf8");
   failures.push(...check(path.relative(root, file), text), ...checkReset(path.relative(root, file), text),
-                ...checkLaneObject(path.relative(root, file), text), ...checkSeat(path.relative(root, file), text));
+                ...checkLaneObject(path.relative(root, file), text), ...checkSeat(path.relative(root, file), text),
+                ...checkLaneBound(path.relative(root, file), text));
 }
 const bridgeRoot = path.join(__dirname, "testbridge");
 const bridgeFiles = fs.existsSync(bridgeRoot) ? walk(bridgeRoot, []) : [];
@@ -200,4 +231,4 @@ if (failures.length) {
   process.exit(1);
 }
 console.log(`check-custody: PASS (${files.length} mod + ${bridgeFiles.length} bridge files; creature deletes only in ${[...owners].join(" / ")}; ` +
-            `every release resets the walker; every placement leaves its old lane; every seat clears Disembarking and skips walking groups)`);
+            `every release resets the walker; every placement leaves its old lane; every seat clears Disembarking and skips walking groups; every curve walk is bound-pruned)`);
