@@ -567,8 +567,13 @@ namespace SkiResortMod.Systems
             m_DelRingsFrame = m_Frame;
             m_DelTracks.Clear();
             m_DelRings.Clear();
+            AddTrailCatTrackRings();   // T2b: trail cat tracks
             if (m_RunPrefab == Entity.Null)
+            {
+                if (m_DelArmed != Entity.Null && !m_DelTracks.Contains(m_DelArmed))
+                    m_DelArmed = Entity.Null;
                 return;
+            }
             using (var runs = m_RunAreaQuery.ToEntityArray(Allocator.Temp))
             using (var prefabs = m_RunAreaQuery.ToComponentDataArray<PrefabRef>(Allocator.Temp))
             {
@@ -1203,6 +1208,11 @@ namespace SkiResortMod.Systems
                     GradeMsg.Of("TOO_STEEP", ("SHORT", math.ceil(m_Prof.ShortfallM))));
                 return;
             }
+            if (TrailOutput)
+            {
+                BuildTrail();   // T2b: a spine trail (CatTrackGradeToolSystem.Trails.cs)
+                return;
+            }
             if (m_RunPrefab == Entity.Null)
                 m_RunPrefab = m_Catalog.EntityOf(SkiCatalog.Names.RunCatTrack);
             if (m_RunPrefab == Entity.Null)
@@ -1367,6 +1377,7 @@ namespace SkiResortMod.Systems
             }
             if (changed == 0)
             {
+                m_AlreadyFits = true;
                 Say($"Grade [apply:{label}]: nothing to change — the ground already fits", GradeMsg.Of("ALREADY_FITS"));
                 return false;
             }
@@ -1454,6 +1465,12 @@ namespace SkiResortMod.Systems
         /// reused).</summary>
         public bool DeleteTrack(Entity e, string why)
         {
+            if (IsTrailCatTrack(e))
+            {
+                Trails.RequestDelete(e, "cat track tool: " + why);   // T2b: a trail goes through TrailSystem (its fee refunded, undoable)
+                Mod.Log.Info($"Grade [delete]: cat-track trail {Describe(e)} queued for delete ({why}); the ground stays graded");
+                return true;
+            }
             if (m_RunPrefab == Entity.Null && m_Catalog != null)
                 m_RunPrefab = m_Catalog.EntityOf(SkiCatalog.Names.RunCatTrack);
             if (!IsCatTrack(e))

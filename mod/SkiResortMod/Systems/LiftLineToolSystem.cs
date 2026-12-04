@@ -2062,7 +2062,7 @@ namespace SkiResortMod.Systems
             Say($"LiftLine [build]: {nodes.Count - 1} course(s) emitted for {nodes.Count - 2} tower(s), {Describe(m_Base)} -> " +
                 $"{Describe(m_Top)} — {m_Edit.Describe()}");
             Mod.Log.Info($"LiftLine [trees]: {fells} tree(s) in the {CorridorWidthM:F1} m corridor emitted to fell with the " +
-                         $"line ({m_FellLine.Count} segment(s), {m_FellStubEdges} station stub edge(s)" +
+                         $"line ({m_FellLine.Count} segment(s), {m_FellStubEdges} station stub edge(s), {m_FellUnder} well under the carriers stand" +
                          (m_FellCapped > 0 ? $", {m_FellCapped} over the cap of {LiftTreeCorridor.MaxFellPerBuild} stay" : string.Empty) + ")");
         }
 

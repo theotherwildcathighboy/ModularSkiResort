@@ -2412,8 +2412,8 @@ namespace SkiResortMod.Systems
             return math.distance(p, a + ab * t);
         }
 
-        /// <summary>Rings of every other bound run (ownership.IsBound) whose Geometry.m_Bounds intersects ours expanded by BeltDepth.
-        /// Null when none.</summary>
+        /// <summary>Rings of every other bound run (ownership.IsBound) and every cat track, bound or not (DECISIONS 601), whose
+        /// Geometry.m_Bounds intersects ours expanded by BeltDepth. Null when none.</summary>
         private float3[][] CollectExclusionRings(Entity run, Bounds3 runBounds)
         {
             Bounds2 near = new Bounds2(runBounds.min.xz - Tuning.BeltDepth, runBounds.max.xz + Tuning.BeltDepth);
@@ -2435,11 +2435,12 @@ namespace SkiResortMod.Systems
                     for (int i = 0; i < entities.Length; i++)
                     {
                         Entity e = entities[i];
-                        if (e == run || !m_RunPrefabs.Contains(prefabRefs[i].m_Prefab))
+                        bool catTrack = m_CatTrackPrefabs.Contains(prefabRefs[i].m_Prefab);   // 601: cat tracks exclude too
+                        if (e == run || !(catTrack || m_RunPrefabs.Contains(prefabRefs[i].m_Prefab)))
                             continue;
                         if (!MathUtils.Intersect(geometries[i].m_Bounds.xz, near))
                             continue;
-                        if (!m_Ownership.IsBound(e))
+                        if (!SkiGladePlanner.ExcludesGlade(catTrack, catTrack || m_Ownership.IsBound(e)))
                             continue;
                         DynamicBuffer<Node> nodes = EntityManager.GetBuffer<Node>(e, true);
                         if (nodes.Length < 3)

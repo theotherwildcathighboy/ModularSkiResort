@@ -7,6 +7,9 @@
 //   SL-TR4 ten scripted trails (TrailRules.Line, 3-400 m wide) written as a save would write them: block sizes = 31 + 21 x points, a reload
 //          gives the same shapes, m_Paid and fees; deleting three refunds exactly their m_Paid, and an undo of one charges that m_Paid back.
 //   SL-TR5 the refund is m_Paid, never a fee recomputed from the shape (a rules sync or a balance change between draw and delete).
+//   SL-TR6 (T2b) the merge-pass network: 6 trails, 3 junction points, one cat track (two-way), one pinned band. Saved and reloaded, the
+//          junction census is the same, every snapped end still holds (HoldM), the kinds, flags and pin come back; a terraform brush (a
+//          height bump under the junctions) changes the profiles only, never a saved byte or a junction; a node edit clears the pin.
 
 using System;
 using System.Collections.Generic;
@@ -28,6 +31,7 @@ namespace SaveBatch
             Rows(root);
             Spares();
             TenTrails();
+            Network();
         }
 
         private static void Rows(string root)
@@ -185,6 +189,102 @@ namespace SaveBatch
             C(TrailRules.Refund(old.m_Paid) == loaded[4].m_Paid - 70, "SL-TR5", "the refund follows today's fee, not m_Paid");
             int charge = TrailRules.EditCharge(old.m_Paid, loaded[4].m_Paid, out int nowPaid);
             C(charge == 70 && nowPaid == loaded[4].m_Paid, "SL-TR5", "an edit after a fee change charges " + charge + ", want the delta 70");
+        }
+
+        /// <summary>The TrailBatch TB-22 network (kept in step by hand): 0 trunk, 1 chains from its end, 2 splits off at 200 m, 3 merges
+        /// at 200 m, 4 ends at the trunk's end, 5 a cat track sharing 3's start.</summary>
+        private static List<TrailShape> NetworkShapes() => new List<TrailShape>
+        {
+            TrailRules.Line(new float2(0f, 0f), new float2(0f, 400f), 40f),
+            TrailRules.Line(new float2(0f, 400f), new float2(0f, 700f), 40f),
+            TrailRules.Line(new float2(0f, 200f), new float2(250f, 450f), 30f),
+            TrailRules.Line(new float2(-300f, 100f), new float2(0f, 200f), 30f),
+            TrailRules.Line(new float2(250f, 150f), new float2(0f, 400f), 30f),
+            TrailRules.Line(new float2(-300f, 100f), new float2(-300f, 600f), 10f),
+        };
+
+        private static void Network()
+        {
+            List<TrailShape> shapes = NetworkShapes();
+            var trails = new List<SkiTrail>();
+            for (int i = 0; i < shapes.Count; i++)
+            {
+                byte kind = i == 5 ? TrailRules.TrailCatTrack : i == 2 ? TrailRules.TrailNatural : TrailRules.TrailGroomed;
+                int flags = i == 5 ? TrailRules.FlagTwoWay : i == 1 ? TrailRules.FlagBandPinned | TrailRules.FlagLights : 0;
+                SkiTrail t = SkiTrail.New(kind, flags, TrailRules.DefaultStepCm, TrailRules.Fee(kind, flags, TrailRules.AreaM2(shapes[i])), 2000 + i);
+                if (i == 1)
+                    t.m_Rating = (byte)SlopeBand.Black;   // the pinned band (W21): rating + bit 8
+                trails.Add(t);
+            }
+            var before = new List<TrailJunction>();
+            TrailEditRules.FindJunctions(shapes, before);
+            C(TrailEditRules.JunctionPoints(before) == 3 && before.Count == 7, "SL-TR6",
+              "the network has " + TrailEditRules.JunctionPoints(before) + " junction point(s) / " + before.Count + " junction(s), want 3 / 7");
+
+            // save + reload (the SL-TR4 path)
+            var loaded = new List<SkiTrail>();
+            var back = new List<TrailShape>();
+            for (int i = 0; i < shapes.Count; i++)
+            {
+                var w = new ByteWriter();
+                trails[i].Serialize(w);
+                var pw = new ByteWriter();
+                for (int k = 0; k < shapes[i].Count; k++)
+                    SkiTrailPoint.New(TrailRules.ToCm(shapes[i].Pos[k].x), TrailRules.ToCm(shapes[i].Pos[k].y), TrailRules.ToCm(shapes[i].Width[k]),
+                        shapes[i].Flags[k]).Serialize(pw);
+                var t = new SkiTrail();
+                t.Deserialize(new ByteReader(w.Bytes));
+                loaded.Add(t);
+                var pr = new ByteReader(pw.Bytes);
+                var s = new TrailShape(shapes[i].Count);
+                for (int k = 0; k < s.Count; k++)
+                {
+                    var p = new SkiTrailPoint();
+                    p.Deserialize(pr);
+                    s.Pos[k] = new float2(TrailRules.FromCm(p.m_X), TrailRules.FromCm(p.m_Z));
+                    s.Width[k] = TrailRules.FromCm(p.m_Width);
+                    s.Flags[k] = p.m_Flags;
+                }
+                back.Add(s);
+                C(Same(t, trails[i]), "SL-TR6", "trail " + i + " SkiTrail differs after the reload");
+            }
+            var after = new List<TrailJunction>();
+            TrailEditRules.FindJunctions(back, after);
+            bool same = after.Count == before.Count;
+            for (int i = 0; same && i < after.Count; i++)
+                same = after[i].Kind == before[i].Kind && after[i].From == before[i].From && after[i].To == before[i].To &&
+                       math.distance(after[i].Pos, before[i].Pos) < 0.01f;
+            C(same, "SL-TR6", "the junction census differs after save + reload (" + after.Count + " vs " + before.Count + ")");
+            int held = 0;
+            foreach (TrailJunction j in after)
+            {
+                TrailShape s = back[j.From];
+                float2 end = j.FromStart ? s.Pos[0] : s.Pos[s.Count - 1];
+                if (TrailEditRules.SnapToTrail(end, back, j.From, true).Snapped)
+                    held++;
+            }
+            C(held == after.Count, "SL-TR6", held + " of " + after.Count + " junction ends still held (HoldM) after the reload");
+            C(loaded[5].m_Kind == TrailRules.TrailCatTrack && (loaded[5].m_Flags & TrailRules.FlagTwoWay) != 0, "SL-TR6", "the cat track lost its kind or two-way bit");
+            C(TrailEditRules.PinnedBand(loaded[1].m_Flags, loaded[1].m_Rating, out SlopeBand band) && band == SlopeBand.Black &&
+              (loaded[1].m_Flags & TrailRules.FlagLights) != 0, "SL-TR6", "the pinned band or a neighbor bit did not come back");
+
+            // a terraform brush: a 40 m bump under the 200 m junction. Trails save plan only, so nothing saved or junctioned moves.
+            Func<float2, float> flat = p => 1000f - 0.3f * p.y;
+            Func<float2, float> brushed = p => flat(p) + 40f * math.exp(-math.lengthsq(p - new float2(0f, 200f)) / (60f * 60f));
+            TrailProfile p0 = TrailRules.Profile(back[0], flat), p1 = TrailRules.Profile(back[0], brushed);
+            C(Math.Abs(p0.MaxGrade - p1.MaxGrade) > 0.05f, "SL-TR6", "the brush did not change the trunk profile (test fixture)");
+            var afterBrush = new List<TrailJunction>();
+            TrailEditRules.FindJunctions(back, afterBrush);
+            C(afterBrush.Count == before.Count && TrailEditRules.JunctionPoints(afterBrush) == 3, "SL-TR6", "a height change moved a junction");
+
+            // a node edit clears the pin (W21), and only the pin
+            int k1 = TrailEditRules.Controls(back[1])[1];
+            TrailShape moved = TrailEditRules.MoveNode(back[1], k1, back[1].Pos[k1] + new float2(15f, 0f), out _);
+            SkiTrail edited = loaded[1].WithFlags(TrailRules.FlagBandPinned, 0);
+            C(moved != null && TrailEditRules.ClearPin(loaded[1].m_Flags) == edited.m_Flags && !TrailEditRules.PinnedBand(edited.m_Flags, edited.m_Rating, out _) &&
+              (edited.m_Flags & TrailRules.FlagLights) != 0, "SL-TR6", "a geometry edit kept the pin or lost another bit");
+            Program.Info("SL-TR6 network of 6 trails: " + before.Count + " junctions at 3 points survive save + reload and a terraform brush; " +
+                         "trunk steepest " + p0.MaxGrade.ToString("P0") + " -> " + p1.MaxGrade.ToString("P0") + " under the brush");
         }
 
         private static bool Same(SkiTrail a, SkiTrail b) =>

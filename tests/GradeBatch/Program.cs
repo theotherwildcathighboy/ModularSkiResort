@@ -572,7 +572,8 @@ namespace GradeBatch
             string locPath = RepoFile("mod/SkiResortMod/LocaleEN.cs");
             string toolPath = RepoFile("mod/SkiResortMod/Systems/CatTrackGradeToolSystem.cs");
             string purePath = RepoFile("mod/SkiResortMod/Systems/CatTrackGrade.cs");
-            if (!Check(locPath != null && toolPath != null && purePath != null, W, "LocaleEN.cs or the tool sources not found"))
+            string trailsPath = RepoFile("mod/SkiResortMod/Systems/CatTrackGradeToolSystem.Trails.cs");   // T2b: the trail output's refusals
+            if (!Check(locPath != null && toolPath != null && purePath != null && trailsPath != null, W, "LocaleEN.cs or the tool sources not found"))
                 return;
             string prefix = GradeMsg.Prefix;
             var loc = new Dictionary<string, string>();
@@ -580,7 +581,7 @@ namespace GradeBatch
                 loc[m.Groups[1].Value] = m.Groups[2].Value;
             // The keys the code shows: every GradeMsg.Of("KEY" in the tool and the pure file, plus what the prompt functions return.
             var used = new SortedSet<string>();
-            foreach (string path in new[] { toolPath, purePath })
+            foreach (string path in new[] { toolPath, purePath, trailsPath })
                 foreach (Match m in new Regex("GradeMsg\\.Of\\(\"([A-Z_]+)\"").Matches(File.ReadAllText(path)))
                     used.Add(m.Groups[1].Value);
             foreach (GradeStep st in Enum.GetValues(typeof(GradeStep)))
@@ -592,7 +593,7 @@ namespace GradeBatch
             foreach (GradeGuardKind g in Enum.GetValues(typeof(GradeGuardKind)))
                 if (!GradeGuards.Reason(g).IsEmpty)
                     used.Add(GradeGuards.Reason(g).Key);
-            var args = new HashSet<string> { "LENGTH", "MAX", "LIMIT", "CUT", "FILL", "SHORT" };
+            var args = new HashSet<string> { "LENGTH", "MAX", "LIMIT", "CUT", "FILL", "SHORT", "MONEY" };
             // T160 T161: each argument's display unit (GradeMsg.UnitOf): lengths follow the unit setting, slopes are degrees, earthwork m³ / yd³
             Check(GradeMsg.UnitOf("LENGTH") == GradeArgUnit.Length && GradeMsg.UnitOf("SHORT") == GradeArgUnit.Length
                   && GradeMsg.UnitOf("MAX") == GradeArgUnit.Degrees && GradeMsg.UnitOf("LIMIT") == GradeArgUnit.Degrees

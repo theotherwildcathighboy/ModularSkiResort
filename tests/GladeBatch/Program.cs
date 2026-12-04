@@ -97,6 +97,10 @@ namespace GladeBatch
             PinTests(fixtures, sets, simRuns);
             FillerTests(seeds);
             EdgeBandTests(seeds);
+            Check(SkiGladePlanner.ExcludesGlade(true, false), "exclusion/601", "an unbound cat track is no glade exclusion");
+            Check(SkiGladePlanner.ExcludesGlade(true, true), "exclusion/601", "a bound cat track is no glade exclusion");
+            Check(SkiGladePlanner.ExcludesGlade(false, true), "exclusion/601", "a bound run is no glade exclusion");
+            Check(!SkiGladePlanner.ExcludesGlade(false, false), "exclusion/601", "an unbound run excludes a glade");
 
             total.Stop();
             Console.WriteLine(string.Format(CultureInfo.InvariantCulture,

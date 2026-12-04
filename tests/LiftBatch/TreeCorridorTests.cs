@@ -8,6 +8,7 @@
 // - the inside of a bent line and a station stub segment.
 // - a tree beyond the far end of a long tram span stays.
 // - degenerate inputs fell nothing.
+// - TC-8 (601, T2b): a tree well under the carriers stands; under a low span or a sagging mid-span it falls; no heights = plan rule.
 
 using System;
 using System.Collections.Generic;
@@ -37,6 +38,7 @@ namespace LiftBatch
             Tc5Tram();
             Tc6Degenerate();
             Tc7FillerHole();
+            Tc8Height();
             s_Check = null;
         }
 
@@ -190,6 +192,28 @@ namespace LiftBatch
                     inside = !inside;
             }
             return inside;
+        }
+
+        private static void Tc8Height()
+        {
+            LiftTypeDef fg = Type(SkiCatalog.Lifts[0].Id);
+            // A 200 m span, rope 100 m up at both ends: mid-span sag allowance 0.04 x 200 = 8 m, rope 92 m there.
+            var line = new List<LiftTreeCorridor.Segment>
+            {
+                new LiftTreeCorridor.Segment(new float3(0f, 100f, 0f), new float3(0f, 100f, 200f)),
+            };
+            Near(92.0, LiftTreeCorridor.RopeYAt(new float2(0f, 100f), line), 1e-3, "trees/TC-8", "mid-span rope height with sag");
+            Near(100.0, LiftTreeCorridor.RopeYAt(new float2(0f, 0f), line), 1e-3, "trees/TC-8", "rope height at a tower");
+            float floor = 92f - fg.HangM;
+            Check(!LiftTreeCorridor.Fells(new float2(0f, 100f), 3f, floor - LiftTreeCorridor.HeightClearM - 0.1f, line, fg), "trees/TC-8",
+                  "a tree top under the carrier floor less the clearance stands");
+            Check(LiftTreeCorridor.Fells(new float2(0f, 100f), 3f, floor - LiftTreeCorridor.HeightClearM + 0.1f, line, fg), "trees/TC-8",
+                  "a tree top inside the clearance falls");
+            Check(LiftTreeCorridor.Fells(new float2(0f, 100f), 3f, float.NaN, line, fg), "trees/TC-8", "an unknown tree height falls (plan rule)");
+            Check(!LiftTreeCorridor.Fells(new float2(50f, 100f), 3f, 0f, line, fg), "trees/TC-8", "a tree outside the corridor stays");
+            var flat = Line(0f, 0f, 0f, 200f);
+            Check(LiftTreeCorridor.Fells(new float2(0f, 100f), 3f, -1000f, flat, fg), "trees/TC-8", "a segment without heights keeps the plan rule");
+            Check(!LiftTreeCorridor.ClearsUnder(10f, float.NaN, fg.HangM), "trees/TC-8", "NaN rope never clears");
         }
     }
 }

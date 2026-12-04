@@ -37,6 +37,16 @@ Notes...
 - A trail costs its build fee by width and length. Deleting it refunds everything it paid.
 - A right click deletes a trail, and Ctrl+Z undoes the last trail change.
 - Delete all ski resort content removes trails too.
+- A trail end snaps to a lift station or to another trail, and trails that meet form junctions.
+- Drag a point of a trail to move it, or drag one side to widen or narrow that side. Shift + click splits a trail or joins two that meet. Shift + right click deletes one section.
+- Each finished trail shows its rating at once.
+- The cat track tool builds its cat tracks as trails.
+
+**Lifts:**
+- A lift line keeps the trees that stand well below its chairs.
+
+**Glades:**
+- Glade trees stay off cat tracks.
 
 ## 1.0.5 (PDX version 6, 2026-12-03)
 

@@ -10,6 +10,17 @@
 //     name <target> <text>                                           a typed custom name (vanilla NameSystem)
 //     report                                                         every trail, the totals and the city's money, to the log
 //     tool on [<width m>] | off | kind <k> | flags <hex> | status    the trail tool (TrailStrokeToolSystem)
+//   T2b edits (each through TrailSystem, undoable; <k> = a control node index, "controls" lists them):
+//     controls <target>                                              the control node indices of a trail
+//     node <target> <k> <x> <z>                                      move control node k (W16 regeneration, ends re-snapped)
+//     width <target> <k> <left|right> <drag m>                       one-sided edge drag at node k (W16)
+//     insert <target> <at m>                                         add a control node at the arc length
+//     split <target> <k> | join <a> <b> | cut <target> <k0> <k1>    sections
+//     features <target> <kind|keep> <mask hex> <bits hex>            kind and flag bits (the Groomed toggle path)
+//     groomed <target> on|off                                        the hub toggle path (SkiRunReemitSystem routes trails here)
+//     pin <target> <rating 1-4>                                      W21 pinned band, immediate (no undo)
+//     junctions                                                      the junction census, to the log
+//     snap <x> <z> start|end                                         what a stroke end at (x, z) snaps to
 //     ribbon build [<target>] [profile | uniform <m> | thin]         the T1 S3 ribbon (TrailRibbonSpike) on a trail's spine
 //     ribbon on | off | clear | status | mode opaque|cutout|transparent | detail on|off | groove <pitch> [<strength>] | shader <name> |
 //            lift <base m> [<per m>] | feather <share> | smooth <0..1> | copies <n> [stack | spread [<m>]]
@@ -149,6 +160,9 @@ namespace SkiResortMod.Systems
                 }
                 case "report":
                     return Report();
+                case "controls": case "node": case "width": case "insert": case "split": case "join": case "cut": case "features":
+                case "groomed": case "pin": case "junctions": case "snap":
+                    return EditCmd(t);
                 case "tool":
                     return ToolCmd(t);
                 case "ribbon":
@@ -156,6 +170,110 @@ namespace SkiResortMod.Systems
                 default:
                     return "unknown command";
             }
+        }
+
+        /// <summary>The T2b edit commands (header). Each builds the new shape with TrailEditRules and queues it, as the tool does.</summary>
+        private string EditCmd(string[] t)
+        {
+            CultureInfo ci = CultureInfo.InvariantCulture;
+            switch (t[0])
+            {
+                case "junctions":
+                {
+                    IReadOnlyList<TrailJunction> js = m_Trails.Junctions();
+                    var sb = new StringBuilder($"{js.Count} junction(s), {m_Trails.JunctionPointCount} junction point(s)");
+                    foreach (TrailJunction j in js)
+                        sb.Append($"\n  {j.Kind} #{j.From} -> #{j.To} at {j.AtM:F0} m ({j.Pos.x:F0}, {j.Pos.y:F0})");
+                    return sb.ToString();
+                }
+                case "snap":
+                {
+                    if (t.Length < 4)
+                        return "snap <x> <z> start|end";
+                    var tops = new List<float2>();
+                    var bottoms = new List<float2>();
+                    m_Trails.LiftStations(tops, bottoms);
+                    var shapes = new List<TrailShape>();
+                    foreach (TrailSystem.Entry en in m_Trails.Trails())
+                        shapes.Add(en.Shape);
+                    float2 p = new float2(F(t[1]), F(t[2]));
+                    SnapPoint sp = t[3] == "end" ? TrailEditRules.SnapEnd(p, bottoms, shapes, -1) : TrailEditRules.SnapStart(p, tops, shapes, -1);
+                    return $"{sp.Kind} target {sp.Target} at ({sp.Pos.x:F1}, {sp.Pos.y:F1}), {sp.AtM:F0} m along, {sp.DistanceM:F1} m off; " +
+                           $"{tops.Count} lift top(s), {bottoms.Count} bottom(s), {shapes.Count} trail(s)";
+                }
+            }
+            if (t.Length < 2)
+                return t[0] + " <target> ...";
+            Entity e = Target(t[1]);
+            if (!m_Trails.IsLiveTrail(e))
+                return TrailSystem.Id(e) + " is not a live trail";
+            TrailShape s = m_Trails.ShapeOf(e);
+            switch (t[0])
+            {
+                case "controls":
+                    return string.Join(", ", Array.ConvertAll(TrailEditRules.Controls(s), k => k.ToString(ci))) + $" of {s.Count} point(s)";
+                case "node":
+                {
+                    if (t.Length < 5)
+                        return "node <target> <k> <x> <z>";
+                    TrailShape n = TrailEditRules.MoveNode(s, int.Parse(t[2], ci), new float2(F(t[3]), F(t[4])), out int nk);
+                    if (n == null)
+                        return "refused by TrailEditRules.MoveNode";
+                    m_Trails.RequestEdit(e, n, "node", "dev");
+                    return $"node edit queued ({s.Count} -> {n.Count} points, node now {nk})";
+                }
+                case "width":
+                {
+                    if (t.Length < 5)
+                        return "width <target> <k> <left|right> <drag m>";
+                    TrailShape n = TrailEditRules.EdgeDrag(s, int.Parse(t[2], ci), t[3] == "left", F(t[4]), false, out int nk, out float applied);
+                    if (n == null)
+                        return "refused by TrailEditRules.EdgeDrag";
+                    m_Trails.RequestEdit(e, n, "width", "dev");
+                    return $"width edit queued (applied {applied:F1} m, node now {nk})";
+                }
+                case "insert":
+                {
+                    if (t.Length < 3)
+                        return "insert <target> <at m>";
+                    TrailShape n = TrailEditRules.InsertNode(s, F(t[2]), out int nk);
+                    if (n == null)
+                        return "refused by TrailEditRules.InsertNode";
+                    m_Trails.RequestEdit(e, n, "insert", "dev");
+                    return $"insert queued (node {nk})";
+                }
+                case "split":
+                    if (t.Length < 3)
+                        return "split <target> <k>";
+                    m_Trails.RequestSplit(e, int.Parse(t[2], ci), "dev");
+                    return "split queued";
+                case "join":
+                {
+                    if (t.Length < 3)
+                        return "join <a> <b>";
+                    Entity b = Target(t[2]);
+                    m_Trails.RequestJoin(e, b, "dev");
+                    return $"join {TrailSystem.Id(e)} + {TrailSystem.Id(b)} queued";
+                }
+                case "cut":
+                    if (t.Length < 4)
+                        return "cut <target> <k0> <k1>";
+                    m_Trails.RequestCut(e, int.Parse(t[2], ci), int.Parse(t[3], ci), "dev");
+                    return "cut queued";
+                case "features":
+                {
+                    if (t.Length < 5)
+                        return "features <target> <kind|keep> <mask hex> <bits hex>";
+                    byte kind = t[2] == "keep" ? TrailSystem.KeepKind : byte.Parse(t[2], ci);
+                    m_Trails.RequestFeatures(e, kind, int.Parse(t[3], NumberStyles.HexNumber, ci), int.Parse(t[4], NumberStyles.HexNumber, ci), "dev");
+                    return "features queued";
+                }
+                case "groomed":
+                    return m_Trails.RequestGroomed(e, t.Length > 2 && t[2] == "on", "dev");
+                case "pin":
+                    return t.Length < 3 ? "pin <target> <rating 1-4>" : m_Trails.DevPin(e, byte.Parse(t[2], ci));
+            }
+            return "unknown edit command";
         }
 
         /// <summary>last | #n (index in TrailSystem.Trails()) | index:version.</summary>
@@ -191,12 +309,13 @@ namespace SkiResortMod.Systems
                 sb.Append($"\n  #{i} {TrailSystem.Id(en.Entity)} kind {en.Trail.m_Kind} flags 0x{en.Trail.m_Flags:X} step {en.Trail.m_StepCm} cm, " +
                           $"{en.Shape.Count} points, {p.LengthM:F0} m, {p.AreaM2:F0} m2, drop {p.DropM:F0} m, steepest {p.MaxGrade:P0} at " +
                           $"{p.SteepFromM:F0}-{p.SteepToM:F0} m = {p.Band}; paid {en.Trail.m_Paid} (fee now {TrailRules.Fee(en.Trail.m_Kind, en.Trail.m_Flags, p.AreaM2)}), " +
+                          $"rating {en.Trail.m_Rating}{((en.Trail.m_Flags & TrailRules.FlagBandPinned) != 0 ? " (pinned)" : "")}, " +
                           $"bind gate {TrailSystem.Id(b.m_Gate)} flags 0x{b.m_Flags:X2} paidAmount {b.m_PaidAmount}; name {n.m_Index}/{n.m_Form}" +
                           (custom != null ? $" \"{custom}\"" : "") + $"; day {en.Trail.m_Created}");
             }
             long money = m_City.City != Entity.Null && EntityManager.TryGetComponent(m_City.City, out PlayerMoney pm) ? pm.money : -1;
             return $"{trails.Count} trail(s), paid total {paid}, city money {money}, undo stack {m_Trails.UndoCount}, this load created " +
-                   $"{m_Trails.Created} / deleted {m_Trails.DeletedCount} / undone {m_Trails.Undone}, version {m_Trails.Version}, last " +
+                   $"{m_Trails.Created} / deleted {m_Trails.DeletedCount} / undone {m_Trails.Undone}, version {m_Trails.Version}, junctions {m_Trails.Junctions().Count}, last " +
                    $"{TrailSystem.Id(m_Trails.LastCreated)}; tool {(m_Tool.Active ? "open" : "closed")}, strokes {m_Tool.Strokes}" + sb;
         }
 

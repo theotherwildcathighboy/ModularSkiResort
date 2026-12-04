@@ -134,8 +134,8 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The trail half of CollectExclusionRings: the rings of every other bound trail near ours (a glade belt must not plant
-        /// on a neighboring trail).</summary>
+        /// <summary>The trail half of CollectExclusionRings: the rings of every other bound trail and every cat-track trail near ours (a
+        /// glade belt must not plant on a neighboring trail or a groomer lane, DECISIONS 601).</summary>
         private void AddTrailExclusionRings(Entity run, Bounds2 near, List<float3[]> rings)
         {
             TrailRunSource trails = Trails.RunSource;
@@ -143,7 +143,8 @@ namespace SkiResortMod.Systems
             for (int i = 0; i < n; i++)
             {
                 RunSourceView v = trails.Get(i);
-                if (v.Run == run || v.Outline == null || v.Outline.Length < 3 || !m_Ownership.IsBound(v.Run))
+                if (v.Run == run || v.Outline == null || v.Outline.Length < 3 ||
+                    !SkiGladePlanner.ExcludesGlade(v.Features.IsCatTrack, v.Features.IsCatTrack || m_Ownership.IsBound(v.Run)))
                     continue;
                 float2 lo = new float2(float.PositiveInfinity), hi = new float2(float.NegativeInfinity);
                 for (int k = 0; k < v.Outline.Length; k++)

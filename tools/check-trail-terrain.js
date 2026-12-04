@@ -2,7 +2,8 @@
 // History: the first T2a build drove the vanilla terrain tool with a runtime terraforming prefab whose target was meant to be None. In game,
 // 3 strokes raised the terrain by up to 92 m and the next save kept it (T2a-REPORT 8). The tool is now our own ToolBaseSystem with a
 // terrain raycast only (weekend call, T2a-REPORT 3). This gate keeps the terrain-writing types out of the trail files for good.
-// Rule: no code line (comments stripped) in mod/SkiResortMod/**/Trail*.cs names the vanilla terrain tool, a terraforming type, a brush
+// Rule: no code line (comments stripped) in mod/SkiResortMod/**/Trail*.cs (partials such as TrailSystem.Edit.cs too) names the vanilla
+// terrain tool, a terraforming type, a brush
 // entity or definition, a creation definition, a brush apply call or our HeightmapWriter. No exception marker: a trail never edits terrain.
 // Usage: node tools/check-trail-terrain.js [--self-test]
 "use strict";
@@ -17,7 +18,7 @@ function walk(dir, out) {
     const p = path.join(dir, e.name);
     if (e.isDirectory()) {
       if (e.name !== "bin" && e.name !== "obj") walk(p, out);
-    } else if (/^Trail\w*\.cs$/.test(e.name)) out.push(p);
+    } else if (/^Trail[\w.]*\.cs$/.test(e.name)) out.push(p);   // partials too (TrailSystem.Edit.cs, T2b)
   }
   return out;
 }
