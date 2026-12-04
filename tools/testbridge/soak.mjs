@@ -28,6 +28,12 @@ function op(request) {
     return reply;
 }
 
+// Page script (helpers.js must be in the page: load-save.ps1 injects it).
+const page = (code) => execFileSync(process.execPath, [call, '--js', Buffer.from(code).toString('base64'), '--timeout', '120']).toString();
+
+// The runSnow rows refresh only while the hub panel is open.
+page('engine.trigger("skiResort.setHubOpen", true); 1');
+
 // The coldest of twelve mid-month dates, read with the sim running so the climate updates.
 op({ op: 'sim', speed: 0 });
 op({ op: 'climate', prefab: opt.climate });
@@ -68,6 +74,7 @@ while (prev.upkeep.frame - startFrame < monthFrames * months) {
     if (frames <= 0) {
         stalledSince ??= Date.now();
         if (Date.now() - stalledSince > 90000) throw new Error('the sim has not advanced for 90 s (a dialog or milestone panel?)');
+        page('__dclearPopups()');          // an unlock or milestone panel forces a pause
         op({ op: 'sim', speed });
         continue;
     }
