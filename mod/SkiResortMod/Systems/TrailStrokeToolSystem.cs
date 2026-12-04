@@ -2,8 +2,9 @@
 // From the T1 spike S6 (T1-SPIKES): the vanilla TerrainToolSystem driven with our runtime TerraformingPrefab "SkiTrailStroke"
 // (m_Target = None). Vanilla gives the cursor, the drag interpolation (GenerateBrushesSystem: one Brush every size x 0.25 m along the drag
 // segment, GenerateBrushesSystem.cs:94-117 in 1.7.0f1) and the brush size; with m_Target None GenerateBrushesSystem marks every Brush
-// Temp + Cancel (:73-76) and ApplyBrushesSystem has no None case (ApplyBrushesSystem.cs:265-290), so the terrain is never touched (the
-// merge pass checks it with bridge heights, T2a-REPORT). BrushRenderSystem draws the cursor with the prefab's m_BrushMaterial (a null
+// Temp + Cancel (:73-76) and ApplyBrushesSystem has no None case (ApplyBrushesSystem.cs:265-290), so the terrain is never touched. That
+// holds only if the prefab's TerraformingData really says None: the T2a game slot measured a raise of up to 92 m along 3 strokes, so
+// Activate writes and checks the data itself (see there). The terrain check must pass in game before the tool ships (T2a-REPORT 8). BrushRenderSystem draws the cursor with the prefab's m_BrushMaterial (a null
 // material throws in Graphics.DrawMesh), copied from a vanilla TerraformingPrefab.
 //   * Draw: while the left button is down, the Brush entities of our prefab are the samples (x, z, size = the full width). On release the
 //     samples become a shape (TrailRules.Smooth) and TrailSystem.RequestCreate gets it (fee, money, sign link, name: TrailSystem).
@@ -207,7 +208,22 @@ namespace SkiResortMod.Systems
                 }
                 m_StrokePrefab = prefab;
                 m_StrokePrefabEntity = m_PrefabSystem.GetEntity(prefab);
-                Mod.Log.Info($"{Tag}: registered {StrokePrefabName} (TerraformingPrefab, target None, brush material of {template.name})");
+                // T2a game slot: 3 strokes raised the terrain by up to 92 m along the strokes. Suspected cause (unverified): AddPrefab
+                // tags the entity Created, but PrefabInitializeSystem (PrefabUpdate, inside PrefabSystem.OnUpdate at the start of
+                // MainLoop) runs TerraformingPrefab.Initialize only on Created entities, and a prefab added later in the frame loses
+                // Created at that frame's cleanup (PrepareCleanUpSystem). TerraformingData then keeps its default {Shift, Height = 0}
+                // (TerraformingTarget.None is -1), which raises the terrain. So the data is written here, logged, and checked before
+                // every activation.
+                TerraformingData before = EntityManager.GetComponentData<TerraformingData>(m_StrokePrefabEntity);
+                EntityManager.SetComponentData(m_StrokePrefabEntity, new TerraformingData { m_Type = TerraformingType.Shift, m_Target = TerraformingTarget.None });
+                Mod.Log.Info($"{Tag}: registered {StrokePrefabName} (TerraformingPrefab, target None, brush material of {template.name}); "
+                    + $"TerraformingData before the write: type {before.m_Type}, target {before.m_Target}");
+            }
+            if (!EntityManager.HasComponent<TerraformingData>(m_StrokePrefabEntity)
+                || EntityManager.GetComponentData<TerraformingData>(m_StrokePrefabEntity).m_Target != TerraformingTarget.None)
+            {
+                Mod.Log.Warn($"{Tag}: {StrokePrefabName} TerraformingData target is not None; the tool stays closed (it would edit the terrain)");
+                return "trail tool: REFUSED (terraforming target not None)";
             }
             bool ok = m_ToolSystem.ActivatePrefabTool(m_StrokePrefab);
             m_TerrainTool.brushSize = math.clamp(widthM > 0f ? widthM : m_WidthM, TrailRules.MinWidthM, TrailRules.MaxWidthM);
