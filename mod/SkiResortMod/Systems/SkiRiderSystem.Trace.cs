@@ -29,9 +29,16 @@ namespace SkiResortMod.Systems
             public uint Frame;
             public byte Group;   // 0 our released rider, 1 matched control walker
             public bool Reset;
+            public bool Exposed;   // counted in the early window (alive EarlyWindowFrames after release, or deleted before)
         }
 
         private const uint TraceWindowFrames = 16384;   // a creature alive this long after release counts as survived
+        // The window-matched gate (W14 round 3: watchread counted riders from the seat, ~17800 frames, but the control from its placement,
+        // ~5200, so city life after a lodge visit counted against the riders). Both groups are judged over the same age since release:
+        // exposed = alive at EarlyWindowFrames or deleted before; vanished = deleted within it and not arrived. The bridge gates on it.
+        public const uint EarlyWindowFrames = 4096;
+        private readonly int[] m_EarlyExposed = new int[2], m_EarlyVanished = new int[2];
+        private readonly List<Entity> m_TraceExposedNow = new List<Entity>();
         private bool m_TraceOn;
         private readonly Dictionary<Entity, TraceEntry> m_Trace = new Dictionary<Entity, TraceEntry>();
         private readonly List<Entity> m_TraceScratch = new List<Entity>();
@@ -56,6 +63,8 @@ namespace SkiResortMod.Systems
             m_Trace.Clear();
             m_TraceSpots.Clear();
             Array.Clear(m_TraceCounts, 0, m_TraceCounts.Length);
+            Array.Clear(m_EarlyExposed, 0, 2);
+            Array.Clear(m_EarlyVanished, 0, 2);
             for (int g = 0; g < 2; g++)
             {
                 m_TraceClasses[g].Clear();
@@ -112,33 +121,58 @@ namespace SkiResortMod.Systems
             EntityManager em = EntityManager;
             uint now = m_Simulation.frameIndex;
             m_TraceScratch.Clear();
+            m_TraceExposedNow.Clear();
             foreach (KeyValuePair<Entity, TraceEntry> kv in m_Trace)
             {
                 Entity c = kv.Key;
                 TraceEntry e = kv.Value;
                 int g = e.Group;
+                uint age = now - e.Frame;
+                bool early = age <= EarlyWindowFrames && !e.Exposed;
                 if (!em.Exists(c))
                 {
-                    m_TraceCounts[g, 3]++;   // destroyed before we saw Deleted
+                    m_TraceCounts[g, 3]++;   // destroyed before we saw Deleted: counted as vanished in the early window (conservative)
+                    if (early) { m_EarlyExposed[g]++; m_EarlyVanished[g]++; }
                     m_TraceScratch.Add(c);
                 }
                 else if (em.HasComponent<Deleted>(c))
                 {
                     m_TraceCounts[g, 1]++;
-                    Capture(c, e, now);
+                    bool arrived = Capture(c, e, now);
+                    if (early)
+                    {
+                        m_EarlyExposed[g]++;
+                        if (!arrived)
+                            m_EarlyVanished[g]++;
+                    }
                     m_TraceScratch.Add(c);
                 }
-                else if (now - e.Frame > TraceWindowFrames)
+                else
                 {
-                    m_TraceCounts[g, 2]++;
-                    m_TraceScratch.Add(c);
+                    if (!e.Exposed && age >= EarlyWindowFrames)
+                    {
+                        m_EarlyExposed[g]++;   // alive through the early window
+                        m_TraceExposedNow.Add(c);
+                    }
+                    if (age > TraceWindowFrames)
+                    {
+                        m_TraceCounts[g, 2]++;
+                        m_TraceScratch.Add(c);
+                    }
                 }
+            }
+            foreach (Entity c in m_TraceExposedNow)
+            {
+                TraceEntry e = m_Trace[c];
+                e.Exposed = true;
+                m_Trace[c] = e;
             }
             foreach (Entity c in m_TraceScratch)
                 m_Trace.Remove(c);
         }
 
-        private void Capture(Entity c, TraceEntry e, uint now)
+        /// <summary>Records the deleted creature's last state; true when it had arrived (its citizen is in the building it walked to).</summary>
+        private bool Capture(Entity c, TraceEntry e, uint now)
         {
             EntityManager em = EntityManager;
             int g = e.Group;
@@ -175,10 +209,12 @@ namespace SkiResortMod.Systems
                 m_TraceSamples[g].Add(sb.ToString());
                 Mod.Log.Info($"Riders [trace]: {(g == 0 ? "rider" : "control")} deleted {sb}");
             }
+            return arrived;
         }
 
         /// <summary>The trace as JSON for the bridge (rider traceread): per group tracked / deleted / survived / unseen / live, deleted by
-        /// class (stuck, failed, arrived, other), the median age at deletion and up to 12 samples.</summary>
+        /// class (stuck, failed, arrived, other), the median age at deletion, the early window (exposed / vanished within
+        /// EarlyWindowFrames of release) and up to 12 samples.</summary>
         public string DevTraceRead()
         {
             var sb = new StringBuilder("{");
@@ -189,7 +225,8 @@ namespace SkiResortMod.Systems
                 ages.Sort();
                 uint med = ages.Count > 0 ? ages[ages.Count / 2] : 0;
                 sb.Append($",\"{(g == 0 ? "riders" : "control")}\":{{\"tracked\":{m_TraceCounts[g, 0]},\"deleted\":{m_TraceCounts[g, 1]}," +
-                          $"\"survived\":{m_TraceCounts[g, 2]},\"unseen\":{m_TraceCounts[g, 3]},\"medianAge\":{med},\"classes\":{{");
+                          $"\"survived\":{m_TraceCounts[g, 2]},\"unseen\":{m_TraceCounts[g, 3]},\"medianAge\":{med}," +
+                          $"\"early\":{{\"window\":{EarlyWindowFrames},\"exposed\":{m_EarlyExposed[g]},\"vanished\":{m_EarlyVanished[g]}}},\"classes\":{{");
                 bool first = true;
                 foreach (KeyValuePair<string, int> kv in m_TraceClasses[g])
                 {

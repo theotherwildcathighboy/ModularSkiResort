@@ -69,7 +69,7 @@ namespace SkiTestBridge
                 case "control": return RiderControl(args);
                 case "trace":
                     return new JObject { ["trace"] = (bool)RiderCall("DevTrace", (bool?)args["on"] ?? true), ["frame"] = m_Simulation.frameIndex };
-                case "traceread": return JObject.Parse((string)RiderCall("DevTraceRead"));
+                case "traceread": return RiderTraceRead();
                 case "resetpath":
                     return new JObject { ["resetPath"] = (bool)RiderCall("DevResetPath", (bool?)args["on"] ?? true), ["frame"] = m_Simulation.frameIndex };
                 case "hold":
@@ -411,6 +411,29 @@ namespace SkiTestBridge
             m_Matched.Clear();
             Mod.Log.Info($"RiderOp watch: {m_WatchRiders.Count} riders, {m_WatchControl.Count} control walkers near ({near.x:F0}, {near.y:F0}) at frame {m_WatchFrame}");
             return new JObject { ["riders"] = m_WatchRiders.Count, ["control"] = m_WatchControl.Count, ["at"] = new JArray(near.x, near.y), ["frame"] = m_WatchFrame };
+        }
+
+        /// <summary>rider traceread: the trace, plus the window-matched gate (W14 round 4). Both groups over the same age since release
+        /// (SkiRiderSystem.EarlyWindowFrames): vanished = deleted within it and not arrived, out of the exposed (alive at its end or deleted
+        /// before). PASS = VanishGate on riders vs control (one-sided 95 % bound of the share difference <= 5 points). Read it once every
+        /// traced creature is at least the window old (the slot waits that long after the control placement).</summary>
+        private JObject RiderTraceRead()
+        {
+            JObject t = JObject.Parse((string)RiderCall("DevTraceRead"));
+            int rk = (int)t["riders"]["early"]["vanished"], rn = (int)t["riders"]["early"]["exposed"];
+            int ck = (int)t["control"]["early"]["vanished"], cn = (int)t["control"]["early"]["exposed"];
+            bool pass = VanishGate.Pass(rk, rn, ck, cn, out double upper);
+            VanishGate.Wilson(rk, rn, out double rLo, out double rHi);
+            VanishGate.Wilson(ck, cn, out double cLo, out double cHi);
+            t["earlyGate"] = new JObject
+            {
+                ["pass"] = pass, ["upper95"] = double.IsInfinity(upper) ? -1 : Math.Round(upper, 4),
+                ["riders"] = $"{rk} / {rn}", ["riderShare"] = rn > 0 ? Math.Round(rk / (double)rn, 4) : 0,
+                ["control"] = $"{ck} / {cn}", ["controlShare"] = cn > 0 ? Math.Round(ck / (double)cn, 4) : 0,
+                ["riderCI"] = new JArray(Math.Round(rLo, 4), Math.Round(rHi, 4)), ["controlCI"] = new JArray(Math.Round(cLo, 4), Math.Round(cHi, 4)),
+            };
+            Mod.Log.Info($"RiderOp traceread: early window riders {rk}/{rn}, control {ck}/{cn}, upper95 {upper:F4}: {(pass ? "PASS" : "FAIL")}");
+            return t;
         }
 
         private JObject RiderWatchRead()
