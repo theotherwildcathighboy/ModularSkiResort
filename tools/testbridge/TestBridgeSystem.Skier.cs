@@ -7,6 +7,13 @@
 //   endless  {on (true)}: every skier whose bottom lift takes riders goes another lap (the 99-lap soak); on:false = the time budget.
 //   timing   {on (true)}: the job completes right after scheduling and DevRead reports its time as jobMs (perf runs only).
 //   counts   {run (id)}: the T3 hook, skiers per 10 m segment of that run.
+//   pose     stance spike (docs/research/skiers-as-citizens/STANCE-SPIKE.md), SkiCarrierSystem.DevStance: {on (true), activity ("Squats";
+//            an ActivityType name or "relabel"), t (held frame as a fraction of the clip, -1 = loop), mix (blend clip name token, default
+//            "ElectricScooterStopped"), w (blend weight, 0 = none), relabel (clip name token, e.g. "Skateboarding_Gliding")}. on:false =
+//            the shipped e-scooter stance. Returns the per-style clip indices, names and lengths. A load turns it off.
+//   poseread {limit (8), activity (any)}: drawn ride passengers (RidePassengerAnimation) with their Animated state: Body0 / Body1 / Body0I
+//            clip names, m_Time.x, m_MovementSpeed.x, m_Interpolation; plus the compose pass's pin counts. Call twice a few seconds apart:
+//            a pinned skier shows the same time.
 
 using System;
 using System.Collections.Generic;
@@ -61,8 +68,84 @@ namespace SkiTestBridge
                         int total = (int)CarrierCall("SkierCounts", run, into);
                         return new JObject { ["run"] = EntityId(run), ["total"] = total, ["segments"] = new JArray(into) };
                     }
-                default: throw new ArgumentException($"skier: unknown action '{action}' (read, check, endless, timing, counts)");
+                case "pose":
+                    {
+                        // stance spike: SkiCarrierSystem.DevStance (STANCE-SPIKE.md routes 1, 1b, relabel)
+                        JObject r = JObject.Parse((string)CarrierCall("DevStance", (bool?)args["on"] ?? true, (string)args["activity"] ?? "Squats",
+                            (float?)args["t"] ?? -1f, (string)args["mix"], (float?)args["w"] ?? 0f, (string)args["relabel"]));
+                        r["frame"] = m_Simulation.frameIndex;
+                        return r;
+                    }
+                case "poseread": return SkierPoseRead(args);
+                default: throw new ArgumentException($"skier: unknown action '{action}' (read, check, endless, timing, counts, pose, poseread)");
             }
+        }
+
+        private JObject SkierPoseRead(JObject args)
+        {
+            int limit = (int?)args["limit"] ?? 8;
+            string want = (string)args["activity"];
+            EntityManager em = EntityManager;
+            var rows = new JArray();
+            int total = 0;
+            EntityQuery q = GetEntityQuery(ComponentType.ReadOnly<Game.Creatures.RidePassengerAnimation>(), ComponentType.ReadOnly<Game.Rendering.Animated>(),
+                ComponentType.ReadOnly<Game.Rendering.CullingInfo>(), ComponentType.ReadOnly<Game.Prefabs.PrefabRef>());
+            using (Unity.Collections.NativeArray<Entity> list = q.ToEntityArray(Unity.Collections.Allocator.Temp))
+            {
+                foreach (Entity c in list)
+                {
+                    if (em.GetComponentData<Game.Rendering.CullingInfo>(c).m_CullingIndex == 0)
+                        continue;
+                    var act = (Game.Prefabs.ActivityType)em.GetComponentData<Game.Creatures.RidePassengerAnimation>(c).m_Activity;
+                    if (want != null && !string.Equals(act.ToString(), want, StringComparison.OrdinalIgnoreCase))
+                        continue;
+                    total++;
+                    if (rows.Count >= limit)
+                        continue;
+                    Entity prefab = em.GetComponentData<Game.Prefabs.PrefabRef>(c).m_Prefab;
+                    if (!em.HasBuffer<Game.Prefabs.CharacterElement>(prefab))
+                        continue;
+                    DynamicBuffer<Game.Prefabs.CharacterElement> chars = em.GetBuffer<Game.Prefabs.CharacterElement>(prefab, true);
+                    DynamicBuffer<Game.Rendering.Animated> anims = em.GetBuffer<Game.Rendering.Animated>(c, true);
+                    bool groups = em.HasBuffer<Game.Rendering.MeshGroup>(c);
+                    var animRows = new JArray();
+                    for (int k = 0; k < anims.Length; k++)
+                    {
+                        Game.Rendering.Animated a = anims[k];
+                        int sub = groups && k < em.GetBuffer<Game.Rendering.MeshGroup>(c, true).Length ? em.GetBuffer<Game.Rendering.MeshGroup>(c, true)[k].m_SubMeshGroup : 0;
+                        Entity style = sub < chars.Length ? chars[sub].m_Style : Entity.Null;
+                        animRows.Add(new JObject
+                        {
+                            ["body0"] = PoseClip(style, a.m_ClipIndexBody0), ["body1"] = PoseClip(style, a.m_ClipIndexBody1),
+                            ["body0I"] = PoseClip(style, a.m_ClipIndexBody0I), ["time"] = Math.Round(a.m_Time.x, 4),
+                            ["speed"] = Math.Round(a.m_MovementSpeed.x, 3), ["interp"] = Math.Round(a.m_Interpolation, 3),
+                        });
+                    }
+                    rows.Add(new JObject { ["id"] = EntityId(c), ["activity"] = act.ToString(), ["anim"] = animRows });
+                }
+            }
+            JObject diag = null;
+            Type composeType = AppDomain.CurrentDomain.GetAssemblies().Select(x => x.GetType("SkiResortMod.Systems.SkiRiderComposeSystem")).FirstOrDefault(t => t != null);
+            object compose = composeType == null ? null : World.GetExistingSystemManaged(composeType);
+            MethodInfo m = composeType?.GetMethod("DevPoseDiag", BindingFlags.Instance | BindingFlags.Public);
+            if (compose != null && m != null)
+                diag = JObject.Parse((string)m.Invoke(compose, null));
+            return new JObject { ["drawn"] = total, ["rows"] = rows, ["pin"] = diag, ["frame"] = m_Simulation.frameIndex };
+        }
+
+        /// <summary>"index name activity/type" of a clip of a character style, or null for -1.</summary>
+        private string PoseClip(Entity style, int index)
+        {
+            if (index < 0 || style == Entity.Null || !EntityManager.HasBuffer<Game.Prefabs.AnimationClip>(style))
+                return null;
+            DynamicBuffer<Game.Prefabs.AnimationClip> clips = EntityManager.GetBuffer<Game.Prefabs.AnimationClip>(style, true);
+            if (index >= clips.Length)
+                return $"{index} out of range";
+            string name = null;
+            if (m_Prefabs.TryGetPrefab(style, out Game.Prefabs.PrefabBase p) && p is Game.Prefabs.CharacterStyle cs && cs.m_Animations != null && index < cs.m_Animations.Length)
+                name = cs.m_Animations[index]?.name;
+            Game.Prefabs.AnimationClip clip = clips[index];
+            return $"{index} {name ?? "?"} {clip.m_Activity}/{clip.m_Type} len {clip.m_AnimationLength:F2}";
         }
     }
 }

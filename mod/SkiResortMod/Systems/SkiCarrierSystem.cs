@@ -27,6 +27,8 @@
 // ActivityLocationElement[0].m_PropID (ObjectInterpolateSystem.GetPropID :4807, RelativeObjectSystem :307-370). At load this system writes
 // the e-scooter prop ID (found by clip name, "ElectricScooter") on the SkiSkierCarrierA prefab: skiers stand like an e-scooter rider
 // (DECISIONS 708). Side effect: L1's holding-anchor riders (Standing) take the same stance; line riders (WaitingAccess) do not.
+// Stance spike (dev only, OFF by default): every skier activity write goes through SkiStance.SkierActivity (Standing unless the bridge op
+// `skier pose` turns the dev stance on: SkiStance.cs, SkiCarrierSystem.Stance.cs).
 // Gear (A1 not shipped): a skis prefab named GearPrefabName, when one is loaded, gets one never-saved entity per carrier (LivePath) that the
 // job poses under the feet (SkiCarrierRules.SkisAxes). None ships in S1a: the log says so once per load.
 // Phase: Modification4B, AFTER SkiRiderSystem (its TopHandoff runs inside it) and BEFORE SkiCustodyHeal (Mod.cs). Main thread: events,
@@ -330,6 +332,7 @@ namespace SkiResortMod.Systems
             {
                 m_Job.Complete();
                 ForgetAll();
+                SkiStance.ResetForLoad(EntityManager);   // stance spike (dev): relabels back, config off
             }
             catch (Exception)
             {
@@ -761,7 +764,7 @@ namespace SkiResortMod.Systems
                 float2 dir = math.normalizesafe(entry - composed.m_Position.xz, tangent);
                 var pose = new Transform(composed.m_Position, quaternion.LookRotationSafe(new float3(dir.x, 0f, dir.y), math.up()));
                 Entity carrier = CreateCarrier(sp.Run, pose);
-                if (!m_Riders.HandOff(creature, carrier, float3.zero, ActivityType.Standing))
+                if (!m_Riders.HandOff(creature, carrier, float3.zero, SkiStance.SkierActivity))
                 {
                     em.AddComponent<Deleted>(carrier);   // empty: HandOff seated nobody on it
                     return false;
@@ -1115,7 +1118,7 @@ namespace SkiResortMod.Systems
             em.SetComponentData(body, new CurrentVehicle(vehicle, CreatureVehicleFlags.Ready));
             em.SetComponentData(body, new Relative { m_Position = float3.zero, m_Rotation = quaternion.identity, m_BoneIndex = new int3(0, -1, -1) });
             if (em.HasComponent<RidePassengerAnimation>(body))
-                em.SetComponentData(body, new RidePassengerAnimation { m_Activity = (byte)ActivityType.Standing });
+                em.SetComponentData(body, new RidePassengerAnimation { m_Activity = (byte)SkiStance.SkierActivity });
         }
 
         // ================================================================ adoption at load
@@ -1166,7 +1169,7 @@ namespace SkiResortMod.Systems
                     uint hash = HashOf(body);
                     SkiLine line = SkiCarrierRules.FitToRun(SkiCarrierRules.LineFor(SkiCarrierRules.TierOf(hash), hash), sp.UsableRef);
                     if (em.HasComponent<RidePassengerAnimation>(body))
-                        em.SetComponentData(body, new RidePassengerAnimation { m_Activity = (byte)ActivityType.Standing });
+                        em.SetComponentData(body, new RidePassengerAnimation { m_Activity = (byte)SkiStance.SkierActivity });
                     m_States.Add(new CarrierState
                     {
                         Carrier = v, Body = body, Run = sp.Run, Gear = CreateGear(t), Slice = sp.Slice, S = s,

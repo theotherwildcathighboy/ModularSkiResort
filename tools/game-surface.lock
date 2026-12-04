@@ -344,6 +344,7 @@ type Game.Prefabs.ActivityLocation class 0d0fe174db
 type Game.Prefabs.ActivityLocationElement struct c9649fec2a m_Prefab:Entity m_ActivityMask:ActivityMask m_ActivityFlags:ActivityFlags m_Position:float3 m_Rotation:quaternion m_PropID:AnimatedPropID
 type Game.Prefabs.ActivityMask struct f186f0acbd m_Mask:uint
 type Game.Prefabs.ActivityType enum 6b26f04cbc None=0 Standing=1 Walking=2 Running=3 BenchSitting=4 GroundSitting=5 GroundLaying=6 Selfies=7 Swimming=8 Flying=9 Enter=10 Exit=11 GarageSpot=12 Producing=13 Driving=14 PushUps=15 PullUps=16 SitUps=17 JumpingJacks=18 JumpingLunges=19 Squats=20 Mood=21 Yoga=22 Reading=23 Fishing=24 Biking=25 JoyRide=26 JoyRideSitting=27 WaitingAccess=28 ActivityExit=29
+type Game.Prefabs.AnimatedPrefabSystem class f9794bd343
 type Game.Prefabs.AnimationClip struct 1800936707 m_AnimationLength:float m_MovementSpeed:float m_TargetValue:float m_FrameRate:float m_Acceleration:float m_RootMotionBone:int m_InfoIndex:int m_MotionRange:int2 m_SpeedRange:Bounds1 m_PropID:AnimatedPropID m_Type:AnimationType m_Layer:AnimationLayer m_ClipState:ClipState m_Activity:ActivityType m_Gender:GenderMask m_Conditions:ActivityCondition m_VariationIndex:byte m_Playback:AnimationPlayback m_VariationCount:byte m_PropVariationIndex:byte m_PropVariationCount:byte
 type Game.Prefabs.AnimationLayer enum 7d48dc4bfe None=0 Body=1 Prop=2 Facial=3 Corrective=4 PlaybackLayer0=5 PlaybackLayer1=6 PlaybackLayer2=7 PlaybackLayer3=8 PlaybackLayer4=9 PlaybackLayer5=10 PlaybackLayer6=11 PlaybackLayer7=12
 type Game.Prefabs.AnimationPlayback enum 24f950673e Once=0 RandomLoop=1 FullLoop=2 HalfLoop=3 OptionalOnce=4 SyncToRelative=5
@@ -507,7 +508,9 @@ type Game.Prefabs.WorkplaceComplexity enum 12425ebea9 Manual=0 Simple=1 Complex=
 type Game.Prefabs.WorkplaceData struct 78821a6b84 m_Complexity:WorkplaceComplexity m_MaxWorkers:int m_EveningShiftProbability:float m_NightShiftProbability:float m_MinimumWorkersLimit:int m_WorkConditions:int
 type Game.Prefabs.ZoneData struct ce2d628ebc m_ZoneType:ZoneType m_AreaType:AreaType m_ZoneFlags:ZoneFlags m_MinOddHeight:ushort m_MinEvenHeight:ushort m_MaxHeight:ushort
 type Game.Prefabs.ZoneFlags enum dd8b5c73f8 SupportNarrow=1 SupportLeftCorner=2 SupportRightCorner=4 Office=8
+type Game.Rendering.Animated struct a2283c38c5 m_BoneAllocation:NativeHeapBlock m_MetaIndex:int m_Time:float4 m_MovementSpeed:float2 m_Interpolation:float m_ClipIndexBody0:short m_ClipIndexBody0I:short m_ClipIndexBody1:short m_ClipIndexBody1I:short m_ClipIndexFace0:short m_ClipIndexFace1:short
 type Game.Rendering.AnimatedPropID struct 5a31ed2d8c m_Index:int
+type Game.Rendering.AnimatedSystem class 4242b5bdc4
 type Game.Rendering.AreaBatchSystem class 35a3a66cac
 type Game.Rendering.AreaBorderRenderSystem class 468a0f4838
 type Game.Rendering.AreaBufferSystem class 87fea5465d
@@ -527,6 +530,7 @@ type Game.Rendering.InitializeBonesSystem class 24f3052631
 type Game.Rendering.InterpolatedTransform struct dbe3db572d burst:w:SkiCarrierSystem m_Position:float3 m_Rotation:quaternion m_Flags:TransformFlags
 type Game.Rendering.LightingSystem class d2432a3a5f
 type Game.Rendering.ManagedBatchSystem class 327471ad5a
+type Game.Rendering.MeshGroup struct 8e95fba887 m_SubMeshGroup:ushort m_MeshOffset:byte m_ColorOffset:byte
 type Game.Rendering.NotificationIconRenderSystem class 83a26fc008
 type Game.Rendering.ObjectColorSystem class 028cddc878
 type Game.Rendering.ObjectInterpolateSystem class 7db1379fbe
