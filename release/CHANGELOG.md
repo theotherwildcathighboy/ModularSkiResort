@@ -34,6 +34,7 @@ Notes...
 **Saves from a newer version:**
 - A save made with a newer version of the mod loads cleanly in this one. Citizens riding the lifts get off and go on with their day.
 - Lift parts that only the newer version knows are removed at load instead of showing as placeholder blocks.
+- Trees along a trail from the newer version stay part of that trail's glade when you save here and go back.
 
 ## 1.0.5 (PDX version 6, 2026-12-03)
 

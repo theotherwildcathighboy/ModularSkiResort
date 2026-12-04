@@ -405,9 +405,11 @@ namespace SkiResortMod.Systems
 
         private bool IsOrphan(Entity run)
         {
-            return run == Entity.Null ||
-                   !EntityManager.Exists(run) ||
-                   !EntityManager.HasComponent<Area>(run);
+            // 1.0.6 downgrade insurance (T1 LQ4): a 1.1 trail loads as a run with SkiRunBinding and no Area. It is a live run:
+            // stripping its members' tags would lose the glade membership at the next save. Rule and host test: SkiGladeCompose.IsOrphanRun.
+            bool exists = run != Entity.Null && EntityManager.Exists(run);
+            return SkiGladeCompose.IsOrphanRun(run == Entity.Null, exists,
+                exists && EntityManager.HasComponent<Area>(run), exists && EntityManager.HasComponent<SkiRunBinding>(run));
         }
 
         private string RunLabel(Entity run)
