@@ -1797,7 +1797,7 @@ function run(srcDir) {
     eq("T-map.4d anchors", [TM.labelAnchor(L, false), TM.labelAnchor([0, 0, 10, 0, 10, 10, 0, 10], true)], [[100, 0], [5, 5]]);
     // T-map.5: greedy labels by priority, clamped to the map, overlaps dropped.
     const placed = TM.placeLabels([{ x: 500, y: 500, chars: 10, prio: 1 }, { x: 505, y: 505, chars: 10, prio: 5 }, { x: 0, y: 0, chars: 4, prio: 0 }]);
-    eq("T-map.5 labels", placed.map((k) => [k.i, Math.round(k.x), Math.round(k.y)]), [[1, 432, 488], [2, 0, 0]]);
+    eq("T-map.5 labels", placed.map((k) => [k.i, Math.round(k.x), Math.round(k.y)]), [[1, 430, 488], [2, 0, 0]]);
     // T-map.5b..5f (T6b): up to six spots per label, the first free one wins, none free drops it, reserved corners hold, spots clear the line.
     const wide = TM.labelWidthU(10, false);
     const blocker = { x: 500, y: 500, chars: 10, prio: 9 };
@@ -1816,7 +1816,11 @@ function run(srcDir) {
     const vspots = TM.labelSpots([500, 0, 500, 1000], [0.5], wide);
     eq("T-map.5g on a vertical line the spots move sideways by half the chip width", vspots.map(([x]) => Math.round(Math.abs(x - 500) - wide / 2)), [4, 4]);
     eq("T-map.5h loop spots: up to six, the middle first", [TM.loopLabelSpots(500, 500, wide).length, TM.loopLabelSpots(500, 500, wide)[0]], [6, [500, 500]]);
-    eq("T-map.5i chip width: the mark adds a fixed width", [TM.labelWidthU(5, false), TM.labelWidthU(5, true) - TM.labelWidthU(5, false)], [5 * 13 + 16, 40]);
+    eq("T-map.5i chip width: the mark adds a fixed width", [TM.labelWidthU(5, false), TM.labelWidthU(5, true) - TM.labelWidthU(5, false)], [5 * 13.5 + 16, 40]);
+    eq("T-map.5k chips grow with the text scale (text and mark, not the border)", [TM.labelWidthU(5, true, 1.25), TM.labelLineU(1), TM.labelLineU(1.25)],
+      [5 * 13.5 * 1.25 + 16 + 40 * 1.25, 34, 30 * 1.25 + 4]);
+    const near = [{ x: 500, y: 500, chars: 8, prio: 9 }, { x: 500, y: 500 + 36, chars: 8, prio: 1 }];
+    eq("T-map.5l a tighter fit at a larger text scale drops the label that fit at 1", [TM.placeLabels(near, [], 1).length, TM.placeLabels(near, [], 1.25).length], [2, 1]);
     // T-map.5j: the scale bar is the longest round length that fits (metric and imperial)
     const sb = TM.scaleBar(1600, false, 280), sbi = TM.scaleBar(1600, true, 280);
     eq("T-map.5j scale bar", [sb.m, Math.round(sb.u), Math.round(sbi.m), TM.scaleBar(0, false, 280)], [200, 125, 402, null]);
@@ -1824,8 +1828,8 @@ function run(srcDir) {
     eq("T-map.6 stroke width, capped at 28 units", [TM.strokeWidthU(40, 1600, 5), TM.strokeWidthU(2, 1600, 5), TM.strokeWidthU(500, 1000, 5), TM.strokeWidthU(10, 0, 5)], [25, 5, 28, 5]);
     eq("T-map.6f dash pattern grows with the stroke so a gap never closes", [TM.dashPattern(5), TM.dashPattern(20), TM.dashPattern(28)],
       [{ dash: 16, gap: 10 }, { dash: 30, gap: 20 }, { dash: 42, gap: 28 }]);
-    eq("T-map.6g a closed trail is hollow: paper core 4 units narrower, never thinner than a 4 unit core", [TM.hollowWidths(5), TM.hollowWidths(20)],
-      [{ outer: 8, inner: 4 }, { outer: 20, inner: 16 }]);
+    eq("T-map.6g a closed trail is hollow: paper core 4 units narrower (8 on a stroke from 16), never thinner than a 4 unit core", [TM.hollowWidths(5), TM.hollowWidths(20)],
+      [{ outer: 8, inner: 4 }, { outer: 20, inner: 12 }]);
     eq("T-map.6b spines", [1, 2, 3, 4, 0].map((k) => TM.isSpine(k, false)).concat([TM.isSpine(1, true)]), [true, true, true, false, false, false]);
     eq("T-map.6c clock 24 h", [0, 963, 1150, 1439].map((m) => TM.clockText(m, false)), ["00:00", "16:03", "19:10", "23:59"]);
     eq("T-map.6d clock 12 h", [0, 59, 720, 963].map((m) => TM.clockText(m, true)), ["12:00 AM", "12:59 AM", "12:00 PM", "4:03 PM"]);

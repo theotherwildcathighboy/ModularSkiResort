@@ -176,7 +176,7 @@ export interface LabelCand { x: number; y: number; chars: number; prio: number; 
 
 /** Map units per character and per line of a label (the map draws LABEL_FONT text on a TRAIL_MAP_UNITS square of MAP_SIDE_REM). The line
  *  is the chip's height with its 1 rem border (T6b). */
-export const LABEL_CHAR_U = 13;
+export const LABEL_CHAR_U = 13.5;
 export const LABEL_LINE_U = 34;
 /** A chip's padding and border width (each side) in map units, and the extra width of the rating mark in front of the name. */
 export const LABEL_PAD_U = 16;
@@ -184,9 +184,14 @@ export const LABEL_MARK_U = 40;
 /** Candidate spots per label (the anchor and its alternatives). */
 export const LABEL_MAX_SPOTS = 6;
 
-/** The width of a chip in map units. */
-export function labelWidthU(chars: number, mark: boolean): number {
-  return Math.max(1, chars) * LABEL_CHAR_U + LABEL_PAD_U + (mark ? LABEL_MARK_U : 0);
+/** The width of a chip in map units at text scale `scale` (the game's --fontScale; the text and the mark grow with it, the border does not). */
+export function labelWidthU(chars: number, mark: boolean, scale = 1): number {
+  return Math.max(1, chars) * LABEL_CHAR_U * scale + LABEL_PAD_U + (mark ? LABEL_MARK_U * scale : 0);
+}
+
+/** The height of a chip in map units at text scale `scale`: LABEL_LINE_U is the line (30) plus the border (4) at scale 1. */
+export function labelLineU(scale = 1): number {
+  return (LABEL_LINE_U - 4) * scale + 4;
 }
 
 /** A rectangle in map units that no label may cover (the scale bar, the north mark). */
@@ -195,7 +200,7 @@ export interface MapRect { x: number; y: number; w: number; h: number }
 /** Up to LABEL_MAX_SPOTS places for a name along a spine (flat x, y pairs): at each share of its length in `fractions` the point on the
  *  line moved off it to either side, just far enough that the chip box clears the line. The side that lies higher on the page comes first.
  *  A short line (under two points) gives its one point. */
-export function labelSpots(pts: readonly number[], fractions: readonly number[], w: number): [number, number][] {
+export function labelSpots(pts: readonly number[], fractions: readonly number[], w: number, h = LABEL_LINE_U): [number, number][] {
   if (pts.length < 2) return [];
   if (pts.length < 4) return [[pts[0], pts[1]]];
   const acc = lengths(pts);
@@ -210,36 +215,36 @@ export function labelSpots(pts: readonly number[], fractions: readonly number[],
     // normal of the local direction; a degenerate direction falls back to straight up
     let nx = len > 0 ? -(y1 - y0) / len : 0, ny = len > 0 ? (x1 - x0) / len : -1;
     if (ny > 0 || (ny === 0 && nx < 0)) { nx = -nx; ny = -ny; }   // first side: higher on the page
-    const off = Math.abs(nx) * (w / 2) + Math.abs(ny) * (LABEL_LINE_U / 2) + 4;
+    const off = Math.abs(nx) * (w / 2) + Math.abs(ny) * (h / 2) + 4;
     out.push([x + nx * off, y + ny * off], [x - nx * off, y - ny * off]);
   }
   return out.slice(0, LABEL_MAX_SPOTS);
 }
 
 /** Up to LABEL_MAX_SPOTS places for a name inside an outline: the middle, then above and below it, then to either side. */
-export function loopLabelSpots(cx: number, cy: number, w: number): [number, number][] {
-  const h = LABEL_LINE_U;
+export function loopLabelSpots(cx: number, cy: number, w: number, h = LABEL_LINE_U): [number, number][] {
   return [[cx, cy], [cx, cy - h], [cx, cy + h], [cx - w / 2, cy], [cx + w / 2, cy], [cx, cy - 2 * h]];
 }
 
 /** Greedy placement: labels by priority, each centered on a spot (the anchor, then its alternatives) and kept inside the map, the first
  *  spot that overlaps no label already placed and no reserved rectangle wins; a label with no free spot is dropped. Returns the kept
  *  indices with their box's top-left corner. */
-export function placeLabels(cands: readonly LabelCand[], reserved: readonly MapRect[] = []): { i: number; x: number; y: number; w: number }[] {
+export function placeLabels(cands: readonly LabelCand[], reserved: readonly MapRect[] = [], scale = 1): { i: number; x: number; y: number; w: number }[] {
+  const lineU = labelLineU(scale);
   const order = cands.map((_, i) => i).sort((a, b) => cands[b].prio - cands[a].prio || a - b);
   const kept: { i: number; x: number; y: number; w: number }[] = [];
   const blocks: MapRect[] = reserved.map((r) => ({ ...r }));
   for (const i of order) {
     const c = cands[i];
-    const w = labelWidthU(c.chars, !!c.mark);
+    const w = labelWidthU(c.chars, !!c.mark, scale);
     const spots: readonly (readonly [number, number])[] = [[c.x, c.y], ...(c.alt ?? [])].slice(0, LABEL_MAX_SPOTS) as [number, number][];
     for (const [sx, sy] of spots) {
       const x = Math.max(0, Math.min(TRAIL_MAP_UNITS - w, sx - w / 2));
-      const y = Math.max(0, Math.min(TRAIL_MAP_UNITS - LABEL_LINE_U, sy - LABEL_LINE_U / 2));
-      const hit = blocks.some((k) => x < k.x + k.w && k.x < x + w && y < k.y + k.h && k.y < y + LABEL_LINE_U);
+      const y = Math.max(0, Math.min(TRAIL_MAP_UNITS - lineU, sy - lineU / 2));
+      const hit = blocks.some((k) => x < k.x + k.w && k.x < x + w && y < k.y + k.h && k.y < y + lineU);
       if (!hit) {
         kept.push({ i, x, y, w });
-        blocks.push({ x, y, w, h: LABEL_LINE_U });
+        blocks.push({ x, y, w, h: lineU });
         break;
       }
     }
@@ -277,10 +282,11 @@ export function dashPattern(w: number): { dash: number; gap: number } {
   return { dash: Math.max(16, 1.5 * w), gap: Math.max(10, w) };
 }
 
-/** A closed trail's two strokes: the rating color at the outer width, paper over it 4 units narrower (hollow, not dim). */
+/** A closed trail's two strokes: the rating color at the outer width, paper over it narrower (hollow, not dim). The rim is 4 units a side on
+ *  a wide stroke (a 2 unit rim made the wide dashed trails read as stray white boxes), 2 on a narrow one. */
 export function hollowWidths(w: number): { outer: number; inner: number } {
   const outer = Math.max(w, 8);
-  return { outer, inner: outer - 4 };
+  return { outer, inner: outer - (outer >= 16 ? 8 : 4) };
 }
 
 /** Corridor trails draw as spines; a bowl, an old run area and anything sent as a loop draw as outlines. */

@@ -1187,6 +1187,7 @@ export const HUB_FMT = {
   convertTrailsLost: ["SkiResort.Hub.CONVERT_FMT[TrailsLost]", "Trails lost in a load by an older version: {N}"],
   /* 1.1 T6: the trail map, a trail's snow lines, the lift rows' last ride */
   mapTitle: ["SkiResort.Hub.TRAIL_MAP_FMT[Title]", "Trail map: {NAME}"],
+  mapNames: ["SkiResort.Hub.TRAIL_MAP_FMT[Names]", "{N} names not shown"],
   mapMore: ["SkiResort.Hub.TRAIL_MAP_FMT[More]", "{N} more trails and lifts not shown"],
   runThin: ["SkiResort.Hub.RUN_SNOW_FMT[Thin]", "Too thin to ski: {M} in {N} stretches"],
   runThinOne: ["SkiResort.Hub.RUN_SNOW_FMT[ThinOne]", "Too thin to ski: {M} in one stretch"],

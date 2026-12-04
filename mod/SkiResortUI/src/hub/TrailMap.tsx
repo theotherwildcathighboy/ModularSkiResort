@@ -28,8 +28,9 @@ import { BandMarker, LocText, Num, TipLines, cx, numArg } from "./parts";
 import { currentResort, resortEntries } from "./resortData";
 import {
   MAP_COLOR, dashPattern, dashes, hollowWidths, isSpine, labelAnchor, labelSpots, labelWidthU, loopLabelSpots, mapColorKey, placeLabels, pointsAttr,
-  scaleBar, shadeFill, shadeRuns, strokeWidthU, subPolyline,
+  labelLineU, scaleBar, shadeFill, shadeRuns, strokeWidthU, subPolyline,
 } from "./trailMapRules";
+import { textScale } from "./iconKey";
 import type { MapColorKey, MapRect } from "./trailMapRules";
 import { EU_CLASS, unpackUnits } from "./units";
 import styles from "./hub.module.scss";
@@ -180,24 +181,33 @@ export function TrailMapPanel(): JSX.Element | null {
     thin: map.trails.some((r) => r.thin.length > 0),
     icy: map.trails.some((r) => r.icy.length > 0),
   }), [map.trails]);
+  // The chips grow with the text scale (the map is a fixed square), so the placement estimate does too. A style read at render: a scale
+  // change re-renders the hub (the panel remounts its text), so the next render picks it up.
+  const fs = textScale();
   const labels = useMemo(() => {
+    const lineU = labelLineU(fs);
     const cands = [
       ...map.trails.map((r) => {
         const [x, y] = labelAnchor(r.pts, r.loop);
-        const w = labelWidthU(r.name.length, true);
-        const alt = r.loop ? loopLabelSpots(x, y, w).slice(1) : labelSpots(r.pts, [0.5, 0.35, 0.65], w);
+        const w = labelWidthU(r.name.length, true, fs);
+        const alt = r.loop ? loopLabelSpots(x, y, w, lineU).slice(1) : labelSpots(r.pts, [0.5, 0.35, 0.65], w, lineU);
         return { x, y, chars: r.name.length, prio: r.pts.length, alt, mark: true };
       }),
       ...map.lifts.map((l) => {
-        const w = labelWidthU(l.name.length, false);
+        const w = labelWidthU(l.name.length, false, fs);
         const [x, y] = [(l.x0 + l.x1) / 2, (l.y0 + l.y1) / 2];
-        return { x, y, chars: l.name.length, prio: 1000, alt: labelSpots([l.x0, l.y0, l.x1, l.y1], [0.5, 0.3, 0.7], w), mark: false };
+        return { x, y, chars: l.name.length, prio: 1000, alt: labelSpots([l.x0, l.y0, l.x1, l.y1], [0.5, 0.3, 0.7], w, lineU), mark: false };
       }),
     ];
     const reserved: MapRect[] = [NORTH_ZONE];
     if (bar) reserved.push({ x: 0, y: 925, w: Math.max(bar.u, 70) + 50, h: 75 });
-    return placeLabels(cands, reserved);
-  }, [map.trails, map.lifts, bar]);
+    return placeLabels(cands, reserved, fs);
+  }, [map.trails, map.lifts, bar, fs]);
+  // Every named trail and lift that found no free spot (the unnamed ones have nothing to show).
+  const dropped = useMemo(() => {
+    const named = map.trails.filter((r) => !!r.name).length + map.lifts.filter((l) => !!l.name).length;
+    return Math.max(0, named - labels.filter((k) => !!(k.i >= map.trails.length ? map.lifts[k.i - map.trails.length].name : map.trails[k.i].name)).length);
+  }, [labels, map.trails, map.lifts]);
 
   if (!map.open) return null;
 
@@ -266,7 +276,10 @@ export function TrailMapPanel(): JSX.Element | null {
         {empty && <div className={styles.mapNote}>{t(HUB_LOC.mapEmpty)}</div>}
       </div>
       <Legend t={t} scheme={scheme} has={has} />
-      {map.more > 0 && <div className={styles.mapMore}><LocText entry={HUB_FMT.mapMore} args={{ N: numArg(map.more, Unit.Integer) }} /></div>}
+      <div className={styles.mapMore}>
+        <div className={styles.mapMoreItem}>{dropped > 0 && <LocText entry={HUB_FMT.mapNames} args={{ N: numArg(dropped, Unit.Integer) }} />}</div>
+        <div className={styles.mapMoreItem}>{map.more > 0 && <LocText entry={HUB_FMT.mapMore} args={{ N: numArg(map.more, Unit.Integer) }} />}</div>
+      </div>
     </Panel>
   );
 }

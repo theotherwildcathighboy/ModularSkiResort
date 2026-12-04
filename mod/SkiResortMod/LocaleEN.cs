@@ -1225,6 +1225,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.CONVERT_FMT[TrailsLost]", "Trails lost in a load by an older version: {N}" },
                 // 1.1 T6
                 { "SkiResort.Hub.TRAIL_MAP_FMT[Title]", "Trail map: {NAME}" },
+                { "SkiResort.Hub.TRAIL_MAP_FMT[Names]", "{N} names not shown" },
                 { "SkiResort.Hub.TRAIL_MAP_FMT[More]", "{N} more trails and lifts not shown" },
                 { "SkiResort.Hub.RUN_SNOW_FMT[Thin]", "Too thin to ski: {M} in {N} stretches" },
                 { "SkiResort.Hub.RUN_SNOW_FMT[ThinOne]", "Too thin to ski: {M} in one stretch" },

@@ -4808,8 +4808,20 @@ $tabH: calc(24rem * var(--fontScale));
   background-color: var(--hubMapIcy);
 }
 
+// One line under the legend, always there (a fixed height, so a count appearing never moves the panel): names that found no spot on the
+// left, trails and lifts beyond the map's caps on the right.
 .mapMore {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  justify-content: space-between;
+  align-items: center;
+  height: 1.7em;
   padding-top: 4rem;
   font-size: var(--fontSizeXS);
   color: var(--hubTextDim);
+}
+
+.mapMoreItem {
+  white-space: nowrap;
 }
