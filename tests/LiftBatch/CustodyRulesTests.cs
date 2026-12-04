@@ -28,6 +28,7 @@ namespace LiftBatch
             Cr6Geometry();
             Cr7ReleaseSpot();
             Cr8BaseLane();
+            Cr9VanishGate();
             s_Check = null;
         }
 
@@ -305,6 +306,23 @@ namespace LiftBatch
             s_Check(composed == 0, W, "never the pose while a base lane exists (" + composed + " of 289)");
             // the three-argument form keeps the old contract (no base tier)
             s_Check(SkiCustodyRules.PickReleaseSpot(top, far, out _) == SkiCustodyRules.ReleaseSpot.Composed, W, "3-arg form has no base tier");
+        }
+
+        /// <summary>CR-9: the vanish gate's statistics (tools/testbridge/VanishGate.cs): Wilson bounds, the one-sided 95 % bound of the
+        /// share difference against the 5-point margin.</summary>
+        private static void Cr9VanishGate()
+        {
+            const string W = "custody/CR-9";
+            SkiTestBridge.VanishGate.Wilson(0, 10, out double lo, out double hi);
+            s_Check(lo == 0 && hi > 0.27 && hi < 0.29, W, "Wilson 0/10 " + lo + ".." + hi);       // 0..0.278
+            SkiTestBridge.VanishGate.Wilson(30, 300, out lo, out hi);
+            s_Check(lo > 0.069 && lo < 0.072 && hi > 0.138 && hi < 0.141, W, "Wilson 30/300 " + lo + ".." + hi);   // 0.0710..0.1394
+            s_Check(SkiTestBridge.VanishGate.Pass(30, 300, 30, 300, out double up) && up > 0.039 && up < 0.041, W, "equal shares pass, bound " + up);
+            s_Check(!SkiTestBridge.VanishGate.Pass(45, 300, 30, 300, out up), W, "5 points worse fails, bound " + up);
+            s_Check(SkiTestBridge.VanishGate.Pass(15, 300, 60, 300, out up) && up < 0, W, "better than control passes, bound " + up);
+            s_Check(!SkiTestBridge.VanishGate.Pass(1, 10, 1, 10, out up), W, "tiny groups fail (bound " + up + ")");
+            s_Check(!SkiTestBridge.VanishGate.Pass(0, 0, 3, 300, out _) && !SkiTestBridge.VanishGate.Pass(3, 300, 0, 0, out _), W, "an empty group fails");
+            s_Check(SkiTestBridge.VanishGate.Pass(0, 300, 0, 300, out up) && up == 0, W, "0 vs 0 passes with bound 0");
         }
     }
 }

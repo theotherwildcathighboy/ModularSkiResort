@@ -233,6 +233,8 @@ namespace SkiResortMod.Systems
             m_SpotStation = m_SpotNear = m_SpotComposed = m_SpotBase = m_PathResets = m_FrameBase = m_FrameComposed = 0;
             m_ResetPathOnRelease = true;
             m_SpotLogLast = 0;
+            m_TraceOn = false;
+            ClearTrace();
             m_StationLanes.Clear();
             m_StationPos.Clear();
             m_Bases.Clear();
@@ -263,6 +265,7 @@ namespace SkiResortMod.Systems
                 }
                 RetireAnchors();
                 FlushSpotLog();
+                TickTrace();
             }
             catch (Exception e)
             {
@@ -985,6 +988,7 @@ namespace SkiResortMod.Systems
                              ResidentFlags.IgnoreAreas | ResidentFlags.CannotIgnore);
             res.m_Timer = 0;
             em.SetComponentData(c, res);
+            TraceReleased(c, m_ResetPathOnRelease);
             Forget(r);
             if (why != null)
                 Mod.Log.Info($"Riders [release]: {c.Index}:{c.Version} released ({why}) to {spot} at frame {m_Simulation.frameIndex}");

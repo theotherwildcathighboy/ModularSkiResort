@@ -66,6 +66,10 @@ namespace SkiTestBridge
                 case "watch": return RiderWatch(args);
                 case "watchread": return RiderWatchRead();
                 case "probe": return RiderProbe(args);
+                case "control": return RiderControl(args);
+                case "trace":
+                    return new JObject { ["trace"] = (bool)RiderCall("DevTrace", (bool?)args["on"] ?? true), ["frame"] = m_Simulation.frameIndex };
+                case "traceread": return JObject.Parse((string)RiderCall("DevTraceRead"));
                 case "resetpath":
                     return new JObject { ["resetPath"] = (bool)RiderCall("DevResetPath", (bool?)args["on"] ?? true), ["frame"] = m_Simulation.frameIndex };
                 case "hold":
@@ -73,7 +77,7 @@ namespace SkiTestBridge
                         Entity b = (Entity)RiderCall("DevHold", (bool?)args["on"] ?? true);
                         return new JObject { ["holdBase"] = EntityId(b), ["frame"] = m_Simulation.frameIndex };
                     }
-                default: throw new ArgumentException($"rider: unknown action '{action}' (seat, read, follow, vanish, leisure, release, hold, watch, watchread, probe, resetpath)");
+                default: throw new ArgumentException($"rider: unknown action '{action}' (seat, read, follow, vanish, leisure, release, hold, watch, watchread, probe, resetpath, control, trace, traceread)");
             }
         }
 
@@ -241,6 +245,42 @@ namespace SkiTestBridge
         private uint m_WatchFrame;
         private int[] m_WatchDeleted;
         private readonly List<Entity> m_Probe = new List<Entity>();
+        private List<(Entity c, Entity z, Entity t)> m_Matched = new List<(Entity, Entity, Entity)>();
+        private uint m_MatchedFrame;
+
+        /// <summary>{n}: the matched control. Takes n ordinary walkers (not watched, claimed like the riders: Leisure, the nearest ski lodge)
+        /// and places each at the release point of one of the released watched riders (cycled), the way a release does it
+        /// (SkiRiderSystem.DevReleaseControl: position, HumanCurrentLane Obsolete, walker reset; traced as control). Call it right after the
+        /// release. Default n = the released count, at least 300.</summary>
+        private JObject RiderControl(JObject args)
+        {
+            EntityManager em = EntityManager;
+            var spots = m_WatchRiders.Where(w => em.Exists(w.c) && !em.HasComponent<Deleted>(w.c) && !em.HasComponent<CurrentVehicle>(w.c))
+                .Select(w => em.GetComponentData<OTransform>(w.c).m_Position).ToList();
+            if (spots.Count == 0)
+                throw new InvalidOperationException("rider control: no released watched rider to match (call it after the release)");
+            int n = (int?)args["n"] ?? Math.Max(300, spots.Count);
+            var watched = new HashSet<Entity>(m_WatchRiders.Select(w => w.c));
+            float2 town = args["from"] is JArray a ? new float2((float)a[0], (float)a[1]) : float2.zero;
+            List<Entity> walkers = SeatPickWalkers(town, n + watched.Count).Where(c => !watched.Contains(c)).Take(n).ToList();
+            m_Matched = new List<(Entity, Entity, Entity)>();
+            int placed = 0;
+            for (int i = 0; i < walkers.Count; i++)
+            {
+                float3 at = spots[i % spots.Count];
+                Entity lodge = RiderNearestLodge(at.xz);
+                if (lodge != Entity.Null)
+                    RiderClaim(walkers[i], lodge);
+                if ((bool)RiderCall("DevReleaseControl", walkers[i], at))
+                {
+                    m_Matched.Add(WatchEntry(walkers[i]));
+                    placed++;
+                }
+            }
+            m_MatchedFrame = m_Simulation.frameIndex;
+            Mod.Log.Info($"RiderOp control: {placed} matched control walkers placed at {spots.Count} release points at frame {m_MatchedFrame}");
+            return new JObject { ["placed"] = placed, ["spots"] = spots.Count, ["frame"] = m_MatchedFrame };
+        }
 
         // ResidentAISystem.DeletedResidentType (decompile 1.7.0f1 ResidentAISystem.cs:467-477), the index of m_DeletedResidents (:4743).
         private static readonly string[] s_DeletedNames =
@@ -360,6 +400,7 @@ namespace SkiTestBridge
             m_WatchFrame = m_Simulation.frameIndex;
             m_WatchDeleted = ResidentDeleted();
             m_Probe.Clear();
+            m_Matched.Clear();
             Mod.Log.Info($"RiderOp watch: {m_WatchRiders.Count} riders, {m_WatchControl.Count} control walkers near ({near.x:F0}, {near.y:F0}) at frame {m_WatchFrame}");
             return new JObject { ["riders"] = m_WatchRiders.Count, ["control"] = m_WatchControl.Count, ["at"] = new JArray(near.x, near.y), ["frame"] = m_WatchFrame };
         }
@@ -381,9 +422,16 @@ namespace SkiTestBridge
             }
             foreach (var w in m_WatchControl)
                 if (Gone(w.c)) { cGone++; if (Arrived(w)) cArrived++; }
+            int mGone = 0, mArrived = 0;
+            foreach (var w in m_Matched)
+                if (Gone(w.c)) { mGone++; if (Arrived(w)) mArrived++; }
+            int rVan = rGone - rArrived, mVan = mGone - mArrived, mN = m_Matched.Count;
+            bool gate = VanishGate.Pass(rVan, released, mVan, mN, out double upper);
+            VanishGate.Wilson(rVan, released, out double rLo, out double rHi);
+            VanishGate.Wilson(mVan, mN, out double mLo, out double mHi);
             int n = m_WatchControl.Count;
             float rs = released > 0 ? (rGone - rArrived) / (float)released : 0f, cs = n > 0 ? (cGone - cArrived) / (float)n : 0f;
-            bool pass = released > 0 && rs <= cs;
+            bool pass = mN > 0 ? gate : released > 0 && rs <= cs;   // the matched control when placed, else the city sample
             Mod.Log.Info($"RiderOp watchread: released {released}: gone {rGone} (arrived {rArrived}, vanished {rGone - rArrived} = {rs:P1}), on a lane {walking}; " +
                          $"control {n}: gone {cGone} (arrived {cArrived}, vanished {cGone - cArrived} = {cs:P1}); {seated} still seated; over " +
                          $"{m_Simulation.frameIndex - m_WatchFrame} frames: {(pass ? "PASS" : "FAIL")}");
@@ -392,6 +440,11 @@ namespace SkiTestBridge
                 ["seated"] = seated, ["released"] = released, ["releasedGone"] = rGone, ["releasedArrived"] = rArrived, ["releasedOnLane"] = walking,
                 ["releasedShare"] = rs, ["control"] = n, ["controlGone"] = cGone, ["controlArrived"] = cArrived, ["controlShare"] = cs,
                 ["frames"] = m_Simulation.frameIndex - m_WatchFrame, ["pass"] = pass, ["deletedSinceWatch"] = DeletedDelta(),
+                ["matched"] = mN, ["matchedGone"] = mGone, ["matchedArrived"] = mArrived, ["matchedShare"] = mN > 0 ? mVan / (float)mN : 0f,
+                ["matchedFrames"] = mN > 0 ? m_Simulation.frameIndex - m_MatchedFrame : 0,
+                ["ratio"] = mVan > 0 && mN > 0 && released > 0 ? (rVan / (float)released) / (mVan / (float)mN) : 0f,
+                ["upper95"] = double.IsInfinity(upper) ? -1 : Math.Round(upper, 4),
+                ["releasedCI"] = new JArray(Math.Round(rLo, 4), Math.Round(rHi, 4)), ["matchedCI"] = new JArray(Math.Round(mLo, 4), Math.Round(mHi, 4)),
             };
         }
     }
