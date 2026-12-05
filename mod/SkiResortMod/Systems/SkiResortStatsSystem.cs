@@ -2115,8 +2115,8 @@ namespace SkiResortMod.Systems
                 return;
             }
             int density = SkiRunPropSystem.TrailDensityPct();
-            gunM = TrailPropRules.SpacingFor(TrailPropRules.GunBaseM(f), density);
-            lightM = TrailPropRules.SpacingFor(TrailPropRules.MastBaseM(f), density);
+            gunM = TrailPropRules.SpacingFor(TrailPropRules.GunBaseM(f, trail.PropGunM), density);   // T339: a converted trail's carried spacing
+            lightM = TrailPropRules.SpacingFor(TrailPropRules.MastBaseM(f, trail.PropLightM), density);
         }
 
         /// <summary>1.1 T6 (DECISIONS 736): the lift row's "Last ride" minute, SkiLiftDayRules.LastRideMinute at its area's closing today

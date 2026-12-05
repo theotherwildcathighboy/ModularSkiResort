@@ -9,7 +9,8 @@
 // m_Flags (i32, TrailRules.Flag*), m_StepCm (i32, the arc length of one SkiTrailSnow element, a bowl's cell size; P6), m_Source (entity,
 // the old run area it was converted from, T5), m_Link (entity, the trail group of a kept converted network, T5; else Null), m_Paid (i32, everything this trail paid: the refund on
 // delete and the base of an edit's delta; TrailRules.EditCharge / Refund), m_Created (i32, the day key it was drawn or converted on,
-// SkiDayRules.DayKey), m_Spare (i32, reserved, 0).
+// SkiDayRules.DayKey), m_Spare (i32: bits 0-9 and 10-19 the prop spacing carried from an old run area, T339, PropGunM / PropLightM; bits
+// 20-31 reserved, 0).
 // SPARE RULE (layout review P3): a later build gives m_Flags bits, m_Rating values, m_Link or m_Spare a meaning WITHOUT a version bump. So every
 // writer reads the whole value, changes only its own field or bits (the With* helpers below) and writes the rest back as read; never
 // `new SkiTrail(...)` over an existing value (SkiTrail.New is for a trail that has none). Gate: SaveBatch SL-TR.
@@ -52,8 +53,20 @@ namespace SkiResortMod.Systems
         /// <summary>The day key the trail was drawn or converted on (SkiDayRules.DayKey).</summary>
         public int m_Created;
 
-        /// <summary>Reserved, 0 in 1.1. Keep as read.</summary>
+        /// <summary>Bits 0-9: the guns' and hydrants' spacing (m) carried from the old run area this trail was converted from; bits 10-19:
+        /// the light masts' (T339). 0 = the kind's default (TrailPropRules). Bits 20-31: reserved, 0, keep as read. Write through
+        /// WithPropSpacing only.</summary>
         public int m_Spare;
+
+        /// <summary>The largest spacing a carried value holds (m; the old slider stops at RunPropPlacerRules.SpacingMaxM = 200).</summary>
+        public const int PropSpacingMaxM = 1023;
+        private const int PropGunMask = 0x3FF, PropLightShift = 10, PropMask = 0xFFFFF;
+
+        /// <summary>The guns' and hydrants' spacing carried from the old run area (m), 0 = the kind's default (T339).</summary>
+        public int PropGunM => m_Spare & PropGunMask;
+
+        /// <summary>The light masts' spacing carried from the old run area (m), 0 = the kind's default (T339).</summary>
+        public int PropLightM => (m_Spare >> PropLightShift) & PropGunMask;
 
         /// <summary>Layout version this value was created with or loaded from (not written: Serialize writes CurrentVersion).</summary>
         public byte m_Version;
@@ -113,6 +126,17 @@ namespace SkiResortMod.Systems
         {
             SkiTrail v = this;
             v.m_Link = link;
+            return v;
+        }
+
+        /// <summary>The value with only the carried prop spacing (m_Spare bits 0-19) changed; each clamped to 0..PropSpacingMaxM, 0 = the
+        /// kind's default. Bits 20-31 as read (T339; the spare rule).</summary>
+        public SkiTrail WithPropSpacing(int gunM, int lightM)
+        {
+            int g = gunM < 0 ? 0 : gunM > PropSpacingMaxM ? PropSpacingMaxM : gunM;
+            int l = lightM < 0 ? 0 : lightM > PropSpacingMaxM ? PropSpacingMaxM : lightM;
+            SkiTrail v = this;
+            v.m_Spare = (m_Spare & ~PropMask) | g | (l << PropLightShift);
             return v;
         }
 

@@ -47,6 +47,9 @@ namespace SkiResortMod.Systems
         /// <summary>A cat track's made pack (SkiTrackPack.m_DepthMm), or -1 when the run has none.</summary>
         public int PackDepthMm = -1;
         public bool PackOpen;
+        /// <summary>The run's guns-and-hydrants and light-mast spacing (m; SkiRunPropSettings, else the kind's default; 0 = off). T339:
+        /// every trail of the plan carries it (ConvertTrail.GunSpacingM / LightSpacingM).</summary>
+        public int GunSpacingM, LightSpacingM;
     }
 
     /// <summary>One trail of a plan.</summary>
@@ -61,6 +64,9 @@ namespace SkiResortMod.Systems
         public int Parent = -1;
         /// <summary>A bowl's coverage (Kind = TrailBowl); its spine comes from the bowl rules at apply.</summary>
         public CoverageMask Mask;
+        /// <summary>The old run's spacing this trail carries (SkiTrail.WithPropSpacing; 0 = the trail kind's default). T339: an old run's
+        /// guns at 80 m or 40 m and lights at 40 m came back at the trail defaults (50 m, 90 m) after the conversion.</summary>
+        public int GunSpacingM, LightSpacingM;
     }
 
     /// <summary>What becomes of one old run.</summary>
@@ -139,6 +145,25 @@ namespace SkiResortMod.Systems
         /// <summary>The plan of one old run. <paramref name="heightAt"/> = terrain height at a plan point (null: no direction fix, the
         /// host's flat corpus).</summary>
         public static ConvertPlan Plan(OldRun run, Func<float2, float> heightAt)
+        {
+            ConvertPlan plan = PlanTrails(run, heightAt);
+            CarrySpacing(plan, run);
+            return plan;
+        }
+
+        /// <summary>T339: each planned trail carries the old run's spacing where it differs from the trail's own default base
+        /// (TrailPropRules.CarriedSpacing; a trail without guns or masts carries 0).</summary>
+        public static void CarrySpacing(ConvertPlan plan, OldRun run)
+        {
+            foreach (ConvertTrail t in plan.Trails)
+            {
+                RunFeatures f = TrailRules.FeaturesOf(t.Kind, t.Flags);
+                t.GunSpacingM = TrailPropRules.CarriedSpacing(run.GunSpacingM, TrailPropRules.GunBaseM(f));
+                t.LightSpacingM = TrailPropRules.CarriedSpacing(run.LightSpacingM, TrailPropRules.MastBaseM(f));
+            }
+        }
+
+        private static ConvertPlan PlanTrails(OldRun run, Func<float2, float> heightAt)
         {
             var plan = new ConvertPlan { Id = run.Id };
             float2[] ring = run.Ring;
@@ -750,7 +775,7 @@ namespace SkiResortMod.Systems
             if (a == null || b == null)
                 return false;
             if (a.Kind != b.Kind || !a.Features.Equals(b.Features) || a.HasBinding != b.HasBinding || a.BindingFlags != b.BindingFlags ||
-                a.PaidAmount != b.PaidAmount || a.Band != b.Band)
+                a.PaidAmount != b.PaidAmount || a.Band != b.Band || a.GunSpacingM != b.GunSpacingM || a.LightSpacingM != b.LightSpacingM)
                 return false;
             if (a.Ring == null || b.Ring == null || a.Ring.Length != b.Ring.Length)
                 return a.Ring == null && b.Ring == null;

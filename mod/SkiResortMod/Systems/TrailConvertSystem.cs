@@ -734,7 +734,15 @@ namespace SkiResortMod.Systems
                 Kind = kind,
                 Features = m_RunProps.FeaturesOf(area, kind),
                 Band = band,
+                // T339: the run's prop spacing, carried into its trails (the hub slider's value, else the kind's default)
+                GunSpacingM = RunPropPlacerRules.DefaultGunSpacing(kind),
+                LightSpacingM = RunPropPlacerRules.DefaultLightSpacing(kind),
             };
+            if (EntityManager.TryGetComponent(area, out SkiRunPropSettings props))
+            {
+                old.GunSpacingM = props.m_GunSpacingM;
+                old.LightSpacingM = props.m_LightSpacingM;
+            }
             if (EntityManager.TryGetComponent(area, out SkiRunBinding bind))
             {
                 old.HasBinding = true;

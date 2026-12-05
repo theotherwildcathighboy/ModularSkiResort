@@ -88,7 +88,8 @@ namespace SkiResortMod.Systems
             }
 
             Entity e = EntityManager.CreateEntity();
-            SkiTrail trail = SkiTrail.New(t.Kind, t.Flags | (open ? TrailRules.FlagOpen : 0), stepCm, t.Paid, day).WithSource(source);
+            SkiTrail trail = SkiTrail.New(t.Kind, t.Flags | (open ? TrailRules.FlagOpen : 0), stepCm, t.Paid, day).WithSource(source)
+                .WithPropSpacing(t.GunSpacingM, t.LightSpacingM);   // T339: the old run's spacing (0 = the trail's default)
             trail.m_Rating = t.Rating;   // W21: the old run's band (FlagBandPinned is in t.Flags when it had one)
             EntityManager.AddComponentData(e, trail);
             DynamicBuffer<SkiTrailPoint> buf = EntityManager.AddBuffer<SkiTrailPoint>(e);

@@ -2,7 +2,7 @@
 //   SL-TR1 the two rows are the layout review's v1 (Trail 31 bytes, TrailPoint 21 bytes per point, exact fields and order), they append
 //          after the 1.0.4 rows (Trail right before TrailPoint), and no dated release holds them (an older build skips both as unknown).
 //   SL-TR2 a value with every field nonzero, every flag bit set and both entities set survives save + reload byte for byte; so does a point.
-//   SL-TR3 the spare rule: the touch helpers (WithFlags, WithPaid, WithKind, WithSource; point WithFlags, WithPlace, WithWidth) change only
+//   SL-TR3 the spare rule: the touch helpers (WithFlags, WithPaid, WithKind, WithSource, WithPropSpacing (T339); point WithFlags, WithPlace, WithWidth) change only
 //          their own field or bits; everything else comes back as read, also after a save + reload of the touched value.
 //   SL-TR4 ten scripted trails (TrailRules.Line, 3-400 m wide) written as a save would write them: block sizes = 31 + 21 x points, a reload
 //          gives the same shapes, m_Paid and fees; deleting three refunds exactly their m_Paid, and an undo of one charges that m_Paid back.
@@ -92,6 +92,17 @@ namespace SaveBatch
             C(kind.m_Kind == TrailRules.TrailNatural && Same(kind.WithKind(src.m_Kind), src), "SL-TR3", "WithKind changed another field");
             SkiTrail srcd = back.WithSource(Entity.Null);
             C(srcd.m_Source.Equals(Entity.Null) && Same(srcd.WithSource(src.m_Source), src), "SL-TR3", "WithSource changed another field");
+            // T339: m_Spare bits 0-19 = the carried prop spacing (guns, lights); WithPropSpacing keeps bits 20-31 and every other field
+            SkiTrail spaced = back.WithPropSpacing(80, 40);
+            C(spaced.PropGunM == 80 && spaced.PropLightM == 40 && (spaced.m_Spare & ~0xFFFFF) == (src.m_Spare & ~0xFFFFF), "SL-TR3",
+              $"WithPropSpacing(80, 40) read back {spaced.PropGunM} / {spaced.PropLightM} or touched the reserved bits 20-31");
+            C(Same(spaced.WithPropSpacing(src.m_Spare & 0x3FF, (src.m_Spare >> 10) & 0x3FF), src), "SL-TR3", "WithPropSpacing changed another field");
+            SkiTrail spacedBack = RoundTrip(spaced, out _);
+            C(spacedBack.PropGunM == 80 && spacedBack.PropLightM == 40 && spacedBack.m_Spare == spaced.m_Spare, "SL-TR3",
+              "the carried spacing did not survive save + reload");
+            SkiTrail fresh = SkiTrail.New(TrailRules.TrailGroomed, 0, 1000, 0, 0);
+            C(fresh.PropGunM == 0 && fresh.PropLightM == 0 && fresh.WithPropSpacing(5000, -3).PropGunM == SkiTrail.PropSpacingMaxM &&
+              fresh.WithPropSpacing(5000, -3).PropLightM == 0, "SL-TR3", "a new trail carries no spacing, or WithPropSpacing does not clamp");
             SkiTrail touched = RoundTrip(f.WithPaid(5), out _);
             C(touched.m_Spare == src.m_Spare && touched.m_Link.Index == 77 && touched.m_Rating == 3 && touched.m_Created == 4567 &&
               (touched.m_Flags | TrailRules.FlagClosed) == src.m_Flags, "SL-TR3", "a touched trail lost a spare across save + reload");

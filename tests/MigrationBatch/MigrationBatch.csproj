@@ -24,6 +24,7 @@
     <Compile Include="Graph.cs" />
     <Compile Include="Signs.cs" />
     <Compile Include="Links.cs" />
+    <Compile Include="Spacing.cs" />
     <!-- 1.1 wave 4 MB-SG: the trail signs on the converted layouts -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailSignRules.cs" Link="TrailSignRules.cs" />
     <!-- 1.1 T324 MB-JS: the junction gantries on the converted layouts -->
@@ -36,6 +37,10 @@
     <!-- The conversion itself -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailConvertFit.cs" Link="TrailConvertFit.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailConvertRules.cs" Link="TrailConvertRules.cs" />
+    <!-- T339 MB-SP: the carried spacing (TrailPropRules.CarriedSpacing; the old kind defaults) -->
+    <Compile Include="..\..\mod\SkiResortMod\Systems\TrailPropRules.cs" Link="TrailPropRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\RunPropPlacerRules.cs" Link="RunPropPlacerRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\RunPropDensityRules.cs" Link="RunPropDensityRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiConverted.cs" Link="SkiConverted.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiRulesLevel.cs" Link="SkiRulesLevel.cs" />
     <Compile Include="..\SaveBatch\EngineShims.cs" Link="EngineShims.cs" />
