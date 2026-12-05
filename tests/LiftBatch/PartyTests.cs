@@ -1,0 +1,229 @@
+// PartyTests - families on the lifts, T335 (SkiPartyRules.cs). Where-tags `party/...`.
+// - PT-1 line order: a party stands together (party key between the ready frame and the index); holding first and FIFO stay as in
+//        LD-1; a solo with the same ready frame sorts by its own index against the party key.
+// - PT-2 seat plan: party 2 + solo on a triple -> [P P S]; party 4 on a triple -> [P P P] then [P]; party 3 with 1 seat left waits and
+//        the solo behind fills the seat; party 4 on a part-full triple waits (needs an empty carrier); gondola 8 / tram 100 seat any
+//        party of 1-8 in one carrier; a regrouping party does not block the solos behind it.
+// - PT-3 party deadline = the earliest (wrap-safe), skill = the minimum, speed = capped at the party minimum.
+// - PT-4 regroup: all here -> board; one elsewhere and the wait under the cap -> wait; at the cap -> split; a member out of custody is
+//        dropped by the caller, then the rest boards.
+// - PT-5 route cache: same place within CacheFrames -> hit; outside the window or another place -> miss; a stamp in the future -> miss.
+// - PT-6 rebuild at load: same household + lodge + day -> one party; another lodge -> two; a lone member or a non-day rider -> none.
+// - PT-7 closing: one member's Leave -> the whole party leaves.
+// - PT-D the dissolve (risks 1 and 2): all or nothing (any refused member -> no write at all), every follower loses GroupMember and its
+//        path, the leader buffer cleared exactly once, never removed (the op does not exist), the leader keeps no GroupMember op.
+
+using System;
+using System.Collections.Generic;
+using SkiResortMod.Systems;
+
+namespace LiftBatch
+{
+    public static class PartyTests
+    {
+        private static Func<bool, string, string, bool> s_Check;
+
+        public static void Run(Func<bool, string, string, bool> check)
+        {
+            s_Check = check;
+            Pt1Order();
+            Pt2Seats();
+            Pt3Values();
+            Pt4Regroup();
+            Pt5Cache();
+            Pt6Rebuild();
+            Pt7Closing();
+            PtDDissolve();
+            s_Check = null;
+        }
+
+        private struct Entry
+        {
+            public bool Holding;
+            public uint Ready;
+            public int Key, Index, Party;
+        }
+
+        private static void Pt1Order()
+        {
+            const string W = "party/PT-1";
+            // a party of 3 (key 40) arriving at frame 100 with a solo 41 and a solo 39 at the same frame, a solo 50 at frame 90
+            var list = new List<Entry>
+            {
+                new Entry { Ready = 100, Key = 40, Index = 77, Party = 1 },
+                new Entry { Ready = 100, Key = 41, Index = 41 },
+                new Entry { Ready = 100, Key = 40, Index = 40, Party = 1 },
+                new Entry { Ready = 100, Key = 39, Index = 39 },
+                new Entry { Ready = 100, Key = 40, Index = 12, Party = 1 },
+                new Entry { Ready = 90, Key = 50, Index = 50 },
+                new Entry { Holding = true, Ready = 500, Key = 99, Index = 99 },
+            };
+            list.Sort((a, b) => SkiPartyRules.LineOrder(a.Holding, a.Ready, a.Key, a.Index, b.Holding, b.Ready, b.Key, b.Index));
+            var order = string.Join(",", list.ConvertAll(e => e.Index));
+            s_Check(order == "99,50,39,12,40,77,41", W, $"holding, FIFO, then the party together by key, then the index inside: {order}");
+            s_Check(SkiPartyRules.PartyKey(true, 40, 77) == 40 && SkiPartyRules.PartyKey(false, 40, 77) == 77, W, "party key: the party's, else own index");
+            // with every key = own index the order is LD-1's
+            s_Check(SkiPartyRules.LineOrder(true, 900, 5, 5, false, 100, 1, 1) < 0, W, "holding before line (as LD-1)");
+            s_Check(SkiPartyRules.LineOrder(false, 100, 9, 9, false, 200, 1, 1) < 0, W, "earlier first (as LD-1)");
+            s_Check(SkiPartyRules.LineOrder(false, 200, 1, 1, false, 200, 9, 9) < 0, W, "tie by index (as LD-1)");
+            s_Check(SkiPartyRules.LineOrder(false, uint.MaxValue - 5, 1, 1, false, 10, 2, 2) < 0, W, "wrap (as LD-1)");
+        }
+
+        private static string Plan(int used, int seats, int[] party, bool[] may)
+        {
+            var board = new List<int>();
+            SkiPartyRules.PlanSeats(used, seats, party, may, board);
+            return string.Join(",", board);
+        }
+
+        private static bool[] All(int n, bool v = true)
+        {
+            var a = new bool[n];
+            for (int i = 0; i < n; i++) a[i] = v;
+            return a;
+        }
+
+        private static void Pt2Seats()
+        {
+            const string W = "party/PT-2";
+            // party 2 + solo on a triple
+            s_Check(Plan(0, 3, new[] { 1, 1, 0 }, All(3)) == "0,1,2", W, "party 2 + solo on a triple -> [P P S]");
+            // party 4 on a triple: three take the empty carrier, the fourth keeps the head and takes the next one alone first
+            s_Check(Plan(0, 3, new[] { 1, 1, 1, 1, 0 }, All(5)) == "0,1,2", W, "party 4 on a triple -> [P P P]");
+            s_Check(Plan(0, 3, new[] { 1, 0, 0 }, All(3)) == "0,1,2", W, "the fourth then [P S S] on the next triple");
+            // party 3 with 1 seat left: waits, the solo behind fills
+            s_Check(Plan(2, 3, new[] { 1, 1, 1, 0 }, All(4)) == "3", W, "party 3 with 1 seat left waits; the solo behind fills it");
+            // party 4 on a part-full triple: waits for an empty carrier
+            s_Check(Plan(1, 3, new[] { 1, 1, 1, 1, 0, 0 }, All(6)) == "4,5", W, "party 4 on a part-full triple waits; solos fill");
+            // a regrouping party does not block the solos behind it
+            s_Check(Plan(0, 4, new[] { 1, 1, 0, 0 }, new[] { false, false, true, true }) == "2,3", W, "regrouping party skipped, solos board");
+            // gondola 8 and tram 100: any party 1..8 in one carrier
+            bool ok = true;
+            for (int size = 1; size <= 8; size++)
+            {
+                var p = new int[size];
+                for (int i = 0; i < size; i++) p[i] = 1;
+                ok &= Plan(0, 8, p, All(size)).Split(',').Length == size && Plan(0, 100, p, All(size)).Split(',').Length == size;
+            }
+            s_Check(ok, W, "gondola 8 / tram 100 seat any party of 1-8 in one carrier");
+            // two parties: the second fits the rest, then a third does not and waits
+            s_Check(Plan(0, 8, new[] { 1, 1, 1, 2, 2, 2, 2, 3, 3 }, All(9)) == "0,1,2,3,4,5,6", W, "two parties of 3 + 4 in a cabin of 8, the third waits");
+            // members adjacent in seat order: the plan keeps the line order inside a party
+            s_Check(Plan(0, 4, new[] { 0, 1, 1, 1 }, All(4)) == "0,1,2,3", W, "solo then party: side by side in order");
+            // a full carrier boards nobody
+            s_Check(Plan(3, 3, new[] { 0, 1 }, All(2)) == "", W, "a full carrier boards nobody");
+        }
+
+        private static void Pt3Values()
+        {
+            const string W = "party/PT-3";
+            s_Check(SkiPartyRules.EarlierDeadline(500, 300) == 300 && SkiPartyRules.EarlierDeadline(300, 500) == 300, W, "deadline = the earliest");
+            s_Check(SkiPartyRules.EarlierDeadline(uint.MaxValue - 10, 20) == uint.MaxValue - 10, W, "deadline wrap-safe");
+            s_Check(SkiPartyRules.MinSkill(140, 30) == 30, W, "skill = the minimum (a kid's green wins)");
+            s_Check(Math.Abs(SkiPartyRules.CapSpeed(9f, 5.5f) - 5.5f) < 1e-6f, W, "speed capped at the party minimum");
+            s_Check(Math.Abs(SkiPartyRules.CapSpeed(4f, 5.5f) - 4f) < 1e-6f, W, "a slower member keeps its own speed");
+            s_Check(Math.Abs(SkiPartyRules.CapSpeed(7f, 0f) - 7f) < 1e-6f, W, "no party minimum: no cap");
+        }
+
+        private static void Pt4Regroup()
+        {
+            const string W = "party/PT-4";
+            uint since = 1000;
+            s_Check(SkiPartyRules.Regroup(3, 0, since, since + 10) == RegroupDecision.Board, W, "all present -> board");
+            s_Check(SkiPartyRules.Regroup(2, 1, since, since + SkiPartyRules.RegroupMaxFrames - 1) == RegroupDecision.Wait, W, "member elsewhere, under the cap -> wait");
+            s_Check(SkiPartyRules.Regroup(2, 1, since, since + SkiPartyRules.RegroupMaxFrames) == RegroupDecision.Split, W, "at the cap -> split");
+            s_Check(SkiPartyRules.Regroup(0, 2, since, since + 99999) == RegroupDecision.Wait, W, "nobody here -> nothing to board");
+            // a member out of custody: counted Gone, dropped by the caller, the rest boards
+            var at = new List<MemberAt> { MemberAt.ReadyHere, MemberAt.Gone, MemberAt.ReadyHere };
+            SkiPartyRules.CountMembers(at, out int here, out int elsewhere, out int gone);
+            s_Check(here == 2 && elsewhere == 0 && gone == 1, W, "count by place");
+            s_Check(SkiPartyRules.Regroup(here, elsewhere, since, since + 5) == RegroupDecision.Board, W, "gone member dropped -> board");
+            s_Check(SkiPartyRules.RegroupMaxFrames == 5461u, W, "the cap is half a game hour (owner call 5)");
+            s_Check(SkiPartyRules.Regroup(1, 1, uint.MaxValue - 100, 50) == RegroupDecision.Wait, W, "wrap-safe wait");
+        }
+
+        private static void Pt5Cache()
+        {
+            const string W = "party/PT-5";
+            s_Check(SkiPartyRules.CacheHit(true, 1000, 1000), W, "same place, same frame -> hit (same chair)");
+            s_Check(SkiPartyRules.CacheHit(true, 1000, 1000 + SkiPartyRules.CacheFrames - 1), W, "inside the window -> hit (next chair)");
+            s_Check(!SkiPartyRules.CacheHit(true, 1000, 1000 + SkiPartyRules.CacheFrames), W, "outside the window -> own pick");
+            s_Check(!SkiPartyRules.CacheHit(false, 1000, 1001), W, "another place -> own pick");
+            s_Check(!SkiPartyRules.CacheHit(true, 2000, 1000), W, "a stamp after now (a stale cache across a load) -> own pick");
+            s_Check(SkiPartyRules.CacheHit(true, uint.MaxValue - 5, 10), W, "wrap-safe");
+        }
+
+        private static void Pt6Rebuild()
+        {
+            const string W = "party/PT-6";
+            var riders = new List<(int, int, bool)>
+            {
+                (7, 1, true), (7, 1, true), (7, 2, true),   // household 7: two at lodge 1 -> one party; one at lodge 2 alone -> none
+                (8, 1, true), (8, 2, true), (8, 2, true),   // household 8: one at lodge 1 alone; two at lodge 2 -> a second party
+                (9, 1, false), (9, 1, true),                // household 9: one is no day rider -> no party
+                (0, 1, true), (0, 1, true),                 // no household known -> none
+            };
+            var party = new int[riders.Count];
+            int n = SkiPartyRules.GroupByHousehold(riders, party);
+            s_Check(n == 2, W, $"two parties ({n})");
+            s_Check(party[0] == party[1] && party[0] != 0 && party[2] == 0, W, "same household + lodge + day -> one party; another lodge alone -> none");
+            s_Check(party[3] == 0 && party[4] == party[5] && party[4] != 0 && party[4] != party[0], W, "same household, another lodge -> another party");
+            s_Check(party[6] == 0 && party[7] == 0, W, "a non-day rider breaks no party in");
+            s_Check(party[8] == 0 && party[9] == 0, W, "no household -> no party");
+        }
+
+        private static void Pt7Closing()
+        {
+            const string W = "party/PT-7";
+            s_Check(SkiPartyRules.PartyLineExit(new[] { LineExit.Stay, LineExit.Leave, LineExit.Stay }) == LineExit.Leave, W, "one member's Leave -> the whole party leaves");
+            s_Check(SkiPartyRules.PartyLineExit(new[] { LineExit.Stay, LineExit.Stay }) == LineExit.Stay, W, "nobody leaves -> stay");
+            // the party deadline is the earliest, so InLine says Leave for all at once
+            uint dl = SkiPartyRules.EarlierDeadline(50000, 40000);
+            s_Check(SkiLiftDayRules.InLine(40001, dl, 30000) == LineExit.Leave && SkiLiftDayRules.InLine(39000, dl, 30000) == LineExit.Stay, W,
+                    "the party deadline drives InLine");
+        }
+
+        private static GroupMemberFacts Good(bool leader) => new GroupMemberFacts
+        {
+            Exists = true, Resident = true, HasGroupMember = !leader, FollowsLeader = !leader, HasTripSource = false, HasBuffer = leader,
+        };
+
+        private static void PtDDissolve()
+        {
+            const string W = "party/PT-D";
+            var ops = new List<(int, DissolveOp)>();
+            var family = new List<GroupMemberFacts> { Good(true), Good(false), Good(false), Good(false) };
+            s_Check(SkiPartyRules.PlanDissolve(family, ops) == DissolveRefusal.None, W, "a family of 4 dissolves");
+            int removeMember = 0, reset = 0, clear = 0, leaderMember = 0;
+            foreach ((int m, DissolveOp op) in ops)
+            {
+                if (op == DissolveOp.RemoveGroupMember) { removeMember++; if (m == 0) leaderMember++; }
+                if (op == DissolveOp.ResetPath) reset++;
+                if (op == DissolveOp.ClearLeaderBuffer) { clear++; s_Check(m == 0, W, "the buffer cleared is the leader's"); }
+            }
+            s_Check(removeMember == 3 && reset == 3 && leaderMember == 0, W, "every follower loses GroupMember and its path; the leader none");
+            s_Check(clear == 1, W, "risk 2: the leader buffer is cleared exactly once (no op removes it)");
+            s_Check(!Enum.IsDefined(typeof(DissolveOp), "RemoveLeaderBuffer") && Enum.GetValues(typeof(DissolveOp)).Length == 3, W,
+                    "risk 2: no dissolve op removes the buffer");
+            // risk 1: any refused member -> no write at all (a partial dissolve leaves a follower walking beside a seated leader)
+            var cases = new (int Member, Func<GroupMemberFacts, GroupMemberFacts> Break, DissolveRefusal Want)[]
+            {
+                (2, f => { f.Exists = false; return f; }, DissolveRefusal.Gone),
+                (3, f => { f.Resident = false; return f; }, DissolveRefusal.Pet),
+                (1, f => { f.HasTripSource = true; return f; }, DissolveRefusal.TripSource),
+                (2, f => { f.FollowsLeader = false; return f; }, DissolveRefusal.BrokenRecord),
+                (1, f => { f.HasGroupMember = false; return f; }, DissolveRefusal.BrokenRecord),
+                (0, f => { f.HasGroupMember = true; return f; }, DissolveRefusal.BrokenRecord),
+                (0, f => { f.HasBuffer = false; return f; }, DissolveRefusal.NoLeaderBuffer),
+            };
+            foreach (var c in cases)
+            {
+                var broken = new List<GroupMemberFacts>(family);
+                broken[c.Member] = c.Break(broken[c.Member]);
+                DissolveRefusal got = SkiPartyRules.PlanDissolve(broken, ops);
+                s_Check(got == c.Want && ops.Count == 0, W, $"risk 1: member {c.Member} broken -> {got} (want {c.Want}) and no write ({ops.Count} ops)");
+            }
+            s_Check(SkiPartyRules.PlanDissolve(new List<GroupMemberFacts> { Good(true) }, ops) == DissolveRefusal.TooFew && ops.Count == 0, W, "a leader alone is no group");
+        }
+    }
+}
