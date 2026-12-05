@@ -53,6 +53,33 @@ namespace SkiResortMod.Systems
 {
     // ---- the buffers of PanoramaPasses: NativeList for the single jobs, its deferred array for the parallel ones ---------------------------
 
+    /// <summary>r9 export memory: a NativeList sized to the exact length, and given back. NativeList.Resize rounds the capacity up to a
+    /// power of two (Unity.Collections UnsafeList.SetCapacity: math.ceilpow2), so a poster's 8.6 M-pixel buffers took 16.8 M elements.
+    /// Resize here grows to n exactly: m_length = n, then TrimExcess (UnsafeList.ResizeExact: allocate n, copy the old capacity's
+    /// elements, free the old block). Release: Clear + TrimExcess frees the block and leaves an empty list (Ptr null; AsArray gives a
+    /// length-0 view; Dispose and a later Resize handle it). Burst-compatible (one pointer write).</summary>
+    internal static class PanoList
+    {
+        public static unsafe void Resize<T>(NativeList<T> l, int n) where T : unmanaged
+        {
+            if (n > l.Capacity)
+            {
+                l.GetUnsafeList()->m_length = n;
+                l.TrimExcess();
+            }
+            else
+                l.ResizeUninitialized(n);
+        }
+
+        public static void Release<T>(NativeList<T> l) where T : unmanaged
+        {
+            if (!l.IsCreated)
+                return;
+            l.Clear();
+            l.TrimExcess();
+        }
+    }
+
     internal struct PanoLF : PanoramaPasses.IFloats
     {
         public NativeList<float> L;
@@ -61,7 +88,8 @@ namespace SkiResortMod.Systems
         public int Count => L.Length;
         public void Add(float v) => L.Add(v);
         public void Clear() => L.Clear();
-        public void Resize(int n) => L.ResizeUninitialized(n);
+        public void Resize(int n) => PanoList.Resize(L, n);
+        public void Release() => PanoList.Release(L);
     }
 
     internal struct PanoLC : PanoramaPasses.IColors
@@ -70,7 +98,8 @@ namespace SkiResortMod.Systems
         public float3 Get(int i) => L[i];
         public void Set(int i, float3 c) => L[i] = c;
         public int Count => L.Length;
-        public void Resize(int n) => L.ResizeUninitialized(n);
+        public void Resize(int n) => PanoList.Resize(L, n);
+        public void Release() => PanoList.Release(L);
     }
 
     internal struct PanoLI<T> : PanoramaPasses.IItems<T> where T : unmanaged
@@ -81,7 +110,8 @@ namespace SkiResortMod.Systems
         public int Count => L.Length;
         public void Add(T v) => L.Add(v);
         public void Clear() => L.Clear();
-        public void Resize(int n) => L.ResizeUninitialized(n);
+        public void Resize(int n) => PanoList.Resize(L, n);
+        public void Release() => PanoList.Release(L);
     }
 
     /// <summary>A parallel job's view of a list: fixed length (the passes a parallel job runs never grow or clear a buffer).</summary>
@@ -94,6 +124,7 @@ namespace SkiResortMod.Systems
         public void Add(float v) { }
         public void Clear() { }
         public void Resize(int n) { }
+        public void Release() { }
     }
 
     internal struct PanoAC : PanoramaPasses.IColors
@@ -103,6 +134,7 @@ namespace SkiResortMod.Systems
         public void Set(int i, float3 c) => A[i] = c;
         public int Count => A.Length;
         public void Resize(int n) { }
+        public void Release() { }
     }
 
     internal struct PanoAI<T> : PanoramaPasses.IItems<T> where T : unmanaged
@@ -114,6 +146,7 @@ namespace SkiResortMod.Systems
         public void Add(T v) { }
         public void Clear() { }
         public void Resize(int n) { }
+        public void Release() { }
     }
 
     /// <summary>A tree prefab: conifer 0/1 and its GrowthScaleData sizes by state (child, teen, adult, elderly, dead).</summary>
@@ -280,8 +313,7 @@ namespace SkiResortMod.Systems
             public void Execute()
             {
                 PanoramaState st = S[0];
-                W.SmoothTrails();   // T344 (P3a)
-                W.Prepare(ref st);
+                PanoramaPlan.StepOf(ref W, ref st, PanoramaPlan.StepPrepare);   // SmoothTrails (T344), Prepare
                 S[0] = st;
             }
         }
@@ -324,29 +356,7 @@ namespace SkiResortMod.Systems
             public void Execute()
             {
                 PanoramaState st = S[0];
-                switch (Step)
-                {
-                    case 0:
-                        W.Prepare2(ref st);
-                        W.Frame(ref st);
-                        break;
-                    case 1:
-                        W.Skyline(ref st);
-                        break;
-                    case 2:
-                        W.SynthRidges(ref st);
-                        W.FarBand(st);
-                        break;
-                    case 3:
-                        W.Roads(st);   // T344 (P3a): under the trees
-                        W.Strokes(ref st);
-                        break;
-                    case 4:
-                        W.LiftLines(st);
-                        W.BakeLines(st);
-                        W.Overlay(st);
-                        break;
-                }
+                PanoramaPlan.StepOf(ref W, ref st, Step);
                 S[0] = st;
             }
         }
@@ -366,38 +376,19 @@ namespace SkiResortMod.Systems
             public void Execute(int i)
             {
                 PanoramaState st = S[0];
-                switch (Pass)
-                {
-                    case 0:
-                        W.MarchColumn(st, i);
-                        break;
-                    case 1:
-                        if (i < PanoramaPasses.LightMainMaxRows)
-                            W.LightRow(st, true, i);
-                        else
-                            W.LightRow(st, false, i - PanoramaPasses.LightMainMaxRows);
-                        break;
-                    case 2:
-                        W.ShadeRow(st, i);
-                        break;
-                    case 3:
-                        W.SwathEdgeRow(st, i);
-                        break;
-                    case 4:
-                        W.ForestMassRow(st, i);
-                        break;
-                    case 5:
-                        W.ForegroundRow(st, i);
-                        break;
-                    case 6:
-                        W.PaperRow(st, i);
-                        if (st.Ok == 0 || i >= st.V.Height)
-                            return;
-                        int w = st.V.Width, dst = (TopDown != 0 ? i : st.V.Height - 1 - i) * w;   // Texture2D row 0 is the bottom
-                        for (int x = 0; x < w; x++)
-                            Pixels[dst + x] = TrailMapRules.PackRgba(W.Img.Get(i * w + x));
-                        break;
-                }
+                PanoramaPlan.RowOf(ref W, st, Pass, i);
+                if (Pass == PanoramaPlan.PassPaper)
+                    Pack(ref W, st, Pixels, TopDown, i);
+            }
+
+            /// <summary>Paper row i into the RGBA pixels (TopDown 0: Texture2D row 0 is the bottom).</summary>
+            public static void Pack(ref AWork w, in PanoramaState st, NativeArray<uint> pixels, int topDown, int i)
+            {
+                if (st.Ok == 0 || i >= st.V.Height)
+                    return;
+                int wd = st.V.Width, dst = (topDown != 0 ? i : st.V.Height - 1 - i) * wd;
+                for (int x = 0; x < wd; x++)
+                    pixels[dst + x] = TrailMapRules.PackRgba(w.Img.Get(i * wd + x));
             }
         }
 
@@ -519,6 +510,8 @@ namespace SkiResortMod.Systems
             IJobExtensions.EarlyJobInit<StampJob>();
             IJobExtensions.EarlyJobInit<LetterJob>();            // T346: the picture export's lettering and scanlines
             IJobParallelForExtensions.EarlyJobInit<FilterJob>();
+            IJobExtensions.EarlyJobInit<XRowsJob>();             // r9: the export threads' row passes (Run) and their probe
+            IJobExtensions.EarlyJobInit<XProbeJob>();
             Mod.Log.Info($"{nameof(PanoramaSystem)} created ({Px} px panorama on request, {TrailMapLiveImage.PanoramaUrl})");
         }
 
@@ -544,7 +537,7 @@ namespace SkiResortMod.Systems
         protected override void OnDestroy()
         {
             Finish(upload: false);
-            CancelExport();
+            EndExport();   // r9: an export thread still running is stopped and waited for (up to 2 s) at the game's end
             try
             {
                 TrailMapLiveImage.Shared.Unbind(TrailMapLiveImage.PanoramaName);
@@ -758,7 +751,12 @@ namespace SkiResortMod.Systems
         /// <summary>The painting's job chain over one buffer set (the shown panorama's, or T346's export set at the picture's size): the
         /// input lists filled, the grids sized, every job scheduled (no wait). <paramref name="topDown"/>: the pack's row order.</summary>
         private JobHandle ScheduleChain(ref LWork l, NativeArray<PanoramaState> state, NativeArray<uint> pixels, NativeArray<long> stamps, Input inp,
-            TerrainHeightData hd, int w, int ht, int topDown)
+            TerrainHeightData hd, int w, int ht, int topDown) =>
+            ScheduleTail(ref l, state, pixels, stamps, w, ht, topDown, ScheduleFront(ref l, state, stamps, inp, hd, w, ht));
+
+        /// <summary>The chain's first part: the input lists, the grids, Heights and Snapshot (the only jobs on the terrain, the search
+        /// trees and the component lookups). r9: the picture export runs the rest on its own threads (PanoramaSystem.Export).</summary>
+        private JobHandle ScheduleFront(ref LWork l, NativeArray<PanoramaState> state, NativeArray<long> stamps, Input inp, TerrainHeightData hd, int w, int ht)
         {
             // the input lists (no job holds them now)
             l.Trails.L.Clear();
@@ -785,7 +783,7 @@ namespace SkiResortMod.Systems
             l.F.HasB = 1;
             l.F.FadeM = 200f;
             state[0] = new PanoramaState { AzDeg = ViewAzimuth(inp), Width = w, Height = ht };
-            AWork a = Arrays(ref l);
+            AWork a = Arrays(ref l, true);
 
             JobHandle h = new StampJob { T = stamps, K = 0 }.Schedule();
             JobHandle heights = new HeightsJob { Height = hd, Main = main, Back = back, M = a.F.M.A, B = a.F.B.A }.Schedule(main.Rows + back.Rows, 8, h);
@@ -816,7 +814,14 @@ namespace SkiResortMod.Systems
             m_ObjectSearch.AddStaticSearchTreeReader(snap);
             m_NetSearch.AddNetSearchTreeReader(snap);
             Dependency = snap;   // the only job with component lookups: the systems writing those types wait for it alone
-            h = new StampJob { T = stamps, K = 2 }.Schedule(snap);
+            return new StampJob { T = stamps, K = 2 }.Schedule(snap);
+        }
+
+        /// <summary>The chain's rest after <paramref name="h"/> (ScheduleFront): the stages of PanoramaPlan in its order, as jobs.</summary>
+        private static JobHandle ScheduleTail(ref LWork l, NativeArray<PanoramaState> state, NativeArray<uint> pixels, NativeArray<long> stamps, int w, int ht,
+            int topDown, JobHandle h)
+        {
+            AWork a = Arrays(ref l, true);
             h = new PrepareJob { W = l, S = state }.Schedule(h);
             h = new RasterJob { W = a, S = state }.Schedule(PanoramaPasses.RasterMaxRows, 4, h);
             h = new SuppressJob { W = a, S = state }.Schedule(l.InTrees.L, 64, h);
@@ -934,39 +939,93 @@ namespace SkiResortMod.Systems
                 OvLines = LF(), OvSpots = LF(), RoadPts = LF(),
             };
 
-        private static PanoAF AF(PanoLF l) => new PanoAF { A = l.L.AsDeferredJobArray() };
+        private static PanoAF AF(PanoLF l, bool d) => new PanoAF { A = d ? l.L.AsDeferredJobArray() : l.L.AsArray() };
 
-        private static PanoAI<T> AI<T>(PanoLI<T> l) where T : unmanaged => new PanoAI<T> { A = l.L.AsDeferredJobArray() };
+        private static PanoAI<T> AI<T>(PanoLI<T> l, bool d) where T : unmanaged => new PanoAI<T> { A = d ? l.L.AsDeferredJobArray() : l.L.AsArray() };
 
-        /// <summary>The parallel jobs' views of the same lists (lengths read when each job runs).</summary>
-        private static AWork Arrays(ref LWork l) => new AWork
+        /// <summary>The parallel jobs' views of the same lists. <paramref name="d"/>: deferred (the lengths read when each scheduled job
+        /// runs); false: the lists as they are now (r9: the export's threads take a view after each stage; Run does not patch deferred arrays).</summary>
+        private static AWork Arrays(ref LWork l, bool d) => new AWork
         {
-            F = new PanoField<PanoAF> { M = AF(l.F.M), B = AF(l.F.B), MG = l.F.MG, BG = l.F.BG, HasM = l.F.HasM, HasB = l.F.HasB, FadeM = l.F.FadeM },
-            InTrees = AI(l.InTrees), Trails = AI(l.Trails), Pts = AI(l.Pts), Lifts = AI(l.Lifts), Buildings = AI(l.Buildings),
-            Content = AI(l.Content), Stations = AI(l.Stations), Towers = AI(l.Towers), Trees = AI(l.Trees),
-            TrailLenM = AF(l.TrailLenM), TrailBox = AF(l.TrailBox), RGroomed = AF(l.RGroomed), RNatural = AF(l.RNatural), RBowl = AF(l.RBowl), RId = AF(l.RId),
-            Keep = AF(l.Keep), Cover = AF(l.Cover), Stand = AF(l.Stand), ConShare = AF(l.ConShare), RawConifers = AF(l.RawConifers), Valley = AF(l.Valley),
-            BuildingK = AF(l.BuildingK),
-            BlurA = AF(l.BlurA), BlurB = AF(l.BlurB), BlurC = AF(l.BlurC), BlurD = AF(l.BlurD), BlurE = AF(l.BlurE), BlurF = AF(l.BlurF), Scratch = AF(l.Scratch),
-            FTab = AF(l.FTab), CTab = AF(l.CTab), ColSamples = AF(l.ColSamples),
-            Depth = AF(l.Depth), Wx = AF(l.Wx), Wz = AF(l.Wz), Wh = AF(l.Wh), LMain = AF(l.LMain), LBack = AF(l.LBack), Sky = AF(l.Sky), SkyS = AF(l.SkyS),
-            LitPx = AF(l.LitPx), GPx = AF(l.GPx), CanopyPx = AF(l.CanopyPx), SparsePx = AF(l.SparsePx),
-            Img = new PanoAC { A = l.Img.L.AsDeferredJobArray() },
-            Items = AI(l.Items),
-            Line = AF(l.Line), Geo = AF(l.Geo), GeoIdx = AF(l.GeoIdx), Cuts = AF(l.Cuts),
-            OvLines = AF(l.OvLines), OvSpots = AF(l.OvSpots), RoadPts = AF(l.RoadPts),
+            F = new PanoField<PanoAF> { M = AF(l.F.M, d), B = AF(l.F.B, d), MG = l.F.MG, BG = l.F.BG, HasM = l.F.HasM, HasB = l.F.HasB, FadeM = l.F.FadeM },
+            InTrees = AI(l.InTrees, d), Trails = AI(l.Trails, d), Pts = AI(l.Pts, d), Lifts = AI(l.Lifts, d), Buildings = AI(l.Buildings, d),
+            Content = AI(l.Content, d), Stations = AI(l.Stations, d), Towers = AI(l.Towers, d), Trees = AI(l.Trees, d),
+            TrailLenM = AF(l.TrailLenM, d), TrailBox = AF(l.TrailBox, d), RGroomed = AF(l.RGroomed, d), RNatural = AF(l.RNatural, d), RBowl = AF(l.RBowl, d),
+            RId = AF(l.RId, d), Keep = AF(l.Keep, d), Cover = AF(l.Cover, d), Stand = AF(l.Stand, d), ConShare = AF(l.ConShare, d),
+            RawConifers = AF(l.RawConifers, d), Valley = AF(l.Valley, d), BuildingK = AF(l.BuildingK, d),
+            BlurA = AF(l.BlurA, d), BlurB = AF(l.BlurB, d), BlurC = AF(l.BlurC, d), BlurD = AF(l.BlurD, d), BlurE = AF(l.BlurE, d), BlurF = AF(l.BlurF, d),
+            Scratch = AF(l.Scratch, d),
+            FTab = AF(l.FTab, d), CTab = AF(l.CTab, d), ColSamples = AF(l.ColSamples, d),
+            Depth = AF(l.Depth, d), Wx = AF(l.Wx, d), Wz = AF(l.Wz, d), Wh = AF(l.Wh, d), LMain = AF(l.LMain, d), LBack = AF(l.LBack, d), Sky = AF(l.Sky, d),
+            SkyS = AF(l.SkyS, d), LitPx = AF(l.LitPx, d), GPx = AF(l.GPx, d), CanopyPx = AF(l.CanopyPx, d), SparsePx = AF(l.SparsePx, d),
+            Img = new PanoAC { A = d ? l.Img.L.AsDeferredJobArray() : l.Img.L.AsArray() },
+            Items = AI(l.Items, d),
+            Line = AF(l.Line, d), Geo = AF(l.Geo, d), GeoIdx = AF(l.GeoIdx, d), Cuts = AF(l.Cuts, d),
+            OvLines = AF(l.OvLines, d), OvSpots = AF(l.OvSpots, d), RoadPts = AF(l.RoadPts, d),
         };
 
-        private static void Free<T>(PanoLI<T> l) where T : unmanaged
+        /// <summary>r9: the longest single free on this thread since the last reset (the export's [cost] line: a large touched block can
+        /// take ms to give back to the system).</summary>
+        [ThreadStatic] private static double t_FreeMaxMs;
+
+        private static void Free<T>(PanoLI<T> l) where T : unmanaged => Free(l.L);
+
+        private static void Free(PanoLF l) => Free(l.L);
+
+        private static void Free<T>(NativeList<T> l) where T : unmanaged
         {
-            if (l.L.IsCreated)
-                l.L.Dispose();
+            if (!l.IsCreated)
+                return;
+            long t0 = Stopwatch.GetTimestamp();
+            l.Dispose();
+            t_FreeMaxMs = Math.Max(t_FreeMaxMs, Ms(Stopwatch.GetTimestamp() - t0));
         }
 
-        private static void Free(PanoLF l)
+        /// <summary>r9: one action on every list of a buffer set (FreeWork frees them, Bytes counts them: one list of fields for both).</summary>
+        private interface IListVisitor
         {
-            if (l.L.IsCreated)
-                l.L.Dispose();
+            void On<T>(NativeList<T> l) where T : unmanaged;
+        }
+
+        private struct FreeVisitor : IListVisitor
+        {
+            public void On<T>(NativeList<T> l) where T : unmanaged => Free(l);
+        }
+
+        private struct BytesVisitor : IListVisitor
+        {
+            public long Bytes;
+
+            public void On<T>(NativeList<T> l) where T : unmanaged
+            {
+                if (l.IsCreated)
+                    Bytes += (long)l.Capacity * UnsafeUtility.SizeOf<T>();
+            }
+        }
+
+        private static void Visit<V>(ref LWork l, ref V v) where V : struct, IListVisitor
+        {
+            v.On(l.F.M.L); v.On(l.F.B.L);
+            v.On(l.InTrees.L); v.On(l.Trails.L); v.On(l.Pts.L); v.On(l.Lifts.L); v.On(l.Buildings.L);
+            v.On(l.Content.L); v.On(l.Stations.L); v.On(l.Towers.L); v.On(l.Trees.L);
+            v.On(l.TrailLenM.L); v.On(l.TrailBox.L); v.On(l.RGroomed.L); v.On(l.RNatural.L); v.On(l.RBowl.L); v.On(l.RId.L); v.On(l.Keep.L);
+            v.On(l.Cover.L); v.On(l.Stand.L); v.On(l.ConShare.L); v.On(l.RawConifers.L); v.On(l.Valley.L); v.On(l.BuildingK.L);
+            v.On(l.BlurA.L); v.On(l.BlurB.L); v.On(l.BlurC.L); v.On(l.BlurD.L); v.On(l.BlurE.L); v.On(l.BlurF.L); v.On(l.Scratch.L);
+            v.On(l.FTab.L); v.On(l.CTab.L); v.On(l.ColSamples.L);
+            v.On(l.Depth.L); v.On(l.Wx.L); v.On(l.Wz.L); v.On(l.Wh.L); v.On(l.LMain.L); v.On(l.LBack.L); v.On(l.Sky.L); v.On(l.SkyS.L);
+            v.On(l.LitPx.L); v.On(l.GPx.L); v.On(l.CanopyPx.L); v.On(l.SparsePx.L);
+            v.On(l.Img.L);
+            v.On(l.Items.L);
+            v.On(l.Line.L); v.On(l.Geo.L); v.On(l.GeoIdx.L); v.On(l.Cuts.L);
+            v.On(l.OvLines.L); v.On(l.OvSpots.L); v.On(l.RoadPts.L);
+        }
+
+        /// <summary>r9: the bytes a buffer set holds (every list's capacity: what the allocator gave it).</summary>
+        private static long Bytes(ref LWork l)
+        {
+            var v = new BytesVisitor();
+            Visit(ref l, ref v);
+            return v.Bytes;
         }
 
         /// <summary>Every buffer (no build may run: Finish first).</summary>
@@ -985,19 +1044,8 @@ namespace SkiResortMod.Systems
         /// <summary>Every list of one buffer set (no job may hold it).</summary>
         private static void FreeWork(ref LWork l)
         {
-            Free(l.F.M); Free(l.F.B);
-            Free(l.InTrees); Free(l.Trails); Free(l.Pts); Free(l.Lifts); Free(l.Buildings);
-            Free(l.Content); Free(l.Stations); Free(l.Towers); Free(l.Trees);
-            Free(l.TrailLenM); Free(l.TrailBox); Free(l.RGroomed); Free(l.RNatural); Free(l.RBowl); Free(l.RId); Free(l.Keep); Free(l.Cover);
-            Free(l.Stand); Free(l.ConShare); Free(l.RawConifers); Free(l.Valley); Free(l.BuildingK);
-            Free(l.BlurA); Free(l.BlurB); Free(l.BlurC); Free(l.BlurD); Free(l.BlurE); Free(l.BlurF); Free(l.Scratch);
-            Free(l.FTab); Free(l.CTab); Free(l.ColSamples);
-            Free(l.Depth); Free(l.Wx); Free(l.Wz); Free(l.Wh); Free(l.LMain); Free(l.LBack); Free(l.Sky); Free(l.SkyS);
-            Free(l.LitPx); Free(l.GPx); Free(l.CanopyPx); Free(l.SparsePx);
-            if (l.Img.L.IsCreated) l.Img.L.Dispose();
-            Free(l.Items);
-            Free(l.Line); Free(l.Geo); Free(l.GeoIdx); Free(l.Cuts);
-            Free(l.OvLines); Free(l.OvSpots); Free(l.RoadPts);
+            var v = new FreeVisitor();
+            Visit(ref l, ref v);
         }
 
         /// <summary>The tree prefabs (conifer by SkiGladeSpecies, sizes by GrowthScaleData) and the lodge prefabs, once per load. Main

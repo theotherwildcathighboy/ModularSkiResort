@@ -21,7 +21,7 @@
 // - PR-9 the committed picture: tests/PanoramaBatch/data/ashflat-auto-384.png is the current rules' auto view of the fixture at 384 x 384
 //        (the TB-M9 pattern): a rule or constant change without a new picture fails; rerun with --write-ref (from the repo root).
 // Run from the repo root:
-//   dotnet run --project tests/PanoramaBatch/PanoramaBatch.csproj -c Release -- --out <dir> [--full] [--iter N] [--scene <dir>] [--no-labels] [--harness <dir>] [--fonts-only] [--export-only]
+//   dotnet run --project tests/PanoramaBatch/PanoramaBatch.csproj -c Release -- --out <dir> [--full] [--iter N] [--scene <dir>] [--no-labels] [--harness <dir>] [--fonts-only] [--export-only] [--bench-export]
 // --out: where the PNGs go (the main checkout's docs/research/1.1/panorama-p0, git-ignored). Without --full only the auto view is written.
 // --iter N: also writes the auto view to <out>/iter-N/. --scene: a scene folder in the Scene.cs format instead of the fixture.
 // Prints `FAIL  where: msg` lines and one SUMMARY line. Environment.ExitCode = failures.
@@ -211,6 +211,14 @@ namespace PanoramaBatch
             string pre = "pano-" + tag, iterPre = tag == "ashflat" ? "after" : "after-" + tag;
             FormatTests(scene, sceneDir);
             Poster.ExportTests(scene, tag, outDir, Check, Info);   // T346: the poster, no-label and screen pictures
+            ExportBench.ThreadTests(scene, Check, Info);            // r9: the export threads' split paints the one-thread image (PT-14)
+            ExportBench.MemoryTests(scene, Check, Info);            // r9: the export's peak native memory at poster size (PT-15)
+            if (Array.IndexOf(args, "--bench-export") >= 0)
+            {
+                ExportBench.Bench(scene, Check, Info);              // r9: the poster on one and four threads, the writer's time and allocation
+                Console.WriteLine($"SUMMARY PanoramaBatch (export bench): {s_Checks} checks, {s_Failures} failure(s)");
+                return Environment.ExitCode = s_Failures;
+            }
             if (Array.IndexOf(args, "--export-only") >= 0)
             {
                 Console.WriteLine($"SUMMARY PanoramaBatch (export only): {s_Checks} checks, {s_Failures} failure(s)");

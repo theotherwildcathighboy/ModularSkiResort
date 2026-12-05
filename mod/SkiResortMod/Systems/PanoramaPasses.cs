@@ -21,13 +21,16 @@ namespace SkiResortMod.Systems
         // ---- buffers ------------------------------------------------------------------------------------------------------------------
 
         /// <summary>A growable float buffer: a NativeList (single jobs) or its deferred array (parallel jobs) in the game, a float[] with a
-        /// count in the host. Resize sets the count; the contents after a Resize are undefined (every pass fills what it reads).</summary>
+        /// count in the host. Resize sets the count; the contents after a Resize are undefined (every pass fills what it reads). Release
+        /// (r9) gives the memory back and leaves an empty buffer (PanoramaPlan.ReleaseAfter: no later stage reads it; the host's empty
+        /// array throws if one does). An array view's Release does nothing (it owns no memory).</summary>
         public interface IFloats : TrailMapRules.IFloatGrid
         {
             int Count { get; }
             void Add(float v);
             void Clear();
             void Resize(int n);
+            void Release();
         }
 
         /// <summary>A growable list of records (the same backends as IFloats).</summary>
@@ -39,6 +42,7 @@ namespace SkiResortMod.Systems
             void Add(T v);
             void Clear();
             void Resize(int n);
+            void Release();
         }
 
         /// <summary>The RGB float image (PanoramaRules.IColorBuffer) with a size.</summary>
@@ -46,6 +50,7 @@ namespace SkiResortMod.Systems
         {
             int Count { get; }
             void Resize(int n);
+            void Release();
         }
 
         // ---- constants (the host's, Render.cs / Prepared) -------------------------------------------------------------------------------

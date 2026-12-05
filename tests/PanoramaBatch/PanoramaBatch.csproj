@@ -28,6 +28,9 @@
     <Compile Include="Png.cs" />
     <Compile Include="Parity.cs" />
     <Compile Include="Poster.cs" />
+    <Compile Include="ExportBench.cs" />
+    <!-- r9: the painting's stages in the job chain's order (the export threads run them; PT-14) -->
+    <Compile Include="..\..\mod\SkiResortMod\Systems\PanoramaPlan.cs" Link="PanoramaPlan.cs" />
     <!-- P1: the game's pass orchestration (the Burst jobs call it); PB-P1 requires the same bytes as Render.cs -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\PanoramaPasses.cs" Link="PanoramaPasses.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\PanoramaRules.cs" Link="PanoramaRules.cs" />

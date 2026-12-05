@@ -11,16 +11,27 @@ using Unity.Mathematics;
 
 namespace PanoramaBatch
 {
-    /// <summary>A growable host buffer (the NativeList twin).</summary>
+    /// <summary>A growable host buffer (the NativeList twin). High: the largest count it held since it was made or released (r9: the game
+    /// sizes a Resize exactly, so High is the game's allocation; PT-15). Release: the game gives the memory back; here the array becomes
+    /// empty, so a later read throws (a release table that frees too early fails the run).</summary>
     internal sealed class Grow<T>
     {
         public T[] A = new T[16];
-        public int N;
+        public int N, High;
 
         public void Ensure(int n)
         {
+            if (n > High)
+                High = n;
             if (A.Length < n)
                 Array.Resize(ref A, math.max(n, A.Length * 2));
+        }
+
+        public void Release()
+        {
+            A = Array.Empty<T>();
+            N = 0;
+            High = 0;
         }
     }
 
@@ -42,6 +53,8 @@ namespace PanoramaBatch
             G.Ensure(n);
             G.N = n;
         }
+
+        public void Release() => G.Release();
     }
 
     internal struct HItems<T> : PanoramaPasses.IItems<T> where T : struct
@@ -62,6 +75,8 @@ namespace PanoramaBatch
             G.Ensure(n);
             G.N = n;
         }
+
+        public void Release() => G.Release();
     }
 
     internal struct HColors : PanoramaPasses.IColors
@@ -75,6 +90,8 @@ namespace PanoramaBatch
             G.Ensure(n);
             G.N = n;
         }
+
+        public void Release() => G.Release();
     }
 
     internal static class Parity
