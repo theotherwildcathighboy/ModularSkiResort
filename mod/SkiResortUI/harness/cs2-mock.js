@@ -140,6 +140,13 @@
       const p = view === 1 && window.SkiPanoramaView ? window.SkiPanoramaView() : { pano: "", panoState: 0, panoAzDeg: 0, panoLines: [], panoSpots: [] };
       set("trailMap", Object.assign({}, g, { view: view === 1 ? 1 : 0 }, g.panoState === 3 ? {} : p));
     },
+    // contract 81 (1.1 T346): Save as picture: saving, then saved after a short wait (the harness writes no file)
+    trailMapExport: (size, labels) => {
+      const g = get("trailMap"); if (!g || g.exportState === 1) return;
+      set("trailMap", Object.assign({}, g, { exportState: 1, exportFile: "", exportFail: 0 }));
+      setTimeout(() => { const h = get("trailMap"); if (h) set("trailMap", Object.assign({}, h, { exportState: 2,
+        exportFile: `Ash Flat trail map 2026-12-05${size === 1 ? "" : " (2)"}${labels ? "" : " (3)"}.png` })); }, 1500);
+    },
     trailMapPanoFailed: () => { const g = get("trailMap"); if (g) set("trailMap", Object.assign({}, g, { view: 0, pano: "", panoState: 3, panoAzDeg: 0, panoLines: [], panoSpots: [] })); },
     quickRunsSet: (k, v) => { const g = get("quickRuns"); if (g && ["density", "trees", "group", "species", "level"].includes(k)) set("quickRuns", Object.assign({}, g, { [k === "level" ? "treeLevel" : k]: k === "trees" ? !!v : v })); },
     deleteCatTrack: (run) => { const k = (e) => e && run && e.index === run.index && e.version === run.version; set("runs", (get("runs") || []).filter((r) => !k(r.entity))); set("runLive", (get("runLive") || []).filter((r) => !k(r.entity))); },

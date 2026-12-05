@@ -43,7 +43,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The contract number (bindings.ts HUB_CONTRACT). Bump both together whenever a binding, trigger, field or meaning
         /// changes (Engine notes: Near HubContract lists what each number appended).</summary>
-        public const int HubContract = 80;   // 79 (P3a): TrailMapState.panoAzDeg (the panorama compass). 80 (T345b): lodgeSeats
+        public const int HubContract = 81;   // 79 (P3a): TrailMapState.panoAzDeg (the panorama compass). 80 (T345b): lodgeSeats. 81 (T346): TrailMapState.exportState / exportFile / exportFail, trigger trailMapExport
 
         /// <summary>The `contract` value the UI reads as "C# absent" (bindings.ts CONTRACT_ABSENT). Pushed after the one-shot "!!!"
         /// until the next load: the UI then shows its "not connected" notice instead of launchers that do nothing.</summary>
@@ -542,6 +542,7 @@ namespace SkiResortMod.Systems
             SetTrailSigns,                   // contract 71 (1.1 T7): a trail's generated signs on / off (Bool = on)
             TrailMapReliefFailed,            // contract 74 (T328): the map's relief image failed in the UI (SkiResortHubUISystem.TrailMap.cs)
             TrailMapView, TrailMapPanoFailed,   // contract 78 (1.1 panorama P1): Plan / Panorama (Int = view), the panorama image failed in the UI
+            TrailMapExport,                  // contract 81 (1.1 T346): save the map as a picture (Int = size, Bool = names; SkiResortHubUISystem.TrailMapExport.cs)
         }
 
         private struct Request
@@ -951,6 +952,7 @@ namespace SkiResortMod.Systems
             // Contract 78 (1.1 panorama P1): the map view (0 Plan, 1 Panorama) and the panorama image failed in the UI (PanoramaSystem: Plan).
             AddBinding(new TriggerBinding<int>(Group, "trailMapView", OnTrailMapView));
             AddBinding(new TriggerBinding(Group, "trailMapPanoFailed", OnTrailMapPanoFailed));
+            AddBinding(new TriggerBinding<int, bool>(Group, "trailMapExport", OnTrailMapExport));   // contract 81 (T346)
 
             Mod.Log.Info($"{nameof(SkiResortHubUISystem)} created — group '{Group}', contract {HubContract}, " +
                          $"DLL stamp {s_DllStamp} (UI bundled at build: {BuildStamp.UiBundled}); 21 value bindings, " +
@@ -1604,6 +1606,9 @@ namespace SkiResortMod.Systems
                     break;
                 case RequestKind.TrailMapPanoFailed:
                     ApplyTrailMapPanoFailed("ui" + SourceSuffix(r.Source));
+                    break;
+                case RequestKind.TrailMapExport:
+                    ApplyTrailMapExport(r.Int, r.Bool, "hub" + SourceSuffix(r.Source));
                     break;
                 case RequestKind.TrailMapReliefFailed:
                     ApplyTrailMapReliefFailed("ui" + SourceSuffix(r.Source));

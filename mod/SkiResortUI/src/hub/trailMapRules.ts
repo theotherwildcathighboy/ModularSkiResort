@@ -5,7 +5,7 @@
  * Colors: an SVG attribute takes no CSS variable, so the map's colors are literals here. Each one mirrors a hub.module.scss token, and
  * test-hub-rules checks that every MAP_COLOR value equals its token (MAP_COLOR_TOKEN), so the palette keeps one definition in effect.
  */
-import { BAND, TRAIL_KIND, TRAIL_MAP_UNITS } from "../bindings";
+import { BAND, TRAIL_KIND, TRAIL_MAP_EXPORT, TRAIL_MAP_EXPORT_FAIL, TRAIL_MAP_UNITS } from "../bindings";
 import { EU_CLASS, euClassOf, isEuropean } from "./units";
 
 /** The map's colors, each the value of the token named in MAP_COLOR_TOKEN (test-hub-rules T-map.1). */
@@ -554,6 +554,17 @@ export const PANO_COMPASS_INSET_REM = 8;
 export function panoCompassZone(): MapRect {
   const s = (PANO_COMPASS_REM + 2 * PANO_COMPASS_INSET_REM) / PANO_REM_PER_U;
   return { x: TRAIL_MAP_UNITS - s, y: 0, w: s, h: s };
+}
+
+/** 1.1 T346 (contract 81): the line under "Save as picture": nothing before the first export of a load, "saving" while C# makes one,
+ *  "saved" with the file's name, or why it failed (the Screenshots folder, or anything else). A saved state without a name says nothing. */
+export type ExportNote = "" | "saving" | "saved" | "failFolder" | "fail";
+
+export function exportNote(state: number, fail: number, file: string): ExportNote {
+  if (state === TRAIL_MAP_EXPORT.Saving) return "saving";
+  if (state === TRAIL_MAP_EXPORT.Saved) return file ? "saved" : "";
+  if (state === TRAIL_MAP_EXPORT.Failed) return fail === TRAIL_MAP_EXPORT_FAIL.Folder ? "failFolder" : "fail";
+  return "";
 }
 
 /** The compass needle's turn (degrees, clockwise) for a view looking `azDeg` (0 = north, 90 = east): north lies -azDeg from screen up. */

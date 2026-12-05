@@ -1,0 +1,710 @@
+// PosterPaint.cs - the trail map picture's lettering pass (1.1 T346 "Save as picture", docs research 1.1 T346-REPORT): on a finished
+// painting (the canvas, RGBA rows top first), the names are placed and painted, then the drawing commands of PosterRules (the band, the
+// title plate, the compass) run. The text comes from the game's own font files (PosterText). One struct over buffer interfaces, so the
+// Burst job (PanoramaSystem.Export) and the host (tests/PanoramaBatch Poster.cs) run the same code; no allocation, no managed object, no
+// static array (Burst).
+// Placement: the in-game panorama's rules (trailMapRules.ts panoLabels) in picture px with measured text: lift names first (flat beside a
+// visible stretch, the upper side first), then trail names by their longest visible open stretch (straight along it, never steeper than
+// MaxAngle, else flat beside a visible point), then the summit and base elevations. Every name keeps off the names placed before it, the
+// picture's edge and the reserved boxes (compass, title plate); a spot off every visible lift line is tried before one that crosses it.
+// Each box is a chain of discs along its axis (a turned box needs no polygon test). A name with no free spot is dropped (counted).
+
+using Unity.Mathematics;
+
+namespace SkiResortMod.Systems
+{
+    public struct PosterWork<TB, TI, TF, TP>
+        where TB : struct, PanoramaPasses.IItems<byte> where TI : struct, PanoramaPasses.IItems<int>
+        where TF : struct, PanoramaPasses.IFloats where TP : struct, PanoramaPasses.IItems<uint>
+    {
+        /// <summary>The four font files in one buffer and where each starts (PosterRules.FontFiles order).</summary>
+        public TB Font;
+        public int FontBase0, FontBase1, FontBase2, FontBase3;
+        /// <summary>All strings as code points; Str holds (first, count) per slot.</summary>
+        public TI Text, Str;
+        /// <summary>PosterRules commands (Stride floats each), drawn after the names.</summary>
+        public TF Cmd;
+        /// <summary>Per trail (overlay index): mark shape, r, g, b.</summary>
+        public TF Marks;
+        /// <summary>Boxes no name may cover: x, y, w, h (px).</summary>
+        public TF Reserved;
+        /// <summary>The painting's overlay (PanoramaPasses.Overlay: OvLines records, OvSpots 5 floats each; map units over the painting).</summary>
+        public TF Lines, Spots;
+        /// <summary>Scratch.</summary>
+        public TF Segs, Pts, Cov, Hal, Discs, LiftSegs, Placed, Order, Wins;
+        public TP Canvas;
+        /// <summary>Out: [0] names placed, [1] names dropped, [2] characters no face draws, [3] 1 when the fonts opened.</summary>
+        public TI Out;
+        public int W, H, PaintH;
+        /// <summary>1: place and paint the names (0: the clean painting; the commands still run).</summary>
+        public int Labels;
+        /// <summary>The first string slot of the trail names (by overlay trail index), of the lift names, the summit and base texts.</summary>
+        public int TrailSlot, LiftSlot, SummitSlot, BaseSlot;
+        public PosterRules.Lettering L;
+
+        private PosterFaces m_Faces;
+
+        public const int KindTrail = 0, KindLift = 1, KindSpot = 2;
+        /// <summary>Floats per placed label: kind, index, cx, cy, w, h, angle, text width.</summary>
+        public const int PlacedStride = 8;
+        /// <summary>The keep-clear radius around a lift end, in name heights (the station mark is about 0.6 name heights across).</summary>
+        public const float StationShare = 0.75f;
+
+        private static float3 InkColor => new float3(27, 30, 38);         // --hubPanoInk
+        private static float3 LiftInkColor => new float3(142, 27, 36);    // --hubPanoLiftInk
+        private static float3 PillColor => new float3(244, 239, 226);     // --hubPanoPaper
+        private static float3 WhiteColor => new float3(255, 255, 255);
+
+        private static float TrailShare(int i)
+        {
+            switch (i)
+            {
+                case 0: return 0.5f;
+                case 1: return 0.35f;
+                case 2: return 0.65f;
+                case 3: return 0.2f;
+                default: return 0.8f;
+            }
+        }
+
+        private const int TrailShareCount = 5, LiftShareCount = 8;
+
+        private static float LiftShare(int i)
+        {
+            switch (i)
+            {
+                case 0: return 0.7f;
+                case 1: return 0.62f;
+                case 2: return 0.78f;
+                case 3: return 0.55f;
+                case 4: return 0.85f;
+                case 5: return 0.45f;
+                case 6: return 0.35f;
+                default: return 0.25f;
+            }
+        }
+
+        // ---- the whole pass -------------------------------------------------------------------------------------------------------------------
+
+        public void Run()
+        {
+            while (Out.Count < 4)
+                Out.Add(0);
+            m_Faces = new PosterFaces
+            {
+                Regular = PosterText.Open(ref Font, FontBase0),
+                Bold = PosterText.Open(ref Font, FontBase1),
+                RegularFallback = PosterText.Open(ref Font, FontBase2),
+                BoldFallback = PosterText.Open(ref Font, FontBase3),
+            };
+            bool fonts = m_Faces.Regular.Ok != 0 && m_Faces.Bold.Ok != 0;
+            Out.Set(3, fonts ? 1 : 0);
+            if (!fonts)
+                return;
+            if (Labels != 0)
+            {
+                PlaceLabels();
+                PaintLabels();
+            }
+            Commands();
+        }
+
+        // ---- strings ------------------------------------------------------------------------------------------------------------------------------
+
+        private int First(int slot) => slot >= 0 && 2 * slot + 1 < Str.Count ? Str.Get(2 * slot) : 0;
+
+        private int Count(int slot) => slot >= 0 && 2 * slot + 1 < Str.Count ? Str.Get(2 * slot + 1) : 0;
+
+        public float Width(int slot, int weight, float px, float track)
+        {
+            return PosterText.Measure(ref Font, m_Faces, weight, ref Text, First(slot), Count(slot), px, track, out _);
+        }
+
+        /// <summary>Draws a string: its glyphs into a local bitmap (pad px around), the halo, the blit centered at <paramref name="center"/>
+        /// turned by <paramref name="angle"/>.</summary>
+        private void DrawString(int slot, int weight, float px, float track, float2 center, float angle, float3 ink, float halo, float haloAlpha)
+        {
+            int n = Count(slot);
+            if (n <= 0)
+                return;
+            float w = PosterText.Measure(ref Font, m_Faces, weight, ref Text, First(slot), n, px, track, out int miss);
+            if (miss > 0)
+                Out.Set(2, Out.Get(2) + miss);
+            if (w <= 0f)
+                return;
+            float2 ext = PosterText.Extent(m_Faces, weight, px);
+            int pad = (int)math.ceil(halo) + 2;
+            int lw = (int)math.ceil(w) + 2 * pad, lh = (int)math.ceil(ext.x + ext.y) + 2 * pad;
+            Segs.Clear();
+            // the baseline so the bitmap's center is the line's center (between the cap top and the baseline, as the box)
+            float cap = PosterText.CapPx(m_Faces, weight, px);
+            float baseline = lh * 0.5f + cap * 0.5f;
+            PosterText.TextSegs(ref Font, m_Faces, weight, ref Text, First(slot), n, px, track, new float2(pad, baseline), ref Segs, ref Pts);
+            PosterText.Fill(ref Segs, ref Cov, lw, lh);
+            if (halo > 0f)
+                PosterText.Halo(ref Cov, ref Hal, lw, lh, halo);
+            PosterText.Blit(ref Canvas, W, H, ref Cov, ref Hal, lw, lh, center, angle, ink, WhiteColor, halo > 0f ? haloAlpha : 0f);
+        }
+
+        /// <summary>Fills the shape now in Segs (canvas px, inside the box x0..x1, y0..y1) with a color at an alpha.</summary>
+        private void FillShapeAlpha(float x0, float y0, float x1, float y1, float3 color, float alpha)
+        {
+            int ix = (int)math.floor(x0) - 1, iy = (int)math.floor(y0) - 1;
+            int lw = (int)math.ceil(x1) - ix + 2, lh = (int)math.ceil(y1) - iy + 2;
+            if (lw <= 2 || lh <= 0 || lw * lh > 4000000)
+                return;
+            for (int k = 0; k + 3 < Segs.Count; k += 4)
+            {
+                Segs.Set(k, Segs.Get(k) - ix);
+                Segs.Set(k + 1, Segs.Get(k + 1) - iy);
+                Segs.Set(k + 2, Segs.Get(k + 2) - ix);
+                Segs.Set(k + 3, Segs.Get(k + 3) - iy);
+            }
+            PosterText.Fill(ref Segs, ref Cov, lw, lh);
+            if (alpha < 1f)
+                for (int i = 0; i < lw * lh; i++)
+                    Cov.Set(i, Cov.Get(i) * alpha);
+            PosterText.Blit(ref Canvas, W, H, ref Cov, ref Hal, lw, lh, new float2(ix + lw * 0.5f, iy + lh * 0.5f), 0f, color, color, 0f);
+        }
+
+        /// <summary>A rating mark at a canvas point, turned with its name: shape into Segs around c, then filled (keyline first).</summary>
+        private void DrawMark(int shape, float2 c, float size, float3 color, float keyline, float angle)
+        {
+            if (shape == PosterRules.MarkNone)
+                return;
+            if (keyline > 0f)
+            {
+                Segs.Clear();
+                MarkSegs(shape, c, size + 2f * keyline, angle);
+                float r0 = size * 1.2f + 2f * keyline;
+                FillShapeAlpha(c.x - r0, c.y - r0, c.x + r0, c.y + r0, WhiteColor, 1f);
+            }
+            Segs.Clear();
+            MarkSegs(shape, c, size, angle);
+            float r = size * 1.2f;
+            FillShapeAlpha(c.x - r, c.y - r, c.x + r, c.y + r, color, 1f);
+        }
+
+        private static float2 Turn(float2 c, float2 ax, float2 ay, float x, float y) => c + ax * x + ay * y;
+
+        private void MarkSegs(int shape, float2 c, float s, float angle)
+        {
+            float a = math.radians(angle);
+            float2 ax = new float2(math.cos(a), math.sin(a)), ay = new float2(-math.sin(a), math.cos(a));
+            switch (shape)
+            {
+                case PosterRules.MarkCircle:
+                    PosterText.AddDisc(ref Segs, c, s * 0.5f);
+                    break;
+                case PosterRules.MarkSquare:
+                {
+                    float q = s * 0.45f;
+                    PosterText.AddPoly(ref Segs, Turn(c, ax, ay, -q, -q), Turn(c, ax, ay, q, -q), Turn(c, ax, ay, q, q), Turn(c, ax, ay, -q, q));
+                    break;
+                }
+                case PosterRules.MarkDiamond:
+                    PosterText.AddPoly(ref Segs, Turn(c, ax, ay, 0f, -s * 0.6f), Turn(c, ax, ay, s * 0.48f, 0f), Turn(c, ax, ay, 0f, s * 0.6f), Turn(c, ax, ay, -s * 0.48f, 0f));
+                    break;
+                case PosterRules.MarkDouble:
+                {
+                    float d = s * 0.85f, off = d * 0.48f + s * 0.08f;
+                    for (int side = -1; side <= 1; side += 2)
+                    {
+                        float x = side * off;
+                        PosterText.AddPoly(ref Segs, Turn(c, ax, ay, x, -d * 0.6f), Turn(c, ax, ay, x + d * 0.48f, 0f), Turn(c, ax, ay, x, d * 0.6f), Turn(c, ax, ay, x - d * 0.48f, 0f));
+                    }
+                    break;
+                }
+            }
+        }
+
+        // ---- placement ---------------------------------------------------------------------------------------------------------------------------
+
+        private float2 LinePt(int at, int i) => new float2(Lines.Get(at + 3 + 3 * i) * W / TrailMapRules.MapUnits, Lines.Get(at + 4 + 3 * i) * PaintH / TrailMapRules.MapUnits);
+
+        private int LineFlags(int at, int i) => (int)Lines.Get(at + 5 + 3 * i);
+
+        private bool Free(float x, float y, float r)
+        {
+            if (x - r < 0f || x + r > W || y - r < 0f || y + r > PaintH)
+                return false;
+            for (int k = 0; k + 2 < Discs.Count; k += 3)
+            {
+                float dx = Discs.Get(k) - x, dy = Discs.Get(k + 1) - y, rr = Discs.Get(k + 2) + r;
+                if (dx * dx + dy * dy < rr * rr)
+                    return false;
+            }
+            for (int k = 0; k + 3 < Reserved.Count; k += 4)
+            {
+                float rx = Reserved.Get(k), ry = Reserved.Get(k + 1), rw = Reserved.Get(k + 2), rh = Reserved.Get(k + 3);
+                float nx = math.clamp(x, rx, rx + rw), ny = math.clamp(y, ry, ry + rh);
+                if ((nx - x) * (nx - x) + (ny - y) * (ny - y) < r * r)
+                    return false;
+            }
+            return true;
+        }
+
+        private bool OnLift(float x, float y, float r)
+        {
+            for (int k = 0; k + 3 < LiftSegs.Count; k += 4)
+                if (TrailMapRules.DistanceToSegment(new float2(x, y), new float2(LiftSegs.Get(k), LiftSegs.Get(k + 1)), new float2(LiftSegs.Get(k + 2), LiftSegs.Get(k + 3))) < r)
+                    return true;
+            return false;
+        }
+
+        /// <summary>Tries a box: its discs free (and off the lift lines when <paramref name="clean"/>); placed when it fits.</summary>
+        private bool TryPut(int kind, int index, float cx, float cy, float w, float h, float angle, float textW, bool clean)
+        {
+            float r = h * 0.5f, span = math.max(0f, w - h);
+            int n = math.max(1, (int)math.ceil(span / r) + 1);
+            float a = math.radians(angle);
+            float2 dir = new float2(math.cos(a), math.sin(a));
+            for (int k = 0; k < n; k++)
+            {
+                float t = n == 1 ? 0f : -span * 0.5f + k * span / (n - 1);
+                float2 p = new float2(cx, cy) + dir * t;
+                if (!Free(p.x, p.y, r) || (clean && OnLift(p.x, p.y, r)))
+                    return false;
+            }
+            for (int k = 0; k < n; k++)
+            {
+                float t = n == 1 ? 0f : -span * 0.5f + k * span / (n - 1);
+                float2 p = new float2(cx, cy) + dir * t;
+                Discs.Add(p.x);
+                Discs.Add(p.y);
+                Discs.Add(r);
+            }
+            Placed.Add(kind);
+            Placed.Add(index);
+            Placed.Add(cx);
+            Placed.Add(cy);
+            Placed.Add(w);
+            Placed.Add(h);
+            Placed.Add(angle);
+            Placed.Add(textW);
+            return true;
+        }
+
+        private float ArcLen(int at, int first, int last)
+        {
+            float s = 0f;
+            for (int i = first + 1; i <= last; i++)
+                s += math.distance(LinePt(at, i - 1), LinePt(at, i));
+            return s;
+        }
+
+        /// <summary>The point at arc length d along points first..last.</summary>
+        private float2 ArcPoint(int at, int first, int last, float d)
+        {
+            float acc = 0f;
+            for (int i = first + 1; i <= last; i++)
+            {
+                float2 a = LinePt(at, i - 1), b = LinePt(at, i);
+                float seg = math.distance(a, b);
+                if (acc + seg >= d && seg > 0f)
+                    return math.lerp(a, b, (d - acc) / seg);
+                acc += seg;
+            }
+            return LinePt(at, last);
+        }
+
+        private float LiftNameBox(int index, out float w, out float h)
+        {
+            float tw = Width(LiftSlot + index, PosterText.WeightBold, L.LiftPx, 0f);
+            w = tw + 2f * L.PadPx + L.LiftPx * 0.5f;
+            h = L.LiftPx * 1.3f + L.PadPx;
+            return tw;
+        }
+
+        private float TrailNameBox(int index, int shape, out float w, out float h)
+        {
+            float tw = Width(TrailSlot + index, PosterText.WeightBold, L.NamePx, 0f);
+            float mw = shape != PosterRules.MarkNone ? PosterRules.MarkWidth(shape, L.MarkPx) + L.GapPx : 0f;
+            w = tw + mw + 2f * L.PadPx;
+            h = L.NamePx * 1.2f + L.PadPx;
+            return tw;
+        }
+
+        private bool LiftName(int at, int index, bool clean)
+        {
+            int n = (int)Lines.Get(at + 2);
+            if (n < 2 || Count(LiftSlot + index) == 0)
+                return false;
+            float tw = LiftNameBox(index, out float w, out float h);
+            float total = ArcLen(at, 0, n - 1);
+            for (int s = 0; s < LiftShareCount; s++)
+            {
+                float d = total * LiftShare(s), acc = 0f;
+                int k = 0;
+                for (; k < n - 2; k++)
+                {
+                    float seg = math.distance(LinePt(at, k), LinePt(at, k + 1));
+                    if (acc + seg >= d)
+                        break;
+                    acc += seg;
+                }
+                if ((LineFlags(at, k) & PanoramaPasses.FlagVisible) == 0 || (LineFlags(at, k + 1) & PanoramaPasses.FlagVisible) == 0)
+                    continue;
+                float2 p = ArcPoint(at, 0, n - 1, d);
+                float2 dv = LinePt(at, k + 1) - LinePt(at, k);
+                float len = math.max(1e-3f, math.length(dv));
+                float2 nrm = new float2(-dv.y, dv.x) / len;
+                if (nrm.y > 0f || (nrm.y == 0f && nrm.x < 0f))
+                    nrm = -nrm;
+                float off = math.abs(nrm.x) * (w * 0.5f) + math.abs(nrm.y) * (h * 0.5f) + L.PadPx * 1.5f;
+                if (TryPut(KindLift, index, p.x + nrm.x * off, p.y + nrm.y * off, w, h, 0f, tw, clean)
+                    || TryPut(KindLift, index, p.x - nrm.x * off, p.y - nrm.y * off, w, h, 0f, tw, clean))
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>The runs of visible open points of a trail line into Wins (first, last, arc length px); returns their count.</summary>
+        private int CollectWindows(int at)
+        {
+            Wins.Clear();
+            int n = (int)Lines.Get(at + 2), start = -1;
+            int mask = PanoramaPasses.FlagVisible | PanoramaPasses.FlagOpen;
+            for (int i = 0; i <= n; i++)
+            {
+                bool on = i < n && (LineFlags(at, i) & mask) == mask;
+                if (on && start < 0)
+                    start = i;
+                if (!on && start >= 0)
+                {
+                    if (i - 1 > start)
+                    {
+                        Wins.Add(start);
+                        Wins.Add(i - 1);
+                        Wins.Add(ArcLen(at, start, i - 1));
+                    }
+                    start = -1;
+                }
+            }
+            return Wins.Count / 3;
+        }
+
+        /// <summary>The longest window not tried yet (its length set to -1 once taken); -1 when none is left.</summary>
+        private int NextWindow()
+        {
+            int best = -1;
+            for (int k = 0; k + 2 < Wins.Count; k += 3)
+                if (Wins.Get(k + 2) >= 0f && (best < 0 || Wins.Get(k + 2) > Wins.Get(best + 2)))
+                    best = k;
+            return best;
+        }
+
+        private bool TrailName(int at, int index, bool clean)
+        {
+            int n = (int)Lines.Get(at + 2);
+            if (n < 2 || Count(TrailSlot + index) == 0)
+                return false;
+            int shape = index * 4 < Marks.Count ? (int)Marks.Get(index * 4) : PosterRules.MarkNone;
+            float tw = TrailNameBox(index, shape, out float w, out float h);
+            CollectWindows(at);
+            for (int win = 0; win < 4; win++)
+            {
+                int wk = NextWindow();
+                if (wk < 0 || Wins.Get(wk + 2) < w)
+                    break;
+                int first = (int)Wins.Get(wk), last = (int)Wins.Get(wk + 1);
+                float lenW = Wins.Get(wk + 2);
+                Wins.Set(wk + 2, -1f);
+                for (int s = 0; s < TrailShareCount; s++)
+                {
+                    float c = math.clamp(lenW * TrailShare(s), w * 0.5f, lenW - w * 0.5f);
+                    float2 a = ArcPoint(at, first, last, c - w * 0.5f), b = ArcPoint(at, first, last, c + w * 0.5f);
+                    float2 mid = (a + b) * 0.5f, dv = b - a;
+                    float len = math.max(1e-3f, math.length(dv));
+                    float ang = math.degrees(math.atan2(dv.y, dv.x));
+                    while (ang > 90f) ang -= 180f;
+                    while (ang < -90f) ang += 180f;
+                    if (math.abs(ang) > PosterRules.MaxAngle)
+                        continue;
+                    float dev = 0f;
+                    for (int j = first; j <= last; j++)
+                    {
+                        float2 p = LinePt(at, j) - a;
+                        float along = (p.x * dv.x + p.y * dv.y) / len;
+                        if (along < 0f || along > len)
+                            continue;
+                        dev = math.max(dev, math.abs(p.x * dv.y - p.y * dv.x) / len);
+                    }
+                    if (dev > h * PosterRules.BendShare)
+                        continue;
+                    float2 nrm = new float2(-dv.y, dv.x) / len;
+                    if (nrm.y > 0f || (nrm.y == 0f && nrm.x < 0f))
+                        nrm = -nrm;
+                    float off = h * 0.5f + L.PadPx;
+                    if (TryPut(KindTrail, index, mid.x + nrm.x * off, mid.y + nrm.y * off, w, h, ang, tw, clean)
+                        || TryPut(KindTrail, index, mid.x - nrm.x * off, mid.y - nrm.y * off, w, h, ang, tw, clean))
+                        return true;
+                }
+            }
+            // flat beside a visible point, the middle of the line first
+            int step = math.max(1, (int)math.ceil(n / (float)PosterRules.FlatTries));
+            float gap = L.NamePx * 0.6f;
+            for (int o = 0; o <= n; o += step)
+                for (int sgn = 0; sgn < 2; sgn++)
+                {
+                    int j = (n - 1) / 2 + (sgn == 0 ? o / 2 : -(o / 2) - 1);
+                    if (j < 0 || j >= n || (LineFlags(at, j) & PanoramaPasses.FlagVisible) == 0)
+                        continue;
+                    float2 p = LinePt(at, j);
+                    if (TryPut(KindTrail, index, p.x + gap + w * 0.5f, p.y, w, h, 0f, tw, clean) || TryPut(KindTrail, index, p.x - gap - w * 0.5f, p.y, w, h, 0f, tw, clean))
+                        return true;
+                }
+            return false;
+        }
+
+        private float LongestOpen(int at)
+        {
+            int n = (int)Lines.Get(at + 2), start = -1;
+            int mask = PanoramaPasses.FlagVisible | PanoramaPasses.FlagOpen;
+            float best = 0f;
+            for (int i = 0; i <= n; i++)
+            {
+                bool on = i < n && (LineFlags(at, i) & mask) == mask;
+                if (on && start < 0)
+                    start = i;
+                if (!on && start >= 0)
+                {
+                    if (i - 1 > start)
+                        best = math.max(best, ArcLen(at, start, i - 1));
+                    start = -1;
+                }
+            }
+            return best;
+        }
+
+        public void PlaceLabels()
+        {
+            Discs.Clear();
+            LiftSegs.Clear();
+            Placed.Clear();
+            Order.Clear();
+            // the elevation points stay clear of every name
+            for (int i = 0; i + 4 < Spots.Count; i += 5)
+                if (Spots.Get(i + 4) > 0.5f)
+                {
+                    Discs.Add(Spots.Get(i + 1) * W / TrailMapRules.MapUnits);
+                    Discs.Add(Spots.Get(i + 2) * PaintH / TrailMapRules.MapUnits);
+                    Discs.Add(L.NamePx * 0.4f);
+                }
+            int named = 0;
+            for (int at = 0; at + 2 < Lines.Count; at += 3 + 3 * (int)Lines.Get(at + 2))
+            {
+                if ((int)Lines.Get(at) != PanoramaPasses.LineLift)
+                    continue;
+                int n = (int)Lines.Get(at + 2);
+                // the stations: no name over a lift's ends (the painting's station marks sit there; a mark beside a base crowd misreads)
+                for (int e = 0; e < 2 && n > 0; e++)
+                {
+                    int j = e == 0 ? 0 : n - 1;
+                    if ((LineFlags(at, j) & PanoramaPasses.FlagVisible) == 0)
+                        continue;
+                    float2 p = LinePt(at, j);
+                    Discs.Add(p.x);
+                    Discs.Add(p.y);
+                    Discs.Add(L.NamePx * StationShare);
+                }
+                for (int k = 0; k + 1 < n; k++)
+                    if ((LineFlags(at, k) & PanoramaPasses.FlagVisible) != 0 && (LineFlags(at, k + 1) & PanoramaPasses.FlagVisible) != 0)
+                    {
+                        float2 a = LinePt(at, k), b = LinePt(at, k + 1);
+                        LiftSegs.Add(a.x);
+                        LiftSegs.Add(a.y);
+                        LiftSegs.Add(b.x);
+                        LiftSegs.Add(b.y);
+                    }
+            }
+            // lift names (clean spots first: off every other lift line)
+            for (int at = 0; at + 2 < Lines.Count; at += 3 + 3 * (int)Lines.Get(at + 2))
+            {
+                if ((int)Lines.Get(at) != PanoramaPasses.LineLift)
+                    continue;
+                int index = (int)Lines.Get(at + 1);
+                if (Count(LiftSlot + index) == 0 || !AnyVisible(at))
+                    continue;
+                named++;
+                if (!LiftName(at, index, true))
+                    LiftName(at, index, false);
+            }
+            // trail names, longest open stretch first (a selection order: n is small)
+            for (int at = 0; at + 2 < Lines.Count; at += 3 + 3 * (int)Lines.Get(at + 2))
+                if ((int)Lines.Get(at) == PanoramaPasses.LineTrail && Count(TrailSlot + (int)Lines.Get(at + 1)) > 0)
+                {
+                    Order.Add(at);
+                    Order.Add(LongestOpen(at));
+                }
+            int m = Order.Count / 2;
+            for (int i = 0; i < m; i++)
+            {
+                int best = i;
+                for (int j = i + 1; j < m; j++)
+                    if (Order.Get(2 * j + 1) > Order.Get(2 * best + 1))
+                        best = j;
+                if (best != i)
+                {
+                    float a0 = Order.Get(2 * i), a1 = Order.Get(2 * i + 1);
+                    Order.Set(2 * i, Order.Get(2 * best));
+                    Order.Set(2 * i + 1, Order.Get(2 * best + 1));
+                    Order.Set(2 * best, a0);
+                    Order.Set(2 * best + 1, a1);
+                }
+                int at = (int)Order.Get(2 * i), index = (int)Lines.Get(at + 1);
+                if (!AnyVisible(at))
+                    continue;
+                named++;
+                if (!TrailName(at, index, true))
+                    TrailName(at, index, false);
+            }
+            // the elevations: the summit's above its point, the base's below, then the other side, right and left
+            for (int i = 0; i + 4 < Spots.Count; i += 5)
+            {
+                if (Spots.Get(i + 4) < 0.5f)
+                    continue;
+                int kind = (int)Spots.Get(i);
+                int slot = kind == 0 ? SummitSlot : BaseSlot;
+                if (Count(slot) == 0)
+                    continue;
+                float tw = Width(slot, PosterText.WeightBold, L.SpotPx, 0f);
+                float w = tw + 2f * L.PadPx, h = L.SpotPx * 1.2f + L.PadPx;
+                float x = Spots.Get(i + 1) * W / TrailMapRules.MapUnits, y = Spots.Get(i + 2) * PaintH / TrailMapRules.MapUnits;
+                float gapY = h * 0.5f + L.SpotPx * 0.55f, gapX = w * 0.5f + L.SpotPx * 0.7f;
+                float upY = y - gapY, downY = y + gapY;
+                float y1 = kind == 0 ? upY : downY, y2 = kind == 0 ? downY : upY;
+                if (!(TryPut(KindSpot, kind, x, y1, w, h, 0f, tw, false) || TryPut(KindSpot, kind, x, y2, w, h, 0f, tw, false)
+                      || TryPut(KindSpot, kind, x + gapX, y, w, h, 0f, tw, false) || TryPut(KindSpot, kind, x - gapX, y, w, h, 0f, tw, false)))
+                    continue;
+            }
+            int placedNames = 0;
+            for (int k = 0; k + PlacedStride - 1 < Placed.Count; k += PlacedStride)
+                if ((int)Placed.Get(k) != KindSpot)
+                    placedNames++;
+            Out.Set(0, placedNames);
+            Out.Set(1, math.max(0, named - placedNames));
+        }
+
+        private bool AnyVisible(int at)
+        {
+            int n = (int)Lines.Get(at + 2);
+            for (int i = 0; i < n; i++)
+                if ((LineFlags(at, i) & PanoramaPasses.FlagVisible) != 0)
+                    return true;
+            return false;
+        }
+
+        // ---- painting the names --------------------------------------------------------------------------------------------------------------
+
+        public void PaintLabels()
+        {
+            for (int k = 0; k + PlacedStride - 1 < Placed.Count; k += PlacedStride)
+            {
+                int kind = (int)Placed.Get(k), index = (int)Placed.Get(k + 1);
+                float2 c = new float2(Placed.Get(k + 2), Placed.Get(k + 3));
+                float w = Placed.Get(k + 4), h = Placed.Get(k + 5), angle = Placed.Get(k + 6), tw = Placed.Get(k + 7);
+                float a = math.radians(angle);
+                float2 ax = new float2(math.cos(a), math.sin(a));
+                if (kind == KindLift)
+                {
+                    // a paper pill (a capsule), the name in the lift ink
+                    float r = h * 0.5f;
+                    Segs.Clear();
+                    PosterText.AddRect(ref Segs, c.x - w * 0.5f + r, c.y - r, c.x + w * 0.5f - r, c.y + r);
+                    PosterText.AddDisc(ref Segs, new float2(c.x - w * 0.5f + r, c.y), r);
+                    PosterText.AddDisc(ref Segs, new float2(c.x + w * 0.5f - r, c.y), r);
+                    FillShapeAlpha(c.x - w * 0.5f, c.y - r, c.x + w * 0.5f, c.y + r, PillColor, PosterRules.PillAlpha);
+                    DrawString(LiftSlot + index, PosterText.WeightBold, L.LiftPx, 0f, c, 0f, LiftInkColor, 0f, 0f);
+                }
+                else if (kind == KindTrail)
+                {
+                    int shape = index * 4 < Marks.Count ? (int)Marks.Get(index * 4) : PosterRules.MarkNone;
+                    float3 mc = index * 4 + 3 < Marks.Count ? new float3(Marks.Get(index * 4 + 1), Marks.Get(index * 4 + 2), Marks.Get(index * 4 + 3)) : InkColor;
+                    float mw = shape != PosterRules.MarkNone ? PosterRules.MarkWidth(shape, L.MarkPx) : 0f;
+                    float lead = shape != PosterRules.MarkNone ? mw + L.GapPx : 0f;
+                    float left = -w * 0.5f + L.PadPx;
+                    float2 markC = c + ax * (left + mw * 0.5f);
+                    float2 textC = c + ax * (left + lead + tw * 0.5f);
+                    DrawString(TrailSlot + index, PosterText.WeightBold, L.NamePx, 0f, textC, angle, InkColor, L.HaloPx, PosterRules.HaloAlpha);
+                    DrawMark(shape, markC, L.MarkPx, mc, math.max(1f, L.MarkPx * 0.09f), angle);
+                }
+                else
+                {
+                    int slot = index == 0 ? SummitSlot : BaseSlot;
+                    DrawString(slot, PosterText.WeightBold, L.SpotPx, 0f, c, 0f, InkColor, L.HaloPx, PosterRules.HaloAlpha);
+                }
+            }
+            // the elevation points: a small dark triangle at the summit, a dot at the base
+            for (int i = 0; i + 4 < Spots.Count; i += 5)
+            {
+                if (Spots.Get(i + 4) < 0.5f)
+                    continue;
+                float x = Spots.Get(i + 1) * W / TrailMapRules.MapUnits, y = Spots.Get(i + 2) * PaintH / TrailMapRules.MapUnits;
+                float s = L.SpotPx * 0.42f;
+                Segs.Clear();
+                if ((int)Spots.Get(i) == 0)
+                    PosterText.AddPoly(ref Segs, new float2(x, y - s), new float2(x + s * 0.9f, y + s * 0.6f), new float2(x - s * 0.9f, y + s * 0.6f), new float2(x, y - s));
+                else
+                    PosterText.AddDisc(ref Segs, new float2(x, y), s * 0.55f);
+                FillShapeAlpha(x - s - 2f, y - s - 2f, x + s + 2f, y + s + 2f, InkColor, 1f);
+            }
+        }
+
+        // ---- the commands ------------------------------------------------------------------------------------------------------------------------
+
+        public void Commands()
+        {
+            const int S = PosterRules.Stride;
+            for (int k = 0; k + S - 1 < Cmd.Count; k += S)
+            {
+                int op = (int)Cmd.Get(k);
+                float a = Cmd.Get(k + 1), b = Cmd.Get(k + 2), c = Cmd.Get(k + 3), d = Cmd.Get(k + 4), e = Cmd.Get(k + 5), f = Cmd.Get(k + 6);
+                float g = Cmd.Get(k + 7), h = Cmd.Get(k + 8), i = Cmd.Get(k + 9), j = Cmd.Get(k + 10), l = Cmd.Get(k + 11), m = Cmd.Get(k + 12), n = Cmd.Get(k + 13);
+                switch (op)
+                {
+                    case PosterRules.OpRect:
+                        PosterText.FillRect(ref Canvas, W, H, (int)math.round(a), (int)math.round(b), (int)math.round(c), (int)math.round(d), new float3(e, f, g), h);
+                        break;
+                    case PosterRules.OpText:
+                    {
+                        int slot = (int)a, weight = (int)f, align = (int)g;
+                        float px = e, maxW = d, track = n;
+                        float tw = Width(slot, weight, px, track);
+                        if (maxW > 0f && tw > maxW && tw > 0f)
+                        {
+                            px *= maxW / tw;   // shrink to fit
+                            tw = maxW;
+                        }
+                        float cap = PosterText.CapPx(m_Faces, weight, px);
+                        // x, y: the pen on the baseline; the bitmap is drawn by its center (the middle of the cap height)
+                        float rad = math.radians(l);
+                        float2 ax = new float2(math.cos(rad), math.sin(rad)), ay = new float2(-math.sin(rad), math.cos(rad));
+                        float dx = align == PosterRules.AlignLeft ? tw * 0.5f : align == PosterRules.AlignRight ? -tw * 0.5f : 0f;
+                        float2 center = new float2(b, c) + ax * dx - ay * (cap * 0.5f);
+                        DrawString(slot, weight, px, track, center, l, new float3(h, i, j), m, m > 0f ? PosterRules.HaloAlpha : 0f);
+                        break;
+                    }
+                    case PosterRules.OpMark:
+                        DrawMark((int)a, new float2(b, c), d, new float3(e, f, g), h, 0f);
+                        break;
+                    case PosterRules.OpLine:
+                        Segs.Clear();
+                        PosterText.AddStroke(ref Segs, new float2(a, b), new float2(c, d), e);
+                        FillShapeAlpha(math.min(a, c) - e, math.min(b, d) - e, math.max(a, c) + e, math.max(b, d) + e, new float3(f, g, h), i);
+                        break;
+                    case PosterRules.OpDisc:
+                        Segs.Clear();
+                        PosterText.AddDisc(ref Segs, new float2(a, b), c);
+                        FillShapeAlpha(a - c, b - c, a + c, b + c, new float3(d, e, f), g);
+                        break;
+                    case PosterRules.OpTri:
+                        Segs.Clear();
+                        PosterText.AddPoly(ref Segs, new float2(a, b), new float2(c, d), new float2(e, f), new float2(a, b));
+                        FillShapeAlpha(math.min(a, math.min(c, e)), math.min(b, math.min(d, f)), math.max(a, math.max(c, e)), math.max(b, math.max(d, f)), new float3(g, h, i), 1f);
+                        break;
+                }
+            }
+        }
+    }
+}

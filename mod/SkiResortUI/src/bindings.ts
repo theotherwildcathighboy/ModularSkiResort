@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 80;
+export const HUB_CONTRACT = 81;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -411,6 +411,17 @@ export const TRAIL_MAP_PANO_STATE = { Off: 0, Building: 1, Shown: 2, Failed: 3 }
 export const TRAIL_MAP_PANO_LINE = { Trail: 0, Lift: 1 } as const;
 export const TRAIL_MAP_PANO_SPOT = { Summit: 0, Base: 1 } as const;
 
+/** Contract 81 (1.1 T346): TrailMapState.exportState (C# PanoramaSystem.Export*): none this load, saving, saved (exportFile), failed
+ *  (exportFail). */
+export const TRAIL_MAP_EXPORT = { Idle: 0, Saving: 1, Saved: 2, Failed: 3 } as const;
+
+/** Contract 81: TrailMapState.exportFail (C# PanoramaSystem.ExportFail*): the Screenshots folder could not be written, or the picture could
+ *  not be made. */
+export const TRAIL_MAP_EXPORT_FAIL = { None: 0, Folder: 1, Other: 2 } as const;
+
+/** Contract 81: trailMapExport's size (C# SkiResortHubUISystem.ExportSize*): the game window's size, or the 4096 x 2560 poster. */
+export const TRAIL_MAP_EXPORT_SIZE = { Screen: 0, Poster: 1 } as const;
+
 /** Contract 78: TrailMapPanoLine.pts flag bits per point: the point shows in the painting, and it is on open snow (not in timber). */
 export const TRAIL_MAP_PANO_FLAG = { Visible: 1, Open: 2 } as const;
 
@@ -484,6 +495,11 @@ export interface TrailMapState {
   baseM: number;
   panoLines: TrailMapPanoLine[];
   panoSpots: TrailMapPanoSpot[];
+  /** Contract 81 (1.1 T346): the last "Save as picture" of this load (TRAIL_MAP_EXPORT), the saved file's name ("" until one is saved),
+   *  and why it failed (TRAIL_MAP_EXPORT_FAIL). */
+  exportState: number;
+  exportFile: string;
+  exportFail: number;
   trails: TrailMapTrail[];
   lifts: TrailMapLift[];
   spots: TrailMapSpot[];
@@ -1820,6 +1836,7 @@ export const TRIGGER = {
   trailMapReliefFailed: "trailMapReliefFailed",  // contract 74 (T328): the map's relief image failed (error, or no load in time)
   trailMapView: "trailMapView",  // contract 78 (1.1 panorama P1): the map's view (TRAIL_MAP_VIEW)
   trailMapPanoFailed: "trailMapPanoFailed",  // contract 78: the panorama image failed (error, or no load in time)
+  trailMapExport: "trailMapExport",  // contract 81 (1.1 T346): save the map as a picture (TRAIL_MAP_EXPORT_SIZE, names on or off)
 } as const;
 
 /**
@@ -1905,7 +1922,7 @@ export const FALLBACK = {
   snowCard: { shown: false, report: UNKNOWN_SNOW_REPORT } as SnowCardState,
   liftRiders: { ready: false, sign: { index: 0, version: 0 }, lifts: [], open: { index: 0, version: 0 }, riders: [], more: 0 } as LiftRidersState,
   convert: { phase: 0, open: false, runs: 0, done: 0, total: 0, corridors: 0, networks: 0, bowls: 0, lost: 0, trails: 0, refund: 0, bandsKept: 0, featuresDropped: 0, backupFailed: false, backupName: "", undone: false, trailsLost: 0, refused: false, rows: [], more: 0 } as ConvertState,
-  trailMap: { open: false, ready: false, minX: 0, minZ: 0, sizeM: 0, grid: 48, shade: "", relief: "", reliefMinX: 0, reliefMinZ: 0, reliefSizeM: 0, reliefLayers: 0, view: 0, pano: "", panoState: 0, panoAzDeg: 0, panoLines: [], panoSpots: [], trails: [], lifts: [], spots: [], more: 0, summitM: -1, baseM: -1 } as TrailMapState,
+  trailMap: { open: false, ready: false, minX: 0, minZ: 0, sizeM: 0, grid: 48, shade: "", relief: "", reliefMinX: 0, reliefMinZ: 0, reliefSizeM: 0, reliefLayers: 0, view: 0, pano: "", panoState: 0, panoAzDeg: 0, panoLines: [], panoSpots: [], exportState: 0, exportFile: "", exportFail: 0, trails: [], lifts: [], spots: [], more: 0, summitM: -1, baseM: -1 } as TrailMapState,
   skiDay: { ready: false, areas: [] } as SkiDayState,
   residentSkiers: { known: false, seasonKnown: false, rows: -1, onSkis: -1, skiedThisSeason: -1, lessonThisSeason: -1, movedUp: -1, grewUp: -1, advancedPlus: -1, localAdvanced: -1 } as ResidentSkiersState,
 } as const;
@@ -2136,4 +2153,7 @@ export const hubTriggers = {
   trailMapView: (view: number): void => fire(TRIGGER.trailMapView, view),
   /** Contract 78: the panorama image did not show. C# logs one line and switches the map to Plan for the rest of the load. */
   trailMapPanoFailed: (): void => fire(TRIGGER.trailMapPanoFailed),
+  /** Contract 81 (1.1 T346): save the map as a PNG in the game's Screenshots folder (TRAIL_MAP_EXPORT_SIZE; labels false = the painting only).
+   *  C# reports through trailMap$.exportState / exportFile / exportFail; a second press while one is saving does nothing. */
+  trailMapExport: (size: number, labels: boolean): void => fire(TRIGGER.trailMapExport, size, labels),
 } as const;

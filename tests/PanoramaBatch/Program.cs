@@ -21,7 +21,7 @@
 // - PR-9 the committed picture: tests/PanoramaBatch/data/ashflat-auto-384.png is the current rules' auto view of the fixture at 384 x 384
 //        (the TB-M9 pattern): a rule or constant change without a new picture fails; rerun with --write-ref (from the repo root).
 // Run from the repo root:
-//   dotnet run --project tests/PanoramaBatch/PanoramaBatch.csproj -c Release -- --out <dir> [--full] [--iter N] [--scene <dir>] [--no-labels] [--harness <dir>]
+//   dotnet run --project tests/PanoramaBatch/PanoramaBatch.csproj -c Release -- --out <dir> [--full] [--iter N] [--scene <dir>] [--no-labels] [--harness <dir>] [--fonts-only] [--export-only]
 // --out: where the PNGs go (the main checkout's docs/research/1.1/panorama-p0, git-ignored). Without --full only the auto view is written.
 // --iter N: also writes the auto view to <out>/iter-N/. --scene: a scene folder in the Scene.cs format instead of the fixture.
 // Prints `FAIL  where: msg` lines and one SUMMARY line. Environment.ExitCode = failures.
@@ -193,6 +193,13 @@ namespace PanoramaBatch
 
             ViewTests();
             PaletteTests();
+            Poster.FontTests(outDir, Check, Info);   // T346: the game's fonts drawn into pixels
+            Poster.RuleTests(Check);                 // T346: file name, sizes, band layout, lettering
+            if (Array.IndexOf(args, "--fonts-only") >= 0)
+            {
+                Console.WriteLine($"SUMMARY PanoramaBatch (fonts only): {s_Checks} checks, {s_Failures} failure(s)");
+                return Environment.ExitCode = s_Failures;
+            }
             if (sceneDir == null)
             {
                 sceneDir = Path.Combine(outDir, "fixture-ashflat");
@@ -203,6 +210,12 @@ namespace PanoramaBatch
             string tag = scene.Name == "fixture-ashflat" ? "ashflat" : scene.Name.Replace("panorama-", "");
             string pre = "pano-" + tag, iterPre = tag == "ashflat" ? "after" : "after-" + tag;
             FormatTests(scene, sceneDir);
+            Poster.ExportTests(scene, tag, outDir, Check, Info);   // T346: the poster, no-label and screen pictures
+            if (Array.IndexOf(args, "--export-only") >= 0)
+            {
+                Console.WriteLine($"SUMMARY PanoramaBatch (export only): {s_Checks} checks, {s_Failures} failure(s)");
+                return Environment.ExitCode = s_Failures;
+            }
             Prepared prep = Prepared.Of(scene);
             s_Prep = prep;
             SmoothTests(scene);

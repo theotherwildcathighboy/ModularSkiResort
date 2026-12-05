@@ -43,7 +43,7 @@ import { FOCUS_DISABLED, InputActionConsumer } from "cs2/input";
 import { Unit } from "cs2/l10n";
 import {
   BAND, GRADE_SCHEME, LIFT_STATUS, LIFT_TYPE_IDS, OPEN_STATE, TRAIL_MAP_LAYER, TRAIL_MAP_PANO_LINE, TRAIL_MAP_PANO_SPOT, TRAIL_MAP_PANO_STATE,
-  TRAIL_MAP_SPOT, TRAIL_MAP_UNITS, TRAIL_MAP_VIEW, displayUnits$, gradeScheme$, hubTriggers, isNullEntity, lifts$, resorts$, runs$, sameEntity,
+  TRAIL_MAP_EXPORT, TRAIL_MAP_EXPORT_SIZE, TRAIL_MAP_SPOT, TRAIL_MAP_UNITS, TRAIL_MAP_VIEW, displayUnits$, gradeScheme$, hubTriggers, isNullEntity, lifts$, resorts$, runs$, sameEntity,
   selectedResort$, trailMap$,
 } from "../bindings";
 import type { TrailMapLift, TrailMapTrail } from "../bindings";
@@ -52,9 +52,10 @@ import type { LocEntry, Translate } from "../l10n";
 import { BAND_NAME, HUB_FMT, HUB_LOC, LIFT_TYPE, euClassEntry } from "./hubText";
 import { mountainFacts } from "./hubRules";
 import { BandMarker, LocText, Num, Tip, TipLines, cx, numArg } from "./parts";
+import { ToggleAct } from "./QuickRunsControls";
 import { currentResort, liftsOf, resortEntries, runsOf } from "./resortData";
 import {
-  MAP_COLOR, MARK_KEEP_U, PANO_BASE_CHARS, PANO_REM_PER_U, PANO_SUMMIT_CHARS, RELIEF_LOAD_MS, compassTurn, mapFrame, panoCompassZone, panoLabels, dashPattern,
+  MAP_COLOR, MARK_KEEP_U, PANO_BASE_CHARS, PANO_REM_PER_U, PANO_SUMMIT_CHARS, RELIEF_LOAD_MS, compassTurn, exportNote, mapFrame, panoCompassZone, panoLabels, dashPattern,
   dashes, hollowWidths,
   isSpine, labelAnchor, labelLeadSpots, labelPriority, labelSpots, labelWidthU,
   loopLabelSpots, mapColorKey, placeLabels, pointsAttr, polyLength, reliefHas, reliefRect, reliefShown, SPOT_CHARS, labelLineU, scaleBar, shadeBase, shadeFill,
@@ -243,6 +244,50 @@ function frameValue(c: FrameCell): JSX.Element | string {
     case "perHour": return <LocText entry={HUB_FMT.mapStatCapacity} args={{ CAP: numArg(c.value, Unit.Integer) }} />;
     default: return <Num value={c.value} unit={Unit.Integer} />;
   }
+}
+
+/** 1.1 T346 (contract 81): Save as picture, under the count line. The size chips (Screen: the game window's size; Poster: 4096 x 2560 with
+ *  the printed band), the names check box ("No labels" = the painting only), the button (busy while C# saves one: one at a time), and a
+ *  two-line note (exportNote: where the last one went, or why it failed). The choices are this panel's own state for the session, never
+ *  saved. Drawn in both views: the picture is always the painted panorama. Not drawn without trails or lifts (nothing to act on). */
+function ExportRow({ t, state, file, fail, can }: { t: Translate; state: number; file: string; fail: number; can: boolean }): JSX.Element {
+  const [size, setSize] = useState<number>(TRAIL_MAP_EXPORT_SIZE.Poster);
+  const [noLabels, setNoLabels] = useState(false);
+  const busy = state === TRAIL_MAP_EXPORT.Saving;
+  const note = exportNote(state, fail, file);
+  const chip = (s: number, entry: LocEntry, tip: LocEntry, next: boolean): JSX.Element => (
+    <Tip tip={t(tip)}>
+      <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.pickerChip, styles.mapExportChip, next && styles.mapViewChipNext, size === s && styles.pickerChipOn) }}
+        onSelect={() => setSize(s)}>
+        <div className={styles.pickerLabel}>{t(entry)}</div>
+      </Button>
+    </Tip>
+  );
+  // nothing to act on (no map yet, an empty area): the rows keep their height, nothing is drawn
+  if (!can) return <><div className={styles.mapExportRow} /><div className={styles.mapExportNote} /></>;
+  return (
+    <>
+      <div className={styles.mapExportRow}>
+        {chip(TRAIL_MAP_EXPORT_SIZE.Screen, HUB_LOC.mapExportScreen, HUB_LOC.mapExportScreenTip, false)}
+        {chip(TRAIL_MAP_EXPORT_SIZE.Poster, HUB_LOC.mapExportPoster, HUB_LOC.mapExportPosterTip, true)}
+        <div className={styles.mapExportGap} />
+        <ToggleAct label={t(HUB_LOC.mapExportNoLabels)} tip={t(HUB_LOC.mapExportNoLabelsTip)} on={noLabels} onSelect={() => setNoLabels(!noLabels)} />
+        <div className={styles.mapExportSpacer} />
+        <Tip tip={t(HUB_LOC.mapExportTip)}>
+          <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.actionButton, styles.mapExportButton, styles.fitText) }} disabled={busy}
+            onSelect={() => hubTriggers.trailMapExport(size, !noLabels)}>
+            {t(HUB_LOC.mapExport)}
+          </Button>
+        </Tip>
+      </div>
+      <div className={styles.mapExportNote}>
+        {note === "saving" && t(HUB_LOC.mapExportSaving)}
+        {note === "saved" && <LocText entry={HUB_FMT.mapExportSaved} args={{ FILE: file }} />}
+        {note === "failFolder" && t(HUB_LOC.mapExportFailFolder)}
+        {note === "fail" && t(HUB_LOC.mapExportFail)}
+      </div>
+    </>
+  );
 }
 
 /** P3a (T347): the paper frame under the picture: the share bar of the trails by rating (its tooltip counts them) and the stats block,
@@ -593,6 +638,7 @@ export function TrailMapPanel(): JSX.Element | null {
           <div className={styles.mapMoreItem}>{map.more === 1 ? <LocText entry={HUB_FMT.mapMoreOne} args={{}} />
             : map.more > 1 && <LocText entry={HUB_FMT.mapMore} args={{ N: numArg(map.more, Unit.Integer) }} />}</div>
         </div>
+        <ExportRow t={t} state={map.exportState ?? TRAIL_MAP_EXPORT.Idle} file={map.exportFile ?? ""} fail={map.exportFail ?? 0} can={map.ready && !empty} />
       </div>
     </Panel>
   );

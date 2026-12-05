@@ -1122,7 +1122,7 @@ function run(srcDir) {
       // 1.1 panorama P1: the panorama names sit at painted positions and take their height from their text, like the map chips
       "panoName", "panoLift",
       // 1.1 panorama P3a (T348): the view chips are .pickerChip (its height); these place them in their row
-      "mapViewChip", "mapViewChipNext",
+      "mapViewChip", "mapViewChipNext", "mapExportChip", "mapExportButton",
       // 1.1 hub life: the Today card's Close button is an .actionButton (its height), this class only places it
       "todayClose",
     ]);
@@ -2096,6 +2096,19 @@ function run(srcDir) {
       [csInt("LineTrail"), csInt("LineLift"), csInt("SpotSummit"), csInt("SpotBase"), csInt("FlagVisible"), csInt("FlagOpen")],
       [BIND.TRAIL_MAP_PANO_LINE.Trail, BIND.TRAIL_MAP_PANO_LINE.Lift, BIND.TRAIL_MAP_PANO_SPOT.Summit, BIND.TRAIL_MAP_PANO_SPOT.Base,
         TM.PANO_VISIBLE, TM.PANO_OPEN]);
+    // 1.1 T346 (contract 81): Save as picture. The note per export state, and the C# constants equal the binding's (read from the source).
+    const X = BIND.TRAIL_MAP_EXPORT, XF = BIND.TRAIL_MAP_EXPORT_FAIL;
+    eq("T-export.1 the note: none, saving, saved with a name (none without), the folder or any other failure",
+      [TM.exportNote(X.Idle, 0, ""), TM.exportNote(X.Saving, 0, ""), TM.exportNote(X.Saved, 0, "Ash trail map 2026-12-05.png"), TM.exportNote(X.Saved, 0, ""),
+        TM.exportNote(X.Failed, XF.Folder, ""), TM.exportNote(X.Failed, XF.Other, ""), TM.exportNote(X.Failed, XF.None, "")],
+      ["", "saving", "saved", "", "failFolder", "fail", "fail"]);
+    const exportCs = fs.readFileSync(path.join(csDir, "Systems", "PanoramaSystem.Export.cs"), "utf8")
+      + fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.TrailMapExport.cs"), "utf8");
+    const xInt = (name) => { const m = exportCs.match(new RegExp("\\b" + name + "\\s*=\\s*([0-9]+)[,;]")); return m ? Number(m[1]) : null; };
+    eq("T-export.2 export states, failure kinds and sizes equal C# PanoramaSystem / SkiResortHubUISystem",
+      [xInt("ExportIdle"), xInt("ExportBusy"), xInt("ExportSaved"), xInt("ExportFailed"), xInt("ExportFailFolder"), xInt("ExportFailOther"),
+        xInt("ExportSizeScreen"), xInt("ExportSizePoster")],
+      [X.Idle, X.Saving, X.Saved, X.Failed, XF.Folder, XF.Other, BIND.TRAIL_MAP_EXPORT_SIZE.Screen, BIND.TRAIL_MAP_EXPORT_SIZE.Poster]);
     const remOf = (block) => { const m = scssClean.match(new RegExp("\\n\\." + block + "\\s*\\{[^}]*font-size:\\s*([0-9.]+)rem")); return m ? Number(m[1]) : null; };
     eq("T-pano.12 the lettering sizes in the CSS equal the placer's (names, lift names, elevations)",
       [remOf("panoName"), remOf("panoLift"), remOf("panoSpot")], [TM.PANO_NAME_REM, TM.PANO_LIFT_REM, TM.PANO_SPOT_REM]);
@@ -2202,9 +2215,9 @@ function run(srcDir) {
       [seatsTsx.includes("seatBarParts(r.inside, r.seats)"), seatsTsx.includes("HUB_FMT.seatsOf"), /opacity/.test(seatsTsx), seatsTsx.includes("hubTriggers.focusBuilding(r.lodge)")],
       [true, true, false, true]);
     const seatsCs = fs.readFileSync(path.join(csDir, "Systems", "SeatRules.cs"), "utf8");
-    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is 80 in both",
-      [/MonthFrames = 262144\.0/.test(seatsCs), BIND.HUB_CONTRACT, /HubContract = 80;/.test(fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.cs"), "utf8"))],
-      [true, 80, true]);
+    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is 81 in both (T346 bumped it)",
+      [/MonthFrames = 262144\.0/.test(seatsCs), BIND.HUB_CONTRACT, /HubContract = 81;/.test(fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.cs"), "utf8"))],
+      [true, 81, true]);
   }
 
   const hr = require("./test-history-rules").run(srcDir);

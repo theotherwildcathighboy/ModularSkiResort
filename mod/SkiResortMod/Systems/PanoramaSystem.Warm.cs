@@ -29,8 +29,8 @@ namespace SkiResortMod.Systems
         private static volatile string s_WarmText;
 
         /// <summary>The IJob structs (IJobExtensions.Schedule), the IJobParallelFor structs, the defer job with its list's record.</summary>
-        private static readonly Type[] WarmJobs = { typeof(StampJob), typeof(SnapshotJob), typeof(PrepareJob), typeof(StepJob) };
-        private static readonly Type[] WarmParallelJobs = { typeof(HeightsJob), typeof(RasterJob), typeof(RowsJob) };
+        private static readonly Type[] WarmJobs = { typeof(StampJob), typeof(SnapshotJob), typeof(PrepareJob), typeof(StepJob), typeof(LetterJob) };
+        private static readonly Type[] WarmParallelJobs = { typeof(HeightsJob), typeof(RasterJob), typeof(RowsJob), typeof(FilterJob) };
 
         /// <summary>The component lookups the snapshot takes (SystemBase.GetComponentLookup closed over each).</summary>
         private static readonly Type[] WarmLookups =
@@ -47,6 +47,7 @@ namespace SkiResortMod.Systems
             typeof(NativeList<PanoStation>), typeof(NativeArray<PanoramaState>), typeof(NativeArray<uint>), typeof(NativeArray<long>),
             typeof(NativeParallelHashMap<Entity, PanoTreePrefab>), typeof(NativeParallelHashSet<Entity>), typeof(List<PanoTrail>), typeof(List<PanoLift>),
             typeof(List<float2>),
+            typeof(NativeList<int>), typeof(NativeArray<byte>), typeof(List<byte[]>),   // T346: the picture export
         };
 
         /// <summary>Once per process, at the first Game-mode load: the compile on a worker thread.</summary>
@@ -63,7 +64,8 @@ namespace SkiResortMod.Systems
                 {
                     const BindingFlags own = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
                     // the system's own methods and its Input record (not the job structs: their Execute runs under Burst)
-                    foreach (Type t in new[] { typeof(PanoramaSystem), typeof(Input) })
+                    // T346: the export's main-thread rules (the band's commands, the strings) and its order
+                    foreach (Type t in new[] { typeof(PanoramaSystem), typeof(Input), typeof(ExportOrder), typeof(PosterRules) })
                         foreach (MethodInfo m in t.GetMethods(own))
                             if (!m.IsAbstract && !m.ContainsGenericParameters)
                                 WarmCompile(m, ref n, ref failed);

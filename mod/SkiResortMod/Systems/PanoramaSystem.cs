@@ -359,6 +359,8 @@ namespace SkiResortMod.Systems
             public AWork W;
             [ReadOnly] public NativeArray<PanoramaState> S;
             public int Pass;
+            /// <summary>T346: 1 packs rows top down (the export's PNG canvas), 0 bottom up (Texture2D row 0 is the bottom).</summary>
+            public int TopDown;
             [NativeDisableParallelForRestriction] public NativeArray<uint> Pixels;
 
             public void Execute(int i)
@@ -391,7 +393,7 @@ namespace SkiResortMod.Systems
                         W.PaperRow(st, i);
                         if (st.Ok == 0 || i >= st.V.Height)
                             return;
-                        int w = st.V.Width, dst = (st.V.Height - 1 - i) * w;   // Texture2D row 0 is the bottom
+                        int w = st.V.Width, dst = (TopDown != 0 ? i : st.V.Height - 1 - i) * w;   // Texture2D row 0 is the bottom
                         for (int x = 0; x < w; x++)
                             Pixels[dst + x] = TrailMapRules.PackRgba(W.Img.Get(i * w + x));
                         break;
@@ -515,6 +517,8 @@ namespace SkiResortMod.Systems
             IJobExtensions.EarlyJobInit<StepJob>();
             IJobParallelForExtensions.EarlyJobInit<RowsJob>();
             IJobExtensions.EarlyJobInit<StampJob>();
+            IJobExtensions.EarlyJobInit<LetterJob>();            // T346: the picture export's lettering and scanlines
+            IJobParallelForExtensions.EarlyJobInit<FilterJob>();
             Mod.Log.Info($"{nameof(PanoramaSystem)} created ({Px} px panorama on request, {TrailMapLiveImage.PanoramaUrl})");
         }
 
@@ -522,6 +526,10 @@ namespace SkiResortMod.Systems
         {
             base.OnGamePreload(purpose, mode);
             Finish(upload: false);
+            CancelExport();   // T346: an export of the last city stops with it
+            ExportStatus = ExportIdle;
+            ExportFile = "";
+            ExportRevision++;
             m_HasWanted = false;
             m_HasShown = false;
             m_Shown.Clear();
@@ -536,6 +544,7 @@ namespace SkiResortMod.Systems
         protected override void OnDestroy()
         {
             Finish(upload: false);
+            CancelExport();
             try
             {
                 TrailMapLiveImage.Shared.Unbind(TrailMapLiveImage.PanoramaName);
@@ -676,6 +685,7 @@ namespace SkiResortMod.Systems
 
         protected override void OnUpdate()
         {
+            ExportStep();   // T346: its own buffers and jobs, one step a frame (the shown panorama's state does not stop it)
             if (m_Off)
             {
                 if (!m_InFlight && m_Allocated)
@@ -737,18 +747,29 @@ namespace SkiResortMod.Systems
             m_HasWanted = false;
             m_WantedNow = false;
             m_Flight.CopyFrom(m_Wanted);
-            Input inp = m_Flight;
+            m_Handle = ScheduleChain(ref m_L, m_State, m_Pixels, m_Stamps, m_Flight, hd, Px, Px, 0);
+            m_InFlight = true;
+            m_InFlightFrame = UnityEngine.Time.frameCount;
+            m_ScheduleMs = Ms(Stopwatch.GetTimestamp() - t0);
+            if (!m_HasShown)
+                Revision++;   // "being painted" reaches the UI
+        }
 
+        /// <summary>The painting's job chain over one buffer set (the shown panorama's, or T346's export set at the picture's size): the
+        /// input lists filled, the grids sized, every job scheduled (no wait). <paramref name="topDown"/>: the pack's row order.</summary>
+        private JobHandle ScheduleChain(ref LWork l, NativeArray<PanoramaState> state, NativeArray<uint> pixels, NativeArray<long> stamps, Input inp,
+            TerrainHeightData hd, int w, int ht, int topDown)
+        {
             // the input lists (no job holds them now)
-            m_L.Trails.L.Clear();
-            m_L.Pts.L.Clear();
-            m_L.Lifts.L.Clear();
+            l.Trails.L.Clear();
+            l.Pts.L.Clear();
+            l.Lifts.L.Clear();
             foreach (PanoTrail t in inp.Trails)
-                m_L.Trails.L.Add(t);
+                l.Trails.L.Add(t);
             foreach (float2 p in inp.Pts)
-                m_L.Pts.L.Add(p);
-            foreach (PanoLift l in inp.Lifts)
-                m_L.Lifts.L.Add(l);
+                l.Pts.L.Add(p);
+            foreach (PanoLift lift in inp.Lifts)
+                l.Lifts.L.Add(lift);
             // the grids: the box plus the margin (main), the playable map (backdrop)
             float x0 = math.max(-WorldHalfM, inp.BoxMin.x - MarginM), z0 = math.max(-WorldHalfM, inp.BoxMin.y - MarginM);
             float x1 = math.min(WorldHalfM, inp.BoxMin.x + inp.BoxSize + MarginM), z1 = math.min(WorldHalfM, inp.BoxMin.y + inp.BoxSize + MarginM);
@@ -756,20 +777,20 @@ namespace SkiResortMod.Systems
             var main = new PanoGrid { MinX = x0, MinZ = z0, Cell = cell, Cols = (int)math.floor((x1 - x0) / cell) + 1, Rows = (int)math.floor((z1 - z0) / cell) + 1 };
             int bn = (int)math.round(2f * WorldHalfM / BackCellM) + 1;
             var back = new PanoGrid { MinX = -WorldHalfM, MinZ = -WorldHalfM, Cell = BackCellM, Cols = bn, Rows = bn };
-            m_L.F.M.L.ResizeUninitialized(main.Cols * main.Rows);
-            m_L.F.B.L.ResizeUninitialized(back.Cols * back.Rows);
-            m_L.F.MG = main;
-            m_L.F.BG = back;
-            m_L.F.HasM = 1;
-            m_L.F.HasB = 1;
-            m_L.F.FadeM = 200f;
-            m_State[0] = new PanoramaState { AzDeg = ViewAzimuth(inp), Width = Px, Height = Px };
-            AWork a = Arrays();
+            l.F.M.L.ResizeUninitialized(main.Cols * main.Rows);
+            l.F.B.L.ResizeUninitialized(back.Cols * back.Rows);
+            l.F.MG = main;
+            l.F.BG = back;
+            l.F.HasM = 1;
+            l.F.HasB = 1;
+            l.F.FadeM = 200f;
+            state[0] = new PanoramaState { AzDeg = ViewAzimuth(inp), Width = w, Height = ht };
+            AWork a = Arrays(ref l);
 
-            JobHandle h = new StampJob { T = m_Stamps, K = 0 }.Schedule();
+            JobHandle h = new StampJob { T = stamps, K = 0 }.Schedule();
             JobHandle heights = new HeightsJob { Height = hd, Main = main, Back = back, M = a.F.M.A, B = a.F.B.A }.Schedule(main.Rows + back.Rows, 8, h);
             m_Terrain.AddCPUHeightReader(heights);
-            h = new StampJob { T = m_Stamps, K = 1 }.Schedule(heights);
+            h = new StampJob { T = stamps, K = 1 }.Schedule(heights);
             NativeQuadTree<Entity, QuadTreeBoundsXZ> search = m_ObjectSearch.GetStaticSearchTree(readOnly: true, out JobHandle searchDeps);
             NativeQuadTree<Entity, QuadTreeBoundsXZ> netSearch = m_NetSearch.GetNetSearchTree(readOnly: true, out JobHandle netDeps);
             JobHandle snap = new SnapshotJob
@@ -788,47 +809,42 @@ namespace SkiResortMod.Systems
                 RoadPrefabs = GetComponentLookup<RoadData>(true),
                 NetGeometry = GetComponentLookup<NetGeometryData>(true),
                 Main = main,
-                OutTrees = m_L.InTrees.L,
-                OutBuildings = m_L.Buildings.L,
-                OutRoads = m_L.RoadPts.L,
+                OutTrees = l.InTrees.L,
+                OutBuildings = l.Buildings.L,
+                OutRoads = l.RoadPts.L,
             }.Schedule(JobHandle.CombineDependencies(h, JobHandle.CombineDependencies(searchDeps, netDeps), Dependency));
             m_ObjectSearch.AddStaticSearchTreeReader(snap);
             m_NetSearch.AddNetSearchTreeReader(snap);
             Dependency = snap;   // the only job with component lookups: the systems writing those types wait for it alone
-            h = new StampJob { T = m_Stamps, K = 2 }.Schedule(snap);
-            h = new PrepareJob { W = m_L, S = m_State }.Schedule(h);
-            h = new RasterJob { W = a, S = m_State }.Schedule(PanoramaPasses.RasterMaxRows, 4, h);
-            h = new SuppressJob { W = a, S = m_State }.Schedule(m_L.InTrees.L, 64, h);
-            h = new StampJob { T = m_Stamps, K = 3 }.Schedule(h);
-            h = new StepJob { W = m_L, S = m_State, Step = 0 }.Schedule(h);
-            h = new StampJob { T = m_Stamps, K = 4 }.Schedule(h);
-            h = Rows(a, 0, Px, h);
-            h = new StampJob { T = m_Stamps, K = 5 }.Schedule(h);
-            h = Rows(a, 1, PanoramaPasses.LightMainMaxRows + PanoramaPasses.LightBackMaxRows, h);
-            h = new StampJob { T = m_Stamps, K = 6 }.Schedule(h);
-            h = new StepJob { W = m_L, S = m_State, Step = 1 }.Schedule(h);
-            h = Rows(a, 2, Px, h);
-            h = new StepJob { W = m_L, S = m_State, Step = 2 }.Schedule(h);
-            h = Rows(a, 3, Px, h);
-            h = Rows(a, 4, Px, h);
-            h = new StampJob { T = m_Stamps, K = 7 }.Schedule(h);
-            h = new StepJob { W = m_L, S = m_State, Step = 3 }.Schedule(h);
-            h = new StampJob { T = m_Stamps, K = 8 }.Schedule(h);
-            h = Rows(a, 5, Px, h);
-            h = new StepJob { W = m_L, S = m_State, Step = 4 }.Schedule(h);
-            h = new StampJob { T = m_Stamps, K = 9 }.Schedule(h);
-            h = Rows(a, 6, Px, h);
-            h = new StampJob { T = m_Stamps, K = 10 }.Schedule(h);
-            m_Handle = h;
-            m_InFlight = true;
-            m_InFlightFrame = UnityEngine.Time.frameCount;
-            m_ScheduleMs = Ms(Stopwatch.GetTimestamp() - t0);
-            if (!m_HasShown)
-                Revision++;   // "being painted" reaches the UI
+            h = new StampJob { T = stamps, K = 2 }.Schedule(snap);
+            h = new PrepareJob { W = l, S = state }.Schedule(h);
+            h = new RasterJob { W = a, S = state }.Schedule(PanoramaPasses.RasterMaxRows, 4, h);
+            h = new SuppressJob { W = a, S = state }.Schedule(l.InTrees.L, 64, h);
+            h = new StampJob { T = stamps, K = 3 }.Schedule(h);
+            h = new StepJob { W = l, S = state, Step = 0 }.Schedule(h);
+            h = new StampJob { T = stamps, K = 4 }.Schedule(h);
+            h = Rows(a, state, pixels, 0, w, topDown, h);
+            h = new StampJob { T = stamps, K = 5 }.Schedule(h);
+            h = Rows(a, state, pixels, 1, PanoramaPasses.LightMainMaxRows + PanoramaPasses.LightBackMaxRows, topDown, h);
+            h = new StampJob { T = stamps, K = 6 }.Schedule(h);
+            h = new StepJob { W = l, S = state, Step = 1 }.Schedule(h);
+            h = Rows(a, state, pixels, 2, ht, topDown, h);
+            h = new StepJob { W = l, S = state, Step = 2 }.Schedule(h);
+            h = Rows(a, state, pixels, 3, ht, topDown, h);
+            h = Rows(a, state, pixels, 4, ht, topDown, h);
+            h = new StampJob { T = stamps, K = 7 }.Schedule(h);
+            h = new StepJob { W = l, S = state, Step = 3 }.Schedule(h);
+            h = new StampJob { T = stamps, K = 8 }.Schedule(h);
+            h = Rows(a, state, pixels, 5, ht, topDown, h);
+            h = new StepJob { W = l, S = state, Step = 4 }.Schedule(h);
+            h = new StampJob { T = stamps, K = 9 }.Schedule(h);
+            h = Rows(a, state, pixels, 6, ht, topDown, h);
+            h = new StampJob { T = stamps, K = 10 }.Schedule(h);
+            return h;
         }
 
-        private JobHandle Rows(AWork a, int pass, int count, JobHandle deps) =>
-            new RowsJob { W = a, S = m_State, Pass = pass, Pixels = m_Pixels }.Schedule(count, 16, deps);
+        private static JobHandle Rows(AWork a, NativeArray<PanoramaState> state, NativeArray<uint> pixels, int pass, int count, int topDown, JobHandle deps) =>
+            new RowsJob { W = a, S = state, Pass = pass, Pixels = pixels, TopDown = topDown }.Schedule(count, 16, deps);
 
         /// <summary>The view's azimuth for P1: looking uphill along the lifts (Renderer.UphillAz: the sum of the lifts' unit directions
         /// base to top), snapped to the host scan's 15 degree steps. The host's azimuth scan (Renderer.ScanAzimuths) is P2.</summary>
@@ -894,7 +910,15 @@ namespace SkiResortMod.Systems
         {
             if (m_Allocated)
                 return;
-            m_L = new LWork
+            m_L = NewWork();
+            m_State = new NativeArray<PanoramaState>(1, Allocator.Persistent);
+            m_Pixels = new NativeArray<uint>(Px * Px, Allocator.Persistent);
+            m_Stamps = new NativeArray<long>(s_Stages.Length + 1, Allocator.Persistent);
+            m_Allocated = true;
+        }
+
+        /// <summary>One buffer set, every list empty (each pass sizes its own).</summary>
+        private static LWork NewWork() => new LWork
             {
                 F = new PanoField<PanoLF> { M = LF(), B = LF() },
                 InTrees = LI<PanoTree>(), Trails = LI<PanoTrail>(), Pts = LI<float2>(), Lifts = LI<PanoLift>(), Buildings = LI<PanoBuilding>(),
@@ -909,33 +933,28 @@ namespace SkiResortMod.Systems
                 Line = LF(), Geo = LF(), GeoIdx = LF(), Cuts = LF(),
                 OvLines = LF(), OvSpots = LF(), RoadPts = LF(),
             };
-            m_State = new NativeArray<PanoramaState>(1, Allocator.Persistent);
-            m_Pixels = new NativeArray<uint>(Px * Px, Allocator.Persistent);
-            m_Stamps = new NativeArray<long>(s_Stages.Length + 1, Allocator.Persistent);
-            m_Allocated = true;
-        }
 
         private static PanoAF AF(PanoLF l) => new PanoAF { A = l.L.AsDeferredJobArray() };
 
         private static PanoAI<T> AI<T>(PanoLI<T> l) where T : unmanaged => new PanoAI<T> { A = l.L.AsDeferredJobArray() };
 
         /// <summary>The parallel jobs' views of the same lists (lengths read when each job runs).</summary>
-        private AWork Arrays() => new AWork
+        private static AWork Arrays(ref LWork l) => new AWork
         {
-            F = new PanoField<PanoAF> { M = AF(m_L.F.M), B = AF(m_L.F.B), MG = m_L.F.MG, BG = m_L.F.BG, HasM = m_L.F.HasM, HasB = m_L.F.HasB, FadeM = m_L.F.FadeM },
-            InTrees = AI(m_L.InTrees), Trails = AI(m_L.Trails), Pts = AI(m_L.Pts), Lifts = AI(m_L.Lifts), Buildings = AI(m_L.Buildings),
-            Content = AI(m_L.Content), Stations = AI(m_L.Stations), Towers = AI(m_L.Towers), Trees = AI(m_L.Trees),
-            TrailLenM = AF(m_L.TrailLenM), TrailBox = AF(m_L.TrailBox), RGroomed = AF(m_L.RGroomed), RNatural = AF(m_L.RNatural), RBowl = AF(m_L.RBowl), RId = AF(m_L.RId),
-            Keep = AF(m_L.Keep), Cover = AF(m_L.Cover), Stand = AF(m_L.Stand), ConShare = AF(m_L.ConShare), RawConifers = AF(m_L.RawConifers), Valley = AF(m_L.Valley),
-            BuildingK = AF(m_L.BuildingK),
-            BlurA = AF(m_L.BlurA), BlurB = AF(m_L.BlurB), BlurC = AF(m_L.BlurC), BlurD = AF(m_L.BlurD), BlurE = AF(m_L.BlurE), BlurF = AF(m_L.BlurF), Scratch = AF(m_L.Scratch),
-            FTab = AF(m_L.FTab), CTab = AF(m_L.CTab), ColSamples = AF(m_L.ColSamples),
-            Depth = AF(m_L.Depth), Wx = AF(m_L.Wx), Wz = AF(m_L.Wz), Wh = AF(m_L.Wh), LMain = AF(m_L.LMain), LBack = AF(m_L.LBack), Sky = AF(m_L.Sky), SkyS = AF(m_L.SkyS),
-            LitPx = AF(m_L.LitPx), GPx = AF(m_L.GPx), CanopyPx = AF(m_L.CanopyPx), SparsePx = AF(m_L.SparsePx),
-            Img = new PanoAC { A = m_L.Img.L.AsDeferredJobArray() },
-            Items = AI(m_L.Items),
-            Line = AF(m_L.Line), Geo = AF(m_L.Geo), GeoIdx = AF(m_L.GeoIdx), Cuts = AF(m_L.Cuts),
-            OvLines = AF(m_L.OvLines), OvSpots = AF(m_L.OvSpots), RoadPts = AF(m_L.RoadPts),
+            F = new PanoField<PanoAF> { M = AF(l.F.M), B = AF(l.F.B), MG = l.F.MG, BG = l.F.BG, HasM = l.F.HasM, HasB = l.F.HasB, FadeM = l.F.FadeM },
+            InTrees = AI(l.InTrees), Trails = AI(l.Trails), Pts = AI(l.Pts), Lifts = AI(l.Lifts), Buildings = AI(l.Buildings),
+            Content = AI(l.Content), Stations = AI(l.Stations), Towers = AI(l.Towers), Trees = AI(l.Trees),
+            TrailLenM = AF(l.TrailLenM), TrailBox = AF(l.TrailBox), RGroomed = AF(l.RGroomed), RNatural = AF(l.RNatural), RBowl = AF(l.RBowl), RId = AF(l.RId),
+            Keep = AF(l.Keep), Cover = AF(l.Cover), Stand = AF(l.Stand), ConShare = AF(l.ConShare), RawConifers = AF(l.RawConifers), Valley = AF(l.Valley),
+            BuildingK = AF(l.BuildingK),
+            BlurA = AF(l.BlurA), BlurB = AF(l.BlurB), BlurC = AF(l.BlurC), BlurD = AF(l.BlurD), BlurE = AF(l.BlurE), BlurF = AF(l.BlurF), Scratch = AF(l.Scratch),
+            FTab = AF(l.FTab), CTab = AF(l.CTab), ColSamples = AF(l.ColSamples),
+            Depth = AF(l.Depth), Wx = AF(l.Wx), Wz = AF(l.Wz), Wh = AF(l.Wh), LMain = AF(l.LMain), LBack = AF(l.LBack), Sky = AF(l.Sky), SkyS = AF(l.SkyS),
+            LitPx = AF(l.LitPx), GPx = AF(l.GPx), CanopyPx = AF(l.CanopyPx), SparsePx = AF(l.SparsePx),
+            Img = new PanoAC { A = l.Img.L.AsDeferredJobArray() },
+            Items = AI(l.Items),
+            Line = AF(l.Line), Geo = AF(l.Geo), GeoIdx = AF(l.GeoIdx), Cuts = AF(l.Cuts),
+            OvLines = AF(l.OvLines), OvSpots = AF(l.OvSpots), RoadPts = AF(l.RoadPts),
         };
 
         private static void Free<T>(PanoLI<T> l) where T : unmanaged
@@ -955,24 +974,30 @@ namespace SkiResortMod.Systems
         {
             if (!m_Allocated)
                 return;
-            Free(m_L.F.M); Free(m_L.F.B);
-            Free(m_L.InTrees); Free(m_L.Trails); Free(m_L.Pts); Free(m_L.Lifts); Free(m_L.Buildings);
-            Free(m_L.Content); Free(m_L.Stations); Free(m_L.Towers); Free(m_L.Trees);
-            Free(m_L.TrailLenM); Free(m_L.TrailBox); Free(m_L.RGroomed); Free(m_L.RNatural); Free(m_L.RBowl); Free(m_L.RId); Free(m_L.Keep); Free(m_L.Cover);
-            Free(m_L.Stand); Free(m_L.ConShare); Free(m_L.RawConifers); Free(m_L.Valley); Free(m_L.BuildingK);
-            Free(m_L.BlurA); Free(m_L.BlurB); Free(m_L.BlurC); Free(m_L.BlurD); Free(m_L.BlurE); Free(m_L.BlurF); Free(m_L.Scratch);
-            Free(m_L.FTab); Free(m_L.CTab); Free(m_L.ColSamples);
-            Free(m_L.Depth); Free(m_L.Wx); Free(m_L.Wz); Free(m_L.Wh); Free(m_L.LMain); Free(m_L.LBack); Free(m_L.Sky); Free(m_L.SkyS);
-            Free(m_L.LitPx); Free(m_L.GPx); Free(m_L.CanopyPx); Free(m_L.SparsePx);
-            if (m_L.Img.L.IsCreated) m_L.Img.L.Dispose();
-            Free(m_L.Items);
-            Free(m_L.Line); Free(m_L.Geo); Free(m_L.GeoIdx); Free(m_L.Cuts);
-            Free(m_L.OvLines); Free(m_L.OvSpots); Free(m_L.RoadPts);
+            FreeWork(ref m_L);
             if (m_State.IsCreated) m_State.Dispose();
             if (m_Pixels.IsCreated) m_Pixels.Dispose();
             if (m_Stamps.IsCreated) m_Stamps.Dispose();
             m_L = default;
             m_Allocated = false;
+        }
+
+        /// <summary>Every list of one buffer set (no job may hold it).</summary>
+        private static void FreeWork(ref LWork l)
+        {
+            Free(l.F.M); Free(l.F.B);
+            Free(l.InTrees); Free(l.Trails); Free(l.Pts); Free(l.Lifts); Free(l.Buildings);
+            Free(l.Content); Free(l.Stations); Free(l.Towers); Free(l.Trees);
+            Free(l.TrailLenM); Free(l.TrailBox); Free(l.RGroomed); Free(l.RNatural); Free(l.RBowl); Free(l.RId); Free(l.Keep); Free(l.Cover);
+            Free(l.Stand); Free(l.ConShare); Free(l.RawConifers); Free(l.Valley); Free(l.BuildingK);
+            Free(l.BlurA); Free(l.BlurB); Free(l.BlurC); Free(l.BlurD); Free(l.BlurE); Free(l.BlurF); Free(l.Scratch);
+            Free(l.FTab); Free(l.CTab); Free(l.ColSamples);
+            Free(l.Depth); Free(l.Wx); Free(l.Wz); Free(l.Wh); Free(l.LMain); Free(l.LBack); Free(l.Sky); Free(l.SkyS);
+            Free(l.LitPx); Free(l.GPx); Free(l.CanopyPx); Free(l.SparsePx);
+            if (l.Img.L.IsCreated) l.Img.L.Dispose();
+            Free(l.Items);
+            Free(l.Line); Free(l.Geo); Free(l.GeoIdx); Free(l.Cuts);
+            Free(l.OvLines); Free(l.OvSpots); Free(l.RoadPts);
         }
 
         /// <summary>The tree prefabs (conifer by SkiGladeSpecies, sizes by GrowthScaleData) and the lodge prefabs, once per load. Main

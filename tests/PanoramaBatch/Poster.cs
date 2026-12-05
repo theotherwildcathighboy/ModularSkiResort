@@ -1,0 +1,537 @@
+// Poster.cs - T346 "Save as picture" in the host: the game's font files read and drawn by PosterText (the code the game's export job
+// runs), the poster rules (PosterRules) and the poster / no-label renders of a scene (docs research 1.1 T346-REPORT).
+// The fonts are the game's own files (Content/Game/UI/Fonts in the install); the host finds the install through CS2_GAME_DIR or the
+// default Steam folder. Without the game the font checks print one SKIP line (CI has no game; the mod compile needs it anyway).
+
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using SkiResortMod.Systems;
+using Unity.Mathematics;
+
+namespace PanoramaBatch
+{
+    internal static class Poster
+    {
+        /// <summary>The game's UI font folder, null when no install is found.</summary>
+        public static string FontDir()
+        {
+            string env = Environment.GetEnvironmentVariable("CS2_GAME_DIR");
+            var tries = new List<string>();
+            if (!string.IsNullOrEmpty(env))
+                tries.Add(env);
+            tries.Add(@"C:\Program Files (x86)\Steam\steamapps\common\Cities Skylines II");
+            foreach (string t in tries)
+            {
+                string dir = Path.Combine(t, PosterRules.FontFolder.Replace('/', Path.DirectorySeparatorChar));
+                if (File.Exists(Path.Combine(dir, PosterRules.FontFiles[0])))
+                    return dir;
+            }
+            return null;
+        }
+
+        /// <summary>The four face files in one buffer (PosterRules.FontFiles order) and their faces.</summary>
+        public static bool LoadFonts(string dir, out HItems<byte> data, out PosterFaces faces)
+        {
+            data = HItems<byte>.New();
+            var bases = new int[PosterRules.FontFiles.Length];
+            for (int i = 0; i < bases.Length; i++)
+            {
+                bases[i] = data.Count;
+                byte[] b = File.ReadAllBytes(Path.Combine(dir, PosterRules.FontFiles[i]));
+                data.G.Ensure(data.Count + b.Length);
+                Array.Copy(b, 0, data.G.A, data.Count, b.Length);
+                data.G.N += b.Length;
+            }
+            s_Bases = bases;
+            faces = new PosterFaces
+            {
+                Regular = PosterText.Open(ref data, bases[0]),
+                Bold = PosterText.Open(ref data, bases[1]),
+                RegularFallback = PosterText.Open(ref data, bases[2]),
+                BoldFallback = PosterText.Open(ref data, bases[3]),
+            };
+            return faces.Regular.Ok != 0 && faces.Bold.Ok != 0;
+        }
+
+        public static HItems<int> Cps(string s)
+        {
+            var c = HItems<int>.New();
+            PosterRules.CodePoints(s, ref c);
+            return c;
+        }
+
+        /// <summary>One label drawn the export's way: the text's outline into a local bitmap, its halo, the blit (turned).</summary>
+        public static void DrawLabel(ref HItems<uint> canvas, int cw, int ch, ref HItems<byte> font, in PosterFaces faces, string text, int weight, float px,
+            float2 center, float angle, float3 ink, float3 halo, float haloPx, ref HFloats segs, ref HFloats pts, ref HFloats cov, ref HFloats hal)
+        {
+            HItems<int> cps = Cps(text);
+            float w = PosterText.Measure(ref font, faces, weight, ref cps, 0, cps.Count, px, 0f, out _);
+            float2 ext = PosterText.Extent(faces, weight, px);
+            int pad = (int)math.ceil(haloPx) + 2;
+            int lw = (int)math.ceil(w) + 2 * pad, lh = (int)math.ceil(ext.x + ext.y) + 2 * pad;
+            segs.Clear();
+            PosterText.TextSegs(ref font, faces, weight, ref cps, 0, cps.Count, px, 0f, new float2(pad, pad + ext.x), ref segs, ref pts);
+            PosterText.Fill(ref segs, ref cov, lw, lh);
+            PosterText.Halo(ref cov, ref hal, lw, lh, haloPx);
+            PosterText.Blit(ref canvas, cw, ch, ref cov, ref hal, lw, lh, center, angle, ink, halo, haloPx > 0f ? 0.92f : 0f);
+        }
+
+        public static byte[] Rgb(HItems<uint> canvas, int n)
+        {
+            var rgb = new byte[n * 3];
+            for (int i = 0; i < n; i++)
+            {
+                uint c = canvas.Get(i);
+                rgb[3 * i] = (byte)(c & 0xFF);
+                rgb[3 * i + 1] = (byte)((c >> 8) & 0xFF);
+                rgb[3 * i + 2] = (byte)((c >> 16) & 0xFF);
+            }
+            return rgb;
+        }
+
+        // ---- the poster in the host --------------------------------------------------------------------------------------------------------
+
+        /// <summary>The game's view azimuth (PanoramaSystem.ViewAzimuth, a copy: that one is private to the system): the sum of the lifts'
+        /// unit directions base to top, snapped to 15 degrees.</summary>
+        public static float GameAzimuth(Scene s)
+        {
+            float2 up = float2.zero;
+            foreach (LiftIn l in s.Lifts)
+                up += math.normalizesafe(l.Top - l.Base);
+            if (math.lengthsq(up) < 1e-6f)
+                return 0f;
+            float az = math.round(math.degrees(math.atan2(up.x, up.y)) / 15f) * 15f;
+            return (az % 360f + 360f) % 360f;
+        }
+
+        private static string Height(float m) => $"{Math.Round(m) + 0.0:#,0} m";   // + 0.0: no "-0 m"
+
+        /// <summary>The band's facts from a scene (what the hub knows in game; the host has no capacity, snowmaking or lift types: those
+        /// read as the game's "no value" dash and a default type).</summary>
+        public static PosterRules.Facts FactsOf(Scene s, Field f, out float summit, out float base_)
+        {
+            var fx = new PosterRules.Facts { Area = s.Title ?? s.Name };
+            summit = float.MinValue;
+            base_ = float.MaxValue;
+            float longest = -1f;
+            var counts = new int[5];
+            foreach (TrailIn t in s.Trails)
+            {
+                float len = 0f;
+                for (int i = 0; i + 1 < t.Pts.Length; i++)
+                    len += math.distance(t.Pts[i], t.Pts[i + 1]);
+                longest = math.max(longest, len);
+                counts[math.clamp(t.Band, 0, 4)]++;
+                foreach (float2 p in t.Pts)
+                {
+                    float h = f.Height(p.x, p.y);
+                    summit = math.max(summit, h);
+                    base_ = math.min(base_, h);
+                }
+            }
+            foreach (LiftIn l in s.Lifts)
+            {
+                float hb = f.Height(l.Base.x, l.Base.y), ht = f.Height(l.Top.x, l.Top.y);
+                summit = math.max(summit, math.max(hb, ht));
+                base_ = math.min(base_, math.min(hb, ht));
+                float len = math.length(new float3(l.Top.x - l.Base.x, ht - hb, l.Top.y - l.Base.y));
+                fx.Lifts.Add(new PosterRules.LiftRow { Name = l.Name ?? "", Type = "Detachable", Length = len < 1000f ? $"{len:#,0} m" : $"{len / 1000f:0.0} km", Ride = $"{Math.Max(1, Math.Round(len / 5f / 60f))} min" });
+            }
+            string[] values = { Height(summit), Height(base_), Height(summit - base_), longest < 1000f ? $"{longest:#,0} m" : $"{longest / 1000f:0.0} km",
+                s.Trails.Count.ToString(), s.Lifts.Count.ToString(), "–", "–" };
+            string[] labels = { "Summit", "Base", "Vertical", "Longest trail", "Trails", "Lifts", "Uphill capacity", "Snowmaking" };
+            for (int i = 0; i < 8; i++)
+            {
+                fx.StatValue[i] = values[i];
+                fx.StatLabel[i] = labels[i];
+            }
+            float3[] colors = { PosterRules.Flat, PosterRules.Green, PosterRules.Blue, PosterRules.Black, PosterRules.Black };
+            for (int b = 0; b < 5; b++)
+                if (counts[b] > 0)
+                {
+                    fx.ShareCounts.Add(counts[b]);
+                    fx.ShareColors.Add(colors[b]);
+                }
+            string[] words = { "Easy", "More difficult", "Most difficult", "Experts only" };
+            for (int b = 1; b <= 4; b++)
+                fx.Key.Add(new PosterRules.KeyRow { Shape = PosterRules.MarkShape(b, 0, false), Color = PosterRules.MarkColor(b, 0, false), Word = words[b - 1] });
+            fx.Services.Add("Lodges: 2");
+            return fx;
+        }
+
+        public sealed class Result
+        {
+            public int W, H, PaintH, Placed, Dropped, Missing;
+            public double PaintMs, LetterMs, PngMs, FilterMs;
+            public string Written;
+            public byte[] Rgb;
+            public long PaintBytes;
+            public HFloats Placements, Lines, Spots;
+            public string Path;
+        }
+
+        /// <summary>Renders a scene's picture the export's way: the shared pass port at the picture's painting size, the canvas, the names
+        /// and commands (PosterPaint over the game's fonts), the PNG.</summary>
+        public static Result Render(Scene scene, HItems<byte> font, int choice, bool labels, int screenW, int screenH, string outPath, bool eu = false)
+        {
+            var r = new Result();
+            PosterRules.Size size = PosterRules.SizeOf(choice, screenW, screenH, labels);
+            r.W = size.W;
+            r.H = size.H;
+            r.PaintH = size.PaintH;
+            var sw = Stopwatch.StartNew();
+            var wk = Parity.Work(scene);
+            float az = GameAzimuth(scene);
+            PanoramaState st = Parity.Run(ref wk, az, size.W, size.PaintH);
+            r.PaintMs = sw.Elapsed.TotalMilliseconds;
+            // the working memory of the painting: every buffer's backing store
+            long bytes = 0;
+            foreach (var fld in wk.GetType().GetFields())
+            {
+                object v = fld.GetValue(wk);
+                object g = v?.GetType().GetField("G")?.GetValue(v);
+                if (g == null)
+                    continue;
+                Array a = (Array)g.GetType().GetField("A").GetValue(g);
+                bytes += (long)a.Length * System.Runtime.InteropServices.Marshal.SizeOf(a.GetType().GetElementType());
+            }
+            bytes += ((long)wk.F.M.G.A.Length + wk.F.B.G.A.Length) * 4;
+            r.PaintBytes = bytes;
+            var canvas = HItems<uint>.New();
+            canvas.Resize(size.W * size.H);
+            for (int i = 0; i < size.W * size.PaintH; i++)
+                canvas.Set(i, TrailMapRules.PackRgba(wk.Img.Get(i)));
+            for (int i = size.W * size.PaintH; i < size.W * size.H; i++)
+                canvas.Set(i, TrailMapRules.PackRgba(PosterRules.Paper));
+
+            sw.Restart();
+            var strings = new List<string>();
+            var cmd = new List<float>();
+            var reserved = new List<float>();
+            PosterRules.Lettering lt = PosterRules.LetteringOf(size.PaintH);
+            int trailSlot = strings.Count;
+            foreach (TrailIn t in scene.Trails)
+                strings.Add(t.Name ?? "");
+            int liftSlot = strings.Count;
+            foreach (LiftIn l in scene.Lifts)
+                strings.Add(l.Name ?? "");
+            float summitM = 0f, baseM = 0f;
+            for (int i = 0; i + 4 < wk.OvSpots.Count; i += 5)
+                if ((int)wk.OvSpots.Get(i) == 0) summitM = wk.OvSpots.Get(i + 3); else baseM = wk.OvSpots.Get(i + 3);
+            int summitSlot = PosterRules.AddString(strings, $"Summit {Height(summitM)}"), baseSlot = PosterRules.AddString(strings, $"Base {Height(baseM)}");
+            var marks = HFloats.New();
+            foreach (TrailIn t in scene.Trails)
+            {
+                int shape = PosterRules.MarkShape(t.Band, t.Band, eu);
+                float3 c = PosterRules.MarkColor(t.Band, t.Band, eu);
+                marks.Add(shape);
+                marks.Add(c.x);
+                marks.Add(c.y);
+                marks.Add(c.z);
+            }
+            if (labels)
+            {
+                float4 comp = PosterRules.Compass(cmd, strings, "N", size.W, st.V.AzDeg, lt.CompassPx);
+                reserved.Add(comp.x); reserved.Add(comp.y); reserved.Add(comp.z); reserved.Add(comp.w);
+                if (!size.Band)
+                {
+                    float4 plate = PosterRules.TitlePlate(cmd, strings, scene.Title ?? scene.Name, "Trail map", size.PaintH, size.W * 0.4f);
+                    reserved.Add(plate.x); reserved.Add(plate.y); reserved.Add(plate.z); reserved.Add(plate.w);
+                }
+                else
+                {
+                    PosterRules.Facts fx = FactsOf(scene, Field.Of(scene.Main, scene.Back), out _, out _);
+                    // the summit and base the painting marks (the game reads both from the trail map's heights)
+                    fx.StatValue[0] = Height(summitM);
+                    fx.StatValue[1] = Height(baseM);
+                    fx.StatValue[2] = Height(summitM - baseM);
+                    PosterRules.Band(fx, size, strings, cmd);
+                }
+            }
+            var text = HItems<int>.New();
+            var str = HItems<int>.New();
+            foreach (string sv in strings)
+            {
+                str.Add(text.Count);
+                PosterRules.CodePoints(sv, ref text);
+                str.Add(text.Count - str.Get(str.Count - 1));
+            }
+            var cmdF = HFloats.New();
+            foreach (float v in cmd)
+                cmdF.Add(v);
+            var resF = HFloats.New();
+            foreach (float v in reserved)
+                resF.Add(v);
+            int[] bases = FontBases();
+            var pw = new PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>
+            {
+                Font = font, FontBase0 = bases[0], FontBase1 = bases[1], FontBase2 = bases[2], FontBase3 = bases[3],
+                Text = text, Str = str, Cmd = cmdF, Marks = marks, Reserved = resF, Lines = wk.OvLines, Spots = wk.OvSpots,
+                Segs = HFloats.New(), Pts = HFloats.New(), Cov = HFloats.New(), Hal = HFloats.New(), Discs = HFloats.New(), LiftSegs = HFloats.New(),
+                Placed = HFloats.New(), Order = HFloats.New(), Wins = HFloats.New(), Canvas = canvas, Out = HItems<int>.New(),
+                W = size.W, H = size.H, PaintH = size.PaintH, Labels = labels ? 1 : 0, TrailSlot = trailSlot, LiftSlot = liftSlot,
+                SummitSlot = summitSlot, BaseSlot = baseSlot, L = lt,
+            };
+            pw.Run();
+            r.LetterMs = sw.Elapsed.TotalMilliseconds;
+            r.Placed = pw.Out.Get(0);
+            r.Dropped = pw.Out.Get(1);
+            r.Missing = pw.Out.Get(2);
+            r.Placements = pw.Placed;
+            r.Lines = wk.OvLines;
+            r.Spots = wk.OvSpots;
+            sw.Restart();
+            // the game's writer: PosterPng's scanlines (the Burst job's code), parts of a few MB (the main thread's copies), the encode
+            var raw = HItems<byte>.New();
+            raw.Resize(size.H * PosterPng.RowBytes(size.W));
+            for (int y = 0; y < size.H; y++)
+                PosterPng.FilterRow(ref canvas, ref raw, size.W, y);
+            r.FilterMs = sw.Elapsed.TotalMilliseconds;
+            var parts = new List<byte[]>();
+            for (int at = 0; at < raw.Count; at += PartBytes)
+            {
+                var p = new byte[Math.Min(PartBytes, raw.Count - at)];
+                Array.Copy(raw.G.A, at, p, 0, p.Length);
+                parts.Add(p);
+            }
+            byte[] png = PosterPng.Encode(parts, size.W, size.H);
+            File.Delete(outPath);
+            string dir = Path.GetDirectoryName(outPath), file = Path.GetFileName(outPath);
+            r.Written = PosterPng.Write(dir, n => n == 1 ? file : file.Replace(".png", $" ({n}).png"), png);
+            r.Rgb = Rgb(canvas, size.W * size.H);
+            r.PngMs = sw.Elapsed.TotalMilliseconds;
+            r.Path = outPath;
+            return r;
+        }
+
+        /// <summary>The main thread's copy-out part (PanoramaSystem.Export ExportPartBytes).</summary>
+        private const int PartBytes = 2 << 20;
+
+        private static int[] s_Bases;
+
+        public static int[] FontBases() => s_Bases;
+
+        /// <summary>PT-1..PT-4: the pure rules (file name, sizes, band layout, lettering). No fonts needed.</summary>
+        public static void RuleTests(Action<bool, string, string> check)
+        {
+            var day = new DateTime(2026, 12, 5);
+            check(PosterRules.FileName("{NAME} trail map {DATE}", "Corwen", day, 1, "Ski area") == "Corwen trail map 2026-12-05.png", "PT-1", "file name: area, words, ISO date, .png");
+            check(PosterRules.FileName("{NAME} trail map {DATE}", "Corwen", day, 3, "Ski area") == "Corwen trail map 2026-12-05 (3).png", "PT-1", "the third try of a day gets \" (3)\"");
+            check(PosterRules.FileName("{NAME} trail map {DATE}", "A/B: \"C\"?", day, 1, "Ski area") == "A B C trail map 2026-12-05.png", "PT-1", "path and reserved characters become spaces");
+            check(PosterRules.FileName("{NAME} trail map {DATE}", "  ", day, 1, "Ski area") == "Ski area trail map 2026-12-05.png", "PT-1", "an empty name takes the fallback");
+            check(PosterRules.FileName("broken", "Corwen", day, 1, "Ski area") == "Corwen trail map 2026-12-05.png", "PT-1", "a template without {NAME} falls back to the English one");
+            check(PosterRules.SafeFilePart(new string('x', 200), "f").Length == 80, "PT-1", "names cut at 80 characters");
+
+            PosterRules.Size p = PosterRules.SizeOf(PosterRules.SizePoster, 2560, 1440, true), pn = PosterRules.SizeOf(PosterRules.SizePoster, 2560, 1440, false);
+            check(p.W == 4096 && p.H == 2560 && p.PaintH == 1900 && p.Band, "PT-2", $"poster: 4096 x 2560, painting 4096 x {p.PaintH} over the 660 px band");
+            check(pn.W == 4096 && pn.H == 2560 && pn.PaintH == 2560 && !pn.Band, "PT-2", "poster without labels: the clean painting at 4096 x 2560");
+            PosterRules.Size s1 = PosterRules.SizeOf(PosterRules.SizeScreen, 2560, 1440, true), s2 = PosterRules.SizeOf(PosterRules.SizeScreen, 7680, 4320, true),
+                s3 = PosterRules.SizeOf(PosterRules.SizeScreen, 0, 0, true), s4 = PosterRules.SizeOf(PosterRules.SizeScreen, 640, 480, true);
+            check(s1.W == 2560 && s1.H == 1440 && !s1.Band, "PT-2", "screen: the window's size, no band");
+            check(s2.W == 4096 && s2.H == 2304, "PT-2", $"screen above 4096 scales down to 4096 wide ({s2.W} x {s2.H})");
+            check(s3.W == 1920 && s3.H == 1080, "PT-2", "screen size unknown: 1920 x 1080");
+            check(s4.W == 960 && s4.H == 720, "PT-2", $"a tiny window scales up to 720 px tall ({s4.W} x {s4.H})");
+            check(PosterRules.MemoryMb(p) < 1024f, "PT-2", $"poster working memory under 1 GB (estimate {PosterRules.MemoryMb(p):F0} MB; no labels {PosterRules.MemoryMb(pn):F0} MB)");
+
+            PosterRules.BandLayout b = PosterRules.LayoutOf(p.W, p.PaintH, p.H);
+            bool order = b.TitleX >= b.Margin - 0.01f && b.TitleX + b.TitleW < b.StatsX && b.StatsX + b.StatsW < b.KeyX && b.KeyX + b.KeyW < b.LiftsX
+                && b.LiftsX + b.LiftsW <= p.W - b.Margin + 0.01f && b.LiftsW >= 900f;
+            check(order, "PT-3", $"band columns in order, apart, inside the margins (lifts column {b.LiftsW:F0} px)");
+            check(PosterRules.LiftRowsPerColumn(b) >= 8, "PT-3", $"the lift table holds {PosterRules.LiftRowsPerColumn(b)} rows per column");
+
+            PosterRules.Lettering lp = PosterRules.LetteringOf(p.PaintH), ls = PosterRules.LetteringOf(1080), lt = PosterRules.LetteringOf(720);
+            check(lp.NamePx >= 32f && lp.NamePx * 0.7f >= 22f, "PT-4", $"poster names {lp.NamePx:F1} px (cap height {lp.NamePx * 0.7f:F0} px, about 8 pt at 300 dpi)");
+            check(ls.NamePx >= 19f && lt.NamePx >= PosterRules.MinNamePx, "PT-4", $"screen names {ls.NamePx:F1} px at 1080, {lt.NamePx:F1} px at 720 (floor {PosterRules.MinNamePx})");
+        }
+
+        /// <summary>The ends of the lift lines in picture px (the visible first and last points of each LineLift record).</summary>
+        public static List<float2> LiftEnds(HFloats lines, int w, int paintH)
+        {
+            var ends = new List<float2>();
+            int i = 0;
+            while (i + 2 < lines.Count)
+            {
+                int kind = (int)lines.Get(i), n = (int)lines.Get(i + 2);
+                int p0 = i + 3;
+                if (kind == 1 && n >= 2)
+                {
+                    float2 a = new float2(lines.Get(p0), lines.Get(p0 + 1)), z = new float2(lines.Get(p0 + (n - 1) * 3), lines.Get(p0 + (n - 1) * 3 + 1));
+                    ends.Add(a * new float2(w, paintH) / TrailMapRules.MapUnits);
+                    ends.Add(z * new float2(w, paintH) / TrailMapRules.MapUnits);
+                }
+                i = p0 + n * 3;
+            }
+            return ends;
+        }
+
+        /// <summary>Labels (PosterWork.Placed boxes, turned) that cover a lift end within margin px.</summary>
+        public static int OverLiftEnds(HFloats placed, List<float2> ends, float margin)
+        {
+            int hits = 0;
+            for (int k = 0; k + PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.PlacedStride - 1 < placed.Count; k += 8)
+            {
+                float2 c = new float2(placed.Get(k + 2), placed.Get(k + 3));
+                float hw = placed.Get(k + 4) * 0.5f + margin, hh = placed.Get(k + 5) * 0.5f + margin, a = math.radians(placed.Get(k + 6));
+                float2 u = new float2(math.cos(a), math.sin(a)), v = new float2(-u.y, u.x);
+                foreach (float2 e in ends)
+                {
+                    float2 d = e - c;
+                    if (math.abs(math.dot(d, u)) < hw && math.abs(math.dot(d, v)) < hh)
+                        hits++;
+                }
+            }
+            return hits;
+        }
+
+        /// <summary>PT-5..PT-8: the scene's poster, no-label poster and screen picture, rendered and checked; the PNGs go to outDir.</summary>
+        public static void ExportTests(Scene scene, string tag, string outDir, Action<bool, string, string> check, Action<string> info)
+        {
+            string dir = FontDir();
+            if (dir == null || !LoadFonts(dir, out HItems<byte> font, out _))
+            {
+                info("SKIP PT-5..PT-8: no game install found (the export draws with the game's own fonts)");
+                return;
+            }
+            var cases = new (string Name, int Choice, bool Labels, int Sw, int Sh)[]
+            {
+                ("poster", PosterRules.SizePoster, true, 2560, 1440),
+                ("poster-nolabels", PosterRules.SizePoster, false, 2560, 1440),
+                ("screen", PosterRules.SizeScreen, true, 2560, 1440),
+            };
+            foreach (var c in cases)
+            {
+                string path = Path.Combine(outDir, $"export-{tag}-{c.Name}.png");
+                Result r = Render(scene, font, c.Choice, c.Labels, c.Sw, c.Sh, path);
+                PosterRules.Lettering lt = PosterRules.LetteringOf(r.PaintH);
+                int over = OverLiftEnds(r.Placements, LiftEnds(r.Lines, r.W, r.PaintH), lt.NamePx * 0.15f);
+                info($"export {tag} {c.Name}: {r.W} x {r.H} (painting {r.PaintH}); names placed {r.Placed}, dropped {r.Dropped}, missing characters {r.Missing}; " +
+                     $"managed one thread: painting {r.PaintMs:F0} ms, lettering {r.LetterMs:F0} ms, PNG {r.PngMs:F0} ms; painting buffers {r.PaintBytes / (1024f * 1024f):F0} MB; {path}");
+                byte[] png = File.ReadAllBytes(path);
+                byte[] back = Png.DecodeRgb(png, out int pw, out int ph);
+                check(Path.GetFullPath(r.Written) == Path.GetFullPath(path) && back != null && pw == r.W && ph == r.H && back.Length == r.W * r.H * 3, "PT-5", $"{tag} {c.Name}: the PNG reads back at {pw} x {ph} ({png.Length / 1024} KB; scanline filters {r.FilterMs:F0} ms)");
+                bool same = back != null && back.Length == r.Rgb.Length;
+                for (int i = 0; same && i < back.Length; i++)
+                    same = back[i] == r.Rgb[i];
+                check(same, "PT-9", $"{tag} {c.Name}: PosterPng's file decodes to the canvas byte for byte (filters, zlib, Adler-32, CRC)");
+                if (c.Labels)
+                {
+                    check(r.Missing == 0, "PT-6", $"{tag} {c.Name}: every character of the names drawn ({r.Missing} missing)");
+                    check(r.Placed >= (scene.Trails.Count + scene.Lifts.Count) / 2, "PT-6", $"{tag} {c.Name}: names placed {r.Placed} of {scene.Trails.Count + scene.Lifts.Count} trails and lifts (+ spots)");
+                    check(over == 0, "PT-7", $"{tag} {c.Name}: no name covers a lift end ({over})");
+                }
+                else
+                    check(r.Placed == 0, "PT-6", $"{tag} {c.Name}: the clean painting carries no names");
+            }
+        }
+
+        /// <summary>FT-1..FT-5: the game's faces read, glyphs drawn, kerning, the ink where the metrics say, the cost per label.</summary>
+        public static void FontTests(string outDir, Action<bool, string, string> check, Action<string> info)
+        {
+            string dir = FontDir();
+            if (dir == null)
+            {
+                info("SKIP FT-1..FT-5: no game install found (set CS2_GAME_DIR); the font checks need the game's own font files");
+                return;
+            }
+            bool ok = LoadFonts(dir, out HItems<byte> font, out PosterFaces faces);
+            check(ok, "FT-1", "the game's Overpass Regular and Bold open as TrueType faces");
+            check(faces.RegularFallback.Ok != 0 && faces.BoldFallback.Ok != 0, "FT-1", "the Noto Sans fallbacks open");
+            if (!ok)
+                return;
+            info($"FT-1 fonts from the game: {dir}; Overpass upm {faces.Regular.UnitsPerEm}, cap {faces.Regular.CapHeight}, asc {faces.Regular.Ascender}, " +
+                 $"desc {faces.Regular.Descender}, kern lookups {faces.Regular.KernCount} / bold {faces.Bold.KernCount}; Noto upm {faces.RegularFallback.UnitsPerEm}");
+            int gA = PosterText.GlyphOf(ref font, faces.Regular, 'A'), gV = PosterText.GlyphOf(ref font, faces.Regular, 'V');
+            check(gA > 0 && gV > 0 && PosterText.AdvanceFu(ref font, faces.Regular, gA) > 0, "FT-1", "'A' and 'V' have glyphs and advances");
+            // FT-2: kerning pulls "AV" together (GPOS pair adjustment)
+            int kAV = PosterText.KernFu(ref font, faces.Regular, gA, gV);
+            info($"FT-2 kerning A-V: {kAV} font units");
+            check(kAV < 0, "FT-2", $"the GPOS kerning of A-V is negative ({kAV})");
+            // FT-3: the ink of an "H" fills the cap height between the baseline and the cap line (within a pixel)
+            {
+                var segs = HFloats.New();
+                var pts = HFloats.New();
+                var cov = HFloats.New();
+                HItems<int> h = Cps("H");
+                const float px = 100f;
+                int w = 120, hh = 140;
+                PosterText.TextSegs(ref font, faces, PosterText.WeightRegular, ref h, 0, 1, px, 0f, new float2(10f, 120f), ref segs, ref pts);
+                PosterText.Fill(ref segs, ref cov, w, hh);
+                int top = hh, bottom = -1;
+                float sum = 0f;
+                for (int y = 0; y < hh; y++)
+                    for (int x = 0; x < w; x++)
+                    {
+                        float c = cov.Get(y * w + x);
+                        sum += c;
+                        if (c > 0.5f)
+                        {
+                            top = math.min(top, y);
+                            bottom = math.max(bottom, y);
+                        }
+                    }
+                float cap = PosterText.CapPx(faces, PosterText.WeightRegular, px);
+                info($"FT-3 'H' at 100 px: ink rows {top}..{bottom} (cap {cap:F1} px over the baseline 120), coverage sum {sum:F0}");
+                check(bottom >= 118 && bottom <= 120 && math.abs((bottom + 1 - top) - cap) <= 1.5f, "FT-3", $"the H's ink spans the cap height ({bottom + 1 - top} vs {cap:F1})");
+            }
+            // FT-4: a specimen sheet (names at the export's sizes, with halos, flat and turned) for the eye
+            {
+                int cw = 1400, ch = 900;
+                var canvas = HItems<uint>.New();
+                canvas.Resize(cw * ch);
+                for (int y = 0; y < ch; y++)
+                    for (int x = 0; x < cw; x++)
+                    {
+                        // a busy backdrop (the halo must carry the text over it)
+                        float v = 120f + 80f * math.sin(x * 0.05f) * math.cos(y * 0.07f);
+                        canvas.Set(y * cw + x, TrailMapRules.PackRgba(new float3(v * 0.8f, v * 0.9f, v)));
+                    }
+                var segs = HFloats.New();
+                var pts = HFloats.New();
+                var cov = HFloats.New();
+                var hal = HFloats.New();
+                float3 ink = new float3(27, 30, 38), white = new float3(255, 255, 255);
+                float y0 = 40f;
+                foreach (float px in new[] { 13f, 18f, 24f, 32f, 48f, 72f })
+                {
+                    DrawLabel(ref canvas, cw, ch, ref font, faces, $"Upper Corwen Glades  {px:F0} px  AV To Wa", PosterText.WeightBold, px,
+                        new float2(cw * 0.5f, y0 + px * 0.6f), 0f, ink, white, math.max(1.5f, px * 0.12f), ref segs, ref pts, ref cov, ref hal);
+                    y0 += px * 1.6f + 10f;
+                }
+                DrawLabel(ref canvas, cw, ch, ref font, faces, "Summit 2,345 m (7,694 ft)", PosterText.WeightRegular, 30f, new float2(330f, 720f), -28f,
+                    ink, white, 3.5f, ref segs, ref pts, ref cov, ref hal);
+                DrawLabel(ref canvas, cw, ch, ref font, faces, "Ålpine Höhe Éclair Smørrebrød", PosterText.WeightRegular, 30f, new float2(950f, 720f), 18f,
+                    ink, white, 3.5f, ref segs, ref pts, ref cov, ref hal);
+                DrawLabel(ref canvas, cw, ch, ref font, faces, "Ash Flat trail map", PosterText.WeightBold, 54f, new float2(700f, 840f), 0f,
+                    new float3(250, 246, 236), new float3(20, 24, 32), 0f, ref segs, ref pts, ref cov, ref hal);
+                File.WriteAllBytes(Path.Combine(outDir, "ft-specimen.png"), Png.EncodeRgb(Rgb(canvas, cw * ch), cw, ch));
+                info($"FT-4 specimen: {Path.Combine(outDir, "ft-specimen.png")}");
+                HItems<int> acc = Cps("Ålpine Höhe Éclair");
+                PosterText.Measure(ref font, faces, PosterText.WeightRegular, ref acc, 0, acc.Count, 30f, 0f, out int miss);
+                check(miss == 0, "FT-4", $"accented Latin draws from the game's faces ({miss} missing)");
+                HItems<int> cjk = Cps("雪山");
+                PosterText.Measure(ref font, faces, PosterText.WeightRegular, ref cjk, 0, cjk.Count, 30f, 0f, out int missCjk);
+                info($"FT-4 CJK in the TrueType faces: {missCjk} of 2 missing (the game's CJK faces are CFF: not read)");
+            }
+            // FT-5: the cost of a label (outline + fill + halo + blit), managed one thread; Burst in the game is faster
+            {
+                int cw = 4096, ch = 1024;
+                var canvas = HItems<uint>.New();
+                canvas.Resize(cw * ch);
+                var segs = HFloats.New();
+                var pts = HFloats.New();
+                var cov = HFloats.New();
+                var hal = HFloats.New();
+                var sw = Stopwatch.StartNew();
+                const int n = 60;
+                for (int i = 0; i < n; i++)
+                    DrawLabel(ref canvas, cw, ch, ref font, faces, "Upper Corwen Glades", PosterText.WeightBold, 34f, new float2(200f + (i % 10) * 380f, 100f + (i / 10) * 140f),
+                        (i % 7) * 6f - 18f, new float3(27, 30, 38), new float3(255, 255, 255), 4f, ref segs, ref pts, ref cov, ref hal);
+                double ms = sw.Elapsed.TotalMilliseconds / n;
+                info($"FT-5 one poster label (34 px, halo 4 px, turned): {ms:F2} ms managed one thread");
+                check(ms < 20.0, "FT-5", $"a poster label costs under 20 ms managed ({ms:F2})");
+            }
+        }
+    }
+}
