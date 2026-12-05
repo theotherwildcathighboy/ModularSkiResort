@@ -172,6 +172,8 @@ namespace SkiTestBridge
                 case "dayLedger": return DayLedgerCommand();   // 1.1 hub life: SkiResortDaySystem.DevRead (per-area day rows)
                 case "dayKill": return DayKillCommand();   // test slot 3 D3: one real exception inside a day ledger hook (kill switch)
                 case "lodgeSeats": return LodgeSeatsCommand();   // r9 slot 3 H: the Lodge seats fold's numbers and their age
+                case "summer": return SummerCommand(args);   // test slot 4: calendar to summer, climate overrides off, snow removed (Slot4.cs)
+                case "ledgerAdd": return LedgerAddCommand(args);   // test slot 4: lesson income into the ledger (short money form)
                 case "seat": return SeatCommand(args);
                 case "fixture": return FixtureCommand(args);
                 case "hook": return HookCommand(args);
