@@ -5,6 +5,9 @@
 //                  "scale","offset"}: a raw little-endian ushort file, rows from the south (z ascending), columns from the west (x
 //                  ascending), height m = offset + scale x value (the game: TerrainHeightData scale / offset). "main" is the playable
 //                  ground around the resort at full resolution (3.5 m); "backdrop" a coarse wide grid (the game's backdrop heights).
+//                  T352c: optional "water": {"main": {"file","cols","rows"}, "backdrop": {...}|null}: raw little-endian float32 per height
+//                  cell, the water code (PanoramaRules.WaterCode: + still depth m, - open depth m, 0 dry); the loader raises the heights
+//                  to the water surface where wet (the game's HeightsJob: terrain + depth).
 //   trees.csv      header x,z,y,crownW,height,state,kind; one row per tree: plan point (m), ground height (m), crown width and tree height
 //                  (m, the static search tree's Bounds3), Tree.m_State bits (Stump 0x10 and Collected 0x20 are skipped), kind c conifer,
 //                  b broadleaf, empty = guess by aspect (crown / height over 0.7 = broadleaf).
@@ -33,6 +36,9 @@ namespace PanoramaBatch
         public float MinX, MinZ, CellM;
         public int Cols, Rows;
         public float[] H;
+        /// <summary>T352c: the water code per cell (PanoramaRules.WaterCode: + still depth, - open depth, 0 dry; null = no water). H is
+        /// the water SURFACE where wet (terrain + depth), as the game's HeightsJob writes it.</summary>
+        public float[] W;
 
         public float MaxX => MinX + (Cols - 1) * CellM;
         public float MaxZ => MinZ + (Rows - 1) * CellM;
@@ -54,6 +60,8 @@ namespace PanoramaBatch
         public float WidthM;
         public bool Loop;
         public float2[] Pts;   // world plan points
+        public float GradePct; // T352c: the crux grade in percent (state.json gradePct; 0 = none): the European class (DisplayUnits.EuClassOf)
+        public int Ink;        // T352c: the line ink in the scheme in use (PanoramaPasses.TrailInkOf); 0 = the band's North American ink
     }
 
     internal sealed class LiftIn
@@ -88,6 +96,9 @@ namespace PanoramaBatch
         public float BMinX, BMinZ, BInv;
         public int BCols, BRows;
         public float FadeM;
+        /// <summary>T352c: the water codes on the main and the backdrop grid (HeightGrid.W), HasW false = no water (PanoField.HasW 0).</summary>
+        public float[] WM, WB;
+        public bool HasW;
 
         public static Field Of(HeightGrid main, HeightGrid back)
         {
@@ -95,13 +106,57 @@ namespace PanoramaBatch
             if (main != null)
             {
                 f.M = main.H; f.MMinX = main.MinX; f.MMinZ = main.MinZ; f.MCell = main.CellM; f.MInv = 1f / main.CellM; f.MCols = main.Cols; f.MRows = main.Rows;
+                f.WM = main.W;
             }
             if (back != null)
             {
                 f.B = back.H; f.BMinX = back.MinX; f.BMinZ = back.MinZ; f.BInv = 1f / back.CellM; f.BCols = back.Cols; f.BRows = back.Rows;
+                f.WB = back.W;
+            }
+            f.HasW = f.WM != null || f.WB != null;
+            if (f.HasW)
+            {
+                // the game sizes both water grids with the height grids (PanoramaSystem.ScheduleFront): a missing one is dry
+                if (f.M != null && f.WM == null) f.WM = new float[f.M.Length];
+                if (f.B != null && f.WB == null) f.WB = new float[f.B.Length];
             }
             return f;
         }
+
+        // ---- T352c: water (the twin of PanoField.Water) ------------------------------------------------------------------------------
+
+        private static float2 WaterBilin(float[] a, int cols, int rows, float gx, float gz)
+        {
+            gx = gx < 0f ? 0f : gx > cols - 1.001f ? cols - 1.001f : gx;
+            gz = gz < 0f ? 0f : gz > rows - 1.001f ? rows - 1.001f : gz;
+            int x0 = (int)gx, z0 = (int)gz;
+            int i = z0 * cols + x0;
+            return PanoramaRules.WaterBilin(a[i], a[i + 1], a[i + cols], a[i + cols + 1], gx - x0, gz - z0);
+        }
+
+        private float2 WaterBack(float x, float z) => B == null ? float2.zero : WaterBilin(WB, BCols, BRows, (x - BMinX) * BInv, (z - BMinZ) * BInv);
+
+        /// <summary>Water at a plan point: x = depth (m), y = its open part (PanoramaRules.WaterBilin); PanoField.Water exactly.</summary>
+        public float2 Water(float x, float z)
+        {
+            if (!HasW)
+                return float2.zero;
+            if (M == null)
+                return WaterBack(x, z);
+            float gx = (x - MMinX) * MInv, gz = (z - MMinZ) * MInv;
+            if (gx < 0f || gz < 0f || gx > MCols - 1 || gz > MRows - 1)
+                return B == null ? WaterBilin(WM, MCols, MRows, gx, gz) : WaterBack(x, z);
+            float2 wm = WaterBilin(WM, MCols, MRows, gx, gz);
+            if (B == null)
+                return wm;
+            float edge = math.min(math.min(gx, gz), math.min(MCols - 1 - gx, MRows - 1 - gz)) * MCell;
+            if (edge >= FadeM)
+                return wm;
+            return math.lerp(WaterBack(x, z), wm, math.smoothstep(0f, FadeM, edge));
+        }
+
+        /// <summary>The water coverage 0..1 at a plan point (PanoField.WaterCoverAt).</summary>
+        public float WaterCoverAt(float x, float z) => !HasW ? 0f : PanoramaRules.WaterCover(Water(x, z).x);
 
         private static float Bilin(float[] a, int cols, int rows, float gx, float gz)
         {
@@ -163,20 +218,33 @@ namespace PanoramaBatch
             if (RawTrailPts != null)
                 return;
             RawTrailPts = new List<float2[]>();
-            HFloats a = HFloats.New(), b = HFloats.New();
+            // T352b: all trails at once (PanoramaPasses.SmoothAll: the junction ends need the other trails), as the game's PrepareJob
+            HFloats a = HFloats.New(), b = HFloats.New(), joins = HFloats.New();
+            HItems<float2> pts = HItems<float2>.New();
+            HItems<PanoTrail> trs = HItems<PanoTrail>.New();
             foreach (TrailIn tr in Trails)
             {
                 RawTrailPts.Add(tr.Pts);
-                HItems<float2> pts = HItems<float2>.New();
+                trs.Add(new PanoTrail { First = pts.Count, Count = tr.Pts.Length, Kind = tr.Kind, Band = tr.Band, Loop = tr.Loop ? 1 : 0, WidthM = tr.WidthM, Ink = tr.Ink });
                 foreach (float2 q in tr.Pts)
                     pts.Add(q);
-                int first = PanoramaPasses.SmoothSpine(ref pts, 0, tr.Pts.Length, tr.Loop, tr.Loop ? 0f : tr.WidthM, ref a, ref b, out int count);
-                var outPts = new float2[count];
-                for (int i = 0; i < count; i++)
-                    outPts[i] = pts.Get(first + i);
-                tr.Pts = outPts;
+            }
+            PanoramaPasses.SmoothAll(ref pts, ref trs, ref a, ref b, ref joins);
+            JoinTo = new int[2 * Trails.Count];
+            for (int t = 0; t < Trails.Count; t++)
+            {
+                PanoTrail pt = trs.Get(t);
+                var outPts = new float2[pt.Count];
+                for (int i = 0; i < pt.Count; i++)
+                    outPts[i] = pts.Get(pt.First + i);
+                Trails[t].Pts = outPts;
+                JoinTo[2 * t] = (int)joins.Get(2 * t * PanoramaPasses.JoinStride);
+                JoinTo[2 * t + 1] = (int)joins.Get((2 * t + 1) * PanoramaPasses.JoinStride);
             }
         }
+
+        /// <summary>T352b: per trail end (2t + e) the trail it joined (SmoothAll), -1 none.</summary>
+        public int[] JoinTo;
 
         // ---- load --------------------------------------------------------------------------------------------------------------------
 
@@ -191,6 +259,12 @@ namespace PanoramaBatch
                 s.Main = ReadGrid(dir, root.GetProperty("main"));
                 if (root.TryGetProperty("backdrop", out JsonElement b) && b.ValueKind == JsonValueKind.Object)
                     s.Back = ReadGrid(dir, b);
+                // T352c: optional water codes, one per height cell: "water": {"main": {"file","cols","rows"}, "backdrop": {...}|null}
+                if (root.TryGetProperty("water", out JsonElement w) && w.ValueKind == JsonValueKind.Object)
+                {
+                    ReadWater(dir, w, "main", s.Main);
+                    ReadWater(dir, w, "backdrop", s.Back);
+                }
             }
             ReadTrees(Path.Combine(dir, "trees.csv"), s);
             ReadState(Path.Combine(dir, "state.json"), s);
@@ -215,6 +289,40 @@ namespace PanoramaBatch
                 rd.Pts = dense.ToArray();
             }
             return s;
+        }
+
+        /// <summary>T352c: one grid's water codes (raw little-endian float32, the height grid's cells and order); the heights become the
+        /// water surface (terrain + depth) where wet, as the game's HeightsJob.</summary>
+        private static void ReadWater(string dir, JsonElement w, string key, HeightGrid g)
+        {
+            if (g == null || !w.TryGetProperty(key, out JsonElement e) || e.ValueKind != JsonValueKind.Object)
+                return;
+            string file = e.GetProperty("file").GetString();
+            if (e.GetProperty("cols").GetInt32() != g.Cols || e.GetProperty("rows").GetInt32() != g.Rows)
+                throw new InvalidDataException($"{file}: the water grid does not match the {key} height grid");
+            byte[] raw = File.ReadAllBytes(Path.Combine(dir, file));
+            if (raw.Length != g.Cols * g.Rows * 4)
+                throw new InvalidDataException($"{file}: {raw.Length} bytes, expected {g.Cols * g.Rows * 4}");
+            g.W = new float[g.Cols * g.Rows];
+            for (int i = 0; i < g.W.Length; i++)
+            {
+                g.W[i] = BitConverter.ToSingle(raw, 4 * i);
+                g.H[i] += math.abs(g.W[i]);
+            }
+        }
+
+        /// <summary>T352c: writes one grid's water codes (ReadWater's format) and its JSON entry.</summary>
+        public static void WriteWater(string dir, string file, HeightGrid g, Utf8JsonWriter j)
+        {
+            var raw = new byte[g.W.Length * 4];
+            for (int i = 0; i < g.W.Length; i++)
+                BitConverter.GetBytes(g.W[i]).CopyTo(raw, 4 * i);
+            File.WriteAllBytes(Path.Combine(dir, file), raw);
+            j.WriteStartObject();
+            j.WriteString("file", file);
+            j.WriteNumber("cols", g.Cols);
+            j.WriteNumber("rows", g.Rows);
+            j.WriteEndObject();
         }
 
         private static HeightGrid ReadGrid(string dir, JsonElement e)
@@ -303,6 +411,7 @@ namespace PanoramaBatch
                     Band = t.GetProperty("band").GetInt32(),
                     WidthM = t.TryGetProperty("widthM", out JsonElement w) ? w.GetSingle() : 30f,
                     Loop = t.TryGetProperty("loop", out JsonElement lp) && lp.GetBoolean(),
+                    GradePct = t.TryGetProperty("gradePct", out JsonElement gp) && gp.ValueKind == JsonValueKind.Number ? gp.GetSingle() : 0f,
                     Pts = pts.ToArray(),
                 });
             }

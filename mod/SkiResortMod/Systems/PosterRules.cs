@@ -275,11 +275,21 @@ namespace SkiResortMod.Systems
             public string Word;
         }
 
-        /// <summary>One lift table row: the texts of its four columns.</summary>
+        /// <summary>One lift table row: the texts of its five columns (T352a: Capacity, "–" when no chair rides).</summary>
         public struct LiftRow
         {
-            public string Name, Type, Length, Ride;
+            public string Name, Type, Length, Ride, Capacity;
         }
+
+        /// <summary>T352a: the lift type word with its seat count ("4-seat detachable"): fmt has {SEATS} and {TYPE}. No seat count
+        /// (0 or less) gives the plain word.</summary>
+        public static string TypeText(string fmt, string typeWord, int seats) =>
+            seats > 0 ? fmt.Replace("{SEATS}", seats.ToString("0", System.Globalization.CultureInfo.InvariantCulture))
+                .Replace("{TYPE}", (typeWord ?? "").ToLower(System.Globalization.CultureInfo.CurrentCulture)) : typeWord ?? "";
+
+        /// <summary>T352a: a lift's capacity cell: fmt has {CAP}; a value under 0 (no chair rides) gives the dash.</summary>
+        public static string CapacityText(string fmt, float perHour, System.Globalization.CultureInfo inv, string dash) =>
+            perHour >= 0f ? fmt.Replace("{CAP}", math.round(perHour).ToString("#,0", inv)) : dash;
 
         public sealed class Facts
         {
@@ -295,7 +305,7 @@ namespace SkiResortMod.Systems
             public string LiftWord = "Lift";
             /// <summary>The services line(s): "Lodges: 3", "Lit trails: 2" (only those there are).</summary>
             public readonly List<string> Services = new List<string>();
-            public string HeadName = "Lift", HeadType = "Type", HeadLength = "Length", HeadRide = "Ride time";
+            public string HeadName = "Lift", HeadType = "Type", HeadLength = "Length", HeadRide = "Ride time", HeadCapacity = "Capacity";
             public readonly List<LiftRow> Lifts = new List<LiftRow>();
             /// <summary>"{N} more lifts" with N filled (used when the table is full).</summary>
             public Func<int, string> MoreLifts = n => $"{n} more lifts";
@@ -310,12 +320,13 @@ namespace SkiResortMod.Systems
 
         // ---- the poster's band ------------------------------------------------------------------------------------------------------------------
 
-        /// <summary>The band's layout at width w (px; 4096 on the poster, everything scales with k = w / 4096): four even columns across
-        /// the full width between the margins (title, stats, key, lifts), the type sizes, and the lift table's plan (sub-columns, rows).
+        /// <summary>The band's layout at width w (px; 4096 on the poster, everything scales with k = w / 4096): four columns across
+        /// the full width between the margins (title, stats, key, lifts) in the shares TitleShare : StatsShare : KeyShare : LiftsShare
+        /// (T352a: the lift table has five columns and takes the room), the type sizes, and the lift table's plan (sub-columns, rows).
         /// ContentH is the tallest column; the band is ContentH plus a margin above and below (BandHeight).</summary>
         public struct BandLayout
         {
-            public float K, Margin, Gutter, ColW;
+            public float K, Margin, Gutter, ColW, TitleW, KeyW, LiftsW;
             public float TitleX, StatsX, KeyX, LiftsX;
             public float SectionPx, ValuePx, LabelPx, BodyPx, TitlePx, SubtitlePx, RowH, ShareH, HeadH, StatRowH, StatGap, SubGap;
             public float TitleH, StatsH, KeyH, LiftsH, ContentH;
@@ -323,16 +334,26 @@ namespace SkiResortMod.Systems
             public bool LiftMore;
         }
 
+        /// <summary>T352a: the column widths in units of the stats column (they sum to 4, so the four still fill the width).</summary>
+        public const float TitleShare = 0.75f, StatsShare = 1f, KeyShare = 0.8f, LiftsShare = 1.45f;
+
+        /// <summary>T352a: the lift table's column shares (name, type, length, ride, capacity; they sum to 1). Two sub-columns give the
+        /// type text more room (it carries the seat count).</summary>
+        public static readonly float[] LiftShares1 = { 0.34f, 0.20f, 0.14f, 0.14f, 0.18f }, LiftShares2 = { 0.26f, 0.29f, 0.13f, 0.13f, 0.19f };
+
         /// <summary>The band's metrics at width w (no facts: positions and sizes only).</summary>
         public static BandLayout MetricsOf(int w)
         {
             float k = w / (float)PosterW;
             var b = new BandLayout { K = k, Margin = 56f * k, Gutter = 72f * k };
-            b.ColW = (w - 2f * b.Margin - 3f * b.Gutter) / 4f;
+            b.ColW = (w - 2f * b.Margin - 3f * b.Gutter) / 4f;   // one share unit = the stats column
+            b.TitleW = b.ColW * TitleShare;
+            b.KeyW = b.ColW * KeyShare;
+            b.LiftsW = b.ColW * LiftsShare;
             b.TitleX = b.Margin;
-            b.StatsX = b.TitleX + b.ColW + b.Gutter;
+            b.StatsX = b.TitleX + b.TitleW + b.Gutter;
             b.KeyX = b.StatsX + b.ColW + b.Gutter;
-            b.LiftsX = b.KeyX + b.ColW + b.Gutter;
+            b.LiftsX = b.KeyX + b.KeyW + b.Gutter;
             b.SectionPx = 30f * k;
             b.ValuePx = 54f * k;
             b.LabelPx = 22f * k;
@@ -406,11 +427,11 @@ namespace SkiResortMod.Systems
 
             // 1) title: the area's name, "Trail map", and the safety line under them
             float ty = y0 + b.TitlePx * 0.78f;
-            Text(cmd, AddString(strings, f.Area), b.TitleX, ty, b.ColW, b.TitlePx, PosterText.WeightBold, AlignLeft, Ink);
+            Text(cmd, AddString(strings, f.Area), b.TitleX, ty, b.TitleW, b.TitlePx, PosterText.WeightBold, AlignLeft, Ink);
             ty += b.SubtitlePx * 1.45f;
-            Text(cmd, AddString(strings, f.Title), b.TitleX, ty, b.ColW, b.SubtitlePx, PosterText.WeightRegular, AlignLeft, Dim);
+            Text(cmd, AddString(strings, f.Title), b.TitleX, ty, b.TitleW, b.SubtitlePx, PosterText.WeightRegular, AlignLeft, Dim);
             ty += b.BodyPx * 2.2f;
-            Text(cmd, AddString(strings, f.Safety), b.TitleX, ty, b.ColW, b.BodyPx, PosterText.WeightBold, AlignLeft, Ink);
+            Text(cmd, AddString(strings, f.Safety), b.TitleX, ty, b.TitleW, b.BodyPx, PosterText.WeightBold, AlignLeft, Ink);
 
             // 2) stats: section title, the share bar, two lines of four cells (value over a small caps label)
             float sy = y0;
@@ -437,7 +458,7 @@ namespace SkiResortMod.Systems
 
             // 3) the key: the ratings in map words, the lift line, the services
             float ky = y0;
-            Text(cmd, AddString(strings, f.KeyTitle.ToUpperInvariant()), b.KeyX, ky + b.SectionPx * 0.8f, b.ColW, b.SectionPx, PosterText.WeightBold,
+            Text(cmd, AddString(strings, f.KeyTitle.ToUpperInvariant()), b.KeyX, ky + b.SectionPx * 0.8f, b.KeyW, b.SectionPx, PosterText.WeightBold,
                 AlignLeft, Dim, track: 0.08f);
             ky += b.HeadH;
             float mark = b.BodyPx * 0.95f, wordX = b.KeyX + mark * 1.75f + 18f * k;
@@ -445,39 +466,42 @@ namespace SkiResortMod.Systems
             {
                 float cy = ky + b.RowH * 0.5f;
                 Mark(cmd, row.Shape, b.KeyX + MarkWidth(row.Shape, mark) * 0.5f, cy, mark, row.Color, math.max(1f, 2f * k));
-                Text(cmd, AddString(strings, row.Word), wordX, cy + b.BodyPx * 0.36f, b.KeyX + b.ColW - wordX, b.BodyPx, PosterText.WeightRegular, AlignLeft, Ink);
+                Text(cmd, AddString(strings, row.Word), wordX, cy + b.BodyPx * 0.36f, b.KeyX + b.KeyW - wordX, b.BodyPx, PosterText.WeightRegular, AlignLeft, Ink);
                 ky += b.RowH;
             }
             {
                 float cy = ky + b.RowH * 0.5f;
                 Line(cmd, b.KeyX, cy, b.KeyX + mark * 1.75f, cy, math.max(2f, 6f * k), Lift);
-                Text(cmd, AddString(strings, f.LiftWord), wordX, cy + b.BodyPx * 0.36f, b.KeyX + b.ColW - wordX, b.BodyPx, PosterText.WeightRegular, AlignLeft, Ink);
+                Text(cmd, AddString(strings, f.LiftWord), wordX, cy + b.BodyPx * 0.36f, b.KeyX + b.KeyW - wordX, b.BodyPx, PosterText.WeightRegular, AlignLeft, Ink);
                 ky += b.RowH;
             }
             foreach (string sv in f.Services)
             {
                 float cy = ky + b.RowH * 0.5f;
-                Text(cmd, AddString(strings, sv), b.KeyX, cy + b.BodyPx * 0.36f, b.ColW, b.BodyPx, PosterText.WeightRegular, AlignLeft, Ink);
+                Text(cmd, AddString(strings, sv), b.KeyX, cy + b.BodyPx * 0.36f, b.KeyW, b.BodyPx, PosterText.WeightRegular, AlignLeft, Ink);
                 ky += b.RowH;
             }
 
             // 4) the lift table: name, type, length, ride time; two sub-columns when the lifts need them
             float ly = y0;
-            Text(cmd, AddString(strings, f.LiftsTitle.ToUpperInvariant()), b.LiftsX, ly + b.SectionPx * 0.8f, b.ColW, b.SectionPx, PosterText.WeightBold,
+            Text(cmd, AddString(strings, f.LiftsTitle.ToUpperInvariant()), b.LiftsX, ly + b.SectionPx * 0.8f, b.LiftsW, b.SectionPx, PosterText.WeightBold,
                 AlignLeft, Dim, track: 0.08f);
             ly += b.HeadH;
             int cols = b.LiftCols, perCol = b.LiftPerCol, shown = b.LiftShown;
-            float colW = cols == 2 ? (b.ColW - b.SubGap) / 2f : b.ColW;
+            float colW = cols == 2 ? (b.LiftsW - b.SubGap) / 2f : b.LiftsW;
+            float[] sh = cols == 2 ? LiftShares2 : LiftShares1;
+            float wName = colW * sh[0], wType = colW * sh[1], wLen = colW * sh[2], wRide = colW * sh[3], wCap = colW * sh[4];
+            float eLen = wName + wType + wLen, eRide = eLen + wRide;   // right edges of the length and ride columns (from x)
             for (int c = 0; c < cols; c++)
             {
                 float x = b.LiftsX + c * (colW + b.SubGap);
-                float wName = colW * 0.44f, wType = colW * 0.22f, wLen = colW * 0.16f, wRide = colW * 0.18f;
                 float hy = ly + b.RowH * 0.5f + b.LabelPx * 0.36f;
                 Text(cmd, AddString(strings, f.HeadName.ToUpperInvariant()), x, hy, wName - 12f * k, b.LabelPx, PosterText.WeightBold, AlignLeft, Dim, track: 0.06f);
                 Text(cmd, AddString(strings, f.HeadType.ToUpperInvariant()), x + wName, hy, wType - 12f * k, b.LabelPx, PosterText.WeightBold, AlignLeft, Dim, track: 0.06f);
-                Text(cmd, AddString(strings, f.HeadLength.ToUpperInvariant()), x + wName + wType + wLen - 12f * k, hy, wLen - 12f * k, b.LabelPx, PosterText.WeightBold,
+                Text(cmd, AddString(strings, f.HeadLength.ToUpperInvariant()), x + eLen - 12f * k, hy, wLen - 12f * k, b.LabelPx, PosterText.WeightBold,
                     AlignRight, Dim, track: 0.06f);
-                Text(cmd, AddString(strings, f.HeadRide.ToUpperInvariant()), x + colW, hy, wRide - 8f * k, b.LabelPx, PosterText.WeightBold, AlignRight, Dim, track: 0.06f);
+                Text(cmd, AddString(strings, f.HeadRide.ToUpperInvariant()), x + eRide - 12f * k, hy, wRide - 12f * k, b.LabelPx, PosterText.WeightBold, AlignRight, Dim, track: 0.06f);
+                Text(cmd, AddString(strings, f.HeadCapacity.ToUpperInvariant()), x + colW, hy, wCap - 8f * k, b.LabelPx, PosterText.WeightBold, AlignRight, Dim, track: 0.06f);
                 Rect(cmd, x, ly + b.RowH - math.max(1f, 2f * k), x + colW, ly + b.RowH, Rule);
                 for (int r = 0; r < perCol; r++)
                 {
@@ -493,8 +517,9 @@ namespace SkiResortMod.Systems
                     LiftRow lr = f.Lifts[i];
                     Text(cmd, AddString(strings, lr.Name), x, by, wName - 12f * k, b.BodyPx, PosterText.WeightBold, AlignLeft, Ink);
                     Text(cmd, AddString(strings, lr.Type), x + wName, by, wType - 12f * k, b.BodyPx, PosterText.WeightRegular, AlignLeft, Ink);
-                    Text(cmd, AddString(strings, lr.Length), x + wName + wType + wLen - 12f * k, by, wLen - 12f * k, b.BodyPx, PosterText.WeightRegular, AlignRight, Ink);
-                    Text(cmd, AddString(strings, lr.Ride), x + colW, by, wRide - 8f * k, b.BodyPx, PosterText.WeightRegular, AlignRight, Ink);
+                    Text(cmd, AddString(strings, lr.Length), x + eLen - 12f * k, by, wLen - 12f * k, b.BodyPx, PosterText.WeightRegular, AlignRight, Ink);
+                    Text(cmd, AddString(strings, lr.Ride), x + eRide - 12f * k, by, wRide - 12f * k, b.BodyPx, PosterText.WeightRegular, AlignRight, Ink);
+                    Text(cmd, AddString(strings, lr.Capacity ?? "–"), x + colW, by, wCap - 8f * k, b.BodyPx, PosterText.WeightRegular, AlignRight, Ink);
                 }
             }
             return shown;

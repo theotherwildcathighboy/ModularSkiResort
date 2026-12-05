@@ -438,10 +438,12 @@ namespace SkiResortMod.Systems
             {
                 PanoramaSystem pano = Panorama;
                 pano.BeginInput();
+                bool eu = DisplayState.Scheme == GradeScheme.European;   // T352c: the line ink follows the marks' grading scheme
                 for (int t = 0; t < m_MapTrails.Count; t++)
                 {
                     MapTrail mt = m_MapTrails[t];
-                    pano.AddTrail(m_MapGeom[t], mt.Loop, mt.TrailKind, mt.Band, mt.WidthM, mt.Name, mt.Entity);
+                    TrailMarkAndInk(mt, eu, out _, out _, out int ink);
+                    pano.AddTrail(m_MapGeom[t], mt.Loop, mt.TrailKind, mt.Band, mt.WidthM, mt.Name, mt.Entity, ink);
                 }
                 for (int i = 0; i < m_MapLifts.Count; i++)
                     pano.AddLift(liftEnds[i].xy, liftEnds[i].zw, m_MapLifts[i].Name, m_MapLifts[i].Entity);

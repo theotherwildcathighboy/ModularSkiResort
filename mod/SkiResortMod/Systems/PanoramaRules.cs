@@ -260,9 +260,9 @@ namespace SkiResortMod.Systems
         public const float WindowWarmShare = 0.2f, WindowSpacingPx = 4.5f;
         /// <summary>Lift steel: rope and towers, near black with a little sky blue.</summary>
         public static readonly float3 LiftSteel = new float3(40f, 38f, 46f);
-        /// <summary>Building scale on the map (a map exaggerates buildings so they read): the lodge 3x, huts and stations 2.2x in
+        /// <summary>Building scale on the map (a map exaggerates buildings so they read): the lodge 2.4x (T352a: was 3x), huts and stations 2.2x in
         /// footprint; heights a little less (a tall block would hide the trail behind it).</summary>
-        public const float LodgeScale = 3f, HutScale = 2.2f, HeightShareOfScale = 0.72f;
+        public const float LodgeScale = 2.4f, HutScale = 2.2f, HeightShareOfScale = 0.72f;
         /// <summary>The exaggeration stops at a painted longest side of LodgeCapM / HutCapM (m): a big lodge or a lot-sized house
         /// (prefab bounds are the lot) is already big enough, and a village of 3x houses would bury the base area.</summary>
         public const float LodgeCapM = 110f, HutCapM = 40f;
@@ -279,6 +279,48 @@ namespace SkiResortMod.Systems
         public const float NeighborAreaRatio = 2.5f, NeighborM = 200f;
         public static float NeighborCappedK(float k, float trueAreaM2, float neighborMedianAreaM2) =>
             math.max(1f, math.min(k, math.sqrt(NeighborAreaRatio * neighborMedianAreaM2 / math.max(trueAreaM2, 1f))));
+        /// <summary>T352a, the spacing cap: two painted footprints keep a gap of at least max(SpacingGapM, SpacingGapShare x the smaller
+        /// painted side) along the line between their centers. Buildings never move: the exaggeration k shrinks (never below 1, true size).
+        /// SpacingPasses full passes over all pairs (one pass already settles every pair, a shrink never opens a gap).</summary>
+        public const float SpacingGapM = 6f, SpacingGapShare = 0.25f;
+        public const int SpacingPasses = 2;
+
+        /// <summary>The half extent (m) of a w x d footprint at yaw angDeg along the unit direction u (the renderer's convention: the
+        /// x axis (cos a, -sin a), the z axis (sin a, cos a)).</summary>
+        public static float HalfExtentAlong(float2 u, float w, float d, float angDeg)
+        {
+            float a = math.radians(angDeg), c = math.cos(a), s = math.sin(a);
+            return math.abs(u.x * c - u.y * s) * w * 0.5f + math.abs(u.x * s + u.y * c) * d * 0.5f;
+        }
+
+        /// <summary>The gap two painted footprints keep (m), from the shorter painted sides sideA and sideB.</summary>
+        public static float SpacingGap(float sideA, float sideB) => math.max(SpacingGapM, SpacingGapShare * math.min(sideA, sideB));
+
+        /// <summary>One pair of the spacing cap: building A (center pa, true size wa x da, yaw angA, painted k ka) against B. A fixed B (a
+        /// lift station, or any painted size that does not shrink) keeps its k. Returns the new (ka, kb): never above the old, never below 1.</summary>
+        public static float2 SpacingPair(float2 pa, float wa, float da, float angA, float ka, float2 pb, float wb, float db, float angB, float kb, bool fixedB)
+        {
+            float2 dv = pb - pa;
+            float dist = math.length(dv);
+            float2 u = dist > 1e-3f ? dv / dist : new float2(1f, 0f);
+            float hA = HalfExtentAlong(u, wa, da, angA), hB = HalfExtentAlong(u, wb, db, angB);
+            float avail = dist - SpacingGap(math.min(wa, da) * ka, math.min(wb, db) * kb);
+            if (ka * hA + kb * hB <= avail)
+                return new float2(ka, kb);
+            if (fixedB)
+                return new float2(math.min(ka, math.max(1f, (avail - kb * hB) / math.max(hA, 1e-3f))), kb);
+            float s = avail / math.max(ka * hA + kb * hB, 1e-3f);
+            float na = math.max(1f, ka * s), nb = math.max(1f, kb * s);
+            if (na * hA + nb * hB > avail)
+            {
+                if (na <= 1f)
+                    nb = math.max(1f, (avail - hA) / math.max(hB, 1e-3f));
+                else if (nb <= 1f)
+                    na = math.max(1f, (avail - hB) / math.max(hA, 1e-3f));
+            }
+            return new float2(math.min(ka, na), math.min(kb, nb));
+        }
+
         /// <summary>The base pad: packed, plowed snow around a building (a little warm and gray), drawn as two soft rings.</summary>
         public static readonly float3 PadSnow = new float3(226f, 221f, 214f);
         public const float PadGrow = 1.8f, PadAlpha = 0.30f;
@@ -641,6 +683,11 @@ namespace SkiResortMod.Systems
             /// (+1 = the rib flank that faces the sun across the slope), z = ledge -1..1: above 0 a snow band across the fall line, below 0
             /// the shadow line just under a ledge (P0f).</summary>
             public float3 Rib;
+            /// <summary>T352c water: coverage 0..1 (WaterCover of the depth: the soft shore), the open share 0 frozen still water .. 1 open
+            /// (flowing, sea; WaterOpenShare), the depth tint 0 shore .. 1 deep (WaterDeepShare), the wind streaks on ice 0..1 and the light
+            /// streaks on open water 0..1 (WaterStreaks), and the view depth share 0 front .. 1 back of the resort (open water's gradient).
+            /// All 0 on dry ground: GroundColor paints no water.</summary>
+            public float Water, WaterOpen, WaterDeep, WindStreak, Glint, WaterFar;
         }
 
         /// <summary>Fall-line frames: the fall direction snapped to the two nearest of FallSectors directions, (u, v) across / down
@@ -762,7 +809,96 @@ namespace SkiResortMod.Systems
             // the backdrop planes, then aerial perspective
             if (s.Far > 0f)
                 c = math.lerp(c, BackdropColor(s.Tone * math.lerp(ShadowKeep, 1f, s.Lit), s.FarDepth, s.Cover), s.Far);
+            // T352c: water over the ground (the caller took the forest off it); in the backdrop a flat pale plane of its kind
+            if (s.Water > 0f)
+            {
+                float3 wc = WaterColor(s);
+                if (s.Far > 0f)
+                    wc = math.lerp(wc, math.lerp(BackIce, BackOpenWater, s.WaterOpen), 0.7f * s.Far);
+                c = math.lerp(c, wc, math.saturate(s.Water));
+            }
             return math.lerp(c, math.lerp(Haze, BackHaze, s.Far), math.saturate(s.Fog));
+        }
+
+        // ---- water (T352c) -------------------------------------------------------------------------------------------------------------
+        // The painting is a winter map (all ground under snow), so still water (lakes, ponds) is frozen: a flat white-blue sheet, snow-white
+        // at the shore, bluer inward, a thin cool shoreline and faint wind streaks. Flowing water (rivers) and the sea stay open: blue-gray,
+        // darker in front, paler toward the back (the sky's reflection), short light streaks across the view. Never the snow's slope light,
+        // brush or crags: the surface is flat. Owner call 3 (T352-DESIGN section 9).
+        // The field holds a water code per cell (PanoField.Water, Scene Field.Water): the depth (m) of still water, minus the depth of open
+        // water, 0 dry. The game's heights grid holds the water SURFACE (terrain + depth), so the march draws a flat sheet, not the lake bed.
+
+        /// <summary>Wet ground under WaterMinDepthM (the Plan view's rule, TrailMapRules) is ground; full water from WaterShoreDepthM (m):
+        /// the soft shore. The ice is shore-white to WaterShoreDepthM and full blue from WaterDeepM.</summary>
+        public const float WaterMinDepthM = TrailMapRules.WaterMinDepthM, WaterShoreDepthM = 1.2f, WaterDeepM = 4f;
+        /// <summary>Open water: a cell whose flow speed (WaterUtils.SampleVelocity on the velocity readback, world units per the game's
+        /// ToWorldSpace) is at least WaterOpenSpeed, or whose surface lies within SeaBandM (m) of the sea level (a map with a sea).
+        /// WaterOpenSpeed is unverified: a bridge check reads the speeds of a lake and a river (the panorama's [cost] line "water").</summary>
+        public const float WaterOpenSpeed = 0.5f, SeaBandM = 1.5f;
+
+        /// <summary>The water code of one cell: depth (m) of still water, minus the depth of open water, 0 dry (no depth).</summary>
+        public static float WaterCode(float depthM, float speed, float surfaceM, float seaLevelM, bool hasSea)
+        {
+            if (!(depthM > 0f))
+                return 0f;
+            bool open = speed >= WaterOpenSpeed || (hasSea && math.abs(surfaceM - seaLevelM) <= SeaBandM);
+            return open ? -depthM : depthM;
+        }
+
+        /// <summary>Bilinear water between four cell codes: x = depth (m), y = the depth of its open part (so a river mouth in a lake blends
+        /// without a dry seam: the sign never averages through 0).</summary>
+        public static float2 WaterBilin(float a00, float a10, float a01, float a11, float tx, float tz)
+        {
+            float d0 = math.abs(a00) + (math.abs(a10) - math.abs(a00)) * tx, d1 = math.abs(a01) + (math.abs(a11) - math.abs(a01)) * tx;
+            float o00 = math.max(-a00, 0f), o10 = math.max(-a10, 0f), o01 = math.max(-a01, 0f), o11 = math.max(-a11, 0f);
+            float o0 = o00 + (o10 - o00) * tx, o1 = o01 + (o11 - o01) * tx;
+            return new float2(d0 + (d1 - d0) * tz, o0 + (o1 - o0) * tz);
+        }
+
+        /// <summary>Water coverage 0..1 of a depth (m): the soft shore.</summary>
+        public static float WaterCover(float depthM) => math.smoothstep(WaterMinDepthM, WaterShoreDepthM, depthM);
+
+        /// <summary>The open share 0..1 of a WaterBilin sample.</summary>
+        public static float WaterOpenShare(float2 w) => w.x > 1e-4f ? math.saturate(w.y / w.x) : 0f;
+
+        /// <summary>The depth tint 0 (shore) .. 1 (deep) of a depth (m).</summary>
+        public static float WaterDeepShare(float depthM) => math.smoothstep(WaterShoreDepthM, WaterDeepM, depthM);
+
+        /// <summary>Open water's view gradient 0 (front) .. 1 (half the view's ground depth and beyond): <paramref name="d"/> the pixel's
+        /// view depth, <paramref name="dMax"/> the ground's deepest (PanoramaState.DMax).</summary>
+        public static float WaterFarShare(float d, float dMax) => math.smoothstep(0f, 0.5f * math.max(dMax, 1f), d);
+
+        /// <summary>The streaks at a ground point: wind streaks on ice (long east-west, world-fixed), light streaks on open water (long across
+        /// the view, short along it: lateral 60 m, depth 7 m; shorter ones alias into speckle at the panel's distances).</summary>
+        public static void WaterStreaks(in View v, float x, float z, out float wind, out float glint)
+        {
+            wind = Noise(x / 160f, z / 14f, 61u) * 0.7f + Noise(x / 60f, z / 6f, 62u) * 0.3f;
+            glint = Noise(LateralOf(v, x, z) / 60f, DepthOf(v, x, z) / 7f, 63u);
+        }
+
+        /// <summary>Ice (display sRGB): shore white with a cool cast, the deep sheet's blue, the wind-blown snow streaks.</summary>
+        public static readonly float3 IceEdge = new float3(224f, 233f, 243f), IceCore = new float3(176f, 203f, 228f), IceStreak = new float3(238f, 243f, 249f);
+        /// <summary>Open water: the near blue-gray, the far sky reflection, the light streaks.</summary>
+        public static readonly float3 OpenNear = new float3(58f, 92f, 124f), OpenFar = new float3(116f, 146f, 180f), OpenGlint = new float3(204f, 219f, 236f);
+        /// <summary>The thin shoreline (a multiply just inside the edge) and the shade on water (cast shadow): ice keeps more light than snow
+        /// (it mirrors the sky), open water darkens less.</summary>
+        public static readonly float3 ShoreMul = new float3(0.78f, 0.84f, 0.93f), IceShadeMul = new float3(0.70f, 0.76f, 0.90f), OpenShadeMul = new float3(0.82f, 0.85f, 0.92f);
+        /// <summary>Water in the backdrop: a pale flat plane (ice) or a blue-gray one (sea), under the haze.</summary>
+        public static readonly float3 BackIce = new float3(200f, 212f, 234f), BackOpenWater = new float3(132f, 154f, 190f);
+
+        /// <summary>The water color of a pixel before the backdrop blend and the haze (GroundColor blends it by s.Water).</summary>
+        public static float3 WaterColor(in Surface s)
+        {
+            float lit = math.smoothstep(0.3f, 0.7f, s.Lit);
+            float3 ice = math.lerp(IceEdge, IceCore, s.WaterDeep);
+            ice = math.lerp(ice, IceStreak, 0.45f * math.smoothstep(0.55f, 0.8f, s.WindStreak));
+            ice *= math.lerp(new float3(1f), IceShadeMul, 1f - lit);
+            float3 open = math.lerp(OpenNear, OpenFar, math.saturate(s.WaterFar));
+            open = math.lerp(open, OpenGlint, 0.4f * math.smoothstep(0.66f, 0.86f, s.Glint) * (0.4f + 0.6f * lit));
+            open *= math.lerp(new float3(1f), OpenShadeMul, 1f - lit);
+            float3 c = math.lerp(ice, open, math.saturate(s.WaterOpen));
+            float rim = math.smoothstep(0.25f, 0.55f, s.Water) * (1f - math.smoothstep(0.7f, 0.95f, s.Water));
+            return c * math.lerp(new float3(1f), ShoreMul, rim * (0.7f - 0.3f * s.WaterOpen));
         }
 
         /// <summary>A backdrop pixel: <paramref name="light"/> the direct light (Direct), <paramref name="depth01"/> the plane's depth
@@ -1145,6 +1281,96 @@ namespace SkiResortMod.Systems
                     float t = math.saturate(math.dot(p - a, ab) / len2);
                     float cov = math.saturate(widthPx * 0.5f - math.length(p - (a + ab * t)) + 0.5f);
                     Blend(ref img, w, h, x, y, c, cov * alpha);
+                }
+        }
+
+        // ---- T352b: inked polylines (one stroke per line, no beads) ---------------------------------------------------------------------
+
+        /// <summary>T352b: floats per point of an inked screen line: x, y (px), k (below 0 hidden: the segments on either side are not
+        /// drawn; else 0..1 mixes the pass's alpha a0 -> a1), width (px).</summary>
+        public const int InkStride = 4;
+
+        /// <summary>An empty touched box (x0, y0, x1, y1) for InkCover.</summary>
+        public static int4 InkBoxEmpty => new int4(int.MaxValue, int.MaxValue, int.MinValue, int.MinValue);
+
+        /// <summary>T352b (PaintPolyline, part 1): the stroke coverage of one screen line into <paramref name="mask"/> (one float per
+        /// pixel, 0 where nothing is drawn): pixel coverage x alpha, the max over every segment. Joints and self-overlaps never blend twice,
+        /// so a line under alpha 1 has no beads (a PaintLine per segment darkens every joint). The line is the points
+        /// line[at + InkStride * i], i in 0 .. n (InkStride). <paramref name="addPx"/> widens every point (a casing). Dashes: with
+        /// <paramref name="dashPeriod"/> above 0, <paramref name="dashOn"/> px of every period of screen arc are drawn. Several lines may
+        /// share the mask (one color): their overlaps take the max too. <paramref name="box"/> grows to the touched pixels.</summary>
+        public static void InkCover<TL, TM>(ref TM mask, int w, int h, ref TL line, int at, int n, float a0, float a1, float addPx,
+            float dashOn, float dashPeriod, ref int4 box)
+            where TL : struct, TrailMapRules.IFloatGrid
+            where TM : struct, TrailMapRules.IFloatGrid
+        {
+            float run = 0f;
+            for (int i = 0; i + 1 < n; i++)
+            {
+                int o = at + i * InkStride;
+                float2 a = new float2(line.Get(o), line.Get(o + 1)), b = new float2(line.Get(o + InkStride), line.Get(o + InkStride + 1));
+                float ka = line.Get(o + 2), kb = line.Get(o + InkStride + 2);
+                float len = math.distance(a, b);
+                if (ka >= 0f && kb >= 0f)
+                    InkSegment(ref mask, w, h, a, b, len, math.lerp(a0, a1, ka), math.lerp(a0, a1, kb),
+                        line.Get(o + 3) + addPx, line.Get(o + InkStride + 3) + addPx, run, dashOn, dashPeriod, ref box);
+                run += len;
+            }
+        }
+
+        private static void InkSegment<TM>(ref TM mask, int w, int h, float2 a, float2 b, float len, float aa, float ab, float wa, float wb,
+            float run, float dashOn, float dashPeriod, ref int4 box)
+            where TM : struct, TrailMapRules.IFloatGrid
+        {
+            if (aa <= 0f && ab <= 0f)
+                return;
+            float r = 0.5f * math.max(wa, wb) + 1f;
+            int x0 = math.max(0, (int)math.floor(math.min(a.x, b.x) - r)), x1 = math.min(w - 1, (int)math.ceil(math.max(a.x, b.x) + r));
+            int y0 = math.max(0, (int)math.floor(math.min(a.y, b.y) - r)), y1 = math.min(h - 1, (int)math.ceil(math.max(a.y, b.y) + r));
+            if (x0 > x1 || y0 > y1)
+                return;
+            float2 ab2 = b - a;
+            float len2 = math.max(math.lengthsq(ab2), 1e-4f);
+            bool touched = false;
+            for (int y = y0; y <= y1; y++)
+                for (int x = x0; x <= x1; x++)
+                {
+                    float2 p = new float2(x + 0.5f, y + 0.5f);
+                    float t = math.saturate(math.dot(p - a, ab2) / len2);
+                    float cov = math.saturate(math.lerp(wa, wb, t) * 0.5f - math.length(p - (a + ab2 * t)) + 0.5f) * math.lerp(aa, ab, t);
+                    if (dashPeriod > 0f && cov > 0f)
+                    {
+                        float s = run + t * len;
+                        float ph = s - math.floor(s / dashPeriod) * dashPeriod;
+                        float inside = ph < dashOn ? math.min(ph, dashOn - ph) : -math.min(ph - dashOn, dashPeriod - ph);
+                        cov *= math.saturate(inside + 0.5f);
+                    }
+                    if (cov <= 0f)
+                        continue;
+                    int i = y * w + x;
+                    if (cov > mask.Get(i))
+                        mask.Set(i, cov);
+                    touched = true;
+                }
+            if (touched)
+                box = new int4(math.min(box.x, x0), math.min(box.y, y0), math.max(box.z, x1), math.max(box.w, y1));
+        }
+
+        /// <summary>T352b (PaintPolyline, part 2): blends <paramref name="c"/> once at the mask's coverage over every pixel of
+        /// <paramref name="box"/> and zeroes the mask there again (the mask is all zero between strokes).</summary>
+        public static void InkBlend<TC, TM>(ref TC img, ref TM mask, int w, int h, int4 box, float3 c)
+            where TC : struct, IColorBuffer
+            where TM : struct, TrailMapRules.IFloatGrid
+        {
+            for (int y = math.max(box.y, 0); y <= math.min(box.w, h - 1); y++)
+                for (int x = math.max(box.x, 0); x <= math.min(box.z, w - 1); x++)
+                {
+                    int i = y * w + x;
+                    float m = mask.Get(i);
+                    if (m <= 0f)
+                        continue;
+                    img.Set(i, math.lerp(img.Get(i), c, math.saturate(m)));
+                    mask.Set(i, 0f);
                 }
         }
 

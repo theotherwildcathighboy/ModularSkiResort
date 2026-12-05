@@ -5,6 +5,9 @@
 // The forest imitates a game forest, not a grid: random trees in 8 m sites, closed stands below a ragged tree line with a density
 // gradient (thinner and smaller higher up), scattered krummholz above, meadows and copses on the plain, a few broadleaves low down, every
 // trail, lift line and building cut out with a ragged edge (as the mod's run corridors and the glade tool do in the game).
+// T352c: two water variants of the same fixture (WaterLake, WaterRiver): a still lake on the plain east of Lift 2's base (frozen in
+// the painting) and an open river running north-south over the plain west of the resort (both in the auto view). The water grid holds the game's water code
+// (PanoramaRules.WaterCode); the height files hold the lake / river bed (the terrain), the loader raises it to the flat water surface.
 
 using System;
 using System.Collections.Generic;
@@ -107,12 +110,49 @@ namespace PanoramaBatch
 
         private static readonly float[] GladeMap = { 160, 250, 172, 400, 196, 560 };
 
-        public static void Write(string dir)
+        /// <summary>T352c: the water variants (Write's <c>water</c>): none, the still lake, the open river.</summary>
+        public const int WaterNone = 0, WaterLake = 1, WaterRiver = 2;
+
+        /// <summary>T352c: the water surface (m): under the plain's ground (0 +- 0.3 m) so only the dug bed holds water.</summary>
+        public const float WaterSurfaceM = -0.5f;
+
+        /// <summary>T352c: the lake (center x, z; radii m; deepest m) and the river (center line x at z, half width m, deepest m).</summary>
+        public static readonly float2 LakeCenter = new float2(780f, -480f), LakeRadii = new float2(180f, 110f);
+        public const float LakeDeepM = 6f, RiverHalfM = 28f, RiverDeepM = 3.5f;
+
+        public static float RiverX(float z) => -870f + 40f * math.sin(z / 230f);
+
+        /// <summary>T352c: the bed's depth below the surface at a point (m; negative outside: the bank rises into the ground).</summary>
+        public static float Bed(int water, float x, float z)
+        {
+            if (water == WaterLake)
+            {
+                float2 d = (new float2(x, z) - LakeCenter) / LakeRadii;
+                float e = math.length(d) * (1f + 0.14f * (PanoramaRules.Noise(x / 90f, z / 90f, 71u) - 0.5f));
+                return LakeDeepM * (1f - e * e);
+            }
+            if (water == WaterRiver)
+            {
+                float q = math.abs(x - RiverX(z)) / RiverHalfM;
+                return RiverDeepM * (1f - q * q);
+            }
+            return -1e9f;
+        }
+
+        /// <summary>T352c: the depth of water at a point (m), as the game's WaterUtils.SampleDepth would read it on this fixture.</summary>
+        public static float DepthAt(int water, float x, float z) => water == WaterNone ? 0f : math.max(0f, WaterSurfaceM - math.min(Height(x, z), WaterSurfaceM - Bed(water, x, z)));
+
+        public static void Write(string dir, int water = WaterNone)
         {
             Directory.CreateDirectory(dir);
             // heights: main 4 m over +-1,800 m, backdrop 32 m over +-8,000 m (u16, scale 1/16 m, offset -50 m)
             const float scale = 0.0625f, offset = -50f;
             HeightGrid main = Grid(-1800f, -1800f, 4f, 901), back = Grid(-8000f, -8000f, 32f, 501);
+            if (water != WaterNone)
+            {
+                Dig(main, water, offset, scale);
+                Dig(back, water, offset, scale);
+            }
             using (var ms = new MemoryStream())
             {
                 using (var j = new Utf8JsonWriter(ms, new JsonWriterOptions { Indented = true }))
@@ -123,13 +163,42 @@ namespace PanoramaBatch
                     Scene.WriteGrid(dir, "heights-main.u16", main, offset, scale, j);
                     j.WritePropertyName("backdrop");
                     Scene.WriteGrid(dir, "heights-backdrop.u16", back, offset, scale, j);
+                    if (water != WaterNone)
+                    {
+                        j.WritePropertyName("water");
+                        j.WriteStartObject();
+                        j.WritePropertyName("main");
+                        Scene.WriteWater(dir, "water-main.f32", main, j);
+                        j.WritePropertyName("backdrop");
+                        Scene.WriteWater(dir, "water-backdrop.f32", back, j);
+                        j.WriteEndObject();
+                    }
                     j.WriteEndObject();
                 }
                 File.WriteAllBytes(Path.Combine(dir, "heights.json"), ms.ToArray());
             }
             WriteState(dir);
             WriteExtras(dir);
-            WriteTrees(dir);
+            WriteTrees(dir, water);
+        }
+
+        /// <summary>T352c: digs the bed into a grid (the heights the u16 file will hold: the step applied here, so the loader's surface,
+        /// bed + depth, is WaterSurfaceM exactly) and sets its water codes: still for the lake, open for the river; a depth under
+        /// WaterMinDepthM is dry ground (the game's HeightsJob rule).</summary>
+        private static void Dig(HeightGrid g, int water, float offset, float scale)
+        {
+            g.W = new float[g.H.Length];
+            for (int r = 0; r < g.Rows; r++)
+                for (int c = 0; c < g.Cols; c++)
+                {
+                    int i = r * g.Cols + c;
+                    float x = g.MinX + c * g.CellM, z = g.MinZ + r * g.CellM;
+                    float bed = math.min(g.H[i], WaterSurfaceM - Bed(water, x, z));
+                    bed = offset + scale * math.clamp(math.round((bed - offset) / scale), 0f, 65535f);
+                    float depth = WaterSurfaceM - bed;
+                    g.H[i] = bed;
+                    g.W[i] = depth > PanoramaRules.WaterMinDepthM ? PanoramaRules.WaterCode(depth, water == WaterRiver ? 1f : 0f, WaterSurfaceM, 0f, false) : 0f;
+                }
         }
 
         private static HeightGrid Grid(float minX, float minZ, float cellM, int n)
@@ -296,7 +365,7 @@ namespace PanoramaBatch
             return p;
         }
 
-        private static void WriteTrees(string dir)
+        private static void WriteTrees(string dir, int water)
         {
             var cuts = new List<Cut>();
             foreach (var t in Trails)
@@ -339,6 +408,8 @@ namespace PanoramaBatch
                     if (PanoramaRules.Hash01(us * 3u + 3u) >= perHa * step * step / 10000f)
                         continue;
                     float2 p = new float2(jx, jz);
+                    if (DepthAt(water, jx, jz) > 0f)
+                        continue;   // T352c: no tree stands in the lake or the river
                     float rag = (PanoramaRules.Noise(jx / 18f, jz / 18f, 21u) - 0.5f) * 7f;
                     bool cut = false;
                     foreach (Cut c in cuts)

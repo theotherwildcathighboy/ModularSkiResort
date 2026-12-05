@@ -115,8 +115,9 @@ namespace SkiResortMod.Systems
         /// <summary>The smoothing scale (m): half the trail width within 6..14 m; an area outline 8 m.</summary>
         public static float SmoothSigmaM(float widthM, bool loop) => loop ? 8f : math.clamp(0.5f * widthM, 6f, 14f);
 
-        /// <summary>How far (m) a smoothed point may stand from the true route: a third of the width within 3..10 m; an outline 4 m.</summary>
-        public static float SmoothKeepM(float widthM, bool loop) => loop ? 4f : math.clamp(0.35f * widthM, 3f, 10f);
+        /// <summary>How far (m) a smoothed point may stand from the true route: 8 m, up to 10 m for trails over 23 m wide (0.35 x width); an outline 4 m.
+        /// T352b: the floor rose from 3 m to 8 m. A 3 m cap kept 3-4 m of a narrow trail's wobble, 4-8 px on the poster.</summary>
+        public static float SmoothKeepM(float widthM, bool loop) => loop ? 4f : math.clamp(0.35f * widthM, 8f, 10f);
 
         private static float2 P2<TF>(ref TF a, int i) where TF : struct, IFloats => new float2(a.Get(2 * i), a.Get(2 * i + 1));
 
@@ -234,6 +235,388 @@ namespace SkiResortMod.Systems
             }
             return newFirst;
         }
+
+        // ---- T352b: trail junctions ----------------------------------------------------------------------------------------------------
+
+        /// <summary>T352b: an open trail's end within JoinTolM (m) of another open trail's true route (and not within JoinTolM of that
+        /// trail's ends: an end to end meeting stays as it is) joins it. Its end moves onto the other trail's smooth line, and its last
+        /// JoinBendM (at most JoinBendShare of its length) bend into the other's tangent, so the junction has no corner. A join that
+        /// would turn more than JoinMaxDeg keeps its corner. The bend is sampled every JoinStepM.</summary>
+        public const float JoinTolM = 3f, JoinBendM = 20f, JoinBendShare = 0.4f, JoinMaxDeg = 80f, JoinStepM = 2f, JoinMinLenM = 10f;
+        /// <summary>Join records (SmoothAll's <c>joins</c>): per trail end (trail t, end e at 2t + e) the joined trail (-1 none), the
+        /// point on its smooth line, the tangent there.</summary>
+        public const int JoinStride = 5;
+
+        /// <summary>T352b: every trail smoothed (SmoothSpine) and its junction ends bent (see JoinTolM). New points are appended to
+        /// <paramref name="pts"/>; each trail record points at its new points. <paramref name="a"/>, <paramref name="b"/> are scratch,
+        /// <paramref name="joins"/> gets the join records (JoinStride per end). Shared by the game (PanoramaWork.SmoothTrails) and the
+        /// host (Scene.SmoothTrails), so PB-P1 holds.</summary>
+        public static void SmoothAll<TPt, TTr, TF>(ref TPt pts, ref TTr trails, ref TF a, ref TF b, ref TF joins)
+            where TPt : struct, IItems<float2>
+            where TTr : struct, IItems<PanoTrail>
+            where TF : struct, IFloats
+        {
+            int nt = trails.Count;
+            joins.Resize(nt * 2 * JoinStride);
+            // 1. joins on the true routes
+            for (int t = 0; t < nt; t++)
+                for (int e = 0; e < 2; e++)
+                {
+                    int o = (2 * t + e) * JoinStride;
+                    for (int k = 0; k < JoinStride; k++)
+                        joins.Set(o + k, 0f);
+                    joins.Set(o, -1f);
+                    PanoTrail tr = trails.Get(t);
+                    if (tr.Loop != 0 || tr.Count < 2)
+                        continue;
+                    float2 p = pts.Get(tr.First + (e == 0 ? 0 : tr.Count - 1));
+                    float best = JoinTolM;
+                    int target = -1;
+                    for (int u = 0; u < nt; u++)
+                    {
+                        PanoTrail tu = trails.Get(u);
+                        if (u == t || tu.Loop != 0 || tu.Count < 2)
+                            continue;
+                        if (math.distance(p, pts.Get(tu.First)) <= JoinTolM || math.distance(p, pts.Get(tu.First + tu.Count - 1)) <= JoinTolM)
+                            continue;
+                        float d = DistToLine(ref pts, tu.First, tu.Count, p);
+                        if (d < best)
+                        {
+                            best = d;
+                            target = u;
+                        }
+                    }
+                    joins.Set(o, target);
+                }
+            // 1b. a join near an end of the joined trail that bends itself is dropped: that end's bend would move the line the join lands
+            // on (a chain of joins, two trails joining each other). Near: the joined point within its tolerance and keep plus the bend.
+            float nearEnd = JoinBendM + JoinTolM + SmoothKeepM(1e6f, false);
+            for (int t = 0; t < nt; t++)
+                for (int e = 0; e < 2; e++)
+                {
+                    int o = (2 * t + e) * JoinStride, u = (int)joins.Get(o);
+                    if (u < 0)
+                        continue;
+                    PanoTrail tr = trails.Get(t), tu = trails.Get(u);
+                    float2 p = pts.Get(tr.First + (e == 0 ? 0 : tr.Count - 1));
+                    float ju0 = joins.Get(2 * u * JoinStride), ju1 = joins.Get((2 * u + 1) * JoinStride);
+                    bool near0 = math.distance(p, pts.Get(tu.First)) <= nearEnd && (ju0 >= 0f || ju0 < -1.5f);
+                    bool near1 = math.distance(p, pts.Get(tu.First + tu.Count - 1)) <= nearEnd && (ju1 >= 0f || ju1 < -1.5f);
+                    if (near0 || near1)
+                        joins.Set(o, -2f);   // -2: dropped here; it still counts as a joined end for the later checks (order-free)
+                }
+            for (int i = 0; i < 2 * nt; i++)
+                if (joins.Get(i * JoinStride) < -1.5f)
+                    joins.Set(i * JoinStride, -1f);
+            // 2. smooth
+            for (int t = 0; t < nt; t++)
+            {
+                PanoTrail tr = trails.Get(t);
+                tr.First = SmoothSpine(ref pts, tr.First, tr.Count, tr.Loop != 0, tr.WidthM, ref a, ref b, out tr.Count);
+                trails.Set(t, tr);
+            }
+            // 3. the joined points and tangents on the smooth lines (all before any bend)
+            for (int t = 0; t < nt; t++)
+                for (int e = 0; e < 2; e++)
+                {
+                    int o = (2 * t + e) * JoinStride, u = (int)joins.Get(o);
+                    if (u < 0)
+                        continue;
+                    PanoTrail tr = trails.Get(t), tu = trails.Get(u);
+                    float2 p = pts.Get(tr.First + (e == 0 ? 0 : tr.Count - 1));
+                    float2 q = NearestOnLine(ref pts, tu.First, tu.Count, p, out float2 dir);
+                    joins.Set(o + 1, q.x);
+                    joins.Set(o + 2, q.y);
+                    joins.Set(o + 3, dir.x);
+                    joins.Set(o + 4, dir.y);
+                }
+            // 4. bend
+            for (int t = 0; t < nt; t++)
+            {
+                int o0 = 2 * t * JoinStride, o1 = (2 * t + 1) * JoinStride;
+                bool j0 = joins.Get(o0) >= 0f, j1 = joins.Get(o1) >= 0f;
+                if (!j0 && !j1)
+                    continue;
+                PanoTrail tr = trails.Get(t);
+                float len = LineLength(ref pts, tr.First, tr.Count);
+                if (!(len >= JoinMinLenM))
+                {
+                    joins.Set(o0, -1f);
+                    joins.Set(o1, -1f);
+                    continue;
+                }
+                float lb = math.min(JoinBendM, JoinBendShare * len);
+                float2 e0 = new float2(joins.Get(o0 + 1), joins.Get(o0 + 2)), d0 = new float2(joins.Get(o0 + 3), joins.Get(o0 + 4));
+                float2 e1 = new float2(joins.Get(o1 + 1), joins.Get(o1 + 2)), d1 = new float2(joins.Get(o1 + 3), joins.Get(o1 + 4));
+                // the trail's own direction near each end (leaving at the start, arriving at the end); the tangent turns to agree
+                float2 out0 = math.normalizesafe(ArcPoint(ref pts, tr.First, tr.Count, math.min(5f, 0.5f * len), out _) - pts.Get(tr.First));
+                float2 in1 = math.normalizesafe(pts.Get(tr.First + tr.Count - 1) - ArcPoint(ref pts, tr.First, tr.Count, len - math.min(5f, 0.5f * len), out _));
+                if (math.dot(d0, out0) < 0f)
+                    d0 = -d0;
+                if (math.dot(d1, in1) < 0f)
+                    d1 = -d1;
+                float cosMax = math.cos(math.radians(JoinMaxDeg));
+                if (j0 && math.dot(d0, out0) < cosMax)
+                {
+                    j0 = false;
+                    joins.Set(o0, -1f);
+                }
+                if (j1 && math.dot(d1, in1) < cosMax)
+                {
+                    j1 = false;
+                    joins.Set(o1, -1f);
+                }
+                int nf = pts.Count, f = tr.First, n = tr.Count, nb = math.max(3, (int)math.ceil(lb / JoinStepM));
+                float2 p1 = ArcPoint(ref pts, f, n, lb, out float2 t1), p0 = ArcPoint(ref pts, f, n, len - lb, out float2 t0);
+                // the bend's chord must run with both tangents and not be much longer than the bend: else the curve kinks or loops (a
+                // short trail whose end moved far sideways); the corner stays
+                float2 c0 = math.normalizesafe(p1 - e0), c1 = math.normalizesafe(e1 - p0);
+                if (j0 && (math.dot(c0, d0) < cosMax || math.dot(c0, t1) < cosMax || math.distance(e0, p1) > 1.5f * lb))
+                {
+                    j0 = false;
+                    joins.Set(o0, -1f);
+                }
+                if (j1 && (math.dot(c1, d1) < cosMax || math.dot(c1, t0) < cosMax || math.distance(p0, e1) > 1.5f * lb))
+                {
+                    j1 = false;
+                    joins.Set(o1, -1f);
+                }
+                if (!j0 && !j1)
+                    continue;
+                float cut0 = j0 ? lb : -1f, cut1 = j1 ? len - lb : len + 1f;
+                if (j0)
+                {
+                    float dd = math.distance(e0, p1);
+                    for (int k = 0; k < nb; k++)
+                        AddPt(ref pts, nf, Hermite(e0, d0 * dd, p1, t1 * dd, k / (float)nb));
+                    AddPt(ref pts, nf, p1);
+                }
+                float s = 0f;
+                for (int i = 0; i < n; i++)
+                {
+                    if (i > 0)
+                        s += math.distance(pts.Get(f + i - 1), pts.Get(f + i));
+                    if (s > cut0 && s < cut1)
+                        AddPt(ref pts, nf, pts.Get(f + i));
+                }
+                if (j1)
+                {
+                    float dd = math.distance(p0, e1);
+                    AddPt(ref pts, nf, p0);
+                    for (int k = 1; k <= nb; k++)
+                        AddPt(ref pts, nf, Hermite(p0, t0 * dd, e1, d1 * dd, k / (float)nb));
+                }
+                if (pts.Count - nf >= 2)
+                {
+                    tr.First = nf;
+                    tr.Count = pts.Count - nf;
+                    trails.Set(t, tr);
+                }
+            }
+        }
+
+        /// <summary>Appends <paramref name="p"/> unless it repeats the last point of the line that starts at <paramref name="first"/>.</summary>
+        private static void AddPt<TPt>(ref TPt pts, int first, float2 p) where TPt : struct, IItems<float2>
+        {
+            if (pts.Count > first && math.distancesq(pts.Get(pts.Count - 1), p) < 1e-6f)
+                return;
+            pts.Add(p);
+        }
+
+        /// <summary>The cubic Hermite curve from p0 (tangent m0) to p1 (tangent m1) at u in 0..1.</summary>
+        public static float2 Hermite(float2 p0, float2 m0, float2 p1, float2 m1, float u)
+        {
+            float u2 = u * u, u3 = u2 * u;
+            return (2f * u3 - 3f * u2 + 1f) * p0 + (u3 - 2f * u2 + u) * m0 + (-2f * u3 + 3f * u2) * p1 + (u3 - u2) * m1;
+        }
+
+        private static float LineLength<TPt>(ref TPt pts, int f, int n) where TPt : struct, IItems<float2>
+        {
+            float len = 0f;
+            for (int i = 0; i + 1 < n; i++)
+                len += math.distance(pts.Get(f + i), pts.Get(f + i + 1));
+            return len;
+        }
+
+        private static float DistToLine<TPt>(ref TPt pts, int f, int n, float2 p) where TPt : struct, IItems<float2>
+        {
+            float best = float.MaxValue;
+            for (int i = 0; i + 1 < n; i++)
+                best = math.min(best, TrailMapRules.DistanceToSegment(p, pts.Get(f + i), pts.Get(f + i + 1)));
+            return best;
+        }
+
+        /// <summary>The nearest point to <paramref name="p"/> on the open line pts[f .. f + n) and that segment's direction.</summary>
+        private static float2 NearestOnLine<TPt>(ref TPt pts, int f, int n, float2 p, out float2 dir) where TPt : struct, IItems<float2>
+        {
+            float best = float.MaxValue;
+            float2 q = pts.Get(f);
+            dir = new float2(1f, 0f);
+            for (int i = 0; i + 1 < n; i++)
+            {
+                float2 a = pts.Get(f + i), b = pts.Get(f + i + 1), ab = b - a;
+                float t = math.saturate(math.dot(p - a, ab) / math.max(math.lengthsq(ab), 1e-6f));
+                float2 c = a + ab * t;
+                float d = math.distancesq(p, c);
+                if (d < best && math.lengthsq(ab) > 1e-8f)
+                {
+                    best = d;
+                    q = c;
+                    dir = math.normalize(ab);
+                }
+            }
+            return q;
+        }
+
+        /// <summary>The point at arc <paramref name="s"/> (m) along the open line pts[f .. f + n) and its segment's direction.</summary>
+        private static float2 ArcPoint<TPt>(ref TPt pts, int f, int n, float s, out float2 dir) where TPt : struct, IItems<float2>
+        {
+            dir = new float2(1f, 0f);
+            float at = 0f;
+            for (int i = 0; i + 1 < n; i++)
+            {
+                float2 a = pts.Get(f + i), b = pts.Get(f + i + 1);
+                float len = math.distance(a, b);
+                if (len < 1e-6f)
+                    continue;
+                dir = (b - a) / len;
+                if (at + len >= s || i + 2 == n)
+                    return math.lerp(a, b, math.saturate((s - at) / len));
+                at += len;
+            }
+            return pts.Get(f + n - 1);
+        }
+
+        // ---- T352b: inked lines at map scale ---------------------------------------------------------------------------------------------
+
+        /// <summary>T352b: a screen line (trail, road) is resampled every InkStepKl x kl px and smoothed to a Gaussian of InkSigmaKl x kl px
+        /// (kl = (1 + width / 1024) / 2, the line width scale: 6 px on the 4096 px poster). The plan smoothing cannot know the picture's
+        /// scale, and the drape on the 4 m height grid adds its own short wobble. At most InkMaxPts points per line.
+        /// InkSigmaMinPx: the Gaussian never goes under 4 px. With 2.4 px, the hub's 1024 px panel kept bends of 6 to 10 px, and the
+        /// panel is shown at 520 px at 1080p (PB-line on the panel).</summary>
+        public const float InkSigmaKl = 2.4f, InkStepKl = 0.8f, InkSigmaMinPx = 4f;
+        public const int InkMaxPts = 16384;
+
+        /// <summary>The inked line's Gaussian (px) for a picture of line scale <paramref name="kl"/>.</summary>
+        public static float InkSigmaPx(float kl) => math.max(InkSigmaKl * kl, InkSigmaMinPx);
+
+        /// <summary>T352b: a trail's ink width (px): TrailInkPx x kl, at least TrailInkMinPx. The 1024 px panel shown at 520 px halves the
+        /// line, and the texture has no mip chain: a 1.6 px line read as a faint broken thread at 1080p.</summary>
+        public const float TrailInkPx = 1.6f, TrailInkMinPx = 2.4f;
+        public static float TrailWidthPx(float kl) => math.max(TrailInkPx * kl, TrailInkMinPx);
+        /// <summary>T352b trail ink: the casing's alpha on open snow and in forest (a cut through forest shows a quieter casing), the
+        /// forest share from the cover (smoothstep TrailForestFrom .. TrailForestTo), the ink alpha, the dash (px x kl) of black trails.</summary>
+        public const float TrailHaloAlpha = 0.55f, TrailHaloForestAlpha = 0.4f, TrailForestFrom = 0.2f, TrailForestTo = 0.4f, TrailInkAlpha = 0.85f;
+        public const float TrailDashOnKl = 6f, TrailDashPeriodKl = 10f;
+        public static readonly float3 TrailHalo = new float3(250f, 251f, 253f);
+
+        /// <summary>The trail inks (BakeLines passes 1..InkCount): InkGreen, InkBlue, InkBlack (the North American three), then the European
+        /// grading's own InkRed and InkRoute (T352c). Black and route lines are dashed (InkDashed).</summary>
+        public const int InkGreen = 1, InkBlue = 2, InkBlack = 3, InkRed = 4, InkRoute = 5, InkCount = 5;
+
+        /// <summary>A trail's ink color: 1 green, 2 blue, 4 red, 5 route orange, else black. Each is the label mark's class color
+        /// (PosterRules.MarkColor) a little deeper, so a thin line on snow reads the same class as its mark.</summary>
+        public static float3 TrailInk(int ink) => ink == InkGreen ? new float3(31f, 154f, 76f) : ink == InkBlue ? new float3(31f, 95f, 200f)
+            : ink == InkRed ? new float3(200f, 38f, 34f) : ink == InkRoute ? new float3(232f, 118f, 14f) : new float3(14f, 14f, 18f);
+
+        /// <summary>The North American ink of a rating band (BakeLines passes 1 green, 2 blue, 3 black; TrailInk(InkClass(band)) is its
+        /// color). A trail record without an ink (PanoTrail.Ink 0: a host scene) paints this.</summary>
+        public static int InkClass(int band) => band == 1 ? InkGreen : band == 2 ? InkBlue : InkBlack;
+
+        /// <summary>T352c: the ink of a trail in the grading scheme in use, from the SAME inputs as its label mark (the hub's
+        /// TrailMarkAndInk: PosterRules.MarkShape / MarkColor(band, euClass, eu) with euClass = DisplayUnits.EuClassOf(band, crux grade)).
+        /// North American by band (InkClass). European by class: 1 green, 2 blue, 3 red, 4 black, 5 the ski route; Flat or unknown black.
+        /// PanoramaBatch PB-ink checks every band x class x scheme against MarkColor and the painted lines of a scene in both schemes.</summary>
+        public static int TrailInkOf(int band, int euClass, bool eu)
+        {
+            if (!eu)
+                return InkClass(band);
+            switch (euClass)
+            {
+                case 1: return InkGreen;
+                case 2: return InkBlue;
+                case 3: return InkRed;
+                case 5: return InkRoute;
+                default: return InkBlack;
+            }
+        }
+
+        /// <summary>The ink a trail record paints: its own (the hub's scheme-aware TrailInkOf), else its band's North American ink.</summary>
+        public static int InkOf(in PanoTrail t) => t.Ink > 0 ? t.Ink : InkClass(t.Band);
+
+        /// <summary>Black and the ski route are dashed lines (black: apart from the lift lines; route: an unpatrolled route on a European map).</summary>
+        public static bool InkDashed(int ink) => ink == InkBlack || ink == InkRoute;
+
+        /// <summary>T352c: water coverage (PanoField.WaterCoverAt) above which no filler tree or frame group is placed, and above which no
+        /// tree or building is drawn (the game's trees and buildings stand on land; a shore object keeps its place).</summary>
+        public const float WaterNoFillerCover = 0.02f, WaterNoObjectCover = 0.5f;
+
+        /// <summary>T352b: appends to <paramref name="dst"/> the inked line of the raw screen samples src[at + InkStride * i], i in 0 .. n
+        /// (PanoramaRules.InkStride, in order along the line): resampled every <paramref name="stepPx"/> of screen arc, then smoothed by
+        /// [1 2 1] / 4 passes to a Gaussian of <paramref name="sigmaPx"/>, both ends kept. A resampled point is hidden (k -1) when either
+        /// raw sample of its stretch is hidden; k and the width interpolate. A point beside a hidden one is not smoothed. A line under three
+        /// steps long (or not finite) is copied. Returns the count.</summary>
+        public static int InkLine<TS, TD>(ref TS src, int at, int n, ref TD dst, float stepPx, float sigmaPx)
+            where TS : struct, TrailMapRules.IFloatGrid
+            where TD : struct, IFloats
+        {
+            const int S = PanoramaRules.InkStride;
+            if (n <= 0)
+                return 0;
+            float len = 0f;
+            for (int i = 0; i + 1 < n; i++)
+                len += math.distance(new float2(src.Get(at + i * S), src.Get(at + i * S + 1)), new float2(src.Get(at + (i + 1) * S), src.Get(at + (i + 1) * S + 1)));
+            if (n < 2 || !(len > 3f * stepPx) || !(len < 1e7f))
+            {
+                for (int i = 0; i < n * S; i++)
+                    dst.Add(src.Get(at + i));
+                return n;
+            }
+            int m = math.min((int)math.ceil(len / stepPx) + 1, InkMaxPts);
+            float step = len / (m - 1);
+            int start = dst.Count, seg = 0;
+            float segStart = 0f;
+            float segLen = math.distance(new float2(src.Get(at), src.Get(at + 1)), new float2(src.Get(at + S), src.Get(at + S + 1)));
+            for (int k = 0; k < m; k++)
+            {
+                float s = k * step;
+                while (segStart + segLen < s && seg < n - 2)
+                {
+                    segStart += segLen;
+                    seg++;
+                    segLen = math.distance(new float2(src.Get(at + seg * S), src.Get(at + seg * S + 1)), new float2(src.Get(at + (seg + 1) * S), src.Get(at + (seg + 1) * S + 1)));
+                }
+                if (k == m - 1)
+                    seg = n - 2;   // the last point is the raw last point
+                float u = k == m - 1 ? 1f : segLen > 1e-6f ? math.saturate((s - segStart) / segLen) : 0f;
+                int oa = at + seg * S, ob = oa + S;
+                float ka = src.Get(oa + 2), kb = src.Get(ob + 2);
+                dst.Add(math.lerp(src.Get(oa), src.Get(ob), u));
+                dst.Add(math.lerp(src.Get(oa + 1), src.Get(ob + 1), u));
+                dst.Add(ka < 0f || kb < 0f ? -1f : math.lerp(ka, kb, u));
+                dst.Add(math.lerp(src.Get(oa + 3), src.Get(ob + 3), u));
+            }
+            // a point beside a hidden one stays: each drawn stretch smooths on its own (never pulled toward samples behind a ridge)
+            int passes = math.clamp((int)math.round(2f * sigmaPx * sigmaPx / (step * step)), 0, 64);
+            for (int pass = 0; pass < passes; pass++)
+            {
+                float px = dst.Get(start), py = dst.Get(start + 1);
+                for (int k = 1; k < m - 1; k++)
+                {
+                    int o = start + k * S;
+                    float cx = dst.Get(o), cy = dst.Get(o + 1);
+                    bool hid = dst.Get(o + 2) < 0f;
+                    if (hid == dst.Get(o - S + 2) < 0f && hid == dst.Get(o + S + 2) < 0f)
+                    {
+                        dst.Set(o, 0.25f * px + 0.5f * cx + 0.25f * dst.Get(o + S));
+                        dst.Set(o + 1, 0.25f * py + 0.5f * cy + 0.25f * dst.Get(o + S + 1));
+                    }
+                    px = cx;
+                    py = cy;
+                }
+            }
+            return m;
+        }
     }
 
     // ---- records ---------------------------------------------------------------------------------------------------------------------
@@ -251,6 +634,8 @@ namespace SkiResortMod.Systems
     {
         public int First, Count, Kind, Band, Loop;
         public float WidthM;
+        /// <summary>T352c: the line's ink in the grading scheme in use (PanoramaPasses.TrailInkOf); 0 = the band's North American ink.</summary>
+        public int Ink;
     }
 
     /// <summary>A lift: base and top (plan), its tower points in Pts (TowerCount -1 = none: synthesized), and the prepared towers
@@ -369,6 +754,50 @@ namespace SkiResortMod.Systems
 
         /// <summary>True inside the main grid (where the tree data and the fine light map live).</summary>
         public bool InMain(float x, float z) => HasM != 0 && x >= MG.MinX && z >= MG.MinZ && x <= MG.MinX + (MG.Cols - 1) * MG.Cell && z <= MG.MinZ + (MG.Rows - 1) * MG.Cell;
+
+        // ---- T352c: water (PanoramaRules water section) ------------------------------------------------------------------------------------
+
+        /// <summary>The water codes on the main and the backdrop grid (their geometry; PanoramaRules.WaterCode), and per height-grid row
+        /// WaterStatStride stats for the [cost] line (HeightsJob: water cells, open cells, sea cells, speed sum, speed max). HasW 0: no water
+        /// data (the grids empty, Water is 0 everywhere).</summary>
+        public TF WM, WB, WS;
+        public int HasW;
+        public const int WaterStatStride = 5;
+
+        private static float2 WaterBilin(ref TF a, int cols, int rows, float gx, float gz)
+        {
+            gx = gx < 0f ? 0f : gx > cols - 1.001f ? cols - 1.001f : gx;
+            gz = gz < 0f ? 0f : gz > rows - 1.001f ? rows - 1.001f : gz;
+            int x0 = (int)gx, z0 = (int)gz;
+            int i = z0 * cols + x0;
+            return PanoramaRules.WaterBilin(a.Get(i), a.Get(i + 1), a.Get(i + cols), a.Get(i + cols + 1), gx - x0, gz - z0);
+        }
+
+        private float2 WaterBack(float x, float z) => HasB == 0 ? float2.zero : WaterBilin(ref WB, BG.Cols, BG.Rows, (x - BG.MinX) * (1f / BG.Cell), (z - BG.MinZ) * (1f / BG.Cell));
+
+        /// <summary>Water at a plan point: x = depth (m), y = the depth of its open part (PanoramaRules.WaterBilin). The main grid, the
+        /// backdrop outside it, the same FadeM blend at the main grid's edge as Height.</summary>
+        public float2 Water(float x, float z)
+        {
+            if (HasW == 0)
+                return float2.zero;
+            if (HasM == 0)
+                return WaterBack(x, z);
+            float inv = 1f / MG.Cell;
+            float gx = (x - MG.MinX) * inv, gz = (z - MG.MinZ) * inv;
+            if (gx < 0f || gz < 0f || gx > MG.Cols - 1 || gz > MG.Rows - 1)
+                return HasB == 0 ? WaterBilin(ref WM, MG.Cols, MG.Rows, gx, gz) : WaterBack(x, z);
+            float2 wm = WaterBilin(ref WM, MG.Cols, MG.Rows, gx, gz);
+            if (HasB == 0)
+                return wm;
+            float edge = math.min(math.min(gx, gz), math.min(MG.Cols - 1 - gx, MG.Rows - 1 - gz)) * MG.Cell;
+            if (edge >= FadeM)
+                return wm;
+            return math.lerp(WaterBack(x, z), wm, math.smoothstep(0f, FadeM, edge));
+        }
+
+        /// <summary>The water coverage 0..1 at a plan point (PanoramaRules.WaterCover of Water: the soft shore).</summary>
+        public float WaterCoverAt(float x, float z) => HasW == 0 ? 0f : PanoramaRules.WaterCover(Water(x, z).x);
     }
 
     /// <summary>Every buffer of one panorama build and the passes over them. The game instantiates it twice (NativeList wrappers for the
@@ -424,15 +853,12 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>T344: every trail's points smoothed (PanoramaPasses.SmoothSpine, appended to Pts; the trail record points at them).
-        /// The game's PrepareJob runs it before Prepare; the host smooths its scene with the same function (Scene.SmoothTrails).</summary>
+        /// The game's PrepareJob runs it before Prepare; the host smooths its scene with the same function (Scene.SmoothTrails).
+        /// T352b: PanoramaPasses.SmoothAll (the junction ends bend into the joined trail). BlurB holds the join records (free until
+        /// Prepare2 fills it).</summary>
         public void SmoothTrails()
         {
-            for (int t = 0; t < Trails.Count; t++)
-            {
-                PanoTrail tr = Trails.Get(t);
-                tr.First = PanoramaPasses.SmoothSpine(ref Pts, tr.First, tr.Count, tr.Loop != 0, tr.WidthM, ref Scratch, ref BlurA, out tr.Count);
-                Trails.Set(t, tr);
-            }
+            PanoramaPasses.SmoothAll(ref Pts, ref Trails, ref Scratch, ref BlurA, ref BlurB);
         }
 
         /// <summary>Part A (one job): content points, lift stations and towers, the building exaggeration, the height range, the raster
@@ -850,6 +1276,33 @@ namespace SkiResortMod.Systems
                 SortScratch(Scratch.Count);
                 BuildingK.Set(i, PanoramaRules.NeighborCappedK(BlurF.Get(i), b.W * b.D, Scratch.Get(Scratch.Count / 2)));
             }
+            // T352a: the spacing cap (PanoramaRules.SpacingPair): painted footprints keep a gap, buildings never move. Same loops as the host
+            for (int pass = 0; pass < PanoramaRules.SpacingPasses; pass++)
+            {
+                for (int i = 0; i < n; i++)
+                {
+                    PanoBuilding a = Buildings.Get(i);
+                    for (int j = i + 1; j < n; j++)
+                    {
+                        PanoBuilding o = Buildings.Get(j);
+                        if (math.abs(a.X - o.X) >= PanoramaRules.NeighborM || math.abs(a.Z - o.Z) >= PanoramaRules.NeighborM)
+                            continue;
+                        float2 kk = PanoramaRules.SpacingPair(new float2(a.X, a.Z), a.W, a.D, a.AngleDeg, BuildingK.Get(i),
+                            new float2(o.X, o.Z), o.W, o.D, o.AngleDeg, BuildingK.Get(j), false);
+                        BuildingK.Set(i, kk.x);
+                        BuildingK.Set(j, kk.y);
+                    }
+                    for (int s = 0; s < Stations.Count; s++)
+                    {
+                        PanoStation st = Stations.Get(s);
+                        if (math.abs(a.X - st.P.x) >= PanoramaRules.NeighborM || math.abs(a.Z - st.P.y) >= PanoramaRules.NeighborM)
+                            continue;
+                        float2 kk = PanoramaRules.SpacingPair(new float2(a.X, a.Z), a.W, a.D, a.AngleDeg, BuildingK.Get(i),
+                            st.P, 17f, 11f, st.AngDeg, stK, true);
+                        BuildingK.Set(i, kk.x);
+                    }
+                }
+            }
         }
 
         /// <summary>Filler conifers inside the mass (AddFillers): stable hash positions per cover cell, never in a trail or on a lift line.</summary>
@@ -887,6 +1340,8 @@ namespace SkiResortMod.Systems
                         TrailAt(st, x, z, out float g, out float nat, out float bowl, out _);
                         if (g + nat + bowl > 0.02f)
                             continue;
+                        if (F.WaterCoverAt(x, z) > PanoramaPasses.WaterNoFillerCover)
+                            continue;   // T352c: no filler on water (a lake is never painted as land)
                         bool onLift = false;
                         for (int l = 0; l < Lifts.Count; l++)
                             onLift |= TrailMapRules.DistanceToSegment(new float2(x, z), Lifts.Get(l).Base, Lifts.Get(l).Top) < 8f;
@@ -1400,9 +1855,15 @@ namespace SkiResortMod.Systems
                     float farCover = (1f - math.smoothstep(line - 80f, line + 80f, hh)) * math.smoothstep(0.35f, 0.6f, PanoramaRules.Noise(x / 380f, z / 380f, 42u));
                     cover = math.lerp(cover, farCover * 0.9f, far);
                 }
+                // T352c: water (PanoramaRules water section): no forest, stand or canopy on it
+                float2 wat = F.Water(x, z);
+                float water = F.HasW != 0 ? PanoramaRules.WaterCover(wat.x) : 0f;
+                float dry = 1f - water;
+                cover *= dry;
+                float stand = far < 1f ? StandAt(st, x, z) * dry : 0f;
                 float canopy = 0f, standShadow = 0f;
-                if (far < 1f && (cover > 0.02f || StandAt(st, x, z) > 0.02f))
-                    canopy = Canopy(st, x, z, toSun);
+                if (far < 1f && (cover > 0.02f || stand > 0.02f))
+                    canopy = Canopy(st, x, z, toSun) * dry;
                 if (far < 1f && cover < 0.9f)
                 {
                     float ser = 0.75f + 0.5f * PanoramaRules.Noise(x / 7f, z / 7f, 13u);
@@ -1410,8 +1871,11 @@ namespace SkiResortMod.Systems
                         standShadow = math.max(standShadow, math.smoothstep(0.35f, 0.7f, CoverAt(st, x + toSun.x * t, z + toSun.y * t)) * (1f - 0.35f * t / PanoramaRules.StandShadowM));
                 }
                 CanopyPx.Set(i, canopy);
-                float sparse = PanoramaRules.Sparse(PanoramaRules.Noise(x / 70f, z / 70f, 19u)) * (1f - far);
+                float sparse = PanoramaRules.Sparse(PanoramaRules.Noise(x / 70f, z / 70f, 19u)) * (1f - far) * dry;
                 SparsePx.Set(i, sparse);
+                float wind = 0f, glint = 0f;
+                if (water > 0f)
+                    PanoramaRules.WaterStreaks(v, x, z, out wind, out glint);
                 var s = new PanoramaRules.Surface
                 {
                     Tone = L.Tone,
@@ -1421,7 +1885,7 @@ namespace SkiResortMod.Systems
                     Bounce = L.Bounce,
                     HeightShare = math.saturate((hh - st.HLo) / range),
                     Cover = cover,
-                    Stand = far < 1f ? StandAt(st, x, z) : 0f,
+                    Stand = stand,
                     Scallop = PanoramaRules.Noise(x / 12f, z / 12f, 31u) * 0.6f + PanoramaRules.Noise(x / 30f, z / 30f, 32u) * 0.4f,
                     ConiferShare = far < 1f ? ConiferShareAt(st, x, z) : 0f,
                     Groomed = g,
@@ -1440,6 +1904,12 @@ namespace SkiResortMod.Systems
                     Crag = PanoramaRules.Noise(x / 34f, z / 34f, 6u) * 0.7f + PanoramaRules.Noise(x / 11f, z / 11f, 7u) * 0.3f,
                     Rib = L.SlopeDeg < PanoramaRules.RockFromDeg - 6f ? default : math.lerp(PanoramaRules.CragRib(u, vv, math.dot(toSun, new float2(fall.y, -fall.x))),
                         PanoramaRules.CragRib(u1, v1, math.dot(toSun, new float2(fall.y, -fall.x))), fw),
+                    Water = water,
+                    WaterOpen = water > 0f ? PanoramaRules.WaterOpenShare(wat) : 0f,
+                    WaterDeep = water > 0f ? PanoramaRules.WaterDeepShare(wat.x) : 0f,
+                    WindStreak = wind,
+                    Glint = glint,
+                    WaterFar = water > 0f ? PanoramaRules.WaterFarShare(d, dMax) : 0f,
                 };
                 Img.Set(i, PanoramaRules.GroundColor(s));
             }
@@ -1623,7 +2093,7 @@ namespace SkiResortMod.Systems
                 float ds = Depth.Get(j);
                 if (PanoramaRules.IsSky(ds) || ds > beyond)
                     continue;
-                float cs = CoverAt(st, Wx.Get(j), Wz.Get(j)) * (1f - GPx.Get(j));
+                float cs = CoverAt(st, Wx.Get(j), Wz.Get(j)) * (1f - GPx.Get(j)) * (1f - F.WaterCoverAt(Wx.Get(j), Wz.Get(j)));   // T352c: none on water
                 cs += (PanoramaRules.Noise(x / 2.3f, y / 1.7f, 17u) - 0.5f) * 0.45f;
                 float a = math.smoothstep(0.50f, 0.55f, cs) * PanoramaRules.FloorAlpha * (1f - PanoramaRules.SparseFloor * SparsePx.Get(j));
                 if (a <= 0f)
@@ -1648,6 +2118,8 @@ namespace SkiResortMod.Systems
         {
             if (ForestAt(st, c.x, c.y) > 0.5f)
                 return false;
+            if (F.WaterCoverAt(c.x, c.y) > PanoramaPasses.WaterNoFillerCover)
+                return false;   // T352c: no frame group on water
             for (int k = 0; k < 9; k++)
             {
                 float2 q = k == 0 ? c : c + new float2(math.cos(k * 0.785f), math.sin(k * 0.785f)) * clear;
@@ -1992,8 +2464,30 @@ namespace SkiResortMod.Systems
         /// backdrop). A tunnel stretch (more than RoadTunnelM under the ground) and hidden samples break the line.</summary>
         public void Roads(in PanoramaState st)
         {
-            if (st.Ok == 0)
+            if (st.Ok == 0 || RoadPts.Count < 3)
                 return;
+            PanoramaRules.View v = st.V;
+            int w = v.Width, h = v.Height;
+            float kl = (1f + w / 1024f) * 0.5f;
+            // T352b: every road edge one inked line (InkRoads), all casings in one stroke, then all inks in one: no beads at the 12 m
+            // joints, none where two edges meet at a node or cross
+            InkRoads(st);
+            InkMaskClear(w * h);
+            for (int pass = 0; pass < 2; pass++)
+            {
+                int4 box = PanoramaRules.InkBoxEmpty;
+                for (int at = 0; at + 1 < Line.Count; at += 2 + PanoramaRules.InkStride * (int)Line.Get(at + 1))
+                    PanoramaRules.InkCover(ref GPx, w, h, ref Line, at + 2, (int)Line.Get(at + 1), 0f,
+                        pass == 0 ? PanoramaPasses.RoadCasingAlpha : PanoramaPasses.RoadAlpha, pass == 0 ? 2f * kl : 0f, 0f, 0f, ref box);
+                PanoramaRules.InkBlend(ref Img, ref GPx, w, h, box, pass == 0 ? PanoramaPasses.RoadCasing : PanoramaPasses.RoadInk);
+            }
+        }
+
+        /// <summary>T352b: every road edge's inked line into Line (records: road record offset, count, then count x (x, y, k, width);
+        /// k is the fade, -1 where hidden or in a tunnel). Public for the PB-line gate.</summary>
+        public void InkRoads(in PanoramaState st)
+        {
+            Line.Clear();
             PanoramaRules.View v = st.V;
             int w = v.Width, h = v.Height;
             float kl = (1f + w / 1024f) * 0.5f;
@@ -2002,36 +2496,36 @@ namespace SkiResortMod.Systems
                 int n = (int)RoadPts.Get(at);
                 float wm = RoadPts.Get(at + 1);
                 bool highway = RoadPts.Get(at + 2) > 0.5f;
-                for (int pass = 0; pass < 2; pass++)
+                Scratch.Clear();
+                for (int i = 0; i < n; i++)
                 {
-                    float3 prev = default;
-                    bool prevOk = false;
-                    for (int i = 0; i < n; i++)
-                    {
-                        int k = at + 3 + 3 * i;
-                        float x = RoadPts.Get(k), y = RoadPts.Get(k + 1), z = RoadPts.Get(k + 2);
-                        float g = F.Height(x, z), hh = math.max(y, g) + 0.3f;
-                        float3 s = PanoramaRules.Project(ref FTab, ref CTab, v, x, z, hh);
-                        bool ok = y > g - PanoramaPasses.RoadTunnelM && PointVisible(v, s);
-                        if (ok && prevOk)
-                        {
-                            float fade = math.smoothstep(PanoramaPasses.RoadFadeFrom * h, PanoramaPasses.RoadFadeTo * h, 0.5f * (s.y + prev.y));
-                            if (fade > 0.01f)
-                            {
-                                float3 s2 = PanoramaRules.Project(ref FTab, ref CTab, v, x + v.Right.x * wm, z + v.Right.y * wm, hh);
-                                float px = (math.clamp(math.distance(s.xy, s2.xy) * PanoramaPasses.RoadPxPerM, PanoramaPasses.RoadMinPx, PanoramaPasses.RoadMaxPx)
-                                            + (highway ? PanoramaPasses.RoadHighwayPx : 0f)) * kl;
-                                if (pass == 0)
-                                    PanoramaRules.PaintLine(ref Img, w, h, prev.xy, s.xy, PanoramaPasses.RoadCasing, px + 2f * kl, PanoramaPasses.RoadCasingAlpha * fade);
-                                else
-                                    PanoramaRules.PaintLine(ref Img, w, h, prev.xy, s.xy, PanoramaPasses.RoadInk, px, PanoramaPasses.RoadAlpha * fade);
-                            }
-                        }
-                        prev = s;
-                        prevOk = ok;
-                    }
+                    int k = at + 3 + 3 * i;
+                    float x = RoadPts.Get(k), y = RoadPts.Get(k + 1), z = RoadPts.Get(k + 2);
+                    float g = F.Height(x, z), hh = math.max(y, g) + 0.3f;
+                    float3 s = PanoramaRules.Project(ref FTab, ref CTab, v, x, z, hh);
+                    bool ok = y > g - PanoramaPasses.RoadTunnelM && PointVisible(v, s);
+                    float3 s2 = PanoramaRules.Project(ref FTab, ref CTab, v, x + v.Right.x * wm, z + v.Right.y * wm, hh);
+                    float px = (math.clamp(math.distance(s.xy, s2.xy) * PanoramaPasses.RoadPxPerM, PanoramaPasses.RoadMinPx, PanoramaPasses.RoadMaxPx)
+                                + (highway ? PanoramaPasses.RoadHighwayPx : 0f)) * kl;
+                    Scratch.Add(s.x);
+                    Scratch.Add(s.y);
+                    Scratch.Add(ok ? math.smoothstep(PanoramaPasses.RoadFadeFrom * h, PanoramaPasses.RoadFadeTo * h, s.y) : -1f);
+                    Scratch.Add(px);
                 }
+                int head = Line.Count;
+                Line.Add(at);
+                Line.Add(0f);
+                Line.Set(head + 1, PanoramaPasses.InkLine(ref Scratch, 0, n, ref Line, PanoramaPasses.InkStepKl * kl, PanoramaPasses.InkSigmaPx(kl)));
             }
+        }
+
+        /// <summary>T352b: the line mask (GPx: free after the forest pass, its last reader) sized to the picture, all zero. InkBlend leaves
+        /// it zero again after each stroke.</summary>
+        private void InkMaskClear(int px)
+        {
+            GPx.Resize(px);
+            for (int i = 0; i < px; i++)
+                GPx.Set(i, 0f);
         }
 
         /// <summary>The stroke pass (ForegroundGroups, Strokes, the foreground trees removed again): pads, building shadows, tree shadows,
@@ -2050,6 +2544,8 @@ namespace SkiResortMod.Systems
             {
                 PanoTree t = Trees.Get(i);
                 float2 tp = TreePos(t, i);
+                if (F.WaterCoverAt(tp.x, tp.y) > PanoramaPasses.WaterNoObjectCover)
+                    continue;   // T352c: no tree on water
                 float3 s = PanoramaRules.Project(ref FTab, ref CTab, v, tp.x, tp.y, t.Broadleaf != 0 ? F.Height(tp.x, tp.y) : t.Y);
                 if (s.x < -20f || s.x > w + 20f || s.y < 0f || s.y > h + (t.Fg != 0 ? 0.3f * h : 30f))
                     continue;
@@ -2060,6 +2556,8 @@ namespace SkiResortMod.Systems
             for (int b = 0; b < Buildings.Count; b++)
             {
                 PanoBuilding bi = Buildings.Get(b);
+                if (F.WaterCoverAt(bi.X, bi.Z) > PanoramaPasses.WaterNoObjectCover)
+                    continue;   // T352c: no building on water
                 float3 s = PanoramaRules.Project(ref FTab, ref CTab, v, bi.X, bi.Z, F.Height(bi.X, bi.Z));
                 if (PointVisible(v, s))
                     Items.Add(new PanoItem { D = s.z, Index = -1 - b, S = s });
@@ -2327,15 +2825,17 @@ namespace SkiResortMod.Systems
         // ==== baked lines (Labels.BakeLines, Labels.LiftGeometry) =============================================================================
 
         /// <summary>Baked line widths at 1024 px wide (px): the trail center line and the lift line (each on a 1 px casing per side).</summary>
-        public const float TrailLinePx = 1.6f, LiftLinePx = 2f;
+        public const float TrailLinePx = PanoramaPasses.TrailInkPx, LiftLinePx = 2f;
         /// <summary>Geo record: screen x, y, depth, visible, tower, rope shadow x, y, shadow visible.</summary>
         private const int GeoStride = 8;
 
-        /// <summary>An open trail's spine on the screen (Labels.Spine, open test on): into Line as (x, y, open) per sample. Returns the count.</summary>
-        private int TrailSpine(in PanoramaState st, int t, float stepM, float lift)
+        /// <summary>An open trail's raw screen samples (every <paramref name="stepM"/> m of plan, Labels.AppendInk) into Scratch as
+        /// (x, y, k, width): k -1 where the terrain hides the sample, else the forest share there (T352b: the ink runs through forest,
+        /// only its casing gets quieter). Returns the count.</summary>
+        private int TrailSpine(in PanoramaState st, int t, float stepM, float lift, float widthPx)
         {
             PanoramaRules.View v = st.V;
-            Line.Clear();
+            Scratch.Clear();
             PanoTrail tr = Trails.Get(t);
             int n = tr.Count, segs = n - 1, count = 0;
             for (int i = 0; i < segs; i++)
@@ -2348,18 +2848,34 @@ namespace SkiResortMod.Systems
                     float2 q = math.lerp(a, b, j / (float)k);
                     float3 s = PanoramaRules.Project(ref FTab, ref CTab, v, q.x, q.y, F.Height(q.x, q.y) + lift);
                     bool vis = PointVisible(v, s);
-                    Line.Add(s.x);
-                    Line.Add(s.y);
-                    Line.Add(vis && CoverAt(st, q.x, q.y) < 0.3f ? 1f : 0f);
+                    Scratch.Add(s.x);
+                    Scratch.Add(s.y);
+                    Scratch.Add(vis ? math.smoothstep(PanoramaPasses.TrailForestFrom, PanoramaPasses.TrailForestTo, CoverAt(st, q.x, q.y)) : -1f);
+                    Scratch.Add(widthPx);
                     count++;
                 }
             }
             return count;
         }
 
-        private float2 LineS(int i) => new float2(Line.Get(i * 3), Line.Get(i * 3 + 1));
+        /// <summary>T352b: appends trail <paramref name="t"/>'s inked line to Line (record: trail, count, then count x (x, y, k, width)).</summary>
+        private void AppendInk(in PanoramaState st, int t, float kl)
+        {
+            int n = TrailSpine(st, t, 3f, 0.5f, PanoramaPasses.TrailWidthPx(kl));
+            int head = Line.Count;
+            Line.Add(t);
+            Line.Add(0f);
+            Line.Set(head + 1, PanoramaPasses.InkLine(ref Scratch, 0, n, ref Line, PanoramaPasses.InkStepKl * kl, PanoramaPasses.InkSigmaPx(kl)));
+        }
 
-        private bool LineOpen(int i) => Line.Get(i * 3 + 2) > 0.5f;
+        /// <summary>T352b, for the PB-line gate: Line holds trail <paramref name="t"/>'s inked line only (as BakeLines draws it). Returns
+        /// its point count; the points start at Line[2].</summary>
+        public int InkTrail(in PanoramaState st, int t)
+        {
+            Line.Clear();
+            AppendInk(st, t, (1f + st.V.Width / 1024f) * 0.5f);
+            return (int)Line.Get(1);
+        }
 
         /// <summary>Lift geometry on the screen (Labels.LiftGeometry): per lift its supports' tops with depth and visibility and the rope
         /// shadow's points (Geo, GeoIdx = first record, count per lift), and the cuts where the farther of two crossing lifts breaks
@@ -2442,7 +2958,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The baked overlay lines (Labels.BakeLines, P0e: they belong to the painting; only text goes to the UI): trail center
-        /// lines on open snow in the rating color on a light casing (black trails dashed), each lift's rope shadow, the lift lines far to
+        /// lines wherever the terrain shows them (T352b: forest included) in the rating color on a light casing (black trails dashed), each lift's rope shadow, the lift lines far to
         /// near (the farther of two crossing lifts breaks), tower ticks and red square terminals. Widths scale with the image.</summary>
         public void BakeLines(in PanoramaState st)
         {
@@ -2451,37 +2967,33 @@ namespace SkiResortMod.Systems
             PanoramaRules.View v = st.V;
             int w = v.Width, h = v.Height;
             float kl = (1f + w / 1024f) * 0.5f;
-            float3 halo = new float3(250f, 251f, 253f);
+            float3 halo = PanoramaPasses.TrailHalo;
+            // T352b: each open trail one smooth inked line (Line records), painted as one stroke per color: every casing first (so a
+            // joining trail's casing never notches the trail it joins), then the green, blue and black inks. The coverage goes into the
+            // mask (max per pixel) and blends once: no beads at joints, at junctions or where a line meets itself. The ink runs wherever
+            // the terrain shows the trail, forest included (TrailSpine).
+            Line.Clear();
             for (int t = 0; t < Trails.Count; t++)
+                if (Trails.Get(t).Loop == 0)
+                    AppendInk(st, t, kl);
+            InkMaskClear(w * h);
+            // T352c: the ink follows the grading scheme of the label marks (PanoTrail.Ink, PanoramaPasses.TrailInkOf): passes 1..InkCount
+            for (int pass = 0; pass <= PanoramaPasses.InkCount; pass++)
             {
-                PanoTrail tr = Trails.Get(t);
-                if (tr.Loop != 0)
-                    continue;
-                int n = TrailSpine(st, t, 3f, 0.5f);
-                float3 col = tr.Band == 1 ? new float3(31f, 154f, 76f) : tr.Band == 2 ? new float3(31f, 95f, 200f) : new float3(14f, 14f, 18f);
-                bool dashed = tr.Band >= 3;
-                for (int pass = 0; pass < 2; pass++)
+                int4 box = PanoramaRules.InkBoxEmpty;
+                for (int at = 0; at + 1 < Line.Count; at += 2 + PanoramaRules.InkStride * (int)Line.Get(at + 1))
                 {
-                    float run = 0f;
-                    for (int i = 0; i + 1 < n; i++)
+                    int lineInk = PanoramaPasses.InkOf(Trails.Get((int)Line.Get(at))), n = (int)Line.Get(at + 1);
+                    if (pass == 0)
+                        PanoramaRules.InkCover(ref GPx, w, h, ref Line, at + 2, n, PanoramaPasses.TrailHaloAlpha, PanoramaPasses.TrailHaloForestAlpha, 2f * kl, 0f, 0f, ref box);
+                    else if (pass == lineInk)
                     {
-                        if (!(LineOpen(i) && LineOpen(i + 1)))
-                            continue;
-                        float2 a = LineS(i), b = LineS(i + 1);
-                        float len = math.distance(a, b);
-                        if (pass == 0)
-                            PanoramaRules.PaintLine(ref Img, w, h, a, b, halo, (TrailLinePx + 2f) * kl, 0.55f);
-                        else if (!dashed)
-                            PanoramaRules.PaintLine(ref Img, w, h, a, b, col, TrailLinePx * kl, 0.85f);
-                        else
-                            for (float u = 0f; u < len; u += 1f)
-                            {
-                                if ((run + u) % (10f * kl) < 6f * kl)
-                                    PanoramaRules.PaintLine(ref Img, w, h, math.lerp(a, b, u / len), math.lerp(a, b, math.min(1f, (u + 1f) / len)), col, TrailLinePx * kl, 0.85f);
-                            }
-                        run += len;
+                        bool dashed = PanoramaPasses.InkDashed(lineInk);
+                        PanoramaRules.InkCover(ref GPx, w, h, ref Line, at + 2, n, PanoramaPasses.TrailInkAlpha, PanoramaPasses.TrailInkAlpha, 0f,
+                            dashed ? PanoramaPasses.TrailDashOnKl * kl : 0f, dashed ? PanoramaPasses.TrailDashPeriodKl * kl : 0f, ref box);
                     }
                 }
+                PanoramaRules.InkBlend(ref Img, ref GPx, w, h, box, pass == 0 ? halo : PanoramaPasses.TrailInk(pass));
             }
             LiftGeometry(st);
             float gap = 4f * kl;

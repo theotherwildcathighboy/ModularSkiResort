@@ -673,7 +673,7 @@ type Game.Simulation.SimulationUtils class 55f62ace1c
 type Game.Simulation.SnowSystem class 035219d164
 type Game.Simulation.StreetLightSystem class 757f8622d1
 type Game.Simulation.StudentSystem class 798be2dd78
-type Game.Simulation.SurfaceWater struct 28c7707206 burst:r:TrailMapReliefSystem m_Depth:float m_Polluted:float m_Velocity:float2
+type Game.Simulation.SurfaceWater struct 28c7707206 burst:r:PanoramaSystem,TrailMapReliefSystem m_Depth:float m_Polluted:float m_Velocity:float2
 type Game.Simulation.TaxSystem class faa109d498
 type Game.Simulation.TelecomCoverageSystem class cd0ee9daa6
 type Game.Simulation.TerrainHeightData struct 7ce81e6b40 burst:r:PanoramaSystem,SkiCarrierSystem,SkiCustodyHeal,SkiSnowInjectionSystem,TrailMapReliefSystem,TrailRibbonSystem,TrailSignSystem heights:NativeArray<ushort> downscaledHeights:NativeArray<ushort> resolution:int3 downScaledResolution:int3 scale:float3 offset:float3 hasBackdrop:bool
@@ -690,7 +690,7 @@ type Game.Simulation.TripNeededSystem class 1920ab3abc
 type Game.Simulation.UpdateFrame struct 8832b52d2e burst:w:SkiDaySystem m_Index:uint
 type Game.Simulation.UpdateGroupSystem class 2ca474491e
 type Game.Simulation.WaitingPassengersSystem class 13c3c41b8b
-type Game.Simulation.WaterSurfaceData struct e664cfb3eb burst:r:TrailMapReliefSystem depths:NativeArray<T> resolution:int3 scale:float3 offset:float3 hasDepths:bool
+type Game.Simulation.WaterSurfaceData struct e664cfb3eb burst:r:PanoramaSystem,TrailMapReliefSystem depths:NativeArray<T> resolution:int3 scale:float3 offset:float3 hasDepths:bool
 type Game.Simulation.WaterSystem class cb020a83cd
 type Game.Simulation.WaterUtils class 58852ffedf
 type Game.Simulation.WetnessSystem class 962fba1342

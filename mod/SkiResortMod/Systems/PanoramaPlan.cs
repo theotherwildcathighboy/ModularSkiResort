@@ -96,9 +96,11 @@ namespace SkiResortMod.Systems
         /// job chain keeps its buffers for the next build). The last reader of each buffer, by stage (PanoramaPasses, helpers included):
         /// - raster: TrailBox. frame (Prepare2, Frame): InTrees, Keep, Content, RawConifers, TrailLenM, BlurE, BlurF.
         /// - skyline: ColSamples. shade: LBack, SkyS, ConShare, Valley. ridges (SynthRidges): Sky.
-        /// - swath: LitPx. forest: GPx, CanopyPx, SparsePx.
+        /// - swath: LitPx. forest: GPx, CanopyPx, SparsePx. T352b: GPx comes back as the line mask of Roads and BakeLines (PanoramaRules.InkCover),
+        ///   so it is given back again after lines.
         /// - strokes (Roads, Strokes): LMain (Canopy), Stand, the trail raster (RGroomed, RNatural, RBowl, RId), BlurA..D, Items, Trees,
-        ///   Buildings, BuildingK, RoadPts.
+        ///   Buildings, BuildingK, RoadPts; T352c: the water grids (F.WM, F.WB, F.WS: the last readers are ShadeRow, ForestMassRow and
+        ///   Strokes; BakeLines, LiftLines and the overlay read no water).
         /// - lines (LiftLines, BakeLines, Overlay): the heights, Depth, Wx, Wz, Wh, Cover, the tables, the trails, lifts, stations, towers,
         ///   the baked lines, Scratch. ForegroundRow and PaperRow read only Img; the overlay is copied out after paper.
         /// The host runs this table (PT-14, PT-15): a released host buffer is an empty array, so a stage that still reads one throws.</summary>
@@ -144,6 +146,7 @@ namespace SkiResortMod.Systems
                     w.RGroomed.Release(); w.RNatural.Release(); w.RBowl.Release(); w.RId.Release();
                     w.BlurA.Release(); w.BlurB.Release(); w.BlurC.Release(); w.BlurD.Release();
                     w.Items.Release(); w.Trees.Release(); w.Buildings.Release(); w.BuildingK.Release(); w.RoadPts.Release();
+                    w.F.WM.Release(); w.F.WB.Release(); w.F.WS.Release(); w.F.HasW = 0;   // T352c
                     break;
                 case StageLines:
                     w.F.M.Release(); w.F.B.Release();
@@ -151,6 +154,7 @@ namespace SkiResortMod.Systems
                     w.FTab.Release(); w.CTab.Release();
                     w.Trails.Release(); w.Pts.Release(); w.Lifts.Release(); w.Stations.Release(); w.Towers.Release();
                     w.Line.Release(); w.Geo.Release(); w.GeoIdx.Release(); w.Cuts.Release(); w.Scratch.Release();
+                    w.GPx.Release();   // T352b: the line mask
                     break;
             }
         }

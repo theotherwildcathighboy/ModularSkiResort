@@ -189,6 +189,8 @@ namespace PanoramaBatch
                 {
                     d["F.M (heights)"] = ((HFloats)v.GetType().GetField("M").GetValue(v)).G.High * 4L;
                     d["F.B (backdrop heights)"] = ((HFloats)v.GetType().GetField("B").GetValue(v)).G.High * 4L;
+                    d["F.WM + F.WB + F.WS (water)"] = (((HFloats)v.GetType().GetField("WM").GetValue(v)).G.High + ((HFloats)v.GetType().GetField("WB").GetValue(v)).G.High +
+                        ((HFloats)v.GetType().GetField("WS").GetValue(v)).G.High) * 4L;
                     continue;
                 }
                 object g = v?.GetType().GetField("G")?.GetValue(v);

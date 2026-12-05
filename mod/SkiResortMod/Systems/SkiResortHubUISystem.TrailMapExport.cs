@@ -51,11 +51,13 @@ namespace SkiResortMod.Systems
                 return;
             }
             ExportOrderOf(size, labels, out PanoramaSystem.ExportOrder order);
+            bool eu = DisplayState.Scheme == GradeScheme.European;
             pano.BeginInput();
             for (int t = 0; t < m_MapTrails.Count; t++)
             {
                 MapTrail mt = m_MapTrails[t];
-                pano.AddTrail(m_MapGeom[t], mt.Loop, mt.TrailKind, mt.Band, mt.WidthM, mt.Name, mt.Entity);
+                TrailMarkAndInk(mt, eu, out _, out _, out int ink);
+                pano.AddTrail(m_MapGeom[t], mt.Loop, mt.TrailKind, mt.Band, mt.WidthM, mt.Name, mt.Entity, ink);
             }
             for (int i = 0; i < m_MapLifts.Count; i++)
                 pano.AddLift(m_MapLiftEnds[i].xy, m_MapLiftEnds[i].zw, m_MapLifts[i].Name, m_MapLifts[i].Entity);
@@ -65,6 +67,17 @@ namespace SkiResortMod.Systems
                          $"{m_MapTrails.Count} trails, {m_MapLifts.Count} lifts ({source}){(started ? "" : ": not started")}");
             LastTriggerText = $"trailMapExport({size}, {labels}){(started ? "" : ": not started")}";
             m_TrailMapBinding?.Update();
+        }
+
+        /// <summary>T352c: a trail's label mark (shape, color) and its painted line's ink, from ONE class: the band and, in European grading,
+        /// DisplayUnits.EuClassOf(band, crux grade). The panel and the picture both call it (FALCON-PLUNGE-DIAG section 1: the line kept the
+        /// North American band colors while the mark followed the scheme). PanoramaBatch PB-ink checks the pair.</summary>
+        private static void TrailMarkAndInk(MapTrail mt, bool eu, out int shape, out float3 color, out int ink)
+        {
+            int cls = (int)DisplayUnits.EuClassOf(mt.Band, mt.GradePct);
+            shape = PosterRules.MarkShape(mt.Band, cls, eu);
+            color = PosterRules.MarkColor(mt.Band, cls, eu);
+            ink = PanoramaPasses.TrailInkOf(mt.Band, cls, eu);
         }
 
         /// <summary>The order: sizes, folders, texts, marks and the band's facts of the selected area.</summary>
@@ -96,9 +109,8 @@ namespace SkiResortMod.Systems
             };
             foreach (MapTrail mt in m_MapTrails)
             {
-                int cls = (int)DisplayUnits.EuClassOf(mt.Band, mt.GradePct);
-                float3 c = PosterRules.MarkColor(mt.Band, cls, eu);
-                order.Marks.Add(new float4(PosterRules.MarkShape(mt.Band, cls, eu), c));
+                TrailMarkAndInk(mt, eu, out int shape, out float3 c, out _);
+                order.Marks.Add(new float4(shape, c));
             }
             if (size == ExportSizePoster && labels)
                 order.Facts = FactsOf(area, imperial, eu);
@@ -123,6 +135,7 @@ namespace SkiResortMod.Systems
                 HeadType = Hub("TRAIL_MAP_EXPORT_HEAD[Type]", "Type"),
                 HeadLength = Hub("LIFT_LENGTH", "Length"),
                 HeadRide = Hub("LIFT_RIDE", "Ride time"),
+                HeadCapacity = Hub("LIFT_CAPACITY", "Capacity"),
             };
             string moreFmt = Hub("TRAIL_MAP_EXPORT_FMT[MoreLifts]", "{N} more lifts");
             f.MoreLifts = n => moreFmt.Replace("{N}", n.ToString("#,0", System.Globalization.CultureInfo.InvariantCulture));
@@ -235,6 +248,7 @@ namespace SkiResortMod.Systems
                 f.Services.Add(Hub("TRAIL_MAP_FMT[Lit]", "Lit trails: {N}").Replace("{N}", lit.ToString("#,0", inv)));
             // the lift table: the map's lifts in the map's order
             string rideFmt = Hub("TRAIL_MAP_EXPORT_FMT[Ride]", "{M} min");
+            string seatsFmt = Hub("TRAIL_MAP_EXPORT_FMT[Seats]", "{SEATS}-seat {TYPE}"), capFmt = Hub("TRAIL_MAP_FMT[Capacity]", "{CAP}/h");
             foreach (MapLift ml in m_MapLifts)
             {
                 LiftStats l = default;
@@ -248,9 +262,11 @@ namespace SkiResortMod.Systems
                 f.Lifts.Add(new PosterRules.LiftRow
                 {
                     Name = ml.Name ?? "",
-                    Type = found && !string.IsNullOrEmpty(l.Type) ? Hub($"LIFT_TYPE[{l.Type}]", l.Type) : dash,
+                    Type = found && !string.IsNullOrEmpty(l.Type) ? PosterRules.TypeText(seatsFmt, Hub($"LIFT_TYPE[{l.Type}]", l.Type), l.Seats) : dash,
                     Length = found && l.LengthM > 0f ? DisplayUnits.LengthText(l.LengthM, imperial) : dash,
                     Ride = found && l.RideTimeS > 0f ? rideFmt.Replace("{M}", math.max(1f, math.round(l.RideTimeS / 60f)).ToString("0", inv)) : dash,
+                    // T352a: the hub's capacity (-1 = no chair rides or no power: a dash, HubRules.LiftCapacityShown)
+                    Capacity = PosterRules.CapacityText(capFmt, found ? l.CapacityPerHour : -1f, inv, dash),
                 });
             }
             return f;

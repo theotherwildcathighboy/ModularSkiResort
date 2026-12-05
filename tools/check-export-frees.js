@@ -78,8 +78,19 @@ function check(cls) {
     return problems;
 }
 
-/** The problems of Visit against PanoramaWork's buffer fields (empty: every field is walked). */
-function checkVisit(work, visit) {
+/** The buffer fields of PanoField (its `public TF A, B;` lines; T352c added the water grids). M and B when the struct is not given. */
+function fieldNames(field) {
+    const names = [];
+    for (const line of (field || '').split(/\r?\n/)) {
+        const m = /^\s*public\s+TF\s+([^;=(]+);/.exec(line);
+        if (m)
+            names.push(...m[1].split(',').map(n => n.trim()));
+    }
+    return names.length > 0 ? names : ['M', 'B'];
+}
+
+/** The problems of Visit against PanoramaWork's buffer fields (empty: every field is walked). `field`: PanoField's text. */
+function checkVisit(work, visit, field) {
     if (work == null)
         return ['struct PanoramaWork not found in PanoramaPasses.cs'];
     if (!visit)
@@ -89,7 +100,7 @@ function checkVisit(work, visit) {
         const m = WORK_FIELD.exec(line);
         if (m)
             for (const n of m[2].split(','))
-                names.push(...(m[1].startsWith('PanoField') ? [n.trim() + '.M', n.trim() + '.B'] : [n.trim()]));
+                names.push(...(m[1].startsWith('PanoField') ? fieldNames(field).map(f => n.trim() + '.' + f) : [n.trim()]));
     }
     const problems = [];
     for (const n of names)
@@ -123,16 +134,21 @@ function selfTest() {
     const visit = 'private static void Visit<V>(ref LWork l, ref V v) { v.On(l.F.M.L); v.On(l.F.B.L); v.On(l.Depth.L); v.On(l.Wx.L); v.On(l.Img.L); }';
     const vg = checkVisit(block(work, /struct\s+PanoramaWork\b/), method(visit, 'Visit'));
     const vb = checkVisit(block(work, /struct\s+PanoramaWork\b/), method(visit.replace(' v.On(l.Wx.L);', ''), 'Visit'));
-    const ok = g.length === 0 && b.length === 1 && /Canvas/.test(b[0]) && vg.length === 0 && vb.length === 1 && /Wx/.test(vb[0]);
-    console.log(ok ? 'self-test PASS (a good XWork passes; a canvas that is never freed fails; a Visit that misses a buffer fails)'
-        : `self-test FAIL: good ${JSON.stringify(g)}, bad ${JSON.stringify(b)}, visit good ${JSON.stringify(vg)}, visit bad ${JSON.stringify(vb)}`);
+    // T352c: a grid PanoField declares (the water grids) must be walked too
+    const field = 'public struct PanoField<TF> {\n    public TF M, B;\n    public PanoGrid MG;\n    public TF WM;\n}';
+    const vf = checkVisit(block(work, /struct\s+PanoramaWork\b/), method(visit, 'Visit'), block(field, /struct\s+PanoField\b/));
+    const ok = g.length === 0 && b.length === 1 && /Canvas/.test(b[0]) && vg.length === 0 && vb.length === 1 && /Wx/.test(vb[0]) &&
+        vf.length === 1 && /F\.WM/.test(vf[0]);
+    console.log(ok ? 'self-test PASS (a good XWork passes; a canvas that is never freed fails; a Visit that misses a buffer fails; a missed PanoField grid fails)'
+        : `self-test FAIL: good ${JSON.stringify(g)}, bad ${JSON.stringify(b)}, visit good ${JSON.stringify(vg)}, visit bad ${JSON.stringify(vb)}, field ${JSON.stringify(vf)}`);
     process.exit(ok ? 0 : 1);
 }
 
 if (process.argv.includes('--self-test'))
     selfTest();
 const problems = check(block(fs.readFileSync(FILE, 'utf8'), /class\s+XWork\b/))
-    .concat(checkVisit(block(fs.readFileSync(PASSES, 'utf8'), /struct\s+PanoramaWork\b/), method(fs.readFileSync(SYSTEM, 'utf8'), 'Visit')));
+    .concat(checkVisit(block(fs.readFileSync(PASSES, 'utf8'), /struct\s+PanoramaWork\b/), method(fs.readFileSync(SYSTEM, 'utf8'), 'Visit'),
+        block(fs.readFileSync(PASSES, 'utf8'), /struct\s+PanoField\b/)));
 for (const p of problems)
     console.log(p);
 if (problems.length > 0)

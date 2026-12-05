@@ -121,7 +121,7 @@ namespace PanoramaBatch
             }
             w = (PanoramaWork<HFloats, HColors, HItems<PanoTree>, HItems<PanoItem>, HItems<PanoContent>, HItems<PanoTrail>, HItems<PanoLift>, HItems<PanoBuilding>, HItems<PanoStation>, HItems<float2>>)boxed;
             // heights
-            var fld = new PanoField<HFloats> { M = HFloats.New(), B = HFloats.New(), FadeM = 200f };
+            var fld = new PanoField<HFloats> { M = HFloats.New(), B = HFloats.New(), WM = HFloats.New(), WB = HFloats.New(), WS = HFloats.New(), FadeM = 200f };
             if (s.Main != null)
             {
                 fld.HasM = 1;
@@ -136,12 +136,24 @@ namespace PanoramaBatch
                 foreach (float h in s.Back.H)
                     fld.B.Add(h);
             }
+            // T352c: the water codes (the game's HeightsJob writes them with the heights; WS, its [cost] stats, is not read by a pass)
+            Field hf = s.Field();
+            if (hf.HasW)
+            {
+                fld.HasW = 1;
+                if (hf.WM != null)
+                    foreach (float c in hf.WM)
+                        fld.WM.Add(c);
+                if (hf.WB != null)
+                    foreach (float c in hf.WB)
+                        fld.WB.Add(c);
+            }
             w.F = fld;
             foreach (TreeRow t in s.Trees)
                 w.InTrees.Add(new PanoTree { X = t.X, Z = t.Z, Y = t.Y, CrownW = t.CrownW, HeightM = t.HeightM, State = t.State, Broadleaf = t.Broadleaf ? 1 : 0 });
             foreach (TrailIn tr in s.Trails)
             {
-                w.Trails.Add(new PanoTrail { First = w.Pts.Count, Count = tr.Pts.Length, Kind = tr.Kind, Band = tr.Band, Loop = tr.Loop ? 1 : 0, WidthM = tr.WidthM });
+                w.Trails.Add(new PanoTrail { First = w.Pts.Count, Count = tr.Pts.Length, Kind = tr.Kind, Band = tr.Band, Loop = tr.Loop ? 1 : 0, WidthM = tr.WidthM, Ink = tr.Ink });
                 foreach (float2 q in tr.Pts)
                     w.Pts.Add(q);
             }

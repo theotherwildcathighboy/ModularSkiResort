@@ -266,10 +266,10 @@ namespace SkiResortMod.Systems
             0x200000u,   // Game.Routes.LivePath: TrailSignSystem
             0x80u,   // Game.Routes.Position: SkiDaySystem
             0x80u,   // Game.Routes.WaitingPassengers: SkiDaySystem
-            0x80000u,   // Game.Simulation.SurfaceWater: TrailMapReliefSystem
+            0x80004u,   // Game.Simulation.SurfaceWater: PanoramaSystem, TrailMapReliefSystem
             0x3c002cu,   // Game.Simulation.TerrainHeightData: PanoramaSystem, SkiCarrierSystem, SkiCustodyHeal, SkiSnowInjectionSystem, TrailMapReliefSystem, TrailRibbonSystem, TrailSignSystem
             0x80u,   // Game.Simulation.UpdateFrame: SkiDaySystem
-            0x80000u,   // Game.Simulation.WaterSurfaceData: TrailMapReliefSystem
+            0x80004u,   // Game.Simulation.WaterSurfaceData: PanoramaSystem, TrailMapReliefSystem
             0x10000u,   // Game.Tools.Error: SkiRunOutlineSystem
             0x10000u,   // Game.Tools.Temp: SkiRunOutlineSystem
             0x10000u,   // Game.Tools.Warning: SkiRunOutlineSystem
