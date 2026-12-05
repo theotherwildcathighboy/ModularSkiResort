@@ -657,6 +657,7 @@ a09-guests-1080 | control | infoLine.foldRow.infoHeader "Ski-day trips" | h=28.2
 a09-guests-1080 | control | infoLine.foldRow.infoHeader "Skiers today1,342" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a09-guests-1080 | control | infoLine.foldRow.infoHeader "Residents on skis3,870" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a09-guests-1080 | control | infoLine.foldRow.infoHeader "Lift tickets" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a09-guests-1080 | control | infoLine.foldRow.infoHeader "Lodge seats237 of 355" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a09-guests-1080 | control | infoLine.foldRow.infoHeader "Car spaces124" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a09-guests-1080 | control | tabButton "Lifts" | h=24; pad=0 6 0 6; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a09-guests-1080 | control | tabButton.tabButtonOn.h-selected "Trails" | h=24; pad=0 6 0 6; font=14; radius=5; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
@@ -705,6 +706,7 @@ a09-guests-2160 | control | infoLine.foldRow.infoHeader "Ski-day trips" | h=28.2
 a09-guests-2160 | control | infoLine.foldRow.infoHeader "Skiers today1,342" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a09-guests-2160 | control | infoLine.foldRow.infoHeader "Residents on skis3,870" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a09-guests-2160 | control | infoLine.foldRow.infoHeader "Lift tickets" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a09-guests-2160 | control | infoLine.foldRow.infoHeader "Lodge seats237 of 355" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a09-guests-2160 | control | infoLine.foldRow.infoHeader "Car spaces124" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a09-guests-2160 | control | tabButton "Lifts" | h=24; pad=0 6 0 6; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a09-guests-2160 | control | tabButton.tabButtonOn.h-selected "Trails" | h=24; pad=0 6 0 6; font=14; radius=5; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-

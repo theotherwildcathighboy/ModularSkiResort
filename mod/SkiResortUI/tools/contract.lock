@@ -2,7 +2,7 @@
 # Written by `npm run contract:lock` (tools/check-bundle.js --write-lock); checked on every build
 # (rule R3, docs/research/hub-u2-spec.md section 4.7). Do not edit by hand: change src/bindings.ts,
 # bump HUB_CONTRACT (and C#'s HubContract), run `npm run contract:lock`, review this file's diff.
-contract 79
+contract 80
 core build
 core buildStamp
 core contract
@@ -38,6 +38,7 @@ binding liftLine : LiftLineState
 binding liftRiders : LiftRidersState
 binding lifts : readonly LiftRow[]
 binding lodgeParking : readonly LodgeParkingRow[]
+binding lodgeSeats : readonly LodgeSeatRow[]
 binding mergeCard : MergeCardState
 binding mergeOverlay : MergeOverlayState
 binding mergedLodges : readonly MergedLodgeRow[]
@@ -277,6 +278,19 @@ shape LodgeParkingRow.lodge : Entity
 shape LodgeParkingRow.name : string
 shape LodgeParkingRow.number : number
 shape LodgeParkingRow.sign : Entity
+shape LodgeSeatRow.fullest : number
+shape LodgeSeatRow.fullestMin : number
+shape LodgeSeatRow.inside : number
+shape LodgeSeatRow.item : string
+shape LodgeSeatRow.lodge : Entity
+shape LodgeSeatRow.name : string
+shape LodgeSeatRow.number : number
+shape LodgeSeatRow.perMonth : number
+shape LodgeSeatRow.road : boolean
+shape LodgeSeatRow.seats : number
+shape LodgeSeatRow.sign : Entity
+shape LodgeSeatRow.sinceLoad : boolean
+shape LodgeSeatRow.skiers : number
 shape MergeCardState.affordMask : number
 shape MergeCardState.allowedMask : number
 shape MergeCardState.area : string

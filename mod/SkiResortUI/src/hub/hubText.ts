@@ -188,6 +188,7 @@ export const HUB_LOC = {
   pageGuestsTrips: ["SkiResort.Hub.PAGE_NAME[Guests.Trips]", "Ski-day trips"],
   pageGuestsTickets: ["SkiResort.Hub.PAGE_NAME[Guests.Tickets]", "Lift tickets"],
   pageGuestsParking: ["SkiResort.Hub.PAGE_NAME[Guests.Parking]", "Car spaces"],
+  pageGuestsSeats: ["SkiResort.Hub.PAGE_NAME[Guests.Seats]", "Lodge seats"],
   pageMoneyIncome: ["SkiResort.Hub.PAGE_NAME[Money.Income]", "Income"],
   pageMoneyCosts: ["SkiResort.Hub.PAGE_NAME[Money.Costs]", "Running costs"],
   pageMoneyNet: ["SkiResort.Hub.PAGE_NAME[Money.Net]", "Net"],
@@ -513,6 +514,17 @@ export const HUB_LOC = {
   guestsGroupTickets: ["SkiResort.Hub.GUESTS_GROUP[Tickets]", "Lift tickets"],
   /* the CAR SPACES fold over the car space rows, said once instead of on every row */
   guestsGroupCarSpaces: ["SkiResort.Hub.GUESTS_GROUP[CarSpaces]", "Car spaces"],
+  /* 1.1 T345b (contract 80): the LODGE SEATS fold above the car spaces, one row per active own lodge (LodgeSeats.tsx). Its value is the area's
+     people inside over its seats ("{N} of {SEATS}"). Words: seats = the lodge's visitor capacity (vanilla), people inside = vanilla's count. */
+  guestsGroupSeats: ["SkiResort.Hub.GUESTS_GROUP[Seats]", "Lodge seats"],
+  guestsTipSeatsAll: ["SkiResort.Hub.GUESTS_TIP[SeatsAll]", "People inside each lodge now, of its seats, as its info panel shows. Skiers at lunch and other visitors share the seats."],
+  /* only while the shown area's lodges are over full now or were today */
+  seatsTipOverFull: ["SkiResort.Hub.SEATS_TIP[OverFull]", "Over full: skiers leave earlier, and visitors from town choose other places."],
+  seatsTipLever: ["SkiResort.Hub.SEATS_TIP[Lever]", "To seat more guests, build another road lodge."],
+  /* a lodge that takes no arrivals (the Hut, the Summit, an off-road lodge) */
+  seatsTipNoArrivals: ["SkiResort.Hub.SEATS_TIP[NoArrivals]", "Guests arrive only at road lodges and bus depots, so no skier sits here. Visitors from town may."],
+  /* the header tip's extra line in summer */
+  seatsTipSummer: ["SkiResort.Hub.SEATS_TIP[Summer]", "No skiers in summer. Visitors from town still come."],
   guestsNoteNeverSki: ["SkiResort.Hub.GUESTS_NOTE[NeverSki]", "Includes visitors who never ski"],
   guestsRowTourists: ["SkiResort.Hub.GUESTS_ROW[Tourists]", "Tourists"],
   guestsRowGroups: ["SkiResort.Hub.GUESTS_ROW[Groups]", "Tourist groups"],
@@ -1103,6 +1115,14 @@ export const HUB_FMT = {
   guestsMonthThis: ["SkiResort.Hub.GUESTS_MONTH[This]", "{MONTH}"],
   /* one row per active road lodge of the area (own lodges only: a merged building has no parking row), {NAME} = its LODGE_BUILDING word */
   guestsRowCarSpaces: ["SkiResort.Hub.GUESTS_ROW_FMT[CarSpaces]", "{NAME}"],
+  /* 1.1 T345b: a seat row's and the fold header's value ({N} people inside, "–" while unknown, of {SEATS}) and the row tooltip's lines.
+     {PCT} = hubRules.seatPercent. {SKIERS} / {OTHERS} = the lunch skiers and the other visitors. {TIME} = the clock in the game's time format.
+     {N} on the Fullest and PerMonth lines is a count of people and of arrivals. */
+  seatsOf: ["SkiResort.Hub.SEATS_FMT[Of]", "{N} of {SEATS}"],
+  seatsFull: ["SkiResort.Hub.SEATS_FMT[Full]", "{PCT} of the seats are taken."],
+  seatsSplit: ["SkiResort.Hub.SEATS_FMT[Split]", "Skiers at lunch: {SKIERS}. Other visitors: {OTHERS}."],
+  seatsFullest: ["SkiResort.Hub.SEATS_FMT[Fullest]", "Fullest today: {N} at {TIME}."],
+  seatsPerMonth: ["SkiResort.Hub.SEATS_FMT[PerMonth]", "Visitors per month: {N}. The game counts each arrival, skiers too."],
   /* {NAME} = a LODGE_BUILDING word, {N} = the lodge's number in its area (LodgeParkingRow.number > 0: two or more of that building there) */
   lodgeBuildingNumbered: ["SkiResort.Hub.LODGE_BUILDING_NUMBERED", "{NAME} {N}"],
   guestsMonthLast: ["SkiResort.Hub.GUESTS_MONTH[Last]", "{MONTH}"],

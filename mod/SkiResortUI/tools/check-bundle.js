@@ -204,6 +204,7 @@ const PANEL_FILES = new Set([
   "hub/LiftRiders.tsx",
   "hub/TrailMap.tsx",   // 1.1 T6
   "hub/SkierFolds.tsx", "hub/TodayCard.tsx",   // 1.1 hub life (H-B, H-C)
+  "hub/LodgeSeats.tsx",   // 1.1 T345b
 ]);
 /** Rule R16: the TS file that holds BUILD_GROUPS */
 const BUILD_ITEMS_TS = path.join("hub", "buildItems.ts");

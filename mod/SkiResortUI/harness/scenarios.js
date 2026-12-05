@@ -345,6 +345,24 @@
       name: "Grand Mountain Hospitality Warming Hut and Apres Ski Lounge Inns" },
     { sign: E(105), lodge: E(413), item: "lodge", carSpaces: -1, number: 0, name: "" },
   ];
+  // contract 79 (1.1 T345b): the Lodge seats fold above the car spaces, one row per active own lodge, road or not. Ash Flat: the Chalet at 125 of
+  // 200 (18 skiers at lunch, fullest 171 at 12:40), Eagle's Nest over full (112 of 100), the roadless Hut empty. The big resort: a Grand at 604 of
+  // 300 (the widest value: skiers over the town cap), the two Chalets (one with the 64 character name), a lodge not read yet (seats, inside "–"),
+  // the roadless Summit and Hut. The road rows keep the order of lodgeParking.
+  const seat = (sign, lodge, item, o) => Object.assign({ sign, lodge, item, number: 0, name: "", road: true, seats: -1, inside: -1, skiers: -1,
+    fullest: -1, fullestMin: -1, sinceLoad: false, perMonth: -1 }, o);
+  const lodgeSeats = [
+    seat(SIGN, E(401), "lodgeMid", { seats: 200, inside: 125, skiers: 18, fullest: 171, fullestMin: 760, perMonth: 2310 }),
+    seat(SIGN, E(402), "lodge", { name: "Eagle's Nest", seats: 100, inside: 112, skiers: 9, fullest: 112, fullestMin: 785, perMonth: 640 }),
+    seat(SIGN, E(403), "lodgeHut", { road: false, seats: 55, inside: 0, skiers: 0, perMonth: 0 }),
+    seat(E(105), E(411), "lodgeGrand", { seats: 300, inside: 604, skiers: 410, fullest: 604, fullestMin: 790, sinceLoad: true, perMonth: 11420 }),
+    seat(E(105), E(412), "lodgeMid", { number: 1, seats: 200, inside: 86, skiers: 30, fullest: 140, fullestMin: 735, sinceLoad: true, perMonth: 1980 }),
+    seat(E(105), E(414), "lodgeMid", { number: 2, name: "Grand Mountain Hospitality Warming Hut and Apres Ski Lounge Inns", seats: 200,
+      inside: 200, skiers: 64, fullest: 200, fullestMin: 722, sinceLoad: true, perMonth: 3890 }),
+    seat(E(105), E(413), "lodge", { seats: 100 }),
+    seat(E(105), E(415), "lodgeSummit", { road: false, seats: 135, inside: 0, skiers: 0, sinceLoad: true, perMonth: 15 }),
+    seat(E(105), E(416), "lodgeHut", { road: false, seats: 55, inside: 4, skiers: 0, fullest: 9, fullestMin: 701, sinceLoad: true, perMonth: 112 }),
+  ];
   // contract 35: merged buildings (the Overview's "Merged buildings" fold): Ash Flat one counted and one too far from the runs, the big
   // resort a counted one with a long name, and one in no area (the Not linked view). The merge card beside the info panel: a commercial
   // signature that fits every tier but the Grand lodge, not merged yet.
@@ -397,9 +415,9 @@
   const skiDay = { ready: true, areas: [dayAsh, dayEmpty(SIGN2)] };
   const residentSkiers = { known: true, seasonKnown: true, rows: 5120, onSkis: 3870, skiedThisSeason: 2140, lessonThisSeason: 310, movedUp: 655, grewUp: 412,
     advancedPlus: 905, localAdvanced: 88 };
-  const base = { hubOpen: false, contract: 79, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
+  const base = { hubOpen: false, contract: 80, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
     resorts: [], resortLive: [], selectedResort: NULL, runs: [], runLive: [], lifts: [], problems: [], city, pisteMap: true, follow: 0, history: [],
-    liftLine: { available: true, active: false, state: "PickBase" }, quickRuns, catTrackDeleteMode: false, catTrackSkiWay: false, lodgeParking,
+    liftLine: { available: true, active: false, state: "PickBase" }, quickRuns, catTrackDeleteMode: false, catTrackSkiWay: false, lodgeParking, lodgeSeats,
     runReplaced: { seq: 0, from: { index: 0, version: 0 }, to: { index: 0, version: 0 } },
     drawRun: { active: false, bowl: false, groomed: true, guns: false, lights: false }, mergedLodges, mergeCard,
     mergeOverlay: { armed: false, allowed: 0, tooSmall: 0, geometry: true, reachM: 800 }, snowCard: snowCardHidden,
@@ -872,6 +890,7 @@
     const ashWith = (extra, liveExtra) => Object.assign({}, base, { hubOpen: true, resorts, resortLive: [Object.assign({}, live, liveExtra || {}), live2], selectedResort: SIGN,
       runs, runLive, lifts, problems, history, build: buildItems({ built: ["school"] }), mergeCard: Object.assign({}, mergeCard, { shown: false }) }, extra);
     const S = window.SkiScenarios;
+    const seatsOf = (f) => lodgeSeats.map((r) => Object.assign({}, r, f(r)));
     // Nobody skied yet today (just after the 05:00 roll), the resident scan not run yet.
     S["Ash Flat (runs, lifts, problems), skiers empty"] = ashWith({ skiDay: { ready: true, areas: [dayEmpty(SIGN), dayEmpty(SIGN2)] },
       residentSkiers: { known: false, seasonKnown: false, rows: -1, onSkis: -1, skiedThisSeason: -1, lessonThisSeason: -1, movedUp: -1, grewUp: -1, advancedPlus: -1, localAdvanced: -1 } });
@@ -881,8 +900,14 @@
     // The ledger not ready (just loaded) and no resident scan: every value "–".
     S["Ash Flat (runs, lifts, problems), skiers missing data"] = ashWith({ skiDay: { ready: false, areas: [] }, residentSkiers: undefined });
     // Summer: the lifts closed for the season (the card's one note), the area's season months known.
-    S["Ash Flat (runs, lifts, problems), summer"] = ashWith({ skiDay: { ready: true, areas: [Object.assign({}, dayEmpty(SIGN), { sinceLoad: false, events: [] }), dayEmpty(SIGN2)] } },
+    // 1.1 T345b: the lodge seats in summer, no skier at lunch (town visitors only).
+    S["Ash Flat (runs, lifts, problems), summer"] = ashWith({ skiDay: { ready: true, areas: [Object.assign({}, dayEmpty(SIGN), { sinceLoad: false, events: [] }), dayEmpty(SIGN2)] },
+      lodgeSeats: seatsOf((r) => ({ skiers: r.inside >= 0 ? 0 : -1, sinceLoad: false })) },
       { summer: true, status: 1, runsOpen: 0, runsPartly: 0, seasonHint: 7, snowPct: 0, snowDepthCm: 0, skiDaysPowderPct: 0 });
+    // 1.1 T345b (contract 79): the Lodge seats fold. Just loaded: seats known, nothing read yet (every inside, skiers, fullest and visitors per month
+    // -1: "–" and empty tracks). Empty: the area has no lodge row (the fold is not drawn). Summer is below (no skier at lunch).
+    S["Ash Flat (runs, lifts, problems), lodge seats unknown"] = ashWith({ lodgeSeats: seatsOf(() => ({ inside: -1, skiers: -1, fullest: -1, fullestMin: -1, perMonth: -1 })) });
+    S["Ash Flat (runs, lifts, problems), lodge seats empty"] = ashWith({ lodgeSeats: [] });
     // hubfix round (r8/hubfix): the Finances tile at the money sizes the short form is for. A six-digit loss (still the full form), seven digits
     // (the short form), and nine digits; one live row carries the Net, the tile is the Net.
     // The extra money rides on the ticket row, in the live row and in History's month in progress, so the nine rows and the History net still add

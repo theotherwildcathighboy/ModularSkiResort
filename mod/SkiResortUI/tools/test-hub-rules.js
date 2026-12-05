@@ -2142,6 +2142,71 @@ function run(srcDir) {
       [[900, 800, 700], 3, { rows: [], more: 0 }, 0, 3]);
   }
 
+  // T-seats: 1.1 T345b (contract 79, docs/research/1.1/T345-DESIGN.md): the Lodge seats fold, hubRules.seat* and the harness data.
+  {
+    const row = (o) => Object.assign({ sign: E(101), lodge: E(401), item: "lodge", number: 0, name: "", road: true, seats: 100, inside: -1, skiers: -1,
+      fullest: -1, fullestMin: -1, sinceLoad: false, perMonth: -1 }, o);
+    eq("T-seats.1 the bar: integer parts, the fill clamped at the seats (over full is a full bar), no seats or unknown people = an empty track",
+      [R.seatBarParts(125, 200), R.seatBarParts(112, 100), R.seatBarParts(0, 55), R.seatBarParts(604, 300), R.seatBarParts(-1, 200), R.seatBarParts(5, 0),
+        R.seatBarParts(5, -1), R.seatBarParts(NaN, 100), R.seatBarParts(1, 3)],
+      [[125, 75], [100, 0], [0, 55], [300, 0], [0, 1], [0, 1], [0, 1], [0, 1], [1, 2]]);
+    eq("T-seats.2 share full: whole percent, half rounds up, over full counts above 100, unknown is -1 (never a fake 0)",
+      [R.seatPercent(125, 200), R.seatPercent(112, 100), R.seatPercent(0, 55), R.seatPercent(1, 3), R.seatPercent(2, 3), R.seatPercent(1, 200),
+        R.seatPercent(99, 200), R.seatPercent(-1, 200), R.seatPercent(5, 0), R.seatPercent(5, -1)],
+      [63, 112, 0, 33, 67, 1, 50, -1, -1, -1]);
+    eq("T-seats.3 the header total: rows with a known count only; none known = -1 / -1",
+      [R.seatTotals([row({ seats: 200, inside: 125 }), row({ seats: 100, inside: 112 }), row({ seats: 55, inside: 0 })]),
+        R.seatTotals([row({ seats: 200, inside: 125 }), row({ seats: 100, inside: -1 })]), R.seatTotals([row({ seats: 100, inside: -1 })]),
+        R.seatTotals([]), R.seatTotals(null), R.seatTotals([row({ seats: -1, inside: 4 })])],
+      [{ inside: 237, seats: 355 }, { inside: 125, seats: 200 }, { inside: -1, seats: -1 }, { inside: -1, seats: -1 }, { inside: -1, seats: -1 }, { inside: -1, seats: -1 }]);
+    eq("T-seats.4 the other visitors: inside minus the lunch skiers, never below 0, unknown is -1",
+      [R.seatOthers(row({ inside: 125, skiers: 18 })), R.seatOthers(row({ inside: 3, skiers: 9 })), R.seatOthers(row({ inside: -1, skiers: 0 })), R.seatOthers(row({ inside: 5, skiers: -1 }))],
+      [107, 0, -1, -1]);
+    const parts = (o) => { const p = R.seatTipParts(row(o)); return Object.keys(p).filter((k) => p[k]).join(","); };
+    eq("T-seats.5 tooltip lines: a line whose number is -1 is skipped, never a fake 0",
+      [parts({ seats: 200 }), parts({ seats: 200, inside: 0, skiers: 0 }), parts({ seats: 200, inside: 50, skiers: -1, perMonth: 0 }),
+        parts({ seats: 200, inside: 50, skiers: 10, fullest: 80, fullestMin: -1 }), parts({ seats: -1, inside: 5, skiers: 0 })],
+      ["", "full,split", "full,perMonth", "full,split", "split"]);
+    eq("T-seats.6 over full: the OverFull and Lever lines show together, when inside is above the seats now or the fullest today was",
+      [parts({ seats: 100, inside: 112, skiers: 9, fullest: 112, fullestMin: 785 }), parts({ seats: 100, inside: 40, skiers: 9, fullest: 120, fullestMin: 785 }),
+        parts({ seats: 100, inside: 100, skiers: 9 }), parts({ seats: 200, inside: 125, skiers: 18, fullest: 171, fullestMin: 760 }), parts({ seats: -1, inside: 9 })],
+      ["full,split,fullest,overFull,lever", "full,split,fullest,overFull,lever", "full,split", "full,split,fullest", ""]);
+    eq("T-seats.7 the NoArrivals line is exactly on a lodge that takes no arrivals; the since-load line only with the Fullest line",
+      [parts({ road: false }), parts({ road: true }), parts({ road: false, seats: 55, inside: 0, skiers: 0 }), parts({ sinceLoad: true, fullest: 5, fullestMin: 60, inside: 5, skiers: 0 }),
+        parts({ sinceLoad: true, fullest: -1 })],
+      ["noArrivals", "", "full,split,noArrivals", "full,split,fullest,sinceLoad", ""]);
+    // the harness data: its road rows keep lodgeParking's order, every row writes every field, no row in an area with no lodge, the empty scenario
+    const sc = harnessWin.SkiScenarios;
+    const base = sc["Ash Flat (runs, lifts, problems)"];
+    const shape = "sign,lodge,item,number,name,road,seats,inside,skiers,fullest,fullestMin,sinceLoad,perMonth";
+    const key = (e) => e.index + ":" + e.version;
+    eq("T-seats.8 harness: every seat row has the one shape of BIND LodgeSeatRow (contract 79)",
+      [...new Set(Object.values(sc).flatMap((x) => (x.lodgeSeats || []).map((r) => Object.keys(r).join(","))))], [shape]);
+    eq("T-seats.9 harness: a sign's road rows list its lodges in lodgeParking's order",
+      [...new Set(base.lodgeSeats.map((r) => key(r.sign)))].map((sg) => [base.lodgeSeats.filter((r) => key(r.sign) === sg && r.road).map((r) => key(r.lodge)).join(","),
+        base.lodgeParking.filter((r) => key(r.sign) === sg).map((r) => key(r.lodge)).join(",")]).filter(([a, b]) => a !== b), []);
+    eq("T-seats.10 harness: roadless lodges are listed (the Hut, the Summit), the second area has no row, and the empty scenario has none",
+      [base.lodgeSeats.filter((r) => !r.road).map((r) => r.item), base.lodgeSeats.filter((r) => key(r.sign) === key(base.resorts[1].sign)).length,
+        sc["Ash Flat (runs, lifts, problems), lodge seats empty"].lodgeSeats.length],
+      [["lodgeHut", "lodgeSummit", "lodgeHut"], 0, 0]);
+    eq("T-seats.11 harness: the summer scenario holds no skier at lunch; the unknown scenario holds seats and no count",
+      [sc["Ash Flat (runs, lifts, problems), summer"].lodgeSeats.every((r) => r.skiers <= 0),
+        sc["Ash Flat (runs, lifts, problems), lodge seats unknown"].lodgeSeats.every((r) => r.seats > 0 && r.inside === -1 && r.skiers === -1 && r.fullest === -1 && r.perMonth === -1)],
+      [true, true]);
+    const seatsTsx = read(path.join("hub", "LodgeSeats.tsx")), guestsTsx = read(path.join("hub", "GuestsView.tsx"));
+    eq("T-seats.12 GuestsView mounts the fold directly above the car spaces fold and only with rows",
+      [guestsTsx.indexOf("<LodgeSeats ") > 0, guestsTsx.indexOf("<LodgeSeats ") < guestsTsx.indexOf('id="parking"'), /seats\.length > 0 && <LodgeSeats /.test(guestsTsx),
+        /rows = parking\.filter/.test(guestsTsx) && /seats = seatRows\.filter\(\(r\) => sameEntity\(r\.sign, sign\)\)/.test(guestsTsx)],
+      [true, true, true, true]);
+    eq("T-seats.13 the fold draws the bar from seatBarParts, the value as '{N} of {SEATS}', no opacity, a row click flies to the lodge",
+      [seatsTsx.includes("seatBarParts(r.inside, r.seats)"), seatsTsx.includes("HUB_FMT.seatsOf"), /opacity/.test(seatsTsx), seatsTsx.includes("hubTriggers.focusBuilding(r.lodge)")],
+      [true, true, false, true]);
+    const seatsCs = fs.readFileSync(path.join(csDir, "Systems", "SeatRules.cs"), "utf8");
+    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is 80 in both",
+      [/MonthFrames = 262144\.0/.test(seatsCs), BIND.HUB_CONTRACT, /HubContract = 80;/.test(fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.cs"), "utf8"))],
+      [true, 80, true]);
+  }
+
   const hr = require("./test-history-rules").run(srcDir);
   checks += hr.checks;
   for (const f of hr.failures) failures.push(`test-history-rules ${f}`);

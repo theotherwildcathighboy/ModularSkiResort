@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 79;
+export const HUB_CONTRACT = 80;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -1578,6 +1578,37 @@ export interface LodgeParkingRow {
   name: string;
 }
 
+/** One active own lodge of an area and its seats (contract 80, 1.1 T345b, the Guests view's "Lodge seats" fold). Rows come per sign in
+ *  `resorts` order, a sign's lodges by entity: road lodges and roadless ones (the Hut, the Summit, an off-road lodge). A merged building has
+ *  no row. Every number is vanilla's own (the info panel's Park visitors row and the district panel's visitors per month), read inside
+ *  C#'s lunch share job. -1 = not known (never a fake 0). */
+export interface LodgeSeatRow {
+  sign: Entity;
+  lodge: Entity;
+  /** The lodge's BuildItemId (its LODGE_BUILDING name). */
+  item: string;
+  /** As LodgeParkingRow.number: 0 = the only lodge of its tier in the area, no number shown. */
+  number: number;
+  /** As LodgeParkingRow.name: the name the player gave the lodge, "" = none (the tier word and number show). A plain string argument. */
+  name: string;
+  /** The lodge takes arrivals (a road lodge). The Hut, the Summit and an off-road lodge do not: no skier sits there, town visitors may. */
+  road: boolean;
+  /** Vanilla's capacity of the lodge (its lunch seats). -1 = none. */
+  seats: number;
+  /** The people inside now, as vanilla counts them after C# trimmed the lunch crowd. -1 = not read yet (a lodge just built, a load). */
+  inside: number;
+  /** The skiers at lunch among them. The rest are visitors from town. -1 = unknown. */
+  skiers: number;
+  /** The highest `inside` of the resort day (it rolls at 05:00, memory only). -1 = nobody yet. */
+  fullest: number;
+  /** The minute of the day it was first reached (0..1439). -1 = none. */
+  fullestMin: number;
+  /** The resort day began before the load: `fullest` counts since the load. */
+  sinceLoad: boolean;
+  /** Vanilla's visitors per month for this lodge (the park district panel's formula over ParkVisitorCounter). -1 = no counter. */
+  perMonth: number;
+}
+
 /** City-wide settings and session facts. */
 export interface CityStats {
   known: boolean;
@@ -1710,6 +1741,7 @@ export const BINDING = {
   slopeOverlay: "slopeOverlay",  // contract 60: the slope overlay option is on (T253)
   busCard: "busCard",  // contract 26: the Ski Bus card
   lodgeParking: "lodgeParking",  // contract 29: car spaces per road lodge
+  lodgeSeats: "lodgeSeats",  // contract 80 (1.1 T345b): seats and people inside per lodge
   runReplaced: "runReplaced",  // contract 32: a re-emitted run's old and new entity
   drawRun: "drawRun",  // contract 33: the Run tile's option row
   mergeCard: "mergeCard",  // contract 35: the merge card
@@ -1813,6 +1845,7 @@ const EMPTY_LIFTS: readonly LiftRow[] = [];
 const EMPTY_PROBLEMS: readonly ProblemRow[] = [];
 const EMPTY_HISTORY: readonly HistoryArea[] = [];
 const EMPTY_LODGE_PARKING: readonly LodgeParkingRow[] = [];
+const EMPTY_LODGE_SEATS: readonly LodgeSeatRow[] = [];
 const EMPTY_MERGED: readonly MergedLodgeRow[] = [];
 const EMPTY_QUICK_RUNS: QuickRunsState = {
   available: false, active: false, reason: "", phase: "", corners: 0, canPlanAround: false, areaM2: 0, maxAreaM2: 1000000, verticalM: 0, regionState: "Open",
@@ -1862,6 +1895,7 @@ export const FALLBACK = {
   slopeOverlay: false,
   busCard: { shown: false, area: "", guestsMonth: -1, billMonth: 0, distanceM: 0, state: "off" } as BusCardState,
   lodgeParking: EMPTY_LODGE_PARKING,
+  lodgeSeats: EMPTY_LODGE_SEATS,
   runReplaced: { seq: 0, from: NULL_ENTITY, to: NULL_ENTITY } as RunReplaced,
   drawRun: { active: false, bowl: false, groomed: true, guns: false, lights: false } as DrawRun,
   mergeCard: { shown: false, building: { index: 0, version: 0 }, name: "", area: "", tier: -1, allowedMask: 0, refusal: 0, state: 6, outcome: 0, charge: [], monthly: [], near: false, geometry: true, reachM: 0, affordMask: 0 } as MergeCardState,
@@ -1931,6 +1965,8 @@ export const lifts$: ValueBinding<readonly LiftRow[]> = bindValue<readonly LiftR
 export const problems$: ValueBinding<readonly ProblemRow[]> = bindValue<readonly ProblemRow[]>(GROUP, BINDING.problems, FALLBACK.problems);
 /** The car spaces of every active road lodge. Panel only, and only the Guests view subscribes it (no Demand). */
 export const lodgeParking$: ValueBinding<readonly LodgeParkingRow[]> = bindValue<readonly LodgeParkingRow[]>(GROUP, BINDING.lodgeParking, FALLBACK.lodgeParking);
+/** Contract 80: the seats and people inside of every active own lodge. Panel only, and only the Guests view subscribes it (no Demand). */
+export const lodgeSeats$: ValueBinding<readonly LodgeSeatRow[]> = bindValue<readonly LodgeSeatRow[]>(GROUP, BINDING.lodgeSeats, FALLBACK.lodgeSeats);
 /** Contract 32: the last re-emitted run (HubPanel moves the focus to the new entity). */
 export const runReplaced$: ValueBinding<RunReplaced> = bindValue<RunReplaced>(GROUP, BINDING.runReplaced, FALLBACK.runReplaced);
 /** Contract 33 (70: the Trail tile): the option row (the Runs view shows it while the trail tool is open). */

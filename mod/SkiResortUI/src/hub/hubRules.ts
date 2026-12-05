@@ -11,7 +11,7 @@ import {
   TICKET_GATE, TRIP_PLANNER_UNKNOWN, entityId, sameEntity,
 } from "../bindings";
 import type {
-  BuildItem, BuildItemId, CityStats, LiftRow, ProblemRow, ResortLive, ResortRow, RunKind, RunLive, RunRow, SkiDayArea, SkiDayState,
+  BuildItem, BuildItemId, CityStats, LiftRow, LodgeSeatRow, ProblemRow, ResortLive, ResortRow, RunKind, RunLive, RunRow, SkiDayArea, SkiDayState,
 } from "../bindings";
 
 
@@ -1412,6 +1412,74 @@ export function guestBarParts(value: number, max: number): [number, number] {
   if (!(value >= 0)) return [0, 1];
   const v = Math.min(m, Math.round(value));
   return [v, m - v];
+}
+
+// ---- 1.1 T345b (contract 80): the Lodge seats fold ---------------------------------------------------------------------------------------
+
+/** A seat row's bar: integer flex-grow [fill, rest]. The fill is the people inside, clamped at the seats (over full is a full bar: the value
+ *  says it). Unknown people inside (-1) or no seats (0, -1) give an empty track [0, 1]. */
+export function seatBarParts(inside: number, seats: number): [number, number] {
+  if (!(seats > 0) || !(inside >= 0) || !Number.isFinite(seats) || !Number.isFinite(inside)) return [0, 1];
+  const total = Math.round(seats);
+  const fill = Math.min(total, Math.round(inside));
+  return [fill, total - fill];
+}
+
+/** The share of the seats taken, in whole percent (half rounds up), over full included (112 of 100 = 112). -1 = unknown (people inside
+ *  unknown, or no seats). */
+export function seatPercent(inside: number, seats: number): number {
+  if (!(seats > 0) || !(inside >= 0) || !Number.isFinite(seats) || !Number.isFinite(inside)) return -1;
+  return Math.floor((200 * inside + seats) / (2 * seats));
+}
+
+/** The fold header's total: the people inside over the seats of the rows whose people inside are known. -1 / -1 while none is known. */
+export function seatTotals(rows: readonly LodgeSeatRow[] | null | undefined): { inside: number; seats: number } {
+  let inside = 0, seats = 0, known = 0;
+  for (const r of rows ?? []) {
+    if (!r || !(r.inside >= 0) || !(r.seats > 0)) continue;
+    inside += r.inside;
+    seats += r.seats;
+    known++;
+  }
+  return known > 0 ? { inside, seats } : { inside: -1, seats: -1 };
+}
+
+/** Which lines a seat row's tooltip shows, in order (the view renders each branch's own <LocText>). A line whose number is -1 is skipped,
+ *  never a fake 0. "overFull" and "lever" show while the lodge is over full now or was at its fullest today; "noArrivals" on a lodge that
+ *  takes none. */
+export interface SeatTipParts {
+  full: boolean;
+  split: boolean;
+  fullest: boolean;
+  sinceLoad: boolean;
+  perMonth: boolean;
+  overFull: boolean;
+  lever: boolean;
+  noArrivals: boolean;
+}
+
+export function seatOverFull(r: LodgeSeatRow): boolean {
+  return r.seats > 0 && (r.inside > r.seats || r.fullest > r.seats);
+}
+
+export function seatTipParts(r: LodgeSeatRow): SeatTipParts {
+  const fullest = r.fullest >= 0 && r.fullestMin >= 0;
+  const over = seatOverFull(r);
+  return {
+    full: seatPercent(r.inside, r.seats) >= 0,
+    split: r.inside >= 0 && r.skiers >= 0,
+    fullest,
+    sinceLoad: fullest && r.sinceLoad,
+    perMonth: r.perMonth >= 0,
+    overFull: over,
+    lever: over,
+    noArrivals: !r.road,
+  };
+}
+
+/** The people inside who are not skiers at lunch (town visitors, skiers we do not hold). -1 = unknown. */
+export function seatOthers(r: LodgeSeatRow): number {
+  return r.inside >= 0 && r.skiers >= 0 ? Math.max(0, r.inside - r.skiers) : -1;
 }
 
 /** The smallest full-bar scale, so 2 guests no longer fill the bar. */

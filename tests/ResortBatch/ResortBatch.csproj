@@ -96,6 +96,8 @@
     <Compile Include="SkiDayTimingTests.cs" />
     <!-- 1.1 T342: the day ledger (pure: System + Unity.Mathematics). The resident half is in LiftBatch (needs SkiAbilityRules). -->
     <Compile Include="ResortDayTests.cs" />
+    <Compile Include="SeatRulesTests.cs" />
+    <Compile Include="../../mod/SkiResortMod/Systems/SeatRules.cs" Link="SeatRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiResortDayRules.cs" Link="SkiResortDayRules.cs" />
     <!-- 1.1 T321 (H-D): the chirp rules (pure: System only). -->
     <Compile Include="ChirpRulesTests.cs" />

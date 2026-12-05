@@ -15,6 +15,11 @@
 // Own system and own job handle (not SkiDaySystem's chain), so vanilla readers of LocationVisitor never wait on the claim chain. SkiDaySystem
 // hands over the claimed citizens and its lodge list after each completed pass (Refresh, main thread). The job writes only the buffers of our
 // lodge entities.
+// Lodge seats (1.1 T345b, contract 80, docs/research/1.1/T345-DESIGN.md): the same job also reads, per lodge, vanilla's own numbers for the
+// hub's "Lodge seats" fold: the capacity (LeisureUtils.TryGetProviderCapacity, the call behind the info panel's Park visitors row), the people
+// inside (the buffer length after the trim: our lodges carry no ride queue, so it is LeisureUtils.CountPresent) and the park visitor
+// counter (ParkVisitorCounter, saved by the game). Fold keeps them per lodge with the fullest moment of the ledger day (SeatRules, memory
+// only). Read-only lookups in the existing job: no new hook, no sync point, nothing saved.
 // Logs: ARMED once per load; "SkiDays [lunch] first pass" once per load; "SkiDays [lunch] day N" per game day with Diagnostics on.
 
 using System;
@@ -23,6 +28,9 @@ using System.Text;
 using Colossal.Serialization.Entities;
 using Game;
 using Game.Buildings;
+using LeisureUtils = Game.Citizens.LeisureUtils;
+using Game.Common;
+using Game.Prefabs;
 using Game.Simulation;
 using Unity.Burst;
 using Unity.Collections;
@@ -45,6 +53,38 @@ namespace SkiResortMod.Systems
         private bool m_InFlight, m_HasRefresh, m_ArmedLogged, m_FirstLogged, m_ErrorLogged;
         private int m_KeepPermille, m_EmptyRefreshes;
 
+        // ---- lodge seats (T345b) ----
+        private SimulationSystem m_Simulation;
+        private EntityQuery m_TimeDataQuery;
+        private ComponentLookup<PrefabRef> m_PrefabLookup;
+        private BufferLookup<InstalledUpgrade> m_UpgradeLookup;
+        private ComponentLookup<VisitLocationData> m_VisitLocationLookup;
+        private ComponentLookup<AmusementRideData> m_RideDataLookup;
+        private ComponentLookup<ParkVisitorCounter> m_CounterLookup;
+        private NativeList<int4> m_SeatReads;   // per lodge after the last job: x seats (-1 = none), y visitors this month (-1 = no counter), z last month, w the counter's month
+        private readonly Dictionary<Entity, SeatStat> m_Seat = new Dictionary<Entity, SeatStat>();
+        private readonly List<Entity> m_SeatGone = new List<Entity>(4);
+        private SeatDay m_SeatDay;
+        private int m_FoldPass;
+
+        /// <summary>One lodge's seats at the last pass (the hub's `lodgeSeats` row). -1 = not known.</summary>
+        internal struct SeatStat
+        {
+            public int Seats, Inside, Skiers, Fullest, FullestMin, PerMonth, Pass;
+
+            public bool SameAs(in SeatStat o) => Seats == o.Seats && Inside == o.Inside && Skiers == o.Skiers && Fullest == o.Fullest &&
+                                                 FullestMin == o.FullestMin && PerMonth == o.PerMonth;
+        }
+
+        /// <summary>Moves when any lodge's seat numbers, the set of lodges listed or the ledger day's "since load" flag changed.</summary>
+        internal int SeatRevision { get; private set; }
+
+        /// <summary>The ledger day of the fullest-today peaks began before the load (those peaks are "since load").</summary>
+        internal bool SeatsSinceLoad => m_SeatDay.SinceLoad;
+
+        /// <summary>The seat numbers of a lodge at the last pass. False before its first pass (a lodge just built, a load, ski days blocked).</summary>
+        internal bool TryGetSeat(Entity lodge, out SeatStat stat) => m_Seat.TryGetValue(lodge, out stat);
+
         private sealed class LodgeDay
         {
             public string Name;
@@ -66,6 +106,14 @@ namespace SkiResortMod.Systems
             m_Claimed = new NativeParallelHashSet<Entity>(256, Allocator.Persistent);
             m_LodgeEntities = new NativeList<Entity>(16, Allocator.Persistent);
             m_Stats = new NativeList<int4>(16, Allocator.Persistent);
+            m_SeatReads = new NativeList<int4>(16, Allocator.Persistent);
+            m_Simulation = World.GetOrCreateSystemManaged<SimulationSystem>();
+            m_TimeDataQuery = GetEntityQuery(ComponentType.ReadOnly<TimeData>());
+            m_PrefabLookup = GetComponentLookup<PrefabRef>(true);
+            m_UpgradeLookup = GetBufferLookup<InstalledUpgrade>(true);
+            m_VisitLocationLookup = GetComponentLookup<VisitLocationData>(true);
+            m_RideDataLookup = GetComponentLookup<AmusementRideData>(true);
+            m_CounterLookup = GetComponentLookup<ParkVisitorCounter>(true);
             m_KeepPermille = SkiDayRules.LunchKeepPermille(SkiCatalog.LunchSeatRatio);
             Mod.Log.Info($"{nameof(SkiDayLunchShareSystem)} created (1.0.5: keeps {m_KeepPermille / 10.0:0.0} % of the claimed skiers in a lodge's " +
                          "LocationVisitor buffer, the lunch crowd)");
@@ -77,6 +125,7 @@ namespace SkiResortMod.Systems
             if (m_Claimed.IsCreated) m_Claimed.Dispose();
             if (m_LodgeEntities.IsCreated) m_LodgeEntities.Dispose();
             if (m_Stats.IsCreated) m_Stats.Dispose();
+            if (m_SeatReads.IsCreated) m_SeatReads.Dispose();
             base.OnDestroy();
         }
 
@@ -88,6 +137,10 @@ namespace SkiResortMod.Systems
             m_Claimed.Clear();
             m_LodgeEntities.Clear();
             m_Stats.Clear();
+            m_SeatReads.Clear();
+            m_Seat.Clear();
+            m_SeatDay = default;
+            SeatRevision++;
             m_Seats.Clear();
             m_Names.Clear();
             m_Day.Clear();
@@ -142,15 +195,34 @@ namespace SkiResortMod.Systems
                                  "(town visitors + lunch skiers) / seats; in memory only");
                 }
                 if (m_LodgeEntities.Length == 0)
+                {
+                    if (m_Seat.Count > 0)
+                    {
+                        m_Seat.Clear();   // every lodge is gone: no stale seat rows
+                        SeatRevision++;
+                    }
                     return;
+                }
                 m_Stats.ResizeUninitialized(m_LodgeEntities.Length);
+                m_SeatReads.ResizeUninitialized(m_LodgeEntities.Length);
                 m_VisitorLookup.Update(this);
+                m_PrefabLookup.Update(this);
+                m_UpgradeLookup.Update(this);
+                m_VisitLocationLookup.Update(this);
+                m_RideDataLookup.Update(this);
+                m_CounterLookup.Update(this);
                 var job = new LunchJob
                 {
                     Lodges = m_LodgeEntities.AsArray(),
                     Claimed = m_Claimed,
                     Visitors = m_VisitorLookup,
                     Stats = m_Stats.AsArray(),
+                    SeatReads = m_SeatReads.AsArray(),
+                    Prefabs = m_PrefabLookup,
+                    Upgrades = m_UpgradeLookup,
+                    VisitLocations = m_VisitLocationLookup,
+                    RideDatas = m_RideDataLookup,
+                    Counters = m_CounterLookup,
                     KeepPermille = m_KeepPermille,
                 };
                 m_Handle = job.Schedule(Dependency);
@@ -175,6 +247,16 @@ namespace SkiResortMod.Systems
             long removed = 0;
             int lodgesWithBuffer = 0, kept = 0, town = 0;
             int day = SkiDayRules.DayKey(m_TimeSystem.year, m_TimeSystem.normalizedDate, m_TimeSystem.daysPerYear);
+            // T345b: the ledger day (05:00 roll) of the fullest-today peaks, the minute stamp and the visitors-per-month clock.
+            uint frame = m_Simulation.frameIndex;
+            float tod = m_TimeSystem.normalizedTime;
+            bool clearPeaks = m_SeatDay.Step(SkiResortDayRules.DayStartFrame(frame, tod), SkiResortDayRules.HoursIntoDay(tod));
+            int minute = SkiResortDayRules.MinuteOf(tod);
+            bool haveMonths = m_TimeDataQuery.TryGetSingleton(out TimeData timeData);
+            double months = haveMonths ? SeatRules.MonthsSinceStart(frame, timeData.m_FirstFrame, timeData.TimeOffset) : 0.0;
+            bool seatsMoved = clearPeaks;
+            int pass = ++m_FoldPass;
+            int listed = 0;
             if (day != m_DayKey)
             {
                 LogDay();
@@ -191,6 +273,26 @@ namespace SkiResortMod.Systems
                 kept += s.y;
                 town += s.x - s.y;
                 Entity lodge = m_LodgeEntities[i];
+                if (i < m_SeatReads.Length)
+                {
+                    int4 r = m_SeatReads[i];
+                    m_Seat.TryGetValue(lodge, out SeatStat prev);
+                    var st = new SeatStat
+                    {
+                        Seats = r.x,
+                        Inside = s.x,
+                        Skiers = s.y,
+                        Fullest = clearPeaks ? -1 : prev.Pass == 0 ? -1 : prev.Fullest,
+                        FullestMin = clearPeaks ? -1 : prev.Pass == 0 ? -1 : prev.FullestMin,
+                        PerMonth = haveMonths && r.y >= 0 ? SeatRules.VisitorsPerMonth(r.y, r.z, r.w, months) : -1,
+                        Pass = pass,
+                    };
+                    SeatRules.PeakUpdate(ref st.Fullest, ref st.FullestMin, st.Inside, minute);
+                    if (prev.Pass == 0 || !st.SameAs(prev))
+                        seatsMoved = true;
+                    m_Seat[lodge] = st;
+                    listed++;
+                }
                 if (!m_Day.TryGetValue(lodge, out LodgeDay d))
                 {
                     d = new LodgeDay { Name = i < m_Names.Count ? m_Names[i] : "?", Seats = i < m_Seats.Count ? m_Seats[i] : 0 };
@@ -208,6 +310,20 @@ namespace SkiResortMod.Systems
                 if (d.Seats > 0 && s.x > d.Seats)
                     d.OverFull++;
             }
+            if (m_Seat.Count > listed)
+            {
+                m_SeatGone.Clear();
+                foreach (KeyValuePair<Entity, SeatStat> pair in m_Seat)
+                {
+                    if (pair.Value.Pass != pass)
+                        m_SeatGone.Add(pair.Key);
+                }
+                for (int g = 0; g < m_SeatGone.Count; g++)
+                    m_Seat.Remove(m_SeatGone[g]);
+                seatsMoved = true;
+            }
+            if (seatsMoved)
+                SeatRevision++;
             m_RemovedThisLoad += removed;
             if (!m_FirstLogged && (removed > 0 || kept > 0))
             {
@@ -249,6 +365,12 @@ namespace SkiResortMod.Systems
             [ReadOnly] public NativeParallelHashSet<Entity> Claimed;
             public BufferLookup<LocationVisitor> Visitors;
             public NativeArray<int4> Stats;
+            public NativeArray<int4> SeatReads;
+            [ReadOnly] public ComponentLookup<PrefabRef> Prefabs;
+            [ReadOnly] public BufferLookup<InstalledUpgrade> Upgrades;
+            [ReadOnly] public ComponentLookup<VisitLocationData> VisitLocations;
+            [ReadOnly] public ComponentLookup<AmusementRideData> RideDatas;
+            [ReadOnly] public ComponentLookup<ParkVisitorCounter> Counters;
             public int KeepPermille;
 
             public void Execute()
@@ -256,6 +378,18 @@ namespace SkiResortMod.Systems
                 for (int i = 0; i < Lodges.Length; i++)
                 {
                     Entity lodge = Lodges[i];
+                    // T345b: vanilla's capacity (the info panel's call) and the park visitor counter. -1 = none.
+                    int seats = -1, thisMonth = -1, lastMonth = 0, counterMonth = 0;
+                    if (Prefabs.TryGetComponent(lodge, out PrefabRef prefabRef) &&
+                        LeisureUtils.TryGetProviderCapacity(lodge, prefabRef.m_Prefab, ref Prefabs, ref Upgrades, ref VisitLocations, ref RideDatas, out int capacity))
+                        seats = capacity;
+                    if (Counters.TryGetComponent(lodge, out ParkVisitorCounter counter))
+                    {
+                        thisMonth = counter.m_CurrentMonthVisitors;
+                        lastMonth = counter.m_LastMonthVisitors;
+                        counterMonth = counter.m_CurrentMonth;
+                    }
+                    SeatReads[i] = new int4(seats, thisMonth, lastMonth, counterMonth);
                     if (!Visitors.HasBuffer(lodge))
                     {
                         Stats[i] = new int4(-1, 0, 0, 0);
