@@ -324,7 +324,8 @@
     const theme = props.theme || {};
     return h(Tag, Object.assign(rest(props), {
       // the game REPLACES the button theme when theme.button is set: no stand-in padding on themed buttons (tiles, chips)
-      className: cx(theme.button ? null : "h-btn", props.variant === "icon" && "h-iconbtn", theme.button, props.selected && "h-selected", props.className),
+      // variant="icon" is the game's IconButton (icon-button.module.scss): no box, 24 rem, the icon in --iconColor (round 2)
+      className: cx(theme.button || props.variant === "icon" ? null : "h-btn", props.variant === "icon" && "h-iconbtn", theme.button, props.selected && "h-selected", props.className),
       onClick: (e) => { if (props.onSelect) props.onSelect(); if (props.onClick) props.onClick(e); },
       title: typeof props.tooltipLabel === "string" ? props.tooltipLabel : undefined,
     }), props.src && props.variant === "icon" ? iconOf(props) : props.children);
@@ -343,14 +344,16 @@
     const tip = props.tooltip;
     const child = React.Children.only(props.children);
     const cp = child.props || {};
-    const enter = (e) => { const r = e.currentTarget.getBoundingClientRect(); setAt({ left: r.left, top: r.bottom }); if (cp.onMouseEnter) cp.onMouseEnter(e); };
+    // direction "up" (round 2): the balloon's bottom sits at the child's top
+    const enter = (e) => { const r = e.currentTarget.getBoundingClientRect(); setAt({ left: r.left, top: props.direction === "up" ? r.top : r.bottom }); if (cp.onMouseEnter) cp.onMouseEnter(e); };
     const leave = (e) => { setAt(null); if (cp.onMouseLeave) cp.onMouseLeave(e); };
     const shown = at && tip != null && !props.disabled;
     return h(React.Fragment, null,
       React.cloneElement(child, { onMouseEnter: enter, onMouseLeave: leave }),
       shown ? ReactDOM.createPortal(h("span", {
         className: cx("h-tip", props.direction && "h-tip-" + props.direction),
-        style: { position: "fixed", left: at.left + "px", top: at.top + "px", maxWidth: "420rem", whiteSpace: "normal", zIndex: 10000 },
+        style: { position: "fixed", left: at.left + "px", top: at.top + "px", maxWidth: "420rem", whiteSpace: "normal", zIndex: 10000,
+          transform: props.direction === "up" ? "translateY(-100%)" : undefined, marginTop: props.direction === "up" ? "-6rem" : undefined },
       }, tip), document.body) : null);
   }
   function Panel(props) {
@@ -426,7 +429,9 @@
       ".h-ddbarrier{position:fixed;left:0;top:0;right:0;bottom:0;z-index:9998}" +
       ".h-ddpopup{position:fixed;z-index:9999;background:rgba(20,26,38,0.98);border:1px solid rgba(255,255,255,0.15);border-radius:4rem;padding:4rem 0;color:var(--normalTextColor);box-shadow:0 6rem 18rem rgba(0,0,0,0.5)}" +
       ".h-ddpopup .h-dditem{display:flex;padding:6rem 12rem}.h-ddpopup .h-dditem:hover{background:var(--hoverColorNormal)}" +
-      ".h-btn.h-iconbtn{padding:4rem}" +
+      // :where() keeps these at zero specificity, so the hub's own class (e.g. .headerButton) sizes the button as in game
+      ":where(.h-iconbtn){position:relative;width:24rem;height:24rem;display:flex;justify-content:center;align-items:center;background:none;border:0;padding:0;margin:0;cursor:pointer;color:var(--iconColor)}" +
+      ":where(.h-iconbtn) .h-btn-icon{width:var(--iconWidth,100%);height:var(--iconHeight,100%);background-color:var(--iconColor,currentColor)}" +
       ".h-btn-icon{display:block;width:100%;height:100%;object-fit:contain;mask-size:contain;mask-position:center;mask-repeat:no-repeat;background-color:currentColor}";
     const el = document.createElement("style"); el.textContent = css; document.head.appendChild(el);
   })();

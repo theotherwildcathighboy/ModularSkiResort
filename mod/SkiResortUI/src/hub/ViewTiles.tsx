@@ -1,6 +1,7 @@
 /*
  * src/hub/ViewTiles.tsx - the tiles: they are the navigation.
  * `div.tileRow` with one cs2/ui Button per HUB_VIEWS entry (selected = on). A click sets the local view$. A value change never changes a tile's size.
+ * hubui round 2: the History tile holds only a glyph, so it gives width to the Money tile (a six-digit signed sum fits at every text scale).
  * The Money tile's "≈" sits in a fixed trailing slot (a corner mark overlapped the last digit at 130-150 % text). The History tile shows a glyph,
  * never a number: it must not subscribe `history`, which only the History view observes. Not linked: Runs and Lifts show totals.
  * Panel file (hub gate). It subscribes resorts$, selectedResort$, resortLive$ and city$ (the month's name in the Guests tooltip), and the local view$.
@@ -141,7 +142,7 @@ export function ViewTiles({ tilesRef }: { tilesRef: RefObject<HTMLDivElement> })
           <Tip key={v} tip={row ? tileTip(v, row, l, unlinked, city.month, t) : undefined}>
             <Button
               focusKey={FOCUS_DISABLED}
-              theme={{ button: cx(styles.tile, on && styles.tileOn) }}
+              theme={{ button: cx(styles.tile, on && styles.tileOn, v === "money" && styles.tileWide, v === "history" && styles.tileNarrow) }}
               selected={on}
               onSelect={() => { if (!on) view$.update(v); }}
             >

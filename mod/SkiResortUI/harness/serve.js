@@ -11,11 +11,13 @@ const fs = require("fs");
 const path = require("path");
 
 const ROOT = path.resolve(__dirname, "..");
+// Our own game shots (docs-site), used as the backdrop behind the panel: /backdrop/snow.jpg and /backdrop/night.jpg.
+const SHOTS = path.resolve(ROOT, "..", "..", "docs-site", "public", "shots");
 const PORT = Number(process.argv[2] || process.env.PORT || 5173);
 const GAME_UI = process.env.CS2_UI_DIR ||
   "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Cities Skylines II\\Cities2_Data\\Content\\Game\\UI";
 const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8",
-  ".css": "text/css; charset=utf-8", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".txt": "text/plain; charset=utf-8" };
+  ".css": "text/css; charset=utf-8", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".txt": "text/plain; charset=utf-8" };
 
 function send(res, code, body, type) {
   res.writeHead(code, { "Content-Type": type || "text/plain; charset=utf-8", "Cache-Control": "no-store" });
@@ -59,6 +61,9 @@ http.createServer((req, res) => {
   const url = decodeURIComponent((req.url || "/").split("?")[0]);
   if (url === "/" ) { res.writeHead(302, { Location: "/harness/" }); return res.end(); }
   if (url === "/game/index.css") return stream(res, path.join(GAME_UI, "index.css"));
+  // hubui round 2: the game view behind the panel (our own game shots from docs-site, not vanilla art). index.html picks one by ?bg=.
+  const bg = /^\/backdrop\/(snow|night)\.jpg$/.exec(url);
+  if (bg) return stream(res, path.join(SHOTS, bg[1] === "snow" ? "hub.jpg" : "night-runs.jpg"));
   const a = /^\/assetdb\/([0-9a-f]{32})$/.exec(url);
   if (a) { const f = ASSETDB.get(a[1]); return f ? stream(res, f) : send(res, 404, "not a mirrored icon"); }
   const m = /^\/(?:game\/|harness\/)?(Media|Fonts|Static)\/(.+)$/.exec(url);

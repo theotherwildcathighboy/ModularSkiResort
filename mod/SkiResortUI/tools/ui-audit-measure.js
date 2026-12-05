@@ -2,7 +2,8 @@
  * tools/ui-audit-measure.js - T202 audit probe (round 2, 2026-11-16). Page-side source: test-hub-layout.js --measure reads this file
  * and evaluates it in the harness page after a shot's state is set. Nothing here ships. It returns one JSON object per state:
  *   controls: every drawn control in #stage (button, role=button, or a cursor: pointer box that is not inside another one), with its
- *             class names (module hash cut), text, box in rem, padding, font size, radius, background and text color
+ *             class names (module hash cut), text, box in rem, padding, font size, radius, background (color and, since hubui round 2,
+ *             image: the selected gradient) and text color
  *   fonts:    every distinct font size (rem) that draws text, with the classes that use it
  *   colors:   every distinct text color that draws text, with the classes that use it
  * Sizes are in rem (the game's rule: 1 rem = 1 px at 1080p, 2 px at 2160p), so 1080 and 2160 compare 1:1.
@@ -24,7 +25,7 @@
     const r = e.getBoundingClientRect(), s = getComputedStyle(e);
     controls.push({ cls: cls(e), tag: e.tagName.toLowerCase(), text: (e.textContent || "").trim().replace(/\s+/g, " ").slice(0, 28),
       h: R(r.height), w: R(r.width), x: R(r.left), y: R(r.top), pad: [s.paddingTop, s.paddingRight, s.paddingBottom, s.paddingLeft].map(R).join(" "),
-      font: R(s.fontSize), radius: R(s.borderTopLeftRadius), bg: s.backgroundColor, color: s.color,
+      font: R(s.fontSize), radius: R(s.borderTopLeftRadius), bg: s.backgroundColor, img: s.backgroundImage !== "none" ? s.backgroundImage : "", color: s.color,
       border: s.borderTopWidth !== "0px" ? `${R(s.borderTopWidth)} ${s.borderTopColor}` : "" });
   }
   const fonts = {}, colors = {};

@@ -40,6 +40,7 @@ import { GLADE_STOPS, PLANNER_STEPS, plannerStepIndex, rejectSummary } from "./h
 import type { PlannerStep } from "./hubRules";
 import { HUB_FMT, HUB_LOC, LIFT_TYPE, QUICK_REJECT_TEXT, QUICK_SITE_TEXT, gladeLevelEntry, sentKeyEntry } from "./hubText";
 import { BandMarker, CheckBox, Divider, Glyph, LocText, Tip, TipLines, cx, numArg, slopeArg, useUnits } from "./parts";
+import { toolHoverProps } from "./hubState";
 import { TOOL_GLYPH } from "./hubIcons";
 import { EU_CLASS, euCounts, isEuropean } from "./units";
 import { Slider } from "./Slider";
@@ -97,8 +98,8 @@ export function QuickRunsChip({ t }: { t: Translate }): JSX.Element {
       : t(HUB_LOC.quickToolTip);
   // hubui (2026-12-04): a strip tool icon button (BuildStrip TreeToolSet); the name leads the tooltip
   return (
-    <div className={cx(styles.toolCell, styles.toolCellNext)} data-tool="planner">
-      <Tip tip={<TipLines lines={[t(HUB_LOC.quickTool), fact]} />}>
+    <div className={cx(styles.toolCell, styles.toolCellNext)} data-tool="planner" {...toolHoverProps("planner")}>
+      <Tip tip={<TipLines lines={[t(HUB_LOC.quickTool), fact]} />} up>
         <Button
           focusKey={FOCUS_DISABLED}
           disabled={!available && !active}

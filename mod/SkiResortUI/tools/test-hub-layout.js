@@ -37,7 +37,7 @@
 *            --height=1080|1440|2160   one size     --scenario=<regex>   only the scenarios it matches (case-insensitive; a partial run)
 *            --workers=<n>   browsers in parallel  --no-wait   fail (exit 3) when another run holds the lock, instead of waiting
 *            --fixed-settle   the old fixed waits in settle(), to cross-check a doubt about the quiet condition
-*          node tools/test-hub-layout.js --shots=<dir> [--before | --list=t142 | --list=intuitive | --list=merge | --list=merge2 | --list=tips | --list=icons | --list=icons2 | --list=tiers | --list=polish | --list=r1f | --list=r2b | --list=plantext | --list=r2hub | --list=r2fix | --list=r2views | --list=r3sliders | --list=r3price | --list=l3 | --list=t6map | --list=wave4map | --list=t328map | --list=t337map | --list=hubui]   # the harness screenshots listed in SHOTS / BEFORE / T142
+*          node tools/test-hub-layout.js --shots=<dir> [--before | --list=t142 | --list=intuitive | --list=merge | --list=merge2 | --list=tips | --list=icons | --list=icons2 | --list=tiers | --list=polish | --list=r1f | --list=r2b | --list=plantext | --list=r2hub | --list=r2fix | --list=r2views | --list=r3sliders | --list=r3price | --list=l3 | --list=t6map | --list=wave4map | --list=t328map | --list=t337map | --list=hubui | --list=hubui2]   # the harness screenshots listed in SHOTS / BEFORE / T142
 * The harness is not the game's chrome (harness/README.md). The panel frame is a stand-in. So the report prints the smallest slack
 * (rem of content height left) next to the verdict.
 */
@@ -724,14 +724,41 @@ for (const h of [1080, 2160]) {
   );
 }
 
+// Hub UI polish round 2 (r8/hubui, 2026-12-04): the harness draws the game's panel frame over a game view (bg: snow by default, night).
+// All six views, an open fold, the problems popover, locked tiles, unavailable tools, a tool hover (its name in the dock line), and
+// whole-viewport shots over bright snow and at night. `--list=hubui2` picks this list.
+const HUBUI2 = [];
+{
+  const IDLE = "Ash Flat, no tool on (runs, lifts, problems)";
+  const LOCKED = "Ash Flat, locked tiles, tools unavailable";
+  const TOOLS = '.h-panel [class*="sr-toolButton_"]';
+  const VIEWS = ["attraction", "trails", "lifts", "guests", "finance", "history"];
+  VIEWS.forEach((v, i) => HUBUI2.push([`r0${i + 1}-view-${v}-2160`, 2160, { scenario: ASH, view: i, tab: "trails" }]));
+  HUBUI2.push(
+    ["r07-fold-finance-open-2160", 2160, { scenario: ASH, view: 4, tab: "trails", fold: 0 }],
+    ["r08-problems-popover-2160", 2160, { scenario: ASH, view: 0, tab: "trails", problems: 1 }],
+    ["r09-locked-tiles-buildings-2160", 2160, { scenario: LOCKED, view: 0, tab: "buildings", crop: "buildFooter" }],
+    ["r10-tools-unavailable-2160", 2160, { scenario: LOCKED, view: 0, tab: "trails", crop: "buildFooter" }],
+    ["r11-tool-hover-2160", 2160, { scenario: IDLE, view: 0, tab: "trails", crop: "buildFooter", hoverSel: TOOLS, hoverIdx: 1 }],
+    ["r12-dock-trails-1080", 1080, { scenario: ASH, view: 0, tab: "trails", crop: "buildFooter" }],
+    ["r13-dock-lifts-2160", 2160, { scenario: ASH, view: 0, tab: "lifts", crop: "buildFooter" }],
+    ["r14-dock-buildings-2160", 2160, { scenario: ASH, view: 0, tab: "buildings", crop: "buildFooter" }],
+    ["r15-hub-closed-2160", 2160, { scenario: IDLE, view: 0, tab: "trails", chevron: 1 }],
+    ["r16-whole-snow-1080", 1080, { scenario: ASH, view: 0, tab: "trails", whole: 1 }],
+    ["r17-whole-night-1080", 1080, { scenario: ASH, view: 0, tab: "trails", whole: 1, bg: "night" }],
+    ["r18-hub-fs125-1080", 1080, { scenario: ASH, view: 0, tab: "trails", fs: 1.25 }],
+  );
+}
+
 async function shots(b, base, dir, list) {
   fs.mkdirSync(dir, { recursive: true });
   for (const [file, h, p0] of list) {
     const w = Math.round(h * 16 / 9);
     const p = Object.assign({}, p0);
-    const { drag, hover, hoverIn, hoverSel, hoverIdx, click, clickRange, clickRun, clickLift, clickInLift, hoverPlot, whole, iconMode, scrollY, scrollIn, scrollInY, crop, chevron } = p;
-    delete p.clickRun; delete p.clickLift; delete p.clickInLift; delete p.drag; delete p.hoverIdx; delete p.hover; delete p.hoverIn; delete p.hoverSel; delete p.click; delete p.clickRange; delete p.hoverPlot; delete p.whole; delete p.iconMode; delete p.scrollY; delete p.scrollIn; delete p.scrollInY; delete p.crop; delete p.chevron;
+    const { drag, hover, hoverIn, hoverSel, hoverIdx, click, clickRange, clickRun, clickLift, clickInLift, hoverPlot, whole, iconMode, scrollY, scrollIn, scrollInY, crop, chevron, bg } = p;
+    delete p.clickRun; delete p.clickLift; delete p.clickInLift; delete p.drag; delete p.hoverIdx; delete p.hover; delete p.hoverIn; delete p.hoverSel; delete p.click; delete p.clickRange; delete p.hoverPlot; delete p.whole; delete p.iconMode; delete p.scrollY; delete p.scrollIn; delete p.scrollInY; delete p.crop; delete p.chevron; delete p.bg;
     await open(b, base, w, h);
+    if (bg) await evalAsync(b, `(() => { document.body.classList.add(${JSON.stringify("h-bg-" + bg)}); return true; })()`, 10000);
     if (iconMode) await evalAsync(b, `(() => { window.skiResortIconMode = ${JSON.stringify(iconMode)}; return true; })()`, 10000);
     const m = await evalAsync(b, `(async () => { const p = new URLSearchParams(${JSON.stringify(new URLSearchParams(Object.assign({ clean: 1 }, p)).toString())});
       await window.SkiLayout.shot(p); return document.body.getAttribute("data-shot-ready"); })()`, 60000);
@@ -934,7 +961,7 @@ async function main() {
     const b = browsers[0];
     if (shotsArg) {
       await shots(b, base, path.resolve(shotsArg),
-        process.argv.includes("--list=hubui") ? HUBUI : process.argv.includes("--list=t337map") ? T337MAP : process.argv.includes("--list=t328map") ? T328MAP : process.argv.includes("--list=wave4map") ? WAVE4MAP : process.argv.includes("--list=t6map") ? T6MAP : process.argv.includes("--list=l3") ? L3 : process.argv.includes("--list=r3price") ? R3PRICE : process.argv.includes("--list=r3sliders-before") ? R3SLIDERS_BEFORE : process.argv.includes("--list=r3sliders") ? R3SLIDERS : process.argv.includes("--list=r3ui") ? R3UI : process.argv.includes("--list=r2fix") ? R2FIX : process.argv.includes("--list=r2tourism") ? R2TOURISM : process.argv.includes("--list=r2hub") ? R2HUB : process.argv.includes("--list=r2views") ? R2VIEWS : process.argv.includes("--list=r2sf") ? R2SF : process.argv.includes("--list=uiaudit") ? UIAUDIT : process.argv.includes("--list=plantext") ? PLANTEXT : process.argv.includes("--list=r2b") ? R2B : process.argv.includes("--list=r1f") ? R1F : process.argv.includes("--list=polish") ? POLISH : process.argv.includes("--list=icons2") ? ICONS2 : process.argv.includes("--list=tiers") ? TIERS : process.argv.includes("--list=icons") ? ICONS : process.argv.includes("--list=tips") ? TIPS616 : process.argv.includes("--list=t142") ? T142 : process.argv.includes("--list=intuitive") ? INTUITIVE : process.argv.includes("--list=merge2") ? MERGE2 : process.argv.includes("--list=merge") ? MERGE : process.argv.includes("--before") ? BEFORE : SHOTS);
+        process.argv.includes("--list=hubui2") ? HUBUI2 : process.argv.includes("--list=hubui") ? HUBUI : process.argv.includes("--list=t337map") ? T337MAP : process.argv.includes("--list=t328map") ? T328MAP : process.argv.includes("--list=wave4map") ? WAVE4MAP : process.argv.includes("--list=t6map") ? T6MAP : process.argv.includes("--list=l3") ? L3 : process.argv.includes("--list=r3price") ? R3PRICE : process.argv.includes("--list=r3sliders-before") ? R3SLIDERS_BEFORE : process.argv.includes("--list=r3sliders") ? R3SLIDERS : process.argv.includes("--list=r3ui") ? R3UI : process.argv.includes("--list=r2fix") ? R2FIX : process.argv.includes("--list=r2tourism") ? R2TOURISM : process.argv.includes("--list=r2hub") ? R2HUB : process.argv.includes("--list=r2views") ? R2VIEWS : process.argv.includes("--list=r2sf") ? R2SF : process.argv.includes("--list=uiaudit") ? UIAUDIT : process.argv.includes("--list=plantext") ? PLANTEXT : process.argv.includes("--list=r2b") ? R2B : process.argv.includes("--list=r1f") ? R1F : process.argv.includes("--list=polish") ? POLISH : process.argv.includes("--list=icons2") ? ICONS2 : process.argv.includes("--list=tiers") ? TIERS : process.argv.includes("--list=icons") ? ICONS : process.argv.includes("--list=tips") ? TIPS616 : process.argv.includes("--list=t142") ? T142 : process.argv.includes("--list=intuitive") ? INTUITIVE : process.argv.includes("--list=merge2") ? MERGE2 : process.argv.includes("--list=merge") ? MERGE : process.argv.includes("--before") ? BEFORE : SHOTS);
       return 0;
     }
     const styleFails = styleFailures();

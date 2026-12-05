@@ -617,8 +617,8 @@ function run(srcDir) {
     eq("T299 folds are independent: opening one never closes another; a click on an open one closes only it",
       [R.toggledFolds("", "a"), R.toggledFolds("a", "b"), R.toggledFolds("a,b", "a"), R.toggledFolds("a,b", "b"), R.toggledFolds("b", "b")],
       ["a", "a,b", "b", "a", ""]);
-    eq("T26.7 never a scrollbar, source facts: folds closed by default + independent folds (T299), pager always drawn, folds in Attraction (3 since T226) / Guests / Finances, no pager in Runs / Lifts (T131)",
-      [/export const FOLD_DEFAULT: Readonly<Record<string, string>> = \{\};/.test(state), /toggledFolds[(]openFold[(]cur, view[)], id[)]/.test(state),
+    eq("T26.7 never a scrollbar, source facts: folds closed by default except the Attraction view's receipt fold (hubui round 2) + independent folds (T299), pager always drawn, folds in Attraction (3 since T226) / Guests / Finances, no pager in Runs / Lifts (T131)",
+      [/export const FOLD_DEFAULT: Readonly<Record<string, string>> = \{ overview: "terrain" \};/.test(state), /toggledFolds[(]openFold[(]cur, view[)], id[)]/.test(state),
         /<div ref=\{fit\.rowRef\} className=\{styles\.pagerRow\}/.test(fit),
         (read("OverviewView.tsx").match(/<Fold\b/g) || []).length, (read("GuestsView.tsx").match(/<Fold\b/g) || []).length,
         (read("MoneyView.tsx").match(/<Fold\b/g) || []).length, /<Pager fit=\{fit\} \/>/.test(read("RunsView.tsx")), /<Pager fit=\{fit\} \/>/.test(read("LiftsView.tsx"))],
@@ -1116,7 +1116,7 @@ function run(srcDir) {
       "areaNameOpen", "buildTileActive", "buildTileLocked", "buttonOn", "fitText", "foldRow", "foldRowLast", "foldRowOpen", "hiddenKeepSpace", "histSeg",
       "histSegNext", "infoHeader", "lodgeRow", "mergeAction", "monthNow", "monthRise", "monthSale", "monthWinter", "overlayItemOn", "pagerButtonOff", "pagerButtonText", "pickerChipOn", "planRow", "planRowOff",
       "problemClickable", "problemDim", "problemMoreButton", "problemMoreOn", "rowTrashArmed", "segButtonNext", "tabButtonOn", "tileOn",
-      "mapLabel", "toolButtonOn", "toolButtonOff",
+      "mapLabel", "toolButtonOn", "toolButtonOff", "tileWide", "tileNarrow",
     ]);
     const hubDir = path.join(srcDir, "hub");
     const scssNoComments = fs.readFileSync(path.join(hubDir, "hub.module.scss"), "utf8").replace(/\/\/[^\n]*/g, "");
@@ -1438,8 +1438,27 @@ function run(srcDir) {
       const strip = ["BuildStrip.tsx", "QuickRunsControls.tsx", "CatTrackControls.tsx"].map((n) => fs.readFileSync(path.join(srcDir, "hub", n), "utf8")).join("\n");
       const toolButtons = (strip.match(/button: cx\(styles\.toolButton\b/g) || []).length;
       const toolGlyphs = (strip.match(/<Glyph src=\{TOOL_GLYPH\.\w+\} className=\{styles\.toolGlyph\} \/>/g) || []).length;
-      eq("T42.21 tool glyphs: one-color masks, well-formed, imported by TOOL_GLYPH; every strip tool button draws a TOOL_GLYPH (8 tools)",
-        [gFiles, gImported, gBad, toolButtons, toolGlyphs], [["merge.svg", "planner.svg"], ["merge.svg", "planner.svg"], [], 8, 8]);
+      // hubui round 2 (critique item 12): one family. Every own glyph is on the 24 grid, and every stroke is 2 px (the planner's trail 2.4,
+      // the tree's 1 px edge that rounds its solid tiers).
+      for (const g of gFiles) {
+        const text = fs.readFileSync(path.join(gDir, g), "utf8");
+        if (!/<svg [^>]*viewBox="0 0 24 24"/.test(text)) gBad.push(`${g}: not on the 24 grid (viewBox 0 0 24 24)`);
+        for (const m of text.matchAll(/stroke-width="([\d.]+)"/g)) {
+          if (!["2", "2.4", "1"].includes(m[1]) || (m[1] === "1" && g !== "tree.svg") || (m[1] === "2.4" && g !== "planner.svg")) gBad.push(`${g}: stroke ${m[1]} (the family's strokes are 2 px)`);
+        }
+      }
+      eq("T42.21 tool glyphs: one-color masks on the 24 grid with 2 px strokes, well-formed, imported by TOOL_GLYPH; every strip tool button draws a TOOL_GLYPH (7 tools: the Trail map button left the strip, hubui round 2)",
+        [gFiles, gImported, gBad, toolButtons, toolGlyphs], [["lifttool.svg", "merge.svg", "planner.svg", "skiway.svg", "tree.svg"], ["lifttool.svg", "merge.svg", "planner.svg", "skiway.svg", "tree.svg"], [], 7, 7]);
+    }
+    // T42.22 (hubui round 2, critique item 13) no opacity on text (DESIGN-SYSTEM section 2: dim text takes a color, --hubTextDim): no rule
+    // of the hub stylesheet sets both font-size and opacity. A glyph's opacity (no font-size) stays allowed.
+    {
+      const css = fs.readFileSync(path.join(srcDir, "hub", "hub.module.scss"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
+      const textOpacity = [];
+      for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+        if (/(^|[;\s])font-size\s*:/.test(m[2]) && /(^|[;\s])opacity\s*:/.test(m[2])) textOpacity.push(m[1].trim().replace(/\s+/g, " "));
+      }
+      eq("T42.22 no opacity on text: no hub rule sets font-size and opacity together", textOpacity, []);
     }
     eq("T42.12 icon SVGs: 10 files plus the 4 European rating icons (T162 rev. 2: green or blue, red, black, ski route), every one imported by hubIcons.ts, well-formed, colors only from the on-dark tokens", [svgs, imported, svgBad],
       [["black.svg", "blue.svg", "closed.svg", "dblack.svg", "eublack.svg", "eugreenblue.svg", "eured.svg", "euroute.svg", "green.svg", "lift.svg", "open.svg",

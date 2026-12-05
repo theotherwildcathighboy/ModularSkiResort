@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+<!-- Modular Ski Resort hub tool glyph (hubui round 2, 2026-12-04). Lift generator: a cabin on its hanger under a rising rope, redrawn on the 24 grid with a 2 px rope (the 16 px hub icon's 1.2 px rope thinned out at 18 px). The window is a hole (evenodd). Drawn as a mask (BuildStrip tool buttons), so one color: the stylesheet tints it. Our own drawing. -->
+<path d="M2 7.5 L22 2" fill="none" stroke="rgb(240,251,255)" stroke-width="2" stroke-linecap="round"/><path d="M12 4.8 V9" fill="none" stroke="rgb(240,251,255)" stroke-width="2" stroke-linecap="round"/><path fill-rule="evenodd" fill="rgb(240,251,255)" d="M8 9 H16 Q18.5 9 18.5 11.5 V19.5 Q18.5 22 16 22 H8 Q5.5 22 5.5 19.5 V11.5 Q5.5 9 8 9 Z M7.6 11.2 V14.8 H16.4 V11.2 Z"/>
+</svg>

@@ -7,7 +7,7 @@
  *
  * How: it runs `node tools/test-hub-layout.js --shots=<tmp> --list=uiaudit --measure` (20 states at 1080 and 2160, headless Chrome, the
  * harness only, no game process) and reads the measure JSON next to each shot (tools/ui-audit-measure.js). Per state it keeps, for every
- * drawn control, the height, padding, font size, radius, background, text color and border (sizes in rem), and every font size and text
+ * drawn control, the height, padding, font size, radius, background color and image (hubui round 2), text color and border (sizes in rem), and every font size and text
  * color that draws text. Positions and widths are left out: a longer label moves them without a look change.
  * A difference fails unless the baseline changes in the same commit. So a button that grows from 22.4 to 26 rem, a new font size or a
  * new text color shows as one line, not as a screenshot hunt. Run it after `npm run build` (the harness mounts build/).
@@ -34,7 +34,7 @@ function linesOf(state, m) {
     const base = `${strip(c.cls)}${c.text ? ` "${c.text}"` : ""}`;
     const n = (seen.get(base) || 0) + 1;
     seen.set(base, n);
-    out.push(`${state} | control | ${base}${n > 1 ? ` #${n}` : ""} | h=${c.h}; pad=${c.pad}; font=${c.font}; radius=${c.radius}; bg=${c.bg}; color=${c.color}; border=${c.border || "-"}`);
+    out.push(`${state} | control | ${base}${n > 1 ? ` #${n}` : ""} | h=${c.h}; pad=${c.pad}; font=${c.font}; radius=${c.radius}; bg=${c.bg}; img=${c.img || "-"}; color=${c.color}; border=${c.border || "-"}`);
   }
   for (const [f, cls] of Object.entries(m.fonts || {}).sort((a, b) => Number(a[0]) - Number(b[0]))) out.push(`${state} | font | ${f} | ${cls.map(strip).sort().join(" ")}`);
   for (const [col, cls] of Object.entries(m.colors || {}).sort()) out.push(`${state} | color | ${col} | ${cls.map(strip).sort().join(" ")}`);

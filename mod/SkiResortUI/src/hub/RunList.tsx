@@ -280,16 +280,12 @@ export const RunLine = memo(RunLineImpl, (a, b) =>
   a.onPick === b.onPick && a.onPen === b.onPen && a.onRename === b.onRename && a.onRenameClose === b.onRenameClose &&
   sameRunRow(a.row, b.row) && sameRunLive(a.live, b.live));
 
-/** The list header: the piste-map toggle (left), then the Lift / Length / Drop column labels and the pen column's spacer.
-*  It aligns with RunLine's cells (same padding, same NumCell blinds). */
-export function RunHeader({ t, samples, pisteMap }: {
-  t: Translate; samples: NumberSamples;
-  /** The piste-map toggle (RunsView owns it: it reads pisteMap$). */
-  pisteMap: JSX.Element;
-}): JSX.Element {
+/** The list header: the name column's free cell (hubui round 2: the piste-map toggle moved to its own row above), then the Lift /
+*  Length / Drop column labels and the pen column's spacer. It aligns with RunLine's cells (same padding, same NumCell blinds). */
+export function RunHeader({ t, samples }: { t: Translate; samples: NumberSamples }): JSX.Element {
   return (
     <div className={styles.listHeader}>
-      {pisteMap}
+      <div className={styles.listHeaderName} />
       <Tip tip={t(HUB_LOC.colLiftTip)}>
         <div className={styles.liftMarkSlot}>{t(HUB_LOC.colLift)}</div>
       </Tip>

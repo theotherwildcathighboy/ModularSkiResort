@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+<!-- Modular Ski Resort hub tool glyph (hubui round 2, 2026-12-04). Tree tool: one large conifer in three tiers on a short trunk, solid, so it holds at 18 px (the game's Brush glyph showed three small trees that ran together). Drawn as a mask (BuildStrip tool buttons), so one color: the stylesheet tints it. Our own drawing. -->
+<path d="M12 2 L16.5 8 H14.2 L18.5 13.5 H15.8 L20.5 19 H13.4 V22 H10.6 V19 H3.5 L8.2 13.5 H5.5 L9.8 8 H7.5 Z" fill="rgb(240,251,255)" stroke="rgb(240,251,255)" stroke-width="1" stroke-linejoin="round"/>
+</svg>

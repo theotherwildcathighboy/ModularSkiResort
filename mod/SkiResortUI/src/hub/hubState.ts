@@ -62,19 +62,34 @@ export const historyRange$ = bindLocalValue<string>("months12");
 /** "Never a scrollbar" local values (nothing sent to C#):
  *  - folds$: per view, the open folds (parts.tsx Fold), their ids joined by "," in the order they were opened. T299 (1.1): a fold
  *    stays open until the player closes it (it was an accordion, so opening one closed the other). The pager pages a view that
- *    grows taller. A view absent from the map shows FOLD_DEFAULT (all closed). "" = all closed by the player. It survives closing
+ *    grows taller. A view absent from the map shows FOLD_DEFAULT. "" = all closed by the player. It survives closing
  *    the hub. A UI reload resets it.
  *  - foldLast$: "view|id" of the fold the player toggled last. Its header carries the pager's focus class (fit.tsx useViewPager).
  *  - areaListOpen$: the header's ski-area list (HubHeader AreaList, drawn over the top of the content, not in a portal).
  *  - problemsOpen$: the problems band's +N popover (StatusBlock). Both close when the panel mounts and on an area switch. */
 export const folds$ = bindLocalValue<Readonly<Record<string, string>>>({});
-export const FOLD_DEFAULT: Readonly<Record<string, string>> = {};
+// hubui round 2 (critique item 3): the Attraction view opens on its receipt fold ("Trails, lifts and school"), the state the fixed panel
+// height was sized for (T114), so the first look is a full panel and not eleven rows over a void. Every other view starts closed.
+export const FOLD_DEFAULT: Readonly<Record<string, string>> = { overview: "terrain" };
 export const areaListOpen$ = bindLocalValue<boolean>(false);
 export const problemsOpen$ = bindLocalValue<boolean>(false);
 /** Contract 51: the Overview shows the Sync card instead of its sections (SyncCard.tsx). An area switch or a view switch closes it. */
 export const syncCardOpen$ = bindLocalValue<boolean>(false);
 
 export const foldLast$ = bindLocalValue<string>("");
+
+/** hubui round 2 (critique item 4): the build strip tool under the pointer (its hubIcons ToolGlyphName, "" = none). The strip's status
+ *  line names it at once, without the tooltip's delay. Local only, nothing sent. The strip ignores a name its shown tab does not draw
+ *  (a tool that unmounted under the pointer never gets its mouseleave). */
+export const toolHover$ = bindLocalValue<string>("");
+
+/** The mouse handlers of a strip tool's cell: they set and clear toolHover$. */
+export function toolHoverProps(name: string): { onMouseEnter: () => void; onMouseLeave: () => void } {
+  return {
+    onMouseEnter: () => { if (toolHover$.value !== name) toolHover$.update(name); },
+    onMouseLeave: () => { if (toolHover$.value === name) toolHover$.update(""); },
+  };
+}
 
 /** The view's open folds as one string (ids joined by ","; "" = none). Also the pager's reset key. */
 export function openFold(folds: Readonly<Record<string, string>> | null | undefined, view: string): string {

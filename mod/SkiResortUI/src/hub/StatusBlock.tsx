@@ -396,6 +396,8 @@ export function StatusBlock({ statusRef, problemsRef }: {
           <StatusMark row={row} live={l} />
           <div className={styles.statusText}><StatusSentence row={row} live={l} t={t} /></div>
           <div className={styles.statusSpacer} />
+          {/* hubui round 2: the snow pair's mark (the hub's snow icon as a glyph), so "64 cm · 88%" names itself */}
+          {snow && <Glyph src="Media/Game/Climate/Snow.svg" className={styles.statusSnowGlyph} />}
           {snow && l.snowEstimated && <div className={styles.statusSnowMark}>{"≈"}</div>}
           <div className={cx(styles.statusHint, (powder || snow) && styles.statusHintOn, warn && styles.statusHintWarn)}>
             {snow

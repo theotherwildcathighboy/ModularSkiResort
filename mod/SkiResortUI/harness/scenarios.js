@@ -396,6 +396,10 @@
     // r3/sliders: Ash Flat with no tool on, so a picked run shows its feature rows (the glade tool is off).
     "Ash Flat, no tool on (runs, lifts, problems)": Object.assign({}, base, { hubOpen: true, resorts, resortLive: [live, live2], selectedResort: SIGN, runs, runLive,
       lifts, problems, history, build: buildItems({ built: ["school"] }) }),
+    // hubui round 2: the states no other scenario shows: locked build tiles and tools that are not available (tree tool, lift generator).
+    "Ash Flat, locked tiles, tools unavailable": Object.assign({}, base, { hubOpen: true, resorts, resortLive: [live, live2], selectedResort: SIGN, runs, runLive,
+      lifts, problems, history, glade: Object.assign({}, glade, { available: false }), liftLine: { available: false, active: false, state: "PickBase" },
+      build: buildItems({ built: ["school"], locked: ["lodgeGrand", "patrolHQ", "baseStationGondola", "topStationGondola", "liftGondola", "baseStationTram", "topStationTram", "liftTram"] }) }),
     // r3/sliders (DECISIONS 676): a luxury lodge counted (tolerance 40), so the price tooltip says ticket tolerance is at its maximum.
     "Ash Flat, luxury lodge (price tolerance at its maximum)": Object.assign({}, base, { hubOpen: true, resorts, resortLive: [Object.assign({}, live, { lodgeBest: "lodgeSummit", priceTolerance: 40 }), live2],
       selectedResort: SIGN, runs, runLive, lifts, problems, history, build: buildItems({ built: ["school"] }) }),

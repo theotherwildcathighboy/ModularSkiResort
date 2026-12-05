@@ -36,17 +36,17 @@ import {
   chevronCancel, chevronClick, nextVariant, optionOf, pickerSets, priceFullWith, stripSlots, tabClick, tabOfDot, tabOfItem, tabOfNext, visibleIds,
 } from "./hubRules";
 import type { BuildTab, BuildingFamily, DotTarget, NextVariant, PickerSelection, PickerSet, StripRowShape } from "./hubRules";
-import { buildFamily$, buildOpen$, buildTab$, footerShape$ } from "./hubState";
+import { buildFamily$, buildOpen$, buildTab$, footerShape$, toolHover$, toolHoverProps } from "./hubState";
 import {
   ASSET_NAME, BUILD_FAMILY, BUILD_LABEL, BUILD_SHORT_RUN, BUILD_TAB, DRAW_LABEL, HUB_FMT, HUB_LOC, LIFT_TYPE, LODGE_BUILDING, NEXT_LINE1,
   RUN_TYPE, sentKeyEntry,
 } from "./hubText";
 import { AssetIcon, Glyph, LocText, Tip, TipLines, cx, numArg } from "./parts";
 import { TOOL_GLYPH } from "./hubIcons";
+import type { ToolGlyphName } from "./hubIcons";
 import { IconText } from "./iconText";
 import { CatTrackDeleteChip, CatTrackSkiWayChip } from "./CatTrackControls";
 import { QuickRunsChip } from "./QuickRunsControls";
-import { trailMapTip, useTrailMapOpen } from "./TrailMap";
 import { MergeLegend } from "./MergedFold";
 import type { TipLine } from "./parts";
 import { currentResort, resortEntries } from "./resortData";
@@ -86,7 +86,7 @@ const CANCEL_GUARD_MS = 700;
 
 /* The chevron glyphs: the folds' own (fit.tsx), so open / closed reads as a fold does. */
 const GLYPH_STRIP_OPEN = "Media/Glyphs/ThickStrokeArrowDown.svg";
-const GLYPH_STRIP_CLOSED = "Media/Glyphs/ThickStrokeArrowRight.svg";
+const GLYPH_STRIP_CLOSED = "Media/Glyphs/ThickStrokeArrowUp.svg";   // hubui round 2: the strip opens upward, so the closed chevron points up
 
 /* The Buildings-tab kinds that each draw as their own tile group. */
 const SPLIT_KINDS: readonly string[] = ["sign", "lodge", "depot", "school", "patrol"];
@@ -279,10 +279,12 @@ function labelEntry(id: BuildItemId): LocEntry {
 
 /*
  * The tab row. Buttons are cs2/ui Buttons with FOCUS_DISABLED (R15). The ONE dot shows on the tab holding it when that tab is
- * not the one shown.
+ * not the one shown. hubui round 2 (critique item 6): the tab that holds the engaged tool, while another tab is shown, carries an
+ * accent bar at its foot (liveTab), so the status line's tool name has a visible home. An absolute bar, so the tab's box model stays
+ * the chevron's (T300).
  */
-function TabBarView({ tabs, tab, dotTab, t, onTab, chevron }: {
-  tabs: readonly BuildTab[]; tab: string; dotTab: BuildTab | null; t: Translate; onTab: (id: BuildTab) => void;
+function TabBarView({ tabs, tab, dotTab, liveTab, t, onTab, chevron }: {
+  tabs: readonly BuildTab[]; tab: string; dotTab: BuildTab | null; liveTab: BuildTab | null; t: Translate; onTab: (id: BuildTab) => void;
   /* T246: the strip's own open / close control at the end of the row (collapsible footers only). */
   chevron?: { open: boolean; onClick: () => void };
 }): JSX.Element {
@@ -301,6 +303,7 @@ function TabBarView({ tabs, tab, dotTab, t, onTab, chevron }: {
             >
               <div className={styles.tabLabel}>{label}</div>
               {dotTab === id && !on && <div className={styles.buildHintDot} />}
+              {liveTab === id && !on && <div className={styles.tabLiveBar} />}
             </Button>
           </div>
         );
@@ -350,9 +353,9 @@ function MergeChip({ on, overlay, t }: { on: boolean; overlay: MergeOverlayState
   const noGeometry = on && overlay?.geometry === false;
   return (
     <div className={styles.toolSet}>
-      <div className={styles.toolCell} data-tool="merge">
+      <div className={styles.toolCell} data-tool="merge" {...toolHoverProps("merge")}>
         <Tip tip={<TipLines lines={[t(HUB_LOC.mergeOverlay), t(HUB_LOC.mergeTileFact), on && !noGeometry && t(HUB_LOC.mergeTileArmed),
-          noGeometry && <LocText entry={HUB_FMT.mergeWarnNoGeometry} args={{ M: numArg(overlay?.reachM ?? 0, Unit.Length) }} />]} />}>
+          noGeometry && <LocText entry={HUB_FMT.mergeWarnNoGeometry} args={{ M: numArg(overlay?.reachM ?? 0, Unit.Length) }} />]} />} up>
           <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.toolButton, on && styles.toolButtonOn) }} selected={on}
             onSelect={() => hubTriggers.armMergeOverlay(!on)}>
             <Glyph src={TOOL_GLYPH.merge} className={styles.toolGlyph} />
@@ -374,8 +377,8 @@ function LiftToolSet({ t }: { t: Translate }): JSX.Element {
   const fact = active ? null : !available ? t(HUB_LOC.liftToolUnavailable) : t(HUB_LOC.liftToolTip);
   return (
     <div className={styles.toolSet}>
-      <div className={styles.toolCell} data-tool="liftTool">
-        <Tip tip={<TipLines lines={[t(HUB_LOC.liftTool), fact]} />}>
+      <div className={styles.toolCell} data-tool="liftTool" {...toolHoverProps("lift")}>
+        <Tip tip={<TipLines lines={[t(HUB_LOC.liftTool), fact]} />} up>
           <Button
             focusKey={FOCUS_DISABLED}
             disabled={!available && !active}
@@ -402,13 +405,15 @@ function TreeToolSet({ t, quick }: { t: Translate; quick: boolean }): JSX.Elemen
   const fact = active ? null
     : !available ? t(sentKeyEntry(g?.reason, HUB_LOC.treesUnavailable))
       : t(HUB_LOC.treeToolTip);
-  // hubui (2026-12-04): icon buttons like vanilla's tool options (the text chips cut "Resort ...", "Delete ...", "Slope c..."). The tools
-  // that build or shape stand at the left, the two views (slope colors, trail map) at the right after the spacer.
+  // hubui (2026-12-04): icon buttons like vanilla's tool options (the text chips cut "Resort ...", "Delete ...", "Slope c..."). Round 2: the
+  // row has the other tabs' grammar (choices left, tools at the row's end): the tools that build or shape, a divider, then the one view
+  // (slope colors). The Trail map button left the strip: the header's map button is the same toggle, and its diamond read as the black rating.
   return (
     <>
+      <div className={styles.toolSpacer} />
       <div className={styles.toolSet}>
-        <div className={styles.toolCell} data-tool="tree">
-          <Tip tip={<TipLines lines={[t(HUB_LOC.treeTool), fact]} />}>
+        <div className={styles.toolCell} data-tool="tree" {...toolHoverProps("tree")}>
+          <Tip tip={<TipLines lines={[t(HUB_LOC.treeTool), fact]} />} up>
             <Button
               focusKey={FOCUS_DISABLED}
               disabled={!available && !active}
@@ -424,11 +429,10 @@ function TreeToolSet({ t, quick }: { t: Translate; quick: boolean }): JSX.Elemen
         {quick && <CatTrackDeleteChip t={t} />}
         {quick && <CatTrackSkiWayChip t={t} />}
       </div>
-      <div className={styles.toolSpacer} />
+      {quick && <div className={styles.toolSep} />}
       {quick && (
         <div className={styles.toolSet}>
           <SlopeOverlayChip t={t} />
-          <TrailMapChip t={t} />
         </div>
       )}
     </>
@@ -444,8 +448,8 @@ function SlopeOverlayChip({ t }: { t: Translate }): JSX.Element {
   const on = !!useValue(slopeOverlay$);
   const eu = useValue(gradeScheme$) === GRADE_SCHEME.European;
   return (
-    <div className={styles.toolCell} data-tool="slope">
-      <Tip tip={<TipLines lines={[t(HUB_LOC.slopeOverlay), t(eu ? HUB_LOC.slopeOverlayTipEu : HUB_LOC.slopeOverlayTip)]} />}>
+    <div className={styles.toolCell} data-tool="slope" {...toolHoverProps("slope")}>
+      <Tip tip={<TipLines lines={[t(HUB_LOC.slopeOverlay), t(eu ? HUB_LOC.slopeOverlayTipEu : HUB_LOC.slopeOverlayTip)]} />} up>
         <Button
           focusKey={FOCUS_DISABLED}
           theme={{ button: cx(styles.toolButton, on && styles.toolButtonOn) }}
@@ -453,28 +457,6 @@ function SlopeOverlayChip({ t }: { t: Translate }): JSX.Element {
           onSelect={() => hubTriggers.setSlopeOverlay(!on)}
         >
           <Glyph src={TOOL_GLYPH.slope} className={styles.toolGlyph} />
-        </Button>
-      </Tip>
-    </div>
-  );
-}
-
-/*
- * 1.1 T6: the Runs tab's Trail map chip, after Slope colors: the same toggle as the header's map button (trailMapOpen; C# owns the value).
- * focusKey={FOCUS_DISABLED} (R15).
- */
-function TrailMapChip({ t }: { t: Translate }): JSX.Element {
-  const on = useTrailMapOpen();
-  return (
-    <div className={cx(styles.toolCell, styles.toolCellNext)} data-tool="map">
-      <Tip tip={trailMapTip(t)}>
-        <Button
-          focusKey={FOCUS_DISABLED}
-          theme={{ button: cx(styles.toolButton, on && styles.toolButtonOn) }}
-          selected={on}
-          onSelect={() => hubTriggers.trailMapOpen(!on)}
-        >
-          <Glyph src={TOOL_GLYPH.map} className={styles.toolGlyph} />
         </Button>
       </Tip>
     </div>
@@ -594,6 +576,13 @@ export function BuildStrip({ info }: { info: FooterInfo }): JSX.Element {
   useEffect(() => { if (footerShape$.value !== shape) footerShape$.update(shape); }, [shape]);
 
   const state = footerState(tabs.length > 0, info.followName !== null, !!activeEntry, !!lockedEntry);
+  // hubui round 2: the tool names come from the tooltips' own first lines (no new strings). A hovered name counts only while its tab
+  // shows it. The engaged tool's tab: a build tile's tab, else the mode's.
+  const hovered = useValue(toolHover$);
+  const hoverName = open && (TAB_TOOLS[tab] ?? []).indexOf(hovered as ToolGlyphName) >= 0 ? TOOL_NAME[hovered as ToolGlyphName] : null;
+  const modeTool = engagedTool(info.modes);
+  const liveTabOf: BuildTab | null = activeId ? tabOfItem(activeId, BUILD_ITEMS) : modeTool ? TOOL_TAB[modeTool] : mergeOn ? "buildings" : null;
+  const liveTab = open && liveTabOf !== tab ? liveTabOf : null;
 
   let line: JSX.Element;
   let lineCls = styles.buildLineNormal;
@@ -601,10 +590,14 @@ export function BuildStrip({ info }: { info: FooterInfo }): JSX.Element {
     line = <>{t(HUB_LOC.buildEmpty)}</>;
   } else if (state === "follow") {
     line = <LocText entry={HUB_FMT.follow} args={{ NAME: info.followName ?? "" }} />;
+  } else if (hoverName) {
+    line = <>{t(hoverName)}</>; lineCls = styles.buildLineName;
   } else if (state === "active" && activeEntry) {
     line = <Line1 id={activeEntry.id} item={activeEntry.item} t={t} />; lineCls = styles.buildLineName;
   } else if (state === "locked" && lockedEntry) {
     line = <>{t(sentKeyEntry(lockedEntry.item.reason, HUB_LOC.locked))}</>; lineCls = styles.buildLineLocked;
+  } else if (modeTool) {
+    line = <>{t(TOOL_NAME[modeTool])}</>; lineCls = styles.buildLineName;
   } else if (mergeOn && info.mergeOverlay?.geometry === false) {
     line = <LocText entry={HUB_FMT.mergeWarnNoGeometry} args={{ M: numArg(info.mergeOverlay.reachM, Unit.Length) }} />; lineCls = styles.buildLineWarn;
   } else if (mergeOn) {
@@ -658,7 +651,7 @@ export function BuildStrip({ info }: { info: FooterInfo }): JSX.Element {
   return (
     <div className={styles.buildFooter}>
       {tabs.length > 0 && (
-        <TabBarView tabs={tabs} tab={open ? tab : ""} dotTab={dotTab} t={t} onTab={onTab}
+        <TabBarView tabs={tabs} tab={open ? tab : ""} dotTab={dotTab} liveTab={liveTab} t={t} onTab={onTab}
           chevron={info.collapsible ? { open, onClick: onChevron } : undefined} />
       )}
       {open && (
@@ -718,6 +711,35 @@ export function BuildStrip({ info }: { info: FooterInfo }): JSX.Element {
       {(open || tabs.length === 0) && <div className={cx(styles.buildStatusLine, lineCls)}>{line}</div>}
     </div>
   );
+}
+
+/* hubui round 2: each strip tool's name (its tooltip's first line) and the tab that draws it. */
+const TOOL_NAME: Readonly<Record<ToolGlyphName, LocEntry>> = {
+  tree: HUB_LOC.treeTool,
+  planner: HUB_LOC.quickTool,
+  catDelete: HUB_LOC.catTrackDelete,
+  skiWay: HUB_LOC.catTrackSkiWay,
+  slope: HUB_LOC.slopeOverlay,
+  lift: HUB_LOC.liftTool,
+  merge: HUB_LOC.mergeOverlay,
+};
+const TOOL_TAB: Readonly<Record<ToolGlyphName, BuildTab>> = {
+  tree: "runs", planner: "runs", catDelete: "runs", skiWay: "runs", slope: "runs", lift: "lifts", merge: "buildings",
+};
+const TAB_TOOLS: Readonly<Record<string, readonly ToolGlyphName[]>> = {
+  runs: ["tree", "planner", "catDelete", "skiWay", "slope"],
+  lifts: ["lift"],
+  buildings: ["merge"],
+};
+
+/* The engaged mode tool, if any (a build tile's tool is the strip's activeEntry instead). The merge overlay has its legend line. */
+function engagedTool(modes: FooterInfo["modes"]): ToolGlyphName | null {
+  if (!modes) return null;
+  if (modes.quickRuns) return "planner";
+  if (modes.tree) return "tree";
+  if (modes.liftTool) return "lift";
+  if (modes.catDelete) return "catDelete";
+  return null;
 }
 
 /* The ok panel's footer. It computes FooterInfo from the non-CORE bindings (panel file). */

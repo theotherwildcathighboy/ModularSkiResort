@@ -397,6 +397,7 @@ function Receipt({ row, l, city, problems, build, areaRuns, t }: {
       />
       <Divider />
       <InfoLine
+        total
         label={variant === "noLodge" ? t(HUB_LOC.receiptResultNoLodge) : t(HUB_LOC.receiptResult)}
         mark={null}
         value={held ? "…" : numArg(attraction, Unit.Integer)}
@@ -435,6 +436,7 @@ function TourismGroup({ l, city, t }: { l: ResortLive | null; city: CityStats; t
           tip={<TipLines lines={[t(HUB_LOC.spendTip), t(HUB_LOC.spendTipBusiness), city.tourismOverhaul && t(HUB_LOC.spendTipTo)]} />}
         />
       )}
+      <Divider />
       <Fold view="overview" id="tourism" header label={t(HUB_LOC.bonusRow)}
         value={off ? t(HUB_LOC.bonusOff)
           : <LocText entry={HUB_FMT.bonusValue} args={{ PCT: pct(city.tourismBonusPct), CAP: numArg(city.tourismBonusCapPct, Unit.Percentage) }} />}
@@ -512,12 +514,14 @@ export function OverviewView(): JSX.Element {
       <PagePart name={t(HUB_LOC.pageOverviewAttraction)} />
       <SyncLine sign={row.sign} />
       <Receipt row={row} l={l} city={city} problems={problems} build={build} areaRuns={areaRuns} t={t} />
+      {/* hubui round 2 (critique item 10): one rule system. A divider stands above the total (Attraction) and above every uppercase lead
+          (RESORT TOURISM BONUS, MOUNTAIN, MERGED BUILDINGS), nowhere else. So "Tourist spending drawn" joins the result group above. */}
       <PagePart name={t(HUB_LOC.pageOverviewTourism)} />
-      <Divider />
       <TourismGroup l={l} city={city} t={t} />
       <PagePart name={t(HUB_LOC.pageOverviewMountain)} />
       <MountainSection row={row} live={l} city={city} unrateable={unrateable} areaRuns={areaRuns} areaLifts={areaLifts} t={t} folded />
       <PagePart name={t(HUB_LOC.pageOverviewMerged)} />
+      <Divider />
       <MergedFold sign={row.sign} />
     </>
   );

@@ -114,7 +114,9 @@ export function RunsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): J
           <Divider />
         </>
       )}
-      <RunHeader t={t} samples={samples} pisteMap={toggle} />
+      {/* hubui round 2 (critique item 14): the ground colors toggle is a control of the list, right aligned above it, not a column header */}
+      <div className={styles.pisteRow}>{toggle}</div>
+      <RunHeader t={t} samples={samples} />
       {rows.length === 0 ? (
         <div className={styles.dimLine}>{t(HUB_LOC.runsEmpty)}</div>
       ) : (

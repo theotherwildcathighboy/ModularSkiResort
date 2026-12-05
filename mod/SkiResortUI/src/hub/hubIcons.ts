@@ -30,6 +30,9 @@ import iconEuBlack from "./icons/eublack.svg";
 import iconEuRoute from "./icons/euroute.svg";
 import glyphPlanner from "./toolGlyphs/planner.svg";
 import glyphMerge from "./toolGlyphs/merge.svg";
+import glyphTree from "./toolGlyphs/tree.svg";
+import glyphSkiWay from "./toolGlyphs/skiway.svg";
+import glyphLift from "./toolGlyphs/lifttool.svg";
 
 export interface HubIcon {
   /** The image URL: a webpack asset (coui://ui-mods/SkiResortMod-img/...) or a vanilla Media/ path. */
@@ -75,17 +78,20 @@ export const HUB_ICON_GROUPS: ReadonlyArray<{ title: LocEntry; names: readonly H
  * The build strip's tool glyphs (hubui round, 2026-12-04): each strip tool is an icon button like vanilla's tool options (index.css
  * .button_yDV), its name and fact in the tooltip. A vanilla Media/ glyph where one fits (referenced, never copied: check-bundle R10 proves
  * the path), else our own one-color mask in toolGlyphs/ (test-hub-rules T42.21). Every glyph is a mask (parts.tsx Glyph), so the stylesheet
- * gives the color of each state. Vanilla has no cable car glyph: the lift tool reuses our lift icon's cabin (icons/lift.svg) as a mask.
+ * gives the color of each state.
+ * Round 2 (critique item 12): one family on the 24 grid. Our own tree (one large conifer: the game's Brush showed three small trees that
+ * ran together at 18 px), ski way (a two-edged winding track: the game's ComplexCurve is a shaded drawing that flattened to a blob as a
+ * mask) and lift (the cabin redrawn with a 2 px rope). The game's Trash and Slope stay. The Trail map button left the strip (the header
+ * owns it), so the strip has seven tools.
  */
-export type ToolGlyphName = "tree" | "planner" | "catDelete" | "skiWay" | "slope" | "map" | "lift" | "merge";
+export type ToolGlyphName = "tree" | "planner" | "catDelete" | "skiWay" | "slope" | "lift" | "merge";
 export const TOOL_GLYPH: Readonly<Record<ToolGlyphName, string>> = {
-  tree: "Media/Tools/Object Tool/Brush.svg",
+  tree: glyphTree,
   planner: glyphPlanner,
   catDelete: "Media/Glyphs/Trash.svg",
-  skiWay: "Media/Tools/Net Tool/ComplexCurve.svg",
+  skiWay: glyphSkiWay,
   slope: "Media/Glyphs/Slope.svg",
-  map: "Media/Game/Icons/MapTile.svg",
-  lift: iconLift,
+  lift: glyphLift,
   merge: glyphMerge,
 };
 

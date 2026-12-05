@@ -216,9 +216,9 @@ export const HUB_LOC = {
   tileTipEst: ["SkiResort.Hub.TILE_TIP_EST", "≈ Some income or costs are not counted yet. They show as 0."],
   tileTipEstBuildings: ["SkiResort.Hub.TILE_TIP_EST_BUILDINGS", "≈ The game's bill for buildings and wages is not known yet."],
 
-  scoreTickPark: ["SkiResort.Hub.SCORE_TICK[Park]", "park 10"],
-  scoreTickAttraction: ["SkiResort.Hub.SCORE_TICK[Attraction]", "tourist attraction 50"],
-  scoreTickLandmark: ["SkiResort.Hub.SCORE_TICK[Landmark]", "landmark 120"],
+  scoreTickPark: ["SkiResort.Hub.SCORE_TICK[Park]", "Park 10"],
+  scoreTickAttraction: ["SkiResort.Hub.SCORE_TICK[Attraction]", "Tourist attraction 50"],
+  scoreTickLandmark: ["SkiResort.Hub.SCORE_TICK[Landmark]", "Landmark 120"],
   receiptLodgeBase: ["SkiResort.Hub.RECEIPT[LodgeBase]", "Lodge base"],
   receiptLodgeBaseHalf: ["SkiResort.Hub.RECEIPT[LodgeBaseHalf]", "Lodge base, halved"],
   receiptLodgeBaseNone: ["SkiResort.Hub.RECEIPT[LodgeBaseNone]", "Lodge base, no lodge"],

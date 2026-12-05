@@ -169,8 +169,11 @@ export function HubHeader(): JSX.Element {
     if (to) hubTriggers.selectResort(to);
   };
 
+  // hubui round 2 (critique item 15): the pager is one centered group (both arrows hug the name, flexible spaces on both sides), then the
+  // action group (pen, fly-to, map), then the legend glyph a little apart: a mark with a tooltip, not a button, so no hover fill.
   return (
     <div className={styles.switcher}>
+      <div className={styles.switcherSpace} />
       <HeaderButton src="Media/Glyphs/ThickStrokeArrowLeft.svg" tip={t(HUB_LOC.resortPrev)} hidden={single} onSelect={() => go(-1)} />
       {isRenaming ? (
         <div className={styles.switcherName}>
@@ -189,6 +192,7 @@ export function HubHeader(): JSX.Element {
         <AreaNameButton name={name} unlinked={unlinked} t={t} />
       )}
       <HeaderButton src="Media/Glyphs/ThickStrokeArrowRight.svg" tip={t(HUB_LOC.resortNext)} hidden={single} onSelect={() => go(1)} />
+      <div className={styles.switcherSpace} />
       <HeaderButton
         src="Media/Glyphs/Pen.svg"
         tip={<TipLines lines={[t(HUB_LOC.rename), t(HUB_LOC.renameTip)]} />}

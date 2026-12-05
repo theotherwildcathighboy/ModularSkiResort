@@ -172,11 +172,13 @@ export function Glyph({ src, className }: { src: string; className?: string }): 
  * root div (InfoLine, SubLine, FlexBar).
  * A body that shows icon images gets the icon key under it (iconKey.tsx, DECISIONS 620): the legend at the point of use.
  */
-export function Tip({ tip, children }: { tip?: ReactNode; children: JSX.Element }): JSX.Element {
+/** A tooltip. `up` (hubui round 2): the balloon opens above its control, used by the build strip's tools so it does not cover the strip's
+ *  tiles and status line, the things the player reads next. */
+export function Tip({ tip, children, up }: { tip?: ReactNode; children: JSX.Element; up?: boolean }): JSX.Element {
   if (tip === undefined || tip === null || tip === "" || tip === false) return children;
   const keyRows = iconKeyOf(tip);
   const body = keyRows.length ? <div className={styles.tipStack}>{tip}<IconKey rows={keyRows} /></div> : tip;
-  return <Tooltip tooltip={body}>{children}</Tooltip>;
+  return up ? <Tooltip tooltip={body} direction="up">{children}</Tooltip> : <Tooltip tooltip={body}>{children}</Tooltip>;
 }
 
 /** One tooltip line: a plain text, ONE element (a <LocText>: one text node), or a label (a string or ONE <LocText>) with a value */
@@ -400,7 +402,7 @@ export function MarkSlot({ mark }: { mark: "≈" | "…" | null }): JSX.Element 
 }
 
 /** One label / value row with the vanilla InfoRow metrics (28.2 / 39.7 / 47.3 rem at 100 / 130 / 150 %) */
-export function InfoLine({ label, value, tip, mark, header, sub, info, flag, flagDim, flagShapes, op, className }: {
+export function InfoLine({ label, value, tip, mark, header, sub, total, info, flag, flagDim, flagShapes, op, className }: {
   label: string | JSX.Element;
   value?: ReactNode;
   tip?: ReactNode;
@@ -408,6 +410,9 @@ export function InfoLine({ label, value, tip, mark, header, sub, info, flag, fla
   mark?: "≈" | "…" | null;
   header?: boolean;
   sub?: boolean;
+  /** hubui round 2 (critique item 10): a section's total (the Attraction result row). Label and value in bold, the label in the text color
+   *  (DESIGN-SYSTEM section 2: bold marks a total). */
+  total?: boolean;
   /** A dim Info glyph right after the label text (not at the row end, where it would push the value column). The row's
    *  `tip` carries the notes. The label is then a flex row [text (shrinks, ellipsis) | glyph | rest], never inline-block
    *  (unproven in Gameface). */
@@ -428,7 +433,7 @@ export function InfoLine({ label, value, tip, mark, header, sub, info, flag, fla
 }): JSX.Element {
   return (
     <Tip tip={tip}>
-      <div className={cx(styles.infoLine, header && styles.infoHeader, sub && styles.infoSub, className)}>
+      <div className={cx(styles.infoLine, header && styles.infoHeader, sub && styles.infoSub, total && styles.infoTotal, className)}>
         {op !== undefined && <div className={styles.infoOp}>{op}</div>}
         {flag || flagShapes ? (
           <div className={styles.infoLabelBox}>

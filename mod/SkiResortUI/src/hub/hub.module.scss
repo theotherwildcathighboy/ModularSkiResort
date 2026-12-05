@@ -75,7 +75,6 @@ $tabH: calc(24rem * var(--fontScale));
   --hubBackdrop: rgba(0, 0, 0, 0.25);
   --hubShadow: rgba(0, 0, 0, 0.5);
   --hubCardBg: rgba(24, 33, 51, 0.85);
-  --hubDock: rgba(0, 0, 0, 0.2);   // hubui (2026-12-04): the build strip's band, the panel's dock (the header's dark band, lighter)
   --hubFocusHover: rgba(75, 195, 241, 0.18);
   // On-dark palette (icon scheme, DECISIONS 620): the colors of the hub icons (src/hub/icons/*.svg), which sit on the dark tooltip
   // ground. An SVG cannot read a variable, so each file repeats these values, and T42 allows an icon color only from this set.
@@ -138,12 +137,13 @@ $tabH: calc(24rem * var(--fontScale));
   --scrollbarPadding: 0rem;
 }
 
+// hubui round 2: no right reserve. Every row carries its own 10 rem on both sides (vanilla info rows: padding 5rem 10rem), so the
+// body sits centered in the panel. Only the two views that may scroll (.listAll: the full Runs and Lifts lists) keep 8 rem for the thumb.
 .body {
   display: flex;
   flex-direction: column;
   align-items: stretch;
   padding-bottom: 6rem;
-  padding-right: 8rem;
 }
 
 // One line instead of the body: C# absent, or the contract-mismatch line.
@@ -167,7 +167,6 @@ $tabH: calc(24rem * var(--fontScale));
   padding: 4rem 12rem 2rem 12rem;
   color: var(--hubTextDim);
   font-size: var(--fontSizeXS);
-  opacity: 0.7;
 }
 
 // ---- header (inside the title bar's .title flex div, spec 4.3) -----------------------------
@@ -244,6 +243,14 @@ $tabH: calc(24rem * var(--fontScale));
   visibility: hidden;
 }
 
+// hubui round 2: the flexible spaces around the pager group (‹ name ›), so it sits in the middle of the header's free width.
+.switcherSpace {
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 0rem;
+  min-width: 0rem;
+}
+
 .switcherName {
   flex-grow: 1;
   flex-shrink: 1;
@@ -296,7 +303,6 @@ $tabH: calc(24rem * var(--fontScale));
   color: var(--hubTextDim);
   font-size: var(--fontSizeXS);
   line-height: 130%;
-  opacity: 0.8;
 }
 
 .warnText {
@@ -333,10 +339,12 @@ $tabH: calc(24rem * var(--fontScale));
 }
 
 // "On" state of a flat button (tool active, chosen segment). Listed with :hover so the vanilla flat
-// hover color does not hide it (same specificity, our sheet comes later).
+// hover color does not hide it (same specificity, our sheet comes later). hubui round 2: vanilla's selected gradient (.tab_Hrb.selected),
+// the hub's one "chosen" look (DESIGN-SYSTEM section 2), on a transparent ground, plus the accent edge it had.
 .buttonOn,
 .buttonOn:hover {
-  background-color: var(--selectedColor);
+  background-color: rgba(0, 0, 0, 0);
+  background-image: linear-gradient(var(--gradientHighlightStart), var(--gradientHighlightEnd));
   border-top-color: var(--accentColorNormal);
   border-right-color: var(--accentColorNormal);
   border-bottom-color: var(--accentColorNormal);
@@ -369,12 +377,13 @@ $tabH: calc(24rem * var(--fontScale));
 
 .tipTitle {
   font-size: var(--fontSizeS);
+  font-weight: bold;
 }
 
 .tipLine {
   margin-top: 3rem;
   font-size: var(--fontSizeXS);
-  opacity: 0.85;
+  color: var(--hubTextDim);
 }
 
 .tipPair {
@@ -490,11 +499,8 @@ $tabH: calc(24rem * var(--fontScale));
   justify-content: center;
   width: calc(24rem * var(--fontScale));
   height: calc(24rem * var(--fontScale));
+  margin-left: 6rem;
   border-radius: 50%;
-}
-
-.legendInfoBox:hover {
-  background-color: var(--hoverColorNormal);
 }
 
 .legendInfoGlyph {
@@ -1089,18 +1095,14 @@ $tabH: calc(24rem * var(--fontScale));
   align-items: stretch;
 }
 
-// hubui (2026-12-04): the strip is a band of its own, darker than the content (the dock under the views, as the header band is above them).
-// The game's Panel footer has no padding and no rule of its own (index.css .footer_pD5: only the panel's bottom radius), so the band
-// reaches the panel edges and takes the panel's bottom corners.
+// hubui round 2 (2026-12-04): no band of our own. The game's Panel footer already draws the dark band under the views (default panel
+// theme, index.css .footer_Pa9: --panelColorDark with blur, the header's color) and takes the panel's bottom corners (.footer_pD5).
 .buildFooter {
   display: flex;
   flex-direction: column;
   align-items: stretch;
   padding: 6rem 8rem 4rem 8rem;
   color: var(--normalTextColor);
-  background-color: var(--hubDock);
-  border-bottom-left-radius: var(--panelRadius);
-  border-bottom-right-radius: var(--panelRadius);
 }
 
 // ONE nowrap row. Each group's flex-grow = its tile count (inline style), so tiles are equal.
@@ -1280,8 +1282,7 @@ $tabH: calc(24rem * var(--fontScale));
   top: 1rem;
   left: 4rem;
   font-size: var(--fontSizeXS);
-  color: var(--normalTextColor);
-  opacity: 0.85;
+  color: var(--hubTextDim);
 }
 
 // The ONE dot (D37, design 7.4): on the tile hubRules.dotItem names.
@@ -1366,6 +1367,17 @@ $tabH: calc(24rem * var(--fontScale));
 
 .tabButton:hover {
   background-color: var(--hoverColorNormal);
+}
+
+// hubui round 2 (critique item 6): the foot of the tab that holds the engaged tool while another tab is shown. Absolute, so the tab's
+// box model stays the chevron's (T300).
+.tabLiveBar {
+  position: absolute;
+  left: 6rem;
+  right: 6rem;
+  bottom: 0rem;
+  height: 2rem;
+  background-color: var(--accentColorNormal);
 }
 
 // T246: the strip's open / close chevron at the end of the tab row; the fold glyphs (fit.tsx). T281 (2026-11-20): a 24 rem square,
@@ -1576,9 +1588,9 @@ $tabH: calc(24rem * var(--fontScale));
 }
 
 .toolGlyph {
-  width: calc(16rem * var(--fontScale));
-  height: calc(16rem * var(--fontScale));
-  background-color: var(--hubTextDim);
+  width: calc(18rem * var(--fontScale));
+  height: calc(18rem * var(--fontScale));
+  background-color: var(--normalTextColor);
 }
 
 .toolButton:hover .toolGlyph,
@@ -1586,9 +1598,16 @@ $tabH: calc(24rem * var(--fontScale));
   background-color: var(--normalTextColor);
 }
 
+// hubui round 2: a tool that is not available now. The glyph dims (vanilla dims a disabled tool button's icon the same way; a glyph, not text,
+// so the no-opacity-on-text rule does not apply) and the button has no hover.
 .toolButtonOff .toolGlyph,
 .toolButtonOff:hover .toolGlyph {
-  background-color: var(--textColorDisabled);
+  background-color: var(--normalTextColor);
+  opacity: 0.38;
+}
+
+.toolButtonOff:hover {
+  background-color: var(--sectionBackgroundColor);
 }
 
 // The hairline between the row's choices (chips) and its tools.
@@ -1634,9 +1653,17 @@ $tabH: calc(24rem * var(--fontScale));
   height: 1.6em;
   margin-top: 2rem;
   padding-left: 10rem;
-  padding-right: 8rem;
+  padding-right: 10rem;
   font-size: var(--fontSizeS);
   color: var(--normalTextColor);
+}
+
+// hubui round 2: the snow mark before the status line's depth and cover pair
+.statusSnowGlyph {
+  width: 0.9em;
+  height: 0.9em;
+  margin-right: 4rem;
+  background-color: var(--normalTextColor);
 }
 
 .statusMark {
@@ -1759,7 +1786,8 @@ $tabH: calc(24rem * var(--fontScale));
   flex-direction: column;
   align-items: stretch;
   margin-top: 2rem;
-  margin-left: 6rem;
+  margin-left: 4rem;
+  margin-right: 4rem;
   padding-top: 3rem;
   padding-bottom: 3rem;
   padding-left: 0rem;
@@ -1893,14 +1921,25 @@ $tabH: calc(24rem * var(--fontScale));
   margin-left: 4rem;
 }
 
+// hubui round 2 (critique item 2): the History tile shows a glyph only, the Money tile a signed sum ("+¢173,230" was cut at both ends).
+// The row's width moves from one to the other; the four other tiles keep theirs.
+.tileWide {
+  flex-grow: 1.3;
+}
+
+.tileNarrow {
+  flex-grow: 0.7;
+}
+
 .tile:hover {
   background-color: var(--hoverColorNormal);
 }
 
+// hubui round 2: the shown view's tile wears the hub's one chosen look (vanilla's selected gradient), no accent underline.
 .tileOn,
 .tileOn:hover {
-  background-color: var(--hubTrack);
-  border-bottom-color: var(--accentColorNormal);
+  background-color: rgba(0, 0, 0, 0);
+  background-image: linear-gradient(var(--gradientHighlightStart), var(--gradientHighlightEnd));
 }
 
 .tileValue {
@@ -2208,6 +2247,13 @@ $tabH: calc(24rem * var(--fontScale));
   padding-left: 22rem;
 }
 
+// hubui round 2: a section's total (InfoLine total): bold label and value, the label in the text color.
+.infoTotal .infoLabel,
+.infoTotal .infoValue {
+  font-weight: bold;
+  color: var(--normalTextColor);
+}
+
 // T82 B6 (F11): the receipt term's operator ("+", "×"), a fixed-width dim cell before the label (every term row the same).
 .infoOp {
   flex-grow: 0;
@@ -2332,6 +2378,11 @@ $tabH: calc(24rem * var(--fontScale));
   margin-left: 4rem;
   color: var(--hubTextDim);
   white-space: nowrap;
+}
+
+// hubui round 2: "≈" and its amount one normal space apart (the value's own 8 rem margin read as two spaces).
+.markSlot + .infoValue {
+  margin-left: 4rem;
 }
 
 // A note under a row wraps, never cuts (2026-11-02 round 2, test-hub-layout NOTE_CLASSES): one line keeps the old height
@@ -2710,7 +2761,7 @@ $tabH: calc(24rem * var(--fontScale));
   flex-wrap: nowrap;
   align-items: stretch;
   height: 0.5em;
-  margin-top: 2rem;
+  margin-top: 6rem;
   margin-left: 10rem;
   margin-right: 10rem;
   font-size: var(--fontSizeS);
@@ -2771,7 +2822,7 @@ $tabH: calc(24rem * var(--fontScale));
   margin-right: 10rem;
   line-height: 130%;
   font-size: var(--fontSizeXS);
-  color: var(--hubTextDim);
+  color: var(--normalTextColor);
 }
 
 .scoreLabel {
@@ -2929,6 +2980,31 @@ $tabH: calc(24rem * var(--fontScale));
   background-color: var(--hoverColorNormal);
 }
 
+// hubui round 2: the ground colors toggle's own row above the trail list, right aligned on the rows' 10 rem gutter.
+.pisteRow {
+  display: flex;
+  flex-direction: row;
+  justify-content: flex-end;
+  flex-shrink: 0;
+  padding-left: 10rem;
+  padding-right: 10rem;
+}
+
+.pisteRow .pisteToggle {
+  flex-grow: 0;
+  flex-basis: auto;
+  padding-left: 4rem;
+  padding-right: 4rem;
+}
+
+// The list header's name column: free (it held the toggle), so the column labels keep their places.
+.listHeaderName {
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 0rem;
+  min-width: 0rem;
+}
+
 .checkBox {
   display: flex;
   flex-direction: row;
@@ -3031,14 +3107,17 @@ $tabH: calc(24rem * var(--fontScale));
   height: calc(22rem * var(--fontScale));
   margin-left: 4rem;
   border-radius: 50%;
-  opacity: 0.35;
+  opacity: 0;
   --iconWidth: calc(14rem * var(--fontScale));
   --iconHeight: calc(14rem * var(--fontScale));
   --iconColor: var(--accentColorNormal);
 }
 
+// hubui round 2 (critique item 14): the pen and the trash show on the hovered row and the picked row only (a column of five faint pens
+// read as noise). The slot keeps its width, so nothing moves.
 .runRow:hover .rowPen,
-.liftLine1:hover .rowPen {
+.liftLine1:hover .rowPen,
+.runRowFocused .rowPen {
   opacity: 1;
 }
 
@@ -3466,8 +3545,9 @@ $tabH: calc(24rem * var(--fontScale));
   text-overflow: ellipsis;
 }
 
+// hubui round 2: the tool's name in the text color (accent is for what can be clicked or is chosen, DESIGN-SYSTEM section 1).
 .buildLineName {
-  color: var(--accentColorNormal);
+  color: var(--normalTextColor);
 }
 
 .buildLineNormal {
@@ -4001,7 +4081,7 @@ $tabH: calc(24rem * var(--fontScale));
 .foldRow {
   width: 100%;
   box-sizing: border-box;
-  padding-left: 4rem;
+  padding-left: 0rem;
   text-align: left;
   color: var(--normalTextColor);
   background-color: rgba(0, 0, 0, 0);
@@ -4024,15 +4104,18 @@ $tabH: calc(24rem * var(--fontScale));
 }
 
 // A clickable row without a chevron (the Guests view's car space rows): the fold's button look, the plain rows' text indent. Two
-// classes, so it wins over .foldRow's 4rem whatever the rule order.
+// classes, so it wins over .foldRow's 0rem whatever the rule order.
 .foldRow.lodgeRow {
   padding-left: 10rem;
 }
 
+// hubui round 2: the chevron hangs in the row's 10 rem gutter (1 + 8 + 1), so the fold label starts at 10 rem like a plain row's label.
 .foldMark {
-  width: 0.7em;
+  flex-shrink: 0;
+  width: 8rem;
   height: 0.7em;
-  margin-right: 5rem;
+  margin-left: 1rem;
+  margin-right: 1rem;
   opacity: 0.7;
 }
 
@@ -4169,14 +4252,15 @@ $tabH: calc(24rem * var(--fontScale));
 
 // Header (HubHeader.tsx): "‹ [name ▾] › N / COUNT" - the name is a plain text button in the panel's own text color. The vanilla
 // Dropdown toggle drew a light box with faded text in the title bar (field 2026-10-20, crop 23.10.43).
+// hubui round 2: sized by the name (it shrinks with an ellipsis when the header is short), so both arrows hug it.
 .areaName {
   display: flex;
   flex-direction: row;
   align-items: center;
   justify-content: center;
-  flex-grow: 1;
+  flex-grow: 0;
   flex-shrink: 1;
-  flex-basis: 0rem;
+  flex-basis: auto;
   min-width: 0rem;
   height: calc(26rem * var(--fontScale));
   margin-left: 2rem;

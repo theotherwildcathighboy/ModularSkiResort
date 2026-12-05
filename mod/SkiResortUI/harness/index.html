@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" style="--uiOpacity: 0.55; --panelOpacityNormal: 0.55; --panelOpacityDark: 0.71335">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -30,8 +30,13 @@
   @font-face { font-family: "Noto Sans"; src: url("/game/Fonts/NotoSans-Regular.ttf"); font-weight: 400; }
   @font-face { font-family: "Noto Sans"; src: url("/game/Fonts/NotoSans-Bold.ttf"); font-weight: 700; }
   body { margin: 0; font-family: var(--fontFamily, Overpass, "Noto Sans", Arial, sans-serif); color: var(--normalTextColor); background: #1b2230; overflow: hidden; }
-  #stage { position: fixed; inset: 0 0 0 300px; background:
-    radial-gradient(1200px 600px at 60% 20%, #e8eef5 0%, #b8c7d8 45%, #6f8aa6 100%); }
+  /* The game view behind the panel. hubui round 2: the panel body is translucent in game (0.55 plus blur), so the ground decides
+     what the player sees. Default: bright snow (a 1.0.x game shot, cropped left of its old panel: the worst case for contrast).
+     ?bg=night: a night shot. ?bg=plain: the old flat gradient. */
+  #stage { position: fixed; inset: 0 0 0 300px; background-color: #b8c7d8;
+    background-image: url("/backdrop/snow.jpg"); background-size: calc(100% * 1920 / 1400) auto; background-position: 0 0; background-repeat: no-repeat; }
+  body.h-bg-night #stage { background-image: url("/backdrop/night.jpg"); background-size: cover; background-position: center; }
+  body.h-bg-plain #stage { background-image: radial-gradient(1200px 600px at 60% 20%, #e8eef5 0%, #b8c7d8 45%, #6f8aa6 100%); background-size: auto; }
   #stage::after { content: "game viewport (the hub sits here)"; position: absolute; right: 16px; bottom: 12px; color: rgba(0,0,0,0.35); font-size: 14px; }
   #topLeft { position: absolute; left: 12px; top: 12px; display: flex; gap: 8px; }
   #game { position: absolute; inset: 0; }
@@ -53,25 +58,35 @@
   /* T114: a <button> does not inherit the page font in a browser (the game renders cs2/ui Buttons in its own font): themed buttons
      (tiles, chips, fold rows, the header name) read in Noto Sans here too. */
   #stage button { font-family: inherit; }
-  .h-btn { background: rgba(255,255,255,0.06); color: inherit; border: 1px solid rgba(255,255,255,0.12); border-radius: 4rem; padding: 6rem 12rem; margin: 2rem; cursor: pointer; font: inherit; }
-  .h-btn:hover { background: var(--hoverColorNormal); }
-  .h-btn.h-selected { background: var(--selectedColor); }
+  .h-btn { background-color: rgba(255,255,255,0.06); color: inherit; border: 1px solid rgba(255,255,255,0.12); border-radius: 4rem; padding: 6rem 12rem; margin: 2rem; cursor: pointer; font: inherit; }
+  .h-btn:hover { background-color: var(--hoverColorNormal); }
+  /* as vanilla .button_7tF.selected: the color only, so a hub class may still draw a background-image (round 2) */
+  .h-btn.h-selected { background-color: var(--selectedColor); }
   .h-floating { width: 48rem; height: 48rem; border-radius: 8rem; border: 1px solid rgba(255,255,255,0.2); background: var(--panelColorNormal); cursor: pointer; display: flex; align-items: center; justify-content: center; }
   .h-floating.h-selected { outline: 2px solid var(--accentColorNormal); }
   .h-floating-img { width: 32rem; height: 32rem; filter: brightness(0) invert(1); }
   .h-tipwrap { position: relative; display: inline-flex; }
   .h-tip { position: absolute; left: 0; top: 100%; margin-top: 6rem; z-index: 50; background: rgba(20,26,38,0.96); color: var(--normalTextColor); border: 1px solid rgba(255,255,255,0.15); border-radius: 4rem; padding: 6rem 8rem; font-size: var(--fontSizeXS); white-space: normal; max-width: 320rem; line-height: 1.35; pointer-events: none; }
-  .h-panel { position: absolute; left: 50%; top: 80rem; transform: translateX(-50%); min-width: 420rem; max-height: calc(100% - 120rem); display: flex; flex-direction: column; background-color: var(--panelColorNormal); background-image: linear-gradient(var(--panelGradientStart, transparent), var(--panelGradientEnd, transparent)); color: var(--normalTextColor); border-radius: var(--panelRadius, 6rem); box-shadow: 0 8px 30px rgba(0,0,0,0.5); font-size: var(--fontSizeS); }
-  .h-panel-header { display: flex; align-items: center; justify-content: space-between; padding: 8rem 12rem; border-bottom: 1px solid var(--dividerColor); font-size: var(--fontSizeM); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+  /* hubui round 2: the frame of the game's default Panel theme (index.css, body.overwrite-legacy; panel-theme default.module.scss maps
+     header / content / footer to header_H_U / content_XD5 / footer_Pa9). The panel has no ground of its own. The header and the footer
+     are --panelColorDark (= --commonBlack under overwrite-legacy) with blur, in the accent color. The content is --panelColorNormal
+     (alpha --panelOpacityNormal) under the --panelGradient (alpha --uiOpacity: the game's transparency setting writes both, 0.55 by
+     default), with blur. Each part takes the panel corners where it is first or last (.header_Bpo:first-child ...). The content has no
+     padding (.panel_YqS --contentPadding: 0rem): the hub's rows carry their own 10 rem. */
+  .h-panel { position: absolute; left: 50%; top: 80rem; transform: translateX(-50%); min-width: 420rem; max-height: calc(100% - 120rem); display: flex; flex-direction: column; color: var(--normalTextColor); border-radius: var(--panelRadius, 6rem); box-shadow: 0 8px 30px rgba(0,0,0,0.35); font-size: var(--fontSizeS); }
+  .h-panel > :first-child { border-top-left-radius: var(--panelRadius, 6rem); border-top-right-radius: var(--panelRadius, 6rem); }
+  .h-panel > :last-child { border-bottom-left-radius: var(--panelRadius, 6rem); border-bottom-right-radius: var(--panelRadius, 6rem); }
+  .h-panel-header { display: flex; align-items: center; justify-content: space-between; padding: 8rem 12rem; font-size: var(--fontSizeM); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em;
+    background-color: var(--panelColorDark); backdrop-filter: var(--panelBlur); color: var(--accentColorNormal); }
   .h-panel-title { flex: 1; min-width: 0; }
-  .h-panel-close { background: none; border: 0; color: inherit; font-size: 22rem; cursor: pointer; line-height: 1; padding: 0 4rem; }
-  .h-panel-content { overflow: visible; padding: 10rem 16rem; flex: 1 1 auto; min-height: 0; }
+  .h-panel-close { background: none; border: 0; color: var(--normalTextColor); font-size: 22rem; cursor: pointer; line-height: 1; padding: 0 4rem; }
+  .h-panel-content { overflow: visible; padding: 0rem; flex: 1 1 auto; min-height: 0; color: #fff;
+    background-color: var(--panelColorNormal); background-image: linear-gradient(var(--panelGradientStart, transparent), var(--panelGradientEnd, transparent)); backdrop-filter: var(--panelBlur); }
   /* The vanilla Scrollable and its content box (live game DOM): block, sized by the shown page, capped by the panel content */
   .h-pscroll { display: block; flex: 0 0 auto; height: auto; max-height: 100%; overflow: hidden; }
   .h-pscroll-content { display: block; flex: 0 0 auto; height: auto; max-height: 100%; }
-  /* hubui (2026-12-04): as the game's Panel footer (index.css .footer_pD5): no padding, no rule, the panel's bottom radius. The hub's
-     build strip draws its own band. */
-  .h-panel-footer { border-bottom-left-radius: var(--panelRadius, 6rem); border-bottom-right-radius: var(--panelRadius, 6rem); }
+  /* As the game's Panel footer: layout .footer_pD5 (no padding, no rule) plus the theme's .footer_Pa9 (the dark band, round 2). */
+  .h-panel-footer { background-color: var(--panelColorDark); backdrop-filter: var(--panelBlur); color: var(--accentColorNormal); }
   .h-foldout { border: 1px solid var(--dividerColor); border-radius: 4rem; margin: 6rem 0; }
   .h-foldout-header { display: flex; align-items: center; gap: 6rem; padding: 6rem 8rem; cursor: pointer; background: var(--sectionBackgroundColor); }
   .h-foldout-content { padding: 6rem 8rem; }
@@ -121,6 +136,8 @@
 <script src="layout-check.js"></script>
 <script type="module">
   const H = window.SkiHarness, S = window.SkiScenarios;
+  // ?bg=night | plain: the game view behind the panel (default: bright snow)
+  { const bg = new URLSearchParams(location.search).get("bg"); if (bg === "night" || bg === "plain") document.body.classList.add("h-bg-" + bg); }
   const status = document.getElementById("status");
   const logEl = document.getElementById("log");
   const scenarioSel = document.getElementById("scenario");

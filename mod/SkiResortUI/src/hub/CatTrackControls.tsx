@@ -13,14 +13,15 @@ import { catTrackDeleteMode$, catTrackSkiWay$, hubTriggers } from "../bindings";
 import type { Translate } from "../l10n";
 import { HUB_LOC } from "./hubText";
 import { Glyph, Tip, TipLines, cx } from "./parts";
+import { toolHoverProps } from "./hubState";
 import { TOOL_GLYPH } from "./hubIcons";
 import styles from "./hub.module.scss";
 
 export function CatTrackDeleteChip({ t }: { t: Translate }): JSX.Element {
   const on = !!useValue(catTrackDeleteMode$);
   return (
-    <div className={cx(styles.toolCell, styles.toolCellNext)} data-tool="catDelete">
-      <Tip tip={<TipLines lines={[t(HUB_LOC.catTrackDelete), !on && t(HUB_LOC.catTrackDeleteTip)]} />}>
+    <div className={cx(styles.toolCell, styles.toolCellNext)} data-tool="catDelete" {...toolHoverProps("catDelete")}>
+      <Tip tip={<TipLines lines={[t(HUB_LOC.catTrackDelete), !on && t(HUB_LOC.catTrackDeleteTip)]} />} up>
         <Button
           focusKey={FOCUS_DISABLED}
           theme={{ button: cx(styles.toolButton, on && styles.toolButtonOn) }}
@@ -42,8 +43,8 @@ export function CatTrackDeleteChip({ t }: { t: Translate }): JSX.Element {
 export function CatTrackSkiWayChip({ t }: { t: Translate }): JSX.Element {
   const on = !!useValue(catTrackSkiWay$);
   return (
-    <div className={cx(styles.toolCell, styles.toolCellNext)} data-tool="skiWay">
-      <Tip tip={<TipLines lines={[t(HUB_LOC.catTrackSkiWay), t(HUB_LOC.catTrackSkiWayTip)]} />}>
+    <div className={cx(styles.toolCell, styles.toolCellNext)} data-tool="skiWay" {...toolHoverProps("skiWay")}>
+      <Tip tip={<TipLines lines={[t(HUB_LOC.catTrackSkiWay), t(HUB_LOC.catTrackSkiWayTip)]} />} up>
         <Button
           focusKey={FOCUS_DISABLED}
           theme={{ button: cx(styles.toolButton, on && styles.toolButtonOn) }}
