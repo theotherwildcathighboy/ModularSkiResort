@@ -55,7 +55,7 @@ import { BandMarker, LocText, Num, Tip, TipLines, cx, numArg } from "./parts";
 import { ToggleAct } from "./QuickRunsControls";
 import { currentResort, liftsOf, resortEntries, runsOf } from "./resortData";
 import {
-  MAP_COLOR, MARK_KEEP_U, PANO_BASE_CHARS, PANO_REM_PER_U, PANO_SUMMIT_CHARS, RELIEF_LOAD_MS, compassTurn, exportNote, MAP_SIDE_REM, frameFacts, LEGEND_EU_MARK_EXTRA_REM, legendRows, mapFrame, mapSideRem, mapStackParts, mapStatCols, panoCompassZone, panoLabels, dashPattern,
+  MAP_COLOR, MARK_KEEP_U, PANO_BASE_CHARS, PANO_REM_PER_U, PANO_SUMMIT_CHARS, RELIEF_LOAD_MS, compassTurn, exportNote, MAP_SIDE_REM, frameFacts, LEGEND_EU_MARK_EXTRA_REM, legendRows, mapFrame, mapSideRem, mapStackParts, mapStatCols, mapSideBySide, mapSbsParts, mapSbsExportRight, MAP_COL_INNER_REM, MAP_COL_STAT_COLS, panoCompassZone, panoLabels, dashPattern,
   dashes, hollowWidths,
   isSpine, labelAnchor, labelLeadSpots, labelPriority, labelSpots, labelWidthU,
   loopLabelSpots, mapColorKey, placeLabels, pointsAttr, polyLength, reliefHas, reliefRect, reliefShown, SPOT_CHARS, labelLineU, scaleBar, shadeBase, shadeFill,
@@ -69,7 +69,7 @@ import styles from "./hub.module.scss";
 /** At the left screen edge, near the top: the hub takes the right edge (x 0.98) and a click on a name moves the camera pivot to the screen
  *  center, so the middle stays free (T6b, 2026-12-04: a map that touched the hub covered 47 % to 75 % of the width). y 0.12 clears the
  *  two top-left buttons. */
-export const TRAIL_MAP_INITIAL_POSITION = { x: 0.02, y: 0.12 };
+export const TRAIL_MAP_INITIAL_POSITION = { x: 0.07, y: 0.12 };
 
 /** The chip border class of a rating color (hub.module.scss: the color is the rating token). */
 const CHIP_CLASS: Readonly<Record<MapColorKey, string>> = {
@@ -261,7 +261,7 @@ function ExportRow({ t, state, file, fail, can }: { t: Translate; state: number;
     </Tip>
   );
   // nothing to act on (no map yet, an empty area): the rows keep their height, nothing is drawn
-  if (!can) return <><div className={styles.mapExportRow} /><div className={styles.mapExportRow} /><div className={styles.mapExportNote} /></>;
+  if (!can) return <><div className={styles.mapExportRow} /><div className={styles.mapExportRow} /></>;
   return (
     <>
       <div className={styles.mapExportRow}>
@@ -274,18 +274,18 @@ function ExportRow({ t, state, file, fail, can }: { t: Translate; state: number;
       <div className={styles.mapExportRow}>
         <div className={styles.mapExportSpacer} />
         <Tip tip={t(HUB_LOC.mapExportTip)}>
-          <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.actionButton, styles.mapExportButton, styles.fitText) }} disabled={busy}
+          <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.actionButton, styles.mapExportButton) }} disabled={busy}
             onSelect={() => hubTriggers.trailMapExport(size, !noLabels)}>
             {t(HUB_LOC.mapExport)}
           </Button>
         </Tip>
       </div>
-      <div className={styles.mapExportNote}>
+      {note !== "" && <div className={styles.mapExportNote}>
         {note === "saving" && t(HUB_LOC.mapExportSaving)}
         {note === "saved" && <LocText entry={HUB_FMT.mapExportSaved} args={{ FILE: file }} />}
         {note === "failFolder" && t(HUB_LOC.mapExportFailFolder)}
         {note === "fail" && t(HUB_LOC.mapExportFail)}
-      </div>
+      </div>}
     </>
   );
 }
@@ -312,7 +312,7 @@ function Frame({ t, frame, eu, tips, cols }: { t: Translate; frame: MapFrame; eu
         <div key={r} className={cx(styles.mapStatRow, narrow && styles.mapStatRowNarrow)}>
           {row.map((c) => (
             <Tip key={c.id} tip={tips[c.id] ?? undefined}>
-              <div className={cx(styles.mapStat, narrow && styles.mapStatNarrow)}>
+              <div className={cx(styles.mapStat, narrow && styles.mapStatNarrow)} style={narrow ? { flexBasis: `${Math.round(100000 / cols) / 1000}%`, maxWidth: `${Math.round(100000 / cols) / 1000}%` } : undefined}>
                 <div className={cx(styles.mapStatValue, narrow && styles.mapStatValueNarrow, styles.fitText)}>{frameValue(c)}</div>
                 <div className={cx(styles.mapStatLabel, narrow && styles.mapStatLabelNarrow, styles.fitText)}>{t(FRAME_LABEL[c.id])}</div>
               </div>
@@ -528,12 +528,43 @@ export function TrailMapPanel(): JSX.Element | null {
   // r9 slot3-map: what the panel shows besides the picture sets the picture's side (trailMapRules mapStackParts / mapSideRem): the legend's
   // rows by their estimated widths, the count lines that are not zero, the stats in four columns or two
   const legend = legendItems({ t, scheme, has: panoView ? NO_MARKS : has, services: frame.services });
-  const lrows = legendRows(legend.map((i) => i.chars), tscale, legend.map((i) => i.extra ?? 0));
+  const legendChars = legend.map((i) => i.chars), legendExtras = legend.map((i) => i.extra ?? 0);
   const moreLines = (lost > 0 ? 1 : 0) + (map.more > 0 ? 1 : 0);
+  // r10 map-fill: stacked while the picture keeps its full side, side by side (picture left, facts right) when it would shrink: no bars at the
+  // picture's sides. The note takes its two lines only while it shows (the cap still reserves them).
+  const viewRem = screenRem();
+  const stackedRows = legendRows(legendChars, tscale, legendExtras);
+  const colRows = legendRows(legendChars, tscale, legendExtras, MAP_COL_INNER_REM);
+  const sbs = mapSideBySide(viewRem, tscale, { legendRows: stackedRows.length, moreLines }, { legendRows: colRows.length, moreLines });
+  const lrows = sbs ? colRows : stackedRows;
   const lay = { legendRows: lrows.length, moreLines };
-  const side = mapSideRem(screenRem(), tscale, lay);
+  const canExport = map.ready && !empty;
+  const noteOn = canExport && exportNote(map.exportState ?? TRAIL_MAP_EXPORT.Idle, map.exportFail ?? 0, map.exportFile ?? "") !== "";
+  const side = sbs ? MAP_SIDE_REM : mapSideRem(viewRem, tscale, lay);
   const k = side / MAP_SIDE_REM;
-  const parts = mapStackParts(tscale, lay);
+  const parts = sbs ? mapSbsParts(tscale, lay, noteOn) : mapStackParts(tscale, lay, noteOn);
+  const stackHeight = `calc(${parts.rem + (sbs ? 0 : side)}rem + ${Math.round(parts.em * 100) / 100}em + ${parts.fsRem}rem * var(--fontScale))`;
+  const exportRight = sbs && mapSbsExportRight(tscale, lay);
+  const exportBlock = (
+    <div className={cx(styles.mapExportBlock, sbs && styles.mapExportBlockSbs)}>
+      <ExportRow t={t} state={map.exportState ?? TRAIL_MAP_EXPORT.Idle} file={map.exportFile ?? ""} fail={map.exportFail ?? 0} can={canExport} />
+    </div>
+  );
+  const factsCol = (
+    <>
+        <Frame t={t} frame={frame} eu={eu} tips={frameTips} cols={sbs ? MAP_COL_STAT_COLS : mapStatCols(tscale)} />
+        <Legend items={legend} rows={lrows} />
+        {moreLines > 0 && (
+          <div className={styles.mapMore}>
+            {lost > 0 && <div className={styles.mapMoreItem}>{lost === 1 ? <LocText entry={HUB_FMT.mapNamesOne} args={{}} />
+              : <LocText entry={HUB_FMT.mapNames} args={{ N: numArg(lost, Unit.Integer) }} />}</div>}
+            {map.more > 0 && <div className={styles.mapMoreItem}>{map.more === 1 ? <LocText entry={HUB_FMT.mapMoreOne} args={{}} />
+              : <LocText entry={HUB_FMT.mapMore} args={{ N: numArg(map.more, Unit.Integer) }} />}</div>}
+          </div>
+        )}
+      {(!sbs || exportRight) && exportBlock}
+    </>
+  );
 
   return (
     <Panel
@@ -541,10 +572,11 @@ export function TrailMapPanel(): JSX.Element | null {
       header={<div className={styles.mapTitle}><LocText entry={HUB_FMT.mapTitle} args={{ NAME: area }} /></div>}
       onClose={() => hubTriggers.trailMapOpen(false)}
       initialPosition={TRAIL_MAP_INITIAL_POSITION}
-      className={styles.mapPanel}
+      className={cx(styles.mapPanel, sbs && styles.mapPanelWide)}
       contentClassName={styles.mapContent}
     >
-      <div className={styles.mapStack} style={{ height: `calc(${parts.rem + side}rem + ${Math.round(parts.em * 100) / 100}em + ${parts.fsRem}rem * var(--fontScale))` }}>
+      <div className={cx(styles.mapStack, sbs && styles.mapStackSbs)} style={{ height: stackHeight }}>
+        <div className={cx(styles.mapPicCol, sbs && styles.mapPicColSbs, exportRight && styles.mapPicColMid)}>
         <div className={styles.mapBar}>
           <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.pickerChip, styles.mapViewChip, !panoView && styles.pickerChipOn) }}
             onSelect={() => hubTriggers.trailMapView(TRAIL_MAP_VIEW.Plan)}>
@@ -679,17 +711,11 @@ export function TrailMapPanel(): JSX.Element | null {
         </div>
         </div>
         </div>
-        <Frame t={t} frame={frame} eu={eu} tips={frameTips} cols={mapStatCols(tscale)} />
-        <Legend items={legend} rows={lrows} />
-        {moreLines > 0 && (
-          <div className={styles.mapMore}>
-            {lost > 0 && <div className={styles.mapMoreItem}>{lost === 1 ? <LocText entry={HUB_FMT.mapNamesOne} args={{}} />
-              : <LocText entry={HUB_FMT.mapNames} args={{ N: numArg(lost, Unit.Integer) }} />}</div>}
-            {map.more > 0 && <div className={styles.mapMoreItem}>{map.more === 1 ? <LocText entry={HUB_FMT.mapMoreOne} args={{}} />
-              : <LocText entry={HUB_FMT.mapMore} args={{ N: numArg(map.more, Unit.Integer) }} />}</div>}
-          </div>
-        )}
-        <ExportRow t={t} state={map.exportState ?? TRAIL_MAP_EXPORT.Idle} file={map.exportFile ?? ""} fail={map.exportFail ?? 0} can={map.ready && !empty} />
+        {sbs && !exportRight && exportBlock}
+        </div>
+        <div className={cx(styles.mapFactsCol, sbs && styles.mapFactsColSbs)}>
+        {factsCol}
+        </div>
       </div>
     </Panel>
   );

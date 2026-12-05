@@ -608,7 +608,9 @@
    */
   const MAP_SCENARIOS = ["Trail map open, Ash Flat (runs, lifts, problems)", "Trail map open, European grading, Ash Flat (runs, lifts, problems)",
     // contract 78: the toggle on Panorama (the painted view, then its first build)
-    "Trail map open, panorama, Ash Flat (runs, lifts, problems)", "Trail map open, panorama painting, Ash Flat (runs, lifts, problems)"];
+    "Trail map open, panorama, Ash Flat (runs, lifts, problems)", "Trail map open, panorama painting, Ash Flat (runs, lifts, problems)",
+    // r10 map-fill: the note's lines while a note shows (the panel must still fit and clip nothing)
+    "Trail map open, picture saved, Ash Flat (runs, lifts, problems)", "Trail map open, picture failed, Ash Flat (runs, lifts, problems)"];
   async function mapPass(name, fs, out) {
     await applyScenario(name);
     setScale(fs);
@@ -705,6 +707,12 @@
       const xr = xb.getBoundingClientRect();
       if (xb.scrollWidth > xb.clientWidth + 1) fail(`the Save as picture button cuts its label (${xb.scrollWidth} px of text in ${xb.clientWidth} px)`);
       if (xr.right > pr.right + 0.5 || xr.left < pr.left - 0.5) fail("the Save as picture button reaches past the panel");
+      // r10 map-fill (test slot 4 G: the DOM measured the label 4 px wider than its box at every scale): the label sits inside the button with room
+      // on both sides, and the button does not shrink below its label
+      const g = document.createRange(); g.selectNodeContents(xb);
+      const lr = g.getBoundingClientRect(), r4 = parseFloat(getComputedStyle(document.documentElement).fontSize) * 4;
+      if (lr.left < xr.left + r4 - 0.5 || lr.right > xr.right - r4 + 0.5) fail(`the Save as picture label (${Math.round(lr.left - xr.left)} px from the left, ${Math.round(xr.right - lr.right)} px from the right edge) has less than 4 rem of room in its button`);
+      if (xb.scrollWidth > xb.clientWidth) fail(`the Save as picture button's text is ${xb.scrollWidth - xb.clientWidth} px wider than its box (${xb.scrollWidth} in ${xb.clientWidth})`);
     }
     // r9/slot3-map (lead review of 7bd8c80c, the text scale 1.5 shot): the harness is the gate, never the game's fitText (its shrink is unverified):
     //  (1) no text in the stack (frame, legend, count lines, Save as picture) is clipped by a box that hides overflow, or ellipsized,
@@ -766,6 +774,42 @@
       const cr = c.getBoundingClientRect();
       const last = Math.max(...qa("*", c).filter(ownText).map((e) => textRect(e).bottom));
       if (cr.bottom - last > rowH + 0.5) fail(`an empty band of ${Math.round(cr.bottom - last)} px under the last text of ${where(c)} (more than one row, ${Math.round(rowH)} px)`);
+    }
+    // r10 map-fill (test slot 4 G): (a) the picture fills its frame: no letterbox bar at the sides, the frame is as wide as its column, (b) no empty band
+    // under the last content of a column (the Save as picture rows, or the picture) taller than one row. A note's reserved lines are not a band.
+    const fitEl = q(cls("mapFit"), stackEl);
+    if (fitEl) {
+      const fr = fitEl.getBoundingClientRect();
+      const colEl = fitEl.parentElement.getBoundingClientRect();
+      if (Math.abs(fr.width - mb.width) > 1.5) fail(`letterbox bars: the picture is ${Math.round(mb.width)} px wide in a frame of ${Math.round(fr.width)} px`);
+      if (Math.abs(fr.height - mb.height) > 1.5) fail(`letterbox bars: the picture is ${Math.round(mb.height)} px tall in a frame of ${Math.round(fr.height)} px`);
+      if (Math.abs(fr.width - colEl.width) > 1.5) fail(`the picture's frame (${Math.round(fr.width)} px) is not as wide as its column (${Math.round(colEl.width)} px)`);
+    }
+    // r10 map-fill review: (a) the content keeps the same inset from the panel's left and right edges (within 2 px, at least 8 rem), so no flush
+    // edge and no dark strip on one side, (b) the lowest control keeps 3 rem from the panel's bottom edge (rounded corners), (c) no button box
+    // crosses the stack box (not only its text).
+    {
+      const edge = [fitEl, q(cls("mapFrame"), stackEl), q(cls("mapLegend"), stackEl), q(cls("mapExportRow"), stackEl), q(cls("mapExportButton"), stackEl)].filter(Boolean).map((e) => e.getBoundingClientRect());
+      const inL = Math.min(...edge.map((r) => r.left)) - pr.left, inR = pr.right - Math.max(...edge.map((r) => r.right));
+      if (Math.abs(inL - inR) > 2) fail(`the content's left inset (${Math.round(inL * 10) / 10} px) and right inset (${Math.round(inR * 10) / 10} px) differ by more than 2 px`);
+      if (inL < remPx * 8 - 0.5) fail(`the content sits ${Math.round(inL * 10) / 10} px from the panel's left edge (less than 8 rem)`);
+      const low = Math.max(...edge.map((r) => r.bottom));
+      if (pr.bottom - low < remPx * 3 - 0.5) fail(`the lowest control ends ${Math.round((pr.bottom - low) * 10) / 10} px above the panel's bottom edge (less than 3 rem)`);
+      for (const b of qa(cls("mapExportButton"), stackEl)) {
+        const br = b.getBoundingClientRect();
+        if (br.bottom > sr.bottom + 0.6 || br.top < sr.top - 0.6 || br.right > sr.right + 0.6 || br.left < sr.left - 0.6) fail(`a button box (${Math.round(br.left)}..${Math.round(br.right)} x ${Math.round(br.top)}..${Math.round(br.bottom)}) crosses the stack box (${Math.round(sr.left)}..${Math.round(sr.right)} x ${Math.round(sr.top)}..${Math.round(sr.bottom)})`);
+      }
+    }
+    const cols = Array.from(stackEl.children);
+    const sideBySide = cols.length > 1 && Math.abs(cols[0].getBoundingClientRect().top - cols[1].getBoundingClientRect().top) < 1;
+    for (const col of sideBySide ? cols : cols.slice(-1)) {
+      const cr = col.getBoundingClientRect();
+      const bottoms = qa("*", col).filter((e) => (ownText(e) && textRect(e).width > 0.5) || /mapFit_/.test(String(e.className))).map((e) => (/mapFit_/.test(String(e.className)) ? e.getBoundingClientRect() : textRect(e)).bottom);
+      if (!bottoms.length) continue;
+      const bandPx = sr.bottom - Math.max(...bottoms);
+      const noteShown = !!q(cls("mapExportNote"), stackEl);
+      if (bandPx > rowH + 0.5 && !noteShown) fail(`an empty band of ${Math.round(bandPx)} px under the last content of the ${where(col)} column (more than one row, ${Math.round(rowH)} px)`);
+      if (cr.height > sr.height + 1) fail(`the ${where(col)} column (${Math.round(cr.height)} px) is taller than the stack (${Math.round(sr.height)} px)`);
     }
     const sel = H().get("selectedResort");
     const row = (H().get("resorts") || []).find((r) => r.sign && sel && r.sign.index === sel.index);

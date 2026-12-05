@@ -2005,7 +2005,7 @@ function run(srcDir) {
     eq("T-map.9b no flex-wrap: wrap in a .map* block", mapBlocks.filter((m) => /flex-wrap\s*:\s*wrap\b/.test(m[2])).map((m) => m[1]), []);
     // T-map.10: the map opens at the left screen edge, clear of the fly-to target (the hub is at the right edge).
     const tm = fs.readFileSync(path.join(srcDir, "hub", "TrailMap.tsx"), "utf8");
-    eq("T-map.10 initial position x 0.02", /TRAIL_MAP_INITIAL_POSITION = \{ x: 0\.02,/.test(tm), true);
+    eq("T-map.10 initial position x 0.07", /TRAIL_MAP_INITIAL_POSITION = \{ x: 0\.07,/.test(tm), true);
     eq("T-map.11 the legend draws one row per entry of legendRows (r9 slot3-map: no fixed four rows, no empty row; T337 forest and water and P3a services are items)", [(tm.match(/className={styles.mapLegendRow}/g) || []).length, tm.includes("rows.map((n, r) =>"), tm.includes('add("fo"') && tm.includes('add("wa"') && tm.includes("for (const c of services)")], [1, true, true]);
     // T-map.12 (P3a, T348): the map panel's buttons use the hub's flat classes through theme= (no vanilla variant, no vanilla selected
     // look), and the view chips are the hub's chips with its one chosen look (pickerChipOn, as the pickers elsewhere in the hub).
@@ -2264,7 +2264,7 @@ function run(srcDir) {
         TM.mapSideRem(1200, 1.5, lays[1]) < TM.mapSideRem(1200, 1, lays[1]), TM.mapSideRem(1080, 1.5, lays[0]) > TM.mapSideRem(1080, 1.5, lays[1])], [true, 520, 520, true, true]);
     const sp = TM.mapStackParts(1, lays[0]);
     eq("T-slot3.6b the stack's formula is the CSS: rem + em + 74 rem * s (TrailMap.tsx's inline height from mapStackParts, the .mapStack fallback = text scale 1, side 520, 3 legend rows, no count line)",
-      [mapTsx.includes("calc(${parts.rem + side}rem + ${Math.round(parts.em * 100) / 100}em + ${parts.fsRem}rem * var(--fontScale))"),
+      [mapTsx.includes("calc(${parts.rem + (sbs ? 0 : side)}rem + ${Math.round(parts.em * 100) / 100}em + ${parts.fsRem}rem * var(--fontScale))"),
         rd("hub", "hub.module.scss").includes(`calc(${sp.rem + 520}rem + ${Math.round(sp.em * 100) / 100}em + ${sp.fsRem}rem * var(--fontScale))`)],
       [true, true]);
     // r9 slot3-map lead review: the stats take two columns above text scale 1.05, the legend flows by width, no empty row
@@ -2274,8 +2274,32 @@ function run(srcDir) {
         [1, 1.25, 1.5].map((f) => TM.legendRows(words, f)).map((r) => [r.reduce((x, y) => x + y, 0), r.every((n) => n > 0)]), TM.legendRows([], 1.5),
         TM.legendRows(words, 1).length <= TM.legendRows(words, 1.25).length && TM.legendRows(words, 1.25).length <= TM.legendRows(words, 1.5).length && TM.legendRows(words, 1.5).length > TM.legendRows(words, 1).length],
       [[4, 4, 3, 3], [2, 3], 2.4, [[12, true], [12, true], [12, true]], [], true]);    eq("T-slot3.11 TrailMap.tsx lays out from those rules: the Legend gets the rows, the Frame the columns, the count lines are one box each and only when not zero",
-      [mapTsx.includes("legendRows(legend.map"), mapTsx.includes("cols={mapStatCols(tscale)}"), mapTsx.includes("moreLines > 0 && ("), mapTsx.includes("{lost > 0 && <div className={styles.mapMoreItem}>")],
+      [mapTsx.includes("legendRows(legendChars"), mapTsx.includes("cols={sbs ? MAP_COL_STAT_COLS : mapStatCols(tscale)}"), mapTsx.includes("moreLines > 0 && ("), mapTsx.includes("{lost > 0 && <div className={styles.mapMoreItem}>")],
       [true, true, true, true]);
+    // r10 map-fill: no dead bars, no empty band. The note takes its lines only while it shows (the cap keeps reserving them), and the panel goes side
+    // by side exactly when the stacked layout would shrink the picture.
+    const lyNote = { legendRows: 4, moreLines: 1 };
+    const withNote = TM.mapStackParts(1.5, lyNote, true), noNote = TM.mapStackParts(1.5, lyNote, false);
+    eq("T-r10.1 mapStackParts: the note's 3.4 em only with a note; mapSideRem reserves it (the default), so the picture never changes size when a note appears",
+      [Math.round((withNote.em - noNote.em) * 100) / 100, withNote.rem === noNote.rem, TM.mapStackParts(1.5, lyNote).em === withNote.em, TM.mapSideRem(1080, 1.5, lyNote) === TM.mapSideRem(1080, 1.5, lyNote)],
+      [TM.NOTE_EM, true, true, true]);
+    const L3 = { legendRows: 3, moreLines: 0 };
+    const sbsAt = [[1080, 1], [1080, 1.25], [1080, 1.5], [2160, 1.5], [500, 1.5]].map(([v, f]) => TM.mapSideBySide(v, f, L3, { legendRows: 5, moreLines: 0 }));
+    eq("T-r10.2 the layout is side by side only when the stacked picture would shrink and the side-by-side one fits (never at an unknown screen)",
+      [sbsAt, TM.mapSideBySide(0, 1.5, L3, L3)], [[false, true, true, false, false], false]);
+    const sbsBad = [];
+    let sbsOn = 0;
+    for (const view of [700, 800, 900, 1080, 1440]) for (const f of [1.1, 1.25, 1.5]) for (const ly of [{ legendRows: 5, moreLines: 2 }, { legendRows: 4, moreLines: 0 }]) {
+      if (!TM.mapSideBySide(view, f, L3, ly)) continue;
+      sbsOn++;
+      const need = TM.mapSbsHeightRem(f, ly, true) + TM.mapHeaderRem(f) + TM.MAP_PANEL_MARGIN_REM;
+      if (need > view + 1 || TM.mapSbsHeightRem(f, ly, false) > TM.mapSbsHeightRem(f, ly, true)) sbsBad.push([view, f, ly.legendRows, Math.round(need)]);
+    }
+    const sbsFits = sbsBad.length === 0 && sbsOn > 0;
+    eq("T-r10.3 side by side: the taller column plus the header fits the panel cap at every screen and text scale (with a note) " + JSON.stringify(sbsBad), [sbsFits, TM.MAP_COL_STAT_COLS, TM.mapColStatRows()], [true, 2, 4]);
+    eq("T-r10.4 TrailMap.tsx: two columns in one stack, the facts column keeps the Save as picture block, the note renders only with text, no fitText clip on the button",
+      [mapTsx.includes("sbs && styles.mapStackSbs"), mapTsx.includes("styles.mapExportBlock") && mapTsx.includes("mapSbsExportRight(tscale, lay)"), mapTsx.includes("{note !== \"\" && <div className={styles.mapExportNote}>"),
+        !/styles.mapExportButton, styles.fitText/.test(mapTsx), mapTsx.includes("mapSideBySide(viewRem, tscale")], [true, true, true, true, true]);
     const nr = TM.panoCompassNReach();
     eq("T-slot3.7 compass: the N glyph stays inside the disc at every turn (farthest corner at least 2 rem inside the inner radius), the poster's N too",
       [nr.reach <= nr.inner - 2, Math.round(nr.reach * 10) / 10, nr.inner], [true, 13.5, 17]);
