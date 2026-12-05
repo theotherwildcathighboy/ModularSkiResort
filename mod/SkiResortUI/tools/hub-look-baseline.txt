@@ -2072,6 +2072,9 @@ a22-trail-map-panorama-1080 | control | panoName "Trail 2" | h=16.2; pad=0 3 0 3
 a22-trail-map-panorama-1080 | control | panoName "Cat Track" | h=28; pad=0 3 0 3; font=13.5; radius=4; bg=rgba(255, 255, 255, 0.62); img=-; color=rgb(27, 30, 38); border=-
 a22-trail-map-panorama-1080 | control | panoName "Steep Gullies" | h=16.2; pad=0 3 0 3; font=13.5; radius=4; bg=rgba(255, 255, 255, 0.62); img=-; color=rgb(27, 30, 38); border=-
 a22-trail-map-panorama-1080 | control | panoName "Ash Flat Meadow" | h=16.2; pad=0 3 0 3; font=13.5; radius=4; bg=rgba(255, 255, 255, 0.62); img=-; color=rgb(27, 30, 38); border=-
+a22-trail-map-panorama-1080 | control | panoName "Old Sawmill Run" | h=16.2; pad=0 3 0 3; font=13.5; radius=4; bg=rgba(255, 255, 255, 0.62); img=-; color=rgb(27, 30, 38); border=-
+a22-trail-map-panorama-1080 | control | panoName "Maximiliana Oberhollenzer Bo" | h=16.2; pad=0 3 0 3; font=13.5; radius=4; bg=rgba(255, 255, 255, 0.62); img=-; color=rgb(27, 30, 38); border=-
+a22-trail-map-panorama-1080 | control | panoName "Birch Glade" | h=16.2; pad=0 3 0 3; font=13.5; radius=4; bg=rgba(255, 255, 255, 0.62); img=-; color=rgb(27, 30, 38); border=-
 a22-trail-map-panorama-1080 | control | panoName "North Face" | h=16.2; pad=0 3 0 3; font=13.5; radius=4; bg=rgba(255, 255, 255, 0.62); img=-; color=rgb(27, 30, 38); border=-
 a22-trail-map-panorama-1080 | control | pickerChip.mapExportChip "Screen" | h=22; pad=0 10 0 10; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a22-trail-map-panorama-1080 | control | pickerChip.mapExportChip.mapViewChipNext.pickerChipOn "Poster" | h=22; pad=0 10 0 10; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
@@ -2136,6 +2139,9 @@ a22-trail-map-panorama-2160 | control | panoName "Trail 2" | h=16.2; pad=0 3 0 3
 a22-trail-map-panorama-2160 | control | panoName "Cat Track" | h=28; pad=0 3 0 3; font=13.5; radius=4; bg=rgba(255, 255, 255, 0.62); img=-; color=rgb(27, 30, 38); border=-
 a22-trail-map-panorama-2160 | control | panoName "Steep Gullies" | h=16.2; pad=0 3 0 3; font=13.5; radius=4; bg=rgba(255, 255, 255, 0.62); img=-; color=rgb(27, 30, 38); border=-
 a22-trail-map-panorama-2160 | control | panoName "Ash Flat Meadow" | h=16.2; pad=0 3 0 3; font=13.5; radius=4; bg=rgba(255, 255, 255, 0.62); img=-; color=rgb(27, 30, 38); border=-
+a22-trail-map-panorama-2160 | control | panoName "Old Sawmill Run" | h=16.2; pad=0 3 0 3; font=13.5; radius=4; bg=rgba(255, 255, 255, 0.62); img=-; color=rgb(27, 30, 38); border=-
+a22-trail-map-panorama-2160 | control | panoName "Maximiliana Oberhollenzer Bo" | h=16.2; pad=0 3 0 3; font=13.5; radius=4; bg=rgba(255, 255, 255, 0.62); img=-; color=rgb(27, 30, 38); border=-
+a22-trail-map-panorama-2160 | control | panoName "Birch Glade" | h=16.2; pad=0 3 0 3; font=13.5; radius=4; bg=rgba(255, 255, 255, 0.62); img=-; color=rgb(27, 30, 38); border=-
 a22-trail-map-panorama-2160 | control | panoName "North Face" | h=16.2; pad=0 3 0 3; font=13.5; radius=4; bg=rgba(255, 255, 255, 0.62); img=-; color=rgb(27, 30, 38); border=-
 a22-trail-map-panorama-2160 | control | pickerChip.mapExportChip "Screen" | h=22; pad=0 10 0 10; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a22-trail-map-panorama-2160 | control | pickerChip.mapExportChip.mapViewChipNext.pickerChipOn "Poster" | h=22; pad=0 10 0 10; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)

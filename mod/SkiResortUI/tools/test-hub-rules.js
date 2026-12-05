@@ -2108,7 +2108,7 @@ function run(srcDir) {
         ls.forEach((l, i) => { if (l.kind !== 0) return; for (const sg of segOf(l)) {
           if (i === k.i) own = Math.min(own, dist(mx, my, sg));
           else { if (TM.segmentHitsBox(sg[0], sg[1], sg[2], sg[3], k.x, k.y, k.w / 2, k.h / 2, k.angle)) covers++; other = Math.min(other, dist(mx, my, sg)); } } });
-        if (other < own) wrong++;
+        if (k.ax === undefined && other < own) wrong++;
       }
       return [covers, wrong];
     };
@@ -2118,8 +2118,18 @@ function run(srcDir) {
       [flcPA.filter((k) => k.i === 0).length, flcPA.find((k) => k.i === 0).y < 500, trailRule(flcA, flcPA)], [1, true, [0, 0]]);
     const flcB = [line(0, "Falcon Plunge", [0, 500], [1000, 500], 3), line(0, "Upper Blue", [0, 486], [1000, 486], 3), line(0, "Lower Blue", [0, 514], [1000, 514], 3)];
     const flcPB = TM.panoLabels(flcB, []);
-    eq("T-pano.10c no clean spot between two close neighbors: the name is dropped, never set over a neighbor's line (PT-17, PT-18)",
-      [flcPB.some((k) => k.i === 0), trailRule(flcB, flcPB)], [false, [0, 0]]);
+    const call = flcPB.find((k) => k.i === 0);
+    const leaderRule = (ls, k) => {
+      const a = k.ax, b = k.ay, ex = Math.max(k.x - k.w / 2, Math.min(a, k.x + k.w / 2)), ey = Math.max(k.y - k.h / 2, Math.min(b, k.y + k.h / 2));
+      let cross = 0;
+      ls.forEach((l, i) => { if (l.kind !== 0 || i === k.i) return; for (const sg of segOf(l)) {
+        const d = (ex - a) * (sg[3] - sg[1]) - (ey - b) * (sg[2] - sg[0]); if (Math.abs(d) < 1e-9) continue;
+        const t = ((sg[0] - a) * (sg[3] - sg[1]) - (sg[1] - b) * (sg[2] - sg[0])) / d, u = ((sg[0] - a) * (ey - b) - (sg[1] - b) * (ex - a)) / d;
+        if (t >= 0 && t <= 1 && u >= 0 && u <= 1) cross++; } });
+      return [Math.hypot(a - ex, b - ey) <= TM.PANO_LEADER_MAX_H * k.h + 0.01, cross <= TM.PANO_LEADER_MAX_CROSS];
+    };
+    eq("T-pano.10c no spot beside the line between two close neighbors: a callout (a leader to its own line, a box over no neighbor's line, a short leader crossing at most one line)",
+      [!!call, !!call && call.ax !== undefined, trailRule(flcB, flcPB), !!call && leaderRule(flcB, call)], [true, true, [0, 0], [true, true]]);
     // the C# overlay constants (PanoramaPasses) equal the binding's (read from the source, so the two cannot drift)
     const passes = fs.readFileSync(path.join(csDir, "Systems", "PanoramaPasses.cs"), "utf8");
     const csInt = (name) => { const m = passes.match(new RegExp("\\b" + name + "\\s*=\\s*([0-9]+)[,;]")); return m ? Number(m[1]) : null; };

@@ -598,6 +598,49 @@ namespace PanoramaBatch
             return segs;
         }
 
+        private static bool SegsCross(float2 a, float2 b, float2 c, float2 d)
+        {
+            float2 r = b - a, q = d - c;
+            float den = r.x * q.y - r.y * q.x;
+            if (math.abs(den) < 1e-6f)
+                return false;
+            float2 e = c - a;
+            float t = (e.x * q.y - e.y * q.x) / den, u = (e.x * r.y - e.y * r.x) / den;
+            return t >= 0f && t <= 1f && u >= 0f && u <= 1f;
+        }
+
+        /// <summary>PT-20: the callouts' leaders (Placed floats 9, 10 = the anchor on the trail's own line): the number of callouts, those over the length cap
+        /// or crossing more than the allowed other trails' lines (descriptions into <paramref name="which"/>).</summary>
+        public static int LeaderChecks(Scene scene, HFloats placed, List<(int Index, float4 Seg)> segs, PosterRules.Lettering lt, out int callouts, List<string> which)
+        {
+            const int S = PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.PlacedStride;
+            int bad = 0;
+            callouts = 0;
+            for (int k = 0; k + S - 1 < placed.Count; k += S)
+            {
+                if ((int)placed.Get(k) != 0 || placed.Get(k + 9) < 0f)
+                    continue;
+                callouts++;
+                int index = (int)placed.Get(k + 1);
+                float2 c = new float2(placed.Get(k + 2), placed.Get(k + 3)), a = new float2(placed.Get(k + 9), placed.Get(k + 10));
+                float2 e = new float2(math.clamp(a.x, c.x - placed.Get(k + 4) * 0.5f, c.x + placed.Get(k + 4) * 0.5f), math.clamp(a.y, c.y - placed.Get(k + 5) * 0.5f, c.y + placed.Get(k + 5) * 0.5f));
+                int cross = 0;
+                foreach (var (si, sg) in segs)
+                    if (si != index && SegsCross(a, e, sg.xy, sg.zw))
+                        cross++;
+                float len = math.distance(a, e);
+                int band = index < scene.Trails.Count ? scene.Trails[index].Band : 0;
+                int shape = PosterRules.MarkShape(band, band, false);
+                float span = 2f * lt.PadPx + (shape == PosterRules.MarkNone ? 0f : PosterRules.MarkWidth(shape, lt.MarkPx) + lt.GapPx);
+                bool right = placed.Get(k + 11) > 0.5f;
+                bool attached = right ? a.x >= c.x + placed.Get(k + 4) * 0.5f - span - 0.5f : a.x <= c.x - placed.Get(k + 4) * 0.5f + span + 0.5f;
+                string name = index < scene.Trails.Count ? scene.Trails[index].Name : "#" + index;
+                if (len > lt.NamePx * PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.LeaderMaxEm + 0.5f || cross > PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.LeaderMaxCross || !attached)
+                { bad++; which.Add($"\"{name}\" leader {len:F0} px, {cross} crossing(s), {(attached ? "at the mark end" : "NOT at the mark end")}"); }
+            }
+            return bad;
+        }
+
         private static float PointSegDist(float2 p, float4 s)
         {
             float2 a = s.xy, d = s.zw - a;
@@ -635,7 +678,8 @@ namespace PanoramaBatch
                 if (shape == PosterRules.MarkNone)
                     continue;
                 float mw = PosterRules.MarkWidth(shape, lt.MarkPx);
-                float2 mc = c + u * (-w * 0.5f + lt.PadPx + mw * 0.5f) + (split > 0 ? new float2(0f, -lt.NamePx * 1.12f * 0.5f) : float2.zero);
+                bool callout = placed.Get(k + 9) >= 0f;
+                float2 mc = c + u * ((placed.Get(k + 11) > 0.5f ? 1f : -1f) * (w * 0.5f - lt.PadPx - mw * 0.5f)) + (split > 0 ? new float2(0f, -lt.NamePx * 1.12f * 0.5f) : float2.zero);
                 float own = float.MaxValue, other = float.MaxValue;
                 int nearest = -1;
                 foreach (var (si, sg) in segs)
@@ -644,7 +688,7 @@ namespace PanoramaBatch
                     if (si == index) own = math.min(own, d);
                     else if (d < other) { other = d; nearest = si; }
                 }
-                if (own < float.MaxValue && other < own)
+                if (!callout && own < float.MaxValue && other < own)
                 {
                     wrongMark++;
                     which.Add($"PT-17 \"{name}\": the mark at {mc.x:F0},{mc.y:F0} is {other:F0} px from trail #{nearest}'s line and {own:F0} px from its own");
@@ -687,6 +731,15 @@ namespace PanoramaBatch
                 for (int i = 0; c.Labels && i < scene.Trails.Count; i++)
                     if (!shown.Contains(i))
                         unnamed.Add(scene.Trails[i].Name);
+                if (c.Labels)
+                {
+                    var calls = new List<string>();
+                    for (int k = 0; k + 11 < r.Placements.Count; k += PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.PlacedStride)
+                        if ((int)r.Placements.Get(k) == 0 && r.Placements.Get(k + 9) >= 0f)
+                            calls.Add($"{scene.Trails[(int)r.Placements.Get(k + 1)].Name} at {r.Placements.Get(k + 2):F0},{r.Placements.Get(k + 3):F0}");
+                    if (calls.Count > 0)
+                        info($"export {tag} {c.Name}: callouts (a leader to the line): {string.Join("; ", calls)}");
+                }
                 if (unnamed.Count > 0)
                     info($"export {tag} {c.Name}: trail names not shown: {string.Join(", ", unnamed)}");
                 info($"export {tag} {c.Name}: {r.W} x {r.H} (painting {r.PaintH}, band {r.BandH}); names placed {r.Placed} ({wrapped} on two lines), dropped {r.Dropped}, missing characters {r.Missing}; " +
@@ -711,6 +764,15 @@ namespace PanoramaBatch
                     TrailNameChecks(scene, r.Placements, TrailSegments(r.Lines, r.W, r.PaintH), lt, out int trailCovers, out int wrongMark, trailWhy);
                     check(wrongMark == 0, "PT-17", $"{tag} {c.Name}: the line nearest each trail name's mark is the name's own trail ({wrongMark}{(wrongMark > 0 ? ": " + string.Join("; ", trailWhy.FindAll(x => x.StartsWith("PT-17"))) : "")})");
                     check(trailCovers == 0, "PT-18", $"{tag} {c.Name}: no trail name's text box covers another trail's painted line ({trailCovers}{(trailCovers > 0 ? ": " + string.Join("; ", trailWhy.FindAll(x => x.StartsWith("PT-18"))) : "")})");
+                    var segList = TrailSegments(r.Lines, r.W, r.PaintH);
+                    var unnamedSeg = new List<string>();
+                    foreach (int ti in new SortedSet<int>(segList.ConvertAll(x => x.Index)))
+                        if (!shown.Contains(ti))
+                            unnamedSeg.Add(ti < scene.Trails.Count ? scene.Trails[ti].Name : "#" + ti);
+                    check(unnamedSeg.Count == 0, "PT-19", $"{tag} {c.Name}: every trail with a painted line shows its name ({unnamedSeg.Count} missing{(unnamedSeg.Count > 0 ? ": " + string.Join(", ", unnamedSeg) : "")}; {scene.Trails.Count} trails)");
+                    var leadWhy = new List<string>();
+                    int badLeaders = LeaderChecks(scene, r.Placements, segList, lt, out int callouts, leadWhy);
+                    check(badLeaders == 0, "PT-20", $"{tag} {c.Name}: each of the {callouts} callout leaders is at most {PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.LeaderMaxEm:F0} name heights long and crosses at most {PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.LeaderMaxCross} other trail line(s) ({badLeaders}{(badLeaders > 0 ? ": " + string.Join("; ", leadWhy) : "")})");
                     check(cross == 0, "PT-10", $"{tag} {c.Name}: no placed name's text box crosses a visible lift line ({cross}{(cross > 0 ? ": " + string.Join("; ", crossing) : "")})");
                 }
                 else

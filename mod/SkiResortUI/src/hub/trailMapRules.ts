@@ -647,7 +647,14 @@ export function readableAngle(deg: number): number {
 
 /** A placed panorama label: its kind, the index of its line (TrailMapPanoLine) or spot (TrailMapPanoSpot), its box's center, size (map
  *  units) and rotation (degrees, clockwise, 0 = flat). */
-export interface PanoLabel { kind: "trail" | "lift" | "spot"; i: number; x: number; y: number; w: number; h: number; angle: number }
+export interface PanoLabel {
+  kind: "trail" | "lift" | "spot"; i: number; x: number; y: number; w: number; h: number; angle: number;
+  /** A callout (item 9): the point on the trail's own line its leader starts at (map units), and whether the rating mark sits at the box's right end. */
+  ax?: number; ay?: number; markRight?: boolean;
+}
+/** A callout's leader is at most this many name heights long and crosses at most this many other trails' lines. */
+export const PANO_LEADER_MAX_H = 9;
+export const PANO_LEADER_MAX_CROSS = 1;
 
 /** What panoLabels needs of a line: the kind (bindings TRAIL_MAP_PANO_LINE: 0 trail, 1 lift), the name and the x, y, flags triples. */
 export interface PanoLineIn { kind: number; name: string; pts: readonly number[] }
@@ -737,24 +744,25 @@ export function panoLabels(lines: readonly PanoLineIn[], spots: readonly PanoSpo
       if ((l.pts[3 * k + 2] & (PANO_VISIBLE | PANO_OPEN)) === (PANO_VISIBLE | PANO_OPEN) && (l.pts[3 * k + 5] & (PANO_VISIBLE | PANO_OPEN)) === (PANO_VISIBLE | PANO_OPEN))
         trailSegs.push({ i, s: [l.pts[3 * k], l.pts[3 * k + 1], l.pts[3 * k + 3], l.pts[3 * k + 4]] });
   });
-  const trailsClear = (i: number, x: number, y: number, w: number, h: number, angle: number): boolean => {
+  const trailsClear = (i: number, x: number, y: number, w: number, h: number, angle: number, leader = false, markRight = false): boolean => {
     const a = (angle * Math.PI) / 180;
     const lead = (PANO_PAD_REM + PANO_MARK_REM / 2) / PANO_REM_PER_U;
-    const mx = x + Math.cos(a) * (-w / 2 + lead), my = y + Math.sin(a) * (-w / 2 + lead);
+    const side = markRight ? 1 : -1;
+    const mx = x + Math.cos(a) * side * (w / 2 - lead), my = y + Math.sin(a) * side * (w / 2 - lead);
     let own = Infinity, other = Infinity;
     for (const { i: j, s } of trailSegs) {
-      if (j === i) { own = Math.min(own, segDist(mx, my, s[0], s[1], s[2], s[3])); continue; }
+      if (j === i) { if (!leader) own = Math.min(own, segDist(mx, my, s[0], s[1], s[2], s[3])); continue; }
       if (segmentHitsBox(s[0], s[1], s[2], s[3], x, y, w / 2, h / 2, angle)) return false;
-      other = Math.min(other, segDist(mx, my, s[0], s[1], s[2], s[3]));
+      if (!leader) other = Math.min(other, segDist(mx, my, s[0], s[1], s[2], s[3]));
     }
     return !(own < Infinity && other < own);
   };
-  const tryPut = (kind: PanoLabel["kind"], i: number, x: number, y: number, w: number, h: number, angle: number): boolean => {
+  const tryPut = (kind: PanoLabel["kind"], i: number, x: number, y: number, w: number, h: number, angle: number, call?: { ax: number; ay: number; markRight: boolean }): boolean => {
     const ds = panoDiscs(x, y, w, h, angle);
     if (!free(ds) || (clean && onLift(ds))) return false;
-    if (kind === "trail" && !trailsClear(i, x, y, w, h, angle)) return false;
+    if (kind === "trail" && !trailsClear(i, x, y, w, h, angle, !!call, !!call && call.markRight)) return false;
     taken.push(...ds);
-    out.push({ kind, i, x, y, w, h, angle });
+    out.push(call ? { kind, i, x, y, w, h, angle, ax: call.ax, ay: call.ay, markRight: call.markRight } : { kind, i, x, y, w, h, angle });
     return true;
   };
   // the elevation points stay clear of every name (they are what the elevation text points at)
@@ -851,11 +859,55 @@ export function panoLabels(lines: readonly PanoLineIn[], spots: readonly PanoSpo
     }
     return done;
   };
-  // P3a: every spot off the lift lines (along the stretch, then flat); a name with none is dropped
+  // Falcon Plunge (item 9): a trail name no spot beside its line took becomes a callout: the name in the nearest free flat box (no other trail's
+  // line under it, off the other names), a thin leader to a point on its own line, the rating mark at the box's end the leader ends at
+  const leaderOk = (i: number, ax: number, ay: number, ex: number, ey: number): boolean => {
+    let cross = 0;
+    for (const { i: j, s } of trailSegs) {
+      if (j === i) continue;
+      const d = (ex - ax) * (s[3] - s[1]) - (ey - ay) * (s[2] - s[0]);
+      if (Math.abs(d) < 1e-9) continue;
+      const t = ((s[0] - ax) * (s[3] - s[1]) - (s[1] - ay) * (s[2] - s[0])) / d, u = ((s[0] - ax) * (ey - ay) - (s[1] - ay) * (ex - ax)) / d;
+      if (t >= 0 && t <= 1 && u >= 0 && u <= 1 && ++cross > PANO_LEADER_MAX_CROSS) return false;
+    }
+    for (const o of out) if (segmentHitsBox(ax, ay, ex, ey, o.x, o.y, o.w / 2, o.h / 2, o.angle)) return false;
+    return true;
+  };
+  const trailCallout = (l: PanoLineIn, i: number): boolean => {
+    const { w, h } = panoBoxU(l.name.length, PANO_NAME_REM, true);
+    const n = Math.floor(l.pts.length / 3);
+    const span = (2 * PANO_PAD_REM + PANO_MARK_REM) / PANO_REM_PER_U, maxLen = h * PANO_LEADER_MAX_H, minLen = h * 0.5;
+    const vis: number[] = [];
+    for (let j = 0; j < n; j++) if ((l.pts[3 * j + 2] & PANO_VISIBLE) !== 0) vis.push(j);
+    vis.sort((a, b) => Math.abs(a - (n - 1) / 2) - Math.abs(b - (n - 1) / 2) || a - b);
+    const step = Math.max(1, Math.ceil(vis.length / PANO_FLAT_TRIES));
+    const sx = Math.max(h * 0.9, w / 8), sy = h * 0.5;
+    const nx = Math.ceil((w / 2 + maxLen) / sx), ny = Math.ceil((h / 2 + maxLen) / sy);
+    for (let ring = 0; ring < 9; ring++) {
+      const lo = ring === 0 ? minLen : h * (0.9 + ring - 1), hi = h * (0.9 + ring);
+      for (let v = 0; v < vis.length; v += step) {
+        const px = l.pts[3 * vis[v]], py = l.pts[3 * vis[v] + 1];
+        for (let iy = 0; iy <= 2 * ny; iy++) for (let ix = 0; ix <= 2 * nx; ix++) {
+          const cx = px + ((ix & 1) === 0 ? ix / 2 : -(ix >> 1) - 1) * sx, cy = py + ((iy & 1) === 0 ? iy / 2 : -(iy >> 1) - 1) * sy;
+          const ex = Math.max(cx - w / 2, Math.min(px, cx + w / 2)), ey = Math.max(cy - h / 2, Math.min(py, cy + h / 2));
+          const len = Math.hypot(px - ex, py - ey);
+          if (len < lo || len >= hi || len > maxLen) continue;
+          const leftOk = px <= cx - w / 2 + span;
+          if (!leftOk && px < cx + w / 2 - span) continue;
+          if (!leaderOk(i, px, py, ex, ey)) continue;
+          if (tryPut("trail", i, cx, cy, w, h, 0, { ax: px, ay: py, markRight: !leftOk })) return true;
+        }
+      }
+    }
+    return false;
+  };
+  // P3a: every spot off the lift lines (along the stretch, then flat); then a callout; a name none of them takes is dropped
   for (const { l, i, wins, lens } of trails) {
     // no clean spot (off the lifts and off the other trails): the name is dropped ("N names not shown"), never set over a lift or a neighbor's line
     clean = true;
-    trailName(l, i, wins, lens);
+    if (trailName(l, i, wins, lens) || trailCallout(l, i)) continue;
+    clean = false;
+    if (!trailName(l, i, wins, lens)) trailCallout(l, i);
   }
   clean = false;
 

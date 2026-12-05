@@ -82,6 +82,8 @@ const CHIP_CLASS: Readonly<Record<MapColorKey, string>> = {
 
 /** The scale bar may take at most this many map units of width. */
 const SCALE_MAX_U = 280;
+/** The painted-panorama lettering ink (hub.module.scss --hubPanoInk), for a callout leader. */
+const PANO_INK = "rgba(27, 30, 38, 1)";
 /** Rem per map unit (the map box is 520 rem for TRAIL_MAP_UNITS). */
 const REM_PER_U = 520 / TRAIL_MAP_UNITS;
 /** The corner zones no name may cover: the scale bar (bottom left) and the north mark (top right), map units. */
@@ -611,6 +613,21 @@ export function TrailMapPanel(): JSX.Element | null {
         <div className={styles.mapFitInner} style={{ left: `${(MAP_SIDE_REM - side) / 2}rem`, transform: k < 1 ? `scale(${Math.round(k * 1000) / 1000})` : undefined }}>
         <div className={styles.mapBox}>
           {panoView && panoOn && <img ref={panoRef} src={pano} className={styles.mapPano} onLoad={() => setPanoLoadedUrl(pano)} onError={() => failPano(pano)} />}
+          {panoView && panoOn && panoPlaced.some((k) => k.ax !== undefined) && (
+            <svg viewBox={`0 0 ${TRAIL_MAP_UNITS} ${TRAIL_MAP_UNITS}`} className={styles.mapSvg} style={{ pointerEvents: "none" }}>
+              {panoPlaced.map((k) => {
+                if (k.ax === undefined || k.ay === undefined) return null;
+                const ex = Math.max(k.x - k.w / 2, Math.min(k.ax, k.x + k.w / 2)), ey = Math.max(k.y - k.h / 2, Math.min(k.ay, k.y + k.h / 2));
+                return (
+                  <g key={`pc${k.i}`}>
+                    <line x1={k.ax} y1={k.ay} x2={ex} y2={ey} stroke={MAP_COLOR.edge} strokeWidth={4.5} strokeLinecap="round" />
+                    <line x1={k.ax} y1={k.ay} x2={ex} y2={ey} stroke={PANO_INK} strokeWidth={1.8} strokeLinecap="round" />
+                    <circle cx={k.ax} cy={k.ay} r={3.4} fill={PANO_INK} stroke={MAP_COLOR.edge} strokeWidth={1.5} />
+                  </g>
+                );
+              })}
+            </svg>
+          )}
           {panoView && panoOn && panoPlaced.map((k) => {
             const style = { left: `${(k.x - k.w / 2) * R}rem`, top: `${(k.y - k.h / 2) * R}rem`, width: `${k.w * R}rem`, height: `${k.h * R}rem`,
               transform: k.angle !== 0 ? `rotate(${Math.round(k.angle * 10) / 10}deg)` : undefined };
@@ -640,8 +657,9 @@ export function TrailMapPanel(): JSX.Element | null {
                     else hubTriggers.focusRun(l.entity);
                   }}>
                   <div className={styles.mapLabelRow}>
-                    {!isLift && <BandMarker band={r ? r.band : l.band} gradePct={r ? r.gradePct : 0} />}
+                    {!isLift && !k.markRight && <BandMarker band={r ? r.band : l.band} gradePct={r ? r.gradePct : 0} />}
                     <div className={styles.mapLabelName}>{l.name}</div>
+                    {!isLift && k.markRight && <BandMarker band={r ? r.band : l.band} gradePct={r ? r.gradePct : 0} />}
                   </div>
                 </Button>
               </div>
