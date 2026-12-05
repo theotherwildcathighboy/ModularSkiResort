@@ -38,7 +38,7 @@
 *            --workers=<n>   browsers in parallel  --no-wait   fail (exit 3) when another run holds the lock, instead of waiting
 *            --fixed-settle   the old fixed waits in settle(), to cross-check a doubt about the quiet condition
 *            --scales=1,1.25,1.5   the check's text scales (default 1,1.25)
-*          node tools/test-hub-layout.js --shots=<dir> [--before | --list=t142 | --list=intuitive | --list=merge | --list=merge2 | --list=tips | --list=icons | --list=icons2 | --list=tiers | --list=polish | --list=r1f | --list=r2b | --list=plantext | --list=r2hub | --list=r2fix | --list=r2views | --list=r3sliders | --list=r3price | --list=l3 | --list=t6map | --list=wave4map | --list=t328map | --list=t337map | --list=hubui | --list=hubui2 | --list=hublife | --list=hubfix | --list=pano | --list=seats | --list=export]   # the harness screenshots listed in SHOTS / BEFORE / T142
+*          node tools/test-hub-layout.js --shots=<dir> [--before | --list=t142 | --list=intuitive | --list=merge | --list=merge2 | --list=tips | --list=icons | --list=icons2 | --list=tiers | --list=polish | --list=r1f | --list=r2b | --list=plantext | --list=r2hub | --list=r2fix | --list=r2views | --list=r3sliders | --list=r3price | --list=l3 | --list=t6map | --list=wave4map | --list=t328map | --list=t337map | --list=hubui | --list=hubui2 | --list=hublife | --list=hubfix | --list=pano | --list=seats | --list=export | --list=s3map]   # the harness screenshots listed in SHOTS / BEFORE / T142
 * The harness is not the game's chrome (harness/README.md). The panel frame is a stand-in. So the report prints the smallest slack
 * (rem of content height left) next to the verdict.
 */
@@ -777,6 +777,21 @@ const EXPORT = [
   ["e04-failed-1080", 1080, { scenario: "Trail map open, picture failed, Ash Flat (runs, lifts, problems)", view: 1, tab: "runs", whole: 1 }],
   ["e05-saved-1440-fs125", 1440, { scenario: "Trail map open, picture saved, Ash Flat (runs, lifts, problems)", view: 1, tab: "runs", whole: 1, fs: 1.25 }],
 ];
+// 1.1 r9/slot3-map (test slot 3 G): the trail map at text scale 1.0 and 1.5 (the game's top scale: the textScale slider runs 100 to 150
+// percent, InterfaceSettings.cs), Plan and Panorama, at 1080 and 2160, whole viewport. `--list=s3map` picks this list.
+const S3MAP = [];
+for (const h of [1080, 2160]) for (const fsv of [1, 1.5]) {
+  const tag = `${h}${fsv === 1 ? "" : "-fs15"}`;
+  S3MAP.push(
+    [`m-plan-${tag}`, h, { scenario: "Trail map open, Ash Flat (runs, lifts, problems)", view: 1, tab: "runs", whole: 1, fs: fsv }],
+    [`m-pano-${tag}`, h, { scenario: "Trail map open, panorama, Ash Flat (runs, lifts, problems)", view: 1, tab: "runs", whole: 1, fs: fsv }],
+  );
+}
+// r9/slot3-map item 5: the Today card with the day ledger on and off (ledger rows dash, Lifts and Last ride keep their values).
+S3MAP.push(
+  ["t-today-on-1080", 1080, { scenario: ASH, view: 0, tab: "trails", today: 1 }],
+  ["t-today-ledger-off-1080", 1080, { scenario: `${ASH}, skiers missing data`, view: 0, tab: "trails", today: 1 }],
+);
 // 1.1 T345b (contract 80): the Guests view's Lodge seats fold: full (Ash Flat: a Chalet, an over-full A-frame, a roadless Hut), the roadless row's
 // tooltip, the summer state, the empty state (no lodge row: no fold), and the big resort (six rows and the 64 character name, at text scale 1.5).
 // `--list=seats` picks this list.
@@ -1052,7 +1067,7 @@ async function main() {
     const b = browsers[0];
     if (shotsArg) {
       await shots(b, base, path.resolve(shotsArg),
-        process.argv.includes("--list=export") ? EXPORT : process.argv.includes("--list=seats") ? SEATS : process.argv.includes("--list=pano") ? PANO : process.argv.includes("--list=hubfix") ? HUBFIX : process.argv.includes("--list=hublife") ? HUBLIFE : process.argv.includes("--list=hubui2") ? HUBUI2 : process.argv.includes("--list=hubui") ? HUBUI : process.argv.includes("--list=t337map") ? T337MAP : process.argv.includes("--list=t328map") ? T328MAP : process.argv.includes("--list=wave4map") ? WAVE4MAP : process.argv.includes("--list=t6map") ? T6MAP : process.argv.includes("--list=l3") ? L3 : process.argv.includes("--list=r3price") ? R3PRICE : process.argv.includes("--list=r3sliders-before") ? R3SLIDERS_BEFORE : process.argv.includes("--list=r3sliders") ? R3SLIDERS : process.argv.includes("--list=r3ui") ? R3UI : process.argv.includes("--list=r2fix") ? R2FIX : process.argv.includes("--list=r2tourism") ? R2TOURISM : process.argv.includes("--list=r2hub") ? R2HUB : process.argv.includes("--list=r2views") ? R2VIEWS : process.argv.includes("--list=r2sf") ? R2SF : process.argv.includes("--list=uiaudit") ? UIAUDIT : process.argv.includes("--list=plantext") ? PLANTEXT : process.argv.includes("--list=r2b") ? R2B : process.argv.includes("--list=r1f") ? R1F : process.argv.includes("--list=polish") ? POLISH : process.argv.includes("--list=icons2") ? ICONS2 : process.argv.includes("--list=tiers") ? TIERS : process.argv.includes("--list=icons") ? ICONS : process.argv.includes("--list=tips") ? TIPS616 : process.argv.includes("--list=t142") ? T142 : process.argv.includes("--list=intuitive") ? INTUITIVE : process.argv.includes("--list=merge2") ? MERGE2 : process.argv.includes("--list=merge") ? MERGE : process.argv.includes("--before") ? BEFORE : SHOTS);
+        process.argv.includes("--list=s3map") ? S3MAP : process.argv.includes("--list=export") ? EXPORT : process.argv.includes("--list=seats") ? SEATS : process.argv.includes("--list=pano") ? PANO : process.argv.includes("--list=hubfix") ? HUBFIX : process.argv.includes("--list=hublife") ? HUBLIFE : process.argv.includes("--list=hubui2") ? HUBUI2 : process.argv.includes("--list=hubui") ? HUBUI : process.argv.includes("--list=t337map") ? T337MAP : process.argv.includes("--list=t328map") ? T328MAP : process.argv.includes("--list=wave4map") ? WAVE4MAP : process.argv.includes("--list=t6map") ? T6MAP : process.argv.includes("--list=l3") ? L3 : process.argv.includes("--list=r3price") ? R3PRICE : process.argv.includes("--list=r3sliders-before") ? R3SLIDERS_BEFORE : process.argv.includes("--list=r3sliders") ? R3SLIDERS : process.argv.includes("--list=r3ui") ? R3UI : process.argv.includes("--list=r2fix") ? R2FIX : process.argv.includes("--list=r2tourism") ? R2TOURISM : process.argv.includes("--list=r2hub") ? R2HUB : process.argv.includes("--list=r2views") ? R2VIEWS : process.argv.includes("--list=r2sf") ? R2SF : process.argv.includes("--list=uiaudit") ? UIAUDIT : process.argv.includes("--list=plantext") ? PLANTEXT : process.argv.includes("--list=r2b") ? R2B : process.argv.includes("--list=r1f") ? R1F : process.argv.includes("--list=polish") ? POLISH : process.argv.includes("--list=icons2") ? ICONS2 : process.argv.includes("--list=tiers") ? TIERS : process.argv.includes("--list=icons") ? ICONS : process.argv.includes("--list=tips") ? TIPS616 : process.argv.includes("--list=t142") ? T142 : process.argv.includes("--list=intuitive") ? INTUITIVE : process.argv.includes("--list=merge2") ? MERGE2 : process.argv.includes("--list=merge") ? MERGE : process.argv.includes("--before") ? BEFORE : SHOTS);
       return 0;
     }
     const styleFails = styleFailures();
@@ -1081,7 +1096,8 @@ async function main() {
     const units = [...names.flatMap((name) => scales.map((fs) => ({ kind: "check", name, fs }))),
       ...tipNames.flatMap((name) => lists.tipScales.map((fs) => ({ kind: "tip", name, fs }))),
       ...edgeNames.flatMap((name) => scales.map((fs) => ({ kind: "edge", name, fs }))),
-      ...mapNames.flatMap((name) => scales.map((fs) => ({ kind: "map", name, fs })))];
+      // r9/slot3-map: the trail map always runs at the game's top text scale 1.5 too (the 2026-12-05 slot: the panel ran off the screen there)
+      ...mapNames.flatMap((name) => [...new Set([...scales, 1.5])].map((fs) => ({ kind: "map", name, fs })))];
     const nUnits = sizes.length * units.length;
     const workers = Math.min(nWorkers, nUnits);
     browsers.push(...await Promise.all(Array.from({ length: workers - 1 }, () => startBrowser())));

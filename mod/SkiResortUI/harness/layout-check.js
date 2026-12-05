@@ -692,6 +692,45 @@
     }
     if (pano && qa(cls("panoSlot"), p).length === 0) fail("the panorama view placed no text");
     if (pano && qa(cls("mapLabelSlot"), p).length > 0) fail("the panorama view draws plan chips");
+    // 1.1 r9/slot3-map (test slot 3 D, G): (1) the panel fits the screen at every text scale (up to the game's top scale 1.5) and so has no
+    // scroll track: the picture shrinks to fit, (2) the export button shows its whole label, (3) the frame's Trails and Lifts cells are the hub's
+    // totals (Runs tile, Lifts tile), (4) Summit - Base = Vertical in the frame, and the picture's Summit and Base labels read the frame's numbers.
+    const pr = p.getBoundingClientRect();
+    if (pr.top < -0.5 || pr.bottom > innerHeight + 0.5) fail(`the panel (${Math.round(pr.top)} .. ${Math.round(pr.bottom)} px) does not fit the screen (${innerHeight} px)`);
+    const xb = q(cls("mapExportButton"), p);
+    if (xb) {
+      const xr = xb.getBoundingClientRect();
+      if (xb.scrollWidth > xb.clientWidth + 1) fail(`the Save as picture button cuts its label (${xb.scrollWidth} px of text in ${xb.clientWidth} px)`);
+      if (xr.right > pr.right + 0.5 || xr.left < pr.left - 0.5) fail("the Save as picture button reaches past the panel");
+    }
+    const sel = H().get("selectedResort");
+    const row = (H().get("resorts") || []).find((r) => r.sign && sel && r.sign.index === sel.index);
+    const lv = (H().get("resortLive") || []).find((l) => l.sign && sel && l.sign.index === sel.index);
+    const cellOf = (word) => {
+      for (const c of qa(cls("mapStat"), p)) {
+        const lab = q(cls("mapStatLabel"), c), val = q(cls("mapStatValue"), c);
+        if (lab && val && lab.textContent.trim().toLowerCase() === word) return val.textContent.trim();
+      }
+      return null;
+    };
+    const num = (s) => { const m = String(s || "").replace(/,/g, "").match(/-?[0-9]+([.][0-9]+)?/); return m ? parseFloat(m[0]) : NaN; };
+    if (row && row.runs > 0) {
+      const tr = cellOf("trails"), lf = cellOf("lifts");
+      if (tr === null || num(tr) !== row.runs) fail(`the Trails cell reads "${tr}", the hub's Runs total is ${row.runs}`);
+      const lifts = Math.max(row.liftRows | 0, lv && lv.liftsComplete >= 0 ? lv.liftsComplete : 0);
+      if (lf === null || num(lf) !== lifts) fail(`the Lifts cell reads "${lf}", the hub's lift total is ${lifts}`);
+      const s = num(cellOf("summit")), b = num(cellOf("base")), v = num(cellOf("vertical"));
+      if (![s, b, v].every(Number.isFinite)) fail(`the Summit, Base and Vertical cells are not all numbers (${cellOf("summit")}, ${cellOf("base")}, ${cellOf("vertical")})`);
+      else {
+        if (Math.abs(s - b - v) > 1.5) fail(`Summit ${s} - Base ${b} is not Vertical ${v}`);
+        for (const e of qa(cls("panoSlot"), p)) {
+          const t = e.textContent.trim();
+          const n = num(t);
+          if (/^summit /i.test(t) && Math.abs(n - s) > 0.5) fail(`the picture's label "${t}" is not the frame's Summit ${s}`);
+          if (/^base /i.test(t) && Math.abs(n - b) > 0.5) fail(`the picture's label "${t}" is not the frame's Base ${b}`);
+        }
+      }
+    }
   }
 
   const EDGE_SCENARIOS = ["Ash Flat (runs, lifts, problems)"];

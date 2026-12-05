@@ -2217,6 +2217,17 @@ export function todayLastRide(lifts: readonly LiftRow[]): number {
   return m;
 }
 
+/** r9 slot3-map (test slot 3 D, D3 kill switch): the Today card's rows by source. LEDGER rows (from skiDay: Skiers today, Lift rides, Vertical
+ *  skied, Lessons, Groomed last night, Busiest lift, Longest wait, the events list and its "Nothing unusual today." line) show the dash while the
+ *  ledger has no row for the area (the ledger is off, not ready, or the area is not listed): `a` is null. The New snow row shows the snow
+ *  report's number (SkiSnowReportSystem, the same one the ledger copies hourly as newSnowCm), and the card holds it back with the ledger: a
+ *  day card whose ledger is off claims nothing about the day. Lifts and Last ride come from the lift rows (status, lastRideMin), never from
+ *  the ledger, so they keep their values. -1 = none (the dash). */
+export function todayNewSnowCm(a: SkiDayArea | null, report: { known: boolean; summitNew24Cm: number } | null | undefined): number {
+  if (!a || !report || !report.known || !(report.summitNew24Cm >= 0)) return -1;
+  return report.summitNew24Cm;
+}
+
 /** The card lists at most this many events (C# keeps the newest 3 per area, TODAY_EVENTS_MAX). */
 export const SKI_DAY_EVENTS_SHOWN = 3;
 

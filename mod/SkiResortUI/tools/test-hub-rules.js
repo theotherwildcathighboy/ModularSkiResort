@@ -2220,6 +2220,63 @@ function run(srcDir) {
       [true, 81, true]);
   }
 
+  // T-slot3 (1.1 r9/slot3-map, test slot 3 D and G): ONE number for summit, base and vertical, the hub's totals in the frame, the picture that
+  // shrinks to the screen at every text scale, the compass N inside its disc, the Today card with the ledger off.
+  {
+    const rd = (...a) => fs.readFileSync(path.join(srcDir, ...a), "utf8");
+    const rdCs = (f) => fs.readFileSync(path.join(csDir, "Systems", f), "utf8");
+    const mapTsx = rd("hub", "TrailMap.tsx"), todayTsx = rd("hub", "TodayCard.tsx");
+    const ash = { runs: 11, liftRows: 3, verticalM: 610 };
+    eq("T-slot3.1 frame facts: trails = the hub's Runs total (cat tracks included), lifts = the hub's lift total (built or not), the heights the hub's Mountain values",
+      [TM.frameFacts(ash, 5, 2010, 1400), TM.frameFacts(ash, -1, 2010, 1400).lifts, TM.frameFacts(ash, 2, 2010, 1400).lifts],
+      [{ summitM: 2010, baseM: 1400, verticalM: 610, trails: 11, lifts: 5 }, 3, 3]);
+    eq("T-slot3.2 no vertical or no summit: the three heights drop together (never a base the vertical does not match); no row: everything -1",
+      [TM.frameFacts({ runs: 4, liftRows: 1, verticalM: -1 }, 1, 2010, 1400), TM.frameFacts(ash, 1, -1, 1400), TM.frameFacts(null, 1, 2010, 1400)],
+      [{ summitM: -1, baseM: -1, verticalM: -1, trails: 4, lifts: 1 }, { summitM: -1, baseM: -1, verticalM: -1, trails: 11, lifts: 3 },
+        { summitM: -1, baseM: -1, verticalM: -1, trails: -1, lifts: -1 }]);
+    const ff = TM.frameFacts(ash, 5, 2010, 1400);
+    eq("T-slot3.3 summit - base = vertical in the frame, and the facts go through mapFrame unchanged (trails and lifts cells, share bar set = Runs)",
+      [ff.summitM - ff.baseM === ff.verticalM, /frameFacts\(row, live \? live\.liftsComplete : -1, map\.summitM \?\? -1, map\.baseM \?\? -1\)/.test(mapTsx),
+        /trails: ff\.trails/.test(mapTsx) && /lifts: ff\.lifts/.test(mapTsx) && /verticalM: ff\.verticalM/.test(mapTsx)],
+      [true, true, true]);
+    eq("T-slot3.4 the picture's Summit and Base labels print the frame's numbers (the spot's own m only when the frame has none)",
+      [mapTsx.includes("numArg(ff.summitM >= 0 ? ff.summitM : p.m, Unit.Height)"), mapTsx.includes("numArg(ff.baseM >= 0 ? ff.baseM : p.m, Unit.Height)")], [true, true]);
+    // C#: one definition (ResortStats.SummitM / BaseM from RunHi / RunLo, the pair behind ResortRow.verticalM), the binding writes it unrounded,
+    // the poster band's Trails, Lifts and Vertical cells read the hub's row
+    const statsCs = rdCs("SkiResortStatsSystem.cs"), mapCs = rdCs("SkiResortHubUISystem.TrailMap.cs"), expCs = rdCs("SkiResortHubUISystem.TrailMapExport.cs");
+    eq("T-slot3.5 C#: ResortStats.SummitM / BaseM are RunHi / RunLo (one definition with VerticalM), the map sends them unrounded, the poster band reads the hub's row",
+      [/SummitM = a\.RunVerticalM >= 0f \? a\.RunHi : float\.NaN/.test(statsCs), /BaseM = a\.RunVerticalM >= 0f \? a\.RunLo : float\.NaN/.test(statsCs),
+        /m_MapTopM = rs\.SummitM/.test(mapCs) && /m_MapLowM = rs\.BaseM/.test(mapCs), /writer\.PropertyName\("summitM"\);[^\n]*\n\s*writer\.Write\(Fin\(m_MapTopM\)\)/.test(mapCs) || /Fin\(m_MapTopM\)/.test(mapCs),
+        /int trailsTotal = hasRow \? row\.Runs : pistes;/.test(expCs), /int liftsTotal = hasRow \? math\.max\(row\.LiftRows, math\.max\(0, liftsComplete\)\) : 0;/.test(expCs),
+        /row\.VerticalM >= 0f \? DisplayUnits\.HeightText\(row\.VerticalM, imperial\)/.test(expCs)],
+      [true, true, true, true, true, true, true]);
+    eq("T-slot3.5b C#: the hub contract is still 81 (the map's summitM / baseM keep their shape, only their meaning is the hub's)",
+      [BIND.HUB_CONTRACT, /HubContract = 81;/.test(rdCs("SkiResortHubUISystem.cs"))], [81, true]);
+    // the picture's side: the panel fits the screen at every text scale 1.0 .. 1.5 at 1080 and 2160 (the screen height in rem; the harness measures the real
+    // values at 1080, 1440 and 2160, here the formula's bounds)
+    const sides = [];
+    for (const view of [900, 1040, 1080, 1440, 2160]) for (const f of [1, 1.25, 1.5]) sides.push([view, f, TM.mapSideRem(view, f)]);
+    const fitsAll = sides.every(([view, f, sd]) => sd >= TM.MAP_SIDE_MIN_REM && sd <= TM.MAP_SIDE_REM
+      && (sd === TM.MAP_SIDE_MIN_REM || sd + 24 + TM.mapPanelOtherRem(f) <= view + 1));
+    eq("T-slot3.6 mapSideRem: between the minimum and 520, and (above the minimum) side + margin + the panel's other parts fit the screen height at every text scale",
+      [fitsAll, TM.mapSideRem(2160, 1.5), TM.mapSideRem(0, 1.5),
+        TM.mapSideRem(1200, 1.5) < TM.mapSideRem(1200, 1)], [true, 520, 520, true]);
+    eq("T-slot3.6b the panel's formula is the stack's CSS: 50 rem + 17.9 em + 74 rem * s (hub.module.scss .mapStack and TrailMap.tsx's inline height)",
+      [/calc\(\$\{50 \+ side\}rem \+ 17\.9em \+ 74rem \* var\(--fontScale\)\)/.test(mapTsx), /calc\(570rem \+ 17\.9em \+ 74rem \* var\(--fontScale\)\)/.test(rd("hub", "hub.module.scss")),
+        Math.round(TM.mapStackOtherRem(1)), Math.round(TM.mapStackOtherRem(1.5))], [true, true, 50 + Math.round(17.9 * 12) + 74, 50 + Math.round(17.9 * TM.xsFontRem(1.5)) + 111]);
+    const nr = TM.panoCompassNReach();
+    eq("T-slot3.7 compass: the N glyph stays inside the disc at every turn (farthest corner at least 2 rem inside the inner radius), the poster's N too",
+      [nr.reach <= nr.inner - 2, Math.round(nr.reach * 10) / 10, nr.inner], [true, 13.5, 17]);
+    // Today card (item 5): ledger rows dash with the ledger off, Lifts and Last ride keep their values; New snow is held back with the ledger
+    const rep = { known: true, summitNew24Cm: 12 };
+    eq("T-slot3.8 todayNewSnowCm: the snow report's number with the ledger, the dash (-1) without it, and for an unknown or empty report",
+      [R.todayNewSnowCm({ newSnowCm: 21 }, rep), R.todayNewSnowCm(null, rep), R.todayNewSnowCm({ newSnowCm: 21 }, { known: false, summitNew24Cm: 12 }),
+        R.todayNewSnowCm({ newSnowCm: 21 }, null), R.todayNewSnowCm({ newSnowCm: 21 }, { known: true, summitNew24Cm: -1 })], [12, -1, -1, -1, -1]);
+    eq("T-slot3.9 TodayCard: the events section shows the dash with no ledger row and 'Nothing unusual' only with one; Lifts and Last ride read the lift rows",
+      [/\{!a && <div className=\{styles\.todayEvent\}>/.test(todayTsx), /\{!!a && events\.rows\.length === 0/.test(todayTsx), todayTsx.includes("todayNewSnowCm(a, report)"),
+        /todayLifts\(/.test(todayTsx) && /todayLastRide\(/.test(todayTsx)], [true, true, true, true]);
+  }
+
   const hr = require("./test-history-rules").run(srcDir);
   checks += hr.checks;
   for (const f of hr.failures) failures.push(`test-history-rules ${f}`);

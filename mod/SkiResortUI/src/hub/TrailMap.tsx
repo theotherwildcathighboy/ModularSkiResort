@@ -43,19 +43,19 @@ import { FOCUS_DISABLED, InputActionConsumer } from "cs2/input";
 import { Unit } from "cs2/l10n";
 import {
   BAND, GRADE_SCHEME, LIFT_STATUS, LIFT_TYPE_IDS, OPEN_STATE, TRAIL_MAP_LAYER, TRAIL_MAP_PANO_LINE, TRAIL_MAP_PANO_SPOT, TRAIL_MAP_PANO_STATE,
-  TRAIL_MAP_EXPORT, TRAIL_MAP_EXPORT_SIZE, TRAIL_MAP_SPOT, TRAIL_MAP_UNITS, TRAIL_MAP_VIEW, displayUnits$, gradeScheme$, hubTriggers, isNullEntity, lifts$, resorts$, runs$, sameEntity,
+  TRAIL_MAP_EXPORT, TRAIL_MAP_EXPORT_SIZE, TRAIL_MAP_SPOT, TRAIL_MAP_UNITS, TRAIL_MAP_VIEW, displayUnits$, gradeScheme$, hubTriggers, isNullEntity, lifts$, resortLive$, resorts$, runs$, sameEntity,
   selectedResort$, trailMap$,
 } from "../bindings";
 import type { TrailMapLift, TrailMapTrail } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
 import { BAND_NAME, HUB_FMT, HUB_LOC, LIFT_TYPE, euClassEntry } from "./hubText";
-import { mountainFacts } from "./hubRules";
+import { liveOf, mountainFacts, rootFontPx } from "./hubRules";
 import { BandMarker, LocText, Num, Tip, TipLines, cx, numArg } from "./parts";
 import { ToggleAct } from "./QuickRunsControls";
 import { currentResort, liftsOf, resortEntries, runsOf } from "./resortData";
 import {
-  MAP_COLOR, MARK_KEEP_U, PANO_BASE_CHARS, PANO_REM_PER_U, PANO_SUMMIT_CHARS, RELIEF_LOAD_MS, compassTurn, exportNote, mapFrame, panoCompassZone, panoLabels, dashPattern,
+  MAP_COLOR, MARK_KEEP_U, PANO_BASE_CHARS, PANO_REM_PER_U, PANO_SUMMIT_CHARS, RELIEF_LOAD_MS, compassTurn, exportNote, MAP_SIDE_REM, frameFacts, mapFrame, mapSideRem, panoCompassZone, panoLabels, dashPattern,
   dashes, hollowWidths,
   isSpine, labelAnchor, labelLeadSpots, labelPriority, labelSpots, labelWidthU,
   loopLabelSpots, mapColorKey, placeLabels, pointsAttr, polyLength, reliefHas, reliefRect, reliefShown, SPOT_CHARS, labelLineU, scaleBar, shadeBase, shadeFill,
@@ -264,7 +264,7 @@ function ExportRow({ t, state, file, fail, can }: { t: Translate; state: number;
     </Tip>
   );
   // nothing to act on (no map yet, an empty area): the rows keep their height, nothing is drawn
-  if (!can) return <><div className={styles.mapExportRow} /><div className={styles.mapExportNote} /></>;
+  if (!can) return <><div className={styles.mapExportRow} /><div className={styles.mapExportRow} /><div className={styles.mapExportNote} /></>;
   return (
     <>
       <div className={styles.mapExportRow}>
@@ -272,6 +272,9 @@ function ExportRow({ t, state, file, fail, can }: { t: Translate; state: number;
         {chip(TRAIL_MAP_EXPORT_SIZE.Poster, HUB_LOC.mapExportPoster, HUB_LOC.mapExportPosterTip, true)}
         <div className={styles.mapExportGap} />
         <ToggleAct label={t(HUB_LOC.mapExportNoLabels)} tip={t(HUB_LOC.mapExportNoLabelsTip)} on={noLabels} onSelect={() => setNoLabels(!noLabels)} />
+      </div>
+      {/* r9 slot3-map: the button has a row of its own, so at text scale 1.5 it keeps its whole label ("Save as pictu" before) */}
+      <div className={styles.mapExportRow}>
         <div className={styles.mapExportSpacer} />
         <Tip tip={t(HUB_LOC.mapExportTip)}>
           <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.actionButton, styles.mapExportButton, styles.fitText) }} disabled={busy}
@@ -320,8 +323,24 @@ function Frame({ t, frame, eu, tips }: { t: Translate; frame: MapFrame; eu: bool
   );
 }
 
+/** The screen height in rem (innerHeight over the root font size; the game's rem follows the screen width). A style read and a window read,
+ *  not an element size, so it does not lag a drawn frame. 0 when unknown. */
+function screenRem(): number {
+  try {
+    const w = window.innerWidth, h = window.innerHeight;
+    const rem = rootFontPx(getComputedStyle(document.documentElement).fontSize, w, h);
+    return h > 0 && rem > 0 ? h / rem : 0;
+  } catch { return 0; }
+}
+
 export function TrailMapPanel(): JSX.Element | null {
   const t = useT();
+  const [, setScreen] = useState(0);
+  useEffect(() => {   // a new window size (the options) draws the picture at its new side
+    const on = (): void => setScreen((n) => n + 1);
+    window.addEventListener("resize", on);
+    return () => window.removeEventListener("resize", on);
+  }, []);
   const map = useValue(trailMap$);
   const scheme = useValue(gradeScheme$);
   const units = unpackUnits(useValue(displayUnits$));
@@ -329,6 +348,7 @@ export function TrailMapPanel(): JSX.Element | null {
   const selected = useValue(selectedResort$);
   const runs = useValue(runs$);
   const liftRows = useValue(lifts$);
+  const liveRows = useValue(resortLive$);
 
   // Contract 74 (T328): the relief image, or the cells. A URL that errored or did not load in RELIEF_LOAD_MS is not tried again here, and
   // C# hears it (it logs one line and sends "" for the rest of the load). The cells are built only while they draw.
@@ -472,22 +492,29 @@ export function TrailMapPanel(): JSX.Element | null {
   const nNames = nTrails + map.lifts.length;
   const lost = panoView ? panoDropped : dropped;
   const R = PANO_REM_PER_U;
+  // r9 slot3-map: the picture shrinks to fit the screen (the panel was 2476 px on 2160 at text scale 1.5)
+  const side = mapSideRem(screenRem(), textScale());
+  const k = side / MAP_SIDE_REM;
   // P3a (T347): the frame's facts, each from a field the hub already sends (the area row, its trails and lifts, the map's summit and base)
   const eu = scheme === GRADE_SCHEME.European;
   const sign = cur.row && !cur.isUnlinked ? cur.row.sign : null;
   const facts = mountainFacts(runsOf(runs, sign), liftsOf(liftRows, sign), LIFT_TYPE_IDS);
   const row = cur.row;
   const bands = row ? [row.flat | 0, row.green | 0, row.blue | 0, row.black | 0, row.doubleBlack | 0] : [0, 0, 0, 0, 0];
-  const summitM = map.summitM ?? -1, baseM = map.baseM ?? -1;
+  // r9 slot3-map: ONE source for the heights and the counts (trailMapRules frameFacts): the hub's Mountain values and its Runs / Lifts totals
+  const live = liveOf(liveRows, sign);
+  const ff = frameFacts(row, live ? live.liftsComplete : -1, map.summitM ?? -1, map.baseM ?? -1);
+  const unfinishedLifts = live && live.liftsComplete >= 0 ? Math.max(0, ff.lifts - live.liftsComplete) : 0;
   const frame = mapFrame({
-    summitM, baseM, verticalM: summitM >= 0 && baseM >= 0 ? summitM - baseM : -1, longestM: facts.longestM, trails: facts.pistes,
-    lifts: facts.lifts, capacity: row ? row.capacityPerHour : -1, snowPct: facts.snowmakingPct, lodges: row ? row.lodges | 0 : 0, lit: facts.nightRuns,
+    summitM: ff.summitM, baseM: ff.baseM, verticalM: ff.verticalM, longestM: facts.longestM, trails: ff.trails,
+    lifts: ff.lifts, capacity: row ? row.capacityPerHour : -1, snowPct: facts.snowmakingPct, lodges: row ? row.lodges | 0 : 0, lit: facts.nightRuns,
     counts: row ? (eu ? euCounts(bands, row.euGreen) : bands) : [], eu,
   });
   const frameTips: Record<string, JSX.Element | null> = {
     longest: facts.longestName ? <TipLines lines={[facts.longestName]} /> : null,
-    lifts: facts.liftsByType.length > 0
-      ? <TipLines lines={facts.liftsByType.map((x) => ({ label: t(LIFT_TYPE[x.type]), value: <Num value={x.count} unit={Unit.Integer} /> }))} /> : null,
+    lifts: facts.liftsByType.length > 0 || unfinishedLifts > 0
+      ? <TipLines lines={[...facts.liftsByType.map((x) => ({ label: t(LIFT_TYPE[x.type]), value: <Num value={x.count} unit={Unit.Integer} /> })),
+        unfinishedLifts > 0 && <LocText key="u" entry={HUB_FMT.tileTipUnfinished} args={{ N: numArg(unfinishedLifts, Unit.Integer) }} />]} /> : null,
   };
 
   return (
@@ -499,7 +526,7 @@ export function TrailMapPanel(): JSX.Element | null {
       className={styles.mapPanel}
       contentClassName={styles.mapContent}
     >
-      <div className={styles.mapStack}>
+      <div className={styles.mapStack} style={{ height: `calc(${50 + side}rem + 17.9em + 74rem * var(--fontScale))` }}>
         <div className={styles.mapBar}>
           <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.pickerChip, styles.mapViewChip, !panoView && styles.pickerChipOn) }}
             onSelect={() => hubTriggers.trailMapView(TRAIL_MAP_VIEW.Plan)}>
@@ -512,6 +539,8 @@ export function TrailMapPanel(): JSX.Element | null {
             </Button>
           </Tip>
         </div>
+        <div className={styles.mapFit} style={{ height: `${side}rem` }}>
+        <div className={styles.mapFitInner} style={{ left: `${(MAP_SIDE_REM - side) / 2}rem`, transform: k < 1 ? `scale(${Math.round(k * 1000) / 1000})` : undefined }}>
         <div className={styles.mapBox}>
           {panoView && panoOn && <img ref={panoRef} src={pano} className={styles.mapPano} onLoad={() => setPanoLoadedUrl(pano)} onError={() => failPano(pano)} />}
           {panoView && panoOn && panoPlaced.map((k) => {
@@ -523,8 +552,8 @@ export function TrailMapPanel(): JSX.Element | null {
                 <div key={`ps${k.i}`} className={styles.panoSlot} style={style}>
                   <div className={styles.panoSpot}>
                     {p.kind === TRAIL_MAP_PANO_SPOT.Summit
-                      ? <LocText entry={HUB_FMT.mapPanoSummit} args={{ M: numArg(p.m, Unit.Height) }} />
-                      : <LocText entry={HUB_FMT.mapPanoBase} args={{ M: numArg(p.m, Unit.Height) }} />}
+                      ? <LocText entry={HUB_FMT.mapPanoSummit} args={{ M: numArg(ff.summitM >= 0 ? ff.summitM : p.m, Unit.Height) }} />
+                      : <LocText entry={HUB_FMT.mapPanoBase} args={{ M: numArg(ff.baseM >= 0 ? ff.baseM : p.m, Unit.Height) }} />}
                   </div>
                 </div>
               );
@@ -629,6 +658,8 @@ export function TrailMapPanel(): JSX.Element | null {
           )}
           {!map.ready && <div className={styles.mapNote}>{t(HUB_LOC.mapLoading)}</div>}
           {empty && <div className={styles.mapNote}>{t(HUB_LOC.mapEmpty)}</div>}
+        </div>
+        </div>
         </div>
         <Frame t={t} frame={frame} eu={eu} tips={frameTips} />
         <Legend t={t} scheme={scheme} has={panoView ? NO_MARKS : has} services={frame.services} />

@@ -310,6 +310,11 @@ namespace SkiResortMod.Systems
         public int TreesSuppressed, FillersAdded;
         public PanoramaRules.View V;
         public float PhiMul, ContentTopShare, DMax, Horizon;
+        /// <summary>r9 slot3-map: the area's summit and base as the hub defines them (x, z, meters; w = 1 when there is one). AreaGiven 0 = the
+        /// host's own rule (the highest visible ground, the busiest bottom station); 1 = the hub's: the Summit and Base spots sit at these
+        /// points with these values, and a missing one draws no spot.</summary>
+        public int AreaGiven;
+        public float4 AreaSummit, AreaBase;
         public PanoGrid LMain, LBack;
         public int HasLMain, HasLBack;
         public int Samples, TreesDrawn, TreesSkipped, FgTrees, Items, SynthRidge;
@@ -2609,6 +2614,21 @@ namespace SkiResortMod.Systems
                     OvLines.Add(GeoVis(l, i) ? PanoramaPasses.FlagVisible : 0);
                 }
             }
+            if (st.AreaGiven != 0)
+            {
+                // the hub's one definition of summit and base (its Mountain values): the spot sits where the value is measured
+                if (st.AreaSummit.w > 0f)
+                {
+                    float3 ss = PanoramaRules.Project(ref FTab, ref CTab, v, st.AreaSummit.x, st.AreaSummit.y, F.Height(st.AreaSummit.x, st.AreaSummit.y));
+                    AddSpot(v, PanoramaPasses.SpotSummit, ss, st.AreaSummit.z, PointVisible(v, ss));
+                }
+                if (st.AreaBase.w > 0f)
+                {
+                    float3 sb = PanoramaRules.Project(ref FTab, ref CTab, v, st.AreaBase.x, st.AreaBase.y, F.Height(st.AreaBase.x, st.AreaBase.y));
+                    AddSpot(v, PanoramaPasses.SpotBase, sb, st.AreaBase.z, PointVisible(v, sb));
+                }
+                return;
+            }
             // the summit: the highest ground the frame shows inside the resort's depth
             float beyond = v.DB + PanoramaRules.KeepM, best = float.MinValue;
             float2 at = default;
@@ -2656,7 +2676,7 @@ namespace SkiResortMod.Systems
             OvSpots.Add(kind);
             OvSpots.Add(u.x);
             OvSpots.Add(u.y);
-            OvSpots.Add(math.round(m));
+            OvSpots.Add(m);
             OvSpots.Add(vis ? 1f : 0f);
         }
     }

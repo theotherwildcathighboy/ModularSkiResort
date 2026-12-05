@@ -20,7 +20,7 @@ import { SKI_DAY_EVENT, entityId, liftRiders$, lifts$, resortLive$, resorts$, ru
 import type { LiftRow, ResortLive, RunRow, SkiDayArea, SkiDayEvent } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
-import { lessonsShown, liveOf, skiDayOf, todayEvents, todayLastRide, todayLifts, todaySummer } from "./hubRules";
+import { lessonsShown, liveOf, skiDayOf, todayEvents, todayLastRide, todayLifts, todayNewSnowCm, todaySummer } from "./hubRules";
 import { todayOpen$ } from "./hubState";
 import { HUB_FMT, HUB_LOC, monthName } from "./hubText";
 import { Divider, InfoLine, LocText, Num, PagePart, StableWidth, Tip, TipLines, cx, depthValue, numArg, useUnits } from "./parts";
@@ -140,7 +140,7 @@ export function TodayCard(): JSX.Element {
   const lastRide = clockText(todayLastRide(lifts), twelve);
   const events = todayEvents(a);
   const report = l ? l.snowReport : null;
-  const newSnow = report && report.known && report.summitNew24Cm >= 0 ? report.summitNew24Cm : -1;
+  const newSnow = todayNewSnowCm(a, report);   // held back with the ledger (r9 slot3-map, hubRules.todayNewSnowCm)
   const close = (): void => todayOpen$.update(false);
 
   let liftsValue: JSX.Element | string;
@@ -195,7 +195,9 @@ export function TodayCard(): JSX.Element {
       <PagePart name={t(HUB_LOC.pageTodayEvents)} />
       <Divider />
       <InfoLine header label={t(HUB_LOC.todayEvents)} />
-      {events.rows.length === 0 && <div className={styles.todayEvent}><div className={styles.todayEventDim}>{t(HUB_LOC.todayNoEvents)}</div></div>}
+      {/* the events are the ledger's: with no ledger row they read a dash, never "Nothing unusual today." (r9 slot3-map) */}
+      {!a && <div className={styles.todayEvent}><div className={styles.todayEventDim}>{DASH}</div></div>}
+      {!!a && events.rows.length === 0 && <div className={styles.todayEvent}><div className={styles.todayEventDim}>{t(HUB_LOC.todayNoEvents)}</div></div>}
       {events.rows.map((e, i) => {
         const local = e.kind === SKI_DAY_EVENT.LocalUp;
         return (

@@ -4752,7 +4752,31 @@ $tabH: calc(24rem * var(--fontScale));
   // P3a (T347): + the view chips' row (22 rem x fontScale + 6 rem gap) + the frame (1 border + 6 padding + 6 share bar + 4 gap = 17 rem,
   // two stats lines of 3em); T346: + the Save as picture row (6 rem gap + 26 rem x fontScale, the text button's height) + its note (2 lines
   // of 1.7em)
-  height: calc(564rem + 17.9em + 48rem * var(--fontScale));
+  // r9 slot3-map: the picture is MAP side rem (TrailMap sets the height inline: 50rem + the side + 17.9em + 74rem * var(--fontScale), the sum
+  // of trailMapRules mapStackOtherRem) and the Save as picture area has two rows (chips and the check box, then the button): + 26rem * fontScale + 6rem.
+  // This value is the full-size (side 520) case, the fallback before the inline one lands.
+  height: calc(570rem + 17.9em + 74rem * var(--fontScale));
+}
+
+// r9 slot3-map: the picture's frame. At text scale 1.5 the panel was 2476 px on a 2160 px screen, so the picture shrinks to fit the screen
+// (trailMapRules mapSideRem): this box is the full panel width and the picture's height, the .mapBox inside keeps its 520 rem and is scaled.
+.mapFit {
+  position: relative;
+  flex-shrink: 0;
+  width: 520rem;
+  overflow: hidden;
+  background-color: var(--hubMapPaper);
+  border-top-left-radius: 3rem;
+  border-top-right-radius: 3rem;
+}
+
+.mapFitInner {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 520rem;
+  height: 520rem;
+  transform-origin: 0% 0%;
 }
 
 .mapTitle {
@@ -5013,9 +5037,9 @@ $tabH: calc(24rem * var(--fontScale));
   position: absolute;
   right: 8rem;
   top: 8rem;
-  width: 30rem;
-  height: 30rem;
-  border-radius: 15rem;
+  width: 36rem;
+  height: 36rem;
+  border-radius: 18rem;
   background-color: var(--hubMapLabelBg);
   border-style: solid;
   border-top-width: 1rem;
@@ -5028,12 +5052,15 @@ $tabH: calc(24rem * var(--fontScale));
   border-left-color: var(--hubMapStripEdge);
 }
 
+// r9 slot3-map: the rose box is the disc's whole inner circle (34 rem, trailMapRules PANO_ROSE_REM), the N 4 rem under its top, so at any turn
+// the N stays inside the disc (trailMapRules panoCompassNReach, test-hub-rules T-slot3.7). It sat on the rim before and drew partly outside.
 .panoCompassRose {
   position: absolute;
   left: 0;
   top: 0;
-  width: 28rem;
-  height: 28rem;
+  width: 34rem;
+  height: 34rem;
+  padding-top: 4rem;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -5042,9 +5069,11 @@ $tabH: calc(24rem * var(--fontScale));
 }
 
 .panoCompassN {
-  height: 6rem;
+  height: 8rem;
+  width: 7rem;
+  text-align: center;
   font-size: 7rem;
-  line-height: 6rem;
+  line-height: 8rem;
   font-weight: bold;
   color: var(--hubPanoInk);
 }

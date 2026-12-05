@@ -90,6 +90,35 @@ namespace PanoramaBatch
                 Info($"PB-P1 {size.x}x{size.y} port vs host: {diff} differing bytes (max {maxDiff}){(where.Length > 0 ? "; " + where : "")}");
                 Check(diff == 0, "PB-P1", $"the shared pass port paints the host's bytes at {size.x} x {size.y} ({diff} differ)");
             }
+            // PB-S1 (r9 slot3-map, test slot 3 G): the Summit and Base spots sit at the hub's points and carry the hub's values. The panel
+            // frame, the picture's labels and the poster band all read ONE pair (ResortStats.SummitM / BaseM), so the overlay must not choose
+            // its own (the highest visible ground, the busiest bottom station: 907 m / 542 m in the slot against the frame's 907 m / 534 m).
+            {
+                var ws = Parity.Work(scene);
+                PanoTrail t0 = ws.Trails.Get(0);
+                float2 top = ws.Pts.Get(t0.First), low = ws.Pts.Get(t0.First + t0.Count - 1);
+                PanoramaState legacy = Parity.Run(ref ws, az, 320, 200);
+                int legacySpots = ws.OvSpots.Count / 5;
+                ws = Parity.Work(scene);
+                PanoramaState given = Parity.Run(ref ws, az, 320, 200, 1, new float4(top, 1234.5f, 1f), new float4(low, 567.25f, 1f));
+                bool two = ws.OvSpots.Count == 10 && (int)ws.OvSpots.Get(0) == PanoramaPasses.SpotSummit && (int)ws.OvSpots.Get(5) == PanoramaPasses.SpotBase;
+                bool values = two && ws.OvSpots.Get(3) == 1234.5f && ws.OvSpots.Get(8) == 567.25f;
+                float3 ps = PanoramaRules.Project(ref ws.FTab, ref ws.CTab, given.V, top.x, top.y, ws.F.Height(top.x, top.y));
+                float3 pb = PanoramaRules.Project(ref ws.FTab, ref ws.CTab, given.V, low.x, low.y, ws.F.Height(low.x, low.y));
+                int Mu(float v, float size) => (int)math.round(math.clamp(v / size, 0f, 1f) * TrailMapRules.MapUnits);
+                bool where = two && (int)ws.OvSpots.Get(1) == Mu(ps.x, given.V.Width) && (int)ws.OvSpots.Get(2) == Mu(ps.y, given.V.Height)
+                    && (int)ws.OvSpots.Get(6) == Mu(pb.x, given.V.Width) && (int)ws.OvSpots.Get(7) == Mu(pb.y, given.V.Height);
+                ws = Parity.Work(scene);
+                Parity.Run(ref ws, az, 320, 200, 1, new float4(top, 1234.5f, 1f), default);
+                bool noBase = ws.OvSpots.Count == 5 && (int)ws.OvSpots.Get(0) == PanoramaPasses.SpotSummit;
+                ws = Parity.Work(scene);
+                Parity.Run(ref ws, az, 320, 200, 1, default, default);
+                bool none = ws.OvSpots.Count == 0;
+                Check(legacy.Ok != 0 && legacySpots == 2, "PB-S1", $"without the hub's points the host rule keeps its two spots ({legacySpots})");
+                Check(two && values, "PB-S1", "with the hub's points the overlay writes a Summit and a Base spot with the hub's values (1234.5 and 567.25, not rounded)");
+                Check(where, "PB-S1", "each spot sits at the projection of its hub point");
+                Check(noBase && none, "PB-S1", "a missing hub point draws no spot (no fall back to the host rule when the hub gave its points)");
+            }
             var wk = Parity.Work(scene);
             Parity.Run(ref wk, az, 1024, 1024);
             wk = Parity.Work(scene);

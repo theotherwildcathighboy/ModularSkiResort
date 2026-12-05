@@ -442,6 +442,9 @@ namespace SkiResortMod.Systems
             public float2 BoxMin;
             public float BoxSize;
             public long Hash;
+            /// <summary>r9 slot3-map: the hub's summit and base (x, z, meters, w = 1 when there is one), set by SetAreaPoints.</summary>
+            public bool AreaGiven;
+            public float4 AreaSummit, AreaBase;
 
             public void Clear()
             {
@@ -454,6 +457,8 @@ namespace SkiResortMod.Systems
                 LiftEntities.Clear();
                 BoxSize = 0f;
                 Hash = 0;
+                AreaGiven = false;
+                AreaSummit = AreaBase = float4.zero;
             }
 
             public void CopyFrom(Input o)
@@ -469,6 +474,9 @@ namespace SkiResortMod.Systems
                 BoxMin = o.BoxMin;
                 BoxSize = o.BoxSize;
                 Hash = o.Hash;
+                AreaGiven = o.AreaGiven;
+                AreaSummit = o.AreaSummit;
+                AreaBase = o.AreaBase;
             }
         }
 
@@ -586,6 +594,16 @@ namespace SkiResortMod.Systems
             m_Next.Lifts.Add(new PanoLift { Base = basePt, Top = topPt, TowerCount = -1 });
             m_Next.LiftNames.Add(name ?? "");
             m_Next.LiftEntities.Add(entity);
+        }
+
+        /// <summary>r9 slot3-map: the area's summit and base as the hub defines them (its Mountain values): where each is measured (world xz,
+        /// NaN = none) and its value in meters. The Summit and Base markers of the painting sit there and carry these values, and so does the
+        /// poster. The points come from the trails (already in the input hash), the values are not hashed: a label's text is drawn by the hub.</summary>
+        internal void SetAreaPoints(float2 summitAt, float summitM, float2 baseAt, float baseM)
+        {
+            m_Next.AreaGiven = true;
+            m_Next.AreaSummit = math.all(math.isfinite(summitAt)) && math.isfinite(summitM) ? new float4(summitAt, summitM, 1f) : float4.zero;
+            m_Next.AreaBase = math.all(math.isfinite(baseAt)) && math.isfinite(baseM) ? new float4(baseAt, baseM, 1f) : float4.zero;
         }
 
         /// <summary>Ends a request for the hub's box. A new input (or <paramref name="force"/>: the map opened, the view switched)
@@ -784,7 +802,7 @@ namespace SkiResortMod.Systems
             l.F.HasM = 1;
             l.F.HasB = 1;
             l.F.FadeM = 200f;
-            state[0] = new PanoramaState { AzDeg = ViewAzimuth(inp), Width = w, Height = ht };
+            state[0] = new PanoramaState { AzDeg = ViewAzimuth(inp), Width = w, Height = ht, AreaGiven = inp.AreaGiven ? 1 : 0, AreaSummit = inp.AreaSummit, AreaBase = inp.AreaBase };
             AWork a = Arrays(ref l);
 
             JobHandle h = new StampJob { T = stamps, K = 0 }.Schedule();

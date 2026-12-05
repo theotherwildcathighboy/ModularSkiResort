@@ -502,7 +502,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The compass's parts as shares of its radius: the needle's half length and half width, the "N" (upright, its center on
         /// the north side, inside the disc) and its size.</summary>
-        public const float NeedleShare = 0.5f, NeedleHalfShare = 0.15f, NorthAtShare = 0.74f, NorthPxShare = 0.4f;
+        public const float NeedleShare = 0.5f, NeedleHalfShare = 0.15f, NorthAtShare = 0.68f, NorthPxShare = 0.38f;   // r9: was 0.74 / 0.4, the N touched the rim
 
         /// <summary>The compass (top right of the painting, as in game): a paper disc, the needle turned by minus the view azimuth (north up
         /// the screen when the view looks north), an upright "N" beyond the needle's north tip, inside the disc. Returns its reserved box
