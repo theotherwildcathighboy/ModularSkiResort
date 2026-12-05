@@ -180,6 +180,9 @@ const lunchWrites = [
   /\bGetBuffer\s*<\s*(Game\.Buildings\.)?LocationVisitor\s*>\s*\([^,()]*(\([^()]*\))?[^,()]*(,\s*false\s*)?\)/,   // EntityManager: no "true"
   /\b(AddBuffer|SetBuffer|AppendToBuffer)\s*<\s*(Game\.Buildings\.)?LocationVisitor\s*>/,
   /\bnew\s+(Game\.Buildings\.)?LocationVisitor\b/,
+  // critique L6: EntityManager TryGetBuffer with isReadOnly false, and a named writable argument
+  /\bTryGetBuffer\s*(<\s*(Game\.Buildings\.)?LocationVisitor\s*>)?\s*\([^;]*\b(false|isReadOnly\s*:\s*false)\s*,\s*out\s+(DynamicBuffer\s*<\s*(Game\.Buildings\.)?LocationVisitor\s*>|var\b)/,
+  /\bGetBuffer\s*<\s*(Game\.Buildings\.)?LocationVisitor\s*>\s*\([^;]*isReadOnly\s*:\s*false/,
 ];
 function checkLunchWrite(file, text) {
   const out = [];
@@ -316,6 +319,13 @@ if (process.argv.includes("--self-test")) {
     ["X.cs", "buf.Add(new LocationVisitor { m_Visitor = c });", 1],
     ["X.cs", "// buf.Add(new LocationVisitor { m_Visitor = c });", 0],
     ["SkiDayLunchShareSystem.cs", "buf.Add(new LocationVisitor { m_Visitor = c });", 0],
+    ["X.cs", "if (em.TryGetBuffer(lodge, false, out DynamicBuffer<LocationVisitor> b)) {}", 1],
+    ["X.cs", "if (em.TryGetBuffer<LocationVisitor>(lodge, isReadOnly: false, out var b)) {}", 1],
+    ["X.cs", "if (em.TryGetBuffer(lodge, true, out DynamicBuffer<LocationVisitor> b)) {}", 0],
+    ["X.cs", "if (m_Lookup.TryGetBuffer(lodge, out DynamicBuffer<LocationVisitor> b)) {}", 0],
+    ["X.cs", "var b = SystemAPI.GetBuffer<LocationVisitor>(lodge);", 1],
+    ["X.cs", "var b = em.GetBuffer<LocationVisitor>(lodge, isReadOnly: false);", 1],
+    ["X.cs", "var b = em.GetBuffer<LocationVisitor>(lodge, isReadOnly: true);", 0],
     ["SkiDayLunchShareSystem.cs", "m_VisitorLookup = GetBufferLookup<LocationVisitor>(false);", 0],
   ];
   for (const [f, line, want] of lunchCases) {

@@ -101,6 +101,7 @@ namespace SkiResortMod.Systems
             [ReadOnly] public TerrainHeightData Heights;
             public bool HaveHeights;
             public bool RidersOff, SkiersOff;   // critic item 4: a custody system switched itself off; its riders are no longer kept
+            public bool LunchOff;               // T351a (critique H2): a lunch release threw; lunch-seat riders (kind 7) are no longer kept
             public ComponentTypeSet Grounded;
             public EntityCommandBuffer Commands;
             public NativeArray<int> Stats;
@@ -155,7 +156,9 @@ namespace SkiResortMod.Systems
                     return !RidersOff;
                 SkiCustodyVehicle m = Markers[v];
                 if (m.m_Kind == SkiCustodyRules.KindSkiCarrier ? SkiersOff : RidersOff)
-                    return false;   // nobody drives it this load: release (SkiRiderSystem / SkiCarrierSystem released what they could first)
+                    return false;
+                if (m.m_Kind == SkiCustodyRules.KindDeckSeat && LunchOff)
+                    return false;   // the lunch break failed and a release threw: the heal releases what is still seated   // nobody drives it this load: release (SkiRiderSystem / SkiCarrierSystem released what they could first)
                 if (m.m_Kind >= SkiCustodyRules.KindChair && m.m_Kind <= SkiCustodyRules.KindCarriage)
                     return true;
                 return m.m_Kind != 0 && m.m_Host != Entity.Null && Exists.Exists(m.m_Host) && !Deleteds.HasComponent(m.m_Host);
@@ -303,7 +306,16 @@ namespace SkiResortMod.Systems
         private int m_Pass;              // 1 = the load pass, 2 = the second pass
         private uint m_DueFrame;         // simulation frame the next Release step may run at
         private int m_TerrainWaits;
-        private bool m_RidersOff, m_SkiersOff, m_PassNow;
+        private bool m_RidersOff, m_SkiersOff, m_PassNow, m_LunchOff;
+
+        /// <summary>T351a (critique H2, the lunch backstop): a lunch rider's release threw after the lunch break switched itself off. From
+        /// now on the keep rule no longer keeps lunch-seat riders (kind 7), and a pass runs at the next frame. Custody stays on: chairs,
+        /// cabins and the other anchors are kept as before. Cleared at every load.</summary>
+        internal void NoteLunchOff()
+        {
+            m_LunchOff = true;
+            m_PassNow = true;
+        }
 
         /// <summary>Critic item 4 (the backstop): SkiRiderSystem (<paramref name="riders"/>: chairs, cabins, carriages, anchors) or
         /// SkiCarrierSystem (<paramref name="skiers"/>: ski carriers) switched itself off for this load after an exception. It released its
@@ -363,7 +375,7 @@ namespace SkiResortMod.Systems
             m_Step = Step.Idle;
             m_Pass = 0;
             m_TerrainWaits = 0;
-            m_RidersOff = m_SkiersOff = m_PassNow = false;
+            m_RidersOff = m_SkiersOff = m_PassNow = m_LunchOff = false;
             LastLine = null;
             if (mode != GameMode.Game)
                 return;
@@ -446,6 +458,7 @@ namespace SkiResortMod.Systems
                     HaveHeights = heights.isCreated,
                     RidersOff = m_RidersOff,
                     SkiersOff = m_SkiersOff,
+                    LunchOff = m_LunchOff,
                     Grounded = m_Grounded,
                     Commands = m_Barrier.CreateCommandBuffer(),
                     Stats = m_Stats,

@@ -50,13 +50,14 @@ namespace SkiResortMod.Systems
         HereNotReady = 1,  // in this line (or its holding anchor), still walking or skiing down to it, or not allowed to board yet
         SkiingNear = 2,    // on a ski carrier within ReachM of this line
         SkiingFar = 3,     // on a ski carrier farther than ReachM: it cannot be here within the regroup cap
-        OnLift = 4,        // on a lift carrier (chair, cabin, deck seat) of this lift (a lap away) or of a lift too far (LiftCanReach)
+        OnLift = 4,        // on a lift carrier (chair, cabin, carriage) of this lift (a lap away) or of a lift too far (LiftCanReach)
         OtherLine = 5,     // in the line or holding anchor of another station
         GoingHome = 6,     // Leaving or HomeWait: holds nobody up
         Gone = 7,          // out of custody
         OnLiftNear = 8,    // on a carrier of another lift whose top is within ReachM and whose ride and ski down fit the cap (LiftCanReach)
         HereLate = 9,      // (r10) in this line, but ready only after the wait's cap (TimedPlace): it cannot board with the party
         ViaClosed = 10,    // (r10) Close lift: on its way to the closed line, then the walk here, in time for the wait (TimedPlace)
+        AtLunch = 11,      // (T351a) on a lodge's lunch seat: holds nobody up, never dropped (its family lunches as one, SkiLunchRules.PartySeats)
     }
 
     /// <summary>What the regroup gate does with one member (GatePlan, r9). Ready: it boards now. Ignore: on its way home. Wait: the party
@@ -306,9 +307,10 @@ namespace SkiResortMod.Systems
         /// <summary>Where a party member is, seen from one lift line (r9, test slot 3 E). <paramref name="readyHere"/>: it stands ready in
         /// this line. <paramref name="inTable"/>: a rider in the custody table; then <paramref name="goingHome"/> (Leaving or HomeWait),
         /// <paramref name="onLift"/> (on a lift carrier) and <paramref name="atThisLine"/> (in this station's line or holding anchor).
-        /// Not in the table: <paramref name="onCustodyVehicle"/> (a ski carrier) at <paramref name="distM"/> from the line, else gone.</summary>
+        /// Not in the table: <paramref name="onCustodyVehicle"/> (a ski carrier) at <paramref name="distM"/> from the line, else gone.
+        /// <paramref name="atLunch"/> (T351a): in the table on a lunch seat: AtLunch (going home wins: the lunch then ends home).</summary>
         public static MemberPlace PlaceOf(bool readyHere, bool inTable, bool goingHome, bool onLift, bool atThisLine, bool onCustodyVehicle,
-                                          float distM, bool liftCanReach = false)
+                                          float distM, bool liftCanReach = false, bool atLunch = false)
         {
             if (readyHere)
                 return MemberPlace.ReadyHere;
@@ -316,6 +318,8 @@ namespace SkiResortMod.Systems
             {
                 if (goingHome)
                     return MemberPlace.GoingHome;
+                if (atLunch)
+                    return MemberPlace.AtLunch;
                 if (onLift)
                     return liftCanReach ? MemberPlace.OnLiftNear : MemberPlace.OnLift;
                 return atThisLine ? MemberPlace.HereNotReady : MemberPlace.OtherLine;
@@ -424,6 +428,7 @@ namespace SkiResortMod.Systems
             {
                 case MemberPlace.ReadyHere: return GateAct.Ready;
                 case MemberPlace.GoingHome: return GateAct.Ignore;
+                case MemberPlace.AtLunch: return GateAct.Ignore;
                 case MemberPlace.Gone: return GateAct.Leave;
                 default: return CanReach(p) ? GateAct.Wait : GateAct.Drop;
             }

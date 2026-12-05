@@ -25,6 +25,9 @@
 //           for the session). Replies the lunch read.
 //   lunchread SkiRiderSystem.DevLunchRead: the switch, the counters, the memos, the ends due, and per lodge its links, our lunchers, the
 //           present ones, lunches today and the seats the lunch job read.
+//   lunchthrow {site}: SkiRiderSystem.DevLunchThrow (critique H2): the next pass through that lunch site throws once (decide, end,
+//           release = end then its fallback release, event, hostcheck, retire, adopt; empty = disarm). Replies the lunch read. After it:
+//           disabled false, lunchFailed true, no rider left on kind 7.
 
 using System;
 using System.Collections.Generic;
@@ -115,6 +118,9 @@ namespace SkiTestBridge
                 case "lunch":
                     // 1.1 T351a: the lunch break seam: mode 0 follows the Option, 1 forces it on, 2 off (kept for the session); returns lunchread
                     return new JObject { ["lunch"] = JObject.Parse((string)RiderCall("DevLunch", (int?)args["mode"] ?? 0)), ["frame"] = m_Simulation.frameIndex };
+                case "lunchthrow":
+                    // 1.1 T351a (critique H2): the throw seam at a named lunch site; the lunch break must turn off and custody stay on
+                    return new JObject { ["lunch"] = JObject.Parse((string)RiderCall("DevLunchThrow", (string)args["site"] ?? "")), ["frame"] = m_Simulation.frameIndex };
                 case "lunchread":
                     // 1.1 T351a: the lunch state: links, per lodge seats / ours / present / lunches today, the counters (DevLunchRead)
                     return new JObject { ["lunch"] = JObject.Parse((string)RiderCall("DevLunchRead")), ["frame"] = m_Simulation.frameIndex };
@@ -132,7 +138,7 @@ namespace SkiTestBridge
                         RiderCall(action == "close" ? "RequestClose" : "RequestOpen", bases[i]);
                         return new JObject { ["base"] = EntityId(bases[i]), ["action"] = action, ["frame"] = m_Simulation.frameIndex };
                     }
-                default: throw new ArgumentException($"rider: unknown action '{action}' (seat, dayline, groupline, parties, read, follow, vanish, leisure, release, hold, watch, watchread, probe, resetpath, control, trace, traceread, groupguard, dayparts, lunch, lunchread, day, close, open)");
+                default: throw new ArgumentException($"rider: unknown action '{action}' (seat, dayline, groupline, parties, read, follow, vanish, leisure, release, hold, watch, watchread, probe, resetpath, control, trace, traceread, groupguard, dayparts, lunch, lunchread, lunchthrow, day, close, open)");
             }
         }
 
