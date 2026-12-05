@@ -7,6 +7,8 @@
 // - the Snow [day] roll
 
 using System;
+using System.IO;
+using System.Text.RegularExpressions;
 using SkiResortMod.Systems;
 
 namespace ResortBatch
@@ -40,6 +42,87 @@ namespace ResortBatch
             DayMeanCases(check);
             T09Cases(check);
             ContinuityCases(check);
+            MeasureRetryCases(check);
+            AsyncReadbackGate(check);
+        }
+
+        // r10 (slot 4 NOT RUN 1): the measure-only readback backs off and retries. It is never off for the whole load.
+        private static void MeasureRetryCases(Func<bool, string, string, bool> check)
+        {
+            const string W = "snow r10 measure retry";
+            check(RunSnowRules.MeasureFailLimit == 10 && RunSnowRules.MeasureBackoffFrames == 8192u &&
+                  RunSnowRules.MeasureBackoffFrames > RunSnowRules.MaxSnapshotAgeFrames, W,
+                  "constants: 10 in a row, then one retry per 8,192 sim frames (longer than the 4,096-frame age cap: the rows go Estimated meanwhile)");
+            var r = default(RunSnowRules.MeasureRetry);
+            check(RunSnowRules.MeasureMayRequest(r, 100u), W, "a fresh load may request");
+            check(RunSnowRules.MeasureFailed(ref r, 1000u) == RunSnowRules.MeasureRetryEvent.FirstFailure &&
+                  RunSnowRules.MeasureMayRequest(r, 1001u), W, "the first failure is one event and is retried at the next pass");
+            RunSnowRules.MeasureRetryEvent last = RunSnowRules.MeasureRetryEvent.None;
+            int events = 0;
+            for (int i = 2; i <= 10; i++)
+            {
+                last = RunSnowRules.MeasureFailed(ref r, 1000u + (uint)i * 64u);
+                if (last != RunSnowRules.MeasureRetryEvent.None)
+                    events++;
+            }
+            check(last == RunSnowRules.MeasureRetryEvent.BackOff && events == 1 && r.BackedOff, W,
+                  $"failures 2-9 are silent, the 10th backs off (events {events}, last {last})");
+            uint at = r.LastFailFrame;
+            check(!RunSnowRules.MeasureMayRequest(r, at + 8191u) && RunSnowRules.MeasureMayRequest(r, at + 8192u), W,
+                  "backed off: no request for 8,191 frames, a retry at 8,192");
+            check(RunSnowRules.MeasureFailed(ref r, at + 8192u) == RunSnowRules.MeasureRetryEvent.None &&
+                  !RunSnowRules.MeasureMayRequest(r, at + 8192u + 8191u) && RunSnowRules.MeasureMayRequest(r, at + 2u * 8192u), W,
+                  "a failed retry waits 8,192 frames again, silently (never a latch for the load)");
+            check(RunSnowRules.MeasureSucceeded(ref r) == RunSnowRules.MeasureRetryEvent.Recovered && !r.BackedOff && r.Failures == 0 &&
+                  RunSnowRules.MeasureMayRequest(r, 5u), W, "a good readback recovers (one event) and ends the back-off");
+            check(RunSnowRules.MeasureSucceeded(ref r) == RunSnowRules.MeasureRetryEvent.None, W, "a good readback without a failure is no event");
+            var w = new RunSnowRules.MeasureRetry { BackedOff = true, LastFailFrame = uint.MaxValue - 100u, Failures = 10 };
+            check(!RunSnowRules.MeasureMayRequest(w, 50u) && RunSnowRules.MeasureMayRequest(w, 8100u), W, "the back-off is wrap-safe (uint frames)");
+        }
+
+        // r10 lesson gate: Unity disposes a completed AsyncGPUReadbackRequest in the next rendered frame, and a disposed request reads
+        // hasError true. A system on the sim clock (every N sim frames, none while paused) polls too late. So every non-blocking request in
+        // the mod passes a completion callback (vanilla BaseDataReader.cs:101), and a request without one is awaited at once (WaitForCompletion
+        // within the next 3 lines).
+        private static void AsyncReadbackGate(Func<bool, string, string, bool> check)
+        {
+            const string W = "snow r10 readback gate";
+            string root = Path.Combine("mod", "SkiResortMod");
+            if (!Directory.Exists(root))
+            {
+                check(false, W, "mod/SkiResortMod not found from the repo root");
+                return;
+            }
+            int calls = 0;
+            var bad = new System.Collections.Generic.List<string>();
+            foreach (string file in Directory.GetFiles(root, "*.cs", SearchOption.AllDirectories))
+            {
+                if (file.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar) ||
+                    file.Contains(Path.DirectorySeparatorChar + "bin" + Path.DirectorySeparatorChar))
+                    continue;
+                string[] lines = File.ReadAllLines(file);
+                for (int i = 0; i < lines.Length; i++)
+                {
+                    string line = lines[i];
+                    int c = line.IndexOf("AsyncGPUReadback.Request", StringComparison.Ordinal);
+                    if (c < 0 || line.TrimStart().StartsWith("//", StringComparison.Ordinal))
+                        continue;
+                    calls++;
+                    // The call text up to its closing ';' (a call may span lines).
+                    string call = line.Substring(c);
+                    for (int j = i + 1; j < lines.Length && !call.Contains(";"); j++)
+                        call += " " + lines[j].Trim();
+                    bool callback = Regex.IsMatch(call, @"=>") || Regex.IsMatch(call, @",\s*On[A-Z]\w*\s*\)");
+                    bool waits = false;
+                    for (int j = i; j < Math.Min(lines.Length, i + 4); j++)
+                        waits |= lines[j].Contains(".WaitForCompletion()");
+                    if (!callback && !waits)
+                        bad.Add($"{Path.GetFileName(file)}:{i + 1}");
+                }
+            }
+            check(calls >= 3, W, $"the gate sees the mod's readback calls ({calls})");
+            check(bad.Count == 0, W, "a non-blocking AsyncGPUReadback request without a completion callback (it would be polled after Unity " +
+                                     "disposed it and read as failed): " + string.Join(", ", bad));
         }
 
         // T268: the open rule by continuity (RunSnowRules ContinuityBand, WorstBandShare, ContinuityShare, OpenShare, Gap).

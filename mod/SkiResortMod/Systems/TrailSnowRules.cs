@@ -34,6 +34,8 @@ namespace SkiResortMod.Systems
         public bool GunSeason;         // the gun season (SnowGunPlumeRules.InGunSeason)
         public float DtHours;          // game hours since the last pass (0 on the first pass of a load)
         public uint Frame;             // the simulation frame (stamps)
+        public bool SnapshotKnown;     // r10: this pass has a usable snow-map snapshot (the natural read below is from it)
+        public uint SnapshotFrame;     // r10: its sim frame (the natural read's age)
         public bool Night;             // the grooming window
         public bool Day;               // the traffic and sun window
         public float TrafficLoad;      // skiers on the trail per hour over its capacity per hour (the CCC estimate; S1a feeds a real value)
@@ -59,6 +61,7 @@ namespace SkiResortMod.Systems
         public RunSnowRules.PackGun[] Gun;               // per segment: Running = the trail's guns run AND this segment is under the stop depth
         public RunSnowRules.PackGun TrailGun;            // the trail's one gun state (hysteresis on its mean pack), rebuilt at load
         public bool NaturalKnown;      // at least one grid read since the load
+        public uint NaturalFrame;      // r10: the snapshot frame of the last grid read (runtime only, never saved)
         // the trail
         public RunSnowState State = RunSnowState.Unknown;
         public float Share, OpenShare = float.NaN, WorstBand = float.NaN, MeanDepthM, Published = float.NaN;
@@ -324,6 +327,8 @@ namespace SkiResortMod.Systems
             // it (T3-REPORT): per-segment restarts kept the guns running on every segment that dipped under the restart line and billed
             // +19 % (Corwen) / +34 % (torture) per open run-hour at Polar; one state per trail bills like 1.0.x.
             double packSum = 0.0, coldW = 0.0;
+            bool stale = !NaturalFresh(m, e.Frame);   // before this pass's read lands
+            bool landed = false;
             for (int i = 0; i < m.Count; i++)
             {
                 float air = AirAt(m, i, e);
@@ -332,13 +337,25 @@ namespace SkiResortMod.Systems
                 if (natural != null && i < natural.Length && !float.IsNaN(natural[i]))
                 {
                     m.Natural[i] = math.max(0f, natural[i]);
-                    m.NaturalKnown = true;
+                    landed = true;
+                }
+                else if (stale)
+                {
+                    // r10: no snow-map read newer than MaxSnapshotAgeFrames (a failing readback, a disabled injection): the last natural
+                    // snow is an estimate now and melts at the segment's air like the made pack. Never kept at full depth through a summer.
+                    float nat = m.Natural[i] >= 0f ? m.Natural[i] : 0f;
+                    m.Natural[i] = math.max(0f, nat - RunSnowRules.PackMeltM(p, nat, air, dt));
                 }
                 if (builds && air <= threshold)
                 {
                     packSum += m.AreaM2[i] * math.min(math.max(m.Made[i], m.Natural[i]), p.StopDepthM);
                     coldW += m.AreaM2[i];
                 }
+            }
+            if (landed)
+            {
+                m.NaturalKnown = true;
+                m.NaturalFrame = e.SnapshotKnown ? e.SnapshotFrame : e.Frame;
             }
             if (builds && coldW > 0.0)
                 m.TrailGun = gunKind ? RunSnowRules.NextPackGun(p, m.TrailGun, (float)(packSum / coldW))
@@ -513,6 +530,12 @@ namespace SkiResortMod.Systems
             u.Grooming *= factor;
             return u;
         }
+
+        /// <summary>r10: whether the trail's natural snow is measured now: a grid read this load from a snapshot at most MaxSnapshotAgeFrames
+        /// old (uint arithmetic, wrap-safe), the age cap a 1.0.x run's carried-over measurement has (RefreshRunSnow). Else the hub row reads
+        /// Estimated and Step melts the last natural snow at the air.</summary>
+        public static bool NaturalFresh(TrailSnowModel m, uint frame) =>
+            m.NaturalKnown && frame - m.NaturalFrame <= RunSnowRules.MaxSnapshotAgeFrames;
 
         /// <summary>The 1.0.x RunSnow view of a trail for GetRunSnow's readers (score, stats, groomers, hub).</summary>
         public static RunSnow ToRunSnow(TrailSnowModel m, bool measured)

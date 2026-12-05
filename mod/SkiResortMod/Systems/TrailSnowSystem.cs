@@ -2,7 +2,8 @@
 // system feeds it and owns the saved row 19 (SkiTrailSnow buffer, one element per 10 m segment).
 //   * Every StepFrames sim frames (GameSimulation, after the injection, so the snapshot it reads is the one the injection just used): the air
 //     (SnowLineSystem's coefficients), the gun season (the injection's pass value), the dark window (SkiDarkSignalSystem: grooming at
-//     night, traffic and sun by day), the natural snow per segment from the injection's newest snapshot (TrySampleDepthM, NaN without one)
+//     night, traffic and sun by day), the natural snow per segment from the injection's newest snapshot (TrySampleDepthM, NaN without one;
+//     r10: a read older than MaxSnapshotAgeFrames is Estimated and melts at the air, TrailSnowRules.NaturalFresh)
 //     and the CCC traffic estimate (S1a's per-segment skiers replace it through SetTraffic). dt = the sim frames since the last pass.
 //   * Write-through: after each pass every trail's buffer holds the live fields (Write keeps the spare bits) and SkiTrail.m_Flags bit 7
 //     (TrailRules.FlagOpen) the open state, so a save at any frame holds them and a load does not flicker. Gun state and the band merge
@@ -132,6 +133,7 @@ namespace SkiResortMod.Systems
             m_SnowLine.GetLocalTemperatureCoefficients(out float ambient, out float baseHeight, out float lapse);
             bool dark = m_Dark.Ready && m_Dark.DarkNow;
             GunSeason = m_Injection.GunSeasonForTrails;
+            bool snapKnown = m_Injection.TryGetSnapshotFrame(out uint snapFrame);
             var env = new TrailSnowEnv
             {
                 AirAtBaseC = ambient,
@@ -142,6 +144,8 @@ namespace SkiResortMod.Systems
                 GunSeason = GunSeason,
                 DtHours = dtHours,
                 Frame = frame,
+                SnapshotKnown = snapKnown,
+                SnapshotFrame = snapFrame,
                 Night = dark,
                 Day = !dark,
                 TrafficLoad = TrailSnowRules.EstimatedTrafficLoad,
@@ -157,7 +161,7 @@ namespace SkiResortMod.Systems
                     continue;
                 if (relayout)
                     Relayout(e, m);
-                float[] natural = NaturalOf(m);
+                float[] natural = snapKnown ? NaturalOf(m) : null;
                 m_Traffic.TryGetValue(e, out float[] traffic);
                 RunSnowState before = m.State;
                 int look = m.LookVersion;
@@ -233,6 +237,7 @@ namespace SkiResortMod.Systems
                 m.Published = have.Published;
                 m.TrailGun = have.TrailGun;
                 m.NaturalKnown = have.NaturalKnown;   // natural snow itself is re-read next pass
+                m.NaturalFrame = have.NaturalFrame;   // r10: and keeps its age (TrailSnowRules.NaturalFresh)
             }
             else
                 m.State = (t.Trail.m_Flags & TrailRules.FlagOpen) != 0 ? RunSnowState.Open : RunSnowState.Closed;
@@ -274,24 +279,23 @@ namespace SkiResortMod.Systems
             };
         }
 
-        /// <summary>The natural snow per segment from the injection's newest snapshot; null without one (the last read stays).</summary>
+        /// <summary>The natural snow per segment from the injection's newest snapshot (the caller checked that one is usable). A segment the
+        /// snapshot cannot sample (off the playable area) reads NaN and keeps its last read. Null when no segment could be sampled.</summary>
         private float[] NaturalOf(TrailSnowModel m)
         {
-            float[] n = null;
+            float[] n = new float[m.Count];
+            bool any = false;
             for (int i = 0; i < m.Count; i++)
             {
-                if (!m_Injection.TrySampleDepthM(m.Pos[i], out float d))
+                if (m_Injection.TrySampleDepthM(m.Pos[i], out float d))
                 {
-                    if (n == null)
-                        return null;
-                    n[i] = float.NaN;
-                    continue;
+                    n[i] = d;
+                    any = true;
                 }
-                if (n == null)
-                    n = new float[m.Count];
-                n[i] = d;
+                else
+                    n[i] = float.NaN;
             }
-            return n;
+            return any ? n : null;
         }
 
         private SkiTrailSnow[] ReadBuffer(Entity e)
@@ -358,7 +362,7 @@ namespace SkiResortMod.Systems
                 s = default;
                 return false;
             }
-            s = TrailSnowRules.ToRunSnow(m, m.NaturalKnown);
+            s = TrailSnowRules.ToRunSnow(m, TrailSnowRules.NaturalFresh(m, m_Simulation.frameIndex));   // r10: the age cap
             return true;
         }
 

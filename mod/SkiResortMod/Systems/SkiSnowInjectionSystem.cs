@@ -824,7 +824,11 @@ namespace SkiResortMod.Systems
         private uint m_ReadbackFrame;
         private bool m_MeasureValid;
         private uint m_MeasureFrame;
-        // Measure-only readback: one request in flight (vanilla BaseDataReader pattern).
+        // Measure-only readback: one request in flight, completed by Unity's callback (vanilla BaseDataReader pattern, BaseDataReader.cs:101).
+        // r10: Unity disposes a completed request in the next rendered frame, and a disposed request reads hasError true. This system
+        // updates on the sim clock (every 4 sim frames, none while paused), so a poll of the request itself came too late at speed 1 or in
+        // a pause and read every readback as failed (slot 4). The callback runs in the frame the request completes. It only records the
+        // outcome; PollMeasureReadback consumes it on the next pass.
         private AsyncGPUReadbackRequest m_MeasureRequest;
         private bool m_MeasurePending;
         private int m_LoadSerial;                // ++ per load. A request completing in a later load is discarded
@@ -832,9 +836,15 @@ namespace SkiResortMod.Systems
         private uint m_MeasureRequestFrame;
         private int m_MeasureRequestRenderFrame;
         private double m_MeasureRequestMs;
-        private int m_MeasureFailures;           // in a row
-        private bool m_MeasureStopped;           // MeasureFailLimit reached: off for this load
-        private bool m_MeasureWarned;            // once per load
+        private int m_MeasureRequestSerial;      // ++ per request. A callback of an older request is ignored
+        private bool m_MeasureCallbackSeen;      // the callback of the pending request ran
+        private bool m_MeasureCallbackError;     // its request had an error
+        private int m_MeasureCallbackRenderFrame;
+        private RunSnowRules.MeasureRetry m_MeasureRetry;   // failures in a row and the back-off (no whole-load latch since r10)
+        private int m_MeasureFailEpisodes;       // failure spells this load (the first MeasureFailLogEpisodes are logged)
+        private int m_MeasureBackOffs;           // back-offs this load (the first MeasureBackOffLogs are logged)
+        private int m_MeasureEpisodeFailed;      // failed readbacks in the open measure-only episode (its end line)
+        private bool m_MeasureStuckWarned;       // once per load
         private bool m_MeasureFirstLogged;       // once per load
         private bool m_InMeasureOnly;            // a measure-only episode is open
         private int m_MeasureEpisodeReadbacks;
@@ -1528,9 +1538,13 @@ namespace SkiResortMod.Systems
             m_MeasureValid = false;
             m_ReadbackFrame = 0;
             m_MeasureFrame = 0;
-            m_MeasureFailures = 0;
-            m_MeasureStopped = false;
-            m_MeasureWarned = false;
+            m_MeasureCallbackSeen = false;
+            m_MeasureCallbackError = false;
+            m_MeasureRetry = default;
+            m_MeasureFailEpisodes = 0;
+            m_MeasureBackOffs = 0;
+            m_MeasureEpisodeFailed = 0;
+            m_MeasureStuckWarned = false;
             m_MeasureFirstLogged = false;
             m_InMeasureOnly = false;
             m_MeasureEpisodeReadbacks = 0;
@@ -2159,6 +2173,23 @@ namespace SkiResortMod.Systems
         /// own. False with no usable snapshot or a point outside the playable area. Main thread only: every job that reads or writes the
         /// snapshots completes inside OnUpdate, and the measure-only buffer is never read while its request is pending (ChooseSnapshot).
         /// The snow report reads it (SkiSnowReportSystem, T200).</summary>
+        /// <summary>The sim frame of the snapshot TrySampleDepthM reads now (the newest usable one). False with none: every sample fails.
+        /// The trails stamp their natural read with it (TrailSnowModel.NaturalFrame, r10). Main thread only.</summary>
+        internal bool TryGetSnapshotFrame(out uint snapFrame)
+        {
+            snapFrame = 0;
+            if (m_SimulationSystem == null)
+                return false;
+            SnapshotChoice snap = ChooseSnapshot(m_SimulationSystem.frameIndex);
+            if (!snap.Usable)
+                return false;
+            NativeArray<Ushort2> data = snap.FromMeasure ? m_MeasureReadback : m_Readback;
+            if (!data.IsCreated || data.Length < TexSize * TexSize)
+                return false;
+            snapFrame = snap.Frame;
+            return true;
+        }
+
         public bool TrySampleDepthM(float2 xz, out float depthM)
         {
             depthM = 0f;
@@ -2227,24 +2258,33 @@ namespace SkiResortMod.Systems
                     EndMeasureOnly("no run to measure", now, force: false);
                 return;
             }
-            if (m_MeasureStopped || m_MeasurePending)
+            if (m_MeasurePending || !RunSnowRules.MeasureMayRequest(m_MeasureRetry, frame))
                 return;
             bool fresh = (m_ReadbackValid && frame - m_ReadbackFrame < RunSnowRules.MeasureIntervalFrames) ||
                          (m_MeasureValid && frame - m_MeasureFrame < RunSnowRules.MeasureIntervalFrames);
             if (fresh)
                 return;
+            // Read at every request: SnowSystem flips its two RTs each tick, and SnowDepth is the one written last (SnowSystem.cs:212-222).
+            // The RTs themselves live as long as the system (created in OnCreate, :397-413, destroyed in OnDestroy, :437-443). DebugReset
+            // ("Remove snow", :280-286) and a load (:288-370) only dispatch kernels into them.
             RenderTexture snowDepth = m_SnowSystem.SnowDepth;
             if (snowDepth == null)
                 return;
             m_MeasureValid = false;                                 // its content is about to be overwritten
+            m_MeasureCallbackSeen = false;
+            m_MeasureCallbackError = false;
+            m_MeasureRequestSerial++;
             long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
-            m_MeasureRequest = AsyncGPUReadback.RequestIntoNativeArray(ref m_MeasureReadback, snowDepth);
+            // Pending first: a callback that Unity ran inside the request call (an immediate error) still finds its request pending.
+            m_MeasurePending = true;
+            m_MeasureRequestLoad = m_LoadSerial;
+            int serial = m_MeasureRequestSerial;
+            m_MeasureRequest = AsyncGPUReadback.RequestIntoNativeArray(ref m_MeasureReadback, snowDepth, 0,
+                r => OnMeasureReadbackOf(serial, r));
             m_MeasureRequestMs = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 /
                                  System.Diagnostics.Stopwatch.Frequency;
-            m_MeasurePending = true;
             m_MeasureRequestFrame = frame;
             m_MeasureRequestRenderFrame = UnityEngine.Time.frameCount;
-            m_MeasureRequestLoad = m_LoadSerial;
             if (m_CostThisPass)
             {
                 m_CostMeasureRequests++;
@@ -2254,6 +2294,7 @@ namespace SkiResortMod.Systems
             {
                 m_InMeasureOnly = true;
                 m_MeasureEpisodeReadbacks = 0;
+                m_MeasureEpisodeFailed = 0;
                 m_MeasureEpisodeLatMin = int.MaxValue;
                 m_MeasureEpisodeLatMax = -1;
                 OfferEpisodeLine(m_MeasureLog, "Snow [measure]", "measure-only",
@@ -2262,43 +2303,95 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>Vanilla's poll order: hasError, then done (TerrainSystem.cs:3571-3592). No copy is needed: the array is the snapshot. A
-        /// failure WARNs once per load and is retried at the next pass. MeasureFailLimit failures in a row stop measure-only for the load
-        /// (TerrainSystem.cs:3595-3603). m_MeasureFrame is the sim frame of the request: the GPU copy is queued behind that frame's work, so
-        /// the data is at least that new (unverified ordering, used as a lower bound only).</summary>
+        /// <summary>Unity's completion callback of a measure-only request (main thread, the rendered frame the request completes, before
+        /// Unity disposes it). It only records the outcome: the next pass's PollMeasureReadback consumes it. A callback of an older request
+        /// (another serial) or of a request already settled at a load is ignored.</summary>
+        private void OnMeasureReadbackOf(int serial, AsyncGPUReadbackRequest request)
+        {
+            if (serial != m_MeasureRequestSerial || !m_MeasurePending || m_MeasureCallbackSeen)
+                return;
+            m_MeasureCallbackSeen = true;
+            m_MeasureCallbackError = request.hasError;
+            m_MeasureCallbackRenderFrame = UnityEngine.Time.frameCount;
+        }
+
+        /// <summary>Consumes the callback's outcome on the sim clock. No copy is needed: the array is the snapshot. A failure is retried at
+        /// the next pass. MeasureFailLimit failures in a row back off to one retry per MeasureBackoffFrames sim frames (RunSnowRules.MeasureRetry,
+        /// r10: no whole-load latch). One line per state change: the first failure of a spell (the first MeasureFailLogEpisodes spells of a
+        /// load), the back-off (the first MeasureBackOffLogs), the recovery of a logged spell. The open episode's end line counts every
+        /// failure. A request without a callback after MaxSnapshotAgeFrames sim frames and StuckRenderFrames rendered frames is awaited once
+        /// and counted as a failure (one WARN per load). m_MeasureFrame is the sim frame of the request: the GPU copy is queued behind that
+        /// frame's work, so the data is at least that new (unverified ordering, used as a lower bound only).</summary>
         private void PollMeasureReadback(uint frame)
         {
             if (!m_MeasurePending)
                 return;
-            if (m_MeasureRequest.hasError)
+            if (!m_MeasureCallbackSeen)
             {
-                m_MeasurePending = false;
-                m_MeasureValid = false;
-                m_MeasureFailures++;
-                if (!m_MeasureWarned)
+                if (frame - m_MeasureRequestFrame < RunSnowRules.MaxSnapshotAgeFrames ||
+                    UnityEngine.Time.frameCount - m_MeasureRequestRenderFrame < StuckRenderFrames)
+                    return;
+                // No callback for a long time: settle the request (a disposed request returns at once), so no request can ever stay pending.
+                try
                 {
-                    m_MeasureWarned = true;
-                    Mod.Log.Warn($"Snow [measure]: async snow-map readback failed ({m_MeasureFailures} in a row) — " +
-                                 "retried at the next pass; runs without a write pass stay estimated (warned once per load)");
+                    m_MeasureRequest.WaitForCompletion();
                 }
-                if (m_MeasureFailures >= RunSnowRules.MeasureFailLimit && !m_MeasureStopped)
+                catch (Exception)
                 {
-                    m_MeasureStopped = true;
-                    Mod.Log.Warn($"Snow [measure]: async snow-map readback failed {RunSnowRules.MeasureFailLimit} times " +
-                                 "in a row — measure-only off for this load; runs without a write pass stay estimated");
+                    // counted as a failure below
                 }
-                return;
+                if (!m_MeasureCallbackSeen)
+                {
+                    if (!m_MeasureStuckWarned)
+                    {
+                        m_MeasureStuckWarned = true;
+                        Mod.Log.Warn($"Snow [measure]: no completion of the async snow-map readback after {frame - m_MeasureRequestFrame} sim " +
+                                     "frames; counted as a failed readback (warned once per load)");
+                    }
+                    m_MeasureCallbackSeen = true;
+                    m_MeasureCallbackError = true;
+                    m_MeasureCallbackRenderFrame = UnityEngine.Time.frameCount;
+                }
             }
-            if (!m_MeasureRequest.done)
-                return;
             m_MeasurePending = false;
+            m_MeasureCallbackSeen = false;
             // A request of an earlier load (left pending only when a wait at load threw) never becomes a snapshot of this load.
             if (m_MeasureRequestLoad != m_LoadSerial)
                 return;
+            if (m_MeasureCallbackError)
+            {
+                m_MeasureValid = false;
+                m_MeasureEpisodeFailed++;
+                int failures = m_MeasureRetry.Failures + 1;
+                switch (RunSnowRules.MeasureFailed(ref m_MeasureRetry, frame))
+                {
+                    case RunSnowRules.MeasureRetryEvent.FirstFailure:
+                        if (++m_MeasureFailEpisodes <= MeasureFailLogEpisodes)
+                            Mod.Log.Warn($"Snow [measure]: async snow-map readback failed — retried at the next pass; after " +
+                                         $"{RunSnowRules.MeasureFailLimit} in a row once per {RunSnowRules.MeasureBackoffFrames} sim frames" +
+                                         (m_MeasureFailEpisodes == MeasureFailLogEpisodes
+                                             ? " (further failure spells this load are counted in the measure-only end line)" : ""));
+                        break;
+                    case RunSnowRules.MeasureRetryEvent.BackOff:
+                        if (++m_MeasureBackOffs <= MeasureBackOffLogs)
+                            Mod.Log.Warn($"Snow [measure]: async snow-map readback failed {failures} times in a row — backing off: one " +
+                                         $"retry per {RunSnowRules.MeasureBackoffFrames} sim frames; a run or trail without a snapshot newer " +
+                                         $"than {RunSnowRules.MaxSnapshotAgeFrames} sim frames falls to the estimate" +
+                                         (m_MeasureBackOffs == MeasureBackOffLogs
+                                             ? " (further back-offs this load are counted in the measure-only end line)" : ""));
+                        break;
+                }
+                return;
+            }
+            bool logged = m_MeasureRetry.BackedOff
+                ? m_MeasureBackOffs <= MeasureBackOffLogs
+                : m_MeasureFailEpisodes <= MeasureFailLogEpisodes;
+            int failed = m_MeasureRetry.Failures;
+            if (RunSnowRules.MeasureSucceeded(ref m_MeasureRetry) == RunSnowRules.MeasureRetryEvent.Recovered && logged)
+                Mod.Log.Info($"Snow [measure]: async snow-map readback recovered after {failed} failed readback(s) in a row");
             m_MeasureValid = true;
             m_MeasureFrame = m_MeasureRequestFrame;   // the snapshot shows the texture as of the request
-            m_MeasureFailures = 0;
-            int latency = UnityEngine.Time.frameCount - m_MeasureRequestRenderFrame;   // observed, rendered frames
+            int latency = m_MeasureCallbackRenderFrame - m_MeasureRequestRenderFrame;   // rendered frames to Unity's callback
             m_MeasureEpisodeReadbacks++;
             if (latency < m_MeasureEpisodeLatMin)
                 m_MeasureEpisodeLatMin = latency;
@@ -2315,9 +2408,15 @@ namespace SkiResortMod.Systems
             {
                 m_MeasureFirstLogged = true;
                 Mod.Log.Info($"Snow [measure] first async readback done: {latency} rendered frame(s) after the request " +
-                             $"(observed), request call {m_MeasureRequestMs:F3} ms");
+                             $"(callback), request call {m_MeasureRequestMs:F3} ms");
             }
         }
+
+        // The measure-only log caps (r10): lines per load before the rest is only counted (the episode's end line).
+        private const int MeasureFailLogEpisodes = 3;
+        private const int MeasureBackOffLogs = 3;
+        // A pending request with no callback is settled only after this many rendered frames too (a slow GPU at a high sim speed).
+        private const int StuckRenderFrames = 120;
 
         /// <summary>The day-mean estimate for a run not in the table (RunSnowRules.EstimatedRunShare, the rule RefreshRunSnow uses for a run it
         /// could not measure): freezing + the margin while a snowmaking run, night run or cat track can make snow (this pass's gun season, and
@@ -2558,13 +2657,14 @@ namespace SkiResortMod.Systems
                 m_StaleLogged = false;
                 m_LastUsableSnapFrame = snap.Frame;
             }
-            else if (m_LastSnapUsable && !m_StaleLogged && runs > 0 &&
+            // r10: trails and bowls read the snapshots too (TrySampleDepthM), so a city of trails only logs the stale turn as well.
+            else if (m_LastSnapUsable && !m_StaleLogged && (runs > 0 || TrailsToMeasure > 0 || BowlsToMeasure() > 0) &&
                      frame - m_LastUsableSnapFrame > RunSnowRules.MaxSnapshotAgeFrames)
             {
                 m_StaleLogged = true;
                 Mod.Log.Info($"Snow [source] estimated: the newest snow-map snapshot is {frame - m_LastUsableSnapFrame} " +
                              $"sim frames old (> {RunSnowRules.MaxSnapshotAgeFrames}) — runs use the day-mean temperature " +
-                             "estimate until a new one arrives");
+                             "estimate and trails melt their last natural snow at the air until a new one arrives");
             }
 
             // Each label change, through m_OpenLog (slots: city open, closed, 1).
@@ -2998,7 +3098,8 @@ namespace SkiResortMod.Systems
                 ? $"{m_MeasureEpisodeLatMin}-{m_MeasureEpisodeLatMax}" : "n/a";
             OfferEpisodeLine(m_MeasureLog, "Snow [measure]", "measure-only",
                 $"measure-only ended ({reason}) after {m_MeasureEpisodeReadbacks} readback(s), latency {latency} " +
-                "rendered frame(s)", force, now);
+                $"rendered frame(s), {m_MeasureEpisodeFailed} failed" +
+                (m_MeasureRetry.BackedOff ? " (backed off at the end)" : ""), force, now);
         }
 
         /// <summary>The disable path (OnUpdate's catch, ValidateBuffer failure). The table is cleared (every run is then an on-the-spot
