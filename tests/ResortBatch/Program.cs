@@ -76,6 +76,7 @@ namespace ResortBatch
             ResortPresenceTests.Run(Check);
             RulesStampTests.Run(Check);
             SyncCatalogTests.Run(Check);
+            WarmUpTests.Run(Check);
             Console.WriteLine(string.Format(CultureInfo.InvariantCulture,
                 "SUMMARY  ResortBatch checks={0} failures={1}", s_Checks, s_Failures));
             Environment.ExitCode = s_Failures;

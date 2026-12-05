@@ -744,6 +744,8 @@ namespace SkiResortMod.Systems
         protected override void OnGamePreload(Purpose purpose, GameMode mode)
         {
             base.OnGamePreload(purpose, mode);
+            if (mode == GameMode.Game)
+                StartWarm();   // T349: the rebuild's call tree compiled on a worker during the loading screen (once per process)
             try
             {
                 FlushRebuildLog(UnityEngine.Time.realtimeSinceStartup);
@@ -788,6 +790,8 @@ namespace SkiResortMod.Systems
             m_QuietRebuilds = 0;
             m_DaysPerYearLogged = false;
             m_ProblemsLogged = m_CostLogged = m_SlowLogged = m_BudgetWarned = false;
+            m_FirstCostLogged = false;
+            m_ProblemsLine = null;
             m_CostRebuilds = 0;
             m_CostSumMs = m_CostMaxMs = m_ServeSumMs = m_ProblemsSumMs = 0.0;
             m_LastServeMs = m_LastProblemsMs = 0.0;
@@ -936,8 +940,12 @@ namespace SkiResortMod.Systems
 
         private void Rebuild(string why, bool requested, float now)
         {
+            NoteWarmAtRebuild();   // T349
             m_Timer.Reset();
             m_Timer.Start();
+            long sec = Stopwatch.GetTimestamp();
+            Array.Clear(m_SecTicks, 0, m_SecTicks.Length);
+            m_WaitTicks = 0;
 
             // The signature this rebuild answers (read first, so a change during it re-runs).
             m_SigCatalog = m_Catalog.Revision;
@@ -971,18 +979,29 @@ namespace SkiResortMod.Systems
             int resorts = 0;
             if (ready)
             {
+                // T349: each section's ticks (SecIndex..SecPublish) for the "Stats [cost] first rebuild this load" line
                 BuildIndex(); // signs (+ the lodge building list)
+                Section(SecIndex, ref sec);
                 double sAll = WalkProviders(); // S_all + our providers
                 resorts = m_Index.Count;
                 PrepareWork(resorts);
+                Section(SecProviders, ref sec);
                 CollectLodges(resorts);
+                Section(SecLodges, ref sec);
                 CollectRuns(resorts);
+                Section(SecRuns, ref sec);
                 AssignServedLifts();
+                Section(SecServe, ref sec);
                 CollectLifts(resorts);
+                Section(SecLifts, ref sec);
                 SkiResortAggregate.Aggregate(m_RunIn, m_LiftIn, m_LodgeIn, resorts, m_Agg);
+                Section(SecAggregate, ref sec);
                 CityStats city = ReadCity();         // read before the rows: ticket price, backcountry
+                Section(SecCity, ref sec);
                 BuildResortRows(resorts, sAll, city);
+                Section(SecRows, ref sec);
                 BuildProblems(resorts, city);
+                Section(SecProblems, ref sec);
                 City = city;
                 // Paused right after a load, the simulation systems have not run. Their readings are not known yet (not "Closed, no lodge").
                 if (!HubRules.FactsKnownAfterLoad(unchecked(m_Simulation.frameIndex - m_LoadFrameIndex)))
@@ -1021,6 +1040,7 @@ namespace SkiResortMod.Systems
             if (liftsMoved) LiftsRevision++;
             if (problemsMoved) ProblemsRevision++;
             Rebuilds++;
+            Section(SecPublish, ref sec);
 
             m_Timer.Stop();
             float ms = (float)m_Timer.Elapsed.TotalMilliseconds;
@@ -1035,9 +1055,55 @@ namespace SkiResortMod.Systems
                 m_DaysPerYearLogged = true;
                 Mod.Log.Info($"Stats: daysPerYear {m_TimeSystem.daysPerYear} (TimeSettingsData) — building upkeep per month = per day × {m_TimeSystem.daysPerYear} / 12");
             }
+            if (m_ProblemsLine != null)
+            {
+                Mod.Log.Info(m_ProblemsLine);   // T349: written after the timer (a log line costs ~0.5 ms on the main thread)
+                m_ProblemsLine = null;
+            }
             LogRebuild(why, ms, ready, now, requested || why == WhyHubOpened,
                        resortsMoved, liveMoved, runsMoved, runLiveMoved, liftsMoved, problemsMoved);
             LogCost(why, ms, resorts);
+            LogWarm();   // T349
+        }
+
+        // T349 (TEST-SLOT-2-REPORT FAIL 2): the rebuild's sections, for the first rebuild of a load and the slow-rebuild WARN.
+        private const int SecIndex = 0, SecProviders = 1, SecLodges = 2, SecRuns = 3, SecServe = 4, SecLifts = 5, SecAggregate = 6, SecCity = 7,
+                          SecRows = 8, SecProblems = 9, SecPublish = 10;
+        private static readonly string[] s_SecNames =
+            { "index", "providers", "lodges", "runs", "serve", "lifts", "aggregate", "city", "rows", "problems", "publish" };
+        private readonly long[] m_SecTicks = new long[11];
+        private long m_WaitTicks;   // CompleteDependency waits (BuildIndex, WalkProviders, PrepareUpkeep), inside the sections
+        private bool m_FirstCostLogged;
+        private string m_ProblemsLine;
+
+        private void Section(int index, ref long since)
+        {
+            long now = Stopwatch.GetTimestamp();
+            m_SecTicks[index] += now - since;
+            since = now;
+        }
+
+        /// <summary>A query's or the system's CompleteDependency, its wait counted (T349).</summary>
+        private void TimedComplete(EntityQuery query)
+        {
+            long t0 = Stopwatch.GetTimestamp();
+            query.CompleteDependency();
+            m_WaitTicks += Stopwatch.GetTimestamp() - t0;
+        }
+
+        /// <summary>"index 0.12, providers 0.30, ...; job waits 0.05 ms" (ms per section, the waits inside them).</summary>
+        private string SectionText()
+        {
+            double toMs = 1000.0 / Stopwatch.Frequency;
+            var sb = new StringBuilder(160);
+            for (int i = 0; i < m_SecTicks.Length; i++)
+            {
+                if (i > 0)
+                    sb.Append(", ");
+                sb.Append(s_SecNames[i]).Append(' ').Append((m_SecTicks[i] * toMs).ToString("F2", CultureInfo.InvariantCulture));
+            }
+            sb.Append(" ms; job waits in them ").Append((m_WaitTicks * toMs).ToString("F2", CultureInfo.InvariantCulture)).Append(" ms");
+            return sb.ToString();
         }
 
         private static bool Publish<T>(ref List<T> current, ref List<T> next, ulong hash, ref ulong lastHash)
@@ -1248,11 +1314,17 @@ namespace SkiResortMod.Systems
                                  $"{m_Lifts.Count} lift row(s), {m_Chords.Count} chord(s)");
                 }
             }
+            if (!m_FirstCostLogged && resorts > 0)
+            {
+                // T349: the first rebuild with an area of each load, by section (TEST-SLOT-2-REPORT FAIL 2: 44.85 ms first load, 8.84 ms next)
+                m_FirstCostLogged = true;
+                Mod.Log.Info($"Stats [cost] first rebuild this load ('{why}'): {ms:F2} ms on the main thread = {SectionText()}");
+            }
             if (ms > Tuning.SlowRebuildWarnMs && !m_SlowLogged && resorts > 0)
             {
                 m_SlowLogged = true;
                 Mod.Log.Warn($"Stats [cost]: one rebuild took {ms:F2} ms (> {Tuning.SlowRebuildWarnMs:0} ms) — {resorts} area(s), " +
-                             $"{m_Runs.Count} run(s), {m_Lifts.Count} lift row(s); reason '{why}' (once per load)");
+                             $"{m_Runs.Count} run(s), {m_Lifts.Count} lift row(s); reason '{why}' (once per load); sections: {SectionText()}");
             }
         }
 
@@ -1286,7 +1358,7 @@ namespace SkiResortMod.Systems
                 FillSignLists();
                 return;
             }
-            m_BuildingQuery.CompleteDependency();
+            TimedComplete(m_BuildingQuery);
             var entityHandle = GetEntityTypeHandle();
             var prefabRefHandle = GetComponentTypeHandle<PrefabRef>(isReadOnly: true);
             var transformHandle = GetComponentTypeHandle<Game.Objects.Transform>(isReadOnly: true);
@@ -1351,7 +1423,7 @@ namespace SkiResortMod.Systems
             double sAll = 0.0;
             if (m_ProviderQuery.IsEmptyIgnoreFilter)
                 return 0.0;
-            m_ProviderQuery.CompleteDependency();
+            TimedComplete(m_ProviderQuery);
             var entityHandle = GetEntityTypeHandle();
             var providerHandle = GetComponentTypeHandle<AttractivenessProvider>(isReadOnly: true);
             using (var chunks = m_ProviderQuery.ToArchetypeChunkArray(Allocator.Temp))
@@ -2884,8 +2956,10 @@ namespace SkiResortMod.Systems
                 return false;
             economy = m_EconomyQuery.GetSingleton<EconomyParameterData>();
             resourcePrefabs = m_ResourceSystem.GetPrefabs();   // ResourceSystem.cs:172
-            // The lookups are read on the main thread: complete their writers first.
+            // The lookups are read on the main thread: complete their writers first (T349: the wait is counted).
+            long waitFrom = Stopwatch.GetTimestamp();
             CompleteDependency();
+            m_WaitTicks += Stopwatch.GetTimestamp() - waitFrom;
             m_ServiceUpkeepLookup.Update(this);
             m_InstalledUpgradeLookup.Update(this);
             m_PrefabRefLookup.Update(this);
@@ -3208,8 +3282,8 @@ namespace SkiResortMod.Systems
             if (!m_ProblemsLogged)
             {
                 m_ProblemsLogged = true;
-                Mod.Log.Info($"Stats [problems] first build this load: {resorts + 1} area(s), {bandRows} band row(s), " +
-                             $"{factorRows} factor row(s) in {m_LastProblemsMs:F2} ms");
+                m_ProblemsLine = $"Stats [problems] first build this load: {resorts + 1} area(s), {bandRows} band row(s), " +
+                                 $"{factorRows} factor row(s) in {m_LastProblemsMs:F2} ms";   // T349: written after the rebuild's timer
             }
         }
 

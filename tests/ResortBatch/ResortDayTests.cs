@@ -12,6 +12,8 @@
 //   RD-11 the missing line: the level with the largest share of skiers without a trail of their level (min skiers, min share, ties low)
 //   RD-12 rides: per lift, the busiest (ties: lower key), the longest wait and its minute, the last boarding; the vertical ignores junk
 //   RD-13 time helpers: HourOf, MinuteOf, MinuteAt across midnight, HoursIntoDay of NaN; the entity key round trip; HasLevelTrail
+//   RD-H  T349: the hooks' own work (the area tally: NoteSkier, NoteRides, NoteVertical, NoteLessons) per call, far under the 0.05 ms hook
+//         target. Slot 2's 0.53 ms hook max was a log line inside the hook (SkiResortDaySystem.Notes.cs); this times what is left.
 //   RD-K  the copied constants equal SkiDayRules' (TicksPerDay, ClaimStartHour, LiftsOpenHour, CloseHour, NightCloseHour, PowderMarkAt)
 // Oracles are literal hand values.
 
@@ -42,6 +44,7 @@ namespace ResortBatch
             Missing();
             Rides();
             Helpers();
+            HookCost();
             Constants();
         }
 
@@ -280,6 +283,39 @@ namespace ResortBatch
             var bands = new List<sbyte> { 2, 3 };
             C(R.HasLevelTrail(bands, 1) && R.HasLevelTrail(bands, 2) && !R.HasLevelTrail(bands, 0) && !R.HasLevelTrail(null, 0), W,
               "HasLevelTrail: band = level + 1 (a blue skier needs band 2)");
+        }
+
+        // RD-H (T349)
+        private static void HookCost()
+        {
+            const string W = "dayledger/RD-H hook cost";
+            var area = new SkiDayArea();
+            area.Clear(false);
+            const int n = 200000;
+            // warm the code (the game's hooks are warmed by SkiWarmUp at the preload)
+            for (int i = 0; i < 1000; i++)
+            {
+                area.NoteSkier(i, i & 3, (i & 4) != 0, (i & 8) != 0, true);
+                area.NoteRides(1000 + (i & 7), 1, (uint)i, 600);
+            }
+            area.Clear(false);
+            long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+            double worst = 0.0;
+            for (int i = 0; i < n; i++)
+            {
+                long a = System.Diagnostics.Stopwatch.GetTimestamp();
+                area.NoteSkier(i % 40000, i & 3, (i & 4) != 0, (i & 8) != 0, (i & 16) != 0);
+                area.NoteRides(1000 + (i & 7), 1 + (i & 1), (uint)(i & 1023), 600 + (i & 63));
+                area.NoteVertical(120.0);
+                area.NoteLessons(1);
+                double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - a) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+                if (ms > worst)
+                    worst = ms;
+            }
+            double mean = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency / n;
+            Console.WriteLine(FormattableString.Invariant($"INFO  RD-H [cost] the area tally of four hooks: mean {mean * 1000.0:F3} us, worst {worst:F3} ms over {n} calls (.NET 8; the Day [cost] hook target is 0.05 ms)"));
+            C(mean < 0.005, W, FormattableString.Invariant($"the tally's mean per call is far under the 0.05 ms target ({mean:F5} ms)"));
+            C(area.Skiers == 40000 && area.Rides > 0, W, "the tally still counts (40,000 distinct skiers)");
         }
 
         // RD-K
