@@ -4,6 +4,10 @@
 //             (Citizen.GetAge(), saved by vanilla) and the origin (T331: CitizenFlags.Tourist, or SkiAbility.FlagLocal for a resident who
 //             grew up here), plus the lesson progress SkiAbility.m_Skill when the resident has one (row 22, written by SkiLiftTicketSystem).
 //             A creature without a citizen reads as an adult who moved here, with its entity hash (S1a's fallback).
+//   Practice  T332 (DECISIONS 770): a resident whose day on the hill ends (Finish releases it) gains one practice day, at most once per
+//             citizen per game day (memory guard), applied after HandleEvents (ApplyPractice): SkiAbilityRules.AfterPractice, capped per
+//             season, slowing to 0 at the middle of black, x1.5 for children and teens. Written into SkiAbility (row 22, m_Skill and the
+//             packed season practice in m_Spare). Tourists keep nothing. One write per skier per day, never per frame.
 //   Frozen    the skill is read once per carrier, at the top handoff, and kept in CarrierState.Skill and in the carrier's
 //             SkiCustodyVehicle.m_Aux (skill + 1, P3 spare use). Junction picks, a replan and a recreated carrier use it, and a load
 //             adopts the skier with it (FrozenSkill), so a lesson or a birthday between the handoff and a save never changes a line mid-run.
@@ -65,6 +69,90 @@ namespace SkiResortMod.Systems
             if (local && !tourist)
                 m_LocalHandoffs++;
             return SkiAbilityRules.SkillOf(hash, age, SkiAbilityRules.OriginOf(tourist, local), progress);
+        }
+
+        // ================================================================ practice (T332, DECISIONS 770)
+
+        /// <summary>A game day in sim frames (TimeSystem: 262,144 frames a day). The once-a-day guard buckets frames by it.</summary>
+        private const uint PracticeDayFrames = 262144u;
+        private readonly List<Entity> m_PracticeQueue = new List<Entity>();          // citizens whose day on the hill ended this frame
+        private readonly HashSet<Entity> m_PracticedToday = new HashSet<Entity>();   // memory only: one practice day per citizen per day
+        private uint m_PracticeDay = uint.MaxValue;
+        private SkiLiftTicketSystem m_Tickets;
+        private long m_PracticeDays, m_PracticeAdded, m_PracticeCapped, m_PracticeNoSeason, m_PracticeTierUps;
+        private bool m_PracticeFirstLogged;
+
+        /// <summary>The skier on <paramref name="body"/> finished its day on the hill (Finish released it): queue its citizen for one practice
+        /// day. Applied after HandleEvents (ApplyPractice), never inside the carrier loop.</summary>
+        private void NotePractice(Entity body)
+        {
+            Entity citizen = CitizenOf(body);
+            if (citizen != Entity.Null)
+                m_PracticeQueue.Add(citizen);
+        }
+
+        /// <summary>One practice day per queued RESIDENT (tourists keep nothing), at most once per citizen per game day: SkiAbility added or
+        /// raised by SkiAbilityRules.AfterPractice (read-modify-write through WithPractice, spare rule). The season is the ticket system's
+        /// (SeasonKeyNow); unknown (0) adds nothing. A write happens only when the day adds points.</summary>
+        private void ApplyPractice()
+        {
+            if (m_PracticeQueue.Count == 0)
+                return;
+            EntityManager em = EntityManager;
+            uint day = m_Simulation.frameIndex / PracticeDayFrames;
+            if (day != m_PracticeDay)
+            {
+                m_PracticeDay = day;
+                m_PracticedToday.Clear();
+            }
+            if (m_Tickets == null)
+                m_Tickets = World.GetExistingSystemManaged<SkiLiftTicketSystem>();
+            int season = m_Tickets != null ? m_Tickets.SeasonKeyNow : 0;
+            foreach (Entity citizen in m_PracticeQueue)
+            {
+                if (!Live(citizen) || !em.HasComponent<Citizen>(citizen) || !m_PracticedToday.Add(citizen))
+                    continue;
+                Citizen c = em.GetComponentData<Citizen>(citizen);
+                if ((c.m_State & CitizenFlags.Tourist) != 0)
+                    continue;
+                if (season <= 0)
+                {
+                    m_PracticeNoSeason++;
+                    continue;
+                }
+                m_PracticeDays++;
+                uint hash = SkiCarrierRules.SkierHash(c.m_PseudoRandom, c.m_BirthDay);
+                byte age = (byte)c.GetAge();
+                bool has = em.HasComponent<SkiAbility>(citizen);
+                SkiAbility before = has ? em.GetComponentData<SkiAbility>(citizen) : SkiAbility.New();
+                byte origin = SkiAbilityRules.OriginOf(false, before.Local);
+                int start = SkiAbilityRules.StartSkill(hash, age, origin, before.m_Skill);
+                int next = SkiAbilityRules.AfterPractice(start, before.m_Skill, before.m_Spare, season, age, out int spare);
+                if (next == before.m_Skill)
+                {
+                    m_PracticeCapped++;   // at the practice ceiling or this season's cap: nothing to write
+                    continue;
+                }
+                SkiAbility after = before.WithPractice(next, spare);
+                if (has)
+                    em.SetComponentData(citizen, after);
+                else
+                {
+                    em.AddComponentData(citizen, after);
+                    m_PracticeAdded++;
+                }
+                int was = SkiAbilityRules.SkillOf(hash, age, origin, before.m_Skill), now = SkiAbilityRules.SkillOf(hash, age, origin, next);
+                if (SkiAbilityRules.TierOf(now) > SkiAbilityRules.TierOf(was))
+                    m_PracticeTierUps++;
+                if (!m_PracticeFirstLogged)
+                {
+                    m_PracticeFirstLogged = true;
+                    Mod.Log.Info($"Skiers [practice] first: resident {citizen.Index}:{citizen.Version} finished a ski day: skill {was} -> {now} " +
+                                 $"(progress {before.m_Skill} -> {next}, season {season}, {SkiAbilityRules.PracticeThisSeason(spare, season)} of " +
+                                 $"{SkiAbilityRules.PracticeSeasonCap} practice points this season); saved on the citizen (SkiAbility)");
+                }
+            }
+            m_PracticeQueue.Clear();
         }
 
         /// <summary>The skill frozen on a carrier (m_Aux - 1), or -1 when the carrier carries none (a carrier from an older 1.1 build).</summary>
@@ -178,6 +266,11 @@ namespace SkiResortMod.Systems
             m_OnSpineFrame = -1;
             System.Array.Clear(m_PicksByBand, 0, m_PicksByBand.Length);
             m_PicksUnrated = m_PicksTransfer = m_LessonHandoffs = m_LocalHandoffs = m_FrozenAdopt = m_FrozenSet = 0;
+            m_PracticeQueue.Clear();
+            m_PracticedToday.Clear();
+            m_PracticeDay = uint.MaxValue;
+            m_PracticeDays = m_PracticeAdded = m_PracticeCapped = m_PracticeNoSeason = m_PracticeTierUps = 0;
+            m_PracticeFirstLogged = false;
         }
 
         /// <summary>DevRead's "ability" object: tiers and boarders on the hill now, picks by band since the load (the merge pass compares
@@ -200,6 +293,9 @@ namespace SkiResortMod.Systems
                 sb.Append(b == 0 ? "" : ",").Append(m_PicksByBand[b]);
             sb.Append("],\"picksUnrated\":").Append(m_PicksUnrated).Append(",\"picksTransfer\":").Append(m_PicksTransfer)
               .Append(",\"lessonHandoffs\":").Append(m_LessonHandoffs).Append(",\"localHandoffs\":").Append(m_LocalHandoffs)
+              .Append(",\"practiceDays\":").Append(m_PracticeDays).Append(",\"practiceAdded\":").Append(m_PracticeAdded)
+              .Append(",\"practiceCapped\":").Append(m_PracticeCapped).Append(",\"practiceNoSeason\":").Append(m_PracticeNoSeason)
+              .Append(",\"practiceTierUps\":").Append(m_PracticeTierUps)
               .Append(",\"frozenAdopt\":").Append(m_FrozenAdopt)
               .Append(",\"frozenSet\":").Append(m_FrozenSet).Append('}');
             return sb.ToString();
@@ -214,7 +310,7 @@ namespace SkiResortMod.Systems
             if (all == 0)
                 return "picks by band: none yet";
             return System.FormattableString.Invariant(
-                $"picks by band {100.0 * g / all:0}/{100.0 * b / all:0}/{100.0 * k / all:0}/{100.0 * d / all:0} % (mix 20/60/15/5) of {all}, flat {m_PicksByBand[0]}, unrated {m_PicksUnrated}, transfers {m_PicksTransfer}, handoffs with lessons {m_LessonHandoffs}, grew up here {m_LocalHandoffs}");
+                $"picks by band {100.0 * g / all:0}/{100.0 * b / all:0}/{100.0 * k / all:0}/{100.0 * d / all:0} % (mix 20/60/15/5) of {all}, flat {m_PicksByBand[0]}, unrated {m_PicksUnrated}, transfers {m_PicksTransfer}, handoffs with lessons {m_LessonHandoffs}, grew up here {m_LocalHandoffs}, practice days {m_PracticeDays} ({m_PracticeAdded} first, {m_PracticeCapped} capped, {m_PracticeTierUps} moved up a tier)");
         }
     }
 }

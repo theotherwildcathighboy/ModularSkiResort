@@ -73,6 +73,10 @@ namespace SkiResortMod.Systems
             m_LessonTakers.Clear();
         }
 
+        /// <summary>The season key of the last ticket batch (0 until the first batch after a load). SkiCarrierSystem's practice (T332) counts
+        /// in it: a skier who finishes a day arrived through a ticket batch of that season.</summary>
+        internal int SeasonKeyNow => m_JobSeasonKey;
+
         private void AbilityOnLoad()
         {
             m_LessonTakers.Clear();

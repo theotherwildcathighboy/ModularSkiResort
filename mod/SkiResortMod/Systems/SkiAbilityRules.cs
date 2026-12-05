@@ -220,6 +220,53 @@ namespace SkiResortMod.Systems
             return math.min(ProgressMax, p + add);
         }
 
+        // ================================================================ practice (T332, DECISIONS 770)
+
+        /// <summary>The points of one ski day for a skier at skill 0, before the slowdown (est): about a tenth of a first lesson, so a
+        /// resident who skis visibly moves within a play session while lessons stay the bigger step.</summary>
+        public const int PracticeGain = 40;
+        /// <summary>The skill at which a ski day adds nothing: practice alone lifts a skier to the middle of black at most (est).</summary>
+        public const int PracticeCeiling = 2 * SkillPerTier + SkillPerTier / 2;
+        /// <summary>The most practice points one season adds (est): below one first lesson (LessonGain), so practice never outruns the school.</summary>
+        public const int PracticeSeasonCap = 120;
+        /// <summary>SkiAbility.m_Spare holds the practice of the last season skied: season key x PracticePack + points that season (0 = none).</summary>
+        public const int PracticePack = 1024;
+
+        /// <summary>The points of one ski day at this effective skill: PracticeGain slowing to 0 at PracticeCeiling, YouthLessonScale for a
+        /// child or teen. Never negative, never past PracticeCeiling (a day adds at most 0.024 of the room left below it).</summary>
+        public static int PracticePoints(int effective, byte ageGroup)
+        {
+            float left = math.saturate(1f - math.max(0, effective) / (float)PracticeCeiling);
+            float gain = PracticeGain * left * (IsYouth(ageGroup) ? YouthLessonScale : 1f);
+            return math.max(0, (int)math.round(gain));
+        }
+
+        /// <summary>The practice already gained in <paramref name="seasonKey"/> from a packed m_Spare (0 when the spare holds another season,
+        /// nothing, or a value no build of this rule wrote).</summary>
+        public static int PracticeThisSeason(int spare, int seasonKey)
+        {
+            if (spare <= 0 || seasonKey <= 0 || spare / PracticePack != seasonKey)
+                return 0;
+            return math.min(spare % PracticePack, PracticeSeasonCap);
+        }
+
+        /// <summary>One completed ski day: the new progress (m_Skill), and in <paramref name="newSpare"/> the new packed practice of the
+        /// season. The day adds PracticePoints, at most what is left of PracticeSeasonCap this season. The progress never falls and stays
+        /// within ProgressMax. A season key of 0 or less (unknown) adds nothing and keeps the spare.</summary>
+        public static int AfterPractice(int start, int progress, int spare, int seasonKey, byte ageGroup, out int newSpare)
+        {
+            int p = math.clamp(progress, 0, ProgressMax);
+            newSpare = spare;
+            if (seasonKey <= 0 || seasonKey > int.MaxValue / PracticePack - 1)
+                return p;
+            int used = PracticeThisSeason(spare, seasonKey);
+            int add = math.min(PracticePoints(Effective(start, p), ageGroup), PracticeSeasonCap - used);
+            if (add <= 0)
+                return p;
+            newSpare = seasonKey * PracticePack + used + add;
+            return math.min(ProgressMax, p + add);
+        }
+
         // ================================================================ the line
 
         /// <summary>The skier's line from its skill: SkiCarrierRules.LineFor by the tier, the speed moved by the place inside the tier, and a

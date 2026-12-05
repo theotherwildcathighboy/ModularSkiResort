@@ -6,12 +6,14 @@
 // changes at every load (R0b LQ2), and whether the citizen skied on a given day is not saved anywhere. So the progress is its own type.
 // Who gets it: SkiLiftTicketSystem adds it to a resident who took a paid lesson (never to a tourist: their progress leaves town with them).
 // T331: SkiNewbornSystem adds it, with FlagLocal and no progress, to a citizen born in the city while a resort of ours exists ("grew up
-// here": nothing vanilla saves tells a newborn from a young immigrant, see that file). A citizen without it skis with its starting ability.
+// here": nothing vanilla saves tells a newborn from a young immigrant, see that file). T332: SkiCarrierSystem adds or raises it once per
+// completed ski day of a resident (practice, SkiAbilityRules.AfterPractice), so every resident who skis carries one. A citizen without it
+// skis with its starting ability.
 // A build that does not know the type skips it cleanly (ComponentSerializer.cs:51-73, the SkiTrackPack precedent): a 1.0.x load or a
 // mod-less load drops the progress and the Local bit (G-U names it); the citizen keeps everything vanilla saves.
-// Layout v1 (14 bytes): version (u8), m_Skill (i32: lesson progress in SkiAbilityRules skill points, 1000 = one tier, never below 0),
+// Layout v1 (14 bytes): version (u8), m_Skill (i32: lesson and practice progress in SkiAbilityRules skill points, 1000 = one tier, never below 0),
 // m_Flags (u8: bit 0 FlagLocal (T331); the rest reserved, 0 in 1.1; candidates: a chosen board or skis, injured), m_SeasonKey (i32: SkiMoneyRules season key of the last
-// lesson, 0 = none), m_Spare (i32: reserved, 0 in 1.1; candidate: lifetime ski days).
+// lesson, 0 = none), m_Spare (i32: T332 the packed practice of the last season skied; 0 = none).
 // SPARE RULE (layout review P3): a later build gives m_Flags bits or m_Spare a meaning WITHOUT a version bump. So every writer reads the
 // whole value and changes only its own fields (WithLesson below); never a fresh value over an existing one. Gate: SaveBatch SL-AB and
 // tools/check-spare-rule.js. This layout never changes; a new field is a new type. Never rename the type or move its namespace without
@@ -45,7 +47,8 @@ namespace SkiResortMod.Systems
         /// <summary>Season key (SkiMoneyRules.SeasonKeyOfDate) of the last lesson; 0 = none.</summary>
         public int m_SeasonKey;
 
-        /// <summary>Reserved, 0 in 1.1. Keep as read.</summary>
+        /// <summary>T332: the practice of the last season skied, packed (SkiAbilityRules.PracticePack: season key x 1024 + points that
+        /// season; 0 = none). Written only through WithPractice.</summary>
         public int m_Spare;
 
         /// <summary>Layout version this value was created with or loaded from (not written: Serialize writes CurrentVersion).</summary>
@@ -63,6 +66,16 @@ namespace SkiResortMod.Systems
             SkiAbility v = this;
             v.m_Skill = skill;
             v.m_SeasonKey = seasonKey;
+            return v;
+        }
+
+        /// <summary>The value with only the practice fields changed (T332): m_Skill and the packed season practice in m_Spare (spare rule:
+        /// flags and the lesson season kept as read).</summary>
+        public SkiAbility WithPractice(int skill, int spare)
+        {
+            SkiAbility v = this;
+            v.m_Skill = skill;
+            v.m_Spare = spare;
             return v;
         }
 

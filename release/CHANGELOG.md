@@ -91,6 +91,7 @@ Notes...
 - Beginners ski slowly, in long turns across the whole trail. Experts ski fast, in short, quick turns down the fall line.
 - One skier in four is a snowboarder, with wider turns.
 - Residents who take lessons at a ski school get better over the seasons and move on to harder runs. Their progress is saved.
+- Residents also get a little better with every day they ski. Lessons stay the bigger step.
 - Citizens born in the city once it has a ski resort start as beginners and learn at the ski school. Children and teens learn faster.
 - Children on a ski holiday ski better than children who live in the city.
 - A skier keeps the same ability and line after a save and load.
