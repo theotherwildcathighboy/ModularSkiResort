@@ -157,8 +157,19 @@ namespace SkiResortMod.Systems
 
         // ------------------------------------------------------------ timing
 
-        /// <summary>The stable hash of one skier (citizen index and version) or one party (its key, version -1) on one day.</summary>
-        public static uint Hash(int index, int version, int day, uint salt) => math.hash(new int4(index, version, day, (int)salt));
+        /// <summary>The stable hash of one skier (citizen index and version) or one party (its key, version -1) on one day. math.hash of an
+        /// int4 is a linear sum (no avalanche), so two salts of one skier differed by a constant and the two hungry draws moved together
+        /// (LiftBatch LU-1 caught a flat "triangle"); the murmur3 finalizer mixes it.</summary>
+        public static uint Hash(int index, int version, int day, uint salt)
+        {
+            uint h = math.hash(new int4(index, version, day, (int)salt));
+            h ^= h >> 16;
+            h = unchecked(h * 0x85EBCA6Bu);
+            h ^= h >> 13;
+            h = unchecked(h * 0xC2B2AE35u);
+            h ^= h >> 16;
+            return h;
+        }
 
         /// <summary>This skier (or party) takes lunch today: hash mod 1000 below TakerPermille.</summary>
         public static bool IsTaker(int index, int version, int day) => Hash(index, version, day, SaltTaker) % 1000u < (uint)TakerPermille;

@@ -106,9 +106,9 @@ namespace LiftBatch
             s_Check(SkiLunchRules.PickLodge(c, 1) == 0, W, "solo: the nearest");
             s_Check(SkiLunchRules.PickLodge(c, 2) == 0, W, "party of 2 fits the last 2 seats");
             s_Check(SkiLunchRules.PickLodge(c, 3) == 2, W, "party of 3: the next, ties by entity index");
-            c[0] = new LunchCandidate(30, 50f, 40, 37, 1, 0);
+            c[0] = new LunchCandidate(30, 50f, 40, 38, 1, 0);
             s_Check(SkiLunchRules.PickLodge(c, 2) == 2, W, "our lunchers count");
-            c[0] = new LunchCandidate(30, 50f, 40, 37, 0, 1);
+            c[0] = new LunchCandidate(30, 50f, 40, 38, 0, 1);
             s_Check(SkiLunchRules.PickLodge(c, 2) == 2, W, "memo seats count");
             var full = new List<LunchCandidate> { new LunchCandidate(1, 10f, 20, 20, 0, 0), new LunchCandidate(2, 20f, 0, 0, 0, 0),
                                                   new LunchCandidate(3, 30f, -1, 0, 0, 0) };
