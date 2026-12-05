@@ -1,0 +1,86 @@
+// English text of the ski areas' vanilla chirps (1.1 T321, docs/research/1.1/DESIGN-HUB-LIFE.md section 3.4) and the two Chirper accounts.
+// Registered in Mod.OnLoad with localizationManager.AddSource("en-US", new ChirpLocaleEN()), a source of its own so the chirp text and its
+// variant counts stay in one place.
+// Keys: "SkiResort.Chirp[<Kind>]:0..n-1" (SkiChirpRules.LocaleId; the game rolls one variant per chirp) and "SkiResort.ChirpAccount[<Account>]"
+// (the account's name). ReadEntries also writes indexCounts[id] = n, derived from the keys (SkiChirpRules.IndexCounts): RandomLocalization
+// reads the count once, when the prefab initializes (RandomLocalization.cs:24-51, 1.7.0f1). {LINK_1} is the chirp's one target (a lift, a
+// ski area's Welcome Sign or a citizen), drawn as a link; index 0 is the sender.
+// Rules (tools/check-chirps.js, preflight CHIRPS): 2-3 variants per kind and exactly SkiChirpRules.Variants of them; no digit outside
+// {LINK_1}; no em dash; at most 140 characters; "trail", never "run" as a noun; plain sentences in US English; no phrasal verbs and no
+// marketing words (check-ste). tools/export-locale.js reads the initializer in Entries() as text: literals only.
+
+using System.Collections.Generic;
+using Colossal;
+using SkiResortMod.Systems;
+
+namespace SkiResortMod
+{
+    public sealed class ChirpLocaleEN : IDictionarySource
+    {
+        private static Dictionary<string, string> Entries()
+        {
+            return new Dictionary<string, string>
+            {
+                // --- Accounts (ChirperAccount names) ---------------------------------------------------------------------------
+                { "SkiResort.ChirpAccount[Mountain]", "Mountain Report" },
+                { "SkiResort.ChirpAccount[Patrol]", "Ski Patrol" },
+
+                // --- 1. A lift stops: no power. A rider of that lift sends (NoPowerRider), else Ski Patrol. {LINK_1} = the lift. ----
+                { "SkiResort.Chirp[NoPowerRider]:0", "We are stuck at {LINK_1}. No power means no lift." },
+                { "SkiResort.Chirp[NoPowerRider]:1", "{LINK_1} stopped. Did someone forget the power bill?" },
+                { "SkiResort.Chirp[NoPowerRider]:2", "I am in line at {LINK_1} and nothing moves. The power is out." },
+                { "SkiResort.Chirp[NoPowerPatrol]:0", "{LINK_1} is stopped because it has no power. It opens again when the power returns." },
+                { "SkiResort.Chirp[NoPowerPatrol]:1", "{LINK_1} has no power. The lift is closed for now." },
+
+                // --- 2. Opening day. Mountain Report; {LINK_1} = the ski area. Guns: the area opens on made snow only. ----------------
+                { "SkiResort.Chirp[SeasonOpen]:0", "{LINK_1} is open for the season. Wax your skis and come early." },
+                { "SkiResort.Chirp[SeasonOpen]:1", "It is opening day at {LINK_1}! The lifts are running and the snow is good." },
+                { "SkiResort.Chirp[SeasonOpen]:2", "The ski season starts today at {LINK_1}. See you on the first chair." },
+                { "SkiResort.Chirp[SeasonOpenGuns]:0", "It is opening day at {LINK_1}. The snow guns made the snow, so ski only on the open trails." },
+                { "SkiResort.Chirp[SeasonOpenGuns]:1", "{LINK_1} opens today on made snow. More trails open when the real snow comes." },
+
+                // --- 3. Record day. Mountain Report; {LINK_1} = the ski area. --------------------------------------------------------
+                { "SkiResort.Chirp[RecordDay]:0", "This is the busiest day ever at {LINK_1}. Thank you, skiers!" },
+                { "SkiResort.Chirp[RecordDay]:1", "{LINK_1} has never seen this many skiers. It is a record day." },
+                { "SkiResort.Chirp[RecordDay]:2", "{LINK_1} set a new record today. The lines are long, but nobody minds." },
+
+                // --- 4. Powder day (city-wide, the area with the most powder). Mountain Report; {LINK_1} = the ski area. -------------
+                { "SkiResort.Chirp[PowderFresh]:0", "There is fresh snow on {LINK_1} this morning. #powderday" },
+                { "SkiResort.Chirp[PowderFresh]:1", "It snowed in the night at {LINK_1}. The first chair is going to be busy." },
+                { "SkiResort.Chirp[PowderFresh]:2", "{LINK_1} has new snow today. Ski early, because it goes fast." },
+                { "SkiResort.Chirp[PowderDeep]:0", "{LINK_1} has deep powder today. The snow is up to our knees. #powderday" },
+                { "SkiResort.Chirp[PowderDeep]:1", "There is so much new snow on {LINK_1} that nobody in this city is at work today." },
+                { "SkiResort.Chirp[PowderDeep]:2", "A huge storm left deep snow on {LINK_1}. Get there early." },
+
+                // --- 5. New lift. Mountain Report; {LINK_1} = the lift (NewLift) or the ski area (NewLifts: two or more that day). ---
+                { "SkiResort.Chirp[NewLift]:0", "{LINK_1} is open. Who wants the first ride on the new lift?" },
+                { "SkiResort.Chirp[NewLift]:1", "{LINK_1} is ready for its first skiers." },
+                { "SkiResort.Chirp[NewLift]:2", "The new lift {LINK_1} opens today. That means less walking and more skiing." },
+                { "SkiResort.Chirp[NewLifts]:0", "{LINK_1} has new lifts today. The mountain just got bigger." },
+                { "SkiResort.Chirp[NewLifts]:1", "{LINK_1} opened more lifts today. More trails to try." },
+
+                // --- 6. A local reaches Advanced. Kid: a household adult sends, {LINK_1} = the kid. Else the skier, {LINK_1} = the area.
+                { "SkiResort.Chirp[LocalUpKid]:0", "Our kid {LINK_1} skis black trails now and is already faster than me." },
+                { "SkiResort.Chirp[LocalUpKid]:1", "{LINK_1} skied a black trail today and wants to do it again. We are so proud." },
+                { "SkiResort.Chirp[LocalUpKid]:2", "{LINK_1} was born here and learned to ski here. Today our kid skied a black trail." },
+                { "SkiResort.Chirp[LocalUp]:0", "I learned to ski at {LINK_1} as a kid. Today I skied my first black trail." },
+                { "SkiResort.Chirp[LocalUp]:1", "Today I skied a black trail at {LINK_1} for the first time. It took a few seasons, but I did it." },
+                { "SkiResort.Chirp[LocalUp]:2", "Years of practice at {LINK_1}, and now the black trails are mine." },
+            };
+        }
+
+        public IEnumerable<KeyValuePair<string, string>> ReadEntries(
+            IList<IDictionaryEntryError> errors,
+            Dictionary<string, int> indexCounts)
+        {
+            Dictionary<string, string> entries = Entries();
+            if (indexCounts != null)
+                SkiChirpRules.IndexCounts(entries.Keys, indexCounts);
+            return entries;
+        }
+
+        public void Unload()
+        {
+        }
+    }
+}

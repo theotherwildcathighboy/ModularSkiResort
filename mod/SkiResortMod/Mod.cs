@@ -127,6 +127,9 @@ namespace SkiResortMod
             GameManager.instance.localizationManager.AddSource(
                 "en-US", new SkiResortMod.Settings.LocaleEN(Settings));
             GameManager.instance.localizationManager.AddSource("en-US", new LocaleEN());
+            // 1.1 T321: the chirp text and the two Chirper account names (LocaleEN.Chirps.cs). It also writes indexCounts (the variant count
+            // each chirp prefab reads when it initializes), so it is added here, before SkiChirpCatalog adds the prefabs (OnGamePreload).
+            GameManager.instance.localizationManager.AddSource("en-US", new ChirpLocaleEN());
             // Loads persisted values over the defaults (the third argument supplies first-run defaults). The file is under
             // ModsSettings/SkiResortMod (see [FileLocation]). The defaults instance's constructor overwrites ModSetting.instances[id]
             // (ModSetting.cs:42). Only the input-conflict notification reads that map, for the mod's display name/thumbnail
@@ -292,6 +295,10 @@ namespace SkiResortMod
             // (Modification4B) and ticket (GameSimulation) systems at the event; its own pass (interval 512) only rolls the day at 05:00, re-reads
             // the attraction model's lift views and runs the event detectors. Pause stops it. The Editor never arms it.
             updateSystem.UpdateAt<SkiResortDaySystem>(SystemUpdatePhase.GameSimulation);
+            // 1.1 T321: the ski areas' vanilla chirps. The ledger offers its events (SkiResortDaySystem.AddEvent). This system applies the rate
+            // rules and enqueues into CreateChirpSystem's queue on the main thread (GetQueue, then Complete; CreateChirpSystem.cs:456-466).
+            // Not anchored: a chirp one pass late is fine. It adds the chirp prefabs and accounts in OnGamePreload, so saved chirps find them.
+            updateSystem.UpdateAt<SkiChirpSystem>(SystemUpdatePhase.GameSimulation);
             // Lodge parking census. It reads the attraction snapshot's lodge list and the lane search tree (reader handle). Not anchored.
             updateSystem.UpdateAt<SkiLodgeParkingSystem>(SystemUpdatePhase.GameSimulation);
 

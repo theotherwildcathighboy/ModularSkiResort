@@ -144,6 +144,7 @@ namespace SkiResortMod.Systems
             m_HookMs = m_HookMaxMs = 0.0;
             m_PassCount = 0;
             m_FirstSkier = m_FirstRide = m_FirstRun = m_FirstLesson = m_FirstLevelUp = m_FirstEvent = false;
+            ResetSeasonWatch();
             Revision++;
         }
 
@@ -389,6 +390,7 @@ namespace SkiResortMod.Systems
                 m_Pass++;
                 WatchLifts(frame, hour, minute);
                 WatchTrails(frame, hour, minute);
+                WatchSeason(hour, minute);   // H-D: SeasonOpen and Record (SkiResortDaySystem.Chirps.cs)
                 if (m_LastHourly == long.MinValue || frame - m_LastHourly >= (long)SkiResortDayRules.FramesPerHour)
                 {
                     m_LastHourly = frame;
@@ -646,6 +648,7 @@ namespace SkiResortMod.Systems
         {
             area.AddEvent(kind, minute, subject);
             Revision++;
+            OfferChirp(sign, kind, subject);   // H-D: the chirps apply their own toggle and rate rules
             if (!m_FirstEvent)
             {
                 m_FirstEvent = true;

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 26 26">
+  <!-- Chirper avatar of the "Mountain Report" account (1.1 T321): two snowy peaks and a chairlift cable with one chair. Original art,
+       drawn flat at the vanilla icon size (26 x 26); Chirper masks the avatar to a circle, so the art stays inside it. PLACEHOLDER until
+       the owner's verdict. -->
+  <circle cx="13" cy="13" r="12.5" fill="#cfe6f7"/>
+  <path d="M2.2 21.5 L9.6 8.6 L17.2 21.5 Z" fill="#6b8cab"/>
+  <path d="M9.6 8.6 L7.4 12.4 L8.7 11.7 L9.7 12.7 L10.8 11.6 L11.9 12.5 Z" fill="#ffffff"/>
+  <path d="M8.6 21.5 L16.4 6.4 L24.2 21.5 Z" fill="#40617f"/>
+  <path d="M16.4 6.4 L13.9 11.2 L15.3 10.5 L16.4 11.6 L17.6 10.3 L18.9 11.2 Z" fill="#ffffff"/>
+  <path d="M1.6 20.2 C6 18.6 9.5 19.6 13 20.4 C17 21.3 20.6 19.4 24.4 19.6 L24.4 25.5 L1.6 25.5 Z" fill="#f4f8fb"/>
+  <path d="M0.8 9.8 Q12.6 7.4 25.2 2.8" fill="none" stroke="#2b3138" stroke-width="0.7" stroke-linecap="round"/>
+  <path d="M6.2 8.75 L6.2 12.1" fill="none" stroke="#2b3138" stroke-width="0.6"/>
+  <path d="M4.5 12.1 H7.9 V13.5 H4.5 Z" fill="#f29b2e"/>
+  <path d="M7.9 10.6 V13.5" fill="none" stroke="#f29b2e" stroke-width="0.9" stroke-linecap="round"/>
+</svg>

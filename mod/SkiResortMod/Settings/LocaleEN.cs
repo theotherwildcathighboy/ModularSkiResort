@@ -49,6 +49,16 @@ namespace SkiResortMod.Settings
                     "Selecting a Ski Area Welcome Sign opens the Ski Resort hub beside its panel. " +
                     "It never closes the hub. The hub closes with its X or Escape."
                 },
+                // 1.1 T321: the ski areas' chirps (SkiChirpSystem). Its own block (the hub round touches the lines around it).
+                {
+                    m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.SkiAreaChirps)),
+                    "Chirps from ski areas"
+                },
+                {
+                    m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.SkiAreaChirps)),
+                    "Mountain Report and Ski Patrol post in Chirper about opening days, powder days, record days, new lifts and " +
+                    "lifts without power. Locals post when they ski their first black trail. At most three posts come each day."
+                },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.RunGradeScheme)),
                     "Trail grading"
