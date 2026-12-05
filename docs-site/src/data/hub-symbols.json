@@ -2,7 +2,7 @@
   "_generated": "tools/export-hub-symbols.js from mod/SkiResortUI/src/hub/hubIcons.ts and hubText.ts. Do not edit: run the script.",
   "groups": [
     {
-      "title": "Run ratings",
+      "title": "Trail ratings",
       "titleKey": "SkiResort.Hub.ICON_LEGEND[Ratings]",
       "symbols": [
         {
@@ -48,7 +48,7 @@
       ]
     },
     {
-      "title": "Run states",
+      "title": "Trail states",
       "titleKey": "SkiResort.Hub.ICON_LEGEND[States]",
       "symbols": [
         {
