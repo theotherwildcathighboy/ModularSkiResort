@@ -599,6 +599,7 @@ namespace SkiResortMod.Systems
             m_TramRev = tramRev;
             m_Loops.Clear();
             m_VehicleLoop.Clear();
+            m_BaseDistSq.Clear();   // T339: a rebuilt loop may have moved its carriers (OD-7): no stale "coming down"
             m_BaseLoop.Clear();
             m_ChairPin.CopyRideLoops(m_Loops);
             m_Tram.CopyRideLoops(m_Loops);
