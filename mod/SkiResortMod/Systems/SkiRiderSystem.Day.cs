@@ -353,7 +353,7 @@ namespace SkiResortMod.Systems
                 Mod.Log.Info($"Riders [day]: {CountDay()} day skiers in custody, {m_OnCarrier.Count} skiing; this load {m_Intercepted} taken in, " +
                              $"{m_Boarded} boardings, {m_Laps} laps ({m_SkiLaps} skied down), {m_Leaving} leaving, {m_LeftDay} released at the end of their day " +
                              $"({m_SkiHome} at a run's end, {m_VisitsEnded} visits ended at the deadline), {m_Rerouted} rerouted, " +
-                             $"{m_LateRideRefused} sent home from a line whose ride would end past closing + grace; latest deadline " +
+                             $"{m_LateRideRefused} sent home from a line whose ride would end past closing + grace, {m_OffAtBase} off at the base (coming down); latest deadline " +
                              $"{LatestDeadlineText(now)}; walking groups: {m_GroupSkipped} passed over at the intercept, {m_GroupReleased} released " +
                              $"from custody; {m_DisembarkHealed} riders healed of Disembarking, {m_AssertBreaches} custody breaches; " +
                              $"{m_BacklogPasses} line passes over budget (carried to the next frame) at frame {now}");
@@ -462,7 +462,8 @@ namespace SkiResortMod.Systems
             else
             {
                 r.Leaving = true;
-                r.ReadyAt = now + run + SkiLiftDayRules.WalkFrames(DistanceTo(loop.Base, r.Lodge));
+                // T339: the way home after closing is capped (HomeReadyAt), so the lift empties within the closing's grace
+                r.ReadyAt = SkiLiftDayRules.HomeReadyAt(now, run + SkiLiftDayRules.WalkFrames(DistanceTo(loop.Base, r.Lodge)), r.Deadline);
                 m_Leaving++;
             }
             m_DirtyLines.Add(loop.Base);
@@ -473,7 +474,7 @@ namespace SkiResortMod.Systems
         private void StartLeaving(Rider r, uint now, Entity from)
         {
             r.Leaving = true;
-            r.ReadyAt = now + SkiLiftDayRules.WalkFrames(DistanceTo(from, r.Lodge));
+            r.ReadyAt = SkiLiftDayRules.HomeReadyAt(now, SkiLiftDayRules.WalkFrames(DistanceTo(from, r.Lodge)), r.Deadline);   // T339
             Hide(r);
             m_Leaving++;
             m_DirtyLines.Add(r.Host);
