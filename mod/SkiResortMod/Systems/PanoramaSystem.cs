@@ -1,0 +1,1007 @@
+// PanoramaSystem.cs - the painted panorama trail map in game (1.1 panorama P1; docs research 1.1 PANORAMA-MAP-RESEARCH section 3.3,
+// PANORAMA-P1-REPORT). The hub's trail map has a Plan / Panorama toggle (Plan is the default); in Panorama the map shows one painted
+// 1024 x 1024 view of the selected area as a second live:// texture (TrailMapLiveImage.PanoramaUrl) with the text on top in Gameface.
+// The painting is PanoramaPasses (scene preparation, raster, cover, frame, march, light, shade, screen passes, strokes, baked lines),
+// the same code the test host tests/PanoramaBatch runs (PB-P1: byte-equal there). This system only feeds it and moves its result:
+//   main thread, once per build: the hub's trails and lifts (Request) into the input lists, the grids sized, the jobs scheduled (no wait);
+//     when the chain is done: one SetPixelData of 4 MB + Apply (a GPU upload) and the overlay copied for the binding. Nothing per frame
+//     otherwise (one IsCompleted read while a build runs).
+//   worker threads: Heights (Burst, rows: TerrainUtils.SampleHeight into the main grid, box + 900 m, and the 32 m backdrop over the map),
+//     Snapshot (Burst, one job: the static search tree over the main grid; trees by Tree / PrefabRef / Transform and the tree prefab's
+//     GrowthScaleData, buildings by Building / Transform / ObjectGeometryData; the only job that holds component lookups, on Dependency),
+//     then the pass jobs in order (single jobs for the scene steps, parallel rows / columns for the per-pixel ones), Pack (rows to RGBA).
+// Rebuilds: on a request with force (the map opened, the view switched to Panorama), on a box change, and on a changed input (trails,
+// lifts) debounced by DebounceFrames; never per frame. Buffers (~50-90 MB at 1024 px) live while the panorama is shown and go on Release.
+// Cost: one "[cost]" line per build with the wall time per stage (managed stamp jobs between the stages).
+// Fallback (never a blank map): any failure (no texture, no image manager, a job or upload exception, the UI's image error through
+// trailMapPanoFailed, an empty scene) logs ONE line and the panorama turns off for this load: the hub shows Plan. The layout guard
+// (GameLayoutGuardSystem) switches this system off when a struct its jobs hold changed size: the same fallback.
+// Never saved: nothing here reads or writes save data (check-never-saved). Registered at UIUpdate after the hub (Mod.cs).
+
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Runtime.CompilerServices;
+using Colossal.Collections;
+using Colossal.Entities;
+using Colossal.Mathematics;
+using Colossal.Serialization.Entities;
+using Game;
+using Game.Common;
+using Game.Prefabs;
+using Game.Simulation;
+using Unity.Burst;
+using Unity.Collections;
+using Unity.Collections.LowLevel.Unsafe;
+using Unity.Entities;
+using Unity.Jobs;
+using Unity.Mathematics;
+using UnityEngine;
+using UnityEngine.Experimental.Rendering;
+using LWork = SkiResortMod.Systems.PanoramaWork<SkiResortMod.Systems.PanoLF, SkiResortMod.Systems.PanoLC, SkiResortMod.Systems.PanoLI<SkiResortMod.Systems.PanoTree>,
+    SkiResortMod.Systems.PanoLI<SkiResortMod.Systems.PanoItem>, SkiResortMod.Systems.PanoLI<SkiResortMod.Systems.PanoContent>,
+    SkiResortMod.Systems.PanoLI<SkiResortMod.Systems.PanoTrail>, SkiResortMod.Systems.PanoLI<SkiResortMod.Systems.PanoLift>,
+    SkiResortMod.Systems.PanoLI<SkiResortMod.Systems.PanoBuilding>, SkiResortMod.Systems.PanoLI<SkiResortMod.Systems.PanoStation>,
+    SkiResortMod.Systems.PanoLI<Unity.Mathematics.float2>>;
+using AWork = SkiResortMod.Systems.PanoramaWork<SkiResortMod.Systems.PanoAF, SkiResortMod.Systems.PanoAC, SkiResortMod.Systems.PanoAI<SkiResortMod.Systems.PanoTree>,
+    SkiResortMod.Systems.PanoAI<SkiResortMod.Systems.PanoItem>, SkiResortMod.Systems.PanoAI<SkiResortMod.Systems.PanoContent>,
+    SkiResortMod.Systems.PanoAI<SkiResortMod.Systems.PanoTrail>, SkiResortMod.Systems.PanoAI<SkiResortMod.Systems.PanoLift>,
+    SkiResortMod.Systems.PanoAI<SkiResortMod.Systems.PanoBuilding>, SkiResortMod.Systems.PanoAI<SkiResortMod.Systems.PanoStation>,
+    SkiResortMod.Systems.PanoAI<Unity.Mathematics.float2>>;
+
+namespace SkiResortMod.Systems
+{
+    // ---- the buffers of PanoramaPasses: NativeList for the single jobs, its deferred array for the parallel ones ---------------------------
+
+    internal struct PanoLF : PanoramaPasses.IFloats
+    {
+        public NativeList<float> L;
+        public float Get(int i) => L[i];
+        public void Set(int i, float v) => L[i] = v;
+        public int Count => L.Length;
+        public void Add(float v) => L.Add(v);
+        public void Clear() => L.Clear();
+        public void Resize(int n) => L.ResizeUninitialized(n);
+    }
+
+    internal struct PanoLC : PanoramaPasses.IColors
+    {
+        public NativeList<float3> L;
+        public float3 Get(int i) => L[i];
+        public void Set(int i, float3 c) => L[i] = c;
+        public int Count => L.Length;
+        public void Resize(int n) => L.ResizeUninitialized(n);
+    }
+
+    internal struct PanoLI<T> : PanoramaPasses.IItems<T> where T : unmanaged
+    {
+        public NativeList<T> L;
+        public T Get(int i) => L[i];
+        public void Set(int i, T v) => L[i] = v;
+        public int Count => L.Length;
+        public void Add(T v) => L.Add(v);
+        public void Clear() => L.Clear();
+        public void Resize(int n) => L.ResizeUninitialized(n);
+    }
+
+    /// <summary>A parallel job's view of a list: fixed length (the passes a parallel job runs never grow or clear a buffer).</summary>
+    internal struct PanoAF : PanoramaPasses.IFloats
+    {
+        [NativeDisableParallelForRestriction] public NativeArray<float> A;
+        public float Get(int i) => A[i];
+        public void Set(int i, float v) => A[i] = v;
+        public int Count => A.Length;
+        public void Add(float v) { }
+        public void Clear() { }
+        public void Resize(int n) { }
+    }
+
+    internal struct PanoAC : PanoramaPasses.IColors
+    {
+        [NativeDisableParallelForRestriction] public NativeArray<float3> A;
+        public float3 Get(int i) => A[i];
+        public void Set(int i, float3 c) => A[i] = c;
+        public int Count => A.Length;
+        public void Resize(int n) { }
+    }
+
+    internal struct PanoAI<T> : PanoramaPasses.IItems<T> where T : unmanaged
+    {
+        [NativeDisableParallelForRestriction] public NativeArray<T> A;
+        public T Get(int i) => A[i];
+        public void Set(int i, T v) => A[i] = v;
+        public int Count => A.Length;
+        public void Add(T v) { }
+        public void Clear() { }
+        public void Resize(int n) { }
+    }
+
+    /// <summary>A tree prefab: conifer 0/1 and its GrowthScaleData sizes by state (child, teen, adult, elderly, dead).</summary>
+    internal struct PanoTreePrefab
+    {
+        public int Conifer;
+        public float3 Child, Teen, Adult, Elderly, Dead;
+    }
+
+    public sealed partial class PanoramaSystem : GameSystemBase
+    {
+        private const string Tag = "Hub [panorama]";
+
+        /// <summary>The texture's side (px): the map box is square.</summary>
+        public const int Px = 1024;
+        /// <summary>The main height grid: the hub's box plus MarginM each side, cells of at least MainCellM, at most MainMaxCells per side.</summary>
+        public const float MarginM = 900f, MainCellM = 4f;
+        public const int MainMaxCells = 1100;
+        /// <summary>The backdrop grid: BackCellM over the whole playable map (WorldHalfM each side of the center).</summary>
+        public const float BackCellM = 32f, WorldHalfM = 7168f;
+        /// <summary>Frames a changed input (trails, lifts) waits before a rebuild while the panorama is shown.</summary>
+        public const int DebounceFrames = 60;
+
+        /// <summary>bindings.ts TRAIL_MAP_PANO_STATE: no panorama asked for, being painted (none shown yet), shown, off for this load.</summary>
+        public const int StateOff = 0, StateBuilding = 1, StateShown = 2, StateFailed = 3;
+
+        // ---- jobs ----------------------------------------------------------------------------------------------------------------------
+
+        [BurstCompile]
+        private struct HeightsJob : IJobParallelFor
+        {
+            [ReadOnly] public TerrainHeightData Height;
+            public PanoGrid Main, Back;
+            [NativeDisableParallelForRestriction] public NativeArray<float> M, B;
+
+            public void Execute(int row)
+            {
+                bool main = row < Main.Rows;
+                PanoGrid g = main ? Main : Back;
+                int r = main ? row : row - Main.Rows;
+                if (r >= g.Rows)
+                    return;
+                for (int c = 0; c < g.Cols; c++)
+                {
+                    float h = TerrainUtils.SampleHeight(ref Height, new float3(g.MinX + c * g.Cell, 0f, g.MinZ + r * g.Cell));
+                    if (main)
+                        M[r * g.Cols + c] = h;
+                    else
+                        B[r * g.Cols + c] = h;
+                }
+            }
+        }
+
+        /// <summary>Collects the static objects in the box (the static tree holds no Temp, SearchSystem.cs:344-358).</summary>
+        private struct BoxCollector : INativeQuadTreeIterator<Entity, QuadTreeBoundsXZ>, IUnsafeQuadTreeIterator<Entity, QuadTreeBoundsXZ>
+        {
+            public Bounds2 Box;
+            public NativeList<Entity> Out;
+
+            public bool Intersect(QuadTreeBoundsXZ bounds) => MathUtils.Intersect(bounds.m_Bounds.xz, Box);
+
+            public void Iterate(QuadTreeBoundsXZ bounds, Entity entity)
+            {
+                if (MathUtils.Intersect(bounds.m_Bounds.xz, Box))
+                    Out.Add(entity);
+            }
+        }
+
+        [BurstCompile]
+        private struct SnapshotJob : IJob
+        {
+            [ReadOnly] public NativeQuadTree<Entity, QuadTreeBoundsXZ> Search;
+            [ReadOnly] public ComponentLookup<Game.Objects.Tree> Trees;
+            [ReadOnly] public ComponentLookup<Game.Objects.Transform> Transforms;
+            [ReadOnly] public ComponentLookup<PrefabRef> Prefabs;
+            [ReadOnly] public ComponentLookup<Game.Buildings.Building> Buildings;
+            [ReadOnly] public ComponentLookup<ObjectGeometryData> Geometry;
+            [ReadOnly] public NativeParallelHashMap<Entity, PanoTreePrefab> TreePrefabs;
+            [ReadOnly] public NativeParallelHashSet<Entity> Lodges;
+            public PanoGrid Main;
+            public NativeList<PanoTree> OutTrees;
+            public NativeList<PanoBuilding> OutBuildings;
+
+            public void Execute()
+            {
+                OutTrees.Clear();
+                OutBuildings.Clear();
+                var found = new NativeList<Entity>(1024, Allocator.Temp);
+                var it = new BoxCollector { Box = new Bounds2(new float2(Main.MinX, Main.MinZ), new float2(Main.MaxX, Main.MaxZ)), Out = found };
+                Search.Iterate(ref it);
+                for (int i = 0; i < found.Length; i++)
+                {
+                    Entity e = found[i];
+                    if (!Transforms.TryGetComponent(e, out Game.Objects.Transform tf) || !Prefabs.TryGetComponent(e, out PrefabRef pr))
+                        continue;
+                    float3 p = tf.m_Position;
+                    if (p.x < Main.MinX || p.z < Main.MinZ || p.x > Main.MaxX || p.z > Main.MaxZ)
+                        continue;
+                    if (Trees.TryGetComponent(e, out Game.Objects.Tree tree))
+                    {
+                        int state = (int)tree.m_State;
+                        if ((state & 0x30) != 0 || !TreePrefabs.TryGetValue(pr.m_Prefab, out PanoTreePrefab tp))
+                            continue;   // a stump or a collected tree; an unknown prefab
+                        float3 size = (state & 8) != 0 ? tp.Dead : (state & 4) != 0 ? tp.Elderly : (state & 2) != 0 ? tp.Adult : (state & 1) != 0 ? tp.Teen : tp.Child;
+                        if (!(size.y > 0.5f))
+                            continue;   // as the scene loader: a bush under half a meter
+                        OutTrees.Add(new PanoTree
+                        {
+                            X = p.x, Z = p.z, Y = p.y, CrownW = (size.x + size.z) * 0.5f, HeightM = size.y, State = state & 0x0F, Broadleaf = tp.Conifer != 0 ? 0 : 1,
+                        });
+                        continue;
+                    }
+                    if (!Buildings.HasComponent(e) || !Geometry.TryGetComponent(pr.m_Prefab, out ObjectGeometryData g))
+                        continue;
+                    float w = g.m_Bounds.max.x - g.m_Bounds.min.x, d = g.m_Bounds.max.z - g.m_Bounds.min.z, h = g.m_Size.y;
+                    if (h < 2f || !(w > 0f) || !(d > 0f))
+                        continue;   // flat items (parking lots, placeholders) are not buildings in the painting
+                    float3 c = p + math.rotate(tf.m_Rotation, new float3(MathUtils.Center(g.m_Bounds).x, 0f, MathUtils.Center(g.m_Bounds).z));
+                    float ang = math.degrees(2f * math.atan2(tf.m_Rotation.value.y, tf.m_Rotation.value.w));
+                    OutBuildings.Add(new PanoBuilding { X = c.x, Z = c.z, W = w, D = d, H = h, AngleDeg = ang, Lodge = Lodges.Contains(pr.m_Prefab) ? 1 : 0 });
+                }
+                found.Dispose();
+            }
+        }
+
+        [BurstCompile]
+        private struct PrepareJob : IJob
+        {
+            public LWork W;
+            public NativeArray<PanoramaState> S;
+
+            public void Execute()
+            {
+                PanoramaState st = S[0];
+                W.Prepare(ref st);
+                S[0] = st;
+            }
+        }
+
+        [BurstCompile]
+        private struct RasterJob : IJobParallelFor
+        {
+            public AWork W;
+            [ReadOnly] public NativeArray<PanoramaState> S;
+
+            public void Execute(int r)
+            {
+                PanoramaState st = S[0];
+                W.RasterRow(ref st, r);
+            }
+        }
+
+        [BurstCompile]
+        private struct SuppressJob : IJobParallelForDefer
+        {
+            public AWork W;
+            [ReadOnly] public NativeArray<PanoramaState> S;
+
+            public void Execute(int i)
+            {
+                PanoramaState st = S[0];
+                W.SuppressTree(ref st, i);
+            }
+        }
+
+        /// <summary>The single scene / view steps in order: Prepare2, Frame (step 0); Skyline (1); SynthRidges (2); Strokes (3);
+        /// LiftLines, BakeLines, Overlay (4).</summary>
+        [BurstCompile]
+        private struct StepJob : IJob
+        {
+            public LWork W;
+            public NativeArray<PanoramaState> S;
+            public int Step;
+
+            public void Execute()
+            {
+                PanoramaState st = S[0];
+                switch (Step)
+                {
+                    case 0:
+                        W.Prepare2(ref st);
+                        W.Frame(ref st);
+                        break;
+                    case 1:
+                        W.Skyline(ref st);
+                        break;
+                    case 2:
+                        W.SynthRidges(ref st);
+                        W.FarBand(st);
+                        break;
+                    case 3:
+                        W.Strokes(ref st);
+                        break;
+                    case 4:
+                        W.LiftLines(st);
+                        W.BakeLines(st);
+                        W.Overlay(st);
+                        break;
+                }
+                S[0] = st;
+            }
+        }
+
+        /// <summary>The per-index passes: march columns (0), light rows main then backdrop (1), shade rows (2), swath edge rows (3),
+        /// forest mass rows (4), foreground rows (5), paper rows packed into the texture (6).</summary>
+        [BurstCompile]
+        private struct RowsJob : IJobParallelFor
+        {
+            public AWork W;
+            [ReadOnly] public NativeArray<PanoramaState> S;
+            public int Pass;
+            [NativeDisableParallelForRestriction] public NativeArray<uint> Pixels;
+
+            public void Execute(int i)
+            {
+                PanoramaState st = S[0];
+                switch (Pass)
+                {
+                    case 0:
+                        W.MarchColumn(st, i);
+                        break;
+                    case 1:
+                        if (i < PanoramaPasses.LightMainMaxRows)
+                            W.LightRow(st, true, i);
+                        else
+                            W.LightRow(st, false, i - PanoramaPasses.LightMainMaxRows);
+                        break;
+                    case 2:
+                        W.ShadeRow(st, i);
+                        break;
+                    case 3:
+                        W.SwathEdgeRow(st, i);
+                        break;
+                    case 4:
+                        W.ForestMassRow(st, i);
+                        break;
+                    case 5:
+                        W.ForegroundRow(st, i);
+                        break;
+                    case 6:
+                        W.PaperRow(st, i);
+                        if (st.Ok == 0 || i >= st.V.Height)
+                            return;
+                        int w = st.V.Width, dst = (st.V.Height - 1 - i) * w;   // Texture2D row 0 is the bottom
+                        for (int x = 0; x < w; x++)
+                            Pixels[dst + x] = TrailMapRules.PackRgba(W.Img.Get(i * w + x));
+                        break;
+                }
+            }
+        }
+
+        /// <summary>A wall-clock stamp between two stages (managed on purpose: Stopwatch; the [cost] line's stage times).</summary>
+        private struct StampJob : IJob
+        {
+            public NativeArray<long> T;
+            public int K;
+
+            public void Execute() => T[K] = Stopwatch.GetTimestamp();
+        }
+
+        private static readonly string[] s_Stages = { "heights", "snapshot", "prepare", "frame", "march", "light", "shade", "strokes", "lines", "paper" };
+
+        // ---- state ---------------------------------------------------------------------------------------------------------------------
+
+        private TerrainSystem m_Terrain;
+        private Game.Objects.SearchSystem m_ObjectSearch;
+        private PrefabSystem m_PrefabSystem;
+        private EntityQuery m_TreePrefabQuery, m_BuildingPrefabQuery;
+
+        private LWork m_L;
+        private bool m_Allocated;
+        private NativeArray<PanoramaState> m_State;
+        private NativeArray<uint> m_Pixels;
+        private NativeArray<long> m_Stamps;
+        private NativeParallelHashMap<Entity, PanoTreePrefab> m_TreePrefabs;
+        private NativeParallelHashSet<Entity> m_Lodges;
+        private bool m_PrefabsRead;
+        private Texture2D m_Texture;
+        private bool m_Bound;
+
+        /// <summary>One request's input: the hub's trails and lifts (world plan points), names for the labels, the box.</summary>
+        private sealed class Input
+        {
+            public readonly List<PanoTrail> Trails = new List<PanoTrail>();
+            public readonly List<PanoLift> Lifts = new List<PanoLift>();
+            public readonly List<float2> Pts = new List<float2>();
+            public readonly List<string> TrailNames = new List<string>(), LiftNames = new List<string>();
+            public readonly List<Entity> TrailEntities = new List<Entity>(), LiftEntities = new List<Entity>();
+            public float2 BoxMin;
+            public float BoxSize;
+            public long Hash;
+
+            public void Clear()
+            {
+                Trails.Clear();
+                Lifts.Clear();
+                Pts.Clear();
+                TrailNames.Clear();
+                LiftNames.Clear();
+                TrailEntities.Clear();
+                LiftEntities.Clear();
+                BoxSize = 0f;
+                Hash = 0;
+            }
+
+            public void CopyFrom(Input o)
+            {
+                Clear();
+                Trails.AddRange(o.Trails);
+                Lifts.AddRange(o.Lifts);
+                Pts.AddRange(o.Pts);
+                TrailNames.AddRange(o.TrailNames);
+                LiftNames.AddRange(o.LiftNames);
+                TrailEntities.AddRange(o.TrailEntities);
+                LiftEntities.AddRange(o.LiftEntities);
+                BoxMin = o.BoxMin;
+                BoxSize = o.BoxSize;
+                Hash = o.Hash;
+            }
+        }
+
+        private readonly Input m_Next = new Input(), m_Wanted = new Input(), m_Flight = new Input(), m_Shown = new Input();
+        private bool m_HasWanted, m_WantedNow, m_InFlight, m_HasShown, m_ReleaseWanted;
+        private int m_WantedFrame, m_InFlightFrame;
+        private JobHandle m_Handle;
+        private double m_ScheduleMs;
+        private bool m_Off;
+
+        /// <summary>The overlay of the shown build (PanoramaPasses.Overlay records, map units) for the hub's binding.</summary>
+        internal float[] ShownLines { get; private set; } = new float[0];
+        internal float[] ShownSpots { get; private set; } = new float[0];
+
+        internal string TrailName(int i) => i >= 0 && i < m_Shown.TrailNames.Count ? m_Shown.TrailNames[i] : "";
+        internal int TrailBand(int i) => i >= 0 && i < m_Shown.Trails.Count ? m_Shown.Trails[i].Band : 0;
+        internal Entity TrailEntity(int i) => i >= 0 && i < m_Shown.TrailEntities.Count ? m_Shown.TrailEntities[i] : Entity.Null;
+        internal string LiftName(int i) => i >= 0 && i < m_Shown.LiftNames.Count ? m_Shown.LiftNames[i] : "";
+        internal Entity LiftEntity(int i) => i >= 0 && i < m_Shown.LiftEntities.Count ? m_Shown.LiftEntities[i] : Entity.Null;
+
+        /// <summary>The URL while a build is shown, "" otherwise (the hub's binding: the UI shows Plan without it).</summary>
+        internal string Url => m_HasShown && !m_Off && Enabled ? TrailMapLiveImage.PanoramaUrl : "";
+
+        /// <summary>bindings.ts TRAIL_MAP_PANO_STATE.</summary>
+        internal int State => m_Off || !Enabled ? StateFailed : m_HasShown ? StateShown : m_InFlight || m_HasWanted ? StateBuilding : StateOff;
+
+        /// <summary>Bumps when a build was shown or the panorama turned off: the hub pushes the binding again.</summary>
+        internal int Revision { get; private set; }
+
+        protected override void OnCreate()
+        {
+            base.OnCreate();
+            m_Terrain = World.GetOrCreateSystemManaged<TerrainSystem>();
+            m_ObjectSearch = World.GetOrCreateSystemManaged<Game.Objects.SearchSystem>();
+            m_PrefabSystem = World.GetOrCreateSystemManaged<PrefabSystem>();
+            m_TreePrefabQuery = GetEntityQuery(ComponentType.ReadOnly<TreeData>(), ComponentType.ReadOnly<PrefabData>());
+            m_BuildingPrefabQuery = GetEntityQuery(ComponentType.ReadOnly<BuildingData>(), ComponentType.ReadOnly<PrefabData>());
+            // Job reflection data and JIT before the first Schedule (the SkiLodgeParkingSystem precedent). Schedules nothing.
+            IJobParallelForExtensions.EarlyJobInit<HeightsJob>();
+            IJobExtensions.EarlyJobInit<SnapshotJob>();
+            IJobExtensions.EarlyJobInit<PrepareJob>();
+            IJobParallelForExtensions.EarlyJobInit<RasterJob>();
+            IJobParallelForDeferExtensions.EarlyJobInit<SuppressJob>();
+            IJobExtensions.EarlyJobInit<StepJob>();
+            IJobParallelForExtensions.EarlyJobInit<RowsJob>();
+            IJobExtensions.EarlyJobInit<StampJob>();
+            Mod.Log.Info($"{nameof(PanoramaSystem)} created ({Px} px panorama on request, {TrailMapLiveImage.PanoramaUrl})");
+        }
+
+        protected override void OnGamePreload(Purpose purpose, GameMode mode)
+        {
+            base.OnGamePreload(purpose, mode);
+            Finish(upload: false);
+            m_HasWanted = false;
+            m_HasShown = false;
+            m_Shown.Clear();
+            m_Off = false;   // a failure is per load: the next city tries again
+            m_PrefabsRead = false;   // prefab sets can change between loads (asset packs)
+            Dispose();
+            Revision++;
+        }
+
+        protected override void OnDestroy()
+        {
+            Finish(upload: false);
+            try
+            {
+                TrailMapLiveImage.Shared.Unbind(TrailMapLiveImage.PanoramaName);
+            }
+            catch (Exception)
+            {
+                // the UI system may be gone first at quit
+            }
+            if (m_Texture != null)
+                UnityEngine.Object.Destroy(m_Texture);
+            Dispose();
+            if (m_TreePrefabs.IsCreated) m_TreePrefabs.Dispose();
+            if (m_Lodges.IsCreated) m_Lodges.Dispose();
+            base.OnDestroy();
+        }
+
+        // ---- the hub's side ------------------------------------------------------------------------------------------------------------
+
+        /// <summary>Starts a request: the hub adds the area's trails and lifts, then calls Commit.</summary>
+        internal void BeginInput() => m_Next.Clear();
+
+        /// <summary>One trail: its world plan points (a spine, or an outline when <paramref name="loop"/>), TrailRules.Trail* kind,
+        /// rating band, mean width (m), name and entity for the labels.</summary>
+        internal void AddTrail(float2[] pts, bool loop, int trailKind, int band, float widthM, string name, Entity entity)
+        {
+            if (pts == null || pts.Length < 2)
+                return;
+            int kind = trailKind == TrailRules.TrailNatural ? PanoramaRules.SwathNatural : trailKind == TrailRules.TrailCatTrack ? PanoramaRules.SwathCatTrack
+                : trailKind == TrailRules.TrailBowl ? PanoramaRules.SwathBowl : PanoramaRules.SwathGroomed;   // a 1.0.x run area: groomed (Scene.cs)
+            m_Next.Trails.Add(new PanoTrail { First = m_Next.Pts.Count, Count = pts.Length, Kind = kind, Band = band, Loop = loop ? 1 : 0, WidthM = loop ? 0f : widthM });
+            m_Next.Pts.AddRange(pts);
+            m_Next.TrailNames.Add(name ?? "");
+            m_Next.TrailEntities.Add(entity);
+        }
+
+        /// <summary>One lift: base and top station (world plan points); towers are synthesized every ~115 m (PanoramaPasses.Prepare).</summary>
+        internal void AddLift(float2 basePt, float2 topPt, string name, Entity entity)
+        {
+            m_Next.Lifts.Add(new PanoLift { Base = basePt, Top = topPt, TowerCount = -1 });
+            m_Next.LiftNames.Add(name ?? "");
+            m_Next.LiftEntities.Add(entity);
+        }
+
+        /// <summary>Ends a request for the hub's box. A new input (or <paramref name="force"/>: the map opened, the view switched)
+        /// builds; a box change builds at once, another input change after DebounceFrames.</summary>
+        internal void Commit(float2 boxMin, float boxSize, bool force)
+        {
+            if (m_Off || !(boxSize > 0f))
+                return;
+            m_ReleaseWanted = false;
+            m_Next.BoxMin = boxMin;
+            m_Next.BoxSize = boxSize;
+            m_Next.Hash = HashOf(m_Next);
+            Input current = m_HasWanted ? m_Wanted : m_InFlight ? m_Flight : m_HasShown ? m_Shown : null;
+            if (!force && current != null && current.Hash == m_Next.Hash)
+                return;
+            bool boxMoved = current == null || !current.BoxMin.Equals(boxMin) || current.BoxSize != boxSize;
+            if (!m_HasWanted)
+                m_WantedFrame = UnityEngine.Time.frameCount;
+            m_Wanted.CopyFrom(m_Next);
+            m_HasWanted = true;
+            m_WantedNow |= force || boxMoved || !m_HasShown;
+        }
+
+        /// <summary>The panorama is not on screen (Plan, the map closed): nothing pending, the buffers go once no build runs. The texture
+        /// stays for the load.</summary>
+        internal void Release()
+        {
+            if (!m_HasWanted && !m_InFlight && !m_HasShown && !m_Allocated)
+                return;
+            m_HasWanted = false;
+            m_ReleaseWanted = true;
+            if (m_HasShown)
+            {
+                m_HasShown = false;
+                Revision++;
+            }
+        }
+
+        /// <summary>The UI could not show the image (trailMapPanoFailed): one line, then Plan for the rest of this load.</summary>
+        internal void UiFailed(string source)
+        {
+            if (m_Off)
+                return;
+            TrailMapLiveImage live = TrailMapLiveImage.Shared;
+            TurnOff($"the UI could not show {TrailMapLiveImage.PanoramaUrl} ({source}; requests {live.Requests}, answered {live.Answers}" +
+                    (string.IsNullOrEmpty(live.LastError) ? ")" : $", last error {live.LastError})"));
+        }
+
+        private void TurnOff(string why)
+        {
+            m_Off = true;
+            m_HasWanted = false;
+            m_HasShown = false;
+            m_ReleaseWanted = true;
+            Revision++;
+            Mod.Log.Warn($"{Tag} off for this load: {why}. The trail map shows Plan.");
+        }
+
+        private static long HashOf(Input i)
+        {
+            unchecked
+            {
+                long h = 1469598103934665603L;
+                void Mix(float v) => h = (h ^ math.asint(v)) * 1099511628211L;
+                Mix(i.BoxMin.x);
+                Mix(i.BoxMin.y);
+                Mix(i.BoxSize);
+                foreach (PanoTrail t in i.Trails)
+                {
+                    Mix(t.Kind);
+                    Mix(t.Band);
+                    Mix(t.Loop);
+                    Mix(t.WidthM);
+                    Mix(t.Count);
+                }
+                foreach (float2 p in i.Pts)
+                {
+                    Mix(p.x);
+                    Mix(p.y);
+                }
+                foreach (PanoLift l in i.Lifts)
+                {
+                    Mix(l.Base.x);
+                    Mix(l.Base.y);
+                    Mix(l.Top.x);
+                    Mix(l.Top.y);
+                }
+                foreach (string s in i.TrailNames)
+                    Mix(s.GetHashCode());
+                foreach (string s in i.LiftNames)
+                    Mix(s.GetHashCode());
+                return h;
+            }
+        }
+
+        // ---- the frame -----------------------------------------------------------------------------------------------------------------
+
+        protected override void OnUpdate()
+        {
+            if (m_Off)
+            {
+                if (!m_InFlight && m_Allocated)
+                    Dispose();
+                return;
+            }
+            try
+            {
+                if (m_InFlight)
+                {
+                    if (!m_Handle.IsCompleted)
+                        return;
+                    Finish(upload: true);
+                }
+                if (m_HasWanted && (m_WantedNow || UnityEngine.Time.frameCount - m_WantedFrame >= DebounceFrames))
+                    Schedule();
+                else if (m_ReleaseWanted && !m_HasWanted && m_Allocated)
+                {
+                    Dispose();
+                    m_ReleaseWanted = false;
+                }
+            }
+            catch (Exception e)
+            {
+                Fail(e);
+            }
+        }
+
+        /// <summary>The hub calls this before it writes the map, so a finished build reaches the binding in the same frame.</summary>
+        internal void Poll()
+        {
+            if (m_Off || !m_InFlight || !m_Handle.IsCompleted)
+                return;
+            try
+            {
+                Finish(upload: true);
+            }
+            catch (Exception e)
+            {
+                Fail(e);
+            }
+        }
+
+        private void Fail(Exception e)
+        {
+            Finish(upload: false);
+            TurnOff($"build EXCEPTION {e.GetType().Name}: {e.Message}");
+            Mod.Log.Error($"!!! {Tag} stack (logged once per load, the map shows Plan):\n{e}");
+        }
+
+        private void Schedule()
+        {
+            long t0 = Stopwatch.GetTimestamp();
+            if (!EnsureTexture())
+                return;
+            TerrainHeightData hd = m_Terrain.GetHeightData();
+            if (!hd.isCreated)
+                return;   // no heightmap on the CPU yet (a load in progress): the wish stays, the next frame tries again
+            ReadPrefabs();
+            Allocate();
+            m_HasWanted = false;
+            m_WantedNow = false;
+            m_Flight.CopyFrom(m_Wanted);
+            Input inp = m_Flight;
+
+            // the input lists (no job holds them now)
+            m_L.Trails.L.Clear();
+            m_L.Pts.L.Clear();
+            m_L.Lifts.L.Clear();
+            foreach (PanoTrail t in inp.Trails)
+                m_L.Trails.L.Add(t);
+            foreach (float2 p in inp.Pts)
+                m_L.Pts.L.Add(p);
+            foreach (PanoLift l in inp.Lifts)
+                m_L.Lifts.L.Add(l);
+            // the grids: the box plus the margin (main), the playable map (backdrop)
+            float x0 = math.max(-WorldHalfM, inp.BoxMin.x - MarginM), z0 = math.max(-WorldHalfM, inp.BoxMin.y - MarginM);
+            float x1 = math.min(WorldHalfM, inp.BoxMin.x + inp.BoxSize + MarginM), z1 = math.min(WorldHalfM, inp.BoxMin.y + inp.BoxSize + MarginM);
+            float cell = math.max(MainCellM, math.max(x1 - x0, z1 - z0) / MainMaxCells);
+            var main = new PanoGrid { MinX = x0, MinZ = z0, Cell = cell, Cols = (int)math.floor((x1 - x0) / cell) + 1, Rows = (int)math.floor((z1 - z0) / cell) + 1 };
+            int bn = (int)math.round(2f * WorldHalfM / BackCellM) + 1;
+            var back = new PanoGrid { MinX = -WorldHalfM, MinZ = -WorldHalfM, Cell = BackCellM, Cols = bn, Rows = bn };
+            m_L.F.M.L.ResizeUninitialized(main.Cols * main.Rows);
+            m_L.F.B.L.ResizeUninitialized(back.Cols * back.Rows);
+            m_L.F.MG = main;
+            m_L.F.BG = back;
+            m_L.F.HasM = 1;
+            m_L.F.HasB = 1;
+            m_L.F.FadeM = 200f;
+            m_State[0] = new PanoramaState { AzDeg = ViewAzimuth(inp), Width = Px, Height = Px };
+            AWork a = Arrays();
+
+            JobHandle h = new StampJob { T = m_Stamps, K = 0 }.Schedule();
+            JobHandle heights = new HeightsJob { Height = hd, Main = main, Back = back, M = a.F.M.A, B = a.F.B.A }.Schedule(main.Rows + back.Rows, 8, h);
+            m_Terrain.AddCPUHeightReader(heights);
+            h = new StampJob { T = m_Stamps, K = 1 }.Schedule(heights);
+            NativeQuadTree<Entity, QuadTreeBoundsXZ> search = m_ObjectSearch.GetStaticSearchTree(readOnly: true, out JobHandle searchDeps);
+            JobHandle snap = new SnapshotJob
+            {
+                Search = search,
+                Trees = GetComponentLookup<Game.Objects.Tree>(true),
+                Transforms = GetComponentLookup<Game.Objects.Transform>(true),
+                Prefabs = GetComponentLookup<PrefabRef>(true),
+                Buildings = GetComponentLookup<Game.Buildings.Building>(true),
+                Geometry = GetComponentLookup<ObjectGeometryData>(true),
+                TreePrefabs = m_TreePrefabs,
+                Lodges = m_Lodges,
+                Main = main,
+                OutTrees = m_L.InTrees.L,
+                OutBuildings = m_L.Buildings.L,
+            }.Schedule(JobHandle.CombineDependencies(h, searchDeps, Dependency));
+            m_ObjectSearch.AddStaticSearchTreeReader(snap);
+            Dependency = snap;   // the only job with component lookups: the systems writing those types wait for it alone
+            h = new StampJob { T = m_Stamps, K = 2 }.Schedule(snap);
+            h = new PrepareJob { W = m_L, S = m_State }.Schedule(h);
+            h = new RasterJob { W = a, S = m_State }.Schedule(PanoramaPasses.RasterMaxRows, 4, h);
+            h = new SuppressJob { W = a, S = m_State }.Schedule(m_L.InTrees.L, 64, h);
+            h = new StampJob { T = m_Stamps, K = 3 }.Schedule(h);
+            h = new StepJob { W = m_L, S = m_State, Step = 0 }.Schedule(h);
+            h = new StampJob { T = m_Stamps, K = 4 }.Schedule(h);
+            h = Rows(a, 0, Px, h);
+            h = new StampJob { T = m_Stamps, K = 5 }.Schedule(h);
+            h = Rows(a, 1, PanoramaPasses.LightMainMaxRows + PanoramaPasses.LightBackMaxRows, h);
+            h = new StampJob { T = m_Stamps, K = 6 }.Schedule(h);
+            h = new StepJob { W = m_L, S = m_State, Step = 1 }.Schedule(h);
+            h = Rows(a, 2, Px, h);
+            h = new StepJob { W = m_L, S = m_State, Step = 2 }.Schedule(h);
+            h = Rows(a, 3, Px, h);
+            h = Rows(a, 4, Px, h);
+            h = new StampJob { T = m_Stamps, K = 7 }.Schedule(h);
+            h = new StepJob { W = m_L, S = m_State, Step = 3 }.Schedule(h);
+            h = new StampJob { T = m_Stamps, K = 8 }.Schedule(h);
+            h = Rows(a, 5, Px, h);
+            h = new StepJob { W = m_L, S = m_State, Step = 4 }.Schedule(h);
+            h = new StampJob { T = m_Stamps, K = 9 }.Schedule(h);
+            h = Rows(a, 6, Px, h);
+            h = new StampJob { T = m_Stamps, K = 10 }.Schedule(h);
+            m_Handle = h;
+            m_InFlight = true;
+            m_InFlightFrame = UnityEngine.Time.frameCount;
+            m_ScheduleMs = Ms(Stopwatch.GetTimestamp() - t0);
+            if (!m_HasShown)
+                Revision++;   // "being painted" reaches the UI
+        }
+
+        private JobHandle Rows(AWork a, int pass, int count, JobHandle deps) =>
+            new RowsJob { W = a, S = m_State, Pass = pass, Pixels = m_Pixels }.Schedule(count, 16, deps);
+
+        /// <summary>The view's azimuth for P1: looking uphill along the lifts (Renderer.UphillAz: the sum of the lifts' unit directions
+        /// base to top), snapped to the host scan's 15 degree steps. The host's azimuth scan (Renderer.ScanAzimuths) is P2.</summary>
+        private static float ViewAzimuth(Input inp)
+        {
+            float2 up = float2.zero;
+            foreach (PanoLift l in inp.Lifts)
+                up += math.normalizesafe(l.Top - l.Base);
+            if (math.lengthsq(up) < 1e-6f)
+                return 0f;
+            // PanoramaRules.MakeView: azimuth 0 looks north (+z), 90 east (+x)
+            float az = math.degrees(math.atan2(up.x, up.y));
+            az = math.round(az / 15f) * 15f;
+            return (az % 360f + 360f) % 360f;
+        }
+
+        /// <summary>Completes the build in flight (no wait when IsCompleted) and, with <paramref name="upload"/>, puts it in the texture
+        /// unless a newer box is already wanted at once (then it is stale and dropped).</summary>
+        private void Finish(bool upload)
+        {
+            if (!m_InFlight)
+                return;
+            m_Handle.Complete();
+            m_InFlight = false;
+            if (!upload || m_ReleaseWanted || (m_HasWanted && m_WantedNow))
+                return;
+            PanoramaState st = m_State[0];
+            if (st.Ok == 0)
+            {
+                TurnOff($"the scene has no content to paint ({m_L.Trails.L.Length} trails, {m_L.Lifts.L.Length} lifts)");
+                return;
+            }
+            long t0 = Stopwatch.GetTimestamp();
+            m_Texture.SetPixelData(m_Pixels, 0);
+            m_Texture.Apply(false, false);
+            double uploadMs = Ms(Stopwatch.GetTimestamp() - t0);
+            ShownLines = m_L.OvLines.L.AsArray().ToArray();
+            ShownSpots = m_L.OvSpots.L.AsArray().ToArray();
+            m_Shown.CopyFrom(m_Flight);
+            m_HasShown = true;
+            Revision++;
+            var stages = new System.Text.StringBuilder();
+            for (int k = 1; k <= s_Stages.Length; k++)
+                stages.Append(k > 1 ? ", " : "").Append(s_Stages[k - 1]).Append(' ').Append(Ms(m_Stamps[k] - m_Stamps[k - 1]).ToString("F1", System.Globalization.CultureInfo.InvariantCulture));
+            Mod.Log.Info(FormattableString.Invariant(
+                $"{Tag} [cost] built {Px} px at az {st.AzDeg:F0}: {m_L.InTrees.L.Length} trees read ({st.TreesSuppressed} cut, {st.FillersAdded} fillers, {st.TreesDrawn} drawn), ") +
+                FormattableString.Invariant($"{m_L.Buildings.L.Length} buildings, {m_L.Trails.L.Length} trails, {m_L.Lifts.L.Length} lifts; ") +
+                FormattableString.Invariant($"worker ms: {stages}; wall {Ms(m_Stamps[s_Stages.Length] - m_Stamps[0]):F0} ms over {UnityEngine.Time.frameCount - m_InFlightFrame} frame(s); ") +
+                FormattableString.Invariant($"main thread: schedule {m_ScheduleMs:F2} ms, upload {uploadMs:F2} ms"));
+        }
+
+        // ---- buffers, prefabs, the texture ---------------------------------------------------------------------------------------------
+
+        private static NativeList<float> F() => new NativeList<float>(0, Allocator.Persistent);
+
+        private static PanoLF LF() => new PanoLF { L = F() };
+
+        private static PanoLI<T> LI<T>() where T : unmanaged => new PanoLI<T> { L = new NativeList<T>(0, Allocator.Persistent) };
+
+        private void Allocate()
+        {
+            if (m_Allocated)
+                return;
+            m_L = new LWork
+            {
+                F = new PanoField<PanoLF> { M = LF(), B = LF() },
+                InTrees = LI<PanoTree>(), Trails = LI<PanoTrail>(), Pts = LI<float2>(), Lifts = LI<PanoLift>(), Buildings = LI<PanoBuilding>(),
+                Content = LI<PanoContent>(), Stations = LI<PanoStation>(), Towers = LI<float2>(), Trees = LI<PanoTree>(),
+                TrailLenM = LF(), TrailBox = LF(), RGroomed = LF(), RNatural = LF(), RBowl = LF(), RId = LF(), Keep = LF(), Cover = LF(), Stand = LF(),
+                ConShare = LF(), RawConifers = LF(), Valley = LF(), BuildingK = LF(),
+                BlurA = LF(), BlurB = LF(), BlurC = LF(), BlurD = LF(), BlurE = LF(), BlurF = LF(), Scratch = LF(),
+                FTab = LF(), CTab = LF(), ColSamples = LF(),
+                Depth = LF(), Wx = LF(), Wz = LF(), Wh = LF(), LMain = LF(), LBack = LF(), Sky = LF(), SkyS = LF(), LitPx = LF(), GPx = LF(), CanopyPx = LF(), SparsePx = LF(),
+                Img = new PanoLC { L = new NativeList<float3>(0, Allocator.Persistent) },
+                Items = LI<PanoItem>(),
+                Line = LF(), Geo = LF(), GeoIdx = LF(), Cuts = LF(),
+                OvLines = LF(), OvSpots = LF(),
+            };
+            m_State = new NativeArray<PanoramaState>(1, Allocator.Persistent);
+            m_Pixels = new NativeArray<uint>(Px * Px, Allocator.Persistent);
+            m_Stamps = new NativeArray<long>(s_Stages.Length + 1, Allocator.Persistent);
+            m_Allocated = true;
+        }
+
+        private static PanoAF AF(PanoLF l) => new PanoAF { A = l.L.AsDeferredJobArray() };
+
+        private static PanoAI<T> AI<T>(PanoLI<T> l) where T : unmanaged => new PanoAI<T> { A = l.L.AsDeferredJobArray() };
+
+        /// <summary>The parallel jobs' views of the same lists (lengths read when each job runs).</summary>
+        private AWork Arrays() => new AWork
+        {
+            F = new PanoField<PanoAF> { M = AF(m_L.F.M), B = AF(m_L.F.B), MG = m_L.F.MG, BG = m_L.F.BG, HasM = m_L.F.HasM, HasB = m_L.F.HasB, FadeM = m_L.F.FadeM },
+            InTrees = AI(m_L.InTrees), Trails = AI(m_L.Trails), Pts = AI(m_L.Pts), Lifts = AI(m_L.Lifts), Buildings = AI(m_L.Buildings),
+            Content = AI(m_L.Content), Stations = AI(m_L.Stations), Towers = AI(m_L.Towers), Trees = AI(m_L.Trees),
+            TrailLenM = AF(m_L.TrailLenM), TrailBox = AF(m_L.TrailBox), RGroomed = AF(m_L.RGroomed), RNatural = AF(m_L.RNatural), RBowl = AF(m_L.RBowl), RId = AF(m_L.RId),
+            Keep = AF(m_L.Keep), Cover = AF(m_L.Cover), Stand = AF(m_L.Stand), ConShare = AF(m_L.ConShare), RawConifers = AF(m_L.RawConifers), Valley = AF(m_L.Valley),
+            BuildingK = AF(m_L.BuildingK),
+            BlurA = AF(m_L.BlurA), BlurB = AF(m_L.BlurB), BlurC = AF(m_L.BlurC), BlurD = AF(m_L.BlurD), BlurE = AF(m_L.BlurE), BlurF = AF(m_L.BlurF), Scratch = AF(m_L.Scratch),
+            FTab = AF(m_L.FTab), CTab = AF(m_L.CTab), ColSamples = AF(m_L.ColSamples),
+            Depth = AF(m_L.Depth), Wx = AF(m_L.Wx), Wz = AF(m_L.Wz), Wh = AF(m_L.Wh), LMain = AF(m_L.LMain), LBack = AF(m_L.LBack), Sky = AF(m_L.Sky), SkyS = AF(m_L.SkyS),
+            LitPx = AF(m_L.LitPx), GPx = AF(m_L.GPx), CanopyPx = AF(m_L.CanopyPx), SparsePx = AF(m_L.SparsePx),
+            Img = new PanoAC { A = m_L.Img.L.AsDeferredJobArray() },
+            Items = AI(m_L.Items),
+            Line = AF(m_L.Line), Geo = AF(m_L.Geo), GeoIdx = AF(m_L.GeoIdx), Cuts = AF(m_L.Cuts),
+            OvLines = AF(m_L.OvLines), OvSpots = AF(m_L.OvSpots),
+        };
+
+        private static void Free<T>(PanoLI<T> l) where T : unmanaged
+        {
+            if (l.L.IsCreated)
+                l.L.Dispose();
+        }
+
+        private static void Free(PanoLF l)
+        {
+            if (l.L.IsCreated)
+                l.L.Dispose();
+        }
+
+        /// <summary>Every buffer (no build may run: Finish first).</summary>
+        private void Dispose()
+        {
+            if (!m_Allocated)
+                return;
+            Free(m_L.F.M); Free(m_L.F.B);
+            Free(m_L.InTrees); Free(m_L.Trails); Free(m_L.Pts); Free(m_L.Lifts); Free(m_L.Buildings);
+            Free(m_L.Content); Free(m_L.Stations); Free(m_L.Towers); Free(m_L.Trees);
+            Free(m_L.TrailLenM); Free(m_L.TrailBox); Free(m_L.RGroomed); Free(m_L.RNatural); Free(m_L.RBowl); Free(m_L.RId); Free(m_L.Keep); Free(m_L.Cover);
+            Free(m_L.Stand); Free(m_L.ConShare); Free(m_L.RawConifers); Free(m_L.Valley); Free(m_L.BuildingK);
+            Free(m_L.BlurA); Free(m_L.BlurB); Free(m_L.BlurC); Free(m_L.BlurD); Free(m_L.BlurE); Free(m_L.BlurF); Free(m_L.Scratch);
+            Free(m_L.FTab); Free(m_L.CTab); Free(m_L.ColSamples);
+            Free(m_L.Depth); Free(m_L.Wx); Free(m_L.Wz); Free(m_L.Wh); Free(m_L.LMain); Free(m_L.LBack); Free(m_L.Sky); Free(m_L.SkyS);
+            Free(m_L.LitPx); Free(m_L.GPx); Free(m_L.CanopyPx); Free(m_L.SparsePx);
+            if (m_L.Img.L.IsCreated) m_L.Img.L.Dispose();
+            Free(m_L.Items);
+            Free(m_L.Line); Free(m_L.Geo); Free(m_L.GeoIdx); Free(m_L.Cuts);
+            Free(m_L.OvLines); Free(m_L.OvSpots);
+            if (m_State.IsCreated) m_State.Dispose();
+            if (m_Pixels.IsCreated) m_Pixels.Dispose();
+            if (m_Stamps.IsCreated) m_Stamps.Dispose();
+            m_L = default;
+            m_Allocated = false;
+        }
+
+        /// <summary>The tree prefabs (conifer by SkiGladeSpecies, sizes by GrowthScaleData) and the lodge prefabs, once per load. Main
+        /// thread, prefab entities only (no job writes them).</summary>
+        private void ReadPrefabs()
+        {
+            if (m_PrefabsRead)
+                return;
+            m_PrefabsRead = true;
+            if (!m_TreePrefabs.IsCreated)
+                m_TreePrefabs = new NativeParallelHashMap<Entity, PanoTreePrefab>(256, Allocator.Persistent);
+            if (!m_Lodges.IsCreated)
+                m_Lodges = new NativeParallelHashSet<Entity>(64, Allocator.Persistent);
+            m_TreePrefabs.Clear();
+            m_Lodges.Clear();
+            int conifers = 0;
+            using (NativeArray<Entity> prefabs = m_TreePrefabQuery.ToEntityArray(Allocator.Temp))
+                foreach (Entity e in prefabs)
+                {
+                    TreeData td = EntityManager.GetComponentData<TreeData>(e);   // main-thread ok: a prefab entity, once per load
+                    string name = m_PrefabSystem.TryGetPrefab(e, out PrefabBase prefab) && prefab != null ? prefab.name : "";
+                    var tp = new PanoTreePrefab { Conifer = SkiGladeSpecies.GroupOf(name, td.m_WoodAmount) == TreeGroup.Conifer ? 1 : 0 };
+                    if (EntityManager.TryGetComponent(e, out GrowthScaleData gs))
+                    {
+                        tp.Child = gs.m_ChildSize;
+                        tp.Teen = gs.m_TeenSize;
+                        tp.Adult = gs.m_AdultSize;
+                        tp.Elderly = gs.m_ElderlySize;
+                        tp.Dead = gs.m_DeadSize;
+                    }
+                    else if (EntityManager.TryGetComponent(e, out ObjectGeometryData g))
+                        tp.Child = tp.Teen = tp.Adult = tp.Elderly = tp.Dead = g.m_Size;
+                    m_TreePrefabs[e] = tp;
+                    conifers += tp.Conifer;
+                }
+            using (NativeArray<Entity> prefabs = m_BuildingPrefabQuery.ToEntityArray(Allocator.Temp))
+                foreach (Entity e in prefabs)
+                    if (m_PrefabSystem.TryGetPrefab(e, out PrefabBase prefab) && prefab != null && IsLodge(prefab.name))
+                        m_Lodges.Add(e);
+            Mod.Log.Info($"{Tag} prefabs: {m_TreePrefabs.Count()} tree kinds ({conifers} conifer), {m_Lodges.Count()} lodge kinds");
+        }
+
+        /// <summary>The painting's lodge scale (PanoramaRules.LodgeScale): the resort's lodges, school and gate (the Corwen export's kinds).</summary>
+        private static bool IsLodge(string name) =>
+            name != null && name.StartsWith("Ski", StringComparison.Ordinal) && (name.Contains("Lodge") || name.Contains("School") || name.Contains("Gate"));
+
+        /// <summary>The texture and the live:// name, made on the first request. False after a failure (logged once).</summary>
+        private bool EnsureTexture()
+        {
+            if (m_Texture != null && m_Bound)
+                return true;
+            try
+            {
+                // UNorm, as the relief (T337): the bytes are display colors (GameUIResourceHandler.cs:239, decompile 1.7.0f1).
+                if (m_Texture == null)
+                    m_Texture = new Texture2D(Px, Px, GraphicsFormat.R8G8B8A8_UNorm, TextureCreationFlags.None)
+                    {
+                        name = TrailMapLiveImage.PanoramaName,
+                        filterMode = FilterMode.Bilinear,
+                        wrapMode = TextureWrapMode.Clamp,
+                    };
+                BindLive();
+                m_Bound = true;
+                return true;
+            }
+            catch (Exception e)
+            {
+                TurnOff($"no live image ({e.GetType().Name}: {e.Message})");
+                return false;
+            }
+        }
+
+        /// <summary>NoInlining: a missing Colossal.UI member after a game patch throws here, inside EnsureTexture's try (PIPELINE section 7).</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void BindLive() => TrailMapLiveImage.Shared.Bind(TrailMapLiveImage.PanoramaName, m_Texture);
+
+        private static double Ms(long ticks) => ticks * 1000.0 / Stopwatch.Frequency;
+    }
+}

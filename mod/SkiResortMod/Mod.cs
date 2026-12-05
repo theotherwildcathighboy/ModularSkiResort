@@ -471,6 +471,11 @@ namespace SkiResortMod
             // this frame is scheduled this frame; NOT load-bearing (the hub reads the URL one frame late at most). Its own system so the
             // layout guard can switch it off alone (its jobs hold TerrainHeightData, WaterSurfaceData, QuadTreeBoundsXZ): the map keeps its cells.
             updateSystem.UpdateAt<TrailMapReliefSystem>(SystemUpdatePhase.UIUpdate);
+            // 1.1 panorama P1: the trail map's painted panorama (a Burst job chain, an upload when it is done). After the hub, so a request
+            // the hub commits this frame is scheduled this frame; NOT load-bearing (the hub reads the URL one frame late at most). Its own
+            // system so the layout guard can switch it off alone (its jobs hold TerrainHeightData, Tree, Transform, PrefabRef, Building,
+            // ObjectGeometryData, QuadTreeBoundsXZ): the map shows Plan.
+            updateSystem.UpdateAt<PanoramaSystem>(SystemUpdatePhase.UIUpdate);
 
             // Lift census: BEFORE ChairPinSystem in Modification4B so its RequestImmediateRebuild("lift topology") is served in the same
             // frame. The anchor must stay at Modification4B or the census silently never runs.

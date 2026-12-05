@@ -508,3 +508,229 @@ export function clockText(minutes: number, twelveHour: boolean): string | null {
   const h12 = h % 12 === 0 ? 12 : h % 12;
   return `${h12}:${mm} ${h < 12 ? "AM" : "PM"}`;
 }
+
+// ---- 1.1 panorama P1 (contract 78): the text layer over the painted panorama -----------------------------------------------------------
+// C# bakes the trail and lift lines into the image (PanoramaPasses.BakeLines) and sends each line's points in map units over the image with
+// visible / open-snow flags (TrailMapPanoLine.pts: x, y, flags triples). The UI places only text: trail names along a visible open stretch
+// (straight text rotated to the stretch's chord, never steeper than PANO_MAX_ANGLE, read left to right; flat beside a visible point when no
+// stretch fits), lift names flat beside the line, the summit and base elevations. Gameface draws no textPath, so a name is one rotated box.
+// Occupancy: each box is a chain of discs along its axis (a rotated box needs no polygon test), kept inside the map and off reserved rects.
+
+/** Rem per map unit of the 520 rem map box. */
+export const PANO_REM_PER_U = 520 / TRAIL_MAP_UNITS;
+/** Text sizes in rem (1 rem = 1 px at 1080p; the lettering of the P0 panorama at 1080p): trail names, lift names, elevations. */
+export const PANO_NAME_REM = 16;
+export const PANO_LIFT_REM = 12.5;
+export const PANO_SPOT_REM = 13.6;
+/** The width estimate: average glyph width and line height (em), plate padding a side and the trail name's rating mark (rem). */
+export const PANO_CHAR_EM = 0.56;
+export const PANO_LINE_EM = 1.3;
+export const PANO_PAD_REM = 4;
+export const PANO_MARK_REM = 18;
+/** A name never rotates steeper than this (degrees from horizontal); a steeper stretch gets the name flat beside it. */
+export const PANO_MAX_ANGLE = 40;
+/** A stretch may bend this share of the box height off its chord and still carry a straight name. */
+export const PANO_BEND_SHARE = 0.6;
+/** Where along a stretch or a lift a name is tried first (shares of its length; P0: lifts' upper third first, the base is crowded). */
+export const PANO_TRAIL_SHARES = [0.5, 0.35, 0.65] as const;
+export const PANO_LIFT_SHARES = [0.7, 0.62, 0.78, 0.55, 0.85, 0.45, 0.35, 0.25] as const;
+/** Flat fallback: visible points tried per trail, and the gap between a point and the text (map units). */
+export const PANO_FLAT_TRIES = 12;
+export const PANO_FLAT_GAP_U = 12;
+/** The elevation texts' width estimate in characters ("Summit 2,345 m", "Base 1,400 ft"; a placeholder entry fills only in <LocText>). */
+export const PANO_SUMMIT_CHARS = 15;
+export const PANO_BASE_CHARS = 13;
+/** Flag bits of TrailMapPanoLine.pts (bindings TRAIL_MAP_PANO_FLAG). */
+export const PANO_VISIBLE = 1;
+export const PANO_OPEN = 2;
+
+/** The view toggle's corner (top left, map units at text scale `scale`): no text of either view may cover it. Its height is the 6 rem inset,
+ *  the plate's 3 rem padding twice, one segment button (26 rem x the text scale) and 2 rem to spare; its width two short words with room for
+ *  longer translations. */
+export function mapToggleZone(scale = 1): MapRect {
+  return { x: 0, y: 0, w: 360 * scale, h: (14 + 26 * scale) / PANO_REM_PER_U };
+}
+
+/** A box's size in map units: `chars` characters of text `rem` high, the plate padding, and the rating mark when `mark`. */
+export function panoBoxU(chars: number, rem: number, mark: boolean): { w: number; h: number } {
+  const w = Math.max(1, chars) * PANO_CHAR_EM * rem + 2 * PANO_PAD_REM + (mark ? PANO_MARK_REM : 0);
+  return { w: w / PANO_REM_PER_U, h: (rem * PANO_LINE_EM + 2) / PANO_REM_PER_U };
+}
+
+/** The runs of consecutive points whose flags hold every bit of `mask`, as [first, last] point indices (at least two points each), from
+ *  x, y, flags triples. */
+export function panoWindows(pts: readonly number[], mask: number): [number, number][] {
+  const out: [number, number][] = [];
+  const n = Math.floor(pts.length / 3);
+  let start = -1;
+  for (let i = 0; i <= n; i++) {
+    const on = i < n && (pts[3 * i + 2] & mask) === mask;
+    if (on && start < 0) start = i;
+    if (!on && start >= 0) {
+      if (i - 1 > start) out.push([start, i - 1]);
+      start = -1;
+    }
+  }
+  return out;
+}
+
+/** An angle (degrees, y down) turned to read left to right: within -90 .. 90. */
+export function readableAngle(deg: number): number {
+  let a = deg;
+  while (a > 90) a -= 180;
+  while (a < -90) a += 180;
+  return a;
+}
+
+/** A placed panorama label: its kind, the index of its line (TrailMapPanoLine) or spot (TrailMapPanoSpot), its box's center, size (map
+ *  units) and rotation (degrees, clockwise, 0 = flat). */
+export interface PanoLabel { kind: "trail" | "lift" | "spot"; i: number; x: number; y: number; w: number; h: number; angle: number }
+
+/** What panoLabels needs of a line: the kind (bindings TRAIL_MAP_PANO_LINE: 0 trail, 1 lift), the name and the x, y, flags triples. */
+export interface PanoLineIn { kind: number; name: string; pts: readonly number[] }
+/** What panoLabels needs of a spot: the kind (0 summit, 1 base), the point, whether it shows, and the text length in characters. */
+export interface PanoSpotIn { kind: number; x: number; y: number; visible: boolean; chars: number }
+
+interface Disc { x: number; y: number; r: number }
+
+/** The discs that cover a w x h box centered at (cx, cy), turned `angle` degrees: radius h / 2, spaced h / 2 along the axis. */
+export function panoDiscs(cx: number, cy: number, w: number, h: number, angle: number): Disc[] {
+  const r = h / 2;
+  const span = Math.max(0, w - h);
+  const n = Math.max(1, Math.ceil(span / r) + 1);
+  const a = (angle * Math.PI) / 180, dx = Math.cos(a), dy = Math.sin(a);
+  const out: Disc[] = [];
+  for (let k = 0; k < n; k++) {
+    const t = n === 1 ? 0 : -span / 2 + (k * span) / (n - 1);
+    out.push({ x: cx + dx * t, y: cy + dy * t, r });
+  }
+  return out;
+}
+
+/** The arc lengths along points [first .. last] of x, y, flags triples. */
+function arcs(pts: readonly number[], first: number, last: number): number[] {
+  const acc = [0];
+  for (let i = first + 1; i <= last; i++) acc.push(acc[acc.length - 1] + Math.hypot(pts[3 * i] - pts[3 * i - 3], pts[3 * i + 1] - pts[3 * i - 2]));
+  return acc;
+}
+
+/** The point at arc length d along points [first .. last] (acc from arcs). */
+function arcPoint(pts: readonly number[], first: number, acc: readonly number[], d: number): [number, number] {
+  const last = acc.length - 1;
+  if (last <= 0) return [pts[3 * first], pts[3 * first + 1]];
+  const want = Math.max(0, Math.min(acc[last], d));
+  let k = 0;
+  while (k < last - 1 && acc[k + 1] < want) k++;
+  const seg = acc[k + 1] - acc[k];
+  const f = seg > 0 ? (want - acc[k]) / seg : 0;
+  const i = first + k;
+  return [pts[3 * i] + (pts[3 * i + 3] - pts[3 * i]) * f, pts[3 * i + 1] + (pts[3 * i + 4] - pts[3 * i + 1]) * f];
+}
+
+/** Greedy placement of the panorama's text: lift names first (the skeleton), then trail names by their longest visible open stretch, the
+ *  elevations last. Each label takes the first free spot of its candidates; one with none is dropped. `reserved` holds the view toggle
+ *  corner (mapToggleZone; the lettering has a fixed screen size, so only that corner follows the text scale). Returns the placed labels
+ *  in placement order. */
+export function panoLabels(lines: readonly PanoLineIn[], spots: readonly PanoSpotIn[], reserved: readonly MapRect[] = []): PanoLabel[] {
+  const taken: Disc[] = [];
+  const free = (ds: readonly Disc[]): boolean => ds.every((d) =>
+    d.x - d.r >= 0 && d.x + d.r <= TRAIL_MAP_UNITS && d.y - d.r >= 0 && d.y + d.r <= TRAIL_MAP_UNITS
+    && !taken.some((o) => Math.hypot(o.x - d.x, o.y - d.y) < o.r + d.r)
+    && !reserved.some((q) => {
+      const nx = Math.max(q.x, Math.min(d.x, q.x + q.w)), ny = Math.max(q.y, Math.min(d.y, q.y + q.h));
+      return Math.hypot(nx - d.x, ny - d.y) < d.r;
+    }));
+  const out: PanoLabel[] = [];
+  const tryPut = (kind: PanoLabel["kind"], i: number, x: number, y: number, w: number, h: number, angle: number): boolean => {
+    const ds = panoDiscs(x, y, w, h, angle);
+    if (!free(ds)) return false;
+    taken.push(...ds);
+    out.push({ kind, i, x, y, w, h, angle });
+    return true;
+  };
+  // the elevation points stay clear of every name (they are what the elevation text points at)
+  for (const p of spots) if (p.visible) taken.push({ x: p.x, y: p.y, r: 6 });
+
+  // lift names: flat beside a visible stretch of the line, pushed off it just far enough that the box clears it, the upper side first
+  lines.forEach((l, i) => {
+    if (l.kind !== 1 || !l.name) return;
+    const { w, h } = panoBoxU(l.name.length, PANO_LIFT_REM, false);
+    const n = Math.floor(l.pts.length / 3);
+    if (n < 2) return;
+    const acc = arcs(l.pts, 0, n - 1);
+    const total = acc[acc.length - 1];
+    for (const f of PANO_LIFT_SHARES) {
+      const d = total * f;
+      let k = 0;
+      while (k < n - 2 && acc[k + 1] < d) k++;
+      if ((l.pts[3 * k + 2] & PANO_VISIBLE) === 0 || (l.pts[3 * k + 5] & PANO_VISIBLE) === 0) continue;
+      const [x, y] = arcPoint(l.pts, 0, acc, d);
+      const dx = l.pts[3 * k + 3] - l.pts[3 * k], dy = l.pts[3 * k + 4] - l.pts[3 * k + 1];
+      const len = Math.hypot(dx, dy) || 1;
+      let nx = -dy / len, ny = dx / len;
+      if (ny > 0 || (ny === 0 && nx < 0)) { nx = -nx; ny = -ny; }
+      const off = Math.abs(nx) * (w / 2) + Math.abs(ny) * (h / 2) + 4;
+      if (tryPut("lift", i, x + nx * off, y + ny * off, w, h, 0) || tryPut("lift", i, x - nx * off, y - ny * off, w, h, 0)) return;
+    }
+  });
+
+  // trail names: longest visible open stretch first
+  const trails = lines.map((l, i) => ({ l, i, wins: l.kind === 0 && l.name ? panoWindows(l.pts, PANO_VISIBLE | PANO_OPEN) : [] }))
+    .filter((t) => t.l.kind === 0 && !!t.l.name)
+    .map((t) => ({ ...t, lens: t.wins.map(([a, b]) => { const acc = arcs(t.l.pts, a, b); return acc[acc.length - 1]; }) }));
+  trails.sort((p, q) => Math.max(0, ...q.lens) - Math.max(0, ...p.lens) || p.i - q.i);
+  for (const { l, i, wins, lens } of trails) {
+    const { w, h } = panoBoxU(l.name.length, PANO_NAME_REM, true);
+    const order = wins.map((_, k) => k).sort((a, b) => lens[b] - lens[a]);
+    let done = false;
+    for (const k of order) {
+      if (done || lens[k] < w) continue;
+      const [first, last] = wins[k];
+      const acc = arcs(l.pts, first, last);
+      for (const f of PANO_TRAIL_SHARES) {
+        const c = Math.max(w / 2, Math.min(lens[k] - w / 2, lens[k] * f));
+        const a = arcPoint(l.pts, first, acc, c - w / 2), b = arcPoint(l.pts, first, acc, c + w / 2);
+        const cx = (a[0] + b[0]) / 2, cy = (a[1] + b[1]) / 2;
+        const dx = b[0] - a[0], dy = b[1] - a[1];
+        const len = Math.hypot(dx, dy) || 1;
+        const ang = readableAngle((Math.atan2(dy, dx) * 180) / Math.PI);
+        if (Math.abs(ang) > PANO_MAX_ANGLE) continue;
+        // the stretch must be near straight under the box
+        let dev = 0;
+        for (let j = first; j <= last; j++) {
+          const px = l.pts[3 * j] - a[0], py = l.pts[3 * j + 1] - a[1];
+          const along = (px * dx + py * dy) / len;
+          if (along < 0 || along > len) continue;
+          dev = Math.max(dev, Math.abs(px * dy - py * dx) / len);
+        }
+        if (dev > h * PANO_BEND_SHARE) continue;
+        // above the line first (the side that lies higher on the page), then below
+        let nx = -dy / len, ny = dx / len;
+        if (ny > 0 || (ny === 0 && nx < 0)) { nx = -nx; ny = -ny; }
+        const off = h / 2 + 3;
+        if (tryPut("trail", i, cx + nx * off, cy + ny * off, w, h, ang) || tryPut("trail", i, cx - nx * off, cy - ny * off, w, h, ang)) { done = true; break; }
+      }
+    }
+    if (done) continue;
+    // flat beside a visible point, the middle of the trail first: the text starts right of the point, or ends left of it
+    const n = Math.floor(l.pts.length / 3);
+    const vis: number[] = [];
+    for (let j = 0; j < n; j++) if ((l.pts[3 * j + 2] & PANO_VISIBLE) !== 0) vis.push(j);
+    vis.sort((a, b) => Math.abs(a - (n - 1) / 2) - Math.abs(b - (n - 1) / 2) || a - b);
+    const step = Math.max(1, Math.ceil(vis.length / PANO_FLAT_TRIES));
+    for (let v = 0; v < vis.length && !done; v += step) {
+      const x = l.pts[3 * vis[v]], y = l.pts[3 * vis[v] + 1];
+      done = tryPut("trail", i, x + PANO_FLAT_GAP_U + w / 2, y, w, h, 0) || tryPut("trail", i, x - PANO_FLAT_GAP_U - w / 2, y, w, h, 0);
+    }
+  }
+
+  // elevations: the summit's above its point, the base's below it, then the other side, right and left
+  spots.forEach((p, i) => {
+    if (!p.visible) return;
+    const { w, h } = panoBoxU(p.chars, PANO_SPOT_REM, false);
+    const up: [number, number] = [p.x, p.y - h / 2 - 8], down: [number, number] = [p.x, p.y + h / 2 + 8];
+    const tries: [number, number][] = [...(p.kind === 0 ? [up, down] : [down, up]), [p.x + w / 2 + 10, p.y], [p.x - w / 2 - 10, p.y]];
+    for (const [x, y] of tries) if (tryPut("spot", i, x, y, w, h, 0)) return;
+  });
+  return out;
+}

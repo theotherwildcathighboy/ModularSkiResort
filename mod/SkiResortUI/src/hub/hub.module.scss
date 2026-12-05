@@ -65,6 +65,11 @@ $tabH: calc(24rem * var(--fontScale));
   --hubMapStripEdge: rgba(170, 180, 190, 1);       // the line between the map and its legend strip
   --hubMapForest: rgba(130, 159, 141, 1);          // T337: full forest on flat valley snow (C# TrailMapRules, test-hub-rules T-map.12)
   --hubMapWater: rgba(158, 188, 210, 1);           // T337: deep water (C# TrailMapRules WaterR / G / B)
+  --hubPanoInk: rgba(27, 30, 38, 1);               // 1.1 panorama P1: the lettering over the painting (P0 Labels Ink)
+  --hubPanoHalo: rgba(255, 255, 255, 0.72);        // its soft plate (the P0 halo)
+  --hubPanoLiftInk: rgba(142, 27, 36, 1);          // a lift name (P0 LiftInk)
+  --hubPanoPaper: rgba(244, 239, 226, 0.95);       // a lift pill (P0 Paper)
+  --hubMapTogglePlate: rgba(24, 30, 40, 0.85);     // the Plan / Panorama toggle's plate (the flat buttons' white text reads on it)
   --hubMergeFits: rgb(110, 220, 120);
   --hubMergeTooSmall: rgb(170, 170, 170);
   --hubTrack: rgba(255, 255, 255, 0.08);
@@ -4955,6 +4960,93 @@ $tabH: calc(24rem * var(--fontScale));
   font-size: var(--fontSizeXS);
   line-height: 100%;
   color: var(--hubMapLabelText);
+}
+
+// 1.1 panorama P1 (contract 78): the Plan / Panorama toggle, top left inside the map box in both views (trailMapRules mapToggleZone keeps
+// every name off it). The vanilla flat segment buttons on a dark plate (their white text did not read on a light one over snow).
+.mapViewToggle {
+  position: absolute;
+  left: 6rem;
+  top: 6rem;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  padding: 3rem;
+  border-radius: 3rem;
+  background-color: var(--hubMapTogglePlate);
+}
+
+// The painted panorama: one image over the whole map box (a square 1024 px texture, C# PanoramaSystem).
+.mapPano {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 520rem;
+  height: 520rem;
+}
+
+// A panorama label's box: the size the placer reserved (trailMapRules panoBoxU), centered on its spot and turned about its center, the
+// text centered in it (so a glyph-width estimate that is off moves no text off its line). No textPath in Gameface: one rotated box.
+.panoSlot {
+  position: absolute;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  transform-origin: 50% 50%;
+}
+
+// A trail name over the painting: dark ink on a soft paper plate (the halo of the P0 lettering; text-shadow is not proven in Gameface),
+// the rating mark in front, the fixed size of the P0 lettering at 1080p. A click flies the camera there, like a plan chip.
+.panoName {
+  padding: 0 4rem;
+  font-size: 16rem;
+  line-height: 130%;
+  font-weight: bold;
+  white-space: nowrap;
+  color: var(--hubPanoInk);
+  background-color: var(--hubPanoHalo);
+  border-radius: 4rem;
+}
+
+.panoName:hover {
+  background-color: var(--hubMapLabelBgOn);
+}
+
+// A lift name: a small cream pill with a thin border in the lift ink, flat beside the line (the P0 lettering).
+.panoLift {
+  padding: 0 4rem;
+  font-size: 12.5rem;
+  line-height: 130%;
+  font-weight: bold;
+  white-space: nowrap;
+  color: var(--hubPanoLiftInk);
+  background-color: var(--hubPanoPaper);
+  border-radius: 8rem;
+  border-style: solid;
+  border-top-width: 1rem;
+  border-right-width: 1rem;
+  border-bottom-width: 1rem;
+  border-left-width: 1rem;
+  border-top-color: var(--hubPanoLiftInk);
+  border-right-color: var(--hubPanoLiftInk);
+  border-bottom-color: var(--hubPanoLiftInk);
+  border-left-color: var(--hubPanoLiftInk);
+}
+
+.panoLift:hover {
+  background-color: var(--hubMapLabelBgOn);
+}
+
+// The summit and base elevations: plain text on the soft plate, not a button.
+.panoSpot {
+  padding: 0 4rem;
+  font-size: 13.6rem;
+  line-height: 130%;
+  white-space: nowrap;
+  color: var(--hubPanoInk);
+  background-color: var(--hubPanoHalo);
+  border-radius: 4rem;
 }
 
 // The legend: a paper strip joined to the map, three fixed rows (T337: forest and water; no flex-wrap: Gameface), each swatch on the paper its mark is drawn on.

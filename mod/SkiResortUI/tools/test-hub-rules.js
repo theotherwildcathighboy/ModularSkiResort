@@ -1119,6 +1119,8 @@ function run(srcDir) {
       "histSegNext", "infoHeader", "lodgeRow", "mergeAction", "monthNow", "monthRise", "monthSale", "monthWinter", "overlayItemOn", "pagerButtonOff", "pagerButtonText", "pickerChipOn", "planRow", "planRowOff",
       "problemClickable", "problemDim", "problemMoreButton", "problemMoreOn", "rowTrashArmed", "segButtonNext", "tabButtonOn", "tileOn",
       "mapLabel", "toolButtonOn", "toolButtonOff", "tileWide", "tileNarrow",
+      // 1.1 panorama P1: the panorama names sit at painted positions and take their height from their text, like the map chips
+      "panoName", "panoLift",
       // 1.1 hub life: the Today card's Close button is an .actionButton (its height), this class only places it
       "todayClose",
     ]);
@@ -2003,6 +2005,52 @@ function run(srcDir) {
     const tm = fs.readFileSync(path.join(srcDir, "hub", "TrailMap.tsx"), "utf8");
     eq("T-map.10 initial position x 0.02", /TRAIL_MAP_INITIAL_POSITION = \{ x: 0\.02,/.test(tm), true);
     eq("T-map.11 the legend has three fixed rows (T337: forest and water)", (tm.match(/className=\{styles\.mapLegendRow\}/g) || []).length, 3);
+    // T-pano (1.1 panorama P1, contract 78): the text layer over the painted panorama (trailMapRules panoLabels).
+    const tri = (pts, f) => pts.flatMap(([x, y], i) => [x, y, typeof f === "function" ? f(i) : f]);
+    eq("T-pano.1 windows: runs of points holding every mask bit, two points at least",
+      [TM.panoWindows(tri([[0, 0], [1, 0], [2, 0], [3, 0], [4, 0], [5, 0], [6, 0], [7, 0]], (i) => [1, 3, 3, 1, 3, 3, 3, 0][i]), 3),
+        TM.panoWindows(tri([[0, 0], [1, 0], [2, 0]], (i) => [3, 1, 3][i]), 3), TM.panoWindows([], 3)],
+      [[[1, 2], [4, 6]], [], []]);
+    eq("T-pano.2 readable angles stay within -90 .. 90", [120, -100, 45, 270].map(TM.readableAngle), [-60, 80, 45, 90]);
+    const bx = TM.panoBoxU(10, 16, false), bxm = TM.panoBoxU(10, 16, true);
+    eq("T-pano.3 box estimate (map units): glyphs x 0.56 em + padding, the mark in front, 1.3 em line + 2 rem",
+      [Math.round(bx.w * 10) / 10, Math.round(bx.h * 10) / 10, Math.round((bxm.w - bx.w) * 10) / 10], [187.7, 43.8, 34.6]);
+    const line = (kind, name, a, b, flags, n = 21) => ({ kind, name,
+      pts: tri(Array.from({ length: n }, (_, i) => [a[0] + ((b[0] - a[0]) * i) / (n - 1), a[1] + ((b[1] - a[1]) * i) / (n - 1)]), flags) });
+    const shallow = TM.panoLabels([line(0, "Meadow", [100, 500], [700, 560], 3)], []);
+    eq("T-pano.4 a shallow visible open trail: its name along the stretch, turned to the chord, above the line",
+      [shallow.length, shallow[0].kind, Math.round(shallow[0].angle * 10) / 10, shallow[0].y < 500 + (shallow[0].x - 100) * 0.1], [1, "trail", 5.7, true]);
+    const steep = TM.panoLabels([line(0, "Gully", [500, 100], [500, 900], 3)], []);
+    eq("T-pano.5 a steep trail (over 40 degrees): the name flat beside it", [steep.length, steep[0].angle, steep[0].x - steep[0].w / 2 > 500], [1, 0, true]);
+    const hid = TM.panoLabels([line(0, "Hidden", [100, 500], [700, 560], 0), line(0, "", [100, 300], [700, 300], 3)], []);
+    eq("T-pano.6 a trail wholly out of view or without a name gets no text", hid.length, 0);
+    const timber = TM.panoLabels([line(0, "Glades", [100, 500], [700, 560], 1)], []);
+    eq("T-pano.6b a visible trail in timber (no open stretch): flat beside a visible point", [timber.length, timber[0].angle], [1, 0]);
+    const both = TM.panoLabels([line(0, "Meadow", [100, 500], [700, 560], 3), line(1, "Summit Express", [300, 800], [400, 200], 1)], []);
+    eq("T-pano.7 lifts first, flat, off the line", [both.map((k) => k.kind), both[0].angle,
+      Math.abs((both[0].x - 300) * -600 - (both[0].y - 800) * 100) / Math.hypot(100, 600) > both[0].h / 2], [["lift", "trail"], 0, true]);
+    const zone = TM.mapToggleZone(1.25);
+    const corner = TM.panoLabels([line(0, "Top Traverse", [10, 30], [330, 34], 3)], [], [zone]);
+    eq("T-pano.8 no text on the view toggle's corner", corner.every((k) => TM.panoDiscs(k.x, k.y, k.w, k.h, k.angle).every((d) =>
+      Math.hypot(Math.max(zone.x, Math.min(d.x, zone.x + zone.w)) - d.x, Math.max(zone.y, Math.min(d.y, zone.y + zone.h)) - d.y) >= d.r)), true);
+    const sp = TM.panoLabels([], [{ kind: 0, x: 500, y: 300, visible: true, chars: 14 }, { kind: 1, x: 300, y: 800, visible: true, chars: 12 },
+      { kind: 0, x: 600, y: 300, visible: false, chars: 14 }]);
+    eq("T-pano.9 elevations: the summit's above its point, the base's below, a hidden point none",
+      [sp.map((k) => k.i), sp[0].y < 300, sp[1].y > 800], [[0, 1], true, true]);
+    const crowd = TM.panoLabels([line(0, "Upper Meadow", [100, 500], [700, 520], 3), line(0, "Lower Meadow", [100, 505], [700, 525], 3)], []);
+    const overlap = crowd.length === 2 && TM.panoDiscs(crowd[0].x, crowd[0].y, crowd[0].w, crowd[0].h, crowd[0].angle).some((d) =>
+      TM.panoDiscs(crowd[1].x, crowd[1].y, crowd[1].w, crowd[1].h, crowd[1].angle).some((e) => Math.hypot(d.x - e.x, d.y - e.y) < d.r + e.r));
+    eq("T-pano.10 two names never overlap", [crowd.length, overlap], [2, false]);
+    // the C# overlay constants (PanoramaPasses) equal the binding's (read from the source, so the two cannot drift)
+    const passes = fs.readFileSync(path.join(csDir, "Systems", "PanoramaPasses.cs"), "utf8");
+    const csInt = (name) => { const m = passes.match(new RegExp("\\b" + name + "\\s*=\\s*([0-9]+)[,;]")); return m ? Number(m[1]) : null; };
+    eq("T-pano.11 line kinds, spot kinds and flags equal C# PanoramaPasses",
+      [csInt("LineTrail"), csInt("LineLift"), csInt("SpotSummit"), csInt("SpotBase"), csInt("FlagVisible"), csInt("FlagOpen")],
+      [BIND.TRAIL_MAP_PANO_LINE.Trail, BIND.TRAIL_MAP_PANO_LINE.Lift, BIND.TRAIL_MAP_PANO_SPOT.Summit, BIND.TRAIL_MAP_PANO_SPOT.Base,
+        TM.PANO_VISIBLE, TM.PANO_OPEN]);
+    const remOf = (block) => { const m = scssClean.match(new RegExp("\\n\\." + block + "\\s*\\{[^}]*font-size:\\s*([0-9.]+)rem")); return m ? Number(m[1]) : null; };
+    eq("T-pano.12 the lettering sizes in the CSS equal the placer's (names, lift names, elevations)",
+      [remOf("panoName"), remOf("panoLift"), remOf("panoSpot")], [TM.PANO_NAME_REM, TM.PANO_LIFT_REM, TM.PANO_SPOT_REM]);
   }
 
   // T-life: 1.1 hub life (DESIGN-HUB-LIFE.md): the skier levels (H-B) and the Today card (H-C) rules, hubRules.ts.

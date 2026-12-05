@@ -18,6 +18,13 @@
  * T337 (contract 75): the image sits at the box the texture holds (plain paper before the first build, never the cells of a box being
  * built: the old-cells flash), names rank lifts first then trails by map length, keep off station and summit marks, and take a leader
  * line to a spot farther out when every near spot is taken (a crowded summit); the scale bar sits on a label plate.
+ * 1.1 panorama P1 (contract 78): a Plan / Panorama toggle top left in the map box (Plan the default each load; trigger trailMapView). The
+ * panorama is a painted view of the same area from the valley, looking uphill: one image C# paints off the main thread (PanoramaSystem, a
+ * second live:// texture) with the trail and lift lines baked in; the UI places only text over it (trailMapRules panoLabels: names along a
+ * visible open stretch, rotated straight text, never steeper than 40 degrees, flat beside the trail otherwise; lift names flat beside the
+ * line; the summit and base elevations), at the fixed size of the P0 lettering. A name flies the camera there, as in Plan. No scale bar
+ * and no north mark there (a perspective view has neither). An image that errors or does not load in RELIEF_LOAD_MS tells C#
+ * (trailMapPanoFailed), which turns the panorama off for the load and shows Plan; the Panorama button is then disabled with its reason.
  * Esc (DECISIONS 483, 745): HubEscape closes the map first, then the hub, only in the plain game view: no tool active, nothing selected
  * in the world, no pause menu or other game screen, no vanilla game panel (those keep the game's own Esc). Panel file (R11): trailMap$,
  * resorts$, selectedResort$.
@@ -28,15 +35,19 @@ import { game, selectedInfo, tool } from "cs2/bindings";
 import { Button, Panel } from "cs2/ui";
 import { FOCUS_DISABLED, InputActionConsumer } from "cs2/input";
 import { Unit } from "cs2/l10n";
-import { BAND, GRADE_SCHEME, LIFT_STATUS, OPEN_STATE, TRAIL_MAP_LAYER, TRAIL_MAP_SPOT, TRAIL_MAP_UNITS, displayUnits$, gradeScheme$, hubTriggers, isNullEntity, resorts$, selectedResort$, trailMap$ } from "../bindings";
+import {
+  BAND, GRADE_SCHEME, LIFT_STATUS, OPEN_STATE, TRAIL_MAP_LAYER, TRAIL_MAP_PANO_LINE, TRAIL_MAP_PANO_SPOT, TRAIL_MAP_PANO_STATE, TRAIL_MAP_SPOT, TRAIL_MAP_UNITS,
+  TRAIL_MAP_VIEW, displayUnits$, gradeScheme$, hubTriggers, isNullEntity, resorts$, sameEntity, selectedResort$, trailMap$,
+} from "../bindings";
 import type { TrailMapLift, TrailMapTrail } from "../bindings";
 import { useT } from "../l10n";
 import type { Translate } from "../l10n";
 import { HUB_FMT, HUB_LOC } from "./hubText";
-import { BandMarker, LocText, Num, TipLines, cx, numArg } from "./parts";
+import { BandMarker, LocText, Num, Tip, TipLines, cx, numArg } from "./parts";
 import { currentResort, resortEntries } from "./resortData";
 import {
-  MAP_COLOR, MARK_KEEP_U, RELIEF_LOAD_MS, dashPattern, dashes, hollowWidths, isSpine, labelAnchor, labelLeadSpots, labelPriority, labelSpots, labelWidthU,
+  MAP_COLOR, MARK_KEEP_U, PANO_BASE_CHARS, PANO_REM_PER_U, PANO_SUMMIT_CHARS, RELIEF_LOAD_MS, mapToggleZone, panoLabels, dashPattern, dashes, hollowWidths,
+  isSpine, labelAnchor, labelLeadSpots, labelPriority, labelSpots, labelWidthU,
   loopLabelSpots, mapColorKey, placeLabels, pointsAttr, polyLength, reliefHas, reliefRect, reliefShown, SPOT_CHARS, labelLineU, scaleBar, shadeBase, shadeFill,
   shadeRuns, spotSpots, strokeWidthU, subPolyline,
 } from "./trailMapRules";
@@ -137,6 +148,9 @@ function Lift({ l }: { l: TrailMapLift }): JSX.Element {
 /** What the map shows that the legend's second and third rows name: only the marks this map draws. */
 interface LegendHas { natural: boolean; closed: boolean; bowl: boolean; thin: boolean; icy: boolean; forest: boolean; water: boolean }
 
+/** The panorama's legend: the ratings and the lift only (its other marks are painted, not drawn as the plan draws them). */
+const NO_MARKS: LegendHas = { natural: false, closed: false, bowl: false, thin: false, icy: false, forest: false, water: false };
+
 /** The legend, a paper strip joined to the map (so each swatch looks like its mark): three fixed rows, no wrap. Row 1: the rating marks of
  *  the grading in use with their words, then the lift. Row 2: natural, closed, bowl, too thin, icy (the ones this map has). Row 3 (T337):
  *  forest and water, when the relief image shows and draws them (reliefLayers). */
@@ -195,7 +209,9 @@ export function TrailMapPanel(): JSX.Element | null {
   const [failedUrl, setFailedUrl] = useState("");
   const [loadedUrl, setLoadedUrl] = useState("");
   const reliefImg = useRef<HTMLImageElement>(null);
-  const showRelief = map.open && map.ready && reliefShown(relief, failedUrl);
+  // contract 78: not in the Panorama view (no relief <img> there, so no load timer may report it failed)
+  const planView = map.view !== TRAIL_MAP_VIEW.Panorama;
+  const showRelief = map.open && map.ready && planView && reliefShown(relief, failedUrl);
   // T337: where the image sits (the box the texture holds); null = no texture yet: plain paper, no image, no load timer
   const place = showRelief ? reliefRect(map.minX, map.minZ, map.sizeM, map.reliefMinX ?? 0, map.reliefMinZ ?? 0, map.reliefSizeM ?? 0) : null;
   const imgOn = place !== null;
@@ -217,9 +233,35 @@ export function TrailMapPanel(): JSX.Element | null {
     }, RELIEF_LOAD_MS);
     return () => clearTimeout(timer);
   }, [imgOn, relief, loadedUrl]);
+  // Contract 78: the panorama view. The image is C#'s while it shows a build (pano = the URL); a URL that errored or did not load in
+  // RELIEF_LOAD_MS is reported once (C# turns the panorama off for the load and answers with Plan).
+  const panoView = map.view === TRAIL_MAP_VIEW.Panorama;
+  const panoOff = map.panoState === TRAIL_MAP_PANO_STATE.Failed;
+  const pano = map.pano ?? "";
+  const [panoFailedUrl, setPanoFailedUrl] = useState("");
+  const [panoLoadedUrl, setPanoLoadedUrl] = useState("");
+  const panoRef = useRef<HTMLImageElement>(null);
+  const panoOn = map.open && map.ready && panoView && reliefShown(pano, panoFailedUrl);
+  const failPano = (url: string): void => {
+    setPanoFailedUrl(url);
+    hubTriggers.trailMapPanoFailed();
+  };
+  useEffect(() => {
+    if (!map.open && panoFailedUrl) setPanoFailedUrl("");
+  }, [map.open, panoFailedUrl]);
+  useEffect(() => {
+    if (!panoOn || panoLoadedUrl === pano) return undefined;
+    const url = pano;
+    const timer = setTimeout(() => {
+      const img = panoRef.current;
+      if (img && img.complete && img.naturalWidth > 0) setPanoLoadedUrl(url);
+      else failPano(url);
+    }, RELIEF_LOAD_MS);
+    return () => clearTimeout(timer);
+  }, [panoOn, pano, panoLoadedUrl]);
   // the cells only when there is no relief at all (off or failed); while the relief is on but holds no box yet, plain paper (T337)
-  const shadeBg = useMemo(() => (showRelief ? -1 : shadeBase(map.shade, map.grid)), [showRelief, map.shade, map.grid]);
-  const shade = useMemo(() => (showRelief ? [] : shadeRuns(map.shade, map.grid, shadeBg)), [showRelief, map.shade, map.grid, shadeBg]);
+  const shadeBg = useMemo(() => (showRelief || !planView ? -1 : shadeBase(map.shade, map.grid)), [showRelief, planView, map.shade, map.grid]);
+  const shade = useMemo(() => (showRelief || !planView ? [] : shadeRuns(map.shade, map.grid, shadeBg)), [showRelief, planView, map.shade, map.grid, shadeBg]);
   const spots = map.spots ?? [];
   const bar = useMemo(() => scaleBar(map.sizeM, units.lengthImperial, SCALE_MAX_U), [map.sizeM, units.lengthImperial]);
   const has = useMemo<LegendHas>(() => ({
@@ -258,7 +300,7 @@ export function TrailMapPanel(): JSX.Element | null {
         return { x: first[0], y: first[1], chars: SPOT_CHARS, prio: -1, alt, mark: false };
       }),
     ];
-    const reserved: MapRect[] = [NORTH_ZONE];
+    const reserved: MapRect[] = [NORTH_ZONE, mapToggleZone(fs)];
     if (bar) reserved.push({ x: 0, y: 915, w: Math.max(bar.u, 70) + 60, h: 85 });
     // T337: no name on a station or the summit mark (they are what a name points at)
     const keep = (x: number, y: number): MapRect => ({ x: x - MARK_KEEP_U / 2, y: y - MARK_KEEP_U / 2, w: MARK_KEEP_U, h: MARK_KEEP_U });
@@ -276,6 +318,22 @@ export function TrailMapPanel(): JSX.Element | null {
     return Math.max(0, named - labels.filter((k) => k.i < nNames && !!(k.i >= map.trails.length ? map.lifts[k.i - map.trails.length].name : map.trails[k.i].name)).length);
   }, [labels, map.trails, map.lifts]);
 
+  // Contract 78: the panorama's text. The toggle's corner follows the text scale; the lettering itself has a fixed size.
+  const panoLines = map.panoLines ?? [];
+  const panoSpots = map.panoSpots ?? [];
+  // the elevation text's width estimate: "Summit 2,345 m" and "Base 1,400 ft" in characters (a placeholder entry fills only in <LocText>)
+  const summitChars = PANO_SUMMIT_CHARS, baseChars = PANO_BASE_CHARS;
+  const panoPlaced = useMemo(() => (panoOn
+    ? panoLabels(panoLines, panoSpots.map((p) => ({ kind: p.kind, x: p.x, y: p.y, visible: p.visible, chars: p.kind === TRAIL_MAP_PANO_SPOT.Summit ? summitChars : baseChars })),
+      [mapToggleZone(fs)])
+    : []), [panoOn, panoLines, panoSpots, fs, summitChars, baseChars]);
+  // the named lines with a visible point that found no free spot (a line wholly out of view has nothing to name)
+  const panoDropped = useMemo(() => {
+    if (!panoOn) return 0;
+    const shown = new Set(panoPlaced.filter((k) => k.kind !== "spot").map((k) => k.i));
+    return panoLines.filter((l, i) => !!l.name && !shown.has(i) && l.pts.some((v, k) => k % 3 === 2 && (v & 1) !== 0)).length;
+  }, [panoOn, panoPlaced, panoLines]);
+
   if (!map.open) return null;
 
   const e = resortEntries(resorts);
@@ -285,6 +343,8 @@ export function TrailMapPanel(): JSX.Element | null {
   const empty = map.ready && map.trails.length === 0 && map.lifts.length === 0;
   const nTrails = map.trails.length;
   const nNames = nTrails + map.lifts.length;
+  const lost = panoView ? panoDropped : dropped;
+  const R = PANO_REM_PER_U;
 
   return (
     <Panel
@@ -297,12 +357,50 @@ export function TrailMapPanel(): JSX.Element | null {
     >
       <div className={styles.mapStack}>
         <div className={styles.mapBox}>
-          {place && (
+          {panoView && panoOn && <img ref={panoRef} src={pano} className={styles.mapPano} onLoad={() => setPanoLoadedUrl(pano)} onError={() => failPano(pano)} />}
+          {panoView && panoOn && panoPlaced.map((k) => {
+            const style = { left: `${(k.x - k.w / 2) * R}rem`, top: `${(k.y - k.h / 2) * R}rem`, width: `${k.w * R}rem`, height: `${k.h * R}rem`,
+              transform: k.angle !== 0 ? `rotate(${Math.round(k.angle * 10) / 10}deg)` : undefined };
+            if (k.kind === "spot") {
+              const p = panoSpots[k.i];
+              return (
+                <div key={`ps${k.i}`} className={styles.panoSlot} style={style}>
+                  <div className={styles.panoSpot}>
+                    {p.kind === TRAIL_MAP_PANO_SPOT.Summit
+                      ? <LocText entry={HUB_FMT.mapPanoSummit} args={{ M: numArg(p.m, Unit.Height) }} />
+                      : <LocText entry={HUB_FMT.mapPanoBase} args={{ M: numArg(p.m, Unit.Height) }} />}
+                  </div>
+                </div>
+              );
+            }
+            const l = panoLines[k.i];
+            const isLift = l.kind === TRAIL_MAP_PANO_LINE.Lift;
+            // the plan's own row (by entity) for the rating mark's grade and the lift's top station; the line's band without it
+            const r = isLift ? undefined : map.trails.find((x) => sameEntity(x.entity, l.entity));
+            const lift = isLift ? map.lifts.find((x) => sameEntity(x.entity, l.entity)) : undefined;
+            return (
+              <div key={`pn${k.i}`} className={styles.panoSlot} style={style}>
+                <Button focusKey={FOCUS_DISABLED} theme={{ button: isLift ? styles.panoLift : styles.panoName }}
+                  onSelect={() => {
+                    if (isNullEntity(l.entity)) return;
+                    if (isLift) hubTriggers.focusLift(l.entity, lift ? lift.top : l.entity);
+                    else hubTriggers.focusRun(l.entity);
+                  }}>
+                  <div className={styles.mapLabelRow}>
+                    {!isLift && <BandMarker band={r ? r.band : l.band} gradePct={r ? r.gradePct : 0} />}
+                    <div className={styles.mapLabelName}>{l.name}</div>
+                  </div>
+                </Button>
+              </div>
+            );
+          })}
+          {panoView && !panoOn && map.ready && !empty && <div className={styles.mapNote}>{t(HUB_LOC.mapPainting)}</div>}
+          {!panoView && place && (
             <img ref={reliefImg} src={relief} className={styles.mapRelief}
               style={{ left: `${place.left * 5.2}rem`, top: `${place.top * 5.2}rem`, width: `${place.size * 5.2}rem`, height: `${place.size * 5.2}rem` }}
               onLoad={() => setLoadedUrl(relief)} onError={() => failRelief(relief)} />
           )}
-          <svg viewBox={`0 0 ${TRAIL_MAP_UNITS} ${TRAIL_MAP_UNITS}`} className={styles.mapSvg}>
+          {!panoView && <svg viewBox={`0 0 ${TRAIL_MAP_UNITS} ${TRAIL_MAP_UNITS}`} className={styles.mapSvg}>
             {!showRelief && <rect x={0} y={0} width={TRAIL_MAP_UNITS} height={TRAIL_MAP_UNITS} fill={shadeBg >= 0 ? shadeFill(shadeBg) : MAP_COLOR.paper} />}
             {shade.map((s, i) => (
               <rect key={`s${i}`} x={s.c0 * cell} y={s.r * cell} width={(s.c1 - s.c0) * cell + 0.5} height={s.h * cell + 0.5} fill={shadeFill(s.d)} />
@@ -322,8 +420,8 @@ export function TrailMapPanel(): JSX.Element | null {
             {spots.map((p, i) => (p.kind === TRAIL_MAP_SPOT.Summit
               ? <polygon key={`h${i}`} points={`${p.x},${p.y - 9} ${p.x - 8},${p.y + 6} ${p.x + 8},${p.y + 6}`} fill={MAP_COLOR.lift} stroke={MAP_COLOR.edge} strokeWidth={2} />
               : null))}
-          </svg>
-          {labels.map((k) => {
+          </svg>}
+          {!panoView && labels.map((k) => {
             if (k.i >= nNames) {
               const p = spots[k.i - nNames];
               return (
@@ -357,20 +455,32 @@ export function TrailMapPanel(): JSX.Element | null {
               </div>
             );
           })}
-          {bar && map.ready && (
+          {!panoView && bar && map.ready && (
             <div className={styles.mapScale}>
               <div className={styles.mapScaleText}><Num value={bar.m} unit={Unit.Length} /></div>
               <div className={styles.mapScaleBar} style={{ width: `${bar.u * REM_PER_U}rem` }} />
             </div>
           )}
-          <div className={styles.mapNorth}><div className={styles.mapNorthText}>{t(HUB_LOC.mapNorth)}</div></div>
+          {!panoView && <div className={styles.mapNorth}><div className={styles.mapNorthText}>{t(HUB_LOC.mapNorth)}</div></div>}
+          <div className={styles.mapViewToggle}>
+            <Button focusKey={FOCUS_DISABLED} variant="flat" className={cx(styles.segButton, !panoView && styles.buttonOn)} selected={!panoView}
+              onSelect={() => hubTriggers.trailMapView(TRAIL_MAP_VIEW.Plan)}>
+              {t(HUB_LOC.mapViewPlan)}
+            </Button>
+            <Tip tip={panoOff ? t(HUB_LOC.mapViewOff) : undefined}>
+              <Button focusKey={FOCUS_DISABLED} variant="flat" className={cx(styles.segButton, styles.segButtonNext, panoView && styles.buttonOn)}
+                selected={panoView} disabled={panoOff} onSelect={() => hubTriggers.trailMapView(TRAIL_MAP_VIEW.Panorama)}>
+                {t(HUB_LOC.mapViewPanorama)}
+              </Button>
+            </Tip>
+          </div>
           {!map.ready && <div className={styles.mapNote}>{t(HUB_LOC.mapLoading)}</div>}
           {empty && <div className={styles.mapNote}>{t(HUB_LOC.mapEmpty)}</div>}
         </div>
-        <Legend t={t} scheme={scheme} has={has} />
+        <Legend t={t} scheme={scheme} has={panoView ? NO_MARKS : has} />
         <div className={styles.mapMore}>
-          <div className={styles.mapMoreItem}>{dropped === 1 ? <LocText entry={HUB_FMT.mapNamesOne} args={{}} />
-            : dropped > 1 && <LocText entry={HUB_FMT.mapNames} args={{ N: numArg(dropped, Unit.Integer) }} />}</div>
+          <div className={styles.mapMoreItem}>{lost === 1 ? <LocText entry={HUB_FMT.mapNamesOne} args={{}} />
+            : lost > 1 && <LocText entry={HUB_FMT.mapNames} args={{ N: numArg(lost, Unit.Integer) }} />}</div>
           <div className={styles.mapMoreItem}>{map.more === 1 ? <LocText entry={HUB_FMT.mapMoreOne} args={{}} />
             : map.more > 1 && <LocText entry={HUB_FMT.mapMore} args={{ N: numArg(map.more, Unit.Integer) }} />}</div>
         </div>
