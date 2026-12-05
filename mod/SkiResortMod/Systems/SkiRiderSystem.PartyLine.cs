@@ -6,7 +6,10 @@
 //              SkiPartyRules.RegroupMaxFrames: then the members here board and the others leave the party for good (a split). A member
 //              out of custody leaves its party. A member on its way home (Leaving, HomeWait) holds nobody up. r9: a member that cannot
 //              reach this line soon (on this lift or a far one, in another line, skiing farther than ReachM; PlaceAt) leaves the party at
-//              once, no wait. A party rerouted by Close lift keeps the capped wait (Party.ReroutedAt). SkiPartyRules.GatePlan decides.
+//              once, no wait. r10 (test slot 4 E 5b): a wait counts from the first member ready at its station (WaitAt), so a Close lift
+//              reroute starts it again at the new line after the walk; a member ready only after the cap leaves at once (HereLate); at
+//              the new line, from the arrival (Party.ReroutedAt) for the cap, the gate waits for a member still on its way to the
+//              closed line when it can walk here in time (ViaClosed, FramesToClosed). SkiPartyRules.TimedPlace, then GatePlan, decides.
 //   seats      SkiPartyRules.PlanSeats: a party boards whole, a party larger than the carrier fills an empty one and the rest boards the
 //              next (the boarding episode, Party.BoardingAt), solos fill the seats a party leaves.
 //   leave      one decision per party: the first member that leaves from a line (its deadline, the party's earliest) takes every member
@@ -56,7 +59,9 @@ namespace SkiResortMod.Systems
         private readonly List<Entity> m_GateMembers = new List<Entity>();      // r9: the members of the gate's party (GatePlan order)
         private readonly List<MemberPlace> m_GatePlaces = new List<MemberPlace>();
         private readonly List<GateAct> m_GateActs = new List<GateAct>();
-        private int m_RegroupRerouteHeld;   // r9 review 2: members a rerouted party waits for that the gate drops otherwise (once per wait)
+        private int m_RegroupRerouteHeld;   // r9 review 2, r10: members a rerouted party waits for on their way to the closed line (ViaClosed), once per reroute
+        private int m_RegroupRerouteBoards; // r10: rerouted parties that boarded at the new line inside the hold (with every member that could come)
+        private int m_RegroupWaitMoved;     // r10: waits that moved to the new line with a Close lift reroute (started again there)
         private bool m_GateKnown;     // r9: m_GatePos holds the base of the gate being checked (one Transform read per gate)
         private float3 m_GatePos;
 
@@ -71,7 +76,7 @@ namespace SkiResortMod.Systems
             m_WaitSamples.Clear();
             m_Regroups = m_RegroupWaits = m_RegroupTimeouts = m_PartySplits = m_PartyApart = m_PartyLeaves = m_PartyLeaveSplit = 0;
             m_PartyReroutes = m_PartyHomes = m_PartyHomeTimeouts = m_PartyHomeWaits = 0;
-            m_RegroupUnreachable = m_RegroupReleased = m_RegroupRerouteHeld = 0;
+            m_RegroupUnreachable = m_RegroupReleased = m_RegroupRerouteHeld = m_RegroupRerouteBoards = m_RegroupWaitMoved = 0;
             m_UnreachScratch.Clear();
             m_GateMembers.Clear();
             m_GatePlaces.Clear();
@@ -147,16 +152,39 @@ namespace SkiResortMod.Systems
             m_GateMembers.Clear();
             m_GatePlaces.Clear();
             m_GateKnown = false;
-            bool rerouted = SkiPartyRules.RerouteHolds(p.Rerouted, p.ReroutedAt, now);
+            // r10 (test slot 4 E 5b): a wait that moved here (Close lift rerouted its members) starts again at this first ready member,
+            // so the walk between the lines never counts against the cap. The same wait: no second regroupWaits.
+            bool sameStation = p.WaitAt == baseStation;
+            uint start = SkiPartyRules.WaitStart(p.Waiting, sameStation, p.WaitSince, now);
+            if (p.Waiting && !sameStation)
+            {
+                p.WaitSince = start;
+                p.WaitAt = baseStation;
+                if (p.Rerouted && p.RerouteTo == baseStation)
+                    m_RegroupWaitMoved++;
+            }
+            uint deadline = SkiPartyRules.WaitDeadline(start);
+            // the hold: this is the new line, inside the window from the arrival, and a walk short enough to wait for anyone over it
+            bool rerouteHere = p.RerouteTo == baseStation && SkiPartyRules.RerouteHolds(p.Rerouted, p.ReroutedAt, now);
+            bool hold = rerouteHere && p.RerouteWalk <= SkiPartyRules.RegroupMaxFrames;
+            int held = 0;
             foreach (Entity m in p.Members)
             {
                 MemberPlace at = PlaceAt(m, baseStation, m_ReadyBodies.Contains(m), now);
+                uint toClosed = hold && SkiPartyRules.ViaClosedCandidate(at) ? FramesToClosed(m, p.RerouteFrom, now) : uint.MaxValue;
+                at = SkiPartyRules.TimedPlace(at, m_Riders.TryGetValue(m, out Rider mr) ? mr.ReadyAt : now, now, deadline, hold, toClosed,
+                                              p.RerouteWalk);
+                if (at == MemberPlace.ViaClosed)
+                    held++;
                 m_GateMembers.Add(m);
                 m_GatePlaces.Add(at);
-                if (rerouted && !p.Waiting && SkiPartyRules.GateActOf(at, false) == GateAct.Drop)
-                    m_RegroupRerouteHeld++;
             }
-            SkiPartyRules.GatePlan(m_GatePlaces, rerouted, m_GateActs, out _, out int elsewhere, out _, out _);
+            if (held > p.RerouteHeldPeak)
+            {
+                m_RegroupRerouteHeld += held - p.RerouteHeldPeak;   // r10: each member held once per reroute, waiting or not
+                p.RerouteHeldPeak = held;
+            }
+            SkiPartyRules.GatePlan(m_GatePlaces, m_GateActs, out _, out int elsewhere, out _, out _);
             for (int i = 0; i < m_GateActs.Count; i++)
             {
                 if (m_GateActs[i] == GateAct.Leave)
@@ -173,10 +201,16 @@ namespace SkiResortMod.Systems
             switch (SkiPartyRules.Regroup(readyHere, elsewhere, p.Waiting ? p.WaitSince : now, now, m_PartiesOn))
             {
                 case RegroupDecision.Board:
+                    if (rerouteHere)
+                        m_RegroupRerouteBoards++;   // r10: a rerouted family boards at its new line, every member that could come with it
+                    if (p.RerouteTo == baseStation)
+                        p.Rerouted = false;         // r10: the reroute ends with this boarding (a lap back here is a new wait)
                     EndWait(p, now);
                     StartBoarding(p, baseStation, now);
                     return true;
                 case RegroupDecision.Split:
+                    if (p.RerouteTo == baseStation)
+                        p.Rerouted = false;
                     EndWait(p, now);
                     m_RegroupTimeouts++;
                     SplitOff(p);
@@ -188,6 +222,7 @@ namespace SkiResortMod.Systems
                     {
                         p.Waiting = true;
                         p.WaitSince = now;
+                        p.WaitAt = baseStation;
                         m_RegroupWaits++;
                     }
                     return false;
@@ -368,25 +403,82 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Close lift: the lift a party member is rerouted to, one per party and station per pass (members at one station go to
-        /// one lift). r9 review 2: the party is stamped (ReroutedAt): its regroup gate keeps the capped wait for members still on the way
-        /// to the closed lift or left in its line by the pass budget (SkiPartyRules.RerouteHolds).</summary>
-        private Entity RerouteTarget(Rider r, Entity from, uint now)
+        /// one lift). The party stamp is NoteReroute (r10).</summary>
+        private Entity RerouteTarget(Rider r, Entity from)
         {
             Party p = PartyOfRider(r.Body);
-            if (p != null)
-            {
-                p.Rerouted = true;
-                p.ReroutedAt = now;
-            }
             if (p != null && m_RerouteMemo.TryGetValue((p.Id, from), out Entity memo))
             {
                 m_PartyReroutes++;
                 return memo;
             }
+            // r10: a member rerouted in a later pass (the pass budget, or a skier reaching the closed line later) follows its party's
+            // target while that line still takes riders, so the family never ends at two lifts
+            if (p != null && p.Rerouted && p.RerouteFrom == from && SkiPartyRules.RerouteHolds(true, p.ReroutedAt, m_Simulation.frameIndex) &&
+                Live(p.RerouteTo) && m_BaseLoop.ContainsKey(p.RerouteTo) && AcceptsRiders(p.RerouteTo) && !ClosedForRiders(p.RerouteTo))
+            {
+                m_PartyReroutes++;
+                m_RerouteMemo[(p.Id, from)] = p.RerouteTo;
+                return p.RerouteTo;
+            }
             Entity to = NearestOpenLift(Live(r.Lodge) ? r.Lodge : from, from);
             if (p != null)
                 m_RerouteMemo[(p.Id, from)] = to;
             return to;
+        }
+
+        /// <summary>r9 review 2, r10: Close lift rerouted member <paramref name="r"/> from <paramref name="from"/> to the line of
+        /// <paramref name="to"/>, a walk of <paramref name="walk"/> frames. The party is stamped with the arrival there (ReroutedAt), so the
+        /// hold (SkiPartyRules.RerouteHolds) runs from the arrival, not from the closing. A later member of the same reroute moves the
+        /// arrival on; a new reroute (another line, or after the hold) counts its held members again.</summary>
+        private void NoteReroute(Rider r, Entity from, Entity to, uint walk, uint now)
+        {
+            Party p = PartyOfRider(r.Body);
+            if (p == null)
+                return;
+            uint arrive = now + walk;
+            bool same = p.Rerouted && p.RerouteTo == to && SkiPartyRules.RerouteHolds(true, p.ReroutedAt, now);
+            if (!same)
+                p.RerouteHeldPeak = 0;
+            p.ReroutedAt = same && SkiLiftDayRules.AtOrAfter(p.ReroutedAt, arrive) ? p.ReroutedAt : arrive;
+            p.Rerouted = true;
+            p.RerouteFrom = from;
+            p.RerouteTo = to;
+            p.RerouteWalk = walk;
+        }
+
+        /// <summary>r10: the frames member <paramref name="m"/> needs to reach the line of <paramref name="closed"/> (the closed lift of a
+        /// reroute, where the line pass sends it on), or uint.MaxValue when it will not come there: in that line, until it is ready; skiing,
+        /// the flat distance at the slowest pace; on a lift, the ride left plus the ski down from its top (SkiPartyRules.LiftToLineFrames).
+        /// In another line or on its way home: never. Never either once the lift opened again (its line boards there).</summary>
+        private uint FramesToClosed(Entity m, Entity closed, uint now)
+        {
+            if (!Live(closed) || !ClosedForRiders(closed))
+                return uint.MaxValue;
+            if (m_Riders.TryGetValue(m, out Rider mr))
+            {
+                if (mr.Leaving || mr.HomeWait)
+                    return uint.MaxValue;
+                if (mr.State == CustodyState.Chair || mr.State == CustodyState.DeckSeat)
+                {
+                    if (!m_BaseLoop.TryGetValue(mr.Host, out int l))
+                        return uint.MaxValue;
+                    RideLoop loop = m_Loops[l];
+                    if (!Live(loop.Top) || !EntityManager.HasComponent<Transform>(loop.Top) || !EntityManager.HasComponent<Transform>(closed))
+                        return uint.MaxValue;   // DistanceTo reads 0 m without a Transform: never estimate from that
+                    return SkiPartyRules.LiftToLineFrames(SkiPartyRules.RideLeft(RideFramesOf(loop), mr.BoardedAt, now), DistanceTo(loop.Top, closed));
+                }
+                if (mr.Host == closed && (mr.State == CustodyState.Line || mr.State == CustodyState.Holding))
+                    return SkiLiftDayRules.AtOrAfter(now, mr.ReadyAt) ? 0u : mr.ReadyAt - now;
+                return uint.MaxValue;
+            }
+            if (!OnCustodyVehicle(m))
+                return uint.MaxValue;
+            EntityManager em = EntityManager;
+            if (!em.HasComponent<Transform>(closed))
+                return uint.MaxValue;
+            float d = math.distance(Compose(em, m).m_Position.xz, em.GetComponentData<Transform>(closed).m_Position.xz);
+            return SkiPartyRules.SkiFrames(d);
         }
 
         // ================================================================ the party way home (step 4)
@@ -716,7 +808,8 @@ namespace SkiResortMod.Systems
                    $"\"regroupWaitMax\":{max},\"partySplits\":{m_PartySplits},\"partyApart\":{m_PartyApart},\"partyLeaves\":{m_PartyLeaves}," +
                    $"\"partyLeaveSplit\":{m_PartyLeaveSplit},\"partyReroutes\":{m_PartyReroutes},\"partyHomeWaits\":{m_PartyHomeWaits}," +
                    $"\"partyHomes\":{m_PartyHomes},\"partyHomeTimeouts\":{m_PartyHomeTimeouts}," +
-                   $"\"regroupUnreachable\":{m_RegroupUnreachable},\"regroupReleased\":{m_RegroupReleased},\"regroupRerouteHeld\":{m_RegroupRerouteHeld},";
+                   $"\"regroupUnreachable\":{m_RegroupUnreachable},\"regroupReleased\":{m_RegroupReleased},\"regroupRerouteHeld\":{m_RegroupRerouteHeld}," +
+                   $"\"regroupRerouteBoards\":{m_RegroupRerouteBoards},\"regroupWaitMoved\":{m_RegroupWaitMoved},";
         }
 
         private string PartyLoadJson() =>

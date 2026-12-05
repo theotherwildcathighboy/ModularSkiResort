@@ -11,8 +11,11 @@
 //   regroup    a party boards when every member in custody that can reach this line is ready in it, or after RegroupMaxFrames (then it
 //              splits for good). A member that cannot reach the line soon (PlaceOf / CanReach: on this lift or a far one, in another line,
 //              skiing farther than ReachM) leaves the party at once: no wait for it, no timeout (r9, test slot 3 E). A member on another
-//              lift whose top is near and whose ride ends in time can reach (LiftCanReach). After a Close lift reroute of the party the
-//              gate keeps the old capped wait for every member (RerouteHolds). GatePlan is the one rule the gate applies.
+//              lift whose top is near and whose ride ends in time can reach (LiftCanReach). r10 (test slot 4 E 5b): the wait counts from
+//              the first member ready at this station (WaitStart: a Close lift reroute starts it again at the new line, after the walk);
+//              a member here that is ready only after the cap leaves at once (HereLate); during a reroute hold the gate waits for a member
+//              still on its way to the closed line only when it can walk here in time (ViaClosed, RerouteHolds). TimedPlace, then
+//              GatePlan, is the one rule the gate applies.
 //   skiing     party deadline, skill and speed are the members' minimum; one route pick per party and place (CacheHit).
 //   load       parties are rebuilt only from day riders of one household at one lodge that can meet (GroupByHousehold, CanMeet: the same
 //              carrier or line, or carriers of one lift within MeetM); a skier of the save joins its household at its next line when a
@@ -52,6 +55,8 @@ namespace SkiResortMod.Systems
         GoingHome = 6,     // Leaving or HomeWait: holds nobody up
         Gone = 7,          // out of custody
         OnLiftNear = 8,    // on a carrier of another lift whose top is within ReachM and whose ride and ski down fit the cap (LiftCanReach)
+        HereLate = 9,      // (r10) in this line, but ready only after the wait's cap (TimedPlace): it cannot board with the party
+        ViaClosed = 10,    // (r10) Close lift: on its way to the closed line, then the walk here, in time for the wait (TimedPlace)
     }
 
     /// <summary>What the regroup gate does with one member (GatePlan, r9). Ready: it boards now. Ignore: on its way home. Wait: the party
@@ -325,7 +330,48 @@ namespace SkiResortMod.Systems
         /// ski down: far over the cap), one in another line boards there, one skiing far comes too late. Slot 3 E: 8 of 12 waits after a
         /// reload ran to the cap on such members.</summary>
         public static bool CanReach(MemberPlace p) =>
-            p == MemberPlace.HereNotReady || p == MemberPlace.SkiingNear || p == MemberPlace.OnLiftNear;
+            p == MemberPlace.HereNotReady || p == MemberPlace.SkiingNear || p == MemberPlace.OnLiftNear || p == MemberPlace.ViaClosed;
+
+        /// <summary>Where a party's regroup wait at a line counts from (r10, test slot 4 E 5b): the old start while it waits at this
+        /// station, else now. A wait that moves to another station (Close lift rerouted the members that waited) starts again at the first
+        /// member ready there, so the walk between the lines never counts against the cap.</summary>
+        public static uint WaitStart(bool waiting, bool sameStation, uint waitSince, uint now) =>
+            waiting && sameStation ? waitSince : now;
+
+        /// <summary>The last frame a member may arrive for the wait that started at <paramref name="waitStart"/> (the cap).</summary>
+        public static uint WaitDeadline(uint waitStart) => waitStart + RegroupMaxFrames;
+
+        /// <summary>Arrival frame <paramref name="arriveAt"/> is at or before <paramref name="deadline"/> (wrap-safe).</summary>
+        public static bool InTime(uint arriveAt, uint deadline) => (int)(deadline - arriveAt) >= 0;
+
+        /// <summary>A member still on its way to the closed line of a Close lift reroute (<paramref name="toClosedFrames"/> to get there,
+        /// uint.MaxValue when it cannot) reaches the new line by <paramref name="deadline"/> after the walk of <paramref name="walkFrames"/>
+        /// (r10).</summary>
+        public static bool ViaClosedInTime(uint toClosedFrames, uint walkFrames, uint now, uint deadline)
+        {
+            if (toClosedFrames == uint.MaxValue)
+                return false;
+            ulong need = (ulong)toClosedFrames + walkFrames;
+            return need <= RegroupMaxFrames && InTime(now + (uint)need, deadline);
+        }
+
+        /// <summary>The places a Close lift hold looks at again (TimedPlace): those that cannot reach this line directly.</summary>
+        public static bool ViaClosedCandidate(MemberPlace p) =>
+            p == MemberPlace.OnLift || p == MemberPlace.OtherLine || p == MemberPlace.SkiingFar;
+
+        /// <summary>The place with time (r10, test slot 4 E 5b). A member in this line whose ready frame <paramref name="readyAt"/> is after
+        /// the wait's <paramref name="deadline"/> is HereLate: it cannot board with the party, so it leaves at once instead of a timeout.
+        /// During a Close lift hold (<paramref name="hold"/>, this is the new line) a member that cannot reach directly (ViaClosedCandidate)
+        /// but can reach the closed line and walk here in time is ViaClosed (the gate waits for it). Any other place stays.</summary>
+        public static MemberPlace TimedPlace(MemberPlace p, uint readyAt, uint now, uint deadline, bool hold, uint toClosedFrames,
+                                             uint walkFrames)
+        {
+            if (p == MemberPlace.HereNotReady)
+                return InTime(readyAt, deadline) ? p : MemberPlace.HereLate;
+            if (hold && ViaClosedCandidate(p) && ViaClosedInTime(toClosedFrames, walkFrames, now, deadline))
+                return MemberPlace.ViaClosed;
+            return p;
+        }
 
         /// <summary>The frames to ski <paramref name="m"/> meters at the slowest pace (SkiCarrierRules.SpeedMps[0], 60 frames a second).</summary>
         public static uint SkiFrames(float m) => m <= 0f ? 0u : (uint)math.ceil(m / SkiCarrierRules.SpeedMps[0] * 60f);
@@ -353,36 +399,47 @@ namespace SkiResortMod.Systems
             return (ulong)rideLeftFrames + SkiFrames(topToLineM) <= RegroupMaxFrames;
         }
 
-        /// <summary>A Close lift reroute of the party (stamped at <paramref name="reroutedAt"/>) still holds: the gate keeps the old capped
-        /// wait for every member, because a member skiing down to the closed lift or left in its line by the pass budget follows (r9
-        /// review 2). It holds for RegroupMaxFrames; a stamp after <paramref name="now"/> holds too (wrap-safe).</summary>
+        /// <summary>The frames from a lift carrier to a line (r10): the ride left plus the ski down from the top at the slowest pace
+        /// (<paramref name="topToLineM"/> flat), uint.MaxValue for an unknown distance.</summary>
+        public static uint LiftToLineFrames(uint rideLeftFrames, float topToLineM)
+        {
+            if (!(topToLineM >= 0f) || float.IsInfinity(topToLineM))
+                return uint.MaxValue;
+            ulong f = (ulong)rideLeftFrames + SkiFrames(topToLineM);
+            return f >= uint.MaxValue ? uint.MaxValue : (uint)f;
+        }
+
+        /// <summary>A Close lift reroute of the party still holds (r9 review 2, r10): <paramref name="reroutedAt"/> is the arrival at the new
+        /// line (the reroute frame plus the walk). From then on, for RegroupMaxFrames, the gate at the new line waits for a member still on
+        /// its way to the closed line when it can walk here in time (TimedPlace: ViaClosed). A stamp after <paramref name="now"/> holds
+        /// (wrap-safe): the members are still walking.</summary>
         public static bool RerouteHolds(bool rerouted, uint reroutedAt, uint now) =>
             rerouted && (int)(now - reroutedAt) < (int)RegroupMaxFrames;
 
-        /// <summary>What the gate does with a member at <paramref name="p"/> (GatePlan). <paramref name="rerouted"/> (RerouteHolds): a member
-        /// that cannot reach is waited for (capped) instead of dropped.</summary>
-        public static GateAct GateActOf(MemberPlace p, bool rerouted)
+        /// <summary>What the gate does with a member at <paramref name="p"/> (GatePlan): wait only for one that can reach (CanReach). r10: a
+        /// Close lift reroute no longer waits for every member. It waits for the members TimedPlace finds in time (ViaClosed).</summary>
+        public static GateAct GateActOf(MemberPlace p)
         {
             switch (p)
             {
                 case MemberPlace.ReadyHere: return GateAct.Ready;
                 case MemberPlace.GoingHome: return GateAct.Ignore;
                 case MemberPlace.Gone: return GateAct.Leave;
-                default: return CanReach(p) || rerouted ? GateAct.Wait : GateAct.Drop;
+                default: return CanReach(p) ? GateAct.Wait : GateAct.Drop;
             }
         }
 
         /// <summary>The regroup gate's plan for one party (r9 review 4): one act per member in <paramref name="acts"/> (GateActOf) and the
         /// counts. <paramref name="wait"/> is Regroup's "elsewhere". SkiRiderSystem.RegroupGate applies exactly this: Leave and Drop
         /// members leave the party, then Regroup decides with ready and wait.</summary>
-        public static void GatePlan(IReadOnlyList<MemberPlace> at, bool rerouted, List<GateAct> acts, out int ready, out int wait,
-                                    out int drop, out int leave)
+        public static void GatePlan(IReadOnlyList<MemberPlace> at, List<GateAct> acts, out int ready, out int wait, out int drop,
+                                    out int leave)
         {
             acts.Clear();
             ready = wait = drop = leave = 0;
             foreach (MemberPlace p in at)
             {
-                GateAct a = GateActOf(p, rerouted);
+                GateAct a = GateActOf(p);
                 acts.Add(a);
                 if (a == GateAct.Ready) ready++;
                 else if (a == GateAct.Wait) wait++;
