@@ -6,6 +6,8 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
+using System.Linq;
 using System.IO;
 using SkiResortMod.Systems;
 using Unity.Mathematics;
@@ -114,6 +116,30 @@ namespace PanoramaBatch
             { "fixedGrip", "Fixed-grip" }, { "detachable", "Detachable" }, { "gondola", "Gondola" }, { "tram", "Tram" },
         };
 
+        /// <summary>T352a host stand-ins for what the game reads from the catalog (SkiCatalog SeatsPerCarrier and SpeedMps by type).</summary>
+        private static readonly Dictionary<string, (int Seats, float Speed)> TypeSeats = new Dictionary<string, (int, float)>
+        {
+            { "fixedGrip", (3, 2.2f) }, { "detachable", (4, 5f) }, { "gondola", (8, 5.5f) }, { "tram", (100, 10f) },
+        };
+
+        /// <summary>T352a: a lift's capacity per hour in a scene: the area's capacity (extras.json) shared by seats x speed / length, so the
+        /// rows sum to the area's figure as the game's do. -1 = the scene has no capacity (a dash).</summary>
+        public static float[] LiftCapacities(Scene s)
+        {
+            var cap = new float[s.Lifts.Count];
+            float sum = 0f;
+            for (int i = 0; i < cap.Length; i++)
+            {
+                LiftIn l = s.Lifts[i];
+                (int seats, float speed) = l.Type != null && TypeSeats.TryGetValue(l.Type, out var t) ? t : (0, 0f);
+                cap[i] = seats > 0 ? seats * speed / math.max(1f, math.distance(l.Base, l.Top)) : -1f;
+                sum += math.max(0f, cap[i]);
+            }
+            for (int i = 0; i < cap.Length; i++)
+                cap[i] = s.CapacityPerHour >= 0f && cap[i] >= 0f && sum > 0f ? s.CapacityPerHour * cap[i] / sum : -1f;
+            return cap;
+        }
+
         /// <summary>The band's facts from a scene, as the hub fills them in game: the lift types, the area's capacity and snowmaking from
         /// extras.json (the game's "no value" dash when the scene has none).</summary>
         public static PosterRules.Facts FactsOf(Scene s, Field f, out float summit, out float base_)
@@ -137,13 +163,16 @@ namespace PanoramaBatch
                     base_ = math.min(base_, h);
                 }
             }
+            float[] caps = LiftCapacities(s);
+            int liftNo = 0;
             foreach (LiftIn l in s.Lifts)
             {
                 float hb = f.Height(l.Base.x, l.Base.y), ht = f.Height(l.Top.x, l.Top.y);
                 summit = math.max(summit, math.max(hb, ht));
                 base_ = math.min(base_, math.min(hb, ht));
                 float len = math.length(new float3(l.Top.x - l.Base.x, ht - hb, l.Top.y - l.Base.y));
-                fx.Lifts.Add(new PosterRules.LiftRow { Name = l.Name ?? "", Type = l.Type != null && TypeWords.TryGetValue(l.Type, out string tw) ? tw : "–", Length = len < 1000f ? $"{len:#,0} m" : $"{len / 1000f:0.0} km", Ride = $"{Math.Max(1, Math.Round(len / 5f / 60f))} min" });
+                fx.Lifts.Add(new PosterRules.LiftRow { Name = l.Name ?? "", Type = l.Type != null && TypeWords.TryGetValue(l.Type, out string tw) ? (TypeSeats.TryGetValue(l.Type, out var ts) ? PosterRules.TypeText("{SEATS}-seat {TYPE}", tw, ts.Seats) : tw) : "–", Length = len < 1000f ? $"{len:#,0} m" : $"{len / 1000f:0.0} km", Ride = $"{Math.Max(1, Math.Round(len / 5f / 60f))} min",
+                    Capacity = PosterRules.CapacityText("{CAP}/h", caps[liftNo++], CultureInfo.InvariantCulture, "–") });
             }
             string[] values = { Height(summit), Height(base_), Height(summit - base_), longest < 1000f ? $"{longest:#,0} m" : $"{longest / 1000f:0.0} km",
                 s.Trails.Count.ToString(), s.Lifts.Count.ToString(),
@@ -337,6 +366,101 @@ namespace PanoramaBatch
 
         private static int[] s_Bases;
 
+        /// <summary>PT-cap (T352a): the lift table's capacity column. The shown rows' capacities add up to the Uphill capacity cell within
+        /// rounding (half a unit per row), a lift without a rider shows a dash, and the type text carries the seat count.</summary>
+        public static void CapTests(Scene scene, Action<bool, string, string> check)
+        {
+            PosterRules.Facts fx = FactsOf(scene, Field.Of(scene.Main, scene.Back), out _, out _);
+            PosterRules.BandLayout b = PosterRules.PlanBand(fx, PosterRules.PosterW);
+            double sum = 0;
+            int cells = 0, dashes = 0, seatTexts = 0;
+            for (int i = 0; i < b.LiftShown; i++)
+            {
+                string c = fx.Lifts[i].Capacity;
+                if (c == "–")
+                    dashes++;
+                else if (double.TryParse(c.Replace("/h", "").Replace(",", ""), NumberStyles.Float, CultureInfo.InvariantCulture, out double v))
+                {
+                    sum += v;
+                    cells++;
+                }
+                if (System.Text.RegularExpressions.Regex.IsMatch(fx.Lifts[i].Type, @"^\d+-seat [a-z-]+$"))
+                    seatTexts++;
+            }
+            string total = fx.StatValue[6].Replace("/h", "").Replace(",", "");
+            if (b.LiftMore)
+                check(true, "PT-cap", $"{scene.Name}: a \"more lifts\" row shows, so the rows need not reach the total");
+            else if (double.TryParse(total, NumberStyles.Float, CultureInfo.InvariantCulture, out double tv))
+                check(Math.Abs(sum - tv) <= 0.5 * cells + 0.5, "PT-cap", $"{scene.Name}: the {cells} capacity cells sum to {sum:#,0}/h, the Uphill capacity cell says {tv:#,0}/h");
+            else
+                check(cells == 0, "PT-cap", $"{scene.Name}: no capacity in the scene, so every lift shows a dash ({cells} numbers)");
+            check(seatTexts == b.LiftShown, "PT-cap", $"{scene.Name}: every shown lift's type text carries its seat count ({seatTexts} of {b.LiftShown})");
+            check(PosterRules.CapacityText("{CAP}/h", -1f, CultureInfo.InvariantCulture, "–") == "–" && PosterRules.CapacityText("{CAP}/h", 2400f, CultureInfo.InvariantCulture, "–") == "2,400/h"
+                && PosterRules.TypeText("{SEATS}-seat {TYPE}", "Detachable", 6) == "6-seat detachable" && PosterRules.TypeText("{SEATS}-seat {TYPE}", "Tram", 0) == "Tram",
+                "PT-cap", "capacity text: a dash for -1, thousands separator; type text: seats and a lower case word, the plain word without seats");
+            check(dashes + cells == b.LiftShown, "PT-cap", $"{scene.Name}: every shown row has a capacity cell ({cells} numbers, {dashes} dashes)");
+        }
+
+        /// <summary>PB-space (T352a): the painted building footprints keep their gap. For every pair of buildings (and every building and lift
+        /// station) within NeighborM, the painted half extents along the line between the centers plus the gap fit the distance, unless the
+        /// true sizes already do not (then the building paints at true size, k = 1). Buildings never moved. The gap in poster pixels is an
+        /// estimate from the content's extent (the painting spans about 76 % of the poster width).</summary>
+        public static void SpaceTests(Prepared p, Action<bool, string, string> check, Action<string> info)
+        {
+            var bs = p.S.Buildings;
+            int n = bs.Count, pairs = 0, tight = 0, bad = 0, grown = 0;
+            float minGap = float.MaxValue;
+            for (int i = 0; i < n; i++)
+                if (p.BuildingK[i] > 1.0001f)
+                    grown++;
+            float stK = PanoramaRules.BuildingExaggeration(17f, false);
+            for (int i = 0; i < n; i++)
+            {
+                BuildingIn a = bs[i];
+                float2 pa = new float2(a.X, a.Z);
+                for (int j = i + 1; j < n + p.Stations.Count; j++)
+                {
+                    bool st = j >= n;
+                    float2 pb = st ? p.Stations[j - n].P : new float2(bs[j].X, bs[j].Z);
+                    float wb = st ? 17f : bs[j].W, db = st ? 11f : bs[j].D, ab = st ? p.Stations[j - n].AngDeg : bs[j].AngleDeg, kb = st ? stK : p.BuildingK[j];
+                    if (math.abs(pa.x - pb.x) >= PanoramaRules.NeighborM || math.abs(pa.y - pb.y) >= PanoramaRules.NeighborM)
+                        continue;
+                    pairs++;
+                    float dist = math.distance(pa, pb);
+                    float2 u = dist > 1e-3f ? (pb - pa) / dist : new float2(1f, 0f);
+                    float gap = dist - PanoramaRules.HalfExtentAlong(u, a.W * p.BuildingK[i], a.D * p.BuildingK[i], a.AngleDeg) - PanoramaRules.HalfExtentAlong(u, wb * kb, db * kb, ab);
+                    float need = PanoramaRules.SpacingGap(math.min(a.W, a.D) * p.BuildingK[i], math.min(wb, db) * kb);
+                    if (gap >= need - 0.01f)
+                    {
+                        minGap = math.min(minGap, gap);
+                        continue;
+                    }
+                    // too tight: only allowed when nothing can shrink any more (true size)
+                    bool atTrue = p.BuildingK[i] <= 1.0001f && (st || p.BuildingK[j] <= 1.0001f);
+                    if (atTrue)
+                        tight++;
+                    else
+                        bad++;
+                }
+            }
+            float span = math.max(p.ContentMax.x - p.ContentMin.x, p.ContentMax.y - p.ContentMin.y);
+            float pxPerM = PosterRules.PosterW * 0.76f / math.max(span, 1f);
+            info($"PB-space {p.S.Name}: {n} buildings, {grown} painted above true size, {pairs} close pairs, {tight} pairs tight at true size, smallest painted gap {(minGap == float.MaxValue ? 0f : minGap):F1} m, {PanoramaRules.SpacingGapM * pxPerM:F1} px per {PanoramaRules.SpacingGapM} m at 4096 (estimate)");
+            check(bad == 0, "PB-space", $"{p.S.Name}: every close pair keeps its painted gap unless both paint at true size ({bad} pairs short)");
+            check(PanoramaRules.SpacingGapM * pxPerM >= 2f, "PB-space", $"{p.S.Name}: the minimum gap is at least 2 px on the poster ({PanoramaRules.SpacingGapM * pxPerM:F1} px)");
+            // the pure pair rule: two lodges 40 m apart shrink to fit, true size is the floor, a fixed station keeps its box, a far pair is untouched
+            float2 r = PanoramaRules.SpacingPair(new float2(0f, 0f), 30f, 20f, 0f, 2.4f, new float2(40f, 0f), 30f, 20f, 0f, 2.4f, false);
+            float hA = PanoramaRules.HalfExtentAlong(new float2(1f, 0f), 30f * r.x, 20f * r.x, 0f), hB = PanoramaRules.HalfExtentAlong(new float2(1f, 0f), 30f * r.y, 20f * r.y, 0f);
+            check(r.x < 2.4f && r.x >= 1f && r.y < 2.4f && hA + hB + PanoramaRules.SpacingGap(20f * r.x, 20f * r.y) <= 40.01f, "PB-space", $"two lodges 40 m apart shrink (k {r.x:F2}, {r.y:F2}) to keep the gap");
+            float2 tt = PanoramaRules.SpacingPair(new float2(0f, 0f), 30f, 20f, 0f, 2.4f, new float2(20f, 0f), 30f, 20f, 0f, 2.4f, false);
+            check(tt.x == 1f && tt.y == 1f, "PB-space", "two lodges closer than their true size allows paint at true size (k = 1), never below");
+            float2 fs = PanoramaRules.SpacingPair(new float2(0f, 0f), 30f, 20f, 0f, 2.4f, new float2(50f, 0f), 17f, 11f, 0f, 2.2f, true);
+            check(fs.y == 2.2f && fs.x < 2.4f && fs.x >= 1f, "PB-space", $"a lift station keeps its painted box, the building gives way (k {fs.x:F2})");
+            float2 far = PanoramaRules.SpacingPair(new float2(0f, 0f), 30f, 20f, 0f, 2.4f, new float2(190f, 0f), 30f, 20f, 0f, 2.4f, false);
+            check(far.x == 2.4f && far.y == 2.4f, "PB-space", "a pair far apart keeps its exaggeration");
+            check(PanoramaRules.LodgeScale == 2.4f, "PB-space", "the lodge scale is 2.4");
+        }
+
         public static int[] FontBases() => s_Bases;
 
         /// <summary>PT-1..PT-4: the pure rules (file name, sizes, band layout, lettering). No fonts needed.</summary>
@@ -364,9 +488,12 @@ namespace PanoramaBatch
             check(PosterRules.MemoryMb(p) < 1024f, "PT-2", $"poster working memory under 1 GB (estimate {PosterRules.MemoryMb(p):F0} MB; no labels {PosterRules.MemoryMb(pn):F0} MB)");
 
             PosterRules.BandLayout b = PosterRules.MetricsOf(p.W);
-            bool even = math.abs(b.TitleX - b.Margin) < 0.01f && math.abs(b.StatsX - b.TitleX - b.ColW - b.Gutter) < 0.01f && math.abs(b.KeyX - b.StatsX - b.ColW - b.Gutter) < 0.01f
-                && math.abs(b.LiftsX - b.KeyX - b.ColW - b.Gutter) < 0.01f && math.abs(b.LiftsX + b.ColW - (p.W - b.Margin)) < 0.5f;
-            check(even, "PT-3", $"four even band columns ({b.ColW:F0} px) across the full width between the margins");
+            bool even = math.abs(b.TitleX - b.Margin) < 0.01f && math.abs(b.StatsX - b.TitleX - b.TitleW - b.Gutter) < 0.01f && math.abs(b.KeyX - b.StatsX - b.ColW - b.Gutter) < 0.01f
+                && math.abs(b.LiftsX - b.KeyX - b.KeyW - b.Gutter) < 0.01f && math.abs(b.LiftsX + b.LiftsW - (p.W - b.Margin)) < 0.5f
+                && math.abs(b.TitleW / b.ColW - PosterRules.TitleShare) < 1e-4f && math.abs(b.LiftsW / b.ColW - PosterRules.LiftsShare) < 1e-4f;
+            check(even, "PT-3", $"four band columns in the shares {PosterRules.TitleShare} : 1 : {PosterRules.KeyShare} : {PosterRules.LiftsShare} ({b.TitleW:F0}, {b.ColW:F0}, {b.KeyW:F0}, {b.LiftsW:F0} px) across the full width between the margins");
+            check(math.abs(PosterRules.LiftShares1.Sum() - 1f) < 1e-4f && math.abs(PosterRules.LiftShares2.Sum() - 1f) < 1e-4f
+                && math.abs(PosterRules.TitleShare + PosterRules.StatsShare + PosterRules.KeyShare + PosterRules.LiftsShare - 4f) < 1e-4f, "PT-3", "the band's and the lift table's column shares add up (4 and 1)");
             PosterRules.Facts SampleFacts(int lifts)
             {
                 var f = new PosterRules.Facts();
@@ -374,7 +501,7 @@ namespace PanoramaBatch
                     f.Key.Add(new PosterRules.KeyRow { Shape = PosterRules.MarkCircle, Word = "x" });
                 f.Services.Add("Lodges: 2");
                 for (int i = 0; i < lifts; i++)
-                    f.Lifts.Add(new PosterRules.LiftRow { Name = "Lift " + i, Type = "Gondola", Length = "1.0 km", Ride = "4 min" });
+                    f.Lifts.Add(new PosterRules.LiftRow { Name = "Lift " + i, Type = "8-seat gondola", Length = "1.0 km", Ride = "4 min", Capacity = "2,400/h" });
                 return f;
             }
             PosterRules.BandLayout b5 = PosterRules.PlanBand(SampleFacts(5), PosterRules.PosterW), b12 = PosterRules.PlanBand(SampleFacts(12), PosterRules.PosterW),

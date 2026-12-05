@@ -123,6 +123,7 @@ namespace SkiResortMod.Systems
                 HeadType = Hub("TRAIL_MAP_EXPORT_HEAD[Type]", "Type"),
                 HeadLength = Hub("LIFT_LENGTH", "Length"),
                 HeadRide = Hub("LIFT_RIDE", "Ride time"),
+                HeadCapacity = Hub("LIFT_CAPACITY", "Capacity"),
             };
             string moreFmt = Hub("TRAIL_MAP_EXPORT_FMT[MoreLifts]", "{N} more lifts");
             f.MoreLifts = n => moreFmt.Replace("{N}", n.ToString("#,0", System.Globalization.CultureInfo.InvariantCulture));
@@ -235,6 +236,7 @@ namespace SkiResortMod.Systems
                 f.Services.Add(Hub("TRAIL_MAP_FMT[Lit]", "Lit trails: {N}").Replace("{N}", lit.ToString("#,0", inv)));
             // the lift table: the map's lifts in the map's order
             string rideFmt = Hub("TRAIL_MAP_EXPORT_FMT[Ride]", "{M} min");
+            string seatsFmt = Hub("TRAIL_MAP_EXPORT_FMT[Seats]", "{SEATS}-seat {TYPE}"), capFmt = Hub("TRAIL_MAP_FMT[Capacity]", "{CAP}/h");
             foreach (MapLift ml in m_MapLifts)
             {
                 LiftStats l = default;
@@ -248,9 +250,11 @@ namespace SkiResortMod.Systems
                 f.Lifts.Add(new PosterRules.LiftRow
                 {
                     Name = ml.Name ?? "",
-                    Type = found && !string.IsNullOrEmpty(l.Type) ? Hub($"LIFT_TYPE[{l.Type}]", l.Type) : dash,
+                    Type = found && !string.IsNullOrEmpty(l.Type) ? PosterRules.TypeText(seatsFmt, Hub($"LIFT_TYPE[{l.Type}]", l.Type), l.Seats) : dash,
                     Length = found && l.LengthM > 0f ? DisplayUnits.LengthText(l.LengthM, imperial) : dash,
                     Ride = found && l.RideTimeS > 0f ? rideFmt.Replace("{M}", math.max(1f, math.round(l.RideTimeS / 60f)).ToString("0", inv)) : dash,
+                    // T352a: the hub's capacity (-1 = no chair rides or no power: a dash, HubRules.LiftCapacityShown)
+                    Capacity = PosterRules.CapacityText(capFmt, found ? l.CapacityPerHour : -1f, inv, dash),
                 });
             }
             return f;
