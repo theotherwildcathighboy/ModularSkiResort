@@ -203,7 +203,7 @@ namespace SkiResortMod.Systems
             Finish(upload: false);
             try
             {
-                m_Live?.Unbind();
+                m_Live?.Unbind(TrailMapLiveImage.Name);
             }
             catch (Exception)
             {
@@ -420,9 +420,8 @@ namespace SkiResortMod.Systems
         [MethodImpl(MethodImplOptions.NoInlining)]
         private void BindLive()
         {
-            if (m_Live == null)
-                m_Live = new TrailMapLiveImage();
-            m_Live.Bind(m_Texture);
+            m_Live = TrailMapLiveImage.Shared;
+            m_Live.Bind(TrailMapLiveImage.Name, m_Texture);
         }
 
         private static double Ms(long ticks) => ticks * 1000.0 / Stopwatch.Frequency;

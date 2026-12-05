@@ -63,6 +63,13 @@ namespace SkiResortMod.Systems
         /// <summary>The light grids' cells per side at most (LightGrid.Build: extent / 640 main, / 320 backdrop): the parallel jobs are
         /// scheduled over this many rows and the rows past the grid return at once.</summary>
         public const int LightMainMaxRows = 642, LightBackMaxRows = 322, RasterMaxRows = RasterMaxCells + 2;
+        /// <summary>Overlay line kinds and point flags (OvLines records; bindings.ts TrailMapPanoLine).</summary>
+        public const int LineTrail = 0, LineLift = 1, FlagVisible = 1, FlagOpen = 2;
+        /// <summary>Spot kinds (OvSpots records; bindings.ts): the summit, the base.</summary>
+        public const int SpotSummit = 0, SpotBase = 1;
+        /// <summary>A trail's spine is sampled every OverlayStepM (m), at most OverlayMaxPts points per trail (longer trails step wider).</summary>
+        public const float OverlayStepM = 15f;
+        public const int OverlayMaxPts = 120;
     }
 
     // ---- records ---------------------------------------------------------------------------------------------------------------------
@@ -2023,13 +2030,6 @@ namespace SkiResortMod.Systems
 
         // ==== P1: the overlay for the hub (no host twin) ===================================================================================
 
-        /// <summary>Overlay line kinds and point flags (OvLines records; bindings.ts TrailMapPanoLine).</summary>
-        public const int LineTrail = 0, LineLift = 1, FlagVisible = 1, FlagOpen = 2;
-        /// <summary>Spot kinds (OvSpots records; bindings.ts): the summit, the base.</summary>
-        public const int SpotSummit = 0, SpotBase = 1;
-        /// <summary>A trail's spine is sampled every OverlayStepM (m), at most OverlayMaxPts points per trail (longer trails step wider).</summary>
-        public const float OverlayStepM = 15f;
-        public const int OverlayMaxPts = 120;
 
         private static int2 MapUnits(in PanoramaRules.View v, float2 s) =>
             new int2((int)math.round(math.clamp(s.x / v.Width, 0f, 1f) * TrailMapRules.MapUnits), (int)math.round(math.clamp(s.y / v.Height, 0f, 1f) * TrailMapRules.MapUnits));
@@ -2055,9 +2055,9 @@ namespace SkiResortMod.Systems
                 float total = 0f;
                 for (int i = 0; i < segs; i++)
                     total += math.distance(Pts.Get(tr.First + i), Pts.Get(tr.First + (i + 1) % n));
-                float step = math.max(OverlayStepM, total / OverlayMaxPts);
+                float step = math.max(PanoramaPasses.OverlayStepM, total / PanoramaPasses.OverlayMaxPts);
                 int head = OvLines.Count;
-                OvLines.Add(LineTrail);
+                OvLines.Add(PanoramaPasses.LineTrail);
                 OvLines.Add(t);
                 OvLines.Add(0f);
                 int count = 0;
@@ -2074,7 +2074,7 @@ namespace SkiResortMod.Systems
                         int2 m = MapUnits(v, s.xy);
                         OvLines.Add(m.x);
                         OvLines.Add(m.y);
-                        OvLines.Add((vis ? FlagVisible : 0) | (open ? FlagOpen : 0));
+                        OvLines.Add((vis ? PanoramaPasses.FlagVisible : 0) | (open ? PanoramaPasses.FlagOpen : 0));
                         count++;
                     }
                 }
@@ -2084,7 +2084,7 @@ namespace SkiResortMod.Systems
             for (int l = 0; l < Lifts.Count; l++)
             {
                 int n = GeoCount(l);
-                OvLines.Add(LineLift);
+                OvLines.Add(PanoramaPasses.LineLift);
                 OvLines.Add(l);
                 OvLines.Add(n);
                 for (int i = 0; i < n; i++)
@@ -2092,7 +2092,7 @@ namespace SkiResortMod.Systems
                     int2 m = MapUnits(v, GeoS(l, i));
                     OvLines.Add(m.x);
                     OvLines.Add(m.y);
-                    OvLines.Add(GeoVis(l, i) ? FlagVisible : 0);
+                    OvLines.Add(GeoVis(l, i) ? PanoramaPasses.FlagVisible : 0);
                 }
             }
             // the summit: the highest ground the frame shows inside the resort's depth
@@ -2107,7 +2107,7 @@ namespace SkiResortMod.Systems
                 at = new float2(Wx.Get(i), Wz.Get(i));
             }
             if (best > float.MinValue)
-                AddSpot(v, SpotSummit, PanoramaRules.Project(ref FTab, ref CTab, v, at.x, at.y, best), best, true);
+                AddSpot(v, PanoramaPasses.SpotSummit, PanoramaRules.Project(ref FTab, ref CTab, v, at.x, at.y, best), best, true);
             // the base: the bottom station with the most other bottom stations within 200 m (ties: the lowest)
             float baseH = float.MaxValue;
             float2 baseAt = default;
@@ -2132,7 +2132,7 @@ namespace SkiResortMod.Systems
             if (baseH < float.MaxValue)
             {
                 float3 s = PanoramaRules.Project(ref FTab, ref CTab, v, baseAt.x, baseAt.y, baseH);
-                AddSpot(v, SpotBase, s, baseH, PointVisible(v, s));
+                AddSpot(v, PanoramaPasses.SpotBase, s, baseH, PointVisible(v, s));
             }
         }
 
@@ -2145,10 +2145,5 @@ namespace SkiResortMod.Systems
             OvSpots.Add(math.round(m));
             OvSpots.Add(vis ? 1f : 0f);
         }
-
-        // ==== upload ====================================================================================================================
-
-        /// <summary>One texture pixel as packed RGBA (TrailMapRules.PackRgba; the caller flips the rows: Texture2D row 0 is the bottom).</summary>
-        public static uint PackPixel(float3 c) => TrailMapRules.PackRgba(c);
     }
 }
