@@ -4,11 +4,15 @@
 //   * Classes (T0-SPIKES S1, the thresholds of tests/TrailSpikes/S1Fit.cs):
 //       corridor = one spine whose ribbon matches the old polygon: |area error| <= 10 %, XOR <= 25 %, Hausdorff <= max(20 m, 1 x mean width);
 //       network  = the same test passed with branches (depth <= 2): one trail per spine, all with m_Source = the old area;
-//       bowl     = fails both, a piste of at least 2,500 m2: a T4 bowl (natural) from the polygon's cells;
+//       wide     = (T333, DECISIONS 770) fails both, a GROOMED piste of at least 2,500 m2: one corridor down the fall line as wide as
+//                  the outline (WideShape, at most the tool's 400 m), groomed, snowmaking and lights kept. Class Corridor, Detail
+//                  WideGroomed;
+//       bowl     = fails both, an ungroomed (natural) piste of at least 2,500 m2, or a groomed one whose wide shape is refused: a T4 bowl
+//                  (natural) from the polygon's cells;
 //       lost     = fails and under 2,500 m2, a cat track that fails, or a bowl the bowl rules refuse. Refunded in full at "Keep trails".
 //     The aspect (route^2 / area) is reported only: a short wide run that matches the ribbon test is still a corridor.
 //   * What carries over: kind and features (snowmaking, lights; a bowl is natural, so a gun or night run that becomes a bowl loses them,
-//     the preview says so), the paid amount (split by trail area over a network, SkiRunBinding.m_PaidAmount and SkiTrail.m_Paid both
+//     the preview says so; since T333 that needs a groomed run whose wide shape the trail rules refuse), the paid amount (split by trail area over a network, SkiRunBinding.m_PaidAmount and SkiTrail.m_Paid both
 //     hold the share, nothing is charged again), the binding flags (paid steps, restored), the name, the rules stamp, the rated band
 //     (W21: pinned in m_Rating with FlagBandPinned until the first geometry edit), the snow (T3 call 8), the glade trees (re-tagged to the
 //     trail that holds them). A converted cat track keeps the graded ground: a trail never writes terrain (check-trail-terrain).
@@ -168,6 +172,32 @@ namespace SkiResortMod.Systems
                 return Lose(plan, run, "CAT_TRACK", plan.Detail);
             if (plan.OldAreaM2 < BowlMinM2)
                 return Lose(plan, run, "SMALL", plan.Detail);
+            // T333 (DECISIONS 770): a wide groomed run is a groomed corridor down its fall line, never an ungroomed bowl: it keeps its
+            // grooming, snowmaking, lights and name. Only a genuinely ungroomed (natural) wide area becomes a bowl.
+            if (kind == TrailRules.TrailGroomed)
+            {
+                TrailShape wide = WideShape(ring, heightAt);
+                double xor = wide != null ? RibbonXor(wide, ring) : 1.0;
+                if (wide != null && TrailRules.Refusal(wide) == null && xor <= WideMaxXor)
+                {
+                    if (heightAt != null)
+                        wide = Orient(wide, heightAt, false);
+                    plan.Class = ConvertClass.Corridor;
+                    plan.Detail = WideDetail;
+                    plan.Trails.Add(new ConvertTrail
+                    {
+                        Shape = wide,
+                        Kind = kind,
+                        Flags = FlagsOf(kind, run.Features, run.Band),
+                        Rating = PinOf(run.Band),
+                        Paid = Math.Max(0, run.PaidAmount),
+                        AreaM2 = TrailRules.AreaM2(wide),
+                    });
+                    return plan;
+                }
+                // the bowl below (natural, the preview says what drops): a multi-arm outline one slab cannot follow
+                plan.Detail = (plan.Detail ?? "NoMatch") + (wide != null && TrailRules.Refusal(wide) == null ? $"+WideXor{xor:F2}" : "+WideRefused");
+            }
             CoverageMask mask = MaskOf(ring, CoverageRules.DefaultStepCm);
             string refusal = CoverageRules.Refusal(CoverageRules.Facts(mask));
             if (refusal != null)
@@ -184,6 +214,246 @@ namespace SkiResortMod.Systems
                 Mask = mask,
             });
             return plan;
+        }
+
+        // ---- T333: the wide groomed corridor
+
+        /// <summary>ConvertPlan.Detail of a wide groomed run planned as one wide corridor (the log and the --table read it).</summary>
+        public const string WideDetail = "WideGroomed";
+
+        /// <summary>Slices across the wide corridor's axis, about this far apart (the drawn trails' point spacing).</summary>
+        public const float WideStationM = TrailRules.PointStepM;
+
+        /// <summary>A wide corridor whose ribbon differs from the old outline by more than this share of its area (RibbonXor) is not the
+        /// run: a multi-arm outline (a Y or U the network fit refused) that one slab cannot follow. It stays a bowl. Between the ribbon
+        /// test's 25 % and the 64 % of the worst hand-drawn capture (three arms).</summary>
+        public const double WideMaxXor = 0.40;
+
+        /// <summary>Under this mean grade the terrain gives no fall line: the axis is the outline's long axis instead.</summary>
+        public const float WideMinGrade = 0.02f;
+
+        /// <summary>One wide spine over a whole outline (T333). The axis is the fall line (a plane fitted to the terrain inside the outline;
+        /// the outline's principal axis when the terrain is flat or unknown). The outline is sliced across the axis every WideStationM:
+        /// at each slice the spine point is the middle of the outermost crossings, smoothed along the spine (WideSmoothPasses), and the
+        /// width reaches the farther crossing from it, clamped to the trail tool's range (so a run wider than MaxWidthM keeps its middle
+        /// 400 m). The end slices sit a hair inside the outline's ends (the ribbon ends square there). Null for an
+        /// outline shorter than two stations.</summary>
+        public static TrailShape WideShape(float2[] ring, Func<float2, float> heightAt)
+        {
+            if (ring == null || ring.Length < 3)
+                return null;
+            // the fall line, never the long axis on a slope: a slab across the slope is a traverse, not the run (a 300 x 220 m blob on a
+            // slope matches its long axis better, 4 % XOR against 11 %, and would ski flat)
+            return WideShapeAlong(ring, WideAxis(ring, heightAt));
+        }
+
+        /// <summary>WideShape along one axis (unit length).</summary>
+        public static TrailShape WideShapeAlong(float2[] ring, float2 axis)
+        {
+            var across = new float2(-axis.y, axis.x);
+            float tMin = float.MaxValue, tMax = float.MinValue;
+            foreach (float2 p in ring)
+            {
+                float t = math.dot(p, axis);
+                tMin = math.min(tMin, t);
+                tMax = math.max(tMax, t);
+            }
+            float span = tMax - tMin;
+            int n = (int)math.floor(span / WideStationM);
+            if (n < 2)
+                return null;
+            // n + 1 slices from end to end, the end slices a hair inside (a slice through a vertex has no width)
+            float inset = math.min(0.5f, 0.01f * span);
+            float step = (span - 2f * inset) / n;
+            var ts = new List<float>(n + 1);
+            var los = new List<float>(n + 1);
+            var his = new List<float>(n + 1);
+            for (int k = 0; k <= n; k++)
+            {
+                float t = tMin + inset + k * step;
+                if (!SliceAcross(ring, axis, across, t, out float lo, out float hi))
+                    continue;
+                ts.Add(t);
+                los.Add(lo);
+                his.Add(hi);
+            }
+            if (ts.Count < 2)
+                return null;
+            // The middles smoothed (WideSmoothPasses x 1-2-1, ends held): on a wide trail a small turn of the spine swings its edges by
+            // half the width times the turn, so a ragged edge must not wiggle the spine. Each width then reaches the slice's farther
+            // edge from the smoothed middle, so the slice stays covered.
+            int c = ts.Count;
+            var mid = new float[c];
+            for (int k = 0; k < c; k++)
+                mid[k] = 0.5f * (los[k] + his[k]);
+            var tmp = new float[c];
+            for (int pass = 0; pass < WideSmoothPasses; pass++)
+            {
+                tmp[0] = mid[0];
+                tmp[c - 1] = mid[c - 1];
+                for (int k = 1; k < c - 1; k++)
+                    tmp[k] = 0.25f * mid[k - 1] + 0.5f * mid[k] + 0.25f * mid[k + 1];
+                Array.Copy(tmp, mid, c);
+            }
+            var spine = new ConvertSpine();
+            for (int k = 0; k < c; k++)
+            {
+                float2 p = ts[k] * axis + mid[k] * across;
+                spine.P.Add(new double2(p.x, p.y));
+                float w = 2f * math.max(his[k] - mid[k], mid[k] - los[k]);
+                spine.W.Add(math.clamp(w, TrailRules.MinWidthM, TrailRules.MaxWidthM));
+            }
+            return ShapeOf(spine);
+        }
+
+        /// <summary>WideShape's smoothing passes over the slice middles (each a 1-2-1 average; 8 passes spread over about 4 stations).</summary>
+        public const int WideSmoothPasses = 8;
+
+        /// <summary>The XOR of a trail's ribbon with an outline as a share of the outline's area, sampled on a grid of about 4,000 cells
+        /// over the outline's bounds (the ribbon test's yardstick, measured instead of fitted). 1 for no outline or no shape.</summary>
+        public static double RibbonXor(TrailShape s, float2[] ring)
+        {
+            if (s == null || s.Count < 2 || ring == null || ring.Length < 3)
+                return 1.0;
+            float2 lo = ring[0], hi = ring[0];
+            foreach (float2 p in ring)
+            {
+                lo = math.min(lo, p);
+                hi = math.max(hi, p);
+            }
+            float maxHalf = 0f;
+            for (int i = 0; i < s.Count; i++)
+                maxHalf = math.max(maxHalf, 0.5f * s.Width[i]);
+            float2 slo = s.Pos[0], shi = s.Pos[0];
+            for (int i = 0; i < s.Count; i++)
+            {
+                slo = math.min(slo, s.Pos[i]);
+                shi = math.max(shi, s.Pos[i]);
+            }
+            lo = math.min(lo, slo - maxHalf);
+            hi = math.max(hi, shi + maxHalf);
+            float2 size = hi - lo;
+            float step = math.max(1f, math.sqrt(size.x * size.y / 4000f));
+            int inside = 0, miss = 0, spill = 0;
+            for (float x = lo.x + 0.5f * step; x < hi.x; x += step)
+                for (float z = lo.y + 0.5f * step; z < hi.y; z += step)
+                {
+                    var q = new float2(x, z);
+                    bool inOld = ConvertGeo.Inside(q, ring);
+                    bool onTrail = OnRibbon(s, q);
+                    if (inOld)
+                    {
+                        inside++;
+                        if (!onTrail)
+                            miss++;
+                    }
+                    else if (onTrail)
+                        spill++;
+                }
+            return inside > 0 ? (double)(miss + spill) / inside : 1.0;
+        }
+
+        /// <summary>On the drawn ribbon: within half the width of the spine and not past either end (the ribbon ends square, as
+        /// TrailRules.AreaM2 counts it; TrailRules.Hits is a pick test with round ends, which on a 200 m wide trail adds two half discs).</summary>
+        public static bool OnRibbon(TrailShape s, float2 p)
+        {
+            if (s == null || s.Count < 2 || !TrailRules.Hits(s, p, 0f, out _))
+                return false;
+            float2 d0 = s.Pos[1] - s.Pos[0], d1 = s.Pos[s.Count - 1] - s.Pos[s.Count - 2];
+            return math.dot(p - s.Pos[0], d0) >= 0f && math.dot(p - s.Pos[s.Count - 1], d1) <= 0f;
+        }
+
+        /// <summary>The wide corridor's axis (unit length): downhill along the fitted plane's gradient, else the outline's principal axis.</summary>
+        public static float2 WideAxis(float2[] ring, Func<float2, float> heightAt)
+        {
+            float2 lo = ring[0], hi = ring[0];
+            foreach (float2 p in ring)
+            {
+                lo = math.min(lo, p);
+                hi = math.max(hi, p);
+            }
+            const int Grid = 16;
+            float2 cell = (hi - lo) / Grid;
+            // the points: a grid inside the outline (the plane fit and the principal axis read the same points)
+            var pts = new List<float2>(Grid * Grid);
+            for (int i = 0; i < Grid; i++)
+                for (int j = 0; j < Grid; j++)
+                {
+                    float2 q = lo + new float2((i + 0.5f) * cell.x, (j + 0.5f) * cell.y);
+                    if (ConvertGeo.Inside(q, ring))
+                        pts.Add(q);
+                }
+            if (pts.Count < 3)
+                foreach (float2 p in ring)
+                    pts.Add(p);
+            double2 mean = double2.zero;
+            foreach (float2 p in pts)
+                mean += (double2)p;
+            mean /= pts.Count;
+            double sxx = 0, sxz = 0, szz = 0;
+            foreach (float2 p in pts)
+            {
+                double2 d = (double2)p - mean;
+                sxx += d.x * d.x;
+                sxz += d.x * d.y;
+                szz += d.y * d.y;
+            }
+            if (heightAt != null)
+            {
+                // least squares h = a dx + b dz + c over the centered points
+                double sxh = 0, szh = 0, hMean = 0;
+                int valid = 0;
+                var hs = new float[pts.Count];
+                for (int k = 0; k < pts.Count; k++)
+                {
+                    hs[k] = heightAt(pts[k]);
+                    if (math.isfinite(hs[k]))
+                    {
+                        hMean += hs[k];
+                        valid++;
+                    }
+                }
+                if (valid == pts.Count)
+                {
+                    hMean /= valid;
+                    for (int k = 0; k < pts.Count; k++)
+                    {
+                        double2 d = (double2)pts[k] - mean;
+                        sxh += d.x * (hs[k] - hMean);
+                        szh += d.y * (hs[k] - hMean);
+                    }
+                    double det = sxx * szz - sxz * sxz;
+                    if (math.abs(det) > 1e-9)
+                    {
+                        double a = (szz * sxh - sxz * szh) / det, b = (sxx * szh - sxz * sxh) / det;
+                        double g = math.sqrt(a * a + b * b);
+                        if (g >= WideMinGrade)
+                            return new float2((float)(-a / g), (float)(-b / g));
+                    }
+                }
+            }
+            // the principal axis of the 2x2 covariance
+            double angle = 0.5 * math.atan2(2.0 * sxz, sxx - szz);
+            return new float2((float)math.cos(angle), (float)math.sin(angle));
+        }
+
+        /// <summary>The outermost crossings of the line {p : dot(p, axis) = t} with the outline, as offsets along <paramref name="across"/>.
+        /// False when the line misses it.</summary>
+        private static bool SliceAcross(float2[] ring, float2 axis, float2 across, float t, out float lo, out float hi)
+        {
+            lo = float.MaxValue;
+            hi = float.MinValue;
+            for (int i = 0, j = ring.Length - 1; i < ring.Length; j = i++)
+            {
+                float ta = math.dot(ring[i], axis), tb = math.dot(ring[j], axis);
+                if ((ta > t) == (tb > t))
+                    continue;
+                float f = (t - ta) / (tb - ta);
+                float s = math.dot(math.lerp(ring[i], ring[j], f), across);
+                lo = math.min(lo, s);
+                hi = math.max(hi, s);
+            }
+            return hi > lo;
         }
 
         /// <summary>The trail or bowl rules refused a planned trail at apply (a flat bowl, bowls that overlap, a shape the terrain made
@@ -424,6 +694,12 @@ namespace SkiResortMod.Systems
         /// (SkiRulesLevel.FlagTrailEra on its stamp: an area painted in 1.1 or later is never offered, never frozen).</summary>
         public static bool IsPending(bool isRunArea, bool converted, bool deleted, bool temp, bool trailEra = false) =>
             isRunArea && !converted && !deleted && !temp && !trailEra;
+
+        /// <summary>A pending old run is frozen (out of service: no score, no snow, no upkeep) until the player chooses. A cat track is NOT
+        /// (critic 2026-12-04 item 6): frozen, it left the lodge supply reach (LodgeSupplyRule.Reach reads only runs in service), so every
+        /// lodge off the road that its cat track supplied went without supply while the card waited. It keeps working as in 1.0.x: no
+        /// snow injection either way (RunKindRules.HasSnowInjection), its reduced score weight and its upkeep as before the update.</summary>
+        public static bool Freezes(RunFeatures f) => !(f.Known && f.Base == RunBase.CatTrack);
 
         /// <summary>A trail of an unfinished conversion: its m_Source is one of OUR run areas that is still pending (no SkiConverted). An
         /// apply writes trails and SkiConverted in one frame, so this needs a load that dropped SkiConverted but kept the trail. Such

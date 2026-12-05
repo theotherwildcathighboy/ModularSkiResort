@@ -7,7 +7,8 @@
 //              (SkiGuestCounterSystem reads CopyDayCustody as "on site").
 //   line       every DayEvery frames each line is laid out again: ready riders in SkiLiftDayRules.LineOrder on the corral slots
 //              (SkiLiftDayRules.CorralSlot, terrain height per slot), visible up to VisibleSlots, the rest hidden. Standing idle (the
-//              spike: WaitingAccess has no clip).
+//              spike: WaitingAccess has no clip). Budgeted (critic 2026-12-04 item 7): at most LinePassReleases releases and
+//              LinePassVisibility hide / show changes per pass; the rest carries over and the pass runs again the next frame.
 //   top        a day rider who reached the top (DECISIONS 722: the ski-down IS the lap's way down): the lap bookkeeping first
 //              (SkiLiftDayRules.DayTop: only the deadline or the lodge gone send it home; a closed lift does not). A lap: TopHandoff (S1a) puts it on a
 //              ski carrier (its day kept in m_OnCarrier, SkiRiderSystem.Carriers.cs, until TakeIntoLine brings it back), else it runs down
@@ -72,6 +73,9 @@ namespace SkiResortMod.Systems
             m_LateRideRefused = 0;
             m_Intercepted = m_Boarded = m_Laps = m_Leaving = m_LeftDay = m_VisitsEnded = m_Rerouted = m_CloseApplied = m_OpenApplied = 0;
             m_SkiLaps = m_SkiHome = 0;
+            m_LineBacklog = false;
+            m_BacklogPasses = 0;
+            m_ReleaseBudget = m_VisBudget = int.MaxValue;
             m_OnCarrier.Clear();
             m_LastDayLog = 0;
             ForgetGroups();
@@ -126,13 +130,20 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Day skiers in our custody: citizen -> its lodge (SkiDaySystem's ResolveJob and SkiGuestCounterSystem read them as on
-        /// site at that lodge, so a skier pays one ticket a day and a save / load never charges another). Main thread.</summary>
+        /// site at that lodge, so a skier pays one ticket a day and a save / load never charges another). The table's day riders AND the
+        /// day riders on a ski carrier (m_OnCarrier, critic item 3: SkiLiftDayRules.CountsOnSite). Main thread.</summary>
         internal void CopyDayCustody(NativeParallelHashMap<Entity, Entity> into)
         {
             into.Clear();
             foreach (Rider r in m_Riders.Values)
-                if (r.Day && r.Citizen != Entity.Null && r.Lodge != Entity.Null)
+                if (SkiLiftDayRules.CountsOnSite(r.Day, r.Citizen != Entity.Null, r.Lodge != Entity.Null, false, true, true))
                     into.TryAdd(r.Citizen, r.Lodge);
+            foreach (KeyValuePair<Entity, CarrierDay> kv in m_OnCarrier)
+            {
+                CarrierDay d = kv.Value;
+                if (SkiLiftDayRules.CountsOnSite(d.Day, d.Citizen != Entity.Null, d.Lodge != Entity.Null, true, StillOnCarrier(kv.Key) && !m_Riders.ContainsKey(kv.Key), Live(d.Lodge)))
+                    into.TryAdd(d.Citizen, d.Lodge);
+            }
         }
 
         // ================================================================ the update
@@ -147,8 +158,10 @@ namespace SkiResortMod.Systems
             }
             ApplyCloseRequests();
             CountCarrierRiders();
-            if (m_Frame % DayEvery == 0 && m_Riders.Count > 0 && (m_DevDayOff & DayOffLinePass) == 0)
+            if ((m_Frame % DayEvery == 0 || m_LineBacklog) && m_Riders.Count > 0 && (m_DevDayOff & DayOffLinePass) == 0)
                 LinePass();
+            else if (m_Riders.Count == 0)
+                m_LineBacklog = false;
             if (m_Frame % InterceptEvery == 0 && (m_DevDayOff & DayOffIntercept) == 0)
                 Intercept();
         }
@@ -244,9 +257,34 @@ namespace SkiResortMod.Systems
 
         // ================================================================ the line pass
 
+        /// <summary>Critic item 7: the line pass's structural work is budgeted (SkiLiftDayRules.LinePassReleases / LinePassVisibility).
+        /// m_ReleaseBudget and m_VisBudget are what is left in this pass; outside a line pass they are unlimited (int.MaxValue: the top,
+        /// the intercept and the custody events keep their own rules). A pass that ran out sets m_LineBacklog: the next frame runs the pass
+        /// again. Memory only: a load rebuilds the table, and a leaving rider's release re-derives from its deadline.</summary>
+        private int m_ReleaseBudget = int.MaxValue, m_VisBudget = int.MaxValue;
+        private bool m_LineBacklog;
+        private int m_BacklogPasses;   // passes that ran out of budget this load (the day log)
+
         private void LinePass()
         {
             uint now = m_Simulation.frameIndex;
+            m_LineBacklog = false;
+            m_ReleaseBudget = SkiLiftDayRules.LinePassReleases;
+            m_VisBudget = SkiLiftDayRules.LinePassVisibility;
+            try
+            {
+                LinePassBudgeted(now);
+            }
+            finally
+            {
+                m_ReleaseBudget = m_VisBudget = int.MaxValue;
+                if (m_LineBacklog)
+                    m_BacklogPasses++;
+            }
+        }
+
+        private void LinePassBudgeted(uint now)
+        {
             m_DayScratch.Clear();
             foreach (Rider r in m_Riders.Values)
                 if (r.State == CustodyState.Line || r.State == CustodyState.Holding)
@@ -261,7 +299,14 @@ namespace SkiResortMod.Systems
                 if (r.Leaving)
                 {
                     if (SkiLiftDayRules.AtOrAfter(now, r.ReadyAt))
+                    {
+                        if (!SkiLiftDayRules.Take(ref m_ReleaseBudget))
+                        {
+                            m_LineBacklog = true;   // still leaving, ReadyAt passed: released by a later pass
+                            continue;
+                        }
                         LeaveNow(r, now);
+                    }
                     continue;
                 }
                 if (!SkiLiftDayRules.AtOrAfter(now, r.ReadyAt))
@@ -272,12 +317,26 @@ namespace SkiResortMod.Systems
                 {
                     CustodyOutcome o = SkiCustodyRules.Decide(r.State, CustodyEvent.CloseLift, true, false);
                     if (o == CustodyOutcome.Reroute)
+                    {
+                        // a reroute hides (or releases): it starts whole or not at all in this pass
+                        if (m_VisBudget <= 0 || m_ReleaseBudget <= 0)
+                        {
+                            m_LineBacklog = true;
+                            continue;
+                        }
+                        m_ReleaseBudget--;
                         Reroute(r, now);
+                    }
                     continue;
                 }
                 if (r.Day && r.State == CustodyState.Line &&
                     SkiLiftDayRules.InLine(now, r.Deadline, r.ReadyAt, RideFramesAt(r.Host)) == LineExit.Leave)
                 {
+                    if (m_VisBudget <= 0)
+                    {
+                        m_LineBacklog = true;   // still in line: InLine says Leave again next pass
+                        continue;
+                    }
                     if (!SkiLiftDayRules.RideEndsInTime(now, r.Deadline, RideFramesAt(r.Host)))
                         m_LateRideRefused++;
                     StartLeaving(r, now, r.Host);
@@ -296,7 +355,8 @@ namespace SkiResortMod.Systems
                              $"({m_SkiHome} at a run's end, {m_VisitsEnded} visits ended at the deadline), {m_Rerouted} rerouted, " +
                              $"{m_LateRideRefused} sent home from a line whose ride would end past closing + grace; latest deadline " +
                              $"{LatestDeadlineText(now)}; walking groups: {m_GroupSkipped} passed over at the intercept, {m_GroupReleased} released " +
-                             $"from custody; {m_DisembarkHealed} riders healed of Disembarking, {m_AssertBreaches} custody breaches at frame {now}");
+                             $"from custody; {m_DisembarkHealed} riders healed of Disembarking, {m_AssertBreaches} custody breaches; " +
+                             $"{m_BacklogPasses} line passes over budget (carried to the next frame) at frame {now}");
             }
         }
 
@@ -606,6 +666,11 @@ namespace SkiResortMod.Systems
             EntityManager em = EntityManager;
             if ((m_DevDayOff & DayOffHideShow) != 0 || em.HasComponent<Unspawned>(r.Body))
                 return;
+            if (!SkiLiftDayRules.Take(ref m_VisBudget))
+            {
+                m_LineBacklog = true;   // a line pass ran out (critic item 7): its line is laid out again next frame
+                return;
+            }
             em.AddComponent<Unspawned>(r.Body);
             em.AddComponent<BatchesUpdated>(r.Body);
         }
@@ -615,6 +680,11 @@ namespace SkiResortMod.Systems
             EntityManager em = EntityManager;
             if ((m_DevDayOff & DayOffHideShow) != 0 || !em.HasComponent<Unspawned>(r.Body))
                 return;
+            if (!SkiLiftDayRules.Take(ref m_VisBudget))
+            {
+                m_LineBacklog = true;
+                return;
+            }
             em.RemoveComponent<Unspawned>(r.Body);
             em.AddComponent<BatchesUpdated>(r.Body);
         }

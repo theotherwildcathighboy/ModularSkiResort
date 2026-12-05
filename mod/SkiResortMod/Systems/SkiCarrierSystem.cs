@@ -368,7 +368,7 @@ namespace SkiResortMod.Systems
 
         private Entity m_CarrierPrefab;
         private GearPrefab m_Skis, m_Board, m_PolesPrefab;
-        private bool m_Armed, m_Disabled, m_AdoptPending, m_StanceDone, m_GearResolved, m_AnyOwed, m_RepackOwed;
+        private bool m_Armed, m_Disabled, m_DrainOwed, m_AdoptPending, m_StanceDone, m_GearResolved, m_AnyOwed, m_RepackOwed;
         private long m_SyncedRebuilds = -1;
         private int m_LiftsRev = int.MinValue, m_Frame, m_AdoptFrames;
         private double m_LastTimeS = -1.0;
@@ -465,7 +465,7 @@ namespace SkiResortMod.Systems
             m_Job.Complete();
             ForgetAll();
             m_Armed = mode == GameMode.Game;
-            m_Disabled = false;
+            m_Disabled = m_DrainOwed = false;
             m_AdoptPending = m_Armed;
             m_Riders.TopHandoff = m_Armed ? m_Handoff : null;
             if (m_Armed)
@@ -512,7 +512,12 @@ namespace SkiResortMod.Systems
         protected override void OnUpdate()
         {
             m_Job.Complete();
-            if (!m_Armed || m_Disabled)
+            if (m_Armed && m_Disabled)
+            {
+                DrainWhileDisabled();
+                return;
+            }
+            if (!m_Armed)
                 return;
             long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
             m_Sections.Start();
@@ -555,10 +560,11 @@ namespace SkiResortMod.Systems
             catch (Exception e)
             {
                 m_Disabled = true;
+                m_DrainOwed = true;           // next frame: every skier on a carrier is released (DrainWhileDisabled)
                 m_Riders.TopHandoff = null;   // L1 releases at the top again
                 DropTraffic();                // T3's estimate again
-                Mod.Log.Error($"!!! {nameof(SkiCarrierSystem)} EXCEPTION — skiers off until the next load (skiers on the runs stay seated; SkiCustodyHeal " +
-                              $"releases them when their run is gone):\n{e}");
+                Mod.Log.Error($"!!! {nameof(SkiCarrierSystem)} EXCEPTION — skiers off until the next load; every skier on a ski carrier is released " +
+                              $"next frame:\n{e}");
             }
             m_Sections.Lap(SecLog);
             double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
@@ -1129,9 +1135,11 @@ namespace SkiResortMod.Systems
             catch (Exception e)
             {
                 m_Disabled = true;
+                m_DrainOwed = true;
                 m_Riders.TopHandoff = null;
                 DropTraffic();
-                Mod.Log.Error($"!!! {nameof(SkiCarrierSystem)} EXCEPTION in the top handoff — skiers off until the next load:\n{e}");
+                Mod.Log.Error($"!!! {nameof(SkiCarrierSystem)} EXCEPTION in the top handoff — skiers off until the next load; every skier on a ski " +
+                              $"carrier is released next frame:\n{e}");
                 return false;
             }
         }
@@ -1447,6 +1455,64 @@ namespace SkiResortMod.Systems
             m_Riders.CopyLifts(m_Lifts);
         }
 
+        /// <summary>Critic 2026-12-04 item 4: skiers switched off for the load must not stay seated on their carriers (EngagedInActivity: no
+        /// work, no trips until a reload). Once, on the frame after the exception (the state list is consistent again, the job completed):
+        /// every skier goes through L1's ReleaseFromCarrier (the vanilla release, works while L1 is off; a day skier's day ends as at a run's
+        /// end), each in its own try so one bad skier cannot stop the rest; every carrier goes to the retire list. Then the heal stops keeping
+        /// skiers on our carriers and runs a pass at once (SkiCustodyHeal.NoteCustodyOff): the backstop for a release that threw. One log
+        /// line with the counts. Every later frame only retires the emptied carriers (never one with a seated creature). Never throws.</summary>
+        private void DrainWhileDisabled()
+        {
+            if (m_DrainOwed)
+            {
+                m_DrainOwed = false;
+                int released = 0, gone = 0, failed = 0;
+                string firstFail = null;
+                if (m_Allocated)
+                {
+                    for (int i = 0; i < m_States.Length; i++)
+                    {
+                        CarrierState c = m_States[i];
+                        try
+                        {
+                            if (m_Riders.ReleaseFromCarrier(c.Body, c.Carrier, Entity.Null))
+                                released++;
+                            else
+                                gone++;
+                        }
+                        catch (Exception ex)
+                        {
+                            failed++;
+                            firstFail = firstFail ?? $"{ex.GetType().Name}: {ex.Message}";
+                        }
+                        m_Retire.Add((c.Carrier, c.Body, c.Gear, c.Poles));
+                    }
+                    m_States.Clear();
+                }
+                try
+                {
+                    World.GetExistingSystemManaged<SkiCustodyHeal>()?.NoteCustodyOff(false, true);
+                }
+                catch (Exception ex)
+                {
+                    firstFail = firstFail ?? $"heal: {ex.GetType().Name}: {ex.Message}";
+                }
+                Mod.Log.Error($"Skiers [disable]: released {released} skier(s) from their ski carriers through the release path, {gone} already off, " +
+                              $"{failed} failed (left to SkiCustodyHeal's pass{(firstFail != null ? $"; first: {firstFail}" : "")}); " +
+                              $"{m_Retire.Count} carrier(s) to retire, at frame {m_Simulation.frameIndex}");
+            }
+            if (m_Retire.Count == 0)
+                return;
+            try
+            {
+                RetireCarriers();
+            }
+            catch (Exception)
+            {
+                m_Retire.Clear();   // a load clears the carriers (ClearSystem)
+            }
+        }
+
         /// <summary>Drops a state; its carrier (and gear) retire next frame once nobody sits in it.</summary>
         private void Remove(int i, CarrierState c)
         {
@@ -1542,6 +1608,7 @@ namespace SkiResortMod.Systems
                         }
                     if (sp == null && AdoptTransfer(v, mark, body, mark.m_Host, t))
                     {
+                        m_Riders.NoteAdoptedSkier(body);   // its day back in the books (critic item 3)
                         adopted++;
                         continue;
                     }
@@ -1563,6 +1630,7 @@ namespace SkiResortMod.Systems
                         Path = new SkiPath { SStart = 0f, SEnd = sp.Length, GlideFrom = t.m_Position.xz },
                         Line = line, LastPos = t.m_Position, LastUp = math.up(), Prev1 = t.m_Position.xz, Prev2 = t.m_Position.xz,
                     });
+                    m_Riders.NoteAdoptedSkier(body);   // its day back in the books (critic item 3)
                     adopted++;
                 }
             }

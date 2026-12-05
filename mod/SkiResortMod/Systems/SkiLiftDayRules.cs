@@ -51,6 +51,25 @@ namespace SkiResortMod.Systems
         /// <summary>Line slots drawn. Riders behind them wait hidden (a long line costs no draw calls).</summary>
         public const int VisibleSlots = 96;
 
+        /// <summary>Critic 2026-12-04 item 7: the line pass's structural writes per frame. A closing (every day rider leaves at once, then
+        /// is released at its lodge) did all of them in one frame. Releases (ReleaseRider: about 10 structural changes, measured 0.11 ms
+        /// each in the 2026-12 perf log) at most LinePassReleases per pass; hide / show changes (Unspawned on / off) and the leave /
+        /// reroute starts that hide at most LinePassVisibility. Work past the budget stays as it is (a leaving rider keeps its ReadyAt, a
+        /// line keeps its old pose) and the next frame runs the pass again until the backlog is gone: nothing is lost, only later.</summary>
+        public const int LinePassReleases = 24;
+
+        /// <summary>See LinePassReleases.</summary>
+        public const int LinePassVisibility = 128;
+
+        /// <summary>Takes one unit of a per-pass budget: true (and one less left) while any is left.</summary>
+        public static bool Take(ref int budget)
+        {
+            if (budget <= 0)
+                return false;
+            budget--;
+            return true;
+        }
+
         /// <summary>Corral geometry: the head stands this far behind the load point; a corral lane holds LaneSlots slots; lanes are this
         /// far apart; the corral starts this far behind the terminal's end.</summary>
         public const float HeadBackM = 1.5f, LaneGapM = 1.2f, CorralGapM = 1.0f;
@@ -165,6 +184,15 @@ namespace SkiResortMod.Systems
         /// released at the bottom station (the release ladder: its walk lanes, else the nearest).</summary>
         public static bool CarrierLapAtBottom(bool liftKnown, bool liftAccepts, bool dayRider, bool lodgeStands) =>
             liftKnown && (dayRider ? lodgeStands : liftAccepts);
+
+        /// <summary>Whether a held skier counts as ON SITE at its lodge in the ski-day books (SkiRiderSystem.CopyDayCustody, read by
+        /// SkiDaySystem's ResolveJob and SkiGuestCounterSystem; critic 2026-12-04 item 3). A day rider in the custody table (line, chair,
+        /// hidden lap) counts while it has a citizen and a lodge. A day rider on a ski carrier (DECISIONS 722: the ski-down IS the lap) counts
+        /// too, while its creature lives and its lodge stands; before this rule it dropped out at the first top handoff, so its claim
+        /// resolved to Left and "room on the hill" freed while it still lapped. Custody that never breaks is also the one-ticket rule: the
+        /// counter books an arrival only when a guest turns up on site (a set difference per scan), so an unbroken lap books none.</summary>
+        public static bool CountsOnSite(bool day, bool hasCitizen, bool hasLodge, bool onCarrier, bool bodyLive, bool lodgeStands) =>
+            day && hasCitizen && hasLodge && (!onCarrier || (bodyLive && lodgeStands));
 
         /// <summary>Whether a carrier at the base takes riders: the loop runs (not held for power or closing), the player has not closed
         /// the lift, the area is open (a run is open) and the lift hours have begun.</summary>

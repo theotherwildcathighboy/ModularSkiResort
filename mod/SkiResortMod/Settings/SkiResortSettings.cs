@@ -71,6 +71,7 @@ namespace SkiResortMod.Settings
         public const bool DefaultSnowGunPlumes = true;
         public const bool DefaultGroomers = true;
         public const bool DefaultShowTrailRibbons = true;            // 1.1 T3
+        public const bool DefaultShowTrailSigns = true;              // 1.1 T330
         public const int DefaultTrailPropDensityPct = 100;           // 1.1 T3 (V2 A29): 100 = the kind spacings of RunPropPlacerRules
         public const int TrailPropDensityMinPct = 25;
         public const int TrailPropDensityMaxPct = 200;
@@ -390,6 +391,13 @@ namespace SkiResortMod.Settings
         [SettingsUISection(SectionMain, GroupRuns)]
         public bool ShowTrailRibbons { get; set; }
 
+        /// <summary>Look only (1.1 T330): every sign the mod stands (TrailSignSystem: the T7 signposts, bottom boards, difficulty markers
+        /// and edge poles, the T324 junction gantries and the lift-base status boards). Read every frame by TrailSignSystem. Off removes
+        /// every standing sign (spread over frames, MaxDeletesPerFrame); on stands them again from the trails. The signs are never saved,
+        /// so the option only decides what stands this session. Snow, rating, upkeep and the hub never read it.</summary>
+        [SettingsUISection(SectionMain, GroupRuns)]
+        public bool ShowTrailSigns { get; set; }
+
         /// <summary>V2 A29 (1.1 T3): how many snow guns and light masts stand along trail edges, percent of the kind spacings
         /// (TrailPropRules.SpacingFor: 200 = twice as many, 25 = a quarter). Read by SkiRunPropSystem's trail walk; a change re-places every
         /// trail's props after the settle. Look only: snow and the bill read the trail's Snowmaking / Lights flags, never the count.</summary>
@@ -644,6 +652,7 @@ namespace SkiResortMod.Settings
             SnowGunPlumes = DefaultSnowGunPlumes;
             Groomers = DefaultGroomers;
             ShowTrailRibbons = DefaultShowTrailRibbons;
+            ShowTrailSigns = DefaultShowTrailSigns;
             TrailPropDensityPct = DefaultTrailPropDensityPct;
             CatTrackGradeMaxPct = DisplayUnits.LegacyCatTrackPctDefault;
             CatTrackGradeMaxDeg = DisplayUnits.CatTrackDegMax;

@@ -309,7 +309,8 @@ namespace SkiResortMod.Systems
             catch (Exception e)
             {
                 m_Disabled = true;
-                Mod.Log.Error($"!!! {nameof(SkiRiderSystem)} EXCEPTION — custody off until the next load (SkiCustodyHeal still runs):\n{e}");
+                Mod.Log.Error($"!!! {nameof(SkiRiderSystem)} EXCEPTION — custody off until the next load; every held rider is released now:\n{e}");
+                ReleaseAllOnDisable();
             }
             double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
             m_Cost[m_CostNext] = ms;
@@ -317,6 +318,52 @@ namespace SkiResortMod.Systems
             if (m_CostCount < CostSamples)
                 m_CostCount++;
             m_Sections.End(ms, m_Simulation.frameIndex);
+        }
+
+        /// <summary>Critic 2026-12-04 item 4: custody switched off for the load must not leave riders seated (EngagedInActivity: no work, no
+        /// school, no trips until a reload, and the heal kept them). Every rider in the table goes through ReleaseRider, the same release
+        /// path as every other custody exit (composed pose, release ladder, EngagedInActivity off, the walker reset), each in its own try so
+        /// one bad rider cannot stop the rest. Skiers on ski carriers stay with SkiCarrierSystem: TakeIntoLine refuses while custody is
+        /// off, so it releases them at the run's end (ReleaseFromCarrier works with custody off). Then the heal stops keeping our riders and
+        /// runs a pass at once (SkiCustodyHeal.NoteCustodyOff): the backstop for a release that threw. One log line with the counts. Never
+        /// throws.</summary>
+        private void ReleaseAllOnDisable()
+        {
+            int released = 0, gone = 0, failed = 0;
+            string firstFail = null;
+            var all = new List<Rider>(m_Riders.Values);
+            foreach (Rider r in all)
+            {
+                try
+                {
+                    if (!m_Riders.ContainsKey(r.Body))
+                        continue;
+                    if (!RiderLive(r))
+                    {
+                        gone++;
+                        continue;
+                    }
+                    ReleaseRider(r, null);
+                    released++;
+                }
+                catch (Exception ex)
+                {
+                    failed++;
+                    firstFail = firstFail ?? $"{ex.GetType().Name}: {ex.Message}";
+                    m_Riders.Remove(r.Body);   // the heal's pass releases it (its keep rule no longer holds our vehicles)
+                }
+            }
+            try
+            {
+                World.GetExistingSystemManaged<SkiCustodyHeal>()?.NoteCustodyOff(true, false);
+            }
+            catch (Exception ex)
+            {
+                firstFail = firstFail ?? $"heal: {ex.GetType().Name}: {ex.Message}";
+            }
+            Mod.Log.Error($"Riders [disable]: released {released} held rider(s) through the release path, {gone} already gone, {failed} failed " +
+                          $"(left to SkiCustodyHeal's pass this frame{(firstFail != null ? $"; first: {firstFail}" : "")}); {m_OnCarrier.Count} skier(s) on " +
+                          $"ski carriers stay with SkiCarrierSystem, released at their run's end; at frame {m_Simulation.frameIndex}");
         }
 
         // ================================================================ public API (contracts: L1-REPORT.md)

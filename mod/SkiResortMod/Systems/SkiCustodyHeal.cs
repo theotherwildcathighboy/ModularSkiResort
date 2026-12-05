@@ -5,7 +5,9 @@
 // placeholder boxes. The heal runs at each game load, once more 64 simulation frames later, and (1.1 L1) every 4096 simulation frames after
 // that. 1.1 KEEP RULE (L1; the merge to main takes this version): a rider on a live carrier of ours (unmarked chair prefab with the cart tag,
 // or marked kinds 1-3) or on a marked anchor / carrier whose m_Host stands is SkiRiderSystem's and stays seated; only riders on placeholders,
-// kind-0 vehicles and anchors whose host is gone are released. Each pass takes two frames:
+// kind-0 vehicles and anchors whose host is gone are released. A custody system that switches itself off after an exception
+// (critic 2026-12-04 item 4) releases its own riders and calls NoteCustodyOff: its riders are no longer kept and a pass runs at once,
+// the backstop for a release that threw. Each pass takes two frames:
 //   frame A  1. A resident creature with CurrentVehicle = V is ours when V has SkiCustodyVehicle, OR V's prefab is one of our carrier
 //               prefabs (chair, cabin, carriage: SkiPrefabCatalogSystem.CarrierGripTops) and V has AmusementRideCart, OR V's prefab is a
 //               missing-prefab placeholder (PrefabData disabled, ResolvePrefabsSystem.cs:536-544, 1.7.0f1) and V has AmusementRideCart with
@@ -98,6 +100,7 @@ namespace SkiResortMod.Systems
             [ReadOnly] public EntityStorageInfoLookup Exists;
             [ReadOnly] public TerrainHeightData Heights;
             public bool HaveHeights;
+            public bool RidersOff, SkiersOff;   // critic item 4: a custody system switched itself off; its riders are no longer kept
             public ComponentTypeSet Grounded;
             public EntityCommandBuffer Commands;
             public NativeArray<int> Stats;
@@ -149,8 +152,10 @@ namespace SkiResortMod.Systems
             private bool Keeps(Entity v, bool marked)
             {
                 if (!marked)
-                    return true;
+                    return !RidersOff;
                 SkiCustodyVehicle m = Markers[v];
+                if (m.m_Kind == SkiCustodyRules.KindSkiCarrier ? SkiersOff : RidersOff)
+                    return false;   // nobody drives it this load: release (SkiRiderSystem / SkiCarrierSystem released what they could first)
                 if (m.m_Kind >= SkiCustodyRules.KindChair && m.m_Kind <= SkiCustodyRules.KindCarriage)
                     return true;
                 return m.m_Kind != 0 && m.m_Host != Entity.Null && Exists.Exists(m.m_Host) && !Deleteds.HasComponent(m.m_Host);
@@ -298,6 +303,18 @@ namespace SkiResortMod.Systems
         private int m_Pass;              // 1 = the load pass, 2 = the second pass
         private uint m_DueFrame;         // simulation frame the next Release step may run at
         private int m_TerrainWaits;
+        private bool m_RidersOff, m_SkiersOff, m_PassNow;
+
+        /// <summary>Critic item 4 (the backstop): SkiRiderSystem (<paramref name="riders"/>: chairs, cabins, carriages, anchors) or
+        /// SkiCarrierSystem (<paramref name="skiers"/>: ski carriers) switched itself off for this load after an exception. It released its
+        /// riders through its own release path first; from now on the keep rule no longer keeps that system's riders, and a pass runs at
+        /// the next frame, so a rider whose release threw is not left seated with EngagedInActivity. Cleared at every load.</summary>
+        internal void NoteCustodyOff(bool riders, bool skiers)
+        {
+            m_RidersOff |= riders;
+            m_SkiersOff |= skiers;
+            m_PassNow = true;
+        }
 
         protected override void OnCreate()
         {
@@ -346,6 +363,7 @@ namespace SkiResortMod.Systems
             m_Step = Step.Idle;
             m_Pass = 0;
             m_TerrainWaits = 0;
+            m_RidersOff = m_SkiersOff = m_PassNow = false;
             LastLine = null;
             if (mode != GameMode.Game)
                 return;
@@ -364,6 +382,11 @@ namespace SkiResortMod.Systems
             {
                 if (m_Step == Step.Release)
                 {
+                    if (m_PassNow)
+                    {
+                        m_PassNow = false;
+                        m_DueFrame = 0;   // a custody system switched off: release its riders now, not at the next periodic pass
+                    }
                     if (m_Simulation.frameIndex < m_DueFrame)
                         return;
                     TerrainHeightData heights = m_Terrain.GetHeightData();
@@ -421,6 +444,8 @@ namespace SkiResortMod.Systems
                     Exists = GetEntityStorageInfoLookup(),
                     Heights = heights,
                     HaveHeights = heights.isCreated,
+                    RidersOff = m_RidersOff,
+                    SkiersOff = m_SkiersOff,
                     Grounded = m_Grounded,
                     Commands = m_Barrier.CreateCommandBuffer(),
                     Stats = m_Stats,

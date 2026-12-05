@@ -18,6 +18,7 @@
 // normal (low chopped bumps) and the icy albedo (gray-blue, never darker than 0.78).
 
 using System;
+using System.Collections.Generic;
 using Unity.Mathematics;
 
 namespace SkiResortMod.Systems
@@ -73,7 +74,14 @@ namespace SkiResortMod.Systems
 
         /// <summary>Lays the ribbon on <paramref name="s"/>. <paramref name="segment"/> gives the segment state at an arc length (m);
         /// <paramref name="keepClear"/>: points (x, z) and radii (w) the ribbon stays off. Deterministic for a seed (the hash).</summary>
-        public static RibbonPlan Lay(TrailShape s, Func<float, RibbonSegment> segment, float3[] keepClear, uint seed)
+        public static RibbonPlan Lay(TrailShape s, Func<float, RibbonSegment> segment, float3[] keepClear, uint seed) =>
+            Lay(s, segment, keepClear, seed, true);
+
+        /// <summary>Lay with the keep-clear points tested per row only when they can reach it (<paramref name="prefilter"/>, the build) or
+        /// against every vertex and cell (false: the reference the host compares with, TB-R9). Both give the same plan: a point farther from
+        /// a row's center than the row's half width + RowStepM + its radius + KeepClearPadM touches no vertex or cell of that row. The
+        /// critic's 117 ms build (1,222 m x 36 columns, 39 points: vertices x points) was the full test.</summary>
+        public static RibbonPlan Lay(TrailShape s, Func<float, RibbonSegment> segment, float3[] keepClear, uint seed, bool prefilter)
         {
             var p = new RibbonPlan();
             if (s == null || s.Count < 2)
@@ -115,18 +123,23 @@ namespace SkiResortMod.Systems
                 right[k] = new float2(t.y, -t.x);
                 seg[k] = segment != null ? segment(d) : new RibbonSegment { DepthM = 1f, Groomed = true };
             }
+            // the keep-clear points that can reach each row (rows x points, not vertices x points); null = test them all
+            int[] candStart = null, cand = null;
+            if (prefilter && keepClear != null && keepClear.Length > 0)
+                RowCandidates(keepClear, center, half, rows, out candStart, out cand);
             // vertices
             for (int k = 0; k < rows; k++)
             {
                 float depthLift = math.min(MaxDepthLiftM, DepthLiftPerM * math.max(0f, seg[k].DepthM));
                 float endT = math.saturate(math.min(at[k], len - at[k]) / EndTaperM);
+                int c0 = candStart != null ? candStart[k] : 0, c1 = candStart != null ? candStart[k + 1] : 0;
                 for (int c = 0; c < cols; c++)
                 {
                     float u = (float)c / (cols - 1);
                     float off = math.lerp(-half[k], half[k], u);
                     float2 q = center[k] + right[k] * off;
                     float wallT = math.saturate((half[k] - math.abs(off)) / FeatherM);
-                    float keep = KeepFactor(q, keepClear);
+                    float keep = candStart != null ? KeepFactor(q, keepClear, cand, c0, c1) : KeepFactor(q, keepClear);
                     float lift = EdgeLiftM + (BaseLiftM + depthLift - EdgeLiftM) * Smooth(wallT) * Smooth(endT);
                     int vi = k * cols + c;
                     p.Xz[vi] = q;
@@ -138,6 +151,7 @@ namespace SkiResortMod.Systems
             for (int k = 0; k < rows - 1; k++)
             {
                 RibbonSegment sg = seg[k].DepthM <= seg[k + 1].DepthM ? seg[k] : seg[k + 1];   // the thinner row decides
+                int c0 = candStart != null ? candStart[k] : 0, c1 = candStart != null ? candStart[k + 1] : 0;
                 for (int c = 0; c < cols - 1; c++)
                 {
                     int ci = p.CellIndex(k, c);
@@ -152,7 +166,7 @@ namespace SkiResortMod.Systems
                         surface = Hole;
                     if (surface != Hole && Patchy(sg.DepthM, Hash01((uint)k, (uint)c, seed ^ 0x9E3779B9u)))
                         surface = Hole;
-                    if (surface != Hole && InsideKeepClear(qMid, keepClear))
+                    if (surface != Hole && (candStart != null ? InsideKeepClear(qMid, keepClear, cand, c0, c1) : InsideKeepClear(qMid, keepClear)))
                         surface = Hole;
                     p.Cell[ci] = surface;
                     if (surface == Hole)
@@ -204,6 +218,26 @@ namespace SkiResortMod.Systems
             return SegmentOf(m, math.clamp((int)(atM / m.StepM), 0, m.Count - 1));
         }
 
+        /// <summary>A copy of what the ribbon reads of each model segment (SegmentOf per segment), so a layout can run off the main thread
+        /// while the model steps on. Null for no model (every lookup then reads full groomed snow, as SegmentAt does).</summary>
+        public static RibbonSegment[] SegmentTable(TrailSnowModel m)
+        {
+            if (m == null || m.Count == 0 || !(m.StepM > 0f))
+                return null;
+            var t = new RibbonSegment[m.Count];
+            for (int i = 0; i < m.Count; i++)
+                t[i] = SegmentOf(m, i);
+            return t;
+        }
+
+        /// <summary>SegmentAt on a SegmentTable copy: the same answer as SegmentAt on the model it was taken from.</summary>
+        public static RibbonSegment SegmentAt(RibbonSegment[] table, float stepM, float atM)
+        {
+            if (table == null || table.Length == 0 || !(stepM > 0f))
+                return new RibbonSegment { DepthM = 1f, Groomed = true };
+            return table[math.clamp((int)(atM / stepM), 0, table.Length - 1)];
+        }
+
         private static float KeepFactor(float2 q, float3[] keep)
         {
             if (keep == null)
@@ -225,6 +259,138 @@ namespace SkiResortMod.Systems
                 if (math.distance(q, keep[i].xy) < keep[i].z)
                     return true;
             return false;
+        }
+
+        /// <summary>Per row k, the keep-clear points that can touch a vertex of row k or a cell between rows k and k + 1:
+        /// cand[candStart[k] .. candStart[k + 1]). A vertex lies within half[k] of its row's center and a cell center within the row step
+        /// plus the wider half of its two rows, so a point farther than that plus its radius and KeepClearPadM (+ 0.5 m of float slack)
+        /// gives a keep factor of 1 and no hole there.</summary>
+        private static void RowCandidates(float3[] keep, float2[] center, float[] half, int rows, out int[] candStart, out int[] cand)
+        {
+            candStart = new int[rows + 1];
+            var list = new List<int>();
+            for (int k = 0; k < rows; k++)
+            {
+                candStart[k] = list.Count;
+                int kn = math.min(k + 1, rows - 1);
+                float step = math.distance(center[k], center[kn]);
+                float reach = math.max(half[k], half[kn]) + step + KeepClearPadM + 0.5f;
+                for (int i = 0; i < keep.Length; i++)
+                {
+                    float r = reach + math.max(0f, keep[i].z);
+                    if (math.distancesq(center[k], keep[i].xy) <= r * r)
+                        list.Add(i);
+                }
+            }
+            candStart[rows] = list.Count;
+            cand = list.ToArray();
+        }
+
+        private static float KeepFactor(float2 q, float3[] keep, int[] cand, int from, int to)
+        {
+            float f = 1f;
+            for (int j = from; j < to; j++)
+            {
+                float3 p = keep[cand[j]];
+                float d = math.distance(q, p.xy);
+                f = math.min(f, math.saturate((d - p.z) / KeepClearPadM));
+            }
+            return f;
+        }
+
+        private static bool InsideKeepClear(float2 q, float3[] keep, int[] cand, int from, int to)
+        {
+            for (int j = from; j < to; j++)
+            {
+                float3 p = keep[cand[j]];
+                if (math.distance(q, p.xy) < p.z)
+                    return true;
+            }
+            return false;
+        }
+
+        // ---- when the ribbon is built again (critic 2026-12-04 item 1)
+
+        /// <summary>Plan points sampled for the terrain signature: along the spine every SignatureStepM, at the center and at
+        /// +-SignatureAcross of the half width. A terraform under the trail moves at least one of them.</summary>
+        public const float SignatureStepM = 8f;
+        public static readonly float[] SignatureAcross = { -0.8f, -0.4f, 0f, 0.4f, 0.8f };
+        /// <summary>Heights are compared in steps of this (m): under the edge lift, so a change the ribbon would show (sunk or floating)
+        /// is a new signature, and a readback's float noise is not.</summary>
+        public const float SignatureQuantumM = 0.05f;
+
+        /// <summary>The signature points of a trail (appended to <paramref name="into"/>, plan x, z). Count = rows x 5.</summary>
+        public static int SignaturePoints(TrailShape s, List<float2> into)
+        {
+            if (s == null || s.Count < 2)
+                return 0;
+            float[] arc = TrailRules.Arc(s.Pos);
+            float len = arc[arc.Length - 1];
+            if (!(len > 0f))
+                return 0;
+            int rows = math.clamp((int)math.ceil(len / SignatureStepM) + 1, 2, MaxRows);
+            int before = into.Count;
+            for (int k = 0; k < rows; k++)
+            {
+                float d = len * k / (rows - 1);
+                int j = TrailRules.SegmentAt(arc, d);
+                float span = math.max(1e-4f, arc[j + 1] - arc[j]);
+                float f = math.saturate((d - arc[j]) / span);
+                float2 c = math.lerp(s.Pos[j], s.Pos[j + 1], f);
+                float h = 0.5f * math.lerp(s.Width[j], s.Width[j + 1], f);
+                float2 t = s.Pos[j + 1] - s.Pos[j];
+                float tl = math.length(t);
+                t = tl > 1e-4f ? t / tl : new float2(0f, 1f);
+                float2 right = new float2(t.y, -t.x);
+                foreach (float a in SignatureAcross)
+                    into.Add(c + right * (a * h));
+            }
+            return into.Count - before;
+        }
+
+        /// <summary>The terrain signature of <paramref name="count"/> sampled heights from <paramref name="from"/>: each height rounded to
+        /// SignatureQuantumM, hashed in order. Equal heights give an equal signature; a step of a quantum or more at any point changes it
+        /// (barring a hash collision).</summary>
+        public static uint TerrainSignature(float[] heights, int from, int count)
+        {
+            uint h = 2166136261u;
+            for (int i = 0; i < count; i++)
+            {
+                float y = heights[from + i];
+                int q = math.isfinite(y) ? (int)math.round(y / SignatureQuantumM) : int.MinValue;
+                h = (h ^ (uint)q) * 16777619u;
+                h = (h ^ (h >> 15)) * 2246822519u;
+            }
+            return h == 0u ? 1u : h;
+        }
+
+        /// <summary>Depth steps of the look key: the patchy cover from BareDepthM to PatchyFullM, the lift's depth term in steps of
+        /// LookLiftStepM.</summary>
+        public const int LookCoverSteps = 5;
+        public const float LookLiftStepM = 0.03f;
+
+        /// <summary>A key of what the ribbon DRAWS from the model (critic item 1: the model's own LookKey moves at every 5 cm of depth on
+        /// any segment, so a trail under running guns rebuilt every MinRebuildS): per segment its surface (bare, icy, groomed, packed, from
+        /// SegmentOf), its patchy cover in LookCoverSteps and its depth lift in LookLiftStepM. Deeper than PatchyFullM + the lift cap the
+        /// ribbon draws the same, so the key stops moving.</summary>
+        public static int DrawKey(TrailSnowModel m)
+        {
+            if (m == null)
+                return 0;
+            unchecked
+            {
+                int h = 17 + m.Count;
+                for (int i = 0; i < m.Count; i++)
+                {
+                    RibbonSegment s = SegmentOf(m, i);
+                    int surface = SurfaceOf(s);
+                    int cover = (int)math.round(math.saturate((s.DepthM - TrailSnowRules.BareDepthM) /
+                                                              (PatchyFullM - TrailSnowRules.BareDepthM)) * LookCoverSteps);
+                    int lift = (int)math.round(math.min(MaxDepthLiftM, DepthLiftPerM * math.max(0f, s.DepthM)) / LookLiftStepM);
+                    h = h * 31 + (surface | (cover << 8) | (lift << 12));
+                }
+                return h;
+            }
         }
 
         private static float Smooth(float t) => t * t * (3f - 2f * t);

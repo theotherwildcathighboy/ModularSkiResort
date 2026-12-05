@@ -86,6 +86,8 @@
   "Options.OPTION_DESCRIPTION[SkiResortMod.SkiResortMod.Mod.SkiResortSettings.Groomers]": "From dusk to dawn, one snow groomer drives each linked cat track and groomed trail that is open. Look only: snow, rating and upkeep do not change. Default on.",
   "Options.OPTION[SkiResortMod.SkiResortMod.Mod.SkiResortSettings.ShowTrailRibbons]": "Snow on trails",
   "Options.OPTION_DESCRIPTION[SkiResortMod.SkiResortMod.Mod.SkiResortSettings.ShowTrailRibbons]": "Each trail shows its snow: corduroy where it is groomed, packed snow elsewhere, a glaze where it is icy, and gaps where it is bare. Look only: snow, rating and upkeep do not change. Default on.",
+  "Options.OPTION[SkiResortMod.SkiResortMod.Mod.SkiResortSettings.ShowTrailSigns]": "Trail signs",
+  "Options.OPTION_DESCRIPTION[SkiResortMod.SkiResortMod.Mod.SkiResortSettings.ShowTrailSigns]": "Signposts, boards, difficulty markers and edge poles along the trails, the sign gantries at trail junctions and the status board at each lift. Off removes them all, on puts them back. Look only: snow, rating and upkeep do not change. Default on.",
   "Options.OPTION[SkiResortMod.SkiResortMod.Mod.SkiResortSettings.TrailPropDensityPct]": "Guns and lights along trails",
   "Options.OPTION_DESCRIPTION[SkiResortMod.SkiResortMod.Mod.SkiResortSettings.TrailPropDensityPct]": "How many snow guns and light masts stand along the edges of trails with snowmaking or lights. 200 % stands twice as many, 25 % a quarter. Look only: snowmaking, lights and upkeep stay the same. Default 100 %.",
   "Options.OPTION[SkiResortMod.SkiResortMod.Mod.SkiResortSettings.CatTrackGradeMaxDeg]": "Cat track: max slope",

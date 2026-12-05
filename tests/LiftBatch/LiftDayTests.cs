@@ -1,4 +1,4 @@
-// LiftDayTests - the pure rules of the lift day, 1.1 L2 (SkiLiftDayRules.cs). Where-tags `lift-day/...`, LD-1..LD-12.
+// LiftDayTests - the pure rules of the lift day, 1.1 L2 (SkiLiftDayRules.cs). Where-tags `lift-day/...`, LD-1..LD-14.
 // - LD-1 line order: holding riders first, then FIFO by the frame each reached the line (wrap-safe), then entity index.
 // - LD-2 the arrival intercept: radius, a lift in reach, lift hours, enough of the day left.
 // - LD-3 closing in line: stay until the deadline, then leave (wave 3, DECISIONS 745 call 3: no boarding after it); a late arrival leaves at once.
@@ -20,6 +20,11 @@
 //        line empties at about 19:10 and no carrier holds a rider past closing + grace.
 // - LD-12 the hub's "Last ride HH:MM" (1.1 T6, DECISIONS 736): LD-11's last boarding as a clock time, floored to the minute, never
 //        after the closing (wave 3, DECISIONS 745 call 3: the slot showed "Last ride 21:16" at a 21:00 closing).
+// - LD-13 day custody on a run (critic 2026-12-04 item 3): a day skier counts on site at its lodge through the whole lap, the ski
+//        carrier included, so its claim never resolves Left mid-day and the counter books ONE arrival (one ticket) per day; a lodge
+//        gone or a creature off its carrier stops the count.
+// - LD-14 the line pass budget (critic 2026-12-04 item 7): an 831-rider closing drains with at most LinePassReleases releases and
+//        LinePassVisibility hide changes per frame, every rider hidden and released exactly once, within ceil(831 / budget) + 1 frames.
 
 using System;
 using SkiResortMod.Systems;
@@ -46,7 +51,108 @@ namespace LiftBatch
             Ld10DayDeadline();
             Ld11LastBoarding();
             Ld12LastRideTime();
+            Ld13DayCustody();
+            Ld14LinePassBudget();
             s_Check = null;
+        }
+
+        /// <summary>LD-14 (critic 2026-12-04 item 7). A closing as the perf log saw it: 831 day riders leave at once (each a hide) and are
+        /// released after their walk home (each a release), with the line pass's budget (SkiLiftDayRules.Take) and the backlog rerun the
+        /// next frame. Every rider is hidden and released exactly once, no pass does more than its budget, and the drain ends within
+        /// ceil(831 / budget) frames of the due time.</summary>
+        private static void Ld14LinePassBudget()
+        {
+            const string W = "lift-day/LD-14";
+            const int n = 831;
+            var hidden = new bool[n];
+            var released = new bool[n];
+            var leaving = new bool[n];
+            int hides = 0, releases = 0, maxRel = 0, maxVis = 0, frames = 0;
+            bool backlog = true;
+            // frame 0: all due to leave; the walk home is 0 frames (worst case: every release due at once)
+            while (backlog && frames < 10000)
+            {
+                backlog = false;
+                int rel = SkiLiftDayRules.LinePassReleases, vis = SkiLiftDayRules.LinePassVisibility;
+                int usedRel = 0, usedVis = 0;
+                for (int i = 0; i < n; i++)
+                {
+                    if (released[i])
+                        continue;
+                    if (leaving[i])
+                    {
+                        if (!SkiLiftDayRules.Take(ref rel)) { backlog = true; continue; }
+                        released[i] = true;
+                        releases++;
+                        usedRel++;
+                        continue;
+                    }
+                    if (vis <= 0) { backlog = true; continue; }
+                    leaving[i] = true;
+                    if (!hidden[i] && SkiLiftDayRules.Take(ref vis))
+                    {
+                        hidden[i] = true;
+                        hides++;
+                        usedVis++;
+                    }
+                }
+                maxRel = System.Math.Max(maxRel, usedRel);
+                maxVis = System.Math.Max(maxVis, usedVis);
+                frames++;
+            }
+            bool all = true;
+            for (int i = 0; i < n; i++)
+                all &= hidden[i] && released[i];
+            s_Check(all && hides == n && releases == n, W, $"every rider hidden once and released once ({hides} hides, {releases} releases of {n})");
+            s_Check(maxRel <= SkiLiftDayRules.LinePassReleases && maxVis <= SkiLiftDayRules.LinePassVisibility, W,
+                    $"no pass over budget (most releases {maxRel}, most hide changes {maxVis})");
+            int bound = (n + SkiLiftDayRules.LinePassReleases - 1) / SkiLiftDayRules.LinePassReleases + 1;
+            s_Check(frames <= bound, W, $"the closing drains in {frames} frames (bound {bound}: about {bound / 60.0:F1} s at 60 fps)");
+            int b = 1;
+            s_Check(SkiLiftDayRules.Take(ref b) && b == 0 && !SkiLiftDayRules.Take(ref b) && b == 0, W, "Take: one unit, then none");
+        }
+
+        /// <summary>LD-13. A day of three laps, step by step as SkiRiderSystem holds the skier: the intercept and the line (table), the chair
+        /// (table), the top handoff (a ski carrier, m_OnCarrier), the bottom (TakeIntoLine: the table again). On site = CountsOnSite, as
+        /// CopyDayCustody emits it. The counter books an arrival at every off-to-on step (SkiGuestCounterSystem's set difference); ResolveJob
+        /// resolves an on-site claim to Left at the first off step.</summary>
+        private static void Ld13DayCustody()
+        {
+            const string W = "lift-day/LD-13";
+            // (in the table, on a carrier) per step: line, chair, carrier x 3 laps, then the way home in the table, then released
+            var steps = new System.Collections.Generic.List<(bool table, bool carrier)>();
+            for (int lap = 0; lap < 3; lap++)
+            {
+                steps.Add((true, false));    // line
+                steps.Add((true, false));    // chair
+                steps.Add((false, true));    // skiing down on a ski carrier
+                steps.Add((false, true));
+            }
+            steps.Add((true, false));        // the way home (hidden, on the line anchor)
+            steps.Add((false, false));       // released at the lodge: the day is over
+            int arrivalsNew = 0, arrivalsOld = 0, leftNew = 0, leftOld = 0;
+            bool wasNew = false, wasOld = false;
+            for (int i = 0; i < steps.Count; i++)
+            {
+                (bool table, bool carrier) = steps[i];
+                bool onNew = table ? SkiLiftDayRules.CountsOnSite(true, true, true, false, true, true)
+                    : carrier && SkiLiftDayRules.CountsOnSite(true, true, true, true, true, true);
+                bool onOld = table;   // 1.1 before the fix: the table only
+                if (onNew && !wasNew) arrivalsNew++;
+                if (!onNew && wasNew && i < steps.Count - 1) leftNew++;
+                if (onOld && !wasOld) arrivalsOld++;
+                if (!onOld && wasOld && i < steps.Count - 1) leftOld++;
+                wasNew = onNew;
+                wasOld = onOld;
+            }
+            s_Check(arrivalsNew == 1 && leftNew == 0, W, $"three laps on ski carriers: one arrival (one ticket), never Left mid-day (got {arrivalsNew} / {leftNew})");
+            s_Check(arrivalsOld == 4 && leftOld == 3, W, $"the table alone (the bug) dropped out at every ski-down ({arrivalsOld} on-site starts, {leftOld} mid-day Left)");
+            s_Check(!SkiLiftDayRules.CountsOnSite(true, true, true, true, true, false), W, "on a carrier with its lodge gone: not on site (it goes home at the bottom)");
+            s_Check(!SkiLiftDayRules.CountsOnSite(true, true, true, true, false, true), W, "off its carrier (released, gone): not on site");
+            s_Check(!SkiLiftDayRules.CountsOnSite(false, true, true, true, true, true) && !SkiLiftDayRules.CountsOnSite(false, true, true, false, true, true),
+                    W, "a rider that is no day skier is never in the day books");
+            s_Check(!SkiLiftDayRules.CountsOnSite(true, false, true, false, true, true) && !SkiLiftDayRules.CountsOnSite(true, true, false, true, true, true),
+                    W, "no citizen or no lodge: not counted");
         }
 
         /// <summary>LD-12 (1.1 T6, DECISIONS 736): the hub's "Last ride HH:MM" is LD-11's last boarding as a clock time: closing + grace -
