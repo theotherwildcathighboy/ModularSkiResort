@@ -405,8 +405,9 @@ namespace SkiResortMod.Systems
 
         // ================================================================ the bottom
 
-        /// <summary>The bottom decision (see the file header). Sets Phase, Base and, for a chain, NextSpine / NextEntry.</summary>
-        private void Decide(ref CarrierState c)
+        /// <summary>The bottom decision (see the file header). Sets Phase, Base and, for a chain, NextSpine / NextEntry. A family member
+        /// goes through Decide (SkiCarrierSystem.Party.cs: the party's decision on this spine first).</summary>
+        private void DecideOwn(ref CarrierState c)
         {
             c.Decided = 1;
             c.Flags &= unchecked((byte)~FlagNearEnd);
@@ -569,6 +570,11 @@ namespace SkiResortMod.Systems
                     break;
             }
             NotePractice(c.Body);   // T332: the skier's day on the hill is done: one practice day (applied after the events)
+            if (PartyHome(ref c))
+            {
+                m_Home++;
+                return false;   // T335: it waits in its base's corral and goes home with its party
+            }
             m_Riders.ReleaseFromCarrier(c.Body, c.Carrier, c.Base);
             m_Home++;
             return false;

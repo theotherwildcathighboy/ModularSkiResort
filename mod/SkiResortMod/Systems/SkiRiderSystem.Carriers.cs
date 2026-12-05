@@ -54,6 +54,7 @@ namespace SkiResortMod.Systems
             {
                 Base = Entity.Null, Lodge = lodge, Citizen = citizen, Deadline = DayDeadline(l.m_LastPossibleFrame), Day = true,
             };
+            m_AdoptedSkiers.Add(creature);   // T335 step 5: it joins its household's party when it comes back into a line
         }
 
         /// <summary>Whether a noted skier still sits on a vehicle (a ski carrier): released by anyone, it no longer counts.</summary>
@@ -116,6 +117,8 @@ namespace SkiResortMod.Systems
             else
                 AdoptDay(r);
             m_OnCarrier.Remove(creature);
+            if (m_AdoptedSkiers.Remove(creature))
+                RejoinParty(r);   // T335 step 5: a skier on a run at the load joins its household's party (SkiRiderSystem.PartyLine.cs)
             r.ReadyAt = m_Simulation.frameIndex;   // at the line now: the next line pass lays it out in the corral
             Hand(r, a.Entity, SkiCustodyRules.SlotOffset(a.NextSlot++), ActivityType.WaitingAccess);
             m_DirtyLines.Add(baseStation);

@@ -79,6 +79,7 @@ namespace SkiResortMod.Systems
             m_OnCarrier.Clear();
             m_LastDayLog = 0;
             ForgetGroups();
+            ForgetParties();
         }
 
         protected override void OnDestroy()
@@ -285,6 +286,7 @@ namespace SkiResortMod.Systems
 
         private void LinePassBudgeted(uint now)
         {
+            m_RerouteMemo.Clear();
             m_DayScratch.Clear();
             foreach (Rider r in m_Riders.Values)
                 if (r.State == CustodyState.Line || r.State == CustodyState.Holding)
@@ -296,6 +298,20 @@ namespace SkiResortMod.Systems
                     continue;
                 if (r.State == CustodyState.Line)
                     m_DirtyLines.Add(r.Host);
+                if (r.HomeWait)
+                {
+                    // T335: a family member waiting to go home (PartyHomePass releases the party); alone (its party gone) it goes now
+                    if (PartyOfRider(r.Body) == null)
+                    {
+                        if (m_ReleaseBudget <= 0)
+                        {
+                            m_LineBacklog = true;
+                            continue;
+                        }
+                        ReleaseHome(r, now);   // takes one unit of the release budget
+                    }
+                    continue;
+                }
                 if (r.Leaving)
                 {
                     if (SkiLiftDayRules.AtOrAfter(now, r.ReadyAt))
@@ -307,6 +323,17 @@ namespace SkiResortMod.Systems
                         }
                         LeaveNow(r, now);
                     }
+                    continue;
+                }
+                if (r.Day && PartyLeaving(r.Body))
+                {
+                    // T335: its party went home from a line (one decision per party): it follows in this pass
+                    if (m_VisBudget <= 0)
+                    {
+                        m_LineBacklog = true;
+                        continue;
+                    }
+                    StartLeaving(r, now, r.Host);
                     continue;
                 }
                 if (!SkiLiftDayRules.AtOrAfter(now, r.ReadyAt))
@@ -340,8 +367,10 @@ namespace SkiResortMod.Systems
                     if (!SkiLiftDayRules.RideEndsInTime(now, r.Deadline, RideFramesAt(r.Host)))
                         m_LateRideRefused++;
                     StartLeaving(r, now, r.Host);
+                    PartyFollowsHome(r, now);   // T335: the whole party leaves (PT-7)
                 }
             }
+            PartyHomePass(now);   // T335 step 4: families going home leave the base together
             foreach (Entity b in m_DirtyLines)
                 LayOutLine(b, now);
             m_DirtyLines.Clear();
@@ -354,9 +383,9 @@ namespace SkiResortMod.Systems
                              $"{m_Boarded} boardings, {m_Laps} laps ({m_SkiLaps} skied down), {m_Leaving} leaving, {m_LeftDay} released at the end of their day " +
                              $"({m_SkiHome} at a run's end, {m_VisitsEnded} visits ended at the deadline), {m_Rerouted} rerouted, " +
                              $"{m_LateRideRefused} sent home from a line whose ride would end past closing + grace, {m_OffAtBase} off at the base (coming down); latest deadline " +
-                             $"{LatestDeadlineText(now)}; walking groups: {m_GroupSkipped} passed over at the intercept, {m_GroupReleased} released " +
+                             $"{LatestDeadlineText(now)}; walking groups: {m_GroupSkipped} passed over at the intercept (per pass; census: {CensusText()}), {m_GroupReleased} released " +
                              $"from custody; {m_DisembarkHealed} riders healed of Disembarking, {m_AssertBreaches} custody breaches; " +
-                             $"{m_BacklogPasses} line passes over budget (carried to the next frame) at frame {now}");
+                             $"{m_BacklogPasses} line passes over budget (carried to the next frame); {PartyText()} at frame {now}");
             }
         }
 
@@ -399,7 +428,8 @@ namespace SkiResortMod.Systems
                 }
                 m_DayScratch.Add(r);
             }
-            m_DayScratch.Sort((x, y) => SkiLiftDayRules.LineOrder(false, x.ReadyAt, x.Body.Index, false, y.ReadyAt, y.Body.Index));
+            PartyLineKeys(m_DayScratch);   // T335: a family stands together in the corral
+            m_DayScratch.Sort((x, y) => CompareLine(x, y, false));
             Transform pose = em.GetComponentData<Transform>(a.Entity);
             float depth = 0f;
             if (m_BaseLoop.TryGetValue(baseStation, out int l))
@@ -497,7 +527,7 @@ namespace SkiResortMod.Systems
         private void Reroute(Rider r, uint now)
         {
             Entity from = r.Host;
-            Entity to = NearestOpenLift(Live(r.Lodge) ? r.Lodge : from, from);
+            Entity to = RerouteTarget(r, from);   // T335: one lift per party (members at one station go together)
             Anchor line = to != Entity.Null ? AnchorAt(to, SkiCustodyRules.KindLineAnchor) : null;
             if (line != null)
             {
@@ -576,6 +606,7 @@ namespace SkiResortMod.Systems
             EntityManager em = EntityManager;
             uint now = m_Simulation.frameIndex;
             m_LodgeLift.Clear();
+            m_GroupPass.Clear();
             int taken = 0;
             using (NativeArray<Entity> citizens = m_Claimed.ToNativeArray(Allocator.Temp))
             {
@@ -592,7 +623,9 @@ namespace SkiResortMod.Systems
                         continue;
                     if (m_GroupGuard && InWalkingGroup(em, creature))
                     {
-                        m_GroupSkipped++;   // a family or a walker with a pet walks to the lodge as vanilla does (SkiRiderSystem.Group.cs)
+                        // T335: a family that passes every intercept rule is dissolved and taken as a party; any other group walks on to the
+                        // lodge as vanilla does (custody never holds a group member, SkiRiderSystem.Group.cs)
+                        InterceptGroup(creature, target.m_Target, now, ref taken);   // T335: once per group and pass (SkiRiderSystem.Party.cs)
                         continue;
                     }
                     Entity lodge = target.m_Target;
@@ -628,6 +661,7 @@ namespace SkiResortMod.Systems
                     Hide(r);
                     m_DirtyLines.Add(lift);
                     m_Intercepted++;
+                    CensusSolo(creature);
                     taken++;
                 }
             }
@@ -755,7 +789,8 @@ namespace SkiResortMod.Systems
             $"\"visitsEnded\":{m_VisitsEnded},\"rerouted\":{m_Rerouted},\"lateRideRefused\":{m_LateRideRefused}," +
             $"\"closeApplied\":{m_CloseApplied},\"openApplied\":{m_OpenApplied}," +
             $"\"dayRiders\":{CountDay()},\"skiLaps\":{m_SkiLaps},\"skiing\":{m_OnCarrier.Count},\"skiHome\":{m_SkiHome},\"groupSkipped\":{m_GroupSkipped}," +
-            $"\"groupReleased\":{m_GroupReleased},\"disembarkHealed\":{m_DisembarkHealed},\"custodyBreaches\":{m_AssertBreaches},";
+            $"\"groupReleased\":{m_GroupReleased},\"disembarkHealed\":{m_DisembarkHealed},\"custodyBreaches\":{m_AssertBreaches}," +
+            CensusJson() + PartyJson();
 
         private int CountDay()
         {
