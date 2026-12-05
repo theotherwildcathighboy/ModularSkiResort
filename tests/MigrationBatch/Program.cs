@@ -3,7 +3,9 @@
 //   every corpus run (captures, realized, Corwen 1.0.5, torture 1.0.5, synthetic)
 // - MB-K the five run kinds (trail kind, features, two-way cat track, the band pin W21), an unknown kind
 // - MB-Y Y-runs (a network: one trail per spine, branches anchored, paid split), MB-B blobs to bowls, MB-A aspect under 2.5,
-//   MB-G glades (bowls, tree retag), MB-GN guns and lights (carried on a trail, dropped on a bowl)
+//   MB-G glades (bowls, tree retag), MB-GN guns and lights (carried on a trail, on a wide groomed corridor too)
+// - MB-W wide groomed runs (T333, DECISIONS 770): a groomed run that fails the ribbon test is one wide groomed corridor down its fall
+//   line (grooming, features, band, paid kept; coverage of the old outline), the same outline natural stays a bowl
 // - MB-CT a snowmaking cat track (two-way, snowmaking, pack seed), a cat track that cannot convert; MB-CT-F a pending cat track is
 //   never frozen while the card waits (critic 2026-12-04 item 6: its lodges keep their supply)
 // - MB-S two signs (each run keeps its own money), MB-U unpaid runs, MB-L a run that cannot convert (the refund, the totals)
@@ -296,9 +298,10 @@ namespace MigrationBatch
                 ConvertPlan p = TrailConvertRules.Plan(Old(s), HeightOf(s));
                 ConvertFitResult fit = ConvertFit.Fit(s.Ring);
                 bool match = fit.Fail == null && TrailConvertRules.Matches(ConvertFit.Compare(s.Ring, fit));
-                ConvertClass want = match ? ConvertClass.Corridor : ConvertClass.Bowl;
-                Check(p.Class == want || (match && p.Class == ConvertClass.Network), W,
-                    $"{id} (aspect {p.Aspect:F2}): {ClassName(p.Class)}, the ribbon test says {(match ? "match" : "no match")}");
+                // groomed: a corridor either way (T333: no match = one wide groomed corridor, never a bowl)
+                Check(p.Class == ConvertClass.Corridor || (match && p.Class == ConvertClass.Network), W,
+                    $"{id} (aspect {p.Aspect:F2}): {ClassName(p.Class)} {p.Detail}, the ribbon test says {(match ? "match" : "no match")}");
+                Check(match || p.Detail == TrailConvertRules.WideDetail, W, $"{id}: no match is the wide groomed corridor ({p.Detail})");
                 if (s_Table)
                     Console.WriteLine($"  MB-A {id}: aspect {p.Aspect:F2} -> {ClassName(p.Class)}");
             }
@@ -313,8 +316,9 @@ namespace MigrationBatch
                 ConvertFitResult fit = ConvertFit.Fit(ring);
                 bool match = fit.Fail == null && TrailConvertRules.Matches(ConvertFit.Compare(ring, fit));
                 bool bigEnough = p.OldAreaM2 >= TrailConvertRules.BowlMinM2;
-                ConvertClass want = match ? (fit.Spines.Count > 1 ? ConvertClass.Network : ConvertClass.Corridor) : bigEnough ? ConvertClass.Bowl : ConvertClass.Lost;
-                Check(p.Class == want, W, $"{s.Id} (aspect {p.Aspect:F2}): {ClassName(p.Class)}, the ribbon test gives {ClassName(want)}");
+                // groomed stubs: no match and big enough = the wide groomed corridor (T333), never a bowl
+                ConvertClass want = match ? (fit.Spines.Count > 1 ? ConvertClass.Network : ConvertClass.Corridor) : bigEnough ? ConvertClass.Corridor : ConvertClass.Lost;
+                Check(p.Class == want, W, $"{s.Id} (aspect {p.Aspect:F2}): {ClassName(p.Class)} ({p.Detail}), the ribbon test gives {ClassName(want)}");
                 if (p.Aspect > 0 && p.Aspect < TrailConvertRules.AspectHint)
                 {
                     under++;
@@ -384,14 +388,129 @@ namespace MigrationBatch
             Check(night.Trails.Count == 1 && (night.Trails[0].Flags & (TrailRules.FlagSnowmaking | TrailRules.FlagLights)) ==
                   (TrailRules.FlagSnowmaking | TrailRules.FlagLights), W, "a night run keeps snowmaking and lights on its trail");
             Check(!night.FeaturesDropped, W, "a night run that becomes a trail drops nothing");
+            // T333 (DECISIONS 770): a wide gun or night run is a wide groomed corridor: it keeps its guns and lights, drops nothing
             RunShape blob = Syn("blob-500x400");
-            ConvertPlan gunBowl = TrailConvertRules.Plan(Old(blob, 900, 0, (int)RunKind.Snowmaking), HeightOf(blob));
-            Check(gunBowl.Class == ConvertClass.Bowl, W, $"a gun blob is a bowl ({ClassName(gunBowl.Class)})");
-            Check(gunBowl.FeaturesDropped, W, "a gun run that becomes a bowl reports its guns dropped (the preview row)");
-            Check(gunBowl.Trails.Count == 1 && (gunBowl.Trails[0].Flags & (TrailRules.FlagSnowmaking | TrailRules.FlagLights)) == 0, W,
-                "the bowl has no snowmaking or lights");
-            TrailConvertRules.Totals(new[] { night, gunBowl }, out _, out _, out _, out _, out _, out _, out _, out int dropped);
-            Check(dropped == 1, W, $"totals count {dropped} run(s) with dropped features, expected 1");
+            foreach ((int k, int want) in new[] { ((int)RunKind.Snowmaking, TrailRules.FlagSnowmaking),
+                                                  ((int)RunKind.Night, TrailRules.FlagSnowmaking | TrailRules.FlagLights) })
+            {
+                ConvertPlan wide = TrailConvertRules.Plan(Old(blob, 900, 0, k), HeightOf(blob));
+                Check(wide.Class == ConvertClass.Corridor && wide.Detail == TrailConvertRules.WideDetail && wide.Trails.Count == 1 &&
+                      wide.Trails[0].Kind == TrailRules.TrailGroomed, W, $"kind {k}: a wide gun blob is a wide groomed corridor ({ClassName(wide.Class)} {wide.Detail})");
+                Check(wide.Trails.Count == 1 && (wide.Trails[0].Flags & (TrailRules.FlagSnowmaking | TrailRules.FlagLights)) == want && !wide.FeaturesDropped,
+                      W, $"kind {k}: the wide corridor keeps its snowmaking and lights");
+            }
+            // a natural blob stays a bowl (it never had guns or lights to drop)
+            ConvertPlan natural = TrailConvertRules.Plan(Old(blob, 900, 0, (int)RunKind.Natural), HeightOf(blob));
+            Check(natural.Class == ConvertClass.Bowl && !natural.FeaturesDropped, W, $"a natural blob is a bowl ({ClassName(natural.Class)})");
+            TrailConvertRules.Totals(new[] { night, natural }, out _, out _, out _, out _, out _, out _, out _, out int dropped);
+            Check(dropped == 0, W, $"totals count {dropped} run(s) with dropped features, expected 0");
+            WideGroomed();
+        }
+
+        // ------------------------------------------------------------------ MB-W wide groomed runs (T333, DECISIONS 770)
+
+        /// <summary>MB-W: a wide groomed run (it fails the ribbon test, at least 2,500 m2) becomes ONE groomed corridor down its fall line,
+        /// as wide as the outline (at most the tool's 400 m), keeping grooming, features, band and paid; the same outline as a natural run
+        /// stays a bowl. The corridor covers the old outline: at least 90 % of the old area lies under the ribbon (75 % when the run is
+        /// wider than the tool's 400 m, which keeps its middle 400 m), and the XOR with the old outline is within the ribbon test's 25 %.</summary>
+        private static void WideGroomed()
+        {
+            const string W = "MB-W";
+            foreach (string id in new[] { "blob-300x220", "blob-500x400", "glade-0", "glade-1", "glade-2" })
+            {
+                RunShape s = Syn(id);
+                Func<float2, float> h = HeightOf(s);
+                OldRun groomed = Old(s, 2400, 2, (int)RunKind.Groomed);
+                ConvertPlan p = TrailConvertRules.Plan(groomed, h);
+                ConvertPlan nat = TrailConvertRules.Plan(Old(s, 2400, 2, (int)RunKind.Natural), h);
+                Check(nat.Class == ConvertClass.Bowl || nat.Class == ConvertClass.Corridor || nat.Class == ConvertClass.Network, W,
+                      $"{id} natural: {ClassName(nat.Class)} (a bowl, or a trail when the ribbon test matches)");
+                if (nat.Class == ConvertClass.Bowl)
+                {
+                    Check(p.Class == ConvertClass.Corridor && p.Detail == TrailConvertRules.WideDetail, W,
+                          $"{id} groomed: {ClassName(p.Class)} {p.Detail}, expected the wide groomed corridor");
+                }
+                else
+                    Check(p.Class == nat.Class, W, $"{id}: a run that matches the ribbon test takes the same class groomed or natural");
+                if (p.Detail != TrailConvertRules.WideDetail || p.Trails.Count != 1)
+                    continue;
+                ConvertTrail t = p.Trails[0];
+                Check(t.Kind == TrailRules.TrailGroomed && t.Mask == null && t.Shape != null && TrailRules.Refusal(t.Shape) == null, W,
+                      $"{id}: one groomed trail the trail rules accept");
+                Check(t.Paid == 2400 && t.Rating == 2 && (t.Flags & TrailRules.FlagBandPinned) != 0, W, $"{id}: paid and band carried");
+                Check(h(t.Shape.Pos[0]) >= h(t.Shape.Pos[t.Shape.Count - 1]), W, $"{id}: the wide corridor runs downhill");
+                // coverage over a 4 m grid of the outline's bounds
+                float2 lo = s.Ring[0], hi = s.Ring[0];
+                foreach (float2 q in s.Ring)
+                {
+                    lo = math.min(lo, q);
+                    hi = math.max(hi, q);
+                }
+                float maxW = t.Shape.Width.Max();
+                int inside = 0, insideHit = 0, hit = 0, hitOutside = 0;
+                for (float x = lo.x - 20f; x <= hi.x + 20f; x += 4f)
+                    for (float z = lo.y - 20f; z <= hi.y + 20f; z += 4f)
+                    {
+                        var q = new float2(x, z);
+                        bool inOld = ConvertGeo.Inside(q, s.Ring);
+                        bool onTrail = TrailConvertRules.OnRibbon(t.Shape, q);
+                        if (inOld) inside++;
+                        if (inOld && onTrail) insideHit++;
+                        if (onTrail) hit++;
+                        if (onTrail && !inOld) hitOutside++;
+                    }
+                double covered = inside > 0 ? (double)insideHit / inside : 0, spill = hit > 0 ? (double)hitOutside / hit : 1;
+                double xor = inside > 0 ? (double)(hitOutside + inside - insideHit) / inside : 1;
+                bool clamped = maxW >= TrailRules.MaxWidthM - 0.01f;
+                Check(covered >= (clamped ? 0.75 : 0.90), W, $"{id}: the corridor covers {covered:P1} of the old run (width up to {maxW:F0} m)");
+                // the ribbon test's own yardstick: the XOR with the old outline at most XorTol (a ragged glade edge spills into its notches)
+                Check(xor <= TrailConvertRules.XorTol, W, $"{id}: XOR {xor:P1} of the old area (at most {TrailConvertRules.XorTol:P0}; spill {spill:P1})");
+                if (s_Table)
+                    Console.WriteLine($"  MB-W {id}: {t.Shape.Count} points, length {TrailRules.LengthM(t.Shape):F0} m, width {t.Shape.Width.Min():F0}-{maxW:F0} m, " +
+                                      $"covers {covered:P1}, spill {spill:P1}, XOR {xor:P1}");
+            }
+            // every groomed corpus run that fails the ribbon test (hand-drawn captures, realized, saves): the wide corridor's XOR
+            int wideN = 0, bowlN = 0;
+            double worst = 0;
+            string worstId = "";
+            foreach (RunShape s in CorpusAll())
+            {
+                if (s.Kind == "Natural" || s.Kind == "CatTrack")
+                    continue;
+                ConvertPlan p = TrailConvertRules.Plan(Old(s), HeightOf(s));
+                if (p.Detail == TrailConvertRules.WideDetail)
+                {
+                    wideN++;
+                    double x = p.Trails.Count == 1 ? TrailConvertRules.RibbonXor(p.Trails[0].Shape, s.Ring) : double.NaN;
+                    Check(p.Class == ConvertClass.Corridor && x <= TrailConvertRules.WideMaxXor, W,
+                          $"{s.Source}/{s.Id}: a wide corridor within the XOR guard ({x:P1})");
+                    if (!(x <= worst))
+                    {
+                        worst = x;
+                        worstId = s.Source + "/" + s.Id;
+                    }
+                    if (s_Table)
+                        Console.WriteLine($"  MB-W corpus {s.Source}/{s.Id}: {ClassName(p.Class)} {p.Detail}, XOR {x:P1}");
+                }
+                else if (p.Class == ConvertClass.Bowl)
+                {
+                    bowlN++;
+                    Check(p.Detail != null && p.Detail.Contains("+Wide"), W, $"{s.Source}/{s.Id}: a groomed bowl only after the wide shape failed ({p.Detail})");
+                    if (s_Table)
+                        Console.WriteLine($"  MB-W corpus {s.Source}/{s.Id}: bowl {p.Detail}");
+                }
+            }
+            Console.WriteLine($"  MB-W: {wideN} groomed corpus run(s) take the wide corridor (worst XOR {worst:P1}, {worstId}); {bowlN} stay a bowl " +
+                              $"(a multi-arm outline over the {TrailConvertRules.WideMaxXor:P0} XOR guard)");
+            // a groomed run the wide shape cannot hold (a flat outline thinner than one station): the old bowl rule, features dropped
+            Check(TrailConvertRules.WideShape(new[] { new float2(0f, 0f), new float2(5f, 0f), new float2(5f, 3f) }, null) == null, W,
+                  "an outline shorter than two stations gives no wide shape");
+            // the axis: the fall line on a slope, the long axis on flat ground
+            float2[] rect = Rect(new float2(0f, 0f), 300f, 120f);   // 300 m across x, 120 m along z
+            float2 fall = TrailConvertRules.WideAxis(rect, q => 1000f - 0.3f * q.y);
+            Check(math.abs(fall.y) > 0.99f, W, $"on a slope down +z the axis is the fall line ({fall.x:F2}, {fall.y:F2})");
+            float2 flat = TrailConvertRules.WideAxis(rect, q => 1000f);
+            Check(math.abs(flat.x) > 0.99f, W, $"on flat ground the axis is the long side ({flat.x:F2}, {flat.y:F2})");
         }
 
         // ------------------------------------------------------------------ MB-CT cat tracks
