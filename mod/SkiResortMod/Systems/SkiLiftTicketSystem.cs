@@ -725,6 +725,8 @@ namespace SkiResortMod.Systems
                 // S2: a resident who paid for a lesson keeps what it learned (a tourist's progress leaves town with the tourist)
                 if (!quiet && r.Lessons > 0 && q.Tourist == 0 && q.Citizen != Entity.Null)
                     m_LessonTakers.Add(q.Citizen);
+                if (!quiet && r.Lessons > 0)   // T342: the day ledger's lessons per area (and the resident taker's area of the day)
+                    SkiResortDaySystem.Current?.NoteLessons(sign, r.Lessons, q.Tourist == 0 ? q.Citizen : Entity.Null);
                 passSold += r.PassSold;
                 passIncome += r.PassIncome;
                 if (r.Covered > 0)

@@ -548,6 +548,18 @@ Appended fields and bindings by contract:
   failure. The three box fields give the box the texture holds (size 0 before the first build: the UI draws plain paper, no cells).
   The UI places the image by that box, so the old image stays in its true place while a new box builds (no cells flash).
   `reliefLayers` says what the texture draws for the legend: 1 forest (`TrailMapReliefSystem.LayerForest`), 2 water.
+- 76 (1.1 T342, H-A day ledger): two raw value bindings, no trigger. `skiDay` (`SkiDayState` {ready, areas}) is the day ledger of
+  every area. `SkiResortDaySystem` keeps it in memory only and never saves it. The day rolls at 05:00. `sinceLoad` marks a day
+  that started before the load. `SkiDayArea` counts: sign, sinceLoad, skiers, skiersCapped, levels[4], noLevel[4], missingLevel,
+  boarders, residents, tourists, rides, verticalM, lessons, levelsGained. Its lift and snow fields: busiestLift,
+  busiestRides, waitLift, waitS, waitMinute, lastBoardMinute, groomed, groomable, openTrails, newSnowCm,
+  yesterday (`SkiDayTotals`), events and moreEvents.
+  `SkiDayEvent` fields: kind, minute, subject, name. The list is newest first, at most 3. The value -1 means not known yet.
+  The hub pushes `skiDay` when the ledger's revision changed, at most once a second.
+  `residentSkiers` (`ResidentSkiersState`) holds the city's resident skier facts. A non-Burst job over Citizen + SkiAbility
+  makes them. The job runs only while the binding is observed: at the first observe, at a season change and once an in-game hour.
+  `RiderRow` appends `level` (the tier, -1 not a resident) and `flags` (`RIDER_FLAG`: 1 board, 2 local) after `state`.
+  `SKI_DAY_EVENT` is in the R17 enum pairs (`SkiDayEventKind`). The UI ignores all of it until H-B / H-C.
 - 69 (1.1 S1b, run graph): `RunLive` appends `runEnd` after `snowGap`. `SkiCarrierSystem.EndOf` gives it (`RunEnd`).
   0 is unknown. 1 means the run's end leads back to a lift. 2 means it leads nowhere, and skiers who finish it go home.
   The run tooltip of a served run names such a dead end.

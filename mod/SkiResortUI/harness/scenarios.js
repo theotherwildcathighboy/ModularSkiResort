@@ -363,10 +363,10 @@
       { entity: E(303), chair: 0, line: 0, held: 0, way: 0, skiing: 0, waitS: 0, wait: 0, closed: false, service: 0, shared: 1, topEnd: 3 },
     ],
     riders: [
-      { entity: E(901), name: cn("Maximiliana Oberhollenzer-Featherstonehaugh"), state: 1 },
-      { entity: E(902), name: cn("Ana Silva"), state: 1 },
-      { entity: E(903), name: cn("Jonas Berg"), state: 2 },
-      { entity: E(904), name: cn("Lea Novak"), state: 0 },
+      { entity: E(901), name: cn("Maximiliana Oberhollenzer-Featherstonehaugh"), state: 1, level: 1, flags: 0 },
+      { entity: E(902), name: cn("Ana Silva"), state: 1, level: -1, flags: 0 },
+      { entity: E(903), name: cn("Jonas Berg"), state: 2, level: 3, flags: 3 },
+      { entity: E(904), name: cn("Lea Novak"), state: 0, level: 0, flags: 1 },
     ] };
   // Contract 70 (1.1 T6): the trail map, closed in every scenario but the trail map ones at the end of this file.
   const trailMapClosed = { open: false, ready: false, minX: 0, minZ: 0, sizeM: 0, grid: 96, shade: "", relief: "", reliefMinX: 0, reliefMinZ: 0, reliefSizeM: 0,
@@ -374,7 +374,7 @@
   // Contract 66 (1.1 T5): the old-run conversion card. Hidden (phase 0) in every scenario but the three at the end of this file.
   const convertNone = { phase: 0, open: false, runs: 0, done: 0, total: 0, corridors: 0, networks: 0, bowls: 0, lost: 0, trails: 0, refund: 0,
     bandsKept: 0, featuresDropped: 0, backupFailed: false, backupName: "", undone: false, trailsLost: 0, refused: false, rows: [], more: 0 };
-  const base = { hubOpen: false, contract: 75, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
+  const base = { hubOpen: false, contract: 76, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
     resorts: [], resortLive: [], selectedResort: NULL, runs: [], runLive: [], lifts: [], problems: [], city, pisteMap: true, follow: 0, history: [],
     liftLine: { available: true, active: false, state: "PickBase" }, quickRuns, catTrackDeleteMode: false, catTrackSkiWay: false, lodgeParking,
     runReplaced: { seq: 0, from: { index: 0, version: 0 }, to: { index: 0, version: 0 } },

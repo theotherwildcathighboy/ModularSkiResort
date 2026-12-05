@@ -140,6 +140,7 @@ namespace LiftBatch
             SkiAbilityTests.Run(Check);
             foreach (string line in SkiAbilityTests.Report)
                 Console.WriteLine("ABIL  " + line);
+            ResidentFactsTests.Run(Check);
             ServedLinkTests.Run(Check);
             LiftPlannerTests.Run(Check);
             foreach (string line in LiftPlannerTests.Report)

@@ -44,6 +44,7 @@ namespace ResortBatch
             RunLabelTests.Run(Check);
             SkiDayTests.Run(Check);
             SkiDayTimingTests.Run(Check);
+            ResortDayTests.Run(Check);
             PassRulesTests.Run(Check);
             DistrictCoverTests.Run(Check);
             PlanRulesTests.Run(Check);

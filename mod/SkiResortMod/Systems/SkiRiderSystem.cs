@@ -877,7 +877,8 @@ namespace SkiResortMod.Systems
             m_Scratch.Sort((a, b) => SkiLiftDayRules.LineOrder(a.State == CustodyState.Holding, a.ReadyAt, a.Body.Index,
                                                                b.State == CustodyState.Holding, b.ReadyAt, b.Body.Index));
             EnsureTagged(v, KindOf(loop));
-            int boarded = 0;
+            int boarded = 0, fromLine = 0;
+            uint oldestReady = now;   // T342: the day ledger's rides and longest wait (boardings from the line only)
             foreach (Rider r in m_Scratch)
             {
                 if (used >= seats)
@@ -885,6 +886,12 @@ namespace SkiResortMod.Systems
                 if (!RiderLive(r))
                     continue;
                 bool fromHold = r.State == CustodyState.Holding;
+                if (!fromHold)
+                {
+                    fromLine++;
+                    if (SkiLiftDayRules.AtOrAfter(oldestReady, r.ReadyAt))
+                        oldestReady = r.ReadyAt;
+                }
                 Hand(r, v, SkiCustodyRules.SeatOffset(used++, seats, bench), ActivityOf(loop));
                 Show(r);   // a rider past the drawn slots rides visible
                 r.State = CustodyState.Chair;
@@ -901,6 +908,8 @@ namespace SkiResortMod.Systems
                 line.NextSlot = 0;
             if (boarded > 0)
                 m_DirtyLines.Add(loop.Base);
+            if (fromLine > 0)
+                SkiResortDaySystem.Current?.NoteBoarded(loop.Base, fromLine, oldestReady);   // T342
             return m_Scratch.Count > boarded || waitingNotReady > 0;
         }
 

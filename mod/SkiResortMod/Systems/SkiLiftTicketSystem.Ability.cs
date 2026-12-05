@@ -60,7 +60,10 @@ namespace SkiResortMod.Systems
                 m_AbilityLessons++;
                 int was = SkiAbilityRules.SkillOf(hash, age, origin, before.m_Skill), now = SkiAbilityRules.SkillOf(hash, age, origin, next);
                 if (SkiAbilityRules.TierOf(now) > SkiAbilityRules.TierOf(was))
+                {
                     m_AbilityTierUps++;
+                    SkiResortDaySystem.Current?.NoteLevelUp(citizen, SkiAbilityRules.TierOf(was), SkiAbilityRules.TierOf(now), before.Local);   // T342
+                }
                 if (!m_AbilityFirstLogged)
                 {
                     m_AbilityFirstLogged = true;

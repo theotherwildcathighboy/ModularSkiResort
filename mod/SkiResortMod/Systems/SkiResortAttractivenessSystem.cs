@@ -659,6 +659,18 @@ namespace SkiResortMod.Systems
             return m_Cur.Lifts.TryGetValue(new LiftKey(id, top), out view);
         }
 
+        /// <summary>1.1 T342: every lift view of the last recompute (SkiResortDaySystem's station -> area map and its power / new-lift
+        /// detectors). Clears <paramref name="into"/>. Main thread, plain copy.</summary>
+        internal void CopyLiftViews(List<LiftScoreView> into)
+        {
+            into.Clear();
+            foreach (var pair in m_Cur.Lifts)
+                into.Add(pair.Value);
+        }
+
+        /// <summary>1.1 T342: moves at every recompute (0 again at a load): SkiResortDaySystem re-copies the lift views when it moved.</summary>
+        internal int RecomputeCount => m_Recomputes;
+
         /// <summary>The sign's efficiency factors below 100 % from the last recompute, worst first,
         /// appended to <paramref name="into"/> after clearing it. Returns the count.</summary>
         internal int CopyEfficiencyFactors(Entity sign, List<Efficiency> into)

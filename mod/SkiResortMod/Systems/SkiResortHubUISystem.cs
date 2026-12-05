@@ -43,7 +43,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The contract number (bindings.ts HUB_CONTRACT). Bump both together whenever a binding, trigger, field or meaning
         /// changes (Engine notes: Near HubContract lists what each number appended).</summary>
-        public const int HubContract = 75;
+        public const int HubContract = 76;
 
         /// <summary>The `contract` value the UI reads as "C# absent" (bindings.ts CONTRACT_ABSENT). Pushed after the one-shot "!!!"
         /// until the next load: the UI then shows its "not connected" notice instead of launchers that do nothing.</summary>
@@ -876,6 +876,9 @@ namespace SkiResortMod.Systems
             AddBinding(m_LiftRidersBinding = new RawValueBinding(Group, "liftRiders", WriteLiftRiders));   // contract 64 (1.1 L3): panel binding, no Demand
             AddBinding(m_ConvertBinding = new RawValueBinding(Group, "convert", WriteConvert));   // contract 66 (1.1 T5): panel binding, no Demand
             AddBinding(m_TrailMapBinding = new RawValueBinding(Group, "trailMap", WriteTrailMap));   // contract 70 (1.1 T6): panel binding, Demand while open
+            AddBinding(m_SkiDayBinding = new RawValueBinding(Group, "skiDay", WriteSkiDay));   // contract 76 (1.1 T342): the day ledger, panel binding, no Demand
+            AddBinding(m_ResidentSkiersBinding = new RawValueBinding(Group, "residentSkiers", WriteResidentSkiers));   // contract 76: the city scan, while observed
+            InitSkiDay();
 
             // Triggers (UI → C#): bindings.ts TRIGGER.
             AddBinding(new TriggerBinding(Group, "toggleHub", OnToggleHub));
@@ -1023,6 +1026,7 @@ namespace SkiResortMod.Systems
                 m_FollowCount = 0;
                 m_FollowBinding.Update(0);
                 ResetRiders();   // contract 64: no open rider list, no remembered Close lift choice
+                ResetSkiDay();   // contract 76 (T342): no resident scan known, fresh day pushes
                 m_RunReplacedSeq = 0;
                 m_RunReplaced.Update(default);
                 FollowsSuppressedClosed = FollowsSuppressedRule = FollowsSuppressedUser = FollowsSuppressedSoon = 0;
@@ -1056,6 +1060,7 @@ namespace SkiResortMod.Systems
             {
                 // nothing left to report to
             }
+            DisposeSkiDay();   // contract 76 (T342): the resident scan's job and result slots
             base.OnDestroy();
         }
 
@@ -3279,6 +3284,7 @@ namespace SkiResortMod.Systems
             PushConvert();   // contract 66 (1.1 T5): also opens the hub once at a load with old runs waiting
             PushLiftRiders();   // contract 64: after the lifts push (it reads the same stats rows)
             PushTrailMap();     // contract 70 (1.1 T6): while open and observed
+            PushSkiDay();       // contract 76 (1.1 T342): the day ledger and the resident scan, while observed
             if (m_DrawRunBinding.active)
                 PushDrawRun();  // contract 70: the trail tool's mode follows its toggle key too (ValueBinding dedups)
 
