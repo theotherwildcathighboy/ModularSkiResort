@@ -43,7 +43,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The contract number (bindings.ts HUB_CONTRACT). Bump both together whenever a binding, trigger, field or meaning
         /// changes (Engine notes: Near HubContract lists what each number appended).</summary>
-        public const int HubContract = 77;
+        public const int HubContract = 78;
 
         /// <summary>The `contract` value the UI reads as "C# absent" (bindings.ts CONTRACT_ABSENT). Pushed after the one-shot "!!!"
         /// until the next load: the UI then shows its "not connected" notice instead of launchers that do nothing.</summary>
@@ -541,7 +541,7 @@ namespace SkiResortMod.Systems
             TrailMapOpen,                    // contract 70 (1.1 T6): the trail map (SkiResortHubUISystem.TrailMap.cs)
             SetTrailSigns,                   // contract 71 (1.1 T7): a trail's generated signs on / off (Bool = on)
             TrailMapReliefFailed,            // contract 74 (T328): the map's relief image failed in the UI (SkiResortHubUISystem.TrailMap.cs)
-            TrailMapView, TrailMapPanoFailed,   // contract 77 (1.1 panorama P1): Plan / Panorama (Int = view), the panorama image failed in the UI
+            TrailMapView, TrailMapPanoFailed,   // contract 78 (1.1 panorama P1): Plan / Panorama (Int = view), the panorama image failed in the UI
         }
 
         private struct Request
@@ -945,7 +945,7 @@ namespace SkiResortMod.Systems
             AddBinding(new TriggerBinding<Entity, bool>(Group, "setTrailSigns", OnSetTrailSigns));
             // Contract 74 (T328): the map's relief image failed in the UI (TrailMapReliefSystem turns off for this load, the cells draw).
             AddBinding(new TriggerBinding(Group, "trailMapReliefFailed", OnTrailMapReliefFailed));
-            // Contract 77 (1.1 panorama P1): the map view (0 Plan, 1 Panorama) and the panorama image failed in the UI (PanoramaSystem: Plan).
+            // Contract 78 (1.1 panorama P1): the map view (0 Plan, 1 Panorama) and the panorama image failed in the UI (PanoramaSystem: Plan).
             AddBinding(new TriggerBinding<int>(Group, "trailMapView", OnTrailMapView));
             AddBinding(new TriggerBinding(Group, "trailMapPanoFailed", OnTrailMapPanoFailed));
 

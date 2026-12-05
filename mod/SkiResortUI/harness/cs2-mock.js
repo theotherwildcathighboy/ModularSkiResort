@@ -133,6 +133,14 @@
     deleteTrail: (run) => { const k = (e) => e && run && e.index === run.index && e.version === run.version; set("runs", (get("runs") || []).filter((r) => !k(r.entity))); set("runLive", (get("runLive") || []).filter((r) => !k(r.entity))); },
     editTrail: () => { const d = get("drawRun"); if (d) set("drawRun", Object.assign({}, d, { active: !d.active })); },
     trailMapOpen: (open) => { const g = get("trailMap"); if (g) set("trailMap", Object.assign({}, g, { open: !!open })); },
+    // contract 78: the view toggle shows the harness panorama (panorama-ashflat.png / .js, a PanoramaBatch build) or Plan; a failed image
+    // turns the panorama off for the session (Plan, the button disabled), as C# does
+    trailMapView: (view) => {
+      const g = get("trailMap"); if (!g) return;
+      const p = view === 1 && window.SkiPanoramaView ? window.SkiPanoramaView() : { pano: "", panoState: 0, panoLines: [], panoSpots: [] };
+      set("trailMap", Object.assign({}, g, { view: view === 1 ? 1 : 0 }, g.panoState === 3 ? {} : p));
+    },
+    trailMapPanoFailed: () => { const g = get("trailMap"); if (g) set("trailMap", Object.assign({}, g, { view: 0, pano: "", panoState: 3, panoLines: [], panoSpots: [] })); },
     quickRunsSet: (k, v) => { const g = get("quickRuns"); if (g && ["density", "trees", "group", "species", "level"].includes(k)) set("quickRuns", Object.assign({}, g, { [k === "level" ? "treeLevel" : k]: k === "trees" ? !!v : v })); },
     deleteCatTrack: (run) => { const k = (e) => e && run && e.index === run.index && e.version === run.version; set("runs", (get("runs") || []).filter((r) => !k(r.entity))); set("runLive", (get("runLive") || []).filter((r) => !k(r.entity))); },
     gladeToggle: () => { const g = get("glade"); if (g) set("glade", Object.assign({}, g, { active: !g.active })); },

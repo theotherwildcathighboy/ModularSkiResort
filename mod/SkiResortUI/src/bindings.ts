@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 77;
+export const HUB_CONTRACT = 78;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -400,6 +400,44 @@ export const TRAIL_MAP_SPOT = { Summit: 0, Base: 1, LiftTop: 2 } as const;
 /** Contract 75 (T337): TrailMapState.reliefLayers bits, what the relief image draws (C# TrailMapReliefSystem.LayerForest / LayerWater). */
 export const TRAIL_MAP_LAYER = { Forest: 1, Water: 2 } as const;
 
+/** Contract 78 (1.1 panorama P1): TrailMapState.view, Plan (the default each load) or the painted Panorama (trigger trailMapView). */
+export const TRAIL_MAP_VIEW = { Plan: 0, Panorama: 1 } as const;
+
+/** Contract 78: TrailMapState.panoState (C# PanoramaSystem.State*): none asked for, being painted (none shown yet), shown, off for this
+ *  load (the map shows Plan; the Panorama button is disabled). */
+export const TRAIL_MAP_PANO_STATE = { Off: 0, Building: 1, Shown: 2, Failed: 3 } as const;
+
+/** Contract 78: TrailMapPanoLine.kind and TrailMapPanoSpot.kind (C# PanoramaPasses.LineTrail / LineLift, SpotSummit / SpotBase). */
+export const TRAIL_MAP_PANO_LINE = { Trail: 0, Lift: 1 } as const;
+export const TRAIL_MAP_PANO_SPOT = { Summit: 0, Base: 1 } as const;
+
+/** Contract 78: TrailMapPanoLine.pts flag bits per point: the point shows in the painting, and it is on open snow (not in timber). */
+export const TRAIL_MAP_PANO_FLAG = { Visible: 1, Open: 2 } as const;
+
+/** Contract 78: one trail's spine or one lift's support tops in the shown panorama (C# PanoramaPasses.Overlay), from the build's own
+ *  snapshot (names may lag the trail list by one build). `pts` = x, y, flags triples in map units over the image (0..MAP_UNITS, y down).
+ *  The lines themselves are baked into the image; the UI places only the text on them. */
+export interface TrailMapPanoLine {
+  /** TRAIL_MAP_PANO_LINE. */
+  kind: number;
+  index: number;
+  name: string;
+  /** The rating band (trails; 0 for a lift). */
+  band: number;
+  entity: Entity;
+  pts: number[];
+}
+
+/** Contract 78: the summit and base elevation points of the shown panorama (map units over the image, height in whole meters). */
+export interface TrailMapPanoSpot {
+  /** TRAIL_MAP_PANO_SPOT. */
+  kind: number;
+  x: number;
+  y: number;
+  m: number;
+  visible: boolean;
+}
+
 /** Contract 73: one spot height on the trail map, its point in map units and its height (m, the game's height). C# sends at most 3
  *  (TrailMapRules.SpotCap), apart: the summit in the box, the lowest lift base, the lift tops highest first. */
 export interface TrailMapSpot {
@@ -431,6 +469,14 @@ export interface TrailMapState {
   reliefSizeM: number;
   /** TRAIL_MAP_LAYER bits. */
   reliefLayers: number;
+  /** Contract 78: TRAIL_MAP_VIEW. */
+  view: number;
+  /** Contract 78: the panorama image's URL (live://) while one is shown in the Panorama view, "" otherwise (the map shows Plan). */
+  pano: string;
+  /** Contract 78: TRAIL_MAP_PANO_STATE. */
+  panoState: number;
+  panoLines: TrailMapPanoLine[];
+  panoSpots: TrailMapPanoSpot[];
   trails: TrailMapTrail[];
   lifts: TrailMapLift[];
   spots: TrailMapSpot[];
@@ -1733,6 +1779,8 @@ export const TRIGGER = {
   trailMapOpen: "trailMapOpen",  // contract 70: the trail map open / closed (open)
   setTrailSigns: "setTrailSigns",  // contract 71 (1.1 T7): a trail row's Signs on / off (trail, on)
   trailMapReliefFailed: "trailMapReliefFailed",  // contract 74 (T328): the map's relief image failed (error, or no load in time)
+  trailMapView: "trailMapView",  // contract 78 (1.1 panorama P1): the map's view (TRAIL_MAP_VIEW)
+  trailMapPanoFailed: "trailMapPanoFailed",  // contract 78: the panorama image failed (error, or no load in time)
 } as const;
 
 /**
@@ -1816,7 +1864,7 @@ export const FALLBACK = {
   snowCard: { shown: false, report: UNKNOWN_SNOW_REPORT } as SnowCardState,
   liftRiders: { ready: false, sign: { index: 0, version: 0 }, lifts: [], open: { index: 0, version: 0 }, riders: [], more: 0 } as LiftRidersState,
   convert: { phase: 0, open: false, runs: 0, done: 0, total: 0, corridors: 0, networks: 0, bowls: 0, lost: 0, trails: 0, refund: 0, bandsKept: 0, featuresDropped: 0, backupFailed: false, backupName: "", undone: false, trailsLost: 0, refused: false, rows: [], more: 0 } as ConvertState,
-  trailMap: { open: false, ready: false, minX: 0, minZ: 0, sizeM: 0, grid: 48, shade: "", relief: "", reliefMinX: 0, reliefMinZ: 0, reliefSizeM: 0, reliefLayers: 0, trails: [], lifts: [], spots: [], more: 0 } as TrailMapState,
+  trailMap: { open: false, ready: false, minX: 0, minZ: 0, sizeM: 0, grid: 48, shade: "", relief: "", reliefMinX: 0, reliefMinZ: 0, reliefSizeM: 0, reliefLayers: 0, view: 0, pano: "", panoState: 0, panoLines: [], panoSpots: [], trails: [], lifts: [], spots: [], more: 0 } as TrailMapState,
   skiDay: { ready: false, areas: [] } as SkiDayState,
   residentSkiers: { known: false, seasonKnown: false, rows: -1, onSkis: -1, skiedThisSeason: -1, lessonThisSeason: -1, movedUp: -1, grewUp: -1, advancedPlus: -1, localAdvanced: -1 } as ResidentSkiersState,
 } as const;
@@ -2041,4 +2089,8 @@ export const hubTriggers = {
   trailMapOpen: (open: boolean): void => fire(TRIGGER.trailMapOpen, open),
   /** Contract 74 (T328): the relief image did not show. C# logs one line and sends "" for the rest of the load: the map draws its cells. */
   trailMapReliefFailed: (): void => fire(TRIGGER.trailMapReliefFailed),
+  /** Contract 78: the map's view (TRAIL_MAP_VIEW). C# owns the value (trailMap$.view). */
+  trailMapView: (view: number): void => fire(TRIGGER.trailMapView, view),
+  /** Contract 78: the panorama image did not show. C# logs one line and switches the map to Plan for the rest of the load. */
+  trailMapPanoFailed: (): void => fire(TRIGGER.trailMapPanoFailed),
 } as const;
