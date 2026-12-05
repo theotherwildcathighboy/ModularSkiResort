@@ -5,7 +5,8 @@
  * tool, the tree tool, the planner, the lift generator, cat track delete, the merge overlay). It closes when that ends
  * (hubRules.footerOpen / tabClick / chevronClick). T262: a chevron click while one is engaged cancels it (hubRules.chevronCancel), and the
  * strip then closes by itself.
- * Open, every tab is the same three rows: a family row of chips, ONE tile row, ONE status line. So the tab row and the tiles never
+ * Open, every tab is the same three rows: a family row (choice chips, then the tools as vanilla-style icon buttons with their name in the
+ * tooltip, hubui round 2026-12-04), ONE tile row, ONE status line, on a band of its own (styles.buildFooter). So the tab row and the tiles never
  * move when the tab changes (DECISIONS 612). T246: every tab's tile row has the same slot count and gap count (hubRules.stripSlots,
  * empty slots padded at the end), so a tile has one width on every tab. The layout check asserts it (tile width, slots, strip height). The Buildings tab shows one family at a time (Lodges: the sign and the lodge tiers.
  * Services: bus depot, school, patrol huts) with the Mergeable buildings chip beside them.
@@ -41,6 +42,7 @@ import {
   RUN_TYPE, sentKeyEntry,
 } from "./hubText";
 import { AssetIcon, Glyph, LocText, Tip, TipLines, cx, numArg } from "./parts";
+import { TOOL_GLYPH } from "./hubIcons";
 import { IconText } from "./iconText";
 import { CatTrackDeleteChip, CatTrackSkiWayChip } from "./CatTrackControls";
 import { QuickRunsChip } from "./QuickRunsControls";
@@ -340,17 +342,20 @@ function FamilySetView({ family, dotFamily, t, onFamily }: {
   );
 }
 
-/* The Buildings tab's Mergeable buildings chip: it arms the merge overlay (contract 37). While it is on, the status line carries the legend. */
+/*
+ * The Buildings tab's Mergeable buildings tool: it arms the merge overlay (contract 37). While it is on, the status line carries the legend.
+ * hubui (2026-12-04): an icon button at the row's end like every strip tool (styles.toolButton); its name leads the tooltip.
+ */
 function MergeChip({ on, overlay, t }: { on: boolean; overlay: MergeOverlayState | null | undefined; t: Translate }): JSX.Element {
   const noGeometry = on && overlay?.geometry === false;
   return (
-    <div className={cx(styles.pickerSet, styles.pickerSetNext)} style={{ flexGrow: 2 }}>
-      <div className={styles.pickerCell}>
-        <Tip tip={<TipLines lines={[t(HUB_LOC.mergeTileFact), on && !noGeometry && t(HUB_LOC.mergeTileArmed),
+    <div className={styles.toolSet}>
+      <div className={styles.toolCell} data-tool="merge">
+        <Tip tip={<TipLines lines={[t(HUB_LOC.mergeOverlay), t(HUB_LOC.mergeTileFact), on && !noGeometry && t(HUB_LOC.mergeTileArmed),
           noGeometry && <LocText entry={HUB_FMT.mergeWarnNoGeometry} args={{ M: numArg(overlay?.reachM ?? 0, Unit.Length) }} />]} />}>
-          <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.pickerChip, on && styles.pickerChipOn) }} selected={on}
+          <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.toolButton, on && styles.toolButtonOn) }} selected={on}
             onSelect={() => hubTriggers.armMergeOverlay(!on)}>
-            <div className={styles.pickerLabel}>{t(HUB_LOC.mergeOverlay)}</div>
+            <Glyph src={TOOL_GLYPH.merge} className={styles.toolGlyph} />
           </Button>
         </Tip>
       </div>
@@ -358,25 +363,27 @@ function MergeChip({ on, overlay, t }: { on: boolean; overlay: MergeOverlayState
   );
 }
 
-/* The Lifts tab's lift generator toggle (the tree tool's pattern): on / off. C# refuses it when the tool is not armed. */
+/*
+ * The Lifts tab's lift generator toggle (the tree tool's pattern): on / off. C# refuses it when the tool is not armed.
+ * hubui (2026-12-04): an icon button at the row's end, after a divider; the lift type chips take the rest of the row.
+ */
 function LiftToolSet({ t }: { t: Translate }): JSX.Element {
   const g = useValue(liftLine$);
   const available = !!g?.available;
   const active = !!g?.active;
-  const tip = active ? null : !available ? t(HUB_LOC.liftToolUnavailable) : t(HUB_LOC.liftToolTip);
+  const fact = active ? null : !available ? t(HUB_LOC.liftToolUnavailable) : t(HUB_LOC.liftToolTip);
   return (
-    // About one chip wide (the type chips keep their room, and four types = 4 : 1.1).
-    <div className={cx(styles.pickerSet, styles.pickerSetNext)} style={{ flexGrow: 1.1 }}>
-      <div className={styles.pickerCell}>
-        <Tip tip={tip ? <TipLines lines={[tip]} /> : null}>
+    <div className={styles.toolSet}>
+      <div className={styles.toolCell} data-tool="liftTool">
+        <Tip tip={<TipLines lines={[t(HUB_LOC.liftTool), fact]} />}>
           <Button
             focusKey={FOCUS_DISABLED}
             disabled={!available && !active}
-            theme={{ button: cx(styles.pickerChip, active && styles.pickerChipOn) }}
+            theme={{ button: cx(styles.toolButton, active && styles.toolButtonOn, !available && !active && styles.toolButtonOff) }}
             selected={active}
             onSelect={() => hubTriggers.liftLineToggle()}
           >
-            <div className={styles.pickerLabel}>{t(HUB_LOC.liftTool)}</div>
+            <Glyph src={TOOL_GLYPH.lift} className={styles.toolGlyph} />
           </Button>
         </Tip>
       </div>
@@ -392,34 +399,38 @@ function TreeToolSet({ t, quick }: { t: Translate; quick: boolean }): JSX.Elemen
   const g = useValue(glade$);
   const available = !!g?.available;
   const active = !!g?.active;
-  const tip = active ? null
+  const fact = active ? null
     : !available ? t(sentKeyEntry(g?.reason, HUB_LOC.treesUnavailable))
       : t(HUB_LOC.treeToolTip);
+  // hubui (2026-12-04): icon buttons like vanilla's tool options (the text chips cut "Resort ...", "Delete ...", "Slope c..."). The tools
+  // that build or shape stand at the left, the two views (slope colors, trail map) at the right after the spacer.
   return (
     <>
-      <div className={styles.pickerSet} style={{ flexGrow: quick ? 1 : 2 }}>
-        <div className={styles.pickerCell}>
-          <Tip tip={tip ? <TipLines lines={[tip]} /> : null}>
+      <div className={styles.toolSet}>
+        <div className={styles.toolCell} data-tool="tree">
+          <Tip tip={<TipLines lines={[t(HUB_LOC.treeTool), fact]} />}>
             <Button
               focusKey={FOCUS_DISABLED}
               disabled={!available && !active}
-              theme={{ button: cx(styles.pickerChip, active && styles.pickerChipOn) }}
+              theme={{ button: cx(styles.toolButton, active && styles.toolButtonOn, !available && !active && styles.toolButtonOff) }}
               selected={active}
               onSelect={() => hubTriggers.gladeToggle()}
             >
-              <div className={styles.pickerLabel}>{t(HUB_LOC.treeTool)}</div>
+              <Glyph src={TOOL_GLYPH.tree} className={styles.toolGlyph} />
             </Button>
           </Tip>
         </div>
-      </div>
-      {/* T202 mockup: four equal chips (Tree tool was 2 of 5, so Resort Planner and Delete cat tracks shrank). T253: Slope colors is the fifth. */}
-      <div className={cx(styles.pickerSet, styles.pickerSetNext)} style={{ flexGrow: quick ? 5 : 3 }}>
         {quick && <QuickRunsChip t={t} />}
         {quick && <CatTrackDeleteChip t={t} />}
         {quick && <CatTrackSkiWayChip t={t} />}
-        {quick && <SlopeOverlayChip t={t} />}
-        {quick && <TrailMapChip t={t} />}
       </div>
+      <div className={styles.toolSpacer} />
+      {quick && (
+        <div className={styles.toolSet}>
+          <SlopeOverlayChip t={t} />
+          <TrailMapChip t={t} />
+        </div>
+      )}
     </>
   );
 }
@@ -433,15 +444,15 @@ function SlopeOverlayChip({ t }: { t: Translate }): JSX.Element {
   const on = !!useValue(slopeOverlay$);
   const eu = useValue(gradeScheme$) === GRADE_SCHEME.European;
   return (
-    <div className={cx(styles.pickerCell, styles.pickerCellNext)}>
-      <Tip tip={t(eu ? HUB_LOC.slopeOverlayTipEu : HUB_LOC.slopeOverlayTip)}>
+    <div className={styles.toolCell} data-tool="slope">
+      <Tip tip={<TipLines lines={[t(HUB_LOC.slopeOverlay), t(eu ? HUB_LOC.slopeOverlayTipEu : HUB_LOC.slopeOverlayTip)]} />}>
         <Button
           focusKey={FOCUS_DISABLED}
-          theme={{ button: cx(styles.pickerChip, on && styles.pickerChipOn) }}
+          theme={{ button: cx(styles.toolButton, on && styles.toolButtonOn) }}
           selected={on}
           onSelect={() => hubTriggers.setSlopeOverlay(!on)}
         >
-          <div className={styles.pickerLabel}>{t(HUB_LOC.slopeOverlay)}</div>
+          <Glyph src={TOOL_GLYPH.slope} className={styles.toolGlyph} />
         </Button>
       </Tip>
     </div>
@@ -455,15 +466,15 @@ function SlopeOverlayChip({ t }: { t: Translate }): JSX.Element {
 function TrailMapChip({ t }: { t: Translate }): JSX.Element {
   const on = useTrailMapOpen();
   return (
-    <div className={cx(styles.pickerCell, styles.pickerCellNext)}>
+    <div className={cx(styles.toolCell, styles.toolCellNext)} data-tool="map">
       <Tip tip={trailMapTip(t)}>
         <Button
           focusKey={FOCUS_DISABLED}
-          theme={{ button: cx(styles.pickerChip, on && styles.pickerChipOn) }}
+          theme={{ button: cx(styles.toolButton, on && styles.toolButtonOn) }}
           selected={on}
           onSelect={() => hubTriggers.trailMapOpen(!on)}
         >
-          <div className={styles.pickerLabel}>{t(HUB_LOC.mapOpen)}</div>
+          <Glyph src={TOOL_GLYPH.map} className={styles.toolGlyph} />
         </Button>
       </Tip>
     </div>
@@ -653,8 +664,12 @@ export function BuildStrip({ info }: { info: FooterInfo }): JSX.Element {
       {open && (
         <div className={styles.pickerRow}>
           {tab === "lifts" && sets.lift.length > 0 && <PickerSetView set="lift" options={sets.lift} chosen={eff.lift} dot={dot} t={t} onPick={onPick} />}
+          {tab === "lifts" && (sets.lift.length < 2 || !info.liftTool) && <div className={styles.toolSpacer} />}
+          {tab === "lifts" && sets.lift.length > 1 && info.liftTool && <div className={styles.toolSep} />}
           {tab === "lifts" && info.liftTool && <LiftToolSet t={t} />}
           {tab === "buildings" && bothFamilies && <FamilySetView family={family} dotFamily={dotFamily} t={t} onFamily={onFamily} />}
+          {tab === "buildings" && !bothFamilies && <div className={styles.toolSpacer} />}
+          {tab === "buildings" && bothFamilies && mergeTile && <div className={styles.toolSep} />}
           {tab === "buildings" && mergeTile && <MergeChip on={mergeOn} overlay={info.mergeOverlay} t={t} />}
           {tab === "runs" && <TreeToolSet t={t} quick={!!info.quickRuns} />}
         </div>

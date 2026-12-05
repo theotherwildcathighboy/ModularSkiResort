@@ -1102,6 +1102,8 @@ function run(srcDir) {
       headerButton: "calc(24rem * var(--fontScale))", tabButton: "$tabH", tabChevron: "$tabH", rowPen: "calc(22rem * var(--fontScale))",
       pickerChip: "calc(22rem * var(--fontScale))", toggleAct: "calc(22rem * var(--fontScale))", pagerButton: "calc(20rem * var(--fontScale))",
       monthChip: "calc(22rem * var(--fontScale))",
+      // hubui (2026-12-04): the build strip's tool icon buttons, a chip's height so chips and tools share one row
+      toolButton: "calc(22rem * var(--fontScale))",
       // tiles
       tile: "calc(33.1rem * var(--fontScale) + 36.315rem * var(--fontScaleChange) + 8.5rem)",
       buildTile: "calc(12rem + 44rem * var(--fontScale))",
@@ -1114,7 +1116,7 @@ function run(srcDir) {
       "areaNameOpen", "buildTileActive", "buildTileLocked", "buttonOn", "fitText", "foldRow", "foldRowLast", "foldRowOpen", "hiddenKeepSpace", "histSeg",
       "histSegNext", "infoHeader", "lodgeRow", "mergeAction", "monthNow", "monthRise", "monthSale", "monthWinter", "overlayItemOn", "pagerButtonOff", "pagerButtonText", "pickerChipOn", "planRow", "planRowOff",
       "problemClickable", "problemDim", "problemMoreButton", "problemMoreOn", "rowTrashArmed", "segButtonNext", "tabButtonOn", "tileOn",
-      "mapLabel",
+      "mapLabel", "toolButtonOn", "toolButtonOff",
     ]);
     const hubDir = path.join(srcDir, "hub");
     const scssNoComments = fs.readFileSync(path.join(hubDir, "hub.module.scss"), "utf8").replace(/\/\/[^\n]*/g, "");
@@ -1418,6 +1420,27 @@ function run(srcDir) {
       }
     }
     const imported = [...iconSrc.matchAll(/from "\.\/icons\/([\w-]+\.svg)"/g)].map((m) => m[1]).sort();
+    // T42.21 (hubui, 2026-12-04) the build strip's own tool glyphs (src/hub/toolGlyphs/): masks, so one color (the on-dark edge; the
+    // stylesheet tints it), well-formed, each imported by hubIcons.ts TOOL_GLYPH; every strip tool button draws a TOOL_GLYPH entry.
+    {
+      const gDir = path.join(srcDir, "hub", "toolGlyphs");
+      const gFiles = fs.existsSync(gDir) ? fs.readdirSync(gDir).filter((x) => x.endsWith(".svg")).sort() : [];
+      const gBad = [];
+      for (const g of gFiles) {
+        const text = fs.readFileSync(path.join(gDir, g), "utf8");
+        const err = wellFormed(text);
+        if (err) gBad.push(`${g}: not well-formed XML (${err})`);
+        for (const m of text.matchAll(/\s(?:fill|stroke)="([^"]*)"/g)) {
+          if (m[1] !== "none" && m[1] !== "rgb(240,251,255)") gBad.push(`${g}: color ${m[1]} (a mask glyph is one color, rgb(240,251,255))`);
+        }
+      }
+      const gImported = [...iconSrc.matchAll(/from "\.\/toolGlyphs\/([\w-]+\.svg)"/g)].map((m) => m[1]).sort();
+      const strip = ["BuildStrip.tsx", "QuickRunsControls.tsx", "CatTrackControls.tsx"].map((n) => fs.readFileSync(path.join(srcDir, "hub", n), "utf8")).join("\n");
+      const toolButtons = (strip.match(/button: cx\(styles\.toolButton\b/g) || []).length;
+      const toolGlyphs = (strip.match(/<Glyph src=\{TOOL_GLYPH\.\w+\} className=\{styles\.toolGlyph\} \/>/g) || []).length;
+      eq("T42.21 tool glyphs: one-color masks, well-formed, imported by TOOL_GLYPH; every strip tool button draws a TOOL_GLYPH (8 tools)",
+        [gFiles, gImported, gBad, toolButtons, toolGlyphs], [["merge.svg", "planner.svg"], ["merge.svg", "planner.svg"], [], 8, 8]);
+    }
     eq("T42.12 icon SVGs: 10 files plus the 4 European rating icons (T162 rev. 2: green or blue, red, black, ski route), every one imported by hubIcons.ts, well-formed, colors only from the on-dark tokens", [svgs, imported, svgBad],
       [["black.svg", "blue.svg", "closed.svg", "dblack.svg", "eublack.svg", "eugreenblue.svg", "eured.svg", "euroute.svg", "green.svg", "lift.svg", "open.svg",
         "openpatchy.svg", "patchy.svg", "school.svg"],

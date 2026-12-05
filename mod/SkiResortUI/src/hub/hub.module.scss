@@ -75,6 +75,7 @@ $tabH: calc(24rem * var(--fontScale));
   --hubBackdrop: rgba(0, 0, 0, 0.25);
   --hubShadow: rgba(0, 0, 0, 0.5);
   --hubCardBg: rgba(24, 33, 51, 0.85);
+  --hubDock: rgba(0, 0, 0, 0.2);   // hubui (2026-12-04): the build strip's band, the panel's dock (the header's dark band, lighter)
   --hubFocusHover: rgba(75, 195, 241, 0.18);
   // On-dark palette (icon scheme, DECISIONS 620): the colors of the hub icons (src/hub/icons/*.svg), which sit on the dark tooltip
   // ground. An SVG cannot read a variable, so each file repeats these values, and T42 allows an icon color only from this set.
@@ -1088,12 +1089,18 @@ $tabH: calc(24rem * var(--fontScale));
   align-items: stretch;
 }
 
+// hubui (2026-12-04): the strip is a band of its own, darker than the content (the dock under the views, as the header band is above them).
+// The game's Panel footer has no padding and no rule of its own (index.css .footer_pD5: only the panel's bottom radius), so the band
+// reaches the panel edges and takes the panel's bottom corners.
 .buildFooter {
   display: flex;
   flex-direction: column;
   align-items: stretch;
   padding: 6rem 8rem 4rem 8rem;
   color: var(--normalTextColor);
+  background-color: var(--hubDock);
+  border-bottom-left-radius: var(--panelRadius);
+  border-bottom-right-radius: var(--panelRadius);
 }
 
 // ONE nowrap row. Each group's flex-grow = its tile count (inline style), so tiles are equal.
@@ -1169,7 +1176,7 @@ $tabH: calc(24rem * var(--fontScale));
   border-right-color: rgba(0, 0, 0, 0);
   border-bottom-color: rgba(0, 0, 0, 0);
   border-left-color: rgba(0, 0, 0, 0);
-  border-radius: 4rem;
+  border-radius: 5rem;
 }
 
 .buildTile:hover {
@@ -1184,9 +1191,11 @@ $tabH: calc(24rem * var(--fontScale));
 // header. The Button therefore never adds its global "focused" class, and the old .focused rule is gone.)
 
 // This item's tool is active: click again to stop.
+// hubui: vanilla's chosen asset (index.css .item_a5m.selected): the highlight gradient, plus our accent edge (a shape cue, not color alone).
 .buildTileActive,
 .buildTileActive:hover {
-  background-color: var(--selectedColor);
+  background-color: rgba(0, 0, 0, 0);
+  background-image: linear-gradient(var(--gradientHighlightStart), var(--gradientHighlightEnd));
   border-top-color: var(--accentColorNormal);
   border-right-color: var(--accentColorNormal);
   border-bottom-color: var(--accentColorNormal);
@@ -1313,13 +1322,18 @@ $tabH: calc(24rem * var(--fontScale));
 // T31 (2026-10-16): the TAB ROW above the family row (.pickerRow): three top-level tabs, one fixed-height line like the family row
 // (24 tall + 4 margin = the row's whole cost). The family row below is now always drawn, so the footer never changes height
 // with the tab. Tabs reuse .pickerCell / .pickerCellNext. The chosen tab has a heavier accent underline than a family chip.
+// hubui (2026-12-04): vanilla's tabs (index.css .tab_Hrb, game-ui/common/tabs): uppercase, the top corners round, the highlight gradient
+// on the chosen tab (no underline: that is the legacy look). The row stands on a hairline, so the tabs read as the strip's folder tabs.
 .tabRow {
   display: flex;
   flex-direction: row;
   flex-wrap: nowrap;
   align-items: stretch;
   height: $tabH;
-  margin-bottom: 4rem;
+  margin-bottom: 5rem;
+  border-bottom-style: solid;
+  border-bottom-width: 1rem;
+  border-bottom-color: var(--hubEdge);
 }
 
 .tabButton {
@@ -1333,18 +1347,21 @@ $tabH: calc(24rem * var(--fontScale));
   padding: 0rem 6rem;
   overflow: hidden;
   font-size: var(--fontSizeS);
+  text-transform: uppercase;
   color: var(--hubTextDim);
   background-color: var(--sectionBackgroundColor);
   border-style: solid;
-  border-top-width: 1rem;
-  border-right-width: 1rem;
-  border-bottom-width: 3rem;
-  border-left-width: 1rem;
+  border-top-width: 0rem;
+  border-right-width: 0rem;
+  border-bottom-width: 0rem;
+  border-left-width: 0rem;
   border-top-color: rgba(0, 0, 0, 0);
   border-right-color: rgba(0, 0, 0, 0);
   border-bottom-color: rgba(0, 0, 0, 0);
   border-left-color: rgba(0, 0, 0, 0);
-  border-radius: 3rem;
+  border-radius: 0rem;
+  border-top-left-radius: 5rem;
+  border-top-right-radius: 5rem;
 }
 
 .tabButton:hover {
@@ -1378,15 +1395,17 @@ $tabH: calc(24rem * var(--fontScale));
   padding: 0rem;
   background-color: var(--sectionBackgroundColor);
   border-style: solid;
-  border-top-width: 1rem;
-  border-right-width: 1rem;
-  border-bottom-width: 3rem;
-  border-left-width: 1rem;
+  border-top-width: 0rem;
+  border-right-width: 0rem;
+  border-bottom-width: 0rem;
+  border-left-width: 0rem;
   border-top-color: rgba(0, 0, 0, 0);
   border-right-color: rgba(0, 0, 0, 0);
   border-bottom-color: rgba(0, 0, 0, 0);
   border-left-color: rgba(0, 0, 0, 0);
-  border-radius: 3rem;
+  border-radius: 0rem;
+  border-top-left-radius: 5rem;
+  border-top-right-radius: 5rem;
 }
 
 .tabChevron:hover {
@@ -1398,8 +1417,8 @@ $tabH: calc(24rem * var(--fontScale));
 }
 
 .tabChevronGlyph {
-  width: calc(10rem * var(--fontScale));
-  height: calc(10rem * var(--fontScale));
+  width: calc(12rem * var(--fontScale));
+  height: calc(12rem * var(--fontScale));
   background-color: var(--hubTextDim);
 }
 
@@ -1410,15 +1429,15 @@ $tabH: calc(24rem * var(--fontScale));
 .tabButtonOn,
 .tabButtonOn:hover {
   color: var(--normalTextColor);
-  background-color: var(--selectedColor);
-  border-bottom-color: var(--accentColorNormal);
+  background-color: rgba(0, 0, 0, 0);
+  background-image: linear-gradient(var(--gradientHighlightStart), var(--gradientHighlightEnd));
 }
 
 .tabLabel {
   flex-grow: 1;
   flex-shrink: 1;
   min-width: 0rem;
-  line-height: calc(20rem * var(--fontScale));
+  line-height: calc(24rem * var(--fontScale));
   text-align: center;
   white-space: nowrap;
   overflow: hidden;
@@ -1484,14 +1503,12 @@ $tabH: calc(24rem * var(--fontScale));
 }
 
 // The chosen option (listed with :hover so the hover color does not hide it, the .buttonOn idiom).
+// hubui (2026-12-04): the chosen option wears the highlight gradient, as the chosen tab, tool and tile do (vanilla's one "chosen" look).
 .pickerChipOn,
 .pickerChipOn:hover {
   color: var(--normalTextColor);
-  background-color: var(--selectedColor);
-  border-top-color: var(--accentColorNormal);
-  border-right-color: var(--accentColorNormal);
-  border-bottom-color: var(--accentColorNormal);
-  border-left-color: var(--accentColorNormal);
+  background-color: rgba(0, 0, 0, 0);
+  background-image: linear-gradient(var(--gradientHighlightStart), var(--gradientHighlightEnd));
 }
 
 .pickerLabel {
@@ -1504,6 +1521,90 @@ $tabH: calc(24rem * var(--fontScale));
   overflow: hidden;
   text-overflow: ellipsis;
   coh-font-fit-mode: shrink;
+}
+
+// hubui (2026-12-04): the strip's tools as icon buttons, vanilla's tool-options button (index.css .button_yDV, game-ui/game/components/
+// tool-options): a small icon square, lighter on hover, the highlight gradient while on, the glyph dim while unavailable. The name and the
+// fact are in the tooltip (vanilla's DescriptionTooltip: title, then the description). Same height as a chip, so a row of chips and tools
+// lines up. A set of tools never shrinks; the chips and the spacer take the rest of the row.
+.toolSet {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  flex-grow: 0;
+  flex-shrink: 0;
+}
+
+.toolCell {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  flex-grow: 0;
+  flex-shrink: 0;
+}
+
+.toolCellNext {
+  margin-left: 3rem;
+}
+
+.toolButton {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: calc(30rem * var(--fontScale));
+  height: calc(22rem * var(--fontScale));
+  padding: 0rem;
+  background-color: var(--sectionBackgroundColor);
+  border-radius: 3rem;
+}
+
+.toolButton:hover {
+  background-color: var(--hoverColorNormal);
+}
+
+.toolButton:active {
+  background-color: var(--activeColorNormal);
+}
+
+.toolButtonOn,
+.toolButtonOn:hover {
+  background-color: rgba(0, 0, 0, 0);
+  background-image: linear-gradient(var(--gradientHighlightStart), var(--gradientHighlightEnd));
+}
+
+.toolGlyph {
+  width: calc(16rem * var(--fontScale));
+  height: calc(16rem * var(--fontScale));
+  background-color: var(--hubTextDim);
+}
+
+.toolButton:hover .toolGlyph,
+.toolButtonOn .toolGlyph {
+  background-color: var(--normalTextColor);
+}
+
+.toolButtonOff .toolGlyph,
+.toolButtonOff:hover .toolGlyph {
+  background-color: var(--textColorDisabled);
+}
+
+// The hairline between the row's choices (chips) and its tools.
+.toolSep {
+  flex-grow: 0;
+  flex-shrink: 0;
+  width: 1rem;
+  margin: 3rem 8rem 3rem 8rem;
+  background-color: var(--hubEdge);
+}
+
+.toolSpacer {
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 0rem;
+  min-width: 0rem;
 }
 
 // ---- hub v3: dim text colors ----------------------------------------------------------------------

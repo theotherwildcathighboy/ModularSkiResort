@@ -69,7 +69,9 @@
   /* The vanilla Scrollable and its content box (live game DOM): block, sized by the shown page, capped by the panel content */
   .h-pscroll { display: block; flex: 0 0 auto; height: auto; max-height: 100%; overflow: hidden; }
   .h-pscroll-content { display: block; flex: 0 0 auto; height: auto; max-height: 100%; }
-  .h-panel-footer { border-top: 1px solid var(--dividerColor); padding: 8rem 12rem; }
+  /* hubui (2026-12-04): as the game's Panel footer (index.css .footer_pD5): no padding, no rule, the panel's bottom radius. The hub's
+     build strip draws its own band. */
+  .h-panel-footer { border-bottom-left-radius: var(--panelRadius, 6rem); border-bottom-right-radius: var(--panelRadius, 6rem); }
   .h-foldout { border: 1px solid var(--dividerColor); border-radius: 4rem; margin: 6rem 0; }
   .h-foldout-header { display: flex; align-items: center; gap: 6rem; padding: 6rem 8rem; cursor: pointer; background: var(--sectionBackgroundColor); }
   .h-foldout-content { padding: 6rem 8rem; }

@@ -12,21 +12,22 @@ import { FOCUS_DISABLED } from "cs2/input";
 import { catTrackDeleteMode$, catTrackSkiWay$, hubTriggers } from "../bindings";
 import type { Translate } from "../l10n";
 import { HUB_LOC } from "./hubText";
-import { Tip, cx } from "./parts";
+import { Glyph, Tip, TipLines, cx } from "./parts";
+import { TOOL_GLYPH } from "./hubIcons";
 import styles from "./hub.module.scss";
 
 export function CatTrackDeleteChip({ t }: { t: Translate }): JSX.Element {
   const on = !!useValue(catTrackDeleteMode$);
   return (
-    <div className={cx(styles.pickerCell, styles.pickerCellNext)}>
-      <Tip tip={on ? null : t(HUB_LOC.catTrackDeleteTip)}>
+    <div className={cx(styles.toolCell, styles.toolCellNext)} data-tool="catDelete">
+      <Tip tip={<TipLines lines={[t(HUB_LOC.catTrackDelete), !on && t(HUB_LOC.catTrackDeleteTip)]} />}>
         <Button
           focusKey={FOCUS_DISABLED}
-          theme={{ button: cx(styles.pickerChip, on && styles.pickerChipOn) }}
+          theme={{ button: cx(styles.toolButton, on && styles.toolButtonOn) }}
           selected={on}
           onSelect={() => hubTriggers.setCatTrackDeleteMode(!on)}
         >
-          <div className={styles.pickerLabel}>{t(HUB_LOC.catTrackDelete)}</div>
+          <Glyph src={TOOL_GLYPH.catDelete} className={styles.toolGlyph} />
         </Button>
       </Tip>
     </div>
@@ -41,15 +42,15 @@ export function CatTrackDeleteChip({ t }: { t: Translate }): JSX.Element {
 export function CatTrackSkiWayChip({ t }: { t: Translate }): JSX.Element {
   const on = !!useValue(catTrackSkiWay$);
   return (
-    <div className={cx(styles.pickerCell, styles.pickerCellNext)}>
-      <Tip tip={t(HUB_LOC.catTrackSkiWayTip)}>
+    <div className={cx(styles.toolCell, styles.toolCellNext)} data-tool="skiWay">
+      <Tip tip={<TipLines lines={[t(HUB_LOC.catTrackSkiWay), t(HUB_LOC.catTrackSkiWayTip)]} />}>
         <Button
           focusKey={FOCUS_DISABLED}
-          theme={{ button: cx(styles.pickerChip, on && styles.pickerChipOn) }}
+          theme={{ button: cx(styles.toolButton, on && styles.toolButtonOn) }}
           selected={on}
           onSelect={() => hubTriggers.setCatTrackSkiWay(!on)}
         >
-          <div className={styles.pickerLabel}>{t(HUB_LOC.catTrackSkiWay)}</div>
+          <Glyph src={TOOL_GLYPH.skiWay} className={styles.toolGlyph} />
         </Button>
       </Tip>
     </div>
