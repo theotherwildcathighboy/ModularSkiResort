@@ -1125,6 +1125,13 @@ def we_text_fields():
         n0, n1 = blade_slots(spec["W"], spec["side"])["name_field"]
         pad = 0.01
         right = spec["side"] == "R"           # R: the name ends next to the symbol (viewer-right edge)
+        if color == "Lift":
+            # T336 (import slot, is-gantry-4): a lift row only ever carries the single lift plate, so the bare half of the double
+            # symbol slot read as a dark square beside the chair icon. The lift name starts right after the single plate.
+            if right:
+                n1 += DOUBLE_W - PLATE_H
+            else:
+                n0 -= DOUBLE_W - PLATE_H
         x = n1 - pad if right else n0 + pad
         out[obj] = [("Name", (x, yf, zc), n1 - n0 - 2 * pad, WE_BLADE_CAP, "Right" if right else "Left", WE_INK[color],
                      WE_FN + "BladeText")]

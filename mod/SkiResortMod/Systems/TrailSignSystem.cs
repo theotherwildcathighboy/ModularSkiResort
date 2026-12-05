@@ -6,8 +6,9 @@
 //     ClearSystem destroys every PrefabRef entity on a load, so a save holds no sign and a load starts with none: the first pass after the
 //     load stands them again from the trails. No search tree: not clickable, no bulldoze, no overlap.
 //   * Input: TrailSystem.Trails() (shapes, kinds, flags: FlagSignsOff = none of the trail's own signs), the catalog's band and grade per
-//     trail, DisplayState.Scheme and the lift stations. Checked every CheckEveryFrames frames by a cheap input hash; a change re-plans every
-//     trail (milliseconds) and re-stands only the trails whose spots moved (TrailSignRules.Key per trail).
+//     trail, DisplayState.Scheme and the lift stations. Checked every CheckEveryFrames frames by a cheap input hash; a settled change
+//     re-plans every trail on a worker thread and re-stands only the trails whose spots moved (TrailSignRules.Key per trail). T336
+//     (TrailSignSystem.Plan.cs): the settle rule, the worker and the obstacles (buildings, props, trees).
 //   * Work is spread: at most MaxCreatesPerFrame signs stood and MaxDeletesPerFrame removed per frame.
 //   * Terrain: a sign stands on the terrain height at its spot. Every HeightCheckS of real time the standing signs are compared with the
 //     terrain; a trail with a sign off by more than HeightDriftM is stood again.
@@ -79,7 +80,6 @@ namespace SkiResortMod.Systems
         private readonly Dictionary<Entity, Standing> m_Standing = new Dictionary<Entity, Standing>();
         private readonly List<Pending> m_Queue = new List<Pending>();
         private readonly List<Entity> m_Deletes = new List<Entity>();
-        private ulong m_InputHash;
         private int m_Frame;
         private readonly Stopwatch m_Clock = new Stopwatch();
         private double m_NextHeightS;
@@ -118,6 +118,7 @@ namespace SkiResortMod.Systems
 
         protected override void OnDestroy()
         {
+            DropPlan();   // T336: no worker may read the terrain arrays after this
             if (ReferenceEquals(Current, this))
                 Current = null;
             base.OnDestroy();
@@ -153,10 +154,10 @@ namespace SkiResortMod.Systems
 
         private void ResetState()
         {
+            DropPlan();   // T336: waits for a running worker (a load reallocates the terrain arrays it reads)
             m_Standing.Clear();
             m_Queue.Clear();
             m_Deletes.Clear();
-            m_InputHash = 0;
             m_Frame = 0;
             m_NextHeightS = m_Clock.Elapsed.TotalSeconds + HeightCheckS;
             StandingCount = 0;
@@ -172,6 +173,8 @@ namespace SkiResortMod.Systems
             {
                 if (!m_Resolved)
                     Resolve();
+                if (m_Task != null && m_Task.IsCompleted)
+                    ApplyPlan();   // T336: the worker's plan
                 if (++m_Frame % CheckEveryFrames == 0)
                     CheckInputs();
                 if (m_Deletes.Count == 0 && m_Queue.Count == 0 && !JunctionBusy)
@@ -302,46 +305,10 @@ namespace SkiResortMod.Systems
             return h == 0 ? 1 : h;
         }
 
-        private void CheckInputs()
+        /// <summary>The applied plan (ApplyPlan) against what stands: a trail whose spots changed is re-stood, a trail gone loses its signs,
+        /// then the gantries and boards (RestandJunctions).</summary>
+        private void Restand(GradeScheme scheme, out int changed, out int goneCount, out int queued, out int jQueued, out int jGone)
         {
-            IReadOnlyList<TrailSystem.Entry> trails = m_Trails.Trails();
-            ulong h = InputHash(trails);
-            if (h == m_InputHash)
-                return;
-            TerrainHeightData heights = m_Terrain.GetHeightData();
-            if (!heights.isCreated)
-                return;   // the gantries' fall check reads the terrain: plan once it is there
-            m_InputHash = h;
-            Replan(trails, heights);
-        }
-
-        private void Replan(IReadOnlyList<TrailSystem.Entry> trails, TerrainHeightData heights)
-        {
-            long start = Stopwatch.GetTimestamp();
-            m_PlanTrails.Clear();
-            m_PlanEntities.Clear();
-            for (int i = 0; i < trails.Count; i++)
-            {
-                TrailSystem.Entry e = trails[i];
-                int band = -1;
-                float grade = 0f;
-                if (m_Catalog.TryGetRow(e.Entity, out SkiRunCatalogSystem.RunRow row) && row.Band >= 0)
-                {
-                    band = row.Band;
-                    grade = row.GradePct;
-                }
-                m_PlanTrails.Add(new SignTrail { Shape = e.Shape, Kind = e.Trail.m_Kind, Flags = e.Trail.m_Flags, Band = band, GradePct = grade });
-                m_PlanEntities.Add(e.Entity);
-            }
-            m_Stations.Clear();
-            m_Stations.AddRange(m_Tops);
-            m_Stations.AddRange(m_Bottoms);
-            GradeScheme scheme = DisplayState.Scheme;
-            CollectLifts(JunctionSignSeam.NamesAvailable);   // T324: the lift rows and the line chords
-            // wave 4: lift tops are decision points; T324: the lift lines push signposts and boards off them, the decisions feed the gantries
-            TrailSignRules.Plan(m_PlanTrails, m_Stations, m_Tops, m_Lines, scheme, m_Spots, m_PlanOut);
-            PlanJunctions(scheme, heights);   // drops the T7 signposts a gantry replaces and the poles / markers by a gantry or a board
-
             int n = m_PlanTrails.Count;
             if (m_ByTrail.Length < n)
             {
@@ -361,7 +328,7 @@ namespace SkiResortMod.Systems
 
             foreach (Standing st in m_Standing.Values)
                 st.Seen = false;
-            int changed = 0, queued = 0;
+            changed = queued = 0;
             for (int i = 0; i < n; i++)
             {
                 Entity trail = m_PlanEntities[i];
@@ -396,29 +363,8 @@ namespace SkiResortMod.Systems
                 Unstand(trail, m_Standing[trail]);
                 m_Standing.Remove(trail);
             }
-            RestandJunctions(out int jQueued, out int jGone);
-            Plans++;
-            if (jQueued > 0 || jGone > 0 || m_PlanOut.MovedForLifts > 0 || m_PlanOut.DroppedForLifts > 0)
-            {
-                int blades = 0, back = 0;
-                foreach (GantryPlan g in m_Junctions.Gantries)
-                {
-                    blades += g.Front.Count + g.Back.Count;
-                    back += g.Back.Count;
-                }
-                Mod.Log.Info($"TrailSigns [junction]: {m_PlanOut.Decisions.Count} decision point(s) -> {m_Junctions.Gantries.Count} gantr(ies) " +
-                             $"({blades} blade(s), {back} on back faces, {m_Junctions.Paired} paired), {m_Junctions.FewRows} with under 2 rows, " +
-                             $"{m_Junctions.NoSpot} with no clear spot (signpost kept), {m_Junctions.RowsDropped} row(s) over {JunctionSignRules.MaxRows} dropped; " +
-                             $"{m_Junctions.Boards.Count} board(s) of {m_Lifts.Count} lift(s) ({m_Junctions.BoardNoSpot} with no clear spot); names " +
-                             $"{(JunctionSignSeam.NamesAvailable ? "on" : "off")}; lift lines {m_Lines.Count}: {m_PlanOut.MovedForLifts} T7 sign(s) moved off, " +
-                             $"{m_PlanOut.DroppedForLifts} dropped; {jQueued} queued, {jGone} removed");
-            }
-            if (changed > 0 || gone.Count > 0)
-            {
-                double ms = (Stopwatch.GetTimestamp() - start) * 1000.0 / Stopwatch.Frequency;
-                Mod.Log.Info($"TrailSigns [plan]: {n} trail(s), {m_Spots.Count} spot(s) ({scheme}), {changed} trail(s) re-stood, {gone.Count} gone, " +
-                             $"{queued} queued, {m_Deletes.Count} to remove; planned in {ms:F2} ms");
-            }
+            goneCount = gone.Count;
+            RestandJunctions(out jQueued, out jGone);
         }
 
         private static int SchemeSalt(GradeScheme s) => s == GradeScheme.European ? 0x5EED : 0;
@@ -549,7 +495,7 @@ namespace SkiResortMod.Systems
             }
             if (moved == 0 && junctions == 0)
                 return;
-            m_InputHash = 0;
+            m_Settle.Planned = 0;   // plan again (after the settle checks)
             Mod.Log.Info($"TrailSigns [terrain]: {moved} trail(s) with a sign off the ground, {junctions} gantr(ies) or board(s) off the ground, " +
                          "standing them again");
         }

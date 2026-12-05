@@ -95,12 +95,12 @@ namespace SkiResortMod.Systems
         /// <summary>T325, names on: the hub's lift name and capacity per base station (SkiResortStatsSystem rows; RefreshStatsLifts).</summary>
         private readonly Dictionary<Entity, (string Name, float Capacity)> m_StatsLifts = new Dictionary<Entity, (string, float)>();
 
-        private readonly SignPlanOut m_PlanOut = new SignPlanOut();
-        private readonly JunctionPlanOut m_Junctions = new JunctionPlanOut();
-        private readonly List<float4> m_Lines = new List<float4>();
+        // the applied plan (T336: the worker's job objects, swapped in by ApplyPlan)
+        private SignPlanOut m_PlanOut = new SignPlanOut();
+        private JunctionPlanOut m_Junctions = new JunctionPlanOut();
+        private readonly List<float4> m_Lines = new List<float4>();   // the input hash's scratch
         private readonly List<SignLift> m_Lifts = new List<SignLift>();
         private readonly List<Entity> m_LiftBases = new List<Entity>(), m_LiftTops = new List<Entity>();
-        private readonly List<string> m_TrailNames = new List<string>();
         private readonly Dictionary<Entity, int> m_StationIndex = new Dictionary<Entity, int>();
         private readonly Dictionary<ulong, GantryStanding> m_Gantries = new Dictionary<ulong, GantryStanding>();
         private readonly Dictionary<Entity, BoardStanding> m_Boards = new Dictionary<Entity, BoardStanding>();
@@ -259,19 +259,15 @@ namespace SkiResortMod.Systems
             return null;
         }
 
-        /// <summary>The census rows as the sign rules read them (index-aligned with m_LiftBases / m_LiftTops) and the line chords.</summary>
-        private void CollectLifts(bool names)
+        /// <summary>The census rows as the sign rules read them (index-aligned with the job's LiftBases / LiftTops) and the line chords, into
+        /// the plan job (T336).</summary>
+        private void CollectLifts(PlanJob job)
         {
-            m_Lifts.Clear();
-            m_LiftBases.Clear();
-            m_LiftTops.Clear();
+            bool names = job.Names;
             m_StationIndex.Clear();
             if (m_Census == null || !m_Census.IsArmed)
-            {
-                m_Lines.Clear();
                 return;
-            }
-            m_Census.CopyLineChords(m_Lines);
+            m_Census.CopyLineChords(job.Lines);
             for (int i = 0; i < m_Census.StationCount; i++)
                 m_StationIndex[m_Census.StationEntityAt(i)] = i;
             if (names)
@@ -292,30 +288,10 @@ namespace SkiResortMod.Systems
                         lift.Axis = st.Axis;
                     }
                 }
-                m_Lifts.Add(lift);
-                m_LiftBases.Add(b);
-                m_LiftTops.Add(t);
+                job.Lifts.Add(lift);
+                job.LiftBases.Add(b);
+                job.LiftTops.Add(t);
             }
-        }
-
-        /// <summary>The junction plan of this re-plan (after TrailSignRules.Plan), and the T7 spots it replaces dropped from m_Spots.</summary>
-        private void PlanJunctions(GradeScheme scheme, TerrainHeightData heights)
-        {
-            bool names = JunctionSignSeam.NamesAvailable;
-            m_TrailNames.Clear();
-            if (names)
-                for (int i = 0; i < m_PlanEntities.Count; i++)
-                    m_TrailNames.Add(m_Catalog.TryGetRow(m_PlanEntities[i], out SkiRunCatalogSystem.RunRow row) ? row.Name : null);
-            // T325 (DECISIONS 770): no gantry without names; the T7 signposts keep the decision points
-            bool gantries = JunctionSignRules.GantriesOn(names,
-                m_PrefabByName.ContainsKey(JunctionSignRules.Gantry18) || m_PrefabByName.ContainsKey(JunctionSignRules.Gantry24));
-            bool boards = m_PrefabByName.ContainsKey(names ? JunctionSignRules.Board : JunctionSignRules.BoardPlain);
-            Func<float2, float> height = null;
-            if (heights.isCreated)
-                height = p => TerrainUtils.SampleHeight(ref heights, new float3(p.x, 0f, p.y));
-            JunctionSignRules.Plan(m_PlanTrails, m_PlanOut.Decisions, m_Lifts, m_Lines, m_Stations, scheme, names, names ? m_TrailNames : null, height,
-                gantries, boards, m_Junctions);
-            JunctionSignRules.DropReplaced(m_Spots, m_Junctions);
         }
 
         /// <summary>Diffs the planned gantries and boards against the standing ones: unchanged keys stay, the rest is queued. Returns the

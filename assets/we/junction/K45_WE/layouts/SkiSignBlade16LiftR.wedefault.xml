@@ -8,7 +8,7 @@
   <children>
     <self itemName="Name">
       <transform alignment="Right" arrayAxisOrder="XYZ" pivot="MiddleRight">
-        <offsetPosition x="0.12" y="-0.22" z="0.0165" />
+        <offsetPosition x="-0.02" y="-0.22" z="0.0165" />
         <offsetRotation x="0" y="0" z="0" />
         <scale x="0.1261" y="0.1261" z="1" />
         <mustDraw>1</mustDraw>
@@ -20,7 +20,7 @@
       </transform>
       <textMesh fontName="" rescaleHeightOnTextOverflow="true">
         <text formulae="&amp;SkiResortMod.SkiSignWe;BladeText"></text>
-        <MaxWidthMeters>0.625</MaxWidthMeters>
+        <MaxWidthMeters>0.765</MaxWidthMeters>
       </textMesh>
       <defaultStyle>
         <color>F2F1EBFF</color>

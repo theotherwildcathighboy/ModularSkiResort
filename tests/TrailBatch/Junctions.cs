@@ -25,7 +25,8 @@
 //           the last ride clock like the hub's clockText (24 h "16:20", 12 h "4:20 PM")
 // - TB-JS16 the WE layouts (assets/we/junction/K45_WE/layouts): one <self> per <children> tree (WE reads one), every formula one of
 //           WeFormulas, every file a JunctionSignRules prefab, the pivot on the alignment's side, blades in the frozen group and boards
-//           in none, no hideMesh, and none of them in the listing's K45_WE folder (WE would load them twice)
+//           in none, no hideMesh, and none of them in the listing's K45_WE folder (WE would load them twice); "BelzontWE" appears only in
+//           mod/SkiResortMod/Integrations and never in the csproj (DECISIONS 752)
 
 using System;
 using System.Collections.Generic;
@@ -57,6 +58,7 @@ namespace TrailBatch
             JsKeys();
             JsBoardRows();
             JsWeLayouts();
+            PlacementTests();
         }
 
         private static void JsBoardRows()
@@ -147,6 +149,18 @@ namespace TrailBatch
                 ? Directory.GetFiles(listing, "*.wedefault.xml").Select(Path.GetFileName).Where(x => files.Select(Path.GetFileName).Contains(x)).ToArray()
                 : new string[0];
             Check(twice.Length == 0, "TB-JS16d", $"no junction layout in the listing's K45_WE folder (WE would print every name twice): {string.Join(", ", twice)}");
+
+            // DECISIONS 752: one isolated file per integration, never a hard dependency (no reference, no type named outside Integrations/)
+            string mod = Path.Combine(root, "mod", "SkiResortMod");
+            string[] leaks = Directory.GetFiles(mod, "*.cs", SearchOption.AllDirectories)
+                .Where(f => !f.Contains(Path.DirectorySeparatorChar + "Integrations" + Path.DirectorySeparatorChar) &&
+                            !f.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar) &&
+                            File.ReadAllText(f).Contains("BelzontWE"))
+                .Select(f => Path.GetFileName(f))
+                .ToArray();
+            bool referenced = File.ReadAllText(Path.Combine(mod, "SkiResortMod.csproj")).Contains("BelzontWE");
+            Check(leaks.Length == 0 && !referenced, "TB-JS16e",
+                $"BelzontWE named only in Integrations/ and never referenced by the csproj ({string.Join(", ", leaks)}{(referenced ? " csproj" : "")})");
         }
 
         private static string Describe(JunctionPlanOut j) => string.Join(" | ", j.Gantries.Select(g =>
@@ -156,16 +170,20 @@ namespace TrailBatch
         /// <summary>T7 plan + junction plan, as TrailSignSystem.Replan runs them.</summary>
         private static JunctionPlanOut JPlan(List<SignTrail> t, out List<SignSpot> spots, List<float2> stations = null, List<float2> tops = null,
             List<float4> lines = null, List<SignLift> lifts = null, bool names = false, List<string> trailNames = null,
-            GradeScheme scheme = GradeScheme.NorthAmerican, Func<float2, float> height = null)
+            GradeScheme scheme = GradeScheme.NorthAmerican, Func<float2, float> height = null, SignObstacles obstacles = null, bool gantries = true)
         {
             spots = new List<SignSpot>();
             var report = new SignPlanOut();
-            TrailSignRules.Plan(t, stations, tops, lines, scheme, spots, report);
+            TrailSignRules.Plan(t, stations, tops, lines, scheme, spots, report, obstacles);
             var j = new JunctionPlanOut();
-            JunctionSignRules.Plan(t, report.Decisions, lifts, lines, stations, scheme, names, trailNames, height, true, true, j);
+            JunctionSignRules.Plan(t, report.Decisions, lifts, lines, stations, scheme, names, trailNames, height, gantries, true, j, obstacles);
             JunctionSignRules.DropReplaced(spots, j);
+            JunctionSignRules.Unsigned(t, report.Decisions, spots, j);
+            s_LastReport = report;
             return j;
         }
+
+        private static SignPlanOut s_LastReport;
 
         private static bool ClearOfTrails(List<SignTrail> t, float2 p, float margin) =>
             t.All(x => x.Shape == null || !TrailRules.Hits(x.Shape, p, margin, out _));
