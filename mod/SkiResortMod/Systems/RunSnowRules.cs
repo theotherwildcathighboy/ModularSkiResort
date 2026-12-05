@@ -111,7 +111,51 @@ namespace SkiResortMod.Systems
         public const uint ForcedRealPassFrames = 1024; // 16 windows
         public const uint MeasureIntervalFrames = 1024;
         public const uint MaxSnapshotAgeFrames = 4096; // older snapshots are stale. They get the estimate
-        public const int MeasureFailLimit = 10;        // vanilla's retry cap (TerrainSystem.cs:3595)
+        public const int MeasureFailLimit = 10;        // vanilla's retry cap (TerrainSystem.cs:3595): then the back-off below
+        // r10: after MeasureFailLimit failed measure-only readbacks in a row, one retry per this many sim frames (about 0.75 game hours).
+        // Never off for the whole load: a spell of failures (slot 4: a paused or speed 1 game with the old poll) must not freeze the runs.
+        public const uint MeasureBackoffFrames = 8192;
+
+        /// <summary>The measure-only readback's retry state (r10, runtime only, per load): failures in a row, the back-off, the frame of the
+        /// last failure.</summary>
+        internal struct MeasureRetry
+        {
+            public int Failures;
+            public bool BackedOff;
+            public uint LastFailFrame;
+        }
+
+        /// <summary>What a readback outcome changed (one log line per change, never one per readback).</summary>
+        internal enum MeasureRetryEvent : byte { None, FirstFailure, BackOff, Recovered }
+
+        /// <summary>Whether a request may go out now: always, except while backed off and less than MeasureBackoffFrames sim frames after
+        /// the last failure (uint arithmetic, wrap-safe).</summary>
+        internal static bool MeasureMayRequest(in MeasureRetry r, uint frame) =>
+            !r.BackedOff || frame - r.LastFailFrame >= MeasureBackoffFrames;
+
+        /// <summary>A failed readback: FirstFailure for the first of a spell, BackOff when the spell reaches MeasureFailLimit, else None
+        /// (a failed retry while backed off waits MeasureBackoffFrames again).</summary>
+        internal static MeasureRetryEvent MeasureFailed(ref MeasureRetry r, uint frame)
+        {
+            r.Failures++;
+            r.LastFailFrame = frame;
+            if (r.Failures == 1)
+                return MeasureRetryEvent.FirstFailure;
+            if (!r.BackedOff && r.Failures >= MeasureFailLimit)
+            {
+                r.BackedOff = true;
+                return MeasureRetryEvent.BackOff;
+            }
+            return MeasureRetryEvent.None;
+        }
+
+        /// <summary>A good readback: Recovered after a failure spell (the back-off ends too), else None.</summary>
+        internal static MeasureRetryEvent MeasureSucceeded(ref MeasureRetry r)
+        {
+            MeasureRetryEvent e = r.Failures > 0 ? MeasureRetryEvent.Recovered : MeasureRetryEvent.None;
+            r = default;
+            return e;
+        }
         // The dress guard. 2 x SkiRunSurfaceSystem.Tuning.FullWhiteDepthM (0.05 m, the saturate(depth / 0.05) prop snow). The dress is
         // saturated above 0.05 m (the decal's season thresholds, 0.02 / 0.005 m, sit below it too). The extra 0.05 m covers one forced
         // interval of melt (0.046 m per 1,264 frames at most, measured). DEPENDS ON FullWhiteDepthM: that file is not linked into

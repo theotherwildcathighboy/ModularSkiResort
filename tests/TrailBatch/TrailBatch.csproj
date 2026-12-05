@@ -23,6 +23,8 @@
     <Compile Include="Parity.cs" />
     <Compile Include="Edit.cs" />
     <Compile Include="TrailSnow.cs" />
+    <Compile Include="SummerMelt.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\OffSeasonRules.cs" Link="OffSeasonRules.cs" />
     <!-- T3 (TrailSnow.cs): the per-segment snow model, its saved element (against SaveBatch's engine shims) and the 1.0.x snow rules it reuses -->
     <Compile Include="..\SaveBatch\EngineShims.cs" Link="EngineShims.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiTrailSnow.cs" Link="SkiTrailSnow.cs" />
