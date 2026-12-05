@@ -26,6 +26,9 @@
     <Compile Include="Render.cs" />
     <Compile Include="Labels.cs" />
     <Compile Include="Png.cs" />
+    <Compile Include="Parity.cs" />
+    <!-- P1: the game's pass orchestration (the Burst jobs call it); PB-P1 requires the same bytes as Render.cs -->
+    <Compile Include="..\..\mod\SkiResortMod\Systems\PanoramaPasses.cs" Link="PanoramaPasses.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\PanoramaRules.cs" Link="PanoramaRules.cs" />
     <!-- the forest cover (T337 ForestShares: one tree pass feeds the plan map's forest and the panorama's floor) and DistanceToSegment -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailMapRules.cs" Link="TrailMapRules.cs" />

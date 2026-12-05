@@ -78,6 +78,31 @@ namespace PanoramaBatch
             return (float)(sd / math.max(mean, 1e-6));
         }
 
+        /// <summary>PB-P1: the game's pass port (PanoramaPasses) paints the same bytes as this host, on a small view and on the auto view;
+        /// then the port's stage timings at 1024 x 1024 (managed, one thread: the in-game jobs run the same code under Burst, in parallel).</summary>
+        private static void ParityTests(Prepared prep, Scene scene, float az)
+        {
+            foreach (int2 size in new[] { new int2(192, 192), new int2(320, 200), new int2(1024, 1024) })
+            {
+                int diff = Parity.Compare(prep, scene, az, size.x, size.y, out int maxDiff, out string where);
+                Info($"PB-P1 {size.x}x{size.y} port vs host: {diff} differing bytes (max {maxDiff}){(where.Length > 0 ? "; " + where : "")}");
+                Check(diff == 0, "PB-P1", $"the shared pass port paints the host's bytes at {size.x} x {size.y} ({diff} differ)");
+            }
+            var wk = Parity.Work(scene);
+            Parity.Run(ref wk, az, 1024, 1024);
+            wk = Parity.Work(scene);
+            PanoramaState st = Parity.Run(ref wk, az, 1024, 1024);
+            var parts = new StringBuilder();
+            double total = 0;
+            for (int i = 0; i < Parity.LastMs.Length; i++)
+            {
+                parts.Append($"{(i > 0 ? ", " : "")}{Parity.StageNames[i]} {Parity.LastMs[i]:F0}");
+                total += Parity.LastMs[i];
+            }
+            Info($"PB-T port stages 1024 x 1024 managed one thread warm: {total:F0} ms ({parts}); raster {st.RCols}x{st.RRows} at {st.RCell:F1} m, " +
+                 $"{wk.Trees.Count:N0} trees, {st.Items:N0} stroke items, overlay {wk.OvLines.Count:N0} line floats, {wk.OvSpots.Count / 5} spots");
+        }
+
         private static void Check(bool ok, string where, string msg)
         {
             s_Checks++;
@@ -181,6 +206,7 @@ namespace PanoramaBatch
             Info($"timing 1024 x 1024 managed one thread: cold {a1.MsTotal:F0} ms, warm {a2.MsTotal:F0} ms (frame {a2.MsFrame:F0}, march {a2.MsMarch:F0}, " +
                  $"light {a2.MsLight:F0}, shade {a2.MsShade:F0}, strokes {a2.MsStrokes:F0}, lifts {a2.MsLifts:F0}); {a2.Samples:N0} march samples, {a2.TreesDrawn:N0} trees drawn, {a2.TreesSkipped:N0} interior trees carried by the mass");
             Check(a2.MsTotal < 3000.0, "PR-7", $"1024 x 1024 under 3 s managed ({a2.MsTotal:F0} ms warm)");
+            ParityTests(prep, scene, az);
             Check(a1.VisibleShare >= 0.9f, "PR-5", $"at least 90 % of the trail length visible ({a1.VisibleShare * 100f:F1} %)");
             Check(a1.HiddenLiftEnds == a1.LiftFlags.Count, "PR-5", "every hidden lift end is flagged");
             Check(a1.BackdropShare <= 0.25f && a1.BackdropShare90 <= 0.30f, "PR-5", $"the far range at most 25 % of the frame height (median column {a1.BackdropShare * 100f:F1} %, 90th pct {a1.BackdropShare90 * 100f:F1} %)");
