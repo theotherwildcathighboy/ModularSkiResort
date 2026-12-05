@@ -81,6 +81,7 @@ namespace SkiTestBridge
                 case "parties":
                     return new JObject { ["parties"] = (bool)RiderCall("DevParties", (bool?)args["on"] ?? true), ["frame"] = m_Simulation.frameIndex };
                 case "read": return RiderRead();
+                case "partylist": return RiderPartyList();   // test slot 4: every family in custody (Slot4.cs)
                 case "follow": return RiderFollow(args);
                 case "vanish": return RiderVanish(args);
                 case "leisure": return RiderLeisure();
