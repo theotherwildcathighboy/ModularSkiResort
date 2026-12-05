@@ -297,11 +297,10 @@ namespace SkiResortMod.Systems
             {
                 if (mr.State == CustodyState.DeckSeat)
                 {
-                    // T351a: at lunch. A lunch at a base lodge of this line comes back into it: in this line, not ready yet (its ReadyAt is the
-                    // end of the stay plus the walk back, so TimedPlace makes it HereLate past the wait's cap). Any other lunch (a top lodge,
-                    // another lift, one adopted from a save) is in another place: dropped, never waited for (r9).
-                    bool back = !mr.LunchAdopted && !mr.LunchTop && mr.LunchBase == baseStation;
-                    return SkiPartyRules.PlaceOf(false, true, mr.Leaving || mr.HomeWait, false, back, false, 0f);
+                    // T351a (review): at lunch, a member holds nobody up and is not dropped (the GoingHome place, GateAct.Ignore). A stay is
+                    // 30-50 game minutes, past the regroup cap, so a wait would always end in a split; dropping it would end the family for the
+                    // day. The members that did not lunch ride on; the luncher comes back to a line and the family regroups there.
+                    return MemberPlace.GoingHome;
                 }
                 bool onLift = mr.State == CustodyState.Chair;
                 bool here = mr.Host == baseStation && (mr.State == CustodyState.Line || mr.State == CustodyState.Holding);

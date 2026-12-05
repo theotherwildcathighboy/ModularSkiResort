@@ -274,7 +274,7 @@ namespace SkiResortMod.Systems
                 return false;
             m_LunchLinks.TryGetValue(station, out List<LunchLinkTo> links);
             if (p != null && m_LunchMemo.TryGetValue(p.Id, out LunchMemo memo) && SkiLunchRules.MemoHolds(memo.DecidedAt, now))
-                return links != null && JoinLunch(r, memo, links, now);
+                return links != null && JoinLunch(r, memo, links, station, top, baseStation, now);
             // one decision per party: its key's hash (the party's hungry minute and stay), else the citizen's
             int key = p != null ? p.Key : r.Citizen.Index, version = p != null ? -1 : r.Citizen.Version;
             if (!SkiLunchRules.IsTaker(key, version, day))
@@ -355,13 +355,14 @@ namespace SkiResortMod.Systems
                     m_LineBacklog = true;
                     continue;
                 }
-                JoinLunch(mr, memo, links, now);
+                JoinLunch(mr, memo, links, memo.Station, memo.Top, memo.Base, now);
             }
         }
 
         /// <summary>A member joins its party's lunch (the memo): the party's lodge must be linked to its station, and it sits at least
-        /// MinJoinFrames before the party's end.</summary>
-        private bool JoinLunch(Rider r, LunchMemo memo, List<LunchLinkTo> links, uint now)
+        /// MinJoinFrames before the party's end. It keeps its own station, top flag and base (review: a member that came from the base must
+        /// not ski off a top it never rode up to); the memo gives the lodge and the end.</summary>
+        private bool JoinLunch(Rider r, LunchMemo memo, List<LunchLinkTo> links, Entity station, bool top, Entity baseStation, uint now)
         {
             if (m_LunchedToday.Contains(r.Citizen) || !Live(memo.Lodge))
                 return false;
@@ -377,7 +378,7 @@ namespace SkiResortMod.Systems
             uint walk = SkiLunchRules.WalkFrames(dist);
             if (!SkiLunchRules.JoinMemo(now + walk, memo.End))
                 return false;
-            if (!SeatLunch(r, memo.Lodge, memo.Station, memo.Base, memo.Top, now, walk, memo.End))
+            if (!SeatLunch(r, memo.Lodge, station, baseStation, top, now, walk, memo.End))
                 return false;
             memo.Reserved = math.max(0, memo.Reserved - 1);
             m_LunchJoined++;
@@ -459,7 +460,7 @@ namespace SkiResortMod.Systems
                     Hide(r);   // a hide the budget refused when it sat down
                 if (!SkiLunchRules.MustEnd(on, m_LunchFailed, r.LunchAdopted, now, r.LunchEnd, r.LunchSeatedAt))
                     continue;
-                if (m_ReleaseBudget <= 0 || m_VisBudget <= 0)
+                if (m_ReleaseBudget <= 0 || m_VisBudget < (r.LunchTop ? 2 : 1))
                 {
                     m_LineBacklog = true;   // an end hands and hides (or shows, or releases): whole or not at all in this pass
                     continue;
@@ -467,21 +468,8 @@ namespace SkiResortMod.Systems
                 m_ReleaseBudget--;
                 if (!on)
                     m_LunchDrained++;
-                bool forced = r.LunchAdopted || (int)(now - r.LunchSeatedAt) >= (int)SkiLunchRules.LunchMaxFrames;
-                if (!m_LunchFailed)
-                {
-                    EndLunch(r, now, forced);
-                    continue;
-                }
-                try
-                {
-                    EndLunch(r, now, true);
-                }
-                catch (Exception)
-                {
-                    if (m_Riders.ContainsKey(r.Body))
-                        ReleaseRider(r, null);   // the drain after an exception: released at the lift base walk lanes
-                }
+                bool forced = m_LunchFailed || r.LunchAdopted || (int)(now - r.LunchSeatedAt) >= (int)SkiLunchRules.LunchMaxFrames;
+                EndLunchSafe(r, now, forced);
             }
             if (!on)
                 RetireIdleLunchSeats();
@@ -494,6 +482,23 @@ namespace SkiResortMod.Systems
             foreach (Anchor seat in m_LunchSeats.Values)
                 if (LoadOf(seat.Entity) == 0 && !m_Retire.Contains(seat.Entity))
                     m_Retire.Add(seat.Entity);
+        }
+
+        /// <summary>EndLunch that never throws out of the lunch code (review: an exception at a custody event reached OnUpdate's catch and
+        /// switched off all custody). An exception turns the lunch break off (LunchFail) and releases the rider when it still sits on its
+        /// lunch seat (at its lift base's walk lanes).</summary>
+        private void EndLunchSafe(Rider r, uint now, bool forced)
+        {
+            try
+            {
+                EndLunch(r, now, forced);
+            }
+            catch (Exception e)
+            {
+                LunchFail(e);
+                if (m_Riders.ContainsKey(r.Body) && r.State == CustodyState.DeckSeat && RiderLive(r))
+                    ReleaseRider(r, null);
+            }
         }
 
         /// <summary>The end of a lunch (SkiLunchRules.EndRoute). <paramref name="forced"/>: the seat or the lodge gone, an adoption, the
@@ -551,7 +556,7 @@ namespace SkiResortMod.Systems
                         hidden = SkiLunchRules.WalkFrames(lodgeLive ? DistanceTo(lodge, m_Loops[l].Top) : 0f) +
                                  SkiLiftDayRules.RunDownFrames(LengthOf(m_Loops[l]));   // a top lunch skis down to its base
                     else
-                        hidden = HiddenFrames(lodgeLive ? PosOf(lodge) : PosOf(baseStation), to);
+                        hidden = HiddenFrames(lodgeLive ? PosOf(lodge) : PosOf(r.Vehicle), to);
                     if (LunchToLine(r, to, now, hidden))
                     {
                         if (route == LunchEndRoute.BaseLine)
@@ -574,7 +579,7 @@ namespace SkiResortMod.Systems
         /// hidden way there, LeaveNow), else released now at the lift base (its home lodge's walk lanes when it stands).</summary>
         private void LunchHome(Rider r, uint now, bool lodgeLive, Entity baseStation)
         {
-            float3 from = lodgeLive ? PosOf(r.Host) : PosOf(baseStation);
+            float3 from = lodgeLive ? PosOf(r.Host) : Live(baseStation) || m_StationPos.ContainsKey(baseStation) ? PosOf(baseStation) : PosOf(r.Vehicle);
             Entity anchorBase = Live(baseStation) && m_BaseLoop.ContainsKey(baseStation) ? baseStation : NearestBase(from);
             Anchor line = Live(anchorBase) ? AnchorAt(anchorBase, SkiCustodyRules.KindLineAnchor) : null;
             m_LunchEndHome++;
@@ -675,7 +680,7 @@ namespace SkiResortMod.Systems
                 m_LunchEndRelease++;
                 return true;
             }
-            EndLunch(r, m_Simulation.frameIndex, true);
+            EndLunchSafe(r, m_Simulation.frameIndex, true);
             return false;
         }
 
@@ -712,7 +717,7 @@ namespace SkiResortMod.Systems
             if ((int)(now - r.LunchSeatedAt) < (int)SkiLunchRules.LunchMaxFrames)
                 return false;
             m_LunchWatchdogs++;
-            EndLunch(r, now, true);
+            EndLunchSafe(r, now, true);
             return true;
         }
 
@@ -744,6 +749,14 @@ namespace SkiResortMod.Systems
             foreach (Rider r in m_Riders.Values)
                 if (r.State == CustodyState.DeckSeat && !r.LunchAdopted && r.Citizen != Entity.Null && SkiLunchRules.AtOrAfter(now, r.ArriveAt))
                     into.TryAdd(r.Citizen, new LunchPresent { Lodge = r.Host, Stay = r.LunchSeatedAt });
+        }
+
+        /// <summary>The lodges that hold a lunch seat (adopted from a save too): the lunch job sweeps their buffers even when SkiDaySystem does
+        /// not hand them over (review: a save's lunch entries outlived the load). Appended to <paramref name="into"/>. Main thread.</summary>
+        internal void CopyLunchSeatLodges(List<Entity> into)
+        {
+            foreach (Entity lodge in m_LunchSeats.Keys)
+                into.Add(lodge);
         }
 
         /// <summary>T351b: the lodge has a lift station within reach (SkiLunchRules.Links). Main thread.</summary>

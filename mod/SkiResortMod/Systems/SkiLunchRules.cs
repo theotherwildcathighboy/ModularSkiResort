@@ -329,9 +329,11 @@ namespace SkiResortMod.Systems
         /// (0 = never), <paramref name="stay"/> this stay. An entry vanilla removed during the stay is not added again (R9 SIM report H).</summary>
         public static bool AddLunch(bool on, bool present, uint addedStay, uint stay) => on && !present && addedStay != stay;
 
-        /// <summary>A claimed skier inside a lodge whose clock lunch runs and that is not listed is listed again (no counter bump: vanilla
-        /// counted its arrival), only while the lodge has a free seat.</summary>
-        public static bool AddBack(bool on, bool inside, bool present, bool lunchingAnywhere, bool clockAtLunch, int listed, int seats) =>
-            on && inside && !present && !lunchingAnywhere && clockAtLunch && seats > 0 && listed < seats;
+        /// <summary>A claimed skier inside a lodge that its rule keeps (<paramref name="keep"/>: its lunch clock when the lunch break is on,
+        /// the 1.0.5 flat share when off) and that is not listed is listed again (no counter bump: vanilla counted its arrival), only while
+        /// the lodge has a free seat. Off, this brings the 1.0.5 share back after the switch (an "on" pass removed the rest); with the share
+        /// kept all along it finds nobody, so off stays the 1.0.5 job (ResortBatch LB-3, LB-5).</summary>
+        public static bool AddBack(bool inside, bool present, bool lunchingAnywhere, bool keep, int listed, int seats) =>
+            inside && !present && !lunchingAnywhere && keep && seats > 0 && listed < seats;
     }
 }

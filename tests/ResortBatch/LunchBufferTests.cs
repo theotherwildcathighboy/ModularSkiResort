@@ -6,11 +6,13 @@
 //   LB-3  off with every entry inside and alive equals the 1.0.5 job (remove = claimed && !LunchKeep) on 20,000 hashed entries.
 //   LB-4  the adds: a lunch skier not listed is added once per stay; listed, or added for this stay already (vanilla removed it) -> not
 //         again; a new stay -> again; off -> never.
-//   LB-5  the add-backs: a claimed skier inside on its clock lunch, not listed, not lunching anywhere, only while a seat is free; off or
-//         seats unknown -> never.
+//   LB-5  the add-backs: a claimed skier inside that its rule keeps (on: the clock; off: the flat share), not listed, not lunching
+//         anywhere, only while a seat is free; seats unknown -> never.
 //   LB-6  a pass model of the job (classify, then adds with one ParkVisitorCounter bump each, then add-backs without one) over a stay:
 //         one bump per lunch stay, none for an add-back, the entry gone the pass after the lunch ended, the buffer never over the seats
 //         through add-backs.
+//   LB-7  the switch back (review): on removes the claimed skiers off their clock; the first off pass lists the 1.0.5 share of those
+//         still inside again (no bump), capped at the seats; a second off pass changes nothing; off all along adds nobody.
 // Oracles are literal hand values.
 
 using System;
@@ -32,6 +34,7 @@ namespace ResortBatch
             Lb4Adds();
             Lb5AddBack();
             Lb6PassModel();
+            Lb7SwitchBack();
             s_Check = null;
         }
 
@@ -106,15 +109,14 @@ namespace ResortBatch
         private static void Lb5AddBack()
         {
             const string W = "lunchbuf/LB-5";
-            s_Check(LunchBufferRule.AddBack(true, true, false, false, true, 9, 10), W, "one seat free");
-            s_Check(!LunchBufferRule.AddBack(true, true, false, false, true, 10, 10), W, "full");
-            s_Check(!LunchBufferRule.AddBack(true, true, false, false, true, 0, 0), W, "seats 0");
-            s_Check(!LunchBufferRule.AddBack(true, true, false, false, true, 0, -1), W, "seats unknown");
-            s_Check(!LunchBufferRule.AddBack(true, true, true, false, true, 0, 10), W, "listed");
-            s_Check(!LunchBufferRule.AddBack(true, true, false, true, true, 0, 10), W, "lunching in custody");
-            s_Check(!LunchBufferRule.AddBack(true, true, false, false, false, 0, 10), W, "clock not at lunch");
-            s_Check(!LunchBufferRule.AddBack(true, false, false, false, true, 0, 10), W, "not inside");
-            s_Check(!LunchBufferRule.AddBack(false, true, false, false, true, 0, 10), W, "off");
+            s_Check(LunchBufferRule.AddBack(true, false, false, true, 9, 10), W, "one seat free");
+            s_Check(!LunchBufferRule.AddBack(true, false, false, true, 10, 10), W, "full");
+            s_Check(!LunchBufferRule.AddBack(true, false, false, true, 0, 0), W, "seats 0");
+            s_Check(!LunchBufferRule.AddBack(true, false, false, true, 0, -1), W, "seats unknown");
+            s_Check(!LunchBufferRule.AddBack(true, true, false, true, 0, 10), W, "listed");
+            s_Check(!LunchBufferRule.AddBack(true, false, true, true, 0, 10), W, "lunching in custody");
+            s_Check(!LunchBufferRule.AddBack(true, false, false, false, 0, 10), W, "its rule does not keep it");
+            s_Check(!LunchBufferRule.AddBack(false, false, false, true, 0, 10), W, "not inside");
         }
 
         // A citizen of the model: whether it exists, whether it is inside this lodge, claimed, and its clock.
@@ -162,7 +164,7 @@ namespace ResortBatch
                 }
                 foreach (Cit c in all)
                 {
-                    if (LunchBufferRule.AddBack(true, c.Inside, buffer.Contains(c.Id), c.LunchStay != 0, c.Clock, buffer.Count, seats))
+                    if (LunchBufferRule.AddBack(c.Inside, buffer.Contains(c.Id), c.LunchStay != 0, c.Clock, buffer.Count, seats))
                         buffer.Add(c.Id);   // no bump
                 }
                 var gone = new List<int>();
@@ -197,6 +199,49 @@ namespace ResortBatch
             luncher.Exists = false;
             Pass();
             s_Check(!buffer.Contains(luncher.Id), W, "a gone citizen's lunch entry stayed");
+        }
+
+        private static void Lb7SwitchBack()
+        {
+            const string W = "lunchbuf/LB-7";
+            int permille = SkiDayRules.LunchKeepPermille(0.28);
+            // 200 claimed skiers inside, none on its clock lunch; 30 seats
+            var ids = new List<int>();
+            for (int i = 0; i < 200; i++)
+                ids.Add(7000 + i * 11);
+            bool Flat(int id) => SkiDayRules.LunchKeep(id, 1, permille);
+            int Pass(List<int> buffer, bool on, int seats)
+            {
+                int adds = 0;
+                for (int j = buffer.Count - 1; j >= 0; j--)
+                    if (LunchBufferRule.Removes(LunchBufferRule.Classify(on, false, true, true, true, false, Flat(buffer[j]))))
+                        buffer.RemoveAt(j);
+                foreach (int id in ids)
+                    if (LunchBufferRule.AddBack(true, buffer.Contains(id), false, on ? false : Flat(id), buffer.Count, seats))
+                    {
+                        buffer.Add(id);
+                        adds++;
+                    }
+                return adds;
+            }
+            int share = 0;
+            foreach (int id in ids)
+                if (Flat(id))
+                    share++;
+            var b = new List<int>(ids);
+            Pass(b, true, 1000);
+            s_Check(b.Count == 0, W, "on: the skiers off their clock stay listed: " + b.Count);
+            int back = Pass(b, false, 1000);
+            s_Check(back == share && b.Count == share, W, "off: the share back " + b.Count + " of " + share);
+            s_Check(Pass(b, false, 1000) == 0 && b.Count == share, W, "a second off pass changed the buffer");
+            var capped = new List<int>();
+            Pass(capped, false, 30);
+            s_Check(capped.Count == System.Math.Min(30, share), W, "the add-back cap: " + capped.Count);
+            var always = new List<int>(ids);
+            Pass(always, false, 1000);
+            int first = always.Count;
+            s_Check(first == share, W, "off all along keeps the share: " + first);
+            s_Check(Pass(always, false, 1000) == 0, W, "off all along added somebody");
         }
     }
 }

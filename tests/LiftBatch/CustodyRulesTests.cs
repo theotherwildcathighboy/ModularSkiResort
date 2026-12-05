@@ -431,10 +431,7 @@ namespace LiftBatch
             s_Check(bad == 0, W, "sweep: " + bad + " of " + runs + " releases off the walk lane");
         }
 
-        /// <summary>CR-11 (r8 perf): the bound-pruned release pick, base ladder and lane filter give exactly the brute-force answers. The
-        /// game picked over ~1,000 base-ring lanes with one curve walk each (~7 ms per release on Corwen); LowerBoundXZ now skips a lane
-        /// that cannot win. Random straight and curved lanes, random points: same spot, same point (bitwise), same ring and lane list;
-        /// the bound never exceeds the curve distance.</summary>
+        /// <summary>CR-12 (T351a): the lunch seat row and the adopt set.</summary>
         private static void Cr12LunchSeat()
         {
             const string W = "custody/CR-12";
@@ -459,6 +456,10 @@ namespace LiftBatch
                 s_Check(SkiCustodyRules.Decide(D, e, true, false) == CustodyOutcome.Untouched, W, e + ": the lunch goes on");
         }
 
+        /// <summary>CR-11 (r8 perf): the bound-pruned release pick, base ladder and lane filter give exactly the brute-force answers. The
+        /// game picked over ~1,000 base-ring lanes with one curve walk each (~7 ms per release on Corwen); LowerBoundXZ now skips a lane
+        /// that cannot win. Random straight and curved lanes, random points: same spot, same point (bitwise), same ring and lane list;
+        /// the bound never exceeds the curve distance.</summary>
         private static void Cr11BoundPruning()
         {
             const string W = "custody/CR-11";
