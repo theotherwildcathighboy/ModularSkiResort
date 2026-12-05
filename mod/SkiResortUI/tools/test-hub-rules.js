@@ -1180,6 +1180,27 @@ function run(srcDir) {
       [...all, ...tuples].filter(([, v]) => bare(v)).map(([k, v]) => `${k} = ${v}`), []);
   }
 
+  // T44 one player noun for a ski run: "trail" (DECISIONS 770, T334). "run"/"runs" survives only as a verb (an allowed phrase), "rise over
+  // run", a trail name (RUN_NAME), the older-save conversion card (CONVERT_*, it names the legacy painted object) and the pinned hover line.
+  {
+    const KEEP_KEY = /^SkiResort\.(Hub\.CONVERT_|RUN_NAME:|Trail\.HOVER_PINNED$)/;
+    const KEEP_PHRASE = /rise over run|\b(chairs|guns|they|time|game|lift|line|rope|part|which|would)( still)? runs?\b/gi;
+    const nounRun = (k, v) => !KEEP_KEY.test(k) && /\b[Rr]uns?\b/.test(String(v).replace(KEEP_PHRASE, ""));
+    eq("T44.0 the run-noun rule catches the noun and passes the verbs, names and the kept keys",
+      [["a", "Runs open"], ["a", "No run is open"], ["a", "Natural runs · {HA}"], ["a", "the chairs run until the top"], ["a", "rise over run"], ["a", "Real lift lines: the rope runs off"],
+        ["SkiResort.RUN_NAME:0", "Fox Run"], ["SkiResort.Hub.CONVERT_CARD[Tip]", "Painted runs"], ["SkiResort.Trail.HOVER_PINNED", "the old run"], ["a", "{RUNS} trails"], ["a", "Trails"]]
+        .map(([k, v]) => nounRun(k, v)),
+      [true, true, true, false, false, false, false, false, false, false, false]);
+    const joinedCs = (f) => fs.readFileSync(path.join(csDir, f), "utf8").replace(/"\s*\+\s*\r?\n\s*"/g, "");
+    const everything = new Map();
+    for (const f of ["LocaleEN.cs", path.join("Settings", "LocaleEN.cs")]) {
+      for (const m of joinedCs(f).matchAll(/\{\s*(?:"([^"]+)"|[^,"{}]*\([^)]*\)),\s*"((?:[^"\\]|\\.)*)"\s*\}/g)) everything.set(m[1] || `${f}#${m.index}`, m[2]);
+    }
+    for (const [k, v] of tuples) everything.set(k, v);
+    eq("T44.1 no player string uses \"run\" as a noun for a ski run; say \"trail\" (LocaleEN.cs, Settings/LocaleEN.cs, hubText.ts; allow list in this test)",
+      [...everything].filter(([k, v]) => nounRun(k, v)).map(([k, v]) => `${k} = ${v}`), []);
+  }
+
   // T42 icon scheme (hub contract 40, DECISIONS 620). The pure rules of hubRules.ts (literal oracles), the text side of the R-icon gate,
   // T18.5 (a missing line has at most 10 words with all its parts) and the icon SVG gate (well-formed XML, colors from the token block).
   {
