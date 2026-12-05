@@ -106,12 +106,30 @@ namespace PanoramaBatch
                 return list;
             }
 
+            private readonly List<float4> m_R = new List<float4>();
+            /// <summary>Every label circle placed with Add (names, pills, discs, elevations): gate FR-2 checks them against the buildings.</summary>
+            public readonly List<float3> Placed = new List<float3>();
+
+            /// <summary>A hard rectangle (a painted building's screen box): no label circle may touch it.</summary>
+            public void AddRect(float4 b) => m_R.Add(b);
+
+            public void AddObstacle(List<float3> cand) => m_C.AddRange(cand);
+
+            public static bool Hits(float3 c, float4 b)
+            {
+                float dx = math.max(math.max(b.x - c.x, 0f), c.x - b.z), dy = math.max(math.max(b.y - c.y, 0f), c.y - b.w);
+                return dx * dx + dy * dy < c.z * c.z;
+            }
+
             public bool Free(List<float3> cand, int w, int h)
             {
                 foreach (float3 c in cand)
                 {
                     if (c.x - c.z < 2f || c.y - c.z < 2f || c.x + c.z > w - 2f || c.y + c.z > h - 2f)
                         return false;
+                    foreach (float4 b in m_R)
+                        if (Hits(c, b))
+                            return false;
                     foreach (float3 o in m_C)
                         if (math.distancesq(c.xy, o.xy) < (c.z + o.z) * (c.z + o.z))
                             return false;
@@ -119,7 +137,11 @@ namespace PanoramaBatch
                 return true;
             }
 
-            public void Add(List<float3> cand) => m_C.AddRange(cand);
+            public void Add(List<float3> cand)
+            {
+                m_C.AddRange(cand);
+                Placed.AddRange(cand);
+            }
         }
 
         // ---- spine sampling -----------------------------------------------------------------------------------------------------------
@@ -214,6 +236,10 @@ namespace PanoramaBatch
 
         /// <summary>Content under the cartouche and the legend in the last layer: x lift ends, y buildings, z trail samples.</summary>
         public static int3 LastFurnitureHits;
+        /// <summary>Label circles that touch a painted building or station box in the last Svg call (gate FR-2: must be 0).</summary>
+        public static int LastLabelOverBuilding;
+        /// <summary>Summit and base elevation marks placed in the last Svg call (x summit, y base; 1 placed, 0 dropped, -1 not in view).</summary>
+        public static int2 LastElevations;
 
         public static string Svg(Prepared p, ViewResult r, string pngName)
         {
@@ -298,8 +324,12 @@ namespace PanoramaBatch
             {
                 float3 s = PanoramaRules.Project(ref ft, ref ct, v, st.P.x, st.P.y, p.F.Height(st.P.x, st.P.y) + 6f);
                 if (Renderer.PointVisible(r, s))
-                    occ.Add(new List<float3> { new float3(s.xy, 5f * k) });
+                    occ.AddObstacle(new List<float3> { new float3(s.xy, 5f * k) });
             }
+            // painted buildings and lift stations: hard rectangles, no name lands on a roof
+            List<float4> boxes = Renderer.BuildingBoxes(p, r);
+            foreach (float4 b in boxes)
+                occ.AddRect(b);
 
             // center lines only on open snow (in timber the cut swath is the trail): a thin solid line in the rating color (dashes mean
             // "boundary" or "closed" on a map)
@@ -315,8 +345,11 @@ namespace PanoramaBatch
                         continue;
                     d.Append(i > 0 && sp[i - 1].Open ? "" : $"M{F(sp[i].S.x)} {F(sp[i].S.y)}").Append($"L{F(sp[i + 1].S.x)} {F(sp[i + 1].S.y)}");
                 }
+                // a black run's line is near black: on open snow it would read as a road, so it is thinner and fainter (the
+                // diamond on the name carries the rating)
+                bool dark = tr.Band >= 3;
                 if (d.Length > 0)
-                    under.Append($"<path d='{d}' stroke='{RatingColor(tr.Band)}' stroke-width='{F(1.3f * k)}' stroke-linecap='round' stroke-linejoin='round' fill='none' opacity='0.6'/>");
+                    under.Append($"<path d='{d}' stroke='{RatingColor(tr.Band)}' stroke-width='{F((dark ? 0.9f : 1.3f) * k)}' stroke-linecap='round' stroke-linejoin='round' fill='none' opacity='{(dark ? "0.32" : "0.6")}'/>");
             }
 
             // lifts: one line each through the station ends and the tower tops (Renderer.Supports, the painting's tower stubs), a light
@@ -375,7 +408,7 @@ namespace PanoramaBatch
                             d.Append($"M{F(q0.x)} {F(q0.y)}L{F(q1.x)} {F(q1.y)}");
                     }
                     for (float u = 0f; u <= len; u += 4f)
-                        occ.Add(new List<float3> { new float3(math.lerp(a, b, u / len), 2.8f * k) });
+                        occ.AddObstacle(new List<float3> { new float3(math.lerp(a, b, u / len), 2.8f * k) });
                 }
                 under.Append($"<path d='{d}' stroke='{Halo}' stroke-width='{F(4.6f * k)}' stroke-opacity='0.75' fill='none' stroke-linecap='butt'/>");
                 under.Append($"<path d='{d}' stroke='{LiftInk}' stroke-width='{F(2.6f * k)}' fill='none' stroke-linecap='butt'/>");
@@ -394,6 +427,57 @@ namespace PanoramaBatch
                         float hs = 2.6f * k;
                         under.Append($"<rect x='{F(pts[i].S.x - hs)}' y='{F(pts[i].S.y - hs)}' width='{F(2f * hs)}' height='{F(2f * hs)}' fill='{LiftInk}' stroke='{Halo}' stroke-width='{F(1.1f * k)}'/>");
                     }
+                }
+            }
+
+            // reserved before the names: summit (the highest ground the frame shows inside the resort's depth) and base elevations
+            {
+                float beyond = v.DB + PanoramaRules.KeepM, best = float.MinValue;
+                float2 at = default;
+                for (int i = 0; i < w * h; i += 3)
+                {
+                    float d = r.Depth[i];
+                    if (PanoramaRules.IsSky(d) || d > beyond || r.Wh[i] <= best)
+                        continue;
+                    // the marker stays clear of a painted building (a summit lodge would hide it)
+                    float3 q = new float3(i % w, i / w, 7f * k);
+                    bool onB = false;
+                    foreach (float4 b in boxes)
+                        onB |= Occ.Hits(q, b);
+                    if (onB)
+                        continue;
+                    best = r.Wh[i];
+                    at = new float2(r.Wx[i], r.Wz[i]);
+                }
+                float3 s = PanoramaRules.Project(ref ft, ref ct, v, at.x, at.y, best);
+                LastElevations = new int2(-1, -1);
+                if (best > float.MinValue)
+                    LastElevations.x = Elevation(over, occ, s.xy, $"Summit {((int)math.round(best)).ToString("N0", CultureInfo.InvariantCulture)} m", fs * 0.85f, k, w, h) ? 1 : 0;
+                // the base: the bottom station with the most other bottom stations within 200 m (where the lifts converge; ties: the lowest)
+                float baseH = float.MaxValue;
+                float2 baseAt = default;
+                int bestN = -1;
+                foreach (Station st in p.Stations)
+                {
+                    if (st.Top)
+                        continue;
+                    int nn = 0;
+                    foreach (Station o in p.Stations)
+                        if (!o.Top && math.distance(o.P, st.P) < 200f)
+                            nn++;
+                    float hh = p.F.Height(st.P.x, st.P.y);
+                    if (nn > bestN || (nn == bestN && hh < baseH))
+                    {
+                        bestN = nn;
+                        baseH = hh;
+                        baseAt = st.P;
+                    }
+                }
+                if (baseH < float.MaxValue)
+                {
+                    float3 b = PanoramaRules.Project(ref ft, ref ct, v, baseAt.x, baseAt.y, baseH);
+                    if (Renderer.PointVisible(r, b))
+                        LastElevations.y = Elevation(over, occ, b.xy, $"Base {((int)math.round(baseH)).ToString("N0", CultureInfo.InvariantCulture)} m", fs * 0.85f, k, w, h) ? 1 : 0;
                 }
             }
 
@@ -504,49 +588,6 @@ namespace PanoramaBatch
                 }
             }
 
-            // summit (the highest ground the frame shows inside the resort's depth) and base elevations
-            {
-                float beyond = v.DB + PanoramaRules.KeepM, best = float.MinValue;
-                float2 at = default;
-                for (int i = 0; i < w * h; i += 3)
-                {
-                    float d = r.Depth[i];
-                    if (PanoramaRules.IsSky(d) || d > beyond || r.Wh[i] <= best)
-                        continue;
-                    best = r.Wh[i];
-                    at = new float2(r.Wx[i], r.Wz[i]);
-                }
-                float3 s = PanoramaRules.Project(ref ft, ref ct, v, at.x, at.y, best);
-                if (best > float.MinValue)
-                    Elevation(over, occ, s.xy, $"Summit {((int)math.round(best)).ToString("N0", CultureInfo.InvariantCulture)} m", fs * 0.85f, k, w, h);
-                // the base: the bottom station with the most other bottom stations within 200 m (where the lifts converge; ties: the lowest)
-                float baseH = float.MaxValue;
-                float2 baseAt = default;
-                int bestN = -1;
-                foreach (Station st in p.Stations)
-                {
-                    if (st.Top)
-                        continue;
-                    int nn = 0;
-                    foreach (Station o in p.Stations)
-                        if (!o.Top && math.distance(o.P, st.P) < 200f)
-                            nn++;
-                    float hh = p.F.Height(st.P.x, st.P.y);
-                    if (nn > bestN || (nn == bestN && hh < baseH))
-                    {
-                        bestN = nn;
-                        baseH = hh;
-                        baseAt = st.P;
-                    }
-                }
-                if (baseH < float.MaxValue)
-                {
-                    float3 b = PanoramaRules.Project(ref ft, ref ct, v, baseAt.x, baseAt.y, baseH);
-                    if (Renderer.PointVisible(r, b))
-                        Elevation(over, occ, b.xy, $"Base {((int)math.round(baseH)).ToString("N0", CultureInfo.InvariantCulture)} m", fs * 0.85f, k, w, h);
-                }
-            }
-
             // the title cartouche
             var fur = new StringBuilder();
             fur.Append($"<rect x='{F(tx0)}' y='{F(ty0)}' width='{F(titleW)}' height='{F(titleH)}' rx='{F(3f * k)}' fill='{Paper}' fill-opacity='0.9' stroke='{Ink}' stroke-opacity='0.55' stroke-width='{F(1f * k)}'/>");
@@ -597,6 +638,15 @@ namespace PanoramaBatch
                 fur.Append($"<text x='{F(lx0 + 32f * k)}' y='{F(y + 3.8f * k)}' font-family=\"{FontTrail}\" font-size='{F(lfs2)}' fill='{Ink}'>{Esc(keyed[i].tr.Name)}</text>");
             }
 
+            int overB = 0;
+            foreach (float3 c in occ.Placed)
+                foreach (float4 b in boxes)
+                    if (Occ.Hits(new float3(c.xy, c.z * 0.8f), b))
+                    {
+                        overB++;
+                        break;
+                    }
+            LastLabelOverBuilding = overB;
             var sb = new StringBuilder();
             sb.Append($"<svg xmlns='http://www.w3.org/2000/svg' width='{w}' height='{h}' viewBox='0 0 {w} {h}'>");
             sb.Append($"<image href='{pngName}' x='0' y='0' width='{w}' height='{h}'/>");
@@ -694,21 +744,37 @@ namespace PanoramaBatch
             return false;
         }
 
-        private static void Elevation(StringBuilder sb, Occ occ, float2 at, string text, float fs, float k, int w, int h)
+        /// <summary>An elevation mark (triangle) with its text in the first free slot: 8 directions around the mark, rings 1..7 out
+        /// (beyond the first ring a thin leader joins mark and text). Returns false when no slot is free.</summary>
+        private static bool Elevation(StringBuilder sb, Occ occ, float2 at, string text, float fs, float k, int w, int h)
         {
             float tw = text.Length * 0.47f * fs;
-            foreach (float2 off in new[] { new float2(9f * k, -6f * k), new float2(-9f * k - tw, -6f * k), new float2(9f * k, 10f * k), new float2(-9f * k - tw, 10f * k), new float2(-tw * 0.5f, 22f * k), new float2(-tw * 0.5f, -16f * k) })
-            {
-                float2 a = at + off + new float2(0f, -fs * 0.3f), b = a + new float2(tw, 0f);
-                List<float3> cand = Occ.Band(a, b, fs * 0.6f);
-                if (!occ.Free(cand, w, h))
-                    continue;
-                occ.Add(cand);
-                float s = 5f * k;
-                sb.Append($"<path d='M{F(at.x)} {F(at.y - s)}L{F(at.x + s * 0.9f)} {F(at.y + s * 0.6f)}L{F(at.x - s * 0.9f)} {F(at.y + s * 0.6f)}Z' fill='{Quiet}' stroke='{Halo}' stroke-width='{F(1.1f * k)}'/>");
-                sb.Append(HaloText(at.x + off.x, at.y + off.y + fs * 0.05f, text, fs, FontTrail, "400", "italic", Quiet, 3f * k, "start"));
-                return;
-            }
+            foreach (float ring in new[] { 1f, 2f, 3f, 4.5f, 6f, 7.5f })
+                for (int di = 0; di < 8; di++)
+                {
+                    // right, left, below-right, below-left, below, above, above-right, above-left
+                    float2 dir = math.normalize(di switch { 0 => new float2(1f, -0.3f), 1 => new float2(-1f, -0.3f), 2 => new float2(1f, 0.8f),
+                        3 => new float2(-1f, 0.8f), 4 => new float2(0f, 1f), 5 => new float2(0f, -1f), 6 => new float2(1f, -1f), _ => new float2(-1f, -1f) });
+                    float2 near = at + dir * 10f * k * ring;
+                    float x0 = dir.x > 0.3f ? near.x : dir.x < -0.3f ? near.x - tw : near.x - tw * 0.5f;
+                    float yb = dir.y > 0.3f ? near.y + fs * 0.8f : dir.y < -0.3f ? near.y : near.y + fs * 0.35f;   // text baseline
+                    float2 a = new float2(x0, yb - fs * 0.35f), b = a + new float2(tw, 0f);
+                    List<float3> cand = Occ.Band(a, b, fs * 0.6f);
+                    if (!occ.Free(cand, w, h))
+                        continue;
+                    occ.Add(cand);
+                    float s = 5f * k;
+                    if (ring > 1f)
+                    {
+                        float2 l0 = at + dir * 6f * k, l1 = near - dir * 2f * k;
+                        sb.Append($"<path d='M{F(l0.x)} {F(l0.y)}L{F(l1.x)} {F(l1.y)}' stroke='{Halo}' stroke-width='{F(2.6f * k)}' stroke-opacity='0.7'/>");
+                        sb.Append($"<path d='M{F(l0.x)} {F(l0.y)}L{F(l1.x)} {F(l1.y)}' stroke='{Quiet}' stroke-width='{F(0.9f * k)}'/>");
+                    }
+                    sb.Append($"<path d='M{F(at.x)} {F(at.y - s)}L{F(at.x + s * 0.9f)} {F(at.y + s * 0.6f)}L{F(at.x - s * 0.9f)} {F(at.y + s * 0.6f)}Z' fill='{Quiet}' stroke='{Halo}' stroke-width='{F(1.1f * k)}'/>");
+                    sb.Append(HaloText(x0, yb, text, fs, FontTrail, "400", "italic", Quiet, 3f * k, "start"));
+                    return true;
+                }
+            return false;
         }
 
         private static string FindBrowser()

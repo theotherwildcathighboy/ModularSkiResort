@@ -69,6 +69,7 @@ namespace PanoramaBatch
         public float CMinX, CMinZ, CCell;
         public int CCells;
         public float[] Cover, Stand, ConShare, RawConifers;
+        public float[] BuildingK;   // painted exaggeration per building (ComputeBuildingK)
         public int FillersAdded;
         // the valley floor under the backdrop: the lowest ground within ValleyRadiusM (a separable min filter of the backdrop grid)
         public float[] Valley;
@@ -148,8 +149,10 @@ namespace PanoramaBatch
             }
             // buildings frame the view only near the ski content (a lodge by a trail, a station at a lift): a real city's 700 houses
             // would otherwise pull the frame onto the town and leave the mountain small
-            foreach (BuildingIn b in S.Buildings)
+            ComputeBuildingK();
+            for (int bi = 0; bi < S.Buildings.Count; bi++)
             {
+                BuildingIn b = S.Buildings[bi];
                 float2 bp = new float2(b.X, b.Z);
                 bool near = false;
                 foreach (LiftIn l in S.Lifts)
@@ -161,8 +164,7 @@ namespace PanoramaBatch
                     continue;
                 // the painted footprint's corners (exaggerated as the strokes draw it) and its roof height: a big lodge at the base
                 // must not touch the frame's edge
-                bool lodge = b.Kind == "lodge";
-                float kx = PanoramaRules.BuildingExaggeration(math.max(b.W, b.D), lodge);
+                float kx = BuildingK[bi];
                 float a = math.radians(b.AngleDeg);
                 float2 ax = new float2(math.cos(a), -math.sin(a)) * (b.W * kx * 0.5f), az = new float2(math.sin(a), math.cos(a)) * (b.D * kx * 0.5f);
                 float hp = b.H * kx * PanoramaRules.HeightShareOfScale + math.min(b.W, b.D) * kx * 0.42f;
@@ -226,7 +228,7 @@ namespace PanoramaBatch
             RId = new short[n];
             for (int i = 0; i < n; i++)
                 RId[i] = -1;
-            const float soft = 4f;
+            float soft = PanoramaRules.SwathFeatherM;
             for (int t = 0; t < S.Trails.Count; t++)
             {
                 TrailIn tr = S.Trails[t];
@@ -239,8 +241,8 @@ namespace PanoramaBatch
                     bmax = math.max(bmax, q);
                 }
                 float half = tr.Loop ? 0f : math.max(tr.WidthM, 8f) * 0.5f;
-                bmin -= half + soft * 2f;
-                bmax += half + soft * 2f;
+                bmin -= half + soft * 2f + PanoramaRules.SwathEndFadeM;
+                bmax += half + soft * 2f + PanoramaRules.SwathEndFadeM;
                 int c0 = math.max(0, (int)((bmin.x - RMinX) / RCell)), c1 = math.min(RCols - 1, (int)((bmax.x - RMinX) / RCell) + 1);
                 int r0 = math.max(0, (int)((bmin.y - RMinZ) / RCell)), r1 = math.min(RRows - 1, (int)((bmax.y - RMinZ) / RCell) + 1);
                 for (int r = r0; r <= r1; r++)
@@ -256,8 +258,12 @@ namespace PanoramaBatch
                         }
                         else
                         {
-                            float wob = (PanoramaRules.Noise(p.x / 25f, p.y / 25f, 31u) - 0.5f) * 0.12f * half;
-                            cov = math.saturate((half + wob - Dist(p, tr.Pts, false)) / soft + 0.5f);
+                            // width: the real corridor, swelling and narrowing along the run (low noise), a ragged feathered edge
+                            // (fine noise); the open ends are square and fade out instead of a round cap
+                            float wob = (PanoramaRules.Noise(p.x / 70f, p.y / 70f, 31u) - 0.5f) * 2f * PanoramaRules.SwathWidthVar * half
+                                      + (PanoramaRules.Noise(p.x / 9f, p.y / 9f, 37u) - 0.5f) * PanoramaRules.SwathRaggedM;
+                            float d = DistEnds(p, tr.Pts, out float beyond);
+                            cov = math.saturate((half + wob - d) / soft + 0.5f) * math.saturate(1f - beyond / PanoramaRules.SwathEndFadeM);
                         }
                         cov *= strength;
                         int i = r * RCols + c;
@@ -277,6 +283,52 @@ namespace PanoramaBatch
                 best = math.min(best, TrailMapRules.DistanceToSegment(p, pts[i], pts[i + 1]));
             if (loop && n > 2)
                 best = math.min(best, TrailMapRules.DistanceToSegment(p, pts[n - 1], pts[0]));
+            return best;
+        }
+
+        public static float BrushAt(float u, float vv) => PanoramaRules.Noise(u / 7f, vv / 26f, 1u) * 0.6f + PanoramaRules.Noise(u / 22f, vv / 70f, 2u) * 0.4f;
+
+        public static float StreakAt(float u, float vv) => PanoramaRules.Noise(u / 14f, vv / 60f, 8u) * 0.7f + PanoramaRules.Noise(u / 40f, vv / 140f, 9u) * 0.3f;
+
+        /// <summary>Distance to an open polyline with square ends: beyond either end, the distance across the end segment's extended
+        /// line, and <paramref name="beyond"/> = how far past the end along it (0 inside).</summary>
+        public static float DistEnds(float2 p, float2[] pts, out float beyond)
+        {
+            int n = pts.Length;
+            float best = float.MaxValue;
+            int bi = 0;
+            for (int i = 0; i + 1 < n; i++)
+            {
+                float d = TrailMapRules.DistanceToSegment(p, pts[i], pts[i + 1]);
+                if (d < best)
+                {
+                    best = d;
+                    bi = i;
+                }
+            }
+            beyond = 0f;
+            if (n < 2)
+                return best;
+            if (bi == 0)
+            {
+                float2 a = pts[0], dir = math.normalizesafe(pts[1] - pts[0]);
+                float t = math.dot(p - a, dir);
+                if (t < 0f)
+                {
+                    beyond = -t;
+                    best = math.abs(math.dot(p - a, new float2(-dir.y, dir.x)));
+                }
+            }
+            if (bi == n - 2)
+            {
+                float2 a = pts[n - 1], dir = math.normalizesafe(pts[n - 1] - pts[n - 2]);
+                float t = math.dot(p - a, dir);
+                if (t > 0f)
+                {
+                    beyond = t;
+                    best = math.abs(math.dot(p - a, new float2(-dir.y, dir.x)));
+                }
+            }
             return best;
         }
 
@@ -389,6 +441,37 @@ namespace PanoramaBatch
 
         /// <summary>Filler conifers inside the mass (PanoramaRules.FillerPerHa): stable hash positions per cover cell, never in a
         /// trail or on a lift line, the scene's median conifer height. Added after the cover grids, so they do not feed them.</summary>
+        /// <summary>Per building, the painted exaggeration: the longest-side cap (BuildingExaggeration), then the neighbor cap: the
+        /// painted footprint stays within NeighborAreaRatio x the median painted footprint of the buildings and lift stations within
+        /// NeighborM (a summit lodge next to one station must not paint as a barn; a base lodge among huts stays a lodge).</summary>
+        private void ComputeBuildingK()
+        {
+            int n = S.Buildings.Count;
+            BuildingK = new float[n];
+            var k0 = new float[n];
+            for (int i = 0; i < n; i++)
+                k0[i] = PanoramaRules.BuildingExaggeration(math.max(S.Buildings[i].W, S.Buildings[i].D), S.Buildings[i].Kind == "lodge");
+            float stK = PanoramaRules.BuildingExaggeration(17f, false), stArea = 17f * 11f * stK * stK;
+            var areas = new List<float>();
+            for (int i = 0; i < n; i++)
+            {
+                BuildingIn b = S.Buildings[i];
+                float2 bp = new float2(b.X, b.Z);
+                areas.Clear();
+                for (int j = 0; j < n; j++)
+                    if (j != i && math.distance(bp, new float2(S.Buildings[j].X, S.Buildings[j].Z)) < PanoramaRules.NeighborM)
+                        areas.Add(S.Buildings[j].W * S.Buildings[j].D * k0[j] * k0[j]);
+                foreach (Station st in Stations)
+                    if (math.distance(bp, st.P) < PanoramaRules.NeighborM)
+                        areas.Add(stArea);
+                BuildingK[i] = k0[i];
+                if (areas.Count == 0)
+                    continue;
+                areas.Sort();
+                BuildingK[i] = PanoramaRules.NeighborCappedK(k0[i], b.W * b.D, areas[areas.Count / 2]);
+            }
+        }
+
         private void AddFillers()
         {
             var hs = new List<float>();
@@ -471,7 +554,8 @@ namespace PanoramaBatch
         public readonly List<string> LiftFlags = new List<string>();
         public int HiddenLiftEnds;
         public float ContentTopShare, BackdropShare, BackdropShare90, SkyShare;
-        public int TreesDrawn, Samples;
+        public int TreesDrawn, Samples, FgTrees;
+        public bool SynthRidge;   // the view had no real far range: SynthRidges painted one
         public double MsFrame, MsMarch, MsLight, MsShade, MsStrokes, MsLifts, MsTotal;
         public float ScoreUphill;
         public float Score;
@@ -492,9 +576,59 @@ namespace PanoramaBatch
             return new float3(w * k, d * k, hgt * k * PanoramaRules.HeightShareOfScale);
         }
 
-        private static float3 Dims(BuildingIn b) => Dims(b.W, b.D, b.H, b.Kind == "lodge");
+        private static float3 Dims(Prepared p, int bi)
+        {
+            BuildingIn b = p.S.Buildings[bi];
+            float k = p.BuildingK[bi];
+            return new float3(b.W * k, b.D * k, b.H * k * PanoramaRules.HeightShareOfScale);
+        }
 
         private static float3 StationDims => Dims(17f, 11f, 7f, false);
+
+        /// <summary>Screen boxes (x0, y0, x1, y1) of every visible painted building and lift station: the painted footprint corners at
+        /// the ground and at the ridge. The label layer keeps names off them (and gate FR-2 counts any that land on one).</summary>
+        public static List<float4> BuildingBoxes(Prepared p, ViewResult r)
+        {
+            PanoramaRules.View v = r.V;
+            var ct = new FloatBuf { A = r.CTab };
+            var ft = new FloatBuf { A = r.FTab };
+            var list = new List<float4>();
+            int nb = p.S.Buildings.Count;
+            for (int i = 0; i < nb + p.Stations.Count; i++)
+            {
+                float2 c;
+                float ang;
+                float3 dm;
+                if (i < nb)
+                {
+                    c = new float2(p.S.Buildings[i].X, p.S.Buildings[i].Z);
+                    ang = p.S.Buildings[i].AngleDeg;
+                    dm = Dims(p, i);
+                }
+                else
+                {
+                    c = p.Stations[i - nb].P;
+                    ang = p.Stations[i - nb].AngDeg;
+                    dm = StationDims;
+                }
+                float g = p.F.Height(c.x, c.y);
+                float3 sc = PanoramaRules.Project(ref ft, ref ct, v, c.x, c.y, g);
+                if (sc.x < -50f || sc.y < -50f || sc.x > v.Width + 50f || sc.y > v.Height + 50f || !PointVisible(r, sc))
+                    continue;
+                float a = math.radians(ang);
+                float2 ax = new float2(math.cos(a), -math.sin(a)) * (dm.x * 0.5f), az = new float2(math.sin(a), math.cos(a)) * (dm.y * 0.5f);
+                float top = dm.z + math.min(dm.x, dm.y) * 0.42f;
+                float4 bx = new float4(float.MaxValue, float.MaxValue, float.MinValue, float.MinValue);
+                foreach (float2 q in new[] { c - ax - az, c + ax - az, c + ax + az, c - ax + az })
+                    foreach (float hh in new[] { 0f, top })
+                    {
+                        float3 s = PanoramaRules.Project(ref ft, ref ct, v, q.x, q.y, g + hh);
+                        bx = new float4(math.min(bx.x, s.x), math.min(bx.y, s.y), math.max(bx.z, s.x), math.max(bx.w, s.y));
+                    }
+                list.Add(bx);
+            }
+            return list;
+        }
         public const float VisTolM = 10f;
 
         /// <summary>The far range: at most this share of the frame height above the resort (75th percentile of the columns), and a sky
@@ -814,13 +948,17 @@ namespace PanoramaBatch
             r.MsLight = sw.Elapsed.TotalMilliseconds - t0;
             t0 = sw.Elapsed.TotalMilliseconds;
             Shade(p, r, main, back);
+            SynthRidges(r);
             SwathEdges(r);
             r.Ground = (float[])r.Img.Clone();
             ForestMass(p, r);
             r.MsShade = sw.Elapsed.TotalMilliseconds - t0;
             t0 = sw.Elapsed.TotalMilliseconds;
+            int fg = ForegroundGroups(p, r);
             Strokes(p, r, main);
+            p.Trees.RemoveRange(p.Trees.Count - fg, fg);
             ForegroundWash(r);
+            PaperPass(r);
             r.MsStrokes = sw.Elapsed.TotalMilliseconds - t0;
             t0 = sw.Elapsed.TotalMilliseconds;
             LiftLines(p, r);
@@ -1004,7 +1142,9 @@ namespace PanoramaBatch
                     // fall-line coordinates: u across the slope, v down it (world axes on flat ground)
                     float fl = math.length(L.Fall);
                     float2 fall = fl > 0.02f ? L.Fall / fl : new float2(0f, -1f);
-                    float u = x * fall.y - z * fall.x, vv = x * fall.x + z * fall.y;
+                    // the fall direction snaps to FallSectors directions and the two nearest are blended: rotating world
+                    // coordinates by a direction that varies per pixel scrambles them (1 degree at 2 km is 35 m) and reads as scribble
+                    PanoramaRules.FallFrames(x, z, fall, out float u, out float vv, out float u1, out float v1, out float fw);
                     float far = FarOf(v, d);
                     float cover = p.CoverAt(x, z);
                     if (far > 0f)
@@ -1045,15 +1185,16 @@ namespace PanoramaBatch
                         Fog = far > 0f ? math.lerp(FogOf(v, d), FarFogOf(p, v, d, dMax, x, z, hh), far) : FogOf(v, d),
                         FarDepth = FarDepthOf(v, d, dMax),
                         Far = far,
-                        Brush = PanoramaRules.Noise(u / 7f, vv / 26f, 1u) * 0.6f + PanoramaRules.Noise(u / 22f, vv / 70f, 2u) * 0.4f,
-                        Streak = PanoramaRules.Noise(u / 14f, vv / 60f, 8u) * 0.7f + PanoramaRules.Noise(u / 40f, vv / 140f, 9u) * 0.3f,
+                        Brush = math.lerp(Prepared.BrushAt(u, vv), Prepared.BrushAt(u1, v1), fw),
+                        Streak = math.lerp(Prepared.StreakAt(u, vv), Prepared.StreakAt(u1, v1), fw),
                         PxPerM = v.Scale,
                         Canopy = canopy,
                         StandShadow = standShadow,
                         Sparse = sparse,
                         Fine = PanoramaRules.Noise(x / 4f, z / 7f, 4u),
                         Crag = PanoramaRules.Noise(x / 34f, z / 34f, 6u) * 0.7f + PanoramaRules.Noise(x / 11f, z / 11f, 7u) * 0.3f,
-                        Rib = PanoramaRules.CragRib(u, vv, math.dot(toSun, new float2(fall.y, -fall.x))),
+                        Rib = L.SlopeDeg < PanoramaRules.RockFromDeg - 6f ? default : math.lerp(PanoramaRules.CragRib(u, vv, math.dot(toSun, new float2(fall.y, -fall.x))),
+                            PanoramaRules.CragRib(u1, v1, math.dot(toSun, new float2(fall.y, -fall.x))), fw),
                     };
                     img.Set(i, PanoramaRules.GroundColor(s));
                 }
@@ -1125,6 +1266,79 @@ namespace PanoramaBatch
                     img.Set(y * w + x, PanoramaRules.Foreground(img.Get(y * w + x), x / (float)w, y / (float)h, PanoramaRules.Noise(x / (160f * w / 1024f), 0.5f, 23u)));
         }
 
+        /// <summary>Distant ranges in every view: where fewer than SynthNeedShare of the columns show real terrain beyond the resort
+        /// above its silhouette, two synthesized ridge layers fill the sky behind it (far: lighter, higher; near: lower, a step
+        /// darker), each fading to the backdrop haze at its foot, with a light rim on the sun side. Sky pixels only, so the resort
+        /// silhouette stays in front; the ridges cover the clouds' lower edge (clouds never touch the resort).</summary>
+        private static void SynthRidges(ViewResult r)
+        {
+            PanoramaRules.View v = r.V;
+            int w = v.Width, h = v.Height;
+            float beyond = v.DB + PanoramaRules.KeepM;
+            var sky = new int[w];
+            int cols = 0, real = 0;
+            for (int x = 0; x < w; x++)
+            {
+                int y = 0;
+                while (y < h && PanoramaRules.IsSky(r.Depth[y * w + x]))
+                    y++;
+                sky[x] = y;
+                if (y >= h)
+                    continue;
+                cols++;
+                if (r.Depth[y * w + x] > beyond)
+                    real++;
+            }
+            if (cols == 0 || real >= PanoramaRules.SynthNeedShare * cols)
+                return;
+            var rows = new List<int>();
+            for (int x = 0; x < w; x++)
+                if (sky[x] < h)
+                    rows.Add(sky[x]);
+            rows.Sort();
+            float baseY = rows[(int)(rows.Count * 0.3f)];
+            var img = new ColorBuf { A = r.Img };
+            float sunSide = v.SunSign;
+            for (int layer = 0; layer < 2; layer++)
+            {
+                float lift = layer == 0 ? PanoramaRules.SynthFarLift : PanoramaRules.SynthNearLift;
+                float amp = layer == 0 ? PanoramaRules.SynthFarAmp : PanoramaRules.SynthNearAmp;
+                float3 col = layer == 0 ? math.lerp(PanoramaRules.BackFar, PanoramaRules.BackHaze, 0.35f) : math.lerp(PanoramaRules.BackNear, PanoramaRules.BackHaze, 0.25f);
+                uint seed = 61u + (uint)layer;
+                for (int x = 0; x < w; x++)
+                {
+                    float fx = x / (float)w;
+                    float n = PanoramaRules.SynthRidgeProfile(fx, layer, seed);
+                    float top = baseY - h * (lift + amp * n);
+                    float dn = PanoramaRules.SynthRidgeProfile(fx + 1f / w, layer, seed) - n;
+                    float rimK = math.saturate(-dn * sunSide * 900f);   // the flank that faces the sun side of the frame
+                    for (int y = math.max(0, (int)math.floor(top)); y < h; y++)
+                    {
+                        int i = y * w + x;
+                        if (!PanoramaRules.IsSky(r.Depth[i]))
+                            break;
+                        float cover = math.saturate(y + 1f - top);   // anti-aliased top edge
+                        float foot = math.smoothstep(top, baseY + h * 0.02f, y);
+                        float3 c = math.lerp(col, PanoramaRules.BackHaze, 0.55f * foot);
+                        c = math.lerp(c, PanoramaRules.BackSun, 0.45f * rimK * (1f - math.smoothstep(top, top + h * 0.012f, y)));
+                        img.Set(i, math.lerp(img.Get(i), c, cover));
+                    }
+                }
+            }
+            r.SynthRidge = true;
+        }
+
+        /// <summary>The painted medium over the whole picture (sky included: the paper is one sheet).</summary>
+        private static void PaperPass(ViewResult r)
+        {
+            int w = r.V.Width, h = r.V.Height;
+            var img = new ColorBuf { A = r.Img };
+            float k = w / 1024f;
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                    img.Set(y * w + x, math.min(img.Get(y * w + x) * PanoramaRules.PaperGrain(x, y, k), 255f));
+        }
+
         /// <summary>The swath edges (PanoramaRules.SwathEdge) in screen space: the sun's direction on the screen, the coverage toward it.</summary>
         private static void SwathEdges(ViewResult r)
         {
@@ -1157,6 +1371,104 @@ namespace PanoramaBatch
             public float D;
             public int Index;   // >= 0 tree, -1 - k building k, -1000 - k station k
             public float3 S;
+        }
+
+        /// <summary>Foreground conifer groups (the framing device of the genre): where the bottom band of the frame is open snow that
+        /// already carries some trees (lone or dead ones, which paint as little), up to FgMaxGroups conifer groups grow there, toward
+        /// the corners, never on a trail, a lift line or a building. View-only: appended to p.Trees for Strokes and removed after.
+        /// Returns the number of trees appended.</summary>
+        private static int ForegroundGroups(Prepared p, ViewResult r)
+        {
+            PanoramaRules.View v = r.V;
+            int w = v.Width, h = v.Height;
+            float R = math.clamp(PanoramaRules.FgGroupScreen * w / math.max(v.Scale, 1e-3f), 40f, 120f);
+            var cands = new List<(float Score, float X, float2 P)>();
+            int y = (int)(h * PanoramaRules.FgRow);
+            for (int k = 0; k < 24; k++)
+            {
+                int x = (int)((k + 0.5f) * w / 24f);
+                int i = y * w + x;
+                if (PanoramaRules.IsSky(r.Depth[i]))
+                    continue;
+                float2 c = new float2(r.Wx[i], r.Wz[i]);
+                if (!FgFree(p, c, R))
+                    continue;
+                int near = 0;
+                foreach (TreeRow t in p.Trees)
+                    if (math.distancesq(new float2(t.X, t.Z), c) < R * R * 2.25f && ++near >= 3)
+                        break;
+                if (near < 3)
+                    continue;
+                cands.Add((math.abs(x / (float)w - 0.5f), x, c));
+            }
+            cands.Sort((a, b) => b.Score.CompareTo(a.Score));
+            var picked = new List<float2>();
+            var pickedX = new List<float>();
+            foreach (var c in cands)
+            {
+                if (picked.Count >= PanoramaRules.FgMaxGroups)
+                    break;
+                bool far = true;
+                foreach (float px in pickedX)
+                    far &= math.abs(px - c.X) > PanoramaRules.FgSpacing * w;
+                if (!far)
+                    continue;
+                picked.Add(c.P);
+                pickedX.Add(c.X);
+            }
+            float hMed = 18f;
+            var hs = new List<float>();
+            foreach (TreeRow t in p.Trees)
+                if (!t.Broadleaf && t.State != PanoramaRules.DeadState)
+                    hs.Add(t.HeightM);
+            if (hs.Count > 0)
+            {
+                hs.Sort();
+                hMed = hs[hs.Count / 2];
+            }
+            int added = 0;
+            for (int g = 0; g < picked.Count; g++)
+            {
+                int n = (int)(PanoramaRules.FgPerHa * math.PI * R * R / 10000f);
+                for (int k = 0; k < n; k++)
+                {
+                    uint s = (uint)(g * 1000 + k);
+                    float rr = R * math.pow(PanoramaRules.Hash01(s * 131u + 7u), 0.75f);
+                    float a = PanoramaRules.Hash01(s * 197u + 11u) * 2f * math.PI;
+                    // an uneven group: the radius swells and shrinks around it (2 lobes), so it is not a disc
+                    rr *= 0.7f + 0.2f * math.sin(a * 2f + g * 1.7f) + 0.12f * math.sin(a * 5f + g * 2.3f);
+                    // a band along the frame's bottom edge, not a disc: wide across the view, shallow in depth
+                    float2 q = picked[g] + v.Right * (math.cos(a) * rr * 1.7f) + v.Fwd * (math.sin(a) * rr * 0.6f);
+                    if (q.x < p.S.Main.MinX || q.y < p.S.Main.MinZ || q.x > p.S.Main.MaxX || q.y > p.S.Main.MaxZ || !FgFree(p, q, 6f))
+                        continue;
+                    float hj = hMed * (0.85f + 0.45f * PanoramaRules.Hash01(s * 271u + 13u));
+                    p.Trees.Add(new TreeRow { X = q.x, Z = q.y, Y = p.F.Height(q.x, q.y), HeightM = hj, CrownW = hj * 0.4f, State = 2, Broadleaf = false });
+                    added++;
+                }
+            }
+            r.FgTrees = added;
+            return added;
+        }
+
+        /// <summary>No trail, lift line, station or building within <paramref name="clear"/> m of c, and open snow.</summary>
+        private static bool FgFree(Prepared p, float2 c, float clear)
+        {
+            if (p.ForestAt(c.x, c.y) > 0.5f)
+                return false;
+            for (int k = 0; k < 9; k++)
+            {
+                float2 q = k == 0 ? c : c + new float2(math.cos(k * 0.785f), math.sin(k * 0.785f)) * clear;
+                p.TrailAt(q.x, q.y, out float g, out float nat, out float bowl, out _);
+                if (g + nat + bowl > 0.02f)
+                    return false;
+            }
+            foreach (LiftIn l in p.S.Lifts)
+                if (TrailMapRules.DistanceToSegment(c, l.Base, l.Top) < clear + 10f)
+                    return false;
+            foreach (BuildingIn b in p.S.Buildings)
+                if (math.distance(c, new float2(b.X, b.Z)) < clear + 30f)
+                    return false;
+            return true;
         }
 
         private static void Strokes(Prepared p, ViewResult r, LightGrid light)
@@ -1208,7 +1520,7 @@ namespace PanoramaBatch
                 bool isB = it.Index > -1000;
                 float2 c = isB ? new float2(p.S.Buildings[-1 - it.Index].X, p.S.Buildings[-1 - it.Index].Z) : p.Stations[-1000 - it.Index].P;
                 float ang = isB ? p.S.Buildings[-1 - it.Index].AngleDeg : p.Stations[-1000 - it.Index].AngDeg;
-                float3 dm = isB ? Dims(p.S.Buildings[-1 - it.Index]) : StationDims;
+                float3 dm = isB ? Dims(p, -1 - it.Index) : StationDims;
                 float g = f.Height(c.x, c.y), fog = FogOf(v, it.D);
                 PanoramaRules.PaintBuildingPad(ref img, ref ft, ref ct, v, c.x, c.y, g, dm.x, dm.y, ang, fog);
             }
@@ -1219,7 +1531,7 @@ namespace PanoramaBatch
                 bool isB = it.Index > -1000;
                 float2 c = isB ? new float2(p.S.Buildings[-1 - it.Index].X, p.S.Buildings[-1 - it.Index].Z) : p.Stations[-1000 - it.Index].P;
                 float ang = isB ? p.S.Buildings[-1 - it.Index].AngleDeg : p.Stations[-1000 - it.Index].AngDeg;
-                float3 dm = isB ? Dims(p.S.Buildings[-1 - it.Index]) : StationDims;
+                float3 dm = isB ? Dims(p, -1 - it.Index) : StationDims;
                 float g = f.Height(c.x, c.y), fog = FogOf(v, it.D);
                 float meanH = dm.z + 0.5f * math.min(dm.x, dm.y) * 0.42f;
                 PanoramaRules.PaintBuildingShadow(ref img, ref ft, ref ct, v, c.x, c.y, g, dm.x, dm.y, meanH, ang, sun, fog);
@@ -1243,7 +1555,11 @@ namespace PanoramaBatch
                 float2 tip = new float2(t.X, t.Z) + shadowDir * trueM * shadowPerM * (cT < 0.25f ? 1f : 0.6f);
                 float3 st = PanoramaRules.Project(ref ft, ref ct, v, tip.x, tip.y, f.Height(tip.x, tip.y));
                 float fog = FogOf(v, it.D);
-                PanoramaRules.PaintTreeShadow(ref img, w, h, it.S.x, it.S.y, st.x, st.y, math.max(hp * (t.Broadleaf ? 0.22f : 0.45f), t.Broadleaf ? 1.2f : 3f), (t.Broadleaf ? 0.45f : 0.85f) * (1f - fog));
+                bool lone = t.Broadleaf && p.StandAt(t.X, t.Z) < PanoramaRules.LoneStand;
+                if (lone && PanoramaRules.Hash01((uint)it.Index * 53u + 3u) >= PanoramaRules.LoneKeep)
+                    continue;   // the tree is not painted (PaintClump thinning), nor is its shadow
+                float sw = lone ? math.max(hp * 0.5f, 2.5f) : math.max(hp * (t.Broadleaf ? 0.22f : 0.45f), t.Broadleaf ? 1.2f : 3f);
+                PanoramaRules.PaintTreeShadow(ref img, w, h, it.S.x, it.S.y, st.x, st.y, sw, (lone ? 0.3f : t.Broadleaf ? 0.45f : 0.85f) * (1f - fog));
             }
             // pass 2: trees and buildings, back to front
             int drawn = 0;
@@ -1265,13 +1581,19 @@ namespace PanoramaBatch
                         continue;
                     }
                     float hp = PanoramaRules.TreePx(t.HeightM, upPerM, v.Scale, depth01, share) * PanoramaRules.SizeMul((uint)it.Index) * (cT < 0.6f ? PanoramaRules.EdgeBoost : 1f);
+                    float stand = p.StandAt(t.X, t.Z);
                     if (t.State == PanoramaRules.DeadState)
                     {
-                        if (PanoramaRules.Hash01((uint)it.Index * 37u + 5u) < PanoramaRules.DeadKeep)
+                        if (stand >= PanoramaRules.SnagFromStand && PanoramaRules.Hash01((uint)it.Index * 37u + 5u) < PanoramaRules.DeadKeep)
                             PanoramaRules.PaintSnag(ref img, w, h, it.S.x, it.S.y + 0.5f, hp, sunSide, fog, PanoramaRules.Haze, (uint)it.Index);
                         continue;
                     }
-                    if (t.Broadleaf)
+                    if (t.Broadleaf && stand < PanoramaRules.LoneStand)
+                    {
+                        if (PanoramaRules.Hash01((uint)it.Index * 53u + 3u) < PanoramaRules.LoneKeep)
+                            PanoramaRules.PaintClump(ref img, w, h, it.S.x, it.S.y + 0.5f, hp, fog, PanoramaRules.Haze, (uint)it.Index);
+                    }
+                    else if (t.Broadleaf)
                         PanoramaRules.PaintHatch(ref img, w, h, it.S.x, it.S.y + 0.5f, hp, fog, PanoramaRules.Haze, (uint)it.Index);
                     else
                         PanoramaRules.PaintConifer(ref img, w, h, it.S.x, it.S.y + 0.5f, hp, sunSide, share, Canopy(p, light, t.X, t.Z, toSun), interior, fog,
@@ -1281,7 +1603,7 @@ namespace PanoramaBatch
                 else if (it.Index > -1000)
                 {
                     BuildingIn b = p.S.Buildings[-1 - it.Index];
-                    float3 dm = Dims(b);
+                    float3 dm = Dims(p, -1 - it.Index);
                     PanoramaRules.PaintBuilding(ref img, ref ft, ref ct, v, b.X, b.Z, f.Height(b.X, b.Z), dm.x, dm.y, dm.z, b.AngleDeg, sun, fog, (uint)(-it.Index));
                 }
                 else

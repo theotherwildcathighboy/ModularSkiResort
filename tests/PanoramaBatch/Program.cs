@@ -249,6 +249,8 @@ namespace PanoramaBatch
             File.WriteAllText(svg, Labels.Svg(p, r, name + ".png"));
             int3 hits = Labels.LastFurnitureHits;
             Check(hits.x == 0 && hits.y == 0, "FR-1", $"{name}: the cartouche and the legend cover no lift end and no building ({hits.x} lift ends, {hits.y} buildings, {hits.z} trail samples under them)");
+            Check(Labels.LastLabelOverBuilding == 0, "FR-2", $"{name}: no label over a painted building or lift station ({Labels.LastLabelOverBuilding} label circles on one)");
+            Check(Labels.LastElevations.y != 0, "FR-3", $"{name}: the base elevation mark is placed when the base is in view (summit {Labels.LastElevations.x}, base {Labels.LastElevations.y}; 1 placed, -1 not in view)");
             string profile = Path.Combine(Path.GetTempPath(), "panorama-p0-browser");
             Directory.CreateDirectory(profile);
             if (Labels.Compose(svg, Path.Combine(dir, name + "-labels.png"), r.V.Width, r.V.Height, profile))
