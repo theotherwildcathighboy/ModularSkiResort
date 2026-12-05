@@ -92,6 +92,7 @@ namespace SkiResortMod.Systems
         private int m_LinkLiftsRev = int.MinValue, m_LinkLodgeRev = int.MinValue, m_LunchDay = int.MinValue;
         private uint m_LinkBuiltAt;
         private bool m_LinksBuilt, m_LunchFailed;
+        private int m_LunchTallyRev, m_LunchLinkRev;   // T351b: move when a lunch started / the links were rebuilt (the hub's seat rows)
         private int m_DevLunch;   // bridge rider lunch: 0 = the Option, 1 = on, 2 = off (a session seam, kept across loads)
         private int m_LunchStarted, m_LunchJoined, m_LunchEnded, m_LunchSkipNoSeat, m_LunchSkipGuard, m_LunchSkipNoLink, m_LunchEndSkiOff,
             m_LunchEndBase, m_LunchEndOther, m_LunchEndHome, m_LunchEndRelease, m_LunchForced, m_LunchAdopted, m_LunchWatchdogs, m_LunchDrained;
@@ -103,6 +104,7 @@ namespace SkiResortMod.Systems
             m_LinkedLodges.Clear();
             m_LunchedToday.Clear();
             m_LunchesToday.Clear();
+            m_LunchTallyRev++;
             m_LunchMemo.Clear();
             m_LinkLiftsRev = m_LinkLodgeRev = m_LunchDay = int.MinValue;
             m_LinkBuiltAt = 0;
@@ -121,6 +123,9 @@ namespace SkiResortMod.Systems
         /// exception in the lunch code this load.</summary>
         internal bool LunchOn => m_InGame && !m_Disabled && SkiLunchRules.MayDecide(LunchOption(), m_LunchFailed);
 
+        /// <summary>T351b: the Options switch itself (or the bridge's override), whatever custody is doing: the hub's "off in Options" line.</summary>
+        internal bool LunchSwitchOn => LunchOption();
+
         /// <summary>The hash day (SkiDayRules.DayKey) and the minute of the day; rolls the once-a-day set. False before the clock is known.</summary>
         private bool LunchClock(out int day, out int minute)
         {
@@ -136,6 +141,7 @@ namespace SkiResortMod.Systems
                 m_LunchDay = day;
                 m_LunchedToday.Clear();
                 m_LunchesToday.Clear();
+                m_LunchTallyRev++;
             }
             return true;
         }
@@ -212,6 +218,7 @@ namespace SkiResortMod.Systems
                 list.Add(new LunchLinkTo { Lodge = lodge, DistM = k.DistM });
                 m_LinkedLodges.Add(lodge);
             }
+            m_LunchLinkRev++;
         }
 
         private static bool SetPos(in Transform t, out float3 pos)
@@ -412,6 +419,8 @@ namespace SkiResortMod.Systems
             m_LunchedToday.Add(r.Citizen);
             m_LunchesToday[lodge] = (m_LunchesToday.TryGetValue(lodge, out int n) ? n : 0) + 1;
             m_LunchStarted++;
+            m_LunchTallyRev++;
+            SkiResortDaySystem.Current?.NoteLunch(lodge, station, LoadOf(seat.Entity));   // T351b: the day ledger (fields only)
             if (from != Entity.Null)
                 m_DirtyLines.Add(from);
             return true;
@@ -766,6 +775,9 @@ namespace SkiResortMod.Systems
                 RefreshLunchLinks(m_Simulation.frameIndex);
             return m_LinkedLodges.Contains(lodge);
         }
+
+        /// <summary>T351b: moves when a lunch started, the lunch day rolled or the links were rebuilt (the hub's lodge seat rows rebuild on it).</summary>
+        internal int LunchViewRevision => unchecked(m_LunchTallyRev * 31 + m_LunchLinkRev);
 
         /// <summary>T351b: lunches started at this lodge today (memory only: since the load on the load's day).</summary>
         internal int LunchesToday(Entity lodge) => m_LunchesToday.TryGetValue(lodge, out int n) ? n : 0;

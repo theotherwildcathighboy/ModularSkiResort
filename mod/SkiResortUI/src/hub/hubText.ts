@@ -522,7 +522,10 @@ export const HUB_LOC = {
   seatsTipOverFull: ["SkiResort.Hub.SEATS_TIP[OverFull]", "Over full: skiers leave earlier, and visitors from town choose other places."],
   seatsTipLever: ["SkiResort.Hub.SEATS_TIP[Lever]", "To seat more guests, build another road lodge."],
   /* a lodge that takes no arrivals (the Hut, the Summit, an off-road lodge) */
-  seatsTipNoArrivals: ["SkiResort.Hub.SEATS_TIP[NoArrivals]", "Guests arrive only at road lodges and bus depots, so no skier sits here. Visitors from town may."],
+  seatsTipNoArrivals: ["SkiResort.Hub.SEATS_TIP[NoArrivals]", "Guests arrive only at road lodges and bus depots. Skiers come here for lunch from the lift stations nearby."],
+  /* 1.1 T351b (contract 82): the same lodge with the lunch break off in Options, and the header tip's line for that switch */
+  seatsTipNoArrivalsOff: ["SkiResort.Hub.SEATS_TIP[NoArrivalsOff]", "Guests arrive only at road lodges and bus depots, so no skier sits here while the lunch break is off."],
+  seatsTipLunchOff: ["SkiResort.Hub.SEATS_TIP[LunchOff]", "The lunch break is off in Options."],
   /* the header tip's extra line in summer */
   seatsTipSummer: ["SkiResort.Hub.SEATS_TIP[Summer]", "No skiers in summer. Visitors from town still come."],
   guestsNoteNeverSki: ["SkiResort.Hub.GUESTS_NOTE[NeverSki]", "Includes visitors who never ski"],
@@ -935,6 +938,9 @@ export const HUB_LOC = {
   todayVertical: ["SkiResort.Hub.TODAY[Vertical]", "Vertical skied"],
   todayTipVertical: ["SkiResort.Hub.TODAY_TIP[Vertical]", "The drop of every trail skied today, added up."],
   todayBusiest: ["SkiResort.Hub.TODAY[Busiest]", "Busiest lift"],
+  /* 1.1 T351b (contract 82): the Lunches row, once a lunch was served today or yesterday. Its tip: the busiest lodge. */
+  todayLunches: ["SkiResort.Hub.TODAY[Lunches]", "Lunches"],
+  todayTipLunches: ["SkiResort.Hub.TODAY_TIP[Lunches]", "Skiers who stopped for lunch in a lodge near a lift station today."],
   todayWait: ["SkiResort.Hub.TODAY[Wait]", "Longest wait"],
   todayEvents: ["SkiResort.Hub.TODAY[Events]", "Events"],
   todayNoEvents: ["SkiResort.Hub.TODAY[NoEvents]", "Nothing unusual today."],
@@ -1141,6 +1147,10 @@ export const HUB_FMT = {
   seatsSplit: ["SkiResort.Hub.SEATS_FMT[Split]", "Skiers at lunch: {SKIERS}. Other visitors: {OTHERS}."],
   seatsFullest: ["SkiResort.Hub.SEATS_FMT[Fullest]", "Fullest today: {N} at {TIME}."],
   seatsPerMonth: ["SkiResort.Hub.SEATS_FMT[PerMonth]", "Visitors per month: {N}. The game counts each arrival, skiers too."],
+  /* 1.1 T351b (contract 82): {N} = LodgeSeatRow.lunches (lunches started today). {DIST} = the link reach (hubRules.LUNCH_LINK_M, C# SkiLunchRules.LinkM) as a length */
+  seatsLunches: ["SkiResort.Hub.SEATS_FMT[Lunches]", "Lunches today: {N}."],
+  seatsNoLink: ["SkiResort.Hub.SEATS_FMT[NoLink]", "No lift station is within {DIST}, so no skier comes here for lunch."],
+  seatsLunchLever: ["SkiResort.Hub.SEATS_FMT[LunchLever]", "To bring skiers here for lunch, build a lift station within {DIST}."],
   /* {NAME} = a LODGE_BUILDING word, {N} = the lodge's number in its area (LodgeParkingRow.number > 0: two or more of that building there) */
   lodgeBuildingNumbered: ["SkiResort.Hub.LODGE_BUILDING_NUMBERED", "{NAME} {N}"],
   guestsMonthLast: ["SkiResort.Hub.GUESTS_MONTH[Last]", "{MONTH}"],
@@ -1343,6 +1353,8 @@ export const HUB_FMT = {
   todayOfTotal: ["SkiResort.Hub.TODAY_FMT[OfTotal]", "{N} of {TOTAL}"],
   todayYesterday: ["SkiResort.Hub.TODAY_FMT[Yesterday]", "Yesterday: {N}"],
   todayBusiestTip: ["SkiResort.Hub.TODAY_FMT[BusiestTip]", "{NAME}: {N} rides today."],
+  /* {NAME} = the lodge (its seat row's name), {N} = the most skiers eating there at once, {TIME} = when that was first reached */
+  todayLunchesTip: ["SkiResort.Hub.TODAY_FMT[LunchesTip]", "Busiest: {NAME}, {N} eating at once at {TIME}."],
   todayWaitTip: ["SkiResort.Hub.TODAY_FMT[WaitTip]", "{NAME}, at {TIME}."],
   todayMoreEvents: ["SkiResort.Hub.TODAY_FMT[MoreEvents]", "{N} more events today"],
   todayDayTip: ["SkiResort.Hub.TODAY_FMT[DayTip]", "A ski day ends at {TIME}, so at night this card shows the day that just ended."],

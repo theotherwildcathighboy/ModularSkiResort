@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 81;
+export const HUB_CONTRACT = 82;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -1484,6 +1484,8 @@ export interface SkiDayTotals {
   verticalM: number;
   lessons: number;
   levelsGained: number;
+  /** Contract 82 (1.1 T351b): lunches started in the area's lodges that day. */
+  lunches: number;
 }
 
 /** Contract 76 (1.1 T342): today on one area (C# SkiResortDaySystem, memory only, never saved; the day rolls at 05:00). Counts start
@@ -1511,6 +1513,14 @@ export interface SkiDayArea {
   verticalM: number;
   lessons: number;
   levelsGained: number;
+  /** Contract 82 (1.1 T351b): lunches started in the area's lodges today (a party member counts one each). 0 = none or the lunch break is off. */
+  lunches: number;
+  /** The lodge with the most lunches today; null none. Its name comes from the lodgeSeats row of the same entity. */
+  busiestLodge: Entity;
+  busiestLodgeLunches: number;
+  /** The most skiers eating at that lodge at once, and the minute of the day (0..1439) that was first reached. 0 / -1 = none. */
+  busiestLodgePeak: number;
+  busiestLodgeMin: number;
   /** The lift with the most rides today; null none. */
   busiestLift: Entity;
   busiestRides: number;
@@ -1623,6 +1633,12 @@ export interface LodgeSeatRow {
   sinceLoad: boolean;
   /** Vanilla's visitors per month for this lodge (the park district panel's formula over ParkVisitorCounter). -1 = no counter. */
   perMonth: number;
+  /** Contract 82 (1.1 T351b): a lift station of the lodge's ski area is within reach, so skiers may lunch here (SkiLunchRules.Links). */
+  lunchLink: boolean;
+  /** Contract 82: lunches started here today (memory only: since the load on the load's day). */
+  lunches: number;
+  /** Contract 82: the Options switch Lunch break is on. False = off in Options (the header tip says so). */
+  lunchOn: boolean;
 }
 
 /** City-wide settings and session facts. */

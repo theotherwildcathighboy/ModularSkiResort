@@ -4,27 +4,29 @@
  * the pager keeps "never a scrollbar" at every window size. The card is flat rows of the view slot (no wrapper), with two named parts
  * (Today, Events), so a small window pages it like a view.
  * Rows (InfoLine, values in the value column): Lifts, Last ride, New snow, Groomed last night, Skiers today, Lift rides, Vertical skied,
- * Lessons (only while the area sold lessons this month or last), Busiest lift, Longest wait; then the EVENTS lead and at most three events,
+ * Lessons (only while the area sold lessons this month or last), Lunches (1.1 T351b, contract 82: once a lunch was served today or yesterday;
+ * the tip names the busiest lodge by its Lodge seats row), Busiest lift, Longest wait; then the EVENTS lead and at most three events,
  * newest first, with the count of the rest. Summer: one note in place of the day rows (New snow and the events stay).
  * The ledger day rolls at 05:00 (C# SkiResortDayRules), so at night the card shows the ski day that just ended. Data: the day ledger
  * `skiDay` (contract 76, memory only), the lift rows (status, lastRideMin), the riders' Close lift flag, the snow report.
  * Not shown on purpose: open trails and the snow pair (the status line stays above the card), guests this month (the Guests view).
- * Panel file (gate R11): subscribes resorts$, selectedResort$, resortLive$, lifts$, runs$, skiDay$, liftRiders$.
+ * Panel file (gate R11): subscribes resorts$, selectedResort$, resortLive$, lifts$, runs$, skiDay$, liftRiders$, lodgeSeats$.
  */
 import { useMemo } from "react";
 import { useValue } from "cs2/api";
 import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
 import { LocalizedEntityName, Unit, useLocalization } from "cs2/l10n";
-import { SKI_DAY_EVENT, entityId, liftRiders$, lifts$, resortLive$, resorts$, runs$, sameEntity, selectedResort$, skiDay$ } from "../bindings";
-import type { LiftRow, ResortLive, RunRow, SkiDayArea, SkiDayEvent } from "../bindings";
+import { SKI_DAY_EVENT, entityId, liftRiders$, lifts$, lodgeSeats$, resortLive$, resorts$, runs$, sameEntity, selectedResort$, skiDay$ } from "../bindings";
+import type { LiftRow, LodgeSeatRow, ResortLive, RunRow, SkiDayArea, SkiDayEvent } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
-import { lessonsShown, liveOf, skiDayOf, todayEvents, todayLastRide, todayLifts, todayNewSnowCm, todaySummer } from "./hubRules";
+import { lessonsShown, liveOf, lunchesShown, skiDayOf, todayEvents, todayLastRide, todayLifts, todayNewSnowCm, todaySummer } from "./hubRules";
 import { todayOpen$ } from "./hubState";
 import { HUB_FMT, HUB_LOC, monthName } from "./hubText";
 import { Divider, InfoLine, LocText, Num, PagePart, StableWidth, Tip, TipLines, cx, depthValue, numArg, useUnits } from "./parts";
 import { currentResort, liftsOf, resortEntries } from "./resortData";
+import { rowName } from "./LodgeSeats";
 import { clockText } from "./trailMapRules";
 import styles from "./hub.module.scss";
 
@@ -71,8 +73,8 @@ function EventText({ e, lifts, runs, t }: { e: SkiDayEvent; lifts: readonly Lift
 }
 
 /** The day ledger rows: the counts, with yesterday's number and the since-load note in each tooltip. */
-function DayRows({ a, l, lifts, twelve, t }: {
-  a: SkiDayArea | null; l: ResortLive | null; lifts: readonly LiftRow[]; twelve: boolean; t: Translate;
+function DayRows({ a, l, lifts, lodges, twelve, t }: {
+  a: SkiDayArea | null; l: ResortLive | null; lifts: readonly LiftRow[]; lodges: readonly LodgeSeatRow[]; twelve: boolean; t: Translate;
 }): JSX.Element {
   const y = a && a.yesterday && a.yesterday.known ? a.yesterday : null;
   const since = !!a && a.sinceLoad && t(HUB_LOC.skiersNoteSinceLoad);
@@ -80,6 +82,8 @@ function DayRows({ a, l, lifts, twelve, t }: {
     !!y && typeof v === "number" && <LocText key="y" entry={HUB_FMT.todayYesterday} args={{ N: numArg(v, Unit.Integer) }} />;
   const busiest = a ? liftName(lifts, a.busiestLift) : null;
   const waited = a ? liftName(lifts, a.waitLift) : null;
+  // The busiest lodge by its Lodge seats row (name rules of that fold); a lodge gone or not listed reads no tip.
+  const lodgeRow = a && a.lunches > 0 ? lodges.find((r) => sameEntity(r.lodge, a.busiestLodge)) : undefined;
   const waitLong = !!a && a.waitS > 0 && lifts.some((r) => sameEntity(r.entity, a.waitLift) && r.rideTimeS > 0 && a.waitS > r.rideTimeS);
   return (
     <>
@@ -96,6 +100,16 @@ function DayRows({ a, l, lifts, twelve, t }: {
       {lessonsShown(l) && (
         <InfoLine label={t(HUB_LOC.guestsRowLessons)} value={numArg(a ? a.lessons : -1, Unit.Integer)}
           tip={<TipLines lines={[t(HUB_LOC.guestsTipLessons), yesterday(y?.lessons), since]} />} />
+      )}
+      {lunchesShown(a) && (
+        <InfoLine label={t(HUB_LOC.todayLunches)} value={numArg(a ? a.lunches : -1, Unit.Integer)}
+          tip={<TipLines lines={[
+            t(HUB_LOC.todayTipLunches),
+            !!a && !!lodgeRow && a.busiestLodgePeak > 0 && <LocText key="b" entry={HUB_FMT.todayLunchesTip}
+              args={{ NAME: rowName(lodgeRow, t), N: numArg(a.busiestLodgePeak, Unit.Integer), TIME: clockText(a.busiestLodgeMin, twelve) ?? DASH }} />,
+            yesterday(y?.lunches),
+            since,
+          ]} />} />
       )}
       <InfoLine label={t(HUB_LOC.todayBusiest)}
         value={<div className={styles.todayName}>{busiest ?? DASH}</div>}
@@ -122,6 +136,7 @@ export function TodayCard(): JSX.Element {
   const allLifts = useValue(lifts$);
   const allRuns = useValue(runs$);
   const day = useValue(skiDay$);
+  const seatRows = useValue(lodgeSeats$);
   const riders = useValue(liftRiders$);
 
   const cur = currentResort(resortEntries(resorts), selected);
@@ -189,7 +204,7 @@ export function TodayCard(): JSX.Element {
       ) : (
         <>
           <InfoLine label={t(HUB_LOC.todayGroomed)} value={groomed} tip={t(HUB_LOC.todayTipGroomed)} />
-          <DayRows a={a} l={l} lifts={lifts} twelve={twelve} t={t} />
+          <DayRows a={a} l={l} lifts={lifts} lodges={seatRows ?? []} twelve={twelve} t={t} />
         </>
       )}
       <PagePart name={t(HUB_LOC.pageTodayEvents)} />

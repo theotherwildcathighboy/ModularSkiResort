@@ -2158,7 +2158,7 @@ function run(srcDir) {
   // T-seats: 1.1 T345b (contract 79, docs/research/1.1/T345-DESIGN.md): the Lodge seats fold, hubRules.seat* and the harness data.
   {
     const row = (o) => Object.assign({ sign: E(101), lodge: E(401), item: "lodge", number: 0, name: "", road: true, seats: 100, inside: -1, skiers: -1,
-      fullest: -1, fullestMin: -1, sinceLoad: false, perMonth: -1 }, o);
+      fullest: -1, fullestMin: -1, sinceLoad: false, perMonth: -1, lunchLink: false, lunches: 0, lunchOn: true }, o);
     eq("T-seats.1 the bar: integer parts, the fill clamped at the seats (over full is a full bar), no seats or unknown people = an empty track",
       [R.seatBarParts(125, 200), R.seatBarParts(112, 100), R.seatBarParts(0, 55), R.seatBarParts(604, 300), R.seatBarParts(-1, 200), R.seatBarParts(5, 0),
         R.seatBarParts(5, -1), R.seatBarParts(NaN, 100), R.seatBarParts(1, 3)],
@@ -2184,16 +2184,31 @@ function run(srcDir) {
       [parts({ seats: 100, inside: 112, skiers: 9, fullest: 112, fullestMin: 785 }), parts({ seats: 100, inside: 40, skiers: 9, fullest: 120, fullestMin: 785 }),
         parts({ seats: 100, inside: 100, skiers: 9 }), parts({ seats: 200, inside: 125, skiers: 18, fullest: 171, fullestMin: 760 }), parts({ seats: -1, inside: 9 })],
       ["full,split,fullest,overFull,lever", "full,split,fullest,overFull,lever", "full,split", "full,split,fullest", ""]);
-    eq("T-seats.7 the NoArrivals line is exactly on a lodge that takes no arrivals; the since-load line only with the Fullest line",
-      [parts({ road: false }), parts({ road: true }), parts({ road: false, seats: 55, inside: 0, skiers: 0 }), parts({ sinceLoad: true, fullest: 5, fullestMin: 60, inside: 5, skiers: 0 }),
+    eq("T-seats.7 a roadless lodge says exactly one of three things (T351b): a station in reach, none in reach (with its lever), the lunch break off; the since-load line only with the Fullest line",
+      [parts({ road: false, lunchLink: true }), parts({ road: false }), parts({ road: false, lunchOn: false }), parts({ road: false, lunchOn: false, lunchLink: true }), parts({ road: true }),
+        parts({ road: false, lunchLink: true, seats: 55, inside: 0, skiers: 0 }), parts({ sinceLoad: true, fullest: 5, fullestMin: 60, inside: 5, skiers: 0 }),
         parts({ sinceLoad: true, fullest: -1 })],
-      ["noArrivals", "", "full,split,noArrivals", "full,split,fullest,sinceLoad", ""]);
+      ["lunches,noArrivals", "noLink,lunchLever", "noArrivalsOff", "noArrivalsOff", "", "full,split,lunches,noArrivals", "full,split,fullest,sinceLoad", ""]);
+    eq("T-seats.7b the Lunches line (T351b): the break on and a lodge with a link or a lunch today; never with the break off; a line whose number is -1 is skipped",
+      [parts({ lunchLink: true }), parts({ lunchLink: true, lunches: 12 }), parts({ lunches: 3 }), parts({ lunches: 0 }), parts({ lunchLink: true, lunchOn: false, lunches: 5 }),
+        parts({ lunchLink: true, lunches: -1 })],
+      ["lunches", "lunches", "lunches", "", "", ""]);
+    eq("T-seats.7c the header says the break is off only when every row says so (T351b); no rows, no line",
+      [R.seatsLunchOff([row({ lunchOn: false }), row({ lunchOn: false })]), R.seatsLunchOff([row({ lunchOn: false }), row({})]), R.seatsLunchOff([row({})]), R.seatsLunchOff([]),
+        R.seatsLunchOff(null)],
+      [true, false, false, false, false]);
+    eq("T-seats.7d the Today card's Lunches row shows once a lunch was served today or yesterday (T351b)",
+      [R.lunchesShown({ lunches: 3, yesterday: { known: false, lunches: 0 } }), R.lunchesShown({ lunches: 0, yesterday: { known: true, lunches: 40 } }),
+        R.lunchesShown({ lunches: 0, yesterday: { known: false, lunches: 40 } }), R.lunchesShown({ lunches: 0, yesterday: { known: true, lunches: 0 } }), R.lunchesShown(null)],
+      [true, true, false, false, false]);
+    eq("T-seats.7e the link reach in the tooltip copies C# SkiLunchRules.LinkM",
+      [R.LUNCH_LINK_M, new RegExp("LinkM = " + R.LUNCH_LINK_M + "f;").test(fs.readFileSync(path.join(csDir, "Systems", "SkiLunchRules.cs"), "utf8"))], [200, true]);
     // the harness data: its road rows keep lodgeParking's order, every row writes every field, no row in an area with no lodge, the empty scenario
     const sc = harnessWin.SkiScenarios;
     const base = sc["Ash Flat (runs, lifts, problems)"];
-    const shape = "sign,lodge,item,number,name,road,seats,inside,skiers,fullest,fullestMin,sinceLoad,perMonth";
+    const shape = "sign,lodge,item,number,name,road,seats,inside,skiers,fullest,fullestMin,sinceLoad,perMonth,lunchLink,lunches,lunchOn";
     const key = (e) => e.index + ":" + e.version;
-    eq("T-seats.8 harness: every seat row has the one shape of BIND LodgeSeatRow (contract 79)",
+    eq("T-seats.8 harness: every seat row has the one shape of BIND LodgeSeatRow (contract 82)",
       [...new Set(Object.values(sc).flatMap((x) => (x.lodgeSeats || []).map((r) => Object.keys(r).join(","))))], [shape]);
     eq("T-seats.9 harness: a sign's road rows list its lodges in lodgeParking's order",
       [...new Set(base.lodgeSeats.map((r) => key(r.sign)))].map((sg) => [base.lodgeSeats.filter((r) => key(r.sign) === sg && r.road).map((r) => key(r.lodge)).join(","),
@@ -2215,9 +2230,20 @@ function run(srcDir) {
       [seatsTsx.includes("seatBarParts(r.inside, r.seats)"), seatsTsx.includes("HUB_FMT.seatsOf"), /opacity/.test(seatsTsx), seatsTsx.includes("hubTriggers.focusBuilding(r.lodge)")],
       [true, true, false, true]);
     const seatsCs = fs.readFileSync(path.join(csDir, "Systems", "SeatRules.cs"), "utf8");
-    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is 81 in both (T346 bumped it)",
-      [/MonthFrames = 262144\.0/.test(seatsCs), BIND.HUB_CONTRACT, /HubContract = 81;/.test(fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.cs"), "utf8"))],
-      [true, 81, true]);
+    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82)",
+      [/MonthFrames = 262144\.0/.test(seatsCs), BIND.HUB_CONTRACT, new RegExp("HubContract = " + BIND.HUB_CONTRACT + ";").test(fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.cs"), "utf8"))],
+      [true, 82, true]);
+    // 1.1 T351b: the harness scenarios of the lunch break: a roadless linked row, a roadless unlinked row, the break off (header tip), the Today row
+    const lunchSc = (n) => sc["Ash Flat (runs, lifts, problems), " + n];
+    eq("T-seats.15 harness (T351b): roadless linked and roadless unlinked rows exist in the scenarios; the lunch off scenario turns every row off and has no lunches",
+      [lunchSc("lodge seats roadless linked").lodgeSeats.filter((r) => !r.road).every((r) => r.lunchLink), lunchSc("lodge seats roadless unlinked").lodgeSeats.filter((r) => !r.road).every((r) => !r.lunchLink),
+        R.seatsLunchOff(lunchSc("lodge seats lunch off").lodgeSeats), lunchSc("lodge seats lunch off").lodgeSeats.every((r) => r.lunches === 0),
+        base.lodgeSeats.some((r) => !r.road && r.lunchLink) && base.lodgeSeats.some((r) => !r.road && !r.lunchLink)],
+      [true, true, true, true, true]);
+    eq("T-seats.16 harness (T351b): the Today row appears with lunches, with the long lodge name, and not before the first lunch",
+      [R.lunchesShown(base.skiDay.areas[0]), R.lunchesShown(lunchSc("today lunches long name").skiDay.areas[0]), R.lunchesShown(lunchSc("today no lunches yet").skiDay.areas[0]),
+        lunchSc("today lunches long name").lodgeSeats.some((r) => r.lodge.index === lunchSc("today lunches long name").skiDay.areas[0].busiestLodge.index)],
+      [true, true, false, true]);
   }
 
   // T-slot3 (1.1 r9/slot3-map, test slot 3 D and G): ONE number for summit, base and vertical, the hub's totals in the frame, the picture that
@@ -2250,8 +2276,8 @@ function run(srcDir) {
         /int trailsTotal = hasRow \? row\.Runs : pistes;/.test(expCs), /int liftsTotal = hasRow \? math\.max\(row\.LiftRows, math\.max\(0, liftsComplete\)\) : 0;/.test(expCs),
         /row\.VerticalM >= 0f \? DisplayUnits\.HeightText\(row\.VerticalM, imperial\)/.test(expCs)],
       [true, true, true, true, true, true, true]);
-    eq("T-slot3.5b C#: the hub contract is still 81 (the map's summitM / baseM keep their shape, only their meaning is the hub's)",
-      [BIND.HUB_CONTRACT, /HubContract = 81;/.test(rdCs("SkiResortHubUISystem.cs"))], [81, true]);
+    eq("T-slot3.5b C#: the hub contract is the same number in both, 81 or later (the map's summitM / baseM keep their shape, only their meaning is the hub's)",
+      [BIND.HUB_CONTRACT >= 81, new RegExp("HubContract = " + BIND.HUB_CONTRACT + ";").test(rdCs("SkiResortHubUISystem.cs"))], [true, true]);
     // the picture's side: the panel fits the screen at every text scale 1.0 .. 1.5 at 1080 and 2160 (the screen height in rem; the harness measures the real
     // values at 1080, 1440 and 2160, here the formula's bounds)
     const lays = [{ legendRows: 3, moreLines: 0 }, { legendRows: 5, moreLines: 2 }];

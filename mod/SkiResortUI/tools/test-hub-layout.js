@@ -803,6 +803,17 @@ const SEATS = [
   ["s05-empty-1080", 1080, { scenario: `${ASH}, lodge seats empty`, view: 3, tab: "trails", page: 2 }],
   ["s06-unknown-1080", 1080, { scenario: `${ASH}, lodge seats unknown`, view: 3, tab: "trails", foldText: "Lodge seats", page: 2 }],
   ["s07-big-resort-fs15-1080", 1080, { scenario: "Big resort (long name, 30 runs, 12 lifts, 5 unfinished)", view: 3, tab: "trails", foldText: "Lodge seats", fs: 1.5, page: 2 }],
+  // 1.1 T351b (contract 82): the lunch break. Roadless row with a station in reach (s02 is the main scenario: linked), without one, the break off (the header
+  // tip and the row tip), the fold at 2160, and the Today card with the Lunches row (tip on the row) at 1080 and 2160, and with the long lodge name.
+  ["s08-roadless-unlinked-1080", 1080, { scenario: `${ASH}, lodge seats roadless unlinked`, view: 3, tab: "trails", foldText: "Lodge seats", page: 2, hover: "Hut" }],
+  ["s09-lunch-off-header-1080", 1080, { scenario: `${ASH}, lodge seats lunch off`, view: 3, tab: "trails", foldText: "Lodge seats", page: 2, hover: "Lodge seats" }],
+  ["s10-lunch-off-roadless-1080", 1080, { scenario: `${ASH}, lodge seats lunch off`, view: 3, tab: "trails", foldText: "Lodge seats", page: 2, hover: "Hut" }],
+  ["s11-fold-full-2160", 2160, { scenario: ASH, view: 3, tab: "trails", foldText: "Lodge seats", page: 2 }],
+  ["s12-roadless-linked-2160", 2160, { scenario: ASH, view: 3, tab: "trails", foldText: "Lodge seats", page: 2, hover: "Hut" }],
+  ["s13-today-lunches-1080", 1080, { scenario: ASH, view: 0, tab: "trails", today: 1 }],
+  ["s14-today-lunches-tip-1080", 1080, { scenario: ASH, view: 0, tab: "trails", today: 1, hover: "Lunches" }],
+  ["s15-today-lunches-2160", 2160, { scenario: ASH, view: 0, tab: "trails", today: 1, hover: "Lunches" }],
+  ["s16-today-lunches-long-name-fs15-1080", 1080, { scenario: `${ASH}, today lunches long name`, view: 0, tab: "trails", today: 1, fs: 1.5, hover: "Lunches" }],
 ];
 const HUBLIFE = [];
 {
