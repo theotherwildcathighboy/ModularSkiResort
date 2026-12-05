@@ -126,13 +126,20 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Day skiers in our custody: citizen -> its lodge (SkiDaySystem's ResolveJob and SkiGuestCounterSystem read them as on
-        /// site at that lodge, so a skier pays one ticket a day and a save / load never charges another). Main thread.</summary>
+        /// site at that lodge, so a skier pays one ticket a day and a save / load never charges another). The table's day riders AND the
+        /// day riders on a ski carrier (m_OnCarrier, critic item 3: SkiLiftDayRules.CountsOnSite). Main thread.</summary>
         internal void CopyDayCustody(NativeParallelHashMap<Entity, Entity> into)
         {
             into.Clear();
             foreach (Rider r in m_Riders.Values)
-                if (r.Day && r.Citizen != Entity.Null && r.Lodge != Entity.Null)
+                if (SkiLiftDayRules.CountsOnSite(r.Day, r.Citizen != Entity.Null, r.Lodge != Entity.Null, false, true, true))
                     into.TryAdd(r.Citizen, r.Lodge);
+            foreach (KeyValuePair<Entity, CarrierDay> kv in m_OnCarrier)
+            {
+                CarrierDay d = kv.Value;
+                if (SkiLiftDayRules.CountsOnSite(d.Day, d.Citizen != Entity.Null, d.Lodge != Entity.Null, true, StillOnCarrier(kv.Key) && !m_Riders.ContainsKey(kv.Key), Live(d.Lodge)))
+                    into.TryAdd(d.Citizen, d.Lodge);
+            }
         }
 
         // ================================================================ the update

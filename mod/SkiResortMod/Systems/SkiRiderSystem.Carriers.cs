@@ -23,7 +23,7 @@ namespace SkiResortMod.Systems
         /// <summary>A rider on a ski carrier: the base station of the lift it came off and, for a day rider, its day (DECISIONS 722).</summary>
         private struct CarrierDay
         {
-            public Entity Base, Lodge;
+            public Entity Base, Lodge, Citizen;
             public uint Deadline;
             public bool Day;
         }
@@ -32,7 +32,32 @@ namespace SkiResortMod.Systems
 
         /// <summary>A rider just handed to a ski carrier at the top of the lift at <paramref name="baseStation"/>.</summary>
         private void NoteOnCarrier(Rider r, Entity baseStation) =>
-            m_OnCarrier[r.Body] = new CarrierDay { Base = baseStation, Lodge = r.Lodge, Deadline = r.Deadline, Day = r.Day };
+            m_OnCarrier[r.Body] = new CarrierDay { Base = baseStation, Lodge = r.Lodge, Citizen = r.Citizen, Deadline = r.Deadline, Day = r.Day };
+
+        /// <summary>A skier the carrier system adopted from a save (critic item 3): m_OnCarrier is memory only, so its day is read back as
+        /// AdoptDay reads a line rider's (its Leisure aims at the lodge its creature targets). No day: nothing noted (it is no day rider).
+        /// The lift it came off is unknown after a load, so it counts in no lift's "Skiing" until its next lap. Main thread.</summary>
+        internal void NoteAdoptedSkier(Entity creature)
+        {
+            EntityManager em = EntityManager;
+            if (!m_InGame || !Live(creature) || m_Riders.ContainsKey(creature) || !em.HasComponent<Game.Creatures.Resident>(creature) ||
+                !em.HasComponent<Target>(creature))
+                return;
+            Entity citizen = em.GetComponentData<Game.Creatures.Resident>(creature).m_Citizen;
+            Entity lodge = em.GetComponentData<Target>(creature).m_Target;
+            if (citizen == Entity.Null || lodge == Entity.Null || !em.Exists(citizen) || !em.HasComponent<Game.Citizens.Leisure>(citizen))
+                return;
+            Game.Citizens.Leisure l = em.GetComponentData<Game.Citizens.Leisure>(citizen);
+            if (l.m_TargetAgent != lodge)
+                return;
+            m_OnCarrier[creature] = new CarrierDay
+            {
+                Base = Entity.Null, Lodge = lodge, Citizen = citizen, Deadline = DayDeadline(l.m_LastPossibleFrame), Day = true,
+            };
+        }
+
+        /// <summary>Whether a noted skier still sits on a vehicle (a ski carrier): released by anyone, it no longer counts.</summary>
+        private bool StillOnCarrier(Entity creature) => Live(creature) && EntityManager.HasComponent<CurrentVehicle>(creature);
 
         /// <summary>Skiers on a ski carrier down a run after the lift at this base station (the hub's "Skiing").</summary>
         private int SkiingFrom(Entity baseStation)

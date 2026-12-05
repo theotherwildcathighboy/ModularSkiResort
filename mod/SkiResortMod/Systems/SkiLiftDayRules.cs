@@ -166,6 +166,15 @@ namespace SkiResortMod.Systems
         public static bool CarrierLapAtBottom(bool liftKnown, bool liftAccepts, bool dayRider, bool lodgeStands) =>
             liftKnown && (dayRider ? lodgeStands : liftAccepts);
 
+        /// <summary>Whether a held skier counts as ON SITE at its lodge in the ski-day books (SkiRiderSystem.CopyDayCustody, read by
+        /// SkiDaySystem's ResolveJob and SkiGuestCounterSystem; critic 2026-12-04 item 3). A day rider in the custody table (line, chair,
+        /// hidden lap) counts while it has a citizen and a lodge. A day rider on a ski carrier (DECISIONS 722: the ski-down IS the lap) counts
+        /// too, while its creature lives and its lodge stands; before this rule it dropped out at the first top handoff, so its claim
+        /// resolved to Left and "room on the hill" freed while it still lapped. Custody that never breaks is also the one-ticket rule: the
+        /// counter books an arrival only when a guest turns up on site (a set difference per scan), so an unbroken lap books none.</summary>
+        public static bool CountsOnSite(bool day, bool hasCitizen, bool hasLodge, bool onCarrier, bool bodyLive, bool lodgeStands) =>
+            day && hasCitizen && hasLodge && (!onCarrier || (bodyLive && lodgeStands));
+
         /// <summary>Whether a carrier at the base takes riders: the loop runs (not held for power or closing), the player has not closed
         /// the lift, the area is open (a run is open) and the lift hours have begun.</summary>
         public static bool BoardingOpen(bool held, bool playerClosed, bool areaClosed, bool liftHours) =>

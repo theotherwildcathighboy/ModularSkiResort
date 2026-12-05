@@ -1541,6 +1541,7 @@ namespace SkiResortMod.Systems
                         }
                     if (sp == null && AdoptTransfer(v, mark, body, mark.m_Host, t))
                     {
+                        m_Riders.NoteAdoptedSkier(body);   // its day back in the books (critic item 3)
                         adopted++;
                         continue;
                     }
@@ -1562,6 +1563,7 @@ namespace SkiResortMod.Systems
                         Path = new SkiPath { SStart = 0f, SEnd = sp.Length, GlideFrom = t.m_Position.xz },
                         Line = line, LastPos = t.m_Position, LastUp = math.up(), Prev1 = t.m_Position.xz, Prev2 = t.m_Position.xz,
                     });
+                    m_Riders.NoteAdoptedSkier(body);   // its day back in the books (critic item 3)
                     adopted++;
                 }
             }
