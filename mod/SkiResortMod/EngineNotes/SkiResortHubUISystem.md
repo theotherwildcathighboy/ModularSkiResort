@@ -548,9 +548,9 @@ Appended fields and bindings by contract:
   failure. The three box fields give the box the texture holds (size 0 before the first build: the UI draws plain paper, no cells).
   The UI places the image by that box, so the old image stays in its true place while a new box builds (no cells flash).
   `reliefLayers` says what the texture draws for the legend: 1 forest (`TrailMapReliefSystem.LayerForest`), 2 water.
-- 82 (1.1 T351b, the lunch break in the hub): `LodgeSeatRow` appends `lunchLink` (a lift station of the lodge's ski area is within reach,
-  `SkiRiderSystem.LunchLinked`), `lunches` (lunches started there today, memory only, `LunchesToday`) and `lunchOn` (the Options switch,
-  `LunchSwitchOn`) after `perMonth`. `SkiDayArea` appends `lunches`, `busiestLodge`, `busiestLodgeLunches`, `busiestLodgePeak` (the most
+- 82 (1.1 T351b, the lunch break in the hub): `LodgeSeatRow` appends three fields after `perMonth`. `lunchLink`: a lift station of
+  the lodge's ski area is within reach (`SkiRiderSystem.LunchLinked`). `lunches`: lunches started there today, memory only
+  (`LunchesToday`). `lunchOn`: the Options switch (`LunchSwitchOn`). `SkiDayArea` appends `lunches`, `busiestLodge`, `busiestLodgeLunches`, `busiestLodgePeak` (the most
   skiers eating there at once) and `busiestLodgeMin` (the minute that was first reached) after `levelsGained`. `SkiDayTotals` appends `lunches`.
   The ledger tally is `SkiResortDaySystem.NoteLunch`, called by `SkiRiderSystem.SeatLunch` (fields only, no log line, memory only: nothing saved).
   The seat rows rebuild on `SkiRiderSystem.LunchViewRevision` and the switch. Every path writes every field.
