@@ -84,9 +84,14 @@ namespace SkiResortMod.Systems
             return new Size { W = w, PaintH = h, H = h };
         }
 
-        /// <summary>The working memory of an export (MB, an estimate for the log and the report): the painting's per-pixel buffers
-        /// (PanoramaWork: about 15 floats and one float3 a pixel), the canvas (4 bytes a pixel) and the PNG rows (3 bytes a pixel), over a
-        /// fixed part for the grids (about 60 MB).</summary>
+        /// <summary>r9: the export's peak native memory budget (MB; tests/PanoramaBatch PT-15 at poster size, the [cost] line's "peak native").
+        /// Mt Corwen measures 419 MB with labels and 491 MB without (1.1: 823 MB). The floor of the byte-identical painting is the shade
+        /// stage: nine full-size buffers at once (44 bytes a pixel). Docs research 1.1 R9-EXPORT-HITCH-REPORT section 7.</summary>
+        public const int ExportPeakBudgetMb = 520;
+
+        /// <summary>A coarse upper bound of an export's working memory (MB, PT-2): the painting's per-pixel buffers (about 15 floats and one
+        /// float3 a pixel), the canvas (4 bytes a pixel) and the PNG rows (3 bytes a pixel), over a fixed part for the grids (about 60 MB).
+        /// The measured peak is PT-15 and the [cost] line's "peak native".</summary>
         public static float MemoryMb(Size s) => (s.W * (float)s.PaintH * (15f * 4f + 12f) + s.W * (float)s.H * 7f) / (1024f * 1024f) + 60f;
 
         // ---- the file ---------------------------------------------------------------------------------------------------------------------

@@ -9,15 +9,21 @@
 //      Unity jobs. Every other stage runs on the export's own threads (BelowNormal, a quarter of the cores, at most 4): the same Burst
 //      jobs through Run, in PanoramaPlan's order, the row passes split row by row over the threads. If Run is refused off the main
 //      thread, the export falls back to the 1.1 chain on Unity jobs (one log line; the [cost] line says "mode jobs").
-//   2. The Paint step freed the painting's buffers (720-850 MB of touched pages) on the main thread: 15-20 ms on this machine class
-//      (host bench). The export's threads free every buffer now.
+//   2. The Paint step freed the painting's buffers on the main thread (823 MB allocated, about 420-490 MB of it touched; a host bench
+//      frees 720 MB of touched pages in 15-16 ms, so the free explains part of the step, not all of it). The export's threads free
+//      every buffer now.
 //   3. The canvas (W x H x 4 bytes: 42 MB at poster size) was never freed after a saved picture. Every buffer now lives in one XWork,
 //      freed by whoever holds it, and the [cost] line counts what is left ("native buffers left 0").
 //   4. The PNG writer copied 31 MB of scanlines to the managed heap and grew two MemoryStreams (about 70 MB of garbage per export). It
 //      reads the native buffers through one reusable 2 MB chunk now (PosterPng.Zlib / Png); the font files are read once per process.
+//   5. Peak memory: a poster allocated 823 MB. NativeList.Resize rounds a capacity up to a power of two (8.8 M pixels took 16.8 M
+//      elements a buffer), the canvas lived from the start and every buffer to the end. Now PanoList sizes each buffer exactly, the
+//      export threads give each buffer back after its last reader (PanoramaPlan.ReleaseAfter) and the canvas is made before paper:
+//      419 MB with labels, 491 MB without (Mt Corwen, PT-15). The floor is the shade stage (nine full-size buffers, 44 bytes a pixel).
+//      The [cost] line measures it in game ("peak native": every list's capacity and every array, after each stage).
 // Steps, one per frame, each under ~2 ms on the main thread:
 //   request (the hub's trigger frame): the area's trails and lifts copied, the font files read on a worker thread (once per process).
-//   prefabs (only when no panorama was painted in this load), alloc (an own PanoramaWork set, the canvas uninitialized), front
+//   prefabs (only when no panorama was painted in this load), alloc (an own PanoramaWork set; the canvas comes before paper), front
 //   (ScheduleFront: the input lists, Heights, Snapshot), snapshot (wait, then the paint thread starts), paint (wait), letter (the
 //   strings, commands and marks: PosterRules, managed, small; then the back thread: LetterJob, the PNG scanlines, deflate, the file),
 //   write (wait, then the [cost] line).
@@ -151,6 +157,11 @@ namespace SkiResortMod.Systems
             public int Burst = -1, Threads;
             public readonly double[] StageMs = new double[XStageCount];
             public double FreeMaxMs;
+            /// <summary>r9 peak memory: the most native bytes this export held at a measuring point (after each paint stage, before its
+            /// releases; the lettering; deflate), and where. ReleaseMs: the paint's early releases (PanoramaPlan.ReleaseAfter).</summary>
+            public long PeakBytes;
+            public string PeakAt = "";
+            public double ReleaseMs;
             public float[] Lines, Spots;
             public int Placed, Dropped, Missing;
             public long ZBytes, Bytes;
@@ -160,6 +171,35 @@ namespace SkiResortMod.Systems
             /// <summary>Native buffers still held (the [cost] line's leak check).</summary>
             public int Held => (LAllocated ? 1 : 0) + (LetterAllocated ? 1 : 0) + (State.IsCreated ? 1 : 0) + (Stamps.IsCreated ? 1 : 0) +
                                (Canvas.IsCreated ? 1 : 0) + (Raw.IsCreated ? 1 : 0) + (Font.IsCreated ? 1 : 0) + (Z.IsCreated ? 1 : 0) + (Probe.IsCreated ? 1 : 0);
+
+            /// <summary>The native bytes held now: every list's capacity and every array (State, Stamps, Probe: a few bytes, left out).</summary>
+            public long NowBytes()
+            {
+                long b = LAllocated ? Bytes(ref L) : 0;
+                if (LetterAllocated)
+                {
+                    var v = new BytesVisitor();
+                    v.On(Letter.Text.L); v.On(Letter.Str.L); v.On(Letter.Out.L);
+                    v.On(Letter.Cmd.L); v.On(Letter.Marks.L); v.On(Letter.Reserved.L); v.On(Letter.Lines.L); v.On(Letter.Spots.L);
+                    v.On(Letter.Segs.L); v.On(Letter.Pts.L); v.On(Letter.Cov.L); v.On(Letter.Hal.L); v.On(Letter.Discs.L); v.On(Letter.LiftSegs.L);
+                    v.On(Letter.Placed.L); v.On(Letter.Order.L); v.On(Letter.Wins.L);
+                    b += v.Bytes;
+                }
+                b += (Canvas.IsCreated ? (long)Canvas.Length * 4 : 0) + (Raw.IsCreated ? Raw.Length : 0) + (Font.IsCreated ? Font.Length : 0) +
+                     (Z.IsCreated ? Z.Length : 0);
+                return b;
+            }
+
+            /// <summary>Measures the bytes held now (on the side that holds the work) and keeps the peak.</summary>
+            public void Note(string at)
+            {
+                long b = NowBytes();
+                if (b > PeakBytes)
+                {
+                    PeakBytes = b;
+                    PeakAt = at;
+                }
+            }
 
             public void FreePainting()
             {
@@ -384,7 +424,7 @@ namespace SkiResortMod.Systems
             x.State = new NativeArray<PanoramaState>(1, Allocator.Persistent);
             x.Stamps = new NativeArray<long>(s_Stages.Length + 1, Allocator.Persistent);
             x.Probe = new NativeArray<int>(1, Allocator.Persistent);
-            x.Canvas = new NativeArray<uint>(x.W * x.H, Allocator.Persistent, NativeArrayOptions.UninitializedMemory);
+            // r9 peak memory: the canvas (W x H x 4) is made when the paint needs it (before paper), after the large buffers went back
             m_XStep = XStep.Front;
         }
 
@@ -419,6 +459,8 @@ namespace SkiResortMod.Systems
         /// <summary>The 1.1 chain's rest on Unity jobs (the fallback when Run is refused off the main thread).</summary>
         private void ScheduleTailJobs(XWork x)
         {
+            if (!x.Canvas.IsCreated)
+                x.Canvas = new NativeArray<uint>(x.W * x.H, Allocator.Persistent, NativeArrayOptions.UninitializedMemory);
             m_XHandle = ScheduleTail(ref x.L, x.State, x.Canvas, x.Stamps, x.W, x.PaintH, 1, default);
             m_XInFlight = true;
             if (m_XModeText.Length == 0)
@@ -467,6 +509,7 @@ namespace SkiResortMod.Systems
             }
             x.Lines = x.L.OvLines.L.AsArray().ToArray();
             x.Spots = x.L.OvSpots.L.AsArray().ToArray();
+            x.Note("paint (jobs)");
             m_XJobsPaintMs = Ms(x.Stamps[s_Stages.Length] - x.Stamps[0]);
             var stages = new System.Text.StringBuilder();
             for (int k = 3; k <= s_Stages.Length; k++)
@@ -596,6 +639,7 @@ namespace SkiResortMod.Systems
             x.Paper = TrailMapRules.PackRgba(PosterRules.Paper);
             x.Fonts = needFonts ? 1 : 0;
             x.Raw = new NativeArray<byte>(x.H * PosterPng.RowBytes(w), Allocator.Persistent, NativeArrayOptions.UninitializedMemory);
+            x.Note("letter setup");
             x.Folder = o.OutFolder;
             x.Template = o.FileTemplate;
             x.Area = o.Area;
@@ -718,7 +762,7 @@ namespace SkiResortMod.Systems
                 if (m_XWorstMs[k] > 0.0)
                     sb.Append(k > 0 ? ", " : "").Append(m_XWorstMs[k].ToString("F1", inv)).Append(" ms (").Append(m_XWorstAt[k]).Append(')');
             sb.Append(FormattableString.Invariant($"; GC collections during the export {GC.CollectionCount(0) - m_XGc0}, managed {m_XManaged0 / 1048576} -> {GC.GetTotalMemory(false) / 1048576} MB; "));
-            sb.Append(FormattableString.Invariant($"memory estimate {PosterRules.MemoryMb(m_XSize):F0} MB, native buffers left {x.Held}"));
+            sb.Append(FormattableString.Invariant($"peak native {x.PeakBytes / 1048576.0:F0} MB (after {x.PeakAt}; early releases {x.ReleaseMs:F0} ms), native buffers left {x.Held}"));
             return sb.ToString();
         }
 
@@ -840,6 +884,8 @@ namespace SkiResortMod.Systems
                     x.Stage = s;
                     t0 = Stopwatch.GetTimestamp();
                     int id = PanoramaPlan.Id[s];
+                    if (s == PanoramaPlan.StagePaper && !x.Canvas.IsCreated)
+                        x.Canvas = new NativeArray<uint>(x.W * x.H, Allocator.Persistent, NativeArrayOptions.UninitializedMemory);
                     if (PanoramaPlan.Kind[s] == PanoramaPlan.Single)
                     {
                         if (id == PanoramaPlan.StepPrepare)
@@ -849,6 +895,12 @@ namespace SkiResortMod.Systems
                     }
                     else
                         RunRows(crew, x, Arrays(ref x.L, false), id, PanoramaPlan.RowCount(id, x.W, x.PaintH, x.L.InTrees.L.Length));
+                    x.Note(PanoramaPlan.Name[s]);
+                    long t1 = Stopwatch.GetTimestamp();
+                    PanoramaPlan.ReleaseAfter(ref x.L, s);   // r9 peak memory: the buffers no later stage reads go back now
+                    double rel = Ms(Stopwatch.GetTimestamp() - t1);
+                    x.ReleaseMs += rel;
+                    x.FreeMaxMs = Math.Max(x.FreeMaxMs, rel);
                     x.StageMs[s] = Ms(Stopwatch.GetTimestamp() - t0);
                     if (id == PanoramaPlan.StepPrepare && x.State[0].Ok == 0)
                     {
@@ -895,6 +947,7 @@ namespace SkiResortMod.Systems
                     x.Stage = XLetters;
                     t0 = Stopwatch.GetTimestamp();
                     new LetterJob { P = x.Letter, Paper = x.Paper, Fonts = x.Fonts }.Run();
+                    x.Note("letters");
                     bool fontsOk = ReadLetters(x);
                     x.FreeLettering();
                     x.StageMs[XLetters] = Ms(Stopwatch.GetTimestamp() - t0);
@@ -925,6 +978,7 @@ namespace SkiResortMod.Systems
                 // deflate's worst case is a few bytes per 16 KB over the input (stored blocks): this bound is far above it
                 x.Z = new NativeArray<byte>((int)(rawLen + (rawLen >> 10) + 4096), Allocator.Persistent, NativeArrayOptions.UninitializedMemory);
                 x.ZBytes = PosterPng.Zlib(new NativeSource(x.Raw, rawLen), new NativeSink(x.Z), chunk);
+                x.Note("deflate");
                 x.Raw.Dispose();
                 x.StageMs[XDeflate] = Ms(Stopwatch.GetTimestamp() - t0);
                 if (x.Cancel)

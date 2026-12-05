@@ -2,7 +2,11 @@
 // host. The game runs PanoramaPlan's stages on its own export threads: the single steps on one thread, every row pass split row by row
 // over a few threads (row i on thread i % n). The PNG writer reads the scanlines a 2 MB chunk at a time (PosterPng.Zlib / Png).
 // - PT-13 the streamed writer gives the bytes of the 1.1 one-shot writer (RefEncode below: the T346 code, kept here as the reference).
-// - PT-14 the plan on one thread and on four threads paints the same image and the same overlay (a 768 x 480 view of the scene).
+// - PT-14 the plan on one thread and on four threads paints the same image and the same overlay (a 768 x 480 view of the scene); the four
+//   thread run gives its buffers back after their last stage (PanoramaPlan.ReleaseAfter), as the game's export threads do.
+// - PT-15 the export's peak native memory at poster size (with and without labels): every buffer at its high-water count (the game sizes a
+//   Resize exactly, PanoramaSystem PanoList), measured after each stage, the canvas from paper on, the scanlines and deflate after. Under
+//   PosterRules.ExportPeakBudgetMb. Also prints the buffers one by one and the 1.1 peak (power-of-two capacities, nothing released early).
 // - --bench-export: the poster at full size, one thread against four (per stage), and the writer's time and managed allocation.
 // Managed code on .NET 8 (the game runs the same functions under Burst): the times are relative, not the game's.
 
@@ -121,7 +125,8 @@ namespace PanoramaBatch
 
         /// <summary>PanoramaPlan's stages over w: single steps on this thread, each row pass on <paramref name="threads"/> threads (row i
         /// on thread i % n). Returns the ms per stage.</summary>
-        public static double[] Paint(ref HWork w, float az, int width, int height, int threads, out PanoramaState st)
+        public static double[] Paint(ref HWork w, float az, int width, int height, int threads, out PanoramaState st, bool release = false,
+            List<Dictionary<string, long>> held = null)
         {
             var ms = new double[PanoramaPlan.Kind.Length];
             st = new PanoramaState { AzDeg = az, Width = width, Height = height };
@@ -137,21 +142,163 @@ namespace PanoramaBatch
                     HWork shared = w;
                     PanoramaState copy = st;
                     var crew = new Thread[threads - 1];
+                    Exception error = null;
                     for (int k = 1; k < threads; k++)
                     {
                         int p = k;
-                        crew[k - 1] = new Thread(() => Rows(shared, copy, id, p, threads, count));
+                        crew[k - 1] = new Thread(() =>
+                        {
+                            try
+                            {
+                                Rows(shared, copy, id, p, threads, count);
+                            }
+                            catch (Exception e)
+                            {
+                                error = e;   // a released buffer read by a later stage throws here (the run fails)
+                            }
+                        });
                         crew[k - 1].Start();
                     }
                     Rows(shared, copy, id, 0, threads, count);
                     foreach (Thread t in crew)
                         t.Join();
+                    if (error != null)
+                        throw new InvalidOperationException($"stage {PanoramaPlan.Name[s]}: {error.Message}", error);
                 }
                 ms[s] = sw.Elapsed.TotalMilliseconds;
+                held?.Add(Held(w));
+                if (release)
+                    PanoramaPlan.ReleaseAfter(ref w, s);
                 if (id == PanoramaPlan.StepPrepare && st.Ok == 0)
                     break;
             }
             return ms;
+        }
+
+        /// <summary>Each buffer's bytes at its high-water count (the game's exact allocation; the record lists at their element size).</summary>
+        public static Dictionary<string, long> Held(HWork w)
+        {
+            var d = new Dictionary<string, long>();
+            object boxed = w;
+            foreach (var f in typeof(HWork).GetFields())
+            {
+                object v = f.GetValue(boxed);
+                if (f.Name == "F")
+                {
+                    d["F.M (heights)"] = ((HFloats)v.GetType().GetField("M").GetValue(v)).G.High * 4L;
+                    d["F.B (backdrop heights)"] = ((HFloats)v.GetType().GetField("B").GetValue(v)).G.High * 4L;
+                    continue;
+                }
+                object g = v?.GetType().GetField("G")?.GetValue(v);
+                if (g == null)
+                    continue;
+                int high = (int)g.GetType().GetField("High").GetValue(g);
+                Type el = g.GetType().GetGenericArguments()[0];
+                d[f.Name] = (long)high * System.Runtime.InteropServices.Marshal.SizeOf(el);
+            }
+            return d;
+        }
+
+        /// <summary>The element type of a buffer field (the report's table).</summary>
+        private static string ElementOf(string name)
+        {
+            if (name.StartsWith("F.", StringComparison.Ordinal))
+                return "float";
+            Type t = typeof(HWork).GetField(name).FieldType;
+            if (t == typeof(HFloats))
+                return "float";
+            if (t == typeof(HColors))
+                return "float3";
+            return t.GetGenericArguments()[0].Name;
+        }
+
+        private static long Pow2Bytes(long bytes, int el)
+        {
+            long n = Math.Max(bytes / el, 64 / el), c = 1;
+            while (c < n)
+                c <<= 1;
+            return bytes == 0 ? 0 : c * el;
+        }
+
+        private static int ElementBytes(string name)
+        {
+            string e = ElementOf(name);
+            if (e == "float")
+                return 4;
+            if (e == "float3")
+                return 12;
+            return System.Runtime.InteropServices.Marshal.SizeOf(typeof(HWork).GetField(name).FieldType.GetGenericArguments()[0]);
+        }
+
+        /// <summary>PT-15: the export's peak native memory at poster size, with and without labels (see the file header).</summary>
+        public static void MemoryTests(Scene scene, Action<bool, string, string> check, Action<string> info)
+        {
+            float az = Poster.GameAzimuth(scene);
+            int bandH = PosterRules.BandHeight(Poster.FactsOf(scene, Field.Of(scene.Main, scene.Back), out _, out _));
+            foreach (bool labels in new[] { true, false })
+            {
+                PosterRules.Size size = PosterRules.SizeOf(PosterRules.SizePoster, 2560, 1440, labels, bandH);
+                HWork w = Parity.Work(scene);
+                var held = new List<Dictionary<string, long>>();
+                Paint(ref w, az, size.W, size.PaintH, 4, out PanoramaState st, true, held);
+                long canvas = (long)size.W * size.H * 4, raw = (long)size.H * PosterPng.RowBytes(size.W), z = raw + (raw >> 10) + 4096;
+                long peak = 0, before = 0;
+                string peakAt = "";
+                var high = new Dictionary<string, long>();
+                var first = new Dictionary<string, int>();
+                var last = new Dictionary<string, int>();
+                for (int s = 0; s < held.Count; s++)
+                {
+                    long sum = s >= PanoramaPlan.StagePaper ? canvas : 0;
+                    foreach (var kv in held[s])
+                    {
+                        sum += kv.Value;
+                        if (kv.Value > 0 && !first.ContainsKey(kv.Key))
+                            first[kv.Key] = s;
+                        if (kv.Value > 0)
+                            last[kv.Key] = s;
+                        high[kv.Key] = Math.Max(high.TryGetValue(kv.Key, out long h0) ? h0 : 0, kv.Value);
+                    }
+                    if (sum > peak)
+                    {
+                        peak = sum;
+                        peakAt = PanoramaPlan.Name[s];
+                    }
+                }
+                // after the paint: the canvas and the scanlines (lettering), then the scanlines and the deflate buffer (the canvas freed)
+                if (canvas + raw > peak) { peak = canvas + raw; peakAt = "letters"; }
+                if (raw + z > peak) { peak = raw + z; peakAt = "deflate"; }
+                // 1.1: power-of-two capacities, the canvas from the start, every buffer held to the end
+                foreach (var kv in high)
+                    before += Pow2Bytes(kv.Value, ElementBytes(kv.Key));
+                before += canvas;
+                const double mb = 1048576.0;
+                var line = new System.Text.StringBuilder($"PT-15 buffers {size.W} x {size.PaintH} painting ({(labels ? "labels" : "no labels")}), MB at the high-water count, held from stage to release:");
+                var names = new List<string>(high.Keys);
+                names.Sort((a, b) => high[b].CompareTo(high[a]));
+                foreach (string n in names)
+                {
+                    if (high[n] < (1 << 20))
+                        continue;
+                    line.Append($" {n} {ElementOf(n)} {high[n] / mb:F1} ({PanoramaPlan.Name[first[n]]} to {PanoramaPlan.Name[last[n]]});");
+                }
+                line.Append($" canvas uint {canvas / mb:F1} (paper to scanlines); scanlines byte {raw / mb:F1}; deflate byte {z / mb:F1}");
+                info(line.ToString());
+                info($"PT-15 per stage MB ({(labels ? "labels" : "no labels")}):" + string.Join(",", PerStage(held, canvas)));
+                check(peak / mb <= PosterRules.ExportPeakBudgetMb, "PT-15",
+                    $"poster export peak native memory {peak / mb:F0} MB after {peakAt} ({(labels ? "labels" : "no labels")}, {size.W} x {size.PaintH} painting) within the budget {PosterRules.ExportPeakBudgetMb} MB (1.1: {before / mb:F0} MB)");
+            }
+        }
+
+        private static IEnumerable<string> PerStage(List<Dictionary<string, long>> held, long canvas)
+        {
+            for (int s = 0; s < held.Count; s++)
+            {
+                long sum = s >= PanoramaPlan.StagePaper ? canvas : 0;
+                foreach (long v in held[s].Values)
+                    sum += v;
+                yield return $" {PanoramaPlan.Name[s]} {sum / 1048576.0:F0}";
+            }
         }
 
         private static void Rows(HWork w, PanoramaState st, int pass, int k, int n, int count)
@@ -167,7 +314,7 @@ namespace PanoramaBatch
             float az = Poster.GameAzimuth(scene);
             HWork one = Parity.Work(scene), four = Parity.Work(scene);
             double[] a = Paint(ref one, az, w, h, 1, out PanoramaState s1);
-            double[] b = Paint(ref four, az, w, h, 4, out PanoramaState s4);
+            double[] b = Paint(ref four, az, w, h, 4, out PanoramaState s4, true);
             bool same = s1.Ok == 1 && one.Img.Count == four.Img.Count && one.Img.Count == w * h;
             for (int i = 0; same && i < one.Img.Count; i++)
                 same = one.Img.Get(i).Equals(four.Img.Get(i));
@@ -176,7 +323,7 @@ namespace PanoramaBatch
                 ov = one.OvLines.Get(i).Equals(four.OvLines.Get(i));
             for (int i = 0; ov && i < one.OvSpots.Count; i++)
                 ov = one.OvSpots.Get(i).Equals(four.OvSpots.Get(i));
-            check(same, "PT-14", $"the plan on four threads paints the one-thread image bit for bit ({w} x {h}, {Sum(a):F0} ms one thread, {Sum(b):F0} ms four)");
+            check(same, "PT-14", $"the plan on four threads with the early releases paints the one-thread image bit for bit ({w} x {h}, {Sum(a):F0} ms one thread, {Sum(b):F0} ms four)");
             check(ov, "PT-14", $"the same overlay ({one.OvLines.Count} line floats, {one.OvSpots.Count} spot floats)");
         }
 
@@ -195,7 +342,7 @@ namespace PanoramaBatch
             float az = Poster.GameAzimuth(scene);
             HWork one = Parity.Work(scene), four = Parity.Work(scene);
             double[] a = Paint(ref one, az, size.W, size.PaintH, 1, out _);
-            double[] b = Paint(ref four, az, size.W, size.PaintH, 4, out _);
+            double[] b = Paint(ref four, az, size.W, size.PaintH, 4, out _, true);
             var line = new System.Text.StringBuilder($"bench paint {size.W} x {size.PaintH}, ms one thread / four threads:");
             for (int s = 0; s < a.Length; s++)
                 line.Append($" {PanoramaPlan.Name[s]} {a[s]:F0}/{b[s]:F0}");

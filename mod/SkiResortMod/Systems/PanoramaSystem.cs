@@ -53,6 +53,33 @@ namespace SkiResortMod.Systems
 {
     // ---- the buffers of PanoramaPasses: NativeList for the single jobs, its deferred array for the parallel ones ---------------------------
 
+    /// <summary>r9 export memory: a NativeList sized to the exact length, and given back. NativeList.Resize rounds the capacity up to a
+    /// power of two (Unity.Collections UnsafeList.SetCapacity: math.ceilpow2), so a poster's 8.6 M-pixel buffers took 16.8 M elements.
+    /// Resize here grows to n exactly: m_length = n, then TrimExcess (UnsafeList.ResizeExact: allocate n, copy the old capacity's
+    /// elements, free the old block). Release: Clear + TrimExcess frees the block and leaves an empty list (Ptr null; AsArray gives a
+    /// length-0 view; Dispose and a later Resize handle it). Burst-compatible (one pointer write).</summary>
+    internal static class PanoList
+    {
+        public static unsafe void Resize<T>(NativeList<T> l, int n) where T : unmanaged
+        {
+            if (n > l.Capacity)
+            {
+                l.GetUnsafeList()->m_length = n;
+                l.TrimExcess();
+            }
+            else
+                l.ResizeUninitialized(n);
+        }
+
+        public static void Release<T>(NativeList<T> l) where T : unmanaged
+        {
+            if (!l.IsCreated)
+                return;
+            l.Clear();
+            l.TrimExcess();
+        }
+    }
+
     internal struct PanoLF : PanoramaPasses.IFloats
     {
         public NativeList<float> L;
@@ -61,7 +88,8 @@ namespace SkiResortMod.Systems
         public int Count => L.Length;
         public void Add(float v) => L.Add(v);
         public void Clear() => L.Clear();
-        public void Resize(int n) => L.ResizeUninitialized(n);
+        public void Resize(int n) => PanoList.Resize(L, n);
+        public void Release() => PanoList.Release(L);
     }
 
     internal struct PanoLC : PanoramaPasses.IColors
@@ -70,7 +98,8 @@ namespace SkiResortMod.Systems
         public float3 Get(int i) => L[i];
         public void Set(int i, float3 c) => L[i] = c;
         public int Count => L.Length;
-        public void Resize(int n) => L.ResizeUninitialized(n);
+        public void Resize(int n) => PanoList.Resize(L, n);
+        public void Release() => PanoList.Release(L);
     }
 
     internal struct PanoLI<T> : PanoramaPasses.IItems<T> where T : unmanaged
@@ -81,7 +110,8 @@ namespace SkiResortMod.Systems
         public int Count => L.Length;
         public void Add(T v) => L.Add(v);
         public void Clear() => L.Clear();
-        public void Resize(int n) => L.ResizeUninitialized(n);
+        public void Resize(int n) => PanoList.Resize(L, n);
+        public void Release() => PanoList.Release(L);
     }
 
     /// <summary>A parallel job's view of a list: fixed length (the passes a parallel job runs never grow or clear a buffer).</summary>
@@ -94,6 +124,7 @@ namespace SkiResortMod.Systems
         public void Add(float v) { }
         public void Clear() { }
         public void Resize(int n) { }
+        public void Release() { }
     }
 
     internal struct PanoAC : PanoramaPasses.IColors
@@ -103,6 +134,7 @@ namespace SkiResortMod.Systems
         public void Set(int i, float3 c) => A[i] = c;
         public int Count => A.Length;
         public void Resize(int n) { }
+        public void Release() { }
     }
 
     internal struct PanoAI<T> : PanoramaPasses.IItems<T> where T : unmanaged
@@ -114,6 +146,7 @@ namespace SkiResortMod.Systems
         public void Add(T v) { }
         public void Clear() { }
         public void Resize(int n) { }
+        public void Release() { }
     }
 
     /// <summary>A tree prefab: conifer 0/1 and its GrowthScaleData sizes by state (child, teen, adult, elderly, dead).</summary>
@@ -935,22 +968,64 @@ namespace SkiResortMod.Systems
         /// take ms to give back to the system).</summary>
         [ThreadStatic] private static double t_FreeMaxMs;
 
-        private static void Free<T>(PanoLI<T> l) where T : unmanaged
+        private static void Free<T>(PanoLI<T> l) where T : unmanaged => Free(l.L);
+
+        private static void Free(PanoLF l) => Free(l.L);
+
+        private static void Free<T>(NativeList<T> l) where T : unmanaged
         {
-            if (!l.L.IsCreated)
+            if (!l.IsCreated)
                 return;
             long t0 = Stopwatch.GetTimestamp();
-            l.L.Dispose();
+            l.Dispose();
             t_FreeMaxMs = Math.Max(t_FreeMaxMs, Ms(Stopwatch.GetTimestamp() - t0));
         }
 
-        private static void Free(PanoLF l)
+        /// <summary>r9: one action on every list of a buffer set (FreeWork frees them, Bytes counts them: one list of fields for both).</summary>
+        private interface IListVisitor
         {
-            if (!l.L.IsCreated)
-                return;
-            long t0 = Stopwatch.GetTimestamp();
-            l.L.Dispose();
-            t_FreeMaxMs = Math.Max(t_FreeMaxMs, Ms(Stopwatch.GetTimestamp() - t0));
+            void On<T>(NativeList<T> l) where T : unmanaged;
+        }
+
+        private struct FreeVisitor : IListVisitor
+        {
+            public void On<T>(NativeList<T> l) where T : unmanaged => Free(l);
+        }
+
+        private struct BytesVisitor : IListVisitor
+        {
+            public long Bytes;
+
+            public void On<T>(NativeList<T> l) where T : unmanaged
+            {
+                if (l.IsCreated)
+                    Bytes += (long)l.Capacity * UnsafeUtility.SizeOf<T>();
+            }
+        }
+
+        private static void Visit<V>(ref LWork l, ref V v) where V : struct, IListVisitor
+        {
+            v.On(l.F.M.L); v.On(l.F.B.L);
+            v.On(l.InTrees.L); v.On(l.Trails.L); v.On(l.Pts.L); v.On(l.Lifts.L); v.On(l.Buildings.L);
+            v.On(l.Content.L); v.On(l.Stations.L); v.On(l.Towers.L); v.On(l.Trees.L);
+            v.On(l.TrailLenM.L); v.On(l.TrailBox.L); v.On(l.RGroomed.L); v.On(l.RNatural.L); v.On(l.RBowl.L); v.On(l.RId.L); v.On(l.Keep.L);
+            v.On(l.Cover.L); v.On(l.Stand.L); v.On(l.ConShare.L); v.On(l.RawConifers.L); v.On(l.Valley.L); v.On(l.BuildingK.L);
+            v.On(l.BlurA.L); v.On(l.BlurB.L); v.On(l.BlurC.L); v.On(l.BlurD.L); v.On(l.BlurE.L); v.On(l.BlurF.L); v.On(l.Scratch.L);
+            v.On(l.FTab.L); v.On(l.CTab.L); v.On(l.ColSamples.L);
+            v.On(l.Depth.L); v.On(l.Wx.L); v.On(l.Wz.L); v.On(l.Wh.L); v.On(l.LMain.L); v.On(l.LBack.L); v.On(l.Sky.L); v.On(l.SkyS.L);
+            v.On(l.LitPx.L); v.On(l.GPx.L); v.On(l.CanopyPx.L); v.On(l.SparsePx.L);
+            v.On(l.Img.L);
+            v.On(l.Items.L);
+            v.On(l.Line.L); v.On(l.Geo.L); v.On(l.GeoIdx.L); v.On(l.Cuts.L);
+            v.On(l.OvLines.L); v.On(l.OvSpots.L); v.On(l.RoadPts.L);
+        }
+
+        /// <summary>r9: the bytes a buffer set holds (every list's capacity: what the allocator gave it).</summary>
+        private static long Bytes(ref LWork l)
+        {
+            var v = new BytesVisitor();
+            Visit(ref l, ref v);
+            return v.Bytes;
         }
 
         /// <summary>Every buffer (no build may run: Finish first).</summary>
@@ -969,24 +1044,8 @@ namespace SkiResortMod.Systems
         /// <summary>Every list of one buffer set (no job may hold it).</summary>
         private static void FreeWork(ref LWork l)
         {
-            Free(l.F.M); Free(l.F.B);
-            Free(l.InTrees); Free(l.Trails); Free(l.Pts); Free(l.Lifts); Free(l.Buildings);
-            Free(l.Content); Free(l.Stations); Free(l.Towers); Free(l.Trees);
-            Free(l.TrailLenM); Free(l.TrailBox); Free(l.RGroomed); Free(l.RNatural); Free(l.RBowl); Free(l.RId); Free(l.Keep); Free(l.Cover);
-            Free(l.Stand); Free(l.ConShare); Free(l.RawConifers); Free(l.Valley); Free(l.BuildingK);
-            Free(l.BlurA); Free(l.BlurB); Free(l.BlurC); Free(l.BlurD); Free(l.BlurE); Free(l.BlurF); Free(l.Scratch);
-            Free(l.FTab); Free(l.CTab); Free(l.ColSamples);
-            Free(l.Depth); Free(l.Wx); Free(l.Wz); Free(l.Wh); Free(l.LMain); Free(l.LBack); Free(l.Sky); Free(l.SkyS);
-            Free(l.LitPx); Free(l.GPx); Free(l.CanopyPx); Free(l.SparsePx);
-            if (l.Img.L.IsCreated)
-            {
-                long t0 = Stopwatch.GetTimestamp();
-                l.Img.L.Dispose();
-                t_FreeMaxMs = Math.Max(t_FreeMaxMs, Ms(Stopwatch.GetTimestamp() - t0));
-            }
-            Free(l.Items);
-            Free(l.Line); Free(l.Geo); Free(l.GeoIdx); Free(l.Cuts);
-            Free(l.OvLines); Free(l.OvSpots); Free(l.RoadPts);
+            var v = new FreeVisitor();
+            Visit(ref l, ref v);
         }
 
         /// <summary>The tree prefabs (conifer by SkiGladeSpecies, sizes by GrowthScaleData) and the lodge prefabs, once per load. Main

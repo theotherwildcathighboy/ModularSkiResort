@@ -4,11 +4,16 @@
 // +40 MB of process memory per export. This gate reads XWork and fails when a native field (NativeArray, NativeList, the painting's
 // LWork, the lettering's LetterWork) is not freed by XWork.FreeAll (directly or through FreePainting / FreeLettering) or not counted in
 // XWork.Held (the [cost] line's "native buffers left").
-// --self-test runs the gate on two fixtures (a good class, one with a field that is never freed).
+// Second part (r9 peak memory): PanoramaSystem.Visit walks every list of the painting's buffer set. FreeWork frees through it and the
+// [cost] line's "peak native" counts through it, so every buffer field of PanoramaWork (PanoramaPasses.cs) must appear there.
+// --self-test runs the gate on fixtures (a good class, one with a field that is never freed; a Visit that misses a buffer).
 const fs = require('fs');
 const path = require('path');
 
 const FILE = path.join(__dirname, '..', 'mod', 'SkiResortMod', 'Systems', 'PanoramaSystem.Export.cs');
+const PASSES = path.join(__dirname, '..', 'mod', 'SkiResortMod', 'Systems', 'PanoramaPasses.cs');
+const SYSTEM = path.join(__dirname, '..', 'mod', 'SkiResortMod', 'Systems', 'PanoramaSystem.cs');
+const WORK_FIELD = /^\s*public\s+(T\w+|PanoField<TF>)\s+([^;=(]+);/;
 const NATIVE = /^\s*public\s+(NativeArray<[^>]+>|NativeList<[^>]+>|LWork|LetterWork)\s+([^;=]+);/;
 
 /** The text of the class block that starts at the line matching `head` (brace counting). */
@@ -73,6 +78,27 @@ function check(cls) {
     return problems;
 }
 
+/** The problems of Visit against PanoramaWork's buffer fields (empty: every field is walked). */
+function checkVisit(work, visit) {
+    if (work == null)
+        return ['struct PanoramaWork not found in PanoramaPasses.cs'];
+    if (!visit)
+        return ['PanoramaSystem.Visit not found (FreeWork and the peak count walk the buffers through it)'];
+    const names = [];
+    for (const line of work.split(/\r?\n/)) {
+        const m = WORK_FIELD.exec(line);
+        if (m)
+            for (const n of m[2].split(','))
+                names.push(...(m[1].startsWith('PanoField') ? [n.trim() + '.M', n.trim() + '.B'] : [n.trim()]));
+    }
+    const problems = [];
+    for (const n of names)
+        if (!new RegExp(`\\bl\\.${n.replace('.', '\\.')}\\.L\\b`).test(visit))
+            problems.push(`PanoramaWork.${n} is not walked by PanoramaSystem.Visit (never freed, never counted in "peak native")`);
+    checkVisit.fields = names.length;
+    return problems;
+}
+
 function selfTest() {
     const good = `
         private sealed class XWork {
@@ -87,16 +113,28 @@ function selfTest() {
     const bad = good.replace(' if (Canvas.IsCreated) Canvas.Dispose();', '');
     const g = check(block(good, /class\s+XWork\b/));
     const b = check(block(bad, /class\s+XWork\b/));
-    const ok = g.length === 0 && b.length === 1 && /Canvas/.test(b[0]);
-    console.log(ok ? 'self-test PASS (a good XWork passes; a canvas that is never freed fails)' : `self-test FAIL: good ${JSON.stringify(g)}, bad ${JSON.stringify(b)}`);
+    const work = `
+        public struct PanoramaWork<TF, TC> {
+            public PanoField<TF> F;
+            public TF Depth, Wx;
+            public TC Img;
+            public void Frame(ref PanoramaState st) { }
+        }`;
+    const visit = 'private static void Visit<V>(ref LWork l, ref V v) { v.On(l.F.M.L); v.On(l.F.B.L); v.On(l.Depth.L); v.On(l.Wx.L); v.On(l.Img.L); }';
+    const vg = checkVisit(block(work, /struct\s+PanoramaWork\b/), method(visit, 'Visit'));
+    const vb = checkVisit(block(work, /struct\s+PanoramaWork\b/), method(visit.replace(' v.On(l.Wx.L);', ''), 'Visit'));
+    const ok = g.length === 0 && b.length === 1 && /Canvas/.test(b[0]) && vg.length === 0 && vb.length === 1 && /Wx/.test(vb[0]);
+    console.log(ok ? 'self-test PASS (a good XWork passes; a canvas that is never freed fails; a Visit that misses a buffer fails)'
+        : `self-test FAIL: good ${JSON.stringify(g)}, bad ${JSON.stringify(b)}, visit good ${JSON.stringify(vg)}, visit bad ${JSON.stringify(vb)}`);
     process.exit(ok ? 0 : 1);
 }
 
 if (process.argv.includes('--self-test'))
     selfTest();
-const problems = check(block(fs.readFileSync(FILE, 'utf8'), /class\s+XWork\b/));
+const problems = check(block(fs.readFileSync(FILE, 'utf8'), /class\s+XWork\b/))
+    .concat(checkVisit(block(fs.readFileSync(PASSES, 'utf8'), /struct\s+PanoramaWork\b/), method(fs.readFileSync(SYSTEM, 'utf8'), 'Visit')));
 for (const p of problems)
     console.log(p);
 if (problems.length > 0)
     process.exit(1);
-console.log(`XWork: all ${check.fields} native fields of the picture export are freed by FreeAll and counted in Held`);
+console.log(`XWork: all ${check.fields} native fields of the picture export are freed by FreeAll and counted in Held; Visit walks all ${checkVisit.fields} buffers of PanoramaWork`);

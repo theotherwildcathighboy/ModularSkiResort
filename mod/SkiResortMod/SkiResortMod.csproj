@@ -29,6 +29,12 @@
 		<Version>$(ModVersion)</Version>
 		<AssemblyVersion>$(ModVersion).0</AssemblyVersion>
 		<FileVersion>$(ModVersion).0</FileVersion>
+		<!--
+		r9 export memory (docs research 1.1 R9-EXPORT-HITCH-REPORT): PanoramaSystem PanoList grows a NativeList to its exact length.
+		NativeList.Resize rounds the capacity up to a power of two (Unity.Collections UnsafeList.SetCapacity: math.ceilpow2), which
+		nearly doubled a poster's per-pixel buffers. The exact path sets UnsafeList.m_length and calls TrimExcess: one pointer write.
+		-->
+		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 	</PropertyGroup>
 
 	<!--Imports must be after PropertyGroup block-->
