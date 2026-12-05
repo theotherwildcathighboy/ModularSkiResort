@@ -4727,6 +4727,11 @@ $tabH: calc(24rem * var(--fontScale));
   width: 548rem;
 }
 
+// r10 map-fill: side by side (the picture can not keep its full side stacked): the panel holds the picture's 520 rem, a gap and the facts column
+.mapPanelWide {
+  width: 960rem;
+}
+
 .mapContent {
   display: flex;
   flex-direction: column;
@@ -4743,6 +4748,8 @@ $tabH: calc(24rem * var(--fontScale));
 // Scrollable, a scroll track, or a legend / count line past this box.
 .mapStack {
   position: relative;
+  width: 520rem;
+  flex-shrink: 0;
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -4760,6 +4767,64 @@ $tabH: calc(24rem * var(--fontScale));
 
 // r9 slot3-map: the picture's frame. At text scale 1.5 the panel was 2476 px on a 2160 px screen, so the picture shrinks to fit the screen
 // (trailMapRules mapSideRem): this box is the full panel width and the picture's height, the .mapBox inside keeps its 520 rem and is scaled.
+// r10 map-fill: the stack holds two columns. Stacked they are two blocks one over the other (the same boxes as before); side by side (.mapStackSbs)
+// the picture column (chips, picture) is on the left and the facts column (frame, legend, count lines, Save as picture) on the right.
+.mapPicCol {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  flex-shrink: 0;
+}
+
+.mapFactsCol {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  flex-shrink: 0;
+}
+
+.mapFacts {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  flex-shrink: 0;
+}
+
+.mapExportBlock {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  flex-shrink: 0;
+}
+
+// side by side: the Save as picture block sits at the bottom of the picture column
+.mapExportBlockSbs {
+  margin-top: auto;
+}
+
+.mapStackSbs {
+  width: 932rem;
+  flex-direction: row;
+  align-items: stretch;
+}
+
+// the Save as picture block is under the facts: the picture column is the shorter one, its chips and picture sit in the middle of the stack
+.mapPicColMid {
+  justify-content: center;
+}
+
+.mapPicColSbs {
+  flex-shrink: 0;
+  width: 520rem;
+}
+
+// the facts column is as tall as the stack; its blocks spread over any extra height, so no band stays empty under the Save as picture rows
+.mapFactsColSbs {
+  justify-content: space-between;
+  width: 400rem;
+  margin-left: 12rem;
+}
+
 .mapFit {
   position: relative;
   flex-shrink: 0;
@@ -5468,6 +5533,10 @@ $tabH: calc(24rem * var(--fontScale));
 // so the plate is the chips' plate next to it (same fill, border and corner) with the normal text color. A modifier: actionButton
 // gives the height.
 .mapExportButton {
+  flex-shrink: 0;
+  white-space: nowrap;
+  padding-left: 14rem;
+  padding-right: 14rem;
   color: var(--normalTextColor);
   background-color: var(--sectionBackgroundColor);
   border-style: solid;

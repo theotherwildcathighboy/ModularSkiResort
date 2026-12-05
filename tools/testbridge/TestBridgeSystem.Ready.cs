@@ -156,10 +156,19 @@ namespace SkiTestBridge
                 shared.userInterface.Apply();
             }
             var graphics = shared.graphics;
+            string modeNote = null;
             if (args["width"] != null || args["displayMode"] != null)
             {
                 if (args["displayMode"] != null)
                     graphics.displayMode = (Game.Settings.DisplayMode)Enum.Parse(typeof(Game.Settings.DisplayMode), (string)args["displayMode"]);
+                // r10 map-fill: test slot 4 stored 1920 x 1080 and the page kept innerWidth 3840. In borderless mode (FullscreenWindow) Unity
+                // takes the desktop size and ignores the width and height (ScreenHelper.GetFullscreenMode -> FullScreenMode.FullScreenWindow), so a
+                // size asked for without a display mode switches to Window, the one mode that takes the size as given.
+                else if (args["width"] != null && graphics.displayMode == Game.Settings.DisplayMode.FullscreenWindow)
+                {
+                    graphics.displayMode = Game.Settings.DisplayMode.Window;
+                    modeNote = "displayMode FullscreenWindow -> Window (borderless takes the desktop size)";
+                }
                 if (args["width"] != null)
                 {
                     Game.Settings.ScreenResolution resolution = graphics.resolution;
@@ -168,9 +177,20 @@ namespace SkiTestBridge
                     graphics.resolution = resolution;
                 }
                 graphics.Apply();
+                // Options > Apply runs GraphicsSettings.ApplyResolution, which calls Screen.SetResolution only when the screen differs from the
+                // stored value. When the screen still differs after it (it applies at the end of the frame, so this read is the old size), ask
+                // Unity directly, with the same arguments the game uses. The page follows within a few frames: read innerWidth after 2 seconds.
+                if (args["width"] != null)
+                {
+                    Game.Settings.ScreenResolution want = graphics.resolution;
+                    if (want.isValid)
+                        UnityEngine.Screen.SetResolution(want.width, want.height, Game.Settings.ScreenHelper.GetFullscreenMode(graphics.displayMode), want.refreshRate);
+                }
             }
             return new JObject
             {
+                ["modeNote"] = modeNote,
+                ["settleNote"] = args["width"] != null ? "the screen changes at the end of this frame: read innerWidth and innerHeight again after 2 s" : null,
                 ["textScale"] = shared.userInterface.textScale,
                 ["resolution"] = graphics.resolution.ToString(),
                 ["displayMode"] = graphics.displayMode.ToString(),

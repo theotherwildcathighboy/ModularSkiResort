@@ -918,13 +918,13 @@ export function mapStatRowEm(fs: number): number { return mapStatCols(fs) === ST
 export const LEGEND_CHAR_EM = 0.52;
 export const LEGEND_ITEM_EXTRA_REM = 33;
 export const LEGEND_EU_MARK_EXTRA_REM = 48;     // the European class marks are wider than the other swatches
-export function legendRows(chars: readonly number[], fs: number, extras?: readonly number[]): number[] {
+export function legendRows(chars: readonly number[], fs: number, extras?: readonly number[], innerRem: number = MAP_INNER_REM): number[] {
   const xs = xsFontRem(fs);
   const rows: number[] = [];
   let used = 0;
   for (let i = 0; i < chars.length; i++) {
     const w = (extras && extras[i] > 0 ? extras[i] : LEGEND_ITEM_EXTRA_REM) + Math.max(0, chars[i]) * LEGEND_CHAR_EM * xs;
-    if (rows.length === 0 || used + w > MAP_INNER_REM) { rows.push(1); used = w; } else { rows[rows.length - 1]++; used += w; }
+    if (rows.length === 0 || used + w > innerRem) { rows.push(1); used = w; } else { rows[rows.length - 1]++; used += w; }
   }
   return rows;
 }
@@ -934,10 +934,10 @@ export interface MapLayout { legendRows: number; moreLines: number }
 /** The stack's parts: rem + em * (the stack's text size) + 74 rem * the text scale (the view chips row and the two Save as picture rows)
  *  = the stack's height without the picture. rem: 6 gap under the chips, 17 frame (border, padding, share bar, gap), 7 legend (border,
  *  padding), 4 slack, 12 the two Save as picture row gaps, 4 above the count lines when there are any. */
-export function mapStackParts(fs: number, lay: MapLayout): { rem: number; em: number; fsRem: number } {
+export function mapStackParts(fs: number, lay: MapLayout, note: boolean = true): { rem: number; em: number; fsRem: number } {
   return {
     rem: 6 + 17 + 7 + 4 + 12 + (lay.moreLines > 0 ? 4 : 0),
-    em: mapStatRows(fs) * mapStatRowEm(fs) + lay.legendRows * LEGEND_ROW_EM + lay.moreLines * MORE_LINE_EM + NOTE_EM,
+    em: mapStatRows(fs) * mapStatRowEm(fs) + lay.legendRows * LEGEND_ROW_EM + lay.moreLines * MORE_LINE_EM + (note ? NOTE_EM : 0),
     fsRem: 74,
   };
 }
@@ -957,3 +957,53 @@ export function mapSideRem(viewRem: number, fs: number, lay: MapLayout): number 
   const side = viewRem - MAP_PANEL_MARGIN_REM - mapPanelOtherRem(fs, lay);
   return Math.floor(Math.max(MAP_SIDE_MIN_REM, Math.min(MAP_SIDE_REM, side)));
 }
+
+
+// ---- r10 map-fill: no dead bars, no empty band ------------------------------------------------------------------------------------------
+// Test slot 4 G: at text scale 1.5 the picture (a square) was 70 percent of the frame's width (white bars left and right), and about 100 to 150 px
+// stayed empty under Save as picture (the note's two reserved lines, empty until a picture is saved).
+//  - The note takes its lines only while it shows (mapStackParts' `note`). mapSideRem still reserves them in the panel's cap, so the picture never
+//    changes size when a note appears and the panel always fits the screen.
+//  - When the stacked layout cannot give the picture its full 520 rem (mapSideRem < MAP_SIDE_REM), the panel lays out side by side: the picture
+//    on the left (it fills its frame: no bars), the facts, the legend and the Save as picture rows in a column of MAP_COL_REM on
+//    the right. The picture keeps its full 520 rem. The stack is as tall as the taller column. The facts column spreads its blocks over any
+//    extra height (space-between), so neither column leaves an empty band.
+export const MAP_COL_REM = 400;
+export const MAP_COL_GAP_REM = 12;
+export const MAP_COL_INNER_REM = MAP_COL_REM - 20;   // the legend's text width in the column (a narrow column cuts a word sooner than the estimate says)
+export const MAP_COL_STAT_COLS = 2;
+/** The panel is side by side when the stacked layout would shrink the picture AND the side-by-side one fits the screen (with a note). stackedLay is the
+ *  stacked legend's layout, colLay the one in the facts column. On a very wide, low screen (rem follows the width: an ultrawide at text scale 1.5) neither
+ *  fits at 520 rem: the stacked layout then shrinks the picture as before (bars at its sides) rather than run off the screen. */
+export function mapSideBySide(viewRem: number, fs: number, stackedLay: MapLayout, colLay: MapLayout): boolean {
+  return viewRem > 0 && mapSideRem(viewRem, fs, stackedLay) < MAP_SIDE_REM
+    && mapSbsHeightRem(fs, colLay, true) + mapHeaderRem(fs) + MAP_PANEL_MARGIN_REM <= viewRem + 1;
+}
+export function mapColStatRows(): number { return Math.ceil(MAP_CELLS / MAP_COL_STAT_COLS); }
+/** The side-by-side stack: the picture column (the view chips and the 520 rem picture) on the left, the facts column (frame, legend, count lines) on
+ *  the right, and the Save as picture block (two rows, the note) in whichever column makes the taller one shorter. Both heights are formulas of the
+ *  same form as mapStackParts. The stack is as tall as the taller column. The shorter column spreads its blocks over the difference (space-between),
+ *  and the picture column's Save as picture block sits at its bottom. */
+export interface MapParts { rem: number; em: number; fsRem: number }
+export function mapSbsPicParts(): MapParts { return { rem: 6 + MAP_SIDE_REM, em: 0, fsRem: 22 }; }
+export function mapSbsFactsParts(lay: MapLayout): MapParts {
+  return { rem: 17 + 7 + 4 + (lay.moreLines > 0 ? 4 : 0), em: mapColStatRows() * STAT_ROW_EM_NARROW + lay.legendRows * LEGEND_ROW_EM + lay.moreLines * MORE_LINE_EM, fsRem: 0 };
+}
+export function mapSbsExportParts(note: boolean): MapParts { return { rem: 12 + 4, em: note ? NOTE_EM : 0, fsRem: 52 }; }
+export function partsAdd(a: MapParts, b: MapParts): MapParts { return { rem: a.rem + b.rem, em: a.em + b.em, fsRem: a.fsRem + b.fsRem }; }
+export function partsRem(p: MapParts, fs: number): number { const s = fs > 0 ? fs : 1; return p.rem + p.em * xsFontRem(s) + p.fsRem * s; }
+/** True when the Save as picture block goes under the facts (decided without a note, so a note never moves the block). */
+export function mapSbsExportRight(fs: number, lay: MapLayout): boolean {
+  const pic = mapSbsPicParts(), facts = mapSbsFactsParts(lay), exp = mapSbsExportParts(false);
+  const left = partsRem(partsAdd(pic, exp), fs), right = partsRem(facts, fs);
+  const left2 = partsRem(pic, fs), right2 = partsRem(partsAdd(facts, exp), fs);
+  return Math.max(left2, right2) < Math.max(left, right);
+}
+/** The taller column's parts: the stack's height. */
+export function mapSbsParts(fs: number, lay: MapLayout, note: boolean): MapParts {
+  const pic = mapSbsPicParts(), facts = mapSbsFactsParts(lay), exp = mapSbsExportParts(note);
+  const right = mapSbsExportRight(fs, lay);
+  const l = right ? pic : partsAdd(pic, exp), r = right ? partsAdd(facts, exp) : facts;
+  return partsRem(r, fs) > partsRem(l, fs) ? r : l;
+}
+export function mapSbsHeightRem(fs: number, lay: MapLayout, note: boolean): number { return partsRem(mapSbsParts(fs, lay, note), fs); }

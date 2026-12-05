@@ -77,6 +77,8 @@ namespace SkiTestBridge
         /// meanM, maxM, shareOpenBar, shareKeepBar). The stats rows refresh only while the hub panel is open: open it first.</summary>
         private JObject RunSnowCommand(JObject args)
         {
+            if (args["cm"] != null)
+                return RunSnowSetCommand(args);   // r10 map-fill: the write form (TestBridgeSystem.RunSnowSet.cs)
             float step = args["step"] != null ? (float)args["step"] : 8f;
             int limit = args["limit"] != null ? (int)args["limit"] : 200;
             int only = args["entity"] != null ? (int)args["entity"] : -1;
