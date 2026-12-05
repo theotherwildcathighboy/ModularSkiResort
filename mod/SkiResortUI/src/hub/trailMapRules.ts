@@ -55,6 +55,19 @@ export const TONE_FLAT = 0.86;
 export const SHADE_SHADOW: readonly [number, number, number] = [62, 78, 104];
 export const SHADE_SNOW: readonly (readonly [number, number, number])[] = [[240, 244, 250], [247, 249, 253], [252, 253, 255]];
 
+/** T337, the shadow floor (C# TrailMapRules.ToneFloor / ToneKnee / ShadowCurve, test-hub-rules T-map.3 reads them): tones under the knee
+ *  bend up toward the floor, so the steepest face is slate, not navy; tones from the knee up are unchanged. */
+export const TONE_FLOOR = 0.25;
+export const TONE_KNEE = 0.55;
+
+/** The relief tone after the shadow floor: floor + (knee - floor) x (t / knee)^p, p = knee / (knee - floor), under the knee (continuous,
+ *  slope 1 at the knee, rising); t itself from the knee up. t is clamped to 0..1 first. */
+export function shadeTone(t: number): number {
+  const s = Math.max(0, Math.min(1, t));
+  if (s >= TONE_KNEE) return s;
+  return TONE_FLOOR + (TONE_KNEE - TONE_FLOOR) * Math.pow(s / TONE_KNEE, TONE_KNEE / (TONE_KNEE - TONE_FLOOR));
+}
+
 /** Contract 74 (T328): how long the relief image may take to show before the map falls back to its cells (ms). A live:// texture loads in a
  *  frame or two (wave-5 slot); the margin covers a slow first frame after a load. */
 export const RELIEF_LOAD_MS = 5000;
@@ -63,6 +76,24 @@ export const RELIEF_LOAD_MS = 5000;
  *  cells draw (shadeRuns), never a blank map. */
 export function reliefShown(relief: string | undefined, failedUrl: string): boolean {
   return !!relief && relief !== failedUrl;
+}
+
+/** Contract 75 (T337): where the relief image sits in the map box, in percent of the box side (left, top, size), from the box the texture
+ *  holds (reliefMinX / reliefMinZ / reliefSizeM, world meters, north up). Null while the texture holds no box yet (size 0: the map draws plain
+ *  paper, not the cells, so nothing flashes) or the map has no size. After a box change the old image stays in place, cut by the box,
+ *  until the new one lands. */
+export function reliefRect(minX: number, minZ: number, sizeM: number, rMinX: number, rMinZ: number, rSizeM: number): { left: number; top: number; size: number } | null {
+  if (!(sizeM > 0) || !(rSizeM > 0)) return null;
+  return {
+    left: ((rMinX - minX) / sizeM) * 100,
+    top: ((minZ + sizeM - (rMinZ + rSizeM)) / sizeM) * 100,
+    size: (rSizeM / sizeM) * 100,
+  };
+}
+
+/** Contract 75 (T337): the relief's layer bits (C# TrailMapReliefSystem.LayerForest / LayerWater, bindings TRAIL_MAP_LAYER). */
+export function reliefHas(layers: number, bit: number): boolean {
+  return ((layers | 0) & bit) !== 0;
 }
 
 /** The color of a run on the map: its band in the grading the player sees (North American: green, blue, black; European: the class of
@@ -136,11 +167,11 @@ export function shadeRuns(shade: string, grid: number, skip = -1): ShadeRun[] {
 }
 
 /** The fill of a terrain code: the shadow hue blended toward the band's snow tint by the tone, TONE_FLAT + (step - SHADE_FLAT_TONE) /
- *  (SHADE_TONES - 1) clamped to 0..1 (the C# steps are centered on flat ground). Opaque. */
+ *  (SHADE_TONES - 1) clamped to 0..1 (the C# steps are centered on flat ground), through the shadow floor (shadeTone, T337). Opaque. */
 export function shadeFill(code: number): string {
   const c = Math.max(0, Math.min(SHADE_TONES * SHADE_BANDS - 1, Math.floor(code)));
   const step = Math.floor(c / SHADE_BANDS), band = c % SHADE_BANDS;
-  const t = Math.max(0, Math.min(1, TONE_FLAT + (step - SHADE_FLAT_TONE) / (SHADE_TONES - 1)));
+  const t = shadeTone(TONE_FLAT + (step - SHADE_FLAT_TONE) / (SHADE_TONES - 1));
   const snow = SHADE_SNOW[band];
   const ch = (k: number) => Math.round(SHADE_SHADOW[k] * (1 - t) + snow[k] * t);
   return `rgba(${ch(0)}, ${ch(1)}, ${ch(2)}, 1)`;
@@ -149,10 +180,11 @@ export function shadeFill(code: number): string {
 /** The characters a spot height is placed as ("4,747 ft", "1,447 m" is shorter). */
 export const SPOT_CHARS = 8;
 
-/** Where a spot height's text may sit around its point (map units): right of it first, then left, above, below. The text box is `w` x `h`;
- *  `gap` clears the point's own mark. */
+/** Where a spot height's text may sit around its point (map units): right of it first, then left, above, below, then above right and above
+ *  left (T337: the summit, where lift tops crowd the four sides). The text box is `w` x `h`; `gap` clears the point's own mark. */
 export function spotSpots(x: number, y: number, w: number, h: number, gap = 14): [number, number][] {
-  return [[x + gap + w / 2, y], [x - gap - w / 2, y], [x, y - gap - h / 2], [x, y + gap + h / 2]];
+  return [[x + gap + w / 2, y], [x - gap - w / 2, y], [x, y - gap - h / 2], [x, y + gap + h / 2],
+    [x + gap + w / 2, y - gap - h / 2], [x - gap - w / 2, y - gap - h / 2]];
 }
 
 /** "x,y x,y ..." for an SVG polyline from flat (x, y) pairs. */
@@ -223,7 +255,13 @@ export function labelAnchor(pts: readonly number[], loop: boolean): [number, num
 
 /** A label to place: its anchor (map units), text length in characters and priority (higher first). `alt` are more spots to try, in
  *  order, when the anchor overlaps a placed label (`labelSpots`); `mark` = the chip carries a rating mark. */
-export interface LabelCand { x: number; y: number; chars: number; prio: number; alt?: readonly (readonly [number, number])[]; mark?: boolean }
+export interface LabelCand {
+  x: number; y: number; chars: number; prio: number; alt?: readonly (readonly [number, number])[]; mark?: boolean;
+  /** T337: leader spots [x, y, pinX, pinY] after the near spots (labelLeadSpots). */
+  lead?: readonly (readonly [number, number, number, number])[];
+  /** T337: the index of the label's own line in placeLabels' `lines` (the one line it may touch in the clean pass); none = -1 / absent. */
+  line?: number;
+}
 
 /** Map units per character and per line of a label (the map draws LABEL_FONT text on a TRAIL_MAP_UNITS square of MAP_SIDE_REM). The line
  *  is the chip's height with its 1 rem border (T6b). */
@@ -277,30 +315,145 @@ export function loopLabelSpots(cx: number, cy: number, w: number, h = LABEL_LINE
   return [[cx, cy], [cx, cy - h], [cx, cy + h], [cx - w / 2, cy], [cx + w / 2, cy], [cx, cy - 2 * h]];
 }
 
-/** Greedy placement: labels by priority, each centered on a spot (the anchor, then its alternatives) and kept inside the map, the first
- *  spot that overlaps no label already placed and no reserved rectangle wins; a label with no free spot is dropped. Returns the kept
+/** T337: leader spots per label, tried after its LABEL_MAX_SPOTS near spots (a crowded summit), and how far past a near spot they sit. */
+export const LABEL_LEAD_SPOTS = 6;
+export const LABEL_LEAD_GAP_U = 44;
+/** The size (map units) of a station or summit mark that no name may cover (the base square is 14 + 2 casing, the top dot 14 + 2). */
+export const MARK_KEEP_U = 20;
+
+/** T337: leader spots for a name along a line, for when every near spot is taken: at each share in `fractions`, LABEL_LEAD_GAP_U farther
+ *  out than labelSpots' spot on either side (the upper side first), each with its pin, the point on the line the leader runs to. Up to
+ *  LABEL_LEAD_SPOTS entries [x, y, pinX, pinY]. */
+export function labelLeadSpots(pts: readonly number[], fractions: readonly number[], w: number, h = LABEL_LINE_U): [number, number, number, number][] {
+  if (pts.length < 4) return [];
+  const acc = lengths(pts);
+  const total = acc[acc.length - 1] ?? 0;
+  const out: [number, number, number, number][] = [];
+  for (const f of fractions) {
+    const d = total * f;
+    const [x, y] = pointAt(pts, acc, d);
+    const [x0, y0] = pointAt(pts, acc, Math.max(0, d - 8));
+    const [x1, y1] = pointAt(pts, acc, Math.min(total, d + 8));
+    const len = Math.hypot(x1 - x0, y1 - y0);
+    let nx = len > 0 ? -(y1 - y0) / len : 0, ny = len > 0 ? (x1 - x0) / len : -1;
+    if (ny > 0 || (ny === 0 && nx < 0)) { nx = -nx; ny = -ny; }
+    const off = Math.abs(nx) * (w / 2) + Math.abs(ny) * (h / 2) + 4 + LABEL_LEAD_GAP_U;
+    out.push([x + nx * off, y + ny * off, x, y], [x - nx * off, y - ny * off, x, y]);
+  }
+  return out.slice(0, LABEL_LEAD_SPOTS);
+}
+
+/** A line's length in map units (flat x, y pairs); `loop` adds the closing side (an outline's perimeter). The trail map ranks names by it. */
+export function polyLength(pts: readonly number[], loop = false): number {
+  const acc = lengths(pts);
+  let total = acc[acc.length - 1] ?? 0;
+  if (loop && pts.length >= 4) total += Math.hypot(pts[0] - pts[pts.length - 2], pts[1] - pts[pts.length - 1]);
+  return total;
+}
+
+/** T337: a name's rank on the map. Lifts first (the skeleton a skier reads the map by), then trails by their length on the map (the long
+ *  ones carry the map; a closed trail counts half), spot heights last. */
+export function labelPriority(kind: "lift" | "trail" | "spot", lengthU: number, closed = false): number {
+  if (kind === "spot") return -1;
+  const len = Math.max(0, lengthU);
+  return kind === "lift" ? 100000 + len : closed ? len * 0.5 : len;
+}
+
+/** A placed label: the candidate index, its box's top-left corner and width, and the pin its leader line runs to (leader spots only). */
+export interface PlacedLabel { i: number; x: number; y: number; w: number; pin?: [number, number] }
+
+/** Whether the segment (x0, y0)-(x1, y1) crosses or lies in rectangle r (Liang-Barsky clipping). */
+export function segmentHitsRect(x0: number, y0: number, x1: number, y1: number, r: MapRect): boolean {
+  let t0 = 0, t1 = 1;
+  const dx = x1 - x0, dy = y1 - y0;
+  const p = [-dx, dx, -dy, dy], q = [x0 - r.x, r.x + r.w - x0, y0 - r.y, r.y + r.h - y0];
+  for (let k = 0; k < 4; k++) {
+    if (p[k] === 0) { if (q[k] < 0) return false; continue; }
+    const t = q[k] / p[k];
+    if (p[k] < 0) { if (t > t1) return false; if (t > t0) t0 = t; } else { if (t < t0) return false; if (t < t1) t1 = t; }
+  }
+  return true;
+}
+
+/** Whether polyline `pts` (flat x, y pairs) crosses rectangle r. */
+export function lineHitsRect(pts: readonly number[], r: MapRect): boolean {
+  for (let i = 0; i + 3 < pts.length; i += 2) if (segmentHitsRect(pts[i], pts[i + 1], pts[i + 2], pts[i + 3], r)) return true;
+  return false;
+}
+
+/** Greedy placement: labels by priority, each centered on a spot (the anchor, then its alternatives, then its leader spots) and kept inside
+ *  the map. A spot must overlap no label already placed and no reserved rectangle (a leader spot also needs a free leader: no placed box on
+ *  the line from the pin to the chip, and the leader is kept free for later labels); a label with no free spot is dropped. T337, with
+ *  `lines` (the drawn trails and lifts): then, by priority, each kept name that covers a line not its own moves to the first clean free spot
+ *  (near spots, then leader spots) if it has one, and a dropped name tries again in the room the moves left. So a name sits beside its line
+ *  where it can, on a leader next, over a crossing line last, and the clean-up never drops a name the first pass kept. Returns the kept
  *  indices with their box's top-left corner. */
-export function placeLabels(cands: readonly LabelCand[], reserved: readonly MapRect[] = [], scale = 1): { i: number; x: number; y: number; w: number }[] {
+export function placeLabels(cands: readonly LabelCand[], reserved: readonly MapRect[] = [], scale = 1, lines: readonly (readonly number[])[] = []): PlacedLabel[] {
   const lineU = labelLineU(scale);
   const order = cands.map((_, i) => i).sort((a, b) => cands[b].prio - cands[a].prio || a - b);
-  const kept: { i: number; x: number; y: number; w: number }[] = [];
-  const blocks: MapRect[] = reserved.map((r) => ({ ...r }));
-  for (const i of order) {
+  const fixed: MapRect[] = reserved.map((r) => ({ ...r }));
+  const placed = new Map<number, { at: PlacedLabel; boxes: MapRect[] }>();
+  const free = (r: MapRect, skip: number): boolean => {
+    const clash = (k: MapRect) => r.x < k.x + k.w && k.x < r.x + r.w && r.y < k.y + k.h && k.y < r.y + r.h;
+    if (fixed.some(clash)) return false;
+    for (const [j, p] of placed) if (j !== skip && p.boxes.some(clash)) return false;
+    return true;
+  };
+  const covers = (own: number, r: MapRect): boolean => lines.some((l, j) => j !== own && lineHitsRect(l, r));
+  const spotsOf = (c: LabelCand): (readonly number[])[] => [
+    ...([[c.x, c.y], ...(c.alt ?? [])] as (readonly number[])[]).slice(0, LABEL_MAX_SPOTS),
+    ...((c.lead ?? []).slice(0, LABEL_LEAD_SPOTS) as (readonly number[])[]),
+  ];
+  /** The first free spot of label i (clean: covering no line but its own), or null. */
+  const find = (i: number, clean: boolean): { at: PlacedLabel; boxes: MapRect[] } | null => {
     const c = cands[i];
     const w = labelWidthU(c.chars, !!c.mark, scale);
-    const spots: readonly (readonly [number, number])[] = [[c.x, c.y], ...(c.alt ?? [])].slice(0, LABEL_MAX_SPOTS) as [number, number][];
-    for (const [sx, sy] of spots) {
-      const x = Math.max(0, Math.min(TRAIL_MAP_UNITS - w, sx - w / 2));
-      const y = Math.max(0, Math.min(TRAIL_MAP_UNITS - lineU, sy - lineU / 2));
-      const hit = blocks.some((k) => x < k.x + k.w && k.x < x + w && y < k.y + k.h && k.y < y + lineU);
-      if (!hit) {
-        kept.push({ i, x, y, w });
-        blocks.push({ x, y, w, h: lineU });
-        break;
-      }
+    const own = c.line ?? -1;
+    for (const s of spotsOf(c)) {
+      const x = Math.max(0, Math.min(TRAIL_MAP_UNITS - w, s[0] - w / 2));
+      const y = Math.max(0, Math.min(TRAIL_MAP_UNITS - lineU, s[1] - lineU / 2));
+      const box = { x, y, w, h: lineU };
+      if (!free(box, i) || (clean && covers(own, box))) continue;
+      if (s.length < 4) return { at: { i, x, y, w }, boxes: [box] };
+      const pin: [number, number] = [s[2], s[3]];
+      const leader = leaderBoxes(pin, x, y, w, lineU);
+      if (!leader.every((b) => free(b, i))) continue;
+      return { at: { i, x, y, w, pin }, boxes: [box, ...leader] };
+    }
+    return null;
+  };
+  for (const i of order) {
+    const got = find(i, false);
+    if (got) placed.set(i, got);
+  }
+  if (lines.length > 0) {
+    for (const i of order) {
+      const cur = placed.get(i);
+      if (!cur || !covers(cands[i].line ?? -1, cur.boxes[0])) continue;
+      const better = find(i, true);
+      if (better) placed.set(i, better);
+    }
+    for (const i of order) {
+      if (placed.has(i)) continue;
+      const got = find(i, false);
+      if (got) placed.set(i, got);
     }
   }
-  return kept;
+  return order.filter((i) => placed.has(i)).map((i) => placed.get(i)!.at);
+}
+
+/** Small boxes along a leader from `pin` to the chip box's center, outside the chip and outside the pin's own mark (the line it names). */
+function leaderBoxes(pin: readonly [number, number], x: number, y: number, w: number, h: number): MapRect[] {
+  const cx = x + w / 2, cy = y + h / 2;
+  const len = Math.hypot(cx - pin[0], cy - pin[1]);
+  const out: MapRect[] = [];
+  const step = 10, half = 3;
+  for (let d = step; d < len; d += step) {
+    const px = pin[0] + ((cx - pin[0]) * d) / len, py = pin[1] + ((cy - pin[1]) * d) / len;
+    if (px >= x && px <= x + w && py >= y && py <= y + h) break;   // inside the chip: the rest is under it
+    out.push({ x: px - half, y: py - half, w: 2 * half, h: 2 * half });
+  }
+  return out;
 }
 
 /** The longest round scale bar that fits `maxU` map units on a map `sizeM` meters wide: the length in meters (round in the player's

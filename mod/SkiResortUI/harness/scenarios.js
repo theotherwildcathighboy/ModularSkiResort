@@ -369,11 +369,12 @@
       { entity: E(904), name: cn("Lea Novak"), state: 0 },
     ] };
   // Contract 70 (1.1 T6): the trail map, closed in every scenario but the trail map ones at the end of this file.
-  const trailMapClosed = { open: false, ready: false, minX: 0, minZ: 0, sizeM: 0, grid: 96, shade: "", relief: "", trails: [], lifts: [], spots: [], more: 0 };
+  const trailMapClosed = { open: false, ready: false, minX: 0, minZ: 0, sizeM: 0, grid: 96, shade: "", relief: "", reliefMinX: 0, reliefMinZ: 0, reliefSizeM: 0,
+    reliefLayers: 0, trails: [], lifts: [], spots: [], more: 0 };
   // Contract 66 (1.1 T5): the old-run conversion card. Hidden (phase 0) in every scenario but the three at the end of this file.
   const convertNone = { phase: 0, open: false, runs: 0, done: 0, total: 0, corridors: 0, networks: 0, bowls: 0, lost: 0, trails: 0, refund: 0,
     bandsKept: 0, featuresDropped: 0, backupFailed: false, backupName: "", undone: false, trailsLost: 0, refused: false, rows: [], more: 0 };
-  const base = { hubOpen: false, contract: 74, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
+  const base = { hubOpen: false, contract: 75, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
     resorts: [], resortLive: [], selectedResort: NULL, runs: [], runLive: [], lifts: [], problems: [], city, pisteMap: true, follow: 0, history: [],
     liftLine: { available: true, active: false, state: "PickBase" }, quickRuns, catTrackDeleteMode: false, catTrackSkiWay: false, lodgeParking,
     runReplaced: { seq: 0, from: { index: 0, version: 0 }, to: { index: 0, version: 0 } },
@@ -736,6 +737,8 @@
   // Contract 74 (T328): the relief image. The harness cannot load live://, so it shows a static PNG of the same C# rule over this same
   // ground (TrailBatch TB-M9 renders it from TrailMapRules.ReliefPixelOf and fails when the committed file is stale).
   const trailMapOpen = { open: true, ready: true, minX: -800, minZ: -800, sizeM: BOX_M, grid: G, shade, relief: "/harness/relief-ashflat.png", more: 2,
+    // Contract 75 (T337): the box the image was built for, and its layers (forest 1, water 2) for the legend.
+    reliefMinX: -800, reliefMinZ: -800, reliefSizeM: BOX_M, reliefLayers: 3,
     spots: mapSpots,
     trails: [
       { entity: E(201), name: "Ash Flat Meadow", band: 1, gradePct: 15, kind: 0, trailKind: 1, openState: 2, loop: false, widthM: 40,
@@ -766,6 +769,44 @@
   window.SkiScenarios["Trail map open, relief failed, Ash Flat (runs, lifts, problems)"] = Object.assign({}, base, { hubOpen: true, resorts,
     resortLive: [live, live2], selectedResort: SIGN, runs, runLive, lifts, problems, history, build: buildItems({ built: ["school"] }),
     mergeCard: Object.assign({}, mergeCard, { shown: false }), trailMap: Object.assign({}, trailMapOpen, { relief: "/harness/relief-missing.png" }) });
+  // T337: the box changed and the new image is not built yet (size 0): plain paper under the trails, never the old box's cells.
+  window.SkiScenarios["Trail map open, relief pending, Ash Flat (runs, lifts, problems)"] = Object.assign({}, base, { hubOpen: true, resorts,
+    resortLive: [live, live2], selectedResort: SIGN, runs, runLive, lifts, problems, history, build: buildItems({ built: ["school"] }),
+    mergeCard: Object.assign({}, mergeCard, { shown: false }), trailMap: Object.assign({}, trailMapOpen, { reliefSizeM: 0, reliefLayers: 0 }) });
+  // T337: a crowded summit (the 2026-12-04 game slot: five lifts and most trails meet at one top station): the names rank lifts first,
+  // keep off the stations and take leader lines when the near spots are taken.
+  const trailMapCrowd = Object.assign({}, trailMapOpen, { more: 0,
+    spots: [{ x: 520, y: 205, m: 1829, kind: 0 }, { x: 300, y: 880, m: 1400, kind: 1 }],
+    trails: [
+      { entity: E(401), name: "Lower Chickadee", band: 1, gradePct: 14, kind: 0, trailKind: 1, openState: 2, loop: false, widthM: 30,
+        pts: [510, 245, 420, 330, 330, 450, 250, 600], thin: [], icy: [] },
+      { entity: E(402), name: "First Time", band: 1, gradePct: 12, kind: 0, trailKind: 1, openState: 2, loop: false, widthM: 30,
+        pts: [520, 250, 560, 380, 600, 520], thin: [], icy: [] },
+      { entity: E(403), name: "Sawmill", band: 2, gradePct: 24, kind: 1, trailKind: 1, openState: 2, loop: false, widthM: 30,
+        pts: [530, 240, 640, 330, 700, 470, 760, 600], thin: [], icy: [] },
+      { entity: E(404), name: "Lower Highland Way", band: 1, gradePct: 10, kind: 0, trailKind: 1, openState: 2, loop: false, widthM: 25,
+        pts: [500, 250, 380, 280, 220, 330, 120, 420], thin: [], icy: [] },
+      { entity: E(405), name: "Gully Washer", band: 4, gradePct: 48, kind: 3, trailKind: 2, openState: 2, loop: false, widthM: 25,
+        pts: [515, 250, 480, 380, 450, 520], thin: [], icy: [] },
+      { entity: E(406), name: "Mountain Goat", band: 3, gradePct: 36, kind: 3, trailKind: 1, openState: 2, loop: false, widthM: 30,
+        pts: [525, 250, 600, 300, 720, 360, 850, 420], thin: [], icy: [] },
+      { entity: E(407), name: "Promenade", band: 1, gradePct: 9, kind: 0, trailKind: 1, openState: 2, loop: false, widthM: 40,
+        pts: [520, 255, 540, 450, 500, 650, 420, 820], thin: [], icy: [] },
+      { entity: E(408), name: "Steep Gullies", band: 4, gradePct: 50, kind: 3, trailKind: 2, openState: 2, loop: false, widthM: 25,
+        pts: [540, 245, 600, 260, 680, 250, 760, 230], thin: [], icy: [] },
+      { entity: E(409), name: "Upper Village Way", band: 1, gradePct: 8, kind: 0, trailKind: 1, openState: 2, loop: false, widthM: 30,
+        pts: [120, 700, 300, 760, 500, 800], thin: [], icy: [] },
+    ],
+    lifts: [
+      { entity: E(401), top: E(411), name: "Summit Express", x0: 300, y0: 880, x1: 515, y1: 225, status: 0 },
+      { entity: E(402), top: E(412), name: "Village Gondola", x0: 120, y0: 700, x1: 505, y1: 235, status: 0 },
+      { entity: E(403), top: E(413), name: "Eagle Chair", x0: 760, y0: 860, x1: 530, y1: 228, status: 0 },
+      { entity: E(404), top: E(414), name: "Ridge Lift", x0: 900, y0: 560, x1: 540, y1: 240, status: 0 },
+      { entity: E(405), top: E(415), name: "Lift 5", x0: 640, y0: 620, x1: 525, y1: 245, status: 0 },
+    ] });
+  window.SkiScenarios["Trail map open, crowded summit, Ash Flat (runs, lifts, problems)"] = Object.assign({}, base, { hubOpen: true, resorts,
+    resortLive: [live, live2], selectedResort: SIGN, runs, runLive, lifts, problems, history, build: buildItems({ built: ["school"] }),
+    mergeCard: Object.assign({}, mergeCard, { shown: false }), trailMap: trailMapCrowd });
   window.SkiScenarios["Trail map loading, Ash Flat (runs, lifts, problems)"] = Object.assign({}, base, { hubOpen: true, resorts, resortLive: [live, live2],
     selectedResort: SIGN, runs, runLive, lifts, problems, history, build: buildItems({ built: ["school"] }),
     mergeCard: Object.assign({}, mergeCard, { shown: false }), trailMap: Object.assign({}, trailMapClosed, { open: true }) });

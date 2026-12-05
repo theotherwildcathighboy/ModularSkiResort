@@ -14,7 +14,10 @@
  * line's color; a click flies the camera there (focusRun / focusLift). Spot heights (contract 73, R2: the summit with a triangle, the
  * lowest lift base, the lift tops; at most 3 from C#) are small HTML text placed last, after every name (lowest priority), in the game's
  * height unit (Unit.Height follows its unit setting, as the scale bar's Unit.Length does). The scale bar and the north mark are HTML corners. The legend is
- * a paper strip of two fixed rows (T6b, critique T6-LOOK-CRITIQUE).
+ * a paper strip of fixed rows (T6b, critique T6-LOOK-CRITIQUE; T337: a third for forest and water).
+ * T337 (contract 75): the image sits at the box the texture holds (plain paper before the first build, never the cells of a box being
+ * built: the old-cells flash), names rank lifts first then trails by map length, keep off station and summit marks, and take a leader
+ * line to a spot farther out when every near spot is taken (a crowded summit); the scale bar sits on a label plate.
  * Esc (DECISIONS 483, 745): HubEscape closes the map first, then the hub, only in the plain game view: no tool active, nothing selected
  * in the world, no pause menu or other game screen, no vanilla game panel (those keep the game's own Esc). Panel file (R11): trailMap$,
  * resorts$, selectedResort$.
@@ -25,7 +28,7 @@ import { game, selectedInfo, tool } from "cs2/bindings";
 import { Button, Panel } from "cs2/ui";
 import { FOCUS_DISABLED, InputActionConsumer } from "cs2/input";
 import { Unit } from "cs2/l10n";
-import { BAND, GRADE_SCHEME, LIFT_STATUS, OPEN_STATE, TRAIL_MAP_SPOT, TRAIL_MAP_UNITS, displayUnits$, gradeScheme$, hubTriggers, isNullEntity, resorts$, selectedResort$, trailMap$ } from "../bindings";
+import { BAND, GRADE_SCHEME, LIFT_STATUS, OPEN_STATE, TRAIL_MAP_LAYER, TRAIL_MAP_SPOT, TRAIL_MAP_UNITS, displayUnits$, gradeScheme$, hubTriggers, isNullEntity, resorts$, selectedResort$, trailMap$ } from "../bindings";
 import type { TrailMapLift, TrailMapTrail } from "../bindings";
 import { useT } from "../l10n";
 import type { Translate } from "../l10n";
@@ -33,8 +36,9 @@ import { HUB_FMT, HUB_LOC } from "./hubText";
 import { BandMarker, LocText, Num, TipLines, cx, numArg } from "./parts";
 import { currentResort, resortEntries } from "./resortData";
 import {
-  MAP_COLOR, RELIEF_LOAD_MS, dashPattern, dashes, hollowWidths, isSpine, labelAnchor, labelSpots, labelWidthU, loopLabelSpots, mapColorKey, placeLabels,
-  pointsAttr, reliefShown, SPOT_CHARS, labelLineU, scaleBar, shadeBase, shadeFill, shadeRuns, spotSpots, strokeWidthU, subPolyline,
+  MAP_COLOR, MARK_KEEP_U, RELIEF_LOAD_MS, dashPattern, dashes, hollowWidths, isSpine, labelAnchor, labelLeadSpots, labelPriority, labelSpots, labelWidthU,
+  loopLabelSpots, mapColorKey, placeLabels, pointsAttr, polyLength, reliefHas, reliefRect, reliefShown, SPOT_CHARS, labelLineU, scaleBar, shadeBase, shadeFill,
+  shadeRuns, spotSpots, strokeWidthU, subPolyline,
 } from "./trailMapRules";
 import { textScale } from "./iconKey";
 import type { MapColorKey, MapRect } from "./trailMapRules";
@@ -54,6 +58,8 @@ const CHIP_CLASS: Readonly<Record<MapColorKey, string>> = {
 
 /** The scale bar may take at most this many map units of width. */
 const SCALE_MAX_U = 280;
+/** Rem per map unit (the map box is 520 rem for TRAIL_MAP_UNITS). */
+const REM_PER_U = 520 / TRAIL_MAP_UNITS;
 /** The corner zones no name may cover: the scale bar (bottom left) and the north mark (top right), map units. */
 const NORTH_ZONE: MapRect = { x: 925, y: 0, w: 75, h: 75 };
 
@@ -128,11 +134,12 @@ function Lift({ l }: { l: TrailMapLift }): JSX.Element {
   );
 }
 
-/** What the map shows that the legend's second row names: only the marks this map draws. */
-interface LegendHas { natural: boolean; closed: boolean; bowl: boolean; thin: boolean; icy: boolean }
+/** What the map shows that the legend's second and third rows name: only the marks this map draws. */
+interface LegendHas { natural: boolean; closed: boolean; bowl: boolean; thin: boolean; icy: boolean; forest: boolean; water: boolean }
 
-/** The legend, a paper strip joined to the map (so each swatch looks like its mark): two fixed rows, no wrap. Row 1: the rating marks of
- *  the grading in use with their words, then the lift. Row 2: natural, closed, bowl, too thin, icy (the ones this map has). */
+/** The legend, a paper strip joined to the map (so each swatch looks like its mark): three fixed rows, no wrap. Row 1: the rating marks of
+ *  the grading in use with their words, then the lift. Row 2: natural, closed, bowl, too thin, icy (the ones this map has). Row 3 (T337):
+ *  forest and water, when the relief image shows and draws them (reliefLayers). */
 function Legend({ t, scheme, has }: { t: Translate; scheme: number; has: LegendHas }): JSX.Element {
   const eu = scheme === GRADE_SCHEME.European;
   const item = (key: string, swatch: JSX.Element, word: string): JSX.Element => (
@@ -162,10 +169,14 @@ function Legend({ t, scheme, has }: { t: Translate; scheme: number; has: LegendH
   if (has.bowl) row2.push(item("bw", <div className={styles.mapSwatchBowl} />, t(HUB_LOC.mapLegendBowl)));
   if (has.thin) row2.push(item("th", <div className={styles.mapSwatchThin} />, t(HUB_LOC.mapLegendThin)));
   if (has.icy) row2.push(item("ic", <div className={styles.mapSwatchIcy} />, t(HUB_LOC.mapLegendIcy)));
+  const row3: JSX.Element[] = [];
+  if (has.forest) row3.push(item("fo", <div className={styles.mapSwatchForest} />, t(HUB_LOC.mapLegendForest)));
+  if (has.water) row3.push(item("wa", <div className={styles.mapSwatchWater} />, t(HUB_LOC.mapLegendWater)));
   return (
     <div className={styles.mapLegend}>
       <div className={styles.mapLegendRow}>{row1}</div>
       <div className={styles.mapLegendRow}>{row2}</div>
+      <div className={styles.mapLegendRow}>{row3}</div>
     </div>
   );
 }
@@ -185,12 +196,19 @@ export function TrailMapPanel(): JSX.Element | null {
   const [loadedUrl, setLoadedUrl] = useState("");
   const reliefImg = useRef<HTMLImageElement>(null);
   const showRelief = map.open && map.ready && reliefShown(relief, failedUrl);
+  // T337: where the image sits (the box the texture holds); null = no texture yet: plain paper, no image, no load timer
+  const place = showRelief ? reliefRect(map.minX, map.minZ, map.sizeM, map.reliefMinX ?? 0, map.reliefMinZ ?? 0, map.reliefSizeM ?? 0) : null;
+  const imgOn = place !== null;
   const failRelief = (url: string): void => {
     setFailedUrl(url);
     hubTriggers.trailMapReliefFailed();
   };
+  // a closed map forgets a failure, so the next open tries again (C# sends "" for the rest of the load when it turned the relief off)
   useEffect(() => {
-    if (!showRelief || loadedUrl === relief) return undefined;
+    if (!map.open && failedUrl) setFailedUrl("");
+  }, [map.open, failedUrl]);
+  useEffect(() => {
+    if (!imgOn || loadedUrl === relief) return undefined;
     const url = relief;
     const timer = setTimeout(() => {
       const img = reliefImg.current;
@@ -198,7 +216,8 @@ export function TrailMapPanel(): JSX.Element | null {
       else failRelief(url);
     }, RELIEF_LOAD_MS);
     return () => clearTimeout(timer);
-  }, [showRelief, relief, loadedUrl]);
+  }, [imgOn, relief, loadedUrl]);
+  // the cells only when there is no relief at all (off or failed); while the relief is on but holds no box yet, plain paper (T337)
   const shadeBg = useMemo(() => (showRelief ? -1 : shadeBase(map.shade, map.grid)), [showRelief, map.shade, map.grid]);
   const shade = useMemo(() => (showRelief ? [] : shadeRuns(map.shade, map.grid, shadeBg)), [showRelief, map.shade, map.grid, shadeBg]);
   const spots = map.spots ?? [];
@@ -209,23 +228,29 @@ export function TrailMapPanel(): JSX.Element | null {
     bowl: map.trails.some((r) => !isSpine(r.trailKind, r.loop) && r.pts.length >= 6),
     thin: map.trails.some((r) => r.thin.length > 0),
     icy: map.trails.some((r) => r.icy.length > 0),
-  }), [map.trails]);
+    forest: imgOn && reliefHas(map.reliefLayers ?? 0, TRAIL_MAP_LAYER.Forest),
+    water: imgOn && reliefHas(map.reliefLayers ?? 0, TRAIL_MAP_LAYER.Water),
+  }), [map.trails, imgOn, map.reliefLayers]);
   // The chips grow with the text scale (the map is a fixed square), so the placement estimate does too. A style read at render: a scale
   // change re-renders the hub (the panel remounts its text), so the next render picks it up.
   const fs = textScale();
   const labels = useMemo(() => {
     const lineU = labelLineU(fs);
     const cands = [
-      ...map.trails.map((r) => {
+      ...map.trails.map((r, i) => {
         const [x, y] = labelAnchor(r.pts, r.loop);
         const w = labelWidthU(r.name.length, true, fs);
         const alt = r.loop ? loopLabelSpots(x, y, w, lineU).slice(1) : labelSpots(r.pts, [0.5, 0.35, 0.65], w, lineU);
-        return { x, y, chars: r.name.length, prio: r.pts.length, alt, mark: true };
+        const lead = r.loop ? [] : labelLeadSpots(r.pts, [0.5, 0.3, 0.7], w, lineU);
+        const prio = labelPriority("trail", polyLength(r.pts, r.loop), r.openState === OPEN_STATE.Closed);
+        return { x, y, chars: r.name.length, prio, alt, lead, mark: true, line: i };
       }),
-      ...map.lifts.map((l) => {
+      ...map.lifts.map((l, j) => {
         const w = labelWidthU(l.name.length, false, fs);
         const [x, y] = [(l.x0 + l.x1) / 2, (l.y0 + l.y1) / 2];
-        return { x, y, chars: l.name.length, prio: 1000, alt: labelSpots([l.x0, l.y0, l.x1, l.y1], [0.5, 0.3, 0.7], w, lineU), mark: false };
+        const line = [l.x0, l.y0, l.x1, l.y1];
+        return { x, y, chars: l.name.length, prio: labelPriority("lift", polyLength(line)), alt: labelSpots(line, [0.5, 0.3, 0.7], w, lineU),
+          lead: labelLeadSpots(line, [0.5, 0.3, 0.7], w, lineU), mark: false, line: map.trails.length + j };
       }),
       // spot heights last (prio below every name): right of the point, then left, above, below
       ...spots.map((p) => {
@@ -234,8 +259,15 @@ export function TrailMapPanel(): JSX.Element | null {
       }),
     ];
     const reserved: MapRect[] = [NORTH_ZONE];
-    if (bar) reserved.push({ x: 0, y: 925, w: Math.max(bar.u, 70) + 50, h: 75 });
-    return placeLabels(cands, reserved, fs);
+    if (bar) reserved.push({ x: 0, y: 915, w: Math.max(bar.u, 70) + 60, h: 85 });
+    // T337: no name on a station or the summit mark (they are what a name points at)
+    const keep = (x: number, y: number): MapRect => ({ x: x - MARK_KEEP_U / 2, y: y - MARK_KEEP_U / 2, w: MARK_KEEP_U, h: MARK_KEEP_U });
+    for (const l of map.lifts) reserved.push(keep(l.x0, l.y0), keep(l.x1, l.y1));
+    for (const p of spots) if (p.kind === TRAIL_MAP_SPOT.Summit) reserved.push(keep(p.x, p.y));
+    // the drawn lines a name should not cover (trails, closed outlines too, then lifts), in candidate order
+    const lines: number[][] = [...map.trails.map((r) => (!isSpine(r.trailKind, r.loop) && r.pts.length >= 2 ? [...r.pts, r.pts[0], r.pts[1]] : r.pts)),
+      ...map.lifts.map((l) => [l.x0, l.y0, l.x1, l.y1])];
+    return placeLabels(cands, reserved, fs, lines);
   }, [map.trails, map.lifts, spots, bar, fs]);
   // Every named trail and lift that found no free spot (the unnamed ones have nothing to show).
   const dropped = useMemo(() => {
@@ -265,8 +297,9 @@ export function TrailMapPanel(): JSX.Element | null {
     >
       <div className={styles.mapStack}>
         <div className={styles.mapBox}>
-          {showRelief && (
+          {place && (
             <img ref={reliefImg} src={relief} className={styles.mapRelief}
+              style={{ left: `${place.left * 5.2}rem`, top: `${place.top * 5.2}rem`, width: `${place.size * 5.2}rem`, height: `${place.size * 5.2}rem` }}
               onLoad={() => setLoadedUrl(relief)} onError={() => failRelief(relief)} />
           )}
           <svg viewBox={`0 0 ${TRAIL_MAP_UNITS} ${TRAIL_MAP_UNITS}`} className={styles.mapSvg}>
@@ -279,6 +312,13 @@ export function TrailMapPanel(): JSX.Element | null {
             {map.trails.map((r, i) => (isSpine(r.trailKind, r.loop) && r.pts.length >= 4
               ? <Spine key={`p${i}`} r={r} color={MAP_COLOR[mapColorKey(r.band, scheme, r.gradePct)]} sizeM={map.sizeM} /> : null))}
             {map.lifts.map((l, i) => <Lift key={`l${i}`} l={l} />)}
+            {labels.map((k) => (k.pin ? (
+              <g key={`ld${k.i}`}>
+                <line x1={k.pin[0]} y1={k.pin[1]} x2={k.x + k.w / 2} y2={k.y + labelLineU(fs) / 2} stroke={MAP_COLOR.edge} strokeWidth={5} strokeLinecap="round" />
+                <line x1={k.pin[0]} y1={k.pin[1]} x2={k.x + k.w / 2} y2={k.y + labelLineU(fs) / 2} stroke={MAP_COLOR.lift} strokeWidth={2} strokeLinecap="round" />
+                <circle cx={k.pin[0]} cy={k.pin[1]} r={4} fill={MAP_COLOR.lift} stroke={MAP_COLOR.edge} strokeWidth={1.5} />
+              </g>
+            ) : null))}
             {spots.map((p, i) => (p.kind === TRAIL_MAP_SPOT.Summit
               ? <polygon key={`h${i}`} points={`${p.x},${p.y - 9} ${p.x - 8},${p.y + 6} ${p.x + 8},${p.y + 6}`} fill={MAP_COLOR.lift} stroke={MAP_COLOR.edge} strokeWidth={2} />
               : null))}
@@ -318,9 +358,9 @@ export function TrailMapPanel(): JSX.Element | null {
             );
           })}
           {bar && map.ready && (
-            <div className={styles.mapScale} style={{ width: `${bar.u / 10}%` }}>
+            <div className={styles.mapScale}>
               <div className={styles.mapScaleText}><Num value={bar.m} unit={Unit.Length} /></div>
-              <div className={styles.mapScaleBar} />
+              <div className={styles.mapScaleBar} style={{ width: `${bar.u * REM_PER_U}rem` }} />
             </div>
           )}
           <div className={styles.mapNorth}><div className={styles.mapNorthText}>{t(HUB_LOC.mapNorth)}</div></div>

@@ -37,7 +37,7 @@
 *            --height=1080|1440|2160   one size     --scenario=<regex>   only the scenarios it matches (case-insensitive; a partial run)
 *            --workers=<n>   browsers in parallel  --no-wait   fail (exit 3) when another run holds the lock, instead of waiting
 *            --fixed-settle   the old fixed waits in settle(), to cross-check a doubt about the quiet condition
-*          node tools/test-hub-layout.js --shots=<dir> [--before | --list=t142 | --list=intuitive | --list=merge | --list=merge2 | --list=tips | --list=icons | --list=icons2 | --list=tiers | --list=polish | --list=r1f | --list=r2b | --list=plantext | --list=r2hub | --list=r2fix | --list=r2views | --list=r3sliders | --list=r3price | --list=l3 | --list=t6map | --list=wave4map | --list=t328map]   # the harness screenshots listed in SHOTS / BEFORE / T142
+*          node tools/test-hub-layout.js --shots=<dir> [--before | --list=t142 | --list=intuitive | --list=merge | --list=merge2 | --list=tips | --list=icons | --list=icons2 | --list=tiers | --list=polish | --list=r1f | --list=r2b | --list=plantext | --list=r2hub | --list=r2fix | --list=r2views | --list=r3sliders | --list=r3price | --list=l3 | --list=t6map | --list=wave4map | --list=t328map | --list=t337map]   # the harness screenshots listed in SHOTS / BEFORE / T142
 * The harness is not the game's chrome (harness/README.md). The panel frame is a stand-in. So the report prints the smallest slack
 * (rem of content height left) next to the verdict.
 */
@@ -384,6 +384,19 @@ const T328MAP = [
   ["t328-05-na-1080-fs125", 1080, { scenario: "Trail map open, Ash Flat (runs, lifts, problems)", view: 1, tab: "runs", whole: 1, fs: 1.25 }],
   ["t328-06-eu-2160-fs125", 2160, { scenario: "Trail map open, European grading, Ash Flat (runs, lifts, problems)", view: 1, tab: "runs", whole: 1, fs: 1.25 }],
   ["t328-07-fallback-1080", 1080, { scenario: "Trail map open, relief failed, Ash Flat (runs, lifts, problems)", view: 1, tab: "runs", whole: 1 }],
+];
+// T337 trail map polish (contract 75): soft forest stands, the shadow floor, the scale plate, the forest and water legend row, names with
+// leader lines, the pending box (plain paper, no old cells) and the fallback. `--list=t337map` picks this list.
+const T337MAP = [
+  ["t337-01-na-1080", 1080, { scenario: "Trail map open, Ash Flat (runs, lifts, problems)", view: 1, tab: "runs", whole: 1 }],
+  ["t337-02-eu-1080", 1080, { scenario: "Trail map open, European grading, Ash Flat (runs, lifts, problems)", view: 1, tab: "runs", whole: 1 }],
+  ["t337-03-na-2160", 2160, { scenario: "Trail map open, Ash Flat (runs, lifts, problems)", view: 1, tab: "runs", whole: 1 }],
+  ["t337-04-na-1080-fs125", 1080, { scenario: "Trail map open, Ash Flat (runs, lifts, problems)", view: 1, tab: "runs", whole: 1, fs: 1.25 }],
+  ["t337-05-eu-2160-fs125", 2160, { scenario: "Trail map open, European grading, Ash Flat (runs, lifts, problems)", view: 1, tab: "runs", whole: 1, fs: 1.25 }],
+  ["t337-06-pending-1080", 1080, { scenario: "Trail map open, relief pending, Ash Flat (runs, lifts, problems)", view: 1, tab: "runs", whole: 1 }],
+  ["t337-07-fallback-1080", 1080, { scenario: "Trail map open, relief failed, Ash Flat (runs, lifts, problems)", view: 1, tab: "runs", whole: 1 }],
+  ["t337-08-crowd-1080", 1080, { scenario: "Trail map open, crowded summit, Ash Flat (runs, lifts, problems)", view: 1, tab: "runs", whole: 1 }],
+  ["t337-09-crowd-2160-fs125", 2160, { scenario: "Trail map open, crowded summit, Ash Flat (runs, lifts, problems)", view: 1, tab: "runs", whole: 1, fs: 1.25 }],
 ];
 // T6 trail map (wave-2 slot, 2026-12-04): the map panel beside the hub, whole viewport, at 1080 and 2160. `--list=t6map` picks this list.
 const T6MAP = [
@@ -893,7 +906,7 @@ async function main() {
     const b = browsers[0];
     if (shotsArg) {
       await shots(b, base, path.resolve(shotsArg),
-        process.argv.includes("--list=t328map") ? T328MAP : process.argv.includes("--list=wave4map") ? WAVE4MAP : process.argv.includes("--list=t6map") ? T6MAP : process.argv.includes("--list=l3") ? L3 : process.argv.includes("--list=r3price") ? R3PRICE : process.argv.includes("--list=r3sliders-before") ? R3SLIDERS_BEFORE : process.argv.includes("--list=r3sliders") ? R3SLIDERS : process.argv.includes("--list=r3ui") ? R3UI : process.argv.includes("--list=r2fix") ? R2FIX : process.argv.includes("--list=r2tourism") ? R2TOURISM : process.argv.includes("--list=r2hub") ? R2HUB : process.argv.includes("--list=r2views") ? R2VIEWS : process.argv.includes("--list=r2sf") ? R2SF : process.argv.includes("--list=uiaudit") ? UIAUDIT : process.argv.includes("--list=plantext") ? PLANTEXT : process.argv.includes("--list=r2b") ? R2B : process.argv.includes("--list=r1f") ? R1F : process.argv.includes("--list=polish") ? POLISH : process.argv.includes("--list=icons2") ? ICONS2 : process.argv.includes("--list=tiers") ? TIERS : process.argv.includes("--list=icons") ? ICONS : process.argv.includes("--list=tips") ? TIPS616 : process.argv.includes("--list=t142") ? T142 : process.argv.includes("--list=intuitive") ? INTUITIVE : process.argv.includes("--list=merge2") ? MERGE2 : process.argv.includes("--list=merge") ? MERGE : process.argv.includes("--before") ? BEFORE : SHOTS);
+        process.argv.includes("--list=t337map") ? T337MAP : process.argv.includes("--list=t328map") ? T328MAP : process.argv.includes("--list=wave4map") ? WAVE4MAP : process.argv.includes("--list=t6map") ? T6MAP : process.argv.includes("--list=l3") ? L3 : process.argv.includes("--list=r3price") ? R3PRICE : process.argv.includes("--list=r3sliders-before") ? R3SLIDERS_BEFORE : process.argv.includes("--list=r3sliders") ? R3SLIDERS : process.argv.includes("--list=r3ui") ? R3UI : process.argv.includes("--list=r2fix") ? R2FIX : process.argv.includes("--list=r2tourism") ? R2TOURISM : process.argv.includes("--list=r2hub") ? R2HUB : process.argv.includes("--list=r2views") ? R2VIEWS : process.argv.includes("--list=r2sf") ? R2SF : process.argv.includes("--list=uiaudit") ? UIAUDIT : process.argv.includes("--list=plantext") ? PLANTEXT : process.argv.includes("--list=r2b") ? R2B : process.argv.includes("--list=r1f") ? R1F : process.argv.includes("--list=polish") ? POLISH : process.argv.includes("--list=icons2") ? ICONS2 : process.argv.includes("--list=tiers") ? TIERS : process.argv.includes("--list=icons") ? ICONS : process.argv.includes("--list=tips") ? TIPS616 : process.argv.includes("--list=t142") ? T142 : process.argv.includes("--list=intuitive") ? INTUITIVE : process.argv.includes("--list=merge2") ? MERGE2 : process.argv.includes("--list=merge") ? MERGE : process.argv.includes("--before") ? BEFORE : SHOTS);
       return 0;
     }
     const styleFails = styleFailures();

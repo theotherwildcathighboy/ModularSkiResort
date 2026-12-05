@@ -9,6 +9,10 @@
 // Contract 74 (T328): relief = the live:// URL of TrailMapReliefSystem's texture of this box ("" while it has none: the UI draws the cells);
 // the hub asks for it whenever the box moves or the map opens (trees and water may have changed). Trigger trailMapReliefFailed: the UI
 // could not show the image (error or no load in time); the relief system logs one line and the cells draw for the rest of the load.
+// Contract 75 (T337): relief is the URL while the relief is on (not only when the texture holds this box); reliefMinX / reliefMinZ /
+// reliefSizeM = the box the texture holds (size 0 before the first build: the UI draws plain paper), so the UI places the image by its own
+// box and a box change shows the old image in place until the new one lands (the T328 cells flash is gone); reliefLayers = what it draws
+// for the legend (1 forest, 2 water). The hub polls the relief system before it writes, so the upload and its box reach the UI together.
 // Trigger trailMapOpen(bool). Labels on the map send the existing focusRun / focusLift. The map closes with the hub.
 // Built only while open and observed: on a stats or trail change, at most every RebuildFrames; the hillshade only when the box moved.
 // Reads on the main thread at UIUpdate (stats rows, TrailSystem's cache, the catalog's outlines, the terrain heights); writes nothing.
@@ -149,8 +153,10 @@ namespace SkiResortMod.Systems
             long sig = ((long)m_Stats.RunsRevision * 73856093L) ^ ((long)m_Stats.RunLiveRevision * 19349663L) ^ ((long)m_Stats.LiftsRevision * 83492791L) ^
                        ((long)(trails != null ? trails.Version : 0) << 32) ^ m_SelectedResort.Index ^ ((long)m_SelectedResort.Version << 20);
             int frame = UnityEngine.Time.frameCount;
-            // T328: the relief texture of this box got built (or turned off): push the URL (one re-serialize per build, not per frame)
+            // T328: the relief texture of this box got built (or turned off): push the URL (one re-serialize per build, not per frame).
+            // T337: Poll first, so a build that finished on the workers is uploaded now and its box goes out in this frame's push.
             TrailMapReliefSystem relief = Relief;
+            relief?.Poll();
             if (relief != null && relief.Revision != m_MapReliefRevision)
             {
                 m_MapReliefRevision = relief.Revision;
@@ -392,9 +398,19 @@ namespace SkiResortMod.Systems
             writer.Write(TrailMapRules.ShadeCells);
             writer.PropertyName("shade");
             writer.Write(ready ? m_MapShade ?? "" : "");
-            string reliefUrl = ready && m_MapSize > 0f ? Relief?.UrlFor(m_MapMin, m_MapSize) ?? "" : "";
+            TrailMapReliefSystem reliefSys = ready && m_MapSize > 0f ? Relief : null;
+            string reliefUrl = reliefSys?.Url ?? "";
+            bool reliefOn = reliefUrl.Length > 0;
             writer.PropertyName("relief");
             writer.Write(reliefUrl);
+            writer.PropertyName("reliefMinX");
+            writer.Write(Fin(reliefOn ? reliefSys.ShownMin.x : 0f));
+            writer.PropertyName("reliefMinZ");
+            writer.Write(Fin(reliefOn ? reliefSys.ShownMin.y : 0f));
+            writer.PropertyName("reliefSizeM");
+            writer.Write(Fin(reliefOn ? reliefSys.ShownSize : 0f));
+            writer.PropertyName("reliefLayers");
+            writer.Write(reliefOn ? reliefSys.Layers : 0);
             writer.PropertyName("trails");
             int nt = ready ? m_MapTrails.Count : 0;
             writer.ArrayBegin((uint)nt);

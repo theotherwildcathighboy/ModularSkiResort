@@ -1208,6 +1208,8 @@ namespace SkiResortMod
                 { "SkiResort.Hub.TRAIL_MAP_LEGEND[Natural]", "Natural" },
                 { "SkiResort.Hub.TRAIL_MAP_LEGEND[Closed]", "Closed" },
                 { "SkiResort.Hub.TRAIL_MAP_LEGEND[Bowl]", "Bowl" },
+                { "SkiResort.Hub.TRAIL_MAP_LEGEND[Forest]", "Forest" },
+                { "SkiResort.Hub.TRAIL_MAP_LEGEND[Water]", "Water" },
                 { "SkiResort.Hub.TRAIL_MAP_NORTH", "N" },
                 { "SkiResort.Hub.TRAIL_MAP_NOTE[Loading]", "Drawing the map" },
                 { "SkiResort.Hub.TRAIL_MAP_NOTE[Empty]", "No trails or lifts in this ski area yet." },

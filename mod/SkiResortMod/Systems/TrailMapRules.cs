@@ -13,7 +13,8 @@
 // * Stretches / SnowMarks: the runs of equal-length snow segments (TrailSnowModel.Flags) that carry one TrailSnowRules.Seg* bit: the thin
 //   stretches (SegBare while some of the trail still has snow) and the icy ones, for the run tooltip and the map's marks.
 // * ReliefColor / ReliefPixelOf / ForestShares / ForestAt (T328, R3 + R4): the same relief per pixel for one texture (no steps, the snow
-//   tint continuous through the band colors), the forest tint from tree counts and water. Burst-safe (TrailMapReliefSystem's jobs).
+//   tint continuous through the band colors, T337: through the shadow floor ShadowCurve), the forest tint from tree counts (T337:
+//   a blurred density, soft-edged stands) and water. Burst-safe (TrailMapReliefSystem's jobs).
 // Pure: System, System.Collections.Generic, System.Text, Unity.Mathematics. Linked into tests/TrailBatch (TB-M).
 
 using System.Collections.Generic;
@@ -285,9 +286,18 @@ namespace SkiResortMod.Systems
         /// <summary>Forest density cells per side at most (the tree count grid the pixels sample bilinearly; ForestCellsFor).</summary>
         public const int ForestCells = 512;
 
-        /// <summary>Trees per hectare that read as full forest (UNVERIFIED against vanilla forests: the game slot tunes it). A denser cell
-        /// clamps to 1.</summary>
-        public const float ForestFullPerHa = 100f;
+        /// <summary>T337: forest is drawn as stands, the way a printed resort map draws it, from the tree density (trees per hectare after
+        /// a Gaussian blur of ForestBlurM): none under ForestEdgePerHa, full from ForestFullPerHa, a smoothstep between (a soft edge).
+        /// Derived from the vanilla crown of the adult spruce, the snow map conifer (prefab dump, RenderPrefab "SpruceTreeAdult01 Mesh"
+        /// m_Bounds 9.4 x 8.1 m, an ellipse of 60.2 m2 crown; the adult pine is 91.3 m2): full at 60 % crown cover (0.6 x 10,000 / 60.2 = 100 per
+        /// ha, a closed stand), none under 20 % (33 per ha, open woodland: scattered trees stay snow). T337-REPORT item 1.</summary>
+        public const float ForestFullPerHa = 100f, ForestEdgePerHa = 33f;
+
+        /// <summary>The blur radius (Gaussian sigma, m) of the tree density. A lone tree peaks at 1 / (2 pi sigma^2) = 11 trees per ha,
+        /// under ForestEdgePerHa, so single trees never speckle; a 30 m trail through a 150 per ha stand keeps 32 per ha at its center,
+        /// under the edge too, so a trail cuts the stand cleanly. ForestKernelMaxCells caps the kernel (Burst job cost).</summary>
+        public const float ForestBlurM = 12f;
+        public const int ForestKernelMaxCells = 8;
 
         /// <summary>The shadow hue (trailMapRules.ts SHADE_SHADOW) and the three snow tints by height (SHADE_SNOW): valley, middle, summit.
         /// T328 lightened the valley (WAVE4 open call 6: flat valley ground read darker than the paper strip). The middle is the valley-to-
@@ -319,15 +329,28 @@ namespace SkiResortMod.Systems
             return s <= 0.5f ? math.lerp(valley, middle, s * 2f) : math.lerp(middle, summit, (s - 0.5f) * 2f);
         }
 
-        /// <summary>The forest share (0..1) of a cell with <paramref name="trees"/> trees and side <paramref name="cellM"/> m.</summary>
-        public static float ForestShare(float trees, float cellM) =>
-            cellM > 0f ? math.saturate(trees / (cellM * cellM / 10000f * ForestFullPerHa)) : 0f;
+        /// <summary>The forest cover (0..1) of a tree density in trees per hectare: smoothstep from ForestEdgePerHa to ForestFullPerHa.</summary>
+        public static float ForestCover(float perHa) => math.smoothstep(ForestEdgePerHa, ForestFullPerHa, perHa);
 
-        /// <summary>One pixel as RGB 0..255: the shadow hue toward the snow tint by the relief tone, the forest tint, then water.
-        /// <paramref name="dzdx"/> rise to the east, <paramref name="dzdy"/> rise to the north (m per m).</summary>
+        /// <summary>T337, the shadow floor (T328 open call 2): tones under ToneKnee bend up toward ToneFloor, so the steepest shadow face is
+        /// a slate gray-blue (the shadow hue a quarter of the way to the snow), never the bare shadow hue; tones from the knee up are
+        /// unchanged (flat ground, lit faces, the paper-light valley). floor + (knee - floor) x (t / knee)^p with p = knee / (knee - floor):
+        /// continuous and with slope 1 at the knee (no visible step), rising everywhere. trailMapRules.ts shadeTone holds the same curve.</summary>
+        public const float ToneFloor = 0.25f, ToneKnee = 0.55f;
+
+        public static float ShadowCurve(float tone)
+        {
+            float t = math.saturate(tone);
+            if (t >= ToneKnee)
+                return t;
+            return ToneFloor + (ToneKnee - ToneFloor) * math.pow(t / ToneKnee, ToneKnee / (ToneKnee - ToneFloor));
+        }
+
+        /// <summary>One pixel as RGB 0..255: the shadow hue toward the snow tint by the relief tone (through ShadowCurve), the forest
+        /// tint, then water. <paramref name="dzdx"/> rise to the east, <paramref name="dzdy"/> rise to the north (m per m).</summary>
         public static float3 ReliefColor(float dzdx, float dzdy, float hM, float lo, float hi, float forest, float waterDepthM)
         {
-            float tone = math.saturate(ReliefOfGradient(dzdx, dzdy));
+            float tone = ShadowCurve(ReliefOfGradient(dzdx, dzdy));
             float3 c = math.lerp(new float3(ShadowR, ShadowG, ShadowB), SnowTint(HeightShare(hM, lo, hi)), tone);
             float f = math.saturate(forest) * ForestAlpha;
             c = math.lerp(c, c * (new float3(ForestR, ForestG, ForestB) / 255f), f);
@@ -351,9 +374,9 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The forest grid's side in meters per cell: about ForestCellM whatever the box (a fixed world size keeps the count noise
-        /// the same at every scale), between ForestMinCells and ForestCells per side. 8 m keeps a 30 m trail corridor through a forest
-        /// visible after the 3 x 3 pass (24 m cells blurred it away in the TB-M9 picture); the count noise of so few trees per cell reads
-        /// as a stipple, the research mock C look.</summary>
+        /// the same at every scale), between ForestMinCells and ForestCells per side. 8 m is fine enough for the ForestBlurM kernel (1.5
+        /// cells), so a 30 m trail corridor through a stand stays open (T337: the T328 3 x 3 pass over raw 8 m counts drew every lone tree
+        /// as a full square, the game slot's speckle).</summary>
         public const float ForestCellM = 8f;
         public const int ForestMinCells = 8;
 
@@ -385,31 +408,57 @@ namespace SkiResortMod.Systems
             return math.lerp(a, b, ty);
         }
 
-        /// <summary>Tree counts per cell (<paramref name="counts"/>) to forest shares in <paramref name="shares"/> (both cells x cells): one
-        /// 3 x 3 box pass (edge cells average the neighbors they have: a forest edge spreads over one cell, the count noise calms), then
-        /// ForestShare at <paramref name="cellM"/>.</summary>
-        public static void ForestShares<T>(ref T counts, ref T shares, int cells, float cellM) where T : struct, IFloatGrid
+        /// <summary>Tree counts per cell (<paramref name="counts"/>, cells x cells, side <paramref name="cellM"/> m) to forest cover 0..1 in
+        /// <paramref name="shares"/> (T337): a separable Gaussian blur of ForestBlurM (the kernel renormalized at the grid edge, so the box
+        /// edge does not thin the forest), the blurred count as trees per hectare, then ForestCover. <paramref name="counts"/> is the scratch
+        /// of the second pass: it holds the blurred count afterward, not the raw one. Returns how many cells are at least half forest.</summary>
+        public static int ForestShares<T>(ref T counts, ref T shares, int cells, float cellM) where T : struct, IFloatGrid
         {
-            for (int r = 0; r < cells; r++)
-                for (int c = 0; c < cells; c++)
+            if (cells <= 0 || !(cellM > 0f))
+                return 0;
+            float sigma = math.max(ForestBlurM / cellM, 0.3f);
+            int radius = math.clamp((int)math.ceil(2.5f * sigma), 1, ForestKernelMaxCells);
+            BlurPass(ref counts, ref shares, cells, sigma, radius, true);    // rows: counts -> shares
+            BlurPass(ref shares, ref counts, cells, sigma, radius, false);   // columns: shares -> counts
+            float perHa = 10000f / (cellM * cellM);
+            int forested = 0;
+            for (int i = 0; i < cells * cells; i++)
+            {
+                float cover = ForestCover(counts.Get(i) * perHa);
+                shares.Set(i, cover);
+                if (cover >= 0.5f)
+                    forested++;
+            }
+            return forested;
+        }
+
+        /// <summary>One direction of the Gaussian blur, from <paramref name="src"/> into <paramref name="dst"/>. The weights exp(-k^2 / 2 s^2)
+        /// come from a recurrence (w(k+1) = w(k) x q r^k), so no table and no exp per tap: Burst-safe and allocation free.</summary>
+        private static void BlurPass<T>(ref T src, ref T dst, int cells, float sigma, int radius, bool alongRow) where T : struct, IFloatGrid
+        {
+            float q = math.exp(-1f / (2f * sigma * sigma)), r2 = q * q;
+            for (int a = 0; a < cells; a++)
+                for (int b = 0; b < cells; b++)
                 {
-                    float sum = 0f;
-                    int n = 0;
-                    for (int dr = -1; dr <= 1; dr++)
+                    int at = alongRow ? a * cells + b : b * cells + a;   // alongRow: a = row, b = column; else a = column, b = row
+                    float sum = src.Get(at), wsum = 1f, w = 1f, g = q;
+                    for (int k = 1; k <= radius; k++)
                     {
-                        int rr = r + dr;
-                        if (rr < 0 || rr >= cells)
-                            continue;
-                        for (int dc = -1; dc <= 1; dc++)
+                        w *= g;
+                        g *= r2;
+                        int lo = b - k, hi = b + k;
+                        if (lo >= 0)
                         {
-                            int cc = c + dc;
-                            if (cc < 0 || cc >= cells)
-                                continue;
-                            sum += counts.Get(rr * cells + cc);
-                            n++;
+                            sum += w * src.Get(alongRow ? a * cells + lo : lo * cells + a);
+                            wsum += w;
+                        }
+                        if (hi < cells)
+                        {
+                            sum += w * src.Get(alongRow ? a * cells + hi : hi * cells + a);
+                            wsum += w;
                         }
                     }
-                    shares.Set(r * cells + c, ForestShare(sum / n, cellM));
+                    dst.Set(at, sum / wsum);
                 }
         }
 
