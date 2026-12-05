@@ -61,6 +61,24 @@ namespace SkiResortMod.Systems
         }
     }
 
+    /// <summary>The load adoption's wait for the lift loops (SkiRiderSystem.Adopt): adopt once a loop is known, or after MaxFrames frames
+    /// of THIS load (ten seconds). T350: the wait used the session-long frame counter, so every load after the first of a session adopted
+    /// on its first frame with no loop known (slot 2: "0 lifts known"; chair riders without a lift until the next loop refresh, and the
+    /// party rebuild without lifts). OnLoad restarts it. tests/LiftBatch T350-ADOPT.</summary>
+    public struct AdoptWait
+    {
+        public const int MaxFrames = 600;
+        public int Frames;
+
+        public void OnLoad() => Frames = 0;
+
+        public bool Tick(int loopsKnown)
+        {
+            Frames++;
+            return loopsKnown > 0 || Frames >= MaxFrames;
+        }
+    }
+
     public static class SkiCustodyRules
     {
         public const int StateCount = 5;

@@ -14,7 +14,9 @@
 //              (TakeIntoLineHome, HomeWait); members in that line join it; when every member in custody waits there, or after the regroup
 //              cap, all are released in ONE frame at the base walk lanes (today's spot), each with its practice day (HomePractice).
 //   load       (step 5) nothing is saved: Adopt rebuilds parties from the day riders of one household at one lodge
-//              (SkiPartyRules.GroupByHousehold); a skier adopted on a run joins its household's party when TakeIntoLine brings it back.
+//              (SkiPartyRules.GroupByHousehold); a skier adopted on a run joins its household's party when TakeIntoLine brings it back,
+//              or forms one with another member of the save still in custody (SkiPartyRules.Rejoin, T350).
+//   off        (T350) families switched off (DevParties): every party ends, no regroup wait, no rebuild, no rejoin.
 // Main thread. Memory only.
 
 using System;
@@ -140,7 +142,7 @@ namespace SkiResortMod.Systems
                 LeaveParty(gone);
             if (!m_Parties.ContainsKey(p.Id))
                 return true;   // one member left: a solo
-            switch (SkiPartyRules.Regroup(readyHere, elsewhere, p.Waiting ? p.WaitSince : now, now))
+            switch (SkiPartyRules.Regroup(readyHere, elsewhere, p.Waiting ? p.WaitSince : now, now, m_PartiesOn))
             {
                 case RegroupDecision.Board:
                     EndWait(p, now);
@@ -178,7 +180,7 @@ namespace SkiResortMod.Systems
             p.Waiting = false;
             if (m_WaitSamples.Count >= WaitSampleCap)
                 m_WaitSamples.RemoveAt(0);
-            m_WaitSamples.Add(now - p.WaitSince);
+            m_WaitSamples.Add(SkiPartyRules.WaitSample(p.WaitSince, now));   // T350: the wait for the members ends at the cap
         }
 
         /// <summary>A regroup timeout: the members not ready in this line leave the party for good (they ride on as solos).</summary>
@@ -418,36 +420,50 @@ namespace SkiResortMod.Systems
         // ================================================================ load (step 5)
 
         private readonly HashSet<Entity> m_AdoptedSkiers = new HashSet<Entity>();   // skiers adopted on a run at the load, not yet back
-        private readonly Dictionary<(Entity, Entity), Entity> m_RejoinWaiting = new Dictionary<(Entity, Entity), Entity>();
-        private int m_PartiesRebuilt, m_PartyRejoin;
+        // T350: every creature of the save in custody at the load, by household (line, chair and holding riders from Adopt, skiers on a
+        // run from NoteAdoptedSkier). A skier of the save that comes back into a line looks here for the rest of its family.
+        private readonly Dictionary<Entity, List<(Entity Body, bool Skier)>> m_LoadHouseholds = new Dictionary<Entity, List<(Entity, bool)>>();
+        private int m_PartiesRebuilt, m_PartyRejoin, m_PartyRejoinAlone;
 
         private void ForgetPartyLoad()
         {
             m_AdoptedSkiers.Clear();
-            m_RejoinWaiting.Clear();
-            m_PartiesRebuilt = m_PartyRejoin = 0;
+            m_LoadHouseholds.Clear();
+            m_PartiesRebuilt = m_PartyRejoin = m_PartyRejoinAlone = 0;
+        }
+
+        private void NoteLoadMember(Entity body, Entity household, bool skier)
+        {
+            if (household == Entity.Null)
+                return;
+            if (!m_LoadHouseholds.TryGetValue(household, out List<(Entity, bool)> list))
+                m_LoadHouseholds[household] = list = new List<(Entity, bool)>(2);
+            list.Add((body, skier));
         }
 
         /// <summary>Adopt's party rebuild (no saved data, owner call 4): the day riders of one household at one lodge form one party
-        /// (SkiPartyRules.GroupByHousehold); its deadline is the members' earliest.</summary>
+        /// on one lift (SkiPartyRules.GroupByHousehold); its deadline is the members' earliest. Families off (DevParties): no party (T350).</summary>
         private void RebuildParties()
         {
             var riders = new List<Rider>();
-            var keys = new List<(int, int, bool)>();
+            var keys = new List<(int, int, int, bool)>();
             var households = new List<Entity>();
             foreach (Rider r in m_Riders.Values)
             {
                 if (!r.Day || PartyOf(r.Body) != 0)
                     continue;
                 Entity h = HouseholdOf(r.Body);
+                NoteLoadMember(r.Body, h, false);
                 riders.Add(r);
                 households.Add(h);
-                keys.Add((h.Index, r.Lodge.Index, true));
+                keys.Add((h.Index, r.Lodge.Index, r.Host.Index, true));   // T350: one lift (Host = its base station)
             }
             if (riders.Count < 2)
                 return;
             var ids = new int[riders.Count];
-            int n = SkiPartyRules.GroupByHousehold(keys, ids);
+            int n = SkiPartyRules.GroupByHousehold(keys, ids, m_PartiesOn);
+            if (!m_PartiesOn)
+                Mod.Log.Info("Riders [party]: families are switched off (bridge rider parties): no family rebuilt from the save, every rider rides solo");
             if (n == 0)
                 return;
             var made = new Dictionary<int, Party>();
@@ -470,38 +486,94 @@ namespace SkiResortMod.Systems
             Mod.Log.Info($"Riders [party]: {n} famil{(n == 1 ? "y" : "ies")} rebuilt from the save by household and lodge (no saved data)");
         }
 
-        /// <summary>TakeIntoLine's step 5: a skier adopted on a run at the load joins its household's party at this lodge (or forms one
-        /// with another such skier of its household that came back before it).</summary>
+        /// <summary>NoteAdoptedSkier's step 5 half: a skier on a run at the load is a member of the save (T350).</summary>
+        private void NoteLoadSkier(Entity creature) => NoteLoadMember(creature, HouseholdOf(creature), true);
+
+        /// <summary>TakeIntoLine's step 5: a skier adopted on a run at the load joins its household's party at this lodge, or forms one
+        /// with another member of its household from the save that is still in custody without a party (SkiPartyRules.Rejoin): in a line,
+        /// on a chair or skiing. T350: before, only another skier of the save that was back in a line counted, so a two-member family split
+        /// between a chair and a run at the save (the rebuild leaves the chair member alone) never came together again.</summary>
         private void RejoinParty(Rider r)
         {
             if (!r.Day || PartyOf(r.Body) != 0 || r.Lodge == Entity.Null)
                 return;
             Entity h = HouseholdOf(r.Body);
-            if (h == Entity.Null)
-                return;
-            foreach (Party p in m_Parties.Values)
+            Party existing = null;
+            RejoinPartner kind = RejoinPartner.None;
+            Entity partner = Entity.Null;
+            uint partnerDeadline = r.Deadline;
+            if (h != Entity.Null && m_PartiesOn)
             {
-                if (p.Household != h || p.Lodge != r.Lodge)
+                foreach (Party p in m_Parties.Values)
+                    if (p.Household == h && p.Lodge == r.Lodge)
+                    {
+                        existing = p;
+                        break;
+                    }
+                if (existing == null)
+                    partner = SavePartner(r, h, out kind, out partnerDeadline);
+            }
+            switch (SkiPartyRules.Rejoin(m_PartiesOn, h != Entity.Null, existing != null, kind))
+            {
+                case RejoinAction.Join:
+                    JoinParty(existing, r.Body);
+                    existing.Deadline = SkiPartyRules.EarlierDeadline(existing.Deadline, r.Deadline);
+                    r.Deadline = existing.Deadline;
+                    m_PartyRejoin++;
+                    break;
+                case RejoinAction.Form:
+                {
+                    Party p = NewParty(h, r.Lodge, SkiPartyRules.EarlierDeadline(partnerDeadline, r.Deadline), Math.Min(partner.Index, r.Body.Index));
+                    JoinParty(p, partner);
+                    JoinParty(p, r.Body);
+                    r.Deadline = p.Deadline;
+                    if (m_Riders.TryGetValue(partner, out Rider o))
+                        o.Deadline = p.Deadline;
+                    else if (m_OnCarrier.TryGetValue(partner, out CarrierDay d))
+                    {
+                        d.Deadline = p.Deadline;   // a partner still skiing brings the party deadline back to its next line
+                        m_OnCarrier[partner] = d;
+                    }
+                    m_PartyRejoin += 2;
+                    break;
+                }
+                default:
+                    if (m_PartiesOn)
+                        m_PartyRejoinAlone++;   // nobody of its household from the save is in custody now (or the household is unknown)
+                    return;
+            }
+            if (m_PartyRejoin <= 2)
+                Mod.Log.Info($"Riders [party]: a skier of the save is back with its family at the line ({(existing != null ? "joined a rebuilt party" : $"formed one with a {(kind == RejoinPartner.ReturnedSkier ? "skier" : "rider")} of the save")}), at frame {m_Simulation.frameIndex}");
+        }
+
+        /// <summary>Another member of household <paramref name="h"/> from the save, for lodge r.Lodge, still in custody and in no party: a
+        /// day rider in the table (in a line, on a chair, holding; not on its way home) or a day skier on a run. Null when none.</summary>
+        private Entity SavePartner(Rider r, Entity h, out RejoinPartner kind, out uint deadline)
+        {
+            kind = RejoinPartner.None;
+            deadline = r.Deadline;
+            if (!m_LoadHouseholds.TryGetValue(h, out List<(Entity Body, bool Skier)> members))
+                return Entity.Null;
+            foreach ((Entity body, bool skier) in members)
+            {
+                if (body == r.Body || PartyOf(body) != 0 || !Live(body))
                     continue;
-                JoinParty(p, r.Body);
-                p.Deadline = SkiPartyRules.EarlierDeadline(p.Deadline, r.Deadline);
-                r.Deadline = p.Deadline;
-                m_PartyRejoin++;
-                return;
+                if (m_Riders.TryGetValue(body, out Rider o))
+                {
+                    if (!o.Day || o.Lodge != r.Lodge || o.Leaving || o.HomeWait)
+                        continue;
+                    kind = skier ? RejoinPartner.ReturnedSkier : RejoinPartner.SaveRider;
+                    deadline = o.Deadline;
+                    return body;
+                }
+                if (m_OnCarrier.TryGetValue(body, out CarrierDay d) && d.Day && d.Lodge == r.Lodge && StillOnCarrier(body))
+                {
+                    kind = RejoinPartner.SaveRider;
+                    deadline = d.Deadline;
+                    return body;
+                }
             }
-            var key = (h, r.Lodge);
-            if (m_RejoinWaiting.TryGetValue(key, out Entity other) && other != r.Body && m_Riders.TryGetValue(other, out Rider o) &&
-                o.Day && PartyOf(other) == 0)
-            {
-                m_RejoinWaiting.Remove(key);
-                Party p = NewParty(h, r.Lodge, SkiPartyRules.EarlierDeadline(o.Deadline, r.Deadline), Math.Min(other.Index, r.Body.Index));
-                JoinParty(p, other);
-                JoinParty(p, r.Body);
-                o.Deadline = r.Deadline = p.Deadline;
-                m_PartyRejoin += 2;
-                return;
-            }
-            m_RejoinWaiting[key] = r.Body;
+            return Entity.Null;
         }
 
         // ================================================================ counters
@@ -522,7 +594,9 @@ namespace SkiResortMod.Systems
                    $"\"partyHomes\":{m_PartyHomes},\"partyHomeTimeouts\":{m_PartyHomeTimeouts},";
         }
 
-        private string PartyLoadJson() => $"\"partiesRebuilt\":{m_PartiesRebuilt},\"partyRejoin\":{m_PartyRejoin},";
+        private string PartyLoadJson() =>
+            $"\"partiesRebuilt\":{m_PartiesRebuilt},\"partyRejoin\":{m_PartyRejoin},\"partyRejoinAlone\":{m_PartyRejoinAlone}," +
+            $"\"skiersOfSaveOut\":{m_AdoptedSkiers.Count},";
 
         /// <summary>The families in one phrase for the day log line.</summary>
         private string PartyText() =>
