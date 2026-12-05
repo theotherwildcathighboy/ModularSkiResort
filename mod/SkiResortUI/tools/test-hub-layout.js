@@ -1135,7 +1135,7 @@ async function main() {
       const edgeStates = r.edges.filter((x) => x.fs === 1).map((x) => `${x.state}: ${x.sliders} slider(s), ${x.chips} chip(s), ${x.defaults} default button(s)`);
       console.log(`  price edges (T284, Finances / Income, text scale 1 and 1.25): ${r.edges.length} page state(s)${edgeStates.length ? " [fs 1: " + edgeStates.join("; ") + "]" : ""}`);
       if (r.edges.length === 0 && edgeNames.length > 0) r.fails.push({ scenario: "price edges", what: "no page with a price control: the pass checked nothing" });
-      const mapLine = (x) => `${/European/.test(x.scenario) ? "EU" : "NA"} fs ${x.fs}: ${x.kids.length} box(es) ${x.kids.join(" + ")} = ${x.sum} px, Gameface snap ${x.snapped} in ${x.client} (over ${x.gfOver}), Chrome over ${x.chromeOver}${x.slack != null ? `, slack ${x.slack} px` : ""}`;
+      const mapLine = (x) => `${/European/.test(x.scenario) ? "EU" : "NA"} fs ${x.fs}: ${x.kids.length} box(es) ${x.kids.join(" + ")} = ${x.sum} px, Gameface snap ${x.snapped} in ${x.client} (over ${x.gfOver}), Chrome over ${x.chromeOver}, XS ${x.xsPx} px, M ${x.mPx} px, panel ${x.panelPx} px ${x.dbg}${x.slack != null ? `, slack ${x.slack} px` : ""}`;
       console.log(`  trail map (wave 4, a scroll track or a cut legend row fails): ${r.maps.length ? r.maps.map(mapLine).join("; ") : "not run"}`);
       if (r.maps.length === 0 && mapNames.length > 0) r.fails.push({ scenario: "trail map", what: "no map panel measured: the pass checked nothing" });
       if (r.tips.n === 0 && tipNames.length > 0) r.fails.push({ scenario: "tooltip pass", what: "no tooltip opened: the pass checked nothing" });

@@ -649,7 +649,10 @@
       }
       if (rr.bottom > clip.bottom + 0.5) cut.push(`${nameOf(r)} ends ${Math.round((rr.bottom - clip.bottom) * 10) / 10} px below the map box (clipped)`);
     }
-    out.maps.push({ scenario: name, fs, kids: hs.map((h) => Math.round(h * 100) / 100), sum: Math.round(sum * 100) / 100, snapped, client, chromeOver, gfOver,
+    const hdr = q(".h-panel-header", p);
+    const R2 = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom)].join("-"); };
+    const dbg = { p: R2(p), hdr: R2(hdr), scr: R2(scr), stack: R2(stack), fit: R2(q(cls("mapFit"), p)), frame: R2(q(cls("mapFrame"), p)), legend: R2(q(cls("mapLegend"), p)), more: R2(q(cls("mapMore"), p)), exp: R2(q(cls("mapExportButton"), p)) };
+    out.maps.push({ scenario: name, fs, xsPx: stack ? parseFloat(getComputedStyle(stack).fontSize) : -1, mPx: hdr ? parseFloat(getComputedStyle(hdr).fontSize) : -1, panelPx: Math.round(p.getBoundingClientRect().height), dbg: JSON.stringify(dbg), kids: hs.map((h) => Math.round(h * 100) / 100), sum: Math.round(sum * 100) / 100, snapped, client, chromeOver, gfOver,
       slack: stack ? Math.round((clip.bottom - Math.max(...rows.map((r) => r.getBoundingClientRect().bottom))) * 10) / 10 : null });
     if (chromeOver > 1) fail(`the Scrollable overflows by ${chromeOver} px (a scroll track)`);
     if (kids.length !== 1) fail(`${kids.length} boxes under the Scrollable (Gameface snaps each one; the 2026-12-04 slot at 2160 drew 1178 px in 1176): wrap them in one fixed-height box`);
@@ -702,6 +705,67 @@
       const xr = xb.getBoundingClientRect();
       if (xb.scrollWidth > xb.clientWidth + 1) fail(`the Save as picture button cuts its label (${xb.scrollWidth} px of text in ${xb.clientWidth} px)`);
       if (xr.right > pr.right + 0.5 || xr.left < pr.left - 0.5) fail("the Save as picture button reaches past the panel");
+    }
+    // r9/slot3-map (lead review of 7bd8c80c, the text scale 1.5 shot): the harness is the gate, never the game's fitText (its shrink is unverified):
+    //  (1) no text in the stack (frame, legend, count lines, Save as picture) is clipped by a box that hides overflow, or ellipsized,
+    //  (2) the stat cells do not overlap and the texts of neighbors keep a gap of 3 rem,
+    //  (3) nothing reaches past the panel (the stack, every text, every row, every button),
+    //  (4) the frame and the legend have no empty row and no empty band taller than one row.
+    const remPx = parseFloat(getComputedStyle(document.documentElement).fontSize) || 1;
+    const stackEl = stack || box;
+    const sr = stackEl.getBoundingClientRect();
+    const textRect = (e) => { const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect(); };
+    const ownText = (e) => Array.from(e.childNodes).some((n) => n.nodeType === 3 && n.textContent.trim().length > 0);
+    const ownTextDeep = (e) => qa("*", e).some(ownText) || ownText(e);
+    const inFit = (e) => !!e.closest(cls("mapFit"));
+    const where = (e) => (nameOf(e) || e.tagName.toLowerCase());
+    const texts = qa("*", stackEl).filter((e) => ownText(e) && !inFit(e));
+    let clipped = 0;
+    for (const e of texts) {
+      const tr = textRect(e), label = `${where(e)} "${e.textContent.trim()}"`;
+      if (tr.width < 0.5) continue;
+      const cs = getComputedStyle(e);
+      if (cs.textOverflow === "ellipsis" && e.scrollWidth > e.clientWidth + 1) { fail(`ellipsized text: ${label}`); clipped++; }
+      for (let a = e; a && a !== stackEl.parentElement; a = a.parentElement) {
+        const ac = getComputedStyle(a);
+        if (ac.overflowX !== "visible" || ac.overflowY !== "visible") {
+          const ar = a.getBoundingClientRect();
+          if (tr.right > ar.right + 0.6 || tr.left < ar.left - 0.6) { fail(`cut text: ${label} is ${Math.round((tr.right - ar.right) * 10) / 10} px past the right edge of ${where(a)} [em/char ${Math.round(tr.width / parseFloat(cs.fontSize) / e.textContent.trim().length * 100) / 100}]`); clipped++; break; }
+        }
+        if (a === stackEl) break;
+      }
+      if (tr.right > pr.right + 0.6 || tr.left < pr.left - 0.6) fail(`text past the panel edge: ${label}`);
+    }
+    if (sr.bottom > pr.bottom + 0.6 || sr.right > pr.right + 0.6 || sr.left < pr.left - 0.6) fail(`the stack (${Math.round(sr.left)}..${Math.round(sr.right)} x ${Math.round(sr.top)}..${Math.round(sr.bottom)}) reaches past the panel (${Math.round(pr.right)} x ${Math.round(pr.bottom)}): clipped or a scroll track in game`);
+    for (const e of qa(`${cls("mapStatRow")}, ${cls("mapLegendRow")}, ${cls("mapMoreItem")}, ${cls("mapExportRow")}, ${cls("mapExportNote")}, ${cls("mapExportButton")}`, stackEl)) {
+      const r = e.getBoundingClientRect();
+      if (r.right > pr.right + 0.6 || r.bottom > pr.bottom + 0.6 || r.bottom > sr.bottom + 0.6 || r.left < pr.left - 0.6) fail(`${where(e)} reaches past the panel (right ${Math.round(r.right)} of ${Math.round(pr.right)}, bottom ${Math.round(r.bottom)} of ${Math.round(pr.bottom)})`);
+    }
+    // (2) the stat cells, row by row
+    for (const rowEl of qa(cls("mapStatRow"), stackEl)) {
+      const cells = qa(cls("mapStat"), rowEl);
+      for (let i = 0; i < cells.length; i++) {
+        const ci = cells[i].getBoundingClientRect();
+        const ti = qa("*", cells[i]).filter(ownText).map(textRect);
+        const right = ti.length ? Math.max(...ti.map((r) => r.right)) : ci.left;
+        if (ti.length < 2) fail(`a stat cell lacks its value or its label (${cells[i].textContent.trim()})`);
+        if (i + 1 < cells.length) {
+          const cn = cells[i + 1].getBoundingClientRect();
+          if (ci.right > cn.left + 0.5) fail(`stat cells overlap: "${cells[i].textContent.trim()}" and "${cells[i + 1].textContent.trim()}"`);
+          const tn = qa("*", cells[i + 1]).filter(ownText).map(textRect);
+          const left = tn.length ? Math.min(...tn.map((r) => r.left)) : cn.left;
+          if (left - right < remPx * 3 - 0.5) fail(`stat texts too close (${Math.round((left - right) / remPx * 10) / 10} rem): "${cells[i].textContent.trim()}" and "${cells[i + 1].textContent.trim()}"`);
+        }
+      }
+    }
+    // (4) empty rows and bands
+    const rowH = parseFloat(getComputedStyle(stackEl).fontSize) * 1.7;
+    for (const e of qa(`${cls("mapLegendRow")}, ${cls("mapStatRow")}`, stackEl)) if (!ownTextDeep(e)) fail(`an empty ${where(e)}`);
+    for (const c of [q(cls("mapFrame"), stackEl), q(cls("mapLegend"), stackEl)]) {
+      if (!c) continue;
+      const cr = c.getBoundingClientRect();
+      const last = Math.max(...qa("*", c).filter(ownText).map((e) => textRect(e).bottom));
+      if (cr.bottom - last > rowH + 0.5) fail(`an empty band of ${Math.round(cr.bottom - last)} px under the last text of ${where(c)} (more than one row, ${Math.round(rowH)} px)`);
     }
     const sel = H().get("selectedResort");
     const row = (H().get("resorts") || []).find((r) => r.sign && sel && r.sign.index === sel.index);

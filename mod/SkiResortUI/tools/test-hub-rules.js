@@ -2006,7 +2006,7 @@ function run(srcDir) {
     // T-map.10: the map opens at the left screen edge, clear of the fly-to target (the hub is at the right edge).
     const tm = fs.readFileSync(path.join(srcDir, "hub", "TrailMap.tsx"), "utf8");
     eq("T-map.10 initial position x 0.02", /TRAIL_MAP_INITIAL_POSITION = \{ x: 0\.02,/.test(tm), true);
-    eq("T-map.11 the legend has four fixed rows (T337: forest and water; P3a: the services row)", (tm.match(/className=\{styles\.mapLegendRow\}/g) || []).length, 4);
+    eq("T-map.11 the legend draws one row per entry of legendRows (r9 slot3-map: no fixed four rows, no empty row; T337 forest and water and P3a services are items)", [(tm.match(/className={styles.mapLegendRow}/g) || []).length, tm.includes("rows.map((n, r) =>"), tm.includes('add("fo"') && tm.includes('add("wa"') && tm.includes("for (const c of services)")], [1, true, true]);
     // T-map.12 (P3a, T348): the map panel's buttons use the hub's flat classes through theme= (no vanilla variant, no vanilla selected
     // look), and the view chips are the hub's chips with its one chosen look (pickerChipOn, as the pickers elsewhere in the hub).
     {
@@ -2254,16 +2254,28 @@ function run(srcDir) {
       [BIND.HUB_CONTRACT, /HubContract = 81;/.test(rdCs("SkiResortHubUISystem.cs"))], [81, true]);
     // the picture's side: the panel fits the screen at every text scale 1.0 .. 1.5 at 1080 and 2160 (the screen height in rem; the harness measures the real
     // values at 1080, 1440 and 2160, here the formula's bounds)
+    const lays = [{ legendRows: 3, moreLines: 0 }, { legendRows: 5, moreLines: 2 }];
     const sides = [];
-    for (const view of [900, 1040, 1080, 1440, 2160]) for (const f of [1, 1.25, 1.5]) sides.push([view, f, TM.mapSideRem(view, f)]);
-    const fitsAll = sides.every(([view, f, sd]) => sd >= TM.MAP_SIDE_MIN_REM && sd <= TM.MAP_SIDE_REM
-      && (sd === TM.MAP_SIDE_MIN_REM || sd + 24 + TM.mapPanelOtherRem(f) <= view + 1));
-    eq("T-slot3.6 mapSideRem: between the minimum and 520, and (above the minimum) side + margin + the panel's other parts fit the screen height at every text scale",
-      [fitsAll, TM.mapSideRem(2160, 1.5), TM.mapSideRem(0, 1.5),
-        TM.mapSideRem(1200, 1.5) < TM.mapSideRem(1200, 1)], [true, 520, 520, true]);
-    eq("T-slot3.6b the panel's formula is the stack's CSS: 50 rem + 17.9 em + 74 rem * s (hub.module.scss .mapStack and TrailMap.tsx's inline height)",
-      [/calc\(\$\{50 \+ side\}rem \+ 17\.9em \+ 74rem \* var\(--fontScale\)\)/.test(mapTsx), /calc\(570rem \+ 17\.9em \+ 74rem \* var\(--fontScale\)\)/.test(rd("hub", "hub.module.scss")),
-        Math.round(TM.mapStackOtherRem(1)), Math.round(TM.mapStackOtherRem(1.5))], [true, true, 50 + Math.round(17.9 * 12) + 74, 50 + Math.round(17.9 * TM.xsFontRem(1.5)) + 111]);
+    for (const view of [900, 1040, 1080, 1440, 2160]) for (const f of [1, 1.25, 1.5]) for (const lay of lays) sides.push([view, f, lay, TM.mapSideRem(view, f, lay)]);
+    const fitsAll = sides.every(([view, f, lay, sd]) => sd >= TM.MAP_SIDE_MIN_REM && sd <= TM.MAP_SIDE_REM
+      && (sd === TM.MAP_SIDE_MIN_REM || sd + TM.MAP_PANEL_MARGIN_REM + TM.mapPanelOtherRem(f, lay) <= view + 1));
+    eq("T-slot3.6 mapSideRem: between the minimum and 520, and (above the minimum) side + the panel's other parts fit the panel's cap at every text scale and layout",
+      [fitsAll, TM.mapSideRem(2160, 1.5, lays[0]), TM.mapSideRem(0, 1.5, lays[1]),
+        TM.mapSideRem(1200, 1.5, lays[1]) < TM.mapSideRem(1200, 1, lays[1]), TM.mapSideRem(1080, 1.5, lays[0]) > TM.mapSideRem(1080, 1.5, lays[1])], [true, 520, 520, true, true]);
+    const sp = TM.mapStackParts(1, lays[0]);
+    eq("T-slot3.6b the stack's formula is the CSS: rem + em + 74 rem * s (TrailMap.tsx's inline height from mapStackParts, the .mapStack fallback = text scale 1, side 520, 3 legend rows, no count line)",
+      [mapTsx.includes("calc(${parts.rem + side}rem + ${Math.round(parts.em * 100) / 100}em + ${parts.fsRem}rem * var(--fontScale))"),
+        rd("hub", "hub.module.scss").includes(`calc(${sp.rem + 520}rem + ${Math.round(sp.em * 100) / 100}em + ${sp.fsRem}rem * var(--fontScale))`)],
+      [true, true]);
+    // r9 slot3-map lead review: the stats take two columns above text scale 1.05, the legend flows by width, no empty row
+    const words = [4, 14, 14, 12, 7, 6, 4, 9, 4, 6, 11, 11];
+    eq("T-slot3.10 stats: four columns up to 1.05, three above it (three rows, 2.4 em a row); the legend's rows hold every item, none empty, more rows at a larger scale",
+      [[1, 1.05, 1.25, 1.5].map(TM.mapStatCols), [1, 1.5].map(TM.mapStatRows), TM.mapStatRowEm(1.5),
+        [1, 1.25, 1.5].map((f) => TM.legendRows(words, f)).map((r) => [r.reduce((x, y) => x + y, 0), r.every((n) => n > 0)]), TM.legendRows([], 1.5),
+        TM.legendRows(words, 1).length <= TM.legendRows(words, 1.25).length && TM.legendRows(words, 1.25).length <= TM.legendRows(words, 1.5).length && TM.legendRows(words, 1.5).length > TM.legendRows(words, 1).length],
+      [[4, 4, 3, 3], [2, 3], 2.4, [[12, true], [12, true], [12, true]], [], true]);    eq("T-slot3.11 TrailMap.tsx lays out from those rules: the Legend gets the rows, the Frame the columns, the count lines are one box each and only when not zero",
+      [mapTsx.includes("legendRows(legend.map"), mapTsx.includes("cols={mapStatCols(tscale)}"), mapTsx.includes("moreLines > 0 && ("), mapTsx.includes("{lost > 0 && <div className={styles.mapMoreItem}>")],
+      [true, true, true, true]);
     const nr = TM.panoCompassNReach();
     eq("T-slot3.7 compass: the N glyph stays inside the disc at every turn (farthest corner at least 2 rem inside the inner radius), the poster's N too",
       [nr.reach <= nr.inner - 2, Math.round(nr.reach * 10) / 10, nr.inner], [true, 13.5, 17]);

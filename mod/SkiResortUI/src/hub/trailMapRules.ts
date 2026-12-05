@@ -885,16 +885,75 @@ export function frameFacts(row: FrameRowIn | null | undefined, liftsComplete: nu
 export function xsFontRem(fs: number): number { const s = fs > 0 ? fs : 1; return 12 * s + (s - 1) * 1.15 * 12; }
 export function mFontRem(fs: number): number { const s = fs > 0 ? fs : 1; return 14 * s + 2 + (s - 1) * 1.05 * 14; }
 
-/** The picture's side in rem, 520 at most: what the panel leaves of the screen. The stack's other parts are 50 rem + 17.9 em + 74 rem * s
- *  (hub.module.scss .mapStack: the same sum), the panel header 22 rem + 1.5 M (measured in the harness: 44 rem at s 1, 58 at 1.5, M = 16 and
- *  24 there), the panel's own padding and border 14 rem and a margin of 24 rem. At least MAP_SIDE_MIN_REM so the picture stays a picture.
- *  viewRem is the screen height in rem (innerHeight / the root font size: the game's rem follows the screen WIDTH, so a wide screen has less). */
+/** r9 slot3-map (lead review of 7bd8c80c): the panel's parts at a large text scale. The stack is ONE fixed-height box (PIPELINE "second
+ *  cs2/ui Panel holds ONE fixed-height box"), so every part's height is a formula of the text scale and of what the panel shows, never a
+ *  measured size (Gameface size reads lag a drawn frame):
+ *  - the stats: four cells in a row up to text scale 1.05, three cells in a row above it (three rows), so every value and label shows whole
+ *    with a gap (no fitText: its shrink is unverified in game, the harness is the gate);
+ *  - the legend: the items flow into as many rows as their estimated widths need (legendRows), no empty row under them;
+ *  - the count lines: one line for each count that is not zero;
+ *  - the note under Save as picture: two lines, as before.
+ *  The harness measures the real result: test-hub-layout mapPass. */
 export const MAP_SIDE_REM = 520;
-export const MAP_SIDE_MIN_REM = 220;
-export function mapStackOtherRem(fs: number): number { const s = fs > 0 ? fs : 1; return 50 + 17.9 * xsFontRem(s) + 74 * s; }
-export function mapPanelOtherRem(fs: number): number { return 22 + 1.5 * mFontRem(fs) + 14 + mapStackOtherRem(fs); }
-export function mapSideRem(viewRem: number, fs: number): number {
+export const MAP_SIDE_MIN_REM = 150;
+/** the panel's most height: the screen less this margin (the harness's .h-panel max-height: 100% - 120rem, the model of the game's panel) */
+export const MAP_PANEL_MARGIN_REM = 120;
+export const MAP_INNER_REM = 536;                 // the stack is 548 rem wide, the frame and the legend pad 6 rem on each side
+export const STAT_COLS_WIDE = 4;
+export const STAT_COLS_NARROW = 3;
+export const STAT_WIDE_MAX_FS = 1.05;             // above this text scale the stats take two columns
+export const STAT_ROW_EM_WIDE = 3;                // value 1.4em x 1.3 plus label 0.85em x 1.3 (.mapStatRow)
+export const STAT_ROW_EM_NARROW = 2.4;            // value 1.2em x 1.2 plus label 0.75em x 1.2 (.mapStatRowNarrow)
+export const LEGEND_ROW_EM = 1.5;                 // .mapLegendRow
+export const MORE_LINE_EM = 1.6;                  // .mapMoreItem
+export const NOTE_EM = 3.4;                       // .mapExportNote, two lines of 1.7em
+export const MAP_CELLS = 8;
+export function mapStatCols(fs: number): number { return fs > STAT_WIDE_MAX_FS ? STAT_COLS_NARROW : STAT_COLS_WIDE; }
+export function mapStatRows(fs: number): number { return Math.ceil(MAP_CELLS / mapStatCols(fs)); }
+export function mapStatRowEm(fs: number): number { return mapStatCols(fs) === STAT_COLS_WIDE ? STAT_ROW_EM_WIDE : STAT_ROW_EM_NARROW; }
+
+/** The legend's rows: the items (their text lengths in characters) flow into rows by an estimated width, 0.52 em a character (a little more
+ *  than the measured 0.42 to 0.55 of the harness font: a row that is too full cuts a word, a row that is too empty costs a line) plus 33 rem for the swatch, its
+ *  gap and the gap to the next item. Returns the item count of each row. */
+export const LEGEND_CHAR_EM = 0.52;
+export const LEGEND_ITEM_EXTRA_REM = 33;
+export const LEGEND_EU_MARK_EXTRA_REM = 48;     // the European class marks are wider than the other swatches
+export function legendRows(chars: readonly number[], fs: number, extras?: readonly number[]): number[] {
+  const xs = xsFontRem(fs);
+  const rows: number[] = [];
+  let used = 0;
+  for (let i = 0; i < chars.length; i++) {
+    const w = (extras && extras[i] > 0 ? extras[i] : LEGEND_ITEM_EXTRA_REM) + Math.max(0, chars[i]) * LEGEND_CHAR_EM * xs;
+    if (rows.length === 0 || used + w > MAP_INNER_REM) { rows.push(1); used = w; } else { rows[rows.length - 1]++; used += w; }
+  }
+  return rows;
+}
+
+/** What the panel shows besides the picture: the legend's row count and the number of count lines (0 to 2). */
+export interface MapLayout { legendRows: number; moreLines: number }
+/** The stack's parts: rem + em * (the stack's text size) + 74 rem * the text scale (the view chips row and the two Save as picture rows)
+ *  = the stack's height without the picture. rem: 6 gap under the chips, 17 frame (border, padding, share bar, gap), 7 legend (border,
+ *  padding), 4 slack, 12 the two Save as picture row gaps, 4 above the count lines when there are any. */
+export function mapStackParts(fs: number, lay: MapLayout): { rem: number; em: number; fsRem: number } {
+  return {
+    rem: 6 + 17 + 7 + 4 + 12 + (lay.moreLines > 0 ? 4 : 0),
+    em: mapStatRows(fs) * mapStatRowEm(fs) + lay.legendRows * LEGEND_ROW_EM + lay.moreLines * MORE_LINE_EM + NOTE_EM,
+    fsRem: 74,
+  };
+}
+export function mapStackOtherRem(fs: number, lay: MapLayout): number {
+  const s = fs > 0 ? fs : 1;
+  const p = mapStackParts(s, lay);
+  return p.rem + p.em * xsFontRem(s) + p.fsRem * s;
+}
+/** The panel header: 16 rem of padding and one line of the title (measured in the harness: 39, 50, 59 rem at 1.0, 1.25, 1.5), with 2 rem spare. */
+export function mapHeaderRem(fs: number): number { const s = fs > 0 ? fs : 1; return 18 + 28.5 * s; }
+export function mapPanelOtherRem(fs: number, lay: MapLayout): number { return mapHeaderRem(fs) + mapStackOtherRem(fs, lay); }
+/** The picture's side in rem, 520 at most: what the panel's cap (the screen less MAP_PANEL_MARGIN_REM) leaves. At least MAP_SIDE_MIN_REM so
+ *  the picture stays a picture. viewRem is the screen height in rem (innerHeight / the root font size: the game's rem follows the screen
+ *  WIDTH, so a wide screen has less). */
+export function mapSideRem(viewRem: number, fs: number, lay: MapLayout): number {
   if (!(viewRem > 0)) return MAP_SIDE_REM;
-  const side = viewRem - 24 - mapPanelOtherRem(fs);
+  const side = viewRem - MAP_PANEL_MARGIN_REM - mapPanelOtherRem(fs, lay);
   return Math.floor(Math.max(MAP_SIDE_MIN_REM, Math.min(MAP_SIDE_REM, side)));
 }
