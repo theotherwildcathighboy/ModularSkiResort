@@ -69,6 +69,7 @@ $tabH: calc(24rem * var(--fontScale));
   --hubPanoHalo: rgba(255, 255, 255, 0.72);        // its soft plate (the P0 halo)
   --hubPanoLiftInk: rgba(142, 27, 36, 1);          // a lift name (P0 LiftInk)
   --hubPanoPaper: rgba(244, 239, 226, 0.95);       // a lift pill (P0 Paper)
+  --hubMapTogglePlate: rgba(24, 30, 40, 0.85);     // the Plan / Panorama toggle's plate (the flat buttons' white text reads on it)
   --hubMergeFits: rgb(110, 220, 120);
   --hubMergeTooSmall: rgb(170, 170, 170);
   --hubTrack: rgba(255, 255, 255, 0.08);
@@ -4941,7 +4942,7 @@ $tabH: calc(24rem * var(--fontScale));
 }
 
 // 1.1 panorama P1 (contract 78): the Plan / Panorama toggle, top left inside the map box in both views (trailMapRules mapToggleZone keeps
-// every name off it). The vanilla flat segment buttons on a label plate, so the toggle reads over snow and over a dark sky alike.
+// every name off it). The vanilla flat segment buttons on a dark plate (their white text did not read on a light one over snow).
 .mapViewToggle {
   position: absolute;
   left: 6rem;
@@ -4951,7 +4952,7 @@ $tabH: calc(24rem * var(--fontScale));
   align-items: center;
   padding: 3rem;
   border-radius: 3rem;
-  background-color: var(--hubMapLabelBg);
+  background-color: var(--hubMapTogglePlate);
 }
 
 // The painted panorama: one image over the whole map box (a square 1024 px texture, C# PanoramaSystem).

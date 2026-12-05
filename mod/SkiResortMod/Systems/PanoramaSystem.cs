@@ -302,6 +302,7 @@ namespace SkiResortMod.Systems
                         break;
                     case 2:
                         W.SynthRidges(ref st);
+                        W.FarBand(st);
                         break;
                     case 3:
                         W.Strokes(ref st);

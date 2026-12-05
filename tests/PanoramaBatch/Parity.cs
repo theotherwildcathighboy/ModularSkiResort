@@ -180,6 +180,7 @@ namespace PanoramaBatch
                 wk.ShadeRow(st, y);
             Stamp();
             wk.SynthRidges(ref st);
+            wk.FarBand(st);
             for (int y = 0; y < h; y++)
                 wk.SwathEdgeRow(st, y);
             for (int y = 0; y < h; y++)
