@@ -1251,6 +1251,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.TRAIL_MAP_EXPORT_FMT[MoreLifts]", "{N} more lifts" },
                 { "SkiResort.Hub.TRAIL_MAP_EXPORT_FMT[Ride]", "{M} min" },
                 { "SkiResort.Hub.TRAIL_MAP_EXPORT_FMT[Seats]", "{SEATS}-seat {TYPE}" },
+                { "SkiResort.Hub.TRAIL_MAP_EXPORT_FMT[Season]", "Winter {YEARS}" },
                 { "SkiResort.Hub.LIFT_LAST_RIDE_TIP", "Last ride: day skiers board until then, never after closing. A long lift stops earlier, so its last ride ends within an hour of closing." },
                 { "SkiResort.Hub.CONVERT_FMT[Intro]", "Painted runs in this save: {N}" },
                 { "SkiResort.Hub.CONVERT_FMT[Preparing]", "Planning run {DONE} of {TOTAL}" },

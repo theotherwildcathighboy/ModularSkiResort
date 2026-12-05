@@ -180,6 +180,9 @@ namespace SkiResortMod.Systems
             public string PeakAt = "";
             public double ReleaseMs;
             public float[] Lines, Spots;
+            /// <summary>T352e: the skyline bins (PosterRules.HorizonBins), read from the Skyline pass's row before the buffer goes back; the
+            /// title cartouche looks for free sky with them.</summary>
+            public float[] Horizon, Resort;
             public int Placed, Dropped, Missing;
             public long ZBytes, Bytes;
             public string Folder, Template, Area, Fallback, Path;
@@ -549,6 +552,7 @@ namespace SkiResortMod.Systems
             }
             x.Lines = x.L.OvLines.L.AsArray().ToArray();
             x.Spots = x.L.OvSpots.L.AsArray().ToArray();
+            HorizonOf(x);   // T352e (the job chain keeps every buffer)
             x.Note("paint (jobs)");
             m_XJobsPaintMs = Ms(x.Stamps[s_Stages.Length] - x.Stamps[0]);
             var stages = new System.Text.StringBuilder();
@@ -615,9 +619,10 @@ namespace SkiResortMod.Systems
             var cmd = new List<float>();
             var reserved = new List<float>();
             PosterRules.Lettering lt = PosterRules.LetteringOf(paintH);
+            float4 comp = default;
             if (o.Labels)
             {
-                float4 comp = PosterRules.Compass(cmd, strings, o.North, w, ViewAzimuth(m_XInput), lt.CompassPx);
+                comp = PosterRules.Compass(cmd, strings, o.North, w, ViewAzimuth(m_XInput), lt.CompassPx);
                 reserved.Add(comp.x); reserved.Add(comp.y); reserved.Add(comp.z); reserved.Add(comp.w);
                 if (!m_XSize.Band)
                 {
@@ -634,7 +639,16 @@ namespace SkiResortMod.Systems
                     o.Facts.StatValue[1] = o.HeightText(baseM);
                     o.Facts.StatValue[2] = o.HeightText(summitM - baseM);
                 }
-                PosterRules.Band(o.Facts, m_XSize, strings, cmd);
+                // T352e: the title cartouche in the free sky corner (the band carries the title when none is free), then the band and the
+                // neatline over the whole sheet
+                bool cart = PosterRules.Cartouche(cmd, strings, !string.IsNullOrEmpty(o.Facts.Area) ? o.Facts.Area : o.FallbackArea, o.Title, o.Facts.Season, w,
+                    paintH, x.Horizon, x.Resort, x.Lines, spots, comp, out float4 cbox);
+                if (cart)
+                {
+                    reserved.Add(cbox.x); reserved.Add(cbox.y); reserved.Add(cbox.z); reserved.Add(cbox.w);
+                }
+                PosterRules.Band(o.Facts, m_XSize, strings, cmd, cart);
+                PosterRules.Neatline(cmd, reserved, m_XSize);
             }
 
             x.Letter = new LetterWork
@@ -922,6 +936,17 @@ namespace SkiResortMod.Systems
 
         /// <summary>The painting on the export threads: a probe job (Run off the main thread allowed? Burst?), then PanoramaPlan's stages
         /// in order, the overlay copied out, the painting's buffers freed.</summary>
+        /// <summary>T352e: the skyline bins of the painting from the Skyline pass's first ground row per column (a few KB; no new buffer).</summary>
+        private static void HorizonOf(XWork x)
+        {
+            if (x.State[0].Ok == 0)
+                return;
+            float[] sky = x.L.Sky.L.AsArray().ToArray();
+            float beyond = x.State[0].V.DB + PanoramaRules.KeepM;
+            x.Horizon = PosterRules.HorizonBins(sky, x.W, x.PaintH, x.State[0].SynthRidge != 0, i => x.L.Depth.Get(i), beyond);
+            x.Resort = PosterRules.ResortBins(sky, x.W, x.PaintH, i => x.L.Depth.Get(i), beyond);   // the ski mountain's own outline (the emblem)
+        }
+
         private static void PaintThread(XWork x, int threads)
         {
             Crew crew = null;
@@ -960,6 +985,8 @@ namespace SkiResortMod.Systems
                     else
                         RunRows(crew, x, Arrays(ref x.L, false), id, PanoramaPlan.RowCount(id, x.W, x.PaintH, x.L.InTrees.L.Length));
                     x.Note(PanoramaPlan.Name[s]);
+                    if (s == PanoramaPlan.StageRidges)
+                        HorizonOf(x);   // T352e: Sky goes back with this stage's release
                     long t1 = Stopwatch.GetTimestamp();
                     PanoramaPlan.ReleaseAfter(ref x.L, s);   // r9 peak memory: the buffers no later stage reads go back now
                     double rel = Ms(Stopwatch.GetTimestamp() - t1);

@@ -144,7 +144,7 @@ namespace PanoramaBatch
         /// extras.json (the game's "no value" dash when the scene has none).</summary>
         public static PosterRules.Facts FactsOf(Scene s, Field f, out float summit, out float base_)
         {
-            var fx = new PosterRules.Facts { Area = s.Title ?? s.Name };
+            var fx = new PosterRules.Facts { Area = s.Title ?? s.Name, Season = PosterRules.SeasonText("Winter {YEARS}", 2031, 7, 0.917f, 1.17f) };
             summit = float.MinValue;
             base_ = float.MaxValue;
             float longest = -1f;
@@ -200,18 +200,40 @@ namespace PanoramaBatch
         public sealed class Result
         {
             public int W, H, PaintH, BandH, Placed, Dropped, Missing;
+            public double MainMs;
             public double PaintMs, LetterMs, PngMs, FilterMs, SetupMs;
             public string Written;
             public byte[] Rgb, RefPng;
             public long PaintBytes;
             public HFloats Placements, Lines, Spots;
+            /// <summary>T352e: the cartouche's box (when placed), the skyline bins it was judged on, and the compass box.</summary>
+            public float4 Cartouche, Compass;
+            public bool CartouchePlaced;
+            public float[] Horizon, Resort;
             public string Path;
         }
+
+        public static float[] Arr(HFloats f)
+        {
+            var a = new float[f.Count];
+            for (int i = 0; i < a.Length; i++)
+                a[i] = f.Get(i);
+            return a;
+        }
+
+        /// <summary>T352e: the skyline bins of a run (the game reads them from the Skyline pass's row before the buffer is released).</summary>
+        public static float[] ResortOf(PanoramaWork<HFloats, HColors, HItems<PanoTree>, HItems<PanoItem>, HItems<PanoContent>, HItems<PanoTrail>, HItems<PanoLift>, HItems<PanoBuilding>, HItems<PanoStation>, HItems<float2>> wk,
+            PanoramaState st, PosterRules.Size size) => PosterRules.ResortBins(Arr(wk.Sky), size.W, size.PaintH, i => wk.Depth.Get(i), st.V.DB + PanoramaRules.KeepM);
+
+        public static float[] HorizonOf(PanoramaWork<HFloats, HColors, HItems<PanoTree>, HItems<PanoItem>, HItems<PanoContent>, HItems<PanoTrail>, HItems<PanoLift>, HItems<PanoBuilding>, HItems<PanoStation>, HItems<float2>> wk,
+            PanoramaState st, PosterRules.Size size) => PosterRules.HorizonBins(Arr(wk.Sky), size.W, size.PaintH, st.SynthRidge != 0, i => wk.Depth.Get(i), st.V.DB + PanoramaRules.KeepM);
 
         /// <summary>Renders a scene's picture the export's way: the shared pass port at the picture's painting size, the canvas, the names
         /// and commands (PosterPaint over the game's fonts), the PNG.</summary>
         public static Result Render(Scene scene, HItems<byte> font, int choice, bool labels, int screenW, int screenH, string outPath, bool eu = false)
         {
+            if (Environment.GetEnvironmentVariable("PT_EMBLEM") == "0")
+                PosterRules.EmblemStyle = 0;   // T352e review: the solid emblem (the default is the line drawing)
             var r = new Result();
             PosterRules.Facts fx = choice == PosterRules.SizePoster && labels ? FactsOf(scene, Field.Of(scene.Main, scene.Back), out _, out _) : null;
             PosterRules.Size size = PosterRules.SizeOf(choice, screenW, screenH, labels, fx != null ? PosterRules.BandHeight(fx) : PosterRules.PosterBandH);
@@ -277,9 +299,15 @@ namespace PanoramaBatch
                 marks.Add(c.y);
                 marks.Add(c.z);
             }
+            float4 cbox = default, comp = default;
+            bool cart = false;
+            float[] horizon = HorizonOf(wk, st, size), resort = ResortOf(wk, st, size);
+            if (Environment.GetEnvironmentVariable("PT_NOCART") == "1")
+                Array.Clear(horizon, 0, horizon.Length);   // T352e review: force the band-title fallback for a render
+            var mainSw = Stopwatch.StartNew();   // T352e review: the game builds only this on the main thread (the horizon bins come from the paint thread)
             if (labels)
             {
-                float4 comp = PosterRules.Compass(cmd, strings, "N", size.W, st.V.AzDeg, lt.CompassPx);
+                comp = PosterRules.Compass(cmd, strings, "N", size.W, st.V.AzDeg, lt.CompassPx);
                 reserved.Add(comp.x); reserved.Add(comp.y); reserved.Add(comp.z); reserved.Add(comp.w);
                 if (!size.Band)
                 {
@@ -292,9 +320,18 @@ namespace PanoramaBatch
                     fx.StatValue[0] = Height(summitM);
                     fx.StatValue[1] = Height(baseM);
                     fx.StatValue[2] = Height(summitM - baseM);
-                    PosterRules.Band(fx, size, strings, cmd);
+                    // T352e: the title cartouche in the free sky corner, the band, the neatline
+                    cart = PosterRules.Cartouche(cmd, strings, !string.IsNullOrEmpty(fx.Area) ? fx.Area : "Ski area", "Trail map", fx.Season, size.W, size.PaintH, horizon, resort,
+                        Arr(wk.OvLines), Arr(wk.OvSpots), comp, out cbox);
+                    if (cart)
+                    {
+                        reserved.Add(cbox.x); reserved.Add(cbox.y); reserved.Add(cbox.z); reserved.Add(cbox.w);
+                    }
+                    PosterRules.Band(fx, size, strings, cmd, cart);
+                    PosterRules.Neatline(cmd, reserved, size);
                 }
             }
+            r.MainMs = mainSw.Elapsed.TotalMilliseconds;
             var text = HItems<int>.New();
             var str = HItems<int>.New();
             foreach (string sv in strings)
@@ -326,6 +363,11 @@ namespace PanoramaBatch
             r.Dropped = pw.Out.Get(1);
             r.Missing = pw.Out.Get(2);
             r.Placements = pw.Placed;
+            r.Cartouche = cart ? cbox : default;
+            r.CartouchePlaced = cart;
+            r.Horizon = horizon;
+            r.Resort = resort;
+            r.Compass = comp;
             if (Environment.GetEnvironmentVariable("PT_DEBUG_LINES") == "1")
             {
                 // debug: the overlay's visible lift segments (magenta) and its trail points (cyan dots) over the picture
@@ -373,6 +415,125 @@ namespace PanoramaBatch
         private const int PartBytes = 2 << 20;
 
         private static int[] s_Bases;
+
+        /// <summary>PT-cart (T352e): the title cartouche of a rendered poster sits inside the sky (clear of the skyline by a margin), clear of
+        /// the compass, every placed name, every visible trail and lift segment and the elevation spots; it is reserved (no name over it); the
+        /// fallback (no free sky) draws no cartouche and leaves the band's own title; PT-neat: the neatline's frames and the reserved edge strips;
+        /// PT-season: the season line from the calendar numbers.</summary>
+        public static void CartoucheTests(string tag, Result r, Action<bool, string, string> check, Action<string> info)
+        {
+            check(r.CartouchePlaced, "PT-cart", $"{tag}: a sky corner is free and the title cartouche is placed at {r.Cartouche.x:F0}, {r.Cartouche.y:F0} ({r.Cartouche.z:F0} x {r.Cartouche.w:F0} px)");
+            if (!r.CartouchePlaced)
+                return;
+            float4 b = r.Cartouche;
+            PosterRules.Lettering lt = PosterRules.LetteringOf(r.PaintH);
+            bool inside = b.x >= 0f && b.y >= 0f && b.x + b.z <= r.W && b.y + b.w <= r.PaintH;
+            float worst = float.MaxValue;
+            int n = r.Horizon.Length;
+            for (int bin = (int)(b.x / r.W * n); bin <= math.min(n - 1, (int)((b.x + b.z) / r.W * n)); bin++)
+                worst = math.min(worst, r.Horizon[bin] - (b.y + b.w));
+            check(inside && worst >= 0.02f * r.PaintH - 0.5f, "PT-cart", $"{tag}: the cartouche is inside the painting and over the sky (at least {worst:F0} px of sky under it, the skyline bins carry the far-band and synthesized-range margins)");
+            float4 c = r.Compass;
+            check(!(b.x < c.x + c.z && b.x + b.z > c.x && b.y < c.y + c.w && b.y + b.w > c.y), "PT-cart", $"{tag}: the cartouche does not touch the compass box");
+            int hitNames = 0;
+            for (int k = 0; k + 8 < r.Placements.Count; k += PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.PlacedStride)
+            {
+                float cx = r.Placements.Get(k + 2), cy = r.Placements.Get(k + 3), hw = r.Placements.Get(k + 4) * 0.5f, hh = r.Placements.Get(k + 5) * 0.5f;
+                if (cx + hw > b.x && cx - hw < b.x + b.z && cy + hh > b.y && cy - hh < b.y + b.w)
+                    hitNames++;
+            }
+            check(hitNames == 0, "PT-cart", $"{tag}: no placed name (trail, lift, elevation) overlaps the cartouche ({hitNames} of {r.Placed})");
+            // every visible trail and lift point, and every visible peak or base spot, stands outside the plate
+            int pts = 0;
+            for (int i = 0; i + 2 < r.Lines.Count; i += 3 + 3 * (int)r.Lines.Get(i + 2))
+                for (int q = 0; q < (int)r.Lines.Get(i + 2); q++)
+                    if (((int)r.Lines.Get(i + 5 + 3 * q) & PanoramaPasses.FlagVisible) != 0)
+                    {
+                        float x = r.Lines.Get(i + 3 + 3 * q) * r.W / TrailMapRules.MapUnits, y = r.Lines.Get(i + 4 + 3 * q) * r.PaintH / TrailMapRules.MapUnits;
+                        if (x >= b.x && x <= b.x + b.z && y >= b.y && y <= b.y + b.w)
+                            pts++;
+                    }
+            int spotsIn = 0;
+            for (int i = 0; i + 4 < r.Spots.Count; i += 5)
+                if (r.Spots.Get(i + 4) > 0.5f)
+                {
+                    float x = r.Spots.Get(i + 1) * r.W / TrailMapRules.MapUnits, y = r.Spots.Get(i + 2) * r.PaintH / TrailMapRules.MapUnits;
+                    if (x >= b.x - lt.SpotPx * 7f && x <= b.x + b.z + lt.SpotPx * 7f && y >= b.y - lt.SpotPx * 2.5f && y <= b.y + b.w + lt.SpotPx * 2.5f)
+                        spotsIn++;
+                }
+            check(pts == 0 && spotsIn == 0, "PT-cart", $"{tag}: no visible trail or lift point ({pts}) and no summit / base spot or its label room ({spotsIn}) lies in the cartouche");
+            // the fallback: no free sky, no cartouche, nothing drawn
+            var cmd = new List<float>();
+            var strs = new List<string>();
+            var ground = new float[PosterRules.HorizonBinCount];
+            for (int i = 0; i < ground.Length; i++)
+                ground[i] = 40f;
+            bool placed = PosterRules.Cartouche(cmd, strs, "Corwen", "Trail map", "Winter 2031-32", r.W, r.PaintH, ground, ground, new float[0], new float[0], r.Compass, out _);
+            var cmd2 = new List<float>();
+            var strs2 = new List<string>();
+            var fx = new PosterRules.Facts { Area = "Corwen" };
+            PosterRules.Band(fx, new PosterRules.Size { W = r.W, PaintH = r.PaintH, H = r.H }, strs2, cmd2, false);
+            var cmd3 = new List<float>();
+            var strs3 = new List<string>();
+            PosterRules.Band(fx, new PosterRules.Size { W = r.W, PaintH = r.PaintH, H = r.H }, strs3, cmd3, true);
+            check(!placed && cmd.Count == 0 && strs.Count == 0 && strs2.Contains("Corwen") && !strs3.Contains("Corwen"), "PT-cart",
+                $"{tag}: with the ground reaching the top the cartouche is not drawn and the band title carries the name; with the cartouche the band does not repeat it");
+            // a tall mountain in the corner column takes the corner away; a free sky takes it at the first (largest) scale
+            var tall = new float[PosterRules.HorizonBinCount];
+            for (int i = 0; i < tall.Length; i++)
+                tall[i] = r.PaintH;
+            var cmd4 = new List<float>();
+            bool free = PosterRules.Cartouche(cmd4, new List<string>(), "Corwen", "Trail map", "", r.W, r.PaintH, tall, tall, new float[0], new float[0], r.Compass, out float4 fb);
+            var cmd5 = new List<float>();
+            var line = new float[] { 0f, 0f, 2f, 40f / 4096f * 1000f, 200f / 2138f * 1000f, 1f, 60f / 4096f * 1000f, 220f / 2138f * 1000f, 1f };
+            bool blocked = PosterRules.Cartouche(cmd5, new List<string>(), "Corwen", "Trail map", "", r.W, r.PaintH, tall, tall, line, new float[0], r.Compass, out _);
+            check(free && fb.z > 0f && !blocked, "PT-cart", "open sky takes the cartouche; a trail line through the corner takes it away (the fallback follows)");
+            // PT-neat: the neatline's three frames and four reserved edge strips
+            var nc = new List<float>();
+            var nr = new List<float>();
+            PosterRules.Neatline(nc, nr, new PosterRules.Size { W = r.W, PaintH = r.PaintH, H = r.H });
+            int rects = 0;
+            bool outer = false;
+            for (int i = 0; i + PosterRules.Stride - 1 < nc.Count; i += PosterRules.Stride)
+                if ((int)nc[i] == PosterRules.OpRect)
+                {
+                    rects++;
+                    if (Math.Abs(nc[i + 1] - PosterRules.NeatlineOuterInset) < 0.01f && Math.Abs(nc[i + 2] - PosterRules.NeatlineOuterInset) < 0.01f && nc[i + 3] >= r.W - 12f)
+                        outer = true;
+                }
+            check(rects == 12 && outer && nr.Count == 16 && r.W == 4096, "PT-neat", $"{tag}: the neatline is two ink frames round a pale wash ({rects} strips, the outer at {PosterRules.NeatlineOuterInset} px) and reserves its four edge strips");
+            // PT-season
+            string a = PosterRules.SeasonText("Winter {YEARS}", 2031, 7, 0.917f, 1.17f), s2 = PosterRules.SeasonText("Winter {YEARS}", 2031, 1, 0.42f, 0.66f),
+                s3 = PosterRules.SeasonText("Winter {YEARS}", 2031, 8, 0.02f, 0.27f), s4 = PosterRules.SeasonText("Winter {YEARS}", 2099, 7, 0.917f, 1.17f), s5 = PosterRules.SeasonText("", 2031, 7, 0.9f, 1.1f);
+            check(a == "Winter 2031-32" && s2 == "Winter 2031" && s3 == "Winter 2032" && s4 == "Winter 2099-00" && s5 == "", "PT-season",
+                $"the season line: a winter over the new year \"{a}\", a mid-year winter \"{s2}\", a winter early in the next year \"{s3}\", the century turn \"{s4}\", no format gives an empty line");
+        }
+
+        /// <summary>T352e review: what moving the grain into the painter job saved on the main thread: the old list (one Line command per fiber)
+        /// against the one command that stands now.</summary>
+        public static void GrainTimeInfo(Action<string> info)
+        {
+            double oldMs = 1e9, newMs = 1e9;
+            int n = 0;
+            for (int rep = 0; rep < 5; rep++)
+            {
+                var sw = Stopwatch.StartNew();
+                var cmd = new List<float>();
+                uint seed = PosterRules.GrainSeed;
+                n = PosterRules.GrainCount(0, 0, 4096, 464);
+                for (int i = 0; i < n; i++)
+                {
+                    PosterRules.GrainFiber(ref seed, 0, 0, 4096, 464, 1f, out float2 a, out float2 b, out float w, out float3 c, out float al);
+                    PosterRules.Line(cmd, a.x, a.y, b.x, b.y, w, c, al);
+                }
+                oldMs = Math.Min(oldMs, sw.Elapsed.TotalMilliseconds);
+                sw.Restart();
+                var one = new List<float>();
+                PosterRules.Grain(one, 0, 0, 4096, 464, 1f);
+                newMs = Math.Min(newMs, sw.Elapsed.TotalMilliseconds);
+            }
+            info($"PT-grain: the grain on the main thread, best of 5: {n} Line commands {oldMs:F3} ms before, one command {newMs:F4} ms now (the painter job draws the fibers)");
+        }
 
         /// <summary>PT-cap (T352a): the lift table's capacity column. The shown rows' capacities add up to the Uphill capacity cell within
         /// rounding (half a unit per row), a lift without a rider shows a dash, and the type text carries the seat count.</summary>
@@ -737,8 +898,13 @@ namespace PanoramaBatch
                 for (int k = 0; k + 8 < r.Placements.Count; k += PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.PlacedStride)
                     if ((int)r.Placements.Get(k) == 0 && r.Placements.Get(k + 8) > 0f)
                         wrapped++;
-                info($"export {tag} {c.Name}: {r.W} x {r.H} (painting {r.PaintH}, band {r.BandH}); names placed {r.Placed} ({wrapped} on two lines), dropped {r.Dropped}, missing characters {r.Missing}; " +
+                info($"export {tag} {c.Name}: {r.W} x {r.H} (painting {r.PaintH}, band {r.BandH}); names placed {r.Placed} ({wrapped} on two lines), dropped {r.Dropped}, missing characters {r.Missing}; main-thread commands (cartouche, band, neatline) {r.MainMs:F2} ms; " +
                      $"managed one thread: painting {r.PaintMs:F0} ms, lettering {r.LetterMs:F0} ms (setup {r.SetupMs:F2} ms), PNG {r.PngMs:F0} ms; painting buffers {r.PaintBytes / (1024f * 1024f):F0} MB; {path}");
+                if (c.Name == "poster")
+                {
+                    CartoucheTests(tag, r, check, info);
+                    GrainTimeInfo(info);
+                }
                 byte[] png = File.ReadAllBytes(path);
                 byte[] back = Png.DecodeRgb(png, out int pw, out int ph);
                 check(Path.GetFullPath(r.Written) == Path.GetFullPath(path) && back != null && pw == r.W && ph == r.H && back.Length == r.W * r.H * 3, "PT-5", $"{tag} {c.Name}: the PNG reads back at {pw} x {ph} ({png.Length / 1024} KB; scanline filters {r.FilterMs:F0} ms)");
