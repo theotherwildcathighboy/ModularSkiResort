@@ -231,7 +231,7 @@ namespace SkiResortMod.Systems
                 if (m_SignsOff)
                 {
                     m_SignsOff = false;
-                    m_InputHash = 0;   // the next check re-plans every trail, gantry and board
+                    m_Settle = default;   // the next settled check re-plans every trail, gantry and board (T336 settle rule)
                     m_Frame = CheckEveryFrames - 1;
                     Mod.Log.Info("TrailSigns [option]: Trail signs on, standing the signs again from the trails");
                 }
@@ -250,7 +250,7 @@ namespace SkiResortMod.Systems
                 foreach (BoardStanding b in m_Boards.Values)
                     UnstandBoard(b);
                 ResetJunctions();
-                m_InputHash = 0;
+                m_Settle = default;
                 Mod.Log.Info($"TrailSigns [option]: Trail signs off, removing {m_Deletes.Count - before} sign(s) " +
                              $"(at most {MaxDeletesPerFrame} per frame); nothing is planned while off");
             }
