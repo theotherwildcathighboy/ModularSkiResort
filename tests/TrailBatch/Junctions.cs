@@ -1,4 +1,4 @@
-// T324 (junction sign gantries, lift-base boards): the pure rules of JunctionSignRules.cs and the T7 lift-line rule. Cases TB-JS1..TB-JS14:
+// T324 (junction sign gantries, lift-base boards): the pure rules of JunctionSignRules.cs and the T7 lift-line rule. Cases TB-JS1..TB-JS14 (T325: TB-JS15, TB-JS16 below):
 // - TB-JS1  arrows: within 20 degrees ahead = C, a left turn = L, a right turn = R (plan Left(d) is the reader's left)
 // - TB-JS2  prefab names: the 27 object prefabs of T324-IMPORT.md section 1 are all in AllPrefabs; blade names per width / kind / side;
 //           plates per look (EU = the disc in the class row); plate x per blade (the manifest's single / double symbol origins)
@@ -20,10 +20,19 @@
 //           at the fork on the side away from the exits
 // - TB-JS13 boards: behind the station on the reader's left, facing down the line, moved off a trail; the lamp's states
 // - TB-JS14 keys: the same plan the same key; a rename changes it only with names on; T7 poles by a gantry go
+// T325 (the optional Write Everywhere names, Integrations/WriteEverywhereIntegration.cs):
+// - TB-JS15 board rows: gantries only with names (DECISIONS 770: no stub blades); the shown wait (fine minutes, then held 5 minute steps);
+//           the last ride clock like the hub's clockText (24 h "16:20", 12 h "4:20 PM")
+// - TB-JS16 the WE layouts (assets/we/junction/K45_WE/layouts): one <self> per <children> tree (WE reads one), every formula one of
+//           WeFormulas, every file a JunctionSignRules prefab, the pivot on the alignment's side, blades in the frozen group and boards
+//           in none, no hideMesh, and none of them in the listing's K45_WE folder (WE would load them twice); "BelzontWE" appears only in
+//           mod/SkiResortMod/Integrations and never in the csproj (DECISIONS 752)
 
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Xml.Linq;
 using SkiResortMod.Systems;
 using Unity.Mathematics;
 
@@ -47,6 +56,111 @@ namespace TrailBatch
             JsTwoApproaches();
             JsBoards();
             JsKeys();
+            JsBoardRows();
+            JsWeLayouts();
+            PlacementTests();
+        }
+
+        private static void JsBoardRows()
+        {
+            Check(!JunctionSignRules.GantriesOn(false, true) && !JunctionSignRules.GantriesOn(true, false) && JunctionSignRules.GantriesOn(true, true),
+                "TB-JS15a", "gantries only with names and a gantry prefab: without WE the T7 signposts stay, no stub blades");
+            Check(JunctionSignRules.WaitShownMin(false, 40, 600f, -1) == -1, "TB-JS15b", "not open: no wait shown");
+            Check(JunctionSignRules.WaitShownMin(true, 0, 0f, 10) == 0, "TB-JS15c", "no line: No wait");
+            Check(JunctionSignRules.WaitShownMin(true, 5, float.NaN, -1) == -1 && JunctionSignRules.WaitShownMin(true, 5, float.PositiveInfinity, -1) == -1,
+                "TB-JS15d", "unknown capacity: nothing shown");
+            int w30 = JunctionSignRules.WaitShownMin(true, 2, 30f, -1), w90 = JunctionSignRules.WaitShownMin(true, 6, 90f, -1),
+                w264 = JunctionSignRules.WaitShownMin(true, 20, 264f, -1);
+            Check(w30 == 1 && w90 == 2 && w264 == 5, "TB-JS15e", $"under 4.5 min: minutes rounded up (30 s {w30}, 90 s {w90}, 4.4 min {w264})");
+            int w12 = JunctionSignRules.WaitShownMin(true, 50, 720f, -1), w13 = JunctionSignRules.WaitShownMin(true, 50, 780f, w12),
+                w14 = JunctionSignRules.WaitShownMin(true, 50, 840f, w12), w3 = JunctionSignRules.WaitShownMin(true, 10, 180f, w12);
+            Check(w12 == 10 && w13 == 10 && w14 == 15 && w3 == 3, "TB-JS15f",
+                $"5 min steps held within 3.5 min (12 min {w12}, then 13 min {w13}, 14 min {w14}, 3 min {w3})");
+            Check(JunctionSignRules.ClockText(980, false) == "16:20" && JunctionSignRules.ClockText(980, true) == "4:20 PM" &&
+                  JunctionSignRules.ClockText(0, true) == "12:00 AM" && JunctionSignRules.ClockText(720, true) == "12:00 PM" &&
+                  JunctionSignRules.ClockText(65, false) == "01:05" && JunctionSignRules.ClockText(1445, false) == "00:05" &&
+                  JunctionSignRules.ClockText(-1, false) == null, "TB-JS15g", "the hub's clockText: 16:20 / 4:20 PM, 12 AM / 12 PM, wraps, none below 0");
+        }
+
+        private static void JsWeLayouts()
+        {
+            string root = FindRepoRoot();
+            string dir = root == null ? null : Path.Combine(root, "assets", "we", "junction", "K45_WE", "layouts");
+            if (dir == null || !Directory.Exists(dir))
+            {
+                Check(false, "TB-JS16a", "assets/we/junction/K45_WE/layouts not found");
+                return;
+            }
+            string[] files = Directory.GetFiles(dir, "*.wedefault.xml").OrderBy(f => f, StringComparer.Ordinal).ToArray();
+            string[] names = files.Select(f => Path.GetFileName(f).Replace(".wedefault.xml", "")).ToArray();
+            Check(files.Length == 13 && names.All(JunctionSignRules.AllPrefabs.Contains) && names.Contains("SkiLiftBoard"), "TB-JS16a",
+                $"13 layouts, each a JunctionSignRules prefab ({files.Length}: {string.Join(", ", names.Where(n => !JunctionSignRules.AllPrefabs.Contains(n)))})");
+
+            // the blades' group id: the one the integration registers
+            string integration = File.ReadAllText(Path.Combine(root, "mod", "SkiResortMod", "Integrations", "WriteEverywhereIntegration.cs"));
+            const string bladeGroup = "0x53521401";
+            Check(integration.Contains("BladeGroup = " + bladeGroup + "u;"), "TB-JS16b", "the layouts' blade group is WriteEverywhereIntegration.BladeGroup");
+
+            var bad = new List<string>();
+            foreach (string f in files)
+            {
+                string n = Path.GetFileName(f);
+                bool board = n.StartsWith("SkiLiftBoard", StringComparison.Ordinal);
+                XElement doc = XDocument.Load(f).Root;
+                if (doc == null || doc.Name.LocalName != "WELayout")
+                {
+                    bad.Add(n + ": root is not WELayout");
+                    continue;
+                }
+                List<XElement> trees = doc.Elements("children").ToList();
+                if (trees.Count != (board ? 4 : 1))
+                    bad.Add($"{n}: {trees.Count} <children> trees");
+                foreach (XElement t in trees)
+                {
+                    List<XElement> selves = t.Elements("self").ToList();
+                    if (selves.Count != 1)
+                    {
+                        bad.Add($"{n}: a <children> with {selves.Count} <self> (WE reads only one)");
+                        continue;
+                    }
+                    XElement self = selves[0];
+                    string formula = (string)self.Element("textMesh")?.Element("text")?.Attribute("formulae") ?? "";
+                    const string prefix = "&SkiResortMod.SkiSignWe;";
+                    string method = formula.StartsWith(prefix, StringComparison.Ordinal) ? formula.Substring(prefix.Length) : null;
+                    if (method == null || !JunctionSignRules.WeFormulas.Contains(method))
+                        bad.Add($"{n}: formula '{formula}' is not one of WeFormulas");
+                    else if (board == (method == "BladeText"))
+                        bad.Add($"{n}: formula {method} on the wrong prefab");
+                    XElement tr = self.Element("transform");
+                    string align = (string)tr?.Attribute("alignment"), pivot = (string)tr?.Attribute("pivot");
+                    if (pivot != (align == "Right" ? "MiddleRight" : "MiddleLeft"))
+                        bad.Add($"{n}: pivot {pivot ?? "(none)"} for alignment {align}");
+                    string[] groups = t.Elements("updateGroup").Select(g => g.Value.Trim()).ToArray();
+                    if (board ? groups.Length != 0 : !(groups.Length == 1 && groups[0] == bladeGroup))
+                        bad.Add($"{n}: update groups [{string.Join(",", groups)}]");
+                    if (self.Descendants().Any(d => d.Name.LocalName == "hideMesh") || self.Attributes().Any(a => a.Name.LocalName == "hideMesh"))
+                        bad.Add($"{n}: hideMesh");
+                }
+            }
+            Check(bad.Count == 0, "TB-JS16c", bad.Count == 0 ? "one self per tree, known formulas, pivots, groups" : string.Join(" | ", bad));
+
+            string listing = Path.Combine(root, "assets", "we", "K45_WE", "layouts");
+            string[] twice = Directory.Exists(listing)
+                ? Directory.GetFiles(listing, "*.wedefault.xml").Select(Path.GetFileName).Where(x => files.Select(Path.GetFileName).Contains(x)).ToArray()
+                : new string[0];
+            Check(twice.Length == 0, "TB-JS16d", $"no junction layout in the listing's K45_WE folder (WE would print every name twice): {string.Join(", ", twice)}");
+
+            // DECISIONS 752: one isolated file per integration, never a hard dependency (no reference, no type named outside Integrations/)
+            string mod = Path.Combine(root, "mod", "SkiResortMod");
+            string[] leaks = Directory.GetFiles(mod, "*.cs", SearchOption.AllDirectories)
+                .Where(f => !f.Contains(Path.DirectorySeparatorChar + "Integrations" + Path.DirectorySeparatorChar) &&
+                            !f.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar) &&
+                            File.ReadAllText(f).Contains("BelzontWE"))
+                .Select(f => Path.GetFileName(f))
+                .ToArray();
+            bool referenced = File.ReadAllText(Path.Combine(mod, "SkiResortMod.csproj")).Contains("BelzontWE");
+            Check(leaks.Length == 0 && !referenced, "TB-JS16e",
+                $"BelzontWE named only in Integrations/ and never referenced by the csproj ({string.Join(", ", leaks)}{(referenced ? " csproj" : "")})");
         }
 
         private static string Describe(JunctionPlanOut j) => string.Join(" | ", j.Gantries.Select(g =>
@@ -56,16 +170,20 @@ namespace TrailBatch
         /// <summary>T7 plan + junction plan, as TrailSignSystem.Replan runs them.</summary>
         private static JunctionPlanOut JPlan(List<SignTrail> t, out List<SignSpot> spots, List<float2> stations = null, List<float2> tops = null,
             List<float4> lines = null, List<SignLift> lifts = null, bool names = false, List<string> trailNames = null,
-            GradeScheme scheme = GradeScheme.NorthAmerican, Func<float2, float> height = null)
+            GradeScheme scheme = GradeScheme.NorthAmerican, Func<float2, float> height = null, SignObstacles obstacles = null, bool gantries = true)
         {
             spots = new List<SignSpot>();
             var report = new SignPlanOut();
-            TrailSignRules.Plan(t, stations, tops, lines, scheme, spots, report);
+            TrailSignRules.Plan(t, stations, tops, lines, scheme, spots, report, obstacles);
             var j = new JunctionPlanOut();
-            JunctionSignRules.Plan(t, report.Decisions, lifts, lines, stations, scheme, names, trailNames, height, true, true, j);
+            JunctionSignRules.Plan(t, report.Decisions, lifts, lines, stations, scheme, names, trailNames, height, gantries, true, j, obstacles);
             JunctionSignRules.DropReplaced(spots, j);
+            JunctionSignRules.Unsigned(t, report.Decisions, spots, j);
+            s_LastReport = report;
             return j;
         }
+
+        private static SignPlanOut s_LastReport;
 
         private static bool ClearOfTrails(List<SignTrail> t, float2 p, float margin) =>
             t.All(x => x.Shape == null || !TrailRules.Hits(x.Shape, p, margin, out _));

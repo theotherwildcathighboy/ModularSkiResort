@@ -11,8 +11,11 @@
 //     row: complete, powered, area closed; SkiRiderSystem: Close lift, the ride for the last ride; SkiDaySystem: the night run; TimeSystem:
 //     the hour) and JunctionSignRules.IsLampOpen decides. A change swaps the lamp prop (one delete, one stand). One [lamp] line per 60 s
 //     of real time at most.
-//   * The seam to T325 (Write Everywhere): JunctionSignSeam.NamesAvailable (false = stub blades and the plain board) and, per standing
-//     blade and board, the data its formulas will read (TryGetBladeText, TryGetBoardRows; TextRevision moves when any of it changed).
+//   * Write Everywhere (T325, Integrations/WriteEverywhereIntegration.cs): JunctionSignSeam.NamesAvailable is true only once WE took our
+//     layouts. False = no gantry at all (GantriesOn: the T7 signposts stay, no stub blades, DECISIONS 770) and the plain board. True = name
+//     blades and the WE board; the formulas read TryGetBladeText / TryGetBoardRows (TextRevision moves when any of it changed). Names on, the
+//     input hash also reads every trail name and the hub's lift names (a rename re-stands that gantry: WE's blade text is frozen per entity),
+//     and the lamp check keeps each board's printed rows (status, wait, last ride) as finished strings. WE polls the board rows itself.
 //   * Prefabs: JunctionSignRules.AllPrefabs, resolved with the T7 set (one [prefab] line names the missing ones). No gantry prefab: no
 //     gantry is planned and the T7 signposts stand; no board prefab: no board. A missing blade or plate prefab skips that prop only.
 
@@ -48,7 +51,9 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>T325's data for one lift-base board: the lift (its base station), its name when names are on, the lamp state, the
-        /// service (Close lift) and the last ride minute (minutes after midnight, -1 unknown).</summary>
+        /// service (Close lift), the last ride minute (minutes after midnight, -1 unknown) and the wait shown (JunctionSignRules.WaitShownMin).
+        /// With names on, the three printed rows are kept here as finished strings (BoardTexts), so a Write Everywhere formula only reads a
+        /// field: nothing is formatted or allocated per WE call.</summary>
         public struct BoardRows
         {
             public Entity Lift;
@@ -56,6 +61,9 @@ namespace SkiResortMod.Systems
             public bool Open;
             public LiftServiceState Service;
             public int LastRideMin;
+            public int WaitMin;
+            public bool TwelveHour;
+            public string StatusText, WaitText, LastRideText;
         }
 
         private sealed class GantryStanding
@@ -82,13 +90,17 @@ namespace SkiResortMod.Systems
         private SkiDaySystem m_SkiDays;
         private TimeSystem m_Time;
         private NameSystem m_Names;
+        private SkiResortStatsSystem m_Stats;
 
-        private readonly SignPlanOut m_PlanOut = new SignPlanOut();
-        private readonly JunctionPlanOut m_Junctions = new JunctionPlanOut();
-        private readonly List<float4> m_Lines = new List<float4>();
+        /// <summary>T325, names on: the hub's lift name and capacity per base station (SkiResortStatsSystem rows; RefreshStatsLifts).</summary>
+        private readonly Dictionary<Entity, (string Name, float Capacity)> m_StatsLifts = new Dictionary<Entity, (string, float)>();
+
+        // the applied plan (T336: the worker's job objects, swapped in by ApplyPlan)
+        private SignPlanOut m_PlanOut = new SignPlanOut();
+        private JunctionPlanOut m_Junctions = new JunctionPlanOut();
+        private readonly List<float4> m_Lines = new List<float4>();   // the input hash's scratch
         private readonly List<SignLift> m_Lifts = new List<SignLift>();
         private readonly List<Entity> m_LiftBases = new List<Entity>(), m_LiftTops = new List<Entity>();
-        private readonly List<string> m_TrailNames = new List<string>();
         private readonly Dictionary<Entity, int> m_StationIndex = new Dictionary<Entity, int>();
         private readonly Dictionary<ulong, GantryStanding> m_Gantries = new Dictionary<ulong, GantryStanding>();
         private readonly Dictionary<Entity, BoardStanding> m_Boards = new Dictionary<Entity, BoardStanding>();
@@ -146,6 +158,66 @@ namespace SkiResortMod.Systems
                 m_Time = World.GetOrCreateSystemManaged<TimeSystem>();
             if (m_Names == null)
                 m_Names = World.GetOrCreateSystemManaged<NameSystem>();
+            if (m_Stats == null)
+                m_Stats = World.GetExistingSystemManaged<SkiResortStatsSystem>();
+        }
+
+        /// <summary>The stats system's lift rows by base station (the hub's names: custom, "A → B" on a shared base, else "Lift N").</summary>
+        private void RefreshStatsLifts()
+        {
+            m_StatsLifts.Clear();
+            if (m_Stats == null)
+                return;
+            int n = m_Stats.LiftCount;
+            for (int i = 0; i < n; i++)
+            {
+                LiftStats l = m_Stats.GetLift(i);
+                if (l.HasBase && l.Entity != Entity.Null && !m_StatsLifts.ContainsKey(l.Entity))
+                    m_StatsLifts[l.Entity] = (l.Name, l.CapacityPerHour);
+            }
+        }
+
+        /// <summary>T325: the lift's name on a sign: the hub's name (RefreshStatsLifts), else the stations' custom name, else the plain word
+        /// (SkiResort.Sign.LIFT). Never empty, so a name blade is never blank.</summary>
+        private string SignLiftName(Entity baseStation, Entity top)
+        {
+            if (baseStation != Entity.Null && m_StatsLifts.TryGetValue(baseStation, out (string Name, float Capacity) s) && !string.IsNullOrEmpty(s.Name))
+                return s.Name;
+            return LiftName(baseStation, top) ?? SignText("SkiResort.Sign.LIFT", "Lift");
+        }
+
+        /// <summary>A player string from the ACTIVE dictionary (NameSystem.cs:250 precedent), English when missing.</summary>
+        private static string SignText(string key, string english)
+        {
+            var dictionary = Game.SceneFlow.GameManager.instance?.localizationManager?.activeDictionary;
+            return dictionary != null && dictionary.TryGetValue(key, out string value) && !string.IsNullOrEmpty(value) ? value : english;
+        }
+
+        /// <summary>The game's clock setting (Options: 12 or 24 hours), as the hub's last-ride line reads it.</summary>
+        private static bool TwelveHourClock() =>
+            Game.Settings.SharedSettings.instance?.userInterface?.timeFormat == Game.Settings.InterfaceSettings.TimeFormat.TwelveHours;
+
+        /// <summary>T325: the board's printed rows from its state (names on only): Open / Closing / Closed, the wait, the last ride.</summary>
+        private static void BoardTexts(ref BoardRows rows)
+        {
+            rows.StatusText = rows.Service == LiftServiceState.Closing ? SignText("SkiResort.Sign.STATUS[Closing]", "Closing")
+                            : rows.Open ? SignText("SkiResort.Sign.STATUS[Open]", "Open")
+                            : SignText("SkiResort.Sign.STATUS[Closed]", "Closed");
+            rows.WaitText = rows.WaitMin < 0 ? ""
+                          : rows.WaitMin == 0 ? SignText("SkiResort.Sign.WAIT[None]", "No wait")
+                          : SignText("SkiResort.Sign.WAIT", "{N} min wait").Replace("{N}", rows.WaitMin.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            string clock = JunctionSignRules.ClockText(rows.LastRideMin, rows.TwelveHour);
+            rows.LastRideText = clock == null ? "" : SignText("SkiResort.Sign.LAST_RIDE", "Last ride {TIME}").Replace("{TIME}", clock);
+        }
+
+        /// <summary>T325: the wait shown on a board (names on only): the hub's line (in line + held) over the hub's capacity.</summary>
+        private int BoardWait(Entity baseStation, bool open, int shownBefore)
+        {
+            if (!open || m_Riders == null || !m_StatsLifts.TryGetValue(baseStation, out (string Name, float Capacity) s))
+                return -1;
+            m_Riders.DayCounts(baseStation, out int standing, out int _, out int _, out int _);
+            int line = standing + m_Riders.RidersOf(baseStation, CustodyState.Holding);
+            return JunctionSignRules.WaitShownMin(true, line, LiftRiderRules.WaitSeconds(line, s.Capacity), shownBefore);
         }
 
         // ---------------------------------------------------------------------------------------------------------------- inputs
@@ -166,10 +238,11 @@ namespace SkiResortMod.Systems
                 u(math.hash(math.round(l)));
             if (!names)
                 return;
+            RefreshStatsLifts();
             IReadOnlyList<LiftCensus.Row> rows = m_Census.CensusRows;
             for (int i = 0; i < rows.Count; i++)
             {
-                string n = LiftName(LiftCensusSystem.Ent(rows[i].Base), LiftCensusSystem.Ent(rows[i].Top));
+                string n = SignLiftName(LiftCensusSystem.Ent(rows[i].Base), LiftCensusSystem.Ent(rows[i].Top));
                 u(n == null ? 0u : (uint)n.GetHashCode());
             }
         }
@@ -186,27 +259,25 @@ namespace SkiResortMod.Systems
             return null;
         }
 
-        /// <summary>The census rows as the sign rules read them (index-aligned with m_LiftBases / m_LiftTops) and the line chords.</summary>
-        private void CollectLifts(bool names)
+        /// <summary>The census rows as the sign rules read them (index-aligned with the job's LiftBases / LiftTops) and the line chords, into
+        /// the plan job (T336).</summary>
+        private void CollectLifts(PlanJob job)
         {
-            m_Lifts.Clear();
-            m_LiftBases.Clear();
-            m_LiftTops.Clear();
+            bool names = job.Names;
             m_StationIndex.Clear();
             if (m_Census == null || !m_Census.IsArmed)
-            {
-                m_Lines.Clear();
                 return;
-            }
-            m_Census.CopyLineChords(m_Lines);
+            m_Census.CopyLineChords(job.Lines);
             for (int i = 0; i < m_Census.StationCount; i++)
                 m_StationIndex[m_Census.StationEntityAt(i)] = i;
+            if (names)
+                RefreshStatsLifts();
             IReadOnlyList<LiftCensus.Row> rows = m_Census.CensusRows;
             for (int i = 0; i < rows.Count; i++)
             {
                 LiftCensus.Row row = rows[i];
                 Entity b = LiftCensusSystem.Ent(row.Base), t = LiftCensusSystem.Ent(row.Top);
-                var lift = new SignLift { Complete = row.State == LiftCensus.State.Complete, Name = names ? LiftName(b, t) : null };
+                var lift = new SignLift { Complete = row.State == LiftCensus.State.Complete, Name = names ? SignLiftName(b, t) : null };
                 if (!row.Base.IsNull && m_StationIndex.TryGetValue(b, out int si))
                 {
                     LiftCensus.Station st = m_Census.StationAt(si);
@@ -217,28 +288,10 @@ namespace SkiResortMod.Systems
                         lift.Axis = st.Axis;
                     }
                 }
-                m_Lifts.Add(lift);
-                m_LiftBases.Add(b);
-                m_LiftTops.Add(t);
+                job.Lifts.Add(lift);
+                job.LiftBases.Add(b);
+                job.LiftTops.Add(t);
             }
-        }
-
-        /// <summary>The junction plan of this re-plan (after TrailSignRules.Plan), and the T7 spots it replaces dropped from m_Spots.</summary>
-        private void PlanJunctions(GradeScheme scheme, TerrainHeightData heights)
-        {
-            bool names = JunctionSignSeam.NamesAvailable;
-            m_TrailNames.Clear();
-            if (names)
-                for (int i = 0; i < m_PlanEntities.Count; i++)
-                    m_TrailNames.Add(m_Catalog.TryGetRow(m_PlanEntities[i], out SkiRunCatalogSystem.RunRow row) ? row.Name : null);
-            bool gantries = m_PrefabByName.ContainsKey(JunctionSignRules.Gantry18) || m_PrefabByName.ContainsKey(JunctionSignRules.Gantry24);
-            bool boards = m_PrefabByName.ContainsKey(names ? JunctionSignRules.Board : JunctionSignRules.BoardPlain);
-            Func<float2, float> height = null;
-            if (heights.isCreated)
-                height = p => TerrainUtils.SampleHeight(ref heights, new float3(p.x, 0f, p.y));
-            JunctionSignRules.Plan(m_PlanTrails, m_PlanOut.Decisions, m_Lifts, m_Lines, m_Stations, scheme, names, names ? m_TrailNames : null, height,
-                gantries, boards, m_Junctions);
-            JunctionSignRules.DropReplaced(m_Spots, m_Junctions);
         }
 
         /// <summary>Diffs the planned gantries and boards against the standing ones: unchanged keys stay, the rest is queued. Returns the
@@ -410,10 +463,19 @@ namespace SkiResortMod.Systems
             int made = st.Lamp != Entity.Null ? 2 : 1;
             StandingCount += made;
             m_BurstCreated += made;
-            m_BoardRows[st.Board] = new BoardRows
+            var rows = new BoardRows
             {
                 Lift = baseStation, Name = st.Plan.Names ? m_Lifts[st.Plan.Lift].Name : null, Open = st.LampOpen, Service = service, LastRideMin = lastRide,
+                WaitMin = -1,
             };
+            if (st.Plan.Names)
+            {
+                // T325: the Write Everywhere rows, finished here and on each change (CheckLamps)
+                rows.WaitMin = BoardWait(baseStation, st.LampOpen, -1);
+                rows.TwelveHour = TwelveHourClock();
+                BoardTexts(ref rows);
+            }
+            m_BoardRows[st.Board] = rows;
             TextRevision++;
             return made;
         }
@@ -510,19 +572,34 @@ namespace SkiResortMod.Systems
                 return;
             long start = Stopwatch.GetTimestamp();
             int swaps = 0;
+            bool names = JunctionSignSeam.NamesAvailable;
+            bool twelve = names && TwelveHourClock();
+            if (names)
+                RefreshStatsLifts();
             foreach (KeyValuePair<Entity, BoardStanding> kv in m_Boards)
             {
                 BoardStanding st = kv.Value;
                 if (!st.Stood || st.Board == Entity.Null)
                     continue;
                 bool open = LampStateOf(kv.Key, st.Top, out LiftServiceState service, out int lastRide);
-                if (m_BoardRows.TryGetValue(st.Board, out BoardRows rows) && (rows.Open != open || rows.Service != service || rows.LastRideMin != lastRide))
+                if (m_BoardRows.TryGetValue(st.Board, out BoardRows rows))
                 {
-                    rows.Open = open;
-                    rows.Service = service;
-                    rows.LastRideMin = lastRide;
-                    m_BoardRows[st.Board] = rows;
-                    TextRevision++;
+                    // T325: the wait and the clock setting only matter for the printed rows (a board planned with names)
+                    bool printed = names && st.Plan.Names;
+                    int wait = printed ? BoardWait(kv.Key, open, rows.WaitMin) : -1;
+                    bool clock = printed && twelve;
+                    if (rows.Open != open || rows.Service != service || rows.LastRideMin != lastRide || rows.WaitMin != wait || rows.TwelveHour != clock)
+                    {
+                        rows.Open = open;
+                        rows.Service = service;
+                        rows.LastRideMin = lastRide;
+                        rows.WaitMin = wait;
+                        rows.TwelveHour = clock;
+                        if (printed)
+                            BoardTexts(ref rows);
+                        m_BoardRows[st.Board] = rows;
+                        TextRevision++;
+                    }
                 }
                 if (open == st.LampOpen)
                     continue;

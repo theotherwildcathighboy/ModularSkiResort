@@ -2349,6 +2349,18 @@ namespace SkiResortMod
                 { "SkiResort.Tooltip.AREA_SURVEY", "Within {RADIUS}: {LOW} to {HIGH} · {VERT} vertical, {SKI} of it above the snow line · {PCT} of the ground above it" },
                 { "SkiResort.Tooltip.AREA_SURVEY_NO_SNOW", "Within {RADIUS}: {LOW} to {HIGH} · {VERT} vertical · no ground above the snow line" },
                 { "SkiResort.Tooltip.AREA_SURVEY_WET", "Within {RADIUS}: no dry ground on the map" },
+                // T325: the text Write Everywhere prints on the lift-base boards (TrailSignSystem.BoardTexts; only with WE installed). Short:
+                // each row is a 0.7 m field read from a few meters. STATUS[*]: the lift now. WAIT: {N} whole minutes (5-minute steps from 5).
+                // LAST_RIDE: {TIME} as the game's clock shows it ("4:20 PM" or "16:20"). LIFT: a lift with no name at all (rare: before the
+                // hub has numbered it). WE_GROUP[Blade]: shown only in Write Everywhere's own editor, for the frozen blade names.
+                { "SkiResort.Sign.STATUS[Open]", "Open" },
+                { "SkiResort.Sign.STATUS[Closing]", "Closing" },
+                { "SkiResort.Sign.STATUS[Closed]", "Closed" },
+                { "SkiResort.Sign.WAIT", "{N} min wait" },
+                { "SkiResort.Sign.WAIT[None]", "No wait" },
+                { "SkiResort.Sign.LAST_RIDE", "Last ride {TIME}" },
+                { "SkiResort.Sign.LIFT", "Lift" },
+                { "SkiResort.Sign.WE_GROUP[Blade]", "Ski Resort: junction sign names" },
             };
         }
 

@@ -182,6 +182,14 @@
 		<None Include="Icons\*.svg;Icons\*.png" Link="SkiResortMod-icons\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
 	</ItemGroup>
 
+	<!-- T325: the optional Write Everywhere layouts of the junction blades and the lift board (assets/blender/junction_signs.py writes them).
+	     Copied to $(OutDir)\WriteEverywhere\layouts and deployed with the DLL; Integrations/WriteEverywhereIntegration.cs registers that folder
+	     with WE by code. NOT the listing's K45_WE folder (SkiPublish.targets: the Welcome Sign and lodge layouts): WE's asset route would load
+	     these a second time and print every name twice. -->
+	<ItemGroup>
+		<None Include="..\..\assets\we\junction\K45_WE\layouts\*.wedefault.xml" Link="WriteEverywhere\layouts\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+	</ItemGroup>
+
 	<!--
 	The toolchain's ModPostProcessor.exe targets the .NET 6 runtime, which is not installed on
 	this machine (only .NET 8 is). Its runtimeconfig.json has no rollForward policy, so the run

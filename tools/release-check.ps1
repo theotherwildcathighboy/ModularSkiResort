@@ -14,6 +14,8 @@
 #               about 0.3 GB, measured 0.29 GB on 2026-11-12. A size near 3 GB means the build packaged the whole ImportedData\c030ee3ff256df91 library)
 #   textures    at least 8 Textures\*.png (the run textures. mod/SkiResortMod/Textures is git-ignored, release review S4)
 #   layouts     K45_WE\layouts\*.wedefault.xml: the same file names as the repo's assets\we\K45_WE\layouts
+#   junction    WriteEverywhere\layouts\*.wedefault.xml: the same file names as assets\we\junction\K45_WE\layouts (T325: the code route that
+#               Integrations/WriteEverywhereIntegration.cs registers), and none of them in K45_WE\layouts (WE would load them twice)
 #   dll         SkiResortMod.dll and SkiResortMod_win_x86_64.dll (the Burst library the game loads)
 #   devsurface  SkiResortMod.dll is a Release build: none of the dev-only names (SKI_DEV, mod/SkiResortMod/SkiResortMod.csproj) is in its
 #               metadata. A Debug DLL here means the publish profile lost its <Configuration>Release</Configuration>
@@ -103,6 +105,17 @@ if (Test-Path -LiteralPath $weDir) { $deployedLayouts = @(Get-ChildItem -Literal
 $missingLayouts = @($repoLayouts | Where-Object { $deployedLayouts -notcontains $_ })
 if ($repoLayouts.Count -gt 0 -and $missingLayouts.Count -eq 0) { Add-Result "layouts" "PASS" ("K45_WE\layouts\ holds the repo's {0} Write Everywhere layout(s)" -f $repoLayouts.Count) }
 else { Add-Result "layouts" "FAIL" ("K45_WE\layouts\ lacks {0} of the repo's {1} layout(s): {2}" -f $missingLayouts.Count, $repoLayouts.Count, ($missingLayouts -join ", ")) }
+
+# junction (T325): the junction blade and lift board layouts ship in WriteEverywhere\layouts, never in K45_WE\layouts
+$repoJunction = @(Get-ChildItem -LiteralPath (Join-Path $root "assets\we\junction\K45_WE\layouts") -File | Where-Object { $_.Name -like "*.wedefault.xml" } | ForEach-Object { $_.Name })
+$jDir = Join-Path $DeployDir "WriteEverywhere\layouts"
+$deployedJunction = @()
+if (Test-Path -LiteralPath $jDir) { $deployedJunction = @(Get-ChildItem -LiteralPath $jDir -File | Where-Object { $_.Name -like "*.wedefault.xml" } | ForEach-Object { $_.Name }) }
+$missingJunction = @($repoJunction | Where-Object { $deployedJunction -notcontains $_ })
+$twice = @($repoJunction | Where-Object { $deployedLayouts -contains $_ })
+if ($repoJunction.Count -gt 0 -and $missingJunction.Count -eq 0 -and $twice.Count -eq 0) { Add-Result "junction" "PASS" ("WriteEverywhere\layouts\ holds the repo's {0} junction layout(s)" -f $repoJunction.Count) }
+elseif ($twice.Count -gt 0) { Add-Result "junction" "FAIL" ("K45_WE\layouts\ also holds {0} junction layout(s), WE would print every name twice: {1}" -f $twice.Count, ($twice -join ", ")) }
+else { Add-Result "junction" "FAIL" ("WriteEverywhere\layouts\ lacks {0} of the repo's {1} junction layout(s): {2}" -f $missingJunction.Count, $repoJunction.Count, ($missingJunction -join ", ")) }
 
 # dll
 $dllMissing = @("SkiResortMod.dll", "SkiResortMod_win_x86_64.dll" | Where-Object { -not (Test-Path -LiteralPath (Join-Path $DeployDir $_)) })

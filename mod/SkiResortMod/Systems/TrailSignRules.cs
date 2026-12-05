@@ -32,6 +32,11 @@
 // within SignLineClearM of a line moves in LiftNudgeM steps (along its trail, then sideways; never into a trail or onto a station) or
 // goes; a marker or a pole within PoleTowerClearM of a chord end (a tower) goes. Decision points go out in SignPlanOut.Decisions for the
 // junction gantries (JunctionSignRules), and each signpost carries its decision (SignSpot.Decision) so a gantry can replace it.
+// Obstacles (T336, import slot 2026-12-04: gantries against snow guns and a lodge wall, two decision points with no sign at all): with the
+// obstacles given (SignObstacles: building footprints, props, tree trunks from the static search tree), a signpost or a board in one
+// searches a clear spot the same way, and the search is wider (Relocate): a signpost walks its approach +-40 m on both walls before the
+// nudges and rings; a marker or a pole in a footprint goes. Settle is the system's re-plan debounce (one plan after the load's ratings
+// settle, not eight).
 // Determinism: trails in list order, junctions in TrailEditRules.FindJunctions order, then loose junctions in (trail, end, other trail)
 // order, then lift tops in list order; the same input gives the same spots.
 // Pure: System, System.Collections.Generic, Unity.Mathematics. Linked into tests/TrailBatch (TB-S*).
@@ -118,12 +123,141 @@ namespace SkiResortMod.Systems
         public readonly List<SignDecision> Decisions = new List<SignDecision>();
         /// <summary>Signposts and boards moved off a lift line, and signs dropped there (no clear spot nearby).</summary>
         public int MovedForLifts, DroppedForLifts;
+        /// <summary>T336: signposts and boards moved off a building, a prop or a tree trunk; signs dropped there.</summary>
+        public int MovedForObstacles, DroppedForObstacles;
 
         public void Clear()
         {
             Decisions.Clear();
-            MovedForLifts = DroppedForLifts = 0;
+            MovedForLifts = DroppedForLifts = MovedForObstacles = DroppedForObstacles = 0;
         }
+    }
+
+    /// <summary>T336: what an obstacle is. Buildings and props block a sign by their footprint plus a margin; a tree blocks only by its
+    /// trunk (a sign may stand under branches), and the gantry search prefers spots with no tree near.</summary>
+    public enum ObstacleKind : byte { Building = 0, Prop = 1, Tree = 2 }
+
+    /// <summary>T336: one thing a sign must not stand in (never saved; the system reads it from the static object search tree before each
+    /// plan). A building or a prop: an oriented rectangle in plan (Center, unit Axis = its local x, Half extents). A tree: its trunk point
+    /// (Half zero).</summary>
+    public struct SignObstacle
+    {
+        public float2 Center;
+        public float2 Axis;
+        public float2 Half;
+        public ObstacleKind Kind;
+
+        /// <summary>Plan distance from <paramref name="p"/> to the footprint (0 inside).</summary>
+        public float Distance(float2 p)
+        {
+            float2 d = p - Center;
+            float2 ax = math.lengthsq(Axis) > 1e-6f ? Axis : new float2(1f, 0f);
+            float2 local = new float2(math.dot(d, ax), math.dot(d, new float2(-ax.y, ax.x)));
+            return math.length(math.max(math.abs(local) - Half, 0f));
+        }
+
+        /// <summary>The plan box the footprint covers: min x, min y, max x, max y.</summary>
+        public float4 Box()
+        {
+            float2 ax = math.lengthsq(Axis) > 1e-6f ? math.abs(Axis) : new float2(1f, 0f);
+            float2 ext = new float2(ax.x * Half.x + ax.y * Half.y, ax.y * Half.x + ax.x * Half.y);
+            return new float4(Center - ext, Center + ext);
+        }
+    }
+
+    /// <summary>T336: the obstacles near the signs, in a CellM grid for the point queries of the plan (thousands of trees in a forest).</summary>
+    public sealed class SignObstacles
+    {
+        public const float CellM = 16f;
+        public readonly List<SignObstacle> Items = new List<SignObstacle>();
+        private readonly Dictionary<long, List<int>> m_Cells = new Dictionary<long, List<int>>();
+        public int Buildings, Props, Trees;
+
+        public void Clear()
+        {
+            Items.Clear();
+            m_Cells.Clear();
+            Buildings = Props = Trees = 0;
+        }
+
+        private static long KeyOf(int x, int y) => ((long)x << 32) ^ (uint)y;
+
+        public void Add(SignObstacle o)
+        {
+            if (!math.all(math.isfinite(o.Center)) || !math.all(math.isfinite(o.Half)))
+                return;
+            int index = Items.Count;
+            Items.Add(o);
+            if (o.Kind == ObstacleKind.Building)
+                Buildings++;
+            else if (o.Kind == ObstacleKind.Prop)
+                Props++;
+            else
+                Trees++;
+            float4 b = o.Box();
+            int x0 = (int)math.floor(b.x / CellM), y0 = (int)math.floor(b.y / CellM), x1 = (int)math.floor(b.z / CellM), y1 = (int)math.floor(b.w / CellM);
+            if ((long)(x1 - x0 + 1) * (y1 - y0 + 1) > 4096)
+                return;   // a guard: a footprint over 1 km across is no sign's obstacle
+            for (int x = x0; x <= x1; x++)
+                for (int y = y0; y <= y1; y++)
+                {
+                    long k = KeyOf(x, y);
+                    if (!m_Cells.TryGetValue(k, out List<int> list))
+                        m_Cells[k] = list = new List<int>();
+                    list.Add(index);
+                }
+        }
+
+        /// <summary>A building closer than <paramref name="building"/>, a prop closer than <paramref name="prop"/> or a tree trunk closer
+        /// than <paramref name="trunk"/> (each from the footprint's edge).</summary>
+        public bool Blocked(float2 p, float building, float prop, float trunk)
+        {
+            float r = math.max(building, math.max(prop, trunk));
+            int x0 = (int)math.floor((p.x - r) / CellM), y0 = (int)math.floor((p.y - r) / CellM);
+            int x1 = (int)math.floor((p.x + r) / CellM), y1 = (int)math.floor((p.y + r) / CellM);
+            for (int x = x0; x <= x1; x++)
+                for (int y = y0; y <= y1; y++)
+                {
+                    if (!m_Cells.TryGetValue(KeyOf(x, y), out List<int> list))
+                        continue;
+                    foreach (int i in list)
+                    {
+                        SignObstacle o = Items[i];
+                        float clear = o.Kind == ObstacleKind.Building ? building : o.Kind == ObstacleKind.Prop ? prop : trunk;
+                        if (o.Distance(p) < clear)
+                            return true;
+                    }
+                }
+            return false;
+        }
+
+        /// <summary>The trees within <paramref name="r"/> of <paramref name="p"/> (a tree lies in one cell: counted once).</summary>
+        public int TreesNear(float2 p, float r)
+        {
+            int n = 0;
+            float r2 = r * r;
+            int x0 = (int)math.floor((p.x - r) / CellM), y0 = (int)math.floor((p.y - r) / CellM);
+            int x1 = (int)math.floor((p.x + r) / CellM), y1 = (int)math.floor((p.y + r) / CellM);
+            for (int x = x0; x <= x1; x++)
+                for (int y = y0; y <= y1; y++)
+                {
+                    if (!m_Cells.TryGetValue(KeyOf(x, y), out List<int> list))
+                        continue;
+                    foreach (int i in list)
+                        if (Items[i].Kind == ObstacleKind.Tree && math.distancesq(Items[i].Center, p) < r2)
+                            n++;
+                }
+            return n;
+        }
+    }
+
+    /// <summary>T336: the re-plan debounce state (TrailSignRules.Settle).</summary>
+    public struct PlanSettle
+    {
+        /// <summary>The input hash of the last plan started, the hash seen at the last check, checks it stayed the same, checks since the
+        /// first change not planned yet.</summary>
+        public ulong Planned, Seen;
+        public int Stable, Waited;
     }
 
     public static class TrailSignRules
@@ -148,6 +282,13 @@ namespace SkiResortMod.Systems
         public const float SignLineClearM = 6f;       // T324 (wave-5 slot: a signpost by a gondola line and tower): a signpost or a board
                                                       // stands this far (plan) from every lift line, else it moves (LiftNudgeM steps) or goes
         public const float LiftNudgeM = 4f;
+        public const int ApproachSearchSteps = 10;    // T336: a blocked signpost searches its approach +-ApproachSearchSteps x LiftNudgeM, both walls
+        public const float ObstacleClearM = 1.5f;     // T336: a signpost or a board from a building or a prop footprint
+        public const float TrunkClearM = 1f;          // T336: from a tree trunk
+        public const float SmallClearM = 0.5f;        // T336: a marker or a pole from a building or a prop footprint (it is dropped)
+        public const float ObstacleReachM = 60f;      // T336: the system reads obstacles this far around trail ends and lift stations
+        public const int SettleChecks = 2;            // T336: re-plan once the input hash held for this many checks (the load churn)
+        public const int MaxWaitChecks = 16;          // ... or this many checks after the first change (a long edit still gets signs)
         public const float PoleTowerClearM = 4f;      // a marker or a pole never stands this close to a lift tower or a line end
         public const int MaxSpotsPerTrail = 600;      // a guard: 600 spots = 14 km of poled trail
         public const int MaxSpots = 20000;            // a guard for the whole city
@@ -262,7 +403,39 @@ namespace SkiResortMod.Systems
         /// never into a trail or onto a station) or goes; a marker or a pole within PoleTowerClearM of a chord end (a tower) goes.
         /// <paramref name="report"/> (null = not wanted) gets the decision points and the lift counts.</summary>
         public static void Plan(IReadOnlyList<SignTrail> trails, IReadOnlyList<float2> stations, IReadOnlyList<float2> tops,
-            IReadOnlyList<float4> lines, GradeScheme scheme, List<SignSpot> into, SignPlanOut report)
+            IReadOnlyList<float4> lines, GradeScheme scheme, List<SignSpot> into, SignPlanOut report) =>
+            Plan(trails, stations, tops, lines, scheme, into, report, null);
+
+        /// <summary>T336: the re-plan debounce. Call once per input check with the current input hash; true = plan now (Planned is then that
+        /// hash). A change plans once the hash held SettleChecks checks (the ratings that arrive one by one after a load make one plan, not
+        /// eight), or MaxWaitChecks checks after the first change at the latest.</summary>
+        public static bool Settle(ref PlanSettle s, ulong hash)
+        {
+            if (hash == s.Planned)
+            {
+                s.Seen = hash;
+                s.Stable = s.Waited = 0;
+                return false;
+            }
+            if (hash != s.Seen)
+            {
+                s.Seen = hash;
+                s.Stable = 0;
+            }
+            else
+                s.Stable++;
+            s.Waited++;
+            if (s.Stable < SettleChecks && s.Waited < MaxWaitChecks)
+                return false;
+            s.Planned = hash;
+            s.Stable = s.Waited = 0;
+            return true;
+        }
+
+        /// <summary>Plan with the obstacles (T336, null = none): a signpost or a board within ObstacleClearM of a building or a prop footprint,
+        /// or TrunkClearM of a tree trunk, searches a clear spot like a lift line (Relocate); a marker or a pole in a footprint goes.</summary>
+        public static void Plan(IReadOnlyList<SignTrail> trails, IReadOnlyList<float2> stations, IReadOnlyList<float2> tops,
+            IReadOnlyList<float4> lines, GradeScheme scheme, List<SignSpot> into, SignPlanOut report, SignObstacles obstacles)
         {
             into.Clear();
             report?.Clear();
@@ -422,6 +595,7 @@ namespace SkiResortMod.Systems
             var spots = new List<SignSpot>[n];
             for (int i = 0; i < n; i++)
                 spots[i] = new List<SignSpot>();
+            var dps = new List<SignDecision>();
             foreach (Cluster c in clusters)
             {
                 if (c.ExitTrails.Count < 2)
@@ -435,16 +609,14 @@ namespace SkiResortMod.Systems
                             owner = e;
                             break;
                         }
-                // the decision point (T324): every cluster with two or more ways on, whatever the owner's signs flag
-                SignDecision dp = null;
-                if (report != null)
-                {
-                    dp = new SignDecision { Pos = c.Pos, Top = c.Top, Owner = owner };
-                    dp.Exits.AddRange(c.ExitTrails);
-                    dp.ExitArcs.AddRange(c.ExitArcs);
-                    report.Decisions.Add(dp);
-                }
-                int decision = report != null ? report.Decisions.Count : 0;
+                // the decision point (T324): every cluster with two or more ways on, whatever the owner's signs flag. T336: numbered
+                // whether or not a report is wanted (the keep-clear search reads its approach).
+                var dp = new SignDecision { Pos = c.Pos, Top = c.Top, Owner = owner };
+                dp.Exits.AddRange(c.ExitTrails);
+                dp.ExitArcs.AddRange(c.ExitArcs);
+                dps.Add(dp);
+                report?.Decisions.Add(dp);
+                int decision = dps.Count;
                 float2 readDir;
                 if (c.ApproachTrails.Count > 0)
                 {
@@ -563,7 +735,11 @@ namespace SkiResortMod.Systems
             var boxes = new float4[n];   // min x, min y, max x, max y, padded by half the widest width
             for (int i = 0; i < n; i++)
                 boxes[i] = BoxOf(shapes[i]);
-            if (lines != null && lines.Count > 0)
+            // T336: and none in a building, a prop or a tree trunk (obstacles); a blocked signpost or board searches a clear spot
+            // (Relocate: along its approach on both walls first), a blocked marker or pole goes
+            if ((lines != null && lines.Count > 0) || obstacles != null)
+            {
+                var keep = new Keep { Lines = lines, Stations = stations, Shapes = shapes, Arcs = arcs, Lens = lens, Boxes = boxes, Obstacles = obstacles };
                 for (int i = 0; i < n; i++)
                 {
                     List<SignSpot> list = spots[i];
@@ -571,22 +747,33 @@ namespace SkiResortMod.Systems
                     {
                         SignSpot s = list[k];
                         bool post = s.Kind == SignKind.Signpost || s.Kind == SignKind.Board;
-                        if (post ? !NearLine(s.Pos, lines, SignLineClearM) : !NearLineEnd(s.Pos, lines, PoleTowerClearM))
+                        bool byLine = post ? NearLine(s.Pos, lines, SignLineClearM) : NearLineEnd(s.Pos, lines, PoleTowerClearM);
+                        bool byObstacle = obstacles != null && (post ? obstacles.Blocked(s.Pos, ObstacleClearM, ObstacleClearM, TrunkClearM)
+                                                                     : obstacles.Blocked(s.Pos, SmallClearM, SmallClearM, 0f));
+                        if (!byLine && !byObstacle)
                             continue;
-                        if (post && NudgeOffLines(ref s, lines, stations, shapes, boxes))
-                        {
+                        SignDecision d = s.Decision > 0 && s.Decision <= dps.Count ? dps[s.Decision - 1] : null;
+                        bool moved = post && Relocate(ref s, keep, d);
+                        if (moved)
                             list[k] = s;
-                            if (report != null)
-                                report.MovedForLifts++;
-                        }
                         else
-                        {
                             list.RemoveAt(k);
-                            if (report != null)
+                        if (report == null)
+                            continue;
+                        if (byLine)
+                        {
+                            if (moved)
+                                report.MovedForLifts++;
+                            else
                                 report.DroppedForLifts++;
                         }
+                        else if (moved)
+                            report.MovedForObstacles++;
+                        else
+                            report.DroppedForObstacles++;
                     }
                 }
+            }
 
             // ---- edge poles (the other signs and each trail's box collected once: a big resort plans in milliseconds)
             var fixedSigns = new List<float2>();
@@ -805,37 +992,100 @@ namespace SkiResortMod.Systems
             return false;
         }
 
-        /// <summary>Moves a signpost or a board off the lift lines: LiftNudgeM steps along its trail (across its facing) and then sideways,
-        /// the first spot clear of every line (SignLineClearM), every station and every trail. False when none is.</summary>
-        private static bool NudgeOffLines(ref SignSpot s, IReadOnlyList<float4> lines, IReadOnlyList<float2> stations, TrailShape[] shapes,
-            float4[] boxes)
+        /// <summary>What the keep-clear search reads (T324 lift lines, T336 obstacles).</summary>
+        private sealed class Keep
         {
+            public IReadOnlyList<float4> Lines;
+            public IReadOnlyList<float2> Stations;
+            public TrailShape[] Shapes;
+            public float[][] Arcs;
+            public float[] Lens;
+            public float4[] Boxes;
+            public SignObstacles Obstacles;
+        }
+
+        /// <summary>Finds a blocked signpost or board a clear spot (clear of every lift line, tower, station, trail and obstacle; SpotClear).
+        /// T336 (import slot: 2 of 10 decision points ended with no sign): a signpost with an approach first walks its approach
+        /// ApproachSearchSteps x LiftNudgeM up and down from the setback (never past the fork), its own wall first, then the other wall, at
+        /// the approach's frame (facing uphill); a trail-bottom board walks its trail up from the end on both walls. Then, for every kind,
+        /// the T324 nudges: LiftNudgeM steps along its facing (+-12 m), sideways (+-8 m), then rings of 6, 10 and 14 m. False when none is
+        /// clear (the sign goes).</summary>
+        private static bool Relocate(ref SignSpot s, Keep k, SignDecision d)
+        {
+            if (s.Kind == SignKind.Signpost && d != null && d.Approach >= 0 && d.Approach < k.Shapes.Length && k.Shapes[d.Approach] != null)
+            {
+                int a = d.Approach;
+                float maxAt = Math.Max(0f, d.ApproachArc - 2f);
+                Frame(k.Shapes[a], k.Arcs[a], math.clamp(d.ApproachArc - SignpostSetbackM, 0f, maxAt), out float2 p0, out float2 d0, out float _);
+                float own = math.dot(Left(d0), s.Pos - p0) >= 0f ? 1f : -1f;
+                for (int w = 0; w < 2; w++)
+                {
+                    float side = w == 0 ? own : -own;
+                    float last = -1f;
+                    for (int j = 0; j <= 2 * ApproachSearchSteps; j++)
+                    {
+                        float at = math.clamp(d.ApproachArc - SignpostSetbackM + LiftNudgeM * Seq(j), 0f, maxAt);
+                        if (j > 0 && math.abs(at - last) < 0.01f)
+                            continue;
+                        last = at;
+                        Frame(k.Shapes[a], k.Arcs[a], at, out float2 p, out float2 dir, out float wd);
+                        if (TryAt(ref s, p + Left(dir) * side * (0.5f * wd + WallOffsetM), YawOf(-dir), k))
+                            return true;
+                    }
+                }
+            }
+            else if (s.Kind == SignKind.Board && s.Trail >= 0 && s.Trail < k.Shapes.Length && k.Shapes[s.Trail] != null)
+            {
+                int t = s.Trail;
+                for (int w = 0; w < 2; w++)
+                {
+                    float side = w == 0 ? -1f : 1f;   // the right wall first (where the board stood)
+                    for (int j = 0; j <= 6; j++)
+                    {
+                        float at = Math.Max(0f, k.Lens[t] - BottomBackM - LiftNudgeM * j);
+                        Frame(k.Shapes[t], k.Arcs[t], at, out float2 p, out float2 dir, out float wd);
+                        if (TryAt(ref s, p + Left(dir) * side * (0.5f * wd + WallOffsetM), YawOf(-dir), k))
+                            return true;
+                    }
+                }
+            }
             float2 face = new float2(math.sin(s.Yaw), math.cos(s.Yaw));   // toward the reader (uphill on a trail)
-            float2 side = Left(face);
-            for (int k = 1; k <= 6; k++)
-            {
-                float step = LiftNudgeM * ((k + 1) / 2) * (k % 2 == 1 ? 1f : -1f);   // +4, -4, +8, -8, +12, -12
-                if (TryNudge(ref s, s.Pos + face * step, lines, stations, shapes, boxes))
+            float2 lat = Left(face);
+            float2 from = s.Pos;
+            for (int j = 1; j <= 6; j++)
+                if (TryAt(ref s, from + face * (LiftNudgeM * Seq(j)), s.Yaw, k))    // +4, -4, +8, -8, +12, -12
                     return true;
-            }
-            for (int k = 1; k <= 4; k++)
-            {
-                float step = LiftNudgeM * ((k + 1) / 2) * (k % 2 == 1 ? 1f : -1f);   // +4, -4, +8, -8 sideways
-                if (TryNudge(ref s, s.Pos + side * step, lines, stations, shapes, boxes))
+            for (int j = 1; j <= 4; j++)
+                if (TryAt(ref s, from + lat * (LiftNudgeM * Seq(j)), s.Yaw, k))     // +4, -4, +8, -8 sideways
                     return true;
-            }
+            foreach (float r in new[] { 6f, 10f, 14f })
+                for (int j = 0; j < 8; j++)
+                {
+                    float ang = j * (math.PI / 4f);
+                    if (TryAt(ref s, from + r * new float2(math.cos(ang), math.sin(ang)), s.Yaw, k))
+                        return true;
+                }
             return false;
         }
 
-        private static bool TryNudge(ref SignSpot s, float2 p, IReadOnlyList<float4> lines, IReadOnlyList<float2> stations, TrailShape[] shapes,
-            float4[] boxes)
+        /// <summary>0, +1, -1, +2, -2, ...</summary>
+        private static int Seq(int k) => k == 0 ? 0 : ((k + 1) / 2) * (k % 2 == 1 ? 1 : -1);
+
+        private static bool TryAt(ref SignSpot s, float2 p, float yaw, Keep k)
         {
-            if (NearLine(p, lines, SignLineClearM) || NearLineEnd(p, lines, PoleTowerClearM) || NearStation(p, stations) ||
-                InsideOther(p, shapes, boxes, -1))
+            if (!SpotClear(p, k))
                 return false;
             s.Pos = p;
+            s.Yaw = yaw;
             return true;
         }
+
+        /// <summary>A signpost or board spot clear of the lift lines (SignLineClearM), the towers (PoleTowerClearM), the stations, every trail
+        /// and the obstacles (ObstacleClearM, TrunkClearM).</summary>
+        private static bool SpotClear(float2 p, Keep k) =>
+            math.all(math.isfinite(p)) && !NearLine(p, k.Lines, SignLineClearM) && !NearLineEnd(p, k.Lines, PoleTowerClearM) &&
+            !NearStation(p, k.Stations) && !InsideOther(p, k.Shapes, k.Boxes, -1) &&
+            (k.Obstacles == null || !k.Obstacles.Blocked(p, ObstacleClearM, ObstacleClearM, TrunkClearM));
 
         private static bool NearStation(float2 p, IReadOnlyList<float2> stations)
         {
