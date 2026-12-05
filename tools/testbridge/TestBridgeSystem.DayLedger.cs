@@ -7,6 +7,10 @@
 // field (m_StationSign) is set to null for the length of one NoteSkier call on the main thread, then put back in a finally. The hook
 // reads that map after EnsureDay, so the NullReferenceException is thrown inside the hook's try. Nothing else is touched, nothing is
 // saved (the ledger is memory only), and the next load re-arms the ledger. Refused while the ledger is not ready.
+//
+// The `lodgeSeats` op (r9, test slot 3 H): SkiDayLunchShareSystem.DevRead, by reflection. The Lodge seats fold's numbers per lodge and
+// their age: seatAgeFrames (since the lunch system read them: a job pass, or the paused read when `fresh`) and shownAgeFrames (since the
+// numbers the hub fold shows were read). Read-only, memory only.
 using System;
 using System.Reflection;
 using Newtonsoft.Json.Linq;
@@ -30,6 +34,18 @@ namespace SkiTestBridge
             JObject result = JObject.Parse((string)read.Invoke(ledger, null));
             result["frame"] = m_Simulation.frameIndex;
             return result;
+        }
+
+        /// <summary>SkiDayLunchShareSystem.DevRead() as JSON (r9 slot 3 H): the fold's numbers per lodge and their age in sim frames.</summary>
+        private JObject LodgeSeatsCommand()
+        {
+            Type type = FindTypeByName("SkiResortMod.Systems.SkiDayLunchShareSystem")
+                ?? throw new InvalidOperationException("SkiDayLunchShareSystem not found (the mod is older than 1.0.5)");
+            object lunch = World.GetExistingSystemManaged(type)
+                ?? throw new InvalidOperationException("SkiDayLunchShareSystem is not registered");
+            MethodInfo read = type.GetMethod("DevRead", DayFlags, null, Type.EmptyTypes, null)
+                ?? throw new InvalidOperationException("SkiDayLunchShareSystem has no DevRead (the mod is older than r9)");
+            return JObject.Parse((string)read.Invoke(lunch, null));
         }
 
         /// <summary>D3: one real exception inside the NoteSkier hook (see the header). Replies the ledger's Ready and m_Disabled before

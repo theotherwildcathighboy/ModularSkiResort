@@ -4,7 +4,9 @@
 //              the index), in BoardFrom and in the corral (LayOutLine).
 //   regroup    a party boards only when every member still in custody is ready in this line (RegroupGate), or after
 //              SkiPartyRules.RegroupMaxFrames: then the members here board and the others leave the party for good (a split). A member
-//              out of custody leaves its party. A member on its way home (Leaving, HomeWait) holds nobody up.
+//              out of custody leaves its party. A member on its way home (Leaving, HomeWait) holds nobody up. r9: a member that cannot
+//              reach this line soon (on this lift or a far one, in another line, skiing farther than ReachM; PlaceAt) leaves the party at
+//              once, no wait. A party rerouted by Close lift keeps the capped wait (Party.ReroutedAt). SkiPartyRules.GatePlan decides.
 //   seats      SkiPartyRules.PlanSeats: a party boards whole, a party larger than the carrier fills an empty one and the rest boards the
 //              next (the boarding episode, Party.BoardingAt), solos fill the seats a party leaves.
 //   leave      one decision per party: the first member that leaves from a line (its deadline, the party's earliest) takes every member
@@ -13,9 +15,10 @@
 //   home       (step 4) a member whose run ends at a base with no lap (SkiCarrierSystem.Finish: home) waits in that base's corral
 //              (TakeIntoLineHome, HomeWait); members in that line join it; when every member in custody waits there, or after the regroup
 //              cap, all are released in ONE frame at the base walk lanes (today's spot), each with its practice day (HomePractice).
-//   load       (step 5) nothing is saved: Adopt rebuilds parties from the day riders of one household at one lodge
-//              (SkiPartyRules.GroupByHousehold); a skier adopted on a run joins its household's party when TakeIntoLine brings it back,
-//              or forms one with another member of the save still in custody (SkiPartyRules.Rejoin, T350).
+//   load       (step 5) nothing is saved: Adopt rebuilds parties from the day riders of one household at one lodge that can meet
+//              (SkiPartyRules.GroupByHousehold, CanMeet, r9); a skier adopted on a run joins its household's party when TakeIntoLine
+//              brings it back, or forms one with another member of the save still in custody (SkiPartyRules.Rejoin, T350), only with
+//              members that can reach that line (r9).
 //   off        (T350) families switched off (DevParties): every party ends, no regroup wait, no rebuild, no rejoin.
 // Main thread. Memory only.
 
@@ -24,6 +27,8 @@ using System.Collections.Generic;
 using Game.Creatures;
 using Game.Prefabs;
 using Unity.Entities;
+using Unity.Mathematics;
+using Transform = Game.Objects.Transform;
 
 namespace SkiResortMod.Systems
 {
@@ -46,7 +51,14 @@ namespace SkiResortMod.Systems
         private readonly List<uint> m_WaitSamples = new List<uint>();
         private const int WaitSampleCap = 4096;
         private int m_Regroups, m_RegroupWaits, m_RegroupTimeouts, m_PartySplits, m_PartyApart, m_PartyLeaves, m_PartyLeaveSplit,
-            m_PartyReroutes, m_PartyHomes, m_PartyHomeTimeouts, m_PartyHomeWaits;
+            m_PartyReroutes, m_PartyHomes, m_PartyHomeTimeouts, m_PartyHomeWaits, m_RegroupUnreachable, m_RegroupReleased;
+        private readonly List<Entity> m_UnreachScratch = new List<Entity>();   // r9: members a regroup gate drops (they cannot reach the line)
+        private readonly List<Entity> m_GateMembers = new List<Entity>();      // r9: the members of the gate's party (GatePlan order)
+        private readonly List<MemberPlace> m_GatePlaces = new List<MemberPlace>();
+        private readonly List<GateAct> m_GateActs = new List<GateAct>();
+        private int m_RegroupRerouteHeld;   // r9 review 2: members a rerouted party waits for that the gate drops otherwise (once per wait)
+        private bool m_GateKnown;     // r9: m_GatePos holds the base of the gate being checked (one Transform read per gate)
+        private float3 m_GatePos;
 
         private void ForgetPartyLine()
         {
@@ -59,6 +71,11 @@ namespace SkiResortMod.Systems
             m_WaitSamples.Clear();
             m_Regroups = m_RegroupWaits = m_RegroupTimeouts = m_PartySplits = m_PartyApart = m_PartyLeaves = m_PartyLeaveSplit = 0;
             m_PartyReroutes = m_PartyHomes = m_PartyHomeTimeouts = m_PartyHomeWaits = 0;
+            m_RegroupUnreachable = m_RegroupReleased = m_RegroupRerouteHeld = 0;
+            m_UnreachScratch.Clear();
+            m_GateMembers.Clear();
+            m_GatePlaces.Clear();
+            m_GateActs.Clear();
         }
 
         // ================================================================ line order
@@ -115,31 +132,42 @@ namespace SkiResortMod.Systems
             SkiPartyRules.PlanSeats(used, seats, m_PlanParty, m_PlanMay, m_BoardPlan);
         }
 
-        /// <summary>Whether party <paramref name="p"/> boards at <paramref name="baseStation"/> now (SkiPartyRules.Regroup). Members out of
-        /// custody leave the party first; a split drops the members not ready here from the party.</summary>
+        /// <summary>Whether party <paramref name="p"/> boards at <paramref name="baseStation"/> now (SkiPartyRules.Regroup). The plan per
+        /// member is SkiPartyRules.GatePlan over PlaceAt: members out of custody leave the party (Leave). r9: so do members that cannot
+        /// reach this line soon (Drop: on this lift or a far one, in another line, skiing farther than ReachM): the party never waits for
+        /// them (no timeout). After a Close lift reroute (RerouteHolds) they are waited for, capped, as before r9. A split at the cap drops
+        /// the members not ready here.</summary>
         private bool RegroupGate(Party p, Entity baseStation, int readyHere, uint now)
         {
             if (p.BoardingAt == baseStation && (int)(now - p.BoardingSince) < (int)SkiPartyRules.RegroupMaxFrames)
                 return true;   // the rest of a party larger than a carrier: it takes the next one
             p.BoardingAt = Entity.Null;
-            int elsewhere = 0;
             m_MemberScratch.Clear();
+            m_UnreachScratch.Clear();
+            m_GateMembers.Clear();
+            m_GatePlaces.Clear();
+            m_GateKnown = false;
+            bool rerouted = SkiPartyRules.RerouteHolds(p.Rerouted, p.ReroutedAt, now);
             foreach (Entity m in p.Members)
             {
-                if (m_ReadyBodies.Contains(m))
-                    continue;
-                if (m_Riders.TryGetValue(m, out Rider mr))
-                {
-                    if (!mr.Leaving && !mr.HomeWait)
-                        elsewhere++;   // walking to a line, in another line, on a chair
-                }
-                else if (OnCustodyVehicle(m))
-                    elsewhere++;       // skiing
-                else
-                    m_MemberScratch.Add(m);
+                MemberPlace at = PlaceAt(m, baseStation, m_ReadyBodies.Contains(m), now);
+                m_GateMembers.Add(m);
+                m_GatePlaces.Add(at);
+                if (rerouted && !p.Waiting && SkiPartyRules.GateActOf(at, false) == GateAct.Drop)
+                    m_RegroupRerouteHeld++;
+            }
+            SkiPartyRules.GatePlan(m_GatePlaces, rerouted, m_GateActs, out _, out int elsewhere, out _, out _);
+            for (int i = 0; i < m_GateActs.Count; i++)
+            {
+                if (m_GateActs[i] == GateAct.Leave)
+                    m_MemberScratch.Add(m_GateMembers[i]);
+                else if (m_GateActs[i] == GateAct.Drop)
+                    m_UnreachScratch.Add(m_GateMembers[i]);
             }
             foreach (Entity gone in m_MemberScratch)
                 LeaveParty(gone);
+            if (m_UnreachScratch.Count > 0 && m_Parties.ContainsKey(p.Id))
+                DropUnreachable(p, now, elsewhere);
             if (!m_Parties.ContainsKey(p.Id))
                 return true;   // one member left: a solo
             switch (SkiPartyRules.Regroup(readyHere, elsewhere, p.Waiting ? p.WaitSince : now, now, m_PartiesOn))
@@ -198,6 +226,74 @@ namespace SkiResortMod.Systems
             }
             if (p.Members.Count < 2)
                 EndParty(p);
+        }
+
+        /// <summary>r9: the members in m_UnreachScratch cannot reach this line before the cap: they leave the party for good (solos again,
+        /// counted as splits and regroupUnreachable). When nobody else is on the way (<paramref name="reach"/> 0), a wait it was in ends now with its
+        /// real length (regroupReleased), never at the cap.</summary>
+        private void DropUnreachable(Party p, uint now, int reach)
+        {
+            bool waiting = p.Waiting;
+            foreach (Entity m in m_UnreachScratch)
+            {
+                if (!p.Members.Remove(m))
+                    continue;
+                m_PartyOf.Remove(m);
+                m_PartySplits++;
+                m_RegroupUnreachable++;
+            }
+            if (p.Members.Count < 2)
+            {
+                EndWait(p, now);
+                EndParty(p);
+            }
+            if (waiting && (reach == 0 || !m_Parties.ContainsKey(p.Id)))
+                m_RegroupReleased++;   // the wait ends now (Regroup boards the members here), not at the cap
+        }
+
+        /// <summary>Where member <paramref name="m"/> is, seen from the line of <paramref name="baseStation"/> (SkiPartyRules.PlaceOf, r9).
+        /// A skier's distance is measured flat to the base station (one Transform read per gate, only for a member skiing). A member on a
+        /// lift carrier (its Host is that lift's base) can reach when SkiPartyRules.LiftCanReach holds for its lift's top.</summary>
+        private MemberPlace PlaceAt(Entity m, Entity baseStation, bool readyHere, uint now)
+        {
+            if (readyHere)
+                return MemberPlace.ReadyHere;
+            if (m_Riders.TryGetValue(m, out Rider mr))
+            {
+                bool onLift = mr.State == CustodyState.Chair || mr.State == CustodyState.DeckSeat;
+                bool here = mr.Host == baseStation && (mr.State == CustodyState.Line || mr.State == CustodyState.Holding);
+                bool liftReach = onLift && !mr.Leaving && !mr.HomeWait && LiftReach(mr, baseStation, now);
+                return SkiPartyRules.PlaceOf(false, true, mr.Leaving || mr.HomeWait, onLift, here, false, 0f, liftReach);
+            }
+            if (!OnCustodyVehicle(m))
+                return MemberPlace.Gone;
+            EntityManager em = EntityManager;
+            if (!m_GateKnown)
+            {
+                m_GateKnown = true;
+                m_GatePos = Live(baseStation) && em.HasComponent<Transform>(baseStation) ? em.GetComponentData<Transform>(baseStation).m_Position
+                                                                                          : new float3(float.NaN);
+            }
+            float d = math.isnan(m_GatePos.x) ? float.MaxValue : math.distance(Compose(em, m).m_Position.xz, m_GatePos.xz);
+            return SkiPartyRules.PlaceOf(false, false, false, false, false, true, d);
+        }
+
+        /// <summary>r9 review 1: rider <paramref name="mr"/> on a lift carrier can reach the line of <paramref name="baseStation"/> before
+        /// the cap (SkiPartyRules.LiftCanReach): another lift, its top within ReachM, the ride left (RideFramesOf, from BoardedAt) plus the
+        /// ski down in time. An unknown lift: no.</summary>
+        private bool LiftReach(Rider mr, Entity baseStation, uint now)
+        {
+            if (mr.Host == baseStation)
+                return false;   // this line's own lift: a whole lap away
+            if (!m_BaseLoop.TryGetValue(mr.Host, out int l))
+                return false;
+            RideLoop loop = m_Loops[l];
+            if (!Live(loop.Top) || !Live(baseStation))
+                return false;
+            float topToLine = DistanceTo(loop.Top, baseStation);
+            if (!(topToLine <= SkiPartyRules.ReachM))
+                return false;
+            return SkiPartyRules.LiftCanReach(false, topToLine, SkiPartyRules.RideLeft(RideFramesOf(loop), mr.BoardedAt, now));
         }
 
         /// <summary>After BoardFrom boarded m_BoardPlan: a party with members still ready here keeps its boarding episode (the rest takes
@@ -272,10 +368,16 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Close lift: the lift a party member is rerouted to, one per party and station per pass (members at one station go to
-        /// one lift).</summary>
-        private Entity RerouteTarget(Rider r, Entity from)
+        /// one lift). r9 review 2: the party is stamped (ReroutedAt): its regroup gate keeps the capped wait for members still on the way
+        /// to the closed lift or left in its line by the pass budget (SkiPartyRules.RerouteHolds).</summary>
+        private Entity RerouteTarget(Rider r, Entity from, uint now)
         {
             Party p = PartyOfRider(r.Body);
+            if (p != null)
+            {
+                p.Rerouted = true;
+                p.ReroutedAt = now;
+            }
             if (p != null && m_RerouteMemo.TryGetValue((p.Id, from), out Entity memo))
             {
                 m_PartyReroutes++;
@@ -441,13 +543,16 @@ namespace SkiResortMod.Systems
             list.Add((body, skier));
         }
 
-        /// <summary>Adopt's party rebuild (no saved data, owner call 4): the day riders of one household at one lodge form one party
-        /// on one lift (SkiPartyRules.GroupByHousehold); its deadline is the members' earliest. Families off (DevParties): no party (T350).</summary>
+        /// <summary>Adopt's party rebuild (no saved data, owner call 4): the day riders of one household at one lodge on one lift that can
+        /// meet form one party (SkiPartyRules.GroupByHousehold, CanMeet: the same carrier or line, or carriers within MeetM); its deadline is
+        /// the members' earliest. r9: before, every same-household rider of a lift was one party, also on chairs minutes apart (slot 3 E).
+        /// Families off (DevParties): no party (T350).</summary>
         private void RebuildParties()
         {
             var riders = new List<Rider>();
-            var keys = new List<(int, int, int, bool)>();
+            var keys = new List<LoadRider>();
             var households = new List<Entity>();
+            EntityManager em = EntityManager;
             foreach (Rider r in m_Riders.Values)
             {
                 if (!r.Day || PartyOf(r.Body) != 0)
@@ -456,7 +561,12 @@ namespace SkiResortMod.Systems
                 NoteLoadMember(r.Body, h, false);
                 riders.Add(r);
                 households.Add(h);
-                keys.Add((h.Index, r.Lodge.Index, r.Host.Index, true));   // T350: one lift (Host = its base station)
+                bool onCarrier = r.State == CustodyState.Chair || r.State == CustodyState.DeckSeat;
+                bool shuttle = onCarrier && m_VehicleLoop.TryGetValue(r.Vehicle, out int l) && m_Loops[l].Shuttle;
+                float3 pos = onCarrier && Live(r.Vehicle) && em.HasComponent<Transform>(r.Vehicle) ? em.GetComponentData<Transform>(r.Vehicle).m_Position
+                                                                                                    : default;
+                // T350: one lift (Host = its base station). r9: the carrier or anchor it sits on, and where that carrier is.
+                keys.Add(new LoadRider(h.Index, r.Lodge.Index, r.Host.Index, true, r.Vehicle.Index, onCarrier, shuttle, pos));
             }
             if (riders.Count < 2)
                 return;
@@ -504,8 +614,9 @@ namespace SkiResortMod.Systems
             uint partnerDeadline = r.Deadline;
             if (h != Entity.Null && m_PartiesOn)
             {
+                m_GateKnown = false;   // r9: PlaceAt measures from this line (r.Host = its base station)
                 foreach (Party p in m_Parties.Values)
-                    if (p.Household == h && p.Lodge == r.Lodge)
+                    if (p.Household == h && p.Lodge == r.Lodge && AnyCanReach(p, r.Host))
                     {
                         existing = p;
                         break;
@@ -546,8 +657,19 @@ namespace SkiResortMod.Systems
                 Mod.Log.Info($"Riders [party]: a skier of the save is back with its family at the line ({(existing != null ? "joined a rebuilt party" : $"formed one with a {(kind == RejoinPartner.ReturnedSkier ? "skier" : "rider")} of the save")}), at frame {m_Simulation.frameIndex}");
         }
 
-        /// <summary>Another member of household <paramref name="h"/> from the save, for lodge r.Lodge, still in custody and in no party: a
-        /// day rider in the table (in a line, on a chair, holding; not on its way home) or a day skier on a run. Null when none.</summary>
+        /// <summary>Whether a member of party <paramref name="p"/> can reach the line of <paramref name="baseStation"/> soon (r9, CanReach:
+        /// in it, or skiing near it). A party whose members are on a chair or in another line is no party to join here.</summary>
+        private bool AnyCanReach(Party p, Entity baseStation)
+        {
+            foreach (Entity m in p.Members)
+                if (SkiPartyRules.CanReach(PlaceAt(m, baseStation, false, m_Simulation.frameIndex)))
+                    return true;
+            return false;
+        }
+
+        /// <summary>Another member of household <paramref name="h"/> from the save, for lodge r.Lodge, still in custody and in no party, that
+        /// can reach this line soon (r9, CanReach): a day rider in this line (or walking to it; not on its way home) or a day skier near it.
+        /// One on a chair or in another line is a lap away: before r9 a party formed with it waited to the cap. Null when none.</summary>
         private Entity SavePartner(Rider r, Entity h, out RejoinPartner kind, out uint deadline)
         {
             kind = RejoinPartner.None;
@@ -557,6 +679,8 @@ namespace SkiResortMod.Systems
             foreach ((Entity body, bool skier) in members)
             {
                 if (body == r.Body || PartyOf(body) != 0 || !Live(body))
+                    continue;
+                if (!SkiPartyRules.CanReach(PlaceAt(body, r.Host, false, m_Simulation.frameIndex)))
                     continue;
                 if (m_Riders.TryGetValue(body, out Rider o))
                 {
@@ -591,7 +715,8 @@ namespace SkiResortMod.Systems
             return $"\"regroups\":{m_Regroups},\"regroupWaits\":{m_RegroupWaits},\"regroupTimeouts\":{m_RegroupTimeouts},\"regroupWaitP95\":{p95}," +
                    $"\"regroupWaitMax\":{max},\"partySplits\":{m_PartySplits},\"partyApart\":{m_PartyApart},\"partyLeaves\":{m_PartyLeaves}," +
                    $"\"partyLeaveSplit\":{m_PartyLeaveSplit},\"partyReroutes\":{m_PartyReroutes},\"partyHomeWaits\":{m_PartyHomeWaits}," +
-                   $"\"partyHomes\":{m_PartyHomes},\"partyHomeTimeouts\":{m_PartyHomeTimeouts},";
+                   $"\"partyHomes\":{m_PartyHomes},\"partyHomeTimeouts\":{m_PartyHomeTimeouts}," +
+                   $"\"regroupUnreachable\":{m_RegroupUnreachable},\"regroupReleased\":{m_RegroupReleased},\"regroupRerouteHeld\":{m_RegroupRerouteHeld},";
         }
 
         private string PartyLoadJson() =>
@@ -601,7 +726,8 @@ namespace SkiResortMod.Systems
         /// <summary>The families in one phrase for the day log line.</summary>
         private string PartyText() =>
             $"families: {m_PartiesTaken} taken ({m_PartyMembersTaken} members), {m_Parties.Count} in custody, {m_Regroups} boardings after " +
-            $"{m_RegroupWaits} regroup waits ({m_RegroupTimeouts} timed out), {m_PartyApart} apart, {m_PartyHomes} went home together " +
+            $"{m_RegroupWaits} regroup waits ({m_RegroupTimeouts} timed out, {m_RegroupReleased} released early), " +
+            $"{m_RegroupUnreachable} members dropped that could not reach the line, {m_PartyApart} apart, {m_PartyHomes} went home together " +
             $"({m_PartyHomeTimeouts} timed out), {m_PartiesRebuilt} rebuilt at the load, {m_PartyRejoin} rejoined";
     }
 }

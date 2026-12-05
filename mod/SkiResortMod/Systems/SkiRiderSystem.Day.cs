@@ -527,7 +527,7 @@ namespace SkiResortMod.Systems
         private void Reroute(Rider r, uint now)
         {
             Entity from = r.Host;
-            Entity to = RerouteTarget(r, from);   // T335: one lift per party (members at one station go together)
+            Entity to = RerouteTarget(r, from, now);   // T335: one lift per party (members at one station go together)
             Anchor line = to != Entity.Null ? AnchorAt(to, SkiCustodyRules.KindLineAnchor) : null;
             if (line != null)
             {

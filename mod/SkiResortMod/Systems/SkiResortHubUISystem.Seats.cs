@@ -3,8 +3,11 @@
 //            listed), its seats and the people inside as vanilla counts them (the info panel's Park visitors row), the skiers at lunch among
 //            them, the fullest moment of the ledger day and the park visitor counter's visitors per month. The numbers come from the existing
 //            lunch share job (SkiDayLunchShareSystem.TryGetSeat): this system reads a dictionary, never a vanilla component, so it adds no
-//            sync point. Panel binding, no Demand: built only while observed (the Guests view). Rows rebuild when the attraction snapshot,
-//            the lodge numbers or the lunch revision moved, at most once per SkiDayRefreshFrames, and push only when the content changed.
+//            sync point. r9 (test slot 3 H): while the simulation is paused, SkiDayLunchShareSystem.FreshenWhilePaused re-reads the people
+//            inside with the info panel's own call, so the fold equals the panel exactly (running, it is the last pass's count). Panel
+//            binding, no Demand: built only while observed (the Guests view). Rows rebuild when the attraction snapshot, the lodge numbers
+//            or the lunch revision moved, at most once per SkiDayRefreshFrames (a moved paused read rebuilds at once), and push only when
+//            the content changed.
 //            A rename pushes at once (PollLodgeNames walks these rows too). Nothing saved.
 // One shape per TypeBegin: every row writes every field ("one-shape crash", PIPELINE).
 
@@ -83,15 +86,23 @@ namespace SkiResortMod.Systems
         private void RefreshLodgeSeats()
         {
             m_LodgeSeatFrames++;
+            // r9: paused, the people inside are the info panel's own count (a revision bump when they moved). A moved paused read rebuilds
+            // the rows now, not after the 60-frame limit: the fold equals the panel in the next UI frame of the pause.
+            bool read = m_Lunch.FreshenWhilePaused(out bool fresh);
             int attract = m_Attractiveness.Generation, numbers = m_Numbers.Revision, lunch = m_Lunch.SeatRevision;
             bool sinceLoad = m_Lunch.SeatsSinceLoad;
             bool built = m_LodgeSeatSigAttract != int.MinValue;
             if (built && attract == m_LodgeSeatSigAttract && numbers == m_LodgeSeatSigNumbers && lunch == m_LodgeSeatSigLunch &&
                 sinceLoad == m_LodgeSeatSigSinceLoad)
+            {
+                if (read)
+                    m_Lunch.NoteShown();   // r9: a paused read that moved nothing: the rows show the numbers just read
                 return;
-            if (built && m_LodgeSeatFrames < SkiDayRefreshFrames)
+            }
+            if (built && !fresh && m_LodgeSeatFrames < SkiDayRefreshFrames)
                 return;
             m_LodgeSeatFrames = 0;
+            m_Lunch.NoteShown();   // r9: DevRead's shownAgeFrames counts from the numbers this rebuild copies
             m_LodgeSeatSigAttract = attract;
             m_LodgeSeatSigNumbers = numbers;
             m_LodgeSeatSigLunch = lunch;

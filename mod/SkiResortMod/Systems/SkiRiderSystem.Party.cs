@@ -180,6 +180,8 @@ namespace SkiResortMod.Systems
             public bool HomeWait;               // (step 4) going home: members wait at HomeBase until complete or the regroup cap
             public uint HomeSince;
             public Entity HomeBase;
+            public bool Rerouted;               // (r9) Close lift rerouted a member at ReroutedAt: the regroup gate keeps the capped wait
+            public uint ReroutedAt;
         }
 
         private readonly Dictionary<int, Party> m_Parties = new Dictionary<int, Party>();
