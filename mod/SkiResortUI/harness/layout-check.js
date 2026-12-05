@@ -4,7 +4,7 @@
  * URL parameters (read once the bundle is mounted):
  *   ?layout=1   run the whole check and write its JSON into <pre id="layout-result"> (tools/test-hub-layout.js reads it
  *               with a headless browser's --dump-dom). You can also call window.SkiLayout.run() from the console.
- *   ?scenario=<name>&view=<0-5>&fs=<text scale>&tab=<lifts|runs|buildings>&fold=<n>&areas=1&problems=1&page=<n>
+ *   ?scenario=<name>&view=<0-5>&fs=<text scale>&tab=<lifts|runs|buildings>&fold=<n>&foldText=<regex>&allFolds=1&today=1&areas=1&problems=1&page=<n>
  *               set up one state for a screenshot (tools/test-hub-layout.js --shots).
  * Scale: the game's rem rule (html font-size from the window height) and its text scale (index.js applyTextScale sets
  * --fontScale = s and --fontScaleChange = s - 1). The font sizes use both.
@@ -344,6 +344,20 @@
         await closeFolds();
         await settle();
       }
+    }
+    // 1.1 hub life (H-C): the Today card. The status line is its button while the area has a day to show; the card takes the view slot,
+    // so every page of it must fit like a view's (the pager pages it), and a second click closes it again (no card left for the next pass).
+    const statusBtn = () => q(cls("statusButton"), panel());
+    if (statusBtn()) {
+      statusBtn().click();
+      await settle();
+      if (!q(cls("todayLead"), panel())) fail("the status line button did not open the Today card");
+      else {
+        const tp = await allPages("today", "Today card");
+        if (tp) out.pagers.push({ scenario: name, fs, view: "today", pager: tp });
+      }
+      if (statusBtn()) { statusBtn().click(); await settle(); }
+      if (q(cls("todayLead"), panel())) fail("the Today card stayed open after a second click on the status line");
     }
     // 1.1 L3 (contract 64): a picked lift draws its context rows (Close lift, Riding / In line / Wait, the rider names). The pick is a
     // module-level focus that outlives the scenario, so the check drops it again by showing another area (HubPanel's area switch drops
@@ -825,6 +839,10 @@
     if (p.get("view")) { tiles()[Number(p.get("view"))].click(); await settle(); }
     if (p.get("tab")) { const b = buildTabs().find((x) => x.textContent.trim().toLowerCase() === p.get("tab")); if (b) await openTab(b); }
     if (p.get("fold")) { const f = folds()[Number(p.get("fold"))]; if (f) { f.click(); await settle(); } }
+    // 1.1 hub life: open folds by their text (foldText, a regex; every match), or every fold of the view (allFolds), and the Today card.
+    if (p.get("foldText")) { const re = new RegExp(p.get("foldText"), "i"); for (const f of folds().filter((x) => re.test(x.textContent))) { f.click(); await settle(); } }
+    if (p.get("allFolds")) { const n = folds().length; for (let i = 0; i < n; i++) { const f = folds()[i]; if (f && !/foldRowOpen/.test(f.className)) { f.click(); await settle(); } } }
+    if (p.get("today")) { const b = q(cls("statusButton"), panel()); if (b) { b.click(); await settle(); } }
     if (p.get("page")) { for (let i = 1; i < Number(p.get("page")); i++) { const b = pagerButton("next"); if (b) { b.click(); await settle(); } } }
     if (p.get("areas")) { const b = q(cls("areaName")); if (b) { b.click(); await settle(); } }
     if (p.get("problems")) { const b = q(cls("problemMoreButton")); if (b) { b.click(); await settle(); } }

@@ -49,7 +49,71 @@ namespace ResortBatch
             SectionJ();
             SectionK();
             SectionL();
+            SectionM();
             s_Check = null;
+        }
+
+        /// <summary>M (contract 77, the Welcome Sign fold): SignFactorRows gives the rows of the sign's vanilla Efficiency section
+        /// (EfficiencySection.OnProcess, 1.7.0f1): the sort, the running result, no row for a change of 0, the floors, and the rows of a
+        /// sign at efficiency 0.</summary>
+        private static void SectionM()
+        {
+            const string w = "hub M";
+            var ids = new List<byte>();
+            var values = new List<float>();
+            var order = new List<int>();
+            var rows = new List<HubSignFactor>();
+            void Set(params (byte f, float e)[] pairs)
+            {
+                ids.Clear();
+                values.Clear();
+                foreach (var (f, e) in pairs)
+                {
+                    ids.Add(f);
+                    values.Add(e);
+                }
+            }
+            int Pct()
+            {
+                float[] a = values.ToArray();
+                return (int)math.round(100f * SkiResortScore.SignEfficiency(a, a.Length));
+            }
+
+            // The higher efficiency first: 100 x 1.2 = 120 (+20), 1.0 makes no row, x 0.5 = 60 (-50).
+            Set((5, 0.5f), (2, 1.2f), (7, 1f));
+            Eq(Pct(), 60, w, "SignEfficiency(0.5, 1.2, 1)");
+            Eq(HubRules.SignFactorRows(ids, values, 60, order, rows), 2, w, "running: count");
+            Eq((int)rows[0].Factor, 2, w, "running: row 0 factor");
+            Eq(rows[0].DeltaPct, 20, w, "running: row 0 change");
+            Eq(rows[0].ResultPct, 120, w, "running: row 0 result");
+            Eq((int)rows[1].Factor, 5, w, "running: row 1 factor");
+            Eq(rows[1].DeltaPct, -50, w, "running: row 1 change");
+            Eq(rows[1].ResultPct, 60, w, "running: row 1 result");
+
+            // A tie on the efficiency: the lower factor number first. The change floors at -99, the result at 1.
+            Set((9, 0.8f), (4, 0.8f), (6, 0.001f));
+            Eq(HubRules.SignFactorRows(ids, values, 1, order, rows), 3, w, "tie: count");
+            Eq((int)rows[0].Factor, 4, w, "tie: the lower factor first");
+            Eq((int)rows[1].Factor, 9, w, "tie: then the higher factor");
+            Eq(rows[2].DeltaPct, -99, w, "floor: change -99");
+            Eq(rows[2].ResultPct, 1, w, "floor: result 1");
+
+            // Efficiency 0: a (-100, -100) row per factor at 0, in factor order.
+            Set((12, 0f), (9, 0f), (1, 0.8f));
+            Eq(Pct(), 0, w, "SignEfficiency with a 0");
+            Eq(HubRules.SignFactorRows(ids, values, 0, order, rows), 2, w, "zero: count");
+            Eq((int)rows[0].Factor, 9, w, "zero: row 0 factor");
+            Eq(rows[0].DeltaPct, -100, w, "zero: change");
+            Eq(rows[0].ResultPct, -100, w, "zero: result");
+            Eq((int)rows[1].Factor, 12, w, "zero: row 1 factor");
+            // A factor of 3 or less at 0 (no power, no road ...) comes first and ends the list.
+            Set((12, 0f), (2, 0f), (9, 0f));
+            Eq(HubRules.SignFactorRows(ids, values, 0, order, rows), 1, w, "zero: stop count");
+            Eq((int)rows[0].Factor, 2, w, "zero: stop factor");
+
+            // An empty buffer: no rows.
+            Set();
+            Eq(HubRules.SignFactorRows(ids, values, 100, order, rows), 0, w, "empty");
         }
 
         /// <summary>L: BuildSignature sees one changed field at EVERY item of a 64-item strip, first item included (a placed sign unlocks

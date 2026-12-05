@@ -184,6 +184,7 @@ const PANEL_BINDINGS = new Set([
   "liftLine$",
   "liftRiders$",
   "trailMap$",   // 1.1 T6 (contract 70): C# builds the map only while it is open
+  "skiDay$", "residentSkiers$",   // 1.1 hub life (contract 76): the resident scan job runs only while residentSkiers is observed
 ]);
 /**
  * Rule R11: the always-mounted files (they render while the hub is closed) may import only HubPanel from the panel files. The rule
@@ -202,6 +203,7 @@ const PANEL_FILES = new Set([
   "hub/HistoryView.tsx", "hub/HistoryChart.tsx",
   "hub/LiftRiders.tsx",
   "hub/TrailMap.tsx",   // 1.1 T6
+  "hub/SkierFolds.tsx", "hub/TodayCard.tsx",   // 1.1 hub life (H-B, H-C)
 ]);
 /** Rule R16: the TS file that holds BUILD_GROUPS */
 const BUILD_ITEMS_TS = path.join("hub", "buildItems.ts");

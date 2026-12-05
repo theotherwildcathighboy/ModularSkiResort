@@ -5,8 +5,12 @@
  * so its height never changes. It carries the "+N" button that opens the popover with the others. Two or more rows of one per-lift code
  * fold into one (hubRules.foldBandRows). A row is ONE text node. Clickable rows (hubRules.problemClick) are a cs2/ui Button, and inert rows are
  * a plain div. The row text is the tooltip's first line, so the ellipsis is the net.
- * Panel file (gate R11): subscribes resorts$, selectedResort$, resortLive$, problems$, city$.
+ * 1.1 hub life (H-C, DESIGN-HUB-LIFE 2.1): while the area has a day to show (hubRules.todayAvailable), the status line is a cs2/ui Button that opens
+ * the Today card in place of the view, a chevron at its end and the hub's one selected look (.buttonOn) while open. Same height, same tooltip.
+ * Otherwise it stays the plain row, and an open card closes (this leaf reads the live row, so HubPanel subscribes none).
+ * Panel file (gate R11): subscribes resorts$, selectedResort$, resortLive$, problems$, city$, todayOpen$.
  */
+import { useEffect } from "react";
 import type { RefObject } from "react";
 import { useValue } from "cs2/api";
 import { Button } from "cs2/ui";
@@ -18,10 +22,10 @@ import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
 import {
   BAND_SLOTS, bandRowsOf, bandSlots, closedRuns, factorRowsOf, foldBandRows, liftNameList, liveOf, problemClick, problemIcon, problemVariant,
-  statusHint, statusVariant, statusWord,
+  statusHint, statusVariant, statusWord, todayAvailable,
 } from "./hubRules";
 import type { BandRow, ProblemClick, ProblemVariant } from "./hubRules";
-import { problemsOpen$, view$ } from "./hubState";
+import { problemsOpen$, todayOpen$, view$ } from "./hubState";
 import { HUB_FMT, HUB_LOC, LODGE_BUILDING, SEASON_HINT_TEXT, SEASON_TIP_TEXT, STATUS_WORD, factorEntry } from "./hubText";
 import { Glyph, LocText, NotifIcon, Tip, TipLines, cx, depthValue, numArg, useUnits } from "./parts";
 import { IconText } from "./iconText";
@@ -388,24 +392,40 @@ export function StatusBlock({ statusRef, problemsRef }: {
   const seasonHint = (hintKind === "season" || warn) && l ? SEASON_HINT_TEXT[l.seasonHint] ?? null : null;
   // The snow, depth cm · coverage % (always the two numbers), "≈" before it while estimated
   const snow = hintKind === "snow" && l;
+  // H-C: the status line opens the Today card only while there is a day to show; when that ends, an open card closes.
+  const todayOk = todayAvailable(row, l);
+  const todayWanted = useValue(todayOpen$);
+  const todayOpen = todayWanted && todayOk;
+  useEffect(() => { if (todayWanted && !todayOk) todayOpen$.update(false); }, [todayWanted, todayOk]);
+  const statusInner = (
+    <>
+      <StatusMark row={row} live={l} />
+      <div className={styles.statusText}><StatusSentence row={row} live={l} t={t} /></div>
+      <div className={styles.statusSpacer} />
+      {/* hubui round 2: the snow pair's mark (the hub's snow icon as a glyph), so "64 cm · 88%" names itself */}
+      {snow && <Glyph src="Media/Game/Climate/Snow.svg" className={styles.statusSnowGlyph} />}
+      {snow && l.snowEstimated && <div className={styles.statusSnowMark}>{"≈"}</div>}
+      <div className={cx(styles.statusHint, (powder || snow) && styles.statusHintOn, warn && styles.statusHintWarn)}>
+        {snow
+          ? (inches
+            ? <LocText entry={HUB_FMT.statusSnowIn} args={{ DEPTH: numArg(depthValue(l.snowDepthCm, true), Unit.Integer), PCT: numArg(l.snowPct, Unit.Percentage) }} />
+            : <LocText entry={HUB_FMT.statusSnow} args={{ DEPTH: numArg(l.snowDepthCm, Unit.Integer), PCT: numArg(l.snowPct, Unit.Percentage) }} />)
+          : powder ? t(HUB_LOC.powderDay) : seasonHint ? t(seasonHint) : ""}
+      </div>
+    </>
+  );
 
   return (
     <>
       <Tip tip={statusTip(row, l, city, t, inches)}>
-        <div ref={statusRef} className={styles.statusRow}>
-          <StatusMark row={row} live={l} />
-          <div className={styles.statusText}><StatusSentence row={row} live={l} t={t} /></div>
-          <div className={styles.statusSpacer} />
-          {/* hubui round 2: the snow pair's mark (the hub's snow icon as a glyph), so "64 cm · 88%" names itself */}
-          {snow && <Glyph src="Media/Game/Climate/Snow.svg" className={styles.statusSnowGlyph} />}
-          {snow && l.snowEstimated && <div className={styles.statusSnowMark}>{"≈"}</div>}
-          <div className={cx(styles.statusHint, (powder || snow) && styles.statusHintOn, warn && styles.statusHintWarn)}>
-            {snow
-              ? (inches
-                ? <LocText entry={HUB_FMT.statusSnowIn} args={{ DEPTH: numArg(depthValue(l.snowDepthCm, true), Unit.Integer), PCT: numArg(l.snowPct, Unit.Percentage) }} />
-                : <LocText entry={HUB_FMT.statusSnow} args={{ DEPTH: numArg(l.snowDepthCm, Unit.Integer), PCT: numArg(l.snowPct, Unit.Percentage) }} />)
-              : powder ? t(HUB_LOC.powderDay) : seasonHint ? t(seasonHint) : ""}
-          </div>
+        <div ref={statusRef} className={cx(styles.statusRow, todayOk && styles.statusRowButton)}>
+          {todayOk ? (
+            <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.statusButton, todayOpen && styles.buttonOn) }}
+              onSelect={() => todayOpen$.update(!todayOpen)}>
+              {statusInner}
+              <Glyph src={todayOpen ? "Media/Glyphs/ThickStrokeArrowUp.svg" : "Media/Glyphs/ThickStrokeArrowDown.svg"} className={styles.statusChevron} />
+            </Button>
+          ) : statusInner}
         </div>
       </Tip>
       <div ref={problemsRef} className={cx(styles.problems, styles.problemsAnchor)}>

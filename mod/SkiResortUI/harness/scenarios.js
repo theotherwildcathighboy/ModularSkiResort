@@ -116,8 +116,13 @@
     passNow: 0, passDemandPct: -1, valueLeftPct: 40, seasonMonth: 7, seasonFirstMonth: 7, winterStart: 5, winterEnd: 9,
     // Contract 48 (T200): the snow report, a 760 m vertical, the summit below freezing, a storm in the last day.
     snowReport,
+    // Contract 77 (1.1 Welcome Sign fold): the sign alone, as its info panel shows it (a staffing and a power factor, 14 of 20 jobs), and
+    // the receipt's sum before the root: 4 x sqrt(51.82) = 28.8 (the terrain above).
+    signPanel: { efficiencyPct: 81, jobs: 20, filled: 14, eduJobs: [4, 8, 6, 2, 0], eduFilled: [4, 6, 3, 1, 0], upkeepMonth: 2400, wagesMonth: 11200,
+      factors: [{ factor: "Staffing", pct: -12, result: 88 }, { factor: "ElectricitySupply", pct: -7, result: 81 }] },
+    terrainSum: 51.82,
   };
-  const live2 = Object.assign({}, live, { bonusPct: 0, bonusSizePct: 0, bonusLiftLines: 0, bonusTierPoints: 0, bonusOpenSharePct: 0, hotelGuests: -1, hotelRented: -1, hotelRooms: -1, sign: SIGN2, status: 0, runsOpen: 0, runsPartly: 0, snowPct: 0, attraction: 0, attractionFull: 0, lodgesActive: 0, estKnown: false, estTourists: 0, nextStep: 1, netMonth: 0, skiDaysState: 3, guestsThisMonth: 0, ticketIncomeMonth: 0 });
+  const live2 = Object.assign({}, live, { terrainSum: 0, signPanel: { efficiencyPct: -1, jobs: 0, filled: 0, eduJobs: [0, 0, 0, 0, 0], eduFilled: [0, 0, 0, 0, 0], upkeepMonth: -1, wagesMonth: -1, factors: [] }, bonusPct: 0, bonusSizePct: 0, bonusLiftLines: 0, bonusTierPoints: 0, bonusOpenSharePct: 0, hotelGuests: -1, hotelRented: -1, hotelRooms: -1, sign: SIGN2, status: 0, runsOpen: 0, runsPartly: 0, snowPct: 0, attraction: 0, attractionFull: 0, lodgesActive: 0, estKnown: false, estTourists: 0, nextStep: 1, netMonth: 0, skiDaysState: 3, guestsThisMonth: 0, ticketIncomeMonth: 0 });
   const problems = [
     { sign: SIGN, code: 5, severity: 2, subject: E(302), subjectTop: E(312), name: "Lift 2", count: 1, pct: 0, factor: "", more: 0, detail: 0, ifFixed: 6, buildItem: "" },
     { sign: SIGN, code: 6, severity: 2, subject: E(303), subjectTop: E(313), name: "Lift 3", count: 1, pct: 0, factor: "", more: 0, detail: 1, ifFixed: 4, buildItem: "liftGondola" },
@@ -374,7 +379,25 @@
   // Contract 66 (1.1 T5): the old-run conversion card. Hidden (phase 0) in every scenario but the three at the end of this file.
   const convertNone = { phase: 0, open: false, runs: 0, done: 0, total: 0, corridors: 0, networks: 0, bowls: 0, lost: 0, trails: 0, refund: 0,
     bandsKept: 0, featuresDropped: 0, backupFailed: false, backupName: "", undone: false, trailsLost: 0, refused: false, rows: [], more: 0 };
-  const base = { hubOpen: false, contract: 76, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
+  // Contract 76 (1.1 T342) day ledger: Ash Flat on a busy day (a missing blue line, three events and two more), Resort 2 an empty day.
+  // Event subjects: lift events name the base station (LiftRow.entity), trail events the trail.
+  const dayYesterday = { known: true, sinceLoad: false, skiers: 1180, rides: 6120, verticalM: 2210000, lessons: 96, levelsGained: 14 };
+  const dayAsh = { sign: SIGN, sinceLoad: false, skiers: 1342, skiersCapped: false, levels: [412, 538, 301, 91], noLevel: [0, 96, 12, 0], missingLevel: 1,
+    boarders: 287, residents: 498, tourists: 844, rides: 6874, verticalM: 2483000, lessons: 108, levelsGained: 17, busiestLift: E(301), busiestRides: 4210,
+    waitLift: E(301), waitS: 492, waitMinute: 642, lastBoardMinute: 963, groomed: 3, groomable: 4, openTrails: 4, newSnowCm: 21, yesterday: dayYesterday,
+    events: [
+      { kind: 2, minute: 905, subject: E(302), name: cn("Lift 2") },
+      { kind: 9, minute: 781, subject: E(950), name: cn("Lea Novak") },
+      { kind: 1, minute: 664, subject: E(302), name: cn("Lift 2") },
+    ], moreEvents: 2 };
+  const dayEmpty = (sign) => ({ sign, sinceLoad: true, skiers: 0, skiersCapped: false, levels: [0, 0, 0, 0], noLevel: [0, 0, 0, 0], missingLevel: -1,
+    boarders: 0, residents: 0, tourists: 0, rides: 0, verticalM: 0, lessons: 0, levelsGained: 0, busiestLift: NULL, busiestRides: 0, waitLift: NULL, waitS: -1,
+    waitMinute: -1, lastBoardMinute: -1, groomed: -1, groomable: 0, openTrails: 0, newSnowCm: -1,
+    yesterday: { known: false, sinceLoad: false, skiers: 0, rides: 0, verticalM: 0, lessons: 0, levelsGained: 0 }, events: [], moreEvents: 0 });
+  const skiDay = { ready: true, areas: [dayAsh, dayEmpty(SIGN2)] };
+  const residentSkiers = { known: true, seasonKnown: true, rows: 5120, onSkis: 3870, skiedThisSeason: 2140, lessonThisSeason: 310, movedUp: 655, grewUp: 412,
+    advancedPlus: 905, localAdvanced: 88 };
+  const base = { hubOpen: false, contract: 77, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
     resorts: [], resortLive: [], selectedResort: NULL, runs: [], runLive: [], lifts: [], problems: [], city, pisteMap: true, follow: 0, history: [],
     liftLine: { available: true, active: false, state: "PickBase" }, quickRuns, catTrackDeleteMode: false, catTrackSkiWay: false, lodgeParking,
     runReplaced: { seq: 0, from: { index: 0, version: 0 }, to: { index: 0, version: 0 } },
@@ -817,4 +840,32 @@
   window.SkiScenarios["Trail map empty, Resort 2"] = Object.assign({}, base, { hubOpen: true, resorts, resortLive: [live, live2],
     selectedResort: SIGN2, runs, runLive, lifts, problems, history, build: buildItems({ built: ["school"] }),
     mergeCard: Object.assign({}, mergeCard, { shown: false }), trailMap: Object.assign({}, trailMapClosed, { open: true, ready: true, sizeM: 600, shade: "" }) });
+  // 1.1 hub life (H-B skier levels, H-C Today card, the Welcome Sign fold): the day ledger's edge cases. Each name starts with the main
+  // scenario's, so the layout check runs every view, fold and the Today card on them.
+  {
+    const ashWith = (extra, liveExtra) => Object.assign({}, base, { hubOpen: true, resorts, resortLive: [Object.assign({}, live, liveExtra || {}), live2], selectedResort: SIGN,
+      runs, runLive, lifts, problems, history, build: buildItems({ built: ["school"] }), mergeCard: Object.assign({}, mergeCard, { shown: false }) }, extra);
+    const S = window.SkiScenarios;
+    // Nobody skied yet today (just after the 05:00 roll), the resident scan not run yet.
+    S["Ash Flat (runs, lifts, problems), skiers empty"] = ashWith({ skiDay: { ready: true, areas: [dayEmpty(SIGN), dayEmpty(SIGN2)] },
+      residentSkiers: { known: false, seasonKnown: false, rows: -1, onSkis: -1, skiedThisSeason: -1, lessonThisSeason: -1, movedUp: -1, grewUp: -1, advancedPlus: -1, localAdvanced: -1 } });
+    // Experts found no double black from a lift top (the widest missing line), the set capped (the "≈" mark), counts since load.
+    S["Ash Flat (runs, lifts, problems), skiers missing"] = ashWith({ skiDay: { ready: true, areas: [Object.assign({}, dayAsh, { sinceLoad: true, skiersCapped: true, skiers: 4000,
+      levels: [1210, 1688, 802, 300], noLevel: [0, 0, 40, 188], missingLevel: 3 }), dayEmpty(SIGN2)] } });
+    // The ledger not ready (just loaded) and no resident scan: every value "–".
+    S["Ash Flat (runs, lifts, problems), skiers missing data"] = ashWith({ skiDay: { ready: false, areas: [] }, residentSkiers: undefined });
+    // Summer: the lifts closed for the season (the card's one note), the area's season months known.
+    S["Ash Flat (runs, lifts, problems), summer"] = ashWith({ skiDay: { ready: true, areas: [Object.assign({}, dayEmpty(SIGN), { sinceLoad: false, events: [] }), dayEmpty(SIGN2)] } },
+      { summer: true, status: 1, runsOpen: 0, runsPartly: 0, seasonHint: 7, snowPct: 0, snowDepthCm: 0, skiDaysPowderPct: 0 });
+    // Night: the lifts closed, the card still shows the day that ended (the ledger rolls at 05:00): the last ride 19:10, a stopped lift and
+    // one the player closed (the base lifts and riders), and one event, powder at 05:12.
+    S["Ash Flat (runs, lifts, problems), today night"] = ashWith({ skiDay: { ready: true, areas: [Object.assign({}, dayAsh, { events: [{ kind: 5, minute: 312, subject: NULL, name: cn("Ash Flat") }], moreEvents: 0 }), dayEmpty(SIGN2)] } });
+    // Many events: the three newest and "9 more events today", the longest names.
+    S["Ash Flat (runs, lifts, problems), today many events"] = ashWith({ skiDay: { ready: true, areas: [Object.assign({}, dayAsh, {
+      events: [
+        { kind: 3, minute: 1002, subject: E(203), name: cn("North Face") },
+        { kind: 8, minute: 955, subject: E(999), name: cn("Grand Mountain Hospitality Express Gondola") },
+        { kind: 4, minute: 930, subject: E(201), name: cn("Ash Flat Meadow") },
+      ], moreEvents: 9 }), dayEmpty(SIGN2)] } });
+  }
 })();
