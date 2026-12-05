@@ -699,7 +699,8 @@ namespace SkiResortMod.Systems
                 }
                 return false;
             };
-            TrailPropRules.Plan(shape, m_Trails.HeightsAt(shape.Pos), t.m_Kind, t.m_Flags, TrailDensityPct(), blocked, keep, m_Plan);
+            TrailPropRules.Plan(shape, m_Trails.HeightsAt(shape.Pos), t.m_Kind, t.m_Flags, t.PropGunM, t.PropLightM, TrailDensityPct(), blocked, keep,
+                m_Plan);
             CollectStanding(trail, members, tags);
             RunPropPlacerRules.Diff(m_Plan, m_Standing, m_ToCreate, m_ToRemove);
             m_BurstRuns++;

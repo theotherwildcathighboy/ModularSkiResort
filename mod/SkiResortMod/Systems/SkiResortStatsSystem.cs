@@ -1237,7 +1237,8 @@ namespace SkiResortMod.Systems
                     double n = m_CostRebuilds;
                     Mod.Log.Info($"Stats [cost] first {m_CostRebuilds} rebuilds with an area, run or lift this load: mean {m_CostSumMs / n:F2} ms, max " +
                                  $"{m_CostMaxMs:F2} ms (serve lifts + assign mean {m_ServeSumMs / n:F3} ms, problems mean " +
-                                 $"{m_ProblemsSumMs / n:F3} ms); last: {resorts} area(s), {m_Runs.Count} run(s), " +
+                                 $"{m_ProblemsSumMs / n:F3} ms; run-link graph built {m_RunLinks.Rebuilds}x, kept {m_RunLinks.Reuses}x); " +
+                                 $"last: {resorts} area(s), {m_Runs.Count} run(s), " +
                                  $"{m_Lifts.Count} lift row(s), {m_Chords.Count} chord(s)");
                 }
             }
@@ -2114,8 +2115,8 @@ namespace SkiResortMod.Systems
                 return;
             }
             int density = SkiRunPropSystem.TrailDensityPct();
-            gunM = TrailPropRules.SpacingFor(TrailPropRules.GunBaseM(f), density);
-            lightM = TrailPropRules.SpacingFor(TrailPropRules.MastBaseM(f), density);
+            gunM = TrailPropRules.SpacingFor(TrailPropRules.GunBaseM(f, trail.PropGunM), density);   // T339: a converted trail's carried spacing
+            lightM = TrailPropRules.SpacingFor(TrailPropRules.MastBaseM(f, trail.PropLightM), density);
         }
 
         /// <summary>1.1 T6 (DECISIONS 736): the lift row's "Last ride" minute, SkiLiftDayRules.LastRideMinute at its area's closing today

@@ -2,6 +2,7 @@
 // directly, like the game's own debug menu buttons. Timed input runs as a step sequence in TestBridgeSystem.Steps.cs.
 
 using System;
+using System.Reflection;
 using Colossal.UI.Binding;
 using Game.City;
 using Game.Common;
@@ -76,19 +77,36 @@ namespace SkiTestBridge
             base.OnDestroy();
         }
 
+        /// <summary>An op slower than this (ms) reports opMs and writes one log line.</summary>
+        private const double SlowOpMs = 50.0;
+
         private string Command(string json)
         {
             try
             {
                 JObject args = JObject.Parse(string.IsNullOrEmpty(json) ? "{}" : json);
-                JObject result = Run((string)args["op"] ?? "status", args);
+                long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+                string op = (string)args["op"] ?? "status";
+                JObject result = Run(op, args);
                 result["ok"] = true;
+                // T339: an op that holds the main thread for a frame's worth shows up in a perf window; say which and how long
+                double opMs = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+                if (opMs > SlowOpMs)
+                {
+                    result["opMs"] = Math.Round(opMs, 1);
+                    Mod.Log.Info($"Op '{op}' held the main thread {opMs:F1} ms (> {SlowOpMs:0} ms)");
+                }
                 return result.ToString(Formatting.None);
             }
             catch (Exception e)
             {
+                // A reflected call into the mod throws TargetInvocationException ("Exception has been thrown by the target of an
+                // invocation"): report the mod's own exception
+                Exception inner = e;
+                while (inner is TargetInvocationException && inner.InnerException != null)
+                    inner = inner.InnerException;
                 Mod.Log.Warn($"Command failed: {json}: {e}");
-                return new JObject { ["ok"] = false, ["error"] = e.Message }.ToString(Formatting.None);
+                return new JObject { ["ok"] = false, ["error"] = inner.GetType().Name + ": " + inner.Message }.ToString(Formatting.None);
             }
         }
 

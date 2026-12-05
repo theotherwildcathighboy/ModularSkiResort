@@ -143,6 +143,7 @@ namespace SkiResortMod.Systems
         private readonly Dictionary<Entity, Anchor> m_HoldAnchors = new Dictionary<Entity, Anchor>();
         private readonly List<RideLoop> m_Loops = new List<RideLoop>();
         private readonly Dictionary<Entity, int> m_VehicleLoop = new Dictionary<Entity, int>();
+        private readonly Dictionary<Entity, float> m_BaseDistSq = new Dictionary<Entity, float>();   // T339: carrier -> its last distance² to its base
         private readonly Dictionary<Entity, int> m_BaseLoop = new Dictionary<Entity, int>();
         // W14: where each station stood (bases and tops of the known loops), so a release after Delete all / a bulldozed station still
         // finds the walk lanes next to it. Never cleared on a loop rebuild: a deleted station drops out of the loops before its riders go.
@@ -166,6 +167,7 @@ namespace SkiResortMod.Systems
         private int m_CostCount, m_CostNext;
 
         // Counters this load (bridge read, report).
+        private int m_OffAtBase;   // T339: riders off a carrier coming down into the base (OffAtBase)
         private int m_Seated_, m_Handoffs, m_Reboarded, m_ReleasedEvent, m_ReleasedTop, m_ReleasedPower, m_ReleasedHold, m_ReleasedHost,
             m_Vanished, m_Lost, m_Events, m_Adopted, m_Tagged, m_AnchorsMade, m_AnchorsDeleted, m_SpotStation, m_SpotNear, m_SpotComposed, m_SpotBase,
             m_PathResets, m_FrameBase, m_FrameComposed;
@@ -245,6 +247,7 @@ namespace SkiResortMod.Systems
             m_HoldAnchors.Clear();
             m_Loops.Clear();
             m_VehicleLoop.Clear();
+            m_BaseDistSq.Clear();
             m_BaseLoop.Clear();
             m_Debounce.Clear();
             m_Retire.Clear();
@@ -253,6 +256,7 @@ namespace SkiResortMod.Systems
             m_CarrierPrefab = Entity.Null;
             m_PrefabLogged = false;
             m_Seated_ = m_Handoffs = m_Reboarded = m_ReleasedEvent = m_ReleasedTop = m_ReleasedPower = m_ReleasedHold = m_ReleasedHost = 0;
+            m_OffAtBase = 0;
             m_Vanished = m_Lost = m_Events = m_Adopted = m_Tagged = m_AnchorsMade = m_AnchorsDeleted = 0;
             m_SpotStation = m_SpotNear = m_SpotComposed = m_SpotBase = m_PathResets = m_FrameBase = m_FrameComposed = m_BaseSearches = m_BaseDropped = 0;
             m_ResetPathOnRelease = true;
@@ -497,7 +501,7 @@ namespace SkiResortMod.Systems
             World.GetExistingSystemManaged<SkiRiderComposeSystem>()?.DevDiag(out composeMax, out composeFrames, out composeCorrected);
             return
                 $"{{\"riders\":{m_Riders.Count},\"line\":{line},\"chair\":{chair},\"holding\":{hold},\"anchors\":{m_Anchors.Count},\"loops\":{m_Loops.Count}," +
-                $"\"seated\":{m_Seated_},\"handoffs\":{m_Handoffs},\"reboarded\":{m_Reboarded},\"releasedEvent\":{m_ReleasedEvent},\"releasedTop\":{m_ReleasedTop}," +
+                $"\"seated\":{m_Seated_},\"handoffs\":{m_Handoffs},\"reboarded\":{m_Reboarded},\"releasedEvent\":{m_ReleasedEvent},\"releasedTop\":{m_ReleasedTop},\"offAtBase\":{m_OffAtBase}," +
                 $"\"releasedPower\":{m_ReleasedPower},\"releasedHold\":{m_ReleasedHold},\"releasedHost\":{m_ReleasedHost},\"vanished\":{m_Vanished},\"lost\":{m_Lost}," +
                 $"\"events\":{m_Events},\"adopted\":{m_Adopted},\"tagged\":{m_Tagged},\"anchorsMade\":{m_AnchorsMade},\"anchorsDeleted\":{m_AnchorsDeleted}," +
                 $"\"spotStation\":{m_SpotStation},\"spotNear\":{m_SpotNear},\"spotComposed\":{m_SpotComposed},\"spotBase\":{m_SpotBase},\"pathResets\":{m_PathResets},\"baseSearches\":{m_BaseSearches},\"baseDropped\":{m_BaseDropped},\"resetPath\":{(m_ResetPathOnRelease ? "true" : "false")}," +
@@ -595,6 +599,7 @@ namespace SkiResortMod.Systems
             m_TramRev = tramRev;
             m_Loops.Clear();
             m_VehicleLoop.Clear();
+            m_BaseDistSq.Clear();   // T339: a rebuilt loop may have moved its carriers (OD-7): no stale "coming down"
             m_BaseLoop.Clear();
             m_ChairPin.CopyRideLoops(m_Loops);
             m_Tram.CopyRideLoops(m_Loops);
@@ -764,6 +769,7 @@ namespace SkiResortMod.Systems
                     DropAnchor(a);
                 m_Load.Remove(v);
                 m_VehicleLoop.Remove(v);
+                m_BaseDistSq.Remove(v);
             }
             if (m_Scratch.Count == 0)
                 return;
@@ -817,12 +823,24 @@ namespace SkiResortMod.Systems
                 float3 topPos = Live(loop.Top) ? em.GetComponentData<Transform>(loop.Top).m_Position : new float3(float.NaN);
                 int seats = SeatsOf(loop);
                 bool bench = KindOf(loop) == SkiCustodyRules.KindChair;
+                uint ride = 0u;
                 foreach (Entity v in loop.Vehicles)
                 {
                     if (!Live(v))
                         continue;
                     float3 p = em.GetComponentData<Transform>(v).m_Position;
-                    if (waiting && !held && math.distancesq(p.xz, basePos.xz) < StationRadiusM * StationRadiusM)
+                    float baseD2 = math.distancesq(p.xz, basePos.xz);
+                    // T339: coming down = closer to the base than at the last pass (a chair's bullwheel and the tram alike)
+                    bool comingDown = m_BaseDistSq.TryGetValue(v, out float lastD2) && baseD2 < lastD2 - 0.01f;
+                    m_BaseDistSq[v] = baseD2;
+                    bool atBase = baseD2 < StationRadiusM * StationRadiusM;
+                    if (atBase && comingDown && LoadOf(v) > 0)
+                    {
+                        if (ride == 0u)
+                            ride = RideFramesOf(loop);
+                        UnloadAtBase(loop, v, ride);
+                    }
+                    if (waiting && !held && atBase)
                         waiting = BoardFrom(loop, v, seats, bench, hold, line, dayOpen);
                     else if (!math.isnan(topPos.x) && LoadOf(v) > 0 && math.distancesq(p.xz, topPos.xz) < StationRadiusM * StationRadiusM)
                         UnloadAtTop(loop, v);
@@ -884,6 +902,41 @@ namespace SkiResortMod.Systems
             if (boarded > 0)
                 m_DirtyLines.Add(loop.Base);
             return m_Scratch.Count > boarded || waitingNotReady > 0;
+        }
+
+        /// <summary>T339: the riders of a carrier coming down into the base get off there (SkiLiftDayRules.OffAtBase): seated on the down
+        /// side (the even-spacing restart at a load moves the chairs, OD-7) or past an unreached top, they no longer ride the whole loop
+        /// again. A day rider takes its line at the base (ready now: it boards again, or the line pass reroutes it from a closed lift or
+        /// sends it home at its deadline); any other rider is released at the base. A rider who just boarded (on its way up) stays on.</summary>
+        private void UnloadAtBase(in RideLoop loop, Entity v, uint rideFrames)
+        {
+            uint now = m_Simulation.frameIndex;
+            m_Scratch.Clear();
+            foreach (Rider r in m_Riders.Values)
+                if (r.Vehicle == v && r.State == CustodyState.Chair && !r.RideOn && SkiLiftDayRules.OffAtBase(true, r.BoardedAt, now, rideFrames))
+                    m_Scratch.Add(r);
+            if (m_Scratch.Count == 0)
+                return;
+            Anchor line = AnchorAt(loop.Base, SkiCustodyRules.KindLineAnchor);
+            foreach (Rider r in m_Scratch)
+            {
+                if (!RiderLive(r))
+                    continue;
+                r.BoardedAt = 0;
+                m_OffAtBase++;
+                if (r.Day && line != null)
+                {
+                    Hand(r, line.Entity, float3.zero, ActivityType.Standing);
+                    r.State = CustodyState.Line;
+                    r.Host = loop.Base;
+                    r.HeldSince = now;
+                    r.ReadyAt = now;
+                    Hide(r);   // LayOutLine places and shows it
+                    m_DirtyLines.Add(loop.Base);
+                    continue;
+                }
+                ReleaseRider(r, null, loop.Base);
+            }
         }
 
         private void UnloadAtTop(in RideLoop loop, Entity v)

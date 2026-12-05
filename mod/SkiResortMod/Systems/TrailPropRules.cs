@@ -5,7 +5,8 @@
 //   * Guns and hydrants stand when the trail has Snowmaking, masts when it has Lights (TrailRules.FeaturesOf: the flags, never the count,
 //     decide snow and the bill).
 //   * Spacing = the kind's area default (guns 50 m on a piste, 60 m on a cat track; masts 90 m) x 100 / the global density (A29 slider,
-//     25-200 %), clamped to MinSpacingM..MaxSpacingM.
+//     25-200 %), clamped to MinSpacingM..MaxSpacingM. A converted trail carries its old run area's spacing (SkiTrail.PropGunM /
+//     PropLightM, T339): that replaces the kind's default as the base, the density still scales it.
 //   * A trail narrower than BothSidesFromM stands guns on its left wall and masts on its right (left / right of the spine's direction).
 //     A wider trail alternates both walls slot by slot (guns start left, masts start right), so a 60 m bowl-like piste is covered evenly.
 //   * Props stand EdgeOutsideM outside the wall (the ribbon feathers to the wall, so a base never sits on the snow band), keep EndClearM
@@ -47,17 +48,46 @@ namespace SkiResortMod.Systems
 
         public static int MastBaseM(RunFeatures f) => f.Lights ? RunPropPlacerRules.LightSpacingNightM : 0;
 
+        /// <summary>GunBaseM with a carried spacing (SkiTrail.PropGunM, T339): the carried value when above 0 and the trail has guns.</summary>
+        public static int GunBaseM(RunFeatures f, int carriedM)
+        {
+            int b = GunBaseM(f);
+            return b > 0 && carriedM > 0 ? carriedM : b;
+        }
+
+        /// <summary>MastBaseM with a carried spacing (SkiTrail.PropLightM, T339).</summary>
+        public static int MastBaseM(RunFeatures f, int carriedM)
+        {
+            int b = MastBaseM(f);
+            return b > 0 && carriedM > 0 ? carriedM : b;
+        }
+
+        /// <summary>The value a converted trail carries (T339): the old run area's spacing when it stood props (above 0) and differs from the
+        /// trail's own base; else 0 (the default, so a later default change reaches it). <paramref name="trailBaseM"/> = GunBaseM or
+        /// MastBaseM of the new trail.</summary>
+        public static int CarriedSpacing(int oldSpacingM, int trailBaseM)
+        {
+            return oldSpacingM > 0 && trailBaseM > 0 && oldSpacingM != trailBaseM ? oldSpacingM : 0;
+        }
+
         /// <summary>The plan of one trail, masts first, then guns and hydrants. <paramref name="heights"/> (one per spine point, may be null)
         /// tilts the masts downhill. <paramref name="blocked"/> (may be null) rejects a slot (another trail's surface). <paramref name="keepOut"/>
         /// (xy = center, z = radius; may be null) rejects a slot within a circle. Same input, same plan, bit for bit.</summary>
         public static void Plan(TrailShape shape, float[] heights, byte kind, int flags, int densityPct, Func<float2, bool> blocked,
             float3[] keepOut, List<PlacedProp> into)
         {
+            Plan(shape, heights, kind, flags, 0, 0, densityPct, blocked, keepOut, into);
+        }
+
+        /// <summary>Plan with the trail's carried spacings (SkiTrail.PropGunM, PropLightM; 0 = the kind's default, T339).</summary>
+        public static void Plan(TrailShape shape, float[] heights, byte kind, int flags, int carriedGunM, int carriedLightM, int densityPct,
+            Func<float2, bool> blocked, float3[] keepOut, List<PlacedProp> into)
+        {
             into.Clear();
             if (shape == null || shape.Count < 2)
                 return;
             RunFeatures f = TrailRules.FeaturesOf(kind, flags);
-            int gunM = SpacingFor(GunBaseM(f), densityPct), mastM = SpacingFor(MastBaseM(f), densityPct);
+            int gunM = SpacingFor(GunBaseM(f, carriedGunM), densityPct), mastM = SpacingFor(MastBaseM(f, carriedLightM), densityPct);
             if (gunM <= 0 && mastM <= 0)
                 return;
             float meanWidth = 0f;

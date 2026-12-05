@@ -1,4 +1,4 @@
-// LiftDayTests - the pure rules of the lift day, 1.1 L2 (SkiLiftDayRules.cs). Where-tags `lift-day/...`, LD-1..LD-14.
+// LiftDayTests - the pure rules of the lift day, 1.1 L2 (SkiLiftDayRules.cs). Where-tags `lift-day/...`, LD-1..LD-16.
 // - LD-1 line order: holding riders first, then FIFO by the frame each reached the line (wrap-safe), then entity index.
 // - LD-2 the arrival intercept: radius, a lift in reach, lift hours, enough of the day left.
 // - LD-3 closing in line: stay until the deadline, then leave (wave 3, DECISIONS 745 call 3: no boarding after it); a late arrival leaves at once.
@@ -25,6 +25,14 @@
 //        gone or a creature off its carrier stops the count.
 // - LD-14 the line pass budget (critic 2026-12-04 item 7): an 831-rider closing drains with at most LinePassReleases releases and
 //        LinePassVisibility hide changes per frame, every rider hidden and released exactly once, within ceil(831 / budget) + 1 frames.
+// - LD-15 Close lift drains within one ride (T339 item 2; test slot 1: Gully with 53 riders took 4 h 20 min): the 2,630 m Gully loop
+//        at 2.5 m/s, 53 riders at random places on both sides (adopted at a load, boarded before the close, one boarded on a chair
+//        still coming into the base). Unloading at the top only, the last rider is off after up to a loop plus a ride; with the base
+//        unload (OffAtBase) every rider gets off at the next station, the lift is empty within one ride, every rider gets off exactly
+//        once, and nobody who just boarded gets off at the base.
+// - LD-16 the way home after closing (T339 item 2; slot 1: day riders in custody until 23:29 and 01:38 after the 21:00 closing): the
+//        hidden run down and walk end at most AfterCloseHomeFrames past the later of the deadline and the start home, never later than
+//        the uncapped walk; with the last rides off by closing + grace, custody is empty by closing + grace + AfterCloseHomeFrames.
 
 using System;
 using SkiResortMod.Systems;
@@ -53,6 +61,8 @@ namespace LiftBatch
             Ld12LastRideTime();
             Ld13DayCustody();
             Ld14LinePassBudget();
+            Ld15CloseDrain();
+            Ld16HomeAfterClose();
             s_Check = null;
         }
 
@@ -60,6 +70,135 @@ namespace LiftBatch
         /// released after their walk home (each a release), with the line pass's budget (SkiLiftDayRules.Take) and the backlog rerun the
         /// next frame. Every rider is hidden and released exactly once, no pass does more than its budget, and the drain ends within
         /// ceil(831 / budget) frames of the due time.</summary>
+        /// <summary>LD-15 (T339 item 2). A 1-D model of the Gully loop: a chair at loop distance s is at plan position x = s on the up side
+        /// (0 .. one way) and loopLen - s on the down side. The base is x = 0, the top x = one way; a station unloads within
+        /// StationRadiusM. The proximity pass runs every 64 frames (ProximityEvery 8 render frames at sim speed 8). "Coming down" is the
+        /// game's test: closer to the base than at the last pass.</summary>
+        private static void Ld15CloseDrain()
+        {
+            const string W = "lift-day/LD-15";
+            const float oneWay = 1284f, bullwheel = 31f, speed = 2.5f, radius = SkiRiderSystemRadius;
+            const float loopLen = 2f * oneWay + 2f * bullwheel;   // 2,630 m
+            const uint pass = 64, hour = 10923;
+            uint ride = SkiLiftDayRules.RideFrames(oneWay, speed);
+            float perFrame = speed / SkiLiftDayRules.FramesPerSecond;
+            uint close = 1000000;
+            var rng = new System.Random(339);
+            const int n = 53;
+            var s0 = new float[n];
+            var boarded = new uint[n];
+            for (int i = 0; i < n; i++)
+            {
+                s0[i] = (float)(rng.NextDouble() * loopLen);
+                // up side: boarded at the base s / speed ago (a third adopted at a load: boarding unknown); down side: adopted (OD-7)
+                bool up = s0[i] < oneWay;
+                boarded[i] = up && i % 3 != 0 ? close - (uint)(s0[i] / perFrame) : 0u;
+            }
+            // rider 0: boarded on a chair still coming into the base (within the radius, x = 10 m on the down side)
+            s0[0] = loopLen - 10f;
+            boarded[0] = close;
+            for (int variant = 0; variant < 2; variant++)
+            {
+                bool baseUnload = variant == 1;
+                var s = (float[])s0.Clone();
+                var lastX = new float[n];
+                var off = new int[n];          // times off (custody: exactly once)
+                var offAt = new uint[n];
+                bool earlyBase = false;
+                int left = n;
+                for (int i = 0; i < n; i++)
+                    lastX[i] = float.NaN;
+                uint now = close;
+                while (left > 0 && now - close < 3 * ride + 4 * hour)
+                {
+                    for (int i = 0; i < n; i++)
+                    {
+                        if (off[i] > 0)
+                            continue;
+                        float x = s[i] <= oneWay + bullwheel ? math.min(s[i], oneWay) : math.max(0f, loopLen - s[i] - bullwheel);
+                        bool comingDown = !float.IsNaN(lastX[i]) && x < lastX[i] - 0.1f;
+                        lastX[i] = x;
+                        bool atBase = x < radius, atTop = math.abs(x - oneWay) < radius;
+                        if (atTop || (baseUnload && atBase && SkiLiftDayRules.OffAtBase(comingDown, boarded[i], now, ride)))
+                        {
+                            if (atBase && boarded[i] != 0u && now - boarded[i] < ride / 2)
+                                earlyBase = true;
+                            off[i]++;
+                            offAt[i] = now;
+                            left--;
+                        }
+                    }
+                    now += pass;
+                    for (int i = 0; i < n; i++)
+                        s[i] = (s[i] + perFrame * pass) % loopLen;
+                }
+                uint drain = 0;
+                bool once = true;
+                for (int i = 0; i < n; i++)
+                {
+                    once &= off[i] == 1;
+                    drain = math.max(drain, offAt[i] - close);
+                }
+                double hours = drain / (double)hour;
+                Console.WriteLine($"  LD-15 Gully, {n} riders, {(baseUnload ? "top + base unload" : "top unload only")}: empty {hours:F2} game hours after Close lift " +
+                                  $"(one ride {ride / (double)hour:F2} h, a loop {loopLen / speed * SkiLiftDayRules.FramesPerSecond / hour:F2} h)");
+                s_Check(left == 0 && once, W, $"{(baseUnload ? "base" : "top")} variant: {left} rider(s) still aboard, or one got off twice");
+                if (baseUnload)
+                {
+                    // one ride plus the bullwheels: a rider just past the top radius rides the whole way down
+                    uint bound = SkiLiftDayRules.RideFrames(oneWay + 2f * bullwheel, speed) + 2 * pass;
+                    s_Check(drain <= bound, W, $"with the base unload the lift empties within one ride: {hours:F2} h > {bound / (double)hour:F2} h");
+                    s_Check(!earlyBase, W, "a rider who just boarded got off at the base");
+                }
+                else
+                    s_Check(drain > ride + ride / 2, W, $"the old rule (top only) should take longer than 1.5 rides (the slot's 4 h 20 min): {hours:F2} h");
+            }
+            s_Check(!SkiLiftDayRules.OffAtBase(false, 0u, 5000u, ride), W, "a carrier going up never unloads at the base");
+            s_Check(SkiLiftDayRules.OffAtBase(true, 0u, 5000u, ride), W, "an adopted rider (no boarding frame) coming down gets off");
+            s_Check(!SkiLiftDayRules.OffAtBase(true, 4000u, 5000u, ride) && SkiLiftDayRules.OffAtBase(true, 4000u, 4000u + ride / 2 + 1, ride), W,
+                    "a rider who boarded within half a ride stays on; past it, it gets off");
+            s_Check(!SkiLiftDayRules.OffAtBase(true, 4000u, 4000u + SkiLiftDayRules.BaseWindowFrames, 0u) &&
+                    SkiLiftDayRules.OffAtBase(true, 4000u, 4000u + SkiLiftDayRules.BaseWindowFrames + 1, 0u), W,
+                    "no ride known: the BaseWindowFrames window");
+            s_Check(!SkiLiftDayRules.OffAtBase(true, uint.MaxValue - 10, 20u, ride), W, "wrap-safe");
+        }
+
+        /// <summary>SkiRiderSystem.StationRadiusM (the system is not linked into the host): the station radius the model unloads within.</summary>
+        private const float SkiRiderSystemRadius = 14f;
+
+        /// <summary>LD-16 (T339 item 2).</summary>
+        private static void Ld16HomeAfterClose()
+        {
+            const string W = "lift-day/LD-16";
+            const uint hour = 10923, grace = SkiLiftDayRules.LastRideGraceFrames, cap = SkiLiftDayRules.AfterCloseHomeFrames;
+            uint close = 2000000;   // 21:00
+            uint run = SkiLiftDayRules.RunDownFrames(1284f), walk = SkiLiftDayRules.WalkFrames(500f);
+            // the slot's case: a Gully rider off at the top at closing + grace (22:00), 500 m from its lodge
+            uint top = close + grace;
+            uint home = SkiLiftDayRules.HomeReadyAt(top, run + walk, close);
+            Console.WriteLine($"  LD-16 Gully rider off at 22:00, lodge 500 m: home {(top + run + walk - close) / (double)hour + 21:F2} h uncapped, " +
+                              $"{(home - close) / (double)hour + 21:F2} h capped");
+            s_Check(home == top + cap, W, $"off at closing + grace: home at + {cap} frames, got + {home - top}");
+            // the latest custody end: no rider is aboard past closing + grace (LD-11), so none is in custody past closing + grace + cap
+            bool bounded = true, neverLater = true, early = true;
+            for (uint t = close - 6 * hour; t <= close + grace; t += 101)
+                foreach (uint hidden in new[] { 0u, 600u, run, run + walk, 5 * hour })
+                {
+                    uint h = SkiLiftDayRules.HomeReadyAt(t, hidden, close);
+                    bounded &= !SkiLiftDayRules.AtOrAfter(h, close + grace + cap + 1);
+                    neverLater &= !SkiLiftDayRules.AtOrAfter(h, t + hidden + 1);
+                    // a skier who leaves early and is home before the deadline + cap keeps its walk
+                    if (SkiLiftDayRules.AtOrAfter(close + cap, t + hidden))
+                        early &= h == t + hidden;
+                }
+            s_Check(bounded, W, "a day skier starting home by closing + grace is home by closing + grace + AfterCloseHomeFrames");
+            s_Check(neverLater, W, "the cap never makes the way home longer");
+            s_Check(early, W, "a short way home is unchanged");
+            s_Check(SkiLiftDayRules.HomeReadyAt(close + 5 * hour, 2 * hour, close) == close + 5 * hour + cap, W,
+                    "starting home late (a rider adopted after closing): at most AfterCloseHomeFrames from now");
+            s_Check(SkiLiftDayRules.HomeReadyAt(uint.MaxValue - 100, 50, uint.MaxValue - 200) == uint.MaxValue - 50, W, "wrap-safe");
+        }
+
         private static void Ld14LinePassBudget()
         {
             const string W = "lift-day/LD-14";

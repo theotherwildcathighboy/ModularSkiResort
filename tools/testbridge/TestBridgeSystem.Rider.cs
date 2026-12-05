@@ -53,8 +53,16 @@ namespace SkiTestBridge
             return m_RiderSystem;
         }
 
-        private object RiderCall(string method, params object[] args) =>
-            m_RiderType.GetMethod(method, BindingFlags.Instance | BindingFlags.Public).Invoke(RiderSystem(), args);
+        /// <summary>Calls a public method of SkiRiderSystem. The system (and m_RiderType) is resolved FIRST: the skier op reads riders
+        /// without a rider op before it, and the old receiver expression read m_RiderType while it was still null (T339 item 5: the
+        /// NullReference on the first skier read of a process).</summary>
+        private object RiderCall(string method, params object[] args)
+        {
+            object system = RiderSystem();
+            MethodInfo m = m_RiderType.GetMethod(method, BindingFlags.Instance | BindingFlags.Public)
+                ?? throw new InvalidOperationException($"SkiRiderSystem has no public method {method} (the mod is older than this bridge)");
+            return m.Invoke(system, args);
+        }
 
         private JObject RiderCommand(JObject args)
         {

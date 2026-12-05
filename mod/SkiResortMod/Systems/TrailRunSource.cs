@@ -142,6 +142,16 @@ namespace SkiResortMod.Systems
         private readonly Dictionary<Entity, int> m_Index = new Dictionary<Entity, int>();
         private readonly HashSet<Entity> m_Sources = new HashSet<Entity>();
         private int m_Built = -1;
+        // T339: each live trail's ring and ring heights of the last Refresh (kept when the values did not change); swapped per Refresh,
+        // so a deleted trail's arrays go with it
+        private Dictionary<Entity, Ring> m_Rings = new Dictionary<Entity, Ring>();
+        private Dictionary<Entity, Ring> m_RingsNext = new Dictionary<Entity, Ring>();
+
+        private struct Ring
+        {
+            public float2[] XZ;
+            public float[] Y;
+        }
 
         public TrailRunSource(TrailSystem trails)
         {
@@ -192,6 +202,7 @@ namespace SkiResortMod.Systems
             m_Views.Clear();
             m_Index.Clear();
             m_Sources.Clear();
+            m_RingsNext.Clear();
             IReadOnlyList<TrailSystem.Entry> trails = m_Trails.Trails();
             EntityManager em = m_Trails.EntityManager;
             for (int i = 0; i < trails.Count; i++)
@@ -205,6 +216,13 @@ namespace SkiResortMod.Systems
                 float2[] bowlRing = e.Trail.m_Kind == TrailRules.TrailBowl ? m_Trails.OuterOf(e.Entity) : null;
                 float2[] ring = bowlRing ?? RunSourceRules.TrailRing(e.Shape);
                 float[] ringY = m_Trails.HeightsAt(ring);
+                // T339: an unchanged ring keeps its arrays (the consumers' reference tests: LiftServedRule.RunLinks)
+                if (m_Rings.TryGetValue(e.Entity, out Ring kept))
+                {
+                    ring = RunSourceRules.KeepSame(kept.XZ, ring);
+                    ringY = ReferenceEquals(ring, kept.XZ) ? RunSourceRules.KeepSame(kept.Y, ringY) : ringY;
+                }
+                m_RingsNext[e.Entity] = new Ring { XZ = ring, Y = ringY };
                 RunSourceRules.RingFacts(ring, ringY, out float _, out float _, out float ringTop, out float ringBottom, out ulong _, out ulong _,
                     out float3 topNode);
                 if (bowlRing != null)
@@ -239,6 +257,9 @@ namespace SkiResortMod.Systems
                     Open = (e.Trail.m_Flags & TrailRules.FlagClosed) == 0,
                 });
             }
+            Dictionary<Entity, Ring> swap = m_Rings;
+            m_Rings = m_RingsNext;
+            m_RingsNext = swap;
         }
     }
 }

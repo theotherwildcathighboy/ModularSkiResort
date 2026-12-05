@@ -484,10 +484,22 @@ namespace SkiResortMod.Systems
             internal readonly List<float> EntryCap = new List<float>(256);   // per node: the best cap a skier gets on with (cat tracks)
             internal readonly List<float> NodeCap = new List<float>(256);    // per node: the cap it is reached with, -inf unreached
             internal readonly List<int> Flood = new List<int>(64);
+            // The pruned pass (T339): one uniform grid per run, built on first use per Build, and the candidate scratch lists
+            private readonly List<RunGrid> m_Grids = new List<RunGrid>(32);
+            private readonly List<int> m_Cand = new List<int>(64);
+            private readonly List<int> m_Cand2 = new List<int>(64);
             private bool m_Valid;
+
+            /// <summary>The query slack of the pruned pass (m): a grid query covers its reach plus this, so float rounding at a cell border
+            /// never drops a candidate. A larger candidate set only costs time: every candidate gets the brute-force test.</summary>
+            private const float Slack = 1f;
 
             /// <summary>How many Builds recomputed the graph / kept it (diagnostics, tests).</summary>
             public int Rebuilds, Reuses;
+
+            /// <summary>Tests only: every node pair and every edge pair is tested (no grid). The reference the pruned pass must equal bit for bit
+            /// (MigrationBatch MB-LK, LiftBatch ServedLinkTests).</summary>
+            internal bool BruteForce { get; set; }
 
             /// <summary>The run count of the last Build.</summary>
             public int Count => m_Areas.Count;
@@ -625,7 +637,7 @@ namespace SkiResortMod.Systems
                         float4 bj = m_Box[j];
                         if (bi.z + margin < bj.x || bj.z + margin < bi.x || bi.w + margin < bj.y || bj.w + margin < bi.y)
                             continue;   // boxes (grown by LinkMeters) apart: no node pair is within reach and no edges cross
-                        if (OutlinesLinked(m_Outlines[i], m_Outlines[j]))
+                        if (Linked(i, j))
                         {
                             m_PairA.Add(i);
                             m_PairB.Add(j);
@@ -687,6 +699,7 @@ namespace SkiResortMod.Systems
                 float2[] a = m_Outlines[i], b = m_Outlines[j];
                 float4 ba = Grow(m_Box[i]), bb = Grow(m_Box[j]);
                 float r2 = LinkMeters * LinkMeters;
+                float2 reach = new float2(LinkMeters + Slack);
                 m_Back.Clear();
                 m_BestI.Clear();
                 m_BestY.Clear();
@@ -704,8 +717,10 @@ namespace SkiResortMod.Systems
                         continue;
                     int best = -1;
                     float ya = NodeY(i, p), bestY = 0f, bestBoard = 0f;
-                    for (int q = 0; q < b.Length; q++)
+                    NodesNear(j, a[p] - reach, a[p] + reach, m_Cand);
+                    for (int c = 0; c < m_Cand.Count; c++)
                     {
+                        int q = m_Cand[c];
                         if (math.lengthsq(a[p] - b[q]) > r2)
                             continue;
                         float yb = NodeY(j, q), board = math.min(ya, yb);
@@ -737,8 +752,10 @@ namespace SkiResortMod.Systems
                         int p1 = p + 1 < a.Length ? p + 1 : 0;
                         if (!SpansBox(a[p], a[p1], m_Box[j]))
                             continue;
-                        for (int q = 0; q < b.Length; q++)
+                        EdgesNear(j, math.min(a[p], a[p1]) - Slack, math.max(a[p], a[p1]) + Slack, m_Cand);
+                        for (int c = 0; c < m_Cand.Count; c++)
                         {
+                            int q = m_Cand[c];
                             int q1 = q + 1 < b.Length ? q + 1 : 0;
                             if (!CrossAt(a[p], a[p1], b[q], b[q1], out float s, out float t))
                                 continue;
@@ -749,7 +766,7 @@ namespace SkiResortMod.Systems
                     }
                     for (int p = 0; p < a.Length; p++)
                     {
-                        if (!InBox(a[p], bb) || !InsideRing(a[p], b))
+                        if (!InBox(a[p], bb) || !InsideOf(j, a[p]))
                             continue;
                         float y = NodeY(i, p);
                         NearestEdge(b, a[p], out int q0, out int q1);
@@ -758,7 +775,7 @@ namespace SkiResortMod.Systems
                     }
                     for (int q = 0; q < b.Length; q++)
                     {
-                        if (!InBox(b[q], ba) || !InsideRing(b[q], a))
+                        if (!InBox(b[q], ba) || !InsideOf(i, b[q]))
                             continue;
                         float y = NodeY(j, q);
                         NearestEdge(a, b[q], out int p0, out int p1);
@@ -767,10 +784,7 @@ namespace SkiResortMod.Systems
                     }
                     for (int p = 0; p < a.Length; p++)
                     {
-                        if (!InBox(a[p], bb) || InsideRing(a[p], b) || NearAnyNode(a[p], b, r2))
-                            continue;
-                        NearestEdge(b, a[p], out int q0, out int q1);
-                        if (DistanceSqXZ(a[p], b[q0], b[q1]) > r2)
+                        if (!InBox(a[p], bb) || InsideOf(j, a[p]) || NearNode(j, a[p], r2) || !NearEdge(j, a[p], r2, out int q0, out int q1))
                             continue;
                         float ya = NodeY(i, p), yb = math.lerp(NodeY(j, q0), NodeY(j, q1), EdgeParameter(a[p], b[q0], b[q1]));
                         m_Contacts.Add(new Contact { FromY = ya, ToY = yb, FromNode = p, FromNode2 = -1, ToNode = q0, ToNode2 = q1 });
@@ -778,10 +792,7 @@ namespace SkiResortMod.Systems
                     }
                     for (int q = 0; q < b.Length; q++)
                     {
-                        if (!InBox(b[q], ba) || InsideRing(b[q], a) || NearAnyNode(b[q], a, r2))
-                            continue;
-                        NearestEdge(a, b[q], out int p0, out int p1);
-                        if (DistanceSqXZ(b[q], a[p0], a[p1]) > r2)
+                        if (!InBox(b[q], ba) || InsideOf(i, b[q]) || NearNode(i, b[q], r2) || !NearEdge(i, b[q], r2, out int p0, out int p1))
                             continue;
                         float yb = NodeY(j, q), ya = math.lerp(NodeY(i, p0), NodeY(i, p1), EdgeParameter(b[q], a[p0], a[p1]));
                         m_Contacts.Add(new Contact { FromY = ya, ToY = yb, FromNode = p0, FromNode2 = p1, ToNode = q, ToNode2 = -1 });
@@ -792,6 +803,327 @@ namespace SkiResortMod.Systems
                 m_PairBA.Add(m_Contacts.Count);
                 m_Contacts.AddRange(m_Back);
                 m_PairBAn.Add(m_Back.Count);
+            }
+
+            // ---- the pruned pass (T339). Every test of the brute-force pass runs unchanged on a candidate set: the grid cells that a test's
+            // reach (plus Slack) overlaps. That set holds every node or edge the test can accept, and it is visited in ascending index order.
+            // So every first-on-a-tie choice and the order of the contacts equal the brute-force pass bit for bit (MigrationBatch MB-LK
+            // checks it on converted Corwen and torture). Converted Corwen: 11 trails, 2520 nodes, rings of up to 564 nodes.
+
+            /// <summary>The grid of run <paramref name="run"/> for this Build (built on first use).</summary>
+            private RunGrid GridOf(int run)
+            {
+                while (m_Grids.Count <= run)
+                    m_Grids.Add(new RunGrid());
+                RunGrid g = m_Grids[run];
+                if (g.Generation != Rebuilds)
+                {
+                    g.Build(m_Outlines[run], m_Box[run]);
+                    g.Generation = Rebuilds;
+                }
+                return g;
+            }
+
+            /// <summary>The nodes of run <paramref name="run"/> that may lie in the box lo - hi, ascending (all of them in the brute-force
+            /// pass).</summary>
+            private void NodesNear(int run, float2 lo, float2 hi, List<int> into)
+            {
+                if (BruteForce)
+                {
+                    All(m_Outlines[run].Length, into);
+                    return;
+                }
+                GridOf(run).Nodes(lo, hi, into);
+            }
+
+            /// <summary>The edges (k = node k to node k + 1) of run <paramref name="run"/> that may overlap the box lo - hi, ascending (all
+            /// of them in the brute-force pass).</summary>
+            private void EdgesNear(int run, float2 lo, float2 hi, List<int> into)
+            {
+                if (BruteForce)
+                {
+                    All(m_Outlines[run].Length, into);
+                    return;
+                }
+                GridOf(run).Edges(lo, hi, into);
+            }
+
+            private static void All(int n, List<int> into)
+            {
+                into.Clear();
+                for (int k = 0; k < n; k++)
+                    into.Add(k);
+            }
+
+            /// <summary>InsideRing(p, run's ring): the even-odd test over the edges whose row holds p.y (the same arithmetic per edge).</summary>
+            private bool InsideOf(int run, float2 p)
+            {
+                float2[] ring = m_Outlines[run];
+                return BruteForce ? InsideRing(p, ring) : GridOf(run).Inside(p, ring);
+            }
+
+            /// <summary>NearAnyNode(p, run's ring, r2).</summary>
+            private bool NearNode(int run, float2 p, float r2)
+            {
+                float2[] ring = m_Outlines[run];
+                if (BruteForce)
+                    return NearAnyNode(p, ring, r2);
+                float2 reach = new float2(LinkMeters + Slack);
+                GridOf(run).Nodes(p - reach, p + reach, m_Cand2);
+                for (int c = 0; c < m_Cand2.Count; c++)
+                {
+                    if (math.lengthsq(p - ring[m_Cand2[c]]) <= r2)
+                        return true;
+                }
+                return false;
+            }
+
+            /// <summary>NearestEdge(run's ring, p), then: is that edge within r2 of p? The pruned pass tests only the edges near p. It finds
+            /// the same edge whenever the answer is yes: every edge within r2 is a candidate, so the first one at the least distance is too.</summary>
+            private bool NearEdge(int run, float2 p, float r2, out int k0, out int k1)
+            {
+                float2[] ring = m_Outlines[run];
+                if (BruteForce)
+                {
+                    NearestEdge(ring, p, out k0, out k1);
+                    return DistanceSqXZ(p, ring[k0], ring[k1]) <= r2;
+                }
+                float2 reach = new float2(LinkMeters + Slack);
+                GridOf(run).Edges(p - reach, p + reach, m_Cand2);
+                k0 = 0;
+                k1 = ring.Length > 1 ? 1 : 0;
+                float bestD = float.PositiveInfinity;
+                int best = -1;
+                for (int c = 0; c < m_Cand2.Count; c++)
+                {
+                    int k = m_Cand2[c];
+                    float d = DistanceSqXZ(p, ring[k], ring[k + 1 < ring.Length ? k + 1 : 0]);
+                    if (d < bestD)
+                    {
+                        bestD = d;
+                        best = k;
+                    }
+                }
+                if (best < 0)
+                    return false;
+                k0 = best;
+                k1 = k0 + 1 < ring.Length ? k0 + 1 : 0;
+                return DistanceSqXZ(p, ring[k0], ring[k1]) <= r2;
+            }
+
+            /// <summary>OutlinesLinked(run i, run j), on the grid of j (the same tests on the candidates; only a yes or no).</summary>
+            private bool Linked(int i, int j)
+            {
+                float2[] a = m_Outlines[i], b = m_Outlines[j];
+                if (BruteForce)
+                    return OutlinesLinked(a, b);
+                float r2 = LinkMeters * LinkMeters;
+                float2 reach = new float2(LinkMeters + Slack);
+                for (int p = 0; p < a.Length; p++)
+                {
+                    if (NearNode(j, a[p], r2))
+                        return true;
+                }
+                if (a.Length < 3 || b.Length < 3)
+                    return false;
+                for (int p = 0; p < a.Length; p++)
+                {
+                    float2 a0 = a[p], a1 = a[p + 1 < a.Length ? p + 1 : 0];
+                    EdgesNear(j, math.min(a0, a1) - reach, math.max(a0, a1) + reach, m_Cand);
+                    for (int c = 0; c < m_Cand.Count; c++)
+                    {
+                        int q = m_Cand[c];
+                        float2 b0 = b[q], b1 = b[q + 1 < b.Length ? q + 1 : 0];
+                        if (SegmentsCross(a0, a1, b0, b1) || DistanceSqXZ(a0, b0, b1) <= r2 || DistanceSqXZ(b0, a0, a1) <= r2)
+                            return true;
+                    }
+                }
+                return InsideRing(a[0], b) || InsideRing(b[0], a);
+            }
+
+            /// <summary>One run's uniform grid: its nodes and its edges (edge k = node k to node k + 1, the last back to 0) per cell, as CSR
+            /// lists in ascending index order. A cell is at least LinkMeters wide, about 1024 cells per run. An edge sits in every cell its box
+            /// overlaps. Reused across Builds (arrays grow, never shrink).</summary>
+            private sealed class RunGrid
+            {
+                internal int Generation = -1;
+                private float m_X0, m_Y0, m_Cell;
+                private float4 m_Box;
+                private int m_W, m_H, m_Count, m_Mark;
+                private int[] m_NodeStart = new int[1], m_NodeItems = new int[0], m_EdgeStart = new int[1], m_EdgeItems = new int[0];
+                private int[] m_Fill = new int[0], m_Seen = new int[0];
+
+                internal void Build(float2[] o, float4 box)
+                {
+                    m_Box = box;
+                    m_Count = o.Length;
+                    float w = box.z - box.x, h = box.w - box.y;
+                    m_Cell = math.max(LinkMeters, math.sqrt(math.max(w * h, 1f) / 1024f));
+                    m_X0 = box.x;
+                    m_Y0 = box.y;
+                    m_W = math.max(1, (int)(w / m_Cell) + 1);
+                    m_H = math.max(1, (int)(h / m_Cell) + 1);
+                    int cells = m_W * m_H;
+                    m_NodeStart = Fit(m_NodeStart, cells + 1);
+                    m_EdgeStart = Fit(m_EdgeStart, cells + 1);
+                    m_Fill = Fit(m_Fill, cells);
+                    m_NodeItems = Fit(m_NodeItems, m_Count);
+                    if (m_Seen.Length < m_Count)
+                    {
+                        m_Seen = new int[m_Count];
+                        m_Mark = 0;
+                    }
+                    Array.Clear(m_NodeStart, 0, cells + 1);
+                    Array.Clear(m_EdgeStart, 0, cells + 1);
+                    for (int k = 0; k < m_Count; k++)
+                        m_NodeStart[Col(o[k].x) + m_W * Row(o[k].y) + 1]++;
+                    int edgeItems = 0;
+                    for (int k = 0; k < m_Count; k++)
+                    {
+                        EdgeCells(o, k, out int c0, out int c1, out int r0, out int r1);
+                        for (int r = r0; r <= r1; r++)
+                        {
+                            for (int c = c0; c <= c1; c++)
+                                m_EdgeStart[c + m_W * r + 1]++;
+                        }
+                        edgeItems += (c1 - c0 + 1) * (r1 - r0 + 1);
+                    }
+                    m_EdgeItems = Fit(m_EdgeItems, edgeItems);
+                    for (int c = 0; c < cells; c++)
+                    {
+                        m_NodeStart[c + 1] += m_NodeStart[c];
+                        m_EdgeStart[c + 1] += m_EdgeStart[c];
+                    }
+                    Array.Copy(m_NodeStart, m_Fill, cells);
+                    for (int k = 0; k < m_Count; k++)
+                        m_NodeItems[m_Fill[Col(o[k].x) + m_W * Row(o[k].y)]++] = k;
+                    Array.Copy(m_EdgeStart, m_Fill, cells);
+                    for (int k = 0; k < m_Count; k++)
+                    {
+                        EdgeCells(o, k, out int c0, out int c1, out int r0, out int r1);
+                        for (int r = r0; r <= r1; r++)
+                        {
+                            for (int c = c0; c <= c1; c++)
+                                m_EdgeItems[m_Fill[c + m_W * r]++] = k;
+                        }
+                    }
+                }
+
+                private void EdgeCells(float2[] o, int k, out int c0, out int c1, out int r0, out int r1)
+                {
+                    float2 p = o[k], q = o[k + 1 < o.Length ? k + 1 : 0];
+                    float2 lo = math.min(p, q), hi = math.max(p, q);
+                    c0 = Col(lo.x);
+                    c1 = Col(hi.x);
+                    r0 = Row(lo.y);
+                    r1 = Row(hi.y);
+                }
+
+                private static int[] Fit(int[] a, int n)
+                {
+                    return a.Length >= n ? a : new int[math.max(n, a.Length * 2)];
+                }
+
+                /// <summary>The column of x, clamped (monotone in x: (x - x0) / cell rounds monotonically).</summary>
+                private int Col(float x)
+                {
+                    float c = math.floor((x - m_X0) / m_Cell);
+                    return !(c >= 0f) ? 0 : c >= m_W ? m_W - 1 : (int)c;
+                }
+
+                private int Row(float y)
+                {
+                    float r = math.floor((y - m_Y0) / m_Cell);
+                    return !(r >= 0f) ? 0 : r >= m_H ? m_H - 1 : (int)r;
+                }
+
+                /// <summary>Does the query box lo - hi miss every node and edge (they all lie in the run's box)?</summary>
+                private bool Misses(float2 lo, float2 hi)
+                {
+                    return hi.x < m_Box.x || hi.y < m_Box.y || lo.x > m_Box.z || lo.y > m_Box.w;
+                }
+
+                internal void Nodes(float2 lo, float2 hi, List<int> into)
+                {
+                    into.Clear();
+                    if (Misses(lo, hi))
+                        return;
+                    int c0 = Col(lo.x), c1 = Col(hi.x), r0 = Row(lo.y), r1 = Row(hi.y);
+                    for (int r = r0; r <= r1; r++)
+                    {
+                        for (int c = c0; c <= c1; c++)
+                        {
+                            int cell = c + m_W * r;
+                            for (int s = m_NodeStart[cell]; s < m_NodeStart[cell + 1]; s++)
+                                into.Add(m_NodeItems[s]);
+                        }
+                    }
+                    if (into.Count > 1)
+                        into.Sort();
+                }
+
+                internal void Edges(float2 lo, float2 hi, List<int> into)
+                {
+                    into.Clear();
+                    if (Misses(lo, hi))
+                        return;
+                    int mark = NextMark();
+                    int c0 = Col(lo.x), c1 = Col(hi.x), r0 = Row(lo.y), r1 = Row(hi.y);
+                    for (int r = r0; r <= r1; r++)
+                    {
+                        for (int c = c0; c <= c1; c++)
+                        {
+                            int cell = c + m_W * r;
+                            for (int s = m_EdgeStart[cell]; s < m_EdgeStart[cell + 1]; s++)
+                            {
+                                int e = m_EdgeItems[s];
+                                if (m_Seen[e] == mark)
+                                    continue;
+                                m_Seen[e] = mark;
+                                into.Add(e);
+                            }
+                        }
+                    }
+                    if (into.Count > 1)
+                        into.Sort();
+                }
+
+                /// <summary>InsideRing(p, ring) over the edges in p's row from p's column (less Slack) to the east end. An edge that flips
+                /// the even-odd count spans p.y (it is in p's row) and crosses the ray east of p (it reaches a cell at or east of p's
+                /// column). Each edge is counted once, with InsideRing's own arithmetic (edge k is its pair i = k + 1, j = k).</summary>
+                internal bool Inside(float2 p, float2[] ring)
+                {
+                    if (p.y < m_Box.y || p.y >= m_Box.w)
+                        return false;   // no edge has one end at or below p.y and the other above it
+                    int mark = NextMark();
+                    int row = Row(p.y), c0 = Col(p.x - Slack);
+                    bool inside = false;
+                    for (int c = c0; c < m_W; c++)
+                    {
+                        int cell = c + m_W * row;
+                        for (int s = m_EdgeStart[cell]; s < m_EdgeStart[cell + 1]; s++)
+                        {
+                            int e = m_EdgeItems[s];
+                            if (m_Seen[e] == mark)
+                                continue;
+                            m_Seen[e] = mark;
+                            float2 a = ring[e + 1 < ring.Length ? e + 1 : 0], b = ring[e];
+                            if ((a.y > p.y) != (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x)
+                                inside = !inside;
+                        }
+                    }
+                    return inside;
+                }
+
+                private int NextMark()
+                {
+                    if (m_Mark == int.MaxValue)
+                    {
+                        Array.Clear(m_Seen, 0, m_Seen.Length);
+                        m_Mark = 0;
+                    }
+                    return ++m_Mark;
+                }
             }
 
             private static bool NearAnyNode(float2 p, float2[] ring, float r2)
@@ -844,12 +1176,22 @@ namespace SkiResortMod.Systems
                 }
                 float2[] o = m_Outlines[run];
                 float r2 = LinkMeters * LinkMeters;
+                float2 reach = new float2(LinkMeters + Slack);
                 for (int k = 0; k < m; k++)
                 {
                     m_WalkFirst[g0 + k] = m_WalkAdj.Count;
-                    for (int l = 0; l < m; l++)
+                    // the candidates: the nodes near k (every node in the brute-force pass) and its two ring neighbors, ascending
+                    NodesNear(run, o[k] - reach, o[k] + reach, m_Cand);
+                    if (!BruteForce)
                     {
-                        if (l == k)
+                        m_Cand.Add((k + 1) % m);
+                        m_Cand.Add((k + m - 1) % m);
+                        m_Cand.Sort();
+                    }
+                    for (int c = 0; c < m_Cand.Count; c++)
+                    {
+                        int l = m_Cand[c];
+                        if (l == k || (c > 0 && l == m_Cand[c - 1]))
                             continue;
                         bool ring = l == (k + 1) % m || k == (l + 1) % m;
                         if (ring || math.lengthsq(o[k] - o[l]) <= r2)
@@ -858,6 +1200,10 @@ namespace SkiResortMod.Systems
                     m_WalkCount[g0 + k] = m_WalkAdj.Count - m_WalkFirst[g0 + k];
                 }
             }
+
+            internal bool WalkBuiltFor(int run) => run >= 0 && run < m_WalkBuilt.Count && m_WalkBuilt[run];
+
+            internal int NodeCountOf(int run) => NodeCount(run);
 
             internal void WalkOf(int run, int node, out int first, out int count)
             {

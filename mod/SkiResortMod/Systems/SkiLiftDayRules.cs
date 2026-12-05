@@ -4,7 +4,7 @@
 // line) or leaves (hidden walk to the lodge, released there, the leisure visit ends). The player's Close lift and the day's closing run
 // the lift until it is empty. Since the wave-1 merge (DECISIONS 722) the run down is a ski carrier when S1a takes the rider: the
 // ski-down IS the lap's way down, and the lap bookkeeping runs before the hand-off (DayTop). SkiRiderSystem.Day.cs applies these rules;
-// tests/LiftBatch LiftDayTests (LD-1..LD-12) pins them. T6 reads LastRideMinute for the hub's "Last ride" line.
+// tests/LiftBatch LiftDayTests (LD-1..LD-16) pins them. T6 reads LastRideMinute for the hub's "Last ride" line.
 // Time: simulation frames. A carrier's speed in m/s is meters per 60 simulation frames (the chair mover's clock), so a walk or a run
 // down is distance / speed x 60 frames. A game hour is SkiCustodyRules.HoldWindowFrames (10,923) frames.
 // Pure file: System and Unity.Mathematics only (Burst-safe).
@@ -111,6 +111,33 @@ namespace SkiResortMod.Systems
         /// for the ride, not for the boarding: the wave-2 slot showed "Last ride 21:16" on a lift that closes at 21:00.</summary>
         public static bool MayBoard(uint now, uint deadline, uint rideFrames) =>
             (int)(now - deadline) <= 0 && RideEndsInTime(now, deadline, rideFrames);
+
+        /// <summary>T339: a rider who boarded fewer frames ago than this (or than half its ride) never gets off at the base: it is on its
+        /// way up (a carrier boards anywhere within StationRadiusM of the base, also one still coming down).</summary>
+        public const uint BaseWindowFrames = 2048;
+
+        /// <summary>T339 (test slot 1: Close lift on Gully with 53 riders took 4 h 20 min to drain): whether a rider gets off a carrier that
+        /// is coming down into the base. Before, a carrier unloaded only at the top, so a rider seated on the down side (the even-spacing
+        /// restart at a load moves the chairs, OD-7) rode down past the base and all the way up again: up to a loop plus a ride (Gully:
+        /// 5.8 + 2.8 game hours). Now every rider gets off at the next station. A rider who boarded within max(BaseWindowFrames, half a
+        /// ride) is on its way up and stays on; one with no boarding frame (0: adopted at a load) gets off.</summary>
+        public static bool OffAtBase(bool comingDown, uint boardedAt, uint now, uint rideFrames) =>
+            comingDown && (boardedAt == 0u || (int)(now - boardedAt) > (int)math.max(BaseWindowFrames, rideFrames / 2u));
+
+        /// <summary>T339: the longest a day skier's hidden way home (the run down and the walk to its lodge) lasts past the later of its
+        /// deadline and the moment it starts home. Half a game hour.</summary>
+        public const uint AfterCloseHomeFrames = 5461;
+
+        /// <summary>T339 (test slot 1: day riders in custody until 23:29 and 01:38 after the 21:00 closing): the frame a day skier who starts
+        /// home now is released at its lodge. The hidden run down and walk (<paramref name="hiddenFrames"/>) at a skier's pace, a game
+        /// hour or more on a long lift, capped at AfterCloseHomeFrames past the later of now and its deadline. The skier is hidden all the
+        /// way, so nobody sees it arrive early; the lift empties within the grace of its closing.</summary>
+        public static uint HomeReadyAt(uint now, uint hiddenFrames, uint deadline)
+        {
+            uint natural = now + hiddenFrames;
+            uint cap = (AtOrAfter(now, deadline) ? now : deadline) + AfterCloseHomeFrames;
+            return AtOrAfter(natural, cap) ? cap : natural;
+        }
 
         /// <summary>Simulation frames in a game day (SkiDayRules.TicksPerDay; a game hour is about LastRideGraceFrames).</summary>
         public const int FramesPerDay = 262144;
