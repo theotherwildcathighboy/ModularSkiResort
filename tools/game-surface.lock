@@ -59,7 +59,7 @@ type Game.Buildings.ExtractorFlags enum 5dd2d93e08 Rotating=1 Working=2
 type Game.Buildings.GarbageProducer struct 693fc538a3 m_CollectionRequest:Entity m_Garbage:int m_Flags:GarbageProducerFlags m_DispatchIndex:byte
 type Game.Buildings.GarbageProducerFlags enum 258f68b2f4 None=0 GarbagePilingUpWarning=1
 type Game.Buildings.InitializeSystem class ffb44dbd08
-type Game.Buildings.InstalledUpgrade struct 5d1a6d280e m_Upgrade:Entity m_OptionMask:uint
+type Game.Buildings.InstalledUpgrade struct 5d1a6d280e burst:r:SkiDayLunchShareSystem m_Upgrade:Entity m_OptionMask:uint
 type Game.Buildings.LeisureProvider struct 57433bc5a2 burst:r:SkiDaySystem,SkiLodgeParkingSystem
 type Game.Buildings.LocationVisitor struct 8380083817 burst:w:SkiDayLunchShareSystem m_Visitor:Entity
 type Game.Buildings.Lot struct 158f58fe20 m_FrontHeights:float3 m_RightHeights:float3 m_BackHeights:float3 m_LeftHeights:float3
@@ -68,6 +68,7 @@ type Game.Buildings.MailProducer struct 08e38ddd48 m_MailRequest:Entity m_Sendin
 type Game.Buildings.Park struct 5aeb9bf4b2 m_Maintenance:short
 type Game.Buildings.ParkNotificationFlags enum a8096c9f61 None=0 LowMaintenance=1
 type Game.Buildings.ParkNotifications struct 9a4078526d m_Flags:ParkNotificationFlags
+type Game.Buildings.ParkVisitorCounter struct 0966a71c11 burst:r:SkiDayLunchShareSystem m_CurrentMonthVisitors:int m_LastMonthVisitors:int m_CurrentYearVisitors:int m_LastYearVisitors:int m_CurrentMonth:int m_FirstVisitFrame:uint
 type Game.Buildings.ParkingFacility struct b29c555896 m_ComfortFactor:float m_Flags:ParkingFacilityFlags
 type Game.Buildings.ParkingFacilityFlags enum 42975d0052 ParkingSpacesActive=1
 type Game.Buildings.PropertyRenter struct 7eb30d3d9f burst:r:SkiCustodyHeal,SkiDaySystem,SkiLiftTicketSystem,SkiReachCensusSystem m_Property:Entity m_Rent:int
@@ -356,6 +357,8 @@ type Game.Prefabs.ActivityLocation class 0d0fe174db
 type Game.Prefabs.ActivityLocationElement struct c9649fec2a m_Prefab:Entity m_ActivityMask:ActivityMask m_ActivityFlags:ActivityFlags m_Position:float3 m_Rotation:quaternion m_PropID:AnimatedPropID
 type Game.Prefabs.ActivityMask struct f186f0acbd m_Mask:uint
 type Game.Prefabs.ActivityType enum 6b26f04cbc None=0 Standing=1 Walking=2 Running=3 BenchSitting=4 GroundSitting=5 GroundLaying=6 Selfies=7 Swimming=8 Flying=9 Enter=10 Exit=11 GarageSpot=12 Producing=13 Driving=14 PushUps=15 PullUps=16 SitUps=17 JumpingJacks=18 JumpingLunges=19 Squats=20 Mood=21 Yoga=22 Reading=23 Fishing=24 Biking=25 JoyRide=26 JoyRideSitting=27 WaitingAccess=28 ActivityExit=29
+type Game.Prefabs.AmusementRideData struct 0596b3f17c burst:r:SkiDayLunchShareSystem m_RideDuration:float m_BoardingTime:float m_MinTimeBetweenStops:float m_RandomSeatsPerStop:int m_WalkInTime:float m_MaxQueueTime:float m_MinPassengers:int m_QueueCapacity:int m_SeatSource:AmusementRideSeatSource
+type Game.Prefabs.AmusementRideSeatSource enum d9f920adea burst:r:SkiDayLunchShareSystem Unset=0 PlacedCarts=1 GeneratedCart=2
 type Game.Prefabs.AnimatedPrefabSystem class f9794bd343
 type Game.Prefabs.AnimationClip struct 1800936707 m_AnimationLength:float m_MovementSpeed:float m_TargetValue:float m_FrameRate:float m_Acceleration:float m_RootMotionBone:int m_InfoIndex:int m_MotionRange:int2 m_SpeedRange:Bounds1 m_PropID:AnimatedPropID m_Type:AnimationType m_Layer:AnimationLayer m_ClipState:ClipState m_Activity:ActivityType m_Gender:GenderMask m_Conditions:ActivityCondition m_VariationIndex:byte m_Playback:AnimationPlayback m_VariationCount:byte m_PropVariationIndex:byte m_PropVariationCount:byte
 type Game.Prefabs.AnimationLayer enum 7d48dc4bfe None=0 Body=1 Prop=2 Facial=3 Corrective=4 PlaybackLayer0=5 PlaybackLayer1=6 PlaybackLayer2=7 PlaybackLayer3=8 PlaybackLayer4=9 PlaybackLayer5=10 PlaybackLayer6=11 PlaybackLayer7=12
@@ -463,7 +466,7 @@ type Game.Prefabs.PowerLinePrefab class dc12fe4361
 type Game.Prefabs.PrefabBase class 5e8b147f2a
 type Game.Prefabs.PrefabData struct d85a0fd8be burst:r:SkiCustodyHeal m_Index:int
 type Game.Prefabs.PrefabID struct d53d67aee4 m_Type:string m_Name:string m_Hash:Hash128
-type Game.Prefabs.PrefabRef struct 5edb71bdbf burst:r:PanoramaSystem,SkiCoachSystem,SkiCustodyHeal,SkiDaySystem,SkiLodgeParkingSystem,SkiRunOutlineSystem,TrailSignSystem m_Prefab:Entity
+type Game.Prefabs.PrefabRef struct 5edb71bdbf burst:r:PanoramaSystem,SkiCoachSystem,SkiCustodyHeal,SkiDayLunchShareSystem,SkiDaySystem,SkiLodgeParkingSystem,SkiRunOutlineSystem,TrailSignSystem m_Prefab:Entity
 type Game.Prefabs.PrefabSystem class abddc83176
 type Game.Prefabs.ProceduralAnimationProperties class a92e33d640
 type Game.Prefabs.ProceduralBone struct fd9b1bd3de m_Position:float3 m_ObjectPosition:float3 m_Rotation:quaternion m_ObjectRotation:quaternion m_Scale:float3 m_BindPose:float4x4 m_Type:BoneType m_ParentIndex:int m_BindIndex:int m_HierarchyDepth:int m_ConnectionID:int m_SourceIndex:int m_Speed:float m_Acceleration:float
@@ -522,7 +525,7 @@ type Game.Prefabs.Unlockable class d79602a945
 type Game.Prefabs.UtilityLane class dd427facc7
 type Game.Prefabs.UtilityLaneData struct 1010ca490f m_LocalConnectionPrefab:Entity m_LocalConnectionPrefab2:Entity m_NodeObjectPrefab:Entity m_VisualCapacity:float m_Hanging:float m_UtilityTypes:UtilityTypes
 type Game.Prefabs.VehicleSelectRequirementData struct e40ea4c8a4 m_LockedType:ComponentTypeHandle<Locked> m_ObjectRequirementType:BufferTypeHandle<ObjectRequirementElement> m_ThemeData:ComponentLookup<ThemeData> m_DefaultTheme:Entity
-type Game.Prefabs.VisitLocationData struct 5da0be0b85 m_Capacity:int
+type Game.Prefabs.VisitLocationData struct 5da0be0b85 burst:r:SkiDayLunchShareSystem m_Capacity:int
 type Game.Prefabs.VisitorNotificationParameterData struct 4372e115b6 m_CrowdedNotificationPrefab:Entity m_NoVisitorsNotificationPrefab:Entity m_CrowdedLimit:float m_CrowdedClearLimit:float m_OccupancySmoothing:float m_NoVisitorsDelayDays:float m_ActiveHoursStart:float m_ActiveHoursEnd:float
 type Game.Prefabs.WaterPipeParameterData struct d0a43c284d m_WaterService:Entity m_WaterNotification:Entity m_DirtyWaterNotification:Entity m_SewageNotification:Entity m_WaterPipeNotConnectedNotification:Entity m_SewagePipeNotConnectedNotification:Entity m_NotEnoughWaterCapacityNotification:Entity m_NotEnoughSewageCapacityNotification:Entity m_NotEnoughGroundwaterNotification:Entity m_NotEnoughSurfaceWaterNotification:Entity m_DirtyWaterPumpNotification:Entity m_WaterAndSewageAssetMenuPrefab:Entity m_GroundwaterReplenish:float m_GroundwaterPurification:int m_GroundwaterUsageMultiplier:float m_GroundwaterPumpEffectiveAmount:float m_SurfaceWaterUsageMultiplier:float m_SurfaceWaterPumpEffectiveDepth:float m_MaxToleratedPollution:float m_WaterPipePollutionSpreadInterval:int m_StaleWaterPipePurification:float
 type Game.Prefabs.WorkProviderParameterData struct e4280ec99a m_UneducatedNotificationPrefab:Entity m_EducatedNotificationPrefab:Entity m_UneducatedNotificationDelay:short m_EducatedNotificationDelay:short m_UneducatedNotificationLimit:float m_EducatedNotificationLimit:float m_SeniorEmployeeLevel:int

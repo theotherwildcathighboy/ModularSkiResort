@@ -43,7 +43,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The contract number (bindings.ts HUB_CONTRACT). Bump both together whenever a binding, trigger, field or meaning
         /// changes (Engine notes: Near HubContract lists what each number appended).</summary>
-        public const int HubContract = 78;
+        public const int HubContract = 79;
 
         /// <summary>The `contract` value the UI reads as "C# absent" (bindings.ts CONTRACT_ABSENT). Pushed after the one-shot "!!!"
         /// until the next load: the UI then shows its "not connected" notice instead of launchers that do nothing.</summary>
@@ -833,6 +833,7 @@ namespace SkiResortMod.Systems
             m_ProblemsPush.Binding = m_Problems = new RawValueBinding(Group, "problems", WriteProblems);
             m_HistoryPush.Binding = m_History = new RawValueBinding(Group, "history", WriteHistory);
             m_LodgeParkingPush.Binding = m_LodgeParking = new RawValueBinding(Group, "lodgeParking", WriteLodgeParking);
+            m_LodgeSeatsPush.Binding = m_LodgeSeats = new RawValueBinding(Group, "lodgeSeats", WriteLodgeSeats);   // contract 79 (1.1 T345b)
             m_MergedPush.Binding = m_Merged = new RawValueBinding(Group, "mergedLodges", WriteMergedLodges);   // contract 35
 
             // Values (C# → UI), in bindings.ts order (gate R1 needs the literals).
@@ -880,6 +881,8 @@ namespace SkiResortMod.Systems
             AddBinding(m_SkiDayBinding = new RawValueBinding(Group, "skiDay", WriteSkiDay));   // contract 76 (1.1 T342): the day ledger, panel binding, no Demand
             AddBinding(m_ResidentSkiersBinding = new RawValueBinding(Group, "residentSkiers", WriteResidentSkiers));   // contract 76: the city scan, while observed
             InitSkiDay();
+            AddBinding(m_LodgeSeats);   // contract 79 (1.1 T345b): lodge seats and the people inside (the Guests view), panel binding, no Demand
+            InitLodgeSeats();
 
             // Triggers (UI → C#): bindings.ts TRIGGER.
             AddBinding(new TriggerBinding(Group, "toggleHub", OnToggleHub));
@@ -982,6 +985,7 @@ namespace SkiResortMod.Systems
                 m_HistoryPush.Reset();
                 ResetHistoryPush();   // drop the last city's rows
                 m_LodgeParkingPush.Reset();
+                ResetLodgeSeats();   // contract 79
                 m_MergedPush.Reset();
                 ResetMergeCard();
                 ResetSnowCard();
@@ -3285,8 +3289,10 @@ namespace SkiResortMod.Systems
             if (lodgeParkingActive)
             {
                 RefreshLodgeParking();
-                PollLodgeNames();
             }
+            if (lodgeParkingActive || m_LodgeSeats.active)
+                PollLodgeNames(lodgeParkingActive, m_LodgeSeats.active);
+            PushLodgeSeats();   // contract 79: its own refresh while observed, after the rename poll
             PushArray(m_LodgeParkingPush, lodgeParkingActive, m_LodgeParkingRevision, m_LodgeParkingRows.Count);
             PushMerged();
             PushMergeOverlay();
@@ -3397,7 +3403,7 @@ namespace SkiResortMod.Systems
         {
             float now = UnityEngine.Time.realtimeSinceStartup;
             ArrayPush[] all = { m_ResortsPush, m_ResortLivePush, m_RunsPush, m_RunLivePush, m_LiftsPush, m_ProblemsPush, m_HistoryPush,
-                                m_LodgeParkingPush, m_MergedPush };
+                                m_LodgeParkingPush, m_LodgeSeatsPush, m_MergedPush };
             for (int i = 0; i < all.Length; i++)
             {
                 if (all[i].RowsLog.Count > 0)
@@ -4493,8 +4499,12 @@ namespace SkiResortMod.Systems
         /// each frame the Guests view observes lodgeParking, every row reads its lodge's entry (NameSystem.TryGetCustomName, :209-212: one
         /// dictionary read, an unchanged name is the same string reference). A change pushes the rows. A handful of rows: well under a
         /// microsecond a frame.</summary>
-        private void PollLodgeNames()
+        private void PollLodgeNames(bool parking, bool seats)
         {
+            if (seats)
+                PollSeatNames();   // contract 79: the seat rows carry the same names
+            if (!parking)
+                return;
             bool changed = false;
             for (int i = 0; i < m_LodgeParkingRows.Count; i++)
             {

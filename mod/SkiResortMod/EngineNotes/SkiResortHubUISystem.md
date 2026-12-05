@@ -560,6 +560,13 @@ Appended fields and bindings by contract:
   makes them. The job runs only while the binding is observed: at the first observe, at a season change and once an in-game hour.
   `RiderRow` appends `level` (the tier, -1 not a resident) and `flags` (`RIDER_FLAG`: 1 board, 2 local) after `state`.
   `SKI_DAY_EVENT` is in the R17 enum pairs (`SkiDayEventKind`). The UI ignores all of it until H-B / H-C.
+- 79 (1.1 T345b, lodge seats): the raw value binding `lodgeSeats`. A row is `LodgeSeatRow` {sign, lodge, item, number, name, road, seats, inside,
+  skiers, fullest, fullestMin, sinceLoad, perMonth}. There is one row per active own lodge of every area, road and roadless.
+  A merged building has no row.
+  `SkiResortHubUISystem.Seats.cs` builds it from the attraction snapshot and `SkiDayLunchShareSystem.TryGetSeat`. The numbers are vanilla's:
+  `LeisureUtils.TryGetProviderCapacity` (seats), the `LocationVisitor` length after the lunch trim (inside), `ParkVisitorCounter` through the
+  district panel's formula (perMonth). The lunch job reads them (read-only lookups, no sync point). `fullest` and `fullestMin` are memory only
+  and roll with the day ledger at 05:00 (`SeatRules.SeatDay`). The value -1 means not known. Panel binding, no Demand. Nothing is saved.
 - 77 (1.1 hub life, Welcome Sign fold): `ResortLive` appends `signPanel` (`SignPanel`) after `winterEnd`. It holds the Welcome
   Sign building only, not the area: efficiencyPct, jobs, filled, eduJobs[5], eduFilled[5], upkeepMonth, wagesMonth and factors.
   `SkiResortStatsSystem.SignPanelOf` makes it with the formulas of the game's own panel sections (EfficiencySection,

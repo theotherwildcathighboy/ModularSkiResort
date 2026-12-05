@@ -7,15 +7,16 @@
  * one car space row per active road lodge of the area (lodgeParking$). The Hut, the Summit and an off-road lodge have no row.
  * A row is numbered per building while the area has two of that building. If the player renamed the lodge in the game, the row shows that name.
  * A click flies to the lodge.
- * Panel file: subscribes resorts$, selectedResort$, resortLive$, city$, lodgeParking$. 1.1 hub life: SkierFolds (its own file) adds the
+ * 1.1 T345b: a "Lodge seats" fold (LodgeSeats.tsx, lodgeSeats$) sits directly above the car spaces, one row per active own lodge, road or not.
+ * Panel file: subscribes resorts$, selectedResort$, resortLive$, city$, lodgeParking$, lodgeSeats$. 1.1 hub life: SkierFolds (its own file) adds the
  * "Skiers today" and "Residents on skis" folds after the trips.
  */
 import { useValue } from "cs2/api";
 import { Unit } from "cs2/l10n";
 import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
-import { city$, hubTriggers, lodgeParking$, resortLive$, resorts$, sameEntity, selectedResort$ } from "../bindings";
-import type { BuildItemId, CityStats, LodgeParkingRow, ResortLive } from "../bindings";
+import { city$, hubTriggers, lodgeParking$, lodgeSeats$, resortLive$, resorts$, sameEntity, selectedResort$ } from "../bindings";
+import type { BuildItemId, CityStats, LodgeParkingRow, LodgeSeatRow, ResortLive } from "../bindings";
 import type { Entity } from "cs2/utils";
 import { useT } from "../l10n";
 import type { Translate } from "../l10n";
@@ -32,6 +33,7 @@ import {
 import type { NumberSamples, TipLine } from "./parts";
 import { currentResort, resortEntries } from "./resortData";
 import { Fold } from "./fit";
+import { LodgeSeats } from "./LodgeSeats";
 import { SkierFolds } from "./SkierFolds";
 import styles from "./hub.module.scss";
 
@@ -211,8 +213,8 @@ function GuestsHeader({ l, city, note, t }: { l: ResortLive | null; city: CitySt
   );
 }
 
-function SignGuests({ sign, l, city, parking, samples, t }: {
-  sign: Entity; l: ResortLive | null; city: CityStats; parking: readonly LodgeParkingRow[]; samples: NumberSamples; t: Translate;
+function SignGuests({ sign, l, city, parking, seats, samples, t }: {
+  sign: Entity; l: ResortLive | null; city: CityStats; parking: readonly LodgeParkingRow[]; seats: readonly LodgeSeatRow[]; samples: NumberSamples; t: Translate;
 }): JSX.Element {
   // The last-month numbers show whenever C# sent them (>= 0). The view marks a since-load month "partial".
   const mark = lastMonthMark(l);
@@ -352,8 +354,11 @@ function SignGuests({ sign, l, city, parking, samples, t }: {
       )}
       {/* the ticket money is Finances' Income row (DECISIONS 613) */}
       </Fold>
-      {parking.length > 0 && <PagePart name={t(HUB_LOC.pageGuestsParking)} />}
+      {/* 1.1 T345b: the lodge seats fold sits directly above the car spaces. The page part names whichever lodge fold starts the part. */}
+      {seats.length > 0 ? <PagePart name={t(HUB_LOC.pageGuestsSeats)} /> : parking.length > 0 && <PagePart name={t(HUB_LOC.pageGuestsParking)} />}
       <Divider />
+      {seats.length > 0 && <LodgeSeats rows={seats} l={l} t={t} />}
+      {seats.length > 0 && parking.length > 0 && <PagePart name={t(HUB_LOC.pageGuestsParking)} />}
       {/* group 4: the car spaces, one row per road lodge under one header whose value is their total ("–" before the first count). */}
       {parking.length > 0 && (
         <Fold view="guests" id="parking" header label={t(HUB_LOC.guestsGroupCarSpaces)} tip={t(HUB_LOC.guestsTipCarSpacesAll)}
@@ -390,6 +395,7 @@ export function GuestsView(): JSX.Element {
   const live = useValue(resortLive$);
   const city = useValue(city$);
   const parking = useValue(lodgeParking$);
+  const seatRows = useValue(lodgeSeats$);
 
   const cur = currentResort(resortEntries(resorts), selected);
   if (!cur.row || cur.isUnlinked) {
@@ -404,5 +410,6 @@ export function GuestsView(): JSX.Element {
   }
   const sign = cur.row.sign;
   const rows = parking.filter((r) => sameEntity(r.sign, sign));
-  return <SignGuests sign={sign} l={liveOf(live, sign)} city={city} parking={rows} samples={samples} t={t} />;
+  const seats = seatRows.filter((r) => sameEntity(r.sign, sign));
+  return <SignGuests sign={sign} l={liveOf(live, sign)} city={city} parking={rows} seats={seats} samples={samples} t={t} />;
 }

@@ -153,7 +153,9 @@
   async function openTab(b) {
     if (!footerOpen() || !/tabButtonOn/.test(b.className)) { b.click(); await settle(); }
   }
-  function folds() { const p = panel(); return p ? qa(cls("foldRow"), p) : []; }
+  // A fold header only: the lodge rows (car spaces, lodge seats) wear the fold button's class too, but they are rows, not folds. Open
+  // folds put their rows between the headers, so the i-th fold must not count them.
+  function folds() { const p = panel(); return p ? qa(cls("foldRow"), p).filter((e) => !/lodgeRow/.test(e.className)) : []; }
   function openFolds() { const p = panel(); return p ? qa(cls("foldRowOpen"), p) : []; }
   async function closeFolds() { for (const f of openFolds()) { f.click(); await settle(); } }
 
