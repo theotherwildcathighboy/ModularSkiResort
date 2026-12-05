@@ -424,18 +424,18 @@ namespace PanoramaBatch
                     raw.Add(s.x);
                     raw.Add(s.y);
                     raw.Add(vis ? math.smoothstep(PanoramaPasses.TrailForestFrom, PanoramaPasses.TrailForestTo, p.CoverAt(q.x, q.y)) : -1f);
-                    raw.Add(TrailLinePx * kl);
+                    raw.Add(PanoramaPasses.TrailWidthPx(kl));
                     count++;
                 }
             }
             int head = line.Count;
             line.Add(t);
             line.Add(0f);
-            line.Set(head + 1, PanoramaPasses.InkLine(ref raw, 0, count, ref line, PanoramaPasses.InkStepKl * kl, PanoramaPasses.InkSigmaKl * kl));
+            line.Set(head + 1, PanoramaPasses.InkLine(ref raw, 0, count, ref line, PanoramaPasses.InkStepKl * kl, PanoramaPasses.InkSigmaPx(kl)));
         }
 
         /// <summary>Baked line widths at 1024 px wide (px): the trail center line and the lift line (each on a 1 px casing per side).</summary>
-        public const float TrailLinePx = 1.6f, LiftLinePx = 2f;
+        public const float TrailLinePx = PanoramaPasses.TrailInkPx, LiftLinePx = 2f;
 
         public static string Svg(Prepared p, ViewResult r, string pngName)
         {

@@ -1558,7 +1558,7 @@ namespace PanoramaBatch
                 int head = line.Count;
                 line.Add(ri);
                 line.Add(0f);
-                line.Set(head + 1, PanoramaPasses.InkLine(ref raw, 0, rd.Pts.Length, ref line, PanoramaPasses.InkStepKl * kl, PanoramaPasses.InkSigmaKl * kl));
+                line.Set(head + 1, PanoramaPasses.InkLine(ref raw, 0, rd.Pts.Length, ref line, PanoramaPasses.InkStepKl * kl, PanoramaPasses.InkSigmaPx(kl)));
             }
             return line;
         }

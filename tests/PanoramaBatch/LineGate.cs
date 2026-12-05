@@ -1,15 +1,19 @@
-// LineGate.cs - PB-line (T352b, docs research 1.1 T352-DESIGN section 4): the trail and road lines read like an inked map at poster
-// scale (4096 px wide). Both checks run on the lines exactly as the port draws them (PanoramaWork.InkTrail / InkRoads, the points
-// BakeLines and Roads stroke):
-// - wiggle: along every drawn stretch (resampled every 1 px), the curvature never changes side twice within FlipPx (12 px). A turn counts
-//   from TurnDeg over 2 px arms (a 0.2 px wobble of a 24 px wave reaches it).
+// LineGate.cs - PB-line (T352b, docs research 1.1 T352-DESIGN section 4): the trail and road lines read like an inked map, on the poster
+// (4096 px wide) and on the hub's panel (the 1024 px texture, shown at 1040 px at 4K and 520 px at 1080p). Both checks run on the lines
+// exactly as the port draws them (PanoramaWork.InkTrail / InkRoads, the points BakeLines and Roads stroke):
+// - wiggle: along every drawn stretch (resampled every 1 px), the curvature never changes side twice within FlipPx (12 px) as shown on
+//   the screen. A turn counts from TurnDeg over 2 px arms. On the poster every such flip fails. On the panel shown at 1040 px a flip fails
+//   from DepthPx (0.5 px) off its chord. Shown at 520 px (24 texture px) the rule reaches the terrain's own S-bends: Info only.
 // - beads: each ink drawn alone on flat paper (its casing first, as BakeLines and Roads do), the luminance at the line's center varies by
 //   under LumaPct (6 %) along every solid line: (max - min) / median, the stretch ends (caps) and road fades left out. A PaintLine per
 //   segment at alpha under 1 darkens every joint (the old beads).
+// The Plan view (hub trail map) draws the raw trail points after TrailMapRules.Simplify as SVG polylines (SkiResortHubUISystem.TrailMap,
+// TrailMap.tsx): PlanView measures that path (Info only, the Plan view is not this file's code) and writes its pictures.
 // Runs on the fixture (Ash Flat, trails and roads) and on any --scene (Corwen: trails; its host capture has no roads).
 
 using System;
 using System.Collections.Generic;
+using System.IO;
 using SkiResortMod.Systems;
 using Unity.Mathematics;
 
@@ -17,9 +21,14 @@ namespace PanoramaBatch
 {
     internal static class LineGate
     {
-        public const int Width = 4096;
-        public const float FlipPx = 12f, TurnDeg = 1.5f, LumaPct = 6f;
+        public const int PosterW = 4096, PanelPx = 1024;   // PanelPx: PanoramaSystem.Px, the shown panorama's texture side
+        public const float FlipPx = 12f, TurnDeg = 1.5f, LumaPct = 6f, DepthPx = 0.5f, PlanCornerDeg = 20f;
+        /// <summary>The panel's shown sides (px): the map box at 4K and at 1080p.</summary>
+        public static readonly int[] PanelShown = { 1040, 520 };
+        private const int Stride = PanoramaRules.InkStride;
         private static readonly float3 Paper = new float3(244f, 239f, 226f);
+        private static int Width;   // the measured picture's width
+        private static List<string> Debug = Environment.GetEnvironmentVariable("PBLINE_DEBUG") != null ? new List<string>() : null;
 
         /// <summary>One drawn line: its name, the ink class (1 green, 2 blue, 3 black, 4 road), dashed, points (x, y, k, width).</summary>
         private sealed class Ink
@@ -28,68 +37,107 @@ namespace PanoramaBatch
             public int Class;
             public bool Dashed;
             public float[] P;
-            public int N => P.Length / PanoramaRules.InkStride;
+            public int N => P.Length / Stride;
         }
 
-        public static void Run(Scene scene, string tag, Action<bool, string, string> check, Action<string> info)
+        public static void Run(Scene scene, string tag, string outDir, Action<bool, string, string> check, Action<string> info)
         {
-            const string W = "PB-line";
             scene.SmoothTrails();   // as the game (PrepareJob): smoothed, junctions bent
-            int h = PosterRules.PosterH - PosterRules.PosterBandH;
+            float az = Poster.GameAzimuth(scene);
+            Measure(scene, tag, az, PosterW, PosterRules.PosterH - PosterRules.PosterBandH, new[] { PosterW }, null, check, info);
+            Measure(scene, tag, az, PanelPx, PanelPx, PanelShown, outDir, check, info);
+            PlanView(scene, tag, outDir, info);
+        }
+
+        /// <summary>PB-line on one picture size. <paramref name="shown"/>: the sides it is shown at (the flip length scales with them).
+        /// <paramref name="outDir"/>: when given, the picture is written at each shown side (2 x 2 box for the half size).</summary>
+        private static void Measure(Scene scene, string tag, float az, int w, int h, int[] shown, string outDir, Action<bool, string, string> check, Action<string> info)
+        {
+            const string G = "PB-line";
+            Width = w;
             var wk = Parity.Work(scene);
-            PanoramaState st = Parity.Run(ref wk, Poster.GameAzimuth(scene), Width, h);
+            PanoramaState st = Parity.Run(ref wk, az, w, h);
             if (st.Ok == 0)
             {
-                check(false, W, $"{tag}: the scene paints nothing at {Width} px");
+                check(false, G, $"{tag}: the scene paints nothing at {w} px");
                 return;
             }
-            float kl = (1f + Width / 1024f) * 0.5f;
+            if (outDir != null)
+                WritePanel(ref wk, w, h, shown, Path.Combine(outDir, $"panel-{tag}"));
+            float kl = (1f + w / 1024f) * 0.5f;
             List<Ink> lines = Lines(ref wk, st, scene);
-            // wiggles
-            int wiggles = 0, trailLines = 0, roadLines = 0;
-            string worstW = "none";
-            int worstWn = 0;
+            int trailLines = 0, roadLines = 0;
             foreach (Ink l in lines)
-            {
                 if (l.Class == 4) roadLines++; else trailLines++;
-                int n = 0;
-                foreach (List<float2> s in Stretches(l, 0f))
-                    n += Wiggles(s);
-                wiggles += n;
-                if (n > worstWn)
+            // wiggles, per shown side
+            var flips = new int[shown.Length];
+            var deep = new int[shown.Length];
+            var worstW = new string[shown.Length];
+            for (int si = 0; si < shown.Length; si++)
+            {
+                float flip = FlipPx * w / shown[si], depth = DepthPx * w / shown[si];
+                int worstN = 0;
+                worstW[si] = "none";
+                foreach (Ink l in lines)
                 {
-                    worstWn = n;
-                    worstW = l.Name;
+                    int n = 0;
+                    foreach (List<float2> s in Stretches(l, 0f))
+                    {
+                        int2 c = Wiggles(s, flip, depth);
+                        n += c.x;
+                        deep[si] += c.y;
+                    }
+                    flips[si] += n;
+                    if (Debug != null && Debug.Count > 0)
+                    {
+                        info($"DEBUG {w} shown {shown[si]} {l.Name}: {string.Join("; ", Debug)}");
+                        Debug.Clear();
+                    }
+                    if (n > worstN)
+                    {
+                        worstN = n;
+                        worstW[si] = $"{l.Name}: {n}";
+                    }
                 }
             }
-            // beads: each class alone on flat paper
-            var img = new float[3 * Width * h];
+            // beads: each class alone on flat paper. A line under a few px wide (the panel) is drawn SS times larger (points, widths, kl):
+            // a bead is a double blend inside the stroke, so it scales with the line, while the peak tone of a 1.6 px line also varies with
+            // where its center falls in the pixel (no bead, not measured).
+            int ss = math.max(1, PosterW / w), sw = w * ss, sh = h * ss;
+            float skl = kl * ss;
+            List<Ink> big = lines.ConvertAll(l => Scaled(l, ss));
+            Width = sw;
+            var img = new float[3 * sw * sh];
             var mask = HFloats.New();
-            mask.Resize(Width * h);
+            mask.Resize(sw * sh);
             float worstPct = 0f;
             string worstB = "none";
             int measured = 0;
             for (int cls = 1; cls <= 4; cls++)
             {
-                var group = lines.FindAll(l => l.Class == cls);
+                var group = big.FindAll(l => l.Class == cls);
                 if (group.Count == 0)
                     continue;
-                for (int i = 0; i < Width * h; i++)
+                for (int i = 0; i < sw * sh; i++)
                 {
                     img[3 * i] = Paper.x;
                     img[3 * i + 1] = Paper.y;
                     img[3 * i + 2] = Paper.z;
                 }
                 var cb = new ColorBuf { A = img };
-                Paint(ref cb, ref mask, h, kl, group);
-                float capPx = (cls == 4 ? PanoramaPasses.RoadMaxPx + PanoramaPasses.RoadHighwayPx : Labels.TrailLinePx) * kl + 2f * kl + 2f;
+                Paint(ref cb, ref mask, sh, skl, group);
+                float maxW = 0f;
+                foreach (Ink l in group)
+                    for (int i = 0; i < l.N; i++)
+                        maxW = math.max(maxW, l.P[i * Stride + 3]);
+                float capPx = (cls == 4 ? (PanoramaPasses.RoadMaxPx + PanoramaPasses.RoadHighwayPx) * skl : maxW) + 2f * skl + 2f;
                 foreach (Ink l in group)
                 {
                     if (l.Dashed)
                         continue;
                     var lum = new List<float>();
                     foreach (List<float2> s in Stretches(l, cls == 4 ? 0.99f : 0f))
-                        Sample(s, capPx, img, h, lum);
+                        Sample(s, capPx, img, sh, lum);
                     if (lum.Count < 10)
                         continue;
                     measured++;
@@ -102,10 +150,195 @@ namespace PanoramaBatch
                     }
                 }
             }
-            info($"PB-line {tag} {Width} x {h}: {trailLines} trail lines, {roadLines} road lines; curvature flips under {FlipPx:F0} px: {wiggles} " +
-                 $"(worst {worstW}: {worstWn}); ink center luminance range worst {worstPct:F1} % ({worstB}) over {measured} solid lines");
-            check(wiggles == 0, W, $"{tag}: no curvature flip shorter than {FlipPx:F0} px on any trail or road line at {Width} px ({wiggles}, worst {worstW})");
-            check(measured > 0 && worstPct < LumaPct, W, $"{tag}: the ink center luminance varies under {LumaPct:F0} % along every solid line (worst {worstPct:F1} %, {worstB}; no beads)");
+            var fl = new System.Text.StringBuilder();
+            for (int si = 0; si < shown.Length; si++)
+                fl.Append($"{(si > 0 ? ", " : "")}shown at {shown[si]} px {flips[si]}, {deep[si]} of them {DepthPx:F1} px deep (worst {worstW[si]})");
+            info($"PB-line {tag} {w} x {h}: {trailLines} trail lines, {roadLines} road lines; curvature flips under {FlipPx:F0} screen px: {fl}; " +
+                 $"ink center luminance range worst {worstPct:F1} % ({worstB}) over {measured} solid lines");
+            // the poster: every flip counts. The panel shown at 1040 px: a flip counts from DepthPx deep (a shallower one is under the
+            // half pixel an anti-aliased 2.4 px line can show). At 520 px the 12 px rule reaches the terrain's own S-bends: Info only.
+            if (w == PosterW)
+                check(flips[0] == 0, G, $"{tag} {w} px: no curvature flip shorter than {FlipPx:F0} px on any trail or road line ({flips[0]}, worst {worstW[0]})");
+            else
+                check(deep[0] == 0, G, $"{tag} {w} px shown at {shown[0]} px: no curvature flip shorter than {FlipPx:F0} screen px and {DepthPx:F1} px deep on any trail or road line ({deep[0]} of {flips[0]})");
+            check(measured > 0 && worstPct < LumaPct, G, $"{tag} {w} px: the ink center luminance varies under {LumaPct:F0} % along every solid line (worst {worstPct:F1} %, {worstB}; no beads)");
+        }
+
+        /// <summary>The port's picture at each shown side, sampled as the hub shows the texture (one bilinear sample per shown pixel).</summary>
+        private static void WritePanel(ref PanoramaWork<HFloats, HColors, HItems<PanoTree>, HItems<PanoItem>, HItems<PanoContent>, HItems<PanoTrail>, HItems<PanoLift>, HItems<PanoBuilding>, HItems<PanoStation>, HItems<float2>> wk,
+            int w, int h, int[] shown, string prefix)
+        {
+            var rgb = new byte[w * h * 3];
+            for (int i = 0; i < w * h; i++)
+            {
+                float3 c = wk.Img.Get(i);
+                for (int k = 0; k < 3; k++)
+                    rgb[3 * i + k] = (byte)math.clamp((int)math.round(c[k]), 0, 255);
+            }
+            foreach (int s in shown)
+            {
+                if (s == w)
+                {
+                    File.WriteAllBytes($"{prefix}-{s}.png", Png.EncodeRgb(rgb, w, h));
+                    continue;
+                }
+                // the texture has no mip chain (PanoramaSystem: TextureCreationFlags.None, bilinear): each shown pixel is one bilinear
+                // sample at its center (assumed Gameface behavior, unverified), so a 1.6 px line drawn into the 520 px box can alias
+                int sh = (int)math.round(h * (float)s / w);
+                float f = w / (float)s;
+                var small = new byte[s * sh * 3];
+                for (int y = 0; y < sh; y++)
+                    for (int x = 0; x < s; x++)
+                    {
+                        float u = (x + 0.5f) * f - 0.5f, v = (y + 0.5f) * f - 0.5f;
+                        int x0 = math.clamp((int)math.floor(u), 0, w - 1), y0 = math.clamp((int)math.floor(v), 0, h - 1);
+                        int x1 = math.min(x0 + 1, w - 1), y1 = math.min(y0 + 1, h - 1);
+                        float fx = math.saturate(u - x0), fy = math.saturate(v - y0);
+                        for (int k = 0; k < 3; k++)
+                        {
+                            float c = math.lerp(math.lerp(rgb[(y0 * w + x0) * 3 + k], rgb[(y0 * w + x1) * 3 + k], fx),
+                                                math.lerp(rgb[(y1 * w + x0) * 3 + k], rgb[(y1 * w + x1) * 3 + k], fx), fy);
+                            small[(y * s + x) * 3 + k] = (byte)math.clamp((int)math.round(c), 0, 255);
+                        }
+                    }
+                File.WriteAllBytes($"{prefix}-{s}.png", Png.EncodeRgb(small, s, sh));
+            }
+        }
+
+        /// <summary>The Plan view's trail lines as the hub builds them (SkiResortHubUISystem.TrailMap: the raw points, the map box over
+        /// trails and lift ends, TrailMapRules.Simplify at SimplifyShare, ToMap) at each shown side; flips counted as PB-line does, and the
+        /// lines drawn on paper (casing w + 4 units, then the color, w = strokeWidthU, at least 5 units). Info only: not this file's code.</summary>
+        private static void PlanView(Scene scene, string tag, string outDir, Action<string> info)
+        {
+            List<float2[]> raw = scene.RawTrailPts ?? new List<float2[]>(Array.ConvertAll(scene.Trails.ToArray(), t => t.Pts));
+            var all = new List<float2>();
+            foreach (float2[] p in raw)
+                all.AddRange(p);
+            foreach (LiftIn l in scene.Lifts)
+            {
+                all.Add(l.Base);
+                all.Add(l.Top);
+            }
+            if (!TrailMapRules.Box(all, out float2 min, out float size))
+                return;
+            // as built, and an idea for the Plan view's owner: the same points cut at their corners in the page (Chaikin, 3 rounds, ends kept)
+            PlanVariant(scene, tag, outDir, info, "as built", raw, TrailMapRules.SimplifyShare, TrailMapRules.MaxPointsPerTrail, min, size, 0);
+            PlanVariant(scene, tag, outDir, info, "idea, Chaikin x3 in the page", raw, TrailMapRules.SimplifyShare, TrailMapRules.MaxPointsPerTrail, min, size, 3);
+        }
+
+        /// <summary>Chaikin corner cutting (1/4, 3/4), the end points kept.</summary>
+        private static List<float2> Chaikin(List<float2> p, int rounds)
+        {
+            for (int r = 0; r < rounds && p.Count >= 3; r++)
+            {
+                var q = new List<float2> { p[0] };
+                for (int i = 0; i + 1 < p.Count; i++)
+                {
+                    if (i > 0)
+                        q.Add(math.lerp(p[i], p[i + 1], 0.25f));
+                    if (i + 2 < p.Count)
+                        q.Add(math.lerp(p[i], p[i + 1], 0.75f));
+                }
+                q.Add(p[p.Count - 1]);
+                p = q;
+            }
+            return p;
+        }
+
+        private static void PlanVariant(Scene scene, string tag, string outDir, Action<string> info, string name, List<float2[]> src, float share, int cap,
+            float2 min, float size, int chaikin)
+        {
+            var keep = new List<int>();
+            var mapped = new List<(TrailIn tr, List<float2> u)>();
+            for (int t = 0; t < scene.Trails.Count; t++)
+            {
+                TrailIn tr = scene.Trails[t];
+                if (tr.Loop || src[t].Length < 2)
+                    continue;
+                TrailMapRules.Simplify(src[t], size * share, cap, keep);
+                var u = new List<float2>();
+                foreach (int k in keep)
+                {
+                    int2 m = TrailMapRules.ToMap(src[t][k], min, size);
+                    u.Add(new float2(m.x, m.y));
+                }
+                mapped.Add((tr, Chaikin(u, chaikin)));
+            }
+            foreach (int side in PanelShown)
+            {
+                float s = side / (float)TrailMapRules.MapUnits;
+                int flips = 0, deep = 0, worstN = 0, corners = 0, verts = 0;
+                float maxTurn = 0f;
+                string worst = "none";
+                foreach (var (tr, u) in mapped)
+                {
+                    var px = u.ConvertAll(p => p * s);
+                    int2 n = Wiggles(px, FlipPx, DepthPx);
+                    flips += n.x;
+                    deep += n.y;
+                    if (n.x > worstN)
+                    {
+                        worstN = n.x;
+                        worst = $"{tr.Name}: {n.x}";
+                    }
+                    for (int i = 1; i + 1 < px.Count; i++)   // the polyline's corners (SVG joins them round, no curve between)
+                    {
+                        float2 a = px[i] - px[i - 1], b = px[i + 1] - px[i];
+                        float turn = math.degrees(math.abs(math.atan2(a.x * b.y - a.y * b.x, math.dot(a, b))));
+                        verts++;
+                        maxTurn = math.max(maxTurn, turn);
+                        if (turn >= PlanCornerDeg)
+                            corners++;
+                    }
+                }
+                info($"PB-line plan {tag} {name} shown at {side} px (box {size:F0} m, Simplify {size * share:F1} m, at most {cap} points): " +
+                     $"{mapped.Count} trail lines, curvature flips under {FlipPx:F0} screen px: {flips}, {deep} of them {DepthPx:F1} px deep (worst {worst}); " +
+                     $"corners of {PlanCornerDeg:F0} deg or more: {corners} of {verts} vertices, sharpest {maxTurn:F0} deg");
+                if (outDir != null)
+                    WritePlan(mapped, size, side, Path.Combine(outDir, $"plan-{tag}-{side}{(chaikin > 0 ? "-chaikin" : "")}.png"));
+            }
+        }
+
+        private static void WritePlan(List<(TrailIn tr, List<float2> u)> mapped, float size, int side, string path)
+        {
+            Width = side;
+            float s = side / (float)TrailMapRules.MapUnits;
+            var img = new float[3 * side * side];
+            float3 paper = new float3(232f, 237f, 242f);
+            for (int i = 0; i < side * side; i++)
+            {
+                img[3 * i] = paper.x;
+                img[3 * i + 1] = paper.y;
+                img[3 * i + 2] = paper.z;
+            }
+            var cb = new ColorBuf { A = img };
+            var mask = HFloats.New();
+            mask.Resize(side * side);
+            for (int pass = 0; pass < 4; pass++)   // casings, then green, blue, black
+            {
+                int4 box = PanoramaRules.InkBoxEmpty;
+                foreach (var (tr, u) in mapped)
+                {
+                    int cls = PanoramaPasses.InkClass(tr.Band);
+                    if (pass > 0 && cls != pass)
+                        continue;
+                    float wU = math.max(5f, math.min(28f, tr.WidthM / size * TrailMapRules.MapUnits));
+                    float wPx = (pass == 0 ? wU + 4f : wU) * s;
+                    var f = new FloatBuf { A = new float[u.Count * Stride] };
+                    for (int i = 0; i < u.Count; i++)
+                    {
+                        f.A[i * Stride] = u[i].x * s;
+                        f.A[i * Stride + 1] = u[i].y * s;
+                        f.A[i * Stride + 3] = wPx;
+                    }
+                    PanoramaRules.InkCover(ref mask, side, side, ref f, 0, u.Count, pass == 0 ? 0.85f : 1f, pass == 0 ? 0.85f : 1f, 0f, 0f, 0f, ref box);
+                }
+                PanoramaRules.InkBlend(ref cb, ref mask, side, side, box, pass == 0 ? new float3(255f, 255f, 255f) : PanoramaPasses.TrailInk(pass));
+            }
+            var rgb = new byte[side * side * 3];
+            for (int i = 0; i < rgb.Length; i++)
+                rgb[i] = (byte)math.clamp((int)math.round(img[i]), 0, 255);
+            File.WriteAllBytes(path, Png.EncodeRgb(rgb, side, side));
         }
 
         /// <summary>The lines as the port draws them (the before-worktree's adapter replaces this and Paint).</summary>
@@ -123,14 +356,14 @@ namespace PanoramaBatch
             }
             wk.InkRoads(st);
             int ri = 0;
-            for (int at = 0; at + 1 < wk.Line.Count; at += 2 + PanoramaRules.InkStride * (int)wk.Line.Get(at + 1))
+            for (int at = 0; at + 1 < wk.Line.Count; at += 2 + Stride * (int)wk.Line.Get(at + 1))
                 list.Add(new Ink { Name = $"road {ri++}", Class = 4, P = Copy(wk.Line, at + 2, (int)wk.Line.Get(at + 1)) });
             return list;
         }
 
         private static float[] Copy(HFloats f, int at, int n)
         {
-            var a = new float[n * PanoramaRules.InkStride];
+            var a = new float[n * Stride];
             for (int i = 0; i < a.Length; i++)
                 a[i] = f.Get(at + i);
             return a;
@@ -166,10 +399,10 @@ namespace PanoramaBatch
             var cur = new List<float2>();
             for (int i = 0; i < l.N; i++)
             {
-                float k = l.P[i * PanoramaRules.InkStride + 2];
+                float k = l.P[i * Stride + 2];
                 if (k >= kMin && k >= 0f)
                 {
-                    cur.Add(new float2(l.P[i * PanoramaRules.InkStride], l.P[i * PanoramaRules.InkStride + 1]));
+                    cur.Add(new float2(l.P[i * Stride], l.P[i * Stride + 1]));
                     continue;
                 }
                 if (cur.Count >= 2)
@@ -178,6 +411,21 @@ namespace PanoramaBatch
             }
             if (cur.Count >= 2)
                 yield return cur;
+        }
+
+        /// <summary>The line <paramref name="ss"/> times larger (x, y and width; k kept).</summary>
+        private static Ink Scaled(Ink l, int ss)
+        {
+            if (ss == 1)
+                return l;
+            var p = (float[])l.P.Clone();
+            for (int i = 0; i < l.N; i++)
+            {
+                p[i * Stride] *= ss;
+                p[i * Stride + 1] *= ss;
+                p[i * Stride + 3] *= ss;
+            }
+            return new Ink { Name = l.Name, Class = l.Class, Dashed = l.Dashed, P = p };
         }
 
         /// <summary>The stretch resampled every 1 px of arc.</summary>
@@ -199,8 +447,9 @@ namespace PanoramaBatch
             return q;
         }
 
-        /// <summary>Lobes shorter than FlipPx between two changes of the turn's side (2 px arms, turns from TurnDeg).</summary>
-        private static int Wiggles(List<float2> s)
+        /// <summary>Lobes shorter than <paramref name="flipPx"/> between two changes of the turn's side (2 px arms, turns from TurnDeg): x all,
+        /// y those that leave their chord by <paramref name="depthPx"/> or more.</summary>
+        private static int2 Wiggles(List<float2> s, float flipPx, float depthPx)
         {
             List<float2> q = Even(s);
             var lobes = new List<float3>();   // start, end, side
@@ -216,12 +465,20 @@ namespace PanoramaBatch
                 else
                     lobes.Add(new float3(i, i, side));
             }
-            int n = 0;
+            int2 n = int2.zero;
             for (int m = 1; m + 1 < lobes.Count; m++)
             {
                 float f0 = 0.5f * (lobes[m - 1].y + lobes[m].x), f1 = 0.5f * (lobes[m].y + lobes[m + 1].x);
-                if (f1 - f0 < FlipPx)
-                    n++;
+                if (!(f1 - f0 < flipPx))
+                    continue;
+                n.x++;
+                float2 a = q[(int)f0], b = q[(int)f1];
+                float dev = 0f;
+                for (int i = (int)f0; i <= (int)f1; i++)
+                    dev = math.max(dev, TrailMapRules.DistanceToSegment(q[i], a, b));
+                if (dev >= depthPx)
+                    n.y++;
+                Debug?.Add($"({a.x:F0},{a.y:F0}) len {f1 - f0:F0} dev {dev:F2}");
             }
             return n;
         }

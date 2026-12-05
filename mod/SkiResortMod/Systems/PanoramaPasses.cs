@@ -491,9 +491,19 @@ namespace SkiResortMod.Systems
 
         /// <summary>T352b: a screen line (trail, road) is resampled every InkStepKl x kl px and smoothed to a Gaussian of InkSigmaKl x kl px
         /// (kl = (1 + width / 1024) / 2, the line width scale: 6 px on the 4096 px poster). The plan smoothing cannot know the picture's
-        /// scale, and the drape on the 4 m height grid adds its own short wobble. At most InkMaxPts points per line.</summary>
-        public const float InkSigmaKl = 2.4f, InkStepKl = 0.8f;
+        /// scale, and the drape on the 4 m height grid adds its own short wobble. At most InkMaxPts points per line.
+        /// InkSigmaMinPx: the Gaussian never goes under 4 px. With 2.4 px, the hub's 1024 px panel kept bends of 6 to 10 px, and the
+        /// panel is shown at 520 px at 1080p (PB-line on the panel).</summary>
+        public const float InkSigmaKl = 2.4f, InkStepKl = 0.8f, InkSigmaMinPx = 4f;
         public const int InkMaxPts = 16384;
+
+        /// <summary>The inked line's Gaussian (px) for a picture of line scale <paramref name="kl"/>.</summary>
+        public static float InkSigmaPx(float kl) => math.max(InkSigmaKl * kl, InkSigmaMinPx);
+
+        /// <summary>T352b: a trail's ink width (px): TrailInkPx x kl, at least TrailInkMinPx. The 1024 px panel shown at 520 px halves the
+        /// line, and the texture has no mip chain: a 1.6 px line read as a faint broken thread at 1080p.</summary>
+        public const float TrailInkPx = 1.6f, TrailInkMinPx = 2.4f;
+        public static float TrailWidthPx(float kl) => math.max(TrailInkPx * kl, TrailInkMinPx);
         /// <summary>T352b trail ink: the casing's alpha on open snow and in forest (a cut through forest shows a quieter casing), the
         /// forest share from the cover (smoothstep TrailForestFrom .. TrailForestTo), the ink alpha, the dash (px x kl) of black trails.</summary>
         public const float TrailHaloAlpha = 0.55f, TrailHaloForestAlpha = 0.4f, TrailForestFrom = 0.2f, TrailForestTo = 0.4f, TrailInkAlpha = 0.85f;
@@ -2405,7 +2415,7 @@ namespace SkiResortMod.Systems
                 int head = Line.Count;
                 Line.Add(at);
                 Line.Add(0f);
-                Line.Set(head + 1, PanoramaPasses.InkLine(ref Scratch, 0, n, ref Line, PanoramaPasses.InkStepKl * kl, PanoramaPasses.InkSigmaKl * kl));
+                Line.Set(head + 1, PanoramaPasses.InkLine(ref Scratch, 0, n, ref Line, PanoramaPasses.InkStepKl * kl, PanoramaPasses.InkSigmaPx(kl)));
             }
         }
 
@@ -2711,7 +2721,7 @@ namespace SkiResortMod.Systems
         // ==== baked lines (Labels.BakeLines, Labels.LiftGeometry) =============================================================================
 
         /// <summary>Baked line widths at 1024 px wide (px): the trail center line and the lift line (each on a 1 px casing per side).</summary>
-        public const float TrailLinePx = 1.6f, LiftLinePx = 2f;
+        public const float TrailLinePx = PanoramaPasses.TrailInkPx, LiftLinePx = 2f;
         /// <summary>Geo record: screen x, y, depth, visible, tower, rope shadow x, y, shadow visible.</summary>
         private const int GeoStride = 8;
 
@@ -2747,11 +2757,11 @@ namespace SkiResortMod.Systems
         /// <summary>T352b: appends trail <paramref name="t"/>'s inked line to Line (record: trail, count, then count x (x, y, k, width)).</summary>
         private void AppendInk(in PanoramaState st, int t, float kl)
         {
-            int n = TrailSpine(st, t, 3f, 0.5f, TrailLinePx * kl);
+            int n = TrailSpine(st, t, 3f, 0.5f, PanoramaPasses.TrailWidthPx(kl));
             int head = Line.Count;
             Line.Add(t);
             Line.Add(0f);
-            Line.Set(head + 1, PanoramaPasses.InkLine(ref Scratch, 0, n, ref Line, PanoramaPasses.InkStepKl * kl, PanoramaPasses.InkSigmaKl * kl));
+            Line.Set(head + 1, PanoramaPasses.InkLine(ref Scratch, 0, n, ref Line, PanoramaPasses.InkStepKl * kl, PanoramaPasses.InkSigmaPx(kl)));
         }
 
         /// <summary>T352b, for the PB-line gate: Line holds trail <paramref name="t"/>'s inked line only (as BakeLines draws it). Returns
