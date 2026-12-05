@@ -8,6 +8,8 @@
 //   Resize exactly, PanoramaSystem PanoList), measured after each stage, the canvas from paper on, the scanlines and deflate after. Under
 //   PosterRules.ExportPeakBudgetMb. Also prints the buffers one by one and the 1.1 peak (power-of-two capacities, nothing released early).
 // - --bench-export: the poster at full size, one thread against four (per stage), and the writer's time and managed allocation.
+// - PT-17 (r10, --bench-export, info only): eight rounds of the export's process pattern (its peak native blocks, its eight threads) and
+//   the private bytes after each round (the OS side of test slot 4's private bytes rise).
 // Managed code on .NET 8 (the game runs the same functions under Burst): the times are relative, not the game's.
 
 using System;
@@ -396,8 +398,8 @@ namespace PanoramaBatch
         /// <summary>PT-17 (r10, test slot 4 I: private bytes +18 MB at the first export, +24 MB later, Unity's allocation flat). Eight
         /// rounds of the export's process pattern outside Unity: the native buffers of the poster's peak set (PT-15, labels: 419 MB in 15
         /// blocks), every page touched, freed in the threads' order; the eight BelowNormal threads of one export (paint 1 + 3 helpers, picture
-        /// 1 + 3), each touching 256 KB of its stack, started and ended. Private bytes after rounds 2-8 may grow at most 5 MB over round 1: the OS
-        /// gives back thread stacks and large blocks. What this cannot show: the Unity allocator's own pools (the game's [cost] line reports
+        /// 1 + 3), each touching 256 KB of its stack, started and ended. Info only (it runs no mod code): private bytes after rounds 2-8 against round 1 show whether the
+        /// OS gives back thread stacks and large blocks. What this cannot show: the Unity allocator's own pools (the game's [cost] line reports
         /// the Unity reserve for that).</summary>
         private static void RepeatTest(Action<bool, string, string> check, Action<string> info)
         {
@@ -437,7 +439,7 @@ namespace PanoramaBatch
             for (int r = 1; r < after.Count; r++)
                 spread = Math.Max(spread, after[r] - after[0]);   // growth only: the bench's earlier managed arrays may still go back
             info($"PT-17 private MB after each of 8 export-pattern rounds (419 MB of native blocks touched and freed, 8 BelowNormal threads): {string.Join(", ", after)}");
-            check(spread <= 5, "PT-17", $"repeated exports: private bytes after rounds 2-8 grow at most 5 MB over round 1 ({spread} MB)");
+            info($"PT-17 (no check: Windows and .NET, not mod code) private bytes after rounds 2-8 grow {spread} MB over round 1");
         }
 
         private static void TouchStack()

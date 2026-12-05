@@ -502,34 +502,43 @@ namespace SkiResortMod.Systems
 
         /// <summary>r10: the share bar as the map panel draws it (hub.module.scss .mapShare): one segment per rating, its width by count, a
         /// gap of the track between segments. Black (.segBlack) gets a soft white edge; double black (.segDoubleBlack) a wider, brighter edge
-        /// around a thin black core, so the two never read as one black run. Every other rating is a plain fill.</summary>
+        /// around a thin black core, so the two never read as one black run. Every other rating is a plain fill. As in the panel (content
+        /// box), the count shares the core: the edges come on top, so even one double black trail of many keeps its black core.</summary>
         public static void ShareBar(List<float> cmd, Facts f, float x0, float y0, float w, float h, int total)
         {
-            float u = h / ShareRem, gap = ShareGapRem * u;
+            float u = h / ShareRem;
             int n = 0;
+            float edges = 0f;
             for (int i = 0; i < f.ShareCounts.Count; i++)
                 if (f.ShareCounts[i] > 0)
+                {
                     n++;
-            float room = math.max(0f, w - gap * (n - 1));
+                    edges += 2f * ShareEdge(f.ShareColors[i], u);
+                }
+            if (n == 0 || total <= 0)
+                return;
+            float gap = math.min(ShareGapRem * u, w / (4f * n));   // a bar too short for its gaps keeps most of its width for the segments
+            float room = math.max(0f, w - gap * (n - 1) - edges);
             float x = x0;
             for (int i = 0; i < f.ShareCounts.Count; i++)
             {
                 if (f.ShareCounts[i] <= 0)
                     continue;
-                float wSeg = room * f.ShareCounts[i] / total;
                 float3 c = f.ShareColors[i];
+                float e = ShareEdge(c, u), core = room * f.ShareCounts[i] / total, wSeg = core + 2f * e;
                 Rect(cmd, x, y0, x + wSeg, y0 + h, c);
-                bool dbl = math.all(c == DoubleBlack), black = math.all(c == Black);
-                if (dbl || black)
+                if (e > 0f)
                 {
-                    float e = (dbl ? EdgeRem : EdgeSoftRem) * u;
-                    Rect(cmd, x, y0, x + wSeg, y0 + h, White, dbl ? EdgeAlpha : EdgeSoftAlpha);
-                    if (wSeg > 2f * e)
-                        Rect(cmd, x + e, y0 + e, x + wSeg - e, y0 + h - e, c);
+                    Rect(cmd, x, y0, x + wSeg, y0 + h, White, math.all(c == DoubleBlack) ? EdgeAlpha : EdgeSoftAlpha);
+                    Rect(cmd, x + e, y0 + e, x + e + core, y0 + h - e, c);
                 }
                 x += wSeg + gap;
             }
         }
+
+        /// <summary>The share bar's edge (px) of a segment color: double black 2 rem, black 1 rem, the rest none.</summary>
+        private static float ShareEdge(float3 c, float u) =>
+            math.all(c == DoubleBlack) ? EdgeRem * u : math.all(c == Black) ? EdgeSoftRem * u : 0f;
 
         // ---- over the painting: the compass and the screen picture's title plate ------------------------------------------------------------
 
