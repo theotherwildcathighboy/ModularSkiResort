@@ -2168,11 +2168,6 @@ namespace SkiResortMod.Systems
             m_TopupLog.Wrote(now);
         }
 
-        /// <summary>The snow depth in m at a world point: the mean of the 3 x 3 texels around it (about 42 m square) in the newest usable
-        /// snapshot (ChooseSnapshot: a real pass's readback or the measure-only one, at most MaxSnapshotAgeFrames old). No readback of its
-        /// own. False with no usable snapshot or a point outside the playable area. Main thread only: every job that reads or writes the
-        /// snapshots completes inside OnUpdate, and the measure-only buffer is never read while its request is pending (ChooseSnapshot).
-        /// The snow report reads it (SkiSnowReportSystem, T200).</summary>
         /// <summary>The sim frame of the snapshot TrySampleDepthM reads now (the newest usable one). False with none: every sample fails.
         /// The trails stamp their natural read with it (TrailSnowModel.NaturalFrame, r10). Main thread only.</summary>
         internal bool TryGetSnapshotFrame(out uint snapFrame)
@@ -2190,6 +2185,11 @@ namespace SkiResortMod.Systems
             return true;
         }
 
+        /// <summary>The snow depth in m at a world point: the mean of the 3 x 3 texels around it (about 42 m square) in the newest usable
+        /// snapshot (ChooseSnapshot: a real pass's readback or the measure-only one, at most MaxSnapshotAgeFrames old). No readback of its
+        /// own. False with no usable snapshot or a point outside the playable area. Main thread only: every job that reads or writes the
+        /// snapshots completes inside OnUpdate, and the measure-only buffer is never read while its request is pending (ChooseSnapshot).
+        /// The snow report reads it (SkiSnowReportSystem, T200).</summary>
         public bool TrySampleDepthM(float2 xz, out float depthM)
         {
             depthM = 0f;
@@ -2278,13 +2278,13 @@ namespace SkiResortMod.Systems
             // Pending first: a callback that Unity ran inside the request call (an immediate error) still finds its request pending.
             m_MeasurePending = true;
             m_MeasureRequestLoad = m_LoadSerial;
+            m_MeasureRequestFrame = frame;
+            m_MeasureRequestRenderFrame = UnityEngine.Time.frameCount;
             int serial = m_MeasureRequestSerial;
             m_MeasureRequest = AsyncGPUReadback.RequestIntoNativeArray(ref m_MeasureReadback, snowDepth, 0,
                 r => OnMeasureReadbackOf(serial, r));
             m_MeasureRequestMs = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 /
                                  System.Diagnostics.Stopwatch.Frequency;
-            m_MeasureRequestFrame = frame;
-            m_MeasureRequestRenderFrame = UnityEngine.Time.frameCount;
             if (m_CostThisPass)
             {
                 m_CostMeasureRequests++;
@@ -2328,6 +2328,13 @@ namespace SkiResortMod.Systems
                 return;
             if (!m_MeasureCallbackSeen)
             {
+                // A request of an earlier load (left pending only when a wait at load threw): drop it as soon as Unity is done with it.
+                if (m_MeasureRequestLoad != m_LoadSerial)
+                {
+                    if (m_MeasureRequest.done)
+                        m_MeasurePending = false;
+                    return;
+                }
                 if (frame - m_MeasureRequestFrame < RunSnowRules.MaxSnapshotAgeFrames ||
                     UnityEngine.Time.frameCount - m_MeasureRequestRenderFrame < StuckRenderFrames)
                     return;
@@ -2338,8 +2345,11 @@ namespace SkiResortMod.Systems
                 }
                 catch (Exception)
                 {
-                    // counted as a failure below
+                    // the done test below decides
                 }
+                // Never settle a request Unity may still write into m_MeasureReadback: keep it pending and wait again at the next pass.
+                if (!m_MeasureCallbackSeen && !m_MeasureRequest.done)
+                    return;
                 if (!m_MeasureCallbackSeen)
                 {
                     if (!m_MeasureStuckWarned)

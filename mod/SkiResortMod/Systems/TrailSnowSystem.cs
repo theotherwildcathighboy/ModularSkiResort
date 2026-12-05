@@ -238,6 +238,10 @@ namespace SkiResortMod.Systems
                 m.TrailGun = have.TrailGun;
                 m.NaturalKnown = have.NaturalKnown;   // natural snow itself is re-read next pass
                 m.NaturalFrame = have.NaturalFrame;   // r10: and keeps its age (TrailSnowRules.NaturalFresh)
+                // r10: so the natural snow comes along too (nearest segment by arc share). Seed carries only the made pack, and a trail that
+                // stays Measured must not read 0 natural snow until the next read (none comes during a readback outage).
+                for (int i = 0; i < m.Count && have.Count > 0; i++)
+                    m.Natural[i] = have.Natural[Math.Min(have.Count - 1, (int)((i + 0.5f) * have.Count / m.Count))];
             }
             else
                 m.State = (t.Trail.m_Flags & TrailRules.FlagOpen) != 0 ? RunSnowState.Open : RunSnowState.Closed;

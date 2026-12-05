@@ -343,6 +343,7 @@ namespace SkiResortMod.Systems
                 {
                     // r10: no snow-map read newer than MaxSnapshotAgeFrames (a failing readback, a disabled injection): the last natural
                     // snow is an estimate now and melts at the segment's air like the made pack. Never kept at full depth through a summer.
+                    // A NaN segment of a fresh trail (off the playable area: trails are built inside it) keeps its value.
                     float nat = m.Natural[i] >= 0f ? m.Natural[i] : 0f;
                     m.Natural[i] = math.max(0f, nat - RunSnowRules.PackMeltM(p, nat, air, dt));
                 }
