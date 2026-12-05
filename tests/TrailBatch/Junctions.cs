@@ -178,12 +178,14 @@ namespace TrailBatch
             var j = new JunctionPlanOut();
             JunctionSignRules.Plan(t, report.Decisions, lifts, lines, stations, scheme, names, trailNames, height, gantries, true, j, obstacles);
             JunctionSignRules.DropReplaced(spots, j);
-            JunctionSignRules.Unsigned(t, report.Decisions, spots, j);
+            JunctionSignRules.Unsigned(t, report.Decisions, spots, j, report);
             s_LastReport = report;
+            s_LastSpots = spots;
             return j;
         }
 
         private static SignPlanOut s_LastReport;
+        private static List<SignSpot> s_LastSpots;
 
         private static bool ClearOfTrails(List<SignTrail> t, float2 p, float margin) =>
             t.All(x => x.Shape == null || !TrailRules.Hits(x.Shape, p, margin, out _));

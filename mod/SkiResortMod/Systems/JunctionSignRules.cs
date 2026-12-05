@@ -37,6 +37,14 @@
 //     Board* values), and a gantry takes the first candidate with no tree within TreeNearM, else the clear one with the fewest (NearTrees).
 //     The approach search runs at the wall gap and 3 m farther out (WallGapsM); boards also try BoardSideSteps. Merge: rows that would
 //     print the same blade (kind, arrow, symbol, name) are one row. Unsigned: decision points left with neither a gantry nor a signpost.
+//   * T338 (test slot 1: gantry 8 with a trunk between its posts, gantry 4 under a crown, gantry 7 on a fence line, board 5 with a mast
+//     right behind it): the obstacle test covers the whole footprint (the beam between the posts, the posts' depth: GapToRect) instead of
+//     five points, nets (fences, roads, paths) keep GantryNetClearM, and the tree score counts trunks within TreeNearM, crowns over the
+//     blades (CrownWeight each) and trunks in the reader's view corridor (ViewDepthM in front of the face, CrownWeight each). A decision
+//     with no clear spot widens the search (PlaceWide: farther up the approach, every exit's walls, farther out) and then relaxes the
+//     clearances once (Relaxed*); the reason of each failure is kept for the unsigned list (Reasons).
+//   * PlanAll (T338): the whole plan (canonical input order, T7, junctions, DropReplaced, Unsigned) as the system's worker runs it; the
+//     tests call the same entry.
 //   * BOARD (PlanBoards) at each complete lift's base station: SkiLiftBoardPlain (names off) or SkiLiftBoard (names on, the WE rows),
 //     BoardBackM behind the station on the reader's left of the line (the corral lies on the right), facing down the line; the lamp
 //     (SkiLiftBoardLampOpen / Closed, swapped by the system) from LampOpen: the lift is complete, powered, not closed by the player or its
@@ -153,6 +161,13 @@ namespace SkiResortMod.Systems
         /// <summary>T336: decision points (1-based) with neither a gantry nor a signpost after the whole plan (Unsigned); a decision whose
         /// owner trail has its signs off is not counted.</summary>
         public readonly List<int> Unsigned = new List<int>();
+        /// <summary>T338: why each unsigned decision point has no sign (same order as Unsigned): where it is, the gantry's and the
+        /// signpost's rejected candidates by cause.</summary>
+        public readonly List<string> UnsignedWhy = new List<string>();
+        /// <summary>T338: why a decision point got no gantry (1-based decision -> the rejected candidates by cause).</summary>
+        public readonly Dictionary<int, string> Reasons = new Dictionary<int, string>();
+        /// <summary>T338: gantries and boards that stand only by the relaxed clearances.</summary>
+        public int Relaxed;
 
         public void Clear()
         {
@@ -161,8 +176,37 @@ namespace SkiResortMod.Systems
             Signed.Clear();
             Unplaced.Clear();
             Unsigned.Clear();
-            FewRows = NoSpot = RowsDropped = Paired = BoardNoSpot = RowsMerged = NearTrees = 0;
+            UnsignedWhy.Clear();
+            Reasons.Clear();
+            FewRows = NoSpot = RowsDropped = Paired = BoardNoSpot = RowsMerged = NearTrees = Relaxed = 0;
         }
+    }
+
+    /// <summary>T338: everything one sign plan reads (JunctionSignRules.PlanAll). PlanAll reorders the lists in place.</summary>
+    public sealed class SignPlanInput
+    {
+        public readonly List<SignTrail> Trails = new List<SignTrail>();
+        /// <summary>Per trail (parallel to Trails), read only when Names is on.</summary>
+        public readonly List<string> TrailNames = new List<string>();
+        public readonly List<float2> Stations = new List<float2>(), Tops = new List<float2>();
+        public readonly List<float4> Lines = new List<float4>();
+        public readonly List<SignLift> Lifts = new List<SignLift>();
+        public GradeScheme Scheme;
+        public bool Names, Gantries, Boards;
+        /// <summary>The terrain height (null = flat) for the gantries' fall check.</summary>
+        public Func<float2, float> Height;
+        /// <summary>Null = none.</summary>
+        public SignObstacles Obstacles;
+    }
+
+    /// <summary>T338: one sign plan's result (JunctionSignRules.PlanAll).</summary>
+    public sealed class SignPlanResult
+    {
+        public readonly List<SignSpot> Spots = new List<SignSpot>();
+        public readonly SignPlanOut Report = new SignPlanOut();
+        public readonly JunctionPlanOut Junctions = new JunctionPlanOut();
+        /// <summary>The canonical order: new index -> the caller's index (trails, lifts).</summary>
+        public int[] TrailOrder = new int[0], LiftOrder = new int[0];
     }
 
     public static class JunctionSignRules
@@ -206,8 +250,19 @@ namespace SkiResortMod.Systems
         public const float GantryTrunkClearM = 1.5f;   // ... from a tree trunk
         public const float TreeNearM = 5f;             // a tree this close to a gantry's center or posts hides it: the search prefers none
         public const float BoardBuildingClearM = 2.5f;
-        public const float BoardPropClearM = 2f;
+        public const float BoardPropClearM = 3f;       // T338 (board 5: a light mast right behind it): from 2 m, now from the whole footprint
         public const float BoardTrunkClearM = 1.2f;
+        public const float GantryNetClearM = 1.5f;     // T338 (gantry 7 on a fence line): from a net's strip (a fence, a road, a path)
+        public const float BoardNetClearM = 1f;
+        public const float GantryHalfDepthM = 0.5f;    // T338: the footprint's half depth (the posts and the hanging blades)
+        public const float BoardHalfDepthM = 0.35f;
+        public const float CrownMarginM = 0.3f;        // T338: a crown this close to the blades counts as over them
+        public const float ViewDepthM = 8f;            // T338: the reader's view corridor in front of the face
+        public const int CrownWeight = 3;              // T338: a crown over the blades or a trunk in the view corridor counts as this many trees
+        public const float WideBackM = 48f;            // T338: PlaceWide walks the approach this far uphill of the fork
+        public const float WideExitM = 40f;            // ... and each exit's walls this far down
+        public static readonly float[] WideGapsM = { WallGapM, WallGapM + 3f, WallGapM + 6f };
+        public const float RelaxedLineClearM = 5f, RelaxedStationClearM = 14f, RelaxedObstacleShare = 0.6f;   // T338: the second pass
         public static readonly float[] WallGapsM = { WallGapM, WallGapM + 3f };   // the approach search: at the wall gap, then 3 m farther out
         public static readonly float[] BoardSideSteps = { BoardSideM, BoardSideM + 4f, BoardSideM + 8f };
 
@@ -493,7 +548,16 @@ namespace SkiResortMod.Systems
             public int BestTrees = int.MaxValue;
             public readonly List<float2> BestPos = new List<float2>();
             public float BestYaw;
-            public int Merged, NearTrees;
+            public int Merged, NearTrees, Relaxed;
+            /// <summary>T338: the second pass (Relaxed* clearances) and the rejected candidates by cause since ResetRejects.</summary>
+            public bool Relax;
+            public int Tried, ByObstacle, BySpacing, ByTrail, ByLine, ByStation, BySlope, ByTrees;
+
+            public void ResetRejects() => Tried = ByObstacle = BySpacing = ByTrail = ByLine = ByStation = BySlope = ByTrees = 0;
+
+            public string RejectText() =>
+                $"{Tried} spot(s) tried: {ByTrail} in a trail, {ByLine} by a lift line, {ByStation} by a station, {ByObstacle} in an obstacle, " +
+                $"{BySpacing} by another sign, {BySlope} too steep, {ByTrees} among trees";
         }
 
         /// <summary>Gantries at the decision points and boards at the lift bases (file header). <paramref name="trailNames"/> (null = none)
@@ -536,14 +600,22 @@ namespace SkiResortMod.Systems
                     PlanBoard(c, l, into);
             into.RowsMerged = c.Merged;
             into.NearTrees = c.NearTrees;
+            into.Relaxed = c.Relaxed;
         }
 
         /// <summary>T336: the decision points left with no sign at all (neither a gantry nor a T7 signpost in <paramref name="spots"/>, the
         /// final list after DropReplaced) into <paramref name="into"/>.Unsigned. A decision whose owner trail has its signs off (FlagSignsOff,
         /// the player's choice) is not counted. Returns the count.</summary>
-        public static int Unsigned(IReadOnlyList<SignTrail> trails, IReadOnlyList<SignDecision> decisions, List<SignSpot> spots, JunctionPlanOut into)
+        public static int Unsigned(IReadOnlyList<SignTrail> trails, IReadOnlyList<SignDecision> decisions, List<SignSpot> spots, JunctionPlanOut into) =>
+            Unsigned(trails, decisions, spots, into, null);
+
+        /// <summary>T338: Unsigned, and why (UnsignedWhy, same order): the point, then the gantry's reason (JunctionPlanOut.Reasons; none
+        /// planned without names) and the signpost's (SignPlanOut.DropReasons from <paramref name="report"/>, null = not kept).</summary>
+        public static int Unsigned(IReadOnlyList<SignTrail> trails, IReadOnlyList<SignDecision> decisions, List<SignSpot> spots, JunctionPlanOut into,
+            SignPlanOut report)
         {
             into.Unsigned.Clear();
+            into.UnsignedWhy.Clear();
             if (decisions == null)
                 return 0;
             var posted = new HashSet<int>();
@@ -553,12 +625,60 @@ namespace SkiResortMod.Systems
             for (int d = 0; d < decisions.Count; d++)
             {
                 int id = d + 1;
-                int owner = decisions[d].Owner;
+                SignDecision dp = decisions[d];
+                int owner = dp.Owner;
                 bool off = trails != null && owner >= 0 && owner < trails.Count && (trails[owner].Flags & TrailRules.FlagSignsOff) != 0;
-                if (!off && !into.Signed.Contains(id) && !posted.Contains(id))
-                    into.Unsigned.Add(id);
+                if (off || into.Signed.Contains(id) || posted.Contains(id))
+                    continue;
+                into.Unsigned.Add(id);
+                string kind = dp.Top ? "lift top" : dp.Approach >= 0 ? "fork" : "shared start";
+                string gantry = into.Reasons.TryGetValue(id, out string g) ? g : "none planned";
+                string post = report != null && report.DropReasons.TryGetValue(id, out string p) ? p : "not planned";
+                into.UnsignedWhy.Add(FormattableString.Invariant($"{id} {kind} ({dp.Pos.x:F0}, {dp.Pos.y:F0}), {dp.Exits.Count} exits: gantry {gantry}; signpost {post}"));
             }
             return into.Unsigned.Count;
+        }
+
+        /// <summary>T338: the whole sign plan as TrailSignSystem's worker runs it and the tests call it: the inputs in canonical order
+        /// (TrailSignRules.CanonicalOrder; stations, tops and lift lines by position, lifts by base), the T7 plan, the junction plan,
+        /// DropReplaced and Unsigned. The input lists are reordered in place; <paramref name="into"/>.TrailOrder / LiftOrder say where each
+        /// came from (new index -> old index) so the caller can reorder its own parallel lists (entities).</summary>
+        public static void PlanAll(SignPlanInput input, SignPlanResult into)
+        {
+            into.Spots.Clear();
+            into.TrailOrder = TrailSignRules.CanonicalOrder(input.Trails, input.Names ? input.TrailNames : null);
+            TrailSignRules.Permute(input.Trails, into.TrailOrder);
+            if (input.TrailNames != null && input.TrailNames.Count == input.Trails.Count)
+                TrailSignRules.Permute(input.TrailNames, into.TrailOrder);
+            input.Stations.Sort(TrailSignRules.ComparePoints);
+            input.Tops.Sort(TrailSignRules.ComparePoints);
+            input.Lines.Sort(TrailSignRules.CompareLines);
+            int nl = input.Lifts.Count;
+            into.LiftOrder = new int[nl];
+            for (int i = 0; i < nl; i++)
+                into.LiftOrder[i] = i;
+            List<SignLift> lifts = input.Lifts;
+            Array.Sort(into.LiftOrder, (x, y) =>
+            {
+                SignLift a = lifts[x], b = lifts[y];
+                int c = b.HasBase.CompareTo(a.HasBase);
+                if (c == 0 && a.HasBase)
+                    c = TrailSignRules.ComparePoints(a.Base, b.Base);
+                if (c == 0)
+                    c = TrailSignRules.ComparePoints(a.Axis, b.Axis);
+                if (c == 0)
+                    c = b.Complete.CompareTo(a.Complete);
+                if (c == 0)
+                    c = string.CompareOrdinal(a.Name, b.Name);
+                return c != 0 ? c : x.CompareTo(y);
+            });
+            TrailSignRules.Permute(input.Lifts, into.LiftOrder);
+            TrailSignRules.Plan(input.Trails, input.Stations, input.Tops, input.Lines, input.Scheme, into.Spots, into.Report, input.Obstacles);
+            Plan(input.Trails, into.Report.Decisions, input.Lifts, input.Lines, input.Stations, input.Scheme, input.Names,
+                input.Names ? input.TrailNames : null, input.Height, input.Gantries, input.Boards, into.Junctions, input.Obstacles);
+            // the T7 signposts a gantry replaces and the poles / markers by a gantry or a board go
+            DropReplaced(into.Spots, into.Junctions);
+            Unsigned(input.Trails, into.Report.Decisions, into.Spots, into.Junctions, into.Report);
         }
 
         private static void PlanDecision(Ctx c, SignDecision dp, int decision, JunctionPlanOut into)
@@ -568,6 +688,7 @@ namespace SkiResortMod.Systems
             if (rows.Count < 2)
             {
                 into.FewRows++;
+                into.Reasons[decision] = $"{rows.Count} row(s) to show (under 2: the signpost stays)";
                 return;
             }
             var back = new List<BladeRow>();
@@ -633,6 +754,7 @@ namespace SkiResortMod.Systems
                 into.NoSpot++;
                 if (!into.Unplaced.Contains(decision))
                     into.Unplaced.Add(decision);
+                into.Reasons[decision] = c.RejectText();
                 return false;
             }
             Commit(c, group, decision, into);
@@ -736,13 +858,74 @@ namespace SkiResortMod.Systems
 
         /// <summary>Finds the first clear candidate for a group (one or two gantries side by side) and writes Pos and Yaw. The approach
         /// case slides along the approach's wall (branch side first, then the other wall); a lift top slides along and across the mean
-        /// exit direction; trails that start together slide beside the first exit's wall.</summary>
+        /// exit direction; trails that start together slide beside the first exit's wall. T338: then the wide search (PlaceWide), then
+        /// both once more with the relaxed clearances, then the clear candidate with the fewest trees (TakeBest).</summary>
         private static bool Place(Ctx c, SignDecision dp, int approach, float approachArc, float2 read, List<GantryPlan> group)
         {
             c.BestTrees = int.MaxValue;
-            if (PlaceFirst(c, dp, approach, approachArc, read, group))
+            c.ResetRejects();
+            c.Relax = false;
+            if (PlaceFirst(c, dp, approach, approachArc, read, group) || PlaceWide(c, dp, approach, approachArc, read, group))
                 return true;
+            c.Relax = true;
+            bool ok = PlaceFirst(c, dp, approach, approachArc, read, group) || PlaceWide(c, dp, approach, approachArc, read, group);
+            c.Relax = false;
+            if (ok)
+            {
+                c.Relaxed += group.Count;
+                return true;
+            }
             return TakeBest(c, group);
+        }
+
+        /// <summary>T338: the wide search after PlaceFirst found nothing: with an approach, farther up it (to WideBackM above the fork) on
+        /// both walls at WideGapsM; without one (a lift top, trails that start together), every exit's walls from where it leaves down
+        /// WideExitM at WideGapsM, still GantryStationClearM from a top.</summary>
+        private static bool PlaceWide(Ctx c, SignDecision dp, int approach, float approachArc, float2 read, List<GantryPlan> group)
+        {
+            if (approach >= 0 && c.Shapes[approach] != null)
+            {
+                Frame(c, approach, Math.Max(0f, approachArc - GantrySetbackM), out float2 p0, out float2 d0, out float _);
+                float pref = BranchSide(c, dp, approach, p0, d0);
+                foreach (float gap in WideGapsM)
+                    for (int s = 0; s < 2; s++)
+                    {
+                        float side = s == 0 ? pref : -pref;
+                        for (float back = GantrySetbackM + SlideStepM * (SlideSteps + 1); back <= WideBackM; back += SlideStepM)
+                        {
+                            float at = approachArc - back;
+                            if (at < 0f)
+                                break;
+                            Frame(c, approach, at, out float2 p, out float2 d, out float w);
+                            float2 outward = Left(d) * side;
+                            if (TryGroup(c, group, p + outward * (0.5f * w + gap), outward, d))
+                                return true;
+                        }
+                    }
+                return false;
+            }
+            float2 mean = math.normalizesafe(read, new float2(0f, 1f));
+            float2 lat = Left(mean);
+            for (int x = 0; x < dp.Exits.Count; x++)
+            {
+                int e = dp.Exits[x];
+                if (e < 0 || c.Shapes[e] == null)
+                    continue;
+                foreach (float gap in WideGapsM)
+                    for (int s = 0; s < 2; s++)
+                    {
+                        float side = s == 0 ? 1f : -1f;
+                        for (float at = dp.ExitArcs[x]; at <= Math.Min(c.Lens[e], dp.ExitArcs[x] + WideExitM); at += SlideStepM)
+                        {
+                            Frame(c, e, at, out float2 p, out float2 de, out float w);
+                            float2 wall = p + Left(de) * side * (0.5f * w + gap);
+                            float2 outward = lat * (math.dot(Left(de) * side, lat) >= 0f ? 1f : -1f);
+                            if ((!dp.Top || math.distance(wall, dp.Pos) >= GantryStationClearM) && TryGroup(c, group, wall, outward, mean))
+                                return true;
+                        }
+                    }
+            }
+            return false;
         }
 
         /// <summary>T336: no tree-free candidate: the clear one with the fewest trees near (counted in JunctionPlanOut.NearTrees).</summary>
@@ -847,6 +1030,7 @@ namespace SkiResortMod.Systems
         private static bool PlaceAtJunction(Ctx c, SignDecision dp, List<GantryPlan> group)
         {
             c.BestTrees = int.MaxValue;
+            c.ResetRejects();
             return PlaceAtJunctionFirst(c, dp, group) || TakeBest(c, group);
         }
 
@@ -905,14 +1089,25 @@ namespace SkiResortMod.Systems
                     return false;
             }
             float yaw = TrailSignRules.YawOf(-read);
-            // T336 (gantries 7 / 8 hidden in forest): a tree near a member keeps the search going; the best such candidate is the fallback
+            // T336 (gantries 7 / 8 hidden in forest): a tree near a member keeps the search going; the best such candidate is the fallback.
+            // T338 (gantry 4 under a crown): the score also counts crowns over the blades and trunks in the reader's view corridor.
             int trees = 0;
             if (c.Obstacles != null)
+            {
+                float2 toReader = -math.normalizesafe(read, new float2(0f, 1f));
                 for (int i = 0; i < group.Count; i++)
+                {
+                    float h = HalfOf(group[i].Kind);
                     trees += c.Obstacles.TreesNear(centers[i], TreeNearM + PostOf(group[i].Kind));
+                    trees += CrownWeight * c.Obstacles.CrownsOver(centers[i], outward, new float2(h, GantryHalfDepthM), CrownMarginM);
+                    trees += CrownWeight * c.Obstacles.TrunksIn(centers[i] + toReader * (GantryHalfDepthM + 0.5f * ViewDepthM), outward,
+                                                                new float2(h, 0.5f * ViewDepthM));
+                }
+            }
             float2[] order = group.Count == 2 && math.dot(outward, Left(read)) >= 0f ? new[] { centers[1], centers[0] } : centers;
             if (trees > 0)
             {
+                c.ByTrees++;
                 if (trees < c.BestTrees)
                 {
                     c.BestTrees = trees;
@@ -941,41 +1136,71 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        /// <summary>A footprint (center and the two posts on the lateral axis) clear of the trails, lines, stations, the placed signs and too
-        /// steep ground. <paramref name="own"/> = a station index exempt from the station rule (-1 none).</summary>
+        /// <summary>A footprint (center and the two posts on the lateral axis) clear of the trails, lines, stations, the placed signs, the
+        /// obstacles (T338: the whole rectangle, the beam between the posts and the posts' depth) and too steep ground. <paramref name="own"/>
+        /// = a station index exempt from the station rule (-1 none). The relaxed pass (Ctx.Relax) keeps RelaxedLineClearM,
+        /// RelaxedStationClearM and RelaxedObstacleShare of the obstacle clearances. Counts the first cause of each rejection.</summary>
         private static bool Clear(Ctx c, float2 center, float2 lateral, float post, float half, float margin, float lineClear, float stationClear,
             int own, bool board)
         {
-            float2 a = center + lateral * post, b = center - lateral * post;
-            if (c.Obstacles != null)
+            c.Tried++;
+            if (c.Relax)
             {
-                // T336: buildings, props and tree trunks, at the center, the posts and the beam ends
-                float bc = board ? BoardBuildingClearM : GantryBuildingClearM, pc = board ? BoardPropClearM : GantryPropClearM;
-                float tc = board ? BoardTrunkClearM : GantryTrunkClearM;
-                if (c.Obstacles.Blocked(center, bc, pc, tc) || c.Obstacles.Blocked(a, bc, pc, tc) || c.Obstacles.Blocked(b, bc, pc, tc) ||
-                    c.Obstacles.Blocked(center + lateral * half, bc, pc, tc) || c.Obstacles.Blocked(center - lateral * half, bc, pc, tc))
-                    return false;
+                lineClear = Math.Min(lineClear, RelaxedLineClearM);
+                stationClear = Math.Min(stationClear, RelaxedStationClearM);
             }
+            float2 a = center + lateral * post, b = center - lateral * post;
+            if (!math.all(math.isfinite(center)) || !math.all(math.isfinite(lateral)))
+                return false;
             for (int i = 0; i < c.Placed.Count; i++)
                 if (math.distance(center, c.Placed[i]) < GantrySpacingM)
+                {
+                    c.BySpacing++;
                     return false;
-            if (Blocked(c, center, margin, lineClear) || Blocked(c, a, margin, lineClear) || Blocked(c, b, margin, lineClear))
-                return false;
+                }
             if (c.Stations != null)
                 for (int i = 0; i < c.Stations.Count; i++)
                     if (i != own && (math.distance(center, c.Stations[i]) < stationClear || math.distance(a, c.Stations[i]) < stationClear ||
                                      math.distance(b, c.Stations[i]) < stationClear))
+                    {
+                        c.ByStation++;
                         return false;
+                    }
+            if (InTrail(c, center, margin) || InTrail(c, a, margin) || InTrail(c, b, margin))
+            {
+                c.ByTrail++;
+                return false;
+            }
+            if (TrailSignRules.NearLine(center, c.Lines, lineClear) || TrailSignRules.NearLine(a, c.Lines, lineClear) ||
+                TrailSignRules.NearLine(b, c.Lines, lineClear))
+            {
+                c.ByLine++;
+                return false;
+            }
+            if (c.Obstacles != null)
+            {
+                float k = c.Relax ? RelaxedObstacleShare : 1f;
+                var clear = board ? new ObstacleClear(BoardBuildingClearM * k, BoardPropClearM * k, BoardTrunkClearM * k, BoardNetClearM * k)
+                                  : new ObstacleClear(GantryBuildingClearM * k, GantryPropClearM * k, GantryTrunkClearM * k, GantryNetClearM * k);
+                if (c.Obstacles.BlockedRect(center, lateral, new float2(half, board ? BoardHalfDepthM : GantryHalfDepthM), clear))
+                {
+                    c.ByObstacle++;
+                    return false;
+                }
+            }
             if (c.Height != null)
             {
                 float ha = c.Height(a), hb = c.Height(b);
                 if (!(math.abs(ha - hb) <= MaxFallM))
+                {
+                    c.BySlope++;
                     return false;
+                }
             }
             return true;
         }
 
-        private static bool Blocked(Ctx c, float2 p, float margin, float lineClear)
+        private static bool InTrail(Ctx c, float2 p, float margin)
         {
             if (!math.all(math.isfinite(p)))
                 return true;
@@ -989,7 +1214,7 @@ namespace SkiResortMod.Systems
                 if (TrailRules.Hits(c.Shapes[i], p, margin, out float _))
                     return true;
             }
-            return TrailSignRules.NearLine(p, c.Lines, lineClear);
+            return false;
         }
 
         // ---------------------------------------------------------------- boards
@@ -1008,23 +1233,32 @@ namespace SkiResortMod.Systems
                         own = i;
                         break;
                     }
-            // T336: farther sideways too (BoardSideSteps) when the station's own walls or props block the first spots
-            foreach (float lat in BoardSideSteps)
-                for (int s = 0; s < 2; s++)
-                {
-                    float side = s == 0 ? 1f : -1f;   // the reader's left of the line first (the corral lies on the right)
-                    foreach (float back in BoardBackM)
+            // T336: farther sideways too (BoardSideSteps) when the station's own walls or props block the first spots; T338: then once more
+            // with the relaxed clearances
+            for (int pass = 0; pass < 2; pass++)
+            {
+                c.Relax = pass == 1;
+                foreach (float lat in BoardSideSteps)
+                    for (int s = 0; s < 2; s++)
                     {
-                        float2 p = lift.Base - axis * back + Left(axis) * side * lat;
-                        if (math.distance(p, lift.Base) < BoardOwnClearM)
-                            continue;
-                        if (!Clear(c, p, Left(axis), BoardPost, BoardHalf, BoardFootMarginM, BoardLineClearM, BoardStationClearM, own, true))
-                            continue;
-                        into.Boards.Add(new BoardPlan { Lift = l, Pos = p, Yaw = TrailSignRules.YawOf(-axis), Names = c.NamesOn });
-                        c.Placed.Add(p);
-                        return;
+                        float side = s == 0 ? 1f : -1f;   // the reader's left of the line first (the corral lies on the right)
+                        foreach (float back in BoardBackM)
+                        {
+                            float2 p = lift.Base - axis * back + Left(axis) * side * lat;
+                            if (math.distance(p, lift.Base) < BoardOwnClearM)
+                                continue;
+                            if (!Clear(c, p, Left(axis), BoardPost, BoardHalf, BoardFootMarginM, BoardLineClearM, BoardStationClearM, own, true))
+                                continue;
+                            into.Boards.Add(new BoardPlan { Lift = l, Pos = p, Yaw = TrailSignRules.YawOf(-axis), Names = c.NamesOn });
+                            c.Placed.Add(p);
+                            if (c.Relax)
+                                c.Relaxed++;
+                            c.Relax = false;
+                            return;
+                        }
                     }
-                }
+            }
+            c.Relax = false;
             into.BoardNoSpot++;
         }
 

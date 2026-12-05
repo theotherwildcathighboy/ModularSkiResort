@@ -10,7 +10,11 @@
 //   * The lamp is live and cheap: every LampCheckFrames frames (no re-plan, no burst running) each board's state is read (SkiLiftChargeSystem
 //     row: complete, powered, area closed; SkiRiderSystem: Close lift, the ride for the last ride; SkiDaySystem: the night run; TimeSystem:
 //     the hour) and JunctionSignRules.IsLampOpen decides. A change swaps the lamp prop (one delete, one stand). One [lamp] line per 60 s
-//     of real time at most.
+//     of real time at most. T338 (test slot 1: "Last ride" read 15:46, then 20:16 after a Close lift; owner verdict: the lamp stays lit
+//     from the day's last ride into night skiing, no dark gap 16:30-17:00): the night run is read from the area score itself
+//     (SkiResortAttractivenessSystem.TryGetAreaScore, known and not held; the ski-day pass memory lagged while the score was unknown),
+//     else from the pass memory, and latched for NightLatchFrames after it was last seen; while it is unknown the board prints no last
+//     ride (the lamp uses the day close).
 //   * Write Everywhere (T325, Integrations/WriteEverywhereIntegration.cs): JunctionSignSeam.NamesAvailable is true only once WE took our
 //     layouts. False = no gantry at all (GantriesOn: the T7 signposts stay, no stub blades, DECISIONS 770) and the plain board. True = name
 //     blades and the WE board; the formulas read TryGetBladeText / TryGetBoardRows (TextRevision moves when any of it changed). Names on, the
@@ -39,6 +43,7 @@ namespace SkiResortMod.Systems
     public sealed partial class TrailSignSystem
     {
         private const int LampCheckFrames = 64;
+        private const uint NightLatchFrames = 65536;   // T338: 6 game hours (262,144 frames a day)
         private const double LampLogS = 60.0;
 
         /// <summary>T325's data for one blade: what it names (a trail or a lift's base station), the name when names are on, its arrow.</summary>
@@ -91,6 +96,10 @@ namespace SkiResortMod.Systems
         private TimeSystem m_Time;
         private NameSystem m_Names;
         private SkiResortStatsSystem m_Stats;
+        private SkiResortAttractivenessSystem m_Attract;
+        private SimulationSystem m_Simulation;
+        /// <summary>T338: the frame each area's night run was last seen open (NightOf's latch).</summary>
+        private readonly Dictionary<Entity, uint> m_NightSeen = new Dictionary<Entity, uint>();
 
         /// <summary>T325, names on: the hub's lift name and capacity per base station (SkiResortStatsSystem rows; RefreshStatsLifts).</summary>
         private readonly Dictionary<Entity, (string Name, float Capacity)> m_StatsLifts = new Dictionary<Entity, (string, float)>();
@@ -137,6 +146,7 @@ namespace SkiResortMod.Systems
             m_BladeText.Clear();
             m_BoardRows.Clear();
             m_StationIndex.Clear();
+            m_NightSeen.Clear();
             GantryCount = BoardCount = 0;
             m_LampFrame = m_LampSwaps = m_LampOpened = m_LampClosed = 0;
             m_LampLogAt = 0;
@@ -160,6 +170,10 @@ namespace SkiResortMod.Systems
                 m_Names = World.GetOrCreateSystemManaged<NameSystem>();
             if (m_Stats == null)
                 m_Stats = World.GetExistingSystemManaged<SkiResortStatsSystem>();
+            if (m_Attract == null)
+                m_Attract = World.GetExistingSystemManaged<SkiResortAttractivenessSystem>();
+            if (m_Simulation == null)
+                m_Simulation = World.GetOrCreateSystemManaged<SimulationSystem>();
         }
 
         /// <summary>The stats system's lift rows by base station (the hub's names: custom, "A → B" on a shared base, else "Lift N").</summary>
@@ -263,11 +277,11 @@ namespace SkiResortMod.Systems
         /// the plan job (T336).</summary>
         private void CollectLifts(PlanJob job)
         {
-            bool names = job.Names;
+            bool names = job.Input.Names;
             m_StationIndex.Clear();
             if (m_Census == null || !m_Census.IsArmed)
                 return;
-            m_Census.CopyLineChords(job.Lines);
+            m_Census.CopyLineChords(job.Input.Lines);
             for (int i = 0; i < m_Census.StationCount; i++)
                 m_StationIndex[m_Census.StationEntityAt(i)] = i;
             if (names)
@@ -288,7 +302,7 @@ namespace SkiResortMod.Systems
                         lift.Axis = st.Axis;
                     }
                 }
-                job.Lifts.Add(lift);
+                job.Input.Lifts.Add(lift);
                 job.LiftBases.Add(b);
                 job.LiftTops.Add(t);
             }
@@ -296,14 +310,15 @@ namespace SkiResortMod.Systems
 
         /// <summary>Diffs the planned gantries and boards against the standing ones: unchanged keys stay, the rest is queued. Returns the
         /// gantries and boards queued and removed.</summary>
-        private void RestandJunctions(out int queued, out int gone)
+        private void RestandJunctions(PlanJob job, out int queued, out int gone)
         {
             queued = gone = 0;
             foreach (GantryStanding st in m_Gantries.Values)
                 st.Seen = false;
-            foreach (GantryPlan g in m_Junctions.Gantries)
+            for (int gi = 0; gi < m_Junctions.Gantries.Count; gi++)
             {
-                ulong key = JunctionSignRules.Key(g);
+                GantryPlan g = m_Junctions.Gantries[gi];
+                ulong key = job.GantryKeys[gi];   // T338: computed on the worker
                 if (m_Gantries.TryGetValue(key, out GantryStanding st))
                 {
                     st.Seen = true;
@@ -327,10 +342,11 @@ namespace SkiResortMod.Systems
 
             foreach (BoardStanding st in m_Boards.Values)
                 st.Seen = false;
-            foreach (BoardPlan b in m_Junctions.Boards)
+            for (int bi = 0; bi < m_Junctions.Boards.Count; bi++)
             {
+                BoardPlan b = m_Junctions.Boards[bi];
                 Entity baseStation = m_LiftBases[b.Lift];
-                ulong key = JunctionSignRules.Key(b, m_Lifts[b.Lift].Name);
+                ulong key = job.BoardKeys[bi];   // T338: computed on the worker
                 if (m_Boards.TryGetValue(baseStation, out BoardStanding st))
                 {
                     st.Seen = true;
@@ -556,13 +572,42 @@ namespace SkiResortMod.Systems
                 service = m_Riders.ServiceOf(baseStation);
                 ride = m_Riders.RideFramesAtBase(baseStation);
             }
-            bool night = false;
-            if (m_SkiDays != null && sign != Entity.Null)
-                m_SkiDays.TryNightRunOpen(sign, out night);
+            bool known = NightOf(sign, out bool night);
             double close = SkiDayRules.CloseHourOf(night);
-            lastRideMin = ride > 0u ? SkiLiftDayRules.LastRideMinute(close, ride) : (int)math.floor(close * 60.0);
+            int lampMin = ride > 0u ? SkiLiftDayRules.LastRideMinute(close, ride) : (int)math.floor(close * 60.0);
+            lastRideMin = known ? lampMin : -1;   // T338: no "Last ride" row while the night run is unknown
             double hour = m_Time != null ? SkiDayRules.HourOf(m_Time.normalizedTime) : 12.0;
-            return JunctionSignRules.IsLampOpen(complete, powered, playerClosed, areaClosed, hour, SkiDayRules.LiftsOpenHour, lastRideMin);
+            return JunctionSignRules.IsLampOpen(complete, powered, playerClosed, areaClosed, hour, SkiDayRules.LiftsOpenHour, lampMin);
+        }
+
+        /// <summary>T338 (file header): whether the area runs a night session; false when it is not known yet (then night is false). The
+        /// area score first (known, not held), else the ski-day pass memory; a night seen within NightLatchFrames stays night (the lamp
+        /// and the last ride do not drop to the day close between the day's last ride and the night session).</summary>
+        private bool NightOf(Entity sign, out bool night)
+        {
+            night = false;
+            if (sign == Entity.Null)
+                return false;
+            bool known = false;
+            if (m_Attract != null && m_Attract.TryGetAreaScore(sign, out SkiResortAttractivenessSystem.AreaScoreView v) && !v.WriteHeld)
+            {
+                known = true;
+                night = v.Result.NightRunsCounted > 0;
+            }
+            else if (m_SkiDays != null && m_SkiDays.TryNightRunOpen(sign, out bool remembered))
+            {
+                known = true;
+                night = remembered;
+            }
+            uint now = m_Simulation != null ? m_Simulation.frameIndex : 0u;
+            if (night)
+                m_NightSeen[sign] = now;
+            else if (m_NightSeen.TryGetValue(sign, out uint at) && now - at < NightLatchFrames)
+            {
+                night = true;
+                known = true;
+            }
+            return known;
         }
 
         /// <summary>Every LampCheckFrames frames: each standing board's lamp against the lift's state; a change swaps the lamp prop.</summary>
