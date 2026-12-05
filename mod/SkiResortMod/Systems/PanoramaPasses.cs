@@ -410,7 +410,7 @@ namespace SkiResortMod.Systems
                         continue;
                     PanoTrail tr = Trails.Get(t);
                     float half = tr.Loop != 0 ? 0f : math.max(tr.WidthM, 8f) * 0.5f;
-                    float strength = tr.Kind == PanoramaRules.KindGlade ? 0.6f : 1f;
+                    float strength = tr.Kind == PanoramaRules.SwathGlade ? 0.6f : 1f;
                     float cov;
                     if (tr.Loop != 0)
                     {
@@ -426,12 +426,12 @@ namespace SkiResortMod.Systems
                         cov = math.saturate((half + wob - d) / soft + 0.5f) * math.saturate(1f - beyond / PanoramaRules.SwathEndFadeM);
                     }
                     cov *= strength;
-                    if (tr.Kind == PanoramaRules.KindBowl)
+                    if (tr.Kind == PanoramaRules.SwathBowl)
                     {
                         if (cov > bowl)
                             bowl = cov;
                     }
-                    else if (tr.Kind == PanoramaRules.KindNatural || tr.Kind == PanoramaRules.KindGlade)
+                    else if (tr.Kind == PanoramaRules.SwathNatural || tr.Kind == PanoramaRules.SwathGlade)
                     {
                         if (cov > nat)
                             nat = cov;
@@ -543,8 +543,8 @@ namespace SkiResortMod.Systems
                     : Dist(tp, tr.First, tr.Count, false) < math.max(tr.WidthM, 8f) * 0.5f * PanoramaRules.TrailClearScale + PanoramaRules.TrailClearPadM;
                 if (!inside)
                     continue;
-                float kk = tr.Kind == PanoramaRules.KindBowl ? PanoramaRules.KeepBowl : tr.Kind == PanoramaRules.KindGlade ? PanoramaRules.KeepGlade
-                    : tr.Kind == PanoramaRules.KindNatural ? PanoramaRules.KeepNatural : PanoramaRules.KeepGroomed;
+                float kk = tr.Kind == PanoramaRules.SwathBowl ? PanoramaRules.KeepBowl : tr.Kind == PanoramaRules.SwathGlade ? PanoramaRules.KeepGlade
+                    : tr.Kind == PanoramaRules.SwathNatural ? PanoramaRules.KeepNatural : PanoramaRules.KeepGroomed;
                 keep = math.min(keep, kk);
             }
             if (keep < 1f && PanoramaRules.Hash01((uint)i * 2654435761u + 17u) >= keep)

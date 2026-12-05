@@ -522,7 +522,7 @@ namespace PanoramaBatch
             Check(s.Trails.Count == 8 && s.Lifts.Count == 2 && s.Buildings.Count == 5 && s.Trees.Count > 5000, W,
                   $"state.json + extras.json: {s.Trails.Count} trails (7 + a glade), {s.Lifts.Count} lifts, {s.Buildings.Count} buildings, {s.Trees.Count} trees");
             TrailIn meadow = s.Trails[0];
-            Check(meadow.Name == "Ash Flat Meadow" && meadow.Kind == PanoramaRules.KindGroomed && Near(meadow.Pts[0].x, -800f + 180f * 1.6f, 1e-3f) &&
+            Check(meadow.Name == "Ash Flat Meadow" && meadow.Kind == PanoramaRules.SwathGroomed && Near(meadow.Pts[0].x, -800f + 180f * 1.6f, 1e-3f) &&
                   Near(meadow.Pts[0].y, -800f + (1f - 0.12f) * 1600f, 1e-3f), W, "a TrailMapState trail lands in world meters with its kind");
             Info($"fixture files: {string.Join(", ", Array.ConvertAll(Directory.GetFiles(dir), x => Path.GetFileName(x) + " " + new FileInfo(x).Length / 1024 + " KB"))}");
         }
@@ -601,7 +601,7 @@ namespace PanoramaBatch
                 for (int t = 0; t < nt; t++)
                 {
                     TrailIn tr = p.S.Trails[t];
-                    if (tr.Loop || (tr.Kind != PanoramaRules.KindGroomed && tr.Kind != PanoramaRules.KindCatTrack))
+                    if (tr.Loop || (tr.Kind != PanoramaRules.SwathGroomed && tr.Kind != PanoramaRules.SwathCatTrack))
                         continue;
                     float dd = Prepared.Dist(new float2(x, z), tr.Pts, false) - math.max(tr.WidthM, 8f) * 0.5f;
                     if (dd < bestD)
@@ -621,7 +621,7 @@ namespace PanoramaBatch
             for (int t = 0; t < nt; t++)
             {
                 TrailIn tr = p.S.Trails[t];
-                if (tr.Loop || (tr.Kind != PanoramaRules.KindGroomed && tr.Kind != PanoramaRules.KindCatTrack))
+                if (tr.Loop || (tr.Kind != PanoramaRules.SwathGroomed && tr.Kind != PanoramaRules.SwathCatTrack))
                     continue;
                 for (int s = 0; s < 2; s++)
                 {
@@ -754,7 +754,7 @@ namespace PanoramaBatch
             int wooded = 0, dark = 0;
             foreach (TrailIn tr in p.S.Trails)
             {
-                if (tr.Loop || tr.Kind == PanoramaRules.KindBowl)
+                if (tr.Loop || tr.Kind == PanoramaRules.SwathBowl)
                     continue;
                 float half = math.max(tr.WidthM, 8f) * 0.5f * PanoramaRules.TrailClearScale + PanoramaRules.TrailClearPadM;
                 for (int i = 0; i + 1 < tr.Pts.Length; i++)

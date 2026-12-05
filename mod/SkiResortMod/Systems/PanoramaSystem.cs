@@ -524,8 +524,8 @@ namespace SkiResortMod.Systems
         {
             if (pts == null || pts.Length < 2)
                 return;
-            int kind = trailKind == TrailRules.TrailNatural ? PanoramaRules.KindNatural : trailKind == TrailRules.TrailCatTrack ? PanoramaRules.KindCatTrack
-                : trailKind == TrailRules.TrailBowl ? PanoramaRules.KindBowl : PanoramaRules.KindGroomed;   // a 1.0.x run area: groomed (Scene.cs)
+            int kind = trailKind == TrailRules.TrailNatural ? PanoramaRules.SwathNatural : trailKind == TrailRules.TrailCatTrack ? PanoramaRules.SwathCatTrack
+                : trailKind == TrailRules.TrailBowl ? PanoramaRules.SwathBowl : PanoramaRules.SwathGroomed;   // a 1.0.x run area: groomed (Scene.cs)
             m_Next.Trails.Add(new PanoTrail { First = m_Next.Pts.Count, Count = pts.Length, Kind = kind, Band = band, Loop = loop ? 1 : 0, WidthM = loop ? 0f : widthM });
             m_Next.Pts.AddRange(pts);
             m_Next.TrailNames.Add(name ?? "");

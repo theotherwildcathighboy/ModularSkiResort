@@ -333,9 +333,9 @@ namespace SkiResortMod.Systems
         /// <summary>Trees kept inside a trail swath, by trail kind (the map shows trails as cut; glades keep their thinned stand).</summary>
         public const float KeepGroomed = 0f, KeepNatural = 0.05f, KeepGlade = 0.38f, KeepBowl = 0f;
 
-        // ---- trail kinds (TrailRules.Trail*, plus Glade for the panorama's input; the map's TRAIL_KIND has no glade yet) ------------------
+        // ---- trail swath styles, not run kinds (TrailRules.Trail*, plus Glade for the panorama's input; the map's TRAIL_KIND has no glade yet) ------------------
 
-        public const byte KindNone = 0, KindGroomed = 1, KindNatural = 2, KindCatTrack = 3, KindBowl = 4, KindGlade = 5;
+        public const byte SwathNone = 0, SwathGroomed = 1, SwathNatural = 2, SwathCatTrack = 3, SwathBowl = 4, SwathGlade = 5;
 
         // ---- view ---------------------------------------------------------------------------------------------------------------------
 

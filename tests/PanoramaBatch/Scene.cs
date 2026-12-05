@@ -208,21 +208,21 @@ namespace PanoramaBatch
 
         private static byte KindOfTrailKind(int k) => k switch
         {
-            1 => PanoramaRules.KindGroomed,
-            2 => PanoramaRules.KindNatural,
-            3 => PanoramaRules.KindCatTrack,
-            4 => PanoramaRules.KindBowl,
-            _ => PanoramaRules.KindGroomed,   // a 1.0.x run area (0): groomed by default
+            1 => PanoramaRules.SwathGroomed,
+            2 => PanoramaRules.SwathNatural,
+            3 => PanoramaRules.SwathCatTrack,
+            4 => PanoramaRules.SwathBowl,
+            _ => PanoramaRules.SwathGroomed,   // a 1.0.x run area (0): groomed by default
         };
 
         private static byte KindOfName(string k) => k switch
         {
-            "groomed" => PanoramaRules.KindGroomed,
-            "natural" => PanoramaRules.KindNatural,
-            "glade" => PanoramaRules.KindGlade,
-            "cattrack" => PanoramaRules.KindCatTrack,
-            "bowl" => PanoramaRules.KindBowl,
-            _ => PanoramaRules.KindGroomed,
+            "groomed" => PanoramaRules.SwathGroomed,
+            "natural" => PanoramaRules.SwathNatural,
+            "glade" => PanoramaRules.SwathGlade,
+            "cattrack" => PanoramaRules.SwathCatTrack,
+            "bowl" => PanoramaRules.SwathBowl,
+            _ => PanoramaRules.SwathGroomed,
         };
 
         /// <summary>A TrailMapState point (map units, y down) to the world (TrailMapRules.ToMap inverted).</summary>

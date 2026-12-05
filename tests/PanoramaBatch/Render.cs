@@ -233,8 +233,8 @@ namespace PanoramaBatch
             for (int t = 0; t < S.Trails.Count; t++)
             {
                 TrailIn tr = S.Trails[t];
-                float[] layer = tr.Kind == PanoramaRules.KindBowl ? RBowl : tr.Kind == PanoramaRules.KindNatural || tr.Kind == PanoramaRules.KindGlade ? RNatural : RGroomed;
-                float strength = tr.Kind == PanoramaRules.KindGlade ? 0.6f : 1f;
+                float[] layer = tr.Kind == PanoramaRules.SwathBowl ? RBowl : tr.Kind == PanoramaRules.SwathNatural || tr.Kind == PanoramaRules.SwathGlade ? RNatural : RGroomed;
+                float strength = tr.Kind == PanoramaRules.SwathGlade ? 0.6f : 1f;
                 float2 bmin = new float2(float.MaxValue), bmax = new float2(float.MinValue);
                 foreach (float2 q in tr.Pts)
                 {
@@ -368,8 +368,8 @@ namespace PanoramaBatch
                         : Dist(tp, tr.Pts, false) < math.max(tr.WidthM, 8f) * 0.5f * PanoramaRules.TrailClearScale + PanoramaRules.TrailClearPadM;
                     if (!inside)
                         continue;
-                    float k = tr.Kind == PanoramaRules.KindBowl ? PanoramaRules.KeepBowl : tr.Kind == PanoramaRules.KindGlade ? PanoramaRules.KeepGlade
-                        : tr.Kind == PanoramaRules.KindNatural ? PanoramaRules.KeepNatural : PanoramaRules.KeepGroomed;
+                    float k = tr.Kind == PanoramaRules.SwathBowl ? PanoramaRules.KeepBowl : tr.Kind == PanoramaRules.SwathGlade ? PanoramaRules.KeepGlade
+                        : tr.Kind == PanoramaRules.SwathNatural ? PanoramaRules.KeepNatural : PanoramaRules.KeepGroomed;
                     keep = math.min(keep, k);
                 }
                 if (keep < 1f && PanoramaRules.Hash01((uint)i * 2654435761u + 17u) >= keep)
