@@ -37,7 +37,7 @@ namespace SkiResortMod.Settings
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.ShowHubButton)),
                     "Shows a Ski Resort button at the top left of the screen. The button opens " +
-                    "the hub: your runs, the resort totals and every building tool in one place. " +
+                    "the hub: your trails, the resort totals and every building tool in one place. " +
                     "The hub is also always in the Universal Mod Panel."
                 },
                 {
@@ -51,11 +51,11 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.RunGradeScheme)),
-                    "Run grading"
+                    "Trail grading"
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.RunGradeScheme)),
-                    "How run difficulty is named and marked. North American: green circle, blue square, black diamond, " +
+                    "How trail difficulty is named and marked. North American: green circle, blue square, black diamond, " +
                     "double black diamond. European: green, blue, red and black pistes, and ski routes. Auto follows the city's " +
                     "map theme. Only names, markers and colors change: ratings, the score and saves stay the same."
                 },
@@ -152,7 +152,7 @@ namespace SkiResortMod.Settings
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.SkiAreaRadiusKm)),
                     "How far a ski area reaches from its Welcome Sign, measured in a straight line, not along roads. Lifts, lodges, ski schools and patrol huts belong to the " +
-                    "nearest sign within this distance. They update when this value changes, also while the game runs. A run " +
+                    "nearest sign within this distance. They update when this value changes, also while the game runs. A trail " +
                     "links to the nearest sign within it when you draw it and keeps that sign. Default 5 km (3.1 mi)."
                 },
                 {
@@ -161,9 +161,9 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.AttractivenessScaleK)),
-                    "How much a ski area's runs and lifts add to its attraction score. Score = (lodge base " +
-                    "+ K × the square root of (runs and running lifts × variety × vertical)) × the Welcome " +
-                    "Sign's efficiency. The score is at most 200. Default 4. In winter, with every run open " +
+                    "How much a ski area's trails and lifts add to its attraction score. Score = (lodge base " +
+                    "+ K × the square root of (trails and running lifts × variety × vertical)) × the Welcome " +
+                    "Sign's efficiency. The score is at most 200. Default 4. In winter, with every trail open " +
                     "at full efficiency, a small ski area scores about 50. A medium one scores about 95, a " +
                     "large one about 160."
                 },
@@ -187,17 +187,17 @@ namespace SkiResortMod.Settings
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.ColdTourismThresholdC)),
                     "The game normally sends fewer new tourists when it is colder than -10 °C (14 °F), up to 30 % fewer at 10 °C colder. " +
-                    "While at least one ski area has an open run, this cut starts only below the temperature set here. -10 °C is the " +
+                    "While at least one ski area has an open trail, this cut starts only below the temperature set here. -10 °C is the " +
                     "game's own rule. Hot weather still keeps tourists away as before. Default -30 °C (-22 °F)."
                 },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.BackcountryValuePercent)),
-                    "Backcountry run value"
+                    "Backcountry trail value"
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.BackcountryValuePercent)),
-                    "What a run that no running lift serves is worth, as a percentage of a lift-served " +
-                    "run. A run is lift-served when a complete, powered lift reaches its top. Default 40 %."
+                    "What a trail that no running lift serves is worth, as a percentage of a lift-served " +
+                    "trail. A trail is lift-served when a complete, powered lift reaches its top. Default 40 %."
                 },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.LiftTicketPrice)),
@@ -236,7 +236,7 @@ namespace SkiResortMod.Settings
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.LessonShare)),
                     "At a ski area with a working ski school, this share of the people who go skiing that day also take " +
-                    "a lesson. The household pays from what it has left after the lift ticket or pass. Residents who take lessons ski harder runs over the seasons. 0 turns lessons " +
+                    "a lesson. The household pays from what it has left after the lift ticket or pass. Residents who take lessons ski harder trails over the seasons. 0 turns lessons " +
                     "off. Default 30 %."
                 },
                 {
@@ -255,8 +255,8 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.OffSeasonHalfStaff)),
-                    "On: after half a day with no open run in a ski area, its lodges and ski school keep half their " +
-                    "staff. They also pay half the wages. This lasts until a run opens again. Upkeep stays. A " +
+                    "On: after half a day with no open trail in a ski area, its lodges and ski school keep half their " +
+                    "staff. They also pay half the wages. This lasts until a trail opens again. Upkeep stays. A " +
                     "deactivated lodge costs a tenth of its upkeep and no wages. Default on."
                 },
                 {
@@ -266,7 +266,7 @@ namespace SkiResortMod.Settings
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.OffSeasonCloseLodges)),
                     "On: when a ski area turns off-season, its lodges and ski school are deactivated. A deactivated building costs a " +
-                    "tenth of its upkeep and pays no wages. They open again an hour after a run opens. A building you deactivate or " +
+                    "tenth of its upkeep and pays no wages. They open again an hour after a trail opens. A building you deactivate or " +
                     "activate yourself stays as you set it. Default on."
                 },
                 {
@@ -299,11 +299,11 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.EnableSnowGating)),
-                    "On: a run adds to its ski area's score only while snow lies on it. A run opens when " +
+                    "On: a trail adds to its ski area's score only while snow lies on it. A trail opens when " +
                     "60 % of it has 91 cm (3 ft) of snow, and stays open while 40 % has 30 cm (1 ft). Each " +
-                    "run's snow is read from the game's snow. Until the first reading, it is estimated from " +
-                    "the day's temperature. A ski area with no open run counts as summer sightseeing. Off: every run counts as " +
-                    "open all year, for maps without winter. Runs pay upkeep only while their grooming " +
+                    "trail's snow is read from the game's snow. Until the first reading, it is estimated from " +
+                    "the day's temperature. A ski area with no open trail counts as summer sightseeing. Off: every trail counts as " +
+                    "open all year, for maps without winter. Trails pay upkeep only while their grooming " +
                     "or snow guns run, so on a warm map with gating off they cost no upkeep. Default on."
                 },
                 {
@@ -312,42 +312,42 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.SnowmakingBonusCelsius)),
-                    "Snow guns on runs and cat tracks work where the air on the run is at most " +
+                    "Snow guns on trails and cat tracks work where the air on the trail is at most " +
                     "this many degrees above freezing. They work from 2 months before winter to 1 month after, until " +
-                    "the run has 91 cm (3 ft) of snow. Higher means a longer season and a bigger snowmaking bill. " +
+                    "the trail has 91 cm (3 ft) of snow. Higher means a longer season and a bigger snowmaking bill. " +
                     "Default 3.3 °C (6 °F): guns run in air up to 3.3 °C (38 °F)."
                 },
                 // --- Runs (bind on draw + drawing feedback) ---
-                { m_Setting.GetOptionGroupLocaleID(SkiResortSettings.GroupRuns), "Runs" },
+                { m_Setting.GetOptionGroupLocaleID(SkiResortSettings.GroupRuns), "Trails" },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.EnableBindOnDraw)),
-                    "Link runs the moment they are drawn"
+                    "Link trails the moment they are drawn"
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.EnableBindOnDraw)),
-                    "When enabled, a run drawn within the ski area radius of a Welcome Sign links to that " +
+                    "When enabled, a trail drawn within the ski area radius of a Welcome Sign links to that " +
                     "ski area at once. It pays its fee at that moment, also while the game is paused. " +
-                    "Waiting runs link the moment a sign is placed. Disabled: runs link at the next " +
+                    "Waiting trails link the moment a sign is placed. Disabled: trails link at the next " +
                     "periodic check, which happens only while the game is running. Default on."
                 },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.ShowRunGradeWhileDrawing)),
-                    "Show run difficulty while drawing"
+                    "Show trail difficulty while drawing"
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.ShowRunGradeWhileDrawing)),
-                    "When enabled, drawing or editing a ski run shows a slope heat-map over " +
-                    "the run: gray flat, green, blue, black, red double black. A tooltip " +
+                    "When enabled, drawing or editing a ski trail shows a slope heat-map over " +
+                    "the trail: gray flat, green, blue, black, red double black. A tooltip " +
                     "shows its rating, hardest unavoidable pitch, length and vertical drop. " +
                     "Default on."
                 },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.ContourLinesWhileDrawingRuns)),
-                    "Contour lines while drawing runs"
+                    "Contour lines while drawing trails"
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.ContourLinesWhileDrawingRuns)),
-                    "When enabled, terrain contour lines turn on while a ski run is selected " +
+                    "When enabled, terrain contour lines turn on while a ski trail is selected " +
                     "in the area tool and turn off again afterward. If you already had them " +
                     "on, they stay on. Default on."
                 },
@@ -358,7 +358,7 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.ShowSnowLineWhilePlacing)),
-                    "When enabled, drawing a ski run or placing a Ski Area Welcome Sign draws two lines on the terrain. One " +
+                    "When enabled, drawing a ski trail or placing a Ski Area Welcome Sign draws two lines on the terrain. One " +
                     "is the average winter snow line, where the December-February average climate reaches freezing, even in " +
                     "summer. A fainter one below it shows where snow guns start to work. The tooltip gives both heights and " +
                     "the height under the cursor. While you place a sign, it also gives the lowest and highest dry ground " +
@@ -372,10 +372,10 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.ShowSlopeOverlay)),
-                    "When enabled, the ground within 300 m of the cursor shows its slope in the ski run colors. Green is under 25 %, " +
-                    "blue to 40 %, black to 60 % and double black above. The European grading uses its own colors. A run is rated by " +
-                    "its steepest stretch that skiers cannot go around. A steep patch beside an easier line does not set the run's " +
-                    "color. The hub's Runs tab has a Slope colors button too. Default off."
+                    "When enabled, the ground within 300 m of the cursor shows its slope in the ski trail colors. Green is under 25 %, " +
+                    "blue to 40 %, black to 60 % and double black above. The European grading uses its own colors. A trail is rated by " +
+                    "its steepest stretch that skiers cannot go around. A steep patch beside an easier line does not set the trail's " +
+                    "color. The hub's Trails tab has a Slope colors button too. Default off."
                 },
                 // The ski area ring
                 {
@@ -385,7 +385,7 @@ namespace SkiResortMod.Settings
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.ShowSkiAreaRadius)),
                     "When enabled, a ring on the ground shows how far a ski area reaches (the ski area radius). It appears around " +
-                    "the cursor while placing a Welcome Sign, around a selected sign, and around every sign while placing a run or " +
+                    "the cursor while placing a Welcome Sign, around a selected sign, and around every sign while placing a trail or " +
                     "lift. It also appears around every sign while placing a resort building. A blue ring shows the lodge parking " +
                     "radius. Car spaces inside it count for the lodge. It appears around the cursor while placing an A-frame, " +
                     "Chalet or Grand lodge, and around a selected one. Default on."
@@ -393,22 +393,22 @@ namespace SkiResortMod.Settings
                 // The run names on the hill
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.ShowRunNamesOnTheHill)),
-                    "Show run names on the hill"
+                    "Show trail names on the hill"
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.ShowRunNamesOnTheHill)),
-                    "When enabled, each ski run's name appears on the ground at the run's center, in its difficulty color. " +
-                    "This happens while the camera is at piste-map distance. Handy in summer, when the runs carry no snow. The " +
-                    "names step aside while you draw or edit a run. Default on."
+                    "When enabled, each ski trail's name appears on the ground at the trail's center, in its difficulty color. " +
+                    "This happens while the camera is at piste-map distance. Handy in summer, when the trails carry no snow. The " +
+                    "names step aside while you draw or edit a trail. Default on."
                 },
                 // The setting is thickness only (no corner rule, no snapping)
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.RunOutlineSize)),
-                    "Run outline width"
+                    "Trail outline width"
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.RunOutlineSize)),
-                    "How thick the outline and corner dots are while you draw, edit or bulldoze a ski run. " +
+                    "How thick the outline and corner dots are while you draw, edit or bulldoze a ski trail. " +
                     "Each step adds 0.3 m (1 ft). 0 keeps the game's thin outline. Default 8: 2.4 m (8 ft)."
                 },
                 // Look only. The guns' start / stop rule is not a setting
@@ -418,8 +418,8 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.SnowGunPlumes)),
-                    "Snow guns on runs and cat tracks show a vapor plume while they run. They run when " +
-                    "it is cold enough at the gun and the run's snow is below the depth where the guns stop. Look only: snow " +
+                    "Snow guns on trails and cat tracks show a vapor plume while they run. They run when " +
+                    "it is cold enough at the gun and the trail's snow is below the depth where the guns stop. Look only: snow " +
                     "and upkeep do not change. Default on."
                 },
                 // Look only. The machine never changes snow, rating or upkeep
@@ -468,7 +468,7 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.CatTrackWidthM)),
-                    "Width of the cat track: the flat top the tool cuts and fills, and the run built on it. Default 20 m (66 ft)."
+                    "Width of the cat track: the flat top the tool cuts and fills, and the trail built on it. Default 20 m (66 ft)."
                 },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.CatTrackGradeCutRun)),
@@ -503,8 +503,8 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.QuickRunsEnabled)),
-                    "Outline a mountainside and the planner proposes lifts, cat tracks and a set of linked runs. You review and change the " +
-                    "plan. Build makes the cat tracks and runs. Build lifts then adds the lifts one at a time. An optional tree filler plants trees. Off: " +
+                    "Outline a mountainside and the planner proposes lifts, cat tracks and a set of linked trails. You review and change the " +
+                    "plan. Build makes the cat tracks and trails. Build lifts then adds the lifts one at a time. An optional tree filler plants trees. Off: " +
                     "the tool cannot open and its hub button is grayed. Default on."
                 },
 
@@ -584,15 +584,15 @@ namespace SkiResortMod.Settings
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.DeleteAllResortContent)),
                     "Deletes everything Modular Ski Resort placed in this city. That is lifts and their towers, stations, lodges, the ski " +
-                    "school, patrol huts, Welcome Signs, ski runs, cat tracks and safety fences. It also deletes the trees the tree tool " +
+                    "school, patrol huts, Welcome Signs, ski trails, cat tracks and safety fences. It also deletes the trees the tree tool " +
                     "or the Resort Planner planted. Use it before you unsubscribe. Your own power lines, roads and buildings are not " +
-                    "touched. Terrain graded for cat tracks stays as it is. Snow already on the runs melts with the weather. Felled trees " +
+                    "touched. Terrain graded for cat tracks stays as it is. Snow already on the trails melts with the weather. Felled trees " +
                     "do not come back. If one of your power lines ends at a base station, bulldoze that last span first. This cannot be " +
                     "undone: save your city first. Available only in a loaded city."
                 },
                 {
                     m_Setting.GetOptionWarningLocaleID(nameof(SkiResortSettings.DeleteAllResortContent)),
-                    "Delete every lift, station, lodge, run, cat track and fence of Modular Ski Resort in this city? This cannot be undone."
+                    "Delete every lift, station, lodge, trail, cat track and fence of Modular Ski Resort in this city? This cannot be undone."
                 },
 
                 // --- Key bindings (glade tool) ---
@@ -606,7 +606,7 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.ToggleGladeToolBinding)),
-                    "Opens or closes the tree tool. Point at a run of a ski area to " +
+                    "Opens or closes the tree tool. Point at a trail of a ski area to " +
                     "preview it at the chosen tree density (felled, removed and planted " +
                     "trees). Left click applies. Works in a loaded city only. Default " +
                     "Ctrl+Shift+G."
@@ -657,7 +657,7 @@ namespace SkiResortMod.Settings
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.CatTrackDeleteModeBinding)),
                     "Turns the cat track tool's delete mode on or off. In delete mode, click a cat track to select it and click it " +
                     "again to delete it (the ground stays graded, no refund). Right click or Esc leaves delete mode. Only while the " +
-                    "tool is open. The hub Runs tab's Delete cat tracks chip does the same. Default Ctrl+Shift+D."
+                    "tool is open. The hub Trails tab's Delete cat tracks chip does the same. Default Ctrl+Shift+D."
                 },
                 { m_Setting.GetBindingKeyLocaleID(SkiResortSettings.ActCatTrackDeleteMode), "Cat track delete mode" },
                 { m_Setting.GetBindingKeyHintLocaleID(SkiResortSettings.ActCatTrackDeleteMode), "Delete mode" },
@@ -668,7 +668,7 @@ namespace SkiResortMod.Settings
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.CatTrackSkiWayBinding)),
                     "Switches the cat track tool between a standard cat track and a ski way. A ski way is a narrow 10 m track cut " +
-                    "into a steep hillside, with nothing filled below it. Only while the tool is open. The hub Runs tab's Ski way chip " +
+                    "into a steep hillside, with nothing filled below it. Only while the tool is open. The hub Trails tab's Ski way chip " +
                     "does the same. Default Ctrl+Shift+J."
                 },
                 { m_Setting.GetBindingKeyLocaleID(SkiResortSettings.ActCatTrackSkiWay), "Cat track ski way" },
@@ -680,8 +680,8 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.ToggleQuickRunsToolBinding)),
-                    "Opens or closes the Resort Planner (also a button on the hub's Runs tab). In the planner, click the " +
-                    "corners of a region, then press Enter to scan it. Click a run to exclude it, then press Enter to build. " +
+                    "Opens or closes the Resort Planner (also a button on the hub's Trails tab). In the planner, click the " +
+                    "corners of a region, then press Enter to scan it. Click a trail to exclude it, then press Enter to build. " +
                     "Inert while the Resort Planner is off. Default Ctrl+Shift+Q."
                 },
                 { m_Setting.GetBindingKeyLocaleID(SkiResortSettings.ActToggleQuickRuns), "Toggle Resort Planner" },
@@ -693,8 +693,8 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.ToggleSlopeOverlayBinding)),
-                    "Turns the slope colors around the cursor on or off. The Runs option \"Show slope colors around the cursor\" " +
-                    "and the Slope colors button on the hub's Runs tab do the same. No key by default."
+                    "Turns the slope colors around the cursor on or off. The Trails option \"Show slope colors around the cursor\" " +
+                    "and the Slope colors button on the hub's Trails tab do the same. No key by default."
                 },
                 { m_Setting.GetBindingKeyLocaleID(SkiResortSettings.ActToggleSlopeOverlay), "Toggle slope colors" },
                 { m_Setting.GetBindingKeyHintLocaleID(SkiResortSettings.ActToggleSlopeOverlay), "Slope colors" },
@@ -720,7 +720,7 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.GladeNextVariantBinding)),
-                    "Steps the tree density the tree tool brings a run to. 1 clears the run, each higher " +
+                    "Steps the tree density the tree tool brings a trail to. 1 clears the trail, each higher " +
                     "level holds more trees per hectare (felling or planting to reach it), and 8 is a " +
                     "thick forest. After 8 it starts again at 1. Only while the tree tool is open. Default " +
                     "Shift+G."
@@ -733,7 +733,7 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.GladeNextModeBinding)),
-                    "Switches what the tree tool works on: the trees inside the run, or the tree " +
+                    "Switches what the tree tool works on: the trees inside the trail, or the tree " +
                     "line along its outside edge. Only while the tree tool is open. Default Alt+G."
                 },
                 { m_Setting.GetBindingKeyLocaleID(SkiResortSettings.ActGladeNextMode), "Interior / tree line" },
@@ -745,7 +745,7 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.DumpDiagnosticsBinding)),
-                    "Writes the drawing-feedback and tree-tool state to the mod log, also while a run is on the cursor. Needs Measurement diagnostics on. Default Ctrl+Alt+G."
+                    "Writes the drawing-feedback and tree-tool state to the mod log, also while a trail is on the cursor. Needs Measurement diagnostics on. Default Ctrl+Alt+G."
                 },
                 { m_Setting.GetBindingKeyLocaleID(SkiResortSettings.ActDumpDiagnostics), "Dump diagnostics" },
                 { m_Setting.GetBindingKeyHintLocaleID(SkiResortSettings.ActDumpDiagnostics), "Dump" },

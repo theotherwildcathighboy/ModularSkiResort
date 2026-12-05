@@ -165,7 +165,7 @@ namespace SkiResortMod.Systems
         private static readonly string[] KindNames = { "Groomed", "Snowmaking", "Night", "Natural", "CatTrack" };
         private static readonly string[] BandNames = { "Flat", "Green", "Blue", "Black", "Double black" };
         private static readonly string[] DefaultNameKeys = { "SkiResort.Hub.RUN_DEFAULT[Run]", "SkiResort.Hub.RUN_DEFAULT[CatTrack]" };
-        private static readonly string[] DefaultNameEnglish = { "Run {N}", "Cat track {N}" };
+        private static readonly string[] DefaultNameEnglish = { "Trail {N}", "Cat track {N}" };
         private static readonly string[] FormKeys = { "SkiResort.Hub.RUN_NAME_FORM[Upper]", "SkiResort.Hub.RUN_NAME_FORM[Lower]" };
         private static readonly string[] FormEnglish = { "Upper {NAME}", "Lower {NAME}" };
         private const string OrdinalPlaceholder = "{N}", NamePlaceholder = "{NAME}";
