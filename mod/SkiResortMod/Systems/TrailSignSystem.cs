@@ -150,6 +150,8 @@ namespace SkiResortMod.Systems
             m_Resolved = false;
             Plans = 0;
             if (m_Armed)
+                StartWarm();   // T338: the first-use compile on a worker thread, once per process
+            if (m_Armed)
                 Mod.Log.Info("TrailSigns ARMED: signposts, boards, difficulty markers and edge poles derived from the trails, never saved " +
                              $"(re-plan check every {CheckEveryFrames} frames, at most {MaxCreatesPerFrame} stood per frame)");
         }
@@ -178,10 +180,12 @@ namespace SkiResortMod.Systems
                     Resolve();
                 if (!SignsWanted())
                 {
-                    if (m_Task != null && m_Task.IsCompleted)
+                    if ((m_Task != null && m_Task.IsCompleted) || (m_ObstaclesPending && m_ObstacleHandle.IsCompleted))
                         DropPlan();   // Trail signs off (T330): a finished plan is not applied; switching on re-plans from scratch
                     return;
                 }
+                if (m_ObstaclesPending)
+                    FinishObstacles();   // T338: the obstacle job done: the worker starts
                 if (m_Task != null && m_Task.IsCompleted)
                     ApplyPlan();   // T336: the worker's plan
                 if (++m_Frame % CheckEveryFrames == 0)
@@ -369,33 +373,20 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The applied plan (ApplyPlan) against what stands: a trail whose spots changed is re-stood, a trail gone loses its signs,
-        /// then the gantries and boards (RestandJunctions).</summary>
-        private void Restand(GradeScheme scheme, out int changed, out int goneCount, out int queued, out int jQueued, out int jGone)
+        /// then the gantries and boards (RestandJunctions). T338: the per-trail spot lists and keys come from the worker (job.ByTrail,
+        /// job.TrailKeys, the scheme salt included).</summary>
+        private void Restand(PlanJob job, out int changed, out int goneCount, out int queued, out int jQueued, out int jGone)
         {
             int n = m_PlanTrails.Count;
-            if (m_ByTrail.Length < n)
-            {
-                var grown = new List<SignSpot>[Math.Max(n, 2 * m_ByTrail.Length)];
-                Array.Copy(m_ByTrail, grown, m_ByTrail.Length);
-                m_ByTrail = grown;
-            }
-            for (int i = 0; i < n; i++)
-            {
-                if (m_ByTrail[i] == null)
-                    m_ByTrail[i] = new List<SignSpot>();
-                m_ByTrail[i].Clear();
-            }
-            foreach (SignSpot s in m_Spots)
-                if (s.Trail >= 0 && s.Trail < n)
-                    m_ByTrail[s.Trail].Add(s);
+            m_ByTrail = job.ByTrail;
 
             foreach (Standing st in m_Standing.Values)
                 st.Seen = false;
             changed = queued = 0;
-            for (int i = 0; i < n; i++)
+            for (int i = 0; i < n && i < m_ByTrail.Length; i++)
             {
                 Entity trail = m_PlanEntities[i];
-                ulong key = TrailSignRules.Key(m_ByTrail[i], i) ^ (ulong)SchemeSalt(scheme);
+                ulong key = job.TrailKeys[i];
                 if (m_Standing.TryGetValue(trail, out Standing st))
                 {
                     st.Seen = true;
@@ -427,7 +418,7 @@ namespace SkiResortMod.Systems
                 m_Standing.Remove(trail);
             }
             goneCount = gone.Count;
-            RestandJunctions(out jQueued, out jGone);
+            RestandJunctions(job, out jQueued, out jGone);
         }
 
         private static int SchemeSalt(GradeScheme s) => s == GradeScheme.European ? 0x5EED : 0;
