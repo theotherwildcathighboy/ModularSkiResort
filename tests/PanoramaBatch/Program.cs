@@ -153,7 +153,7 @@ namespace PanoramaBatch
             for (int i = 0; i + 4 < wk.OvSpots.Count; i += 5)
                 js.Append(i > 0 ? ",\n" : "").Append($"    {{ \"kind\": {(int)wk.OvSpots.Get(i)}, \"x\": {(int)wk.OvSpots.Get(i + 1)}, \"y\": {(int)wk.OvSpots.Get(i + 2)}, " +
                     $"\"m\": {(int)wk.OvSpots.Get(i + 3)}, \"visible\": {(wk.OvSpots.Get(i + 4) > 0f ? "true" : "false")} }}");
-            js.Append("\n  ]\n};\n");
+            js.Append(FormattableString.Invariant($"\n  ],\n  \"azDeg\": {st.V.AzDeg:F0}\n}};\n"));   // contract 79: the compass
             File.WriteAllText(Path.Combine(s_HarnessDir, $"panorama-{tag}.js"), js.ToString());
             Info($"harness export: panorama-{tag}.png and .js ({n} lines, {wk.OvSpots.Count / 5} spots) in {s_HarnessDir}");
         }
@@ -205,6 +205,7 @@ namespace PanoramaBatch
             FormatTests(scene, sceneDir);
             Prepared prep = Prepared.Of(scene);
             s_Prep = prep;
+            SmoothTests(scene);
             Info($"scene {scene.Name}: {scene.Trees.Count} trees read ({scene.TreesSkipped} skipped), {prep.Trees.Count} kept after trail / lift cuts " +
                  $"({prep.TreesSuppressed} suppressed), {scene.Trails.Count} trails, {scene.Lifts.Count} lifts, {scene.Buildings.Count} buildings; " +
                  $"resort heights {prep.HLo:F0}..{prep.HHi:F0} m");
@@ -500,6 +501,107 @@ namespace PanoramaBatch
         }
 
         // ---- PR-3 -----------------------------------------------------------------------------------------------------------------------
+
+        /// <summary>The turning per meter of a polyline (degrees / m): the sum of the absolute direction changes over the length.</summary>
+        private static float TurnPerM(float2[] p, bool loop)
+        {
+            int n = p.Length;
+            float turn = 0f, len = 0f;
+            for (int i = 0; i < (loop ? n : n - 1); i++)
+                len += math.distance(p[i], p[(i + 1) % n]);
+            for (int i = loop ? 0 : 1; i < (loop ? n : n - 1); i++)
+            {
+                float2 a = math.normalizesafe(p[i] - p[(i + n - 1) % n]), b = math.normalizesafe(p[(i + 1) % n] - p[i]);
+                turn += math.degrees(math.acos(math.clamp(math.dot(a, b), -1f, 1f)));
+            }
+            return len > 0f ? turn / len : 0f;
+        }
+
+        private static float DistToLine(float2 q, float2[] p, bool loop)
+        {
+            float d = float.MaxValue;
+            for (int i = 0; i < (loop ? p.Length : p.Length - 1); i++)
+                d = math.min(d, TrailMapRules.DistanceToSegment(q, p[i], p[(i + 1) % p.Length]));
+            return d;
+        }
+
+        /// <summary>SM-1 (T344, P3a): the smoothed trails keep the route (every smoothed point within SmoothKeepM + the thinning
+        /// tolerance of the true line; open ends exact), (SM-2: a shaky hand is gone), and hold no more points than
+        /// the input plus a margin (the raster cost).</summary>
+        private static void SmoothTests(Scene s)
+        {
+            const string W = "SM-1";
+            if (s.RawTrailPts == null)
+            {
+                Check(false, W, "the scene was not smoothed");
+                return;
+            }
+            float worst = 0f, turnIn = 0f, turnOut = 0f;
+            int ptsIn = 0, ptsOut = 0;
+            bool endsKept = true;
+            for (int t = 0; t < s.Trails.Count; t++)
+            {
+                TrailIn tr = s.Trails[t];
+                float2[] raw = s.RawTrailPts[t];
+                float allow = PanoramaPasses.SmoothKeepM(tr.WidthM, tr.Loop) + PanoramaPasses.SmoothTolM + 0.05f;
+                foreach (float2 q in tr.Pts)
+                    worst = math.max(worst, DistToLine(q, raw, tr.Loop) - allow);
+                if (!tr.Loop)
+                    endsKept &= math.distance(tr.Pts[0], raw[0]) < 0.01f && math.distance(tr.Pts[tr.Pts.Length - 1], raw[raw.Length - 1]) < 0.01f;
+                turnIn += TurnPerM(raw, tr.Loop);
+                turnOut += TurnPerM(tr.Pts, tr.Loop);
+                ptsIn += raw.Length;
+                ptsOut += tr.Pts.Length;
+            }
+            Info($"smoothing: {s.Trails.Count} trails, points {ptsIn} -> {ptsOut}, turning {turnIn / math.max(1, s.Trails.Count):F2} -> {turnOut / math.max(1, s.Trails.Count):F2} deg/m (mean per trail)");
+            Check(worst <= 0f, W, $"every smoothed point within the keep distance of the true route (worst excess {worst:F2} m)");
+            Check(endsKept, W, "open trail ends stay exact");
+            ShakyHandTest();
+            Check(ptsOut <= ptsIn * 3 + 8 * s.Trails.Count, W, $"the smoothed trails hold a bounded point count ({ptsOut} vs {ptsIn} in)");
+        }
+
+        /// <summary>SM-2 (T344): a shaky hand. A 600 m spine along a gentle arc (radius 400 m) drawn every 4 m with a +-2.5 m jitter
+        /// (a 9 m and a 23 m wave, the stroke-drawn case) comes out within 0.8 m of the true arc with no turn back and forth (at most one
+        /// change of the turn's side along it), the ends exact.</summary>
+        private static void ShakyHandTest()
+        {
+            const string W = "SM-2";
+            const float R = 400f, Len = 600f, Width = 30f;
+            int n = (int)(Len / 4f) + 1;
+            HItems<float2> pts = HItems<float2>.New();
+            float2 Arc(float s) => new float2(R * math.sin(s / R), R * (1f - math.cos(s / R)));
+            for (int i = 0; i < n; i++)
+            {
+                float s = i * 4f;
+                float2 nrm = new float2(-math.sin(s / R), math.cos(s / R));
+                float jit = i == 0 || i == n - 1 ? 0f : 1.6f * math.sin(s * 0.698f + 0.3f) + 0.9f * math.sin(s * 0.273f + 1.1f);
+                pts.Add(Arc(s) + nrm * jit);
+            }
+            HFloats a = HFloats.New(), b = HFloats.New();
+            int first = PanoramaPasses.SmoothSpine(ref pts, 0, n, false, Width, ref a, ref b, out int count);
+            float worst = 0f;
+            int flips = 0;
+            float lastSide = 0f;
+            for (int i = 0; i < count; i++)
+            {
+                float2 q = pts.Get(first + i);
+                worst = math.max(worst, math.abs(math.distance(q, new float2(0f, R)) - R));
+                if (i > 0 && i + 1 < count)
+                {
+                    float2 d0 = q - pts.Get(first + i - 1), d1 = pts.Get(first + i + 1) - q;
+                    float cross = d0.x * d1.y - d0.y * d1.x;
+                    float side = math.abs(cross) > 1e-4f * math.length(d0) * math.length(d1) ? math.sign(cross) : 0f;
+                    if (side != 0f && lastSide != 0f && side != lastSide)
+                        flips++;
+                    if (side != 0f)
+                        lastSide = side;
+                }
+            }
+            Info($"smoothing, a shaky hand: {n} points -> {count}, worst off the true arc {worst:F2} m (input 2.5), {flips} turn side change(s)");
+            Check(worst <= 0.8f, W, $"a jittered arc comes out within 0.8 m of the true arc ({worst:F2} m)");
+            Check(flips <= 1, W, $"no turn back and forth ({flips} side changes)");
+            Check(math.distance(pts.Get(first), Arc(0f)) < 0.01f && math.distance(pts.Get(first + count - 1), Arc((n - 1) * 4f)) < 0.01f, W, "the ends stay exact");
+        }
 
         private static void FormatTests(Scene s, string dir)
         {

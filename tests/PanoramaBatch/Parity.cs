@@ -138,6 +138,19 @@ namespace PanoramaBatch
             }
             foreach (BuildingIn b in s.Buildings)
                 w.Buildings.Add(new PanoBuilding { X = b.X, Z = b.Z, W = b.W, D = b.D, H = b.H, AngleDeg = b.AngleDeg, Lodge = b.Kind == "lodge" ? 1 : 0 });
+            foreach (RoadIn rd in s.Roads)
+            {
+                // the snapshot's record (PanoramaSystem.SnapshotJob): n, width, highway, then n x (x, y, z)
+                w.RoadPts.Add(rd.Pts.Length);
+                w.RoadPts.Add(rd.WidthM);
+                w.RoadPts.Add(rd.Highway ? 1f : 0f);
+                foreach (float3 q in rd.Pts)
+                {
+                    w.RoadPts.Add(q.x);
+                    w.RoadPts.Add(q.y);
+                    w.RoadPts.Add(q.z);
+                }
+            }
             return w;
         }
 
@@ -186,6 +199,7 @@ namespace PanoramaBatch
             for (int y = 0; y < h; y++)
                 wk.ForestMassRow(st, y);
             Stamp();
+            wk.Roads(st);
             wk.Strokes(ref st);
             Stamp();
             for (int y = 0; y < h; y++)

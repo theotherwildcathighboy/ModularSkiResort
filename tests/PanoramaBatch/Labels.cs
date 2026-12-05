@@ -703,7 +703,7 @@ namespace PanoramaBatch
             float lh = rows * rowH + 14f * k, ly = legTop ? ly0 : h - 16f * k - lh;
             fur.Append($"<rect x='{F(lx0)}' y='{F(ly)}' width='{F(legW)}' height='{F(lh)}' rx='{F(3f * k)}' fill='{Paper}' fill-opacity='0.9' stroke='{Ink}' stroke-opacity='0.55' stroke-width='{F(1f * k)}'/>");
             fur.Append($"<rect x='{F(lx0 + 4f * k)}' y='{F(ly + 4f * k)}' width='{F(legW - 8f * k)}' height='{F(lh - 8f * k)}' rx='{F(2f * k)}' fill='none' stroke='{Ink}' stroke-opacity='0.35' stroke-width='{F(0.7f * k)}'/>");
-            string[] names = { "Easier", "More difficult", "Most difficult", "Experts only" };
+            string[] names = { "Easy", "More difficult", "Most difficult", "Experts only" };   // P3a: the in-game legend words (DECISIONS 784)
             float lfs2 = 11f * k;
             for (int i = 0; i < 4; i++)
             {

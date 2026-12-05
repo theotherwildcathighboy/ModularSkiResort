@@ -74,6 +74,9 @@ namespace SkiResortMod.Systems
         private float m_ShadeSize = float.NaN;
         /// <summary>The summit in the box from the shade's heights (x, z, height; NaN height = none), rebuilt with the shade.</summary>
         private float3 m_MapPeak = new float3(0f, 0f, float.NaN);
+        /// <summary>Contract 79 (P3a): the area's summit and base for the map's stats (m): the highest and lowest point of its trails and lift
+        /// stations (NaN without any).</summary>
+        private float m_MapTopM = float.NaN, m_MapLowM = float.NaN;
         private readonly List<MapSpot> m_MapSpots = new List<MapSpot>();
         private readonly List<int2> m_MapSpotPts = new List<int2>();
         private int m_MapMore;
@@ -252,6 +255,7 @@ namespace SkiResortMod.Systems
             m_MapTrails.Clear();
             m_MapLifts.Clear();
             m_MapSpots.Clear();
+            m_MapTopM = m_MapLowM = float.NaN;
             m_MapMore = 0;
         }
 
@@ -418,6 +422,22 @@ namespace SkiResortMod.Systems
             TrailMapRules.PickSpots(m_MapSpotPts, m_MapKeep);
             foreach (int k in m_MapKeep)
                 m_MapSpots.Add(cands[k]);
+            // 6) contract 79 (P3a): the summit and base of the stats line: every trail point and lift station of the area
+            float topM = float.NegativeInfinity, lowM = float.PositiveInfinity;
+            float[] th = trails != null && m_MapScratchPts.Count > 0 ? trails.HeightsAt(m_MapScratchPts.ToArray()) : null;
+            for (int i = 0; th != null && i < th.Length; i++)
+                if (math.isfinite(th[i]))
+                {
+                    topM = math.max(topM, th[i]);
+                    lowM = math.min(lowM, th[i]);
+                }
+            foreach (float2 lh in liftHeights)
+            {
+                topM = math.max(topM, math.max(lh.x, lh.y));
+                lowM = math.min(lowM, math.min(lh.x, lh.y));
+            }
+            m_MapTopM = math.isfinite(topM) ? topM : float.NaN;
+            m_MapLowM = math.isfinite(lowM) ? lowM : float.NaN;
             m_TrailMapReady = true;
         }
 
@@ -492,6 +512,12 @@ namespace SkiResortMod.Systems
             writer.Write(panoShown != null ? panoShown.Url : "");
             writer.PropertyName("panoState");
             writer.Write(PanoramaStateOf(ready));
+            writer.PropertyName("panoAzDeg");   // contract 79 (P3a): the compass
+            writer.Write(Fin(panoShown != null ? panoShown.ShownAzDeg : 0f));
+            writer.PropertyName("summitM");   // contract 79 (P3a): the stats line (whole meters, -1 = none)
+            writer.Write(ready && !float.IsNaN(m_MapTopM) ? math.round(m_MapTopM) : -1f);
+            writer.PropertyName("baseM");
+            writer.Write(ready && !float.IsNaN(m_MapLowM) ? math.round(m_MapLowM) : -1f);
             writer.PropertyName("panoLines");
             WritePanoLines(writer, panoShown);
             writer.PropertyName("panoSpots");

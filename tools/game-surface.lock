@@ -231,7 +231,7 @@ type Game.Net.ConnectionLane struct 39b5a443ce burst:r:SkiLodgeParkingSystem m_A
 type Game.Net.ConnectionLaneFlags enum f123c8055c burst:r:SkiLodgeParkingSystem Start=1 Distance=2 Outside=4 SecondaryStart=8 SecondaryEnd=16 Road=32 Track=64 Pedestrian=128 Parking=256 AllowMiddle=512 AllowCargo=1024 Airway=2048 Inside=4096 Area=8192 Disabled=16384 AllowEnter=32768 AllowExit=65536 NoRestriction=131072
 type Game.Net.ConnectionWarningSystem class 4a1570cfbe
 type Game.Net.CostSystem class 3e2210a645
-type Game.Net.Curve struct b1603e2672 burst:r:SkiLodgeParkingSystem,TrailSignSystem m_Bezier:Bezier4x3 m_Length:float
+type Game.Net.Curve struct b1603e2672 burst:r:PanoramaSystem,SkiLodgeParkingSystem,TrailSignSystem m_Bezier:Bezier4x3 m_Length:float
 type Game.Net.Edge struct 53f3d73e35 burst:r:TrailSignSystem m_Start:Entity m_End:Entity
 type Game.Net.EdgeGeometry struct 0897d7e493 m_Start:Segment m_End:Segment m_Bounds:Bounds3
 type Game.Net.EdgeLane struct 958fcac839 burst:r:SkiLodgeParkingSystem m_EdgeDelta:float2 m_ConnectedStartCount:byte m_ConnectedEndCount:byte
@@ -260,8 +260,8 @@ type Game.Net.PedestrianLaneFlags enum a16fa616a1 Unsafe=1 Crosswalk=2 AllowMidd
 type Game.Net.PlacementFlags enum c4d7129b0b None=0 OnGround=1 Floating=2 IsUpgrade=4 UpgradeOnly=8 AllowParallel=16 NodeUpgrade=32 FlowLeft=64 FlowRight=128 UndergroundUpgrade=256 LinkAuxOffsets=512 ShoreLine=1024 DisallowZoneOverlay=2048 DisallowPlacementOverride=4096 DisallowOnWater=8192 RequireGroundContact=16384 SnapNetSide=32768 AllowMirror=65536
 type Game.Net.RaycastJobs class 484c64f807
 type Game.Net.ReferencesSystem class fe38f55492
-type Game.Net.Road struct 8349fe7d68 m_TrafficFlowDuration0:float4 m_TrafficFlowDuration1:float4 m_TrafficFlowDistance0:float4 m_TrafficFlowDistance1:float4 m_Flags:RoadFlags
-type Game.Net.RoadFlags enum 7cef591b74 StartHalfAligned=1 EndHalfAligned=2 IsLit=4 AlwaysLit=8 LightsOff=16
+type Game.Net.Road struct 8349fe7d68 burst:r:PanoramaSystem m_TrafficFlowDuration0:float4 m_TrafficFlowDuration1:float4 m_TrafficFlowDistance0:float4 m_TrafficFlowDistance1:float4 m_Flags:RoadFlags
+type Game.Net.RoadFlags enum 7cef591b74 burst:r:PanoramaSystem StartHalfAligned=1 EndHalfAligned=2 IsLit=4 AlwaysLit=8 LightsOff=16
 type Game.Net.RoadTypes enum a912f39d2b burst:r:SkiLodgeParkingSystem None=0 Car=1 Watercraft=2 Helicopter=4 Airplane=8 Bicycle=16
 type Game.Net.SearchSystem class 68f9b71abf
 type Game.Net.Segment struct 010a8a3e13 m_Left:Bezier4x3 m_Right:Bezier4x3 m_Length:float2
@@ -426,7 +426,7 @@ type Game.Prefabs.Modes.GameModeSystem class 8f28f2eeb5
 type Game.Prefabs.NetCompositionData struct 382e5507ef m_SyncVertexOffsetsLeft:float4 m_SyncVertexOffsetsRight:float4 m_HeightRange:Bounds1 m_SurfaceHeight:Bounds1 m_EdgeHeights:float4 m_SideConnectionOffset:float2 m_Flags:CompositionFlags m_State:CompositionState m_Width:float m_MiddleOffset:float m_WidthOffset:float m_NodeOffset:float m_MinLod:int
 type Game.Prefabs.NetData struct b001b7922d m_NodeArchetype:EntityArchetype m_EdgeArchetype:EntityArchetype m_RequiredLayers:Layer m_ConnectLayers:Layer m_LocalConnectLayers:Layer m_GeneralFlagMask:CompositionFlags.General m_SideFlagMask:CompositionFlags.Side m_NodePriority:float
 type Game.Prefabs.NetFencePrefab class 18c9284188
-type Game.Prefabs.NetGeometryData struct 25b15b1737 burst:r:TrailSignSystem m_NodeCompositionArchetype:EntityArchetype m_EdgeCompositionArchetype:EntityArchetype m_AggregateType:Entity m_StyleType:Entity m_SurfaceType:Entity m_DefaultHeightRange:Bounds1 m_ElevatedHeightRange:Bounds1 m_DefaultSurfaceHeight:Bounds1 m_EdgeLengthRange:Bounds1 m_MergeLayers:Layer m_IntersectLayers:Layer m_Flags:GeometryFlags m_DefaultWidth:float m_ElevatedWidth:float m_ElevatedLength:float m_MinNodeOffset:float m_ElevationLimit:float m_MaxSlopeSteepness:float m_Hanging:float
+type Game.Prefabs.NetGeometryData struct 25b15b1737 burst:r:PanoramaSystem,TrailSignSystem m_NodeCompositionArchetype:EntityArchetype m_EdgeCompositionArchetype:EntityArchetype m_AggregateType:Entity m_StyleType:Entity m_SurfaceType:Entity m_DefaultHeightRange:Bounds1 m_ElevatedHeightRange:Bounds1 m_DefaultSurfaceHeight:Bounds1 m_EdgeLengthRange:Bounds1 m_MergeLayers:Layer m_IntersectLayers:Layer m_Flags:GeometryFlags m_DefaultWidth:float m_ElevatedWidth:float m_ElevatedLength:float m_MinNodeOffset:float m_ElevationLimit:float m_MaxSlopeSteepness:float m_Hanging:float
 type Game.Prefabs.NetInitializeSystem class 158eae60da
 type Game.Prefabs.NetPrefab class e7f1a743c4
 type Game.Prefabs.NetStatusInfomodePrefab class 9f6728e95e
@@ -480,8 +480,8 @@ type Game.Prefabs.RenderingSettingsPrefab class fb6f521fd7
 type Game.Prefabs.ResourcePrefabs struct 1b6161dfc0 m_ResourcePrefabs:NativeArray<Entity>
 type Game.Prefabs.ResourceStack struct d1ec96bc11 m_Resource:Resource m_Amount:int
 type Game.Prefabs.ResourceSystem class 7f352064a6
-type Game.Prefabs.RoadData struct 09ac6f45d8 m_ZoneBlockPrefab:Entity m_SpeedLimit:float m_Flags:RoadFlags
-type Game.Prefabs.RoadFlags enum d8b6b0ca48 EnableZoning=1 SeparatedCarriageways=2 PreferTrafficLights=4 DefaultIsForward=8 UseHighwayRules=16 DefaultIsBackward=32 HasStreetLights=64
+type Game.Prefabs.RoadData struct 09ac6f45d8 burst:r:PanoramaSystem m_ZoneBlockPrefab:Entity m_SpeedLimit:float m_Flags:RoadFlags
+type Game.Prefabs.RoadFlags enum d8b6b0ca48 burst:r:PanoramaSystem EnableZoning=1 SeparatedCarriageways=2 PreferTrafficLights=4 DefaultIsForward=8 UseHighwayRules=16 DefaultIsBackward=32 HasStreetLights=64
 type Game.Prefabs.RouteConnectionType enum 09a2d2d393 None=0 Road=1 Pedestrian=2 Track=3 Cargo=4 Air=5 Parking=6 Offroad=7
 type Game.Prefabs.ServiceBudget struct 15143e5255 m_Budget:int
 type Game.Prefabs.ServiceChirpPrefab class 2947a5bce8

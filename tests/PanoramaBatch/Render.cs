@@ -83,6 +83,7 @@ namespace PanoramaBatch
 
         public static Prepared Of(Scene s)
         {
+            s.SmoothTrails();   // T344 (P3a): the game's PrepareJob smooths before Prepare
             var p = new Prepared { S = s, F = s.Field() };
             p.Build();
             return p;
@@ -986,6 +987,7 @@ namespace PanoramaBatch
             ForestMass(p, r);
             r.MsShade = sw.Elapsed.TotalMilliseconds - t0;
             t0 = sw.Elapsed.TotalMilliseconds;
+            Roads(p, r);   // T344 (P3a): under the trees
             int fg = ForegroundGroups(p, r);
             Strokes(p, r, main);
             p.Trees.RemoveRange(p.Trees.Count - fg, fg);
@@ -1478,6 +1480,46 @@ namespace PanoramaBatch
             public float D;
             public int Index;   // >= 0 tree, -1 - k building k, -1000 - k station k
             public float3 S;
+        }
+
+        /// <summary>T344 (P3a): the major roads near the base (PanoramaWork.Roads; PanoramaPasses.Road* constants): thin cased lines on the
+        /// ground under the trees, faded out toward the top of the picture.</summary>
+        private static void Roads(Prepared p, ViewResult r)
+        {
+            PanoramaRules.View v = r.V;
+            int w = v.Width, h = v.Height;
+            var img = new ColorBuf { A = r.Img };
+            var ft = new FloatBuf { A = r.FTab };
+            var ct = new FloatBuf { A = r.CTab };
+            float kl = (1f + w / 1024f) * 0.5f;
+            foreach (RoadIn rd in p.S.Roads)
+                for (int pass = 0; pass < 2; pass++)
+                {
+                    float3 prev = default;
+                    bool prevOk = false;
+                    foreach (float3 q in rd.Pts)
+                    {
+                        float g = p.F.Height(q.x, q.z), hh = math.max(q.y, g) + 0.3f;
+                        float3 s = PanoramaRules.Project(ref ft, ref ct, v, q.x, q.z, hh);
+                        bool ok = q.y > g - PanoramaPasses.RoadTunnelM && PointVisible(r, s);
+                        if (ok && prevOk)
+                        {
+                            float fade = math.smoothstep(PanoramaPasses.RoadFadeFrom * h, PanoramaPasses.RoadFadeTo * h, 0.5f * (s.y + prev.y));
+                            if (fade > 0.01f)
+                            {
+                                float3 s2 = PanoramaRules.Project(ref ft, ref ct, v, q.x + v.Right.x * rd.WidthM, q.z + v.Right.y * rd.WidthM, hh);
+                                float px = (math.clamp(math.distance(s.xy, s2.xy) * PanoramaPasses.RoadPxPerM, PanoramaPasses.RoadMinPx, PanoramaPasses.RoadMaxPx)
+                                            + (rd.Highway ? PanoramaPasses.RoadHighwayPx : 0f)) * kl;
+                                if (pass == 0)
+                                    PanoramaRules.PaintLine(ref img, w, h, prev.xy, s.xy, PanoramaPasses.RoadCasing, px + 2f * kl, PanoramaPasses.RoadCasingAlpha * fade);
+                                else
+                                    PanoramaRules.PaintLine(ref img, w, h, prev.xy, s.xy, PanoramaPasses.RoadInk, px, PanoramaPasses.RoadAlpha * fade);
+                            }
+                        }
+                        prev = s;
+                        prevOk = ok;
+                    }
+                }
         }
 
         /// <summary>Foreground framing (the genre's repoussoir): one conifer group in each bottom corner, anchored below the frame's

@@ -518,24 +518,25 @@ export function clockText(minutes: number, twelveHour: boolean): string | null {
 
 /** Rem per map unit of the 520 rem map box. */
 export const PANO_REM_PER_U = 520 / TRAIL_MAP_UNITS;
-/** Text sizes in rem (1 rem = 1 px at 1080p; the lettering of the P0 panorama at 1080p): trail names, lift names, elevations. */
-export const PANO_NAME_REM = 16;
-export const PANO_LIFT_REM = 12.5;
-export const PANO_SPOT_REM = 13.6;
+/** Text sizes in rem (1 rem = 1 px at 1080p): trail names, lift names, elevations. P3a (T347): smaller than the P0 lettering (16, 12.5,
+ *  13.6) on tighter plates, so the lift lines stay visible and fewer names drop (test slot 2: "2 names not shown"). */
+export const PANO_NAME_REM = 13.5;
+export const PANO_LIFT_REM = 11;
+export const PANO_SPOT_REM = 12;
 /** The width estimate: average glyph width and line height (em), plate padding a side and the trail name's rating mark (rem). */
 export const PANO_CHAR_EM = 0.56;
-export const PANO_LINE_EM = 1.3;
-export const PANO_PAD_REM = 4;
-export const PANO_MARK_REM = 18;
+export const PANO_LINE_EM = 1.2;
+export const PANO_PAD_REM = 3;
+export const PANO_MARK_REM = 15.5;
 /** A name never rotates steeper than this (degrees from horizontal); a steeper stretch gets the name flat beside it. */
 export const PANO_MAX_ANGLE = 40;
 /** A stretch may bend this share of the box height off its chord and still carry a straight name. */
 export const PANO_BEND_SHARE = 0.6;
 /** Where along a stretch or a lift a name is tried first (shares of its length; P0: lifts' upper third first, the base is crowded). */
-export const PANO_TRAIL_SHARES = [0.5, 0.35, 0.65] as const;
+export const PANO_TRAIL_SHARES = [0.5, 0.35, 0.65, 0.2, 0.8] as const;
 export const PANO_LIFT_SHARES = [0.7, 0.62, 0.78, 0.55, 0.85, 0.45, 0.35, 0.25] as const;
 /** Flat fallback: visible points tried per trail, and the gap between a point and the text (map units). */
-export const PANO_FLAT_TRIES = 12;
+export const PANO_FLAT_TRIES = 16;
 export const PANO_FLAT_GAP_U = 12;
 /** The elevation texts' width estimate in characters ("Summit 2,345 m", "Base 1,400 ft"; a placeholder entry fills only in <LocText>). */
 export const PANO_SUMMIT_CHARS = 15;
@@ -544,11 +545,21 @@ export const PANO_BASE_CHARS = 13;
 export const PANO_VISIBLE = 1;
 export const PANO_OPEN = 2;
 
-/** The view toggle's corner (top left, map units at text scale `scale`): no text of either view may cover it. Its height is the 6 rem inset,
- *  the plate's 3 rem padding twice, one segment button (26 rem x the text scale) and 2 rem to spare; its width two short words with room for
- *  longer translations. */
-export function mapToggleZone(scale = 1): MapRect {
-  return { x: 0, y: 0, w: 360 * scale, h: (14 + 26 * scale) / PANO_REM_PER_U };
+/** P3a (T347): the panorama's compass (top right inside the map box, a fixed size: the view turns, so north needs a mark): its
+ *  diameter and inset in rem. */
+export const PANO_COMPASS_REM = 30;
+export const PANO_COMPASS_INSET_REM = 8;
+
+/** The compass corner (map units): no panorama text may cover it. */
+export function panoCompassZone(): MapRect {
+  const s = (PANO_COMPASS_REM + 2 * PANO_COMPASS_INSET_REM) / PANO_REM_PER_U;
+  return { x: TRAIL_MAP_UNITS - s, y: 0, w: s, h: s };
+}
+
+/** The compass needle's turn (degrees, clockwise) for a view looking `azDeg` (0 = north, 90 = east): north lies -azDeg from screen up. */
+export function compassTurn(azDeg: number): number {
+  const a = -(Number.isFinite(azDeg) ? azDeg : 0);
+  return ((a % 360) + 540) % 360 - 180;
 }
 
 /** A box's size in map units: `chars` characters of text `rem` high, the plate padding, and the rating mark when `mark`. */
@@ -593,6 +604,13 @@ export interface PanoSpotIn { kind: number; x: number; y: number; visible: boole
 
 interface Disc { x: number; y: number; r: number }
 
+/** The distance from (px, py) to the segment (ax, ay) - (bx, by). */
+function segDist(px: number, py: number, ax: number, ay: number, bx: number, by: number): number {
+  const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+  const t = l2 > 0 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l2)) : 0;
+  return Math.hypot(px - ax - t * dx, py - ay - t * dy);
+}
+
 /** The discs that cover a w x h box centered at (cx, cy), turned `angle` degrees: radius h / 2, spaced h / 2 along the axis. */
 export function panoDiscs(cx: number, cy: number, w: number, h: number, angle: number): Disc[] {
   const r = h / 2;
@@ -628,9 +646,8 @@ function arcPoint(pts: readonly number[], first: number, acc: readonly number[],
 }
 
 /** Greedy placement of the panorama's text: lift names first (the skeleton), then trail names by their longest visible open stretch, the
- *  elevations last. Each label takes the first free spot of its candidates; one with none is dropped. `reserved` holds the view toggle
- *  corner (mapToggleZone; the lettering has a fixed screen size, so only that corner follows the text scale). Returns the placed labels
- *  in placement order. */
+ *  elevations last. Each label takes the first free spot of its candidates, those off every lift line first (P3a); one with none is
+ *  dropped. `reserved` holds the compass corner (panoCompassZone). Returns the placed labels in placement order. */
 export function panoLabels(lines: readonly PanoLineIn[], spots: readonly PanoSpotIn[], reserved: readonly MapRect[] = []): PanoLabel[] {
   const taken: Disc[] = [];
   const free = (ds: readonly Disc[]): boolean => ds.every((d) =>
@@ -641,22 +658,33 @@ export function panoLabels(lines: readonly PanoLineIn[], spots: readonly PanoSpo
       return Math.hypot(nx - d.x, ny - d.y) < d.r;
     }));
   const out: PanoLabel[] = [];
+  let clean = false;
   const tryPut = (kind: PanoLabel["kind"], i: number, x: number, y: number, w: number, h: number, angle: number): boolean => {
     const ds = panoDiscs(x, y, w, h, angle);
-    if (!free(ds)) return false;
+    if (!free(ds) || (clean && onLift(ds))) return false;
     taken.push(...ds);
     out.push({ kind, i, x, y, w, h, angle });
     return true;
   };
   // the elevation points stay clear of every name (they are what the elevation text points at)
   for (const p of spots) if (p.visible) taken.push({ x: p.x, y: p.y, r: 6 });
+  // P3a (T347): the visible lift segments; a clean spot keeps every disc off them (so the baked lift lines stay visible), and each name
+  // tries its clean spots before the ones that cross a lift line
+  const liftSegs: number[][] = [];
+  for (const l of lines) {
+    if (l.kind !== 1) continue;
+    const n = Math.floor(l.pts.length / 3);
+    for (let k = 0; k + 1 < n; k++)
+      if ((l.pts[3 * k + 2] & PANO_VISIBLE) !== 0 && (l.pts[3 * k + 5] & PANO_VISIBLE) !== 0) liftSegs.push([l.pts[3 * k], l.pts[3 * k + 1], l.pts[3 * k + 3], l.pts[3 * k + 4]]);
+  }
+  const onLift = (ds: readonly Disc[]): boolean => ds.some((d) => liftSegs.some(([ax, ay, bx, by]) => segDist(d.x, d.y, ax, ay, bx, by) < d.r));
 
-  // lift names: flat beside a visible stretch of the line, pushed off it just far enough that the box clears it, the upper side first
-  lines.forEach((l, i) => {
-    if (l.kind !== 1 || !l.name) return;
+  // lift names: flat beside a visible stretch of the line, pushed off it just far enough that the box clears it, the upper side first;
+  // off every other lift line first
+  const liftName = (l: PanoLineIn, i: number): boolean => {
     const { w, h } = panoBoxU(l.name.length, PANO_LIFT_REM, false);
     const n = Math.floor(l.pts.length / 3);
-    if (n < 2) return;
+    if (n < 2) return false;
     const acc = arcs(l.pts, 0, n - 1);
     const total = acc[acc.length - 1];
     for (const f of PANO_LIFT_SHARES) {
@@ -670,16 +698,24 @@ export function panoLabels(lines: readonly PanoLineIn[], spots: readonly PanoSpo
       let nx = -dy / len, ny = dx / len;
       if (ny > 0 || (ny === 0 && nx < 0)) { nx = -nx; ny = -ny; }
       const off = Math.abs(nx) * (w / 2) + Math.abs(ny) * (h / 2) + 4;
-      if (tryPut("lift", i, x + nx * off, y + ny * off, w, h, 0) || tryPut("lift", i, x - nx * off, y - ny * off, w, h, 0)) return;
+      if (tryPut("lift", i, x + nx * off, y + ny * off, w, h, 0) || tryPut("lift", i, x - nx * off, y - ny * off, w, h, 0)) return true;
     }
+    return false;
+  };
+  lines.forEach((l, i) => {
+    if (l.kind !== 1 || !l.name) return;
+    // its own line never catches it (the box is pushed off it by its half extent plus 4 units), so a clean spot is one off the others
+    clean = true;
+    if (liftName(l, i)) return;
+    clean = false;
+    liftName(l, i);
   });
-
   // trail names: longest visible open stretch first
   const trails = lines.map((l, i) => ({ l, i, wins: l.kind === 0 && l.name ? panoWindows(l.pts, PANO_VISIBLE | PANO_OPEN) : [] }))
     .filter((t) => t.l.kind === 0 && !!t.l.name)
     .map((t) => ({ ...t, lens: t.wins.map(([a, b]) => { const acc = arcs(t.l.pts, a, b); return acc[acc.length - 1]; }) }));
   trails.sort((p, q) => Math.max(0, ...q.lens) - Math.max(0, ...p.lens) || p.i - q.i);
-  for (const { l, i, wins, lens } of trails) {
+  const trailName = (l: PanoLineIn, i: number, wins: [number, number][], lens: number[]): boolean => {
     const { w, h } = panoBoxU(l.name.length, PANO_NAME_REM, true);
     const order = wins.map((_, k) => k).sort((a, b) => lens[b] - lens[a]);
     let done = false;
@@ -711,7 +747,7 @@ export function panoLabels(lines: readonly PanoLineIn[], spots: readonly PanoSpo
         if (tryPut("trail", i, cx + nx * off, cy + ny * off, w, h, ang) || tryPut("trail", i, cx - nx * off, cy - ny * off, w, h, ang)) { done = true; break; }
       }
     }
-    if (done) continue;
+    if (done) return true;
     // flat beside a visible point, the middle of the trail first: the text starts right of the point, or ends left of it
     const n = Math.floor(l.pts.length / 3);
     const vis: number[] = [];
@@ -722,7 +758,16 @@ export function panoLabels(lines: readonly PanoLineIn[], spots: readonly PanoSpo
       const x = l.pts[3 * vis[v]], y = l.pts[3 * vis[v] + 1];
       done = tryPut("trail", i, x + PANO_FLAT_GAP_U + w / 2, y, w, h, 0) || tryPut("trail", i, x - PANO_FLAT_GAP_U - w / 2, y, w, h, 0);
     }
+    return done;
+  };
+  // P3a: every spot off the lift lines first (along the stretch, then flat), then the same spots across a lift line
+  for (const { l, i, wins, lens } of trails) {
+    clean = true;
+    if (trailName(l, i, wins, lens)) continue;
+    clean = false;
+    trailName(l, i, wins, lens);
   }
+  clean = false;
 
   // elevations: the summit's above its point, the base's below it, then the other side, right and left
   spots.forEach((p, i) => {
@@ -733,4 +778,54 @@ export function panoLabels(lines: readonly PanoLineIn[], spots: readonly PanoSpo
     for (const [x, y] of tries) if (tryPut("spot", i, x, y, w, h, 0)) return;
   });
   return out;
+}
+
+// ---- 1.1 panorama P3a (T347): the paper frame ---------------------------------------------------------------------------------------
+// The trail map reads like a paper map: under the picture a share bar of the trails by rating, a stats block of two lines of four cells
+// (value over a small caps label), the legend with the map words of the ratings, and a services row. The layout is data: mapFrame returns
+// the cells in their order, so the poster (T346) can lay out the same frame. Facts only, each from a field the hub already sends.
+
+/** One stats cell: an id (TrailMap's FRAME_LABEL names it), its value (-1 = none: a dash) and how the value reads. */
+export type FrameUnit = "height" | "length" | "count" | "pct" | "perHour";
+export interface FrameCell { id: string; value: number; unit: FrameUnit }
+/** A share bar segment: the segment class (hub.module.scss seg*), the count, the rating it stands for (bindings BAND, or the European
+ *  class under European grading). */
+export interface FrameShare { seg: string; n: number; rating: number }
+export interface MapFrame { shares: FrameShare[]; cells: FrameCell[][]; services: FrameCell[] }
+
+/** What the frame is made of (each -1 when unknown). counts: trails by rating, North American bands 0..4 (flat, green, blue, black,
+ *  double black) or European classes 0..5 (units.euCounts). */
+export interface MapFrameIn {
+  summitM: number; baseM: number; verticalM: number; longestM: number; trails: number; lifts: number; capacity: number; snowPct: number;
+  lodges: number; lit: number; counts: readonly number[]; eu: boolean;
+}
+
+/** The share bar's segment classes by North American band and by European class (the Overview's difficulty bar). */
+export const FRAME_BAND_SEG = ["segFlat", "segGreen", "segBlue", "segBlack", "segDoubleBlack"] as const;
+export const FRAME_EU_SEG = ["segFlat", "segGreen", "segBlue", "segRed", "segBlack", "segRoute"] as const;
+
+/** The stats block: summit, base, vertical, longest trail; trails, lifts, uphill capacity, snowmaking share (DECISIONS 784's order). */
+export const FRAME_ROWS = [["summit", "base", "vertical", "longest"], ["trails", "lifts", "capacity", "snowmaking"]] as const;
+
+/** The frame for a ski area. Services hold only what is there (lodges, lit trails: a count of 0 is left out). */
+export function mapFrame(f: MapFrameIn): MapFrame {
+  const segs: readonly string[] = f.eu ? FRAME_EU_SEG : FRAME_BAND_SEG;
+  const shares: FrameShare[] = [];
+  f.counts.forEach((n, k) => { if (n > 0 && k < segs.length) shares.push({ seg: segs[k], n, rating: k }); });
+  const num = (v: number): number => (Number.isFinite(v) && v >= 0 ? v : -1);
+  const value: Record<string, FrameCell> = {
+    summit: { id: "summit", value: num(f.summitM), unit: "height" },
+    base: { id: "base", value: num(f.baseM), unit: "height" },
+    vertical: { id: "vertical", value: num(f.verticalM), unit: "height" },
+    longest: { id: "longest", value: num(f.longestM), unit: "length" },
+    trails: { id: "trails", value: num(f.trails), unit: "count" },
+    lifts: { id: "lifts", value: num(f.lifts), unit: "count" },
+    capacity: { id: "capacity", value: num(f.capacity), unit: "perHour" },
+    snowmaking: { id: "snowmaking", value: num(f.snowPct), unit: "pct" },
+  };
+  const cells = FRAME_ROWS.map((row) => row.map((id) => value[id]));
+  const services: FrameCell[] = [];
+  if (f.lodges > 0) services.push({ id: "lodges", value: f.lodges, unit: "count" });
+  if (f.lit > 0) services.push({ id: "lit", value: f.lit, unit: "count" });
+  return { shares, cells, services };
 }

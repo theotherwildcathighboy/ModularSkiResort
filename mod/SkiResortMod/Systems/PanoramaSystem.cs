@@ -193,9 +193,16 @@ namespace SkiResortMod.Systems
             [ReadOnly] public ComponentLookup<ObjectGeometryData> Geometry;
             [ReadOnly] public NativeParallelHashMap<Entity, PanoTreePrefab> TreePrefabs;
             [ReadOnly] public NativeParallelHashSet<Entity> Lodges;
+            // T344 (P3a): the major roads (the net search tree holds no Temp either, Game.Net.SearchSystem queries)
+            [ReadOnly] public NativeQuadTree<Entity, QuadTreeBoundsXZ> NetSearch;
+            [ReadOnly] public ComponentLookup<Game.Net.Curve> Curves;
+            [ReadOnly] public ComponentLookup<Game.Net.Road> Roads;
+            [ReadOnly] public ComponentLookup<RoadData> RoadPrefabs;
+            [ReadOnly] public ComponentLookup<NetGeometryData> NetGeometry;
             public PanoGrid Main;
             public NativeList<PanoTree> OutTrees;
             public NativeList<PanoBuilding> OutBuildings;
+            public NativeList<float> OutRoads;
 
             public void Execute()
             {
@@ -235,6 +242,31 @@ namespace SkiResortMod.Systems
                     float ang = math.degrees(2f * math.atan2(tf.m_Rotation.value.y, tf.m_Rotation.value.w));
                     OutBuildings.Add(new PanoBuilding { X = c.x, Z = c.z, W = w, D = d, H = h, AngleDeg = ang, Lodge = Lodges.Contains(pr.m_Prefab) ? 1 : 0 });
                 }
+                found.Clear();
+                OutRoads.Clear();
+                NetSearch.Iterate(ref it);
+                for (int i = 0; i < found.Length && OutRoads.Length < PanoramaPasses.RoadMaxFloats; i++)
+                {
+                    Entity e = found[i];
+                    if (!Roads.HasComponent(e) || !Curves.TryGetComponent(e, out Game.Net.Curve curve) || !Prefabs.TryGetComponent(e, out PrefabRef pr)
+                        || !RoadPrefabs.TryGetComponent(pr.m_Prefab, out RoadData rd))
+                        continue;   // a node, a track, a path, a pipe
+                    bool highway = (rd.m_Flags & RoadFlags.UseHighwayRules) != 0;
+                    if (!highway && rd.m_SpeedLimit < PanoramaPasses.RoadMajorMps)
+                        continue;   // a small road: the painting shows the major ones only
+                    float width = NetGeometry.TryGetComponent(pr.m_Prefab, out NetGeometryData ng) ? ng.m_DefaultWidth : 12f;
+                    int n = math.clamp((int)math.ceil(curve.m_Length / PanoramaPasses.RoadStepM) + 1, 2, PanoramaPasses.RoadMaxSamples);
+                    OutRoads.Add(n);
+                    OutRoads.Add(width);
+                    OutRoads.Add(highway ? 1f : 0f);
+                    for (int k = 0; k < n; k++)
+                    {
+                        float3 q = MathUtils.Position(curve.m_Bezier, k / (float)(n - 1));
+                        OutRoads.Add(q.x);
+                        OutRoads.Add(q.y);
+                        OutRoads.Add(q.z);
+                    }
+                }
                 found.Dispose();
             }
         }
@@ -248,6 +280,7 @@ namespace SkiResortMod.Systems
             public void Execute()
             {
                 PanoramaState st = S[0];
+                W.SmoothTrails();   // T344 (P3a)
                 W.Prepare(ref st);
                 S[0] = st;
             }
@@ -305,6 +338,7 @@ namespace SkiResortMod.Systems
                         W.FarBand(st);
                         break;
                     case 3:
+                        W.Roads(st);   // T344 (P3a): under the trees
                         W.Strokes(ref st);
                         break;
                     case 4:
@@ -380,8 +414,9 @@ namespace SkiResortMod.Systems
 
         private TerrainSystem m_Terrain;
         private Game.Objects.SearchSystem m_ObjectSearch;
+        private Game.Net.SearchSystem m_NetSearch;
         private PrefabSystem m_PrefabSystem;
-        private EntityQuery m_TreePrefabQuery, m_BuildingPrefabQuery;
+        private EntityQuery m_TreePrefabQuery;
 
         private LWork m_L;
         private bool m_Allocated;
@@ -445,6 +480,8 @@ namespace SkiResortMod.Systems
         /// <summary>The overlay of the shown build (PanoramaPasses.Overlay records, map units) for the hub's binding.</summary>
         internal float[] ShownLines { get; private set; } = new float[0];
         internal float[] ShownSpots { get; private set; } = new float[0];
+        /// <summary>Contract 79 (P3a): the shown build's view azimuth (degrees; the hub's compass).</summary>
+        internal float ShownAzDeg { get; private set; }
 
         internal string TrailName(int i) => i >= 0 && i < m_Shown.TrailNames.Count ? m_Shown.TrailNames[i] : "";
         internal int TrailBand(int i) => i >= 0 && i < m_Shown.Trails.Count ? m_Shown.Trails[i].Band : 0;
@@ -466,9 +503,9 @@ namespace SkiResortMod.Systems
             base.OnCreate();
             m_Terrain = World.GetOrCreateSystemManaged<TerrainSystem>();
             m_ObjectSearch = World.GetOrCreateSystemManaged<Game.Objects.SearchSystem>();
+            m_NetSearch = World.GetOrCreateSystemManaged<Game.Net.SearchSystem>();
             m_PrefabSystem = World.GetOrCreateSystemManaged<PrefabSystem>();
             m_TreePrefabQuery = GetEntityQuery(ComponentType.ReadOnly<TreeData>(), ComponentType.ReadOnly<PrefabData>());
-            m_BuildingPrefabQuery = GetEntityQuery(ComponentType.ReadOnly<BuildingData>(), ComponentType.ReadOnly<PrefabData>());
             // Job reflection data and JIT before the first Schedule (the SkiLodgeParkingSystem precedent). Schedules nothing.
             IJobParallelForExtensions.EarlyJobInit<HeightsJob>();
             IJobExtensions.EarlyJobInit<SnapshotJob>();
@@ -490,6 +527,8 @@ namespace SkiResortMod.Systems
             m_Shown.Clear();
             m_Off = false;   // a failure is per load: the next city tries again
             m_PrefabsRead = false;   // prefab sets can change between loads (asset packs)
+            if (mode.IsGame())
+                StartWarm();   // P3a: the schedule path compiled on a worker thread, once per process
             Dispose();
             Revision++;
         }
@@ -689,14 +728,12 @@ namespace SkiResortMod.Systems
 
         private void Schedule()
         {
+            if (!PrepStep())
+                return;   // P3a: the texture, the prefabs and the buffers each on a frame of their own first (PanoramaSystem.Warm)
             long t0 = Stopwatch.GetTimestamp();
-            if (!EnsureTexture())
-                return;
             TerrainHeightData hd = m_Terrain.GetHeightData();
             if (!hd.isCreated)
                 return;   // no heightmap on the CPU yet (a load in progress): the wish stays, the next frame tries again
-            ReadPrefabs();
-            Allocate();
             m_HasWanted = false;
             m_WantedNow = false;
             m_Flight.CopyFrom(m_Wanted);
@@ -734,6 +771,7 @@ namespace SkiResortMod.Systems
             m_Terrain.AddCPUHeightReader(heights);
             h = new StampJob { T = m_Stamps, K = 1 }.Schedule(heights);
             NativeQuadTree<Entity, QuadTreeBoundsXZ> search = m_ObjectSearch.GetStaticSearchTree(readOnly: true, out JobHandle searchDeps);
+            NativeQuadTree<Entity, QuadTreeBoundsXZ> netSearch = m_NetSearch.GetNetSearchTree(readOnly: true, out JobHandle netDeps);
             JobHandle snap = new SnapshotJob
             {
                 Search = search,
@@ -744,11 +782,18 @@ namespace SkiResortMod.Systems
                 Geometry = GetComponentLookup<ObjectGeometryData>(true),
                 TreePrefabs = m_TreePrefabs,
                 Lodges = m_Lodges,
+                NetSearch = netSearch,
+                Curves = GetComponentLookup<Game.Net.Curve>(true),
+                Roads = GetComponentLookup<Game.Net.Road>(true),
+                RoadPrefabs = GetComponentLookup<RoadData>(true),
+                NetGeometry = GetComponentLookup<NetGeometryData>(true),
                 Main = main,
                 OutTrees = m_L.InTrees.L,
                 OutBuildings = m_L.Buildings.L,
-            }.Schedule(JobHandle.CombineDependencies(h, searchDeps, Dependency));
+                OutRoads = m_L.RoadPts.L,
+            }.Schedule(JobHandle.CombineDependencies(h, JobHandle.CombineDependencies(searchDeps, netDeps), Dependency));
             m_ObjectSearch.AddStaticSearchTreeReader(snap);
+            m_NetSearch.AddNetSearchTreeReader(snap);
             Dependency = snap;   // the only job with component lookups: the systems writing those types wait for it alone
             h = new StampJob { T = m_Stamps, K = 2 }.Schedule(snap);
             h = new PrepareJob { W = m_L, S = m_State }.Schedule(h);
@@ -822,6 +867,7 @@ namespace SkiResortMod.Systems
             double uploadMs = Ms(Stopwatch.GetTimestamp() - t0);
             ShownLines = m_L.OvLines.L.AsArray().ToArray();
             ShownSpots = m_L.OvSpots.L.AsArray().ToArray();
+            ShownAzDeg = st.AzDeg;
             m_Shown.CopyFrom(m_Flight);
             m_HasShown = true;
             Revision++;
@@ -830,9 +876,10 @@ namespace SkiResortMod.Systems
                 stages.Append(k > 1 ? ", " : "").Append(s_Stages[k - 1]).Append(' ').Append(Ms(m_Stamps[k] - m_Stamps[k - 1]).ToString("F1", System.Globalization.CultureInfo.InvariantCulture));
             Mod.Log.Info(FormattableString.Invariant(
                 $"{Tag} [cost] built {Px} px at az {st.AzDeg:F0}: {m_L.InTrees.L.Length} trees read ({st.TreesSuppressed} cut, {st.FillersAdded} fillers, {st.TreesDrawn} drawn), ") +
-                FormattableString.Invariant($"{m_L.Buildings.L.Length} buildings, {m_L.Trails.L.Length} trails, {m_L.Lifts.L.Length} lifts; ") +
+                FormattableString.Invariant($"{m_L.Buildings.L.Length} buildings, {RoadCount()} road edges, {m_L.Trails.L.Length} trails, {m_L.Lifts.L.Length} lifts; ") +
                 FormattableString.Invariant($"worker ms: {stages}; wall {Ms(m_Stamps[s_Stages.Length] - m_Stamps[0]):F0} ms over {UnityEngine.Time.frameCount - m_InFlightFrame} frame(s); ") +
-                FormattableString.Invariant($"main thread: schedule {m_ScheduleMs:F2} ms, upload {uploadMs:F2} ms"));
+                FormattableString.Invariant($"main thread: schedule {m_ScheduleMs:F2} ms, upload {uploadMs:F2} ms") + PrepText());
+            LogWarm();
         }
 
         // ---- buffers, prefabs, the texture ---------------------------------------------------------------------------------------------
@@ -860,7 +907,7 @@ namespace SkiResortMod.Systems
                 Img = new PanoLC { L = new NativeList<float3>(0, Allocator.Persistent) },
                 Items = LI<PanoItem>(),
                 Line = LF(), Geo = LF(), GeoIdx = LF(), Cuts = LF(),
-                OvLines = LF(), OvSpots = LF(),
+                OvLines = LF(), OvSpots = LF(), RoadPts = LF(),
             };
             m_State = new NativeArray<PanoramaState>(1, Allocator.Persistent);
             m_Pixels = new NativeArray<uint>(Px * Px, Allocator.Persistent);
@@ -888,7 +935,7 @@ namespace SkiResortMod.Systems
             Img = new PanoAC { A = m_L.Img.L.AsDeferredJobArray() },
             Items = AI(m_L.Items),
             Line = AF(m_L.Line), Geo = AF(m_L.Geo), GeoIdx = AF(m_L.GeoIdx), Cuts = AF(m_L.Cuts),
-            OvLines = AF(m_L.OvLines), OvSpots = AF(m_L.OvSpots),
+            OvLines = AF(m_L.OvLines), OvSpots = AF(m_L.OvSpots), RoadPts = AF(m_L.RoadPts),
         };
 
         private static void Free<T>(PanoLI<T> l) where T : unmanaged
@@ -920,7 +967,7 @@ namespace SkiResortMod.Systems
             if (m_L.Img.L.IsCreated) m_L.Img.L.Dispose();
             Free(m_L.Items);
             Free(m_L.Line); Free(m_L.Geo); Free(m_L.GeoIdx); Free(m_L.Cuts);
-            Free(m_L.OvLines); Free(m_L.OvSpots);
+            Free(m_L.OvLines); Free(m_L.OvSpots); Free(m_L.RoadPts);
             if (m_State.IsCreated) m_State.Dispose();
             if (m_Pixels.IsCreated) m_Pixels.Dispose();
             if (m_Stamps.IsCreated) m_Stamps.Dispose();
@@ -961,16 +1008,20 @@ namespace SkiResortMod.Systems
                     m_TreePrefabs[e] = tp;
                     conifers += tp.Conifer;
                 }
-            using (NativeArray<Entity> prefabs = m_BuildingPrefabQuery.ToEntityArray(Allocator.Temp))
-                foreach (Entity e in prefabs)
-                    if (m_PrefabSystem.TryGetPrefab(e, out PrefabBase prefab) && prefab != null && IsLodge(prefab.name))
-                        m_Lodges.Add(e);
+            // P3a: the catalog's sets (lodges, schools, the resort gate: the 7 kinds the name scan found) instead of a name scan over every
+            // building prefab on the first build's frame
+            SkiPrefabCatalogSystem catalog = World.GetExistingSystemManaged<SkiPrefabCatalogSystem>();
+            if (catalog != null)
+            {
+                foreach (Entity e in catalog.LodgePrefabSet)
+                    m_Lodges.Add(e);
+                foreach (Entity e in catalog.SchoolPrefabSet)
+                    m_Lodges.Add(e);
+                foreach (Entity e in catalog.SignPrefabSet)
+                    m_Lodges.Add(e);
+            }
             Mod.Log.Info($"{Tag} prefabs: {m_TreePrefabs.Count()} tree kinds ({conifers} conifer), {m_Lodges.Count()} lodge kinds");
         }
-
-        /// <summary>The painting's lodge scale (PanoramaRules.LodgeScale): the resort's lodges, school and gate (the Corwen export's kinds).</summary>
-        private static bool IsLodge(string name) =>
-            name != null && name.StartsWith("Ski", StringComparison.Ordinal) && (name.Contains("Lodge") || name.Contains("School") || name.Contains("Gate"));
 
         /// <summary>The texture and the live:// name, made on the first request. False after a failure (logged once).</summary>
         private bool EnsureTexture()
@@ -1001,6 +1052,16 @@ namespace SkiResortMod.Systems
         /// <summary>NoInlining: a missing Colossal.UI member after a game patch throws here, inside EnsureTexture's try (PIPELINE section 7).</summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
         private void BindLive() => TrailMapLiveImage.Shared.Bind(TrailMapLiveImage.PanoramaName, m_Texture);
+
+        /// <summary>The road edges the last snapshot kept (RoadPts records).</summary>
+        private int RoadCount()
+        {
+            int n = 0;
+            NativeList<float> r = m_L.RoadPts.L;
+            for (int at = 0; at + 2 < r.Length; at += 3 + 3 * (int)r[at])
+                n++;
+            return n;
+        }
 
         private static double Ms(long ticks) => ticks * 1000.0 / Stopwatch.Frequency;
     }

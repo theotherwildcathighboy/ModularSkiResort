@@ -96,6 +96,15 @@ namespace PanoramaBatch
             ("Summit Patrol", "hut", 600, 64, 11, 9, 6, 30),
         };
 
+        /// <summary>T344 (P3a): synthetic major roads in map units (the fixture is invented, so a road is too): the valley road in front of
+        /// the base with a spur to the lodge, and a highway farther down the valley.</summary>
+        private static readonly (float w, bool highway, float[] pts)[] Roads =
+        {
+            (18f, false, new float[] { -260, 1070, 40, 1052, 300, 1022, 470, 1004, 640, 1008, 860, 1030, 1120, 1058, 1400, 1090 }),
+            (12f, false, new float[] { 470, 1004, 520, 985, 555, 972 }),
+            (26f, true, new float[] { -500, 1290, -100, 1262, 300, 1238, 700, 1232, 1100, 1246, 1500, 1272 }),
+        };
+
         private static readonly float[] GladeMap = { 160, 250, 172, 400, 196, 560 };
 
         public static void Write(string dir)
@@ -196,6 +205,23 @@ namespace PanoramaBatch
                     j.WriteNumber("d", b.d);
                     j.WriteNumber("h", b.h);
                     j.WriteNumber("angleDeg", b.ang);
+                    j.WriteEndObject();
+                }
+                j.WriteEndArray();
+                j.WriteStartArray("roads");
+                foreach (var rd in Roads)
+                {
+                    j.WriteStartObject();
+                    j.WriteNumber("widthM", rd.w);
+                    j.WriteBoolean("highway", rd.highway);
+                    j.WriteStartArray("pts");
+                    for (int i = 0; i + 1 < rd.pts.Length; i += 2)
+                    {
+                        float2 p = M(rd.pts[i], rd.pts[i + 1]);
+                        j.WriteNumberValue(p.x);
+                        j.WriteNumberValue(p.y);
+                    }
+                    j.WriteEndArray();
                     j.WriteEndObject();
                 }
                 j.WriteEndArray();
