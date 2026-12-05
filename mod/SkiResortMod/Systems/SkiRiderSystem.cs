@@ -111,6 +111,7 @@ namespace SkiResortMod.Systems
             // adopted on a lunch seat from a save (lunch over). LunchAskedAt: the line arrival (ReadyAt) a base decision already ran for.
             public Entity LunchStation, LunchBase;
             public bool LunchTop, LunchAdopted, LunchAsked;
+            public bool LunchStuck;   // (critique H2) its fallback release threw: left to the heal (SkiCustodyHeal.NoteLunchOff), no lunch code touches it
             public uint ArriveAt, LunchEnd, LunchSeatedAt, LunchAskedAt;
         }
 

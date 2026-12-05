@@ -38,7 +38,25 @@ namespace SkiResortMod.Systems
         KeepSkier = 1,      // a claimed skier really inside (outside custody): its lunch clock (on) or the 1.0.5 flat share (off) keeps it
         KeepTown = 2,       // a town visitor: vanilla's
         RemoveSkier = 3,    // a claimed skier inside that is not at lunch (on) or not in the 1.0.5 share (off)
-        RemoveStale = 4,    // the citizen is not inside (an ended lunch, a save's leftover, the one-frame vanilla window) or gone
+        RemoveStale = 4,    // (on only) a foreign entry by vanilla's own rule: the citizen is gone, or inside another building
+        RemoveEnded = 5,    // (critique M2/M3) an entry the mod made whose lunch is over (both modes): the mod removes its own entries
+    }
+
+    /// <summary>One member of a party at a lunch decision (SkiLunchRules.PartySeats, critique H1).</summary>
+    public struct LunchMemberIn
+    {
+        public bool InCustody;   // in the custody table or on a ski carrier of ours
+        public bool Lunched;     // lunched today, or at lunch now
+        public bool GoingHome;   // Leaving or HomeWait
+        public bool CanCome;     // can reach this decision's lodge with the party: at this station, on this lift's carriers, or near
+
+        public LunchMemberIn(bool inCustody, bool lunched, bool goingHome, bool canCome)
+        {
+            InCustody = inCustody;
+            Lunched = lunched;
+            GoingHome = goingHome;
+            CanCome = canCome;
+        }
     }
 
     /// <summary>One lodge as the link rule sees it.</summary>
@@ -263,6 +281,31 @@ namespace SkiResortMod.Systems
         /// <summary>A party's lunch decision made at <paramref name="decidedAt"/> still holds (wrap-safe, MemoFrames).</summary>
         public static bool MemoHolds(uint decidedAt, uint now) => (int)(now - decidedAt) >= 0 && (int)(now - decidedAt) < (int)MemoFrames;
 
+        /// <summary>The seats a party lunch needs (critique H1): the members that still need lunch (in custody, not lunched today, not going
+        /// home) and can come. <paramref name="together"/>: every member that needs lunch can come. The caller decides only when together
+        /// (critique M1: a family lunches as one or not at all, so lunch splits no family). At least 1 (the decider).</summary>
+        public static int PartySeats(IReadOnlyList<LunchMemberIn> members, out bool together)
+        {
+            int n = 0;
+            together = true;
+            for (int i = 0; i < members.Count; i++)
+            {
+                LunchMemberIn m = members[i];
+                if (!m.InCustody || m.Lunched || m.GoingHome)
+                    continue;
+                if (m.CanCome)
+                    n++;
+                else
+                    together = false;
+            }
+            return math.max(1, n);
+        }
+
+        /// <summary>A member may join its party's lunch only when the party's end, its walk back and one ride end at or before its own
+        /// deadline (critique M4: the day guard of a joiner).</summary>
+        public static bool JoinGuard(uint end, uint walkBackFrames, uint rideFrames, uint deadline) =>
+            AtOrAfter(deadline, end + walkBackFrames + rideFrames);
+
         /// <summary>A member arriving at the lodge at <paramref name="arriveAt"/> joins its party's lunch that ends at <paramref name="end"/>
         /// only when it sits at least MinJoinFrames.</summary>
         public static bool JoinMemo(uint arriveAt, uint end) => AtOrAfter(end, arriveAt + MinJoinFrames);
@@ -302,9 +345,9 @@ namespace SkiResortMod.Systems
         public static bool MayDecide(bool on, bool failed) => on && !failed;
 
         /// <summary>A lunch in custody ends now: the feature is off or failed (the drain), it was adopted from a save (lunch over at a load),
-        /// its end frame passed, or the watchdog (LunchMaxFrames since it sat down).</summary>
-        public static bool MustEnd(bool on, bool failed, bool adopted, uint now, uint end, uint seatedAt) =>
-            !MayDecide(on, failed) || adopted || AtOrAfter(now, end) || (int)(now - seatedAt) >= (int)LunchMaxFrames;
+        /// its end frame passed, the watchdog (LunchMaxFrames since it sat down), or (critique M4) its own deadline passed.</summary>
+        public static bool MustEnd(bool on, bool failed, bool adopted, uint now, uint end, uint seatedAt, bool pastDeadline = false) =>
+            !MayDecide(on, failed) || adopted || pastDeadline || AtOrAfter(now, end) || (int)(now - seatedAt) >= (int)LunchMaxFrames;
 
         /// <summary>A party memo is kept only while the feature is on.</summary>
         public static bool KeepMemo(bool on, bool failed) => MayDecide(on, failed);
@@ -315,18 +358,22 @@ namespace SkiResortMod.Systems
     public static class LunchBufferRule
     {
         /// <summary>One entry. <paramref name="on"/>: the lunch break is on. <paramref name="lunchingHere"/>: its citizen is at lunch at this
-        /// lodge (in custody). <paramref name="citizenExists"/>: the citizen still has its Citizen component. <paramref name="inside"/>: its
-        /// CurrentBuilding is this lodge. <paramref name="claimed"/>: a claimed day skier. <paramref name="clockAtLunch"/>: the skier's
-        /// lunch clock says "at lunch" (SkiLunchRules.ClockAtLunch). <paramref name="flatKeep"/>: the 1.0.5 flat share keeps it
-        /// (SkiDayRules.LunchKeep). Off with every entry inside, the answer equals the 1.0.5 job (ResortBatch LB-3).</summary>
-        public static LunchBufferAct Classify(bool on, bool lunchingHere, bool citizenExists, bool inside, bool claimed, bool clockAtLunch,
-                                              bool flatKeep)
+        /// lodge (in custody). <paramref name="ours"/>: the mod made this entry (a lunch added this load, or one just ended or adopted).
+        /// <paramref name="citizenExists"/>: the citizen still has its Citizen component. <paramref name="hasBuilding"/>: it has a
+        /// CurrentBuilding, <paramref name="inside"/>: that is this lodge. <paramref name="claimed"/>: a claimed day skier.
+        /// <paramref name="clockAtLunch"/>: its lunch clock says "at lunch" (SkiLunchRules.ClockAtLunch). <paramref name="flatKeep"/>: the
+        /// 1.0.5 flat share keeps it (SkiDayRules.LunchKeep).
+        /// Critique M2: the mod removes its own entries in both modes. A foreign entry goes only by vanilla's own rule (citizen gone, or
+        /// inside another building), only while on. An entry with no CurrentBuilding stays (vanilla's load cleanup keeps it too). Off, a
+        /// foreign entry gets exactly the 1.0.5 rule (ResortBatch LB-3, LB-8).</summary>
+        public static LunchBufferAct Classify(bool on, bool lunchingHere, bool ours, bool citizenExists, bool hasBuilding, bool inside,
+                                              bool claimed, bool clockAtLunch, bool flatKeep)
         {
-            if (!citizenExists)
-                return LunchBufferAct.RemoveStale;
-            if (on && lunchingHere)
+            if (on && lunchingHere && citizenExists)
                 return LunchBufferAct.KeepLunch;
-            if (!inside)
+            if (ours)
+                return LunchBufferAct.RemoveEnded;
+            if (on && (!citizenExists || (hasBuilding && !inside)))
                 return LunchBufferAct.RemoveStale;
             if (claimed)
                 return (on ? clockAtLunch : flatKeep) ? LunchBufferAct.KeepSkier : LunchBufferAct.RemoveSkier;
@@ -334,17 +381,21 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Whether an act removes the entry.</summary>
-        public static bool Removes(LunchBufferAct act) => act == LunchBufferAct.RemoveSkier || act == LunchBufferAct.RemoveStale;
+        public static bool Removes(LunchBufferAct act) =>
+            act == LunchBufferAct.RemoveSkier || act == LunchBufferAct.RemoveStale || act == LunchBufferAct.RemoveEnded;
 
         /// <summary>A lunch skier not in the buffer is added once per stay: <paramref name="addedStay"/> is the stay it was last added for
         /// (0 = never), <paramref name="stay"/> this stay. An entry vanilla removed during the stay is not added again (R9 SIM report H).</summary>
         public static bool AddLunch(bool on, bool present, uint addedStay, uint stay) => on && !present && addedStay != stay;
 
         /// <summary>A claimed skier inside a lodge that its rule keeps (<paramref name="keep"/>: its lunch clock when the lunch break is on,
-        /// the 1.0.5 flat share when off) and that is not listed is listed again (no counter bump: vanilla counted its arrival), only while
-        /// the lodge has a free seat. Off, this brings the 1.0.5 share back after the switch (an "on" pass removed the rest); with the share
-        /// kept all along it finds nobody, so off stays the 1.0.5 job (ResortBatch LB-3, LB-5).</summary>
+        /// the 1.0.5 flat share in the restore pass) and that is not listed is listed again (no counter bump: vanilla counted its arrival),
+        /// only while the lodge has a free seat. The job asks this while on, and once in the first off pass after an on pass (RestorePass):
+        /// that brings the 1.0.5 share back after the switch. Off all along, it is never asked: off is the 1.0.5 job (LB-7).</summary>
         public static bool AddBack(bool inside, bool present, bool lunchingAnywhere, bool keep, int listed, int seats) =>
             inside && !present && !lunchingAnywhere && keep && seats > 0 && listed < seats;
+
+        /// <summary>The job adds back this pass: while on, and in the first off pass after an on pass (the 1.0.5 share restored once).</summary>
+        public static bool AddsBack(bool on, bool lastPassOn) => on || lastPassOn;
     }
 }

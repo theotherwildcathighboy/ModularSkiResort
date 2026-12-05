@@ -38,6 +38,7 @@
 // - R10-LATE    a member that cannot come in time leaves at once (regroupUnreachable, no timeout): still on its way to the closed lift
 //               when the walk alone is over the cap, or ready at the new line after the cap (HereLate). A held member that never comes
 //               still ends at the cap (the guard).
+// T351a (critique M1, in R9-REROUTE's table): a member on a lunch seat is AtLunch: ignored by the gate, never dropped as unreachable.
 
 using System;
 using System.Collections.Generic;
@@ -322,6 +323,14 @@ namespace LiftBatch
                     "ViaClosed (in time over the closed line) waits, HereLate (ready after the cap) drops");
             s_Check(SkiPartyRules.GateActOf(MemberPlace.Gone) == GateAct.Leave && SkiPartyRules.GateActOf(MemberPlace.GoingHome) == GateAct.Ignore &&
                     SkiPartyRules.GateActOf(MemberPlace.ReadyHere) == GateAct.Ready, W, "gone, going home and ready act as before");
+            // T351a (critique M1): a member on a lunch seat is AtLunch (ignored, never dropped, never a lap-away regroupUnreachable);
+            // going home wins over it
+            s_Check(SkiPartyRules.PlaceOf(false, true, false, false, false, false, 0f, false, atLunch: true) == MemberPlace.AtLunch &&
+                    SkiPartyRules.GateActOf(MemberPlace.AtLunch) == GateAct.Ignore, W, "at lunch: AtLunch, ignored");
+            s_Check(SkiPartyRules.PlaceOf(false, true, true, false, false, false, 0f, false, atLunch: true) == MemberPlace.GoingHome, W,
+                    "at lunch and going home: GoingHome");
+            s_Check(SkiPartyRules.PlaceOf(true, true, false, false, true, false, 0f, false, atLunch: true) == MemberPlace.ReadyHere, W,
+                    "ready here wins over the lunch flag");
             // TimedPlace during a hold: only the three places that cannot reach directly are looked at again
             uint now = at0, dl = SkiPartyRules.WaitDeadline(now), walk = SkiLiftDayRules.WalkFrames(100f);
             s_Check(SkiPartyRules.TimedPlace(MemberPlace.OtherLine, 0u, now, dl, true, 0u, walk) == MemberPlace.ViaClosed, W,

@@ -13,6 +13,10 @@
 // - LU-7 the party memo: holds for MemoFrames (= SkiPartyRules.CacheFrames), wrap-safe; a member joins only with MinJoinFrames left.
 // - LU-8 the off plan (T350-OFF pattern): off or failed -> no decision, no memo, every lunch must end; on: only the end frame, an
 //        adoption or the watchdog (LunchMaxFrames) end it. ClockAtLunch agrees with the custody draw.
+// - LU-9 PartySeats (critique H1): only members that still need lunch and can come take a seat; lunched, going home and out-of-custody
+//        members take none; one that needs lunch and cannot come makes the party not together (no decision: M1). At least 1.
+// - LU-10 JoinGuard (critique M4): a joiner needs the party's end + walk back + one ride at or before its own deadline; wrap-safe.
+// - LU-11 MustEnd with the rider's own deadline past (critique M4): ends at once, on or off.
 
 using System;
 using System.Collections.Generic;
@@ -36,6 +40,9 @@ namespace LiftBatch
             Lu6EndRoute();
             Lu7Memo();
             Lu8Off();
+            Lu9PartySeats();
+            Lu10JoinGuard();
+            Lu11PastDeadline();
             s_Check = null;
         }
 
@@ -255,6 +262,60 @@ namespace LiftBatch
                 }
             }
             s_Check(at > 0 && notTaker > 0, W, "both kinds seen");
+        }
+
+        private static void Lu9PartySeats()
+        {
+            const string W = "lunch/LU-9";
+            // the critique's case: a family of 5, 3 lunched today, 2 here: 2 seats (the old count reserved 5, 3 of them phantom)
+            var fam = new List<LunchMemberIn>
+            {
+                new LunchMemberIn(true, false, false, true),
+                new LunchMemberIn(true, false, false, true),
+                new LunchMemberIn(true, true, false, true),
+                new LunchMemberIn(true, true, false, false),
+                new LunchMemberIn(true, true, false, false),
+            };
+            s_Check(SkiLunchRules.PartySeats(fam, out bool together) == 2 && together, W, "5 with 3 lunched: 2 seats, together");
+            // one that needs lunch is a lap away: the party is not together (no decision), its seat is not counted
+            fam[1] = new LunchMemberIn(true, false, false, false);
+            s_Check(SkiLunchRules.PartySeats(fam, out together) == 1 && !together, W, "a member a lap away: not together");
+            // going home and out of custody take no seat and do not split
+            var home = new List<LunchMemberIn>
+            {
+                new LunchMemberIn(true, false, false, true),
+                new LunchMemberIn(true, false, true, false),
+                new LunchMemberIn(false, false, false, false),
+                new LunchMemberIn(true, false, false, true),
+            };
+            s_Check(SkiLunchRules.PartySeats(home, out together) == 2 && together, W, "going home / out of custody: no seat, together");
+            s_Check(SkiLunchRules.PartySeats(new List<LunchMemberIn>(), out together) == 1 && together, W, "empty: the decider alone");
+            var all = new List<LunchMemberIn>();
+            for (int i = 0; i < 6; i++)
+                all.Add(new LunchMemberIn(true, false, false, true));
+            s_Check(SkiLunchRules.PartySeats(all, out together) == 6 && together, W, "6 that can come: 6");
+        }
+
+        private static void Lu10JoinGuard()
+        {
+            const string W = "lunch/LU-10";
+            uint end = 500000u, back = 900u, ride = 1200u;
+            s_Check(SkiLunchRules.JoinGuard(end, back, ride, end + back + ride), W, "deadline exactly at the return");
+            s_Check(SkiLunchRules.JoinGuard(end, back, ride, end + back + ride + 5000u), W, "deadline after");
+            s_Check(!SkiLunchRules.JoinGuard(end, back, ride, end + back + ride - 1u), W, "deadline one frame early");
+            s_Check(!SkiLunchRules.JoinGuard(end, back, ride, end), W, "deadline at the party's end");
+            uint wrapEnd = uint.MaxValue - 1000u;
+            s_Check(SkiLunchRules.JoinGuard(wrapEnd, back, ride, wrapEnd + back + ride + 10u), W, "wrap-safe after");
+            s_Check(!SkiLunchRules.JoinGuard(wrapEnd, back, ride, wrapEnd + 10u), W, "wrap-safe early");
+        }
+
+        private static void Lu11PastDeadline()
+        {
+            const string W = "lunch/LU-11";
+            uint now = 100000u, end = now + 5000u, seated = now - 1000u;
+            s_Check(SkiLunchRules.MustEnd(true, false, false, now, end, seated, pastDeadline: true), W, "on: past its deadline ends at once");
+            s_Check(!SkiLunchRules.MustEnd(true, false, false, now, end, seated, pastDeadline: false), W, "on: before its deadline goes on");
+            s_Check(SkiLunchRules.MustEnd(false, false, false, now, end, seated, pastDeadline: true), W, "off: ends");
         }
     }
 }
