@@ -2,7 +2,9 @@
 // its price stay as in 1.0.x (SkiMoneyRules.LessonsTaken / LessonsPaid in the Burst TicketJob, the LessonShare setting, a working school).
 // New: a RESIDENT arrival (one citizen, from the leisure scan) whose lesson was paid raises that citizen's SkiAbility on the main thread
 // after the job (ApplyAbility): read-modify-write through SkiAbility.WithLesson (spare rule), added on the first lesson
-// (SkiAbilityRules.AfterLesson: fewer points the better the skier, half for a second lesson in the same season, none at the top of black).
+// (SkiAbilityRules.AfterLesson: fewer points the better the skier, half for a second lesson in the same season, none at the top of black;
+// T331: YouthLessonScale more for a child or teen, and the start by origin, the same as SkiCarrierSystem.SkillOf). No age gate: a child or
+// teen who arrives alone at a working school takes lessons like an adult (children reach the resort on foot only, SkiDayRules.ClassOf).
 // Tourists and game-sent parties get no progress: theirs leaves town with them. The next top handoff of the citizen reads it
 // (SkiCarrierSystem.SkillOf); a skier on a run keeps the skill frozen on its carrier.
 // LOG DISCIPLINE: "Lessons [ability] first" once per load, the counts in the existing ticket summary line.
@@ -40,10 +42,13 @@ namespace SkiResortMod.Systems
                     continue;
                 Citizen c = em.GetComponentData<Citizen>(citizen);
                 uint hash = SkiCarrierRules.SkierHash(c.m_PseudoRandom, c.m_BirthDay);
-                int start = SkiAbilityRules.StartSkill(hash, (byte)c.GetAge());
+                byte age = (byte)c.GetAge();
                 bool has = em.HasComponent<SkiAbility>(citizen);
                 SkiAbility before = has ? em.GetComponentData<SkiAbility>(citizen) : SkiAbility.New();
-                int next = SkiAbilityRules.AfterLesson(start, before.m_Skill, before.m_SeasonKey, season);
+                // the same start as SkiCarrierSystem.SkillOf (T331: by origin); a child or teen learns faster (YouthLessonScale)
+                byte origin = SkiAbilityRules.OriginOf((c.m_State & CitizenFlags.Tourist) != 0, before.Local);
+                int start = SkiAbilityRules.StartSkill(hash, age, origin, before.m_Skill);   // the elderly nudge only without progress
+                int next = SkiAbilityRules.AfterLesson(start, before.m_Skill, before.m_SeasonKey, season, age);
                 SkiAbility after = before.WithLesson(next, season);
                 if (has)
                     em.SetComponentData(citizen, after);
@@ -53,20 +58,24 @@ namespace SkiResortMod.Systems
                     m_AbilityAdded++;
                 }
                 m_AbilityLessons++;
-                int was = SkiAbilityRules.Effective(start, before.m_Skill), now = SkiAbilityRules.Effective(start, next);
+                int was = SkiAbilityRules.SkillOf(hash, age, origin, before.m_Skill), now = SkiAbilityRules.SkillOf(hash, age, origin, next);
                 if (SkiAbilityRules.TierOf(now) > SkiAbilityRules.TierOf(was))
                     m_AbilityTierUps++;
                 if (!m_AbilityFirstLogged)
                 {
                     m_AbilityFirstLogged = true;
                     Mod.Log.Info($"Lessons [ability] first: resident {citizen.Index}:{citizen.Version} took a lesson: skill {was} -> {now} " +
-                                 $"(tier {SkiAbilityRules.TierOf(was)} -> {SkiAbilityRules.TierOf(now)}; start {start} from the citizen hash and age " +
-                                 $"group, progress {before.m_Skill} -> {next}, season {season}{(before.m_SeasonKey == season ? ", a second lesson this season" : "")}); " +
+                                 $"(tier {SkiAbilityRules.TierOf(was)} -> {SkiAbilityRules.TierOf(now)}; start {start} from the citizen hash, age " +
+                                 $"group {age} and origin {origin}, progress {before.m_Skill} -> {next}, season {season}{(before.m_SeasonKey == season ? ", a second lesson this season" : "")}); " +
                                  "saved on the citizen (SkiAbility), read at its next lift top");
                 }
             }
             m_LessonTakers.Clear();
         }
+
+        /// <summary>The season key of the last ticket batch (0 until the first batch after a load). SkiCarrierSystem's practice (T332) counts
+        /// in it: a skier who finishes a day arrived through a ticket batch of that season.</summary>
+        internal int SeasonKeyNow => m_JobSeasonKey;
 
         private void AbilityOnLoad()
         {

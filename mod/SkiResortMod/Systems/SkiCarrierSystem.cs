@@ -542,6 +542,7 @@ namespace SkiResortMod.Systems
                         Schedule(dt);
                     m_Sections.Lap(SecSchedule);
                 }
+                ApplyPractice();   // T332: once per finished skier per day, after HandleEvents released them
                 PushTraffic();
                 if (m_Frame % SummaryEveryFrames == 0 && m_States.Length > 0)
                     Mod.Log.Info($"Skiers: {m_States.Length} on the runs; started {m_Started}, laps {m_Laps}, home {m_Home} ({m_DeadEnd} at a run that " +

@@ -26,6 +26,10 @@ namespace SkiResortMod.Systems
         /// <summary>The bit. Fails open when the writers are unreliable.</summary>
         public static bool Present => Unknown || Signs > 0 || Runs > 0 || Trails > 0 || Lifts > 0;
 
+        /// <summary>The bit without failing open: something of ours was counted. For writers of saved facts (SkiNewbornSystem's Local mark)
+        /// that must not act on a guess.</summary>
+        public static bool Counted => Signs > 0 || Runs > 0 || Trails > 0 || Lifts > 0;
+
         private static int s_Logged = -1;   // -1 nothing logged this load, 0 "no", 1 "yes"
         private static bool s_CensusLogged;  // the first SetLifts of this load has logged its line
 

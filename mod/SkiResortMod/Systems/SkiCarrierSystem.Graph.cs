@@ -567,6 +567,7 @@ namespace SkiResortMod.Systems
                     m_TransferRefused++;
                     break;
             }
+            NotePractice(c.Body);   // T332: the skier's day on the hill is done: one practice day (applied after the events)
             m_Riders.ReleaseFromCarrier(c.Body, c.Carrier, c.Base);
             m_Home++;
             return false;

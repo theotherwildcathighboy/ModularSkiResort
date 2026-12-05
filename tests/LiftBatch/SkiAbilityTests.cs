@@ -1,7 +1,8 @@
 // SkiAbilityTests - a skier's ability, lessons, run choice and boarders (1.1 S2, SkiAbilityRules.cs). Where-tags `ability/SA-n`.
 // - SA-1  S1a compatibility: an adult with no lessons has exactly SkiCarrierRules.TierOf's tier (196,608 hashes), its skill inside the tier.
-// - SA-2  the mix: adults within 1 point of green 20 / blue 60 / black 15 / double 5; a population of 10 % children, 10 % teens, 65 % adults
-//         and 15 % elderly within 5 points; children and the elderly start lower than adults on average, teens higher.
+// - SA-2  the mix by who the skier is (T331), each within 1 point: adults (residents and tourists) green 20 / blue 60 / black 15 / double 5;
+//         resident children and teens who moved here 45 / 50 / 5 / 0; tourist children and teens 35 / 45 / 19 / 1; grew up here (any age)
+//         85 / 15 / 0 / 0. Children, teens and the elderly who moved here start lower than adults on average.
 // - SA-3  the line: LineOf's tier is the skill's; |lane| + amplitude <= 1 for every skier and boarder; boarders turn wider and longer;
 //         the speed rises with the place inside the tier.
 // - SA-4  lean caps 15 / 19 / 23 / 25 deg by tier, never past 32.
@@ -18,6 +19,19 @@
 // - SA-10 the pick seed: one skier at a top with two equal runs uses both over 200 laps (no saved RNG; the frame window draws again).
 // - SA-11 lesson points: falling with skill, 0 at the ceiling, half for a second lesson in a season, AfterLesson never lowers the progress.
 // - SA-12 the transfer weight is TransferShare of a run's; above the ceiling 0; WeightedPick follows the weights (chi-square-ish bound).
+// - SA-13 the life simulation (T331): a resident who grew up here, 12 days a year, teen at day 21, adult at 36, elderly at 84, one lesson
+//         in the middle of each season it takes one (children and teens at YouthLessonScale). Mid-green with a lesson every season: blue as
+//         a teen, high blue (>= 1600) as an adult, black within two seasons of adulthood; every other season: still blue two seasons into
+//         old age; no lessons: green for life. The table and a cohort by lesson chance per season go to the report.
+// - SA-14 who the skier is (T331): OriginOf (a tourist wins over a Local bit), IsNewborn (only BirthSystem's m_BirthDay 0, a child, no
+//         tourist or commuter flag; an immigrant's age-group code 1-4 is not), youth lessons give YouthLessonScale and never pass the ceiling.
+// - SA-15 aging never undoes lessons (T331 review): for every hash and progress, the skill never falls from child to teen to adult, and with
+//         lesson progress never from adult to elderly (the elderly nudge applies only without progress); a resident blue through lessons
+//         stays blue when it turns elderly.
+// - SA-16 practice (T332): a ski day adds PracticePoints (falling to 0 at the middle of black, youth x1.5), at most PracticeSeasonCap a
+//         season (a new season resets it); a season of daily skiing adds less than one lesson at the same skill; practice alone never
+//         passes the practice ceiling; the life table with daily skiing: practice moves a mid-green adult to blue within 5 seasons, stays
+//         below lessons, and never slows lessons down.
 
 using System;
 using System.Collections.Generic;
@@ -48,6 +62,10 @@ namespace LiftBatch
             Sa10Seed();
             Sa11LessonPoints();
             Sa12Weights();
+            Sa13Life();
+            Sa14Origin();
+            Sa15AgingKeepsLessons();
+            Sa16Practice();
             s_Check = null;
         }
 
@@ -63,51 +81,70 @@ namespace LiftBatch
         private static void Sa1Compat()
         {
             const string W = "ability/SA-1";
-            int n = 0, same = 0, inside = 0;
+            int n = 0, same = 0, inside = 0, touristSame = 0;
             foreach (uint h in Hashes())
             {
                 n++;
                 int s = SkiAbilityRules.StartSkill(h, SkiAbilityRules.AgeAdult);
                 byte t = SkiCarrierRules.TierOf(h);
-                if (SkiAbilityRules.TierOf(s) == t)
+                if (SkiAbilityRules.TierOf(s) == t && s == SkiAbilityRules.StartSkill(h, SkiAbilityRules.AgeAdult, SkiAbilityRules.OriginMovedIn))
                     same++;
                 if (s == SkiAbilityRules.Effective(SkiAbilityRules.BaseSkill(h), 0) && s >= t * 1000 && s <= t * 1000 + 999)
                     inside++;
+                // T331: an adult tourist keeps it too (only children, teens and residents who grew up here have other mixes)
+                if (SkiAbilityRules.StartSkill(h, SkiAbilityRules.AgeAdult, SkiAbilityRules.OriginTourist) == s)
+                    touristSame++;
             }
             s_Check(same == n, W, $"{n - same} of {n} adults with no lessons changed tier against S1a's TierOf");
             s_Check(inside == n, W, $"{n - inside} of {n} adult start skills outside their tier");
-            Report.Add($"SA-1 {same}/{n} adults keep S1a's tier");
+            s_Check(touristSame == n, W, $"{n - touristSame} of {n} adult tourists start elsewhere than a resident adult (T331 keeps adults unchanged)");
+            Report.Add($"SA-1 {same}/{n} adults keep S1a's tier (tourist adults {touristSame}/{n})");
         }
 
         // ---------------------------------------------------------------- SA-2
 
+        // T331: the mix by who the skier is, each within 1 point of its table over 196,608 hashes.
+        private static readonly float[] MixYouthResident = { 0.45f, 0.50f, 0.05f, 0.00f };
+        private static readonly float[] MixYouthTourist = { 0.35f, 0.45f, 0.19f, 0.01f };
+        private static readonly float[] MixLocal = { 0.85f, 0.15f, 0.00f, 0.00f };
+
         private static void Sa2Mix()
         {
             const string W = "ability/SA-2";
-            var adult = new int[4];
-            var pop = new int[4];
+            var groups = new (string Name, byte Age, byte Origin, float[] Want)[]
+            {
+                ("adult moved here", SkiAbilityRules.AgeAdult, SkiAbilityRules.OriginMovedIn, Mix),
+                ("adult tourist", SkiAbilityRules.AgeAdult, SkiAbilityRules.OriginTourist, Mix),
+                ("resident child moved here", SkiAbilityRules.AgeChild, SkiAbilityRules.OriginMovedIn, MixYouthResident),
+                ("resident teen moved here", SkiAbilityRules.AgeTeen, SkiAbilityRules.OriginMovedIn, MixYouthResident),
+                ("tourist child", SkiAbilityRules.AgeChild, SkiAbilityRules.OriginTourist, MixYouthTourist),
+                ("tourist teen", SkiAbilityRules.AgeTeen, SkiAbilityRules.OriginTourist, MixYouthTourist),
+                ("grew up here, child", SkiAbilityRules.AgeChild, SkiAbilityRules.OriginLocal, MixLocal),
+                ("grew up here, adult", SkiAbilityRules.AgeAdult, SkiAbilityRules.OriginLocal, MixLocal),
+                ("grew up here, elderly", SkiAbilityRules.AgeElderly, SkiAbilityRules.OriginLocal, MixLocal),
+            };
             var sum = new double[4];
-            int n = 0, popN = 0;
+            int n = 0;
+            var counts = new int[groups.Length, 4];
             foreach (uint h in Hashes())
             {
                 n++;
-                adult[SkiAbilityRules.TierOf(SkiAbilityRules.StartSkill(h, SkiAbilityRules.AgeAdult))]++;
+                for (int g = 0; g < groups.Length; g++)
+                    counts[g, SkiAbilityRules.TierOf(SkiAbilityRules.StartSkill(h, groups[g].Age, groups[g].Origin))]++;
                 for (byte a = 0; a < 4; a++)
                     sum[a] += SkiAbilityRules.StartSkill(h, a);
-                // a skier population: 10 % children, 10 % teens, 65 % adults, 15 % elderly (by a second hash)
-                uint u = math.hash(new uint2(h, 77u)) % 100u;
-                byte age = u < 10 ? SkiAbilityRules.AgeChild : u < 20 ? SkiAbilityRules.AgeTeen : u < 85 ? SkiAbilityRules.AgeAdult : SkiAbilityRules.AgeElderly;
-                pop[SkiAbilityRules.TierOf(SkiAbilityRules.StartSkill(h, age))]++;
-                popN++;
             }
-            for (int t = 0; t < 4; t++)
+            for (int g = 0; g < groups.Length; g++)
             {
-                s_Check(math.abs(adult[t] / (float)n - Mix[t]) < 0.01f, W, $"adult tier {t} share {adult[t] / (float)n:0.000}, want {Mix[t]}");
-                s_Check(math.abs(pop[t] / (float)popN - Mix[t]) < 0.05f, W, $"population tier {t} share {pop[t] / (float)popN:0.000}, want {Mix[t]} +- 0.05");
+                var share = new float[4];
+                for (int t = 0; t < 4; t++)
+                {
+                    share[t] = counts[g, t] / (float)n;
+                    s_Check(math.abs(share[t] - groups[g].Want[t]) < 0.01f, W, $"{groups[g].Name}: tier {t} share {share[t]:0.000}, want {groups[g].Want[t]} +- 0.01");
+                }
+                Report.Add($"SA-2 {groups[g].Name}: {share[0]:0.000} / {share[1]:0.000} / {share[2]:0.000} / {share[3]:0.000}");
             }
-            s_Check(sum[0] < sum[2] && sum[3] < sum[2] && sum[1] > sum[2], W, "age nudge order: children and elderly below adults, teens above");
-            Report.Add($"SA-2 population mix {pop[0] / (float)popN:0.000} / {pop[1] / (float)popN:0.000} / {pop[2] / (float)popN:0.000} / {pop[3] / (float)popN:0.000} " +
-                       $"(adults {adult[0] / (float)n:0.000} / {adult[1] / (float)n:0.000} / {adult[2] / (float)n:0.000} / {adult[3] / (float)n:0.000})");
+            s_Check(sum[0] < sum[2] && sum[1] < sum[2] && sum[3] < sum[2], W, "start order: children, teens and the elderly who moved here below adults on average");
         }
 
         // ---------------------------------------------------------------- SA-3
@@ -364,7 +401,7 @@ namespace LiftBatch
                             continue;
                         int was = progress[i];
                         int effWas = SkiAbilityRules.Effective(start[i], was);
-                        progress[i] = SkiAbilityRules.AfterLesson(start[i], progress[i], lastSeason[i], seasonKey);
+                        progress[i] = SkiAbilityRules.AfterLesson(start[i], progress[i], lastSeason[i], seasonKey, age[i]);
                         lastSeason[i] = seasonKey;
                         took[i] = true;
                         if (progress[i] < was)
@@ -489,5 +526,278 @@ namespace LiftBatch
                     $"weighted pick shares {count[0] / (float)n:0.000} / {count[1] / (float)n:0.000} / {count[3] / (float)n:0.000}, want 0.1 / 0.3 / 0.6");
             s_Check(SkiAbilityRules.WeightedPick(w, j => false, 4, 1u) == -1, W, "no eligible index: -1");
         }
+
+        // ---------------------------------------------------------------- SA-13 the life simulation (T331)
+
+        private const int DaysPerYear = 12, TeenDay = 21, AdultDay = 36, ElderDay = 84, LessonPhase = 6, LastDay = 132;
+
+        private static byte AgeAt(int day) =>
+            day < TeenDay ? SkiAbilityRules.AgeChild : day < AdultDay ? SkiAbilityRules.AgeTeen : day < ElderDay ? SkiAbilityRules.AgeAdult : SkiAbilityRules.AgeElderly;
+
+        /// <summary>One life of a resident who grew up here: skill at each day (index = day), lessons in the middle of season s (day 12 s + 6)
+        /// when <paramref name="takes"/> says so and the citizen is at least <paramref name="firstDay"/> days old.</summary>
+        private static int[] Life(int start, Func<int, bool> takes, int firstDay)
+        {
+            var skill = new int[LastDay + 1];
+            int progress = 0, last = 0;
+            for (int day = 0; day <= LastDay; day++)
+            {
+                int s = day / DaysPerYear;
+                if (day % DaysPerYear == LessonPhase && day >= firstDay && takes(s))
+                {
+                    progress = SkiAbilityRules.AfterLesson(start, progress, last, s + 1, AgeAt(day));
+                    last = s + 1;
+                }
+                skill[day] = SkiAbilityRules.Effective(start, progress);
+            }
+            return skill;
+        }
+
+        private static int FirstBlack(int[] skill)
+        {
+            for (int d = 0; d < skill.Length; d++)
+                if (SkiAbilityRules.TierOf(skill[d]) >= SkiCarrierRules.TierBlack)
+                    return d;
+            return -1;
+        }
+
+        private static readonly string[] TierName = { "green", "blue", "black", "double black" };
+
+        private static string At(int[] skill, int day) => $"{TierName[SkiAbilityRules.TierOf(skill[day])]} {skill[day]}";
+
+        private static void Sa13Life()
+        {
+            const string W = "ability/SA-13";
+            // the skill just before each birthday (lessons taken before it count)
+            var starts = new (string Name, int Skill)[] { ("low green", 150), ("mid green", 500), ("high green", 850), ("blue (15 %)", 1300) };
+            var plans = new (string Name, Func<int, bool> Takes, int From)[]
+            {
+                ("every season from birth", s => true, 0),
+                ("every other season from birth", s => s % 2 == 0, 0),
+                ("every season from teen (children ski only within 900 m on foot)", s => true, TeenDay),
+                ("none", s => false, 0),
+            };
+            Report.Add($"SA-13 life simulation, grew up here: {DaysPerYear} days a year, teen day {TeenDay}, adult {AdultDay}, elderly {ElderDay}, " +
+                       $"lesson at day 12 s + {LessonPhase}, youth x{SkiAbilityRules.YouthLessonScale}, lesson gain {SkiAbilityRules.LessonGain}");
+            Report.Add("SA-13 | start | lessons | teen (day 21) | adult (day 36) | elderly (day 84) | first black |");
+            foreach (var st in starts)
+                foreach (var pl in plans)
+                {
+                    int[] life = Life(st.Skill, pl.Takes, pl.From);
+                    int black = FirstBlack(life);
+                    Report.Add($"SA-13 | {st.Name} {st.Skill} | {pl.Name} | {At(life, TeenDay)} | {At(life, AdultDay)} | {At(life, ElderDay)} | " +
+                               (black < 0 ? $"never by day {LastDay}" : $"day {black} ({AgeName(black)})") + " |");
+                }
+
+            // the owner's targets, mid green
+            int[] every = Life(500, s => true, 0), other = Life(500, s => s % 2 == 0, 0), none = Life(500, s => false, 0);
+            s_Check(SkiAbilityRules.TierOf(every[TeenDay]) == SkiCarrierRules.TierBlue, W, $"mid green, a lesson every season: {At(every, TeenDay)} as a teen, want blue");
+            s_Check(SkiAbilityRules.TierOf(every[AdultDay]) == SkiCarrierRules.TierBlue && every[AdultDay] >= 1600, W,
+                    $"mid green, a lesson every season: {At(every, AdultDay)} as an adult, want high blue (>= 1600)");
+            int b = FirstBlack(every);
+            s_Check(b > AdultDay && b <= AdultDay + 2 * DaysPerYear, W, $"mid green, a lesson every season: black on day {b}, want within two seasons of adulthood (day {AdultDay}..{AdultDay + 2 * DaysPerYear})");
+            s_Check(SkiAbilityRules.TierOf(other[ElderDay + 2 * DaysPerYear]) == SkiCarrierRules.TierBlue, W,
+                    $"mid green, a lesson every other season: {At(other, ElderDay + 2 * DaysPerYear)} two seasons into old age, want blue (blue for life)");
+            s_Check(SkiAbilityRules.TierOf(none[LastDay]) == SkiCarrierRules.TierGreen, W, $"mid green, no lessons: {At(none, LastDay)} on day {LastDay}, want green");
+            bool rising = true;
+            for (int d = 1; d <= LastDay; d++)
+                rising &= every[d] >= every[d - 1];
+            s_Check(rising && every[LastDay] <= SkiAbilityRules.LessonCeiling, W, "a life's skill never falls and lessons never pass the top of black");
+
+            // a cohort: 20,000 residents who grew up here, starts from MixLocal, a lesson in a season with chance p (by hash)
+            foreach (int from in new[] { 0, TeenDay })
+                foreach (int pct in new[] { 100, 60, 30 })
+                {
+                    var tiers = new int[4];
+                    int n = 20000;
+                    for (int i = 0; i < n; i++)
+                    {
+                        uint h = SkiCarrierRules.SkierHash((ushort)(i * 13 + 7), (short)(i % 2000));
+                        int start = SkiAbilityRules.StartSkill(h, SkiAbilityRules.AgeChild, SkiAbilityRules.OriginLocal);
+                        int[] life = Life(start, s => math.hash(new uint3(h, (uint)s, 0x7E550u)) % 100u < (uint)pct, from);
+                        tiers[SkiAbilityRules.TierOf(life[ElderDay])]++;
+                    }
+                    Report.Add($"SA-13 cohort {n}, lesson chance {pct} % a season from {(from == 0 ? "birth" : "teen")}: at day {ElderDay} " +
+                               $"{tiers[0] * 100.0 / n:0.0} / {tiers[1] * 100.0 / n:0.0} / {tiers[2] * 100.0 / n:0.0} / {tiers[3] * 100.0 / n:0.0} % green / blue / black / double black");
+                    if (from == 0 && pct == 100)
+                        s_Check(tiers[2] > 0 && tiers[3] == 0, W, "a lesson every season from birth takes some locals to black, none to double black");
+                }
+        }
+
+        private static string AgeName(int day) =>
+            day < TeenDay ? "child" : day < AdultDay ? "teen" : day < ElderDay ? $"adult, {(day - AdultDay) / (float)DaysPerYear:0.0} seasons in" : $"elderly, {(day - ElderDay) / (float)DaysPerYear:0.0} seasons in";
+
+        // ---------------------------------------------------------------- SA-14 who the skier is (T331)
+
+        private static void Sa14Origin()
+        {
+            const string W = "ability/SA-14";
+            s_Check(SkiAbilityRules.OriginOf(true, true) == SkiAbilityRules.OriginTourist && SkiAbilityRules.OriginOf(false, true) == SkiAbilityRules.OriginLocal &&
+                    SkiAbilityRules.OriginOf(false, false) == SkiAbilityRules.OriginMovedIn, W, "OriginOf: tourist first, then the Local bit, else moved here");
+            // BirthSystem writes m_BirthDay 0; HouseholdInitializeSystem writes the age-group code 1-4 (adult, child or teen, elderly, adult)
+            s_Check(SkiAbilityRules.IsNewborn(0, SkiAbilityRules.AgeChild, false), W, "a baby (m_BirthDay 0, child) is a newborn");
+            bool immigrant = false;
+            for (short code = 1; code <= 4; code++)
+                immigrant |= SkiAbilityRules.IsNewborn(code, SkiAbilityRules.AgeChild, false);
+            s_Check(!immigrant, W, "an immigrant's age-group code 1-4 must not read as a newborn");
+            s_Check(!SkiAbilityRules.IsNewborn(0, SkiAbilityRules.AgeChild, true) && !SkiAbilityRules.IsNewborn(0, SkiAbilityRules.AgeAdult, false), W,
+                    "a tourist or commuter, or an adult, is never a newborn");
+            // youth lessons: YouthLessonScale of an adult's, and never past the ceiling from anywhere below it
+            int adult = SkiAbilityRules.LessonPoints(600, false), youth = SkiAbilityRules.LessonPoints(600, false, SkiAbilityRules.AgeTeen);
+            s_Check(math.abs(youth - adult * SkiAbilityRules.YouthLessonScale) <= 1f && SkiAbilityRules.LessonPoints(600, false, SkiAbilityRules.AgeElderly) == adult, W,
+                    $"a teen's lesson {youth} pts vs an adult's {adult}: want x{SkiAbilityRules.YouthLessonScale}; the elderly learn like adults");
+            int over = 0;
+            for (int e = 0; e < SkiAbilityRules.LessonCeiling; e += 7)
+                if (e + SkiAbilityRules.LessonPoints(e, false, SkiAbilityRules.AgeChild) > SkiAbilityRules.LessonCeiling)
+                    over++;
+            s_Check(over == 0, W, $"{over} youth lessons passed the lesson ceiling");
+            Report.Add($"SA-14 origins, newborn test, youth lesson {youth} vs adult {adult} pts at skill 600");
+        }
+
+        // ---------------------------------------------------------------- SA-15 aging never undoes lessons (T331 review)
+
+        private static void Sa15AgingKeepsLessons()
+        {
+            const string W = "ability/SA-15";
+            int youthDrops = 0, elderDrops = 0, cases = 0, elderNoProgressLower = 0;
+            foreach (uint h in Hashes())
+                foreach (byte origin in new[] { SkiAbilityRules.OriginMovedIn, SkiAbilityRules.OriginTourist, SkiAbilityRules.OriginLocal })
+                    foreach (int p in new[] { 0, 1, 250, 900, 2000 })
+                    {
+                        cases++;
+                        int child = SkiAbilityRules.SkillOf(h, SkiAbilityRules.AgeChild, origin, p);
+                        int teen = SkiAbilityRules.SkillOf(h, SkiAbilityRules.AgeTeen, origin, p);
+                        int adult = SkiAbilityRules.SkillOf(h, SkiAbilityRules.AgeAdult, origin, p);
+                        int elder = SkiAbilityRules.SkillOf(h, SkiAbilityRules.AgeElderly, origin, p);
+                        if (teen < child || adult < teen)
+                            youthDrops++;
+                        if (p > 0 && elder < adult)
+                            elderDrops++;
+                        if (p == 0 && elder < adult)
+                            elderNoProgressLower++;
+                    }
+            s_Check(youthDrops == 0, W, $"{youthDrops} of {cases} cases fell growing up (child to teen to adult)");
+            s_Check(elderDrops == 0, W, $"{elderDrops} of {cases} cases with lesson progress fell on turning elderly");
+            // the owner's case: a mid-green adult who moved here, blue through two lessons, turns elderly
+            uint hb = 0;
+            foreach (uint h in Hashes())
+                if (SkiAbilityRules.StartSkill(h, SkiAbilityRules.AgeAdult) is int s0 && s0 >= 400 && s0 <= 600) { hb = h; break; }
+            int start = SkiAbilityRules.StartSkill(hb, SkiAbilityRules.AgeAdult);
+            int prog = SkiAbilityRules.AfterLesson(start, 0, 0, 1);
+            prog = SkiAbilityRules.AfterLesson(start, prog, 1, 2);
+            int asAdult = SkiAbilityRules.SkillOf(hb, SkiAbilityRules.AgeAdult, SkiAbilityRules.OriginMovedIn, prog);
+            int asElder = SkiAbilityRules.SkillOf(hb, SkiAbilityRules.AgeElderly, SkiAbilityRules.OriginMovedIn, prog);
+            s_Check(SkiAbilityRules.TierOf(asAdult) == SkiCarrierRules.TierBlue && SkiAbilityRules.TierOf(asElder) == SkiCarrierRules.TierBlue && asElder >= asAdult, W,
+                    $"a resident blue through lessons ({asAdult}) is {asElder} after turning elderly, want blue and not lower");
+            Report.Add($"SA-15 {cases} hash x origin x progress cases: 0 falls growing up, 0 falls on turning elderly with progress; " +
+                       $"without progress the elderly nudge still lowers {elderNoProgressLower} (no lesson to undo); blue through lessons {asAdult} -> elderly {asElder}");
+        }
+
+        // ---------------------------------------------------------------- SA-16 practice (T332, DECISIONS 770)
+
+        /// <summary>Ski days of a season in this model: the winter's days 12 s + 4 .. 12 s + 7 (12 days a year: one game day per month, a
+        /// four-month winter); "daily skiing" skis all of them.</summary>
+        private const int WinterFirst = 4, WinterDays = 4;
+
+        /// <summary>One life with lessons (as Life) and practice: on each ski day (from <paramref name="firstDay"/>) the lesson of the day
+        /// first (day 12 s + 6, when <paramref name="takes"/>), then the day's practice.</summary>
+        private static int[] LifePractice(int start, Func<int, bool> takes, int firstDay, bool skis)
+        {
+            var skill = new int[LastDay + 1];
+            int progress = 0, last = 0, spare = 0;
+            for (int day = 0; day <= LastDay; day++)
+            {
+                int s = day / DaysPerYear, inYear = day % DaysPerYear;
+                bool winter = inYear >= WinterFirst && inYear < WinterFirst + WinterDays && day >= firstDay;
+                if (winter && inYear == LessonPhase && takes(s))
+                {
+                    progress = SkiAbilityRules.AfterLesson(start, progress, last, s + 2030, AgeAt(day));
+                    last = s + 2030;
+                }
+                if (winter && skis)
+                    progress = SkiAbilityRules.AfterPractice(start, progress, spare, s + 2030, AgeAt(day), out spare);
+                skill[day] = SkiAbilityRules.Effective(start, progress);
+            }
+            return skill;
+        }
+
+        private static void Sa16Practice()
+        {
+            const string W = "ability/SA-16";
+            // the rule
+            int prev = int.MaxValue;
+            bool falling = true;
+            for (int e = 0; e <= 4000; e += 25)
+            {
+                int pts = SkiAbilityRules.PracticePoints(e, SkiAbilityRules.AgeAdult);
+                falling &= pts <= prev;
+                prev = pts;
+            }
+            s_Check(falling && SkiAbilityRules.PracticePoints(0, SkiAbilityRules.AgeAdult) == SkiAbilityRules.PracticeGain &&
+                    SkiAbilityRules.PracticePoints(SkiAbilityRules.PracticeCeiling, SkiAbilityRules.AgeAdult) == 0, W,
+                    "practice points fall with the skill: PracticeGain at 0, nothing at the practice ceiling");
+            s_Check(SkiAbilityRules.PracticePoints(0, SkiAbilityRules.AgeTeen) == (int)math.round(SkiAbilityRules.PracticeGain * SkiAbilityRules.YouthLessonScale), W,
+                    "children and teens practice at YouthLessonScale");
+            // the season cap, a new season, an unknown season, another build's spare
+            int p = 0, spare = 0, days = 0;
+            for (int d = 0; d < 50; d++, days++)
+                p = SkiAbilityRules.AfterPractice(500, p, spare, 2031, SkiAbilityRules.AgeAdult, out spare);
+            s_Check(p == SkiAbilityRules.PracticeSeasonCap && SkiAbilityRules.PracticeThisSeason(spare, 2031) == SkiAbilityRules.PracticeSeasonCap, W,
+                    $"50 ski days in one season added {p} pts, want the season cap {SkiAbilityRules.PracticeSeasonCap}");
+            int p2 = SkiAbilityRules.AfterPractice(500, p, spare, 2032, SkiAbilityRules.AgeAdult, out int spare2);
+            s_Check(p2 > p && SkiAbilityRules.PracticeThisSeason(spare2, 2032) == p2 - p && SkiAbilityRules.PracticeThisSeason(spare2, 2031) == 0, W,
+                    "a new season starts a new cap");
+            s_Check(SkiAbilityRules.AfterPractice(500, 300, 77, 0, SkiAbilityRules.AgeAdult, out int keep) == 300 && keep == 77, W,
+                    "an unknown season adds nothing and keeps the spare");
+            s_Check(SkiAbilityRules.PracticeThisSeason(-77, 2031) == 0 && SkiAbilityRules.PracticeThisSeason(2031 * SkiAbilityRules.PracticePack + 900, 2031) == SkiAbilityRules.PracticeSeasonCap, W,
+                    "a negative or over-cap spare reads as nothing / the cap");
+            // practice alone never passes the practice ceiling, and a season of practice adds less than one lesson at the same skill
+            int over = 0, outrun = 0;
+            for (int e = 0; e < SkillMax(); e += 37)
+                foreach (byte age in new[] { SkiAbilityRules.AgeChild, SkiAbilityRules.AgeAdult })
+                {
+                    int sp = 0, pr = 0;
+                    for (int d = 0; d < WinterDays; d++)
+                        pr = SkiAbilityRules.AfterPractice(e, pr, sp, 2040, age, out sp);
+                    if (e < SkiAbilityRules.PracticeCeiling && e + pr > SkiAbilityRules.PracticeCeiling)
+                        over++;
+                    if (pr > 0 && pr > SkiAbilityRules.LessonPoints(e, false, age))
+                        outrun++;
+                }
+            s_Check(over == 0, W, $"{over} practice seasons passed the practice ceiling");
+            s_Check(outrun == 0, W, $"{outrun} practice seasons ({WinterDays} ski days) added more than one lesson at the same skill");
+
+            // the life table with daily skiing (every winter day), grew up here
+            var starts = new (string Name, int Skill)[] { ("low green", 150), ("mid green", 500), ("high green", 850), ("blue (15 %)", 1300) };
+            var plans = new (string Name, Func<int, bool> Takes)[] { ("lessons every season", s => true), ("lessons every other season", s => s % 2 == 0), ("no lessons", s => false) };
+            Report.Add($"SA-16 life with daily skiing ({WinterDays} winter days a season, practice {SkiAbilityRules.PracticeGain} pts a day slowing to 0 at " +
+                       $"{SkiAbilityRules.PracticeCeiling}, cap {SkiAbilityRules.PracticeSeasonCap} a season, youth x{SkiAbilityRules.YouthLessonScale})");
+            Report.Add("SA-16 | start | lessons | skis from | teen (day 21) | adult (day 36) | elderly (day 84) | first black |");
+            foreach (var st in starts)
+                foreach (int from in new[] { 0, TeenDay })
+                    foreach (var pl in plans)
+                    {
+                        int[] life = LifePractice(st.Skill, pl.Takes, from, true);
+                        int black = FirstBlack(life);
+                        Report.Add($"SA-16 | {st.Name} {st.Skill} | {pl.Name} | {(from == 0 ? "birth" : "teen")} | {At(life, TeenDay)} | {At(life, AdultDay)} | {At(life, ElderDay)} | " +
+                                   (black < 0 ? $"never by day {LastDay}" : $"day {black} ({AgeName(black)})") + " |");
+                    }
+            // targets, mid green: practice alone moves a skier (green to blue within a few seasons) but stays below lessons at every age
+            int[] practiceOnly = LifePractice(500, s => false, 0, true), lessonsOnly = LifePractice(500, s => true, 0, false),
+                  both = LifePractice(500, s => true, 0, true), adultPractice = LifePractice(500, s => false, AdultDay, true);
+            s_Check(practiceOnly[AdultDay] > 500 && practiceOnly[ElderDay] < lessonsOnly[ElderDay] && practiceOnly[AdultDay] < lessonsOnly[AdultDay], W,
+                    $"practice alone {practiceOnly[AdultDay]} / {practiceOnly[ElderDay]} at 36 / 84 should move but stay below lessons alone {lessonsOnly[AdultDay]} / {lessonsOnly[ElderDay]}");
+            s_Check(practiceOnly[LastDay] <= SkiAbilityRules.PracticeCeiling, W, $"practice alone reached {practiceOnly[LastDay]}, past the practice ceiling");
+            int bothBlack = FirstBlack(both), lessonBlack = FirstBlack(lessonsOnly);
+            s_Check(bothBlack > 0 && bothBlack <= lessonBlack, W, $"lessons + daily skiing turn black on day {bothBlack}, lessons alone on day {lessonBlack}: practice must not slow it");
+            int seasonsToBlue = -1;
+            for (int d = AdultDay; d <= LastDay; d++)
+                if (SkiAbilityRules.TierOf(adultPractice[d]) >= SkiCarrierRules.TierBlue) { seasonsToBlue = (d - AdultDay + DaysPerYear - 1) / DaysPerYear; break; }
+            s_Check(seasonsToBlue > 0 && seasonsToBlue <= 5, W, $"a mid-green adult who only skis turns blue after {seasonsToBlue} seasons, want within 5 (visible in a play session)");
+            Report.Add($"SA-16 mid green: practice alone {At(practiceOnly, AdultDay)} at 36, {At(practiceOnly, ElderDay)} at 84; lessons alone black day {lessonBlack}, " +
+                       $"with daily skiing day {bothBlack}; a mid-green adult who only skis is blue after {seasonsToBlue} season(s)");
+        }
+
+        private static int SkillMax() => SkiAbilityRules.SkillMax;
     }
 }
