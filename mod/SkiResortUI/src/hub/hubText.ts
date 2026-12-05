@@ -834,6 +834,8 @@ export const HUB_LOC = {
   mapLegendNatural: ["SkiResort.Hub.TRAIL_MAP_LEGEND[Natural]", "Natural"],
   mapLegendClosed: ["SkiResort.Hub.TRAIL_MAP_LEGEND[Closed]", "Closed"],
   mapLegendBowl: ["SkiResort.Hub.TRAIL_MAP_LEGEND[Bowl]", "Bowl"],
+  mapLegendForest: ["SkiResort.Hub.TRAIL_MAP_LEGEND[Forest]", "Forest"],
+  mapLegendWater: ["SkiResort.Hub.TRAIL_MAP_LEGEND[Water]", "Water"],
   mapNorth: ["SkiResort.Hub.TRAIL_MAP_NORTH", "N"],
   mapLoading: ["SkiResort.Hub.TRAIL_MAP_NOTE[Loading]", "Drawing the map"],
   mapEmpty: ["SkiResort.Hub.TRAIL_MAP_NOTE[Empty]", "No trails or lifts in this ski area yet."],

@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 74;
+export const HUB_CONTRACT = 75;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -397,6 +397,9 @@ export interface TrailMapLift {
 /** Contract 73 (wave 4 R2): TrailMapSpot.kind, what a spot height marks (C# SkiResortHubUISystem SpotSummit / SpotBase / SpotLiftTop). */
 export const TRAIL_MAP_SPOT = { Summit: 0, Base: 1, LiftTop: 2 } as const;
 
+/** Contract 75 (T337): TrailMapState.reliefLayers bits, what the relief image draws (C# TrailMapReliefSystem.LayerForest / LayerWater). */
+export const TRAIL_MAP_LAYER = { Forest: 1, Water: 2 } as const;
+
 /** Contract 73: one spot height on the trail map, its point in map units and its height (m, the game's height). C# sends at most 3
  *  (TrailMapRules.SpotCap), apart: the summit in the box, the lowest lift base, the lift tops highest first. */
 export interface TrailMapSpot {
@@ -411,7 +414,9 @@ export interface TrailMapSpot {
  *  the rest only while open: `ready` false = nothing built yet. The box is the square the map shows (m); `shade` = `grid` x `grid`
  *  characters, rows from the north edge: since contract 73 one base-36 code per cell, tone x 3 + elevation band (C# TrailMapRules.Shade,
  *  trailMapRules.ts shadeFill). `spots` (contract 73) = the spot heights. `more` = runs and lifts past the caps. `relief` (contract 74,
- *  T328) = the URL of the smooth terrain image of this box (C# TrailMapReliefSystem, live://), "" while there is none: the cells draw. */
+ *  T328) = the URL of the smooth terrain image (C# TrailMapReliefSystem, live://), "" only when the relief is off: the cells draw.
+ *  Contract 75 (T337): reliefMinX / reliefMinZ / reliefSizeM = the box the image holds (it may lag the map's box while a new one builds:
+ *  the image is placed by its own box; size 0 = nothing built yet, plain paper); reliefLayers = TRAIL_MAP_LAYER bits it draws. */
 export interface TrailMapState {
   open: boolean;
   ready: boolean;
@@ -421,6 +426,11 @@ export interface TrailMapState {
   grid: number;
   shade: string;
   relief: string;
+  reliefMinX: number;
+  reliefMinZ: number;
+  reliefSizeM: number;
+  /** TRAIL_MAP_LAYER bits. */
+  reliefLayers: number;
   trails: TrailMapTrail[];
   lifts: TrailMapLift[];
   spots: TrailMapSpot[];
@@ -1667,7 +1677,7 @@ export const FALLBACK = {
   snowCard: { shown: false, report: UNKNOWN_SNOW_REPORT } as SnowCardState,
   liftRiders: { ready: false, sign: { index: 0, version: 0 }, lifts: [], open: { index: 0, version: 0 }, riders: [], more: 0 } as LiftRidersState,
   convert: { phase: 0, open: false, runs: 0, done: 0, total: 0, corridors: 0, networks: 0, bowls: 0, lost: 0, trails: 0, refund: 0, bandsKept: 0, featuresDropped: 0, backupFailed: false, backupName: "", undone: false, trailsLost: 0, refused: false, rows: [], more: 0 } as ConvertState,
-  trailMap: { open: false, ready: false, minX: 0, minZ: 0, sizeM: 0, grid: 48, shade: "", relief: "", trails: [], lifts: [], spots: [], more: 0 } as TrailMapState,
+  trailMap: { open: false, ready: false, minX: 0, minZ: 0, sizeM: 0, grid: 48, shade: "", relief: "", reliefMinX: 0, reliefMinZ: 0, reliefSizeM: 0, reliefLayers: 0, trails: [], lifts: [], spots: [], more: 0 } as TrailMapState,
 } as const;
 
 // ---- value bindings -----------------------------------------------------------------------------

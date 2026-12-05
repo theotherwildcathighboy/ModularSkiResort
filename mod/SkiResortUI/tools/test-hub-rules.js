@@ -1814,9 +1814,19 @@ function run(srcDir) {
     eq("T-map.3d background = the most common code (lowest on a tie), -1 short", [TM.shadeBase("rrs" + "ttt" + "rrr", 3), TM.shadeBase("ab" + "ba", 2), TM.shadeBase("r", 3)], [27, 10, -1]);
     eq("T-map.3e rects merge down only on equal columns and code", TM.shadeRuns("rssr" + "rssr" + "rsss" + "rrrr", 4, 27),
       [{ r: 0, h: 2, c0: 1, c1: 3, d: 28 }, { r: 2, h: 1, c0: 1, c1: 4, d: 28 }]);
-    // fills: flat valley (step 9, band 0) = shadow x 0.14 + valley x 0.86; the top step clamps to the snow tint; step 0 is near the shadow
+    // fills: flat valley (step 9, band 0) = shadow x 0.14 + valley x 0.86; the top step clamps to the snow tint; step 0 sits on the T337
+    // shadow floor (slate rgb(107, 120, 141); T328 drew the near-bare shadow hue rgb(69, 85, 110), the game slot's navy face)
     eq("T-map.3f fills: shadow hue to the band's snow tint", [TM.shadeFill(27), TM.shadeFill(35), TM.shadeFill(33), TM.shadeFill(0), TM.shadeFill(29)],
-      ["rgba(215, 221, 230, 1)", "rgba(252, 253, 255, 1)", "rgba(240, 244, 250, 1)", "rgba(69, 85, 110, 1)", "rgba(225, 229, 234, 1)"]);
+      ["rgba(215, 221, 230, 1)", "rgba(252, 253, 255, 1)", "rgba(240, 244, 250, 1)", "rgba(107, 120, 141, 1)", "rgba(225, 229, 234, 1)"]);
+    // T-map.3m (T337): the shadow floor equals C# ShadowCurve: the constants from the source, the floor at 0, continuous with slope 1 at
+    // the knee, rising, unchanged from the knee up (flat ground, lit faces)
+    const knee = TM.TONE_KNEE, slopeAtKnee = (TM.shadeTone(knee) - TM.shadeTone(knee - 1e-4)) / 1e-4;
+    eq("T-map.3m shadow floor: C# constants, floor at 0, slope 1 at the knee, rising, unchanged above",
+      [TM.TONE_FLOOR === csConst("ToneFloor"), knee === csConst("ToneKnee"), TM.shadeTone(0) === TM.TONE_FLOOR, TM.shadeTone(-2) === TM.TONE_FLOOR,
+        Math.abs(TM.shadeTone(knee) - knee) < 1e-9, Math.abs(slopeAtKnee - 1) < 0.01,
+        Array.from({ length: 100 }, (_, i) => TM.shadeTone((i + 1) / 100) > TM.shadeTone(i / 100)).every(Boolean),
+        TM.shadeTone(0.7) === 0.7, TM.shadeTone(TM.TONE_FLAT) === TM.TONE_FLAT, /ShadowCurve\(ReliefOfGradient\(/.test(mapRulesCs)],
+      [true, true, true, true, true, true, true, true, true, true]);
     eq("T-map.3g a darker step is darker in every band", [0, 1, 2].every((band) => {
       const sum = (code) => TM.shadeFill(code).match(/\d+/g).slice(0, 3).reduce((x, y) => x + Number(y), 0);
       for (let step = 1; step < TM.SHADE_TONES; step++) if (!(sum(step * 3 + band) >= sum((step - 1) * 3 + band))) return false;
@@ -1837,7 +1847,26 @@ function run(srcDir) {
     eq("T-map.3l the relief shows when C# sends a URL the UI has not seen fail; the cells otherwise",
       [TM.reliefShown("live://skiresort/SkiResortRelief", ""), TM.reliefShown("live://skiresort/SkiResortRelief", "live://skiresort/SkiResortRelief"),
         TM.reliefShown("", ""), TM.reliefShown(undefined, ""), TM.RELIEF_LOAD_MS >= 1000], [true, false, false, false, true]);
-    eq("T-map.3h spot text spots: right, left, above, below the point", TM.spotSpots(500, 500, 100, 30, 10), [[560, 500], [440, 500], [500, 475], [500, 525]]);
+    eq("T-map.3h spot text spots: right, left, above, below the point, then above right and above left (T337)", TM.spotSpots(500, 500, 100, 30, 10),
+      [[560, 500], [440, 500], [500, 475], [500, 525], [560, 475], [440, 475]]);
+    // T-map.3n (contract 75, T337): the image sits at the box the texture holds; none before the first build (plain paper, no cells flash);
+    // the layer bits equal C# TrailMapReliefSystem.LayerForest / LayerWater
+    const reliefCs = fs.readFileSync(path.join(csDir, "Systems", "TrailMapReliefSystem.cs"), "utf8");
+    const layerCs = (n) => { const m = reliefCs.match(new RegExp("\\b" + n + "\\s*=\\s*(\\d+)")); return m ? Number(m[1]) : null; };
+    eq("T-map.3n relief rect: same box = the whole map; an old box in place, cut by the map; no box = none",
+      [TM.reliefRect(-800, -800, 1600, -800, -800, 1600), TM.reliefRect(0, 0, 1000, 500, 0, 1000), TM.reliefRect(0, 0, 1000, 0, 0, 0), TM.reliefRect(0, 0, 0, 0, 0, 1000)],
+      [{ left: 0, top: 0, size: 100 }, { left: 50, top: 0, size: 100 }, null, null]);
+    eq("T-map.3o layer bits: bindings TRAIL_MAP_LAYER = C# LayerForest / LayerWater; reliefHas reads them",
+      [BIND.TRAIL_MAP_LAYER.Forest, BIND.TRAIL_MAP_LAYER.Water, TM.reliefHas(3, BIND.TRAIL_MAP_LAYER.Forest), TM.reliefHas(1, BIND.TRAIL_MAP_LAYER.Water), TM.reliefHas(0, 1)],
+      [layerCs("LayerForest"), layerCs("LayerWater"), true, false, false]);
+    // T-map.3p (T337): the legend's forest and water swatches are the colors the relief draws: full forest on flat valley snow
+    // (ReliefColor's multiply at ForestAlpha) and deep water, computed here from the C# constants
+    const flatC = [0, 1, 2].map((k) => TM.SHADE_SHADOW[k] * (1 - TM.TONE_FLAT) + TM.SHADE_SNOW[0][k] * TM.TONE_FLAT);
+    const fa = csConst("ForestAlpha"), forestRgb = csRgb("Forest");
+    const forestC = flatC.map((c, k) => Math.round(c * (1 - fa) + c * (forestRgb[k] / 255) * fa));
+    eq("T-map.3p forest and water tokens = C# full forest on flat valley snow, C# water",
+      [tokenValue("--hubMapForest"), tokenValue("--hubMapWater")],
+      [`rgba(${forestC.join(", ")}, 1)`, `rgba(${csRgb("Water").join(", ")}, 1)`]);
     // T-map.4: sub-polylines by permille of length, dashes, label anchors.
     const L = [0, 0, 100, 0, 100, 100];
     eq("T-map.4 sub polyline", TM.subPolyline(L, 250, 750), [50, 0, 100, 0, 100, 50]);
@@ -1870,6 +1899,28 @@ function run(srcDir) {
       [5 * 13.5 * 1.25 + 16 + 40 * 1.25, 34, 30 * 1.25 + 4]);
     const near = [{ x: 500, y: 500, chars: 8, prio: 9 }, { x: 500, y: 500 + 36, chars: 8, prio: 1 }];
     eq("T-map.5l a tighter fit at a larger text scale drops the label that fit at 1", [TM.placeLabels(near, [], 1).length, TM.placeLabels(near, [], 1.25).length], [2, 1]);
+    // T-map.5m..5r (T337): leader spots, rank, line avoidance
+    const lead = TM.labelLeadSpots([0, 500, 1000, 500], [0.5], wide);
+    eq("T-map.5m leader spots: farther out than the near spots, above first, pinned to the line",
+      [lead.length, lead[0][1] < spots[0][1], lead[1][1] > spots[1][1], lead[0].slice(2), TM.labelLeadSpots([5, 5], [0.5], wide)], [2, true, true, [500, 500], []]);
+    const ledBlock = { x: 500, y: 500, chars: 10, prio: 9 };
+    const led = TM.placeLabels([ledBlock, { x: 505, y: 505, chars: 10, prio: 1, alt: [[500, 505]], lead: [[820, 505, 640, 505]] }]);
+    eq("T-map.5n a name whose near spots are taken goes to a leader spot and carries its pin", led.map((k) => [k.i, k.pin ?? null]), [[0, null], [1, [640, 505]]]);
+    const ledBlocked = TM.placeLabels([ledBlock, { x: 500, y: 445, chars: 2, prio: 5 }, { x: 505, y: 505, chars: 10, prio: 1, lead: [[500, 380, 500, 505]] }]);
+    eq("T-map.5o a leader across a placed name is not taken", ledBlocked.map((k) => k.i), [0, 1]);
+    eq("T-map.5p rank: lifts first, then trails by length (closed counts half), spot heights last",
+      [TM.labelPriority("lift", 10) > TM.labelPriority("trail", 5000), TM.labelPriority("trail", 400) > TM.labelPriority("trail", 300),
+        TM.labelPriority("trail", 400, true), TM.labelPriority("spot", 999), TM.polyLength([0, 0, 30, 40]), TM.polyLength([0, 0, 10, 0, 10, 10], true)],
+      [true, true, 200, -1, 50, 34.14213562373095]);
+    eq("T-map.5q segment vs rect", [TM.segmentHitsRect(0, 0, 100, 100, { x: 40, y: 40, w: 10, h: 10 }), TM.segmentHitsRect(0, 0, 100, 0, { x: 40, y: 10, w: 10, h: 10 }),
+      TM.segmentHitsRect(45, 45, 46, 46, { x: 40, y: 40, w: 10, h: 10 }), TM.segmentHitsRect(0, 100, 30, 100, { x: 40, y: 90, w: 10, h: 20 })], [true, false, true, false]);
+    // a name over a crossing line moves to its free clean spot; one with no clean spot keeps its place (never dropped for it)
+    const cross = [[0, 500, 1000, 500], [500, 0, 500, 1000]];
+    const avoid = TM.placeLabels([{ x: 500, y: 520, chars: 6, prio: 1, alt: [[700, 540]], line: 0 }], [], 1, cross);
+    const stuck = TM.placeLabels([{ x: 500, y: 520, chars: 6, prio: 1, line: 0 }], [], 1, cross);
+    const lw6 = TM.labelWidthU(6, false);
+    eq("T-map.5r a name moves off a crossing line when a clean spot is free; with none it stays",
+      [avoid.map((k) => Math.round(k.x + lw6 / 2)), stuck.map((k) => Math.round(k.x + lw6 / 2))], [[700], [500]]);
     // T-map.5j: the scale bar is the longest round length that fits (metric and imperial)
     const sb = TM.scaleBar(1600, false, 280), sbi = TM.scaleBar(1600, true, 280);
     eq("T-map.5j scale bar", [sb.m, Math.round(sb.u), Math.round(sbi.m), TM.scaleBar(0, false, 280)], [200, 125, 402, null]);
@@ -1895,7 +1946,7 @@ function run(srcDir) {
     // T-map.10: the map opens at the left screen edge, clear of the fly-to target (the hub is at the right edge).
     const tm = fs.readFileSync(path.join(srcDir, "hub", "TrailMap.tsx"), "utf8");
     eq("T-map.10 initial position x 0.02", /TRAIL_MAP_INITIAL_POSITION = \{ x: 0\.02,/.test(tm), true);
-    eq("T-map.11 the legend has two fixed rows", (tm.match(/className=\{styles\.mapLegendRow\}/g) || []).length, 2);
+    eq("T-map.11 the legend has three fixed rows (T337: forest and water)", (tm.match(/className=\{styles\.mapLegendRow\}/g) || []).length, 3);
   }
 
   const hr = require("./test-history-rules").run(srcDir);

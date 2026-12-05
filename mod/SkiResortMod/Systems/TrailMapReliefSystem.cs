@@ -4,7 +4,7 @@
 // water); the main thread only schedules (once per box) and uploads (SetPixelData + Apply, once per build). The UI shows the texture as one
 // <img> under the trails through TrailMapLiveImage (live://). Never saved: nothing here reads or writes save data.
 //   ForestJob   the static search tree (BoundsMask.IsTree, the glade census idiom, SkiGladeToolSystem TreeBoundsIterator) over the box:
-//               trees per ~8 m cell, then TrailMapRules.ForestShares (3 x 3 pass, share of ForestFullPerHa). AddStaticSearchTreeReader.
+//               trees per ~8 m cell, then TrailMapRules.ForestShares (T337: Gaussian blur, cover by density). AddStaticSearchTreeReader.
 //   ReliefJob   one texture row per index: five TerrainUtils.SampleHeight reads per pixel (center, and the ground one span east, west,
 //               north, south: the span is at least one heightmap texel, so the bilinear facets do not show), the forest share bilinear,
 //               WaterUtils.SampleDepth. AddCPUHeightReader + AddSurfaceReader. Rows run south to north (Texture2D's row 0 is the bottom).
@@ -31,6 +31,7 @@ using Unity.Entities;
 using Unity.Jobs;
 using Unity.Mathematics;
 using UnityEngine;
+using UnityEngine.Experimental.Rendering;   // GraphicsFormat, TextureCreationFlags (the vanilla user image format, T337)
 
 namespace SkiResortMod.Systems
 {
@@ -80,7 +81,7 @@ namespace SkiResortMod.Systems
             public int Cells;
             public NativeArray<float> Counts;
             public NativeArray<float> Shares;
-            public NativeArray<int> Stats;   // [0] trees counted
+            public NativeArray<int> Stats;   // [0] trees counted, [1] cells at least half forest (T337: the legend's Forest row)
 
             public void Execute()
             {
@@ -92,7 +93,7 @@ namespace SkiResortMod.Systems
                 Stats[0] = it.Trees;
                 var counts = new NativeGrid { A = Counts };
                 var shares = new NativeGrid { A = Shares };
-                TrailMapRules.ForestShares(ref counts, ref shares, Cells, Size / Cells);
+                Stats[1] = TrailMapRules.ForestShares(ref counts, ref shares, Cells, Size / Cells);
             }
         }
 
@@ -107,12 +108,14 @@ namespace SkiResortMod.Systems
             public float Size, Span, Lo, Hi;
             public int Px;
             [NativeDisableParallelForRestriction] [WriteOnly] public NativeArray<uint> Pixels;
+            [WriteOnly] public NativeArray<byte> RowWater;   // T337: 1 when the row draws water (the legend's Water row); one slot per index
 
             public void Execute(int row)
             {
                 float pm = Size / Px;
                 float z = Min.y + (row + 0.5f) * pm;
                 var grid = new NativeGrid { A = Shares };
+                byte wet = 0;
                 for (int x = 0; x < Px; x++)
                 {
                     float wx = Min.x + (x + 0.5f) * pm;
@@ -124,7 +127,10 @@ namespace SkiResortMod.Systems
                     float forest = TrailMapRules.ForestAt(ref grid, Cells, x, row, Px);
                     float water = WaterUtils.SampleDepth(ref Water, new float3(wx, hC, z));
                     Pixels[row * Px + x] = TrailMapRules.ReliefPixelOf(hC, hE, hW, hN, hS, Span, Lo, Hi, forest, water);
+                    if (water > TrailMapRules.WaterMinDepthM)
+                        wet = 1;
                 }
+                RowWater[row] = wet;
             }
         }
 
@@ -135,6 +141,7 @@ namespace SkiResortMod.Systems
         private NativeArray<uint> m_Pixels;
         private NativeArray<float> m_Counts, m_Shares;
         private NativeArray<int> m_Stats;
+        private NativeArray<byte> m_RowWater;
         private Texture2D m_Texture;
         private TrailMapLiveImage m_Live;
 
@@ -152,9 +159,18 @@ namespace SkiResortMod.Systems
         private bool m_Off;                // a failure this load: the cells draw until the next load
         private bool m_Bound;
 
-        /// <summary>The URL the map's image shows, "" while there is no texture of the hub's current box (the map draws its cells).</summary>
-        internal string UrlFor(float2 min, float size) =>
-            !m_Off && Enabled && m_Bound && m_Shown.x == min.x && m_Shown.y == min.y && m_Shown.z == size ? TrailMapLiveImage.Url : "";
+        /// <summary>The URL the map's image shows while the relief is on, "" once it is off for this load (the map draws its cells). T337:
+        /// the URL stays while a new box builds; ShownMin / ShownSize say which box the texture holds (size 0 before the first build), and the
+        /// UI places the image by that box, so a box change shows the old image in its true place until the new one lands (no cells flash).</summary>
+        internal string Url => !m_Off && Enabled ? TrailMapLiveImage.Url : "";
+
+        /// <summary>The box the texture holds (southwest corner, side in m); size 0 while nothing is built (the UI draws plain paper).</summary>
+        internal float2 ShownMin => float.IsNaN(m_Shown.z) ? float2.zero : m_Shown.xy;
+        internal float ShownSize => float.IsNaN(m_Shown.z) ? 0f : m_Shown.z;
+
+        /// <summary>What the texture draws, for the legend (bindings.ts TRAIL_MAP_LAYER): 1 forest, 2 water.</summary>
+        internal int Layers { get; private set; }
+        public const int LayerForest = 1, LayerWater = 2;
 
         /// <summary>Bumps when the texture got a new box or the relief turned off: the hub pushes the binding again.</summary>
         internal int Revision { get; private set; }
@@ -177,6 +193,7 @@ namespace SkiResortMod.Systems
             Finish(upload: false);
             m_HasWanted = false;
             m_Shown = new float4(float.NaN);
+            Layers = 0;
             m_Off = false;   // a failure is per load: the next city tries again
             Revision++;
         }
@@ -198,6 +215,7 @@ namespace SkiResortMod.Systems
             if (m_Counts.IsCreated) m_Counts.Dispose();
             if (m_Shares.IsCreated) m_Shares.Dispose();
             if (m_Stats.IsCreated) m_Stats.Dispose();
+            if (m_RowWater.IsCreated) m_RowWater.Dispose();
             base.OnDestroy();
         }
 
@@ -254,10 +272,31 @@ namespace SkiResortMod.Systems
             }
             catch (Exception e)
             {
-                Finish(upload: false);
-                TurnOff($"build EXCEPTION {e.GetType().Name}: {e.Message}");
-                Mod.Log.Error($"!!! {Tag} stack (logged once per load, the map keeps its cells):\n{e}");
+                Fail(e);
             }
+        }
+
+        /// <summary>T337: the hub calls this before it writes the map, so a finished build is uploaded and its box reaches the binding in the
+        /// same frame (the image and its placement change together). Never schedules; no wait.</summary>
+        internal void Poll()
+        {
+            if (m_Off || !m_InFlight || !m_Handle.IsCompleted)
+                return;
+            try
+            {
+                Finish(upload: true);
+            }
+            catch (Exception e)
+            {
+                Fail(e);
+            }
+        }
+
+        private void Fail(Exception e)
+        {
+            Finish(upload: false);
+            TurnOff($"build EXCEPTION {e.GetType().Name}: {e.Message}");
+            Mod.Log.Error($"!!! {Tag} stack (logged once per load, the map keeps its cells):\n{e}");
         }
 
         private void Schedule()
@@ -305,6 +344,7 @@ namespace SkiResortMod.Systems
                 Hi = range.y,
                 Px = px,
                 Pixels = m_Pixels,
+                RowWater = m_RowWater,
             }.Schedule(px, 8, JobHandle.CombineDependencies(forest, waterDeps));
             m_Terrain.AddCPUHeightReader(relief);
             m_Water.AddSurfaceReader(relief);
@@ -330,10 +370,14 @@ namespace SkiResortMod.Systems
             m_Texture.Apply(false, false);
             double uploadMs = Ms(Stopwatch.GetTimestamp() - t0);
             m_Shown = new float4(m_InFlightBox.xyz, 0f);
+            bool wet = false;
+            for (int i = 0; i < m_RowWater.Length && !wet; i++)
+                wet = m_RowWater[i] != 0;
+            Layers = (m_Stats[1] > 0 ? LayerForest : 0) | (wet ? LayerWater : 0);
             Revision++;
             int cells = (int)m_InFlightBox.w;
             Mod.Log.Info(FormattableString.Invariant(
-                $"{Tag} built: {TrailMapRules.ReliefPx} px over a {m_InFlightBox.z:F0} m box, {m_Stats[0]} trees in {cells} x {cells} cells, ") + FormattableString.Invariant(
+                $"{Tag} built: {TrailMapRules.ReliefPx} px over a {m_InFlightBox.z:F0} m box, {m_Stats[0]} trees in {cells} x {cells} cells ({m_Stats[1]} forest), ") + FormattableString.Invariant(
                 $"{UnityEngine.Time.frameCount - m_InFlightFrame} frame(s) on worker threads; main thread: schedule {m_ScheduleMs:F2} ms, upload {uploadMs:F2} ms"));
         }
 
@@ -348,9 +392,14 @@ namespace SkiResortMod.Systems
                 if (!m_Pixels.IsCreated) m_Pixels = new NativeArray<uint>(px * px, Allocator.Persistent);
                 if (!m_Counts.IsCreated) m_Counts = new NativeArray<float>(n, Allocator.Persistent);
                 if (!m_Shares.IsCreated) m_Shares = new NativeArray<float>(n, Allocator.Persistent);
-                if (!m_Stats.IsCreated) m_Stats = new NativeArray<int>(1, Allocator.Persistent);
+                if (!m_Stats.IsCreated) m_Stats = new NativeArray<int>(2, Allocator.Persistent);
+                if (!m_RowWater.IsCreated) m_RowWater = new NativeArray<byte>(px, Allocator.Persistent);
+                // T337: UNorm, not sRGB. The bytes are display colors, as in every vanilla user image (GameUIResourceHandler.cs:239, decompile
+                // 1.7.0f1: the avatar texture is GraphicsFormat.R8G8B8A8_UNorm; ScreenCaptureHelper.cs:84 the same for render targets).
+                // TextureFormat.RGBA32 with linear: false made an sRGB texture: Gameface sampled it decoded to linear and showed it as is,
+                // so the game drew every tone darker (import slot shot: the shadow hue 62/78/104 measured 11/18/31 = its sRGB decode).
                 if (m_Texture == null)
-                    m_Texture = new Texture2D(px, px, TextureFormat.RGBA32, false)
+                    m_Texture = new Texture2D(px, px, GraphicsFormat.R8G8B8A8_UNorm, TextureCreationFlags.None)
                     {
                         name = TrailMapLiveImage.Name,
                         filterMode = FilterMode.Bilinear,

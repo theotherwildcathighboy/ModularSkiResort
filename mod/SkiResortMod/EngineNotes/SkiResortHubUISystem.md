@@ -543,6 +543,11 @@ Appended fields and bindings by contract:
   only when the texture holds the same box as the map. The UI draws the image under the SVG and skips the shade cells. The image
   fails on onError, or when it does not load in `RELIEF_LOAD_MS`. Then the UI fires the trigger and draws the cells. C# switches
   the relief off for this load and writes one log line.
+- 75 (1.1 T337, trail map polish): `TrailMapState` appends `reliefMinX`, `reliefMinZ`, `reliefSizeM` and `reliefLayers` after
+  `relief`. The meaning of `relief` changes: it is the URL while the relief is on (`TrailMapReliefSystem.Url`), "" only after a
+  failure. The three box fields give the box the texture holds (size 0 before the first build: the UI draws plain paper, no cells).
+  The UI places the image by that box, so the old image stays in its true place while a new box builds (no cells flash).
+  `reliefLayers` says what the texture draws for the legend: 1 forest (`TrailMapReliefSystem.LayerForest`), 2 water.
 - 69 (1.1 S1b, run graph): `RunLive` appends `runEnd` after `snowGap`. `SkiCarrierSystem.EndOf` gives it (`RunEnd`).
   0 is unknown. 1 means the run's end leads back to a lift. 2 means it leads nowhere, and skiers who finish it go home.
   The run tooltip of a served run names such a dead end.

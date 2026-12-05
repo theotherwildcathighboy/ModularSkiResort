@@ -63,6 +63,8 @@ $tabH: calc(24rem * var(--fontScale));
   --hubMapLabelBgOn: rgba(255, 255, 255, 1);       // a name chip under the pointer
   --hubMapBowlTint: rgba(170, 180, 190, 0.28);     // the legend's bowl swatch (the map tints a bowl in its rating color)
   --hubMapStripEdge: rgba(170, 180, 190, 1);       // the line between the map and its legend strip
+  --hubMapForest: rgba(130, 159, 141, 1);          // T337: full forest on flat valley snow (C# TrailMapRules, test-hub-rules T-map.12)
+  --hubMapWater: rgba(158, 188, 210, 1);           // T337: deep water (C# TrailMapRules WaterR / G / B)
   --hubMergeFits: rgb(110, 220, 120);
   --hubMergeTooSmall: rgb(170, 170, 170);
   --hubTrack: rgba(255, 255, 255, 0.08);
@@ -4510,7 +4512,7 @@ $tabH: calc(24rem * var(--fontScale));
 // Wave 4 (2026-12-04 slot: a scroll track at 3840 x 2160, content 1178 px in 1176). The vanilla Panel wraps the children in a Scrollable
 // whose max-height is 100%; Gameface snaps each child box to whole pixels on its own, so the map, the legend and the count line (three
 // boxes with sub-pixel em heights) added up to 2 px more than the box they sat in. Now the Scrollable holds this ONE box: a fixed height
-// (the map, the legend border and padding, three 1.7em lines, the count line gap) plus MAP_STACK_SLACK, overflow hidden. It snaps once
+// (the map, the legend border and padding, four 1.7em lines since T337, the count line gap) plus MAP_STACK_SLACK, overflow hidden. It snaps once
 // (at most 1 px, under the vanilla bar threshold), and nothing inside can reach the Scrollable. The em is the text size of every line
 // inside (font-size here, inherited), so the height follows the text scale. test-hub-layout mapPass fails on more than one box under the
 // Scrollable, a scroll track, or a legend / count line past this box.
@@ -4521,8 +4523,8 @@ $tabH: calc(24rem * var(--fontScale));
   align-items: stretch;
   overflow: hidden;
   font-size: var(--fontSizeXS);
-  // 520 map + 1 legend border + 6 legend padding + 4 count gap + 4 slack (rem) + 3 lines of 1.7em
-  height: calc(535rem + 5.1em);
+  // 520 map + 1 legend border + 6 legend padding + 4 count gap + 4 slack (rem) + 4 lines of 1.7em (three legend rows, the count line)
+  height: calc(535rem + 6.8em);
 }
 
 .mapTitle {
@@ -4545,14 +4547,11 @@ $tabH: calc(24rem * var(--fontScale));
   background-color: var(--hubMapPaper);
 }
 
-// Contract 74 (T328): the relief image under the SVG, the map box's fixed size (Gameface: every image has a fixed box). The SVG above it
-// draws no background then, so the image shows through.
+// Contract 74 (T328): the relief image under the SVG (Gameface: every image has a fixed box). The SVG above it draws no background then,
+// so the image shows through. Contract 75 (T337): left, top, width and height are set inline in rem from the box the texture holds
+// (trailMapRules reliefRect), so after a box change the old image stays in place until the new one lands; the map box cuts it.
 .mapRelief {
   position: absolute;
-  left: 0;
-  top: 0;
-  width: 520rem;
-  height: 520rem;
 }
 
 .mapSvg {
@@ -4689,11 +4688,18 @@ $tabH: calc(24rem * var(--fontScale));
   color: var(--hubMapLabelText);
 }
 
-// The scale bar (bottom left, its width = the bar's length in map units, set inline) and the north mark (top right). Corners no name may cover.
+// The scale bar (bottom left, the bar's width = its length in map units, set inline in rem) and the north mark (top right). Corners no
+// name may cover. T337: the bar sits on a label plate (it vanished over a dark shadow face in the game slot), like the names and the N.
 .mapScale {
   position: absolute;
   left: 2%;
   bottom: 2%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 1rem 5rem 4rem 5rem;
+  border-radius: 3rem;
+  background-color: var(--hubMapLabelBg);
 }
 
 .mapScaleText {
@@ -4745,7 +4751,7 @@ $tabH: calc(24rem * var(--fontScale));
   color: var(--hubMapLabelText);
 }
 
-// The legend: a paper strip joined to the map, two fixed rows (no flex-wrap: Gameface), each swatch on the paper its mark is drawn on.
+// The legend: a paper strip joined to the map, three fixed rows (T337: forest and water; no flex-wrap: Gameface), each swatch on the paper its mark is drawn on.
 .mapLegend {
   display: flex;
   flex-direction: column;
@@ -4849,6 +4855,21 @@ $tabH: calc(24rem * var(--fontScale));
   height: 5rem;
   border-radius: 2rem;
   background-color: var(--hubMapIcy);
+}
+
+// T337: the third legend row's swatches, the colors the relief draws (a full stand on flat snow, deep water).
+.mapSwatchForest {
+  width: 16rem;
+  height: 10rem;
+  border-radius: 3rem;
+  background-color: var(--hubMapForest);
+}
+
+.mapSwatchWater {
+  width: 16rem;
+  height: 10rem;
+  border-radius: 3rem;
+  background-color: var(--hubMapWater);
 }
 
 // One line under the legend, always there (a fixed height, so a count appearing never moves the panel): names that found no spot on the

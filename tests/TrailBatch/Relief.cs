@@ -4,9 +4,12 @@
 //         equal Light(az); flat valley ground is the tuned paper-like tone; the per-pixel tone equals the cells' quantized tone at a step
 //         center (one look, two routes); the four aspects order as TB-M4 (northwest lightest, southeast darkest); the tint runs valley ->
 //         middle -> summit with the middle at the band rule (0.5 ^ 0.8); forest greens and keeps the relief; water covers; RGBA byte order;
-//         the forest grid (cells per box, cell of a tree, counts -> shares with the 3 x 3 pass, bilinear between centers).
+//         the forest grid (cells per box, cell of a tree, counts -> cover through the T337 Gaussian blur and smoothstep: a lone tree is no
+//         forest, a closed stand is full, a 30 m trail cuts it cleanly, the edge is soft; bilinear between centers); the T337 shadow floor
+//         (ShadowCurve: the floor at 0, continuous with slope 1 at the knee, rising, unchanged above the knee).
 // - TB-M9 the harness picture: mod/SkiResortUI/harness/relief-ashflat.png is THIS rule over the harness's synthetic Ash Flat mountain
-//         (scenarios.js heightAt, a forest below the tree line cut by the scenario's own trails and lifts, a lake on the plain). It fails when
+//         (scenarios.js heightAt; T337: random tree positions, closed stands below a ragged tree line plus scattered lone trees everywhere,
+//         as a game forest is; cut by the scenario's own trails and lifts; a lake on the plain). It fails when
 //         the committed PNG differs from a fresh render (a rule or constant change without a new picture): rerun with --write-relief-png.
 //         It also times the per-pixel rule over 512 x 512 in managed code (the job runs it under Burst on worker threads; this is the slow
 //         upper bound, printed as INFO).
@@ -96,6 +99,19 @@ namespace TrailBatch
             Check(nw > Luma(flat) && ne < Luma(flat) - 8f && math.abs(ne - sw) < 1f && se < ne - 8f, W,
                   "northwest lighter than flat, northeast = southwest darker, southeast darkest (TB-M4's order, continuous)");
 
+            // T337 shadow floor: the steepest shadow is the floor (slate, not the bare shadow hue); continuous, slope 1 and unchanged from the knee
+            float f0 = TrailMapRules.ShadowCurve(0f), fk = TrailMapRules.ShadowCurve(TrailMapRules.ToneKnee);
+            float slope = (TrailMapRules.ShadowCurve(TrailMapRules.ToneKnee) - TrailMapRules.ShadowCurve(TrailMapRules.ToneKnee - 1e-3f)) / 1e-3f;
+            bool rising = true;
+            for (int i = 1; i <= 100; i++)
+                rising &= TrailMapRules.ShadowCurve(i / 100f) > TrailMapRules.ShadowCurve((i - 1) / 100f);
+            Check(Near(f0, TrailMapRules.ToneFloor, 1e-6f) && Near(fk, TrailMapRules.ToneKnee, 1e-5f) && Near(slope, 1f, 0.01f) && rising &&
+                  TrailMapRules.ShadowCurve(0.7f) == 0.7f && TrailMapRules.ShadowCurve(TrailMapRules.ToneFlat) == TrailMapRules.ToneFlat && TrailMapRules.ShadowCurve(-1f) == f0, W,
+                  $"ShadowCurve: floor {f0} at 0, {fk} at the knee with slope {slope:F3}, rising, unchanged from the knee up (flat ground too)");
+            int3 darkest = Rgb(TrailMapRules.PackRgba(TrailMapRules.ReliefColor(-1e3f, 1e3f, 0f, 0f, 400f, 0f, 0f)));
+            Console.WriteLine($"INFO  {W}: the darkest relief pixel (a southeast wall) = rgb({darkest.x}, {darkest.y}, {darkest.z}), luma {Luma(darkest):F1} (T328: the bare shadow hue rgb(62, 78, 104))");
+            Check(Luma(darkest) >= 110f, W, $"the steepest shadow face is slate, not navy (luma {Luma(darkest):F1} >= 110)");
+
             // forest: greener, darker, still shaded; water covers whatever the ground
             int3 snowLit = Rgb(TrailMapRules.ReliefPixelOf(0f, 0f, 0f, 0f, 0f, 4f, 0f, 400f, 0f, 0f));
             int3 tree = Rgb(TrailMapRules.ReliefPixelOf(0f, 0f, 0f, 0f, 0f, 4f, 0f, 400f, 1f, 0f));
@@ -123,26 +139,57 @@ namespace TrailBatch
             Check(TrailMapRules.ForestCellOf(-100f, 200f, min, 100f, 10) == 0 && TrailMapRules.ForestCellOf(-0.01f, 299.99f, min, 100f, 10) == 99 &&
                   TrailMapRules.ForestCellOf(-50f, 215f, min, 100f, 10) == 15 && TrailMapRules.ForestCellOf(0f, 250f, min, 100f, 10) == -1 &&
                   TrailMapRules.ForestCellOf(float.NaN, 250f, min, 100f, 10) == -1, W, "a tree's cell: column east, row from the south; outside = -1");
-            // full forest: ForestFullPerHa per hectare is share 1; a lone cell of it spreads over its neighbors by the 3 x 3 pass
-            const int cells = 5;
-            const float cellM = 20f;
-            float full = cellM * cellM / 10000f * TrailMapRules.ForestFullPerHa;
+            // T337: cover from trees per hectare: none to ForestEdgePerHa, full from ForestFullPerHa, a smoothstep between
+            Check(TrailMapRules.ForestCover(TrailMapRules.ForestEdgePerHa) == 0f && TrailMapRules.ForestCover(TrailMapRules.ForestFullPerHa) == 1f &&
+                  Near(TrailMapRules.ForestCover((TrailMapRules.ForestEdgePerHa + TrailMapRules.ForestFullPerHa) * 0.5f), 0.5f, 1e-5f) &&
+                  TrailMapRules.ForestCover(5f) == 0f && TrailMapRules.ForestCover(400f) == 1f, W,
+                  $"ForestCover: 0 up to {TrailMapRules.ForestEdgePerHa} / ha, 1 from {TrailMapRules.ForestFullPerHa} / ha, 0.5 halfway");
+            // the derivation: the vanilla adult spruce crown (an ellipse in its 9.4 x 8.1 m mesh bounds, 60.2 m2 unrounded) at 60 % and 20 % cover
+            const float crown = 60.2f;
+            Check(math.abs(0.6f * 10000f / crown - TrailMapRules.ForestFullPerHa) < 1f && math.abs(0.2f * 10000f / crown - TrailMapRules.ForestEdgePerHa) < 1f, W,
+                  $"ForestFullPerHa / ForestEdgePerHa = 60 % / 20 % crown cover of the vanilla adult spruce ({0.6f * 10000f / crown:F1} / {0.2f * 10000f / crown:F1})");
+            const float cellM = TrailMapRules.ForestCellM;
+            const int cells = 40;   // 320 m
+            float perCell = cellM * cellM / 10000f;
             var counts = new ArrayGrid { A = new float[cells * cells] };
             var shares = new ArrayGrid { A = new float[cells * cells] };
+            // a closed stand everywhere (150 / ha): full everywhere, the box edge too (the kernel renormalized)
             for (int i = 0; i < counts.A.Length; i++)
-                counts.A[i] = full;
-            TrailMapRules.ForestShares(ref counts, ref shares, cells, cellM);
+                counts.A[i] = 150f * perCell;
+            int forested = TrailMapRules.ForestShares(ref counts, ref shares, cells, cellM);
             bool allFull = true;
-            foreach (float s in shares.A)
-                allFull &= Near(s, 1f, 1e-5f);
-            Check(allFull, W, $"{TrailMapRules.ForestFullPerHa} trees / ha everywhere = share 1 everywhere");
+            foreach (float v in shares.A)
+                allFull &= v == 1f;
+            Check(allFull && forested == cells * cells, W, $"150 trees / ha everywhere = full cover everywhere, the box edge too ({forested} cells counted)");
+            // a lone tree: no forest (its blurred peak is about 11 / ha, under the edge): the T328 speckle
             Array.Clear(counts.A, 0, counts.A.Length);
-            counts.A[2 * cells + 2] = 9f * full;
+            counts.A[20 * cells + 20] = 1f;
+            int lone = TrailMapRules.ForestShares(ref counts, ref shares, cells, cellM);
+            float loneMax = 0f;
+            foreach (float v in shares.A)
+                loneMax = math.max(loneMax, v);
+            Check(loneMax == 0f && lone == 0, W, $"a lone tree draws no forest (max cover {loneMax})");
+            // three trees in one cell (a small clump, about 33 trees in a 24 m square): still none
+            Array.Clear(counts.A, 0, counts.A.Length);
+            counts.A[20 * cells + 20] = 3f;
             TrailMapRules.ForestShares(ref counts, ref shares, cells, cellM);
-            Check(Near(shares.A[2 * cells + 2], 1f, 1e-5f) && Near(shares.A[1 * cells + 1], 1f, 1e-5f) && shares.A[0] == 0f, W,
-                  "a dense lone cell spreads over its 8 neighbors, not further");
-            Check(Near(TrailMapRules.ForestShare(full * 0.5f, cellM), 0.5f, 1e-5f) && TrailMapRules.ForestShare(full * 3f, cellM) == 1f &&
-                  TrailMapRules.ForestShare(5f, 0f) == 0f, W, "share = trees per area over full forest, clamped; no area = 0");
+            Check(shares.A[20 * cells + 20] < 0.05f, W, $"a clump of three trees stays snow ({shares.A[20 * cells + 20]:F3})");
+            // a 30 m trail (cells 18..21 of x, 32 m) through a 150 / ha stand: its center is clear, 40 m in is full, the edge is soft
+            for (int r = 0; r < cells; r++)
+                for (int c = 0; c < cells; c++)
+                    counts.A[r * cells + c] = c >= 18 && c <= 21 ? 0f : 150f * perCell;
+            TrailMapRules.ForestShares(ref counts, ref shares, cells, cellM);
+            float center = math.max(shares.A[20 * cells + 19], shares.A[20 * cells + 20]), inStand = shares.A[20 * cells + 26];
+            bool soft = false;
+            for (int c = 21; c <= 26; c++)
+                soft |= shares.A[20 * cells + c] > 0.1f && shares.A[20 * cells + c] < 0.9f;
+            Check(center < 0.02f && inStand == 1f && soft, W, $"a 30 m trail cuts the stand cleanly (center {center:F3}, 40 m in {inStand}), with a soft edge");
+            // a 10 m gap (one cell) is not a trail: the stand closes over it (no hairline cracks from a missing row of trees)
+            for (int r = 0; r < cells; r++)
+                for (int c = 0; c < cells; c++)
+                    counts.A[r * cells + c] = c == 20 ? 0f : 150f * perCell;
+            TrailMapRules.ForestShares(ref counts, ref shares, cells, cellM);
+            Check(shares.A[20 * cells + 20] > 0.9f, W, $"a one-cell gap in a stand stays forest ({shares.A[20 * cells + 20]:F3})");
             // bilinear between cell centers: a 2 x 2 grid 0 | 1 read at 4 pixels across
             var g2 = new ArrayGrid { A = new[] { 0f, 1f, 0f, 1f } };
             float a0 = TrailMapRules.ForestAt(ref g2, 2, 0, 0, 4), a1 = TrailMapRules.ForestAt(ref g2, 2, 1, 0, 4), a2 = TrailMapRules.ForestAt(ref g2, 2, 2, 0, 4),
@@ -259,16 +306,22 @@ namespace TrailBatch
             float cellM = boxM / cells;
             var counts = new ArrayGrid { A = new float[cells * cells] };
             var shares = new ArrayGrid { A = new float[cells * cells] };
-            const float treeStepM = 8f;   // a synthetic tree every 8 m where the stand grows (156 / ha, denser than full)
+            // T337: a game forest, not a grid: each 8 m site holds a tree at random (a stand 140 / ha: 90 % of sites; open ground below
+            // the tree line 8 / ha: lone trees, the speckle the T328 rule drew), placed at random in its site
+            const float treeStepM = 8f;
+            const float standPerHa = 140f, lonePerHa = 8f;
+            int site = 0;
             for (float z = treeStepM * 0.5f; z < boxM; z += treeStepM)
                 for (float x = treeStepM * 0.5f; x < boxM; x += treeStepM)
                 {
-                    float jx = x + (Hash01((int)(x * 7 + z * 13)) - 0.5f) * treeStepM, jz = z + (Hash01((int)(x * 11 + z * 5)) - 0.5f) * treeStepM;
+                    site++;
+                    float jx = x + (Hash01(site * 3 + 1) - 0.5f) * treeStepM, jz = z + (Hash01(site * 3 + 2) - 0.5f) * treeStepM;
                     float zmNorth = boxM - jz;
                     float share = TrailMapRules.HeightShare(AshFlatHeight(jx, zmNorth), lo, hi);
                     float edge = 0.55f + 0.18f * (Noise(jx / 120f, jz / 120f) - 0.5f);   // the tree line, ragged
                     bool stand = share < edge && share > 0.012f + 0.02f * Noise(jx / 60f, jz / 60f) && Noise(jx / 70f + 7f, jz / 70f) > 0.12f;
-                    if (!stand || OnALine(jx / boxM * 1000f, zmNorth / boxM * 1000f, lines))
+                    float perHa = stand ? standPerHa : share < edge + 0.08f ? lonePerHa : 0f;
+                    if (Hash01(site * 3 + 3) >= perHa * treeStepM * treeStepM / 10000f || OnALine(jx / boxM * 1000f, zmNorth / boxM * 1000f, lines))
                         continue;
                     int cell = TrailMapRules.ForestCellOf(jx, jz, float2.zero, boxM, cells);
                     if (cell >= 0)
