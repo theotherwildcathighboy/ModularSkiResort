@@ -38,6 +38,7 @@
 *            --workers=<n>   browsers in parallel  --no-wait   fail (exit 3) when another run holds the lock, instead of waiting
 *            --fixed-settle   the old fixed waits in settle(), to cross-check a doubt about the quiet condition
 *            --scales=1,1.25,1.5   the check's text scales (default 1,1.25)
+*            --map-fixtures   only the trail map pass's own fault fixtures (r11: each slot 5 defect rebuilt in the page must FAIL mapPass)
 *          node tools/test-hub-layout.js --shots=<dir> [--before | --list=t142 | --list=intuitive | --list=merge | --list=merge2 | --list=tips | --list=icons | --list=icons2 | --list=tiers | --list=polish | --list=r1f | --list=r2b | --list=plantext | --list=r2hub | --list=r2fix | --list=r2views | --list=r3sliders | --list=r3price | --list=l3 | --list=t6map | --list=wave4map | --list=t328map | --list=t337map | --list=hubui | --list=hubui2 | --list=hublife | --list=hubfix | --list=pano | --list=seats | --list=export | --list=s3map]   # the harness screenshots listed in SHOTS / BEFORE / T142
 * The harness is not the game's chrome (harness/README.md). The panel frame is a stand-in. So the report prints the smallest slack
 * (rem of content height left) next to the verdict.
@@ -1052,6 +1053,31 @@ async function runSharded(browsers, base, sizes, units, opts) {
   return results;
 }
 
+/**
+ * r11 map-fit (lessons become gates): the trail map pass's own fault fixtures. Each one rebuilds a slot 5 defect in the page (harness/layout-check.js
+ * MAP_FAULTS) and mapPass must FAIL with the named message at 1080. A pass that lets a fault through is blind (it passed G2 and G3 in slot 5).
+ * Runs at the end of every full run and alone with --map-fixtures. Returns the number of fixtures that did not fail as expected.
+ */
+const MAP_FIXTURES = [
+  { fault: "stackEm", scenario: "Trail map open, panorama, Ash Flat (runs, lifts, problems)", fs: 1, re: /inline height ".*" has an em unit/, why: "G2: the stack's height in em" },
+  { fault: "stackTall", scenario: "Trail map open, panorama, Ash Flat (runs, lifts, problems)", fs: 1, re: /the stack ends \d+ px under its lowest content/, why: "G2: the panel ends rows under Save as picture" },
+  { fault: "picCentered", scenario: "Trail map open, Ash Flat (runs, lifts, problems)", fs: 1.5, re: /the view chips start \d+ px under the stack's top/, why: "G3: the picture column centers (strip above the chips)" },
+  { fault: "picBand", scenario: "Trail map open, Ash Flat (runs, lifts, problems)", fs: 1.5, re: /an empty band of \d+ px under the picture|the stack ends \d+ px under its lowest content/, why: "G3: an empty band under the picture" },
+  { fault: "labelPast", scenario: "Trail map open, Ash Flat (runs, lifts, problems)", fs: 1, re: /is cut at the picture's edge/, why: "a Plan label cut at the picture's right edge" },
+];
+async function runMapFixtures(b, base, w, h) {
+  let bad = 0;
+  for (const x of MAP_FIXTURES) {
+    await open(b, base, w, h);
+    const r = await evalAsync(b, `window.SkiLayout.run(${JSON.stringify({ scenarios: [], maps: [x.scenario], scales: [x.fs], mapFault: x.fault })})`, 120000);
+    const hit = r.fails.find((f) => x.re.test(f.what));
+    console.log(`  map fixture [${x.fault}] fs ${x.fs} (${x.why}): ${hit ? "FAILS as it must: " + hit.what.slice(0, 110) : "PASSED the fault: the gate is blind"}`);
+    if (!hit) { bad++; console.log("    fails seen: " + JSON.stringify(r.fails.map((f) => f.what.slice(0, 400)))); }
+  }
+  await open(b, base, w, h);
+  return bad;
+}
+
 /** --name=value */
 const arg = (name) => { const a = process.argv.find((x) => x.startsWith(`--${name}=`)); return a ? a.slice(name.length + 3) : undefined; };
 
@@ -1080,6 +1106,11 @@ async function main() {
       await shots(b, base, path.resolve(shotsArg),
         process.argv.includes("--list=s3map") ? S3MAP : process.argv.includes("--list=export") ? EXPORT : process.argv.includes("--list=seats") ? SEATS : process.argv.includes("--list=pano") ? PANO : process.argv.includes("--list=hubfix") ? HUBFIX : process.argv.includes("--list=hublife") ? HUBLIFE : process.argv.includes("--list=hubui2") ? HUBUI2 : process.argv.includes("--list=hubui") ? HUBUI : process.argv.includes("--list=t337map") ? T337MAP : process.argv.includes("--list=t328map") ? T328MAP : process.argv.includes("--list=wave4map") ? WAVE4MAP : process.argv.includes("--list=t6map") ? T6MAP : process.argv.includes("--list=l3") ? L3 : process.argv.includes("--list=r3price") ? R3PRICE : process.argv.includes("--list=r3sliders-before") ? R3SLIDERS_BEFORE : process.argv.includes("--list=r3sliders") ? R3SLIDERS : process.argv.includes("--list=r3ui") ? R3UI : process.argv.includes("--list=r2fix") ? R2FIX : process.argv.includes("--list=r2tourism") ? R2TOURISM : process.argv.includes("--list=r2hub") ? R2HUB : process.argv.includes("--list=r2views") ? R2VIEWS : process.argv.includes("--list=r2sf") ? R2SF : process.argv.includes("--list=uiaudit") ? UIAUDIT : process.argv.includes("--list=plantext") ? PLANTEXT : process.argv.includes("--list=r2b") ? R2B : process.argv.includes("--list=r1f") ? R1F : process.argv.includes("--list=polish") ? POLISH : process.argv.includes("--list=icons2") ? ICONS2 : process.argv.includes("--list=tiers") ? TIERS : process.argv.includes("--list=icons") ? ICONS : process.argv.includes("--list=tips") ? TIPS616 : process.argv.includes("--list=t142") ? T142 : process.argv.includes("--list=intuitive") ? INTUITIVE : process.argv.includes("--list=merge2") ? MERGE2 : process.argv.includes("--list=merge") ? MERGE : process.argv.includes("--before") ? BEFORE : SHOTS);
       return 0;
+    }
+    if (process.argv.includes("--map-fixtures")) {
+      const bad = await runMapFixtures(b, base, SIZES[0][0], SIZES[0][1]);
+      console.log(`test-hub-layout: map fixtures ${bad === 0 ? "PASS" : "FAIL"} (${MAP_FIXTURES.length - bad} of ${MAP_FIXTURES.length} fail as they must)`);
+      return bad === 0 ? 0 : 1;
     }
     const styleFails = styleFailures();
     console.log(`test-hub-layout: stylesheet: ${NOTE_CLASSES.length} note class(es) wrap, ${Object.keys(CUT_DECIDED).length} decided ellipsis class(es), ` +
@@ -1162,6 +1193,11 @@ async function main() {
     const where = sizes.flatMap(([, h]) => results.get(h).timing.cappedWhere.map((x) => `${h}: ${x}`));
     if (where.length) console.log(`  never quiet in ${where.length} unit(s)` + (process.argv.includes("--verbose") ? ":" : " (--verbose names them)"));
     if (process.argv.includes("--verbose")) for (const x of where) console.log(`    ${x}`);
+    if (!filter && !process.argv.includes("--edges-only") && mapNames.length > 0 && !process.argv.includes("--no-fixtures")) {
+      const bad = await runMapFixtures(b, base, SIZES[0][0], SIZES[0][1]);
+      console.log(`test-hub-layout: map fixtures ${bad === 0 ? "PASS" : "FAIL"} (${MAP_FIXTURES.length - bad} of ${MAP_FIXTURES.length} fail as they must)`);
+      failures += bad;
+    }
     console.log(`test-hub-layout: ${failures === 0 ? "PASS" : "FAIL"} (${failures} failure(s))`);
     return failures === 0 ? 0 : 1;
   } finally {

@@ -164,10 +164,13 @@ namespace SkiTestBridge
                 // r10 map-fill: test slot 4 stored 1920 x 1080 and the page kept innerWidth 3840. In borderless mode (FullscreenWindow) Unity
                 // takes the desktop size and ignores the width and height (ScreenHelper.GetFullscreenMode -> FullScreenMode.FullScreenWindow), so a
                 // size asked for without a display mode switches to Window, the one mode that takes the size as given.
-                else if (args["width"] != null && graphics.displayMode == Game.Settings.DisplayMode.FullscreenWindow)
+                // r11 map-fit (test slot 5): exclusive Fullscreen too. Player.log: "Failed to apply requested ExclusiveFullScreen resolution
+                // (1920x1080)... reverting to current display resolution: 3840x2160" (the monitor lists no 1920 x 1080 mode for it).
+                else if (args["width"] != null && (graphics.displayMode == Game.Settings.DisplayMode.FullscreenWindow || graphics.displayMode == Game.Settings.DisplayMode.Fullscreen))
                 {
+                    string was = graphics.displayMode.ToString();
                     graphics.displayMode = Game.Settings.DisplayMode.Window;
-                    modeNote = "displayMode FullscreenWindow -> Window (borderless takes the desktop size)";
+                    modeNote = "displayMode " + was + " -> Window (" + (was == "Fullscreen" ? "the monitor may refuse this size in exclusive fullscreen" : "borderless takes the desktop size") + ")";
                 }
                 if (args["width"] != null)
                 {

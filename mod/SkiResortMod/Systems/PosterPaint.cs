@@ -8,7 +8,7 @@
 // MaxAngle, else flat beside a visible point), then the summit and base elevations. Every name keeps off the names placed before it, the
 // picture's edge, the lift ends (the station marks) and the reserved boxes (compass, title plate); each box is a chain of discs along its
 // axis for that test. A spot whose exact box (turned) crosses no visible lift line is tried first: a trail name on one line, then a long
-// name wrapped on two lines (flat), then the lift-crossing spots as the last resort. A name with no free spot is dropped (counted).
+// name wrapped on two lines (flat), then a callout (a flat box nearby, a leader to the line), then the lift-crossing spots. A name no spot takes is dropped (counted).
 // An elevation point next to a lift end (the summit is often the top station) carries its mark inside its label, not on the station.
 
 using Unity.Mathematics;
@@ -49,7 +49,10 @@ namespace SkiResortMod.Systems
         public const int KindTrail = 0, KindLift = 1, KindSpot = 2;
         /// <summary>Floats per placed label: kind, index, cx, cy, w, h, angle, text width, split (a trail name: the code points on its first
         /// line, 0 = one line; an elevation: 1 = its mark drawn inside the label).</summary>
-        public const int PlacedStride = 9;
+        public const int PlacedStride = 12;
+        /// <summary>A callout's leader: at most this many name heights long (NamePx) and crossing at most this many other trails' lines.</summary>
+        public const float LeaderMaxEm = 9f;
+        public const int LeaderMaxCross = 1;
         /// <summary>The keep-clear radius around a lift end, in name heights (the station mark is about 0.6 name heights across).</summary>
         public const float StationShare = 0.75f;
 
@@ -288,11 +291,57 @@ namespace SkiResortMod.Systems
             return false;
         }
 
-        /// <summary>Tries a box: its discs free (and its exact box off the lift lines when <paramref name="clean"/>); placed when it fits.</summary>
-        private bool TryPut(int kind, int index, float cx, float cy, float w, float h, float angle, float textW, bool clean, int split = 0)
+        /// <summary>Is a trail's name box clear of the other trails? No other trail's painted line (both ends visible and open) may cross the box, and the
+        /// line nearest the difficulty mark (at the box's left end) must be the name's own trail, so the mark never reads as a neighbor's.</summary>
+        private bool TrailsClear(int index, float cx, float cy, float w, float h, float angle, int split, bool leader = false, bool markRight = false)
         {
-            if (clean && BoxOnLift(cx, cy, w, h, angle))
-                return false;
+            float a = math.radians(angle);
+            float2 u = new float2(math.cos(a), math.sin(a)), v = new float2(-u.y, u.x), c = new float2(cx, cy);
+            int shape = index * 4 < Marks.Count ? (int)Marks.Get(index * 4) : PosterRules.MarkNone;
+            bool hasMark = shape != PosterRules.MarkNone, markRule = hasMark && !leader;   // a leader ties the mark to the line: no nearest-line rule
+            float mw = hasMark ? PosterRules.MarkWidth(shape, L.MarkPx) : 0f;
+            float2 mark = c + u * ((markRight ? 1f : -1f) * (w * 0.5f - L.PadPx - mw * 0.5f)) + (split > 0 ? new float2(0f, -WrapLineH * 0.5f) : float2.zero);
+            float own = float.MaxValue, other = float.MaxValue;
+            const int Shown = PanoramaPasses.FlagVisible | PanoramaPasses.FlagOpen;
+            for (int at = 0; at + 2 < Lines.Count; at += 3 + 3 * (int)Lines.Get(at + 2))
+            {
+                if ((int)Lines.Get(at) != PanoramaPasses.LineTrail)
+                    continue;
+                bool mine = (int)Lines.Get(at + 1) == index;
+                int n = (int)Lines.Get(at + 2);
+                for (int i = 0; i + 1 < n; i++)
+                {
+                    if ((LineFlags(at, i) & Shown) != Shown || (LineFlags(at, i + 1) & Shown) != Shown)
+                        continue;
+                    float2 p0 = LinePt(at, i), p1 = LinePt(at, i + 1);
+                    if (mine)
+                    {
+                        if (markRule)
+                            own = math.min(own, SegDist(mark, p0, p1));
+                        continue;
+                    }
+                    float2 p = p0 - c, q = p1 - c;
+                    if (SegmentInBox(new float2(math.dot(p, u), math.dot(p, v)), new float2(math.dot(q, u), math.dot(q, v)), w * 0.5f, h * 0.5f))
+                        return false;
+                    if (markRule)
+                        other = math.min(other, SegDist(mark, p0, p1));
+                }
+            }
+            return !(markRule && own < float.MaxValue && other < own);
+        }
+
+        private static float SegDist(float2 p, float2 a, float2 b)
+        {
+            float2 d = b - a;
+            float t = math.clamp(math.dot(p - a, d) / math.max(1e-6f, math.dot(d, d)), 0f, 1f);
+            return math.distance(p, a + d * t);
+        }
+
+        /// <summary>Tries a box: its discs free (and its exact box off the lift lines when <paramref name="clean"/>); placed when it fits.</summary>
+        private bool TryPut(int kind, int index, float cx, float cy, float w, float h, float angle, float textW, bool clean, int split = 0, float anchorX = -1f, float anchorY = -1f, bool markRight = false)
+        {
+            if (clean && BoxOnLift(cx, cy, w, h, angle)) return false;
+            if (kind == KindTrail && !TrailsClear(index, cx, cy, w, h, angle, split, anchorX >= 0f, markRight)) return false;
             float r = h * 0.5f, span = math.max(0f, w - h);
             int n = math.max(1, (int)math.ceil(span / r) + 1);
             float a = math.radians(angle);
@@ -301,8 +350,7 @@ namespace SkiResortMod.Systems
             {
                 float t = n == 1 ? 0f : -span * 0.5f + k * span / (n - 1);
                 float2 p = new float2(cx, cy) + dir * t;
-                if (!Free(p.x, p.y, r))
-                    return false;
+                if (!Free(p.x, p.y, r)) return false;
             }
             for (int k = 0; k < n; k++)
             {
@@ -321,6 +369,9 @@ namespace SkiResortMod.Systems
             Placed.Add(angle);
             Placed.Add(textW);
             Placed.Add(split);
+            Placed.Add(anchorX);
+            Placed.Add(anchorY);
+            Placed.Add(markRight ? 1f : 0f);
             return true;
         }
 
@@ -487,9 +538,11 @@ namespace SkiResortMod.Systems
         private bool FlatBeside(int at, int index, float w, float h, float tw, bool clean, int split)
         {
             int n = (int)Lines.Get(at + 2);
-            int step = math.max(1, (int)math.ceil(n / (float)PosterRules.FlatTries));
+            int step0 = math.max(1, (int)math.ceil(n / (float)PosterRules.FlatTries));
             float gap = L.NamePx * 0.6f;
-            for (int o = 0; o <= n; o += step)
+            // the usual sparse sweep first; a finer sweep (every point) only when it found nothing clean
+            for (int pass = 0; pass < (step0 > 1 ? 2 : 1); pass++)
+            for (int o = 0, step = pass == 0 ? step0 : 1; o <= n; o += step)
                 for (int sgn = 0; sgn < 2; sgn++)
                 {
                     int j = (n - 1) / 2 + (sgn == 0 ? o / 2 : -(o / 2) - 1);
@@ -501,8 +554,115 @@ namespace SkiResortMod.Systems
                         || TryPut(KindTrail, index, p.x, p.y - gap - h * 0.5f, w, h, 0f, tw, clean, split)
                         || TryPut(KindTrail, index, p.x, p.y + gap + h * 0.5f, w, h, 0f, tw, clean, split))
                         return true;
+                    // last tries, only where the four above found no clean spot: above or below with an end of the box on the point, so the mark stays on the line
+                    float lead = L.PadPx * 2f;
+                    if (TryPut(KindTrail, index, p.x + w * 0.5f - lead, p.y - gap - h * 0.5f, w, h, 0f, tw, clean, split)
+                        || TryPut(KindTrail, index, p.x + w * 0.5f - lead, p.y + gap + h * 0.5f, w, h, 0f, tw, clean, split)
+                        || TryPut(KindTrail, index, p.x - w * 0.5f + lead, p.y - gap - h * 0.5f, w, h, 0f, tw, clean, split)
+                        || TryPut(KindTrail, index, p.x - w * 0.5f + lead, p.y + gap + h * 0.5f, w, h, 0f, tw, clean, split))
+                        return true;
                 }
             return false;
+        }
+
+        private static bool SegsCross(float2 a, float2 b, float2 c, float2 d)
+        {
+            float2 r = b - a, q = d - c;
+            float den = r.x * q.y - r.y * q.x;
+            if (math.abs(den) < 1e-6f)
+                return false;
+            float2 e = c - a;
+            float t = (e.x * q.y - e.y * q.x) / den, u = (e.x * r.y - e.y * r.x) / den;
+            return t >= 0f && t <= 1f && u >= 0f && u <= 1f;
+        }
+
+        /// <summary>Is a leader a - b fit to draw? It crosses at most LeaderMaxCross other trails' painted lines and none of the names placed so far.</summary>
+        private bool LeaderOk(int index, float2 a, float2 b)
+        {
+            int cross = 0;
+            const int Shown = PanoramaPasses.FlagVisible | PanoramaPasses.FlagOpen;
+            for (int at = 0; at + 2 < Lines.Count; at += 3 + 3 * (int)Lines.Get(at + 2))
+            {
+                if ((int)Lines.Get(at) != PanoramaPasses.LineTrail || (int)Lines.Get(at + 1) == index)
+                    continue;
+                int n = (int)Lines.Get(at + 2);
+                for (int i = 0; i + 1 < n; i++)
+                    if ((LineFlags(at, i) & Shown) == Shown && (LineFlags(at, i + 1) & Shown) == Shown && SegsCross(a, b, LinePt(at, i), LinePt(at, i + 1)) && ++cross > LeaderMaxCross)
+                        return false;
+            }
+            for (int k = 0; k + PlacedStride - 1 < Placed.Count; k += PlacedStride)
+            {
+                float2 c = new float2(Placed.Get(k + 2), Placed.Get(k + 3));
+                float an = math.radians(Placed.Get(k + 6));
+                float2 u = new float2(math.cos(an), math.sin(an)), v = new float2(-u.y, u.x), p = a - c, q = b - c;
+                if (SegmentInBox(new float2(math.dot(p, u), math.dot(p, v)), new float2(math.dot(q, u), math.dot(q, v)), Placed.Get(k + 4) * 0.5f, Placed.Get(k + 5) * 0.5f))
+                    return false;
+            }
+            return true;
+        }
+
+        /// <summary>A callout for a trail name no spot beside its line took: the name in the nearest free flat box (no other trail's line under it
+        /// or its mark, inside the picture, off the other names), a thin leader from the box to a point on its own line, the mark at the box's left end.</summary>
+        private bool TrailCallout(int at, int index, bool clean)
+        {
+            int n = (int)Lines.Get(at + 2);
+            if (n < 2 || Count(TrailSlot + index) == 0)
+                return false;
+            int shape = index * 4 < Marks.Count ? (int)Marks.Get(index * 4) : PosterRules.MarkNone;
+            float tw1 = TrailNameBox(index, shape, out float w1, out float h1);
+            // the same name on two lines, a narrower box that fits tighter spots (variant 1)
+            int split = SplitOf(TrailSlot + index, out float sw1, out float sw2);
+            float mwid = shape != PosterRules.MarkNone ? PosterRules.MarkWidth(shape, L.MarkPx) + L.GapPx : 0f;
+            float tw2 = math.max(sw1, sw2), w2 = tw2 + mwid + 2f * L.PadPx, h2 = 2f * WrapLineH + L.PadPx;
+            float maxLen = L.NamePx * LeaderMaxEm, minLen = L.NamePx * 0.5f, markSpan = 2f * L.PadPx + mwid;
+            int step = math.max(1, (int)math.ceil(n / (float)PosterRules.FlatTries));
+            float sx = math.max(L.NamePx * 0.9f, w1 / 8f), sy = math.max(L.NamePx * 0.5f, h2 * 0.5f);
+            int nx = (int)math.ceil((w1 * 0.5f + maxLen) / sx), ny = (int)math.ceil((h2 * 0.5f + maxLen) / sy);
+            // the leader's length grows ring by ring (nearest free box first); inside a ring the points of the line, the middle first, then the boxes around the point
+            for (int ring = 0; ring < 9; ring++)
+            {
+                float lo = ring == 0 ? minLen : L.NamePx * (0.9f + ring - 1), hi = L.NamePx * (0.9f + ring);
+                for (int o = 0; o <= n; o += step)
+                    for (int sgn = 0; sgn < 2; sgn++)
+                    {
+                        int j = (n - 1) / 2 + (sgn == 0 ? o / 2 : -(o / 2) - 1);
+                        if (j < 0 || j >= n || (LineFlags(at, j) & PanoramaPasses.FlagVisible) == 0)
+                            continue;
+                        float2 p = LinePt(at, j);
+                        for (int variant = 0; variant < (split > 0 ? 2 : 1); variant++)
+                        {
+                            float w = variant == 0 ? w1 : w2, h = variant == 0 ? h1 : h2, tw = variant == 0 ? tw1 : tw2;
+                            for (int iy = 0; iy <= 2 * ny; iy++)
+                            for (int ix = 0; ix <= 2 * nx; ix++)
+                            {
+                                float2 c = p + new float2(((ix & 1) == 0 ? ix / 2 : -(ix / 2) - 1) * sx, ((iy & 1) == 0 ? iy / 2 : -(iy / 2) - 1) * sy);
+                                float2 e = new float2(math.clamp(p.x, c.x - w * 0.5f, c.x + w * 0.5f), math.clamp(p.y, c.y - h * 0.5f, c.y + h * 0.5f));
+                                float len = math.distance(p, e);
+                                bool leftOk = p.x <= c.x - w * 0.5f + markSpan, toRight = !leftOk;
+                                // the leader ends at the box's end that carries the mark: the left end, or (a box left of the point, one line) the right end
+                                if ((toRight && (variant != 0 || p.x < c.x + w * 0.5f - markSpan)) || len < lo || len >= hi || len > maxLen || !LeaderOk(index, p, e))
+                                    continue;
+                                if (TryPut(KindTrail, index, c.x, c.y, w, h, 0f, tw, clean, variant == 0 ? 0 : split, p.x, p.y, toRight))
+                                    return true;
+                            }
+                        }
+                    }
+            }
+            return false;
+        }
+
+        private void DrawLeader(float2 a, float2 b)
+        {
+            float lw = math.max(1.5f, L.NamePx * 0.07f), hw = lw + L.HaloPx;
+            float2 lo = math.min(a, b) - hw - 2f, hi = math.max(a, b) + hw + 2f;
+            Segs.Clear();
+            PosterText.AddStroke(ref Segs, a, b, hw);
+            PosterText.AddDisc(ref Segs, a, lw * 1.9f + L.HaloPx * 0.5f);
+            FillShapeAlpha(lo.x, lo.y, hi.x, hi.y, WhiteColor, PosterRules.HaloAlpha);
+            Segs.Clear();
+            PosterText.AddStroke(ref Segs, a, b, lw);
+            PosterText.AddDisc(ref Segs, a, lw * 1.9f);
+            FillShapeAlpha(lo.x, lo.y, hi.x, hi.y, InkColor, 1f);
         }
 
         /// <summary>The height of a wrapped name's line (px).</summary>
@@ -646,8 +806,10 @@ namespace SkiResortMod.Systems
                 if (!AnyVisible(at))
                     continue;
                 named++;
-                if (!TrailName(at, index, true) && !TrailNameWrapped(at, index))
-                    TrailName(at, index, false);
+                // off the lifts and off the other trails first, then a callout off the lifts, then a spot over a thin lift line (never over another
+                // trail's line), then a callout over a lift; a name none of these takes is dropped and counted
+                if (!TrailName(at, index, true) && !TrailNameWrapped(at, index) && !TrailCallout(at, index, true) && !TrailName(at, index, false))
+                    TrailCallout(at, index, false);
             }
             // the elevations: the summit's above its point, the base's below, then the other side, right, left and the corners, nearer
             // first; off the lift lines first (three rings clean, then two rings anywhere). A point at a lift end draws its mark inside the label (split 1), so the station stays clear.
@@ -719,6 +881,9 @@ namespace SkiResortMod.Systems
                 }
                 else if (kind == KindTrail)
                 {
+                    float anchorX = Placed.Get(k + 9), anchorY = Placed.Get(k + 10);
+                    if (anchorX >= 0f)
+                        DrawLeader(new float2(anchorX, anchorY), new float2(math.clamp(anchorX, c.x - w * 0.5f, c.x + w * 0.5f), math.clamp(anchorY, c.y - h * 0.5f, c.y + h * 0.5f)));
                     int shape = index * 4 < Marks.Count ? (int)Marks.Get(index * 4) : PosterRules.MarkNone;
                     float3 mc = index * 4 + 3 < Marks.Count ? new float3(Marks.Get(index * 4 + 1), Marks.Get(index * 4 + 2), Marks.Get(index * 4 + 3)) : InkColor;
                     float mw = shape != PosterRules.MarkNone ? PosterRules.MarkWidth(shape, L.MarkPx) : 0f;
@@ -737,8 +902,9 @@ namespace SkiResortMod.Systems
                         DrawMark(shape, c + new float2(left + mw * 0.5f, -lh * 0.5f), L.MarkPx, mc, math.max(1f, L.MarkPx * 0.09f), 0f);
                         continue;
                     }
-                    float2 markC = c + ax * (left + mw * 0.5f);
-                    float2 textC = c + ax * (left + lead + tw * 0.5f);
+                    bool markRight = Placed.Get(k + 11) > 0.5f;
+                    float2 markC = c + ax * (markRight ? w * 0.5f - L.PadPx - mw * 0.5f : left + mw * 0.5f);
+                    float2 textC = c + ax * (markRight ? left + tw * 0.5f : left + lead + tw * 0.5f);
                     DrawString(TrailSlot + index, PosterText.WeightBold, L.NamePx, 0f, textC, angle, InkColor, L.HaloPx, PosterRules.HaloAlpha);
                     DrawMark(shape, markC, L.MarkPx, mc, math.max(1f, L.MarkPx * 0.09f), angle);
                 }

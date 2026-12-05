@@ -4764,7 +4764,8 @@ $tabH: calc(24rem * var(--fontScale));
   // r9 slot3-map: the picture is MAP side rem (TrailMap sets the height inline: 50rem + the side + 17.9em + 74rem * var(--fontScale), the sum
   // of trailMapRules mapStackOtherRem) and the Save as picture area has two rows (chips and the check box, then the button): + 26rem * fontScale + 6rem.
   // This value is the full-size (side 520) case, the fallback before the inline one lands.
-  height: calc(566rem + 13.9em + 74rem * var(--fontScale));   // side 520, four stat cells a row, three legend rows, no count line: 6em + 4.5em + 3.4em
+  // r11 map-fit: no em in this height. Gameface resolved it against the parent's font size (test slot 5 G2), TrailMap sets the real one inline in rem.
+  height: calc(733rem + 74rem * var(--fontScale));
 }
 
 // r9 slot3-map: the picture's frame. At text scale 1.5 the panel was 2476 px on a 2160 px screen, so the picture shrinks to fit the screen
@@ -4799,25 +4800,26 @@ $tabH: calc(24rem * var(--fontScale));
   flex-shrink: 0;
 }
 
-// side by side: the Save as picture block sits at the bottom of the picture column
-.mapExportBlockSbs {
-  margin-top: auto;
-}
-
 .mapStackSbs {
   width: 932rem;
   flex-direction: row;
   align-items: stretch;
 }
 
-// the Save as picture block is under the facts: the picture column is the shorter one, its chips and picture sit in the middle of the stack
-.mapPicColMid {
-  justify-content: center;
+// r11 map-fit: the picture column starts at the top (chips, then the picture). What it holds besides them (the count lines, the Save as picture
+// block, whichever mapSbsPlace puts there) sits at its bottom.
+.mapPicLow {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  flex-shrink: 0;
+  margin-top: auto;
 }
 
 .mapPicColSbs {
   flex-shrink: 0;
   width: 520rem;
+  justify-content: flex-start;
 }
 
 // the facts column is as tall as the stack; its blocks spread over any extra height, so no band stays empty under the Save as picture rows

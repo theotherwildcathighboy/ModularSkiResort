@@ -2005,7 +2005,13 @@ function run(srcDir) {
     eq("T-map.9b no flex-wrap: wrap in a .map* block", mapBlocks.filter((m) => /flex-wrap\s*:\s*wrap\b/.test(m[2])).map((m) => m[1]), []);
     // T-map.10: the map opens at the left screen edge, clear of the fly-to target (the hub is at the right edge).
     const tm = fs.readFileSync(path.join(srcDir, "hub", "TrailMap.tsx"), "utf8");
-    eq("T-map.10 initial position x 0.07", /TRAIL_MAP_INITIAL_POSITION = \{ x: 0\.07,/.test(tm), true);
+    // r11 map-fit (slot 5): the panel starts right of the top-left button row: x = 150 rem over the free width (screen width less the panel's)
+    eq("T-map.10 initial position: x is MAP_PANEL_LEFT_REM over the free width, so the left edge is 150 rem on every screen, stacked and wide; no room = 0",
+      [TM.MAP_PANEL_LEFT_REM, [[1920, 548], [1920, 960], [2560, 548], [3840, 548], [3840, 960]].map(([w, p]) => Math.round(TM.mapInitialX(w, p) * (w - p) / 2) * 2 === 150 || Math.abs(TM.mapInitialX(w, p) * (w - p) - 150) < 1.5), TM.mapInitialX(500, 548),
+        tm.includes("initialPosition={trailMapInitialPosition(screenWidthRem(), sbs ? MAP_PANEL_SBS_REM : MAP_PANEL_REM)}"), TM.MAP_PANEL_REM, TM.MAP_PANEL_SBS_REM],
+      [150, [true, true, true, true, true], 0, true, 548, 960]);
+    eq("T-map.10b the panel widths in the rules are the scss widths (.mapPanel / .mapPanelWide)",
+      [/\.mapPanel \{\s*width: 548rem;/.test(scssClean), /\.mapPanelWide \{\s*width: 960rem;/.test(scssClean)], [true, true]);
     eq("T-map.11 the legend draws one row per entry of legendRows (r9 slot3-map: no fixed four rows, no empty row; T337 forest and water and P3a services are items)", [(tm.match(/className={styles.mapLegendRow}/g) || []).length, tm.includes("rows.map((n, r) =>"), tm.includes('add("fo"') && tm.includes('add("wa"') && tm.includes("for (const c of services)")], [1, true, true]);
     // T-map.12 (P3a, T348): the map panel's buttons use the hub's flat classes through theme= (no vanilla variant, no vanilla selected
     // look), and the view chips are the hub's chips with its one chosen look (pickerChipOn, as the pickers elsewhere in the hub).
@@ -2089,6 +2095,41 @@ function run(srcDir) {
     const overlap = crowd.length === 2 && TM.panoDiscs(crowd[0].x, crowd[0].y, crowd[0].w, crowd[0].h, crowd[0].angle).some((d) =>
       TM.panoDiscs(crowd[1].x, crowd[1].y, crowd[1].w, crowd[1].h, crowd[1].angle).some((e) => Math.hypot(d.x - e.x, d.y - e.y) < d.r + e.r));
     eq("T-pano.10 two names never overlap", [crowd.length, overlap], [2, false]);
+    // Falcon Plunge (item 9, PanoramaBatch PT-17 / PT-18 on the panel): a name box never covers another trail's painted line, and the
+    // line nearest its mark (the box's left end) is its own trail
+    const segOf = (l) => { const o = []; for (let k = 0; k + 1 < l.pts.length / 3; k++) o.push([l.pts[3 * k], l.pts[3 * k + 1], l.pts[3 * k + 3], l.pts[3 * k + 4]]); return o; };
+    const dist = (px, py, [ax, ay, bx, by]) => { const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy))); return Math.hypot(px - ax - t * dx, py - ay - t * dy); };
+    const trailRule = (ls, placed) => {
+      let covers = 0, wrong = 0;
+      for (const k of placed.filter((p) => p.kind === "trail")) {
+        const a = (k.angle * Math.PI) / 180, lead = (TM.PANO_PAD_REM + TM.PANO_MARK_REM / 2) / TM.PANO_REM_PER_U;
+        const mx = k.x + Math.cos(a) * (-k.w / 2 + lead), my = k.y + Math.sin(a) * (-k.w / 2 + lead);
+        let own = Infinity, other = Infinity;
+        ls.forEach((l, i) => { if (l.kind !== 0) return; for (const sg of segOf(l)) {
+          if (i === k.i) own = Math.min(own, dist(mx, my, sg));
+          else { if (TM.segmentHitsBox(sg[0], sg[1], sg[2], sg[3], k.x, k.y, k.w / 2, k.h / 2, k.angle)) covers++; other = Math.min(other, dist(mx, my, sg)); } } });
+        if (k.ax === undefined && other < own) wrong++;
+      }
+      return [covers, wrong];
+    };
+    const flcA = [line(0, "Falcon Plunge", [100, 500], [700, 500], 3), line(0, "Neighbor Blue", [100, 524], [700, 524], 3)];
+    const flcPA = TM.panoLabels(flcA, []);
+    eq("T-pano.10b a name beside a close neighbor goes to the side that clears it (PT-17, PT-18)",
+      [flcPA.filter((k) => k.i === 0).length, flcPA.find((k) => k.i === 0).y < 500, trailRule(flcA, flcPA)], [1, true, [0, 0]]);
+    const flcB = [line(0, "Falcon Plunge", [0, 500], [1000, 500], 3), line(0, "Upper Blue", [0, 486], [1000, 486], 3), line(0, "Lower Blue", [0, 514], [1000, 514], 3)];
+    const flcPB = TM.panoLabels(flcB, []);
+    const call = flcPB.find((k) => k.i === 0);
+    const leaderRule = (ls, k) => {
+      const a = k.ax, b = k.ay, ex = Math.max(k.x - k.w / 2, Math.min(a, k.x + k.w / 2)), ey = Math.max(k.y - k.h / 2, Math.min(b, k.y + k.h / 2));
+      let cross = 0;
+      ls.forEach((l, i) => { if (l.kind !== 0 || i === k.i) return; for (const sg of segOf(l)) {
+        const d = (ex - a) * (sg[3] - sg[1]) - (ey - b) * (sg[2] - sg[0]); if (Math.abs(d) < 1e-9) continue;
+        const t = ((sg[0] - a) * (sg[3] - sg[1]) - (sg[1] - b) * (sg[2] - sg[0])) / d, u = ((sg[0] - a) * (ey - b) - (sg[1] - b) * (ex - a)) / d;
+        if (t >= 0 && t <= 1 && u >= 0 && u <= 1) cross++; } });
+      return [Math.hypot(a - ex, b - ey) <= TM.PANO_LEADER_MAX_H * k.h + 0.01, cross <= TM.PANO_LEADER_MAX_CROSS];
+    };
+    eq("T-pano.10c no spot beside the line between two close neighbors: a callout (a leader to its own line, a box over no neighbor's line, a short leader crossing at most one line)",
+      [!!call, !!call && call.ax !== undefined, trailRule(flcB, flcPB), !!call && leaderRule(flcB, call)], [true, true, [0, 0], [true, true]]);
     // the C# overlay constants (PanoramaPasses) equal the binding's (read from the source, so the two cannot drift)
     const passes = fs.readFileSync(path.join(csDir, "Systems", "PanoramaPasses.cs"), "utf8");
     const csInt = (name) => { const m = passes.match(new RegExp("\\b" + name + "\\s*=\\s*([0-9]+)[,;]")); return m ? Number(m[1]) : null; };
@@ -2290,9 +2331,21 @@ function run(srcDir) {
         TM.mapSideRem(1200, 1.5, lays[1]) < TM.mapSideRem(1200, 1, lays[1]), TM.mapSideRem(1080, 1.5, lays[0]) > TM.mapSideRem(1080, 1.5, lays[1])], [true, 520, 520, true, true]);
     const sp = TM.mapStackParts(1, lays[0]);
     eq("T-slot3.6b the stack's formula is the CSS: rem + em + 74 rem * s (TrailMap.tsx's inline height from mapStackParts, the .mapStack fallback = text scale 1, side 520, 3 legend rows, no count line)",
-      [mapTsx.includes("calc(${parts.rem + (sbs ? 0 : side)}rem + ${Math.round(parts.em * 100) / 100}em + ${parts.fsRem}rem * var(--fontScale))"),
-        rd("hub", "hub.module.scss").includes(`calc(${sp.rem + 520}rem + ${Math.round(sp.em * 100) / 100}em + ${sp.fsRem}rem * var(--fontScale))`)],
+      [mapTsx.includes("mapStackHeightCss(parts, tscale, sbs ? 0 : side)"),
+        rd("hub", "hub.module.scss").includes(`calc(${Math.round(sp.rem + 520 + sp.em * TM.xsFontRem(1))}rem + ${sp.fsRem}rem * var(--fontScale))`)],
       [true, true]);
+    const scssR = rd("hub", "hub.module.scss").replace(/\/\/[^\n]*/g, "").replace(/\/\*[\s\S]*?\*\//g, "");
+    // r11 map-fit (test slot 5 G2): the stack's height has NO em. Gameface resolved the em of this one height against the parent's font size
+    // (16 rem, not the stack's 12): 36 rem too tall at text scale 1.0. mapStackHeightCss turns the em into rem with xsFontRem.
+    {
+      const css = [1, 1.25, 1.5].map((f) => TM.mapStackHeightCss(TM.mapStackParts(f, lays[1], true), f, 480));
+      const remOf = (c) => parseFloat(c.match(/^calc\(([0-9.]+)rem/)[1]);
+      eq("T-r11.1 mapStackHeightCss: no em unit, rem + fsRem * var(--fontScale), and the rem part is partsRem less the text-scale part (1.0: 12 rem to the em)",
+        [css.every((c) => !/[0-9.]em\b/.test(c)), css.every((c) => /^calc\([0-9.]+rem \+ 74rem \* var\(--fontScale\)\)$/.test(c)),
+          [1, 1.25, 1.5].map((f, i) => Math.abs(remOf(css[i]) + 74 * f - 480 - TM.partsRem(TM.mapStackParts(f, lays[1], true), f)) < 0.02), TM.xsFontRem(1)],
+        [true, true, [true, true, true], 12]);
+      eq("T-r11.1b TrailMap.tsx and the scss fallback carry no em in the stack's height", [!/\$\{Math\.round\(parts\.em/.test(mapTsx), !/\.mapStack \{[^}]*height: calc\([^;]*[0-9.]em\b/.test(scssR)], [true, true]);
+    }
     // r9 slot3-map lead review: the stats take two columns above text scale 1.05, the legend flows by width, no empty row
     const words = [4, 14, 14, 12, 7, 6, 4, 9, 4, 6, 11, 11];
     eq("T-slot3.10 stats: four columns up to 1.05, three above it (three rows, 2.4 em a row); the legend's rows hold every item, none empty, more rows at a larger scale",
@@ -2300,7 +2353,7 @@ function run(srcDir) {
         [1, 1.25, 1.5].map((f) => TM.legendRows(words, f)).map((r) => [r.reduce((x, y) => x + y, 0), r.every((n) => n > 0)]), TM.legendRows([], 1.5),
         TM.legendRows(words, 1).length <= TM.legendRows(words, 1.25).length && TM.legendRows(words, 1.25).length <= TM.legendRows(words, 1.5).length && TM.legendRows(words, 1.5).length > TM.legendRows(words, 1).length],
       [[4, 4, 3, 3], [2, 3], 2.4, [[12, true], [12, true], [12, true]], [], true]);    eq("T-slot3.11 TrailMap.tsx lays out from those rules: the Legend gets the rows, the Frame the columns, the count lines are one box each and only when not zero",
-      [mapTsx.includes("legendRows(legendChars"), mapTsx.includes("cols={sbs ? MAP_COL_STAT_COLS : mapStatCols(tscale)}"), mapTsx.includes("moreLines > 0 && ("), mapTsx.includes("{lost > 0 && <div className={styles.mapMoreItem}>")],
+      [mapTsx.includes("legendRows(legendChars"), mapTsx.includes("cols={sbs ? MAP_COL_STAT_COLS : mapStatCols(tscale)}"), mapTsx.includes("const moreBlock = moreLines > 0 ?"), mapTsx.includes("{lost > 0 && <div className={styles.mapMoreItem}>")],
       [true, true, true, true]);
     // r10 map-fill: no dead bars, no empty band. The note takes its lines only while it shows (the cap keeps reserving them), and the panel goes side
     // by side exactly when the stacked layout would shrink the picture.
@@ -2324,8 +2377,78 @@ function run(srcDir) {
     const sbsFits = sbsBad.length === 0 && sbsOn > 0;
     eq("T-r10.3 side by side: the taller column plus the header fits the panel cap at every screen and text scale (with a note) " + JSON.stringify(sbsBad), [sbsFits, TM.MAP_COL_STAT_COLS, TM.mapColStatRows()], [true, 2, 4]);
     eq("T-r10.4 TrailMap.tsx: two columns in one stack, the facts column keeps the Save as picture block, the note renders only with text, no fitText clip on the button",
-      [mapTsx.includes("sbs && styles.mapStackSbs"), mapTsx.includes("styles.mapExportBlock") && mapTsx.includes("mapSbsExportRight(tscale, lay)"), mapTsx.includes("{note !== \"\" && <div className={styles.mapExportNote}>"),
+      [mapTsx.includes("sbs && styles.mapStackSbs"), mapTsx.includes("styles.mapExportBlock") && mapTsx.includes("mapSbsPlace(tscale, lay)"), mapTsx.includes("{note !== \"\" && <div className={styles.mapExportNote}>"),
         !/styles.mapExportButton, styles.fitText/.test(mapTsx), mapTsx.includes("mapSideBySide(viewRem, tscale")], [true, true, true, true, true]);
+    // r11 map-fit (slot 5 G3): both columns start at the top; the two movable blocks go where the columns end up closest in height, so neither shows a band
+    {
+      const cases = [];
+      for (const f of [1.25, 1.5]) for (const ly of [{ legendRows: 5, moreLines: 1 }, { legendRows: 4, moreLines: 0 }, { legendRows: 7, moreLines: 2 }, { legendRows: 3, moreLines: 0 }]) {
+        const pl = TM.mapSbsPlace(f, ly);
+        const more = TM.mapSbsMoreParts(ly), exp = TM.mapSbsExportParts(false);
+        const col = (right) => {
+          let l = TM.mapSbsPicParts(), r = TM.mapSbsFactsParts(ly);
+          if (pl.moreRight) r = TM.partsAdd(r, more); else l = TM.partsAdd(l, more);
+          if (pl.exportRight) r = TM.partsAdd(r, exp); else l = TM.partsAdd(l, exp);
+          return TM.partsRem(right ? r : l, f);
+        };
+        const best = Math.abs(col(true) - col(false));
+        // no other pairing is closer (by more than the 0.5 rem tolerance)
+        const others = [[false, true], [true, true], [false, false], [true, false]].filter(([er, mr]) => ly.moreLines > 0 || mr).map(([er, mr]) => {
+          let l = TM.mapSbsPicParts(), r = TM.mapSbsFactsParts(ly);
+          if (mr) r = TM.partsAdd(r, more); else l = TM.partsAdd(l, more);
+          if (er) r = TM.partsAdd(r, exp); else l = TM.partsAdd(l, exp);
+          return Math.abs(TM.partsRem(r, f) - TM.partsRem(l, f));
+        });
+        cases.push(others.every((d) => best <= d + 0.5));
+        if (ly.moreLines === 0) cases.push(pl.moreRight === true);
+        cases.push(TM.mapSbsHeightRem(f, ly, false) === Math.max(col(true), col(false)));
+      }
+      eq("T-r11.2 mapSbsPlace: the pairing leaves the columns closest in height, count lines stay right when there are none, the stack is the taller column", cases.every(Boolean), true);
+      eq("T-r11.3 the picture column starts at the top: .mapPicColSbs flex-start, no .mapPicColMid centering, the movable blocks pinned low in .mapPicLow",
+        [/\.mapPicColSbs \{[^}]*justify-content: flex-start/.test(scssR), !/mapPicColMid/.test(scssR) && !/mapPicColMid/.test(mapTsx), /\.mapPicLow \{[^}]*margin-top: auto/.test(scssR), mapTsx.includes("styles.mapPicLow")], [true, true, true, true]);
+    }
+    // r11 map-fit (slot 5): a Plan label's width estimate uses the game's XS font ratio (24.9 rem at 1.5, 12 at 1.0), not the text scale (1.5)
+    eq("T-r11.4 label chips estimate with the XS font ratio: 1.0 -> 1, 1.5 -> 2.075 (the slot 5 labels were cut at the picture's right edge at 1.5)",
+      [TM.xsFontRem(1) / 12, Math.round(TM.xsFontRem(1.5) / 12 * 1000) / 1000, mapTsx.includes("const fs = xsFontRem(textScale()) / 12;")], [1, 2.075, true]);
+    // r11 map-fit item 8: trail and cat track lines are drawn smoothed (Chaikin, ends pinned). A Corwen-like fixture: 120 seeded switchback lines whose
+    // corners turn up to 61 degrees (the Corwen source's sharpest) with segment lengths varying by 1 to 2.
+    {
+      let seed = 12345;
+      const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+      const lines = [];
+      for (let k = 0; k < 120; k++) {
+        const pts = [100 + rnd() * 800, 100 + rnd() * 800];
+        let ang = rnd() * 6.28;
+        const n = 6 + Math.floor(rnd() * 14);
+        for (let i = 0; i < n; i++) {
+          const len = 20 + rnd() * 20;
+          pts.push(pts[pts.length - 2] + Math.cos(ang) * len, pts[pts.length - 1] + Math.sin(ang) * len);
+          ang += (rnd() < 0.5 ? -1 : 1) * (0.3 + rnd() * 0.76);   // 17 to 61 degrees
+        }
+        lines.push(pts);
+      }
+      const maxTurn = (pts) => {
+        let m = 0;
+        for (let i = 2; i + 3 < pts.length; i += 2) {
+          const a1 = Math.atan2(pts[i + 1] - pts[i - 1], pts[i] - pts[i - 2]), a2 = Math.atan2(pts[i + 3] - pts[i + 1], pts[i + 2] - pts[i]);
+          let d = Math.abs(a2 - a1); if (d > Math.PI) d = 2 * Math.PI - d;
+          m = Math.max(m, d * 180 / Math.PI);
+        }
+        return m;
+      };
+      const sm = lines.map((l) => TM.smoothLine(l));
+      const before = Math.max(...lines.map(maxTurn)), after = Math.max(...sm.map(maxTurn));
+      eq("T-r11.5 smoothLine: no corner turns over 20 degrees (sources up to 61), both end points exactly unchanged, more points",
+        [before > 55, after <= 20, sm.every((p, i) => p[0] === lines[i][0] && p[1] === lines[i][1] && p[p.length - 2] === lines[i][lines[i].length - 2] && p[p.length - 1] === lines[i][lines[i].length - 1]), sm.every((p, i) => p.length > lines[i].length)],
+        [true, true, true, true]);
+      const straight = [0, 0, 100, 0, 200, 0, 300, 0];
+      const big = []; for (let i = 0; i < 700; i++) big.push(i * 3, (i % 2) * 5);
+      eq("T-r11.6 smoothLine: a straight line stays straight, two points and a short line pass through, a very long line is capped (no growth past the cap), never NaN",
+        [TM.smoothLine(straight).every((v, i) => (i % 2 === 1 ? v === 0 : true)), TM.smoothLine([1, 2, 3, 4]).join(), TM.smoothLine([]).length, TM.smoothLine(big).length === big.length || TM.smoothLine(big).length <= TM.MAP_SMOOTH_MAX_PTS * 2, sm.every((p) => p.every(Number.isFinite))],
+        [true, "1,2,3,4", 0, true, true]);
+      eq("T-r11.7 TrailMap.tsx smooths the spines only (lifts are drawn from their own ends): trailsS feeds the lines, the names and the label lines",
+        [mapTsx.includes("isSpine(r.trailKind, r.loop) ? { ...r, pts: smoothLine(r.pts) } : r"), mapTsx.includes("...trailsS.map((r, i) => {"), !mapTsx.includes("smoothLine(l.")], [true, true, true]);
+    }
     const nr = TM.panoCompassNReach();
     eq("T-slot3.7 compass: the N glyph stays inside the disc at every turn (farthest corner at least 2 rem inside the inner radius), the poster's N too",
       [nr.reach <= nr.inner - 2, Math.round(nr.reach * 10) / 10, nr.inner], [true, 13.5, 17]);

@@ -187,6 +187,30 @@ export function spotSpots(x: number, y: number, w: number, h: number, gap = 14):
     [x + gap + w / 2, y - gap - h / 2], [x - gap - w / 2, y - gap - h / 2]];
 }
 
+/** r11 map-fit item 8 (the owner: green trails still need smoothing): Chaikin corner cutting on a trail or cat track line (flat x, y pairs), the
+ *  two end points pinned (trails still meet lifts, junctions and terminals; a point two trails share at an end stays shared). Each pass replaces
+ *  every inner corner by two points at 1/4 and 3/4 of its two segments. 3 passes turn the Corwen sources' sharpest corner (61 deg) into 18 deg or
+ *  less. The point count is capped: a line stops smoothing once another pass would pass MAP_SMOOTH_MAX_PTS points. Lifts are never passed here
+ *  (a lift is a straight cable). */
+export const MAP_SMOOTH_PASSES = 3;
+export const MAP_SMOOTH_MAX_PTS = 800;
+export function smoothLine(pts: readonly number[], passes: number = MAP_SMOOTH_PASSES): number[] {
+  let cur = Array.from(pts);
+  for (let p = 0; p < passes; p++) {
+    const n = cur.length / 2;
+    if (n < 3 || (2 * n - 2) > MAP_SMOOTH_MAX_PTS) break;
+    const out: number[] = [cur[0], cur[1]];
+    for (let i = 0; i + 1 < n; i++) {
+      const ax = cur[2 * i], ay = cur[2 * i + 1], bx = cur[2 * i + 2], by = cur[2 * i + 3];
+      if (i > 0) out.push(0.75 * ax + 0.25 * bx, 0.75 * ay + 0.25 * by);
+      if (i + 2 < n) out.push(0.25 * ax + 0.75 * bx, 0.25 * ay + 0.75 * by);
+    }
+    out.push(cur[2 * n - 2], cur[2 * n - 1]);
+    cur = out;
+  }
+  return cur;
+}
+
 /** "x,y x,y ..." for an SVG polyline from flat (x, y) pairs. */
 export function pointsAttr(pts: readonly number[]): string {
   const parts: string[] = [];
@@ -623,7 +647,14 @@ export function readableAngle(deg: number): number {
 
 /** A placed panorama label: its kind, the index of its line (TrailMapPanoLine) or spot (TrailMapPanoSpot), its box's center, size (map
  *  units) and rotation (degrees, clockwise, 0 = flat). */
-export interface PanoLabel { kind: "trail" | "lift" | "spot"; i: number; x: number; y: number; w: number; h: number; angle: number }
+export interface PanoLabel {
+  kind: "trail" | "lift" | "spot"; i: number; x: number; y: number; w: number; h: number; angle: number;
+  /** A callout (item 9): the point on the trail's own line its leader starts at (map units), and whether the rating mark sits at the box's right end. */
+  ax?: number; ay?: number; markRight?: boolean;
+}
+/** A callout's leader is at most this many name heights long and crosses at most this many other trails' lines. */
+export const PANO_LEADER_MAX_H = 9;
+export const PANO_LEADER_MAX_CROSS = 1;
 
 /** What panoLabels needs of a line: the kind (bindings TRAIL_MAP_PANO_LINE: 0 trail, 1 lift), the name and the x, y, flags triples. */
 export interface PanoLineIn { kind: number; name: string; pts: readonly number[] }
@@ -637,6 +668,22 @@ function segDist(px: number, py: number, ax: number, ay: number, bx: number, by:
   const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
   const t = l2 > 0 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l2)) : 0;
   return Math.hypot(px - ax - t * dx, py - ay - t * dy);
+}
+
+/** Does the segment (ax, ay) - (bx, by) cross the box of half extents hw, hh centered at (cx, cy) and turned `angle` degrees? (Liang-Barsky in the box frame.) */
+export function segmentHitsBox(ax: number, ay: number, bx: number, by: number, cx: number, cy: number, hw: number, hh: number, angle: number): boolean {
+  const a = (angle * Math.PI) / 180, ux = Math.cos(a), uy = Math.sin(a);
+  const px = ax - cx, py = ay - cy, qx = bx - cx, qy = by - cy;
+  const x0 = px * ux + py * uy, y0 = -px * uy + py * ux, x1 = qx * ux + qy * uy, y1 = -qx * uy + qy * ux;
+  let t0 = 0, t1 = 1;
+  const clip = (p: number, q: number): boolean => {
+    if (p === 0) return q >= 0;
+    const t = q / p;
+    if (p < 0) { if (t > t1) return false; t0 = Math.max(t0, t); } else { if (t < t0) return false; t1 = Math.min(t1, t); }
+    return true;
+  };
+  const dx = x1 - x0, dy = y1 - y0;
+  return clip(-dx, x0 + hw) && clip(dx, hw - x0) && clip(-dy, y0 + hh) && clip(dy, hh - y0);
 }
 
 /** The discs that cover a w x h box centered at (cx, cy), turned `angle` degrees: radius h / 2, spaced h / 2 along the axis. */
@@ -687,11 +734,35 @@ export function panoLabels(lines: readonly PanoLineIn[], spots: readonly PanoSpo
     }));
   const out: PanoLabel[] = [];
   let clean = false;
-  const tryPut = (kind: PanoLabel["kind"], i: number, x: number, y: number, w: number, h: number, angle: number): boolean => {
+  // Falcon Plunge (T353): a trail's name box never covers another trail's painted line (both ends visible and open), and the line nearest its
+  // rating mark (the box's left end) is the name's own trail, so the mark never reads as a neighbor's
+  const trailSegs: { i: number; s: number[] }[] = [];
+  lines.forEach((l, i) => {
+    if (l.kind !== 0) return;
+    const n = Math.floor(l.pts.length / 3);
+    for (let k = 0; k + 1 < n; k++)
+      if ((l.pts[3 * k + 2] & (PANO_VISIBLE | PANO_OPEN)) === (PANO_VISIBLE | PANO_OPEN) && (l.pts[3 * k + 5] & (PANO_VISIBLE | PANO_OPEN)) === (PANO_VISIBLE | PANO_OPEN))
+        trailSegs.push({ i, s: [l.pts[3 * k], l.pts[3 * k + 1], l.pts[3 * k + 3], l.pts[3 * k + 4]] });
+  });
+  const trailsClear = (i: number, x: number, y: number, w: number, h: number, angle: number, leader = false, markRight = false): boolean => {
+    const a = (angle * Math.PI) / 180;
+    const lead = (PANO_PAD_REM + PANO_MARK_REM / 2) / PANO_REM_PER_U;
+    const side = markRight ? 1 : -1;
+    const mx = x + Math.cos(a) * side * (w / 2 - lead), my = y + Math.sin(a) * side * (w / 2 - lead);
+    let own = Infinity, other = Infinity;
+    for (const { i: j, s } of trailSegs) {
+      if (j === i) { if (!leader) own = Math.min(own, segDist(mx, my, s[0], s[1], s[2], s[3])); continue; }
+      if (segmentHitsBox(s[0], s[1], s[2], s[3], x, y, w / 2, h / 2, angle)) return false;
+      if (!leader) other = Math.min(other, segDist(mx, my, s[0], s[1], s[2], s[3]));
+    }
+    return !(own < Infinity && other < own);
+  };
+  const tryPut = (kind: PanoLabel["kind"], i: number, x: number, y: number, w: number, h: number, angle: number, call?: { ax: number; ay: number; markRight: boolean }): boolean => {
     const ds = panoDiscs(x, y, w, h, angle);
     if (!free(ds) || (clean && onLift(ds))) return false;
+    if (kind === "trail" && !trailsClear(i, x, y, w, h, angle, !!call, !!call && call.markRight)) return false;
     taken.push(...ds);
-    out.push({ kind, i, x, y, w, h, angle });
+    out.push(call ? { kind, i, x, y, w, h, angle, ax: call.ax, ay: call.ay, markRight: call.markRight } : { kind, i, x, y, w, h, angle });
     return true;
   };
   // the elevation points stay clear of every name (they are what the elevation text points at)
@@ -788,12 +859,55 @@ export function panoLabels(lines: readonly PanoLineIn[], spots: readonly PanoSpo
     }
     return done;
   };
-  // P3a: every spot off the lift lines first (along the stretch, then flat), then the same spots across a lift line
+  // Falcon Plunge (item 9): a trail name no spot beside its line took becomes a callout: the name in the nearest free flat box (no other trail's
+  // line under it, off the other names), a thin leader to a point on its own line, the rating mark at the box's end the leader ends at
+  const leaderOk = (i: number, ax: number, ay: number, ex: number, ey: number): boolean => {
+    let cross = 0;
+    for (const { i: j, s } of trailSegs) {
+      if (j === i) continue;
+      const d = (ex - ax) * (s[3] - s[1]) - (ey - ay) * (s[2] - s[0]);
+      if (Math.abs(d) < 1e-9) continue;
+      const t = ((s[0] - ax) * (s[3] - s[1]) - (s[1] - ay) * (s[2] - s[0])) / d, u = ((s[0] - ax) * (ey - ay) - (s[1] - ay) * (ex - ax)) / d;
+      if (t >= 0 && t <= 1 && u >= 0 && u <= 1 && ++cross > PANO_LEADER_MAX_CROSS) return false;
+    }
+    for (const o of out) if (segmentHitsBox(ax, ay, ex, ey, o.x, o.y, o.w / 2, o.h / 2, o.angle)) return false;
+    return true;
+  };
+  const trailCallout = (l: PanoLineIn, i: number): boolean => {
+    const { w, h } = panoBoxU(l.name.length, PANO_NAME_REM, true);
+    const n = Math.floor(l.pts.length / 3);
+    const span = (2 * PANO_PAD_REM + PANO_MARK_REM) / PANO_REM_PER_U, maxLen = h * PANO_LEADER_MAX_H, minLen = h * 0.5;
+    const vis: number[] = [];
+    for (let j = 0; j < n; j++) if ((l.pts[3 * j + 2] & PANO_VISIBLE) !== 0) vis.push(j);
+    vis.sort((a, b) => Math.abs(a - (n - 1) / 2) - Math.abs(b - (n - 1) / 2) || a - b);
+    const step = Math.max(1, Math.ceil(vis.length / PANO_FLAT_TRIES));
+    const sx = Math.max(h * 0.9, w / 8), sy = h * 0.5;
+    const nx = Math.ceil((w / 2 + maxLen) / sx), ny = Math.ceil((h / 2 + maxLen) / sy);
+    for (let ring = 0; ring < 9; ring++) {
+      const lo = ring === 0 ? minLen : h * (0.9 + ring - 1), hi = h * (0.9 + ring);
+      for (let v = 0; v < vis.length; v += step) {
+        const px = l.pts[3 * vis[v]], py = l.pts[3 * vis[v] + 1];
+        for (let iy = 0; iy <= 2 * ny; iy++) for (let ix = 0; ix <= 2 * nx; ix++) {
+          const cx = px + ((ix & 1) === 0 ? ix / 2 : -(ix >> 1) - 1) * sx, cy = py + ((iy & 1) === 0 ? iy / 2 : -(iy >> 1) - 1) * sy;
+          const ex = Math.max(cx - w / 2, Math.min(px, cx + w / 2)), ey = Math.max(cy - h / 2, Math.min(py, cy + h / 2));
+          const len = Math.hypot(px - ex, py - ey);
+          if (len < lo || len >= hi || len > maxLen) continue;
+          const leftOk = px <= cx - w / 2 + span;
+          if (!leftOk && px < cx + w / 2 - span) continue;
+          if (!leaderOk(i, px, py, ex, ey)) continue;
+          if (tryPut("trail", i, cx, cy, w, h, 0, { ax: px, ay: py, markRight: !leftOk })) return true;
+        }
+      }
+    }
+    return false;
+  };
+  // P3a: every spot off the lift lines (along the stretch, then flat); then a callout; a name none of them takes is dropped
   for (const { l, i, wins, lens } of trails) {
+    // no clean spot (off the lifts and off the other trails): the name is dropped ("N names not shown"), never set over a lift or a neighbor's line
     clean = true;
-    if (trailName(l, i, wins, lens)) continue;
+    if (trailName(l, i, wins, lens) || trailCallout(l, i)) continue;
     clean = false;
-    trailName(l, i, wins, lens);
+    if (!trailName(l, i, wins, lens)) trailCallout(l, i);
   }
   clean = false;
 
@@ -980,30 +1094,77 @@ export function mapSideBySide(viewRem: number, fs: number, stackedLay: MapLayout
     && mapSbsHeightRem(fs, colLay, true) + mapHeaderRem(fs) + MAP_PANEL_MARGIN_REM <= viewRem + 1;
 }
 export function mapColStatRows(): number { return Math.ceil(MAP_CELLS / MAP_COL_STAT_COLS); }
-/** The side-by-side stack: the picture column (the view chips and the 520 rem picture) on the left, the facts column (frame, legend, count lines) on
- *  the right, and the Save as picture block (two rows, the note) in whichever column makes the taller one shorter. Both heights are formulas of the
- *  same form as mapStackParts. The stack is as tall as the taller column. The shorter column spreads its blocks over the difference (space-between),
- *  and the picture column's Save as picture block sits at its bottom. */
+/** The side-by-side stack (r11 map-fit: both columns start at the top). The picture column holds the view chips and the 520 rem picture at its
+ *  top. The facts column holds the frame and the legend at its top. Two movable blocks, the count lines ("N names not shown") and the Save as
+ *  picture block (two rows, the note), go under the picture or under the facts, whichever pairing leaves the two columns closest in height
+ *  (mapSbsPlace). The stack is as tall as the taller column. A column's movable blocks sit at its bottom (margin-top: auto), the facts column
+ *  spreads its blocks over any difference (space-between), the picture column leaves the difference between its picture and its blocks. Both
+ *  heights are formulas of the same form as mapStackParts. */
 export interface MapParts { rem: number; em: number; fsRem: number }
+export interface MapSbsPlace { exportRight: boolean; moreRight: boolean }
 export function mapSbsPicParts(): MapParts { return { rem: 6 + MAP_SIDE_REM, em: 0, fsRem: 22 }; }
+/** The frame and the legend (the facts column's fixed top). */
 export function mapSbsFactsParts(lay: MapLayout): MapParts {
-  return { rem: 17 + 7 + 4 + (lay.moreLines > 0 ? 4 : 0), em: mapColStatRows() * STAT_ROW_EM_NARROW + lay.legendRows * LEGEND_ROW_EM + lay.moreLines * MORE_LINE_EM, fsRem: 0 };
+  return { rem: 17 + 7 + 4, em: mapColStatRows() * STAT_ROW_EM_NARROW + lay.legendRows * LEGEND_ROW_EM, fsRem: 0 };
 }
+/** The count lines (zero when there are none). */
+export function mapSbsMoreParts(lay: MapLayout): MapParts { return { rem: lay.moreLines > 0 ? 4 : 0, em: lay.moreLines * MORE_LINE_EM, fsRem: 0 }; }
 export function mapSbsExportParts(note: boolean): MapParts { return { rem: 12 + 4, em: note ? NOTE_EM : 0, fsRem: 52 }; }
 export function partsAdd(a: MapParts, b: MapParts): MapParts { return { rem: a.rem + b.rem, em: a.em + b.em, fsRem: a.fsRem + b.fsRem }; }
 export function partsRem(p: MapParts, fs: number): number { const s = fs > 0 ? fs : 1; return p.rem + p.em * xsFontRem(s) + p.fsRem * s; }
-/** True when the Save as picture block goes under the facts (decided without a note, so a note never moves the block). */
-export function mapSbsExportRight(fs: number, lay: MapLayout): boolean {
-  const pic = mapSbsPicParts(), facts = mapSbsFactsParts(lay), exp = mapSbsExportParts(false);
-  const left = partsRem(partsAdd(pic, exp), fs), right = partsRem(facts, fs);
-  const left2 = partsRem(pic, fs), right2 = partsRem(partsAdd(facts, exp), fs);
-  return Math.max(left2, right2) < Math.max(left, right);
+function sbsColumns(fs: number, lay: MapLayout, note: boolean, place: MapSbsPlace): { left: MapParts; right: MapParts } {
+  const more = mapSbsMoreParts(lay), exp = mapSbsExportParts(note);
+  let left = mapSbsPicParts(), right = mapSbsFactsParts(lay);
+  if (place.moreRight) right = partsAdd(right, more); else left = partsAdd(left, more);
+  if (place.exportRight) right = partsAdd(right, exp); else left = partsAdd(left, exp);
+  return { left, right };
 }
+/** Where the two movable blocks go: of the four pairings, the one that leaves the columns closest in height (so neither shows an empty band),
+ *  then the shorter stack, then the first listed (Save as picture under the picture, count lines under the facts: the r10 default). Decided
+ *  without a note, so a note never moves a block. Without count lines the count lines have no place to choose (they stay right). */
+export function mapSbsPlace(fs: number, lay: MapLayout): MapSbsPlace {
+  const options: MapSbsPlace[] = [
+    { exportRight: false, moreRight: true }, { exportRight: true, moreRight: true },
+    { exportRight: false, moreRight: false }, { exportRight: true, moreRight: false },
+  ].filter((o) => lay.moreLines > 0 || o.moreRight);
+  let best = options[0], bestDiff = Infinity, bestMax = Infinity;
+  for (const o of options) {
+    const c = sbsColumns(fs, lay, false, o);
+    const l = partsRem(c.left, fs), r = partsRem(c.right, fs);
+    const diff = Math.abs(l - r), max = Math.max(l, r);
+    if (diff < bestDiff - 0.5 || (Math.abs(diff - bestDiff) <= 0.5 && max < bestMax - 0.5)) { best = o; bestDiff = diff; bestMax = max; }
+  }
+  return best;
+}
+/** True when the Save as picture block goes under the facts. */
+export function mapSbsExportRight(fs: number, lay: MapLayout): boolean { return mapSbsPlace(fs, lay).exportRight; }
 /** The taller column's parts: the stack's height. */
 export function mapSbsParts(fs: number, lay: MapLayout, note: boolean): MapParts {
-  const pic = mapSbsPicParts(), facts = mapSbsFactsParts(lay), exp = mapSbsExportParts(note);
-  const right = mapSbsExportRight(fs, lay);
-  const l = right ? pic : partsAdd(pic, exp), r = right ? partsAdd(facts, exp) : facts;
-  return partsRem(r, fs) > partsRem(l, fs) ? r : l;
+  const c = sbsColumns(fs, lay, note, mapSbsPlace(fs, lay));
+  return partsRem(c.right, fs) > partsRem(c.left, fs) ? c.right : c.left;
 }
 export function mapSbsHeightRem(fs: number, lay: MapLayout, note: boolean): number { return partsRem(mapSbsParts(fs, lay, note), fs); }
+
+/** r11 map-fit (test slot 5 G2): the stack's height as ONE length in rem. The stack's own height had its text parts in em. The game drew it
+ *  36 rem too tall at text scale 1.0 (1080: stack 784 px, content 744 px): 9 em x (16 - 12) rem = 36 rem and 3.4 em x 4 rem = 13.6 rem with a note
+ *  (measured 13.5), so Gameface resolved the em of this one height against the PARENT's font size (the panel's M text, 16 rem), not the stack's
+ *  own XS text (12 rem). The harness resolves it against the stack's own, so it never saw it. So the height has no em: the parts in em become rem
+ *  here, with the same xsFontRem the formulas use. Layout gate: the stack's inline height has no em unit. */
+export function mapStackHeightCss(parts: MapParts, fs: number, sideRem: number): string {
+  const rem = Math.round((parts.rem + sideRem + parts.em * xsFontRem(fs)) * 100) / 100;
+  return `calc(${rem}rem + ${parts.fsRem}rem * var(--fontScale))`;
+}
+
+/** r11 map-fit (test slot 5, default position): the map's left edge starts right of the game's top-left button row (the (i) button and up to two
+ *  mod buttons, 3 buttons and their gaps: about 150 rem), so the panel never covers our own hub button or another mod's. The game puts a
+ *  panel's left edge at x * (screen width - panel width), so x is this offset over that free width. */
+export const MAP_PANEL_LEFT_REM = 150;
+/** The panel's width in rem, stacked and side by side (.mapPanel / .mapPanelWide in hub.module.scss). */
+export const MAP_PANEL_REM = 548;
+export const MAP_PANEL_SBS_REM = 960;
+export const MAP_PANEL_TOP = 0.12;
+export function mapInitialX(screenWidthRem: number, panelRem: number): number {
+  const free = screenWidthRem - panelRem;
+  if (!(free > 0)) return 0;
+  return Math.round(Math.max(0, Math.min(1, MAP_PANEL_LEFT_REM / free)) * 1000) / 1000;
+}
