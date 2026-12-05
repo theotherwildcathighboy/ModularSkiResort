@@ -39,6 +39,45 @@ namespace PanoramaBatch
         private static int s_Failures, s_Checks;
         private static readonly StringBuilder s_Stats = new StringBuilder();
 
+        private static float NearestNeighborCv(List<float2> pts, out int n)
+        {
+            n = pts.Count;
+            if (n < 2)
+                return 1f;
+            const float cell = 20f;
+            var grid = new Dictionary<long, List<int>>();
+            long Key(int cx, int cz) => ((long)cx << 32) ^ (uint)cz;
+            for (int i = 0; i < n; i++)
+            {
+                long key = Key((int)math.floor(pts[i].x / cell), (int)math.floor(pts[i].y / cell));
+                if (!grid.TryGetValue(key, out var list))
+                    grid[key] = list = new List<int>();
+                list.Add(i);
+            }
+            double sum = 0, sum2 = 0;
+            int m = 0;
+            for (int i = 0; i < n; i++)
+            {
+                int cx = (int)math.floor(pts[i].x / cell), cz = (int)math.floor(pts[i].y / cell);
+                float best = float.MaxValue;
+                for (int dz = -1; dz <= 1; dz++)
+                    for (int dx = -1; dx <= 1; dx++)
+                        if (grid.TryGetValue(Key(cx + dx, cz + dz), out var list))
+                            foreach (int j in list)
+                                if (j != i)
+                                    best = math.min(best, math.distance(pts[i], pts[j]));
+                if (best > cell)
+                    continue;
+                sum += best;
+                sum2 += best * best;
+                m++;
+            }
+            if (m < 2)
+                return 1f;
+            double mean = sum / m, sd = math.sqrt(math.max(0.0, sum2 / m - mean * mean));
+            return (float)(sd / math.max(mean, 1e-6));
+        }
+
         private static void Check(bool ok, string where, string msg)
         {
             s_Checks++;
@@ -660,8 +699,9 @@ namespace PanoramaBatch
             }
             float woodShare = wooded > 0 ? dark / (float)wooded : 1f;
             Info($"LG-5 {v.Width}x{v.Height} wooded trail edges painted dark: {woodShare * 100f:F0} % of {wooded:N0} edge samples");
-            // LG-6: no warm-gray ground (brown reads "no snow"): resort ground on the painted ground before strokes, red over blue by more
-            // than 6 at luma 60..215, outside rock (slope under RockFromDeg - 4)
+            // LG-6: no brown ground (brown reads "no snow"): resort ground on the painted ground before strokes, red over blue by more
+            // than 20 at luma 60..215, outside rock (slope under RockFromDeg - 4). P0e: the broadleaf stand wash is a low-saturation warm
+            // gray (red over blue about 10-18), so the threshold moved from 6 to 20; the P0b twig floor (162/140/130, 32) still counts.
             int warm = 0, gnd = 0;
             for (int i = 0; i < n; i++)
             {
@@ -670,7 +710,7 @@ namespace PanoramaBatch
                     continue;
                 gnd++;
                 float rr = r.Ground[3 * i], bb = r.Ground[3 * i + 2], l = GLuma(r.Ground, i);
-                if (rr - bb > 6f && l > 60f && l < 215f)
+                if (rr - bb > 20f && l > 60f && l < 215f)
                     warm++;
             }
             float warmShare = gnd > 0 ? warm / (float)gnd : 0f;
@@ -678,6 +718,11 @@ namespace PanoramaBatch
             if (!enforce)
                 return;
             Check(wooded < 50 || woodShare >= 0.5f, "LG-5", $"trails cut through timber: at least 50 % of wooded edge samples dark ({woodShare * 100f:F0} % of {wooded})");
+            // BL-1: the drawn broadleaves show no placement rows: the coefficient of variation of their nearest-neighbor distances
+            // (a grid gives about 0, random placement about 0.52) is at least 0.35
+            float blCv = NearestNeighborCv(r.BroadleafPts, out int blN);
+            Info($"BL-1 {v.Width}x{v.Height} drawn broadleaves: {blN:N0}, nearest-neighbor CV {blCv:F2}");
+            Check(blN < 50 || blCv >= 0.35f, "BL-1", $"drawn broadleaves in no rows: nearest-neighbor CV at least 0.35 ({blCv:F2} over {blN})");
             Check(warmShare < 0.01f, "LG-6", $"no brown ground outside rock: warm-gray share under 1 % ({warmShare * 100f:F2} %)");
             Check(lg1, "LG-1", "groomed trails on open snow: at least +12 luma in sun, +8 in shadow over the snow beside them");
             Check(whiteShare < 0.12f, "LG-2", $"paper white under 12 % of the ground ({whiteShare * 100f:F1} %)");

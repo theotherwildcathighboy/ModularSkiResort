@@ -11,11 +11,11 @@
 //    depth per pixel (labels, hover and visibility read it).
 // 4. Shade (GroundColor, SkyColor, BackdropColor): form tone x AO -> fall-line warp -> washes -> the six-stop snow ramp -> groomed
 //    lift and warmth -> cast shadow as a multiply -> micro texture after the wash -> crags (CragRib) -> stand shadow -> conifer mass
-//    (ForestMass) -> broadleaf veil (VeilShadow) -> backdrop planes -> aerial perspective.
+//    (ForestMass) -> broadleaf stand wash (WashTint) -> backdrop planes -> aerial perspective.
 // 4b. Screen-space passes: swath edges (SwathEdge: berm shadow in the lee, highlight on the sunward edge), the forest mass lifted to
 //    the stands' tops (ForestMass), the foreground wash (Foreground) after the strokes.
 // 5. Strokes back to front: building pads and cast shadows (PaintBuildingPad, PaintBuildingShadow), tree shadows (PaintTreeShadow),
-//    then trees (PaintConifer in 5 archetypes, PaintSnag for dead trees, PaintHatch for bare broadleaf; stand interiors carried by the mass) and
+//    then trees (PaintConifer in 5 archetypes, PaintSnag for dead trees, PaintFan for bare broadleaf; stand interiors carried by the mass) and
 //    buildings (PaintBuilding: roof light from the 3D plane normal); lift lines last (towers capped in pixels, a sagging rope: RopeHeight).
 // 6. View choice (AzimuthScore): visible trail length, every trail counts, a bonus for looking uphill.
 // Palette: first principles only (documented per constant), never sampled from any painted map.
@@ -133,7 +133,7 @@ namespace SkiResortMod.Systems
         public static readonly float3 SnowReflect = new float3(166f, 176f, 218f);
         /// <summary>The forest as a mass (painted first, under the strokes): a stand seen from above is mostly needles in each other's
         /// shade, so a dark cool blue-green; MassSun where the canopy faces the sun. Darker than any stroke's lit side.</summary>
-        public static readonly float3 MassShade = new float3(18f, 32f, 38f), MassSun = new float3(66f, 92f, 66f);
+        public static readonly float3 MassShade = new float3(18f, 32f, 38f), MassSun = new float3(88f, 114f, 78f);
         /// <summary>Conifer stroke keys by canopy light (0 a stand's shade flank .. 1 its sunlit flank): spruce needles reflect little
         /// and mostly green; in shade only the blue sky lights them, in sun they warm toward olive. Muted, not grass green.</summary>
         public static readonly float3 ConiferDark = new float3(16f, 30f, 38f), ConiferMid = new float3(38f, 62f, 52f), ConiferLit = new float3(78f, 104f, 62f);
@@ -158,18 +158,22 @@ namespace SkiResortMod.Systems
         /// <summary>Filler conifer strokes: inside the mass a stand is topped up to FillerPerHa x cover painted conifers (stable hash
         /// positions), so a thin game forest still reads as closed timber.</summary>
         public const float FillerPerHa = 110f, FillerFromCover = 0.55f;
-        /// <summary>Foreground conifer groups (view-only framing): the group radius spans FgGroupScreen of the image width (clamped
-        /// 40..120 m), anchors sampled on the row at FgRow of the height, at most FgMaxGroups groups FgSpacing of the width apart,
-        /// FgPerHa trees per hectare inside a group.</summary>
-        public const float FgGroupScreen = 0.075f, FgRow = 0.96f, FgSpacing = 0.22f, FgPerHa = 90f;
-        public const int FgMaxGroups = 3;
+        /// <summary>Foreground framing groups (view-only): each spans FgGroupScreen of the image width to either side of its anchor, the
+        /// anchor FgBelowM (m) toward the viewer from the ground at FgRow of the height, clumps of FgClumpM radius, trees FgTreeScale x their
+        /// mid-ground size at canopy light FgLight (the darkest keys).</summary>
+        public const float FgGroupScreen = 0.07f, FgRow = 0.93f, FgBelowM = 15f, FgClumpM = 22f, FgTreeScale = 2.7f, FgLight = 0.12f;
         /// <summary>Groomed swath shape: the edge feathers over SwathFeatherM (m) with a ragged fine-noise edge of SwathRaggedM, the
         /// width swells and narrows by SwathWidthVar of the half width along the run, and an open end fades over SwathEndFadeM
         /// past the last point (square, never a round cap where a run meets a lift or another run).</summary>
         public const float SwathFeatherM = 7f, SwathRaggedM = 5f, SwathWidthVar = 0.16f, SwathEndFadeM = 18f;
-        /// <summary>A bare broadleaf stand: shaded snow (the tree-shadow multiply at VeilShadow) under fine trunk hatching (PaintHatch).</summary>
-        public const float VeilShadow = 0.22f;
-        public static readonly float3 HatchInk = new float3(104f, 96f, 116f);
+        /// <summary>A bare broadleaf stand from afar: a warm-gray wash on the snow (the twig haze; hue about 30 degrees, low saturation:
+        /// the snow's own value times WashDarken, tinted by WashTint, which keeps luma), from stand cover StandWashFrom with a noisy
+        /// edge, at WashAlpha. Only BroadleafDrawShare of the stand's trees are drawn on it (PaintFan), each moved up to
+        /// BroadleafJitterM (m) so the game's placement rows never show.</summary>
+        public static readonly float3 WashTint = new float3(1.03f, 1f, 0.97f);
+        public const float WashDarken = 0.86f, WashAlpha = 0.7f, StandWashFrom = 0.3f, BroadleafDrawShare = 0.25f, BroadleafJitterM = 6f;
+        /// <summary>Bare bark seen against snow: a gray-brown trunk and twig fan (PaintFan).</summary>
+        public static readonly float3 FanInk = new float3(92f, 82f, 84f);
         /// <summary>Tree shadow on snow: a multiply that leaves only the sky's blue (shadow snow / lit snow per channel).</summary>
         public static readonly float3 TreeShadowMul = new float3(0.60f, 0.68f, 0.86f);
         /// <summary>Rock (granite-gray, lit) and rock in shadow (sky-blue cast, darker): only on faces too steep to hold snow.</summary>
@@ -702,11 +706,16 @@ namespace SkiResortMod.Systems
             }
             // the stand shadow on the snow beside a stand (one multiply, serrated by the caller), then the forest mass under the strokes
             c *= math.lerp(new float3(1f), TreeShadowMul, 0.85f * (1f - 0.35f * groom) * math.saturate(s.StandShadow) * math.smoothstep(0.3f, 0.7f, s.Lit) * (1f - s.Far));
-            float floor = math.smoothstep(0.32f, 0.55f, s.Cover + (s.Fine - 0.5f) * 0.18f + (s.Scallop - 0.5f) * 0.3f) * FloorAlpha * (1f - SparseFloor * s.Sparse) * (1f - groom) * (1f - 0.7f * s.Far);
+            // a hard, serrated stand edge (the noise offsets make the outline, the narrow threshold keeps it crisp: a soft ramp on a
+            // blurred cover reads as a gray-green fog around every stand), and a full floor inside (no pale pools)
+            float floor = math.smoothstep(MassEdgeLo, MassEdgeHi, s.Cover + (s.Fine - 0.5f) * 0.18f + (s.Scallop - 0.5f) * 0.3f) * FloorAlpha * (1f - SparseFloor * s.Sparse) * (1f - groom) * (1f - 0.7f * s.Far);
             c = math.lerp(c, ForestMass(s.Canopy), floor);
             // a bare broadleaf stand: snow in light shade (no ground fill: brown ground says "no snow"); the hatching is a stroke
-            float veil = math.smoothstep(0.30f, 0.6f, s.Stand) * (1f - floor) * (1f - groom) * (1f - s.Far);
-            c *= math.lerp(new float3(1f), TreeShadowMul, VeilShadow * veil);
+            // soft and uneven: a wash, not a decal (a hard warm patch reads as sand or mud)
+            float veil = math.smoothstep(StandWashFrom - 0.05f, StandWashFrom + 0.2f, s.Stand + (s.Scallop - 0.5f) * 0.25f + (s.Fine - 0.5f) * 0.08f)
+                         * (0.7f + 0.6f * s.Scallop) * (1f - floor) * (1f - groom) * (1f - s.Far);
+            float luma = 0.299f * c.x + 0.587f * c.y + 0.114f * c.z;
+            c = math.lerp(c, WashTint * (luma * WashDarken), WashAlpha * veil);
             // the backdrop planes, then aerial perspective
             if (s.Far > 0f)
                 c = math.lerp(c, BackdropColor(s.Tone * math.lerp(ShadowKeep, 1f, s.Lit), s.FarDepth, s.Cover), s.Far);
@@ -827,13 +836,17 @@ namespace SkiResortMod.Systems
         /// stand's own structure (<paramref name="patch"/> 0..1, noise at about 70 m: denser dark and thinner lighter patches of age and
         /// species, which a painter shows as value changes inside one stand).</summary>
         public static float CanopyLight(float blurDirect, float edge, float patch) =>
-            math.saturate(0.1f + 0.5f * blurDirect / ToneFlat + 0.7f * edge + 1.1f * (patch - 0.5f));
+            math.saturate(0.1f + 0.5f * blurDirect / ToneFlat + 0.7f * edge + CanopyPatch * (patch - 0.5f));
+        /// <summary>Stand-scale light from the patch noise (P0e: 1.1 -> 1.5; the pale sparse pools that carried the variation are gone).</summary>
+        public const float CanopyPatch = 1.5f;
 
         /// <summary>Stand thinness from the patch noise (the same patch as CanopyLight): open patches of a stand let snow show between the
         /// crowns (the mass thins by SparseFloor, SparseSkip more interior trees drop): value change by structure, not by hue.</summary>
         public static float Sparse(float patch) => math.smoothstep(0.55f, 0.76f, patch);
 
-        public const float SparseFloor = 0.6f, SparseSkip = 0.4f;
+        public const float SparseFloor = 0f, SparseSkip = 0.4f;
+        /// <summary>The mass edge threshold on the cover plus its noise offsets: narrow, so the edge is crisp.</summary>
+        public const float MassEdgeLo = 0.42f, MassEdgeHi = 0.47f;
 
         /// <summary>The forest mass color for a canopy light.</summary>
         public static float3 ForestMass(float canopy) => math.lerp(MassShade, MassSun, math.saturate(canopy));
@@ -891,6 +904,9 @@ namespace SkiResortMod.Systems
         /// <paramref name="sunSide"/> -1 sun from the left, +1 from the right; <paramref name="canopy"/> the stand-scale light (CanopyLight);
         /// <paramref name="interior"/> 1 = inside a closed stand: only the top InteriorTop is drawn (the mass carries the rest). The lit
         /// side is a broken dab of about a quarter of the stroke, on the sunlit flank only. Snow on the lit tiers from SnowTipFrom up.</summary>
+        /// <summary>A conifer at least this tall (px) carries snow as one stroke per tier; smaller ones a lighter sun side.</summary>
+        public const float SnowStrokeMinPx = 14f;
+
         public static void PaintConifer<TC>(ref TC img, int w, int h, float bx, float by, float hp, float sunSide, float heightShare, float canopy,
             float interior, float fade, float3 fadeTo, uint seed) where TC : struct, IColorBuffer
         {
@@ -934,8 +950,20 @@ namespace SkiResortMod.Systems
                     float side = dx * sunSide / math.max(half, 0.5f);   // +1 at the sun's edge
                     float litMix = dabRow ? math.smoothstep(0.38f + litOff, 0.58f + litOff, side) : 0f;
                     float3 c = math.lerp(shade, lit, litMix * (0.6f + 0.4f * (1f - y01)));
-                    if (snowP > 0f && y01 < 0.8f && side > -0.2f && Hash01(seed * 31u + (uint)(y * 7 + x * 13)) < snowP * 0.55f)
-                        c = BranchSnow;
+                    // snow: one short light stroke on top of each tier, sun side (trees from SnowStrokeMinPx); a small tree only
+                    // takes a lighter sun side (single-pixel dots read as dandruff)
+                    if (snowP > 0f && y01 < 0.85f && side > 0.05f)
+                    {
+                        if (hp >= SnowStrokeMinPx)
+                        {
+                            float tiers = math.clamp(math.round(hp / 6f), 3f, 7f), ft = y01 * tiers - math.floor(y01 * tiers);
+                            uint tier = (uint)math.floor(y01 * tiers);
+                            if (ft * hp / tiers < 1.3f && Hash01(seed * 31u + tier * 17u) < snowP * 1.4f)
+                                c = math.lerp(c, BranchSnow, math.smoothstep(0.05f, 0.4f, side));
+                        }
+                        else
+                            c = math.lerp(c, BranchSnow, 0.3f * snowP * side);
+                    }
                     c = math.lerp(c, fadeTo, fade);
                     Blend(ref img, w, h, x, y, c, cov * 0.97f);
                 }
@@ -957,55 +985,24 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>Lone trees on open snow: a broadleaf whose stand cover is under LoneStand is painted as a soft clump (PaintClump),
-        /// and only LoneKeep of them (a field of single strokes reads as gray sticks); a dead tree is painted only inside a stand of
-        /// at least SnagFromStand (a snag alone on the plain is a stick, inside a stand it is texture).</summary>
-        public const float LoneStand = 0.6f, LoneKeep = 0.5f, SnagFromStand = 0.6f;
-        /// <summary>A soft rounded crown for a lone bare broadleaf: the twig haze seen from afar as one value shape, a little lighter than
-        /// the hatch ink, darker on its lower half, one short trunk stroke. No single-pixel sticks.</summary>
-        public static void PaintClump<TC>(ref TC img, int w, int h, float bx, float by, float hp, float fade, float3 fadeTo, uint seed)
-            where TC : struct, IColorBuffer
-        {
-            float3 ink = math.lerp(math.lerp(HatchInk, ClumpLight, 0.3f) * (0.94f + 0.12f * Hash01(seed * 3u)), fadeTo, fade);
-            float rx = math.max(hp * 0.36f, 2.5f), ry = math.max(hp * 0.4f, 2.5f), cy = by - math.max(hp * 0.55f, 3f);
-            PaintLine(ref img, w, h, new float2(bx, by), new float2(bx, cy), math.lerp(HatchInk * 0.8f, fadeTo, fade), 0.9f, 0.32f);
-            for (int y = (int)math.floor(cy - ry); y <= (int)math.ceil(cy + ry); y++)
-                for (int x = (int)math.floor(bx - rx); x <= (int)math.ceil(bx + rx); x++)
-                {
-                    float ex = (x + 0.5f - bx) / rx, ey = (y + 0.5f - cy) / ry;
-                    float r2 = ex * ex + ey * ey;
-                    if (r2 >= 1f)
-                        continue;
-                    float lower = math.saturate(0.5f + 0.5f * ey);
-                    Blend(ref img, w, h, x, y, ink * (1.06f - 0.16f * lower), (1f - r2) * ClumpAlpha);
-                }
-        }
-        public static readonly float3 ClumpLight = new float3(184f, 190f, 212f);
-        public const float ClumpAlpha = 0.36f;
+        /// <summary>Lone trees on open snow: a broadleaf whose stand cover is under LoneStand keeps LoneKeep of its kind at LoneScale
+        /// size (a field of single icons reads as dandelions); a dead tree is painted only inside a stand of at least SnagFromStand.</summary>
+        public const float LoneStand = 0.3f, LoneKeep = 0.33f, LoneScale = 0.5f, SnagFromStand = 0.6f;
 
-        /// <summary>A bare broadleaf as a painter's hatch: 2-3 fine vertical strokes (1 px, gray-violet, 45 % alpha) around the
-        /// trunk, plus a faint crown haze. A stand of them reads as a soft veil, lighter than conifers and darker than snow.</summary>
-        public static void PaintHatch<TC>(ref TC img, int w, int h, float bx, float by, float hp, float fade, float3 fadeTo, uint seed)
+        /// <summary>One bare broadleaf as a painter draws it on a stand wash: a trunk and a fan of three branch strokes, no crown disc.</summary>
+        public static void PaintFan<TC>(ref TC img, int w, int h, float bx, float by, float hp, float fade, float3 fadeTo, uint seed)
             where TC : struct, IColorBuffer
         {
-            float3 ink = math.lerp(HatchInk * (0.92f + 0.16f * Hash01(seed * 3u)), fadeTo, fade);
-            float len = math.clamp(hp * 0.55f, 4f, 12f);
-            int n = 2 + (int)(Hash01(seed * 7u) * 1.99f);
-            for (int i = 0; i < n; i++)
+            float3 ink = math.lerp(FanInk * (0.92f + 0.16f * Hash01(seed * 3u)), fadeTo, fade);
+            float2 b0 = new float2(bx, by), top = new float2(bx + (Hash01(seed * 5u) - 0.5f) * hp * 0.12f, by - hp * 0.9f);
+            PaintLine(ref img, w, h, b0, top, ink, math.max(0.9f, hp * 0.07f), 0.85f);
+            for (int i = 0; i < 3; i++)
             {
-                float dx = (Hash01(seed * 11u + (uint)i) - 0.5f) * math.max(hp * 0.45f, 2f);
-                float l = len * (0.6f + 0.4f * Hash01(seed * 13u + (uint)i));
-                float lean = (Hash01(seed * 17u + (uint)i) - 0.5f) * l * 0.12f;
-                float y0 = by + (Hash01(seed * 19u + (uint)i) - 0.5f) * 2f;
-                PaintLine(ref img, w, h, new float2(bx + dx, y0), new float2(bx + dx + lean, y0 - l), ink, 0.9f, 0.45f);
+                float ang = math.radians((i - 1) * 32f + (Hash01(seed * 11u + (uint)i) - 0.5f) * 14f);
+                float2 s0 = math.lerp(b0, top, 0.45f + 0.12f * i);
+                float len = hp * (0.38f + 0.14f * Hash01(seed * 17u + (uint)i));
+                PaintLine(ref img, w, h, s0, s0 + new float2(math.sin(ang), -math.cos(ang)) * len, ink, 0.85f, 0.6f);
             }
-            float rx = math.max(hp * 0.3f, 2f), ry = len * 0.45f, cy = by - len * 0.65f;
-            for (int y = (int)math.floor(cy - ry); y <= (int)math.ceil(cy + ry); y++)
-                for (int x = (int)math.floor(bx - rx); x <= (int)math.ceil(bx + rx); x++)
-                {
-                    float ex = (x + 0.5f - bx) / rx, ey = (y + 0.5f - cy) / ry;
-                    Blend(ref img, w, h, x, y, ink, math.saturate(1f - math.sqrt(ex * ex + ey * ey)) * 0.18f);
-                }
         }
 
         /// <summary>An anti-aliased line of <paramref name="widthPx"/> from a to b.</summary>

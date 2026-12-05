@@ -40,6 +40,7 @@ namespace PanoramaBatch
         public float X, Z, Y, CrownW, HeightM;
         public int State;
         public bool Broadleaf;
+        public bool Fg;   // a view-only foreground framing tree (Renderer.ForegroundGroups)
     }
 
     internal sealed class TrailIn
