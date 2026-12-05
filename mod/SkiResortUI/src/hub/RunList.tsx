@@ -224,7 +224,7 @@ function RunLineImpl(p: RunLineProps): JSX.Element {
   return (
     <div
       className={cx(styles.runRow, focused && styles.runRowFocused, !row.bound && styles.listRowUnbound,
-        state === OPEN_STATE.Closed && !renaming && styles.runRowClosed)}
+        state === OPEN_STATE.Closed && !renaming && styles.runRowClosed, state === OPEN_STATE.Partly && styles.runRowPatchy)}
       onMouseEnter={() => sendHoverRun(row.entity)}
     >
       {renaming ? (

@@ -857,6 +857,23 @@
     // Summer: the lifts closed for the season (the card's one note), the area's season months known.
     S["Ash Flat (runs, lifts, problems), summer"] = ashWith({ skiDay: { ready: true, areas: [Object.assign({}, dayEmpty(SIGN), { sinceLoad: false, events: [] }), dayEmpty(SIGN2)] } },
       { summer: true, status: 1, runsOpen: 0, runsPartly: 0, seasonHint: 7, snowPct: 0, snowDepthCm: 0, skiDaysPowderPct: 0 });
+    // hubfix round (r8/hubfix): the Finances tile at the money sizes the short form is for. A six-digit loss (still the full form), seven digits
+    // (the short form), and nine digits; one live row carries the Net, the tile is the Net.
+    // The extra money rides on the ticket row, in the live row and in History's month in progress, so the nine rows and the History net still add
+    // up (test-hub-rules T22.4).
+    const moneyNet = (net) => {
+      const d = net - live.netMonth, h0 = history[0], i = h0.flags.length - 1;
+      const h = Object.assign({}, h0, { ticketIncome: h0.ticketIncome.slice(), wagesCost: h0.wagesCost.slice() });
+      if (d >= 0) {
+        h.ticketIncome[i] += d;
+        return ashWith({ history: [h, history[1]] }, { netMonth: net, ticketsThisMonth: live.ticketsThisMonth + d, incomeMonth: live.incomeMonth + d });
+      }
+      h.wagesCost[i] -= d;   // a loss rides on the wages row (a cost is never negative)
+      return ashWith({ history: [h, history[1]] }, { netMonth: net, wagesSoFar: live.wagesSoFar - d, costsMonth: live.costsMonth - d });
+    };
+    S["Ash Flat (runs, lifts, problems), money six digits"] = moneyNet(-173238);
+    S["Ash Flat (runs, lifts, problems), money seven digits"] = moneyNet(1234567);
+    S["Ash Flat (runs, lifts, problems), money nine digits"] = moneyNet(-123456789);
     // Night: the lifts closed, the card still shows the day that ended (the ledger rolls at 05:00): the last ride 19:10, a stopped lift and
     // one the player closed (the base lifts and riders), and one event, powder at 05:12.
     S["Ash Flat (runs, lifts, problems), today night"] = ashWith({ skiDay: { ready: true, areas: [Object.assign({}, dayAsh, { events: [{ kind: 5, minute: 312, subject: NULL, name: cn("Ash Flat") }], moreEvents: 0 }), dayEmpty(SIGN2)] } });

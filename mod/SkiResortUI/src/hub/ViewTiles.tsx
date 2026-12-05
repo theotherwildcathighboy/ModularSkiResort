@@ -16,11 +16,11 @@ import { city$, resortLive$, resorts$, selectedResort$ } from "../bindings";
 import type { ResortLive, ResortRow } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
-import { buildingsAndWages, liftsTile, liveOf, unfinishedLifts } from "./hubRules";
+import { buildingsAndWages, liftsTile, liveOf, moneyShort, unfinishedLifts } from "./hubRules";
 import { HUB_VIEWS, todayOpen$, view$ } from "./hubState";
 import type { HubView } from "./hubState";
 import { HUB_FMT, HUB_LOC, monthName } from "./hubText";
-import { Glyph, LocText, SignedNum, Tip, TipLines, cx, numArg } from "./parts";
+import { Glyph, LocText, ShortMoney, Tip, TipLines, cx, numArg } from "./parts";
 import { currentResort, resortEntries } from "./resortData";
 import historyGlyph from "./HistoryGlyph.svg";
 import styles from "./hub.module.scss";
@@ -74,7 +74,7 @@ function tileValue(v: HubView, row: ResortRow, l: ResortLive | null, unlinked: b
       return <Glyph src={HISTORY_GLYPH} className={styles.tileGlyph} />;
     default:
       // runsOpen -1 on a linked row: not known yet (paused right after a load)
-      return l && (unlinked || l.runsOpen >= 0) ? <SignedNum value={l.netMonth} unit={Unit.Money} /> : DASH;
+      return l && (unlinked || l.runsOpen >= 0) ? <ShortMoney value={l.netMonth} signed /> : DASH;
   }
 }
 
@@ -116,7 +116,9 @@ function tileTip(v: HubView, row: ResortRow, l: ResortLive | null, unlinked: boo
       return <TipLines lines={[t(HUB_LOC.tileTipHistory)]} />;
     default:
       // The tile is the Finances view's Net, this month so far. It shows "≈" only while a term is unknown (netEstimated).
-      return <TipLines lines={[t(HUB_LOC.tileTipMoney), l && l.thisMonthSinceLoad && t(HUB_LOC.tileTipSinceLoad),
+      return <TipLines lines={[t(HUB_LOC.tileTipMoney),
+        l && moneyShort(l.netMonth) && <LocText key="x" entry={HUB_FMT.tileTipMoneyExact} args={{ AMOUNT: numArg(l.netMonth, Unit.Money, true) }} />,
+        l && l.thisMonthSinceLoad && t(HUB_LOC.tileTipSinceLoad),
         l && l.netEstimated && buildingsAndWages(l) >= 0 && t(HUB_LOC.tileTipEst),
         l && buildingsAndWages(l) < 0 && t(HUB_LOC.tileTipEstBuildings)]} />;
   }

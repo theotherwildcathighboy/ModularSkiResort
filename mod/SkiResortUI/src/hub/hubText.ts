@@ -305,6 +305,8 @@ export const HUB_LOC = {
   difficulty: ["SkiResort.Hub.DIFFICULTY", "Difficulty"],
   pending: ["SkiResort.Hub.PENDING", "Being rated"],
   unrateable: ["SkiResort.Hub.UNRATEABLE", "Cannot be rated: outline too large or too thin, or no terrain under it"],
+  /* the Mountain header's value (T213, hubfix): the label in the dim color, then the height as its own number (no placeholder) */
+  mountainVerticalLabel: ["SkiResort.Hub.MOUNTAIN[VerticalLabel]", "Vertical drop:"],
   mountainTipVertical: ["SkiResort.Hub.MOUNTAIN_TIP[Vertical]", "From the lowest trail bottom to the highest trail top, closed trails too."],
   area: ["SkiResort.Hub.AREA", "Skiable area"],
   areaTip: ["SkiResort.Hub.AREA_TIP", "The area of all trails, measured flat on the map, not along the slope."],
@@ -914,13 +916,13 @@ export const HUB_LOC = {
 /* Placeholder entries: only as <LocText entry={HUB_FMT.x} args={...} /> (gate R5, R13). */
 export const HUB_FMT = {
   mountainCatTracks: ["SkiResort.Hub.MOUNTAIN_FMT[CatTracks]", "Cat tracks: {N}"],
-  /* the Mountain header's value (T213): {M} = ResortRow.verticalM as a height */
-  mountainVertical: ["SkiResort.Hub.MOUNTAIN_FMT[Vertical]", "Vertical drop: {M}"],
   // folded per-lift band rows (hubRules.foldBandRows), the Lifts tile's power line, the list pager
   problemGroupLiftUnfinished: ["SkiResort.Hub.PROBLEM_GROUP[LiftUnfinished]", "Unfinished: {NAMES}"],
   problemGroupLiftNoPower: ["SkiResort.Hub.PROBLEM_GROUP[LiftNoPower]", "No power: {NAMES}"],
   problemGroupLiftSectionMissing: ["SkiResort.Hub.PROBLEM_GROUP[LiftSectionMissing]", "Section missing: {NAMES}"],
   tileTipPowered: ["SkiResort.Hub.TILE_TIP_POWERED", "Running with power: {N}"],
+  /* the Finances tile shows the short form (1.2M) from 1,000,000: {AMOUNT} = the exact signed Net */
+  tileTipMoneyExact: ["SkiResort.Hub.TILE_TIP_MONEY_EXACT", "Exact amount: {AMOUNT}"],
   pagePosition: ["SkiResort.Hub.PAGE_POSITION", "{N} / {COUNT}"],
   // a selector item's counts (hubRules.resortCountsVariant picks, and "one" is HUB_LOC.resortCountsOne)
   resortCounts: ["SkiResort.Hub.RESORT_COUNTS[Many]", "{RUNS} trails · {LODGES} lodges"],

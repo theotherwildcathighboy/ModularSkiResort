@@ -145,7 +145,7 @@ function MountainSection({ row, live, city, unrateable, areaRuns, areaLifts, t, 
   // T213: the header's value names itself ("Vertical drop: 4,681 ft"). No "≈" mark: a run is rated within a second of its drawing, so
   // ResortRow.verticalApprox (pending runs on node heights) is never worth a glyph and a tooltip line.
   const vertical = row.verticalM >= 0
-    ? <LocText entry={HUB_FMT.mountainVertical} args={{ M: numArg(row.verticalM, Unit.Height) }} /> : DASH;
+    ? <><span className={styles.valueLead}>{t(HUB_LOC.mountainVerticalLabel)}</span><Num value={row.verticalM} unit={Unit.Height} /></> : DASH;
   const f = mountainFacts(areaRuns, areaLifts, LIFT_TYPE_IDS);
   const rows = (
     <>

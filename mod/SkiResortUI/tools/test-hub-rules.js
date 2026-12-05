@@ -1481,6 +1481,16 @@ function run(srcDir) {
       ['"--" inside a comment', "unbalanced </svg>", null]);
   }
 
+  // T47 hubfix (critique item 2): the Finances tile's short money form. Full up to 999,999 (six digits fit at text scale 1.5, 1080), short from
+  // 1,000,000 up. The text itself is the game's (Unit.IntegerRounded + Common.VALUE_MONEY), so the oracles cover the rule and the sign.
+  {
+    eq("T47.1 moneyShort: the short form only from 1,000,000 in size, either sign; never for non-finite",
+      [0, 173238, -173238, 999999, -999999, 1000000, -1000000, 1234567, -123456789, NaN, Infinity].map((v) => R.moneyShort(v)),
+      [false, false, false, false, false, true, true, true, true, false, false]);
+    eq("T47.2 moneySign: - below 0, + only when signed and above 0, never for 0", [[-5, true], [-5, false], [5, true], [5, false], [0, true]].map(([v, g]) => R.moneySign(v, g)), ["-", "-", "+", "", ""]);
+    eq("T47.3 MONEY_SHORT_FROM", R.MONEY_SHORT_FROM, 1000000);
+  }
+
   // T43 round 624 polish (field/2026-11-09/icons2-pass "Unexpected"): (a) a number keeps its unit on one line. At render time only,
   // the number-unit space becomes U+00A0 (vanilla's own no-break space, index.js@503140). Every hub text passes unitNbsp (useT,
   // LocText, Num, IconText). (b) The tooltip key packs its pairs by a width budget (no flex-wrap in Gameface, no measure loop).

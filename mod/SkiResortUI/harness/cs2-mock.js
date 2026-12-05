@@ -199,9 +199,13 @@
     MoneyPerDistancePerMonth: "moneyPerDistancePerMonth", BodiesPerMonth: "bodiesPerMonth", XP: "xp", Temperature: "temperature",
     NetElevation: "netElevation", ScreenFrequency: "screenFrequency", Height: "height", Custom: "custom",
   };
-  const dict = {};
+  // Vanilla's own money wrapper (en-US), for parts.tsx shortMoneyText: the hub's source holds no cent mark (check-bundle glyph list).
+  const dict = { "Common.VALUE_MONEY": "{SIGN}¢{VALUE}" };
   const thousands = (n) => Math.round(n).toLocaleString("en-US");
   const dec1 = (n) => { const s = (Math.round(n * 10) / 10).toFixed(1); return s.endsWith(".0") ? s.slice(0, -2) : s; };
+  // Vanilla Xc (installed index.js): under 100 one decimal (a trailing .0 dropped), else whole, with thousands separators. The km / mi / ac / km² and
+  // the rounded integers use it, so "2,483 km" and "173k" read as in the game (the old dec1 wrote "2483 km").
+  const xc1 = (n) => { const a = Math.abs(n); const t = a < 100 ? dec1(a) : String(Math.round(a)); return (n < 0 ? "-" : "") + t.replace(/\B(?=(\d{3})+(?!\d))/g, ","); };
   // As vanilla (installed index.js@503140): U+00A0 only between two digits. The number-unit space stays ASCII ("376 m"): the hub's
   // own unitNbsp (hubRules.ts) must glue it, and the layout test's number-unit scan proves it does (round 624).
   const nbsp = (s) => s.replace(/(\d) (\d)/, "$1 $2");
@@ -214,12 +218,12 @@
     const imp = us.unitSystem === 1;
     switch (props.unit) {
       case Unit.Length:
-        if (imp) return nbsp(sign + (Math.abs(v) < 1609 ? thousands(v / 0.9144) + " yd" : dec1(v / 1609.344) + " mi"));
-        return nbsp(sign + (Math.abs(v) < 1000 ? thousands(v) + " m" : dec1(v / 1000) + " km"));
+        if (imp) return nbsp(sign + (Math.abs(v) < 1609 ? thousands(v / 0.9144) + " yd" : xc1(v / 1609.344) + " mi"));
+        return nbsp(sign + (Math.abs(v) < 1000 ? thousands(v) + " m" : xc1(v / 1000) + " km"));
       case Unit.Height: return nbsp(sign + (imp ? thousands(v * 3.28084) + " ft" : thousands(v) + " m"));
       case Unit.Area:
-        if (imp) return nbsp(sign + (Math.abs(v / 0.092903) < 100000 ? thousands(v / 0.092903) + " ft²" : dec1(v / 4046.873) + " ac"));
-        return nbsp(sign + (Math.abs(v) < 100000 ? thousands(v) + " m²" : dec1(v / 1e6) + " km²"));
+        if (imp) return nbsp(sign + (Math.abs(v / 0.092903) < 100000 ? thousands(v / 0.092903) + " ft²" : xc1(v / 4046.873) + " ac"));
+        return nbsp(sign + (Math.abs(v) < 100000 ? thousands(v) + " m²" : xc1(v / 1e6) + " km²"));
       case Unit.Angle: return sign + dec1(v) + "°";
       case Unit.Percentage: return sign + thousands(v) + "%";
       case Unit.PercentageSingleFraction: return sign + dec1(v) + "%";
@@ -232,7 +236,8 @@
       case Unit.FloatTwoFractions: return sign + v.toFixed(2);
       case Unit.Temperature:
         return us.temperatureUnit === 1 ? sign + thousands(v * 9 / 5 + 32) + "°F" : us.temperatureUnit === 2 ? sign + thousands(v + 273.16) + " K" : sign + thousands(v) + "°C";
-      case Unit.Integer: case Unit.IntegerRounded: default: return sign + thousands(v);
+      case Unit.IntegerRounded: return Math.abs(v) < 1e3 ? sign + thousands(v) : Math.abs(v) < 1e6 ? sign + xc1(v / 1e3) + "k" : sign + xc1(v / 1e6) + "M";
+      case Unit.Integer: default: return sign + thousands(v);
     }
   }
   const localization = {

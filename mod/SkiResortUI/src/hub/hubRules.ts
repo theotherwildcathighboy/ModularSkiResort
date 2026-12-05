@@ -1303,6 +1303,21 @@ export function netRowShown(id: NetRowId, l: ResortLive, city: CityStats): boole
   }
 }
 
+/** hubfix (critique item 2): the Finances tile shows the short money form from this many currency units (sign and the cent mark aside).
+ *  Measured in the harness at 1080 and text scale 1.5, the tightest case: "+¢173,238" (six digits) fits, seven digits are cut. The short
+ *  form is the game's own: Unit.IntegerRounded writes 1.2M / 123M with the locale's k / M strings. Under it the tile keeps the full number. */
+export const MONEY_SHORT_FROM = 1000000;
+
+/** The tile's money in the short form? Only a finite value of at least MONEY_SHORT_FROM in size. */
+export function moneyShort(v: number): boolean {
+  return Number.isFinite(v) && Math.abs(v) >= MONEY_SHORT_FROM;
+}
+
+/** The sign vanilla's {SIGN} argument carries (installed index.js `ed`): "-" below 0, "+" when signed and above 0, else none. Never "+" for 0. */
+export function moneySign(v: number, signed: boolean): "-" | "+" | "" {
+  return v < 0 ? "-" : signed && v > 0 ? "+" : "";
+}
+
 export function buildingsAndWages(live: ResortLive): number {
   return live.buildingsMonth < 0 || live.wagesMonth < 0 ? -1 : live.buildingsMonth + live.wagesMonth;
 }

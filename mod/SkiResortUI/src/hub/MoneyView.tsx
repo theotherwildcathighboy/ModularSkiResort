@@ -515,7 +515,9 @@ function PassLine({ sign, city, l, t }: { sign: Entity; city: CityStats; l: Reso
     ? Math.round(planDemand(priceInMonth({ ...next, early: v }, at), ticket, valueLeft) * 100) : passFactorPct(v, ticket));
   const riseShown = rise.base === riseNow ? rise.v : riseNow;
   const plan = sanitizePlan(next);
+  // hubfix: two blocks (two pager rows): the prices, then the months and the sale lines. One block was taller than a page at text scale 1.5.
   return (
+    <>
     <div className={styles.priceBlock}>
       <Tip tip={tip}>
         <div className={styles.priceRowText}>{first}</div>
@@ -527,6 +529,8 @@ function PassLine({ sign, city, l, t }: { sign: Entity; city: CityStats; l: Reso
       </div>
       <Slider wide stops={RISE_STOPS} value={riseNow} format={(v) => numArg(v, Unit.Percentage)} samples={[]} disabled={ticketsOff}
         onShown={onRise} onCommit={(v) => hubTriggers.setAreaPassRise(sign, v)} />
+    </div>
+      <div className={styles.priceBlock}>
       <MonthStrip plan={plan} seasonMonth={seasonMonth} firstMonth={firstMonth} off={ticketsOff}
         winterMask={l ? winterMonthMask(l.winterStart, l.winterEnd) : 0}
         onPick={(p) => hubTriggers.setAreaPassMonths(sign, planMonthsArg(p))} t={t} />
@@ -542,6 +546,7 @@ function PassLine({ sign, city, l, t }: { sign: Entity; city: CityStats; l: Reso
       <DestLine city={city} ticket={ticket} price={inForce.early} tolerance={l ? l.priceTolerance : -1} t={t} />
       <UseDefault label={t(HUB_LOC.moneyUseDefaultPass)} live={!!l && l.planOwn} onSelect={() => hubTriggers.setAreaUseDefault(sign, 2)} />
     </div>
+    </>
   );
 }
 

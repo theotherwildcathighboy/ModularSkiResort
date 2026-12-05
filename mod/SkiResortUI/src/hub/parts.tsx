@@ -18,7 +18,7 @@ import type { LocStringRenderer, Localization, LocalizedNumberProps, LocalizedSt
 import { LocalizedNumber, LocalizedString } from "../cs2shim";
 import { displayUnits$, gradeScheme$ } from "../bindings";
 import type { LocEntry } from "../l10n";
-import { GLYPH_INFO, unitNbsp } from "./hubRules";
+import { GLYPH_INFO, moneyShort, moneySign, unitNbsp } from "./hubRules";
 import { EU_TEXT, HUB_FMT } from "./hubText";
 import { areaHa, bandShape, euClassShape, imperialMiles, imperialYards, isEuropean, schemeEntry, slopeValue, speed, unitSettingsFor, unpackUnits } from "./units";
 import type { DisplayUnits } from "./units";
@@ -388,6 +388,22 @@ export function speedArg(mps: number, imperial: boolean): JSX.Element | string {
   if (typeof mps !== "number" || !Number.isFinite(mps) || mps <= 0) return "–";
   const N = numArg(speed(mps, imperial), imperial ? Unit.Integer : Unit.FloatSingleFraction);
   return imperial ? <LocText entry={HUB_FMT.speedFpm} args={{ N }} /> : <LocText entry={HUB_FMT.speedMps} args={{ N }} />;
+}
+
+/** The short money form of a large amount ("+¢1.2M", "-¢123M"): the game's own parts. Unit.IntegerRounded writes the number with the locale's
+ *  k / M word (Common.VALUE_THOUSAND / VALUE_MILLION), Common.VALUE_MONEY wraps it with the currency mark (the {SIGN} rule is
+ *  hubRules.moneySign, as mileText's). Used by the Finances tile above hubRules.MONEY_SHORT_FROM. */
+function shortMoneyText(loc: Localization, value: number, signed: boolean): string {
+  const n = LocalizedNumber.renderString(loc, { value: Math.abs(value), unit: Unit.IntegerRounded });
+  return LocalizedString.renderString(loc, { id: "Common.VALUE_MONEY", fallback: "{SIGN}{VALUE}", args: { SIGN: moneySign(value, signed), VALUE: n } });
+}
+
+/** A money amount for a tight slot: the full number, or the short form from hubRules.MONEY_SHORT_FROM. */
+export function ShortMoney({ value, signed }: { value: number; signed?: boolean }): JSX.Element {
+  const loc = useLocalization();
+  if (typeof value !== "number" || !Number.isFinite(value)) return <span>{"–"}</span>;
+  if (!moneyShort(value)) return <NumText value={value} unit={Unit.Money} signed={!!signed && value !== 0} />;
+  return <>{shortMoneyText(loc, value, !!signed)}</>;
 }
 
 /** A display number (not an argument): like Num, with the signed-zero rule of numArg */

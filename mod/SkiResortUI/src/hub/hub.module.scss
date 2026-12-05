@@ -622,7 +622,7 @@ $tabH: calc(24rem * var(--fontScale));
 
 // Values still estimated from the outline (RunRow.approx).
 .numApprox {
-  opacity: 0.6;
+  color: var(--hubTextDim);
 }
 
 // ---- difficulty bar and legend (the Overview's MOUNTAIN block, ch6 8.3) ---------------------
@@ -2368,6 +2368,13 @@ $tabH: calc(24rem * var(--fontScale));
   white-space: nowrap;
 }
 
+// hubfix (critique item 10): a value that leads with its label ("Vertical drop:") keeps the label in the dim color, so the white part of the
+// value column is always the number.
+.valueLead {
+  color: var(--hubTextDim);
+  margin-right: 4rem;
+}
+
 .markSlot {
   display: flex;
   flex-direction: row;
@@ -3084,8 +3091,22 @@ $tabH: calc(24rem * var(--fontScale));
   background-color: var(--hubFocusHover);
 }
 
-// A closed run: its fly part (word, markers, name, numbers) at 55 %. The pen and the hover stay.
-.runRowClosed .runFly {
+// hubfix (critique item 14): one dim rule per row state, by text COLOR (never opacity on text). Open: none. Patchy (partly open, the
+// half-filled dot): the name and the numbers in the one dim level. Closed: the disabled color, and the shapes at 55 %. The pen and the hover stay.
+// RunLive.openState is the per-trail value (it already drives the dot and the tooltip), so no contract change.
+.runRowPatchy .rowName,
+.runRowPatchy .num {
+  color: var(--hubTextDim);
+}
+
+.runRowClosed .rowName,
+.runRowClosed .num,
+.runRowClosed .liftMarkSlot {
+  color: var(--textColorDisabled);
+}
+
+.runRowClosed .bandMarker,
+.runRowClosed .runMarker {
   opacity: 0.55;
 }
 
