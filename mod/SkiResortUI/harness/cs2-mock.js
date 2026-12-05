@@ -299,12 +299,19 @@
   // src through Element.prototype.setAttribute, so a MutationObserver rewrites it (in a microtask, before the load error fires).
   // The hub icons (hubIcons.ts, DECISIONS 620) are bundled SVGs at coui://ui-mods/SkiResortMod-img/<name>.svg: same rewrite.
   const fixImg = (i) => { const s = i.getAttribute("src"); if (s && (s.startsWith("assetdb:") || s.startsWith("coui://ui-mods/"))) i.setAttribute("src", imgSrc(s)); };
+  // hubui (2026-12-04): a mask of our own glyph (parts.tsx Glyph: the History tile, the strip's tool glyphs) carries the coui:// URL in its
+  // inline style. The game resolves it; the browser does not, so the same rewrite (the History tile drew no glyph here before).
+  const fixMask = (e) => { const v = e.style && e.style.maskImage; if (v && v.indexOf("coui://ui-mods/") >= 0) e.style.maskImage = v.split("coui://ui-mods/SkiResortMod-img/").join("../build/SkiResortMod-img/"); };
   new MutationObserver((ms) => {
     for (const m of ms) {
-      if (m.type === "attributes") { if (m.target.tagName === "IMG") fixImg(m.target); continue; }
-      for (const n of m.addedNodes) if (n.nodeType === 1) { if (n.tagName === "IMG") fixImg(n); n.querySelectorAll("img").forEach(fixImg); }
+      if (m.type === "attributes") { if (m.target.tagName === "IMG") fixImg(m.target); else fixMask(m.target); continue; }
+      for (const n of m.addedNodes) if (n.nodeType === 1) {
+        if (n.tagName === "IMG") fixImg(n); else fixMask(n);
+        n.querySelectorAll("img").forEach(fixImg);
+        n.querySelectorAll("[style]").forEach(fixMask);
+      }
     }
-  }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["src"] });
+  }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["src", "style"] });
   // variant="icon" buttons draw their src like the game: a mask in the text color when tinted, else the image.
   const iconOf = (props) => props.tinted
     ? h("span", { className: "h-btn-icon", style: { maskImage: `url(${imgSrc(props.src)})`, WebkitMaskImage: `url(${imgSrc(props.src)})` } })
