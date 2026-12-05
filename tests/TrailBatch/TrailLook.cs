@@ -1,5 +1,7 @@
 // T3 (PLAN-1.1): the look side of the trail. Cases:
 //   TB-R1..R8  the ribbon layout and textures (TrailRibbonRules.cs): columns, lifts, surfaces, feather, keep-clear, winding, textures, cost
+//   TB-R9..R11 the rebuild rules (critic 2026-12-04 item 1): the keep-clear prefilter lays the same plan, the terrain signature, the
+//              draw key (what the ribbon draws, not every 5 cm of depth)
 //   TB-E1..E7  guns, hydrants and masts along the trail walls (TrailPropRules.cs, V2 A32 and the A29 density)
 //   TB-G1..G4  the groomer drives the spine (GroomerCenterline.FromSpine)
 //   TB-S10     T154: a dusting of fresh snow does not stop the guns of a thin segment; a deep base does
@@ -28,6 +30,9 @@ namespace TrailBatch
             RibbonTextures();
             RibbonFromModel();
             RibbonCost();
+            RibbonKeepPrefilter();
+            RibbonTerrainSignature();
+            RibbonDrawKey();
             PropSpacing();
             PropWalls();
             PropKinds();
@@ -220,6 +225,116 @@ namespace TrailBatch
             int[][] t = TrailRibbonRules.Triangles(p, false);
             Console.WriteLine($"INFO  TB-R8 2 km x 60 m ribbon: {p.Rows} x {p.Cols} vertices, {t.Sum(a => a.Length) / 3} triangles, lay {ms:F1} ms on this host");
             Check(ms < 40.0, "TB-R8", $"a 2 km wide trail lays in under 40 ms on the host (one build per frame; {ms:F1} ms)");
+        }
+
+        // TB-R9: the field case (w2-mod.log:1463, trail 65693:7: 1,222 m, 613 x 36 vertices, 39 keep-clear points, 117 ms in game)
+        private static void RibbonKeepPrefilter()
+        {
+            TrailShape s = TrailRules.Line(float2.zero, new float2(0f, 1222f), 87.5f);
+            var keep = new List<float3> { new float3(0f, 0f, 14f), new float3(0f, 1222f, 14f) };
+            var rng = new System.Random(65693);
+            for (int i = 0; i < 37; i++)   // guns and masts along both walls, a few inside
+                keep.Add(new float3((float)(rng.NextDouble() < 0.5 ? -1 : 1) * (float)(30.0 + 16.0 * rng.NextDouble()),
+                                    (float)(1222.0 * rng.NextDouble()), 1.5f));
+            float3[] k = keep.ToArray();
+            RibbonPlan fast = null, full = null;
+            var sw = Stopwatch.StartNew();
+            for (int i = 0; i < 5; i++)
+                fast = TrailRibbonRules.Lay(s, _ => Seg(0.6f), k, 7u, true);
+            double fastMs = sw.Elapsed.TotalMilliseconds / 5;
+            sw.Restart();
+            for (int i = 0; i < 5; i++)
+                full = TrailRibbonRules.Lay(s, _ => Seg(0.6f), k, 7u, false);
+            double fullMs = sw.Elapsed.TotalMilliseconds / 5;
+            bool same = fast.Lift.Length == full.Lift.Length && fast.Cell.Length == full.Cell.Length && fast.Holes == full.Holes;
+            for (int i = 0; same && i < fast.Lift.Length; i++)
+                same = fast.Lift[i] == full.Lift[i];
+            for (int i = 0; same && i < fast.Cell.Length; i++)
+                same = fast.Cell[i] == full.Cell[i];
+            Console.WriteLine($"INFO  TB-R9 1,222 m x 87.5 m, {fast.Rows} x {fast.Cols} vertices, {k.Length} keep-clear points: lay {fastMs:F1} ms " +
+                              $"with the row prefilter, {fullMs:F1} ms testing every vertex (this host)");
+            Check(fast.Rows == 612 && fast.Cols == 36, "TB-R9a", $"the field trail's size ({fast.Rows} x {fast.Cols})");
+            Check(same, "TB-R9b", "the prefilter lays the same plan bit for bit (lifts, cells, holes)");
+            Check(fastMs < 30.0, "TB-R9c", $"the field trail lays in under 30 ms on the host with 39 points ({fastMs:F1} ms)");
+            var bend = Bend();
+            var bk = new[] { new float3(bend.Pos[0], 14f), new float3(bend.Pos[bend.Count / 2] + new float2(19f, 0f), 1.5f),
+                             new float3(bend.Pos[bend.Count / 3] + new float2(-6f, 3f), 1.5f), new float3(bend.Pos[bend.Count - 1], 14f) };
+            RibbonPlan a = TrailRibbonRules.Lay(bend, _ => Seg(0.6f), bk, 3u, true), b = TrailRibbonRules.Lay(bend, _ => Seg(0.6f), bk, 3u, false);
+            bool bendSame = a.Holes == b.Holes;
+            for (int i = 0; bendSame && i < a.Lift.Length; i++)
+                bendSame = a.Lift[i] == b.Lift[i];
+            for (int i = 0; bendSame && i < a.Cell.Length; i++)
+                bendSame = a.Cell[i] == b.Cell[i];
+            Check(bendSame, "TB-R9d", "the same on a bend (rows fan out on the inside of the curve)");
+        }
+
+        // TB-R10
+        private static void RibbonTerrainSignature()
+        {
+            TrailShape s = TrailRules.Line(float2.zero, new float2(0f, 400f), 30f);
+            var pts = new List<float2>();
+            int n = TrailRibbonRules.SignaturePoints(s, pts);
+            Check(n == 51 * TrailRibbonRules.SignatureAcross.Length && pts.Count == n, "TB-R10a", $"400 m = 51 rows of 5 points ({n})");
+            Check(Near(pts[0].x, -12f, 0.01f) && Near(pts[4].x, 12f, 0.01f), "TB-R10b", "the outer points sit at 80 % of the half width");
+            var h = new float[n];
+            for (int i = 0; i < n; i++)
+                h[i] = 1000f - 0.25f * pts[i].y;
+            uint sig = TrailRibbonRules.TerrainSignature(h, 0, n);
+            var noise = (float[])h.Clone();
+            for (int i = 0; i < n; i++)
+                noise[i] += 0.004f;   // readback noise, well under half a quantum
+            var brush = (float[])h.Clone();
+            brush[n / 2] += 0.2f;      // a terraform brush under one point
+            var shifted = new float[n + 3];
+            Array.Copy(h, 0, shifted, 3, n);
+            Check(TrailRibbonRules.TerrainSignature(noise, 0, n) == sig, "TB-R10c", "4 mm of noise keeps the signature (no rebuild)");
+            Check(TrailRibbonRules.TerrainSignature(brush, 0, n) != sig, "TB-R10d", "20 cm under one point changes it (a rebuild)");
+            Check(TrailRibbonRules.TerrainSignature(shifted, 3, n) == sig, "TB-R10e", "an offset slice reads the same heights the same");
+        }
+
+        // TB-R11: the w2 case: one trail rebuilt 4 times in 30 s (09:30:00-09:30:29) while its guns built the pack
+        private static void RibbonDrawKey()
+        {
+            uint frame = 1;
+            TrailSnowModel m = SnowLine(1000f, 30f, TrailRules.TrailGroomed, TrailRules.FlagSnowmaking, 1000f, 300f);
+            int lookChanges = 0, drawChanges = 0, deepDrawChanges = 0;
+            int look = TrailSnowRules.LookKey(m), draw = TrailRibbonRules.DrawKey(m);
+            float dt = 512f / RunSnowRules.FramesPerGameHour;   // TrailSnowSystem.StepFrames: one pass per 512 sim frames
+            float[] none = Fill(100, 0f);
+            for (int pass = 0; pass < 2048; pass++)   // 96 game hours, one model pass at a time as the system steps it
+            {
+                frame += 512u;
+                TrailSnowRules.Step(m, SnowEnv(-4f, 700f, true, false, frame, dt), none, null);
+                int l = TrailSnowRules.LookKey(m), d = TrailRibbonRules.DrawKey(m);
+                if (l != look) lookChanges++;
+                if (d != draw)
+                {
+                    drawChanges++;
+                    if (pass >= 1536) deepDrawChanges++;
+                }
+                look = l;
+                draw = d;
+            }
+            Console.WriteLine($"INFO  TB-R11 96 game hours (2,048 passes of 512 frames) of guns on a 1 km trail: the model's LookKey changed in {lookChanges} pass(es), the " +
+                              $"ribbon's DrawKey in {drawChanges} (in the last 24 h {deepDrawChanges}); mean made depth {m.Made.Average():F2} m");
+            Check(drawChanges * 2 <= lookChanges, "TB-R11a", $"the draw key moves at most half as often as the look key ({drawChanges} vs {lookChanges})");
+            Check(deepDrawChanges == 0, "TB-R11b", "a deep, steady pack draws the same: no rebuilds once it stops building");
+            int before = TrailRibbonRules.DrawKey(m);
+            m.Flags[10] |= TrailSnowRules.SegIcy;
+            Check(TrailRibbonRules.DrawKey(m) != before, "TB-R11c", "ice on one segment is a new look (a rebuild)");
+            m.Flags[10] &= ~TrailSnowRules.SegIcy;
+            m.Made[20] = 0.01f;
+            m.Natural[20] = 0f;
+            Check(TrailRibbonRules.DrawKey(m) != before, "TB-R11d", "a bare segment is a new look (a rebuild)");
+            RibbonSegment[] table = TrailRibbonRules.SegmentTable(m);
+            bool sameSeg = table != null && table.Length == m.Count;
+            for (float at = -5f; sameSeg && at < 1010f; at += 3.7f)
+            {
+                RibbonSegment x = TrailRibbonRules.SegmentAt(m, at), y = TrailRibbonRules.SegmentAt(table, m.StepM, at);
+                sameSeg = x.DepthM == y.DepthM && x.Icy == y.Icy && x.Groomed == y.Groomed;
+            }
+            Check(sameSeg && TrailRibbonRules.SegmentAt(null, 10f, 5f).DepthM == 1f, "TB-R11e",
+                  "the segment table (the off-thread layout's copy) reads as the model does");
         }
 
         // TB-E1
