@@ -181,10 +181,23 @@ export function shadeFill(code: number): string {
 export const SPOT_CHARS = 8;
 
 /** Where a spot height's text may sit around its point (map units): right of it first, then left, above, below, then above right and above
- *  left (T337: the summit, where lift tops crowd the four sides). The text box is `w` x `h`; `gap` clears the point's own mark. */
-export function spotSpots(x: number, y: number, w: number, h: number, gap = 14): [number, number][] {
-  return [[x + gap + w / 2, y], [x - gap - w / 2, y], [x, y - gap - h / 2], [x, y + gap + h / 2],
+ *  left (T337: the summit, where lift tops crowd the four sides). The text box is `w` x `h`; `gap` clears the point's own mark.
+ *  T353a (calls 1 and 10): `side` "above" (the summit and the secondary peaks) is an above-only fan: straight above, then a quarter and a half
+ *  box width to either side, then one ring higher; "below" (the base) is the same fan under the point. Both end with the old order as the last
+ *  resort. `side` "right" (the default) is the old order. */
+export type SpotSide = "right" | "above" | "below";
+export const SPOT_FAN_SPOTS = 12;
+export function spotSpots(x: number, y: number, w: number, h: number, gap = 14, side: SpotSide = "right"): [number, number][] {
+  const old: [number, number][] = [[x + gap + w / 2, y], [x - gap - w / 2, y], [x, y - gap - h / 2], [x, y + gap + h / 2],
     [x + gap + w / 2, y - gap - h / 2], [x - gap - w / 2, y - gap - h / 2]];
+  if (side === "right") return old;
+  const dir = side === "above" ? -1 : 1;
+  const fan: [number, number][] = [];
+  for (let ring = 0; ring < 2; ring++) {
+    const dy = dir * (gap + h / 2 + ring * (h + gap * 0.5));
+    for (const dx of [0, -0.25, 0.25, -0.5, 0.5]) fan.push([x + dx * w, y + dy]);
+  }
+  return [...fan, ...old];
 }
 
 /** r11 map-fit item 8 (the owner: green trails still need smoothing): Chaikin corner cutting on a trail or cat track line (flat x, y pairs), the
@@ -283,6 +296,8 @@ export interface LabelCand {
   x: number; y: number; chars: number; prio: number; alt?: readonly (readonly [number, number])[]; mark?: boolean;
   /** T337: leader spots [x, y, pinX, pinY] after the near spots (labelLeadSpots). */
   lead?: readonly (readonly [number, number, number, number])[];
+  /** T353a: how many near spots to try (default LABEL_MAX_SPOTS); the summit, base and peak fans try SPOT_FAN_SPOTS. */
+  max?: number;
   /** T337: the index of the label's own line in placeLabels' `lines` (the one line it may touch in the clean pass); none = -1 / absent. */
   line?: number;
 }
@@ -377,6 +392,8 @@ export function polyLength(pts: readonly number[], loop = false): number {
 
 /** T337: a name's rank on the map. Lifts first (the skeleton a skier reads the map by), then trails by their length on the map (the long
  *  ones carry the map; a closed trail counts half), spot heights last. */
+/** T353a: the summit, base and peak heights are placed before every name (the names then keep off them). */
+export const SPOT_FIRST_PRIO = 1e9;
 export function labelPriority(kind: "lift" | "trail" | "spot", lengthU: number, closed = false): number {
   if (kind === "spot") return -1;
   const len = Math.max(0, lengthU);
@@ -425,7 +442,7 @@ export function placeLabels(cands: readonly LabelCand[], reserved: readonly MapR
   };
   const covers = (own: number, r: MapRect): boolean => lines.some((l, j) => j !== own && lineHitsRect(l, r));
   const spotsOf = (c: LabelCand): (readonly number[])[] => [
-    ...([[c.x, c.y], ...(c.alt ?? [])] as (readonly number[])[]).slice(0, LABEL_MAX_SPOTS),
+    ...([[c.x, c.y], ...(c.alt ?? [])] as (readonly number[])[]).slice(0, c.max ?? LABEL_MAX_SPOTS),
     ...((c.lead ?? []).slice(0, LABEL_LEAD_SPOTS) as (readonly number[])[]),
   ];
   /** The first free spot of label i (clean: covering no line but its own), or null. */
@@ -565,6 +582,8 @@ export const PANO_FLAT_GAP_U = 12;
 /** The elevation texts' width estimate in characters ("Summit 2,345 m", "Base 1,400 ft"; a placeholder entry fills only in <LocText>). */
 export const PANO_SUMMIT_CHARS = 15;
 export const PANO_BASE_CHARS = 13;
+/** T353a: a secondary peak or the lowest point reads as its height alone ("2,874 ft"). */
+export const PANO_PEAK_CHARS = 8;
 /** Flag bits of TrailMapPanoLine.pts (bindings TRAIL_MAP_PANO_FLAG). */
 export const PANO_VISIBLE = 1;
 export const PANO_OPEN = 2;
@@ -658,7 +677,7 @@ export const PANO_LEADER_MAX_CROSS = 1;
 
 /** What panoLabels needs of a line: the kind (bindings TRAIL_MAP_PANO_LINE: 0 trail, 1 lift), the name and the x, y, flags triples. */
 export interface PanoLineIn { kind: number; name: string; pts: readonly number[] }
-/** What panoLabels needs of a spot: the kind (0 summit, 1 base), the point, whether it shows, and the text length in characters. */
+/** What panoLabels needs of a spot: the kind (0 summit, 1 base; T353a: 2 a secondary peak, 3 the lowest point, both height only), the point, whether it shows, and the text length in characters. */
 export interface PanoSpotIn { kind: number; x: number; y: number; visible: boolean; chars: number }
 
 interface Disc { x: number; y: number; r: number }
@@ -720,8 +739,8 @@ function arcPoint(pts: readonly number[], first: number, acc: readonly number[],
   return [pts[3 * i] + (pts[3 * i + 3] - pts[3 * i]) * f, pts[3 * i + 1] + (pts[3 * i + 4] - pts[3 * i + 1]) * f];
 }
 
-/** Greedy placement of the panorama's text: lift names first (the skeleton), then trail names by their longest visible open stretch, the
- *  elevations last. Each label takes the first free spot of its candidates, those off every lift line first (P3a); one with none is
+/** Greedy placement of the panorama's text: the elevations first (T353a), then lift names (the skeleton), then trail names by their longest visible open stretch. The
+ *  Each label takes the first free spot of its candidates, those off every lift line first (P3a); one with none is
  *  dropped. `reserved` holds the compass corner (panoCompassZone). Returns the placed labels in placement order. */
 export function panoLabels(lines: readonly PanoLineIn[], spots: readonly PanoSpotIn[], reserved: readonly MapRect[] = []): PanoLabel[] {
   const taken: Disc[] = [];
@@ -761,6 +780,7 @@ export function panoLabels(lines: readonly PanoLineIn[], spots: readonly PanoSpo
     const ds = panoDiscs(x, y, w, h, angle);
     if (!free(ds) || (clean && onLift(ds))) return false;
     if (kind === "trail" && !trailsClear(i, x, y, w, h, angle, !!call, !!call && call.markRight)) return false;
+    if (kind === "spot" && trailSegs.some(({ s }) => segmentHitsBox(s[0], s[1], s[2], s[3], x, y, w / 2, h / 2, 0))) return false;   // T353a: PT-18 for the elevations
     taken.push(...ds);
     out.push(call ? { kind, i, x, y, w, h, angle, ax: call.ax, ay: call.ay, markRight: call.markRight } : { kind, i, x, y, w, h, angle });
     return true;
@@ -777,6 +797,28 @@ export function panoLabels(lines: readonly PanoLineIn[], spots: readonly PanoSpo
       if ((l.pts[3 * k + 2] & PANO_VISIBLE) !== 0 && (l.pts[3 * k + 5] & PANO_VISIBLE) !== 0) liftSegs.push([l.pts[3 * k], l.pts[3 * k + 1], l.pts[3 * k + 3], l.pts[3 * k + 4]]);
   }
   const onLift = (ds: readonly Disc[]): boolean => ds.some((d) => liftSegs.some(([ax, ay, bx, by]) => segDist(d.x, d.y, ax, ay, bx, by) < d.r));
+
+  // T353a (calls 1 and 10): the elevations are placed FIRST, before any name, so no name takes their room. The summit and the secondary peaks
+  // take an above-only fan (straight above the point, then a quarter and a half box width to either side, four rings up), the base the same
+  // fan below it, the lowest point's quiet height the old order (right, left, below, above). A spot keeps off the lift lines first, and its box
+  // never covers a trail's painted line. The other elevation kinds follow the old rule last (right, left) when the fan found no room.
+  spots.forEach((p, i) => {
+    if (!p.visible) return;
+    const { w, h } = panoBoxU(p.chars, PANO_SPOT_REM, false);
+    const tries: [number, number][] = [];
+    if (p.kind === 0 || p.kind === 1 || p.kind === 2) {
+      const dir = p.kind === 1 ? 1 : -1;
+      for (let ring = 0; ring < 4; ring++)
+        for (const dx of [0, -0.25, 0.25, -0.5, 0.5]) tries.push([p.x + dx * w, p.y + dir * (h / 2 + 8 + ring * (h + 4))]);
+      tries.push([p.x, p.y - dir * (h / 2 + 8)]);
+    }
+    tries.push([p.x + w / 2 + 10, p.y], [p.x - w / 2 - 10, p.y], [p.x, p.y + h / 2 + 8], [p.x, p.y - h / 2 - 8]);
+    for (const c of [true, false]) {
+      clean = c;
+      for (const [x, y] of tries) if (tryPut("spot", i, x, y, w, h, 0)) { clean = false; return; }
+    }
+    clean = false;
+  });
 
   // lift names: flat beside a visible stretch of the line, pushed off it just far enough that the box clears it, the upper side first;
   // off every other lift line first
@@ -911,14 +953,6 @@ export function panoLabels(lines: readonly PanoLineIn[], spots: readonly PanoSpo
   }
   clean = false;
 
-  // elevations: the summit's above its point, the base's below it, then the other side, right and left
-  spots.forEach((p, i) => {
-    if (!p.visible) return;
-    const { w, h } = panoBoxU(p.chars, PANO_SPOT_REM, false);
-    const up: [number, number] = [p.x, p.y - h / 2 - 8], down: [number, number] = [p.x, p.y + h / 2 + 8];
-    const tries: [number, number][] = [...(p.kind === 0 ? [up, down] : [down, up]), [p.x + w / 2 + 10, p.y], [p.x - w / 2 - 10, p.y]];
-    for (const [x, y] of tries) if (tryPut("spot", i, x, y, w, h, 0)) return;
-  });
   return out;
 }
 

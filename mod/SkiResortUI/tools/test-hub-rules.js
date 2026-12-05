@@ -1909,6 +1909,22 @@ function run(srcDir) {
         TM.reliefShown("", ""), TM.reliefShown(undefined, ""), TM.RELIEF_LOAD_MS >= 1000], [true, false, false, false, true]);
     eq("T-map.3h spot text spots: right, left, above, below the point, then above right and above left (T337)", TM.spotSpots(500, 500, 100, 30, 10),
       [[560, 500], [440, 500], [500, 475], [500, 525], [560, 475], [440, 475]]);
+    // T353a (calls 1 and 10): the summit and the secondary peaks sit above their point, the base below, all before any name
+    eq("T-map.3h2 the above fan: straight above, a quarter and a half box width to either side, one ring higher, then the old order (T353a)",
+      [TM.spotSpots(500, 500, 100, 30, 10, "above").slice(0, 5), TM.spotSpots(500, 500, 100, 30, 10, "above")[5][1], TM.spotSpots(500, 500, 100, 30, 10, "above").length],
+      [[[500, 475], [475, 475], [525, 475], [450, 475], [550, 475]], 440, 16]);
+    eq("T-map.3h3 the below fan mirrors it; the default is the old order; the fan spots fit the near-spot cap of a spot label",
+      [TM.spotSpots(500, 500, 100, 30, 10, "below").slice(0, 3), TM.spotSpots(500, 500, 100, 30, 10, "right")[0], TM.SPOT_FAN_SPOTS >= 10, TM.SPOT_FIRST_PRIO > TM.labelPriority("lift", 1e6)],
+      [[[500, 525], [475, 525], [525, 525]], [560, 500], true, true]);
+    {
+      const cs = [{ x: 500, y: 500, chars: 8, prio: TM.SPOT_FIRST_PRIO, alt: TM.spotSpots(500, 500, TM.labelWidthU(8, false, 1), TM.labelLineU(1), 14, "above").slice(1), mark: false, max: TM.SPOT_FAN_SPOTS },
+        { x: 500, y: 470, chars: 8, prio: 5000, alt: [], mark: false }];
+      cs[0].x = TM.spotSpots(500, 500, TM.labelWidthU(8, false, 1), TM.labelLineU(1), 14, "above")[0][0];
+      cs[0].y = TM.spotSpots(500, 500, TM.labelWidthU(8, false, 1), TM.labelLineU(1), 14, "above")[0][1];
+      const got = TM.placeLabels(cs, [], 1, []);
+      eq("T-map.3h4 Plan: a spot height is placed before a name (prio SPOT_FIRST_PRIO): the summit label takes its spot above the point, the name that wanted it is dropped",
+        [got.length, got[0].i, got[0].y + TM.labelLineU(1) / 2 < 500], [1, 0, true]);
+    }
     // T-map.3n (contract 75, T337): the image sits at the box the texture holds; none before the first build (plain paper, no cells flash);
     // the layer bits equal C# TrailMapReliefSystem.LayerForest / LayerWater
     const reliefCs = fs.readFileSync(path.join(csDir, "Systems", "TrailMapReliefSystem.cs"), "utf8");
@@ -2091,6 +2107,21 @@ function run(srcDir) {
       { kind: 0, x: 600, y: 300, visible: false, chars: 14 }]);
     eq("T-pano.9 elevations: the summit's above its point, the base's below, a hidden point none",
       [sp.map((k) => k.i), sp[0].y < 300, sp[1].y > 800], [[0, 1], true, true]);
+    // T353a: the elevations are placed first, the summit and the peaks in an above-only fan, the base below, a peak or the lowest point as a height alone
+    {
+      const pk = TM.panoLabels([line(0, "Upper Meadow", [100, 300], [700, 300], 3)],
+        [{ kind: 0, x: 500, y: 300, visible: true, chars: 15 }, { kind: 1, x: 300, y: 800, visible: true, chars: 13 }, { kind: 2, x: 800, y: 400, visible: true, chars: 8 },
+          { kind: 3, x: 150, y: 900, visible: true, chars: 8 }]);
+      const spotsOut = pk.filter((k) => k.kind === "spot");
+      eq("T-pano.9b the elevations come first in the placement order, the summit and the peak sit above their points, the base below",
+        [pk.slice(0, 4).every((k) => k.kind === "spot"), spotsOut.map((k) => k.i), spotsOut[0].y + spotsOut[0].h / 2 <= 300, spotsOut[2].y + spotsOut[2].h / 2 <= 400, spotsOut[1].y - spotsOut[1].h / 2 >= 800],
+        [true, [0, 1, 2, 3], true, true, true]);
+      // a trail line over the summit's straight-above spot: the label moves aside, never over the line (PT-18)
+      const over = TM.panoLabels([line(0, "Ridge", [380, 262], [620, 262], 3)], [{ kind: 0, x: 500, y: 300, visible: true, chars: 15 }]);
+      const sp = over.find((k) => k.kind === "spot");
+      eq("T-pano.9c an elevation label never covers a trail's painted line: the line at y 262 across the summit's straight-above spot pushes the label off it",
+        [!!sp, !!sp && !TM.segmentHitsBox(380, 262, 620, 262, sp.x, sp.y, sp.w / 2, sp.h / 2, 0)], [true, true]);
+    }
     const crowd = TM.panoLabels([line(0, "Upper Meadow", [100, 500], [700, 520], 3), line(0, "Lower Meadow", [100, 505], [700, 525], 3)], []);
     const overlap = crowd.length === 2 && TM.panoDiscs(crowd[0].x, crowd[0].y, crowd[0].w, crowd[0].h, crowd[0].angle).some((d) =>
       TM.panoDiscs(crowd[1].x, crowd[1].y, crowd[1].w, crowd[1].h, crowd[1].angle).some((e) => Math.hypot(d.x - e.x, d.y - e.y) < d.r + e.r));
@@ -2134,8 +2165,8 @@ function run(srcDir) {
     const passes = fs.readFileSync(path.join(csDir, "Systems", "PanoramaPasses.cs"), "utf8");
     const csInt = (name) => { const m = passes.match(new RegExp("\\b" + name + "\\s*=\\s*([0-9]+)[,;]")); return m ? Number(m[1]) : null; };
     eq("T-pano.11 line kinds, spot kinds and flags equal C# PanoramaPasses",
-      [csInt("LineTrail"), csInt("LineLift"), csInt("SpotSummit"), csInt("SpotBase"), csInt("FlagVisible"), csInt("FlagOpen")],
-      [BIND.TRAIL_MAP_PANO_LINE.Trail, BIND.TRAIL_MAP_PANO_LINE.Lift, BIND.TRAIL_MAP_PANO_SPOT.Summit, BIND.TRAIL_MAP_PANO_SPOT.Base,
+      [csInt("LineTrail"), csInt("LineLift"), csInt("SpotSummit"), csInt("SpotBase"), csInt("SpotPeak"), csInt("SpotLow"), csInt("FlagVisible"), csInt("FlagOpen")],
+      [BIND.TRAIL_MAP_PANO_LINE.Trail, BIND.TRAIL_MAP_PANO_LINE.Lift, BIND.TRAIL_MAP_PANO_SPOT.Summit, BIND.TRAIL_MAP_PANO_SPOT.Base, BIND.TRAIL_MAP_PANO_SPOT.Peak, BIND.TRAIL_MAP_PANO_SPOT.Low,
         TM.PANO_VISIBLE, TM.PANO_OPEN]);
     // 1.1 T346 (contract 81): Save as picture. The note per export state, and the C# constants equal the binding's (read from the source).
     const X = BIND.TRAIL_MAP_EXPORT, XF = BIND.TRAIL_MAP_EXPORT_FAIL;
@@ -2271,9 +2302,9 @@ function run(srcDir) {
       [seatsTsx.includes("seatBarParts(r.inside, r.seats)"), seatsTsx.includes("HUB_FMT.seatsOf"), /opacity/.test(seatsTsx), seatsTsx.includes("hubTriggers.focusBuilding(r.lodge)")],
       [true, true, false, true]);
     const seatsCs = fs.readFileSync(path.join(csDir, "Systems", "SeatRules.cs"), "utf8");
-    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82)",
+    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T353a: 83)",
       [/MonthFrames = 262144\.0/.test(seatsCs), BIND.HUB_CONTRACT, new RegExp("HubContract = " + BIND.HUB_CONTRACT + ";").test(fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.cs"), "utf8"))],
-      [true, 82, true]);
+      [true, 83, true]);
     // 1.1 T351b: the harness scenarios of the lunch break: a roadless linked row, a roadless unlinked row, the break off (header tip), the Today row
     const lunchSc = (n) => sc["Ash Flat (runs, lifts, problems), " + n];
     eq("T-seats.15 harness (T351b): roadless linked and roadless unlinked rows exist in the scenarios; the lunch off scenario turns every row off and has no lunches",

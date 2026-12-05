@@ -61,7 +61,7 @@ namespace SkiResortMod.Systems
             }
             for (int i = 0; i < m_MapLifts.Count; i++)
                 pano.AddLift(m_MapLiftEnds[i].xy, m_MapLiftEnds[i].zw, m_MapLifts[i].Name, m_MapLifts[i].Entity);
-            pano.SetAreaPoints(m_MapTopAt, m_MapTopM, m_MapLowAt, m_MapLowM);   // r9: the hub's summit and base (one definition)
+            PushAreaPoints(pano);   // r9: the hub's summit and base (one definition); T353a: the base area, the lowest-point mark and the peaks
             bool started = pano.Export(m_MapMin, m_MapSize, order);
             Mod.Log.Info($"Hub [trail map] save as picture: {(size == ExportSizePoster ? "Poster" : "Screen")}, names {(labels ? "on" : "off")}, " +
                          $"{m_MapTrails.Count} trails, {m_MapLifts.Count} lifts ({source}){(started ? "" : ": not started")}");
@@ -182,7 +182,7 @@ namespace SkiResortMod.Systems
             string[] values =
             {
                 !float.IsNaN(m_MapTopM) ? DisplayUnits.HeightText(m_MapTopM, imperial) : dash,
-                !float.IsNaN(m_MapLowM) ? DisplayUnits.HeightText(m_MapLowM, imperial) : dash,
+                !float.IsNaN(m_MapBaseM) ? DisplayUnits.HeightText(m_MapBaseM, imperial) : dash,   // T353a: the base area
                 hasRow && row.VerticalM >= 0f ? DisplayUnits.HeightText(row.VerticalM, imperial) : dash,   // the hub's Vertical drop itself
                 longest >= 0f ? DisplayUnits.LengthText(longest, imperial) : dash,
                 trailsTotal.ToString("#,0", inv),

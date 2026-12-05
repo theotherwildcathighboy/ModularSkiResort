@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 82;
+export const HUB_CONTRACT = 83;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -395,7 +395,8 @@ export interface TrailMapLift {
 }
 
 /** Contract 73 (wave 4 R2): TrailMapSpot.kind, what a spot height marks (C# SkiResortHubUISystem SpotSummit / SpotBase / SpotLiftTop). */
-export const TRAIL_MAP_SPOT = { Summit: 0, Base: 1, LiftTop: 2 } as const;
+/** Contract 83 (T353a): Low = the lowest trail point's quiet height (only when it lies 100 ft or more below the base); LiftTop = a secondary peak. */
+export const TRAIL_MAP_SPOT = { Summit: 0, Base: 1, LiftTop: 2, Low: 3 } as const;
 
 /** Contract 75 (T337): TrailMapState.reliefLayers bits, what the relief image draws (C# TrailMapReliefSystem.LayerForest / LayerWater). */
 export const TRAIL_MAP_LAYER = { Forest: 1, Water: 2 } as const;
@@ -409,7 +410,8 @@ export const TRAIL_MAP_PANO_STATE = { Off: 0, Building: 1, Shown: 2, Failed: 3 }
 
 /** Contract 78: TrailMapPanoLine.kind and TrailMapPanoSpot.kind (C# PanoramaPasses.LineTrail / LineLift, SpotSummit / SpotBase). */
 export const TRAIL_MAP_PANO_LINE = { Trail: 0, Lift: 1 } as const;
-export const TRAIL_MAP_PANO_SPOT = { Summit: 0, Base: 1 } as const;
+/** Contract 83 (T353a): Peak = a secondary peak (its height alone), Low = the lowest trail point's quiet height (height alone). */
+export const TRAIL_MAP_PANO_SPOT = { Summit: 0, Base: 1, Peak: 2, Low: 3 } as const;
 
 /** Contract 81 (1.1 T346): TrailMapState.exportState (C# PanoramaSystem.Export*): none this load, saving, saved (exportFile), failed
  *  (exportFail). */
@@ -490,7 +492,8 @@ export interface TrailMapState {
    *  without one. The compass turns its needle by minus this. */
   panoAzDeg: number;
   /** Contract 79 (P3a): the area's summit and base for the stats line (whole meters: the highest and lowest point of its trails and lift
-   *  stations), -1 = none. */
+   *  stations), -1 = none. Contract 83 (T353a): baseM is the base area (the lowest lift bottom of the cluster where most lifts start:
+   *  the lodges, the Welcome Sign), no longer the lowest trail point; the hub's vertical drop stays summit to lowest trail point. */
   summitM: number;
   baseM: number;
   panoLines: TrailMapPanoLine[];
