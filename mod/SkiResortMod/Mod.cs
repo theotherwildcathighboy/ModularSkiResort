@@ -288,6 +288,10 @@ namespace SkiResortMod
             updateSystem.UpdateAfter<SkiDayLunchShareSystem, SkiDaySystem>(SystemUpdatePhase.GameSimulation);
             // Homes and hotels near each ski area (hub row 27): a read of the household list. Not anchored.
             updateSystem.UpdateAt<SkiReachCensusSystem>(SystemUpdatePhase.GameSimulation);
+            // 1.1 T342: the resort day ledger (memory only, nothing saved). Not anchored: its counters tick from hooks in the rider / carrier
+            // (Modification4B) and ticket (GameSimulation) systems at the event; its own pass (interval 512) only rolls the day at 05:00, re-reads
+            // the attraction model's lift views and runs the event detectors. Pause stops it. The Editor never arms it.
+            updateSystem.UpdateAt<SkiResortDaySystem>(SystemUpdatePhase.GameSimulation);
             // Lodge parking census. It reads the attraction snapshot's lodge list and the lane search tree (reader handle). Not anchored.
             updateSystem.UpdateAt<SkiLodgeParkingSystem>(SystemUpdatePhase.GameSimulation);
 

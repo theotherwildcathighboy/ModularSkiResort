@@ -40,6 +40,7 @@ namespace SkiResortMod.Systems
         {
             public Entity Body, Citizen;
             public CustodyState State;
+            public int Level, Flags;   // contract 76 (T342): SkiCarrierSystem.LevelOf (-1 unknown), RiderRow flags
         }
 
         private RawValueBinding m_LiftRidersBinding;
@@ -347,6 +348,8 @@ namespace SkiResortMod.Systems
                 m_RiderRows.Add(m_RiderAll[i]);
                 m_RidersSigNow.Add(m_RiderAll[i].Body.Index);
                 m_RidersSigNow.Add((int)m_RiderAll[i].State);
+                m_RidersSigNow.Add(m_RiderAll[i].Level);
+                m_RidersSigNow.Add(m_RiderAll[i].Flags);
             }
             m_RidersMore = LiftRiderRules.More(m_RiderAll.Count);
             m_RidersSigNow.Add(m_RidersMore);
@@ -376,12 +379,16 @@ namespace SkiResortMod.Systems
 
         private void CollectRiders(List<Entity> bodies, CustodyState state)
         {
+            if (m_CarrierSystem == null)
+                m_CarrierSystem = World.GetExistingSystemManaged<SkiCarrierSystem>();
             foreach (Entity body in bodies)
             {
                 if (!EntityManager.Exists(body) || EntityManager.HasComponent<Deleted>(body))
                     continue;
                 Entity citizen = EntityManager.TryGetComponent(body, out Game.Creatures.Resident res) ? res.m_Citizen : Entity.Null;
-                m_RiderAll.Add(new RiderRowData { Body = body, Citizen = citizen, State = state });
+                int flags = 0;
+                int level = m_CarrierSystem != null ? m_CarrierSystem.LevelOf(body, out flags) : -1;   // contract 76: the handoff's rule
+                m_RiderAll.Add(new RiderRowData { Body = body, Citizen = citizen, State = state, Level = level, Flags = flags });
             }
         }
 
@@ -452,6 +459,10 @@ namespace SkiResortMod.Systems
                 m_NameSystem.BindName(writer, r.Citizen != Entity.Null && EntityManager.Exists(r.Citizen) ? r.Citizen : r.Body);
                 writer.PropertyName("state");
                 writer.Write((int)r.State);
+                writer.PropertyName("level");   // contract 76 (1.1 T342): 0..3 Beginner .. Expert, -1 unknown
+                writer.Write(r.Level);
+                writer.PropertyName("flags");   // contract 76: RIDER_FLAG bits (1 snowboard, 2 grew up here)
+                writer.Write(r.Flags);
                 writer.TypeEnd();
             }
             writer.ArrayEnd();

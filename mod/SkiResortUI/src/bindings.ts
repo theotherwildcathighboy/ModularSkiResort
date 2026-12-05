@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 75;
+export const HUB_CONTRACT = 76;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -1349,6 +1349,112 @@ export interface RiderRow {
   name: Name;
   /** RIDER_STATE. */
   state: number;
+  /** Contract 76 (1.1 T342): the rider's ski level (C# SkiCarrierRules tier: 0 green, 1 blue, 2 black, 3 double black); -1 not a
+   *  resident (a tourist or an unknown citizen keeps no level). */
+  level: number;
+  /** Contract 76: RIDER_FLAG bits. */
+  flags: number;
+}
+
+/** Contract 76 (1.1 T342): RiderRow.flags bits (C# SkiCarrierSystem.LevelOf). Board = a snowboarder, Local = grew up here. */
+export const RIDER_FLAG = { Board: 1, Local: 2 } as const;
+
+/** Contract 76 (1.1 T342): SkiDayEvent.kind. C# SkiResortDayRules SkiDayEventKind. SeasonOpen and Record are reserved (not raised yet). */
+export const SKI_DAY_EVENT = { None: 0, NoPower: 1, PowerBack: 2, TrailThin: 3, TrailBack: 4, Powder: 5, SeasonOpen: 6, Record: 7, NewLift: 8, LocalUp: 9 } as const;
+
+/** Contract 76: one notable event of today (newest first, at most 3; SkiDayArea.moreEvents counts the dropped). */
+export interface SkiDayEvent {
+  /** SKI_DAY_EVENT. */
+  kind: number;
+  /** Minutes after midnight, game time. */
+  minute: number;
+  /** The lift, trail or citizen; null for an area-wide event (Powder). */
+  subject: Entity;
+  /** The vanilla name of the subject (the area's sign when the subject is null or gone). The UI may prefer its own row names. */
+  name: Name;
+}
+
+/** Contract 76: the day before on this area. known false = the ledger did not see that day (the first day after a load or a day skipped). */
+export interface SkiDayTotals {
+  known: boolean;
+  /** The day started before the load: the counts are since load. */
+  sinceLoad: boolean;
+  skiers: number;
+  rides: number;
+  verticalM: number;
+  lessons: number;
+  levelsGained: number;
+}
+
+/** Contract 76 (1.1 T342): today on one area (C# SkiResortDaySystem, memory only, never saved; the day rolls at 05:00). Counts start
+ *  at the load when the load fell mid-day (sinceLoad). -1 = not known yet (groomed, groomable, newSnowCm, waitS, waitMinute,
+ *  lastBoardMinute). */
+export interface SkiDayArea {
+  sign: Entity;
+  sinceLoad: boolean;
+  /** Distinct skiers today (each counted once a day). */
+  skiers: number;
+  /** The per-area skier set hit its cap: skiers is a floor. */
+  skiersCapped: boolean;
+  /** Skiers by level (4 slots: green, blue, black, double black). */
+  levels: number[];
+  /** Skiers by level whose level had no trail at the top they came up to (4 slots). */
+  noLevel: number[];
+  /** The level that most often found no trail of its own at the top (0-3; needs MissingMin skiers and MissingShare of the level), -1 none. */
+  missingLevel: number;
+  boarders: number;
+  residents: number;
+  tourists: number;
+  /** Lift rides (boardings from the line). */
+  rides: number;
+  /** Vertical skied today, meters. */
+  verticalM: number;
+  lessons: number;
+  levelsGained: number;
+  /** The lift with the most rides today; null none. */
+  busiestLift: Entity;
+  busiestRides: number;
+  /** The lift with the longest observed wait; null none. */
+  waitLift: Entity;
+  /** That wait, seconds at 1x. */
+  waitS: number;
+  waitMinute: number;
+  /** The last boarding today, minutes after midnight. */
+  lastBoardMinute: number;
+  /** Trails groomed last night (the hourly check) of the groomable ones. */
+  groomed: number;
+  groomable: number;
+  openTrails: number;
+  /** New snow at the summit in the last 24 h, cm. */
+  newSnowCm: number;
+  yesterday: SkiDayTotals;
+  events: SkiDayEvent[];
+  moreEvents: number;
+}
+
+/** Contract 76 (1.1 T342): the day ledger of every area. Pushed about once a second when it changed. */
+export interface SkiDayState {
+  ready: boolean;
+  areas: SkiDayArea[];
+}
+
+/** Contract 76 (1.1 T342): the city's resident skiers (a scan job while observed: at first observe, at a season change and once an
+ *  in-game hour). Tourists and commuters are not counted. -1 = not known (known false, or seasonKnown false for the season fields). */
+export interface ResidentSkiersState {
+  known: boolean;
+  seasonKnown: boolean;
+  /** Residents with a ski ability. */
+  rows: number;
+  onSkis: number;
+  skiedThisSeason: number;
+  lessonThisSeason: number;
+  /** Moved up at least one level through days on the snow or lessons. */
+  movedUp: number;
+  grewUp: number;
+  /** Black and above. */
+  advancedPlus: number;
+  /** Grew up here and black and above. */
+  localAdvanced: number;
 }
 
 /** One problem of one area (band rows ranked by C#, then Factor rows). */
@@ -1532,6 +1638,8 @@ export const BINDING = {
   liftRiders: "liftRiders",  // contract 64 (1.1 L3): the Lifts view's riders, Close lift and wait
   convert: "convert",  // contract 66 (1.1 T5): the old-run conversion card
   trailMap: "trailMap",  // contract 70 (1.1 T6): the trail map
+  skiDay: "skiDay",  // contract 76 (1.1 T342): the day ledger per area
+  residentSkiers: "residentSkiers",  // contract 76 (1.1 T342): the resident skier scan (runs while observed)
 } as const;
 
 /** Trigger names (UI -> C#). */
@@ -1678,6 +1786,8 @@ export const FALLBACK = {
   liftRiders: { ready: false, sign: { index: 0, version: 0 }, lifts: [], open: { index: 0, version: 0 }, riders: [], more: 0 } as LiftRidersState,
   convert: { phase: 0, open: false, runs: 0, done: 0, total: 0, corridors: 0, networks: 0, bowls: 0, lost: 0, trails: 0, refund: 0, bandsKept: 0, featuresDropped: 0, backupFailed: false, backupName: "", undone: false, trailsLost: 0, refused: false, rows: [], more: 0 } as ConvertState,
   trailMap: { open: false, ready: false, minX: 0, minZ: 0, sizeM: 0, grid: 48, shade: "", relief: "", reliefMinX: 0, reliefMinZ: 0, reliefSizeM: 0, reliefLayers: 0, trails: [], lifts: [], spots: [], more: 0 } as TrailMapState,
+  skiDay: { ready: false, areas: [] } as SkiDayState,
+  residentSkiers: { known: false, seasonKnown: false, rows: -1, onSkis: -1, skiedThisSeason: -1, lessonThisSeason: -1, movedUp: -1, grewUp: -1, advancedPlus: -1, localAdvanced: -1 } as ResidentSkiersState,
 } as const;
 
 // ---- value bindings -----------------------------------------------------------------------------
@@ -1759,6 +1869,10 @@ export const liftRiders$: ValueBinding<LiftRidersState> = bindValue<LiftRidersSt
 export const convert$: ValueBinding<ConvertState> = bindValue<ConvertState>(GROUP, BINDING.convert, FALLBACK.convert);
 /** Contract 70 (1.1 T6): the trail map. Panel only, the map panel subscribes it; C# builds it only while open (and demands the stats). */
 export const trailMap$: ValueBinding<TrailMapState> = bindValue<TrailMapState>(GROUP, BINDING.trailMap, FALLBACK.trailMap);
+/** Contract 76 (1.1 T342): today on the mountain, every area. Memory only; the UI may ignore it until H-B / H-C. */
+export const skiDay$: ValueBinding<SkiDayState> = bindValue<SkiDayState>(GROUP, BINDING.skiDay, FALLBACK.skiDay);
+/** Contract 76 (1.1 T342): the resident skier facts. Observing it runs the scan job; subscribe only where it shows. */
+export const residentSkiers$: ValueBinding<ResidentSkiersState> = bindValue<ResidentSkiersState>(GROUP, BINDING.residentSkiers, FALLBACK.residentSkiers);
 
 // ---- triggers -----------------------------------------------------------------------------------
 

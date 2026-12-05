@@ -1084,6 +1084,7 @@ namespace SkiResortMod.Systems
                     m_BandScratch.Add(k.Spine.Band);
                     m_ReachScratch.Add(k.Spine.Reach);
                 }
+                bool hasLevel = SkiResortDayRules.HasLevelTrail(m_BandScratch, tier);   // T342: the day ledger's "a trail at its level here"
                 // S1b: a route back to a lift first; T317: the top transfers are more routes (with none, this is S1b's PickRoute).
                 // S2: inside the first class by weight (ceiling x crowd x novelty), seeded per lap: no saved RNG.
                 RouteWeights(list, skill, creature);
@@ -1094,7 +1095,10 @@ namespace SkiResortMod.Systems
                 if (pick.Kind == TopPickKind.Transfer)
                 {
                     m_PicksTransfer++;
-                    return StartTransfer(creature, topStation, m_XferBase[pick.Index], baseLine, skill);
+                    bool transferred = StartTransfer(creature, topStation, m_XferBase[pick.Index], baseLine, skill);
+                    if (transferred)
+                        NoteDaySkier(creature, topStation, tier, baseLine, hasLevel);
+                    return transferred;
                 }
                 if (pick.Kind != TopPickKind.Run)
                 {
@@ -1130,6 +1134,7 @@ namespace SkiResortMod.Systems
                 });
                 NoteRun(creature, sp);
                 m_Started++;
+                NoteDaySkier(creature, topStation, tier, baseLine, hasLevel);
                 return true;
             }
             catch (Exception e)

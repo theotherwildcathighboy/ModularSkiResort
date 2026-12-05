@@ -91,6 +91,9 @@
   <ItemGroup>
     <Compile Include="SkiDayTests.cs" />
     <Compile Include="SkiDayTimingTests.cs" />
+    <!-- 1.1 T342: the day ledger (pure: System + Unity.Mathematics). The resident half is in LiftBatch (needs SkiAbilityRules). -->
+    <Compile Include="ResortDayTests.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiResortDayRules.cs" Link="SkiResortDayRules.cs" />
     <Compile Include="ParkingTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiDayRules.cs" Link="SkiDayRules.cs" />
     <!-- 1.0.3 R3-B: the destination pass and the pass sale window (pure: Unity.Mathematics + SkiMoneyRules). -->

@@ -1,0 +1,425 @@
+// The resort day ledger's pure rules (1.1 T342 = round H-A of docs/research/1.1/DESIGN-HUB-LIFE.md section 4). SkiResortDaySystem keeps one
+// SkiDayArea per ski area (per Welcome Sign) in memory and feeds it from event hooks; the hub's `skiDay` binding (contract 76) reads it.
+// NOTHING HERE IS SAVED. A load starts a fresh ledger day: counters of the day in progress are "since load" (SinceLoad) and yesterday is
+// unknown until the first roll.
+//   Day       one ledger day runs from 05:00 to 05:00 (SkiDayRules.ClaimStartHour, design owner call 10): a player at 22:00 or 03:00 sees the
+//             ski day that just ended. CS2 runs 12 days a year, so one game day is one calendar month (design section 0).
+//             DayStartFrame = the simulation frame of the last 05:00, from the frame and the time of day (TimeSystem.normalizedTime).
+//             RollOf compares two day starts: the same day, the next day, or a jump (a time-skip or a backward step: yesterday unknown).
+//   Counters  per area, ticked at the event (SkiDayArea): a skier at the first top handoff of the day (level, board, origin, "a trail at
+//             their level from that top"), boardings and the observed wait per lift, the vertical of every finished run, lessons, levels
+//             gained. The skier set is capped (SkierSetCap): past it the count is a lower bound (Capped).
+//   Events    a ring of the newest EventsMax per area plus the count of the rest (SkiDayEventKind). Detectors debounce state flips
+//             (Debounced: a new state must hold HoldFrames before it counts), so a grid flicker is no event.
+// Tests: tests/ResortBatch/ResortDayTests.cs (RD-*: day key, roll, since-load, wait, groom window, counting, caps, ring, debounce, missing
+// line, the constants against SkiDayRules). The resident facts half is SkiResortDayRules.Residents.cs (tests/LiftBatch, it needs
+// SkiAbilityRules). System + Unity.Mathematics only.
+
+using System;
+using System.Collections.Generic;
+using Unity.Mathematics;
+
+namespace SkiResortMod.Systems
+{
+    /// <summary>bindings.ts SKI_DAY_EVENT (gate R17). Never renumber: the hub draws a string per kind. SeasonOpen and Record are reserved for
+    /// round H-D (they read the saved history, with the chirp rules); this build never raises them.</summary>
+    public enum SkiDayEventKind : byte
+    {
+        None = 0,
+        NoPower = 1,      // a complete lift stopped: no power (debounced, in lift hours, after it ran PowerRanHours)
+        PowerBack = 2,    // that lift runs again (only after a NoPower event the same day)
+        TrailThin = 3,    // a trail closed by itself (snow), not by the player (debounced, in lift hours)
+        TrailBack = 4,    // that trail open again (only after a TrailThin event the same day)
+        Powder = 5,       // powder day: SkiDaySystem's powder at or over PowderMarkAt after the lifts open, an open trail
+        SeasonOpen = 6,   // reserved (H-D)
+        Record = 7,       // reserved (H-D)
+        NewLift = 8,      // a lift became complete in this session
+        LocalUp = 9,      // a resident who grew up here reached the Advanced level (lesson or practice)
+    }
+
+    /// <summary>The roll between two day starts.</summary>
+    public enum SkiDayRoll : byte { Same = 0, Next = 1, Jump = 2 }
+
+    /// <summary>One event of the ring. Subject: the lift's base station, the trail, the citizen or the sign, as a packed key.</summary>
+    public struct SkiDayEvent
+    {
+        public SkiDayEventKind Kind;
+        public int Minute;     // minute of the day, 0..1439
+        public long Subject;   // SkiResortDayRules.Key of the entity
+    }
+
+    /// <summary>One lift's day (per base station).</summary>
+    public struct SkiDayLift
+    {
+        public int Rides;
+        public uint MaxWaitFrames;
+        public int MaxWaitMinute;   // when the longest wait ended (its boarding), -1 none
+    }
+
+    /// <summary>The totals a roll keeps for "Yesterday".</summary>
+    public struct SkiDayTotals
+    {
+        public bool Known, SinceLoad;
+        public int Skiers, Rides, Lessons, LevelsGained;
+        public double VerticalM;
+    }
+
+    /// <summary>A state with a debounce: a flip counts once the new state held HoldFrames.</summary>
+    public struct SkiDebounced
+    {
+        public bool Known, State, Pending;
+        public long Since;         // frame the pending state was first seen
+        public long StateSince;    // frame the current State began (first seen at Known)
+    }
+
+    /// <summary>One ski area's ledger day (memory only). Main thread.</summary>
+    public sealed class SkiDayArea
+    {
+        public readonly int[] Levels = new int[SkiResortDayRules.LevelCount];
+        public readonly int[] NoLevel = new int[SkiResortDayRules.LevelCount];
+        public int Skiers, Boarders, Residents, Tourists, Rides, Lessons, LevelsGained;
+        public double VerticalM;
+        public int LastBoardMinute = -1;
+        public bool Capped, SinceLoad;
+        public SkiDayTotals Yesterday;
+        public readonly HashSet<long> Seen = new HashSet<long>();
+        public readonly Dictionary<long, SkiDayLift> Lifts = new Dictionary<long, SkiDayLift>();
+        public readonly List<SkiDayEvent> Events = new List<SkiDayEvent>(SkiResortDayRules.EventsMax);
+        public int MoreEvents;
+        /// <summary>Per-day memory of the detectors: lifts and trails that had a stop event today (so "running again" follows a stop only),
+        /// and whether the powder event fired.</summary>
+        public readonly HashSet<long> StoppedToday = new HashSet<long>();
+        public bool PowderToday;
+        /// <summary>Snapshots, not counters (Clear keeps them): trails groomed since yesterday's close of the groomed-kind trails (-1 unknown),
+        /// the summit's snowfall over the last 24 hours (whole cm, -1 unknown), trails open at the last detector pass.</summary>
+        public int Groomed = -1, Groomable, NewSnowCm = -1, OpenTrails;
+
+        /// <summary>A skier at its first top handoff of the day here. False when it was already counted today (or the set is full).</summary>
+        public bool NoteSkier(long key, int level, bool board, bool tourist, bool hasLevel)
+        {
+            if (Seen.Contains(key))
+                return false;
+            if (Seen.Count >= SkiResortDayRules.SkierSetCap)
+            {
+                Capped = true;
+                return false;
+            }
+            Seen.Add(key);
+            int l = math.clamp(level, 0, SkiResortDayRules.LevelCount - 1);
+            Skiers++;
+            Levels[l]++;
+            if (!hasLevel)
+                NoLevel[l]++;
+            if (board)
+                Boarders++;
+            if (tourist)
+                Tourists++;
+            else
+                Residents++;
+            return true;
+        }
+
+        /// <summary><paramref name="count"/> boardings at one lift; the longest wait among them (frames, already clipped by WaitFrames).</summary>
+        public void NoteRides(long lift, int count, uint waitFrames, int minute)
+        {
+            if (count <= 0)
+                return;
+            Rides += count;
+            LastBoardMinute = minute;
+            Lifts.TryGetValue(lift, out SkiDayLift t);
+            if (t.Rides == 0)
+                t.MaxWaitMinute = -1;
+            t.Rides += count;
+            if (waitFrames > t.MaxWaitFrames)
+            {
+                t.MaxWaitFrames = waitFrames;
+                t.MaxWaitMinute = minute;
+            }
+            Lifts[lift] = t;
+        }
+
+        public void NoteVertical(double dropM)
+        {
+            if (dropM > 0.0 && !double.IsInfinity(dropM))
+                VerticalM += dropM;
+        }
+
+        public void NoteLessons(int count)
+        {
+            if (count > 0)
+                Lessons += count;
+        }
+
+        public void NoteLevelsGained(int steps)
+        {
+            if (steps > 0)
+                LevelsGained += steps;
+        }
+
+        /// <summary>Newest first; the ring keeps EventsMax and counts the rest.</summary>
+        public void AddEvent(SkiDayEventKind kind, int minute, long subject)
+        {
+            Events.Insert(0, new SkiDayEvent { Kind = kind, Minute = minute, Subject = subject });
+            if (Events.Count > SkiResortDayRules.EventsMax)
+            {
+                Events.RemoveAt(Events.Count - 1);
+                MoreEvents++;
+            }
+        }
+
+        /// <summary>The lift with the most rides today (ties: the lower key). False when nobody rode.</summary>
+        public bool Busiest(out long lift, out int rides)
+        {
+            lift = 0;
+            rides = 0;
+            foreach (KeyValuePair<long, SkiDayLift> p in Lifts)
+                if (p.Value.Rides > rides || (p.Value.Rides == rides && rides > 0 && p.Key < lift))
+                {
+                    lift = p.Key;
+                    rides = p.Value.Rides;
+                }
+            return rides > 0;
+        }
+
+        /// <summary>The lift with the longest observed wait today (ties: the lower key). False when no wait was over 0.</summary>
+        public bool LongestWait(out long lift, out uint frames, out int minute)
+        {
+            lift = 0;
+            frames = 0;
+            minute = -1;
+            foreach (KeyValuePair<long, SkiDayLift> p in Lifts)
+                if (p.Value.MaxWaitFrames > frames || (p.Value.MaxWaitFrames == frames && frames > 0 && p.Key < lift))
+                {
+                    lift = p.Key;
+                    frames = p.Value.MaxWaitFrames;
+                    minute = p.Value.MaxWaitMinute;
+                }
+            return frames > 0;
+        }
+
+        /// <summary>The totals of today, as Yesterday would keep them.</summary>
+        public SkiDayTotals Totals() => new SkiDayTotals
+        {
+            Known = true, SinceLoad = SinceLoad, Skiers = Skiers, Rides = Rides, Lessons = Lessons, LevelsGained = LevelsGained, VerticalM = VerticalM,
+        };
+
+        /// <summary>The day rolls: today becomes yesterday (Next), or yesterday is unknown (a Jump); every counter of the new day starts at 0.
+        /// <paramref name="sinceLoad"/> marks the new day as partial (only the first day after a load is).</summary>
+        public void Roll(SkiDayRoll roll, bool sinceLoad)
+        {
+            Yesterday = roll == SkiDayRoll.Next ? Totals() : default;
+            Clear(sinceLoad);
+        }
+
+        /// <summary>Every counter of the day at 0. Yesterday is kept.</summary>
+        public void Clear(bool sinceLoad)
+        {
+            Array.Clear(Levels, 0, Levels.Length);
+            Array.Clear(NoLevel, 0, NoLevel.Length);
+            Skiers = Boarders = Residents = Tourists = Rides = Lessons = LevelsGained = 0;
+            VerticalM = 0.0;
+            LastBoardMinute = -1;
+            Capped = false;
+            SinceLoad = sinceLoad;
+            Seen.Clear();
+            Lifts.Clear();
+            Events.Clear();
+            MoreEvents = 0;
+            StoppedToday.Clear();
+            PowderToday = false;
+        }
+    }
+
+    public static partial class SkiResortDayRules
+    {
+        /// <summary>TimeSystem.kTicksPerDay (TimeSystem.cs:18, 1.7.0f1) = SkiDayRules.TicksPerDay.</summary>
+        public const int DayFrames = 262144;
+        public const double FramesPerHour = DayFrames / 24.0;
+        /// <summary>Simulation frames per second at 1x (SkiLiftDayRules.FramesPerSecond): the hub's waitS clock.</summary>
+        public const int FramesPerSecond = 60;
+        /// <summary>The ledger day rolls here (SkiDayRules.ClaimStartHour, ResortBatch RD-K checks the copy).</summary>
+        public const double RollHour = 5.0;
+        /// <summary>SkiDayRules.LiftsOpenHour / CloseHour / NightCloseHour (copies, RD-K).</summary>
+        public const double LiftsOpenHour = 8.0, CloseHour = 16.5, NightCloseHour = 21.0;
+        /// <summary>SkiDayRules.PowderMarkAt (copy, RD-K): the hub's "Powder day" hint.</summary>
+        public const double PowderMarkAt = 0.5;
+        /// <summary>A load later than this into the ledger day makes the day "since load" (a load at 05:00 sharp misses nothing).</summary>
+        public const double SinceLoadGraceHours = 0.25;
+        /// <summary>Levels Beginner / Intermediate / Advanced / Expert (SkiCarrierRules.TierCount).</summary>
+        public const int LevelCount = 4;
+        /// <summary>The Advanced level (LocalUp).</summary>
+        public const int LevelAdvanced = 2;
+        /// <summary>Events kept per area (design TODAY_EVENTS_MAX).</summary>
+        public const int EventsMax = 3;
+        /// <summary>Different skiers remembered per area and day (memory bound; past it the count is a lower bound).</summary>
+        public const int SkierSetCap = 50000;
+        /// <summary>The missing line: a level whose skiers found no trail at their level from the lift top (design 1.4, estimates).</summary>
+        public const float MissingShare = 0.5f;
+        public const int MissingMin = 10;
+        /// <summary>A lift's power flip must hold this long (design 3.3 event 1: 30 in-game minutes, grid flicker).</summary>
+        public const double PowerHoldHours = 0.5;
+        /// <summary>A lift must have run this long before a stop is an event (design 3.3 event 1).</summary>
+        public const double PowerRanHours = 1.0;
+        /// <summary>A trail's open flip must hold this long.</summary>
+        public const double TrailHoldHours = 0.5;
+
+        public static long HoldFrames(double hours) => (long)math.round(hours * FramesPerHour);
+
+        /// <summary>An entity as a pure key (Index, Version). 0 is Entity.Null.</summary>
+        public static long Key(int index, int version) => ((long)index << 32) | (uint)version;
+
+        public static int IndexOfKey(long key) => (int)(key >> 32);
+        public static int VersionOfKey(long key) => (int)(key & 0xFFFFFFFFL);
+
+        /// <summary>Hours since the last 05:00, 0..24, from the time of day (0..1). NaN reads as 0. The float time of day for 05:00 sits a
+        /// hair below it (5/24 has no exact float), so a value within RollSnapHours below 24 snaps to 0: 05:00 is hour 0, not hour 23.99999
+        /// of the day before (RD-1).</summary>
+        public static double HoursIntoDay(float timeOfDay)
+        {
+            double h = double.IsNaN(timeOfDay) ? 0.0 : timeOfDay * 24.0 - RollHour;
+            h %= 24.0;
+            if (h < 0.0)
+                h += 24.0;
+            return h >= 24.0 - RollSnapHours ? 0.0 : h;
+        }
+
+        /// <summary>The float slack of HoursIntoDay at the roll: 1e-5 h is 0.1 frame (the float step of a time of day near 0.2 is ~4e-7 h).</summary>
+        public const double RollSnapHours = 1e-5;
+
+        /// <summary>The hour of the day, 0..24.</summary>
+        public static double HourOf(float timeOfDay)
+        {
+            double h = double.IsNaN(timeOfDay) ? 0.0 : (timeOfDay * 24.0) % 24.0;
+            return h < 0.0 ? h + 24.0 : h;
+        }
+
+        /// <summary>The minute of the day, 0..1439.</summary>
+        public static int MinuteOf(float timeOfDay) => math.clamp((int)math.floor(HourOf(timeOfDay) * 60.0), 0, 1439);
+
+        /// <summary>The minute of the day at an earlier frame (a debounced flip is dated when it began, not when it was confirmed).</summary>
+        public static int MinuteAt(int nowMinute, long nowFrame, long thenFrame)
+        {
+            long back = (long)math.round(math.max(0L, nowFrame - thenFrame) * 60.0 / FramesPerHour);
+            return (int)(((nowMinute - back) % 1440 + 1440) % 1440);
+        }
+
+        /// <summary>The simulation frame of the last 05:00.</summary>
+        public static long DayStartFrame(uint frame, float timeOfDay) => frame - (long)math.round(HoursIntoDay(timeOfDay) * FramesPerHour);
+
+        /// <summary>Two day starts: the same ledger day (closer than half a day), the next one (half a day to a day and a half later), or a
+        /// jump (further, or backward).</summary>
+        public static SkiDayRoll RollOf(long dayStart, long nowStart)
+        {
+            long d = nowStart - dayStart;
+            if (Math.Abs(d) < DayFrames / 2)
+                return SkiDayRoll.Same;
+            return d > 0 && d < DayFrames + DayFrames / 2 ? SkiDayRoll.Next : SkiDayRoll.Jump;
+        }
+
+        /// <summary>A ledger day that began before the load is partial (its counters are "since load").</summary>
+        public static bool SinceLoad(double hoursIntoDayAtLoad) => hoursIntoDayAtLoad > SinceLoadGraceHours;
+
+        /// <summary>The frame the lifts open on the ledger day that starts at <paramref name="dayStart"/>.</summary>
+        public static long LiftsOpenFrame(long dayStart) => dayStart + HoldFrames(LiftsOpenHour - RollHour);
+
+        /// <summary>The observed wait of a boarding: from when the rider stood in line (ReadyAt), but never before the lifts opened, to now.
+        /// 0 for a rider that stood less, a stamp in the future, or one older than a day (stale).</summary>
+        public static uint WaitFrames(uint now, uint readyAt, long liftsOpenFrame)
+        {
+            long from = math.max((long)readyAt, liftsOpenFrame);
+            long w = now - from;
+            return w <= 0 || w > DayFrames ? 0u : (uint)w;
+        }
+
+        /// <summary>Frames as seconds at 1x (the hub's waitS clock).</summary>
+        public static float WaitSeconds(uint frames) => frames / (float)FramesPerSecond;
+
+        /// <summary>The lift hours: LiftsOpenHour to the close (the night run's later close when it is open).</summary>
+        public static bool InLiftHours(double hour, bool nightRunOpen) =>
+            hour >= LiftsOpenHour && hour < (nightRunOpen ? NightCloseHour : CloseHour);
+
+        /// <summary>"Groomed last night" counts grooming since yesterday's close (CloseHour of the previous ledger day).</summary>
+        public static long GroomWindowStart(long dayStart) => dayStart - HoldFrames(RollHour + 24.0 - CloseHour);
+
+        /// <summary>A grooming stamp (SkiTrailSnow.m_GroomFrame, a frame cast to int; 0 = never) at or after <paramref name="since"/>.</summary>
+        public static bool GroomedSince(int groomFrame, long since) =>
+            groomFrame != 0 && (since <= 0 || (long)unchecked((uint)groomFrame) >= since);
+
+        /// <summary>A trail counts as groomed when at least half its segments were.</summary>
+        public static bool TrailGroomed(int groomedSegments, int segments) => segments > 0 && groomedSegments * 2 >= segments;
+
+        /// <summary>The powder event's test (SkiDayRules.PowderMark): NaN (unknown) is no powder.</summary>
+        public static bool PowderDay(double powder) => !double.IsNaN(powder) && powder >= PowderMarkAt;
+
+        /// <summary>One of the top's candidate trails has the skier's band (level + 1: Beginner green ... Expert double black).</summary>
+        public static bool HasLevelTrail(IReadOnlyList<sbyte> bands, int level)
+        {
+            if (bands == null)
+                return false;
+            int want = level + 1;
+            for (int i = 0; i < bands.Count; i++)
+                if (bands[i] == want)
+                    return true;
+            return false;
+        }
+
+        /// <summary>The missing line: the level with the largest share of skiers who found no trail at their level, when that share is at
+        /// least MissingShare and the level had at least MissingMin skiers (ties: the lower level). -1 none.</summary>
+        public static int MissingLevel(int[] levels, int[] noLevel)
+        {
+            int best = -1;
+            float bestShare = 0f;
+            if (levels == null || noLevel == null)
+                return -1;
+            for (int l = 0; l < math.min(levels.Length, noLevel.Length); l++)
+            {
+                if (levels[l] < MissingMin)
+                    continue;
+                float share = noLevel[l] / (float)levels[l];
+                if (share >= MissingShare && share > bestShare)
+                {
+                    best = l;
+                    bestShare = share;
+                }
+            }
+            return best;
+        }
+
+        /// <summary>One detector step. The first observation sets the state (no flip). A new state counts once it held
+        /// <paramref name="holdFrames"/>: then State flips and true returns.</summary>
+        public static bool Step(ref SkiDebounced d, bool now, long frame, long holdFrames)
+        {
+            if (!d.Known)
+            {
+                d.Known = true;
+                d.State = now;
+                d.Pending = false;
+                d.StateSince = frame;
+                return false;
+            }
+            if (now == d.State)
+            {
+                d.Pending = false;
+                return false;
+            }
+            if (!d.Pending)
+            {
+                d.Pending = true;
+                d.Since = frame;
+            }
+            if (frame - d.Since < holdFrames)
+                return false;
+            d.State = now;
+            d.Pending = false;
+            d.StateSince = d.Since;
+            return true;
+        }
+
+        /// <summary>A lift's flip to "not running" is a NoPower event in lift hours after it ran at least PowerRanHours.</summary>
+        public static bool NoPowerEvent(bool inLiftHours, long ranFrames) => inLiftHours && ranFrames >= HoldFrames(PowerRanHours);
+
+        /// <summary>A level step is LocalUp when a resident who grew up here crosses into Advanced.</summary>
+        public static bool LocalUpEvent(bool local, int levelBefore, int levelAfter) =>
+            local && levelBefore < LevelAdvanced && levelAfter >= LevelAdvanced;
+    }
+}

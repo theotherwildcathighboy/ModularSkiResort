@@ -1,0 +1,746 @@
+// The resort day ledger (1.1 T342 = round H-A of docs/research/1.1/DESIGN-HUB-LIFE.md section 4): one memory-only day per ski area for the
+// hub's "Skiers today" fold, the "Today on the mountain" card (rounds H-B / H-C) and later the chirps (H-D). NOTHING IS SAVED: no component,
+// no buffer, no saved type. A load starts a fresh ledger day; a day that began before the load is "since load" (SkiDayArea.SinceLoad), and
+// "Yesterday" is unknown until the first roll. Pure rules and the per-area tally: SkiResortDayRules.cs (ResortBatch RD-*).
+//   Day       rolls at 05:00 (SkiResortDayRules.RollOf on the day start from the frame and the time of day), checked at every hook and pass.
+//   Hooks     one call each from the system that sees the event (main thread, O(1), never per frame; each wraps its own try so a ledger fault
+//             never reaches the caller):
+//               SkiCarrierSystem.OnTopHandoff  -> NoteSkier    (first top handoff of the day: level, board, origin, a trail at the level)
+//               SkiCarrierSystem.Finish        -> NoteRunDone  (the drop of the run just finished: "vertical skied")
+//               SkiCarrierSystem.ApplyPractice -> NoteLevelUp  (a practice day moved a resident up a level)
+//               SkiRiderSystem.BoardFrom       -> NoteBoarded  (boardings at a base station and the longest observed wait)
+//               SkiLiftTicketSystem.ApplyResults / ApplyAbility -> NoteLessons / NoteLevelUp
+//   Areas     a station -> sign map from SkiResortAttractivenessSystem's lift views (re-copied when its recompute count moves); a run's
+//             area from its score view; a citizen's area today from its first handoff or lesson (level-ups land there).
+//   Detectors every pass (GameSimulation, interval 512 = about 8.5 s at 1x): lift power (NoPower / PowerBack), lift completion (NewLift),
+//             trail open state without the player's Close (TrailThin / TrailBack), powder (SkiDaySystem's area powder). Debounced
+//             (SkiResortDayRules.Step). Hourly: "groomed last night" (SkiTrailSnow groom stamps) and the summit's new snow (snow report).
+//   Hub       SkiResortHubUISystem.SkiDay.cs reads Revision / CopyAreaSigns / TryGetArea for the `skiDay` binding (contract 76).
+// Logs: "Day [ledger] armed" once per load, "Day [ledger] first ..." once per kind and load, one "Day [ledger] day ended" line per area at a
+// roll, "Day [cost]" (pass max / p99, hook calls and time) at each roll, "!!!" once on an exception (the ledger is off until the next load).
+
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Text;
+using Game;
+using Game.Citizens;
+using Game.Simulation;
+using Unity.Entities;
+
+namespace SkiResortMod.Systems
+{
+    public sealed partial class SkiResortDaySystem : GameSystemBase
+    {
+        private const int CostRing = 512;
+        /// <summary>The citizen -> area memory of the day is dropped whole past this many entries (memory bound; level-ups then go unplaced).</summary>
+        private const int SkierAreaCap = 200000;
+
+        /// <summary>The live instance for the hooks (SkiCarrierSystem, SkiRiderSystem, SkiLiftTicketSystem). Null before OnCreate and after
+        /// OnDestroy.</summary>
+        internal static SkiResortDaySystem Current { get; private set; }
+
+        private struct LiftWatch
+        {
+            public Entity Sign;
+            public bool Complete, CompleteKnown;
+            public SkiDebounced Power;
+            public int SeenPass;
+        }
+
+        private SimulationSystem m_Simulation;
+        private TimeSystem m_Time;
+        private SkiResortAttractivenessSystem m_Attractiveness;
+        private SkiDaySystem m_SkiDays;
+        private SkiSnowReportSystem m_SnowReport;
+
+        private bool m_Armed, m_Disabled, m_DayKnown, m_DaySinceLoad, m_MapBuilt;
+        private uint m_LoadFrame;
+        private long m_DayStart;
+        private long m_LastHourly = long.MinValue;
+        private int m_SeenRecomputes = int.MinValue, m_Pass;
+        private readonly Dictionary<Entity, SkiDayArea> m_Areas = new Dictionary<Entity, SkiDayArea>();
+        private readonly List<Entity> m_Signs = new List<Entity>(8), m_SignScratch = new List<Entity>(8);
+        private readonly Dictionary<Entity, Entity> m_StationSign = new Dictionary<Entity, Entity>();
+        private readonly HashSet<Entity> m_SeenStations = new HashSet<Entity>(), m_KnownSigns = new HashSet<Entity>();
+        private readonly Dictionary<long, Entity> m_SkierArea = new Dictionary<long, Entity>();
+        private readonly List<SkiResortAttractivenessSystem.LiftScoreView> m_Views = new List<SkiResortAttractivenessSystem.LiftScoreView>(32);
+        private readonly Dictionary<(Entity, Entity), LiftWatch> m_LiftWatch = new Dictionary<(Entity, Entity), LiftWatch>();
+        private readonly List<(Entity, Entity)> m_LiftGone = new List<(Entity, Entity)>();
+        private readonly Dictionary<Entity, List<Entity>> m_AreaTrails = new Dictionary<Entity, List<Entity>>();
+        private readonly Dictionary<Entity, SkiDebounced> m_TrailWatch = new Dictionary<Entity, SkiDebounced>();
+        private readonly List<Entity> m_RunScratch = new List<Entity>(64), m_StationScratch = new List<Entity>(16);
+        private readonly HashSet<Entity> m_TrailGone = new HashSet<Entity>();
+
+        // counters since the load (logs, DevRead)
+        private long m_Unmapped, m_LevelUpsUnplaced, m_HookCalls;
+        private double m_HookMs, m_HookMaxMs;
+        private readonly double[] m_PassCost = new double[CostRing];
+        private int m_PassCount;
+        private bool m_FirstSkier, m_FirstRide, m_FirstRun, m_FirstLesson, m_FirstLevelUp, m_FirstEvent;
+
+        /// <summary>Moves whenever a number the hub shows may have changed (the hub pushes `skiDay` on a move).</summary>
+        internal int Revision { get; private set; }
+
+        /// <summary>The ledger runs (a game, not the Editor; no exception this load; the day is known).</summary>
+        internal bool Ready => m_Armed && !m_Disabled && m_DayKnown;
+
+        /// <summary>The minute of the day now (0..1439), -1 while not ready.</summary>
+        internal int MinuteNow => Ready ? SkiResortDayRules.MinuteOf(m_Time.normalizedTime) : -1;
+
+        public override int GetUpdateInterval(SystemUpdatePhase phase) => 512;
+
+        protected override void OnCreate()
+        {
+            base.OnCreate();
+            m_Simulation = World.GetOrCreateSystemManaged<SimulationSystem>();
+            m_Time = World.GetOrCreateSystemManaged<TimeSystem>();
+            m_Attractiveness = World.GetOrCreateSystemManaged<SkiResortAttractivenessSystem>();
+            m_SkiDays = World.GetOrCreateSystemManaged<SkiDaySystem>();
+            m_SnowReport = World.GetOrCreateSystemManaged<SkiSnowReportSystem>();
+            Current = this;
+            Mod.Log.Info($"{nameof(SkiResortDaySystem)} created — the resort day ledger (memory only, rolls at 05:00, nothing saved)");
+        }
+
+        protected override void OnDestroy()
+        {
+            if (ReferenceEquals(Current, this))
+                Current = null;
+            base.OnDestroy();
+        }
+
+        protected override void OnGamePreload(Colossal.Serialization.Entities.Purpose purpose, GameMode mode)
+        {
+            base.OnGamePreload(purpose, mode);
+            m_Armed = false;   // no hook counts into the old city's ledger while the new one loads
+        }
+
+        protected override void OnGameLoadingComplete(Colossal.Serialization.Entities.Purpose purpose, GameMode mode)
+        {
+            base.OnGameLoadingComplete(purpose, mode);
+            Reset();
+            m_Armed = mode == GameMode.Game;
+            m_LoadFrame = m_Simulation.frameIndex;
+        }
+
+        private void Reset()
+        {
+            m_Armed = m_Disabled = m_DayKnown = m_DaySinceLoad = m_MapBuilt = false;
+            m_DayStart = 0;
+            m_LastHourly = long.MinValue;
+            m_SeenRecomputes = int.MinValue;
+            m_Pass = 0;
+            m_Areas.Clear();
+            m_Signs.Clear();
+            m_StationSign.Clear();
+            m_SeenStations.Clear();
+            m_KnownSigns.Clear();
+            m_SkierArea.Clear();
+            m_Views.Clear();
+            m_LiftWatch.Clear();
+            m_AreaTrails.Clear();
+            m_TrailWatch.Clear();
+            m_Unmapped = m_LevelUpsUnplaced = m_HookCalls = 0;
+            m_HookMs = m_HookMaxMs = 0.0;
+            m_PassCount = 0;
+            m_FirstSkier = m_FirstRide = m_FirstRun = m_FirstLesson = m_FirstLevelUp = m_FirstEvent = false;
+            Revision++;
+        }
+
+        // ================================================================ the hub's read side
+
+        /// <summary>The areas of the ledger, in (Index, Version) order. Clears <paramref name="into"/>.</summary>
+        internal void CopyAreaSigns(List<Entity> into)
+        {
+            into.Clear();
+            if (Ready)
+                into.AddRange(m_Signs);
+        }
+
+        internal bool TryGetArea(Entity sign, out SkiDayArea area)
+        {
+            area = null;
+            return Ready && m_Areas.TryGetValue(sign, out area);
+        }
+
+        internal static Entity EntityOf(long key) => key == 0
+            ? Entity.Null
+            : new Entity { Index = SkiResortDayRules.IndexOfKey(key), Version = SkiResortDayRules.VersionOfKey(key) };
+
+        private static long KeyOf(Entity e) => e == Entity.Null ? 0L : SkiResortDayRules.Key(e.Index, e.Version);
+
+        // ================================================================ hooks
+
+        /// <summary>SkiCarrierSystem.OnTopHandoff: a skier left the top of the lift whose top station this is, on a run or a transfer. Counted once
+        /// per skier, area and day: level (0..3), board, origin (the citizen's Tourist flag), and whether a trail of its level started there.</summary>
+        internal void NoteSkier(Entity creature, Entity topStation, int level, bool board, bool hasLevel)
+        {
+            if (!m_Armed || m_Disabled || !m_DayKnown)
+                return;
+            long t0 = Stopwatch.GetTimestamp();
+            try
+            {
+                EnsureDay();
+                if (!m_StationSign.TryGetValue(topStation, out Entity sign) || !m_Areas.TryGetValue(sign, out SkiDayArea area))
+                {
+                    m_Unmapped++;
+                    return;
+                }
+                long key = SkierKey(creature, out bool tourist);
+                if (area.NoteSkier(key, level, board, tourist, hasLevel))
+                {
+                    if (!m_SkierArea.ContainsKey(key))
+                    {
+                        if (m_SkierArea.Count >= SkierAreaCap)
+                            m_SkierArea.Clear();
+                        m_SkierArea[key] = sign;
+                    }
+                    Revision++;
+                    if (!m_FirstSkier)
+                    {
+                        m_FirstSkier = true;
+                        Mod.Log.Info($"Day [ledger] first skier: ski area {Ent(sign)}, level {level}{(board ? ", snowboard" : "")}, " +
+                                     $"{(tourist ? "tourist" : "resident")}, {(hasLevel ? "a trail at its level" : "no trail at its level")} from top {Ent(topStation)}");
+                    }
+                }
+            }
+            catch (Exception e)
+            {
+                Fail(e, nameof(NoteSkier));
+            }
+            finally
+            {
+                Hook(t0);
+            }
+        }
+
+        /// <summary>SkiCarrierSystem.Finish: a skier reached the end of a run (or a chain piece); <paramref name="dropM"/> is the run's drop
+        /// between where it entered and where it ended. The area is the run's (score view), else the skier's area today.</summary>
+        internal void NoteRunDone(Entity creature, Entity run, float dropM)
+        {
+            if (!m_Armed || m_Disabled || !m_DayKnown || !(dropM > 0f))
+                return;
+            long t0 = Stopwatch.GetTimestamp();
+            try
+            {
+                EnsureDay();
+                Entity sign = Entity.Null;
+                if (m_Attractiveness.TryGetRunScore(run, out SkiResortAttractivenessSystem.RunScoreView view))
+                    sign = view.Sign;
+                if (sign == Entity.Null)
+                    m_SkierArea.TryGetValue(SkierKey(creature, out _), out sign);
+                if (sign == Entity.Null || !m_Areas.TryGetValue(sign, out SkiDayArea area))
+                {
+                    m_Unmapped++;
+                    return;
+                }
+                area.NoteVertical(dropM);
+                Revision++;
+                if (!m_FirstRun)
+                {
+                    m_FirstRun = true;
+                    Mod.Log.Info(FormattableString.Invariant($"Day [ledger] first run done: ski area {Ent(sign)}, run {Ent(run)}, drop {dropM:F0} m"));
+                }
+            }
+            catch (Exception e)
+            {
+                Fail(e, nameof(NoteRunDone));
+            }
+            finally
+            {
+                Hook(t0);
+            }
+        }
+
+        /// <summary>SkiRiderSystem.BoardFrom: <paramref name="count"/> riders boarded at this base station from the line (not a re-board after
+        /// a hold); <paramref name="oldestReadyAt"/> is when the longest-waiting of them stood in line.</summary>
+        internal void NoteBoarded(Entity baseStation, int count, uint oldestReadyAt)
+        {
+            if (!m_Armed || m_Disabled || !m_DayKnown || count <= 0)
+                return;
+            long t0 = Stopwatch.GetTimestamp();
+            try
+            {
+                EnsureDay();
+                if (!m_StationSign.TryGetValue(baseStation, out Entity sign) || !m_Areas.TryGetValue(sign, out SkiDayArea area))
+                {
+                    m_Unmapped++;
+                    return;
+                }
+                uint wait = SkiResortDayRules.WaitFrames(m_Simulation.frameIndex, oldestReadyAt, SkiResortDayRules.LiftsOpenFrame(m_DayStart));
+                area.NoteRides(KeyOf(baseStation), count, wait, MinuteNow);
+                Revision++;
+                if (!m_FirstRide)
+                {
+                    m_FirstRide = true;
+                    Mod.Log.Info(FormattableString.Invariant($"Day [ledger] first boarding: ski area {Ent(sign)}, lift {Ent(baseStation)}, {count} rider(s), longest wait {SkiResortDayRules.WaitSeconds(wait):F0} s at 1x"));
+                }
+            }
+            catch (Exception e)
+            {
+                Fail(e, nameof(NoteBoarded));
+            }
+            finally
+            {
+                Hook(t0);
+            }
+        }
+
+        /// <summary>SkiLiftTicketSystem.ApplyResults: a party at this sign took <paramref name="count"/> lessons; a resident lesson taker
+        /// (<paramref name="residentCitizen"/>, else Null) is placed at this area for the day (its level-up lands here).</summary>
+        internal void NoteLessons(Entity sign, int count, Entity residentCitizen)
+        {
+            if (!m_Armed || m_Disabled || !m_DayKnown || count <= 0 || sign == Entity.Null)
+                return;
+            long t0 = Stopwatch.GetTimestamp();
+            try
+            {
+                EnsureDay();
+                if (!m_Areas.TryGetValue(sign, out SkiDayArea area))
+                {
+                    m_Unmapped++;
+                    return;
+                }
+                area.NoteLessons(count);
+                if (residentCitizen != Entity.Null)
+                {
+                    long key = KeyOf(residentCitizen);
+                    if (!m_SkierArea.ContainsKey(key))
+                    {
+                        if (m_SkierArea.Count >= SkierAreaCap)
+                            m_SkierArea.Clear();
+                        m_SkierArea[key] = sign;
+                    }
+                }
+                Revision++;
+                if (!m_FirstLesson)
+                {
+                    m_FirstLesson = true;
+                    Mod.Log.Info($"Day [ledger] first lessons: ski area {Ent(sign)}, {count} lesson(s)");
+                }
+            }
+            catch (Exception e)
+            {
+                Fail(e, nameof(NoteLessons));
+            }
+            finally
+            {
+                Hook(t0);
+            }
+        }
+
+        /// <summary>SkiLiftTicketSystem.ApplyAbility (a lesson) or SkiCarrierSystem.ApplyPractice (a ski day): a resident's level went from
+        /// <paramref name="before"/> to <paramref name="after"/>. Counted at its area of the day; a local reaching Advanced is an event.</summary>
+        internal void NoteLevelUp(Entity citizen, int before, int after, bool local)
+        {
+            if (!m_Armed || m_Disabled || !m_DayKnown || after <= before)
+                return;
+            long t0 = Stopwatch.GetTimestamp();
+            try
+            {
+                EnsureDay();
+                long key = KeyOf(citizen);
+                if (!m_SkierArea.TryGetValue(key, out Entity sign) || !m_Areas.TryGetValue(sign, out SkiDayArea area))
+                {
+                    m_LevelUpsUnplaced++;
+                    return;
+                }
+                area.NoteLevelsGained(after - before);
+                if (SkiResortDayRules.LocalUpEvent(local, before, after))
+                    AddEvent(sign, area, SkiDayEventKind.LocalUp, MinuteNow, key);
+                Revision++;
+                if (!m_FirstLevelUp)
+                {
+                    m_FirstLevelUp = true;
+                    Mod.Log.Info($"Day [ledger] first level up: ski area {Ent(sign)}, resident {Ent(citizen)} level {before} -> {after}{(local ? " (grew up here)" : "")}");
+                }
+            }
+            catch (Exception e)
+            {
+                Fail(e, nameof(NoteLevelUp));
+            }
+            finally
+            {
+                Hook(t0);
+            }
+        }
+
+        // ================================================================ the pass
+
+        protected override void OnUpdate()
+        {
+            if (!m_Armed || m_Disabled)
+                return;
+            long t0 = Stopwatch.GetTimestamp();
+            try
+            {
+                if (!m_DayKnown)
+                {
+                    if (m_Simulation.frameIndex == m_LoadFrame)
+                        return;   // TimeSystem's first update of the load has not run: its time of day is not this city's yet
+                    Arm();
+                }
+                EnsureDay();
+                RefreshMap();
+                uint frame = m_Simulation.frameIndex;
+                float tod = m_Time.normalizedTime;
+                double hour = SkiResortDayRules.HourOf(tod);
+                int minute = SkiResortDayRules.MinuteOf(tod);
+                m_Pass++;
+                WatchLifts(frame, hour, minute);
+                WatchTrails(frame, hour, minute);
+                if (m_LastHourly == long.MinValue || frame - m_LastHourly >= (long)SkiResortDayRules.FramesPerHour)
+                {
+                    m_LastHourly = frame;
+                    Hourly();
+                }
+            }
+            catch (Exception e)
+            {
+                Fail(e, nameof(OnUpdate));
+            }
+            double ms = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
+            m_PassCost[m_PassCount % CostRing] = ms;
+            m_PassCount++;
+        }
+
+        private void Arm()
+        {
+            float tod = m_Time.normalizedTime;
+            m_DayStart = SkiResortDayRules.DayStartFrame(m_Simulation.frameIndex, tod);
+            m_DaySinceLoad = SkiResortDayRules.SinceLoad(SkiResortDayRules.HoursIntoDay(tod));
+            m_DayKnown = true;
+            foreach (SkiDayArea a in m_Areas.Values)
+                a.Clear(m_DaySinceLoad);
+            Revision++;
+            Mod.Log.Info(FormattableString.Invariant(
+                $"Day [ledger] armed at {SkiResortDayRules.HourOf(tod):F2} h: the ledger day began at 05:00, {(m_DaySinceLoad ? "before the load, so today's counters are since the load" : "at the load")}; yesterday unknown until the first roll; nothing saved"));
+        }
+
+        /// <summary>Rolls the day when the clock passed 05:00 (a hook or the pass, whichever comes first).</summary>
+        private void EnsureDay()
+        {
+            long start = SkiResortDayRules.DayStartFrame(m_Simulation.frameIndex, m_Time.normalizedTime);
+            SkiDayRoll roll = SkiResortDayRules.RollOf(m_DayStart, start);
+            if (roll == SkiDayRoll.Same)
+                return;
+            LogDayEnd(roll);
+            foreach (SkiDayArea a in m_Areas.Values)
+                a.Roll(roll, false);
+            m_DayStart = start;
+            m_DaySinceLoad = false;
+            m_SkierArea.Clear();
+            m_LastHourly = long.MinValue;   // the groom window moved: the next pass re-reads it
+            Revision++;
+        }
+
+        /// <summary>Station -> sign map, the areas, and each area's trails, from the attraction model's last recompute.</summary>
+        private void RefreshMap()
+        {
+            int recomputes = m_Attractiveness.RecomputeCount;
+            if (recomputes == m_SeenRecomputes || !m_Attractiveness.HasSnapshot)
+                return;
+            m_SeenRecomputes = recomputes;
+            m_Attractiveness.CopySigns(m_SignScratch);
+            m_SignScratch.Sort((a, b) => a.Index != b.Index ? a.Index.CompareTo(b.Index) : a.Version.CompareTo(b.Version));
+            bool changed = m_SignScratch.Count != m_Signs.Count;
+            for (int i = 0; !changed && i < m_Signs.Count; i++)
+                changed = m_Signs[i] != m_SignScratch[i];
+            if (changed)
+            {
+                foreach (Entity s in m_SignScratch)
+                    if (!m_Areas.ContainsKey(s))
+                    {
+                        var a = new SkiDayArea();
+                        a.Clear(m_DaySinceLoad);
+                        m_Areas[s] = a;
+                    }
+                foreach (Entity s in m_Signs)
+                    if (!m_SignScratch.Contains(s))
+                    {
+                        m_Areas.Remove(s);
+                        m_AreaTrails.Remove(s);
+                    }
+                m_Signs.Clear();
+                m_Signs.AddRange(m_SignScratch);
+                Revision++;
+            }
+            m_StationSign.Clear();
+            m_Attractiveness.CopyLiftViews(m_Views);
+            foreach (SkiResortAttractivenessSystem.LiftScoreView v in m_Views)
+            {
+                if (v.Sign == Entity.Null)
+                    continue;
+                if (v.Base != Entity.Null)
+                    m_StationSign[v.Base] = v.Sign;
+                if (v.Top != Entity.Null)
+                    m_StationSign[v.Top] = v.Sign;
+            }
+            foreach (Entity s in m_Signs)
+            {
+                if (!m_AreaTrails.TryGetValue(s, out List<Entity> trails))
+                    m_AreaTrails[s] = trails = new List<Entity>(16);
+                trails.Clear();
+                m_Attractiveness.CopySiteMembers(s, m_RunScratch, m_StationScratch);
+                foreach (Entity run in m_RunScratch)
+                    if (EntityManager.HasComponent<SkiTrail>(run))
+                        trails.Add(run);
+            }
+            // trails that left every area: their watch goes (a trail that comes back starts a fresh watch, no event)
+            m_TrailGone.Clear();
+            foreach (Entity t in m_TrailWatch.Keys)
+                m_TrailGone.Add(t);
+            foreach (List<Entity> trails in m_AreaTrails.Values)
+                foreach (Entity t in trails)
+                    m_TrailGone.Remove(t);
+            foreach (Entity t in m_TrailGone)
+                m_TrailWatch.Remove(t);
+        }
+
+        /// <summary>Lift power (NoPower / PowerBack, debounced) and completion (NewLift).</summary>
+        private void WatchLifts(uint frame, double hour, int minute)
+        {
+            long hold = SkiResortDayRules.HoldFrames(SkiResortDayRules.PowerHoldHours);
+            foreach (SkiResortAttractivenessSystem.LiftScoreView v in m_Views)
+            {
+                if (v.Sign == Entity.Null || v.Base == Entity.Null || !m_Areas.TryGetValue(v.Sign, out SkiDayArea area))
+                    continue;
+                (Entity, Entity) key = (v.Base, v.Top);
+                bool had = m_LiftWatch.TryGetValue(key, out LiftWatch w);
+                w.Sign = v.Sign;
+                w.SeenPass = m_Pass;
+                // NewLift: complete now, and before this session saw it incomplete, or (after the first map) it is a lift on a known area
+                // whose base station was never seen. A sign moved over old lifts may read as new lifts (rare, accepted: T342-REPORT).
+                bool fresh = !had && m_MapBuilt && m_KnownSigns.Contains(v.Sign) && !m_SeenStations.Contains(v.Base);
+                if (v.Complete && ((w.CompleteKnown && !w.Complete) || fresh))
+                    AddEvent(v.Sign, area, SkiDayEventKind.NewLift, minute, KeyOf(v.Base));
+                w.Complete = v.Complete;
+                w.CompleteKnown = true;
+                bool running = v.Complete && v.Powered;
+                long ranSince = w.Power.StateSince;
+                if (SkiResortDayRules.Step(ref w.Power, running, frame, hold) && v.Complete)
+                {
+                    int at = SkiResortDayRules.MinuteAt(minute, frame, w.Power.StateSince);
+                    long subject = KeyOf(v.Base);
+                    if (!running)
+                    {
+                        m_SkiDays.TryNightRunOpen(v.Sign, out bool night);
+                        if (SkiResortDayRules.NoPowerEvent(SkiResortDayRules.InLiftHours(SkiResortDayRules.HourOf((float)(at / 1440.0)), night),
+                                                           w.Power.StateSince - ranSince))
+                        {
+                            AddEvent(v.Sign, area, SkiDayEventKind.NoPower, at, subject);
+                            area.StoppedToday.Add(subject);
+                        }
+                    }
+                    else if (area.StoppedToday.Remove(subject))
+                        AddEvent(v.Sign, area, SkiDayEventKind.PowerBack, at, subject);
+                }
+                m_LiftWatch[key] = w;
+                m_SeenStations.Add(v.Base);
+            }
+            m_LiftGone.Clear();
+            foreach (KeyValuePair<(Entity, Entity), LiftWatch> p in m_LiftWatch)
+                if (p.Value.SeenPass != m_Pass)
+                    m_LiftGone.Add(p.Key);
+            foreach ((Entity, Entity) k in m_LiftGone)
+                m_LiftWatch.Remove(k);
+            foreach (Entity s in m_Signs)
+                m_KnownSigns.Add(s);
+            m_MapBuilt = m_Views.Count > 0 || m_Signs.Count > 0;
+        }
+
+        /// <summary>Trail open state (TrailThin / TrailBack, debounced; the player's Close resets the watch: no event), open trails per area,
+        /// and the powder event.</summary>
+        private void WatchTrails(uint frame, double hour, int minute)
+        {
+            long hold = SkiResortDayRules.HoldFrames(SkiResortDayRules.TrailHoldHours);
+            foreach (Entity sign in m_Signs)
+            {
+                if (!m_Areas.TryGetValue(sign, out SkiDayArea area) || !m_AreaTrails.TryGetValue(sign, out List<Entity> trails))
+                    continue;
+                m_SkiDays.TryNightRunOpen(sign, out bool night);
+                int open = 0;
+                foreach (Entity trail in trails)
+                {
+                    if (!EntityManager.Exists(trail) || !EntityManager.HasComponent<SkiTrail>(trail))
+                    {
+                        m_TrailWatch.Remove(trail);
+                        continue;
+                    }
+                    int flags = EntityManager.GetComponentData<SkiTrail>(trail).m_Flags;
+                    bool isOpen = (flags & TrailRules.FlagOpen) != 0;
+                    if (isOpen)
+                        open++;
+                    if ((flags & TrailRules.FlagClosed) != 0)
+                    {
+                        m_TrailWatch.Remove(trail);   // the player's Close: never an event, and the next open starts a fresh watch
+                        continue;
+                    }
+                    m_TrailWatch.TryGetValue(trail, out SkiDebounced w);
+                    if (SkiResortDayRules.Step(ref w, isOpen, frame, hold))
+                    {
+                        int at = SkiResortDayRules.MinuteAt(minute, frame, w.StateSince);
+                        long subject = KeyOf(trail);
+                        if (!isOpen && SkiResortDayRules.InLiftHours(SkiResortDayRules.HourOf((float)(at / 1440.0)), night))
+                        {
+                            AddEvent(sign, area, SkiDayEventKind.TrailThin, at, subject);
+                            area.StoppedToday.Add(subject);
+                        }
+                        else if (isOpen && area.StoppedToday.Remove(subject))
+                            AddEvent(sign, area, SkiDayEventKind.TrailBack, at, subject);
+                    }
+                    m_TrailWatch[trail] = w;
+                }
+                if (open != area.OpenTrails)
+                {
+                    area.OpenTrails = open;
+                    Revision++;
+                }
+                if (!area.PowderToday && hour >= SkiResortDayRules.LiftsOpenHour && open > 0 &&
+                    m_SkiDays.TryGetArea(sign, out SkiDayAreaView view) && SkiResortDayRules.PowderDay(view.Powder))
+                {
+                    area.PowderToday = true;
+                    AddEvent(sign, area, SkiDayEventKind.Powder, minute, KeyOf(sign));
+                }
+            }
+        }
+
+        /// <summary>Once per in-game hour and after a roll: "groomed last night" (groom stamps since yesterday's close, the groomed-kind trails)
+        /// and the summit's snowfall over 24 hours (the snow report).</summary>
+        private void Hourly()
+        {
+            long since = SkiResortDayRules.GroomWindowStart(m_DayStart);
+            foreach (Entity sign in m_Signs)
+            {
+                if (!m_Areas.TryGetValue(sign, out SkiDayArea area))
+                    continue;
+                int groomable = 0, groomed = 0;
+                if (m_AreaTrails.TryGetValue(sign, out List<Entity> trails))
+                    foreach (Entity trail in trails)
+                    {
+                        if (!EntityManager.Exists(trail) || !EntityManager.HasComponent<SkiTrail>(trail) ||
+                            EntityManager.GetComponentData<SkiTrail>(trail).m_Kind != TrailRules.TrailGroomed || !EntityManager.HasBuffer<SkiTrailSnow>(trail))
+                            continue;
+                        groomable++;
+                        DynamicBuffer<SkiTrailSnow> seg = EntityManager.GetBuffer<SkiTrailSnow>(trail, true);
+                        int done = 0;
+                        for (int i = 0; i < seg.Length; i++)
+                            if (SkiResortDayRules.GroomedSince(seg[i].m_GroomFrame, since))
+                                done++;
+                        if (SkiResortDayRules.TrailGroomed(done, seg.Length))
+                            groomed++;
+                    }
+                int snow = m_SnowReport.GetReport(sign).SummitNew24Cm;
+                int groomedShown = groomable > 0 ? groomed : -1;
+                if (groomedShown != area.Groomed || groomable != area.Groomable || snow != area.NewSnowCm)
+                {
+                    area.Groomed = groomedShown;
+                    area.Groomable = groomable;
+                    area.NewSnowCm = snow;
+                    Revision++;
+                }
+            }
+        }
+
+        private void AddEvent(Entity sign, SkiDayArea area, SkiDayEventKind kind, int minute, long subject)
+        {
+            area.AddEvent(kind, minute, subject);
+            Revision++;
+            if (!m_FirstEvent)
+            {
+                m_FirstEvent = true;
+                Mod.Log.Info($"Day [ledger] first event: ski area {Ent(sign)}, {kind} at {minute / 60:D2}:{minute % 60:D2}, subject {Ent(EntityOf(subject))}");
+            }
+        }
+
+        // ================================================================ helpers, logs, cost
+
+        /// <summary>The skier's key (its citizen, else the creature) and whether it is a tourist.</summary>
+        private long SkierKey(Entity creature, out bool tourist)
+        {
+            tourist = false;
+            EntityManager em = EntityManager;
+            if (em.HasComponent<Game.Creatures.Resident>(creature))
+            {
+                Entity citizen = em.GetComponentData<Game.Creatures.Resident>(creature).m_Citizen;
+                if (citizen != Entity.Null && em.Exists(citizen) && em.HasComponent<Citizen>(citizen))
+                {
+                    tourist = (em.GetComponentData<Citizen>(citizen).m_State & CitizenFlags.Tourist) != 0;
+                    return KeyOf(citizen);
+                }
+            }
+            return KeyOf(creature);
+        }
+
+        private void Hook(long t0)
+        {
+            double ms = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
+            m_HookCalls++;
+            m_HookMs += ms;
+            if (ms > m_HookMaxMs)
+                m_HookMaxMs = ms;
+        }
+
+        private void Fail(Exception e, string where)
+        {
+            if (m_Disabled)
+                return;
+            m_Disabled = true;
+            Revision++;
+            Mod.Log.Error($"!!! {nameof(SkiResortDaySystem)} EXCEPTION in {where} — the day ledger is off until the next load (the hub shows " +
+                          $"no day numbers; skiers, lifts and lessons are not affected; nothing is saved):\n{e}");
+        }
+
+        private static string Ent(Entity e) => $"{e.Index}:{e.Version}";
+
+        private void PassPercentiles(out double p99, out double max)
+        {
+            int n = Math.Min(m_PassCount, CostRing);
+            p99 = max = 0.0;
+            if (n == 0)
+                return;
+            var s = new double[n];
+            Array.Copy(m_PassCost, s, n);
+            Array.Sort(s);
+            p99 = s[Math.Min(n - 1, (int)(n * 0.99))];
+            max = s[n - 1];
+        }
+
+        /// <summary>One line per area with the day that ended, and the Day [cost] line.</summary>
+        private void LogDayEnd(SkiDayRoll roll)
+        {
+            foreach (Entity sign in m_Signs)
+            {
+                if (!m_Areas.TryGetValue(sign, out SkiDayArea a))
+                    continue;
+                a.Busiest(out long busiest, out int busiestRides);
+                a.LongestWait(out long waitLift, out uint waitFrames, out _);
+                Mod.Log.Info(FormattableString.Invariant(
+                    $"Day [ledger] day ended{(roll == SkiDayRoll.Jump ? " (the clock jumped: yesterday unknown)" : "")}: ski area {Ent(sign)}{(a.SinceLoad ? " (since the load)" : "")}: ") +
+                    FormattableString.Invariant($"skiers {a.Skiers}{(a.Capped ? "+ (capped)" : "")} (levels {a.Levels[0]}/{a.Levels[1]}/{a.Levels[2]}/{a.Levels[3]}, no trail at their level {a.NoLevel[0]}/{a.NoLevel[1]}/{a.NoLevel[2]}/{a.NoLevel[3]}, ") +
+                    FormattableString.Invariant($"boarders {a.Boarders}, residents {a.Residents}, tourists {a.Tourists}), rides {a.Rides}, vertical {a.VerticalM:F0} m, lessons {a.Lessons}, ") +
+                    FormattableString.Invariant($"levels gained {a.LevelsGained}, busiest {Ent(EntityOf(busiest))} ({busiestRides}), longest wait {SkiResortDayRules.WaitSeconds(waitFrames):F0} s at {Ent(EntityOf(waitLift))}, ") +
+                    FormattableString.Invariant($"groomed {a.Groomed} of {a.Groomable}, new snow {a.NewSnowCm} cm, events {a.Events.Count + a.MoreEvents}"));
+            }
+            PassPercentiles(out double p99, out double max);
+            Mod.Log.Info(FormattableString.Invariant(
+                $"Day [cost] pass max {max:F3} ms, p99 {p99:F3} ms over {Math.Min(m_PassCount, CostRing)} passes (every 512 frames); hooks {m_HookCalls} calls, ") +
+                FormattableString.Invariant($"{m_HookMs:F2} ms in all, max {m_HookMaxMs:F3} ms (since the load); unmapped {m_Unmapped}, level-ups unplaced {m_LevelUpsUnplaced}"));
+        }
+
+        /// <summary>Dev read (a later bridge op, H-E): the ledger's state as JSON.</summary>
+        internal string DevRead()
+        {
+            PassPercentiles(out double p99, out double max);
+            var sb = new StringBuilder(256);
+            sb.Append("{\"ready\":").Append(Ready ? "true" : "false").Append(",\"sinceLoad\":").Append(m_DaySinceLoad ? "true" : "false")
+              .Append(",\"areas\":").Append(m_Areas.Count).Append(",\"stations\":").Append(m_StationSign.Count).Append(",\"lifts\":").Append(m_LiftWatch.Count)
+              .Append(",\"trails\":").Append(m_TrailWatch.Count).Append(",\"skierAreas\":").Append(m_SkierArea.Count)
+              .Append(",\"unmapped\":").Append(m_Unmapped).Append(",\"levelUpsUnplaced\":").Append(m_LevelUpsUnplaced)
+              .Append(",\"hookCalls\":").Append(m_HookCalls)
+              .Append(FormattableString.Invariant($",\"hookMs\":{m_HookMs:F4},\"hookMaxMs\":{m_HookMaxMs:F4},\"passP99\":{p99:F4},\"passMax\":{max:F4}"))
+              .Append(",\"revision\":").Append(Revision).Append('}');
+            return sb.ToString();
+        }
+    }
+}

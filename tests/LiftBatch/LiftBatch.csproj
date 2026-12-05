@@ -81,6 +81,10 @@
     <!-- Ability, lessons, run choice and boarders (1.1 S2): SA-1..SA-12, incl. the multi-season simulation. -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiAbilityRules.cs" Link="SkiAbilityRules.cs" />
     <Compile Include="SkiAbilityTests.cs" />
+    <!-- The day ledger's resident facts (1.1 T342): RF-1..RF-7. The day half (RD-*) is in ResortBatch. -->
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiResortDayRules.cs" Link="SkiResortDayRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiResortDayRules.Residents.cs" Link="SkiResortDayRules.Residents.cs" />
+    <Compile Include="ResidentFactsTests.cs" />
     <!-- Runs linked to a served run are served. -->
     <Compile Include="ServedLinkTests.cs" />
     <!-- The pure tower planner and its tests. -->

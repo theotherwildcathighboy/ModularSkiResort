@@ -1,0 +1,297 @@
+// Tests for the day ledger's pure rules (SkiResortDayRules.cs, 1.1 T342 = H-A of docs/research/1.1/DESIGN-HUB-LIFE.md). Where-tags `dayledger/RD-n`.
+//   RD-1  the day: 05:00 is hour 0 of the ledger day, DayStartFrame finds the last 05:00, 04:59 is still yesterday, 05:01 rolls (Next)
+//   RD-2  jumps: a time skip of two days or more, or a step backward, is a Jump (yesterday unknown); a day and a bit is Next
+//   RD-3  mid-day load: a load later than the grace is "since load"; the first roll keeps that mark in Yesterday, the next day is whole
+//   RD-4  the observed wait: from the later of ReadyAt and the lifts' opening; 0 for a future or stale stamp; seconds at 1x
+//   RD-5  the groom window: since yesterday's 16:30; the stamp test (0 never, the uint wrap); a trail is groomed at half its segments
+//   RD-6  counting: a skier counts once a day per area, by level, board, origin and "a trail at its level"; the next day counts it again
+//   RD-7  the skier cap: past SkierSetCap the count stops and Capped says so; a roll clears it
+//   RD-8  the event ring: newest first, EventsMax kept, the rest counted; a roll clears it
+//   RD-9  the debounce: the first look sets the state, a flicker shorter than the hold is nothing, a held flip counts once and dates back
+//   RD-10 the event tests: NoPower in lift hours after an hour's run, the lift hours (night close), LocalUp, powder
+//   RD-11 the missing line: the level with the largest share of skiers without a trail of their level (min skiers, min share, ties low)
+//   RD-12 rides: per lift, the busiest (ties: lower key), the longest wait and its minute, the last boarding; the vertical ignores junk
+//   RD-13 time helpers: HourOf, MinuteOf, MinuteAt across midnight, HoursIntoDay of NaN; the entity key round trip; HasLevelTrail
+//   RD-K  the copied constants equal SkiDayRules' (TicksPerDay, ClaimStartHour, LiftsOpenHour, CloseHour, NightCloseHour, PowderMarkAt)
+// Oracles are literal hand values.
+
+using System;
+using System.Collections.Generic;
+using SkiResortMod.Systems;
+using R = SkiResortMod.Systems.SkiResortDayRules;
+
+namespace ResortBatch
+{
+    public static class ResortDayTests
+    {
+        private static Func<bool, string, string, bool> s_Check;
+
+        public static void Run(Func<bool, string, string, bool> check)
+        {
+            s_Check = check;
+            Day();
+            Jumps();
+            MidDayLoad();
+            Wait();
+            Groom();
+            Counting();
+            Cap();
+            Ring();
+            Debounce();
+            EventTests();
+            Missing();
+            Rides();
+            Helpers();
+            Constants();
+        }
+
+        private static void C(bool ok, string where, string msg) => s_Check(ok, where, msg);
+        private static bool Near(double a, double b, double tol) => Math.Abs(a - b) <= tol;
+        private static float Tod(double hour) => (float)(hour / 24.0);
+        private static long H(double hours) => R.HoldFrames(hours);
+
+        // RD-1
+        private static void Day()
+        {
+            const string W = "dayledger/RD-1 day";
+            C(Near(R.HoursIntoDay(Tod(5.0)), 0.0, 1e-4), W, "05:00 is hour 0");
+            C(Near(R.HoursIntoDay(Tod(4.5)), 23.5, 1e-4), W, "04:30 is hour 23.5 of the day that began yesterday");
+            C(Near(R.HoursIntoDay(Tod(13.0)), 8.0, 1e-4), W, "13:00 is hour 8");
+            const uint s0 = 1000000u;   // a 05:00
+            C(R.DayStartFrame(s0, Tod(5.0)) == s0, W, "at 05:00 the day starts now");
+            C(Math.Abs(R.DayStartFrame(s0 + (uint)H(7.0), Tod(12.0)) - s0) <= 1, W, "12:00 the same day: the start is the 05:00 frame (+-1)");
+            uint f0459 = s0 + (uint)(R.DayFrames - H(1.0 / 60.0));
+            long st0459 = R.DayStartFrame(f0459, Tod(4.0 + 59.0 / 60.0));
+            C(R.RollOf(s0, st0459) == SkiDayRoll.Same, W, "04:59 next morning is still the same ledger day");
+            uint f0501 = s0 + (uint)(R.DayFrames + H(1.0 / 60.0));
+            long st0501 = R.DayStartFrame(f0501, Tod(5.0 + 1.0 / 60.0));
+            C(R.RollOf(s0, st0501) == SkiDayRoll.Next && Math.Abs(st0501 - (s0 + R.DayFrames)) <= 1, W,
+              "05:01 next morning rolls to the next day, which starts one day of frames later");
+            C(R.RollOf(s0, s0 + R.DayFrames / 2 - 1) == SkiDayRoll.Same, W, "less than half a day apart = the same day");
+        }
+
+        // RD-2
+        private static void Jumps()
+        {
+            const string W = "dayledger/RD-2 jumps";
+            const long s0 = 5000000;
+            C(R.RollOf(s0, s0 + R.DayFrames) == SkiDayRoll.Next, W, "one day later = Next");
+            C(R.RollOf(s0, s0 + (long)(R.DayFrames * 1.4)) == SkiDayRoll.Next, W, "a day and 0.4 later = Next");
+            C(R.RollOf(s0, s0 + 2L * R.DayFrames) == SkiDayRoll.Jump, W, "two days later = Jump (a day was skipped)");
+            C(R.RollOf(s0, s0 - R.DayFrames) == SkiDayRoll.Jump, W, "a step backward = Jump");
+            var a = new SkiDayArea();
+            a.Clear(false);
+            a.NoteSkier(R.Key(5, 1), 1, false, false, true);
+            a.Roll(SkiDayRoll.Jump, false);
+            C(!a.Yesterday.Known && a.Skiers == 0, W, "a Jump leaves yesterday unknown and today empty");
+        }
+
+        // RD-3
+        private static void MidDayLoad()
+        {
+            const string W = "dayledger/RD-3 mid-day load";
+            C(!R.SinceLoad(R.HoursIntoDay(Tod(5.0))), W, "a load at 05:00 misses nothing");
+            C(!R.SinceLoad(R.HoursIntoDay(Tod(5.1))), W, "a load at 05:06 is inside the 15-minute grace");
+            C(R.SinceLoad(R.HoursIntoDay(Tod(5.5))), W, "a load at 05:30 is since load");
+            C(R.SinceLoad(R.HoursIntoDay(Tod(13.0))), W, "a load at 13:00 is since load");
+            C(R.SinceLoad(R.HoursIntoDay(Tod(3.0))), W, "a load at 03:00 (hour 22 of the day) is since load");
+            var a = new SkiDayArea();
+            a.Clear(R.SinceLoad(R.HoursIntoDay(Tod(13.0))));
+            a.NoteSkier(R.Key(1, 1), 0, false, false, true);
+            a.NoteRides(R.Key(100, 1), 3, 0, 800);
+            C(a.SinceLoad && a.Skiers == 1 && !a.Yesterday.Known, W, "the loaded day counts since load; yesterday unknown");
+            a.Roll(SkiDayRoll.Next, false);
+            C(a.Yesterday.Known && a.Yesterday.SinceLoad && a.Yesterday.Skiers == 1 && a.Yesterday.Rides == 3, W,
+              "the first roll keeps the partial day as Yesterday, marked since load");
+            C(!a.SinceLoad && a.Skiers == 0 && a.Rides == 0 && a.LastBoardMinute == -1, W, "the next day is whole and empty");
+            a.Roll(SkiDayRoll.Next, false);
+            C(a.Yesterday.Known && !a.Yesterday.SinceLoad && a.Yesterday.Skiers == 0, W, "the second roll: a whole (empty) yesterday");
+        }
+
+        // RD-4
+        private static void Wait()
+        {
+            const string W = "dayledger/RD-4 wait";
+            const long day = 2000000;
+            long open = R.LiftsOpenFrame(day);
+            C(open == day + H(3.0) && H(3.0) == 32768, W, "the lifts open 3 h after the roll (32,768 frames)");
+            uint now = (uint)(open + 6000);
+            C(R.WaitFrames(now, (uint)(open - 50000), open) == 6000u, W, "a rider in line before the opening waits from the opening");
+            C(R.WaitFrames(now, (uint)(open + 2400), open) == 3600u, W, "a rider in line after the opening waits from ReadyAt");
+            C(R.WaitFrames(now, now + 10, open) == 0u, W, "a future stamp is no wait");
+            C(R.WaitFrames(now, now, open) == 0u, W, "boarding at once is no wait");
+            C(R.WaitFrames((uint)(open + R.DayFrames + 5), (uint)(open - 10), open) == 0u, W, "a wait over a day is stale (0)");
+            C(Near(R.WaitSeconds(600), 10.0, 1e-6) && Near(R.WaitSeconds(0), 0.0, 1e-9), W, "600 frames = 10 s at 1x");
+        }
+
+        // RD-5
+        private static void Groom()
+        {
+            const string W = "dayledger/RD-5 groom";
+            const long day = 3000000;
+            long since = R.GroomWindowStart(day);
+            C(since == day - H(12.5), W, "the window opens at yesterday's 16:30 (12.5 h before the 05:00 roll)");
+            C(!R.GroomedSince(0, since), W, "stamp 0 = never groomed");
+            C(R.GroomedSince((int)(since + 1), since) && R.GroomedSince((int)since, since), W, "groomed at or after the window start");
+            C(!R.GroomedSince((int)(since - 1), since), W, "groomed before the window = not last night");
+            C(R.GroomedSince(unchecked((int)3000000000u), 2999999000L), W, "a frame past int.MaxValue reads back through uint");
+            C(R.GroomedSince(5, 0), W, "a window start at or before 0 counts any stamp");
+            C(R.TrailGroomed(1, 2) && R.TrailGroomed(3, 3) && !R.TrailGroomed(1, 3) && !R.TrailGroomed(0, 0), W,
+              "a trail is groomed when half or more of its segments are; no segments = not groomable");
+        }
+
+        // RD-6
+        private static void Counting()
+        {
+            const string W = "dayledger/RD-6 counting";
+            var a = new SkiDayArea();
+            a.Clear(false);
+            long k1 = R.Key(10, 1), k2 = R.Key(11, 1), k3 = R.Key(12, 3), k4 = R.Key(13, 1);
+            C(a.NoteSkier(k1, 0, false, false, true), W, "a new skier counts");
+            C(!a.NoteSkier(k1, 0, false, false, true), W, "the same skier again today does not");
+            a.NoteSkier(k2, 1, true, true, false);
+            a.NoteSkier(k3, 2, false, false, false);
+            a.NoteSkier(k4, 7, true, false, true);
+            C(a.Skiers == 4 && a.Boarders == 2 && a.Tourists == 1 && a.Residents == 3, W, "4 skiers, 2 boarders, 1 tourist, 3 residents");
+            C(a.Levels[0] == 1 && a.Levels[1] == 1 && a.Levels[2] == 1 && a.Levels[3] == 1, W, "one per level; level 7 clamps to the top level");
+            C(a.NoLevel[1] == 1 && a.NoLevel[2] == 1 && a.NoLevel[0] == 0 && a.NoLevel[3] == 0, W, "no trail at their level: the blue and the black");
+            a.NoteLessons(2);
+            a.NoteLessons(-1);
+            a.NoteLevelsGained(1);
+            a.NoteLevelsGained(0);
+            C(a.Lessons == 2 && a.LevelsGained == 1, W, "lessons and levels add, zero and negative are ignored");
+            a.Roll(SkiDayRoll.Next, false);
+            C(a.Yesterday.Skiers == 4 && a.Yesterday.Lessons == 2 && a.Yesterday.LevelsGained == 1, W, "the roll keeps the totals");
+            C(a.NoteSkier(k1, 0, false, false, true) && a.Skiers == 1, W, "the next day counts the same skier again");
+        }
+
+        // RD-7
+        private static void Cap()
+        {
+            const string W = "dayledger/RD-7 cap";
+            var a = new SkiDayArea();
+            a.Clear(false);
+            for (int i = 1; i <= R.SkierSetCap + 5; i++)
+                a.NoteSkier(R.Key(i, 1), 1, false, false, true);
+            C(R.SkierSetCap == 50000 && a.Skiers == R.SkierSetCap && a.Seen.Count == R.SkierSetCap, W, "the set stops at 50,000");
+            C(a.Capped, W, "Capped says the count is a lower bound");
+            C(!a.NoteSkier(R.Key(1, 1), 1, false, false, true), W, "a known skier is still not counted twice at the cap");
+            a.Roll(SkiDayRoll.Next, false);
+            C(!a.Capped && a.Seen.Count == 0 && a.Yesterday.Skiers == R.SkierSetCap, W, "the roll clears the set and the mark");
+        }
+
+        // RD-8
+        private static void Ring()
+        {
+            const string W = "dayledger/RD-8 ring";
+            var a = new SkiDayArea();
+            a.Clear(false);
+            for (int i = 1; i <= 5; i++)
+                a.AddEvent(SkiDayEventKind.NoPower, 600 + i, R.Key(i, 1));
+            C(R.EventsMax == 3 && a.Events.Count == 3 && a.MoreEvents == 2, W, "5 events: 3 kept, 2 counted");
+            C(a.Events[0].Minute == 605 && a.Events[1].Minute == 604 && a.Events[2].Minute == 603, W, "newest first");
+            C(a.Events[0].Subject == R.Key(5, 1) && a.Events[0].Kind == SkiDayEventKind.NoPower, W, "kind and subject kept");
+            a.StoppedToday.Add(R.Key(1, 1));
+            a.PowderToday = true;
+            a.Groomed = 4;
+            a.NewSnowCm = 12;
+            a.Roll(SkiDayRoll.Next, false);
+            C(a.Events.Count == 0 && a.MoreEvents == 0 && a.StoppedToday.Count == 0 && !a.PowderToday, W, "the roll clears the ring and the per-day memory");
+            C(a.Groomed == 4 && a.NewSnowCm == 12, W, "snapshots (groomed, new snow) survive the roll until the next hourly pass");
+            C((byte)SkiDayEventKind.NoPower == 1 && (byte)SkiDayEventKind.Powder == 5 && (byte)SkiDayEventKind.LocalUp == 9, W,
+              "the kind numbers are the contract's (never renumber)");
+        }
+
+        // RD-9
+        private static void Debounce()
+        {
+            const string W = "dayledger/RD-9 debounce";
+            long hold = H(R.PowerHoldHours);
+            C(hold == 5461, W, "half an hour = 5,461 frames");
+            var d = default(SkiDebounced);
+            C(!R.Step(ref d, true, 1000, hold) && d.Known && d.State && d.StateSince == 1000, W, "the first look sets the state, no flip");
+            C(!R.Step(ref d, false, 2000, hold) && d.Pending && d.State, W, "a flip starts pending");
+            C(!R.Step(ref d, true, 3000, hold) && !d.Pending, W, "back before the hold: a flicker, nothing");
+            C(!R.Step(ref d, false, 4000, hold) && !R.Step(ref d, false, 4000 + hold - 1, hold), W, "held one frame short: still nothing");
+            C(R.Step(ref d, false, 4000 + hold, hold) && !d.State && d.StateSince == 4000, W, "held the full hold: one flip, dated to when it began");
+            C(!R.Step(ref d, false, 4000 + 2 * hold, hold), W, "the same state again: no second flip");
+        }
+
+        // RD-10
+        private static void EventTests()
+        {
+            const string W = "dayledger/RD-10 event tests";
+            C(R.NoPowerEvent(true, H(1.0)) && !R.NoPowerEvent(true, H(1.0) - 1) && !R.NoPowerEvent(false, H(5.0)), W,
+              "NoPower: in lift hours, after at least an hour's run");
+            C(!R.InLiftHours(7.99, false) && R.InLiftHours(8.0, false) && R.InLiftHours(16.49, false) && !R.InLiftHours(16.5, false), W,
+              "the lift hours are 08:00 to 16:30");
+            C(R.InLiftHours(20.0, true) && !R.InLiftHours(21.0, true), W, "an open night run keeps them until 21:00");
+            C(R.LocalUpEvent(true, 1, 2) && R.LocalUpEvent(true, 0, 3) && !R.LocalUpEvent(false, 1, 2) && !R.LocalUpEvent(true, 2, 3)
+              && !R.LocalUpEvent(true, 0, 1), W, "LocalUp: a local crossing into Advanced, once");
+            C(R.PowderDay(0.5) && !R.PowderDay(0.49) && !R.PowderDay(double.NaN), W, "powder at 0.5 and over; NaN is unknown, no powder");
+        }
+
+        // RD-11
+        private static void Missing()
+        {
+            const string W = "dayledger/RD-11 missing line";
+            C(R.MissingLevel(new[] { 20, 10, 9, 0 }, new[] { 5, 6, 9, 0 }) == 1, W,
+              "blue 6 of 10 without a blue trail; black 9 of 9 is under the 10-skier minimum");
+            C(R.MissingLevel(new[] { 20, 10, 0, 0 }, new[] { 9, 4, 0, 0 }) == -1, W, "under half: no missing line");
+            C(R.MissingLevel(new[] { 10, 10, 0, 0 }, new[] { 6, 6, 0, 0 }) == 0, W, "a tie goes to the lower level");
+            C(R.MissingLevel(new[] { 10, 10, 0, 0 }, new[] { 6, 9, 0, 0 }) == 1, W, "the larger share wins");
+            C(R.MissingLevel(null, null) == -1 && R.MissingLevel(new int[4], new int[4]) == -1, W, "nothing = -1");
+        }
+
+        // RD-12
+        private static void Rides()
+        {
+            const string W = "dayledger/RD-12 rides";
+            var a = new SkiDayArea();
+            a.Clear(false);
+            long l1 = R.Key(200, 1), l2 = R.Key(100, 1);
+            C(!a.Busiest(out _, out _) && !a.LongestWait(out _, out _, out int none) && none == -1, W, "nobody rode: no busiest, no wait");
+            a.NoteRides(l1, 4, 1200, 540);
+            a.NoteRides(l2, 4, 0, 545);
+            a.NoteRides(l1, 0, 99999, 550);
+            C(a.Rides == 8 && a.LastBoardMinute == 545, W, "8 rides, the last boarding at 545; a 0-count call is nothing");
+            C(a.Busiest(out long busy, out int busyRides) && busy == l2 && busyRides == 4, W, "a tie on rides goes to the lower key");
+            C(a.LongestWait(out long wl, out uint wf, out int wm) && wl == l1 && wf == 1200u && wm == 540, W, "the longest wait and its minute");
+            a.NoteRides(l2, 1, 1200, 600);
+            C(a.LongestWait(out wl, out wf, out wm) && wl == l2 && wm == 600, W, "a tie on the wait goes to the lower key");
+            a.NoteVertical(350.0);
+            a.NoteVertical(-20.0);
+            a.NoteVertical(double.NaN);
+            a.NoteVertical(double.PositiveInfinity);
+            C(Near(a.VerticalM, 350.0, 1e-9), W, "the vertical adds drops; negative, NaN and infinity are ignored");
+        }
+
+        // RD-13
+        private static void Helpers()
+        {
+            const string W = "dayledger/RD-13 helpers";
+            C(R.MinuteOf(Tod(12.0)) == 720 && R.MinuteOf(0f) == 0 && R.MinuteOf(Tod(23.99)) == 1439, W, "MinuteOf: 12:00 = 720, the day's last minute 1439");
+            C(Near(R.HourOf(Tod(16.5)), 16.5, 1e-4), W, "HourOf 16:30");
+            C(R.MinuteAt(10, 100000, 100000 - H(1.0)) == 1390, W, "an hour before 00:10 is 23:10 (wraps)");
+            C(R.MinuteAt(600, 5000, 9000) == 600, W, "a later frame is not in the past (no step back)");
+            C(R.HoursIntoDay(float.NaN) == 0.0 && R.HourOf(float.NaN) == 0.0, W, "NaN reads as 0");
+            long k = R.Key(123456, 7);
+            C(R.IndexOfKey(k) == 123456 && R.VersionOfKey(k) == 7 && R.Key(0, 0) == 0, W, "the entity key round trip; 0 = Entity.Null");
+            var bands = new List<sbyte> { 2, 3 };
+            C(R.HasLevelTrail(bands, 1) && R.HasLevelTrail(bands, 2) && !R.HasLevelTrail(bands, 0) && !R.HasLevelTrail(null, 0), W,
+              "HasLevelTrail: band = level + 1 (a blue skier needs band 2)");
+        }
+
+        // RD-K
+        private static void Constants()
+        {
+            const string W = "dayledger/RD-K constants";
+            C(R.DayFrames == SkiDayRules.TicksPerDay, W, "DayFrames = SkiDayRules.TicksPerDay");
+            C(R.RollHour == SkiDayRules.ClaimStartHour, W, "the roll is SkiDayRules.ClaimStartHour (05:00)");
+            C(R.LiftsOpenHour == SkiDayRules.LiftsOpenHour && R.CloseHour == SkiDayRules.CloseHour && R.NightCloseHour == SkiDayRules.NightCloseHour,
+              W, "lift hours = SkiDayRules'");
+            C(R.PowderMarkAt == SkiDayRules.PowderMarkAt, W, "powder mark = SkiDayRules.PowderMarkAt");
+            C(Near(R.FramesPerHour, SkiDayRules.FramesPerHour, 1e-9), W, "frames per hour agree");
+        }
+    }
+}

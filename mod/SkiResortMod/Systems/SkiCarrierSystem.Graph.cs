@@ -530,6 +530,7 @@ namespace SkiResortMod.Systems
         /// nearest walk lane). False when the state ends.</summary>
         private bool Finish(ref CarrierState c)
         {
+            NoteDayRun(c);   // T342: the run just ended adds its drop to "vertical skied" (before a chain moves the state on)
             switch (c.Phase)
             {
                 case PhaseChain:

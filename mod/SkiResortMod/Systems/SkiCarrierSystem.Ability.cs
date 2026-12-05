@@ -46,11 +46,23 @@ namespace SkiResortMod.Systems
         /// <summary>The skier's hash and its skill now: the start from the hash and the age group, plus a resident's lesson progress.</summary>
         private int SkillOf(Entity creature, out uint hash)
         {
+            int skill = ReadSkill(creature, out hash, out int progress, out bool tourist, out bool local);
+            if (progress > 0)
+                m_LessonHandoffs++;
+            if (local && !tourist)
+                m_LocalHandoffs++;
+            return skill;
+        }
+
+        /// <summary>SkillOf without the counters: the skill now, the lesson progress, the origin flags.</summary>
+        private int ReadSkill(Entity creature, out uint hash, out int progress, out bool tourist, out bool local)
+        {
             EntityManager em = EntityManager;
             hash = HashOf(creature);
             byte age = SkiAbilityRules.AgeAdult;
-            int progress = 0;
-            bool tourist = false, local = false;
+            progress = 0;
+            tourist = false;
+            local = false;
             Entity citizen = em.HasComponent<Game.Creatures.Resident>(creature) ? em.GetComponentData<Game.Creatures.Resident>(creature).m_Citizen : Entity.Null;
             if (citizen != Entity.Null && em.Exists(citizen) && em.HasComponent<Citizen>(citizen))
             {
@@ -62,13 +74,42 @@ namespace SkiResortMod.Systems
                     SkiAbility ability = em.GetComponentData<SkiAbility>(citizen);
                     progress = ability.m_Skill;
                     local = ability.Local;
-                    if (progress > 0)
-                        m_LessonHandoffs++;
                 }
             }
-            if (local && !tourist)
-                m_LocalHandoffs++;
             return SkiAbilityRules.SkillOf(hash, age, SkiAbilityRules.OriginOf(tourist, local), progress);
+        }
+
+        /// <summary>Hub contract 76 (T342): a lift rider's level (0..3) by the handoff's rule, and its RiderRow flags (bit 0 snowboard, bit 1
+        /// grew up here). -1 for a body that is no resident creature. A rider on a ski carrier skis with its frozen skill; this reads the
+        /// skill now (the same until its next top handoff unless a lesson or birthday came between). Main thread, a few component reads.</summary>
+        internal int LevelOf(Entity creature, out int flags)
+        {
+            flags = 0;
+            EntityManager em = EntityManager;
+            if (creature == Entity.Null || !em.Exists(creature) || !em.HasComponent<Game.Creatures.Resident>(creature))
+                return -1;
+            int skill = ReadSkill(creature, out uint hash, out _, out bool tourist, out bool local);
+            if (SkiAbilityRules.LineOf(skill, hash).Board != SkiCarrierRules.BoardNone)
+                flags |= 1;
+            if (local && !tourist)
+                flags |= 2;
+            return SkiAbilityRules.TierOf(skill);
+        }
+
+        /// <summary>T342: a skier's first top handoff of the day for the day ledger (level, board, a trail at its level from this top).</summary>
+        private static void NoteDaySkier(Entity creature, Entity topStation, byte tier, SkiLine line, bool hasLevel) =>
+            SkiResortDaySystem.Current?.NoteSkier(creature, topStation, tier, line.Board != SkiCarrierRules.BoardNone, hasLevel);
+
+        /// <summary>T342: the run that just ended, for "vertical skied": the terrain drop between where the skier entered the spine (Path.SStart)
+        /// and where it ended (Path.SEnd). A top transfer's glide is no run (0). Two terrain samples per finished run.</summary>
+        private void NoteDayRun(in CarrierState c)
+        {
+            SkiResortDaySystem day = SkiResortDaySystem.Current;
+            if (day == null || c.Phase == PhaseTransfer || !m_SpineById.TryGetValue(c.SpineId, out Spine sp) || sp.U.Pos == null)
+                return;
+            sp.U.Sample(math.clamp(c.Path.SStart, 0f, sp.Length), out float2 from, out _, out _);
+            sp.U.Sample(math.clamp(c.Path.SEnd, 0f, sp.Length), out float2 to, out _, out _);
+            day.NoteRunDone(c.Body, sp.Run, HeightAt(from) - HeightAt(to));
         }
 
         // ================================================================ practice (T332, DECISIONS 770)
@@ -143,7 +184,10 @@ namespace SkiResortMod.Systems
                 }
                 int was = SkiAbilityRules.SkillOf(hash, age, origin, before.m_Skill), now = SkiAbilityRules.SkillOf(hash, age, origin, next);
                 if (SkiAbilityRules.TierOf(now) > SkiAbilityRules.TierOf(was))
+                {
                     m_PracticeTierUps++;
+                    SkiResortDaySystem.Current?.NoteLevelUp(citizen, SkiAbilityRules.TierOf(was), SkiAbilityRules.TierOf(now), before.Local);   // T342
+                }
                 if (!m_PracticeFirstLogged)
                 {
                     m_PracticeFirstLogged = true;
