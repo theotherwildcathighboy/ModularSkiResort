@@ -24,10 +24,17 @@
 //             was never reset, so every later load of a session adopted at once with "0 lifts known").
 // - T350-LIFT the load rebuild groups one household only on one lift (a pre-1.1 save holds same-household solos on different lifts:
 //             slot 2 S0 rebuilt 8 such "families", 4 of 5 regroups timed out).
+// r9 (test slot 3 section E, docs/research/1.1/R9-SLOT3-SIM-REPORT.md):
+// - R9-MEET  the load rebuild groups only riders that can meet: the same carrier or line, or carriers of one loop lift within MeetM
+//            (a party larger than a carrier). Same-household riders on chairs minutes apart, or one in line and one on a chair, are
+//            no party (slot 3: 9 families rebuilt where the save held 5 parties, 8 of 12 regroup waits ran to the cap). Tram: same cabin.
+// - R9-REACH a regroup waits only for members that can reach the line before the cap (in it but not ready, or skiing within ReachM).
+//            On a lift, in another line or skiing far: dropped at once (no wait, no timeout). Going home: counts nowhere.
 
 using System;
 using System.Collections.Generic;
 using SkiResortMod.Systems;
+using Unity.Mathematics;
 
 namespace LiftBatch
 {
@@ -51,6 +58,8 @@ namespace LiftBatch
             T350Rejoin();
             T350Adopt();
             T350Lift();
+            R9Meet();
+            R9Reach();
             s_Check = null;
         }
 
@@ -62,7 +71,7 @@ namespace LiftBatch
             s_Check(SkiPartyRules.Regroup(1, 1, since, since + 16, false) == RegroupDecision.Board, W, "off: a member elsewhere -> board at once (no wait)");
             s_Check(SkiPartyRules.Regroup(1, 1, since, since + 5484, false) == RegroupDecision.Board, W, "off: past the cap -> board, never a timeout");
             s_Check(SkiPartyRules.Regroup(1, 1, since, since + 16, true) == RegroupDecision.Wait, W, "on: unchanged (wait under the cap)");
-            var riders = new List<(int, int, int, bool)> { (7, 1, 1, true), (7, 1, 1, true), (8, 2, 1, true), (8, 2, 1, true) };
+            var riders = new List<LoadRider> { R(7, 1, 1, true), R(7, 1, 1, true), R(8, 2, 1, true), R(8, 2, 1, true) };
             var party = new int[riders.Count];
             int n = SkiPartyRules.GroupByHousehold(riders, party, false);
             s_Check(n == 0 && party[0] == 0 && party[1] == 0 && party[2] == 0 && party[3] == 0, W, $"off: no party rebuilt at a load ({n})");
@@ -107,7 +116,7 @@ namespace LiftBatch
         {
             const string W = "party/T350-LIFT";
             // household 7: two riders at lodge 1 on lift 11 -> a party; household 8: two riders at lodge 1 on lifts 11 and 12 -> none
-            var riders = new List<(int, int, int, bool)> { (7, 1, 11, true), (7, 1, 11, true), (8, 1, 11, true), (8, 1, 12, true) };
+            var riders = new List<LoadRider> { R(7, 1, 11, true), R(7, 1, 11, true), R(8, 1, 11, true), R(8, 1, 12, true) };
             var party = new int[riders.Count];
             int n = SkiPartyRules.GroupByHousehold(riders, party, true);
             s_Check(n == 1 && party[0] != 0 && party[0] == party[1], W, $"same household, same lodge, same lift -> one party ({n})");
@@ -118,7 +127,7 @@ namespace LiftBatch
         {
             const string W = "party/T350-REJOIN";
             // slot 2 census: every family was two members. Member A on a chair at the save, member B skiing a run.
-            var atLoad = new List<(int, int, int, bool)> { (7, 1, 1, true), (9, 1, 1, true) };   // A (household 7) and an unrelated rider
+            var atLoad = new List<LoadRider> { R(7, 1, 1, true), R(9, 1, 1, true) };   // A (household 7) and an unrelated rider
             var party = new int[atLoad.Count];
             s_Check(SkiPartyRules.GroupByHousehold(atLoad, party, true) == 0 && party[0] == 0, W, "the rebuild leaves A alone (one table rider of household 7)");
             // B comes back into a line: no party at its lodge, its partner A is a save rider in custody
@@ -128,6 +137,95 @@ namespace LiftBatch
             s_Check(SkiPartyRules.Rejoin(true, true, true, RejoinPartner.None) == RejoinAction.Join, W, "a rebuilt party at its lodge: join");
             s_Check(SkiPartyRules.Rejoin(true, true, false, RejoinPartner.None) == RejoinAction.None, W, "nobody of its household in custody: none");
             s_Check(SkiPartyRules.Rejoin(true, false, true, RejoinPartner.SaveRider) == RejoinAction.None, W, "household unknown: none");
+        }
+
+        /// <summary>A day rider at a load in the line anchor 1 (the old tuple tests: every rider of a key can meet).</summary>
+        private static LoadRider R(int household, int lodge, int lift, bool day) => new LoadRider(household, lodge, lift, day);
+
+        /// <summary>A day rider on carrier <paramref name="vehicle"/> of lift <paramref name="lift"/> at <paramref name="x"/> meters along x.</summary>
+        private static LoadRider Chair(int household, int lift, int vehicle, float x, bool shuttle = false) =>
+            new LoadRider(household, 1, lift, true, vehicle, true, shuttle, new float3(x, 0f, 0f));
+
+        private static void R9Meet()
+        {
+            const string W = "party/R9-MEET";
+            float m = SkiPartyRules.MeetM;
+            // slot 3 E: one household on one lift, its members on chairs minutes apart (a lift of ~1 km at 2.5 m/s)
+            var apart = new List<LoadRider> { Chair(7, 11, 100, 0f), Chair(7, 11, 140, 600f) };
+            var party = new int[apart.Count];
+            s_Check(SkiPartyRules.GroupByHousehold(apart, party, true) == 0 && party[0] == 0 && party[1] == 0, W,
+                    "same household and lift, chairs 600 m apart -> no party (before r9: one, and its regroup ran to the cap)");
+            var same = new List<LoadRider> { Chair(7, 11, 100, 0f), Chair(7, 11, 100, 0f), Chair(8, 11, 100, 0f) };
+            party = new int[same.Count];
+            s_Check(SkiPartyRules.GroupByHousehold(same, party, true) == 1 && party[0] != 0 && party[0] == party[1] && party[2] == 0, W,
+                    "two of one household on one chair -> a party; a stranger on that chair -> none");
+            // a family of 4 on a triple at the save: 3 on one chair, 1 on the next (15 m), plus a cousin 3 chairs farther (45 m + 15 m)
+            var four = new List<LoadRider> { Chair(7, 11, 100, 0f), Chair(7, 11, 100, 0f), Chair(7, 11, 100, 0f), Chair(7, 11, 101, 15f),
+                                             Chair(7, 11, 104, 15f + m + 1f) };
+            party = new int[four.Count];
+            int n = SkiPartyRules.GroupByHousehold(four, party, true);
+            s_Check(n == 1 && party[0] == party[3] && party[0] != 0 && party[4] == 0, W,
+                    $"a family over two chairs 15 m apart -> one party; a member more than MeetM ({m} m) beyond -> none ({n})");
+            // chains: three chairs 30 m apart each link to the next
+            var chain = new List<LoadRider> { Chair(7, 11, 100, 0f), Chair(7, 11, 101, 30f), Chair(7, 11, 102, 60f) };
+            party = new int[chain.Count];
+            s_Check(SkiPartyRules.GroupByHousehold(chain, party, true) == 1 && party[0] == party[2] && party[0] != 0, W, "chairs linked in a chain -> one party");
+            // one in the line (anchor 1), one on a chair right above the base: they never meet
+            var mixed = new List<LoadRider> { R(7, 1, 11, true), Chair(7, 11, 100, 5f) };
+            party = new int[mixed.Count];
+            s_Check(SkiPartyRules.GroupByHousehold(mixed, party, true) == 0, W, "one in the line, one on a chair -> no party (the chair is a lap ahead)");
+            // two in one line -> a party (they board together)
+            var line = new List<LoadRider> { R(7, 1, 11, true), R(7, 1, 11, true) };
+            party = new int[line.Count];
+            s_Check(SkiPartyRules.GroupByHousehold(line, party, true) == 1, W, "two in one line -> a party");
+            // the tram: two cabins pass each other mid-line; only the same cabin is a party
+            var tram = new List<LoadRider> { Chair(7, 12, 200, 0f, true), Chair(7, 12, 201, 5f, true) };
+            party = new int[tram.Count];
+            s_Check(SkiPartyRules.GroupByHousehold(tram, party, true) == 0, W, "two tram cabins passing 5 m apart -> no party");
+            var tramOne = new List<LoadRider> { Chair(7, 12, 200, 0f, true), Chair(7, 12, 200, 0f, true) };
+            party = new int[tramOne.Count];
+            s_Check(SkiPartyRules.GroupByHousehold(tramOne, party, true) == 1, W, "two in one tram cabin -> a party");
+            // other lifts stay apart even when close (T350-LIFT unchanged)
+            var lifts = new List<LoadRider> { Chair(7, 11, 100, 0f), Chair(7, 12, 300, 3f) };
+            party = new int[lifts.Count];
+            s_Check(SkiPartyRules.GroupByHousehold(lifts, party, true) == 0, W, "two lifts side by side -> no party");
+            party = new int[same.Count];
+            s_Check(SkiPartyRules.GroupByHousehold(same, party, false) == 0 && party[0] == 0, W, "families off: none (T350-OFF unchanged)");
+        }
+
+        private static void R9Reach()
+        {
+            const string W = "party/R9-REACH";
+            float r = SkiPartyRules.ReachM;
+            // PlaceOf(readyHere, inTable, goingHome, onLift, atThisLine, onCustodyVehicle, distM)
+            s_Check(SkiPartyRules.PlaceOf(true, true, false, false, true, false, 0f) == MemberPlace.ReadyHere, W, "ready in this line");
+            s_Check(SkiPartyRules.PlaceOf(false, true, false, false, true, false, 0f) == MemberPlace.HereNotReady, W, "in this line, not ready yet");
+            s_Check(SkiPartyRules.PlaceOf(false, true, false, true, false, false, 0f) == MemberPlace.OnLift, W, "on a chair");
+            s_Check(SkiPartyRules.PlaceOf(false, true, false, false, false, false, 0f) == MemberPlace.OtherLine, W, "in another line");
+            s_Check(SkiPartyRules.PlaceOf(false, true, true, true, false, false, 0f) == MemberPlace.GoingHome, W, "going home wins over its place");
+            s_Check(SkiPartyRules.PlaceOf(false, false, false, false, false, true, r) == MemberPlace.SkiingNear, W, "skiing at ReachM -> near");
+            s_Check(SkiPartyRules.PlaceOf(false, false, false, false, false, true, r + 1f) == MemberPlace.SkiingFar, W, "skiing beyond ReachM -> far");
+            s_Check(SkiPartyRules.PlaceOf(false, false, false, false, false, false, 0f) == MemberPlace.Gone, W, "no custody vehicle -> gone");
+            s_Check(SkiPartyRules.CanReach(MemberPlace.HereNotReady) && SkiPartyRules.CanReach(MemberPlace.SkiingNear), W, "here or skiing near: reach");
+            s_Check(!SkiPartyRules.CanReach(MemberPlace.OnLift) && !SkiPartyRules.CanReach(MemberPlace.OtherLine) &&
+                    !SkiPartyRules.CanReach(MemberPlace.SkiingFar) && !SkiPartyRules.CanReach(MemberPlace.Gone) &&
+                    !SkiPartyRules.CanReach(MemberPlace.ReadyHere) && !SkiPartyRules.CanReach(MemberPlace.GoingHome), W,
+                    "on a lift, in another line, skiing far, gone: no reach (ready here and going home count apart)");
+            // slot 3 E after the reload: a member ready here, its partner on a chair of the same lift -> nobody to wait for: board now
+            var at = new List<MemberPlace> { MemberPlace.ReadyHere, MemberPlace.OnLift };
+            SkiPartyRules.CountPlaces(at, out int here, out int reach, out int unreach, out int gone);
+            s_Check(here == 1 && reach == 0 && unreach == 1 && gone == 0, W, $"count: 1 here, 1 unreachable ({here}/{reach}/{unreach}/{gone})");
+            s_Check(SkiPartyRules.Regroup(here, reach, 1000, 1001, true) == RegroupDecision.Board, W, "partner on a chair -> board at once (before r9: wait, timeout at 5461)");
+            // a partner skiing near: wait as before, split at the cap
+            at = new List<MemberPlace> { MemberPlace.ReadyHere, MemberPlace.SkiingNear, MemberPlace.GoingHome, MemberPlace.Gone };
+            SkiPartyRules.CountPlaces(at, out here, out reach, out unreach, out gone);
+            s_Check(here == 1 && reach == 1 && unreach == 0 && gone == 1, W, $"count: going home nowhere, gone apart ({here}/{reach}/{unreach}/{gone})");
+            s_Check(SkiPartyRules.Regroup(here, reach, 1000, 1100, true) == RegroupDecision.Wait, W, "partner skiing near -> wait");
+            s_Check(SkiPartyRules.Regroup(here, reach, 1000, 1000 + SkiPartyRules.RegroupMaxFrames, true) == RegroupDecision.Split, W, "still not here at the cap -> split");
+            // the constants fit the cap: ReachM at the slowest party pace (5.6 m/s) arrives before the cap; MeetM chairs reach the top in the cache
+            s_Check(r / 5.6f * 60f < SkiPartyRules.RegroupMaxFrames, W, $"ReachM at 5.6 m/s = {r / 5.6f * 60f:0} frames < cap {SkiPartyRules.RegroupMaxFrames}");
+            s_Check(SkiPartyRules.MeetM / SkiCatalog.FixedGrip.SpeedMps * 60f < SkiPartyRules.CacheFrames, W,
+                    $"MeetM at the slowest lift = {SkiPartyRules.MeetM / SkiCatalog.FixedGrip.SpeedMps * 60f:0} frames < CacheFrames {SkiPartyRules.CacheFrames}");
         }
 
         private struct Entry
@@ -249,12 +347,12 @@ namespace LiftBatch
         private static void Pt6Rebuild()
         {
             const string W = "party/PT-6";
-            var riders = new List<(int, int, int, bool)>
+            var riders = new List<LoadRider>
             {
-                (7, 1, 1, true), (7, 1, 1, true), (7, 2, 1, true),   // household 7: two at lodge 1 -> one party; one at lodge 2 alone -> none
-                (8, 1, 1, true), (8, 2, 1, true), (8, 2, 1, true),   // household 8: one at lodge 1 alone; two at lodge 2 -> a second party
-                (9, 1, 1, false), (9, 1, 1, true),                // household 9: one is no day rider -> no party
-                (0, 1, 1, true), (0, 1, 1, true),                 // no household known -> none
+                R(7, 1, 1, true), R(7, 1, 1, true), R(7, 2, 1, true),   // household 7: two at lodge 1 -> one party; one at lodge 2 alone -> none
+                R(8, 1, 1, true), R(8, 2, 1, true), R(8, 2, 1, true),   // household 8: one at lodge 1 alone; two at lodge 2 -> a second party
+                R(9, 1, 1, false), R(9, 1, 1, true),                // household 9: one is no day rider -> no party
+                R(0, 1, 1, true), R(0, 1, 1, true),                 // no household known -> none
             };
             var party = new int[riders.Count];
             int n = SkiPartyRules.GroupByHousehold(riders, party, true);

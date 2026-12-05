@@ -5,6 +5,8 @@
 //   ST-3  visitors per month: the district panel's formula at share 0, 0.5, 1 and after a two-month gap (the vanilla rollover zeroes the counter),
 //         half rounds to even as vanilla's Math.Round does
 //   ST-4  the months clock (frames / 262,144 + the start offset) and the other visitors (inside minus skiers)
+//   ST-5  r9 (test slot 3 H): the fold reads fresh only while paused (selectedSpeed 0); a fresh read replaces the pass's count (Grand 86 ->
+//         the panel's 84), clamps the skiers to the people inside, raises the fullest moment like a pass and reports a move only on a change
 // Oracles are literal hand values.
 
 using System;
@@ -23,6 +25,7 @@ namespace ResortBatch
             Peak();
             PerMonth();
             Clock();
+            Fresh();
             s_Check = null;
         }
 
@@ -77,6 +80,21 @@ namespace ResortBatch
             Ok(Math.Abs(SeatRules.MonthsSinceStart(0u, 0u, 0.3f) - 0.3) < 1e-6, "seats/ST-4", "the start offset alone");
             Ok(SeatRules.Others(125, 18) == 107 && SeatRules.Others(3, 9) == 0 && SeatRules.Others(-1, 0) == -1 && SeatRules.Others(5, -1) == -1,
                 "seats/ST-4", "other visitors: inside minus skiers, never below 0, unknown is -1");
+        }
+
+        private static void Fresh()
+        {
+            Ok(SeatRules.ReadFresh(0f) && !SeatRules.ReadFresh(1f) && !SeatRules.ReadFresh(0.5f) && !SeatRules.ReadFresh(8f), "seats/ST-5",
+               "a fresh main-thread read only while paused (selectedSpeed 0)");
+            // slot 3 H: the pass counted 86, two visitors left before the pause, the panel shows 84
+            int inside = 86, skiers = 0, fullest = 144, minute = 654;
+            Ok(SeatRules.Freshen(ref inside, ref skiers, ref fullest, ref minute, 84, 0, 1030) && inside == 84 && skiers == 0 &&
+               fullest == 144 && minute == 654, "seats/ST-5", "Grand: 86 -> the panel's 84, the fullest moment (144 at 10:54) stays");
+            Ok(!SeatRules.Freshen(ref inside, ref skiers, ref fullest, ref minute, 84, 0, 1031), "seats/ST-5", "the same count again: no move (no revision bump)");
+            Ok(SeatRules.Freshen(ref inside, ref skiers, ref fullest, ref minute, 150, 200, 1032) && inside == 150 && skiers == 150 &&
+               fullest == 150 && minute == 1032, "seats/ST-5", "skiers clamp to the people inside; a higher count raises the fullest moment");
+            Ok(!SeatRules.Freshen(ref inside, ref skiers, ref fullest, ref minute, -1, 0, 1033) && inside == 150, "seats/ST-5",
+               "an unknown count (-1) changes nothing");
         }
     }
 }

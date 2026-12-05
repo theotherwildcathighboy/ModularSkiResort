@@ -20,6 +20,8 @@
 // inside (the buffer length after the trim: our lodges carry no ride queue, so it is LeisureUtils.CountPresent) and the park visitor
 // counter (ParkVisitorCounter, saved by the game). Fold keeps them per lodge with the fullest moment of the ledger day (SeatRules, memory
 // only). Read-only lookups in the existing job: no new hook, no sync point, nothing saved.
+// r9 (test slot 3 H): the job's count is the buffer at its pass, so the fold lagged the info panel by vanilla's arrivals and departures since
+// (Grand 86 vs 84, paused). While paused, FreshenWhilePaused reads each lodge with the panel's own call (LeisureUtils.GetProviderVisitors).
 // Logs: ARMED once per load; "SkiDays [lunch] first pass" once per load; "SkiDays [lunch] day N" per game day with Diagnostics on.
 
 using System;
@@ -84,6 +86,71 @@ namespace SkiResortMod.Systems
 
         /// <summary>The seat numbers of a lodge at the last pass. False before its first pass (a lodge just built, a load, ski days blocked).</summary>
         internal bool TryGetSeat(Entity lodge, out SeatStat stat) => m_Seat.TryGetValue(lodge, out stat);
+
+        private uint m_FreshFrame = uint.MaxValue;
+        private readonly List<Entity> m_FreshLodges = new List<Entity>(8);
+
+        /// <summary>r9 (test slot 3 H: Grand 86 in the fold, 84 in the info panel, sim paused). The job's count is the buffer at its pass; vanilla
+        /// adds arrivals and removes departures between passes, and the fold showed a pass up to two intervals before the pause. While the
+        /// simulation is paused (SeatRules.ReadFresh) the hub calls this once per frame it observes the fold: once per paused frame it reads
+        /// every listed lodge with vanilla's own call (LeisureUtils.GetProviderVisitors, the info panel's Visitors row,
+        /// ParkVisitorsSection.OnProcess) and the claimed skiers among the entries, on the main thread. Paused, no job writes the buffers,
+        /// so the read waits for nothing. Running: nothing (no sync point; the fold keeps the job's value). Nothing saved.</summary>
+        internal void FreshenWhilePaused()
+        {
+            if (m_Simulation == null || m_Seat.Count == 0 || !SeatRules.ReadFresh(m_Simulation.selectedSpeed))
+            {
+                m_FreshFrame = uint.MaxValue;
+                return;
+            }
+            uint frame = m_Simulation.frameIndex;
+            if (frame == m_FreshFrame)
+                return;   // this paused frame is read already
+            m_FreshFrame = frame;
+            try
+            {
+                m_Handle.Complete();
+                if (m_InFlight)
+                    Fold();   // the last job's numbers first (its day tallies and peaks), then the buffer as it stands
+                EntityManager em = EntityManager;
+                int minute = SkiResortDayRules.MinuteOf(m_TimeSystem.normalizedTime);
+                bool moved = false;
+                m_FreshLodges.Clear();
+                m_FreshLodges.AddRange(m_Seat.Keys);
+                foreach (Entity lodge in m_FreshLodges)
+                {
+                    if (!em.Exists(lodge) || !em.HasComponent<PrefabRef>(lodge))
+                        continue;
+                    Entity prefab = em.GetComponentData<PrefabRef>(lodge).m_Prefab;
+                    // main-thread ok: paused only (SeatRules.ReadFresh), no job writes LocationVisitor; the info panel makes the same call
+                    LeisureUtils.GetProviderVisitors(em, lodge, prefab, 1f, out int inside, out _);
+                    int skiers = 0;
+                    if (em.HasBuffer<LocationVisitor>(lodge))
+                    {
+                        DynamicBuffer<LocationVisitor> buf = em.GetBuffer<LocationVisitor>(lodge, true);   // main-thread ok: paused only
+                        for (int j = 0; j < buf.Length; j++)
+                            if (m_Claimed.Contains(buf[j].m_Visitor))
+                                skiers++;
+                    }
+                    SeatStat st = m_Seat[lodge];
+                    if (SeatRules.Freshen(ref st.Inside, ref st.Skiers, ref st.Fullest, ref st.FullestMin, inside, skiers, minute))
+                    {
+                        m_Seat[lodge] = st;
+                        moved = true;
+                    }
+                }
+                if (moved)
+                    SeatRevision++;
+            }
+            catch (Exception e)
+            {
+                if (!m_ErrorLogged)
+                {
+                    m_ErrorLogged = true;
+                    Mod.Log.Error($"!!! {nameof(SkiDayLunchShareSystem)} EXCEPTION - paused seat read skipped (logged once per load): {e}");
+                }
+            }
+        }
 
         private sealed class LodgeDay
         {

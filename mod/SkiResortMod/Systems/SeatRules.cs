@@ -7,6 +7,8 @@
 //                     by the share of this month still to come (LeisureDistrictStatisticsUISystem.GetVisitorsPerMonth, 1.7.0f1:255-269).
 //                     Vanilla's own counter (ParkVisitorCounter, saved by the game). No DLC type is read: the counter exists on every Park.
 //   MonthsSinceStart  the same panel's clock: frames since the first frame over 262,144, plus the start offset (TimeData.TimeOffset).
+//   ReadFresh,        r9 (test slot 3 H, Grand 86 in the fold vs 84 in the info panel, paused): the job's count is the buffer at its
+//   Freshen           pass, and vanilla moves the buffer between passes. While paused the fold reads vanilla's own count fresh.
 // Pure: no game types, so ResortBatch (SeatRulesTests) runs them.
 
 using System;
@@ -62,6 +64,26 @@ namespace SkiResortMod.Systems
             fullest = inside;
             fullestMin = minute;
             return true;
+        }
+
+        /// <summary>r9 (test slot 3 H): read the people inside fresh on the main thread now? Only while the simulation is paused
+        /// (SimulationSystem.selectedSpeed 0): then nothing moves, no job writes the buffers (the read waits for nothing), and the info
+        /// panel shows the buffer as it stands. While the simulation runs the fold keeps the lunch job's value (at most two passes old).</summary>
+        public static bool ReadFresh(float selectedSpeed) => selectedSpeed == 0f;
+
+        /// <summary>r9: a fresh read replaces the lunch job's numbers. <paramref name="freshInside"/> is vanilla's own count (the info
+        /// panel's call), <paramref name="freshSkiers"/> the claimed skiers among those entries (never more than the people inside). The
+        /// fullest moment rises with it like a pass. True when anything shown moved.</summary>
+        public static bool Freshen(ref int inside, ref int skiers, ref int fullest, ref int fullestMin, int freshInside, int freshSkiers, int minute)
+        {
+            if (freshInside < 0)
+                return false;
+            int s = Math.Max(0, Math.Min(freshSkiers, freshInside));
+            bool moved = inside != freshInside || skiers != s;
+            inside = freshInside;
+            skiers = s;
+            moved |= PeakUpdate(ref fullest, ref fullestMin, inside, minute);
+            return moved;
         }
 
         /// <summary>Months since the game's start, as the district statistics panel counts them (it also uses it for the counter's month).</summary>
