@@ -14,9 +14,12 @@
 //     arrow), else L or R. Plan Left(d) = (-d.y, d.x) is the reader's left.
 //   * SYMBOL PLATE (PlateOf): North American circle / square / diamond / double, the lift icon on lift rows; European grading: the disc
 //     plate in the class color (SkiSignPlateDisc, EuDiscColors rows; NOT in art round B: skipped as a missing prefab, one log line).
-//   * WIDTH (BladeWidth, GantryFor): names off (Write Everywhere absent, JunctionSignSeam.NamesAvailable false) = every row the 0.9 m stub on
-//     a Gantry18 (the critique: stubs look lost in the 2.4 m gantry). Names on = 1.6 m blades on a Gantry18, the 2.0 m blades on a
-//     Gantry24 when a name does not fit the 1.6 name field (NameCharM estimate). One width per gantry, so arrows and symbols form columns.
+//   * NAMES OFF = NO GANTRY (GantriesOn, T325; DECISIONS 770: gantries never ship with stub blades). Without Write Everywhere
+//     (JunctionSignSeam.NamesAvailable false) the system plans no gantry: every decision point keeps its T7 signpost and markers, a complete
+//     vanilla read, and the lift bases get the plain board (complete without text). The 0.9 m stub path below stays in the rules, dormant.
+//   * WIDTH (BladeWidth, GantryFor): names off = every row the 0.9 m stub on a Gantry18 (dormant, see above). Names on = 1.6 m blades on a
+//     Gantry18, the 2.0 m blades on a Gantry24 when a name does not fit the 1.6 name field (NameCharM estimate). One width per gantry, so
+//     arrows and symbols form columns.
 //   * STACKS: at most StackMax rows per face. More: two gantries side by side (L rows on the reader's left one, R rows on the right one,
 //     C rows on the shorter). A second approach from the other side (SignDecision.Approach2) reads the BACK face: Pair = one Gantry24
 //     with both faces at one width when the row counts differ by at most one and names are on, standing AT the fork (both readers meet
@@ -53,8 +56,10 @@ namespace SkiResortMod.Systems
 
     public enum SignPartRole : byte { Gantry = 0, Blade = 1, Plate = 2, Board = 3, Lamp = 4 }
 
-    /// <summary>The seam to the Write Everywhere integration (T325). False (the default) = no names on any sign: stub blades and the plain
-    /// board. T325 sets it true once WE is bound; the sign system then plans again with name blades and the WE board.</summary>
+    /// <summary>The seam to the Write Everywhere integration (T325, Integrations/WriteEverywhereIntegration.cs, its only writer). False (the
+    /// default, and whenever WE is absent or its bind failed) = no names on any sign: no gantry (the T7 signposts stand, GantriesOn) and the
+    /// plain board. True once WE took our layouts; the sign system's input hash reads it, so the next check plans again with name blades and
+    /// the WE board.</summary>
     public static class JunctionSignSeam
     {
         public static volatile bool NamesAvailable;
@@ -384,6 +389,56 @@ namespace SkiResortMod.Systems
             }
             left.Sort(Compare);
             right.Sort(Compare);
+        }
+
+        /// <summary>T325: gantries stand only with names (Write Everywhere bound) and a gantry prefab loaded. Without names the T7 signpost
+        /// keeps every decision point: no blank or stub blades (DECISIONS 770).</summary>
+        public static bool GantriesOn(bool names, bool gantryPrefab) => names && gantryPrefab;
+
+        // ---- the board rows Write Everywhere prints (T325; the formulas in Integrations/WriteEverywhereIntegration.cs)
+
+        /// <summary>The static methods of SkiResortMod.SkiSignWe the layouts name (assets/we/junction/K45_WE/layouts; TB-JS16 checks every
+        /// formula there is one of these, the integration checks each one exists before it binds).</summary>
+        public static readonly string[] WeFormulas = { "BladeText", "LiftName", "LiftStatus", "LiftWait", "LastRide" };
+
+        /// <summary>Below this wait the board counts minutes one by one; from it on, in WaitStepMin steps.</summary>
+        public const int WaitFineMin = 5;
+        public const int WaitStepMin = 5;
+        /// <summary>A shown step wait holds until the real wait leaves it by more than this (minutes): no flicker at a step's edge.</summary>
+        public const float WaitHoldMin = 3.5f;
+
+        /// <summary>The wait the board shows, in whole minutes: 0 = no wait (no line), -1 = none shown (unknown capacity, or not open).
+        /// Under WaitFineMin: the minutes rounded up (1..4). From it on: the nearest WaitStepMin step, held while the real wait stays within
+        /// WaitHoldMin of the shown step (<paramref name="shownBefore"/>, -1 = nothing shown yet). <paramref name="waitS"/> = LiftRiderRules.WaitSeconds.</summary>
+        public static int WaitShownMin(bool open, int line, float waitS, int shownBefore)
+        {
+            if (!open)
+                return -1;
+            if (line <= 0)
+                return 0;
+            if (!(waitS >= 0f) || float.IsInfinity(waitS))
+                return -1;
+            float min = waitS / 60f;
+            if (min < WaitFineMin - 0.5f)
+                return Math.Max(1, (int)Math.Ceiling(min - 1e-4f));
+            if (shownBefore >= WaitFineMin && Math.Abs(min - shownBefore) <= WaitHoldMin)
+                return shownBefore;
+            int step = (int)Math.Round(min / WaitStepMin, MidpointRounding.AwayFromZero) * WaitStepMin;
+            return Math.Max(WaitFineMin, step);
+        }
+
+        /// <summary>A minute of the day as the game's clock shows it (the hub's clockText, trailMapRules.ts): "16:20" or "4:20 PM". Null
+        /// for a negative minute.</summary>
+        public static string ClockText(int minuteOfDay, bool twelveHour)
+        {
+            if (minuteOfDay < 0)
+                return null;
+            int m = minuteOfDay % 1440, h = m / 60, mm = m % 60;
+            if (!twelveHour)
+                return h.ToString("00", System.Globalization.CultureInfo.InvariantCulture) + ":" + mm.ToString("00", System.Globalization.CultureInfo.InvariantCulture);
+            int h12 = h % 12 == 0 ? 12 : h % 12;
+            return h12.ToString(System.Globalization.CultureInfo.InvariantCulture) + ":" + mm.ToString("00", System.Globalization.CultureInfo.InvariantCulture) +
+                   (h < 12 ? " AM" : " PM");
         }
 
         /// <summary>The lamp: green while the lift takes riders. Complete, powered, not closed by the player (Close lift) nor by its area

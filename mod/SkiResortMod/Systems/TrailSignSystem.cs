@@ -113,15 +113,29 @@ namespace SkiResortMod.Systems
             m_Terrain = World.GetOrCreateSystemManaged<TerrainSystem>();
             m_Prefabs = World.GetOrCreateSystemManaged<PrefabSystem>();
             m_Clock.Start();
+            Current = this;
         }
 
+        protected override void OnDestroy()
+        {
+            if (ReferenceEquals(Current, this))
+                Current = null;
+            base.OnDestroy();
+        }
+
+        /// <summary>The live instance, for the Write Everywhere formulas (SkiSignWe: main thread, WE runs them with Run). Null before
+        /// OnCreate and after OnDestroy.</summary>
+        internal static TrailSignSystem Current { get; private set; }
+
         /// <summary>Never throws (GameSystemBase disables a system whose OnGamePreload throws). ClearSystem destroys every sign entity on a
-        /// load, so forgetting them here leaves nothing behind.</summary>
+        /// load, so forgetting them here leaves nothing behind. T325: the first preload binds the optional Write Everywhere integration once
+        /// per session (every mod's OnLoad has run by then; its result sets JunctionSignSeam.NamesAvailable before the first plan).</summary>
         protected override void OnGamePreload(Purpose purpose, GameMode mode)
         {
             base.OnGamePreload(purpose, mode);
             m_Armed = false;
             ResetState();
+            Integrations.WriteEverywhereIntegration.EnsureBound();
         }
 
         protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode)
@@ -259,17 +273,22 @@ namespace SkiResortMod.Systems
             }
             U((uint)m_Trails.Version);   // shapes, kinds, flags (FlagSignsOff), trails made or deleted
             U((uint)DisplayState.Scheme);
+            bool names = JunctionSignSeam.NamesAvailable;
             // the looks: each trail's difficulty marker and pole (not the catalog's revision: it moves with facts the signs never read)
             for (int i = 0; i < trails.Count; i++)
             {
                 int band = -1;
                 float grade = 0f;
-                if (m_Catalog.TryGetRow(trails[i].Entity, out SkiRunCatalogSystem.RunRow row) && row.Band >= 0)
+                bool known = m_Catalog.TryGetRow(trails[i].Entity, out SkiRunCatalogSystem.RunRow row);
+                if (known && row.Band >= 0)
                 {
                     band = row.Band;
                     grade = row.GradePct;
                 }
                 U((uint)TrailSignRules.DifficultyStyle(GradeScheme.European, band, grade) | ((uint)(band + 1) << 8));
+                // T325: with names on, a rename re-plans (the blade's name is part of its gantry's key; WE's text on it is frozen)
+                if (names)
+                    U(known && row.Name != null ? (uint)row.Name.GetHashCode() : 0u);
             }
             m_Trails.LiftStations(m_Tops, m_Bottoms);
             U((uint)m_Tops.Count);

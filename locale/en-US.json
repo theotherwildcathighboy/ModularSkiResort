@@ -2165,5 +2165,13 @@
   "SkiResort.Tooltip.HERE_BELOW": "Here {HERE} · {DIFF} below the snow line",
   "SkiResort.Tooltip.AREA_SURVEY": "Within {RADIUS}: {LOW} to {HIGH} · {VERT} vertical, {SKI} of it above the snow line · {PCT} of the ground above it",
   "SkiResort.Tooltip.AREA_SURVEY_NO_SNOW": "Within {RADIUS}: {LOW} to {HIGH} · {VERT} vertical · no ground above the snow line",
-  "SkiResort.Tooltip.AREA_SURVEY_WET": "Within {RADIUS}: no dry ground on the map"
+  "SkiResort.Tooltip.AREA_SURVEY_WET": "Within {RADIUS}: no dry ground on the map",
+  "SkiResort.Sign.STATUS[Open]": "Open",
+  "SkiResort.Sign.STATUS[Closing]": "Closing",
+  "SkiResort.Sign.STATUS[Closed]": "Closed",
+  "SkiResort.Sign.WAIT": "{N} min wait",
+  "SkiResort.Sign.WAIT[None]": "No wait",
+  "SkiResort.Sign.LAST_RIDE": "Last ride {TIME}",
+  "SkiResort.Sign.LIFT": "Lift",
+  "SkiResort.Sign.WE_GROUP[Blade]": "Ski Resort: junction sign names"
 }
