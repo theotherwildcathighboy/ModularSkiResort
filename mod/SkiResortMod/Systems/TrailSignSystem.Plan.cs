@@ -75,7 +75,7 @@ namespace SkiResortMod.Systems
             public List<SignSpot>[] ByTrail = new List<SignSpot>[0];
             public ulong[] TrailKeys = new ulong[0];
             public readonly List<ulong> GantryKeys = new List<ulong>(), BoardKeys = new List<ulong>();
-            public double GatherMs, ObstacleMs, WorkMs;
+            public double GatherMs, ScheduleMs, ObstacleMs, WorkMs;   // ScheduleMs: the part of GatherMs that scheduled the obstacle job (T349)
             public long ScheduledAt;
             public int Overhead;
             public Exception Error;
@@ -206,6 +206,7 @@ namespace SkiResortMod.Systems
         private void StartPlan(IReadOnlyList<TrailSystem.Entry> trails, TerrainHeightData heights, ulong hash)
         {
             long t0 = Stopwatch.GetTimestamp();
+            NoteWarmAtGather();   // T349: the [warm] line says whether the compile walk was done here
             var job = new PlanJob { Hash = hash, Heights = heights };
             SignPlanInput input = job.Input;
             input.Scheme = DisplayState.Scheme;
@@ -235,8 +236,11 @@ namespace SkiResortMod.Systems
             input.Gantries = JunctionSignRules.GantriesOn(input.Names,
                 m_PrefabByName.ContainsKey(JunctionSignRules.Gantry18) || m_PrefabByName.ContainsKey(JunctionSignRules.Gantry24));
             input.Boards = m_PrefabByName.ContainsKey(input.Names ? JunctionSignRules.Board : JunctionSignRules.BoardPlain);
+            long ts = Stopwatch.GetTimestamp();
             ScheduleObstacles(job);
-            job.GatherMs = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
+            long t1 = Stopwatch.GetTimestamp();
+            job.ScheduleMs = (t1 - ts) * 1000.0 / Stopwatch.Frequency;
+            job.GatherMs = (t1 - t0) * 1000.0 / Stopwatch.Frequency;
             m_Job = job;
             if (!m_ObstaclesPending)
                 StartWorker(job);   // nothing to read (no trail, no station)
@@ -366,10 +370,15 @@ namespace SkiResortMod.Systems
             if (changed > 0 || gone > 0)
                 Mod.Log.Info($"TrailSigns [plan]: {m_PlanTrails.Count} trail(s), {m_Spots.Count} spot(s) ({input.Scheme}), {changed} trail(s) re-stood, {gone} gone, " +
                              $"{queued} queued, {m_Deletes.Count} to remove; planned in {job.WorkMs:F2} ms on a worker thread after {job.ObstacleMs:F2} ms " +
-                             $"for the obstacle job, main thread {job.GatherMs:F2} ms to gather + {applyMs:F2} ms to apply");
+                             $"for the obstacle job, main thread {job.GatherMs:F2} ms to gather + {applyMs:F2} ms to apply (of the gather, " +
+                             $"{job.ScheduleMs:F2} ms scheduled the obstacle job)");
         }
 
         // ---------------------------------------------------------------------------------------------------------------- obstacles
+
+        /// <summary>T349 (test slot 2 FAIL 1): the obstacle job's reflection data at OnCreate (IJobExtensions.EarlyJobInit, the
+        /// PanoramaSystem / SkiCustodyHeal precedent), not at the first gather's Schedule on a game frame. Schedules nothing.</summary>
+        private static void InitObstacleJob() => IJobExtensions.EarlyJobInit<ObstacleJob>();
 
         /// <summary>T338: the trail corridors and the stations as a cell mask (marks: x, z, radius), then the static object and net trees
         /// within it, as SignObstacle rows (file header).</summary>

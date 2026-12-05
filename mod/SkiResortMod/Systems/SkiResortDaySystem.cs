@@ -145,6 +145,7 @@ namespace SkiResortMod.Systems
             m_PassCount = 0;
             m_FirstSkier = m_FirstRide = m_FirstRun = m_FirstLesson = m_FirstLevelUp = m_FirstEvent = false;
             ResetSeasonWatch();
+            ResetNotes();   // T349
             Revision++;
         }
 
@@ -179,6 +180,7 @@ namespace SkiResortMod.Systems
             if (!m_Armed || m_Disabled || !m_DayKnown)
                 return;
             long t0 = Stopwatch.GetTimestamp();
+            m_InHook = true;   // T349: no log line, no chirp offer inside a hook (SkiResortDaySystem.Notes.cs)
             try
             {
                 EnsureDay();
@@ -200,8 +202,7 @@ namespace SkiResortMod.Systems
                     if (!m_FirstSkier)
                     {
                         m_FirstSkier = true;
-                        Mod.Log.Info($"Day [ledger] first skier: ski area {Ent(sign)}, level {level}{(board ? ", snowboard" : "")}, " +
-                                     $"{(tourist ? "tourist" : "resident")}, {(hasLevel ? "a trail at its level" : "no trail at its level")} from top {Ent(topStation)}");
+                        m_NoteSkier = new FirstNote { Pending = true, Sign = sign, A = topStation, I = level, X = board, Y = tourist, Z = hasLevel };
                     }
                 }
             }
@@ -211,7 +212,8 @@ namespace SkiResortMod.Systems
             }
             finally
             {
-                Hook(t0);
+                m_InHook = false;
+                Hook(t0, nameof(NoteSkier));
             }
         }
 
@@ -222,6 +224,7 @@ namespace SkiResortMod.Systems
             if (!m_Armed || m_Disabled || !m_DayKnown || !(dropM > 0f))
                 return;
             long t0 = Stopwatch.GetTimestamp();
+            m_InHook = true;   // T349: no log line, no chirp offer inside a hook (SkiResortDaySystem.Notes.cs)
             try
             {
                 EnsureDay();
@@ -240,7 +243,7 @@ namespace SkiResortMod.Systems
                 if (!m_FirstRun)
                 {
                     m_FirstRun = true;
-                    Mod.Log.Info(FormattableString.Invariant($"Day [ledger] first run done: ski area {Ent(sign)}, run {Ent(run)}, drop {dropM:F0} m"));
+                    m_NoteRun = new FirstNote { Pending = true, Sign = sign, A = run, F = dropM };
                 }
             }
             catch (Exception e)
@@ -249,7 +252,8 @@ namespace SkiResortMod.Systems
             }
             finally
             {
-                Hook(t0);
+                m_InHook = false;
+                Hook(t0, nameof(NoteRunDone));
             }
         }
 
@@ -260,6 +264,7 @@ namespace SkiResortMod.Systems
             if (!m_Armed || m_Disabled || !m_DayKnown || count <= 0)
                 return;
             long t0 = Stopwatch.GetTimestamp();
+            m_InHook = true;   // T349: no log line, no chirp offer inside a hook (SkiResortDaySystem.Notes.cs)
             try
             {
                 EnsureDay();
@@ -274,7 +279,7 @@ namespace SkiResortMod.Systems
                 if (!m_FirstRide)
                 {
                     m_FirstRide = true;
-                    Mod.Log.Info(FormattableString.Invariant($"Day [ledger] first boarding: ski area {Ent(sign)}, lift {Ent(baseStation)}, {count} rider(s), longest wait {SkiResortDayRules.WaitSeconds(wait):F0} s at 1x"));
+                    m_NoteRide = new FirstNote { Pending = true, Sign = sign, A = baseStation, I = count, J = unchecked((int)wait) };
                 }
             }
             catch (Exception e)
@@ -283,7 +288,8 @@ namespace SkiResortMod.Systems
             }
             finally
             {
-                Hook(t0);
+                m_InHook = false;
+                Hook(t0, nameof(NoteBoarded));
             }
         }
 
@@ -294,6 +300,7 @@ namespace SkiResortMod.Systems
             if (!m_Armed || m_Disabled || !m_DayKnown || count <= 0 || sign == Entity.Null)
                 return;
             long t0 = Stopwatch.GetTimestamp();
+            m_InHook = true;   // T349: no log line, no chirp offer inside a hook (SkiResortDaySystem.Notes.cs)
             try
             {
                 EnsureDay();
@@ -317,7 +324,7 @@ namespace SkiResortMod.Systems
                 if (!m_FirstLesson)
                 {
                     m_FirstLesson = true;
-                    Mod.Log.Info($"Day [ledger] first lessons: ski area {Ent(sign)}, {count} lesson(s)");
+                    m_NoteLesson = new FirstNote { Pending = true, Sign = sign, I = count };
                 }
             }
             catch (Exception e)
@@ -326,7 +333,8 @@ namespace SkiResortMod.Systems
             }
             finally
             {
-                Hook(t0);
+                m_InHook = false;
+                Hook(t0, nameof(NoteLessons));
             }
         }
 
@@ -337,6 +345,7 @@ namespace SkiResortMod.Systems
             if (!m_Armed || m_Disabled || !m_DayKnown || after <= before)
                 return;
             long t0 = Stopwatch.GetTimestamp();
+            m_InHook = true;   // T349: no log line, no chirp offer inside a hook (SkiResortDaySystem.Notes.cs)
             try
             {
                 EnsureDay();
@@ -353,7 +362,7 @@ namespace SkiResortMod.Systems
                 if (!m_FirstLevelUp)
                 {
                     m_FirstLevelUp = true;
-                    Mod.Log.Info($"Day [ledger] first level up: ski area {Ent(sign)}, resident {Ent(citizen)} level {before} -> {after}{(local ? " (grew up here)" : "")}");
+                    m_NoteLevelUp = new FirstNote { Pending = true, Sign = sign, A = citizen, I = before, J = after, X = local };
                 }
             }
             catch (Exception e)
@@ -362,7 +371,8 @@ namespace SkiResortMod.Systems
             }
             finally
             {
-                Hook(t0);
+                m_InHook = false;
+                Hook(t0, nameof(NoteLevelUp));
             }
         }
 
@@ -382,6 +392,7 @@ namespace SkiResortMod.Systems
                     Arm();
                 }
                 EnsureDay();
+                FlushNotes();   // T349: the hooks' lines, chirp offers and a roll seen by a hook
                 RefreshMap();
                 uint frame = m_Simulation.frameIndex;
                 float tod = m_Time.normalizedTime;
@@ -426,7 +437,12 @@ namespace SkiResortMod.Systems
             SkiDayRoll roll = SkiResortDayRules.RollOf(m_DayStart, start);
             if (roll == SkiDayRoll.Same)
                 return;
-            LogDayEnd(roll);
+            CaptureDayEnd(roll);   // T349: copied now, written by the pass (at once when the pass rolls)
+            if (!m_InHook)
+            {
+                m_EndPending = false;
+                WriteDayEnd();
+            }
             foreach (SkiDayArea a in m_Areas.Values)
                 a.Roll(roll, false);
             m_DayStart = start;
@@ -497,6 +513,7 @@ namespace SkiResortMod.Systems
                     m_TrailGone.Remove(t);
             foreach (Entity t in m_TrailGone)
                 m_TrailWatch.Remove(t);
+            GrowEndNotes();   // T349: a roll in a hook allocates nothing
         }
 
         /// <summary>Lift power (NoPower / PowerBack, debounced) and completion (NewLift).</summary>
@@ -648,12 +665,18 @@ namespace SkiResortMod.Systems
         {
             area.AddEvent(kind, minute, subject);
             Revision++;
-            OfferChirp(sign, kind, subject);   // H-D: the chirps apply their own toggle and rate rules
             if (!m_FirstEvent)
             {
                 m_FirstEvent = true;
-                Mod.Log.Info($"Day [ledger] first event: ski area {Ent(sign)}, {kind} at {minute / 60:D2}:{minute % 60:D2}, subject {Ent(EntityOf(subject))}");
+                m_NoteEvent = new FirstNote { Pending = true, Sign = sign, A = EntityOf(subject), I = minute, J = (int)kind };
             }
+            if (m_InHook)
+            {
+                m_HookEvents.Add((sign, kind, subject));   // T349: offered by the next pass (the offer writes a log line)
+                return;
+            }
+            OfferChirp(sign, kind, subject);   // H-D: the chirps apply their own toggle and rate rules
+            WriteFirstEvent();
         }
 
         // ================================================================ helpers, logs, cost
@@ -675,13 +698,16 @@ namespace SkiResortMod.Systems
             return KeyOf(creature);
         }
 
-        private void Hook(long t0)
+        private void Hook(long t0, string where)
         {
             double ms = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
             m_HookCalls++;
             m_HookMs += ms;
             if (ms > m_HookMaxMs)
+            {
                 m_HookMaxMs = ms;
+                m_HookMaxWhere = where;   // T349: the Day [cost] line names the slowest hook
+            }
         }
 
         private void Fail(Exception e, string where)
@@ -702,33 +728,11 @@ namespace SkiResortMod.Systems
             p99 = max = 0.0;
             if (n == 0)
                 return;
-            var s = new double[n];
+            double[] s = m_PassSort;   // T349: no allocation (a roll can happen in a hook)
             Array.Copy(m_PassCost, s, n);
-            Array.Sort(s);
+            Array.Sort(s, 0, n);
             p99 = s[Math.Min(n - 1, (int)(n * 0.99))];
             max = s[n - 1];
-        }
-
-        /// <summary>One line per area with the day that ended, and the Day [cost] line.</summary>
-        private void LogDayEnd(SkiDayRoll roll)
-        {
-            foreach (Entity sign in m_Signs)
-            {
-                if (!m_Areas.TryGetValue(sign, out SkiDayArea a))
-                    continue;
-                a.Busiest(out long busiest, out int busiestRides);
-                a.LongestWait(out long waitLift, out uint waitFrames, out _);
-                Mod.Log.Info(FormattableString.Invariant(
-                    $"Day [ledger] day ended{(roll == SkiDayRoll.Jump ? " (the clock jumped: yesterday unknown)" : "")}: ski area {Ent(sign)}{(a.SinceLoad ? " (since the load)" : "")}: ") +
-                    FormattableString.Invariant($"skiers {a.Skiers}{(a.Capped ? "+ (capped)" : "")} (levels {a.Levels[0]}/{a.Levels[1]}/{a.Levels[2]}/{a.Levels[3]}, no trail at their level {a.NoLevel[0]}/{a.NoLevel[1]}/{a.NoLevel[2]}/{a.NoLevel[3]}, ") +
-                    FormattableString.Invariant($"boarders {a.Boarders}, residents {a.Residents}, tourists {a.Tourists}), rides {a.Rides}, vertical {a.VerticalM:F0} m, lessons {a.Lessons}, ") +
-                    FormattableString.Invariant($"levels gained {a.LevelsGained}, busiest {Ent(EntityOf(busiest))} ({busiestRides}), longest wait {SkiResortDayRules.WaitSeconds(waitFrames):F0} s at {Ent(EntityOf(waitLift))}, ") +
-                    FormattableString.Invariant($"groomed {a.Groomed} of {a.Groomable}, new snow {a.NewSnowCm} cm, events {a.Events.Count + a.MoreEvents}"));
-            }
-            PassPercentiles(out double p99, out double max);
-            Mod.Log.Info(FormattableString.Invariant(
-                $"Day [cost] pass max {max:F3} ms, p99 {p99:F3} ms over {Math.Min(m_PassCount, CostRing)} passes (every 512 frames); hooks {m_HookCalls} calls, ") +
-                FormattableString.Invariant($"{m_HookMs:F2} ms in all, max {m_HookMaxMs:F3} ms (since the load); unmapped {m_Unmapped}, level-ups unplaced {m_LevelUpsUnplaced}"));
         }
 
         /// <summary>Dev read (the test bridge's `dayLedger` op, H-B round): the ledger's state as JSON. `rows` holds one object per
@@ -743,6 +747,7 @@ namespace SkiResortMod.Systems
               .Append(",\"unmapped\":").Append(m_Unmapped).Append(",\"levelUpsUnplaced\":").Append(m_LevelUpsUnplaced)
               .Append(",\"hookCalls\":").Append(m_HookCalls)
               .Append(FormattableString.Invariant($",\"hookMs\":{m_HookMs:F4},\"hookMaxMs\":{m_HookMaxMs:F4},\"passP99\":{p99:F4},\"passMax\":{max:F4}"))
+              .Append(",\"hookMaxIn\":\"").Append(m_HookMaxWhere).Append('"')
               .Append(",\"revision\":").Append(Revision).Append(",\"rows\":[");
             bool first = true;
             foreach (var pair in m_Areas)

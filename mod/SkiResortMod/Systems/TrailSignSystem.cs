@@ -115,6 +115,7 @@ namespace SkiResortMod.Systems
             m_Terrain = World.GetOrCreateSystemManaged<TerrainSystem>();
             m_Prefabs = World.GetOrCreateSystemManaged<PrefabSystem>();
             m_Clock.Start();
+            InitObstacleJob();   // T349: the obstacle job's reflection data before its first Schedule (the first gather paid it)
             Current = this;
         }
 
@@ -139,6 +140,8 @@ namespace SkiResortMod.Systems
             m_Armed = false;
             ResetState();
             Integrations.WriteEverywhereIntegration.EnsureBound();
+            if (mode == GameMode.Game)
+                StartWarm();   // T349: the compile walk runs during the loading screen (once per process)
         }
 
         protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode)
@@ -150,7 +153,7 @@ namespace SkiResortMod.Systems
             m_Resolved = false;
             Plans = 0;
             if (m_Armed)
-                StartWarm();   // T338: the first-use compile on a worker thread, once per process
+                StartWarm();   // T338: the first-use compile on a worker thread, once per process (T349: started at the preload already)
             if (m_Armed)
                 Mod.Log.Info("TrailSigns ARMED: signposts, boards, difficulty markers and edge poles derived from the trails, never saved " +
                              $"(re-plan check every {CheckEveryFrames} frames, at most {MaxCreatesPerFrame} stood per frame)");

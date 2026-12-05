@@ -39,6 +39,9 @@
     <Compile Include="TourismBonusTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TourismBonusRules.cs" Link="TourismBonusRules.cs" />
     <Compile Include="ResortPresenceTests.cs" />
+    <!-- T349: the call-tree compile walk (pure: System.Reflection). -->
+    <Compile Include="WarmUpTests.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiWarmUp.cs" Link="SkiWarmUp.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\ResortPresence.cs" Link="ResortPresence.cs" />
   </ItemGroup>
   <!-- The economy pure files and their tests. -->
