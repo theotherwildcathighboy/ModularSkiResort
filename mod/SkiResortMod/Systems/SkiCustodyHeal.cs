@@ -34,6 +34,7 @@
 // for the load.
 
 using System;
+using System.Collections.Generic;
 using Colossal.Serialization.Entities;
 using Game;
 using Game.Buildings;
@@ -101,7 +102,8 @@ namespace SkiResortMod.Systems
             [ReadOnly] public TerrainHeightData Heights;
             public bool HaveHeights;
             public bool RidersOff, SkiersOff;   // critic item 4: a custody system switched itself off; its riders are no longer kept
-            public bool LunchOff;               // T351a (critique H2): a lunch release threw; lunch-seat riders (kind 7) are no longer kept
+            public bool LunchOff;               // T351a (critique H2): a lunch release threw; LunchStuck holds those riders
+            [ReadOnly] public NativeParallelHashSet<Entity> LunchStuck;   // the lunch riders whose release threw (fix check item 2)
             public ComponentTypeSet Grounded;
             public EntityCommandBuffer Commands;
             public NativeArray<int> Stats;
@@ -129,7 +131,7 @@ namespace SkiResortMod.Systems
                         continue;
                     }
                     // 1.1: a rider SkiRiderSystem drives stays seated (a live carrier of ours, or an anchor whose station stands).
-                    if (!placeholder && Keeps(v, marked))
+                    if (!placeholder && Keeps(v, marked, c))
                     {
                         Stats[SKept]++;
                         continue;
@@ -150,15 +152,18 @@ namespace SkiResortMod.Systems
             /// <summary>1.1's keep rule (SkiRiderSystem custody): our chair / cabin / tram cabin (unmarked: our carrier prefab with the cart
             /// tag; marked: kinds 1-3), or a marked anchor or carrier whose m_Host stands. An anchor whose host is gone, a kind 0 or a
             /// placeholder is released.</summary>
-            private bool Keeps(Entity v, bool marked)
+            private bool Keeps(Entity v, bool marked, Entity c)
             {
                 if (!marked)
                     return !RidersOff;
                 SkiCustodyVehicle m = Markers[v];
                 if (m.m_Kind == SkiCustodyRules.KindSkiCarrier ? SkiersOff : RidersOff)
+                    return false;   // nobody drives it this load: release (SkiRiderSystem / SkiCarrierSystem released what they could first)
+                // T351a (fix check item 2): only the lunch rider whose own release threw (a double fault). The other lunchers on that seat
+                // stay kept: the lunch drain ends them through the lunch path, at their lift base. The heal releases at the seat, which is
+                // the lodge; a roadless lodge has no walk lanes, so that release may despawn the rider. Accepted for a double fault only.
+                if (m.m_Kind == SkiCustodyRules.KindDeckSeat && LunchOff && LunchStuck.Contains(c))
                     return false;
-                if (m.m_Kind == SkiCustodyRules.KindDeckSeat && LunchOff)
-                    return false;   // the lunch break failed and a release threw: the heal releases what is still seated   // nobody drives it this load: release (SkiRiderSystem / SkiCarrierSystem released what they could first)
                 if (m.m_Kind >= SkiCustodyRules.KindChair && m.m_Kind <= SkiCustodyRules.KindCarriage)
                     return true;
                 return m.m_Kind != 0 && m.m_Host != Entity.Null && Exists.Exists(m.m_Host) && !Deleteds.HasComponent(m.m_Host);
@@ -306,14 +311,15 @@ namespace SkiResortMod.Systems
         private int m_Pass;              // 1 = the load pass, 2 = the second pass
         private uint m_DueFrame;         // simulation frame the next Release step may run at
         private int m_TerrainWaits;
-        private bool m_RidersOff, m_SkiersOff, m_PassNow, m_LunchOff;
+        private bool m_RidersOff, m_SkiersOff, m_PassNow;
+        private readonly HashSet<Entity> m_LunchStuck = new HashSet<Entity>();
 
-        /// <summary>T351a (critique H2, the lunch backstop): a lunch rider's release threw after the lunch break switched itself off. From
-        /// now on the keep rule no longer keeps lunch-seat riders (kind 7), and a pass runs at the next frame. Custody stays on: chairs,
-        /// cabins and the other anchors are kept as before. Cleared at every load.</summary>
-        internal void NoteLunchOff()
+        /// <summary>T351a (critique H2, the lunch backstop): the release of lunch rider <paramref name="rider"/> threw after the lunch break
+        /// switched itself off (a double fault). From now on the keep rule no longer keeps that rider, and a pass runs at the next frame.
+        /// Only that rider (fix check item 2): the other lunchers end through the lunch drain. Custody stays on. Cleared at every load.</summary>
+        internal void NoteLunchOff(Entity rider)
         {
-            m_LunchOff = true;
+            m_LunchStuck.Add(rider);
             m_PassNow = true;
         }
 
@@ -375,7 +381,8 @@ namespace SkiResortMod.Systems
             m_Step = Step.Idle;
             m_Pass = 0;
             m_TerrainWaits = 0;
-            m_RidersOff = m_SkiersOff = m_PassNow = m_LunchOff = false;
+            m_RidersOff = m_SkiersOff = m_PassNow = false;
+            m_LunchStuck.Clear();
             LastLine = null;
             if (mode != GameMode.Game)
                 return;
@@ -429,11 +436,14 @@ namespace SkiResortMod.Systems
             for (int i = 0; i < SCount; i++)
                 m_Stats[i] = 0;
             var carriers = new NativeParallelHashSet<Entity>(16, Allocator.TempJob);
+            var stuck = new NativeParallelHashSet<Entity>(math.max(1, m_LunchStuck.Count), Allocator.TempJob);
             NativeArray<Entity> riders = m_Riders.ToEntityArray(Allocator.TempJob);
             try
             {
                 foreach (Entity p in m_Catalog.CarrierGripTops.Keys)
                     carriers.Add(p);
+                foreach (Entity s in m_LunchStuck)
+                    stuck.Add(s);
                 JobHandle h = new ReleaseJob
                 {
                     Riders = riders,
@@ -458,7 +468,8 @@ namespace SkiResortMod.Systems
                     HaveHeights = heights.isCreated,
                     RidersOff = m_RidersOff,
                     SkiersOff = m_SkiersOff,
-                    LunchOff = m_LunchOff,
+                    LunchOff = m_LunchStuck.Count > 0,
+                    LunchStuck = stuck,
                     Grounded = m_Grounded,
                     Commands = m_Barrier.CreateCommandBuffer(),
                     Stats = m_Stats,
@@ -472,6 +483,7 @@ namespace SkiResortMod.Systems
             {
                 riders.Dispose();
                 carriers.Dispose();
+                stuck.Dispose();
             }
         }
 

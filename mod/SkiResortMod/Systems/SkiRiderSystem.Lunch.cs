@@ -21,7 +21,9 @@
 //            one). The memo holds MemoFrames and the seats of the members still to come (Pending): members in the same base line go along
 //            in the same pass, members that unload at the top or reach a linked station join with the same end (JoinMemo, JoinGuard). A
 //            pending member that does not come (refused, or the memo ran out) leaves its party at that point (LunchSplit: lunchSplits),
-//            so the lunchers' return gate never drops it as regroupUnreachable.
+//            so the lunchers' return gate never drops it as regroupUnreachable. A pending member that can no longer come for a reason
+//            that is not lunch (going home, its top exit is not a lap, out of custody) leaves Pending in the next pass, with no split
+//            (lunchPendingGone): its seat is free at once (fix check item 1).
 //   off      the Options switch Lunch break (read every line pass) or an exception here: every lunch ends in the next passes, no memo, no new
 //            decision, empty lunch seats retire (SkiLunchRules.MayDecide / MustEnd / KeepMemo; the T350-OFF pattern).
 //   events   the seat deleted (OnCarriersDeleted), the lodge removed (LunchHostCheck every frame while a seat exists, so before the heal's
@@ -124,10 +126,12 @@ namespace SkiResortMod.Systems
         // the lunch entry points with a guard; "release" = the double fault (the end throws, then its fallback release: the heal backstop)
         private static readonly string[] DevThrowSites = { "decide", "end", "release", "event", "hostcheck", "retire", "adopt" };
         private int m_LunchPassN;
+        private bool m_SweepArmed;     // fix check item 3: the rider table held riders since the load (the off sweep window starts)
+        private uint m_SweepFrom;
         private long m_LunchPassTicks, m_LunchPassMaxTicks, m_LunchPasses;
         private int m_LunchStarted, m_LunchJoined, m_LunchEnded, m_LunchSkipNoSeat, m_LunchSkipGuard, m_LunchSkipNoLink, m_LunchSkipApart,
             m_LunchEndSkiOff, m_LunchEndBase, m_LunchEndOther, m_LunchEndHome, m_LunchEndRelease, m_LunchForced, m_LunchAdopted,
-            m_LunchWatchdogs, m_LunchDrained, m_LunchSplits, m_LunchJoinRefused, m_LunchStuck;
+            m_LunchWatchdogs, m_LunchDrained, m_LunchSplits, m_LunchJoinRefused, m_LunchStuck, m_LunchPendingGone;
 
         private void ForgetLunch()
         {
@@ -146,10 +150,13 @@ namespace SkiResortMod.Systems
             m_LinkRetry = 0;
             m_LinksBuilt = m_LunchFailed = false;
             m_LunchPassN = 0;
+            m_SweepArmed = false;
+            m_SweepFrom = 0;
             m_LunchPassTicks = m_LunchPassMaxTicks = m_LunchPasses = 0;
             m_LunchStarted = m_LunchJoined = m_LunchEnded = m_LunchSkipNoSeat = m_LunchSkipGuard = m_LunchSkipNoLink = m_LunchSkipApart = 0;
             m_LunchEndSkiOff = m_LunchEndBase = m_LunchEndOther = m_LunchEndHome = m_LunchEndRelease = 0;
             m_LunchForced = m_LunchAdopted = m_LunchWatchdogs = m_LunchDrained = m_LunchSplits = m_LunchJoinRefused = m_LunchStuck = 0;
+            m_LunchPendingGone = 0;
         }
 
         // ================================================================ the switch, the clock, the guard
@@ -355,7 +362,7 @@ namespace SkiResortMod.Systems
                 return false;
             m_LunchLinks.TryGetValue(station, out List<LunchLinkTo> links);
             if (p != null && m_LunchMemo.TryGetValue(p.Id, out LunchMemo memo) && SkiLunchRules.MemoHolds(memo.DecidedAt, now))
-                return links != null && JoinLunch(r, memo, links, station, top, baseStation, now);
+                return links != null ? JoinLunch(r, memo, links, station, top, baseStation, now) : RefuseJoin(r, memo, now);   // fix check 1: no link
             // one decision per party: its key's hash (the party's hungry minute and stay), else the citizen's
             int key = p != null ? p.Key : r.Citizen.Index, version = p != null ? -1 : r.Citizen.Version;
             if (!SkiLunchRules.IsTaker(key, version, day))
@@ -449,8 +456,10 @@ namespace SkiResortMod.Systems
                 else
                 {
                     MemberPlace at = PlaceAt(m, baseStation, false, now);
-                    comes = at == MemberPlace.HereNotReady || at == MemberPlace.HereLate || SkiPartyRules.CanReach(at) ||
-                            (inTable && mr.Host == baseStation && (mr.State == CustodyState.Line || mr.State == CustodyState.Holding));
+                    // fix check item 1: a Holding member is never asked (only Line is a decision point), so it cannot come: the family waits
+                    comes = !(inTable && mr.State == CustodyState.Holding) &&
+                            (at == MemberPlace.HereNotReady || at == MemberPlace.HereLate || SkiPartyRules.CanReach(at) ||
+                             (inTable && mr.Host == baseStation && mr.State == CustodyState.Line));
                 }
                 m_LunchMemberIn.Add(new LunchMemberIn(true, lunched, home, comes));
                 if (comes && !lunched && !home)
@@ -526,6 +535,41 @@ namespace SkiResortMod.Systems
             if (memo.Pending.Remove(r.Body))
                 LunchSplit(PartyOfRider(r.Body), r.Body, now);
             return false;
+        }
+
+        /// <summary>Fix check item 1: a pending member that can no longer reach a decision point for a reason that is not lunch leaves
+        /// Pending now, with no lunch split (lunchPendingGone), so its seat is free at once: it goes home (Leaving, HomeWait: also a top
+        /// exit that is not a lap), it is no day rider any more, or it left custody. A member seated on a lunch seat by another path leaves
+        /// Pending silently. Pending sets are small (a family), so the scan is cheap.</summary>
+        private void PrunePending()
+        {
+            foreach (LunchMemo memo in m_LunchMemo.Values)
+            {
+                if (memo.Pending.Count == 0)
+                    continue;
+                m_EndScratch.Clear();
+                foreach (Entity m in memo.Pending)
+                {
+                    if (m_Riders.TryGetValue(m, out Rider mr))
+                    {
+                        if (mr.State == CustodyState.DeckSeat)
+                            m_EndScratch.Add(m);
+                        else if (mr.Leaving || mr.HomeWait || !mr.Day)
+                        {
+                            m_EndScratch.Add(m);
+                            m_LunchPendingGone++;
+                        }
+                    }
+                    else if (!OnCustodyVehicle(m))
+                    {
+                        m_EndScratch.Add(m);
+                        m_LunchPendingGone++;
+                    }
+                }
+                foreach (Entity m in m_EndScratch)
+                    memo.Pending.Remove(m);
+            }
+            m_EndScratch.Clear();
         }
 
         /// <summary>Critique item 3 (the family deviation): a member the family lunch counted on that does not come (a refused join, or the
@@ -628,6 +672,7 @@ namespace SkiResortMod.Systems
                     foreach (Entity m in gone.Pending)
                         LunchSplit(gp, m, now);
                 }
+                PrunePending();
             }
             if (m_LunchEndedAt.Count > 0)
             {
@@ -717,7 +762,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>A lunch rider's release that never throws out of the lunch code (critique H2). If the release throws, the rider stays in
         /// the table (its seat keeps a load, so the seat is never deleted under it), is marked LunchStuck (no lunch code touches it again)
-        /// and the heal no longer keeps lunch-seat riders this load (SkiCustodyHeal.NoteLunchOff): its next pass releases it, then RiderLive
+        /// and the heal no longer keeps this rider (SkiCustodyHeal.NoteLunchOff, only this one): its next pass releases it, then RiderLive
         /// drops it from the table. True when released here.</summary>
         private bool ReleaseLunchRider(Rider r, string site)
         {
@@ -736,7 +781,7 @@ namespace SkiResortMod.Systems
                 {
                     r.LunchStuck = true;
                     m_LunchStuck++;
-                    World.GetExistingSystemManaged<SkiCustodyHeal>()?.NoteLunchOff();
+                    World.GetExistingSystemManaged<SkiCustodyHeal>()?.NoteLunchOff(r.Body);
                 }
                 return false;
             }
@@ -1018,7 +1063,8 @@ namespace SkiResortMod.Systems
 
         /// <summary>For the lunch job: <paramref name="present"/> the lunch skiers present now (the hidden walk in is over), citizen -> lodge
         /// and stay, only while the lunch break is on; <paramref name="ended"/> the lunches that ended in the last LunchEndedFrames (and the
-        /// adopted ones), citizen -> lodge, in both modes: the job removes the mod's own entries. Main thread, O(lunchers) every 64 frames.</summary>
+        /// adopted ones), citizen -> lodge, in both modes: the job removes the mod's own entries. Plus the custody sweep (fix check item 3):
+        /// custody riders off a lunch seat with lodge Null. Main thread, O(riders) every 64 frames while the sweep runs, else O(lunchers).</summary>
         internal void CopyLunching(NativeParallelHashMap<Entity, LunchPresent> present, NativeParallelHashMap<Entity, Entity> ended)
         {
             present.Clear();
@@ -1037,6 +1083,18 @@ namespace SkiResortMod.Systems
             foreach (KeyValuePair<Entity, LunchEndNote> kv in m_LunchEndedAt)
                 if (!present.ContainsKey(kv.Key))
                     ended.TryAdd(kv.Key, kv.Value.Lodge);
+            // fix check item 3: the custody sweep. Every custody rider off a lunch seat, lodge Null (any lodge): the job removes its entry
+            // when its citizen has no CurrentBuilding (LunchBufferRule.Ours). On always; off only in the window after the riders came back.
+            if (!m_SweepArmed && m_Riders.Count > 0)
+            {
+                m_SweepArmed = true;
+                m_SweepFrom = now;
+            }
+            if (!LunchBufferRule.Sweeps(on, m_SweepArmed, m_SweepFrom, now))
+                return;
+            foreach (Rider r in m_Riders.Values)
+                if (r.State != CustodyState.DeckSeat && r.Citizen != Entity.Null && !present.ContainsKey(r.Citizen))
+                    ended.TryAdd(r.Citizen, Entity.Null);
         }
 
         /// <summary>The lodges that hold a lunch seat (adopted from a save too): the lunch job sweeps their buffers even when SkiDaySystem does
@@ -1091,7 +1149,7 @@ namespace SkiResortMod.Systems
         private string LunchText() =>
             $"lunch {(LunchOn ? "on" : "off")}{(m_LunchFailed ? " (failed)" : "")}{(m_DevLunch != 0 ? $" (bridge mode {m_DevLunch})" : "")}: " +
             $"{AtLunchAll()} at lunch, {LunchesTodayAll()} lunches today; this load {m_LunchStarted} started ({m_LunchJoined} joined a family's, " +
-            $"{m_LunchJoinRefused} joins refused, {m_LunchSplits} family members left out), skipped {m_LunchSkipNoSeat} for no seat, " +
+            $"{m_LunchJoinRefused} joins refused, {m_LunchSplits} family members left out, {m_LunchPendingGone} went home first), skipped {m_LunchSkipNoSeat} for no seat, " +
             $"{m_LunchSkipNoLink} for no linked lodge, {m_LunchSkipGuard} for the day's end, {m_LunchSkipApart} for a family apart; ended " +
             $"{m_LunchEnded}: {m_LunchEndSkiOff} skied off, {m_LunchEndBase} to the base line, {m_LunchEndOther} to another lift, " +
             $"{m_LunchEndHome} home, {m_LunchEndRelease} released ({m_LunchForced} forced, {m_LunchWatchdogs} by the watchdog, {m_LunchDrained} " +
@@ -1101,7 +1159,7 @@ namespace SkiResortMod.Systems
         private string LunchJson() =>
             $"\"lunchOn\":{(LunchOn ? "true" : "false")},\"lunchFailed\":{(m_LunchFailed ? "true" : "false")},\"disabled\":{(m_Disabled ? "true" : "false")}," +
             $"\"atLunch\":{AtLunchAll()},\"lunchesToday\":{LunchesTodayAll()},\"lunchSeats\":{m_LunchSeats.Count},\"lunchStarted\":{m_LunchStarted}," +
-            $"\"lunchJoined\":{m_LunchJoined},\"lunchJoinRefused\":{m_LunchJoinRefused},\"lunchSplits\":{m_LunchSplits}," +
+            $"\"lunchJoined\":{m_LunchJoined},\"lunchJoinRefused\":{m_LunchJoinRefused},\"lunchSplits\":{m_LunchSplits},\"lunchPendingGone\":{m_LunchPendingGone}," +
             $"\"lunchSkipNoSeat\":{m_LunchSkipNoSeat},\"lunchSkipNoLink\":{m_LunchSkipNoLink},\"lunchSkipGuard\":{m_LunchSkipGuard}," +
             $"\"lunchSkipApart\":{m_LunchSkipApart},\"lunchEnded\":{m_LunchEnded},\"lunchEndSkiOff\":{m_LunchEndSkiOff},\"lunchEndBase\":{m_LunchEndBase}," +
             $"\"lunchEndOther\":{m_LunchEndOther},\"lunchEndHome\":{m_LunchEndHome},\"lunchEndRelease\":{m_LunchEndRelease},\"lunchForced\":{m_LunchForced}," +

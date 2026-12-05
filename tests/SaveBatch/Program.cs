@@ -12,6 +12,7 @@
 //   * SL-CL: ChangelogTests.
 //   * SL-R / SL-S: RulesStampTests (every release line against the table; the 1.0.2 rules stamp across saves).
 //   * SL-CV: CustodyVehicleTests (the 1.0.6 marker row; nonzero spares survive save + reload and the touch helpers).
+//   * SL-LU: LunchSaveTests (1.1 T351a: a lunch that ends within one job interval before a save leaves no entry after the load).
 //   * SL-LS: LiftServiceTests (the 1.1 lift service row; Close lift is bit 0, spares survive save + reload and the touch helper).
 //   * SL-TR: TrailLayoutTests (the 1.1 trail rows, the spare rule, ten trails saved / reloaded / deleted / undone).
 //   * SL-TS: TrailSnowLayoutTests (the 1.1 per-segment trail snow row 19 and its spare rule, T3).
@@ -48,6 +49,7 @@ namespace SaveBatch
             RulesStampTests.Run(Check, root);
             PassPlanTests.Run(Check, root);
             CustodyVehicleTests.Run(Check, root);
+            LunchSaveTests.Run(Check);
             LiftServiceTests.Run(Check);
             TrailLayoutTests.Run(Check, root);
             TrailSnowLayoutTests.Run(Check, root);
