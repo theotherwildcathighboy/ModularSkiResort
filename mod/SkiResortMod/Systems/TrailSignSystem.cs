@@ -19,6 +19,8 @@
 // CleanUpSystem; the new entities' Created / Updated give the first culling pass at PreCulling. Game mode only.
 // T324 (TrailSignSystem.Junctions.cs): junction sign gantries at the decision points (they replace the signpost there) and a status board
 // at each lift base with a live open / closed lamp; the lift lines feed the plan (signs keep clear of them).
+// T330: Options "Trail signs" (ShowTrailSigns) off removes every sign this system stands (T7 and T324) and plans nothing; on stands them
+// again from the trails (SignsWanted). One [option] line per switch.
 // Log discipline: one ARMED line per load, one [prefab] line, one [plan] line per re-plan that changed anything (+ one [junction] line), one
 // [cost] line per burst, at most one [lamp] line per minute, a one-shot "!!!" catch that turns the system off until the next load.
 
@@ -147,6 +149,7 @@ namespace SkiResortMod.Systems
             m_NextHeightS = m_Clock.Elapsed.TotalSeconds + HeightCheckS;
             StandingCount = 0;
             m_BurstOn = false;
+            m_SignsOff = false;   // a load with the option off logs its one [option] line again
             ResetJunctions();
         }
 
@@ -158,6 +161,8 @@ namespace SkiResortMod.Systems
             {
                 if (!m_Resolved)
                     Resolve();
+                if (!SignsWanted())
+                    return;
                 if (++m_Frame % CheckEveryFrames == 0)
                     CheckInputs();
                 if (m_Deletes.Count == 0 && m_Queue.Count == 0 && !JunctionBusy)
@@ -187,6 +192,60 @@ namespace SkiResortMod.Systems
                 m_Failed = true;
                 Mod.Log.Error($"TrailSigns !!! {ex.GetType().Name}: {ex.Message}; signs off until the next load\n{ex.StackTrace}");
             }
+        }
+
+        // ---------------------------------------------------------------------------------------------------------------- the option
+
+        private bool m_SignsOff;
+
+        /// <summary>T330, Options "Trail signs" (SkiResortSettings.ShowTrailSigns, read every frame). Off: once, every standing and queued
+        /// sign (trails, gantries, boards) is dropped and queued for removal, then only the removals run (MaxDeletesPerFrame) and nothing
+        /// is planned. On again: the next input check re-plans from nothing and stands every sign anew. The signs are never saved, so a
+        /// load with the option off stands none. False while off.</summary>
+        private bool SignsWanted()
+        {
+            bool show = Mod.Settings == null || Mod.Settings.ShowTrailSigns;
+            if (show)
+            {
+                if (m_SignsOff)
+                {
+                    m_SignsOff = false;
+                    m_InputHash = 0;   // the next check re-plans every trail, gantry and board
+                    m_Frame = CheckEveryFrames - 1;
+                    Mod.Log.Info("TrailSigns [option]: Trail signs on, standing the signs again from the trails");
+                }
+                return true;
+            }
+            if (!m_SignsOff)
+            {
+                m_SignsOff = true;
+                int before = m_Deletes.Count;
+                foreach (KeyValuePair<Entity, Standing> kv in m_Standing)
+                    Unstand(kv.Key, kv.Value);
+                m_Standing.Clear();
+                m_Queue.Clear();
+                foreach (GantryStanding g in m_Gantries.Values)
+                    UnstandGantry(g);
+                foreach (BoardStanding b in m_Boards.Values)
+                    UnstandBoard(b);
+                ResetJunctions();
+                m_InputHash = 0;
+                Mod.Log.Info($"TrailSigns [option]: Trail signs off, removing {m_Deletes.Count - before} sign(s) " +
+                             $"(at most {MaxDeletesPerFrame} per frame); nothing is planned while off");
+            }
+            if (m_Deletes.Count > 0)
+            {
+                long start = Stopwatch.GetTimestamp();
+                m_BurstOn = true;
+                DrainDeletes();
+                long ticks = Stopwatch.GetTimestamp() - start;
+                m_BurstFrames++;
+                m_BurstTicks += ticks;
+                m_BurstMaxTicks = Math.Max(m_BurstMaxTicks, ticks);
+            }
+            else if (m_BurstOn)
+                EndBurst();
+            return false;
         }
 
         // ---------------------------------------------------------------------------------------------------------------- prefabs

@@ -442,6 +442,17 @@ namespace SkiResortMod.Settings
                     "Each trail shows its snow: corduroy where it is groomed, packed snow elsewhere, a glaze where it is icy, and " +
                     "gaps where it is bare. Look only: snow, rating and upkeep do not change. Default on."
                 },
+                // Look only (1.1 T330). The signs are never saved: off removes them, on stands them again
+                {
+                    m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.ShowTrailSigns)),
+                    "Trail signs"
+                },
+                {
+                    m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.ShowTrailSigns)),
+                    "Signposts, boards, difficulty markers and edge poles along the trails, the sign gantries at trail junctions and the " +
+                    "status board at each lift. Off removes them all, on puts them back. Look only: snow, rating and upkeep do not change. " +
+                    "Default on."
+                },
                 // V2 A29: one global density over the per-kind spacings. The flags, not the count, decide snow and the bill
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.TrailPropDensityPct)),
