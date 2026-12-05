@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Headless test host for the painted panorama trail map (1.1 spike P0, docs research 1.1 PANORAMA-MAP-RESEARCH section 3.2):
+    mod/SkiResortMod/Systems/PanoramaRules.cs (view, progressive tables, march, light map, shade, strokes, azimuth score) driven over
+    float[] buffers, the input format the Corwen export drops into (Scene.cs), deterministic PNGs and the invariants of the spike.
+    Run from the ModularSkiResort root: see the one-line command in the Program.cs header (XML comments cannot hold a double dash).
+    Clone of tests/TrailBatch/TrailBatch.csproj: lives OUTSIDE mod/SkiResortMod (the mod csproj globs **/*.cs), LangVersion pinned to the
+    mod's 9.0, UnityMathematics.NoDeps 1.3.2 = the toolchain's com.unity.mathematics@1.3.2.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <RootNamespace>PanoramaBatch</RootNamespace>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <TieredPGO>true</TieredPGO>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <Compile Include="Scene.cs" />
+    <Compile Include="Fixture.cs" />
+    <Compile Include="Render.cs" />
+    <Compile Include="Labels.cs" />
+    <Compile Include="Png.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\PanoramaRules.cs" Link="PanoramaRules.cs" />
+    <!-- the forest cover (T337 ForestShares: one tree pass feeds the plan map's forest and the panorama's floor) and DistanceToSegment -->
+    <Compile Include="..\..\mod\SkiResortMod\Systems\TrailMapRules.cs" Link="TrailMapRules.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="UnityMathematics.NoDeps" Version="1.3.2" />
+  </ItemGroup>
+</Project>

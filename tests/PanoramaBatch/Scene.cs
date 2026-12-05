@@ -1,0 +1,341 @@
+// The panorama's input scene and its file format (spike P0). The fixture writer (Fixture.cs) and the Corwen export (bridge ops
+// heightsfile / treesfile + a cdp-eval of TrailMapState, a later slot) write the same files; Scene.Load reads both unchanged.
+// A scene folder holds:
+//   heights.json   {"format":"msr-heights-1","main":{grid},"backdrop":{grid}|null}; grid = {"file","minX","minZ","cellM","cols","rows",
+//                  "scale","offset"}: a raw little-endian ushort file, rows from the south (z ascending), columns from the west (x
+//                  ascending), height m = offset + scale x value (the game: TerrainHeightData scale / offset). "main" is the playable
+//                  ground around the resort at full resolution (3.5 m); "backdrop" a coarse wide grid (the game's backdrop heights).
+//   trees.csv      header x,z,y,crownW,height,state,kind; one row per tree: plan point (m), ground height (m), crown width and tree height
+//                  (m, the static search tree's Bounds3), Tree.m_State bits (Stump 0x10 and Collected 0x20 are skipped), kind c conifer,
+//                  b broadleaf, empty = guess by aspect (crown / height over 0.7 = broadleaf).
+//   state.json     TrailMapState as the hub binds it (contract 75): minX, minZ, sizeM, trails[] {name, band, trailKind, loop, widthM,
+//                  pts (map units, x right, y down, north up)}, lifts[] {name, x0, y0, x1, y1}. Other fields are ignored.
+//   extras.json    optional: buildings[] {name, kind lodge|station|hut|shop, x, z, w, d, h, angleDeg} (world m), trails[] with world
+//                  points {name, kind groomed|natural|glade|cattrack|bowl, band, widthM, loop, pts [x, z, ...]}, lifts[] {name, towers
+//                  [x, z, ...]} (tower plan points by lift name; synthesized when absent).
+// World axes are the game's: x east, z north, y up.
+
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Text.Json;
+using SkiResortMod.Systems;
+using Unity.Mathematics;
+
+namespace PanoramaBatch
+{
+    internal sealed class HeightGrid
+    {
+        public float MinX, MinZ, CellM;
+        public int Cols, Rows;
+        public float[] H;
+
+        public float MaxX => MinX + (Cols - 1) * CellM;
+        public float MaxZ => MinZ + (Rows - 1) * CellM;
+    }
+
+    internal struct TreeRow
+    {
+        public float X, Z, Y, CrownW, HeightM;
+        public int State;
+        public bool Broadleaf;
+    }
+
+    internal sealed class TrailIn
+    {
+        public string Name;
+        public byte Kind;   // PanoramaRules.Kind*
+        public int Band;    // 1 green .. 4 double black
+        public float WidthM;
+        public bool Loop;
+        public float2[] Pts;   // world plan points
+    }
+
+    internal sealed class LiftIn
+    {
+        public string Name;
+        public float2 Base, Top;
+        public float2[] Towers;   // null = synthesize
+    }
+
+    internal sealed class BuildingIn
+    {
+        public string Name, Kind;
+        public float X, Z, W, D, H, AngleDeg;
+    }
+
+    /// <summary>Heights for the rules: the main grid (bilinear), the backdrop outside it, a blend over FadeM at the main grid's edge.</summary>
+    internal struct Field : PanoramaRules.IHeightField
+    {
+        public float[] M;
+        public float MMinX, MMinZ, MInv, MCell;
+        public int MCols, MRows;
+        public float[] B;
+        public float BMinX, BMinZ, BInv;
+        public int BCols, BRows;
+        public float FadeM;
+
+        public static Field Of(HeightGrid main, HeightGrid back)
+        {
+            var f = new Field { FadeM = 200f };
+            if (main != null)
+            {
+                f.M = main.H; f.MMinX = main.MinX; f.MMinZ = main.MinZ; f.MCell = main.CellM; f.MInv = 1f / main.CellM; f.MCols = main.Cols; f.MRows = main.Rows;
+            }
+            if (back != null)
+            {
+                f.B = back.H; f.BMinX = back.MinX; f.BMinZ = back.MinZ; f.BInv = 1f / back.CellM; f.BCols = back.Cols; f.BRows = back.Rows;
+            }
+            return f;
+        }
+
+        private static float Bilin(float[] a, int cols, int rows, float gx, float gz)
+        {
+            gx = gx < 0f ? 0f : gx > cols - 1.001f ? cols - 1.001f : gx;
+            gz = gz < 0f ? 0f : gz > rows - 1.001f ? rows - 1.001f : gz;
+            int x0 = (int)gx, z0 = (int)gz;
+            float tx = gx - x0, tz = gz - z0;
+            int i = z0 * cols + x0;
+            float a0 = a[i] + (a[i + 1] - a[i]) * tx;
+            float a1 = a[i + cols] + (a[i + cols + 1] - a[i + cols]) * tx;
+            return a0 + (a1 - a0) * tz;
+        }
+
+        public float Backdrop(float x, float z) => B == null ? 0f : Bilin(B, BCols, BRows, (x - BMinX) * BInv, (z - BMinZ) * BInv);
+
+        public float Height(float x, float z)
+        {
+            if (M == null)
+                return Backdrop(x, z);
+            float gx = (x - MMinX) * MInv, gz = (z - MMinZ) * MInv;
+            if (gx < 0f || gz < 0f || gx > MCols - 1 || gz > MRows - 1)
+                return B == null ? Bilin(M, MCols, MRows, gx, gz) : Backdrop(x, z);
+            float hm = Bilin(M, MCols, MRows, gx, gz);
+            if (B == null)
+                return hm;
+            float edge = math.min(math.min(gx, gz), math.min(MCols - 1 - gx, MRows - 1 - gz)) * MCell;
+            if (edge >= FadeM)
+                return hm;
+            return math.lerp(Backdrop(x, z), hm, math.smoothstep(0f, FadeM, edge));
+        }
+
+        /// <summary>True inside the main grid (where the tree data and the fine light map live).</summary>
+        public bool InMain(float x, float z) => M != null && x >= MMinX && z >= MMinZ && x <= MMinX + (MCols - 1) * MCell && z <= MMinZ + (MRows - 1) * MCell;
+    }
+
+    internal sealed class Scene
+    {
+        public string Name;
+        public HeightGrid Main, Back;
+        public float2 BoxMin;
+        public float BoxSize;
+        public readonly List<TreeRow> Trees = new List<TreeRow>();
+        public readonly List<TrailIn> Trails = new List<TrailIn>();
+        public readonly List<LiftIn> Lifts = new List<LiftIn>();
+        public readonly List<BuildingIn> Buildings = new List<BuildingIn>();
+        public int TreesSkipped;
+
+        public Field Field() => PanoramaBatch.Field.Of(Main, Back);
+
+        // ---- load --------------------------------------------------------------------------------------------------------------------
+
+        public static Scene Load(string dir)
+        {
+            var s = new Scene { Name = Path.GetFileName(dir.TrimEnd('/', '\\')) };
+            using (var doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(dir, "heights.json"))))
+            {
+                JsonElement root = doc.RootElement;
+                if (root.GetProperty("format").GetString() != "msr-heights-1")
+                    throw new InvalidDataException("heights.json: format is not msr-heights-1");
+                s.Main = ReadGrid(dir, root.GetProperty("main"));
+                if (root.TryGetProperty("backdrop", out JsonElement b) && b.ValueKind == JsonValueKind.Object)
+                    s.Back = ReadGrid(dir, b);
+            }
+            ReadTrees(Path.Combine(dir, "trees.csv"), s);
+            ReadState(Path.Combine(dir, "state.json"), s);
+            string extras = Path.Combine(dir, "extras.json");
+            if (File.Exists(extras))
+                ReadExtras(extras, s);
+            return s;
+        }
+
+        private static HeightGrid ReadGrid(string dir, JsonElement e)
+        {
+            var g = new HeightGrid
+            {
+                MinX = e.GetProperty("minX").GetSingle(),
+                MinZ = e.GetProperty("minZ").GetSingle(),
+                CellM = e.GetProperty("cellM").GetSingle(),
+                Cols = e.GetProperty("cols").GetInt32(),
+                Rows = e.GetProperty("rows").GetInt32(),
+            };
+            float scale = e.GetProperty("scale").GetSingle(), offset = e.GetProperty("offset").GetSingle();
+            byte[] raw = File.ReadAllBytes(Path.Combine(dir, e.GetProperty("file").GetString()));
+            if (raw.Length != g.Cols * g.Rows * 2)
+                throw new InvalidDataException($"{e.GetProperty("file").GetString()}: {raw.Length} bytes, expected {g.Cols * g.Rows * 2}");
+            g.H = new float[g.Cols * g.Rows];
+            for (int i = 0; i < g.H.Length; i++)
+                g.H[i] = offset + scale * (ushort)(raw[2 * i] | raw[2 * i + 1] << 8);
+            return g;
+        }
+
+        private static void ReadTrees(string path, Scene s)
+        {
+            string[] lines = File.ReadAllLines(path);
+            string[] head = lines[0].Split(',');
+            int Col(string n) => Array.IndexOf(head, n);
+            int cx = Col("x"), cz = Col("z"), cy = Col("y"), cw = Col("crownW"), ch = Col("height"), cs = Col("state"), ck = Col("kind");
+            for (int i = 1; i < lines.Length; i++)
+            {
+                if (lines[i].Length == 0)
+                    continue;
+                string[] p = lines[i].Split(',');
+                float F(int c) => float.Parse(p[c], CultureInfo.InvariantCulture);
+                var t = new TreeRow { X = F(cx), Z = F(cz), Y = F(cy), CrownW = F(cw), HeightM = F(ch), State = cs >= 0 ? int.Parse(p[cs], CultureInfo.InvariantCulture) : 2 };
+                if ((t.State & 0x30) != 0 || !(t.HeightM > 0.5f))
+                {
+                    s.TreesSkipped++;
+                    continue;
+                }
+                string kind = ck >= 0 && ck < p.Length ? p[ck].Trim() : "";
+                t.Broadleaf = kind == "b" || (kind != "c" && t.CrownW / t.HeightM > 0.7f);
+                s.Trees.Add(t);
+            }
+        }
+
+        private static byte KindOfTrailKind(int k) => k switch
+        {
+            1 => PanoramaRules.KindGroomed,
+            2 => PanoramaRules.KindNatural,
+            3 => PanoramaRules.KindCatTrack,
+            4 => PanoramaRules.KindBowl,
+            _ => PanoramaRules.KindGroomed,   // a 1.0.x run area (0): groomed by default
+        };
+
+        private static byte KindOfName(string k) => k switch
+        {
+            "groomed" => PanoramaRules.KindGroomed,
+            "natural" => PanoramaRules.KindNatural,
+            "glade" => PanoramaRules.KindGlade,
+            "cattrack" => PanoramaRules.KindCatTrack,
+            "bowl" => PanoramaRules.KindBowl,
+            _ => PanoramaRules.KindGroomed,
+        };
+
+        /// <summary>A TrailMapState point (map units, y down) to the world (TrailMapRules.ToMap inverted).</summary>
+        public static float2 FromMap(float u, float v, float2 min, float size) =>
+            new float2(min.x + u / TrailMapRules.MapUnits * size, min.y + (1f - v / TrailMapRules.MapUnits) * size);
+
+        private static void ReadState(string path, Scene s)
+        {
+            using var doc = JsonDocument.Parse(File.ReadAllText(path));
+            JsonElement r = doc.RootElement;
+            s.BoxMin = new float2(r.GetProperty("minX").GetSingle(), r.GetProperty("minZ").GetSingle());
+            s.BoxSize = r.GetProperty("sizeM").GetSingle();
+            foreach (JsonElement t in r.GetProperty("trails").EnumerateArray())
+            {
+                var pts = new List<float2>();
+                JsonElement[] a = ToArray(t.GetProperty("pts"));
+                for (int i = 0; i + 1 < a.Length; i += 2)
+                    pts.Add(FromMap(a[i].GetSingle(), a[i + 1].GetSingle(), s.BoxMin, s.BoxSize));
+                s.Trails.Add(new TrailIn
+                {
+                    Name = t.GetProperty("name").GetString(),
+                    Kind = KindOfTrailKind(t.TryGetProperty("trailKind", out JsonElement tk) ? tk.GetInt32() : 0),
+                    Band = t.GetProperty("band").GetInt32(),
+                    WidthM = t.TryGetProperty("widthM", out JsonElement w) ? w.GetSingle() : 30f,
+                    Loop = t.TryGetProperty("loop", out JsonElement lp) && lp.GetBoolean(),
+                    Pts = pts.ToArray(),
+                });
+            }
+            foreach (JsonElement l in r.GetProperty("lifts").EnumerateArray())
+                s.Lifts.Add(new LiftIn
+                {
+                    Name = l.GetProperty("name").GetString(),
+                    Base = FromMap(l.GetProperty("x0").GetSingle(), l.GetProperty("y0").GetSingle(), s.BoxMin, s.BoxSize),
+                    Top = FromMap(l.GetProperty("x1").GetSingle(), l.GetProperty("y1").GetSingle(), s.BoxMin, s.BoxSize),
+                });
+        }
+
+        private static JsonElement[] ToArray(JsonElement e)
+        {
+            var list = new List<JsonElement>();
+            foreach (JsonElement x in e.EnumerateArray())
+                list.Add(x);
+            return list.ToArray();
+        }
+
+        private static float2[] Pairs(JsonElement e)
+        {
+            JsonElement[] a = ToArray(e);
+            var p = new float2[a.Length / 2];
+            for (int i = 0; i < p.Length; i++)
+                p[i] = new float2(a[2 * i].GetSingle(), a[2 * i + 1].GetSingle());
+            return p;
+        }
+
+        private static void ReadExtras(string path, Scene s)
+        {
+            using var doc = JsonDocument.Parse(File.ReadAllText(path));
+            JsonElement r = doc.RootElement;
+            if (r.TryGetProperty("buildings", out JsonElement bs))
+                foreach (JsonElement b in bs.EnumerateArray())
+                    s.Buildings.Add(new BuildingIn
+                    {
+                        Name = b.GetProperty("name").GetString(),
+                        Kind = b.GetProperty("kind").GetString(),
+                        X = b.GetProperty("x").GetSingle(),
+                        Z = b.GetProperty("z").GetSingle(),
+                        W = b.GetProperty("w").GetSingle(),
+                        D = b.GetProperty("d").GetSingle(),
+                        H = b.GetProperty("h").GetSingle(),
+                        AngleDeg = b.TryGetProperty("angleDeg", out JsonElement a) ? a.GetSingle() : 0f,
+                    });
+            if (r.TryGetProperty("trails", out JsonElement ts))
+                foreach (JsonElement t in ts.EnumerateArray())
+                    s.Trails.Add(new TrailIn
+                    {
+                        Name = t.GetProperty("name").GetString(),
+                        Kind = KindOfName(t.GetProperty("kind").GetString()),
+                        Band = t.GetProperty("band").GetInt32(),
+                        WidthM = t.GetProperty("widthM").GetSingle(),
+                        Loop = t.TryGetProperty("loop", out JsonElement lp) && lp.GetBoolean(),
+                        Pts = Pairs(t.GetProperty("pts")),
+                    });
+            if (r.TryGetProperty("lifts", out JsonElement ls))
+                foreach (JsonElement l in ls.EnumerateArray())
+                {
+                    string name = l.GetProperty("name").GetString();
+                    LiftIn lift = s.Lifts.Find(x => x.Name == name);
+                    if (lift != null && l.TryGetProperty("towers", out JsonElement tw))
+                        lift.Towers = Pairs(tw);
+                }
+        }
+
+        // ---- write (the fixture uses the same format the export will) -----------------------------------------------------------------
+
+        public static void WriteGrid(string dir, string file, HeightGrid g, float offset, float scale, Utf8JsonWriter j)
+        {
+            var raw = new byte[g.H.Length * 2];
+            for (int i = 0; i < g.H.Length; i++)
+            {
+                int v = (int)math.round((g.H[i] - offset) / scale);
+                ushort u = (ushort)math.clamp(v, 0, 65535);
+                raw[2 * i] = (byte)u;
+                raw[2 * i + 1] = (byte)(u >> 8);
+            }
+            File.WriteAllBytes(Path.Combine(dir, file), raw);
+            j.WriteStartObject();
+            j.WriteString("file", file);
+            j.WriteNumber("minX", g.MinX);
+            j.WriteNumber("minZ", g.MinZ);
+            j.WriteNumber("cellM", g.CellM);
+            j.WriteNumber("cols", g.Cols);
+            j.WriteNumber("rows", g.Rows);
+            j.WriteNumber("scale", scale);
+            j.WriteNumber("offset", offset);
+            j.WriteEndObject();
+        }
+    }
+}
