@@ -354,7 +354,7 @@ namespace SkiResortMod.Systems
                              $"{m_Boarded} boardings, {m_Laps} laps ({m_SkiLaps} skied down), {m_Leaving} leaving, {m_LeftDay} released at the end of their day " +
                              $"({m_SkiHome} at a run's end, {m_VisitsEnded} visits ended at the deadline), {m_Rerouted} rerouted, " +
                              $"{m_LateRideRefused} sent home from a line whose ride would end past closing + grace, {m_OffAtBase} off at the base (coming down); latest deadline " +
-                             $"{LatestDeadlineText(now)}; walking groups: {m_GroupSkipped} passed over at the intercept, {m_GroupReleased} released " +
+                             $"{LatestDeadlineText(now)}; walking groups: {m_GroupSkipped} passed over at the intercept (per pass; census: {CensusText()}), {m_GroupReleased} released " +
                              $"from custody; {m_DisembarkHealed} riders healed of Disembarking, {m_AssertBreaches} custody breaches; " +
                              $"{m_BacklogPasses} line passes over budget (carried to the next frame) at frame {now}");
             }
@@ -576,6 +576,7 @@ namespace SkiResortMod.Systems
             EntityManager em = EntityManager;
             uint now = m_Simulation.frameIndex;
             m_LodgeLift.Clear();
+            m_GroupPass.Clear();
             int taken = 0;
             using (NativeArray<Entity> citizens = m_Claimed.ToNativeArray(Allocator.Temp))
             {
@@ -592,7 +593,8 @@ namespace SkiResortMod.Systems
                         continue;
                     if (m_GroupGuard && InWalkingGroup(em, creature))
                     {
-                        m_GroupSkipped++;   // a family or a walker with a pet walks to the lodge as vanilla does (SkiRiderSystem.Group.cs)
+                        m_GroupSkipped++;   // per pass: a family or a walker with a pet walks to the lodge as vanilla does (SkiRiderSystem.Group.cs)
+                        InterceptGroup(creature, target.m_Target, now);   // T335: once per group and pass (SkiRiderSystem.Party.cs)
                         continue;
                     }
                     Entity lodge = target.m_Target;
@@ -628,6 +630,7 @@ namespace SkiResortMod.Systems
                     Hide(r);
                     m_DirtyLines.Add(lift);
                     m_Intercepted++;
+                    CensusSolo(creature);
                     taken++;
                 }
             }
@@ -755,7 +758,8 @@ namespace SkiResortMod.Systems
             $"\"visitsEnded\":{m_VisitsEnded},\"rerouted\":{m_Rerouted},\"lateRideRefused\":{m_LateRideRefused}," +
             $"\"closeApplied\":{m_CloseApplied},\"openApplied\":{m_OpenApplied}," +
             $"\"dayRiders\":{CountDay()},\"skiLaps\":{m_SkiLaps},\"skiing\":{m_OnCarrier.Count},\"skiHome\":{m_SkiHome},\"groupSkipped\":{m_GroupSkipped}," +
-            $"\"groupReleased\":{m_GroupReleased},\"disembarkHealed\":{m_DisembarkHealed},\"custodyBreaches\":{m_AssertBreaches},";
+            $"\"groupReleased\":{m_GroupReleased},\"disembarkHealed\":{m_DisembarkHealed},\"custodyBreaches\":{m_AssertBreaches}," +
+            CensusJson();
 
         private int CountDay()
         {

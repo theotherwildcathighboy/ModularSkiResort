@@ -176,6 +176,7 @@ namespace SkiResortMod.Systems
             m_GroupSkipped = m_GroupReleased = m_AssertBreaches = m_DisembarkHealed = 0;
             m_SeatsScanned = false;
             m_GroupLogged.Clear();
+            ForgetCensus();
             m_AssertLogged.Clear();   // m_GroupGuard stays: the dev A/B sets it in the menu, before the load adopts a save's riders
         }
 
