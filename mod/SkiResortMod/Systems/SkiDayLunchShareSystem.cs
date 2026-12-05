@@ -27,16 +27,19 @@
 // The lunch break (1.1 T351a, docs/research/1.1/T351-DESIGN.md section 5.1): this job is the ONLY writer of our lodges' LocationVisitor
 // buffers (gate LUNCHWRITE in tools/check-custody.js). Two more inputs from SkiRiderSystem.CopyLunching: the lunching map (citizen -> lodge
 // and stay: the custody skiers on a lodge's hidden lunch seat after their walk in) and the ended map (citizen -> lodge: lunches that just
-// ended, or adopted from a save). Critique M2: the mod removes only its own entries (added this load, or handed over as ended) and a foreign
-// entry only by vanilla's own rule (citizen gone, or inside another building) while on; off, a foreign entry gets exactly the 1.0.5 rule.
-// The text below is the r1 summary. One rule per entry, LunchBufferRule.Classify (pure,
-// ResortBatch LB-1..LB-6): a lunch skier here is kept; an entry whose citizen is gone or not inside (its CurrentBuilding is not this lodge:
-// an ended lunch, a save's leftover, the one-frame vanilla window) is removed; a claimed skier inside is kept while its own lunch clock says
-// "at lunch" (SkiLunchRules.ClockAtLunch, the same draw as the custody skiers; the 1.0.5 flat share when the lunch break is off); a town
-// visitor is kept. Then the adds: each lunch skier of the lodge not listed is added once per stay with vanilla's ParkVisitorCounter bump
-// (owner call 5), and a claimed skier inside that its rule keeps (the clock; the flat share when off, so switching off brings the 1.0.5
-// share back) is listed again while the lodge has a free seat (no bump). A mod-made entry is removed by the mod: vanilla removes only
-// entries of the citizen's CurrentBuilding (PIPELINE). The sweep lodges: a lodge that left the hand-over with a lunch entry still listed,
+// ended, or adopted from a save; lodge Null: the custody sweep, every custody rider off a lunch seat).
+// One rule per entry, LunchBufferRule.Classify (pure, ResortBatch LB-1..LB-8), the critique M2 rule:
+//   - a lunch skier here is kept (on only);
+//   - the mod's own entry is removed in both modes (LunchBufferRule.Ours: added this load, handed over as ended or adopted, or a custody
+//     rider with no CurrentBuilding: a lunch that ended in the last job interval before a save, fix check item 3), counted as Ended;
+//   - a foreign entry goes only by vanilla's own rule and only while on: its citizen is gone, or it is inside another building (Stale).
+//     An entry with no CurrentBuilding stays (vanilla's load cleanup keeps it too);
+//   - a claimed skier is kept while its lunch clock says "at lunch" (SkiLunchRules.ClockAtLunch, the custody draw) when on, by the 1.0.5
+//     flat share when off; a town visitor is kept. Off, every foreign entry gets exactly the 1.0.5 rule (LB-3, LB-8).
+// Then the adds (on only): each lunch skier of the lodge not listed is added once per stay with vanilla's ParkVisitorCounter bump (owner
+// call 5). The add-backs (on, and once in the first off pass after an on pass: LunchBufferRule.AddsBack): a claimed skier inside that its
+// rule keeps is listed again while the lodge has a free seat (no bump). Off all along, nothing is added: off is the 1.0.5 job. A mod-made
+// entry is removed by the mod: vanilla removes only entries of the citizen's CurrentBuilding (PIPELINE). The sweep lodges: a lodge that left the hand-over with a lunch entry still listed,
 // and every lodge with a lunch seat (adopted from a save too), stay in the job; it runs for them even before (or without) a hand-over,
 // so a save's lunch entries go at the first pass after the load. Nothing saved.
 // Logs: ARMED once per load (with the mode); a mode line when the lunch break is switched; "SkiDays [lunch] first pass" once per load;
@@ -764,9 +767,10 @@ namespace SkiResortMod.Systems
                         if (claimed)
                             st.Seen++;
                         bool lunchingHere = On && Lunching.TryGetValue(v, out LunchPresent lp) && lp.Lodge == lodge;
-                        bool ours = !lunchingHere && ((AddedStay.TryGetValue(v, out LunchPresent a0) && a0.Lodge == lodge) ||
-                                                      (Ended.TryGetValue(v, out Entity el) && el == lodge));
                         bool hasCb = CurrentBuildings.TryGetComponent(v, out CurrentBuilding cb);
+                        bool endedAny = Ended.TryGetValue(v, out Entity el);
+                        bool ours = LunchBufferRule.Ours(lunchingHere, AddedStay.TryGetValue(v, out LunchPresent a0) && a0.Lodge == lodge,
+                                                         endedAny && el == lodge, endedAny && el == Entity.Null && !hasCb);
                         bool inside = hasCb && cb.m_CurrentBuilding == lodge;
                         bool clock = On && claimed && SkiLunchRules.ClockAtLunch(v.Index, v.Version, Day, Minute);
                         bool flat = !On && claimed && SkiDayRules.LunchKeep(v.Index, v.Version, KeepPermille);

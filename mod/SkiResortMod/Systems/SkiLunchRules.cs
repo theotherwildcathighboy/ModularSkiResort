@@ -358,7 +358,7 @@ namespace SkiResortMod.Systems
     public static class LunchBufferRule
     {
         /// <summary>One entry. <paramref name="on"/>: the lunch break is on. <paramref name="lunchingHere"/>: its citizen is at lunch at this
-        /// lodge (in custody). <paramref name="ours"/>: the mod made this entry (a lunch added this load, or one just ended or adopted).
+        /// lodge (in custody). <paramref name="ours"/>: the mod made this entry (LunchBufferRule.Ours: a lunch added this load, one just ended or adopted, or a custody rider swept).
         /// <paramref name="citizenExists"/>: the citizen still has its Citizen component. <paramref name="hasBuilding"/>: it has a
         /// CurrentBuilding, <paramref name="inside"/>: that is this lodge. <paramref name="claimed"/>: a claimed day skier.
         /// <paramref name="clockAtLunch"/>: its lunch clock says "at lunch" (SkiLunchRules.ClockAtLunch). <paramref name="flatKeep"/>: the
@@ -397,5 +397,21 @@ namespace SkiResortMod.Systems
 
         /// <summary>The job adds back this pass: while on, and in the first off pass after an on pass (the 1.0.5 share restored once).</summary>
         public static bool AddsBack(bool on, bool lastPassOn) => on || lastPassOn;
+
+        /// <summary>Fix check item 3: how long after a load the custody sweep runs while the lunch break is off (from the first frame the
+        /// rider table holds riders again). On, it runs always.</summary>
+        public const uint LoadSweepFrames = 4096u;
+
+        /// <summary>The custody sweep runs: while on, or (off) inside LoadSweepFrames after the riders came back at a load.</summary>
+        public static bool Sweeps(bool on, bool armed, uint since, uint now) => on || (armed && (int)(now - since) < (int)LoadSweepFrames);
+
+        /// <summary>The entry is the mod's own (Classify's <paramref name="lunchingHere"/> wins): added here this load
+        /// (<paramref name="addedHere"/>), handed over as ended or adopted here (<paramref name="endedHere"/>), or (fix check item 3) its
+        /// citizen is a custody rider off every lunch seat with no CurrentBuilding (<paramref name="custodyOutside"/>, the sweep). Vanilla
+        /// lists a citizen only at its arrival in a building, and a custody rider is in no building. So such an entry can only be a lunch
+        /// entry whose end the job did not see: a lunch that ended within one job interval (64 frames) before a save. The save keeps the
+        /// entry, the load forgets the maps.</summary>
+        public static bool Ours(bool lunchingHere, bool addedHere, bool endedHere, bool custodyOutside) =>
+            !lunchingHere && (addedHere || endedHere || custodyOutside);
     }
 }
