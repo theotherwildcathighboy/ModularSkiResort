@@ -309,9 +309,16 @@ namespace SkiResortMod.Systems
         {
             public LWork W;
             public NativeArray<PanoramaState> S;
+            /// <summary>r10: the export's managed-run flags (XMarkManaged; not created in the shown panorama's chain), and the warm Run
+            /// (1: mark and return, nothing read).</summary>
+            public NativeArray<int> Managed;
+            public int Warm;
 
             public void Execute()
             {
+                XMarkManaged(Managed, XJobPrepare);
+                if (Warm != 0)
+                    return;
                 PanoramaState st = S[0];
                 PanoramaPlan.StepOf(ref W, ref st, PanoramaPlan.StepPrepare);   // SmoothTrails (T344), Prepare
                 S[0] = st;
@@ -352,9 +359,15 @@ namespace SkiResortMod.Systems
             public LWork W;
             public NativeArray<PanoramaState> S;
             public int Step;
+            /// <summary>r10: as PrepareJob's.</summary>
+            public NativeArray<int> Managed;
+            public int Warm;
 
             public void Execute()
             {
+                XMarkManaged(Managed, XJobStep);
+                if (Warm != 0)
+                    return;
                 PanoramaState st = S[0];
                 PanoramaPlan.StepOf(ref W, ref st, Step);
                 S[0] = st;

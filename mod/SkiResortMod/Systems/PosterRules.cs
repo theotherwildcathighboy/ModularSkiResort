@@ -169,9 +169,16 @@ namespace SkiResortMod.Systems
         public static readonly float3 Red = new float3(214, 48, 40);          // --hubDiffRed
         public static readonly float3 Route = new float3(240, 130, 20);       // --hubDiffRoute
         public static readonly float3 Black = new float3(14, 14, 18);         // --hubDiffBlack
+        public static readonly float3 DoubleBlack = new float3(0, 0, 0);      // --hubDiffDoubleBlack
         /// <summary>Alphas of the tokens with one: the name halo (--hubPanoHalo 0.62, raised for a print: the halo carries the text over a
         /// busy painting with no hover), the lift pill (--hubPanoPaper 0.95).</summary>
         public const float HaloAlpha = 0.85f, PillAlpha = 0.95f;
+        /// <summary>r10: the share bar's white edges (hub.module.scss .segBlack: --hubDiffEdgeSoft 0.55, 1 rem; .segDoubleBlack: --hubDiffEdge
+        /// 0.85, 2 rem), drawn over the segment's own fill as CSS draws a border over its background.</summary>
+        public const float EdgeSoftAlpha = 0.55f, EdgeAlpha = 0.85f;
+        /// <summary>r10: the map panel's share bar in rem (.mapShare height 6 rem, .mapShareSeg + .mapShareSeg margin 2 rem; the edges
+        /// 1 rem and 2 rem). The poster scales them by ShareH / ShareRem.</summary>
+        public const float ShareRem = 6f, ShareGapRem = 2f, EdgeSoftRem = 1f, EdgeRem = 2f;
 
         // ---- rating marks -----------------------------------------------------------------------------------------------------------------
 
@@ -415,17 +422,7 @@ namespace SkiResortMod.Systems
                 total += math.max(0, n);
             Rect(cmd, b.StatsX, sy, b.StatsX + b.ColW, sy + b.ShareH, Track);
             if (total > 0)
-            {
-                float x = b.StatsX;
-                for (int i = 0; i < f.ShareCounts.Count; i++)
-                {
-                    float wSeg = b.ColW * math.max(0, f.ShareCounts[i]) / total;
-                    if (wSeg <= 0f)
-                        continue;
-                    Rect(cmd, x, sy, x + wSeg, sy + b.ShareH, f.ShareColors[i]);
-                    x += wSeg;
-                }
-            }
+                ShareBar(cmd, f, b.StatsX, sy, b.ColW, b.ShareH, total);
             sy += b.ShareH + b.StatGap;
             float cellW = b.ColW / 4f;
             for (int r = 0; r < 2; r++)
@@ -501,6 +498,37 @@ namespace SkiResortMod.Systems
                 }
             }
             return shown;
+        }
+
+        /// <summary>r10: the share bar as the map panel draws it (hub.module.scss .mapShare): one segment per rating, its width by count, a
+        /// gap of the track between segments. Black (.segBlack) gets a soft white edge; double black (.segDoubleBlack) a wider, brighter edge
+        /// around a thin black core, so the two never read as one black run. Every other rating is a plain fill.</summary>
+        public static void ShareBar(List<float> cmd, Facts f, float x0, float y0, float w, float h, int total)
+        {
+            float u = h / ShareRem, gap = ShareGapRem * u;
+            int n = 0;
+            for (int i = 0; i < f.ShareCounts.Count; i++)
+                if (f.ShareCounts[i] > 0)
+                    n++;
+            float room = math.max(0f, w - gap * (n - 1));
+            float x = x0;
+            for (int i = 0; i < f.ShareCounts.Count; i++)
+            {
+                if (f.ShareCounts[i] <= 0)
+                    continue;
+                float wSeg = room * f.ShareCounts[i] / total;
+                float3 c = f.ShareColors[i];
+                Rect(cmd, x, y0, x + wSeg, y0 + h, c);
+                bool dbl = math.all(c == DoubleBlack), black = math.all(c == Black);
+                if (dbl || black)
+                {
+                    float e = (dbl ? EdgeRem : EdgeSoftRem) * u;
+                    Rect(cmd, x, y0, x + wSeg, y0 + h, White, dbl ? EdgeAlpha : EdgeSoftAlpha);
+                    if (wSeg > 2f * e)
+                        Rect(cmd, x + e, y0 + e, x + wSeg - e, y0 + h - e, c);
+                }
+                x += wSeg + gap;
+            }
         }
 
         // ---- over the painting: the compass and the screen picture's title plate ------------------------------------------------------------

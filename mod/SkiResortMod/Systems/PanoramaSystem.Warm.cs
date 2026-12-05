@@ -13,6 +13,9 @@
 //      so the first "Save as picture" of a process pays no first-use compile on a game frame. Same worker, after the list above.
 //   4. r9 (export hitch): the export threads' path too (Run closed over the jobs they run, the thread and crew methods, the native
 //      source and sink of the PNG writer). The threads compile what is left on their own time, never on a game frame.
+//   5. r10 (test slot 4 I: the first export of a game ran its probe, row passes and lettering as managed code, every later one Burst):
+//      after the compile, each job type the export threads Run is Run once with nothing to do, off the main thread, until all of them
+//      run Burst-compiled (PanoramaSystem.Export StartWarmRuns). The export's [cost] line carries the result ("warm: ...").
 
 using System;
 using System.Collections.Generic;
@@ -113,6 +116,9 @@ namespace SkiResortMod.Systems
                 {
                     s_WarmText = $"stopped after {n} method(s): {e.GetType().Name}: {e.Message} (the first build pays its first-use cost)";
                 }
+                // r10: then the export's job types Run once off the main thread, until they run Burst-compiled (its own BelowNormal thread;
+                // the export's [cost] line says what it saw)
+                StartWarmRuns();
             });
         }
 
@@ -131,7 +137,7 @@ namespace SkiResortMod.Systems
             {
                 "Export", "ExportStep", "RecordFrame", "StepAlloc", "StepFront", "StepSnapshot", "ScheduleTailJobs", "StepPaint", "StepLetter",
                 "StepFilter", "ReadLetters", "WriteDone", "CostLine", "FailExport", "CancelExport", "EndExport", "ReadFonts", "ScheduleChain",
-                "ScheduleFront", "ScheduleTail", "StartThread", "HandBack", "PaintThread", "BackThread", "RunRows",
+                "ScheduleFront", "ScheduleTail", "StartThread", "HandBack", "PaintThread", "BackThread", "RunRows", "ThreadModeText", "ManagedNames",
             };
             var hub = new HashSet<string> { "OnTrailMapExport", "ApplyTrailMapExport", "ExportOrderOf", "FactsOf", "Capitalized", "TrailMapExportChanged" };
             var list = new List<MethodBase>();
