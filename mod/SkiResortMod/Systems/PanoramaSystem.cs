@@ -6,7 +6,8 @@
 //   main thread, once per build: the hub's trails and lifts (Request) into the input lists, the grids sized, the jobs scheduled (no wait);
 //     when the chain is done: one SetPixelData of 4 MB + Apply (a GPU upload) and the overlay copied for the binding. Nothing per frame
 //     otherwise (one IsCompleted read while a build runs).
-//   worker threads: Heights (Burst, rows: TerrainUtils.SampleHeight into the main grid, box + 900 m, and the 32 m backdrop over the map),
+//   worker threads: Heights (Burst, rows: TerrainUtils.SampleHeight into the main grid, box + 900 m, and the 32 m backdrop over the map;
+//     T352c: plus WaterUtils.SampleDepth / SampleVelocity on the water readbacks: the grids hold the water surface, the water grids its code),
 //     Snapshot (Burst, one job: the static search tree over the main grid; trees by Tree / PrefabRef / Transform and the tree prefab's
 //     GrowthScaleData, buildings by Building / Transform / ObjectGeometryData; the only job that holds component lookups, on Dependency),
 //     then the pass jobs in order (single jobs for the scene steps, parallel rows / columns for the per-pixel ones), Pack (rows to RGBA).
@@ -181,6 +182,12 @@ namespace SkiResortMod.Systems
             [ReadOnly] public TerrainHeightData Height;
             public PanoGrid Main, Back;
             [NativeDisableParallelForRestriction] public NativeArray<float> M, B;
+            // T352c: the water depths (WaterSystem.GetSurfaceData) and the flow (GetVelocitiesSurfaceData; HasFlow 0 = no readback: all
+            // still), the sea level (HasSea 0 = no sea). M/B get the water SURFACE (terrain + depth), WM/WB the water code, WS the row stats.
+            [ReadOnly] public WaterSurfaceData<SurfaceWater> Water, Flow;
+            public int HasWater, HasFlow, HasSea;
+            public float SeaLevel;
+            [NativeDisableParallelForRestriction] public NativeArray<float> WM, WB, WS;
 
             public void Execute(int row)
             {
@@ -189,14 +196,44 @@ namespace SkiResortMod.Systems
                 int r = main ? row : row - Main.Rows;
                 if (r >= g.Rows)
                     return;
+                float wet = 0f, open = 0f, sea = 0f, speedSum = 0f, speedMax = 0f;
                 for (int c = 0; c < g.Cols; c++)
                 {
-                    float h = TerrainUtils.SampleHeight(ref Height, new float3(g.MinX + c * g.Cell, 0f, g.MinZ + r * g.Cell));
+                    var p = new float3(g.MinX + c * g.Cell, 0f, g.MinZ + r * g.Cell);
+                    float h = TerrainUtils.SampleHeight(ref Height, p);
+                    float code = 0f;
+                    if (HasWater != 0)
+                    {
+                        float depth = WaterUtils.SampleDepth(ref Water, p);
+                        if (depth > PanoramaRules.WaterMinDepthM)
+                        {
+                            float speed = HasFlow != 0 ? math.length(WaterUtils.SampleVelocity(ref Flow, p)) : 0f;
+                            code = PanoramaRules.WaterCode(depth, speed, h + depth, SeaLevel, HasSea != 0);
+                            h += depth;
+                            wet += 1f;
+                            open += code < 0f ? 1f : 0f;
+                            sea += HasSea != 0 && math.abs(h - SeaLevel) <= PanoramaRules.SeaBandM ? 1f : 0f;
+                            speedSum += speed;
+                            speedMax = math.max(speedMax, speed);
+                        }
+                    }
                     if (main)
+                    {
                         M[r * g.Cols + c] = h;
+                        WM[r * g.Cols + c] = code;
+                    }
                     else
+                    {
                         B[r * g.Cols + c] = h;
+                        WB[r * g.Cols + c] = code;
+                    }
                 }
+                int k = row * PanoField<PanoLF>.WaterStatStride;
+                WS[k] = wet;
+                WS[k + 1] = open;
+                WS[k + 2] = sea;
+                WS[k + 3] = speedSum;
+                WS[k + 4] = speedMax;
             }
         }
 
@@ -419,6 +456,7 @@ namespace SkiResortMod.Systems
         // ---- state ---------------------------------------------------------------------------------------------------------------------
 
         private TerrainSystem m_Terrain;
+        private WaterSystem m_Water;   // T352c: the water depths and flow (the heights pass)
         private Game.Objects.SearchSystem m_ObjectSearch;
         private Game.Net.SearchSystem m_NetSearch;
         private PrefabSystem m_PrefabSystem;
@@ -516,6 +554,7 @@ namespace SkiResortMod.Systems
         {
             base.OnCreate();
             m_Terrain = World.GetOrCreateSystemManaged<TerrainSystem>();
+            m_Water = World.GetOrCreateSystemManaged<WaterSystem>();
             m_ObjectSearch = World.GetOrCreateSystemManaged<Game.Objects.SearchSystem>();
             m_NetSearch = World.GetOrCreateSystemManaged<Game.Net.SearchSystem>();
             m_PrefabSystem = World.GetOrCreateSystemManaged<PrefabSystem>();
@@ -581,14 +620,15 @@ namespace SkiResortMod.Systems
         internal void BeginInput() => m_Next.Clear();
 
         /// <summary>One trail: its world plan points (a spine, or an outline when <paramref name="loop"/>), TrailRules.Trail* kind,
-        /// rating band, mean width (m), name and entity for the labels.</summary>
-        internal void AddTrail(float2[] pts, bool loop, int trailKind, int band, float widthM, string name, Entity entity)
+        /// rating band, mean width (m), name and entity for the labels. T352c: <paramref name="ink"/> the line's ink in the grading scheme in use
+        /// (PanoramaPasses.TrailInkOf, from the same class as the label mark: the hub's TrailMarkAndInk).</summary>
+        internal void AddTrail(float2[] pts, bool loop, int trailKind, int band, float widthM, string name, Entity entity, int ink)
         {
             if (pts == null || pts.Length < 2)
                 return;
             int kind = trailKind == TrailRules.TrailNatural ? PanoramaRules.SwathNatural : trailKind == TrailRules.TrailCatTrack ? PanoramaRules.SwathCatTrack
                 : trailKind == TrailRules.TrailBowl ? PanoramaRules.SwathBowl : PanoramaRules.SwathGroomed;   // a 1.0.x run area: groomed (Scene.cs)
-            m_Next.Trails.Add(new PanoTrail { First = m_Next.Pts.Count, Count = pts.Length, Kind = kind, Band = band, Loop = loop ? 1 : 0, WidthM = loop ? 0f : widthM });
+            m_Next.Trails.Add(new PanoTrail { First = m_Next.Pts.Count, Count = pts.Length, Kind = kind, Band = band, Loop = loop ? 1 : 0, WidthM = loop ? 0f : widthM, Ink = ink });
             m_Next.Pts.AddRange(pts);
             m_Next.TrailNames.Add(name ?? "");
             m_Next.TrailEntities.Add(entity);
@@ -684,6 +724,7 @@ namespace SkiResortMod.Systems
                     Mix(t.Loop);
                     Mix(t.WidthM);
                     Mix(t.Count);
+                    Mix(t.Ink);   // T352c: a grading scheme switch repaints the lines
                 }
                 foreach (float2 p in i.Pts)
                 {
@@ -813,12 +854,33 @@ namespace SkiResortMod.Systems
             l.F.HasM = 1;
             l.F.HasB = 1;
             l.F.FadeM = 200f;
+            // T352c: the water (the Plan view's read, TrailMapReliefSystem): depths and flow from the CPU readbacks, their writers' deps
+            // into Heights, Heights registered as their reader. No readback (a load in progress): no water this build, never a stall.
+            WaterSurfaceData<SurfaceWater> water = m_Water.GetSurfaceData(out JobHandle waterDeps);
+            WaterSurfaceData<SurfaceWater> flow = m_Water.GetVelocitiesSurfaceData(out JobHandle flowDeps);
+            bool hasWater = water.isCreated, hasFlow = hasWater && flow.isCreated;
+            float seaLevel = m_Water.SeaLevel;
+            l.F.WM.Resize(hasWater ? main.Cols * main.Rows : 0);
+            l.F.WB.Resize(hasWater ? back.Cols * back.Rows : 0);
+            l.F.WS.Resize((main.Rows + back.Rows) * PanoField<PanoLF>.WaterStatStride);
+            l.F.HasW = hasWater ? 1 : 0;
             state[0] = new PanoramaState { AzDeg = ViewAzimuth(inp), Width = w, Height = ht, AreaGiven = inp.AreaGiven ? 1 : 0, AreaSummit = inp.AreaSummit, AreaBase = inp.AreaBase };
             AWork a = Arrays(ref l, true);
 
             JobHandle h = new StampJob { T = stamps, K = 0 }.Schedule();
-            JobHandle heights = new HeightsJob { Height = hd, Main = main, Back = back, M = a.F.M.A, B = a.F.B.A }.Schedule(main.Rows + back.Rows, 8, h);
+            if (hasWater)
+                h = JobHandle.CombineDependencies(h, waterDeps, hasFlow ? flowDeps : default);
+            JobHandle heights = new HeightsJob
+            {
+                Height = hd, Main = main, Back = back, M = a.F.M.A, B = a.F.B.A,
+                Water = water, Flow = hasFlow ? flow : water, HasWater = hasWater ? 1 : 0, HasFlow = hasFlow ? 1 : 0,
+                HasSea = seaLevel > 0f ? 1 : 0, SeaLevel = seaLevel, WM = a.F.WM.A, WB = a.F.WB.A, WS = a.F.WS.A,
+            }.Schedule(main.Rows + back.Rows, 8, h);
             m_Terrain.AddCPUHeightReader(heights);
+            if (hasWater)
+                m_Water.AddSurfaceReader(heights);
+            if (hasFlow)
+                m_Water.AddVelocitySurfaceReader(heights);
             h = new StampJob { T = stamps, K = 1 }.Schedule(heights);
             NativeQuadTree<Entity, QuadTreeBoundsXZ> search = m_ObjectSearch.GetStaticSearchTree(readOnly: true, out JobHandle searchDeps);
             NativeQuadTree<Entity, QuadTreeBoundsXZ> netSearch = m_NetSearch.GetNetSearchTree(readOnly: true, out JobHandle netDeps);
@@ -930,8 +992,29 @@ namespace SkiResortMod.Systems
                 $"{Tag} [cost] built {Px} px at az {st.AzDeg:F0}: {m_L.InTrees.L.Length} trees read ({st.TreesSuppressed} cut, {st.FillersAdded} fillers, {st.TreesDrawn} drawn), ") +
                 FormattableString.Invariant($"{m_L.Buildings.L.Length} buildings, {RoadCount()} road edges, {m_L.Trails.L.Length} trails, {m_L.Lifts.L.Length} lifts; ") +
                 FormattableString.Invariant($"worker ms: {stages}; wall {Ms(m_Stamps[s_Stages.Length] - m_Stamps[0]):F0} ms over {UnityEngine.Time.frameCount - m_InFlightFrame} frame(s); ") +
-                FormattableString.Invariant($"main thread: schedule {m_ScheduleMs:F2} ms, upload {uploadMs:F2} ms") + PrepText());
+                FormattableString.Invariant($"main thread: schedule {m_ScheduleMs:F2} ms, upload {uploadMs:F2} ms") + WaterText(ref m_L) + PrepText());
             LogWarm();
+        }
+
+        /// <summary>T352c: the main grid's water for the [cost] line (HeightsJob's row stats): wet cells, open ones, sea ones, the flow speed
+        /// mean and max over the wet cells (the bridge's calibration of PanoramaRules.WaterOpenSpeed), the sea level. "" without water.</summary>
+        private string WaterText(ref LWork l)
+        {
+            if (l.F.HasW == 0)
+                return "; water: no readback";
+            int n = PanoField<PanoLF>.WaterStatStride;
+            if (l.F.WS.L.Length < l.F.MG.Rows * n)
+                return "";
+            float wet = 0f, open = 0f, sea = 0f, sum = 0f, max = 0f;
+            for (int r = 0; r < l.F.MG.Rows; r++)
+            {
+                wet += l.F.WS.L[r * n];
+                open += l.F.WS.L[r * n + 1];
+                sea += l.F.WS.L[r * n + 2];
+                sum += l.F.WS.L[r * n + 3];
+                max = math.max(max, l.F.WS.L[r * n + 4]);
+            }
+            return FormattableString.Invariant($"; water: {wet:F0} of {l.F.MG.Cols * l.F.MG.Rows} cells ({open:F0} open, {sea:F0} sea), speed mean {(wet > 0f ? sum / wet : 0f):F2} max {max:F2}, sea level {m_Water.SeaLevel:F1} m");
         }
 
         // ---- buffers, prefabs, the texture ---------------------------------------------------------------------------------------------
@@ -956,7 +1039,7 @@ namespace SkiResortMod.Systems
         /// <summary>One buffer set, every list empty (each pass sizes its own).</summary>
         private static LWork NewWork() => new LWork
             {
-                F = new PanoField<PanoLF> { M = LF(), B = LF() },
+                F = new PanoField<PanoLF> { M = LF(), B = LF(), WM = LF(), WB = LF(), WS = LF() },
                 InTrees = LI<PanoTree>(), Trails = LI<PanoTrail>(), Pts = LI<float2>(), Lifts = LI<PanoLift>(), Buildings = LI<PanoBuilding>(),
                 Content = LI<PanoContent>(), Stations = LI<PanoStation>(), Towers = LI<float2>(), Trees = LI<PanoTree>(),
                 TrailLenM = LF(), TrailBox = LF(), RGroomed = LF(), RNatural = LF(), RBowl = LF(), RId = LF(), Keep = LF(), Cover = LF(), Stand = LF(),
@@ -978,7 +1061,8 @@ namespace SkiResortMod.Systems
         /// runs); false: the lists as they are now (r9: the export's threads take a view after each stage; Run does not patch deferred arrays).</summary>
         private static AWork Arrays(ref LWork l, bool d) => new AWork
         {
-            F = new PanoField<PanoAF> { M = AF(l.F.M, d), B = AF(l.F.B, d), MG = l.F.MG, BG = l.F.BG, HasM = l.F.HasM, HasB = l.F.HasB, FadeM = l.F.FadeM },
+            F = new PanoField<PanoAF> { M = AF(l.F.M, d), B = AF(l.F.B, d), WM = AF(l.F.WM, d), WB = AF(l.F.WB, d), WS = AF(l.F.WS, d), MG = l.F.MG, BG = l.F.BG,
+                HasM = l.F.HasM, HasB = l.F.HasB, HasW = l.F.HasW, FadeM = l.F.FadeM },
             InTrees = AI(l.InTrees, d), Trails = AI(l.Trails, d), Pts = AI(l.Pts, d), Lifts = AI(l.Lifts, d), Buildings = AI(l.Buildings, d),
             Content = AI(l.Content, d), Stations = AI(l.Stations, d), Towers = AI(l.Towers, d), Trees = AI(l.Trees, d),
             TrailLenM = AF(l.TrailLenM, d), TrailBox = AF(l.TrailBox, d), RGroomed = AF(l.RGroomed, d), RNatural = AF(l.RNatural, d), RBowl = AF(l.RBowl, d),
@@ -1036,7 +1120,7 @@ namespace SkiResortMod.Systems
 
         private static void Visit<V>(ref LWork l, ref V v) where V : struct, IListVisitor
         {
-            v.On(l.F.M.L); v.On(l.F.B.L);
+            v.On(l.F.M.L); v.On(l.F.B.L); v.On(l.F.WM.L); v.On(l.F.WB.L); v.On(l.F.WS.L);
             v.On(l.InTrees.L); v.On(l.Trails.L); v.On(l.Pts.L); v.On(l.Lifts.L); v.On(l.Buildings.L);
             v.On(l.Content.L); v.On(l.Stations.L); v.On(l.Towers.L); v.On(l.Trees.L);
             v.On(l.TrailLenM.L); v.On(l.TrailBox.L); v.On(l.RGroomed.L); v.On(l.RNatural.L); v.On(l.RBowl.L); v.On(l.RId.L); v.On(l.Keep.L);

@@ -510,11 +510,46 @@ namespace SkiResortMod.Systems
         public const float TrailDashOnKl = 6f, TrailDashPeriodKl = 10f;
         public static readonly float3 TrailHalo = new float3(250f, 251f, 253f);
 
-        /// <summary>A trail's ink by rating band: 1 green, 2 blue, else black.</summary>
-        public static float3 TrailInk(int band) => band == 1 ? new float3(31f, 154f, 76f) : band == 2 ? new float3(31f, 95f, 200f) : new float3(14f, 14f, 18f);
+        /// <summary>The trail inks (BakeLines passes 1..InkCount): InkGreen, InkBlue, InkBlack (the North American three), then the European
+        /// grading's own InkRed and InkRoute (T352c). Black and route lines are dashed (InkDashed).</summary>
+        public const int InkGreen = 1, InkBlue = 2, InkBlack = 3, InkRed = 4, InkRoute = 5, InkCount = 5;
 
-        /// <summary>The ink stroke a band paints in (BakeLines passes 1 green, 2 blue, 3 black; TrailInk(InkClass(band)) is its color).</summary>
-        public static int InkClass(int band) => band == 1 ? 1 : band == 2 ? 2 : 3;
+        /// <summary>A trail's ink color: 1 green, 2 blue, 4 red, 5 route orange, else black. Each is the label mark's class color
+        /// (PosterRules.MarkColor) a little deeper, so a thin line on snow reads the same class as its mark.</summary>
+        public static float3 TrailInk(int ink) => ink == InkGreen ? new float3(31f, 154f, 76f) : ink == InkBlue ? new float3(31f, 95f, 200f)
+            : ink == InkRed ? new float3(200f, 38f, 34f) : ink == InkRoute ? new float3(232f, 118f, 14f) : new float3(14f, 14f, 18f);
+
+        /// <summary>The North American ink of a rating band (BakeLines passes 1 green, 2 blue, 3 black; TrailInk(InkClass(band)) is its
+        /// color). A trail record without an ink (PanoTrail.Ink 0: a host scene) paints this.</summary>
+        public static int InkClass(int band) => band == 1 ? InkGreen : band == 2 ? InkBlue : InkBlack;
+
+        /// <summary>T352c: the ink of a trail in the grading scheme in use, from the SAME inputs as its label mark (the hub's
+        /// TrailMarkAndInk: PosterRules.MarkShape / MarkColor(band, euClass, eu) with euClass = DisplayUnits.EuClassOf(band, crux grade)).
+        /// North American by band (InkClass). European by class: 1 green, 2 blue, 3 red, 4 black, 5 the ski route; Flat or unknown black.
+        /// PanoramaBatch PB-ink checks every band x class x scheme against MarkColor and the painted lines of a scene in both schemes.</summary>
+        public static int TrailInkOf(int band, int euClass, bool eu)
+        {
+            if (!eu)
+                return InkClass(band);
+            switch (euClass)
+            {
+                case 1: return InkGreen;
+                case 2: return InkBlue;
+                case 3: return InkRed;
+                case 5: return InkRoute;
+                default: return InkBlack;
+            }
+        }
+
+        /// <summary>The ink a trail record paints: its own (the hub's scheme-aware TrailInkOf), else its band's North American ink.</summary>
+        public static int InkOf(in PanoTrail t) => t.Ink > 0 ? t.Ink : InkClass(t.Band);
+
+        /// <summary>Black and the ski route are dashed lines (black: apart from the lift lines; route: an unpatrolled route on a European map).</summary>
+        public static bool InkDashed(int ink) => ink == InkBlack || ink == InkRoute;
+
+        /// <summary>T352c: water coverage (PanoField.WaterCoverAt) above which no filler tree or frame group is placed, and above which no
+        /// tree or building is drawn (the game's trees and buildings stand on land; a shore object keeps its place).</summary>
+        public const float WaterNoFillerCover = 0.02f, WaterNoObjectCover = 0.5f;
 
         /// <summary>T352b: appends to <paramref name="dst"/> the inked line of the raw screen samples src[at + InkStride * i], i in 0 .. n
         /// (PanoramaRules.InkStride, in order along the line): resampled every <paramref name="stepPx"/> of screen arc, then smoothed by
@@ -599,6 +634,8 @@ namespace SkiResortMod.Systems
     {
         public int First, Count, Kind, Band, Loop;
         public float WidthM;
+        /// <summary>T352c: the line's ink in the grading scheme in use (PanoramaPasses.TrailInkOf); 0 = the band's North American ink.</summary>
+        public int Ink;
     }
 
     /// <summary>A lift: base and top (plan), its tower points in Pts (TowerCount -1 = none: synthesized), and the prepared towers
@@ -717,6 +754,50 @@ namespace SkiResortMod.Systems
 
         /// <summary>True inside the main grid (where the tree data and the fine light map live).</summary>
         public bool InMain(float x, float z) => HasM != 0 && x >= MG.MinX && z >= MG.MinZ && x <= MG.MinX + (MG.Cols - 1) * MG.Cell && z <= MG.MinZ + (MG.Rows - 1) * MG.Cell;
+
+        // ---- T352c: water (PanoramaRules water section) ------------------------------------------------------------------------------------
+
+        /// <summary>The water codes on the main and the backdrop grid (their geometry; PanoramaRules.WaterCode), and per height-grid row
+        /// WaterStatStride stats for the [cost] line (HeightsJob: water cells, open cells, sea cells, speed sum, speed max). HasW 0: no water
+        /// data (the grids empty, Water is 0 everywhere).</summary>
+        public TF WM, WB, WS;
+        public int HasW;
+        public const int WaterStatStride = 5;
+
+        private static float2 WaterBilin(ref TF a, int cols, int rows, float gx, float gz)
+        {
+            gx = gx < 0f ? 0f : gx > cols - 1.001f ? cols - 1.001f : gx;
+            gz = gz < 0f ? 0f : gz > rows - 1.001f ? rows - 1.001f : gz;
+            int x0 = (int)gx, z0 = (int)gz;
+            int i = z0 * cols + x0;
+            return PanoramaRules.WaterBilin(a.Get(i), a.Get(i + 1), a.Get(i + cols), a.Get(i + cols + 1), gx - x0, gz - z0);
+        }
+
+        private float2 WaterBack(float x, float z) => HasB == 0 ? float2.zero : WaterBilin(ref WB, BG.Cols, BG.Rows, (x - BG.MinX) * (1f / BG.Cell), (z - BG.MinZ) * (1f / BG.Cell));
+
+        /// <summary>Water at a plan point: x = depth (m), y = the depth of its open part (PanoramaRules.WaterBilin). The main grid, the
+        /// backdrop outside it, the same FadeM blend at the main grid's edge as Height.</summary>
+        public float2 Water(float x, float z)
+        {
+            if (HasW == 0)
+                return float2.zero;
+            if (HasM == 0)
+                return WaterBack(x, z);
+            float inv = 1f / MG.Cell;
+            float gx = (x - MG.MinX) * inv, gz = (z - MG.MinZ) * inv;
+            if (gx < 0f || gz < 0f || gx > MG.Cols - 1 || gz > MG.Rows - 1)
+                return HasB == 0 ? WaterBilin(ref WM, MG.Cols, MG.Rows, gx, gz) : WaterBack(x, z);
+            float2 wm = WaterBilin(ref WM, MG.Cols, MG.Rows, gx, gz);
+            if (HasB == 0)
+                return wm;
+            float edge = math.min(math.min(gx, gz), math.min(MG.Cols - 1 - gx, MG.Rows - 1 - gz)) * MG.Cell;
+            if (edge >= FadeM)
+                return wm;
+            return math.lerp(WaterBack(x, z), wm, math.smoothstep(0f, FadeM, edge));
+        }
+
+        /// <summary>The water coverage 0..1 at a plan point (PanoramaRules.WaterCover of Water: the soft shore).</summary>
+        public float WaterCoverAt(float x, float z) => HasW == 0 ? 0f : PanoramaRules.WaterCover(Water(x, z).x);
     }
 
     /// <summary>Every buffer of one panorama build and the passes over them. The game instantiates it twice (NativeList wrappers for the
@@ -1259,6 +1340,8 @@ namespace SkiResortMod.Systems
                         TrailAt(st, x, z, out float g, out float nat, out float bowl, out _);
                         if (g + nat + bowl > 0.02f)
                             continue;
+                        if (F.WaterCoverAt(x, z) > PanoramaPasses.WaterNoFillerCover)
+                            continue;   // T352c: no filler on water (a lake is never painted as land)
                         bool onLift = false;
                         for (int l = 0; l < Lifts.Count; l++)
                             onLift |= TrailMapRules.DistanceToSegment(new float2(x, z), Lifts.Get(l).Base, Lifts.Get(l).Top) < 8f;
@@ -1772,9 +1855,15 @@ namespace SkiResortMod.Systems
                     float farCover = (1f - math.smoothstep(line - 80f, line + 80f, hh)) * math.smoothstep(0.35f, 0.6f, PanoramaRules.Noise(x / 380f, z / 380f, 42u));
                     cover = math.lerp(cover, farCover * 0.9f, far);
                 }
+                // T352c: water (PanoramaRules water section): no forest, stand or canopy on it
+                float2 wat = F.Water(x, z);
+                float water = F.HasW != 0 ? PanoramaRules.WaterCover(wat.x) : 0f;
+                float dry = 1f - water;
+                cover *= dry;
+                float stand = far < 1f ? StandAt(st, x, z) * dry : 0f;
                 float canopy = 0f, standShadow = 0f;
-                if (far < 1f && (cover > 0.02f || StandAt(st, x, z) > 0.02f))
-                    canopy = Canopy(st, x, z, toSun);
+                if (far < 1f && (cover > 0.02f || stand > 0.02f))
+                    canopy = Canopy(st, x, z, toSun) * dry;
                 if (far < 1f && cover < 0.9f)
                 {
                     float ser = 0.75f + 0.5f * PanoramaRules.Noise(x / 7f, z / 7f, 13u);
@@ -1782,8 +1871,11 @@ namespace SkiResortMod.Systems
                         standShadow = math.max(standShadow, math.smoothstep(0.35f, 0.7f, CoverAt(st, x + toSun.x * t, z + toSun.y * t)) * (1f - 0.35f * t / PanoramaRules.StandShadowM));
                 }
                 CanopyPx.Set(i, canopy);
-                float sparse = PanoramaRules.Sparse(PanoramaRules.Noise(x / 70f, z / 70f, 19u)) * (1f - far);
+                float sparse = PanoramaRules.Sparse(PanoramaRules.Noise(x / 70f, z / 70f, 19u)) * (1f - far) * dry;
                 SparsePx.Set(i, sparse);
+                float wind = 0f, glint = 0f;
+                if (water > 0f)
+                    PanoramaRules.WaterStreaks(v, x, z, out wind, out glint);
                 var s = new PanoramaRules.Surface
                 {
                     Tone = L.Tone,
@@ -1793,7 +1885,7 @@ namespace SkiResortMod.Systems
                     Bounce = L.Bounce,
                     HeightShare = math.saturate((hh - st.HLo) / range),
                     Cover = cover,
-                    Stand = far < 1f ? StandAt(st, x, z) : 0f,
+                    Stand = stand,
                     Scallop = PanoramaRules.Noise(x / 12f, z / 12f, 31u) * 0.6f + PanoramaRules.Noise(x / 30f, z / 30f, 32u) * 0.4f,
                     ConiferShare = far < 1f ? ConiferShareAt(st, x, z) : 0f,
                     Groomed = g,
@@ -1812,6 +1904,12 @@ namespace SkiResortMod.Systems
                     Crag = PanoramaRules.Noise(x / 34f, z / 34f, 6u) * 0.7f + PanoramaRules.Noise(x / 11f, z / 11f, 7u) * 0.3f,
                     Rib = L.SlopeDeg < PanoramaRules.RockFromDeg - 6f ? default : math.lerp(PanoramaRules.CragRib(u, vv, math.dot(toSun, new float2(fall.y, -fall.x))),
                         PanoramaRules.CragRib(u1, v1, math.dot(toSun, new float2(fall.y, -fall.x))), fw),
+                    Water = water,
+                    WaterOpen = water > 0f ? PanoramaRules.WaterOpenShare(wat) : 0f,
+                    WaterDeep = water > 0f ? PanoramaRules.WaterDeepShare(wat.x) : 0f,
+                    WindStreak = wind,
+                    Glint = glint,
+                    WaterFar = water > 0f ? PanoramaRules.WaterFarShare(d, dMax) : 0f,
                 };
                 Img.Set(i, PanoramaRules.GroundColor(s));
             }
@@ -1995,7 +2093,7 @@ namespace SkiResortMod.Systems
                 float ds = Depth.Get(j);
                 if (PanoramaRules.IsSky(ds) || ds > beyond)
                     continue;
-                float cs = CoverAt(st, Wx.Get(j), Wz.Get(j)) * (1f - GPx.Get(j));
+                float cs = CoverAt(st, Wx.Get(j), Wz.Get(j)) * (1f - GPx.Get(j)) * (1f - F.WaterCoverAt(Wx.Get(j), Wz.Get(j)));   // T352c: none on water
                 cs += (PanoramaRules.Noise(x / 2.3f, y / 1.7f, 17u) - 0.5f) * 0.45f;
                 float a = math.smoothstep(0.50f, 0.55f, cs) * PanoramaRules.FloorAlpha * (1f - PanoramaRules.SparseFloor * SparsePx.Get(j));
                 if (a <= 0f)
@@ -2020,6 +2118,8 @@ namespace SkiResortMod.Systems
         {
             if (ForestAt(st, c.x, c.y) > 0.5f)
                 return false;
+            if (F.WaterCoverAt(c.x, c.y) > PanoramaPasses.WaterNoFillerCover)
+                return false;   // T352c: no frame group on water
             for (int k = 0; k < 9; k++)
             {
                 float2 q = k == 0 ? c : c + new float2(math.cos(k * 0.785f), math.sin(k * 0.785f)) * clear;
@@ -2444,6 +2544,8 @@ namespace SkiResortMod.Systems
             {
                 PanoTree t = Trees.Get(i);
                 float2 tp = TreePos(t, i);
+                if (F.WaterCoverAt(tp.x, tp.y) > PanoramaPasses.WaterNoObjectCover)
+                    continue;   // T352c: no tree on water
                 float3 s = PanoramaRules.Project(ref FTab, ref CTab, v, tp.x, tp.y, t.Broadleaf != 0 ? F.Height(tp.x, tp.y) : t.Y);
                 if (s.x < -20f || s.x > w + 20f || s.y < 0f || s.y > h + (t.Fg != 0 ? 0.3f * h : 30f))
                     continue;
@@ -2454,6 +2556,8 @@ namespace SkiResortMod.Systems
             for (int b = 0; b < Buildings.Count; b++)
             {
                 PanoBuilding bi = Buildings.Get(b);
+                if (F.WaterCoverAt(bi.X, bi.Z) > PanoramaPasses.WaterNoObjectCover)
+                    continue;   // T352c: no building on water
                 float3 s = PanoramaRules.Project(ref FTab, ref CTab, v, bi.X, bi.Z, F.Height(bi.X, bi.Z));
                 if (PointVisible(v, s))
                     Items.Add(new PanoItem { D = s.z, Index = -1 - b, S = s });
@@ -2873,17 +2977,18 @@ namespace SkiResortMod.Systems
                 if (Trails.Get(t).Loop == 0)
                     AppendInk(st, t, kl);
             InkMaskClear(w * h);
-            for (int pass = 0; pass < 4; pass++)
+            // T352c: the ink follows the grading scheme of the label marks (PanoTrail.Ink, PanoramaPasses.TrailInkOf): passes 1..InkCount
+            for (int pass = 0; pass <= PanoramaPasses.InkCount; pass++)
             {
                 int4 box = PanoramaRules.InkBoxEmpty;
                 for (int at = 0; at + 1 < Line.Count; at += 2 + PanoramaRules.InkStride * (int)Line.Get(at + 1))
                 {
-                    int band = Trails.Get((int)Line.Get(at)).Band, n = (int)Line.Get(at + 1);
+                    int lineInk = PanoramaPasses.InkOf(Trails.Get((int)Line.Get(at))), n = (int)Line.Get(at + 1);
                     if (pass == 0)
                         PanoramaRules.InkCover(ref GPx, w, h, ref Line, at + 2, n, PanoramaPasses.TrailHaloAlpha, PanoramaPasses.TrailHaloForestAlpha, 2f * kl, 0f, 0f, ref box);
-                    else if (pass == PanoramaPasses.InkClass(band))
+                    else if (pass == lineInk)
                     {
-                        bool dashed = band >= 3;
+                        bool dashed = PanoramaPasses.InkDashed(lineInk);
                         PanoramaRules.InkCover(ref GPx, w, h, ref Line, at + 2, n, PanoramaPasses.TrailInkAlpha, PanoramaPasses.TrailInkAlpha, 0f,
                             dashed ? PanoramaPasses.TrailDashOnKl * kl : 0f, dashed ? PanoramaPasses.TrailDashPeriodKl * kl : 0f, ref box);
                     }

@@ -22,6 +22,11 @@
 //        (the TB-M9 pattern): a rule or constant change without a new picture fails; rerun with --write-ref (from the repo root).
 // - PB-line (T352b, LineGate.cs) the inked trail and road lines at 4096 px: no curvature flip under 12 px, the ink center luminance varies
 //        under 6 % (no beads), on the fixture and on any --scene.
+// - PB-ink (T352c, InkGate.cs) each painted trail line has its label mark's class color under both grading schemes (a table over every
+//        band x grade x scheme, and the scene painted twice), on the fixture and on any --scene.
+// - PB-water (T352c, WaterGate.cs) the fixture with a still lake and with an open river: water where the fixture has water, none where it
+//        has none, a soft shore, no snow speckle on the ice, ice and open water read apart, no filler on water, PB-P1 with water. The
+//        fixture run only (it writes fixture-lake and fixture-river next to fixture-ashflat).
 // Run from the repo root:
 //   dotnet run --project tests/PanoramaBatch/PanoramaBatch.csproj -c Release -- --out <dir> [--full] [--iter N] [--scene <dir>] [--no-labels] [--harness <dir>] [--fonts-only] [--export-only] [--bench-export]
 // --out: where the PNGs go (the main checkout's docs/research/1.1/panorama-p0, git-ignored). Without --full only the auto view is written.
@@ -247,6 +252,7 @@ namespace PanoramaBatch
             ExportBench.ThreadTests(scene, Check, Info);            // r9: the export threads' split paints the one-thread image (PT-14)
             ExportBench.MemoryTests(scene, Check, Info);            // r9: the export's peak native memory at poster size (PT-15)
             LineGate.Run(scene, tag, outDir, Check, Info);           // T352b: PB-line, the inked lines on the poster and the panel (no wiggle, no beads)
+            InkGate.Run(scene, Check, Info);                         // T352c: PB-ink, the line's color is the mark's class in both schemes
             if (Array.IndexOf(args, "--bench-export") >= 0)
             {
                 ExportBench.Bench(scene, Check, Info);              // r9: the poster on one and four threads, the writer's time and allocation
@@ -322,6 +328,8 @@ namespace PanoramaBatch
                  $"light {a2.MsLight:F0}, shade {a2.MsShade:F0}, strokes {a2.MsStrokes:F0}, lifts {a2.MsLifts:F0}); {a2.Samples:N0} march samples, {a2.TreesDrawn:N0} trees drawn, {a2.TreesSkipped:N0} interior trees carried by the mass");
             Check(a2.MsTotal < 3000.0, "PR-7", $"1024 x 1024 under 3 s managed ({a2.MsTotal:F0} ms warm)");
             ParityTests(prep, scene, az);
+            if (scene.Name == "fixture-ashflat")
+                WaterGate.Run(outDir, az, Check, Info);              // T352c: PB-water, the lake and the river variants of the fixture
             Check(a1.VisibleShare >= 0.9f, "PR-5", $"at least 90 % of the trail length visible ({a1.VisibleShare * 100f:F1} %)");
             Check(a1.HiddenLiftEnds == a1.LiftFlags.Count, "PR-5", "every hidden lift end is flagged");
             Check(a1.BackdropShare <= 0.25f && a1.BackdropShare90 <= 0.30f, "PR-5", $"the far range at most 25 % of the frame height (median column {a1.BackdropShare * 100f:F1} %, 90th pct {a1.BackdropShare90 * 100f:F1} %)");

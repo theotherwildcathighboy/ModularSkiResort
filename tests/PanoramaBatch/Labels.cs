@@ -315,17 +315,18 @@ namespace PanoramaBatch
                 if (!p.S.Trails[t].Loop)
                     AppendInk(p, r, t, kl, ref raw, ref line);
             mask.Resize(w * h);
-            for (int pass = 0; pass < 4; pass++)
+            for (int pass = 0; pass <= PanoramaPasses.InkCount; pass++)
             {
                 int4 box = PanoramaRules.InkBoxEmpty;
                 for (int at = 0; at + 1 < line.Count; at += 2 + PanoramaRules.InkStride * (int)line.Get(at + 1))
                 {
-                    int band = p.S.Trails[(int)line.Get(at)].Band, n = (int)line.Get(at + 1);
+                    TrailIn ti = p.S.Trails[(int)line.Get(at)];
+                    int lineInk = ti.Ink > 0 ? ti.Ink : PanoramaPasses.InkClass(ti.Band), n = (int)line.Get(at + 1);   // T352c: PanoramaPasses.InkOf
                     if (pass == 0)
                         PanoramaRules.InkCover(ref mask, w, h, ref line, at + 2, n, PanoramaPasses.TrailHaloAlpha, PanoramaPasses.TrailHaloForestAlpha, 2f * kl, 0f, 0f, ref box);
-                    else if (pass == PanoramaPasses.InkClass(band))
+                    else if (pass == lineInk)
                     {
-                        bool dashed = band >= 3;
+                        bool dashed = PanoramaPasses.InkDashed(lineInk);
                         PanoramaRules.InkCover(ref mask, w, h, ref line, at + 2, n, PanoramaPasses.TrailInkAlpha, PanoramaPasses.TrailInkAlpha, 0f,
                             dashed ? PanoramaPasses.TrailDashOnKl * kl : 0f, dashed ? PanoramaPasses.TrailDashPeriodKl * kl : 0f, ref box);
                     }

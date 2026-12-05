@@ -220,7 +220,14 @@ namespace PanoramaBatch
             r.H = size.H;
             r.PaintH = size.PaintH;
             var sw = Stopwatch.StartNew();
+            // T352c: the lines' inks in the scheme of the marks (the hub's TrailMarkAndInk), restored after the work list is built
+            var inks = new int[scene.Trails.Count];
+            for (int i = 0; i < inks.Length; i++)
+                inks[i] = scene.Trails[i].Ink;
+            InkGate.ApplyScheme(scene, eu);
             var wk = Parity.Work(scene);
+            for (int i = 0; i < inks.Length; i++)
+                scene.Trails[i].Ink = inks[i];
             float az = GameAzimuth(scene);
             PanoramaState st = Parity.Run(ref wk, az, size.W, size.PaintH);
             r.PaintMs = sw.Elapsed.TotalMilliseconds;
@@ -235,7 +242,7 @@ namespace PanoramaBatch
                 Array a = (Array)g.GetType().GetField("A").GetValue(g);
                 bytes += (long)a.Length * System.Runtime.InteropServices.Marshal.SizeOf(a.GetType().GetElementType());
             }
-            bytes += ((long)wk.F.M.G.A.Length + wk.F.B.G.A.Length) * 4;
+            bytes += ((long)wk.F.M.G.A.Length + wk.F.B.G.A.Length + wk.F.WM.G.A.Length + wk.F.WB.G.A.Length + wk.F.WS.G.A.Length) * 4;
             r.PaintBytes = bytes;
             var canvas = HItems<uint>.New();
             canvas.Resize(size.W * size.H);
@@ -262,8 +269,9 @@ namespace PanoramaBatch
             var marks = HFloats.New();
             foreach (TrailIn t in scene.Trails)
             {
-                int shape = PosterRules.MarkShape(t.Band, t.Band, eu);
-                float3 c = PosterRules.MarkColor(t.Band, t.Band, eu);
+                int cls = (int)DisplayUnits.EuClassOf(t.Band, t.GradePct);   // T352c: the hub's class (TrailMarkAndInk), not the band
+                int shape = PosterRules.MarkShape(t.Band, cls, eu);
+                float3 c = PosterRules.MarkColor(t.Band, cls, eu);
                 marks.Add(shape);
                 marks.Add(c.x);
                 marks.Add(c.y);

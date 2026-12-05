@@ -31,6 +31,10 @@
     <Compile Include="ExportBench.cs" />
     <!-- T352b: PB-line, the inked lines at poster scale -->
     <Compile Include="LineGate.cs" />
+    <!-- T352c: PB-ink (the line's color follows the mark's grading scheme) and PB-water (the lake and river fixtures) -->
+    <Compile Include="InkGate.cs" />
+    <Compile Include="WaterGate.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\DisplayUnits.cs" Link="DisplayUnits.cs" />
     <!-- r9: the painting's stages in the job chain's order (the export threads run them; PT-14) -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\PanoramaPlan.cs" Link="PanoramaPlan.cs" />
     <!-- P1: the game's pass orchestration (the Burst jobs call it); PB-P1 requires the same bytes as Render.cs -->

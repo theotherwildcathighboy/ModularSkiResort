@@ -683,6 +683,11 @@ namespace SkiResortMod.Systems
             /// (+1 = the rib flank that faces the sun across the slope), z = ledge -1..1: above 0 a snow band across the fall line, below 0
             /// the shadow line just under a ledge (P0f).</summary>
             public float3 Rib;
+            /// <summary>T352c water: coverage 0..1 (WaterCover of the depth: the soft shore), the open share 0 frozen still water .. 1 open
+            /// (flowing, sea; WaterOpenShare), the depth tint 0 shore .. 1 deep (WaterDeepShare), the wind streaks on ice 0..1 and the light
+            /// streaks on open water 0..1 (WaterStreaks), and the view depth share 0 front .. 1 back of the resort (open water's gradient).
+            /// All 0 on dry ground: GroundColor paints no water.</summary>
+            public float Water, WaterOpen, WaterDeep, WindStreak, Glint, WaterFar;
         }
 
         /// <summary>Fall-line frames: the fall direction snapped to the two nearest of FallSectors directions, (u, v) across / down
@@ -804,7 +809,96 @@ namespace SkiResortMod.Systems
             // the backdrop planes, then aerial perspective
             if (s.Far > 0f)
                 c = math.lerp(c, BackdropColor(s.Tone * math.lerp(ShadowKeep, 1f, s.Lit), s.FarDepth, s.Cover), s.Far);
+            // T352c: water over the ground (the caller took the forest off it); in the backdrop a flat pale plane of its kind
+            if (s.Water > 0f)
+            {
+                float3 wc = WaterColor(s);
+                if (s.Far > 0f)
+                    wc = math.lerp(wc, math.lerp(BackIce, BackOpenWater, s.WaterOpen), 0.7f * s.Far);
+                c = math.lerp(c, wc, math.saturate(s.Water));
+            }
             return math.lerp(c, math.lerp(Haze, BackHaze, s.Far), math.saturate(s.Fog));
+        }
+
+        // ---- water (T352c) -------------------------------------------------------------------------------------------------------------
+        // The painting is a winter map (all ground under snow), so still water (lakes, ponds) is frozen: a flat white-blue sheet, snow-white
+        // at the shore, bluer inward, a thin cool shoreline and faint wind streaks. Flowing water (rivers) and the sea stay open: blue-gray,
+        // darker in front, paler toward the back (the sky's reflection), short light streaks across the view. Never the snow's slope light,
+        // brush or crags: the surface is flat. Owner call 3 (T352-DESIGN section 9).
+        // The field holds a water code per cell (PanoField.Water, Scene Field.Water): the depth (m) of still water, minus the depth of open
+        // water, 0 dry. The game's heights grid holds the water SURFACE (terrain + depth), so the march draws a flat sheet, not the lake bed.
+
+        /// <summary>Wet ground under WaterMinDepthM (the Plan view's rule, TrailMapRules) is ground; full water from WaterShoreDepthM (m):
+        /// the soft shore. The ice is shore-white to WaterShoreDepthM and full blue from WaterDeepM.</summary>
+        public const float WaterMinDepthM = TrailMapRules.WaterMinDepthM, WaterShoreDepthM = 1.2f, WaterDeepM = 4f;
+        /// <summary>Open water: a cell whose flow speed (WaterUtils.SampleVelocity on the velocity readback, world units per the game's
+        /// ToWorldSpace) is at least WaterOpenSpeed, or whose surface lies within SeaBandM (m) of the sea level (a map with a sea).
+        /// WaterOpenSpeed is unverified: a bridge check reads the speeds of a lake and a river (the panorama's [cost] line "water").</summary>
+        public const float WaterOpenSpeed = 0.5f, SeaBandM = 1.5f;
+
+        /// <summary>The water code of one cell: depth (m) of still water, minus the depth of open water, 0 dry (no depth).</summary>
+        public static float WaterCode(float depthM, float speed, float surfaceM, float seaLevelM, bool hasSea)
+        {
+            if (!(depthM > 0f))
+                return 0f;
+            bool open = speed >= WaterOpenSpeed || (hasSea && math.abs(surfaceM - seaLevelM) <= SeaBandM);
+            return open ? -depthM : depthM;
+        }
+
+        /// <summary>Bilinear water between four cell codes: x = depth (m), y = the depth of its open part (so a river mouth in a lake blends
+        /// without a dry seam: the sign never averages through 0).</summary>
+        public static float2 WaterBilin(float a00, float a10, float a01, float a11, float tx, float tz)
+        {
+            float d0 = math.abs(a00) + (math.abs(a10) - math.abs(a00)) * tx, d1 = math.abs(a01) + (math.abs(a11) - math.abs(a01)) * tx;
+            float o00 = math.max(-a00, 0f), o10 = math.max(-a10, 0f), o01 = math.max(-a01, 0f), o11 = math.max(-a11, 0f);
+            float o0 = o00 + (o10 - o00) * tx, o1 = o01 + (o11 - o01) * tx;
+            return new float2(d0 + (d1 - d0) * tz, o0 + (o1 - o0) * tz);
+        }
+
+        /// <summary>Water coverage 0..1 of a depth (m): the soft shore.</summary>
+        public static float WaterCover(float depthM) => math.smoothstep(WaterMinDepthM, WaterShoreDepthM, depthM);
+
+        /// <summary>The open share 0..1 of a WaterBilin sample.</summary>
+        public static float WaterOpenShare(float2 w) => w.x > 1e-4f ? math.saturate(w.y / w.x) : 0f;
+
+        /// <summary>The depth tint 0 (shore) .. 1 (deep) of a depth (m).</summary>
+        public static float WaterDeepShare(float depthM) => math.smoothstep(WaterShoreDepthM, WaterDeepM, depthM);
+
+        /// <summary>Open water's view gradient 0 (front) .. 1 (half the view's ground depth and beyond): <paramref name="d"/> the pixel's
+        /// view depth, <paramref name="dMax"/> the ground's deepest (PanoramaState.DMax).</summary>
+        public static float WaterFarShare(float d, float dMax) => math.smoothstep(0f, 0.5f * math.max(dMax, 1f), d);
+
+        /// <summary>The streaks at a ground point: wind streaks on ice (long east-west, world-fixed), light streaks on open water (long across
+        /// the view, short along it: lateral 60 m, depth 7 m; shorter ones alias into speckle at the panel's distances).</summary>
+        public static void WaterStreaks(in View v, float x, float z, out float wind, out float glint)
+        {
+            wind = Noise(x / 160f, z / 14f, 61u) * 0.7f + Noise(x / 60f, z / 6f, 62u) * 0.3f;
+            glint = Noise(LateralOf(v, x, z) / 60f, DepthOf(v, x, z) / 7f, 63u);
+        }
+
+        /// <summary>Ice (display sRGB): shore white with a cool cast, the deep sheet's blue, the wind-blown snow streaks.</summary>
+        public static readonly float3 IceEdge = new float3(224f, 233f, 243f), IceCore = new float3(176f, 203f, 228f), IceStreak = new float3(238f, 243f, 249f);
+        /// <summary>Open water: the near blue-gray, the far sky reflection, the light streaks.</summary>
+        public static readonly float3 OpenNear = new float3(58f, 92f, 124f), OpenFar = new float3(116f, 146f, 180f), OpenGlint = new float3(204f, 219f, 236f);
+        /// <summary>The thin shoreline (a multiply just inside the edge) and the shade on water (cast shadow): ice keeps more light than snow
+        /// (it mirrors the sky), open water darkens less.</summary>
+        public static readonly float3 ShoreMul = new float3(0.78f, 0.84f, 0.93f), IceShadeMul = new float3(0.70f, 0.76f, 0.90f), OpenShadeMul = new float3(0.82f, 0.85f, 0.92f);
+        /// <summary>Water in the backdrop: a pale flat plane (ice) or a blue-gray one (sea), under the haze.</summary>
+        public static readonly float3 BackIce = new float3(200f, 212f, 234f), BackOpenWater = new float3(132f, 154f, 190f);
+
+        /// <summary>The water color of a pixel before the backdrop blend and the haze (GroundColor blends it by s.Water).</summary>
+        public static float3 WaterColor(in Surface s)
+        {
+            float lit = math.smoothstep(0.3f, 0.7f, s.Lit);
+            float3 ice = math.lerp(IceEdge, IceCore, s.WaterDeep);
+            ice = math.lerp(ice, IceStreak, 0.45f * math.smoothstep(0.55f, 0.8f, s.WindStreak));
+            ice *= math.lerp(new float3(1f), IceShadeMul, 1f - lit);
+            float3 open = math.lerp(OpenNear, OpenFar, math.saturate(s.WaterFar));
+            open = math.lerp(open, OpenGlint, 0.4f * math.smoothstep(0.66f, 0.86f, s.Glint) * (0.4f + 0.6f * lit));
+            open *= math.lerp(new float3(1f), OpenShadeMul, 1f - lit);
+            float3 c = math.lerp(ice, open, math.saturate(s.WaterOpen));
+            float rim = math.smoothstep(0.25f, 0.55f, s.Water) * (1f - math.smoothstep(0.7f, 0.95f, s.Water));
+            return c * math.lerp(new float3(1f), ShoreMul, rim * (0.7f - 0.3f * s.WaterOpen));
         }
 
         /// <summary>A backdrop pixel: <paramref name="light"/> the direct light (Direct), <paramref name="depth01"/> the plane's depth

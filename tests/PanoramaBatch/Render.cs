@@ -538,6 +538,8 @@ namespace PanoramaBatch
                         TrailAt(x, z, out float g, out float nat, out float bowl, out _);
                         if (g + nat + bowl > 0.02f)
                             continue;
+                        if (F.WaterCoverAt(x, z) > PanoramaPasses.WaterNoFillerCover)
+                            continue;   // T352c: no filler on water
                         bool onLift = false;
                         foreach (LiftIn l in S.Lifts)
                             onLift |= TrailMapRules.DistanceToSegment(new float2(x, z), l.Base, l.Top) < 8f;
@@ -584,6 +586,8 @@ namespace PanoramaBatch
         public float[] SlopePx;  // ground slope per pixel (degrees): rock vs snow for LG-6
         public float[] LitPx, GPx;   // cast-shadow light and groomed coverage per pixel (the swath edge pass)
         public float[] CanopyPx, SparsePx;   // canopy light and stand thinness per pixel (the forest mass pass)
+        public float[] Massed;    // T352c: the image after the forest mass, before strokes (a scene with water only)
+        public float[] WaterPx;   // T352c: the water coverage per ground pixel (null: a scene without water), for the water gates
         public int TreesSkipped;     // interior trees the mass carries
         public float PhiMul;
         public float VisibleShare, VisibleWeighted, ForeshortenedShare, BowlVisibleShare;
@@ -1008,6 +1012,7 @@ namespace PanoramaBatch
             SwathEdges(r);
             r.Ground = (float[])r.Img.Clone();
             ForestMass(p, r);
+            r.Massed = p.F.HasW ? (float[])r.Img.Clone() : null;   // T352c: the forest mass's result, for PB-water (none on water)
             r.MsShade = sw.Elapsed.TotalMilliseconds - t0;
             t0 = sw.Elapsed.TotalMilliseconds;
             Roads(p, r);   // T344 (P3a): under the trees
@@ -1141,6 +1146,7 @@ namespace PanoramaBatch
             r.GPx = new float[w * h];
             r.CanopyPx = new float[w * h];
             r.SparsePx = new float[w * h];
+            r.WaterPx = p.F.HasW ? new float[w * h] : null;
             float3 sun3 = PanoramaRules.SunDir(v.AzDeg, v.SunSign);
             float2 toSun = math.normalizesafe(new float2(sun3.x, sun3.z));
             var img = new ColorBuf { A = r.Img };
@@ -1212,9 +1218,15 @@ namespace PanoramaBatch
                         float farCover = (1f - math.smoothstep(line - 80f, line + 80f, hh)) * math.smoothstep(0.35f, 0.6f, PanoramaRules.Noise(x / 380f, z / 380f, 42u));
                         cover = math.lerp(cover, farCover * 0.9f, far);
                     }
+                    // T352c: water (PanoramaRules water section): no forest, stand or canopy on it
+                    float2 wat = p.F.Water(x, z);
+                    float water = p.F.HasW ? PanoramaRules.WaterCover(wat.x) : 0f;
+                    float dry = 1f - water;
+                    cover *= dry;
+                    float stand = far < 1f ? p.StandAt(x, z) * dry : 0f;
                     float canopy = 0f, standShadow = 0f;
-                    if (far < 1f && (cover > 0.02f || p.StandAt(x, z) > 0.02f))
-                        canopy = Canopy(p, main, x, z, toSun);
+                    if (far < 1f && (cover > 0.02f || stand > 0.02f))
+                        canopy = Canopy(p, main, x, z, toSun) * dry;
                     if (far < 1f && cover < 0.9f)
                     {
                         float ser = 0.75f + 0.5f * PanoramaRules.Noise(x / 7f, z / 7f, 13u);
@@ -1222,8 +1234,11 @@ namespace PanoramaBatch
                             standShadow = math.max(standShadow, math.smoothstep(0.35f, 0.7f, p.CoverAt(x + toSun.x * t, z + toSun.y * t)) * (1f - 0.35f * t / PanoramaRules.StandShadowM));
                     }
                     r.CanopyPx[i] = canopy;
-                    float sparse = PanoramaRules.Sparse(PanoramaRules.Noise(x / 70f, z / 70f, 19u)) * (1f - far);
+                    float sparse = PanoramaRules.Sparse(PanoramaRules.Noise(x / 70f, z / 70f, 19u)) * (1f - far) * dry;
                     r.SparsePx[i] = sparse;
+                    float wind = 0f, glint = 0f;
+                    if (water > 0f)
+                        PanoramaRules.WaterStreaks(v, x, z, out wind, out glint);
                     r.SunPx[i] *= 1f - 0.8f * standShadow;
                     var s = new PanoramaRules.Surface
                     {
@@ -1234,7 +1249,7 @@ namespace PanoramaBatch
                         Bounce = L.Bounce,
                         HeightShare = math.saturate((hh - p.HLo) / range),
                         Cover = cover,
-                        Stand = far < 1f ? p.StandAt(x, z) : 0f,
+                        Stand = stand,
                         Scallop = PanoramaRules.Noise(x / 12f, z / 12f, 31u) * 0.6f + PanoramaRules.Noise(x / 30f, z / 30f, 32u) * 0.4f,
                         ConiferShare = far < 1f ? p.ConiferShareAt(x, z) : 0f,
                         Groomed = g,
@@ -1253,7 +1268,15 @@ namespace PanoramaBatch
                         Crag = PanoramaRules.Noise(x / 34f, z / 34f, 6u) * 0.7f + PanoramaRules.Noise(x / 11f, z / 11f, 7u) * 0.3f,
                         Rib = L.SlopeDeg < PanoramaRules.RockFromDeg - 6f ? default : math.lerp(PanoramaRules.CragRib(u, vv, math.dot(toSun, new float2(fall.y, -fall.x))),
                             PanoramaRules.CragRib(u1, v1, math.dot(toSun, new float2(fall.y, -fall.x))), fw),
+                        Water = water,
+                        WaterOpen = water > 0f ? PanoramaRules.WaterOpenShare(wat) : 0f,
+                        WaterDeep = water > 0f ? PanoramaRules.WaterDeepShare(wat.x) : 0f,
+                        WindStreak = wind,
+                        Glint = glint,
+                        WaterFar = water > 0f ? PanoramaRules.WaterFarShare(d, dMax) : 0f,
                     };
+                    if (r.WaterPx != null)
+                        r.WaterPx[i] = water;
                     img.Set(i, PanoramaRules.GroundColor(s));
                 }
         }
@@ -1304,7 +1327,7 @@ namespace PanoramaBatch
                     float ds = r.Depth[j];
                     if (PanoramaRules.IsSky(ds) || ds > beyond)
                         continue;
-                    float cs = p.CoverAt(r.Wx[j], r.Wz[j]) * (1f - r.GPx[j]);
+                    float cs = p.CoverAt(r.Wx[j], r.Wz[j]) * (1f - r.GPx[j]) * (1f - p.F.WaterCoverAt(r.Wx[j], r.Wz[j]));   // T352c: none on water
                     cs += (PanoramaRules.Noise(x / 2.3f, y / 1.7f, 17u) - 0.5f) * 0.45f;
                     float a = math.smoothstep(0.50f, 0.55f, cs) * PanoramaRules.FloorAlpha * (1f - PanoramaRules.SparseFloor * r.SparsePx[j]);
                     if (a <= 0f)
@@ -1689,6 +1712,8 @@ namespace PanoramaBatch
         {
             if (p.ForestAt(c.x, c.y) > 0.5f)
                 return false;
+            if (p.F.WaterCoverAt(c.x, c.y) > PanoramaPasses.WaterNoFillerCover)
+                return false;   // T352c: no frame group on water
             for (int k = 0; k < 9; k++)
             {
                 float2 q = k == 0 ? c : c + new float2(math.cos(k * 0.785f), math.sin(k * 0.785f)) * clear;
@@ -1785,6 +1810,8 @@ namespace PanoramaBatch
             {
                 TreeRow t = p.Trees[i];
                 float2 tp = TreePos(t, i);
+                if (f.WaterCoverAt(tp.x, tp.y) > PanoramaPasses.WaterNoObjectCover)
+                    continue;   // T352c: no tree on water
                 float3 s = PanoramaRules.Project(ref ft, ref ct, v, tp.x, tp.y, t.Broadleaf ? p.F.Height(tp.x, tp.y) : t.Y);
                 if (s.x < -20f || s.x > w + 20f || s.y < 0f || s.y > h + (t.Fg ? 0.3f * h : 30f))
                     continue;
@@ -1795,6 +1822,8 @@ namespace PanoramaBatch
             for (int b = 0; b < p.S.Buildings.Count; b++)
             {
                 BuildingIn bi = p.S.Buildings[b];
+                if (f.WaterCoverAt(bi.X, bi.Z) > PanoramaPasses.WaterNoObjectCover)
+                    continue;   // T352c: no building on water
                 float3 s = PanoramaRules.Project(ref ft, ref ct, v, bi.X, bi.Z, f.Height(bi.X, bi.Z));
                 if (PointVisible(r, s))
                     items.Add(new Item { D = s.z, Index = -1 - b, S = s });
