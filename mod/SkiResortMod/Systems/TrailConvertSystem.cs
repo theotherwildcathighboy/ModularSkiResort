@@ -4,7 +4,8 @@
 //   Preparing  one old run planned per frame (the fit is milliseconds), after the catalog rated it (its band is pinned, W21) or after
 //              BandWaitFrames.
 //   Offer      the plan's totals; the overlay (TrailConvertOverlaySystem) draws every planned trail and every lost run while the card is
-//              open. Until the player chooses, the old runs are FROZEN: no score, no snow, no upkeep (TrailSystem.IsOutOfService).
+//              open. Until the player chooses, the old runs are FROZEN: no score, no snow, no upkeep (TrailSystem.IsOutOfService). Cat
+//              tracks are not (TrailConvertRules.Freezes, critic 2026-12-04 item 6): they keep supplying their lodges off the road.
 //   Saving     Convert writes a backup save first (TrailConvertSystem.Backup.cs, the AutoSaveSystem recipe). A failed save returns to Offer
 //              with the failure named, and Convert then runs without a backup on a second press.
 //   Review     the trails stand; the old areas carry SkiConverted (saved). SkiConverted is the ONLY truth for "converted": every consumer
@@ -567,11 +568,27 @@ namespace SkiResortMod.Systems
             }
             else
                 m_Phase = Phase.None;
-            m_Trails.SetFrozen(m_Phase == Phase.None ? null : m_Pending);
+            m_Trails.SetFrozen(m_Phase == Phase.None ? null : FrozenOf(m_Pending));
             if (m_Phase != Phase.None && m_FrozenDay < 0)
                 m_FrozenDay = Today();
             Revision++;
             Mod.Log.Info($"{Tag} [phase] {m_Phase} ({why}); {m_Trails.FrozenCount} old run(s) frozen");
+        }
+
+        /// <summary>The pending runs that freeze (TrailConvertRules.Freezes): every one but the cat tracks, which keep supplying their lodges
+        /// while the card waits (critic item 6).</summary>
+        private List<Entity> FrozenOf(List<Entity> pending)
+        {
+            var frozen = new List<Entity>(pending.Count);
+            foreach (Entity a in pending)
+            {
+                if (!EntityManager.Exists(a) || !EntityManager.TryGetComponent(a, out PrefabRef pr))
+                    continue;
+                int kind = m_Ownership.KindOf(pr.m_Prefab);
+                if (kind < 0 || TrailConvertRules.Freezes(m_RunProps.FeaturesOf(a, kind)))
+                    frozen.Add(a);
+            }
+            return frozen;
         }
 
         private void CollectPending()
@@ -1152,8 +1169,9 @@ namespace SkiResortMod.Systems
                     areas++;
                 }
             }
-            Mod.Log.Info($"{Tag} [freeze] {m_Pending.Count} old run(s) frozen until the player chooses: they score nothing, make no snow and " +
-                         $"bill no upkeep. Last closed month's resort income {income} over {areas} area(s) depends on runs.");
+            Mod.Log.Info($"{Tag} [freeze] {m_Trails.FrozenCount} of {m_Pending.Count} old run(s) frozen until the player chooses: they score " +
+                         $"nothing, make no snow and bill no upkeep; {m_Pending.Count - m_Trails.FrozenCount} cat track(s) stay in service (lodge supply). " +
+                         $"Last closed month's resort income {income} over {areas} area(s) depends on runs.");
         }
     }
 }

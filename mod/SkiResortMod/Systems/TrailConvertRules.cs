@@ -425,6 +425,12 @@ namespace SkiResortMod.Systems
         public static bool IsPending(bool isRunArea, bool converted, bool deleted, bool temp, bool trailEra = false) =>
             isRunArea && !converted && !deleted && !temp && !trailEra;
 
+        /// <summary>A pending old run is frozen (out of service: no score, no snow, no upkeep) until the player chooses. A cat track is NOT
+        /// (critic 2026-12-04 item 6): frozen, it left the lodge supply reach (LodgeSupplyRule.Reach reads only runs in service), so every
+        /// lodge off the road that its cat track supplied went without supply while the card waited. It keeps working as in 1.0.x: no
+        /// snow injection either way (RunKindRules.HasSnowInjection), its reduced score weight and its upkeep as before the update.</summary>
+        public static bool Freezes(RunFeatures f) => !(f.Known && f.Base == RunBase.CatTrack);
+
         /// <summary>A trail of an unfinished conversion: its m_Source is one of OUR run areas that is still pending (no SkiConverted). An
         /// apply writes trails and SkiConverted in one frame, so this needs a load that dropped SkiConverted but kept the trail. Such
         /// trails are deleted before the area is converted again, so the area never has two sets. A source that resolves to anything else

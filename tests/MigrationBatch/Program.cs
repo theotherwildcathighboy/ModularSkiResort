@@ -4,7 +4,8 @@
 // - MB-K the five run kinds (trail kind, features, two-way cat track, the band pin W21), an unknown kind
 // - MB-Y Y-runs (a network: one trail per spine, branches anchored, paid split), MB-B blobs to bowls, MB-A aspect under 2.5,
 //   MB-G glades (bowls, tree retag), MB-GN guns and lights (carried on a trail, dropped on a bowl)
-// - MB-CT a snowmaking cat track (two-way, snowmaking, pack seed), a cat track that cannot convert
+// - MB-CT a snowmaking cat track (two-way, snowmaking, pack seed), a cat track that cannot convert; MB-CT-F a pending cat track is
+//   never frozen while the card waits (critic 2026-12-04 item 6: its lodges keep their supply)
 // - MB-S two signs (each run keeps its own money), MB-U unpaid runs, MB-L a run that cannot convert (the refund, the totals)
 // - MB-SH the trail shape (point step, control nodes, direction), MB-SN the snow seed, MB-M the bowl mask, MB-P paid shares
 // - MB-C the Corwen and torture 1.0.5 saves: every bound run planned, money conserved, the class table
@@ -421,6 +422,14 @@ namespace MigrationBatch
             ConvertPlan pb = TrailConvertRules.Plan(Old(blob, 2110, 0, (int)RunKind.CatTrack), HeightOf(blob));
             Check(pb.Class == ConvertClass.Lost && pb.Why == "CAT_TRACK" && pb.Refund == 2110, W,
                 $"a blob cat track: {ClassName(pb.Class)} {pb.Why} refund {pb.Refund}, expected lost CAT_TRACK 2110");
+
+            // critic 2026-12-04 item 6: while the card waits, every old run freezes but the cat track, which keeps its lodges supplied
+            foreach (RunKind k in new[] { RunKind.Groomed, RunKind.Snowmaking, RunKind.Night, RunKind.Natural })
+                Check(TrailConvertRules.Freezes(RunFeatures.FromKind((int)k)), W + "-F", $"a pending {k} run freezes");
+            Check(!TrailConvertRules.Freezes(RunFeatures.FromKind((int)RunKind.CatTrack)) &&
+                  !TrailConvertRules.Freezes(RunFeatures.FromKind((int)RunKind.CatTrack, true, true)), W + "-F",
+                  "a pending cat track (with or without guns and lights) stays in service: its lodges keep their supply");
+            Check(TrailConvertRules.Freezes(RunFeatures.FromKind(9)), W + "-F", "an unknown kind freezes (as before)");
         }
 
         // ------------------------------------------------------------------ MB-S, MB-U, MB-L
