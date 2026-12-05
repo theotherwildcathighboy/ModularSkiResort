@@ -1,0 +1,272 @@
+// SkiResortHubUISystem.TrailMapExport.cs - the trail map's "Save as picture" (1.1 T346, contract 81, docs research 1.1 T346-REPORT).
+// Trigger trailMapExport(size, labels): size 0 Screen (the game window's size), 1 Poster (4096 x 2560 with the printed band); labels false =
+// the clean painting only. The hub hands PanoramaSystem.Export the map's trails and lifts (the same input as the Panorama view) and an
+// ExportOrder with every text in the player's language and units: the area's name, the file name template, the summit and base texts,
+// each trail's mark (the grading in use), and the band's facts (the frame's stats as mountainFacts / mapFrame count them, the map key,
+// the lift table). The painting and the file happen off the main frame (PanoramaSystem.Export.cs).
+// Binding fields (TrailMapState, contract 81): exportState (bindings.ts TRAIL_MAP_EXPORT), exportFile (the saved file's name), exportFail
+// (1 the Screenshots folder could not be written, 2 the picture could not be made). Never saved.
+
+using System;
+using System.Collections.Generic;
+using System.IO;
+using Unity.Entities;
+using Unity.Mathematics;
+
+namespace SkiResortMod.Systems
+{
+    public sealed partial class SkiResortHubUISystem
+    {
+        /// <summary>bindings.ts TRAIL_MAP_EXPORT_SIZE.</summary>
+        private const int ExportSizeScreen = 0, ExportSizePoster = 1;
+
+        /// <summary>The lift stations of the map's lifts in world xz (base, top), kept from BuildMap for the export.</summary>
+        private readonly List<float4> m_MapLiftEnds = new List<float4>();
+
+        private int m_MapExportRevision = int.MinValue;
+
+        private void OnTrailMapExport(int size, bool labels) =>
+            Trigger("trailMapExport", new Request { Kind = RequestKind.TrailMapExport, Int = size, Bool = labels });
+
+        private static string Loc(string key, string fallback)
+        {
+            var dictionary = Game.SceneFlow.GameManager.instance?.localizationManager?.activeDictionary;
+            return dictionary != null && dictionary.TryGetValue(key, out string text) && !string.IsNullOrEmpty(text) ? text : fallback;
+        }
+
+        private static string Hub(string key, string fallback) => Loc("SkiResort.Hub." + key, fallback);
+
+        private void ApplyTrailMapExport(int size, bool labels, string source)
+        {
+            PanoramaSystem pano = Panorama;
+            if (pano == null || !m_TrailMapOpen || !m_TrailMapReady || m_MapSize <= 0f || m_MapGeom.Count != m_MapTrails.Count
+                || m_MapLiftEnds.Count != m_MapLifts.Count || (m_MapTrails.Count == 0 && m_MapLifts.Count == 0))
+            {
+                LastTriggerText = $"trailMapExport({size}, {labels}): no map to save";
+                return;
+            }
+            if (pano.ExportBusyNow)
+            {
+                LastTriggerText = $"trailMapExport({size}, {labels}): one is being saved";
+                return;
+            }
+            ExportOrderOf(size, labels, out PanoramaSystem.ExportOrder order);
+            pano.BeginInput();
+            for (int t = 0; t < m_MapTrails.Count; t++)
+            {
+                MapTrail mt = m_MapTrails[t];
+                pano.AddTrail(m_MapGeom[t], mt.Loop, mt.TrailKind, mt.Band, mt.WidthM, mt.Name, mt.Entity);
+            }
+            for (int i = 0; i < m_MapLifts.Count; i++)
+                pano.AddLift(m_MapLiftEnds[i].xy, m_MapLiftEnds[i].zw, m_MapLifts[i].Name, m_MapLifts[i].Entity);
+            bool started = pano.Export(m_MapMin, m_MapSize, order);
+            Mod.Log.Info($"Hub [trail map] save as picture: {(size == ExportSizePoster ? "Poster" : "Screen")}, names {(labels ? "on" : "off")}, " +
+                         $"{m_MapTrails.Count} trails, {m_MapLifts.Count} lifts ({source}){(started ? "" : ": not started")}");
+            LastTriggerText = $"trailMapExport({size}, {labels}){(started ? "" : ": not started")}";
+            m_TrailMapBinding?.Update();
+        }
+
+        /// <summary>The order: sizes, folders, texts, marks and the band's facts of the selected area.</summary>
+        private void ExportOrderOf(int size, bool labels, out PanoramaSystem.ExportOrder order)
+        {
+            bool imperial = DisplayState.LengthImperial;
+            bool eu = DisplayState.Scheme == GradeScheme.European;
+            Entity area = m_SelectedResort;
+            string root = Environment.GetEnvironmentVariable("CSII_USERDATAPATH");
+            if (string.IsNullOrEmpty(root))
+                root = UnityEngine.Application.persistentDataPath;   // main-thread ok: the trigger frame (SkiDiagnostics.LogFilePath's rule)
+            string summitFmt = Hub("TRAIL_MAP_FMT[Summit]", "Summit {M}"), baseFmt = Hub("TRAIL_MAP_FMT[Base]", "Base {M}");
+            order = new PanoramaSystem.ExportOrder
+            {
+                Choice = size == ExportSizePoster ? PosterRules.SizePoster : PosterRules.SizeScreen,
+                Labels = labels,
+                ScreenW = UnityEngine.Screen.width,
+                ScreenH = UnityEngine.Screen.height,
+                Area = AreaName(area),
+                FallbackArea = Hub("TRAIL_MAP_EXPORT_AREA", "Ski area"),
+                Title = Hub("TRAIL_MAP", "Trail map"),
+                North = Hub("TRAIL_MAP_NORTH", "N"),
+                FileTemplate = Hub("TRAIL_MAP_EXPORT_FILE", "{NAME} trail map {DATE}"),
+                SummitText = m => summitFmt.Replace("{M}", DisplayUnits.HeightText(m, imperial)),
+                BaseText = m => baseFmt.Replace("{M}", DisplayUnits.HeightText(m, imperial)),
+                HeightText = m => DisplayUnits.HeightText(m, imperial),
+                FontFolder = Path.Combine(UnityEngine.Application.dataPath, PosterRules.FontSubFolder),
+                OutFolder = Path.Combine(root, "Screenshots"),
+            };
+            foreach (MapTrail mt in m_MapTrails)
+            {
+                int cls = (int)DisplayUnits.EuClassOf(mt.Band, mt.GradePct);
+                float3 c = PosterRules.MarkColor(mt.Band, cls, eu);
+                order.Marks.Add(new float4(PosterRules.MarkShape(mt.Band, cls, eu), c));
+            }
+            if (size == ExportSizePoster && labels)
+                order.Facts = FactsOf(area, imperial, eu);
+        }
+
+        /// <summary>The band's facts: the hub frame's stats (hubRules mountainFacts: pistes are the trails that are not cat tracks,
+        /// snowmaking = the share of their area with guns, lit trails, lifts that run), the area row (ratings, capacity, lodges), the map
+        /// key of the grading in use, and the lift table (the map's lifts, in the map's order).</summary>
+        private PosterRules.Facts FactsOf(Entity area, bool imperial, bool eu)
+        {
+            var f = new PosterRules.Facts
+            {
+                Area = AreaName(area),
+                Title = Hub("TRAIL_MAP", "Trail map"),
+                Safety = Hub("TRAIL_MAP_EXPORT_SAFETY", "Stay off closed trails."),
+                North = Hub("TRAIL_MAP_NORTH", "N"),
+                StatsTitle = Hub("TRAIL_MAP_EXPORT_HEAD[Stats]", "Mountain stats"),
+                KeyTitle = Hub("TRAIL_MAP_EXPORT_HEAD[Key]", "Map key"),
+                LiftsTitle = Hub("TRAIL_MAP_EXPORT_HEAD[Lifts]", "Lifts"),
+                LiftWord = Hub("TRAIL_MAP_LEGEND[Lift]", "Lift"),
+                HeadName = Hub("TRAIL_MAP_LEGEND[Lift]", "Lift"),
+                HeadType = Hub("TRAIL_MAP_EXPORT_HEAD[Type]", "Type"),
+                HeadLength = Hub("LIFT_LENGTH", "Length"),
+                HeadRide = Hub("LIFT_RIDE", "Ride time"),
+            };
+            string moreFmt = Hub("TRAIL_MAP_EXPORT_FMT[MoreLifts]", "{N} more lifts");
+            f.MoreLifts = n => moreFmt.Replace("{N}", n.ToString("#,0", System.Globalization.CultureInfo.InvariantCulture));
+            // the trails and lifts of the area (mountainFacts)
+            int pistes = 0, lit = 0, lifts = 0;
+            float longest = -1f, areaM2 = 0f, gunM2 = 0f;
+            for (int i = 0; i < m_Stats.RunCount; i++)
+            {
+                RunStats r = m_Stats.GetRun(i);
+                if (r.Sign != area || RunFeatures.FromKind(r.Kind).IsCatTrack)   // the hub's mountainFacts skips cat tracks (RUN_KIND.CatTrack)
+                    continue;
+                pistes++;
+                float a = r.AreaM2 > 0f ? r.AreaM2 : 0f;
+                areaM2 += a;
+                if (r.GunSpacingM > 0) gunM2 += a;
+                if (r.LightSpacingM > 0) lit++;
+                longest = math.max(longest, r.LengthM);
+            }
+            for (int i = 0; i < m_Stats.LiftCount; i++)
+            {
+                LiftStats l = m_Stats.GetLift(i);
+                if (l.Sign == area && (l.State == 0 || l.State == 1))
+                    lifts++;
+            }
+            bool hasRow = false;
+            ResortStats row = default;
+            for (int i = 0; i < m_Stats.ResortCount; i++)
+                if (m_Stats.GetResort(i).Sign == area)
+                {
+                    row = m_Stats.GetResort(i);
+                    hasRow = true;
+                    break;
+                }
+            const string dash = "–";
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            string[] values =
+            {
+                !float.IsNaN(m_MapTopM) ? DisplayUnits.HeightText(m_MapTopM, imperial) : dash,
+                !float.IsNaN(m_MapLowM) ? DisplayUnits.HeightText(m_MapLowM, imperial) : dash,
+                !float.IsNaN(m_MapTopM) && !float.IsNaN(m_MapLowM) ? DisplayUnits.HeightText(m_MapTopM - m_MapLowM, imperial) : dash,
+                longest >= 0f ? DisplayUnits.LengthText(longest, imperial) : dash,
+                pistes.ToString("#,0", inv),
+                lifts.ToString("#,0", inv),
+                hasRow && row.CapacityPerHour >= 0f ? Hub("TRAIL_MAP_FMT[Capacity]", "{CAP}/h").Replace("{CAP}", math.round(row.CapacityPerHour).ToString("#,0", inv)) : dash,
+                areaM2 > 0f ? math.round(100f * gunM2 / areaM2).ToString("0", inv) + "%" : dash,
+            };
+            string[] labels =
+            {
+                Hub("TRAIL_MAP_STAT[Summit]", "Summit"), Hub("TRAIL_MAP_STAT[Base]", "Base"), Hub("TRAIL_MAP_STAT[Vertical]", "Vertical"),
+                Hub("MOUNTAIN[Longest]", "Longest trail"), Hub("MOUNTAIN[Runs]", "Trails"), Hub("MOUNTAIN[Lifts]", "Lifts"),
+                Hub("MOUNTAIN[Capacity]", "Uphill capacity"), Hub("MOUNTAIN[Snowmaking]", "Snowmaking"),
+            };
+            for (int i = 0; i < 8; i++)
+            {
+                f.StatValue[i] = values[i];
+                f.StatLabel[i] = labels[i];
+            }
+            // the share bar: trails by rating (units.ts euCounts in European grading), the frame's colors
+            if (hasRow)
+            {
+                int[] counts;
+                float3[] colors;
+                if (eu)
+                {
+                    int green = math.min(math.max(0, row.Green), math.max(0, row.EuGreen));
+                    counts = new[] { row.Flat, green, row.Green - green, row.Blue, row.Black, row.DoubleBlack };
+                    colors = new[] { PosterRules.Flat, PosterRules.Green, PosterRules.Blue, PosterRules.Red, PosterRules.Black, PosterRules.Route };
+                }
+                else
+                {
+                    counts = new[] { row.Flat, row.Green, row.Blue, row.Black, row.DoubleBlack };
+                    colors = new[] { PosterRules.Flat, PosterRules.Green, PosterRules.Blue, PosterRules.Black, PosterRules.Black };
+                }
+                for (int k = 0; k < counts.Length; k++)
+                    if (counts[k] > 0)
+                    {
+                        f.ShareCounts.Add(counts[k]);
+                        f.ShareColors.Add(colors[k]);
+                    }
+            }
+            // the map key: the grading in use (the hub legend's rows)
+            if (eu)
+            {
+                string[] keys = { "Green", "Blue", "Red", "Black", "Route" };
+                string[] words = { "green", "blue", "red", "black", "ski route" };
+                for (int c = 1; c <= 5; c++)
+                    f.Key.Add(new PosterRules.KeyRow
+                    {
+                        Shape = PosterRules.MarkShape(0, c, true),
+                        Color = PosterRules.MarkColor(0, c, true),
+                        Word = Capitalized(Hub($"TRAIL_MAP_LEGEND[{keys[c - 1]}]", words[c - 1])),
+                    });
+            }
+            else
+            {
+                string[] keys = { "Easy", "MoreDifficult", "MostDifficult", "Experts" };
+                string[] words = { "Easy", "More difficult", "Most difficult", "Experts only" };
+                for (int b = 1; b <= 4; b++)
+                    f.Key.Add(new PosterRules.KeyRow
+                    {
+                        Shape = PosterRules.MarkShape(b, 0, false),
+                        Color = PosterRules.MarkColor(b, 0, false),
+                        Word = Hub($"TRAIL_MAP_LEGEND[{keys[b - 1]}]", words[b - 1]),
+                    });
+            }
+            // the services (mapFrame: only those there are)
+            if (hasRow && row.Lodges > 0)
+                f.Services.Add(Hub("TRAIL_MAP_FMT[Lodges]", "Lodges: {N}").Replace("{N}", row.Lodges.ToString("#,0", inv)));
+            if (lit > 0)
+                f.Services.Add(Hub("TRAIL_MAP_FMT[Lit]", "Lit trails: {N}").Replace("{N}", lit.ToString("#,0", inv)));
+            // the lift table: the map's lifts in the map's order
+            string rideFmt = Hub("TRAIL_MAP_EXPORT_FMT[Ride]", "{M} min");
+            foreach (MapLift ml in m_MapLifts)
+            {
+                LiftStats l = default;
+                bool found = false;
+                for (int i = 0; i < m_Stats.LiftCount && !found; i++)
+                    if (m_Stats.GetLift(i).Entity == ml.Entity)
+                    {
+                        l = m_Stats.GetLift(i);
+                        found = true;
+                    }
+                f.Lifts.Add(new PosterRules.LiftRow
+                {
+                    Name = ml.Name ?? "",
+                    Type = found && !string.IsNullOrEmpty(l.Type) ? Hub($"LIFT_TYPE[{l.Type}]", l.Type) : dash,
+                    Length = found && l.LengthM > 0f ? DisplayUnits.LengthText(l.LengthM, imperial) : dash,
+                    Ride = found && l.RideTimeS > 0f ? rideFmt.Replace("{M}", math.max(1f, math.round(l.RideTimeS / 60f)).ToString("0", inv)) : dash,
+                });
+            }
+            return f;
+        }
+
+        /// <summary>The first letter upper case (the European legend words are lower case in a sentence: "green").</summary>
+        private static string Capitalized(string s) =>
+            string.IsNullOrEmpty(s) ? "" : char.ToUpper(s[0], System.Globalization.CultureInfo.CurrentCulture) + s.Substring(1);
+
+        /// <summary>PushTrailMap: the export's status changed (saving, saved, failed): push once.</summary>
+        private bool TrailMapExportChanged()
+        {
+            PanoramaSystem pano = Panorama;
+            if (pano == null || pano.ExportRevision == m_MapExportRevision)
+                return false;
+            m_MapExportRevision = pano.ExportRevision;
+            return true;
+        }
+    }
+}

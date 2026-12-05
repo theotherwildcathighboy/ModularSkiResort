@@ -4750,8 +4750,9 @@ $tabH: calc(24rem * var(--fontScale));
   font-size: var(--fontSizeXS);
   // 520 map + 1 legend border + 6 legend padding + 4 count gap + 4 slack (rem) + 5 lines of 1.7em (four legend rows, the count line);
   // P3a (T347): + the view chips' row (22 rem x fontScale + 6 rem gap) + the frame (1 border + 6 padding + 6 share bar + 4 gap = 17 rem,
-  // two stats lines of 3em)
-  height: calc(558rem + 14.5em + 22rem * var(--fontScale));
+  // two stats lines of 3em); T346: + the Save as picture row (6 rem gap + 26 rem x fontScale, the text button's height) + its note (2 lines
+  // of 1.7em)
+  height: calc(564rem + 17.9em + 48rem * var(--fontScale));
 }
 
 .mapTitle {
@@ -5377,6 +5378,69 @@ $tabH: calc(24rem * var(--fontScale));
 
 .mapMoreItem {
   white-space: nowrap;
+}
+
+// 1.1 T346: Save as picture under the count line: the size chips (as the view chips), the No labels check box, the text button at the right
+// end. Fixed height (the text button's), so the busy state and the note never move anything.
+.mapExportRow {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  flex-shrink: 0;
+  height: calc(26rem * var(--fontScale));
+  margin-top: 6rem;
+}
+
+// a size chip: as the view chips (their own class: T-map.12b counts the view chips)
+.mapExportChip {
+  padding-left: 10rem;
+  padding-right: 10rem;
+}
+
+.mapExportGap {
+  flex-shrink: 0;
+  width: 12rem;
+}
+
+.mapExportSpacer {
+  flex-grow: 1;
+  flex-shrink: 1;
+}
+
+// T346: the Save as picture button's plate. The map panel's Buttons take theme= (T-map.12), which drops the game's flat-button look,
+// so the plate is the chips' plate next to it (same fill, border and corner) with the normal text color. A modifier: actionButton
+// gives the height.
+.mapExportButton {
+  color: var(--normalTextColor);
+  background-color: var(--sectionBackgroundColor);
+  border-style: solid;
+  border-top-width: 1rem;
+  border-right-width: 1rem;
+  border-bottom-width: 1rem;
+  border-left-width: 1rem;
+  border-top-color: rgba(0, 0, 0, 0);
+  border-right-color: rgba(0, 0, 0, 0);
+  border-bottom-color: rgba(0, 0, 0, 0);
+  border-left-color: rgba(0, 0, 0, 0);
+  border-radius: 3rem;
+}
+
+.mapExportButton:hover {
+  background-color: var(--hoverColorNormal);
+}
+
+.mapExportButton:active {
+  background-color: var(--activeColorNormal);
+}
+
+// the note: where the last picture went, or why it failed. A note wraps (DESIGN-SYSTEM section 2) and keeps two lines' height.
+.mapExportNote {
+  flex-shrink: 0;
+  height: 3.4em;
+  line-height: 1.7em;
+  overflow: hidden;
+  color: var(--hubTextDim);
 }
 
 // ---- 1.1 hub life (DESIGN-HUB-LIFE.md): skier levels (H-B), the Today card (H-C) -------------------------------------------------

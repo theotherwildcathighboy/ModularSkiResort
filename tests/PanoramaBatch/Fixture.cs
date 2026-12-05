@@ -242,6 +242,19 @@ namespace PanoramaBatch
                 j.WriteEndArray();
                 j.WriteEndObject();
                 j.WriteEndArray();
+                // T346: what the poster's band reads from the hub in game: the lift types and the area's uphill capacity and
+                // snowmaking share (the harness trailMapOpen scenario's values: Meadow Quad detachable, Lift 2 fixed grip, 3,600/h, 53 %)
+                j.WriteStartArray("lifts");
+                foreach ((string name, string type) in new[] { ("Meadow Quad", "detachable"), ("Lift 2", "fixedGrip") })
+                {
+                    j.WriteStartObject();
+                    j.WriteString("name", name);
+                    j.WriteString("type", type);
+                    j.WriteEndObject();
+                }
+                j.WriteEndArray();
+                j.WriteNumber("capacityPerHour", 3600);
+                j.WriteNumber("snowmakingPct", 53);
                 j.WriteEndObject();
             }
             File.WriteAllBytes(Path.Combine(dir, "extras.json"), ms.ToArray());

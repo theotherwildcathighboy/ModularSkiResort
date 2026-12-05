@@ -12,8 +12,10 @@
 //                  pts (map units, x right, y down, north up)}, lifts[] {name, x0, y0, x1, y1}. Other fields are ignored.
 //   extras.json    optional: title (the resort's name for the map's cartouche), buildings[] {name, kind lodge|station|hut|shop, x, z, w, d, h, angleDeg} (world m), trails[] with world
 //                  points {name, kind groomed|natural|glade|cattrack|bowl, band, widthM, loop, pts [x, z, ...]}, lifts[] {name, towers
-//                  [x, z, ...]} (tower plan points by lift name; synthesized when absent), roads[] {widthM, highway, pts [x, z, ...]} (T344:
-//                  the major roads, plan points, on the ground).
+//                  [x, z, ...], type} (tower plan points by lift name, synthesized when absent; T346: the lift type id, LiftTypeDef.Id
+//                  fixedGrip / detachable / gondola / tram), roads[] {widthM, highway, pts [x, z, ...]} (T344: the major roads, plan
+//                  points, on the ground), capacityPerHour and snowmakingPct (T346: the area's uphill capacity and snowmaking share as
+//                  the hub's frame shows them; absent = no value).
 // World axes are the game's: x east, z north, y up.
 
 using System;
@@ -59,6 +61,7 @@ namespace PanoramaBatch
         public string Name;
         public float2 Base, Top;
         public float2[] Towers;   // null = synthesize
+        public string Type;       // T346: LiftTypeDef.Id, null = not known
     }
 
     /// <summary>T344 (P3a): a major road: world points (x, ground or deck height, z), its width (m), highway rules.</summary>
@@ -138,6 +141,7 @@ namespace PanoramaBatch
     {
         public string Name;
         public string Title;   // the resort's name (extras.json title), null = none
+        public float CapacityPerHour = -1f, SnowmakingPct = -1f;   // T346 (extras.json), -1 = no value
         public HeightGrid Main, Back;
         public float2 BoxMin;
         public float BoxSize;
@@ -374,7 +378,13 @@ namespace PanoramaBatch
                     LiftIn lift = s.Lifts.Find(x => x.Name == name);
                     if (lift != null && l.TryGetProperty("towers", out JsonElement tw))
                         lift.Towers = Pairs(tw);
+                    if (lift != null && l.TryGetProperty("type", out JsonElement ty) && ty.ValueKind == JsonValueKind.String)
+                        lift.Type = ty.GetString();
                 }
+            if (r.TryGetProperty("capacityPerHour", out JsonElement cap) && cap.ValueKind == JsonValueKind.Number)
+                s.CapacityPerHour = cap.GetSingle();
+            if (r.TryGetProperty("snowmakingPct", out JsonElement snow) && snow.ValueKind == JsonValueKind.Number)
+                s.SnowmakingPct = snow.GetSingle();
         }
 
         // ---- write (the fixture uses the same format the export will) -----------------------------------------------------------------

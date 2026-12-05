@@ -8,6 +8,9 @@
 //      own code). They are compiled here on a worker thread at the first Game-mode load (the TrailSignSystem.Warm and
 //      SkiRiderSystem.Warm idiom: RuntimeHelpers.PrepareMethod + GetFunctionPointer). Nothing runs, nothing is written, only code is
 //      compiled. One [warm] line with the first build's [cost] line.
+//   3. T346: the picture export's whole call tree (SkiWarmUp, the T349 walk: callees, lambdas and the generic collections too): the
+//      export steps, the band's rules (PosterRules), the PNG writer and the hub's order builder (SkiResortHubUISystem.TrailMapExport),
+//      so the first "Save as picture" of a process pays no first-use compile on a game frame. Same worker, after the list above.
 
 using System;
 using System.Collections.Generic;
@@ -29,8 +32,8 @@ namespace SkiResortMod.Systems
         private static volatile string s_WarmText;
 
         /// <summary>The IJob structs (IJobExtensions.Schedule), the IJobParallelFor structs, the defer job with its list's record.</summary>
-        private static readonly Type[] WarmJobs = { typeof(StampJob), typeof(SnapshotJob), typeof(PrepareJob), typeof(StepJob) };
-        private static readonly Type[] WarmParallelJobs = { typeof(HeightsJob), typeof(RasterJob), typeof(RowsJob) };
+        private static readonly Type[] WarmJobs = { typeof(StampJob), typeof(SnapshotJob), typeof(PrepareJob), typeof(StepJob), typeof(LetterJob) };
+        private static readonly Type[] WarmParallelJobs = { typeof(HeightsJob), typeof(RasterJob), typeof(RowsJob), typeof(FilterJob) };
 
         /// <summary>The component lookups the snapshot takes (SystemBase.GetComponentLookup closed over each).</summary>
         private static readonly Type[] WarmLookups =
@@ -47,6 +50,7 @@ namespace SkiResortMod.Systems
             typeof(NativeList<PanoStation>), typeof(NativeArray<PanoramaState>), typeof(NativeArray<uint>), typeof(NativeArray<long>),
             typeof(NativeParallelHashMap<Entity, PanoTreePrefab>), typeof(NativeParallelHashSet<Entity>), typeof(List<PanoTrail>), typeof(List<PanoLift>),
             typeof(List<float2>),
+            typeof(NativeList<int>), typeof(NativeArray<byte>), typeof(List<byte[]>),   // T346: the picture export
         };
 
         /// <summary>Once per process, at the first Game-mode load: the compile on a worker thread.</summary>
@@ -63,7 +67,8 @@ namespace SkiResortMod.Systems
                 {
                     const BindingFlags own = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
                     // the system's own methods and its Input record (not the job structs: their Execute runs under Burst)
-                    foreach (Type t in new[] { typeof(PanoramaSystem), typeof(Input) })
+                    // T346: the export's main-thread rules (the band's commands, the strings) and its order
+                    foreach (Type t in new[] { typeof(PanoramaSystem), typeof(Input), typeof(ExportOrder), typeof(PosterRules) })
                         foreach (MethodInfo m in t.GetMethods(own))
                             if (!m.IsAbstract && !m.ContainsGenericParameters)
                                 WarmCompile(m, ref n, ref failed);
@@ -91,14 +96,39 @@ namespace SkiResortMod.Systems
                         foreach (MethodInfo m in c.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
                             if (!m.ContainsGenericParameters)
                                 WarmCompile(m, ref n, ref failed);
-                    s_WarmText = FormattableString.Invariant(
+                    string listed = FormattableString.Invariant(
                         $"{n} method(s) compiled on a worker thread at the first load, {failed} refused, {(Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency:F1} ms");
+                    SkiWarmUp.Result x = SkiWarmUp.Run(ExportWarmTypes, ExportWarmRoots());
+                    s_WarmText = listed + "; the picture export's call tree: " + x.Text();
                 }
                 catch (Exception e)
                 {
                     s_WarmText = $"stopped after {n} method(s): {e.GetType().Name}: {e.Message} (the first build pays its first-use cost)";
                 }
             });
+        }
+
+        /// <summary>T346: the export's own types (every method is a root of the walk).</summary>
+        private static readonly Type[] ExportWarmTypes = { typeof(ExportOrder), typeof(PosterRules), typeof(PosterRules.Facts), typeof(PosterPng) };
+
+        /// <summary>T346: the export's methods of this system and the hub's export trigger path (by name: the walk follows their callees).</summary>
+        private static IEnumerable<MethodBase> ExportWarmRoots()
+        {
+            const BindingFlags own = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
+            var names = new HashSet<string>
+            {
+                "Export", "ExportStep", "PaintDone", "ScheduleLetter", "LetterDone", "CopyPart", "WriteDone", "FailExport", "CancelExport",
+                "FreePainting", "FreeLettering", "ReadFonts", "ScheduleChain",
+            };
+            var hub = new HashSet<string> { "OnTrailMapExport", "ApplyTrailMapExport", "ExportOrderOf", "FactsOf", "Capitalized", "TrailMapExportChanged" };
+            var list = new List<MethodBase>();
+            foreach (MethodInfo m in typeof(PanoramaSystem).GetMethods(own))
+                if (names.Contains(m.Name) && !m.ContainsGenericParameters)
+                    list.Add(m);
+            foreach (MethodInfo m in typeof(SkiResortHubUISystem).GetMethods(own))
+                if (hub.Contains(m.Name) && !m.ContainsGenericParameters)
+                    list.Add(m);
+            return list;
         }
 
         private static void WarmClose(MethodInfo def, Type[] args, ref int n, ref int failed)

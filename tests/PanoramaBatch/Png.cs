@@ -71,7 +71,7 @@ namespace PanoramaBatch
             return png.ToArray();
         }
 
-        /// <summary>Reads back an RGB PNG of this writer (filters None, Sub, Up only); null for anything else.</summary>
+        /// <summary>Reads back an 8-bit RGB PNG (all five filters: this writer's None / Sub / Up, T346 PosterPng's Paeth too); null for anything else.</summary>
         public static byte[] DecodeRgb(byte[] png, out int w, out int h)
         {
             w = h = 0;
@@ -105,16 +105,24 @@ namespace PanoramaBatch
             for (int y = 0; y < h; y++)
             {
                 byte f = r[y * (stride + 1)];
-                if (f > 2)
+                if (f > 4)
                     return null;
                 for (int i = 0; i < stride; i++)
                 {
                     byte v = r[y * (stride + 1) + 1 + i];
-                    byte left = i >= 3 ? outp[y * stride + i - 3] : (byte)0, up = y > 0 ? outp[(y - 1) * stride + i] : (byte)0;
-                    outp[y * stride + i] = f == 0 ? v : f == 1 ? (byte)(v + left) : (byte)(v + up);
+                    int left = i >= 3 ? outp[y * stride + i - 3] : 0, up = y > 0 ? outp[(y - 1) * stride + i] : 0;
+                    int ul = i >= 3 && y > 0 ? outp[(y - 1) * stride + i - 3] : 0;
+                    int pred = f == 0 ? 0 : f == 1 ? left : f == 2 ? up : f == 3 ? (left + up) / 2 : Paeth(left, up, ul);
+                    outp[y * stride + i] = (byte)(v + pred);
                 }
             }
             return outp;
+        }
+
+        private static int Paeth(int a, int b, int c)
+        {
+            int p = a + b - c, pa = System.Math.Abs(p - a), pb = System.Math.Abs(p - b), pc = System.Math.Abs(p - c);
+            return pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
         }
 
         public static byte[] Crop(byte[] rgb, int w, int x0, int y0, int cw, int ch)

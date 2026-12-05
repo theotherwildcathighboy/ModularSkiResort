@@ -224,6 +224,9 @@ namespace SkiResortMod.Systems
                 if (m_MapWasActive)
                     m_TrailMapBinding.Update();
             }
+            // contract 81 (T346): the picture export's status (saving, saved, failed)
+            if (TrailMapExportChanged() && m_MapWasActive)
+                m_TrailMapBinding.Update();
             // long: m_MapBuiltFrame starts at int.MinValue, and the int difference overflowed to a negative number, so a map opened while the
             // binding was already observed (the header button reads trailMap.open) never built (wave-2 slot, "Drawing the map" for good).
             bool due = !m_MapWasActive || (sig != m_MapSignature && (long)frame - m_MapBuiltFrame >= TrailMapRebuildFrames);
@@ -300,7 +303,8 @@ namespace SkiResortMod.Systems
                     m_MapScratchPts.Add(geom[k]);
             }
             // 2) the area's lifts with both stations
-            var liftEnds = new List<float4>();
+            List<float4> liftEnds = m_MapLiftEnds;   // T346: kept for the export
+            liftEnds.Clear();
             var liftHeights = new List<float2>();   // base, top station height (m)
             for (int i = 0; i < m_Stats.LiftCount; i++)
             {
@@ -522,6 +526,14 @@ namespace SkiResortMod.Systems
             WritePanoLines(writer, panoShown);
             writer.PropertyName("panoSpots");
             WritePanoSpots(writer, panoShown);
+            // contract 81 (T346): the last Save as picture of this load (SkiResortHubUISystem.TrailMapExport.cs)
+            PanoramaSystem panoExport = Panorama;
+            writer.PropertyName("exportState");
+            writer.Write(panoExport != null ? panoExport.ExportStatus : PanoramaSystem.ExportIdle);
+            writer.PropertyName("exportFile");
+            writer.Write(panoExport != null ? panoExport.ExportFile ?? "" : "");
+            writer.PropertyName("exportFail");
+            writer.Write(panoExport != null ? panoExport.ExportFail : 0);
             writer.PropertyName("trails");
             int nt = ready ? m_MapTrails.Count : 0;
             writer.ArrayBegin((uint)nt);
