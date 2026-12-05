@@ -250,10 +250,12 @@ namespace SkiResortMod.Systems
 
         // ------------------------------------------------------------ load (PT-6)
 
-        /// <summary>Parties rebuilt at a load (no saved data): day riders of one household at one lodge form one party. Writes a party
+        /// <summary>Parties rebuilt at a load (no saved data): day riders of one household at one lodge on one lift (its base station index)
+        /// form one party. T350: a household on two lifts at the save came separately (a pre-1.1 save holds only solos; slot 2 S0 rebuilt
+        /// 8 such "families" and 4 of 5 regroups timed out), so it is no party; a skier of the save still joins at its next line (Rejoin). Writes a party
         /// ordinal per rider into <paramref name="partyOut"/> (0 = none: not a day rider, or alone of its household at that lodge; 1.. per
         /// party in order of first member). Returns the parties formed. Families switched off: none (T350).</summary>
-        public static int GroupByHousehold(IReadOnlyList<(int Household, int Lodge, bool Day)> riders, int[] partyOut, bool partiesOn)
+        public static int GroupByHousehold(IReadOnlyList<(int Household, int Lodge, int Lift, bool Day)> riders, int[] partyOut, bool partiesOn)
         {
             if (!partiesOn)
             {
@@ -261,21 +263,21 @@ namespace SkiResortMod.Systems
                     partyOut[i] = 0;
                 return 0;
             }
-            var count = new Dictionary<(int, int), int>();
+            var count = new Dictionary<(int, int, int), int>();
             for (int i = 0; i < riders.Count; i++)
                 if (riders[i].Day && riders[i].Household != 0)
                 {
-                    var k = (riders[i].Household, riders[i].Lodge);
+                    var k = (riders[i].Household, riders[i].Lodge, riders[i].Lift);
                     count[k] = (count.TryGetValue(k, out int c) ? c : 0) + 1;
                 }
-            var ids = new Dictionary<(int, int), int>();
+            var ids = new Dictionary<(int, int, int), int>();
             int next = 0;
             for (int i = 0; i < riders.Count; i++)
             {
                 partyOut[i] = 0;
                 if (!riders[i].Day || riders[i].Household == 0)
                     continue;
-                var k = (riders[i].Household, riders[i].Lodge);
+                var k = (riders[i].Household, riders[i].Lodge, riders[i].Lift);
                 if (count[k] < 2)
                     continue;
                 if (!ids.TryGetValue(k, out int id))

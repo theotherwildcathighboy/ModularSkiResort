@@ -442,11 +442,11 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Adopt's party rebuild (no saved data, owner call 4): the day riders of one household at one lodge form one party
-        /// (SkiPartyRules.GroupByHousehold); its deadline is the members' earliest. Families off (DevParties): no party (T350).</summary>
+        /// on one lift (SkiPartyRules.GroupByHousehold); its deadline is the members' earliest. Families off (DevParties): no party (T350).</summary>
         private void RebuildParties()
         {
             var riders = new List<Rider>();
-            var keys = new List<(int, int, bool)>();
+            var keys = new List<(int, int, int, bool)>();
             var households = new List<Entity>();
             foreach (Rider r in m_Riders.Values)
             {
@@ -456,7 +456,7 @@ namespace SkiResortMod.Systems
                 NoteLoadMember(r.Body, h, false);
                 riders.Add(r);
                 households.Add(h);
-                keys.Add((h.Index, r.Lodge.Index, true));
+                keys.Add((h.Index, r.Lodge.Index, r.Host.Index, true));   // T350: one lift (Host = its base station)
             }
             if (riders.Count < 2)
                 return;

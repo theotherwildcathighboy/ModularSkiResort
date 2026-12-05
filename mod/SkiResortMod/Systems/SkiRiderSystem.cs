@@ -161,6 +161,7 @@ namespace SkiResortMod.Systems
         private Entity m_CarrierPrefab;
         private bool m_PrefabLogged, m_InGame, m_Disabled, m_AdoptPending;
         private int m_ChairRev = int.MinValue, m_TramRev = int.MinValue, m_Frame;
+        private AdoptWait m_AdoptWait;   // T350: the adoption wait restarts on every load (m_Frame runs for the whole session)
         private ComponentTypeSet m_Grounded;
         private readonly double[] m_Cost = new double[CostSamples];
         // r8 perf: the OnUpdate sections of the "Riders [cost] spike" line and the "sections" of rider read (SkiFrameCost)
@@ -242,6 +243,7 @@ namespace SkiResortMod.Systems
 
         private void ForgetAll()
         {
+            m_AdoptWait.OnLoad();   // T350: a later load of the session waits for the loops again (slot 2: "0 lifts known")
             m_Riders.Clear();
             m_Load.Clear();
             m_Anchors.Clear();
@@ -681,8 +683,8 @@ namespace SkiResortMod.Systems
         /// SkiCustodyVehicle of a kind this build drives (1-5). Waits for the first loop rebuild so chair riders find their lift.</summary>
         private void Adopt()
         {
-            if (m_Loops.Count == 0 && m_Frame < 600)
-                return;   // the loop cache is not built yet (ten seconds at most)
+            if (!m_AdoptWait.Tick(m_Loops.Count))
+                return;   // the loop cache is not built yet (AdoptWait.MaxFrames at most; T350: counted per load, not per session)
             m_AdoptPending = false;
             EntityManager em = EntityManager;
             int adopted = 0, skipped = 0;

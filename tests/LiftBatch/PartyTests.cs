@@ -20,6 +20,10 @@
 // - T350-REJOIN a skier on a run at the save joins its household at the next line also when the other member was on a chair or in line
 //             at the save (a two-member family split between a chair and a run: the rebuild leaves the chair member alone, so before
 //             the fix the skier waited for another skier that never came).
+// - T350-ADOPT two loads in a row: the adoption waits for the lift loops again on the second load (before the fix the frame counter
+//             was never reset, so every later load of a session adopted at once with "0 lifts known").
+// - T350-LIFT the load rebuild groups one household only on one lift (a pre-1.1 save holds same-household solos on different lifts:
+//             slot 2 S0 rebuilt 8 such "families", 4 of 5 regroups timed out).
 
 using System;
 using System.Collections.Generic;
@@ -45,6 +49,8 @@ namespace LiftBatch
             T350Off();
             T350Wait();
             T350Rejoin();
+            T350Adopt();
+            T350Lift();
             s_Check = null;
         }
 
@@ -56,7 +62,7 @@ namespace LiftBatch
             s_Check(SkiPartyRules.Regroup(1, 1, since, since + 16, false) == RegroupDecision.Board, W, "off: a member elsewhere -> board at once (no wait)");
             s_Check(SkiPartyRules.Regroup(1, 1, since, since + 5484, false) == RegroupDecision.Board, W, "off: past the cap -> board, never a timeout");
             s_Check(SkiPartyRules.Regroup(1, 1, since, since + 16, true) == RegroupDecision.Wait, W, "on: unchanged (wait under the cap)");
-            var riders = new List<(int, int, bool)> { (7, 1, true), (7, 1, true), (8, 2, true), (8, 2, true) };
+            var riders = new List<(int, int, int, bool)> { (7, 1, 1, true), (7, 1, 1, true), (8, 2, 1, true), (8, 2, 1, true) };
             var party = new int[riders.Count];
             int n = SkiPartyRules.GroupByHousehold(riders, party, false);
             s_Check(n == 0 && party[0] == 0 && party[1] == 0 && party[2] == 0 && party[3] == 0, W, $"off: no party rebuilt at a load ({n})");
@@ -76,11 +82,43 @@ namespace LiftBatch
             s_Check(SkiPartyRules.WaitSample(2000, 1000) == 0, W, "a stamp after now (a stale party across a load) counts 0");
         }
 
+        private static void T350Adopt()
+        {
+            const string W = "party/T350-ADOPT";
+            var wait = new AdoptWait();
+            wait.OnLoad();
+            bool early = false;
+            for (int f = 0; f < 50; f++)
+                early |= wait.Tick(0);
+            s_Check(!early, W, "load 1: no loop known for 50 frames -> still waiting");
+            s_Check(wait.Tick(5), W, "load 1: loops known -> adopt");
+            for (int f = 0; f < 5000; f++)
+                wait.Tick(5);   // the session plays on (the system ticks every frame)
+            wait.OnLoad();      // load 2 in the same session
+            s_Check(!wait.Tick(0), W, "load 2: the first frame with no loop known waits (before the fix: adopted at once, 0 lifts known)");
+            bool late = false;
+            for (int f = 1; f < AdoptWait.MaxFrames - 1; f++)
+                late |= wait.Tick(0);
+            s_Check(!late, W, "load 2: waits up to the cap like load 1");
+            s_Check(wait.Tick(0), W, "load 2: at the cap with no loop -> adopt anyway (riders never stay unadopted)");
+        }
+
+        private static void T350Lift()
+        {
+            const string W = "party/T350-LIFT";
+            // household 7: two riders at lodge 1 on lift 11 -> a party; household 8: two riders at lodge 1 on lifts 11 and 12 -> none
+            var riders = new List<(int, int, int, bool)> { (7, 1, 11, true), (7, 1, 11, true), (8, 1, 11, true), (8, 1, 12, true) };
+            var party = new int[riders.Count];
+            int n = SkiPartyRules.GroupByHousehold(riders, party, true);
+            s_Check(n == 1 && party[0] != 0 && party[0] == party[1], W, $"same household, same lodge, same lift -> one party ({n})");
+            s_Check(party[2] == 0 && party[3] == 0, W, "same household on two lifts -> no party (they came separately)");
+        }
+
         private static void T350Rejoin()
         {
             const string W = "party/T350-REJOIN";
             // slot 2 census: every family was two members. Member A on a chair at the save, member B skiing a run.
-            var atLoad = new List<(int, int, bool)> { (7, 1, true), (9, 1, true) };   // A (household 7) and an unrelated rider
+            var atLoad = new List<(int, int, int, bool)> { (7, 1, 1, true), (9, 1, 1, true) };   // A (household 7) and an unrelated rider
             var party = new int[atLoad.Count];
             s_Check(SkiPartyRules.GroupByHousehold(atLoad, party, true) == 0 && party[0] == 0, W, "the rebuild leaves A alone (one table rider of household 7)");
             // B comes back into a line: no party at its lodge, its partner A is a save rider in custody
@@ -211,12 +249,12 @@ namespace LiftBatch
         private static void Pt6Rebuild()
         {
             const string W = "party/PT-6";
-            var riders = new List<(int, int, bool)>
+            var riders = new List<(int, int, int, bool)>
             {
-                (7, 1, true), (7, 1, true), (7, 2, true),   // household 7: two at lodge 1 -> one party; one at lodge 2 alone -> none
-                (8, 1, true), (8, 2, true), (8, 2, true),   // household 8: one at lodge 1 alone; two at lodge 2 -> a second party
-                (9, 1, false), (9, 1, true),                // household 9: one is no day rider -> no party
-                (0, 1, true), (0, 1, true),                 // no household known -> none
+                (7, 1, 1, true), (7, 1, 1, true), (7, 2, 1, true),   // household 7: two at lodge 1 -> one party; one at lodge 2 alone -> none
+                (8, 1, 1, true), (8, 2, 1, true), (8, 2, 1, true),   // household 8: one at lodge 1 alone; two at lodge 2 -> a second party
+                (9, 1, 1, false), (9, 1, 1, true),                // household 9: one is no day rider -> no party
+                (0, 1, 1, true), (0, 1, 1, true),                 // no household known -> none
             };
             var party = new int[riders.Count];
             int n = SkiPartyRules.GroupByHousehold(riders, party, true);
