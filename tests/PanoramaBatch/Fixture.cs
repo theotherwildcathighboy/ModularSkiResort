@@ -182,6 +182,7 @@ namespace PanoramaBatch
             using (var j = new Utf8JsonWriter(ms, new JsonWriterOptions { Indented = true }))
             {
                 j.WriteStartObject();
+                j.WriteString("title", "Ash Flat");
                 j.WriteStartArray("buildings");
                 foreach (var b in Buildings)
                 {

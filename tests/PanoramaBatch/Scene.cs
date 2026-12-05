@@ -10,7 +10,7 @@
 //                  b broadleaf, empty = guess by aspect (crown / height over 0.7 = broadleaf).
 //   state.json     TrailMapState as the hub binds it (contract 75): minX, minZ, sizeM, trails[] {name, band, trailKind, loop, widthM,
 //                  pts (map units, x right, y down, north up)}, lifts[] {name, x0, y0, x1, y1}. Other fields are ignored.
-//   extras.json    optional: buildings[] {name, kind lodge|station|hut|shop, x, z, w, d, h, angleDeg} (world m), trails[] with world
+//   extras.json    optional: title (the resort's name for the map's cartouche), buildings[] {name, kind lodge|station|hut|shop, x, z, w, d, h, angleDeg} (world m), trails[] with world
 //                  points {name, kind groomed|natural|glade|cattrack|bowl, band, widthM, loop, pts [x, z, ...]}, lifts[] {name, towers
 //                  [x, z, ...]} (tower plan points by lift name; synthesized when absent).
 // World axes are the game's: x east, z north, y up.
@@ -127,6 +127,7 @@ namespace PanoramaBatch
     internal sealed class Scene
     {
         public string Name;
+        public string Title;   // the resort's name (extras.json title), null = none
         public HeightGrid Main, Back;
         public float2 BoxMin;
         public float BoxSize;
@@ -279,6 +280,8 @@ namespace PanoramaBatch
         {
             using var doc = JsonDocument.Parse(File.ReadAllText(path));
             JsonElement r = doc.RootElement;
+            if (r.TryGetProperty("title", out JsonElement title) && title.ValueKind == JsonValueKind.String)
+                s.Title = title.GetString();
             if (r.TryGetProperty("buildings", out JsonElement bs))
                 foreach (JsonElement b in bs.EnumerateArray())
                     s.Buildings.Add(new BuildingIn

@@ -12,6 +12,10 @@
 // - PR-6 determinism: two renders of the same input give byte-equal pixels.
 // - PR-7 managed single-thread time at 1024 x 1024 under 3 s (warm; the cold run is printed).
 // - PR-8 trails read as cut: no tree stroke inside a groomed swath, groomed snow lighter than forest on average.
+// - LG-1..LG-4 the look gates of the P0b critique (the auto view at 1024): LG-1 a groomed trail on open snow is at least 12 luma
+//        brighter than the ungroomed snow beside it in sun, 8 in shadow (per trail, the painted ground before strokes); LG-2 under 12 %
+//        of the ground pixels are paper white (luma 245 and up); LG-3 closed forest is not a flat fill: its light changes at stand scale (the
+//        std of the mean luma of 32 px closed-forest blocks at least 14, not the stroke texture inside a block); LG-4 the resort's sunlit snow stands out of the backdrop behind it (at least 30 luma along the silhouette).
 // - PR-9 the committed picture: tests/PanoramaBatch/data/ashflat-auto-384.png is the current rules' auto view of the fixture at 384 x 384
 //        (the TB-M9 pattern): a rule or constant change without a new picture fails; rerun with --write-ref (from the repo root).
 // Run from the repo root:
@@ -73,6 +77,9 @@ namespace PanoramaBatch
                 Fixture.Write(sceneDir);
             }
             Scene scene = Scene.Load(sceneDir);
+            // output names: pano-<scene>-..., the fixture as "ashflat", an exported scene folder without its "panorama-" prefix
+            string tag = scene.Name == "fixture-ashflat" ? "ashflat" : scene.Name.Replace("panorama-", "");
+            string pre = "pano-" + tag, iterPre = tag == "ashflat" ? "after" : "after-" + tag;
             FormatTests(scene, sceneDir);
             Prepared prep = Prepared.Of(scene);
             s_Prep = prep;
@@ -80,6 +87,20 @@ namespace PanoramaBatch
                  $"({prep.TreesSuppressed} suppressed), {scene.Trails.Count} trails, {scene.Lifts.Count} lifts, {scene.Buildings.Count} buildings; " +
                  $"resort heights {prep.HLo:F0}..{prep.HHi:F0} m");
             Check(Coverage(prep), "PR-8", "no kept tree stands inside a groomed swath");
+            {
+                // where the stands are: kept trees by kind against their stand's cover (the masses carry trees above 0.6)
+                int nb = 0, nbIn = 0, nc = 0, ncIn = 0, nd = 0;
+                var bq = new List<float>();
+                foreach (TreeRow t in prep.Trees)
+                {
+                    if (t.State == PanoramaRules.DeadState) { nd++; continue; }
+                    if (t.Broadleaf) { nb++; float bc = prep.StandAt(t.X, t.Z); bq.Add(bc); if (bc > 0.6f) nbIn++; }
+                    else { nc++; if (prep.CoverAt(t.X, t.Z) > 0.6f) ncIn++; }
+                }
+                bq.Sort();
+                Info($"stands: conifer {nc:N0} ({ncIn * 100f / math.max(nc, 1):F0} % at cover > 0.6), broadleaf {nb:N0} ({nbIn * 100f / math.max(nb, 1):F0} % at stand cover > 0.6; " +
+                     $"median {(bq.Count > 0 ? bq[bq.Count / 2] : 0f):F2}, 90th {(bq.Count > 0 ? bq[bq.Count * 9 / 10] : 0f):F2}), dead {nd:N0}");
+            }
 
             // PR-4: the azimuth table
             List<ViewResult> scan = Renderer.ScanAzimuths(prep, 256, 256, 24);
@@ -107,22 +128,23 @@ namespace PanoramaBatch
             Check(same, "PR-6", "two renders of the same input are byte-equal");
             Report("auto 1024", a1);
             Info($"timing 1024 x 1024 managed one thread: cold {a1.MsTotal:F0} ms, warm {a2.MsTotal:F0} ms (frame {a2.MsFrame:F0}, march {a2.MsMarch:F0}, " +
-                 $"light {a2.MsLight:F0}, shade {a2.MsShade:F0}, strokes {a2.MsStrokes:F0}, lifts {a2.MsLifts:F0}); {a2.Samples:N0} march samples, {a2.TreesDrawn:N0} trees drawn");
+                 $"light {a2.MsLight:F0}, shade {a2.MsShade:F0}, strokes {a2.MsStrokes:F0}, lifts {a2.MsLifts:F0}); {a2.Samples:N0} march samples, {a2.TreesDrawn:N0} trees drawn, {a2.TreesSkipped:N0} interior trees carried by the mass");
             Check(a2.MsTotal < 3000.0, "PR-7", $"1024 x 1024 under 3 s managed ({a2.MsTotal:F0} ms warm)");
             Check(a1.VisibleShare >= 0.9f, "PR-5", $"at least 90 % of the trail length visible ({a1.VisibleShare * 100f:F1} %)");
             Check(a1.HiddenLiftEnds == a1.LiftFlags.Count, "PR-5", "every hidden lift end is flagged");
             Check(a1.BackdropShare <= 0.25f && a1.BackdropShare90 <= 0.30f, "PR-5", $"the far range at most 25 % of the frame height (median column {a1.BackdropShare * 100f:F1} %, 90th pct {a1.BackdropShare90 * 100f:F1} %)");
             ContrastTests(a1);
             TrailLumaTests(prep, a1);
+            LookGates(prep, a1, true);
 
-            Write(prep, a1, outDir, "pano-ashflat-auto-1024", labels);
+            Write(prep, a1, outDir, pre + "-auto-1024", labels);
             if (scene.Name == "fixture-ashflat")
                 ReferencePicture(prep, az, Array.IndexOf(args, "--write-ref") >= 0);
             if (iter != null)
             {
                 string d = Path.Combine(outDir, "iter-" + iter);
                 Directory.CreateDirectory(d);
-                Write(prep, a1, d, "after-auto-1024", labels);
+                Write(prep, a1, d, iterPre + "-auto-1024", labels);
             }
             if (full)
             {
@@ -130,21 +152,22 @@ namespace PanoramaBatch
                 {
                     ViewResult rr = Renderer.Render(prep, (az + dAz + 360f) % 360f, 1024, 1024);
                     Report($"rotated {dAz:+0;-0} (az {rr.V.AzDeg:F0}) 1024", rr);
-                    Write(prep, rr, outDir, $"pano-ashflat-rot{dAz:+0;-0}-1024", labels);
+                    Write(prep, rr, outDir, $"{pre}-rot{dAz:+0;-0}-1024", labels);
                 }
                 ViewResult poster = Renderer.Render(prep, az, 2048, 1434);
                 Report("auto poster 2048 x 1434", poster);
                 Info($"timing 2048 x 1434: {poster.MsTotal:F0} ms (light {poster.MsLight:F0}, shade {poster.MsShade:F0}, strokes {poster.MsStrokes:F0})");
-                Write(prep, poster, outDir, "pano-ashflat-poster-2048", labels);
+                Write(prep, poster, outDir, pre + "-poster-2048", labels);
                 ViewResult land = Renderer.Render(prep, az, 1434, 1024);
                 Report("auto landscape 1434 x 1024", land);
-                Write(prep, land, outDir, "pano-ashflat-landscape-1434", labels);
+                LookGates(prep, land, false);
+                Write(prep, land, outDir, pre + "-landscape-1434", labels);
                 // the close-up: trails through forest, 1:1 pixels of the 2048 render around the densest trail-and-forest area
                 byte[] prgb = Renderer.ToRgb(poster.Img);
                 int2 c = CloseupCenter(prep, poster);
                 int cw = 900, ch = 600;
                 int x0 = math.clamp(c.x - cw / 2, 0, poster.V.Width - cw), y0 = math.clamp(c.y - ch / 2, 0, poster.V.Height - ch);
-                File.WriteAllBytes(Path.Combine(outDir, "pano-ashflat-closeup-trails-forest.png"), Png.EncodeRgb(Png.Crop(prgb, poster.V.Width, x0, y0, cw, ch), cw, ch));
+                File.WriteAllBytes(Path.Combine(outDir, pre + "-closeup-trails-forest.png"), Png.EncodeRgb(Png.Crop(prgb, poster.V.Width, x0, y0, cw, ch), cw, ch));
                 Info($"close-up: 900 x 600 at ({x0}, {y0}) of the 2048 poster");
             }
             File.WriteAllText(Path.Combine(outDir, "stats.txt"), s_Stats.ToString());
@@ -237,7 +260,7 @@ namespace PanoramaBatch
                             p.TrailAt(r.Wx[i], r.Wz[i], out float g, out float n, out float b, out _);
                             if (g + n > 0.5f)
                                 trail++;
-                            else if (p.CoverAt(r.Wx[i], r.Wz[i]) > 0.6f)
+                            else if (p.ForestAt(r.Wx[i], r.Wz[i]) > 0.6f)
                                 forest++;
                         }
                     int score = math.min(trail, forest);
@@ -309,17 +332,32 @@ namespace PanoramaBatch
             float3 lit = PanoramaRules.SnowColor(1f, 0f), core = PanoramaRules.SnowColor(0f, 0f), refl = PanoramaRules.SnowColor(0f, 1f);
             Check(lit.x > lit.z && core.z > core.x + 40f, W, $"lit snow is warm ({lit}), shadow snow is blue ({core})");
             Check(Luma(refl) > Luma(core) + 20f && refl.z > refl.x, W, $"reflected light lifts the shadow but keeps it cool ({refl})");
-            Check(Luma(PanoramaRules.SnowColor(PanoramaRules.ToneFlat, 0.5f)) > 200f, W, "flat lit snow reads near white");
-            float3 sun = PanoramaRules.SunDir(0f);
-            Check(sun.x < 0f && sun.y > 0.4f, W, $"looking north the sun stands to the left (west) and {PanoramaRules.SunAltDeg} deg up");
+            float flatL = Luma(PanoramaRules.SnowColor(PanoramaRules.Wash(PanoramaRules.ToneFlat), 0.5f));
+            Check(flatL > 215f && flatL < 238f, W, $"flat open snow is a toned white, not paper ({flatL:F0})");
+            var open = new PanoramaRules.Surface { Tone = PanoramaRules.ToneFlat, Lit = 1f, Open = 1f, Bounce = 0.5f, Brush = 0.5f, Streak = 0.5f, Fine = 0.5f, Crag = 0f, PxPerM = 0.6f };
+            var groomed = open;
+            groomed.Groomed = 1f;
+            float gOpen = Luma(PanoramaRules.GroundColor(open)), gGroomed = Luma(PanoramaRules.GroundColor(groomed));
+            Check(gGroomed >= gOpen + 12f, W, $"flat sunlit groomed snow at least 12 luma over open snow ({gGroomed:F0} vs {gOpen:F0})");
+            float3 sun = PanoramaRules.SunDir(0f, -1f);
+            Check(sun.x < 0f && sun.z < 0f && sun.y > 0.4f, W, $"looking north, side -1: the sun behind the left shoulder (southwest), {PanoramaRules.SunAltDeg} deg up");
             var tf = new FlatField();
-            float4 flat = PanoramaRules.LightCell(ref tf, 0f, 0f, 6f, sun);
-            Check(Near(flat.x, PanoramaRules.ToneFlat, 1e-4f) && Near(flat.y, 1f, 1e-4f) && flat.z < 0.01f, W, $"flat open ground: tone {flat.x:F3}, open {flat.y:F3}, slope {flat.z:F2}");
+            PanoramaRules.LightSample flat = PanoramaRules.LightCell(ref tf, 0f, 0f, 6f, sun);
+            Check(Near(flat.Tone, PanoramaRules.ToneFlat, 1e-4f) && Near(flat.Open, 1f, 1e-4f) && Near(flat.Lit, 1f, 1e-4f) && flat.SlopeDeg < 0.01f, W,
+                  $"flat open ground: tone {flat.Tone:F3}, open {flat.Open:F3}, lit {flat.Lit:F3}, slope {flat.SlopeDeg:F2}");
+            var tp = new PlaneField();
+            PanoramaRules.LightSample plane = PanoramaRules.LightCell(ref tp, 0f, 0f, 6f, sun);
+            Check(plane.Open > 0.99f, W, $"a planar 30 degree slope is open (slope-compensated AO: {plane.Open:F3})");
         }
 
         private struct FlatField : PanoramaRules.IHeightField
         {
             public float Height(float x, float z) => 0f;
+        }
+
+        private struct PlaneField : PanoramaRules.IHeightField
+        {
+            public float Height(float x, float z) => 0.577f * z;
         }
 
         // ---- PR-3 -----------------------------------------------------------------------------------------------------------------------
@@ -388,6 +426,196 @@ namespace PanoramaBatch
             Check(nB == 0 || stdB < stdA * 0.6, "PR-5", $"the far range is lower in contrast than the resort ({stdB:F1} vs {stdA:F1})");
         }
 
+        /// <summary>The four look gates (LG-1..LG-4, header). <paramref name="enforce"/> false only prints them (other frames).</summary>
+        private static void LookGates(Prepared p, ViewResult r, bool enforce)
+        {
+            PanoramaRules.View v = r.V;
+            int w = v.Width, h = v.Height, n = w * h;
+            float beyond = v.DB + PanoramaRules.KeepM;
+            float GLuma(float[] a, int i) => Luma(new float3(a[3 * i], a[3 * i + 1], a[3 * i + 2]));
+            // LG-1: per groomed trail, on open snow: the swath vs the ungroomed snow 6..40 m beside it, split sun / shadow
+            int nt = p.S.Trails.Count;
+            var sum = new double[nt, 4];
+            var cnt = new int[nt, 4];   // 0 trail sun, 1 snow sun, 2 trail shadow, 3 snow shadow
+            for (int i = 0; i < n; i++)
+            {
+                float d = r.Depth[i];
+                if (PanoramaRules.IsSky(d) || d > v.DB)
+                    continue;
+                float x = r.Wx[i], z = r.Wz[i];
+                if (p.ForestAt(x, z) > 0.15f)
+                    continue;
+                p.TrailAt(x, z, out float g, out float nat, out float bowl, out int id);
+                bool sun = r.SunPx[i] >= 0.45f;
+                float l = GLuma(r.Ground, i);
+                if (g > 0.8f && id >= 0 && !p.S.Trails[id].Loop)
+                {
+                    int k = sun ? 0 : 2;
+                    sum[id, k] += l;
+                    cnt[id, k]++;
+                    continue;
+                }
+                if (g + nat + bowl > 0.02f)
+                    continue;
+                int best = -1;
+                float bestD = float.MaxValue;
+                for (int t = 0; t < nt; t++)
+                {
+                    TrailIn tr = p.S.Trails[t];
+                    if (tr.Loop || (tr.Kind != PanoramaRules.KindGroomed && tr.Kind != PanoramaRules.KindCatTrack))
+                        continue;
+                    float dd = Prepared.Dist(new float2(x, z), tr.Pts, false) - math.max(tr.WidthM, 8f) * 0.5f;
+                    if (dd < bestD)
+                    {
+                        bestD = dd;
+                        best = t;
+                    }
+                }
+                if (best < 0 || bestD < 6f || bestD > 40f)
+                    continue;
+                int kk = sun ? 1 : 3;
+                sum[best, kk] += l;
+                cnt[best, kk]++;
+            }
+            var line = new StringBuilder();
+            bool lg1 = true;
+            for (int t = 0; t < nt; t++)
+            {
+                TrailIn tr = p.S.Trails[t];
+                if (tr.Loop || (tr.Kind != PanoramaRules.KindGroomed && tr.Kind != PanoramaRules.KindCatTrack))
+                    continue;
+                for (int s = 0; s < 2; s++)
+                {
+                    int a = s * 2, b = a + 1;
+                    if (cnt[t, a] < 60 || cnt[t, b] < 60)
+                        continue;
+                    double diff = sum[t, a] / cnt[t, a] - sum[t, b] / cnt[t, b];
+                    double need = s == 0 ? 12.0 : 8.0;
+                    lg1 &= diff >= need;
+                    line.Append($"{tr.Name} {(s == 0 ? "sun" : "shadow")} {diff:+0.0;-0.0} ({cnt[t, a]}/{cnt[t, b]} px); ");
+                }
+            }
+            Info($"LG-1 {v.Width}x{v.Height} groomed vs adjacent open snow: {line.ToString().Trim()}");
+            // LG-2: paper white share of the ground pixels (final image)
+            int ground = 0, white = 0;
+            for (int i = 0; i < n; i++)
+            {
+                if (PanoramaRules.IsSky(r.Depth[i]))
+                    continue;
+                ground++;
+                if (GLuma(r.Img, i) >= 245f)
+                    white++;
+            }
+            float whiteShare = ground > 0 ? white / (float)ground : 0f;
+            Info($"LG-2 {v.Width}x{v.Height} paper white (luma >= 245): {whiteShare * 100f:F1} % of {ground:N0} ground px");
+            // LG-3: closed forest windows (32 px, 90 % cover > 0.8, no trail): luma std of the final image
+            var stds = new List<float>();
+            var means = new List<float>();
+            var canopyMeans = new List<float>();
+            for (int y0 = 0; y0 + 32 <= h; y0 += 32)
+                for (int x0 = 0; x0 + 32 <= w; x0 += 32)
+                {
+                    int inside = 0;
+                    double s1 = 0, s2 = 0;
+                    for (int y = y0; y < y0 + 32; y++)
+                        for (int x = x0; x < x0 + 32; x++)
+                        {
+                            int i = y * w + x;
+                            float d = r.Depth[i];
+                            float l = GLuma(r.Img, i);
+                            s1 += l;
+                            s2 += l * l;
+                            if (PanoramaRules.IsSky(d) || d > beyond)
+                                continue;
+                            p.TrailAt(r.Wx[i], r.Wz[i], out float g, out float nat, out float bowl, out _);
+                            if (g + nat + bowl < 0.1f && p.ForestAt(r.Wx[i], r.Wz[i]) > 0.8f)
+                                inside++;
+                        }
+                    if (inside < 0.9f * 1024f)
+                        continue;
+                    double cs = 0;
+                    for (int y = y0; y < y0 + 32; y++)
+                        for (int x = x0; x < x0 + 32; x++)
+                            cs += r.CanopyPx[y * w + x];
+                    canopyMeans.Add((float)(cs / 1024.0));
+                    double m = s1 / 1024.0;
+                    stds.Add((float)Math.Sqrt(Math.Max(0.0, s2 / 1024.0 - m * m)));
+                    means.Add((float)m);
+                }
+            stds.Sort();
+            float texMed = stds.Count > 0 ? stds[stds.Count / 2] : 0f;
+            double mm = 0, mm2 = 0;
+            foreach (float m in means)
+            {
+                mm += m;
+                mm2 += m * m;
+            }
+            bool lg3Na = means.Count < 4;   // a scene without closed forest in view (fewer than 4 blocks): not measured
+            float stdMed = means.Count > 1 ? (float)Math.Sqrt(Math.Max(0.0, mm2 / means.Count - (mm / means.Count) * (mm / means.Count))) : 99f;
+            double cm = 0, cm2 = 0;
+            foreach (float c in canopyMeans)
+            {
+                cm += c;
+                cm2 += c * c;
+            }
+            if (canopyMeans.Count > 1)
+                Info($"LG-3 canopy light of the blocks: mean {cm / canopyMeans.Count:F2}, std {Math.Sqrt(Math.Max(0, cm2 / canopyMeans.Count - (cm / canopyMeans.Count) * (cm / canopyMeans.Count))):F2}");
+            Info($"LG-3 {v.Width}x{v.Height}{(lg3Na ? " (not measured)" : "")} closed forest over {means.Count} blocks of 32 px: std of the block means {stdMed:F1} (stand-scale light), " +
+                 $"median std inside a block {texMed:F1} (stroke texture), mean {(means.Count > 0 ? mm / means.Count : 0):F1}; conifer archetypes {PanoramaRules.ConiferArchetypes}");
+            // LG-4: per column, the resort's top ground pixel under a backdrop pixel across a silhouette (a depth jump of at least 500 m:
+            // a ridge line, not the plain running on into the distance): sunlit open snow below vs the backdrop above; shaded snow apart
+            int cols = 0, colsShade = 0, nBA = 0;
+            double sumB = 0, sumA = 0;
+            double sil = 0, silShade = 0;
+            for (int c = 0; c < w; c++)
+            {
+                int y = 0;
+                while (y < h && (PanoramaRules.IsSky(r.Depth[y * w + c]) || r.Depth[y * w + c] > beyond))
+                    y++;
+                if (y < 5 || y + 3 >= h)
+                    continue;
+                bool backdrop = true;
+                for (int k = 2; k <= 4; k++)
+                    backdrop &= !PanoramaRules.IsSky(r.Depth[(y - k) * w + c]) && r.Depth[(y - k) * w + c] > r.Depth[y * w + c] + 500f;
+                if (!backdrop)
+                    continue;
+                bool lit = true, open = true;
+                double below = 0, above = 0;
+                for (int k = 0; k < 3; k++)
+                {
+                    int i = (y + k) * w + c;
+                    lit &= r.SunPx[i] >= 0.45f;
+                    open &= p.ForestAt(r.Wx[i], r.Wz[i]) < 0.3f;
+                    below += GLuma(r.Ground, i);
+                    above += GLuma(r.Ground, (y - 2 - k) * w + c);
+                }
+                if (!open)
+                    continue;
+                if (lit)
+                {
+                    cols++;
+                    sil += (below - above) / 3.0;
+                    sumB += below / 3.0;
+                    sumA += above / 3.0;
+                    nBA++;
+                }
+                else
+                {
+                    colsShade++;
+                    silShade += (below - above) / 3.0;
+                }
+            }
+            float silMean = cols > 0 ? (float)(sil / cols) : 99f;
+            Info($"LG-4 {v.Width}x{v.Height} resort snow vs the backdrop across the silhouette: sunlit {silMean:+0.0;-0.0} luma over {cols} columns, " +
+                 $"shaded {(colsShade > 0 ? silShade / colsShade : 0):+0.0;-0.0} over {colsShade} (sunlit snow {(nBA > 0 ? sumB / nBA : 0):F0}, backdrop {(nBA > 0 ? sumA / nBA : 0):F0}; the painted ground, before strokes)");
+            if (!enforce)
+                return;
+            Check(lg1, "LG-1", "groomed trails on open snow: at least +12 luma in sun, +8 in shadow over the snow beside them");
+            Check(whiteShare < 0.12f, "LG-2", $"paper white under 12 % of the ground ({whiteShare * 100f:F1} %)");
+            Check((lg3Na || stdMed >= 14f) && PanoramaRules.ConiferArchetypes >= 4, "LG-3", $"closed forest light varies at stand scale: std of 32 px block means at least 14 ({stdMed:F1}) and at least 4 conifer archetypes ({PanoramaRules.ConiferArchetypes})");
+            Check(cols < 10 || silMean >= 30f, "LG-4", $"sunlit resort snow at least 30 luma over the backdrop along the silhouette ({silMean:F1} over {cols} columns)");
+        }
+
         private static void TrailLumaTests(Prepared p, ViewResult r)
         {
             PanoramaRules.View v = r.V;
@@ -403,7 +631,7 @@ namespace PanoramaBatch
                 {
                     sT += l; nT++;
                 }
-                else if (p.CoverAt(r.Wx[i], r.Wz[i]) > 0.8f)
+                else if (p.ForestAt(r.Wx[i], r.Wz[i]) > 0.8f)
                 {
                     sF += l; nF++;
                 }
