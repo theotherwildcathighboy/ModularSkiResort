@@ -669,6 +669,14 @@
       if (cr.top < br.top - 0.5 || cr.bottom > br.bottom + 0.5) fail(`the view chip "${c.textContent.trim()}" reaches past its row`);
       if (c.scrollWidth > c.clientWidth + 1) fail(`the view chip "${c.textContent.trim()}" cuts its word`);
     }
+    // P3a: every legend item whole inside its row (a row never wraps, so a long map word pushes the last item out of sight)
+    for (const row of qa(cls("mapLegendRow"), p)) {
+      const rr = row.getBoundingClientRect();
+      for (const it of qa(cls("mapLegendItem"), row)) {
+        const ir = it.getBoundingClientRect();
+        if (ir.right > rr.right + 0.5) fail(`legend item "${it.textContent.trim()}" reaches past its row (+${Math.round((ir.right - rr.right) * 10) / 10} px)`);
+      }
+    }
     const pano = /panorama, /.test(name) && !/painting/.test(name);
     const compass = q(cls("panoCompass"), p);
     if (pano && !compass) fail("the panorama view has no compass");

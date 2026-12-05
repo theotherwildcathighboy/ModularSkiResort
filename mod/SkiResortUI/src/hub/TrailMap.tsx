@@ -49,7 +49,7 @@ import {
 import type { TrailMapLift, TrailMapTrail } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
-import { HUB_FMT, HUB_LOC, LIFT_TYPE, euClassEntry } from "./hubText";
+import { BAND_NAME, HUB_FMT, HUB_LOC, LIFT_TYPE, euClassEntry } from "./hubText";
 import { mountainFacts } from "./hubRules";
 import { BandMarker, LocText, Num, Tip, TipLines, cx, numArg } from "./parts";
 import { currentResort, liftsOf, resortEntries, runsOf } from "./resortData";
@@ -161,15 +161,22 @@ interface LegendHas { natural: boolean; closed: boolean; bowl: boolean; thin: bo
 const NO_MARKS: LegendHas = { natural: false, closed: false, bowl: false, thin: false, icy: false, forest: false, water: false };
 
 /** The legend, a paper strip joined to the map (so each swatch looks like its mark): four fixed rows, no wrap. Row 1: the rating marks of
- *  the grading in use with their map words, then the lift. Row 2: natural, closed, bowl, too thin, icy (the ones this map has). Row 3 (T337):
- *  forest and water, when the relief image shows and draws them (reliefLayers). Row 4 (P3a): the services (mapFrame services). */
+ *  the grading in use with their map words. Row 2: natural, closed, bowl, too thin, icy (the ones this map has). Row 3 (T337):
+ *  forest and water, when the relief image shows and draws them (reliefLayers). Row 4 (P3a): the lift, then the services (mapFrame
+ *  services). Rows with content come first, so a missing row leaves its space at the bottom. */
 function Legend({ t, scheme, has, services }: { t: Translate; scheme: number; has: LegendHas; services: readonly FrameCell[] }): JSX.Element {
   const eu = scheme === GRADE_SCHEME.European;
   const item = (key: string, swatch: JSX.Element, word: string): JSX.Element => (
-    <div key={key} className={styles.mapLegendItem}>{swatch}<div className={styles.mapLegendText}>{word}</div></div>
+    <div key={key} className={styles.mapLegendItem}>
+      <div className={styles.mapLegendSwatch}>{swatch}</div>
+      <div className={cx(styles.mapLegendText, styles.fitText)}>{word}</div>
+    </div>
   );
   const rating = (key: string, mark: JSX.Element, word: string): JSX.Element => (
-    <div key={key} className={styles.mapLegendItem}>{mark}<div className={styles.mapLegendText}>{word}</div></div>
+    <div key={key} className={styles.mapLegendItem}>
+      <div className={styles.mapLegendSwatch}>{mark}</div>
+      <div className={cx(styles.mapLegendText, styles.fitText)}>{word}</div>
+    </div>
   );
   const row1: JSX.Element[] = eu
     ? [
@@ -186,7 +193,6 @@ function Legend({ t, scheme, has, services }: { t: Translate; scheme: number; ha
       rating("k", <BandMarker band={BAND.Black} gradePct={0} />, t(HUB_LOC.mapLegendMostDifficult)),
       rating("d", <BandMarker band={BAND.DoubleBlack} gradePct={0} />, t(HUB_LOC.mapLegendExperts)),
     ];
-  row1.push(item("lift", <div className={styles.mapSwatchLift} />, t(HUB_LOC.mapLegendLift)));
   const row2: JSX.Element[] = [];
   if (has.natural) row2.push(item("nat", <div className={styles.mapSwatchDashes}><div className={styles.mapDash} /><div className={styles.mapDash} /><div className={styles.mapDash} /></div>, t(HUB_LOC.mapLegendNatural)));
   if (has.closed) row2.push(item("cl", <div className={styles.mapSwatchClosed} />, t(HUB_LOC.mapLegendClosed)));
@@ -196,20 +202,25 @@ function Legend({ t, scheme, has, services }: { t: Translate; scheme: number; ha
   const row3: JSX.Element[] = [];
   if (has.forest) row3.push(item("fo", <div className={styles.mapSwatchForest} />, t(HUB_LOC.mapLegendForest)));
   if (has.water) row3.push(item("wa", <div className={styles.mapSwatchWater} />, t(HUB_LOC.mapLegendWater)));
+  // the lift line opens the last row (the North American map words fill row 1 at text scale 1.25 and up), then the services
+  const row4: JSX.Element[] = [item("lift", <div className={styles.mapSwatchLift} />, t(HUB_LOC.mapLegendLift))].concat(services.map((c) => (
+    <div key={c.id} className={styles.mapLegendItem}>
+      <div className={cx(styles.mapLegendText, styles.fitText)}>
+        {c.id === "lodges"
+          ? <LocText entry={HUB_FMT.mapServiceLodges} args={{ N: numArg(c.value, Unit.Integer) }} />
+          : <LocText entry={HUB_FMT.mapServiceLit} args={{ N: numArg(c.value, Unit.Integer) }} />}
+      </div>
+    </div>
+  )));
+  // the rows with content first (the panorama's legend has no row 2 or 3: its services follow the ratings), the empty ones keep the
+  // fixed height at the bottom
+  const rows = [row1, row2, row3, row4].filter((r) => r.length > 0).concat([[], [], [], []]);
   return (
     <div className={styles.mapLegend}>
-      <div className={styles.mapLegendRow}>{row1}</div>
-      <div className={styles.mapLegendRow}>{row2}</div>
-      <div className={styles.mapLegendRow}>{row3}</div>
-      <div className={styles.mapLegendRow}>{services.map((c) => (
-        <div key={c.id} className={styles.mapLegendItem}>
-          <div className={styles.mapLegendText}>
-            {c.id === "lodges"
-              ? <LocText entry={HUB_FMT.mapServiceLodges} args={{ N: numArg(c.value, Unit.Integer) }} />
-              : <LocText entry={HUB_FMT.mapServiceLit} args={{ N: numArg(c.value, Unit.Integer) }} />}
-          </div>
-        </div>
-      ))}</div>
+      <div className={styles.mapLegendRow}>{rows[0]}</div>
+      <div className={styles.mapLegendRow}>{rows[1]}</div>
+      <div className={styles.mapLegendRow}>{rows[2]}</div>
+      <div className={styles.mapLegendRow}>{rows[3]}</div>
     </div>
   );
 }
@@ -238,7 +249,7 @@ function frameValue(c: FrameCell): JSX.Element | string {
  *  two lines of four fixed cells (value over a small caps label). `tips` holds a cell's tooltip by id (the longest trail's name, the lifts
  *  by type). */
 function Frame({ t, frame, eu, tips }: { t: Translate; frame: MapFrame; eu: boolean; tips: Readonly<Record<string, JSX.Element | null>> }): JSX.Element {
-  const ratingWord = (k: number): string => (eu ? t(euClassEntry(k)) : t([HUB_LOC.mapLegendEasy, HUB_LOC.mapLegendEasy, HUB_LOC.mapLegendMoreDifficult,
+  const ratingWord = (k: number): string => (eu ? t(euClassEntry(k)) : t([BAND_NAME[0], HUB_LOC.mapLegendEasy, HUB_LOC.mapLegendMoreDifficult,
     HUB_LOC.mapLegendMostDifficult, HUB_LOC.mapLegendExperts][k] ?? HUB_LOC.mapLegendEasy));
   const shareTip = <TipLines lines={[t(HUB_LOC.mapShareTip), ...frame.shares.map((x) => ({ label: ratingWord(x.rating), value: <Num value={x.n} unit={Unit.Integer} /> }))]} />;
   return (
