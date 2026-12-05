@@ -5,6 +5,8 @@
 //   `name` and `value`: an enum takes its name ("European", "Metric"), a bool true / false, a number an int or float; then the op calls
 //   the setting's Apply() (ModSetting.Apply, the onSettingsApplied event), not ApplyAndSave: nothing is written to a .coc file by the
 //   op. The game still writes its settings at the quit: back up and restore the settings files around a slot.
+//   A write-only bool property is an Options button (DeleteAllResortContent): `value` true presses it, as the Options page does after its
+//   confirmation; use it only on a throwaway load that is never saved.
 //   Why: the slot's poster checks need metric and imperial and the European grading scheme without driving the Options page by input.
 using System;
 using System.Linq;
@@ -53,7 +55,7 @@ namespace SkiTestBridge
             }
             PropertyInfo prop = t.GetProperty(name, BindingFlags.Instance | BindingFlags.Public)
                 ?? throw new ArgumentException($"modsetting: {t.Name} has no public property '{name}'");
-            object before = prop.GetValue(s);
+            object before = prop.CanRead ? prop.GetValue(s) : null;   // a write-only setter is an Options button (Delete all): no value to read
             JToken raw = args["value"] ?? throw new ArgumentException("modsetting: 'value' is missing");
             Type pt = prop.PropertyType;
             object value;
@@ -72,12 +74,14 @@ namespace SkiTestBridge
             prop.SetValue(s, value);
             MethodInfo apply = t.GetMethod("Apply", BindingFlags.Instance | BindingFlags.Public, null, Type.EmptyTypes, null);
             apply?.Invoke(s, null);
-            Mod.Log.Info($"modsetting: {name} {SettingValue(before)} -> {SettingValue(prop.GetValue(s))} (Apply {(apply != null ? "called" : "missing")})");
+            object after = prop.CanRead ? prop.GetValue(s) : null;
+            Mod.Log.Info($"modsetting: {name} {SettingValue(before)} -> {(prop.CanRead ? SettingValue(after).ToString() : "(button pressed)")} (Apply {(apply != null ? "called" : "missing")})");
             return new JObject
             {
                 ["name"] = name,
                 ["before"] = SettingValue(before),
-                ["after"] = SettingValue(prop.GetValue(s)),
+                ["after"] = SettingValue(after),
+                ["button"] = !prop.CanRead,
                 ["applied"] = apply != null,
             };
         }
