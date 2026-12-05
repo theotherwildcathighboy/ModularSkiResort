@@ -173,7 +173,7 @@ namespace PanoramaBatch
 
         /// <summary>Runs the port's job chain in order (one thread) for <paramref name="az"/> at w x h; LastMs gets the stage times.</summary>
         public static PanoramaState Run(ref PanoramaWork<HFloats, HColors, HItems<PanoTree>, HItems<PanoItem>, HItems<PanoContent>, HItems<PanoTrail>, HItems<PanoLift>, HItems<PanoBuilding>, HItems<PanoStation>, HItems<float2>> wk,
-            float az, int w, int h)
+            float az, int w, int h, int areaGiven = 0, float4 areaSummit = default, float4 areaBase = default)
         {
             var ms = new List<double>();
             var sw = Stopwatch.StartNew();
@@ -184,7 +184,7 @@ namespace PanoramaBatch
                 ms.Add(now - last);
                 last = now;
             }
-            var st = new PanoramaState { AzDeg = az, Width = w, Height = h };
+            var st = new PanoramaState { AzDeg = az, Width = w, Height = h, AreaGiven = areaGiven, AreaSummit = areaSummit, AreaBase = areaBase };
             wk.Prepare(ref st);
             Stamp();
             for (int r = 0; r < st.RRows; r++)

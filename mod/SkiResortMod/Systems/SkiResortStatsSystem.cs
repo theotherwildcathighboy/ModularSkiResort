@@ -39,6 +39,9 @@ namespace SkiResortMod.Systems
         public int Runs, Rated, Flat, Green, Blue, Black, DoubleBlack;
         public int EuGreen;                    // of Green: shown green in European grading (crux under 15 %), the rest blue (T162 rev. 2)
         public float AreaM2, VerticalM;        // VerticalM: runs only (Agg.RunVerticalM). −1 = no run height
+        // r9 slot3-map: the area's summit and base, ONE definition: the highest and lowest run height (Agg.RunHi / RunLo), so VerticalM = SummitM - BaseM.
+        // Not a binding field (the hub's trail map reads it in C# and sends it as trailMap.summitM / baseM). NaN = no run height.
+        public float SummitM, BaseM;
         public bool VerticalApprox;
         public int Lodges, FreeLodges;
         public int LiftRows; public float LiftLengthM, CapacityPerHour;   // CapacityPerHour −1 = none
@@ -2387,6 +2390,8 @@ namespace SkiResortMod.Systems
                     DoubleBlack = a.DoubleBlack,
                     AreaM2 = a.AreaM2,
                     VerticalM = a.RunVerticalM,
+                    SummitM = a.RunVerticalM >= 0f ? a.RunHi : float.NaN,
+                    BaseM = a.RunVerticalM >= 0f ? a.RunLo : float.NaN,
                     VerticalApprox = a.VerticalApprox && a.RunVerticalM >= 0f,
                     Lodges = a.Lodges,
                     FreeLodges = a.FreeLodges,
@@ -3466,6 +3471,8 @@ namespace SkiResortMod.Systems
                 h = Mix(h, (uint)r.DoubleBlack);
                 h = MixF(h, r.AreaM2);
                 h = MixF(h, r.VerticalM);
+                h = MixF(h, r.SummitM);   // r9: the trail map reads the pair (not part of VerticalM when only the heights move)
+                h = MixF(h, r.BaseM);
                 h = MixB(h, r.VerticalApprox);
                 h = Mix(h, (uint)r.Lodges);
                 h = Mix(h, (uint)r.FreeLodges);

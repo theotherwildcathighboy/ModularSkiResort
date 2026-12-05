@@ -547,8 +547,25 @@ export const PANO_OPEN = 2;
 
 /** P3a (T347): the panorama's compass (top right inside the map box, a fixed size: the view turns, so north needs a mark): its
  *  diameter and inset in rem. */
-export const PANO_COMPASS_REM = 30;
+export const PANO_COMPASS_REM = 36;
 export const PANO_COMPASS_INSET_REM = 8;
+
+/** The compass rose inside its disc (r9 slot3-map: the N sat on the rim at a diagonal turn and drew partly outside). The disc has a 1 rem
+ *  border, so its inner radius is (PANO_COMPASS_REM - 2) / 2. The rose box is PANO_ROSE_REM across, the N glyph box PANO_N_REM tall and
+ *  PANO_N_WIDE_REM wide, its top PANO_ROSE_PAD_REM below the rose box top. The farthest point of the N from the disc center, at any turn,
+ *  is hypot(the N's distance from the center + half its height, half its width): panoCompassNReach. test-hub-rules T-slot3.7 keeps it
+ *  inside the inner radius with a margin. */
+export const PANO_ROSE_REM = 34;
+export const PANO_ROSE_PAD_REM = 4;
+export const PANO_N_REM = 8;
+export const PANO_N_WIDE_REM = 7;
+export function panoCompassNReach(): { reach: number; inner: number } {
+  const center = PANO_ROSE_REM / 2;
+  const nMid = PANO_ROSE_PAD_REM + PANO_N_REM / 2;          // the N glyph's middle, from the rose top
+  const dist = center - nMid;                               // its distance from the rose center (the rotation center)
+  const reach = Math.hypot(dist + PANO_N_REM / 2, PANO_N_WIDE_REM / 2);
+  return { reach, inner: (PANO_COMPASS_REM - 2) / 2 };
+}
 
 /** The compass corner (map units): no panorama text may cover it. */
 export function panoCompassZone(): MapRect {
@@ -839,4 +856,104 @@ export function mapFrame(f: MapFrameIn): MapFrame {
   if (f.lodges > 0) services.push({ id: "lodges", value: f.lodges, unit: "count" });
   if (f.lit > 0) services.push({ id: "lit", value: f.lit, unit: "count" });
   return { shares, cells, services };
+}
+
+
+// ---- r9 slot3-map: one source for the frame's numbers, and a panel that fits the screen ----------------------------------------------
+
+/** What the frame's height, count and trail cells read, all from the hub's own values (test slot 3 G, DECISIONS 793):
+ *  - Summit, Base: the area's summit and base (trailMap.summitM / baseM, C# ResortStats.SummitM / BaseM: the hub's one definition).
+ *  - Vertical: the hub's Vertical drop itself (ResortRow.verticalM), so the Mountain fold, the frame, the picture and the poster agree.
+ *  - Trails: ResortRow.runs, every trail the hub counts (cat tracks too), the sum the Runs tile and the share bar's counts use.
+ *  - Lifts: the Lifts tile's total, the larger of the census rows (ResortRow.liftRows) and the complete lifts (liftsComplete).
+ *  Summit, base and vertical are all -1 together unless the hub has a vertical. */
+export interface FrameRowIn { runs: number; liftRows: number; verticalM: number }
+export interface FrameFacts { summitM: number; baseM: number; verticalM: number; trails: number; lifts: number }
+export function frameFacts(row: FrameRowIn | null | undefined, liftsComplete: number, summitM: number, baseM: number): FrameFacts {
+  if (!row) return { summitM: -1, baseM: -1, verticalM: -1, trails: -1, lifts: -1 };
+  const ok = (v: number): boolean => Number.isFinite(v) && v >= 0;
+  const hub = ok(row.verticalM) && ok(summitM) && ok(baseM);
+  return {
+    summitM: hub ? summitM : -1, baseM: hub ? baseM : -1, verticalM: hub ? row.verticalM : -1,
+    trails: Math.max(0, row.runs | 0),
+    lifts: Math.max(row.liftRows | 0, ok(liftsComplete) ? liftsComplete | 0 : 0),
+  };
+}
+
+/** The game's text sizes for the map panel (index.css, modern interface): --fontSizeXS = 12rem * s + (s - 1) * 1.15 * 12rem, --fontSizeM =
+ *  14rem * s + 2rem + (s - 1) * 1.05 * 14rem (s = --fontScale, 1.0 to 1.5 in the options: InterfaceSettings.textScale 100 to 150 percent). */
+export function xsFontRem(fs: number): number { const s = fs > 0 ? fs : 1; return 12 * s + (s - 1) * 1.15 * 12; }
+export function mFontRem(fs: number): number { const s = fs > 0 ? fs : 1; return 14 * s + 2 + (s - 1) * 1.05 * 14; }
+
+/** r9 slot3-map (lead review of 7bd8c80c): the panel's parts at a large text scale. The stack is ONE fixed-height box (PIPELINE "second
+ *  cs2/ui Panel holds ONE fixed-height box"), so every part's height is a formula of the text scale and of what the panel shows, never a
+ *  measured size (Gameface size reads lag a drawn frame):
+ *  - the stats: four cells in a row up to text scale 1.05, three cells in a row above it (three rows), so every value and label shows whole
+ *    with a gap (no fitText: its shrink is unverified in game, the harness is the gate);
+ *  - the legend: the items flow into as many rows as their estimated widths need (legendRows), no empty row under them;
+ *  - the count lines: one line for each count that is not zero;
+ *  - the note under Save as picture: two lines, as before.
+ *  The harness measures the real result: test-hub-layout mapPass. */
+export const MAP_SIDE_REM = 520;
+export const MAP_SIDE_MIN_REM = 150;
+/** the panel's most height: the screen less this margin (the harness's .h-panel max-height: 100% - 120rem, the model of the game's panel) */
+export const MAP_PANEL_MARGIN_REM = 120;
+export const MAP_INNER_REM = 536;                 // the stack is 548 rem wide, the frame and the legend pad 6 rem on each side
+export const STAT_COLS_WIDE = 4;
+export const STAT_COLS_NARROW = 3;
+export const STAT_WIDE_MAX_FS = 1.05;             // above this text scale the stats take two columns
+export const STAT_ROW_EM_WIDE = 3;                // value 1.4em x 1.3 plus label 0.85em x 1.3 (.mapStatRow)
+export const STAT_ROW_EM_NARROW = 2.4;            // value 1.2em x 1.2 plus label 0.75em x 1.2 (.mapStatRowNarrow)
+export const LEGEND_ROW_EM = 1.5;                 // .mapLegendRow
+export const MORE_LINE_EM = 1.6;                  // .mapMoreItem
+export const NOTE_EM = 3.4;                       // .mapExportNote, two lines of 1.7em
+export const MAP_CELLS = 8;
+export function mapStatCols(fs: number): number { return fs > STAT_WIDE_MAX_FS ? STAT_COLS_NARROW : STAT_COLS_WIDE; }
+export function mapStatRows(fs: number): number { return Math.ceil(MAP_CELLS / mapStatCols(fs)); }
+export function mapStatRowEm(fs: number): number { return mapStatCols(fs) === STAT_COLS_WIDE ? STAT_ROW_EM_WIDE : STAT_ROW_EM_NARROW; }
+
+/** The legend's rows: the items (their text lengths in characters) flow into rows by an estimated width, 0.52 em a character (a little more
+ *  than the measured 0.42 to 0.55 of the harness font: a row that is too full cuts a word, a row that is too empty costs a line) plus 33 rem for the swatch, its
+ *  gap and the gap to the next item. Returns the item count of each row. */
+export const LEGEND_CHAR_EM = 0.52;
+export const LEGEND_ITEM_EXTRA_REM = 33;
+export const LEGEND_EU_MARK_EXTRA_REM = 48;     // the European class marks are wider than the other swatches
+export function legendRows(chars: readonly number[], fs: number, extras?: readonly number[]): number[] {
+  const xs = xsFontRem(fs);
+  const rows: number[] = [];
+  let used = 0;
+  for (let i = 0; i < chars.length; i++) {
+    const w = (extras && extras[i] > 0 ? extras[i] : LEGEND_ITEM_EXTRA_REM) + Math.max(0, chars[i]) * LEGEND_CHAR_EM * xs;
+    if (rows.length === 0 || used + w > MAP_INNER_REM) { rows.push(1); used = w; } else { rows[rows.length - 1]++; used += w; }
+  }
+  return rows;
+}
+
+/** What the panel shows besides the picture: the legend's row count and the number of count lines (0 to 2). */
+export interface MapLayout { legendRows: number; moreLines: number }
+/** The stack's parts: rem + em * (the stack's text size) + 74 rem * the text scale (the view chips row and the two Save as picture rows)
+ *  = the stack's height without the picture. rem: 6 gap under the chips, 17 frame (border, padding, share bar, gap), 7 legend (border,
+ *  padding), 4 slack, 12 the two Save as picture row gaps, 4 above the count lines when there are any. */
+export function mapStackParts(fs: number, lay: MapLayout): { rem: number; em: number; fsRem: number } {
+  return {
+    rem: 6 + 17 + 7 + 4 + 12 + (lay.moreLines > 0 ? 4 : 0),
+    em: mapStatRows(fs) * mapStatRowEm(fs) + lay.legendRows * LEGEND_ROW_EM + lay.moreLines * MORE_LINE_EM + NOTE_EM,
+    fsRem: 74,
+  };
+}
+export function mapStackOtherRem(fs: number, lay: MapLayout): number {
+  const s = fs > 0 ? fs : 1;
+  const p = mapStackParts(s, lay);
+  return p.rem + p.em * xsFontRem(s) + p.fsRem * s;
+}
+/** The panel header: 16 rem of padding and one line of the title (measured in the harness: 39, 50, 59 rem at 1.0, 1.25, 1.5), with 2 rem spare. */
+export function mapHeaderRem(fs: number): number { const s = fs > 0 ? fs : 1; return 18 + 28.5 * s; }
+export function mapPanelOtherRem(fs: number, lay: MapLayout): number { return mapHeaderRem(fs) + mapStackOtherRem(fs, lay); }
+/** The picture's side in rem, 520 at most: what the panel's cap (the screen less MAP_PANEL_MARGIN_REM) leaves. At least MAP_SIDE_MIN_REM so
+ *  the picture stays a picture. viewRem is the screen height in rem (innerHeight / the root font size: the game's rem follows the screen
+ *  WIDTH, so a wide screen has less). */
+export function mapSideRem(viewRem: number, fs: number, lay: MapLayout): number {
+  if (!(viewRem > 0)) return MAP_SIDE_REM;
+  const side = viewRem - MAP_PANEL_MARGIN_REM - mapPanelOtherRem(fs, lay);
+  return Math.floor(Math.max(MAP_SIDE_MIN_REM, Math.min(MAP_SIDE_REM, side)));
 }

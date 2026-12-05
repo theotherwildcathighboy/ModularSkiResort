@@ -2006,7 +2006,7 @@ function run(srcDir) {
     // T-map.10: the map opens at the left screen edge, clear of the fly-to target (the hub is at the right edge).
     const tm = fs.readFileSync(path.join(srcDir, "hub", "TrailMap.tsx"), "utf8");
     eq("T-map.10 initial position x 0.02", /TRAIL_MAP_INITIAL_POSITION = \{ x: 0\.02,/.test(tm), true);
-    eq("T-map.11 the legend has four fixed rows (T337: forest and water; P3a: the services row)", (tm.match(/className=\{styles\.mapLegendRow\}/g) || []).length, 4);
+    eq("T-map.11 the legend draws one row per entry of legendRows (r9 slot3-map: no fixed four rows, no empty row; T337 forest and water and P3a services are items)", [(tm.match(/className={styles.mapLegendRow}/g) || []).length, tm.includes("rows.map((n, r) =>"), tm.includes('add("fo"') && tm.includes('add("wa"') && tm.includes("for (const c of services)")], [1, true, true]);
     // T-map.12 (P3a, T348): the map panel's buttons use the hub's flat classes through theme= (no vanilla variant, no vanilla selected
     // look), and the view chips are the hub's chips with its one chosen look (pickerChipOn, as the pickers elsewhere in the hub).
     {
@@ -2218,6 +2218,75 @@ function run(srcDir) {
     eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is 81 in both (T346 bumped it)",
       [/MonthFrames = 262144\.0/.test(seatsCs), BIND.HUB_CONTRACT, /HubContract = 81;/.test(fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.cs"), "utf8"))],
       [true, 81, true]);
+  }
+
+  // T-slot3 (1.1 r9/slot3-map, test slot 3 D and G): ONE number for summit, base and vertical, the hub's totals in the frame, the picture that
+  // shrinks to the screen at every text scale, the compass N inside its disc, the Today card with the ledger off.
+  {
+    const rd = (...a) => fs.readFileSync(path.join(srcDir, ...a), "utf8");
+    const rdCs = (f) => fs.readFileSync(path.join(csDir, "Systems", f), "utf8");
+    const mapTsx = rd("hub", "TrailMap.tsx"), todayTsx = rd("hub", "TodayCard.tsx");
+    const ash = { runs: 11, liftRows: 3, verticalM: 610 };
+    eq("T-slot3.1 frame facts: trails = the hub's Runs total (cat tracks included), lifts = the hub's lift total (built or not), the heights the hub's Mountain values",
+      [TM.frameFacts(ash, 5, 2010, 1400), TM.frameFacts(ash, -1, 2010, 1400).lifts, TM.frameFacts(ash, 2, 2010, 1400).lifts],
+      [{ summitM: 2010, baseM: 1400, verticalM: 610, trails: 11, lifts: 5 }, 3, 3]);
+    eq("T-slot3.2 no vertical or no summit: the three heights drop together (never a base the vertical does not match); no row: everything -1",
+      [TM.frameFacts({ runs: 4, liftRows: 1, verticalM: -1 }, 1, 2010, 1400), TM.frameFacts(ash, 1, -1, 1400), TM.frameFacts(null, 1, 2010, 1400)],
+      [{ summitM: -1, baseM: -1, verticalM: -1, trails: 4, lifts: 1 }, { summitM: -1, baseM: -1, verticalM: -1, trails: 11, lifts: 3 },
+        { summitM: -1, baseM: -1, verticalM: -1, trails: -1, lifts: -1 }]);
+    const ff = TM.frameFacts(ash, 5, 2010, 1400);
+    eq("T-slot3.3 summit - base = vertical in the frame, and the facts go through mapFrame unchanged (trails and lifts cells, share bar set = Runs)",
+      [ff.summitM - ff.baseM === ff.verticalM, /frameFacts\(row, live \? live\.liftsComplete : -1, map\.summitM \?\? -1, map\.baseM \?\? -1\)/.test(mapTsx),
+        /trails: ff\.trails/.test(mapTsx) && /lifts: ff\.lifts/.test(mapTsx) && /verticalM: ff\.verticalM/.test(mapTsx)],
+      [true, true, true]);
+    eq("T-slot3.4 the picture's Summit and Base labels print the frame's numbers (the spot's own m only when the frame has none)",
+      [mapTsx.includes("numArg(ff.summitM >= 0 ? ff.summitM : p.m, Unit.Height)"), mapTsx.includes("numArg(ff.baseM >= 0 ? ff.baseM : p.m, Unit.Height)")], [true, true]);
+    // C#: one definition (ResortStats.SummitM / BaseM from RunHi / RunLo, the pair behind ResortRow.verticalM), the binding writes it unrounded,
+    // the poster band's Trails, Lifts and Vertical cells read the hub's row
+    const statsCs = rdCs("SkiResortStatsSystem.cs"), mapCs = rdCs("SkiResortHubUISystem.TrailMap.cs"), expCs = rdCs("SkiResortHubUISystem.TrailMapExport.cs");
+    eq("T-slot3.5 C#: ResortStats.SummitM / BaseM are RunHi / RunLo (one definition with VerticalM), the map sends them unrounded, the poster band reads the hub's row",
+      [/SummitM = a\.RunVerticalM >= 0f \? a\.RunHi : float\.NaN/.test(statsCs), /BaseM = a\.RunVerticalM >= 0f \? a\.RunLo : float\.NaN/.test(statsCs),
+        /m_MapTopM = rs\.SummitM/.test(mapCs) && /m_MapLowM = rs\.BaseM/.test(mapCs), /writer\.PropertyName\("summitM"\);[^\n]*\n\s*writer\.Write\(Fin\(m_MapTopM\)\)/.test(mapCs) || /Fin\(m_MapTopM\)/.test(mapCs),
+        /int trailsTotal = hasRow \? row\.Runs : pistes;/.test(expCs), /int liftsTotal = hasRow \? math\.max\(row\.LiftRows, math\.max\(0, liftsComplete\)\) : 0;/.test(expCs),
+        /row\.VerticalM >= 0f \? DisplayUnits\.HeightText\(row\.VerticalM, imperial\)/.test(expCs)],
+      [true, true, true, true, true, true, true]);
+    eq("T-slot3.5b C#: the hub contract is still 81 (the map's summitM / baseM keep their shape, only their meaning is the hub's)",
+      [BIND.HUB_CONTRACT, /HubContract = 81;/.test(rdCs("SkiResortHubUISystem.cs"))], [81, true]);
+    // the picture's side: the panel fits the screen at every text scale 1.0 .. 1.5 at 1080 and 2160 (the screen height in rem; the harness measures the real
+    // values at 1080, 1440 and 2160, here the formula's bounds)
+    const lays = [{ legendRows: 3, moreLines: 0 }, { legendRows: 5, moreLines: 2 }];
+    const sides = [];
+    for (const view of [900, 1040, 1080, 1440, 2160]) for (const f of [1, 1.25, 1.5]) for (const lay of lays) sides.push([view, f, lay, TM.mapSideRem(view, f, lay)]);
+    const fitsAll = sides.every(([view, f, lay, sd]) => sd >= TM.MAP_SIDE_MIN_REM && sd <= TM.MAP_SIDE_REM
+      && (sd === TM.MAP_SIDE_MIN_REM || sd + TM.MAP_PANEL_MARGIN_REM + TM.mapPanelOtherRem(f, lay) <= view + 1));
+    eq("T-slot3.6 mapSideRem: between the minimum and 520, and (above the minimum) side + the panel's other parts fit the panel's cap at every text scale and layout",
+      [fitsAll, TM.mapSideRem(2160, 1.5, lays[0]), TM.mapSideRem(0, 1.5, lays[1]),
+        TM.mapSideRem(1200, 1.5, lays[1]) < TM.mapSideRem(1200, 1, lays[1]), TM.mapSideRem(1080, 1.5, lays[0]) > TM.mapSideRem(1080, 1.5, lays[1])], [true, 520, 520, true, true]);
+    const sp = TM.mapStackParts(1, lays[0]);
+    eq("T-slot3.6b the stack's formula is the CSS: rem + em + 74 rem * s (TrailMap.tsx's inline height from mapStackParts, the .mapStack fallback = text scale 1, side 520, 3 legend rows, no count line)",
+      [mapTsx.includes("calc(${parts.rem + side}rem + ${Math.round(parts.em * 100) / 100}em + ${parts.fsRem}rem * var(--fontScale))"),
+        rd("hub", "hub.module.scss").includes(`calc(${sp.rem + 520}rem + ${Math.round(sp.em * 100) / 100}em + ${sp.fsRem}rem * var(--fontScale))`)],
+      [true, true]);
+    // r9 slot3-map lead review: the stats take two columns above text scale 1.05, the legend flows by width, no empty row
+    const words = [4, 14, 14, 12, 7, 6, 4, 9, 4, 6, 11, 11];
+    eq("T-slot3.10 stats: four columns up to 1.05, three above it (three rows, 2.4 em a row); the legend's rows hold every item, none empty, more rows at a larger scale",
+      [[1, 1.05, 1.25, 1.5].map(TM.mapStatCols), [1, 1.5].map(TM.mapStatRows), TM.mapStatRowEm(1.5),
+        [1, 1.25, 1.5].map((f) => TM.legendRows(words, f)).map((r) => [r.reduce((x, y) => x + y, 0), r.every((n) => n > 0)]), TM.legendRows([], 1.5),
+        TM.legendRows(words, 1).length <= TM.legendRows(words, 1.25).length && TM.legendRows(words, 1.25).length <= TM.legendRows(words, 1.5).length && TM.legendRows(words, 1.5).length > TM.legendRows(words, 1).length],
+      [[4, 4, 3, 3], [2, 3], 2.4, [[12, true], [12, true], [12, true]], [], true]);    eq("T-slot3.11 TrailMap.tsx lays out from those rules: the Legend gets the rows, the Frame the columns, the count lines are one box each and only when not zero",
+      [mapTsx.includes("legendRows(legend.map"), mapTsx.includes("cols={mapStatCols(tscale)}"), mapTsx.includes("moreLines > 0 && ("), mapTsx.includes("{lost > 0 && <div className={styles.mapMoreItem}>")],
+      [true, true, true, true]);
+    const nr = TM.panoCompassNReach();
+    eq("T-slot3.7 compass: the N glyph stays inside the disc at every turn (farthest corner at least 2 rem inside the inner radius), the poster's N too",
+      [nr.reach <= nr.inner - 2, Math.round(nr.reach * 10) / 10, nr.inner], [true, 13.5, 17]);
+    // Today card (item 5): ledger rows dash with the ledger off, Lifts and Last ride keep their values; New snow is held back with the ledger
+    const rep = { known: true, summitNew24Cm: 12 };
+    eq("T-slot3.8 todayNewSnowCm: the snow report's number with the ledger, the dash (-1) without it, and for an unknown or empty report",
+      [R.todayNewSnowCm({ newSnowCm: 21 }, rep), R.todayNewSnowCm(null, rep), R.todayNewSnowCm({ newSnowCm: 21 }, { known: false, summitNew24Cm: 12 }),
+        R.todayNewSnowCm({ newSnowCm: 21 }, null), R.todayNewSnowCm({ newSnowCm: 21 }, { known: true, summitNew24Cm: -1 })], [12, -1, -1, -1, -1]);
+    eq("T-slot3.9 TodayCard: the events section shows the dash with no ledger row and 'Nothing unusual' only with one; Lifts and Last ride read the lift rows",
+      [/\{!a && <div className=\{styles\.todayEvent\}>/.test(todayTsx), /\{!!a && events\.rows\.length === 0/.test(todayTsx), todayTsx.includes("todayNewSnowCm(a, report)"),
+        /todayLifts\(/.test(todayTsx) && /todayLastRide\(/.test(todayTsx)], [true, true, true, true]);
   }
 
   const hr = require("./test-history-rules").run(srcDir);

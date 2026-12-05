@@ -59,6 +59,7 @@ namespace SkiResortMod.Systems
             }
             for (int i = 0; i < m_MapLifts.Count; i++)
                 pano.AddLift(m_MapLiftEnds[i].xy, m_MapLiftEnds[i].zw, m_MapLifts[i].Name, m_MapLifts[i].Entity);
+            pano.SetAreaPoints(m_MapTopAt, m_MapTopM, m_MapLowAt, m_MapLowM);   // r9: the hub's summit and base (one definition)
             bool started = pano.Export(m_MapMin, m_MapSize, order);
             Mod.Log.Info($"Hub [trail map] save as picture: {(size == ExportSizePoster ? "Poster" : "Screen")}, names {(labels ? "on" : "off")}, " +
                          $"{m_MapTrails.Count} trails, {m_MapLifts.Count} lifts ({source}){(started ? "" : ": not started")}");
@@ -125,8 +126,9 @@ namespace SkiResortMod.Systems
             };
             string moreFmt = Hub("TRAIL_MAP_EXPORT_FMT[MoreLifts]", "{N} more lifts");
             f.MoreLifts = n => moreFmt.Replace("{N}", n.ToString("#,0", System.Globalization.CultureInfo.InvariantCulture));
-            // the trails and lifts of the area (mountainFacts)
-            int pistes = 0, lit = 0, lifts = 0;
+            // the trails and lifts of the area (mountainFacts: the longest, the lit trails and the snowmaking share are the pistes'; the
+            // Trails and Lifts cells are the hub's totals, r9 slot3-map: every trail the hub counts, cat tracks too, and every lift row)
+            int pistes = 0, lit = 0;
             float longest = -1f, areaM2 = 0f, gunM2 = 0f;
             for (int i = 0; i < m_Stats.RunCount; i++)
             {
@@ -140,31 +142,30 @@ namespace SkiResortMod.Systems
                 if (r.LightSpacingM > 0) lit++;
                 longest = math.max(longest, r.LengthM);
             }
-            for (int i = 0; i < m_Stats.LiftCount; i++)
-            {
-                LiftStats l = m_Stats.GetLift(i);
-                if (l.Sign == area && (l.State == 0 || l.State == 1))
-                    lifts++;
-            }
             bool hasRow = false;
             ResortStats row = default;
+            int liftsComplete = -1;
             for (int i = 0; i < m_Stats.ResortCount; i++)
                 if (m_Stats.GetResort(i).Sign == area)
                 {
                     row = m_Stats.GetResort(i);
                     hasRow = true;
+                    liftsComplete = i < m_Stats.ResortLiveCount ? m_Stats.GetResortLive(i).LiftsComplete : -1;
                     break;
                 }
+            // the hub's totals (hubRules.liftsTile: drawn = the larger of the census rows and the complete lifts)
+            int trailsTotal = hasRow ? row.Runs : pistes;
+            int liftsTotal = hasRow ? math.max(row.LiftRows, math.max(0, liftsComplete)) : 0;
             const string dash = "–";
             var inv = System.Globalization.CultureInfo.InvariantCulture;
             string[] values =
             {
                 !float.IsNaN(m_MapTopM) ? DisplayUnits.HeightText(m_MapTopM, imperial) : dash,
                 !float.IsNaN(m_MapLowM) ? DisplayUnits.HeightText(m_MapLowM, imperial) : dash,
-                !float.IsNaN(m_MapTopM) && !float.IsNaN(m_MapLowM) ? DisplayUnits.HeightText(m_MapTopM - m_MapLowM, imperial) : dash,
+                hasRow && row.VerticalM >= 0f ? DisplayUnits.HeightText(row.VerticalM, imperial) : dash,   // the hub's Vertical drop itself
                 longest >= 0f ? DisplayUnits.LengthText(longest, imperial) : dash,
-                pistes.ToString("#,0", inv),
-                lifts.ToString("#,0", inv),
+                trailsTotal.ToString("#,0", inv),
+                liftsTotal.ToString("#,0", inv),
                 hasRow && row.CapacityPerHour >= 0f ? Hub("TRAIL_MAP_FMT[Capacity]", "{CAP}/h").Replace("{CAP}", math.round(row.CapacityPerHour).ToString("#,0", inv)) : dash,
                 areaM2 > 0f ? math.round(100f * gunM2 / areaM2).ToString("0", inv) + "%" : dash,
             };

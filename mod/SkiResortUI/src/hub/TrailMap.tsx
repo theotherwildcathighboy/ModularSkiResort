@@ -43,19 +43,19 @@ import { FOCUS_DISABLED, InputActionConsumer } from "cs2/input";
 import { Unit } from "cs2/l10n";
 import {
   BAND, GRADE_SCHEME, LIFT_STATUS, LIFT_TYPE_IDS, OPEN_STATE, TRAIL_MAP_LAYER, TRAIL_MAP_PANO_LINE, TRAIL_MAP_PANO_SPOT, TRAIL_MAP_PANO_STATE,
-  TRAIL_MAP_EXPORT, TRAIL_MAP_EXPORT_SIZE, TRAIL_MAP_SPOT, TRAIL_MAP_UNITS, TRAIL_MAP_VIEW, displayUnits$, gradeScheme$, hubTriggers, isNullEntity, lifts$, resorts$, runs$, sameEntity,
+  TRAIL_MAP_EXPORT, TRAIL_MAP_EXPORT_SIZE, TRAIL_MAP_SPOT, TRAIL_MAP_UNITS, TRAIL_MAP_VIEW, displayUnits$, gradeScheme$, hubTriggers, isNullEntity, lifts$, resortLive$, resorts$, runs$, sameEntity,
   selectedResort$, trailMap$,
 } from "../bindings";
 import type { TrailMapLift, TrailMapTrail } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
 import { BAND_NAME, HUB_FMT, HUB_LOC, LIFT_TYPE, euClassEntry } from "./hubText";
-import { mountainFacts } from "./hubRules";
+import { liveOf, mountainFacts, rootFontPx } from "./hubRules";
 import { BandMarker, LocText, Num, Tip, TipLines, cx, numArg } from "./parts";
 import { ToggleAct } from "./QuickRunsControls";
 import { currentResort, liftsOf, resortEntries, runsOf } from "./resortData";
 import {
-  MAP_COLOR, MARK_KEEP_U, PANO_BASE_CHARS, PANO_REM_PER_U, PANO_SUMMIT_CHARS, RELIEF_LOAD_MS, compassTurn, exportNote, mapFrame, panoCompassZone, panoLabels, dashPattern,
+  MAP_COLOR, MARK_KEEP_U, PANO_BASE_CHARS, PANO_REM_PER_U, PANO_SUMMIT_CHARS, RELIEF_LOAD_MS, compassTurn, exportNote, MAP_SIDE_REM, frameFacts, LEGEND_EU_MARK_EXTRA_REM, legendRows, mapFrame, mapSideRem, mapStackParts, mapStatCols, panoCompassZone, panoLabels, dashPattern,
   dashes, hollowWidths,
   isSpine, labelAnchor, labelLeadSpots, labelPriority, labelSpots, labelWidthU,
   loopLabelSpots, mapColorKey, placeLabels, pointsAttr, polyLength, reliefHas, reliefRect, reliefShown, SPOT_CHARS, labelLineU, scaleBar, shadeBase, shadeFill,
@@ -161,67 +161,64 @@ interface LegendHas { natural: boolean; closed: boolean; bowl: boolean; thin: bo
 /** The panorama's legend: the ratings and the lift only (its other marks are painted, not drawn as the plan draws them). */
 const NO_MARKS: LegendHas = { natural: false, closed: false, bowl: false, thin: false, icy: false, forest: false, water: false };
 
-/** The legend, a paper strip joined to the map (so each swatch looks like its mark): four fixed rows, no wrap. Row 1: the rating marks of
- *  the grading in use with their map words. Row 2: natural, closed, bowl, too thin, icy (the ones this map has). Row 3 (T337):
- *  forest and water, when the relief image shows and draws them (reliefLayers). Row 4 (P3a): the lift, then the services (mapFrame
- *  services). Rows with content come first, so a missing row leaves its space at the bottom. */
-function Legend({ t, scheme, has, services }: { t: Translate; scheme: number; has: LegendHas; services: readonly FrameCell[] }): JSX.Element {
+/** The legend, a paper strip joined to the map (so each swatch looks like its mark). The items, in this order: the rating marks of the
+ *  grading in use with their map words, then natural, closed, bowl, too thin, icy (the ones this map has), forest and water (when the relief
+ *  image shows and draws them: reliefLayers), the lift, then the services (mapFrame services). They flow into rows by their estimated widths
+ *  (trailMapRules legendRows): no word is cut at a large text scale, and no row is left empty (r9 slot3-map). `chars` is the estimate's input. */
+interface LegendItem { key: string; el: JSX.Element; chars: number; extra?: number }
+function legendItems({ t, scheme, has, services }: { t: Translate; scheme: number; has: LegendHas; services: readonly FrameCell[] }): LegendItem[] {
   const eu = scheme === GRADE_SCHEME.European;
-  const item = (key: string, swatch: JSX.Element, word: string): JSX.Element => (
-    <div key={key} className={styles.mapLegendItem}>
-      <div className={styles.mapLegendSwatch}>{swatch}</div>
-      <div className={cx(styles.mapLegendText, styles.fitText)}>{word}</div>
-    </div>
-  );
-  const rating = (key: string, mark: JSX.Element, word: string): JSX.Element => (
-    <div key={key} className={styles.mapLegendItem}>
-      <div className={styles.mapLegendSwatch}>{mark}</div>
-      <div className={cx(styles.mapLegendText, styles.fitText)}>{word}</div>
-    </div>
-  );
-  const row1: JSX.Element[] = eu
-    ? [
-      rating("g", <BandMarker band={BAND.Green} euClass={EU_CLASS.Green} />, t(HUB_LOC.mapLegendGreen)),
-      rating("b", <BandMarker band={BAND.Green} euClass={EU_CLASS.Blue} />, t(HUB_LOC.mapLegendBlue)),
-      rating("r", <BandMarker band={BAND.Green} euClass={EU_CLASS.Red} />, t(HUB_LOC.mapLegendRed)),
-      rating("k", <BandMarker band={BAND.Green} euClass={EU_CLASS.Black} />, t(HUB_LOC.mapLegendBlack)),
-      rating("o", <BandMarker band={BAND.Green} euClass={EU_CLASS.Route} />, t(HUB_LOC.mapLegendRoute)),
-    ]
-    : [
-      // P3a (T347): the map words of the ratings (DECISIONS 784)
-      rating("g", <BandMarker band={BAND.Green} gradePct={0} />, t(HUB_LOC.mapLegendEasy)),
-      rating("b", <BandMarker band={BAND.Blue} gradePct={0} />, t(HUB_LOC.mapLegendMoreDifficult)),
-      rating("k", <BandMarker band={BAND.Black} gradePct={0} />, t(HUB_LOC.mapLegendMostDifficult)),
-      rating("d", <BandMarker band={BAND.DoubleBlack} gradePct={0} />, t(HUB_LOC.mapLegendExperts)),
-    ];
-  const row2: JSX.Element[] = [];
-  if (has.natural) row2.push(item("nat", <div className={styles.mapSwatchDashes}><div className={styles.mapDash} /><div className={styles.mapDash} /><div className={styles.mapDash} /></div>, t(HUB_LOC.mapLegendNatural)));
-  if (has.closed) row2.push(item("cl", <div className={styles.mapSwatchClosed} />, t(HUB_LOC.mapLegendClosed)));
-  if (has.bowl) row2.push(item("bw", <div className={styles.mapSwatchBowl} />, t(HUB_LOC.mapLegendBowl)));
-  if (has.thin) row2.push(item("th", <div className={styles.mapSwatchThin} />, t(HUB_LOC.mapLegendThin)));
-  if (has.icy) row2.push(item("ic", <div className={styles.mapSwatchIcy} />, t(HUB_LOC.mapLegendIcy)));
-  const row3: JSX.Element[] = [];
-  if (has.forest) row3.push(item("fo", <div className={styles.mapSwatchForest} />, t(HUB_LOC.mapLegendForest)));
-  if (has.water) row3.push(item("wa", <div className={styles.mapSwatchWater} />, t(HUB_LOC.mapLegendWater)));
-  // the lift line opens the last row (the North American map words fill row 1 at text scale 1.25 and up), then the services
-  const row4: JSX.Element[] = [item("lift", <div className={styles.mapSwatchLift} />, t(HUB_LOC.mapLegendLift))].concat(services.map((c) => (
-    <div key={c.id} className={styles.mapLegendItem}>
-      <div className={cx(styles.mapLegendText, styles.fitText)}>
-        {c.id === "lodges"
-          ? <LocText entry={HUB_FMT.mapServiceLodges} args={{ N: numArg(c.value, Unit.Integer) }} />
-          : <LocText entry={HUB_FMT.mapServiceLit} args={{ N: numArg(c.value, Unit.Integer) }} />}
-      </div>
-    </div>
-  )));
-  // the rows with content first (the panorama's legend has no row 2 or 3: its services follow the ratings), the empty ones keep the
-  // fixed height at the bottom
-  const rows = [row1, row2, row3, row4].filter((r) => r.length > 0).concat([[], [], [], []]);
+  const out: LegendItem[] = [];
+  const add = (key: string, swatch: JSX.Element, word: string, extra?: number): void => {
+    out.push({ key, chars: word.length, extra, el: (
+      <div key={key} className={styles.mapLegendItem}>
+        <div className={styles.mapLegendSwatch}>{swatch}</div>
+        <div className={cx(styles.mapLegendText, styles.fitText)}>{word}</div>
+      </div>) });
+  };
+  if (eu) {
+    add("g", <BandMarker band={BAND.Green} euClass={EU_CLASS.Green} />, t(HUB_LOC.mapLegendGreen), LEGEND_EU_MARK_EXTRA_REM);
+    add("b", <BandMarker band={BAND.Green} euClass={EU_CLASS.Blue} />, t(HUB_LOC.mapLegendBlue), LEGEND_EU_MARK_EXTRA_REM);
+    add("r", <BandMarker band={BAND.Green} euClass={EU_CLASS.Red} />, t(HUB_LOC.mapLegendRed), LEGEND_EU_MARK_EXTRA_REM);
+    add("k", <BandMarker band={BAND.Green} euClass={EU_CLASS.Black} />, t(HUB_LOC.mapLegendBlack), LEGEND_EU_MARK_EXTRA_REM);
+    add("o", <BandMarker band={BAND.Green} euClass={EU_CLASS.Route} />, t(HUB_LOC.mapLegendRoute), LEGEND_EU_MARK_EXTRA_REM);
+  } else {
+    // P3a (T347): the map words of the ratings (DECISIONS 784)
+    add("g", <BandMarker band={BAND.Green} gradePct={0} />, t(HUB_LOC.mapLegendEasy));
+    add("b", <BandMarker band={BAND.Blue} gradePct={0} />, t(HUB_LOC.mapLegendMoreDifficult));
+    add("k", <BandMarker band={BAND.Black} gradePct={0} />, t(HUB_LOC.mapLegendMostDifficult));
+    add("d", <BandMarker band={BAND.DoubleBlack} gradePct={0} />, t(HUB_LOC.mapLegendExperts));
+  }
+  if (has.natural) add("nat", <div className={styles.mapSwatchDashes}><div className={styles.mapDash} /><div className={styles.mapDash} /><div className={styles.mapDash} /></div>, t(HUB_LOC.mapLegendNatural));
+  if (has.closed) add("cl", <div className={styles.mapSwatchClosed} />, t(HUB_LOC.mapLegendClosed));
+  if (has.bowl) add("bw", <div className={styles.mapSwatchBowl} />, t(HUB_LOC.mapLegendBowl));
+  if (has.thin) add("th", <div className={styles.mapSwatchThin} />, t(HUB_LOC.mapLegendThin));
+  if (has.icy) add("ic", <div className={styles.mapSwatchIcy} />, t(HUB_LOC.mapLegendIcy));
+  if (has.forest) add("fo", <div className={styles.mapSwatchForest} />, t(HUB_LOC.mapLegendForest));
+  if (has.water) add("wa", <div className={styles.mapSwatchWater} />, t(HUB_LOC.mapLegendWater));
+  add("lift", <div className={styles.mapSwatchLift} />, t(HUB_LOC.mapLegendLift));
+  for (const c of services) {
+    out.push({ key: c.id, chars: 11, el: (
+      <div key={c.id} className={styles.mapLegendItem}>
+        <div className={cx(styles.mapLegendText, styles.fitText)}>
+          {c.id === "lodges"
+            ? <LocText entry={HUB_FMT.mapServiceLodges} args={{ N: numArg(c.value, Unit.Integer) }} />
+            : <LocText entry={HUB_FMT.mapServiceLit} args={{ N: numArg(c.value, Unit.Integer) }} />}
+        </div>
+      </div>) });
+  }
+  return out;
+}
+
+function Legend({ items, rows }: { items: readonly LegendItem[]; rows: readonly number[] }): JSX.Element {
+  let at = 0;
   return (
     <div className={styles.mapLegend}>
-      <div className={styles.mapLegendRow}>{rows[0]}</div>
-      <div className={styles.mapLegendRow}>{rows[1]}</div>
-      <div className={styles.mapLegendRow}>{rows[2]}</div>
-      <div className={styles.mapLegendRow}>{rows[3]}</div>
+      {rows.map((n, r) => {
+        const row = items.slice(at, at + n);
+        at += n;
+        return <div key={r} className={styles.mapLegendRow}>{row.map((i) => i.el)}</div>;
+      })}
     </div>
   );
 }
@@ -264,7 +261,7 @@ function ExportRow({ t, state, file, fail, can }: { t: Translate; state: number;
     </Tip>
   );
   // nothing to act on (no map yet, an empty area): the rows keep their height, nothing is drawn
-  if (!can) return <><div className={styles.mapExportRow} /><div className={styles.mapExportNote} /></>;
+  if (!can) return <><div className={styles.mapExportRow} /><div className={styles.mapExportRow} /><div className={styles.mapExportNote} /></>;
   return (
     <>
       <div className={styles.mapExportRow}>
@@ -272,6 +269,9 @@ function ExportRow({ t, state, file, fail, can }: { t: Translate; state: number;
         {chip(TRAIL_MAP_EXPORT_SIZE.Poster, HUB_LOC.mapExportPoster, HUB_LOC.mapExportPosterTip, true)}
         <div className={styles.mapExportGap} />
         <ToggleAct label={t(HUB_LOC.mapExportNoLabels)} tip={t(HUB_LOC.mapExportNoLabelsTip)} on={noLabels} onSelect={() => setNoLabels(!noLabels)} />
+      </div>
+      {/* r9 slot3-map: the button has a row of its own, so at text scale 1.5 it keeps its whole label ("Save as pictu" before) */}
+      <div className={styles.mapExportRow}>
         <div className={styles.mapExportSpacer} />
         <Tip tip={t(HUB_LOC.mapExportTip)}>
           <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.actionButton, styles.mapExportButton, styles.fitText) }} disabled={busy}
@@ -293,7 +293,11 @@ function ExportRow({ t, state, file, fail, can }: { t: Translate; state: number;
 /** P3a (T347): the paper frame under the picture: the share bar of the trails by rating (its tooltip counts them) and the stats block,
  *  two lines of four fixed cells (value over a small caps label). `tips` holds a cell's tooltip by id (the longest trail's name, the lifts
  *  by type). */
-function Frame({ t, frame, eu, tips }: { t: Translate; frame: MapFrame; eu: boolean; tips: Readonly<Record<string, JSX.Element | null>> }): JSX.Element {
+function Frame({ t, frame, eu, tips, cols }: { t: Translate; frame: MapFrame; eu: boolean; tips: Readonly<Record<string, JSX.Element | null>>; cols: number }): JSX.Element {
+  // r9 slot3-map: four cells in a row at text scale 1.05 and below, two in a row above it (the same cells, in the same order)
+  const flat = frame.cells.flat();
+  const narrow = cols < 4;
+  const cellRows = narrow ? Array.from({ length: Math.ceil(flat.length / cols) }, (_, r) => flat.slice(r * cols, r * cols + cols)) : frame.cells;
   const ratingWord = (k: number): string => (eu ? t(euClassEntry(k)) : t([BAND_NAME[0], HUB_LOC.mapLegendEasy, HUB_LOC.mapLegendMoreDifficult,
     HUB_LOC.mapLegendMostDifficult, HUB_LOC.mapLegendExperts][k] ?? HUB_LOC.mapLegendEasy));
   const shareTip = <TipLines lines={[t(HUB_LOC.mapShareTip), ...frame.shares.map((x) => ({ label: ratingWord(x.rating), value: <Num value={x.n} unit={Unit.Integer} /> }))]} />;
@@ -304,13 +308,13 @@ function Frame({ t, frame, eu, tips }: { t: Translate; frame: MapFrame; eu: bool
           {frame.shares.map((x) => <div key={x.seg} className={cx(styles.mapShareSeg, styles[x.seg])} style={{ flexGrow: x.n }} />)}
         </div>
       </Tip>
-      {frame.cells.map((row, r) => (
-        <div key={r} className={styles.mapStatRow}>
+      {cellRows.map((row, r) => (
+        <div key={r} className={cx(styles.mapStatRow, narrow && styles.mapStatRowNarrow)}>
           {row.map((c) => (
             <Tip key={c.id} tip={tips[c.id] ?? undefined}>
-              <div className={styles.mapStat}>
-                <div className={cx(styles.mapStatValue, styles.fitText)}>{frameValue(c)}</div>
-                <div className={cx(styles.mapStatLabel, styles.fitText)}>{t(FRAME_LABEL[c.id])}</div>
+              <div className={cx(styles.mapStat, narrow && styles.mapStatNarrow)}>
+                <div className={cx(styles.mapStatValue, narrow && styles.mapStatValueNarrow, styles.fitText)}>{frameValue(c)}</div>
+                <div className={cx(styles.mapStatLabel, narrow && styles.mapStatLabelNarrow, styles.fitText)}>{t(FRAME_LABEL[c.id])}</div>
               </div>
             </Tip>
           ))}
@@ -320,8 +324,32 @@ function Frame({ t, frame, eu, tips }: { t: Translate; frame: MapFrame; eu: bool
   );
 }
 
+/** The screen height in rem (innerHeight over the root font size; the game's rem follows the screen width). A style read and a window read,
+ *  not an element size, so it does not lag a drawn frame. 0 when unknown. */
+function screenRem(): number {
+  try {
+    const w = window.innerWidth, h = window.innerHeight;
+    const rem = rootFontPx(getComputedStyle(document.documentElement).fontSize, w, h);
+    return h > 0 && rem > 0 ? h / rem : 0;
+  } catch { return 0; }
+}
+
 export function TrailMapPanel(): JSX.Element | null {
   const t = useT();
+  const [, setScreen] = useState(0);
+  useEffect(() => {   // a new window size or text scale (the options write the root's style) draws the panel at its new layout
+    const on = (): void => setScreen((n) => n + 1);
+    window.addEventListener("resize", on);
+    let ob: MutationObserver | null = null;
+    try {
+      ob = new MutationObserver(on);
+      ob.observe(document.documentElement, { attributes: true, attributeFilter: ["style", "class"] });
+    } catch { ob = null; }
+    return () => {
+      window.removeEventListener("resize", on);
+      try { if (ob) ob.disconnect(); } catch { /* ignore */ }
+    };
+  }, []);
   const map = useValue(trailMap$);
   const scheme = useValue(gradeScheme$);
   const units = unpackUnits(useValue(displayUnits$));
@@ -329,6 +357,7 @@ export function TrailMapPanel(): JSX.Element | null {
   const selected = useValue(selectedResort$);
   const runs = useValue(runs$);
   const liftRows = useValue(lifts$);
+  const liveRows = useValue(resortLive$);
 
   // Contract 74 (T328): the relief image, or the cells. A URL that errored or did not load in RELIEF_LOAD_MS is not tried again here, and
   // C# hears it (it logs one line and sends "" for the rest of the load). The cells are built only while they draw.
@@ -472,23 +501,39 @@ export function TrailMapPanel(): JSX.Element | null {
   const nNames = nTrails + map.lifts.length;
   const lost = panoView ? panoDropped : dropped;
   const R = PANO_REM_PER_U;
+  // r9 slot3-map: the picture shrinks to fit the screen (the panel was 2476 px on 2160 at text scale 1.5)
+  const tscale = textScale();
   // P3a (T347): the frame's facts, each from a field the hub already sends (the area row, its trails and lifts, the map's summit and base)
   const eu = scheme === GRADE_SCHEME.European;
   const sign = cur.row && !cur.isUnlinked ? cur.row.sign : null;
   const facts = mountainFacts(runsOf(runs, sign), liftsOf(liftRows, sign), LIFT_TYPE_IDS);
   const row = cur.row;
   const bands = row ? [row.flat | 0, row.green | 0, row.blue | 0, row.black | 0, row.doubleBlack | 0] : [0, 0, 0, 0, 0];
-  const summitM = map.summitM ?? -1, baseM = map.baseM ?? -1;
+  // r9 slot3-map: ONE source for the heights and the counts (trailMapRules frameFacts): the hub's Mountain values and its Runs / Lifts totals
+  const live = liveOf(liveRows, sign);
+  const ff = frameFacts(row, live ? live.liftsComplete : -1, map.summitM ?? -1, map.baseM ?? -1);
+  const unfinishedLifts = live && live.liftsComplete >= 0 ? Math.max(0, ff.lifts - live.liftsComplete) : 0;
   const frame = mapFrame({
-    summitM, baseM, verticalM: summitM >= 0 && baseM >= 0 ? summitM - baseM : -1, longestM: facts.longestM, trails: facts.pistes,
-    lifts: facts.lifts, capacity: row ? row.capacityPerHour : -1, snowPct: facts.snowmakingPct, lodges: row ? row.lodges | 0 : 0, lit: facts.nightRuns,
+    summitM: ff.summitM, baseM: ff.baseM, verticalM: ff.verticalM, longestM: facts.longestM, trails: ff.trails,
+    lifts: ff.lifts, capacity: row ? row.capacityPerHour : -1, snowPct: facts.snowmakingPct, lodges: row ? row.lodges | 0 : 0, lit: facts.nightRuns,
     counts: row ? (eu ? euCounts(bands, row.euGreen) : bands) : [], eu,
   });
   const frameTips: Record<string, JSX.Element | null> = {
     longest: facts.longestName ? <TipLines lines={[facts.longestName]} /> : null,
-    lifts: facts.liftsByType.length > 0
-      ? <TipLines lines={facts.liftsByType.map((x) => ({ label: t(LIFT_TYPE[x.type]), value: <Num value={x.count} unit={Unit.Integer} /> }))} /> : null,
+    lifts: facts.liftsByType.length > 0 || unfinishedLifts > 0
+      ? <TipLines lines={[...facts.liftsByType.map((x) => ({ label: t(LIFT_TYPE[x.type]), value: <Num value={x.count} unit={Unit.Integer} /> })),
+        unfinishedLifts > 0 && <LocText key="u" entry={HUB_FMT.tileTipUnfinished} args={{ N: numArg(unfinishedLifts, Unit.Integer) }} />]} /> : null,
   };
+
+  // r9 slot3-map: what the panel shows besides the picture sets the picture's side (trailMapRules mapStackParts / mapSideRem): the legend's
+  // rows by their estimated widths, the count lines that are not zero, the stats in four columns or two
+  const legend = legendItems({ t, scheme, has: panoView ? NO_MARKS : has, services: frame.services });
+  const lrows = legendRows(legend.map((i) => i.chars), tscale, legend.map((i) => i.extra ?? 0));
+  const moreLines = (lost > 0 ? 1 : 0) + (map.more > 0 ? 1 : 0);
+  const lay = { legendRows: lrows.length, moreLines };
+  const side = mapSideRem(screenRem(), tscale, lay);
+  const k = side / MAP_SIDE_REM;
+  const parts = mapStackParts(tscale, lay);
 
   return (
     <Panel
@@ -499,7 +544,7 @@ export function TrailMapPanel(): JSX.Element | null {
       className={styles.mapPanel}
       contentClassName={styles.mapContent}
     >
-      <div className={styles.mapStack}>
+      <div className={styles.mapStack} style={{ height: `calc(${parts.rem + side}rem + ${Math.round(parts.em * 100) / 100}em + ${parts.fsRem}rem * var(--fontScale))` }}>
         <div className={styles.mapBar}>
           <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.pickerChip, styles.mapViewChip, !panoView && styles.pickerChipOn) }}
             onSelect={() => hubTriggers.trailMapView(TRAIL_MAP_VIEW.Plan)}>
@@ -512,6 +557,8 @@ export function TrailMapPanel(): JSX.Element | null {
             </Button>
           </Tip>
         </div>
+        <div className={styles.mapFit} style={{ height: `${side}rem` }}>
+        <div className={styles.mapFitInner} style={{ left: `${(MAP_SIDE_REM - side) / 2}rem`, transform: k < 1 ? `scale(${Math.round(k * 1000) / 1000})` : undefined }}>
         <div className={styles.mapBox}>
           {panoView && panoOn && <img ref={panoRef} src={pano} className={styles.mapPano} onLoad={() => setPanoLoadedUrl(pano)} onError={() => failPano(pano)} />}
           {panoView && panoOn && panoPlaced.map((k) => {
@@ -523,8 +570,8 @@ export function TrailMapPanel(): JSX.Element | null {
                 <div key={`ps${k.i}`} className={styles.panoSlot} style={style}>
                   <div className={styles.panoSpot}>
                     {p.kind === TRAIL_MAP_PANO_SPOT.Summit
-                      ? <LocText entry={HUB_FMT.mapPanoSummit} args={{ M: numArg(p.m, Unit.Height) }} />
-                      : <LocText entry={HUB_FMT.mapPanoBase} args={{ M: numArg(p.m, Unit.Height) }} />}
+                      ? <LocText entry={HUB_FMT.mapPanoSummit} args={{ M: numArg(ff.summitM >= 0 ? ff.summitM : p.m, Unit.Height) }} />
+                      : <LocText entry={HUB_FMT.mapPanoBase} args={{ M: numArg(ff.baseM >= 0 ? ff.baseM : p.m, Unit.Height) }} />}
                   </div>
                 </div>
               );
@@ -630,14 +677,18 @@ export function TrailMapPanel(): JSX.Element | null {
           {!map.ready && <div className={styles.mapNote}>{t(HUB_LOC.mapLoading)}</div>}
           {empty && <div className={styles.mapNote}>{t(HUB_LOC.mapEmpty)}</div>}
         </div>
-        <Frame t={t} frame={frame} eu={eu} tips={frameTips} />
-        <Legend t={t} scheme={scheme} has={panoView ? NO_MARKS : has} services={frame.services} />
-        <div className={styles.mapMore}>
-          <div className={styles.mapMoreItem}>{lost === 1 ? <LocText entry={HUB_FMT.mapNamesOne} args={{}} />
-            : lost > 1 && <LocText entry={HUB_FMT.mapNames} args={{ N: numArg(lost, Unit.Integer) }} />}</div>
-          <div className={styles.mapMoreItem}>{map.more === 1 ? <LocText entry={HUB_FMT.mapMoreOne} args={{}} />
-            : map.more > 1 && <LocText entry={HUB_FMT.mapMore} args={{ N: numArg(map.more, Unit.Integer) }} />}</div>
         </div>
+        </div>
+        <Frame t={t} frame={frame} eu={eu} tips={frameTips} cols={mapStatCols(tscale)} />
+        <Legend items={legend} rows={lrows} />
+        {moreLines > 0 && (
+          <div className={styles.mapMore}>
+            {lost > 0 && <div className={styles.mapMoreItem}>{lost === 1 ? <LocText entry={HUB_FMT.mapNamesOne} args={{}} />
+              : <LocText entry={HUB_FMT.mapNames} args={{ N: numArg(lost, Unit.Integer) }} />}</div>}
+            {map.more > 0 && <div className={styles.mapMoreItem}>{map.more === 1 ? <LocText entry={HUB_FMT.mapMoreOne} args={{}} />
+              : <LocText entry={HUB_FMT.mapMore} args={{ N: numArg(map.more, Unit.Integer) }} />}</div>}
+          </div>
+        )}
         <ExportRow t={t} state={map.exportState ?? TRAIL_MAP_EXPORT.Idle} file={map.exportFile ?? ""} fail={map.exportFail ?? 0} can={map.ready && !empty} />
       </div>
     </Panel>

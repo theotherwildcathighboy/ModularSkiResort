@@ -3637,7 +3637,7 @@ $tabH: calc(24rem * var(--fontScale));
   padding-top: 0rem;
   padding-bottom: 0rem;
   padding-left: 12rem;
-  padding-right: 12rem;
+  padding-right: 8rem;
   font-size: var(--fontSizeS);
   white-space: nowrap;
 }
@@ -4752,7 +4752,31 @@ $tabH: calc(24rem * var(--fontScale));
   // P3a (T347): + the view chips' row (22 rem x fontScale + 6 rem gap) + the frame (1 border + 6 padding + 6 share bar + 4 gap = 17 rem,
   // two stats lines of 3em); T346: + the Save as picture row (6 rem gap + 26 rem x fontScale, the text button's height) + its note (2 lines
   // of 1.7em)
-  height: calc(564rem + 17.9em + 48rem * var(--fontScale));
+  // r9 slot3-map: the picture is MAP side rem (TrailMap sets the height inline: 50rem + the side + 17.9em + 74rem * var(--fontScale), the sum
+  // of trailMapRules mapStackOtherRem) and the Save as picture area has two rows (chips and the check box, then the button): + 26rem * fontScale + 6rem.
+  // This value is the full-size (side 520) case, the fallback before the inline one lands.
+  height: calc(566rem + 13.9em + 74rem * var(--fontScale));   // side 520, four stat cells a row, three legend rows, no count line: 6em + 4.5em + 3.4em
+}
+
+// r9 slot3-map: the picture's frame. At text scale 1.5 the panel was 2476 px on a 2160 px screen, so the picture shrinks to fit the screen
+// (trailMapRules mapSideRem): this box is the full panel width and the picture's height, the .mapBox inside keeps its 520 rem and is scaled.
+.mapFit {
+  position: relative;
+  flex-shrink: 0;
+  width: 520rem;
+  overflow: hidden;
+  background-color: var(--hubMapPaper);
+  border-top-left-radius: 3rem;
+  border-top-right-radius: 3rem;
+}
+
+.mapFitInner {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 520rem;
+  height: 520rem;
+  transform-origin: 0% 0%;
 }
 
 .mapTitle {
@@ -5013,9 +5037,9 @@ $tabH: calc(24rem * var(--fontScale));
   position: absolute;
   right: 8rem;
   top: 8rem;
-  width: 30rem;
-  height: 30rem;
-  border-radius: 15rem;
+  width: 36rem;
+  height: 36rem;
+  border-radius: 18rem;
   background-color: var(--hubMapLabelBg);
   border-style: solid;
   border-top-width: 1rem;
@@ -5028,12 +5052,15 @@ $tabH: calc(24rem * var(--fontScale));
   border-left-color: var(--hubMapStripEdge);
 }
 
+// r9 slot3-map: the rose box is the disc's whole inner circle (34 rem, trailMapRules PANO_ROSE_REM), the N 4 rem under its top, so at any turn
+// the N stays inside the disc (trailMapRules panoCompassNReach, test-hub-rules T-slot3.7). It sat on the rim before and drew partly outside.
 .panoCompassRose {
   position: absolute;
   left: 0;
   top: 0;
-  width: 28rem;
-  height: 28rem;
+  width: 34rem;
+  height: 34rem;
+  padding-top: 4rem;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -5042,9 +5069,11 @@ $tabH: calc(24rem * var(--fontScale));
 }
 
 .panoCompassN {
-  height: 6rem;
+  height: 8rem;
+  width: 7rem;
+  text-align: center;
   font-size: 7rem;
-  line-height: 6rem;
+  line-height: 8rem;
   font-weight: bold;
   color: var(--hubPanoInk);
 }
@@ -5155,6 +5184,31 @@ $tabH: calc(24rem * var(--fontScale));
   color: var(--hubMapLabelDim);
 }
 
+// r9 slot3-map: three cells a row above text scale 1.05 (mapStatCols), three rows: each cell is a third of the frame, a smaller value and label
+.mapStatRowNarrow {
+  height: 2.4em;
+}
+
+.mapStatNarrow {
+  flex-grow: 0;
+  box-sizing: border-box;
+  flex-basis: 33.333%;   // a third of the row even when the last row holds two cells (the columns line up)
+  max-width: 33.333%;
+  padding-right: 8rem;
+}
+
+.mapStatValueNarrow {
+  font-size: 1.2em;
+  line-height: 1.2;
+  height: 1.2em;
+}
+
+.mapStatLabelNarrow {
+  font-size: 0.75em;
+  line-height: 1.2;
+  height: 1.2em;
+}
+
 // The painted panorama: one image over the whole map box (a square 1024 px texture, C# PanoramaSystem).
 .mapPano {
   position: absolute;
@@ -5243,13 +5297,14 @@ $tabH: calc(24rem * var(--fontScale));
   border-bottom-right-radius: 3rem;
 }
 
+// r9 slot3-map: 1.5em a row (LEGEND_ROW_EM); the rows are as many as the items need (trailMapRules legendRows)
 .mapLegendRow {
   display: flex;
   flex-direction: row;
   flex-wrap: nowrap;
   flex-shrink: 0;
   align-items: center;
-  height: 1.7em;
+  height: 1.5em;
   overflow: hidden;
 }
 
@@ -5363,21 +5418,22 @@ $tabH: calc(24rem * var(--fontScale));
 
 // One line under the legend, always there (a fixed height, so a count appearing never moves the panel): names that found no spot on the
 // left, trails and lifts beyond the map's caps on the right.
+// r9 slot3-map: one line for each count that is not zero, each in its own row inside the stack's width (the right one ran to the panel's edge)
 .mapMore {
   display: flex;
-  flex-direction: row;
-  flex-wrap: nowrap;
+  flex-direction: column;
   flex-shrink: 0;
-  justify-content: space-between;
-  align-items: center;
-  height: 1.7em;
   margin-top: 4rem;
+  padding: 0rem 6rem;
   overflow: hidden;
   color: var(--hubTextDim);
 }
 
 .mapMoreItem {
+  height: 1.6em;
+  line-height: 1.6em;
   white-space: nowrap;
+  overflow: hidden;
 }
 
 // 1.1 T346: Save as picture under the count line: the size chips (as the view chips), the No labels check box, the text button at the right

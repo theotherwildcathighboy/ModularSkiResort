@@ -778,6 +778,11 @@
   const lowBase = mapLiftEnds.reduce((b, l) => (hAtMap(l[0], l[1]) < hAtMap(b[0], b[1]) ? l : b));
   spotCands.push({ x: lowBase[0], y: lowBase[1], m: Math.round(hAtMap(lowBase[0], lowBase[1])), kind: 1 });
   mapLiftEnds.map((l) => ({ x: l[2], y: l[3], m: Math.round(hAtMap(l[2], l[3])), kind: 2 })).sort((p, q) => q.m - p.m).forEach((p) => spotCands.push(p));
+  // r9 slot3-map: ONE source for summit and base, as C# sends them: the area's (ResortStats.SummitM / BaseM, the hub's Mountain values), whose
+  // difference is the area row's verticalM (610 m here). The summit and base spots carry them.
+  const AREA_VERTICAL_M = resorts[0].verticalM, AREA_BASE_M = ELEV, AREA_SUMMIT_M = ELEV + AREA_VERTICAL_M;
+  spotCands[0].m = AREA_SUMMIT_M;
+  spotCands[1].m = AREA_BASE_M;
   const mapSpots = [];
   for (const p of spotCands) if (mapSpots.length < 3 && mapSpots.every((k) => Math.hypot(k.x - p.x, k.y - p.y) >= 80)) mapSpots.push(p);
   // Contract 74 (T328): the relief image. The harness cannot load live://, so it shows a static PNG of the same C# rule over this same
@@ -789,8 +794,8 @@
     view: 0, pano: "", panoState: 0, panoAzDeg: 0, panoLines: [], panoSpots: [],
     // Contract 81 (1.1 T346): no picture saved yet in this load
     exportState: 0, exportFile: "", exportFail: 0,
-    // Contract 79 (P3a): the stats line's summit and base (C#: the highest and lowest trail point or lift station)
-    summitM: Math.max(...spotCands.map((p) => p.m)), baseM: Math.min(...spotCands.map((p) => p.m)),
+    // Contract 79 (P3a), r9: the area's summit and base (C#: the hub's Mountain values, summit - base = the area row's verticalM)
+    summitM: AREA_SUMMIT_M, baseM: AREA_BASE_M,
     spots: mapSpots,
     trails: [
       { entity: E(201), name: "Ash Flat Meadow", band: 1, gradePct: 15, kind: 0, trailKind: 1, openState: 2, loop: false, widthM: 40,
@@ -828,7 +833,7 @@
   // T337: a crowded summit (the 2026-12-04 game slot: five lifts and most trails meet at one top station): the names rank lifts first,
   // keep off the stations and take leader lines when the near spots are taken.
   const trailMapCrowd = Object.assign({}, trailMapOpen, { more: 0,
-    spots: [{ x: 520, y: 205, m: 1829, kind: 0 }, { x: 300, y: 880, m: 1400, kind: 1 }],
+    spots: [{ x: 520, y: 205, m: AREA_SUMMIT_M, kind: 0 }, { x: 300, y: 880, m: AREA_BASE_M, kind: 1 }],
     trails: [
       { entity: E(401), name: "Lower Chickadee", band: 1, gradePct: 14, kind: 0, trailKind: 1, openState: 2, loop: false, widthM: 30,
         pts: [510, 245, 420, 330, 330, 450, 250, 600], thin: [], icy: [] },
@@ -864,7 +869,7 @@
   window.SkiPanoramaView = () => {
     const p = (window.SkiPanorama || {}).ashflat || { panoLines: [], panoSpots: [] };
     return { pano: "/harness/panorama-ashflat.png", panoState: 2, panoAzDeg: p.azDeg || 0, panoLines: p.panoLines,
-      panoSpots: p.panoSpots.map((s) => Object.assign({}, s, { m: s.m + ELEV })) };
+      panoSpots: p.panoSpots.map((s) => Object.assign({}, s, { m: s.kind === 0 ? AREA_SUMMIT_M : AREA_BASE_M })) };
   };
   const trailMapPano = Object.assign({}, trailMapOpen, { view: 1 }, window.SkiPanoramaView());
   window.SkiScenarios["Trail map open, panorama, Ash Flat (runs, lifts, problems)"] = Object.assign({}, base, { hubOpen: true, resorts,

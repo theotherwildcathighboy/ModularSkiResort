@@ -404,9 +404,9 @@ namespace PanoramaBatch
                 // the N's box: its center half a cap height over the pen, about 0.75 em wide, 0.7 em tall
                 float2 nc = new float2(tx, ty - tpx * 0.35f);
                 float reach = math.distance(nc, new float2(cx, cy)) + math.length(new float2(tpx * 0.375f, tpx * 0.35f));
-                inside &= reach <= r && ang == 0f;
+                inside &= reach <= 0.92f * r && ang == 0f;   // r9: a margin of 8 % of the radius (the N touched the rim at 0.945)
             }
-            check(inside, "PT-11", "the compass's N is upright and inside its disc at all 24 view azimuths");
+            check(inside, "PT-11", "the compass's N is upright and inside its disc (8 % margin) at all 24 view azimuths");
             // PT-12: the export's pure types walk clean under the warm-up (PanoramaSystem.Warm runs the same walk in game)
             SkiWarmUp.Result wr = SkiWarmUp.Run(new[] { typeof(PosterRules), typeof(PosterRules.Facts), typeof(PosterPng) }, null);
             check(wr.Stopped == null && wr.Refused == 0 && wr.Ours > 0, "PT-12", "the export's rules and PNG writer warm on .NET 8: " + wr.Text());

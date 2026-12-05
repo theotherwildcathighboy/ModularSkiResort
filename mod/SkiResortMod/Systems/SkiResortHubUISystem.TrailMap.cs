@@ -77,6 +77,11 @@ namespace SkiResortMod.Systems
         /// <summary>Contract 79 (P3a): the area's summit and base for the map's stats (m): the highest and lowest point of its trails and lift
         /// stations (NaN without any).</summary>
         private float m_MapTopM = float.NaN, m_MapLowM = float.NaN;
+        /// <summary>r9 slot3-map: where the area's summit and base values are measured on the map: the highest and the lowest point of its piste
+        /// trails (world xz, NaN = none). The panorama puts its Summit and Base markers there.</summary>
+        private float2 m_MapTopAt = new float2(float.NaN), m_MapLowAt = new float2(float.NaN);
+        /// <summary>Where each picked trail's points start in m_MapScratchPts (BuildMap).</summary>
+        private readonly List<int> m_MapTrailStart = new List<int>();
         private readonly List<MapSpot> m_MapSpots = new List<MapSpot>();
         private readonly List<int2> m_MapSpotPts = new List<int2>();
         private int m_MapMore;
@@ -259,6 +264,8 @@ namespace SkiResortMod.Systems
             m_MapLifts.Clear();
             m_MapSpots.Clear();
             m_MapTopM = m_MapLowM = float.NaN;
+            m_MapTopAt = m_MapLowAt = new float2(float.NaN);
+            m_MapTrailStart.Clear();
             m_MapMore = 0;
         }
 
@@ -297,6 +304,7 @@ namespace SkiResortMod.Systems
                     continue;
                 }
                 picked.Add(i);
+                m_MapTrailStart.Add(m_MapScratchPts.Count);
                 m_MapGeom.Add(geom);
                 m_MapTrails.Add(new MapTrail { Loop = loop });
                 for (int k = 0; k < geom.Length; k++)
@@ -379,6 +387,42 @@ namespace SkiResortMod.Systems
                 ml.Pts = new int4(a, b);
                 m_MapLifts[i] = ml;
             }
+            // 3b) r9 slot3-map: the area's summit and base, ONE definition (the hub's Mountain values). The values are the area row's
+            // (ResortStats.SummitM / BaseM: the highest and lowest run height, so Vertical = summit - base). They go to the frame, the
+            // panorama's Summit / Base labels and the poster. The markers sit where the values are measured: the highest and lowest point
+            // of the area's piste trails (cat tracks are left out of the hub's vertical, so of these too).
+            m_MapTopM = m_MapLowM = float.NaN;
+            for (int i = 0; i < m_Stats.ResortCount; i++)
+            {
+                ResortStats rs = m_Stats.GetResort(i);
+                if (rs.Sign != area)
+                    continue;
+                if (rs.VerticalM >= 0f && !float.IsNaN(rs.SummitM) && !float.IsNaN(rs.BaseM))
+                {
+                    m_MapTopM = rs.SummitM;
+                    m_MapLowM = rs.BaseM;
+                }
+                break;
+            }
+            float[] th = trails != null && m_MapScratchPts.Count > 0 ? trails.HeightsAt(m_MapScratchPts.ToArray()) : null;
+            if (!float.IsNaN(m_MapTopM) && th != null)
+            {
+                float hi = float.NegativeInfinity, lo = float.PositiveInfinity;
+                for (int t = 0; t < m_MapTrails.Count; t++)
+                {
+                    RunStats rt = m_Stats.GetRun(picked[t]);
+                    if (RunFeatures.FromKind(rt.Kind).IsCatTrack || rt.TrailKind == TrailRules.TrailCatTrack)
+                        continue;
+                    int end = m_MapTrailStart[t] + m_MapGeom[t].Length;
+                    for (int k = m_MapTrailStart[t]; k < end && k < th.Length; k++)
+                    {
+                        if (!math.isfinite(th[k]))
+                            continue;
+                        if (th[k] > hi) { hi = th[k]; m_MapTopAt = m_MapScratchPts[k]; }
+                        if (th[k] < lo) { lo = th[k]; m_MapLowAt = m_MapScratchPts[k]; }
+                    }
+                }
+            }
             // 4) the hillshade, only when the box moved
             if (!m_ShadeMin.Equals(m_MapMin) || m_ShadeSize != m_MapSize)
             {
@@ -401,19 +445,32 @@ namespace SkiResortMod.Systems
                 }
                 for (int i = 0; i < m_MapLifts.Count; i++)
                     pano.AddLift(liftEnds[i].xy, liftEnds[i].zw, m_MapLifts[i].Name, m_MapLifts[i].Entity);
+                pano.SetAreaPoints(m_MapTopAt, m_MapTopM, m_MapLowAt, m_MapLowM);
                 pano.Commit(m_MapMin, m_MapSize, m_MapPanoForce);
                 m_MapPanoForce = false;
             }
             // 5) spot heights (R2): the summit, the lowest lift base, the lift tops highest first; TrailMapRules.PickSpots keeps them apart
             var cands = new List<MapSpot>();
-            if (!float.IsNaN(m_MapPeak.z))
-                cands.Add(new MapSpot { Pts = TrailMapRules.ToMap(m_MapPeak.xy, m_MapMin, m_MapSize), M = m_MapPeak.z, Kind = SpotSummit });
-            int low = -1;
-            for (int i = 0; i < liftHeights.Count; i++)
-                if (low < 0 || liftHeights[i].x < liftHeights[low].x)
-                    low = i;
-            if (low >= 0)
-                cands.Add(new MapSpot { Pts = m_MapLifts[low].Pts.xy, M = liftHeights[low].x, Kind = SpotBase });
+            // r9 slot3-map: the summit and base spots are the area's (the hub's Mountain values, at the points they are measured from), so the
+            // plan's heights, the frame, the panorama and the poster read one number. Without them (no run height): the terrain peak and the
+            // lowest lift base as before.
+            bool areaSpots = !float.IsNaN(m_MapTopM) && !float.IsNaN(m_MapTopAt.x) && !float.IsNaN(m_MapLowM) && !float.IsNaN(m_MapLowAt.x);
+            if (areaSpots)
+            {
+                cands.Add(new MapSpot { Pts = TrailMapRules.ToMap(m_MapTopAt, m_MapMin, m_MapSize), M = m_MapTopM, Kind = SpotSummit });
+                cands.Add(new MapSpot { Pts = TrailMapRules.ToMap(m_MapLowAt, m_MapMin, m_MapSize), M = m_MapLowM, Kind = SpotBase });
+            }
+            else
+            {
+                if (!float.IsNaN(m_MapPeak.z))
+                    cands.Add(new MapSpot { Pts = TrailMapRules.ToMap(m_MapPeak.xy, m_MapMin, m_MapSize), M = m_MapPeak.z, Kind = SpotSummit });
+                int low = -1;
+                for (int i = 0; i < liftHeights.Count; i++)
+                    if (low < 0 || liftHeights[i].x < liftHeights[low].x)
+                        low = i;
+                if (low >= 0)
+                    cands.Add(new MapSpot { Pts = m_MapLifts[low].Pts.xy, M = liftHeights[low].x, Kind = SpotBase });
+            }
             var tops = new List<int>();
             for (int i = 0; i < liftHeights.Count; i++)
                 tops.Add(i);
@@ -426,22 +483,6 @@ namespace SkiResortMod.Systems
             TrailMapRules.PickSpots(m_MapSpotPts, m_MapKeep);
             foreach (int k in m_MapKeep)
                 m_MapSpots.Add(cands[k]);
-            // 6) contract 79 (P3a): the summit and base of the stats line: every trail point and lift station of the area
-            float topM = float.NegativeInfinity, lowM = float.PositiveInfinity;
-            float[] th = trails != null && m_MapScratchPts.Count > 0 ? trails.HeightsAt(m_MapScratchPts.ToArray()) : null;
-            for (int i = 0; th != null && i < th.Length; i++)
-                if (math.isfinite(th[i]))
-                {
-                    topM = math.max(topM, th[i]);
-                    lowM = math.min(lowM, th[i]);
-                }
-            foreach (float2 lh in liftHeights)
-            {
-                topM = math.max(topM, math.max(lh.x, lh.y));
-                lowM = math.min(lowM, math.min(lh.x, lh.y));
-            }
-            m_MapTopM = math.isfinite(topM) ? topM : float.NaN;
-            m_MapLowM = math.isfinite(lowM) ? lowM : float.NaN;
             m_TrailMapReady = true;
         }
 
@@ -518,10 +559,10 @@ namespace SkiResortMod.Systems
             writer.Write(PanoramaStateOf(ready));
             writer.PropertyName("panoAzDeg");   // contract 79 (P3a): the compass
             writer.Write(Fin(panoShown != null ? panoShown.ShownAzDeg : 0f));
-            writer.PropertyName("summitM");   // contract 79 (P3a): the stats line (whole meters, -1 = none)
-            writer.Write(ready && !float.IsNaN(m_MapTopM) ? math.round(m_MapTopM) : -1f);
+            writer.PropertyName("summitM");   // contract 79 (P3a): the area's summit, the hub's Mountain value (r9: one definition, meters, -1 = none)
+            writer.Write(ready && !float.IsNaN(m_MapTopM) ? Fin(m_MapTopM) : -1f);
             writer.PropertyName("baseM");
-            writer.Write(ready && !float.IsNaN(m_MapLowM) ? math.round(m_MapLowM) : -1f);
+            writer.Write(ready && !float.IsNaN(m_MapLowM) ? Fin(m_MapLowM) : -1f);
             writer.PropertyName("panoLines");
             WritePanoLines(writer, panoShown);
             writer.PropertyName("panoSpots");
@@ -606,7 +647,7 @@ namespace SkiResortMod.Systems
                 writer.PropertyName("y");
                 writer.Write(p.Pts.y);
                 writer.PropertyName("m");
-                writer.Write(Fin(math.round(p.M)));   // whole meters
+                writer.Write(Fin(p.Kind == SpotLiftTop ? math.round(p.M) : p.M));   // lift tops: whole meters; r9: the area summit and base are the hub value itself
                 writer.PropertyName("kind");
                 writer.Write(p.Kind);
                 writer.TypeEnd();
