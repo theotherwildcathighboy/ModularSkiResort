@@ -125,6 +125,14 @@ namespace SkiResortMod.Systems
                 HeadRide = Hub("LIFT_RIDE", "Ride time"),
                 HeadCapacity = Hub("LIFT_CAPACITY", "Capacity"),
             };
+            // T352e: the season line from the game's calendar, read here on the trigger frame (main thread, once per request)
+            if (m_Time != null && m_ClimateSystem != null && m_PrefabSystem != null)
+            {
+                SkiClimateCalendar.WinterWindow(m_ClimateSystem, m_PrefabSystem, out float winterStart, out float winterEnd);
+                int firstMonth = SkiMoneyRules.SeasonFirstMonthOf(winterStart);
+                int seasonKey = SkiMoneyRules.SeasonKeyOfDate(m_Time.year, m_Time.normalizedDate, firstMonth);
+                f.Season = PosterRules.SeasonText(Hub("TRAIL_MAP_EXPORT_FMT[Season]", "Winter {YEARS}"), seasonKey, firstMonth, winterStart, winterEnd);
+            }
             string moreFmt = Hub("TRAIL_MAP_EXPORT_FMT[MoreLifts]", "{N} more lifts");
             f.MoreLifts = n => moreFmt.Replace("{N}", n.ToString("#,0", System.Globalization.CultureInfo.InvariantCulture));
             // the trails and lifts of the area (mountainFacts: the longest, the lit trails and the snowmaking share are the pistes'; the
