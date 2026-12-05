@@ -4,6 +4,7 @@
 //   SL-AB2 save + reload keeps the progress, every flag bit, the season key and the spare byte for byte (a later build's values survive).
 //   SL-AB3 New writes zeros only; WithLesson changes only m_Skill and m_SeasonKey (flags and spare kept as read).
 //   SL-AB4 a lesson on a value that a later build wrote (flags and spare set) keeps them: read-modify-write through the pure rules.
+//   SL-AB5 (T331) the Local bit (m_Flags bit 0, SkiNewbornSystem) survives a reload and later lessons; WithLocal keeps everything else.
 
 using System;
 using System.Linq;
@@ -52,7 +53,20 @@ namespace SaveBatch
               "a lesson on a later build's value lost its flags or spare, or lowered the progress");
             SkiAbility again = RoundTrip(touched, out _);
             C(again.m_Flags == 0xFF && again.m_Spare == -77 && again.m_Skill == touched.m_Skill, "SL-AB4", "the touched value did not survive a reload");
-            Program.Info("SL-AB Ability v" + row.Current.Number + " = " + row.Current.Bytes + " B; progress, season, flags and spare kept across reload");
+
+            // SL-AB5 (T331): the Local bit (m_Flags bit 0, a baby born here) on a new value survives a reload and every later lesson; WithLocal
+            // keeps every other field and bit; no layout change (a spare use inside v1)
+            SkiAbility baby = SkiAbility.New().WithLocal();
+            C(baby.Local && baby.m_Flags == SkiAbility.FlagLocal && baby.m_Skill == 0 && baby.m_SeasonKey == 0 && baby.m_Spare == 0, "SL-AB5",
+              "a newborn's value is the Local bit and zeros");
+            SkiAbility babyBack = RoundTrip(baby, out int babyBytes);
+            C(babyBytes == 14 && babyBack.Local && babyBack.m_Flags == SkiAbility.FlagLocal, "SL-AB5", "the Local bit did not come back after save + reload");
+            SkiAbility learned = babyBack.WithLesson(SkiAbilityRules.AfterLesson(500, 0, 0, 20281, SkiAbilityRules.AgeChild), 20281);
+            C(learned.Local && learned.m_Skill > 0, "SL-AB5", "a lesson dropped the Local bit");
+            SkiAbility other = back.WithLocal();
+            C(other.m_Flags == 0xFF && other.m_Skill == back.m_Skill && other.m_SeasonKey == back.m_SeasonKey && other.m_Spare == back.m_Spare, "SL-AB5",
+              "WithLocal changed another field or bit");
+            Program.Info("SL-AB Ability v" + row.Current.Number + " = " + row.Current.Bytes + " B; progress, season, flags (Local bit) and spare kept across reload");
         }
 
         private static SkiAbility RoundTrip(SkiAbility v, out int bytes)

@@ -507,6 +507,11 @@ namespace SkiResortMod
             // (ResidentAISystem's next tick deletes a passenger whose vehicle has no PrefabRef, :1136-1140). The job writes the carriers'
             // Transform before Rendering, where SkiRiderComposeSystem composes the drawn skiers.
             updateSystem.UpdateBefore<SkiCarrierSystem, SkiCustodyHeal>(SystemUpdatePhase.Modification4B);
+            // Babies who grow up here (1.1 T331): marks a citizen born while a resort exists (SkiAbility Local bit). Anchor AND phase are
+            // load-bearing: it must read a new citizen's m_BirthDay as its creator wrote it (BirthSystem 0, immigrants an age-group code),
+            // in the frame the citizen carries Created, BEFORE CitizenInitializeSystem (Modification5, SystemOrder.cs:235) overwrites it with
+            // today minus the rolled age. Any later point sees only the rolled birthday, which cannot tell a newborn from a young immigrant.
+            updateSystem.UpdateBefore<SkiNewbornSystem, Game.Citizens.CitizenInitializeSystem>(SystemUpdatePhase.Modification5);
             // The drawn pose of our riders (1.1 L1): Rendering, AFTER RelativeObjectSystem (SystemOrder.cs:701), which composes a seated
             // rider from its vehicle's InterpolatedTransform; this pass writes the same composition from the chair's final drawn pose of
             // the frame, so riders never draw a frame behind their chairs at high sim speed. Before it, vanilla's pose would win.

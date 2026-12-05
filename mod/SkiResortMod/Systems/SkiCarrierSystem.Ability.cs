@@ -1,8 +1,9 @@
 // SkiCarrierSystem, the ability side (1.1 S2, PLAN-1.1 "S2 Ability, lines, snowboarders, Ski School"). The pure rules are SkiAbilityRules.cs
 // (tests/LiftBatch SA-1..SA-12).
 //   Skill     SkillOf: the citizen hash (SkiCarrierRules.SkierHash, as S1a) -> SkiAbilityRules.StartSkill with the age group
-//             (Citizen.GetAge(), saved by vanilla), plus the lesson progress SkiAbility.m_Skill when the resident has one (row 22, written by
-//             SkiLiftTicketSystem). A creature without a citizen reads as an adult with its entity hash (S1a's fallback).
+//             (Citizen.GetAge(), saved by vanilla) and the origin (T331: CitizenFlags.Tourist, or SkiAbility.FlagLocal for a resident who
+//             grew up here), plus the lesson progress SkiAbility.m_Skill when the resident has one (row 22, written by SkiLiftTicketSystem).
+//             A creature without a citizen reads as an adult who moved here, with its entity hash (S1a's fallback).
 //   Frozen    the skill is read once per carrier, at the top handoff, and kept in CarrierState.Skill and in the carrier's
 //             SkiCustodyVehicle.m_Aux (skill + 1, P3 spare use). Junction picks, a replan and a recreated carrier use it, and a load
 //             adopts the skier with it (FrozenSkill), so a lesson or a birthday between the handoff and a save never changes a line mid-run.
@@ -36,7 +37,7 @@ namespace SkiResortMod.Systems
         private int m_OnSpineFrame = -1;
         // counters (since the load)
         private readonly long[] m_PicksByBand = new long[5];   // SlopeBand 0 flat .. 4 double black
-        private long m_PicksUnrated, m_PicksTransfer, m_LessonHandoffs, m_FrozenAdopt, m_FrozenSet;
+        private long m_PicksUnrated, m_PicksTransfer, m_LessonHandoffs, m_LocalHandoffs, m_FrozenAdopt, m_FrozenSet;
 
         /// <summary>The skier's hash and its skill now: the start from the hash and the age group, plus a resident's lesson progress.</summary>
         private int SkillOf(Entity creature, out uint hash)
@@ -45,18 +46,25 @@ namespace SkiResortMod.Systems
             hash = HashOf(creature);
             byte age = SkiAbilityRules.AgeAdult;
             int progress = 0;
+            bool tourist = false, local = false;
             Entity citizen = em.HasComponent<Game.Creatures.Resident>(creature) ? em.GetComponentData<Game.Creatures.Resident>(creature).m_Citizen : Entity.Null;
             if (citizen != Entity.Null && em.Exists(citizen) && em.HasComponent<Citizen>(citizen))
             {
-                age = (byte)em.GetComponentData<Citizen>(citizen).GetAge();
+                Citizen c = em.GetComponentData<Citizen>(citizen);
+                age = (byte)c.GetAge();
+                tourist = (c.m_State & CitizenFlags.Tourist) != 0;
                 if (em.HasComponent<SkiAbility>(citizen))
                 {
-                    progress = em.GetComponentData<SkiAbility>(citizen).m_Skill;
+                    SkiAbility ability = em.GetComponentData<SkiAbility>(citizen);
+                    progress = ability.m_Skill;
+                    local = ability.Local;
                     if (progress > 0)
                         m_LessonHandoffs++;
                 }
             }
-            return SkiAbilityRules.Effective(SkiAbilityRules.StartSkill(hash, age), progress);
+            if (local && !tourist)
+                m_LocalHandoffs++;
+            return SkiAbilityRules.SkillOf(hash, age, SkiAbilityRules.OriginOf(tourist, local), progress);
         }
 
         /// <summary>The skill frozen on a carrier (m_Aux - 1), or -1 when the carrier carries none (a carrier from an older 1.1 build).</summary>
@@ -169,7 +177,7 @@ namespace SkiResortMod.Systems
             m_OnSpine.Clear();
             m_OnSpineFrame = -1;
             System.Array.Clear(m_PicksByBand, 0, m_PicksByBand.Length);
-            m_PicksUnrated = m_PicksTransfer = m_LessonHandoffs = m_FrozenAdopt = m_FrozenSet = 0;
+            m_PicksUnrated = m_PicksTransfer = m_LessonHandoffs = m_LocalHandoffs = m_FrozenAdopt = m_FrozenSet = 0;
         }
 
         /// <summary>DevRead's "ability" object: tiers and boarders on the hill now, picks by band since the load (the merge pass compares
@@ -191,7 +199,8 @@ namespace SkiResortMod.Systems
             for (int b = 0; b < m_PicksByBand.Length; b++)
                 sb.Append(b == 0 ? "" : ",").Append(m_PicksByBand[b]);
             sb.Append("],\"picksUnrated\":").Append(m_PicksUnrated).Append(",\"picksTransfer\":").Append(m_PicksTransfer)
-              .Append(",\"lessonHandoffs\":").Append(m_LessonHandoffs).Append(",\"frozenAdopt\":").Append(m_FrozenAdopt)
+              .Append(",\"lessonHandoffs\":").Append(m_LessonHandoffs).Append(",\"localHandoffs\":").Append(m_LocalHandoffs)
+              .Append(",\"frozenAdopt\":").Append(m_FrozenAdopt)
               .Append(",\"frozenSet\":").Append(m_FrozenSet).Append('}');
             return sb.ToString();
         }
@@ -205,7 +214,7 @@ namespace SkiResortMod.Systems
             if (all == 0)
                 return "picks by band: none yet";
             return System.FormattableString.Invariant(
-                $"picks by band {100.0 * g / all:0}/{100.0 * b / all:0}/{100.0 * k / all:0}/{100.0 * d / all:0} % (mix 20/60/15/5) of {all}, flat {m_PicksByBand[0]}, unrated {m_PicksUnrated}, transfers {m_PicksTransfer}, handoffs with lessons {m_LessonHandoffs}");
+                $"picks by band {100.0 * g / all:0}/{100.0 * b / all:0}/{100.0 * k / all:0}/{100.0 * d / all:0} % (mix 20/60/15/5) of {all}, flat {m_PicksByBand[0]}, unrated {m_PicksUnrated}, transfers {m_PicksTransfer}, handoffs with lessons {m_LessonHandoffs}, grew up here {m_LocalHandoffs}");
         }
     }
 }
