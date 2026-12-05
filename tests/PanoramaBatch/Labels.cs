@@ -298,7 +298,7 @@ namespace PanoramaBatch
             return (liftPts, cuts);
         }
 
-        /// <summary>Baked overlay lines (they belong to the painting; only text goes to Gameface): trail center lines on open snow
+        /// <summary>Baked overlay lines (they belong to the painting; only text goes to Gameface): trail center lines wherever the terrain shows them
         /// (TrailLinePx in the rating color at 85 % on a light casing; black runs dashed), each lift's rope shadow on the snow, the lift
         /// line (LiftLinePx near black on a light casing; the farther of two crossing lifts breaks, the near one's casing shows over /
         /// under), tower ticks and red square terminals. Widths scale with the image: 1x at 1024 px wide, 1.5x at 2048.</summary>
@@ -308,36 +308,29 @@ namespace PanoramaBatch
             int w = v.Width, h = v.Height;
             var img = new ColorBuf { A = r.Img };
             float kl = (1f + w / 1024f) * 0.5f;
-            float3 halo = new float3(250f, 251f, 253f);
-            foreach (TrailIn tr in p.S.Trails)
+            float3 halo = PanoramaPasses.TrailHalo;
+            // T352b (PanoramaWork.BakeLines): one smooth inked line per open trail, every casing in one stroke, then one stroke per ink
+            HFloats line = HFloats.New(), raw = HFloats.New(), mask = HFloats.New();
+            for (int t = 0; t < p.S.Trails.Count; t++)
+                if (!p.S.Trails[t].Loop)
+                    AppendInk(p, r, t, kl, ref raw, ref line);
+            mask.Resize(w * h);
+            for (int pass = 0; pass < 4; pass++)
             {
-                if (tr.Loop)
-                    continue;
-                List<SP> sp = Spine(p, r, tr.Pts, false, 3f, 0.5f, true);
-                float3 col = tr.Band == 1 ? new float3(31f, 154f, 76f) : tr.Band == 2 ? new float3(31f, 95f, 200f) : new float3(14f, 14f, 18f);
-                bool dashed = tr.Band >= 3;
-                for (int pass = 0; pass < 2; pass++)
+                int4 box = PanoramaRules.InkBoxEmpty;
+                for (int at = 0; at + 1 < line.Count; at += 2 + PanoramaRules.InkStride * (int)line.Get(at + 1))
                 {
-                    float run = 0f;
-                    for (int i = 0; i + 1 < sp.Count; i++)
+                    int band = p.S.Trails[(int)line.Get(at)].Band, n = (int)line.Get(at + 1);
+                    if (pass == 0)
+                        PanoramaRules.InkCover(ref mask, w, h, ref line, at + 2, n, PanoramaPasses.TrailHaloAlpha, PanoramaPasses.TrailHaloForestAlpha, 2f * kl, 0f, 0f, ref box);
+                    else if (pass == PanoramaPasses.InkClass(band))
                     {
-                        if (!(sp[i].Open && sp[i + 1].Open))
-                            continue;
-                        float2 a = sp[i].S, b = sp[i + 1].S;
-                        float len = math.distance(a, b);
-                        if (pass == 0)
-                            PanoramaRules.PaintLine(ref img, w, h, a, b, halo, (TrailLinePx + 2f) * kl, 0.55f);
-                        else if (!dashed)
-                            PanoramaRules.PaintLine(ref img, w, h, a, b, col, TrailLinePx * kl, 0.85f);
-                        else
-                            for (float u = 0f; u < len; u += 1f)
-                            {
-                                if ((run + u) % (10f * kl) < 6f * kl)
-                                    PanoramaRules.PaintLine(ref img, w, h, math.lerp(a, b, u / len), math.lerp(a, b, math.min(1f, (u + 1f) / len)), col, TrailLinePx * kl, 0.85f);
-                            }
-                        run += len;
+                        bool dashed = band >= 3;
+                        PanoramaRules.InkCover(ref mask, w, h, ref line, at + 2, n, PanoramaPasses.TrailInkAlpha, PanoramaPasses.TrailInkAlpha, 0f,
+                            dashed ? PanoramaPasses.TrailDashOnKl * kl : 0f, dashed ? PanoramaPasses.TrailDashPeriodKl * kl : 0f, ref box);
                     }
                 }
+                PanoramaRules.InkBlend(ref img, ref mask, w, h, box, pass == 0 ? halo : PanoramaPasses.TrailInk(pass));
             }
             var (liftPts, cuts) = LiftGeometry(p, r);
             float gap = 4f * kl;
@@ -406,6 +399,39 @@ namespace PanoramaBatch
                     }
                 }
             }
+        }
+
+        /// <summary>T352b (PanoramaWork.TrailSpine + AppendInk): trail <paramref name="t"/>'s raw screen samples every 3 m (x, y, k: -1 hidden,
+        /// else the forest share; width) into <paramref name="raw"/>, then its inked line appended to <paramref name="line"/> (record:
+        /// trail, count, points).</summary>
+        internal static void AppendInk(Prepared p, ViewResult r, int t, float kl, ref HFloats raw, ref HFloats line)
+        {
+            var ft = new FloatBuf { A = r.FTab };
+            var ct = new FloatBuf { A = r.CTab };
+            raw.Clear();
+            float2[] pts = p.S.Trails[t].Pts;
+            int segs = pts.Length - 1, count = 0;
+            for (int i = 0; i < segs; i++)
+            {
+                float2 a = pts[i], b = pts[i + 1];
+                float len = math.distance(a, b);
+                int k = math.max(1, (int)math.ceil(len / 3f));
+                for (int j = 0; j < k || (i == segs - 1 && j == k); j++)
+                {
+                    float2 q = math.lerp(a, b, j / (float)k);
+                    float3 s = PanoramaRules.Project(ref ft, ref ct, r.V, q.x, q.y, p.F.Height(q.x, q.y) + 0.5f);
+                    bool vis = Renderer.PointVisible(r, s);
+                    raw.Add(s.x);
+                    raw.Add(s.y);
+                    raw.Add(vis ? math.smoothstep(PanoramaPasses.TrailForestFrom, PanoramaPasses.TrailForestTo, p.CoverAt(q.x, q.y)) : -1f);
+                    raw.Add(TrailLinePx * kl);
+                    count++;
+                }
+            }
+            int head = line.Count;
+            line.Add(t);
+            line.Add(0f);
+            line.Set(head + 1, PanoramaPasses.InkLine(ref raw, 0, count, ref line, PanoramaPasses.InkStepKl * kl, PanoramaPasses.InkSigmaKl * kl));
         }
 
         /// <summary>Baked line widths at 1024 px wide (px): the trail center line and the lift line (each on a 1 px casing per side).</summary>

@@ -29,6 +29,8 @@
     <Compile Include="Parity.cs" />
     <Compile Include="Poster.cs" />
     <Compile Include="ExportBench.cs" />
+    <!-- T352b: PB-line, the inked lines at poster scale -->
+    <Compile Include="LineGate.cs" />
     <!-- r9: the painting's stages in the job chain's order (the export threads run them; PT-14) -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\PanoramaPlan.cs" Link="PanoramaPlan.cs" />
     <!-- P1: the game's pass orchestration (the Burst jobs call it); PB-P1 requires the same bytes as Render.cs -->

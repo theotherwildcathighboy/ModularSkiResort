@@ -163,20 +163,33 @@ namespace PanoramaBatch
             if (RawTrailPts != null)
                 return;
             RawTrailPts = new List<float2[]>();
-            HFloats a = HFloats.New(), b = HFloats.New();
+            // T352b: all trails at once (PanoramaPasses.SmoothAll: the junction ends need the other trails), as the game's PrepareJob
+            HFloats a = HFloats.New(), b = HFloats.New(), joins = HFloats.New();
+            HItems<float2> pts = HItems<float2>.New();
+            HItems<PanoTrail> trs = HItems<PanoTrail>.New();
             foreach (TrailIn tr in Trails)
             {
                 RawTrailPts.Add(tr.Pts);
-                HItems<float2> pts = HItems<float2>.New();
+                trs.Add(new PanoTrail { First = pts.Count, Count = tr.Pts.Length, Kind = tr.Kind, Band = tr.Band, Loop = tr.Loop ? 1 : 0, WidthM = tr.WidthM });
                 foreach (float2 q in tr.Pts)
                     pts.Add(q);
-                int first = PanoramaPasses.SmoothSpine(ref pts, 0, tr.Pts.Length, tr.Loop, tr.Loop ? 0f : tr.WidthM, ref a, ref b, out int count);
-                var outPts = new float2[count];
-                for (int i = 0; i < count; i++)
-                    outPts[i] = pts.Get(first + i);
-                tr.Pts = outPts;
+            }
+            PanoramaPasses.SmoothAll(ref pts, ref trs, ref a, ref b, ref joins);
+            JoinTo = new int[2 * Trails.Count];
+            for (int t = 0; t < Trails.Count; t++)
+            {
+                PanoTrail pt = trs.Get(t);
+                var outPts = new float2[pt.Count];
+                for (int i = 0; i < pt.Count; i++)
+                    outPts[i] = pts.Get(pt.First + i);
+                Trails[t].Pts = outPts;
+                JoinTo[2 * t] = (int)joins.Get(2 * t * PanoramaPasses.JoinStride);
+                JoinTo[2 * t + 1] = (int)joins.Get((2 * t + 1) * PanoramaPasses.JoinStride);
             }
         }
+
+        /// <summary>T352b: per trail end (2t + e) the trail it joined (SmoothAll), -1 none.</summary>
+        public int[] JoinTo;
 
         // ---- load --------------------------------------------------------------------------------------------------------------------
 

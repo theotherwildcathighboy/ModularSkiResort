@@ -20,6 +20,8 @@
 //        where the game has at least 3 trees of its kind within 250 m.
 // - PR-9 the committed picture: tests/PanoramaBatch/data/ashflat-auto-384.png is the current rules' auto view of the fixture at 384 x 384
 //        (the TB-M9 pattern): a rule or constant change without a new picture fails; rerun with --write-ref (from the repo root).
+// - PB-line (T352b, LineGate.cs) the inked trail and road lines at 4096 px: no curvature flip under 12 px, the ink center luminance varies
+//        under 6 % (no beads), on the fixture and on any --scene.
 // Run from the repo root:
 //   dotnet run --project tests/PanoramaBatch/PanoramaBatch.csproj -c Release -- --out <dir> [--full] [--iter N] [--scene <dir>] [--no-labels] [--harness <dir>] [--fonts-only] [--export-only] [--bench-export]
 // --out: where the PNGs go (the main checkout's docs/research/1.1/panorama-p0, git-ignored). Without --full only the auto view is written.
@@ -239,9 +241,11 @@ namespace PanoramaBatch
             string tag = scene.Name == "fixture-ashflat" ? "ashflat" : scene.Name.Replace("panorama-", "");
             string pre = "pano-" + tag, iterPre = tag == "ashflat" ? "after" : "after-" + tag;
             FormatTests(scene, sceneDir);
+            scene.SmoothTrails();   // T352b: the game smooths before every paint (PrepareJob); the poster and export tests below painted raw trails
             Poster.ExportTests(scene, tag, outDir, Check, Info);   // T346: the poster, no-label and screen pictures
             ExportBench.ThreadTests(scene, Check, Info);            // r9: the export threads' split paints the one-thread image (PT-14)
             ExportBench.MemoryTests(scene, Check, Info);            // r9: the export's peak native memory at poster size (PT-15)
+            LineGate.Run(scene, tag, Check, Info);                   // T352b: PB-line, the inked lines at poster scale (no wiggle, no beads)
             if (Array.IndexOf(args, "--bench-export") >= 0)
             {
                 ExportBench.Bench(scene, Check, Info);              // r9: the poster on one and four threads, the writer's time and allocation
@@ -589,15 +593,30 @@ namespace PanoramaBatch
             float worst = 0f, turnIn = 0f, turnOut = 0f;
             int ptsIn = 0, ptsOut = 0;
             bool endsKept = true;
+            float joinGap = 0f;
+            int joins = 0;
             for (int t = 0; t < s.Trails.Count; t++)
             {
                 TrailIn tr = s.Trails[t];
                 float2[] raw = s.RawTrailPts[t];
                 float allow = PanoramaPasses.SmoothKeepM(tr.WidthM, tr.Loop) + PanoramaPasses.SmoothTolM + 0.05f;
+                // T352b: a junction end moves onto the joined trail's smooth line (its keep plus the join tolerance) and bends over JoinBendM
+                bool j0 = s.JoinTo[2 * t] >= 0, j1 = s.JoinTo[2 * t + 1] >= 0;
+                float allowJoin = allow + PanoramaPasses.JoinTolM + PanoramaPasses.SmoothKeepM(100f, false);
                 foreach (float2 q in tr.Pts)
-                    worst = math.max(worst, DistToLine(q, raw, tr.Loop) - allow);
+                {
+                    bool inBend = (j0 && math.distance(q, tr.Pts[0]) <= PanoramaPasses.JoinBendM + 1f)
+                                  || (j1 && math.distance(q, tr.Pts[tr.Pts.Length - 1]) <= PanoramaPasses.JoinBendM + 1f);
+                    worst = math.max(worst, DistToLine(q, raw, tr.Loop) - (inBend ? allowJoin : allow));
+                }
                 if (!tr.Loop)
-                    endsKept &= math.distance(tr.Pts[0], raw[0]) < 0.01f && math.distance(tr.Pts[tr.Pts.Length - 1], raw[raw.Length - 1]) < 0.01f;
+                    endsKept &= (j0 || math.distance(tr.Pts[0], raw[0]) < 0.01f) && (j1 || math.distance(tr.Pts[tr.Pts.Length - 1], raw[raw.Length - 1]) < 0.01f);
+                // a junction end lies on the joined trail's final line (no gap, no overshoot)
+                if (j0)
+                    joinGap = math.max(joinGap, DistToLine(tr.Pts[0], s.Trails[s.JoinTo[2 * t]].Pts, false));
+                if (j1)
+                    joinGap = math.max(joinGap, DistToLine(tr.Pts[tr.Pts.Length - 1], s.Trails[s.JoinTo[2 * t + 1]].Pts, false));
+                joins += (j0 ? 1 : 0) + (j1 ? 1 : 0);
                 turnIn += TurnPerM(raw, tr.Loop);
                 turnOut += TurnPerM(tr.Pts, tr.Loop);
                 ptsIn += raw.Length;
@@ -605,9 +624,54 @@ namespace PanoramaBatch
             }
             Info($"smoothing: {s.Trails.Count} trails, points {ptsIn} -> {ptsOut}, turning {turnIn / math.max(1, s.Trails.Count):F2} -> {turnOut / math.max(1, s.Trails.Count):F2} deg/m (mean per trail)");
             Check(worst <= 0f, W, $"every smoothed point within the keep distance of the true route (worst excess {worst:F2} m)");
-            Check(endsKept, W, "open trail ends stay exact");
+            Check(endsKept, W, "open trail ends stay exact (a junction end moves onto the trail it joins, T352b)");
+            Info($"junctions (T352b): {joins} trail ends bent into the trail they join, worst gap {joinGap:F3} m");
+            Check(joinGap < 0.05f, W, $"every junction end lies on the joined trail's final line (worst {joinGap:F3} m)");
+            HairpinTest();
             ShakyHandTest();
             Check(ptsOut <= ptsIn * 3 + 8 * s.Trails.Count, W, $"the smoothed trails hold a bounded point count ({ptsOut} vs {ptsIn} in)");
+        }
+
+        /// <summary>SM-3 (T352b): a switchback stays a switchback. A narrow (6 m) trail runs 120 m out, turns on a 15 m radius and runs
+        /// 120 m back (legs 30 m apart). Smoothed with the 8 m keep, its tip still reaches out at least 126 m (15 m radius less the keep
+        /// and a meter) and its legs stay at least 26 m apart away from the tip.</summary>
+        private static void HairpinTest()
+        {
+            const string W = "SM-3";
+            var raw = new List<float2>();
+            for (float x = 0f; x < 120f; x += 4f)
+                raw.Add(new float2(x, 0f));
+            for (int k = 0; k <= 12; k++)
+            {
+                float a = -math.PI / 2f + math.PI * k / 12f;
+                raw.Add(new float2(120f + 15f * math.cos(a), 15f + 15f * math.sin(a)));
+            }
+            for (float x = 116f; x >= 0f; x -= 4f)
+                raw.Add(new float2(x, 30f));
+            HItems<float2> pts = HItems<float2>.New();
+            foreach (float2 q in raw)
+                pts.Add(q);
+            HFloats a2 = HFloats.New(), b2 = HFloats.New();
+            int first = PanoramaPasses.SmoothSpine(ref pts, 0, raw.Count, false, 6f, ref a2, ref b2, out int count);
+            float maxX = float.MinValue, gap = float.MaxValue;
+            for (int i = 0; i < count; i++)
+                maxX = math.max(maxX, pts.Get(first + i).x);
+            // the smooth line every 1 m of arc, split at half its length into the out and the back leg
+            var dense = new List<float2>();
+            for (int i = 0; i + 1 < count; i++)
+            {
+                float2 p = pts.Get(first + i), q = pts.Get(first + i + 1);
+                int n = math.max(1, (int)math.ceil(math.distance(p, q)));
+                for (int k = 0; k < n; k++)
+                    dense.Add(math.lerp(p, q, k / (float)n));
+            }
+            int half = dense.Count / 2;
+            for (int i = 0; i < half; i++)
+                for (int j = half; j < dense.Count; j++)
+                    if (dense[i].x < 90f && dense[j].x < 90f)
+                        gap = math.min(gap, math.distance(dense[i], dense[j]));
+            Info($"SM-3 hairpin (6 m trail, 15 m radius): tip reaches {maxX:F1} m, legs at least {gap:F1} m apart away from the tip");
+            Check(maxX >= 126f && gap >= 26f, W, $"a switchback stays a switchback (tip {maxX:F1} m of 135, legs {gap:F1} m apart)");
         }
 
         /// <summary>SM-2 (T344): a shaky hand. A 600 m spine along a gentle arc (radius 400 m) drawn every 4 m with a +-2.5 m jitter

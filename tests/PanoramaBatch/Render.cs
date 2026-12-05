@@ -1489,37 +1489,55 @@ namespace PanoramaBatch
             PanoramaRules.View v = r.V;
             int w = v.Width, h = v.Height;
             var img = new ColorBuf { A = r.Img };
+            float kl = (1f + w / 1024f) * 0.5f;
+            if (p.S.Roads.Count == 0)
+                return;
+            // T352b (PanoramaWork.Roads / InkRoads): one inked line per road edge, all casings in one stroke, then all inks
+            HFloats line = InkRoads(p, r), mask = HFloats.New();
+            mask.Resize(w * h);
+            for (int pass = 0; pass < 2; pass++)
+            {
+                int4 box = PanoramaRules.InkBoxEmpty;
+                for (int at = 0; at + 1 < line.Count; at += 2 + PanoramaRules.InkStride * (int)line.Get(at + 1))
+                    PanoramaRules.InkCover(ref mask, w, h, ref line, at + 2, (int)line.Get(at + 1), 0f,
+                        pass == 0 ? PanoramaPasses.RoadCasingAlpha : PanoramaPasses.RoadAlpha, pass == 0 ? 2f * kl : 0f, 0f, 0f, ref box);
+                PanoramaRules.InkBlend(ref img, ref mask, w, h, box, pass == 0 ? PanoramaPasses.RoadCasing : PanoramaPasses.RoadInk);
+            }
+        }
+
+        /// <summary>T352b (PanoramaWork.InkRoads): every road edge's inked line (records: road index, count, then count x (x, y, k, width);
+        /// k the fade, -1 hidden or in a tunnel).</summary>
+        internal static HFloats InkRoads(Prepared p, ViewResult r)
+        {
+            PanoramaRules.View v = r.V;
+            int w = v.Width, h = v.Height;
             var ft = new FloatBuf { A = r.FTab };
             var ct = new FloatBuf { A = r.CTab };
             float kl = (1f + w / 1024f) * 0.5f;
-            foreach (RoadIn rd in p.S.Roads)
-                for (int pass = 0; pass < 2; pass++)
+            HFloats line = HFloats.New(), raw = HFloats.New();
+            for (int ri = 0; ri < p.S.Roads.Count; ri++)
+            {
+                RoadIn rd = p.S.Roads[ri];
+                raw.Clear();
+                foreach (float3 q in rd.Pts)
                 {
-                    float3 prev = default;
-                    bool prevOk = false;
-                    foreach (float3 q in rd.Pts)
-                    {
-                        float g = p.F.Height(q.x, q.z), hh = math.max(q.y, g) + 0.3f;
-                        float3 s = PanoramaRules.Project(ref ft, ref ct, v, q.x, q.z, hh);
-                        bool ok = q.y > g - PanoramaPasses.RoadTunnelM && PointVisible(r, s);
-                        if (ok && prevOk)
-                        {
-                            float fade = math.smoothstep(PanoramaPasses.RoadFadeFrom * h, PanoramaPasses.RoadFadeTo * h, 0.5f * (s.y + prev.y));
-                            if (fade > 0.01f)
-                            {
-                                float3 s2 = PanoramaRules.Project(ref ft, ref ct, v, q.x + v.Right.x * rd.WidthM, q.z + v.Right.y * rd.WidthM, hh);
-                                float px = (math.clamp(math.distance(s.xy, s2.xy) * PanoramaPasses.RoadPxPerM, PanoramaPasses.RoadMinPx, PanoramaPasses.RoadMaxPx)
-                                            + (rd.Highway ? PanoramaPasses.RoadHighwayPx : 0f)) * kl;
-                                if (pass == 0)
-                                    PanoramaRules.PaintLine(ref img, w, h, prev.xy, s.xy, PanoramaPasses.RoadCasing, px + 2f * kl, PanoramaPasses.RoadCasingAlpha * fade);
-                                else
-                                    PanoramaRules.PaintLine(ref img, w, h, prev.xy, s.xy, PanoramaPasses.RoadInk, px, PanoramaPasses.RoadAlpha * fade);
-                            }
-                        }
-                        prev = s;
-                        prevOk = ok;
-                    }
+                    float g = p.F.Height(q.x, q.z), hh = math.max(q.y, g) + 0.3f;
+                    float3 s = PanoramaRules.Project(ref ft, ref ct, v, q.x, q.z, hh);
+                    bool ok = q.y > g - PanoramaPasses.RoadTunnelM && PointVisible(r, s);
+                    float3 s2 = PanoramaRules.Project(ref ft, ref ct, v, q.x + v.Right.x * rd.WidthM, q.z + v.Right.y * rd.WidthM, hh);
+                    float px = (math.clamp(math.distance(s.xy, s2.xy) * PanoramaPasses.RoadPxPerM, PanoramaPasses.RoadMinPx, PanoramaPasses.RoadMaxPx)
+                                + (rd.Highway ? PanoramaPasses.RoadHighwayPx : 0f)) * kl;
+                    raw.Add(s.x);
+                    raw.Add(s.y);
+                    raw.Add(ok ? math.smoothstep(PanoramaPasses.RoadFadeFrom * h, PanoramaPasses.RoadFadeTo * h, s.y) : -1f);
+                    raw.Add(px);
                 }
+                int head = line.Count;
+                line.Add(ri);
+                line.Add(0f);
+                line.Set(head + 1, PanoramaPasses.InkLine(ref raw, 0, rd.Pts.Length, ref line, PanoramaPasses.InkStepKl * kl, PanoramaPasses.InkSigmaKl * kl));
+            }
+            return line;
         }
 
         /// <summary>Foreground framing (the genre's repoussoir): one conifer group in each bottom corner, anchored below the frame's

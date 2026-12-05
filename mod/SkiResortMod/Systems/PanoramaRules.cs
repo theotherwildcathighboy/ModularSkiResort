@@ -1148,6 +1148,96 @@ namespace SkiResortMod.Systems
                 }
         }
 
+        // ---- T352b: inked polylines (one stroke per line, no beads) ---------------------------------------------------------------------
+
+        /// <summary>T352b: floats per point of an inked screen line: x, y (px), k (below 0 hidden: the segments on either side are not
+        /// drawn; else 0..1 mixes the pass's alpha a0 -> a1), width (px).</summary>
+        public const int InkStride = 4;
+
+        /// <summary>An empty touched box (x0, y0, x1, y1) for InkCover.</summary>
+        public static int4 InkBoxEmpty => new int4(int.MaxValue, int.MaxValue, int.MinValue, int.MinValue);
+
+        /// <summary>T352b (PaintPolyline, part 1): the stroke coverage of one screen line into <paramref name="mask"/> (one float per
+        /// pixel, 0 where nothing is drawn): pixel coverage x alpha, the max over every segment. Joints and self-overlaps never blend twice,
+        /// so a line under alpha 1 has no beads (a PaintLine per segment darkens every joint). The line is the points
+        /// line[at + InkStride * i], i in 0 .. n (InkStride). <paramref name="addPx"/> widens every point (a casing). Dashes: with
+        /// <paramref name="dashPeriod"/> above 0, <paramref name="dashOn"/> px of every period of screen arc are drawn. Several lines may
+        /// share the mask (one color): their overlaps take the max too. <paramref name="box"/> grows to the touched pixels.</summary>
+        public static void InkCover<TL, TM>(ref TM mask, int w, int h, ref TL line, int at, int n, float a0, float a1, float addPx,
+            float dashOn, float dashPeriod, ref int4 box)
+            where TL : struct, TrailMapRules.IFloatGrid
+            where TM : struct, TrailMapRules.IFloatGrid
+        {
+            float run = 0f;
+            for (int i = 0; i + 1 < n; i++)
+            {
+                int o = at + i * InkStride;
+                float2 a = new float2(line.Get(o), line.Get(o + 1)), b = new float2(line.Get(o + InkStride), line.Get(o + InkStride + 1));
+                float ka = line.Get(o + 2), kb = line.Get(o + InkStride + 2);
+                float len = math.distance(a, b);
+                if (ka >= 0f && kb >= 0f)
+                    InkSegment(ref mask, w, h, a, b, len, math.lerp(a0, a1, ka), math.lerp(a0, a1, kb),
+                        line.Get(o + 3) + addPx, line.Get(o + InkStride + 3) + addPx, run, dashOn, dashPeriod, ref box);
+                run += len;
+            }
+        }
+
+        private static void InkSegment<TM>(ref TM mask, int w, int h, float2 a, float2 b, float len, float aa, float ab, float wa, float wb,
+            float run, float dashOn, float dashPeriod, ref int4 box)
+            where TM : struct, TrailMapRules.IFloatGrid
+        {
+            if (aa <= 0f && ab <= 0f)
+                return;
+            float r = 0.5f * math.max(wa, wb) + 1f;
+            int x0 = math.max(0, (int)math.floor(math.min(a.x, b.x) - r)), x1 = math.min(w - 1, (int)math.ceil(math.max(a.x, b.x) + r));
+            int y0 = math.max(0, (int)math.floor(math.min(a.y, b.y) - r)), y1 = math.min(h - 1, (int)math.ceil(math.max(a.y, b.y) + r));
+            if (x0 > x1 || y0 > y1)
+                return;
+            float2 ab2 = b - a;
+            float len2 = math.max(math.lengthsq(ab2), 1e-4f);
+            bool touched = false;
+            for (int y = y0; y <= y1; y++)
+                for (int x = x0; x <= x1; x++)
+                {
+                    float2 p = new float2(x + 0.5f, y + 0.5f);
+                    float t = math.saturate(math.dot(p - a, ab2) / len2);
+                    float cov = math.saturate(math.lerp(wa, wb, t) * 0.5f - math.length(p - (a + ab2 * t)) + 0.5f) * math.lerp(aa, ab, t);
+                    if (dashPeriod > 0f && cov > 0f)
+                    {
+                        float s = run + t * len;
+                        float ph = s - math.floor(s / dashPeriod) * dashPeriod;
+                        float inside = ph < dashOn ? math.min(ph, dashOn - ph) : -math.min(ph - dashOn, dashPeriod - ph);
+                        cov *= math.saturate(inside + 0.5f);
+                    }
+                    if (cov <= 0f)
+                        continue;
+                    int i = y * w + x;
+                    if (cov > mask.Get(i))
+                        mask.Set(i, cov);
+                    touched = true;
+                }
+            if (touched)
+                box = new int4(math.min(box.x, x0), math.min(box.y, y0), math.max(box.z, x1), math.max(box.w, y1));
+        }
+
+        /// <summary>T352b (PaintPolyline, part 2): blends <paramref name="c"/> once at the mask's coverage over every pixel of
+        /// <paramref name="box"/> and zeroes the mask there again (the mask is all zero between strokes).</summary>
+        public static void InkBlend<TC, TM>(ref TC img, ref TM mask, int w, int h, int4 box, float3 c)
+            where TC : struct, IColorBuffer
+            where TM : struct, TrailMapRules.IFloatGrid
+        {
+            for (int y = math.max(box.y, 0); y <= math.min(box.w, h - 1); y++)
+                for (int x = math.max(box.x, 0); x <= math.min(box.z, w - 1); x++)
+                {
+                    int i = y * w + x;
+                    float m = mask.Get(i);
+                    if (m <= 0f)
+                        continue;
+                    img.Set(i, math.lerp(img.Get(i), c, math.saturate(m)));
+                    mask.Set(i, 0f);
+                }
+        }
+
         /// <summary>Fills a convex quad (screen points in order) with 4x supersampled coverage.</summary>
         public static void FillQuad<TC>(ref TC img, int w, int h, float2 a, float2 b, float2 c, float2 d, float3 col, float alpha)
             where TC : struct, IColorBuffer
