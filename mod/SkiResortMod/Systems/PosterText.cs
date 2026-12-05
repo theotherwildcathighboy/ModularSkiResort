@@ -27,15 +27,23 @@ namespace SkiResortMod.Systems
         public int Kern0, Kern1, Kern2, Kern3, KernCount;
     }
 
-    /// <summary>The faces of the picture: regular and bold, each with its fallback (the game's font order: Overpass, then Noto Sans).</summary>
+    /// <summary>The faces of the picture: regular and bold, each with its fallback (the game's font order: Overpass, then Noto Sans). T352d:
+    /// Hand is the bundled hand-lettering face (PosterRules.HandFontFile); its Ok is 0 when the mod ships none, then the hand weights draw
+    /// the game's faces.</summary>
     public struct PosterFaces
     {
-        public FontFace Regular, Bold, RegularFallback, BoldFallback;
+        public FontFace Regular, Bold, RegularFallback, BoldFallback, Hand;
     }
 
     public static class PosterText
     {
         public const int WeightRegular = 0, WeightBold = 1;
+        /// <summary>T352d: the hand face when the mod ships one, else Overpass bold (WeightHand) or regular (WeightHandRegular); the
+        /// fallbacks stay Noto Sans of that weight.</summary>
+        public const int WeightHand = 2, WeightHandRegular = 3;
+
+        /// <summary>Does this weight draw with the bundled hand face?</summary>
+        public static bool IsHand(in PosterFaces fs, int weight) => (weight == WeightHand || weight == WeightHandRegular) && fs.Hand.Ok != 0;
 
         /// <summary>The flattening tolerance of a curve (px): the largest gap between the curve and its segments.</summary>
         public const float CurveTolPx = 0.2f;
@@ -656,9 +664,11 @@ namespace SkiResortMod.Systems
 
         // ---- runs of text -----------------------------------------------------------------------------------------------------------------
 
-        private static FontFace Primary(in PosterFaces fs, int weight) => weight == WeightBold ? fs.Bold : fs.Regular;
+        private static FontFace Primary(in PosterFaces fs, int weight) =>
+            IsHand(fs, weight) ? fs.Hand : weight == WeightBold || weight == WeightHand ? fs.Bold : fs.Regular;
 
-        private static FontFace Fallback(in PosterFaces fs, int weight) => weight == WeightBold ? fs.BoldFallback : fs.RegularFallback;
+        private static FontFace Fallback(in PosterFaces fs, int weight) =>
+            weight == WeightBold || weight == WeightHand ? fs.BoldFallback : fs.RegularFallback;
 
         /// <summary>The face and glyph that draw a code point: the primary face, else its fallback; NoGlyph when neither has it.</summary>
         public static int Resolve<TB>(ref TB d, in PosterFaces fs, int weight, int cp, out FontFace face) where TB : struct, PanoramaPasses.IItems<byte>
@@ -737,6 +747,36 @@ namespace SkiResortMod.Systems
                 prevG = g;
                 prevBase = face.Base;
             }
+        }
+
+        /// <summary>T352d: one glyph of a run set glyph by glyph (text on a path): the glyph of code point <paramref name="at"/> and its face,
+        /// the kerning before it (px, against the previous glyph of the same face) and its advance with the tracking (px). NoGlyph for a
+        /// character no face has (its advance is 0).</summary>
+        public static int Step<TB, TI>(ref TB d, in PosterFaces fs, int weight, ref TI cps, int at, float px, float trackEm, ref int prevG, ref int prevBase,
+            out FontFace face, out float kern, out float adv, out float scale)
+            where TB : struct, PanoramaPasses.IItems<byte> where TI : struct, PanoramaPasses.IItems<int>
+        {
+            kern = adv = 0f;
+            int g = Resolve(ref d, fs, weight, cps.Get(at), out face);
+            scale = ScaleOf(fs, weight, face, px);
+            if (g == NoGlyph)
+            {
+                prevG = -1;
+                return g;
+            }
+            if (prevG > 0 && prevBase == face.Base)
+                kern = KernFu(ref d, face, prevG, g) * scale;
+            adv = AdvanceFu(ref d, face, g) * scale + trackEm * px;
+            prevG = g;
+            prevBase = face.Base;
+            return g;
+        }
+
+        /// <summary>T352d: a glyph turned by <paramref name="angleDeg"/> (y down, clockwise on screen), the origin on its baseline.</summary>
+        public static Xform Turned(float scale, float2 origin, float angleDeg)
+        {
+            float a = math.radians(angleDeg), c = math.cos(a) * scale, s = math.sin(a) * scale;
+            return new Xform { A = new float2(c, s), B = new float2(s, -c), T = origin };
         }
 
         /// <summary>The ascent and descent (px, both positive) of the primary face at <paramref name="px"/>.</summary>

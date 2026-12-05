@@ -697,11 +697,15 @@ namespace PanoramaBatch
         {
             var res = new ViewResult();
             float2 center = (p.ContentMin + p.ContentMax) * 0.5f;
-            float bandAspect = h * (BottomShare - TopShare) / (w * (1f - 2f * SideShare));
+            // T352d (PanoramaWork.Frame): the foreground band when a kept road runs near the base anchor
+            HFloats roads = RoadRecords(p.S);
+            bool hasBase = BaseOf(p.S, out float2 baseAt);
+            int band = PanoramaRoads.HasBandRoad(ref roads, baseAt, hasBase) ? 1 : 0;
+            float bandAspect = h * (PanoramaPasses.BottomShareOf(band) - TopShare) / (w * (1f - 2f * SideShare));
             float bestErr = float.MaxValue;
             foreach (float mul in new[] { 0.78f, 0.88f, 1f, 1.12f, 1.25f })
             {
-                ViewResult r = FrameAt(p, az, w, h, center, mul, out float aspect);
+                ViewResult r = FrameAt(p, az, w, h, center, mul, out float aspect, band, roads, baseAt);
                 float err = math.abs(math.log(aspect / bandAspect)) + 0.25f * math.abs(math.log(mul));
                 if (err < bestErr)
                 {
@@ -712,7 +716,39 @@ namespace PanoramaBatch
             return res;
         }
 
-        private static ViewResult FrameAt(Prepared p, float az, int w, int h, float2 center, float mul, out float aspect)
+        /// <summary>T352d: the scene's kept roads as the snapshot's records (PanoramaRoads.Head layout), as Parity.Work writes them.</summary>
+        internal static HFloats RoadRecords(Scene s)
+        {
+            HFloats r = HFloats.New();
+            foreach (RoadIn rd in s.Roads)
+            {
+                r.Add(rd.Pts.Length);
+                r.Add(rd.WidthM);
+                r.Add(rd.Kind);
+                r.Add(rd.Name);
+                foreach (float3 q in rd.Pts)
+                {
+                    r.Add(q.x);
+                    r.Add(q.y);
+                    r.Add(q.z);
+                }
+            }
+            return r;
+        }
+
+        /// <summary>T352d: the base anchor (PanoramaRoads.BaseAnchor) of the scene's lifts and lodge-kind buildings.</summary>
+        internal static bool BaseOf(Scene s, out float2 at)
+        {
+            var lifts = HItems<PanoLift>.New();
+            foreach (LiftIn l in s.Lifts)
+                lifts.Add(new PanoLift { Base = l.Base });
+            var buildings = HItems<PanoBuilding>.New();
+            foreach (BuildingIn b in s.Buildings)
+                buildings.Add(new PanoBuilding { X = b.X, Z = b.Z, Lodge = b.Kind == "lodge" ? 1 : 0 });
+            return PanoramaRoads.BaseAnchor(ref lifts, ref buildings, out at);
+        }
+
+        private static ViewResult FrameAt(Prepared p, float az, int w, int h, float2 center, float mul, out float aspect, int band, HFloats roads, float2 baseAt)
         {
             float phi0 = math.clamp(PanoramaRules.PhiFrontDeg * mul, 34f, FrontPitchMaxDeg), phi1 = math.clamp(PanoramaRules.PhiBackDeg * mul, 16f, 30f);
             PanoramaRules.View v = PanoramaRules.MakeView(az, center, p.HLo, phi0, phi1, PanoramaRules.PhiFarDeg);
@@ -776,11 +812,13 @@ namespace PanoramaBatch
                     lMax = math.max(lMax, lSum + room * (lSum - lMin));
                     lMin = math.min(lMin, lSum - room * (lMax - lSum));
                 }
+            if (band != 0)
+                uMin = PanoramaRoads.BandUMin(uMin, uMax, PanoramaRoads.BandRoadUp(ref roads, ref f, ref ft, ref ct, v, baseAt));   // T352d
             float span = uMax - uMin;
             uMin -= 0.02f * span;
             float lPad = 0.04f * (lMax - lMin);
             aspect = (uMax - uMin) / (lMax - lMin + 2f * lPad);
-            PanoramaRules.Fit(ref v, lMin - lPad, lMax + lPad, uMin, uMax, w, h, TopShare, BottomShare, SideShare);
+            PanoramaRules.Fit(ref v, lMin - lPad, lMax + lPad, uMin, uMax, w, h, TopShare, PanoramaPasses.BottomShareOf(band), SideShare);
             res.ContentTopShare = (v.RowBase - uMax * v.Scale) / h;
             // the backdrop bend: the far range stays a backdrop. Per column (64 samples): the rows the far terrain shows above the resort
             // silhouette; their 75th percentile at most FarBandShare of the height, and the highest far peak under a sky margin. Else KFar
@@ -1561,6 +1599,13 @@ namespace PanoramaBatch
             var ct = new FloatBuf { A = r.CTab };
             float kl = (1f + w / 1024f) * 0.5f;
             HFloats line = HFloats.New(), raw = HFloats.New();
+            // T352d: the fade by the distance from the resort's anchors (lift bases, then lodges), as PanoramaWork.InkRoads
+            var anchors = new List<float2>();
+            foreach (LiftIn l in p.S.Lifts)
+                anchors.Add(l.Base);
+            foreach (BuildingIn b in p.S.Buildings)
+                if (b.Kind == "lodge")
+                    anchors.Add(new float2(b.X, b.Z));
             for (int ri = 0; ri < p.S.Roads.Count; ri++)
             {
                 RoadIn rd = p.S.Roads[ri];
@@ -1575,7 +1620,10 @@ namespace PanoramaBatch
                                 + (rd.Highway ? PanoramaPasses.RoadHighwayPx : 0f)) * kl;
                     raw.Add(s.x);
                     raw.Add(s.y);
-                    raw.Add(ok ? math.smoothstep(PanoramaPasses.RoadFadeFrom * h, PanoramaPasses.RoadFadeTo * h, s.y) : -1f);
+                    float best = float.MaxValue;
+                    foreach (float2 a in anchors)
+                        best = math.min(best, math.distancesq(a, new float2(q.x, q.z)));
+                    raw.Add(ok ? PanoramaRoads.FadeK(best < float.MaxValue ? math.sqrt(best) : 1e9f) : -1f);
                     raw.Add(px);
                 }
                 int head = line.Count;

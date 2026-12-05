@@ -62,7 +62,7 @@ import {
   shadeRuns, smoothLine, spotSpots, strokeWidthU, subPolyline,
 } from "./trailMapRules";
 import { textScale } from "./iconKey";
-import type { FrameCell, MapColorKey, MapFrame, MapRect } from "./trailMapRules";
+import type { FrameCell, MapColorKey, MapFrame, MapRect, PanoGlyph } from "./trailMapRules";
 import { EU_CLASS, euCounts, unpackUnits } from "./units";
 import styles from "./hub.module.scss";
 
@@ -504,7 +504,9 @@ export function TrailMapPanel(): JSX.Element | null {
   const panoDropped = useMemo(() => {
     if (!panoOn) return 0;
     const shown = new Set(panoPlaced.filter((k) => k.kind !== "spot").map((k) => k.i));
-    return panoLines.filter((l, i) => !!l.name && !shown.has(i) && l.pts.some((v, k) => k % 3 === 2 && (v & 1) !== 0)).length;
+    // T352d: a road's name drops first and silently (roads are not resort names; a road in several lines has one name)
+    return panoLines.filter((l, i) => (l.kind === TRAIL_MAP_PANO_LINE.Trail || l.kind === TRAIL_MAP_PANO_LINE.Lift) && !!l.name && !shown.has(i)
+      && l.pts.some((v, k) => k % 3 === 2 && (v & 1) !== 0)).length;
   }, [panoOn, panoPlaced, panoLines]);
 
   if (!map.open) return null;
@@ -644,6 +646,35 @@ export function TrailMapPanel(): JSX.Element | null {
               );
             }
             const l = panoLines[k.i];
+            // T352d: a highway's tag box on its road; a name set along its line glyph by glyph (each glyph a turned span on its own piece of
+            // plate, its center and turn from trailMapRules panoLabels in the box's frame), a trail's rating mark in front
+            if (k.kind === "tag")
+              return (
+                <div key={`pt${k.i}`} className={styles.panoSlot} style={style}>
+                  <div className={styles.panoTag}>{l.name}</div>
+                </div>
+              );
+            if (k.glyphs) {
+              const road = k.kind === "road";
+              const tr = road ? undefined : map.trails.find((x) => sameEntity(x.entity, l.entity));
+              const at = (g: PanoGlyph) => ({ left: `${(g.x - g.w / 2) * R}rem`, top: `${(g.y - k.h / 2) * R}rem`, width: `${g.w * R}rem`, height: `${k.h * R}rem`,
+                transform: g.angle !== 0 ? `rotate(${Math.round(g.angle * 10) / 10}deg)` : undefined });
+              const glyphs = (
+                <>
+                  {k.glyphs.map((g, j) => <div key={j} className={cx(styles.panoGlyph, road ? styles.panoGlyphRoad : styles.panoGlyphTrail)} style={at(g)}>{g.c}</div>)}
+                  {k.mark && <div className={cx(styles.panoGlyph, styles.panoGlyphTrail)} style={at(k.mark)}><BandMarker band={tr ? tr.band : l.band} gradePct={tr ? tr.gradePct : 0} /></div>}
+                </>
+              );
+              return (
+                <div key={`pg${k.i}`} className={styles.panoSlot} style={style}>
+                  {road ? <div className={styles.panoAlong}>{glyphs}</div> : (
+                    <Button focusKey={FOCUS_DISABLED} theme={{ button: styles.panoAlong }} onSelect={() => { if (!isNullEntity(l.entity)) hubTriggers.focusRun(l.entity); }}>
+                      {glyphs}
+                    </Button>
+                  )}
+                </div>
+              );
+            }
             const isLift = l.kind === TRAIL_MAP_PANO_LINE.Lift;
             // the plan's own row (by entity) for the rating mark's grade and the lift's top station; the line's band without it
             const r = isLift ? undefined : map.trails.find((x) => sameEntity(x.entity, l.entity));

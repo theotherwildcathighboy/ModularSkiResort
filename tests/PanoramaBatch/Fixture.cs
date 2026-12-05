@@ -99,13 +99,17 @@ namespace PanoramaBatch
             ("Summit Patrol", "hut", 600, 64, 11, 9, 6, 30),
         };
 
-        /// <summary>T344 (P3a): synthetic major roads in map units (the fixture is invented, so a road is too): the valley road in front of
-        /// the base with a spur to the lodge, and a highway farther down the valley.</summary>
-        private static readonly (float w, bool highway, float[] pts)[] Roads =
+        /// <summary>T344 (P3a): synthetic roads in map units (the fixture is invented, so a road is too): the valley road in front of the base
+        /// with a spur to the lodge, and a highway farther down the valley. T352d: named as the game names them (one name per road), the
+        /// valley road in two edges that meet the spur at its node, the spur a small road (the access road: PanoramaRoads.SelectRoads finds it
+        /// from the lodge to the first major road), and a small road far from the resort that the selection drops.</summary>
+        private static readonly (float w, string kind, string name, float[] pts)[] Roads =
         {
-            (18f, false, new float[] { -260, 1070, 40, 1052, 300, 1022, 470, 1004, 640, 1008, 860, 1030, 1120, 1058, 1400, 1090 }),
-            (12f, false, new float[] { 470, 1004, 520, 985, 555, 972 }),
-            (26f, true, new float[] { -500, 1290, -100, 1262, 300, 1238, 700, 1232, 1100, 1246, 1500, 1272 }),
+            (18f, "major", "Valley Road", new float[] { -260, 1070, 40, 1052, 300, 1022, 470, 1004 }),
+            (18f, "major", "Valley Road", new float[] { 470, 1004, 640, 1008, 860, 1030, 1120, 1058, 1400, 1090 }),
+            (12f, "small", "Lodge Road", new float[] { 470, 1004, 520, 985, 555, 972 }),
+            (26f, "highway", "Route 9", new float[] { -500, 1290, -100, 1262, 300, 1238, 700, 1232, 1100, 1246, 1500, 1272 }),
+            (10f, "small", "Mill Lane", new float[] { 1240, 1150, 1330, 1168, 1460, 1176 }),
         };
 
         private static readonly float[] GladeMap = { 160, 250, 172, 400, 196, 560 };
@@ -282,7 +286,9 @@ namespace PanoramaBatch
                 {
                     j.WriteStartObject();
                     j.WriteNumber("widthM", rd.w);
-                    j.WriteBoolean("highway", rd.highway);
+                    j.WriteBoolean("highway", rd.kind == "highway");
+                    j.WriteString("kind", rd.kind);   // T352d
+                    j.WriteString("name", rd.name);
                     j.WriteStartArray("pts");
                     for (int i = 0; i + 1 < rd.pts.Length; i += 2)
                     {

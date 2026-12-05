@@ -27,6 +27,11 @@
 // - PB-water (T352c, WaterGate.cs) the fixture with a still lake and with an open river: water where the fixture has water, none where it
 //        has none, a soft shore, no snow speckle on the ice, ice and open water read apart, no filler on water, PB-P1 with water. The
 //        fixture run only (it writes fixture-lake and fixture-river next to fixture-ashflat).
+// - RD-1..RD-5 (T352d, Poster.RoadSelectChecks) the road selection on the fixture: the access road, one record per named road, the highway
+//        kept, a far small road dropped, the access road first. PB-road and PT-21 (Poster.PathChecks) on every poster: a road name beside
+//        its own road, over no trail or lift line and no other name, a highway tag on its road, each road named once; a trail name along
+//        its own line stays beside it, its mark nearer its own line, off other trails' and lift lines. Set PT_HAND_FONT to a .ttf to draw
+//        the road names with a hand-lettering candidate (else option C, the game's bold capitals with the sketch treatment).
 // Run from the repo root:
 //   dotnet run --project tests/PanoramaBatch/PanoramaBatch.csproj -c Release -- --out <dir> [--full] [--iter N] [--scene <dir>] [--no-labels] [--harness <dir>] [--fonts-only] [--export-only] [--bench-export]
 // --out: where the PNGs go (the main checkout's docs/research/1.1/panorama-p0, git-ignored). Without --full only the auto view is written.
@@ -176,11 +181,14 @@ namespace PanoramaBatch
             for (int at = 0; at + 2 < wk.OvLines.Count; at += 3 + 3 * (int)wk.OvLines.Get(at + 2))
             {
                 int kind = (int)wk.OvLines.Get(at), index = (int)wk.OvLines.Get(at + 1), count = (int)wk.OvLines.Get(at + 2);
-                bool lift = kind == PanoramaPasses.LineLift;
-                string name = lift ? scene.Lifts[index].Name : scene.Trails[index].Name;
-                int band = lift ? 0 : scene.Trails[index].Band;
+                bool lift = kind == PanoramaPasses.LineLift, road = kind == PanoramaPasses.LineRoad, other = road || kind == PanoramaPasses.LineBox;
+                // T352d: a road carries its name and its kind as the band, a building box neither (WritePanoLines); no entity (index 0)
+                int rn = PanoramaRoads.LineName(index);
+                string name = road ? (rn < scene.RoadNames.Count ? scene.RoadNames[rn] : "") : other ? "" : lift ? scene.Lifts[index].Name : scene.Trails[index].Name;
+                int band = road ? PanoramaRoads.LineKind(index) : other || lift ? 0 : scene.Trails[index].Band;
+                int entity = other ? 0 : (lift ? 300 : 200) + index + 1;
                 js.Append(n++ > 0 ? ",\n" : "").Append($"    {{ \"kind\": {kind}, \"index\": {index}, \"name\": \"{(name ?? "").Replace("\"", "'")}\", \"band\": {band}, " +
-                    $"\"entity\": {{ \"index\": {(lift ? 300 : 200) + index + 1}, \"version\": 1 }}, \"pts\": [");
+                    $"\"entity\": {{ \"index\": {entity}, \"version\": {(other ? 0 : 1)} }}, \"pts\": [");
                 for (int k = 0; k < count * 3; k++)
                     js.Append(k > 0 ? ", " : "").Append((int)wk.OvLines.Get(at + 3 + k));
                 js.Append("] }");
@@ -248,6 +256,7 @@ namespace PanoramaBatch
             FormatTests(scene, sceneDir);
             scene.SmoothTrails();   // T352b: the game smooths before every paint (PrepareJob); the poster and export tests below painted raw trails
             Poster.CapTests(scene, Check);   // T352a: PT-cap, the lift table's capacity column
+            Poster.RoadSelectChecks(scene, Check, Info);   // T352d: RD, the road selection (the access road, joined names, far roads dropped)
             Poster.ExportTests(scene, tag, outDir, Check, Info);   // T346: the poster, no-label and screen pictures
             ExportBench.ThreadTests(scene, Check, Info);            // r9: the export threads' split paints the one-thread image (PT-14)
             ExportBench.MemoryTests(scene, Check, Info);            // r9: the export's peak native memory at poster size (PT-15)

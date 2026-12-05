@@ -8,7 +8,10 @@
 // MaxAngle, else flat beside a visible point), then the summit and base elevations. Every name keeps off the names placed before it, the
 // picture's edge, the lift ends (the station marks) and the reserved boxes (compass, title plate); each box is a chain of discs along its
 // axis for that test. A spot whose exact box (turned) crosses no visible lift line is tried first: a trail name on one line, then a long
-// name wrapped on two lines (flat), then a callout (a flat box nearby, a leader to the line), then the lift-crossing spots. A name no spot takes is dropped (counted).
+// name wrapped on two lines (flat), then (T352d) the name set along its own line glyph by glyph, then a callout (a flat box nearby, a leader to
+// the line, off the village's buildings when another box is free), then the lift-crossing spots. A name no spot takes is dropped (counted).
+// T352d roads, placed last: a named road's name set along its road (option C: the game's bold capitals with the sketch treatment; the hand
+// face when the mod ships one), a highway's name in a boxed tag on the road; both off the trail and lift lines and off every other name.
 // An elevation point next to a lift end (the summit is often the top station) carries its mark inside its label, not on the station.
 
 using Unity.Mathematics;
@@ -22,6 +25,8 @@ namespace SkiResortMod.Systems
         /// <summary>The four font files in one buffer and where each starts (PosterRules.FontFiles order).</summary>
         public TB Font;
         public int FontBase0, FontBase1, FontBase2, FontBase3;
+        /// <summary>T352d: where the bundled hand face starts in Font (-1: the mod ships none, option C).</summary>
+        public int FontBase4;
         /// <summary>All strings as code points; Str holds (first, count) per slot.</summary>
         public TI Text, Str;
         /// <summary>PosterRules commands (Stride floats each), drawn after the names.</summary>
@@ -35,18 +40,28 @@ namespace SkiResortMod.Systems
         /// <summary>Scratch.</summary>
         public TF Segs, Pts, Cov, Hal, Discs, LiftSegs, Placed, Order, Wins;
         public TP Canvas;
-        /// <summary>Out: [0] names placed, [1] names dropped, [2] characters no face draws, [3] 1 when the fonts opened.</summary>
+        /// <summary>Out: [0] names placed, [1] names dropped, [2] characters no face draws, [3] 1 when the fonts opened; T352d: [4] road names and
+        /// tags placed, [5] road names and tags dropped, [6] 1 when the hand face drew them.</summary>
         public TI Out;
         public int W, H, PaintH;
         /// <summary>1: place and paint the names (0: the clean painting; the commands still run).</summary>
         public int Labels;
         /// <summary>The first string slot of the trail names (by overlay trail index), of the lift names, the summit and base texts.</summary>
         public int TrailSlot, LiftSlot, SummitSlot, BaseSlot;
+        /// <summary>T352d: the first string slot of the road names, by name (PanoramaRoads.LineName of a LineRoad record's index).</summary>
+        public int RoadSlot;
         public PosterRules.Lettering L;
 
         private PosterFaces m_Faces;
 
         public const int KindTrail = 0, KindLift = 1, KindSpot = 2;
+        /// <summary>T352d: a road name along its road, a highway tag, a trail name along its own line. A name on a path keeps in its record: split =
+        /// the text's offset beside the line (px, along the walk's right-hand normal), anchorX = the line's record (Lines offset), anchorY = the
+        /// text's start (px along the walk), markRight = the walk (PathCode).</summary>
+        public const int KindRoad = 3, KindTag = 4, KindTrailPath = 5;
+        /// <summary>A name on a path: the largest turn of the line between two neighbor glyph spots and over the whole name (degrees), the
+        /// steepest slope of its chord.</summary>
+        public const float PathStepTurn = 22f, PathTotalTurn = 70f, PathMaxAngle = 62f;
         /// <summary>Floats per placed label: kind, index, cx, cy, w, h, angle, text width, split (a trail name: the code points on its first
         /// line, 0 = one line; an elevation: 1 = its mark drawn inside the label).</summary>
         public const int PlacedStride = 12;
@@ -94,7 +109,7 @@ namespace SkiResortMod.Systems
 
         public void Run()
         {
-            while (Out.Count < 4)
+            while (Out.Count < 7)
                 Out.Add(0);
             m_Faces = new PosterFaces
             {
@@ -102,9 +117,11 @@ namespace SkiResortMod.Systems
                 Bold = PosterText.Open(ref Font, FontBase1),
                 RegularFallback = PosterText.Open(ref Font, FontBase2),
                 BoldFallback = PosterText.Open(ref Font, FontBase3),
+                Hand = PosterText.Open(ref Font, FontBase4),
             };
             bool fonts = m_Faces.Regular.Ok != 0 && m_Faces.Bold.Ok != 0;
             Out.Set(3, fonts ? 1 : 0);
+            Out.Set(6, m_Faces.Hand.Ok);
             if (!fonts)
                 return;
             if (Labels != 0)
@@ -338,10 +355,11 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Tries a box: its discs free (and its exact box off the lift lines when <paramref name="clean"/>); placed when it fits.</summary>
-        private bool TryPut(int kind, int index, float cx, float cy, float w, float h, float angle, float textW, bool clean, int split = 0, float anchorX = -1f, float anchorY = -1f, bool markRight = false)
+        private bool TryPut(int kind, int index, float cx, float cy, float w, float h, float angle, float textW, bool clean, int split = 0, float anchorX = -1f, float anchorY = -1f, bool markRight = false, bool commit = true)
         {
             if (clean && BoxOnLift(cx, cy, w, h, angle)) return false;
             if (kind == KindTrail && !TrailsClear(index, cx, cy, w, h, angle, split, anchorX >= 0f, markRight)) return false;
+            if (kind == KindTag && BoxOnLines(cx, cy, w, h)) return false;
             float r = h * 0.5f, span = math.max(0f, w - h);
             int n = math.max(1, (int)math.ceil(span / r) + 1);
             float a = math.radians(angle);
@@ -352,6 +370,8 @@ namespace SkiResortMod.Systems
                 float2 p = new float2(cx, cy) + dir * t;
                 if (!Free(p.x, p.y, r)) return false;
             }
+            if (!commit)
+                return true;
             for (int k = 0; k < n; k++)
             {
                 float t = n == 1 ? 0f : -span * 0.5f + k * span / (n - 1);
@@ -450,11 +470,10 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The runs of visible open points of a trail line into Wins (first, last, arc length px); returns their count.</summary>
-        private int CollectWindows(int at)
+        private int CollectWindows(int at, int mask = PanoramaPasses.FlagVisible | PanoramaPasses.FlagOpen)
         {
             Wins.Clear();
             int n = (int)Lines.Get(at + 2), start = -1;
-            int mask = PanoramaPasses.FlagVisible | PanoramaPasses.FlagOpen;
             for (int i = 0; i <= n; i++)
             {
                 bool on = i < n && (LineFlags(at, i) & mask) == mask;
@@ -618,6 +637,11 @@ namespace SkiResortMod.Systems
             int step = math.max(1, (int)math.ceil(n / (float)PosterRules.FlatTries));
             float sx = math.max(L.NamePx * 0.9f, w1 / 8f), sy = math.max(L.NamePx * 0.5f, h2 * 0.5f);
             int nx = (int)math.ceil((w1 * 0.5f + maxLen) / sx), ny = (int)math.ceil((h2 * 0.5f + maxLen) / sy);
+            // T352d: a box over the village's buildings (LineBox) is kept as the fallback; it is placed only when no box off them is free
+            bool fb = false;
+            float fbX = 0f, fbY = 0f, fbW = 0f, fbH = 0f, fbT = 0f, fbPx = 0f, fbPy = 0f;
+            int fbSplit = 0;
+            bool fbRight = false;
             // the leader's length grows ring by ring (nearest free box first); inside a ring the points of the line, the middle first, then the boxes around the point
             for (int ring = 0; ring < 9; ring++)
             {
@@ -642,11 +666,54 @@ namespace SkiResortMod.Systems
                                 // the leader ends at the box's end that carries the mark: the left end, or (a box left of the point, one line) the right end
                                 if ((toRight && (variant != 0 || p.x < c.x + w * 0.5f - markSpan)) || len < lo || len >= hi || len > maxLen || !LeaderOk(index, p, e))
                                     continue;
+                                if (BoxOnBuildings(c.x, c.y, w, h))
+                                {
+                                    if (!fb && TryPut(KindTrail, index, c.x, c.y, w, h, 0f, tw, clean, variant == 0 ? 0 : split, p.x, p.y, toRight, false))
+                                    {
+                                        fb = true;
+                                        fbX = c.x; fbY = c.y; fbW = w; fbH = h; fbT = tw; fbPx = p.x; fbPy = p.y;
+                                        fbSplit = variant == 0 ? 0 : split;
+                                        fbRight = toRight;
+                                    }
+                                    continue;
+                                }
                                 if (TryPut(KindTrail, index, c.x, c.y, w, h, 0f, tw, clean, variant == 0 ? 0 : split, p.x, p.y, toRight))
                                     return true;
                             }
                         }
                     }
+            }
+            return fb && TryPut(KindTrail, index, fbX, fbY, fbW, fbH, 0f, fbT, clean, fbSplit, fbPx, fbPy, fbRight);
+        }
+
+        /// <summary>T352d: does a flat box overlap a visible building box of the overlay (LineBox: corners 0 and 2 span it)?</summary>
+        private bool BoxOnBuildings(float cx, float cy, float w, float h)
+        {
+            for (int at = 0; at + 2 < Lines.Count; at += 3 + 3 * (int)Lines.Get(at + 2))
+            {
+                if ((int)Lines.Get(at) != PanoramaPasses.LineBox || (int)Lines.Get(at + 2) < 4 || (LineFlags(at, 0) & PanoramaPasses.FlagVisible) == 0)
+                    continue;
+                float2 a = LinePt(at, 0), b = LinePt(at, 2);
+                if (cx + w * 0.5f > math.min(a.x, b.x) && cx - w * 0.5f < math.max(a.x, b.x) && cy + h * 0.5f > math.min(a.y, b.y) && cy - h * 0.5f < math.max(a.y, b.y))
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>T352d: does a flat box cross a visible trail or lift line (a highway tag sits on its road, never on a run or a lift)?</summary>
+        private bool BoxOnLines(float cx, float cy, float w, float h)
+        {
+            float2 c = new float2(cx, cy);
+            for (int at = 0; at + 2 < Lines.Count; at += 3 + 3 * (int)Lines.Get(at + 2))
+            {
+                int kind = (int)Lines.Get(at);
+                if (kind != PanoramaPasses.LineTrail && kind != PanoramaPasses.LineLift)
+                    continue;
+                int n = (int)Lines.Get(at + 2);
+                for (int i = 0; i + 1 < n; i++)
+                    if ((LineFlags(at, i) & PanoramaPasses.FlagVisible) != 0 && (LineFlags(at, i + 1) & PanoramaPasses.FlagVisible) != 0
+                        && SegmentInBox(LinePt(at, i) - c, LinePt(at, i + 1) - c, w * 0.5f, h * 0.5f))
+                        return true;
             }
             return false;
         }
@@ -806,9 +873,10 @@ namespace SkiResortMod.Systems
                 if (!AnyVisible(at))
                     continue;
                 named++;
-                // off the lifts and off the other trails first, then a callout off the lifts, then a spot over a thin lift line (never over another
-                // trail's line), then a callout over a lift; a name none of these takes is dropped and counted
-                if (!TrailName(at, index, true) && !TrailNameWrapped(at, index) && !TrailCallout(at, index, true) && !TrailName(at, index, false))
+                // off the lifts and off the other trails first, then along its own line (T352d), then a callout off the lifts, then a spot over a
+                // thin lift line (never over another trail's line), then a callout over a lift; a name none of these takes is dropped and counted
+                if (!TrailName(at, index, true) && !TrailNameWrapped(at, index) && !TrailAlong(at, index) && !TrailCallout(at, index, true)
+                    && !TrailName(at, index, false))
                     TrailCallout(at, index, false);
             }
             // the elevations: the summit's above its point, the base's below, then the other side, right, left and the corners, nearer
@@ -841,10 +909,14 @@ namespace SkiResortMod.Systems
             }
             int placedNames = 0;
             for (int k = 0; k + PlacedStride - 1 < Placed.Count; k += PlacedStride)
-                if ((int)Placed.Get(k) != KindSpot)
+            {
+                int kind = (int)Placed.Get(k);
+                if (kind == KindTrail || kind == KindLift || kind == KindTrailPath)
                     placedNames++;
+            }
             Out.Set(0, placedNames);
             Out.Set(1, math.max(0, named - placedNames));
+            PlaceRoads();   // T352d: last, so a road never takes a resort name's spot
         }
 
         private bool AnyVisible(int at)
@@ -854,6 +926,377 @@ namespace SkiResortMod.Systems
                 if ((LineFlags(at, i) & PanoramaPasses.FlagVisible) != 0)
                     return true;
             return false;
+        }
+
+        // ---- T352d: names on a path, road names, highway tags ----------------------------------------------------------------------------------
+
+        /// <summary>A walk over a line window in one number (a placed record's markRight): its first and last points and its direction.</summary>
+        public static int PathCode(int first, int last, bool reverse) => (first + last * 4096 + 1) * (reverse ? -1 : 1);
+
+        private static void PathOf(float code, out int first, out int last, out bool reverse)
+        {
+            int c = (int)math.abs(code) - 1;
+            first = c % 4096;
+            last = c / 4096;
+            reverse = code < 0f;
+        }
+
+        /// <summary>The point at distance <paramref name="t"/> (px) along a walk over points first..last of the line at <paramref name="at"/>
+        /// (from the last point when <paramref name="reverse"/>); <paramref name="total"/> is the window's length.</summary>
+        private float2 WalkPt(int at, int first, int last, bool reverse, float total, float t)
+        {
+            t = math.clamp(t, 0f, total);
+            return ArcPoint(at, first, last, reverse ? total - t : t);
+        }
+
+        /// <summary>The walk's direction at t, smoothed over t - span .. t + span.</summary>
+        private float2 WalkDir(int at, int first, int last, bool reverse, float total, float t, float span)
+        {
+            float2 d = WalkPt(at, first, last, reverse, total, t + span) - WalkPt(at, first, last, reverse, total, t - span);
+            float len = math.length(d);
+            return len > 1e-4f ? d / len : new float2(1f, 0f);
+        }
+
+        private static float TurnDeg(float2 a, float2 b) => math.degrees(math.acos(math.clamp(math.dot(a, b), -1f, 1f)));
+
+        /// <summary>A placed name on a path (KindRoad, KindTrailPath), for the gates: the point of the text's middle line at
+        /// <paramref name="t"/> px from the text's start (negative: before it, where a trail's mark sits) and the walk's direction there.</summary>
+        public float2 PathPoint(int k, float t, out float2 dir)
+        {
+            int at = (int)Placed.Get(k + 9);
+            PathOf(Placed.Get(k + 11), out int first, out int last, out bool rev);
+            float total = ArcLen(at, first, last), s = Placed.Get(k + 10) + t;
+            dir = WalkDir(at, first, last, rev, total, s, L.NamePx * 0.6f);
+            return WalkPt(at, first, last, rev, total, s) + new float2(-dir.y, dir.x) * Placed.Get(k + 8);
+        }
+
+        /// <summary>Is a point within r of a visible open trail line (other than the line at <paramref name="skipAt"/>) or a visible lift line?</summary>
+        private bool NearLines(float2 p, float r, int skipAt)
+        {
+            const int Shown = PanoramaPasses.FlagVisible | PanoramaPasses.FlagOpen;
+            for (int at = 0; at + 2 < Lines.Count; at += 3 + 3 * (int)Lines.Get(at + 2))
+            {
+                int kind = (int)Lines.Get(at);
+                if ((kind != PanoramaPasses.LineTrail && kind != PanoramaPasses.LineLift) || at == skipAt)
+                    continue;
+                int need = kind == PanoramaPasses.LineTrail ? Shown : PanoramaPasses.FlagVisible, n = (int)Lines.Get(at + 2);
+                for (int i = 0; i + 1 < n; i++)
+                    if ((LineFlags(at, i) & need) == need && (LineFlags(at, i + 1) & need) == need && SegDist(p, LinePt(at, i), LinePt(at, i + 1)) < r)
+                        return true;
+            }
+            return false;
+        }
+
+        /// <summary>The distance from a point to the shown trail lines of a trail (<paramref name="own"/>) or of every other trail.</summary>
+        private float TrailDist(float2 p, int index, bool own)
+        {
+            const int Shown = PanoramaPasses.FlagVisible | PanoramaPasses.FlagOpen;
+            float best = float.MaxValue;
+            for (int at = 0; at + 2 < Lines.Count; at += 3 + 3 * (int)Lines.Get(at + 2))
+            {
+                if ((int)Lines.Get(at) != PanoramaPasses.LineTrail || ((int)Lines.Get(at + 1) == index) != own)
+                    continue;
+                int n = (int)Lines.Get(at + 2);
+                for (int i = 0; i + 1 < n; i++)
+                    if ((LineFlags(at, i) & Shown) == Shown && (LineFlags(at, i + 1) & Shown) == Shown)
+                        best = math.min(best, SegDist(p, LinePt(at, i), LinePt(at, i + 1)));
+            }
+            return best;
+        }
+
+        /// <summary>Tries a name along window first..last (lenW px long) of the line at <paramref name="at"/>: a span of lead + textW px (the lead
+        /// holds a trail's mark) at the shares of the window, walked so the text reads left to right, its middle line off px beside the line
+        /// (above first). Every spot each half height along the span is free (Free) and off every other trail line and every lift line; the
+        /// line turns at most PathStepTurn between two spots and PathTotalTurn over the span; the chord is at most PathMaxAngle steep; a trail's
+        /// mark is nearer its own line than any other trail's.</summary>
+        private bool PathPut(int kind, int index, int at, int first, int last, float lenW, float textW, float lead, float h, float off)
+        {
+            float span = lead + textW, r = h * 0.5f, smooth = h * 0.6f;
+            if (span <= 0f || lenW < span + h)
+                return false;
+            int steps = math.max(2, (int)math.ceil(span / r));
+            for (int s = 0; s < TrailShareCount; s++)
+            {
+                float mid = math.clamp(lenW * TrailShare(s), span * 0.5f + r, lenW - span * 0.5f - r);
+                float2 pa = ArcPoint(at, first, last, mid - span * 0.5f), pb = ArcPoint(at, first, last, mid + span * 0.5f);
+                bool rev = pb.x < pa.x;
+                float2 chord = rev ? pa - pb : pb - pa;
+                float cang = math.degrees(math.atan2(chord.y, chord.x));
+                if (math.abs(cang) > PathMaxAngle || math.lengthsq(chord) < span * span * 0.36f)
+                    continue;
+                float s0 = (rev ? lenW - mid : mid) - span * 0.5f;
+                bool bent = false;
+                float2 d0 = WalkDir(at, first, last, rev, lenW, s0, smooth), dp = d0;
+                for (int i = 1; i <= steps && !bent; i++)
+                {
+                    float2 d = WalkDir(at, first, last, rev, lenW, s0 + span * i / steps, smooth);
+                    bent = TurnDeg(dp, d) > PathStepTurn || TurnDeg(d0, d) > PathTotalTurn;
+                    dp = d;
+                }
+                if (bent)
+                    continue;
+                for (int side = 0; side < 2; side++)
+                {
+                    // the walk reads left to right, so its right-hand normal points down: above the line first
+                    float o = side == 0 ? -off : off;
+                    bool clear = true;
+                    for (int i = 0; i <= steps && clear; i++)
+                    {
+                        float t = s0 + span * i / steps;
+                        float2 d = WalkDir(at, first, last, rev, lenW, t, smooth);
+                        float2 p = WalkPt(at, first, last, rev, lenW, t) + new float2(-d.y, d.x) * o;
+                        clear = Free(p.x, p.y, r) && !NearLines(p, r * 0.9f, kind == KindTrailPath ? at : -1);
+                    }
+                    if (clear && kind == KindTrailPath && lead > 0f)
+                    {
+                        float t = s0 + (lead - L.GapPx) * 0.5f;
+                        float2 d = WalkDir(at, first, last, rev, lenW, t, smooth);
+                        float2 m = WalkPt(at, first, last, rev, lenW, t) + new float2(-d.y, d.x) * o;
+                        clear = TrailDist(m, index, true) <= TrailDist(m, index, false);
+                    }
+                    if (!clear)
+                        continue;
+                    for (int i = 0; i <= steps; i++)
+                    {
+                        float t = s0 + span * i / steps;
+                        float2 d = WalkDir(at, first, last, rev, lenW, t, smooth);
+                        float2 p = WalkPt(at, first, last, rev, lenW, t) + new float2(-d.y, d.x) * o;
+                        Discs.Add(p.x);
+                        Discs.Add(p.y);
+                        Discs.Add(r);
+                    }
+                    float2 dm = WalkDir(at, first, last, rev, lenW, s0 + span * 0.5f, smooth);
+                    float2 c = WalkPt(at, first, last, rev, lenW, s0 + span * 0.5f) + new float2(-dm.y, dm.x) * o;
+                    Placed.Add(kind);
+                    Placed.Add(index);
+                    Placed.Add(c.x);
+                    Placed.Add(c.y);
+                    Placed.Add(span);
+                    Placed.Add(h);
+                    Placed.Add(cang);
+                    Placed.Add(textW);
+                    Placed.Add(o);
+                    Placed.Add(at);
+                    Placed.Add(s0 + lead);
+                    Placed.Add(PathCode(first, last, rev));
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>A trail name set along its own line (the longest open windows first, off the lifts), the mark before the text.</summary>
+        private bool TrailAlong(int at, int index)
+        {
+            if ((int)Lines.Get(at + 2) < 2 || Count(TrailSlot + index) == 0)
+                return false;
+            int shape = index * 4 < Marks.Count ? (int)Marks.Get(index * 4) : PosterRules.MarkNone;
+            float tw = Width(TrailSlot + index, PosterText.WeightBold, L.NamePx, 0f);
+            float lead = shape != PosterRules.MarkNone ? PosterRules.MarkWidth(shape, L.MarkPx) + L.GapPx : 0f;
+            float h = L.NamePx * 1.2f + L.PadPx, off = h * 0.5f + L.PadPx * 0.5f;
+            CollectWindows(at);
+            for (int win = 0; win < 4; win++)
+            {
+                int wk = NextWindow();
+                if (wk < 0 || Wins.Get(wk + 2) < tw + lead + h)
+                    break;
+                int first = (int)Wins.Get(wk), last = (int)Wins.Get(wk + 1);
+                float lenW = Wins.Get(wk + 2);
+                Wins.Set(wk + 2, -1f);
+                if (PathPut(KindTrailPath, index, at, first, last, lenW, tw, lead, h, off))
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>The road lettering's tracking (em): the sketch's wide spacing for option C, a little for a hand face.</summary>
+        private float RoadTrack => m_Faces.Hand.Ok != 0 ? 0.02f : PanoramaRoads.SketchTrackEm;
+
+        /// <summary>The road names, nearest road first (the overlay's order): a highway's name in a tag on the road, any other named road's
+        /// name along it. One name per road (the line index); a name no spot takes is dropped and counted (Out[5]).</summary>
+        private void PlaceRoads()
+        {
+            int named = 0;
+            for (int at = 0; at + 2 < Lines.Count; at += 3 + 3 * (int)Lines.Get(at + 2))
+            {
+                if ((int)Lines.Get(at) != PanoramaPasses.LineRoad)
+                    continue;
+                int index = (int)Lines.Get(at + 1), slot = RoadSlot + PanoramaRoads.LineName(index);
+                if (Count(slot) == 0 || !AnyVisible(at))
+                    continue;
+                if (FirstRoadRecord(index) == at)
+                    named++;
+                if (RoadPlaced(index))
+                    continue;
+                if (PanoramaRoads.LineKind(index) == PanoramaRoads.KindHighway)
+                    RoadTag(at, index, slot);
+                else
+                    RoadAlong(at, index, slot);
+            }
+            int placed = 0;
+            for (int k = 0; k + PlacedStride - 1 < Placed.Count; k += PlacedStride)
+                if ((int)Placed.Get(k) == KindRoad || (int)Placed.Get(k) == KindTag)
+                    placed++;
+            Out.Set(4, placed);
+            Out.Set(5, math.max(0, named - placed));
+        }
+
+        private int FirstRoadRecord(int index)
+        {
+            for (int at = 0; at + 2 < Lines.Count; at += 3 + 3 * (int)Lines.Get(at + 2))
+                if ((int)Lines.Get(at) == PanoramaPasses.LineRoad && (int)Lines.Get(at + 1) == index && AnyVisible(at))
+                    return at;
+            return -1;
+        }
+
+        private bool RoadPlaced(int index)
+        {
+            for (int k = 0; k + PlacedStride - 1 < Placed.Count; k += PlacedStride)
+                if (((int)Placed.Get(k) == KindRoad || (int)Placed.Get(k) == KindTag) && (int)Placed.Get(k + 1) == index)
+                    return true;
+            return false;
+        }
+
+        private bool RoadAlong(int at, int index, int slot)
+        {
+            float tw = Width(slot, PosterText.WeightHand, L.RoadPx, RoadTrack);
+            float h = L.RoadPx * 1.25f, off = h * 0.5f + L.RoadPx * 0.15f;
+            CollectWindows(at, PanoramaPasses.FlagVisible);
+            for (int win = 0; win < 4; win++)
+            {
+                int wk = NextWindow();
+                if (wk < 0 || Wins.Get(wk + 2) < tw + h)
+                    break;
+                int first = (int)Wins.Get(wk), last = (int)Wins.Get(wk + 1);
+                float lenW = Wins.Get(wk + 2);
+                Wins.Set(wk + 2, -1f);
+                if (PathPut(KindRoad, index, at, first, last, lenW, tw, 0f, h, off))
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>The highway's tag box: the name in a dark box centered on a visible point of the road, the middle of the road first.</summary>
+        private bool RoadTag(int at, int index, int slot)
+        {
+            float tw = Width(slot, PosterText.WeightBold, L.TagPx, TagTrack);
+            float w = tw + L.TagPx * 0.9f, h = L.TagPx * 1.45f;
+            int n = (int)Lines.Get(at + 2);
+            for (int o = 0; o <= n; o++)
+                for (int sgn = 0; sgn < 2; sgn++)
+                {
+                    int j = (n - 1) / 2 + (sgn == 0 ? o / 2 : -(o / 2) - 1);
+                    if (j < 0 || j >= n || (LineFlags(at, j) & PanoramaPasses.FlagVisible) == 0)
+                        continue;
+                    float2 p = LinePt(at, j);
+                    if (TryPut(KindTag, index, p.x, p.y, w, h, 0f, tw, true))
+                        return true;
+                }
+            return false;
+        }
+
+        private const float TagTrack = 0.03f;
+
+        /// <summary>Sets a string glyph by glyph along a walk into Segs (canvas px): each glyph turned to the walk's direction at its middle, the
+        /// text's middle line off px beside the line; <paramref name="jitter"/> 1 adds the sketch's turn and baseline shift (PanoramaRoads.Jitter).</summary>
+        private void PathText(int slot, int weight, float px, float track, int at, int first, int last, bool rev, float total, float s, float off, float jitter, uint seed)
+        {
+            Segs.Clear();
+            int f0 = First(slot), n = Count(slot), prevG = -1, prevBase = -1, miss = 0;
+            float cap = PosterText.CapPx(m_Faces, weight, px), pen = s, smooth = px * 0.6f;
+            for (int i = 0; i < n; i++)
+            {
+                int g = PosterText.Step(ref Font, m_Faces, weight, ref Text, f0 + i, px, track, ref prevG, ref prevBase, out FontFace face, out float kern, out float adv,
+                    out float sc);
+                if (g == PosterText.NoGlyph)
+                {
+                    miss++;
+                    continue;
+                }
+                pen += kern;
+                float gw = adv - track * px, tc = pen + gw * 0.5f;
+                float2 d = WalkDir(at, first, last, rev, total, tc, smooth);
+                float2 j = jitter * PanoramaRoads.Jitter(i, seed);
+                float ang = math.degrees(math.atan2(d.y, d.x)) + j.x, a = math.radians(ang);
+                float2 u = new float2(math.cos(a), math.sin(a)), dn = new float2(-u.y, u.x);
+                float2 mid = WalkPt(at, first, last, rev, total, tc) + new float2(-d.y, d.x) * off;
+                float2 origin = mid + dn * (cap * 0.5f + j.y * px) - u * (gw * 0.5f);
+                PosterText.Outline(ref Font, face, g, PosterText.Turned(sc, origin, ang), ref Segs, ref Pts);
+                pen += adv;
+            }
+            if (miss > 0)
+                Out.Set(2, Out.Get(2) + miss);
+        }
+
+        /// <summary>Fills the shape now in Segs (canvas px) with a halo, as DrawRange does for a string.</summary>
+        private void BlitSegs(float3 ink, float3 haloInk, float halo, float haloAlpha)
+        {
+            if (Segs.Count < 4)
+                return;
+            float2 lo = new float2(float.MaxValue), hi = new float2(float.MinValue);
+            for (int k = 0; k + 1 < Segs.Count; k += 2)
+            {
+                float2 p = new float2(Segs.Get(k), Segs.Get(k + 1));
+                lo = math.min(lo, p);
+                hi = math.max(hi, p);
+            }
+            int pad = (int)math.ceil(halo) + 2;
+            int ix = (int)math.floor(lo.x) - pad, iy = (int)math.floor(lo.y) - pad;
+            int lw = (int)math.ceil(hi.x) - ix + pad, lh = (int)math.ceil(hi.y) - iy + pad;
+            if (lw <= 0 || lh <= 0 || lw * lh > 4000000)
+                return;
+            for (int k = 0; k + 3 < Segs.Count; k += 4)
+            {
+                Segs.Set(k, Segs.Get(k) - ix);
+                Segs.Set(k + 1, Segs.Get(k + 1) - iy);
+                Segs.Set(k + 2, Segs.Get(k + 2) - ix);
+                Segs.Set(k + 3, Segs.Get(k + 3) - iy);
+            }
+            PosterText.Fill(ref Segs, ref Cov, lw, lh);
+            if (halo > 0f)
+                PosterText.Halo(ref Cov, ref Hal, lw, lh, halo);
+            PosterText.Blit(ref Canvas, W, H, ref Cov, ref Hal, lw, lh, new float2(ix + lw * 0.5f, iy + lh * 0.5f), 0f, ink, haloInk, halo > 0f ? haloAlpha : 0f);
+        }
+
+        /// <summary>Paints a road name, a highway tag or a trail name along its line.</summary>
+        private void PaintPathKind(int k)
+        {
+            int kind = (int)Placed.Get(k), index = (int)Placed.Get(k + 1);
+            float2 c = new float2(Placed.Get(k + 2), Placed.Get(k + 3));
+            float w = Placed.Get(k + 4), h = Placed.Get(k + 5);
+            if (kind == KindTag)
+            {
+                float kl = math.max(1f, L.TagPx * 0.09f);
+                Segs.Clear();
+                PosterText.AddRect(ref Segs, c.x - w * 0.5f - kl, c.y - h * 0.5f - kl, c.x + w * 0.5f + kl, c.y + h * 0.5f + kl);
+                FillShapeAlpha(c.x - w * 0.5f - kl, c.y - h * 0.5f - kl, c.x + w * 0.5f + kl, c.y + h * 0.5f + kl, PosterRules.TagInk, 1f);
+                Segs.Clear();
+                PosterText.AddRect(ref Segs, c.x - w * 0.5f, c.y - h * 0.5f, c.x + w * 0.5f, c.y + h * 0.5f);
+                FillShapeAlpha(c.x - w * 0.5f, c.y - h * 0.5f, c.x + w * 0.5f, c.y + h * 0.5f, PosterRules.TagFill, 1f);
+                DrawString(RoadSlot + PanoramaRoads.LineName(index), PosterText.WeightBold, L.TagPx, TagTrack, c, 0f, PosterRules.TagInk, 0f, 0f);
+                return;
+            }
+            int at = (int)Placed.Get(k + 9);
+            PathOf(Placed.Get(k + 11), out int first, out int last, out bool rev);
+            float total = ArcLen(at, first, last), s = Placed.Get(k + 10), off = Placed.Get(k + 8);
+            if (kind == KindRoad)
+            {
+                bool hand = m_Faces.Hand.Ok != 0;
+                PathText(RoadSlot + PanoramaRoads.LineName(index), PosterText.WeightHand, L.RoadPx, RoadTrack, at, first, last, rev, total, s, off, hand ? 0f : 1f,
+                    (uint)index);
+                BlitSegs(PosterRules.RoadInk, PosterRules.RoadHalo, L.HaloPx * 0.85f, PosterRules.HaloAlpha);
+                return;
+            }
+            PathText(TrailSlot + index, PosterText.WeightBold, L.NamePx, 0f, at, first, last, rev, total, s, off, 0f, 0u);
+            BlitSegs(InkColor, WhiteColor, L.HaloPx, PosterRules.HaloAlpha);
+            int shape = index * 4 < Marks.Count ? (int)Marks.Get(index * 4) : PosterRules.MarkNone;
+            if (shape == PosterRules.MarkNone)
+                return;
+            float3 mc = index * 4 + 3 < Marks.Count ? new float3(Marks.Get(index * 4 + 1), Marks.Get(index * 4 + 2), Marks.Get(index * 4 + 3)) : InkColor;
+            float mw = PosterRules.MarkWidth(shape, L.MarkPx), tm = s - L.GapPx - mw * 0.5f;
+            float2 d = WalkDir(at, first, last, rev, total, tm, L.NamePx * 0.6f);
+            float2 p = WalkPt(at, first, last, rev, total, tm) + new float2(-d.y, d.x) * off;
+            DrawMark(shape, p, L.MarkPx, mc, math.max(1f, L.MarkPx * 0.09f), math.degrees(math.atan2(d.y, d.x)));
         }
 
         // ---- painting the names --------------------------------------------------------------------------------------------------------------
@@ -868,6 +1311,11 @@ namespace SkiResortMod.Systems
                 int split = (int)Placed.Get(k + 8);
                 float a = math.radians(angle);
                 float2 ax = new float2(math.cos(a), math.sin(a));
+                if (kind == KindRoad || kind == KindTag || kind == KindTrailPath)
+                {
+                    PaintPathKind(k);   // T352d
+                    continue;
+                }
                 if (kind == KindLift)
                 {
                     // a paper pill (a capsule), the name in the lift ink

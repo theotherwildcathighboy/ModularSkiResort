@@ -25,6 +25,19 @@ namespace SkiResortMod.Systems
         /// <summary>Regular, bold, then their fallbacks (PosterFaces order).</summary>
         public static readonly string[] FontFiles = { "Overpass-Regular.ttf", "Overpass-Bold.ttf", "NotoSans-Regular.ttf", "NotoSans-Bold.ttf" };
 
+        /// <summary>T352d, the one font switch of the hand lettering (the road names, DisplayWeight): a static TrueType file (glyf outlines,
+        /// cmap 4 or 12; the reader uses no GSUB feature) under the mod's HandFontFolder, with the family's OFL.txt beside it. "" = option C:
+        /// the game's Overpass bold in capitals with the sketch treatment (PanoramaRoads.Sketch*).</summary>
+        public const string HandFontFile = "";
+        public const string HandFontFolder = "Fonts";
+
+        /// <summary>The sketch treatment draws the road names when no hand face opened (option C).</summary>
+        public static bool Sketch(bool handFace) => !handFace;
+
+        /// <summary>A road name as drawn: capitals for option C (the game face), as named for a hand face.</summary>
+        public static string RoadText(string name, bool handFace) =>
+            string.IsNullOrEmpty(name) ? "" : handFace ? name : name.ToUpperInvariant();
+
         /// <summary>The UTF-16 string as code points (surrogate pairs joined, a lone surrogate dropped).</summary>
         public static void CodePoints<TI>(string s, ref TI out_) where TI : struct, PanoramaPasses.IItems<int>
         {
@@ -131,9 +144,11 @@ namespace SkiResortMod.Systems
         public struct Lettering
         {
             public float NamePx, LiftPx, SpotPx, HaloPx, PadPx, MarkPx, GapPx, CompassPx;
+            /// <summary>T352d: the road names along their roads and the highway tags.</summary>
+            public float RoadPx, TagPx;
         }
 
-        public const float NameShare = 0.0185f, LiftShare = 0.016f, SpotShare = 0.017f, MinNamePx = 15f;
+        public const float NameShare = 0.0185f, LiftShare = 0.016f, SpotShare = 0.017f, MinNamePx = 15f, RoadShare = 0.0145f;
 
         public static Lettering LetteringOf(int paintH)
         {
@@ -148,6 +163,8 @@ namespace SkiResortMod.Systems
                 MarkPx = name * 0.78f,
                 GapPx = name * 0.28f,
                 CompassPx = math.max(48f, paintH * 0.065f),
+                RoadPx = math.max(MinNamePx * 0.85f, paintH * RoadShare),
+                TagPx = math.max(MinNamePx * 0.8f, paintH * RoadShare * 0.9f),
             };
         }
 
@@ -167,8 +184,11 @@ namespace SkiResortMod.Systems
         public static readonly float3 BandDim = new float3(112, 98, 84), BandRule = new float3(200, 186, 162), BandTrack = new float3(226, 216, 194);
         public static readonly float3 GrainDark = new float3(120, 96, 66), GrainLight = new float3(255, 252, 242);
         /// <summary>T352e: the one font choice point of the sheet's display lettering (the cartouche's subtitle and season line, the band's
-        /// "Trail map"). Round T352d switches it to the bundled OFL hand face; until then it is the game's Overpass (regular).</summary>
-        public const int DisplayWeight = PosterText.WeightRegular;
+        /// "Trail map"). T352d: the hand face when the mod ships one (HandFontFile), else the game's Overpass (regular) as before.</summary>
+        public const int DisplayWeight = PosterText.WeightHandRegular;
+        /// <summary>T352d road lettering: the warm brown ink of a road name, its paper halo, the highway tag's box and its text.</summary>
+        public static readonly float3 RoadInk = new float3(104, 72, 44), RoadHalo = new float3(246, 240, 226);
+        public static readonly float3 TagFill = new float3(70, 62, 54), TagInk = new float3(252, 248, 238);
         public static readonly float3 Flat = new float3(170, 180, 190);       // --hubDiffFlat
         public static readonly float3 Green = new float3(76, 175, 80);        // --hubDiffGreen
         public static readonly float3 Blue = new float3(52, 120, 220);        // --hubDiffBlue

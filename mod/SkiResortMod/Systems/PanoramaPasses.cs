@@ -61,6 +61,8 @@ namespace SkiResortMod.Systems
         public const int RasterMaxCells = 1280;
         public const float StationOffsetM = 9f, ContentNearM = 200f, ValleyRadiusM = 640f;
         public const float TopShare = 0.10f, BottomShare = 0.93f, SideShare = 0.045f;
+        /// <summary>T352d: the content's bottom share: BottomShare, or PanoramaRoads.BottomShareRoads with a road in the foreground band.</summary>
+        public static float BottomShareOf(int roadBand) => roadBand != 0 ? PanoramaRoads.BottomShareRoads : BottomShare;
         public const float SummitSideM = 300f, SummitEdgeShare = 0.12f, FrontPitchMaxDeg = 50f, VisTolM = 10f;
         public const float FarBandShare = 0.22f, SkyMarginShare = 0.05f;
         public const float StationRopeM = 9f;
@@ -70,6 +72,9 @@ namespace SkiResortMod.Systems
         public const int LightMainMaxRows = 642, LightBackMaxRows = 322, RasterMaxRows = RasterMaxCells + 2;
         /// <summary>Overlay line kinds and point flags (OvLines records; bindings.ts TrailMapPanoLine).</summary>
         public const int LineTrail = 0, LineLift = 1, FlagVisible = 1, FlagOpen = 2;
+        /// <summary>T352d: a named road (index PanoramaRoads.LineIndex: name x 4 + road kind; flags: visible) and a painted building's screen box
+        /// (index the building, four corners, flags: visible). The poster and the panel set road names on LineRoad and keep callouts off LineBox.</summary>
+        public const int LineRoad = 2, LineBox = 3;
         /// <summary>Spot kinds (OvSpots records; bindings.ts): the summit, the base.</summary>
         public const int SpotSummit = 0, SpotBase = 1;
         /// <summary>A trail's spine is sampled every OverlayStepM (m), at most OverlayMaxPts points per trail (longer trails step wider).</summary>
@@ -94,10 +99,14 @@ namespace SkiResortMod.Systems
         /// its curve sampled every RoadStepM (m), at most RoadMaxSamples per edge and RoadMaxFloats in all.</summary>
         public const float RoadMajorMps = 15.2f, RoadStepM = 12f;
         public const int RoadMaxSamples = 48, RoadMaxFloats = 60000;
-        /// <summary>The painted road: fade by screen height (none above RoadFadeFrom of the height, full below RoadFadeTo), a stretch
-        /// more than RoadTunnelM under the ground is a tunnel; width the projected road width x RoadPxPerM within RoadMinPx..RoadMaxPx
-        /// (+ RoadHighwayPx for a highway), at 1024 px wide.</summary>
-        public const float RoadFadeFrom = 0.58f, RoadFadeTo = 0.8f, RoadTunnelM = 3f;
+        /// <summary>T352d: a named road's overlay line holds at most RoadOverlayMaxPts points; a point under RoadLabelFade of the ink (the
+        /// distance fade) carries no name. At most BoxMax building boxes go to the overlay.</summary>
+        public const int RoadOverlayMaxPts = 160, BoxMax = 200;
+        public const float RoadLabelFade = 0.45f;
+        /// <summary>The painted road: T352d fades it by the distance from the resort (PanoramaRoads.FadeK); a stretch more than RoadTunnelM
+        /// under the ground is a tunnel; width the projected road width x RoadPxPerM within RoadMinPx..RoadMaxPx (+ RoadHighwayPx for a
+        /// highway), at 1024 px wide.</summary>
+        public const float RoadTunnelM = 3f;
         public const float RoadPxPerM = 0.35f, RoadMinPx = 1.5f, RoadMaxPx = 2.8f, RoadHighwayPx = 0.8f;
         public const float RoadAlpha = 0.78f, RoadCasingAlpha = 0.5f;
         /// <summary>Road ink (a muted warm gray, quieter than any trail color) and its light casing.</summary>
@@ -708,6 +717,10 @@ namespace SkiResortMod.Systems
         public PanoGrid LMain, LBack;
         public int HasLMain, HasLBack;
         public int Samples, TreesDrawn, TreesSkipped, FgTrees, Items, SynthRidge;
+        /// <summary>T352d: the base anchor (PanoramaRoads.BaseAnchor; HasBase 0 = no lifts) and the foreground band (1: a kept road within
+        /// PanoramaRoads.FrameM of the base).</summary>
+        public float2 BaseAt;
+        public int HasBase, RoadBand;
         /// <summary>1 once Prepare found content (a trail or a lift): an empty scene paints nothing (the caller falls back to Plan).</summary>
         public int Ok;
     }
@@ -837,8 +850,10 @@ namespace SkiResortMod.Systems
         public TF Line, Geo, GeoIdx, Cuts;
         // overlay (P1): lines (kind, index, count, then count x (x, y, flags)), spots (kind, x, y, m, visible), in map units
         public TF OvLines, OvSpots;
-        // T344 (P3a): the major roads near the base (Roads: n, width m, highway 0/1, then n x (x, y, z))
-        public TF RoadPts;
+        // T344 (P3a): the roads near the base; T352d: the kept roads (PanoramaRoads records: n, width, kind, name, then n x (x, y, z)) and
+        // the snapshot's road name table (RoadAggs: the aggregate entities as index low, index high, version low, version high; the game's
+        // main thread names them, PanoramaSystem.RoadNamesOf; no pass reads it)
+        public TF RoadPts, RoadAggs;
 
         // ==== scene preparation (Prepared.Build) ============================================================================================
 
@@ -1464,7 +1479,10 @@ namespace SkiResortMod.Systems
                 return;
             int w = st.Width, h = st.Height;
             float2 center = (st.ContentMin + st.ContentMax) * 0.5f;
-            float bandAspect = h * (PanoramaPasses.BottomShare - PanoramaPasses.TopShare) / (w * (1f - 2f * PanoramaPasses.SideShare));
+            // T352d: the foreground band (a road near the base: the content ends higher, the bottom shows the valley road and the village)
+            st.HasBase = PanoramaRoads.BaseAnchor(ref Lifts, ref Buildings, out st.BaseAt) ? 1 : 0;
+            st.RoadBand = PanoramaRoads.HasBandRoad(ref RoadPts, st.BaseAt, st.HasBase != 0) ? 1 : 0;
+            float bandAspect = h * (PanoramaPasses.BottomShareOf(st.RoadBand) - PanoramaPasses.TopShare) / (w * (1f - 2f * PanoramaPasses.SideShare));
             float bestErr = float.MaxValue;
             int best = 0;
             for (int k = 0; k < 5; k++)
@@ -1579,11 +1597,13 @@ namespace SkiResortMod.Systems
                     lMax = math.max(lMax, lSum + room * (lSum - lMin));
                     lMin = math.min(lMin, lSum - room * (lMax - lSum));
                 }
+            if (st.RoadBand != 0)
+                uMin = PanoramaRoads.BandUMin(uMin, uMax, PanoramaRoads.BandRoadUp(ref RoadPts, ref F, ref FTab, ref CTab, v, st.BaseAt));   // T352d
             float span = uMax - uMin;
             uMin -= 0.02f * span;
             float lPad = 0.04f * (lMax - lMin);
             aspect = (uMax - uMin) / (lMax - lMin + 2f * lPad);
-            PanoramaRules.Fit(ref v, lMin - lPad, lMax + lPad, uMin, uMax, w, h, PanoramaPasses.TopShare, PanoramaPasses.BottomShare, PanoramaPasses.SideShare);
+            PanoramaRules.Fit(ref v, lMin - lPad, lMax + lPad, uMin, uMax, w, h, PanoramaPasses.TopShare, PanoramaPasses.BottomShareOf(st.RoadBand), PanoramaPasses.SideShare);
             st.ContentTopShare = (v.RowBase - uMax * v.Scale) / h;
             if (FarTooBig(v, dB, dMax, w, h))
             {
@@ -2458,13 +2478,13 @@ namespace SkiResortMod.Systems
 
         // ==== T344 (P3a): the major roads near the base ========================================================================================
 
-        /// <summary>The major roads (RoadPts records: n, width m, highway 0/1, then n x (x, y, z) world points; the game's snapshot reads
-        /// them from the net search tree, the host from extras.json) as thin cased lines on the ground, under the trees, faded out toward
-        /// the top: full from RoadFadeTo of the height down, none above RoadFadeFrom (the base and the valley in front of it, never the
-        /// backdrop). A tunnel stretch (more than RoadTunnelM under the ground) and hidden samples break the line.</summary>
+        /// <summary>The kept roads (RoadPts: PanoramaRoads records; the game's snapshot reads them from the net search tree, the host from
+        /// extras.json, both through PanoramaRoads.SelectRoads) as thin cased lines on the ground, under the trees, faded out with the
+        /// distance from the resort (T352d: full within PanoramaRoads.FadeNearM of a lift base or a lodge, none past FadeFarM). A tunnel
+        /// stretch (more than RoadTunnelM under the ground) and hidden samples break the line.</summary>
         public void Roads(in PanoramaState st)
         {
-            if (st.Ok == 0 || RoadPts.Count < 3)
+            if (st.Ok == 0 || RoadPts.Count < PanoramaRoads.Head)
                 return;
             PanoramaRules.View v = st.V;
             int w = v.Width, h = v.Height;
@@ -2491,15 +2511,31 @@ namespace SkiResortMod.Systems
             PanoramaRules.View v = st.V;
             int w = v.Width, h = v.Height;
             float kl = (1f + w / 1024f) * 0.5f;
-            for (int at = 0; at + 2 < RoadPts.Count; at += 3 + 3 * (int)RoadPts.Get(at))
+            // T352d: the fade follows the distance from the resort (its lift bases and lodges), not the screen height: the valley road in front
+            // of the base stays, a road in the backdrop goes. The anchors sit at the end of Scratch, past the points of the longest road.
+            int anchorAt = 4 * PanoramaPasses.RoadMaxFloats / 3;
+            Scratch.Resize(anchorAt);
+            for (int i = 0; i < Lifts.Count; i++)
+            {
+                Scratch.Add(Lifts.Get(i).Base.x);
+                Scratch.Add(Lifts.Get(i).Base.y);
+            }
+            for (int i = 0; i < Buildings.Count; i++)
+                if (Buildings.Get(i).Lodge != 0)
+                {
+                    Scratch.Add(Buildings.Get(i).X);
+                    Scratch.Add(Buildings.Get(i).Z);
+                }
+            int anchorEnd = Scratch.Count;
+            for (int at = 0; at + PanoramaRoads.Head <= RoadPts.Count; at = PanoramaRoads.Next(ref RoadPts, at))
             {
                 int n = (int)RoadPts.Get(at);
                 float wm = RoadPts.Get(at + 1);
-                bool highway = RoadPts.Get(at + 2) > 0.5f;
-                Scratch.Clear();
+                bool highway = (int)RoadPts.Get(at + 2) == PanoramaRoads.KindHighway;
+                int pts = 0;
                 for (int i = 0; i < n; i++)
                 {
-                    int k = at + 3 + 3 * i;
+                    int k = at + PanoramaRoads.Head + 3 * i;
                     float x = RoadPts.Get(k), y = RoadPts.Get(k + 1), z = RoadPts.Get(k + 2);
                     float g = F.Height(x, z), hh = math.max(y, g) + 0.3f;
                     float3 s = PanoramaRules.Project(ref FTab, ref CTab, v, x, z, hh);
@@ -2507,10 +2543,15 @@ namespace SkiResortMod.Systems
                     float3 s2 = PanoramaRules.Project(ref FTab, ref CTab, v, x + v.Right.x * wm, z + v.Right.y * wm, hh);
                     float px = (math.clamp(math.distance(s.xy, s2.xy) * PanoramaPasses.RoadPxPerM, PanoramaPasses.RoadMinPx, PanoramaPasses.RoadMaxPx)
                                 + (highway ? PanoramaPasses.RoadHighwayPx : 0f)) * kl;
-                    Scratch.Add(s.x);
-                    Scratch.Add(s.y);
-                    Scratch.Add(ok ? math.smoothstep(PanoramaPasses.RoadFadeFrom * h, PanoramaPasses.RoadFadeTo * h, s.y) : -1f);
-                    Scratch.Add(px);
+                    float best = float.MaxValue;
+                    for (int q = anchorAt; q + 1 < anchorEnd; q += 2)
+                        best = math.min(best, math.distancesq(new float2(Scratch.Get(q), Scratch.Get(q + 1)), new float2(x, z)));
+                    float fade = PanoramaRoads.FadeK(best < float.MaxValue ? math.sqrt(best) : 1e9f);
+                    Scratch.Set(4 * pts, s.x);
+                    Scratch.Set(4 * pts + 1, s.y);
+                    Scratch.Set(4 * pts + 2, ok ? fade : -1f);
+                    Scratch.Set(4 * pts + 3, px);
+                    pts++;
                 }
                 int head = Line.Count;
                 Line.Add(at);
@@ -3131,6 +3172,8 @@ namespace SkiResortMod.Systems
                     OvLines.Add(GeoVis(l, i) ? PanoramaPasses.FlagVisible : 0);
                 }
             }
+            OverlayRoads(st);   // T352d
+            OverlayBoxes(st);
             if (st.AreaGiven != 0)
             {
                 // the hub's one definition of summit and base (its Mountain values): the spot sits where the value is measured
@@ -3184,6 +3227,101 @@ namespace SkiResortMod.Systems
             {
                 float3 s = PanoramaRules.Project(ref FTab, ref CTab, v, baseAt.x, baseAt.y, baseH);
                 AddSpot(v, PanoramaPasses.SpotBase, s, baseH, PointVisible(v, s));
+            }
+        }
+
+        /// <summary>T352d: every named road (PanoramaRoads.Named) as a LineRoad record: its plan points resampled every OverlayStepM (at most
+        /// RoadOverlayMaxPts, longer roads step wider), visible where the painting shows the road at a fade of RoadLabelFade or more.</summary>
+        private void OverlayRoads(in PanoramaState st)
+        {
+            PanoramaRules.View v = st.V;
+            for (int at = 0; at + PanoramaRoads.Head <= RoadPts.Count; at = PanoramaRoads.Next(ref RoadPts, at))
+            {
+                int n = (int)RoadPts.Get(at), kind = (int)RoadPts.Get(at + 2), name = (int)RoadPts.Get(at + 3);
+                if (!PanoramaRoads.Named(kind, name) || n < 2)
+                    continue;
+                float total = 0f;
+                for (int i = 1; i < n; i++)
+                    total += math.distance(PanoramaRoads.PlanPt(ref RoadPts, at, i - 1), PanoramaRoads.PlanPt(ref RoadPts, at, i));
+                float step = math.max(PanoramaPasses.OverlayStepM, total / PanoramaPasses.RoadOverlayMaxPts);
+                int head = OvLines.Count;
+                OvLines.Add(PanoramaPasses.LineRoad);
+                OvLines.Add(PanoramaRoads.LineIndex(name, kind));
+                OvLines.Add(0f);
+                int count = 0;
+                float next = 0f, acc = 0f;
+                for (int i = 0; i < n; i++)
+                {
+                    float2 q = PanoramaRoads.PlanPt(ref RoadPts, at, i);
+                    if (i > 0)
+                        acc += math.distance(PanoramaRoads.PlanPt(ref RoadPts, at, i - 1), q);
+                    if (i > 0 && i < n - 1 && acc < next)
+                        continue;
+                    next = acc + step;
+                    float y = RoadPts.Get(at + PanoramaRoads.Head + 3 * i + 1), g = F.Height(q.x, q.y);
+                    float3 s = PanoramaRules.Project(ref FTab, ref CTab, v, q.x, q.y, math.max(y, g) + 0.3f);
+                    bool vis = y > g - PanoramaPasses.RoadTunnelM && PointVisible(v, s) && FadeAt(q) >= PanoramaPasses.RoadLabelFade;
+                    int2 m = MapUnits(v, s.xy);
+                    OvLines.Add(m.x);
+                    OvLines.Add(m.y);
+                    OvLines.Add(vis ? PanoramaPasses.FlagVisible : 0);
+                    count++;
+                }
+                OvLines.Set(head + 2, count);
+            }
+        }
+
+        /// <summary>T352d: the fade of a road point (PanoramaRoads.FadeK from the nearest lift base or lodge).</summary>
+        private float FadeAt(float2 q)
+        {
+            float best = float.MaxValue;
+            for (int i = 0; i < Lifts.Count; i++)
+                best = math.min(best, math.distancesq(Lifts.Get(i).Base, q));
+            for (int i = 0; i < Buildings.Count; i++)
+                if (Buildings.Get(i).Lodge != 0)
+                    best = math.min(best, math.distancesq(new float2(Buildings.Get(i).X, Buildings.Get(i).Z), q));
+            return PanoramaRoads.FadeK(best < float.MaxValue ? math.sqrt(best) : 1e9f);
+        }
+
+        /// <summary>T352d: the painted buildings near the resort as LineBox records (the screen box of the exaggerated footprint and roof, four
+        /// corners, visible when the footprint's center shows): a callout keeps off them when it can.</summary>
+        private void OverlayBoxes(in PanoramaState st)
+        {
+            PanoramaRules.View v = st.V;
+            int boxes = 0;
+            for (int bi = 0; bi < Buildings.Count && boxes < PanoramaPasses.BoxMax && bi < BuildingK.Count; bi++)
+            {
+                PanoBuilding b = Buildings.Get(bi);
+                float kx = BuildingK.Get(bi);
+                float a = math.radians(b.AngleDeg);
+                float2 bp = new float2(b.X, b.Z);
+                if (FadeAt(bp) < 1f)
+                    continue;   // only the buildings near the resort (within PanoramaRoads.FadeNearM of a lift base or a lodge)
+                float2 ax = new float2(math.cos(a), -math.sin(a)) * (b.W * kx * 0.5f), az = new float2(math.sin(a), math.cos(a)) * (b.D * kx * 0.5f);
+                float hp = b.H * kx * PanoramaRules.HeightShareOfScale + math.min(b.W, b.D) * kx * 0.42f;
+                float g = F.Height(b.X, b.Z);
+                float3 c = PanoramaRules.Project(ref FTab, ref CTab, v, b.X, b.Z, g + 1f);
+                if (!PointVisible(v, c))
+                    continue;
+                float2 lo = new float2(float.MaxValue), hi = new float2(float.MinValue);
+                for (int k = 0; k < 8; k++)
+                {
+                    float2 p = bp + ((k & 1) != 0 ? ax : -ax) + ((k & 2) != 0 ? az : -az);
+                    float3 s = PanoramaRules.Project(ref FTab, ref CTab, v, p.x, p.y, F.Height(p.x, p.y) + ((k & 4) != 0 ? hp : 0f));
+                    lo = math.min(lo, s.xy);
+                    hi = math.max(hi, s.xy);
+                }
+                if (hi.x < 0f || hi.y < 0f || lo.x > v.Width || lo.y > v.Height)
+                    continue;
+                int2 m0 = MapUnits(v, lo), m1 = MapUnits(v, hi);
+                OvLines.Add(PanoramaPasses.LineBox);
+                OvLines.Add(bi);
+                OvLines.Add(4);
+                OvLines.Add(m0.x); OvLines.Add(m0.y); OvLines.Add(PanoramaPasses.FlagVisible);
+                OvLines.Add(m1.x); OvLines.Add(m0.y); OvLines.Add(PanoramaPasses.FlagVisible);
+                OvLines.Add(m1.x); OvLines.Add(m1.y); OvLines.Add(PanoramaPasses.FlagVisible);
+                OvLines.Add(m0.x); OvLines.Add(m1.y); OvLines.Add(PanoramaPasses.FlagVisible);
+                boxes++;
             }
         }
 

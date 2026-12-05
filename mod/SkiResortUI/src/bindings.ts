@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 82;
+export const HUB_CONTRACT = 84;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -407,8 +407,12 @@ export const TRAIL_MAP_VIEW = { Plan: 0, Panorama: 1 } as const;
  *  load (the map shows Plan; the Panorama button is disabled). */
 export const TRAIL_MAP_PANO_STATE = { Off: 0, Building: 1, Shown: 2, Failed: 3 } as const;
 
-/** Contract 78: TrailMapPanoLine.kind and TrailMapPanoSpot.kind (C# PanoramaPasses.LineTrail / LineLift, SpotSummit / SpotBase). */
-export const TRAIL_MAP_PANO_LINE = { Trail: 0, Lift: 1 } as const;
+/** Contract 78: TrailMapPanoLine.kind and TrailMapPanoSpot.kind (C# PanoramaPasses.LineTrail / LineLift, SpotSummit / SpotBase).
+ *  Contract 84 (T352d): Road (LineRoad, a named road: band = TRAIL_MAP_ROAD_KIND) and Box (LineBox, a painted building near the resort:
+ *  four corners, no name). */
+export const TRAIL_MAP_PANO_LINE = { Trail: 0, Lift: 1, Road: 2, Box: 3 } as const;
+/** Contract 84: a Road line's band (C# PanoramaRoads.Kind*). A small road carries no name, so no line has band Small. */
+export const TRAIL_MAP_ROAD_KIND = { Small: 0, Major: 1, Highway: 2, Access: 3 } as const;
 export const TRAIL_MAP_PANO_SPOT = { Summit: 0, Base: 1 } as const;
 
 /** Contract 81 (1.1 T346): TrailMapState.exportState (C# PanoramaSystem.Export*): none this load, saving, saved (exportFile), failed

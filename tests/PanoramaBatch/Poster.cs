@@ -33,27 +33,42 @@ namespace PanoramaBatch
             return null;
         }
 
-        /// <summary>The four face files in one buffer (PosterRules.FontFiles order) and their faces.</summary>
+        /// <summary>T352d: the hand face the host draws with (the PT_HAND_FONT file, a candidate's .ttf), "" = option C. The mod's own
+        /// switch is PosterRules.HandFontFile; the host reads a candidate from anywhere so it can be judged before it is bundled.</summary>
+        public static string HandFontPath() => Environment.GetEnvironmentVariable("PT_HAND_FONT") ?? "";
+
+        /// <summary>The four face files in one buffer (PosterRules.FontFiles order) and their faces; T352d: the hand face (HandFontPath) as the
+        /// fifth when it opens.</summary>
         public static bool LoadFonts(string dir, out HItems<byte> data, out PosterFaces faces)
         {
             data = HItems<byte>.New();
-            var bases = new int[PosterRules.FontFiles.Length];
+            var bases = new int[PosterRules.FontFiles.Length + 1];
+            string hand = HandFontPath();
             for (int i = 0; i < bases.Length; i++)
             {
+                string path = i < PosterRules.FontFiles.Length ? Path.Combine(dir, PosterRules.FontFiles[i]) : hand;
+                if (string.IsNullOrEmpty(path) || !File.Exists(path))
+                {
+                    bases[i] = -1;
+                    continue;
+                }
                 bases[i] = data.Count;
-                byte[] b = File.ReadAllBytes(Path.Combine(dir, PosterRules.FontFiles[i]));
+                byte[] b = File.ReadAllBytes(path);
                 data.G.Ensure(data.Count + b.Length);
                 Array.Copy(b, 0, data.G.A, data.Count, b.Length);
                 data.G.N += b.Length;
             }
-            s_Bases = bases;
             faces = new PosterFaces
             {
                 Regular = PosterText.Open(ref data, bases[0]),
                 Bold = PosterText.Open(ref data, bases[1]),
                 RegularFallback = PosterText.Open(ref data, bases[2]),
                 BoldFallback = PosterText.Open(ref data, bases[3]),
+                Hand = PosterText.Open(ref data, bases[4]),
             };
+            if (faces.Hand.Ok == 0)
+                bases[4] = -1;
+            s_Bases = bases;
             return faces.Regular.Ok != 0 && faces.Bold.Ok != 0;
         }
 
@@ -200,6 +215,10 @@ namespace PanoramaBatch
         public sealed class Result
         {
             public int W, H, PaintH, BandH, Placed, Dropped, Missing;
+            /// <summary>T352d: road names and highway tags placed and dropped; the hand face drew them; the lettering pass (PathPoint).</summary>
+            public int RoadsPlaced, RoadsDropped;
+            public bool Hand;
+            public PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>> Work;
             public double MainMs;
             public double PaintMs, LetterMs, PngMs, FilterMs, SetupMs;
             public string Written;
@@ -288,6 +307,12 @@ namespace PanoramaBatch
             for (int i = 0; i + 4 < wk.OvSpots.Count; i += 5)
                 if ((int)wk.OvSpots.Get(i) == 0) summitM = wk.OvSpots.Get(i + 3); else baseM = wk.OvSpots.Get(i + 3);
             int summitSlot = PosterRules.AddString(strings, $"Summit {Height(summitM)}"), baseSlot = PosterRules.AddString(strings, $"Base {Height(baseM)}");
+            // T352d: the road names by name index (capitals for option C), as PanoramaSystem.Export StepLetter
+            int[] bases = FontBases();
+            bool hand = bases.Length > 4 && bases[4] >= 0;
+            int roadSlot = strings.Count;
+            foreach (string rn in scene.RoadNames)
+                strings.Add(PosterRules.RoadText(rn, hand));
             var marks = HFloats.New();
             foreach (TrailIn t in scene.Trails)
             {
@@ -346,10 +371,9 @@ namespace PanoramaBatch
             var resF = HFloats.New();
             foreach (float v in reserved)
                 resF.Add(v);
-            int[] bases = FontBases();
             var pw = new PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>
             {
-                Font = font, FontBase0 = bases[0], FontBase1 = bases[1], FontBase2 = bases[2], FontBase3 = bases[3],
+                Font = font, FontBase0 = bases[0], FontBase1 = bases[1], FontBase2 = bases[2], FontBase3 = bases[3], FontBase4 = hand ? bases[4] : -1, RoadSlot = roadSlot,
                 Text = text, Str = str, Cmd = cmdF, Marks = marks, Reserved = resF, Lines = wk.OvLines, Spots = wk.OvSpots,
                 Segs = HFloats.New(), Pts = HFloats.New(), Cov = HFloats.New(), Hal = HFloats.New(), Discs = HFloats.New(), LiftSegs = HFloats.New(),
                 Placed = HFloats.New(), Order = HFloats.New(), Wins = HFloats.New(), Canvas = canvas, Out = HItems<int>.New(),
@@ -363,6 +387,10 @@ namespace PanoramaBatch
             r.Dropped = pw.Out.Get(1);
             r.Missing = pw.Out.Get(2);
             r.Placements = pw.Placed;
+            r.RoadsPlaced = pw.Out.Get(4);
+            r.RoadsDropped = pw.Out.Get(5);
+            r.Hand = pw.Out.Get(6) != 0;
+            r.Work = pw;
             r.Cartouche = cart ? cbox : default;
             r.CartouchePlaced = cart;
             r.Horizon = horizon;
@@ -810,6 +838,8 @@ namespace PanoramaBatch
             const int S = PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.PlacedStride;
             for (int k = 0; k + S - 1 < placed.Count; k += S)
             {
+                if (IsPath((int)placed.Get(k)))
+                    continue;   // T352d: a name on a path has no box (PathChecks)
                 float2 c = new float2(placed.Get(k + 2), placed.Get(k + 3));
                 float hw = placed.Get(k + 4) * 0.5f + margin, hh = placed.Get(k + 5) * 0.5f + margin, a = math.radians(placed.Get(k + 6));
                 float2 u = new float2(math.cos(a), math.sin(a)), v = new float2(-u.y, u.x);
@@ -853,6 +883,8 @@ namespace PanoramaBatch
             int hits = 0;
             for (int k = 0; k + S - 1 < placed.Count; k += S)
             {
+                if (IsPath((int)placed.Get(k)))
+                    continue;   // T352d: PathChecks
                 float2 c = new float2(placed.Get(k + 2), placed.Get(k + 3));
                 float hw = placed.Get(k + 4) * 0.5f - pad, hh = placed.Get(k + 5) * 0.5f - pad * 0.5f, a = math.radians(placed.Get(k + 6));
                 float2 u = new float2(math.cos(a), math.sin(a)), v = new float2(-u.y, u.x);
@@ -992,6 +1024,164 @@ namespace PanoramaBatch
             }
         }
 
+        /// <summary>T352d: a name set along a line (a road's, a trail's own) rather than in a box.</summary>
+        public static bool IsPath(int kind) => kind == PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.KindRoad || kind == PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.KindTrailPath;
+
+        private static float PolyDist(float2 p, List<float4> segs)
+        {
+            float best = float.MaxValue;
+            foreach (float4 s in segs)
+                best = math.min(best, PointSegDist(p, s));
+            return best;
+        }
+
+        /// <summary>The segments of the overlay's records of one kind and index (every point: a road's own line, seen or not), picture px.</summary>
+        public static List<float4> RecordSegments(HFloats lines, int kind, int index, int w, int paintH)
+        {
+            var segs = new List<float4>();
+            float sx = w / (float)TrailMapRules.MapUnits, sy = paintH / (float)TrailMapRules.MapUnits;
+            for (int i = 0; i + 2 < lines.Count; i += 3 + 3 * (int)lines.Get(i + 2))
+            {
+                if ((int)lines.Get(i) != kind || (int)lines.Get(i + 1) != index)
+                    continue;
+                int n = (int)lines.Get(i + 2);
+                for (int k = 0; k + 1 < n; k++)
+                    segs.Add(new float4(lines.Get(i + 3 + 3 * k) * sx, lines.Get(i + 4 + 3 * k) * sy, lines.Get(i + 6 + 3 * k) * sx, lines.Get(i + 7 + 3 * k) * sy));
+            }
+            return segs;
+        }
+
+        /// <summary>T352d gates on the names set along a line, sampled every 2 px along each text's middle line (PosterWork.PathPoint):
+        /// PT-21 a trail name along its own line stays beside it, PT-17 its mark is nearer its own line than any other, PT-18 its text covers
+        /// no other trail's line, PT-10 / PT-7 no lift line or lift end; PB-road a road name sits beside its own road, over no trail or lift
+        /// line and no other name, a highway tag is a box centered on its own road, crossing no trail or lift line, and every road the
+        /// painting names is named once at most.</summary>
+        public static void PathChecks(Scene scene, Result r, PosterRules.Lettering lt, string tag, Action<bool, string, string> check, Action<string> info)
+        {
+            const int S = PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.PlacedStride;
+            HFloats placed = r.Placements;
+            var trails = TrailSegments(r.Lines, r.W, r.PaintH);
+            var lifts = LiftSegments(r.Lines, r.W, r.PaintH);
+            var ends = LiftEnds(r.Lines, r.W, r.PaintH);
+            int paths = 0, roads = 0, tags = 0, badFollow = 0, badMark = 0, badCover = 0, badLift = 0, roadOff = 0, roadOver = 0, tagBad = 0;
+            var why = new List<string>();
+            var roadNames = new HashSet<int>();
+            int twice = 0;
+            for (int k = 0; k + S - 1 < placed.Count; k += S)
+            {
+                int kind = (int)placed.Get(k), index = (int)placed.Get(k + 1);
+                if (kind == PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.KindTag)
+                {
+                    tags++;
+                    if (!roadNames.Add(index)) twice++;
+                    float2 c = new float2(placed.Get(k + 2), placed.Get(k + 3));
+                    float hw = placed.Get(k + 4) * 0.5f, hh = placed.Get(k + 5) * 0.5f;
+                    float onRoad = PolyDist(c, RecordSegments(r.Lines, PanoramaPasses.LineRoad, index, r.W, r.PaintH));
+                    bool crosses = false;
+                    foreach (var (_, sg) in trails)
+                        crosses |= PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.SegmentInBox(sg.xy - c, sg.zw - c, hw, hh);
+                    foreach (float4 sg in lifts)
+                        crosses |= PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.SegmentInBox(sg.xy - c, sg.zw - c, hw, hh);
+                    if (onRoad > 1.5f || crosses || hw <= 0f || hh <= 0f)
+                    {
+                        tagBad++;
+                        why.Add($"tag #{index} at {c.x:F0},{c.y:F0}: {onRoad:F1} px from its road{(crosses ? ", crosses a trail or lift line" : "")}");
+                    }
+                    continue;
+                }
+                if (!IsPath(kind))
+                    continue;
+                bool road = kind == PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.KindRoad;
+                float off = math.abs(placed.Get(k + 8)), textW = placed.Get(k + 7);
+                float px = road ? lt.RoadPx : lt.NamePx, ink = px * 0.35f;
+                List<float4> own = road ? RecordSegments(r.Lines, PanoramaPasses.LineRoad, index, r.W, r.PaintH) : trails.FindAll(x => x.Index == index).ConvertAll(x => x.Seg);
+                float worstFollow = 0f, nearOther = float.MaxValue, nearLift = float.MaxValue, nearEnd = float.MaxValue;
+                int overName = 0;
+                for (float t = 0f; t <= textW; t += 2f)
+                {
+                    float2 p = r.Work.PathPoint(k, t, out _);
+                    worstFollow = math.max(worstFollow, PolyDist(p, own) - off);
+                    foreach (var (si, sg) in trails)
+                        if (road || si != index)
+                            nearOther = math.min(nearOther, PointSegDist(p, sg));
+                    nearLift = math.min(nearLift, PolyDist(p, lifts));
+                    foreach (float2 e in ends)
+                        nearEnd = math.min(nearEnd, math.distance(p, e));
+                    if (road)
+                        for (int q = 0; q + S - 1 < placed.Count; q += S)
+                        {
+                            int qk = (int)placed.Get(q);
+                            if (q == k || IsPath(qk))
+                                continue;
+                            float2 qc = new float2(placed.Get(q + 2), placed.Get(q + 3)), d = p - qc;
+                            float qa = math.radians(placed.Get(q + 6));
+                            float2 u = new float2(math.cos(qa), math.sin(qa)), v = new float2(-u.y, u.x);
+                            if (math.abs(math.dot(d, u)) < placed.Get(q + 4) * 0.5f + ink && math.abs(math.dot(d, v)) < placed.Get(q + 5) * 0.5f + ink)
+                                overName++;
+                        }
+                }
+                string name = road ? NameOf(scene, index) : index < scene.Trails.Count ? scene.Trails[index].Name : "#" + index;
+                if (road)
+                {
+                    roads++;
+                    if (!roadNames.Add(index)) twice++;
+                    if (worstFollow > px * 0.6f) { roadOff++; why.Add($"road \"{name}\" strays {worstFollow:F1} px past its offset from its road"); }
+                    if (nearOther < ink || nearLift < ink || overName > 0) { roadOver++; why.Add($"road \"{name}\": {nearOther:F1} px from a trail line, {nearLift:F1} px from a lift line, {overName} sample(s) over another name"); }
+                    continue;
+                }
+                paths++;
+                if (worstFollow > lt.NamePx * 0.6f) { badFollow++; why.Add($"PT-21 \"{name}\" strays {worstFollow:F1} px past its offset from its own line"); }
+                if (nearOther < ink) { badCover++; why.Add($"PT-18 \"{name}\" along its line comes {nearOther:F1} px to another trail's line"); }
+                if (nearLift < ink || nearEnd < lt.NamePx * 0.5f) { badLift++; why.Add($"PT-10 \"{name}\" along its line comes {nearLift:F1} px to a lift line, {nearEnd:F1} px to a lift end"); }
+                int band = index < scene.Trails.Count ? scene.Trails[index].Band : 0;
+                int shape = PosterRules.MarkShape(band, band, false);
+                if (shape != PosterRules.MarkNone)
+                {
+                    float2 m = r.Work.PathPoint(k, -(lt.GapPx + PosterRules.MarkWidth(shape, lt.MarkPx) * 0.5f), out _);
+                    float mine = float.MaxValue, other = float.MaxValue;
+                    foreach (var (si, sg) in trails)
+                    {
+                        float d = PointSegDist(m, sg);
+                        if (si == index) mine = math.min(mine, d); else other = math.min(other, d);
+                    }
+                    if (mine < float.MaxValue && other < mine) { badMark++; why.Add($"PT-17 \"{name}\" along its line: the mark is {other:F0} px from another trail's line and {mine:F0} px from its own"); }
+                }
+            }
+            info($"export {tag}: {paths} trail name(s) along their own line, {roads} road name(s) along their road, {tags} highway tag(s), road names dropped {r.RoadsDropped}; hand face {(r.Hand ? "yes" : "no (option C: the game's bold capitals, sketch treatment)")}");
+            check(badFollow == 0 && badMark == 0 && badCover == 0 && badLift == 0, "PT-21", $"{tag}: each of the {paths} trail names along its own line stays beside it, its mark nearer its own line, off other trails' and lift lines ({badFollow + badMark + badCover + badLift}{(why.Count > 0 ? ": " + string.Join("; ", why.FindAll(x => x.StartsWith("PT"))) : "")})");
+            check(roadOff == 0, "PB-road", $"{tag}: each of the {roads} road names sits beside its own road ({roadOff})");
+            check(roadOver == 0, "PB-road", $"{tag}: no road name over a trail line, a lift line or another name ({roadOver}{(roadOver > 0 ? ": " + string.Join("; ", why.FindAll(x => x.StartsWith("road"))) : "")})");
+            check(tagBad == 0, "PB-road", $"{tag}: each of the {tags} highway tags is a box on its own road, off every trail and lift line ({tagBad}{(tagBad > 0 ? ": " + string.Join("; ", why.FindAll(x => x.StartsWith("tag"))) : "")})");
+            check(twice == 0, "PB-road", $"{tag}: every road is named once at most ({twice} repeated)");
+        }
+
+        private static string NameOf(Scene scene, int lineIndex)
+        {
+            int n = PanoramaRoads.LineName(lineIndex);
+            return n >= 0 && n < scene.RoadNames.Count ? scene.RoadNames[n] : "#" + n;
+        }
+
+        /// <summary>T352d RD: the road selection on a scene file with named roads (Scene.SelectRoads, PanoramaRoads.SelectRoads): the access road
+        /// found from the base to the first major road, a road split in edges joined into one record per name, the highway kept, a small road
+        /// far from the resort dropped. The fixture's names: Lodge Road (access), Valley Road (two edges), Route 9 (highway), Mill Lane (far).</summary>
+        public static void RoadSelectChecks(Scene scene, Action<bool, string, string> check, Action<string> info)
+        {
+            if (scene.RoadNames.Count == 0)
+                return;
+            int Records(string name, int kind) => scene.Roads.FindAll(x => x.Name >= 0 && scene.RoadNames[x.Name] == name && (kind < 0 || x.Kind == kind)).Count;
+            var kept = new List<string>();
+            foreach (RoadIn rd in scene.Roads)
+                kept.Add($"{(rd.Name >= 0 ? scene.RoadNames[rd.Name] : "(no name)")} kind {rd.Kind} {rd.Pts.Length} pts");
+            info($"RD road selection: {scene.RoadsIn} roads in the scene file, {scene.Roads.Count} kept: {string.Join("; ", kept)}");
+            if (!scene.RoadNames.Contains("Lodge Road"))
+                return;   // a recaptured scene: the selection is the game's; only the fixture knows the answer
+            check(Records("Lodge Road", PanoramaRoads.KindAccess) == 1, "RD-1", "the small road from the lodge to the valley road is kept as the access road");
+            check(Records("Valley Road", PanoramaRoads.KindMajor) == 1, "RD-2", "the valley road's two edges are joined into one record");
+            check(Records("Route 9", PanoramaRoads.KindHighway) == 1, "RD-3", "the highway is kept as a highway");
+            check(Records("Mill Lane", -1) == 0, "RD-4", "the small road far from the resort is dropped");
+            check(scene.Roads.Count > 0 && scene.Roads[0].Kind == PanoramaRoads.KindAccess, "RD-5", "the access road comes first (a full list drops the far roads)");
+        }
+
         /// <summary>PT-5..PT-8: the scene's poster, no-label poster and screen picture, rendered and checked; the PNGs go to outDir.</summary>
         public static void ExportTests(Scene scene, string tag, string outDir, Action<bool, string, string> check, Action<string> info)
         {
@@ -1021,7 +1211,7 @@ namespace PanoramaBatch
                         wrapped++;
                 var shown = new HashSet<int>();
                 for (int k = 0; k + 8 < r.Placements.Count; k += PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.PlacedStride)
-                    if ((int)r.Placements.Get(k) == 0)
+                    if ((int)r.Placements.Get(k) == 0 || (int)r.Placements.Get(k) == PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.KindTrailPath)   // T352d: along its own line
                         shown.Add((int)r.Placements.Get(k + 1));
                 var unnamed = new List<string>();
                 for (int i = 0; c.Labels && i < scene.Trails.Count; i++)
@@ -1075,6 +1265,7 @@ namespace PanoramaBatch
                     int badLeaders = LeaderChecks(scene, r.Placements, segList, lt, out int callouts, leadWhy);
                     check(badLeaders == 0, "PT-20", $"{tag} {c.Name}: each of the {callouts} callout leaders is at most {PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.LeaderMaxEm:F0} name heights long and crosses at most {PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.LeaderMaxCross} other trail line(s) ({badLeaders}{(badLeaders > 0 ? ": " + string.Join("; ", leadWhy) : "")})");
                     check(cross == 0, "PT-10", $"{tag} {c.Name}: no placed name's text box crosses a visible lift line ({cross}{(cross > 0 ? ": " + string.Join("; ", crossing) : "")})");
+                    PathChecks(scene, r, lt, $"{tag} {c.Name}", check, info);   // T352d
                 }
                 else
                     check(r.Placed == 0, "PT-6", $"{tag} {c.Name}: the clean painting carries no names");

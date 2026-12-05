@@ -2153,6 +2153,51 @@ function run(srcDir) {
     const remOf = (block) => { const m = scssClean.match(new RegExp("\\n\\." + block + "\\s*\\{[^}]*font-size:\\s*([0-9.]+)rem")); return m ? Number(m[1]) : null; };
     eq("T-pano.12 the lettering sizes in the CSS equal the placer's (names, lift names, elevations)",
       [remOf("panoName"), remOf("panoLift"), remOf("panoSpot")], [TM.PANO_NAME_REM, TM.PANO_LIFT_REM, TM.PANO_SPOT_REM]);
+
+    // T-pano.13..19 (T352d, contract 84): names along their line, road names, highway tags, callouts off the village's buildings
+    const glyphAbs = (k, g) => { const a = (k.angle * Math.PI) / 180, dx = g.x - k.w / 2, dy = g.y - k.h / 2;
+      return [k.x + dx * Math.cos(a) - dy * Math.sin(a), k.y + dx * Math.sin(a) + dy * Math.cos(a)]; };
+    const arc = (kind, name, cx, cy, r, a0, a1, flags, n = 41, band) => ({ kind, name, band,
+      pts: tri(Array.from({ length: n }, (_, i) => { const a = ((a0 + ((a1 - a0) * i) / (n - 1)) * Math.PI) / 180; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; }), flags) });
+    const bend = [arc(0, "Falcon Run", 500, 600, 170, -160, -20, 3), arc(0, "", 500, 600, 115, -170, -10, 3), arc(0, "", 500, 600, 225, -170, -10, 3)];
+    const bendP = TM.panoLabels(bend, []);
+    const fr = bendP.find((k) => k.i === 0);
+    const nearOther = (k, ls) => Math.min(...k.glyphs.map((g) => { const [x, y] = glyphAbs(k, g); let best = Infinity;
+      ls.forEach((l, i) => { if (l.kind !== 0 || i === k.i) return; for (const sg of segOf(l)) best = Math.min(best, dist(x, y, sg)); }); return best; }));
+    const ownDist = (k, ls, p) => Math.min(...segOf(ls[k.i]).map((sg) => dist(p[0], p[1], sg)));
+    eq("T-pano.13 a bent trail between close neighbors, no straight or flat spot: its name along its own line glyph by glyph, beside it, off the neighbors, the mark nearest its own line",
+      [!!fr && !!fr.glyphs, !!fr && fr.glyphs && fr.glyphs.map((g) => g.c).join(""), !!fr && !!fr.glyphs && fr.glyphs.every((g) => ownDist(fr, bend, glyphAbs(fr, g)) < fr.h),
+        !!fr && !!fr.glyphs && nearOther(fr, bend) > fr.h * 0.4, !!fr && !!fr.mark && (() => { const m = glyphAbs(fr, fr.mark); let other = Infinity;
+          bend.forEach((l, i) => { if (i !== 0) for (const sg of segOf(l)) other = Math.min(other, dist(m[0], m[1], sg)); }); return ownDist(fr, bend, m) <= other; })()],
+      [true, "Falcon Run", true, true, true]);
+    const roads = [line(0, "Meadow", [100, 300], [700, 320], 3), { ...line(2, "Route 9", [50, 860], [950, 880], 1), band: TM.PANO_ROAD_HIGHWAY },
+      { ...line(2, "Valley Road", [50, 700], [950, 760], 1), band: 1 }];
+    const roadP = TM.panoLabels(roads, []);
+    const tag = roadP.find((k) => k.kind === "tag"), vr = roadP.find((k) => k.kind === "road");
+    eq("T-pano.14 a highway's name in a flat tag centered on its road", [!!tag, !!tag && tag.angle, !!tag && Math.abs(tag.y - (860 + ((tag.x - 50) * 20) / 900)) < 1.5], [true, 0, true]);
+    eq("T-pano.15 another road's name in capitals along its road, beside it", [!!vr && vr.glyphs.map((g) => g.c).join(""), !!vr && vr.glyphs.every((g) => ownDist(vr, roads, glyphAbs(vr, g)) < vr.h)],
+      ["VALLEY ROAD", true]);
+    eq("T-pano.16 road names come last, after every resort name", roadP.findIndex((k) => k.kind === "road" || k.kind === "tag") > roadP.findIndex((k) => k.kind === "trail"), true);
+    const twin = TM.panoLabels([{ ...line(2, "Valley Road", [50, 700], [450, 720], 1), band: 1 }, { ...line(2, "Valley Road", [550, 720], [950, 760], 1), band: 1 }], []);
+    eq("T-pano.16b a road in two lines is named once", twin.filter((k) => k.kind === "road").length, 1);
+    // a building box over the callout's first box: the callout moves off it (another box is free); with every box over buildings it still shows
+    const callBox = { kind: 3, name: "", pts: tri([[call.x - call.w / 2, call.y - call.h / 2], [call.x + call.w / 2, call.y - call.h / 2],
+      [call.x + call.w / 2, call.y + call.h / 2], [call.x - call.w / 2, call.y + call.h / 2]], 1) };
+    const moved = TM.panoLabels([...flcB, callBox], []).find((k) => k.i === 0);
+    const onBox = (k, b) => k.x + k.w / 2 > b.pts[0] && k.x - k.w / 2 < b.pts[6] && k.y + k.h / 2 > b.pts[1] && k.y - k.h / 2 < b.pts[7];
+    const village = { kind: 3, name: "", pts: tri([[0, 0], [1000, 0], [1000, 1000], [0, 1000]], 1) };
+    const forced = TM.panoLabels([...flcB, village], []).find((k) => k.i === 0);
+    eq("T-pano.17 a callout keeps off the village's buildings when another box is free, and still shows when none is",
+      [!!moved && moved.ax !== undefined, !!moved && !onBox(moved, callBox), !!forced && forced.ax !== undefined], [true, true, true]);
+    const roadsCs = fs.readFileSync(path.join(csDir, "Systems", "PanoramaRoads.cs"), "utf8"), paintCs = fs.readFileSync(path.join(csDir, "Systems", "PosterPaint.cs"), "utf8");
+    const num = (src, name) => { const m = src.match(new RegExp("\\b" + name + "\\s*=\\s*([0-9.]+)f?[,;]")); return m ? Number(m[1]) : null; };
+    eq("T-pano.18 the road line kinds, road kinds and path limits equal C# (PanoramaPasses, PanoramaRoads, PosterPaint)",
+      [csInt("LineRoad"), csInt("LineBox"), num(roadsCs, "KindSmall"), num(roadsCs, "KindMajor"), num(roadsCs, "KindHighway"), num(roadsCs, "KindAccess"),
+        num(paintCs, "PathStepTurn"), num(paintCs, "PathTotalTurn"), num(paintCs, "PathMaxAngle"), num(roadsCs, "SketchTrackEm")],
+      [BIND.TRAIL_MAP_PANO_LINE.Road, BIND.TRAIL_MAP_PANO_LINE.Box, BIND.TRAIL_MAP_ROAD_KIND.Small, BIND.TRAIL_MAP_ROAD_KIND.Major, BIND.TRAIL_MAP_ROAD_KIND.Highway,
+        BIND.TRAIL_MAP_ROAD_KIND.Access, TM.PANO_PATH_STEP_TURN, TM.PANO_PATH_TOTAL_TURN, TM.PANO_PATH_MAX_ANGLE, TM.PANO_ROAD_TRACK_EM]);
+    eq("T-pano.19 the glyph and tag sizes in the CSS equal the placer's (a trail name along its line, a road name, a highway tag)",
+      [remOf("panoGlyphTrail"), remOf("panoGlyphRoad"), remOf("panoTag")], [TM.PANO_NAME_REM, TM.PANO_ROAD_REM, TM.PANO_TAG_REM]);
   }
 
   // T-life: 1.1 hub life (DESIGN-HUB-LIFE.md): the skier levels (H-B) and the Today card (H-C) rules, hubRules.ts.

@@ -169,10 +169,12 @@ namespace PanoramaBatch
                 w.Buildings.Add(new PanoBuilding { X = b.X, Z = b.Z, W = b.W, D = b.D, H = b.H, AngleDeg = b.AngleDeg, Lodge = b.Kind == "lodge" ? 1 : 0 });
             foreach (RoadIn rd in s.Roads)
             {
-                // the snapshot's record (PanoramaSystem.SnapshotJob): n, width, highway, then n x (x, y, z)
+                // the snapshot's record (PanoramaSystem.SnapshotJob after PanoramaRoads.SelectRoads; Scene.SelectRoads): n, width, kind, name,
+                // then n x (x, y, z)
                 w.RoadPts.Add(rd.Pts.Length);
                 w.RoadPts.Add(rd.WidthM);
-                w.RoadPts.Add(rd.Highway ? 1f : 0f);
+                w.RoadPts.Add(rd.Kind);
+                w.RoadPts.Add(rd.Name);
                 foreach (float3 q in rd.Pts)
                 {
                     w.RoadPts.Add(q.x);
