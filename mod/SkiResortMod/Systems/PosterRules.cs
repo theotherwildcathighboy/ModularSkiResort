@@ -237,7 +237,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>Floats per command; op first.</summary>
         public const int Stride = 14;
-        public const int OpRect = 1, OpText = 2, OpMark = 3, OpLine = 4, OpDisc = 5, OpTri = 6;
+        public const int OpRect = 1, OpText = 2, OpMark = 3, OpLine = 4, OpDisc = 5, OpTri = 6, OpGrain = 7;
         /// <summary>Text alignment against x: the left end, the center, the right end.</summary>
         public const int AlignLeft = 0, AlignCenter = 1, AlignRight = 2;
 
@@ -346,7 +346,7 @@ namespace SkiResortMod.Systems
         public const float TitleShare = 0.75f, StatsShare = 1f, KeyShare = 0.8f, LiftsShare = 1.45f;
         /// <summary>T352e: with the title on the painting the title column is narrow (it holds the season head and the safety line) and the
         /// others take the room (the shares still sum to 4).</summary>
-        public const float CartTitleShare = 0.5f, CartStatsShare = 1.05f, CartKeyShare = 0.85f, CartLiftsShare = 1.6f;
+        public const float CartTitleShare = 0f, CartStatsShare = 1.15f, CartKeyShare = 0.95f, CartLiftsShare = 1.9f;
 
         /// <summary>T352a: the lift table's column shares (name, type, length, ride, capacity; they sum to 1). Two sub-columns give the
         /// type text more room (it carries the seat count).</summary>
@@ -357,14 +357,14 @@ namespace SkiResortMod.Systems
         {
             float k = w / (float)PosterW;
             var b = new BandLayout { K = k, Margin = 56f * k, Gutter = 72f * k };
-            b.ColW = (w - 2f * b.Margin - 3f * b.Gutter) / 4f;   // one share unit = the stats column
+            b.ColW = (w - 2f * b.Margin - (cartouche ? 2f : 3f) * b.Gutter) / 4f;   // one share unit = the stats column (no title column with the cartouche)
             b.TitleW = b.ColW * (cartouche ? CartTitleShare : TitleShare);
             float statsW = b.ColW * (cartouche ? CartStatsShare : StatsShare);
             b.KeyW = b.ColW * (cartouche ? CartKeyShare : KeyShare);
             b.LiftsW = b.ColW * (cartouche ? CartLiftsShare : LiftsShare);
             b.StatsW = statsW;
             b.TitleX = b.Margin;
-            b.StatsX = b.TitleX + b.TitleW + b.Gutter;
+            b.StatsX = b.TitleX + b.TitleW + (cartouche ? 0f : b.Gutter);
             b.KeyX = b.StatsX + statsW + b.Gutter;
             b.LiftsX = b.KeyX + b.KeyW + b.Gutter;
             b.SectionPx = 30f * k;
@@ -393,7 +393,7 @@ namespace SkiResortMod.Systems
             BandLayout b = MetricsOf(w, cartouche);
             b.TitleH = b.HeadH + b.TitlePx * 0.78f + b.SubtitlePx * 1.45f + b.BodyPx * 2.2f + b.BodyPx * 0.3f;   // T352e: the season head over the three lines
             b.StatsH = b.HeadH + b.ShareH + b.StatGap + 2f * b.StatRowH + b.StatGap * 0.8f;
-            b.KeyH = b.HeadH + b.RowH * (f.Key.Count + 1 + f.Services.Count);
+            b.KeyH = b.HeadH + b.RowH * (f.Key.Count + 1 + f.Services.Count + 1);   // T352e: + the safety line (under the key when the title is on the painting)
             float baseH = math.max(b.TitleH, math.max(b.StatsH, b.KeyH));
             int n = f.Lifts.Count, perBase = LiftRowsIn(b, baseH);
             if (n <= perBase)
@@ -649,7 +649,7 @@ namespace SkiResortMod.Systems
         /// that is free (CartoucheFree); false when no corner is free (the band carries the title then) and nothing is drawn. The reserved
         /// box is the plate, so no name is placed over it.</summary>
         public static bool Cartouche(List<float> cmd, List<string> strings, string area, string title, string season, int w, int paintH, float[] horizon,
-            float[] lines, float[] spots, float4 compass, out float4 box)
+            float[] resort, float[] lines, float[] spots, float4 compass, out float4 box)
         {
             box = default;
             Lettering lt = LetteringOf(paintH);
@@ -659,7 +659,7 @@ namespace SkiResortMod.Systems
                 CartoucheLayout c = CartoucheLayoutOf(area, title, season, w, paintH, scale);
                 if (!CartoucheFree(inset, inset, c.W, c.H, w, paintH, horizon, lines, spots, compass, lt))
                     continue;
-                DrawCartouche(cmd, strings, area, title, season, c, inset, inset, horizon, paintH);
+                DrawCartouche(cmd, strings, area, title, season, c, inset, inset, resort, paintH);
                 box = new float4(inset, inset, c.W, c.H);
                 return true;
             }
@@ -667,7 +667,7 @@ namespace SkiResortMod.Systems
         }
 
         private static void DrawCartouche(List<float> cmd, List<string> strings, string area, string title, string season, CartoucheLayout c, float x0, float y0,
-            float[] horizon, int paintH)
+            float[] resort, int paintH)
         {
             float k = c.K, x1 = x0 + c.W, y1 = y0 + c.H;
             Rect(cmd, x0, y0, x1, y1, PanoPaper, 0.9f);
@@ -677,7 +677,7 @@ namespace SkiResortMod.Systems
             float y = y0 + c.Pad;
             Text(cmd, AddString(strings, area), cx, y + c.Name * 0.8f, innerW, c.Name, PosterText.WeightBold, AlignCenter, Ink);
             y += c.Name * 1.0f + c.Name * 0.12f;
-            Emblem(cmd, horizon, paintH, x0 + c.PadX, x1 - c.PadX, y + c.Emblem, c.Emblem, math.max(1f, 2.4f * k));
+            Emblem(cmd, resort, paintH, x0 + c.PadX, x1 - c.PadX, y + c.Emblem, c.Emblem, math.max(1f, 2.4f * k));
             y += c.Emblem + c.Name * 0.1f;
             if (!string.IsNullOrEmpty(title))
                 Text(cmd, AddString(strings, title), cx, y + c.Sub * 0.92f, innerW, c.Sub, DisplayWeight, AlignCenter, BandDim, track: 0.04f);
@@ -687,21 +687,52 @@ namespace SkiResortMod.Systems
                     track: 0.14f);
         }
 
-        /// <summary>The resort's skyline as a silhouette in the accent ink, from the skyline bins: a paler range behind (the same skyline
-        /// shifted and lower) and the skyline in front, as columns of 2 to 3 px between x0 and x1 standing on baseline y, at most
-        /// <paramref name="hMax"/> high (the lowest ground stands at a fifth of it), over a thin base rule. <paramref name="ground"/> is the
-        /// value of a bin with no ground (the painting's height).</summary>
-        public static void Emblem(List<float> cmd, float[] horizon, float ground, float x0, float x1, float baseY, float hMax, float rule)
+        /// <summary>T352e review: which emblem the cartouche draws, one constant until the choice is made. 0: the ski mountain's silhouette as a
+        /// solid in the accent ink. 1: the same outline as a fine line over a light fill. (A field, so the host's renders can pick either.)</summary>
+        public static int EmblemStyle = 0;
+
+        /// <summary>The ski mountain's own top outline in the painting, per bin: the highest row of terrain the resort itself covers (the main
+        /// height grid, not the distant backdrop; h = none in the bin). Pure: the export (the paint thread, before Depth is released) and the
+        /// host run it. <paramref name="depth"/> is the march's depth by pixel index, <paramref name="beyond"/> the backdrop's start.</summary>
+        public static float[] ResortBins(float[] sky, int w, int h, Func<int, float> depth, float beyond)
         {
-            if (horizon == null || horizon.Length < 2 || x1 <= x0)
+            var top = new float[HorizonBinCount];
+            for (int b = 0; b < top.Length; b++)
+                top[b] = h;
+            if (sky == null || depth == null || w <= 0 || h <= 0 || sky.Length < w)
+                return top;
+            for (int x = 0; x < w; x++)
+            {
+                int y = (int)math.min(sky[x], h);
+                while (y < h)
+                {
+                    float d = depth(y * w + x);
+                    if (!PanoramaRules.IsSky(d) && d <= beyond)
+                        break;
+                    y++;
+                }
+                if (y >= h)
+                    continue;
+                int bin = math.min(top.Length - 1, (int)((long)x * top.Length / w));
+                top[bin] = math.min(top[bin], y);
+            }
+            return top;
+        }
+
+        /// <summary>The ski mountain's silhouette as the cartouche's emblem (accent ink), from the resort bins: the highest outline stands the
+        /// full box height and the lowest at a twentieth of it, so peaks read as peaks. Columns of about 2.5 px between x0 and x1 on baseline
+        /// y over a thin base rule. <paramref name="ground"/> is the value of a bin with no resort terrain (the painting's height).</summary>
+        public static void Emblem(List<float> cmd, float[] resort, float ground, float x0, float x1, float baseY, float hMax, float rule)
+        {
+            if (resort == null || resort.Length < 2 || x1 <= x0)
                 return;
-            int n = horizon.Length;
+            int n = resort.Length;
             float lo = float.MaxValue, hi = float.MinValue;
             for (int b = 0; b < n; b++)
-                if (horizon[b] < ground)
+                if (resort[b] < ground)
                 {
-                    lo = math.min(lo, horizon[b]);
-                    hi = math.max(hi, horizon[b]);
+                    lo = math.min(lo, resort[b]);
+                    hi = math.max(hi, resort[b]);
                 }
             if (hi < lo)
             {
@@ -711,23 +742,28 @@ namespace SkiResortMod.Systems
             float range = math.max(1f, hi - lo);
             int cols = math.max(8, (int)((x1 - x0) / 2.5f));
             float cw = (x1 - x0) / cols;
-            for (int layer = 0; layer < 2; layer++)
+            var hs = new float[cols];
+            for (int i = 0; i < cols; i++)
             {
-                var hs = new float[cols];
-                for (int i = 0; i < cols; i++)
-                {
-                    float u = (i + 0.5f) / cols * n - 0.5f + (layer == 0 ? 0.11f * n : 0f);
-                    u = layer == 0 ? math.abs(((u % (2f * n)) + 2f * n) % (2f * n) - n) : u;   // the back range: the skyline mirrored and shifted
-                    int b0 = math.clamp((int)math.floor(u), 0, n - 1), b1 = math.min(n - 1, b0 + 1);
-                    float top = math.lerp(math.min(horizon[b0], ground), math.min(horizon[b1], ground), math.saturate(u - b0));
-                    hs[i] = 0.12f + 0.88f * math.saturate((hi - top) / range);
-                }
-                for (int i = 0; i < cols; i++)
-                {
-                    float h = (hs[math.max(0, i - 1)] + hs[i] * 2f + hs[math.min(cols - 1, i + 1)]) * 0.25f * hMax * (layer == 0 ? 0.78f : 1f);
-                    Rect(cmd, x0 + i * cw, baseY - h, x0 + (i + 1) * cw, baseY, Accent, layer == 0 ? 0.32f : 1f);
-                }
+                float u = (i + 0.5f) / cols * n - 0.5f;
+                int b0 = math.clamp((int)math.floor(u), 0, n - 1), b1 = math.min(n - 1, b0 + 1);
+                float top = math.lerp(math.min(resort[b0], hi), math.min(resort[b1], hi), math.saturate(u - b0));
+                hs[i] = 0.05f + 0.95f * math.saturate((hi - top) / range);
             }
+            var hp = new float[cols];
+            for (int i = 0; i < cols; i++)
+                hp[i] = (hs[math.max(0, i - 1)] + hs[i] * 2f + hs[math.min(cols - 1, i + 1)]) * 0.25f * hMax;
+            if (EmblemStyle == 1)
+            {
+                for (int i = 0; i < cols; i++)
+                    Rect(cmd, x0 + i * cw, baseY - hp[i], x0 + (i + 1) * cw, baseY, Accent, 0.16f);
+                float lw = math.max(1.4f, rule * 0.9f);
+                for (int i = 0; i + 1 < cols; i++)
+                    Line(cmd, x0 + (i + 0.5f) * cw, baseY - hp[i], x0 + (i + 1.5f) * cw, baseY - hp[i + 1], lw, Accent);
+            }
+            else
+                for (int i = 0; i < cols; i++)
+                    Rect(cmd, x0 + i * cw, baseY - hp[i], x0 + (i + 1) * cw, baseY, Accent);
             Rect(cmd, x0, baseY, x1, baseY + rule, Accent);
         }
 
@@ -759,26 +795,35 @@ namespace SkiResortMod.Systems
             reserved.Add(s.W - r); reserved.Add(0f); reserved.Add(r); reserved.Add(s.PaintH);
         }
 
-        /// <summary>A faint paper grain: short fibers (mostly a darker warm tone, some lighter), placed by a fixed hash so every export of
-        /// the same size draws the same sheet.</summary>
-        public static void Grain(List<float> cmd, float x0, float y0, float x1, float y1, float k)
+        /// <summary>A faint paper grain over a rectangle: ONE command (the painter job draws the fibers, so the main thread builds no list of
+        /// them). Short fibers, mostly a darker warm tone and some lighter, placed by a fixed hash: every export of the same size draws the
+        /// same sheet.</summary>
+        public static void Grain(List<float> cmd, float x0, float y0, float x1, float y1, float k) => Cmd(cmd, OpGrain, x0, y0, x1, y1, k);
+
+        /// <summary>The fibers of a grain rectangle (OpGrain).</summary>
+        public static int GrainCount(float x0, float y0, float x1, float y1) => (int)((x1 - x0) * (y1 - y0) / 1500f);
+
+        /// <summary>One fiber of the grain: the state advances; its two end points, width, color and alpha. Pure and allocation free (the painter
+        /// job and the host run it).</summary>
+        public static void GrainFiber(ref uint s, float x0, float y0, float x1, float y1, float k, out float2 a, out float2 b, out float width, out float3 rgb, out float alpha)
         {
-            int count = (int)((x1 - x0) * (y1 - y0) / 1500f);
-            uint s = 0x9E3779B9u;
-            for (int i = 0; i < count; i++)
-            {
-                s ^= s << 13; s ^= s >> 17; s ^= s << 5;
-                float fx = (s & 0xFFFFu) / 65536f;
-                s ^= s << 13; s ^= s >> 17; s ^= s << 5;
-                float fy = (s & 0xFFFFu) / 65536f, fa = ((s >> 16) & 0xFFFFu) / 65536f;
-                s ^= s << 13; s ^= s >> 17; s ^= s << 5;
-                float len = (3f + (s & 0xFFu) / 255f * 8f) * k, ang = fa * 3.14159f;
-                bool dark = ((s >> 8) & 0xFFu) < 180u;
-                float x = x0 + fx * (x1 - x0), y = y0 + fy * (y1 - y0);
-                float dx = math.cos(ang) * len * 0.5f, dy = math.sin(ang) * len * 0.5f;
-                Line(cmd, x - dx, y - dy, x + dx, y + dy, math.max(1f, 1.1f * k), dark ? GrainDark : GrainLight, dark ? 0.07f : 0.3f);
-            }
+            s ^= s << 13; s ^= s >> 17; s ^= s << 5;
+            float fx = (s & 0xFFFFu) / 65536f;
+            s ^= s << 13; s ^= s >> 17; s ^= s << 5;
+            float fy = (s & 0xFFFFu) / 65536f, fa = ((s >> 16) & 0xFFFFu) / 65536f;
+            s ^= s << 13; s ^= s >> 17; s ^= s << 5;
+            float len = (3f + (s & 0xFFu) / 255f * 8f) * k, ang = fa * 3.14159f;
+            bool dark = ((s >> 8) & 0xFFu) < 180u;
+            float x = x0 + fx * (x1 - x0), y = y0 + fy * (y1 - y0);
+            float dx = math.cos(ang) * len * 0.5f, dy = math.sin(ang) * len * 0.5f;
+            a = new float2(x - dx, y - dy);
+            b = new float2(x + dx, y + dy);
+            width = math.max(1f, 1.1f * k);
+            rgb = dark ? GrainDark : GrainLight;
+            alpha = dark ? 0.07f : 0.3f;
         }
+
+        public const uint GrainSeed = 0x9E3779B9u;
 
         /// <summary>A small pictogram of a stats cell (accent ink), centered at x, y, about s px: 0 summit (a peak), 1 base (a dot on a line),
         /// 2 vertical (a double arrow).</summary>
@@ -817,17 +862,17 @@ namespace SkiResortMod.Systems
 
             // 1) title column. The season line is its head (the accent ink with its bar); with the cartouche it sits over the safety line
             float ty = y0;
-            string head = !string.IsNullOrEmpty(f.Season) ? f.Season : cartouche ? f.Title : "";
-            if (head.Length > 0)
+            string head = !cartouche && !string.IsNullOrEmpty(f.Season) ? f.Season : "";
+            if (cartouche)
+            {
+                // no title column: the cartouche carries the name and the season; the safety line sits under the key (below)
+            }
+            else if (head.Length > 0)
             {
                 Head(cmd, strings, head, b, b.TitleX, y0, b.TitleW);
                 ty = y0 + b.HeadH;
             }
-            if (cartouche)
-            {
-                Text(cmd, AddString(strings, f.Safety), b.TitleX, ty + b.BodyPx * 0.9f, b.TitleW, b.BodyPx, PosterText.WeightBold, AlignLeft, Ink);
-            }
-            else
+            if (!cartouche)
             {
                 ty += b.TitlePx * 0.78f;
                 Text(cmd, AddString(strings, f.Area), b.TitleX, ty, b.TitleW, b.TitlePx, PosterText.WeightBold, AlignLeft, Ink);
@@ -886,6 +931,8 @@ namespace SkiResortMod.Systems
                 Text(cmd, AddString(strings, sv), b.KeyX, cy + b.BodyPx * 0.36f, b.KeyW, b.BodyPx, PosterText.WeightRegular, AlignLeft, Ink);
                 ky += b.RowH;
             }
+            if (cartouche)
+                Text(cmd, AddString(strings, f.Safety), b.KeyX, ky + b.RowH * 0.5f + b.BodyPx * 0.36f + b.RowH * 0.15f, b.KeyW, b.BodyPx, PosterText.WeightBold, AlignLeft, Ink);
 
             // 4) the lift table: name (accent), type, length, ride time, capacity; faint zebra rows; two sub-columns when the lifts need them
             float ly = y0;

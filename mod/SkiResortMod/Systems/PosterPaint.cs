@@ -858,6 +858,20 @@ namespace SkiResortMod.Systems
                         PosterText.AddDisc(ref Segs, new float2(a, b), c);
                         FillShapeAlpha(a - c, b - c, a + c, b + c, new float3(d, e, f), g);
                         break;
+                    case PosterRules.OpGrain:
+                    {
+                        // T352e: the paper's fibers, drawn here (a, b, c, d the rectangle, e the scale k)
+                        uint seed = PosterRules.GrainSeed;
+                        int count = PosterRules.GrainCount(a, b, c, d);
+                        for (int q = 0; q < count; q++)
+                        {
+                            PosterRules.GrainFiber(ref seed, a, b, c, d, e, out float2 g0, out float2 g1, out float gw, out float3 gc, out float ga);
+                            Segs.Clear();
+                            PosterText.AddStroke(ref Segs, g0, g1, gw);
+                            FillShapeAlpha(math.min(g0.x, g1.x) - gw, math.min(g0.y, g1.y) - gw, math.max(g0.x, g1.x) + gw, math.max(g0.y, g1.y) + gw, gc, ga);
+                        }
+                        break;
+                    }
                     case PosterRules.OpTri:
                         Segs.Clear();
                         PosterText.AddPoly(ref Segs, new float2(a, b), new float2(c, d), new float2(e, f), new float2(a, b));

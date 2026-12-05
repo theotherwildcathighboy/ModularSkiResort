@@ -200,6 +200,7 @@ namespace PanoramaBatch
         public sealed class Result
         {
             public int W, H, PaintH, BandH, Placed, Dropped, Missing;
+            public double MainMs;
             public double PaintMs, LetterMs, PngMs, FilterMs, SetupMs;
             public string Written;
             public byte[] Rgb, RefPng;
@@ -208,7 +209,7 @@ namespace PanoramaBatch
             /// <summary>T352e: the cartouche's box (when placed), the skyline bins it was judged on, and the compass box.</summary>
             public float4 Cartouche, Compass;
             public bool CartouchePlaced;
-            public float[] Horizon;
+            public float[] Horizon, Resort;
             public string Path;
         }
 
@@ -221,6 +222,9 @@ namespace PanoramaBatch
         }
 
         /// <summary>T352e: the skyline bins of a run (the game reads them from the Skyline pass's row before the buffer is released).</summary>
+        public static float[] ResortOf(PanoramaWork<HFloats, HColors, HItems<PanoTree>, HItems<PanoItem>, HItems<PanoContent>, HItems<PanoTrail>, HItems<PanoLift>, HItems<PanoBuilding>, HItems<PanoStation>, HItems<float2>> wk,
+            PanoramaState st, PosterRules.Size size) => PosterRules.ResortBins(Arr(wk.Sky), size.W, size.PaintH, i => wk.Depth.Get(i), st.V.DB + PanoramaRules.KeepM);
+
         public static float[] HorizonOf(PanoramaWork<HFloats, HColors, HItems<PanoTree>, HItems<PanoItem>, HItems<PanoContent>, HItems<PanoTrail>, HItems<PanoLift>, HItems<PanoBuilding>, HItems<PanoStation>, HItems<float2>> wk,
             PanoramaState st, PosterRules.Size size) => PosterRules.HorizonBins(Arr(wk.Sky), size.W, size.PaintH, st.SynthRidge != 0, i => wk.Depth.Get(i), st.V.DB + PanoramaRules.KeepM);
 
@@ -228,6 +232,8 @@ namespace PanoramaBatch
         /// and commands (PosterPaint over the game's fonts), the PNG.</summary>
         public static Result Render(Scene scene, HItems<byte> font, int choice, bool labels, int screenW, int screenH, string outPath, bool eu = false)
         {
+            if (Environment.GetEnvironmentVariable("PT_EMBLEM") == "1")
+                PosterRules.EmblemStyle = 1;   // T352e review: the line-drawing emblem
             var r = new Result();
             PosterRules.Facts fx = choice == PosterRules.SizePoster && labels ? FactsOf(scene, Field.Of(scene.Main, scene.Back), out _, out _) : null;
             PosterRules.Size size = PosterRules.SizeOf(choice, screenW, screenH, labels, fx != null ? PosterRules.BandHeight(fx) : PosterRules.PosterBandH);
@@ -287,7 +293,10 @@ namespace PanoramaBatch
             }
             float4 cbox = default, comp = default;
             bool cart = false;
-            float[] horizon = HorizonOf(wk, st, size);
+            float[] horizon = HorizonOf(wk, st, size), resort = ResortOf(wk, st, size);
+            if (Environment.GetEnvironmentVariable("PT_NOCART") == "1")
+                Array.Clear(horizon, 0, horizon.Length);   // T352e review: force the band-title fallback for a render
+            var mainSw = Stopwatch.StartNew();   // T352e review: the game builds only this on the main thread (the horizon bins come from the paint thread)
             if (labels)
             {
                 comp = PosterRules.Compass(cmd, strings, "N", size.W, st.V.AzDeg, lt.CompassPx);
@@ -304,7 +313,7 @@ namespace PanoramaBatch
                     fx.StatValue[1] = Height(baseM);
                     fx.StatValue[2] = Height(summitM - baseM);
                     // T352e: the title cartouche in the free sky corner, the band, the neatline
-                    cart = PosterRules.Cartouche(cmd, strings, !string.IsNullOrEmpty(fx.Area) ? fx.Area : "Ski area", "Trail map", fx.Season, size.W, size.PaintH, horizon,
+                    cart = PosterRules.Cartouche(cmd, strings, !string.IsNullOrEmpty(fx.Area) ? fx.Area : "Ski area", "Trail map", fx.Season, size.W, size.PaintH, horizon, resort,
                         Arr(wk.OvLines), Arr(wk.OvSpots), comp, out cbox);
                     if (cart)
                     {
@@ -314,6 +323,7 @@ namespace PanoramaBatch
                     PosterRules.Neatline(cmd, reserved, size);
                 }
             }
+            r.MainMs = mainSw.Elapsed.TotalMilliseconds;
             var text = HItems<int>.New();
             var str = HItems<int>.New();
             foreach (string sv in strings)
@@ -348,6 +358,7 @@ namespace PanoramaBatch
             r.Cartouche = cart ? cbox : default;
             r.CartouchePlaced = cart;
             r.Horizon = horizon;
+            r.Resort = resort;
             r.Compass = comp;
             if (Environment.GetEnvironmentVariable("PT_DEBUG_LINES") == "1")
             {
@@ -449,7 +460,7 @@ namespace PanoramaBatch
             var ground = new float[PosterRules.HorizonBinCount];
             for (int i = 0; i < ground.Length; i++)
                 ground[i] = 40f;
-            bool placed = PosterRules.Cartouche(cmd, strs, "Corwen", "Trail map", "Winter 2031-32", r.W, r.PaintH, ground, new float[0], new float[0], r.Compass, out _);
+            bool placed = PosterRules.Cartouche(cmd, strs, "Corwen", "Trail map", "Winter 2031-32", r.W, r.PaintH, ground, ground, new float[0], new float[0], r.Compass, out _);
             var cmd2 = new List<float>();
             var strs2 = new List<string>();
             var fx = new PosterRules.Facts { Area = "Corwen" };
@@ -464,10 +475,10 @@ namespace PanoramaBatch
             for (int i = 0; i < tall.Length; i++)
                 tall[i] = r.PaintH;
             var cmd4 = new List<float>();
-            bool free = PosterRules.Cartouche(cmd4, new List<string>(), "Corwen", "Trail map", "", r.W, r.PaintH, tall, new float[0], new float[0], r.Compass, out float4 fb);
+            bool free = PosterRules.Cartouche(cmd4, new List<string>(), "Corwen", "Trail map", "", r.W, r.PaintH, tall, tall, new float[0], new float[0], r.Compass, out float4 fb);
             var cmd5 = new List<float>();
             var line = new float[] { 0f, 0f, 2f, 40f / 4096f * 1000f, 200f / 2138f * 1000f, 1f, 60f / 4096f * 1000f, 220f / 2138f * 1000f, 1f };
-            bool blocked = PosterRules.Cartouche(cmd5, new List<string>(), "Corwen", "Trail map", "", r.W, r.PaintH, tall, line, new float[0], r.Compass, out _);
+            bool blocked = PosterRules.Cartouche(cmd5, new List<string>(), "Corwen", "Trail map", "", r.W, r.PaintH, tall, tall, line, new float[0], r.Compass, out _);
             check(free && fb.z > 0f && !blocked, "PT-cart", "open sky takes the cartouche; a trail line through the corner takes it away (the fallback follows)");
             // PT-neat: the neatline's three frames and four reserved edge strips
             var nc = new List<float>();
@@ -488,6 +499,32 @@ namespace PanoramaBatch
                 s3 = PosterRules.SeasonText("Winter {YEARS}", 2031, 8, 0.02f, 0.27f), s4 = PosterRules.SeasonText("Winter {YEARS}", 2099, 7, 0.917f, 1.17f), s5 = PosterRules.SeasonText("", 2031, 7, 0.9f, 1.1f);
             check(a == "Winter 2031-32" && s2 == "Winter 2031" && s3 == "Winter 2032" && s4 == "Winter 2099-00" && s5 == "", "PT-season",
                 $"the season line: a winter over the new year \"{a}\", a mid-year winter \"{s2}\", a winter early in the next year \"{s3}\", the century turn \"{s4}\", no format gives an empty line");
+        }
+
+        /// <summary>T352e review: what moving the grain into the painter job saved on the main thread: the old list (one Line command per fiber)
+        /// against the one command that stands now.</summary>
+        public static void GrainTimeInfo(Action<string> info)
+        {
+            double oldMs = 1e9, newMs = 1e9;
+            int n = 0;
+            for (int rep = 0; rep < 5; rep++)
+            {
+                var sw = Stopwatch.StartNew();
+                var cmd = new List<float>();
+                uint seed = PosterRules.GrainSeed;
+                n = PosterRules.GrainCount(0, 0, 4096, 464);
+                for (int i = 0; i < n; i++)
+                {
+                    PosterRules.GrainFiber(ref seed, 0, 0, 4096, 464, 1f, out float2 a, out float2 b, out float w, out float3 c, out float al);
+                    PosterRules.Line(cmd, a.x, a.y, b.x, b.y, w, c, al);
+                }
+                oldMs = Math.Min(oldMs, sw.Elapsed.TotalMilliseconds);
+                sw.Restart();
+                var one = new List<float>();
+                PosterRules.Grain(one, 0, 0, 4096, 464, 1f);
+                newMs = Math.Min(newMs, sw.Elapsed.TotalMilliseconds);
+            }
+            info($"PT-grain: the grain on the main thread, best of 5: {n} Line commands {oldMs:F3} ms before, one command {newMs:F4} ms now (the painter job draws the fibers)");
         }
 
         /// <summary>PT-cap (T352a): the lift table's capacity column. The shown rows' capacities add up to the Uphill capacity cell within
@@ -853,10 +890,13 @@ namespace PanoramaBatch
                 for (int k = 0; k + 8 < r.Placements.Count; k += PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.PlacedStride)
                     if ((int)r.Placements.Get(k) == 0 && r.Placements.Get(k + 8) > 0f)
                         wrapped++;
-                info($"export {tag} {c.Name}: {r.W} x {r.H} (painting {r.PaintH}, band {r.BandH}); names placed {r.Placed} ({wrapped} on two lines), dropped {r.Dropped}, missing characters {r.Missing}; " +
+                info($"export {tag} {c.Name}: {r.W} x {r.H} (painting {r.PaintH}, band {r.BandH}); names placed {r.Placed} ({wrapped} on two lines), dropped {r.Dropped}, missing characters {r.Missing}; main-thread commands (cartouche, band, neatline) {r.MainMs:F2} ms; " +
                      $"managed one thread: painting {r.PaintMs:F0} ms, lettering {r.LetterMs:F0} ms (setup {r.SetupMs:F2} ms), PNG {r.PngMs:F0} ms; painting buffers {r.PaintBytes / (1024f * 1024f):F0} MB; {path}");
                 if (c.Name == "poster")
+                {
                     CartoucheTests(tag, r, check, info);
+                    GrainTimeInfo(info);
+                }
                 byte[] png = File.ReadAllBytes(path);
                 byte[] back = Png.DecodeRgb(png, out int pw, out int ph);
                 check(Path.GetFullPath(r.Written) == Path.GetFullPath(path) && back != null && pw == r.W && ph == r.H && back.Length == r.W * r.H * 3, "PT-5", $"{tag} {c.Name}: the PNG reads back at {pw} x {ph} ({png.Length / 1024} KB; scanline filters {r.FilterMs:F0} ms)");
