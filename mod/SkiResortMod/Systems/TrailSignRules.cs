@@ -38,7 +38,10 @@
 // nudges and rings; a marker or a pole in a footprint goes. Settle is the system's re-plan debounce (one plan after the load's ratings
 // settle, not eight).
 // Determinism: trails in list order, junctions in TrailEditRules.FindJunctions order, then loose junctions in (trail, end, other trail)
-// order, then lift tops in list order; the same input gives the same spots.
+// order, then lift tops in list order; the same input gives the same spots. T338: the list order is the load's entity order, so the
+// system sorts its inputs first (CanonicalOrder, JunctionSignRules.PlanAll): the same city gives the same plan on every load.
+// Stations (T338): a signpost or a board on a lift station searches a clear spot like one by a lift line (it was dropped before: one of
+// the field test's unsigned decision points); Relocate also walks the exits' walls and, last, runs once more with relaxed clearances.
 // Pure: System, System.Collections.Generic, Unity.Mathematics. Linked into tests/TrailBatch (TB-S*).
 
 using System;
@@ -125,29 +128,38 @@ namespace SkiResortMod.Systems
         public int MovedForLifts, DroppedForLifts;
         /// <summary>T336: signposts and boards moved off a building, a prop or a tree trunk; signs dropped there.</summary>
         public int MovedForObstacles, DroppedForObstacles;
+        /// <summary>T338: signposts and boards moved off a lift station (they were dropped there before), signs dropped there; signposts
+        /// and boards that stand only by the relaxed clearances (Relocate's second pass).</summary>
+        public int MovedForStations, DroppedForStations, Relaxed;
+        /// <summary>T338: why a decision point's signpost found no spot (1-based decision -> the rejected candidates by cause), for the
+        /// [junction] line's unsigned list.</summary>
+        public readonly Dictionary<int, string> DropReasons = new Dictionary<int, string>();
 
         public void Clear()
         {
             Decisions.Clear();
-            MovedForLifts = DroppedForLifts = MovedForObstacles = DroppedForObstacles = 0;
+            DropReasons.Clear();
+            MovedForLifts = DroppedForLifts = MovedForObstacles = DroppedForObstacles = MovedForStations = DroppedForStations = Relaxed = 0;
         }
     }
 
-    /// <summary>T336: what an obstacle is. Buildings and props block a sign by their footprint plus a margin; a tree blocks only by its
-    /// trunk (a sign may stand under branches), and the gantry search prefers spots with no tree near.</summary>
-    public enum ObstacleKind : byte { Building = 0, Prop = 1, Tree = 2 }
+    /// <summary>T336: what an obstacle is. Buildings and props block a sign by their footprint plus a margin; a tree blocks by its trunk
+    /// (a T7 sign may stand under branches) and, for a gantry or a board, by its crown (T338); a net (a fence, a road, a path) by its
+    /// strip. The gantry search prefers spots with no tree near.</summary>
+    public enum ObstacleKind : byte { Building = 0, Prop = 1, Tree = 2, Net = 3 }
 
-    /// <summary>T336: one thing a sign must not stand in (never saved; the system reads it from the static object search tree before each
-    /// plan). A building or a prop: an oriented rectangle in plan (Center, unit Axis = its local x, Half extents). A tree: its trunk point
-    /// (Half zero).</summary>
+    /// <summary>T336: one thing a sign must not stand in (never saved; the system reads it from the static object and net search trees
+    /// before each plan). A building, a prop or a net piece: an oriented rectangle in plan (Center, unit Axis = its local x, Half extents).
+    /// A tree: its trunk point (Half zero) and its crown radius (Crown, T338: from the tree's bounds).</summary>
     public struct SignObstacle
     {
         public float2 Center;
         public float2 Axis;
         public float2 Half;
+        public float Crown;
         public ObstacleKind Kind;
 
-        /// <summary>Plan distance from <paramref name="p"/> to the footprint (0 inside).</summary>
+        /// <summary>Plan distance from <paramref name="p"/> to the footprint (0 inside; a tree: to the trunk).</summary>
         public float Distance(float2 p)
         {
             float2 d = p - Center;
@@ -156,48 +168,102 @@ namespace SkiResortMod.Systems
             return math.length(math.max(math.abs(local) - Half, 0f));
         }
 
-        /// <summary>The plan box the footprint covers: min x, min y, max x, max y.</summary>
+        /// <summary>T338: plan gap between the footprint (a tree: its trunk) and an oriented rectangle (center <paramref name="c"/>, unit
+        /// local x <paramref name="ax"/>, half extents <paramref name="h"/>): the largest separation over the four box axes (0 when they
+        /// overlap). A lower bound of the true distance (at most 30 % short corner to corner), so a check with it errs toward blocked.</summary>
+        public float GapToRect(float2 c, float2 ax, float2 h)
+        {
+            float2 oa = math.lengthsq(Axis) > 1e-6f ? Axis : new float2(1f, 0f);
+            float2 ob = new float2(-oa.y, oa.x);
+            float2 rb = new float2(-ax.y, ax.x);
+            float2 d = Center - c;
+            float g = 0f;
+            g = math.max(g, math.abs(math.dot(d, ax)) - (h.x + Half.x * math.abs(math.dot(oa, ax)) + Half.y * math.abs(math.dot(ob, ax))));
+            g = math.max(g, math.abs(math.dot(d, rb)) - (h.y + Half.x * math.abs(math.dot(oa, rb)) + Half.y * math.abs(math.dot(ob, rb))));
+            g = math.max(g, math.abs(math.dot(d, oa)) - (Half.x + h.x * math.abs(math.dot(ax, oa)) + h.y * math.abs(math.dot(rb, oa))));
+            g = math.max(g, math.abs(math.dot(d, ob)) - (Half.y + h.x * math.abs(math.dot(ax, ob)) + h.y * math.abs(math.dot(rb, ob))));
+            return g;
+        }
+
+        /// <summary>T338: plan distance from the rectangle to the crown's edge (negative = the crown reaches over it; a tree only).</summary>
+        public float CrownGap(float2 c, float2 ax, float2 h)
+        {
+            float2 d = Center - c;
+            float2 local = new float2(math.dot(d, ax), math.dot(d, new float2(-ax.y, ax.x)));
+            return math.length(math.max(math.abs(local) - h, 0f)) - Crown;
+        }
+
+        /// <summary>The plan box the footprint covers (a tree: its crown): min x, min y, max x, max y.</summary>
         public float4 Box()
         {
             float2 ax = math.lengthsq(Axis) > 1e-6f ? math.abs(Axis) : new float2(1f, 0f);
             float2 ext = new float2(ax.x * Half.x + ax.y * Half.y, ax.y * Half.x + ax.x * Half.y);
+            ext = math.max(ext, Crown);
             return new float4(Center - ext, Center + ext);
         }
     }
 
-    /// <summary>T336: the obstacles near the signs, in a CellM grid for the point queries of the plan (thousands of trees in a forest).</summary>
+    /// <summary>T338: the clearances a sign keeps from each obstacle kind (plan meters from the footprint's edge; a tree: from the
+    /// trunk).</summary>
+    public struct ObstacleClear
+    {
+        public float Building, Prop, Trunk, Net;
+
+        public ObstacleClear(float building, float prop, float trunk, float net)
+        {
+            Building = building;
+            Prop = prop;
+            Trunk = trunk;
+            Net = net;
+        }
+
+        public float Of(ObstacleKind k) => k == ObstacleKind.Building ? Building : k == ObstacleKind.Prop ? Prop : k == ObstacleKind.Tree ? Trunk : Net;
+
+        public float Max => math.max(math.max(Building, Prop), math.max(Trunk, Net));
+    }
+
+    /// <summary>T336: the obstacles near the signs, in a CellM grid for the queries of the plan (thousands of trees in a forest). The
+    /// answers do not depend on the order the obstacles were added (T338: the same city gives the same plan). One query at a time (the
+    /// visit stamps): a plan runs on one thread.</summary>
     public sealed class SignObstacles
     {
         public const float CellM = 16f;
         public readonly List<SignObstacle> Items = new List<SignObstacle>();
         private readonly Dictionary<long, List<int>> m_Cells = new Dictionary<long, List<int>>();
-        public int Buildings, Props, Trees;
+        private readonly List<int> m_Stamp = new List<int>();
+        private int m_Query;
+        public int Buildings, Props, Trees, Nets;
 
         public void Clear()
         {
             Items.Clear();
             m_Cells.Clear();
-            Buildings = Props = Trees = 0;
+            m_Stamp.Clear();
+            m_Query = 0;
+            Buildings = Props = Trees = Nets = 0;
         }
 
         private static long KeyOf(int x, int y) => ((long)x << 32) ^ (uint)y;
 
         public void Add(SignObstacle o)
         {
-            if (!math.all(math.isfinite(o.Center)) || !math.all(math.isfinite(o.Half)))
+            if (!math.all(math.isfinite(o.Center)) || !math.all(math.isfinite(o.Half)) || !math.isfinite(o.Crown) || !math.all(math.isfinite(o.Axis)))
                 return;
-            int index = Items.Count;
-            Items.Add(o);
-            if (o.Kind == ObstacleKind.Building)
-                Buildings++;
-            else if (o.Kind == ObstacleKind.Prop)
-                Props++;
-            else
-                Trees++;
             float4 b = o.Box();
             int x0 = (int)math.floor(b.x / CellM), y0 = (int)math.floor(b.y / CellM), x1 = (int)math.floor(b.z / CellM), y1 = (int)math.floor(b.w / CellM);
             if ((long)(x1 - x0 + 1) * (y1 - y0 + 1) > 4096)
                 return;   // a guard: a footprint over 1 km across is no sign's obstacle
+            int index = Items.Count;
+            Items.Add(o);
+            m_Stamp.Add(0);
+            if (o.Kind == ObstacleKind.Building)
+                Buildings++;
+            else if (o.Kind == ObstacleKind.Prop)
+                Props++;
+            else if (o.Kind == ObstacleKind.Tree)
+                Trees++;
+            else
+                Nets++;
             for (int x = x0; x <= x1; x++)
                 for (int y = y0; y <= y1; y++)
                 {
@@ -208,13 +274,18 @@ namespace SkiResortMod.Systems
                 }
         }
 
-        /// <summary>A building closer than <paramref name="building"/>, a prop closer than <paramref name="prop"/> or a tree trunk closer
-        /// than <paramref name="trunk"/> (each from the footprint's edge).</summary>
-        public bool Blocked(float2 p, float building, float prop, float trunk)
+        /// <summary>The obstacles whose cells meet the plan box (min x, min y, max x, max y), each once.</summary>
+        private void Visit(float4 box, List<int> into)
         {
-            float r = math.max(building, math.max(prop, trunk));
-            int x0 = (int)math.floor((p.x - r) / CellM), y0 = (int)math.floor((p.y - r) / CellM);
-            int x1 = (int)math.floor((p.x + r) / CellM), y1 = (int)math.floor((p.y + r) / CellM);
+            into.Clear();
+            if (++m_Query == int.MaxValue)
+            {
+                for (int i = 0; i < m_Stamp.Count; i++)
+                    m_Stamp[i] = 0;
+                m_Query = 1;
+            }
+            int x0 = (int)math.floor(box.x / CellM), y0 = (int)math.floor(box.y / CellM);
+            int x1 = (int)math.floor(box.z / CellM), y1 = (int)math.floor(box.w / CellM);
             for (int x = x0; x <= x1; x++)
                 for (int y = y0; y <= y1; y++)
                 {
@@ -222,31 +293,77 @@ namespace SkiResortMod.Systems
                         continue;
                     foreach (int i in list)
                     {
-                        SignObstacle o = Items[i];
-                        float clear = o.Kind == ObstacleKind.Building ? building : o.Kind == ObstacleKind.Prop ? prop : trunk;
-                        if (o.Distance(p) < clear)
-                            return true;
+                        if (m_Stamp[i] == m_Query)
+                            continue;
+                        m_Stamp[i] = m_Query;
+                        into.Add(i);
                     }
                 }
+        }
+
+        private readonly List<int> m_Hits = new List<int>();
+
+        /// <summary>A building closer than <paramref name="building"/>, a prop closer than <paramref name="prop"/>, a tree trunk closer
+        /// than <paramref name="trunk"/> or a net closer than <paramref name="net"/> (each from the footprint's edge) to the point.</summary>
+        public bool Blocked(float2 p, float building, float prop, float trunk, float net = 0f) =>
+            BlockedRect(p, new float2(1f, 0f), float2.zero, new ObstacleClear(building, prop, trunk, net));
+
+        /// <summary>T338: an obstacle closer than its clearance to an oriented rectangle (a gantry's or a board's footprint: the beam's
+        /// length between the posts and the posts' depth), the whole area, not a few points.</summary>
+        public bool BlockedRect(float2 c, float2 ax, float2 half, ObstacleClear clear)
+        {
+            float r = clear.Max + math.cmax(half);
+            Visit(new float4(c - r, c + r), m_Hits);
+            foreach (int i in m_Hits)
+            {
+                SignObstacle o = Items[i];
+                float need = clear.Of(o.Kind);
+                if (need > 0f && o.GapToRect(c, ax, half) < need)
+                    return true;
+            }
             return false;
         }
 
-        /// <summary>The trees within <paramref name="r"/> of <paramref name="p"/> (a tree lies in one cell: counted once).</summary>
+        /// <summary>T338: the trees whose crown reaches within <paramref name="margin"/> of the rectangle (a gantry's blades: a crown over
+        /// them hides the sign; the field test's gantry 4 under a crown 7 m from its trunk).</summary>
+        public int CrownsOver(float2 c, float2 ax, float2 half, float margin)
+        {
+            float r = math.cmax(half) + margin + 20f;   // 20 m: the widest crown read
+            Visit(new float4(c - r, c + r), m_Hits);
+            int n = 0;
+            foreach (int i in m_Hits)
+            {
+                SignObstacle o = Items[i];
+                if (o.Kind == ObstacleKind.Tree && o.Crown > 0f && o.CrownGap(c, ax, half) < margin)
+                    n++;
+            }
+            return n;
+        }
+
+        /// <summary>T338: the tree trunks inside the rectangle (a reader's view corridor in front of a sign).</summary>
+        public int TrunksIn(float2 c, float2 ax, float2 half)
+        {
+            float r = math.cmax(half);
+            Visit(new float4(c - r, c + r), m_Hits);
+            int n = 0;
+            foreach (int i in m_Hits)
+            {
+                SignObstacle o = Items[i];
+                if (o.Kind == ObstacleKind.Tree && o.GapToRect(c, ax, half) <= 0f)
+                    n++;
+            }
+            return n;
+        }
+
+        /// <summary>The tree trunks within <paramref name="r"/> of <paramref name="p"/>.</summary>
         public int TreesNear(float2 p, float r)
         {
+            Visit(new float4(p - r, p + r), m_Hits);
             int n = 0;
             float r2 = r * r;
-            int x0 = (int)math.floor((p.x - r) / CellM), y0 = (int)math.floor((p.y - r) / CellM);
-            int x1 = (int)math.floor((p.x + r) / CellM), y1 = (int)math.floor((p.y + r) / CellM);
-            for (int x = x0; x <= x1; x++)
-                for (int y = y0; y <= y1; y++)
-                {
-                    if (!m_Cells.TryGetValue(KeyOf(x, y), out List<int> list))
-                        continue;
-                    foreach (int i in list)
-                        if (Items[i].Kind == ObstacleKind.Tree && math.distancesq(Items[i].Center, p) < r2)
-                            n++;
-                }
+            foreach (int i in m_Hits)
+                if (Items[i].Kind == ObstacleKind.Tree && math.distancesq(Items[i].Center, p) < r2)
+                    n++;
             return n;
         }
     }
@@ -286,7 +403,12 @@ namespace SkiResortMod.Systems
         public const float ObstacleClearM = 1.5f;     // T336: a signpost or a board from a building or a prop footprint
         public const float TrunkClearM = 1f;          // T336: from a tree trunk
         public const float SmallClearM = 0.5f;        // T336: a marker or a pole from a building or a prop footprint (it is dropped)
-        public const float ObstacleReachM = 60f;      // T336: the system reads obstacles this far around trail ends and lift stations
+        public const float ObstacleReachM = 60f;      // T336: the system reads obstacles this far around lift stations
+        public const float ObstacleBandM = 36f;       // T338: ... and this far outside every trail wall, its whole length (the field test's
+                                                      // gantry 8 stood 115 m from a trail end, its tree unread)
+        public const float NetClearM = 1f;            // T338: a signpost or a board from a net (a fence, a road, a path)
+        public const float ExitSearchM = 60f;         // T338: a blocked signpost walks each exit's walls this far down
+        public const float RelaxedLineClearM = 3f, RelaxedTowerClearM = 2.5f, RelaxedStationClearM = 11f;   // T338: Relocate's second pass
         public const int SettleChecks = 2;            // T336: re-plan once the input hash held for this many checks (the load churn)
         public const int MaxWaitChecks = 16;          // ... or this many checks after the first change (a long edit still gets signs)
         public const float PoleTowerClearM = 4f;      // a marker or a pole never stands this close to a lift tower or a line end
@@ -430,6 +552,88 @@ namespace SkiResortMod.Systems
             s.Planned = hash;
             s.Stable = s.Waited = 0;
             return true;
+        }
+
+        /// <summary>T338 (test slot 1: the unsigned decision points changed between loads of one city, (3, 4, 8) / (3, 4) / (4, 7)): the plan
+        /// reads its trails in list order (junction order, cluster order, decision numbers, which gantry takes a spot first), and the list
+        /// order is the entity order of the load. The canonical order sorts the trails by their geometry (CompareTrails), then by name, so
+        /// one city plans one way whatever order its entities load in. Returns order[new index] = old index.</summary>
+        public static int[] CanonicalOrder(IReadOnlyList<SignTrail> trails, IReadOnlyList<string> names)
+        {
+            int n = trails == null ? 0 : trails.Count;
+            var order = new int[n];
+            for (int i = 0; i < n; i++)
+                order[i] = i;
+            Array.Sort(order, (x, y) =>
+            {
+                int c = CompareTrails(trails[x], trails[y]);
+                if (c != 0)
+                    return c;
+                string nx = names != null && x < names.Count ? names[x] : null, ny = names != null && y < names.Count ? names[y] : null;
+                c = string.CompareOrdinal(nx, ny);
+                return c != 0 ? c : x.CompareTo(y);   // identical trails plan identically: the index tie-break changes nothing
+            });
+            return order;
+        }
+
+        /// <summary>T338: a total order on trails by geometry first (point count, every point and width in turn), then kind, flags, band and
+        /// grade. Exact float compares: the same city gives the same floats.</summary>
+        public static int CompareTrails(SignTrail a, SignTrail b)
+        {
+            TrailShape sa = a.Shape, sb = b.Shape;
+            int ca = sa == null ? -1 : sa.Count, cb = sb == null ? -1 : sb.Count;
+            if (ca < 0 || cb < 0)
+                return ca.CompareTo(cb);
+            int c;
+            // the start first (a cheap, nearly always decisive key), then the rest
+            if (ca > 0 && cb > 0 && (c = ComparePoints(sa.Pos[0], sb.Pos[0])) != 0)
+                return c;
+            if ((c = ca.CompareTo(cb)) != 0)
+                return c;
+            for (int k = 0; k < ca; k++)
+            {
+                if ((c = ComparePoints(sa.Pos[k], sb.Pos[k])) != 0)
+                    return c;
+                if ((c = sa.Width[k].CompareTo(sb.Width[k])) != 0)
+                    return c;
+            }
+            if ((c = a.Kind.CompareTo(b.Kind)) != 0)
+                return c;
+            if ((c = a.Flags.CompareTo(b.Flags)) != 0)
+                return c;
+            if ((c = a.Band.CompareTo(b.Band)) != 0)
+                return c;
+            return a.GradePct.CompareTo(b.GradePct);
+        }
+
+        /// <summary>T338: x, then y.</summary>
+        public static int ComparePoints(float2 a, float2 b)
+        {
+            int c = a.x.CompareTo(b.x);
+            return c != 0 ? c : a.y.CompareTo(b.y);
+        }
+
+        /// <summary>T338: a lift-line chord by its four numbers in turn.</summary>
+        public static int CompareLines(float4 a, float4 b)
+        {
+            int c = a.x.CompareTo(b.x);
+            if (c != 0)
+                return c;
+            if ((c = a.y.CompareTo(b.y)) != 0)
+                return c;
+            if ((c = a.z.CompareTo(b.z)) != 0)
+                return c;
+            return a.w.CompareTo(b.w);
+        }
+
+        /// <summary>T338: <paramref name="list"/> reordered so item i is the old item order[i].</summary>
+        public static void Permute<T>(List<T> list, int[] order)
+        {
+            if (list == null || order == null || list.Count != order.Length)
+                return;
+            var copy = list.ToArray();
+            for (int i = 0; i < order.Length; i++)
+                list[i] = copy[order[i]];
         }
 
         /// <summary>Plan with the obstacles (T336, null = none): a signpost or a board within ObstacleClearM of a building or a prop footprint,
@@ -727,51 +931,73 @@ namespace SkiResortMod.Systems
                 }
             }
 
-            // ---- stations: nothing stands on a lift station
-            for (int i = 0; i < n; i++)
-                spots[i].RemoveAll(s => NearStation(s.Pos, stations));
-
-            // ---- lift lines (T324): a signpost or a board moves off a line; none of them stands by a tower
+            // ---- stations, lift lines (T324) and obstacles (T336): a signpost on a lift station, a signpost or a board by a line or in a
+            // building, a prop, a tree trunk or a net searches a clear spot (a board at a station goes: the station is the landmark) (Relocate: along its approach on both walls first; T338: a station no
+            // longer drops it, and a second pass relaxes the clearances), a marker or a pole there goes
             var boxes = new float4[n];   // min x, min y, max x, max y, padded by half the widest width
             for (int i = 0; i < n; i++)
                 boxes[i] = BoxOf(shapes[i]);
-            // T336: and none in a building, a prop or a tree trunk (obstacles); a blocked signpost or board searches a clear spot
-            // (Relocate: along its approach on both walls first), a blocked marker or pole goes
-            if ((lines != null && lines.Count > 0) || obstacles != null)
+            var keep = new Keep { Lines = lines, Stations = stations, Shapes = shapes, Arcs = arcs, Lens = lens, Boxes = boxes, Obstacles = obstacles };
+            for (int i = 0; i < n; i++)
             {
-                var keep = new Keep { Lines = lines, Stations = stations, Shapes = shapes, Arcs = arcs, Lens = lens, Boxes = boxes, Obstacles = obstacles };
-                for (int i = 0; i < n; i++)
+                List<SignSpot> list = spots[i];
+                for (int k = list.Count - 1; k >= 0; k--)
                 {
-                    List<SignSpot> list = spots[i];
-                    for (int k = list.Count - 1; k >= 0; k--)
+                    SignSpot s = list[k];
+                    bool post = s.Kind == SignKind.Signpost || s.Kind == SignKind.Board;
+                    bool byStation = NearStation(s.Pos, stations, StationClearM);
+                    bool byLine = post ? NearLine(s.Pos, lines, SignLineClearM) : NearLineEnd(s.Pos, lines, PoleTowerClearM);
+                    bool byObstacle = obstacles != null && (post ? obstacles.Blocked(s.Pos, ObstacleClearM, ObstacleClearM, TrunkClearM, NetClearM)
+                                                                 : obstacles.Blocked(s.Pos, SmallClearM, SmallClearM, 0f, SmallClearM));
+                    if (!byStation && !byLine && !byObstacle)
+                        continue;
+                    if (byStation && s.Kind == SignKind.Board)
                     {
-                        SignSpot s = list[k];
-                        bool post = s.Kind == SignKind.Signpost || s.Kind == SignKind.Board;
-                        bool byLine = post ? NearLine(s.Pos, lines, SignLineClearM) : NearLineEnd(s.Pos, lines, PoleTowerClearM);
-                        bool byObstacle = obstacles != null && (post ? obstacles.Blocked(s.Pos, ObstacleClearM, ObstacleClearM, TrunkClearM)
-                                                                     : obstacles.Blocked(s.Pos, SmallClearM, SmallClearM, 0f));
-                        if (!byLine && !byObstacle)
-                            continue;
-                        SignDecision d = s.Decision > 0 && s.Decision <= dps.Count ? dps[s.Decision - 1] : null;
-                        bool moved = post && Relocate(ref s, keep, d);
-                        if (moved)
-                            list[k] = s;
-                        else
-                            list.RemoveAt(k);
-                        if (report == null)
-                            continue;
-                        if (byLine)
-                        {
-                            if (moved)
-                                report.MovedForLifts++;
-                            else
-                                report.DroppedForLifts++;
-                        }
-                        else if (moved)
-                            report.MovedForObstacles++;
-                        else
-                            report.DroppedForObstacles++;
+                        list.RemoveAt(k);   // a trail bottom at a lift station: the station is the landmark (TB-SG10c), no board
+                        continue;
                     }
+                    SignDecision d = s.Decision > 0 && s.Decision <= dps.Count ? dps[s.Decision - 1] : null;
+                    bool moved = false, relaxed = false;
+                    if (post)
+                    {
+                        keep.ResetRejects();
+                        keep.Relax = false;
+                        moved = Relocate(ref s, keep, d);
+                        if (!moved)
+                        {
+                            keep.Relax = true;
+                            moved = relaxed = Relocate(ref s, keep, d);
+                            keep.Relax = false;
+                        }
+                    }
+                    if (moved)
+                        list[k] = s;
+                    else
+                        list.RemoveAt(k);
+                    if (report == null)
+                        continue;
+                    if (relaxed)
+                        report.Relaxed++;
+                    if (!moved && post && s.Kind == SignKind.Signpost && s.Decision > 0)
+                        report.DropReasons[s.Decision] = keep.RejectText();
+                    if (byStation)
+                    {
+                        if (moved)
+                            report.MovedForStations++;
+                        else
+                            report.DroppedForStations++;
+                    }
+                    else if (byLine)
+                    {
+                        if (moved)
+                            report.MovedForLifts++;
+                        else
+                            report.DroppedForLifts++;
+                    }
+                    else if (moved)
+                        report.MovedForObstacles++;
+                    else
+                        report.DroppedForObstacles++;
                 }
             }
 
@@ -795,8 +1021,9 @@ namespace SkiResortMod.Systems
                         if (spots[i].Count >= MaxSpotsPerTrail)
                             break;
                         float2 p = c + Left(d) * (side == 0 ? 1f : -1f) * (0.5f * w + PoleOffsetM);
-                        if (NearStation(p, stations) || NearAny(p, fixedSigns, PoleClearM) || InsideOther(p, shapes, boxes, i) ||
-                            NearLineEnd(p, lines, PoleTowerClearM))
+                        if (NearStation(p, stations, StationClearM) || NearAny(p, fixedSigns, PoleClearM) || InsideOther(p, shapes, boxes, i, 0.5f) ||
+                            NearLineEnd(p, lines, PoleTowerClearM) ||
+                            (obstacles != null && obstacles.Blocked(p, SmallClearM, SmallClearM, 0f, SmallClearM)))   // T338: not in a fence or a prop
                             continue;
                         Add(spots[i], SignKind.Pole, style, p, YawOf(-d), i);
                     }
@@ -992,7 +1219,8 @@ namespace SkiResortMod.Systems
             return false;
         }
 
-        /// <summary>What the keep-clear search reads (T324 lift lines, T336 obstacles).</summary>
+        /// <summary>What the keep-clear search reads (T324 lift lines, T336 obstacles) and, T338, how strict it is and why candidates
+        /// failed (for the unsigned decision's log reason).</summary>
         private sealed class Keep
         {
             public IReadOnlyList<float4> Lines;
@@ -1002,14 +1230,25 @@ namespace SkiResortMod.Systems
             public float[] Lens;
             public float4[] Boxes;
             public SignObstacles Obstacles;
+            /// <summary>T338: the second pass (Relaxed* clearances).</summary>
+            public bool Relax;
+            public int Tried, ByLine, ByTower, ByStation, ByTrail, ByObstacle;
+
+            public void ResetRejects() => Tried = ByLine = ByTower = ByStation = ByTrail = ByObstacle = 0;
+
+            public string RejectText() =>
+                $"{Tried} spot(s) tried: {ByLine} by a lift line, {ByTower} by a tower, {ByStation} on a station, {ByTrail} in a trail, {ByObstacle} in an obstacle";
         }
 
         /// <summary>Finds a blocked signpost or board a clear spot (clear of every lift line, tower, station, trail and obstacle; SpotClear).
         /// T336 (import slot: 2 of 10 decision points ended with no sign): a signpost with an approach first walks its approach
         /// ApproachSearchSteps x LiftNudgeM up and down from the setback (never past the fork), its own wall first, then the other wall, at
         /// the approach's frame (facing uphill); a trail-bottom board walks its trail up from the end on both walls. Then, for every kind,
-        /// the T324 nudges: LiftNudgeM steps along its facing (+-12 m), sideways (+-8 m), then rings of 6, 10 and 14 m. False when none is
-        /// clear (the sign goes).</summary>
+        /// the T324 nudges: LiftNudgeM steps along its facing (+-12 m), sideways (+-8 m), then rings of 6, 10 and 14 m. T338 (test slot 1:
+        /// 2-3 decision points with no sign, a lift top's signpost dropped on its station): a signpost then walks each exit's walls
+        /// ExitSearchM down from where the exit leaves (the lift-top case: every exit is a way the reader may take), at the wall and
+        /// 3 m farther out, and last rings of 20, 26 and 32 m. The caller runs it twice: the strict clearances, then the relaxed ones
+        /// (Keep.Relax). False when none is clear (the sign goes).</summary>
         private static bool Relocate(ref SignSpot s, Keep k, SignDecision d)
         {
             if (s.Kind == SignKind.Signpost && d != null && d.Approach >= 0 && d.Approach < k.Shapes.Length && k.Shapes[d.Approach] != null)
@@ -1052,17 +1291,41 @@ namespace SkiResortMod.Systems
             float2 face = new float2(math.sin(s.Yaw), math.cos(s.Yaw));   // toward the reader (uphill on a trail)
             float2 lat = Left(face);
             float2 from = s.Pos;
+            float yaw0 = s.Yaw;
             for (int j = 1; j <= 6; j++)
-                if (TryAt(ref s, from + face * (LiftNudgeM * Seq(j)), s.Yaw, k))    // +4, -4, +8, -8, +12, -12
+                if (TryAt(ref s, from + face * (LiftNudgeM * Seq(j)), yaw0, k))    // +4, -4, +8, -8, +12, -12
                     return true;
             for (int j = 1; j <= 4; j++)
-                if (TryAt(ref s, from + lat * (LiftNudgeM * Seq(j)), s.Yaw, k))     // +4, -4, +8, -8 sideways
+                if (TryAt(ref s, from + lat * (LiftNudgeM * Seq(j)), yaw0, k))     // +4, -4, +8, -8 sideways
                     return true;
             foreach (float r in new[] { 6f, 10f, 14f })
                 for (int j = 0; j < 8; j++)
                 {
                     float ang = j * (math.PI / 4f);
-                    if (TryAt(ref s, from + r * new float2(math.cos(ang), math.sin(ang)), s.Yaw, k))
+                    if (TryAt(ref s, from + r * new float2(math.cos(ang), math.sin(ang)), yaw0, k))
+                        return true;
+                }
+            // T338: each exit's walls, from where it leaves down ExitSearchM (facing back up the exit, toward the decision point)
+            if (s.Kind == SignKind.Signpost && d != null)
+                for (int x = 0; x < d.Exits.Count; x++)
+                {
+                    int e = d.Exits[x];
+                    if (e < 0 || e >= k.Shapes.Length || k.Shapes[e] == null)
+                        continue;
+                    for (float at = d.ExitArcs[x] + LiftNudgeM; at <= Math.Min(k.Lens[e], d.ExitArcs[x] + ExitSearchM); at += LiftNudgeM)
+                    {
+                        Frame(k.Shapes[e], k.Arcs[e], at, out float2 p, out float2 dir, out float wd);
+                        for (int g = 0; g < 2; g++)
+                            for (int w = 0; w < 2; w++)
+                                if (TryAt(ref s, p + Left(dir) * (w == 0 ? 1f : -1f) * (0.5f * wd + WallOffsetM + 3f * g), YawOf(-dir), k))
+                                    return true;
+                    }
+                }
+            foreach (float r in new[] { 20f, 26f, 32f })
+                for (int j = 0; j < 12; j++)
+                {
+                    float ang = j * (math.PI / 6f);
+                    if (TryAt(ref s, from + r * new float2(math.cos(ang), math.sin(ang)), yaw0, k))
                         return true;
                 }
             return false;
@@ -1081,18 +1344,49 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>A signpost or board spot clear of the lift lines (SignLineClearM), the towers (PoleTowerClearM), the stations, every trail
-        /// and the obstacles (ObstacleClearM, TrunkClearM).</summary>
-        private static bool SpotClear(float2 p, Keep k) =>
-            math.all(math.isfinite(p)) && !NearLine(p, k.Lines, SignLineClearM) && !NearLineEnd(p, k.Lines, PoleTowerClearM) &&
-            !NearStation(p, k.Stations) && !InsideOther(p, k.Shapes, k.Boxes, -1) &&
-            (k.Obstacles == null || !k.Obstacles.Blocked(p, ObstacleClearM, ObstacleClearM, TrunkClearM));
+        /// and the obstacles (ObstacleClearM, TrunkClearM, NetClearM); T338: the Relaxed* values on the second pass. Counts the first
+        /// cause of each rejection.</summary>
+        private static bool SpotClear(float2 p, Keep k)
+        {
+            k.Tried++;
+            if (!math.all(math.isfinite(p)))
+                return false;
+            bool r = k.Relax;
+            if (NearLine(p, k.Lines, r ? RelaxedLineClearM : SignLineClearM))
+            {
+                k.ByLine++;
+                return false;
+            }
+            if (NearLineEnd(p, k.Lines, r ? RelaxedTowerClearM : PoleTowerClearM))
+            {
+                k.ByTower++;
+                return false;
+            }
+            if (NearStation(p, k.Stations, r ? RelaxedStationClearM : StationClearM))
+            {
+                k.ByStation++;
+                return false;
+            }
+            if (InsideOther(p, k.Shapes, k.Boxes, -1, r ? 0.2f : 0.5f))
+            {
+                k.ByTrail++;
+                return false;
+            }
+            float o = r ? 0.5f : 1f;
+            if (k.Obstacles != null && k.Obstacles.Blocked(p, ObstacleClearM * o, ObstacleClearM * o, TrunkClearM * o, NetClearM * o))
+            {
+                k.ByObstacle++;
+                return false;
+            }
+            return true;
+        }
 
-        private static bool NearStation(float2 p, IReadOnlyList<float2> stations)
+        private static bool NearStation(float2 p, IReadOnlyList<float2> stations, float r)
         {
             if (stations == null)
                 return false;
             for (int i = 0; i < stations.Count; i++)
-                if (math.distance(p, stations[i]) < StationClearM)
+                if (math.distance(p, stations[i]) < r)
                     return true;
             return false;
         }
@@ -1121,7 +1415,7 @@ namespace SkiResortMod.Systems
             return new float4(lo - half - 1f, hi + half + 1f);
         }
 
-        private static bool InsideOther(float2 p, TrailShape[] shapes, float4[] boxes, int self)
+        private static bool InsideOther(float2 p, TrailShape[] shapes, float4[] boxes, int self, float margin)
         {
             for (int j = 0; j < shapes.Length; j++)
             {
@@ -1130,7 +1424,7 @@ namespace SkiResortMod.Systems
                 float4 b = boxes[j];
                 if (p.x < b.x || p.y < b.y || p.x > b.z || p.y > b.w)
                     continue;
-                if (TrailRules.Hits(shapes[j], p, 0.5f, out float _))
+                if (TrailRules.Hits(shapes[j], p, margin, out float _))
                     return true;
             }
             return false;

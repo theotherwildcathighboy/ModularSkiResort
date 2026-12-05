@@ -79,6 +79,7 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailSignRules.cs" Link="TrailSignRules.cs" />
     <Compile Include="Junctions.cs" />
     <Compile Include="Placement.cs" />
+    <Compile Include="Determinism.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\JunctionSignRules.cs" Link="JunctionSignRules.cs" />
   </ItemGroup>
   <ItemGroup>
