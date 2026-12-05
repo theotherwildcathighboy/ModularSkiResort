@@ -1940,6 +1940,8 @@ a21-trail-map-1080 | control | tabButton "Trails" | h=24; pad=0 6 0 6; font=14; 
 a21-trail-map-1080 | control | tabButton "Buildings" | h=24; pad=0 6 0 6; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a21-trail-map-1080 | control | tabChevron | h=24; pad=0 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a21-trail-map-1080 | control | h-panel-close "×" #2 | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a21-trail-map-1080 | control | pickerChip.mapViewChip.pickerChipOn "Plan" | h=22; pad=0 10 0 10; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
+a21-trail-map-1080 | control | pickerChip.mapViewChip.mapViewChipNext "Panorama" | h=22; pad=0 10 0 10; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a21-trail-map-1080 | control | mapLabel.mapLabelLift "Lift 2" | h=17.6; pad=0 3 0 3; font=12; radius=3; bg=rgb(64, 68, 78); img=-; color=rgb(240, 251, 255); border=1 rgb(64, 68, 78)
 a21-trail-map-1080 | control | mapLabel.mapLabelLift "Meadow Quad" | h=17.6; pad=0 3 0 3; font=12; radius=3; bg=rgb(64, 68, 78); img=-; color=rgb(240, 251, 255); border=1 rgb(64, 68, 78)
 a21-trail-map-1080 | control | mapLabel.mapChipBlue "Trail 2" | h=17.6; pad=0 3 0 3; font=12; radius=3; bg=rgba(255, 255, 255, 0.78); img=-; color=rgb(20, 24, 32); border=1 rgb(52, 120, 220)
@@ -1949,20 +1951,20 @@ a21-trail-map-1080 | control | mapLabel.mapChipBlack "Maximiliana Oberhollenzer 
 a21-trail-map-1080 | control | mapLabel.mapChipBlack "North Face" | h=17.6; pad=0 3 0 3; font=12; radius=3; bg=rgba(255, 255, 255, 0.78); img=-; color=rgb(20, 24, 32); border=1 rgb(14, 14, 18)
 a21-trail-map-1080 | control | mapLabel.mapChipBlue "Old Sawmill Run" | h=17.6; pad=0 3 0 3; font=12; radius=3; bg=rgba(255, 255, 255, 0.78); img=-; color=rgb(20, 24, 32); border=1 rgb(52, 120, 220)
 a21-trail-map-1080 | control | mapLabel.mapChipBlack "Steep Gullies" | h=17.6; pad=0 3 0 3; font=12; radius=3; bg=rgba(255, 255, 255, 0.78); img=-; color=rgb(20, 24, 32); border=1 rgb(14, 14, 18)
-a21-trail-map-1080 | control | h-btn.h-selected.segButton.buttonOn "Plan" | h=26; pad=6 12 6 12; font=12; radius=4; bg=rgb(30, 131, 170); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(255, 255, 255); border=1 rgba(255, 255, 255, 0.12)
-a21-trail-map-1080 | control | h-btn.segButton.segButtonNext "Panorama" | h=26; pad=6 12 6 12; font=12; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(255, 255, 255); border=1 rgba(255, 255, 255, 0.12)
 a21-trail-map-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a21-trail-map-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
-a21-trail-map-1080 | font | 12 | colLabel h-btn.h-selected.segButton.buttonOn h-btn.segButton.segButtonNext liftMarkSlot mapLabelName mapLegendText mapMoreItem mapNorthText mapScaleText mapSpot pisteToggle.h-selected statusHint.statusHintOn tileCaption
+a21-trail-map-1080 | font | 10.2 | mapStatLabel.fitText
+a21-trail-map-1080 | font | 12 | colLabel liftMarkSlot mapLabelName mapLegendText mapMoreItem mapNorthText mapScaleText mapSpot pickerLabel pisteToggle.h-selected statusHint.statusHintOn tileCaption
 a21-trail-map-1080 | font | 14 | problemMoreButton problemText rowName stableValue statusText tabLabel
 a21-trail-map-1080 | font | 16 | areaNameText mapTitle span tileValue
+a21-trail-map-1080 | font | 16.8 | mapStatValue.fitText
 a21-trail-map-1080 | font | 22 | h-panel-close
 a21-trail-map-1080 | color | rgb(167, 198, 209) | liftMarkSlot rowName stableValue
-a21-trail-map-1080 | color | rgb(20, 24, 32) | mapLabelName mapLegendText mapNorthText mapScaleText mapSpot
-a21-trail-map-1080 | color | rgb(240, 251, 255) | areaNameText h-panel-close mapLabelName pisteToggle.h-selected problemText rowName span stableValue statusHint.statusHintOn statusText tileValue
-a21-trail-map-1080 | color | rgb(255, 255, 255) | h-btn.h-selected.segButton.buttonOn h-btn.segButton.segButtonNext
+a21-trail-map-1080 | color | rgb(20, 24, 32) | mapLabelName mapLegendText mapNorthText mapScaleText mapSpot mapStatValue.fitText
+a21-trail-map-1080 | color | rgb(240, 251, 255) | areaNameText h-panel-close mapLabelName pickerLabel pisteToggle.h-selected problemText rowName span stableValue statusHint.statusHintOn statusText tileValue
 a21-trail-map-1080 | color | rgb(75, 195, 241) | mapTitle problemMoreButton
-a21-trail-map-1080 | color | rgba(240, 251, 255, 0.7) | colLabel liftMarkSlot mapMoreItem rowName stableValue tabLabel tileCaption
+a21-trail-map-1080 | color | rgb(82, 90, 104) | mapStatLabel.fitText
+a21-trail-map-1080 | color | rgba(240, 251, 255, 0.7) | colLabel liftMarkSlot mapMoreItem pickerLabel rowName stableValue tabLabel tileCaption
 a21-trail-map-2160 | control | h-iconbtn.headerButton | h=24; pad=0 0 0 0; font=16; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a21-trail-map-2160 | control | areaName "Ash Flat" | h=26; pad=0 6 0 6; font=16; radius=4; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a21-trail-map-2160 | control | h-iconbtn.headerButton #2 | h=24; pad=0 0 0 0; font=16; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
@@ -1995,6 +1997,8 @@ a21-trail-map-2160 | control | tabButton "Trails" | h=24; pad=0 6 0 6; font=14; 
 a21-trail-map-2160 | control | tabButton "Buildings" | h=24; pad=0 6 0 6; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a21-trail-map-2160 | control | tabChevron | h=24; pad=0 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a21-trail-map-2160 | control | h-panel-close "×" #2 | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a21-trail-map-2160 | control | pickerChip.mapViewChip.pickerChipOn "Plan" | h=22; pad=0 10 0 10; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
+a21-trail-map-2160 | control | pickerChip.mapViewChip.mapViewChipNext "Panorama" | h=22; pad=0 10 0 10; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a21-trail-map-2160 | control | mapLabel.mapLabelLift "Lift 2" | h=16.6; pad=0 3 0 3; font=12; radius=3; bg=rgb(64, 68, 78); img=-; color=rgb(240, 251, 255); border=0.5 rgb(64, 68, 78)
 a21-trail-map-2160 | control | mapLabel.mapLabelLift "Meadow Quad" | h=16.6; pad=0 3 0 3; font=12; radius=3; bg=rgb(64, 68, 78); img=-; color=rgb(240, 251, 255); border=0.5 rgb(64, 68, 78)
 a21-trail-map-2160 | control | mapLabel.mapChipBlue "Trail 2" | h=16.6; pad=0 3 0 3; font=12; radius=3; bg=rgba(255, 255, 255, 0.78); img=-; color=rgb(20, 24, 32); border=0.5 rgb(52, 120, 220)
@@ -2004,20 +2008,20 @@ a21-trail-map-2160 | control | mapLabel.mapChipBlack "Maximiliana Oberhollenzer 
 a21-trail-map-2160 | control | mapLabel.mapChipBlack "North Face" | h=16.6; pad=0 3 0 3; font=12; radius=3; bg=rgba(255, 255, 255, 0.78); img=-; color=rgb(20, 24, 32); border=0.5 rgb(14, 14, 18)
 a21-trail-map-2160 | control | mapLabel.mapChipBlue "Old Sawmill Run" | h=16.6; pad=0 3 0 3; font=12; radius=3; bg=rgba(255, 255, 255, 0.78); img=-; color=rgb(20, 24, 32); border=0.5 rgb(52, 120, 220)
 a21-trail-map-2160 | control | mapLabel.mapChipBlack "Steep Gullies" | h=16.6; pad=0 3 0 3; font=12; radius=3; bg=rgba(255, 255, 255, 0.78); img=-; color=rgb(20, 24, 32); border=0.5 rgb(14, 14, 18)
-a21-trail-map-2160 | control | h-btn.h-selected.segButton.buttonOn "Plan" | h=26; pad=6 12 6 12; font=12; radius=4; bg=rgb(30, 131, 170); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(255, 255, 255); border=0.5 rgba(255, 255, 255, 0.12)
-a21-trail-map-2160 | control | h-btn.segButton.segButtonNext "Panorama" | h=26; pad=6 12 6 12; font=12; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(255, 255, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a21-trail-map-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a21-trail-map-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
-a21-trail-map-2160 | font | 12 | colLabel h-btn.h-selected.segButton.buttonOn h-btn.segButton.segButtonNext liftMarkSlot mapLabelName mapLegendText mapMoreItem mapNorthText mapScaleText mapSpot pisteToggle.h-selected statusHint.statusHintOn tileCaption
+a21-trail-map-2160 | font | 10.2 | mapStatLabel.fitText
+a21-trail-map-2160 | font | 12 | colLabel liftMarkSlot mapLabelName mapLegendText mapMoreItem mapNorthText mapScaleText mapSpot pickerLabel pisteToggle.h-selected statusHint.statusHintOn tileCaption
 a21-trail-map-2160 | font | 14 | problemMoreButton problemText rowName stableValue statusText tabLabel
 a21-trail-map-2160 | font | 16 | areaNameText mapTitle span tileValue
+a21-trail-map-2160 | font | 16.8 | mapStatValue.fitText
 a21-trail-map-2160 | font | 22 | h-panel-close
 a21-trail-map-2160 | color | rgb(167, 198, 209) | liftMarkSlot rowName stableValue
-a21-trail-map-2160 | color | rgb(20, 24, 32) | mapLabelName mapLegendText mapNorthText mapScaleText mapSpot
-a21-trail-map-2160 | color | rgb(240, 251, 255) | areaNameText h-panel-close mapLabelName pisteToggle.h-selected problemText rowName span stableValue statusHint.statusHintOn statusText tileValue
-a21-trail-map-2160 | color | rgb(255, 255, 255) | h-btn.h-selected.segButton.buttonOn h-btn.segButton.segButtonNext
+a21-trail-map-2160 | color | rgb(20, 24, 32) | mapLabelName mapLegendText mapNorthText mapScaleText mapSpot mapStatValue.fitText
+a21-trail-map-2160 | color | rgb(240, 251, 255) | areaNameText h-panel-close mapLabelName pickerLabel pisteToggle.h-selected problemText rowName span stableValue statusHint.statusHintOn statusText tileValue
 a21-trail-map-2160 | color | rgb(75, 195, 241) | mapTitle problemMoreButton
-a21-trail-map-2160 | color | rgba(240, 251, 255, 0.7) | colLabel liftMarkSlot mapMoreItem rowName stableValue tabLabel tileCaption
+a21-trail-map-2160 | color | rgb(82, 90, 104) | mapStatLabel.fitText
+a21-trail-map-2160 | color | rgba(240, 251, 255, 0.7) | colLabel liftMarkSlot mapMoreItem pickerLabel rowName stableValue tabLabel tileCaption
 a22-trail-map-panorama-1080 | control | h-iconbtn.headerButton | h=24; pad=0 0 0 0; font=16; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a22-trail-map-panorama-1080 | control | areaName "Ash Flat" | h=26; pad=0 6 0 6; font=16; radius=4; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a22-trail-map-panorama-1080 | control | h-iconbtn.headerButton #2 | h=24; pad=0 0 0 0; font=16; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
@@ -2050,33 +2054,37 @@ a22-trail-map-panorama-1080 | control | tabButton "Trails" | h=24; pad=0 6 0 6; 
 a22-trail-map-panorama-1080 | control | tabButton "Buildings" | h=24; pad=0 6 0 6; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a22-trail-map-panorama-1080 | control | tabChevron | h=24; pad=0 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a22-trail-map-panorama-1080 | control | h-panel-close "×" #2 | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a22-trail-map-panorama-1080 | control | panoLift "Meadow Quad" | h=18.3; pad=0 4 0 4; font=12.5; radius=8; bg=rgba(244, 239, 226, 0.95); img=-; color=rgb(142, 27, 36); border=1 rgb(142, 27, 36)
-a22-trail-map-panorama-1080 | control | panoLift "Lift 2" | h=18.3; pad=0 4 0 4; font=12.5; radius=8; bg=rgba(244, 239, 226, 0.95); img=-; color=rgb(142, 27, 36); border=1 rgb(142, 27, 36)
-a22-trail-map-panorama-1080 | control | panoName "Trail 2" | h=20.8; pad=0 4 0 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.72); img=-; color=rgb(27, 30, 38); border=-
-a22-trail-map-panorama-1080 | control | panoName "Cat Track" | h=34.7; pad=0 4 0 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.72); img=-; color=rgb(27, 30, 38); border=-
-a22-trail-map-panorama-1080 | control | panoName "Steep Gullies" | h=20.8; pad=0 4 0 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.72); img=-; color=rgb(27, 30, 38); border=-
-a22-trail-map-panorama-1080 | control | panoName "Old Sawmill Run" | h=20.8; pad=0 4 0 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.72); img=-; color=rgb(27, 30, 38); border=-
-a22-trail-map-panorama-1080 | control | panoName "Ash Flat Meadow" | h=20.8; pad=0 4 0 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.72); img=-; color=rgb(27, 30, 38); border=-
-a22-trail-map-panorama-1080 | control | panoName "Maximiliana Oberhollenzer Bo" | h=20.8; pad=0 4 0 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.72); img=-; color=rgb(27, 30, 38); border=-
-a22-trail-map-panorama-1080 | control | panoName "North Face" | h=20.8; pad=0 4 0 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.72); img=-; color=rgb(27, 30, 38); border=-
-a22-trail-map-panorama-1080 | control | h-btn.segButton "Plan" | h=26; pad=6 12 6 12; font=12; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(255, 255, 255); border=1 rgba(255, 255, 255, 0.12)
-a22-trail-map-panorama-1080 | control | h-btn.h-selected.segButton.segButtonNext.buttonOn "Panorama" | h=26; pad=6 12 6 12; font=12; radius=4; bg=rgb(30, 131, 170); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(255, 255, 255); border=1 rgba(255, 255, 255, 0.12)
+a22-trail-map-panorama-1080 | control | pickerChip.mapViewChip "Plan" | h=22; pad=0 10 0 10; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
+a22-trail-map-panorama-1080 | control | pickerChip.mapViewChip.mapViewChipNext.pickerChipOn "Panorama" | h=22; pad=0 10 0 10; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
+a22-trail-map-panorama-1080 | control | panoLift "Meadow Quad" | h=15.2; pad=0 3 0 3; font=11; radius=8; bg=rgba(244, 239, 226, 0.95); img=-; color=rgb(142, 27, 36); border=1 rgb(142, 27, 36)
+a22-trail-map-panorama-1080 | control | panoLift "Lift 2" | h=15.2; pad=0 3 0 3; font=11; radius=8; bg=rgba(244, 239, 226, 0.95); img=-; color=rgb(142, 27, 36); border=1 rgb(142, 27, 36)
+a22-trail-map-panorama-1080 | control | panoName "Trail 2" | h=16.2; pad=0 3 0 3; font=13.5; radius=4; bg=rgba(255, 255, 255, 0.62); img=-; color=rgb(27, 30, 38); border=-
+a22-trail-map-panorama-1080 | control | panoName "Cat Track" | h=28; pad=0 3 0 3; font=13.5; radius=4; bg=rgba(255, 255, 255, 0.62); img=-; color=rgb(27, 30, 38); border=-
+a22-trail-map-panorama-1080 | control | panoName "Steep Gullies" | h=16.2; pad=0 3 0 3; font=13.5; radius=4; bg=rgba(255, 255, 255, 0.62); img=-; color=rgb(27, 30, 38); border=-
+a22-trail-map-panorama-1080 | control | panoName "Ash Flat Meadow" | h=16.2; pad=0 3 0 3; font=13.5; radius=4; bg=rgba(255, 255, 255, 0.62); img=-; color=rgb(27, 30, 38); border=-
+a22-trail-map-panorama-1080 | control | panoName "Old Sawmill Run" | h=16.2; pad=0 3 0 3; font=13.5; radius=4; bg=rgba(255, 255, 255, 0.62); img=-; color=rgb(27, 30, 38); border=-
+a22-trail-map-panorama-1080 | control | panoName "Maximiliana Oberhollenzer Bo" | h=16.2; pad=0 3 0 3; font=13.5; radius=4; bg=rgba(255, 255, 255, 0.62); img=-; color=rgb(27, 30, 38); border=-
+a22-trail-map-panorama-1080 | control | panoName "Birch Glade" | h=16.2; pad=0 3 0 3; font=13.5; radius=4; bg=rgba(255, 255, 255, 0.62); img=-; color=rgb(27, 30, 38); border=-
+a22-trail-map-panorama-1080 | control | panoName "North Face" | h=16.2; pad=0 3 0 3; font=13.5; radius=4; bg=rgba(255, 255, 255, 0.62); img=-; color=rgb(27, 30, 38); border=-
 a22-trail-map-panorama-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a22-trail-map-panorama-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
-a22-trail-map-panorama-1080 | font | 12 | colLabel h-btn.h-selected.segButton.segButtonNext.buttonOn h-btn.segButton liftMarkSlot mapLegendText mapMoreItem pisteToggle.h-selected statusHint.statusHintOn tileCaption
-a22-trail-map-panorama-1080 | font | 12.5 | mapLabelName
-a22-trail-map-panorama-1080 | font | 13.6 | panoSpot
+a22-trail-map-panorama-1080 | font | 7 | panoCompassN
+a22-trail-map-panorama-1080 | font | 10.2 | mapStatLabel.fitText
+a22-trail-map-panorama-1080 | font | 11 | mapLabelName
+a22-trail-map-panorama-1080 | font | 12 | colLabel liftMarkSlot mapLegendText mapMoreItem panoSpot pickerLabel pisteToggle.h-selected statusHint.statusHintOn tileCaption
+a22-trail-map-panorama-1080 | font | 13.5 | mapLabelName
 a22-trail-map-panorama-1080 | font | 14 | problemMoreButton problemText rowName stableValue statusText tabLabel
-a22-trail-map-panorama-1080 | font | 16 | areaNameText mapLabelName mapTitle span tileValue
+a22-trail-map-panorama-1080 | font | 16 | areaNameText mapTitle span tileValue
+a22-trail-map-panorama-1080 | font | 16.8 | mapStatValue.fitText
 a22-trail-map-panorama-1080 | font | 22 | h-panel-close
 a22-trail-map-panorama-1080 | color | rgb(142, 27, 36) | mapLabelName
 a22-trail-map-panorama-1080 | color | rgb(167, 198, 209) | liftMarkSlot rowName stableValue
-a22-trail-map-panorama-1080 | color | rgb(20, 24, 32) | mapLegendText
-a22-trail-map-panorama-1080 | color | rgb(240, 251, 255) | areaNameText h-panel-close pisteToggle.h-selected problemText rowName span stableValue statusHint.statusHintOn statusText tileValue
-a22-trail-map-panorama-1080 | color | rgb(255, 255, 255) | h-btn.h-selected.segButton.segButtonNext.buttonOn h-btn.segButton
-a22-trail-map-panorama-1080 | color | rgb(27, 30, 38) | mapLabelName panoSpot
+a22-trail-map-panorama-1080 | color | rgb(20, 24, 32) | mapLegendText mapStatValue.fitText
+a22-trail-map-panorama-1080 | color | rgb(240, 251, 255) | areaNameText h-panel-close pickerLabel pisteToggle.h-selected problemText rowName span stableValue statusHint.statusHintOn statusText tileValue
+a22-trail-map-panorama-1080 | color | rgb(27, 30, 38) | mapLabelName panoCompassN panoSpot
 a22-trail-map-panorama-1080 | color | rgb(75, 195, 241) | mapTitle problemMoreButton
-a22-trail-map-panorama-1080 | color | rgba(240, 251, 255, 0.7) | colLabel liftMarkSlot mapMoreItem rowName stableValue tabLabel tileCaption
+a22-trail-map-panorama-1080 | color | rgb(82, 90, 104) | mapStatLabel.fitText
+a22-trail-map-panorama-1080 | color | rgba(240, 251, 255, 0.7) | colLabel liftMarkSlot mapMoreItem pickerLabel rowName stableValue tabLabel tileCaption
 a22-trail-map-panorama-2160 | control | h-iconbtn.headerButton | h=24; pad=0 0 0 0; font=16; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a22-trail-map-panorama-2160 | control | areaName "Ash Flat" | h=26; pad=0 6 0 6; font=16; radius=4; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a22-trail-map-panorama-2160 | control | h-iconbtn.headerButton #2 | h=24; pad=0 0 0 0; font=16; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
@@ -2109,30 +2117,34 @@ a22-trail-map-panorama-2160 | control | tabButton "Trails" | h=24; pad=0 6 0 6; 
 a22-trail-map-panorama-2160 | control | tabButton "Buildings" | h=24; pad=0 6 0 6; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a22-trail-map-panorama-2160 | control | tabChevron | h=24; pad=0 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a22-trail-map-panorama-2160 | control | h-panel-close "×" #2 | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a22-trail-map-panorama-2160 | control | panoLift "Meadow Quad" | h=17.3; pad=0 4 0 4; font=12.5; radius=8; bg=rgba(244, 239, 226, 0.95); img=-; color=rgb(142, 27, 36); border=0.5 rgb(142, 27, 36)
-a22-trail-map-panorama-2160 | control | panoLift "Lift 2" | h=17.3; pad=0 4 0 4; font=12.5; radius=8; bg=rgba(244, 239, 226, 0.95); img=-; color=rgb(142, 27, 36); border=0.5 rgb(142, 27, 36)
-a22-trail-map-panorama-2160 | control | panoName "Trail 2" | h=20.8; pad=0 4 0 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.72); img=-; color=rgb(27, 30, 38); border=-
-a22-trail-map-panorama-2160 | control | panoName "Cat Track" | h=34.7; pad=0 4 0 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.72); img=-; color=rgb(27, 30, 38); border=-
-a22-trail-map-panorama-2160 | control | panoName "Steep Gullies" | h=20.8; pad=0 4 0 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.72); img=-; color=rgb(27, 30, 38); border=-
-a22-trail-map-panorama-2160 | control | panoName "Old Sawmill Run" | h=20.8; pad=0 4 0 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.72); img=-; color=rgb(27, 30, 38); border=-
-a22-trail-map-panorama-2160 | control | panoName "Ash Flat Meadow" | h=20.8; pad=0 4 0 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.72); img=-; color=rgb(27, 30, 38); border=-
-a22-trail-map-panorama-2160 | control | panoName "Maximiliana Oberhollenzer Bo" | h=20.8; pad=0 4 0 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.72); img=-; color=rgb(27, 30, 38); border=-
-a22-trail-map-panorama-2160 | control | panoName "North Face" | h=20.8; pad=0 4 0 4; font=16; radius=4; bg=rgba(255, 255, 255, 0.72); img=-; color=rgb(27, 30, 38); border=-
-a22-trail-map-panorama-2160 | control | h-btn.segButton "Plan" | h=26; pad=6 12 6 12; font=12; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(255, 255, 255); border=0.5 rgba(255, 255, 255, 0.12)
-a22-trail-map-panorama-2160 | control | h-btn.h-selected.segButton.segButtonNext.buttonOn "Panorama" | h=26; pad=6 12 6 12; font=12; radius=4; bg=rgb(30, 131, 170); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(255, 255, 255); border=0.5 rgba(255, 255, 255, 0.12)
+a22-trail-map-panorama-2160 | control | pickerChip.mapViewChip "Plan" | h=22; pad=0 10 0 10; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
+a22-trail-map-panorama-2160 | control | pickerChip.mapViewChip.mapViewChipNext.pickerChipOn "Panorama" | h=22; pad=0 10 0 10; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
+a22-trail-map-panorama-2160 | control | panoLift "Meadow Quad" | h=14.2; pad=0 3 0 3; font=11; radius=8; bg=rgba(244, 239, 226, 0.95); img=-; color=rgb(142, 27, 36); border=0.5 rgb(142, 27, 36)
+a22-trail-map-panorama-2160 | control | panoLift "Lift 2" | h=14.2; pad=0 3 0 3; font=11; radius=8; bg=rgba(244, 239, 226, 0.95); img=-; color=rgb(142, 27, 36); border=0.5 rgb(142, 27, 36)
+a22-trail-map-panorama-2160 | control | panoName "Trail 2" | h=16.2; pad=0 3 0 3; font=13.5; radius=4; bg=rgba(255, 255, 255, 0.62); img=-; color=rgb(27, 30, 38); border=-
+a22-trail-map-panorama-2160 | control | panoName "Cat Track" | h=28; pad=0 3 0 3; font=13.5; radius=4; bg=rgba(255, 255, 255, 0.62); img=-; color=rgb(27, 30, 38); border=-
+a22-trail-map-panorama-2160 | control | panoName "Steep Gullies" | h=16.2; pad=0 3 0 3; font=13.5; radius=4; bg=rgba(255, 255, 255, 0.62); img=-; color=rgb(27, 30, 38); border=-
+a22-trail-map-panorama-2160 | control | panoName "Ash Flat Meadow" | h=16.2; pad=0 3 0 3; font=13.5; radius=4; bg=rgba(255, 255, 255, 0.62); img=-; color=rgb(27, 30, 38); border=-
+a22-trail-map-panorama-2160 | control | panoName "Old Sawmill Run" | h=16.2; pad=0 3 0 3; font=13.5; radius=4; bg=rgba(255, 255, 255, 0.62); img=-; color=rgb(27, 30, 38); border=-
+a22-trail-map-panorama-2160 | control | panoName "Maximiliana Oberhollenzer Bo" | h=16.2; pad=0 3 0 3; font=13.5; radius=4; bg=rgba(255, 255, 255, 0.62); img=-; color=rgb(27, 30, 38); border=-
+a22-trail-map-panorama-2160 | control | panoName "Birch Glade" | h=16.2; pad=0 3 0 3; font=13.5; radius=4; bg=rgba(255, 255, 255, 0.62); img=-; color=rgb(27, 30, 38); border=-
+a22-trail-map-panorama-2160 | control | panoName "North Face" | h=16.2; pad=0 3 0 3; font=13.5; radius=4; bg=rgba(255, 255, 255, 0.62); img=-; color=rgb(27, 30, 38); border=-
 a22-trail-map-panorama-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a22-trail-map-panorama-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
-a22-trail-map-panorama-2160 | font | 12 | colLabel h-btn.h-selected.segButton.segButtonNext.buttonOn h-btn.segButton liftMarkSlot mapLegendText mapMoreItem pisteToggle.h-selected statusHint.statusHintOn tileCaption
-a22-trail-map-panorama-2160 | font | 12.5 | mapLabelName
-a22-trail-map-panorama-2160 | font | 13.6 | panoSpot
+a22-trail-map-panorama-2160 | font | 7 | panoCompassN
+a22-trail-map-panorama-2160 | font | 10.2 | mapStatLabel.fitText
+a22-trail-map-panorama-2160 | font | 11 | mapLabelName
+a22-trail-map-panorama-2160 | font | 12 | colLabel liftMarkSlot mapLegendText mapMoreItem panoSpot pickerLabel pisteToggle.h-selected statusHint.statusHintOn tileCaption
+a22-trail-map-panorama-2160 | font | 13.5 | mapLabelName
 a22-trail-map-panorama-2160 | font | 14 | problemMoreButton problemText rowName stableValue statusText tabLabel
-a22-trail-map-panorama-2160 | font | 16 | areaNameText mapLabelName mapTitle span tileValue
+a22-trail-map-panorama-2160 | font | 16 | areaNameText mapTitle span tileValue
+a22-trail-map-panorama-2160 | font | 16.8 | mapStatValue.fitText
 a22-trail-map-panorama-2160 | font | 22 | h-panel-close
 a22-trail-map-panorama-2160 | color | rgb(142, 27, 36) | mapLabelName
 a22-trail-map-panorama-2160 | color | rgb(167, 198, 209) | liftMarkSlot rowName stableValue
-a22-trail-map-panorama-2160 | color | rgb(20, 24, 32) | mapLegendText
-a22-trail-map-panorama-2160 | color | rgb(240, 251, 255) | areaNameText h-panel-close pisteToggle.h-selected problemText rowName span stableValue statusHint.statusHintOn statusText tileValue
-a22-trail-map-panorama-2160 | color | rgb(255, 255, 255) | h-btn.h-selected.segButton.segButtonNext.buttonOn h-btn.segButton
-a22-trail-map-panorama-2160 | color | rgb(27, 30, 38) | mapLabelName panoSpot
+a22-trail-map-panorama-2160 | color | rgb(20, 24, 32) | mapLegendText mapStatValue.fitText
+a22-trail-map-panorama-2160 | color | rgb(240, 251, 255) | areaNameText h-panel-close pickerLabel pisteToggle.h-selected problemText rowName span stableValue statusHint.statusHintOn statusText tileValue
+a22-trail-map-panorama-2160 | color | rgb(27, 30, 38) | mapLabelName panoCompassN panoSpot
 a22-trail-map-panorama-2160 | color | rgb(75, 195, 241) | mapTitle problemMoreButton
-a22-trail-map-panorama-2160 | color | rgba(240, 251, 255, 0.7) | colLabel liftMarkSlot mapMoreItem rowName stableValue tabLabel tileCaption
+a22-trail-map-panorama-2160 | color | rgb(82, 90, 104) | mapStatLabel.fitText
+a22-trail-map-panorama-2160 | color | rgba(240, 251, 255, 0.7) | colLabel liftMarkSlot mapMoreItem pickerLabel rowName stableValue tabLabel tileCaption

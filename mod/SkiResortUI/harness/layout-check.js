@@ -654,19 +654,32 @@
     else if (!fixed) fail(`the box under the Scrollable has no fixed height with overflow hidden (height ${cs.height}, overflow-y ${cs.overflowY})`);
     if (gfOver > 1) fail(`Gameface pixel snap: ${snapped} px of content in ${client} px (a scroll track)`);
     for (const c of cut) fail(`cut row: ${c}`);
-    // contract 78: the Plan / Panorama toggle shows in both views, inside the map box, and no name or elevation covers it; the panorama
-    // view places its text (at least one name) and draws no plan chips
-    const toggle = q(cls("mapViewToggle"), p);
+    // P3a (T348): the Plan / Panorama chips sit in their own row above the map box (both views), whole and inside the panel, with the
+    // chips' text inside each chip. T347: the panorama's compass sits inside the map box and no name or elevation covers it. The
+    // panorama view places its text (at least one name) and draws no plan chips.
+    const bar = q(cls("mapBar"), p);
     const mapBox = q(cls("mapBox"), p);
-    if (!toggle || !mapBox) { fail("no view toggle in the map box"); return; }
-    const tr = toggle.getBoundingClientRect(), mb = mapBox.getBoundingClientRect();
-    if (tr.left < mb.left - 0.5 || tr.top < mb.top - 0.5 || tr.right > mb.right + 0.5 || tr.bottom > mb.bottom + 0.5) fail("the view toggle reaches past the map box");
-    const texts = qa(`${cls("mapLabelSlot")}, ${cls("mapSpot")}, ${cls("panoSlot")}`, p);
-    for (const e of texts) {
-      const r = e.getBoundingClientRect();
-      if (r.left < tr.right && tr.left < r.right && r.top < tr.bottom && tr.top < r.bottom) fail(`"${e.textContent.trim()}" covers the view toggle`);
+    if (!bar || !mapBox) { fail("no view chips row or no map box"); return; }
+    const br = bar.getBoundingClientRect(), mb = mapBox.getBoundingClientRect();
+    if (br.bottom > mb.top + 0.5) fail("the view chips row overlaps the map box");
+    const chips = qa(cls("mapViewChip"), bar);
+    if (chips.length !== 2) fail(`${chips.length} view chips (want Plan and Panorama)`);
+    for (const c of chips) {
+      const cr = c.getBoundingClientRect();
+      if (cr.top < br.top - 0.5 || cr.bottom > br.bottom + 0.5) fail(`the view chip "${c.textContent.trim()}" reaches past its row`);
+      if (c.scrollWidth > c.clientWidth + 1) fail(`the view chip "${c.textContent.trim()}" cuts its word`);
     }
     const pano = /panorama, /.test(name) && !/painting/.test(name);
+    const compass = q(cls("panoCompass"), p);
+    if (pano && !compass) fail("the panorama view has no compass");
+    if (compass) {
+      const tr = compass.getBoundingClientRect();
+      if (tr.left < mb.left - 0.5 || tr.top < mb.top - 0.5 || tr.right > mb.right + 0.5 || tr.bottom > mb.bottom + 0.5) fail("the compass reaches past the map box");
+      for (const e of qa(`${cls("mapSpot")}, ${cls("panoSlot")}`, p)) {
+        const r = e.getBoundingClientRect();
+        if (r.left < tr.right && tr.left < r.right && r.top < tr.bottom && tr.top < r.bottom) fail(`"${e.textContent.trim()}" covers the compass`);
+      }
+    }
     if (pano && qa(cls("panoSlot"), p).length === 0) fail("the panorama view placed no text");
     if (pano && qa(cls("mapLabelSlot"), p).length > 0) fail("the panorama view draws plan chips");
   }

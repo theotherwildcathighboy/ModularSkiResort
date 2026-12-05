@@ -25,9 +25,15 @@
  * line; the summit and base elevations), at the fixed size of the P0 lettering. A name flies the camera there, as in Plan. No scale bar
  * and no north mark there (a perspective view has neither). An image that errors or does not load in RELIEF_LOAD_MS tells C#
  * (trailMapPanoFailed), which turns the panorama off for the load and shows Plan; the Panorama button is then disabled with its reason.
+ * 1.1 panorama P3a (T347 / T348, contract 79): the panel reads like a paper trail map. Under the picture: a share bar of the trails by
+ * rating, a stats block (summit, base, vertical, longest trail; trails, lifts, uphill capacity, snowmaking: trailMapRules mapFrame, the
+ * layout as data for the T346 poster), the legend in map words (Easy, More difficult, Most difficult, Experts only), a services row
+ * (lodges, lit trails, only when there are any). The Plan / Panorama choice is a row of the hub's flat chips above the picture (pickerChip,
+ * the chosen one pickerChipOn: the hub's one chosen look), no longer a dark plate over it. The panorama has a small compass top right
+ * (the view turns with the lifts, so north needs a mark; contract 79 panoAzDeg) and smaller lettering that keeps off the lift lines.
  * Esc (DECISIONS 483, 745): HubEscape closes the map first, then the hub, only in the plain game view: no tool active, nothing selected
  * in the world, no pause menu or other game screen, no vanilla game panel (those keep the game's own Esc). Panel file (R11): trailMap$,
- * resorts$, selectedResort$.
+ * resorts$, selectedResort$, runs$ and lifts$ (the stats line).
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useValue } from "cs2/api";
@@ -36,24 +42,27 @@ import { Button, Panel } from "cs2/ui";
 import { FOCUS_DISABLED, InputActionConsumer } from "cs2/input";
 import { Unit } from "cs2/l10n";
 import {
-  BAND, GRADE_SCHEME, LIFT_STATUS, OPEN_STATE, TRAIL_MAP_LAYER, TRAIL_MAP_PANO_LINE, TRAIL_MAP_PANO_SPOT, TRAIL_MAP_PANO_STATE, TRAIL_MAP_SPOT, TRAIL_MAP_UNITS,
-  TRAIL_MAP_VIEW, displayUnits$, gradeScheme$, hubTriggers, isNullEntity, resorts$, sameEntity, selectedResort$, trailMap$,
+  BAND, GRADE_SCHEME, LIFT_STATUS, LIFT_TYPE_IDS, OPEN_STATE, TRAIL_MAP_LAYER, TRAIL_MAP_PANO_LINE, TRAIL_MAP_PANO_SPOT, TRAIL_MAP_PANO_STATE,
+  TRAIL_MAP_SPOT, TRAIL_MAP_UNITS, TRAIL_MAP_VIEW, displayUnits$, gradeScheme$, hubTriggers, isNullEntity, lifts$, resorts$, runs$, sameEntity,
+  selectedResort$, trailMap$,
 } from "../bindings";
 import type { TrailMapLift, TrailMapTrail } from "../bindings";
 import { useT } from "../l10n";
-import type { Translate } from "../l10n";
-import { HUB_FMT, HUB_LOC } from "./hubText";
+import type { LocEntry, Translate } from "../l10n";
+import { HUB_FMT, HUB_LOC, LIFT_TYPE, euClassEntry } from "./hubText";
+import { mountainFacts } from "./hubRules";
 import { BandMarker, LocText, Num, Tip, TipLines, cx, numArg } from "./parts";
-import { currentResort, resortEntries } from "./resortData";
+import { currentResort, liftsOf, resortEntries, runsOf } from "./resortData";
 import {
-  MAP_COLOR, MARK_KEEP_U, PANO_BASE_CHARS, PANO_REM_PER_U, PANO_SUMMIT_CHARS, RELIEF_LOAD_MS, mapToggleZone, panoLabels, dashPattern, dashes, hollowWidths,
+  MAP_COLOR, MARK_KEEP_U, PANO_BASE_CHARS, PANO_REM_PER_U, PANO_SUMMIT_CHARS, RELIEF_LOAD_MS, compassTurn, mapFrame, panoCompassZone, panoLabels, dashPattern,
+  dashes, hollowWidths,
   isSpine, labelAnchor, labelLeadSpots, labelPriority, labelSpots, labelWidthU,
   loopLabelSpots, mapColorKey, placeLabels, pointsAttr, polyLength, reliefHas, reliefRect, reliefShown, SPOT_CHARS, labelLineU, scaleBar, shadeBase, shadeFill,
   shadeRuns, spotSpots, strokeWidthU, subPolyline,
 } from "./trailMapRules";
 import { textScale } from "./iconKey";
-import type { MapColorKey, MapRect } from "./trailMapRules";
-import { EU_CLASS, unpackUnits } from "./units";
+import type { FrameCell, MapColorKey, MapFrame, MapRect } from "./trailMapRules";
+import { EU_CLASS, euCounts, unpackUnits } from "./units";
 import styles from "./hub.module.scss";
 
 /** At the left screen edge, near the top: the hub takes the right edge (x 0.98) and a click on a name moves the camera pivot to the screen
@@ -151,10 +160,10 @@ interface LegendHas { natural: boolean; closed: boolean; bowl: boolean; thin: bo
 /** The panorama's legend: the ratings and the lift only (its other marks are painted, not drawn as the plan draws them). */
 const NO_MARKS: LegendHas = { natural: false, closed: false, bowl: false, thin: false, icy: false, forest: false, water: false };
 
-/** The legend, a paper strip joined to the map (so each swatch looks like its mark): three fixed rows, no wrap. Row 1: the rating marks of
- *  the grading in use with their words, then the lift. Row 2: natural, closed, bowl, too thin, icy (the ones this map has). Row 3 (T337):
- *  forest and water, when the relief image shows and draws them (reliefLayers). */
-function Legend({ t, scheme, has }: { t: Translate; scheme: number; has: LegendHas }): JSX.Element {
+/** The legend, a paper strip joined to the map (so each swatch looks like its mark): four fixed rows, no wrap. Row 1: the rating marks of
+ *  the grading in use with their map words, then the lift. Row 2: natural, closed, bowl, too thin, icy (the ones this map has). Row 3 (T337):
+ *  forest and water, when the relief image shows and draws them (reliefLayers). Row 4 (P3a): the services (mapFrame services). */
+function Legend({ t, scheme, has, services }: { t: Translate; scheme: number; has: LegendHas; services: readonly FrameCell[] }): JSX.Element {
   const eu = scheme === GRADE_SCHEME.European;
   const item = (key: string, swatch: JSX.Element, word: string): JSX.Element => (
     <div key={key} className={styles.mapLegendItem}>{swatch}<div className={styles.mapLegendText}>{word}</div></div>
@@ -171,10 +180,11 @@ function Legend({ t, scheme, has }: { t: Translate; scheme: number; has: LegendH
       rating("o", <BandMarker band={BAND.Green} euClass={EU_CLASS.Route} />, t(HUB_LOC.mapLegendRoute)),
     ]
     : [
-      rating("g", <BandMarker band={BAND.Green} gradePct={0} />, t(HUB_LOC.iconGreen)),
-      rating("b", <BandMarker band={BAND.Blue} gradePct={0} />, t(HUB_LOC.iconBlue)),
-      rating("k", <BandMarker band={BAND.Black} gradePct={0} />, t(HUB_LOC.iconBlack)),
-      rating("d", <BandMarker band={BAND.DoubleBlack} gradePct={0} />, t(HUB_LOC.iconDblack)),
+      // P3a (T347): the map words of the ratings (DECISIONS 784)
+      rating("g", <BandMarker band={BAND.Green} gradePct={0} />, t(HUB_LOC.mapLegendEasy)),
+      rating("b", <BandMarker band={BAND.Blue} gradePct={0} />, t(HUB_LOC.mapLegendMoreDifficult)),
+      rating("k", <BandMarker band={BAND.Black} gradePct={0} />, t(HUB_LOC.mapLegendMostDifficult)),
+      rating("d", <BandMarker band={BAND.DoubleBlack} gradePct={0} />, t(HUB_LOC.mapLegendExperts)),
     ];
   row1.push(item("lift", <div className={styles.mapSwatchLift} />, t(HUB_LOC.mapLegendLift)));
   const row2: JSX.Element[] = [];
@@ -191,6 +201,65 @@ function Legend({ t, scheme, has }: { t: Translate; scheme: number; has: LegendH
       <div className={styles.mapLegendRow}>{row1}</div>
       <div className={styles.mapLegendRow}>{row2}</div>
       <div className={styles.mapLegendRow}>{row3}</div>
+      <div className={styles.mapLegendRow}>{services.map((c) => (
+        <div key={c.id} className={styles.mapLegendItem}>
+          <div className={styles.mapLegendText}>
+            {c.id === "lodges"
+              ? <LocText entry={HUB_FMT.mapServiceLodges} args={{ N: numArg(c.value, Unit.Integer) }} />
+              : <LocText entry={HUB_FMT.mapServiceLit} args={{ N: numArg(c.value, Unit.Integer) }} />}
+          </div>
+        </div>
+      ))}</div>
+    </div>
+  );
+}
+
+const DASH = "–";
+
+/** The stats cells' labels (trailMapRules FRAME_ROWS ids). */
+const FRAME_LABEL: Readonly<Record<string, LocEntry>> = {
+  summit: HUB_LOC.mapStatSummit, base: HUB_LOC.mapStatBase, vertical: HUB_LOC.mapStatVertical, longest: HUB_LOC.mountainLongest,
+  trails: HUB_LOC.mountainRuns, lifts: HUB_LOC.mountainLifts, capacity: HUB_LOC.mountainCapacity, snowmaking: HUB_LOC.mountainSnowmaking,
+};
+
+/** A stats cell's value in its unit (the game's units: Unit.Height and Unit.Length follow the unit settings), a dash without one. */
+function frameValue(c: FrameCell): JSX.Element | string {
+  if (c.value < 0) return DASH;
+  switch (c.unit) {
+    case "height": return <Num value={c.value} unit={Unit.Height} />;
+    case "length": return <Num value={c.value} unit={Unit.Length} />;
+    case "pct": return <Num value={c.value} unit={Unit.Percentage} />;
+    case "perHour": return <LocText entry={HUB_FMT.mapStatCapacity} args={{ CAP: numArg(c.value, Unit.Integer) }} />;
+    default: return <Num value={c.value} unit={Unit.Integer} />;
+  }
+}
+
+/** P3a (T347): the paper frame under the picture: the share bar of the trails by rating (its tooltip counts them) and the stats block,
+ *  two lines of four fixed cells (value over a small caps label). `tips` holds a cell's tooltip by id (the longest trail's name, the lifts
+ *  by type). */
+function Frame({ t, frame, eu, tips }: { t: Translate; frame: MapFrame; eu: boolean; tips: Readonly<Record<string, JSX.Element | null>> }): JSX.Element {
+  const ratingWord = (k: number): string => (eu ? t(euClassEntry(k)) : t([HUB_LOC.mapLegendEasy, HUB_LOC.mapLegendEasy, HUB_LOC.mapLegendMoreDifficult,
+    HUB_LOC.mapLegendMostDifficult, HUB_LOC.mapLegendExperts][k] ?? HUB_LOC.mapLegendEasy));
+  const shareTip = <TipLines lines={[t(HUB_LOC.mapShareTip), ...frame.shares.map((x) => ({ label: ratingWord(x.rating), value: <Num value={x.n} unit={Unit.Integer} /> }))]} />;
+  return (
+    <div className={styles.mapFrame}>
+      <Tip tip={shareTip}>
+        <div className={styles.mapShare}>
+          {frame.shares.map((x) => <div key={x.seg} className={cx(styles.mapShareSeg, styles[x.seg])} style={{ flexGrow: x.n }} />)}
+        </div>
+      </Tip>
+      {frame.cells.map((row, r) => (
+        <div key={r} className={styles.mapStatRow}>
+          {row.map((c) => (
+            <Tip key={c.id} tip={tips[c.id] ?? undefined}>
+              <div className={styles.mapStat}>
+                <div className={cx(styles.mapStatValue, styles.fitText)}>{frameValue(c)}</div>
+                <div className={cx(styles.mapStatLabel, styles.fitText)}>{t(FRAME_LABEL[c.id])}</div>
+              </div>
+            </Tip>
+          ))}
+        </div>
+      ))}
     </div>
   );
 }
@@ -202,6 +271,8 @@ export function TrailMapPanel(): JSX.Element | null {
   const units = unpackUnits(useValue(displayUnits$));
   const resorts = useValue(resorts$);
   const selected = useValue(selectedResort$);
+  const runs = useValue(runs$);
+  const liftRows = useValue(lifts$);
 
   // Contract 74 (T328): the relief image, or the cells. A URL that errored or did not load in RELIEF_LOAD_MS is not tried again here, and
   // C# hears it (it logs one line and sends "" for the rest of the load). The cells are built only while they draw.
@@ -300,7 +371,7 @@ export function TrailMapPanel(): JSX.Element | null {
         return { x: first[0], y: first[1], chars: SPOT_CHARS, prio: -1, alt, mark: false };
       }),
     ];
-    const reserved: MapRect[] = [NORTH_ZONE, mapToggleZone(fs)];
+    const reserved: MapRect[] = [NORTH_ZONE];
     if (bar) reserved.push({ x: 0, y: 915, w: Math.max(bar.u, 70) + 60, h: 85 });
     // T337: no name on a station or the summit mark (they are what a name points at)
     const keep = (x: number, y: number): MapRect => ({ x: x - MARK_KEEP_U / 2, y: y - MARK_KEEP_U / 2, w: MARK_KEEP_U, h: MARK_KEEP_U });
@@ -325,8 +396,8 @@ export function TrailMapPanel(): JSX.Element | null {
   const summitChars = PANO_SUMMIT_CHARS, baseChars = PANO_BASE_CHARS;
   const panoPlaced = useMemo(() => (panoOn
     ? panoLabels(panoLines, panoSpots.map((p) => ({ kind: p.kind, x: p.x, y: p.y, visible: p.visible, chars: p.kind === TRAIL_MAP_PANO_SPOT.Summit ? summitChars : baseChars })),
-      [mapToggleZone(fs)])
-    : []), [panoOn, panoLines, panoSpots, fs, summitChars, baseChars]);
+      [panoCompassZone()])
+    : []), [panoOn, panoLines, panoSpots, summitChars, baseChars]);
   // the named lines with a visible point that found no free spot (a line wholly out of view has nothing to name)
   const panoDropped = useMemo(() => {
     if (!panoOn) return 0;
@@ -345,6 +416,23 @@ export function TrailMapPanel(): JSX.Element | null {
   const nNames = nTrails + map.lifts.length;
   const lost = panoView ? panoDropped : dropped;
   const R = PANO_REM_PER_U;
+  // P3a (T347): the frame's facts, each from a field the hub already sends (the area row, its trails and lifts, the map's summit and base)
+  const eu = scheme === GRADE_SCHEME.European;
+  const sign = cur.row && !cur.isUnlinked ? cur.row.sign : null;
+  const facts = mountainFacts(runsOf(runs, sign), liftsOf(liftRows, sign), LIFT_TYPE_IDS);
+  const row = cur.row;
+  const bands = row ? [row.flat | 0, row.green | 0, row.blue | 0, row.black | 0, row.doubleBlack | 0] : [0, 0, 0, 0, 0];
+  const summitM = map.summitM ?? -1, baseM = map.baseM ?? -1;
+  const frame = mapFrame({
+    summitM, baseM, verticalM: summitM >= 0 && baseM >= 0 ? summitM - baseM : -1, longestM: facts.longestM, trails: facts.pistes,
+    lifts: facts.lifts, capacity: row ? row.capacityPerHour : -1, snowPct: facts.snowmakingPct, lodges: row ? row.lodges | 0 : 0, lit: facts.nightRuns,
+    counts: row ? (eu ? euCounts(bands, row.euGreen) : bands) : [], eu,
+  });
+  const frameTips: Record<string, JSX.Element | null> = {
+    longest: facts.longestName ? <TipLines lines={[facts.longestName]} /> : null,
+    lifts: facts.liftsByType.length > 0
+      ? <TipLines lines={facts.liftsByType.map((x) => ({ label: t(LIFT_TYPE[x.type]), value: <Num value={x.count} unit={Unit.Integer} /> }))} /> : null,
+  };
 
   return (
     <Panel
@@ -356,6 +444,18 @@ export function TrailMapPanel(): JSX.Element | null {
       contentClassName={styles.mapContent}
     >
       <div className={styles.mapStack}>
+        <div className={styles.mapBar}>
+          <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.pickerChip, styles.mapViewChip, !panoView && styles.pickerChipOn) }}
+            onSelect={() => hubTriggers.trailMapView(TRAIL_MAP_VIEW.Plan)}>
+            <div className={styles.pickerLabel}>{t(HUB_LOC.mapViewPlan)}</div>
+          </Button>
+          <Tip tip={panoOff ? t(HUB_LOC.mapViewOff) : undefined}>
+            <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.pickerChip, styles.mapViewChip, styles.mapViewChipNext, panoView && styles.pickerChipOn) }}
+              disabled={panoOff} onSelect={() => hubTriggers.trailMapView(TRAIL_MAP_VIEW.Panorama)}>
+              <div className={styles.pickerLabel}>{t(HUB_LOC.mapViewPanorama)}</div>
+            </Button>
+          </Tip>
+        </div>
         <div className={styles.mapBox}>
           {panoView && panoOn && <img ref={panoRef} src={pano} className={styles.mapPano} onLoad={() => setPanoLoadedUrl(pano)} onError={() => failPano(pano)} />}
           {panoView && panoOn && panoPlaced.map((k) => {
@@ -462,22 +562,20 @@ export function TrailMapPanel(): JSX.Element | null {
             </div>
           )}
           {!panoView && <div className={styles.mapNorth}><div className={styles.mapNorthText}>{t(HUB_LOC.mapNorth)}</div></div>}
-          <div className={styles.mapViewToggle}>
-            <Button focusKey={FOCUS_DISABLED} variant="flat" className={cx(styles.segButton, !panoView && styles.buttonOn)} selected={!panoView}
-              onSelect={() => hubTriggers.trailMapView(TRAIL_MAP_VIEW.Plan)}>
-              {t(HUB_LOC.mapViewPlan)}
-            </Button>
-            <Tip tip={panoOff ? t(HUB_LOC.mapViewOff) : undefined}>
-              <Button focusKey={FOCUS_DISABLED} variant="flat" className={cx(styles.segButton, styles.segButtonNext, panoView && styles.buttonOn)}
-                selected={panoView} disabled={panoOff} onSelect={() => hubTriggers.trailMapView(TRAIL_MAP_VIEW.Panorama)}>
-                {t(HUB_LOC.mapViewPanorama)}
-              </Button>
-            </Tip>
-          </div>
+          {panoView && panoOn && (
+            <div className={styles.panoCompass}>
+              <div className={styles.panoCompassRose} style={{ transform: `rotate(${Math.round(compassTurn(map.panoAzDeg ?? 0))}deg)` }}>
+                <div className={styles.panoCompassN}>{t(HUB_LOC.mapNorth)}</div>
+                <div className={styles.panoNeedleN} />
+                <div className={styles.panoNeedleS} />
+              </div>
+            </div>
+          )}
           {!map.ready && <div className={styles.mapNote}>{t(HUB_LOC.mapLoading)}</div>}
           {empty && <div className={styles.mapNote}>{t(HUB_LOC.mapEmpty)}</div>}
         </div>
-        <Legend t={t} scheme={scheme} has={panoView ? NO_MARKS : has} />
+        <Frame t={t} frame={frame} eu={eu} tips={frameTips} />
+        <Legend t={t} scheme={scheme} has={panoView ? NO_MARKS : has} services={frame.services} />
         <div className={styles.mapMore}>
           <div className={styles.mapMoreItem}>{lost === 1 ? <LocText entry={HUB_FMT.mapNamesOne} args={{}} />
             : lost > 1 && <LocText entry={HUB_FMT.mapNames} args={{ N: numArg(lost, Unit.Integer) }} />}</div>

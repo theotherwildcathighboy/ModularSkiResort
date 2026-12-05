@@ -82,6 +82,153 @@ namespace SkiResortMod.Systems
         /// FgNearM; a bare frame tree is drawn FgBareScale larger than a conifer frame tree of its height.</summary>
         public const float FgNearM = 220f, FgBareScale = 2.2f;
         public const int FgNearNeed = 3;
+
+        // ---- T344 (P3a): the major roads near the base -----------------------------------------------------------------------------------
+
+        /// <summary>A road the snapshot keeps: speed limit at least RoadMajorMps (m/s; 55 km/h: medium roads and up) or highway rules;
+        /// its curve sampled every RoadStepM (m), at most RoadMaxSamples per edge and RoadMaxFloats in all.</summary>
+        public const float RoadMajorMps = 15.2f, RoadStepM = 12f;
+        public const int RoadMaxSamples = 48, RoadMaxFloats = 60000;
+        /// <summary>The painted road: fade by screen height (none above RoadFadeFrom of the height, full below RoadFadeTo), a stretch
+        /// more than RoadTunnelM under the ground is a tunnel; width the projected road width x RoadPxPerM within RoadMinPx..RoadMaxPx
+        /// (+ RoadHighwayPx for a highway), at 1024 px wide.</summary>
+        public const float RoadFadeFrom = 0.58f, RoadFadeTo = 0.8f, RoadTunnelM = 3f;
+        public const float RoadPxPerM = 0.35f, RoadMinPx = 1.5f, RoadMaxPx = 2.8f, RoadHighwayPx = 0.8f;
+        public const float RoadAlpha = 0.78f, RoadCasingAlpha = 0.5f;
+        /// <summary>Road ink (a muted warm gray, quieter than any trail color) and its light casing.</summary>
+        public static readonly float3 RoadInk = new float3(118f, 108f, 100f), RoadCasing = new float3(246f, 244f, 240f);
+
+        // ---- T344 (P3a): smooth trail lines ---------------------------------------------------------------------------------------------
+
+        /// <summary>T344: a trail's points are resampled every SmoothStepM (m; at most SmoothMaxPts samples, longer trails step wider),
+        /// smoothed by repeated [1 2 1] / 4 passes to a Gaussian of SmoothSigmaM, pulled back to at most SmoothKeepM (m) from the true
+        /// route (the map stays accurate), polished, then thinned to the fewest points within SmoothTolM (m) of the smooth curve (the raster
+        /// cost stays the input's). An open spine keeps its two ends exactly.</summary>
+        public const float SmoothStepM = 3f, SmoothTolM = 0.35f;
+        public const int SmoothMaxPts = 1024, SmoothSpan = 48, SmoothPolish = 2;
+
+        /// <summary>The smoothing scale (m): half the trail width within 6..14 m; an area outline 8 m.</summary>
+        public static float SmoothSigmaM(float widthM, bool loop) => loop ? 8f : math.clamp(0.5f * widthM, 6f, 14f);
+
+        /// <summary>How far (m) a smoothed point may stand from the true route: a third of the width within 3..10 m; an outline 4 m.</summary>
+        public static float SmoothKeepM(float widthM, bool loop) => loop ? 4f : math.clamp(0.35f * widthM, 3f, 10f);
+
+        private static float2 P2<TF>(ref TF a, int i) where TF : struct, IFloats => new float2(a.Get(2 * i), a.Get(2 * i + 1));
+
+        /// <summary>T344: the smooth version of pts[first .. first + n) appended to <paramref name="pts"/>; returns its first index and
+        /// its count. The input points stay where they are. <paramref name="a"/> and <paramref name="b"/> are scratch (any content).
+        /// Shared by the game (PanoramaWork.SmoothTrails) and the host (Scene.SmoothTrails), so PB-P1 holds.</summary>
+        public static int SmoothSpine<TPt, TF>(ref TPt pts, int first, int n, bool loop, float widthM, ref TF a, ref TF b, out int count)
+            where TPt : struct, IItems<float2>
+            where TF : struct, IFloats
+        {
+            count = n;
+            if (n < 3)
+                return first;
+            int segs = loop ? n : n - 1;
+            float len = 0f;
+            for (int i = 0; i < segs; i++)
+                len += math.distance(pts.Get(first + i), pts.Get(first + (i + 1) % n));
+            if (!(len > SmoothStepM * 4f) || float.IsInfinity(len))
+                return first;
+            // 1. resample at an even step (a: x, y pairs; for a loop sample m is sample 0 again)
+            int m = loop ? (int)math.ceil(len / SmoothStepM) : (int)math.ceil(len / SmoothStepM) + 1;
+            m = math.clamp(m, loop ? 8 : 3, SmoothMaxPts);
+            float step = loop ? len / m : len / (m - 1);
+            a.Resize(2 * m);
+            int seg = 0;
+            float segStart = 0f;
+            float2 p0 = pts.Get(first), p1 = pts.Get(first + 1);
+            float segLen = math.distance(p0, p1);
+            for (int k = 0; k < m; k++)
+            {
+                float s = k * step;
+                float2 q;
+                if (!loop && k == m - 1)
+                    q = pts.Get(first + n - 1);
+                else
+                {
+                    while (segStart + segLen < s && seg < segs - 1)
+                    {
+                        segStart += segLen;
+                        seg++;
+                        p0 = pts.Get(first + seg);
+                        p1 = pts.Get(first + (seg + 1) % n);
+                        segLen = math.distance(p0, p1);
+                    }
+                    q = segLen > 1e-6f ? math.lerp(p0, p1, math.saturate((s - segStart) / segLen)) : p0;
+                }
+                a.Set(2 * k, q.x);
+                a.Set(2 * k + 1, q.y);
+            }
+            // 2. smooth: b[0 .. 2m) the true route, b[2m .. 4m) a pass's output
+            b.Resize(4 * m);
+            for (int i = 0; i < 2 * m; i++)
+                b.Set(i, a.Get(i));
+            float sigma = SmoothSigmaM(widthM, loop) / step, keep = SmoothKeepM(widthM, loop);
+            int passes = math.clamp((int)math.round(2f * sigma * sigma), 1, 256);
+            for (int pass = 0; pass < passes + SmoothPolish; pass++)
+            {
+                for (int k = 0; k < m; k++)
+                {
+                    float x, y;
+                    if (!loop && (k == 0 || k == m - 1))
+                    {
+                        x = a.Get(2 * k);
+                        y = a.Get(2 * k + 1);
+                    }
+                    else
+                    {
+                        int kp = loop ? (k + m - 1) % m : k - 1, kn = loop ? (k + 1) % m : k + 1;
+                        x = 0.25f * a.Get(2 * kp) + 0.5f * a.Get(2 * k) + 0.25f * a.Get(2 * kn);
+                        y = 0.25f * a.Get(2 * kp + 1) + 0.5f * a.Get(2 * k + 1) + 0.25f * a.Get(2 * kn + 1);
+                    }
+                    b.Set(2 * m + 2 * k, x);
+                    b.Set(2 * m + 2 * k + 1, y);
+                }
+                for (int k = 0; k < m; k++)
+                {
+                    float2 c = new float2(b.Get(2 * m + 2 * k), b.Get(2 * m + 2 * k + 1));
+                    if (pass == passes - 1)
+                    {
+                        // the route keeps: a point that moved more than keep is pulled back toward its true place
+                        float2 o = new float2(b.Get(2 * k), b.Get(2 * k + 1)), d = c - o;
+                        float dl = math.length(d);
+                        if (dl > keep)
+                            c = o + d * (keep / dl);
+                    }
+                    a.Set(2 * k, c.x);
+                    a.Set(2 * k + 1, c.y);
+                }
+            }
+            // 3. thin: from each kept point, the farthest later sample whose chord stays within SmoothTolM of every sample between
+            int newFirst = pts.Count, last = loop ? m : m - 1, anchor = 0;
+            pts.Add(P2(ref a, 0));
+            while (anchor < last)
+            {
+                int j = anchor + 1;
+                for (int cand = anchor + 2; cand <= last && cand - anchor <= SmoothSpan; cand++)
+                {
+                    float2 pa = P2(ref a, anchor), pb = P2(ref a, cand % m);
+                    bool ok = true;
+                    for (int k = anchor + 1; k < cand && ok; k++)
+                        ok = TrailMapRules.DistanceToSegment(P2(ref a, k), pa, pb) <= SmoothTolM;
+                    if (!ok)
+                        break;
+                    j = cand;
+                }
+                if (j < m)
+                    pts.Add(P2(ref a, j));
+                anchor = j;
+            }
+            count = pts.Count - newFirst;
+            if (count < (loop ? 3 : 2))
+            {
+                count = n;
+                return first;
+            }
+            return newFirst;
+        }
     }
 
     // ---- records ---------------------------------------------------------------------------------------------------------------------
@@ -251,6 +398,8 @@ namespace SkiResortMod.Systems
         public TF Line, Geo, GeoIdx, Cuts;
         // overlay (P1): lines (kind, index, count, then count x (x, y, flags)), spots (kind, x, y, m, visible), in map units
         public TF OvLines, OvSpots;
+        // T344 (P3a): the major roads near the base (Roads: n, width m, highway 0/1, then n x (x, y, z))
+        public TF RoadPts;
 
         // ==== scene preparation (Prepared.Build) ============================================================================================
 
@@ -262,6 +411,18 @@ namespace SkiResortMod.Systems
             float h = F.Height(c.P.x, c.P.y);
             lo = math.min(lo, h);
             hi = math.max(hi, h);
+        }
+
+        /// <summary>T344: every trail's points smoothed (PanoramaPasses.SmoothSpine, appended to Pts; the trail record points at them).
+        /// The game's PrepareJob runs it before Prepare; the host smooths its scene with the same function (Scene.SmoothTrails).</summary>
+        public void SmoothTrails()
+        {
+            for (int t = 0; t < Trails.Count; t++)
+            {
+                PanoTrail tr = Trails.Get(t);
+                tr.First = PanoramaPasses.SmoothSpine(ref Pts, tr.First, tr.Count, tr.Loop != 0, tr.WidthM, ref Scratch, ref BlurA, out tr.Count);
+                Trails.Set(t, tr);
+            }
         }
 
         /// <summary>Part A (one job): content points, lift stations and towers, the building exaggeration, the height range, the raster
@@ -1810,6 +1971,56 @@ namespace SkiResortMod.Systems
                 Items.Set(root, Items.Get(c));
                 Items.Set(c, t);
                 root = c;
+            }
+        }
+
+        // ==== T344 (P3a): the major roads near the base ========================================================================================
+
+        /// <summary>The major roads (RoadPts records: n, width m, highway 0/1, then n x (x, y, z) world points; the game's snapshot reads
+        /// them from the net search tree, the host from extras.json) as thin cased lines on the ground, under the trees, faded out toward
+        /// the top: full from RoadFadeTo of the height down, none above RoadFadeFrom (the base and the valley in front of it, never the
+        /// backdrop). A tunnel stretch (more than RoadTunnelM under the ground) and hidden samples break the line.</summary>
+        public void Roads(in PanoramaState st)
+        {
+            if (st.Ok == 0)
+                return;
+            PanoramaRules.View v = st.V;
+            int w = v.Width, h = v.Height;
+            float kl = (1f + w / 1024f) * 0.5f;
+            for (int at = 0; at + 2 < RoadPts.Count; at += 3 + 3 * (int)RoadPts.Get(at))
+            {
+                int n = (int)RoadPts.Get(at);
+                float wm = RoadPts.Get(at + 1);
+                bool highway = RoadPts.Get(at + 2) > 0.5f;
+                for (int pass = 0; pass < 2; pass++)
+                {
+                    float3 prev = default;
+                    bool prevOk = false;
+                    for (int i = 0; i < n; i++)
+                    {
+                        int k = at + 3 + 3 * i;
+                        float x = RoadPts.Get(k), y = RoadPts.Get(k + 1), z = RoadPts.Get(k + 2);
+                        float g = F.Height(x, z), hh = math.max(y, g) + 0.3f;
+                        float3 s = PanoramaRules.Project(ref FTab, ref CTab, v, x, z, hh);
+                        bool ok = y > g - PanoramaPasses.RoadTunnelM && PointVisible(v, s);
+                        if (ok && prevOk)
+                        {
+                            float fade = math.smoothstep(PanoramaPasses.RoadFadeFrom * h, PanoramaPasses.RoadFadeTo * h, 0.5f * (s.y + prev.y));
+                            if (fade > 0.01f)
+                            {
+                                float3 s2 = PanoramaRules.Project(ref FTab, ref CTab, v, x + v.Right.x * wm, z + v.Right.y * wm, hh);
+                                float px = (math.clamp(math.distance(s.xy, s2.xy) * PanoramaPasses.RoadPxPerM, PanoramaPasses.RoadMinPx, PanoramaPasses.RoadMaxPx)
+                                            + (highway ? PanoramaPasses.RoadHighwayPx : 0f)) * kl;
+                                if (pass == 0)
+                                    PanoramaRules.PaintLine(ref Img, w, h, prev.xy, s.xy, PanoramaPasses.RoadCasing, px + 2f * kl, PanoramaPasses.RoadCasingAlpha * fade);
+                                else
+                                    PanoramaRules.PaintLine(ref Img, w, h, prev.xy, s.xy, PanoramaPasses.RoadInk, px, PanoramaPasses.RoadAlpha * fade);
+                            }
+                        }
+                        prev = s;
+                        prevOk = ok;
+                    }
+                }
             }
         }
 

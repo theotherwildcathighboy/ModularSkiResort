@@ -167,8 +167,9 @@ namespace SkiResortMod.Systems
         public const float FgGroupScreen = 0.07f, FgRow = 0.93f, FgBelowM = 15f, FgClumpM = 22f, FgTreeScale = 2.7f, FgLight = 0.12f;
         /// <summary>Groomed swath shape: the edge feathers over SwathFeatherM (m) with a ragged fine-noise edge of SwathRaggedM, the
         /// width swells and narrows by SwathWidthVar of the half width along the run, and an open end fades over SwathEndFadeM
-        /// past the last point (square, never a round cap where a run meets a lift or another run).</summary>
-        public const float SwathFeatherM = 7f, SwathRaggedM = 5f, SwathWidthVar = 0.16f, SwathEndFadeM = 18f;
+        /// past the last point (square, never a round cap where a run meets a lift or another run). P3a (T344): ragged 5 -> 1.5 m, width
+        /// swell 0.16 -> 0.08 (the edges read as a steady hand).</summary>
+        public const float SwathFeatherM = 7f, SwathRaggedM = 1.5f, SwathWidthVar = 0.08f, SwathEndFadeM = 18f;
         /// <summary>A bare broadleaf stand from afar: a cool shadow-violet value change on the snow (the twig shade; P0f: was a warm
         /// tint that read as sand: the snow's own value times WashDarken, tinted by WashTint, which keeps luma), from stand cover StandWashFrom with a noisy
         /// edge, at WashAlpha. Only BroadleafDrawShare of the stand's trees are drawn on it (PaintFan), each moved up to

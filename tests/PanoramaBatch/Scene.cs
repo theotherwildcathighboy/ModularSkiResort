@@ -12,7 +12,8 @@
 //                  pts (map units, x right, y down, north up)}, lifts[] {name, x0, y0, x1, y1}. Other fields are ignored.
 //   extras.json    optional: title (the resort's name for the map's cartouche), buildings[] {name, kind lodge|station|hut|shop, x, z, w, d, h, angleDeg} (world m), trails[] with world
 //                  points {name, kind groomed|natural|glade|cattrack|bowl, band, widthM, loop, pts [x, z, ...]}, lifts[] {name, towers
-//                  [x, z, ...]} (tower plan points by lift name; synthesized when absent).
+//                  [x, z, ...]} (tower plan points by lift name; synthesized when absent), roads[] {widthM, highway, pts [x, z, ...]} (T344:
+//                  the major roads, plan points, on the ground).
 // World axes are the game's: x east, z north, y up.
 
 using System;
@@ -58,6 +59,14 @@ namespace PanoramaBatch
         public string Name;
         public float2 Base, Top;
         public float2[] Towers;   // null = synthesize
+    }
+
+    /// <summary>T344 (P3a): a major road: world points (x, ground or deck height, z), its width (m), highway rules.</summary>
+    internal sealed class RoadIn
+    {
+        public float WidthM;
+        public bool Highway;
+        public float3[] Pts;
     }
 
     internal sealed class BuildingIn
@@ -136,9 +145,34 @@ namespace PanoramaBatch
         public readonly List<TrailIn> Trails = new List<TrailIn>();
         public readonly List<LiftIn> Lifts = new List<LiftIn>();
         public readonly List<BuildingIn> Buildings = new List<BuildingIn>();
+        public readonly List<RoadIn> Roads = new List<RoadIn>();
         public int TreesSkipped;
 
         public Field Field() => PanoramaBatch.Field.Of(Main, Back);
+
+        /// <summary>The trails' points before T344 smoothing (null before SmoothTrails), for the smoothing gate.</summary>
+        public List<float2[]> RawTrailPts;
+
+        /// <summary>T344 (P3a): every trail's points smoothed once (PanoramaPasses.SmoothSpine, the game's PanoramaWork.SmoothTrails).</summary>
+        public void SmoothTrails()
+        {
+            if (RawTrailPts != null)
+                return;
+            RawTrailPts = new List<float2[]>();
+            HFloats a = HFloats.New(), b = HFloats.New();
+            foreach (TrailIn tr in Trails)
+            {
+                RawTrailPts.Add(tr.Pts);
+                HItems<float2> pts = HItems<float2>.New();
+                foreach (float2 q in tr.Pts)
+                    pts.Add(q);
+                int first = PanoramaPasses.SmoothSpine(ref pts, 0, tr.Pts.Length, tr.Loop, tr.Loop ? 0f : tr.WidthM, ref a, ref b, out int count);
+                var outPts = new float2[count];
+                for (int i = 0; i < count; i++)
+                    outPts[i] = pts.Get(first + i);
+                tr.Pts = outPts;
+            }
+        }
 
         // ---- load --------------------------------------------------------------------------------------------------------------------
 
@@ -159,6 +193,23 @@ namespace PanoramaBatch
             string extras = Path.Combine(dir, "extras.json");
             if (File.Exists(extras))
                 ReadExtras(extras, s);
+            Field f = s.Field();
+            foreach (RoadIn rd in s.Roads)
+            {
+                // the export has plan points: the road on the ground, sampled about every RoadStepM as the game's snapshot samples a curve
+                var dense = new List<float3>();
+                for (int i = 0; i + 1 < rd.Pts.Length; i++)
+                {
+                    float3 a = rd.Pts[i], b = rd.Pts[i + 1];
+                    int k = math.max(1, (int)math.ceil(math.distance(a.xz, b.xz) / PanoramaPasses.RoadStepM));
+                    for (int j = 0; j < k; j++)
+                        dense.Add(math.lerp(a, b, j / (float)k));
+                }
+                dense.Add(rd.Pts[rd.Pts.Length - 1]);
+                for (int i = 0; i < dense.Count; i++)
+                    dense[i] = new float3(dense[i].x, f.Height(dense[i].x, dense[i].z), dense[i].z);
+                rd.Pts = dense.ToArray();
+            }
             return s;
         }
 
@@ -296,6 +347,15 @@ namespace PanoramaBatch
                         H = b.GetProperty("h").GetSingle(),
                         AngleDeg = b.TryGetProperty("angleDeg", out JsonElement a) ? a.GetSingle() : 0f,
                     });
+            if (r.TryGetProperty("roads", out JsonElement rs))
+                foreach (JsonElement rd in rs.EnumerateArray())
+                {
+                    float2[] p = Pairs(rd.GetProperty("pts"));
+                    var q = new float3[p.Length];
+                    for (int i = 0; i < p.Length; i++)
+                        q[i] = new float3(p[i].x, 0f, p[i].y);
+                    s.Roads.Add(new RoadIn { WidthM = rd.GetProperty("widthM").GetSingle(), Highway = rd.TryGetProperty("highway", out JsonElement hw) && hw.GetBoolean(), Pts = q });
+                }
             if (r.TryGetProperty("trails", out JsonElement ts))
                 foreach (JsonElement t in ts.EnumerateArray())
                     s.Trails.Add(new TrailIn

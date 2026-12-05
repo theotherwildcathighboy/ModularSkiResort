@@ -1121,6 +1121,8 @@ function run(srcDir) {
       "mapLabel", "toolButtonOn", "toolButtonOff", "tileWide", "tileNarrow",
       // 1.1 panorama P1: the panorama names sit at painted positions and take their height from their text, like the map chips
       "panoName", "panoLift",
+      // 1.1 panorama P3a (T348): the view chips are .pickerChip (its height); these place them in their row
+      "mapViewChip", "mapViewChipNext",
       // 1.1 hub life: the Today card's Close button is an .actionButton (its height), this class only places it
       "todayClose",
     ]);
@@ -2004,7 +2006,46 @@ function run(srcDir) {
     // T-map.10: the map opens at the left screen edge, clear of the fly-to target (the hub is at the right edge).
     const tm = fs.readFileSync(path.join(srcDir, "hub", "TrailMap.tsx"), "utf8");
     eq("T-map.10 initial position x 0.02", /TRAIL_MAP_INITIAL_POSITION = \{ x: 0\.02,/.test(tm), true);
-    eq("T-map.11 the legend has three fixed rows (T337: forest and water)", (tm.match(/className=\{styles\.mapLegendRow\}/g) || []).length, 3);
+    eq("T-map.11 the legend has four fixed rows (T337: forest and water; P3a: the services row)", (tm.match(/className=\{styles\.mapLegendRow\}/g) || []).length, 4);
+    // T-map.12 (P3a, T348): the map panel's buttons use the hub's flat classes through theme= (no vanilla variant, no vanilla selected
+    // look), and the view chips are the hub's chips with its one chosen look (pickerChipOn, as the pickers elsewhere in the hub).
+    {
+      const tags = [];
+      for (let i = tm.indexOf("<Button"); i >= 0; i = tm.indexOf("<Button", i + 1)) {
+        let j = i + 7, depth = 0;
+        for (; j < tm.length; j++) { const c = tm[j]; if (c === "{") depth++; else if (c === "}") depth--; else if (c === ">" && depth === 0 && tm[j - 1] !== "=") break; }
+        tags.push(tm.slice(i, j));
+      }
+      const hubCls = (t) => [...t.matchAll(/styles\.(\w+)/g)].every((m) => new RegExp("(?:^|[\\s,}])\\." + m[1] + "\\b").test(scssClean));
+      eq("T-map.12 every map panel Button: theme= with hub classes only, no variant= or selected=",
+        [tags.length >= 4, tags.filter((t) => !/theme=\{\{\s*button:/.test(t) || /\b(variant|selected)=/.test(t) || !hubCls(t)).length], [true, 0]);
+      const chips = tags.filter((t) => /styles\.mapViewChip\b/.test(t));
+      eq("T-map.12b the Plan / Panorama chips: pickerChip, chosen = pickerChipOn, no own plate",
+        [chips.length, chips.every((t) => /styles\.pickerChip\b/.test(t) && /styles\.pickerChipOn\b/.test(t)), /mapViewToggle|hubMapTogglePlate/.test(scssClean + tm)],
+        [2, true, false]);
+    }
+    // T-map.13 (P3a, T347): the paper frame (mapFrame): shares only for the ratings present, in rating order; the stats cells in their
+    // fixed order; unknown values a dash (-1); services only when there.
+    {
+      const fr = TM.mapFrame({ summitM: 2310.4, baseM: 1650, verticalM: 660.4, longestM: 2400, trails: 9, lifts: 3, capacity: 4200, snowPct: 40,
+        lodges: 2, lit: 0, counts: [0, 3, 4, 2, 0], eu: false });
+      eq("T-map.13 frame: shares, cells, services", [fr.shares.map((x) => [x.seg, x.n]), fr.cells.map((r) => r.map((c) => c.id)),
+        fr.cells[0][0].value, fr.services.map((c) => c.id)],
+        [[["segGreen", 3], ["segBlue", 4], ["segBlack", 2]], [["summit", "base", "vertical", "longest"], ["trails", "lifts", "capacity", "snowmaking"]],
+          2310.4, ["lodges"]]);
+      const none = TM.mapFrame({ summitM: -1, baseM: NaN, verticalM: -1, longestM: -1, trails: 0, lifts: 0, capacity: -1, snowPct: -1,
+        lodges: 0, lit: 0, counts: [0, 0, 0, 0, 0, 1], eu: true });
+      eq("T-map.13b frame of an empty area: dashes, no services; European classes use their own segments",
+        [none.cells[0].map((c) => c.value), none.services.length, none.shares.map((x) => x.seg)], [[-1, -1, -1, -1], 0, ["segRoute"]]);
+      const prop = (block, name) => {
+        const m = scssClean.match(new RegExp("\\n\\." + block + "\\s*\\{([^}]*)\\}"));
+        const v = m && m[1].match(new RegExp("(?<![-\\w])" + name + ":\\s*([^;]+);"));
+        return v ? v[1].trim() : null;
+      };
+      eq("T-map.13c the frame's stats lines are fixed (3em, no wrap) and the labels dim by color, never by opacity",
+        [prop("mapStatRow", "height"), prop("mapStatRow", "flex-wrap"), prop("mapStatLabel", "opacity"), prop("mapStatLabel", "color")],
+        ["3em", "nowrap", null, "var(--hubMapLabelDim)"]);
+    }
     // T-pano (1.1 panorama P1, contract 78): the text layer over the painted panorama (trailMapRules panoLabels).
     const tri = (pts, f) => pts.flatMap(([x, y], i) => [x, y, typeof f === "function" ? f(i) : f]);
     eq("T-pano.1 windows: runs of points holding every mask bit, two points at least",
@@ -2013,8 +2054,8 @@ function run(srcDir) {
       [[[1, 2], [4, 6]], [], []]);
     eq("T-pano.2 readable angles stay within -90 .. 90", [120, -100, 45, 270].map(TM.readableAngle), [-60, 80, 45, 90]);
     const bx = TM.panoBoxU(10, 16, false), bxm = TM.panoBoxU(10, 16, true);
-    eq("T-pano.3 box estimate (map units): glyphs x 0.56 em + padding, the mark in front, 1.3 em line + 2 rem",
-      [Math.round(bx.w * 10) / 10, Math.round(bx.h * 10) / 10, Math.round((bxm.w - bx.w) * 10) / 10], [187.7, 43.8, 34.6]);
+    eq("T-pano.3 box estimate (map units): glyphs x 0.56 em + padding, the mark in front, 1.2 em line + 2 rem (P3a plates)",
+      [Math.round(bx.w * 10) / 10, Math.round(bx.h * 10) / 10, Math.round((bxm.w - bx.w) * 10) / 10], [183.8, 40.8, 29.8]);
     const line = (kind, name, a, b, flags, n = 21) => ({ kind, name,
       pts: tri(Array.from({ length: n }, (_, i) => [a[0] + ((b[0] - a[0]) * i) / (n - 1), a[1] + ((b[1] - a[1]) * i) / (n - 1)]), flags) });
     const shallow = TM.panoLabels([line(0, "Meadow", [100, 500], [700, 560], 3)], []);
@@ -2029,10 +2070,17 @@ function run(srcDir) {
     const both = TM.panoLabels([line(0, "Meadow", [100, 500], [700, 560], 3), line(1, "Summit Express", [300, 800], [400, 200], 1)], []);
     eq("T-pano.7 lifts first, flat, off the line", [both.map((k) => k.kind), both[0].angle,
       Math.abs((both[0].x - 300) * -600 - (both[0].y - 800) * 100) / Math.hypot(100, 600) > both[0].h / 2], [["lift", "trail"], 0, true]);
-    const zone = TM.mapToggleZone(1.25);
-    const corner = TM.panoLabels([line(0, "Top Traverse", [10, 30], [330, 34], 3)], [], [zone]);
-    eq("T-pano.8 no text on the view toggle's corner", corner.every((k) => TM.panoDiscs(k.x, k.y, k.w, k.h, k.angle).every((d) =>
+    const zone = TM.panoCompassZone();
+    const corner = TM.panoLabels([line(0, "Top Traverse", [670, 30], [990, 34], 3)], [], [zone]);
+    eq("T-pano.8 no text on the compass corner (P3a; the view chips left the picture)", corner.length === 1 && corner.every((k) => TM.panoDiscs(k.x, k.y, k.w, k.h, k.angle).every((d) =>
       Math.hypot(Math.max(zone.x, Math.min(d.x, zone.x + zone.w)) - d.x, Math.max(zone.y, Math.min(d.y, zone.y + zone.h)) - d.y) >= d.r)), true);
+    eq("T-pano.8b the compass turns by minus the view azimuth, within -180 .. 180", [0, 90, 270, -30, 180, NaN].map(TM.compassTurn),
+      [0, -90, 90, 30, -180, 0]);
+    // P3a (T347): a trail name keeps off a visible lift line when a clean spot exists (the lift line stays visible)
+    const crossed = TM.panoLabels([line(0, "Long Meadow", [100, 500], [900, 500], 3), line(1, "", [500, 300], [500, 700], 1)], []);
+    const tn = crossed.find((k) => k.kind === "trail");
+    eq("T-pano.8c a trail name clears a crossing lift line", [!!tn, !!tn && TM.panoDiscs(tn.x, tn.y, tn.w, tn.h, tn.angle).every((d) =>
+      Math.abs(d.x - 500) >= d.r || d.y + d.r < 300 || d.y - d.r > 700)], [true, true]);
     const sp = TM.panoLabels([], [{ kind: 0, x: 500, y: 300, visible: true, chars: 14 }, { kind: 1, x: 300, y: 800, visible: true, chars: 12 },
       { kind: 0, x: 600, y: 300, visible: false, chars: 14 }]);
     eq("T-pano.9 elevations: the summit's above its point, the base's below, a hidden point none",
