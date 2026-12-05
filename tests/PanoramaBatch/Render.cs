@@ -484,6 +484,29 @@ namespace PanoramaBatch
                 areas.Sort();
                 BuildingK[i] = PanoramaRules.NeighborCappedK(k0[i], b.W * b.D, areas[areas.Count / 2]);
             }
+            // T352a: the spacing cap (PanoramaRules.SpacingPair), the same loops as the port
+            for (int pass = 0; pass < PanoramaRules.SpacingPasses; pass++)
+                for (int i = 0; i < n; i++)
+                {
+                    BuildingIn a = S.Buildings[i];
+                    for (int j = i + 1; j < n; j++)
+                    {
+                        BuildingIn o = S.Buildings[j];
+                        if (math.abs(a.X - o.X) >= PanoramaRules.NeighborM || math.abs(a.Z - o.Z) >= PanoramaRules.NeighborM)
+                            continue;
+                        float2 kk = PanoramaRules.SpacingPair(new float2(a.X, a.Z), a.W, a.D, a.AngleDeg, BuildingK[i],
+                            new float2(o.X, o.Z), o.W, o.D, o.AngleDeg, BuildingK[j], false);
+                        BuildingK[i] = kk.x;
+                        BuildingK[j] = kk.y;
+                    }
+                    foreach (Station st in Stations)
+                    {
+                        if (math.abs(a.X - st.P.x) >= PanoramaRules.NeighborM || math.abs(a.Z - st.P.y) >= PanoramaRules.NeighborM)
+                            continue;
+                        float2 kk = PanoramaRules.SpacingPair(new float2(a.X, a.Z), a.W, a.D, a.AngleDeg, BuildingK[i], st.P, 17f, 11f, st.AngDeg, stK, true);
+                        BuildingK[i] = kk.x;
+                    }
+                }
         }
 
         private void AddFillers()

@@ -260,9 +260,9 @@ namespace SkiResortMod.Systems
         public const float WindowWarmShare = 0.2f, WindowSpacingPx = 4.5f;
         /// <summary>Lift steel: rope and towers, near black with a little sky blue.</summary>
         public static readonly float3 LiftSteel = new float3(40f, 38f, 46f);
-        /// <summary>Building scale on the map (a map exaggerates buildings so they read): the lodge 3x, huts and stations 2.2x in
+        /// <summary>Building scale on the map (a map exaggerates buildings so they read): the lodge 2.4x (T352a: was 3x), huts and stations 2.2x in
         /// footprint; heights a little less (a tall block would hide the trail behind it).</summary>
-        public const float LodgeScale = 3f, HutScale = 2.2f, HeightShareOfScale = 0.72f;
+        public const float LodgeScale = 2.4f, HutScale = 2.2f, HeightShareOfScale = 0.72f;
         /// <summary>The exaggeration stops at a painted longest side of LodgeCapM / HutCapM (m): a big lodge or a lot-sized house
         /// (prefab bounds are the lot) is already big enough, and a village of 3x houses would bury the base area.</summary>
         public const float LodgeCapM = 110f, HutCapM = 40f;
@@ -279,6 +279,48 @@ namespace SkiResortMod.Systems
         public const float NeighborAreaRatio = 2.5f, NeighborM = 200f;
         public static float NeighborCappedK(float k, float trueAreaM2, float neighborMedianAreaM2) =>
             math.max(1f, math.min(k, math.sqrt(NeighborAreaRatio * neighborMedianAreaM2 / math.max(trueAreaM2, 1f))));
+        /// <summary>T352a, the spacing cap: two painted footprints keep a gap of at least max(SpacingGapM, SpacingGapShare x the smaller
+        /// painted side) along the line between their centers. Buildings never move: the exaggeration k shrinks (never below 1, true size).
+        /// SpacingPasses full passes over all pairs (one pass already settles every pair, a shrink never opens a gap).</summary>
+        public const float SpacingGapM = 6f, SpacingGapShare = 0.25f;
+        public const int SpacingPasses = 2;
+
+        /// <summary>The half extent (m) of a w x d footprint at yaw angDeg along the unit direction u (the renderer's convention: the
+        /// x axis (cos a, -sin a), the z axis (sin a, cos a)).</summary>
+        public static float HalfExtentAlong(float2 u, float w, float d, float angDeg)
+        {
+            float a = math.radians(angDeg), c = math.cos(a), s = math.sin(a);
+            return math.abs(u.x * c - u.y * s) * w * 0.5f + math.abs(u.x * s + u.y * c) * d * 0.5f;
+        }
+
+        /// <summary>The gap two painted footprints keep (m), from the shorter painted sides sideA and sideB.</summary>
+        public static float SpacingGap(float sideA, float sideB) => math.max(SpacingGapM, SpacingGapShare * math.min(sideA, sideB));
+
+        /// <summary>One pair of the spacing cap: building A (center pa, true size wa x da, yaw angA, painted k ka) against B. A fixed B (a
+        /// lift station, or any painted size that does not shrink) keeps its k. Returns the new (ka, kb): never above the old, never below 1.</summary>
+        public static float2 SpacingPair(float2 pa, float wa, float da, float angA, float ka, float2 pb, float wb, float db, float angB, float kb, bool fixedB)
+        {
+            float2 dv = pb - pa;
+            float dist = math.length(dv);
+            float2 u = dist > 1e-3f ? dv / dist : new float2(1f, 0f);
+            float hA = HalfExtentAlong(u, wa, da, angA), hB = HalfExtentAlong(u, wb, db, angB);
+            float avail = dist - SpacingGap(math.min(wa, da) * ka, math.min(wb, db) * kb);
+            if (ka * hA + kb * hB <= avail)
+                return new float2(ka, kb);
+            if (fixedB)
+                return new float2(math.min(ka, math.max(1f, (avail - kb * hB) / math.max(hA, 1e-3f))), kb);
+            float s = avail / math.max(ka * hA + kb * hB, 1e-3f);
+            float na = math.max(1f, ka * s), nb = math.max(1f, kb * s);
+            if (na * hA + nb * hB > avail)
+            {
+                if (na <= 1f)
+                    nb = math.max(1f, (avail - hA) / math.max(hB, 1e-3f));
+                else if (nb <= 1f)
+                    na = math.max(1f, (avail - hB) / math.max(hA, 1e-3f));
+            }
+            return new float2(math.min(ka, na), math.min(kb, nb));
+        }
+
         /// <summary>The base pad: packed, plowed snow around a building (a little warm and gray), drawn as two soft rings.</summary>
         public static readonly float3 PadSnow = new float3(226f, 221f, 214f);
         public const float PadGrow = 1.8f, PadAlpha = 0.30f;

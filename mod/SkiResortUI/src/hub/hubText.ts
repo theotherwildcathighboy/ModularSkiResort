@@ -1329,6 +1329,7 @@ export const HUB_FMT = {
   mapExportFile: ["SkiResort.Hub.TRAIL_MAP_EXPORT_FILE", "{NAME} trail map {DATE}"],
   mapExportMoreLifts: ["SkiResort.Hub.TRAIL_MAP_EXPORT_FMT[MoreLifts]", "{N} more lifts"],
   mapExportRide: ["SkiResort.Hub.TRAIL_MAP_EXPORT_FMT[Ride]", "{M} min"],
+  mapExportSeats: ["SkiResort.Hub.TRAIL_MAP_EXPORT_FMT[Seats]", "{SEATS}-seat {TYPE}"],
   runThin: ["SkiResort.Hub.RUN_SNOW_FMT[Thin]", "Too thin to ski: {M} in {N} stretches"],
   runThinOne: ["SkiResort.Hub.RUN_SNOW_FMT[ThinOne]", "Too thin to ski: {M} in one stretch"],
   runIcy: ["SkiResort.Hub.RUN_SNOW_FMT[Icy]", "Icy: {M}"],

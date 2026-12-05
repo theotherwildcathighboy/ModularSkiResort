@@ -1185,6 +1185,33 @@ namespace SkiResortMod.Systems
                 SortScratch(Scratch.Count);
                 BuildingK.Set(i, PanoramaRules.NeighborCappedK(BlurF.Get(i), b.W * b.D, Scratch.Get(Scratch.Count / 2)));
             }
+            // T352a: the spacing cap (PanoramaRules.SpacingPair): painted footprints keep a gap, buildings never move. Same loops as the host
+            for (int pass = 0; pass < PanoramaRules.SpacingPasses; pass++)
+            {
+                for (int i = 0; i < n; i++)
+                {
+                    PanoBuilding a = Buildings.Get(i);
+                    for (int j = i + 1; j < n; j++)
+                    {
+                        PanoBuilding o = Buildings.Get(j);
+                        if (math.abs(a.X - o.X) >= PanoramaRules.NeighborM || math.abs(a.Z - o.Z) >= PanoramaRules.NeighborM)
+                            continue;
+                        float2 kk = PanoramaRules.SpacingPair(new float2(a.X, a.Z), a.W, a.D, a.AngleDeg, BuildingK.Get(i),
+                            new float2(o.X, o.Z), o.W, o.D, o.AngleDeg, BuildingK.Get(j), false);
+                        BuildingK.Set(i, kk.x);
+                        BuildingK.Set(j, kk.y);
+                    }
+                    for (int s = 0; s < Stations.Count; s++)
+                    {
+                        PanoStation st = Stations.Get(s);
+                        if (math.abs(a.X - st.P.x) >= PanoramaRules.NeighborM || math.abs(a.Z - st.P.y) >= PanoramaRules.NeighborM)
+                            continue;
+                        float2 kk = PanoramaRules.SpacingPair(new float2(a.X, a.Z), a.W, a.D, a.AngleDeg, BuildingK.Get(i),
+                            st.P, 17f, 11f, st.AngDeg, stK, true);
+                        BuildingK.Set(i, kk.x);
+                    }
+                }
+            }
         }
 
         /// <summary>Filler conifers inside the mass (AddFillers): stable hash positions per cover cell, never in a trail or on a lift line.</summary>
