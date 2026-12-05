@@ -59,7 +59,7 @@ import {
   dashes, hollowWidths,
   isSpine, labelAnchor, labelLeadSpots, labelPriority, labelSpots, labelWidthU,
   loopLabelSpots, mapColorKey, placeLabels, pointsAttr, polyLength, reliefHas, reliefRect, reliefShown, SPOT_CHARS, labelLineU, scaleBar, shadeBase, shadeFill,
-  shadeRuns, spotSpots, strokeWidthU, subPolyline,
+  shadeRuns, smoothLine, spotSpots, strokeWidthU, subPolyline,
 } from "./trailMapRules";
 import { textScale } from "./iconKey";
 import type { FrameCell, MapColorKey, MapFrame, MapRect } from "./trailMapRules";
@@ -430,6 +430,8 @@ export function TrailMapPanel(): JSX.Element | null {
   const shadeBg = useMemo(() => (showRelief || !planView ? -1 : shadeBase(map.shade, map.grid)), [showRelief, planView, map.shade, map.grid]);
   const shade = useMemo(() => (showRelief || !planView ? [] : shadeRuns(map.shade, map.grid, shadeBg)), [showRelief, planView, map.shade, map.grid, shadeBg]);
   const spots = map.spots ?? [];
+  // r11 map-fit item 8: trail and cat track lines are drawn (and named) smoothed (corner cutting, ends pinned); lifts stay straight cables
+  const trailsS = useMemo(() => map.trails.map((r) => (isSpine(r.trailKind, r.loop) ? { ...r, pts: smoothLine(r.pts) } : r)), [map.trails]);
   const bar = useMemo(() => scaleBar(map.sizeM, units.lengthImperial, SCALE_MAX_U), [map.sizeM, units.lengthImperial]);
   const has = useMemo<LegendHas>(() => ({
     natural: map.trails.some((r) => r.trailKind === 2 && isSpine(r.trailKind, r.loop)),
@@ -448,7 +450,7 @@ export function TrailMapPanel(): JSX.Element | null {
   const labels = useMemo(() => {
     const lineU = labelLineU(fs);
     const cands = [
-      ...map.trails.map((r, i) => {
+      ...trailsS.map((r, i) => {
         const [x, y] = labelAnchor(r.pts, r.loop);
         const w = labelWidthU(r.name.length, true, fs);
         const alt = r.loop ? loopLabelSpots(x, y, w, lineU).slice(1) : labelSpots(r.pts, [0.5, 0.35, 0.65], w, lineU);
@@ -476,10 +478,10 @@ export function TrailMapPanel(): JSX.Element | null {
     for (const l of map.lifts) reserved.push(keep(l.x0, l.y0), keep(l.x1, l.y1));
     for (const p of spots) if (p.kind === TRAIL_MAP_SPOT.Summit) reserved.push(keep(p.x, p.y));
     // the drawn lines a name should not cover (trails, closed outlines too, then lifts), in candidate order
-    const lines: number[][] = [...map.trails.map((r) => (!isSpine(r.trailKind, r.loop) && r.pts.length >= 2 ? [...r.pts, r.pts[0], r.pts[1]] : r.pts)),
+    const lines: number[][] = [...trailsS.map((r) => (!isSpine(r.trailKind, r.loop) && r.pts.length >= 2 ? [...r.pts, r.pts[0], r.pts[1]] : r.pts)),
       ...map.lifts.map((l) => [l.x0, l.y0, l.x1, l.y1])];
     return placeLabels(cands, reserved, fs, lines);
-  }, [map.trails, map.lifts, spots, bar, fs]);
+  }, [trailsS, map.lifts, spots, bar, fs]);
   // Every named trail and lift that found no free spot (the unnamed ones have nothing to show).
   const dropped = useMemo(() => {
     const named = map.trails.filter((r) => !!r.name).length + map.lifts.filter((l) => !!l.name).length;
@@ -656,9 +658,9 @@ export function TrailMapPanel(): JSX.Element | null {
             {shade.map((s, i) => (
               <rect key={`s${i}`} x={s.c0 * cell} y={s.r * cell} width={(s.c1 - s.c0) * cell + 0.5} height={s.h * cell + 0.5} fill={shadeFill(s.d)} />
             ))}
-            {map.trails.map((r, i) => (!isSpine(r.trailKind, r.loop) && r.pts.length >= 6
+            {trailsS.map((r, i) => (!isSpine(r.trailKind, r.loop) && r.pts.length >= 6
               ? <Outline key={`o${i}`} r={r} color={MAP_COLOR[mapColorKey(r.band, scheme, r.gradePct)]} /> : null))}
-            {map.trails.map((r, i) => (isSpine(r.trailKind, r.loop) && r.pts.length >= 4
+            {trailsS.map((r, i) => (isSpine(r.trailKind, r.loop) && r.pts.length >= 4
               ? <Spine key={`p${i}`} r={r} color={MAP_COLOR[mapColorKey(r.band, scheme, r.gradePct)]} sizeM={map.sizeM} /> : null))}
             {map.lifts.map((l, i) => <Lift key={`l${i}`} l={l} />)}
             {labels.map((k) => (k.pin ? (

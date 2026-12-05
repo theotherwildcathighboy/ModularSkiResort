@@ -2349,6 +2349,45 @@ function run(srcDir) {
     // r11 map-fit (slot 5): a Plan label's width estimate uses the game's XS font ratio (24.9 rem at 1.5, 12 at 1.0), not the text scale (1.5)
     eq("T-r11.4 label chips estimate with the XS font ratio: 1.0 -> 1, 1.5 -> 2.075 (the slot 5 labels were cut at the picture's right edge at 1.5)",
       [TM.xsFontRem(1) / 12, Math.round(TM.xsFontRem(1.5) / 12 * 1000) / 1000, mapTsx.includes("const fs = xsFontRem(textScale()) / 12;")], [1, 2.075, true]);
+    // r11 map-fit item 8: trail and cat track lines are drawn smoothed (Chaikin, ends pinned). A Corwen-like fixture: 120 seeded switchback lines whose
+    // corners turn up to 61 degrees (the Corwen source's sharpest) with segment lengths varying by 1 to 2.
+    {
+      let seed = 12345;
+      const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+      const lines = [];
+      for (let k = 0; k < 120; k++) {
+        const pts = [100 + rnd() * 800, 100 + rnd() * 800];
+        let ang = rnd() * 6.28;
+        const n = 6 + Math.floor(rnd() * 14);
+        for (let i = 0; i < n; i++) {
+          const len = 20 + rnd() * 20;
+          pts.push(pts[pts.length - 2] + Math.cos(ang) * len, pts[pts.length - 1] + Math.sin(ang) * len);
+          ang += (rnd() < 0.5 ? -1 : 1) * (0.3 + rnd() * 0.76);   // 17 to 61 degrees
+        }
+        lines.push(pts);
+      }
+      const maxTurn = (pts) => {
+        let m = 0;
+        for (let i = 2; i + 3 < pts.length; i += 2) {
+          const a1 = Math.atan2(pts[i + 1] - pts[i - 1], pts[i] - pts[i - 2]), a2 = Math.atan2(pts[i + 3] - pts[i + 1], pts[i + 2] - pts[i]);
+          let d = Math.abs(a2 - a1); if (d > Math.PI) d = 2 * Math.PI - d;
+          m = Math.max(m, d * 180 / Math.PI);
+        }
+        return m;
+      };
+      const sm = lines.map((l) => TM.smoothLine(l));
+      const before = Math.max(...lines.map(maxTurn)), after = Math.max(...sm.map(maxTurn));
+      eq("T-r11.5 smoothLine: no corner turns over 20 degrees (sources up to 61), both end points exactly unchanged, more points",
+        [before > 55, after <= 20, sm.every((p, i) => p[0] === lines[i][0] && p[1] === lines[i][1] && p[p.length - 2] === lines[i][lines[i].length - 2] && p[p.length - 1] === lines[i][lines[i].length - 1]), sm.every((p, i) => p.length > lines[i].length)],
+        [true, true, true, true]);
+      const straight = [0, 0, 100, 0, 200, 0, 300, 0];
+      const big = []; for (let i = 0; i < 700; i++) big.push(i * 3, (i % 2) * 5);
+      eq("T-r11.6 smoothLine: a straight line stays straight, two points and a short line pass through, a very long line is capped (no growth past the cap), never NaN",
+        [TM.smoothLine(straight).every((v, i) => (i % 2 === 1 ? v === 0 : true)), TM.smoothLine([1, 2, 3, 4]).join(), TM.smoothLine([]).length, TM.smoothLine(big).length === big.length || TM.smoothLine(big).length <= TM.MAP_SMOOTH_MAX_PTS * 2, sm.every((p) => p.every(Number.isFinite))],
+        [true, "1,2,3,4", 0, true, true]);
+      eq("T-r11.7 TrailMap.tsx smooths the spines only (lifts are drawn from their own ends): trailsS feeds the lines, the names and the label lines",
+        [mapTsx.includes("isSpine(r.trailKind, r.loop) ? { ...r, pts: smoothLine(r.pts) } : r"), mapTsx.includes("...trailsS.map((r, i) => {"), !mapTsx.includes("smoothLine(l.")], [true, true, true]);
+    }
     const nr = TM.panoCompassNReach();
     eq("T-slot3.7 compass: the N glyph stays inside the disc at every turn (farthest corner at least 2 rem inside the inner radius), the poster's N too",
       [nr.reach <= nr.inner - 2, Math.round(nr.reach * 10) / 10, nr.inner], [true, 13.5, 17]);

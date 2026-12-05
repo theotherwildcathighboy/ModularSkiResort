@@ -187,6 +187,30 @@ export function spotSpots(x: number, y: number, w: number, h: number, gap = 14):
     [x + gap + w / 2, y - gap - h / 2], [x - gap - w / 2, y - gap - h / 2]];
 }
 
+/** r11 map-fit item 8 (the owner: green trails still need smoothing): Chaikin corner cutting on a trail or cat track line (flat x, y pairs), the
+ *  two end points pinned (trails still meet lifts, junctions and terminals; a point two trails share at an end stays shared). Each pass replaces
+ *  every inner corner by two points at 1/4 and 3/4 of its two segments. 3 passes turn the Corwen sources' sharpest corner (61 deg) into 18 deg or
+ *  less. The point count is capped: a line stops smoothing once another pass would pass MAP_SMOOTH_MAX_PTS points. Lifts are never passed here
+ *  (a lift is a straight cable). */
+export const MAP_SMOOTH_PASSES = 3;
+export const MAP_SMOOTH_MAX_PTS = 800;
+export function smoothLine(pts: readonly number[], passes: number = MAP_SMOOTH_PASSES): number[] {
+  let cur = Array.from(pts);
+  for (let p = 0; p < passes; p++) {
+    const n = cur.length / 2;
+    if (n < 3 || (2 * n - 2) > MAP_SMOOTH_MAX_PTS) break;
+    const out: number[] = [cur[0], cur[1]];
+    for (let i = 0; i + 1 < n; i++) {
+      const ax = cur[2 * i], ay = cur[2 * i + 1], bx = cur[2 * i + 2], by = cur[2 * i + 3];
+      if (i > 0) out.push(0.75 * ax + 0.25 * bx, 0.75 * ay + 0.25 * by);
+      if (i + 2 < n) out.push(0.25 * ax + 0.75 * bx, 0.25 * ay + 0.75 * by);
+    }
+    out.push(cur[2 * n - 2], cur[2 * n - 1]);
+    cur = out;
+  }
+  return cur;
+}
+
 /** "x,y x,y ..." for an SVG polyline from flat (x, y) pairs. */
 export function pointsAttr(pts: readonly number[]): string {
   const parts: string[] = [];
