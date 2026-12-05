@@ -22,8 +22,13 @@
 //     table, the keep-clear points) and TrailRibbonRules.Lay + Triangles handed to a worker thread (Task.Run: pure rules on private copies,
 //     no entity, no Unity API; the keep-clear points are tested per row only where they reach it, so 39 points no longer cost vertices x
 //     points). Stage 2, once the layout is done: the height job scheduled as a CPU height reader (not completed). Stage 3, the next frame:
-//     the job is done (TerrainSystem completes its readers before it writes, 1.7.0f1 TerrainSystem.cs:3866), the mesh is written. A
-//     layout that throws on the worker is rethrown at stage 2 (the one-shot "!!!" below). The [build] line names each stage's time.
+//     the job is done (TerrainSystem completes its readers before it writes, 1.7.0f1 TerrainSystem.cs:3866), the mesh data is uploaded
+//     straight from the job's arrays into a NEW mesh (no managed copy). Stage 4, the next frame: bounds and tangents, the mesh swapped
+//     onto the ribbon (the old one destroyed). A layout that throws on the worker is rethrown at stage 2 (the one-shot "!!!" below). The
+//     [build] line names each stage's time.
+//   * Materials (T339: the first build of a session had a 111 ms mesh stage, the material setup inside it): before the first build, one
+//     step per frame. The six textures' pixels on a worker thread, then one texture per frame, then one material per frame. The
+//     [material] line names each step's time.
 //   * Keep-clear: lift stations (LiftStations: StationClearM) and the trail's own props (SkiRunPropMember: guns, masts, PropClearM), so no
 //     ribbon buries a pedestal or shows a bright sliver at a station.
 //   * Options "Snow on trails" (ShowTrailRibbons) hides them all.
@@ -146,8 +151,26 @@ namespace SkiResortMod.Systems
         private readonly List<float2> m_SigScratch = new List<float2>();
         private readonly List<Entity> m_SigOrder = new List<Entity>();
         private PendingBuild m_Pending;
-        private Material[] m_Materials;
+        private Material[] m_Materials;          // set when all are ready (the gate of the first build)
         private Texture2D[] m_Textures;
+        // T339: the staged material setup (MaterialsReady): the pixels on a worker, then one texture or material per frame
+        private Task<byte[][]> m_TexturePixels;
+        private Material[] m_MaterialsBuilding;
+        private int m_TexturesMade, m_MaterialsMade;
+        private double m_PixelsMs;
+        private readonly List<string> m_MaterialSteps = new List<string>();
+        // T339: stage 4 of a build (the mesh uploaded at stage 3, attached the next frame)
+        private PendingMesh m_PendingMesh;
+
+        private sealed class PendingMesh
+        {
+            public Entity Trail;
+            public Ribbon R;
+            public Mesh Mesh;
+            public RibbonPlan Plan;
+            public int Triangles, KeepCount;
+            public double PrepMs, LayMs, ScheduleMs, UploadMs;
+        }
         private bool m_Game, m_Disabled, m_MaterialLogged, m_Visible = true;
         private int m_SeenTrails = -1, m_SeenLook = -1, m_SeenProps = -1;
         private float m_LastTerrainCheck, m_LastTerrainLog;
@@ -191,6 +214,8 @@ namespace SkiResortMod.Systems
         protected override void OnDestroy()
         {
             ClearAll();
+            if (m_Materials == null && m_MaterialsBuilding != null)
+                m_Materials = m_MaterialsBuilding;   // a setup still in steps
             if (m_Materials != null)
                 foreach (Material m in m_Materials)
                     if (m != null)
@@ -363,8 +388,15 @@ namespace SkiResortMod.Systems
         /// <summary>One main-thread stage of the build in flight, else stage 1 of the first queued trail that is due.</summary>
         private void Advance()
         {
+            if (m_PendingMesh != null)
+            {
+                AttachMesh();            // stage 4
+                return;
+            }
             if (m_Pending == null)
             {
+                if (m_Queue.Count > 0 && !MaterialsReady())
+                    return;              // T339: a material setup step this frame (before the session's first build)
                 StartBuild();
                 return;
             }
@@ -485,7 +517,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Stage 3: the heights are in (TerrainSystem completes its readers before it writes, so the job is done or finishes
-        /// here); the mesh is written.</summary>
+        /// here); the mesh data is uploaded into a new mesh (attached at stage 4, AttachMesh).</summary>
         private void FinishBuild()
         {
             PendingBuild p = m_Pending;
@@ -504,23 +536,14 @@ namespace SkiResortMod.Systems
                     sigY[i] = p.Pos[n + i].y;
                 r.TerrainSig = TrailRibbonRules.TerrainSignature(sigY, 0, p.SigCount);
                 r.SigPoints = p.SigPoints;
-                if (r.Mesh == null)
-                    r.Mesh = new Mesh { name = "SkiTrailRibbon " + TrailSystem.Id(e) };
-                var verts = new Vector3[n];
-                var normals = new Vector3[n];
-                var uv = new Vector2[n];
-                for (int i = 0; i < n; i++)
-                {
-                    verts[i] = p.Pos[i];
-                    normals[i] = p.Nrm[i];
-                    uv[i] = plan.Uv[i];
-                }
-                Mesh mesh = r.Mesh;
-                mesh.Clear();
+                // T339: a NEW mesh, filled straight from the job's arrays (no managed copy); stage 4 attaches it next frame, so the
+                // ribbon never shows a half-written mesh
+                var mesh = new Mesh { name = "SkiTrailRibbon " + TrailSystem.Id(e) };
                 mesh.indexFormat = n > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16;
-                mesh.vertices = verts;
-                mesh.normals = normals;
-                mesh.uv = uv;
+                mesh.SetVertices(p.Pos, 0, n);
+                mesh.SetNormals(p.Nrm, 0, n);
+                using (var uv = new NativeArray<float2>(plan.Uv, Allocator.Temp))
+                    mesh.SetUVs(0, uv, 0, n);
                 mesh.subMeshCount = TrailRibbonRules.Surfaces;
                 int triCount = 0;
                 for (int s = 0; s < TrailRibbonRules.Surfaces; s++)
@@ -528,39 +551,64 @@ namespace SkiResortMod.Systems
                     mesh.SetTriangles(p.Tris[s], s, false);
                     triCount += p.Tris[s].Length / 3;
                 }
-                mesh.RecalculateBounds();
-                mesh.RecalculateTangents();
-                EnsureMaterials();
-                if (r.Go == null)
+                m_PendingMesh = new PendingMesh
                 {
-                    r.Go = new GameObject("SkiTrailRibbon " + TrailSystem.Id(e));
-                    UnityEngine.Object.DontDestroyOnLoad(r.Go);
-                    r.Go.AddComponent<MeshFilter>();
-                    MeshRenderer mr = r.Go.AddComponent<MeshRenderer>();
-                    mr.shadowCastingMode = ShadowCastingMode.Off;
-                    mr.receiveShadows = true;
-                    mr.lightProbeUsage = LightProbeUsage.Off;
-                    mr.reflectionProbeUsage = ReflectionProbeUsage.Off;
-                }
-                r.Go.GetComponent<MeshFilter>().sharedMesh = mesh;
-                r.Go.GetComponent<MeshRenderer>().sharedMaterials = m_Materials;
-                r.Go.SetActive(m_Visible);
-                r.Triangles = triCount;
-                double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
-                m_Built++;
-                double stage = Math.Max(ms, Math.Max(p.PrepMs, p.ScheduleMs));
-                if (stage > m_StageMsMax)
-                {
-                    m_StageMsMax = stage;
-                    Mod.Log.Info($"{Tag} [build] {TrailSystem.Id(e)}: {plan.LengthM:F0} m, {plan.Rows} x {plan.Cols} vertices, {r.Triangles} triangles, " +
-                                 $"{plan.Holes} hole cell(s), {p.KeepCount} keep-clear point(s); main thread: inputs {p.PrepMs:F1} ms, height job " +
-                                 $"{p.ScheduleMs:F1} ms, mesh {ms:F1} ms (one stage per frame); layout {p.LayMs:F1} ms on a worker thread " +
-                                 "(slowest stage so far)");
-                }
+                    Trail = e, R = r, Mesh = mesh, Plan = plan, Triangles = triCount, KeepCount = p.KeepCount,
+                    PrepMs = p.PrepMs, LayMs = p.LayMs, ScheduleMs = p.ScheduleMs,
+                    UploadMs = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency,
+                };
             }
             finally
             {
                 Dispose(p);
+            }
+        }
+
+        /// <summary>Stage 4 (T339): bounds and tangents of the uploaded mesh, the mesh swapped onto the ribbon, the old one destroyed.</summary>
+        private void AttachMesh()
+        {
+            PendingMesh pm = m_PendingMesh;
+            m_PendingMesh = null;
+            long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+            Entity e = pm.Trail;
+            if (!m_Trails.IsLiveTrail(e) || !m_Ribbons.TryGetValue(e, out Ribbon r) || r != pm.R)
+            {
+                UnityEngine.Object.Destroy(pm.Mesh);   // deleted or cleared meanwhile: Sync drops the ribbon
+                return;
+            }
+            RibbonPlan plan = pm.Plan;
+            Mesh mesh = pm.Mesh;
+            mesh.RecalculateBounds();
+            mesh.RecalculateTangents();
+            EnsureMaterials();   // ready since the first build (MaterialsReady); the synchronous setup only as a fallback
+            if (r.Go == null)
+            {
+                r.Go = new GameObject("SkiTrailRibbon " + TrailSystem.Id(e));
+                UnityEngine.Object.DontDestroyOnLoad(r.Go);
+                r.Go.AddComponent<MeshFilter>();
+                MeshRenderer mr = r.Go.AddComponent<MeshRenderer>();
+                mr.shadowCastingMode = ShadowCastingMode.Off;
+                mr.receiveShadows = true;
+                mr.lightProbeUsage = LightProbeUsage.Off;
+                mr.reflectionProbeUsage = ReflectionProbeUsage.Off;
+            }
+            r.Go.GetComponent<MeshFilter>().sharedMesh = mesh;
+            r.Go.GetComponent<MeshRenderer>().sharedMaterials = m_Materials;
+            r.Go.SetActive(m_Visible);
+            if (r.Mesh != null && r.Mesh != mesh)
+                UnityEngine.Object.Destroy(r.Mesh);
+            r.Mesh = mesh;
+            r.Triangles = pm.Triangles;
+            double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+            m_Built++;
+            double stage = Math.Max(Math.Max(ms, pm.UploadMs), Math.Max(pm.PrepMs, pm.ScheduleMs));
+            if (stage > m_StageMsMax)
+            {
+                m_StageMsMax = stage;
+                Mod.Log.Info($"{Tag} [build] {TrailSystem.Id(e)}: {plan.LengthM:F0} m, {plan.Rows} x {plan.Cols} vertices, {r.Triangles} triangles, " +
+                             $"{plan.Holes} hole cell(s), {pm.KeepCount} keep-clear point(s); main thread: inputs {pm.PrepMs:F1} ms, height job " +
+                             $"{pm.ScheduleMs:F1} ms, mesh upload {pm.UploadMs:F1} ms, bounds + tangents + attach {ms:F1} ms (one stage per frame); " +
+                             $"layout {pm.LayMs:F1} ms on a worker thread (slowest stage so far)");
             }
         }
 
@@ -578,6 +626,18 @@ namespace SkiResortMod.Systems
         /// <summary>Drops a build in flight (ribbons hidden, a load): the trail is queued again when it still needs one.</summary>
         private void DropPending()
         {
+            if (m_PendingMesh != null)
+            {
+                PendingMesh pm = m_PendingMesh;
+                m_PendingMesh = null;
+                UnityEngine.Object.Destroy(pm.Mesh);
+                if (pm.R != null)
+                {
+                    pm.R.ShapeKey = 0;   // forces the next Sync to queue it
+                    pm.R.BuiltAt = -1e9f;
+                    m_SeenTrails = -1;
+                }
+            }
             if (m_Pending == null)
                 return;
             PendingBuild p = m_Pending;
@@ -614,22 +674,83 @@ namespace SkiResortMod.Systems
             return keep.ToArray();
         }
 
-        private void EnsureMaterials()
+        private static readonly string[] s_TextureNames =
+            { "corduroy albedo", "corduroy normal", "packed albedo", "packed normal", "icy albedo", "flat normal" };
+
+        /// <summary>The six textures' pixels (pure TrailRibbonRules; any thread), in s_TextureNames order: even = albedo, odd = normal.</summary>
+        private static byte[][] TexturePixels() => new[]
+        {
+            TrailRibbonRules.CorduroyAlbedo(TextureSize), TrailRibbonRules.CorduroyNormal(TextureSize),
+            TrailRibbonRules.PackedAlbedo(TextureSize), TrailRibbonRules.PackedNormal(TextureSize),
+            TrailRibbonRules.IcyAlbedo(TextureSize), TrailRibbonRules.FlatNormal(TextureSize),
+        };
+
+        /// <summary>T339: one step of the material setup per call (one frame): the pixels start on a worker thread, then each texture,
+        /// then each material. True when the materials are ready. The first build of a session waits for it (a few frames after the
+        /// load); test slot 1 measured 111 ms for the whole setup inside the first mesh stage.</summary>
+        private bool MaterialsReady()
         {
             if (m_Materials != null)
-                return;
-            m_Textures = new[]
+                return true;
+            long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+            if (m_TexturePixels == null)
             {
-                Tex("corduroy albedo", TrailRibbonRules.CorduroyAlbedo(TextureSize), false),
-                Tex("corduroy normal", TrailRibbonRules.CorduroyNormal(TextureSize), true),
-                Tex("packed albedo", TrailRibbonRules.PackedAlbedo(TextureSize), false),
-                Tex("packed normal", TrailRibbonRules.PackedNormal(TextureSize), true),
-                Tex("icy albedo", TrailRibbonRules.IcyAlbedo(TextureSize), false),
-                Tex("flat normal", TrailRibbonRules.FlatNormal(TextureSize), true),
-            };
-            m_Materials = new Material[TrailRibbonRules.Surfaces];
-            for (int s = 0; s < TrailRibbonRules.Surfaces; s++)
-                m_Materials[s] = MaterialFor((byte)s, m_Textures[2 * s], m_Textures[2 * s + 1]);
+                m_TexturePixels = Task.Run(() =>
+                {
+                    long w0 = System.Diagnostics.Stopwatch.GetTimestamp();
+                    byte[][] px = TexturePixels();
+                    m_PixelsMs = (System.Diagnostics.Stopwatch.GetTimestamp() - w0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+                    return px;
+                });
+                return false;
+            }
+            if (!m_TexturePixels.IsCompleted)
+                return false;
+            if (m_TexturePixels.IsFaulted)
+            {
+                Exception inner = m_TexturePixels.Exception?.GetBaseException() ?? new InvalidOperationException("ribbon textures failed");
+                m_TexturePixels = null;
+                throw new InvalidOperationException("the ribbon textures failed on the worker thread", inner);
+            }
+            if (m_Textures == null)
+                m_Textures = new Texture2D[s_TextureNames.Length];
+            string step;
+            if (m_TexturesMade < m_Textures.Length)
+            {
+                int i = m_TexturesMade++;
+                m_Textures[i] = Tex(s_TextureNames[i], m_TexturePixels.Result[i], (i & 1) == 1);
+                step = s_TextureNames[i];
+            }
+            else
+            {
+                if (m_MaterialsBuilding == null)
+                    m_MaterialsBuilding = new Material[TrailRibbonRules.Surfaces];
+                int s = m_MaterialsMade++;
+                m_MaterialsBuilding[s] = MaterialFor((byte)s, m_Textures[2 * s], m_Textures[2 * s + 1]);
+                step = "material " + s;
+            }
+            double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+            m_MaterialSteps.Add($"{step} {ms:F1}");
+            if (m_MaterialsBuilding == null || m_MaterialsMade < TrailRibbonRules.Surfaces)
+                return false;
+            m_Materials = m_MaterialsBuilding;
+            m_MaterialsBuilding = null;
+            m_TexturePixels = null;
+            Mod.Log.Info($"{Tag} [material] ready in {m_MaterialSteps.Count} main-thread step(s), one per frame (ms): " +
+                         string.Join(", ", m_MaterialSteps) + $"; pixels {m_PixelsMs:F1} ms on a worker thread");
+            m_MaterialSteps.Clear();
+            return true;
+        }
+
+        /// <summary>The materials now, synchronously (a fallback: a build reached stage 4 without the staged setup).</summary>
+        private void EnsureMaterials()
+        {
+            int guard = 64;
+            while (!MaterialsReady() && guard-- > 0)
+            {
+                if (m_TexturePixels != null && !m_TexturePixels.IsCompleted)
+                    m_TexturePixels.Wait();
+            }
         }
 
         private static Texture2D Tex(string name, byte[] px, bool linear)
@@ -707,6 +828,11 @@ namespace SkiResortMod.Systems
             {
                 Dispose(m_Pending);
                 m_Pending = null;
+            }
+            if (m_PendingMesh != null)
+            {
+                UnityEngine.Object.Destroy(m_PendingMesh.Mesh);
+                m_PendingMesh = null;
             }
             foreach (Ribbon r in m_Ribbons.Values)
                 Destroy(r);
