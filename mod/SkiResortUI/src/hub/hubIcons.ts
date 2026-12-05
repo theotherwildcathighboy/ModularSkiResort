@@ -28,6 +28,8 @@ import iconEuGreenBlue from "./icons/eugreenblue.svg";
 import iconEuRed from "./icons/eured.svg";
 import iconEuBlack from "./icons/eublack.svg";
 import iconEuRoute from "./icons/euroute.svg";
+import glyphPlanner from "./toolGlyphs/planner.svg";
+import glyphMerge from "./toolGlyphs/merge.svg";
 
 export interface HubIcon {
   /** The image URL: a webpack asset (coui://ui-mods/SkiResortMod-img/...) or a vanilla Media/ path. */
@@ -68,6 +70,24 @@ export const HUB_ICON_GROUPS: ReadonlyArray<{ title: LocEntry; names: readonly H
   { title: HUB_LOC.iconLegendArea, names: ["school", "lift"] },
   { title: HUB_LOC.iconLegendCity, names: ["power", "snow"] },
 ];
+
+/**
+ * The build strip's tool glyphs (hubui round, 2026-12-04): each strip tool is an icon button like vanilla's tool options (index.css
+ * .button_yDV), its name and fact in the tooltip. A vanilla Media/ glyph where one fits (referenced, never copied: check-bundle R10 proves
+ * the path), else our own one-color mask in toolGlyphs/ (test-hub-rules T42.21). Every glyph is a mask (parts.tsx Glyph), so the stylesheet
+ * gives the color of each state. Vanilla has no cable car glyph: the lift tool reuses our lift icon's cabin (icons/lift.svg) as a mask.
+ */
+export type ToolGlyphName = "tree" | "planner" | "catDelete" | "skiWay" | "slope" | "map" | "lift" | "merge";
+export const TOOL_GLYPH: Readonly<Record<ToolGlyphName, string>> = {
+  tree: "Media/Tools/Object Tool/Brush.svg",
+  planner: glyphPlanner,
+  catDelete: "Media/Glyphs/Trash.svg",
+  skiWay: "Media/Tools/Net Tool/ComplexCurve.svg",
+  slope: "Media/Glyphs/Slope.svg",
+  map: "Media/Game/Icons/MapTile.svg",
+  lift: iconLift,
+  merge: glyphMerge,
+};
 
 /** The table entry of a NAME, or null (unknown: the renderer shows the word form and reports it once). A NAME with "/" is a vanilla
  *  path, as in vanilla text: a translator may reuse a vanilla icon. Its word is the file name. */

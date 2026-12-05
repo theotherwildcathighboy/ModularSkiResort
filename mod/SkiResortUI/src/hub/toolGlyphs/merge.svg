@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+<!-- Modular Ski Resort hub tool glyph (hubui round, 2026-12-04). Mergeable buildings: two building blocks that overlap, one solid and one outlined. Drawn as a mask (BuildStrip tool buttons), so one color: the stylesheet tints it. Our own drawing. -->
+<path d="M3 11 L8 7 L13 11 V20 H3 Z" fill="none" stroke="rgb(240,251,255)" stroke-width="2" stroke-linejoin="round"/><path d="M11 8 L16 4 L21 8 V17 H11 Z" fill="rgb(240,251,255)"/>
+</svg>

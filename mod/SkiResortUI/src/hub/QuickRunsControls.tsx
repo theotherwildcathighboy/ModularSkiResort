@@ -39,7 +39,8 @@ import type { LocEntry, Translate } from "../l10n";
 import { GLADE_STOPS, PLANNER_STEPS, plannerStepIndex, rejectSummary } from "./hubRules";
 import type { PlannerStep } from "./hubRules";
 import { HUB_FMT, HUB_LOC, LIFT_TYPE, QUICK_REJECT_TEXT, QUICK_SITE_TEXT, gladeLevelEntry, sentKeyEntry } from "./hubText";
-import { BandMarker, CheckBox, Divider, LocText, Tip, TipLines, cx, numArg, slopeArg, useUnits } from "./parts";
+import { BandMarker, CheckBox, Divider, Glyph, LocText, Tip, TipLines, cx, numArg, slopeArg, useUnits } from "./parts";
+import { TOOL_GLYPH } from "./hubIcons";
 import { EU_CLASS, euCounts, isEuropean } from "./units";
 import { Slider } from "./Slider";
 import styles from "./hub.module.scss";
@@ -91,20 +92,21 @@ export function QuickRunsChip({ t }: { t: Translate }): JSX.Element {
   const q = useValue(quickRuns$);
   const available = !!q?.available;
   const active = !!q?.active;
-  const tip = active ? null
+  const fact = active ? null
     : !available ? t(sentKeyEntry(q?.reason, HUB_LOC.quickUnavailable))
       : t(HUB_LOC.quickToolTip);
+  // hubui (2026-12-04): a strip tool icon button (BuildStrip TreeToolSet); the name leads the tooltip
   return (
-    <div className={styles.pickerCell}>
-      <Tip tip={tip}>
+    <div className={cx(styles.toolCell, styles.toolCellNext)} data-tool="planner">
+      <Tip tip={<TipLines lines={[t(HUB_LOC.quickTool), fact]} />}>
         <Button
           focusKey={FOCUS_DISABLED}
           disabled={!available && !active}
-          theme={{ button: cx(styles.pickerChip, active && styles.pickerChipOn) }}
+          theme={{ button: cx(styles.toolButton, active && styles.toolButtonOn, !available && !active && styles.toolButtonOff) }}
           selected={active}
           onSelect={() => hubTriggers.quickRunsToggle()}
         >
-          <div className={styles.pickerLabel}>{t(HUB_LOC.quickTool)}</div>
+          <Glyph src={TOOL_GLYPH.planner} className={styles.toolGlyph} />
         </Button>
       </Tip>
     </div>

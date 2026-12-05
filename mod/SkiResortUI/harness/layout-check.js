@@ -465,7 +465,7 @@
     if (lTab) {
       await openTab(lTab);
       const row = q(cls("pickerRow"));
-      const has = !!row && /Lift tool/.test(row.textContent);
+      const has = !!row && !!q('[data-tool="liftTool"] button', row);   // hubui (2026-12-04): an icon button, its name in the tooltip
       out.liftTool.push({ scenario: name, fs, present: has, rowRem: row ? Math.round(row.getBoundingClientRect().height / rem()) : -1 });
       if (!has) fail("Lifts tab has no Lift tool toggle");
       if (row && row.scrollWidth > row.clientWidth + 1) fail("Lifts family row overflows sideways", { w: row.scrollWidth, cw: row.clientWidth });

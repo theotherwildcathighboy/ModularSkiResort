@@ -203,7 +203,7 @@ export const HUB_LOC = {
   tileAttraction: ["SkiResort.Hub.TILE[Attraction]", "Attraction"],
   tileRuns: ["SkiResort.Hub.TILE[Runs]", "Trails"],
   /* a sign's Runs tile ("2 / 3" counts the open runs). The Not linked tile keeps TILE[Runs] (a total) */
-  tileRunsOpen: ["SkiResort.Hub.TILE[RunsOpen]", "Trails open"],
+  tileRunsOpen: ["SkiResort.Hub.TILE[RunsOpen]", "Trails"],
   tileLifts: ["SkiResort.Hub.TILE[Lifts]", "Lifts"],
   tileGuests: ["SkiResort.Hub.TILE[Guests]", "Guests"],
   tileMoney: ["SkiResort.Hub.TILE[Money]", "Finances"],
@@ -1403,8 +1403,8 @@ export const BUILD_FAMILY: Readonly<Record<string, LocEntry>> = {
  * patrolHQ, and the four run kinds. These are short, because the Runs tab already says "run". The tooltip and footer keep RUN_TYPE.
  */
 export const BUILD_LABEL: Readonly<Record<string, LocEntry>> = {
-  base: ["SkiResort.Hub.BUILD_LABEL[Base]", "Base station"],
-  top: ["SkiResort.Hub.BUILD_LABEL[Top]", "Top station"],
+  base: ["SkiResort.Hub.BUILD_LABEL[Base]", "Base"],
+  top: ["SkiResort.Hub.BUILD_LABEL[Top]", "Top"],
   line: ["SkiResort.Hub.BUILD_LABEL[Line]", "Lift line"],
   sign: ["SkiResort.Hub.BUILD_LABEL[Sign]", "Sign"],
   fence: ["SkiResort.Hub.BUILD_LABEL[Fence]", "Fence"],

@@ -154,9 +154,13 @@ export function AssetIcon({ src, className }: { src: string; className: string }
   return <img src={src} className={className} onError={() => setFailed(true)} />;
 }
 
-/** A game glyph (Media/Glyphs/*.svg) drawn as a mask, colored by `className`'s background. */
+/**
+ * A game glyph (Media/Glyphs/*.svg) drawn as a mask, colored by `className`'s background. A path with a space (vanilla's
+ * "Media/Tools/Net Tool/...", hubIcons TOOL_GLYPH) is quoted: an unquoted url() with a space is invalid CSS. Every other path keeps the
+ * unquoted form that vanilla's TintedIcon writes (index.js tinted-icon.tsx).
+ */
 export function Glyph({ src, className }: { src: string; className?: string }): JSX.Element {
-  return <div className={cx(styles.glyph, className)} style={{ maskImage: `url(${src})` }} />;
+  return <div className={cx(styles.glyph, className)} style={{ maskImage: src.indexOf(" ") >= 0 ? `url("${src}")` : `url(${src})` }} />;
 }
 
 /**
