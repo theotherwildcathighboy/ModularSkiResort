@@ -72,6 +72,25 @@ namespace SkiResortMod.Systems
     /// game's effect number (FactorEffectPct).</summary>
     public struct HubProblemFactor { public string Name; public int EffectPct; }
 
+    /// <summary>Contract 77: one factor row of the Welcome Sign's own efficiency (HubRules.SignFactorRows): the EfficiencyFactor number,
+    /// its change in percent and the running result in percent, as the sign's vanilla info panel lists them.</summary>
+    public struct HubSignFactor { public byte Factor; public int DeltaPct; public int ResultPct; }
+
+    /// <summary>Contract 77 (hub life): the Welcome Sign alone, as its vanilla info panel shows it (WELCOME-SIGN-STATS-AUDIT.md 3.3).
+    /// EfficiencyPct = round(100 × BuildingUtils.GetEfficiency(the sign's buffer)), −1 without a buffer. Jobs / Filled = the Employees
+    /// section's max and count (EmploymentData.GetWorkplacesData(...).total, the Employee buffer), 0 / 0 while the sign hosts no jobs.
+    /// EduJobs* / EduFilled* = the same split by education level (0 uneducated .. 4 highly educated). UpkeepMonth / WagesMonth = the sign's
+    /// own BuildingCostSplit (per month at the service budget), −1 unknown. Factors = SignFactorRows (null = none).</summary>
+    public struct HubSignPanel
+    {
+        public int EfficiencyPct, Jobs, Filled, UpkeepMonth, WagesMonth;
+        public int EduJobs0, EduJobs1, EduJobs2, EduJobs3, EduJobs4;
+        public int EduFilled0, EduFilled1, EduFilled2, EduFilled3, EduFilled4;
+        public HubSignFactor[] Factors;
+
+        public static HubSignPanel Unknown => new HubSignPanel { EfficiencyPct = -1, UpkeepMonth = -1, WagesMonth = -1 };
+    }
+
     /// <summary>One lift row of the area in `lifts` order (State = the stats LIFT_STATE). CustomName = the row's name is a station's custom
     /// name (LiftStats.CustomName), not "Lift N". Type = the row's SkiCatalog.Lifts index (its build items). 0 = fixed-grip, the struct
     /// default, so every pre-Phase-B constructor keeps today's items. Mixed = its component spans two lift types. BendTenths =
@@ -480,6 +499,80 @@ namespace SkiResortMod.Systems
             if (!(rounded <= 1000000.0))
                 rounded = 1000000.0;                    // a huge or infinite factor: no int overflow
             return Math.Max(-99, (int)rounded - 100);
+        }
+
+        /// <summary>Contract 77 (hub life, the Welcome Sign fold): the sign's factor rows exactly as its vanilla info panel lists them
+        /// (EfficiencySection.OnProcess, Game.UI.InGame/EfficiencySection.cs:95-130, 1.7.0f1). <paramref name="factors"/> /
+        /// <paramref name="efficiencies"/> are the sign's Efficiency buffer (count entries, any order). The rule sorts them as
+        /// Efficiency.CompareTo does (efficiency high to low, then the factor number), then:
+        /// - efficiency &gt; 0: a running product from 100; per factor the change max(−99, round(100 × e) − 100) and the running result
+        ///   max(1, round(product)); a row only when the change is not 0;
+        /// - efficiency 0: one row (−100, −100) per factor at 0, which stops after the first factor with a number of 3 or less (the
+        ///   game's "the building does not run" causes).
+        /// <paramref name="efficiencyPct"/> is round(100 × BuildingUtils.GetEfficiency(buffer)) (the caller reads it with the vanilla call).
+        /// Rows go to <paramref name="into"/> (cleared). Returns the count. The sort scratch is the caller's, so the rule allocates nothing
+        /// once the lists have grown.</summary>
+        public static int SignFactorRows(List<byte> factors, List<float> efficiencies, int efficiencyPct, List<int> order, List<HubSignFactor> into)
+        {
+            into.Clear();
+            order.Clear();
+            int count = Math.Min(factors.Count, efficiencies.Count);
+            for (int i = 0; i < count; i++)
+            {
+                // insertion sort on indices with Efficiency.CompareTo (other.m_Efficiency.CompareTo(m_Efficiency), then m_Factor): stable for
+                // the small buffers a building has (at most about 30 factors)
+                int at = order.Count;
+                while (at > 0 && CompareEfficiency(factors[i], efficiencies[i], factors[order[at - 1]], efficiencies[order[at - 1]]) < 0)
+                    at--;
+                order.Insert(at, i);
+            }
+            if (count == 0)
+                return 0;
+            if (efficiencyPct > 0)
+            {
+                float product = 100f;
+                for (int k = 0; k < order.Count; k++)
+                {
+                    float e = efficiencies[order[k]];
+                    float clamped = e > 0f ? e : 0f;   // math.max(0f, e); NaN -> 0 as Unity's max(0, NaN)
+                    product *= clamped;
+                    int delta = Math.Max(-99, RoundToIntEven(100f * clamped) - 100);
+                    int result = Math.Max(1, RoundToIntEven(product));
+                    if (delta != 0)
+                        into.Add(new HubSignFactor { Factor = factors[order[k]], DeltaPct = delta, ResultPct = result });
+                }
+                return into.Count;
+            }
+            for (int k = 0; k < order.Count; k++)
+            {
+                float e = efficiencies[order[k]];
+                if ((e > 0f ? e : 0f) != 0f)
+                    continue;
+                byte f = factors[order[k]];
+                into.Add(new HubSignFactor { Factor = f, DeltaPct = -100, ResultPct = -100 });
+                if (f <= 3)
+                    break;
+            }
+            return into.Count;
+        }
+
+        /// <summary>Efficiency.CompareTo (Game.Buildings/Efficiency.cs, 1.7.0f1) on (factor, efficiency) pairs: the higher efficiency first
+        /// (float.CompareTo, so NaN sorts last), then the lower factor number.</summary>
+        public static int CompareEfficiency(byte factorA, float effA, byte factorB, float effB)
+        {
+            int c = effB.CompareTo(effA);
+            return c != 0 ? c : factorA.CompareTo(factorB);
+        }
+
+        /// <summary>(int)math.round(x) for a float in the int range: half to even, as Unity.Mathematics. Saturates past ±1e9.</summary>
+        private static int RoundToIntEven(float x)
+        {
+            double r = Math.Round((double)x);
+            if (!(r <= 1e9))
+                return r > 0 ? 1000000000 : (double.IsNaN(r) ? 0 : -1000000000);
+            if (r < -1e9)
+                return -1000000000;
+            return (int)r;
         }
 
         /// <summary>The share of the current calendar month the ledger's "this month" covers. Not since load: the elapsed fraction of the

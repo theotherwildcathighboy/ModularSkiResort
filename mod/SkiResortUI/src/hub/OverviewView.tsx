@@ -18,7 +18,7 @@ import { useEffect } from "react";
 import { useValue } from "cs2/api";
 import { Unit } from "cs2/l10n";
 import { BAND, GRADE_SCHEME, LIFT_TYPE_IDS, PROBLEM, build$, city$, gradeScheme$, lifts$, problems$, resortLive$, resorts$, runs$, sameEntity, selectedResort$ } from "../bindings";
-import type { BuildItem, CityStats, LiftRow, ProblemRow, ResortLive, ResortRow, RunRow } from "../bindings";
+import type { BuildItem, CityStats, LiftRow, ProblemRow, ResortLive, ResortRow, RunRow, SignPanel } from "../bindings";
 import { useT } from "../l10n";
 import type { Translate } from "../l10n";
 import {
@@ -27,7 +27,7 @@ import {
 } from "./hubRules";
 import type { VarietyNeed } from "./hubRules";
 import { IconText, MissingLine } from "./iconText";
-import { BAND_NAME, HUB_FMT, HUB_LOC, LIFT_TYPE, LODGE_TIER, euClassEntry, factorEntry } from "./hubText";
+import { BAND_NAME, EDUCATION_LEVEL, HUB_FMT, HUB_LOC, LIFT_TYPE, LODGE_TIER, euClassEntry, factorEntry } from "./hubText";
 import { euCounts } from "./units";
 import type { BuildItemId } from "../bindings";
 import {
@@ -384,6 +384,17 @@ function Receipt({ row, l, city, problems, build, areaRuns, t }: {
           receiptMaxed(l, "vertical") ? t(HUB_LOC.receiptMaxVertical) : t(HUB_LOC.receiptTipVerticalLever),
           vShort >= 0 && <IconText key="m" entry={HUB_FMT.receiptMissingVertical} args={{ M: numArg(vShort, Unit.Height) }} line missing />,
         ]} />} />
+      {/* 1.1 hub life: the step the terms take to become the Terrain value (K x sqrt), plain, so the gap between the rows and the total
+          is a fact on the page and not a puzzle. Both numbers are C#'s (terrainSum, contract 77). */}
+      {l && l.terrainSum > 0 && l.terrain >= 0 && (
+        <SubLine tip={<LocText entry={HUB_FMT.receiptDiminishingTip} args={{
+          K, SUM: numArg(l.terrainSum, Unit.FloatSingleFraction), TERRAIN: numArg(l.terrain, Unit.FloatSingleFraction),
+        }} />}>
+          <LocText entry={HUB_FMT.receiptDiminishing} args={{
+            SUM: numArg(l.terrainSum, Unit.FloatSingleFraction), TERRAIN: numArg(l.terrain, Unit.FloatSingleFraction, true),
+          }} />
+        </SubLine>
+      )}
       </Fold>
       <InfoLine
         label={t(HUB_LOC.receiptEfficiency)}
@@ -395,6 +406,7 @@ function Receipt({ row, l, city, problems, build, areaRuns, t }: {
           efficiencyAtFloor(l) && <IconText key="m" entry={HUB_LOC.receiptMissingEfficiency} line missing />,
         ]} />}
       />
+      <SignFold p={l ? l.signPanel : null} t={t} />
       <Divider />
       <InfoLine
         total
@@ -415,6 +427,36 @@ function Receipt({ row, l, city, problems, build, areaRuns, t }: {
         tip={t(HUB_LOC.shareTip)}
       />
     </>
+  );
+}
+
+/** 1.1 (WELCOME-SIGN-STATS-AUDIT 3.1): the Welcome Sign building alone, as its own info panel shows it, so a player never needs two
+ *  places for the sign's numbers. Closed by default (one row). Efficiency with the panel's factor rows, Staff by education level (hidden
+ *  while the sign hosts no jobs, like the panel's section), Upkeep and wages per month. The game's own words for factors and education. */
+function SignFold({ p, t }: { p: SignPanel | null; t: Translate }): JSX.Element {
+  const pct = p && p.efficiencyPct >= 0 ? numArg(p.efficiencyPct, Unit.Percentage) : DASH;
+  const of = (a: number, b: number): JSX.Element => <LocText entry={HUB_FMT.todayOfTotal} args={{ N: numArg(a, Unit.Integer), TOTAL: numArg(b, Unit.Integer) }} />;
+  const cost = p && p.upkeepMonth >= 0 && p.wagesMonth >= 0 ? p.upkeepMonth + p.wagesMonth : -1;
+  const eduRows = p ? EDUCATION_LEVEL.map((e, i) => ({ e, jobs: p.eduJobs?.[i] ?? 0, filled: p.eduFilled?.[i] ?? 0 }))
+    .filter((r) => r.jobs > 0 || r.filled > 0) : [];
+  return (
+    <Fold view="overview" id="sign" label={t(HUB_LOC.signFold)} value={pct} tip={t(HUB_LOC.signTipFold)}>
+      <InfoLine sub label={t(HUB_LOC.signRowEfficiency)} value={pct}
+        tip={<TipLines lines={[
+          t(HUB_LOC.signTipEfficiency),
+          ...(p ? p.factors ?? [] : []).map((f) => ({ label: t(factorEntry(f.factor)), value: numArg(f.pct, Unit.Percentage, true, false) })),
+        ]} />} />
+      {p && p.jobs > 0 && (
+        <InfoLine sub label={t(HUB_LOC.signRowStaff)} value={of(p.filled, p.jobs)}
+          tip={<TipLines lines={[...eduRows.map((r) => ({ label: t(r.e), value: of(r.filled, r.jobs) })), t(HUB_LOC.signTipJobs)]} />} />
+      )}
+      <InfoLine sub label={t(HUB_LOC.signRowCost)} value={cost >= 0 ? numArg(cost, Unit.MoneyPerMonth) : DASH}
+        tip={<TipLines lines={[
+          p && p.upkeepMonth >= 0 && { label: t(HUB_LOC.moneyRowBuildings), value: numArg(p.upkeepMonth, Unit.MoneyPerMonth) },
+          p && p.wagesMonth >= 0 && { label: t(HUB_LOC.moneyRowWages), value: numArg(p.wagesMonth, Unit.MoneyPerMonth) },
+          t(HUB_LOC.signTipCost),
+        ]} />} />
+    </Fold>
   );
 }
 

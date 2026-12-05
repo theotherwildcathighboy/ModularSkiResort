@@ -154,6 +154,12 @@ namespace SkiResortMod.Systems
         public bool PlanOwn, PlanLocked, PlanOnDefault;
         public int PassNow, PassDemandPct, ValueLeftPct, SeasonMonth, SeasonFirstMonth;
         public float WinterStart, WinterEnd;
+        // Contract 77 (hub life, the Welcome Sign fold): the sign alone, as its vanilla info panel shows it (HubSignPanel). Unknown on the
+        // Not linked row.
+        public HubSignPanel SignPanel;
+        // Contract 77: the receipt's S before the square root (SkiResortScore.Result.S: (runs + lifts + school) x variety x vertical), so
+        // the Terrain fold's diminishing-returns line shows C#'s number. -1 without a result.
+        public float TerrainSum;
 
         /// <summary>The terms NetMonth was computed from (-1 unknown).</summary>
         public HubMonthMoney NetTerms => new HubMonthMoney
@@ -2359,6 +2365,7 @@ namespace SkiResortMod.Systems
                     live.Summer = (r.Flags & SkiResortScore.ScoreFlags.SummerMode) != 0;
                     live.LodgePart = (float)HubRules.LodgePart(in r);
                     live.Terrain = (float)HubRules.Terrain(in r);
+                    live.TerrainSum = r.S > 0.0 && !double.IsInfinity(r.S) ? (float)r.S : 0f;   // contract 77; NaN or <= 0 gives 0 (Terrain 0)
                     live.RunsValue = (float)r.RunsValue;
                     live.OpenSharePct = HubRules.OpenSharePct(r.RunsValue, work.RunsValueFull);
                     // The season's lift term of S, summed per type (equals LiftsValue x LiftShare for fixed-grip only: lambda is the one share).
@@ -2389,6 +2396,7 @@ namespace SkiResortMod.Systems
                     live.VarietyBands = -1;
                     live.BandsWhenOpen = -1;
                     live.VerticalShortM = -1f;
+                    live.TerrainSum = -1f;
                     live.LodgeBest = ""; // no result: no best lodge, the counts 0
                 }
                 // T266: the price tolerance the ski days and the destination pass use (SkiDaySystem.PriceToleranceOf), not the score's: the
@@ -2622,10 +2630,13 @@ namespace SkiResortMod.Systems
 
                 // Buildings and wages (game formula at the current service budget), then the net.
                 float buildingsF = -1f, wagesF = -1f;
+                float signUpkeepF = -1f, signWagesF = -1f;   // contract 77: the sign alone (the Welcome Sign fold), before the lodges are added
                 if (upkeepReady && BuildingCostSplit(sign, m_SignPrefabs[s], economy, resourcePrefabs, out float b, out float w))
                 {
                     buildingsF = b;
                     wagesF = w;
+                    signUpkeepF = b;
+                    signWagesF = w;
                     // A linked top-level building is billed on its own (CityServiceBuilding): the same game formula per building, summed.
                     for (int t = 0; t < m_TopLevel.Count; t++)
                     {
@@ -2643,6 +2654,7 @@ namespace SkiResortMod.Systems
                 }
                 live.BuildingsMonth = buildingsF >= 0f ? RoundToInt(buildingsF) : -1;
                 live.WagesMonth = wagesF >= 0f ? RoundToInt(wagesF) : -1;
+                live.SignPanel = SignPanelOf(sign, signUpkeepF, signWagesF);
                 // The Net of the month in progress (EngineNotes/HubRules.md ONE NET) = what the ledger booked this month (tickets, lodge spend,
                 // lessons, passes sold, lift charge, run upkeep) - buildings / wages x the share simulated. The rows go out as the Net fields,
                 // from the same HubMonthMoney, so the UI's rows add up to NetMonth exactly. Before the counter arms every term is unknown.
@@ -2678,6 +2690,7 @@ namespace SkiResortMod.Systems
                 RunsOpen = -1, RunsPartly = -1, Attraction = -1, AttractionFull = -1, LodgesActive = -1,
                 LiftsComplete = -1, LiftsCounted = -1, EfficiencyPct = -1, OpenSharePct = -1,
                 SnowPct = -1f, SnowDepthCm = -1f, SharePct = -1f, Snow = SnowReport.Unknown,
+                SignPanel = HubSignPanel.Unknown, TerrainSum = -1f,
                 GuestsThisMonth = -1, TouristsThisMonth = -1, TouristGroupsThisMonth = -1, ResidentsThisMonth = -1,
                 PaidThisMonth = -1, UnpaidThisMonth = -1, FreeThisMonth = -1, TicketsThisMonth = -1,
                 GuestsLastMonth = -1, TouristsLastMonth = -1, TouristGroupsLastMonth = -1, ResidentsLastMonth = -1,
@@ -2781,6 +2794,74 @@ namespace SkiResortMod.Systems
             live.BusChargedMonth = money.BusCost;
             live.IncomeMonth = HubRules.IncomeMonth(in money);
             live.CostsMonth = HubRules.CostsMonth(in money);
+        }
+
+        // Contract 77 (hub life): scratch of SignPanelOf (the sign's Efficiency buffer and HubRules.SignFactorRows), grown once.
+        private readonly List<byte> m_SignFactorIds = new List<byte>(16);
+        private readonly List<float> m_SignFactorValues = new List<float>(16);
+        private readonly List<int> m_SignFactorOrder = new List<int>(16);
+        private readonly List<HubSignFactor> m_SignFactorRows = new List<HubSignFactor>(16);
+        private float[] m_SignFactorArray = new float[16];
+
+        /// <summary>Contract 77 (WELCOME-SIGN-STATS-AUDIT.md 3.3): the Welcome Sign alone, as its vanilla info panel shows it. Efficiency =
+        /// round(100 x BuildingUtils.GetEfficiency(buffer)) (EfficiencySection.cs:88-93) and its factor rows (HubRules.SignFactorRows). Staff
+        /// = EmployeesSection.AddEmployees (:212-232) for a building that is no spawnable: level 1, EmploymentData.GetWorkplacesData /
+        /// GetEmployeesData, so the max and the split match the panel to the digit. Upkeep and wages = the sign's own BuildingCostSplit
+        /// (passed in, -1 unknown). Main thread, inside the live rebuild (the buffers are read like AddJobs reads them). The factor array is
+        /// allocated only when the sign has rows (usually none or one).</summary>
+        private HubSignPanel SignPanelOf(Entity sign, float upkeepMonth, float wagesMonth)
+        {
+            HubSignPanel p = HubSignPanel.Unknown;
+            p.UpkeepMonth = upkeepMonth >= 0f ? RoundToInt(upkeepMonth) : -1;
+            p.WagesMonth = wagesMonth >= 0f ? RoundToInt(wagesMonth) : -1;
+            if (sign == Entity.Null || !EntityManager.Exists(sign))
+                return p;
+            if (EntityManager.TryGetBuffer(sign, true, out DynamicBuffer<Efficiency> eff))
+            {
+                m_SignFactorIds.Clear();
+                m_SignFactorValues.Clear();
+                if (m_SignFactorArray.Length < eff.Length)
+                    m_SignFactorArray = new float[Math.Max(eff.Length, 2 * m_SignFactorArray.Length)];
+                for (int i = 0; i < eff.Length; i++)
+                {
+                    m_SignFactorIds.Add((byte)eff[i].m_Factor);
+                    m_SignFactorValues.Add(eff[i].m_Efficiency);
+                    m_SignFactorArray[i] = eff[i].m_Efficiency;
+                }
+                // BuildingUtils.GetEfficiency(buffer), bit for bit (the Span overload does not resolve against the game's mscorlib)
+                p.EfficiencyPct = (int)math.round(100f * SkiResortScore.SignEfficiency(m_SignFactorArray, eff.Length));
+                if (HubRules.SignFactorRows(m_SignFactorIds, m_SignFactorValues, p.EfficiencyPct, m_SignFactorOrder, m_SignFactorRows) > 0)
+                    p.Factors = m_SignFactorRows.ToArray();
+            }
+            if (EntityManager.TryGetBuffer(sign, true, out DynamicBuffer<Employee> employees) &&
+                EntityManager.TryGetComponent(sign, out WorkProvider wp) &&
+                EntityManager.TryGetComponent(sign, out PrefabRef prefabRef) &&
+                EntityManager.TryGetComponent(prefabRef.m_Prefab, out WorkplaceData workplace))
+            {
+                // EmploymentData.GetWorkplacesData (EmploymentData.cs:58-62): the building level is 1 for a building without
+                // SpawnableBuildingData (EmployeesSection.cs:214)
+                Workplaces places = EconomyUtils.CalculateNumberOfWorkplaces(wp.m_MaxWorkers, workplace.m_Complexity, 1);
+                p.EduJobs0 = places.m_Uneducated;
+                p.EduJobs1 = places.m_PoorlyEducated;
+                p.EduJobs2 = places.m_Educated;
+                p.EduJobs3 = places.m_WellEducated;
+                p.EduJobs4 = places.m_HighlyEducated;
+                p.Jobs = p.EduJobs0 + p.EduJobs1 + p.EduJobs2 + p.EduJobs3 + p.EduJobs4;
+                // EmploymentData.GetEmployeesData (:64-92): employees by Employee.m_Level 0..4
+                for (int i = 0; i < employees.Length; i++)
+                {
+                    switch (employees[i].m_Level)
+                    {
+                        case 0: p.EduFilled0++; break;
+                        case 1: p.EduFilled1++; break;
+                        case 2: p.EduFilled2++; break;
+                        case 3: p.EduFilled3++; break;
+                        case 4: p.EduFilled4++; break;
+                    }
+                }
+                p.Filled = employees.Length;
+            }
+            return p;
         }
 
         private void AddJobs(Entity building, ref int jobs, ref int filled)
@@ -3217,6 +3298,9 @@ namespace SkiResortMod.Systems
 
         private static string FactorName(EfficiencyFactor f) => s_FactorNames[(byte)f];
 
+        /// <summary>Contract 77: the factor NAME of an EfficiencyFactor byte (the Welcome Sign fold's rows; the hub writer reads it).</summary>
+        internal static string FactorNameOf(byte f) => s_FactorNames[f];
+
         /// <summary>Templates from the ACTIVE dictionary (NameSystem.cs:250 precedent), English if
         /// missing. The code re-reads them every rebuild (three dictionary lookups), so a language change applies on
         /// the next rebuild. The formatted-name caches are dropped when a template changes.</summary>
@@ -3474,8 +3558,24 @@ namespace SkiResortMod.Systems
                 h = Mix(h, (uint)r.SeasonFirstMonth);
                 h = MixF(h, r.WinterStart);
                 h = MixF(h, r.WinterEnd);
+                // Contract 77 (hub life): the Welcome Sign fold and the receipt's sum before the root
+                h = MixSignPanel(h, r.SignPanel);
+                h = MixF(h, r.TerrainSum);
             }
             return Mix(h, (uint)rows.Count);
+        }
+
+        /// <summary>Every member of a HubSignPanel, its factor rows included (check-stats-hash: a field left out goes stale).</summary>
+        private static ulong MixSignPanel(ulong h, HubSignPanel p)
+        {
+            h = Mix(h, (uint)p.EfficiencyPct); h = Mix(h, (uint)p.Jobs); h = Mix(h, (uint)p.Filled);
+            h = Mix(h, (uint)p.UpkeepMonth); h = Mix(h, (uint)p.WagesMonth);
+            h = Mix(h, (uint)p.EduJobs0); h = Mix(h, (uint)p.EduJobs1); h = Mix(h, (uint)p.EduJobs2); h = Mix(h, (uint)p.EduJobs3); h = Mix(h, (uint)p.EduJobs4);
+            h = Mix(h, (uint)p.EduFilled0); h = Mix(h, (uint)p.EduFilled1); h = Mix(h, (uint)p.EduFilled2); h = Mix(h, (uint)p.EduFilled3); h = Mix(h, (uint)p.EduFilled4);
+            int n = p.Factors != null ? p.Factors.Length : 0;
+            h = Mix(h, (uint)n);
+            for (int k = 0; k < n; k++) { h = Mix(h, p.Factors[k].Factor); h = Mix(h, (uint)p.Factors[k].DeltaPct); h = Mix(h, (uint)p.Factors[k].ResultPct); }
+            return h;
         }
 
         private static ulong HashRuns(List<RunStats> rows)

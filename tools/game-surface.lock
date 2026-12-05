@@ -172,6 +172,7 @@ type Game.Companies.FreeWorkplaces struct 04898d3e31 m_Uneducated:byte m_PoorlyE
 type Game.Companies.LodgingProvider struct b898a7cfee burst:r:SkiDaySystem m_FreeRooms:int m_Price:int
 type Game.Companies.ResourceBuyer struct d3b5029b53 burst:r:SkiDaySystem m_Payer:Entity m_Flags:SetupTargetFlags m_ResourceNeeded:Resource m_AmountNeeded:int m_Location:float3
 type Game.Companies.WorkProvider struct 42aa45d1c9 m_MaxWorkers:int m_UneducatedCooldown:short m_EducatedCooldown:short m_UneducatedNotificationEntity:Entity m_EducatedNotificationEntity:Entity m_EfficiencyCooldown:short
+type Game.Companies.Workplaces struct 693ce09685 m_Uneducated:int m_PoorlyEducated:int m_Educated:int m_WellEducated:int m_HighlyEducated:int
 type Game.Companies.Workshift enum fe0b2865e8 burst:r:SkiDaySystem Day=0 Evening=1 Night=2
 type Game.Creatures.CreatureLaneFlags enum 9770287c79 burst:r:SkiCustodyHeal EndOfPath=1 EndReached=2 TransformTarget=4 ParkingSpace=8 Obsolete=16 Transport=32 Connection=64 Taxi=128 Backward=256 WaitSignal=512 FindLane=1024 Stuck=2048 Area=4096 Hangaround=8192 Checked=16384 Action=32768 ActivityDone=65536 Swimming=131072 Flying=262144 WaitPosition=524288 Leader=1048576 EmergeUnspawned=2097152
 type Game.Creatures.CreatureUtils class de795a2742
@@ -743,6 +744,7 @@ type Game.UI.InGame.BudgetUISystem class 356a4d4031
 type Game.UI.InGame.EfficiencySection class cd6283df3b
 type Game.UI.InGame.ElectricityUIUtils class 3973e7560a
 type Game.UI.InGame.EmployeesSection class f7b973be3f
+type Game.UI.InGame.EmploymentData struct 4a5ac09c41 uneducated:int poorlyEducated:int educated:int wellEducated:int highlyEducated:int openPositions:int total:int
 type Game.UI.InGame.InfoviewsUISystem class 785e0a67fc
 type Game.UI.InGame.MilestoneUISystem class 72934ba305
 type Game.UI.InGame.Notification struct f3f32a6a38 entity:Entity target:Entity priority:IconPriority

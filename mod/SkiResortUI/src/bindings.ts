@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 76;
+export const HUB_CONTRACT = 77;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -1118,6 +1118,37 @@ export interface ResortLive {
   /** The climate winter in season positions (months from the season's start, fractional; winterEnd at most 12). */
   winterStart: number;
   winterEnd: number;
+  /** Contract 77 (hub life): the Welcome Sign alone, as its own info panel shows it (the Welcome Sign fold). */
+  signPanel: SignPanel;
+  /** Contract 77: the receipt's sum before the square root, C#'s Result.S = (runs + lifts [+ school]) x variety x vertical. terrain =
+   *  K x sqrt(terrainSum). 0 = nothing counts yet, -1 = no result. */
+  terrainSum: number;
+}
+
+/** Contract 77: one factor row of the Welcome Sign's own efficiency, as the game's Efficiency section lists it. `factor` is the
+ *  EfficiencyFactor name (the SelectedInfoPanel.EFFICIENCY_FACTORS key), `pct` the change, `result` the running result (whole
+ *  percent; -100 / -100 for a factor that stops the building). */
+export interface SignFactorRow {
+  factor: string;
+  pct: number;
+  result: number;
+}
+
+/** Contract 77: the Welcome Sign building alone, not the area. The numbers match the sign's own info panel. */
+export interface SignPanel {
+  /** round(100 x the game's efficiency of the sign). -1 = not known. */
+  efficiencyPct: number;
+  /** The sign's jobs and the filled jobs (0 / 0 while it hosts no jobs). */
+  jobs: number;
+  filled: number;
+  /** jobs and filled split by education level, 5 entries (uneducated .. highly educated). */
+  eduJobs: number[];
+  eduFilled: number[];
+  /** The sign's own upkeep and wages per month at the service budget. -1 = not known. */
+  upkeepMonth: number;
+  wagesMonth: number;
+  /** The efficiency factor rows, sorted like the game (empty = none). */
+  factors: SignFactorRow[];
 }
 
 /** One run of ours: identity, rating, service, value parts. */

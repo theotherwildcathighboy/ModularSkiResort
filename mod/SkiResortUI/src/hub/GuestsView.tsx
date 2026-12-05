@@ -7,7 +7,8 @@
  * one car space row per active road lodge of the area (lodgeParking$). The Hut, the Summit and an off-road lodge have no row.
  * A row is numbered per building while the area has two of that building. If the player renamed the lodge in the game, the row shows that name.
  * A click flies to the lodge.
- * Panel file: subscribes resorts$, selectedResort$, resortLive$, city$, lodgeParking$.
+ * Panel file: subscribes resorts$, selectedResort$, resortLive$, city$, lodgeParking$. 1.1 hub life: SkierFolds (its own file) adds the
+ * "Skiers today" and "Residents on skis" folds after the trips.
  */
 import { useValue } from "cs2/api";
 import { Unit } from "cs2/l10n";
@@ -15,6 +16,7 @@ import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
 import { city$, hubTriggers, lodgeParking$, resortLive$, resorts$, sameEntity, selectedResort$ } from "../bindings";
 import type { BuildItemId, CityStats, LodgeParkingRow, ResortLive } from "../bindings";
+import type { Entity } from "cs2/utils";
 import { useT } from "../l10n";
 import type { Translate } from "../l10n";
 import {
@@ -30,6 +32,7 @@ import {
 import type { NumberSamples, TipLine } from "./parts";
 import { currentResort, resortEntries } from "./resortData";
 import { Fold } from "./fit";
+import { SkierFolds } from "./SkierFolds";
 import styles from "./hub.module.scss";
 
 const DASH = "–";
@@ -208,8 +211,8 @@ function GuestsHeader({ l, city, note, t }: { l: ResortLive | null; city: CitySt
   );
 }
 
-function SignGuests({ l, city, parking, samples, t }: {
-  l: ResortLive | null; city: CityStats; parking: readonly LodgeParkingRow[]; samples: NumberSamples; t: Translate;
+function SignGuests({ sign, l, city, parking, samples, t }: {
+  sign: Entity; l: ResortLive | null; city: CityStats; parking: readonly LodgeParkingRow[]; samples: NumberSamples; t: Translate;
 }): JSX.Element {
   // The last-month numbers show whenever C# sent them (>= 0). The view marks a since-load month "partial".
   const mark = lastMonthMark(l);
@@ -311,6 +314,8 @@ function SignGuests({ l, city, parking, samples, t }: {
       />
       <SubLine tip={skiDayLineTip(l, t, tripNote)}><SkiDayLineText l={l} t={t} trip={tripNote} tripName={tripName} /></SubLine>
       </Fold>
+      {/* 1.1 hub life (H-B): on the trails today (this area) and the city's resident skiers, between the trips and the tickets. */}
+      <SkierFolds sign={sign} l={l} t={t} />
       {/* group 3: what the gate charged. */}
       <PagePart name={t(HUB_LOC.pageGuestsTickets)} />
       <Fold view="guests" id="tickets" header label={t(HUB_LOC.guestsGroupTickets)}>
@@ -399,5 +404,5 @@ export function GuestsView(): JSX.Element {
   }
   const sign = cur.row.sign;
   const rows = parking.filter((r) => sameEntity(r.sign, sign));
-  return <SignGuests l={liveOf(live, sign)} city={city} parking={rows} samples={samples} t={t} />;
+  return <SignGuests sign={sign} l={liveOf(live, sign)} city={city} parking={rows} samples={samples} t={t} />;
 }
