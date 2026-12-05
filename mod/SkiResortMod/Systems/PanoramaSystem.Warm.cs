@@ -11,6 +11,8 @@
 //   3. T346: the picture export's whole call tree (SkiWarmUp, the T349 walk: callees, lambdas and the generic collections too): the
 //      export steps, the band's rules (PosterRules), the PNG writer and the hub's order builder (SkiResortHubUISystem.TrailMapExport),
 //      so the first "Save as picture" of a process pays no first-use compile on a game frame. Same worker, after the list above.
+//   4. r9 (export hitch): the export threads' path too (Run closed over the jobs they run, the thread and crew methods, the native
+//      source and sink of the PNG writer). The threads compile what is left on their own time, never on a game frame.
 
 using System;
 using System.Collections.Generic;
@@ -34,6 +36,8 @@ namespace SkiResortMod.Systems
         /// <summary>The IJob structs (IJobExtensions.Schedule), the IJobParallelFor structs, the defer job with its list's record.</summary>
         private static readonly Type[] WarmJobs = { typeof(StampJob), typeof(SnapshotJob), typeof(PrepareJob), typeof(StepJob), typeof(LetterJob) };
         private static readonly Type[] WarmParallelJobs = { typeof(HeightsJob), typeof(RasterJob), typeof(RowsJob), typeof(FilterJob) };
+        /// <summary>r9: the jobs the export threads Run (IJobExtensions.Run).</summary>
+        private static readonly Type[] WarmRunJobs = { typeof(XProbeJob), typeof(PrepareJob), typeof(StepJob), typeof(XRowsJob), typeof(LetterJob) };
 
         /// <summary>The component lookups the snapshot takes (SystemBase.GetComponentLookup closed over each).</summary>
         private static readonly Type[] WarmLookups =
@@ -50,7 +54,7 @@ namespace SkiResortMod.Systems
             typeof(NativeList<PanoStation>), typeof(NativeArray<PanoramaState>), typeof(NativeArray<uint>), typeof(NativeArray<long>),
             typeof(NativeParallelHashMap<Entity, PanoTreePrefab>), typeof(NativeParallelHashSet<Entity>), typeof(List<PanoTrail>), typeof(List<PanoLift>),
             typeof(List<float2>),
-            typeof(NativeList<int>), typeof(NativeArray<byte>), typeof(List<byte[]>),   // T346: the picture export
+            typeof(NativeList<int>), typeof(NativeArray<byte>), typeof(NativeArray<int>),   // T346: the picture export
         };
 
         /// <summary>Once per process, at the first Game-mode load: the compile on a worker thread.</summary>
@@ -81,6 +85,10 @@ namespace SkiResortMod.Systems
                         if (def.Name == "Schedule" && def.IsGenericMethodDefinition && def.GetGenericArguments().Length == 1)
                             foreach (Type j in WarmJobs)
                                 WarmClose(def, new[] { j }, ref n, ref failed);
+                    foreach (MethodInfo def in typeof(IJobExtensions).GetMethods(BindingFlags.Public | BindingFlags.Static))
+                        if (def.Name == "Run" && def.IsGenericMethodDefinition && def.GetGenericArguments().Length == 1)
+                            foreach (Type j in WarmRunJobs)
+                                WarmClose(def, new[] { j }, ref n, ref failed);
                     foreach (MethodInfo def in typeof(IJobParallelForExtensions).GetMethods(BindingFlags.Public | BindingFlags.Static))
                         if (def.Name == "Schedule" && def.IsGenericMethodDefinition && def.GetGenericArguments().Length == 1)
                             foreach (Type j in WarmParallelJobs)
@@ -109,7 +117,11 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>T346: the export's own types (every method is a root of the walk).</summary>
-        private static readonly Type[] ExportWarmTypes = { typeof(ExportOrder), typeof(PosterRules), typeof(PosterRules.Facts), typeof(PosterPng) };
+        private static readonly Type[] ExportWarmTypes =
+        {
+            typeof(ExportOrder), typeof(PosterRules), typeof(PosterRules.Facts), typeof(PosterPng), typeof(PanoramaPlan),
+            typeof(XWork), typeof(Crew), typeof(NativeSource), typeof(NativeSink),   // r9: the export threads
+        };
 
         /// <summary>T346: the export's methods of this system and the hub's export trigger path (by name: the walk follows their callees).</summary>
         private static IEnumerable<MethodBase> ExportWarmRoots()
@@ -117,8 +129,9 @@ namespace SkiResortMod.Systems
             const BindingFlags own = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
             var names = new HashSet<string>
             {
-                "Export", "ExportStep", "PaintDone", "ScheduleLetter", "LetterDone", "CopyPart", "WriteDone", "FailExport", "CancelExport",
-                "FreePainting", "FreeLettering", "ReadFonts", "ScheduleChain",
+                "Export", "ExportStep", "RecordFrame", "StepAlloc", "StepFront", "StepSnapshot", "ScheduleTailJobs", "StepPaint", "StepLetter",
+                "StepFilter", "ReadLetters", "WriteDone", "CostLine", "FailExport", "CancelExport", "EndExport", "ReadFonts", "ScheduleChain",
+                "ScheduleFront", "ScheduleTail", "StartThread", "HandBack", "PaintThread", "BackThread", "RunRows",
             };
             var hub = new HashSet<string> { "OnTrailMapExport", "ApplyTrailMapExport", "ExportOrderOf", "FactsOf", "Capitalized", "TrailMapExportChanged" };
             var list = new List<MethodBase>();

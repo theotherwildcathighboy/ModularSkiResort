@@ -171,9 +171,9 @@ namespace PanoramaBatch
         public sealed class Result
         {
             public int W, H, PaintH, BandH, Placed, Dropped, Missing;
-            public double PaintMs, LetterMs, PngMs, FilterMs;
+            public double PaintMs, LetterMs, PngMs, FilterMs, SetupMs;
             public string Written;
-            public byte[] Rgb;
+            public byte[] Rgb, RefPng;
             public long PaintBytes;
             public HFloats Placements, Lines, Spots;
             public string Path;
@@ -282,6 +282,7 @@ namespace PanoramaBatch
                 W = size.W, H = size.H, PaintH = size.PaintH, Labels = labels ? 1 : 0, TrailSlot = trailSlot, LiftSlot = liftSlot,
                 SummitSlot = summitSlot, BaseSlot = baseSlot, L = lt,
             };
+            r.SetupMs = sw.Elapsed.TotalMilliseconds;   // r9: the game's main-thread part (strings, commands, the lists), before the lettering job
             pw.Run();
             r.LetterMs = sw.Elapsed.TotalMilliseconds;
             r.Placed = pw.Out.Get(0);
@@ -316,24 +317,22 @@ namespace PanoramaBatch
             for (int y = 0; y < size.H; y++)
                 PosterPng.FilterRow(ref canvas, ref raw, size.W, y);
             r.FilterMs = sw.Elapsed.TotalMilliseconds;
-            var parts = new List<byte[]>();
-            for (int at = 0; at < raw.Count; at += PartBytes)
-            {
-                var p = new byte[Math.Min(PartBytes, raw.Count - at)];
-                Array.Copy(raw.G.A, at, p, 0, p.Length);
-                parts.Add(p);
-            }
-            byte[] png = PosterPng.Encode(parts, size.W, size.H);
+            // r9: the streamed writer (the game reads its native buffers through one chunk); PT-13 holds it to the 1.1 writer's bytes
+            byte[] chunk = new byte[PartBytes];
+            var z = new MemoryStream();
+            long zlen = PosterPng.Zlib(new PosterPng.ArraySource(raw.G.A, raw.Count), z, chunk);
             File.Delete(outPath);
             string dir = Path.GetDirectoryName(outPath), file = Path.GetFileName(outPath);
-            r.Written = PosterPng.Write(dir, n => n == 1 ? file : file.Replace(".png", $" ({n}).png"), png);
+            r.Written = PosterPng.Write(dir, n => n == 1 ? file : file.Replace(".png", $" ({n}).png"),
+                st2 => PosterPng.Png(st2, size.W, size.H, new PosterPng.ArraySource(z.GetBuffer(), zlen), chunk));
+            r.RefPng = ExportBench.RefEncode(raw.G.A, raw.Count, size.W, size.H, PartBytes);
             r.Rgb = Rgb(canvas, size.W * size.H);
             r.PngMs = sw.Elapsed.TotalMilliseconds;
             r.Path = outPath;
             return r;
         }
 
-        /// <summary>The main thread's copy-out part (PanoramaSystem.Export ExportPartBytes).</summary>
+        /// <summary>The deflate input chunk (PanoramaSystem.Export ExportPartBytes).</summary>
         private const int PartBytes = 2 << 20;
 
         private static int[] s_Bases;
@@ -533,7 +532,7 @@ namespace PanoramaBatch
                     if ((int)r.Placements.Get(k) == 0 && r.Placements.Get(k + 8) > 0f)
                         wrapped++;
                 info($"export {tag} {c.Name}: {r.W} x {r.H} (painting {r.PaintH}, band {r.BandH}); names placed {r.Placed} ({wrapped} on two lines), dropped {r.Dropped}, missing characters {r.Missing}; " +
-                     $"managed one thread: painting {r.PaintMs:F0} ms, lettering {r.LetterMs:F0} ms, PNG {r.PngMs:F0} ms; painting buffers {r.PaintBytes / (1024f * 1024f):F0} MB; {path}");
+                     $"managed one thread: painting {r.PaintMs:F0} ms, lettering {r.LetterMs:F0} ms (setup {r.SetupMs:F2} ms), PNG {r.PngMs:F0} ms; painting buffers {r.PaintBytes / (1024f * 1024f):F0} MB; {path}");
                 byte[] png = File.ReadAllBytes(path);
                 byte[] back = Png.DecodeRgb(png, out int pw, out int ph);
                 check(Path.GetFullPath(r.Written) == Path.GetFullPath(path) && back != null && pw == r.W && ph == r.H && back.Length == r.W * r.H * 3, "PT-5", $"{tag} {c.Name}: the PNG reads back at {pw} x {ph} ({png.Length / 1024} KB; scanline filters {r.FilterMs:F0} ms)");
@@ -541,6 +540,10 @@ namespace PanoramaBatch
                 for (int i = 0; same && i < back.Length; i++)
                     same = back[i] == r.Rgb[i];
                 check(same, "PT-9", $"{tag} {c.Name}: PosterPng's file decodes to the canvas byte for byte (filters, zlib, Adler-32, CRC)");
+                bool asRef = r.RefPng != null && r.RefPng.Length == png.Length;
+                for (int i = 0; asRef && i < png.Length; i++)
+                    asRef = png[i] == r.RefPng[i];
+                check(asRef, "PT-13", $"{tag} {c.Name}: the streamed writer's file is the 1.1 writer's, byte for byte ({png.Length} bytes)");
                 if (c.Labels)
                 {
                     check(r.Missing == 0, "PT-6", $"{tag} {c.Name}: every character of the names drawn ({r.Missing} missing)");

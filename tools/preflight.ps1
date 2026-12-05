@@ -942,6 +942,14 @@ if ($LASTEXITCODE -ne 0) {
     $rows.Add("OK    JOBREAD $(($jrOut | Select-Object -Last 1))")
 }
 
+# ---- 12c. XFREE: every native buffer of the picture export is freed and counted (r9 export hitch: the canvas leaked 42 MB per export) ---
+$xfOut = @(Invoke-Node (Join-Path $PSScriptRoot "check-export-frees.js"))
+if ($LASTEXITCODE -ne 0) {
+    foreach ($l in $xfOut) { $rows.Add("FAIL  XFREE   $l"); $failures++ }
+} else {
+    $rows.Add("OK    XFREE   $(($xfOut | Select-Object -Last 1))")
+}
+
 # ---- 12c. LODGEID: every prefab-keyed lodge lookup is reviewed for merged buildings (merge asset P1, EngineNotes/SkiMergeSystem.md) ---
 $liOut = @(Invoke-Node (Join-Path $PSScriptRoot "check-lodge-identity.js"))
 if ($LASTEXITCODE -ne 0) {

@@ -1,24 +1,35 @@
 // PanoramaSystem.Export (1.1 T346 "Save as picture", docs research 1.1 T346-REPORT): the trail map's painting saved as a PNG in the
 // game's Screenshots folder, at the window's size (Screen) or 4096 x 2560 (Poster: the painting over a printed band of stats, map key
 // and lift table), with the names lettered in the game's own font files (PosterText) or without them (the clean painting).
-// One export at a time, one step per frame, no step over ~2 ms on the main thread:
-//   request (the hub's trigger frame): the area's trails and lifts copied, the font files read on a worker thread (Task, System.IO only).
-//   prefabs (only when no panorama was painted in this load: PrepStep's one-time read), then the buffers: an own PanoramaWork set (the shown
-//     panorama keeps its own) and the canvas (UninitializedMemory, W x H RGBA).
-//   schedule: ScheduleChain at the picture's painting size, rows top down (the same jobs as the shown panorama; Burst).
-//   paint done: the overlay copied (KB), the painting buffers freed (hundreds of MB at poster size, before the next ones are made).
-//   lettering: the strings, commands and marks (PosterRules, managed, small), the fonts into one native buffer, then LetterJob (Burst,
-//     PosterWork: names placed and painted, the band, the title plate, the compass) and FilterJob (Burst, rows in parallel: PNG scanlines).
-//   copy: the scanlines into managed parts, ExportPartBytes a frame (a 4096 x 2560 picture is 31 MB: 16 frames).
-//   write (a worker thread): PosterPng.Encode (DeflateStream) and PosterPng.Write (a new file, never over another).
-// Every native buffer is freed by the step after the one that used it; the managed parts go with the write. Failure (no fonts, no folder,
-// a job exception, an empty scene) frees everything, logs ONE line and shows the reason in the panel; the panorama itself is untouched.
-// The [cost] line is written after the file is saved (never inside a timed step). Never saved: nothing here touches save data.
+// r9 (export hitch, docs research 1.1 R9-EXPORT-HITCH-REPORT): test slot 3 measured a 300-360 ms frame on every export, a 18-35 ms main
+// thread step (Paint) and +40 MB of process memory per export. Causes and fixes:
+//   1. The painting's job chain (about 720 ms of Burst work at poster size) ran on the game's job workers. A parallel pass keeps every
+//      worker that enters it until its last row is taken (IJobParallelForExtensions: the GetWorkStealingRange loop), so the game's own
+//      frame jobs waited behind ours. Now only Heights and Snapshot (14 ms: the terrain, the search trees, the component lookups) are
+//      Unity jobs. Every other stage runs on the export's own threads (BelowNormal, a quarter of the cores, at most 4): the same Burst
+//      jobs through Run, in PanoramaPlan's order, the row passes split row by row over the threads. If Run is refused off the main
+//      thread, the export falls back to the 1.1 chain on Unity jobs (one log line; the [cost] line says "mode jobs").
+//   2. The Paint step freed the painting's buffers (720-850 MB of touched pages) on the main thread: 15-20 ms on this machine class
+//      (host bench). The export's threads free every buffer now.
+//   3. The canvas (W x H x 4 bytes: 42 MB at poster size) was never freed after a saved picture. Every buffer now lives in one XWork,
+//      freed by whoever holds it, and the [cost] line counts what is left ("native buffers left 0").
+//   4. The PNG writer copied 31 MB of scanlines to the managed heap and grew two MemoryStreams (about 70 MB of garbage per export). It
+//      reads the native buffers through one reusable 2 MB chunk now (PosterPng.Zlib / Png); the font files are read once per process.
+// Steps, one per frame, each under ~2 ms on the main thread:
+//   request (the hub's trigger frame): the area's trails and lifts copied, the font files read on a worker thread (once per process).
+//   prefabs (only when no panorama was painted in this load), alloc (an own PanoramaWork set, the canvas uninitialized), front
+//   (ScheduleFront: the input lists, Heights, Snapshot), snapshot (wait, then the paint thread starts), paint (wait), letter (the
+//   strings, commands and marks: PosterRules, managed, small; then the back thread: LetterJob, the PNG scanlines, deflate, the file),
+//   write (wait, then the [cost] line).
+// Failure (no fonts, no folder, a job exception, an empty scene) frees everything, logs ONE line and shows the reason in the panel; the
+// panorama itself is untouched. A load or the system's end during an export: the thread stops at its next row chunk and frees its own
+// buffers (the main thread never waits for it, except at the game's end). Never saved: nothing here touches save data.
 
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 using Game.Simulation;
 using Unity.Burst;
@@ -30,6 +41,11 @@ using LWork = SkiResortMod.Systems.PanoramaWork<SkiResortMod.Systems.PanoLF, Ski
     SkiResortMod.Systems.PanoLI<SkiResortMod.Systems.PanoTrail>, SkiResortMod.Systems.PanoLI<SkiResortMod.Systems.PanoLift>,
     SkiResortMod.Systems.PanoLI<SkiResortMod.Systems.PanoBuilding>, SkiResortMod.Systems.PanoLI<SkiResortMod.Systems.PanoStation>,
     SkiResortMod.Systems.PanoLI<Unity.Mathematics.float2>>;
+using AWork = SkiResortMod.Systems.PanoramaWork<SkiResortMod.Systems.PanoAF, SkiResortMod.Systems.PanoAC, SkiResortMod.Systems.PanoAI<SkiResortMod.Systems.PanoTree>,
+    SkiResortMod.Systems.PanoAI<SkiResortMod.Systems.PanoItem>, SkiResortMod.Systems.PanoAI<SkiResortMod.Systems.PanoContent>,
+    SkiResortMod.Systems.PanoAI<SkiResortMod.Systems.PanoTrail>, SkiResortMod.Systems.PanoAI<SkiResortMod.Systems.PanoLift>,
+    SkiResortMod.Systems.PanoAI<SkiResortMod.Systems.PanoBuilding>, SkiResortMod.Systems.PanoAI<SkiResortMod.Systems.PanoStation>,
+    SkiResortMod.Systems.PanoAI<Unity.Mathematics.float2>>;
 using LetterWork = SkiResortMod.Systems.PosterWork<SkiResortMod.Systems.PanoAI<byte>, SkiResortMod.Systems.PanoLI<int>, SkiResortMod.Systems.PanoLF,
     SkiResortMod.Systems.PanoAI<uint>>;
 
@@ -73,10 +89,29 @@ namespace SkiResortMod.Systems
         /// <summary>Bumps when the export's status changed: the hub pushes the binding again.</summary>
         internal int ExportRevision { get; private set; }
 
-        /// <summary>The managed copy-out per frame (bytes): ~0.3 ms to allocate and ~0.3 ms to copy at 2 MB on this machine class.</summary>
+        /// <summary>The deflate input chunk (bytes): the 1.1 T346 writer's part size, so DeflateStream gets the same writes (the same file).
+        /// One chunk is reused by every export (s_Chunk).</summary>
         internal const int ExportPartBytes = 2 << 20;
+        /// <summary>Rows (or columns) one export thread paints per Run call: the cancel check between calls.</summary>
+        internal const int ExportRowChunk = 16;
+        /// <summary>The export's threads: a quarter of the logical cores, 1..4 (the game keeps the rest).</summary>
+        internal static int ExportThreads => math.clamp(Environment.ProcessorCount / 4, 1, 4);
 
-        private enum XStep : byte { Idle, Prefabs, Alloc, Schedule, Paint, Letter, Filter, Copy, Write }
+        private enum XStep : byte { Idle, Prefabs, Alloc, Front, Snapshot, Paint, Letter, Filter, Write }
+
+        private static readonly string[] s_XSteps = { "idle", "prefabs", "alloc", "front", "snapshot", "paint", "letter", "filter", "write" };
+
+        // the export threads' stages after PanoramaPlan's 15 (the frame attribution and the [cost] line)
+        private const int XFreePainting = 15, XLetters = 16, XScanlines = 17, XFreeCanvas = 18, XDeflate = 19, XFile = 20, XFree = 21, XProbe = 22;
+        private const int XStageCount = 23;
+        private static readonly string[] s_XStageNames =
+        {
+            "prepare", "raster", "suppress", "frame", "march", "light", "skyline", "shade", "ridges", "swath", "forest", "strokes", "foreground",
+            "lines", "paper", "free painting", "letters", "scanlines", "free canvas", "deflate", "file", "free", "probe",
+        };
+
+        /// <summary>XRowsJob's pass past PanoramaPlan's: the PNG scanline filters (PosterPng.FilterRow).</summary>
+        private const int XPassFilter = 9;
 
         private sealed class FontBlob
         {
@@ -85,33 +120,112 @@ namespace SkiResortMod.Systems
             public int Found;
         }
 
+        /// <summary>One export's native buffers and the thread work on them. One side holds it at a time (Owner): the main thread (with
+        /// the Unity jobs it waits for) or an export thread. A main-thread drop while a thread holds it (Owner 2) leaves the freeing to
+        /// that thread.</summary>
+        private sealed class XWork
+        {
+            public LWork L;
+            public bool LAllocated;
+            public NativeArray<PanoramaState> State;
+            public NativeArray<long> Stamps;
+            public NativeArray<uint> Canvas;
+            public NativeArray<byte> Raw, Font, Z;
+            public NativeArray<int> Probe;
+            public LetterWork Letter;
+            public bool LetterAllocated;
+            public uint Paper;
+            public int Fonts;
+            public int W, H, PaintH;
+            /// <summary>0 the main thread, 1 an export thread, 2 dropped by the main thread while a thread held it.</summary>
+            public int Owner;
+            public volatile bool Cancel;
+            /// <summary>The thread's stage (s_XStageNames), -1 none; the main thread reads it for the frame attribution.</summary>
+            public volatile int Stage = -1;
+            /// <summary>Set last by a thread (the game's end waits for it).</summary>
+            public volatile bool Finished = true;
+            public Exception Error;
+            /// <summary>The thread stage that threw (-1 none).</summary>
+            public int FailStage = -1;
+            public bool Refused, FontsFailed, Empty;
+            public int Burst = -1, Threads;
+            public readonly double[] StageMs = new double[XStageCount];
+            public double FreeMaxMs;
+            public float[] Lines, Spots;
+            public int Placed, Dropped, Missing;
+            public long ZBytes, Bytes;
+            public string Folder, Template, Area, Fallback, Path;
+            public DateTime Day;
+
+            /// <summary>Native buffers still held (the [cost] line's leak check).</summary>
+            public int Held => (LAllocated ? 1 : 0) + (LetterAllocated ? 1 : 0) + (State.IsCreated ? 1 : 0) + (Stamps.IsCreated ? 1 : 0) +
+                               (Canvas.IsCreated ? 1 : 0) + (Raw.IsCreated ? 1 : 0) + (Font.IsCreated ? 1 : 0) + (Z.IsCreated ? 1 : 0) + (Probe.IsCreated ? 1 : 0);
+
+            public void FreePainting()
+            {
+                if (LAllocated)
+                {
+                    FreeWork(ref L);
+                    L = default;
+                    LAllocated = false;
+                }
+                if (State.IsCreated) State.Dispose();
+                if (Stamps.IsCreated) Stamps.Dispose();
+                if (Probe.IsCreated) Probe.Dispose();
+            }
+
+            public void FreeLettering()
+            {
+                if (LetterAllocated)
+                {
+                    Free(Letter.Text); Free(Letter.Str); Free(Letter.Out);
+                    Free(Letter.Cmd); Free(Letter.Marks); Free(Letter.Reserved); Free(Letter.Lines); Free(Letter.Spots);
+                    Free(Letter.Segs); Free(Letter.Pts); Free(Letter.Cov); Free(Letter.Hal); Free(Letter.Discs); Free(Letter.LiftSegs);
+                    Free(Letter.Placed); Free(Letter.Order); Free(Letter.Wins);
+                    Letter = default;
+                    LetterAllocated = false;
+                }
+                if (Font.IsCreated) Font.Dispose();
+            }
+
+            /// <summary>Every buffer (whoever holds the work; no job and no thread may use it).</summary>
+            public void FreeAll()
+            {
+                FreePainting();
+                FreeLettering();
+                if (Canvas.IsCreated) Canvas.Dispose();
+                if (Raw.IsCreated) Raw.Dispose();
+                if (Z.IsCreated) Z.Dispose();
+            }
+        }
+
         private XStep m_XStep;
+        private XWork m_XW;
         private ExportOrder m_XOrder;
         private readonly Input m_XInput = new Input();
         private PosterRules.Size m_XSize;
         private Task<FontBlob> m_XFonts;
-        private Task<string> m_XWrite;
-        private LWork m_X;
-        private bool m_XAllocated;
-        private NativeArray<PanoramaState> m_XState;
-        private NativeArray<long> m_XStamps;
-        private NativeArray<uint> m_XCanvas;
-        private NativeArray<byte> m_XRaw, m_XFont;
-        private LetterWork m_XLetter;
-        private bool m_XLetterAllocated;
         private JobHandle m_XHandle;
         private bool m_XInFlight;
-        private float[] m_XLines, m_XSpots;
-        private List<byte[]> m_XParts;
-        private int m_XCopyAt;
+        /// <summary>This export's paint runs on the export threads (false: the 1.1 chain on Unity jobs).</summary>
+        private bool m_XThreads;
+        /// <summary>Run off the main thread: 0 not tried in this process, 1 works, -1 refused (every later export uses Unity jobs).</summary>
+        private static int s_XThreadMode;
+        private static byte[] s_Chunk;
+        private static FontBlob s_FontCache;
+        private static string s_FontCacheFolder;
         // the [cost] line
-        private long m_XStart;
-        private int m_XStartFrame, m_XFrames;
-        private double m_XMaxStepMs, m_XPaintMs, m_XLetterMs;
-        private XStep m_XMaxStep;
+        private long m_XStart, m_XLastTick;
+        private int m_XStartFrame;
+        private readonly double[] m_XStepMs = new double[9];
+        private readonly int[] m_XStepFrames = new int[9];
+        private readonly double[] m_XWorstMs = new double[3];
+        private readonly string[] m_XWorstAt = new string[3];
+        private int m_XGc0;
+        private long m_XManaged0;
+        private double m_XHeightsMs, m_XSnapshotMs, m_XJobsPaintMs, m_XJobsLetterMs;
+        private string m_XJobsStages = "", m_XModeText = "";
         private long m_XLetterAt;
-        private string m_XPaintStages = "";
-        private int m_XPlaced, m_XDropped, m_XMissing;
 
         internal bool ExportBusyNow => m_XStep != XStep.Idle;
 
@@ -129,12 +243,25 @@ namespace SkiResortMod.Systems
             int bandH = order.Labels && order.Facts != null ? PosterRules.BandHeight(order.Facts) : PosterRules.PosterBandH;
             m_XSize = PosterRules.SizeOf(order.Choice, order.ScreenW, order.ScreenH, order.Labels, bandH);
             string folder = order.FontFolder;
-            m_XFonts = order.Labels || m_XSize.Band ? Task.Run(() => ReadFonts(folder)) : Task.FromResult(new FontBlob { Data = new byte[0], Bases = new[] { -1, -1, -1, -1 } });
+            if (!(order.Labels || m_XSize.Band))
+                m_XFonts = Task.FromResult(new FontBlob { Data = new byte[0], Bases = new[] { -1, -1, -1, -1 } });
+            else if (s_FontCache != null && s_FontCacheFolder == folder)
+                m_XFonts = Task.FromResult(s_FontCache);   // r9: the font files once per process (they never change while the game runs)
+            else
+                m_XFonts = Task.Run(() => ReadFonts(folder));
             m_XStart = Stopwatch.GetTimestamp();
+            m_XLastTick = 0;
             m_XStartFrame = UnityEngine.Time.frameCount;
-            m_XFrames = 0;
-            m_XMaxStepMs = m_XPaintMs = m_XLetterMs = 0.0;
-            m_XPaintStages = "";
+            Array.Clear(m_XStepMs, 0, m_XStepMs.Length);
+            Array.Clear(m_XStepFrames, 0, m_XStepFrames.Length);
+            Array.Clear(m_XWorstMs, 0, m_XWorstMs.Length);
+            for (int i = 0; i < m_XWorstAt.Length; i++)
+                m_XWorstAt[i] = "";
+            m_XGc0 = GC.CollectionCount(0);
+            m_XManaged0 = GC.GetTotalMemory(false);
+            m_XHeightsMs = m_XSnapshotMs = m_XJobsPaintMs = m_XJobsLetterMs = 0.0;
+            m_XJobsStages = "";
+            m_XModeText = "";
             ExportStatus = ExportBusy;
             ExportFile = "";
             ExportFail = 0;
@@ -173,7 +300,7 @@ namespace SkiResortMod.Systems
             return blob;
         }
 
-        // ---- the steps ----------------------------------------------------------------------------------------------------------------
+        // ---- the steps (main thread) ----------------------------------------------------------------------------------------------------
 
         /// <summary>One step of the export in flight (OnUpdate, every frame while one runs).</summary>
         private void ExportStep()
@@ -181,8 +308,11 @@ namespace SkiResortMod.Systems
             if (m_XStep == XStep.Idle)
                 return;
             long t0 = Stopwatch.GetTimestamp();
+            if (m_XLastTick != 0)
+                RecordFrame(Ms(t0 - m_XLastTick));
+            m_XLastTick = t0;
             XStep step = m_XStep;
-            m_XFrames++;
+            m_XStepFrames[(int)step]++;
             try
             {
                 switch (m_XStep)
@@ -193,46 +323,29 @@ namespace SkiResortMod.Systems
                         m_XStep = XStep.Alloc;
                         break;
                     case XStep.Alloc:
-                        m_X = NewWork();
-                        m_XAllocated = true;
-                        m_XState = new NativeArray<PanoramaState>(1, Allocator.Persistent);
-                        m_XStamps = new NativeArray<long>(s_Stages.Length + 1, Allocator.Persistent);
-                        m_XCanvas = new NativeArray<uint>(m_XSize.W * m_XSize.H, Allocator.Persistent, NativeArrayOptions.UninitializedMemory);
-                        m_XStep = XStep.Schedule;
+                        StepAlloc();
                         break;
-                    case XStep.Schedule:
-                    {
-                        TerrainHeightData hd = m_Terrain.GetHeightData();
-                        if (!hd.isCreated)
-                            break;   // no heightmap on the CPU yet: the next frame tries again
-                        m_XHandle = ScheduleChain(ref m_X, m_XState, m_XCanvas, m_XStamps, m_XInput, hd, m_XSize.W, m_XSize.PaintH, 1);
-                        m_XInFlight = true;
-                        m_XStep = XStep.Paint;
+                    case XStep.Front:
+                        StepFront();
                         break;
-                    }
+                    case XStep.Snapshot:
+                        StepSnapshot();
+                        break;
                     case XStep.Paint:
-                        if (!m_XHandle.IsCompleted)
-                            break;
-                        PaintDone();
+                        StepPaint();
                         break;
                     case XStep.Letter:
-                        if (!m_XFonts.IsCompleted)
-                            break;
-                        ScheduleLetter();
+                        StepLetter();
                         break;
                     case XStep.Filter:
-                        if (!m_XHandle.IsCompleted)
-                            break;
-                        LetterDone();
-                        break;
-                    case XStep.Copy:
-                        CopyPart();
+                        StepFilter();
                         break;
                     case XStep.Write:
-                        if (!m_XWrite.IsCompleted)
+                        if (Volatile.Read(ref m_XW.Owner) != 0)
                             break;
+                        m_XStepMs[(int)step] = Math.Max(m_XStepMs[(int)step], Ms(Stopwatch.GetTimestamp() - t0));
                         WriteDone();
-                        return;
+                        return;   // the [cost] line is not timed
                 }
             }
             catch (Exception e)
@@ -241,37 +354,145 @@ namespace SkiResortMod.Systems
                 Mod.Log.Error($"!!! {Tag} [export] stack (logged once per export):\n{e}");
                 return;
             }
-            double ms = Ms(Stopwatch.GetTimestamp() - t0);
-            if (ms > m_XMaxStepMs)
-            {
-                m_XMaxStepMs = ms;
-                m_XMaxStep = step;
-            }
+            m_XStepMs[(int)step] = Math.Max(m_XStepMs[(int)step], Ms(Stopwatch.GetTimestamp() - t0));
         }
 
-        private void PaintDone()
+        /// <summary>One frame's time (from this step to the last), kept when it is among the export's three worst, with what ran.</summary>
+        private void RecordFrame(double ms)
         {
+            int at = m_XWorstMs.Length;
+            while (at > 0 && ms > m_XWorstMs[at - 1])
+                at--;
+            if (at >= m_XWorstMs.Length)
+                return;
+            for (int k = m_XWorstMs.Length - 1; k > at; k--)
+            {
+                m_XWorstMs[k] = m_XWorstMs[k - 1];
+                m_XWorstAt[k] = m_XWorstAt[k - 1];
+            }
+            int stage = m_XW != null ? m_XW.Stage : -1;
+            m_XWorstMs[at] = ms;
+            m_XWorstAt[at] = s_XSteps[(int)m_XStep] + (stage >= 0 ? "/" + s_XStageNames[stage] : m_XInFlight ? "/jobs" : "");
+        }
+
+        private void StepAlloc()
+        {
+            var x = new XWork { W = m_XSize.W, H = m_XSize.H, PaintH = m_XSize.PaintH };
+            m_XW = x;
+            x.L = NewWork();
+            x.LAllocated = true;
+            x.State = new NativeArray<PanoramaState>(1, Allocator.Persistent);
+            x.Stamps = new NativeArray<long>(s_Stages.Length + 1, Allocator.Persistent);
+            x.Probe = new NativeArray<int>(1, Allocator.Persistent);
+            x.Canvas = new NativeArray<uint>(x.W * x.H, Allocator.Persistent, NativeArrayOptions.UninitializedMemory);
+            m_XStep = XStep.Front;
+        }
+
+        private void StepFront()
+        {
+            TerrainHeightData hd = m_Terrain.GetHeightData();
+            if (!hd.isCreated)
+                return;   // no heightmap on the CPU yet: the next frame tries again
+            XWork x = m_XW;
+            m_XHandle = ScheduleFront(ref x.L, x.State, x.Stamps, m_XInput, hd, x.W, x.PaintH);
+            m_XInFlight = true;
+            m_XStep = XStep.Snapshot;
+        }
+
+        private void StepSnapshot()
+        {
+            if (!m_XHandle.IsCompleted)
+                return;
             m_XHandle.Complete();
             m_XInFlight = false;
-            PanoramaState st = m_XState[0];
-            if (st.Ok == 0)
+            XWork x = m_XW;
+            m_XHeightsMs = Ms(x.Stamps[1] - x.Stamps[0]);
+            m_XSnapshotMs = Ms(x.Stamps[2] - x.Stamps[1]);
+            m_XThreads = s_XThreadMode >= 0;
+            if (m_XThreads)
+                StartThread(x, () => PaintThread(x, ExportThreads), "paint");
+            else
+                ScheduleTailJobs(x);
+            m_XStep = XStep.Paint;
+        }
+
+        /// <summary>The 1.1 chain's rest on Unity jobs (the fallback when Run is refused off the main thread).</summary>
+        private void ScheduleTailJobs(XWork x)
+        {
+            m_XHandle = ScheduleTail(ref x.L, x.State, x.Canvas, x.Stamps, x.W, x.PaintH, 1, default);
+            m_XInFlight = true;
+            if (m_XModeText.Length == 0)
+                m_XModeText = "jobs (export threads refused earlier in this game)";
+        }
+
+        private void StepPaint()
+        {
+            XWork x = m_XW;
+            if (m_XThreads)
+            {
+                if (Volatile.Read(ref x.Owner) != 0)
+                    return;
+                if (x.Refused)
+                {
+                    // Run off the main thread refused: this export and every later one take the Unity-job chain (one line per game)
+                    s_XThreadMode = -1;
+                    m_XThreads = false;
+                    m_XModeText = $"jobs (export threads refused: {x.Error?.GetType().Name}: {x.Error?.Message})";
+                    Mod.Log.Warn($"{Tag} [export] the export threads could not run a job ({x.Error?.GetType().Name}: {x.Error?.Message}); this game's exports use the game's job workers (a long frame per export)");
+                    x.Error = null;
+                    x.Refused = false;
+                    ScheduleTailJobs(x);
+                    return;
+                }
+                s_XThreadMode = 1;
+                if (x.Error != null)
+                    throw new InvalidOperationException($"the paint thread failed in {s_XStageNames[math.clamp(x.FailStage, 0, XStageCount - 1)]}: {x.Error.GetType().Name}: {x.Error.Message}", x.Error);
+                if (x.Empty)
+                {
+                    FailExport("the scene has no content to paint", ExportFailOther);
+                    return;
+                }
+                m_XModeText = FormattableString.Invariant($"threads ({x.Threads}, Burst {(x.Burst == 0 ? "yes" : x.Burst == 1 ? "NO (managed)" : "?")})");
+                m_XStep = XStep.Letter;
+                return;
+            }
+            if (!m_XHandle.IsCompleted)
+                return;
+            m_XHandle.Complete();
+            m_XInFlight = false;
+            if (x.State[0].Ok == 0)
             {
                 FailExport("the scene has no content to paint", ExportFailOther);
                 return;
             }
-            m_XLines = m_X.OvLines.L.AsArray().ToArray();
-            m_XSpots = m_X.OvSpots.L.AsArray().ToArray();
-            m_XPaintMs = Ms(m_XStamps[s_Stages.Length] - m_XStamps[0]);
+            x.Lines = x.L.OvLines.L.AsArray().ToArray();
+            x.Spots = x.L.OvSpots.L.AsArray().ToArray();
+            m_XJobsPaintMs = Ms(x.Stamps[s_Stages.Length] - x.Stamps[0]);
             var stages = new System.Text.StringBuilder();
-            for (int k = 1; k <= s_Stages.Length; k++)
-                stages.Append(k > 1 ? ", " : "").Append(s_Stages[k - 1]).Append(' ').Append(Ms(m_XStamps[k] - m_XStamps[k - 1]).ToString("F0", System.Globalization.CultureInfo.InvariantCulture));
-            m_XPaintStages = stages.ToString();
-            FreePainting();   // the painting's buffers go before the lettering's are made
+            for (int k = 3; k <= s_Stages.Length; k++)
+                stages.Append(k > 3 ? ", " : "").Append(s_Stages[k - 1]).Append(' ').Append(Ms(x.Stamps[k] - x.Stamps[k - 1]).ToString("F0", System.Globalization.CultureInfo.InvariantCulture));
+            m_XJobsStages = stages.ToString();
+            // the painting's buffers go on a worker (hundreds of MB of touched pages: 15-20 ms to give back), before the lettering's are made
+            LWork l = x.L;
+            NativeArray<PanoramaState> state = x.State;
+            NativeArray<long> stamps = x.Stamps;
+            x.L = default;
+            x.LAllocated = false;
+            x.State = default;
+            x.Stamps = default;
+            Task.Run(() =>
+            {
+                FreeWork(ref l);
+                state.Dispose();
+                stamps.Dispose();
+            });
             m_XStep = XStep.Letter;
         }
 
-        private void ScheduleLetter()
+        private void StepLetter()
         {
+            if (!m_XFonts.IsCompleted)
+                return;
             if (m_XFonts.IsFaulted || m_XFonts.Result == null)
             {
                 FailExport($"the game's fonts could not be read from {Mod.ScrubUserPath(m_XOrder.FontFolder)} ({m_XFonts.Exception?.InnerException?.Message})", ExportFailOther);
@@ -284,8 +505,14 @@ namespace SkiResortMod.Systems
                 FailExport($"the game's fonts are not in {Mod.ScrubUserPath(m_XOrder.FontFolder)}", ExportFailOther);
                 return;
             }
+            if (needFonts && fonts != s_FontCache)
+            {
+                s_FontCache = fonts;
+                s_FontCacheFolder = m_XOrder.FontFolder;
+            }
+            XWork x = m_XW;
             ExportOrder o = m_XOrder;
-            int w = m_XSize.W, paintH = m_XSize.PaintH;
+            int w = x.W, paintH = x.PaintH;
             // the strings by slot (trail names, lift names, the spot texts, then the commands' own)
             var strings = new List<string>();
             int trailSlot = strings.Count;
@@ -293,11 +520,12 @@ namespace SkiResortMod.Systems
             int liftSlot = strings.Count;
             strings.AddRange(m_XInput.LiftNames);
             float summitM = float.NaN, baseM = float.NaN;
-            for (int i = 0; i + 4 < m_XSpots.Length; i += 5)
-                if (m_XSpots[i + 4] > 0.5f)
+            float[] spots = x.Spots;
+            for (int i = 0; i + 4 < spots.Length; i += 5)
+                if (spots[i + 4] > 0.5f)
                 {
-                    if ((int)m_XSpots[i] == 0) summitM = m_XSpots[i + 3];
-                    else baseM = m_XSpots[i + 3];
+                    if ((int)spots[i] == 0) summitM = spots[i + 3];
+                    else baseM = spots[i + 3];
                 }
             int summitSlot = PosterRules.AddString(strings, !float.IsNaN(summitM) && o.SummitText != null ? o.SummitText(summitM) : "");
             int baseSlot = PosterRules.AddString(strings, !float.IsNaN(baseM) && o.BaseText != null ? o.BaseText(baseM) : "");
@@ -326,132 +554,172 @@ namespace SkiResortMod.Systems
                 PosterRules.Band(o.Facts, m_XSize, strings, cmd);
             }
 
-            m_XLetter = new LetterWork
+            x.Letter = new LetterWork
             {
                 Text = LI<int>(), Str = LI<int>(), Out = LI<int>(),
                 Cmd = LF(), Marks = LF(), Reserved = LF(), Lines = LF(), Spots = LF(),
                 Segs = LF(), Pts = LF(), Cov = LF(), Hal = LF(), Discs = LF(), LiftSegs = LF(), Placed = LF(), Order = LF(), Wins = LF(),
             };
-            m_XLetterAllocated = true;
+            x.LetterAllocated = true;
             foreach (string s in strings)
             {
-                int first = m_XLetter.Text.Count;
-                PosterRules.CodePoints(s, ref m_XLetter.Text);
-                m_XLetter.Str.Add(first);
-                m_XLetter.Str.Add(m_XLetter.Text.Count - first);
+                int first = x.Letter.Text.Count;
+                PosterRules.CodePoints(s, ref x.Letter.Text);
+                x.Letter.Str.Add(first);
+                x.Letter.Str.Add(x.Letter.Text.Count - first);
             }
-            foreach (float v in cmd) m_XLetter.Cmd.Add(v);
-            foreach (float v in reserved) m_XLetter.Reserved.Add(v);
-            foreach (float v in m_XLines) m_XLetter.Lines.Add(v);
-            foreach (float v in m_XSpots) m_XLetter.Spots.Add(v);
+            foreach (float v in cmd) x.Letter.Cmd.Add(v);
+            foreach (float v in reserved) x.Letter.Reserved.Add(v);
+            foreach (float v in x.Lines) x.Letter.Lines.Add(v);
+            foreach (float v in spots) x.Letter.Spots.Add(v);
             for (int i = 0; i < m_XInput.Trails.Count; i++)
             {
                 float4 m = i < o.Marks.Count ? o.Marks[i] : float4.zero;
-                m_XLetter.Marks.Add(m.x); m_XLetter.Marks.Add(m.y); m_XLetter.Marks.Add(m.z); m_XLetter.Marks.Add(m.w);
+                x.Letter.Marks.Add(m.x); x.Letter.Marks.Add(m.y); x.Letter.Marks.Add(m.z); x.Letter.Marks.Add(m.w);
             }
-            m_XFont = new NativeArray<byte>(fonts.Data, Allocator.Persistent);
-            m_XLetter.Font = new PanoAI<byte> { A = m_XFont };
-            m_XLetter.FontBase0 = fonts.Bases[0];
-            m_XLetter.FontBase1 = fonts.Bases[1];
-            m_XLetter.FontBase2 = fonts.Bases[2];
-            m_XLetter.FontBase3 = fonts.Bases[3];
-            m_XLetter.Canvas = new PanoAI<uint> { A = m_XCanvas };
-            m_XLetter.W = w;
-            m_XLetter.H = m_XSize.H;
-            m_XLetter.PaintH = paintH;
-            m_XLetter.Labels = o.Labels ? 1 : 0;
-            m_XLetter.TrailSlot = trailSlot;
-            m_XLetter.LiftSlot = liftSlot;
-            m_XLetter.SummitSlot = summitSlot;
-            m_XLetter.BaseSlot = baseSlot;
-            m_XLetter.L = lt;
-            m_XRaw = new NativeArray<byte>(m_XSize.H * PosterPng.RowBytes(w), Allocator.Persistent, NativeArrayOptions.UninitializedMemory);
-            JobHandle h = new LetterJob { P = m_XLetter, Paper = TrailMapRules.PackRgba(PosterRules.Paper), Fonts = needFonts ? 1 : 0 }.Schedule();
-            m_XHandle = new FilterJob { Canvas = m_XCanvas, Raw = m_XRaw, W = w }.Schedule(m_XSize.H, 8, h);
+            x.Font = new NativeArray<byte>(fonts.Data, Allocator.Persistent);
+            x.Letter.Font = new PanoAI<byte> { A = x.Font };
+            x.Letter.FontBase0 = fonts.Bases[0];
+            x.Letter.FontBase1 = fonts.Bases[1];
+            x.Letter.FontBase2 = fonts.Bases[2];
+            x.Letter.FontBase3 = fonts.Bases[3];
+            x.Letter.Canvas = new PanoAI<uint> { A = x.Canvas };
+            x.Letter.W = w;
+            x.Letter.H = x.H;
+            x.Letter.PaintH = paintH;
+            x.Letter.Labels = o.Labels ? 1 : 0;
+            x.Letter.TrailSlot = trailSlot;
+            x.Letter.LiftSlot = liftSlot;
+            x.Letter.SummitSlot = summitSlot;
+            x.Letter.BaseSlot = baseSlot;
+            x.Letter.L = lt;
+            x.Paper = TrailMapRules.PackRgba(PosterRules.Paper);
+            x.Fonts = needFonts ? 1 : 0;
+            x.Raw = new NativeArray<byte>(x.H * PosterPng.RowBytes(w), Allocator.Persistent, NativeArrayOptions.UninitializedMemory);
+            x.Folder = o.OutFolder;
+            x.Template = o.FileTemplate;
+            x.Area = o.Area;
+            x.Fallback = o.FallbackArea;
+            x.Day = DateTime.Now;
+            if (m_XThreads)
+            {
+                StartThread(x, () => BackThread(x, true, ExportThreads), "picture");
+                m_XStep = XStep.Write;
+                return;
+            }
+            JobHandle h = new LetterJob { P = x.Letter, Paper = x.Paper, Fonts = x.Fonts }.Schedule();
+            m_XHandle = new FilterJob { Canvas = x.Canvas, Raw = x.Raw, W = w }.Schedule(x.H, 8, h);
             m_XInFlight = true;
             m_XLetterAt = Stopwatch.GetTimestamp();
             m_XStep = XStep.Filter;
         }
 
-        private void LetterDone()
+        /// <summary>The fallback's lettering and scanline jobs done: the results read, the back thread writes the file.</summary>
+        private void StepFilter()
         {
+            if (!m_XHandle.IsCompleted)
+                return;
             m_XHandle.Complete();
             m_XInFlight = false;
-            m_XLetterMs = Ms(Stopwatch.GetTimestamp() - m_XLetterAt);
-            NativeList<int> res = m_XLetter.Out.L;
-            bool fontsOk = res.Length >= 4 && res[3] != 0;
-            m_XPlaced = res.Length >= 4 ? res[0] : 0;
-            m_XDropped = res.Length >= 4 ? res[1] : 0;
-            m_XMissing = res.Length >= 4 ? res[2] : 0;
-            FreeLettering();
-            if (!fontsOk && (m_XOrder.Labels || m_XSize.Band))
+            XWork x = m_XW;
+            m_XJobsLetterMs = Ms(Stopwatch.GetTimestamp() - m_XLetterAt);
+            if (!ReadLetters(x) && x.Fonts != 0)
             {
                 FailExport("the game's fonts did not open as TrueType faces", ExportFailOther);
                 return;
             }
-            m_XParts = new List<byte[]>();
-            m_XCopyAt = 0;
-            m_XStep = XStep.Copy;
+            x.FreeLettering();   // small lists and the font copy (1-2 MB)
+            StartThread(x, () => BackThread(x, false, 1), "picture");
+            m_XStep = XStep.Write;
         }
 
-        private void CopyPart()
+        /// <summary>LetterJob's results (placed, dropped, characters missing, fonts opened). True when the fonts opened.</summary>
+        private static bool ReadLetters(XWork x)
         {
-            int n = math.min(ExportPartBytes, m_XRaw.Length - m_XCopyAt);
-            var part = new byte[n];
-            NativeArray<byte>.Copy(m_XRaw, m_XCopyAt, part, 0, n);
-            m_XParts.Add(part);
-            m_XCopyAt += n;
-            if (m_XCopyAt < m_XRaw.Length)
-                return;
-            m_XRaw.Dispose();
-            List<byte[]> parts = m_XParts;
-            m_XParts = null;
-            int w = m_XSize.W, h = m_XSize.H;
-            string folder = m_XOrder.OutFolder, template = m_XOrder.FileTemplate, area = m_XOrder.Area, fallback = m_XOrder.FallbackArea;
-            DateTime day = DateTime.Now;
-            m_XWrite = Task.Run(() =>
-            {
-                byte[] png = PosterPng.Encode(parts, w, h);
-                parts.Clear();
-                return PosterPng.Write(folder, k => PosterRules.FileName(template, area, day, k, fallback), png);
-            });
-            m_XStep = XStep.Write;
+            NativeList<int> res = x.Letter.Out.L;
+            bool ok = res.Length >= 4 && res[3] != 0;
+            x.Placed = res.Length >= 4 ? res[0] : 0;
+            x.Dropped = res.Length >= 4 ? res[1] : 0;
+            x.Missing = res.Length >= 4 ? res[2] : 0;
+            return ok;
         }
 
         private void WriteDone()
         {
-            Task<string> t = m_XWrite;
-            m_XWrite = null;
-            if (t.IsFaulted || t.Result == null)
+            XWork x = m_XW;
+            if (x.Error != null)
             {
-                Exception e = t.Exception?.InnerException;
+                Exception e = x.Error;
                 bool folder = e is IOException || e is UnauthorizedAccessException || e is System.Security.SecurityException;
-                FailExport($"the picture could not be written to {Mod.ScrubUserPath(m_XOrder.OutFolder)} ({e?.GetType().Name}: {e?.Message})", folder ? ExportFailFolder : ExportFailOther);
+                FailExport(folder
+                    ? $"the picture could not be written to {Mod.ScrubUserPath(m_XOrder.OutFolder)} ({e.GetType().Name}: {e.Message})"
+                    : $"the picture thread failed in {s_XStageNames[math.clamp(x.FailStage < 0 ? XFile : x.FailStage, 0, XStageCount - 1)]} ({e.GetType().Name}: {e.Message})",
+                    folder ? ExportFailFolder : ExportFailOther);
                 return;
             }
-            string path = t.Result;
-            long bytes = 0;
-            try
+            if (x.FontsFailed)
             {
-                bytes = new FileInfo(path).Length;
+                FailExport("the game's fonts did not open as TrueType faces", ExportFailOther);
+                return;
             }
-            catch (Exception)
+            if (x.Path == null)
             {
-                // only the log's size
+                FailExport("the picture thread stopped before the file was written", ExportFailOther);
+                return;
             }
-            ExportFile = Path.GetFileName(path);
+            ExportFile = Path.GetFileName(x.Path);
             ExportStatus = ExportSaved;
             ExportRevision++;
             m_XStep = XStep.Idle;
             bool names = m_XOrder.Labels;
             m_XOrder = null;
             m_XFonts = null;
-            Mod.Log.Info(FormattableString.Invariant(
-                $"{Tag} [cost] [export] saved {Mod.ScrubUserPath(path)} ({bytes / 1024} KB): {m_XSize.W} x {m_XSize.H}, painting {m_XSize.W} x {m_XSize.PaintH}, ") +
-                FormattableString.Invariant($"{(m_XSize.Band ? "band" : "no band")}, names {(names ? "on" : "off")} (placed {m_XPlaced}, dropped {m_XDropped}, characters missing {m_XMissing}); ") +
-                FormattableString.Invariant($"worker ms: paint {m_XPaintMs:F0} ({m_XPaintStages}), letters + scanlines {m_XLetterMs:F0}; ") +
-                FormattableString.Invariant($"wall {Ms(Stopwatch.GetTimestamp() - m_XStart):F0} ms over {UnityEngine.Time.frameCount - m_XStartFrame} frame(s); ") +
-                FormattableString.Invariant($"main thread: longest step {m_XMaxStepMs:F2} ms ({m_XMaxStep}); memory estimate {PosterRules.MemoryMb(m_XSize):F0} MB, all freed"));
+            m_XW = null;
+            Mod.Log.Info(CostLine(x, names));
+        }
+
+        /// <summary>The [cost] [export] line: what was made, how (threads or jobs), the worker time per stage, the main thread's longest
+        /// time per step, the frames waited per step, the export's three worst frames with what ran then, the GC and the buffers left.</summary>
+        private string CostLine(XWork x, bool names)
+        {
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            var sb = new System.Text.StringBuilder();
+            sb.Append(FormattableString.Invariant($"{Tag} [cost] [export] saved {Mod.ScrubUserPath(x.Path)} ({x.Bytes / 1024} KB): {x.W} x {x.H}, painting {x.W} x {x.PaintH}, "));
+            sb.Append(FormattableString.Invariant($"{(m_XSize.Band ? "band" : "no band")}, names {(names ? "on" : "off")} (placed {x.Placed}, dropped {x.Dropped}, characters missing {x.Missing}); "));
+            sb.Append("mode ").Append(m_XModeText).Append("; ");
+            sb.Append(FormattableString.Invariant($"worker ms: heights {m_XHeightsMs:F0}, snapshot {m_XSnapshotMs:F0}, "));
+            if (m_XJobsStages.Length > 0)
+                sb.Append(FormattableString.Invariant($"paint jobs {m_XJobsPaintMs:F0} ({m_XJobsStages}), letters + scanlines jobs {m_XJobsLetterMs:F0}, "));
+            else
+            {
+                double paint = 0.0;
+                for (int k = 0; k < PanoramaPlan.Name.Length; k++)
+                    paint += x.StageMs[k];
+                sb.Append(FormattableString.Invariant($"paint {paint:F0} ("));
+                for (int k = 0; k < PanoramaPlan.Name.Length; k++)
+                    sb.Append(k > 0 ? ", " : "").Append(s_XStageNames[k]).Append(' ').Append(x.StageMs[k].ToString("F0", inv));
+                sb.Append(FormattableString.Invariant($"), free painting {x.StageMs[XFreePainting]:F0}, letters {x.StageMs[XLetters]:F0}, scanlines {x.StageMs[XScanlines]:F0}, "));
+            }
+            sb.Append(FormattableString.Invariant($"free canvas {x.StageMs[XFreeCanvas]:F0}, deflate {x.StageMs[XDeflate]:F0} ({x.ZBytes / 1024} KB), file {x.StageMs[XFile]:F0}, "));
+            sb.Append(FormattableString.Invariant($"free {x.StageMs[XFree]:F0}, largest single free {x.FreeMaxMs:F1}; "));
+            sb.Append(FormattableString.Invariant($"wall {Ms(Stopwatch.GetTimestamp() - m_XStart):F0} ms over {UnityEngine.Time.frameCount - m_XStartFrame} frame(s); "));
+            int longest = 1;
+            for (int k = 1; k < m_XStepMs.Length; k++)
+                if (m_XStepMs[k] > m_XStepMs[longest])
+                    longest = k;
+            sb.Append("main thread ms (longest per step): ");
+            for (int k = 1; k < m_XStepMs.Length; k++)
+                sb.Append(k > 1 ? ", " : "").Append(s_XSteps[k]).Append(' ').Append(m_XStepMs[k].ToString("F2", inv));
+            sb.Append(FormattableString.Invariant($"; longest step {m_XStepMs[longest]:F2} ms ({s_XSteps[longest]}); frames per step: "));
+            for (int k = 1; k < m_XStepFrames.Length; k++)
+                sb.Append(k > 1 ? ", " : "").Append(s_XSteps[k]).Append(' ').Append(m_XStepFrames[k]);
+            sb.Append("; worst frames: ");
+            for (int k = 0; k < m_XWorstMs.Length; k++)
+                if (m_XWorstMs[k] > 0.0)
+                    sb.Append(k > 0 ? ", " : "").Append(m_XWorstMs[k].ToString("F1", inv)).Append(" ms (").Append(m_XWorstAt[k]).Append(')');
+            sb.Append(FormattableString.Invariant($"; GC collections during the export {GC.CollectionCount(0) - m_XGc0}, managed {m_XManaged0 / 1048576} -> {GC.GetTotalMemory(false) / 1048576} MB; "));
+            sb.Append(FormattableString.Invariant($"memory estimate {PosterRules.MemoryMb(m_XSize):F0} MB, native buffers left {x.Held}"));
+            return sb.ToString();
         }
 
         // ---- failure and the buffers -------------------------------------------------------------------------------------------------
@@ -465,8 +733,9 @@ namespace SkiResortMod.Systems
             Mod.Log.Warn($"{Tag} [export] failed: {why}. Nothing was saved; the trail map is unchanged.");
         }
 
-        /// <summary>Stops the export in flight (a load, the system's end, a failure): jobs completed, every buffer freed. A write task
-        /// already running holds only its own managed copy and finishes on its own; its result is not read.</summary>
+        /// <summary>Stops the export in flight (a load, the system's end, a failure). Unity jobs in flight are completed (Heights and
+        /// Snapshot: ~14 ms; the fallback's chain: up to its rest). A thread that holds the work stops at its next row chunk and frees it;
+        /// otherwise the buffers are freed on a worker. The main thread never waits for a thread here.</summary>
         private void CancelExport()
         {
             if (m_XInFlight)
@@ -474,41 +743,367 @@ namespace SkiResortMod.Systems
                 m_XHandle.Complete();
                 m_XInFlight = false;
             }
-            FreePainting();
-            FreeLettering();
-            if (m_XCanvas.IsCreated) m_XCanvas.Dispose();
-            if (m_XRaw.IsCreated) m_XRaw.Dispose();
-            m_XParts = null;
-            m_XWrite = null;
+            XWork x = m_XW;
+            m_XW = null;
+            if (x != null)
+            {
+                x.Cancel = true;
+                if (Interlocked.CompareExchange(ref x.Owner, 2, 1) != 1)
+                    Task.Run(() => x.FreeAll());   // the main thread held it: freed off the frame
+            }
             m_XFonts = null;
             m_XOrder = null;
             m_XStep = XStep.Idle;
         }
 
-        private void FreePainting()
+        /// <summary>The game's end: the export stopped, and a running thread waited for (up to 2 s), so no export thread runs on while
+        /// the engine shuts down.</summary>
+        private void EndExport()
         {
-            if (m_XAllocated)
-            {
-                FreeWork(ref m_X);
-                m_X = default;
-                m_XAllocated = false;
-            }
-            if (m_XState.IsCreated) m_XState.Dispose();
-            if (m_XStamps.IsCreated) m_XStamps.Dispose();
+            XWork x = m_XW;
+            CancelExport();
+            if (x == null)
+                return;
+            var sw = Stopwatch.StartNew();
+            while (!x.Finished && sw.ElapsedMilliseconds < 2000)
+                Thread.Sleep(5);
         }
 
-        private void FreeLettering()
+        // ---- the export threads ---------------------------------------------------------------------------------------------------------
+
+        private static void StartThread(XWork x, ThreadStart body, string what)
         {
-            if (m_XLetterAllocated)
+            x.Finished = false;
+            x.Owner = 1;
+            try
             {
-                Free(m_XLetter.Text); Free(m_XLetter.Str); Free(m_XLetter.Out);
-                Free(m_XLetter.Cmd); Free(m_XLetter.Marks); Free(m_XLetter.Reserved); Free(m_XLetter.Lines); Free(m_XLetter.Spots);
-                Free(m_XLetter.Segs); Free(m_XLetter.Pts); Free(m_XLetter.Cov); Free(m_XLetter.Hal); Free(m_XLetter.Discs); Free(m_XLetter.LiftSegs);
-                Free(m_XLetter.Placed); Free(m_XLetter.Order); Free(m_XLetter.Wins);
-                m_XLetter = default;
-                m_XLetterAllocated = false;
+                NewThread(body, "SkiResort export " + what).Start();
             }
-            if (m_XFont.IsCreated) m_XFont.Dispose();
+            catch (Exception)
+            {
+                x.Owner = 0;
+                x.Finished = true;
+                throw;
+            }
+        }
+
+        /// <summary>A background thread below the game's (BelowNormal: the game's threads win every core they want). A runtime that
+        /// refuses the priority gets a normal one.</summary>
+        private static Thread NewThread(ThreadStart body, string name)
+        {
+            var t = new Thread(body) { IsBackground = true, Name = name };
+            try
+            {
+                t.Priority = ThreadPriority.BelowNormal;
+            }
+            catch (Exception)
+            {
+                // the priority is a courtesy, not a need
+            }
+            return t;
+        }
+
+        /// <summary>The thread's end: the work goes back to the main thread, or, when the main thread dropped it meanwhile, is freed here.</summary>
+        private static void HandBack(XWork x)
+        {
+            x.Stage = -1;
+            if (Interlocked.CompareExchange(ref x.Owner, 0, 1) == 2)
+                x.FreeAll();
+            x.Finished = true;
+        }
+
+        /// <summary>The painting on the export threads: a probe job (Run off the main thread allowed? Burst?), then PanoramaPlan's stages
+        /// in order, the overlay copied out, the painting's buffers freed.</summary>
+        private static void PaintThread(XWork x, int threads)
+        {
+            Crew crew = null;
+            try
+            {
+                x.Stage = XProbe;
+                long t0 = Stopwatch.GetTimestamp();
+                try
+                {
+                    new XProbeJob { Out = x.Probe }.Run();
+                }
+                catch (Exception e)
+                {
+                    x.Refused = true;
+                    x.Error = e;
+                    return;
+                }
+                x.Burst = x.Probe[0];
+                x.StageMs[XProbe] = Ms(Stopwatch.GetTimestamp() - t0);
+                crew = new Crew(threads);
+                x.Threads = crew.Size;
+                for (int s = 0; s < PanoramaPlan.Kind.Length && !x.Cancel; s++)
+                {
+                    x.Stage = s;
+                    t0 = Stopwatch.GetTimestamp();
+                    int id = PanoramaPlan.Id[s];
+                    if (PanoramaPlan.Kind[s] == PanoramaPlan.Single)
+                    {
+                        if (id == PanoramaPlan.StepPrepare)
+                            new PrepareJob { W = x.L, S = x.State }.Run();
+                        else
+                            new StepJob { W = x.L, S = x.State, Step = id }.Run();
+                    }
+                    else
+                        RunRows(crew, x, Arrays(ref x.L, false), id, PanoramaPlan.RowCount(id, x.W, x.PaintH, x.L.InTrees.L.Length));
+                    x.StageMs[s] = Ms(Stopwatch.GetTimestamp() - t0);
+                    if (id == PanoramaPlan.StepPrepare && x.State[0].Ok == 0)
+                    {
+                        x.Empty = true;   // an empty scene paints nothing (the main thread fails the export)
+                        break;
+                    }
+                }
+                if (!x.Cancel && !x.Empty)
+                {
+                    x.Lines = x.L.OvLines.L.AsArray().ToArray();
+                    x.Spots = x.L.OvSpots.L.AsArray().ToArray();
+                }
+                x.Stage = XFreePainting;
+                t0 = Stopwatch.GetTimestamp();
+                t_FreeMaxMs = 0.0;
+                x.FreePainting();
+                x.FreeMaxMs = Math.Max(x.FreeMaxMs, t_FreeMaxMs);
+                x.StageMs[XFreePainting] = Ms(Stopwatch.GetTimestamp() - t0);
+            }
+            catch (Exception e)
+            {
+                x.Error = e;
+                x.FailStage = x.Stage;
+            }
+            finally
+            {
+                crew?.Quit();
+                HandBack(x);
+            }
+        }
+
+        /// <summary>The picture on the export threads: the lettering and the scanlines (when <paramref name="letters"/>; the fallback ran
+        /// them as jobs), the canvas freed, deflate into a native buffer, the scanlines freed, the file, the rest freed.</summary>
+        private static void BackThread(XWork x, bool letters, int threads)
+        {
+            Crew crew = null;
+            byte[] chunk = null;
+            bool done = false;
+            try
+            {
+                long t0;
+                if (letters)
+                {
+                    x.Stage = XLetters;
+                    t0 = Stopwatch.GetTimestamp();
+                    new LetterJob { P = x.Letter, Paper = x.Paper, Fonts = x.Fonts }.Run();
+                    bool fontsOk = ReadLetters(x);
+                    x.FreeLettering();
+                    x.StageMs[XLetters] = Ms(Stopwatch.GetTimestamp() - t0);
+                    if (!fontsOk && x.Fonts != 0)
+                    {
+                        x.FontsFailed = true;
+                        return;
+                    }
+                    if (x.Cancel)
+                        return;
+                    x.Stage = XScanlines;
+                    t0 = Stopwatch.GetTimestamp();
+                    crew = new Crew(threads);
+                    x.Threads = Math.Max(x.Threads, crew.Size);
+                    RunRows(crew, x, default, XPassFilter, x.H);
+                    x.StageMs[XScanlines] = Ms(Stopwatch.GetTimestamp() - t0);
+                }
+                x.Stage = XFreeCanvas;
+                t0 = Stopwatch.GetTimestamp();
+                x.Canvas.Dispose();
+                x.StageMs[XFreeCanvas] = Ms(Stopwatch.GetTimestamp() - t0);
+                if (x.Cancel)
+                    return;
+                x.Stage = XDeflate;
+                t0 = Stopwatch.GetTimestamp();
+                chunk = Interlocked.Exchange(ref s_Chunk, null) ?? new byte[ExportPartBytes];
+                long rawLen = x.Raw.Length;
+                // deflate's worst case is a few bytes per 16 KB over the input (stored blocks): this bound is far above it
+                x.Z = new NativeArray<byte>((int)(rawLen + (rawLen >> 10) + 4096), Allocator.Persistent, NativeArrayOptions.UninitializedMemory);
+                x.ZBytes = PosterPng.Zlib(new NativeSource(x.Raw, rawLen), new NativeSink(x.Z), chunk);
+                x.Raw.Dispose();
+                x.StageMs[XDeflate] = Ms(Stopwatch.GetTimestamp() - t0);
+                if (x.Cancel)
+                    return;
+                x.Stage = XFile;
+                t0 = Stopwatch.GetTimestamp();
+                var zlib = new NativeSource(x.Z, x.ZBytes);
+                byte[] c = chunk;
+                x.Path = PosterPng.Write(x.Folder, k => PosterRules.FileName(x.Template, x.Area, x.Day, k, x.Fallback), s =>
+                {
+                    PosterPng.Png(s, x.W, x.H, zlib, c);
+                    x.Bytes = s.Position;
+                });
+                x.StageMs[XFile] = Ms(Stopwatch.GetTimestamp() - t0);
+                done = true;
+            }
+            catch (Exception e)
+            {
+                x.Error = e;
+                x.FailStage = x.Stage;
+            }
+            finally
+            {
+                if (chunk != null)
+                    Interlocked.Exchange(ref s_Chunk, chunk);
+                crew?.Quit();
+                x.Stage = XFree;
+                long t1 = Stopwatch.GetTimestamp();
+                t_FreeMaxMs = 0.0;
+                x.FreeAll();   // saved, failed or canceled: nothing stays (the main thread only reads the results)
+                x.FreeMaxMs = Math.Max(x.FreeMaxMs, t_FreeMaxMs);
+                if (done)
+                    x.StageMs[XFree] = Ms(Stopwatch.GetTimestamp() - t1);
+                HandBack(x);
+            }
+        }
+
+        /// <summary>One row pass over the crew: thread k paints rows k, k + n, k + 2n, ... in calls of ExportRowChunk rows each (the
+        /// cancel check between calls). A row pass writes only its own row, so the split gives the parallel job's pixels.</summary>
+        private static void RunRows(Crew crew, XWork x, AWork a, int pass, int count)
+        {
+            int n = crew.Size;
+            crew.Run(k =>
+            {
+                for (int from = k; from < count && !x.Cancel; from += n * ExportRowChunk)
+                    new XRowsJob
+                    {
+                        W = a, S = x.State, Pass = pass, From = from, Stride = n, To = Math.Min(count, from + n * ExportRowChunk),
+                        Pixels = x.Canvas, Raw = x.Raw, CanvasW = x.W,
+                    }.Run();
+            });
+        }
+
+        /// <summary>The calling thread and size - 1 helpers (BelowNormal), one row pass at a time: Run returns when every thread finished
+        /// its share; a helper's exception is thrown there.</summary>
+        private sealed class Crew
+        {
+            public readonly int Size;
+            private readonly Barrier m_Start, m_End;
+            private Action<int> m_Work;
+            private volatile bool m_Quit;
+            private Exception m_Error;
+
+            public Crew(int size)
+            {
+                Size = Math.Max(1, size);
+                m_Start = new Barrier(Size);
+                m_End = new Barrier(Size);
+                for (int k = 1; k < Size; k++)
+                {
+                    int p = k;
+                    NewThread(() => Loop(p), "SkiResort export helper " + p).Start();
+                }
+            }
+
+            private void Loop(int p)
+            {
+                while (true)
+                {
+                    m_Start.SignalAndWait();
+                    if (m_Quit)
+                        return;
+                    try
+                    {
+                        m_Work(p);
+                    }
+                    catch (Exception e)
+                    {
+                        m_Error = e;
+                    }
+                    m_End.SignalAndWait();
+                }
+            }
+
+            public void Run(Action<int> work)
+            {
+                m_Work = work;
+                m_Error = null;
+                m_Start.SignalAndWait();
+                try
+                {
+                    work(0);
+                }
+                catch (Exception e)
+                {
+                    m_Error = e;
+                }
+                m_End.SignalAndWait();
+                if (m_Error != null)
+                    throw new InvalidOperationException($"an export thread failed: {m_Error.GetType().Name}: {m_Error.Message}", m_Error);
+            }
+
+            public void Quit()
+            {
+                m_Quit = true;
+                m_Start.SignalAndWait();   // the helpers see m_Quit and end
+            }
+        }
+
+        /// <summary>A native buffer as PosterPng's source (NativeArray.Copy: thread safe, UnsafeUtility.MemCpy).</summary>
+        private sealed class NativeSource : PosterPng.IByteSource
+        {
+            private readonly NativeArray<byte> m_A;
+            private readonly long m_N;
+
+            public NativeSource(NativeArray<byte> a, long n)
+            {
+                m_A = a;
+                m_N = n;
+            }
+
+            public long Length => m_N;
+
+            public void Read(long at, byte[] buf, int count) => NativeArray<byte>.Copy(m_A, (int)at, buf, 0, count);
+        }
+
+        /// <summary>DeflateStream's output into a native buffer (write only, never past its end).</summary>
+        private sealed class NativeSink : Stream
+        {
+            private NativeArray<byte> m_A;
+            private long m_At;
+
+            public NativeSink(NativeArray<byte> a) => m_A = a;
+
+            public override bool CanRead => false;
+            public override bool CanSeek => false;
+            public override bool CanWrite => true;
+            public override long Length => m_At;
+
+            public override long Position
+            {
+                get => m_At;
+                set => throw new NotSupportedException();
+            }
+
+            public override void Flush()
+            {
+            }
+
+            public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+            public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+            public override void SetLength(long value) => throw new NotSupportedException();
+
+            public override void Write(byte[] buffer, int offset, int count)
+            {
+                if (m_At + count > m_A.Length)
+                    throw new IOException("the compressed picture outgrew its buffer");
+                NativeArray<byte>.Copy(buffer, offset, m_A, (int)m_At, count);
+                m_At += count;
+            }
+
+            public override void WriteByte(byte value)
+            {
+                if (m_At >= m_A.Length)
+                    throw new IOException("the compressed picture outgrew its buffer");
+                m_A[(int)m_At++] = value;
+            }
         }
 
         // ---- the jobs ---------------------------------------------------------------------------------------------------------------------
@@ -534,7 +1129,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>One PNG scanline per index (PosterPng.FilterRow).</summary>
+        /// <summary>One PNG scanline per index (PosterPng.FilterRow; the fallback's Unity job).</summary>
         [BurstCompile]
         private struct FilterJob : IJobParallelFor
         {
@@ -548,6 +1143,54 @@ namespace SkiResortMod.Systems
                 var r = new PanoAI<byte> { A = Raw };
                 PosterPng.FilterRow(ref c, ref r, W, y);
             }
+        }
+
+        /// <summary>r9: rows From, From + Stride, ... below To of one row pass, on an export thread (Run): PanoramaPlan.RowOf (paper rows
+        /// packed into the canvas top down) or the PNG scanline filters (XPassFilter).</summary>
+        [BurstCompile]
+        private struct XRowsJob : IJob
+        {
+            public AWork W;
+            [ReadOnly] public NativeArray<PanoramaState> S;
+            public int Pass, From, Stride, To, CanvasW;
+            [NativeDisableParallelForRestriction] public NativeArray<uint> Pixels;
+            [NativeDisableParallelForRestriction] public NativeArray<byte> Raw;
+
+            public void Execute()
+            {
+                if (Pass == XPassFilter)
+                {
+                    var c = new PanoAI<uint> { A = Pixels };
+                    var r = new PanoAI<byte> { A = Raw };
+                    for (int y = From; y < To; y += Stride)
+                        PosterPng.FilterRow(ref c, ref r, CanvasW, y);
+                    return;
+                }
+                PanoramaState st = S[0];
+                for (int i = From; i < To; i += Stride)
+                {
+                    PanoramaPlan.RowOf(ref W, st, Pass, i);
+                    if (Pass == PanoramaPlan.PassPaper)
+                        RowsJob.Pack(ref W, st, Pixels, 1, i);
+                }
+            }
+        }
+
+        /// <summary>r9: the export thread's first Run: Out[0] = 0 under Burst, 1 managed (the [cost] line's "Burst yes / NO").</summary>
+        [BurstCompile]
+        private struct XProbeJob : IJob
+        {
+            public NativeArray<int> Out;
+
+            public void Execute()
+            {
+                int managed = 0;
+                MarkManaged(ref managed);
+                Out[0] = managed;
+            }
+
+            [BurstDiscard]
+            private static void MarkManaged(ref int managed) => managed = 1;
         }
     }
 }
