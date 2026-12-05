@@ -28,6 +28,36 @@ namespace SkiResortMod.Systems
             return f.Known ? (int)f.SnowKind : -1;
         }
 
+        /// <summary>T339: <paramref name="previous"/> when <paramref name="next"/> holds the same values, else <paramref name="next"/>.
+        /// TrailRunSource keeps a trail's ring this way across a TrailSystem.Version bump. So a trail change that leaves the ring as it was
+        /// (a rename, a flag, a kind, any other trail's edit) keeps the very same array. Then the reference test of
+        /// LiftServedRule.RunLinks sees "unchanged" and the run-link graph is not rebuilt (test slot 1: ~300 ms per hub rename on
+        /// converted Corwen). A NaN never compares equal (the new array wins, so the graph is rebuilt: safe).</summary>
+        public static float2[] KeepSame(float2[] previous, float2[] next)
+        {
+            if (previous == null || next == null || previous.Length != next.Length)
+                return next;
+            for (int k = 0; k < next.Length; k++)
+            {
+                if (!(previous[k].x == next[k].x && previous[k].y == next[k].y))
+                    return next;
+            }
+            return previous;
+        }
+
+        /// <summary>KeepSame for a ring's heights.</summary>
+        public static float[] KeepSame(float[] previous, float[] next)
+        {
+            if (previous == null || next == null || previous.Length != next.Length)
+                return next;
+            for (int k = 0; k < next.Length; k++)
+            {
+                if (!(previous[k] == next[k]))
+                    return next;
+            }
+            return previous;
+        }
+
         /// <summary>The trail's outline ring in plan (m): the left wall from the top to the bottom, then the right wall back up. Left =
         /// the left of the skiing direction. Each wall point sits half the point's width off the spine along the corner's bisector normal,
         /// the miter capped at MiterCap. 2n points for n spine points (n &gt;= 2); null for fewer. Wall points closer than 1 cm to the

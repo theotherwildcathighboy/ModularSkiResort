@@ -12,6 +12,7 @@
 // - MB-SH the trail shape (point step, control nodes, direction), MB-SN the snow seed, MB-M the bowl mask, MB-P paid shares
 // - MB-C the Corwen and torture 1.0.5 saves: every bound run planned, money conserved, the class table
 // - Graph.cs MB-RG (1.1 S1b): the run graph on the converted Corwen and torture layouts (run ends onto another run; synthetic valley lifts)
+// - Links.cs MB-LK (T339): the served rule's run-link graph on the converted layouts (pruned = brute force, reuse, time)
 // - Signs.cs MB-SG (1.1 wave 4): the trail signs on the converted Corwen and torture layouts (signposts at decision points)
 // - MB-D determinism: a second plan of the same run is identical (a second migration plans the same trails)
 // - RoundTrip.cs MB-R1..R6: the load rules over a 1.1 -> 1.0.6 -> 1.1 round trip, a second migration (no-op), an interrupted one
@@ -60,6 +61,7 @@ namespace MigrationBatch
             Saves();
             RunGraphSaves();
             SignsOnConverted();
+            RunLinkSaves();
             Determinism();
             RoundTripTests();
             Console.WriteLine($"SUMMARY MigrationBatch: {s_Checks} checks, {s_Failures} failure(s)");
