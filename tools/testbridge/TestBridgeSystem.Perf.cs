@@ -18,6 +18,7 @@ namespace SkiTestBridge
         private const string ModNamespace = "SkiResortMod";
 
         private readonly float[] m_PerfMs = new float[PerfCapacity];
+        private readonly float[] m_PerfAt = new float[PerfCapacity];   // when each frame ended, s after the start (the worst frames' times)
         private readonly Stopwatch m_PerfFrame = new Stopwatch();
         private readonly Stopwatch m_PerfWall = new Stopwatch();
         private int m_PerfCount;
@@ -106,7 +107,10 @@ namespace SkiTestBridge
             if (!m_PerfOn)
                 return;
             if (m_PerfFrame.IsRunning && m_PerfCount < PerfCapacity)
+            {
+                m_PerfAt[m_PerfCount] = (float)m_PerfWall.Elapsed.TotalSeconds;
                 m_PerfMs[m_PerfCount++] = (float)m_PerfFrame.Elapsed.TotalMilliseconds;
+            }
             m_PerfFrame.Restart();
         }
 
@@ -169,9 +173,38 @@ namespace SkiTestBridge
                 ["simSpeed"] = m_Simulation.selectedSpeed,
                 ["simFramesPerSecond"] = wall > 0 ? Math.Round((m_Simulation.frameIndex - m_PerfSimStart) / wall, 2) : 0,
                 ["gc"] = new JArray(GC.CollectionCount(0) - m_PerfGc0Start, GC.CollectionCount(1) - m_PerfGc1Start, GC.CollectionCount(2) - m_PerfGc2Start),
+                ["worst"] = WorstFrames(5),
             };
             Mod.Log.Info($"Perf: {result.ToString(Newtonsoft.Json.Formatting.None)}");
             return result;
+        }
+
+        /// <summary>The <paramref name="count"/> slowest frames of the window, slowest first: [ms, seconds after the start] (T339: a 405 ms
+        /// frame in a terraform window could not be placed from the summary alone; match the time against the bridge op log and Modding.log).</summary>
+        private JArray WorstFrames(int count)
+        {
+            int[] top = new int[count];
+            int found = 0;
+            for (int i = 0; i < m_PerfCount; i++)
+            {
+                int at = found < count ? found++ : count;
+                if (at == count)
+                {
+                    if (m_PerfMs[i] <= m_PerfMs[top[count - 1]])
+                        continue;
+                    at = count - 1;
+                }
+                while (at > 0 && m_PerfMs[top[at - 1]] < m_PerfMs[i])
+                {
+                    top[at] = top[at - 1];
+                    at--;
+                }
+                top[at] = i;
+            }
+            JArray rows = new JArray();
+            for (int k = 0; k < found; k++)
+                rows.Add(new JArray(Math.Round(m_PerfMs[top[k]], 2), Math.Round(m_PerfAt[top[k]], 2)));
+            return rows;
         }
 
         private static double Percentile(float[] sorted, double p)

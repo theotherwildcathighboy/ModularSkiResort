@@ -46,8 +46,14 @@ namespace SkiTestBridge
             return m_CarrierSystem;
         }
 
-        private object CarrierCall(string method, params object[] args) =>
-            m_CarrierType.GetMethod(method, BindingFlags.Instance | BindingFlags.Public).Invoke(CarrierSystem(), args);
+        /// <summary>Calls a public method of SkiCarrierSystem; the system is resolved first (RiderCall's rule, T339 item 5).</summary>
+        private object CarrierCall(string method, params object[] args)
+        {
+            object system = CarrierSystem();
+            MethodInfo m = m_CarrierType.GetMethod(method, BindingFlags.Instance | BindingFlags.Public)
+                ?? throw new InvalidOperationException($"SkiCarrierSystem has no public method {method} (the mod is older than this bridge)");
+            return m.Invoke(system, args);
+        }
 
         private JObject SkierCommand(JObject args)
         {
