@@ -715,7 +715,7 @@ namespace SkiResortMod.Systems
             ConvertPlan plan = TrailConvertRules.Plan(old, HeightFunc());
             m_Old[area] = old;
             m_Plans[area] = plan;
-            m_Names[area] = m_Catalog.TryGetRow(area, out SkiRunCatalogSystem.RunRow row) && !string.IsNullOrEmpty(row.Name) ? row.Name : "Run " + area.Index;
+            m_Names[area] = m_Catalog.TryGetRow(area, out SkiRunCatalogSystem.RunRow row) && !string.IsNullOrEmpty(row.Name) ? row.Name : "Trail " + area.Index;
             m_PrepIndex++;
             Revision++;
             Mod.Log.Info($"{Tag} [plan] {TrailSystem.Id(area)} \"{m_Names[area]}\" kind {old.Kind}: {plan.Class}" +

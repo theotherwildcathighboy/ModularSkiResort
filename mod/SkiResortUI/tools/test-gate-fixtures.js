@@ -9,6 +9,7 @@
 *   R15  a hub cs2/ui Button without focusKey={FOCUS_DISABLED} (the Runs view piste-map toggle)
 *   R19  a plain element (<span>) as a LocText argument through a variable (the Guests view lodge name)
 *   R20  a Back <InputActionConsumer> that no longer reads game.activeGamePanel$ (the trail map's HubEscape)
+*   T44  a hub text that says "run" for a ski run again (test-hub-rules T44.1, rule R18)
 * Nothing under mod/ or src/ changes. The faults live only in the temp copies.
 * Usage: node tools/test-gate-fixtures.js      -> `test-gate-fixtures: N fixture(s), failures=0` (exit 0)
 */
@@ -119,6 +120,13 @@ function main() {
     const r7 = runGate(f7.cs, f7.src);
     expect(r7.code !== 0 && /src\/hub\/TrailMap\.tsx:\d+: .*game\.activeGamePanel\$.*rule R20/.test(r7.text),
       `R20 fixture did not fail with the Esc-consumer message (exit ${r7.code})`);
+
+    // T44 (T334): a hub text that says "run" for a ski run again. This copy puts the noun back into the Trails tile caption.
+    const f8 = fresh("t44");
+    edit(path.join(f8.src, "hub", "hubText.ts"), '"SkiResort.Hub.TILE[Runs]", "Trails"', '"SkiResort.Hub.TILE[Runs]", "Runs"');
+    const r8 = runGate(f8.cs, f8.src);
+    expect(r8.code !== 0 && /T44\.1 no player string uses "run" as a noun.*TILE\[Runs\] = Runs/.test(r8.text),
+      `T44 fixture did not fail with the run-noun message (exit ${r8.code})`);
   } finally {
     try { fs.rmSync(tmp, { recursive: true, force: true }); } catch { /* temp dir: leave it */ }
   }

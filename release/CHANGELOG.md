@@ -51,11 +51,11 @@ Notes...
 
 **Trail map:**
 - A trail map shows the ski area from above: trails in their rating colors at their width, natural trails dashed, bowls, lifts, names and the shape of the terrain.
-- Open it from the hub's title bar or the Runs tab. Click a name to fly there.
+- Open it from the hub's title bar or the Trails tab. Click a name to fly there.
 - Its colors follow the grading set in Options, North American or European. Thin and icy stretches show on each trail.
 - The terrain under the trails is a smooth shaded relief that shows its slopes from every side and gets whiter toward the summit. Forests show in green and lakes in blue. Up to three spot heights mark the summit, the base and the highest lift tops, in the units set in Options.
 - Esc closes the trail map first, then the hub.
-- The Runs tab's "Piste map" check box is now called "Ground colors", so it is not mixed up with the trail map.
+- The Trails tab's "Piste map" check box is now called "Ground colors", so it is not mixed up with the trail map.
 
 **Bowls:**
 - Bowls are painted with a brush: press the trail tool key a second time for the bowl brush, then drag over the slope. Ctrl + mouse wheel sets the brush size.
@@ -85,20 +85,20 @@ Notes...
 
 **Skiing:**
 - Skiers ski from one trail onto the next where trails meet, all the way down to a lift.
-- Skiers pick runs that lead back to a lift and suit their ability. If none suits them, they take the easiest run that leads back.
+- Skiers pick trails that lead back to a lift and suit their ability. If none suits them, they take the easiest trail that leads back.
 - Each skier has an ability, from beginner to expert. Most are intermediate. Children and older citizens start lower.
-- Skiers favor runs at their own level, prefer an emptier run to a crowded one, and often try another run on the next lap.
+- Skiers favor trails at their own level, prefer an emptier trail to a crowded one, and often try another trail on the next lap.
 - Beginners ski slowly, in long turns across the whole trail. Experts ski fast, in short, quick turns down the fall line.
 - One skier in four is a snowboarder, with wider turns.
-- Residents who take lessons at a ski school get better over the seasons and move on to harder runs. Their progress is saved.
+- Residents who take lessons at a ski school get better over the seasons and move on to harder trails. Their progress is saved.
 - Residents also get a little better with every day they ski. Lessons stay the bigger step.
 - Citizens born in the city once it has a ski resort start as beginners and learn at the ski school. Children and teens learn faster.
 - Children on a ski holiday ski better than children who live in the city.
 - A skier keeps the same ability and line after a save and load.
 - Trail wear follows the skiers who really ski each trail.
-- The run tooltip says when a run's end leads to no lift. Skiers who finish that run go home.
-- A lift that starts near the top of another lift now gets skiers from it: they glide over to its line, no run or path needed in between.
-- The Skiing tooltip of a lift says when no run and no other lift starts at its top.
+- The trail tooltip says when a trail's end leads to no lift. Skiers who finish that trail go home.
+- A lift that starts near the top of another lift now gets skiers from it: they glide over to its line, no trail or path needed in between.
+- The Skiing tooltip of a lift says when no trail and no other lift starts at its top.
 
 **Options:**
 - The options "Runs need snow top to bottom" and "Moving parts for older lift stations" are gone. Both rules are always on.
