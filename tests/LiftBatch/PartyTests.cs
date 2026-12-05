@@ -30,6 +30,14 @@
 //            no party (slot 3: 9 families rebuilt where the save held 5 parties, 8 of 12 regroup waits ran to the cap). Tram: same cabin.
 // - R9-REACH a regroup waits only for members that can reach the line before the cap (in it but not ready, or skiing within ReachM).
 //            On a lift, in another line or skiing far: dropped at once (no wait, no timeout). Going home: counts nowhere.
+// r10 (test slot 4 E 5b, docs/research/1.1/R10-SLOT4-SIM-REPORT.md):
+// - R10-CAUSE   the r9 rule replayed: the wait from the closed line is past the cap when the first member reaches the new line after a
+//               198 m walk (7114 frames > 5461): split. The r10 rule starts the wait again there (WaitStart).
+// - R10-REROUTE a family rerouted by Close lift boards whole at the new line for a 198, 200, 600 m and LiftReachM walk (one wait, moved
+//               once, regroupRerouteBoards +1, no timeout); a member left in the closed line is held over it (regroupRerouteHeld, once).
+// - R10-LATE    a member that cannot come in time leaves at once (regroupUnreachable, no timeout): still on its way to the closed lift
+//               when the walk alone is over the cap, or ready at the new line after the cap (HereLate). A held member that never comes
+//               still ends at the cap (the guard).
 
 using System;
 using System.Collections.Generic;
@@ -224,13 +232,16 @@ namespace LiftBatch
             R9Gate();
             R9Lift();
             R9Reroute();
+            R10Cause();
+            R10Reroute();
+            R10Late();
         }
 
         /// <summary>Applies GatePlan + Regroup as SkiRiderSystem.RegroupGate does (r9 review 4: the test runs the gate's own rule).</summary>
-        private static RegroupDecision Gate(List<MemberPlace> at, bool rerouted, uint waitSince, uint now, out int drop, out int leave)
+        private static RegroupDecision Gate(List<MemberPlace> at, uint waitSince, uint now, out int drop, out int leave)
         {
             var acts = new List<GateAct>();
-            SkiPartyRules.GatePlan(at, rerouted, acts, out int ready, out int wait, out drop, out leave);
+            SkiPartyRules.GatePlan(at, acts, out int ready, out int wait, out drop, out leave);
             return SkiPartyRules.Regroup(ready, wait, waitSince, now, true);
         }
 
@@ -241,22 +252,22 @@ namespace LiftBatch
             var at = new List<MemberPlace> { MemberPlace.ReadyHere, MemberPlace.OnLift, MemberPlace.SkiingNear, MemberPlace.GoingHome,
                                              MemberPlace.Gone, MemberPlace.OtherLine, MemberPlace.OnLiftNear, MemberPlace.HereNotReady,
                                              MemberPlace.SkiingFar };
-            SkiPartyRules.GatePlan(at, false, acts, out int ready, out int wait, out int drop, out int leave);
+            SkiPartyRules.GatePlan(at, acts, out int ready, out int wait, out int drop, out int leave);
             s_Check(acts.Count == at.Count && acts[0] == GateAct.Ready && acts[1] == GateAct.Drop && acts[2] == GateAct.Wait &&
                     acts[3] == GateAct.Ignore && acts[4] == GateAct.Leave && acts[5] == GateAct.Drop && acts[6] == GateAct.Wait &&
                     acts[7] == GateAct.Wait && acts[8] == GateAct.Drop, W, "one act per member, in member order");
             s_Check(ready == 1 && wait == 3 && drop == 3 && leave == 1, W, $"counts 1 ready, 3 wait, 3 drop, 1 leave ({ready}/{wait}/{drop}/{leave})");
             // slot 3 E after the reload: a member ready here, its partner on a chair of the same lift -> nobody to wait for: board now
             at = new List<MemberPlace> { MemberPlace.ReadyHere, MemberPlace.OnLift };
-            s_Check(Gate(at, false, 1000, 1001, out drop, out _) == RegroupDecision.Board && drop == 1, W,
+            s_Check(Gate(at, 1000, 1001, out drop, out _) == RegroupDecision.Board && drop == 1, W,
                     "partner on a chair of this lift -> dropped, board at once (before r9: wait, timeout at 5461)");
             // a partner skiing near: wait as before, split at the cap
             at = new List<MemberPlace> { MemberPlace.ReadyHere, MemberPlace.SkiingNear, MemberPlace.GoingHome, MemberPlace.Gone };
-            s_Check(Gate(at, false, 1000, 1100, out drop, out leave) == RegroupDecision.Wait && drop == 0 && leave == 1, W,
+            s_Check(Gate(at, 1000, 1100, out drop, out leave) == RegroupDecision.Wait && drop == 0 && leave == 1, W,
                     "partner skiing near -> wait (going home holds nobody, gone leaves)");
-            s_Check(Gate(at, false, 1000, 1000 + SkiPartyRules.RegroupMaxFrames, out _, out _) == RegroupDecision.Split, W, "still not here at the cap -> split");
+            s_Check(Gate(at, 1000, 1000 + SkiPartyRules.RegroupMaxFrames, out _, out _) == RegroupDecision.Split, W, "still not here at the cap -> split");
             at = new List<MemberPlace> { MemberPlace.ReadyHere, MemberPlace.ReadyHere };
-            s_Check(Gate(at, false, 1000, 1000, out _, out _) == RegroupDecision.Board, W, "all ready -> board");
+            s_Check(Gate(at, 1000, 1000, out _, out _) == RegroupDecision.Board, W, "all ready -> board");
         }
 
         /// <summary>r9 review 1: a family larger than one carrier on a short connector.</summary>
@@ -274,12 +285,12 @@ namespace LiftBatch
             s_Check(SkiPartyRules.PlaceOf(false, true, false, true, false, false, 0f, SkiPartyRules.LiftCanReach(false, 60f, left)) ==
                     MemberPlace.OnLiftNear, W, "member 4 -> OnLiftNear");
             var at = new List<MemberPlace> { MemberPlace.ReadyHere, MemberPlace.ReadyHere, MemberPlace.ReadyHere, MemberPlace.OnLiftNear };
-            s_Check(Gate(at, false, now, now, out int drop, out _) == RegroupDecision.Wait && drop == 0, W,
+            s_Check(Gate(at, now, now, out int drop, out _) == RegroupDecision.Wait && drop == 0, W,
                     "3 ready, member 4 on the chair behind -> the family waits (as before r9), nobody dropped");
             at[3] = MemberPlace.HereNotReady;
-            s_Check(Gate(at, false, now, now + 700, out drop, out _) == RegroupDecision.Wait && drop == 0, W, "member 4 skiing into the line -> wait");
+            s_Check(Gate(at, now, now + 700, out drop, out _) == RegroupDecision.Wait && drop == 0, W, "member 4 skiing into the line -> wait");
             at[3] = MemberPlace.ReadyHere;
-            s_Check(Gate(at, false, now, now + 1100, out _, out _) == RegroupDecision.Board, W, "member 4 ready -> all 4 board together");
+            s_Check(Gate(at, now, now + 1100, out _, out _) == RegroupDecision.Board, W, "member 4 ready -> all 4 board together");
             // the limits
             s_Check(!SkiPartyRules.LiftCanReach(true, 0f, 0u), W, "this line's own lift: a lap away, no reach");
             s_Check(!SkiPartyRules.LiftCanReach(false, SkiPartyRules.ReachM + 1f, 0u), W, "a top beyond ReachM: no reach");
@@ -295,7 +306,8 @@ namespace LiftBatch
                     "an adopted rider on a 7200-frame ride counts the whole ride: no reach");
         }
 
-        /// <summary>r9 review 2: Close lift with a family in transit.</summary>
+        /// <summary>r9 review 2, r10: Close lift with a family in transit. The hold runs from the arrival at the new line and waits only for
+        /// members that can still come in time (TimedPlace: ViaClosed). Before r10 it waited for every member, so a lost one always timed out.</summary>
         private static void R9Reroute()
         {
             const string W = "party/R9-REROUTE";
@@ -303,22 +315,283 @@ namespace LiftBatch
             s_Check(SkiPartyRules.RerouteHolds(true, at0, at0) && SkiPartyRules.RerouteHolds(true, at0, at0 + cap - 1u), W, "holds inside the cap window");
             s_Check(!SkiPartyRules.RerouteHolds(true, at0, at0 + cap), W, "ends at the cap");
             s_Check(!SkiPartyRules.RerouteHolds(false, at0, at0), W, "no reroute: no hold");
-            s_Check(SkiPartyRules.RerouteHolds(true, at0 + 5u, at0), W, "a stamp after now holds (wrap-safe)");
-            s_Check(SkiPartyRules.GateActOf(MemberPlace.SkiingFar, true) == GateAct.Wait && SkiPartyRules.GateActOf(MemberPlace.OtherLine, true) == GateAct.Wait &&
-                    SkiPartyRules.GateActOf(MemberPlace.OnLift, true) == GateAct.Wait, W, "rerouted: a member that cannot reach is waited for");
-            s_Check(SkiPartyRules.GateActOf(MemberPlace.Gone, true) == GateAct.Leave && SkiPartyRules.GateActOf(MemberPlace.GoingHome, true) == GateAct.Ignore &&
-                    SkiPartyRules.GateActOf(MemberPlace.ReadyHere, true) == GateAct.Ready, W, "rerouted: gone, going home and ready act as before");
-            // lift X closes: 2 members rerouted to Z are ready there; one still skis down to X (far from Z), one is left in X's line
-            var at = new List<MemberPlace> { MemberPlace.ReadyHere, MemberPlace.ReadyHere, MemberPlace.SkiingFar, MemberPlace.OtherLine };
-            bool held = SkiPartyRules.RerouteHolds(true, at0, at0 + 200u);
-            s_Check(Gate(at, held, at0 + 200u, at0 + 200u, out int drop, out _) == RegroupDecision.Wait && drop == 0, W,
-                    "rerouted family at Z -> waits for the 2 in transit (nobody dropped)");
-            s_Check(Gate(at, held, at0 + 200u, at0 + 200u + cap, out _, out _) == RegroupDecision.Split, W, "still not at Z at the cap -> split (the old capped wait)");
-            s_Check(Gate(at, false, at0 + 200u, at0 + 200u, out drop, out _) == RegroupDecision.Board && drop == 2, W,
-                    "without the reroute stamp the 2 would be dropped at once (the review's defect)");
-            bool late = SkiPartyRules.RerouteHolds(true, at0, at0 + cap + 10u);
-            s_Check(!late && Gate(at, late, at0 + cap + 10u, at0 + cap + 10u, out drop, out _) == RegroupDecision.Board && drop == 2, W,
-                    "a reroute older than the cap: the r9 drop applies again");
+            s_Check(SkiPartyRules.RerouteHolds(true, at0 + 5u, at0), W, "a stamp after now holds (wrap-safe): the members still walk");
+            s_Check(SkiPartyRules.GateActOf(MemberPlace.SkiingFar) == GateAct.Drop && SkiPartyRules.GateActOf(MemberPlace.OtherLine) == GateAct.Drop &&
+                    SkiPartyRules.GateActOf(MemberPlace.OnLift) == GateAct.Drop, W, "r10: no blanket wait, a member that cannot reach is dropped");
+            s_Check(SkiPartyRules.GateActOf(MemberPlace.ViaClosed) == GateAct.Wait && SkiPartyRules.GateActOf(MemberPlace.HereLate) == GateAct.Drop, W,
+                    "ViaClosed (in time over the closed line) waits, HereLate (ready after the cap) drops");
+            s_Check(SkiPartyRules.GateActOf(MemberPlace.Gone) == GateAct.Leave && SkiPartyRules.GateActOf(MemberPlace.GoingHome) == GateAct.Ignore &&
+                    SkiPartyRules.GateActOf(MemberPlace.ReadyHere) == GateAct.Ready, W, "gone, going home and ready act as before");
+            // TimedPlace during a hold: only the three places that cannot reach directly are looked at again
+            uint now = at0, dl = SkiPartyRules.WaitDeadline(now), walk = SkiLiftDayRules.WalkFrames(100f);
+            s_Check(SkiPartyRules.TimedPlace(MemberPlace.OtherLine, 0u, now, dl, true, 0u, walk) == MemberPlace.ViaClosed, W,
+                    "left in the closed line by the pass budget, 100 m walk: ViaClosed");
+            s_Check(SkiPartyRules.TimedPlace(MemberPlace.OtherLine, 0u, now, dl, false, 0u, walk) == MemberPlace.OtherLine, W, "no hold: unchanged");
+            s_Check(SkiPartyRules.TimedPlace(MemberPlace.OtherLine, 0u, now, dl, true, uint.MaxValue, walk) == MemberPlace.OtherLine, W,
+                    "another line than the closed one (MaxValue): unchanged, dropped");
+            s_Check(SkiPartyRules.TimedPlace(MemberPlace.SkiingNear, 0u, now, dl, true, 0u, walk) == MemberPlace.SkiingNear &&
+                    SkiPartyRules.TimedPlace(MemberPlace.GoingHome, 0u, now, dl, true, 0u, walk) == MemberPlace.GoingHome &&
+                    SkiPartyRules.TimedPlace(MemberPlace.Gone, 0u, now, dl, true, 0u, walk) == MemberPlace.Gone, W,
+                    "near, going home and gone stay as they are");
+            s_Check(SkiPartyRules.ViaClosedInTime(cap - walk, walk, now, dl) && !SkiPartyRules.ViaClosedInTime(cap - walk + 1u, walk, now, dl), W,
+                    "to the closed line + walk must fit the deadline exactly");
+            s_Check(!SkiPartyRules.ViaClosedInTime(uint.MaxValue - 1u, walk, now, dl), W, "a huge estimate does not wrap into 'in time'");
+            s_Check(SkiPartyRules.LiftToLineFrames(100u, 60f) == 100u + SkiPartyRules.SkiFrames(60f) &&
+                    SkiPartyRules.LiftToLineFrames(0u, float.NaN) == uint.MaxValue, W, "lift to line: ride left + ski down; unknown distance: never");
+        }
+
+        // ------------------------------------------------------------ r10 (test slot 4 E 5b)
+
+        /// <summary>A replay of SkiRiderSystem.RegroupGate for one family (r10): WaitStart (the wait moves to a new station), TimedPlace per
+        /// member, GatePlan, Regroup, and the counters. Stations are ints. NoteReroute mirrors SkiRiderSystem.NoteReroute.</summary>
+        private sealed class Fam
+        {
+            public bool Waiting, Rerouted;
+            public uint WaitSince, ReroutedAt, Walk;
+            public int WaitAt, RerouteTo, HeldPeak;
+            public int Held, Waits, Moved, Boards, RerouteBoards, Timeouts, Unreachable;
+
+            public void NoteReroute(int to, uint walk, uint now)
+            {
+                uint arrive = now + walk;
+                bool same = Rerouted && RerouteTo == to && SkiPartyRules.RerouteHolds(true, ReroutedAt, now);
+                if (!same)
+                    HeldPeak = 0;
+                ReroutedAt = same && SkiLiftDayRules.AtOrAfter(ReroutedAt, arrive) ? ReroutedAt : arrive;
+                Rerouted = true;
+                RerouteTo = to;
+                Walk = walk;
+            }
+        }
+
+        private struct Mem
+        {
+            public MemberPlace At;
+            public uint ReadyAt, ToClosed;
+
+            public Mem(MemberPlace at, uint readyAt = 0u, uint toClosed = uint.MaxValue)
+            {
+                At = at;
+                ReadyAt = readyAt;
+                ToClosed = toClosed;
+            }
+        }
+
+        private static RegroupDecision GateCall(Fam f, int station, IReadOnlyList<Mem> ms, uint now)
+        {
+            bool same = f.WaitAt == station;
+            uint start = SkiPartyRules.WaitStart(f.Waiting, same, f.WaitSince, now);
+            if (f.Waiting && !same)
+            {
+                f.WaitSince = start;
+                f.WaitAt = station;
+                if (f.Rerouted && f.RerouteTo == station)
+                    f.Moved++;
+            }
+            uint deadline = SkiPartyRules.WaitDeadline(start);
+            bool rerouteHere = f.RerouteTo == station && SkiPartyRules.RerouteHolds(f.Rerouted, f.ReroutedAt, now);
+            bool hold = rerouteHere && f.Walk <= SkiPartyRules.RegroupMaxFrames;
+            var at = new List<MemberPlace>();
+            int held = 0;
+            foreach (Mem m in ms)
+            {
+                uint toClosed = hold && SkiPartyRules.ViaClosedCandidate(m.At) ? m.ToClosed : uint.MaxValue;
+                MemberPlace p = SkiPartyRules.TimedPlace(m.At, m.ReadyAt, now, deadline, hold, toClosed, f.Walk);
+                if (p == MemberPlace.ViaClosed)
+                    held++;
+                at.Add(p);
+            }
+            if (held > f.HeldPeak)
+            {
+                f.Held += held - f.HeldPeak;
+                f.HeldPeak = held;
+            }
+            var acts = new List<GateAct>();
+            SkiPartyRules.GatePlan(at, acts, out int ready, out int wait, out int drop, out int leave);
+            f.Unreachable += drop;
+            if (at.Count - drop - leave < 2)
+            {
+                f.Waiting = false;   // RegroupGate: one member left, the party ends (a solo boards), no Regroup
+                return RegroupDecision.Board;
+            }
+            RegroupDecision d = SkiPartyRules.Regroup(ready, wait, f.Waiting ? f.WaitSince : now, now, true);
+            if (d == RegroupDecision.Board)
+            {
+                f.Boards++;
+                if (rerouteHere)
+                    f.RerouteBoards++;
+                if (f.RerouteTo == station)
+                    f.Rerouted = false;
+                f.Waiting = false;
+            }
+            else if (d == RegroupDecision.Split)
+            {
+                f.Timeouts++;
+                if (f.RerouteTo == station)
+                    f.Rerouted = false;
+                f.Waiting = false;
+            }
+            else if (!f.Waiting)
+            {
+                f.Waiting = true;
+                f.WaitSince = now;
+                f.WaitAt = station;
+                f.Waits++;
+            }
+            return d;
+        }
+
+        private const int X = 1, Y = 2;   // the closed lift's station and the new one
+
+        /// <summary>Slot 4 E 5b: 1 member waits in X's line, 3 ski down to it (they reach X 60, 120 and 240 frames after the closing); X closes
+        /// at <paramref name="close"/>, all 4 walk <paramref name="m"/> meters to Y. Returns the family after the last gate call.</summary>
+        private static Fam Slot4Family(float m, uint close, out RegroupDecision last, out uint lastAt)
+        {
+            uint walk = SkiLiftDayRules.WalkFrames(m);
+            var f = new Fam();
+            // before the closing: the member at X waits for the 3 skiing near (945 frames at the closing, as in the slot)
+            var before = new[] { new Mem(MemberPlace.ReadyHere), new Mem(MemberPlace.SkiingNear), new Mem(MemberPlace.SkiingNear), new Mem(MemberPlace.SkiingNear) };
+            GateCall(f, X, before, close - 945u);
+            // the closing: the line pass reroutes the member in line now, each skier when it reaches X's line
+            uint[] atX = { 0u, 60u, 120u, 240u };
+            var readyY = new uint[4];
+            for (int i = 0; i < 4; i++)
+            {
+                f.NoteReroute(Y, walk, close + atX[i]);
+                readyY[i] = close + atX[i] + walk;
+            }
+            // Y's gate runs when a member is ready there (BoardFrom): at each arrival
+            last = RegroupDecision.Wait;
+            lastAt = 0u;
+            for (int k = 0; k < 4 && last == RegroupDecision.Wait; k++)
+            {
+                uint now = readyY[k];
+                var ms = new List<Mem>();
+                for (int i = 0; i < 4; i++)
+                    ms.Add(SkiLiftDayRules.AtOrAfter(now, readyY[i]) ? new Mem(MemberPlace.ReadyHere) : new Mem(MemberPlace.HereNotReady, readyY[i]));
+                last = GateCall(f, Y, ms, now);
+                lastAt = now;
+            }
+            return f;
+        }
+
+        /// <summary>The cause, proved: the wait kept from the closed line meets the walk to the new one (r9 rules replayed). Then the
+        /// r10 rule on the same timeline.</summary>
+        private static void R10Cause()
+        {
+            const string W = "party/R10-CAUSE";
+            uint cap = SkiPartyRules.RegroupMaxFrames, close = 100_000u, waitSince = close - 945u;
+            uint walk = SkiLiftDayRules.WalkFrames(198f);
+            s_Check(walk == 7114u && walk > cap, W, $"198 m walk = {walk} frames > cap {cap}");
+            uint arrive = close + walk;
+            // r9: Regroup with the closed line's WaitSince at the first arrival (1 ready, 3 still walking) -> Split at once
+            s_Check(SkiPartyRules.Regroup(1, 3, waitSince, arrive, true) == RegroupDecision.Split, W,
+                    "r9 rule: the wait from the closed line is past the cap at the first arrival -> split (timeouts +1, splits +3)");
+            s_Check(!SkiPartyRules.RerouteHolds(true, close, arrive), W, "r9 rule: the hold stamped at the closing has run out by the arrival");
+            // r10: the wait starts again at the new line
+            uint start = SkiPartyRules.WaitStart(true, false, waitSince, arrive);
+            s_Check(start == arrive && SkiPartyRules.Regroup(1, 3, start, arrive + 240u, true) == RegroupDecision.Wait, W,
+                    "r10 rule: the wait counts from the first member ready at the new line -> wait for the 3");
+            s_Check(SkiPartyRules.WaitStart(true, true, waitSince, arrive) == waitSince && SkiPartyRules.WaitStart(false, false, waitSince, arrive) == arrive, W,
+                    "the same station keeps its start; no wait yet starts now");
+        }
+
+        /// <summary>A family rerouted by Close lift regroups at the new line for any walk (they walk together), and the counters count.</summary>
+        private static void R10Reroute()
+        {
+            const string W = "party/R10-REROUTE";
+            foreach (float m in new[] { 198f, 200f, 600f, SkiLiftDayRules.LiftReachM })
+            {
+                Fam f = Slot4Family(m, 100_000u, out RegroupDecision last, out uint lastAt);
+                s_Check(last == RegroupDecision.Board && f.Timeouts == 0 && f.Unreachable == 0, W,
+                        $"{m} m reroute: the 4 board together at the new line ({last}, timeouts {f.Timeouts}, unreachable {f.Unreachable})");
+                s_Check(f.Waits == 1 && f.Moved == 1 && f.RerouteBoards == 1 && f.Held == 0, W,
+                        $"{m} m: one wait (moved once), counted as a rerouted board; nobody needed the hold (all walked)");
+            }
+            // a member left in the closed line by the pass budget, 100 m reroute: held over the closed line, then boards with the family
+            uint walk = SkiLiftDayRules.WalkFrames(100f), c = 200_000u;
+            var g = new Fam();
+            g.NoteReroute(Y, walk, c);
+            uint t = c + walk;
+            var ms = new List<Mem> { new Mem(MemberPlace.ReadyHere), new Mem(MemberPlace.ReadyHere), new Mem(MemberPlace.OtherLine, 0u, 300u) };
+            s_Check(GateCall(g, Y, ms, t) == RegroupDecision.Wait && g.Held == 1 && g.Unreachable == 0, W,
+                    "100 m: the member still in the closed line (300 frames + walk fits) is held: regroupRerouteHeld +1");
+            s_Check(GateCall(g, Y, ms, t + 100u) == RegroupDecision.Wait && g.Held == 1, W, "the same member held again: counted once");
+            ms[2] = new Mem(MemberPlace.HereNotReady, t + 300u + walk);
+            s_Check(GateCall(g, Y, ms, t + 300u) == RegroupDecision.Wait, W, "rerouted, walking to the new line: wait");
+            ms[2] = new Mem(MemberPlace.ReadyHere);
+            s_Check(GateCall(g, Y, ms, t + 300u + walk) == RegroupDecision.Board && g.RerouteBoards == 1 && g.Timeouts == 0, W,
+                    "all 3 ready: they board together (regroupRerouteBoards +1, no timeout)");
+            // the hold is the new line's only
+            var h = new Fam();
+            h.NoteReroute(Y, walk, c);
+            s_Check(GateCall(h, X + 10, new List<Mem> { new Mem(MemberPlace.ReadyHere), new Mem(MemberPlace.OtherLine, 0u, 0u) }, t) ==
+                    RegroupDecision.Board && h.Held == 0 && h.Unreachable == 1, W, "at another station the hold does not apply: dropped as before");
+            // a new reroute counts its held members again
+            g.NoteReroute(X + 20, walk, t + 20_000u);
+            s_Check(g.HeldPeak == 0, W, "a new reroute (another line) starts the held count again");
+        }
+
+        /// <summary>A reroute too far to make in time splits cleanly: regroupUnreachable, not a timeout. The cap stays the guard.</summary>
+        private static void R10Late()
+        {
+            const string W = "party/R10-LATE";
+            uint cap = SkiPartyRules.RegroupMaxFrames;
+            // 600 m: the 3 in line arrive; the 4th still skis 100 m to the closed lift. 100 m ski + 600 m walk > cap: dropped at once
+            uint walk = SkiLiftDayRules.WalkFrames(600f), c = 300_000u, t = c + walk;
+            var f = new Fam();
+            f.NoteReroute(Y, walk, c);
+            var ms = new List<Mem> { new Mem(MemberPlace.ReadyHere), new Mem(MemberPlace.ReadyHere), new Mem(MemberPlace.ReadyHere),
+                                     new Mem(MemberPlace.SkiingFar, 0u, SkiPartyRules.SkiFrames(100f)) };
+            s_Check(GateCall(f, Y, ms, t) == RegroupDecision.Board && f.Unreachable == 1 && f.Timeouts == 0 && f.Held == 0, W,
+                    $"600 m: the 4th needs {SkiPartyRules.SkiFrames(100f) + walk} frames > cap {cap}: unreachable +1, the 3 board now, no timeout");
+            // the same at 200 m: still over the cap (the walk alone is 7186 frames)
+            uint w2 = SkiLiftDayRules.WalkFrames(200f);
+            var g = new Fam();
+            g.NoteReroute(Y, w2, c);
+            ms[3] = new Mem(MemberPlace.SkiingFar, 0u, SkiPartyRules.SkiFrames(100f));
+            s_Check(w2 > cap && GateCall(g, Y, ms, c + w2) == RegroupDecision.Board && g.Unreachable == 1 && g.Timeouts == 0, W,
+                    "200 m: a member not yet at the closed lift when the first arrives cannot come in time: unreachable, no timeout");
+            // a rerouted member that reached the closed line far behind the others: ready at the new line after the cap -> HereLate
+            var h = new Fam();
+            h.NoteReroute(Y, w2, c);
+            uint first = c + w2, lateReady = first + cap + 1u;
+            ms = new List<Mem> { new Mem(MemberPlace.ReadyHere), new Mem(MemberPlace.HereNotReady, lateReady) };
+            s_Check(GateCall(h, Y, ms, first) == RegroupDecision.Board && h.Unreachable == 1 && h.Timeouts == 0, W,
+                    "a member ready 1 frame after the cap: HereLate, unreachable at once, no timeout");
+            ms[1] = new Mem(MemberPlace.HereNotReady, first + cap);
+            var k = new Fam();
+            k.NoteReroute(Y, w2, c);
+            s_Check(GateCall(k, Y, ms, first) == RegroupDecision.Wait && k.Unreachable == 0, W, "ready exactly at the cap: in time, wait");
+            // the same rule without a reroute: a member on a hidden lap of this lift, ready after the cap (no timeout any more)
+            var n = new Fam();
+            s_Check(GateCall(n, X, new List<Mem> { new Mem(MemberPlace.ReadyHere), new Mem(MemberPlace.HereNotReady, 50_000u + cap + 10u) }, 50_000u) ==
+                    RegroupDecision.Board && n.Unreachable == 1 && n.Timeouts == 0, W, "no reroute: a member ready after the cap leaves at once");
+            // a held member that never leaves the closed line is dropped once its walk no longer fits (never a wait past the cap)
+            var q = new Fam();
+            uint w1 = SkiLiftDayRules.WalkFrames(100f);
+            q.NoteReroute(Y, w1, c);
+            uint t1 = c + w1;
+            var ms3 = new List<Mem> { new Mem(MemberPlace.ReadyHere), new Mem(MemberPlace.ReadyHere), new Mem(MemberPlace.OtherLine, 0u, 0u) };
+            s_Check(GateCall(q, Y, ms3, t1) == RegroupDecision.Wait && q.Held == 1, W, "held at the arrival");
+            s_Check(GateCall(q, Y, ms3, t1 + cap - w1) == RegroupDecision.Wait, W, "held while the walk still fits the deadline");
+            s_Check(GateCall(q, Y, ms3, t1 + cap - w1 + 1u) == RegroupDecision.Board && q.Unreachable == 1 && q.Timeouts == 0, W,
+                    "one frame later the walk no longer fits: unreachable, the 2 board, no timeout");
+            // the guard: a member in the line, ready in time, that still is not ready at the cap (a power hold): split at the cap
+            var u = new Fam();
+            var ms4 = new List<Mem> { new Mem(MemberPlace.ReadyHere), new Mem(MemberPlace.ReadyHere), new Mem(MemberPlace.HereNotReady, 0u) };
+            s_Check(GateCall(u, Y, ms4, 70_000u) == RegroupDecision.Wait && GateCall(u, Y, ms4, 70_000u + cap - 1u) == RegroupDecision.Wait, W,
+                    "a member in the line but not allowed to board: wait up to the cap");
+            s_Check(GateCall(u, Y, ms4, 70_000u + cap) == RegroupDecision.Split && u.Timeouts == 1, W,
+                    "still not boarding at the cap: split (the guard; regroupTimeouts +1)");
+            // the reroute ends with the boarding at the new line: a lap back there is an ordinary wait
+            s_Check(!q.Rerouted, W, "boarded at the new line: the reroute stamp is cleared");
+            // a walk over the cap: the hold is off at once (nobody can be waited for over the closed line)
+            var v = new Fam();
+            v.NoteReroute(Y, SkiLiftDayRules.WalkFrames(200f), c);
+            s_Check(GateCall(v, Y, new List<Mem> { new Mem(MemberPlace.ReadyHere), new Mem(MemberPlace.ReadyHere), new Mem(MemberPlace.OtherLine, 0u, 0u) },
+                    c + SkiLiftDayRules.WalkFrames(200f)) == RegroupDecision.Board && v.Held == 0 && v.Unreachable == 1, W,
+                    "200 m walk: a member still in the closed line is unreachable at once");
         }
 
         private struct Entry

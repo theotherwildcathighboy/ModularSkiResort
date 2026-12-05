@@ -527,7 +527,7 @@ namespace SkiResortMod.Systems
         private void Reroute(Rider r, uint now)
         {
             Entity from = r.Host;
-            Entity to = RerouteTarget(r, from, now);   // T335: one lift per party (members at one station go together)
+            Entity to = RerouteTarget(r, from);   // T335: one lift per party (members at one station go together)
             Anchor line = to != Entity.Null ? AnchorAt(to, SkiCustodyRules.KindLineAnchor) : null;
             if (line != null)
             {
@@ -535,7 +535,9 @@ namespace SkiResortMod.Systems
                 r.State = CustodyState.Line;
                 r.Host = to;
                 r.HeldSince = now;
-                r.ReadyAt = now + SkiLiftDayRules.WalkFrames(DistanceTo(from, to));
+                uint walk = SkiLiftDayRules.WalkFrames(DistanceTo(from, to));
+                r.ReadyAt = now + walk;
+                NoteReroute(r, from, to, walk, now);   // r10: the party's hold runs from the arrival at the new line
                 Hide(r);
                 m_Rerouted++;
                 m_DirtyLines.Add(from);

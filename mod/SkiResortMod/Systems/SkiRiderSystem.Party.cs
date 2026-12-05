@@ -174,14 +174,18 @@ namespace SkiResortMod.Systems
             public readonly List<Entity> Members = new List<Entity>();
             public bool Waiting;                // (step 3) regrouping in a line since WaitSince
             public uint WaitSince;
+            public Entity WaitAt;               // (r10) the base station of that wait: a wait at another station starts again (WaitStart)
             public Entity BoardingAt;           // (step 3) boarding at this base since BoardingSince (a party larger than a carrier)
             public uint BoardingSince;
             public bool Leaving;                // (step 3) one member started home: the rest of the line follows in the same pass
             public bool HomeWait;               // (step 4) going home: members wait at HomeBase until complete or the regroup cap
             public uint HomeSince;
             public Entity HomeBase;
-            public bool Rerouted;               // (r9) Close lift rerouted a member at ReroutedAt: the regroup gate keeps the capped wait
-            public uint ReroutedAt;
+            public bool Rerouted;               // (r9) Close lift rerouted a member from RerouteFrom to RerouteTo (NoteReroute)
+            public uint ReroutedAt;             // (r10) the arrival at RerouteTo (the reroute frame plus the walk): the hold counts from it
+            public Entity RerouteFrom, RerouteTo;
+            public uint RerouteWalk;            // (r10) the walk between the two lines (frames)
+            public int RerouteHeldPeak;         // (r10) the most members held at once in this reroute (regroupRerouteHeld counts the rise)
         }
 
         private readonly Dictionary<int, Party> m_Parties = new Dictionary<int, Party>();
