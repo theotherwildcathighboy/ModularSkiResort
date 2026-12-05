@@ -219,6 +219,10 @@ namespace SkiTestBridge
                 ["managedMb"] = Math.Round(GC.GetTotalMemory(false) / Mb),
                 ["unityAllocatedMb"] = Math.Round(Profiler.GetTotalAllocatedMemoryLong() / Mb),
                 ["unityReservedMb"] = Math.Round(Profiler.GetTotalReservedMemoryLong() / Mb),
+                // test slot 5 (R10-EXPORT-BURST section 5 check 4): the Mono heap the OS sees (it never shrinks) and the part in use, so a
+                // private bytes step in an idle window can be matched to a heap step instead of "likely".
+                ["monoHeapMb"] = Math.Round(Profiler.GetMonoHeapSizeLong() / Mb),
+                ["monoUsedMb"] = Math.Round(Profiler.GetMonoUsedSizeLong() / Mb),
                 ["entities"] = EntityManager.UniversalQuery.CalculateEntityCount(),
                 ["vSync"] = QualitySettings.vSyncCount,
                 ["targetFrameRate"] = Application.targetFrameRate,
