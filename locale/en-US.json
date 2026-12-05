@@ -35,6 +35,8 @@
   "Options.OPTION_DESCRIPTION[SkiResortMod.SkiResortMod.Mod.SkiResortSettings.SkiDayReachKm]": "Nobody farther than this from a lodge, in a straight line, is sent skiing there. Fewer come the farther they live. Default 7 km (4.3 mi).",
   "Options.OPTION[SkiResortMod.SkiResortMod.Mod.SkiResortSettings.SkiDayPowderPct]": "Powder pull",
   "Options.OPTION_DESCRIPTION[SkiResortMod.SkiResortMod.Mod.SkiResortSettings.SkiDayPowderPct]": "How much a fresh-snow day adds. At 100 % a full powder day doubles the residents who go. At 0, powder brings no extra skiers. Default 100 %.",
+  "Options.OPTION[SkiResortMod.SkiResortMod.Mod.SkiResortSettings.LunchBreak]": "Lunch break",
+  "Options.OPTION_DESCRIPTION[SkiResortMod.SkiResortMod.Mod.SkiResortSettings.LunchBreak]": "Around midday, some skiers stop for lunch in a lodge near a lift station, then ski on. Seats limit how many eat at once.",
   "Options.OPTION[SkiResortMod.SkiResortMod.Mod.SkiResortSettings.SkiAreaRadiusKm]": "Ski area radius (km)",
   "Options.OPTION_DESCRIPTION[SkiResortMod.SkiResortMod.Mod.SkiResortSettings.SkiAreaRadiusKm]": "How far a ski area reaches from its Welcome Sign, measured in a straight line, not along roads. Lifts, lodges, ski schools and patrol huts belong to the nearest sign within this distance. They update when this value changes, also while the game runs. A trail links to the nearest sign within it when you draw it and keeps that sign. Default 5 km (3.1 mi).",
   "Options.OPTION[SkiResortMod.SkiResortMod.Mod.SkiResortSettings.AttractivenessScaleK]": "Attraction scale (K)",

@@ -295,7 +295,15 @@ namespace SkiResortMod.Systems
                 return MemberPlace.ReadyHere;
             if (m_Riders.TryGetValue(m, out Rider mr))
             {
-                bool onLift = mr.State == CustodyState.Chair || mr.State == CustodyState.DeckSeat;
+                if (mr.State == CustodyState.DeckSeat)
+                {
+                    // T351a: at lunch. A lunch at a base lodge of this line comes back into it: in this line, not ready yet (its ReadyAt is the
+                    // end of the stay plus the walk back, so TimedPlace makes it HereLate past the wait's cap). Any other lunch (a top lodge,
+                    // another lift, one adopted from a save) is in another place: dropped, never waited for (r9).
+                    bool back = !mr.LunchAdopted && !mr.LunchTop && mr.LunchBase == baseStation;
+                    return SkiPartyRules.PlaceOf(false, true, mr.Leaving || mr.HomeWait, false, back, false, 0f);
+                }
+                bool onLift = mr.State == CustodyState.Chair;
                 bool here = mr.Host == baseStation && (mr.State == CustodyState.Line || mr.State == CustodyState.Holding);
                 bool liftReach = onLift && !mr.Leaving && !mr.HomeWait && LiftReach(mr, baseStation, now);
                 return SkiPartyRules.PlaceOf(false, true, mr.Leaving || mr.HomeWait, onLift, here, false, 0f, liftReach);

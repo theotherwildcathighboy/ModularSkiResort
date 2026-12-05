@@ -184,11 +184,11 @@ namespace SkiResortMod.Systems
             0x80u,   // Game.Citizens.AttendingMeeting: SkiDaySystem
             0x80u,   // Game.Citizens.BicycleOwner: SkiDaySystem
             0x80u,   // Game.Citizens.CarKeeper: SkiDaySystem
-            0x280u,   // Game.Citizens.Citizen: SkiDaySystem, SkiGuestCounterSystem
+            0x2c0u,   // Game.Citizens.Citizen: SkiDayLunchShareSystem, SkiDaySystem, SkiGuestCounterSystem
             0x80u,   // Game.Citizens.CommuterHousehold: SkiDaySystem
             0x280u,   // Game.Citizens.CoordinatedMeeting: SkiDaySystem, SkiGuestCounterSystem
             0x200u,   // Game.Citizens.CoordinatedMeetingAttendee: SkiGuestCounterSystem
-            0x2a0u,   // Game.Citizens.CurrentBuilding: SkiCustodyHeal, SkiDaySystem, SkiGuestCounterSystem
+            0x2e0u,   // Game.Citizens.CurrentBuilding: SkiCustodyHeal, SkiDayLunchShareSystem, SkiDaySystem, SkiGuestCounterSystem
             0xa0u,   // Game.Citizens.CurrentTransport: SkiCustodyHeal, SkiDaySystem
             0x20u,   // Game.Citizens.EngagedInActivity: SkiCustodyHeal
             0x20u,   // Game.Citizens.ExpectedRidePassenger: SkiCustodyHeal

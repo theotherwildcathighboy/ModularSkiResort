@@ -1,6 +1,6 @@
 // CustodyRulesTests - the pure custody rules of 1.1 L1 (SkiCustodyRules.cs). Where-tags `custody/...`, CR-1..CR-6.
-// - CR-1 the matrix is complete: every state x event cell exactly once, every cell has a proof, the S4 row is all Later and no other
-//        cell is (L1 and L2 decided their rows, S1a the ski carrier row, the wave-1 merge its closing-time and lodge-removed cells).
+// - CR-1 the matrix is complete: every state x event cell exactly once, every cell has a proof, and no cell is Later (L1 and L2 decided
+//        their rows, S1a the ski carrier row, the wave-1 merge its closing-time and lodge-removed cells, T351a the deck seat row).
 // - CR-2 every L1 cell agrees with Decide (host stands, no Delete all; the LiftRemoved column is read as Delete all).
 // - CR-3 the removal policy: carrier Deleted holds only while the host stands and Delete all is not running.
 // - CR-4 the power debounce: fires once per Hold episode after the window; flicker, unarmed census, unknown row and the load sequence
@@ -9,6 +9,8 @@
 // - CR-6 slot and seat geometry: slots 0.8 m apart in files of 40, bench seats centered, floor rows centered, seat clamp.
 // - CR-10 no release on a highway pedestrian lane; the base-lane ladder 200 / 400 / 800 / 1600 m ends at the walk network.
 // - CR-11 the bound-pruned pick, ladder and lane filter equal the brute-force answers (r8 perf).
+// - CR-12 the lunch seat (T351a): kind 7 is the DeckSeat state and adopted at a load (kind 6 and 0 are not); the seat or the lodge gone
+//         ends the lunch (Reroute), Delete all releases, a lift bulldozed alone leaves the lunch alone, a load ends it (Reroute).
 
 using System;
 using SkiResortMod.Systems;
@@ -34,6 +36,7 @@ namespace LiftBatch
             Cr9VanishGate();
             Cr10HighwayAndLadder();
             Cr11BoundPruning();
+            Cr12LunchSeat();
             s_Check = null;
         }
 
@@ -47,10 +50,7 @@ namespace LiftBatch
             {
                 seen[(int)c.State, (int)c.Event]++;
                 s_Check(!string.IsNullOrEmpty(c.Proof), W, "no proof for " + c.State + " x " + c.Event);
-                if (c.State == CustodyState.DeckSeat)
-                    s_Check(c.Outcome == CustodyOutcome.Later, W, c.State + " x " + c.Event + " is not Later");
-                if (c.Outcome == CustodyOutcome.Later)
-                    s_Check(c.State == CustodyState.DeckSeat, W, "L1 / L2 / S1a cell " + c.State + " x " + c.Event + " left Later");
+                s_Check(c.Outcome != CustodyOutcome.Later, W, c.State + " x " + c.Event + " left Later");
             }
             for (int s = 0; s < SkiCustodyRules.StateCount; s++)
                 for (int e = 0; e < SkiCustodyRules.EventCount; e++)
@@ -435,6 +435,30 @@ namespace LiftBatch
         /// game picked over ~1,000 base-ring lanes with one curve walk each (~7 ms per release on Corwen); LowerBoundXZ now skips a lane
         /// that cannot win. Random straight and curved lanes, random points: same spot, same point (bitwise), same ring and lane list;
         /// the bound never exceeds the curve distance.</summary>
+        private static void Cr12LunchSeat()
+        {
+            const string W = "custody/CR-12";
+            s_Check(SkiCustodyRules.StateOfKind(SkiCustodyRules.KindDeckSeat) == CustodyState.DeckSeat, W, "kind 7 is the deck seat");
+            s_Check(SkiCustodyRules.AdoptsKind(SkiCustodyRules.KindDeckSeat), W, "kind 7 adopted");
+            s_Check(!SkiCustodyRules.AdoptsKind(SkiCustodyRules.KindSkiCarrier), W, "kind 6 is the ski carrier system's");
+            s_Check(!SkiCustodyRules.AdoptsKind(0), W, "kind 0 is the heal's");
+            for (byte k = SkiCustodyRules.KindChair; k <= SkiCustodyRules.KindHoldingAnchor; k++)
+                s_Check(SkiCustodyRules.AdoptsKind(k), W, "kind " + k + " adopted");
+            const CustodyState D = CustodyState.DeckSeat;
+            s_Check(SkiCustodyRules.Decide(D, CustodyEvent.CarrierDeleted, true, false) == CustodyOutcome.Reroute, W, "seat deleted: the end path");
+            s_Check(SkiCustodyRules.Decide(D, CustodyEvent.CarrierDeleted, false, true) == CustodyOutcome.Release, W, "seat deleted, Delete all");
+            s_Check(SkiCustodyRules.Decide(D, CustodyEvent.HostRemoved, false, false) == CustodyOutcome.Reroute, W, "lodge gone: the end path");
+            s_Check(SkiCustodyRules.Decide(D, CustodyEvent.HostRemoved, false, true) == CustodyOutcome.Release, W, "lodge gone, Delete all");
+            s_Check(SkiCustodyRules.Decide(D, CustodyEvent.LiftRemoved, true, false) == CustodyOutcome.Untouched, W, "a lift bulldozed alone");
+            s_Check(SkiCustodyRules.Decide(D, CustodyEvent.LiftRemoved, true, true) == CustodyOutcome.Release, W, "Delete all");
+            s_Check(SkiCustodyRules.Decide(D, CustodyEvent.SaveLoad, true, false) == CustodyOutcome.Reroute, W, "a load ends the lunch");
+            s_Check(SkiCustodyRules.Decide(D, CustodyEvent.CitizenGone, true, false) == CustodyOutcome.Drop, W, "citizen gone");
+            s_Check(SkiCustodyRules.Decide(D, CustodyEvent.ModlessLoad, true, false) == CustodyOutcome.EngineLimit, W, "modless load");
+            foreach (CustodyEvent e in new[] { CustodyEvent.PowerCut, CustodyEvent.CloseLift, CustodyEvent.ClosingTime, CustodyEvent.LodgeRemoved,
+                                               CustodyEvent.TrailEdit, CustodyEvent.ForeignCart })
+                s_Check(SkiCustodyRules.Decide(D, e, true, false) == CustodyOutcome.Untouched, W, e + ": the lunch goes on");
+        }
+
         private static void Cr11BoundPruning()
         {
             const string W = "custody/CR-11";

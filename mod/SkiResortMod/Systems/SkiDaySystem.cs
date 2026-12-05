@@ -499,7 +499,9 @@ namespace SkiResortMod.Systems
                     continue;
                 int li = lj.LodgeIndex;
                 bool known = li >= 0 && li < SkiCatalog.Lodges.Count;
-                m_Lunch.AddLodge(lj.Lodge, known ? SkiCatalog.Lodges[li].Seats : 0, known ? SkiCatalog.Lodges[li].Prefab : "merged");
+                // T351a: a known tier, not merged (T345 call 5), may link for lunch
+                m_Lunch.AddLodge(lj.Lodge, known ? SkiCatalog.Lodges[li].Seats : 0, known ? SkiCatalog.Lodges[li].Prefab : "merged",
+                                 known && lj.Merged == 0);
             }
             for (int i = 0; i < m_Claims.Length; i++)
             {

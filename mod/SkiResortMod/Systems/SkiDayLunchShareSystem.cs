@@ -22,9 +22,20 @@
 // only). Read-only lookups in the existing job: no new hook, no sync point, nothing saved.
 // r9 (test slot 3 H): the job's count is the buffer at its pass, so the fold lagged the info panel by vanilla's arrivals and departures since
 // (Grand 86 vs 84, paused). While paused, FreshenWhilePaused reads each lodge with the panel's own call (LeisureUtils.GetProviderVisitors)
-// and the skiers as the job counts them (claimed and kept, SkiDayRules.LunchKeep). It never raises the fullest moment (only a job pass
-// does). DevRead (bridge op lodgeSeats) gives the numbers' age: frames since they were read, and since the hub fold last copied them.
-// Logs: ARMED once per load; "SkiDays [lunch] first pass" once per load; "SkiDays [lunch] day N" per game day with Diagnostics on.
+// and the skiers as the job counts them. It never raises the fullest moment (only a job pass does). DevRead (bridge op lodgeSeats) gives
+// the numbers' age: frames since they were read, and since the hub fold last copied them.
+// The lunch break (1.1 T351a, docs/research/1.1/T351-DESIGN.md section 5.1): this job is the ONLY writer of our lodges' LocationVisitor
+// buffers (gate LUNCHWRITE in tools/check-custody.js). One more input, the lunching map (citizen -> lodge and stay, SkiRiderSystem.CopyLunching:
+// the custody skiers sitting on a lodge's hidden lunch seat after their walk in). One rule per entry, LunchBufferRule.Classify (pure,
+// ResortBatch LB-1..LB-6): a lunch skier here is kept; an entry whose citizen is gone or not inside (its CurrentBuilding is not this lodge:
+// an ended lunch, a save's leftover, the one-frame vanilla window) is removed; a claimed skier inside is kept while its own lunch clock says
+// "at lunch" (SkiLunchRules.ClockAtLunch, the same draw as the custody skiers; the 1.0.5 flat share when the lunch break is off); a town
+// visitor is kept. Then the adds: each lunch skier of the lodge not listed is added once per stay with vanilla's ParkVisitorCounter bump
+// (owner call 5), and a claimed skier inside whose clock lunch runs is listed again while the lodge has a free seat (no bump). A mod-made
+// entry is removed by the mod: vanilla removes only entries of the citizen's CurrentBuilding (PIPELINE). A lodge that left the hand-over
+// with a lunch entry still listed stays in the job until the entry is gone (the sweep lodges). Nothing saved.
+// Logs: ARMED once per load (with the mode); a mode line when the lunch break is switched; "SkiDays [lunch] first pass" once per load;
+// "SkiDays [lunch] day N" per game day with Diagnostics on.
 
 using System;
 using System.Collections.Generic;
@@ -32,6 +43,7 @@ using System.Text;
 using Colossal.Serialization.Entities;
 using Game;
 using Game.Buildings;
+using Game.Citizens;
 using LeisureUtils = Game.Citizens.LeisureUtils;
 using Game.Common;
 using Game.Prefabs;
@@ -50,12 +62,43 @@ namespace SkiResortMod.Systems
         private BufferLookup<LocationVisitor> m_VisitorLookup;
         private NativeParallelHashSet<Entity> m_Claimed;
         private NativeList<Entity> m_LodgeEntities;
-        private NativeList<int4> m_Stats;       // per lodge after the last job: x buffer length (-1 no buffer), y claimed kept, z removed, w claimed seen
+        private NativeList<LunchStat> m_Stats;  // per lodge after the last job (LunchStat)
         private readonly List<int> m_Seats = new List<int>(8);
         private readonly List<string> m_Names = new List<string>(8);
         private JobHandle m_Handle;
         private bool m_InFlight, m_HasRefresh, m_ArmedLogged, m_FirstLogged, m_ErrorLogged;
         private int m_KeepPermille, m_EmptyRefreshes;
+
+        // ---- the lunch break (T351a) ----
+        private SkiRiderSystem m_Riders;
+        private NativeParallelHashMap<Entity, LunchPresent> m_Lunching;   // citizen -> lodge and stay, copied before each schedule
+        private NativeParallelHashMap<Entity, uint> m_AddedStay;          // citizen -> the stay it was last added for (job-owned)
+        private ComponentLookup<CurrentBuilding> m_CurrentBuildingLookup;
+        private ComponentLookup<Citizen> m_CitizenLookup;
+        private int m_Handed, m_JobHanded;   // lodges of the hand-over; the job's list holds the sweep lodges after them
+        private readonly HashSet<Entity> m_LunchTouched = new HashSet<Entity>();   // lodges with a lunch entry listed at the last pass
+        private readonly HashSet<Entity> m_HandedSet = new HashSet<Entity>();
+        private readonly List<Entity> m_LinkLodges = new List<Entity>(8), m_NewLinkLodges = new List<Entity>(8);
+        private readonly List<bool> m_LinkEligible = new List<bool>(8), m_NewLinkEligible = new List<bool>(8);
+        private int m_ModeLogged = -1;   // the lunch break mode last logged (0 off, 1 on)
+        private bool m_JobOn;            // the mode of the job in flight
+        private long m_StaleThisLoad, m_LunchAddsThisLoad;
+
+        /// <summary>Moves when the lodge list handed over changed (a lodge, or its eligibility for lunch links).</summary>
+        internal int LunchLodgeRevision { get; private set; }
+
+        /// <summary>One lodge's buffer after a pass. Listed -1 = no buffer.</summary>
+        internal struct LunchStat
+        {
+            public int Listed;     // the buffer length after the pass
+            public int Lunch;      // lunch skiers listed (kept and added)
+            public int Kept;       // claimed skiers kept: their lunch clock (on) or the 1.0.5 share (off); added back ones included
+            public int Removed;    // claimed skiers removed (not at lunch)
+            public int Stale;      // entries removed whose citizen is not inside or gone
+            public int Seen;       // claimed skiers seen in the buffer
+            public int Added;      // lunch skiers added (one ParkVisitorCounter bump each)
+            public int AddedBack;  // claimed skiers inside listed again at their clock lunch (no bump)
+        }
 
         // ---- lodge seats (T345b) ----
         private SimulationSystem m_Simulation;
@@ -73,10 +116,11 @@ namespace SkiResortMod.Systems
         private uint m_ScheduledFrame, m_SeatReadFrame, m_ShownReadFrame, m_ShownAt;   // r9: the frame the seat numbers were read (DevRead age)
         private bool m_SeatFresh, m_SeatRead, m_Shown;
 
-        /// <summary>One lodge's seats at the last pass (the hub's `lodgeSeats` row). -1 = not known.</summary>
+        /// <summary>One lodge's seats at the last pass (the hub's `lodgeSeats` row). -1 = not known. Lunch (T351a): the lunch skiers listed
+        /// at the last job pass (part of Skiers; not compared: the hub shows Skiers).</summary>
         internal struct SeatStat
         {
-            public int Seats, Inside, Skiers, Fullest, FullestMin, PerMonth, Pass;
+            public int Seats, Inside, Skiers, Fullest, FullestMin, PerMonth, Pass, Lunch;
 
             public bool SameAs(in SeatStat o) => Seats == o.Seats && Inside == o.Inside && Skiers == o.Skiers && Fullest == o.Fullest &&
                                                  FullestMin == o.FullestMin && PerMonth == o.PerMonth;
@@ -91,6 +135,28 @@ namespace SkiResortMod.Systems
         /// <summary>The seat numbers of a lodge at the last pass. False before its first pass (a lodge just built, a load, ski days blocked).</summary>
         internal bool TryGetSeat(Entity lodge, out SeatStat stat) => m_Seat.TryGetValue(lodge, out stat);
 
+        /// <summary>T351a: a lodge's room for lunch (SkiLunchRules.HasRoom): its seats (vanilla's capacity) and the people inside that are not
+        /// our lunch skiers, at the last pass. False before its first pass or with unknown seats: no lunch there.</summary>
+        internal bool TryGetLunchRoom(Entity lodge, out int seats, out int others)
+        {
+            seats = others = 0;
+            if (!m_Seat.TryGetValue(lodge, out SeatStat s) || s.Seats <= 0 || s.Inside < 0)
+                return false;
+            seats = s.Seats;
+            others = math.max(0, s.Inside - s.Lunch);
+            return true;
+        }
+
+        /// <summary>T351a: the lodges of the last hand-over and whether each may link for lunch (a known tier, not merged; depots are never
+        /// handed over). Both lists are cleared first. Main thread.</summary>
+        internal void CopyLunchLodges(List<Entity> lodges, List<bool> eligible)
+        {
+            lodges.Clear();
+            eligible.Clear();
+            lodges.AddRange(m_LinkLodges);
+            eligible.AddRange(m_LinkEligible);
+        }
+
         private uint m_FreshFrame = uint.MaxValue;
         private readonly List<Entity> m_FreshLodges = new List<Entity>(8);
 
@@ -98,10 +164,10 @@ namespace SkiResortMod.Systems
         /// adds arrivals and removes departures between passes, and the fold showed a pass up to two intervals before the pause. While the
         /// simulation is paused (SeatRules.ReadFresh) the hub calls this once per frame it observes the fold: once per paused frame it reads
         /// every listed lodge with vanilla's own call (LeisureUtils.GetProviderVisitors, the info panel's Visitors row,
-        /// ParkVisitorsSection.OnProcess) and the skiers as the job counts them (claimed and kept: LunchKeep), on the main thread. Paused,
-        /// no job writes the buffers, so the read waits for nothing. Running: nothing (no sync point; the fold keeps the job's value).
-        /// Nothing saved. True when it read now; <paramref name="moved"/> when a number moved (the hub then rebuilds the fold at once, not
-        /// after its 60-frame limit).</summary>
+        /// ParkVisitorsSection.OnProcess) and the skiers as the job counts them (T351a: the lunch skiers there, and the claimed skiers on their
+        /// lunch clock; the 1.0.5 share when the lunch break is off), on the main thread. Paused, no job writes the buffers, so the read waits
+        /// for nothing. Running: nothing (no sync point; the fold keeps the job's value). Nothing saved. True when it read now;
+        /// <paramref name="moved"/> when a number moved (the hub then rebuilds the fold at once, not after its 60-frame limit).</summary>
         internal bool FreshenWhilePaused(out bool moved)
         {
             moved = false;
@@ -121,6 +187,9 @@ namespace SkiResortMod.Systems
                 if (m_InFlight)
                     Fold();   // the last job's numbers first (its day tallies and peaks), then the buffer as it stands
                 EntityManager em = EntityManager;
+                bool on = m_JobOn;
+                int day = SkiDayRules.DayKey(m_TimeSystem.year, m_TimeSystem.normalizedDate, m_TimeSystem.daysPerYear);
+                int minute = SkiResortDayRules.MinuteOf(m_TimeSystem.normalizedTime);
                 m_FreshLodges.Clear();
                 m_FreshLodges.AddRange(m_Seat.Keys);
                 foreach (Entity lodge in m_FreshLodges)
@@ -137,7 +206,10 @@ namespace SkiResortMod.Systems
                         for (int j = 0; j < buf.Length; j++)
                         {
                             Entity v = buf[j].m_Visitor;
-                            if (m_Claimed.Contains(v) && SkiDayRules.LunchKeep(v.Index, v.Version, m_KeepPermille))
+                            if (on && m_Lunching.TryGetValue(v, out LunchPresent lp) && lp.Lodge == lodge)
+                                skiers++;   // a lunch skier here
+                            else if (m_Claimed.Contains(v) && (on ? SkiLunchRules.ClockAtLunch(v.Index, v.Version, day, minute)
+                                                                  : SkiDayRules.LunchKeep(v.Index, v.Version, m_KeepPermille)))
                                 skiers++;   // the job's "kept": a claimed arrival since the pass that it trims next is in inside, not here
                         }
                     }
@@ -187,6 +259,10 @@ namespace SkiResortMod.Systems
               .Append(",\"shownAt\":").Append(m_Shown ? (long)m_ShownAt : -1L)
               .Append(",\"shownAgeFrames\":").Append(m_Shown ? (long)(int)(now - m_ShownReadFrame) : -1L)
               .Append(",\"revision\":").Append(SeatRevision)
+              .Append(",\"lunchOn\":").Append(m_JobOn ? "true" : "false")
+              .Append(",\"staleThisLoad\":").Append(m_StaleThisLoad)
+              .Append(",\"lunchAddsThisLoad\":").Append(m_LunchAddsThisLoad)
+              .Append(",\"sweepLodges\":").Append(math.max(0, m_LodgeEntities.IsCreated ? m_LodgeEntities.Length - m_JobHanded : 0))
               .Append(",\"lodges\":[");
             bool first = true;
             foreach (KeyValuePair<Entity, SeatStat> pair in m_Seat)
@@ -196,8 +272,8 @@ namespace SkiResortMod.Systems
                     sb.Append(',');
                 first = false;
                 sb.Append("{\"lodge\":").Append(pair.Key.Index).Append(",\"seats\":").Append(s.Seats).Append(",\"inside\":").Append(s.Inside)
-                  .Append(",\"skiers\":").Append(s.Skiers).Append(",\"fullest\":").Append(s.Fullest).Append(",\"fullestMin\":").Append(s.FullestMin)
-                  .Append(",\"perMonth\":").Append(s.PerMonth).Append('}');
+                  .Append(",\"skiers\":").Append(s.Skiers).Append(",\"lunch\":").Append(s.Lunch).Append(",\"fullest\":").Append(s.Fullest)
+                  .Append(",\"fullestMin\":").Append(s.FullestMin).Append(",\"perMonth\":").Append(s.PerMonth).Append('}');
             }
             return sb.Append("]}").ToString();
         }
@@ -205,8 +281,8 @@ namespace SkiResortMod.Systems
         private sealed class LodgeDay
         {
             public string Name;
-            public int Seats, Passes, PeakLength, PeakKept, PeakTown, PeakClaimedSeen;
-            public long SumLength, SumKept, SumTown, Removed;
+            public int Seats, Passes, PeakLength, PeakKept, PeakTown, PeakClaimedSeen, PeakLunch;
+            public long SumLength, SumKept, SumTown, Removed, Stale, Lunches, AddedBack;
             public int OverFull;                // passes with occupancy (length / seats) above 1.0
         }
         private readonly Dictionary<Entity, LodgeDay> m_Day = new Dictionary<Entity, LodgeDay>();
@@ -222,18 +298,22 @@ namespace SkiResortMod.Systems
             m_VisitorLookup = GetBufferLookup<LocationVisitor>(false);
             m_Claimed = new NativeParallelHashSet<Entity>(256, Allocator.Persistent);
             m_LodgeEntities = new NativeList<Entity>(16, Allocator.Persistent);
-            m_Stats = new NativeList<int4>(16, Allocator.Persistent);
+            m_Stats = new NativeList<LunchStat>(16, Allocator.Persistent);
             m_SeatReads = new NativeList<int4>(16, Allocator.Persistent);
+            m_Lunching = new NativeParallelHashMap<Entity, LunchPresent>(64, Allocator.Persistent);
+            m_AddedStay = new NativeParallelHashMap<Entity, uint>(64, Allocator.Persistent);
             m_Simulation = World.GetOrCreateSystemManaged<SimulationSystem>();
             m_TimeDataQuery = GetEntityQuery(ComponentType.ReadOnly<TimeData>());
             m_PrefabLookup = GetComponentLookup<PrefabRef>(true);
             m_UpgradeLookup = GetBufferLookup<InstalledUpgrade>(true);
             m_VisitLocationLookup = GetComponentLookup<VisitLocationData>(true);
             m_RideDataLookup = GetComponentLookup<AmusementRideData>(true);
-            m_CounterLookup = GetComponentLookup<ParkVisitorCounter>(true);
+            m_CounterLookup = GetComponentLookup<ParkVisitorCounter>(false);   // T351a: a lunch arrival bumps it as vanilla's arrival does
+            m_CurrentBuildingLookup = GetComponentLookup<CurrentBuilding>(true);
+            m_CitizenLookup = GetComponentLookup<Citizen>(true);
             m_KeepPermille = SkiDayRules.LunchKeepPermille(SkiCatalog.LunchSeatRatio);
             Mod.Log.Info($"{nameof(SkiDayLunchShareSystem)} created (1.0.5: keeps {m_KeepPermille / 10.0:0.0} % of the claimed skiers in a lodge's " +
-                         "LocationVisitor buffer, the lunch crowd)");
+                         "LocationVisitor buffer, the lunch crowd; 1.1 T351a: the lunch break lists the skiers at lunch instead)");
         }
 
         protected override void OnDestroy()
@@ -243,6 +323,8 @@ namespace SkiResortMod.Systems
             if (m_LodgeEntities.IsCreated) m_LodgeEntities.Dispose();
             if (m_Stats.IsCreated) m_Stats.Dispose();
             if (m_SeatReads.IsCreated) m_SeatReads.Dispose();
+            if (m_Lunching.IsCreated) m_Lunching.Dispose();
+            if (m_AddedStay.IsCreated) m_AddedStay.Dispose();
             base.OnDestroy();
         }
 
@@ -265,6 +347,16 @@ namespace SkiResortMod.Systems
             m_DayKey = int.MinValue;
             m_RemovedThisLoad = 0;
             m_EmptyRefreshes = 0;
+            m_Lunching.Clear();
+            m_AddedStay.Clear();
+            m_Handed = m_JobHanded = 0;
+            m_LunchTouched.Clear();
+            m_LinkLodges.Clear();
+            m_LinkEligible.Clear();
+            LunchLodgeRevision++;
+            m_ModeLogged = -1;
+            m_JobOn = false;
+            m_StaleThisLoad = m_LunchAddsThisLoad = 0;
         }
 
         // ---- SkiDaySystem's hand-over (main thread, after its pass completed) ----
@@ -279,20 +371,39 @@ namespace SkiResortMod.Systems
             m_LodgeEntities.Clear();
             m_Seats.Clear();
             m_Names.Clear();
+            m_NewLinkLodges.Clear();
+            m_NewLinkEligible.Clear();
         }
 
-        /// <summary>A lodge (not a depot) with its seats (LodgeDef.Seats; 0 = unknown tier) and its catalog id for the day line.</summary>
-        internal void AddLodge(Entity lodge, int seats, string name)
+        /// <summary>A lodge (not a depot) with its seats (LodgeDef.Seats; 0 = unknown tier) and its catalog id for the day line.
+        /// <paramref name="lunchEligible"/> (T351a): a known tier and not a merged building (T345 call 5), so it may link for lunch.</summary>
+        internal void AddLodge(Entity lodge, int seats, string name, bool lunchEligible)
         {
             m_LodgeEntities.Add(lodge);
             m_Seats.Add(seats);
             m_Names.Add(name);
+            m_NewLinkLodges.Add(lodge);
+            m_NewLinkEligible.Add(lunchEligible);
         }
 
         /// <summary>A claimed citizen (on the way or on site).</summary>
         internal void AddClaimed(Entity citizen) => m_Claimed.Add(citizen);
 
-        internal void EndRefresh() => m_HasRefresh = true;
+        internal void EndRefresh()
+        {
+            m_HasRefresh = true;
+            m_Handed = m_LodgeEntities.Length;
+            bool same = m_NewLinkLodges.Count == m_LinkLodges.Count;
+            for (int i = 0; same && i < m_LinkLodges.Count; i++)
+                same = m_NewLinkLodges[i] == m_LinkLodges[i] && m_NewLinkEligible[i] == m_LinkEligible[i];
+            if (same)
+                return;
+            m_LinkLodges.Clear();
+            m_LinkLodges.AddRange(m_NewLinkLodges);
+            m_LinkEligible.Clear();
+            m_LinkEligible.AddRange(m_NewLinkEligible);
+            LunchLodgeRevision++;
+        }
 
         protected override void OnUpdate()
         {
@@ -303,17 +414,37 @@ namespace SkiResortMod.Systems
                 m_Handle.Complete();
                 if (m_InFlight)
                     Fold();
+                if (m_Riders == null)
+                    m_Riders = World.GetExistingSystemManaged<SkiRiderSystem>();
+                bool on = m_Riders != null && m_Riders.LunchOn;
                 // ARMED waits for the first hand-over with lodges (SkiDaySystem's first passes come before its lodge list is built); a load
                 // without any still logs it, with 0, after 64 empty hand-overs, so the line is never silent.
-                if (!m_ArmedLogged && (m_LodgeEntities.Length > 0 || ++m_EmptyRefreshes >= 64))
+                if (!m_ArmedLogged && (m_Handed > 0 || ++m_EmptyRefreshes >= 64))
                 {
                     m_ArmedLogged = true;
-                    Mod.Log.Info($"SkiDays [lunch]: ARMED - {m_LodgeEntities.Length} lodge(s); {m_KeepPermille / 10.0:0.0} % of the claimed skiers present " +
-                                 "stay in the lodge's LocationVisitor buffer (stable by citizen hash), the rest are removed each pass, so vanilla occupancy = " +
-                                 "(town visitors + lunch skiers) / seats; in memory only");
+                    m_ModeLogged = on ? 1 : 0;
+                    Mod.Log.Info($"SkiDays [lunch]: ARMED - {m_Handed} lodge(s); {ModeText(on)}; entries whose citizen is not inside are removed; in memory only");
+                }
+                else if (m_ArmedLogged && m_ModeLogged != (on ? 1 : 0))
+                {
+                    m_ModeLogged = on ? 1 : 0;
+                    Mod.Log.Info($"SkiDays [lunch]: mode now {ModeText(on)}");
+                }
+                // the job's lodges: the hand-over's, then (T351a) the sweep lodges, no longer handed over but holding a lunch entry
+                if (m_LodgeEntities.Length > m_Handed)
+                    m_LodgeEntities.ResizeUninitialized(m_Handed);
+                if (m_LunchTouched.Count > 0)
+                {
+                    m_HandedSet.Clear();
+                    for (int i = 0; i < m_Handed; i++)
+                        m_HandedSet.Add(m_LodgeEntities[i]);
+                    foreach (Entity lodge in m_LunchTouched)
+                        if (!m_HandedSet.Contains(lodge) && EntityManager.Exists(lodge))
+                            m_LodgeEntities.Add(lodge);
                 }
                 if (m_LodgeEntities.Length == 0)
                 {
+                    m_LunchTouched.Clear();
                     if (m_Seat.Count > 0)
                     {
                         m_Seat.Clear();   // every lodge is gone: no stale seat rows
@@ -321,6 +452,12 @@ namespace SkiResortMod.Systems
                     }
                     return;
                 }
+                m_JobHanded = m_Handed;
+                m_JobOn = on;
+                if (on)
+                    m_Riders.CopyLunching(m_Lunching);
+                else
+                    m_Lunching.Clear();
                 m_Stats.ResizeUninitialized(m_LodgeEntities.Length);
                 m_SeatReads.ResizeUninitialized(m_LodgeEntities.Length);
                 m_VisitorLookup.Update(this);
@@ -329,10 +466,14 @@ namespace SkiResortMod.Systems
                 m_VisitLocationLookup.Update(this);
                 m_RideDataLookup.Update(this);
                 m_CounterLookup.Update(this);
+                m_CurrentBuildingLookup.Update(this);
+                m_CitizenLookup.Update(this);
                 var job = new LunchJob
                 {
                     Lodges = m_LodgeEntities.AsArray(),
                     Claimed = m_Claimed,
+                    Lunching = m_Lunching,
+                    AddedStay = m_AddedStay,
                     Visitors = m_VisitorLookup,
                     Stats = m_Stats.AsArray(),
                     SeatReads = m_SeatReads.AsArray(),
@@ -341,7 +482,13 @@ namespace SkiResortMod.Systems
                     VisitLocations = m_VisitLocationLookup,
                     RideDatas = m_RideDataLookup,
                     Counters = m_CounterLookup,
+                    CurrentBuildings = m_CurrentBuildingLookup,
+                    Citizens = m_CitizenLookup,
                     KeepPermille = m_KeepPermille,
+                    On = on,
+                    Day = SkiDayRules.DayKey(m_TimeSystem.year, m_TimeSystem.normalizedDate, m_TimeSystem.daysPerYear),
+                    Minute = SkiResortDayRules.MinuteOf(m_TimeSystem.normalizedTime),
+                    Frame = m_Simulation.frameIndex,
                 };
                 m_ScheduledFrame = m_Simulation.frameIndex;   // r9: the frame of the buffer this job reads (DevRead age)
                 m_Handle = job.Schedule(Dependency);
@@ -358,6 +505,12 @@ namespace SkiResortMod.Systems
             }
         }
 
+        private string ModeText(bool on) => on
+            ? "lunch break on: the skiers at lunch in custody are listed while they eat (one visitor count each), claimed skiers inside a lodge " +
+              "follow the same lunch clock"
+            : $"lunch break off: the 1.0.5 share, {m_KeepPermille / 10.0:0.0} % of the claimed skiers present stay listed (stable by citizen hash), " +
+              "every lunch entry is removed";
+
         /// <summary>Reads the last job's per-lodge stats into the game day's tallies (main thread, job completed).</summary>
         private void Fold()
         {
@@ -366,8 +519,8 @@ namespace SkiResortMod.Systems
             m_SeatFresh = false;
             m_SeatRead = true;
             int n = math.min(m_Stats.Length, m_LodgeEntities.Length);
-            long removed = 0;
-            int lodgesWithBuffer = 0, kept = 0, town = 0;
+            long removed = 0, stale = 0, adds = 0;
+            int lodgesWithBuffer = 0, kept = 0, town = 0, lunch = 0;
             int day = SkiDayRules.DayKey(m_TimeSystem.year, m_TimeSystem.normalizedDate, m_TimeSystem.daysPerYear);
             // T345b: the ledger day (05:00 roll) of the fullest-today peaks, the minute stamp and the visitors-per-month clock.
             uint frame = m_Simulation.frameIndex;
@@ -387,14 +540,25 @@ namespace SkiResortMod.Systems
             }
             for (int i = 0; i < n; i++)
             {
-                int4 s = m_Stats[i];
-                if (s.x < 0)
-                    continue;
-                lodgesWithBuffer++;
-                removed += s.z;
-                kept += s.y;
-                town += s.x - s.y;
+                LunchStat s = m_Stats[i];
                 Entity lodge = m_LodgeEntities[i];
+                // T351a: a lodge with a lunch entry still listed is swept next pass even when it leaves the hand-over
+                if (s.Listed >= 0 && s.Lunch > 0)
+                    m_LunchTouched.Add(lodge);
+                else
+                    m_LunchTouched.Remove(lodge);
+                if (s.Listed < 0)
+                    continue;
+                removed += s.Removed;
+                stale += s.Stale;
+                adds += s.Added;
+                if (i >= m_JobHanded)
+                    continue;   // a sweep lodge: no seat row, no day line
+                lodgesWithBuffer++;
+                int skiers = s.Lunch + s.Kept;
+                kept += s.Kept;
+                lunch += s.Lunch;
+                town += s.Listed - skiers;
                 if (i < m_SeatReads.Length)
                 {
                     int4 r = m_SeatReads[i];
@@ -402,12 +566,13 @@ namespace SkiResortMod.Systems
                     var st = new SeatStat
                     {
                         Seats = r.x,
-                        Inside = s.x,
-                        Skiers = s.y,
+                        Inside = s.Listed,
+                        Skiers = skiers,
                         Fullest = clearPeaks ? -1 : prev.Pass == 0 ? -1 : prev.Fullest,
                         FullestMin = clearPeaks ? -1 : prev.Pass == 0 ? -1 : prev.FullestMin,
                         PerMonth = haveMonths && r.y >= 0 ? SeatRules.VisitorsPerMonth(r.y, r.z, r.w, months) : -1,
                         Pass = pass,
+                        Lunch = s.Lunch,
                     };
                     SeatRules.PeakUpdate(ref st.Fullest, ref st.FullestMin, st.Inside, minute);
                     if (prev.Pass == 0 || !st.SameAs(prev))
@@ -421,15 +586,19 @@ namespace SkiResortMod.Systems
                     m_Day[lodge] = d;
                 }
                 d.Passes++;
-                d.SumLength += s.x;
-                d.SumKept += s.y;
-                d.SumTown += s.x - s.y;
-                d.Removed += s.z;
-                d.PeakLength = math.max(d.PeakLength, s.x);
-                d.PeakKept = math.max(d.PeakKept, s.y);
-                d.PeakTown = math.max(d.PeakTown, s.x - s.y);
-                d.PeakClaimedSeen = math.max(d.PeakClaimedSeen, s.w);
-                if (d.Seats > 0 && s.x > d.Seats)
+                d.SumLength += s.Listed;
+                d.SumKept += skiers;
+                d.SumTown += s.Listed - skiers;
+                d.Removed += s.Removed;
+                d.Stale += s.Stale;
+                d.Lunches += s.Added;
+                d.AddedBack += s.AddedBack;
+                d.PeakLength = math.max(d.PeakLength, s.Listed);
+                d.PeakKept = math.max(d.PeakKept, skiers);
+                d.PeakLunch = math.max(d.PeakLunch, s.Lunch);
+                d.PeakTown = math.max(d.PeakTown, s.Listed - skiers);
+                d.PeakClaimedSeen = math.max(d.PeakClaimedSeen, s.Seen);
+                if (d.Seats > 0 && s.Listed > d.Seats)
                     d.OverFull++;
             }
             if (m_Seat.Count > listed)
@@ -447,11 +616,14 @@ namespace SkiResortMod.Systems
             if (seatsMoved)
                 SeatRevision++;
             m_RemovedThisLoad += removed;
-            if (!m_FirstLogged && (removed > 0 || kept > 0))
+            m_StaleThisLoad += stale;
+            m_LunchAddsThisLoad += adds;
+            if (!m_FirstLogged && (removed > 0 || kept > 0 || lunch > 0))
             {
                 m_FirstLogged = true;
                 Mod.Log.Info($"SkiDays [lunch] first pass with skiers: {lodgesWithBuffer} lodge buffer(s), {removed} claimed skier(s) removed, {kept} kept " +
-                             $"(the lunch share), {town} town visitor(s) listed");
+                             $"(their lunch clock, or the 1.0.5 share when the lunch break is off), {lunch} lunch skier(s) listed ({adds} added), " +
+                             $"{stale} entries not inside removed, {town} town visitor(s) listed");
             }
         }
 
@@ -469,72 +641,192 @@ namespace SkiResortMod.Systems
                 line.Append(' ').Append(d.Name).Append(' ').Append(pair.Key.Index).Append(':').Append(pair.Key.Version)
                     .Append(": seats ").Append(d.Seats)
                     .Append(", listed peak ").Append(d.PeakLength).Append(" mean ").Append((d.SumLength / p).ToString("0.0"))
-                    .Append(" (lunch skiers peak ").Append(d.PeakKept).Append(" mean ").Append((d.SumKept / p).ToString("0.0"))
+                    .Append(" (skiers peak ").Append(d.PeakKept).Append(" mean ").Append((d.SumKept / p).ToString("0.0"))
+                    .Append(", lunch peak ").Append(d.PeakLunch)
                     .Append(", town peak ").Append(d.PeakTown).Append(" mean ").Append((d.SumTown / p).ToString("0.0"))
                     .Append("), occupancy peak ").Append(d.Seats > 0 ? (d.PeakLength / (double)d.Seats).ToString("0.00") : "?")
                     .Append(", over full in ").Append(d.OverFull).Append(" of ").Append(d.Passes).Append(" passes, claimed seen in the buffer peak ")
-                    .Append(d.PeakClaimedSeen).Append(", removed ").Append(d.Removed).Append(';');
+                    .Append(d.PeakClaimedSeen).Append(", removed ").Append(d.Removed).Append(", lunches listed ").Append(d.Lunches)
+                    .Append(", added back ").Append(d.AddedBack).Append(", stale removed ").Append(d.Stale).Append(';');
             }
-            Mod.Log.Info($"SkiDays [lunch] day {m_DayKey}: per lodge, the LocationVisitor buffer after each pass (listed = town visitors + lunch skiers; " +
-                         $"occupancy = listed / seats; Diagnostics only):{line} removed this load {m_RemovedThisLoad}");
+            Mod.Log.Info($"SkiDays [lunch] day {m_DayKey}: per lodge, the LocationVisitor buffer after each pass (listed = town visitors + skiers; " +
+                         $"skiers = lunch skiers + claimed skiers kept; occupancy = listed / seats; Diagnostics only):{line} removed this load " +
+                         $"{m_RemovedThisLoad}, stale removed this load {m_StaleThisLoad}");
         }
 
-        /// <summary>Per lodge: claimed entries not in the stable lunch share are removed (swap-back, from the end). Town visitors stay.</summary>
+        /// <summary>Per lodge, one LunchBufferRule.Classify per entry (removes swap-back, from the end), then the lunch adds and the clock
+        /// add-backs (T351a). Town visitors stay. The only writer of our lodges' LocationVisitor buffers (LUNCHWRITE).</summary>
         [BurstCompile]
         private struct LunchJob : IJob
         {
             [ReadOnly] public NativeArray<Entity> Lodges;
             [ReadOnly] public NativeParallelHashSet<Entity> Claimed;
+            [ReadOnly] public NativeParallelHashMap<Entity, LunchPresent> Lunching;
+            public NativeParallelHashMap<Entity, uint> AddedStay;
             public BufferLookup<LocationVisitor> Visitors;
-            public NativeArray<int4> Stats;
+            public NativeArray<LunchStat> Stats;
             public NativeArray<int4> SeatReads;
             [ReadOnly] public ComponentLookup<PrefabRef> Prefabs;
             [ReadOnly] public BufferLookup<InstalledUpgrade> Upgrades;
             [ReadOnly] public ComponentLookup<VisitLocationData> VisitLocations;
             [ReadOnly] public ComponentLookup<AmusementRideData> RideDatas;
-            [ReadOnly] public ComponentLookup<ParkVisitorCounter> Counters;
-            public int KeepPermille;
+            public ComponentLookup<ParkVisitorCounter> Counters;
+            [ReadOnly] public ComponentLookup<CurrentBuilding> CurrentBuildings;
+            [ReadOnly] public ComponentLookup<Citizen> Citizens;
+            public int KeepPermille, Day, Minute;
+            public bool On;
+            public uint Frame;
 
             public void Execute()
             {
+                var listed = new NativeParallelHashSet<Entity>(64, Allocator.Temp);
+                var lodgeIndex = new NativeParallelHashMap<Entity, int>(math.max(1, Lodges.Length), Allocator.Temp);
+                var insideByLodge = new NativeParallelMultiHashMap<int, Entity>(64, Allocator.Temp);
+                NativeArray<Entity> lunchCitizens = default;
+                NativeArray<LunchPresent> lunchAt = default;
+                if (On)
+                {
+                    for (int i = 0; i < Lodges.Length; i++)
+                        lodgeIndex.TryAdd(Lodges[i], i);
+                    // claimed skiers inside one of our lodges whose own lunch clock runs (the add-back candidates)
+                    NativeArray<Entity> claimed = Claimed.ToNativeArray(Allocator.Temp);
+                    for (int c = 0; c < claimed.Length; c++)
+                    {
+                        Entity v = claimed[c];
+                        if (CurrentBuildings.TryGetComponent(v, out CurrentBuilding cb) && lodgeIndex.TryGetValue(cb.m_CurrentBuilding, out int li) &&
+                            SkiLunchRules.ClockAtLunch(v.Index, v.Version, Day, Minute))
+                            insideByLodge.Add(li, v);
+                    }
+                    claimed.Dispose();
+                    NativeKeyValueArrays<Entity, LunchPresent> kv = Lunching.GetKeyValueArrays(Allocator.Temp);
+                    lunchCitizens = kv.Keys;
+                    lunchAt = kv.Values;
+                }
                 for (int i = 0; i < Lodges.Length; i++)
                 {
                     Entity lodge = Lodges[i];
-                    // T345b: vanilla's capacity (the info panel's call) and the park visitor counter. -1 = none.
-                    int seats = -1, thisMonth = -1, lastMonth = 0, counterMonth = 0;
+                    // T345b: vanilla's capacity (the info panel's call). -1 = none.
+                    int seats = -1;
                     if (Prefabs.TryGetComponent(lodge, out PrefabRef prefabRef) &&
                         LeisureUtils.TryGetProviderCapacity(lodge, prefabRef.m_Prefab, ref Prefabs, ref Upgrades, ref VisitLocations, ref RideDatas, out int capacity))
                         seats = capacity;
-                    if (Counters.TryGetComponent(lodge, out ParkVisitorCounter counter))
-                    {
-                        thisMonth = counter.m_CurrentMonthVisitors;
-                        lastMonth = counter.m_LastMonthVisitors;
-                        counterMonth = counter.m_CurrentMonth;
-                    }
-                    SeatReads[i] = new int4(seats, thisMonth, lastMonth, counterMonth);
                     if (!Visitors.HasBuffer(lodge))
                     {
-                        Stats[i] = new int4(-1, 0, 0, 0);
+                        Stats[i] = new LunchStat { Listed = -1 };
+                        SeatReads[i] = ReadCounter(lodge, seats);
                         continue;
                     }
                     DynamicBuffer<LocationVisitor> buf = Visitors[lodge];
-                    int kept = 0, removed = 0, seen = 0;
+                    var st = new LunchStat();
+                    listed.Clear();
                     for (int j = buf.Length - 1; j >= 0; j--)
                     {
                         Entity v = buf[j].m_Visitor;
-                        if (!Claimed.Contains(v))
-                            continue;
-                        seen++;
-                        if (SkiDayRules.LunchKeep(v.Index, v.Version, KeepPermille))
-                            kept++;
-                        else
+                        bool claimed = Claimed.Contains(v);
+                        if (claimed)
+                            st.Seen++;
+                        bool lunchingHere = On && Lunching.TryGetValue(v, out LunchPresent lp) && lp.Lodge == lodge;
+                        bool inside = CurrentBuildings.TryGetComponent(v, out CurrentBuilding cb) && cb.m_CurrentBuilding == lodge;
+                        bool clock = On && claimed && SkiLunchRules.ClockAtLunch(v.Index, v.Version, Day, Minute);
+                        bool flat = !On && claimed && SkiDayRules.LunchKeep(v.Index, v.Version, KeepPermille);
+                        switch (LunchBufferRule.Classify(On, lunchingHere, Citizens.HasComponent(v), inside, claimed, clock, flat))
                         {
-                            buf.RemoveAtSwapBack(j);
-                            removed++;
+                            case LunchBufferAct.KeepLunch:
+                                st.Lunch++;
+                                listed.Add(v);
+                                break;
+                            case LunchBufferAct.KeepSkier:
+                                st.Kept++;
+                                listed.Add(v);
+                                break;
+                            case LunchBufferAct.KeepTown:
+                                listed.Add(v);
+                                break;
+                            case LunchBufferAct.RemoveSkier:
+                                buf.RemoveAtSwapBack(j);
+                                st.Removed++;
+                                break;
+                            default:
+                                buf.RemoveAtSwapBack(j);
+                                st.Stale++;
+                                break;
                         }
                     }
-                    Stats[i] = new int4(buf.Length, kept, removed, seen);
+                    if (On)
+                    {
+                        // the lunch skiers of this lodge not listed: added once per stay, with vanilla's visitor count (owner call 5)
+                        for (int k = 0; k < lunchCitizens.Length; k++)
+                        {
+                            if (lunchAt[k].Lodge != lodge)
+                                continue;
+                            Entity c = lunchCitizens[k];
+                            uint addedFor = AddedStay.TryGetValue(c, out uint a) ? a : 0u;
+                            if (!LunchBufferRule.AddLunch(true, listed.Contains(c), addedFor, lunchAt[k].Stay))
+                                continue;
+                            buf.Add(new LocationVisitor { m_Visitor = c });
+                            listed.Add(c);
+                            AddedStay.Remove(c);
+                            AddedStay.TryAdd(c, lunchAt[k].Stay);
+                            CountVisit(lodge);
+                            st.Added++;
+                            st.Lunch++;
+                        }
+                        // claimed skiers really inside whose clock lunch runs and that are not listed: listed again while a seat is free (no
+                        // count: vanilla counted their arrival)
+                        if (insideByLodge.TryGetFirstValue(i, out Entity back, out NativeParallelMultiHashMapIterator<int> it))
+                        {
+                            do
+                            {
+                                if (!LunchBufferRule.AddBack(true, true, listed.Contains(back), Lunching.ContainsKey(back), true, buf.Length, seats))
+                                    continue;
+                                buf.Add(new LocationVisitor { m_Visitor = back });
+                                listed.Add(back);
+                                st.Kept++;
+                                st.AddedBack++;
+                            }
+                            while (insideByLodge.TryGetNextValue(out back, ref it));
+                        }
+                    }
+                    st.Listed = buf.Length;
+                    Stats[i] = st;
+                    SeatReads[i] = ReadCounter(lodge, seats);
                 }
+                // the stay keys of lunches that ended go (a new stay has a new key); off: none is kept
+                if (On)
+                {
+                    NativeArray<Entity> keys = AddedStay.GetKeyArray(Allocator.Temp);
+                    for (int k = 0; k < keys.Length; k++)
+                        if (!Lunching.ContainsKey(keys[k]))
+                            AddedStay.Remove(keys[k]);
+                    keys.Dispose();
+                    lunchCitizens.Dispose();
+                    lunchAt.Dispose();
+                }
+                else
+                    AddedStay.Clear();
+                listed.Dispose();
+                lodgeIndex.Dispose();
+                insideByLodge.Dispose();
+            }
+
+            /// <summary>T345b: the seats and the park visitor counter (x seats, y this month (-1 = no counter), z last month, w its month).</summary>
+            private int4 ReadCounter(Entity lodge, int seats)
+            {
+                if (!Counters.TryGetComponent(lodge, out ParkVisitorCounter counter))
+                    return new int4(seats, -1, 0, 0);
+                return new int4(seats, counter.m_CurrentMonthVisitors, counter.m_LastMonthVisitors, counter.m_CurrentMonth);
+            }
+
+            /// <summary>Vanilla's arrival count (CitizenTravelPurposeSystem.SetPresentVisitor, :368-405 1.7.0f1) for a lunch arrival.</summary>
+            private void CountVisit(Entity lodge)
+            {
+                if (!Counters.TryGetComponent(lodge, out ParkVisitorCounter c))
+                    return;
+                c.m_CurrentMonthVisitors = math.min(c.m_CurrentMonthVisitors + 1, 2147483646);
+                c.m_CurrentYearVisitors = math.min(c.m_CurrentYearVisitors + 1, 2147483646);
+                if (c.m_FirstVisitFrame == 0)
+                    c.m_FirstVisitFrame = Frame;
+                Counters[lodge] = c;
             }
         }
     }

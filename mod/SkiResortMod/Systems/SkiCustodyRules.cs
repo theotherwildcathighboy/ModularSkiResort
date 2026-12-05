@@ -11,8 +11,9 @@
 //              removed (PIPELINE "custody exit").
 //   Drop       the game removed the creature or the citizen: forget it, free its seat, never touch the entity again (SPIKE problem 5).
 //   EngineLimit an outcome we cannot change and accept (a mod-less load keeps riders seated in placeholders, gate G-U).
-//   Later      a cell owned by a later round (S4 deck seats); not a gate of L1, L2 or S1a. S1a decided the ski carrier row, L2 filled
-//              its closing-time and lodge-removed cells at the wave-1 merge (DECISIONS 722).
+//   Later      a cell owned by a later round; none is left (LiftBatch CR-1). S1a decided the ski carrier row, L2 filled its
+//              closing-time and lodge-removed cells at the wave-1 merge (DECISIONS 722), T351a the deck seat row (the lunch seat).
+//              On a deck seat, Reroute means the lunch's end path (DecideLunch).
 //   Reroute    (L2) the rider leaves this lift's line for the line of another lift in reach of its lodge that takes riders; with none it
 //              leaves for the day (a hidden walk to its lodge, released there, the leisure visit ends). Close lift on a line or a holding
 //              anchor. SkiLiftDayRules has the day's rules.
@@ -100,12 +101,12 @@ namespace SkiResortMod.Systems
         public const int SlotsPerFile = 40;
 
         /// <summary>The removal policy (PLAN-1.1 L1 "Removal policy", decided by the L1 hook proof). hostStands: the rider's base station
-        /// exists and is not Deleted (for a ski carrier: its run). deleteAll: SkiDeleteAllSystem ran this frame. The L1 rows and the S1a
-        /// ski-carrier row (DecideSki) decide; the S4 deck-seat row answers Later.</summary>
+        /// exists and is not Deleted (for a ski carrier: its run). deleteAll: SkiDeleteAllSystem ran this frame. The L1 rows, the S1a
+        /// ski-carrier row (DecideSki) and the T351a deck-seat row (DecideLunch) decide.</summary>
         public static CustodyOutcome Decide(CustodyState state, CustodyEvent ev, bool hostStands, bool deleteAll)
         {
             if (state == CustodyState.DeckSeat)
-                return CustodyOutcome.Later;
+                return DecideLunch(ev, deleteAll);
             if (state == CustodyState.SkiCarrier)
                 return DecideSki(ev, hostStands, deleteAll);
             switch (ev)
@@ -168,8 +169,37 @@ namespace SkiResortMod.Systems
             }
         }
 
+        /// <summary>The deck seat row (1.1 T351a, the lunch seat: SkiSkierCarrierA kind 7, m_Host = the lodge; T351-DESIGN section 6.1).
+        /// Reroute here means: the lunch ends now and the rider takes the lunch's end path (SkiLunchRules.EndRoute: its lift's line, another
+        /// lift's line or the way home; never a release at the roadless lodge). The seat deleted or the lodge removed: the end path, Delete
+        /// all releases at the linked lift's base walk lanes. A lift bulldozed, a trail edit, a power cut or Close lift: the lunch goes on and
+        /// its end follows the line rules. A load: adopted, lunch over (the end path at once).</summary>
+        private static CustodyOutcome DecideLunch(CustodyEvent ev, bool deleteAll)
+        {
+            switch (ev)
+            {
+                case CustodyEvent.CarrierDeleted:
+                case CustodyEvent.HostRemoved:
+                    return deleteAll ? CustodyOutcome.Release : CustodyOutcome.Reroute;
+                case CustodyEvent.LiftRemoved:
+                    return deleteAll ? CustodyOutcome.Release : CustodyOutcome.Untouched;
+                case CustodyEvent.CitizenGone:
+                    return CustodyOutcome.Drop;
+                case CustodyEvent.SaveLoad:
+                    return CustodyOutcome.Reroute;
+                case CustodyEvent.ModlessLoad:
+                    return CustodyOutcome.EngineLimit;
+                default:
+                    return CustodyOutcome.Untouched;   // TrailEdit, PowerCut, CloseLift, ForeignCart, ClosingTime, LodgeRemoved
+            }
+        }
+
+        /// <summary>The vehicle kinds whose riders SkiRiderSystem adopts at a load: chairs, cabins, carriages, line and holding anchors, and
+        /// (T351a) the lunch seat. A ski carrier (6) is SkiCarrierSystem's; 0 and the reserved kinds are left alone (the heal's).</summary>
+        public static bool AdoptsKind(byte kind) => (kind >= KindChair && kind <= KindHoldingAnchor) || kind == KindDeckSeat;
+
         /// <summary>The matrix as the L1 report states it: every cell with its outcome and its proof. Rows SkiCarrier and DeckSeat belong to
-        /// S1a / S4. CR-2 checks that every L1 cell agrees with Decide (host stands, no Delete all; LiftRemoved row = Delete all).</summary>
+        /// S1a / T351a. CR-2 checks that every cell agrees with Decide (host stands, no Delete all; LiftRemoved row = Delete all).</summary>
         public static CustodyCell[] Matrix()
         {
             const string Hook = "bridge: hook proof (L1 step 1)";
@@ -229,9 +259,20 @@ namespace SkiResortMod.Systems
             cells.Add(new CustodyCell(CustodyState.SkiCarrier, CustodyEvent.SaveLoad, CustodyOutcome.Untouched, Ski + ": save mid-run, carriers adopted from m_Host + Transform"));
             cells.Add(new CustodyCell(CustodyState.SkiCarrier, CustodyEvent.ModlessLoad, CustodyOutcome.EngineLimit, "engine limit: placeholders (G-U); 1.0.6 heals and deletes the marked carrier"));
             cells.Add(new CustodyCell(CustodyState.SkiCarrier, CustodyEvent.ForeignCart, CustodyOutcome.Untouched, Ski + ": ownerless carriers, no vanilla ride system reads them"));
-            // The row of a later round: every cell Later, owned by S4 (deck seats).
-            for (int e = 0; e < EventCount; e++)
-                cells.Add(new CustodyCell(CustodyState.DeckSeat, (CustodyEvent)e, CustodyOutcome.Later, "S4"));
+            // on a deck seat: the lunch seat (1.1 T351a, SkiRiderSystem.Lunch.cs; bridge proofs are the T351a slot, T351-DESIGN section 8.2)
+            const string Lunch = "T351a slot";
+            cells.Add(new CustodyCell(CustodyState.DeckSeat, CustodyEvent.CarrierDeleted, CustodyOutcome.Reroute, Lunch + ": the lunch seat deleted, the lunch ends now (its lift's line, another lift's line or home); host LU-6 EndRoute"));
+            cells.Add(new CustodyCell(CustodyState.DeckSeat, CustodyEvent.HostRemoved, CustodyOutcome.Reroute, Lunch + " step 5: bulldoze a linked lodge at lunch, its lunchers ski on; the seat retires empty"));
+            cells.Add(new CustodyCell(CustodyState.DeckSeat, CustodyEvent.LiftRemoved, CustodyOutcome.Release, Lunch + " step 5: Delete all at lunch (0 riders, 0 orphan seats); a lift bulldozed alone: the lunch goes on, the end takes another lift or home (LU-6)"));
+            cells.Add(new CustodyCell(CustodyState.DeckSeat, CustodyEvent.TrailEdit, CustodyOutcome.Untouched, "host: Decide; a lunch is at a lodge, no trail"));
+            cells.Add(new CustodyCell(CustodyState.DeckSeat, CustodyEvent.PowerCut, CustodyOutcome.Untouched, Lunch + " step 5: power cut at lunch; the end path finds the line rules (the line waits)"));
+            cells.Add(new CustodyCell(CustodyState.DeckSeat, CustodyEvent.CloseLift, CustodyOutcome.Untouched, "host: LU-6 EndRoute, a closed linked lift sends the end to another lift's line or home"));
+            cells.Add(new CustodyCell(CustodyState.DeckSeat, CustodyEvent.ClosingTime, CustodyOutcome.Untouched, "host: LU-2 MayLunch (no lunch ends past the deadline), LU-6 past the deadline -> home"));
+            cells.Add(new CustodyCell(CustodyState.DeckSeat, CustodyEvent.LodgeRemoved, CustodyOutcome.Untouched, "host: Decide; the home lodge gone, the lunch goes on, the end path's lap rules send it home (LD-9)"));
+            cells.Add(new CustodyCell(CustodyState.DeckSeat, CustodyEvent.CitizenGone, CustodyOutcome.Drop, Lunch + ": RiderLive drops it, the lunch job removes the entry (citizen gone, LB-1)"));
+            cells.Add(new CustodyCell(CustodyState.DeckSeat, CustodyEvent.SaveLoad, CustodyOutcome.Reroute, Lunch + " step 6: save at lunch, reload: adopted and ended, buffers back within 64 frames, seat count constant"));
+            cells.Add(new CustodyCell(CustodyState.DeckSeat, CustodyEvent.ModlessLoad, CustodyOutcome.EngineLimit, "engine limit: placeholders (G-U); 1.0.6 heals and deletes the marked seat"));
+            cells.Add(new CustodyCell(CustodyState.DeckSeat, CustodyEvent.ForeignCart, CustodyOutcome.Untouched, "host: Decide; an ownerless hidden seat, no vanilla ride system reads it"));
             return cells.ToArray();
         }
 

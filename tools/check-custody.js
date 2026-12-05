@@ -14,6 +14,9 @@
 // 3 lines above (skip a lane whose bound already loses), or carries "// LANEBOUND-OK: <reason>". The release pick walked ~1,000 base-ring
 // lanes per release without it: the ~7 ms and ~28 ms skier spikes (WAVE1-MERGE 5.11).
 // Rule GROUPCUT (T335): see checkGroupCut below.
+// Rule LUNCHWRITE (1.1 T351a, T351-DESIGN section 5.1): SkiDayLunchShareSystem is the only writer of our lodges' LocationVisitor buffers.
+// Anywhere else (mod and bridge) a writable LocationVisitor lookup, type handle or buffer, or a new entry, is a finding. A second writer
+// would race the lunch job (its own handle) and would break the one rule per entry (a mod-made entry is removed by the mod).
 // (The SPARE-OK rule on `new SkiCustodyVehicle(` is tools/check-spare-rule.js, SPARERULE.)
 // Heuristic by identifier names (a grep, not a type check): name a creature variable after what it is. --self-test runs the rules on
 // fixed lines.
@@ -170,6 +173,28 @@ function checkGroupCut(file, text) {
   return out;
 }
 
+const lunchOwner = "SkiDayLunchShareSystem";
+const lunchWrites = [
+  /\bGetBufferLookup\s*<\s*(Game\.Buildings\.)?LocationVisitor\s*>\s*\(\s*(false)?\s*\)/,         // writable lookup (the default is writable)
+  /\bGetBufferTypeHandle\s*<\s*(Game\.Buildings\.)?LocationVisitor\s*>\s*\(\s*(false)?\s*\)/,
+  /\bGetBuffer\s*<\s*(Game\.Buildings\.)?LocationVisitor\s*>\s*\([^,()]*(\([^()]*\))?[^,()]*(,\s*false\s*)?\)/,   // EntityManager: no "true"
+  /\b(AddBuffer|SetBuffer|AppendToBuffer)\s*<\s*(Game\.Buildings\.)?LocationVisitor\s*>/,
+  /\bnew\s+(Game\.Buildings\.)?LocationVisitor\b/,
+];
+function checkLunchWrite(file, text) {
+  const out = [];
+  if (path.basename(file).split(".")[0] === lunchOwner)
+    return out;
+  text.split(/\r?\n/).forEach((line, i) => {
+    if (line.trim().startsWith("//"))
+      return;
+    const code = line.replace(/\/\/.*$/, "");
+    if (lunchWrites.some(re => re.test(code)))
+      out.push(`LUNCHWRITE ${file}:${i + 1}: a LocationVisitor write outside ${lunchOwner} (the one writer of our lodges' buffers): ${line.trim()}`);
+  });
+  return out;
+}
+
 const curveWalk = /\bNearestOnCubic\s*\(/;
 const curveDef = /\bstatic\s+float3\s+NearestOnCubic\s*\(/;
 const laneBound = /\bLowerBoundXZ\s*\(/;
@@ -277,8 +302,28 @@ if (process.argv.includes("--self-test")) {
     const got = checkGroupCut("X.cs", text).length;
     if (got !== want) { console.error(`check-custody self-test (group cut): ${JSON.stringify(text)}: ${got} findings, want ${want}`); bad++; }
   }
+  const lunchCases = [
+    ["X.cs", "m_Visitors = GetBufferLookup<LocationVisitor>(false);", 1],
+    ["X.cs", "m_Visitors = GetBufferLookup<Game.Buildings.LocationVisitor>();", 1],
+    ["X.cs", "m_Visitors = GetBufferLookup<LocationVisitor>(true);", 0],
+    ["X.cs", "var h = GetBufferTypeHandle<LocationVisitor>(false);", 1],
+    ["X.cs", "var h = GetBufferTypeHandle<LocationVisitor>(true);", 0],
+    ["X.cs", "DynamicBuffer<LocationVisitor> b = em.GetBuffer<LocationVisitor>(lodge);", 1],
+    ["X.cs", "DynamicBuffer<LocationVisitor> b = em.GetBuffer<LocationVisitor>(PosOf(lodge));", 1],
+    ["X.cs", "DynamicBuffer<LocationVisitor> b = em.GetBuffer<LocationVisitor>(lodge, false);", 1],
+    ["X.cs", "DynamicBuffer<LocationVisitor> b = em.GetBuffer<LocationVisitor>(lodge, true);", 0],
+    ["X.cs", "Commands.AppendToBuffer<LocationVisitor>(lodge, v);", 1],
+    ["X.cs", "buf.Add(new LocationVisitor { m_Visitor = c });", 1],
+    ["X.cs", "// buf.Add(new LocationVisitor { m_Visitor = c });", 0],
+    ["SkiDayLunchShareSystem.cs", "buf.Add(new LocationVisitor { m_Visitor = c });", 0],
+    ["SkiDayLunchShareSystem.cs", "m_VisitorLookup = GetBufferLookup<LocationVisitor>(false);", 0],
+  ];
+  for (const [f, line, want] of lunchCases) {
+    const got = checkLunchWrite(f, line).length;
+    if (got !== want) { console.error(`check-custody self-test (lunch write): '${line}' in ${f}: ${got} findings, want ${want}`); bad++; }
+  }
   if (bad) process.exit(1);
-  console.log(`check-custody self-test: PASS (${cases.length + resetCases.length + laneCases.length + seatCases.length + boundCases.length + groupCases.length} cases)`);
+  console.log(`check-custody self-test: PASS (${cases.length + resetCases.length + laneCases.length + seatCases.length + boundCases.length + groupCases.length + lunchCases.length} cases)`);
   process.exit(0);
 }
 
@@ -288,17 +333,18 @@ for (const file of files) {
   const text = fs.readFileSync(file, "utf8");
   failures.push(...check(path.relative(root, file), text), ...checkReset(path.relative(root, file), text),
                 ...checkLaneObject(path.relative(root, file), text), ...checkSeat(path.relative(root, file), text),
-                ...checkLaneBound(path.relative(root, file), text), ...checkGroupCut(path.relative(root, file), text));
+                ...checkLaneBound(path.relative(root, file), text), ...checkGroupCut(path.relative(root, file), text),
+                ...checkLunchWrite(path.relative(root, file), text));
 }
 const bridgeRoot = path.join(__dirname, "testbridge");
 const bridgeFiles = fs.existsSync(bridgeRoot) ? walk(bridgeRoot, []) : [];
 for (const file of bridgeFiles) {
   const rel = path.relative(path.join(__dirname, ".."), file), text = fs.readFileSync(file, "utf8");
-  failures.push(...checkLaneObject(rel, text), ...checkSeat(rel, text), ...checkGroupCut(rel, text));
+  failures.push(...checkLaneObject(rel, text), ...checkSeat(rel, text), ...checkGroupCut(rel, text), ...checkLunchWrite(rel, text));
 }
 if (failures.length) {
   console.error("check-custody: FAIL\n  " + failures.join("\n  "));
   process.exit(1);
 }
 console.log(`check-custody: PASS (${files.length} mod + ${bridgeFiles.length} bridge files; creature deletes only in ${[...owners].join(" / ")}; ` +
-            `every release resets the walker; every placement leaves its old lane; every seat clears Disembarking and skips walking groups; every curve walk is bound-pruned; vanilla groups are cut only in DissolveGroup)`);
+            `every release resets the walker; every placement leaves its old lane; every seat clears Disembarking and skips walking groups; every curve walk is bound-pruned; vanilla groups are cut only in DissolveGroup; LocationVisitor written only in ${lunchOwner})`);

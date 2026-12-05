@@ -134,6 +134,7 @@ namespace LiftBatch
             LiftRiderTests.Run(Check);
             LiftDayTests.Run(Check);
             PartyTests.Run(Check);
+            LunchTests.Run(Check);
             SkiCarrierTests.Run(Check);
             foreach (string line in SkiCarrierTests.Report)
                 Console.WriteLine("SKI   " + line);

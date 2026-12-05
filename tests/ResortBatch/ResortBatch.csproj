@@ -104,6 +104,9 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiChirpRules.cs" Link="SkiChirpRules.cs" />
     <Compile Include="ParkingTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiDayRules.cs" Link="SkiDayRules.cs" />
+    <!-- 1.1 T351a: the lunch job's rule per LocationVisitor entry (LB-1..LB-6; pure: System + Unity.Mathematics). -->
+    <Compile Include="LunchBufferTests.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiLunchRules.cs" Link="SkiLunchRules.cs" />
     <!-- 1.0.3 R3-B: the destination pass and the pass sale window (pure: Unity.Mathematics + SkiMoneyRules). -->
     <Compile Include="PassRulesTests.cs" />
     <Compile Include="DistrictCoverTests.cs" />

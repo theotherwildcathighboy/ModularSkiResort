@@ -65,6 +65,9 @@
     <!-- Families on the lifts (T335): the census reasons, the dissolve plan, the party line, seats, regroup, cache, rebuild (PT-1..PT-7, PT-D). -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiPartyRules.cs" Link="SkiPartyRules.cs" />
     <Compile Include="PartyTests.cs" />
+    <!-- The skier lunch break (1.1 T351a): links, timing, seats, the party memo, the end, the off plan (LU-1..LU-8). -->
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiLunchRules.cs" Link="SkiLunchRules.cs" />
+    <Compile Include="LunchTests.cs" />
     <!-- The ski carriers' pure rules (1.1 S1a): the spine seam, ability lines, lean, the time budget (SC-1..SC-11, SC-P). GroomerCenterline
          makes real spines from synthetic run outlines for the inside-the-width test. ISpineSource is T2a's file (wave-1 merge 5), whose
          PolylineSpine reads TrailRules' arc table (TrailRules reads SlopeBand, the run fees and the score). -->
