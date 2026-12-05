@@ -687,9 +687,9 @@ namespace SkiResortMod.Systems
                     track: 0.14f);
         }
 
-        /// <summary>T352e review: which emblem the cartouche draws, one constant until the choice is made. 0: the ski mountain's silhouette as a
+        /// <summary>T352e review: which emblem the cartouche draws. Default 1 (the line drawing), chosen over the weekend. 0: the ski mountain's silhouette as a
         /// solid in the accent ink. 1: the same outline as a fine line over a light fill. (A field, so the host's renders can pick either.)</summary>
-        public static int EmblemStyle = 0;
+        public static int EmblemStyle = 1;
 
         /// <summary>The ski mountain's own top outline in the painting, per bin: the highest row of terrain the resort itself covers (the main
         /// height grid, not the distant backdrop; h = none in the bin). Pure: the export (the paint thread, before Depth is released) and the

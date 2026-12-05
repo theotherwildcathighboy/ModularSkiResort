@@ -232,8 +232,8 @@ namespace PanoramaBatch
         /// and commands (PosterPaint over the game's fonts), the PNG.</summary>
         public static Result Render(Scene scene, HItems<byte> font, int choice, bool labels, int screenW, int screenH, string outPath, bool eu = false)
         {
-            if (Environment.GetEnvironmentVariable("PT_EMBLEM") == "1")
-                PosterRules.EmblemStyle = 1;   // T352e review: the line-drawing emblem
+            if (Environment.GetEnvironmentVariable("PT_EMBLEM") == "0")
+                PosterRules.EmblemStyle = 0;   // T352e review: the solid emblem (the default is the line drawing)
             var r = new Result();
             PosterRules.Facts fx = choice == PosterRules.SizePoster && labels ? FactsOf(scene, Field.Of(scene.Main, scene.Back), out _, out _) : null;
             PosterRules.Size size = PosterRules.SizeOf(choice, screenW, screenH, labels, fx != null ? PosterRules.BandHeight(fx) : PosterRules.PosterBandH);
