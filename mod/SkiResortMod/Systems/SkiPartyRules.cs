@@ -10,8 +10,10 @@
 //              the carrier takes an empty carrier and the rest the next one, solos fill the seats a party leaves (a singles line).
 //   regroup    a party boards when every member in custody is ready in this line, or after RegroupMaxFrames (then it splits for good).
 //   skiing     party deadline, skill and speed are the members' minimum; one route pick per party and place (CacheHit).
-//   load       parties are rebuilt from day riders of one household at one lodge (GroupByHousehold).
-// tests/LiftBatch PartyTests (PT-1..PT-7, PT-D). Pure file: System and Unity.Mathematics only.
+//   load       parties are rebuilt from day riders of one household at one lodge (GroupByHousehold); a skier of the save joins its
+//              household at its next line (Rejoin).
+//   off        families switched off (bridge rider parties): no wait, no rebuild, no rejoin (T350).
+// tests/LiftBatch PartyTests (PT-1..PT-7, PT-D, T350-*). Pure file: System and Unity.Mathematics only.
 
 using System.Collections.Generic;
 using Unity.Mathematics;
@@ -34,6 +36,13 @@ namespace SkiResortMod.Systems
 
     /// <summary>The regroup answer for a party in a line.</summary>
     public enum RegroupDecision : byte { Board = 0, Wait = 1, Split = 2 }
+
+    /// <summary>Who of its household a skier of the save finds in custody when it comes back into a line (Rejoin). ReturnedSkier: another
+    /// skier of the save, back in a line. SaveRider: a member that was in a line or on a chair at the load (or one skiing now).</summary>
+    public enum RejoinPartner : byte { None = 0, ReturnedSkier = 1, SaveRider = 2 }
+
+    /// <summary>The rejoin answer: nothing, join the household's party, or form a new party with the partner.</summary>
+    public enum RejoinAction : byte { None = 0, Join = 1, Form = 2 }
 
     /// <summary>Why a dissolve is refused (PlanDissolve). None: the plan is complete.</summary>
     public enum DissolveRefusal : byte { None = 0, TooFew = 1, Gone = 2, Pet = 3, BrokenRecord = 4, TripSource = 5, NoLeaderBuffer = 6 }
@@ -196,14 +205,29 @@ namespace SkiResortMod.Systems
 
         /// <summary>A party in a line: board when every member in custody is ready here; wait while some are elsewhere and the wait since
         /// <paramref name="waitSince"/> is under RegroupMaxFrames; after that the members here board and the party splits (Split). Gone
-        /// members are dropped by the caller before (they no longer count). Nobody ready here: wait.</summary>
-        public static RegroupDecision Regroup(int readyHere, int elsewhere, uint waitSince, uint now)
+        /// members are dropped by the caller before (they no longer count). Nobody ready here: wait. Families switched off
+        /// (<paramref name="partiesOn"/> false, bridge rider parties): board at once, never a wait or a timeout (T350: slot 2 S0's 4
+        /// timeouts were all on parties a load had rebuilt before the switch).</summary>
+        public static RegroupDecision Regroup(int readyHere, int elsewhere, uint waitSince, uint now, bool partiesOn)
         {
+            if (!partiesOn)
+                return RegroupDecision.Board;
             if (readyHere <= 0)
                 return RegroupDecision.Wait;
             if (elsewhere <= 0)
                 return RegroupDecision.Board;
             return (int)(now - waitSince) >= (int)RegroupMaxFrames ? RegroupDecision.Split : RegroupDecision.Wait;
+        }
+
+        /// <summary>The regroup wait one party waited for its members (the regroupWaitP95 sample, T350): the frames since
+        /// <paramref name="waitSince"/>, at most RegroupMaxFrames. At the cap the wait for the members ends (Split); the frames until the
+        /// next boarding check finds a carrier are the line's carrier wait, the same for a solo, not the family's (slot 2 sampled 5484 = the
+        /// cap + 23). A stale wait (the members waiting left the line and came back hours later) also counts as the cap; a stamp after
+        /// <paramref name="now"/> counts 0 (wrap-safe).</summary>
+        public static uint WaitSample(uint waitSince, uint now)
+        {
+            int d = (int)(now - waitSince);
+            return d <= 0 ? 0u : math.min((uint)d, RegroupMaxFrames);
         }
 
         /// <summary>Counts the members by place (Regroup's inputs).</summary>
@@ -228,9 +252,15 @@ namespace SkiResortMod.Systems
 
         /// <summary>Parties rebuilt at a load (no saved data): day riders of one household at one lodge form one party. Writes a party
         /// ordinal per rider into <paramref name="partyOut"/> (0 = none: not a day rider, or alone of its household at that lodge; 1.. per
-        /// party in order of first member). Returns the parties formed.</summary>
-        public static int GroupByHousehold(IReadOnlyList<(int Household, int Lodge, bool Day)> riders, int[] partyOut)
+        /// party in order of first member). Returns the parties formed. Families switched off: none (T350).</summary>
+        public static int GroupByHousehold(IReadOnlyList<(int Household, int Lodge, bool Day)> riders, int[] partyOut, bool partiesOn)
         {
+            if (!partiesOn)
+            {
+                for (int i = 0; i < riders.Count; i++)
+                    partyOut[i] = 0;
+                return 0;
+            }
             var count = new Dictionary<(int, int), int>();
             for (int i = 0; i < riders.Count; i++)
                 if (riders[i].Day && riders[i].Household != 0)
@@ -253,6 +283,20 @@ namespace SkiResortMod.Systems
                 partyOut[i] = id;
             }
             return next;
+        }
+
+        /// <summary>A skier on a run at the save comes back into a line (T335 step 5, T350): it joins its household's party at its lodge
+        /// (<paramref name="partyAtLodge"/>), else forms one with <paramref name="partner"/>, another member of its household from the save
+        /// still in custody with no party: a skier of the save back in a line, or a rider of the save (in a line or on a chair at the load,
+        /// or skiing now). Before T350 only the returned skier counted: the rebuild leaves a family's lone chair member partyless, so a
+        /// two-member family split between a chair and a run never came together again. Families off or household unknown: none.</summary>
+        public static RejoinAction Rejoin(bool partiesOn, bool householdKnown, bool partyAtLodge, RejoinPartner partner)
+        {
+            if (!partiesOn || !householdKnown)
+                return RejoinAction.None;
+            if (partyAtLodge)
+                return RejoinAction.Join;
+            return partner != RejoinPartner.None ? RejoinAction.Form : RejoinAction.None;
         }
 
         // ------------------------------------------------------------ closing (PT-7)

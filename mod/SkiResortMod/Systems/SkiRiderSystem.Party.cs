@@ -323,6 +323,11 @@ namespace SkiResortMod.Systems
         {
             if (!m_InGame || m_Disabled || !Live(anyMember) || !Live(baseStation) || !m_BaseLoop.ContainsKey(baseStation))
                 return 0;
+            if (!m_PartiesOn)
+            {
+                Mod.Log.Info("Riders [dev]: groupline refused: families are switched off (rider parties {on:false})");
+                return 0;   // T350: no party exists while off
+            }
             EntityManager em = EntityManager;
             Entity leader = GroupLeaderOf(em, anyMember);
             if (!GroupMembersOf(leader) || m_GroupMembers.Count < 2)
@@ -367,11 +372,28 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Dev seam (bridge rider parties): on = the intercept takes families (T335), off = groups walk on (the A/B and the step 0
-        /// baseline on the same build). Returns the new value.</summary>
+        /// baseline on the same build). T350: off also ends every party in custody (its members ride on as solos: no regroup wait, no
+        /// timeout, a member waiting to go home goes now), and while off no party is rebuilt at a load or rejoined. Slot 2 S0 switched off
+        /// after the load had rebuilt 8 parties; those kept regrouping (5 waits, 4 timeouts). Returns the new value.</summary>
         public bool DevParties(bool on)
         {
+            int ended = 0, members = 0;
+            if (!on)
+            {
+                m_PartyScratch.Clear();
+                m_PartyScratch.AddRange(m_Parties.Values);
+                foreach (Party p in m_PartyScratch)
+                {
+                    members += p.Members.Count;
+                    p.Waiting = p.HomeWait = false;   // ended, not sampled: a wait the switch cut is no regroup wait
+                    EndParty(p);
+                    ended++;
+                }
+            }
             m_PartiesOn = on;
-            Mod.Log.Info($"Riders [dev]: families at the intercept {(on ? "taken as parties" : "passed over (baseline)")}");
+            Mod.Log.Info($"Riders [dev]: families at the intercept {(on ? "taken as parties" : "passed over (baseline)")}" +
+                         (on ? "" : $"; {ended} famil{(ended == 1 ? "y" : "ies")} in custody ended ({members} members ride on solo), " +
+                                    "no family is rebuilt or rejoined at a load while off"));
             return on;
         }
 

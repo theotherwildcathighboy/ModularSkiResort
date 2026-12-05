@@ -55,6 +55,7 @@ namespace SkiResortMod.Systems
                 Base = Entity.Null, Lodge = lodge, Citizen = citizen, Deadline = DayDeadline(l.m_LastPossibleFrame), Day = true,
             };
             m_AdoptedSkiers.Add(creature);   // T335 step 5: it joins its household's party when it comes back into a line
+            NoteLoadSkier(creature);         // T350: and a later skier of its household finds it (SkiRiderSystem.PartyLine.cs)
         }
 
         /// <summary>Whether a noted skier still sits on a vehicle (a ski carrier): released by anyone, it no longer counts.</summary>

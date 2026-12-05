@@ -12,6 +12,14 @@
 // - PT-7 closing: one member's Leave -> the whole party leaves.
 // - PT-D the dissolve (risks 1 and 2): all or nothing (any refused member -> no write at all), every follower loses GroupMember and its
 //        path, the leader buffer cleared exactly once, never removed (the op does not exist), the leader keeps no GroupMember op.
+// T350 (test slot 2 section E, docs/research/1.1/TEST-SLOT-2-REPORT.md "T350 fixes"):
+// - T350-OFF  families switched off: no regroup wait and no timeout (Board at once), no party rebuilt at a load, no rejoin. Slot 2 S0
+//             logged 5 regroup waits / 4 timeouts with 0 families taken: all on the 8 parties the load had rebuilt before the switch.
+// - T350-WAIT a regroup wait sample is the wait for the members and ends at the cap: never over RegroupMaxFrames (slot 2: 5484 frames,
+//             the cap plus the frames to the next boarding check).
+// - T350-REJOIN a skier on a run at the save joins its household at the next line also when the other member was on a chair or in line
+//             at the save (a two-member family split between a chair and a run: the rebuild leaves the chair member alone, so before
+//             the fix the skier waited for another skier that never came).
 
 using System;
 using System.Collections.Generic;
@@ -34,7 +42,54 @@ namespace LiftBatch
             Pt6Rebuild();
             Pt7Closing();
             PtDDissolve();
+            T350Off();
+            T350Wait();
+            T350Rejoin();
             s_Check = null;
+        }
+
+        private static void T350Off()
+        {
+            const string W = "party/T350-OFF";
+            uint since = 1000;
+            // slot 2 S0: a party rebuilt at the load, one member ready in line, one elsewhere, families switched off after the load
+            s_Check(SkiPartyRules.Regroup(1, 1, since, since + 16, false) == RegroupDecision.Board, W, "off: a member elsewhere -> board at once (no wait)");
+            s_Check(SkiPartyRules.Regroup(1, 1, since, since + 5484, false) == RegroupDecision.Board, W, "off: past the cap -> board, never a timeout");
+            s_Check(SkiPartyRules.Regroup(1, 1, since, since + 16, true) == RegroupDecision.Wait, W, "on: unchanged (wait under the cap)");
+            var riders = new List<(int, int, bool)> { (7, 1, true), (7, 1, true), (8, 2, true), (8, 2, true) };
+            var party = new int[riders.Count];
+            int n = SkiPartyRules.GroupByHousehold(riders, party, false);
+            s_Check(n == 0 && party[0] == 0 && party[1] == 0 && party[2] == 0 && party[3] == 0, W, $"off: no party rebuilt at a load ({n})");
+            s_Check(SkiPartyRules.GroupByHousehold(riders, party, true) == 2, W, "on: two households rebuilt (unchanged)");
+            s_Check(SkiPartyRules.Rejoin(false, true, true, RejoinPartner.SaveRider) == RejoinAction.None, W, "off: no rejoin into a party");
+        }
+
+        private static void T350Wait()
+        {
+            const string W = "party/T350-WAIT";
+            uint since = 1000;
+            uint cap = SkiPartyRules.RegroupMaxFrames;
+            s_Check(SkiPartyRules.WaitSample(since, since + 5484) == cap, W, $"slot 2's 5484-frame sample counts as the cap ({SkiPartyRules.WaitSample(since, since + 5484)})");
+            s_Check(SkiPartyRules.WaitSample(since, since + 40000) == cap, W, "a stale wait (members gone for hours) counts as the cap");
+            s_Check(SkiPartyRules.WaitSample(since, since + 300) == 300, W, "a short wait counts as it is");
+            s_Check(SkiPartyRules.WaitSample(uint.MaxValue - 10, 20) == 31, W, "wrap-safe");
+            s_Check(SkiPartyRules.WaitSample(2000, 1000) == 0, W, "a stamp after now (a stale party across a load) counts 0");
+        }
+
+        private static void T350Rejoin()
+        {
+            const string W = "party/T350-REJOIN";
+            // slot 2 census: every family was two members. Member A on a chair at the save, member B skiing a run.
+            var atLoad = new List<(int, int, bool)> { (7, 1, true), (9, 1, true) };   // A (household 7) and an unrelated rider
+            var party = new int[atLoad.Count];
+            s_Check(SkiPartyRules.GroupByHousehold(atLoad, party, true) == 0 && party[0] == 0, W, "the rebuild leaves A alone (one table rider of household 7)");
+            // B comes back into a line: no party at its lodge, its partner A is a save rider in custody
+            s_Check(SkiPartyRules.Rejoin(true, true, false, RejoinPartner.SaveRider) == RejoinAction.Form, W,
+                    "B forms a party with A, the chair rider of the save (before the fix: none, B waited for another skier)");
+            s_Check(SkiPartyRules.Rejoin(true, true, false, RejoinPartner.ReturnedSkier) == RejoinAction.Form, W, "two skiers of the save: the second forms it");
+            s_Check(SkiPartyRules.Rejoin(true, true, true, RejoinPartner.None) == RejoinAction.Join, W, "a rebuilt party at its lodge: join");
+            s_Check(SkiPartyRules.Rejoin(true, true, false, RejoinPartner.None) == RejoinAction.None, W, "nobody of its household in custody: none");
+            s_Check(SkiPartyRules.Rejoin(true, false, true, RejoinPartner.SaveRider) == RejoinAction.None, W, "household unknown: none");
         }
 
         private struct Entry
@@ -129,17 +184,17 @@ namespace LiftBatch
         {
             const string W = "party/PT-4";
             uint since = 1000;
-            s_Check(SkiPartyRules.Regroup(3, 0, since, since + 10) == RegroupDecision.Board, W, "all present -> board");
-            s_Check(SkiPartyRules.Regroup(2, 1, since, since + SkiPartyRules.RegroupMaxFrames - 1) == RegroupDecision.Wait, W, "member elsewhere, under the cap -> wait");
-            s_Check(SkiPartyRules.Regroup(2, 1, since, since + SkiPartyRules.RegroupMaxFrames) == RegroupDecision.Split, W, "at the cap -> split");
-            s_Check(SkiPartyRules.Regroup(0, 2, since, since + 99999) == RegroupDecision.Wait, W, "nobody here -> nothing to board");
+            s_Check(SkiPartyRules.Regroup(3, 0, since, since + 10, true) == RegroupDecision.Board, W, "all present -> board");
+            s_Check(SkiPartyRules.Regroup(2, 1, since, since + SkiPartyRules.RegroupMaxFrames - 1, true) == RegroupDecision.Wait, W, "member elsewhere, under the cap -> wait");
+            s_Check(SkiPartyRules.Regroup(2, 1, since, since + SkiPartyRules.RegroupMaxFrames, true) == RegroupDecision.Split, W, "at the cap -> split");
+            s_Check(SkiPartyRules.Regroup(0, 2, since, since + 99999, true) == RegroupDecision.Wait, W, "nobody here -> nothing to board");
             // a member out of custody: counted Gone, dropped by the caller, the rest boards
             var at = new List<MemberAt> { MemberAt.ReadyHere, MemberAt.Gone, MemberAt.ReadyHere };
             SkiPartyRules.CountMembers(at, out int here, out int elsewhere, out int gone);
             s_Check(here == 2 && elsewhere == 0 && gone == 1, W, "count by place");
-            s_Check(SkiPartyRules.Regroup(here, elsewhere, since, since + 5) == RegroupDecision.Board, W, "gone member dropped -> board");
+            s_Check(SkiPartyRules.Regroup(here, elsewhere, since, since + 5, true) == RegroupDecision.Board, W, "gone member dropped -> board");
             s_Check(SkiPartyRules.RegroupMaxFrames == 5461u, W, "the cap is half a game hour (owner call 5)");
-            s_Check(SkiPartyRules.Regroup(1, 1, uint.MaxValue - 100, 50) == RegroupDecision.Wait, W, "wrap-safe wait");
+            s_Check(SkiPartyRules.Regroup(1, 1, uint.MaxValue - 100, 50, true) == RegroupDecision.Wait, W, "wrap-safe wait");
         }
 
         private static void Pt5Cache()
@@ -164,7 +219,7 @@ namespace LiftBatch
                 (0, 1, true), (0, 1, true),                 // no household known -> none
             };
             var party = new int[riders.Count];
-            int n = SkiPartyRules.GroupByHousehold(riders, party);
+            int n = SkiPartyRules.GroupByHousehold(riders, party, true);
             s_Check(n == 2, W, $"two parties ({n})");
             s_Check(party[0] == party[1] && party[0] != 0 && party[2] == 0, W, "same household + lodge + day -> one party; another lodge alone -> none");
             s_Check(party[3] == 0 && party[4] == party[5] && party[4] != 0 && party[4] != party[0], W, "same household, another lodge -> another party");
