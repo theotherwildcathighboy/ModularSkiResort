@@ -89,7 +89,7 @@ namespace SkiResortMod.Systems
                 FileTemplate = Hub("TRAIL_MAP_EXPORT_FILE", "{NAME} trail map {DATE}"),
                 SummitText = m => summitFmt.Replace("{M}", DisplayUnits.HeightText(m, imperial)),
                 BaseText = m => baseFmt.Replace("{M}", DisplayUnits.HeightText(m, imperial)),
-                HeightText = m => HeightBoth(m, imperial),
+                HeightText = m => DisplayUnits.HeightText(m, imperial),
                 FontFolder = Path.Combine(UnityEngine.Application.dataPath, PosterRules.FontSubFolder),
                 OutFolder = Path.Combine(root, "Screenshots"),
             };
@@ -102,10 +102,6 @@ namespace SkiResortMod.Systems
             if (size == ExportSizePoster && labels)
                 order.Facts = FactsOf(area, imperial, eu);
         }
-
-        /// <summary>A height in the player's unit with the other one after it: "2,345 m (7,694 ft)" (a printed map reads both).</summary>
-        private static string HeightBoth(float m, bool imperial) =>
-            $"{DisplayUnits.HeightText(m, imperial)} ({DisplayUnits.HeightText(m, !imperial)})";
 
         /// <summary>The band's facts: the hub frame's stats (hubRules mountainFacts: pistes are the trails that are not cat tracks,
         /// snowmaking = the share of their area with guns, lit trails, lifts that run), the area row (ratings, capacity, lodges), the map
@@ -163,9 +159,9 @@ namespace SkiResortMod.Systems
             var inv = System.Globalization.CultureInfo.InvariantCulture;
             string[] values =
             {
-                !float.IsNaN(m_MapTopM) ? HeightBoth(m_MapTopM, imperial) : dash,
-                !float.IsNaN(m_MapLowM) ? HeightBoth(m_MapLowM, imperial) : dash,
-                !float.IsNaN(m_MapTopM) && !float.IsNaN(m_MapLowM) ? HeightBoth(m_MapTopM - m_MapLowM, imperial) : dash,
+                !float.IsNaN(m_MapTopM) ? DisplayUnits.HeightText(m_MapTopM, imperial) : dash,
+                !float.IsNaN(m_MapLowM) ? DisplayUnits.HeightText(m_MapLowM, imperial) : dash,
+                !float.IsNaN(m_MapTopM) && !float.IsNaN(m_MapLowM) ? DisplayUnits.HeightText(m_MapTopM - m_MapLowM, imperial) : dash,
                 longest >= 0f ? DisplayUnits.LengthText(longest, imperial) : dash,
                 pistes.ToString("#,0", inv),
                 lifts.ToString("#,0", inv),

@@ -6,8 +6,10 @@
 // Placement: the in-game panorama's rules (trailMapRules.ts panoLabels) in picture px with measured text: lift names first (flat beside a
 // visible stretch, the upper side first), then trail names by their longest visible open stretch (straight along it, never steeper than
 // MaxAngle, else flat beside a visible point), then the summit and base elevations. Every name keeps off the names placed before it, the
-// picture's edge and the reserved boxes (compass, title plate); a spot off every visible lift line is tried before one that crosses it.
-// Each box is a chain of discs along its axis (a turned box needs no polygon test). A name with no free spot is dropped (counted).
+// picture's edge, the lift ends (the station marks) and the reserved boxes (compass, title plate); each box is a chain of discs along its
+// axis for that test. A spot whose exact box (turned) crosses no visible lift line is tried first: a trail name on one line, then a long
+// name wrapped on two lines (flat), then the lift-crossing spots as the last resort. A name with no free spot is dropped (counted).
+// An elevation point next to a lift end (the summit is often the top station) carries its mark inside its label, not on the station.
 
 using Unity.Mathematics;
 
@@ -45,8 +47,9 @@ namespace SkiResortMod.Systems
         private PosterFaces m_Faces;
 
         public const int KindTrail = 0, KindLift = 1, KindSpot = 2;
-        /// <summary>Floats per placed label: kind, index, cx, cy, w, h, angle, text width.</summary>
-        public const int PlacedStride = 8;
+        /// <summary>Floats per placed label: kind, index, cx, cy, w, h, angle, text width, split (a trail name: the code points on its first
+        /// line, 0 = one line; an elevation: 1 = its mark drawn inside the label).</summary>
+        public const int PlacedStride = 9;
         /// <summary>The keep-clear radius around a lift end, in name heights (the station mark is about 0.6 name heights across).</summary>
         public const float StationShare = 0.75f;
 
@@ -122,12 +125,15 @@ namespace SkiResortMod.Systems
 
         /// <summary>Draws a string: its glyphs into a local bitmap (pad px around), the halo, the blit centered at <paramref name="center"/>
         /// turned by <paramref name="angle"/>.</summary>
-        private void DrawString(int slot, int weight, float px, float track, float2 center, float angle, float3 ink, float halo, float haloAlpha)
+        private void DrawString(int slot, int weight, float px, float track, float2 center, float angle, float3 ink, float halo, float haloAlpha) =>
+            DrawRange(First(slot), Count(slot), weight, px, track, center, angle, ink, halo, haloAlpha);
+
+        /// <summary>DrawString for code points first .. first + n - 1 of the text (one line of a wrapped name).</summary>
+        private void DrawRange(int first, int n, int weight, float px, float track, float2 center, float angle, float3 ink, float halo, float haloAlpha)
         {
-            int n = Count(slot);
             if (n <= 0)
                 return;
-            float w = PosterText.Measure(ref Font, m_Faces, weight, ref Text, First(slot), n, px, track, out int miss);
+            float w = PosterText.Measure(ref Font, m_Faces, weight, ref Text, first, n, px, track, out int miss);
             if (miss > 0)
                 Out.Set(2, Out.Get(2) + miss);
             if (w <= 0f)
@@ -139,7 +145,7 @@ namespace SkiResortMod.Systems
             // the baseline so the bitmap's center is the line's center (between the cap top and the baseline, as the box)
             float cap = PosterText.CapPx(m_Faces, weight, px);
             float baseline = lh * 0.5f + cap * 0.5f;
-            PosterText.TextSegs(ref Font, m_Faces, weight, ref Text, First(slot), n, px, track, new float2(pad, baseline), ref Segs, ref Pts);
+            PosterText.TextSegs(ref Font, m_Faces, weight, ref Text, first, n, px, track, new float2(pad, baseline), ref Segs, ref Pts);
             PosterText.Fill(ref Segs, ref Cov, lw, lh);
             if (halo > 0f)
                 PosterText.Halo(ref Cov, ref Hal, lw, lh, halo);
@@ -244,17 +250,49 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        private bool OnLift(float x, float y, float r)
+        /// <summary>Does a segment (box frame: a, b) cross the box [-hw, hw] x [-hh, hh]? Liang-Barsky clipping.</summary>
+        public static bool SegmentInBox(float2 a, float2 b, float hw, float hh)
         {
+            float t0 = 0f, t1 = 1f;
+            float2 d = b - a;
+            for (int e = 0; e < 4; e++)
+            {
+                float pv = e == 0 ? -d.x : e == 1 ? d.x : e == 2 ? -d.y : d.y;
+                float qv = e == 0 ? a.x + hw : e == 1 ? hw - a.x : e == 2 ? a.y + hh : hh - a.y;
+                if (math.abs(pv) < 1e-6f)
+                {
+                    if (qv < 0f)
+                        return false;
+                    continue;
+                }
+                float t = qv / pv;
+                if (pv < 0f) t0 = math.max(t0, t);
+                else t1 = math.min(t1, t);
+                if (t0 > t1)
+                    return false;
+            }
+            return true;
+        }
+
+        /// <summary>Does the box (center, w x h, turned by angle degrees) cross a visible lift line?</summary>
+        private bool BoxOnLift(float cx, float cy, float w, float h, float angle)
+        {
+            float a = math.radians(angle);
+            float2 u = new float2(math.cos(a), math.sin(a)), v = new float2(-u.y, u.x), c = new float2(cx, cy);
             for (int k = 0; k + 3 < LiftSegs.Count; k += 4)
-                if (TrailMapRules.DistanceToSegment(new float2(x, y), new float2(LiftSegs.Get(k), LiftSegs.Get(k + 1)), new float2(LiftSegs.Get(k + 2), LiftSegs.Get(k + 3))) < r)
+            {
+                float2 p = new float2(LiftSegs.Get(k), LiftSegs.Get(k + 1)) - c, q = new float2(LiftSegs.Get(k + 2), LiftSegs.Get(k + 3)) - c;
+                if (SegmentInBox(new float2(math.dot(p, u), math.dot(p, v)), new float2(math.dot(q, u), math.dot(q, v)), w * 0.5f, h * 0.5f))
                     return true;
+            }
             return false;
         }
 
-        /// <summary>Tries a box: its discs free (and off the lift lines when <paramref name="clean"/>); placed when it fits.</summary>
-        private bool TryPut(int kind, int index, float cx, float cy, float w, float h, float angle, float textW, bool clean)
+        /// <summary>Tries a box: its discs free (and its exact box off the lift lines when <paramref name="clean"/>); placed when it fits.</summary>
+        private bool TryPut(int kind, int index, float cx, float cy, float w, float h, float angle, float textW, bool clean, int split = 0)
         {
+            if (clean && BoxOnLift(cx, cy, w, h, angle))
+                return false;
             float r = h * 0.5f, span = math.max(0f, w - h);
             int n = math.max(1, (int)math.ceil(span / r) + 1);
             float a = math.radians(angle);
@@ -263,7 +301,7 @@ namespace SkiResortMod.Systems
             {
                 float t = n == 1 ? 0f : -span * 0.5f + k * span / (n - 1);
                 float2 p = new float2(cx, cy) + dir * t;
-                if (!Free(p.x, p.y, r) || (clean && OnLift(p.x, p.y, r)))
+                if (!Free(p.x, p.y, r))
                     return false;
             }
             for (int k = 0; k < n; k++)
@@ -282,6 +320,7 @@ namespace SkiResortMod.Systems
             Placed.Add(h);
             Placed.Add(angle);
             Placed.Add(textW);
+            Placed.Add(split);
             return true;
         }
 
@@ -441,7 +480,13 @@ namespace SkiResortMod.Systems
                         return true;
                 }
             }
-            // flat beside a visible point, the middle of the line first
+            return FlatBeside(at, index, w, h, tw, clean, 0);
+        }
+
+        /// <summary>A flat name beside a visible point of the line, the middle of the line first: right, left, above, below.</summary>
+        private bool FlatBeside(int at, int index, float w, float h, float tw, bool clean, int split)
+        {
+            int n = (int)Lines.Get(at + 2);
             int step = math.max(1, (int)math.ceil(n / (float)PosterRules.FlatTries));
             float gap = L.NamePx * 0.6f;
             for (int o = 0; o <= n; o += step)
@@ -451,10 +496,55 @@ namespace SkiResortMod.Systems
                     if (j < 0 || j >= n || (LineFlags(at, j) & PanoramaPasses.FlagVisible) == 0)
                         continue;
                     float2 p = LinePt(at, j);
-                    if (TryPut(KindTrail, index, p.x + gap + w * 0.5f, p.y, w, h, 0f, tw, clean) || TryPut(KindTrail, index, p.x - gap - w * 0.5f, p.y, w, h, 0f, tw, clean))
+                    if (TryPut(KindTrail, index, p.x + gap + w * 0.5f, p.y, w, h, 0f, tw, clean, split)
+                        || TryPut(KindTrail, index, p.x - gap - w * 0.5f, p.y, w, h, 0f, tw, clean, split)
+                        || TryPut(KindTrail, index, p.x, p.y - gap - h * 0.5f, w, h, 0f, tw, clean, split)
+                        || TryPut(KindTrail, index, p.x, p.y + gap + h * 0.5f, w, h, 0f, tw, clean, split))
                         return true;
                 }
             return false;
+        }
+
+        /// <summary>The height of a wrapped name's line (px).</summary>
+        private float WrapLineH => L.NamePx * 1.12f;
+
+        /// <summary>Where a name breaks into two lines: the space that makes the longer line shortest; the code points of the first line
+        /// (the space not drawn), 0 when the name has no inner space.</summary>
+        private int SplitOf(int slot, out float tw1, out float tw2)
+        {
+            int first = First(slot), n = Count(slot), best = 0;
+            tw1 = tw2 = 0f;
+            float bestW = float.MaxValue;
+            for (int i = 1; i < n - 1; i++)
+            {
+                if (Text.Get(first + i) != ' ')
+                    continue;
+                float a = PosterText.Measure(ref Font, m_Faces, PosterText.WeightBold, ref Text, first, i, L.NamePx, 0f, out _);
+                float b = PosterText.Measure(ref Font, m_Faces, PosterText.WeightBold, ref Text, first + i + 1, n - i - 1, L.NamePx, 0f, out _);
+                if (math.max(a, b) < bestW)
+                {
+                    bestW = math.max(a, b);
+                    best = i;
+                    tw1 = a;
+                    tw2 = b;
+                }
+            }
+            return best;
+        }
+
+        /// <summary>A name with no clean spot on one line, wrapped on two lines (flat, beside a visible point), clean spots only.</summary>
+        private bool TrailNameWrapped(int at, int index)
+        {
+            if ((int)Lines.Get(at + 2) < 2 || Count(TrailSlot + index) == 0)
+                return false;
+            int split = SplitOf(TrailSlot + index, out float tw1, out float tw2);
+            if (split <= 0)
+                return false;
+            int shape = index * 4 < Marks.Count ? (int)Marks.Get(index * 4) : PosterRules.MarkNone;
+            float mw = shape != PosterRules.MarkNone ? PosterRules.MarkWidth(shape, L.MarkPx) + L.GapPx : 0f;
+            float tw = math.max(tw1, tw2);
+            float w = tw + mw + 2f * L.PadPx, h = 2f * WrapLineH + L.PadPx;
+            return FlatBeside(at, index, w, h, tw, true, split);
         }
 
         private float LongestOpen(int at)
@@ -556,10 +646,11 @@ namespace SkiResortMod.Systems
                 if (!AnyVisible(at))
                     continue;
                 named++;
-                if (!TrailName(at, index, true))
+                if (!TrailName(at, index, true) && !TrailNameWrapped(at, index))
                     TrailName(at, index, false);
             }
-            // the elevations: the summit's above its point, the base's below, then the other side, right and left
+            // the elevations: the summit's above its point, the base's below, then the other side, right, left and the corners, nearer
+            // first; off the lift lines first (three rings clean, then two rings anywhere). A point at a lift end draws its mark inside the label (split 1), so the station stays clear.
             for (int i = 0; i + 4 < Spots.Count; i += 5)
             {
                 if (Spots.Get(i + 4) < 0.5f)
@@ -568,15 +659,23 @@ namespace SkiResortMod.Systems
                 int slot = kind == 0 ? SummitSlot : BaseSlot;
                 if (Count(slot) == 0)
                     continue;
-                float tw = Width(slot, PosterText.WeightBold, L.SpotPx, 0f);
-                float w = tw + 2f * L.PadPx, h = L.SpotPx * 1.2f + L.PadPx;
                 float x = Spots.Get(i + 1) * W / TrailMapRules.MapUnits, y = Spots.Get(i + 2) * PaintH / TrailMapRules.MapUnits;
-                float gapY = h * 0.5f + L.SpotPx * 0.55f, gapX = w * 0.5f + L.SpotPx * 0.7f;
-                float upY = y - gapY, downY = y + gapY;
-                float y1 = kind == 0 ? upY : downY, y2 = kind == 0 ? downY : upY;
-                if (!(TryPut(KindSpot, kind, x, y1, w, h, 0f, tw, false) || TryPut(KindSpot, kind, x, y2, w, h, 0f, tw, false)
-                      || TryPut(KindSpot, kind, x + gapX, y, w, h, 0f, tw, false) || TryPut(KindSpot, kind, x - gapX, y, w, h, 0f, tw, false)))
-                    continue;
+                int inline_ = AtLiftEnd(x, y) ? 1 : 0;
+                float tw = Width(slot, PosterText.WeightBold, L.SpotPx, 0f);
+                float w = tw + 2f * L.PadPx + inline_ * (SpotMarkPx * 2f + L.GapPx), h = L.SpotPx * 1.2f + L.PadPx;
+                bool done = false;
+                for (int pass = 0; pass < 2 && !done; pass++)
+                    for (int ring = 1; ring <= (pass == 0 ? 3 : 2) && !done; ring++)
+                    {
+                        float gapY = ring * (h * 0.5f + L.SpotPx * 0.55f), gapX = ring * (w * 0.5f + L.SpotPx * 0.7f);
+                        float first = kind == 0 ? -gapY : gapY;
+                        for (int c = 0; c < 8 && !done; c++)
+                        {
+                            float dx = c == 2 ? gapX : c == 3 ? -gapX : c >= 4 ? (c % 2 == 0 ? gapX : -gapX) : 0f;
+                            float dy = c == 0 ? first : c == 1 ? -first : c < 4 ? 0f : (c < 6 ? first : -first);
+                            done = TryPut(KindSpot, kind, x + dx, y + dy, w, h, 0f, tw, pass == 0, inline_);
+                        }
+                    }
             }
             int placedNames = 0;
             for (int k = 0; k + PlacedStride - 1 < Placed.Count; k += PlacedStride)
@@ -604,6 +703,7 @@ namespace SkiResortMod.Systems
                 int kind = (int)Placed.Get(k), index = (int)Placed.Get(k + 1);
                 float2 c = new float2(Placed.Get(k + 2), Placed.Get(k + 3));
                 float w = Placed.Get(k + 4), h = Placed.Get(k + 5), angle = Placed.Get(k + 6), tw = Placed.Get(k + 7);
+                int split = (int)Placed.Get(k + 8);
                 float a = math.radians(angle);
                 float2 ax = new float2(math.cos(a), math.sin(a));
                 if (kind == KindLift)
@@ -624,6 +724,19 @@ namespace SkiResortMod.Systems
                     float mw = shape != PosterRules.MarkNone ? PosterRules.MarkWidth(shape, L.MarkPx) : 0f;
                     float lead = shape != PosterRules.MarkNone ? mw + L.GapPx : 0f;
                     float left = -w * 0.5f + L.PadPx;
+                    if (split > 0)
+                    {
+                        // two flat lines, the mark beside the first
+                        int first = First(TrailSlot + index), n = Count(TrailSlot + index);
+                        float lh = WrapLineH;
+                        float w1 = PosterText.Measure(ref Font, m_Faces, PosterText.WeightBold, ref Text, first, split, L.NamePx, 0f, out _);
+                        float w2 = PosterText.Measure(ref Font, m_Faces, PosterText.WeightBold, ref Text, first + split + 1, n - split - 1, L.NamePx, 0f, out _);
+                        DrawRange(first, split, PosterText.WeightBold, L.NamePx, 0f, c + new float2(left + lead + w1 * 0.5f, -lh * 0.5f), 0f, InkColor, L.HaloPx, PosterRules.HaloAlpha);
+                        DrawRange(first + split + 1, n - split - 1, PosterText.WeightBold, L.NamePx, 0f, c + new float2(left + lead + w2 * 0.5f, lh * 0.5f), 0f, InkColor,
+                            L.HaloPx, PosterRules.HaloAlpha);
+                        DrawMark(shape, c + new float2(left + mw * 0.5f, -lh * 0.5f), L.MarkPx, mc, math.max(1f, L.MarkPx * 0.09f), 0f);
+                        continue;
+                    }
                     float2 markC = c + ax * (left + mw * 0.5f);
                     float2 textC = c + ax * (left + lead + tw * 0.5f);
                     DrawString(TrailSlot + index, PosterText.WeightBold, L.NamePx, 0f, textC, angle, InkColor, L.HaloPx, PosterRules.HaloAlpha);
@@ -632,23 +745,70 @@ namespace SkiResortMod.Systems
                 else
                 {
                     int slot = index == 0 ? SummitSlot : BaseSlot;
+                    if (split > 0)
+                    {
+                        // the mark inside the label, before the text (the point itself is a lift end: its station mark stays clear);
+                        // a white disc under the mark as the halo
+                        float lead = SpotMarkPx * 2f + L.GapPx;
+                        float2 mc = c + new float2(-w * 0.5f + L.PadPx + SpotMarkPx, 0f);
+                        Segs.Clear();
+                        PosterText.AddDisc(ref Segs, mc, SpotMarkPx + L.HaloPx);
+                        FillShapeAlpha(mc.x - SpotMarkPx - L.HaloPx, mc.y - SpotMarkPx - L.HaloPx, mc.x + SpotMarkPx + L.HaloPx, mc.y + SpotMarkPx + L.HaloPx,
+                            WhiteColor, PosterRules.HaloAlpha);
+                        SpotMark(index, mc);
+                        DrawString(slot, PosterText.WeightBold, L.SpotPx, 0f, c + new float2(-w * 0.5f + L.PadPx + lead + tw * 0.5f, 0f), 0f, InkColor, L.HaloPx,
+                            PosterRules.HaloAlpha);
+                        continue;
+                    }
                     DrawString(slot, PosterText.WeightBold, L.SpotPx, 0f, c, 0f, InkColor, L.HaloPx, PosterRules.HaloAlpha);
                 }
             }
-            // the elevation points: a small dark triangle at the summit, a dot at the base
+            // the elevation points: a small dark triangle at the summit, a dot at the base (at a lift end: inside the label instead)
             for (int i = 0; i + 4 < Spots.Count; i += 5)
             {
                 if (Spots.Get(i + 4) < 0.5f)
                     continue;
                 float x = Spots.Get(i + 1) * W / TrailMapRules.MapUnits, y = Spots.Get(i + 2) * PaintH / TrailMapRules.MapUnits;
-                float s = L.SpotPx * 0.42f;
-                Segs.Clear();
-                if ((int)Spots.Get(i) == 0)
-                    PosterText.AddPoly(ref Segs, new float2(x, y - s), new float2(x + s * 0.9f, y + s * 0.6f), new float2(x - s * 0.9f, y + s * 0.6f), new float2(x, y - s));
-                else
-                    PosterText.AddDisc(ref Segs, new float2(x, y), s * 0.55f);
-                FillShapeAlpha(x - s - 2f, y - s - 2f, x + s + 2f, y + s + 2f, InkColor, 1f);
+                if (AtLiftEnd(x, y))
+                    continue;
+                SpotMark((int)Spots.Get(i), new float2(x, y));
             }
+        }
+
+        /// <summary>The half size of an elevation mark (px).</summary>
+        private float SpotMarkPx => L.SpotPx * 0.42f;
+
+        private void SpotMark(int kind, float2 p)
+        {
+            float s = SpotMarkPx, x = p.x, y = p.y;
+            Segs.Clear();
+            if (kind == 0)
+                PosterText.AddPoly(ref Segs, new float2(x, y - s), new float2(x + s * 0.9f, y + s * 0.6f), new float2(x - s * 0.9f, y + s * 0.6f), new float2(x, y - s));
+            else
+                PosterText.AddDisc(ref Segs, new float2(x, y), s * 0.55f);
+            FillShapeAlpha(x - s - 2f, y - s - 2f, x + s + 2f, y + s + 2f, InkColor, 1f);
+        }
+
+        /// <summary>Is a point within a station's keep-clear radius of a visible lift end?</summary>
+        private bool AtLiftEnd(float x, float y)
+        {
+            float r = L.NamePx * StationShare + SpotMarkPx;
+            for (int at = 0; at + 2 < Lines.Count; at += 3 + 3 * (int)Lines.Get(at + 2))
+            {
+                if ((int)Lines.Get(at) != PanoramaPasses.LineLift)
+                    continue;
+                int n = (int)Lines.Get(at + 2);
+                for (int e = 0; e < 2 && n > 0; e++)
+                {
+                    int j = e == 0 ? 0 : n - 1;
+                    if ((LineFlags(at, j) & PanoramaPasses.FlagVisible) == 0)
+                        continue;
+                    float2 p = LinePt(at, j);
+                    if (math.distancesq(p, new float2(x, y)) < r * r)
+                        return true;
+                }
+            }
+            return false;
         }
 
         // ---- the commands ------------------------------------------------------------------------------------------------------------------------

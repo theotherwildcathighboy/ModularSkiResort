@@ -47,7 +47,9 @@ namespace SkiResortMod.Systems
 
         /// <summary>bindings.ts TRAIL_MAP_EXPORT_SIZE: the game window's size, or the 4096 x 2560 poster.</summary>
         public const int SizeScreen = 0, SizePoster = 1;
-        public const int PosterW = 4096, PosterH = 2560, PosterBandH = 660;
+        /// <summary>The poster, and its band's height: fitted to the band's content (BandHeight), between MinBandH and MaxBandH (the
+        /// painting takes the rest); PosterBandH without facts.</summary>
+        public const int PosterW = 4096, PosterH = 2560, PosterBandH = 480, MinBandH = 360, MaxBandH = 760;
         /// <summary>Screen: the window's pixels, the long side at most ScreenMaxSide, the short side at least ScreenMinSide (a tiny window
         /// still gives a usable picture); no window size known: 1920 x 1080.</summary>
         public const int ScreenMaxSide = 4096, ScreenMinSide = 720, ScreenFallbackW = 1920, ScreenFallbackH = 1080;
@@ -59,12 +61,12 @@ namespace SkiResortMod.Systems
             public bool Band => H > PaintH;
         }
 
-        /// <summary>The picture for a size choice. Poster with labels: 4096 x 1900 painting + the 660 px band; poster without labels: the
-        /// clean painting at 4096 x 2560. Screen: the window's size (clamped), no band.</summary>
-        public static Size SizeOf(int choice, int screenW, int screenH, bool labels)
+        /// <summary>The picture for a size choice. Poster with labels: the painting over the band (<paramref name="bandH"/> px, BandHeight
+        /// of the facts, clamped); poster without labels: the clean painting at 4096 x 2560. Screen: the window's size (clamped), no band.</summary>
+        public static Size SizeOf(int choice, int screenW, int screenH, bool labels, int bandH = PosterBandH)
         {
             if (choice == SizePoster)
-                return new Size { W = PosterW, PaintH = labels ? PosterH - PosterBandH : PosterH, H = PosterH };
+                return new Size { W = PosterW, PaintH = labels ? PosterH - math.clamp(bandH, MinBandH, MaxBandH) : PosterH, H = PosterH };
             int w = screenW, h = screenH;
             if (w < 16 || h < 16)
             {
@@ -296,27 +298,29 @@ namespace SkiResortMod.Systems
 
         // ---- the poster's band ------------------------------------------------------------------------------------------------------------------
 
-        /// <summary>The band's layout at width w (px; 4096 on the poster, everything scales with w / 4096): margin, the four columns' x and
-        /// width (title, stats, key, lifts).</summary>
+        /// <summary>The band's layout at width w (px; 4096 on the poster, everything scales with k = w / 4096): four even columns across
+        /// the full width between the margins (title, stats, key, lifts), the type sizes, and the lift table's plan (sub-columns, rows).
+        /// ContentH is the tallest column; the band is ContentH plus a margin above and below (BandHeight).</summary>
         public struct BandLayout
         {
-            public float K, Margin, Top, Bottom;
-            public float TitleX, TitleW, StatsX, StatsW, KeyX, KeyW, LiftsX, LiftsW;
-            public float SectionPx, ValuePx, LabelPx, BodyPx, TitlePx, SubtitlePx, RowH, ShareH;
+            public float K, Margin, Gutter, ColW;
+            public float TitleX, StatsX, KeyX, LiftsX;
+            public float SectionPx, ValuePx, LabelPx, BodyPx, TitlePx, SubtitlePx, RowH, ShareH, HeadH, StatRowH, StatGap, SubGap;
+            public float TitleH, StatsH, KeyH, LiftsH, ContentH;
+            public int LiftCols, LiftPerCol, LiftShown;
+            public bool LiftMore;
         }
 
-        public static BandLayout LayoutOf(int w, int paintH, int h)
+        /// <summary>The band's metrics at width w (no facts: positions and sizes only).</summary>
+        public static BandLayout MetricsOf(int w)
         {
             float k = w / (float)PosterW;
-            var b = new BandLayout { K = k, Margin = 48f * k, Top = paintH, Bottom = h };
+            var b = new BandLayout { K = k, Margin = 56f * k, Gutter = 72f * k };
+            b.ColW = (w - 2f * b.Margin - 3f * b.Gutter) / 4f;
             b.TitleX = b.Margin;
-            b.TitleW = 760f * k;
-            b.StatsX = b.TitleX + b.TitleW + b.Margin;
-            b.StatsW = 1000f * k;
-            b.KeyX = b.StatsX + b.StatsW + b.Margin;
-            b.KeyW = 700f * k;
-            b.LiftsX = b.KeyX + b.KeyW + b.Margin;
-            b.LiftsW = w - b.Margin - b.LiftsX;
+            b.StatsX = b.TitleX + b.ColW + b.Gutter;
+            b.KeyX = b.StatsX + b.ColW + b.Gutter;
+            b.LiftsX = b.KeyX + b.ColW + b.Gutter;
             b.SectionPx = 30f * k;
             b.ValuePx = 54f * k;
             b.LabelPx = 22f * k;
@@ -325,61 +329,105 @@ namespace SkiResortMod.Systems
             b.SubtitlePx = 42f * k;
             b.RowH = 42f * k;
             b.ShareH = 20f * k;
+            b.HeadH = b.SectionPx * 1.9f;                       // a section title and the space under it
+            b.StatRowH = b.ValuePx * 0.82f + b.LabelPx * 1.9f;  // a value over its small caps label
+            b.StatGap = 30f * k;
+            b.SubGap = 40f * k;
             return b;
         }
 
-        /// <summary>Rows of the lift table per sub-column for a band layout.</summary>
-        public static int LiftRowsPerColumn(BandLayout b)
+        /// <summary>Rows of the lift table under its title and header row in a column of height h.</summary>
+        private static int LiftRowsIn(BandLayout b, float h) => math.max(1, (int)math.floor((h - b.HeadH - b.RowH) / b.RowH + 1e-3f));
+
+        /// <summary>The band's layout for these facts: each column's height, the tallest one, and the lift table's plan. The lifts fit the
+        /// other columns' height first (one sub-column, then two), and only grow the band when even two sub-columns are too short; past
+        /// MaxBandH the last row says how many more lifts there are.</summary>
+        public static BandLayout PlanBand(Facts f, int w)
         {
-            float top = b.Top + b.Margin + b.SectionPx * 1.9f + b.RowH;   // the section title, then the header row
-            return math.max(1, (int)math.floor((b.Bottom - b.Margin - top) / b.RowH));
+            BandLayout b = MetricsOf(w);
+            b.TitleH = b.TitlePx * 0.78f + b.SubtitlePx * 1.45f + b.BodyPx * 2.2f + b.BodyPx * 0.3f;
+            b.StatsH = b.HeadH + b.ShareH + b.StatGap + 2f * b.StatRowH + b.StatGap * 0.8f;
+            b.KeyH = b.HeadH + b.RowH * (f.Key.Count + 1 + f.Services.Count);
+            float baseH = math.max(b.TitleH, math.max(b.StatsH, b.KeyH));
+            int n = f.Lifts.Count, perBase = LiftRowsIn(b, baseH);
+            if (n <= perBase)
+            {
+                b.LiftCols = 1;
+                b.LiftPerCol = math.max(1, n);
+            }
+            else if (n <= 2 * perBase)
+            {
+                b.LiftCols = 2;
+                b.LiftPerCol = (n + 1) / 2;
+            }
+            else
+            {
+                int perMax = LiftRowsIn(b, MaxBandH * b.K - 2f * b.Margin);
+                b.LiftCols = 2;
+                b.LiftPerCol = math.min((n + 1) / 2, perMax);
+            }
+            int capacity = b.LiftCols * b.LiftPerCol;
+            b.LiftMore = n > capacity;
+            b.LiftShown = b.LiftMore ? capacity - 1 : n;   // the last row says how many more
+            b.LiftsH = b.HeadH + b.RowH * (1 + b.LiftPerCol);
+            b.ContentH = math.max(baseH, b.LiftsH);
+            return b;
+        }
+
+        /// <summary>The poster band's height for these facts (px at the poster's width, even, MinBandH..MaxBandH).</summary>
+        public static int BandHeight(Facts f)
+        {
+            BandLayout b = PlanBand(f, PosterW);
+            int h = (int)math.ceil(b.ContentH + 2f * b.Margin);
+            return math.clamp(h + (h & 1), MinBandH, MaxBandH);
         }
 
         /// <summary>The band's commands (and their strings): the paper, a rule, the four columns. Returns the lift rows shown.</summary>
         public static int Band(Facts f, Size s, List<string> strings, List<float> cmd)
         {
-            BandLayout b = LayoutOf(s.W, s.PaintH, s.H);
-            float k = b.K;
-            Rect(cmd, 0, b.Top, s.W, b.Bottom, Paper);
-            Rect(cmd, 0, b.Top, s.W, b.Top + math.max(2f, 4f * k), Rule);
-            float y0 = b.Top + b.Margin;
+            BandLayout b = PlanBand(f, s.W);
+            float k = b.K, top = s.PaintH, bottom = s.H;
+            Rect(cmd, 0, top, s.W, bottom, Paper);
+            Rect(cmd, 0, top, s.W, top + math.max(2f, 4f * k), Rule);
+            // the content sits in the middle of the band (the band is fitted to it; a clamp to MinBandH leaves even space above and below)
+            float y0 = top + math.max(b.Margin, (bottom - top - b.ContentH) * 0.5f);
 
-            // 1) title: the area's name, "Trail map", the safety line at the bottom
-            Text(cmd, AddString(strings, f.Area), b.TitleX, y0 + b.TitlePx * 0.78f, b.TitleW, b.TitlePx, PosterText.WeightBold, AlignLeft, Ink);
-            Text(cmd, AddString(strings, f.Title), b.TitleX, y0 + b.TitlePx * 0.78f + b.SubtitlePx * 1.45f, b.TitleW, b.SubtitlePx, PosterText.WeightRegular,
-                AlignLeft, Dim);
-            float safetyY = b.Bottom - b.Margin;
-            Rect(cmd, b.TitleX, safetyY - b.BodyPx * 1.55f, b.TitleX + math.max(3f, 6f * k), safetyY + b.BodyPx * 0.25f, Ink);
-            Text(cmd, AddString(strings, f.Safety), b.TitleX + 22f * k, safetyY, b.TitleW - 22f * k, b.BodyPx, PosterText.WeightBold, AlignLeft, Ink);
+            // 1) title: the area's name, "Trail map", and the safety line under them
+            float ty = y0 + b.TitlePx * 0.78f;
+            Text(cmd, AddString(strings, f.Area), b.TitleX, ty, b.ColW, b.TitlePx, PosterText.WeightBold, AlignLeft, Ink);
+            ty += b.SubtitlePx * 1.45f;
+            Text(cmd, AddString(strings, f.Title), b.TitleX, ty, b.ColW, b.SubtitlePx, PosterText.WeightRegular, AlignLeft, Dim);
+            ty += b.BodyPx * 2.2f;
+            Text(cmd, AddString(strings, f.Safety), b.TitleX, ty, b.ColW, b.BodyPx, PosterText.WeightBold, AlignLeft, Ink);
 
             // 2) stats: section title, the share bar, two lines of four cells (value over a small caps label)
             float sy = y0;
-            Text(cmd, AddString(strings, f.StatsTitle.ToUpperInvariant()), b.StatsX, sy + b.SectionPx * 0.8f, b.StatsW, b.SectionPx, PosterText.WeightBold,
+            Text(cmd, AddString(strings, f.StatsTitle.ToUpperInvariant()), b.StatsX, sy + b.SectionPx * 0.8f, b.ColW, b.SectionPx, PosterText.WeightBold,
                 AlignLeft, Dim, track: 0.08f);
-            sy += b.SectionPx * 1.9f;
+            sy += b.HeadH;
             int total = 0;
             foreach (int n in f.ShareCounts)
                 total += math.max(0, n);
-            Rect(cmd, b.StatsX, sy, b.StatsX + b.StatsW, sy + b.ShareH, Track);
+            Rect(cmd, b.StatsX, sy, b.StatsX + b.ColW, sy + b.ShareH, Track);
             if (total > 0)
             {
                 float x = b.StatsX;
                 for (int i = 0; i < f.ShareCounts.Count; i++)
                 {
-                    float wSeg = b.StatsW * math.max(0, f.ShareCounts[i]) / total;
+                    float wSeg = b.ColW * math.max(0, f.ShareCounts[i]) / total;
                     if (wSeg <= 0f)
                         continue;
                     Rect(cmd, x, sy, x + wSeg, sy + b.ShareH, f.ShareColors[i]);
                     x += wSeg;
                 }
             }
-            sy += b.ShareH + b.Margin * 0.9f;
-            float cellW = b.StatsW / 4f, cellH = (b.Bottom - b.Margin - sy) / 2f;
+            sy += b.ShareH + b.StatGap;
+            float cellW = b.ColW / 4f;
             for (int r = 0; r < 2; r++)
                 for (int c = 0; c < 4; c++)
                 {
                     int i = r * 4 + c;
-                    float cx = b.StatsX + c * cellW, cy = sy + r * cellH;
+                    float cx = b.StatsX + c * cellW, cy = sy + r * (b.StatRowH + b.StatGap * 0.8f);
                     Text(cmd, AddString(strings, f.StatValue[i] ?? "–"), cx, cy + b.ValuePx * 0.82f, cellW - 16f * k, b.ValuePx, PosterText.WeightBold, AlignLeft, Ink);
                     Text(cmd, AddString(strings, (f.StatLabel[i] ?? "").ToUpperInvariant()), cx, cy + b.ValuePx * 0.82f + b.LabelPx * 1.7f, cellW - 16f * k,
                         b.LabelPx, PosterText.WeightBold, AlignLeft, Dim, track: 0.06f);
@@ -387,49 +435,41 @@ namespace SkiResortMod.Systems
 
             // 3) the key: the ratings in map words, the lift line, the services
             float ky = y0;
-            Text(cmd, AddString(strings, f.KeyTitle.ToUpperInvariant()), b.KeyX, ky + b.SectionPx * 0.8f, b.KeyW, b.SectionPx, PosterText.WeightBold,
+            Text(cmd, AddString(strings, f.KeyTitle.ToUpperInvariant()), b.KeyX, ky + b.SectionPx * 0.8f, b.ColW, b.SectionPx, PosterText.WeightBold,
                 AlignLeft, Dim, track: 0.08f);
-            ky += b.SectionPx * 1.9f;
+            ky += b.HeadH;
             float mark = b.BodyPx * 0.95f, wordX = b.KeyX + mark * 1.75f + 18f * k;
             foreach (KeyRow row in f.Key)
             {
                 float cy = ky + b.RowH * 0.5f;
                 Mark(cmd, row.Shape, b.KeyX + MarkWidth(row.Shape, mark) * 0.5f, cy, mark, row.Color, math.max(1f, 2f * k));
-                Text(cmd, AddString(strings, row.Word), wordX, cy + b.BodyPx * 0.36f, b.KeyX + b.KeyW - wordX, b.BodyPx, PosterText.WeightRegular, AlignLeft, Ink);
+                Text(cmd, AddString(strings, row.Word), wordX, cy + b.BodyPx * 0.36f, b.KeyX + b.ColW - wordX, b.BodyPx, PosterText.WeightRegular, AlignLeft, Ink);
                 ky += b.RowH;
             }
             {
                 float cy = ky + b.RowH * 0.5f;
                 Line(cmd, b.KeyX, cy, b.KeyX + mark * 1.75f, cy, math.max(2f, 6f * k), Lift);
-                Text(cmd, AddString(strings, f.LiftWord), wordX, cy + b.BodyPx * 0.36f, b.KeyX + b.KeyW - wordX, b.BodyPx, PosterText.WeightRegular, AlignLeft, Ink);
+                Text(cmd, AddString(strings, f.LiftWord), wordX, cy + b.BodyPx * 0.36f, b.KeyX + b.ColW - wordX, b.BodyPx, PosterText.WeightRegular, AlignLeft, Ink);
                 ky += b.RowH;
             }
             foreach (string sv in f.Services)
             {
-                if (ky + b.RowH > b.Bottom - b.Margin * 0.5f)
-                    break;
                 float cy = ky + b.RowH * 0.5f;
-                Text(cmd, AddString(strings, sv), b.KeyX, cy + b.BodyPx * 0.36f, b.KeyW, b.BodyPx, PosterText.WeightRegular, AlignLeft, Ink);
+                Text(cmd, AddString(strings, sv), b.KeyX, cy + b.BodyPx * 0.36f, b.ColW, b.BodyPx, PosterText.WeightRegular, AlignLeft, Ink);
                 ky += b.RowH;
             }
 
             // 4) the lift table: name, type, length, ride time; two sub-columns when the lifts need them
             float ly = y0;
-            Text(cmd, AddString(strings, f.LiftsTitle.ToUpperInvariant()), b.LiftsX, ly + b.SectionPx * 0.8f, b.LiftsW, b.SectionPx, PosterText.WeightBold,
+            Text(cmd, AddString(strings, f.LiftsTitle.ToUpperInvariant()), b.LiftsX, ly + b.SectionPx * 0.8f, b.ColW, b.SectionPx, PosterText.WeightBold,
                 AlignLeft, Dim, track: 0.08f);
-            ly += b.SectionPx * 1.9f;
-            int perCol = LiftRowsPerColumn(b);
-            int cols = f.Lifts.Count > perCol ? 2 : 1;
-            float gap = b.Margin;
-            float colW = cols == 2 ? (b.LiftsW - gap) / 2f : math.min(b.LiftsW, 900f * k);
-            int capacity = perCol * cols, shown = math.min(f.Lifts.Count, capacity);
-            bool more = f.Lifts.Count > capacity;
-            if (more)
-                shown = capacity - 1;   // the last row says how many more
+            ly += b.HeadH;
+            int cols = b.LiftCols, perCol = b.LiftPerCol, shown = b.LiftShown;
+            float colW = cols == 2 ? (b.ColW - b.SubGap) / 2f : b.ColW;
             for (int c = 0; c < cols; c++)
             {
-                float x = b.LiftsX + c * (colW + gap);
-                float wName = colW * 0.46f, wType = colW * 0.2f, wLen = colW * 0.16f, wRide = colW * 0.18f;
+                float x = b.LiftsX + c * (colW + b.SubGap);
+                float wName = colW * 0.44f, wType = colW * 0.22f, wLen = colW * 0.16f, wRide = colW * 0.18f;
                 float hy = ly + b.RowH * 0.5f + b.LabelPx * 0.36f;
                 Text(cmd, AddString(strings, f.HeadName.ToUpperInvariant()), x, hy, wName - 12f * k, b.LabelPx, PosterText.WeightBold, AlignLeft, Dim, track: 0.06f);
                 Text(cmd, AddString(strings, f.HeadType.ToUpperInvariant()), x + wName, hy, wType - 12f * k, b.LabelPx, PosterText.WeightBold, AlignLeft, Dim, track: 0.06f);
@@ -441,7 +481,7 @@ namespace SkiResortMod.Systems
                 {
                     int i = c * perCol + r;
                     float ry = ly + b.RowH * (r + 1), by = ry + b.RowH * 0.5f + b.BodyPx * 0.36f;
-                    if (more && i == capacity - 1)
+                    if (b.LiftMore && i == cols * perCol - 1)
                     {
                         Text(cmd, AddString(strings, f.MoreLifts(f.Lifts.Count - shown)), x, by, colW, b.BodyPx, PosterText.WeightRegular, AlignLeft, Dim);
                         break;
@@ -460,8 +500,13 @@ namespace SkiResortMod.Systems
 
         // ---- over the painting: the compass and the screen picture's title plate ------------------------------------------------------------
 
+        /// <summary>The compass's parts as shares of its radius: the needle's half length and half width, the "N" (upright, its center on
+        /// the north side, inside the disc) and its size.</summary>
+        public const float NeedleShare = 0.5f, NeedleHalfShare = 0.15f, NorthAtShare = 0.74f, NorthPxShare = 0.4f;
+
         /// <summary>The compass (top right of the painting, as in game): a paper disc, the needle turned by minus the view azimuth (north up
-        /// the screen when the view looks north), "N" at the north tip. Returns its reserved box (x, y, w, h).</summary>
+        /// the screen when the view looks north), an upright "N" beyond the needle's north tip, inside the disc. Returns its reserved box
+        /// (x, y, w, h).</summary>
         public static float4 Compass(List<float> cmd, List<string> strings, string north, int w, float azDeg, float sizePx)
         {
             float r = sizePx * 0.5f, inset = sizePx * 0.3f;
@@ -469,11 +514,13 @@ namespace SkiResortMod.Systems
             Disc(cmd, c.x, c.y, r, PanoPaper, 0.9f);
             float a = math.radians(-azDeg);
             float2 up = new float2(math.sin(a), -math.cos(a)), side = new float2(up.y, -up.x);
-            float len = r * 0.62f, half = r * 0.16f;
+            float len = r * NeedleShare, half = r * NeedleHalfShare;
             Tri(cmd, c + up * len, c + side * half, c - side * half, PanoLiftInk);
             Tri(cmd, c - up * len, c - side * half, c + side * half, Dim);
-            float2 n = c + up * (r * 0.78f);
-            Text(cmd, AddString(strings, north), n.x, n.y + sizePx * 0.09f, 0f, sizePx * 0.26f, PosterText.WeightBold, AlignCenter, PanoInk, -azDeg);
+            // the N's center on the north side; the pen sits on the baseline, half a cap height (Overpass: 0.7 em) under the center
+            float npx = r * NorthPxShare;
+            float2 n = c + up * (r * NorthAtShare);
+            Text(cmd, AddString(strings, north), n.x, n.y + npx * 0.35f, 0f, npx, PosterText.WeightBold, AlignCenter, PanoInk);
             float pad = inset * 0.5f;
             return new float4(c.x - r - pad, c.y - r - pad, 2f * (r + pad), 2f * (r + pad));
         }

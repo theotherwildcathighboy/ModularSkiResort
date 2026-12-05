@@ -108,8 +108,14 @@ namespace PanoramaBatch
 
         private static string Height(float m) => $"{Math.Round(m) + 0.0:#,0} m";   // + 0.0: no "-0 m"
 
-        /// <summary>The band's facts from a scene (what the hub knows in game; the host has no capacity, snowmaking or lift types: those
-        /// read as the game's "no value" dash and a default type).</summary>
+        /// <summary>The lift type words of LocaleEN SkiResort.Hub.LIFT_TYPE[*] (the hub's names; the host has no localization manager).</summary>
+        private static readonly Dictionary<string, string> TypeWords = new Dictionary<string, string>
+        {
+            { "fixedGrip", "Fixed-grip" }, { "detachable", "Detachable" }, { "gondola", "Gondola" }, { "tram", "Tram" },
+        };
+
+        /// <summary>The band's facts from a scene, as the hub fills them in game: the lift types, the area's capacity and snowmaking from
+        /// extras.json (the game's "no value" dash when the scene has none).</summary>
         public static PosterRules.Facts FactsOf(Scene s, Field f, out float summit, out float base_)
         {
             var fx = new PosterRules.Facts { Area = s.Title ?? s.Name };
@@ -137,10 +143,11 @@ namespace PanoramaBatch
                 summit = math.max(summit, math.max(hb, ht));
                 base_ = math.min(base_, math.min(hb, ht));
                 float len = math.length(new float3(l.Top.x - l.Base.x, ht - hb, l.Top.y - l.Base.y));
-                fx.Lifts.Add(new PosterRules.LiftRow { Name = l.Name ?? "", Type = "Detachable", Length = len < 1000f ? $"{len:#,0} m" : $"{len / 1000f:0.0} km", Ride = $"{Math.Max(1, Math.Round(len / 5f / 60f))} min" });
+                fx.Lifts.Add(new PosterRules.LiftRow { Name = l.Name ?? "", Type = l.Type != null && TypeWords.TryGetValue(l.Type, out string tw) ? tw : "–", Length = len < 1000f ? $"{len:#,0} m" : $"{len / 1000f:0.0} km", Ride = $"{Math.Max(1, Math.Round(len / 5f / 60f))} min" });
             }
             string[] values = { Height(summit), Height(base_), Height(summit - base_), longest < 1000f ? $"{longest:#,0} m" : $"{longest / 1000f:0.0} km",
-                s.Trails.Count.ToString(), s.Lifts.Count.ToString(), "–", "–" };
+                s.Trails.Count.ToString(), s.Lifts.Count.ToString(),
+                s.CapacityPerHour >= 0f ? $"{Math.Round(s.CapacityPerHour):#,0}/h" : "–", s.SnowmakingPct >= 0f ? $"{Math.Round(s.SnowmakingPct):0}%" : "–" };
             string[] labels = { "Summit", "Base", "Vertical", "Longest trail", "Trails", "Lifts", "Uphill capacity", "Snowmaking" };
             for (int i = 0; i < 8; i++)
             {
@@ -163,7 +170,7 @@ namespace PanoramaBatch
 
         public sealed class Result
         {
-            public int W, H, PaintH, Placed, Dropped, Missing;
+            public int W, H, PaintH, BandH, Placed, Dropped, Missing;
             public double PaintMs, LetterMs, PngMs, FilterMs;
             public string Written;
             public byte[] Rgb;
@@ -177,7 +184,9 @@ namespace PanoramaBatch
         public static Result Render(Scene scene, HItems<byte> font, int choice, bool labels, int screenW, int screenH, string outPath, bool eu = false)
         {
             var r = new Result();
-            PosterRules.Size size = PosterRules.SizeOf(choice, screenW, screenH, labels);
+            PosterRules.Facts fx = choice == PosterRules.SizePoster && labels ? FactsOf(scene, Field.Of(scene.Main, scene.Back), out _, out _) : null;
+            PosterRules.Size size = PosterRules.SizeOf(choice, screenW, screenH, labels, fx != null ? PosterRules.BandHeight(fx) : PosterRules.PosterBandH);
+            r.BandH = size.H - size.PaintH;
             r.W = size.W;
             r.H = size.H;
             r.PaintH = size.PaintH;
@@ -242,7 +251,6 @@ namespace PanoramaBatch
                 }
                 else
                 {
-                    PosterRules.Facts fx = FactsOf(scene, Field.Of(scene.Main, scene.Back), out _, out _);
                     // the summit and base the painting marks (the game reads both from the trail map's heights)
                     fx.StatValue[0] = Height(summitM);
                     fx.StatValue[1] = Height(baseM);
@@ -280,6 +288,25 @@ namespace PanoramaBatch
             r.Dropped = pw.Out.Get(1);
             r.Missing = pw.Out.Get(2);
             r.Placements = pw.Placed;
+            if (Environment.GetEnvironmentVariable("PT_DEBUG_LINES") == "1")
+            {
+                // debug: the overlay's visible lift segments (magenta) and its trail points (cyan dots) over the picture
+                for (int i = 0; i + 2 < wk.OvLines.Count; i += 3 + 3 * (int)wk.OvLines.Get(i + 2))
+                    if ((int)wk.OvLines.Get(i) == PanoramaPasses.LineTrail)
+                        for (int q = 0; q < (int)wk.OvLines.Get(i + 2); q++)
+                        {
+                            int x = (int)(wk.OvLines.Get(i + 3 + 3 * q) * size.W / TrailMapRules.MapUnits), y = (int)(wk.OvLines.Get(i + 4 + 3 * q) * size.PaintH / TrailMapRules.MapUnits);
+                            for (int dy = -3; dy <= 3; dy++) for (int dx = -3; dx <= 3; dx++)
+                                if (x + dx >= 0 && x + dx < size.W && y + dy >= 0 && y + dy < size.PaintH) canvas.Set((y + dy) * size.W + x + dx, TrailMapRules.PackRgba(new float3(0, 255, 255)));
+                        }
+                foreach (float4 sg in LiftSegments(wk.OvLines, size.W, size.PaintH))
+                    for (float t = 0f; t <= 1f; t += 0.002f)
+                    {
+                        int x = (int)math.lerp(sg.x, sg.z, t), y = (int)math.lerp(sg.y, sg.w, t);
+                        for (int dy = -2; dy <= 2; dy++) for (int dx = -2; dx <= 2; dx++)
+                            if (x + dx >= 0 && x + dx < size.W && y + dy >= 0 && y + dy < size.PaintH) canvas.Set((y + dy) * size.W + x + dx, TrailMapRules.PackRgba(new float3(255, 0, 255)));
+                    }
+            }
             r.Lines = wk.OvLines;
             r.Spots = wk.OvSpots;
             sw.Restart();
@@ -325,7 +352,9 @@ namespace PanoramaBatch
             check(PosterRules.SafeFilePart(new string('x', 200), "f").Length == 80, "PT-1", "names cut at 80 characters");
 
             PosterRules.Size p = PosterRules.SizeOf(PosterRules.SizePoster, 2560, 1440, true), pn = PosterRules.SizeOf(PosterRules.SizePoster, 2560, 1440, false);
-            check(p.W == 4096 && p.H == 2560 && p.PaintH == 1900 && p.Band, "PT-2", $"poster: 4096 x 2560, painting 4096 x {p.PaintH} over the 660 px band");
+            check(p.W == 4096 && p.H == 2560 && p.PaintH == 2560 - PosterRules.PosterBandH && p.Band, "PT-2", $"poster: 4096 x 2560, painting 4096 x {p.PaintH} over the default band");
+            PosterRules.Size pc = PosterRules.SizeOf(PosterRules.SizePoster, 0, 0, true, 5000);
+            check(pc.PaintH == 2560 - PosterRules.MaxBandH, "PT-2", "a band height past MaxBandH is clamped");
             check(pn.W == 4096 && pn.H == 2560 && pn.PaintH == 2560 && !pn.Band, "PT-2", "poster without labels: the clean painting at 4096 x 2560");
             PosterRules.Size s1 = PosterRules.SizeOf(PosterRules.SizeScreen, 2560, 1440, true), s2 = PosterRules.SizeOf(PosterRules.SizeScreen, 7680, 4320, true),
                 s3 = PosterRules.SizeOf(PosterRules.SizeScreen, 0, 0, true), s4 = PosterRules.SizeOf(PosterRules.SizeScreen, 640, 480, true);
@@ -335,11 +364,53 @@ namespace PanoramaBatch
             check(s4.W == 960 && s4.H == 720, "PT-2", $"a tiny window scales up to 720 px tall ({s4.W} x {s4.H})");
             check(PosterRules.MemoryMb(p) < 1024f, "PT-2", $"poster working memory under 1 GB (estimate {PosterRules.MemoryMb(p):F0} MB; no labels {PosterRules.MemoryMb(pn):F0} MB)");
 
-            PosterRules.BandLayout b = PosterRules.LayoutOf(p.W, p.PaintH, p.H);
-            bool order = b.TitleX >= b.Margin - 0.01f && b.TitleX + b.TitleW < b.StatsX && b.StatsX + b.StatsW < b.KeyX && b.KeyX + b.KeyW < b.LiftsX
-                && b.LiftsX + b.LiftsW <= p.W - b.Margin + 0.01f && b.LiftsW >= 900f;
-            check(order, "PT-3", $"band columns in order, apart, inside the margins (lifts column {b.LiftsW:F0} px)");
-            check(PosterRules.LiftRowsPerColumn(b) >= 8, "PT-3", $"the lift table holds {PosterRules.LiftRowsPerColumn(b)} rows per column");
+            PosterRules.BandLayout b = PosterRules.MetricsOf(p.W);
+            bool even = math.abs(b.TitleX - b.Margin) < 0.01f && math.abs(b.StatsX - b.TitleX - b.ColW - b.Gutter) < 0.01f && math.abs(b.KeyX - b.StatsX - b.ColW - b.Gutter) < 0.01f
+                && math.abs(b.LiftsX - b.KeyX - b.ColW - b.Gutter) < 0.01f && math.abs(b.LiftsX + b.ColW - (p.W - b.Margin)) < 0.5f;
+            check(even, "PT-3", $"four even band columns ({b.ColW:F0} px) across the full width between the margins");
+            PosterRules.Facts SampleFacts(int lifts)
+            {
+                var f = new PosterRules.Facts();
+                for (int i = 0; i < 4; i++)
+                    f.Key.Add(new PosterRules.KeyRow { Shape = PosterRules.MarkCircle, Word = "x" });
+                f.Services.Add("Lodges: 2");
+                for (int i = 0; i < lifts; i++)
+                    f.Lifts.Add(new PosterRules.LiftRow { Name = "Lift " + i, Type = "Gondola", Length = "1.0 km", Ride = "4 min" });
+                return f;
+            }
+            PosterRules.BandLayout b5 = PosterRules.PlanBand(SampleFacts(5), PosterRules.PosterW), b12 = PosterRules.PlanBand(SampleFacts(12), PosterRules.PosterW),
+                b40 = PosterRules.PlanBand(SampleFacts(40), PosterRules.PosterW);
+            int h5 = PosterRules.BandHeight(SampleFacts(5)), h40 = PosterRules.BandHeight(SampleFacts(40));
+            check(b5.LiftCols == 1 && b5.LiftShown == 5 && !b5.LiftMore && b5.ContentH <= math.max(b5.TitleH, math.max(b5.StatsH, b5.KeyH)) + 0.01f, "PT-3",
+                $"5 lifts: one sub-column inside the other columns' height (band {h5} px)");
+            check(b12.LiftCols == 2 && b12.LiftShown == 12 && !b12.LiftMore, "PT-3", $"12 lifts: two sub-columns of {b12.LiftPerCol}");
+            check(b40.LiftMore && b40.LiftShown == 2 * b40.LiftPerCol - 1 && h40 <= PosterRules.MaxBandH, "PT-3",
+                $"40 lifts: {b40.LiftShown} rows and a \"more\" row, band {h40} px (at most {PosterRules.MaxBandH})");
+            check(h5 >= PosterRules.MinBandH && h5 < 520, "PT-3", $"the band fits its content: {h5} px for a short lift list (was a fixed 660)");
+            check(math.abs(b5.StatsH - (b5.HeadH + b5.ShareH + b5.StatGap + 2f * b5.StatRowH + b5.StatGap * 0.8f)) < 0.01f && b5.StatGap * 0.8f < b5.StatRowH * 0.5f, "PT-3",
+                $"the two stats rows sit {b5.StatGap * 0.8f:F0} px apart (a row is {b5.StatRowH:F0} px)");
+            // PT-11: the compass's N stays inside its disc and upright at every view azimuth
+            bool inside = true;
+            for (int az = 0; az < 360; az += 15)
+            {
+                var cmd = new List<float>();
+                var strs = new List<string>();
+                PosterRules.Compass(cmd, strs, "N", 4096, az, 120f);
+                float cx = 0f, cy = 0f, r = 0f, tx = 0f, ty = 0f, tpx = 0f, ang = 1f;
+                for (int k = 0; k + PosterRules.Stride - 1 < cmd.Count; k += PosterRules.Stride)
+                {
+                    if ((int)cmd[k] == PosterRules.OpDisc) { cx = cmd[k + 1]; cy = cmd[k + 2]; r = cmd[k + 3]; }
+                    if ((int)cmd[k] == PosterRules.OpText) { tx = cmd[k + 2]; ty = cmd[k + 3]; tpx = cmd[k + 5]; ang = cmd[k + 11]; }
+                }
+                // the N's box: its center half a cap height over the pen, about 0.75 em wide, 0.7 em tall
+                float2 nc = new float2(tx, ty - tpx * 0.35f);
+                float reach = math.distance(nc, new float2(cx, cy)) + math.length(new float2(tpx * 0.375f, tpx * 0.35f));
+                inside &= reach <= r && ang == 0f;
+            }
+            check(inside, "PT-11", "the compass's N is upright and inside its disc at all 24 view azimuths");
+            // PT-12: the export's pure types walk clean under the warm-up (PanoramaSystem.Warm runs the same walk in game)
+            SkiWarmUp.Result wr = SkiWarmUp.Run(new[] { typeof(PosterRules), typeof(PosterRules.Facts), typeof(PosterPng) }, null);
+            check(wr.Stopped == null && wr.Refused == 0 && wr.Ours > 0, "PT-12", "the export's rules and PNG writer warm on .NET 8: " + wr.Text());
 
             PosterRules.Lettering lp = PosterRules.LetteringOf(p.PaintH), ls = PosterRules.LetteringOf(1080), lt = PosterRules.LetteringOf(720);
             check(lp.NamePx >= 32f && lp.NamePx * 0.7f >= 22f, "PT-4", $"poster names {lp.NamePx:F1} px (cap height {lp.NamePx * 0.7f:F0} px, about 8 pt at 300 dpi)");
@@ -370,7 +441,8 @@ namespace PanoramaBatch
         public static int OverLiftEnds(HFloats placed, List<float2> ends, float margin)
         {
             int hits = 0;
-            for (int k = 0; k + PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.PlacedStride - 1 < placed.Count; k += 8)
+            const int S = PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.PlacedStride;
+            for (int k = 0; k + S - 1 < placed.Count; k += S)
             {
                 float2 c = new float2(placed.Get(k + 2), placed.Get(k + 3));
                 float hw = placed.Get(k + 4) * 0.5f + margin, hh = placed.Get(k + 5) * 0.5f + margin, a = math.radians(placed.Get(k + 6));
@@ -380,6 +452,54 @@ namespace PanoramaBatch
                     float2 d = e - c;
                     if (math.abs(math.dot(d, u)) < hw && math.abs(math.dot(d, v)) < hh)
                         hits++;
+                }
+            }
+            return hits;
+        }
+
+        /// <summary>The visible lift segments in picture px (both ends visible), from the overlay's LineLift records.</summary>
+        public static List<float4> LiftSegments(HFloats lines, int w, int paintH)
+        {
+            var segs = new List<float4>();
+            int i = 0;
+            while (i + 2 < lines.Count)
+            {
+                int kind = (int)lines.Get(i), n = (int)lines.Get(i + 2), p0 = i + 3;
+                if (kind == PanoramaPasses.LineLift)
+                    for (int k = 0; k + 1 < n; k++)
+                    {
+                        int a = p0 + 3 * k, b = a + 3;
+                        if (((int)lines.Get(a + 2) & PanoramaPasses.FlagVisible) == 0 || ((int)lines.Get(b + 2) & PanoramaPasses.FlagVisible) == 0)
+                            continue;
+                        float sx = w / (float)TrailMapRules.MapUnits, sy = paintH / (float)TrailMapRules.MapUnits;
+                        segs.Add(new float4(lines.Get(a) * sx, lines.Get(a + 1) * sy, lines.Get(b) * sx, lines.Get(b + 1) * sy));
+                    }
+                i = p0 + n * 3;
+            }
+            return segs;
+        }
+
+        /// <summary>Placed labels whose text box (the box less its padding: the ink and the halo) a visible lift line crosses; their
+        /// descriptions into <paramref name="which"/>.</summary>
+        public static int OverLiftLines(HFloats placed, List<float4> segs, float pad, List<string> which)
+        {
+            const int S = PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.PlacedStride;
+            int hits = 0;
+            for (int k = 0; k + S - 1 < placed.Count; k += S)
+            {
+                float2 c = new float2(placed.Get(k + 2), placed.Get(k + 3));
+                float hw = placed.Get(k + 4) * 0.5f - pad, hh = placed.Get(k + 5) * 0.5f - pad * 0.5f, a = math.radians(placed.Get(k + 6));
+                float2 u = new float2(math.cos(a), math.sin(a)), v = new float2(-u.y, u.x);
+                foreach (float4 sg in segs)
+                {
+                    float2 p = sg.xy - c, q = sg.zw - c;
+                    if (PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.SegmentInBox(new float2(math.dot(p, u), math.dot(p, v)),
+                        new float2(math.dot(q, u), math.dot(q, v)), hw, hh))
+                    {
+                        hits++;
+                        which.Add($"kind {(int)placed.Get(k)} #{(int)placed.Get(k + 1)} at {c.x:F0},{c.y:F0} ({placed.Get(k + 4):F0} x {placed.Get(k + 5):F0}, {placed.Get(k + 6):F0} deg) over {sg.x:F0},{sg.y:F0}-{sg.z:F0},{sg.w:F0}");
+                        break;
+                    }
                 }
             }
             return hits;
@@ -406,7 +526,13 @@ namespace PanoramaBatch
                 Result r = Render(scene, font, c.Choice, c.Labels, c.Sw, c.Sh, path);
                 PosterRules.Lettering lt = PosterRules.LetteringOf(r.PaintH);
                 int over = OverLiftEnds(r.Placements, LiftEnds(r.Lines, r.W, r.PaintH), lt.NamePx * 0.15f);
-                info($"export {tag} {c.Name}: {r.W} x {r.H} (painting {r.PaintH}); names placed {r.Placed}, dropped {r.Dropped}, missing characters {r.Missing}; " +
+                var crossing = new List<string>();
+                int cross = OverLiftLines(r.Placements, LiftSegments(r.Lines, r.W, r.PaintH), lt.PadPx, crossing);
+                int wrapped = 0;
+                for (int k = 0; k + 8 < r.Placements.Count; k += PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.PlacedStride)
+                    if ((int)r.Placements.Get(k) == 0 && r.Placements.Get(k + 8) > 0f)
+                        wrapped++;
+                info($"export {tag} {c.Name}: {r.W} x {r.H} (painting {r.PaintH}, band {r.BandH}); names placed {r.Placed} ({wrapped} on two lines), dropped {r.Dropped}, missing characters {r.Missing}; " +
                      $"managed one thread: painting {r.PaintMs:F0} ms, lettering {r.LetterMs:F0} ms, PNG {r.PngMs:F0} ms; painting buffers {r.PaintBytes / (1024f * 1024f):F0} MB; {path}");
                 byte[] png = File.ReadAllBytes(path);
                 byte[] back = Png.DecodeRgb(png, out int pw, out int ph);
@@ -420,6 +546,7 @@ namespace PanoramaBatch
                     check(r.Missing == 0, "PT-6", $"{tag} {c.Name}: every character of the names drawn ({r.Missing} missing)");
                     check(r.Placed >= (scene.Trails.Count + scene.Lifts.Count) / 2, "PT-6", $"{tag} {c.Name}: names placed {r.Placed} of {scene.Trails.Count + scene.Lifts.Count} trails and lifts (+ spots)");
                     check(over == 0, "PT-7", $"{tag} {c.Name}: no name covers a lift end ({over})");
+                    check(cross == 0, "PT-10", $"{tag} {c.Name}: no placed name's text box crosses a visible lift line ({cross}{(cross > 0 ? ": " + string.Join("; ", crossing) : "")})");
                 }
                 else
                     check(r.Placed == 0, "PT-6", $"{tag} {c.Name}: the clean painting carries no names");

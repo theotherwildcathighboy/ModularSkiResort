@@ -38,6 +38,8 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\PosterRules.cs" Link="PosterRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\PosterPaint.cs" Link="PosterPaint.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\PosterPng.cs" Link="PosterPng.cs" />
+    <!-- T346: the export's warm-up walk (PT-12) -->
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiWarmUp.cs" Link="SkiWarmUp.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="UnityMathematics.NoDeps" Version="1.3.2" />

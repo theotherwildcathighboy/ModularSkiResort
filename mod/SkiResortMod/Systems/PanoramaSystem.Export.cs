@@ -125,7 +125,9 @@ namespace SkiResortMod.Systems
             m_Next.BoxSize = boxSize;
             m_XInput.CopyFrom(m_Next);
             m_XOrder = order;
-            m_XSize = PosterRules.SizeOf(order.Choice, order.ScreenW, order.ScreenH, order.Labels);
+            // the band is fitted to its content (its texts are known now; only the three heights are filled in later, same rows)
+            int bandH = order.Labels && order.Facts != null ? PosterRules.BandHeight(order.Facts) : PosterRules.PosterBandH;
+            m_XSize = PosterRules.SizeOf(order.Choice, order.ScreenW, order.ScreenH, order.Labels, bandH);
             string folder = order.FontFolder;
             m_XFonts = order.Labels || m_XSize.Band ? Task.Run(() => ReadFonts(folder)) : Task.FromResult(new FontBlob { Data = new byte[0], Bases = new[] { -1, -1, -1, -1 } });
             m_XStart = Stopwatch.GetTimestamp();
