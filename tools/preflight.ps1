@@ -1002,6 +1002,16 @@ if ($LASTEXITCODE -ne 0) {
     $rows.Add("OK    LOCALE $(($locOut | Select-Object -Last 1))")
 }
 
+# ---- 12c1. CHIRPS: the chirp text matches the chirp catalog and its rules (1.1 T321) ---------------------------------------------
+# tools/check-chirps.js reads LocaleEN.Chirps.cs and SkiChirpRules.cs: each kind has exactly SkiChirpRules.Variants variants, each text has
+# one {LINK_1}, no digit, no dash, at most 140 characters and no "run" noun; both accounts have a name. Its --self-test plants each fault.
+$chOut = @(Invoke-Node (Join-Path $PSScriptRoot "check-chirps.js"))
+$chCode = $LASTEXITCODE
+$chSelf = @(Invoke-Node (Join-Path $PSScriptRoot "check-chirps.js") --self-test)
+if ($LASTEXITCODE -ne 0) { $rows.Add("FAIL  CHIRPS self-test: $(($chSelf | Select-Object -Last 1))"); $failures++ }
+elseif ($chCode -ne 0) { foreach ($l in $chOut) { $rows.Add("FAIL  CHIRPS $($l -replace '^FAIL\s+', '')") }; $failures++ }
+else { $rows.Add("OK    CHIRPS $(($chOut | Select-Object -Last 1) -replace '^PASS\s+', '')") }
+
 # ---- 12c2. SYMBOLS: the docs-site symbol table matches the hub's icon table (round 622) ------------------------------------------
 # tools/export-hub-symbols.js --check regenerates docs-site/src/data/hub-symbols.json and the icon copies in docs-site/public/icons/hub
 # from mod/SkiResortUI/src/hub/hubIcons.ts + hubText.ts, and fails on a difference, an icon without a meaning or no page showing the table.

@@ -97,6 +97,8 @@ jobs:
         run: node tools/sync-listing.js --check
       - name: Translation template is current
         run: node tools/export-locale.js --check
+      - name: Chirp text matches the chirp catalog (CHIRPS)
+        run: node tools/check-chirps.js --self-test && node tools/check-chirps.js
       - name: Docs-site symbol table matches the hub icon table
         run: node tools/export-hub-symbols.js --check
       - name: Demand-curve page matches the code constants

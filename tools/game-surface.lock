@@ -380,6 +380,9 @@ type Game.Prefabs.CarData struct 17e6a1fbf0 m_SizeClass:SizeClass m_EnergyType:E
 type Game.Prefabs.CarPrefab class f44b2fae3c
 type Game.Prefabs.CharacterElement struct 7eef654918 m_Style:Entity m_ShapeWeights:BlendWeights m_TextureWeights:BlendWeights m_OverlayWeights:BlendWeights m_MaskWeights:BlendWeights m_RestPoseClipIndex:int m_CorrectiveClipIndex:int
 type Game.Prefabs.CharacterStyle class baa14cb9ff
+type Game.Prefabs.ChirpPrefab class 8d5e8b34e3
+type Game.Prefabs.ChirperAccount class 94c8b11031
+type Game.Prefabs.ChirperAccountData struct aef0ef2a98
 type Game.Prefabs.Climate.ClimatePrefab class 8abbe99ed9
 type Game.Prefabs.ClipState enum e006c117f8 None=0 Operating=1 Driving=2 TakingOff=3 Landing=4
 type Game.Prefabs.ColorProperties class 5d9997b3c8
@@ -411,6 +414,7 @@ type Game.Prefabs.LeisureConfigPrefab class 161991d65e
 type Game.Prefabs.LeisureProfileData struct 51f827bc8f m_LeisurePoints:byte
 type Game.Prefabs.LeisureProviderData struct 83890aba9f m_Efficiency:int m_Resources:Resource m_LeisureType:LeisureType
 type Game.Prefabs.LocaleMeshFlags enum 5f9d61caf1 RequireLocaleDeDE=1 RequireLocaleEnUS=2 RequireLocaleEsES=4 RequireLocaleFrFR=8 RequireLocaleItIT=16 RequireLocaleJaJP=32 RequireLocaleKoKR=64 RequireLocalePlPL=128 RequireLocalePtBR=256 RequireLocaleRuRU=512 RequireLocaleZhHANS=1024 RequireLocaleZhHANT=2048
+type Game.Prefabs.Localization class 95f7c9c1a6
 type Game.Prefabs.Locked struct ae116a782e
 type Game.Prefabs.LotPrefab class 9ce011d1e8
 type Game.Prefabs.MeshData struct 99896d0f52 m_Bounds:Bounds3 m_State:MeshFlags m_DecalLayer:DecalLayers m_DefaultLayers:MeshLayer m_AvailableLayers:MeshLayer m_AvailableTypes:MeshType m_MinLod:byte m_ShadowLod:byte m_LodBias:float m_ShadowBias:float m_SmoothingDistance:float m_SubMeshCount:int m_IndexCount:int m_TilingCount:int
@@ -466,6 +470,8 @@ type Game.Prefabs.ProceduralBone struct fd9b1bd3de m_Position:float3 m_ObjectPos
 type Game.Prefabs.PublicTransportPurpose enum 7d4e59f7fb burst:r:SkiDaySystem TransportLine=1 Evacuation=2 PrisonerTransport=4 Other=8
 type Game.Prefabs.PublicTransportVehicleData struct 673a8a75b9 burst:r:SkiDaySystem m_TransportType:TransportType m_PassengerCapacity:int m_PurposeMask:PublicTransportPurpose m_MaintenanceRange:float
 type Game.Prefabs.QuantityObjectData struct 627a938a34 m_Resources:Resource m_MapFeature:MapFeature m_StepMask:uint
+type Game.Prefabs.RandomLikeCount class 57379f9c62
+type Game.Prefabs.RandomLocalization class 4514d771dd
 type Game.Prefabs.RenderPrefab class ffbf6d12ac
 type Game.Prefabs.RenderedArea class 8a037928a2
 type Game.Prefabs.RenderedAreaData struct f3f60eeccb m_HeightOffset:float m_ExpandAmount:float m_LodBias:float m_BatchIndex:int m_BelowBatchIndex:int m_AboveBatchIndex:int
@@ -478,6 +484,7 @@ type Game.Prefabs.RoadData struct 09ac6f45d8 m_ZoneBlockPrefab:Entity m_SpeedLim
 type Game.Prefabs.RoadFlags enum d8b6b0ca48 EnableZoning=1 SeparatedCarriageways=2 PreferTrafficLights=4 DefaultIsForward=8 UseHighwayRules=16 DefaultIsBackward=32 HasStreetLights=64
 type Game.Prefabs.RouteConnectionType enum 09a2d2d393 None=0 Road=1 Pedestrian=2 Track=3 Cargo=4 Air=5 Parking=6 Offroad=7
 type Game.Prefabs.ServiceBudget struct 15143e5255 m_Budget:int
+type Game.Prefabs.ServiceChirpPrefab class 2947a5bce8
 type Game.Prefabs.ServiceObject class 2600f3c72c
 type Game.Prefabs.ServiceObjectData struct 5c3d284c9a m_Service:Entity
 type Game.Prefabs.ServiceUpgradeData struct 947a9de965 m_UpgradeCost:uint m_XPReward:int m_MaxPlacementOffset:int m_MaxPlacementDistance:float m_ForbidMultiple:bool
@@ -736,12 +743,17 @@ type Game.Tools.TrafficRoutesSystem class 12e8431591
 type Game.Tools.ValidationSystem class 0689c301f5
 type Game.Tools.ValidationSystem.Components class 0689c301f5
 type Game.Tools.Warning struct 367be99ae7 burst:r:SkiRunOutlineSystem
+type Game.Triggers.ChirpCreationData struct 323d989698 m_TriggerPrefab:Entity m_Sender:Entity m_Target:Entity
+type Game.Triggers.CreateChirpSystem class 8d080c31e1
+type Game.Triggers.LifePathEntry struct 270ab917b3 m_Entity:Entity
 type Game.Tutorials.TutorialSystem class 4933be65d9
 type Game.UI.ConfirmationDialog class 58fb84f455
 type Game.UI.CustomName struct 13807eee1a
 type Game.UI.GameUIResourceHandler class c3c7e3bdf3
+type Game.UI.ImageSystem class c2556f7c9d
 type Game.UI.InGame.ActionsSection class 856aebd139
 type Game.UI.InGame.BudgetUISystem class 356a4d4031
+type Game.UI.InGame.ChirperUISystem class 2bb8bf8eeb
 type Game.UI.InGame.EfficiencySection class cd6283df3b
 type Game.UI.InGame.ElectricityUIUtils class 3973e7560a
 type Game.UI.InGame.EmployeesSection class f7b973be3f

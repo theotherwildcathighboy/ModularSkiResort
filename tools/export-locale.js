@@ -2,9 +2,12 @@
  * tools/export-locale.js - writes locale/en-US.json, the translation template: every key the mod registers -> its English text.
  *
  *   node tools/export-locale.js           write locale/en-US.json
- *   node tools/export-locale.js --check   change nothing, exit 1 when the file on disk differs from what the sources produce
+ *   node tools/export-locale.js --check   change nothing, exit 1 when a file on disk differs from what the sources produce
  *
- * Sources: the two IDictionarySource classes that Mod.OnLoad registers with AddSource. The script reads their dictionary initializers as
+ * It also writes locale/en-US.indexCounts.json: the variant count of each chirp text id (1.1 T321). A chirp has keys "<id>:0".."<id>:n-1",
+ * and the game rolls one of them (RandomLocalization reads indexCounts[id]). A translation may have its own count per id.
+ *
+ * Sources: the IDictionarySource classes that Mod.OnLoad registers with AddSource. The script reads their dictionary initializers as
  * text (no game, no compiler). It accepts only these forms: string literals joined with +, nameof(X.Y), SkiResortSettings.<Const>, and the
  * ModSetting locale-id helpers the settings file calls. Anything else is an error, because a guessed key would ship a template that
  * silently misses a string.
@@ -31,7 +34,12 @@ const OUT_DIR = path.join(ROOT, "locale");
 const SOURCES = {
   "LocaleEN": { file: path.join(MOD_DIR, "LocaleEN.cs"), settings: false },
   "SkiResortMod.Settings.LocaleEN": { file: path.join(MOD_DIR, "Settings", "LocaleEN.cs"), settings: true },
+  // 1.1 T321: the chirp text. Its ReadEntries calls Entries() and adds indexCounts, so the reader starts at Entries.
+  "ChirpLocaleEN": { file: path.join(MOD_DIR, "LocaleEN.Chirps.cs"), settings: false, method: "Entries" },
 };
+
+// Variant keys: "<id>:<n>" where the id is a chirp text id. Every id needs the indexes 0..n-1 with no gap (the game rolls 0..n-1).
+const VARIANT_ID = /^(SkiResort\.Chirp\[[^\]]+\]):(\d+)$/;
 
 class ExportError extends Error {}
 const fail = (msg) => { throw new ExportError(msg); };
@@ -251,8 +259,10 @@ function readRegistrations() {
 
 // ---- dictionary initializer parser --------------------------------------------------------------------------------------------
 
-// Reads `return new Dictionary<string, string> { { key, value }, ... };` out of ReadEntries. Returns [{ key, value, line }].
-function parseDictionary(file, ctx) {
+// Reads `return new Dictionary<string, string> { { key, value }, ... };` out of ReadEntries (or the source's own method, the declaration
+// whose ")" is followed by "{"). Returns [{ key, value, line }].
+function parseDictionary(file, ctx, method) {
+  method = method || "ReadEntries";
   const text = read(file);
   const toks = tokenize(text, file);
   const at = (t) => `${rel(file)}:${t ? t.line : "EOF"}`;
@@ -262,17 +272,22 @@ function parseDictionary(file, ctx) {
   const expectP = (v, what) => { if (!isP(v)) fail(`${at(toks[i])}: expected "${v}" ${what || ""}`.trim()); i++; };
   const expectId = () => { if (!toks[i] || toks[i].t !== "id") fail(`${at(toks[i])}: expected an identifier`); return toks[i++]; };
 
-  // ReadEntries(...) { return new Dictionary<string, string> {
-  const start = toks.findIndex((t, k) => t.t === "id" && t.v === "ReadEntries" && toks[k + 1] && toks[k + 1].v === "(");
-  if (start < 0) fail(`${rel(file)}: no ReadEntries method`);
+  // <method>(...) { return new Dictionary<string, string> {
+  const start = toks.findIndex((t, k) => {
+    if (t.t !== "id" || t.v !== method || !toks[k + 1] || toks[k + 1].v !== "(") return false;
+    let j = k + 1;
+    while (toks[j] && !(toks[j].t === "p" && toks[j].v === ")")) j++;
+    return toks[j + 1] && toks[j + 1].t === "p" && toks[j + 1].v === "{";
+  });
+  if (start < 0) fail(`${rel(file)}: no ${method} method`);
   if (toks.filter((t, k) => t.v === "new" && toks[k + 1] && toks[k + 1].v === "Dictionary").length !== 1) {
     fail(`${rel(file)}: expected exactly one "new Dictionary" in the file`);
   }
   i = start;
   while (!isP(")")) i++;
   i++;
-  expectP("{", "to open ReadEntries");
-  if (!isId("return")) fail(`${at(toks[i])}: ReadEntries must start with return new Dictionary<string, string> (anything before it would add entries unseen)`);
+  expectP("{", `to open ${method}`);
+  if (!isId("return")) fail(`${at(toks[i])}: ${method} must start with return new Dictionary<string, string> (anything before it would add entries unseen)`);
   i++;
   if (!isId("new")) fail(`${at(toks[i])}: expected new`);
   i++;
@@ -438,7 +453,7 @@ function build() {
   const counts = [];
   for (const r of regs) {
     const src = SOURCES[r.cls];
-    const entries = parseDictionary(src.file, src.settings ? ctx : null);
+    const entries = parseDictionary(src.file, src.settings ? ctx : null, src.method);
     const braces = countEntryBraces(src.file);
     if (braces !== entries.length) fail(`${rel(src.file)}: read ${entries.length} entries but the initializer has ${braces} entry braces`);
     for (const e of entries) {
@@ -453,10 +468,33 @@ function build() {
   if (hub.problems.length) fail(hub.problems.join("\n"));
   const hubKeys = all.filter((e) => e.key.startsWith("SkiResort.Hub.")).length;
 
+  const indexCounts = variantCounts(all);
   // Manual serialization keeps source order whatever the keys look like (an object would move integer-like keys first).
   const body = all.map((e) => `  ${JSON.stringify(e.key)}: ${JSON.stringify(e.value)}`).join(",\n");
   const text = `{\n${body}\n}\n`;
-  return { text, locale, identity, counts, total: all.length, hub: { tuples: hub.tuples, keys: hubKeys }, map };
+  const icBody = [...indexCounts].map(([id, n]) => `  ${JSON.stringify(id)}: ${n}`).join(",\n");
+  const icText = indexCounts.size ? `{\n${icBody}\n}\n` : "{}\n";
+  return { text, icText, indexCounts, locale, identity, counts, total: all.length, hub: { tuples: hub.tuples, keys: hubKeys }, map };
+}
+
+// The variant count of each chirp text id, in source order. Fails on a gap, on an id that also has a bare key, and on an id with one variant.
+function variantCounts(all) {
+  const seen = new Map();
+  for (const e of all) {
+    const m = VARIANT_ID.exec(e.key);
+    if (!m) continue;
+    if (!seen.has(m[1])) seen.set(m[1], new Set());
+    seen.get(m[1]).add(parseInt(m[2], 10));
+  }
+  const out = new Map();
+  for (const [id, idx] of seen) {
+    const n = Math.max(...idx) + 1;
+    if (idx.size !== n) fail(`"${id}": variant indexes ${[...idx].sort((a, b) => a - b).join(",")} have a gap (the game rolls 0..${n - 1})`);
+    if (all.some((e) => e.key === id)) fail(`"${id}" has both a bare key and variant keys`);
+    if (n < 2) fail(`"${id}" has one variant; use 2 or more, or a bare key`);
+    out.set(id, n);
+  }
+  return out;
 }
 
 function main() {
@@ -473,18 +511,24 @@ function main() {
   const buf = Buffer.from(res.text, "utf8");
   console.log(`export-locale: map id ${res.identity.id}, settings name ${res.identity.name}, locale ${res.locale}`);
   for (const c of res.counts) console.log(`  ${c.file}: ${c.entries} entries (${c.braces} entry braces)`);
+  console.log(`  ${res.indexCounts.size} chirp text id(s) with variants (${[...res.indexCounts.values()].reduce((a, b) => a + b, 0)} variant keys)`);
   console.log(`  total ${res.total} keys; ${res.hub.tuples} hubText.ts tuple(s) equal their dictionary text (${res.hub.keys} SkiResort.Hub.* keys)`);
+  const icFile = path.join(OUT_DIR, `${res.locale}.indexCounts.json`);
+  const icBuf = Buffer.from(res.icText, "utf8");
   if (check) {
-    let disk = null;
-    try { disk = fs.readFileSync(outFile); } catch { /* reported below */ }
-    if (!disk) { console.error(`export-locale: FAIL ${rel(outFile)} is missing; run node tools/export-locale.js`); process.exit(1); }
-    if (!disk.equals(buf)) { console.error(`export-locale: FAIL ${rel(outFile)} is stale; run node tools/export-locale.js and commit it`); process.exit(1); }
-    console.log(`export-locale: ${rel(outFile)} is current - PASS`);
+    for (const [f, b] of [[outFile, buf], [icFile, icBuf]]) {
+      let disk = null;
+      try { disk = fs.readFileSync(f); } catch { /* reported below */ }
+      if (!disk) { console.error(`export-locale: FAIL ${rel(f)} is missing; run node tools/export-locale.js`); process.exit(1); }
+      if (!disk.equals(b)) { console.error(`export-locale: FAIL ${rel(f)} is stale; run node tools/export-locale.js and commit it`); process.exit(1); }
+    }
+    console.log(`export-locale: ${rel(outFile)} and ${rel(icFile)} are current - PASS`);
     return;
   }
   fs.mkdirSync(OUT_DIR, { recursive: true });
   fs.writeFileSync(outFile, buf);
-  console.log(`export-locale: wrote ${rel(outFile)} (${buf.length} bytes)`);
+  fs.writeFileSync(icFile, icBuf);
+  console.log(`export-locale: wrote ${rel(outFile)} (${buf.length} bytes) and ${rel(icFile)} (${icBuf.length} bytes)`);
 }
 
 main();
