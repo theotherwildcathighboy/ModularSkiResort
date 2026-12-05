@@ -1049,17 +1049,22 @@ namespace SkiResortMod.Systems
             // on and the area has a SkiDaySystem view. CannotReach and no parking are severity 2 (warning glyph). A door with 0 spaces got
             // 0 tourist parties in 2 months, 202 and 175 with a lot, and 0 again without (DECISIONS 489). The far-lodge row is dim (1).
             // Both lodge rows count up to the area's lodges, so a stray count never outnumbers them.
-            if (input.SkiDaysCannotReach)
-                output.Add(Row(HubProblemCode.SkiDaysCannotReach, 2, detail: input.SkiDaysReachCause));
-            if (input.NoGuestsNearTenthsKm > 0)
-                output.Add(Row(HubProblemCode.SkiDaysNoGuestsNear, 2, detail: input.NoGuestsNearTenthsKm));
-            int lodgesNoParking = Math.Min(input.LodgesNoParking, input.Lodges);
-            if (lodgesNoParking > 0)
-                output.Add(Row(HubProblemCode.NoParkingNearLodge, 2, count: lodgesNoParking));
-            int lodgesFar = Math.Min(input.LodgesNotSlopeside, input.Lodges);
-            // "far from the runs" needs runs. An area without any already shows NoRuns and sends no ski days (SkiDayRules.AreaStateOf).
-            if (lodgesFar > 0 && input.Runs > 0)
-                output.Add(Row(HubProblemCode.LodgeNotSlopeside, 1, count: lodgesFar));
+            // r11 map-fit (test slot 5): while the area is closed for the season there are no ski days to miss, so these four rows are muted
+            // (SkiDayRowsMuted, the one rule). The rows come back with the season.
+            if (!SkiDayRowsMuted(input))
+            {
+                if (input.SkiDaysCannotReach)
+                    output.Add(Row(HubProblemCode.SkiDaysCannotReach, 2, detail: input.SkiDaysReachCause));
+                if (input.NoGuestsNearTenthsKm > 0)
+                    output.Add(Row(HubProblemCode.SkiDaysNoGuestsNear, 2, detail: input.NoGuestsNearTenthsKm));
+                int lodgesNoParking = Math.Min(input.LodgesNoParking, input.Lodges);
+                if (lodgesNoParking > 0)
+                    output.Add(Row(HubProblemCode.NoParkingNearLodge, 2, count: lodgesNoParking));
+                int lodgesFar = Math.Min(input.LodgesNotSlopeside, input.Lodges);
+                // "far from the runs" needs runs. An area without any already shows NoRuns and sends no ski days (SkiDayRules.AreaStateOf).
+                if (lodgesFar > 0 && input.Runs > 0)
+                    output.Add(Row(HubProblemCode.LodgeNotSlopeside, 1, count: lodgesFar));
+            }
 
             // 8b. A bus depot that cannot work, on its own row: never in the lodge rows above. No hill lodge is dim (the hill's own lodge
             // rows already warn). No road stops the depot itself.
@@ -1093,6 +1098,10 @@ namespace SkiResortMod.Systems
                 }
             }
         }
+
+        /// <summary>True while the ski-day problem rows (cannot reach, no guests near, no parking, far from the runs) are not listed: the area is
+        /// off-season (closed for the summer), so no ski day can fail. The one place of the rule (HubRulesTests P-offseason).</summary>
+        public static bool SkiDayRowsMuted(in HubProblemInput input) => input.OffSeason;
 
         /// <summary>The CustomName of the <paramref name="n"/>-th (1-based) lone base of state 4 in `lifts` order (false when there is
         /// none). O(lifts) per call, no allocation. It is called once per paired top, and an area has a handful of lift rows.</summary>

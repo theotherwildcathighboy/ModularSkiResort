@@ -980,30 +980,77 @@ export function mapSideBySide(viewRem: number, fs: number, stackedLay: MapLayout
     && mapSbsHeightRem(fs, colLay, true) + mapHeaderRem(fs) + MAP_PANEL_MARGIN_REM <= viewRem + 1;
 }
 export function mapColStatRows(): number { return Math.ceil(MAP_CELLS / MAP_COL_STAT_COLS); }
-/** The side-by-side stack: the picture column (the view chips and the 520 rem picture) on the left, the facts column (frame, legend, count lines) on
- *  the right, and the Save as picture block (two rows, the note) in whichever column makes the taller one shorter. Both heights are formulas of the
- *  same form as mapStackParts. The stack is as tall as the taller column. The shorter column spreads its blocks over the difference (space-between),
- *  and the picture column's Save as picture block sits at its bottom. */
+/** The side-by-side stack (r11 map-fit: both columns start at the top). The picture column holds the view chips and the 520 rem picture at its
+ *  top. The facts column holds the frame and the legend at its top. Two movable blocks, the count lines ("N names not shown") and the Save as
+ *  picture block (two rows, the note), go under the picture or under the facts, whichever pairing leaves the two columns closest in height
+ *  (mapSbsPlace). The stack is as tall as the taller column. A column's movable blocks sit at its bottom (margin-top: auto), the facts column
+ *  spreads its blocks over any difference (space-between), the picture column leaves the difference between its picture and its blocks. Both
+ *  heights are formulas of the same form as mapStackParts. */
 export interface MapParts { rem: number; em: number; fsRem: number }
+export interface MapSbsPlace { exportRight: boolean; moreRight: boolean }
 export function mapSbsPicParts(): MapParts { return { rem: 6 + MAP_SIDE_REM, em: 0, fsRem: 22 }; }
+/** The frame and the legend (the facts column's fixed top). */
 export function mapSbsFactsParts(lay: MapLayout): MapParts {
-  return { rem: 17 + 7 + 4 + (lay.moreLines > 0 ? 4 : 0), em: mapColStatRows() * STAT_ROW_EM_NARROW + lay.legendRows * LEGEND_ROW_EM + lay.moreLines * MORE_LINE_EM, fsRem: 0 };
+  return { rem: 17 + 7 + 4, em: mapColStatRows() * STAT_ROW_EM_NARROW + lay.legendRows * LEGEND_ROW_EM, fsRem: 0 };
 }
+/** The count lines (zero when there are none). */
+export function mapSbsMoreParts(lay: MapLayout): MapParts { return { rem: lay.moreLines > 0 ? 4 : 0, em: lay.moreLines * MORE_LINE_EM, fsRem: 0 }; }
 export function mapSbsExportParts(note: boolean): MapParts { return { rem: 12 + 4, em: note ? NOTE_EM : 0, fsRem: 52 }; }
 export function partsAdd(a: MapParts, b: MapParts): MapParts { return { rem: a.rem + b.rem, em: a.em + b.em, fsRem: a.fsRem + b.fsRem }; }
 export function partsRem(p: MapParts, fs: number): number { const s = fs > 0 ? fs : 1; return p.rem + p.em * xsFontRem(s) + p.fsRem * s; }
-/** True when the Save as picture block goes under the facts (decided without a note, so a note never moves the block). */
-export function mapSbsExportRight(fs: number, lay: MapLayout): boolean {
-  const pic = mapSbsPicParts(), facts = mapSbsFactsParts(lay), exp = mapSbsExportParts(false);
-  const left = partsRem(partsAdd(pic, exp), fs), right = partsRem(facts, fs);
-  const left2 = partsRem(pic, fs), right2 = partsRem(partsAdd(facts, exp), fs);
-  return Math.max(left2, right2) < Math.max(left, right);
+function sbsColumns(fs: number, lay: MapLayout, note: boolean, place: MapSbsPlace): { left: MapParts; right: MapParts } {
+  const more = mapSbsMoreParts(lay), exp = mapSbsExportParts(note);
+  let left = mapSbsPicParts(), right = mapSbsFactsParts(lay);
+  if (place.moreRight) right = partsAdd(right, more); else left = partsAdd(left, more);
+  if (place.exportRight) right = partsAdd(right, exp); else left = partsAdd(left, exp);
+  return { left, right };
 }
+/** Where the two movable blocks go: of the four pairings, the one that leaves the columns closest in height (so neither shows an empty band),
+ *  then the shorter stack, then the first listed (Save as picture under the picture, count lines under the facts: the r10 default). Decided
+ *  without a note, so a note never moves a block. Without count lines the count lines have no place to choose (they stay right). */
+export function mapSbsPlace(fs: number, lay: MapLayout): MapSbsPlace {
+  const options: MapSbsPlace[] = [
+    { exportRight: false, moreRight: true }, { exportRight: true, moreRight: true },
+    { exportRight: false, moreRight: false }, { exportRight: true, moreRight: false },
+  ].filter((o) => lay.moreLines > 0 || o.moreRight);
+  let best = options[0], bestDiff = Infinity, bestMax = Infinity;
+  for (const o of options) {
+    const c = sbsColumns(fs, lay, false, o);
+    const l = partsRem(c.left, fs), r = partsRem(c.right, fs);
+    const diff = Math.abs(l - r), max = Math.max(l, r);
+    if (diff < bestDiff - 0.5 || (Math.abs(diff - bestDiff) <= 0.5 && max < bestMax - 0.5)) { best = o; bestDiff = diff; bestMax = max; }
+  }
+  return best;
+}
+/** True when the Save as picture block goes under the facts. */
+export function mapSbsExportRight(fs: number, lay: MapLayout): boolean { return mapSbsPlace(fs, lay).exportRight; }
 /** The taller column's parts: the stack's height. */
 export function mapSbsParts(fs: number, lay: MapLayout, note: boolean): MapParts {
-  const pic = mapSbsPicParts(), facts = mapSbsFactsParts(lay), exp = mapSbsExportParts(note);
-  const right = mapSbsExportRight(fs, lay);
-  const l = right ? pic : partsAdd(pic, exp), r = right ? partsAdd(facts, exp) : facts;
-  return partsRem(r, fs) > partsRem(l, fs) ? r : l;
+  const c = sbsColumns(fs, lay, note, mapSbsPlace(fs, lay));
+  return partsRem(c.right, fs) > partsRem(c.left, fs) ? c.right : c.left;
 }
 export function mapSbsHeightRem(fs: number, lay: MapLayout, note: boolean): number { return partsRem(mapSbsParts(fs, lay, note), fs); }
+
+/** r11 map-fit (test slot 5 G2): the stack's height as ONE length in rem. The stack's own height had its text parts in em. The game drew it
+ *  36 rem too tall at text scale 1.0 (1080: stack 784 px, content 744 px): 9 em x (16 - 12) rem = 36 rem and 3.4 em x 4 rem = 13.6 rem with a note
+ *  (measured 13.5), so Gameface resolved the em of this one height against the PARENT's font size (the panel's M text, 16 rem), not the stack's
+ *  own XS text (12 rem). The harness resolves it against the stack's own, so it never saw it. So the height has no em: the parts in em become rem
+ *  here, with the same xsFontRem the formulas use. Layout gate: the stack's inline height has no em unit. */
+export function mapStackHeightCss(parts: MapParts, fs: number, sideRem: number): string {
+  const rem = Math.round((parts.rem + sideRem + parts.em * xsFontRem(fs)) * 100) / 100;
+  return `calc(${rem}rem + ${parts.fsRem}rem * var(--fontScale))`;
+}
+
+/** r11 map-fit (test slot 5, default position): the map's left edge starts right of the game's top-left button row (the (i) button and up to two
+ *  mod buttons, 3 buttons and their gaps: about 150 rem), so the panel never covers our own hub button or another mod's. The game puts a
+ *  panel's left edge at x * (screen width - panel width), so x is this offset over that free width. */
+export const MAP_PANEL_LEFT_REM = 150;
+/** The panel's width in rem, stacked and side by side (.mapPanel / .mapPanelWide in hub.module.scss). */
+export const MAP_PANEL_REM = 548;
+export const MAP_PANEL_SBS_REM = 960;
+export const MAP_PANEL_TOP = 0.12;
+export function mapInitialX(screenWidthRem: number, panelRem: number): number {
+  const free = screenWidthRem - panelRem;
+  if (!(free > 0)) return 0;
+  return Math.round(Math.max(0, Math.min(1, MAP_PANEL_LEFT_REM / free)) * 1000) / 1000;
+}

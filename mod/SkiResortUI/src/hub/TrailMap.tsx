@@ -55,7 +55,7 @@ import { BandMarker, LocText, Num, Tip, TipLines, cx, numArg } from "./parts";
 import { ToggleAct } from "./QuickRunsControls";
 import { currentResort, liftsOf, resortEntries, runsOf } from "./resortData";
 import {
-  MAP_COLOR, MARK_KEEP_U, PANO_BASE_CHARS, PANO_REM_PER_U, PANO_SUMMIT_CHARS, RELIEF_LOAD_MS, compassTurn, exportNote, MAP_SIDE_REM, frameFacts, LEGEND_EU_MARK_EXTRA_REM, legendRows, mapFrame, mapSideRem, mapStackParts, mapStatCols, mapSideBySide, mapSbsParts, mapSbsExportRight, MAP_COL_INNER_REM, MAP_COL_STAT_COLS, panoCompassZone, panoLabels, dashPattern,
+  MAP_COLOR, MARK_KEEP_U, PANO_BASE_CHARS, PANO_REM_PER_U, PANO_SUMMIT_CHARS, RELIEF_LOAD_MS, compassTurn, exportNote, MAP_SIDE_REM, frameFacts, LEGEND_EU_MARK_EXTRA_REM, legendRows, mapFrame, mapSideRem, mapStackParts, mapStatCols, mapSideBySide, mapSbsParts, mapSbsPlace, mapStackHeightCss, mapInitialX, MAP_PANEL_TOP, MAP_PANEL_REM, MAP_PANEL_SBS_REM, xsFontRem, MAP_COL_INNER_REM, MAP_COL_STAT_COLS, panoCompassZone, panoLabels, dashPattern,
   dashes, hollowWidths,
   isSpine, labelAnchor, labelLeadSpots, labelPriority, labelSpots, labelWidthU,
   loopLabelSpots, mapColorKey, placeLabels, pointsAttr, polyLength, reliefHas, reliefRect, reliefShown, SPOT_CHARS, labelLineU, scaleBar, shadeBase, shadeFill,
@@ -67,9 +67,12 @@ import { EU_CLASS, euCounts, unpackUnits } from "./units";
 import styles from "./hub.module.scss";
 
 /** At the left screen edge, near the top: the hub takes the right edge (x 0.98) and a click on a name moves the camera pivot to the screen
- *  center, so the middle stays free (T6b, 2026-12-04: a map that touched the hub covered 47 % to 75 % of the width). y 0.12 clears the
- *  two top-left buttons. */
-export const TRAIL_MAP_INITIAL_POSITION = { x: 0.07, y: 0.12 };
+ *  center, so the middle stays free (T6b, 2026-12-04: a map that touched the hub covered 47 % to 75 % of the width). r11 map-fit (test slot 5):
+ *  the left edge starts right of the game's top-left button row (the (i) button and two mod buttons), trailMapRules MAP_PANEL_LEFT_REM, so it
+ *  never covers our hub button or another mod's. x is that offset over the free width (screen width less the panel's), see mapInitialX. */
+export function trailMapInitialPosition(screenWidthRem: number, panelRem: number): { x: number; y: number } {
+  return { x: mapInitialX(screenWidthRem, panelRem), y: MAP_PANEL_TOP };
+}
 
 /** The chip border class of a rating color (hub.module.scss: the color is the rating token). */
 const CHIP_CLASS: Readonly<Record<MapColorKey, string>> = {
@@ -326,6 +329,14 @@ function Frame({ t, frame, eu, tips, cols }: { t: Translate; frame: MapFrame; eu
 
 /** The screen height in rem (innerHeight over the root font size; the game's rem follows the screen width). A style read and a window read,
  *  not an element size, so it does not lag a drawn frame. 0 when unknown. */
+function screenWidthRem(): number {
+  try {
+    const w = window.innerWidth, h = window.innerHeight;
+    const rem = rootFontPx(getComputedStyle(document.documentElement).fontSize, w, h);
+    return w > 0 && rem > 0 ? w / rem : 0;
+  } catch { return 0; }
+}
+
 function screenRem(): number {
   try {
     const w = window.innerWidth, h = window.innerHeight;
@@ -431,7 +442,9 @@ export function TrailMapPanel(): JSX.Element | null {
   }), [map.trails, imgOn, map.reliefLayers]);
   // The chips grow with the text scale (the map is a fixed square), so the placement estimate does too. A style read at render: a scale
   // change re-renders the hub (the panel remounts its text), so the next render picks it up.
-  const fs = textScale();
+  // r11 map-fit (test slot 5: "Lower Chicka", "Promenad", "Lower Whistle St" cut at the picture's right edge at text scale 1.5): the chips grow with
+  // the game's XS font, which grows faster than the text scale (xsFontRem: 24.9 rem at 1.5, not 18), so the estimate's scale is that ratio.
+  const fs = xsFontRem(textScale()) / 12;
   const labels = useMemo(() => {
     const lineU = labelLineU(fs);
     const cands = [
@@ -543,26 +556,29 @@ export function TrailMapPanel(): JSX.Element | null {
   const side = sbs ? MAP_SIDE_REM : mapSideRem(viewRem, tscale, lay);
   const k = side / MAP_SIDE_REM;
   const parts = sbs ? mapSbsParts(tscale, lay, noteOn) : mapStackParts(tscale, lay, noteOn);
-  const stackHeight = `calc(${parts.rem + (sbs ? 0 : side)}rem + ${Math.round(parts.em * 100) / 100}em + ${parts.fsRem}rem * var(--fontScale))`;
-  const exportRight = sbs && mapSbsExportRight(tscale, lay);
+  // r11 map-fit: one length in rem, no em (Gameface resolved the em of this height against the parent's font size: trailMapRules mapStackHeightCss)
+  const stackHeight = mapStackHeightCss(parts, tscale, sbs ? 0 : side);
+  const sbsAt = sbs ? mapSbsPlace(tscale, lay) : { exportRight: true, moreRight: true };
+  const exportRight = sbsAt.exportRight, moreRight = sbsAt.moreRight;
   const exportBlock = (
-    <div className={cx(styles.mapExportBlock, sbs && styles.mapExportBlockSbs)}>
+    <div className={styles.mapExportBlock}>
       <ExportRow t={t} state={map.exportState ?? TRAIL_MAP_EXPORT.Idle} file={map.exportFile ?? ""} fail={map.exportFail ?? 0} can={canExport} />
     </div>
   );
-  const factsCol = (
-    <>
-        <Frame t={t} frame={frame} eu={eu} tips={frameTips} cols={sbs ? MAP_COL_STAT_COLS : mapStatCols(tscale)} />
-        <Legend items={legend} rows={lrows} />
-        {moreLines > 0 && (
+  const moreBlock = moreLines > 0 ? (
           <div className={styles.mapMore}>
             {lost > 0 && <div className={styles.mapMoreItem}>{lost === 1 ? <LocText entry={HUB_FMT.mapNamesOne} args={{}} />
               : <LocText entry={HUB_FMT.mapNames} args={{ N: numArg(lost, Unit.Integer) }} />}</div>}
             {map.more > 0 && <div className={styles.mapMoreItem}>{map.more === 1 ? <LocText entry={HUB_FMT.mapMoreOne} args={{}} />
               : <LocText entry={HUB_FMT.mapMore} args={{ N: numArg(map.more, Unit.Integer) }} />}</div>}
           </div>
-        )}
-      {(!sbs || exportRight) && exportBlock}
+  ) : null;
+  const factsCol = (
+    <>
+        <Frame t={t} frame={frame} eu={eu} tips={frameTips} cols={sbs ? MAP_COL_STAT_COLS : mapStatCols(tscale)} />
+        <Legend items={legend} rows={lrows} />
+        {moreRight && moreBlock}
+        {exportRight && exportBlock}
     </>
   );
 
@@ -571,12 +587,12 @@ export function TrailMapPanel(): JSX.Element | null {
       draggable
       header={<div className={styles.mapTitle}><LocText entry={HUB_FMT.mapTitle} args={{ NAME: area }} /></div>}
       onClose={() => hubTriggers.trailMapOpen(false)}
-      initialPosition={TRAIL_MAP_INITIAL_POSITION}
+      initialPosition={trailMapInitialPosition(screenWidthRem(), sbs ? MAP_PANEL_SBS_REM : MAP_PANEL_REM)}
       className={cx(styles.mapPanel, sbs && styles.mapPanelWide)}
       contentClassName={styles.mapContent}
     >
       <div className={cx(styles.mapStack, sbs && styles.mapStackSbs)} style={{ height: stackHeight }}>
-        <div className={cx(styles.mapPicCol, sbs && styles.mapPicColSbs, exportRight && styles.mapPicColMid)}>
+        <div className={cx(styles.mapPicCol, sbs && styles.mapPicColSbs)}>
         <div className={styles.mapBar}>
           <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.pickerChip, styles.mapViewChip, !panoView && styles.pickerChipOn) }}
             onSelect={() => hubTriggers.trailMapView(TRAIL_MAP_VIEW.Plan)}>
@@ -711,7 +727,12 @@ export function TrailMapPanel(): JSX.Element | null {
         </div>
         </div>
         </div>
-        {sbs && !exportRight && exportBlock}
+        {sbs && (!moreRight || !exportRight) && (
+          <div className={styles.mapPicLow}>
+            {!moreRight && moreBlock}
+            {!exportRight && exportBlock}
+          </div>
+        )}
         </div>
         <div className={cx(styles.mapFactsCol, sbs && styles.mapFactsColSbs)}>
         {factsCol}

@@ -2005,7 +2005,13 @@ function run(srcDir) {
     eq("T-map.9b no flex-wrap: wrap in a .map* block", mapBlocks.filter((m) => /flex-wrap\s*:\s*wrap\b/.test(m[2])).map((m) => m[1]), []);
     // T-map.10: the map opens at the left screen edge, clear of the fly-to target (the hub is at the right edge).
     const tm = fs.readFileSync(path.join(srcDir, "hub", "TrailMap.tsx"), "utf8");
-    eq("T-map.10 initial position x 0.07", /TRAIL_MAP_INITIAL_POSITION = \{ x: 0\.07,/.test(tm), true);
+    // r11 map-fit (slot 5): the panel starts right of the top-left button row: x = 150 rem over the free width (screen width less the panel's)
+    eq("T-map.10 initial position: x is MAP_PANEL_LEFT_REM over the free width, so the left edge is 150 rem on every screen, stacked and wide; no room = 0",
+      [TM.MAP_PANEL_LEFT_REM, [[1920, 548], [1920, 960], [2560, 548], [3840, 548], [3840, 960]].map(([w, p]) => Math.round(TM.mapInitialX(w, p) * (w - p) / 2) * 2 === 150 || Math.abs(TM.mapInitialX(w, p) * (w - p) - 150) < 1.5), TM.mapInitialX(500, 548),
+        tm.includes("initialPosition={trailMapInitialPosition(screenWidthRem(), sbs ? MAP_PANEL_SBS_REM : MAP_PANEL_REM)}"), TM.MAP_PANEL_REM, TM.MAP_PANEL_SBS_REM],
+      [150, [true, true, true, true, true], 0, true, 548, 960]);
+    eq("T-map.10b the panel widths in the rules are the scss widths (.mapPanel / .mapPanelWide)",
+      [/\.mapPanel \{\s*width: 548rem;/.test(scssClean), /\.mapPanelWide \{\s*width: 960rem;/.test(scssClean)], [true, true]);
     eq("T-map.11 the legend draws one row per entry of legendRows (r9 slot3-map: no fixed four rows, no empty row; T337 forest and water and P3a services are items)", [(tm.match(/className={styles.mapLegendRow}/g) || []).length, tm.includes("rows.map((n, r) =>"), tm.includes('add("fo"') && tm.includes('add("wa"') && tm.includes("for (const c of services)")], [1, true, true]);
     // T-map.12 (P3a, T348): the map panel's buttons use the hub's flat classes through theme= (no vanilla variant, no vanilla selected
     // look), and the view chips are the hub's chips with its one chosen look (pickerChipOn, as the pickers elsewhere in the hub).
@@ -2264,9 +2270,21 @@ function run(srcDir) {
         TM.mapSideRem(1200, 1.5, lays[1]) < TM.mapSideRem(1200, 1, lays[1]), TM.mapSideRem(1080, 1.5, lays[0]) > TM.mapSideRem(1080, 1.5, lays[1])], [true, 520, 520, true, true]);
     const sp = TM.mapStackParts(1, lays[0]);
     eq("T-slot3.6b the stack's formula is the CSS: rem + em + 74 rem * s (TrailMap.tsx's inline height from mapStackParts, the .mapStack fallback = text scale 1, side 520, 3 legend rows, no count line)",
-      [mapTsx.includes("calc(${parts.rem + (sbs ? 0 : side)}rem + ${Math.round(parts.em * 100) / 100}em + ${parts.fsRem}rem * var(--fontScale))"),
-        rd("hub", "hub.module.scss").includes(`calc(${sp.rem + 520}rem + ${Math.round(sp.em * 100) / 100}em + ${sp.fsRem}rem * var(--fontScale))`)],
+      [mapTsx.includes("mapStackHeightCss(parts, tscale, sbs ? 0 : side)"),
+        rd("hub", "hub.module.scss").includes(`calc(${Math.round(sp.rem + 520 + sp.em * TM.xsFontRem(1))}rem + ${sp.fsRem}rem * var(--fontScale))`)],
       [true, true]);
+    const scssR = rd("hub", "hub.module.scss").replace(/\/\/[^\n]*/g, "").replace(/\/\*[\s\S]*?\*\//g, "");
+    // r11 map-fit (test slot 5 G2): the stack's height has NO em. Gameface resolved the em of this one height against the parent's font size
+    // (16 rem, not the stack's 12): 36 rem too tall at text scale 1.0. mapStackHeightCss turns the em into rem with xsFontRem.
+    {
+      const css = [1, 1.25, 1.5].map((f) => TM.mapStackHeightCss(TM.mapStackParts(f, lays[1], true), f, 480));
+      const remOf = (c) => parseFloat(c.match(/^calc\(([0-9.]+)rem/)[1]);
+      eq("T-r11.1 mapStackHeightCss: no em unit, rem + fsRem * var(--fontScale), and the rem part is partsRem less the text-scale part (1.0: 12 rem to the em)",
+        [css.every((c) => !/[0-9.]em\b/.test(c)), css.every((c) => /^calc\([0-9.]+rem \+ 74rem \* var\(--fontScale\)\)$/.test(c)),
+          [1, 1.25, 1.5].map((f, i) => Math.abs(remOf(css[i]) + 74 * f - 480 - TM.partsRem(TM.mapStackParts(f, lays[1], true), f)) < 0.02), TM.xsFontRem(1)],
+        [true, true, [true, true, true], 12]);
+      eq("T-r11.1b TrailMap.tsx and the scss fallback carry no em in the stack's height", [!/\$\{Math\.round\(parts\.em/.test(mapTsx), !/\.mapStack \{[^}]*height: calc\([^;]*[0-9.]em\b/.test(scssR)], [true, true]);
+    }
     // r9 slot3-map lead review: the stats take two columns above text scale 1.05, the legend flows by width, no empty row
     const words = [4, 14, 14, 12, 7, 6, 4, 9, 4, 6, 11, 11];
     eq("T-slot3.10 stats: four columns up to 1.05, three above it (three rows, 2.4 em a row); the legend's rows hold every item, none empty, more rows at a larger scale",
@@ -2274,7 +2292,7 @@ function run(srcDir) {
         [1, 1.25, 1.5].map((f) => TM.legendRows(words, f)).map((r) => [r.reduce((x, y) => x + y, 0), r.every((n) => n > 0)]), TM.legendRows([], 1.5),
         TM.legendRows(words, 1).length <= TM.legendRows(words, 1.25).length && TM.legendRows(words, 1.25).length <= TM.legendRows(words, 1.5).length && TM.legendRows(words, 1.5).length > TM.legendRows(words, 1).length],
       [[4, 4, 3, 3], [2, 3], 2.4, [[12, true], [12, true], [12, true]], [], true]);    eq("T-slot3.11 TrailMap.tsx lays out from those rules: the Legend gets the rows, the Frame the columns, the count lines are one box each and only when not zero",
-      [mapTsx.includes("legendRows(legendChars"), mapTsx.includes("cols={sbs ? MAP_COL_STAT_COLS : mapStatCols(tscale)}"), mapTsx.includes("moreLines > 0 && ("), mapTsx.includes("{lost > 0 && <div className={styles.mapMoreItem}>")],
+      [mapTsx.includes("legendRows(legendChars"), mapTsx.includes("cols={sbs ? MAP_COL_STAT_COLS : mapStatCols(tscale)}"), mapTsx.includes("const moreBlock = moreLines > 0 ?"), mapTsx.includes("{lost > 0 && <div className={styles.mapMoreItem}>")],
       [true, true, true, true]);
     // r10 map-fill: no dead bars, no empty band. The note takes its lines only while it shows (the cap keeps reserving them), and the panel goes side
     // by side exactly when the stacked layout would shrink the picture.
@@ -2298,8 +2316,39 @@ function run(srcDir) {
     const sbsFits = sbsBad.length === 0 && sbsOn > 0;
     eq("T-r10.3 side by side: the taller column plus the header fits the panel cap at every screen and text scale (with a note) " + JSON.stringify(sbsBad), [sbsFits, TM.MAP_COL_STAT_COLS, TM.mapColStatRows()], [true, 2, 4]);
     eq("T-r10.4 TrailMap.tsx: two columns in one stack, the facts column keeps the Save as picture block, the note renders only with text, no fitText clip on the button",
-      [mapTsx.includes("sbs && styles.mapStackSbs"), mapTsx.includes("styles.mapExportBlock") && mapTsx.includes("mapSbsExportRight(tscale, lay)"), mapTsx.includes("{note !== \"\" && <div className={styles.mapExportNote}>"),
+      [mapTsx.includes("sbs && styles.mapStackSbs"), mapTsx.includes("styles.mapExportBlock") && mapTsx.includes("mapSbsPlace(tscale, lay)"), mapTsx.includes("{note !== \"\" && <div className={styles.mapExportNote}>"),
         !/styles.mapExportButton, styles.fitText/.test(mapTsx), mapTsx.includes("mapSideBySide(viewRem, tscale")], [true, true, true, true, true]);
+    // r11 map-fit (slot 5 G3): both columns start at the top; the two movable blocks go where the columns end up closest in height, so neither shows a band
+    {
+      const cases = [];
+      for (const f of [1.25, 1.5]) for (const ly of [{ legendRows: 5, moreLines: 1 }, { legendRows: 4, moreLines: 0 }, { legendRows: 7, moreLines: 2 }, { legendRows: 3, moreLines: 0 }]) {
+        const pl = TM.mapSbsPlace(f, ly);
+        const more = TM.mapSbsMoreParts(ly), exp = TM.mapSbsExportParts(false);
+        const col = (right) => {
+          let l = TM.mapSbsPicParts(), r = TM.mapSbsFactsParts(ly);
+          if (pl.moreRight) r = TM.partsAdd(r, more); else l = TM.partsAdd(l, more);
+          if (pl.exportRight) r = TM.partsAdd(r, exp); else l = TM.partsAdd(l, exp);
+          return TM.partsRem(right ? r : l, f);
+        };
+        const best = Math.abs(col(true) - col(false));
+        // no other pairing is closer (by more than the 0.5 rem tolerance)
+        const others = [[false, true], [true, true], [false, false], [true, false]].filter(([er, mr]) => ly.moreLines > 0 || mr).map(([er, mr]) => {
+          let l = TM.mapSbsPicParts(), r = TM.mapSbsFactsParts(ly);
+          if (mr) r = TM.partsAdd(r, more); else l = TM.partsAdd(l, more);
+          if (er) r = TM.partsAdd(r, exp); else l = TM.partsAdd(l, exp);
+          return Math.abs(TM.partsRem(r, f) - TM.partsRem(l, f));
+        });
+        cases.push(others.every((d) => best <= d + 0.5));
+        if (ly.moreLines === 0) cases.push(pl.moreRight === true);
+        cases.push(TM.mapSbsHeightRem(f, ly, false) === Math.max(col(true), col(false)));
+      }
+      eq("T-r11.2 mapSbsPlace: the pairing leaves the columns closest in height, count lines stay right when there are none, the stack is the taller column", cases.every(Boolean), true);
+      eq("T-r11.3 the picture column starts at the top: .mapPicColSbs flex-start, no .mapPicColMid centering, the movable blocks pinned low in .mapPicLow",
+        [/\.mapPicColSbs \{[^}]*justify-content: flex-start/.test(scssR), !/mapPicColMid/.test(scssR) && !/mapPicColMid/.test(mapTsx), /\.mapPicLow \{[^}]*margin-top: auto/.test(scssR), mapTsx.includes("styles.mapPicLow")], [true, true, true, true]);
+    }
+    // r11 map-fit (slot 5): a Plan label's width estimate uses the game's XS font ratio (24.9 rem at 1.5, 12 at 1.0), not the text scale (1.5)
+    eq("T-r11.4 label chips estimate with the XS font ratio: 1.0 -> 1, 1.5 -> 2.075 (the slot 5 labels were cut at the picture's right edge at 1.5)",
+      [TM.xsFontRem(1) / 12, Math.round(TM.xsFontRem(1.5) / 12 * 1000) / 1000, mapTsx.includes("const fs = xsFontRem(textScale()) / 12;")], [1, 2.075, true]);
     const nr = TM.panoCompassNReach();
     eq("T-slot3.7 compass: the N glyph stays inside the disc at every turn (farthest corner at least 2 rem inside the inner radius), the poster's N too",
       [nr.reach <= nr.inner - 2, Math.round(nr.reach * 10) / 10, nr.inner], [true, 13.5, 17]);

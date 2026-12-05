@@ -611,10 +611,32 @@
     "Trail map open, panorama, Ash Flat (runs, lifts, problems)", "Trail map open, panorama painting, Ash Flat (runs, lifts, problems)",
     // r10 map-fill: the note's lines while a note shows (the panel must still fit and clip nothing)
     "Trail map open, picture saved, Ash Flat (runs, lifts, problems)", "Trail map open, picture failed, Ash Flat (runs, lifts, problems)"];
-  async function mapPass(name, fs, out) {
+  /**
+   * r11 map-fit: deliberate faults for the gate's own fixtures (tools/test-hub-layout.js --map-fixtures, and the end of every full run). Each one
+   * rebuilds one of the slot 5 defects in the page, and mapPass must then FAIL with the named message. A gate that passes a fault is blind.
+   *   stackEm      the stack's height in em (test slot 5 G2: Gameface resolved that em against the parent's font size, 36 rem too tall at 1.0)
+   *   stackTall    the stack 3 text rows taller than its content (the same symptom as the game drew it: the panel ends two rows under Save as picture)
+   *   picCentered  side by side: the picture column centers its content in a taller stack (G3: an empty strip above the chips, a band under the picture)
+   *   picBand      side by side: the stack 180 px taller than the picture column's content (G3: 135 px empty under the picture at 4K)
+   *   labelPast    a Plan label drawn across the picture's right edge (the cut "Lower Chicka")
+   */
+  const MAP_FAULTS = {
+    stackEm(p) { const st = q(cls("mapStack"), p); if (st) st.style.height = "calc(500rem + 3em)"; },
+    stackTall(p) { const st = q(cls("mapStack"), p); if (st) st.style.height = (st.getBoundingClientRect().height + 3 * parseFloat(getComputedStyle(st).fontSize) * 1.7) + "px"; },
+    picCentered(p) { const st = q(cls("mapStack"), p), pc = st && st.firstElementChild; if (pc) { st.style.height = (st.getBoundingClientRect().height + 180) + "px"; pc.style.justifyContent = "center"; const lo = q(cls("mapPicLow"), pc); if (lo) lo.style.marginTop = "0px"; } },
+    picBand(p) { const st = q(cls("mapStack"), p); if (st) st.style.height = (st.getBoundingClientRect().height + 180) + "px"; },
+    labelPast(p) { const l = q(cls("mapLabelSlot"), p); if (l) l.style.left = "97%"; },
+  };
+  async function mapPass(name, fs, out, fault) {
     await applyScenario(name);
     setScale(fs);
     await settle();
+    if (fault) {
+      const pf = qa(".h-panel").find((e) => /sr-mapPanel_/.test(String(e.className)));
+      if (!MAP_FAULTS[fault]) throw new Error("unknown map fault " + fault);
+      if (pf) MAP_FAULTS[fault](pf);
+      await settle();
+    }
     const fail = (what, m) => out.fails.push(Object.assign({ scenario: name, fs, what: "trail map: " + what }, m || {}));
     const p = qa(".h-panel").find((e) => /sr-mapPanel_/.test(String(e.className)));
     if (!p) { fail("no trail map panel"); return; }
@@ -802,14 +824,49 @@
     }
     const cols = Array.from(stackEl.children);
     const sideBySide = cols.length > 1 && Math.abs(cols[0].getBoundingClientRect().top - cols[1].getBoundingClientRect().top) < 1;
+    // r11 map-fit (test slot 5 G2, G3; the gate passed both, see the lesson at the end of this block):
+    //  (a) the stack's height has no em unit (Gameface resolved it against the parent's font size: 36 rem too tall at text scale 1.0, a gap of two
+    //      rows under Save as picture; Chrome resolves it against the stack's own font, so only this static check and the fixtures see it),
+    //  (b) the stack ends within 8 rem of its lowest content, the taller column's (4 rem of slack and the pixel snap; a one-line note under its
+    //      two-line box adds a row). The old bound was one text row per column, 20 px at 1080, and the game's two rows slipped under it with the
+    //      harness's own error in them,
+    //  (c) the view chips start at the stack's top (the picture column does not center: an empty strip above the chips),
+    //  (d) side by side: the picture's own band (to the next block in its column, or to the stack's bottom) is at most one text row,
+    //  (e) every Plan label sits wholly inside the picture (a name cut at the picture's right edge).
+    if (stack && /[0-9.]em\b/.test(stack.style.height)) fail(`the stack's inline height "${stack.style.height}" has an em unit: Gameface resolves it against the parent's font size (test slot 5 G2: 36 rem too tall at text scale 1.0). Use rem only (trailMapRules mapStackHeightCss)`);
+    if (br.top - sr.top > remPx + 0.5) fail(`the view chips start ${Math.round(br.top - sr.top)} px under the stack's top (the picture column must start at the top: an empty strip above the chips)`);
+    if (sideBySide && fitEl) {
+      const fb = fitEl.getBoundingClientRect().bottom, lowEl = q(cls("mapPicLow"), stackEl);
+      const below = lowEl ? lowEl.getBoundingClientRect().top : sr.bottom;
+      // while a note shows, the Save as picture block grows by the note's two lines in ONE column (placement is decided without a note, so a note never
+      // moves a block): the other column may then be that much shorter
+      const noteRoom = q(cls("mapExportNote"), stackEl) ? rowH * 2 : 0;
+      if (below - fb > rowH + noteRoom + 0.5) fail(`an empty band of ${Math.round(below - fb)} px under the picture (more than one row, ${Math.round(rowH)} px): the two columns are too unequal, move a block under the picture`);
+    }
+    if (!/panorama, /.test(name) || /painting/.test(name)) {
+      for (const slot of qa(cls("mapLabelSlot"), p)) {
+        const b = slot.firstElementChild;
+        if (!b) continue;
+        const r = b.getBoundingClientRect();
+        if (r.right > mb.right + 0.5 || r.left < mb.left - 0.5 || r.bottom > mb.bottom + 0.5 || r.top < mb.top - 0.5) {
+          fail(`the label "${b.textContent.trim()}" is cut at the picture's edge (${Math.round(r.left - mb.left)}..${Math.round(r.right - mb.left)} of 0..${Math.round(mb.width)} px)`);
+        }
+      }
+    }
+    const colBands = [];
     for (const col of sideBySide ? cols : cols.slice(-1)) {
       const cr = col.getBoundingClientRect();
       const bottoms = qa("*", col).filter((e) => (ownText(e) && textRect(e).width > 0.5) || /mapFit_/.test(String(e.className))).map((e) => (/mapFit_/.test(String(e.className)) ? e.getBoundingClientRect() : textRect(e)).bottom);
       if (!bottoms.length) continue;
       const bandPx = sr.bottom - Math.max(...bottoms);
+      colBands.push(bandPx);
       const noteShown = !!q(cls("mapExportNote"), stackEl);
       if (bandPx > rowH + 0.5 && !noteShown) fail(`an empty band of ${Math.round(bandPx)} px under the last content of the ${where(col)} column (more than one row, ${Math.round(rowH)} px)`);
       if (cr.height > sr.height + 1) fail(`the ${where(col)} column (${Math.round(cr.height)} px) is taller than the stack (${Math.round(sr.height)} px)`);
+    }
+    if (colBands.length) {
+      const tight = remPx * 8 + (q(cls("mapExportNote"), stackEl) ? rowH : 0);
+      if (Math.min(...colBands) > tight + 0.5) fail(`the stack ends ${Math.round(Math.min(...colBands))} px under its lowest content (more than ${Math.round(tight / remPx)} rem: the panel ends rows below Save as picture, test slot 5 G2)`);
     }
     const sel = H().get("selectedResort");
     const row = (H().get("resorts") || []).find((r) => r.sign && sel && r.sign.index === sel.index);
@@ -981,7 +1038,7 @@
       try { await edgePass(name, fs, out); } catch (e) { out.fails.push({ scenario: name, fs, what: "price edges exception: " + (e && e.message || e) }); }
     }
     for (const name of o.maps || []) for (const fs of o.scales || SCALES) {
-      try { await mapPass(name, fs, out); } catch (e) { out.fails.push({ scenario: name, fs, what: "trail map exception: " + (e && e.message || e) }); }
+      try { await mapPass(name, fs, out, o.mapFault); } catch (e) { out.fails.push({ scenario: name, fs, what: "trail map exception: " + (e && e.message || e) }); }
     }
     out.tips = { n: 0, keys: 0, keyRows: 0, scenarios: [] };
     if (o.units && o.units.length) {

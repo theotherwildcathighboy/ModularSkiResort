@@ -979,6 +979,28 @@ namespace ResortBatch
                 P(HubProblemCode.LodgeNotSlopeside, 1, count: 1),
                 P(HubProblemCode.Factor, 0, pct: -50, factor: elec));
 
+            // P33b (r11 map-fit, test slot 5): off-season, the four ski-day rows are muted (the hub listed "Ski-day cars not arriving" while the
+            // area was closed for the summer). The other rows stay. In season they are back.
+            x.NoGuestsNearTenthsKm = 12;
+            x.OffSeason = true;
+            Expect("P33b off-season: no ski-day rows", x, o,
+                P(HubProblemCode.Efficiency, 2, pct: 50, ifFixed: 69, factor: elec),
+                P(HubProblemCode.LiftNoPower, 2, liftIndex: 1),
+                P(HubProblemCode.RunsFlat, 1, count: 1),
+                P(HubProblemCode.Factor, 0, pct: -50, factor: elec));
+            Check(HubProblems.SkiDayRowsMuted(in x), "hub P33b", "SkiDayRowsMuted is true off-season");
+            x.OffSeason = false;
+            Check(!HubProblems.SkiDayRowsMuted(in x), "hub P33b", "SkiDayRowsMuted is false in season");
+            Expect("P33c in season: the ski-day rows are back", x, o,
+                P(HubProblemCode.Efficiency, 2, pct: 50, ifFixed: 69, factor: elec),
+                P(HubProblemCode.LiftNoPower, 2, liftIndex: 1),
+                P(HubProblemCode.SkiDaysCannotReach, 2),
+                P(HubProblemCode.NoParkingNearLodge, 2, count: 1),
+                P(HubProblemCode.SkiDaysNoGuestsNear, 2, detail: 12),
+                P(HubProblemCode.RunsFlat, 1, count: 1),
+                P(HubProblemCode.LodgeNotSlopeside, 1, count: 1),
+                P(HubProblemCode.Factor, 0, pct: -50, factor: elec));
+
             // P34 the lodge counts clamp to the area's lodges (3 → 1, 2 → 1).
             x = In(1, 1, 100, 1, 3);
             x.Lifts = Ls(L(0, true, true, true));
