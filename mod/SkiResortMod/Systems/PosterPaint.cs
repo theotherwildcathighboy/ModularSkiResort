@@ -8,7 +8,7 @@
 // MaxAngle, else flat beside a visible point), then the summit and base elevations. Every name keeps off the names placed before it, the
 // picture's edge, the lift ends (the station marks) and the reserved boxes (compass, title plate); each box is a chain of discs along its
 // axis for that test. A spot whose exact box (turned) crosses no visible lift line is tried first: a trail name on one line, then a long
-// name wrapped on two lines (flat), then the lift-crossing spots as the last resort. A name with no free spot is dropped (counted).
+// name wrapped on two lines (flat), then the lift-crossing spots for the elevations only. A name with no clean spot is dropped (counted).
 // An elevation point next to a lift end (the summit is often the top station) carries its mark inside its label, not on the station.
 
 using Unity.Mathematics;
@@ -288,10 +288,58 @@ namespace SkiResortMod.Systems
             return false;
         }
 
+        /// <summary>Is a trail's name box clear of the other trails? No other trail's painted line (both ends visible and open) may cross the box, and the
+        /// line nearest the difficulty mark (at the box's left end) must be the name's own trail, so the mark never reads as a neighbor's.</summary>
+        private bool TrailsClear(int index, float cx, float cy, float w, float h, float angle, int split)
+        {
+            float a = math.radians(angle);
+            float2 u = new float2(math.cos(a), math.sin(a)), v = new float2(-u.y, u.x), c = new float2(cx, cy);
+            int shape = index * 4 < Marks.Count ? (int)Marks.Get(index * 4) : PosterRules.MarkNone;
+            bool hasMark = shape != PosterRules.MarkNone;
+            float mw = hasMark ? PosterRules.MarkWidth(shape, L.MarkPx) : 0f;
+            float2 mark = c + u * (-w * 0.5f + L.PadPx + mw * 0.5f) + (split > 0 ? new float2(0f, -WrapLineH * 0.5f) : float2.zero);
+            float own = float.MaxValue, other = float.MaxValue;
+            const int Shown = PanoramaPasses.FlagVisible | PanoramaPasses.FlagOpen;
+            for (int at = 0; at + 2 < Lines.Count; at += 3 + 3 * (int)Lines.Get(at + 2))
+            {
+                if ((int)Lines.Get(at) != PanoramaPasses.LineTrail)
+                    continue;
+                bool mine = (int)Lines.Get(at + 1) == index;
+                int n = (int)Lines.Get(at + 2);
+                for (int i = 0; i + 1 < n; i++)
+                {
+                    if ((LineFlags(at, i) & Shown) != Shown || (LineFlags(at, i + 1) & Shown) != Shown)
+                        continue;
+                    float2 p0 = LinePt(at, i), p1 = LinePt(at, i + 1);
+                    if (mine)
+                    {
+                        if (hasMark)
+                            own = math.min(own, SegDist(mark, p0, p1));
+                        continue;
+                    }
+                    float2 p = p0 - c, q = p1 - c;
+                    if (SegmentInBox(new float2(math.dot(p, u), math.dot(p, v)), new float2(math.dot(q, u), math.dot(q, v)), w * 0.5f, h * 0.5f))
+                        return false;
+                    if (hasMark)
+                        other = math.min(other, SegDist(mark, p0, p1));
+                }
+            }
+            return !(hasMark && own < float.MaxValue && other < own);
+        }
+
+        private static float SegDist(float2 p, float2 a, float2 b)
+        {
+            float2 d = b - a;
+            float t = math.clamp(math.dot(p - a, d) / math.max(1e-6f, math.dot(d, d)), 0f, 1f);
+            return math.distance(p, a + d * t);
+        }
+
         /// <summary>Tries a box: its discs free (and its exact box off the lift lines when <paramref name="clean"/>); placed when it fits.</summary>
         private bool TryPut(int kind, int index, float cx, float cy, float w, float h, float angle, float textW, bool clean, int split = 0)
         {
             if (clean && BoxOnLift(cx, cy, w, h, angle))
+                return false;
+            if (kind == KindTrail && !TrailsClear(index, cx, cy, w, h, angle, split))
                 return false;
             float r = h * 0.5f, span = math.max(0f, w - h);
             int n = math.max(1, (int)math.ceil(span / r) + 1);
@@ -487,9 +535,11 @@ namespace SkiResortMod.Systems
         private bool FlatBeside(int at, int index, float w, float h, float tw, bool clean, int split)
         {
             int n = (int)Lines.Get(at + 2);
-            int step = math.max(1, (int)math.ceil(n / (float)PosterRules.FlatTries));
+            int step0 = math.max(1, (int)math.ceil(n / (float)PosterRules.FlatTries));
             float gap = L.NamePx * 0.6f;
-            for (int o = 0; o <= n; o += step)
+            // the usual sparse sweep first; a finer sweep (every point) only when it found nothing clean
+            for (int pass = 0; pass < (step0 > 1 ? 2 : 1); pass++)
+            for (int o = 0, step = pass == 0 ? step0 : 1; o <= n; o += step)
                 for (int sgn = 0; sgn < 2; sgn++)
                 {
                     int j = (n - 1) / 2 + (sgn == 0 ? o / 2 : -(o / 2) - 1);
@@ -500,6 +550,13 @@ namespace SkiResortMod.Systems
                         || TryPut(KindTrail, index, p.x - gap - w * 0.5f, p.y, w, h, 0f, tw, clean, split)
                         || TryPut(KindTrail, index, p.x, p.y - gap - h * 0.5f, w, h, 0f, tw, clean, split)
                         || TryPut(KindTrail, index, p.x, p.y + gap + h * 0.5f, w, h, 0f, tw, clean, split))
+                        return true;
+                    // last tries, only where the four above found no clean spot: above or below with an end of the box on the point, so the mark stays on the line
+                    float lead = L.PadPx * 2f;
+                    if (TryPut(KindTrail, index, p.x + w * 0.5f - lead, p.y - gap - h * 0.5f, w, h, 0f, tw, clean, split)
+                        || TryPut(KindTrail, index, p.x + w * 0.5f - lead, p.y + gap + h * 0.5f, w, h, 0f, tw, clean, split)
+                        || TryPut(KindTrail, index, p.x - w * 0.5f + lead, p.y - gap - h * 0.5f, w, h, 0f, tw, clean, split)
+                        || TryPut(KindTrail, index, p.x - w * 0.5f + lead, p.y + gap + h * 0.5f, w, h, 0f, tw, clean, split))
                         return true;
                 }
             return false;
@@ -646,8 +703,9 @@ namespace SkiResortMod.Systems
                 if (!AnyVisible(at))
                     continue;
                 named++;
-                if (!TrailName(at, index, true) && !TrailNameWrapped(at, index))
-                    TrailName(at, index, false);
+                // no clean spot (off the lifts and off the other trails): the name is dropped and counted, never set over a lift or a neighbor's line
+                if (!TrailName(at, index, true))
+                    TrailNameWrapped(at, index);
             }
             // the elevations: the summit's above its point, the base's below, then the other side, right, left and the corners, nearer
             // first; off the lift lines first (three rings clean, then two rings anywhere). A point at a lift end draws its mark inside the label (split 1), so the station stays clear.

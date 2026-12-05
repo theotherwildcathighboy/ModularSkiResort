@@ -2095,6 +2095,31 @@ function run(srcDir) {
     const overlap = crowd.length === 2 && TM.panoDiscs(crowd[0].x, crowd[0].y, crowd[0].w, crowd[0].h, crowd[0].angle).some((d) =>
       TM.panoDiscs(crowd[1].x, crowd[1].y, crowd[1].w, crowd[1].h, crowd[1].angle).some((e) => Math.hypot(d.x - e.x, d.y - e.y) < d.r + e.r));
     eq("T-pano.10 two names never overlap", [crowd.length, overlap], [2, false]);
+    // Falcon Plunge (item 9, PanoramaBatch PT-17 / PT-18 on the panel): a name box never covers another trail's painted line, and the
+    // line nearest its mark (the box's left end) is its own trail
+    const segOf = (l) => { const o = []; for (let k = 0; k + 1 < l.pts.length / 3; k++) o.push([l.pts[3 * k], l.pts[3 * k + 1], l.pts[3 * k + 3], l.pts[3 * k + 4]]); return o; };
+    const dist = (px, py, [ax, ay, bx, by]) => { const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy))); return Math.hypot(px - ax - t * dx, py - ay - t * dy); };
+    const trailRule = (ls, placed) => {
+      let covers = 0, wrong = 0;
+      for (const k of placed.filter((p) => p.kind === "trail")) {
+        const a = (k.angle * Math.PI) / 180, lead = (TM.PANO_PAD_REM + TM.PANO_MARK_REM / 2) / TM.PANO_REM_PER_U;
+        const mx = k.x + Math.cos(a) * (-k.w / 2 + lead), my = k.y + Math.sin(a) * (-k.w / 2 + lead);
+        let own = Infinity, other = Infinity;
+        ls.forEach((l, i) => { if (l.kind !== 0) return; for (const sg of segOf(l)) {
+          if (i === k.i) own = Math.min(own, dist(mx, my, sg));
+          else { if (TM.segmentHitsBox(sg[0], sg[1], sg[2], sg[3], k.x, k.y, k.w / 2, k.h / 2, k.angle)) covers++; other = Math.min(other, dist(mx, my, sg)); } } });
+        if (other < own) wrong++;
+      }
+      return [covers, wrong];
+    };
+    const flcA = [line(0, "Falcon Plunge", [100, 500], [700, 500], 3), line(0, "Neighbor Blue", [100, 524], [700, 524], 3)];
+    const flcPA = TM.panoLabels(flcA, []);
+    eq("T-pano.10b a name beside a close neighbor goes to the side that clears it (PT-17, PT-18)",
+      [flcPA.filter((k) => k.i === 0).length, flcPA.find((k) => k.i === 0).y < 500, trailRule(flcA, flcPA)], [1, true, [0, 0]]);
+    const flcB = [line(0, "Falcon Plunge", [0, 500], [1000, 500], 3), line(0, "Upper Blue", [0, 486], [1000, 486], 3), line(0, "Lower Blue", [0, 514], [1000, 514], 3)];
+    const flcPB = TM.panoLabels(flcB, []);
+    eq("T-pano.10c no clean spot between two close neighbors: the name is dropped, never set over a neighbor's line (PT-17, PT-18)",
+      [flcPB.some((k) => k.i === 0), trailRule(flcB, flcPB)], [false, [0, 0]]);
     // the C# overlay constants (PanoramaPasses) equal the binding's (read from the source, so the two cannot drift)
     const passes = fs.readFileSync(path.join(csDir, "Systems", "PanoramaPasses.cs"), "utf8");
     const csInt = (name) => { const m = passes.match(new RegExp("\\b" + name + "\\s*=\\s*([0-9]+)[,;]")); return m ? Number(m[1]) : null; };

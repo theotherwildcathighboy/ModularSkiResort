@@ -663,6 +663,22 @@ function segDist(px: number, py: number, ax: number, ay: number, bx: number, by:
   return Math.hypot(px - ax - t * dx, py - ay - t * dy);
 }
 
+/** Does the segment (ax, ay) - (bx, by) cross the box of half extents hw, hh centered at (cx, cy) and turned `angle` degrees? (Liang-Barsky in the box frame.) */
+export function segmentHitsBox(ax: number, ay: number, bx: number, by: number, cx: number, cy: number, hw: number, hh: number, angle: number): boolean {
+  const a = (angle * Math.PI) / 180, ux = Math.cos(a), uy = Math.sin(a);
+  const px = ax - cx, py = ay - cy, qx = bx - cx, qy = by - cy;
+  const x0 = px * ux + py * uy, y0 = -px * uy + py * ux, x1 = qx * ux + qy * uy, y1 = -qx * uy + qy * ux;
+  let t0 = 0, t1 = 1;
+  const clip = (p: number, q: number): boolean => {
+    if (p === 0) return q >= 0;
+    const t = q / p;
+    if (p < 0) { if (t > t1) return false; t0 = Math.max(t0, t); } else { if (t < t0) return false; t1 = Math.min(t1, t); }
+    return true;
+  };
+  const dx = x1 - x0, dy = y1 - y0;
+  return clip(-dx, x0 + hw) && clip(dx, hw - x0) && clip(-dy, y0 + hh) && clip(dy, hh - y0);
+}
+
 /** The discs that cover a w x h box centered at (cx, cy), turned `angle` degrees: radius h / 2, spaced h / 2 along the axis. */
 export function panoDiscs(cx: number, cy: number, w: number, h: number, angle: number): Disc[] {
   const r = h / 2;
@@ -711,9 +727,32 @@ export function panoLabels(lines: readonly PanoLineIn[], spots: readonly PanoSpo
     }));
   const out: PanoLabel[] = [];
   let clean = false;
+  // Falcon Plunge (T353): a trail's name box never covers another trail's painted line (both ends visible and open), and the line nearest its
+  // rating mark (the box's left end) is the name's own trail, so the mark never reads as a neighbor's
+  const trailSegs: { i: number; s: number[] }[] = [];
+  lines.forEach((l, i) => {
+    if (l.kind !== 0) return;
+    const n = Math.floor(l.pts.length / 3);
+    for (let k = 0; k + 1 < n; k++)
+      if ((l.pts[3 * k + 2] & (PANO_VISIBLE | PANO_OPEN)) === (PANO_VISIBLE | PANO_OPEN) && (l.pts[3 * k + 5] & (PANO_VISIBLE | PANO_OPEN)) === (PANO_VISIBLE | PANO_OPEN))
+        trailSegs.push({ i, s: [l.pts[3 * k], l.pts[3 * k + 1], l.pts[3 * k + 3], l.pts[3 * k + 4]] });
+  });
+  const trailsClear = (i: number, x: number, y: number, w: number, h: number, angle: number): boolean => {
+    const a = (angle * Math.PI) / 180;
+    const lead = (PANO_PAD_REM + PANO_MARK_REM / 2) / PANO_REM_PER_U;
+    const mx = x + Math.cos(a) * (-w / 2 + lead), my = y + Math.sin(a) * (-w / 2 + lead);
+    let own = Infinity, other = Infinity;
+    for (const { i: j, s } of trailSegs) {
+      if (j === i) { own = Math.min(own, segDist(mx, my, s[0], s[1], s[2], s[3])); continue; }
+      if (segmentHitsBox(s[0], s[1], s[2], s[3], x, y, w / 2, h / 2, angle)) return false;
+      other = Math.min(other, segDist(mx, my, s[0], s[1], s[2], s[3]));
+    }
+    return !(own < Infinity && other < own);
+  };
   const tryPut = (kind: PanoLabel["kind"], i: number, x: number, y: number, w: number, h: number, angle: number): boolean => {
     const ds = panoDiscs(x, y, w, h, angle);
     if (!free(ds) || (clean && onLift(ds))) return false;
+    if (kind === "trail" && !trailsClear(i, x, y, w, h, angle)) return false;
     taken.push(...ds);
     out.push({ kind, i, x, y, w, h, angle });
     return true;
@@ -812,11 +851,10 @@ export function panoLabels(lines: readonly PanoLineIn[], spots: readonly PanoSpo
     }
     return done;
   };
-  // P3a: every spot off the lift lines first (along the stretch, then flat), then the same spots across a lift line
+  // P3a: every spot off the lift lines (along the stretch, then flat); a name with none is dropped
   for (const { l, i, wins, lens } of trails) {
+    // no clean spot (off the lifts and off the other trails): the name is dropped ("N names not shown"), never set over a lift or a neighbor's line
     clean = true;
-    if (trailName(l, i, wins, lens)) continue;
-    clean = false;
     trailName(l, i, wins, lens);
   }
   clean = false;

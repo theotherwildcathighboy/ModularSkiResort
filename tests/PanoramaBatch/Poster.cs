@@ -575,6 +575,83 @@ namespace PanoramaBatch
             return hits;
         }
 
+        /// <summary>The visible open trail segments in picture px (both ends visible and open, the stretches a reader sees painted), with their trail index.</summary>
+        public static List<(int Index, float4 Seg)> TrailSegments(HFloats lines, int w, int paintH)
+        {
+            var segs = new List<(int, float4)>();
+            int mask = PanoramaPasses.FlagVisible | PanoramaPasses.FlagOpen;
+            int i = 0;
+            while (i + 2 < lines.Count)
+            {
+                int kind = (int)lines.Get(i), index = (int)lines.Get(i + 1), n = (int)lines.Get(i + 2), p0 = i + 3;
+                if (kind == PanoramaPasses.LineTrail)
+                    for (int k = 0; k + 1 < n; k++)
+                    {
+                        int a = p0 + 3 * k, b = a + 3;
+                        if (((int)lines.Get(a + 2) & mask) != mask || ((int)lines.Get(b + 2) & mask) != mask)
+                            continue;
+                        float sx = w / (float)TrailMapRules.MapUnits, sy = paintH / (float)TrailMapRules.MapUnits;
+                        segs.Add((index, new float4(lines.Get(a) * sx, lines.Get(a + 1) * sy, lines.Get(b) * sx, lines.Get(b + 1) * sy)));
+                    }
+                i = p0 + n * 3;
+            }
+            return segs;
+        }
+
+        private static float PointSegDist(float2 p, float4 s)
+        {
+            float2 a = s.xy, d = s.zw - a;
+            float t = math.clamp(math.dot(p - a, d) / math.max(1e-6f, math.dot(d, d)), 0f, 1f);
+            return math.distance(p, a + d * t);
+        }
+
+        /// <summary>PT-18: placed trail names whose text box (less its padding) another trail's painted line crosses; PT-17: placed trail names whose
+        /// mark (at the box's left end) has another trail's painted line nearer than its own. Descriptions into <paramref name="which"/>.</summary>
+        public static void TrailNameChecks(Scene scene, HFloats placed, List<(int Index, float4 Seg)> segs, PosterRules.Lettering lt, out int covers, out int wrongMark, List<string> which)
+        {
+            const int S = PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.PlacedStride;
+            covers = 0; wrongMark = 0;
+            for (int k = 0; k + S - 1 < placed.Count; k += S)
+            {
+                if ((int)placed.Get(k) != 0)
+                    continue;
+                int index = (int)placed.Get(k + 1), split = (int)placed.Get(k + 8);
+                float2 c = new float2(placed.Get(k + 2), placed.Get(k + 3));
+                float w = placed.Get(k + 4), h = placed.Get(k + 5), ang = math.radians(placed.Get(k + 6));
+                float2 u = new float2(math.cos(ang), math.sin(ang)), v = new float2(-u.y, u.x);
+                string name = index < scene.Trails.Count ? scene.Trails[index].Name : "#" + index;
+                float hw = w * 0.5f - lt.PadPx, hh = h * 0.5f - lt.PadPx * 0.5f;
+                bool hit = false;
+                foreach (var (si, sg) in segs)
+                {
+                    if (si == index) continue;
+                    float2 p = sg.xy - c, q = sg.zw - c;
+                    if (PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.SegmentInBox(new float2(math.dot(p, u), math.dot(p, v)), new float2(math.dot(q, u), math.dot(q, v)), hw, hh))
+                    { hit = true; which.Add($"PT-18 \"{name}\" at {c.x:F0},{c.y:F0} covers trail #{si}'s line"); break; }
+                }
+                if (hit) covers++;
+                int band = index < scene.Trails.Count ? scene.Trails[index].Band : 0;
+                int shape = PosterRules.MarkShape(band, band, false);
+                if (shape == PosterRules.MarkNone)
+                    continue;
+                float mw = PosterRules.MarkWidth(shape, lt.MarkPx);
+                float2 mc = c + u * (-w * 0.5f + lt.PadPx + mw * 0.5f) + (split > 0 ? new float2(0f, -lt.NamePx * 1.12f * 0.5f) : float2.zero);
+                float own = float.MaxValue, other = float.MaxValue;
+                int nearest = -1;
+                foreach (var (si, sg) in segs)
+                {
+                    float d = PointSegDist(mc, sg);
+                    if (si == index) own = math.min(own, d);
+                    else if (d < other) { other = d; nearest = si; }
+                }
+                if (own < float.MaxValue && other < own)
+                {
+                    wrongMark++;
+                    which.Add($"PT-17 \"{name}\": the mark at {mc.x:F0},{mc.y:F0} is {other:F0} px from trail #{nearest}'s line and {own:F0} px from its own");
+                }
+            }
+        }
+
         /// <summary>PT-5..PT-8: the scene's poster, no-label poster and screen picture, rendered and checked; the PNGs go to outDir.</summary>
         public static void ExportTests(Scene scene, string tag, string outDir, Action<bool, string, string> check, Action<string> info)
         {
@@ -602,6 +679,16 @@ namespace PanoramaBatch
                 for (int k = 0; k + 8 < r.Placements.Count; k += PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.PlacedStride)
                     if ((int)r.Placements.Get(k) == 0 && r.Placements.Get(k + 8) > 0f)
                         wrapped++;
+                var shown = new HashSet<int>();
+                for (int k = 0; k + 8 < r.Placements.Count; k += PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.PlacedStride)
+                    if ((int)r.Placements.Get(k) == 0)
+                        shown.Add((int)r.Placements.Get(k + 1));
+                var unnamed = new List<string>();
+                for (int i = 0; c.Labels && i < scene.Trails.Count; i++)
+                    if (!shown.Contains(i))
+                        unnamed.Add(scene.Trails[i].Name);
+                if (unnamed.Count > 0)
+                    info($"export {tag} {c.Name}: trail names not shown: {string.Join(", ", unnamed)}");
                 info($"export {tag} {c.Name}: {r.W} x {r.H} (painting {r.PaintH}, band {r.BandH}); names placed {r.Placed} ({wrapped} on two lines), dropped {r.Dropped}, missing characters {r.Missing}; " +
                      $"managed one thread: painting {r.PaintMs:F0} ms, lettering {r.LetterMs:F0} ms (setup {r.SetupMs:F2} ms), PNG {r.PngMs:F0} ms; painting buffers {r.PaintBytes / (1024f * 1024f):F0} MB; {path}");
                 byte[] png = File.ReadAllBytes(path);
@@ -620,6 +707,10 @@ namespace PanoramaBatch
                     check(r.Missing == 0, "PT-6", $"{tag} {c.Name}: every character of the names drawn ({r.Missing} missing)");
                     check(r.Placed >= (scene.Trails.Count + scene.Lifts.Count) / 2, "PT-6", $"{tag} {c.Name}: names placed {r.Placed} of {scene.Trails.Count + scene.Lifts.Count} trails and lifts (+ spots)");
                     check(over == 0, "PT-7", $"{tag} {c.Name}: no name covers a lift end ({over})");
+                    var trailWhy = new List<string>();
+                    TrailNameChecks(scene, r.Placements, TrailSegments(r.Lines, r.W, r.PaintH), lt, out int trailCovers, out int wrongMark, trailWhy);
+                    check(wrongMark == 0, "PT-17", $"{tag} {c.Name}: the line nearest each trail name's mark is the name's own trail ({wrongMark}{(wrongMark > 0 ? ": " + string.Join("; ", trailWhy.FindAll(x => x.StartsWith("PT-17"))) : "")})");
+                    check(trailCovers == 0, "PT-18", $"{tag} {c.Name}: no trail name's text box covers another trail's painted line ({trailCovers}{(trailCovers > 0 ? ": " + string.Join("; ", trailWhy.FindAll(x => x.StartsWith("PT-18"))) : "")})");
                     check(cross == 0, "PT-10", $"{tag} {c.Name}: no placed name's text box crosses a visible lift line ({cross}{(cross > 0 ? ": " + string.Join("; ", crossing) : "")})");
                 }
                 else
