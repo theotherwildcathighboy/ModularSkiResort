@@ -51,6 +51,25 @@ namespace SkiResortMod.Systems
         /// <summary>Line slots drawn. Riders behind them wait hidden (a long line costs no draw calls).</summary>
         public const int VisibleSlots = 96;
 
+        /// <summary>Critic 2026-12-04 item 7: the line pass's structural writes per frame. A closing (every day rider leaves at once, then
+        /// is released at its lodge) did all of them in one frame. Releases (ReleaseRider: about 10 structural changes, measured 0.11 ms
+        /// each in the 2026-12 perf log) at most LinePassReleases per pass; hide / show changes (Unspawned on / off) and the leave /
+        /// reroute starts that hide at most LinePassVisibility. Work past the budget stays as it is (a leaving rider keeps its ReadyAt, a
+        /// line keeps its old pose) and the next frame runs the pass again until the backlog is gone: nothing is lost, only later.</summary>
+        public const int LinePassReleases = 24;
+
+        /// <summary>See LinePassReleases.</summary>
+        public const int LinePassVisibility = 128;
+
+        /// <summary>Takes one unit of a per-pass budget: true (and one less left) while any is left.</summary>
+        public static bool Take(ref int budget)
+        {
+            if (budget <= 0)
+                return false;
+            budget--;
+            return true;
+        }
+
         /// <summary>Corral geometry: the head stands this far behind the load point; a corral lane holds LaneSlots slots; lanes are this
         /// far apart; the corral starts this far behind the terminal's end.</summary>
         public const float HeadBackM = 1.5f, LaneGapM = 1.2f, CorralGapM = 1.0f;
