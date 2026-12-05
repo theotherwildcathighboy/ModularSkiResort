@@ -38,6 +38,10 @@ namespace PanoramaBatch
 
         private static string RatingColor(int band) => band == 1 ? "#1f9a4c" : band == 2 ? "#1f5fc8" : "#15151a";
 
+        /// <summary>A rating mark beside a name is the name's cap height (the face's caps are about 0.72 em; a circle reads small at
+        /// equal height, so it gets a little more).</summary>
+        private const float RatingCapShare = 0.74f;
+
         /// <summary>The rating symbol (NA signage: green circle, blue square, black diamond, double black diamond) at (x, y), size s,
         /// with a thin white keyline.</summary>
         private static string Symbol(int band, float x, float y, float s, float k)
@@ -52,11 +56,15 @@ namespace PanoramaBatch
                 case 3:
                     return Diamond(x, y, s, key);
                 default:
-                    return Diamond(x - s * 0.36f, y, s * 0.85f, key) + Diamond(x + s * 0.36f, y, s * 0.85f, key);
+                    // two diamonds with a clear 2 px (1080p) gap between the tips, so they never read as one blob
+                    float dOff = DoubleOff(s, k);
+                    return Diamond(x - dOff, y, s * 0.85f, key) + Diamond(x + dOff, y, s * 0.85f, key);
             }
         }
 
-        private static float SymbolW(int band, float s) => band >= 4 ? s * 1.6f : s;
+        private static float DoubleOff(float s, float k) => s * 0.85f * 0.48f + 1f * k + 0.55f * k;   // half diamond + half the gap + the keyline
+
+        private static float SymbolW(int band, float s, float k) => band >= 4 ? 2f * DoubleOff(s, k) + s * 0.85f * 0.96f : s;
 
         private static string Diamond(float x, float y, float s, string key) =>
             $"<path d='M{F(x)},{F(y - s * 0.6f)} L{F(x + s * 0.48f)},{F(y)} L{F(x)},{F(y + s * 0.6f)} L{F(x - s * 0.48f)},{F(y)} Z' fill='#15151a'{key}/>";
@@ -568,7 +576,7 @@ namespace PanoramaBatch
             foreach (int t in order)
             {
                 TrailIn tr = p.S.Trails[t];
-                float s = fs * 0.78f, sw = SymbolW(tr.Band, s), gap = fs * 0.3f;
+                float s = fs * RatingCapShare, sw = SymbolW(tr.Band, s, k), gap = fs * 0.3f;
                 float textW = tr.Name.Length * 0.47f * fs;
                 bool placed = false;
                 if (tr.Loop)
@@ -674,12 +682,20 @@ namespace PanoramaBatch
             fur.Append($"<text x='{F(tx0 + titleW * 0.5f)}' y='{F(ty0 + titleH - 11f * k)}' font-family=\"{FontTrail}\" font-size='{F(subFs)}' font-weight='600' letter-spacing='{F(0.32f * subFs)}' text-anchor='middle' fill='{LiftInk}'>TRAIL MAP</text>");
             // the compass: screen direction of world north (+z): lateral Right.y, depth Fwd.y foreshortened by the front pitch
             float2 north = math.normalizesafe(new float2(v.Right.y, -v.Fwd.y * math.sin(v.Phi0)));
-            float2 tip = new float2(ccx, ccy) + north * cr * 0.95f, tail = new float2(ccx, ccy) - north * cr * 0.7f;
-            float2 side2 = new float2(-north.y, north.x) * cr * 0.32f;
+            // a round card with a needle (P0f): the north half red, the south half ink, split across the needle (a needle split along
+            // its length read as a hat when north lies across the screen), four ticks on the rim
+            float2 tip = new float2(ccx, ccy) + north * cr * 0.84f, tail = new float2(ccx, ccy) - north * cr * 0.84f;
+            float2 side2 = new float2(-north.y, north.x) * cr * 0.24f;
             fur.Append($"<circle cx='{F(ccx)}' cy='{F(ccy)}' r='{F(cr)}' fill='{Paper}' fill-opacity='0.82' stroke='{Ink}' stroke-opacity='0.5' stroke-width='{F(1f * k)}'/>");
-            fur.Append($"<path d='M{F(tip.x)} {F(tip.y)}L{F(ccx + side2.x)} {F(ccy + side2.y)}L{F(tail.x)} {F(tail.y)}Z' fill='{LiftInk}'/>");
-            fur.Append($"<path d='M{F(tip.x)} {F(tip.y)}L{F(ccx - side2.x)} {F(ccy - side2.y)}L{F(tail.x)} {F(tail.y)}Z' fill='{Ink}'/>");
-            float2 nPos = new float2(ccx, ccy) + north * (cr * 0.95f + 7f * k);
+            for (int q = 0; q < 4; q++)
+            {
+                float2 dq = q == 0 ? north : q == 1 ? -north : q == 2 ? new float2(-north.y, north.x) : new float2(north.y, -north.x);
+                float2 a0 = new float2(ccx, ccy) + dq * cr * 0.78f, a1 = new float2(ccx, ccy) + dq * cr * 0.96f;
+                fur.Append($"<path d='M{F(a0.x)} {F(a0.y)}L{F(a1.x)} {F(a1.y)}' stroke='{Ink}' stroke-opacity='0.55' stroke-width='{F(0.9f * k)}'/>");
+            }
+            fur.Append($"<path d='M{F(tip.x)} {F(tip.y)}L{F(ccx + side2.x)} {F(ccy + side2.y)}L{F(ccx - side2.x)} {F(ccy - side2.y)}Z' fill='{LiftInk}'/>");
+            fur.Append($"<path d='M{F(tail.x)} {F(tail.y)}L{F(ccx + side2.x)} {F(ccy + side2.y)}L{F(ccx - side2.x)} {F(ccy - side2.y)}Z' fill='{Ink}'/>");
+            float2 nPos = new float2(ccx, ccy) + north * (cr + 8f * k);
             fur.Append($"<text x='{F(nPos.x)}' y='{F(nPos.y + 4f * k)}' font-family=\"{FontTitle}\" font-size='{F(11f * k)}' font-weight='700' text-anchor='middle' fill='{Ink}' stroke='{Halo}' stroke-width='{F(2.4f * k)}' stroke-opacity='0.8'>N</text>");
             fur.Append($"<text x='{F(nPos.x)}' y='{F(nPos.y + 4f * k)}' font-family=\"{FontTitle}\" font-size='{F(11f * k)}' font-weight='700' text-anchor='middle' fill='{Ink}'>N</text>");
             // the legend

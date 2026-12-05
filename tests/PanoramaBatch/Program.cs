@@ -16,6 +16,8 @@
 //        brighter than the ungroomed snow beside it in sun, 8 in shadow (per trail, the painted ground before strokes); LG-2 under 12 %
 //        of the ground pixels are paper white (luma 245 and up); LG-3 closed forest is not a flat fill: its light changes at stand scale (the
 //        std of the mean luma of 32 px closed-forest blocks at least 14, not the stroke texture inside a block); LG-4 the resort's sunlit snow stands out of the backdrop behind it (at least 30 luma along the silhouette).
+// - LG-7 (P0f) the broadleaf stand wash is cool (blue over red at least 10 inside stands); FG-1 (P0f) a foreground frame tree stands only
+//        where the game has at least 3 trees of its kind within 250 m.
 // - PR-9 the committed picture: tests/PanoramaBatch/data/ashflat-auto-384.png is the current rules' auto view of the fixture at 384 x 384
 //        (the TB-M9 pattern): a rule or constant change without a new picture fails; rerun with --write-ref (from the repo root).
 // Run from the repo root:
@@ -700,8 +702,8 @@ namespace PanoramaBatch
             float woodShare = wooded > 0 ? dark / (float)wooded : 1f;
             Info($"LG-5 {v.Width}x{v.Height} wooded trail edges painted dark: {woodShare * 100f:F0} % of {wooded:N0} edge samples");
             // LG-6: no brown ground (brown reads "no snow"): resort ground on the painted ground before strokes, red over blue by more
-            // than 20 at luma 60..215, outside rock (slope under RockFromDeg - 4). P0e: the broadleaf stand wash is a low-saturation warm
-            // gray (red over blue about 10-18), so the threshold moved from 6 to 20; the P0b twig floor (162/140/130, 32) still counts.
+            // than 20 at luma 60..215, outside rock (slope under RockFromDeg - 4). P0e moved the threshold from 6 to 20 for a warm-gray
+            // stand wash; P0f made the wash cool (LG-7), the threshold stays; the P0b twig floor (162/140/130, 32) still counts.
             int warm = 0, gnd = 0;
             for (int i = 0; i < n; i++)
             {
@@ -714,6 +716,24 @@ namespace PanoramaBatch
                     warm++;
             }
             float warmShare = gnd > 0 ? warm / (float)gnd : 0f;
+            // LG-7 (P0f): the broadleaf stand wash is a cool value change on the snow, never a warm tint (a warm wash read as sand):
+            // ground pixels well inside a stand (stand cover StandWashFrom + 0.15 and up), off the forest mass and the swaths, are bluer
+            // than red by at least 10 on average
+            double coolSum = 0;
+            int coolN = 0;
+            for (int i = 0; i < n; i++)
+            {
+                float d = r.Depth[i];
+                if (PanoramaRules.IsSky(d) || d > v.DB || r.GPx[i] > 0.05f || r.SlopePx[i] >= PanoramaRules.RockFromDeg - 4f)
+                    continue;
+                float x = r.Wx[i], z = r.Wz[i];
+                if (p.StandAt(x, z) < PanoramaRules.StandWashFrom + 0.15f || p.CoverAt(x, z) >= PanoramaRules.MassEdgeLo - 0.1f)
+                    continue;
+                coolSum += r.Ground[3 * i + 2] - r.Ground[3 * i];
+                coolN++;
+            }
+            float coolMean = coolN > 0 ? (float)(coolSum / coolN) : 99f;
+            Info($"LG-7 {v.Width}x{v.Height} stand wash blue over red: {coolMean:+0.0;-0.0} mean over {coolN:N0} px");
             Info($"LG-6 {v.Width}x{v.Height} warm-gray ground (not rock): {warmShare * 100f:F2} % of {gnd:N0} px");
             if (!enforce)
                 return;
@@ -723,6 +743,21 @@ namespace PanoramaBatch
             float blCv = NearestNeighborCv(r.BroadleafPts, out int blN);
             Info($"BL-1 {v.Width}x{v.Height} drawn broadleaves: {blN:N0}, nearest-neighbor CV {blCv:F2}");
             Check(blN < 50 || blCv >= 0.35f, "BL-1", $"drawn broadleaves in no rows: nearest-neighbor CV at least 0.35 ({blCv:F2} over {blN})");
+            // FG-1 (P0f): a frame tree stands only where the game has trees of its kind: at least 3 live game trees of the kind within
+            // 250 m (the group rule's 220 m plus a clump radius)
+            int fgBad = 0;
+            foreach (TreeRow fgt in r.FgRows)
+            {
+                int near = 0;
+                foreach (TreeRow t in p.Trees)
+                    if (t.Broadleaf == fgt.Broadleaf && t.State != PanoramaRules.DeadState && math.distancesq(new float2(t.X, t.Z), new float2(fgt.X, fgt.Z)) < 250f * 250f && ++near >= 3)
+                        break;
+                if (near < 3)
+                    fgBad++;
+            }
+            Info($"FG-1 {v.Width}x{v.Height} frame trees: {r.FgRows.Count} ({r.FgRows.FindAll(t => t.Broadleaf).Count} bare), {fgBad} without game trees of their kind nearby");
+            Check(fgBad == 0, "FG-1", $"frame trees only where the game has trees of their kind within 250 m ({fgBad} of {r.FgRows.Count} not)");
+            Check(coolN < 500 || coolMean >= 10f, "LG-7", $"the broadleaf stand wash is cool: blue over red at least 10 on average ({coolMean:F1} over {coolN})");
             Check(warmShare < 0.01f, "LG-6", $"no brown ground outside rock: warm-gray share under 1 % ({warmShare * 100f:F2} %)");
             Check(lg1, "LG-1", "groomed trails on open snow: at least +12 luma in sun, +8 in shadow over the snow beside them");
             Check(whiteShare < 0.12f, "LG-2", $"paper white under 12 % of the ground ({whiteShare * 100f:F1} %)");
