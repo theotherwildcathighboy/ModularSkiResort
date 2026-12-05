@@ -4732,7 +4732,9 @@ $tabH: calc(24rem * var(--fontScale));
   width: 960rem;
 }
 
-.mapContent {
+// r10 map-fill: .mapPanel .mapContent (two classes) so the padding wins over the panel content's own (the harness's .h-panel-content has padding 0:
+// the stack then sat at the panel's left edge with 28 rem of dark strip on the right, and its last row ran into the rounded bottom corners).
+.mapPanel .mapContent {
   display: flex;
   flex-direction: column;
   align-items: stretch;

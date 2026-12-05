@@ -69,7 +69,7 @@ import styles from "./hub.module.scss";
 /** At the left screen edge, near the top: the hub takes the right edge (x 0.98) and a click on a name moves the camera pivot to the screen
  *  center, so the middle stays free (T6b, 2026-12-04: a map that touched the hub covered 47 % to 75 % of the width). y 0.12 clears the
  *  two top-left buttons. */
-export const TRAIL_MAP_INITIAL_POSITION = { x: 0.02, y: 0.12 };
+export const TRAIL_MAP_INITIAL_POSITION = { x: 0.07, y: 0.12 };
 
 /** The chip border class of a rating color (hub.module.scss: the color is the rating token). */
 const CHIP_CLASS: Readonly<Record<MapColorKey, string>> = {

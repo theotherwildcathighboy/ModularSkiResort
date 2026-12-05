@@ -785,6 +785,21 @@
       if (Math.abs(fr.height - mb.height) > 1.5) fail(`letterbox bars: the picture is ${Math.round(mb.height)} px tall in a frame of ${Math.round(fr.height)} px`);
       if (Math.abs(fr.width - colEl.width) > 1.5) fail(`the picture's frame (${Math.round(fr.width)} px) is not as wide as its column (${Math.round(colEl.width)} px)`);
     }
+    // r10 map-fill review: (a) the content keeps the same inset from the panel's left and right edges (within 2 px, at least 8 rem), so no flush
+    // edge and no dark strip on one side, (b) the lowest control keeps 3 rem from the panel's bottom edge (rounded corners), (c) no button box
+    // crosses the stack box (not only its text).
+    {
+      const edge = [fitEl, q(cls("mapFrame"), stackEl), q(cls("mapLegend"), stackEl), q(cls("mapExportRow"), stackEl), q(cls("mapExportButton"), stackEl)].filter(Boolean).map((e) => e.getBoundingClientRect());
+      const inL = Math.min(...edge.map((r) => r.left)) - pr.left, inR = pr.right - Math.max(...edge.map((r) => r.right));
+      if (Math.abs(inL - inR) > 2) fail(`the content's left inset (${Math.round(inL * 10) / 10} px) and right inset (${Math.round(inR * 10) / 10} px) differ by more than 2 px`);
+      if (inL < remPx * 8 - 0.5) fail(`the content sits ${Math.round(inL * 10) / 10} px from the panel's left edge (less than 8 rem)`);
+      const low = Math.max(...edge.map((r) => r.bottom));
+      if (pr.bottom - low < remPx * 3 - 0.5) fail(`the lowest control ends ${Math.round((pr.bottom - low) * 10) / 10} px above the panel's bottom edge (less than 3 rem)`);
+      for (const b of qa(cls("mapExportButton"), stackEl)) {
+        const br = b.getBoundingClientRect();
+        if (br.bottom > sr.bottom + 0.6 || br.top < sr.top - 0.6 || br.right > sr.right + 0.6 || br.left < sr.left - 0.6) fail(`a button box (${Math.round(br.left)}..${Math.round(br.right)} x ${Math.round(br.top)}..${Math.round(br.bottom)}) crosses the stack box (${Math.round(sr.left)}..${Math.round(sr.right)} x ${Math.round(sr.top)}..${Math.round(sr.bottom)})`);
+      }
+    }
     const cols = Array.from(stackEl.children);
     const sideBySide = cols.length > 1 && Math.abs(cols[0].getBoundingClientRect().top - cols[1].getBoundingClientRect().top) < 1;
     for (const col of sideBySide ? cols : cols.slice(-1)) {
