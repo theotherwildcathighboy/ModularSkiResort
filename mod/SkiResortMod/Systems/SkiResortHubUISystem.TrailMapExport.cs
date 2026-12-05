@@ -194,7 +194,7 @@ namespace SkiResortMod.Systems
                 else
                 {
                     counts = new[] { row.Flat, row.Green, row.Blue, row.Black, row.DoubleBlack };
-                    colors = new[] { PosterRules.Flat, PosterRules.Green, PosterRules.Blue, PosterRules.Black, PosterRules.Black };
+                    colors = new[] { PosterRules.Flat, PosterRules.Green, PosterRules.Blue, PosterRules.Black, PosterRules.DoubleBlack };   // r10: double black has its own look (PosterRules.ShareBar)
                 }
                 for (int k = 0; k < counts.Length; k++)
                     if (counts[k] > 0)

@@ -154,7 +154,7 @@ namespace PanoramaBatch
                 fx.StatValue[i] = values[i];
                 fx.StatLabel[i] = labels[i];
             }
-            float3[] colors = { PosterRules.Flat, PosterRules.Green, PosterRules.Blue, PosterRules.Black, PosterRules.Black };
+            float3[] colors = { PosterRules.Flat, PosterRules.Green, PosterRules.Blue, PosterRules.Black, PosterRules.DoubleBlack };
             for (int b = 0; b < 5; b++)
                 if (counts[b] > 0)
                 {
@@ -414,6 +414,77 @@ namespace PanoramaBatch
             PosterRules.Lettering lp = PosterRules.LetteringOf(p.PaintH), ls = PosterRules.LetteringOf(1080), lt = PosterRules.LetteringOf(720);
             check(lp.NamePx >= 32f && lp.NamePx * 0.7f >= 22f, "PT-4", $"poster names {lp.NamePx:F1} px (cap height {lp.NamePx * 0.7f:F0} px, about 8 pt at 300 dpi)");
             check(ls.NamePx >= 19f && lt.NamePx >= PosterRules.MinNamePx, "PT-4", $"screen names {ls.NamePx:F1} px at 1080, {lt.NamePx:F1} px at 720 (floor {PosterRules.MinNamePx})");
+            ShareBarTest(check);
+        }
+
+        /// <summary>PT-16 (r10): the poster's share bar tells every rating apart as the map panel does (.mapShare): a track gap between
+        /// segments, black a black bar with a soft edge, double black a thin black core in a bright edge. Slot 4 saw black and double black
+        /// drawn as one black run. The bar's rects are rasterized here at the poster's size (pixel centers, alpha over).</summary>
+        private static void ShareBarTest(Action<bool, string, string> check)
+        {
+            // even counts, and one of each beside 60 flat trails (a thin double black share keeps its black core)
+            foreach (int[] counts in new[] { new[] { 2, 2, 2, 2, 2 }, new[] { 60, 1, 1, 1, 1 } })
+            {
+                ShareBarLook(counts, out int h, out int[] dark, out float[] edge, out bool gapTrack);
+                string tag = $"counts {string.Join("/", counts)}";
+                bool blackOk = dark[3] >= h / 2 && edge[3] > 100f && edge[3] < 180f;
+                bool dblOk = dark[4] > 0 && dark[4] <= h / 3 + 1 && edge[4] > 200f;
+                check(blackOk && dblOk && dark[4] < dark[3] && gapTrack, "PT-16",
+                    $"share bar ({tag}): black is a black bar ({dark[3]} of {h} rows black, edge {edge[3]:F0}), double black a thin core ({dark[4]} rows, edge {edge[4]:F0}), track between them {(gapTrack ? "yes" : "NO")}");
+                check(dark[0] == 0 && dark[1] == 0 && dark[2] == 0, "PT-16", $"share bar ({tag}): flat, green and blue are plain fills (no black rows)");
+            }
+        }
+
+        /// <summary>The share bar at the poster's size for counts of flat, green, blue, black, double black, rasterized (pixel centers,
+        /// alpha over): per segment the black rows at its center column and the top row's darkest channel, and whether the pixel halfway
+        /// between the black and the double black segment is the track.</summary>
+        private static void ShareBarLook(int[] counts, out int h, out int[] dark, out float[] edge, out bool gapTrack)
+        {
+            PosterRules.BandLayout b = PosterRules.MetricsOf(PosterRules.PosterW);
+            var f = new PosterRules.Facts();
+            float3[] colors = { PosterRules.Flat, PosterRules.Green, PosterRules.Blue, PosterRules.Black, PosterRules.DoubleBlack };
+            int total = 0;
+            for (int i = 0; i < 5; i++)
+            {
+                f.ShareCounts.Add(counts[i]);
+                f.ShareColors.Add(colors[i]);
+                total += counts[i];
+            }
+            int w = (int)math.ceil(b.ColW);
+            h = (int)math.ceil(b.ShareH);
+            var cmd = new List<float>();
+            PosterRules.Rect(cmd, 0f, 0f, b.ColW, b.ShareH, PosterRules.Track);
+            PosterRules.ShareBar(cmd, f, 0f, 0f, b.ColW, b.ShareH, total);
+            var px = new float3[w * h];
+            var segs = new List<float2>();   // each segment's outer rect (its first full-height opaque rect), x0..x1
+            for (int k = 0; k + PosterRules.Stride - 1 < cmd.Count; k += PosterRules.Stride)
+            {
+                if ((int)cmd[k] != PosterRules.OpRect)
+                    continue;
+                float3 c = new float3(cmd[k + 5], cmd[k + 6], cmd[k + 7]);
+                float a = cmd[k + 8];
+                if (k > 0 && a >= 1f && cmd[k + 2] == 0f && cmd[k + 4] == b.ShareH && (segs.Count == 0 || cmd[k + 1] > segs[segs.Count - 1].x))
+                    segs.Add(new float2(cmd[k + 1], cmd[k + 3]));
+                for (int y = 0; y < h; y++)
+                    for (int x = 0; x < w; x++)
+                        if (x + 0.5f >= cmd[k + 1] && x + 0.5f < cmd[k + 3] && y + 0.5f >= cmd[k + 2] && y + 0.5f < cmd[k + 4])
+                            px[y * w + x] = c * a + px[y * w + x] * (1f - a);
+            }
+            dark = new int[5];
+            edge = new float[5];
+            gapTrack = false;
+            if (segs.Count != 5)
+                return;
+            for (int s = 0; s < 5; s++)
+            {
+                int cx = (int)((segs[s].x + segs[s].y) * 0.5f);
+                for (int y = 0; y < h; y++)
+                    if (math.cmax(px[y * w + cx]) < 40f)
+                        dark[s]++;
+                edge[s] = math.cmin(px[cx]);   // the top row
+            }
+            int gx = (int)((segs[3].y + segs[4].x) * 0.5f);   // between black and double black
+            gapTrack = segs[4].x - segs[3].y >= 2f && math.all(math.abs(px[(h / 2) * w + gx] - PosterRules.Track) < 1f);
         }
 
         /// <summary>The ends of the lift lines in picture px (the visible first and last points of each LineLift record).</summary>

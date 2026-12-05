@@ -21,6 +21,14 @@
 //      export threads give each buffer back after its last reader (PanoramaPlan.ReleaseAfter) and the canvas is made before paper:
 //      419 MB with labels, 491 MB without (Mt Corwen, PT-15). The floor is the shade stage (nine full-size buffers, 44 bytes a pixel).
 //      The [cost] line measures it in game ("peak native": every list's capacity and every array, after each stage).
+// r10 (export burst, docs research 1.1 R10-EXPORT-BURST-REPORT; test slot 4 I):
+//   6. The first export of a game ran its probe, row passes and lettering as managed code (letters 618 ms, later 25-28), every later one
+//      Burst. The probe alone was reported. Now every job type the threads Run flags a managed run (XMarkManaged), and "Burst yes" on the
+//      [cost] line means all of them. The warm Run (StartWarmRuns, at the first load) Runs each type once with nothing to do, off the
+//      main thread, until all run Burst. Why a first Run runs managed is unverified. CompileSynchronously has no reader in the game's
+//      Unity.Burst.dll (BurstCompilerOptions.TryGetOptions has no caller there), so it was not used.
+//   7. The [cost] line gives the process side: the Unity reserve and the Mono heap from the trigger to the end. A later export that grows
+//      the Unity reserve by more than ExportReserveGrowthMb logs a warning (slot 4: +16 MB at the first export only).
 // Steps, one per frame, each under ~2 ms on the main thread:
 //   request (the hub's trigger frame): the area's trails and lifts copied, the font files read on a worker thread (once per process).
 //   prefabs (only when no panorama was painted in this load), alloc (an own PanoramaWork set; the canvas comes before paper), front
@@ -119,6 +127,11 @@ namespace SkiResortMod.Systems
         /// <summary>XRowsJob's pass past PanoramaPlan's: the PNG scanline filters (PosterPng.FilterRow).</summary>
         private const int XPassFilter = 9;
 
+        /// <summary>r10: the job types the export threads Run, as slots of the managed-run flags (XWork.Managed, the warm Run). Bit k of a
+        /// mask is slot k.</summary>
+        private const int XJobProbe = 0, XJobPrepare = 1, XJobStep = 2, XJobRows = 3, XJobLetter = 4, XJobCount = 5;
+        private static readonly string[] s_XJobNames = { "probe", "prepare", "step", "rows", "letters" };
+
         private sealed class FontBlob
         {
             public byte[] Data;
@@ -138,6 +151,10 @@ namespace SkiResortMod.Systems
             public NativeArray<uint> Canvas;
             public NativeArray<byte> Raw, Font, Z;
             public NativeArray<int> Probe;
+            /// <summary>r10: one flag per job type (XJob*): 1 when a Run of that type ran as managed code in this export.</summary>
+            public NativeArray<int> Managed;
+            /// <summary>r10: the flags read out by the threads before they hand the work back (bit k = XJob k ran managed).</summary>
+            public int ManagedMask;
             public LetterWork Letter;
             public bool LetterAllocated;
             public uint Paper;
@@ -170,7 +187,19 @@ namespace SkiResortMod.Systems
 
             /// <summary>Native buffers still held (the [cost] line's leak check).</summary>
             public int Held => (LAllocated ? 1 : 0) + (LetterAllocated ? 1 : 0) + (State.IsCreated ? 1 : 0) + (Stamps.IsCreated ? 1 : 0) +
-                               (Canvas.IsCreated ? 1 : 0) + (Raw.IsCreated ? 1 : 0) + (Font.IsCreated ? 1 : 0) + (Z.IsCreated ? 1 : 0) + (Probe.IsCreated ? 1 : 0);
+                               (Canvas.IsCreated ? 1 : 0) + (Raw.IsCreated ? 1 : 0) + (Font.IsCreated ? 1 : 0) + (Z.IsCreated ? 1 : 0) + (Probe.IsCreated ? 1 : 0) +
+                               (Managed.IsCreated ? 1 : 0);
+
+            /// <summary>r10: the managed-run flags and the probe into ManagedMask (the side that holds the work, before it hands it back).</summary>
+            public void ReadManaged()
+            {
+                if (Managed.IsCreated)
+                    for (int k = 0; k < XJobCount; k++)
+                        if (Managed[k] != 0)
+                            ManagedMask |= 1 << k;
+                if (Burst == 1)
+                    ManagedMask |= 1 << XJobProbe;
+            }
 
             /// <summary>The native bytes held now: every list's capacity and every array (State, Stamps, Probe: a few bytes, left out).</summary>
             public long NowBytes()
@@ -236,6 +265,7 @@ namespace SkiResortMod.Systems
                 if (Canvas.IsCreated) Canvas.Dispose();
                 if (Raw.IsCreated) Raw.Dispose();
                 if (Z.IsCreated) Z.Dispose();
+                if (Managed.IsCreated) Managed.Dispose();   // r10: the last Run (letters, scanlines) is done when FreeAll runs
             }
         }
 
@@ -266,6 +296,13 @@ namespace SkiResortMod.Systems
         private double m_XHeightsMs, m_XSnapshotMs, m_XJobsPaintMs, m_XJobsLetterMs;
         private string m_XJobsStages = "", m_XModeText = "";
         private long m_XLetterAt;
+        /// <summary>r10 (slot 4: private bytes +18 MB at the first export, +24 MB between two later exports): the Unity reserved native
+        /// memory and the Mono heap at the trigger, for the [cost] line's "process" part.</summary>
+        private long m_XReserved0, m_XMonoHeap0;
+        /// <summary>Exports saved in this process. The first may grow the Unity reserve once (slot 4: +16 MB). A later export that grows it
+        /// by more than ExportReserveGrowthMb logs a warning (slot 4: +0 MB on exports 2-8).</summary>
+        private static int s_XSaved;
+        internal const int ExportReserveGrowthMb = 8;
 
         internal bool ExportBusyNow => m_XStep != XStep.Idle;
 
@@ -298,6 +335,8 @@ namespace SkiResortMod.Systems
             for (int i = 0; i < m_XWorstAt.Length; i++)
                 m_XWorstAt[i] = "";
             m_XGc0 = GC.CollectionCount(0);
+            m_XReserved0 = UnityEngine.Profiling.Profiler.GetTotalReservedMemoryLong();
+            m_XMonoHeap0 = UnityEngine.Profiling.Profiler.GetMonoHeapSizeLong();
             m_XManaged0 = GC.GetTotalMemory(false);
             m_XHeightsMs = m_XSnapshotMs = m_XJobsPaintMs = m_XJobsLetterMs = 0.0;
             m_XJobsStages = "";
@@ -424,6 +463,7 @@ namespace SkiResortMod.Systems
             x.State = new NativeArray<PanoramaState>(1, Allocator.Persistent);
             x.Stamps = new NativeArray<long>(s_Stages.Length + 1, Allocator.Persistent);
             x.Probe = new NativeArray<int>(1, Allocator.Persistent);
+            x.Managed = new NativeArray<int>(XJobCount, Allocator.Persistent);   // r10: cleared (NativeArrayOptions.ClearMemory)
             // r9 peak memory: the canvas (W x H x 4) is made when the paint needs it (before paper), after the large buffers went back
             m_XStep = XStep.Front;
         }
@@ -494,7 +534,7 @@ namespace SkiResortMod.Systems
                     FailExport("the scene has no content to paint", ExportFailOther);
                     return;
                 }
-                m_XModeText = FormattableString.Invariant($"threads ({x.Threads}, Burst {(x.Burst == 0 ? "yes" : x.Burst == 1 ? "NO (managed)" : "?")})");
+                m_XModeText = ThreadModeText(x);   // the paint's jobs; WriteDone adds the lettering's and the scanlines'
                 m_XStep = XStep.Letter;
                 return;
             }
@@ -711,6 +751,8 @@ namespace SkiResortMod.Systems
                 FailExport("the picture thread stopped before the file was written", ExportFailOther);
                 return;
             }
+            if (m_XThreads)
+                m_XModeText = ThreadModeText(x);
             ExportFile = Path.GetFileName(x.Path);
             ExportStatus = ExportSaved;
             ExportRevision++;
@@ -719,12 +761,27 @@ namespace SkiResortMod.Systems
             m_XOrder = null;
             m_XFonts = null;
             m_XW = null;
-            Mod.Log.Info(CostLine(x, names));
+            long reserved = UnityEngine.Profiling.Profiler.GetTotalReservedMemoryLong(), monoHeap = UnityEngine.Profiling.Profiler.GetMonoHeapSizeLong();
+            s_XSaved++;
+            Mod.Log.Info(CostLine(x, names, reserved, monoHeap));
+            double grewMb = (reserved - m_XReserved0) / 1048576.0;
+            if (s_XSaved > 1 && grewMb > ExportReserveGrowthMb)
+                Mod.Log.Warn(FormattableString.Invariant(
+                    $"{Tag} [export] Unity reserved memory grew by {grewMb:F0} MB over export {s_XSaved} of this game (only the first export may reserve; limit {ExportReserveGrowthMb} MB). Native buffers left: {x.Held}"));
+        }
+
+        /// <summary>r10: the mode of the thread path: "threads (n, Burst yes)" only when every job type this export ran (the probe, the
+        /// paint's single steps and row passes, the lettering, the scanlines) ran Burst-compiled; else "Burst NO (managed: ...)" with the
+        /// types that ran managed. Then the warm Run's result (PanoramaSystem.Warm: the export's job types Run once at the first load).</summary>
+        private static string ThreadModeText(XWork x)
+        {
+            string burst = x.Burst < 0 ? "?" : x.ManagedMask == 0 ? "yes" : "NO (managed: " + ManagedNames(x.ManagedMask) + ")";
+            return FormattableString.Invariant($"threads ({x.Threads}, Burst {burst}; warm: {s_XBurstWarm ?? "not done yet"})");
         }
 
         /// <summary>The [cost] [export] line: what was made, how (threads or jobs), the worker time per stage, the main thread's longest
         /// time per step, the frames waited per step, the export's three worst frames with what ran then, the GC and the buffers left.</summary>
-        private string CostLine(XWork x, bool names)
+        private string CostLine(XWork x, bool names, long reserved, long monoHeap)
         {
             var inv = System.Globalization.CultureInfo.InvariantCulture;
             var sb = new System.Text.StringBuilder();
@@ -762,7 +819,11 @@ namespace SkiResortMod.Systems
                 if (m_XWorstMs[k] > 0.0)
                     sb.Append(k > 0 ? ", " : "").Append(m_XWorstMs[k].ToString("F1", inv)).Append(" ms (").Append(m_XWorstAt[k]).Append(')');
             sb.Append(FormattableString.Invariant($"; GC collections during the export {GC.CollectionCount(0) - m_XGc0}, managed {m_XManaged0 / 1048576} -> {GC.GetTotalMemory(false) / 1048576} MB; "));
-            sb.Append(FormattableString.Invariant($"peak native {x.PeakBytes / 1048576.0:F0} MB (after {x.PeakAt}; early releases {x.ReleaseMs:F0} ms), native buffers left {x.Held}"));
+            sb.Append(FormattableString.Invariant($"peak native {x.PeakBytes / 1048576.0:F0} MB (after {x.PeakAt}; early releases {x.ReleaseMs:F0} ms), native buffers left {x.Held}; "));
+            // r10: the process side (export n of this game): Unity's reserve and the Mono heap from the trigger to now
+            const double mb = 1048576.0;
+            sb.Append(FormattableString.Invariant(
+                $"process (export {s_XSaved} of this game): unity reserved {m_XReserved0 / mb:F0} -> {reserved / mb:F0} MB, mono heap {m_XMonoHeap0 / mb:F0} -> {monoHeap / mb:F0} MB"));
             return sb.ToString();
         }
 
@@ -804,11 +865,14 @@ namespace SkiResortMod.Systems
         /// the engine shuts down.</summary>
         private void EndExport()
         {
+            s_XWarmStop = true;   // r10: the warm Run ends at its next round (one round is five empty Runs)
             XWork x = m_XW;
             CancelExport();
+            var sw = Stopwatch.StartNew();
+            while (s_XWarmRunning && sw.ElapsedMilliseconds < 500)
+                Thread.Sleep(5);
             if (x == null)
                 return;
-            var sw = Stopwatch.StartNew();
             while (!x.Finished && sw.ElapsedMilliseconds < 2000)
                 Thread.Sleep(5);
         }
@@ -889,9 +953,9 @@ namespace SkiResortMod.Systems
                     if (PanoramaPlan.Kind[s] == PanoramaPlan.Single)
                     {
                         if (id == PanoramaPlan.StepPrepare)
-                            new PrepareJob { W = x.L, S = x.State }.Run();
+                            new PrepareJob { W = x.L, S = x.State, Managed = x.Managed }.Run();
                         else
-                            new StepJob { W = x.L, S = x.State, Step = id }.Run();
+                            new StepJob { W = x.L, S = x.State, Step = id, Managed = x.Managed }.Run();
                     }
                     else
                         RunRows(crew, x, Arrays(ref x.L, false), id, PanoramaPlan.RowCount(id, x.W, x.PaintH, x.L.InTrees.L.Length));
@@ -928,6 +992,7 @@ namespace SkiResortMod.Systems
             finally
             {
                 crew?.Quit();
+                x.ReadManaged();
                 HandBack(x);
             }
         }
@@ -946,7 +1011,7 @@ namespace SkiResortMod.Systems
                 {
                     x.Stage = XLetters;
                     t0 = Stopwatch.GetTimestamp();
-                    new LetterJob { P = x.Letter, Paper = x.Paper, Fonts = x.Fonts }.Run();
+                    new LetterJob { P = x.Letter, Paper = x.Paper, Fonts = x.Fonts, Managed = x.Managed }.Run();
                     x.Note("letters");
                     bool fontsOk = ReadLetters(x);
                     x.FreeLettering();
@@ -1005,6 +1070,7 @@ namespace SkiResortMod.Systems
                 if (chunk != null)
                     Interlocked.Exchange(ref s_Chunk, chunk);
                 crew?.Quit();
+                x.ReadManaged();   // r10: before FreeAll frees the flags
                 x.Stage = XFree;
                 long t1 = Stopwatch.GetTimestamp();
                 t_FreeMaxMs = 0.0;
@@ -1027,7 +1093,7 @@ namespace SkiResortMod.Systems
                     new XRowsJob
                     {
                         W = a, S = x.State, Pass = pass, From = from, Stride = n, To = Math.Min(count, from + n * ExportRowChunk),
-                        Pixels = x.Canvas, Raw = x.Raw, CanvasW = x.W,
+                        Pixels = x.Canvas, Raw = x.Raw, CanvasW = x.W, Managed = x.Managed,
                     }.Run();
             });
         }
@@ -1170,9 +1236,15 @@ namespace SkiResortMod.Systems
             public LetterWork P;
             public uint Paper;
             public int Fonts;
+            /// <summary>r10: the managed-run flags (XMarkManaged) and the warm Run (1: mark and return, nothing read).</summary>
+            public NativeArray<int> Managed;
+            public int Warm;
 
             public void Execute()
             {
+                XMarkManaged(Managed, XJobLetter);
+                if (Warm != 0)
+                    return;
                 for (int i = P.W * P.PaintH; i < P.W * P.H; i++)
                     P.Canvas.Set(i, Paper);
                 if (Fonts != 0)
@@ -1209,9 +1281,12 @@ namespace SkiResortMod.Systems
             public int Pass, From, Stride, To, CanvasW;
             [NativeDisableParallelForRestriction] public NativeArray<uint> Pixels;
             [NativeDisableParallelForRestriction] public NativeArray<byte> Raw;
+            /// <summary>r10: the managed-run flags (XMarkManaged). The warm Run passes From = To = 0 with the filter pass: nothing read.</summary>
+            [NativeDisableParallelForRestriction] public NativeArray<int> Managed;
 
             public void Execute()
             {
+                XMarkManaged(Managed, XJobRows);
                 if (Pass == XPassFilter)
                 {
                     var c = new PanoAI<uint> { A = Pixels };
@@ -1245,6 +1320,111 @@ namespace SkiResortMod.Systems
 
             [BurstDiscard]
             private static void MarkManaged(ref int managed) => managed = 1;
+        }
+
+        /// <summary>r10: flag <paramref name="slot"/> when the calling job runs as managed code. [BurstDiscard]: Burst drops the call, so a
+        /// Burst run leaves the flag 0. Slot 4 saw the first export's probe, rows and letters run managed while the probe alone was
+        /// reported; now every job type the export Runs reports itself (the [cost] line's "Burst yes" means all of them).</summary>
+        [BurstDiscard]
+        private static void XMarkManaged(NativeArray<int> managed, int slot)
+        {
+            if (managed.IsCreated)
+                managed[slot] = 1;
+        }
+
+        // ---- r10: the warm Run (PanoramaSystem.Warm starts it once per process) ------------------------------------------------------------
+
+        /// <summary>The warm Run's result for the [cost] line ("Burst at the first Run", "first Run managed (...), Burst after N ms", ...).</summary>
+        private static volatile string s_XBurstWarm;
+        private static volatile bool s_XWarmStop, s_XWarmRunning;
+        /// <summary>How long the warm Run waits for every export job type to run Burst-compiled (ms), and its pause between rounds.</summary>
+        internal const int ExportWarmWaitMs = 20000, ExportWarmPauseMs = 50;
+
+        /// <summary>r10 (slot 4: the first export of a game ran its probe, row passes and lettering as managed code, every later one Burst).
+        /// Each job type the export threads Run, Run once off the main thread with nothing to do (Warm 1, or an empty row range), the way
+        /// the export runs them, until all of them run Burst-compiled or ExportWarmWaitMs passed. A BelowNormal thread at the first load,
+        /// minutes before a player can export. Nothing is read or written but the flags. Why the first Run of a job type runs managed is
+        /// unverified (Unity's native job code is not readable): the result line says what the warm saw.</summary>
+        private static void StartWarmRuns()
+        {
+            if (s_XWarmRunning || s_XWarmStop)
+                return;
+            s_XWarmRunning = true;
+            try
+            {
+                NewThread(WarmRuns, "SkiResort export warm").Start();
+            }
+            catch (Exception e)
+            {
+                s_XWarmRunning = false;
+                s_XBurstWarm = $"not started ({e.GetType().Name})";
+            }
+        }
+
+        private static void WarmRuns()
+        {
+            var managed = new NativeArray<int>(XJobCount, Allocator.Persistent);
+            var probe = new NativeArray<int>(1, Allocator.Persistent);
+            var state = new NativeArray<PanoramaState>(1, Allocator.Persistent);
+            try
+            {
+                long t0 = Stopwatch.GetTimestamp();
+                int first = -1, rounds = 0;
+                while (!s_XWarmStop)
+                {
+                    for (int k = 0; k < XJobCount; k++)
+                        managed[k] = 0;
+                    probe[0] = 0;
+                    new XProbeJob { Out = probe }.Run();
+                    new PrepareJob { S = state, Managed = managed, Warm = 1 }.Run();
+                    new StepJob { S = state, Managed = managed, Warm = 1 }.Run();
+                    new XRowsJob { S = state, Pass = XPassFilter, From = 0, To = 0, Stride = 1, Managed = managed }.Run();
+                    new LetterJob { Managed = managed, Warm = 1 }.Run();
+                    int mask = probe[0] != 0 ? 1 << XJobProbe : 0;
+                    for (int k = 0; k < XJobCount; k++)
+                        if (managed[k] != 0)
+                            mask |= 1 << k;
+                    rounds++;
+                    if (first < 0)
+                        first = mask;
+                    double ms = Ms(Stopwatch.GetTimestamp() - t0);
+                    if (mask == 0)
+                    {
+                        s_XBurstWarm = first == 0
+                            ? "Burst at the first Run"
+                            : FormattableString.Invariant($"first Run managed ({ManagedNames(first)}), all Burst after {ms:F0} ms ({rounds} rounds)");
+                        return;
+                    }
+                    if (ms > ExportWarmWaitMs)
+                    {
+                        s_XBurstWarm = FormattableString.Invariant($"still managed after {ms:F0} ms: {ManagedNames(mask)}");
+                        return;
+                    }
+                    Thread.Sleep(ExportWarmPauseMs);
+                }
+                s_XBurstWarm = "stopped (the game ended)";
+            }
+            catch (Exception e)
+            {
+                s_XBurstWarm = $"Run refused off the main thread ({e.GetType().Name}: {e.Message})";
+            }
+            finally
+            {
+                managed.Dispose();
+                probe.Dispose();
+                state.Dispose();
+                s_XWarmRunning = false;
+            }
+        }
+
+        /// <summary>"probe, rows" for a managed mask.</summary>
+        private static string ManagedNames(int mask)
+        {
+            var sb = new System.Text.StringBuilder();
+            for (int k = 0; k < XJobCount; k++)
+                if ((mask & (1 << k)) != 0)
+                    sb.Append(sb.Length > 0 ? ", " : "").Append(s_XJobNames[k]);
+            return sb.ToString();
         }
     }
 }

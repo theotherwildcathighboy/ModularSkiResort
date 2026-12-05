@@ -8,6 +8,8 @@
 //   Resize exactly, PanoramaSystem PanoList), measured after each stage, the canvas from paper on, the scanlines and deflate after. Under
 //   PosterRules.ExportPeakBudgetMb. Also prints the buffers one by one and the 1.1 peak (power-of-two capacities, nothing released early).
 // - --bench-export: the poster at full size, one thread against four (per stage), and the writer's time and managed allocation.
+// - PT-17 (r10, --bench-export, info only): eight rounds of the export's process pattern (its peak native blocks, its eight threads) and
+//   the private bytes after each round (the OS side of test slot 4's private bytes rise).
 // Managed code on .NET 8 (the game runs the same functions under Burst): the times are relative, not the game's.
 
 using System;
@@ -390,6 +392,61 @@ namespace PanoramaBatch
                  $"managed allocation {alloc / 1024} KB; the 1.1 writer {refMs:F0} ms, managed allocation {refAlloc / 1048576} MB; file {got.Length / 1024} KB");
             check(eq, "PT-13", "bench: the streamed writer gives the 1.1 writer's bytes at poster size");
             check(alloc < 1 << 20, "PT-13", $"bench: the streamed writer allocates under 1 MB on the managed heap ({alloc / 1024} KB; the 1.1 writer {refAlloc / 1048576} MB)");
+            RepeatTest(check, info);
+        }
+
+        /// <summary>PT-17 (r10, test slot 4 I: private bytes +18 MB at the first export, +24 MB later, Unity's allocation flat). Eight
+        /// rounds of the export's process pattern outside Unity: the native buffers of the poster's peak set (PT-15, labels: 419 MB in 15
+        /// blocks), every page touched, freed in the threads' order; the eight BelowNormal threads of one export (paint 1 + 3 helpers, picture
+        /// 1 + 3), each touching 256 KB of its stack, started and ended. Info only (it runs no mod code): private bytes after rounds 2-8 against round 1 show whether the
+        /// OS gives back thread stacks and large blocks. What this cannot show: the Unity allocator's own pools (the game's [cost] line reports
+        /// the Unity reserve for that).</summary>
+        private static void RepeatTest(Action<bool, string, string> check, Action<string> info)
+        {
+            long[] mb = { 100, 33, 33, 33, 33, 33, 33, 33, 33, 11, 5, 4, 4, 4, 4 };   // Img, Depth, Wx, Wz, Wh, LitPx, GPx, CanopyPx, SparsePx, LMain, F.M, the raster
+            var after = new List<long>();
+            Process self = Process.GetCurrentProcess();
+            for (int round = 0; round < 8; round++)
+            {
+                var blocks = new List<IntPtr>();
+                foreach (long m in mb)
+                {
+                    long n = m << 20;
+                    IntPtr p = System.Runtime.InteropServices.Marshal.AllocHGlobal((IntPtr)n);
+                    for (long at = 0; at < n; at += 4096)
+                        System.Runtime.InteropServices.Marshal.WriteByte(p, (int)at, 1);
+                    blocks.Add(p);
+                }
+                for (int crew = 0; crew < 2; crew++)
+                {
+                    var threads = new Thread[4];
+                    for (int k = 0; k < 4; k++)
+                    {
+                        threads[k] = new Thread(TouchStack) { IsBackground = true, Priority = ThreadPriority.BelowNormal };
+                        threads[k].Start();
+                    }
+                    foreach (Thread t in threads)
+                        t.Join();
+                }
+                foreach (IntPtr p in blocks)
+                    System.Runtime.InteropServices.Marshal.FreeHGlobal(p);
+                GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, true, true);   // the host heap gives back what it can: a steady base
+                GC.WaitForPendingFinalizers();
+                self.Refresh();
+                after.Add(self.PrivateMemorySize64 >> 20);
+            }
+            long spread = 0;
+            for (int r = 1; r < after.Count; r++)
+                spread = Math.Max(spread, after[r] - after[0]);   // growth only: the bench's earlier managed arrays may still go back
+            info($"PT-17 private MB after each of 8 export-pattern rounds (419 MB of native blocks touched and freed, 8 BelowNormal threads): {string.Join(", ", after)}");
+            info($"PT-17 (no check: Windows and .NET, not mod code) private bytes after rounds 2-8 grow {spread} MB over round 1");
+        }
+
+        private static void TouchStack()
+        {
+            Span<byte> s = stackalloc byte[256 * 1024];
+            s.Fill(1);
+            Thread.Sleep(5);
         }
     }
 }
