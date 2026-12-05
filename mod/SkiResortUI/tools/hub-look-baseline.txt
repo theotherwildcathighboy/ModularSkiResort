@@ -1956,13 +1956,13 @@ a21-trail-map-1080 | control | mapLabel.mapChipBlack "Steep Gullies" | h=17.6; p
 a21-trail-map-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a21-trail-map-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a21-trail-map-1080 | font | 10.2 | mapStatLabel.fitText
-a21-trail-map-1080 | font | 12 | colLabel liftMarkSlot mapLabelName mapLegendText mapMoreItem mapNorthText mapScaleText mapSpot pickerLabel pisteToggle.h-selected statusHint.statusHintOn tileCaption
+a21-trail-map-1080 | font | 12 | colLabel liftMarkSlot mapLabelName mapLegendText.fitText mapMoreItem mapNorthText mapScaleText mapSpot pickerLabel pisteToggle.h-selected statusHint.statusHintOn tileCaption
 a21-trail-map-1080 | font | 14 | problemMoreButton problemText rowName stableValue statusText tabLabel
 a21-trail-map-1080 | font | 16 | areaNameText mapTitle span tileValue
 a21-trail-map-1080 | font | 16.8 | mapStatValue.fitText
 a21-trail-map-1080 | font | 22 | h-panel-close
 a21-trail-map-1080 | color | rgb(167, 198, 209) | liftMarkSlot rowName stableValue
-a21-trail-map-1080 | color | rgb(20, 24, 32) | mapLabelName mapLegendText mapNorthText mapScaleText mapSpot mapStatValue.fitText
+a21-trail-map-1080 | color | rgb(20, 24, 32) | mapLabelName mapLegendText.fitText mapNorthText mapScaleText mapSpot mapStatValue.fitText
 a21-trail-map-1080 | color | rgb(240, 251, 255) | areaNameText h-panel-close mapLabelName pickerLabel pisteToggle.h-selected problemText rowName span stableValue statusHint.statusHintOn statusText tileValue
 a21-trail-map-1080 | color | rgb(75, 195, 241) | mapTitle problemMoreButton
 a21-trail-map-1080 | color | rgb(82, 90, 104) | mapStatLabel.fitText
@@ -2013,13 +2013,13 @@ a21-trail-map-2160 | control | mapLabel.mapChipBlack "Steep Gullies" | h=16.6; p
 a21-trail-map-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a21-trail-map-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a21-trail-map-2160 | font | 10.2 | mapStatLabel.fitText
-a21-trail-map-2160 | font | 12 | colLabel liftMarkSlot mapLabelName mapLegendText mapMoreItem mapNorthText mapScaleText mapSpot pickerLabel pisteToggle.h-selected statusHint.statusHintOn tileCaption
+a21-trail-map-2160 | font | 12 | colLabel liftMarkSlot mapLabelName mapLegendText.fitText mapMoreItem mapNorthText mapScaleText mapSpot pickerLabel pisteToggle.h-selected statusHint.statusHintOn tileCaption
 a21-trail-map-2160 | font | 14 | problemMoreButton problemText rowName stableValue statusText tabLabel
 a21-trail-map-2160 | font | 16 | areaNameText mapTitle span tileValue
 a21-trail-map-2160 | font | 16.8 | mapStatValue.fitText
 a21-trail-map-2160 | font | 22 | h-panel-close
 a21-trail-map-2160 | color | rgb(167, 198, 209) | liftMarkSlot rowName stableValue
-a21-trail-map-2160 | color | rgb(20, 24, 32) | mapLabelName mapLegendText mapNorthText mapScaleText mapSpot mapStatValue.fitText
+a21-trail-map-2160 | color | rgb(20, 24, 32) | mapLabelName mapLegendText.fitText mapNorthText mapScaleText mapSpot mapStatValue.fitText
 a21-trail-map-2160 | color | rgb(240, 251, 255) | areaNameText h-panel-close mapLabelName pickerLabel pisteToggle.h-selected problemText rowName span stableValue statusHint.statusHintOn statusText tileValue
 a21-trail-map-2160 | color | rgb(75, 195, 241) | mapTitle problemMoreButton
 a21-trail-map-2160 | color | rgb(82, 90, 104) | mapStatLabel.fitText
@@ -2073,7 +2073,7 @@ a22-trail-map-panorama-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; 
 a22-trail-map-panorama-1080 | font | 7 | panoCompassN
 a22-trail-map-panorama-1080 | font | 10.2 | mapStatLabel.fitText
 a22-trail-map-panorama-1080 | font | 11 | mapLabelName
-a22-trail-map-panorama-1080 | font | 12 | colLabel liftMarkSlot mapLegendText mapMoreItem panoSpot pickerLabel pisteToggle.h-selected statusHint.statusHintOn tileCaption
+a22-trail-map-panorama-1080 | font | 12 | colLabel liftMarkSlot mapLegendText.fitText mapMoreItem panoSpot pickerLabel pisteToggle.h-selected statusHint.statusHintOn tileCaption
 a22-trail-map-panorama-1080 | font | 13.5 | mapLabelName
 a22-trail-map-panorama-1080 | font | 14 | problemMoreButton problemText rowName stableValue statusText tabLabel
 a22-trail-map-panorama-1080 | font | 16 | areaNameText mapTitle span tileValue
@@ -2081,7 +2081,7 @@ a22-trail-map-panorama-1080 | font | 16.8 | mapStatValue.fitText
 a22-trail-map-panorama-1080 | font | 22 | h-panel-close
 a22-trail-map-panorama-1080 | color | rgb(142, 27, 36) | mapLabelName
 a22-trail-map-panorama-1080 | color | rgb(167, 198, 209) | liftMarkSlot rowName stableValue
-a22-trail-map-panorama-1080 | color | rgb(20, 24, 32) | mapLegendText mapStatValue.fitText
+a22-trail-map-panorama-1080 | color | rgb(20, 24, 32) | mapLegendText.fitText mapStatValue.fitText
 a22-trail-map-panorama-1080 | color | rgb(240, 251, 255) | areaNameText h-panel-close pickerLabel pisteToggle.h-selected problemText rowName span stableValue statusHint.statusHintOn statusText tileValue
 a22-trail-map-panorama-1080 | color | rgb(27, 30, 38) | mapLabelName panoCompassN panoSpot
 a22-trail-map-panorama-1080 | color | rgb(75, 195, 241) | mapTitle problemMoreButton
@@ -2136,7 +2136,7 @@ a22-trail-map-panorama-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; 
 a22-trail-map-panorama-2160 | font | 7 | panoCompassN
 a22-trail-map-panorama-2160 | font | 10.2 | mapStatLabel.fitText
 a22-trail-map-panorama-2160 | font | 11 | mapLabelName
-a22-trail-map-panorama-2160 | font | 12 | colLabel liftMarkSlot mapLegendText mapMoreItem panoSpot pickerLabel pisteToggle.h-selected statusHint.statusHintOn tileCaption
+a22-trail-map-panorama-2160 | font | 12 | colLabel liftMarkSlot mapLegendText.fitText mapMoreItem panoSpot pickerLabel pisteToggle.h-selected statusHint.statusHintOn tileCaption
 a22-trail-map-panorama-2160 | font | 13.5 | mapLabelName
 a22-trail-map-panorama-2160 | font | 14 | problemMoreButton problemText rowName stableValue statusText tabLabel
 a22-trail-map-panorama-2160 | font | 16 | areaNameText mapTitle span tileValue
@@ -2144,7 +2144,7 @@ a22-trail-map-panorama-2160 | font | 16.8 | mapStatValue.fitText
 a22-trail-map-panorama-2160 | font | 22 | h-panel-close
 a22-trail-map-panorama-2160 | color | rgb(142, 27, 36) | mapLabelName
 a22-trail-map-panorama-2160 | color | rgb(167, 198, 209) | liftMarkSlot rowName stableValue
-a22-trail-map-panorama-2160 | color | rgb(20, 24, 32) | mapLegendText mapStatValue.fitText
+a22-trail-map-panorama-2160 | color | rgb(20, 24, 32) | mapLegendText.fitText mapStatValue.fitText
 a22-trail-map-panorama-2160 | color | rgb(240, 251, 255) | areaNameText h-panel-close pickerLabel pisteToggle.h-selected problemText rowName span stableValue statusHint.statusHintOn statusText tileValue
 a22-trail-map-panorama-2160 | color | rgb(27, 30, 38) | mapLabelName panoCompassN panoSpot
 a22-trail-map-panorama-2160 | color | rgb(75, 195, 241) | mapTitle problemMoreButton

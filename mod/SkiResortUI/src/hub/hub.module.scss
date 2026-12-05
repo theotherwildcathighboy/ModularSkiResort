@@ -5125,9 +5125,11 @@ $tabH: calc(24rem * var(--fontScale));
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  width: 127rem;
-  flex-shrink: 0;
-  padding-right: 4rem;
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 0rem;
+  min-width: 0rem;
+  padding-right: 6rem;   // four equal cells across the frame; a long label shrinks to fit in game (fitText)
   overflow: hidden;
 }
 
@@ -5250,17 +5252,29 @@ $tabH: calc(24rem * var(--fontScale));
   overflow: hidden;
 }
 
+// P3a: an item may shrink (its word shrinks to fit in game: fitText), so a long map word at text scale 1.5 never pushes the last item
+// out of its row; the swatch keeps its size
 .mapLegendItem {
   display: flex;
   flex-direction: row;
   flex-wrap: nowrap;
-  flex-shrink: 0;
+  flex-shrink: 1;
+  min-width: 0rem;
   align-items: center;
   margin-right: 10rem;
 }
 
+.mapLegendSwatch {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-shrink: 0;
+}
+
 .mapLegendText {
   white-space: nowrap;
+  flex-shrink: 1;
+  min-width: 0rem;
   padding-left: 2rem;
 }
 
