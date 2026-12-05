@@ -20,7 +20,7 @@ import { ErrorBoundary } from "./ErrorBoundary";
 import { GuestsView } from "./GuestsView";
 import { HistoryView } from "./HistoryView";
 import { AreaList, HubHeader } from "./HubHeader";
-import { NO_FOCUS, areaListOpen$, focused$, footerShape$, folds$, openFold, problemsOpen$, resetHoverRun, runToolSeen, sendHoverRun, syncCardOpen$, useHubConnection, view$ } from "./hubState";
+import { NO_FOCUS, areaListOpen$, focused$, footerShape$, folds$, openFold, problemsOpen$, resetHoverRun, runToolSeen, sendHoverRun, syncCardOpen$, todayOpen$, useHubConnection, view$ } from "./hubState";
 import { FitContext, Pager, useViewPager } from "./fit";
 import type { HubConnection } from "./hubState";
 import { HUB_FMT, HUB_LOC } from "./hubText";
@@ -32,6 +32,7 @@ import { LocText, cx } from "./parts";
 import { RunsView } from "./RunsView";
 import { StartCard } from "./StartCard";
 import { StatusBlock } from "./StatusBlock";
+import { TodayCard } from "./TodayCard";
 import { HubEscape, TrailMapPanel } from "./TrailMap";
 import { TreesFoldout } from "./TreeControls";
 import { ViewTiles } from "./ViewTiles";
@@ -111,6 +112,7 @@ function OkPanel({ onClose, stampNote }: HubPanelProps & { stampNote: string | n
     resetHoverRun();
     areaListOpen$.update(false);
     problemsOpen$.update(false);
+    todayOpen$.update(false);
     return () => sendHoverRun(NULL_ENTITY);
   }, []);
 
@@ -127,6 +129,7 @@ function OkPanel({ onClose, stampNote }: HubPanelProps & { stampNote: string | n
     sendHoverRun(NULL_ENTITY);
     problemsOpen$.update(false);   // the popover lists the old area's rows
     syncCardOpen$.update(false);   // contract 51: the Sync card lists one area
+    todayOpen$.update(false);      // 1.1 hub life: the Today card shows one area
   }, [areaKey]);
 
   // A re-emitted run (Groomed toggled: a new entity, DECISIONS 577): the focus follows it
@@ -145,13 +148,16 @@ function OkPanel({ onClose, stampNote }: HubPanelProps & { stampNote: string | n
   const footerShape = useValue(footerShape$);
   // The expanded "+N more problems" list is in the flow (StatusBlock .problemList): opening or closing it changes the view's room
   const problemsListOpen = useValue(problemsOpen$);
+  // 1.1 hub life (H-C): the Today card in place of the view. StatusBlock (a leaf that reads the live row) closes it when the status line
+  // stops offering it (hubRules.todayAvailable), so this panel subscribes no live binding.
+  const todayShown = useValue(todayOpen$) && hasSign && !convertShown;
   // A fold toggle within the view (not a view switch) bumps foldSeq: the pager then shows the page holding that fold's header
   const fold = openFold(folds, view);
   const foldSeen = useRef({ view, fold, seq: 0 });
   if (foldSeen.current.view !== view) foldSeen.current = { view, fold, seq: foldSeen.current.seq };
   else if (foldSeen.current.fold !== fold) foldSeen.current = { view, fold, seq: foldSeen.current.seq + 1 };
-  const viewPager = useViewPager(viewRef, contentRef, hasSign && !convertShown && view !== "runs" && view !== "lifts",
-    `${view}|${fold}|${areaKey}`, styles.foldRow, `${footerShape}|${problemsListOpen ? "p" : ""}`, styles.foldRowLast, foldSeen.current.seq, styles.pagerKeepTail,
+  const viewPager = useViewPager(viewRef, contentRef, hasSign && !convertShown && (todayShown || (view !== "runs" && view !== "lifts")),
+    `${view}|${fold}|${areaKey}|${todayShown ? "today" : ""}`, styles.foldRow, `${footerShape}|${problemsListOpen ? "p" : ""}`, styles.foldRowLast, foldSeen.current.seq, styles.pagerKeepTail,
     [], [], styles.divider, `${view}|${areaKey}`);
 
   // Plain markup only: an error-boundary fallback must not be able to throw
@@ -190,9 +196,15 @@ function OkPanel({ onClose, stampNote }: HubPanelProps & { stampNote: string | n
           <ViewTiles tilesRef={tilesRef} />
         </ErrorBoundary>
         <div ref={viewRef} className={styles.viewSlot}>
-          <ErrorBoundary key={view} where={`panel.${view}`} fallback={failed}>
-            {shownView}
-          </ErrorBoundary>
+          {todayShown ? (
+            <ErrorBoundary key="today" where="panel.today" fallback={failed}>
+              <TodayCard />
+            </ErrorBoundary>
+          ) : (
+            <ErrorBoundary key={view} where={`panel.${view}`} fallback={failed}>
+              {shownView}
+            </ErrorBoundary>
+          )}
         </div>
       </>
     );

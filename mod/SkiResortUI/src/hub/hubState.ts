@@ -75,6 +75,9 @@ export const areaListOpen$ = bindLocalValue<boolean>(false);
 export const problemsOpen$ = bindLocalValue<boolean>(false);
 /** Contract 51: the Overview shows the Sync card instead of its sections (SyncCard.tsx). An area switch or a view switch closes it. */
 export const syncCardOpen$ = bindLocalValue<boolean>(false);
+/** 1.1 hub life (H-C): the Today card (TodayCard.tsx) shows in place of the view. The status line toggles it (StatusBlock). An area switch,
+ *  a view tile click and its Close button close it. Local only, nothing sent. */
+export const todayOpen$ = bindLocalValue<boolean>(false);
 
 export const foldLast$ = bindLocalValue<string>("");
 

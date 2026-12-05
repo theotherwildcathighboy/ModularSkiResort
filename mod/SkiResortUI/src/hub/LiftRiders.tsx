@@ -14,18 +14,19 @@
  *   - The foot row: "{N} more riders" and "Follow a skier" (this lift's riders only, drawn while it has one). C# picks a rider (on a chair
  *     when any) and starts the game's follow camera. The row keeps its height without the button.
  * The names are the game's Name shape (RiderRow.name), rendered by LocalizedEntityName as vanilla's citizen lists do.
+ * 1.1 hub life (H-B): a level mark before each name (RiderRow.level, contract 76) and a slot tooltip with the level and the board.
  * Panel file (gate R11): LiftsView passes liftRiders$ in; nothing here subscribes.
  */
 import { memo, useMemo } from "react";
 import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
 import { LocalizedEntityName, Unit } from "cs2/l10n";
-import { LIFT_SERVICE, LIFT_STATE, LIFT_TOP_END, LIFT_WAIT, RIDER_LIST_MAX, entityId, hubTriggers } from "../bindings";
+import { LIFT_SERVICE, LIFT_STATE, LIFT_TOP_END, LIFT_WAIT, RIDER_FLAG, RIDER_LIST_MAX, entityId, hubTriggers } from "../bindings";
 import type { LiftRiderCount, LiftRidersState, LiftRow, RiderRow } from "../bindings";
 import { useT } from "../l10n";
 import type { Translate } from "../l10n";
-import { HUB_FMT, HUB_LOC, RIDER_STATE_TEXT, riderStateEntry } from "./hubText";
-import { InfoLine, LocText, Num, StableWidth, Tip, TipLines, cx, numArg } from "./parts";
+import { HUB_FMT, HUB_LOC, RIDER_STATE_TEXT, SKIER_LEVEL, riderStateEntry } from "./hubText";
+import { BandMarker, InfoLine, LocText, Num, StableWidth, Tip, TipLines, cx, numArg } from "./parts";
 import { ToggleAct } from "./QuickRunsControls";
 import styles from "./hub.module.scss";
 
@@ -36,18 +37,38 @@ export function riderCountOf(state: LiftRidersState, row: LiftRow | undefined): 
   return (state.lifts ?? []).find((c) => c && entityId(c.entity) === id);
 }
 
-/** One name slot: the citizen's name and its state word, or an empty slot of the same height. */
+/** 1.1 hub life (H-B): the rider's level tooltip: "{LEVEL} skier" or "{LEVEL} snowboarder", and "Grew up here." for a local. None
+ *  without a level (RiderRow.level -1: no skier data for that citizen). */
+function riderTip(rider: RiderRow, t: Translate): JSX.Element | undefined {
+  const level = rider.level | 0;
+  if (level < 0 || level > 3) return undefined;
+  const LEVEL = t(SKIER_LEVEL[level]);
+  return (
+    <TipLines lines={[
+      (rider.flags & RIDER_FLAG.Board) !== 0
+        ? <LocText key="l" entry={HUB_FMT.riderBoard} args={{ LEVEL }} /> : <LocText key="l" entry={HUB_FMT.riderSkis} args={{ LEVEL }} />,
+      (rider.flags & RIDER_FLAG.Local) !== 0 && t(HUB_LOC.riderTipLocal),
+    ]} />
+  );
+}
+
+/** One name slot: the level mark (the rating mark of the hardest trails the rider chooses, band = level + 1, in a fixed box that stays
+ *  empty without a level), the citizen's name and its state word; or an empty slot of the same height. */
 const RiderSlot = memo(function RiderSlot({ rider, words, t }: { rider: RiderRow | undefined; words: readonly string[]; t: Translate }): JSX.Element {
   if (!rider) return <div className={styles.riderSlot} />;
+  const level = rider.level | 0;
   return (
-    <div className={styles.riderSlot}>
-      <Button focusKey={FOCUS_DISABLED} theme={{ button: styles.liftFly }} onSelect={() => hubTriggers.selectRider(rider.entity)}>
-        <div className={styles.rowName}><LocalizedEntityName value={rider.name} /></div>
-        <StableWidth samples={words} align="end" className={cx(styles.liftWord, styles.liftWordDim)}>
-          {t(riderStateEntry(rider.state))}
-        </StableWidth>
-      </Button>
-    </div>
+    <Tip tip={riderTip(rider, t)}>
+      <div className={styles.riderSlot}>
+        <Button focusKey={FOCUS_DISABLED} theme={{ button: styles.liftFly }} onSelect={() => hubTriggers.selectRider(rider.entity)}>
+          <div className={styles.riderLevel}>{level >= 0 && level <= 3 && <BandMarker band={level + 1} />}</div>
+          <div className={styles.rowName}><LocalizedEntityName value={rider.name} /></div>
+          <StableWidth samples={words} align="end" className={cx(styles.liftWord, styles.liftWordDim)}>
+            {t(riderStateEntry(rider.state))}
+          </StableWidth>
+        </Button>
+      </div>
+    </Tip>
   );
 }, (a, b) => a.t === b.t && a.words === b.words && a.rider === b.rider);
 

@@ -140,7 +140,7 @@ export const HUB_LOC = {
   problemTipNoLodge: ["SkiResort.Hub.PROBLEM_TIP[NoLodge]", "Ski days need any lodge within 800 m of the trails or lift stations. With no lodge, attraction is 0."],
   problemTipLodgesAllOff: ["SkiResort.Hub.PROBLEM_TIP[LodgesAllOff]", "Deactivated lodges do not count."],
   problemTipLodgesSomeOff: ["SkiResort.Hub.PROBLEM_TIP[LodgesSomeOff]", "Deactivated lodges do not count in the lodge base."],
-  problemTipEfficiency: ["SkiResort.Hub.PROBLEM_TIP[Efficiency]", "The Welcome Sign and its lodges, as in their info panels. Every cause that costs 5 % or more is listed below."],
+  problemTipEfficiency: ["SkiResort.Hub.PROBLEM_TIP[Efficiency]", "The Welcome Sign and its lodges, blended. Each building's info panel shows its own value. Causes that cost 5 % or more are listed below."],
   // The lift stops, serves no run, and is still billed (no "full": the NoOpenRun quarter can still apply). Power is the base
   // station's only.
   problemTipLiftNoPower: ["SkiResort.Hub.PROBLEM_TIP[LiftNoPower]", "Its base station has no power: the lift stops and serves no trail. Upkeep is still charged."],
@@ -840,6 +840,75 @@ export const HUB_LOC = {
   mapLoading: ["SkiResort.Hub.TRAIL_MAP_NOTE[Loading]", "Drawing the map"],
   mapEmpty: ["SkiResort.Hub.TRAIL_MAP_NOTE[Empty]", "No trails or lifts in this ski area yet."],
   liftLastRideTip: ["SkiResort.Hub.LIFT_LAST_RIDE_TIP", "Last ride: day skiers board until then, never after closing. A long lift stops earlier, so its last ride ends within an hour of closing."],
+  /* 1.1 hub life (H-B skier levels, H-C Today card, the Welcome Sign fold) */
+  pageGuestsSkiers: ["SkiResort.Hub.PAGE_NAME[Guests.Skiers]", "Skiers today"],
+  pageGuestsResidentSkiers: ["SkiResort.Hub.PAGE_NAME[Guests.ResidentSkiers]", "Residents on skis"],
+  pageToday: ["SkiResort.Hub.PAGE_NAME[Today]", "Today"],
+  pageTodayEvents: ["SkiResort.Hub.PAGE_NAME[Today.Events]", "Events"],
+  guestsGroupSkiers: ["SkiResort.Hub.GUESTS_GROUP[Skiers]", "Skiers today"],
+  guestsGroupResidentSkiers: ["SkiResort.Hub.GUESTS_GROUP[ResidentSkiers]", "Residents on skis"],
+  skiersTipHeader: ["SkiResort.Hub.SKIERS_TIP[Header]", "Different guests who skied at least one trail of this ski area today. Each counts once, at the level they ski."],
+  skiersNoteSinceLoad: ["SkiResort.Hub.SKIERS_NOTE_SINCE_LOAD", "Counted since the game was loaded."],
+  skiersTipLevels: ["SkiResort.Hub.SKIERS_TIP[Levels]", "A skier's level sets the hardest trails they choose. Lessons and ski days raise a resident's level."],
+  skierLevelBeginner: ["SkiResort.Hub.SKIER_LEVEL[Beginner]", "Beginner"],
+  skierLevelIntermediate: ["SkiResort.Hub.SKIER_LEVEL[Intermediate]", "Intermediate"],
+  skierLevelAdvanced: ["SkiResort.Hub.SKIER_LEVEL[Advanced]", "Advanced"],
+  skierLevelExpert: ["SkiResort.Hub.SKIER_LEVEL[Expert]", "Expert"],
+  skiersRowBoarders: ["SkiResort.Hub.SKIERS_ROW[Boarders]", "Snowboarders"],
+  skiersTipBoarders: ["SkiResort.Hub.SKIERS_TIP[Boarders]", "About one skier in four rides a snowboard. A citizen keeps skis or board for life. Snowboarders make wider turns."],
+  skiersTipResidents: ["SkiResort.Hub.SKIERS_TIP[Residents]", "Skiers who live in your city. They keep what they learn: lessons and ski days raise their level over the seasons."],
+  skiersTipTourists: ["SkiResort.Hub.SKIERS_TIP[Tourists]", "Skiers on a visit. Their level does not change. Tourist children often ski better than children who grew up here."],
+  skiersMissingHead: ["SkiResort.Hub.SKIERS_MISSING[Head]", "Missing:"],
+  skiersMissingGreen: ["SkiResort.Hub.SKIERS_MISSING[Green]", "a <icon:green> trail from a lift top"],
+  skiersMissingBlue: ["SkiResort.Hub.SKIERS_MISSING[Blue]", "a <icon:blue> trail from a lift top"],
+  skiersMissingBlack: ["SkiResort.Hub.SKIERS_MISSING[Black]", "a <icon:black> trail from a lift top"],
+  skiersMissingDblack: ["SkiResort.Hub.SKIERS_MISSING[Dblack]", "a <icon:dblack> trail from a lift top"],
+  skiersTipResidentHeader: ["SkiResort.Hub.SKIERS_TIP[ResidentHeader]", "Whole city: residents who skied at least one day, at any ski area. A resident's level stays with them for life."],
+  skiersRowSeasonSkied: ["SkiResort.Hub.SKIERS_ROW[SeasonSkied]", "Skied this season"],
+  skiersTipSeasonSkied: ["SkiResort.Hub.SKIERS_TIP[SeasonSkied]", "Residents who finished at least one ski day this ski season."],
+  skiersRowSeasonLessons: ["SkiResort.Hub.SKIERS_ROW[SeasonLessons]", "Took a lesson this season"],
+  skiersTipSeasonLessons: ["SkiResort.Hub.SKIERS_TIP[SeasonLessons]", "Residents who took at least one ski school lesson this season. A lesson raises a level faster than ski days."],
+  skiersTipNoSchool: ["SkiResort.Hub.SKIERS_TIP[NoSchool]", "To teach residents, build a ski school."],
+  skiersRowMovedUp: ["SkiResort.Hub.SKIERS_ROW[MovedUp]", "Moved up a level"],
+  skiersTipMovedUp: ["SkiResort.Hub.SKIERS_TIP[MovedUp]", "Residents who now ski at least one level above where they started. Lessons are never lost, at any age."],
+  skiersRowLocal: ["SkiResort.Hub.SKIERS_ROW[Local]", "Grew up here"],
+  skiersTipLocal: ["SkiResort.Hub.SKIERS_TIP[Local]", "Born in your city while it had a ski area. They start as beginners and learn at the ski school."],
+  riderTipLocal: ["SkiResort.Hub.RIDER_TIP[Local]", "Grew up here."],
+  todayTitle: ["SkiResort.Hub.TODAY[Title]", "Today on the mountain"],
+  todayClose: ["SkiResort.Hub.TODAY[Close]", "Close"],
+  todayLifts: ["SkiResort.Hub.TODAY[Lifts]", "Lifts"],
+  todayAllRunning: ["SkiResort.Hub.TODAY[AllRunning]", "All running"],
+  todayLiftsClosed: ["SkiResort.Hub.TODAY[LiftsClosed]", "Closed"],
+  todayTipLifts: ["SkiResort.Hub.TODAY_TIP[Lifts]", "A lift stops without power or with a missing section. A lift you close counts as closed, not stopped."],
+  todayLastRide: ["SkiResort.Hub.TODAY[LastRide]", "Last ride"],
+  todayTipLastRide: ["SkiResort.Hub.TODAY_TIP[LastRide]", "The latest time a day skier can board a lift of this ski area. A long lift stops boarding earlier."],
+  todayTipNewSnow: ["SkiResort.Hub.TODAY_TIP[NewSnow]", "Snowfall at the summit over the last 24 hours. A powder day brings more skiers."],
+  todayGroomed: ["SkiResort.Hub.TODAY[Groomed]", "Groomed last night"],
+  todayTipGroomed: ["SkiResort.Hub.TODAY_TIP[Groomed]", "Trails the groomers passed since the lifts closed yesterday, of the trails they can groom."],
+  todayRides: ["SkiResort.Hub.TODAY[Rides]", "Lift rides"],
+  todayTipRides: ["SkiResort.Hub.TODAY_TIP[Rides]", "Boardings on this ski area's lifts today. A skier rides many times a day."],
+  todayVertical: ["SkiResort.Hub.TODAY[Vertical]", "Vertical skied"],
+  todayTipVertical: ["SkiResort.Hub.TODAY_TIP[Vertical]", "The drop of every trail skied today, added up."],
+  todayBusiest: ["SkiResort.Hub.TODAY[Busiest]", "Busiest lift"],
+  todayWait: ["SkiResort.Hub.TODAY[Wait]", "Longest wait"],
+  todayEvents: ["SkiResort.Hub.TODAY[Events]", "Events"],
+  todayNoEvents: ["SkiResort.Hub.TODAY[NoEvents]", "Nothing unusual today."],
+  todayMoreEventOne: ["SkiResort.Hub.TODAY[MoreEventOne]", "1 more event today"],
+  todayEventPowder: ["SkiResort.Hub.TODAY_EVENT[Powder]", "Powder day"],
+  todayEventSeasonOpen: ["SkiResort.Hub.TODAY_EVENT[SeasonOpen]", "First day of the ski season"],
+  todayEventRecord: ["SkiResort.Hub.TODAY_EVENT[Record]", "Busiest day on record"],
+  todayEventLocalUp: ["SkiResort.Hub.TODAY_EVENT[LocalUp]", "A local skier reached the Advanced level"],
+  todaySomeLift: ["SkiResort.Hub.TODAY[SomeLift]", "A lift"],
+  todaySomeTrail: ["SkiResort.Hub.TODAY[SomeTrail]", "A trail"],
+  todayTipLocalUp: ["SkiResort.Hub.TODAY_TIP[LocalUp]", "Grew up here and now skis black trails."],
+  signFold: ["SkiResort.Hub.SIGN_FOLD", "Welcome Sign"],
+  signTipFold: ["SkiResort.Hub.SIGN_TIP[Fold]", "The Welcome Sign building alone, as its own info panel shows it. The rows above count the whole ski area."],
+  signRowEfficiency: ["SkiResort.Hub.SIGN_ROW[Efficiency]", "Efficiency"],
+  signTipEfficiency: ["SkiResort.Hub.SIGN_TIP[Efficiency]", "The Welcome Sign alone, now. The score above also counts its lodges and averages a day."],
+  signRowStaff: ["SkiResort.Hub.SIGN_ROW[Staff]", "Staff"],
+  signTipJobs: ["SkiResort.Hub.SIGN_TIP[Jobs]", "The sign hosts the jobs of the Hut, Summit, patrol and off-road lodges."],
+  signRowCost: ["SkiResort.Hub.SIGN_ROW[Cost]", "Upkeep and wages"],
+  signTipCost: ["SkiResort.Hub.SIGN_TIP[Cost]", "The Welcome Sign alone. Finances shows the whole ski area."],
 } as const;
 
 /* Placeholder entries: only as <LocText entry={HUB_FMT.x} args={...} /> (gate R5, R13). */
@@ -1201,6 +1270,27 @@ export const HUB_FMT = {
   runThinOne: ["SkiResort.Hub.RUN_SNOW_FMT[ThinOne]", "Too thin to ski: {M} in one stretch"],
   runIcy: ["SkiResort.Hub.RUN_SNOW_FMT[Icy]", "Icy: {M}"],
   liftLastRide: ["SkiResort.Hub.LIFT_FMT[LastRide]", "Last ride {TIME}"],
+  /* 1.1 hub life */
+  skiersMissingTip: ["SkiResort.Hub.SKIERS_FMT[MissingTip]", "{N} skiers at the {LEVEL} level found no trail of their level from a lift top today. They skied easier trails."],
+  skiersAdvancedPlus: ["SkiResort.Hub.SKIERS_FMT[AdvancedPlus]", "Advanced or expert: {N}"],
+  riderSkis: ["SkiResort.Hub.RIDER_FMT[Skis]", "{LEVEL} skier"],
+  riderBoard: ["SkiResort.Hub.RIDER_FMT[Board]", "{LEVEL} snowboarder"],
+  todayStopped: ["SkiResort.Hub.TODAY_FMT[Stopped]", "{N} stopped"],
+  todayClosedSome: ["SkiResort.Hub.TODAY_FMT[ClosedSome]", "{N} closed"],
+  todayOfTotal: ["SkiResort.Hub.TODAY_FMT[OfTotal]", "{N} of {TOTAL}"],
+  todayYesterday: ["SkiResort.Hub.TODAY_FMT[Yesterday]", "Yesterday: {N}"],
+  todayBusiestTip: ["SkiResort.Hub.TODAY_FMT[BusiestTip]", "{NAME}: {N} rides today."],
+  todayWaitTip: ["SkiResort.Hub.TODAY_FMT[WaitTip]", "{NAME}, at {TIME}."],
+  todayMoreEvents: ["SkiResort.Hub.TODAY_FMT[MoreEvents]", "{N} more events today"],
+  todayDayTip: ["SkiResort.Hub.TODAY_FMT[DayTip]", "A ski day ends at {TIME}, so at night this card shows the day that just ended."],
+  todaySummer: ["SkiResort.Hub.TODAY_FMT[Summer]", "The lifts are closed for the summer. Winter starts in {MONTH}."],
+  todayEventNoPower: ["SkiResort.Hub.TODAY_EVENT[NoPower]", "{NAME} stopped: no power"],
+  todayEventPowerBack: ["SkiResort.Hub.TODAY_EVENT[PowerBack]", "{NAME} running again"],
+  todayEventTrailThin: ["SkiResort.Hub.TODAY_EVENT[TrailThin]", "{NAME} closed: thin snow"],
+  todayEventTrailBack: ["SkiResort.Hub.TODAY_EVENT[TrailBack]", "{NAME} open again"],
+  todayEventNewLift: ["SkiResort.Hub.TODAY_EVENT[NewLift]", "New lift: {NAME}"],
+  receiptDiminishing: ["SkiResort.Hub.RECEIPT_FMT[Diminishing]", "Diminishing returns: {SUM} counts as {TERRAIN}"],
+  receiptDiminishingTip: ["SkiResort.Hub.RECEIPT_FMT[DiminishingTip]", "The terms above give {SUM}. The Terrain value is {K} × its square root, {TERRAIN}, so four times the sum gives twice the value."],
 } as const;
 
 /* STATUS_WORD by hubRules.statusWord. */
@@ -1643,6 +1733,24 @@ export function demandWordEntry(w: DemandWord, who: "guests" | "buyers"): LocEnt
 export function factorEntry(name: string): LocEntry {
   return [`SelectedInfoPanel.EFFICIENCY_FACTORS[${name}]`, EFFICIENCY_FACTOR_FALLBACK[name] ?? name];
 }
+
+/* 1.1 hub life: a skier's level 0..3 (C# SkiCarrierRules tier) by name. "Tier" stays the lodge word (GLOSSARY). */
+export const SKIER_LEVEL: readonly LocEntry[] = [
+  HUB_LOC.skierLevelBeginner, HUB_LOC.skierLevelIntermediate, HUB_LOC.skierLevelAdvanced, HUB_LOC.skierLevelExpert,
+];
+
+/*
+ * The game's own education level words, `EducationInfoPanel.LEVEL[<name>]` (the labels of the vanilla Employees section; present in all
+ * 12 shipped locales of Content/Game/Locale.cok). Not our keys: they are not in LocaleEN.cs, and gate R4 does not check them (like
+ * factorEntry). Index = Employee.m_Level 0..4 (SignPanel.eduJobs / eduFilled). Fallbacks: English.
+ */
+export const EDUCATION_LEVEL: readonly LocEntry[] = [
+  ["EducationInfoPanel.LEVEL[Uneducated]", "Uneducated"],
+  ["EducationInfoPanel.LEVEL[Poorly Educated]", "Poorly Educated"],
+  ["EducationInfoPanel.LEVEL[Educated]", "Educated"],
+  ["EducationInfoPanel.LEVEL[Well Educated]", "Well Educated"],
+  ["EducationInfoPanel.LEVEL[Highly Educated]", "Highly Educated"],
+];
 
 /*
  * The game's own month names, `Common.MONTH:<0-11>` (an indexed entry: the installed index.js `Common.MONTH:new Ec` builds the

@@ -37,7 +37,8 @@
 *            --height=1080|1440|2160   one size     --scenario=<regex>   only the scenarios it matches (case-insensitive; a partial run)
 *            --workers=<n>   browsers in parallel  --no-wait   fail (exit 3) when another run holds the lock, instead of waiting
 *            --fixed-settle   the old fixed waits in settle(), to cross-check a doubt about the quiet condition
-*          node tools/test-hub-layout.js --shots=<dir> [--before | --list=t142 | --list=intuitive | --list=merge | --list=merge2 | --list=tips | --list=icons | --list=icons2 | --list=tiers | --list=polish | --list=r1f | --list=r2b | --list=plantext | --list=r2hub | --list=r2fix | --list=r2views | --list=r3sliders | --list=r3price | --list=l3 | --list=t6map | --list=wave4map | --list=t328map | --list=t337map | --list=hubui | --list=hubui2]   # the harness screenshots listed in SHOTS / BEFORE / T142
+*            --scales=1,1.25,1.5   the check's text scales (default 1,1.25)
+*          node tools/test-hub-layout.js --shots=<dir> [--before | --list=t142 | --list=intuitive | --list=merge | --list=merge2 | --list=tips | --list=icons | --list=icons2 | --list=tiers | --list=polish | --list=r1f | --list=r2b | --list=plantext | --list=r2hub | --list=r2fix | --list=r2views | --list=r3sliders | --list=r3price | --list=l3 | --list=t6map | --list=wave4map | --list=t328map | --list=t337map | --list=hubui | --list=hubui2 | --list=hublife]   # the harness screenshots listed in SHOTS / BEFORE / T142
 * The harness is not the game's chrome (harness/README.md). The panel frame is a stand-in. So the report prints the smallest slack
 * (rem of content height left) next to the verdict.
 */
@@ -71,12 +72,12 @@ function defaultWorkers() {
   const n = Math.max(1, Math.min(DEFAULT_WORKERS, Math.floor((freeGb - FREE_GB_KEEP) / WORKER_GB)));
   return { n, why: n < DEFAULT_WORKERS ? `${freeGb.toFixed(1)} GB free RAM: ${n} workers (--workers=<n> overrides)` : "" };
 }
-const PLAYER_NAMES = new Set(["areaNameText", "rowName", "overlayItemName", "lodgeNameLabel"]);
+const PLAYER_NAMES = new Set(["areaNameText", "rowName", "overlayItemName", "lodgeNameLabel", "todayName"]);   // todayName: 1.1 Today card, a lift name
 // Decided ellipsis classes whose line may hold a name the player chose (a lift or run name in a problem line). Its cut is allowed only
 // when the cut line holds a name of the scenario: the name's length is the player's, and the tooltip has the whole text. Round 624: the
 // harness used to wrap every LocText in a <span> (the game renders a bare text node, index.js@434221), and the span hid every cut of a
 // placeholder sentence from this check. LocText now renders as in the game, so the check sees them, and this keeps the old meaning.
-const NAME_LINES = new Set(["problemText"]);
+const NAME_LINES = new Set(["problemText", "todayEventText"]);
 
 // Notes wrap, never cut (2026-11-02 round 2: the Guests view's ticket note showed half its sentence and an ellipsis in game). A note
 // class must not carry white-space: nowrap, text-overflow: ellipsis, or a fixed height with overflow hidden. It keeps a min-height.
@@ -89,6 +90,7 @@ const CUT_DECIDED = {
   statusText: "the header's status sentence beside its hint, one line by design",
   statusHint: "one status word beside the status sentence (Thawing, Powder day)",
   problemText: "a problem band row, one line each; may hold lift or run names; its tooltip has the whole text",
+  todayEventText: "a Today card event (1.1 H-C), one line each beside its time; may hold a lift or trail name the player chose",
   infoLabel: "a data row's label beside its value (fixed row height, pager math)",
   infoLabelText: "a data row's label beside its value (fixed row height, pager math)",
   flagText: "a short flag word after a row label",
@@ -750,6 +752,37 @@ const HUBUI2 = [];
   );
 }
 
+// 1.1 hub life (r8/hublife): the Guests view's skier folds, the Today card (status line button), the Welcome Sign fold and the
+// diminishing-returns line, the rider level marks; 1080, 720 and text scale 1.25 / 1.5. Before = main (the same states without the new
+// rows), after = this branch. `--list=hublife` picks this list.
+const HUBLIFE = [];
+{
+  const SK = "Skiers today|Residents on skis";
+  const S = (tag) => `${ASH}, ${tag}`;
+  HUBLIFE.push(
+    ["h01-guests-skiers-1080", 1080, { scenario: ASH, view: 3, tab: "trails", foldText: SK }],
+    ["h02-guests-skiers-empty-1080", 1080, { scenario: S("skiers empty"), view: 3, tab: "trails", foldText: SK }],
+    ["h03-guests-skiers-missing-1080", 1080, { scenario: S("skiers missing"), view: 3, tab: "trails", foldText: SK }],
+    ["h04-guests-skiers-no-data-1080", 1080, { scenario: S("skiers missing data"), view: 3, tab: "trails", foldText: SK }],
+    ["h05-skiers-missing-tip-1080", 1080, { scenario: S("skiers missing"), view: 3, tab: "trails", foldText: SK, hover: "Missing:" }],
+    ["h06-today-1080", 1080, { scenario: ASH, view: 0, tab: "trails", today: 1 }],
+    ["h07-today-night-1080", 1080, { scenario: S("today night"), view: 0, tab: "trails", today: 1 }],
+    ["h08-today-many-events-1080", 1080, { scenario: S("today many events"), view: 0, tab: "trails", today: 1 }],
+    ["h09-today-summer-1080", 1080, { scenario: S("summer"), view: 0, tab: "trails", today: 1 }],
+    ["h10-today-720", 720, { scenario: ASH, view: 0, tab: "trails", today: 1 }],
+    ["h11-today-fs150-1080", 1080, { scenario: S("today many events"), view: 0, tab: "trails", today: 1, fs: 1.5 }],
+    ["h12-welcome-fold-1080", 1080, { scenario: ASH, view: 0, tab: "trails", foldText: "Welcome Sign" }],
+    ["h13-welcome-staff-tip-1080", 1080, { scenario: ASH, view: 0, tab: "trails", foldText: "Welcome Sign", hover: "Staff" }],
+    ["h14-welcome-efficiency-tip-1080", 1080, { scenario: ASH, view: 0, tab: "trails", foldText: "Welcome Sign", hoverSel: '.h-panel [class*="sr-infoSub_"]', hoverIdx: 5 }],
+    ["h15-diminishing-1080", 1080, { scenario: ASH, view: 0, tab: "trails", hover: "Diminishing" }],
+    ["h16-riders-levels-1080", 1080, { scenario: PICK, view: 2, clickLift: "Meadow Quad" }],
+    ["h17-guests-skiers-fs125-1080", 1080, { scenario: ASH, view: 3, tab: "trails", foldText: SK, fs: 1.25 }],
+    ["h18-guests-skiers-720", 720, { scenario: ASH, view: 3, tab: "trails", foldText: SK }],
+    ["h19-status-line-2160", 2160, { scenario: ASH, view: 0, tab: "trails", crop: "statusRow" }],
+    ["h20-today-2160", 2160, { scenario: ASH, view: 0, tab: "trails", today: 1 }],
+  );
+}
+
 async function shots(b, base, dir, list) {
   fs.mkdirSync(dir, { recursive: true });
   for (const [file, h, p0] of list) {
@@ -961,7 +994,7 @@ async function main() {
     const b = browsers[0];
     if (shotsArg) {
       await shots(b, base, path.resolve(shotsArg),
-        process.argv.includes("--list=hubui2") ? HUBUI2 : process.argv.includes("--list=hubui") ? HUBUI : process.argv.includes("--list=t337map") ? T337MAP : process.argv.includes("--list=t328map") ? T328MAP : process.argv.includes("--list=wave4map") ? WAVE4MAP : process.argv.includes("--list=t6map") ? T6MAP : process.argv.includes("--list=l3") ? L3 : process.argv.includes("--list=r3price") ? R3PRICE : process.argv.includes("--list=r3sliders-before") ? R3SLIDERS_BEFORE : process.argv.includes("--list=r3sliders") ? R3SLIDERS : process.argv.includes("--list=r3ui") ? R3UI : process.argv.includes("--list=r2fix") ? R2FIX : process.argv.includes("--list=r2tourism") ? R2TOURISM : process.argv.includes("--list=r2hub") ? R2HUB : process.argv.includes("--list=r2views") ? R2VIEWS : process.argv.includes("--list=r2sf") ? R2SF : process.argv.includes("--list=uiaudit") ? UIAUDIT : process.argv.includes("--list=plantext") ? PLANTEXT : process.argv.includes("--list=r2b") ? R2B : process.argv.includes("--list=r1f") ? R1F : process.argv.includes("--list=polish") ? POLISH : process.argv.includes("--list=icons2") ? ICONS2 : process.argv.includes("--list=tiers") ? TIERS : process.argv.includes("--list=icons") ? ICONS : process.argv.includes("--list=tips") ? TIPS616 : process.argv.includes("--list=t142") ? T142 : process.argv.includes("--list=intuitive") ? INTUITIVE : process.argv.includes("--list=merge2") ? MERGE2 : process.argv.includes("--list=merge") ? MERGE : process.argv.includes("--before") ? BEFORE : SHOTS);
+        process.argv.includes("--list=hublife") ? HUBLIFE : process.argv.includes("--list=hubui2") ? HUBUI2 : process.argv.includes("--list=hubui") ? HUBUI : process.argv.includes("--list=t337map") ? T337MAP : process.argv.includes("--list=t328map") ? T328MAP : process.argv.includes("--list=wave4map") ? WAVE4MAP : process.argv.includes("--list=t6map") ? T6MAP : process.argv.includes("--list=l3") ? L3 : process.argv.includes("--list=r3price") ? R3PRICE : process.argv.includes("--list=r3sliders-before") ? R3SLIDERS_BEFORE : process.argv.includes("--list=r3sliders") ? R3SLIDERS : process.argv.includes("--list=r3ui") ? R3UI : process.argv.includes("--list=r2fix") ? R2FIX : process.argv.includes("--list=r2tourism") ? R2TOURISM : process.argv.includes("--list=r2hub") ? R2HUB : process.argv.includes("--list=r2views") ? R2VIEWS : process.argv.includes("--list=r2sf") ? R2SF : process.argv.includes("--list=uiaudit") ? UIAUDIT : process.argv.includes("--list=plantext") ? PLANTEXT : process.argv.includes("--list=r2b") ? R2B : process.argv.includes("--list=r1f") ? R1F : process.argv.includes("--list=polish") ? POLISH : process.argv.includes("--list=icons2") ? ICONS2 : process.argv.includes("--list=tiers") ? TIERS : process.argv.includes("--list=icons") ? ICONS : process.argv.includes("--list=tips") ? TIPS616 : process.argv.includes("--list=t142") ? T142 : process.argv.includes("--list=intuitive") ? INTUITIVE : process.argv.includes("--list=merge2") ? MERGE2 : process.argv.includes("--list=merge") ? MERGE : process.argv.includes("--before") ? BEFORE : SHOTS);
       return 0;
     }
     const styleFails = styleFailures();
@@ -985,7 +1018,8 @@ async function main() {
       mapNames = mapNames.filter((n) => re.test(n));
       if (names.length + tipNames.length + edgeNames.length + mapNames.length === 0) throw new Error(`test-hub-layout: --scenario=${filter} matches no scenario`);
     }
-    const scales = [1, 1.25];
+    // --scales=1,1.25,1.5: the check's text scales (default 1 and 1.25). The tooltip pass keeps TIP_SCALES.
+    const scales = arg("scales") ? String(arg("scales")).split(",").map(Number).filter((x) => x > 0) : [1, 1.25];
     const units = [...names.flatMap((name) => scales.map((fs) => ({ kind: "check", name, fs }))),
       ...tipNames.flatMap((name) => lists.tipScales.map((fs) => ({ kind: "tip", name, fs }))),
       ...edgeNames.flatMap((name) => scales.map((fs) => ({ kind: "edge", name, fs }))),

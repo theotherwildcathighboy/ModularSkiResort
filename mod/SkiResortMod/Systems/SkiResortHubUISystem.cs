@@ -4163,9 +4163,57 @@ namespace SkiResortMod.Systems
                 writer.Write(Fin(r.WinterStart));
                 writer.PropertyName("winterEnd");
                 writer.Write(Fin(r.WinterEnd));
+                // Contract 77 (hub life): the Welcome Sign alone, as its info panel shows it. Every path writes every field (one shape).
+                writer.PropertyName("signPanel");
+                WriteSignPanel(writer, r.SignPanel);
+                writer.PropertyName("terrainSum");
+                writer.Write(Fin(r.TerrainSum));
                 writer.TypeEnd();
             }
             writer.ArrayEnd();
+        }
+
+        /// <summary>Contract 77: bindings.ts SignPanel. Every field on every path; the education split as two arrays of 5 (uneducated ..
+        /// highly educated); the factor rows as SignFactorRow {factor (the EfficiencyFactor name), pct (the change), result (the running
+        /// result)}.</summary>
+        private static void WriteSignPanel(IJsonWriter writer, HubSignPanel p)
+        {
+            writer.TypeBegin("SkiResortMod.SignPanel");
+            writer.PropertyName("efficiencyPct");
+            writer.Write(Fin(p.EfficiencyPct));
+            writer.PropertyName("jobs");
+            writer.Write(Fin(p.Jobs));
+            writer.PropertyName("filled");
+            writer.Write(Fin(p.Filled));
+            writer.PropertyName("eduJobs");
+            writer.ArrayBegin(5u);
+            writer.Write(p.EduJobs0); writer.Write(p.EduJobs1); writer.Write(p.EduJobs2); writer.Write(p.EduJobs3); writer.Write(p.EduJobs4);
+            writer.ArrayEnd();
+            writer.PropertyName("eduFilled");
+            writer.ArrayBegin(5u);
+            writer.Write(p.EduFilled0); writer.Write(p.EduFilled1); writer.Write(p.EduFilled2); writer.Write(p.EduFilled3); writer.Write(p.EduFilled4);
+            writer.ArrayEnd();
+            writer.PropertyName("upkeepMonth");
+            writer.Write(Fin(p.UpkeepMonth));
+            writer.PropertyName("wagesMonth");
+            writer.Write(Fin(p.WagesMonth));
+            writer.PropertyName("factors");
+            int n = p.Factors != null ? p.Factors.Length : 0;
+            writer.ArrayBegin((uint)n);
+            for (int i = 0; i < n; i++)
+            {
+                HubSignFactor f = p.Factors[i];
+                writer.TypeBegin("SkiResortMod.SignFactorRow");
+                writer.PropertyName("factor");
+                writer.Write(SkiResortStatsSystem.FactorNameOf(f.Factor));
+                writer.PropertyName("pct");
+                writer.Write(f.DeltaPct);
+                writer.PropertyName("result");
+                writer.Write(f.ResultPct);
+                writer.TypeEnd();
+            }
+            writer.ArrayEnd();
+            writer.TypeEnd();
         }
 
         /// <summary>`runs` (bindings.ts RunRow: identity, rating, service, value parts).</summary>

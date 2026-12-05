@@ -5075,3 +5075,182 @@ $tabH: calc(24rem * var(--fontScale));
 .mapMoreItem {
   white-space: nowrap;
 }
+
+// ---- 1.1 hub life (DESIGN-HUB-LIFE.md): skier levels (H-B), the Today card (H-C) -------------------------------------------------
+
+// Skiers today: the level bar is the Mountain difficulty bar (.diffBar, its segments and track) with a little air under the fold header.
+.levelBar {
+  margin-top: 6rem;
+}
+
+// The legend under the bar: four equal cells, the level's rating mark and its count. Fixed height, so a count changing moves nothing.
+.levelLegend {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+  align-items: center;
+  height: calc(1.3em + 8rem);
+  padding-left: 10rem;
+  padding-right: 10rem;
+  font-size: var(--fontSizeS);
+  line-height: 130%;
+}
+
+.levelCell {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 0rem;
+  min-width: 0rem;
+}
+
+.levelCount {
+  flex-shrink: 0;
+  color: var(--normalTextColor);
+  white-space: nowrap;
+}
+
+// A level nobody skied today: the dim text color (never opacity on text).
+.levelCountZero {
+  color: var(--hubTextDim);
+}
+
+// The missing line's slot: always one row high, so the line coming or going moves nothing below it.
+.skierMissing {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+  align-items: center;
+  height: calc(1.3em + 8rem);
+  padding-left: 10rem;
+  padding-right: 10rem;
+  font-size: var(--fontSizeXS);
+  line-height: 130%;
+}
+
+// A rider row's level: the rating mark of the rider's level in one fixed box, so names line up whether a mark is drawn or not.
+.riderLevel {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-grow: 0;
+  flex-shrink: 0;
+  width: 1.75em;
+  height: 1em;
+}
+
+// The status line as the Today card's button: the row keeps its height and its text keeps its x (4 + 1 border + 5 = the row's 10).
+.statusRowButton {
+  padding-left: 4rem;
+  padding-right: 4rem;
+}
+
+.statusButton {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: nowrap;
+  flex-grow: 1;
+  flex-shrink: 1;
+  min-width: 0rem;
+  box-sizing: border-box;
+  height: 1.6em;
+  padding: 0rem 5rem;
+  font-size: var(--fontSizeS);
+  color: var(--normalTextColor);
+  text-align: left;
+  background-color: rgba(0, 0, 0, 0);
+  border-width: 1rem;
+  border-style: solid;
+  border-top-color: rgba(0, 0, 0, 0);
+  border-right-color: rgba(0, 0, 0, 0);
+  border-bottom-color: rgba(0, 0, 0, 0);
+  border-left-color: rgba(0, 0, 0, 0);
+  border-radius: 3rem;
+}
+
+.statusButton:hover {
+  background-color: var(--hoverColorNormal);
+}
+
+// Open: the hub's one selected look (.buttonOn, vanilla's selected gradient and the accent edge). Repeated here because .statusButton
+// comes later in this sheet and would win on equal specificity.
+.statusButton.buttonOn,
+.statusButton.buttonOn:hover {
+  background-color: rgba(0, 0, 0, 0);
+  background-image: linear-gradient(var(--gradientHighlightStart), var(--gradientHighlightEnd));
+  border-top-color: var(--accentColorNormal);
+  border-right-color: var(--accentColorNormal);
+  border-bottom-color: var(--accentColorNormal);
+  border-left-color: var(--accentColorNormal);
+}
+
+// The chevron at the status line's end: the fold glyph's size, in the dim text color (a mask, so its color is its background).
+.statusChevron {
+  width: 8rem;
+  height: 0.7em;
+  margin-left: 6rem;
+  background-color: var(--hubTextDim);
+}
+
+// The Today card's lead: TODAY ON THE MOUNTAIN and its Close button in the value column (the lead row's height, the T46 button height).
+.todayLead {
+  margin-top: 2rem;
+}
+
+.todayClose {
+  flex-grow: 0;
+  flex-shrink: 0;
+  margin-left: 8rem;
+  max-width: 45%;
+}
+
+// A lift name in a value cell (Busiest lift, Longest wait): a name the player chose, cut with an ellipsis; the tooltip has it whole.
+.todayName {
+  max-width: 180rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+// One event: the time in a fixed column (StableWidth), then ONE text node.
+.todayEvent {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+  align-items: center;
+  height: calc(1.3em + 6rem);
+  padding-left: 10rem;
+  padding-right: 10rem;
+  font-size: var(--fontSizeS);
+  line-height: 130%;
+}
+
+.todayTime {
+  flex-shrink: 0;
+  margin-right: 10rem;
+  color: var(--hubTextDim);
+}
+
+.todayEventText {
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 0rem;
+  min-width: 0rem;
+  color: var(--normalTextColor);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+// "No events yet today", "2 more events today": the dim text color.
+.todayEventDim {
+  color: var(--hubTextDim);
+  white-space: nowrap;
+}

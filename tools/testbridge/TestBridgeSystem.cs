@@ -169,6 +169,7 @@ namespace SkiTestBridge
                 case "meltprobe": return MeltProbeCommand(args);
                 case "vfxprobe": return VfxProbeCommand(args);
                 case "upkeep": return UpkeepCommand();
+                case "dayLedger": return DayLedgerCommand();   // 1.1 hub life: SkiResortDaySystem.DevRead (per-area day rows)
                 case "seat": return SeatCommand(args);
                 case "fixture": return FixtureCommand(args);
                 case "hook": return HookCommand(args);

@@ -622,7 +622,7 @@ function run(srcDir) {
         /<div ref=\{fit\.rowRef\} className=\{styles\.pagerRow\}/.test(fit),
         (read("OverviewView.tsx").match(/<Fold\b/g) || []).length, (read("GuestsView.tsx").match(/<Fold\b/g) || []).length,
         (read("MoneyView.tsx").match(/<Fold\b/g) || []).length, /<Pager fit=\{fit\} \/>/.test(read("RunsView.tsx")), /<Pager fit=\{fit\} \/>/.test(read("LiftsView.tsx"))],
-      [true, true, true, 3, 4, 3, false, false]);   // Overview: Mountain, Resort tourism bonus (T226), Merged
+      [true, true, true, 4, 4, 3, false, false]);   // Overview: Mountain, Terrain, Welcome Sign (1.1), Resort tourism bonus (T226); Merged is MergedFold
     // T27 the Lifts-tab toggle mirrors the tree tool: liftLine$ + liftLineToggle, ok panel only.
     const binds = fs.readFileSync(path.join(srcDir, "bindings.ts"), "utf8");
     eq("T27.1 lift generator: contract 12 or later (13 = T136), liftLine binding + liftLineToggle trigger, toggle on the Lifts tab only in the ok panel",
@@ -1110,6 +1110,8 @@ function run(srcDir) {
       // rows that hold text: em of the text
       infoLine: "calc(1.3em + 10rem)", overlayItem: "calc(1.3em + 10rem)", liftFly: "1.4em", pisteToggle: "1.6em", popoverRow: "1.45em",
       problemSlot: "1.45em", runFly: "1.9em",
+      // 1.1 hub life (H-C): the status line as the Today card's button keeps the status row's height
+      statusButton: "1.6em",
     };
     // 1.1 T6: the trail map's name chips sit at map positions and take their height from their text (line-height), like a tooltip.
     const NO_OWN_HEIGHT = new Set([
@@ -1117,6 +1119,8 @@ function run(srcDir) {
       "histSegNext", "infoHeader", "lodgeRow", "mergeAction", "monthNow", "monthRise", "monthSale", "monthWinter", "overlayItemOn", "pagerButtonOff", "pagerButtonText", "pickerChipOn", "planRow", "planRowOff",
       "problemClickable", "problemDim", "problemMoreButton", "problemMoreOn", "rowTrashArmed", "segButtonNext", "tabButtonOn", "tileOn",
       "mapLabel", "toolButtonOn", "toolButtonOff", "tileWide", "tileNarrow",
+      // 1.1 hub life: the Today card's Close button is an .actionButton (its height), this class only places it
+      "todayClose",
     ]);
     const hubDir = path.join(srcDir, "hub");
     const scssNoComments = fs.readFileSync(path.join(hubDir, "hub.module.scss"), "utf8").replace(/\/\/[^\n]*/g, "");
@@ -1989,6 +1993,47 @@ function run(srcDir) {
     const tm = fs.readFileSync(path.join(srcDir, "hub", "TrailMap.tsx"), "utf8");
     eq("T-map.10 initial position x 0.02", /TRAIL_MAP_INITIAL_POSITION = \{ x: 0\.02,/.test(tm), true);
     eq("T-map.11 the legend has three fixed rows (T337: forest and water)", (tm.match(/className=\{styles\.mapLegendRow\}/g) || []).length, 3);
+  }
+
+  // T-life: 1.1 hub life (DESIGN-HUB-LIFE.md): the skier levels (H-B) and the Today card (H-C) rules, hubRules.ts.
+  {
+    const en = (i) => ({ index: i, version: 1 });
+    const area = (i, extra) => Object.assign({ sign: en(i), levels: [0, 0, 0, 0], missingLevel: -1, events: [], moreEvents: 0 }, extra || {});
+    const day = { ready: true, areas: [area(5), area(6, { skiers: 9 })] };
+    eq("T-life.1 skiDayOf: the area's row; null for no ledger, not ready, Not linked or an unlisted area",
+      [R.skiDayOf(day, en(6)) && R.skiDayOf(day, en(6)).skiers, R.skiDayOf(null, en(6)), R.skiDayOf({ ready: false, areas: day.areas }, en(6)),
+        R.skiDayOf(day, { index: 0, version: 0 }), R.skiDayOf(day, en(7))],
+      [9, null, null, null, null]);
+    eq("T-life.2 levelParts: four integer flex parts, a missing, negative or not finite count is 0",
+      [R.levelParts([3, -1, NaN, 2.6]), R.levelParts(null), R.levelParts([1, 2])], [[3, 0, 0, 3], [0, 0, 0, 0], [1, 2, 0, 0]]);
+    eq("T-life.3 skierMissingLevel: C#'s level 0..3, none in summer, none out of range",
+      [R.skierMissingLevel(area(1, { missingLevel: 2 }), false), R.skierMissingLevel(area(1, { missingLevel: 2 }), true),
+        R.skierMissingLevel(area(1, { missingLevel: 4 }), false), R.skierMissingLevel(area(1), false), R.skierMissingLevel(null, false)],
+      [2, -1, -1, -1, -1]);
+    eq("T-life.4 todaySummer: the score's SummerMode or the ClosedForSummer hint",
+      [R.todaySummer(lv(0, false, { summer: true, seasonHint: 0 })), R.todaySummer(lv(0, false, { summer: false, seasonHint: 7 })),
+        R.todaySummer(lv(3, false, { summer: false, seasonHint: 1 })), R.todaySummer(null)],
+      [true, true, false, false]);
+    eq("T-life.5 todayAvailable: the status line opens the card only with a day to show (not Not linked, no trails, settling or unknown)",
+      [R.todayAvailable(row(5), lv(3)), R.todayAvailable(row(2, 1), null), R.todayAvailable(row(0), lv(0)), R.todayAvailable(row(7), null),
+        R.todayAvailable(row(7), lv(0, false, { runsOpen: -1 })), R.todayAvailable(row(5), lv(1, false, { summer: true, runsOpen: 0, runsPartly: 0 }))],
+      [true, false, false, false, false, true]);
+    const lift = (i, status) => ({ entity: en(i), status, lastRideMin: -1 });
+    const ids = (...n) => new Set(n.map((i) => BIND.entityId(en(i))));
+    eq("T-life.6 todayLifts: unfinished lifts do not count; stopped wins; held for no trail or closed by the player is closed, never stopped",
+      [R.todayLifts([], ids()), R.todayLifts([lift(1, 4)], ids()), R.todayLifts([lift(1, 0), lift(2, 1)], ids()), R.todayLifts([lift(1, 2), lift(2, 3), lift(3, 5)], ids()),
+        R.todayLifts([lift(1, 5), lift(2, 0)], ids(2)), R.todayLifts([lift(1, 0), lift(2, 5)], ids()), R.todayLifts([lift(1, 0), lift(2, 0)], ids(2)),
+        R.todayLifts([lift(1, 0), lift(2, 4)], ids())],
+      [{ kind: "none" }, { kind: "none" }, { kind: "stopped", n: 1 }, { kind: "stopped", n: 2 }, { kind: "closed" }, { kind: "closedSome", n: 1 },
+        { kind: "closedSome", n: 1 }, { kind: "all" }]);
+    eq("T-life.7 todayLastRide: the latest lastRideMin of the area's lifts, -1 none",
+      [R.todayLastRide([]), R.todayLastRide([{ lastRideMin: 963 }, { lastRideMin: 1150 }, { lastRideMin: -1 }]), R.todayLastRide([{ lastRideMin: NaN }])],
+      [-1, 1150, -1]);
+    const ev = (kind, minute) => ({ kind, minute, subject: en(0), name: "" });
+    const evs = R.todayEvents(area(1, { events: [ev(2, 900), ev(0, 880), ev(9, 800), ev(1, 700), ev(5, 600)], moreEvents: 2 }));
+    eq("T-life.8 todayEvents: known kinds, newest first, at most 3, the rest counted with C#'s dropped ones",
+      [evs.rows.map((e) => e.minute), evs.more, R.todayEvents(null), R.todayEvents(area(1)).more, R.SKI_DAY_EVENTS_SHOWN],
+      [[900, 800, 700], 3, { rows: [], more: 0 }, 0, 3]);
   }
 
   const hr = require("./test-history-rules").run(srcDir);

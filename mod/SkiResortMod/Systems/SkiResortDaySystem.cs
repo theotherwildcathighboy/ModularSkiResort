@@ -728,19 +728,58 @@ namespace SkiResortMod.Systems
                 FormattableString.Invariant($"{m_HookMs:F2} ms in all, max {m_HookMaxMs:F3} ms (since the load); unmapped {m_Unmapped}, level-ups unplaced {m_LevelUpsUnplaced}"));
         }
 
-        /// <summary>Dev read (a later bridge op, H-E): the ledger's state as JSON.</summary>
+        /// <summary>Dev read (the test bridge's `dayLedger` op, H-B round): the ledger's state as JSON. `rows` holds one object per
+        /// area with the numbers the `skiDay` binding sends, so a test can check the binding's sums in one call (T342 report, check 2).</summary>
         internal string DevRead()
         {
             PassPercentiles(out double p99, out double max);
-            var sb = new StringBuilder(256);
+            var sb = new StringBuilder(256 + 320 * m_Areas.Count);
             sb.Append("{\"ready\":").Append(Ready ? "true" : "false").Append(",\"sinceLoad\":").Append(m_DaySinceLoad ? "true" : "false")
               .Append(",\"areas\":").Append(m_Areas.Count).Append(",\"stations\":").Append(m_StationSign.Count).Append(",\"lifts\":").Append(m_LiftWatch.Count)
               .Append(",\"trails\":").Append(m_TrailWatch.Count).Append(",\"skierAreas\":").Append(m_SkierArea.Count)
               .Append(",\"unmapped\":").Append(m_Unmapped).Append(",\"levelUpsUnplaced\":").Append(m_LevelUpsUnplaced)
               .Append(",\"hookCalls\":").Append(m_HookCalls)
               .Append(FormattableString.Invariant($",\"hookMs\":{m_HookMs:F4},\"hookMaxMs\":{m_HookMaxMs:F4},\"passP99\":{p99:F4},\"passMax\":{max:F4}"))
-              .Append(",\"revision\":").Append(Revision).Append('}');
+              .Append(",\"revision\":").Append(Revision).Append(",\"rows\":[");
+            bool first = true;
+            foreach (var pair in m_Areas)
+            {
+                SkiDayArea a = pair.Value;
+                if (!first)
+                    sb.Append(',');
+                first = false;
+                sb.Append("{\"sign\":\"").Append(pair.Key.Index).Append(':').Append(pair.Key.Version).Append('"')
+                  .Append(",\"sinceLoad\":").Append(a.SinceLoad ? "true" : "false").Append(",\"capped\":").Append(a.Capped ? "true" : "false")
+                  .Append(",\"skiers\":").Append(a.Skiers).Append(",\"levels\":");
+                AppendInts(sb, a.Levels);
+                sb.Append(",\"noLevel\":");
+                AppendInts(sb, a.NoLevel);
+                sb.Append(",\"missingLevel\":").Append(SkiResortDayRules.MissingLevel(a.Levels, a.NoLevel))
+                  .Append(",\"boarders\":").Append(a.Boarders).Append(",\"residents\":").Append(a.Residents).Append(",\"tourists\":").Append(a.Tourists)
+                  .Append(",\"rides\":").Append(a.Rides).Append(",\"liftsRidden\":").Append(a.Lifts.Count)
+                  .Append(FormattableString.Invariant($",\"verticalM\":{a.VerticalM:F1}"))
+                  .Append(",\"lessons\":").Append(a.Lessons).Append(",\"levelsGained\":").Append(a.LevelsGained)
+                  .Append(",\"lastBoardMinute\":").Append(a.LastBoardMinute)
+                  .Append(",\"groomed\":").Append(a.Groomed).Append(",\"groomable\":").Append(a.Groomable)
+                  .Append(",\"newSnowCm\":").Append(a.NewSnowCm).Append(",\"openTrails\":").Append(a.OpenTrails)
+                  .Append(",\"events\":").Append(a.Events.Count).Append(",\"moreEvents\":").Append(a.MoreEvents)
+                  .Append(",\"yesterday\":{\"known\":").Append(a.Yesterday.Known ? "true" : "false")
+                  .Append(",\"skiers\":").Append(a.Yesterday.Skiers).Append(",\"rides\":").Append(a.Yesterday.Rides).Append("}}");
+            }
+            sb.Append("]}");
             return sb.ToString();
+        }
+
+        private static void AppendInts(StringBuilder sb, int[] values)
+        {
+            sb.Append('[');
+            for (int i = 0; i < values.Length; i++)
+            {
+                if (i > 0)
+                    sb.Append(',');
+                sb.Append(values[i]);
+            }
+            sb.Append(']');
         }
     }
 }

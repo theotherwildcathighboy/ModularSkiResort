@@ -1,0 +1,220 @@
+/*
+ * src/hub/TodayCard.tsx - 1.1 hub life, round H-C: "Today on the mountain" (DESIGN-HUB-LIFE.md section 2). The status line is the day's
+ * state at a glance; a click on it opens this card IN PLACE OF the view (todayOpen$, the Sync card idiom), inside the paged view slot, so
+ * the pager keeps "never a scrollbar" at every window size. The card is flat rows of the view slot (no wrapper), with two named parts
+ * (Today, Events), so a small window pages it like a view.
+ * Rows (InfoLine, values in the value column): Lifts, Last ride, New snow, Groomed last night, Skiers today, Lift rides, Vertical skied,
+ * Lessons (only while the area sold lessons this month or last), Busiest lift, Longest wait; then the EVENTS lead and at most three events,
+ * newest first, with the count of the rest. Summer: one note in place of the day rows (New snow and the events stay).
+ * The ledger day rolls at 05:00 (C# SkiResortDayRules), so at night the card shows the ski day that just ended. Data: the day ledger
+ * `skiDay` (contract 76, memory only), the lift rows (status, lastRideMin), the riders' Close lift flag, the snow report.
+ * Not shown on purpose: open trails and the snow pair (the status line stays above the card), guests this month (the Guests view).
+ * Panel file (gate R11): subscribes resorts$, selectedResort$, resortLive$, lifts$, runs$, skiDay$, liftRiders$.
+ */
+import { useMemo } from "react";
+import { useValue } from "cs2/api";
+import { Button } from "cs2/ui";
+import { FOCUS_DISABLED } from "cs2/input";
+import { LocalizedEntityName, Unit, useLocalization } from "cs2/l10n";
+import { SKI_DAY_EVENT, entityId, liftRiders$, lifts$, resortLive$, resorts$, runs$, sameEntity, selectedResort$, skiDay$ } from "../bindings";
+import type { LiftRow, ResortLive, RunRow, SkiDayArea, SkiDayEvent } from "../bindings";
+import { useT } from "../l10n";
+import type { LocEntry, Translate } from "../l10n";
+import { lessonsShown, liveOf, skiDayOf, todayEvents, todayLastRide, todayLifts, todaySummer } from "./hubRules";
+import { todayOpen$ } from "./hubState";
+import { HUB_FMT, HUB_LOC, monthName } from "./hubText";
+import { Divider, InfoLine, LocText, Num, PagePart, StableWidth, Tip, TipLines, cx, depthValue, numArg, useUnits } from "./parts";
+import { currentResort, liftsOf, resortEntries } from "./resortData";
+import { clockText } from "./trailMapRules";
+import styles from "./hub.module.scss";
+
+const DASH = "–";
+/** The ledger day's roll (C# SkiResortDayRules.RollHour = 5.0): minutes after midnight, for the day tooltip. */
+const DAY_ROLL_MIN = 5 * 60;
+
+/** The text of a plain event kind (no name in the sentence). */
+const PLAIN_EVENT: Readonly<Record<number, LocEntry>> = {
+  [SKI_DAY_EVENT.Powder]: HUB_LOC.todayEventPowder,
+  [SKI_DAY_EVENT.SeasonOpen]: HUB_LOC.todayEventSeasonOpen,
+  [SKI_DAY_EVENT.Record]: HUB_LOC.todayEventRecord,
+  [SKI_DAY_EVENT.LocalUp]: HUB_LOC.todayEventLocalUp,
+};
+
+/** A lift's own row name by its base station (LiftRow.entity), or null. */
+function liftName(lifts: readonly LiftRow[], e: SkiDayEvent["subject"]): string | null {
+  const id = entityId(e);
+  const r = lifts.find((x) => entityId(x.entity) === id);
+  return r ? r.name : null;
+}
+
+/** A trail's own row name, or null. */
+function trailName(runs: readonly RunRow[], e: SkiDayEvent["subject"]): string | null {
+  const r = runs.find((x) => sameEntity(x.entity, e));
+  return r ? r.name : null;
+}
+
+/** One event as ONE text node (one <LocText> per branch). The hub's own lift and trail names first (C# sends the vanilla name, which
+ *  the hub's rename does not change); a subject that is gone reads "A lift" / "A trail". */
+function EventText({ e, lifts, runs, t }: { e: SkiDayEvent; lifts: readonly LiftRow[]; runs: readonly RunRow[]; t: Translate }): JSX.Element {
+  const plain = PLAIN_EVENT[e.kind];
+  if (plain) return <>{t(plain)}</>;
+  const lift = (): string => liftName(lifts, e.subject) ?? t(HUB_LOC.todaySomeLift);
+  const trail = (): string => trailName(runs, e.subject) ?? t(HUB_LOC.todaySomeTrail);
+  switch (e.kind) {
+    case SKI_DAY_EVENT.NoPower: return <LocText entry={HUB_FMT.todayEventNoPower} args={{ NAME: lift() }} />;
+    case SKI_DAY_EVENT.PowerBack: return <LocText entry={HUB_FMT.todayEventPowerBack} args={{ NAME: lift() }} />;
+    case SKI_DAY_EVENT.NewLift: return <LocText entry={HUB_FMT.todayEventNewLift} args={{ NAME: lift() }} />;
+    case SKI_DAY_EVENT.TrailThin: return <LocText entry={HUB_FMT.todayEventTrailThin} args={{ NAME: trail() }} />;
+    case SKI_DAY_EVENT.TrailBack: return <LocText entry={HUB_FMT.todayEventTrailBack} args={{ NAME: trail() }} />;
+    default: return <>{DASH}</>;
+  }
+}
+
+/** The day ledger rows: the counts, with yesterday's number and the since-load note in each tooltip. */
+function DayRows({ a, l, lifts, twelve, t }: {
+  a: SkiDayArea | null; l: ResortLive | null; lifts: readonly LiftRow[]; twelve: boolean; t: Translate;
+}): JSX.Element {
+  const y = a && a.yesterday && a.yesterday.known ? a.yesterday : null;
+  const since = !!a && a.sinceLoad && t(HUB_LOC.skiersNoteSinceLoad);
+  const yesterday = (v: number | undefined): JSX.Element | false =>
+    !!y && typeof v === "number" && <LocText key="y" entry={HUB_FMT.todayYesterday} args={{ N: numArg(v, Unit.Integer) }} />;
+  const busiest = a ? liftName(lifts, a.busiestLift) : null;
+  const waited = a ? liftName(lifts, a.waitLift) : null;
+  const waitLong = !!a && a.waitS > 0 && lifts.some((r) => sameEntity(r.entity, a.waitLift) && r.rideTimeS > 0 && a.waitS > r.rideTimeS);
+  return (
+    <>
+      <InfoLine label={t(HUB_LOC.guestsGroupSkiers)} value={numArg(a ? a.skiers : -1, Unit.Integer)}
+        tip={<TipLines lines={[t(HUB_LOC.skiersTipHeader), yesterday(y?.skiers), since]} />} />
+      <InfoLine label={t(HUB_LOC.todayRides)} value={numArg(a ? a.rides : -1, Unit.Integer)}
+        tip={<TipLines lines={[t(HUB_LOC.todayTipRides), yesterday(y?.rides), since]} />} />
+      <InfoLine label={t(HUB_LOC.todayVertical)} value={a && a.verticalM >= 0 ? <Num value={a.verticalM} unit={Unit.Length} /> : DASH}
+        tip={<TipLines lines={[
+          t(HUB_LOC.todayTipVertical),
+          !!y && <LocText key="y" entry={HUB_FMT.todayYesterday} args={{ N: numArg(y.verticalM, Unit.Length) }} />,
+          since,
+        ]} />} />
+      {lessonsShown(l) && (
+        <InfoLine label={t(HUB_LOC.guestsRowLessons)} value={numArg(a ? a.lessons : -1, Unit.Integer)}
+          tip={<TipLines lines={[t(HUB_LOC.guestsTipLessons), yesterday(y?.lessons), since]} />} />
+      )}
+      <InfoLine label={t(HUB_LOC.todayBusiest)}
+        value={<div className={styles.todayName}>{busiest ?? DASH}</div>}
+        tip={busiest && a ? <LocText entry={HUB_FMT.todayBusiestTip} args={{ NAME: busiest, N: numArg(a.busiestRides, Unit.Integer) }} /> : undefined} />
+      <InfoLine label={t(HUB_LOC.todayWait)}
+        value={a && a.waitS > 0 ? <LocText entry={HUB_FMT.liftRideMin} args={{ MIN: numArg(a.waitS / 60, Unit.FloatSingleFraction) }} /> : DASH}
+        tip={waited && a ? <TipLines lines={[
+          <LocText key="w" entry={HUB_FMT.todayWaitTip} args={{ NAME: waited, TIME: clockText(a.waitMinute, twelve) ?? DASH }} />,
+          waitLong && t(HUB_LOC.liftWaitLongTip),
+        ]} /> : undefined} />
+    </>
+  );
+}
+
+/** The card for the shown ski area. Mounted by HubPanel only while todayOpen$ is on and the status line offers it. */
+export function TodayCard(): JSX.Element {
+  const t = useT();
+  const loc = useLocalization();
+  const twelve = !!loc && !!loc.unitSettings && loc.unitSettings.timeFormat === 1;   // TimeFormat.TwelveHours (LiftTable's rule)
+  const inches = useUnits().depthImperial;
+  const resorts = useValue(resorts$);
+  const selected = useValue(selectedResort$);
+  const live = useValue(resortLive$);
+  const allLifts = useValue(lifts$);
+  const allRuns = useValue(runs$);
+  const day = useValue(skiDay$);
+  const riders = useValue(liftRiders$);
+
+  const cur = currentResort(resortEntries(resorts), selected);
+  const sign = cur.row && !cur.isUnlinked ? cur.row.sign : null;
+  const l = liveOf(live, sign);
+  const lifts = liftsOf(allLifts, sign);
+  const a = skiDayOf(day, sign);
+  // The riders' Close lift flag (LiftRiderCount.closed), by base station: a lift the player closed reads closed, never stopped.
+  const closedIds = useMemo(() => {
+    const s = new Set<string>();
+    if (riders && riders.ready) for (const c of riders.lifts ?? []) if (c && c.closed) s.add(entityId(c.entity));
+    return s;
+  }, [riders]);
+  const summer = todaySummer(l);
+  const liftsNow = todayLifts(lifts, closedIds);
+  const lastRide = clockText(todayLastRide(lifts), twelve);
+  const events = todayEvents(a);
+  const report = l ? l.snowReport : null;
+  const newSnow = report && report.known && report.summitNew24Cm >= 0 ? report.summitNew24Cm : -1;
+  const close = (): void => todayOpen$.update(false);
+
+  let liftsValue: JSX.Element | string;
+  switch (liftsNow.kind) {
+    case "all": liftsValue = t(HUB_LOC.todayAllRunning); break;
+    case "closed": liftsValue = t(HUB_LOC.todayLiftsClosed); break;
+    case "stopped": liftsValue = <LocText entry={HUB_FMT.todayStopped} args={{ N: numArg(liftsNow.n, Unit.Integer) }} />; break;
+    case "closedSome": liftsValue = <LocText entry={HUB_FMT.todayClosedSome} args={{ N: numArg(liftsNow.n, Unit.Integer) }} />; break;
+    default: liftsValue = DASH;
+  }
+  const groomed = a && a.groomable > 0 && a.groomed >= 0
+    ? <LocText entry={HUB_FMT.todayOfTotal} args={{ N: numArg(a.groomed, Unit.Integer), TOTAL: numArg(a.groomable, Unit.Integer) }} /> : DASH;
+  // The calendar month the climate winter starts in: the season's first month (1..12) plus the winter's start position (months into the
+  // season). Not the season's first month itself: that is the pass sale's July, and the lifts do not open then. "–" while unknown.
+  const winterMonth = l && l.seasonFirstMonth >= 1 && Number.isFinite(l.winterStart) && l.winterStart >= 0
+    ? monthName((l.seasonFirstMonth - 1 + Math.floor(l.winterStart)) % 12, t) : DASH;
+  const timeSamples = useMemo(() => [clockText(1439, twelve) ?? "", clockText(599, twelve) ?? ""].map((s) => s.replace(/[0-9]/g, "0")), [twelve]);
+
+  return (
+    <>
+      <PagePart name={t(HUB_LOC.pageToday)} />
+      {/* The card's lead: the title (uppercase, like every lead) and its Close button in the value column. */}
+      <Tip tip={<LocText entry={HUB_FMT.todayDayTip} args={{ TIME: clockText(DAY_ROLL_MIN, twelve) ?? DASH }} />}>
+        <div className={cx(styles.infoLine, styles.infoHeader, styles.todayLead)}>
+          <div className={styles.infoLabel}>{t(HUB_LOC.todayTitle)}</div>
+          <Button focusKey={FOCUS_DISABLED} variant="flat" className={cx(styles.actionButton, styles.fitText, styles.todayClose)} onSelect={close}>
+            {t(HUB_LOC.todayClose)}
+          </Button>
+        </div>
+      </Tip>
+      {!summer && (
+        <>
+          <InfoLine label={t(HUB_LOC.todayLifts)} value={liftsValue} tip={t(HUB_LOC.todayTipLifts)} />
+          <InfoLine label={t(HUB_LOC.todayLastRide)} value={lastRide ?? DASH} tip={lastRide ? t(HUB_LOC.todayTipLastRide) : undefined} />
+        </>
+      )}
+      <InfoLine label={t(HUB_LOC.snowReportNew24)}
+        value={newSnow < 0 ? DASH : inches
+          ? <LocText entry={HUB_FMT.snowDepthIn} args={{ DEPTH: numArg(depthValue(newSnow, true), Unit.Integer) }} />
+          : <LocText entry={HUB_FMT.snowDepth} args={{ DEPTH: numArg(newSnow, Unit.Integer) }} />}
+        tip={t(HUB_LOC.todayTipNewSnow)} />
+      {summer ? (
+        <div className={styles.noteArea}>
+          <div className={styles.note2}><LocText entry={HUB_FMT.todaySummer} args={{ MONTH: winterMonth }} /></div>
+        </div>
+      ) : (
+        <>
+          <InfoLine label={t(HUB_LOC.todayGroomed)} value={groomed} tip={t(HUB_LOC.todayTipGroomed)} />
+          <DayRows a={a} l={l} lifts={lifts} twelve={twelve} t={t} />
+        </>
+      )}
+      <PagePart name={t(HUB_LOC.pageTodayEvents)} />
+      <Divider />
+      <InfoLine header label={t(HUB_LOC.todayEvents)} />
+      {events.rows.length === 0 && <div className={styles.todayEvent}><div className={styles.todayEventDim}>{t(HUB_LOC.todayNoEvents)}</div></div>}
+      {events.rows.map((e, i) => {
+        const local = e.kind === SKI_DAY_EVENT.LocalUp;
+        return (
+          <Tip key={i} tip={local ? <TipLines lines={[<LocalizedEntityName key="n" value={e.name} />, t(HUB_LOC.todayTipLocalUp)]} /> : undefined}>
+            <div className={styles.todayEvent}>
+              <StableWidth samples={timeSamples} align="end" className={styles.todayTime}>{clockText(e.minute, twelve) ?? DASH}</StableWidth>
+              <div className={styles.todayEventText}><EventText e={e} lifts={allLifts ?? []} runs={allRuns ?? []} t={t} /></div>
+            </div>
+          </Tip>
+        );
+      })}
+      {events.more > 0 && (
+        <div className={styles.todayEvent}>
+          <div className={styles.todayEventDim}>
+            {events.more === 1 ? t(HUB_LOC.todayMoreEventOne)
+              : <LocText entry={HUB_FMT.todayMoreEvents} args={{ N: numArg(events.more, Unit.Integer) }} />}
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

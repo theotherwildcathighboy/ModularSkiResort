@@ -17,7 +17,7 @@ import type { ResortLive, ResortRow } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
 import { buildingsAndWages, liftsTile, liveOf, unfinishedLifts } from "./hubRules";
-import { HUB_VIEWS, view$ } from "./hubState";
+import { HUB_VIEWS, todayOpen$, view$ } from "./hubState";
 import type { HubView } from "./hubState";
 import { HUB_FMT, HUB_LOC, monthName } from "./hubText";
 import { Glyph, LocText, SignedNum, Tip, TipLines, cx, numArg } from "./parts";
@@ -144,7 +144,7 @@ export function ViewTiles({ tilesRef }: { tilesRef: RefObject<HTMLDivElement> })
               focusKey={FOCUS_DISABLED}
               theme={{ button: cx(styles.tile, on && styles.tileOn, v === "money" && styles.tileWide, v === "history" && styles.tileNarrow) }}
               selected={on}
-              onSelect={() => { if (!on) view$.update(v); }}
+              onSelect={() => { todayOpen$.update(false); if (!on) view$.update(v); }}
             >
               <div className={styles.tileValue}>{row ? tileValue(v, row, l, unlinked) : DASH}</div>
               {v === "money" ? (

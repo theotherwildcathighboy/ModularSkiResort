@@ -11,7 +11,7 @@ import {
   TICKET_GATE, TRIP_PLANNER_UNKNOWN, entityId, sameEntity,
 } from "../bindings";
 import type {
-  BuildItem, BuildItemId, CityStats, LiftRow, ProblemRow, ResortLive, ResortRow, RunKind, RunLive, RunRow,
+  BuildItem, BuildItemId, CityStats, LiftRow, ProblemRow, ResortLive, ResortRow, RunKind, RunLive, RunRow, SkiDayArea, SkiDayState,
 } from "../bindings";
 
 
@@ -2066,4 +2066,82 @@ export function nextPageTitleRow(pageOf: readonly number[], titled: readonly boo
   for (let i = first - 1; i >= 0; i--) if (titled[i]) return i;
   for (let i = first + 1; i < pageOf.length && pageOf[i] === shown + 1; i++) if (titled[i]) return i;
   return -1;
+}
+
+/* ---- 1.1 hub life: skier levels (H-B), the Today card (H-C) -------------------------------------------------------------------- */
+
+/** The day ledger row of an area (skiDay binding, contract 76), or null: the ledger not ready, Not linked, or the area not listed yet. */
+export function skiDayOf(state: SkiDayState | null | undefined, sign: Entity | null | undefined): SkiDayArea | null {
+  if (!state || !state.ready || !sign || (sign.index | 0) === 0) return null;
+  for (const a of state.areas ?? []) if (a && sameEntity(a.sign, sign)) return a;
+  return null;
+}
+
+/** The level bar's four integer flex parts (Beginner .. Expert). A missing, negative or not finite count is 0. */
+export function levelParts(levels: readonly number[] | null | undefined): number[] {
+  const out = [0, 0, 0, 0];
+  for (let i = 0; i < 4; i++) {
+    const v = levels ? levels[i] : 0;
+    out[i] = typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.round(v) : 0;
+  }
+  return out;
+}
+
+/** The level whose skiers most often found no trail of their own from a lift top (C# SkiResortDayRules.MissingLevel: the share and
+ *  the floor are C#'s), or -1. The summer shows none: no trail is open, so nothing is missing for a reason the player can fix. */
+export function skierMissingLevel(a: SkiDayArea | null, summer: boolean): number {
+  if (!a || summer) return -1;
+  const m = a.missingLevel | 0;
+  return m >= 0 && m <= 3 ? m : -1;
+}
+
+/** The ski area is closed for the summer (the score's SummerMode, or the season hint). */
+export function todaySummer(l: ResortLive | null): boolean {
+  return !!l && (l.summer || l.seasonHint === SEASON_HINT.ClosedForSummer);
+}
+
+/** The status line opens the Today card only when it has something to expand: never for Not linked, no trails yet, settling after a
+ *  load, or an unknown row (design H-C 2.1: a control with nothing to act on is not drawn). */
+export function todayAvailable(row: ResortRow | null, live: ResortLive | null): boolean {
+  const v = statusVariant(row, live);
+  return v !== "unlinked" && v !== "noRuns" && v !== "settling" && v !== "unknown";
+}
+
+export type TodayLifts = { kind: "none" } | { kind: "all" } | { kind: "closed" } | { kind: "stopped"; n: number } | { kind: "closedSome"; n: number };
+
+/** The Today card's Lifts value. Unfinished lifts do not count. A lift without power, with a missing section or with its chairs
+ *  stopped is stopped. A lift held for want of an open trail (LIFT_STATUS.Closed) or closed by the player (closedIds: entityId of its
+ *  base station, LiftRiderCount.closed) is closed, never stopped (design 2.2). Stopped wins, then all closed, then some closed. */
+export function todayLifts(lifts: readonly LiftRow[], closedIds: ReadonlySet<string>): TodayLifts {
+  let counted = 0, stopped = 0, closed = 0;
+  for (const l of lifts) {
+    if (!l || l.status === LIFT_STATUS.Unfinished) continue;
+    counted++;
+    if (l.status === LIFT_STATUS.NoPower || l.status === LIFT_STATUS.SectionMissing || l.status === LIFT_STATUS.ChairsStopped) stopped++;
+    else if (l.status === LIFT_STATUS.Closed || closedIds.has(entityId(l.entity))) closed++;
+  }
+  if (counted === 0) return { kind: "none" };
+  if (stopped > 0) return { kind: "stopped", n: stopped };
+  if (closed === counted) return { kind: "closed" };
+  if (closed > 0) return { kind: "closedSome", n: closed };
+  return { kind: "all" };
+}
+
+/** The area's last ride of the day: the latest LiftRow.lastRideMin of its lifts (minutes after midnight), -1 when no lift has one. */
+export function todayLastRide(lifts: readonly LiftRow[]): number {
+  let m = -1;
+  for (const l of lifts) if (l && Number.isFinite(l.lastRideMin) && l.lastRideMin > m) m = l.lastRideMin;
+  return m;
+}
+
+/** The card lists at most this many events (C# keeps the newest 3 per area, TODAY_EVENTS_MAX). */
+export const SKI_DAY_EVENTS_SHOWN = 3;
+
+/** The ledger's events as the card lists them: the known kinds, newest first, at most SKI_DAY_EVENTS_SHOWN, and the count of the rest
+ *  (the rows cut here plus the ones C# dropped, SkiDayArea.moreEvents). */
+export function todayEvents(a: SkiDayArea | null): { rows: SkiDayArea["events"]; more: number } {
+  if (!a) return { rows: [], more: 0 };
+  const all = (a.events ?? []).filter((e) => !!e && e.kind > 0);
+  const rows = all.slice(0, SKI_DAY_EVENTS_SHOWN);
+  return { rows, more: Math.max(0, all.length - rows.length) + Math.max(0, a.moreEvents | 0) };
 }

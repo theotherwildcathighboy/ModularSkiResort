@@ -560,6 +560,13 @@ Appended fields and bindings by contract:
   makes them. The job runs only while the binding is observed: at the first observe, at a season change and once an in-game hour.
   `RiderRow` appends `level` (the tier, -1 not a resident) and `flags` (`RIDER_FLAG`: 1 board, 2 local) after `state`.
   `SKI_DAY_EVENT` is in the R17 enum pairs (`SkiDayEventKind`). The UI ignores all of it until H-B / H-C.
+- 77 (1.1 hub life, Welcome Sign fold): `ResortLive` appends `signPanel` (`SignPanel`) after `winterEnd`. It holds the Welcome
+  Sign building only, not the area: efficiencyPct, jobs, filled, eduJobs[5], eduFilled[5], upkeepMonth, wagesMonth and factors.
+  `SkiResortStatsSystem.SignPanelOf` makes it with the formulas of the game's own panel sections (EfficiencySection,
+  EmployeesSection). `HubRules.SignFactorRows` gives the factor rows (`SignFactorRow` {factor, pct, result}), sorted like the game.
+  Every path writes every field. The value -1 means not known (not linked). Nothing is saved.
+  `ResortLive` also appends `terrainSum` after `signPanel`: the score's S before the square root (`SkiResortScore.Result.S`). The
+  Terrain fold shows it in its diminishing-returns line, so the UI computes nothing. -1 without a result.
 - 69 (1.1 S1b, run graph): `RunLive` appends `runEnd` after `snowGap`. `SkiCarrierSystem.EndOf` gives it (`RunEnd`).
   0 is unknown. 1 means the run's end leads back to a lift. 2 means it leads nowhere, and skiers who finish it go home.
   The run tooltip of a served run names such a dead end.
