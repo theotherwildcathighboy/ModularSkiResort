@@ -87,14 +87,16 @@ namespace ResortBatch
             Ok(SeatRules.ReadFresh(0f) && !SeatRules.ReadFresh(1f) && !SeatRules.ReadFresh(0.5f) && !SeatRules.ReadFresh(8f), "seats/ST-5",
                "a fresh main-thread read only while paused (selectedSpeed 0)");
             // slot 3 H: the pass counted 86, two visitors left before the pause, the panel shows 84
-            int inside = 86, skiers = 0, fullest = 144, minute = 654;
-            Ok(SeatRules.Freshen(ref inside, ref skiers, ref fullest, ref minute, 84, 0, 1030) && inside == 84 && skiers == 0 &&
-               fullest == 144 && minute == 654, "seats/ST-5", "Grand: 86 -> the panel's 84, the fullest moment (144 at 10:54) stays");
-            Ok(!SeatRules.Freshen(ref inside, ref skiers, ref fullest, ref minute, 84, 0, 1031), "seats/ST-5", "the same count again: no move (no revision bump)");
-            Ok(SeatRules.Freshen(ref inside, ref skiers, ref fullest, ref minute, 150, 200, 1032) && inside == 150 && skiers == 150 &&
-               fullest == 150 && minute == 1032, "seats/ST-5", "skiers clamp to the people inside; a higher count raises the fullest moment");
-            Ok(!SeatRules.Freshen(ref inside, ref skiers, ref fullest, ref minute, -1, 0, 1033) && inside == 150, "seats/ST-5",
-               "an unknown count (-1) changes nothing");
+            int inside = 86, skiers = 0;
+            Ok(SeatRules.Freshen(ref inside, ref skiers, 84, 0) && inside == 84 && skiers == 0, "seats/ST-5", "Grand: 86 -> the panel's 84");
+            Ok(!SeatRules.Freshen(ref inside, ref skiers, 84, 0), "seats/ST-5", "the same count again: no move (no revision bump)");
+            Ok(SeatRules.Freshen(ref inside, ref skiers, 150, 200) && inside == 150 && skiers == 150, "seats/ST-5",
+               "skiers clamp to the people inside");
+            Ok(!SeatRules.Freshen(ref inside, ref skiers, -1, 0) && inside == 150, "seats/ST-5", "an unknown count (-1) changes nothing");
+            // r9 review 3: a paused read never raises the fullest moment (Freshen has no peak input); only a pass's PeakUpdate does.
+            int fullest = 144, minute = 654;
+            Ok(SeatRules.Freshen(ref inside, ref skiers, 300, 10) && inside == 300 && fullest == 144 && minute == 654, "seats/ST-5",
+               "a paused 300 (claimed arrivals the next pass trims) leaves the fullest moment (144 at 10:54)");
         }
     }
 }

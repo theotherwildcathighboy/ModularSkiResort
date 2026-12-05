@@ -8,7 +8,8 @@
 //                     Vanilla's own counter (ParkVisitorCounter, saved by the game). No DLC type is read: the counter exists on every Park.
 //   MonthsSinceStart  the same panel's clock: frames since the first frame over 262,144, plus the start offset (TimeData.TimeOffset).
 //   ReadFresh,        r9 (test slot 3 H, Grand 86 in the fold vs 84 in the info panel, paused): the job's count is the buffer at its
-//   Freshen           pass, and vanilla moves the buffer between passes. While paused the fold reads vanilla's own count fresh.
+//   Freshen           pass, and vanilla moves the buffer between passes. While paused the fold reads vanilla's own count fresh. The
+//                     fullest moment stays a pass value (a paused read never raises it).
 // Pure: no game types, so ResortBatch (SeatRulesTests) runs them.
 
 using System;
@@ -72,9 +73,10 @@ namespace SkiResortMod.Systems
         public static bool ReadFresh(float selectedSpeed) => selectedSpeed == 0f;
 
         /// <summary>r9: a fresh read replaces the lunch job's numbers. <paramref name="freshInside"/> is vanilla's own count (the info
-        /// panel's call), <paramref name="freshSkiers"/> the claimed skiers among those entries (never more than the people inside). The
-        /// fullest moment rises with it like a pass. True when anything shown moved.</summary>
-        public static bool Freshen(ref int inside, ref int skiers, ref int fullest, ref int fullestMin, int freshInside, int freshSkiers, int minute)
+        /// panel's call), <paramref name="freshSkiers"/> the skiers as the job counts them (claimed and kept, never more than the people
+        /// inside). The fullest moment is not touched: the buffer still holds claimed arrivals that the next pass trims, so a paused read
+        /// could set a peak no pass reports, and it would stay for the day (r9 review 3). True when anything shown moved.</summary>
+        public static bool Freshen(ref int inside, ref int skiers, int freshInside, int freshSkiers)
         {
             if (freshInside < 0)
                 return false;
@@ -82,7 +84,6 @@ namespace SkiResortMod.Systems
             bool moved = inside != freshInside || skiers != s;
             inside = freshInside;
             skiers = s;
-            moved |= PeakUpdate(ref fullest, ref fullestMin, inside, minute);
             return moved;
         }
 

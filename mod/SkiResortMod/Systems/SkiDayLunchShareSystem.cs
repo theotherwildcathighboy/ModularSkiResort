@@ -21,7 +21,9 @@
 // counter (ParkVisitorCounter, saved by the game). Fold keeps them per lodge with the fullest moment of the ledger day (SeatRules, memory
 // only). Read-only lookups in the existing job: no new hook, no sync point, nothing saved.
 // r9 (test slot 3 H): the job's count is the buffer at its pass, so the fold lagged the info panel by vanilla's arrivals and departures since
-// (Grand 86 vs 84, paused). While paused, FreshenWhilePaused reads each lodge with the panel's own call (LeisureUtils.GetProviderVisitors).
+// (Grand 86 vs 84, paused). While paused, FreshenWhilePaused reads each lodge with the panel's own call (LeisureUtils.GetProviderVisitors)
+// and the skiers as the job counts them (claimed and kept, SkiDayRules.LunchKeep). It never raises the fullest moment (only a job pass
+// does). DevRead (bridge op lodgeSeats) gives the numbers' age: frames since they were read, and since the hub fold last copied them.
 // Logs: ARMED once per load; "SkiDays [lunch] first pass" once per load; "SkiDays [lunch] day N" per game day with Diagnostics on.
 
 using System;
@@ -68,6 +70,8 @@ namespace SkiResortMod.Systems
         private readonly List<Entity> m_SeatGone = new List<Entity>(4);
         private SeatDay m_SeatDay;
         private int m_FoldPass;
+        private uint m_ScheduledFrame, m_SeatReadFrame, m_ShownReadFrame, m_ShownAt;   // r9: the frame the seat numbers were read (DevRead age)
+        private bool m_SeatFresh, m_SeatRead, m_Shown;
 
         /// <summary>One lodge's seats at the last pass (the hub's `lodgeSeats` row). -1 = not known.</summary>
         internal struct SeatStat
@@ -94,27 +98,29 @@ namespace SkiResortMod.Systems
         /// adds arrivals and removes departures between passes, and the fold showed a pass up to two intervals before the pause. While the
         /// simulation is paused (SeatRules.ReadFresh) the hub calls this once per frame it observes the fold: once per paused frame it reads
         /// every listed lodge with vanilla's own call (LeisureUtils.GetProviderVisitors, the info panel's Visitors row,
-        /// ParkVisitorsSection.OnProcess) and the claimed skiers among the entries, on the main thread. Paused, no job writes the buffers,
-        /// so the read waits for nothing. Running: nothing (no sync point; the fold keeps the job's value). Nothing saved.</summary>
-        internal void FreshenWhilePaused()
+        /// ParkVisitorsSection.OnProcess) and the skiers as the job counts them (claimed and kept: LunchKeep), on the main thread. Paused,
+        /// no job writes the buffers, so the read waits for nothing. Running: nothing (no sync point; the fold keeps the job's value).
+        /// Nothing saved. True when it read now; <paramref name="moved"/> when a number moved (the hub then rebuilds the fold at once, not
+        /// after its 60-frame limit).</summary>
+        internal bool FreshenWhilePaused(out bool moved)
         {
+            moved = false;
             if (m_Simulation == null || m_Seat.Count == 0 || !SeatRules.ReadFresh(m_Simulation.selectedSpeed))
             {
                 m_FreshFrame = uint.MaxValue;
-                return;
+                return false;
             }
             uint frame = m_Simulation.frameIndex;
             if (frame == m_FreshFrame)
-                return;   // this paused frame is read already
+                return false;   // this paused frame is read already
             m_FreshFrame = frame;
+            bool read = false;
             try
             {
                 m_Handle.Complete();
                 if (m_InFlight)
                     Fold();   // the last job's numbers first (its day tallies and peaks), then the buffer as it stands
                 EntityManager em = EntityManager;
-                int minute = SkiResortDayRules.MinuteOf(m_TimeSystem.normalizedTime);
-                bool moved = false;
                 m_FreshLodges.Clear();
                 m_FreshLodges.AddRange(m_Seat.Keys);
                 foreach (Entity lodge in m_FreshLodges)
@@ -129,16 +135,21 @@ namespace SkiResortMod.Systems
                     {
                         DynamicBuffer<LocationVisitor> buf = em.GetBuffer<LocationVisitor>(lodge, true);   // main-thread ok: paused only
                         for (int j = 0; j < buf.Length; j++)
-                            if (m_Claimed.Contains(buf[j].m_Visitor))
-                                skiers++;
+                        {
+                            Entity v = buf[j].m_Visitor;
+                            if (m_Claimed.Contains(v) && SkiDayRules.LunchKeep(v.Index, v.Version, m_KeepPermille))
+                                skiers++;   // the job's "kept": a claimed arrival since the pass that it trims next is in inside, not here
+                        }
                     }
                     SeatStat st = m_Seat[lodge];
-                    if (SeatRules.Freshen(ref st.Inside, ref st.Skiers, ref st.Fullest, ref st.FullestMin, inside, skiers, minute))
+                    if (SeatRules.Freshen(ref st.Inside, ref st.Skiers, inside, skiers))
                     {
                         m_Seat[lodge] = st;
                         moved = true;
                     }
                 }
+                m_SeatReadFrame = frame;
+                m_SeatFresh = m_SeatRead = read = true;
                 if (moved)
                     SeatRevision++;
             }
@@ -150,6 +161,45 @@ namespace SkiResortMod.Systems
                     Mod.Log.Error($"!!! {nameof(SkiDayLunchShareSystem)} EXCEPTION - paused seat read skipped (logged once per load): {e}");
                 }
             }
+            return read;
+        }
+
+        /// <summary>r9: the hub fold copied the seat numbers now (its rows were rebuilt). DevRead reports their age from here.</summary>
+        internal void NoteShown()
+        {
+            m_Shown = m_SeatRead;
+            m_ShownReadFrame = m_SeatReadFrame;
+            m_ShownAt = m_Simulation != null ? m_Simulation.frameIndex : 0u;
+        }
+
+        /// <summary>Dev read (bridge op lodgeSeats, r9 slot 3 H): per listed lodge the fold's numbers, and their age. seatAgeFrames: sim frames
+        /// since this system read them (a job pass, or the paused read when fresh). shownAgeFrames: sim frames since the numbers the hub
+        /// fold shows were read (-1 before the fold was built). Main thread, reads only this system's memory.</summary>
+        internal string DevRead()
+        {
+            uint now = m_Simulation != null ? m_Simulation.frameIndex : 0u;
+            var sb = new StringBuilder(256);
+            sb.Append("{\"frame\":").Append(now)
+              .Append(",\"paused\":").Append(m_Simulation != null && SeatRules.ReadFresh(m_Simulation.selectedSpeed) ? "true" : "false")
+              .Append(",\"fresh\":").Append(m_SeatFresh ? "true" : "false")
+              .Append(",\"readFrame\":").Append(m_SeatRead ? (long)m_SeatReadFrame : -1L)
+              .Append(",\"seatAgeFrames\":").Append(m_SeatRead ? (long)(int)(now - m_SeatReadFrame) : -1L)
+              .Append(",\"shownAt\":").Append(m_Shown ? (long)m_ShownAt : -1L)
+              .Append(",\"shownAgeFrames\":").Append(m_Shown ? (long)(int)(now - m_ShownReadFrame) : -1L)
+              .Append(",\"revision\":").Append(SeatRevision)
+              .Append(",\"lodges\":[");
+            bool first = true;
+            foreach (KeyValuePair<Entity, SeatStat> pair in m_Seat)
+            {
+                SeatStat s = pair.Value;
+                if (!first)
+                    sb.Append(',');
+                first = false;
+                sb.Append("{\"lodge\":").Append(pair.Key.Index).Append(",\"seats\":").Append(s.Seats).Append(",\"inside\":").Append(s.Inside)
+                  .Append(",\"skiers\":").Append(s.Skiers).Append(",\"fullest\":").Append(s.Fullest).Append(",\"fullestMin\":").Append(s.FullestMin)
+                  .Append(",\"perMonth\":").Append(s.PerMonth).Append('}');
+            }
+            return sb.Append("]}").ToString();
         }
 
         private sealed class LodgeDay
@@ -207,6 +257,7 @@ namespace SkiResortMod.Systems
             m_SeatReads.Clear();
             m_Seat.Clear();
             m_SeatDay = default;
+            m_SeatFresh = m_SeatRead = m_Shown = false;
             SeatRevision++;
             m_Seats.Clear();
             m_Names.Clear();
@@ -292,6 +343,7 @@ namespace SkiResortMod.Systems
                     Counters = m_CounterLookup,
                     KeepPermille = m_KeepPermille,
                 };
+                m_ScheduledFrame = m_Simulation.frameIndex;   // r9: the frame of the buffer this job reads (DevRead age)
                 m_Handle = job.Schedule(Dependency);
                 Dependency = m_Handle;
                 m_InFlight = true;
@@ -310,6 +362,9 @@ namespace SkiResortMod.Systems
         private void Fold()
         {
             m_InFlight = false;
+            m_SeatReadFrame = m_ScheduledFrame;
+            m_SeatFresh = false;
+            m_SeatRead = true;
             int n = math.min(m_Stats.Length, m_LodgeEntities.Length);
             long removed = 0;
             int lodgesWithBuffer = 0, kept = 0, town = 0;

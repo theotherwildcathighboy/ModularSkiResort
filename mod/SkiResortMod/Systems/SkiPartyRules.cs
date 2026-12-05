@@ -9,14 +9,16 @@
 //   line       members stand together (LineOrder with the party key), board one carrier when they fit (PlanSeats), a party larger than
 //              the carrier takes an empty carrier and the rest the next one, solos fill the seats a party leaves (a singles line).
 //   regroup    a party boards when every member in custody that can reach this line is ready in it, or after RegroupMaxFrames (then it
-//              splits for good). A member that cannot reach the line soon (PlaceOf / CanReach: on a lift, in another line, skiing farther
-//              than ReachM) leaves the party at once: no wait for it, no timeout (r9, test slot 3 E).
+//              splits for good). A member that cannot reach the line soon (PlaceOf / CanReach: on this lift or a far one, in another line,
+//              skiing farther than ReachM) leaves the party at once: no wait for it, no timeout (r9, test slot 3 E). A member on another
+//              lift whose top is near and whose ride ends in time can reach (LiftCanReach). After a Close lift reroute of the party the
+//              gate keeps the old capped wait for every member (RerouteHolds). GatePlan is the one rule the gate applies.
 //   skiing     party deadline, skill and speed are the members' minimum; one route pick per party and place (CacheHit).
 //   load       parties are rebuilt only from day riders of one household at one lodge that can meet (GroupByHousehold, CanMeet: the same
 //              carrier or line, or carriers of one lift within MeetM); a skier of the save joins its household at its next line when a
 //              member can reach that line (Rejoin).
 //   off        families switched off (bridge rider parties): no wait, no rebuild, no rejoin (T350).
-// tests/LiftBatch PartyTests (PT-1..PT-7, PT-D, T350-*). Pure file: System and Unity.Mathematics only.
+// tests/LiftBatch PartyTests (PT-1..PT-7, PT-D, T350-*, R9-*). Pure file: System, Unity.Mathematics and SkiCarrierRules.SpeedMps only.
 
 using System.Collections.Generic;
 using Unity.Mathematics;
@@ -37,19 +39,24 @@ namespace SkiResortMod.Systems
     /// <summary>Where a party member is when its party could board (Regroup).</summary>
     public enum MemberAt : byte { ReadyHere = 0, Elsewhere = 1, Gone = 2 }
 
-    /// <summary>Where a party member is, seen from one lift line (PlaceOf, r9). Only HereNotReady and SkiingNear can reach the line soon
-    /// (CanReach). GoingHome holds nobody up. Gone left custody.</summary>
+    /// <summary>Where a party member is, seen from one lift line (PlaceOf, r9). Only HereNotReady, SkiingNear and OnLiftNear can reach the
+    /// line soon (CanReach). GoingHome holds nobody up. Gone left custody.</summary>
     public enum MemberPlace : byte
     {
         ReadyHere = 0,     // standing in this line, ready to board
         HereNotReady = 1,  // in this line (or its holding anchor), still walking or skiing down to it, or not allowed to board yet
         SkiingNear = 2,    // on a ski carrier within ReachM of this line
         SkiingFar = 3,     // on a ski carrier farther than ReachM: it cannot be here within the regroup cap
-        OnLift = 4,        // on a lift carrier (chair, cabin, deck seat): a whole lap away
+        OnLift = 4,        // on a lift carrier (chair, cabin, deck seat) of this lift (a lap away) or of a lift too far (LiftCanReach)
         OtherLine = 5,     // in the line or holding anchor of another station
         GoingHome = 6,     // Leaving or HomeWait: holds nobody up
         Gone = 7,          // out of custody
+        OnLiftNear = 8,    // on a carrier of another lift whose top is within ReachM and whose ride and ski down fit the cap (LiftCanReach)
     }
+
+    /// <summary>What the regroup gate does with one member (GatePlan, r9). Ready: it boards now. Ignore: on its way home. Wait: the party
+    /// waits for it (capped). Drop: it leaves the party now (no wait). Leave: it left custody.</summary>
+    public enum GateAct : byte { Ready = 0, Ignore = 1, Wait = 2, Drop = 3, Leave = 4 }
 
     /// <summary>One day rider at a load, for the party rebuild (GroupByHousehold). Vehicle: the entity index of the carrier or line /
     /// holding anchor it sits on. OnCarrier: a lift carrier (false: an anchor). Shuttle: the tram (its two cabins pass each other).
@@ -115,8 +122,8 @@ namespace SkiResortMod.Systems
         public const uint CacheFrames = 4096u;
 
         /// <summary>Two riders on carriers of one lift this close (meters) at a load can meet (CanMeet): the same carrier, or the next one or
-        /// two of a party larger than a carrier (fixed grip 15 m apart, 18 s at 2.5 m/s; detachable 30 m; a gondola cabin seats a whole
-        /// family). They reach the top well inside CacheFrames, so they take one route (r9).</summary>
+        /// two of a party larger than a carrier (fixed grip chairs are 15 m = 6 s apart at 2.5 m/s, so 45 m is 18 s; detachable 30 m; a
+        /// gondola cabin seats a whole family). They reach the top well inside CacheFrames, so they take one route (r9).</summary>
         public const float MeetM = 45f;
 
         /// <summary>A party member skiing this close (meters, flat) to a lift line can still join it before the regroup cap: a member one or two
@@ -296,7 +303,7 @@ namespace SkiResortMod.Systems
         /// <paramref name="onLift"/> (on a lift carrier) and <paramref name="atThisLine"/> (in this station's line or holding anchor).
         /// Not in the table: <paramref name="onCustodyVehicle"/> (a ski carrier) at <paramref name="distM"/> from the line, else gone.</summary>
         public static MemberPlace PlaceOf(bool readyHere, bool inTable, bool goingHome, bool onLift, bool atThisLine, bool onCustodyVehicle,
-                                          float distM)
+                                          float distM, bool liftCanReach = false)
         {
             if (readyHere)
                 return MemberPlace.ReadyHere;
@@ -305,7 +312,7 @@ namespace SkiResortMod.Systems
                 if (goingHome)
                     return MemberPlace.GoingHome;
                 if (onLift)
-                    return MemberPlace.OnLift;
+                    return liftCanReach ? MemberPlace.OnLiftNear : MemberPlace.OnLift;
                 return atThisLine ? MemberPlace.HereNotReady : MemberPlace.OtherLine;
             }
             if (!onCustodyVehicle)
@@ -313,23 +320,74 @@ namespace SkiResortMod.Systems
             return distM <= ReachM ? MemberPlace.SkiingNear : MemberPlace.SkiingFar;
         }
 
-        /// <summary>A member at <paramref name="p"/> can reach the line before the regroup cap: in it but not ready yet, or skiing near. The
-        /// regroup waits only for these. A member on a lift is a whole lap away (ride up, ski down: far over the cap), one in another line
-        /// boards there, one skiing far comes too late. Slot 3 E: 8 of 12 waits after a reload ran to the cap on such members.</summary>
-        public static bool CanReach(MemberPlace p) => p == MemberPlace.HereNotReady || p == MemberPlace.SkiingNear;
+        /// <summary>A member at <paramref name="p"/> can reach the line before the regroup cap: in it but not ready yet, skiing near, or on
+        /// another lift that ends near (LiftCanReach). The regroup waits only for these. A member on this lift is a whole lap away (ride up,
+        /// ski down: far over the cap), one in another line boards there, one skiing far comes too late. Slot 3 E: 8 of 12 waits after a
+        /// reload ran to the cap on such members.</summary>
+        public static bool CanReach(MemberPlace p) =>
+            p == MemberPlace.HereNotReady || p == MemberPlace.SkiingNear || p == MemberPlace.OnLiftNear;
 
-        /// <summary>Counts the members by place (Regroup's inputs, r9): ready here, can reach (Regroup's "elsewhere"), cannot reach (the
-        /// caller drops them from the party without a wait), gone (the caller drops them). GoingHome counts nowhere.</summary>
-        public static void CountPlaces(IReadOnlyList<MemberPlace> at, out int readyHere, out int reach, out int unreachable, out int gone)
+        /// <summary>The frames to ski <paramref name="m"/> meters at the slowest pace (SkiCarrierRules.SpeedMps[0], 60 frames a second).</summary>
+        public static uint SkiFrames(float m) => m <= 0f ? 0u : (uint)math.ceil(m / SkiCarrierRules.SpeedMps[0] * 60f);
+
+        /// <summary>The frames left of a ride of <paramref name="rideFrames"/> that started at <paramref name="boardedAt"/>: the whole ride
+        /// when the start is unknown (0, an adopted rider) or after <paramref name="now"/>, never below 0.</summary>
+        public static uint RideLeft(uint rideFrames, uint boardedAt, uint now)
         {
-            readyHere = reach = unreachable = gone = 0;
+            if (boardedAt == 0u)
+                return rideFrames;
+            int gone = (int)(now - boardedAt);
+            if (gone <= 0)
+                return rideFrames;
+            return (uint)gone >= rideFrames ? 0u : rideFrames - (uint)gone;
+        }
+
+        /// <summary>A member on a lift carrier can reach this line before the regroup cap (r9 review 1): its lift is not this line's lift,
+        /// its top is within ReachM of this line (flat <paramref name="topToLineM"/>), and the ride left plus the ski down at the slowest pace
+        /// fit RegroupMaxFrames. Example: a family of 4 on a fixed grip triple; the 3 on chair 1 ski a short connector to the next lift while
+        /// member 4 is still on chair 2, 6 s behind. Before r9 they waited and boarded together; this keeps that.</summary>
+        public static bool LiftCanReach(bool sameLift, float topToLineM, uint rideLeftFrames)
+        {
+            if (sameLift || !(topToLineM <= ReachM))
+                return false;
+            return (ulong)rideLeftFrames + SkiFrames(topToLineM) <= RegroupMaxFrames;
+        }
+
+        /// <summary>A Close lift reroute of the party (stamped at <paramref name="reroutedAt"/>) still holds: the gate keeps the old capped
+        /// wait for every member, because a member skiing down to the closed lift or left in its line by the pass budget follows (r9
+        /// review 2). It holds for RegroupMaxFrames; a stamp after <paramref name="now"/> holds too (wrap-safe).</summary>
+        public static bool RerouteHolds(bool rerouted, uint reroutedAt, uint now) =>
+            rerouted && (int)(now - reroutedAt) < (int)RegroupMaxFrames;
+
+        /// <summary>What the gate does with a member at <paramref name="p"/> (GatePlan). <paramref name="rerouted"/> (RerouteHolds): a member
+        /// that cannot reach is waited for (capped) instead of dropped.</summary>
+        public static GateAct GateActOf(MemberPlace p, bool rerouted)
+        {
+            switch (p)
+            {
+                case MemberPlace.ReadyHere: return GateAct.Ready;
+                case MemberPlace.GoingHome: return GateAct.Ignore;
+                case MemberPlace.Gone: return GateAct.Leave;
+                default: return CanReach(p) || rerouted ? GateAct.Wait : GateAct.Drop;
+            }
+        }
+
+        /// <summary>The regroup gate's plan for one party (r9 review 4): one act per member in <paramref name="acts"/> (GateActOf) and the
+        /// counts. <paramref name="wait"/> is Regroup's "elsewhere". SkiRiderSystem.RegroupGate applies exactly this: Leave and Drop
+        /// members leave the party, then Regroup decides with ready and wait.</summary>
+        public static void GatePlan(IReadOnlyList<MemberPlace> at, bool rerouted, List<GateAct> acts, out int ready, out int wait,
+                                    out int drop, out int leave)
+        {
+            acts.Clear();
+            ready = wait = drop = leave = 0;
             foreach (MemberPlace p in at)
             {
-                if (p == MemberPlace.ReadyHere) readyHere++;
-                else if (p == MemberPlace.GoingHome) continue;
-                else if (p == MemberPlace.Gone) gone++;
-                else if (CanReach(p)) reach++;
-                else unreachable++;
+                GateAct a = GateActOf(p, rerouted);
+                acts.Add(a);
+                if (a == GateAct.Ready) ready++;
+                else if (a == GateAct.Wait) wait++;
+                else if (a == GateAct.Drop) drop++;
+                else if (a == GateAct.Leave) leave++;
             }
         }
 
