@@ -98,6 +98,18 @@ namespace PanoramaBatch
                     else { nc++; if (prep.CoverAt(t.X, t.Z) > 0.6f) ncIn++; }
                 }
                 bq.Sort();
+                var cq = new List<float>();
+                var sq = new List<float>();
+                for (int ti = 0; ti < prep.Trees.Count - prep.FillersAdded; ti++)
+                {
+                    TreeRow t = prep.Trees[ti];
+                    if (t.State == PanoramaRules.DeadState || t.Broadleaf) continue;
+                    cq.Add(prep.CoverAt(t.X, t.Z));
+                    sq.Add(prep.ConiferShareAt(t.X, t.Z));
+                }
+                cq.Sort(); sq.Sort();
+                if (cq.Count > 0)
+                    Info($"stands: game conifers {cq.Count:N0}: mass cover p25 {cq[cq.Count / 4]:F2} median {cq[cq.Count / 2]:F2} p75 {cq[cq.Count * 3 / 4]:F2}; conifer share median {sq[sq.Count / 2]:F2}; fillers {prep.FillersAdded:N0}");
                 Info($"stands: conifer {nc:N0} ({ncIn * 100f / math.max(nc, 1):F0} % at cover > 0.6), broadleaf {nb:N0} ({nbIn * 100f / math.max(nb, 1):F0} % at stand cover > 0.6; " +
                      $"median {(bq.Count > 0 ? bq[bq.Count / 2] : 0f):F2}, 90th {(bq.Count > 0 ? bq[bq.Count * 9 / 10] : 0f):F2}), dead {nd:N0}");
             }
@@ -235,6 +247,8 @@ namespace PanoramaBatch
                 return;
             string svg = Path.Combine(dir, name + "-labels.svg");
             File.WriteAllText(svg, Labels.Svg(p, r, name + ".png"));
+            int3 hits = Labels.LastFurnitureHits;
+            Check(hits.x == 0 && hits.y == 0, "FR-1", $"{name}: the cartouche and the legend cover no lift end and no building ({hits.x} lift ends, {hits.y} buildings, {hits.z} trail samples under them)");
             string profile = Path.Combine(Path.GetTempPath(), "panorama-p0-browser");
             Directory.CreateDirectory(profile);
             if (Labels.Compose(svg, Path.Combine(dir, name + "-labels.png"), r.V.Width, r.V.Height, profile))
@@ -608,8 +622,61 @@ namespace PanoramaBatch
             float silMean = cols > 0 ? (float)(sil / cols) : 99f;
             Info($"LG-4 {v.Width}x{v.Height} resort snow vs the backdrop across the silhouette: sunlit {silMean:+0.0;-0.0} luma over {cols} columns, " +
                  $"shaded {(colsShade > 0 ? silShade / colsShade : 0):+0.0;-0.0} over {colsShade} (sunlit snow {(nBA > 0 ? sumB / nBA : 0):F0}, backdrop {(nBA > 0 ? sumA / nBA : 0):F0}; the painted ground, before strokes)");
+            // LG-5: trails cut through timber. Along every trail, both edges just outside the cleared corridor: where the data says
+            // wooded (forest of either kind 20 m out), the share of edge samples the final image paints dark (luma < 120)
+            var ft = new FloatBuf { A = r.FTab };
+            var ct = new FloatBuf { A = r.CTab };
+            int wooded = 0, dark = 0;
+            foreach (TrailIn tr in p.S.Trails)
+            {
+                if (tr.Loop || tr.Kind == PanoramaRules.KindBowl)
+                    continue;
+                float half = math.max(tr.WidthM, 8f) * 0.5f * PanoramaRules.TrailClearScale + PanoramaRules.TrailClearPadM;
+                for (int i = 0; i + 1 < tr.Pts.Length; i++)
+                {
+                    float2 a = tr.Pts[i], b = tr.Pts[i + 1];
+                    float len = math.distance(a, b);
+                    float2 dir = math.normalizesafe(b - a), nrm = new float2(-dir.y, dir.x);
+                    for (float u = 0f; u < len; u += 6f)
+                        foreach (float side in new[] { -1f, 1f })
+                        {
+                            float2 q = a + dir * u + nrm * side * (half + 6f), qo = a + dir * u + nrm * side * (half + 20f);
+                            if (p.ForestAt(qo.x, qo.y) < 0.5f)
+                                continue;
+                            p.TrailAt(q.x, q.y, out float g, out float nat, out float bowl, out _);
+                            if (g + nat + bowl > 0.1f)
+                                continue;   // the edge runs into another trail
+                            float3 sp = PanoramaRules.Project(ref ft, ref ct, v, q.x, q.y, p.F.Height(q.x, q.y));
+                            if (sp.x < 1 || sp.y < 1 || sp.x >= w - 1 || sp.y >= h - 1 || !Renderer.PointVisible(r, sp))
+                                continue;
+                            wooded++;
+                            int pi = (int)sp.y * w + (int)sp.x;
+                            if (GLuma(r.Img, pi) < 120f)
+                                dark++;
+                        }
+                }
+            }
+            float woodShare = wooded > 0 ? dark / (float)wooded : 1f;
+            Info($"LG-5 {v.Width}x{v.Height} wooded trail edges painted dark: {woodShare * 100f:F0} % of {wooded:N0} edge samples");
+            // LG-6: no warm-gray ground (brown reads "no snow"): resort ground on the painted ground before strokes, red over blue by more
+            // than 6 at luma 60..215, outside rock (slope under RockFromDeg - 4)
+            int warm = 0, gnd = 0;
+            for (int i = 0; i < n; i++)
+            {
+                float d = r.Depth[i];
+                if (PanoramaRules.IsSky(d) || d > beyond || r.SlopePx[i] >= PanoramaRules.RockFromDeg - 4f)
+                    continue;
+                gnd++;
+                float rr = r.Ground[3 * i], bb = r.Ground[3 * i + 2], l = GLuma(r.Ground, i);
+                if (rr - bb > 6f && l > 60f && l < 215f)
+                    warm++;
+            }
+            float warmShare = gnd > 0 ? warm / (float)gnd : 0f;
+            Info($"LG-6 {v.Width}x{v.Height} warm-gray ground (not rock): {warmShare * 100f:F2} % of {gnd:N0} px");
             if (!enforce)
                 return;
+            Check(wooded < 50 || woodShare >= 0.5f, "LG-5", $"trails cut through timber: at least 50 % of wooded edge samples dark ({woodShare * 100f:F0} % of {wooded})");
+            Check(warmShare < 0.01f, "LG-6", $"no brown ground outside rock: warm-gray share under 1 % ({warmShare * 100f:F2} %)");
             Check(lg1, "LG-1", "groomed trails on open snow: at least +12 luma in sun, +8 in shadow over the snow beside them");
             Check(whiteShare < 0.12f, "LG-2", $"paper white under 12 % of the ground ({whiteShare * 100f:F1} %)");
             Check((lg3Na || stdMed >= 14f) && PanoramaRules.ConiferArchetypes >= 4, "LG-3", $"closed forest light varies at stand scale: std of 32 px block means at least 14 ({stdMed:F1}) and at least 4 conifer archetypes ({PanoramaRules.ConiferArchetypes})");

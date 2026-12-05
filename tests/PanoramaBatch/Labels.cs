@@ -27,7 +27,9 @@ namespace PanoramaBatch
         // title. The preview uses Windows faces; P2 uses the game's own font set in the same roles.
         private const string FontTrail = "'Bahnschrift SemiCondensed','Bahnschrift','Arial Narrow',sans-serif";
         private const string FontTitle = "'Rockwell','Roboto Slab','Georgia',serif";
-        private const string Ink = "#1b1e26", Halo = "#ffffff", LiftInk = "#8e1b24", Paper = "#f4efe2";
+        private const string Ink = "#1b1e26", Halo = "#ffffff", LiftInk = "#8e1b24", Paper = "#f4efe2", Quiet = "#4a4f5c";
+        /// <summary>Names never rotate steeper than this (degrees from horizontal); a steeper trail gets its name flat beside it.</summary>
+        private const float MaxNameAngle = 55f;
 
         private static string Esc(string s) => s.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;");
 
@@ -159,7 +161,7 @@ namespace PanoramaBatch
         /// <summary>The best straight window of screen length <paramref name="need"/> over the visible samples: the chord's midpoint, its
         /// angle (degrees, flipped to read left to right) and a score (lower = better), or false.</summary>
         private static bool Window(List<SP> sp, float need, float prefT, Occ occ, float bandR, int w, int h, out float2 mid, out float angle,
-            out List<float3> band)
+            out List<float3> band, float maxAng = MaxNameAngle)
         {
             mid = default;
             angle = 0f;
@@ -191,8 +193,10 @@ namespace PanoramaBatch
                     ang -= 180f;
                 else if (ang < -90f)
                     ang += 180f;
+                if (math.abs(ang) > maxAng)
+                    continue;
                 float t = (sp[i].T + sp[j].T) * 0.5f;
-                float score = dev / bandR + 2.5f * math.abs(t - prefT) + (math.abs(ang) > 62f ? 0.8f : 0f) + math.abs(ang) / 180f;
+                float score = dev / bandR + 2.5f * math.abs(t - prefT) + math.abs(ang) / 180f;
                 if (score >= best)
                     continue;
                 List<float3> cand = Occ.Band(a, b, bandR);
@@ -208,6 +212,9 @@ namespace PanoramaBatch
 
         // ---- the layer -------------------------------------------------------------------------------------------------------------------
 
+        /// <summary>Content under the cartouche and the legend in the last layer: x lift ends, y buildings, z trail samples.</summary>
+        public static int3 LastFurnitureHits;
+
         public static string Svg(Prepared p, ViewResult r, string pngName)
         {
             PanoramaRules.View v = r.V;
@@ -221,20 +228,72 @@ namespace PanoramaBatch
             var over = new StringBuilder();    // names, furniture
             var keyed = new List<(int num, TrailIn tr)>();
 
-            // furniture boxes first (the names keep clear of them)
+            // furniture first (the names keep clear of it), each in the corner that covers the least content: lift ends (10), buildings
+            // (3), trail samples (1); the cartouche takes a top corner, the compass the other, the legend a bottom corner
+            var content = new List<(float2 S, int Kind)>();
+            foreach (Station st in p.Stations)
+            {
+                float3 s0 = PanoramaRules.Project(ref ft, ref ct, v, st.P.x, st.P.y, p.F.Height(st.P.x, st.P.y) + 6f);
+                if (Renderer.PointVisible(r, s0))
+                    content.Add((s0.xy, 0));
+            }
+            foreach (BuildingIn b in p.S.Buildings)
+            {
+                float3 s0 = PanoramaRules.Project(ref ft, ref ct, v, b.X, b.Z, p.F.Height(b.X, b.Z) + b.H);
+                if (Renderer.PointVisible(r, s0))
+                    content.Add((s0.xy, 1));
+            }
+            foreach (TrailIn tr in p.S.Trails)
+                foreach (SP e in Spine(p, r, tr.Pts, tr.Loop, 15f, 0.5f, false))
+                    if (e.Vis)
+                        content.Add((e.S, 2));
+            int3 Under(float x0, float y0, float x1, float y1)
+            {
+                int3 n = default;
+                float m = 6f * k;
+                foreach (var c in content)
+                    if (c.S.x > x0 - m && c.S.x < x1 + m && c.S.y > y0 - m && c.S.y < y1 + m)
+                        n[c.Kind]++;
+                return n;
+            }
+            int Cost(int3 n) => n.x * 10 + n.y * 3 + n.z;
             string title = p.S.Title ?? "Ski Resort";
             float titleFs = 30f * k, subFs = 10.5f * k;
             float titleW = title.Length * 0.66f * titleFs + 0.08f * titleFs * title.Length + 28f * k, titleH = titleFs + subFs + 30f * k;
-            float tx0 = 16f * k, ty0 = 14f * k;
-            occ.AddBox(tx0, ty0, tx0 + titleW, ty0 + titleH);
-            float cr = 17f * k, ccx = w - 16f * k - cr, ccy = 16f * k + cr;
-            occ.AddBox(ccx - cr - 4f, ccy - cr - 4f, ccx + cr + 4f, ccy + cr + 12f * k);
-            int trailRows = 6;
+            float ty0 = 14f * k;
+            float cr = 17f * k, ccy = 16f * k + cr;
+            int3 tl = Under(16f * k, ty0, 16f * k + titleW, ty0 + titleH), tr2 = Under(w - 16f * k - titleW, ty0, w - 16f * k, ty0 + titleH);
+            bool titleLeft = Cost(tl) <= Cost(tr2);
+            float tx0 = titleLeft ? 16f * k : w - 16f * k - titleW;
+            int trailRows = 6;   // 4 ratings, lift, stats
             float rowH = 15f * k, legW = 172f * k;
             // the legend's height grows with numbered keys (placed later): reserve room for three
             float legH = (trailRows + 3) * rowH + 18f * k;
-            float lx0 = 16f * k, ly0 = h - 16f * k - legH;
-            occ.AddBox(lx0, ly0, lx0 + legW, h - 16f * k);
+            // legend corners: bottom left, bottom right, or the top corner the cartouche leaves free (the compass then sits beside the
+            // cartouche)
+            float yb = h - 16f * k - legH, yt = 16f * k;
+            float xOpp = titleLeft ? w - 16f * k - legW : 16f * k;
+            var legC = new[] { (X: 16f * k, Y: yb, Top: false), (X: w - 16f * k - legW, Y: yb, Top: false), (X: xOpp, Y: yt, Top: true) };
+            int legI = 0, legCost = int.MaxValue;
+            int3 lU = default;
+            for (int i = 0; i < legC.Length; i++)
+            {
+                int3 n = Under(legC[i].X, legC[i].Y, legC[i].X + legW, legC[i].Y + legH);
+                if (Cost(n) < legCost)
+                {
+                    legCost = Cost(n);
+                    legI = i;
+                    lU = n;
+                }
+            }
+            float lx0 = legC[legI].X, ly0 = legC[legI].Y;
+            bool legTop = legC[legI].Top;
+            float ccx = !legTop ? (titleLeft ? w - 16f * k - cr : 16f * k + cr) : (titleLeft ? tx0 + titleW + 14f * k + cr : tx0 - 14f * k - cr);
+            occ.AddBox(tx0, ty0, tx0 + titleW, ty0 + titleH);
+            occ.AddBox(ccx - cr - 4f, ccy - cr - 4f, ccx + cr + 4f, ccy + cr + 12f * k);
+            occ.AddBox(lx0, ly0, lx0 + legW, ly0 + legH);
+            int3 tU = titleLeft ? tl : tr2;
+            LastFurnitureHits = tU + lU;
             foreach (Station st in p.Stations)
             {
                 float3 s = PanoramaRules.Project(ref ft, ref ct, v, st.P.x, st.P.y, p.F.Height(st.P.x, st.P.y) + 6f);
@@ -242,79 +301,100 @@ namespace PanoramaBatch
                     occ.Add(new List<float3> { new float3(s.xy, 5f * k) });
             }
 
-            // dashed center lines on open snow (separate segments: Gameface draws no stroke-dasharray)
-            float dashOn = 6f * k, dashOff = 4.5f * k;
+            // center lines only on open snow (in timber the cut swath is the trail): a thin solid line in the rating color (dashes mean
+            // "boundary" or "closed" on a map)
             foreach (TrailIn tr in p.S.Trails)
             {
                 if (tr.Loop)
                     continue;
                 List<SP> sp = Spine(p, r, tr.Pts, false, 3f, 0.5f, true);
                 var d = new StringBuilder();
-                float phase = 0f;
                 for (int i = 0; i + 1 < sp.Count; i++)
                 {
-                    float2 a = sp[i].S, b = sp[i + 1].S;
-                    float len = math.distance(a, b);
                     if (!(sp[i].Open && sp[i + 1].Open))
-                    {
-                        phase = 0f;
                         continue;
-                    }
-                    float u = 0f;
-                    while (u < len)
-                    {
-                        float period = dashOn + dashOff;
-                        float inP = phase % period;
-                        float step = inP < dashOn ? math.min(dashOn - inP, len - u) : math.min(period - inP, len - u);
-                        if (inP < dashOn && step > 0.3f)
-                        {
-                            float2 q0 = math.lerp(a, b, u / len), q1 = math.lerp(a, b, (u + step) / len);
-                            d.Append($"M{F(q0.x)} {F(q0.y)}L{F(q1.x)} {F(q1.y)}");
-                        }
-                        u += math.max(step, 0.01f);
-                        phase += math.max(step, 0.01f);
-                    }
+                    d.Append(i > 0 && sp[i - 1].Open ? "" : $"M{F(sp[i].S.x)} {F(sp[i].S.y)}").Append($"L{F(sp[i + 1].S.x)} {F(sp[i + 1].S.y)}");
                 }
                 if (d.Length > 0)
-                    under.Append($"<path d='{d}' stroke='{RatingColor(tr.Band)}' stroke-width='{F(1.7f * k)}' stroke-linecap='round' fill='none' opacity='0.9'/>");
+                    under.Append($"<path d='{d}' stroke='{RatingColor(tr.Band)}' stroke-width='{F(1.3f * k)}' stroke-linecap='round' stroke-linejoin='round' fill='none' opacity='0.6'/>");
             }
 
-            // lifts: the rope line, station dots
-            const float ropeM = 13f, clearM = 10f;
-            var liftSpines = new List<List<SP>>();
+            // lifts: one line each through the station ends and the tower tops (Renderer.Supports, the painting's tower stubs), a light
+            // casing, cross ticks at the towers, square terminals; where two lifts cross, the farther one breaks for 8 px
+            var liftPts = new List<List<(float2 S, float Z, bool Vis, bool Tower)>>();
             for (int l = 0; l < p.S.Lifts.Count; l++)
             {
-                LiftIn lift = p.S.Lifts[l];
-                float2 dir = math.normalizesafe(lift.Top - lift.Base);
-                float2 a = lift.Base - dir * Prepared.StationOffsetM * 0.4f, b = lift.Top + dir * Prepared.StationOffsetM * 0.4f;
-                float ha = p.F.Height(a.x, a.y) + ropeM, hb = p.F.Height(b.x, b.y) + ropeM;
-                float len = math.distance(a, b);
-                int n = math.max(2, (int)math.ceil(len / 4f));
-                var sp = new List<SP>();
-                for (int i = 0; i <= n; i++)
+                var pts = new List<(float2 S, float Z, bool Vis, bool Tower)>();
+                foreach (var e in Renderer.Supports(p, r, l))
                 {
-                    float t = i / (float)n;
-                    float2 q = math.lerp(a, b, t);
-                    float hr = math.max(math.lerp(ha, hb, t), p.F.Height(q.x, q.y) + clearM);
-                    float3 s = PanoramaRules.Project(ref ft, ref ct, v, q.x, q.y, hr);
-                    sp.Add(new SP { S = s.xy, Vis = Renderer.PointVisible(r, s), T = t });
+                    float3 s = PanoramaRules.Project(ref ft, ref ct, v, e.P.x, e.P.y, e.Top);
+                    pts.Add((s.xy, s.z, Renderer.PointVisible(r, PanoramaRules.Project(ref ft, ref ct, v, e.P.x, e.P.y, e.G)), e.Tower));
                 }
-                liftSpines.Add(sp);
+                liftPts.Add(pts);
+            }
+            // crossings: (lift, segment, t) cuts on the farther line
+            var cuts = new List<(int L, int Seg, float T)>();
+            for (int l1 = 0; l1 < liftPts.Count; l1++)
+                for (int l2 = l1 + 1; l2 < liftPts.Count; l2++)
+                    for (int i = 0; i + 1 < liftPts[l1].Count; i++)
+                        for (int j = 0; j + 1 < liftPts[l2].Count; j++)
+                        {
+                            var a0 = liftPts[l1][i]; var a1 = liftPts[l1][i + 1]; var b0 = liftPts[l2][j]; var b1 = liftPts[l2][j + 1];
+                            if (!SegHit(a0.S, a1.S, b0.S, b1.S, out float ta, out float tb))
+                                continue;
+                            float za = math.lerp(a0.Z, a1.Z, ta), zb = math.lerp(b0.Z, b1.Z, tb);
+                            if (za > zb)
+                                cuts.Add((l1, i, ta));
+                            else
+                                cuts.Add((l2, j, tb));
+                        }
+            float liftGap = 4f * k;
+            for (int l = 0; l < liftPts.Count; l++)
+            {
+                var pts = liftPts[l];
                 var d = new StringBuilder();
-                for (int i = 0; i < sp.Count; i++)
+                for (int i = 0; i + 1 < pts.Count; i++)
                 {
-                    if (!sp[i].Vis)
+                    if (!(pts[i].Vis && pts[i + 1].Vis))
                         continue;
-                    d.Append(i > 0 && sp[i - 1].Vis ? "L" : "M").Append($"{F(sp[i].S.x)} {F(sp[i].S.y)}");
+                    float2 a = pts[i].S, b = pts[i + 1].S;
+                    float len = math.max(math.distance(a, b), 1e-3f);
+                    var stops = new List<float> { 0f };
+                    foreach (var c in cuts)
+                        if (c.L == l && c.Seg == i)
+                        {
+                            stops.Add(math.max(0f, c.T - liftGap / len));
+                            stops.Add(math.min(1f, c.T + liftGap / len));
+                        }
+                    stops.Add(1f);
+                    stops.Sort();
+                    for (int q = 0; q + 1 < stops.Count; q += 2)
+                    {
+                        float2 q0 = math.lerp(a, b, stops[q]), q1 = math.lerp(a, b, stops[q + 1]);
+                        if (math.distance(q0, q1) > 0.3f)
+                            d.Append($"M{F(q0.x)} {F(q0.y)}L{F(q1.x)} {F(q1.y)}");
+                    }
+                    for (float u = 0f; u <= len; u += 4f)
+                        occ.Add(new List<float3> { new float3(math.lerp(a, b, u / len), 2.8f * k) });
                 }
-                under.Append($"<path d='{d}' stroke='{Halo}' stroke-width='{F(3.6f * k)}' stroke-opacity='0.55' fill='none' stroke-linejoin='round'/>");
-                under.Append($"<path d='{d}' stroke='{LiftInk}' stroke-width='{F(1.6f * k)}' fill='none' stroke-linejoin='round'/>");
-                foreach (SP e in new[] { sp[0], sp[sp.Count - 1] })
-                    if (e.Vis)
-                        under.Append($"<circle cx='{F(e.S.x)}' cy='{F(e.S.y)}' r='{F(3.2f * k)}' fill='{LiftInk}' stroke='{Halo}' stroke-width='{F(1.3f * k)}'/>");
-                foreach (SP e in sp)
-                    if (e.Vis)
-                        occ.Add(new List<float3> { new float3(e.S, 2.5f * k) });
+                under.Append($"<path d='{d}' stroke='{Halo}' stroke-width='{F(4.6f * k)}' stroke-opacity='0.75' fill='none' stroke-linecap='butt'/>");
+                under.Append($"<path d='{d}' stroke='{LiftInk}' stroke-width='{F(2.6f * k)}' fill='none' stroke-linecap='butt'/>");
+                for (int i = 0; i < pts.Count; i++)
+                {
+                    if (!pts[i].Vis)
+                        continue;
+                    float2 dir = math.normalizesafe(pts[math.min(i + 1, pts.Count - 1)].S - pts[math.max(i - 1, 0)].S), nrm = new float2(-dir.y, dir.x);
+                    if (pts[i].Tower)
+                    {
+                        float2 t0 = pts[i].S - nrm * 3.2f * k, t1 = pts[i].S + nrm * 3.2f * k;
+                        under.Append($"<path d='M{F(t0.x)} {F(t0.y)}L{F(t1.x)} {F(t1.y)}' stroke='{LiftInk}' stroke-width='{F(1.3f * k)}'/>");
+                    }
+                    else
+                    {
+                        float hs = 2.6f * k;
+                        under.Append($"<rect x='{F(pts[i].S.x - hs)}' y='{F(pts[i].S.y - hs)}' width='{F(2f * hs)}' height='{F(2f * hs)}' fill='{LiftInk}' stroke='{Halo}' stroke-width='{F(1.1f * k)}'/>");
+                    }
+                }
             }
 
             // trail names along the trail, longest first; bowls horizontal over their middle
@@ -370,9 +450,8 @@ namespace PanoramaBatch
                         if (sp[i].Vis && sp[i + 1].Vis)
                             visLen += math.distance(sp[i].S, sp[i + 1].S);
                     float baseNeed = sw + gap + textW;
-                    // a long trail spreads its name (letter-spaced), as map lettering does along long features
-                    float spread = tr.Name.Length < 10 ? 0f : math.clamp((visLen * 0.5f - baseNeed) / math.max(tr.Name.Length, 1), 0f, 0.16f * fs);
-                    foreach (float ls in spread > 0.5f ? new[] { spread, 0f } : new[] { 0f })
+                    // normal tracking (wide letter-spacing reads as single letters at 1024)
+                    foreach (float ls in new[] { 0f })
                     {
                         float need = baseNeed + ls * tr.Name.Length;
                         if (!Window(sp, need, 0.45f, occ, bandR, w, h, out float2 mid, out float ang, out List<float3> band))
@@ -386,34 +465,42 @@ namespace PanoramaBatch
                         break;
                     }
                     if (!placed)
+                        placed = FlatBeside(tr, sp, occ, over, s, sw, gap, textW, fs, bandR, k, w, h);
+                    if (!placed)
                         placed = Disc(tr, sp, occ, over, keyed, k, w, h);
                 }
                 if (!placed && tr.Loop)
                     Disc(tr, Spine(p, r, tr.Pts, true, 6f, 0.5f, false), occ, over, keyed, k, w, h);
             }
 
-            // lift names along the line, beside it
+            // lift names: a small cream pill with a dark red border, flat, beside the line near mid-span (red on red fails on a phone)
             for (int l = 0; l < p.S.Lifts.Count; l++)
             {
                 LiftIn lift = p.S.Lifts[l];
-                List<SP> sp = liftSpines[l];
-                float lfs = fs * 0.95f, need = lift.Name.Length * 0.5f * lfs;
-                foreach (float side in new[] { 1f, -1f })
+                var pts = liftPts[l];
+                float lfs = fs * 0.78f, pw = lift.Name.Length * 0.5f * lfs + 10f * k, ph = lfs + 6f * k;
+                bool done = false;
+                foreach (float tt in new[] { 0.5f, 0.4f, 0.6f, 0.3f, 0.7f, 0.2f, 0.8f })
                 {
-                    var shifted = new List<SP>(sp.Count);
-                    for (int i = 0; i < sp.Count; i++)
-                    {
-                        float2 d = math.normalizesafe(sp[math.min(i + 1, sp.Count - 1)].S - sp[math.max(i - 1, 0)].S);
-                        float2 nrm = new float2(-d.y, d.x) * side * lfs * 0.85f;
-                        shifted.Add(new SP { S = sp[i].S + nrm, Vis = sp[i].Vis, T = sp[i].T });
-                    }
-                    if (!Window(shifted, need, 0.55f, occ, lfs * 0.6f, w, h, out float2 mid, out float ang, out List<float3> band))
+                    float2 at = PointAt(pts, tt, out bool vis, out float2 dir);
+                    if (!vis)
                         continue;
-                    occ.Add(band);
-                    over.Append($"<g transform='translate({F(mid.x)} {F(mid.y)}) rotate({F(ang)})'>");
-                    over.Append(HaloText(0f, lfs * 0.34f, lift.Name, lfs, FontTrail, "700", "italic", LiftInk, 3.2f * k, "middle"));
-                    over.Append("</g>");
-                    break;
+                    float2 nrm = math.normalizesafe(new float2(-dir.y, dir.x));
+                    foreach (float side in new[] { 1f, -1f })
+                    {
+                        // the pill's center pushed off the line far enough that its box clears it
+                        float2 c = at + nrm * side * (math.abs(nrm.x) * pw * 0.5f + math.abs(nrm.y) * ph * 0.5f + 4f * k);
+                        var cand = Occ.Band(c - new float2(pw * 0.5f - ph * 0.5f, 0f), c + new float2(pw * 0.5f - ph * 0.5f, 0f), ph * 0.6f);
+                        if (!occ.Free(cand, w, h))
+                            continue;
+                        occ.Add(cand);
+                        over.Append($"<rect x='{F(c.x - pw * 0.5f)}' y='{F(c.y - ph * 0.5f)}' width='{F(pw)}' height='{F(ph)}' rx='{F(ph * 0.5f)}' fill='{Paper}' fill-opacity='0.95' stroke='{LiftInk}' stroke-width='{F(1f * k)}'/>");
+                        over.Append($"<text x='{F(c.x)}' y='{F(c.y + lfs * 0.35f)}' font-family=\"{FontTrail}\" font-size='{F(lfs)}' font-weight='600' text-anchor='middle' fill='{LiftInk}'>{Esc(lift.Name)}</text>");
+                        done = true;
+                        break;
+                    }
+                    if (done)
+                        break;
                 }
             }
 
@@ -432,14 +519,26 @@ namespace PanoramaBatch
                 float3 s = PanoramaRules.Project(ref ft, ref ct, v, at.x, at.y, best);
                 if (best > float.MinValue)
                     Elevation(over, occ, s.xy, $"Summit {((int)math.round(best)).ToString("N0", CultureInfo.InvariantCulture)} m", fs * 0.85f, k, w, h);
+                // the base: the bottom station with the most other bottom stations within 200 m (where the lifts converge; ties: the lowest)
                 float baseH = float.MaxValue;
                 float2 baseAt = default;
+                int bestN = -1;
                 foreach (Station st in p.Stations)
-                    if (!st.Top && p.F.Height(st.P.x, st.P.y) < baseH)
+                {
+                    if (st.Top)
+                        continue;
+                    int nn = 0;
+                    foreach (Station o in p.Stations)
+                        if (!o.Top && math.distance(o.P, st.P) < 200f)
+                            nn++;
+                    float hh = p.F.Height(st.P.x, st.P.y);
+                    if (nn > bestN || (nn == bestN && hh < baseH))
                     {
-                        baseH = p.F.Height(st.P.x, st.P.y);
+                        bestN = nn;
+                        baseH = hh;
                         baseAt = st.P;
                     }
+                }
                 if (baseH < float.MaxValue)
                 {
                     float3 b = PanoramaRules.Project(ref ft, ref ct, v, baseAt.x, baseAt.y, baseH);
@@ -461,13 +560,14 @@ namespace PanoramaBatch
             fur.Append($"<circle cx='{F(ccx)}' cy='{F(ccy)}' r='{F(cr)}' fill='{Paper}' fill-opacity='0.82' stroke='{Ink}' stroke-opacity='0.5' stroke-width='{F(1f * k)}'/>");
             fur.Append($"<path d='M{F(tip.x)} {F(tip.y)}L{F(ccx + side2.x)} {F(ccy + side2.y)}L{F(tail.x)} {F(tail.y)}Z' fill='{LiftInk}'/>");
             fur.Append($"<path d='M{F(tip.x)} {F(tip.y)}L{F(ccx - side2.x)} {F(ccy - side2.y)}L{F(tail.x)} {F(tail.y)}Z' fill='{Ink}'/>");
-            float2 nPos = new float2(ccx, ccy) + north * (cr + 8f * k);
+            float2 nPos = new float2(ccx, ccy) + north * (cr * 0.95f + 7f * k);
             fur.Append($"<text x='{F(nPos.x)}' y='{F(nPos.y + 4f * k)}' font-family=\"{FontTitle}\" font-size='{F(11f * k)}' font-weight='700' text-anchor='middle' fill='{Ink}' stroke='{Halo}' stroke-width='{F(2.4f * k)}' stroke-opacity='0.8'>N</text>");
             fur.Append($"<text x='{F(nPos.x)}' y='{F(nPos.y + 4f * k)}' font-family=\"{FontTitle}\" font-size='{F(11f * k)}' font-weight='700' text-anchor='middle' fill='{Ink}'>N</text>");
             // the legend
             int rows = trailRows + keyed.Count;
-            float lh = rows * rowH + 14f * k, ly = h - 16f * k - lh;
-            fur.Append($"<rect x='{F(lx0)}' y='{F(ly)}' width='{F(legW)}' height='{F(lh)}' rx='{F(3f * k)}' fill='{Paper}' fill-opacity='0.9' stroke='{Ink}' stroke-opacity='0.5' stroke-width='{F(1f * k)}'/>");
+            float lh = rows * rowH + 14f * k, ly = legTop ? ly0 : h - 16f * k - lh;
+            fur.Append($"<rect x='{F(lx0)}' y='{F(ly)}' width='{F(legW)}' height='{F(lh)}' rx='{F(3f * k)}' fill='{Paper}' fill-opacity='0.9' stroke='{Ink}' stroke-opacity='0.55' stroke-width='{F(1f * k)}'/>");
+            fur.Append($"<rect x='{F(lx0 + 4f * k)}' y='{F(ly + 4f * k)}' width='{F(legW - 8f * k)}' height='{F(lh - 8f * k)}' rx='{F(2f * k)}' fill='none' stroke='{Ink}' stroke-opacity='0.35' stroke-width='{F(0.7f * k)}'/>");
             string[] names = { "Easier", "More difficult", "Most difficult", "Experts only" };
             float lfs2 = 11f * k;
             for (int i = 0; i < 4; i++)
@@ -478,12 +578,16 @@ namespace PanoramaBatch
             }
             {
                 float y = ly + 7f * k + rowH * 4.5f;
-                fur.Append($"<path d='M{F(lx0 + 8f * k)} {F(y)}L{F(lx0 + 25f * k)} {F(y)}' stroke='{LiftInk}' stroke-width='{F(1.6f * k)}'/>");
-                fur.Append($"<circle cx='{F(lx0 + 8f * k)}' cy='{F(y)}' r='{F(2.6f * k)}' fill='{LiftInk}'/><circle cx='{F(lx0 + 25f * k)}' cy='{F(y)}' r='{F(2.6f * k)}' fill='{LiftInk}'/>");
-                fur.Append($"<text x='{F(lx0 + 32f * k)}' y='{F(y + 3.8f * k)}' font-family=\"{FontTrail}\" font-size='{F(lfs2)}' font-style='italic' fill='{Ink}'>Lift</text>");
+                fur.Append($"<path d='M{F(lx0 + 8f * k)} {F(y)}L{F(lx0 + 25f * k)} {F(y)}' stroke='{LiftInk}' stroke-width='{F(2.6f * k)}'/>");
+                fur.Append($"<path d='M{F(lx0 + 16.5f * k)} {F(y - 3.2f * k)}L{F(lx0 + 16.5f * k)} {F(y + 3.2f * k)}' stroke='{LiftInk}' stroke-width='{F(1.3f * k)}'/>");
+                fur.Append($"<rect x='{F(lx0 + 5.4f * k)}' y='{F(y - 2.6f * k)}' width='{F(5.2f * k)}' height='{F(5.2f * k)}' fill='{LiftInk}'/><rect x='{F(lx0 + 22.4f * k)}' y='{F(y - 2.6f * k)}' width='{F(5.2f * k)}' height='{F(5.2f * k)}' fill='{LiftInk}'/>");
+                fur.Append($"<text x='{F(lx0 + 32f * k)}' y='{F(y + 3.8f * k)}' font-family=\"{FontTrail}\" font-size='{F(lfs2)}' fill='{Ink}'>Lift</text>");
                 y += rowH;
-                fur.Append($"<path d='M{F(lx0 + 7f * k)} {F(y)}L{F(lx0 + 12f * k)} {F(y)}M{F(lx0 + 15f * k)} {F(y)}L{F(lx0 + 20f * k)} {F(y)}M{F(lx0 + 23f * k)} {F(y)}L{F(lx0 + 27f * k)} {F(y)}' stroke='#1f5fc8' stroke-width='{F(1.7f * k)}' stroke-linecap='round'/>");
-                fur.Append($"<text x='{F(lx0 + 32f * k)}' y='{F(y + 3.8f * k)}' font-family=\"{FontTrail}\" font-size='{F(lfs2)}' fill='{Ink}'>Trail across open snow</text>");
+                int nTrails = 0;
+                foreach (TrailIn t in p.S.Trails)
+                    nTrails++;
+                string stats = $"{nTrails} trails, {p.S.Lifts.Count} lifts, {((int)math.round(p.HHi - p.HLo)).ToString("N0", CultureInfo.InvariantCulture)} m vertical";
+                fur.Append($"<text x='{F(lx0 + 10f * k)}' y='{F(y + 3.8f * k)}' font-family=\"{FontTrail}\" font-size='{F(lfs2 * 0.92f)}' font-style='italic' fill='{Quiet}'>{Esc(stats)}</text>");
             }
             for (int i = 0; i < keyed.Count; i++)
             {
@@ -499,6 +603,75 @@ namespace PanoramaBatch
             sb.Append(under).Append(over).Append(fur);
             sb.Append("</svg>");
             return sb.ToString();
+        }
+
+        /// <summary>Segment intersection (screen): parameters along each, false if they miss.</summary>
+        private static bool SegHit(float2 a0, float2 a1, float2 b0, float2 b1, out float ta, out float tb)
+        {
+            ta = tb = 0f;
+            float2 da = a1 - a0, db = b1 - b0;
+            float den = da.x * db.y - da.y * db.x;
+            if (math.abs(den) < 1e-6f)
+                return false;
+            float2 o = b0 - a0;
+            ta = (o.x * db.y - o.y * db.x) / den;
+            tb = (o.x * da.y - o.y * da.x) / den;
+            return ta > 0.02f && ta < 0.98f && tb > 0.02f && tb < 0.98f;
+        }
+
+        /// <summary>The point at share <paramref name="t"/> of a polyline's screen length, its visibility and direction.</summary>
+        private static float2 PointAt(List<(float2 S, float Z, bool Vis, bool Tower)> pts, float t, out bool vis, out float2 dir)
+        {
+            float total = 0f;
+            for (int i = 0; i + 1 < pts.Count; i++)
+                total += math.distance(pts[i].S, pts[i + 1].S);
+            float want = t * total, run = 0f;
+            for (int i = 0; i + 1 < pts.Count; i++)
+            {
+                float len = math.distance(pts[i].S, pts[i + 1].S);
+                if (run + len >= want || i + 2 == pts.Count)
+                {
+                    vis = pts[i].Vis && pts[i + 1].Vis;
+                    dir = math.normalizesafe(pts[i + 1].S - pts[i].S);
+                    return math.lerp(pts[i].S, pts[i + 1].S, math.saturate((want - run) / math.max(len, 1e-3f)));
+                }
+                run += len;
+            }
+            vis = false;
+            dir = new float2(1f, 0f);
+            return pts.Count > 0 ? pts[0].S : default;
+        }
+
+        /// <summary>A steep trail's name: flat, beside a visible point of the trail (the middle first), the rating mark on the trail and a
+        /// short leader to the text when it had to move off.</summary>
+        private static bool FlatBeside(TrailIn tr, List<SP> sp, Occ occ, StringBuilder over, float s, float sw, float gap, float textW, float fs,
+            float bandR, float k, int w, int h)
+        {
+            var idx = new List<int>();
+            for (int i = 0; i < sp.Count; i++)
+                if (sp[i].Vis)
+                    idx.Add(i);
+            idx.Sort((a, b) => math.abs(sp[a].T - 0.5f).CompareTo(math.abs(sp[b].T - 0.5f)));
+            foreach (int i in idx)
+            {
+                float2 at = sp[i].S;
+                foreach (float side in new[] { 1f, -1f })
+                {
+                    float off = 9f * k;
+                    float2 t0 = at + new float2(side > 0f ? off : -off - textW, 0f);
+                    var cand = Occ.Band(t0, t0 + new float2(textW, 0f), bandR);
+                    cand.Add(new float3(at, sw * 0.7f));
+                    if (!occ.Free(cand, w, h))
+                        continue;
+                    occ.Add(cand);
+                    float2 lead0 = at + new float2(side * sw * 0.6f, 0f), lead1 = at + new float2(side * (off - 2f * k), 0f);
+                    over.Append($"<path d='M{F(lead0.x)} {F(lead0.y)}L{F(lead1.x)} {F(lead1.y)}' stroke='{Ink}' stroke-width='{F(0.9f * k)}' opacity='0.7'/>");
+                    over.Append(Symbol(tr.Band, at.x, at.y, s, k));
+                    over.Append(HaloText(t0.x, at.y + fs * 0.34f, tr.Name, fs, FontTrail, "600", "normal", Ink, 3.2f * k, "start"));
+                    return true;
+                }
+            }
+            return false;
         }
 
         /// <summary>A numbered disc in the rating color at the first free visible point, keyed to the legend.</summary>
@@ -524,7 +697,7 @@ namespace PanoramaBatch
         private static void Elevation(StringBuilder sb, Occ occ, float2 at, string text, float fs, float k, int w, int h)
         {
             float tw = text.Length * 0.47f * fs;
-            foreach (float2 off in new[] { new float2(9f * k, -6f * k), new float2(-9f * k - tw, -6f * k), new float2(9f * k, 10f * k) })
+            foreach (float2 off in new[] { new float2(9f * k, -6f * k), new float2(-9f * k - tw, -6f * k), new float2(9f * k, 10f * k), new float2(-9f * k - tw, 10f * k), new float2(-tw * 0.5f, 22f * k), new float2(-tw * 0.5f, -16f * k) })
             {
                 float2 a = at + off + new float2(0f, -fs * 0.3f), b = a + new float2(tw, 0f);
                 List<float3> cand = Occ.Band(a, b, fs * 0.6f);
@@ -532,8 +705,8 @@ namespace PanoramaBatch
                     continue;
                 occ.Add(cand);
                 float s = 5f * k;
-                sb.Append($"<path d='M{F(at.x)} {F(at.y - s)}L{F(at.x + s * 0.9f)} {F(at.y + s * 0.6f)}L{F(at.x - s * 0.9f)} {F(at.y + s * 0.6f)}Z' fill='{Ink}' stroke='{Halo}' stroke-width='{F(1.1f * k)}'/>");
-                sb.Append(HaloText(at.x + off.x, at.y + off.y + fs * 0.05f, text, fs, FontTrail, "600", "italic", Ink, 3f * k, "start"));
+                sb.Append($"<path d='M{F(at.x)} {F(at.y - s)}L{F(at.x + s * 0.9f)} {F(at.y + s * 0.6f)}L{F(at.x - s * 0.9f)} {F(at.y + s * 0.6f)}Z' fill='{Quiet}' stroke='{Halo}' stroke-width='{F(1.1f * k)}'/>");
+                sb.Append(HaloText(at.x + off.x, at.y + off.y + fs * 0.05f, text, fs, FontTrail, "400", "italic", Quiet, 3f * k, "start"));
                 return;
             }
         }

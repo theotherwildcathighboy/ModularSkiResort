@@ -68,7 +68,8 @@ namespace PanoramaBatch
         // forest cover over the main grid (TrailMapRules.ForestShares)
         public float CMinX, CMinZ, CCell;
         public int CCells;
-        public float[] Cover, Stand, ConShare;
+        public float[] Cover, Stand, ConShare, RawConifers;
+        public int FillersAdded;
         // the valley floor under the backdrop: the lowest ground within ValleyRadiusM (a separable min filter of the backdrop grid)
         public float[] Valley;
         public const float ValleyRadiusM = 640f;
@@ -76,7 +77,7 @@ namespace PanoramaBatch
         public const float RasterCellM = 2f;
         public const float StationOffsetM = 9f;
         /// <summary>A building frames the view when it stands within this distance (m) of a lift line or a trail edge.</summary>
-        public const float ContentNearM = 120f;
+        public const float ContentNearM = 200f;
 
         public static Prepared Of(Scene s)
         {
@@ -156,8 +157,17 @@ namespace PanoramaBatch
                 foreach (TrailIn tr in S.Trails)
                     for (int i = 0; !near && i < tr.Pts.Length - (tr.Loop ? 0 : 1); i++)
                         near = TrailMapRules.DistanceToSegment(bp, tr.Pts[i], tr.Pts[(i + 1) % tr.Pts.Length]) < ContentNearM + tr.WidthM * 0.5f;
-                if (near)
-                    Add(new ContentPt { P = bp, H = b.H * 1.5f + 6f, Trail = -1 });
+                if (!near)
+                    continue;
+                // the painted footprint's corners (exaggerated as the strokes draw it) and its roof height: a big lodge at the base
+                // must not touch the frame's edge
+                bool lodge = b.Kind == "lodge";
+                float kx = PanoramaRules.BuildingExaggeration(math.max(b.W, b.D), lodge);
+                float a = math.radians(b.AngleDeg);
+                float2 ax = new float2(math.cos(a), -math.sin(a)) * (b.W * kx * 0.5f), az = new float2(math.sin(a), math.cos(a)) * (b.D * kx * 0.5f);
+                float hp = b.H * kx * PanoramaRules.HeightShareOfScale + math.min(b.W, b.D) * kx * 0.42f;
+                foreach (float2 c in new[] { bp - ax - az, bp + ax - az, bp + ax + az, bp - ax + az })
+                    Add(new ContentPt { P = c, H = hp, Trail = -1 });
             }
             HLo = lo;
             HHi = math.max(hi, lo + 100f);
@@ -166,6 +176,7 @@ namespace PanoramaBatch
             BuildRaster();
             SuppressTrees();
             BuildCover();
+            AddFillers();
             BuildValley();
         }
 
@@ -335,29 +346,88 @@ namespace PanoramaBatch
             var shares = new FloatBuf { A = new float[CCells * CCells] };
             var bCounts = new FloatBuf { A = new float[CCells * CCells] };
             var bShares = new FloatBuf { A = new float[CCells * CCells] };
+            var cCounts = new FloatBuf { A = new float[CCells * CCells] };
+            var cShares = new FloatBuf { A = new float[CCells * CCells] };
+            RawConifers = new float[CCells * CCells];
             foreach (TreeRow t in Trees)
             {
                 int cell = TrailMapRules.ForestCellOf(t.X, t.Z, new float2(CMinX, CMinZ), size, CCells);
                 if (cell >= 0 && t.State != PanoramaRules.DeadState)
                 {
-                    counts.A[cell] += t.Broadleaf ? 0.5f : 1f;   // a bare crown shades less; a dead tree adds no stand
-                    bCounts.A[cell] += 1f;   // the stand: every live tree at full weight (the twig mass shows where conifers do not)
+                    if (t.Broadleaf)
+                        counts.A[cell] += 1f;   // broadleaf only (the mass reads it through the conifer share)
+                    bCounts.A[cell] += 1f;   // the stand: every live tree at full weight
+                    if (!t.Broadleaf)
+                    {
+                        cCounts.A[cell] += 1f;
+                        RawConifers[cell] += 1f;
+                    }
                 }
             }
-            TrailMapRules.ForestShares(ref counts, ref shares, CCells, CCell);
+            // ForestShares blurs (ForestBlurM) and leaves the blurred counts in its first argument; the painting reads its own
+            // calibrations from those (MassCover, StandCover), not the trail map's
+            // the mass blurs three times (sigma about 21 m): a painted conifer is drawn larger than its crown, so the mass must reach as
+            // far as the strokes do, and a scatter of clumps must close into one stand
+            for (int pass = 0; pass < PanoramaRules.MassBlurPasses; pass++)
+            {
+                TrailMapRules.ForestShares(ref counts, ref shares, CCells, CCell);
+                TrailMapRules.ForestShares(ref cCounts, ref cShares, CCells, CCell);
+            }
             TrailMapRules.ForestShares(ref bCounts, ref bShares, CCells, CCell);
-            Cover = shares.A;
-            // ForestShares leaves the blurred counts in its first argument: the stand from all live trees at the painting's calibration,
-            // the conifer share from the two weightings (cover counts conifers 1, broadleaves 0.5: n_c / n = 2 C / A - 1)
             float perHa = 10000f / (CCell * CCell);
+            Cover = new float[CCells * CCells];
             Stand = new float[CCells * CCells];
             ConShare = new float[CCells * CCells];
             for (int i = 0; i < Stand.Length; i++)
             {
-                float all = bCounts.A[i], cw = counts.A[i];
-                Stand[i] = PanoramaRules.StandCover(all * perHa);
-                ConShare[i] = all > 1e-4f ? math.saturate(2f * cw / all - 1f) : 0f;
+                float cB = cCounts.A[i], bB = counts.A[i], all = cB + bB;
+                ConShare[i] = all > 1e-4f ? math.saturate(cB / all) : 0f;
+                Cover[i] = PanoramaRules.MassCover(PanoramaRules.MassDensity(cB, bB, ConShare[i]) * perHa);
+                Stand[i] = PanoramaRules.StandCover(bCounts.A[i] * perHa);
             }
+        }
+
+        /// <summary>Filler conifers inside the mass (PanoramaRules.FillerPerHa): stable hash positions per cover cell, never in a
+        /// trail or on a lift line, the scene's median conifer height. Added after the cover grids, so they do not feed them.</summary>
+        private void AddFillers()
+        {
+            var hs = new List<float>();
+            foreach (TreeRow t in Trees)
+                if (!t.Broadleaf && t.State != PanoramaRules.DeadState)
+                    hs.Add(t.HeightM);
+            if (hs.Count == 0)
+                return;
+            hs.Sort();
+            float hMed = hs[hs.Count / 2];
+            float cellHa = CCell * CCell / 10000f;
+            for (int cz = 0; cz < CCells; cz++)
+                for (int cx = 0; cx < CCells; cx++)
+                {
+                    int i = cz * CCells + cx;
+                    float cov = Cover[i];
+                    if (cov < PanoramaRules.FillerFromCover)
+                        continue;
+                    float deficit = PanoramaRules.FillerPerHa * cov * cellHa - RawConifers[i];
+                    int n = (int)math.floor(deficit + PanoramaRules.Hash01((uint)i * 977u + 31u));
+                    for (int k = 0; k < n; k++)
+                    {
+                        float x = CMinX + (cx + PanoramaRules.Hash01((uint)(i * 8 + k) * 131u + 7u)) * CCell;
+                        float z = CMinZ + (cz + PanoramaRules.Hash01((uint)(i * 8 + k) * 197u + 11u)) * CCell;
+                        if (x > S.Main.MaxX || z > S.Main.MaxZ)
+                            continue;
+                        TrailAt(x, z, out float g, out float nat, out float bowl, out _);
+                        if (g + nat + bowl > 0.02f)
+                            continue;
+                        bool onLift = false;
+                        foreach (LiftIn l in S.Lifts)
+                            onLift |= TrailMapRules.DistanceToSegment(new float2(x, z), l.Base, l.Top) < 8f;
+                        if (onLift)
+                            continue;
+                        float hj = hMed * (0.8f + 0.4f * PanoramaRules.Hash01((uint)(i * 8 + k) * 271u + 13u));
+                        Trees.Add(new TreeRow { X = x, Z = z, Y = F.Height(x, z), HeightM = hj, CrownW = hj * 0.4f, State = 2, Broadleaf = false });
+                        FillersAdded++;
+                    }
+                }
         }
 
         public float CoverAt(float x, float z) => GridAt(Cover, x, z);
@@ -391,6 +461,7 @@ namespace PanoramaBatch
         public float[] Img;   // RGB floats
         public float[] Ground;   // the painted ground before strokes (RGB): the look gates measure snow on it
         public float[] SunPx;    // direct light per pixel (PanoramaRules.Direct): sun vs shadow for the gates
+        public float[] SlopePx;  // ground slope per pixel (degrees): rock vs snow for LG-6
         public float[] LitPx, GPx;   // cast-shadow light and groomed coverage per pixel (the swath edge pass)
         public float[] CanopyPx, SparsePx;   // canopy light and stand thinness per pixel (the forest mass pass)
         public int TreesSkipped;     // interior trees the mass carries
@@ -408,7 +479,10 @@ namespace PanoramaBatch
 
     internal static class Renderer
     {
-        public const float TopShare = 0.08f, BottomShare = 0.93f, SideShare = 0.035f;
+        public const float TopShare = 0.10f, BottomShare = 0.93f, SideShare = 0.045f;
+        /// <summary>The summit scan reaches this far (m) to each side of the content: a peak just beside the ski area is the map's
+        /// silhouette hero and stays in the frame.</summary>
+        public const float SummitSideM = 300f;
         /// <summary>The front pitch never exceeds this (degrees): steeper reads as a plan map with a bump; a wide frame letterboxes instead.</summary>
         public const float FrontPitchMaxDeg = 50f;
         /// <summary>A building's painted size (w, d, wall height; m): lodges at LodgeScale, the rest and the lift stations at HutScale.</summary>
@@ -490,13 +564,24 @@ namespace PanoramaBatch
                 uMin = math.min(uMin, PanoramaRules.UpOf(ref ft, ref ct, v, d, g));
                 uMax = math.max(uMax, PanoramaRules.UpOf(ref ft, ref ct, v, d, g + c.H));
             }
-            // the summit behind the content: terrain within the content's lateral range up to KeepM behind it
-            for (int i = 0; i <= 48; i++)
+            // the summit behind the content: terrain within the content's lateral range up to KeepM behind it; a higher top within
+            // SummitSideM beside it widens the frame to keep it
+            float l0 = lMin, l1 = lMax, hTop = p.HHi;
+            for (int i = 0; i <= 64; i++)
                 for (int j = 0; j <= 48; j++)
                 {
-                    float l = math.lerp(lMin, lMax, i / 48f), d = math.lerp(dA, dB + PanoramaRules.KeepM, j / 48f);
+                    float l = math.lerp(l0 - SummitSideM, l1 + SummitSideM, i / 64f), d = math.lerp(dA, dB + PanoramaRules.KeepM, j / 48f);
                     float2 q = PanoramaRules.WorldOf(v, l, d);
-                    uMax = math.max(uMax, PanoramaRules.UpOf(ref ft, ref ct, v, d, f.Height(q.x, q.y)));
+                    float hq = f.Height(q.x, q.y);
+                    bool inside = l >= l0 && l <= l1;
+                    if (!inside && hq <= hTop + 5f)
+                        continue;
+                    uMax = math.max(uMax, PanoramaRules.UpOf(ref ft, ref ct, v, d, hq));
+                    if (!inside)
+                    {
+                        lMin = math.min(lMin, l);
+                        lMax = math.max(lMax, l);
+                    }
                 }
             float span = uMax - uMin;
             uMin -= 0.02f * span;
@@ -855,6 +940,7 @@ namespace PanoramaBatch
             int w = v.Width, h = v.Height;
             r.Img = new float[w * h * 3];
             r.SunPx = new float[w * h];
+            r.SlopePx = new float[w * h];
             r.LitPx = new float[w * h];
             r.GPx = new float[w * h];
             r.CanopyPx = new float[w * h];
@@ -911,6 +997,7 @@ namespace PanoramaBatch
                     float x = r.Wx[i], z = r.Wz[i], hh = r.Wh[i];
                     PanoramaRules.LightSample L = main != null && main.Inside(x, z) && p.F.InMain(x, z) ? main.At(x, z) : back != null ? back.At(x, z) : LightGrid.Default;
                     r.SunPx[i] = PanoramaRules.Direct(L);
+                    r.SlopePx[i] = L.SlopeDeg;
                     r.LitPx[i] = L.Lit;
                     p.TrailAt(x, z, out float g, out float nat, out float bowl, out _);
                     r.GPx[i] = g;
@@ -950,6 +1037,7 @@ namespace PanoramaBatch
                         HeightShare = math.saturate((hh - p.HLo) / range),
                         Cover = cover,
                         Stand = far < 1f ? p.StandAt(x, z) : 0f,
+                        Scallop = PanoramaRules.Noise(x / 12f, z / 12f, 31u) * 0.6f + PanoramaRules.Noise(x / 30f, z / 30f, 32u) * 0.4f,
                         ConiferShare = far < 1f ? p.ConiferShareAt(x, z) : 0f,
                         Groomed = g,
                         Natural = nat,
@@ -1183,13 +1271,8 @@ namespace PanoramaBatch
                             PanoramaRules.PaintSnag(ref img, w, h, it.S.x, it.S.y + 0.5f, hp, sunSide, fog, PanoramaRules.Haze, (uint)it.Index);
                         continue;
                     }
-                    if (t.Broadleaf && p.StandAt(t.X, t.Z) > 0.6f && PanoramaRules.Hash01((uint)it.Index * 53u + 3u) < PanoramaRules.TwigSkip)
-                    {
-                        r.TreesSkipped++;
-                        continue;
-                    }
                     if (t.Broadleaf)
-                        PanoramaRules.PaintBroadleaf(ref img, w, h, it.S.x, it.S.y + 0.5f, hp, math.smoothstep(0.4f, 0.8f, cT), fog, PanoramaRules.Haze, (uint)it.Index);
+                        PanoramaRules.PaintHatch(ref img, w, h, it.S.x, it.S.y + 0.5f, hp, fog, PanoramaRules.Haze, (uint)it.Index);
                     else
                         PanoramaRules.PaintConifer(ref img, w, h, it.S.x, it.S.y + 0.5f, hp, sunSide, share, Canopy(p, light, t.X, t.Z, toSun), interior, fog,
                             PanoramaRules.Haze, (uint)it.Index);
@@ -1211,78 +1294,63 @@ namespace PanoramaBatch
             r.TreesDrawn = drawn;
         }
 
-        /// <summary>Lift lines in the painting: towers TowerM above the ground (capped at TowerCapPx per 1024 px of width), the rope
-        /// sagging between supports (stations and towers), thin and translucent; tower arms across the rope in world space. The readable
-        /// lift line is the label layer's job.</summary>
+        /// <summary>A lift's supports base to top: the two station ends (rope at StationRopeM over the ground) and the towers between
+        /// (TowerM, capped at TowerCapPx per 1024 px), sorted along the line. The painting draws tower stubs at these points, the label
+        /// layer draws the one lift line through their tops, so the two always coincide.</summary>
+        public static List<(float2 P, float G, float Top, bool Tower)> Supports(Prepared p, ViewResult r, int l)
+        {
+            PanoramaRules.View v = r.V;
+            var ct = new FloatBuf { A = r.CTab };
+            var ft = new FloatBuf { A = r.FTab };
+            Field f = p.F;
+            float capPx = PanoramaRules.TowerCapPx * v.Width / 1024f;
+            LiftIn lift = p.S.Lifts[l];
+            float2 dir = math.normalizesafe(lift.Top - lift.Base);
+            float2 a = lift.Base - dir * Prepared.StationOffsetM * 0.4f, b = lift.Top + dir * Prepared.StationOffsetM * 0.4f;
+            float len = math.max(math.distance(a, b), 1f);
+            var list = new List<(float T, (float2 P, float G, float Top, bool Tower) S)>
+            {
+                (0f, (a, f.Height(a.x, a.y), f.Height(a.x, a.y) + StationRopeM, false)),
+                (1f, (b, f.Height(b.x, b.y), f.Height(b.x, b.y) + StationRopeM, false)),
+            };
+            foreach (float2 tw in p.Towers[l])
+            {
+                float t = math.dot(tw - a, b - a) / (len * len);
+                if (t <= 0.01f || t >= 0.99f)
+                    continue;   // an end node at a station
+                float g = f.Height(tw.x, tw.y);
+                float3 sg = PanoramaRules.Project(ref ft, ref ct, v, tw.x, tw.y, g);
+                float pxPerM = math.max(PanoramaRules.Tab(ref ct, v, sg.z, false) * v.Scale, 1e-3f);
+                list.Add((t, (tw, g, g + math.min(PanoramaRules.TowerM, capPx / pxPerM), true)));
+            }
+            list.Sort((x, y) => x.T.CompareTo(y.T));
+            var res = new List<(float2 P, float G, float Top, bool Tower)>(list.Count);
+            foreach (var e in list)
+                res.Add(e.S);
+            return res;
+        }
+
+        public const float StationRopeM = 9f;
+
+        /// <summary>Lift towers in the painting: a steel stub per tower (the rope and the readable lift line are the label layer's, drawn
+        /// once through the same tower tops).</summary>
         private static void LiftLines(Prepared p, ViewResult r)
         {
             PanoramaRules.View v = r.V;
             var img = new ColorBuf { A = r.Img };
             var ft = new FloatBuf { A = r.FTab };
             var ct = new FloatBuf { A = r.CTab };
-            Field f = p.F;
-            const float stationRopeM = 9f, groundClearM = 4f;
-            float capPx = PanoramaRules.TowerCapPx * v.Width / 1024f;
             for (int l = 0; l < p.S.Lifts.Count; l++)
-            {
-                LiftIn lift = p.S.Lifts[l];
-                float2 dir = math.normalizesafe(lift.Top - lift.Base), perp = new float2(-dir.y, dir.x);
-                float2 a = lift.Base - dir * Prepared.StationOffsetM * 0.4f, b = lift.Top + dir * Prepared.StationOffsetM * 0.4f;
-                float len = math.max(math.distance(a, b), 1f);
-                // supports along the line: (t, height), stations at the ends, towers between (sorted by t)
-                var sup = new List<float2> { new float2(0f, f.Height(a.x, a.y) + stationRopeM), new float2(1f, f.Height(b.x, b.y) + stationRopeM) };
-                var towers = new List<(float2 P, float T, float G, float Top)>();
-                foreach (float2 tw in p.Towers[l])
+                foreach (var sp in Supports(p, r, l))
                 {
-                    float t = math.saturate(math.dot(tw - a, b - a) / (len * len));
-                    float g = f.Height(tw.x, tw.y);
-                    float3 sg = PanoramaRules.Project(ref ft, ref ct, v, tw.x, tw.y, g);
-                    float pxPerM = math.max(PanoramaRules.Tab(ref ct, v, sg.z, false) * v.Scale, 1e-3f);
-                    float hM = math.min(PanoramaRules.TowerM, capPx / pxPerM);
-                    sup.Add(new float2(t, g + hM));
-                    towers.Add((tw, t, g, g + hM));
-                }
-                sup.Sort((x, y) => x.x.CompareTo(y.x));
-                int n = math.max(2, (int)math.ceil(len / 3f));
-                float3 prev = default;
-                bool prevVis = false;
-                int seg = 0;
-                for (int i = 0; i <= n; i++)
-                {
-                    float t = i / (float)n;
-                    while (seg < sup.Count - 2 && t > sup[seg + 1].x)
-                        seg++;
-                    float2 s0 = sup[seg], s1 = sup[seg + 1];
-                    float u = math.saturate((t - s0.x) / math.max(s1.x - s0.x, 1e-4f));
-                    float2 q = math.lerp(a, b, t);
-                    float hr = math.max(PanoramaRules.RopeHeight(s0.y, s1.y, (s1.x - s0.x) * len, u), f.Height(q.x, q.y) + groundClearM);
-                    float3 s = PanoramaRules.Project(ref ft, ref ct, v, q.x, q.y, hr);
-                    bool vis = PointVisible(r, s);
-                    if (i > 0 && vis && prevVis)
-                    {
-                        float fog = FogOf(v, s.z);
-                        PanoramaRules.PaintLine(ref img, v.Width, v.Height, prev.xy, s.xy, math.lerp(PanoramaRules.LiftSteel, PanoramaRules.Haze, fog),
-                            PanoramaRules.RopeWidthPx, PanoramaRules.RopeAlpha);
-                    }
-                    prev = s;
-                    prevVis = vis;
-                }
-                foreach (var tw in towers)
-                {
-                    float3 b0 = PanoramaRules.Project(ref ft, ref ct, v, tw.P.x, tw.P.y, tw.G), b1 = PanoramaRules.Project(ref ft, ref ct, v, tw.P.x, tw.P.y, tw.Top);
+                    if (!sp.Tower)
+                        continue;
+                    float3 b0 = PanoramaRules.Project(ref ft, ref ct, v, sp.P.x, sp.P.y, sp.G), b1 = PanoramaRules.Project(ref ft, ref ct, v, sp.P.x, sp.P.y, sp.Top);
                     if (!PointVisible(r, b0))
                         continue;
-                    float fog = FogOf(v, b0.z);
-                    float3 col = math.lerp(PanoramaRules.LiftSteel, PanoramaRules.Haze, fog);
+                    float3 col = math.lerp(PanoramaRules.LiftSteel, PanoramaRules.Haze, FogOf(v, b0.z));
                     PanoramaRules.PaintLine(ref img, v.Width, v.Height, b0.xy, b1.xy, col, 1.2f, 0.9f);
-                    float2 e0 = PanoramaRules.Project(ref ft, ref ct, v, tw.P.x - perp.x * PanoramaRules.TowerArmM, tw.P.y - perp.y * PanoramaRules.TowerArmM, tw.Top).xy;
-                    float2 e1 = PanoramaRules.Project(ref ft, ref ct, v, tw.P.x + perp.x * PanoramaRules.TowerArmM, tw.P.y + perp.y * PanoramaRules.TowerArmM, tw.Top).xy;
-                    float2 mid = b1.xy, half = (e1 - e0) * 0.5f;
-                    if (math.length(half) < 1.2f)
-                        half = math.normalizesafe(half, new float2(1f, 0f)) * 1.2f;   // a readable minimum: the arm never collapses to a dot
-                    PanoramaRules.PaintLine(ref img, v.Width, v.Height, mid - half, mid + half, col, 1f, 0.9f);
                 }
-            }
         }
 
         // ---- output -------------------------------------------------------------------------------------------------------------------
