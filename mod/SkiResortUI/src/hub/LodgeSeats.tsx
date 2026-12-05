@@ -4,7 +4,8 @@
  * the player's name, else the building word, numbered while the area has two of that building), a fill bar of the people inside over the seats,
  * and "{N} of {SEATS}". The header's value is the same over all rows with a known count. Every number is vanilla's own (the lodge's info panel
  * and the district panel), read by C# inside the lunch share job. The tooltip: share full, skiers at lunch and other visitors, the fullest moment
- * of the resort day, visitors per month, the over-full facts and, on a roadless lodge, why no skier sits there. A line whose number is -1 is
+ * of the resort day, visitors per month, the over-full facts and, on a roadless lodge, whether skiers lunch there (1.1 T351b, contract 82: a lift
+ * station within reach, no station, or the lunch break off in Options; the header tip names that switch). A line whose number is -1 is
  * skipped. A row click flies to the lodge. Over full is a full bar, the value says it. Unknown people inside: "–" and an empty track.
  * Panel file (gate R11): GuestsView subscribes lodgeSeats$ and hands this its rows. The pure rules (bar parts, share, which tooltip lines) are hubRules.seat*.
  */
@@ -14,7 +15,7 @@ import { FOCUS_DISABLED } from "cs2/input";
 import { hubTriggers } from "../bindings";
 import type { BuildItemId, LodgeSeatRow, ResortLive } from "../bindings";
 import type { Translate } from "../l10n";
-import { seatBarParts, seatOthers, seatPercent, seatTipParts, seatTotals, todaySummer } from "./hubRules";
+import { LUNCH_LINK_M, seatBarParts, seatOthers, seatPercent, seatTipParts, seatTotals, seatsLunchOff, todaySummer } from "./hubRules";
 import { HUB_FMT, HUB_LOC, LODGE_BUILDING } from "./hubText";
 import { FlexBar, LocText, StableWidth, Tip, TipLines, cx, numArg } from "./parts";
 import { clockText } from "./trailMapRules";
@@ -37,18 +38,22 @@ function rowTip(r: LodgeSeatRow, twelve: boolean, t: Translate): JSX.Element {
       r.name !== "" && <LocText key="n" entry={HUB_FMT.guestsRowCarSpaces} args={{ NAME: r.name }} />,
       p.full && <LocText key="f" entry={HUB_FMT.seatsFull} args={{ PCT: numArg(pct, Unit.Percentage) }} />,
       p.split && <LocText key="s" entry={HUB_FMT.seatsSplit} args={{ SKIERS: numArg(r.skiers, Unit.Integer), OTHERS: numArg(seatOthers(r), Unit.Integer) }} />,
+      p.lunches && <LocText key="l" entry={HUB_FMT.seatsLunches} args={{ N: numArg(r.lunches, Unit.Integer) }} />,
       p.fullest && <LocText key="u" entry={HUB_FMT.seatsFullest} args={{ N: numArg(r.fullest, Unit.Integer), TIME: clockText(r.fullestMin, twelve) ?? DASH }} />,
       p.sinceLoad && t(HUB_LOC.skiersNoteSinceLoad),
       p.perMonth && <LocText key="m" entry={HUB_FMT.seatsPerMonth} args={{ N: numArg(r.perMonth, Unit.Integer) }} />,
       p.overFull && t(HUB_LOC.seatsTipOverFull),
       p.lever && t(HUB_LOC.seatsTipLever),
       p.noArrivals && t(HUB_LOC.seatsTipNoArrivals),
+      p.noArrivalsOff && t(HUB_LOC.seatsTipNoArrivalsOff),
+      p.noLink && <LocText key="nl" entry={HUB_FMT.seatsNoLink} args={{ DIST: numArg(LUNCH_LINK_M, Unit.Length) }} />,
+      p.lunchLever && <LocText key="ll" entry={HUB_FMT.seatsLunchLever} args={{ DIST: numArg(LUNCH_LINK_M, Unit.Length) }} />,
     ]} />
   );
 }
 
 /* The row's name: the player's name (a plain string argument, gate R19), else the building word, numbered while the area has two of it. */
-function rowName(r: LodgeSeatRow, t: Translate): JSX.Element | string {
+export function rowName(r: LodgeSeatRow, t: Translate): JSX.Element | string {
   const building = LODGE_BUILDING[r.item as BuildItemId];
   if (r.name !== "") return r.name;
   if (!building) return DASH;
@@ -81,7 +86,7 @@ export function LodgeSeats({ rows, l, t }: { rows: readonly LodgeSeatRow[]; l: R
   const valueSamples = [<LocText key="w" entry={HUB_FMT.seatsOf} args={{ N: "000", SEATS: "000" }} />];
   return (
     <Fold view="guests" id="seats" header label={t(HUB_LOC.guestsGroupSeats)}
-      tip={<TipLines lines={[t(HUB_LOC.guestsTipSeatsAll), todaySummer(l) && t(HUB_LOC.seatsTipSummer)]} />}
+      tip={<TipLines lines={[t(HUB_LOC.guestsTipSeatsAll), todaySummer(l) && t(HUB_LOC.seatsTipSummer), seatsLunchOff(rows) && t(HUB_LOC.seatsTipLunchOff)]} />}
       value={total.inside < 0 ? DASH : ofText(total.inside, total.seats)}>
       {rows.map((r) => <SeatRow key={`${r.lodge.index}:${r.lodge.version}`} r={r} twelve={twelve} valueSamples={valueSamples} t={t} />)}
     </Fold>

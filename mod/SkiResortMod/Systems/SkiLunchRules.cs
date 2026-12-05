@@ -1,0 +1,401 @@
+// Pure rules of the skier lunch break (1.1 T351a, docs/research/1.1/T351-DESIGN.md, owner calls 1-8 of DECISIONS 797).
+// Around midday a day skier in custody that reaches a lift station (a top unload, or its arrival in a base's line) may go to a lodge
+// linked to that station. It sits hidden on the lodge's lunch seat (SkiCustodyVehicle kind 7, the DeckSeat row of the custody matrix),
+// and SkiDayLunchShareSystem lists its citizen in the lodge's LocationVisitor buffer while it eats. After the stay it skis off the top or
+// walks back into the base's line. SkiRiderSystem.Lunch.cs applies these rules; SkiDayLunchShareSystem applies LunchBufferRule.
+//   link     Links: an own lodge (known tier, not a depot, not merged) within LinkM (xz) of a lift station of the same ski area, at most
+//            ClimbM above it (skiers do not climb in boots; a lodge below is fine).
+//   timing   IsTaker (600 permille of the day skiers, stable per citizen or party and day), HungryMinute (a triangular draw 11:15-13:15,
+//            mode 12:15), LastStartMinute 13:45, StayFrames (30-50 game minutes), MayLunch (the day guard: the lunch and one ride
+//            end by the deadline), once a day.
+//   seats    HasRoom: a lunch starts only when the lodge has a seat for the whole party (the others inside at the last job pass + our
+//            lunchers + the seats a party memo still holds). PickLodge: the nearest linked lodge with room, ties by entity index.
+//   party    one decision per party (its key's hash); the memo holds MemoFrames; a member joins with the same end (JoinMemo).
+//   end      EndRoute: ski off the top, back into the base's line, another lift's line, home, or a release (not a day rider).
+//   off      Gate: off (the Options switch, or an exception) ends every lunch, holds no memo and decides nothing (T350-OFF pattern).
+//   buffer   LunchBufferRule.Classify: one rule per LocationVisitor entry of our lodges (design section 5.1).
+// Pure file: System and Unity.Mathematics only (LiftBatch LunchTests LU-1..LU-8 and ResortBatch LunchBufferTests link it).
+
+using System.Collections.Generic;
+using Unity.Mathematics;
+
+namespace SkiResortMod.Systems
+{
+    /// <summary>Where a lunch ends (EndRoute).</summary>
+    public enum LunchEndRoute : byte
+    {
+        SkiOff = 0,     // a top lodge: to the ski-out point, then the top handoff (a ski carrier), else the hidden lap
+        BaseLine = 1,   // a base lodge: into that base's line after the walk back
+        OtherLine = 2,  // the linked lift is gone, closed or out of its hours: the line of the nearest open lift after the walk
+        Home = 3,       // past the deadline, the party leaves, or no lift takes riders: the way home (released at the home lodge)
+        Release = 4,    // not a day rider (an adopted stray): released at the lift's base walk lanes
+    }
+
+    /// <summary>What the lunch job does with one LocationVisitor entry of our lodges (LunchBufferRule.Classify).</summary>
+    public enum LunchBufferAct : byte
+    {
+        KeepLunch = 0,      // a skier at lunch here (in custody, on the lunch seat)
+        KeepSkier = 1,      // a claimed skier really inside (outside custody): its lunch clock (on) or the 1.0.5 flat share (off) keeps it
+        KeepTown = 2,       // a town visitor: vanilla's
+        RemoveSkier = 3,    // a claimed skier inside that is not at lunch (on) or not in the 1.0.5 share (off)
+        RemoveStale = 4,    // (on only) a foreign entry by vanilla's own rule: the citizen is gone, or inside another building
+        RemoveEnded = 5,    // (critique M2/M3) an entry the mod made whose lunch is over (both modes): the mod removes its own entries
+    }
+
+    /// <summary>One member of a party at a lunch decision (SkiLunchRules.PartySeats, critique H1).</summary>
+    public struct LunchMemberIn
+    {
+        public bool InCustody;   // in the custody table or on a ski carrier of ours
+        public bool Lunched;     // lunched today, or at lunch now
+        public bool GoingHome;   // Leaving or HomeWait
+        public bool CanCome;     // can reach this decision's lodge with the party: at this station, on this lift's carriers, or near
+
+        public LunchMemberIn(bool inCustody, bool lunched, bool goingHome, bool canCome)
+        {
+            InCustody = inCustody;
+            Lunched = lunched;
+            GoingHome = goingHome;
+            CanCome = canCome;
+        }
+    }
+
+    /// <summary>One lodge as the link rule sees it.</summary>
+    public struct LunchLodgeIn
+    {
+        public float3 Pos;
+        public int Area;       // the ski area (its sign's index); < 0 = not known
+        public bool Eligible;  // a known tier, not a depot, not merged
+        public int Key;        // its entity index (ties)
+
+        public LunchLodgeIn(float3 pos, int area, bool eligible, int key)
+        {
+            Pos = pos;
+            Area = area;
+            Eligible = eligible;
+            Key = key;
+        }
+    }
+
+    /// <summary>One lift station (base or top) as the link rule sees it.</summary>
+    public struct LunchStationIn
+    {
+        public float3 Pos;
+        public int Area;       // < 0 = not known
+
+        public LunchStationIn(float3 pos, int area)
+        {
+            Pos = pos;
+            Area = area;
+        }
+    }
+
+    /// <summary>One link: lodge index, station index, the flat distance.</summary>
+    public struct LunchLink
+    {
+        public int Lodge, Station;
+        public float DistM;
+
+        public LunchLink(int lodge, int station, float distM)
+        {
+            Lodge = lodge;
+            Station = station;
+            DistM = distM;
+        }
+    }
+
+    /// <summary>A linked lodge seen from one station at a decision (PickLodge).</summary>
+    public struct LunchCandidate
+    {
+        public int Key;        // the lodge's entity index (ties)
+        public float DistM;
+        public int Seats;      // the lodge's seats (vanilla capacity); <= 0 = not known: no lunch there
+        public int Others;     // people inside at the last job pass that are not our lunch skiers (town visitors, clock skiers)
+        public int Ours;       // our lunch skiers there now (walking in or eating)
+        public int Reserved;   // seats a party memo still holds there
+
+        public LunchCandidate(int key, float distM, int seats, int others, int ours, int reserved)
+        {
+            Key = key;
+            DistM = distM;
+            Seats = seats;
+            Others = others;
+            Ours = ours;
+            Reserved = reserved;
+        }
+    }
+
+    public static class SkiLunchRules
+    {
+        /// <summary>A lodge links to a lift station within this flat distance (meters; about 2 minutes on foot; owner call 2).</summary>
+        public const float LinkM = 200f;
+
+        /// <summary>A lodge links only when it stands at most this much above the station (meters; owner call 2).</summary>
+        public const float ClimbM = 25f;
+
+        /// <summary>The share of day skiers that take lunch (permille; owner call 3).</summary>
+        public const int TakerPermille = 600;
+
+        /// <summary>The hungry window: a triangular draw from HungryFromMinute to HungryToMinute, mode in the middle (11:15, 13:15, 12:15).</summary>
+        public const int HungryFromMinute = 11 * 60 + 15, HungryToMinute = 13 * 60 + 15;
+
+        /// <summary>No lunch starts after 13:45: a skier that found no seat by then skips lunch.</summary>
+        public const int LastStartMinute = 13 * 60 + 45;
+
+        /// <summary>The stay: 30 to 50 game minutes (stable per hash).</summary>
+        public const int StayMinMinutes = 30, StayMaxMinutes = 50;
+
+        /// <summary>Simulation frames per game minute (262,144 a day, TimeSystem.kTicksPerDay).</summary>
+        public const double FramesPerMinute = 262144.0 / 1440.0;
+
+        /// <summary>Every custody state needs an end: a lunch rider still seated after this long (two game hours) takes the end path.</summary>
+        public const uint LunchMaxFrames = 21846u;
+
+        /// <summary>A party's lunch decision holds for its other members this long (= SkiPartyRules.CacheFrames; LiftBatch LU-7 pins it).</summary>
+        public const uint MemoFrames = 4096u;
+
+        /// <summary>A member that would sit less than this before the party's end frame does not join (ten game minutes).</summary>
+        public const uint MinJoinFrames = 1820u;
+
+        /// <summary>A top lunch ends at a ski-out point this far from the top station toward the lodge (meters), so the glide onto the run
+        /// stays short (design risk R4).</summary>
+        public const float SkiOutM = 15f;
+
+        /// <summary>Walking pace (m/s, SkiLiftDayRules.WalkMps) and simulation frames per second, mirrored so this file stays pure.</summary>
+        public const float WalkMps = 1.67f;
+        public const int FramesPerSecond = 60;
+
+        private const uint SaltTaker = 0x51A7u, SaltHungry1 = 0x4B1Du, SaltHungry2 = 0x77E3u, SaltStay = 0x2C91u;
+
+        /// <summary>Wrap-safe a >= b (uint simulation frames).</summary>
+        public static bool AtOrAfter(uint a, uint b) => (int)(a - b) >= 0;
+
+        /// <summary>The hidden walk of <paramref name="distanceM"/> meters in simulation frames (SkiLiftDayRules.WalkFrames).</summary>
+        public static uint WalkFrames(float distanceM) =>
+            distanceM <= 0f || float.IsNaN(distanceM) ? 0u : (uint)math.ceil(distanceM / WalkMps * FramesPerSecond);
+
+        // ------------------------------------------------------------ timing
+
+        /// <summary>The stable hash of one skier (citizen index and version) or one party (its key, version -1) on one day. math.hash of an
+        /// int4 is a linear sum (no avalanche), so two salts of one skier differed by a constant and the two hungry draws moved together
+        /// (LiftBatch LU-1 caught a flat "triangle"); the murmur3 finalizer mixes it.</summary>
+        public static uint Hash(int index, int version, int day, uint salt)
+        {
+            uint h = math.hash(new int4(index, version, day, (int)salt));
+            h ^= h >> 16;
+            h = unchecked(h * 0x85EBCA6Bu);
+            h ^= h >> 13;
+            h = unchecked(h * 0xC2B2AE35u);
+            h ^= h >> 16;
+            return h;
+        }
+
+        /// <summary>This skier (or party) takes lunch today: hash mod 1000 below TakerPermille.</summary>
+        public static bool IsTaker(int index, int version, int day) => Hash(index, version, day, SaltTaker) % 1000u < (uint)TakerPermille;
+
+        /// <summary>The minute of the day this skier (or party) gets hungry: the sum of two uniform draws over the window, so a triangle
+        /// from HungryFromMinute to HungryToMinute with its mode in the middle.</summary>
+        public static int HungryMinute(int index, int version, int day)
+        {
+            int half = (HungryToMinute - HungryFromMinute) / 2;   // 60
+            uint a = Hash(index, version, day, SaltHungry1) % (uint)(half + 1);
+            uint b = Hash(index, version, day, SaltHungry2) % (uint)(half + 1);
+            return HungryFromMinute + (int)a + (int)b;
+        }
+
+        /// <summary>The stay in game minutes (StayMinMinutes..StayMaxMinutes), stable per hash.</summary>
+        public static int StayMinutes(int index, int version, int day) =>
+            StayMinMinutes + (int)(Hash(index, version, day, SaltStay) % (uint)(StayMaxMinutes - StayMinMinutes + 1));
+
+        /// <summary>A stay in simulation frames (30 min = 5,461, 50 min = 9,102).</summary>
+        public static uint StayFrames(int stayMinutes) => (uint)math.round(stayMinutes * FramesPerMinute);
+
+        /// <summary>The day guard and the window: hungry by now, not past LastStartMinute, not lunched today, and the walk there, the stay,
+        /// the walk back and one ride end at or before <paramref name="deadline"/>.</summary>
+        public static bool MayLunch(uint now, int minuteOfDay, int hungryMinute, bool lunchedToday, uint walkFrames, uint stayFrames,
+                                    uint rideFrames, uint deadline)
+        {
+            if (lunchedToday || minuteOfDay < hungryMinute || minuteOfDay > LastStartMinute)
+                return false;
+            uint done = now + walkFrames + stayFrames + walkFrames + rideFrames;
+            return AtOrAfter(deadline, done);
+        }
+
+        /// <summary>A claimed skier outside custody (sitting in a road lodge) is at lunch now by the same clock as a custody skier: a taker,
+        /// from its hungry minute for its stay (design section 5.1, owner call 6).</summary>
+        public static bool ClockAtLunch(int index, int version, int day, int minuteOfDay)
+        {
+            if (!IsTaker(index, version, day))
+                return false;
+            int from = HungryMinute(index, version, day);
+            return minuteOfDay >= from && minuteOfDay < from + StayMinutes(index, version, day);
+        }
+
+        // ------------------------------------------------------------ links and seats
+
+        /// <summary>Every (lodge, station) pair that links: an eligible lodge and a station of the same known area, within LinkM flat, the
+        /// lodge at most ClimbM above the station. A lodge may link to several stations and a station to several lodges. Into
+        /// <paramref name="links"/> (cleared first), lodge-major order.</summary>
+        public static void Links(IReadOnlyList<LunchLodgeIn> lodges, IReadOnlyList<LunchStationIn> stations, List<LunchLink> links)
+        {
+            links.Clear();
+            for (int l = 0; l < lodges.Count; l++)
+            {
+                LunchLodgeIn lo = lodges[l];
+                if (!lo.Eligible || lo.Area < 0)
+                    continue;
+                for (int s = 0; s < stations.Count; s++)
+                {
+                    LunchStationIn st = stations[s];
+                    if (st.Area != lo.Area)
+                        continue;
+                    float d = math.distance(lo.Pos.xz, st.Pos.xz);
+                    if (!(d <= LinkM) || lo.Pos.y - st.Pos.y > ClimbM)
+                        continue;
+                    links.Add(new LunchLink(l, s, d));
+                }
+            }
+        }
+
+        /// <summary>The lodge has a seat for a party of <paramref name="party"/>: known seats, and the others inside + our lunchers + the
+        /// seats a memo holds + the party fit.</summary>
+        public static bool HasRoom(int seats, int others, int ours, int reserved, int party) =>
+            seats > 0 && math.max(0, others) + math.max(0, ours) + math.max(0, reserved) + math.max(1, party) <= seats;
+
+        /// <summary>The nearest candidate with room for the party (HasRoom), ties by the lower entity index; -1 when none.</summary>
+        public static int PickLodge(IReadOnlyList<LunchCandidate> candidates, int party)
+        {
+            int best = -1;
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                LunchCandidate c = candidates[i];
+                if (!HasRoom(c.Seats, c.Others, c.Ours, c.Reserved, party))
+                    continue;
+                if (best < 0 || c.DistM < candidates[best].DistM || (c.DistM == candidates[best].DistM && c.Key < candidates[best].Key))
+                    best = i;
+            }
+            return best;
+        }
+
+        // ------------------------------------------------------------ party memo
+
+        /// <summary>A party's lunch decision made at <paramref name="decidedAt"/> still holds (wrap-safe, MemoFrames).</summary>
+        public static bool MemoHolds(uint decidedAt, uint now) => (int)(now - decidedAt) >= 0 && (int)(now - decidedAt) < (int)MemoFrames;
+
+        /// <summary>The seats a party lunch needs (critique H1): the members that still need lunch (in custody, not lunched today, not going
+        /// home) and can come. <paramref name="together"/>: every member that needs lunch can come. The caller decides only when together
+        /// (critique M1: a family lunches as one or not at all, so lunch splits no family). At least 1 (the decider).</summary>
+        public static int PartySeats(IReadOnlyList<LunchMemberIn> members, out bool together)
+        {
+            int n = 0;
+            together = true;
+            for (int i = 0; i < members.Count; i++)
+            {
+                LunchMemberIn m = members[i];
+                if (!m.InCustody || m.Lunched || m.GoingHome)
+                    continue;
+                if (m.CanCome)
+                    n++;
+                else
+                    together = false;
+            }
+            return math.max(1, n);
+        }
+
+        /// <summary>A member may join its party's lunch only when the party's end, its walk back and one ride end at or before its own
+        /// deadline (critique M4: the day guard of a joiner).</summary>
+        public static bool JoinGuard(uint end, uint walkBackFrames, uint rideFrames, uint deadline) =>
+            AtOrAfter(deadline, end + walkBackFrames + rideFrames);
+
+        /// <summary>A member arriving at the lodge at <paramref name="arriveAt"/> joins its party's lunch that ends at <paramref name="end"/>
+        /// only when it sits at least MinJoinFrames.</summary>
+        public static bool JoinMemo(uint arriveAt, uint end) => AtOrAfter(end, arriveAt + MinJoinFrames);
+
+        // ------------------------------------------------------------ the end
+
+        /// <summary>Where a lunch ends. <paramref name="day"/>: a day rider. <paramref name="top"/>: it came from a top station (and the end
+        /// is not forced: the seat or lodge gone, an adopted lunch). <paramref name="stationUsable"/>: that station stands and its lift
+        /// takes riders (a top: its lift is known; a base: it accepts riders and is not closed). <paramref name="pastDeadline"/>: the day's
+        /// deadline passed or the party leaves. <paramref name="otherLift"/>: another lift in reach takes riders.</summary>
+        public static LunchEndRoute EndRoute(bool day, bool top, bool stationUsable, bool pastDeadline, bool otherLift)
+        {
+            if (!day)
+                return LunchEndRoute.Release;
+            if (pastDeadline)
+                return LunchEndRoute.Home;
+            if (stationUsable)
+                return top ? LunchEndRoute.SkiOff : LunchEndRoute.BaseLine;
+            return otherLift ? LunchEndRoute.OtherLine : LunchEndRoute.Home;
+        }
+
+        /// <summary>The ski-out point: <paramref name="skiOutM"/> from the top station toward the lodge (the lodge itself when nearer), on
+        /// the station's height (the caller drops it on the terrain).</summary>
+        public static float3 SkiOutPoint(float3 top, float3 lodge, float skiOutM = SkiOutM)
+        {
+            float2 d = lodge.xz - top.xz;
+            float len = math.length(d);
+            if (len <= skiOutM || len < 1e-3f)
+                return new float3(lodge.x, top.y, lodge.z);
+            float2 p = top.xz + d / len * skiOutM;
+            return new float3(p.x, top.y, p.y);
+        }
+
+        // ------------------------------------------------------------ the gate (Options switch, exception)
+
+        /// <summary>A new lunch may start: the feature is on and has not failed this load.</summary>
+        public static bool MayDecide(bool on, bool failed) => on && !failed;
+
+        /// <summary>A lunch in custody ends now: the feature is off or failed (the drain), it was adopted from a save (lunch over at a load),
+        /// its end frame passed, the watchdog (LunchMaxFrames since it sat down), or (critique M4) its own deadline passed.</summary>
+        public static bool MustEnd(bool on, bool failed, bool adopted, uint now, uint end, uint seatedAt, bool pastDeadline = false) =>
+            !MayDecide(on, failed) || adopted || pastDeadline || AtOrAfter(now, end) || (int)(now - seatedAt) >= (int)LunchMaxFrames;
+
+        /// <summary>A party memo is kept only while the feature is on.</summary>
+        public static bool KeepMemo(bool on, bool failed) => MayDecide(on, failed);
+    }
+
+    /// <summary>The lunch job's rule per LocationVisitor entry of our lodges (design section 5.1). SkiDayLunchShareSystem is the only writer of
+    /// these buffers (gate LUNCHWRITE in tools/check-custody.js).</summary>
+    public static class LunchBufferRule
+    {
+        /// <summary>One entry. <paramref name="on"/>: the lunch break is on. <paramref name="lunchingHere"/>: its citizen is at lunch at this
+        /// lodge (in custody). <paramref name="ours"/>: the mod made this entry (a lunch added this load, or one just ended or adopted).
+        /// <paramref name="citizenExists"/>: the citizen still has its Citizen component. <paramref name="hasBuilding"/>: it has a
+        /// CurrentBuilding, <paramref name="inside"/>: that is this lodge. <paramref name="claimed"/>: a claimed day skier.
+        /// <paramref name="clockAtLunch"/>: its lunch clock says "at lunch" (SkiLunchRules.ClockAtLunch). <paramref name="flatKeep"/>: the
+        /// 1.0.5 flat share keeps it (SkiDayRules.LunchKeep).
+        /// Critique M2: the mod removes its own entries in both modes. A foreign entry goes only by vanilla's own rule (citizen gone, or
+        /// inside another building), only while on. An entry with no CurrentBuilding stays (vanilla's load cleanup keeps it too). Off, a
+        /// foreign entry gets exactly the 1.0.5 rule (ResortBatch LB-3, LB-8).</summary>
+        public static LunchBufferAct Classify(bool on, bool lunchingHere, bool ours, bool citizenExists, bool hasBuilding, bool inside,
+                                              bool claimed, bool clockAtLunch, bool flatKeep)
+        {
+            if (on && lunchingHere && citizenExists)
+                return LunchBufferAct.KeepLunch;
+            if (ours)
+                return LunchBufferAct.RemoveEnded;
+            if (on && (!citizenExists || (hasBuilding && !inside)))
+                return LunchBufferAct.RemoveStale;
+            if (claimed)
+                return (on ? clockAtLunch : flatKeep) ? LunchBufferAct.KeepSkier : LunchBufferAct.RemoveSkier;
+            return LunchBufferAct.KeepTown;
+        }
+
+        /// <summary>Whether an act removes the entry.</summary>
+        public static bool Removes(LunchBufferAct act) =>
+            act == LunchBufferAct.RemoveSkier || act == LunchBufferAct.RemoveStale || act == LunchBufferAct.RemoveEnded;
+
+        /// <summary>A lunch skier not in the buffer is added once per stay: <paramref name="addedStay"/> is the stay it was last added for
+        /// (0 = never), <paramref name="stay"/> this stay. An entry vanilla removed during the stay is not added again (R9 SIM report H).</summary>
+        public static bool AddLunch(bool on, bool present, uint addedStay, uint stay) => on && !present && addedStay != stay;
+
+        /// <summary>A claimed skier inside a lodge that its rule keeps (<paramref name="keep"/>: its lunch clock when the lunch break is on,
+        /// the 1.0.5 flat share in the restore pass) and that is not listed is listed again (no counter bump: vanilla counted its arrival),
+        /// only while the lodge has a free seat. The job asks this while on, and once in the first off pass after an on pass (RestorePass):
+        /// that brings the 1.0.5 share back after the switch. Off all along, it is never asked: off is the 1.0.5 job (LB-7).</summary>
+        public static bool AddBack(bool inside, bool present, bool lunchingAnywhere, bool keep, int listed, int seats) =>
+            inside && !present && !lunchingAnywhere && keep && seats > 0 && listed < seats;
+
+        /// <summary>The job adds back this pass: while on, and in the first off pass after an on pass (the 1.0.5 share restored once).</summary>
+        public static bool AddsBack(bool on, bool lastPassOn) => on || lastPassOn;
+    }
+}

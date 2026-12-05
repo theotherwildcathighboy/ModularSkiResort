@@ -295,7 +295,15 @@ namespace SkiResortMod.Systems
                 return MemberPlace.ReadyHere;
             if (m_Riders.TryGetValue(m, out Rider mr))
             {
-                bool onLift = mr.State == CustodyState.Chair || mr.State == CustodyState.DeckSeat;
+                if (mr.State == CustodyState.DeckSeat)
+                {
+                    // T351a: at lunch (SkiPartyRules AtLunch, GateAct.Ignore): it holds nobody up and is never dropped. A family lunches as
+                    // one (SkiLunchRules.PartySeats: the decision waits until every member that needs lunch can come), so a member at lunch
+                    // seen from a gate is rare. A member the family lunch counted on and that did not come left the party at that point
+                    // (SkiRiderSystem.Lunch.cs LunchSplit, lunchSplits), so the return gate finds no member a lap away for a lunch reason.
+                    return SkiPartyRules.PlaceOf(false, true, mr.Leaving || mr.HomeWait, false, false, false, 0f, false, atLunch: true);
+                }
+                bool onLift = mr.State == CustodyState.Chair;
                 bool here = mr.Host == baseStation && (mr.State == CustodyState.Line || mr.State == CustodyState.Holding);
                 bool liftReach = onLift && !mr.Leaving && !mr.HomeWait && LiftReach(mr, baseStation, now);
                 return SkiPartyRules.PlaceOf(false, true, mr.Leaving || mr.HomeWait, onLift, here, false, 0f, liftReach);
@@ -459,7 +467,7 @@ namespace SkiResortMod.Systems
             {
                 if (mr.Leaving || mr.HomeWait)
                     return uint.MaxValue;
-                if (mr.State == CustodyState.Chair || mr.State == CustodyState.DeckSeat)
+                if (mr.State == CustodyState.Chair)
                 {
                     if (!m_BaseLoop.TryGetValue(mr.Host, out int l))
                         return uint.MaxValue;
@@ -545,6 +553,8 @@ namespace SkiResortMod.Systems
                             waiting++;
                         else if (mr.Leaving)
                             continue;   // walking home on its own (its deadline): not waited for
+                        else if (mr.State == CustodyState.DeckSeat)
+                            continue;   // T351a (critique L4): at lunch, not waited for; its lunch ends home (the party goes home)
                         else if (mr.Host == p.HomeBase && mr.State == CustodyState.Line && SkiLiftDayRules.AtOrAfter(now, mr.ReadyAt))
                         {
                             mr.HomeWait = true;   // in this line: it joins the way home

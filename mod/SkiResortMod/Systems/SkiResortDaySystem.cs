@@ -9,6 +9,7 @@
 //               SkiCarrierSystem.Finish        -> NoteRunDone  (the drop of the run just finished: "vertical skied")
 //               SkiCarrierSystem.ApplyPractice -> NoteLevelUp  (a practice day moved a resident up a level)
 //               SkiRiderSystem.BoardFrom       -> NoteBoarded  (boardings at a base station and the longest observed wait)
+//               SkiRiderSystem.SeatLunch       -> NoteLunch    (T351b: lunches per area and lodge, the lodge's most at once)
 //               SkiLiftTicketSystem.ApplyResults / ApplyAbility -> NoteLessons / NoteLevelUp
 //   Areas     a station -> sign map from SkiResortAttractivenessSystem's lift views (re-copied when its recompute count moves); a run's
 //             area from its score view; a citizen's area today from its first handoff or lesson (level-ups land there).
@@ -290,6 +291,37 @@ namespace SkiResortMod.Systems
             {
                 m_InHook = false;
                 Hook(t0, nameof(NoteBoarded));
+            }
+        }
+
+        /// <summary>SkiRiderSystem.SeatLunch (T351b): one lunch skier started its lunch at <paramref name="lodge"/>, from <paramref name="station"/> (a lift
+        /// station of the same ski area: the lodge is linked to it). <paramref name="atOnce"/> = the skiers eating at that lodge now, this one
+        /// included. Fields only, no log line: the "day ended" line carries the total.</summary>
+        internal void NoteLunch(Entity lodge, Entity station, int atOnce)
+        {
+            if (!m_Armed || m_Disabled || !m_DayKnown || lodge == Entity.Null)
+                return;
+            long t0 = Stopwatch.GetTimestamp();
+            m_InHook = true;   // T349: no log line, no chirp offer inside a hook (SkiResortDaySystem.Notes.cs)
+            try
+            {
+                EnsureDay();
+                if (!m_StationSign.TryGetValue(station, out Entity sign) || !m_Areas.TryGetValue(sign, out SkiDayArea area))
+                {
+                    m_Unmapped++;
+                    return;
+                }
+                area.NoteLunch(KeyOf(lodge), atOnce, MinuteNow);
+                Revision++;
+            }
+            catch (Exception e)
+            {
+                Fail(e, nameof(NoteLunch));
+            }
+            finally
+            {
+                m_InHook = false;
+                Hook(t0, nameof(NoteLunch));
             }
         }
 

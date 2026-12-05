@@ -548,6 +548,12 @@ Appended fields and bindings by contract:
   failure. The three box fields give the box the texture holds (size 0 before the first build: the UI draws plain paper, no cells).
   The UI places the image by that box, so the old image stays in its true place while a new box builds (no cells flash).
   `reliefLayers` says what the texture draws for the legend: 1 forest (`TrailMapReliefSystem.LayerForest`), 2 water.
+- 82 (1.1 T351b, the lunch break in the hub): `LodgeSeatRow` appends `lunchLink` (a lift station of the lodge's ski area is within reach,
+  `SkiRiderSystem.LunchLinked`), `lunches` (lunches started there today, memory only, `LunchesToday`) and `lunchOn` (the Options switch,
+  `LunchSwitchOn`) after `perMonth`. `SkiDayArea` appends `lunches`, `busiestLodge`, `busiestLodgeLunches`, `busiestLodgePeak` (the most
+  skiers eating there at once) and `busiestLodgeMin` (the minute that was first reached) after `levelsGained`. `SkiDayTotals` appends `lunches`.
+  The ledger tally is `SkiResortDaySystem.NoteLunch`, called by `SkiRiderSystem.SeatLunch` (fields only, no log line, memory only: nothing saved).
+  The seat rows rebuild on `SkiRiderSystem.LunchViewRevision` and the switch. Every path writes every field.
 - 76 (1.1 T342, H-A day ledger): two raw value bindings, no trigger. `skiDay` (`SkiDayState` {ready, areas}) is the day ledger of
   every area. `SkiResortDaySystem` keeps it in memory only and never saves it. The day rolls at 05:00. `sinceLoad` marks a day
   that started before the load. `SkiDayArea` counts: sign, sinceLoad, skiers, skiersCapped, levels[4], noLevel[4], missingLevel,

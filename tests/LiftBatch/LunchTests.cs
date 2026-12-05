@@ -1,0 +1,321 @@
+// LunchTests - the skier lunch break, 1.1 T351a (SkiLunchRules.cs, docs/research/1.1/T351-DESIGN.md section 8.1). Where-tags `lunch/...`.
+// - LU-1 takers 600 permille (+-1 %) over 10,000 hashes; the hungry draw inside 11:15-13:15 with its mode at 12:15; the same hash gives
+//        the same answer, a new day key a new one.
+// - LU-2 MayLunch: never before hungry, never after 13:45, never past the deadline guard (walk there + stay + walk back + one ride),
+//        never twice a day; uint-wrap safe.
+// - LU-3 PickLodge: the nearest with room for the whole party; our lunchers and memo seats count; full or seats 0 -> none; ties by
+//        entity index.
+// - LU-4 Links: 200 m flat, the climb limit (a lodge above by more than 25 m is out, any lodge below is in), several stations per
+//        lodge and lodges per station, ineligible (depot, merged, unknown tier) and unknown-area lodges out, other areas out.
+// - LU-5 stays 30-50 game minutes; a party's stay is its key's (every member gets the same); end frames wrap-safe (AtOrAfter); walk frames.
+// - LU-6 EndRoute: top -> ski off; base -> that line; station not usable -> another lift's line, none -> home; past the deadline ->
+//        home; not a day rider -> release. SkiOutPoint 15 m toward the lodge.
+// - LU-7 the party memo: holds for MemoFrames (= SkiPartyRules.CacheFrames), wrap-safe; a member joins only with MinJoinFrames left.
+// - LU-8 the off plan (T350-OFF pattern): off or failed -> no decision, no memo, every lunch must end; on: only the end frame, an
+//        adoption or the watchdog (LunchMaxFrames) end it. ClockAtLunch agrees with the custody draw.
+// - LU-9 PartySeats (critique H1): only members that still need lunch and can come take a seat; lunched, going home and out-of-custody
+//        members take none; one that needs lunch and cannot come makes the party not together (no decision: M1). At least 1.
+// - LU-10 JoinGuard (critique M4): a joiner needs the party's end + walk back + one ride at or before its own deadline; wrap-safe.
+// - LU-11 MustEnd with the rider's own deadline past (critique M4): ends at once, on or off.
+
+using System;
+using System.Collections.Generic;
+using SkiResortMod.Systems;
+using Unity.Mathematics;
+
+namespace LiftBatch
+{
+    public static class LunchTests
+    {
+        private static Func<bool, string, string, bool> s_Check;
+
+        public static void Run(Func<bool, string, string, bool> check)
+        {
+            s_Check = check;
+            Lu1Draws();
+            Lu2MayLunch();
+            Lu3PickLodge();
+            Lu4Links();
+            Lu5Stays();
+            Lu6EndRoute();
+            Lu7Memo();
+            Lu8Off();
+            Lu9PartySeats();
+            Lu10JoinGuard();
+            Lu11PastDeadline();
+            s_Check = null;
+        }
+
+        private static void Lu1Draws()
+        {
+            const string W = "lunch/LU-1";
+            int takers = 0;
+            var hist = new int[24 * 60];
+            long sum = 0;
+            int n = 10000, outside = 0, newDay = 0;
+            for (int i = 0; i < n; i++)
+            {
+                int idx = 1000 + i * 7, ver = 1 + (i % 3);
+                if (SkiLunchRules.IsTaker(idx, ver, 42))
+                    takers++;
+                int h = SkiLunchRules.HungryMinute(idx, ver, 42);
+                if (h < SkiLunchRules.HungryFromMinute || h > SkiLunchRules.HungryToMinute)
+                    outside++;
+                else
+                    hist[h]++;
+                sum += h;
+                s_Check(SkiLunchRules.IsTaker(idx, ver, 42) == SkiLunchRules.IsTaker(idx, ver, 42) &&
+                        SkiLunchRules.HungryMinute(idx, ver, 42) == h, W, "unstable draw " + idx);
+                if (SkiLunchRules.HungryMinute(idx, ver, 43) != h)
+                    newDay++;
+            }
+            s_Check(takers >= 5900 && takers <= 6100, W, "takers " + takers + " of 10000");
+            s_Check(outside == 0, W, "hungry outside 11:15-13:15: " + outside);
+            double mean = sum / (double)n;
+            s_Check(math.abs(mean - (12 * 60 + 15)) < 2.0, W, "hungry mean " + mean.ToString("0.0"));
+            // the mode: the 10-minute bucket around 12:15 holds the most draws
+            int Bucket(int from) { int c = 0; for (int m = from; m < from + 10; m++) c += hist[m]; return c; }
+            int mid = Bucket(12 * 60 + 10);
+            s_Check(mid > Bucket(SkiLunchRules.HungryFromMinute) * 4 && mid > Bucket(SkiLunchRules.HungryToMinute - 9) * 4 &&
+                    mid > Bucket(11 * 60 + 40) && mid > Bucket(12 * 60 + 40), W, "no mode at 12:15 (" + mid + ")");
+            s_Check(newDay > n * 9 / 10, W, "a new day keeps the draw for " + (n - newDay));
+        }
+
+        private static void Lu2MayLunch()
+        {
+            const string W = "lunch/LU-2";
+            const int hungry = 12 * 60;
+            uint walk = SkiLunchRules.WalkFrames(150f), stay = SkiLunchRules.StayFrames(40), ride = 3000u;
+            foreach (uint now in new[] { 1000u, uint.MaxValue - 5000u })
+            {
+                uint need = unchecked(now + walk + stay + walk + ride);
+                s_Check(SkiLunchRules.MayLunch(now, hungry, hungry, false, walk, stay, ride, need), W, "exactly at the guard, now " + now);
+                s_Check(SkiLunchRules.MayLunch(now, hungry + 20, hungry, false, walk, stay, ride, unchecked(need + 99999u)), W, "well inside");
+                s_Check(!SkiLunchRules.MayLunch(now, hungry - 1, hungry, false, walk, stay, ride, unchecked(need + 99999u)), W, "before hungry");
+                s_Check(!SkiLunchRules.MayLunch(now, SkiLunchRules.LastStartMinute + 1, hungry, false, walk, stay, ride, unchecked(need + 99999u)),
+                        W, "after 13:45");
+                s_Check(SkiLunchRules.MayLunch(now, SkiLunchRules.LastStartMinute, hungry, false, walk, stay, ride, unchecked(need + 99999u)),
+                        W, "at 13:45");
+                s_Check(!SkiLunchRules.MayLunch(now, hungry, hungry, false, walk, stay, ride, unchecked(need - 1u)), W, "one frame past the guard");
+                s_Check(!SkiLunchRules.MayLunch(now, hungry, hungry, true, walk, stay, ride, unchecked(need + 99999u)), W, "twice a day");
+            }
+        }
+
+        private static void Lu3PickLodge()
+        {
+            const string W = "lunch/LU-3";
+            var c = new List<LunchCandidate>
+            {
+                new LunchCandidate(30, 50f, 40, 38, 0, 0),    // near, 2 seats left
+                new LunchCandidate(20, 120f, 40, 10, 5, 3),   // farther, room
+                new LunchCandidate(10, 120f, 40, 10, 5, 3),   // same distance, lower index
+            };
+            s_Check(SkiLunchRules.PickLodge(c, 1) == 0, W, "solo: the nearest");
+            s_Check(SkiLunchRules.PickLodge(c, 2) == 0, W, "party of 2 fits the last 2 seats");
+            s_Check(SkiLunchRules.PickLodge(c, 3) == 2, W, "party of 3: the next, ties by entity index");
+            c[0] = new LunchCandidate(30, 50f, 40, 38, 1, 0);
+            s_Check(SkiLunchRules.PickLodge(c, 2) == 2, W, "our lunchers count");
+            c[0] = new LunchCandidate(30, 50f, 40, 38, 0, 1);
+            s_Check(SkiLunchRules.PickLodge(c, 2) == 2, W, "memo seats count");
+            var full = new List<LunchCandidate> { new LunchCandidate(1, 10f, 20, 20, 0, 0), new LunchCandidate(2, 20f, 0, 0, 0, 0),
+                                                  new LunchCandidate(3, 30f, -1, 0, 0, 0) };
+            s_Check(SkiLunchRules.PickLodge(full, 1) == -1, W, "full, seats 0, seats unknown -> none");
+            s_Check(SkiLunchRules.PickLodge(new List<LunchCandidate>(), 1) == -1, W, "no candidate");
+            s_Check(SkiLunchRules.HasRoom(10, -3, 0, 0, 10), W, "negative others read as 0");
+            s_Check(!SkiLunchRules.HasRoom(10, 0, 0, 0, 11), W, "a party larger than the lodge");
+        }
+
+        private static void Lu4Links()
+        {
+            const string W = "lunch/LU-4";
+            var lodges = new List<LunchLodgeIn>
+            {
+                new LunchLodgeIn(new float3(0, 100, 0), 1, true, 1),      // 0: near both stations of area 1
+                new LunchLodgeIn(new float3(0, 130, 150), 1, true, 2),    // 1: 30 m above station 0 (out), 25 m above station 1 (in)
+                new LunchLodgeIn(new float3(0, 40, 199), 1, true, 3),     // 2: far below station 0: in (no climb limit down)
+                new LunchLodgeIn(new float3(0, 100, 10), 1, false, 4),    // 3: depot / merged / unknown tier
+                new LunchLodgeIn(new float3(0, 100, 10), -1, true, 5),    // 4: unknown area
+                new LunchLodgeIn(new float3(0, 100, 10), 2, true, 6),     // 5: another area
+                new LunchLodgeIn(new float3(0, 100, 201), 1, true, 7),    // 6: 201 m from station 0, at station 1
+            };
+            var stations = new List<LunchStationIn>
+            {
+                new LunchStationIn(new float3(0, 100, 0), 1),             // 0: a base
+                new LunchStationIn(new float3(0, 105, 201), 1),           // 1: a top of the same area
+                new LunchStationIn(new float3(0, 100, 0), -1),            // 2: unknown area
+            };
+            var links = new List<LunchLink> { new LunchLink(9, 9, 9f) };
+            SkiLunchRules.Links(lodges, stations, links);
+            bool Has(int l, int s) { foreach (LunchLink k in links) if (k.Lodge == l && k.Station == s) return true; return false; }
+            s_Check(Has(0, 0), W, "lodge 0 at station 0");
+            s_Check(!Has(0, 1), W, "lodge 0 is 201 m from station 1: out");
+            s_Check(!Has(1, 0), W, "30 m above: out");
+            s_Check(Has(1, 1), W, "exactly 25 m above station 1 at 51 m: in");
+            s_Check(Has(2, 0) && Has(2, 1), W, "below: in, several stations");
+            s_Check(!Has(3, 0) && !Has(4, 0) && !Has(5, 0), W, "ineligible, unknown area, other area: out");
+            s_Check(!Has(6, 0) && Has(6, 1), W, "201 m out, 0 m in");
+            foreach (LunchLink k in links)
+                s_Check(k.Station != 2, W, "a station of an unknown area linked");
+            s_Check(links.Count == 5, W, "links " + links.Count + " (stale entries not cleared?)");
+            // the climb limit is inclusive: exactly ClimbM above links
+            var edge = new List<LunchLodgeIn> { new LunchLodgeIn(new float3(0, 125, 0), 1, true, 1), new LunchLodgeIn(new float3(0, 125.5f, 0), 1, true, 2),
+                                                new LunchLodgeIn(new float3(200, 100, 0), 1, true, 3) };
+            SkiLunchRules.Links(edge, new List<LunchStationIn> { new LunchStationIn(new float3(0, 100, 0), 1) }, links);
+            s_Check(links.Count == 2 && links[0].Lodge == 0 && links[1].Lodge == 2, W, "25 m above in, 25.5 out, exactly 200 m in");
+        }
+
+        private static void Lu5Stays()
+        {
+            const string W = "lunch/LU-5";
+            int lo = int.MaxValue, hi = int.MinValue;
+            for (int i = 0; i < 5000; i++)
+            {
+                int m = SkiLunchRules.StayMinutes(i, 1, 7);
+                lo = math.min(lo, m);
+                hi = math.max(hi, m);
+            }
+            s_Check(lo == SkiLunchRules.StayMinMinutes && hi == SkiLunchRules.StayMaxMinutes, W, "stays " + lo + "-" + hi);
+            s_Check(SkiLunchRules.StayFrames(30) == 5461u && SkiLunchRules.StayFrames(50) == 9102u, W, "stay frames " + SkiLunchRules.StayFrames(30) +
+                    " / " + SkiLunchRules.StayFrames(50));
+            // a party draws by its key (version -1): every member gets the same stay
+            int partyKey = 123456;
+            int s0 = SkiLunchRules.StayMinutes(partyKey, -1, 7);
+            for (int k = 0; k < 4; k++)
+                s_Check(SkiLunchRules.StayMinutes(partyKey, -1, 7) == s0, W, "party stay differs");
+            // end frames across the wrap
+            uint seat = uint.MaxValue - 100u, end = unchecked(seat + SkiLunchRules.StayFrames(30));
+            s_Check(!SkiLunchRules.AtOrAfter(unchecked(end - 1u), end) && SkiLunchRules.AtOrAfter(end, end) &&
+                    SkiLunchRules.AtOrAfter(unchecked(end + 5u), end), W, "AtOrAfter across the wrap");
+            s_Check(SkiLunchRules.WalkFrames(0f) == 0u && SkiLunchRules.WalkFrames(float.NaN) == 0u && SkiLunchRules.WalkFrames(-5f) == 0u, W, "no walk");
+            s_Check(SkiLunchRules.WalkFrames(SkiLunchRules.LinkM) == (uint)math.ceil(SkiLunchRules.LinkM / SkiLunchRules.WalkMps * 60f), W,
+                    "200 m walk " + SkiLunchRules.WalkFrames(SkiLunchRules.LinkM));
+        }
+
+        private static void Lu6EndRoute()
+        {
+            const string W = "lunch/LU-6";
+            s_Check(SkiLunchRules.EndRoute(true, true, true, false, true) == LunchEndRoute.SkiOff, W, "top -> ski off");
+            s_Check(SkiLunchRules.EndRoute(true, false, true, false, true) == LunchEndRoute.BaseLine, W, "base -> that line");
+            s_Check(SkiLunchRules.EndRoute(true, true, false, false, true) == LunchEndRoute.OtherLine, W, "top gone -> another lift");
+            s_Check(SkiLunchRules.EndRoute(true, false, false, false, true) == LunchEndRoute.OtherLine, W, "base closed -> another lift");
+            s_Check(SkiLunchRules.EndRoute(true, false, false, false, false) == LunchEndRoute.Home, W, "no lift -> home");
+            s_Check(SkiLunchRules.EndRoute(true, true, true, true, true) == LunchEndRoute.Home, W, "past the deadline -> home");
+            s_Check(SkiLunchRules.EndRoute(false, true, true, false, true) == LunchEndRoute.Release, W, "not a day rider -> release");
+            float3 top = new float3(0, 50, 0);
+            float3 p = SkiLunchRules.SkiOutPoint(top, new float3(100, 70, 0));
+            s_Check(math.abs(p.x - SkiLunchRules.SkiOutM) < 1e-3f && p.y == 50f && math.abs(p.z) < 1e-3f, W, "ski-out 15 m toward the lodge " + p);
+            float3 q = SkiLunchRules.SkiOutPoint(top, new float3(5, 70, 5));
+            s_Check(q.x == 5f && q.z == 5f && q.y == 50f, W, "a lodge nearer than 15 m: its point " + q);
+        }
+
+        private static void Lu7Memo()
+        {
+            const string W = "lunch/LU-7";
+            s_Check(SkiLunchRules.MemoFrames == SkiPartyRules.CacheFrames, W, "memo window " + SkiLunchRules.MemoFrames + " vs CacheFrames");
+            foreach (uint at in new[] { 500u, uint.MaxValue - 1000u })
+            {
+                s_Check(SkiLunchRules.MemoHolds(at, at), W, "holds at once");
+                s_Check(SkiLunchRules.MemoHolds(at, unchecked(at + SkiLunchRules.MemoFrames - 1u)), W, "holds to the last frame");
+                s_Check(!SkiLunchRules.MemoHolds(at, unchecked(at + SkiLunchRules.MemoFrames)), W, "ends at MemoFrames");
+                s_Check(!SkiLunchRules.MemoHolds(at, unchecked(at - 1u)), W, "a stamp in the future");
+                uint end = unchecked(at + 6000u);
+                s_Check(SkiLunchRules.JoinMemo(unchecked(end - SkiLunchRules.MinJoinFrames), end), W, "joins with MinJoinFrames left");
+                s_Check(!SkiLunchRules.JoinMemo(unchecked(end - SkiLunchRules.MinJoinFrames + 1u), end), W, "too late to join");
+            }
+        }
+
+        private static void Lu8Off()
+        {
+            const string W = "lunch/LU-8";
+            uint now = 100000u, end = now + 5000u, seated = now - 1000u;
+            foreach (bool failed in new[] { false, true })
+            {
+                s_Check(!SkiLunchRules.MayDecide(false, failed), W, "off decides");
+                s_Check(!SkiLunchRules.KeepMemo(false, failed), W, "off keeps a memo");
+                s_Check(SkiLunchRules.MustEnd(false, failed, false, now, end, seated), W, "off: a lunch goes on");
+            }
+            s_Check(!SkiLunchRules.MayDecide(true, true) && !SkiLunchRules.KeepMemo(true, true) && SkiLunchRules.MustEnd(true, true, false, now, end, seated),
+                    W, "failed: like off");
+            s_Check(SkiLunchRules.MayDecide(true, false) && SkiLunchRules.KeepMemo(true, false), W, "on decides");
+            s_Check(!SkiLunchRules.MustEnd(true, false, false, now, end, seated), W, "on: the lunch goes on before its end");
+            s_Check(SkiLunchRules.MustEnd(true, false, false, end, end, seated), W, "on: ends at its end frame");
+            s_Check(SkiLunchRules.MustEnd(true, false, true, now, end, seated), W, "adopted: ends at once");
+            s_Check(SkiLunchRules.MustEnd(true, false, false, seated + SkiLunchRules.LunchMaxFrames, uint.MaxValue / 2u, seated), W, "watchdog");
+            s_Check(!SkiLunchRules.MustEnd(true, false, false, seated + SkiLunchRules.LunchMaxFrames - 1u, uint.MaxValue / 2u, seated), W, "watchdog early");
+            // the clock of a skier outside custody is the custody draw: a taker, from its hungry minute for its stay
+            int at = 0, notTaker = 0;
+            for (int i = 0; i < 2000; i++)
+            {
+                bool taker = SkiLunchRules.IsTaker(i, 1, 9);
+                int h = SkiLunchRules.HungryMinute(i, 1, 9), s = SkiLunchRules.StayMinutes(i, 1, 9);
+                bool inside = SkiLunchRules.ClockAtLunch(i, 1, 9, h) && SkiLunchRules.ClockAtLunch(i, 1, 9, h + s - 1);
+                bool outside = !SkiLunchRules.ClockAtLunch(i, 1, 9, h - 1) && !SkiLunchRules.ClockAtLunch(i, 1, 9, h + s);
+                if (taker)
+                {
+                    s_Check(inside && outside, W, "clock window of " + i);
+                    at++;
+                }
+                else
+                {
+                    s_Check(!SkiLunchRules.ClockAtLunch(i, 1, 9, h), W, "a non-taker at lunch " + i);
+                    notTaker++;
+                }
+            }
+            s_Check(at > 0 && notTaker > 0, W, "both kinds seen");
+        }
+
+        private static void Lu9PartySeats()
+        {
+            const string W = "lunch/LU-9";
+            // the critique's case: a family of 5, 3 lunched today, 2 here: 2 seats (the old count reserved 5, 3 of them phantom)
+            var fam = new List<LunchMemberIn>
+            {
+                new LunchMemberIn(true, false, false, true),
+                new LunchMemberIn(true, false, false, true),
+                new LunchMemberIn(true, true, false, true),
+                new LunchMemberIn(true, true, false, false),
+                new LunchMemberIn(true, true, false, false),
+            };
+            s_Check(SkiLunchRules.PartySeats(fam, out bool together) == 2 && together, W, "5 with 3 lunched: 2 seats, together");
+            // one that needs lunch is a lap away: the party is not together (no decision), its seat is not counted
+            fam[1] = new LunchMemberIn(true, false, false, false);
+            s_Check(SkiLunchRules.PartySeats(fam, out together) == 1 && !together, W, "a member a lap away: not together");
+            // going home and out of custody take no seat and do not split
+            var home = new List<LunchMemberIn>
+            {
+                new LunchMemberIn(true, false, false, true),
+                new LunchMemberIn(true, false, true, false),
+                new LunchMemberIn(false, false, false, false),
+                new LunchMemberIn(true, false, false, true),
+            };
+            s_Check(SkiLunchRules.PartySeats(home, out together) == 2 && together, W, "going home / out of custody: no seat, together");
+            s_Check(SkiLunchRules.PartySeats(new List<LunchMemberIn>(), out together) == 1 && together, W, "empty: the decider alone");
+            var all = new List<LunchMemberIn>();
+            for (int i = 0; i < 6; i++)
+                all.Add(new LunchMemberIn(true, false, false, true));
+            s_Check(SkiLunchRules.PartySeats(all, out together) == 6 && together, W, "6 that can come: 6");
+        }
+
+        private static void Lu10JoinGuard()
+        {
+            const string W = "lunch/LU-10";
+            uint end = 500000u, back = 900u, ride = 1200u;
+            s_Check(SkiLunchRules.JoinGuard(end, back, ride, end + back + ride), W, "deadline exactly at the return");
+            s_Check(SkiLunchRules.JoinGuard(end, back, ride, end + back + ride + 5000u), W, "deadline after");
+            s_Check(!SkiLunchRules.JoinGuard(end, back, ride, end + back + ride - 1u), W, "deadline one frame early");
+            s_Check(!SkiLunchRules.JoinGuard(end, back, ride, end), W, "deadline at the party's end");
+            uint wrapEnd = uint.MaxValue - 1000u;
+            s_Check(SkiLunchRules.JoinGuard(wrapEnd, back, ride, wrapEnd + back + ride + 10u), W, "wrap-safe after");
+            s_Check(!SkiLunchRules.JoinGuard(wrapEnd, back, ride, wrapEnd + 10u), W, "wrap-safe early");
+        }
+
+        private static void Lu11PastDeadline()
+        {
+            const string W = "lunch/LU-11";
+            uint now = 100000u, end = now + 5000u, seated = now - 1000u;
+            s_Check(SkiLunchRules.MustEnd(true, false, false, now, end, seated, pastDeadline: true), W, "on: past its deadline ends at once");
+            s_Check(!SkiLunchRules.MustEnd(true, false, false, now, end, seated, pastDeadline: false), W, "on: before its deadline goes on");
+            s_Check(SkiLunchRules.MustEnd(false, false, false, now, end, seated, pastDeadline: true), W, "off: ends");
+        }
+    }
+}

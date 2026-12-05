@@ -56,11 +56,17 @@ namespace SkiResortMod.Systems
         public int MaxWaitMinute;   // when the longest wait ended (its boarding), -1 none
     }
 
+    /// <summary>One lodge's lunch day (T351b, per lodge): lunches started, the most skiers eating there at once and the minute that was first reached.</summary>
+    public struct SkiDayLodge
+    {
+        public int Lunches, Peak, PeakMinute;
+    }
+
     /// <summary>The totals a roll keeps for "Yesterday".</summary>
     public struct SkiDayTotals
     {
         public bool Known, SinceLoad;
-        public int Skiers, Rides, Lessons, LevelsGained;
+        public int Skiers, Rides, Lessons, LevelsGained, Lunches;
         public double VerticalM;
     }
 
@@ -78,6 +84,9 @@ namespace SkiResortMod.Systems
         public readonly int[] Levels = new int[SkiResortDayRules.LevelCount];
         public readonly int[] NoLevel = new int[SkiResortDayRules.LevelCount];
         public int Skiers, Boarders, Residents, Tourists, Rides, Lessons, LevelsGained;
+        /// <summary>T351b: lunches started today in this area's lodges (a party member counts one each), and per lodge.</summary>
+        public int Lunches;
+        public readonly Dictionary<long, SkiDayLodge> LodgeLunches = new Dictionary<long, SkiDayLodge>();
         public double VerticalM;
         public int LastBoardMinute = -1;
         public bool Capped, SinceLoad;
@@ -150,6 +159,37 @@ namespace SkiResortMod.Systems
                 Lessons += count;
         }
 
+        /// <summary>T351b: one lunch started at <paramref name="lodge"/> (a packed entity key); <paramref name="atOnce"/> = the skiers eating there now,
+        /// this one included. The lodge's peak is the highest value and the minute it was first reached (the "fullest today" rule).</summary>
+        public void NoteLunch(long lodge, int atOnce, int minute)
+        {
+            if (lodge == 0L)
+                return;
+            Lunches++;
+            LodgeLunches.TryGetValue(lodge, out SkiDayLodge t);
+            t.Lunches++;
+            if (atOnce > t.Peak)
+            {
+                t.Peak = atOnce;
+                t.PeakMinute = minute;
+            }
+            LodgeLunches[lodge] = t;
+        }
+
+        /// <summary>The lodge with the most lunches today (ties: the lower key). False when nobody lunched.</summary>
+        public bool BusiestLodge(out long lodge, out SkiDayLodge day)
+        {
+            lodge = 0;
+            day = default;
+            foreach (KeyValuePair<long, SkiDayLodge> p in LodgeLunches)
+                if (p.Value.Lunches > day.Lunches || (p.Value.Lunches == day.Lunches && day.Lunches > 0 && p.Key < lodge))
+                {
+                    lodge = p.Key;
+                    day = p.Value;
+                }
+            return day.Lunches > 0;
+        }
+
         public void NoteLevelsGained(int steps)
         {
             if (steps > 0)
@@ -200,7 +240,7 @@ namespace SkiResortMod.Systems
         /// <summary>The totals of today, as Yesterday would keep them.</summary>
         public SkiDayTotals Totals() => new SkiDayTotals
         {
-            Known = true, SinceLoad = SinceLoad, Skiers = Skiers, Rides = Rides, Lessons = Lessons, LevelsGained = LevelsGained, VerticalM = VerticalM,
+            Known = true, SinceLoad = SinceLoad, Skiers = Skiers, Rides = Rides, Lessons = Lessons, LevelsGained = LevelsGained, Lunches = Lunches, VerticalM = VerticalM,
         };
 
         /// <summary>The day rolls: today becomes yesterday (Next), or yesterday is unknown (a Jump); every counter of the new day starts at 0.
@@ -216,7 +256,8 @@ namespace SkiResortMod.Systems
         {
             Array.Clear(Levels, 0, Levels.Length);
             Array.Clear(NoLevel, 0, NoLevel.Length);
-            Skiers = Boarders = Residents = Tourists = Rides = Lessons = LevelsGained = 0;
+            Skiers = Boarders = Residents = Tourists = Rides = Lessons = LevelsGained = Lunches = 0;
+            LodgeLunches.Clear();
             VerticalM = 0.0;
             LastBoardMinute = -1;
             Capped = false;

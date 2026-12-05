@@ -287,6 +287,7 @@ namespace SkiResortMod.Systems
         private void LinePassBudgeted(uint now)
         {
             m_RerouteMemo.Clear();
+            LunchPass(now);   // T351a: lunch ends, the hide check, the Off drain (SkiRiderSystem.Lunch.cs), in this pass's budgets
             m_DayScratch.Clear();
             foreach (Rider r in m_Riders.Values)
                 if (r.State == CustodyState.Line || r.State == CustodyState.Holding)
@@ -296,6 +297,8 @@ namespace SkiResortMod.Systems
             {
                 if (!m_Riders.ContainsKey(r.Body) || !RiderLive(r))
                     continue;
+                if (r.State == CustodyState.DeckSeat)
+                    continue;   // T351a: a party member went to lunch earlier in this pass (TryLunch); LunchPass ends it
                 if (r.State == CustodyState.Line)
                     m_DirtyLines.Add(r.Host);
                 if (r.HomeWait)
@@ -338,6 +341,15 @@ namespace SkiResortMod.Systems
                 }
                 if (!SkiLiftDayRules.AtOrAfter(now, r.ReadyAt))
                     continue;   // still walking or skiing down
+                // T351a: a day rider's arrival in a base's line (a run's end, a hidden lap, a reroute) is a lunch decision point, once per
+                // arrival (ReadyAt). The hide takes one unit of the visibility budget: with none left, the next pass asks.
+                if (r.Day && r.State == CustodyState.Line && m_VisBudget > 0 && (!r.LunchAsked || r.LunchAskedAt != r.ReadyAt))
+                {
+                    r.LunchAsked = true;
+                    r.LunchAskedAt = r.ReadyAt;
+                    if (TryLunch(r, r.Host, false, r.Host))
+                        continue;
+                }
                 if (!closedMemo.TryGetValue(r.Host, out bool closed))
                     closedMemo[r.Host] = closed = ClosedForRiders(r.Host);
                 if (closed)
@@ -385,7 +397,7 @@ namespace SkiResortMod.Systems
                              $"{m_LateRideRefused} sent home from a line whose ride would end past closing + grace, {m_OffAtBase} off at the base (coming down); latest deadline " +
                              $"{LatestDeadlineText(now)}; walking groups: {m_GroupSkipped} passed over at the intercept (per pass; census: {CensusText()}), {m_GroupReleased} released " +
                              $"from custody; {m_DisembarkHealed} riders healed of Disembarking, {m_AssertBreaches} custody breaches; " +
-                             $"{m_BacklogPasses} line passes over budget (carried to the next frame); {PartyText()} at frame {now}");
+                             $"{m_BacklogPasses} line passes over budget (carried to the next frame); {PartyText()}; {LunchText()} at frame {now}");
             }
         }
 
@@ -792,7 +804,7 @@ namespace SkiResortMod.Systems
             $"\"closeApplied\":{m_CloseApplied},\"openApplied\":{m_OpenApplied}," +
             $"\"dayRiders\":{CountDay()},\"skiLaps\":{m_SkiLaps},\"skiing\":{m_OnCarrier.Count},\"skiHome\":{m_SkiHome},\"groupSkipped\":{m_GroupSkipped}," +
             $"\"groupReleased\":{m_GroupReleased},\"disembarkHealed\":{m_DisembarkHealed},\"custodyBreaches\":{m_AssertBreaches}," +
-            CensusJson() + PartyJson();
+            CensusJson() + PartyJson() + LunchJson();
 
         private int CountDay()
         {

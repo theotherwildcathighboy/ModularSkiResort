@@ -12,6 +12,7 @@
 //   RD-11 the missing line: the level with the largest share of skiers without a trail of their level (min skiers, min share, ties low)
 //   RD-12 rides: per lift, the busiest (ties: lower key), the longest wait and its minute, the last boarding; the vertical ignores junk
 //   RD-13 time helpers: HourOf, MinuteOf, MinuteAt across midnight, HoursIntoDay of NaN; the entity key round trip; HasLevelTrail
+//   RD-14 lunches (T351b): the area's tally, the lodge's most at once and its first minute, the busiest lodge (ties: lower key), a roll keeps the total in Yesterday
 //   RD-H  T349: the hooks' own work (the area tally: NoteSkier, NoteRides, NoteVertical, NoteLessons) per call, far under the 0.05 ms hook
 //         target. Slot 2's 0.53 ms hook max was a log line inside the hook (SkiResortDaySystem.Notes.cs); this times what is left.
 //   RD-K  the copied constants equal SkiDayRules' (TicksPerDay, ClaimStartHour, LiftsOpenHour, CloseHour, NightCloseHour, PowderMarkAt)
@@ -43,6 +44,7 @@ namespace ResortBatch
             EventTests();
             Missing();
             Rides();
+            Lunches();
             Helpers();
             HookCost();
             Constants();
@@ -267,6 +269,34 @@ namespace ResortBatch
             a.NoteVertical(double.NaN);
             a.NoteVertical(double.PositiveInfinity);
             C(Near(a.VerticalM, 350.0, 1e-9), W, "the vertical adds drops; negative, NaN and infinity are ignored");
+        }
+
+        // RD-14
+        private static void Lunches()
+        {
+            const string W = "dayledger/RD-14 lunches";
+            var a = new SkiDayArea();
+            a.Clear(false);
+            long l1 = R.Key(200, 1), l2 = R.Key(100, 1);
+            C(!a.BusiestLodge(out _, out SkiDayLodge none) && none.Lunches == 0 && a.Lunches == 0, W, "no lunch: no busiest lodge");
+            a.NoteLunch(l1, 1, 700);
+            a.NoteLunch(l1, 2, 705);
+            a.NoteLunch(l1, 3, 710);
+            a.NoteLunch(l1, 2, 720);   // two left, one came: not a new peak
+            a.NoteLunch(l2, 1, 730);
+            a.NoteLunch(0L, 5, 740);   // Entity.Null: nothing
+            C(a.Lunches == 5, W, "five lunches counted; the null lodge counts nothing");
+            C(a.BusiestLodge(out long busy, out SkiDayLodge d) && busy == l1 && d.Lunches == 4 && d.Peak == 3 && d.PeakMinute == 710, W,
+              "the busiest lodge has 4 lunches, a peak of 3 at once, first reached at 710 (not the later 2)");
+            a.NoteLunch(l2, 1, 750);
+            a.NoteLunch(l2, 4, 760);
+            a.NoteLunch(l2, 2, 770);   // a tie on lunches: 4 and 4
+            C(a.BusiestLodge(out busy, out d) && busy == l2 && d.Lunches == 4 && d.Peak == 4 && d.PeakMinute == 760, W, "a tie on lunches goes to the lower key");
+            a.Roll(SkiDayRoll.Next, false);
+            C(a.Lunches == 0 && !a.BusiestLodge(out _, out _) && a.Yesterday.Known && a.Yesterday.Lunches == 8, W, "a roll starts the day at 0 and keeps the 8 lunches in Yesterday");
+            a.NoteLunch(l1, 1, 700);
+            a.Roll(SkiDayRoll.Jump, false);
+            C(!a.Yesterday.Known && a.Yesterday.Lunches == 0, W, "a jump forgets yesterday's lunches");
         }
 
         // RD-13

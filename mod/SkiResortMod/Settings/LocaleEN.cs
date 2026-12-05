@@ -152,6 +152,14 @@ namespace SkiResortMod.Settings
                     "How much a fresh-snow day adds. At 100 % a full powder day doubles the residents who go. " +
                     "At 0, powder brings no extra skiers. Default 100 %."
                 },
+                {
+                    m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.LunchBreak)),
+                    "Lunch break"
+                },
+                {
+                    m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.LunchBreak)),
+                    "Around midday, some skiers stop for lunch in a lodge near a lift station, then ski on. Seats limit how many eat at once."
+                },
 
                 // --- Balance and Snow, continued ---
 

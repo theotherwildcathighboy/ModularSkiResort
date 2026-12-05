@@ -286,6 +286,17 @@ namespace SkiResortMod.Systems
             writer.Write(a.Lessons);
             writer.PropertyName("levelsGained");
             writer.Write(a.LevelsGained);
+            writer.PropertyName("lunches");
+            writer.Write(a.Lunches);
+            bool lunched = a.BusiestLodge(out long busiestLodge, out SkiDayLodge lodgeDay);
+            writer.PropertyName("busiestLodge");
+            UnityWriters.Write(writer, lunched ? SkiResortDaySystem.EntityOf(busiestLodge) : Entity.Null);
+            writer.PropertyName("busiestLodgeLunches");
+            writer.Write(lunched ? lodgeDay.Lunches : 0);
+            writer.PropertyName("busiestLodgePeak");
+            writer.Write(lunched ? lodgeDay.Peak : 0);
+            writer.PropertyName("busiestLodgeMin");
+            writer.Write(lunched ? lodgeDay.PeakMinute : -1);
             writer.PropertyName("busiestLift");
             UnityWriters.Write(writer, SkiResortDaySystem.EntityOf(busiest));
             writer.PropertyName("busiestRides");
@@ -323,6 +334,8 @@ namespace SkiResortMod.Systems
             writer.Write(y.Lessons);
             writer.PropertyName("levelsGained");
             writer.Write(y.LevelsGained);
+            writer.PropertyName("lunches");
+            writer.Write(y.Lunches);
             writer.TypeEnd();
             writer.PropertyName("events");
             writer.ArrayBegin(a.Events.Count);

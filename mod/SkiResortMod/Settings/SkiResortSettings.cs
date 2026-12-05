@@ -79,6 +79,7 @@ namespace SkiResortMod.Settings
         public const bool DefaultAnimatedLiftCarriers = true;
         public const bool DefaultQuickRunsEnabled = true;   // T193: the Resort Planner is on by default (DECISIONS 659)
         public const bool DefaultSkiAreaChirps = true;      // 1.1 T321: the ski areas' chirps are on by default (design 3.5, owner call 8)
+        public const bool DefaultLunchBreak = true;         // 1.1 T351a: the skier lunch break is on by default (T351-DESIGN owner call 8)
         public const int DefaultSeasonPassShare = SkiMoneyRules.PassShareDefault;
         public const int DefaultSeasonPassMultiplier = SkiMoneyRules.PassMultiplierDefault;
         public const int DefaultSeasonPassPrice = SkiMoneyRules.PassPriceDefault;
@@ -292,6 +293,14 @@ namespace SkiResortMod.Settings
         [SettingsUISlider(min = 0f, max = SkiDayPowderPctMax, step = 10f, unit = "percentage")]
         [SettingsUISection(SectionMain, GroupSkiDays)]
         public int SkiDayPowderPct { get; set; }
+
+        /// <summary>1.1 T351a: the skier lunch break (SkiRiderSystem.Lunch.cs, SkiDayLunchShareSystem). Off ends every lunch, holds no party
+        /// memo, starts none, and the lunch job goes back to the 1.0.5 share. Read every line pass through LunchBreakOn.</summary>
+        [SettingsUISection(SectionMain, GroupSkiDays)]
+        public bool LunchBreak { get; set; }
+
+        /// <summary>Null-tolerant read (Mod.Settings is null before OnLoad and after OnDispose). Main thread only.</summary>
+        public static bool LunchBreakOn => Mod.Settings?.LunchBreak ?? DefaultLunchBreak;
 
         /// <summary>Clamped read. Null settings give the default. Main thread only.</summary>
         public static int SkiDayLocalsPctOf(SkiResortSettings s)
@@ -645,6 +654,7 @@ namespace SkiResortMod.Settings
             SkiDayTouristsPct = DefaultSkiDayTouristsPct;
             SkiDayReachKm = DefaultSkiDayReachKm;
             SkiDayPowderPct = DefaultSkiDayPowderPct;
+            LunchBreak = DefaultLunchBreak;
             EnableSnowGating = DefaultEnableSnowGating;
             EnableTopToBottomRule = true;
             SnowmakingBonusCelsius = DefaultSnowmakingBonusCelsius;

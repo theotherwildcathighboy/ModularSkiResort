@@ -34,7 +34,7 @@ namespace SkiResortMod.Systems
         {
             public Entity Sign;
             public bool SinceLoad, Capped;
-            public int Skiers, Boarders, Residents, Tourists, Rides, Lessons, LevelsGained, BusiestRides, Groomed, Groomable, NewSnowCm, Events;
+            public int Skiers, Boarders, Residents, Tourists, Rides, Lessons, LevelsGained, Lunches, BusiestRides, Groomed, Groomable, NewSnowCm, Events;
             public readonly int[] Levels = new int[SkiResortDayRules.LevelCount];
             public readonly int[] NoLevel = new int[SkiResortDayRules.LevelCount];
             public double VerticalM;
@@ -56,6 +56,7 @@ namespace SkiResortMod.Systems
                 VerticalM = a.VerticalM;
                 Lessons = a.Lessons;
                 LevelsGained = a.LevelsGained;
+                Lunches = a.Lunches;
                 a.Busiest(out Busiest, out BusiestRides);
                 a.LongestWait(out WaitLift, out WaitFrames, out _);
                 Groomed = a.Groomed;
@@ -186,7 +187,7 @@ namespace SkiResortMod.Systems
                     $"Day [ledger] day ended{(m_EndRoll == SkiDayRoll.Jump ? " (the clock jumped: yesterday unknown)" : "")}: ski area {Ent(a.Sign)}{(a.SinceLoad ? " (since the load)" : "")}: ") +
                     FormattableString.Invariant($"skiers {a.Skiers}{(a.Capped ? "+ (capped)" : "")} (levels {a.Levels[0]}/{a.Levels[1]}/{a.Levels[2]}/{a.Levels[3]}, no trail at their level {a.NoLevel[0]}/{a.NoLevel[1]}/{a.NoLevel[2]}/{a.NoLevel[3]}, ") +
                     FormattableString.Invariant($"boarders {a.Boarders}, residents {a.Residents}, tourists {a.Tourists}), rides {a.Rides}, vertical {a.VerticalM:F0} m, lessons {a.Lessons}, ") +
-                    FormattableString.Invariant($"levels gained {a.LevelsGained}, busiest {Ent(EntityOf(a.Busiest))} ({a.BusiestRides}), longest wait {SkiResortDayRules.WaitSeconds(a.WaitFrames):F0} s at {Ent(EntityOf(a.WaitLift))}, ") +
+                    FormattableString.Invariant($"levels gained {a.LevelsGained}, lunches {a.Lunches}, busiest {Ent(EntityOf(a.Busiest))} ({a.BusiestRides}), longest wait {SkiResortDayRules.WaitSeconds(a.WaitFrames):F0} s at {Ent(EntityOf(a.WaitLift))}, ") +
                     FormattableString.Invariant($"groomed {a.Groomed} of {a.Groomable}, new snow {a.NewSnowCm} cm, events {a.Events}"));
             }
             Mod.Log.Info(FormattableString.Invariant(

@@ -1414,6 +1414,9 @@ export function guestBarParts(value: number, max: number): [number, number] {
   return [v, m - v];
 }
 
+/** 1.1 T351b: how far a lift station may be from a lodge for skiers to lunch there (C# SkiLunchRules.LinkM, test-hub-rules T-lunch checks the copy). */
+export const LUNCH_LINK_M = 200;
+
 // ---- 1.1 T345b (contract 80): the Lodge seats fold ---------------------------------------------------------------------------------------
 
 /** A seat row's bar: integer flex-grow [fill, rest]. The fill is the people inside, clamped at the seats (over full is a full bar: the value
@@ -1445,17 +1448,23 @@ export function seatTotals(rows: readonly LodgeSeatRow[] | null | undefined): { 
 }
 
 /** Which lines a seat row's tooltip shows, in order (the view renders each branch's own <LocText>). A line whose number is -1 is skipped,
- *  never a fake 0. "overFull" and "lever" show while the lodge is over full now or was at its fullest today; "noArrivals" on a lodge that
- *  takes none. */
+ *  never a fake 0. "overFull" and "lever" show while the lodge is over full now or was at its fullest today. A lodge that takes no arrivals
+ *  (the Hut, the Summit) says one of three things (1.1 T351b): "noArrivals" while skiers may lunch there (a lift station is within reach),
+ *  "noLink" with its "lunchLever" while none is, "noArrivalsOff" while the lunch break is off in Options. "lunches" shows with the lunch
+ *  break on and a lodge that has a link or has served a lunch today. */
 export interface SeatTipParts {
   full: boolean;
   split: boolean;
+  lunches: boolean;
   fullest: boolean;
   sinceLoad: boolean;
   perMonth: boolean;
   overFull: boolean;
   lever: boolean;
   noArrivals: boolean;
+  noArrivalsOff: boolean;
+  noLink: boolean;
+  lunchLever: boolean;
 }
 
 export function seatOverFull(r: LodgeSeatRow): boolean {
@@ -1468,13 +1477,27 @@ export function seatTipParts(r: LodgeSeatRow): SeatTipParts {
   return {
     full: seatPercent(r.inside, r.seats) >= 0,
     split: r.inside >= 0 && r.skiers >= 0,
+    lunches: r.lunchOn && r.lunches >= 0 && (r.lunchLink || r.lunches > 0),
     fullest,
     sinceLoad: fullest && r.sinceLoad,
     perMonth: r.perMonth >= 0,
     overFull: over,
     lever: over,
-    noArrivals: !r.road,
+    noArrivals: !r.road && r.lunchOn && r.lunchLink,
+    noArrivalsOff: !r.road && !r.lunchOn,
+    noLink: !r.road && r.lunchOn && !r.lunchLink,
+    lunchLever: !r.road && r.lunchOn && !r.lunchLink,
   };
+}
+
+/** 1.1 T351b: the Lunch break is off in Options (every row says so: C# writes one switch). Rows empty = false. */
+export function seatsLunchOff(rows: readonly LodgeSeatRow[] | null | undefined): boolean {
+  return !!rows && rows.length > 0 && rows.every((r) => !!r && !r.lunchOn);
+}
+
+/** 1.1 T351b: the Today card shows its Lunches row once a lunch was served today, or yesterday (so the day's tooltip can say it). */
+export function lunchesShown(a: SkiDayArea | null | undefined): boolean {
+  return !!a && (a.lunches > 0 || (!!a.yesterday && a.yesterday.known && a.yesterday.lunches > 0));
 }
 
 /** The people inside who are not skiers at lunch (town visitors, skiers we do not hold). -1 = unknown. */

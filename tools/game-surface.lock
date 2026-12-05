@@ -68,7 +68,7 @@ type Game.Buildings.MailProducer struct 08e38ddd48 m_MailRequest:Entity m_Sendin
 type Game.Buildings.Park struct 5aeb9bf4b2 m_Maintenance:short
 type Game.Buildings.ParkNotificationFlags enum a8096c9f61 None=0 LowMaintenance=1
 type Game.Buildings.ParkNotifications struct 9a4078526d m_Flags:ParkNotificationFlags
-type Game.Buildings.ParkVisitorCounter struct 0966a71c11 burst:r:SkiDayLunchShareSystem m_CurrentMonthVisitors:int m_LastMonthVisitors:int m_CurrentYearVisitors:int m_LastYearVisitors:int m_CurrentMonth:int m_FirstVisitFrame:uint
+type Game.Buildings.ParkVisitorCounter struct 0966a71c11 burst:w:SkiDayLunchShareSystem m_CurrentMonthVisitors:int m_LastMonthVisitors:int m_CurrentYearVisitors:int m_LastYearVisitors:int m_CurrentMonth:int m_FirstVisitFrame:uint
 type Game.Buildings.ParkingFacility struct b29c555896 m_ComfortFactor:float m_Flags:ParkingFacilityFlags
 type Game.Buildings.ParkingFacilityFlags enum 42975d0052 ParkingSpacesActive=1
 type Game.Buildings.PropertyRenter struct 7eb30d3d9f burst:r:SkiCustodyHeal,SkiDaySystem,SkiLiftTicketSystem,SkiReachCensusSystem m_Property:Entity m_Rent:int
@@ -95,7 +95,7 @@ type Game.Citizens.Arrived struct dd560045fb
 type Game.Citizens.AttendingMeeting struct 63af5af8c7 burst:r:SkiDaySystem m_Meeting:Entity
 type Game.Citizens.BicycleOwner struct 2d4ede035c burst:r:SkiDaySystem m_Bicycle:Entity
 type Game.Citizens.CarKeeper struct a3d630b955 burst:r:SkiDaySystem m_Car:Entity
-type Game.Citizens.Citizen struct 953ecb9521 burst:w:SkiDaySystem,SkiGuestCounterSystem m_PseudoRandom:ushort m_State:CitizenFlags m_WellBeing:byte m_Health:byte m_LeisureData:byte m_PenaltyCounter:byte m_UnemploymentCounter:int m_BirthDay:short m_UnemploymentTimeCounter:float m_SicknessPenalty:int
+type Game.Citizens.Citizen struct 953ecb9521 burst:w:SkiDayLunchShareSystem,SkiDaySystem,SkiGuestCounterSystem m_PseudoRandom:ushort m_State:CitizenFlags m_WellBeing:byte m_Health:byte m_LeisureData:byte m_PenaltyCounter:byte m_UnemploymentCounter:int m_BirthDay:short m_UnemploymentTimeCounter:float m_SicknessPenalty:int
 type Game.Citizens.CitizenAge enum 54e0f3bb59 burst:r:SkiDaySystem Child=0 Teen=1 Adult=2 Elderly=3
 type Game.Citizens.CitizenFlags enum 7f5f196c14 burst:r:SkiDaySystem None=0 AgeBit1=1 AgeBit2=2 MovingAwayReachOC=4 Male=8 EducationBit1=16 EducationBit2=32 EducationBit3=64 FailedEducationBit1=128 FailedEducationBit2=256 Tourist=512 Commuter=1024 LookingForPartner=2048 ValidCitizen=4096 BicycleUser=8192 Homeless=16384
 type Game.Citizens.CitizenInitializeSystem class 941618d975
@@ -103,7 +103,7 @@ type Game.Citizens.CitizenUtils class feffff411d
 type Game.Citizens.CommuterHousehold struct 9ef0b63f6b burst:r:SkiDaySystem m_OriginalFrom:Entity
 type Game.Citizens.CoordinatedMeeting struct 5f867484e0 burst:r:SkiDaySystem,SkiGuestCounterSystem m_Status:MeetingStatus m_Phase:int m_Target:Entity m_PhaseEndTime:uint
 type Game.Citizens.CoordinatedMeetingAttendee struct 516239b743 burst:r:SkiGuestCounterSystem m_Attendee:Entity
-type Game.Citizens.CurrentBuilding struct 9753740fee burst:r:SkiCustodyHeal,SkiDaySystem,SkiGuestCounterSystem m_CurrentBuilding:Entity
+type Game.Citizens.CurrentBuilding struct 9753740fee burst:r:SkiCustodyHeal,SkiDayLunchShareSystem,SkiDaySystem,SkiGuestCounterSystem m_CurrentBuilding:Entity
 type Game.Citizens.CurrentTransport struct faa58dd2d4 burst:r:SkiCustodyHeal,SkiDaySystem m_CurrentTransport:Entity
 type Game.Citizens.EngagedInActivity struct d853f8769f burst:r:SkiCustodyHeal
 type Game.Citizens.ExpectedRidePassenger struct 424d6d2963 burst:r:SkiCustodyHeal m_Ride:Entity

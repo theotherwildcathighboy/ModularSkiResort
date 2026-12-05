@@ -1,4 +1,4 @@
-// SkiResortHubUISystem, the lodge seats binding (contract 80, 1.1 T345b, docs/research/1.1/T345-DESIGN.md).
+// SkiResortHubUISystem, the lodge seats binding (contract 80; 82 added lunchLink / lunches / lunchOn from the lunch break, T351b, 1.1 T345b, docs/research/1.1/T345-DESIGN.md).
 //   `lodgeSeats` (bindings.ts LodgeSeatRow): every active own lodge of every area (road lodges and roadless ones; merged buildings are not
 //            listed), its seats and the people inside as vanilla counts them (the info panel's Park visitors row), the skiers at lunch among
 //            them, the fullest moment of the ledger day and the park visitor counter's visitors per month. The numbers come from the existing
@@ -29,7 +29,8 @@ namespace SkiResortMod.Systems
         private readonly List<SkiResortAttractivenessSystem.LodgeInfo> m_LodgeSeatInfo = new List<SkiResortAttractivenessSystem.LodgeInfo>(4);
         private readonly HashSet<Entity> m_LodgeSeatSeen = new HashSet<Entity>();
         private int m_LodgeSeatSigAttract = int.MinValue, m_LodgeSeatSigNumbers = int.MinValue, m_LodgeSeatSigLunch = int.MinValue,
-                    m_LodgeSeatFrames, m_LodgeSeatRevision;
+                    m_LodgeSeatSigView = int.MinValue, m_LodgeSeatFrames, m_LodgeSeatRevision;
+        private bool m_LodgeSeatSigLunchOn;
         private bool m_LodgeSeatSigSinceLoad;
 
         /// <summary>One bindings.ts LodgeSeatRow.</summary>
@@ -48,11 +49,15 @@ namespace SkiResortMod.Systems
             public int FullestMin;   // minute of the day of that peak, -1 = none
             public bool SinceLoad;   // the ledger day began before the load
             public int PerMonth;     // vanilla visitors per month (the district panel's formula), -1 = no counter
+            public bool LunchLink;   // T351b: a lift station of the lodge's ski area is within reach (SkiRiderSystem.LunchLinked)
+            public int Lunches;      // T351b: lunches started here today (memory only: since the load on the load's day)
+            public bool LunchOn;     // T351b: the Options switch Lunch break is on (SkiRiderSystem.LunchSwitchOn)
 
             public bool SameAs(in LodgeSeatRowData o) =>
                 Sign == o.Sign && Lodge == o.Lodge && Item == o.Item && Number == o.Number && string.Equals(Name, o.Name, StringComparison.Ordinal) &&
                 Road == o.Road && Seats == o.Seats && Inside == o.Inside && Skiers == o.Skiers && Fullest == o.Fullest &&
-                FullestMin == o.FullestMin && SinceLoad == o.SinceLoad && PerMonth == o.PerMonth;
+                FullestMin == o.FullestMin && SinceLoad == o.SinceLoad && PerMonth == o.PerMonth && LunchLink == o.LunchLink && Lunches == o.Lunches &&
+                LunchOn == o.LunchOn;
         }
 
         /// <summary>OnCreate: the lunch system that owns the numbers.</summary>
@@ -66,7 +71,7 @@ namespace SkiResortMod.Systems
         {
             m_LodgeSeatsPush.Reset();
             m_LodgeSeatRows.Clear();
-            m_LodgeSeatSigAttract = m_LodgeSeatSigNumbers = m_LodgeSeatSigLunch = int.MinValue;
+            m_LodgeSeatSigAttract = m_LodgeSeatSigNumbers = m_LodgeSeatSigLunch = m_LodgeSeatSigView = int.MinValue;
             m_LodgeSeatFrames = 0;
             m_LodgeSeatRevision++;
         }
@@ -91,9 +96,12 @@ namespace SkiResortMod.Systems
             bool read = m_Lunch.FreshenWhilePaused(out bool fresh);
             int attract = m_Attractiveness.Generation, numbers = m_Numbers.Revision, lunch = m_Lunch.SeatRevision;
             bool sinceLoad = m_Lunch.SeatsSinceLoad;
+            SkiRiderSystem riders = RiderSystem;   // T351b: the lunch switch, the links and the lunches today (null: no lunch facts)
+            bool lunchOn = riders != null && riders.LunchSwitchOn;
+            int view = riders != null ? riders.LunchViewRevision : 0;
             bool built = m_LodgeSeatSigAttract != int.MinValue;
             if (built && attract == m_LodgeSeatSigAttract && numbers == m_LodgeSeatSigNumbers && lunch == m_LodgeSeatSigLunch &&
-                sinceLoad == m_LodgeSeatSigSinceLoad)
+                sinceLoad == m_LodgeSeatSigSinceLoad && view == m_LodgeSeatSigView && lunchOn == m_LodgeSeatSigLunchOn)
             {
                 if (read)
                     m_Lunch.NoteShown();   // r9: a paused read that moved nothing: the rows show the numbers just read
@@ -107,6 +115,8 @@ namespace SkiResortMod.Systems
             m_LodgeSeatSigNumbers = numbers;
             m_LodgeSeatSigLunch = lunch;
             m_LodgeSeatSigSinceLoad = sinceLoad;
+            m_LodgeSeatSigView = view;
+            m_LodgeSeatSigLunchOn = lunchOn;
             List<LodgeSeatRowData> rows = m_LodgeSeatScratch;
             rows.Clear();
             m_LodgeSeatSeen.Clear();
@@ -140,6 +150,9 @@ namespace SkiResortMod.Systems
                         FullestMin = -1,
                         SinceLoad = sinceLoad,
                         PerMonth = -1,
+                        LunchOn = lunchOn,
+                        LunchLink = riders != null && riders.LunchLinked(info.Lodge),
+                        Lunches = riders != null ? riders.LunchesToday(info.Lodge) : 0,
                     };
                     if (m_Lunch.TryGetSeat(info.Lodge, out SkiDayLunchShareSystem.SeatStat st))
                     {
@@ -222,6 +235,12 @@ namespace SkiResortMod.Systems
                     writer.Write(r.SinceLoad);
                     writer.PropertyName("perMonth");
                     writer.Write(r.PerMonth);
+                    writer.PropertyName("lunchLink");
+                    writer.Write(r.LunchLink);
+                    writer.PropertyName("lunches");
+                    writer.Write(r.Lunches);
+                    writer.PropertyName("lunchOn");
+                    writer.Write(r.LunchOn);
                     writer.TypeEnd();
                 }
                 writer.ArrayEnd();
