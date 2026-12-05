@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 26 26">
+  <!-- Chirper avatar of the "Ski Patrol" account (1.1 T321): the patrol's red shield with a white cross, on snow white. Original art,
+       drawn flat at the vanilla icon size (26 x 26); Chirper masks the avatar to a circle. The shield sets it apart from the city's
+       healthcare icon. PLACEHOLDER until the owner's verdict. -->
+  <circle cx="13" cy="13" r="12.5" fill="#eef3f7"/>
+  <path d="M13 3.2 L20.8 6 V12.2 C20.8 17.2 17.4 20.8 13 22.8 C8.6 20.8 5.2 17.2 5.2 12.2 V6 Z" fill="#d6372e" stroke="#8f1d17" stroke-width="0.8" stroke-linejoin="round"/>
+  <path d="M11.4 7.6 H14.6 V10.9 H17.9 V14.1 H14.6 V17.4 H11.4 V14.1 H8.1 V10.9 H11.4 Z" fill="#ffffff"/>
+</svg>

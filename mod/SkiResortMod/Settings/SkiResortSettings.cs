@@ -78,6 +78,7 @@ namespace SkiResortMod.Settings
         public const bool DefaultDiagnosticMeasurements = false;
         public const bool DefaultAnimatedLiftCarriers = true;
         public const bool DefaultQuickRunsEnabled = true;   // T193: the Resort Planner is on by default (DECISIONS 659)
+        public const bool DefaultSkiAreaChirps = true;      // 1.1 T321: the ski areas' chirps are on by default (design 3.5, owner call 8)
         public const int DefaultSeasonPassShare = SkiMoneyRules.PassShareDefault;
         public const int DefaultSeasonPassMultiplier = SkiMoneyRules.PassMultiplierDefault;
         public const int DefaultSeasonPassPrice = SkiMoneyRules.PassPriceDefault;
@@ -116,6 +117,12 @@ namespace SkiResortMod.Settings
         /// SkiResortHubUISystem.</summary>
         [SettingsUISection(SectionMain, GroupHub)]
         public bool OpenHubOnSignSelect { get; set; }
+
+        /// <summary>1.1 T321: the ski areas post in the game's Chirper ("Mountain Report", "Ski Patrol", riders and locals; at most three a
+        /// day, SkiChirpRules). Off: nothing new is queued; chirps already posted stay, and the day ledger's events still count. Saved by
+        /// name: never rename. SkiChirpSystem.On.</summary>
+        [SettingsUISection(SectionMain, GroupHub)]
+        public bool SkiAreaChirps { get; set; }
 
         /// <summary>The run grading the player sees (T162): Auto follows the city's theme (European theme = European, else North
         /// American). Display only: bands, run kinds and saved data never change. Resolved by DisplayState.Refresh (DisplayUnits.ResolveScheme)
@@ -667,6 +674,7 @@ namespace SkiResortMod.Settings
             QuickRunsEnabled = DefaultQuickRunsEnabled;
             ShowHubButton = true;
             OpenHubOnSignSelect = true;
+            SkiAreaChirps = DefaultSkiAreaChirps;
             LiftBuildAids = true;
             LiftTowerPlanner = true;
             AnimatedLiftCarriers = DefaultAnimatedLiftCarriers;

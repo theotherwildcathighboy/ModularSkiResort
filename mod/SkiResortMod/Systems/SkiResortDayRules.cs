@@ -21,8 +21,8 @@ using Unity.Mathematics;
 
 namespace SkiResortMod.Systems
 {
-    /// <summary>bindings.ts SKI_DAY_EVENT (gate R17). Never renumber: the hub draws a string per kind. SeasonOpen and Record are reserved for
-    /// round H-D (they read the saved history, with the chirp rules); this build never raises them.</summary>
+    /// <summary>bindings.ts SKI_DAY_EVENT (gate R17). Never renumber: the hub draws a string per kind. SeasonOpen and Record come from
+    /// round H-D (SkiResortDaySystem.Chirps.cs: they read the saved history with SkiChirpRules).</summary>
     public enum SkiDayEventKind : byte
     {
         None = 0,
@@ -31,8 +31,8 @@ namespace SkiResortMod.Systems
         TrailThin = 3,    // a trail closed by itself (snow), not by the player (debounced, in lift hours)
         TrailBack = 4,    // that trail open again (only after a TrailThin event the same day)
         Powder = 5,       // powder day: SkiDaySystem's powder at or over PowderMarkAt after the lifts open, an open trail
-        SeasonOpen = 6,   // reserved (H-D)
-        Record = 7,       // reserved (H-D)
+        SeasonOpen = 6,   // opening day: the area opens with no ski day yet this season (H-D, SkiChirpRules.SeasonOpenState)
+        Record = 7,       // record day: this month passed 1.1 x the best month in the history (H-D, SkiChirpRules.RecordBar)
         NewLift = 8,      // a lift became complete in this session
         LocalUp = 9,      // a resident who grew up here reached the Advanced level (lesson or practice)
     }
