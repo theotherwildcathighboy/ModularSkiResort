@@ -103,6 +103,7 @@ namespace SkiResortMod.Systems
             public bool Day, Leaving;
             public uint ReadyAt, Deadline;
             public uint BoardedAt;    // (T-L2) the frame it boarded its current lift carrier, 0 = unknown (adopted, or not on a carrier)
+            public bool HomeWait;     // (T335) a family member going home: it stands in the corral until its party is complete, never boards
         }
 
         private sealed class Anchor
@@ -153,6 +154,7 @@ namespace SkiResortMod.Systems
         private readonly List<Entity> m_Retire = new List<Entity>();
         private readonly List<(Entity Station, bool Close)> m_CloseRequests = new List<(Entity, bool)>();
         private readonly List<Rider> m_Scratch = new List<Rider>();
+        private readonly List<Rider> m_BoardedScratch = new List<Rider>();
         private readonly List<Entity> m_EntityScratch = new List<Entity>();
         private readonly HashSet<Entity> m_DeletedScratch = new HashSet<Entity>();
 
@@ -732,6 +734,7 @@ namespace SkiResortMod.Systems
                         AdoptAnchor(v, mark);
                 }
             m_Adopted += adopted;
+            RebuildParties();   // T335 step 5: families by household and lodge (no saved data, SkiRiderSystem.PartyLine.cs)
             foreach (Anchor a in m_LineAnchors.Values)
                 m_DirtyLines.Add(a.Host);
             Mod.Log.Info($"Riders [load]: adopted {adopted} riders from the save ({m_Anchors.Count} anchors, {m_Loops.Count} lifts known; " +
@@ -863,6 +866,8 @@ namespace SkiResortMod.Systems
                     continue;
                 // (L2) only riders standing in line board: not one still walking or skiing down (ReadyAt ahead), not one leaving, and a
                 // day skier only while the area is open and the lift hours have begun
+                if (r.HomeWait)
+                    continue;   // T335: a family member going home stands in the corral, never boards
                 if (r.Leaving || !SkiLiftDayRules.AtOrAfter(now, r.ReadyAt) || (r.Day && !dayOpen))
                 {
                     waitingNotReady++;
@@ -874,16 +879,21 @@ namespace SkiResortMod.Systems
                     continue;
                 m_Scratch.Add(r);
             }
-            m_Scratch.Sort((a, b) => SkiLiftDayRules.LineOrder(a.State == CustodyState.Holding, a.ReadyAt, a.Body.Index,
-                                                               b.State == CustodyState.Holding, b.ReadyAt, b.Body.Index));
+            // T335: families stand together (party key) and board one carrier when they fit, after their regroup (SkiRiderSystem.PartyLine.cs)
+            PartyLineKeys(m_Scratch);
+            m_Scratch.Sort((a, b) => CompareLine(a, b, true));
             EnsureTagged(v, KindOf(loop));
+            PlanPartySeats(loop.Base, used, seats, now);
+            m_BoardedScratch.Clear();
             int boarded = 0;
-            foreach (Rider r in m_Scratch)
+            foreach (int i in m_BoardPlan)
             {
+                Rider r = m_Scratch[i];
                 if (used >= seats)
                     break;
                 if (!RiderLive(r))
                     continue;
+                m_BoardedScratch.Add(r);
                 bool fromHold = r.State == CustodyState.Holding;
                 Hand(r, v, SkiCustodyRules.SeatOffset(used++, seats, bench), ActivityOf(loop));
                 Show(r);   // a rider past the drawn slots rides visible
@@ -895,6 +905,7 @@ namespace SkiResortMod.Systems
                 if (fromHold)
                     m_Reboarded++;
             }
+            AfterPartyBoard(m_BoardedScratch, seats);
             if (hold != null && LoadOf(hold.Entity) == 0)
                 hold.NextSlot = 0;
             if (line != null && LoadOf(line.Entity) == 0)
@@ -958,6 +969,8 @@ namespace SkiResortMod.Systems
                     // send the rider home. A closed lift with day left is a lap too: a ski carrier, else the hidden run down and L2's
                     // reroute from the line. Only a lap may take a ski carrier, and a lap counts either way.
                     TopExit exit = DayExitAtTop(loop, r);
+                    if (exit == TopExit.Lap && PartyLeaving(r.Body))
+                        exit = TopExit.Leave;   // T335: its party went home from a line (one decision per party)
                     if (exit == TopExit.Lap && handoff != null && handoff(r.Body, loop.Top))
                     {
                         NoteOnCarrier(r, loop.Base);   // HandOff removed it from the table: keep its day for TakeIntoLine
@@ -1215,6 +1228,7 @@ namespace SkiResortMod.Systems
             SkiWaitProbe.Releases++;
             TraceReleased(c, m_ResetPathOnRelease);
             Forget(r);
+            LeaveParty(c);   // T335: out of custody = out of its party (a solo walker now)
             if ((m_DevDayOff & DayLogRelease) != 0)
                 Mod.Log.Info($"Riders [dev-release]: {c.Index}:{c.Version} {r.State} day={r.Day} leaving={r.Leaving} endVisit={endVisit} " +
                              $"vehicle {r.Vehicle.Index}:{r.Vehicle.Version} host {host.Index}:{host.Version} -> {spot} at ({world.m_Position.x:F0}, " +
@@ -1513,12 +1527,14 @@ namespace SkiResortMod.Systems
             {
                 m_Vanished++;
                 Forget(r);
+                LeaveParty(c);
                 return false;
             }
             if (!em.HasComponent<CurrentVehicle>(c) || em.GetComponentData<CurrentVehicle>(c).m_Vehicle != r.Vehicle)
             {
                 m_Lost++;   // released or moved by someone else (the heal, vanilla): not ours any more
                 Forget(r);
+                LeaveParty(c);
                 return false;
             }
             return true;

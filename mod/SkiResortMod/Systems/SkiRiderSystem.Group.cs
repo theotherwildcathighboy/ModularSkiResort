@@ -15,11 +15,16 @@
 // vehicle (the ski carriers' skiers are in no table) in the frame of the load and every SeatedScanEvery frames. The same scan asserts the
 // custody invariant (no Disembarking, Relative kept: `Riders [assert]`). Dev seam DevGroupGuard(false) turns the release off and logs the
 // trigger instead (the A/B of section 5.8).
+// T335 (families ride): the arrival intercept takes a whole family by dissolving its group first (DissolveGroup, all or nothing, the
+// leader buffer cleared, never removed) and seating every member as a solo rider in the same frame. Custody still never holds a group
+// member: the family is a memory-only party of ours (SkiRiderSystem.Party.cs). Gate GROUPCUT (tools/check-custody.js): no other code
+// writes GroupMember / GroupCreature, and DissolveGroup is called only from a method that calls CanSeat and Board.
 
 using System.Collections.Generic;
 using Colossal.Entities;
 using Game.Creatures;
 using Game.Objects;
+using Game.Pathfind;
 using Unity.Collections;
 using Unity.Entities;
 
@@ -173,12 +178,74 @@ namespace SkiResortMod.Systems
 
         private void ForgetGroups()
         {
-            m_GroupSkipped = m_GroupReleased = m_AssertBreaches = m_DisembarkHealed = 0;
+            m_GroupSkipped = m_GroupReleased = m_AssertBreaches = m_DisembarkHealed = m_Dissolved = 0;
             m_SeatsScanned = false;
             m_GroupLogged.Clear();
             ForgetCensus();
             m_AssertLogged.Clear();   // m_GroupGuard stays: the dev A/B sets it in the menu, before the load adopts a save's riders
         }
+
+        private readonly List<GroupMemberFacts> m_DissolveFacts = new List<GroupMemberFacts>();
+        private readonly List<(int Member, DissolveOp Op)> m_DissolveOps = new List<(int, DissolveOp)>();
+
+        /// <summary>T335 (gate GROUPCUT: the only place that writes vanilla group state): dissolves the walking group whose members are
+        /// <paramref name="members"/> (index 0 = <paramref name="leader"/>) the way GroupSystem.ComposeGroup dissolves a singleton, all or
+        /// nothing (SkiPartyRules.PlanDissolve checks every member before any write: risk 1, a follower left with GroupMember next to a
+        /// seated leader boards our vehicle). Each follower loses GroupMember and its path is reset like RemoveGroupMember
+        /// (GroupSystem.cs:495-509, 1.7.0f1); the leader's GroupCreature buffer is CLEARED, never removed (risk 2: a stray follower that
+        /// still points at it finds a buffer at load, GroupCreatureSystem.cs:34, and InWalkingGroup then flags the leader for GroupGuard).
+        /// A member with TripSource is refused (GroupSystem would pair it again). The caller seats every member in the same frame
+        /// (CanSeat + Board). Main thread, EntityManager.</summary>
+        private DissolveRefusal DissolveGroup(Entity leader, List<Entity> members)
+        {
+            EntityManager em = EntityManager;
+            m_DissolveFacts.Clear();
+            foreach (Entity m in members)
+            {
+                bool live = Live(m);
+                m_DissolveFacts.Add(new GroupMemberFacts
+                {
+                    Exists = live,
+                    Resident = live && em.HasComponent<Game.Creatures.Resident>(m),
+                    HasGroupMember = live && em.HasComponent<GroupMember>(m),
+                    FollowsLeader = live && em.TryGetComponent(m, out GroupMember gm) && gm.m_Leader == leader,
+                    HasTripSource = live && em.HasComponent<TripSource>(m),
+                    HasBuffer = live && em.HasBuffer<GroupCreature>(m),
+                });
+            }
+            if (members.Count == 0 || members[0] != leader)
+                return DissolveRefusal.BrokenRecord;
+            DissolveRefusal why = SkiPartyRules.PlanDissolve(m_DissolveFacts, m_DissolveOps);
+            if (why != DissolveRefusal.None)
+                return why;
+            foreach ((int i, DissolveOp op) in m_DissolveOps)
+            {
+                Entity m = members[i];
+                switch (op)
+                {
+                    case DissolveOp.RemoveGroupMember:
+                        em.RemoveComponent<GroupMember>(m);
+                        break;
+                    case DissolveOp.ResetPath:
+                        if (em.TryGetComponent(m, out PathOwner owner))
+                        {
+                            owner.m_ElementIndex = 0;
+                            owner.m_State |= PathFlags.Obsolete;
+                            em.SetComponentData(m, owner);
+                        }
+                        if (em.HasBuffer<PathElement>(m))
+                            em.GetBuffer<PathElement>(m).Clear();
+                        break;
+                    case DissolveOp.ClearLeaderBuffer:
+                        em.GetBuffer<GroupCreature>(m).Clear();   // cleared, never removed (risk 2)
+                        break;
+                }
+            }
+            m_Dissolved++;
+            return DissolveRefusal.None;
+        }
+
+        private int m_Dissolved;
 
         /// <summary>Guard off (dev): an intercept that takes a walking group member is logged at once, before vanilla's next boarding
         /// pass (it runs before this system in the frame, so a follower already at its lane end boards our vehicle on the next frame).</summary>

@@ -46,6 +46,18 @@ namespace SkiResortMod.Systems
         /// <summary>The skier's hash and its skill now: the start from the hash and the age group, plus a resident's lesson progress.</summary>
         private int SkillOf(Entity creature, out uint hash)
         {
+            int skill = SkillCore(creature, out hash, out bool lesson, out bool localResident);
+            if (lesson)
+                m_LessonHandoffs++;
+            if (localResident)
+                m_LocalHandoffs++;
+            return skill;
+        }
+
+        /// <summary>SkillOf without the handoff counters (T335: a party reads its other members' skill at a handoff). <paramref name="lesson"/>:
+        /// the resident has lesson progress; <paramref name="localResident"/>: a resident who grew up here.</summary>
+        private int SkillCore(Entity creature, out uint hash, out bool lesson, out bool localResident)
+        {
             EntityManager em = EntityManager;
             hash = HashOf(creature);
             byte age = SkiAbilityRules.AgeAdult;
@@ -62,12 +74,10 @@ namespace SkiResortMod.Systems
                     SkiAbility ability = em.GetComponentData<SkiAbility>(citizen);
                     progress = ability.m_Skill;
                     local = ability.Local;
-                    if (progress > 0)
-                        m_LessonHandoffs++;
                 }
             }
-            if (local && !tourist)
-                m_LocalHandoffs++;
+            lesson = progress > 0;
+            localResident = local && !tourist;
             return SkiAbilityRules.SkillOf(hash, age, SkiAbilityRules.OriginOf(tourist, local), progress);
         }
 

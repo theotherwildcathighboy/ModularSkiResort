@@ -13,6 +13,7 @@
 // Rule LANEBOUND (r8 perf): a NearestOnCubic call (a curve walk, ~80 curve points) has SkiCustodyRules.LowerBoundXZ on its line or the
 // 3 lines above (skip a lane whose bound already loses), or carries "// LANEBOUND-OK: <reason>". The release pick walked ~1,000 base-ring
 // lanes per release without it: the ~7 ms and ~28 ms skier spikes (WAVE1-MERGE 5.11).
+// Rule GROUPCUT (T335): see checkGroupCut below.
 // (The SPARE-OK rule on `new SkiCustodyVehicle(` is tools/check-spare-rule.js, SPARERULE.)
 // Heuristic by identifier names (a grep, not a type check): name a creature variable after what it is. --self-test runs the rules on
 // fixed lines.
@@ -118,6 +119,57 @@ function checkSeat(file, text) {
   return out;
 }
 
+// Rule GROUPCUT (T335, families ride: docs/research/1.1/T335-PLAN.md section 4.1 and risks 1-2): custody takes a family by dissolving its
+// vanilla walking group first, all or nothing, and only SkiRiderSystem.DissolveGroup writes vanilla group state. A write of GroupMember /
+// GroupCreature (RemoveComponent / AddComponent / AddBuffer of either, a `new GroupMember(` or `new GroupCreature(` value, a writable
+// `GetBuffer<GroupCreature>(x)` with one argument) outside a method named DissolveGroup is a finding. DissolveGroup clears the leader
+// buffer (`GetBuffer<GroupCreature>(..).Clear()`) and never removes it (risk 2: a saved follower whose leader has no buffer is an
+// unchecked index at load). Every DissolveGroup call sits in a method that also calls CanSeat( and Board( (the members are seated in the
+// same frame: risk 1, a follower left walking beside a seated leader boards our vehicle).
+const groupWrite = new RegExp([
+  /RemoveComponent<\s*(Game\.Creatures\.)?Group(Member|Creature)\s*>/.source,
+  /AddComponent(Data)?<\s*(Game\.Creatures\.)?Group(Member|Creature)\s*>/.source,
+  /AddBuffer<\s*(Game\.Creatures\.)?GroupCreature\s*>/.source,
+  /\bnew\s+(Game\.Creatures\.)?Group(Member|Creature)\s*\(/.source,
+  /GetBuffer<\s*(Game\.Creatures\.)?GroupCreature\s*>\s*\(\s*[^,()]*\)/.source,
+].join("|"));
+const bufferClear = /GetBuffer<\s*(Game\.Creatures\.)?GroupCreature\s*>\s*\([^)]*\)\s*\.Clear\s*\(\s*\)/;
+const bufferRemove = /RemoveComponent<\s*(Game\.Creatures\.)?GroupCreature\s*>/;
+const dissolveDef = /\bDissolveGroup\s*\([^)]*\b(Entity|List<)/;
+const dissolveCall = /(^|[^\w.])DissolveGroup\s*\(/;
+
+/** The signature line of the method around line index i. */
+function enclosingSignature(lines, i) {
+  let s = i;
+  while (s > 0 && !signature.test(lines[s])) s--;
+  return lines[s];
+}
+
+function checkGroupCut(file, text) {
+  const out = [];
+  const lines = text.split(/\r?\n/);
+  lines.forEach((line, i) => {
+    if (line.trim().startsWith("//"))
+      return;
+    const code = line.replace(/\/\/.*$/, "");
+    const isDef = signature.test(line) && dissolveDef.test(code);
+    if (groupWrite.test(code) && !/\bDissolveGroup\s*\(/.test(enclosingSignature(lines, i)))
+      out.push(`GROUPCUT ${file}:${i + 1}: vanilla group state written outside DissolveGroup: ${line.trim()}`);
+    if (isDef) {
+      const body = enclosingMethod(lines, i);
+      if (!bufferClear.test(body))
+        out.push(`GROUPCUT ${file}:${i + 1}: DissolveGroup does not clear the leader's GroupCreature buffer: ${line.trim()}`);
+      if (bufferRemove.test(body))
+        out.push(`GROUPCUT ${file}:${i + 1}: DissolveGroup removes the GroupCreature buffer (clear it, never remove it: risk 2): ${line.trim()}`);
+    } else if (dissolveCall.test(code)) {
+      const body = enclosingMethod(lines, i);
+      if (!/\bCanSeat\s*\(/.test(body) || !boardCall.test(body))
+        out.push(`GROUPCUT ${file}:${i + 1}: DissolveGroup called from a method without CanSeat and Board (dissolve and seat in one frame): ${line.trim()}`);
+    }
+  });
+  return out;
+}
+
 const curveWalk = /\bNearestOnCubic\s*\(/;
 const curveDef = /\bstatic\s+float3\s+NearestOnCubic\s*\(/;
 const laneBound = /\bLowerBoundXZ\s*\(/;
@@ -207,8 +259,26 @@ if (process.argv.includes("--self-test")) {
     const got = checkLaneBound("X.cs", text).length;
     if (got !== want) { console.error(`check-custody self-test (lane bound): ${JSON.stringify(text)}: ${got} findings, want ${want}`); bad++; }
   }
+  const groupCases = [
+    // T335 PT-8: vanilla group state is written only in DissolveGroup, which clears (never removes) the leader buffer and is called
+    // from a method that seats the members in the same frame
+    ["private void Split(Entity c)\n{\n    em.RemoveComponent<GroupMember>(c);\n}", 1],
+    ["private DissolveRefusal DissolveGroup(Entity leader, List<Entity> members)\n{\n    em.RemoveComponent<GroupMember>(m);\n    em.GetBuffer<GroupCreature>(leader).Clear();\n}", 0],
+    ["private DissolveRefusal DissolveGroup(Entity leader, List<Entity> members)\n{\n    em.RemoveComponent<GroupMember>(m);\n}", 1],
+    ["private DissolveRefusal DissolveGroup(Entity leader, List<Entity> members)\n{\n    em.GetBuffer<GroupCreature>(leader).Clear();\n    em.RemoveComponent<GroupCreature>(leader);\n}", 1],
+    ["private bool TakeParty(Entity leader)\n{\n    if (DissolveGroup(leader, m_GroupMembers) != DissolveRefusal.None) return false;\n}", 1],
+    ["private bool TakeParty(Entity leader)\n{\n    if (DissolveGroup(leader, m_GroupMembers) != DissolveRefusal.None) return false;\n    foreach (Entity m in m_GroupMembers) { if (CanSeat(m)) Board(r, carrier, float3.zero, ActivityType.Standing); }\n}", 0],
+    ["private static bool InGroup(EntityManager em, Entity c)\n{\n    return em.HasBuffer<GroupCreature>(c) && em.GetBuffer<GroupCreature>(c, true).Length > 0;\n}", 0],
+    ["private void Reset(Entity leader)\n{\n    em.GetBuffer<GroupCreature>(leader).Clear();\n}", 1],
+    ["private void Rejoin(Entity c, Entity leader)\n{\n    em.AddComponentData(c, new GroupMember(leader));\n}", 1],
+    ["// em.RemoveComponent<GroupMember>(c) belongs in DissolveGroup only", 0],
+  ];
+  for (const [text, want] of groupCases) {
+    const got = checkGroupCut("X.cs", text).length;
+    if (got !== want) { console.error(`check-custody self-test (group cut): ${JSON.stringify(text)}: ${got} findings, want ${want}`); bad++; }
+  }
   if (bad) process.exit(1);
-  console.log(`check-custody self-test: PASS (${cases.length + resetCases.length + laneCases.length + seatCases.length + boundCases.length} cases)`);
+  console.log(`check-custody self-test: PASS (${cases.length + resetCases.length + laneCases.length + seatCases.length + boundCases.length + groupCases.length} cases)`);
   process.exit(0);
 }
 
@@ -218,17 +288,17 @@ for (const file of files) {
   const text = fs.readFileSync(file, "utf8");
   failures.push(...check(path.relative(root, file), text), ...checkReset(path.relative(root, file), text),
                 ...checkLaneObject(path.relative(root, file), text), ...checkSeat(path.relative(root, file), text),
-                ...checkLaneBound(path.relative(root, file), text));
+                ...checkLaneBound(path.relative(root, file), text), ...checkGroupCut(path.relative(root, file), text));
 }
 const bridgeRoot = path.join(__dirname, "testbridge");
 const bridgeFiles = fs.existsSync(bridgeRoot) ? walk(bridgeRoot, []) : [];
 for (const file of bridgeFiles) {
   const rel = path.relative(path.join(__dirname, ".."), file), text = fs.readFileSync(file, "utf8");
-  failures.push(...checkLaneObject(rel, text), ...checkSeat(rel, text));
+  failures.push(...checkLaneObject(rel, text), ...checkSeat(rel, text), ...checkGroupCut(rel, text));
 }
 if (failures.length) {
   console.error("check-custody: FAIL\n  " + failures.join("\n  "));
   process.exit(1);
 }
 console.log(`check-custody: PASS (${files.length} mod + ${bridgeFiles.length} bridge files; creature deletes only in ${[...owners].join(" / ")}; ` +
-            `every release resets the walker; every placement leaves its old lane; every seat clears Disembarking and skips walking groups; every curve walk is bound-pruned)`);
+            `every release resets the walker; every placement leaves its old lane; every seat clears Disembarking and skips walking groups; every curve walk is bound-pruned; vanilla groups are cut only in DissolveGroup)`);

@@ -12,6 +12,7 @@ using Game.Citizens;
 using Game.Common;
 using Game.Creatures;
 using Game.Objects;
+using Game.Prefabs;
 using Game.Tools;
 using Unity.Entities;
 using Unity.Mathematics;
@@ -132,14 +133,20 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The intercept met <paramref name="creature"/> walking in a group toward <paramref name="lodge"/>: the group is looked at
-        /// once per pass (by its leader), classified and counted. It walks on as vanilla does (custody never holds a group member).</summary>
-        private void InterceptGroup(Entity creature, Entity lodge, uint now)
+        /// once per pass (by its leader), classified and counted. A group with no reason to walk on (PartySkip.None) is taken as a party
+        /// (TakeParty) while the pass has room for all its members; any other walks on as vanilla does.</summary>
+        private void InterceptGroup(Entity creature, Entity lodge, uint now, ref int taken)
         {
             EntityManager em = EntityManager;
             Entity leader = GroupLeaderOf(em, creature);
             if (!m_GroupPass.Add(leader))
+            {
+                m_GroupSkipped++;
                 return;
+            }
             PartySkip why;
+            uint deadline = 0u, walk = 0u;
+            Entity lift = Entity.Null;
             if (!GroupMembersOf(leader))
             {
                 m_GroupMembers.Clear();
@@ -147,8 +154,235 @@ namespace SkiResortMod.Systems
                 why = PartySkip.Other;
             }
             else
-                why = ClassifyGroup(leader, lodge, now, out _, out _, out _);
-            CensusGroup(leader, why, true);
+                why = ClassifyGroup(leader, lodge, now, out deadline, out walk, out lift);
+            bool took = why == PartySkip.None && m_PartiesOn && taken + m_GroupMembers.Count <= InterceptCap &&
+                        TakeParty(leader, lodge, now, deadline, walk, lift, ref taken);
+            CensusGroup(leader, why, !took);
+            if (!took)
+                m_GroupSkipped++;
+        }
+
+        // ================================================================ the party table (T335 step 2; memory only, rebuilt at a load)
+
+        /// <summary>A family in custody: the members of one dissolved walking group (or, after a load, the day riders of one household at
+        /// one lodge). Memory only. A member leaves the party when it leaves custody (ReleaseRider, vanished, lost); a party of one is gone.</summary>
+        private sealed class Party
+        {
+            public int Id, Key;                 // Key: the leader's entity index at the intercept (the line order's party key)
+            public Entity Household, Lodge;
+            public uint Deadline;               // the members' earliest DayDeadline
+            public readonly List<Entity> Members = new List<Entity>();
+            public bool Waiting;                // (step 3) regrouping in a line since WaitSince
+            public uint WaitSince;
+            public Entity BoardingAt;           // (step 3) boarding at this base since BoardingSince (a party larger than a carrier)
+            public uint BoardingSince;
+            public bool Leaving;                // (step 3) one member started home: the rest of the line follows in the same pass
+            public bool HomeWait;               // (step 4) going home: members wait at HomeBase until complete or the regroup cap
+            public uint HomeSince;
+            public Entity HomeBase;
+        }
+
+        private readonly Dictionary<int, Party> m_Parties = new Dictionary<int, Party>();
+        private readonly Dictionary<Entity, int> m_PartyOf = new Dictionary<Entity, int>();   // creature -> party id
+        private readonly List<Party> m_PartyScratch = new List<Party>();
+        private int m_NextParty = 1;
+        private bool m_PartiesOn = true;   // dev seam (bridge rider parties): off = groups walk on as before T335
+        private int m_PartiesTaken, m_PartyMembersTaken, m_PartyRefused, m_PartyPartial, m_PartiesEnded;
+
+        private void ForgetParties()
+        {
+            m_Parties.Clear();
+            m_PartyOf.Clear();
+            m_NextParty = 1;
+            m_PartiesTaken = m_PartyMembersTaken = m_PartyRefused = m_PartyPartial = m_PartiesEnded = 0;
+            ForgetPartyLine();
+            ForgetPartyLoad();
+        }
+
+        /// <summary>The party id of a creature in custody (0 = none). SkiCarrierSystem reads it at the top handoff and at a run's end.</summary>
+        internal int PartyOf(Entity creature) => m_PartyOf.TryGetValue(creature, out int id) ? id : 0;
+
+        /// <summary>The members of party <paramref name="id"/> (none when it is gone).</summary>
+        internal void PartyMembers(int id, List<Entity> into)
+        {
+            into.Clear();
+            if (m_Parties.TryGetValue(id, out Party p))
+                into.AddRange(p.Members);
+        }
+
+        private Party PartyOfRider(Entity creature) =>
+            m_PartyOf.TryGetValue(creature, out int id) && m_Parties.TryGetValue(id, out Party p) ? p : null;
+
+        private Party NewParty(Entity household, Entity lodge, uint deadline, int key)
+        {
+            var p = new Party { Id = m_NextParty++, Key = key, Household = household, Lodge = lodge, Deadline = deadline };
+            if (m_NextParty <= 0)
+                m_NextParty = 1;   // never 0 (= no party) after a wrap
+            m_Parties[p.Id] = p;
+            return p;
+        }
+
+        private void JoinParty(Party p, Entity creature)
+        {
+            if (p.Members.Contains(creature))
+                return;
+            p.Members.Add(creature);
+            m_PartyOf[creature] = p.Id;
+        }
+
+        /// <summary>A member leaves custody (released, vanished, lost): it leaves its party; a party left with one member is gone (the
+        /// last member rides on as a solo).</summary>
+        private void LeaveParty(Entity creature)
+        {
+            if (!m_PartyOf.TryGetValue(creature, out int id))
+                return;
+            m_PartyOf.Remove(creature);
+            if (!m_Parties.TryGetValue(id, out Party p))
+                return;
+            p.Members.Remove(creature);
+            if (p.Members.Count < 2)
+                EndParty(p);
+        }
+
+        private void EndParty(Party p)
+        {
+            foreach (Entity m in p.Members)
+                if (m_PartyOf.TryGetValue(m, out int id) && id == p.Id)
+                    m_PartyOf.Remove(m);
+            p.Members.Clear();
+            if (m_Parties.Remove(p.Id))
+                m_PartiesEnded++;
+        }
+
+        /// <summary>The household of a creature's citizen (Null when unknown).</summary>
+        private Entity HouseholdOf(Entity creature)
+        {
+            EntityManager em = EntityManager;
+            if (!Live(creature) || !em.TryGetComponent(creature, out Game.Creatures.Resident res) || res.m_Citizen == Entity.Null ||
+                !em.Exists(res.m_Citizen) || !em.TryGetComponent(res.m_Citizen, out HouseholdMember hm))
+                return Entity.Null;
+            return hm.m_Household;
+        }
+
+        /// <summary>T335 step 2: takes the classified group in m_GroupMembers (ClassifyGroup said None) as a party in ONE frame: the group is
+        /// dissolved (DissolveGroup, all or nothing), then every member is seated hidden on the line anchor of <paramref name="lift"/> as a
+        /// day rider with the party's deadline (the earliest) and ReadyAt (the longest walk). A member the seat refuses after the dissolve
+        /// walks on as a solo walker (safe: it is in no group any more; counted). False when nothing was taken (the group walks on).</summary>
+        private bool TakeParty(Entity leader, Entity lodge, uint now, uint deadline, uint walk, Entity lift, ref int taken)
+        {
+            Anchor a = AnchorAt(lift, SkiCustodyRules.KindLineAnchor);
+            if (a == null)
+                return false;
+            DissolveRefusal refused = DissolveGroup(leader, m_GroupMembers);
+            if (refused != DissolveRefusal.None)
+            {
+                m_PartyRefused++;
+                if (m_PartyRefused <= 20)
+                    Mod.Log.Info($"Riders [party]: group of {leader.Index}:{leader.Version} ({m_GroupMembers.Count} members) not dissolved ({refused}): " +
+                                 $"it walks on, at frame {now}");
+                return false;
+            }
+            Party p = NewParty(HouseholdOf(leader), lodge, deadline, leader.Index);
+            foreach (Entity m in m_GroupMembers)
+            {
+                if (!CanSeat(m))
+                {
+                    m_PartyPartial++;   // dissolved: it walks on as a solo walker
+                    continue;
+                }
+                var r = new Rider
+                {
+                    Body = m, State = CustodyState.Line, Vehicle = a.Entity, Host = lift, HeldSince = now, Day = true, Deadline = deadline,
+                    ReadyAt = now + walk,
+                };
+                Board(r, a.Entity, float3.zero, ActivityType.Standing);
+                Hide(r);
+                JoinParty(p, m);
+                m_Intercepted++;
+                m_PartyMembersTaken++;
+                taken++;
+            }
+            m_DirtyLines.Add(lift);
+            if (p.Members.Count < 2)
+            {
+                EndParty(p);   // one member seated: a solo rider
+                return true;
+            }
+            m_PartiesTaken++;
+            if (m_PartiesTaken == 1)
+                Mod.Log.Info($"Riders [party]: first family taken into a lift line ({p.Members.Count} members, group of {leader.Index}:{leader.Version} " +
+                             $"dissolved) at frame {now}");
+            return true;
+        }
+
+        /// <summary>Dev (bridge op rider groupline, T335 step 6): takes the walking group of <paramref name="anyMember"/> into this base
+        /// station's line as a party, as the intercept does (DissolveGroup, then CanSeat + Board each member, in line at once, visible),
+        /// without the claim and reach checks: every member must already have a live Target (its lodge) and a Leisure. Returns the members
+        /// seated (0 when the group is no group, the dissolve refused or the station has no lift). Main thread.</summary>
+        public int DevSeatPartyInLine(Entity anyMember, Entity baseStation)
+        {
+            if (!m_InGame || m_Disabled || !Live(anyMember) || !Live(baseStation) || !m_BaseLoop.ContainsKey(baseStation))
+                return 0;
+            EntityManager em = EntityManager;
+            Entity leader = GroupLeaderOf(em, anyMember);
+            if (!GroupMembersOf(leader) || m_GroupMembers.Count < 2)
+                return 0;
+            uint now = m_Simulation.frameIndex;
+            uint deadline = 0u;
+            bool any = false;
+            Entity lodge = Entity.Null;
+            foreach (Entity m in m_GroupMembers)
+            {
+                if (!em.TryGetComponent(m, out Game.Creatures.Resident res) || !em.TryGetComponent(m, out Target t) || !Live(t.m_Target) ||
+                    res.m_Citizen == Entity.Null || !em.TryGetComponent(res.m_Citizen, out Leisure l))
+                    return 0;
+                lodge = t.m_Target;
+                uint dl = DayDeadline(l.m_LastPossibleFrame);
+                deadline = any ? SkiPartyRules.EarlierDeadline(deadline, dl) : dl;
+                any = true;
+            }
+            Anchor a = AnchorAt(baseStation, SkiCustodyRules.KindLineAnchor);
+            if (a == null || DissolveGroup(leader, m_GroupMembers) != DissolveRefusal.None)
+                return 0;
+            Party p = NewParty(HouseholdOf(leader), lodge, deadline, leader.Index);
+            int seated = 0;
+            foreach (Entity m in m_GroupMembers)
+            {
+                if (!CanSeat(m))
+                    continue;
+                var r = new Rider { Body = m, State = CustodyState.Line, Vehicle = a.Entity, Host = baseStation, Day = true, Deadline = deadline,
+                                    HeldSince = now, ReadyAt = now };
+                Board(r, a.Entity, SkiCustodyRules.SlotOffset(a.NextSlot++), ActivityType.WaitingAccess);
+                JoinParty(p, m);
+                seated++;
+            }
+            if (p.Members.Count < 2)
+                EndParty(p);
+            else
+                m_PartiesTaken++;
+            m_DirtyLines.Add(baseStation);
+            Mod.Log.Info($"Riders [dev]: group of {leader.Index}:{leader.Version} taken as a party into the line of {baseStation.Index}:{baseStation.Version}: " +
+                         $"{seated} of {m_GroupMembers.Count} seated, at frame {now}");
+            return seated;
+        }
+
+        /// <summary>Dev seam (bridge rider parties): on = the intercept takes families (T335), off = groups walk on (the A/B and the step 0
+        /// baseline on the same build). Returns the new value.</summary>
+        public bool DevParties(bool on)
+        {
+            m_PartiesOn = on;
+            Mod.Log.Info($"Riders [dev]: families at the intercept {(on ? "taken as parties" : "passed over (baseline)")}");
+            return on;
+        }
+
+        private string PartyJson()
+        {
+            int members = 0;
+            foreach (Party p in m_Parties.Values)
+                members += p.Members.Count;
+            return $"\"parties\":{m_Parties.Count},\"partyMembers\":{members},\"partiesTaken\":{m_PartiesTaken},\"partyMembersTaken\":{m_PartyMembersTaken}," +
+                   $"\"partyRefused\":{m_PartyRefused},\"partyPartial\":{m_PartyPartial},\"partiesEnded\":{m_PartiesEnded},\"dissolved\":{m_Dissolved}," +
+                   $"\"partiesOn\":{(m_PartiesOn ? "true" : "false")}," + PartyLineJson() + PartyLoadJson();
         }
 
         /// <summary>Census of one group looked at in this pass (its last reason and size per load) and, when it walks on, its members as

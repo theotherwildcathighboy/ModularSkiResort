@@ -468,6 +468,8 @@ namespace SkiResortMod.Systems
             m_Disabled = m_DrainOwed = false;
             m_AdoptPending = m_Armed;
             m_Riders.TopHandoff = m_Armed ? m_Handoff : null;
+            m_HomePractice = m_HomePractice ?? NotePractice;
+            m_Riders.HomePractice = m_Armed ? m_HomePractice : null;   // T335: a family's way home keeps each member's practice day
             if (m_Armed)
                 Mod.Log.Info("Skiers: ARMED — skiers ski down the runs from the lift tops on ski carriers (S1a: run centerline spines); " +
                              $"ability mix {SkiCarrierRules.MixCumulative[0]:F2}/{SkiCarrierRules.MixCumulative[1]:F2}/{SkiCarrierRules.MixCumulative[2]:F2}/1, " +
@@ -507,6 +509,7 @@ namespace SkiResortMod.Systems
             m_Started = m_NoRun = m_Laps = m_Home = m_LineFail = m_Lost = m_Gone = m_Held = m_ReleasedEvent = m_HostLine = m_HostReleased = 0;
             m_Reprojected = m_Adopted = m_AdoptReleased = m_Retired = m_SpineBuilds = m_SpineFails = 0;
             ForgetAbility();
+            ForgetParty();
         }
 
         protected override void OnUpdate()
@@ -1069,8 +1072,23 @@ namespace SkiResortMod.Systems
                 EntityManager em = EntityManager;
                 // S2: the skill is read here, once per carrier, and frozen on it (SkiCarrierSystem.Ability.cs)
                 int skill = SkillOf(creature, out uint hash);
-                byte tier = SkiAbilityRules.TierOf(skill);
                 SkiLine baseLine = SkiAbilityRules.LineOf(skill, hash);
+                // T335: a family member picks at the party's skill (the weakest member's) and skis at the party's pace; its own line
+                // (lane, turns, skis or board) stays its own (SkiCarrierSystem.Party.cs)
+                int party = m_Riders.PartyOf(creature);
+                if (party != 0)
+                {
+                    m_PartyTop++;
+                    PartyNumbers(party, creature, skill, hash, out int pickSkill, out float speedCap);
+                    if (pickSkill < skill)
+                        m_PartySkillLowered++;
+                    float own = baseLine.SpeedMps;
+                    baseLine.SpeedMps = SkiPartyRules.CapSpeed(own, speedCap);
+                    if (baseLine.SpeedMps < own)
+                        m_PartySpeedCapped++;
+                    skill = pickSkill;
+                }
+                byte tier = SkiAbilityRules.TierOf(skill);
                 GatherTransfers(topStation, creature, baseLine);   // T317: other lifts' lines in reach of this top
                 if (list.Count == 0 && m_XferBase.Count == 0)
                 {
@@ -1089,8 +1107,16 @@ namespace SkiResortMod.Systems
                 RouteWeights(list, skill, creature);
                 TransferWeights(skill);
                 uint seed = SkiAbilityRules.PickSeed(hash, m_Simulation.frameIndex, SaltTop);
-                TopPick pick = SkiRunGraphRules.PickTop(tier, m_BandScratch, m_ReachScratch, m_XferBand, m_XferHome, m_XferBusy, seed,
-                                                        m_RouteWeights, m_XferWeights);
+                TopPick pick;
+                if (party != 0 && TryPartyPick(party, topStation, list, out pick))
+                    m_PartyTopCached++;   // T335: the party's route (the same chair, or the next one)
+                else
+                {
+                    pick = SkiRunGraphRules.PickTop(tier, m_BandScratch, m_ReachScratch, m_XferBand, m_XferHome, m_XferBusy, seed,
+                                                    m_RouteWeights, m_XferWeights);
+                    if (party != 0 && (pick.Kind == TopPickKind.Run || pick.Kind == TopPickKind.Transfer))
+                        NotePartyPick(party, topStation, pick, list);
+                }
                 if (pick.Kind == TopPickKind.Transfer)
                 {
                     m_PicksTransfer++;
@@ -1757,6 +1783,7 @@ namespace SkiResortMod.Systems
               .Append(",\"poles\":").Append(m_PolesPrefab.Prefab != Entity.Null ? "true" : "false")
               .Append(",\"stance\":\"").Append(m_StanceLine.Replace("\"", "'")).Append('"')
               .Append(AbilityJson())
+              .Append(PartyJson())
               .Append(FormattableString.Invariant($",\"costP50\":{p50:F4},\"costP95\":{p95:F4},\"costMax\":{max:F4},\"costSamples\":{m_CostCount},\"jobMs\":{m_JobMs:F4},")).Append(m_Sections.Json()).Append('}');   // not "F4}}}": inside a format item "}}" joins the format string (invalid JSON)
             return sb.ToString();
         }

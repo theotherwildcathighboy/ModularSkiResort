@@ -180,6 +180,7 @@ type Game.Creatures.CurrentVehicle struct 7c5c3c4d09 burst:r:SkiCarrierSystem,Sk
 type Game.Creatures.Divert struct 5b0252a885 burst:r:SkiDaySystem m_Target:Entity m_Resource:Resource m_Data:int m_Purpose:Game.Citizens.Purpose
 type Game.Creatures.GroupCreature struct f177b9399a m_Creature:Entity
 type Game.Creatures.GroupMember struct a614cdf152 m_Leader:Entity
+type Game.Creatures.GroupSystem class 02db44eb68
 type Game.Creatures.HumanCurrentLane struct 9bd4d90b08 burst:w:SkiCustodyHeal m_Lane:Entity m_QueueEntity:Entity m_QueueArea:Sphere3 m_CurvePosition:float2 m_Flags:CreatureLaneFlags m_LanePosition:float
 type Game.Creatures.HumanNavigation struct fdcb0a3c50 m_TargetPosition:float3 m_TargetDirection:float2 m_MaxSpeed:float m_TransformState:TransformState m_LastActivity:byte m_TargetActivity:byte
 type Game.Creatures.InitializeSystem class b1196ada66
@@ -581,6 +582,7 @@ type Game.SceneFlow.AsyncHelpers class b5aa18ef13
 type Game.SceneFlow.GameManager class 1eecd4ac82
 type Game.SceneFlow.UserInterface class 1616cc85c1
 type Game.Serialization.ClearSystem class a188a4d32a
+type Game.Serialization.GroupCreatureSystem class 460edefea3
 type Game.Serialization.LoadGameSystem class cd00dc073f
 type Game.Serialization.PrimaryPrefabReferencesSystem class ef29316faf
 type Game.Serialization.RequiredComponentSystem class b646e8d719
