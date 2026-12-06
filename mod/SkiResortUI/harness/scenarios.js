@@ -801,6 +801,17 @@
     // Contract 79 (P3a), r9: the area's summit and base (C#: the hub's Mountain values, summit - base = the area row's verticalM)
     summitM: AREA_SUMMIT_M, baseM: AREA_BASE_M,
     spots: mapSpots,
+    // T353c (contract 85, T353b): the Plan's merged place rows (map units; facts: tickets 1, food 2, school 4, first aid 8, restroom 16, bus 128,
+    // parking 512, paid 1024), synthetic: the base lodge with its bus stop, a free and a paid lot, the school, the patrol hut, a mid hut
+    places: [
+      { x: 300, y: 845, facts: 1 | 2 | 128, spaces: 0, members: 3, kind: 0, rank: 0 },
+      { x: 235, y: 885, facts: 512, spaces: 140, members: 1, kind: 2, rank: 1 },
+      { x: 430, y: 895, facts: 512 | 1024, spaces: 60, members: 1, kind: 2, rank: 1 },
+      { x: 455, y: 430, facts: 2 | 16, spaces: 0, members: 2, kind: 0, rank: 2 },
+      { x: 250, y: 135, facts: 8, spaces: 0, members: 1, kind: 0, rank: 3 },
+      { x: 735, y: 850, facts: 4, spaces: 0, members: 1, kind: 0, rank: 7 },
+    ],
+    lotSpaces: 200, streetSpaces: 35,
     trails: [
       { entity: E(201), name: "Ash Flat Meadow", band: 1, gradePct: 15, kind: 0, trailKind: 1, openState: 2, loop: false, widthM: 40,
         pts: [180, 120, 230, 260, 300, 420, 320, 600, 360, 820], thin: [400, 520], icy: [700, 820] },
@@ -872,7 +883,9 @@
   // its overlay (panorama-ashflat.js, written by tests/PanoramaBatch --harness); the elevations sit on this box's 1,400 m ground.
   window.SkiPanoramaView = () => {
     const p = (window.SkiPanorama || {}).ashflat || { panoLines: [], panoSpots: [] };
-    return { pano: "/harness/panorama-ashflat.png", panoState: 2, panoAzDeg: p.azDeg || 0, panoLines: p.panoLines,
+    // T353c: the place rows of the same build (places-ashflat.js, PanoramaBatch --harness: the stub records; contract 85 panoPlaces)
+    const pl = (window.SkiPlaces || {}).ashflat || { panoPlaces: [] };
+    return { pano: "/harness/panorama-ashflat.png", panoState: 2, panoAzDeg: p.azDeg || 0, panoLines: p.panoLines, panoPlaces: pl.panoPlaces,
       panoSpots: p.panoSpots.map((s) => Object.assign({}, s, { m: s.kind === 0 ? AREA_SUMMIT_M : s.kind === 1 ? AREA_BASE_M : s.m })) };   // T353a: a peak and the lowest point keep the build's own height
   };
   const trailMapPano = Object.assign({}, trailMapOpen, { view: 1 }, window.SkiPanoramaView());

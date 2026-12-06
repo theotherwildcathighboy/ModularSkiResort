@@ -626,6 +626,8 @@
     picCentered(p) { const st = q(cls("mapStack"), p), pc = st && st.firstElementChild; if (pc) { st.style.height = (st.getBoundingClientRect().height + 180) + "px"; pc.style.justifyContent = "center"; const lo = q(cls("mapPicLow"), pc); if (lo) lo.style.marginTop = "0px"; } },
     picBand(p) { const st = q(cls("mapStack"), p); if (st) st.style.height = (st.getBoundingClientRect().height + 180) + "px"; },
     labelPast(p) { const l = q(cls("mapLabelSlot"), p); if (l) l.style.left = "97%"; },
+    // slot 6 (T353c): the Save as picture note back in the stack's flow (it grew the panel and moved its top over the game's buttons)
+    noteInFlow(p) { const n = q(cls("mapExportNote"), p), x = q(cls("mapExportBlock"), p); if (n && x) { n.style.position = "static"; x.appendChild(n); } },
   };
   async function mapPass(name, fs, out, fault) {
     await applyScenario(name);
@@ -842,6 +844,30 @@
       // moves a block): the other column may then be that much shorter
       const noteRoom = q(cls("mapExportNote"), stackEl) ? rowH * 2 : 0;
       if (below - fb > rowH + noteRoom + 0.5) fail(`an empty band of ${Math.round(below - fb)} px under the picture (more than one row, ${Math.round(rowH)} px): the two columns are too unequal, move a block under the picture`);
+    }
+    // slot 6 (T353c, test slot 6: at 4K, Plan, text scale 1.5 the note covered the game's third top-left button): the note is a plate over
+    // the picture, out of the flow: (a) inside the picture's frame, (b) not cut, (c) the panel keeps its box with the note hidden (its height and
+    // its top: the note never moves the panel)
+    const noteEl = q(cls("mapExportNote"), p);
+    if (noteEl) {
+      const nr = noteEl.getBoundingClientRect(), fr = (fitEl || mapBox).getBoundingClientRect();
+      if (nr.left < fr.left - 0.5 || nr.right > fr.right + 0.5 || nr.top < fr.top - 0.5 || nr.bottom > fr.bottom + 0.5)
+        fail(`the Save as picture note (${Math.round(nr.left)}..${Math.round(nr.right)} x ${Math.round(nr.top)}..${Math.round(nr.bottom)}) is not a plate inside the picture (${Math.round(fr.left)}..${Math.round(fr.right)} x ${Math.round(fr.top)}..${Math.round(fr.bottom)})`);
+      if (noteEl.scrollHeight > noteEl.clientHeight + 1 || noteEl.scrollWidth > noteEl.clientWidth + 1) fail(`the Save as picture note cuts its text (${noteEl.scrollWidth} x ${noteEl.scrollHeight} px in ${noteEl.clientWidth} x ${noteEl.clientHeight})`);
+      const pa = p.getBoundingClientRect(), sa = sr.height;
+      const disp = noteEl.style.display;
+      noteEl.style.display = "none";
+      await settle();
+      const pb = p.getBoundingClientRect(), sb = stackEl.getBoundingClientRect().height;
+      noteEl.style.display = disp;
+      await settle();
+      if (Math.abs(pa.height - pb.height) > 0.5 || Math.abs(pa.top - pb.top) > 0.5 || Math.abs(sa - sb) > 0.5)
+        fail(`the Save as picture note changes the panel (height ${Math.round(pb.height)} -> ${Math.round(pa.height)} px, top ${Math.round(pb.top)} -> ${Math.round(pa.top)} px): it must not take room in the stack`);
+    }
+    // T353c: every place badge row (the SVG polygons of the badges) lies inside the picture
+    for (const g of qa(`${cls("mapBadges")} polygon`, mapBox)) {
+      const r = g.getBoundingClientRect();
+      if (r.width > 0 && (r.right > mb.right + 0.5 || r.left < mb.left - 0.5 || r.bottom > mb.bottom + 0.5 || r.top < mb.top - 0.5)) { fail("a place badge reaches past the picture"); break; }
     }
     if (!/panorama, /.test(name) || /painting/.test(name)) {
       for (const slot of qa(cls("mapLabelSlot"), p)) {

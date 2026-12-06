@@ -13,6 +13,9 @@
 // T352d roads, placed last: a named road's name set along its road (option C: the game's bold capitals with the sketch treatment; the hand
 // face when the mod ships one), a highway's name in a boxed tag on the road; both off the trail and lift lines and off every other name.
 // An elevation point next to a lift end (the summit is often the top station) carries its mark inside its label, not on the station.
+// T353c: the place badges (PosterPictos.cs) after the trail names and before the roads: rows of our own pictograms by the resort's buildings,
+// stops and lots, off every name, line and painted roof, a short leader when a row sits away from its anchor. Elevations keep off the roofs
+// too (PT-23), except in their very last pass.
 
 using Unity.Mathematics;
 
@@ -40,8 +43,12 @@ namespace SkiResortMod.Systems
         /// <summary>Scratch.</summary>
         public TF Segs, Pts, Cov, Hal, Discs, LiftSegs, Placed, Order, Wins;
         public TP Canvas;
+        /// <summary>T353c: the places' overlay records (Pictos.OvStride, T353b's OvPlaces; empty = no badge), the glyph table (Pictos.Table),
+        /// the merged rows (Pictos.RowStride) and their scratch.</summary>
+        public TF Places, Glyphs, Rows, RowScratch;
         /// <summary>Out: [0] names placed, [1] names dropped, [2] characters no face draws, [3] 1 when the fonts opened; T352d: [4] road names and
-        /// tags placed, [5] road names and tags dropped, [6] 1 when the hand face drew them.</summary>
+        /// tags placed, [5] road names and tags dropped, [6] 1 when the hand face drew them; T353c: [7] building rows placed, [8] rows dropped
+        /// (no free spot; rows past a cap are not tried), [9] P badges placed.</summary>
         public TI Out;
         public int W, H, PaintH;
         /// <summary>1: place and paint the names (0: the clean painting; the commands still run).</summary>
@@ -63,6 +70,11 @@ namespace SkiResortMod.Systems
         /// the text's offset beside the line (px, along the walk's right-hand normal), anchorX = the line's record (Lines offset), anchorY = the
         /// text's start (px along the walk), markRight = the walk (PathCode).</summary>
         public const int KindRoad = 3, KindTag = 4, KindTrailPath = 5;
+        /// <summary>T353c: a row of place badges: index = the row, textW = its glyph count, split = its glyph mask (bit = Pictos id), anchorX / anchorY
+        /// = its leader's start (the row's anchor; -1 = no leader).</summary>
+        public const int KindBadge = 6;
+        /// <summary>T353c (PT-23): an elevation label may cover a painted roof only in its very last pass.</summary>
+        private bool m_SpotRoofOk;
         /// <summary>A name on a path: the largest turn of the line between two neighbor glyph spots and over the whole name (degrees), the
         /// steepest slope of its chord.</summary>
         public const float PathStepTurn = 22f, PathTotalTurn = 70f, PathMaxAngle = 62f;
@@ -113,7 +125,7 @@ namespace SkiResortMod.Systems
 
         public void Run()
         {
-            while (Out.Count < 7)
+            while (Out.Count < 10)
                 Out.Add(0);
             m_Faces = new PosterFaces
             {
@@ -367,6 +379,9 @@ namespace SkiResortMod.Systems
             if (kind == KindTrail && !TrailsClear(index, cx, cy, w, h, angle, split, anchorX >= 0f, markRight)) return false;
             if (kind == KindSpot && SpotOverTrail(cx, cy, w, h)) return false;   // T353a: an elevation never covers another trail's line (PT-18)
             if (kind == KindTag && BoxOnLines(cx, cy, w, h)) return false;
+            if (kind == KindSpot && !m_SpotRoofOk && BoxOnBuildings(cx, cy, w, h)) return false;   // T353c: PT-22 for the elevations (PT-23)
+            // T353c: off every line, roof and station (PB-badge; the box itself, not its disc chain: a badge row's corners reach past its discs)
+            if (kind == KindBadge && (BoxOnLines(cx, cy, w, h) || BoxOnBuildings(cx, cy, w, h) || BoxAtLiftEnd(cx, cy, w, h))) return false;
             float r = h * 0.5f, span = math.max(0f, w - h);
             int n = math.max(1, (int)math.ceil(span / r) + 1);
             float a = math.radians(angle);
@@ -900,6 +915,7 @@ namespace SkiResortMod.Systems
             }
             Out.Set(0, placedNames);
             Out.Set(1, math.max(0, named - placedNames));
+            PlaceBadges();  // T353c: after the trail names, before the roads (elevations, trail names, badges, road names)
             PlaceRoads();   // T352d: last, so a road never takes a resort name's spot
         }
 
@@ -966,10 +982,11 @@ namespace SkiResortMod.Systems
                         }
                     }
                 m_ExR = 0f;
-                // the last resort: today's ring order (the other side, right, left, the corners), nearer first
+                // the last resort: today's ring order (the other side, right, left, the corners), nearer first; T353c: a roof only in its last pass
                 for (int pass = 0; pass < 2 && !done; pass++)
                     for (int ring = 1; ring <= (pass == 0 ? 3 : 2) && !done; ring++)
                     {
+                        m_SpotRoofOk = pass == 1;
                         float gapY = ring * (h * 0.5f + L.SpotPx * 0.55f), gapX = ring * (w * 0.5f + L.SpotPx * 0.7f);
                         float first = above ? -gapY : gapY;
                         for (int c = 0; c < 8 && !done; c++)
@@ -981,6 +998,104 @@ namespace SkiResortMod.Systems
                     }
             }
             m_ExR = 0f;
+            m_SpotRoofOk = false;
+        }
+
+        // ---- T353c: the place badges -----------------------------------------------------------------------------------------------------------
+
+        /// <summary>The badge side (px): Pictos.PictoShare name heights, at least Pictos.MinPx.</summary>
+        private float PictoPx => Pictos.PxOf(L.NamePx);
+
+        /// <summary>T353c (T353-DESIGN 2.4): the place rows, merged within Pictos.MergeShare badge sides, in priority order; building rows and P badges
+        /// each to their poster cap. A row takes the first free spot of the rings around its anchor (above, above-left, above-right, left, right):
+        /// off every name, station, elevation and reserved box, off every visible trail and lift line and every painted roof; a row farther than
+        /// Pictos.LeaderShare sides from its anchor gets a leader (crossing at most one trail line and no name). A row with no spot is dropped.</summary>
+        private void PlaceBadges()
+        {
+            int rowsPlaced = 0, lotsPlaced = 0, dropped = 0;
+            Rows.Clear();
+            if (Places.Count >= Pictos.OvStride && Glyphs.Count > 1)
+            {
+                float s = PictoPx, sx = W / (float)TrailMapRules.MapUnits, sy = PaintH / (float)TrailMapRules.MapUnits;
+                Pictos.MergeRows(ref Places, sx, sy, Pictos.MergeShare * s, ref Rows, ref RowScratch);
+                int m = Rows.Count / Pictos.RowStride;
+                for (int ri = 0; ri < m; ri++)
+                {
+                    int o = ri * Pictos.RowStride, facts = (int)Rows.Get(o + 2);
+                    bool lot = (facts & Pictos.FactParking) != 0;
+                    if (lot ? lotsPlaced >= Pictos.PosterLots : rowsPlaced >= Pictos.PosterRows)
+                        continue;
+                    int n = Pictos.GlyphMask(facts, out int mask);
+                    if (n == 0)
+                        continue;
+                    float2 a = new float2(Rows.Get(o) * sx, Rows.Get(o + 1) * sy), size = Pictos.RowSize(n, s);
+                    bool done = false;
+                    for (int ring = 1; ring <= Pictos.Rings && !done; ring++)
+                    {
+                        float gap = s * (Pictos.OffsetShare + (ring - 1) * Pictos.RingShare), up = a.y - gap - size.y * 0.5f, side = s * 0.3f;
+                        for (int c = 0; c < 5 && !done; c++)
+                        {
+                            float cx = c == 0 ? a.x : c == 1 ? a.x - size.x * 0.5f - side : c == 2 ? a.x + size.x * 0.5f + side : c == 3 ? a.x - gap - size.x * 0.5f : a.x + gap + size.x * 0.5f;
+                            float cy = c < 3 ? up : a.y - size.y * 0.5f;
+                            float2 e = new float2(math.clamp(a.x, cx - size.x * 0.5f, cx + size.x * 0.5f), math.clamp(a.y, cy - size.y * 0.5f, cy + size.y * 0.5f));
+                            bool lead = math.distance(a, e) > Pictos.LeaderShare * s;
+                            if (lead && !LeaderOk(-1, a, e))
+                                continue;
+                            done = TryPut(KindBadge, ri, cx, cy, size.x, size.y, 0f, n, true, mask, lead ? a.x : -1f, lead ? a.y : -1f);
+                        }
+                    }
+                    if (!done)
+                        dropped++;
+                    else if (lot)
+                        lotsPlaced++;
+                    else
+                        rowsPlaced++;
+                }
+            }
+            Out.Set(7, rowsPlaced);
+            Out.Set(8, dropped);
+            Out.Set(9, lotsPlaced);
+        }
+
+        /// <summary>A placed badge row: its leader, then each badge left to right.</summary>
+        private void PaintBadgeRow(int k)
+        {
+            float2 c = new float2(Placed.Get(k + 2), Placed.Get(k + 3));
+            float w = Placed.Get(k + 4), h = Placed.Get(k + 5), ax = Placed.Get(k + 9), ay = Placed.Get(k + 10);
+            int mask = (int)Placed.Get(k + 8);
+            float s = PictoPx, kl = math.max(1f, s * Pictos.KeylineShare);
+            if (ax >= 0f)
+                DrawLeader(new float2(ax, ay), new float2(math.clamp(ax, c.x - w * 0.5f, c.x + w * 0.5f), math.clamp(ay, c.y - h * 0.5f, c.y + h * 0.5f)));
+            float x = c.x - w * 0.5f + kl, y = c.y - h * 0.5f + kl;
+            for (int id = 0; id < Pictos.Count; id++)
+                if ((mask & (1 << id)) != 0)
+                {
+                    DrawBadge(id, x, y, s);
+                    x += s * (1f + Pictos.GapShare);
+                }
+        }
+
+        /// <summary>One badge, its top-left corner at x, y, side s (px): the paper keyline, the rounded badge, the white glyph, its cuts.</summary>
+        private void DrawBadge(int id, float x, float y, float s)
+        {
+            if (Glyphs.Count < 2 || s < 2f)
+                return;
+            float k = math.max(1f, s * Pictos.KeylineShare), r = s * Pictos.CornerShare;
+            float3 bg = Pictos.BgColor(Pictos.BgOf(id));
+            Segs.Clear();
+            Pictos.RoundRect(ref Segs, x - k, y - k, s + 2f * k, s + 2f * k, r + k);
+            FillShapeAlpha(x - k, y - k, x + s + k, y + s + k, Pictos.Keyline, 1f);
+            Segs.Clear();
+            Pictos.RoundRect(ref Segs, x, y, s, s, r);
+            FillShapeAlpha(x, y, x + s, y + s, bg, 1f);
+            float g = s * Pictos.GlyphShare, o = (s - g) * 0.5f;
+            Segs.Clear();
+            Pictos.GlyphSegs(ref Glyphs, ref Segs, id, x + o, y + o, g, false);
+            FillShapeAlpha(x, y, x + s, y + s, Pictos.Glyph, 1f);
+            Segs.Clear();
+            Pictos.GlyphSegs(ref Glyphs, ref Segs, id, x + o, y + o, g, true);
+            if (Segs.Count > 0)
+                FillShapeAlpha(x, y, x + s, y + s, bg, 1f);
         }
 
         private bool AnyVisible(int at)
@@ -1381,6 +1496,11 @@ namespace SkiResortMod.Systems
                     PaintPathKind(k);   // T352d
                     continue;
                 }
+                if (kind == KindBadge)
+                {
+                    PaintBadgeRow(k);   // T353c
+                    continue;
+                }
                 if (kind == KindLift)
                 {
                     // a paper pill (a capsule), the name in the lift ink
@@ -1482,6 +1602,30 @@ namespace SkiResortMod.Systems
             FillShapeAlpha(x - s - 2f, y - s - 2f, x + s + 2f, y + s + 2f, InkColor, 1f);
         }
 
+        /// <summary>T353c: does a box (center cx, cy, size w x h) come within a station's keep-clear radius (StationShare name heights) of a
+        /// visible lift end? The nearest point of the box decides.</summary>
+        private bool BoxAtLiftEnd(float cx, float cy, float w, float h)
+        {
+            float r = L.NamePx * StationShare;
+            float2 c = new float2(cx, cy), hh = new float2(w, h) * 0.5f;
+            for (int at = 0; at + 2 < Lines.Count; at += 3 + 3 * (int)Lines.Get(at + 2))
+            {
+                if ((int)Lines.Get(at) != PanoramaPasses.LineLift)
+                    continue;
+                int n = (int)Lines.Get(at + 2);
+                for (int e = 0; e < 2 && n > 0; e++)
+                {
+                    int j = e == 0 ? 0 : n - 1;
+                    if ((LineFlags(at, j) & PanoramaPasses.FlagVisible) == 0)
+                        continue;
+                    float2 p = LinePt(at, j);
+                    if (math.distancesq(math.clamp(p, c - hh, c + hh), p) < r * r)
+                        return true;
+                }
+            }
+            return false;
+        }
+
         /// <summary>Is a point within a station's keep-clear radius of a visible lift end?</summary>
         private bool AtLiftEnd(float x, float y)
         {
@@ -1565,6 +1709,9 @@ namespace SkiResortMod.Systems
                         }
                         break;
                     }
+                    case PosterRules.OpPicto:
+                        DrawBadge((int)d, a, b, c);   // T353c: a key row's badge (x, y its top-left corner, side, glyph id)
+                        break;
                     case PosterRules.OpTri:
                         Segs.Clear();
                         PosterText.AddPoly(ref Segs, new float2(a, b), new float2(c, d), new float2(e, f), new float2(a, b));

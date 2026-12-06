@@ -27,8 +27,9 @@ namespace SkiResortMod.Systems
 
         /// <summary>T352d, the one font switch of the hand lettering (the road names, DisplayWeight): a static TrueType file (glyf outlines,
         /// cmap 4 or 12; the reader uses no GSUB feature) under the mod's HandFontFolder, with the family's OFL.txt beside it. "" = option C:
-        /// the game's Overpass bold in capitals with the sketch treatment (PanoramaRoads.Sketch*).</summary>
-        public const string HandFontFile = "";
+        /// the game's Overpass bold in capitals with the sketch treatment (PanoramaRoads.Sketch*). T353c (DECISIONS: the hand face pick): Patrick Hand
+        /// (SIL OFL 1.1, Fonts/OFL.txt) is the default; a file that is missing or does not open still gives option C (ReadFonts).</summary>
+        public const string HandFontFile = "PatrickHand-Regular.ttf";
         public const string HandFontFolder = "Fonts";
 
         /// <summary>The sketch treatment draws the road names when no hand face opened (option C).</summary>
@@ -258,6 +259,8 @@ namespace SkiResortMod.Systems
         /// <summary>Floats per command; op first.</summary>
         public const int Stride = 14;
         public const int OpRect = 1, OpText = 2, OpMark = 3, OpLine = 4, OpDisc = 5, OpTri = 6, OpGrain = 7;
+        /// <summary>T353c: a place badge (PosterPictos): x, y its top-left corner, side, glyph id.</summary>
+        public const int OpPicto = 8;
         /// <summary>Text alignment against x: the left end, the center, the right end.</summary>
         public const int AlignLeft = 0, AlignCenter = 1, AlignRight = 2;
 
@@ -290,6 +293,9 @@ namespace SkiResortMod.Systems
 
         public static void Tri(List<float> c, float2 a, float2 b, float2 d, float3 rgb) =>
             Cmd(c, OpTri, a.x, a.y, b.x, b.y, d.x, d.y, rgb.x, rgb.y, rgb.z);
+
+        /// <summary>T353c: a place badge (Pictos id) with its top-left corner at x, y and side px.</summary>
+        public static void Picto(List<float> c, int id, float x, float y, float side) => Cmd(c, OpPicto, x, y, side, id);
 
         // ---- what the picture says (filled on the main thread from the hub's rows; the host fills it from a scene) ---------------------------------
 
@@ -333,6 +339,10 @@ namespace SkiResortMod.Systems
             public string LiftWord = "Lift";
             /// <summary>The services line(s): "Lodges: 3", "Lit trails: 2" (only those there are).</summary>
             public readonly List<string> Services = new List<string>();
+            /// <summary>T353c: the place glyphs the key names (bit = Pictos id; known on the trigger frame, the band's height depends on it) and
+            /// their words by id. Two to a key row, under the lift line.</summary>
+            public int PictoMask;
+            public readonly string[] PictoWords = new string[Pictos.Count];
             public string HeadName = "Lift", HeadType = "Type", HeadLength = "Length", HeadRide = "Ride time", HeadCapacity = "Capacity";
             public readonly List<LiftRow> Lifts = new List<LiftRow>();
             /// <summary>"{N} more lifts" with N filled (used when the table is full).</summary>
@@ -413,7 +423,7 @@ namespace SkiResortMod.Systems
             BandLayout b = MetricsOf(w, cartouche);
             b.TitleH = b.HeadH + b.TitlePx * 0.78f + b.SubtitlePx * 1.45f + b.BodyPx * 2.2f + b.BodyPx * 0.3f;   // T352e: the season head over the three lines
             b.StatsH = b.HeadH + b.ShareH + b.StatGap + 2f * b.StatRowH + b.StatGap * 0.8f;
-            b.KeyH = b.HeadH + b.RowH * (f.Key.Count + 1 + f.Services.Count + 1);   // T352e: + the safety line (under the key when the title is on the painting)
+            b.KeyH = b.HeadH + b.RowH * (math.max(f.Key.Count + 1 + f.Services.Count, PictoRows(f.PictoMask)) + 1);   // T352e: + the safety line (under the key when the title is on the painting)
             float baseH = math.max(b.TitleH, math.max(b.StatsH, b.KeyH));
             int n = f.Lifts.Count, perBase = LiftRowsIn(b, baseH);
             if (n <= perBase)
@@ -438,6 +448,25 @@ namespace SkiResortMod.Systems
             b.LiftsH = b.HeadH + b.RowH * (1 + b.LiftPerCol);
             b.ContentH = math.max(baseH, b.LiftsH);
             return b;
+        }
+
+        /// <summary>T353c (R12-SETTINGS-EXPORT-DIAG item 2): the export reserve guard's count of exports in a row that grew the Unity reserve
+        /// by more than limitMb. The first export of a game may grow it (count 0); a later one adds 1 when it grew, else the count restarts.
+        /// One growth after a grade scheme, unit or season change is a one-time re-reserve, not a leak; two in a row warn (ReserveWarn).</summary>
+        public static int ReserveStreak(int saved, double grewMb, int streak, double limitMb) => saved <= 1 ? 0 : grewMb > limitMb ? streak + 1 : 0;
+
+        public const int ReserveWarnStreak = 2;
+        public static bool ReserveWarn(int streak) => streak >= ReserveWarnStreak;
+
+        /// <summary>T353c: the key rows of the place glyphs: one glyph and its word to a row, in the key's right half (the ratings, the lift line and
+        /// the services keep the left half), so a few glyphs add no row to the band.</summary>
+        public static int PictoRows(int mask)
+        {
+            int n = 0;
+            for (int id = 0; id < Pictos.Count; id++)
+                if ((mask & (1 << id)) != 0)
+                    n++;
+            return n;
         }
 
         /// <summary>The poster band's height for these facts (px at the poster's width, even, MinBandH..MaxBandH).</summary>
@@ -932,25 +961,41 @@ namespace SkiResortMod.Systems
             Head(cmd, strings, f.KeyTitle, b, b.KeyX, ky, b.KeyW);
             ky += b.HeadH;
             float mark = b.BodyPx * 0.95f, wordX = b.KeyX + mark * 1.75f + 18f * k;
+            // T353c: with place glyphs the key has two halves: the ratings, the lift line and the services left, the glyphs right
+            bool halves = f.PictoMask != 0;
+            float leftW = halves ? b.KeyW * 0.5f - 12f * k : b.KeyW, keyTop = ky;
             foreach (KeyRow row in f.Key)
             {
                 float cy = ky + b.RowH * 0.5f;
                 Mark(cmd, row.Shape, b.KeyX + MarkWidth(row.Shape, mark) * 0.5f, cy, mark, row.Color, math.max(1f, 2f * k));
-                Text(cmd, AddString(strings, row.Word), wordX, cy + b.BodyPx * 0.36f, b.KeyX + b.KeyW - wordX, b.BodyPx, PosterText.WeightRegular, AlignLeft, Ink);
+                Text(cmd, AddString(strings, row.Word), wordX, cy + b.BodyPx * 0.36f, b.KeyX + leftW - wordX, b.BodyPx, PosterText.WeightRegular, AlignLeft, Ink);
                 ky += b.RowH;
             }
             {
                 float cy = ky + b.RowH * 0.5f;
                 Line(cmd, b.KeyX, cy, b.KeyX + mark * 1.75f, cy, math.max(2f, 6f * k), Lift);
-                Text(cmd, AddString(strings, f.LiftWord), wordX, cy + b.BodyPx * 0.36f, b.KeyX + b.KeyW - wordX, b.BodyPx, PosterText.WeightRegular, AlignLeft, Ink);
+                Text(cmd, AddString(strings, f.LiftWord), wordX, cy + b.BodyPx * 0.36f, b.KeyX + leftW - wordX, b.BodyPx, PosterText.WeightRegular, AlignLeft, Ink);
                 ky += b.RowH;
             }
             foreach (string sv in f.Services)
             {
                 float cy = ky + b.RowH * 0.5f;
-                Text(cmd, AddString(strings, sv), b.KeyX, cy + b.BodyPx * 0.36f, b.KeyW, b.BodyPx, PosterText.WeightRegular, AlignLeft, Ink);
+                Text(cmd, AddString(strings, sv), b.KeyX, cy + b.BodyPx * 0.36f, leftW, b.BodyPx, PosterText.WeightRegular, AlignLeft, Ink);
                 ky += b.RowH;
             }
+            // T353c: the place glyphs, one to a row in the right half (the badge and its word)
+            float py = keyTop, px0 = b.KeyX + b.KeyW * 0.5f + 12f * k;
+            for (int id = 0; id < Pictos.Count && halves; id++)
+            {
+                if ((f.PictoMask & (1 << id)) == 0)
+                    continue;
+                float cy = py + b.RowH * 0.5f, side = b.BodyPx * 1.05f;
+                Picto(cmd, id, px0, cy - side * 0.5f, side);
+                float tx = px0 + side + 14f * k;
+                Text(cmd, AddString(strings, f.PictoWords[id] ?? ""), tx, cy + b.BodyPx * 0.36f, b.KeyX + b.KeyW - tx, b.BodyPx, PosterText.WeightRegular, AlignLeft, Ink);
+                py += b.RowH;
+            }
+            ky = math.max(ky, py);
             if (cartouche)
                 Text(cmd, AddString(strings, f.Safety), b.KeyX, ky + b.RowH * 0.5f + b.BodyPx * 0.36f + b.RowH * 0.15f, b.KeyW, b.BodyPx, PosterText.WeightBold, AlignLeft, Ink);
 

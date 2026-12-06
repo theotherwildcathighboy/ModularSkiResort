@@ -60,9 +60,10 @@ import {
   isSpine, labelAnchor, labelLeadSpots, labelPriority, labelSpots, labelWidthU,
   loopLabelSpots, mapColorKey, placeLabels, pointsAttr, polyLength, reliefHas, reliefRect, reliefShown, SPOT_CHARS, labelLineU, scaleBar, shadeBase, shadeFill,
   shadeRuns, smoothLine, spotSpots, strokeWidthU, subPolyline,
+  EXPORT_NOTE_MS, PICTO_PANEL_U, PICTO_PLAN_U, exportNoteVisible, pictoBadge, pictoRow, pictoShown, placeRowsOf, planBadges,
 } from "./trailMapRules";
 import { textScale } from "./iconKey";
-import type { FrameCell, MapColorKey, MapFrame, MapRect, PanoGlyph } from "./trailMapRules";
+import type { BadgePlaced, FrameCell, MapColorKey, MapFrame, MapRect, PanoGlyph, PictoEl } from "./trailMapRules";
 import { EU_CLASS, euCounts, unpackUnits } from "./units";
 import styles from "./hub.module.scss";
 
@@ -88,6 +89,48 @@ const PANO_INK = "rgba(27, 30, 38, 1)";
 const REM_PER_U = 520 / TRAIL_MAP_UNITS;
 /** The corner zones no name may cover: the scale bar (bottom left) and the north mark (top right), map units. */
 const NORTH_ZONE: MapRect = { x: 925, y: 0, w: 75, h: 75 };
+
+/** T353c: a badge's SVG primitives (trailMapRules pictoBadge / pictoRow), in the enclosing SVG's units. */
+function PictoEls({ els, k }: { els: readonly PictoEl[]; k: string }): JSX.Element {
+  return (
+    <>
+      {els.map((e, j) => (e.t === "poly"
+        ? <polygon key={`${k}${j}`} points={e.pts} fill={e.fill} />
+        : e.t === "circle"
+          ? <circle key={`${k}${j}`} cx={e.cx} cy={e.cy} r={e.r} fill={e.fill} />
+          : <polyline key={`${k}${j}`} points={e.pts} fill="none" stroke={e.stroke} strokeWidth={e.w} strokeLinecap={e.round ? "round" : "butt"} strokeLinejoin={e.round ? "round" : "miter"} />))}
+    </>
+  );
+}
+
+/** T353c: placed badge rows with their leaders (from the place to the row's box), in map units. */
+function BadgeRows({ rows, s, ink }: { rows: readonly BadgePlaced[]; s: number; ink: string }): JSX.Element {
+  return (
+    <>
+      {rows.map((b) => (
+        <g key={`b${b.i}`} className={styles.mapBadges}>
+          {b.lead && <line x1={b.ax} y1={b.ay} x2={b.lead[0]} y2={b.lead[1]} stroke={MAP_COLOR.edge} strokeWidth={4.5} strokeLinecap="round" />}
+          {b.lead && <line x1={b.ax} y1={b.ay} x2={b.lead[0]} y2={b.lead[1]} stroke={ink} strokeWidth={1.8} strokeLinecap="round" />}
+          {b.lead && <circle cx={b.ax} cy={b.ay} r={3.4} fill={ink} stroke={MAP_COLOR.edge} strokeWidth={1.5} />}
+          <PictoEls k={`b${b.i}_`} els={pictoRow(b.ids, b.x, b.y, s)} />
+        </g>
+      ))}
+    </>
+  );
+}
+
+/** The legend and the key name each glyph with its place word (LocaleEN TRAIL_MAP_PLACE[...]). */
+const PLACE_WORD: readonly LocEntry[] = [HUB_LOC.mapPlaceTickets, HUB_LOC.mapPlaceFood, HUB_LOC.mapPlaceSchool, HUB_LOC.mapPlaceFirstAid,
+  HUB_LOC.mapPlaceRestroom, HUB_LOC.mapPlaceLodging, HUB_LOC.mapPlaceMedical, HUB_LOC.mapPlaceBus, HUB_LOC.mapPlaceTrain, HUB_LOC.mapPlaceParking,
+  HUB_LOC.mapPlacePaidParking];
+/** A legend swatch's badge: 16 rem square in a viewBox of the badge with its keyline. */
+function PictoSwatch({ id }: { id: number }): JSX.Element {
+  return (
+    <svg viewBox="-2 -2 28 28" className={styles.mapSwatchPicto}>
+      <PictoEls k="w" els={pictoBadge(id, 0, 0, 24)} />
+    </svg>
+  );
+}
 
 function Spine({ r, color, sizeM }: { r: TrailMapTrail; color: string; sizeM: number }): JSX.Element {
   const w = strokeWidthU(r.widthM, sizeM, 5);
@@ -171,7 +214,8 @@ const NO_MARKS: LegendHas = { natural: false, closed: false, bowl: false, thin: 
  *  image shows and draws them: reliefLayers), the lift, then the services (mapFrame services). They flow into rows by their estimated widths
  *  (trailMapRules legendRows): no word is cut at a large text scale, and no row is left empty (r9 slot3-map). `chars` is the estimate's input. */
 interface LegendItem { key: string; el: JSX.Element; chars: number; extra?: number }
-function legendItems({ t, scheme, has, services }: { t: Translate; scheme: number; has: LegendHas; services: readonly FrameCell[] }): LegendItem[] {
+function legendItems({ t, scheme, has, services, picto = [], lotSpaces = 0, streetSpaces = 0 }: { t: Translate; scheme: number; has: LegendHas;
+  services: readonly FrameCell[]; picto?: readonly number[]; lotSpaces?: number; streetSpaces?: number }): LegendItem[] {
   const eu = scheme === GRADE_SCHEME.European;
   const out: LegendItem[] = [];
   const add = (key: string, swatch: JSX.Element, word: string, extra?: number): void => {
@@ -202,6 +246,8 @@ function legendItems({ t, scheme, has, services }: { t: Translate; scheme: numbe
   if (has.forest) add("fo", <div className={styles.mapSwatchForest} />, t(HUB_LOC.mapLegendForest));
   if (has.water) add("wa", <div className={styles.mapSwatchWater} />, t(HUB_LOC.mapLegendWater));
   add("lift", <div className={styles.mapSwatchLift} />, t(HUB_LOC.mapLegendLift));
+  // T353c: the place glyphs the picture shows (pictoShown), each with its word
+  for (const id of picto) if (PLACE_WORD[id]) add(`pi${id}`, <PictoSwatch id={id} />, t(PLACE_WORD[id]));
   for (const c of services) {
     out.push({ key: c.id, chars: 11, el: (
       <div key={c.id} className={styles.mapLegendItem}>
@@ -212,6 +258,15 @@ function legendItems({ t, scheme, has, services }: { t: Translate; scheme: numbe
         </div>
       </div>) });
   }
+  // T353c (DECISIONS 803): the car spaces as counts, in lots and on the street (contract 85 lotSpaces / streetSpaces)
+  const park = (key: string, text: JSX.Element): void => {
+    out.push({ key, chars: 24, el: (
+      <div key={key} className={styles.mapLegendItem}>
+        <div className={cx(styles.mapLegendText, styles.fitText)}>{text}</div>
+      </div>) });
+  };
+  if (lotSpaces > 0) park("pkl", <LocText entry={HUB_FMT.mapServiceParkingLots} args={{ N: numArg(lotSpaces, Unit.Integer) }} />);
+  if (streetSpaces > 0) park("pks", <LocText entry={HUB_FMT.mapServiceParkingStreet} args={{ N: numArg(streetSpaces, Unit.Integer) }} />);
   return out;
 }
 
@@ -256,7 +311,6 @@ function ExportRow({ t, state, file, fail, can }: { t: Translate; state: number;
   const [size, setSize] = useState<number>(TRAIL_MAP_EXPORT_SIZE.Poster);
   const [noLabels, setNoLabels] = useState(false);
   const busy = state === TRAIL_MAP_EXPORT.Saving;
-  const note = exportNote(state, fail, file);
   const chip = (s: number, entry: LocEntry, tip: LocEntry, next: boolean): JSX.Element => (
     <Tip tip={t(tip)}>
       <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.pickerChip, styles.mapExportChip, next && styles.mapViewChipNext, size === s && styles.pickerChipOn) }}
@@ -285,13 +339,30 @@ function ExportRow({ t, state, file, fail, can }: { t: Translate; state: number;
           </Button>
         </Tip>
       </div>
-      {note !== "" && <div className={styles.mapExportNote}>
-        {note === "saving" && t(HUB_LOC.mapExportSaving)}
-        {note === "saved" && <LocText entry={HUB_FMT.mapExportSaved} args={{ FILE: file }} />}
-        {note === "failFolder" && t(HUB_LOC.mapExportFailFolder)}
-        {note === "fail" && t(HUB_LOC.mapExportFail)}
-      </div>}
     </>
+  );
+}
+
+/** Slot 6 (4K, Plan, text scale 1.5: the note pushed the panel's top over the game's third top-left button): the note is a plate over the
+ *  picture's bottom edge, out of the stack's flow, so it never changes the panel's height. A saved or failed note goes away after
+ *  EXPORT_NOTE_MS (exportNoteVisible); "Saving" stays while it saves. */
+function ExportNote({ t, state, file, fail, can }: { t: Translate; state: number; file: string; fail: number; can: boolean }): JSX.Element | null {
+  const note = exportNote(state, fail, file);
+  const key = `${state}|${fail}|${file}`;
+  const [oldKey, setOldKey] = useState("");
+  useEffect(() => {
+    if (note === "" || note === "saving") return undefined;
+    const timer = setTimeout(() => setOldKey(key), EXPORT_NOTE_MS);
+    return () => clearTimeout(timer);
+  }, [key, note]);
+  if (!can || !exportNoteVisible(note, oldKey === key ? EXPORT_NOTE_MS : 0)) return null;
+  return (
+    <div className={styles.mapExportNote}>
+      {note === "saving" && t(HUB_LOC.mapExportSaving)}
+      {note === "saved" && <LocText entry={HUB_FMT.mapExportSaved} args={{ FILE: file }} />}
+      {note === "failFolder" && t(HUB_LOC.mapExportFailFolder)}
+      {note === "fail" && t(HUB_LOC.mapExportFail)}
+    </div>
   );
 }
 
@@ -432,6 +503,10 @@ export function TrailMapPanel(): JSX.Element | null {
   const shadeBg = useMemo(() => (showRelief || !planView ? -1 : shadeBase(map.shade, map.grid)), [showRelief, planView, map.shade, map.grid]);
   const shade = useMemo(() => (showRelief || !planView ? [] : shadeRuns(map.shade, map.grid, shadeBg)), [showRelief, planView, map.shade, map.grid, shadeBg]);
   const spots = map.spots ?? [];
+  // T353c: the merged place rows (contract 85 `panoPlaces` / `places`, T353b); none while the binding is contract 84
+  const mapAny = map as unknown as { panoPlaces?: unknown; places?: unknown; lotSpaces?: unknown; streetSpaces?: unknown };
+  const panoPlaces = useMemo(() => placeRowsOf(mapAny.panoPlaces), [mapAny.panoPlaces]);
+  const planPlaces = useMemo(() => placeRowsOf(mapAny.places), [mapAny.places]);
   // r11 map-fit item 8: trail and cat track lines are drawn (and named) smoothed (corner cutting, ends pinned); lifts stay straight cables
   const trailsS = useMemo(() => map.trails.map((r) => (isSpine(r.trailKind, r.loop) ? { ...r, pts: smoothLine(r.pts) } : r)), [map.trails]);
   const bar = useMemo(() => scaleBar(map.sizeM, units.lengthImperial, SCALE_MAX_U), [map.sizeM, units.lengthImperial]);
@@ -486,6 +561,19 @@ export function TrailMapPanel(): JSX.Element | null {
       ...map.lifts.map((l) => [l.x0, l.y0, l.x1, l.y1])];
     return placeLabels(cands, reserved, fs, lines);
   }, [trailsS, map.lifts, spots, bar, fs]);
+  // T353c: the Plan's badge rows after the names (trailMapRules planBadges): off every name, leader, reserved corner and drawn line
+  const planBadgeRows = useMemo(() => {
+    if (planPlaces.length === 0) return [];
+    const lineU = labelLineU(fs);
+    const boxes: MapRect[] = [NORTH_ZONE, ...labels.map((k) => ({ x: k.x, y: k.y, w: k.w, h: lineU }))];
+    if (bar) boxes.push({ x: 0, y: 915, w: Math.max(bar.u, 70) + 60, h: 85 });
+    const keep = (x: number, y: number): MapRect => ({ x: x - MARK_KEEP_U / 2, y: y - MARK_KEEP_U / 2, w: MARK_KEEP_U, h: MARK_KEEP_U });
+    for (const l of map.lifts) boxes.push(keep(l.x0, l.y0), keep(l.x1, l.y1));
+    const lines: number[][] = [...trailsS.map((r) => (!isSpine(r.trailKind, r.loop) && r.pts.length >= 2 ? [...r.pts, r.pts[0], r.pts[1]] : r.pts)),
+      ...map.lifts.map((l) => [l.x0, l.y0, l.x1, l.y1]),
+      ...labels.filter((k) => !!k.pin).map((k) => [k.pin![0], k.pin![1], k.x + k.w / 2, k.y + lineU / 2])];
+    return planBadges(planPlaces, boxes, lines);
+  }, [planPlaces, labels, trailsS, map.lifts, bar, fs]);
   // Every named trail and lift that found no free spot (the unnamed ones have nothing to show).
   const dropped = useMemo(() => {
     const named = map.trails.filter((r) => !!r.name).length + map.lifts.filter((l) => !!l.name).length;
@@ -500,12 +588,15 @@ export function TrailMapPanel(): JSX.Element | null {
   const summitChars = PANO_SUMMIT_CHARS, baseChars = PANO_BASE_CHARS;
   const panoPlaced = useMemo(() => (panoOn
     ? panoLabels(panoLines, panoSpots.map((p) => ({ kind: p.kind, x: p.x, y: p.y, visible: p.visible, chars: p.kind === TRAIL_MAP_PANO_SPOT.Summit ? summitChars : p.kind === TRAIL_MAP_PANO_SPOT.Base ? baseChars : PANO_PEAK_CHARS })),
-      [panoCompassZone()])
-    : []), [panoOn, panoLines, panoSpots, summitChars, baseChars]);
+      [panoCompassZone()], panoPlaces)
+    : []), [panoOn, panoLines, panoSpots, summitChars, baseChars, panoPlaces]);
+  // T353c: the badge rows the panorama placed, as BadgePlaced for the drawing (the leader starts at the row's place)
+  const panoBadges = useMemo<BadgePlaced[]>(() => panoPlaced.filter((k) => k.kind === "badge" && !!k.icons).map((k) => ({
+    i: k.i, ids: k.icons!, x: k.x, y: k.y, w: k.w, h: k.h, ax: k.ax ?? k.x, ay: k.ay ?? k.y, lead: k.lead ?? null })), [panoPlaced]);
   // the named lines with a visible point that found no free spot (a line wholly out of view has nothing to name)
   const panoDropped = useMemo(() => {
     if (!panoOn) return 0;
-    const shown = new Set(panoPlaced.filter((k) => k.kind !== "spot").map((k) => k.i));
+    const shown = new Set(panoPlaced.filter((k) => k.kind !== "spot" && k.kind !== "badge").map((k) => k.i));
     // T352d: a road's name drops first and silently (roads are not resort names; a road in several lines has one name)
     return panoLines.filter((l, i) => (l.kind === TRAIL_MAP_PANO_LINE.Trail || l.kind === TRAIL_MAP_PANO_LINE.Lift) && !!l.name && !shown.has(i)
       && l.pts.some((v, k) => k % 3 === 2 && (v & 1) !== 0)).length;
@@ -548,7 +639,10 @@ export function TrailMapPanel(): JSX.Element | null {
 
   // r9 slot3-map: what the panel shows besides the picture sets the picture's side (trailMapRules mapStackParts / mapSideRem): the legend's
   // rows by their estimated widths, the count lines that are not zero, the stats in four columns or two
-  const legend = legendItems({ t, scheme, has: panoView ? NO_MARKS : has, services: frame.services });
+  // T353c: the glyphs this view shows, and the parking counts (structural reads: contract 85 fields, 0 until T353b sends them)
+  const numOf = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
+  const legend = legendItems({ t, scheme, has: panoView ? NO_MARKS : has, services: frame.services,
+    picto: pictoShown(panoView ? panoBadges : planBadgeRows), lotSpaces: numOf(mapAny.lotSpaces), streetSpaces: numOf(mapAny.streetSpaces) });
   const legendChars = legend.map((i) => i.chars), legendExtras = legend.map((i) => i.extra ?? 0);
   const moreLines = (lost > 0 ? 1 : 0) + (map.more > 0 ? 1 : 0);
   // r10 map-fill: stacked while the picture keeps its full side, side by side (picture left, facts right) when it would shrink: no bars at the
@@ -560,7 +654,8 @@ export function TrailMapPanel(): JSX.Element | null {
   const lrows = sbs ? colRows : stackedRows;
   const lay = { legendRows: lrows.length, moreLines };
   const canExport = map.ready && !empty;
-  const noteOn = canExport && exportNote(map.exportState ?? TRAIL_MAP_EXPORT.Idle, map.exportFail ?? 0, map.exportFile ?? "") !== "";
+  // slot 6: the note is a plate over the picture (ExportNote), never a part of the stack: the panel's height does not change with it
+  const noteOn = false;
   const side = sbs ? MAP_SIDE_REM : mapSideRem(viewRem, tscale, lay);
   const k = side / MAP_SIDE_REM;
   const parts = sbs ? mapSbsParts(tscale, lay, noteOn) : mapStackParts(tscale, lay, noteOn);
@@ -632,7 +727,14 @@ export function TrailMapPanel(): JSX.Element | null {
               })}
             </svg>
           )}
+          {/* T353c: the badge rows (their leaders are the callout lines above: a badge with a leader carries ax, ay) */}
+          {panoView && panoOn && panoBadges.length > 0 && (
+            <svg viewBox={`0 0 ${TRAIL_MAP_UNITS} ${TRAIL_MAP_UNITS}`} className={styles.mapSvg} style={{ pointerEvents: "none" }}>
+              <BadgeRows rows={panoBadges.map((b) => ({ ...b, lead: null }))} s={PICTO_PANEL_U} ink={PANO_INK} />
+            </svg>
+          )}
           {panoView && panoOn && panoPlaced.map((k) => {
+            if (k.kind === "badge") return null;
             const style = { left: `${(k.x - k.w / 2) * R}rem`, top: `${(k.y - k.h / 2) * R}rem`, width: `${k.w * R}rem`, height: `${k.h * R}rem`,
               transform: k.angle !== 0 ? `rotate(${Math.round(k.angle * 10) / 10}deg)` : undefined };
             if (k.kind === "spot") {
@@ -726,6 +828,7 @@ export function TrailMapPanel(): JSX.Element | null {
             {spots.map((p, i) => (p.kind === TRAIL_MAP_SPOT.Summit
               ? <polygon key={`h${i}`} points={`${p.x},${p.y - 9} ${p.x - 8},${p.y + 6} ${p.x + 8},${p.y + 6}`} fill={MAP_COLOR.lift} stroke={MAP_COLOR.edge} strokeWidth={2} />
               : null))}
+            <BadgeRows rows={planBadgeRows} s={PICTO_PLAN_U} ink={MAP_COLOR.lift} />
           </svg>}
           {!panoView && labels.map((k) => {
             if (k.i >= nNames) {
@@ -781,6 +884,8 @@ export function TrailMapPanel(): JSX.Element | null {
           {empty && <div className={styles.mapNote}>{t(HUB_LOC.mapEmpty)}</div>}
         </div>
         </div>
+        {/* slot 6: the Save as picture note over the picture's bottom edge (unscaled: it keeps the panel's text size) */}
+        <ExportNote t={t} state={map.exportState ?? TRAIL_MAP_EXPORT.Idle} file={map.exportFile ?? ""} fail={map.exportFail ?? 0} can={canExport} />
         </div>
         {sbs && (!moreRight || !exportRight) && (
           <div className={styles.mapPicLow}>
