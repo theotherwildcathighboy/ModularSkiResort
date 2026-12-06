@@ -100,6 +100,7 @@ namespace SkiResortMod.Systems
         private readonly HashSet<Entity> m_LunchedBodies = new HashSet<Entity>();                 // their creatures (members on a ski carrier)
         private readonly Dictionary<Entity, int> m_LunchesToday = new Dictionary<Entity, int>();  // lodge -> lunches started today
         private readonly HashSet<int> m_LunchMissed = new HashSet<int>();                         // r12: taker keys at a point after 13:45, unlunched (today)
+        private readonly HashSet<int> m_LunchLate = new HashSet<int>();                           // r14: taker keys at a point too late after the hungry minute (today)
         private readonly Dictionary<int, LunchMemo> m_LunchMemo = new Dictionary<int, LunchMemo>();   // party id -> its decision
         private readonly Dictionary<Entity, LunchEndNote> m_LunchEndedAt = new Dictionary<Entity, LunchEndNote>();   // citizen -> its ended lunch
         private readonly List<LunchCandidate> m_LunchCands = new List<LunchCandidate>();
@@ -168,6 +169,7 @@ namespace SkiResortMod.Systems
             m_LunchedBodies.Clear();
             m_LunchesToday.Clear();
             m_LunchMissed.Clear();
+            m_LunchLate.Clear();
             m_LunchTallyRev++;
             m_LunchMemo.Clear();
             m_LunchEndedAt.Clear();
@@ -223,6 +225,7 @@ namespace SkiResortMod.Systems
                 m_LunchedBodies.Clear();
                 m_LunchesToday.Clear();
                 m_LunchMissed.Clear();
+                m_LunchLate.Clear();
                 m_LunchTallyRev++;
             }
             return true;
@@ -414,6 +417,12 @@ namespace SkiResortMod.Systems
             int lead = SkiLunchRules.LeadMinutes(LunchGapFrames(top, baseStation));
             if (!SkiLunchRules.HungryAt(minute, hungry, lead))
                 return false;
+            // r14/lunch3 (slot 8: the busiest hour 13:30-14:30): no lunch that starts over LateMinutes after the hungry minute
+            if (!SkiLunchRules.NotTooLate(minute, hungry))
+            {
+                m_LunchLate.Add(key);
+                return false;
+            }
             if (links == null || links.Count == 0)
             {
                 m_LunchSkipNoLink++;
@@ -450,7 +459,8 @@ namespace SkiResortMod.Systems
             }
             Entity lodge = m_LunchCandLodges[pick];
             uint walk = SkiLunchRules.WalkFrames(m_LunchCands[pick].DistM);
-            uint stay = SkiLunchRules.StayFrames(SkiLunchRules.StayMinutes(key, version, day));
+            // r14/lunch3: a late lunch ends with its own slot (the hungry minute + the stay), at least LateStayMinMinutes
+            uint stay = SkiLunchRules.StayFrames(SkiLunchRules.LateStayMinutes(minute, hungry, SkiLunchRules.StayMinutes(key, version, day)));
             if (!SkiLunchRules.MayLunch(now, minute, hungry, false, walk, stay, RideFramesAt(baseStation), r.Deadline, lead))
             {
                 m_LunchSkipGuard++;
@@ -1307,7 +1317,7 @@ namespace SkiResortMod.Systems
             $"{m_LunchEnded}: {m_LunchEndSkiOff} skied off, {m_LunchEndBase} to the base line, {m_LunchEndOther} to another lift, " +
             $"{m_LunchEndHome} home, {m_LunchEndRelease} released ({m_LunchForced} forced, {m_LunchWatchdogs} by the watchdog, {m_LunchDrained} " +
             $"by the switch, {m_LunchAdopted} adopted at the load, {m_LunchStuck} left to the heal); {m_LunchEarly} started before the hungry " +
-            $"minute, {m_LunchMissed.Count} takers missed lunch today; started at a base {m_LunchStartBase}, at a top {m_LunchStartTop}; asked at a base " +
+            $"minute, {m_LunchMissed.Count} takers missed lunch today, {m_LunchLate.Count} skipped it as too late; started at a base {m_LunchStartBase}, at a top {m_LunchStartTop}; asked at a base " +
             $"{m_LunchAskBase}, at a top {m_LunchAskTop}, {m_LunchAskHolds} board holds for the ask; lunch pass mean " +
             $"{LunchPassMeanMs():0.000} ms, max {LunchPassMaxMs():0.000} ms ({m_LunchPassMaxEnds} ends in it) over {m_LunchPasses} passes, " +
             $"{m_LunchPassOver1} over 1 ms, first {TicksMs(m_LunchPassFirstTicks):0.000} ms; slowest end {TicksMs(m_LunchEndMaxTicks):0.000} ms" +
@@ -1327,7 +1337,7 @@ namespace SkiResortMod.Systems
             $"\"lunchEndMaxMs\":{Ms4(TicksMs(m_LunchEndMaxTicks))},\"lunchFirstEndMs\":{(m_LunchFirstEndTicks >= 0 ? Ms4(TicksMs(m_LunchFirstEndTicks)) : "-1")}," +
             $"\"lunchWarm\":\"{LunchWarmState()}\",\"lunchEarly\":{m_LunchEarly},\"lunchMissed\":{m_LunchMissed.Count}," +
             $"\"lunchStartBase\":{m_LunchStartBase},\"lunchStartTop\":{m_LunchStartTop},\"lunchAskBase\":{m_LunchAskBase},\"lunchAskTop\":{m_LunchAskTop}," +
-            $"\"lunchAskHolds\":{m_LunchAskHolds},";
+            $"\"lunchAskHolds\":{m_LunchAskHolds},\"lunchLate\":{m_LunchLate.Count},";
 
         /// <summary>Dev seam (bridge rider lunch): 0 = the Option, 1 = forced on, 2 = forced off. Returns the read.</summary>
         public string DevLunch(int mode)

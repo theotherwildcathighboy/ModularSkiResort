@@ -6,10 +6,12 @@
 //   link     Links: an own lodge (known tier, not a depot, not merged) within LinkM (xz) of a lift station of the same ski area, at most
 //            ClimbM above it (skiers do not climb in boots; a lodge below is fine).
 //   timing   IsTaker (600 permille of the day skiers, stable per citizen or party and day), HungryMinute (a triangular draw 11:15-13:15,
-//            mode 12:15), LastStartMinute 13:45, StayFrames (30-50 game minutes), MayLunch (the day guard: the lunch and one ride
+//            mode 12:15), LastStartMinute 13:45, StayFrames (30-50 game minutes; r14: shorter when late), MayLunch (the day guard: the lunch and one ride
 //            end by the deadline), once a day. r12: HungryAt / LeadMinutes start a lunch at the decision point nearest the hungry
 //            minute (half the gap to the rider's next decision point early at most), not the first one after it (LiftBatch LT-1..LT-4).
 //            r12/lunch2: HoldForAsk: a ready rider in a base's line boards only after its decision ran (LU-14, LT-6).
+//            r14/lunch3: NotTooLate / LateStayMinutes: a lunch starts at most LateMinutes after the hungry minute, and a late lunch ends
+//            when its own slot (the hungry minute + the stay) ends, at least LateStayMinMinutes (LU-15, LT-7).
 //   seats    HasRoom: a lunch starts only when the lodge has a seat for the whole party (the others inside at the last job pass + our
 //            lunchers + the seats a party memo still holds). PickLodge: the nearest linked lodge with room, ties by entity index. r12:
 //            PickLodgeBySeats: among the lodges with room in reach (at most ReachExtraM farther than the nearest), the nearest on half
@@ -229,6 +231,29 @@ namespace SkiResortMod.Systems
         /// most <paramref name="leadMinutes"/> ahead (r12: the decision point nearest the hungry minute; lead 0 = the hungry minute passed).</summary>
         public static bool HungryAt(int minuteOfDay, int hungryMinute, int leadMinutes) =>
             minuteOfDay >= HungryFromMinute && minuteOfDay <= LastStartMinute && minuteOfDay + math.max(0, leadMinutes) >= hungryMinute;
+
+        /// <summary>r14/lunch3: the most a lunch may start after the hungry minute (game minutes). See NotTooLate.</summary>
+        public const int LateMinutes = 45;
+
+        /// <summary>r14/lunch3: the shortest stay of a late lunch (game minutes). See LateStayMinutes.</summary>
+        public const int LateStayMinMinutes = 15;
+
+        /// <summary>r14/lunch3 (test slot 8: the busiest lunch hour was 13:30-14:30, the bar 11:45-13:15): a lunch starts at most
+        /// <paramref name="lateMinutes"/> after the hungry minute; a taker that reaches no lodge by then skips lunch (it had a snack on the
+        /// chair). Why: on a big lift most riders are on a chair or a long run at their hungry minute (the Gully ride is 2.9 game hours, the
+        /// runs off its top 1-2 game hours), so the first point they reach can be hours late: after a load the chairs' riders come off at
+        /// the top or ride down to the base at any time up to 13:45, and new arrivals reach a base line in the afternoon. Those late
+        /// starts, each with a 30-50 minute stay, moved the busiest hour past 13:00 (LiftBatch LT-7). The lead rule (HungryAt) cannot help:
+        /// no earlier point exists for these riders.</summary>
+        public static bool NotTooLate(int minuteOfDay, int hungryMinute, int lateMinutes = LateMinutes) =>
+            minuteOfDay <= hungryMinute + math.max(0, lateMinutes);
+
+        /// <summary>r14/lunch3: the stay of a lunch that starts at <paramref name="minuteOfDay"/>. On time or early: the skier's own stay.
+        /// Late: the lunch ends when it would have ended had the skier sat down at its hungry minute (its own lunch slot), at least
+        /// LateStayMinMinutes. Why: the late lunches that still start overlap the next skiers' lunches for their whole stay; ending them
+        /// with their slot keeps the busiest hour on the hungry draw's peak and keeps every lunch (LiftBatch LT-7).</summary>
+        public static int LateStayMinutes(int minuteOfDay, int hungryMinute, int stayMinutes) =>
+            minuteOfDay <= hungryMinute ? stayMinutes : math.max(LateStayMinMinutes, math.min(stayMinutes, hungryMinute + stayMinutes - minuteOfDay));
 
         /// <summary>r12/lunch2: the most a ready rider waits in a base's line for its lunch decision (simulation frames, 5.6 game minutes,
         /// 17 s at 1x). The line pass runs every 16 render frames, so the wait is one pass; the cap only bounds a pass that ran out of budget.</summary>
