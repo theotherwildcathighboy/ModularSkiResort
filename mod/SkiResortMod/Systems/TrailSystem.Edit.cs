@@ -112,7 +112,7 @@ namespace SkiResortMod.Systems
                 return;
             }
             // T355c: the fee delta on the geometry share only; the park features follow the new shape (dropped ones refunded)
-            FeatureSpread fs = SpreadFeatures(FeaturesOf(e), shape);
+            FeatureSpread fs = SpreadFeatures(FeaturesOf(e), t.m_Flags, shape);
             int charge = TrailRules.EditCharge(TerrainParkRules.GeometryPaid(t.m_Paid, fs?.BeforePaid ?? 0), fee, out int newPaid);
             if (!TryPay(charge, out long money))
             {
@@ -134,6 +134,7 @@ namespace SkiResortMod.Systems
             Version++;
             SlopeBand band = RateRing(shape, out SlopeBand b, out float _) ? b : SlopeBand.Flat;
             Notice(charge > 0 ? "EDITED" : "EDITED_FREE", charge, band);
+            DropNotice(fs);
             Mod.Log.Info($"{Tag} [{what}] {Id(e)}: {snap.Points.Length} -> {shape.Count} points, fee now {fee}, charged {charge}, m_Paid " +
                          $"{t.m_Paid} -> {newPaid}, rated {band} (ring){((t.m_Flags & TrailRules.FlagBandPinned) != 0 ? ", band pin cleared" : "")}" +
                          $"{SpreadLine(fs)} ({source})");
@@ -156,7 +157,7 @@ namespace SkiResortMod.Systems
                 return;
             }
             SkiTrail t = EntityManager.GetComponentData<SkiTrail>(e);
-            FeatureSpread fs = SpreadFeatures(FeaturesOf(e), head, tail);   // T355c: features go with their piece
+            FeatureSpread fs = SpreadFeatures(FeaturesOf(e), t.m_Flags, head, tail);   // T355c: features go with their piece
             int[] paid = TrailEditRules.SplitPaid(TerrainParkRules.GeometryPaid(t.m_Paid, fs?.BeforePaid ?? 0),
                 new[] { TrailRules.AreaM2(head), TrailRules.AreaM2(tail) });
             Snapshot snap = Take(e);
@@ -180,6 +181,7 @@ namespace SkiResortMod.Systems
             PushUndo(step);
             Version++;
             Notice("SPLIT", 0);
+            DropNotice(fs);
             Mod.Log.Info($"{Tag} [split] {Id(e)} at point {k}: upper {head.Count} points (m_Paid {paid[0]}), lower {Id(f)} {tail.Count} points " +
                          $"(m_Paid {paid[1]}), {trees} glade tree(s) moved to the lower piece{SpreadLine(fs)} ({source})");
         }
@@ -225,7 +227,7 @@ namespace SkiResortMod.Systems
             var both = new SkiTrailFeature[fa.Length + fb.Length];
             fa.CopyTo(both, 0);
             fb.CopyTo(both, fa.Length);
-            FeatureSpread fs = SpreadFeatures(both, j);
+            FeatureSpread fs = SpreadFeatures(both, ta.m_Flags | (tb.m_Flags & TrailRules.FlagPark), j);
             int charge = TrailRules.EditCharge(TerrainParkRules.GeometryPaid(ta.m_Paid + tb.m_Paid, fs?.BeforePaid ?? 0), fee, out int newPaid);
             if (!TryPay(charge, out long money))
             {
@@ -244,8 +246,8 @@ namespace SkiResortMod.Systems
             if (fs != null)
             {
                 WriteFeatures(a, fs.Kept[0]);
-                if (fs.Kept[0].Count > 0)
-                    joined = joined.WithFlags(TrailRules.FlagPark, TrailRules.FlagPark);   // the lower trail's park joins it
+                if (fs.Kept[0].Count > 0 && (tb.m_Flags & TrailRules.FlagPark) != 0)
+                    joined = joined.WithFlags(TrailRules.FlagPark, TrailRules.FlagPark);   // the lower trail's park joins it (a dormant one stays dormant)
                 newPaid += fs.KeptPaid(0);
             }
             EntityManager.SetComponentData(a, joined);
@@ -258,6 +260,7 @@ namespace SkiResortMod.Systems
             PushUndo(step);
             Version++;
             Notice(charge > 0 ? "JOINED" : "JOINED_FREE", charge);
+            DropNotice(fs);
             Mod.Log.Info($"{Tag} [join] {Id(a)} + {Id(b)} -> {Id(a)}: {j.Count} points, m_Paid {ta.m_Paid} + {tb.m_Paid} -> {newPaid} (charged " +
                          $"{charge}), {trees} glade tree(s) moved, {Id(b)} tagged Deleted{SpreadLine(fs)} ({source})");
         }
@@ -286,7 +289,7 @@ namespace SkiResortMod.Systems
             float aH = head != null ? TrailRules.AreaM2(head) : 0f, aT = tail != null ? TrailRules.AreaM2(tail) : 0f;
             float rest = math.max(0f, TrailRules.AreaM2(shape) - aH - aT);
             // T355c: the features go with the piece they lie on; those in the cut section are refunded with it
-            FeatureSpread fs = SpreadFeatures(FeaturesOf(e), head, tail);
+            FeatureSpread fs = SpreadFeatures(FeaturesOf(e), t.m_Flags, head, tail);
             int geo = TerrainParkRules.GeometryPaid(t.m_Paid, fs?.BeforePaid ?? 0);
             int[] paid = TrailEditRules.SplitPaid(geo, new[] { aH, aT, rest });
             int refund = TrailRules.Refund(geo - (head != null ? paid[0] : 0) - (tail != null ? paid[1] : 0)) + (fs?.DroppedRefund ?? 0);
@@ -318,6 +321,7 @@ namespace SkiResortMod.Systems
             PushUndo(step);
             Version++;
             Notice("CUT", refund);
+            DropNotice(fs);
             Mod.Log.Info($"{Tag} [cut] {Id(e)} points {fromK}-{toK}: upper {(head != null ? head.Count + " points" : "gone")}, lower " +
                          $"{(tail != null ? (f != Entity.Null ? Id(f) + " " : "") + tail.Count + " points" : "gone")}; refunded {refund} of m_Paid " +
                          $"{t.m_Paid}; {felled} glade tree(s) of the section deleted, {moved} moved{SpreadLine(fs)} ({source})");
@@ -342,10 +346,11 @@ namespace SkiResortMod.Systems
             mask &= ~TrailRules.FlagBandPinned;   // the pin is T5's (conversion) and a geometry edit's, never a feature toggle's
             mask &= ~TrailRules.FlagPark;         // T355c: the park flag is the park actions' (TrailSystem.Park.cs)
             int f2 = (t.m_Flags & ~mask) | (bits & mask);
-            // T355c: a park that becomes natural is no park: its features are refunded and the flag goes (design 2.1)
+            // T355c: a park that becomes natural is no park: the flag goes (design 2.1). Critique v1 M4: its layout stays dormant (saved, paid,
+            // not stood, not billed); groomed again and Terrain park On bring it back. Only the hub's Remove all refunds it.
             SkiTrailFeature[] feats = FeaturesOf(e);
             int featPaid = TerrainParkRules.PaidOf(feats);
-            bool unpark = !TerrainParkRules.ParkKind(k2) && ((t.m_Flags & TrailRules.FlagPark) != 0 || feats.Length > 0);
+            bool unpark = !TerrainParkRules.ParkKind(k2) && (t.m_Flags & TrailRules.FlagPark) != 0;
             if (unpark)
                 f2 &= ~TrailRules.FlagPark;
             int fee = TrailRules.Fee(k2, f2, TrailRules.AreaM2(ShapeOf(e)));
@@ -361,16 +366,10 @@ namespace SkiResortMod.Systems
                 return;
             }
             Snapshot snap = Take(e);
-            int unparkRefund = 0;
+            const int unparkRefund = 0;
             if (unpark)
-            {
-                unparkRefund = TrailRules.Refund(featPaid);
-                WriteFeatures(e, null);
-                AddMoney(unparkRefund);
-                Mod.Log.Info($"{Tag} [features] {Id(e)}: no longer groomed, so no terrain park: {feats.Length} feature(s) refunded {unparkRefund}");
-            }
-            else
-                newPaid += featPaid;
+                Mod.Log.Info($"{Tag} [features] {Id(e)}: no longer groomed, so no terrain park: {feats.Length} feature(s) kept dormant (saved and paid)");
+            newPaid += featPaid;
             EntityManager.SetComponentData(e, t.WithKind(k2).WithFlags(mask | (unpark ? TrailRules.FlagPark : 0), bits & ~TrailRules.FlagPark).WithPaid(newPaid));
             if (EntityManager.TryGetComponent(e, out SkiRunBinding b))
             {

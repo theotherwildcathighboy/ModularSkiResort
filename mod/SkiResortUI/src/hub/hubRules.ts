@@ -7,7 +7,7 @@
  */
 import type { Entity } from "cs2/utils";
 import {
-  BUILD_ITEM_IDS, GLADE_LEVEL_MAX, GLADE_LEVEL_MIN, LIFT_CLOSED_WHY, LIFT_STATE,QUICK_REJECT_BUCKETS, VARIETY_BAND, RUN_PROP_SPACING_OFF, LIFT_STATUS, NEXT_STEP, PROBLEM, RESORT_STATUS, RUN_KIND, SEASON_HINT, SKI_DAY_LIMIT, SKI_DAY_STATE,
+  BUILD_ITEM_IDS, OPEN_STATE, GLADE_LEVEL_MAX, GLADE_LEVEL_MIN, LIFT_CLOSED_WHY, LIFT_STATE,QUICK_REJECT_BUCKETS, VARIETY_BAND, RUN_PROP_SPACING_OFF, LIFT_STATUS, NEXT_STEP, PROBLEM, RESORT_STATUS, RUN_KIND, SEASON_HINT, SKI_DAY_LIMIT, SKI_DAY_STATE,
   TICKET_GATE, TRIP_PLANNER_UNKNOWN, entityId, sameEntity,
 } from "../bindings";
 import type {
@@ -2022,7 +2022,9 @@ export function efficiencyAtFloor(l: ResortLive | null | undefined): boolean {
  *  - vertical: under half a meter to the full bonus (the line verticalShort draws nothing there).
  *  - school: the school's term at its score value (C# SchoolRule.ScoreValueOf: 0 or SkiCatalog.School.ScoreValue 12, one per area).
  *  - efficiency: 100 % (the display rounds, so from 99.5). */
-export type ReceiptLever = "lodgeBase" | "variety" | "vertical" | "school" | "efficiency";
+export type ReceiptLever = "lodgeBase" | "variety" | "vertical" | "school" | "efficiency" | "parks";
+/** 1.1 T355c: the terrain park term's cap (C# SkiResortScore: the best park 8 / 12 / 16, 4 for each other, at most 24). */
+export const PARK_SCORE_CAP = 24;
 export const TOP_LODGE_TIERS: readonly string[] = ["lodgeSummit", "lodgeGrand"];
 export const SCHOOL_SCORE = 12;
 export function receiptMaxed(l: ResortLive | null | undefined, row: ReceiptLever): boolean {
@@ -2033,8 +2035,19 @@ export function receiptMaxed(l: ResortLive | null | undefined, row: ReceiptLever
     case "vertical": return l.verticalShortM >= 0 && l.verticalShortM < 0.5;
     case "school": return l.schoolValue >= SCHOOL_SCORE - 0.05;
     case "efficiency": return l.efficiencyPct >= 99.5;
+    case "parks": return l.parkValue >= PARK_SCORE_CAP - 0.05;
     default: return false;
   }
+}
+
+/** 1.1 T355c (critique v1 M6): why a terrain park with standing features adds nothing (C# SkiResortScore: its trail counts, so open, and
+ *  a lift serves it), as a HUB_LOC key name. Closed first (the trail's open state, RunLive.openState), then no lift (RunRow.served). null =
+ *  it counts, it is off, it has no features, or nothing stands (the facts line says 0 standing: a halfpipe waits for its snow). */
+export function parkUncounted(row: RunRow | null | undefined, openState: number | undefined): "trailParkUncountedClosed" | "trailParkUncountedNoLift" | null {
+  if (!row || !row.park || row.parkFeatures <= 0) return null;
+  if (openState === OPEN_STATE.Closed) return "trailParkUncountedClosed";
+  if (row.parkStanding <= 0) return null;
+  return row.served ? null : "trailParkUncountedNoLift";
 }
 
 /** The School row's missing line (HUB_LOC key name) by state. null = no line. */

@@ -6,6 +6,8 @@
 //   SL-TF3 the spare rule: WithPlace changes only the position; kind, size, flags (unknown bits too), paid, aux and version stay as read,
 //          also across save + reload. An unknown kind survives as read.
 //   SL-TF4 New writes a zero aux and the current version.
+//   SL-TF5 a DORMANT layout (critique v1 M4: Terrain park Off, or the trail gone natural) round-trips: the trail without FlagPark, its
+//          m_Paid still holding the features' money, and the feature list as written, so On brings back exactly what was built.
 
 using System;
 using System.Linq;
@@ -72,6 +74,27 @@ namespace SaveBatch
             SkiTrailFeature fresh = SkiTrailFeature.New(10, 20, 1, 0, 1, 2500);
             C(fresh.m_Aux == 0 && fresh.m_Version == SkiTrailFeature.CurrentVersion && fresh.m_Paid == 2500 && fresh.m_Flags == 1, "SL-TF4",
               "New wrote a nonzero aux or not the current version");
+            // SL-TF5: a dormant layout (flag off, features kept, money kept)
+            SkiTrailFeature[] layout = { SkiTrailFeature.New(1000, -2000, 1, 1, 0, 6000), SkiTrailFeature.New(1500, -9000, 2, 0, 1, 3500),
+                SkiTrailFeature.New(2000, -16000, 6, 0, 0, 40000) };
+            int featPaid = layout.Sum(x => x.m_Paid);
+            foreach (byte kind in new[] { TrailRules.TrailGroomed, TrailRules.TrailNatural })
+            {
+                var dormant = new SkiTrail
+                {
+                    m_Kind = kind, m_Flags = TrailRules.FlagOpen | TrailRules.FlagSnowmaking, m_StepCm = 1000, m_Paid = 90000 + featPaid,
+                    m_Version = SkiTrail.CurrentVersion,
+                };
+                var tw = new ByteWriter();
+                dormant.Serialize(tw);
+                var tb = new SkiTrail();
+                tb.Deserialize(new ByteReader(tw.Bytes));
+                SkiTrailFeature[] lb = layout.Select(RoundTrip).ToArray();
+                C(tb.m_Kind == kind && (tb.m_Flags & TrailRules.FlagPark) == 0 && tb.m_Paid == 90000 + featPaid, "SL-TF5",
+                  $"a dormant trail (kind {kind}) did not come back without FlagPark and with the features' money in m_Paid");
+                C(lb.Length == layout.Length && lb.Zip(layout, Same).All(x => x), "SL-TF5", $"a dormant layout (kind {kind}) changed across save + reload");
+                C(lb.Sum(x => x.m_Paid) == featPaid, "SL-TF5", "the dormant features' paid sum changed across save + reload");
+            }
             Program.Info("SL-TF TrailFeature v" + row.Current.Number + " = " + row.Current.Bytes + " B; every field and the spare kept across reload");
         }
 

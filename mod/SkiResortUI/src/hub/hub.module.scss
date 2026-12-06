@@ -5723,6 +5723,11 @@ $tabH: calc(24rem * var(--fontScale));
   height: 16rem;
 }
 
+// 1.1 T355c: a terrain park badge on the Plan (the layout gate finds it: no name may cover it)
+.mapParkBadge {
+  pointer-events: none;
+}
+
 // 1.1 T355c: the terrain park oval in the legend (an unsized SVG grows to fill its row)
 .mapSwatchPark {
   width: 20rem;

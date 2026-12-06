@@ -169,13 +169,19 @@ function ParkPalette({ pick }: { pick: number }): JSX.Element {
 
 /* A groomed trail's terrain park rows: On / Off, then (on) the built and standing features with the month's upkeep, and Edit (the trail tool's
  * park mode on this trail), Auto line and Remove all (refunded). While Edit is on, the palette. */
-function ParkRows({ row, editing, pick }: { row: RunRow; editing: boolean; pick: number }): JSX.Element {
+function ParkRows({ row, editing, pick, why }: { row: RunRow; editing: boolean; pick: number; why: ParkWhy }): JSX.Element {
   const t = useT();
   const n = row.parkFeatures;
   return (
     <>
       <OnOffRow caption={t(HUB_LOC.trailPark)} tip={t(HUB_LOC.trailParkTip)} on={row.park}
         onSet={(on) => hubTriggers.setTrailPark(row.entity, on)} />
+      {/* critique v1 M4: Off keeps the layout (saved and paid, not built, not billed) */}
+      {!row.park && n > 0 && (
+        <div className={styles.dimLine}>
+          {n === 1 ? t(HUB_LOC.trailParkKeptOne) : <LocText entry={HUB_FMT.parkFactsKept} args={{ N: numArg(n, Unit.Integer) }} />}
+        </div>
+      )}
       {row.park && (
         <>
           <div className={styles.dimLine}>
@@ -183,6 +189,8 @@ function ParkRows({ row, editing, pick }: { row: RunRow; editing: boolean; pick:
               : n === 1 ? <LocText entry={HUB_FMT.parkFactsOne} args={{ S: numArg(row.parkStanding, Unit.Integer), MONEY: numArg(row.parkUpkeep, Unit.Money) }} />
                 : <LocText entry={HUB_FMT.parkFacts} args={{ N: numArg(n, Unit.Integer), S: numArg(row.parkStanding, Unit.Integer), MONEY: numArg(row.parkUpkeep, Unit.Money) }} />}
           </div>
+          {/* critique v1 M6: why it adds nothing to the Attraction (closed, or no lift serves the trail) */}
+          {why && <div className={styles.dimLine}>{t(HUB_LOC[why])}</div>}
           <div className={styles.quickRow}>
             <Caption text={t(HUB_LOC.trailParkFeatures)} />
             <Act label={t(HUB_LOC.trailEdit)} tip={t(HUB_LOC.trailParkEditTip)} on={editing}
@@ -201,8 +209,11 @@ function ParkRows({ row, editing, pick }: { row: RunRow; editing: boolean; pick:
   );
 }
 
+/** 1.1 T355c: a park's "not counted" reason (hubRules parkUncounted), null = none. */
+type ParkWhy = "trailParkUncountedClosed" | "trailParkUncountedNoLift" | null;
+
 /* A picked trail's rows (1.1 T6). */
-function TrailPropRows({ row, editing, draw }: { row: RunRow; editing: boolean; draw: DrawRun }): JSX.Element {
+function TrailPropRows({ row, editing, draw, parkWhy }: { row: RunRow; editing: boolean; draw: DrawRun; parkWhy: ParkWhy }): JSX.Element {
   const t = useT();
   const [armed, setArmed] = useState(false);
   const kind = row.trailKind;
@@ -235,7 +246,7 @@ function TrailPropRows({ row, editing, draw }: { row: RunRow; editing: boolean; 
         on={carries ? row.lightSpacingM > 0 : null} onSet={(on) => hubTriggers.setTrailLights(row.entity, on)} />
       <OnOffRow caption={t(HUB_LOC.trailSigns)} tip={bowl ? t(HUB_LOC.trailSignsBowl) : t(HUB_LOC.trailSignsTip)}
         on={bowl ? null : !row.signsOff} onSet={(on) => hubTriggers.setTrailSigns(row.entity, on)} />
-      {kind === TRAIL_KIND.Groomed && <ParkRows row={row} editing={editing && draw.park} pick={draw.parkPick} />}
+      {kind === TRAIL_KIND.Groomed && <ParkRows row={row} editing={editing && draw.park} pick={draw.parkPick} why={parkWhy} />}
     </>
   );
 }
@@ -275,6 +286,6 @@ function AreaPropRows({ row }: { row: RunRow }): JSX.Element {
 }
 
 /** The picked run's rows: a trail's (contract 70) or a 1.0.x run area's. `editing` = this trail's Edit opened the trail tool. */
-export function RunPropRows({ row, editing, draw }: { row: RunRow; editing: boolean; draw: DrawRun }): JSX.Element {
-  return row.trailKind > 0 ? <TrailPropRows row={row} editing={editing} draw={draw} /> : <AreaPropRows row={row} />;
+export function RunPropRows({ row, editing, draw, parkWhy = null }: { row: RunRow; editing: boolean; draw: DrawRun; parkWhy?: ParkWhy }): JSX.Element {
+  return row.trailKind > 0 ? <TrailPropRows row={row} editing={editing} draw={draw} parkWhy={parkWhy} /> : <AreaPropRows row={row} />;
 }

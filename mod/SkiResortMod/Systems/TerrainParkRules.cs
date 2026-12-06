@@ -12,7 +12,13 @@
 //     feature keeps its cm, one off the new corridor is dropped and refunded), the pose (pitched to a least-squares line through 5
 //     terrain samples, rolled to the cross slope), the seasonal stand rule, the park size and the entrance gate slot;
 //   * the halfpipe's dressing (DECISIONS 815 owner request): SkiPisteFloodlightTall masts in pairs along both decks on a lit trail, aimed
-//     into the pipe (MastAimRules, the lit-trail mast aim), and flags at the pipe's four corners. Never saved.
+//     into the pipe (MastAimRules, the lit-trail mast aim), and flags at the pipe's four corners (the vanilla pole plus its cloth). Never
+//     saved. Along the pipe its masts replace the lit trail's own wall masts (PipeMastPoints, ParkMastKeepM: TrailPropRules skips them);
+//   * the stand pass's pure half (critique v1 H1, H2): StandKey and StandPlan read the trail's LIVE flags (the trail cache is rebuilt on
+//     an edit only, and the snow model flips FlagOpen without one), and the height check compares the terrain under each anchor with the
+//     terrain there at stand time (Anchors, Drifted), never with the fitted pose height;
+//   * an edit re-checks every kept feature against the new shape (Revalidate, critique v1 M1): a feature that no longer fits is dropped
+//     and refunded like one off the corridor.
 // Frame (the A1 code contract): a feature's origin is its takeoff start on the feature lane at grade; prefab +Z points uphill; the feature
 // runs to prefab z = -L. Lateral offset: + = left of the skiing direction (the trail's leftN).
 // Pure: System, System.Collections.Generic, Unity.Mathematics. Linked into tests/TrailBatch.
@@ -113,7 +119,20 @@ namespace SkiResortMod.Systems
         public const float MastEndM = 10f;              // the first and last pair this far from the pipe's ends
         public const float MastSpacingM = 27.5f;        // pairs about every 25-30 m (spread evenly between the end pairs)
         /// <summary>The flag prefab (vanilla first): the first of these that is loaded; none loaded = no flags, one log line.</summary>
-        public static readonly string[] FlagPrefabs = { "FlagPole01", "FlagPole02" };   // vanilla StaticObjectPrefabs (the vanilla prefab dump)
+        // vanilla StaticObjectPrefabs (the vanilla prefab dump, 1.7.0f1): FlagPole01 is the bare pole (mesh bounds 0.34 x 9.55 m high), its
+        // flag is the separate FlagPole01_Clt (the cloth alone, 7.9-9.2 m up, 2.2 m along +Z, same origin); 02 the same at 9.43 m. Neither
+        // has an ObjectSubObjects component (only SubObjectDefaultProbability), so a never-saved pole makes no saved child.
+        public static readonly string[] FlagPrefabs = { "FlagPole01", "FlagPole02" };
+        public const string FlagClothSuffix = "_Clt";
+        public static string FlagCloth(string pole) => pole == null ? null : pole + FlagClothSuffix;
+        /// <summary>A lit trail's own wall mast keeps this far from a halfpipe mast (TrailPropRules): the pipe's pairs light that section.
+        /// Half the pipe's pair spacing plus 1 m, so a wall near the pipe's decks gets none along it; above TrailPropRules.MinSpacingM, so
+        /// no two masts stand closer than the closest wall spacing.</summary>
+        public const float ParkMastKeepM = TrailPropRules.ParkMastKeepM;   // = MastSpacingM * 0.5f + 1f (TB-PK12f)
+        /// <summary>The height check's limit (ParkFeatureSystem every HeightCheckS): the terrain under an anchor moved this much since the stand.</summary>
+        public const float HeightDriftM = 0.25f;
+        /// <summary>An edit's re-check of a kept feature allows this much (cm rounding of the saved place must never drop an untouched one).</summary>
+        public const float KeptSlackM = 0.05f, KeptSlackPct = 0.25f;
 
         public const string GatePrefabS = "SkiParkGateS", GatePrefabM = "SkiParkGateM", GatePrefabL = "SkiParkGateL";
 
@@ -140,7 +159,11 @@ namespace SkiResortMod.Systems
             foreach (ParkSpec s in Palette)
                 all.Add(s.Prefab);
             all.Add(MastPrefab);
-            all.AddRange(FlagPrefabs);
+            foreach (string f in FlagPrefabs)
+            {
+                all.Add(f);
+                all.Add(FlagCloth(f));
+            }
             return all.ToArray();
         }
 
@@ -261,8 +284,14 @@ namespace SkiResortMod.Systems
         /// checks (no terrain). <paramref name="stations"/> (lift stations, plan) and <paramref name="lines"/> (lift line chords, xy -> zw)
         /// may be null.</summary>
         public static ParkRefusal Check(TrailShape s, float[] arc, byte trailKind, int trailFlags, Func<float2, float> height, IList<ParkItem> others,
-            int skip, ParkItem cand, IList<float2> stations, IList<float4> lines)
+            int skip, ParkItem cand, IList<float2> stations, IList<float4> lines) =>
+            Check(s, arc, trailKind, trailFlags, height, others, skip, cand, stations, lines, false);
+
+        /// <summary>Check with <paramref name="kept"/>: the re-check of a feature already built (Revalidate) allows KeptSlackM and KeptSlackPct.</summary>
+        public static ParkRefusal Check(TrailShape s, float[] arc, byte trailKind, int trailFlags, Func<float2, float> height, IList<ParkItem> others,
+            int skip, ParkItem cand, IList<float2> stations, IList<float4> lines, bool kept)
         {
+            float slack = kept ? KeptSlackM : 0f, slackPct = kept ? KeptSlackPct : 0f;
             if (!ParkKind(trailKind))
                 return ParkRefusal.NotGroomed;
             ParkSpec spec = SpecOf(cand.Kind, cand.Size);
@@ -278,7 +307,7 @@ namespace SkiResortMod.Systems
             if (s == null || s.Count < 2 || arc == null)
                 return ParkRefusal.OffTrail;
             float len = arc[arc.Length - 1];
-            if (cand.AtM < 0f || cand.AtM + spec.LengthM > len + 0.01f)
+            if (cand.AtM < -slack || cand.AtM + spec.LengthM > len + 0.01f + slack)
                 return ParkRefusal.OffTrail;
 
             // the footprint inside the walls with WallClearM (the min trail width rule), sampled along its length on both sides
@@ -293,7 +322,7 @@ namespace SkiResortMod.Systems
                 {
                     float2 p = c + left * (side * spec.WidthM * 0.5f);
                     float d = TrailRules.DistanceToSpine(s, p, out float _, out float w);
-                    if (d > w * 0.5f - WallClearM + 0.01f)
+                    if (d > w * 0.5f - WallClearM + 0.01f + slack)
                         return ParkRefusal.Narrow;
                 }
             }
@@ -307,7 +336,7 @@ namespace SkiResortMod.Systems
                     ParkSpec o = SpecOf(others[i].Kind, others[i].Size);
                     if (o == null)
                         continue;
-                    float g = GapBetween(spec, o);
+                    float g = math.max(0f, GapBetween(spec, o) - slack);
                     bool alongOverlap = cand.AtM - g < others[i].AtM + o.LengthM - 0.01f && others[i].AtM < cand.AtM + spec.LengthM + g - 0.01f;
                     bool sideOverlap = math.abs(cand.LateralM - others[i].LateralM) < (spec.WidthM + o.WidthM) * 0.5f + WallClearM;
                     if (alongOverlap && sideOverlap)
@@ -319,16 +348,16 @@ namespace SkiResortMod.Systems
             {
                 Fit(origin, axis, spec.LengthM, height, out float _, out float grade);
                 float pct = grade * 100f;
-                if (pct < spec.GradeMinPct - 0.01f)
+                if (pct < spec.GradeMinPct - 0.01f - slackPct)
                     return ParkRefusal.Flat;
-                if (pct > spec.GradeMaxPct + 0.01f)
+                if (pct > spec.GradeMaxPct + 0.01f + slackPct)
                     return ParkRefusal.Steep;
             }
             if (cand.Kind == KindPipe)
             {
                 if (MaxBendDeg(s, arc, cand.AtM, spec.LengthM, axis) > PipeBendDeg)
                     return ParkRefusal.PipeBend;
-                if (height != null && Unevenness(origin, axis, spec.LengthM, spec.WidthM, height) > PipeEvenM)
+                if (height != null && Unevenness(origin, axis, spec.LengthM, spec.WidthM, height) > PipeEvenM + slack)
                     return ParkRefusal.PipeUneven;
                 if ((trailFlags & TrailRules.FlagSnowmaking) == 0)
                     return ParkRefusal.PipeGuns;
@@ -338,11 +367,11 @@ namespace SkiResortMod.Systems
             float2[] box = Box(origin, axis, spec.LengthM, spec.WidthM);
             if (stations != null)
                 for (int i = 0; i < stations.Count; i++)
-                    if (PointToBox(stations[i], box) < StationClearM)
+                    if (PointToBox(stations[i], box) < StationClearM - slack)
                         return ParkRefusal.Station;
             if (lines != null)
                 for (int i = 0; i < lines.Count; i++)
-                    if (SegmentToBox(lines[i].xy, lines[i].zw, box) < LineClearM)
+                    if (SegmentToBox(lines[i].xy, lines[i].zw, box) < LineClearM - slack)
                         return ParkRefusal.LiftLine;
             return ParkRefusal.None;
         }
@@ -630,6 +659,48 @@ namespace SkiResortMod.Systems
         /// <summary>The geometry share of a trail's m_Paid: everything it paid minus its features' (the base of an edit's fee delta).</summary>
         public static int GeometryPaid(int trailPaid, int featuresPaid) => math.max(0, trailPaid - math.max(0, featuresPaid));
 
+        /// <summary>An edit's re-check of the features Distribute kept on shape <paramref name="s"/> (critique v1 M1): each one, in order, must
+        /// still pass Check against the new shape and the ones kept before it (width, the end of the trail, gap, grade, the halfpipe's bend
+        /// and evenness, lift stations and lines, the cap: a join of two full parks keeps MaxPerTrail). Two rules are the stand rule's, not
+        /// the edit's: the trail's kind (a natural trail keeps its layout dormant, M4) and the halfpipe's snow guns (guns off keeps the pipe,
+        /// it waits). A kept feature gets KeptSlackM / KeptSlackPct. The ones that fail go to <paramref name="dropped"/> (appended),
+        /// <paramref name="kept"/> keeps the rest in order. <paramref name="height"/> null skips the terrain rules.</summary>
+        public static void Revalidate(TrailShape s, int trailFlags, Func<float2, float> height, IList<float2> stations, IList<float4> lines,
+            List<SkiTrailFeature> kept, List<SkiTrailFeature> dropped)
+        {
+            if (kept == null || kept.Count == 0)
+                return;
+            if (s == null || s.Count < 2)
+            {
+                dropped.AddRange(kept);
+                kept.Clear();
+                return;
+            }
+            float[] arc = TrailRules.Arc(s.Pos);
+            List<ParkItem> items = Items(s, kept);
+            var ok = new List<ParkItem>(items.Count);
+            var keep = new List<SkiTrailFeature>(kept.Count);
+            int flags = trailFlags | TrailRules.FlagSnowmaking;
+            for (int i = 0; i < items.Count; i++)
+            {
+                ParkItem it = items[i];
+                if (SpecOf(it.Kind, it.Size) == null)
+                {
+                    keep.Add(kept[i]);   // an unknown kind is kept as read (the spare rule): never stood, never checked
+                    continue;
+                }
+                if (Check(s, arc, TrailRules.TrailGroomed, flags, height, ok, -1, it, stations, lines, true) == ParkRefusal.None)
+                {
+                    ok.Add(it);
+                    keep.Add(kept[i]);
+                }
+                else
+                    dropped.Add(kept[i]);
+            }
+            kept.Clear();
+            kept.AddRange(keep);
+        }
+
         // ------------------------------------------------------------------------------------------------------------ standing
 
         /// <summary>The seasonal stand rule (design 2.3): a park's features stand while its trail is open by its snow (FlagOpen; a closure
@@ -639,6 +710,118 @@ namespace SkiResortMod.Systems
             if ((trailFlags & TrailRules.FlagPark) == 0 || (trailFlags & TrailRules.FlagOpen) == 0 || SpecOf(kind, size) == null)
                 return false;
             return kind != KindPipe || ((trailFlags & TrailRules.FlagSnowmaking) != 0 && pipeSnowOk);
+        }
+
+        /// <summary>The stand pass's key (ParkFeatureSystem): everything a park's props depend on but the terrain. <paramref name="liveFlags"/>
+        /// are the trail's flags read live (critique v1 H1: the trail cache keeps the flags of its last edit). <paramref name="pipeOk"/>[i] is
+        /// item i's halfpipe snow (ignored for other kinds).</summary>
+        public static ulong StandKey(int liveFlags, TrailShape shape, IList<SkiTrailFeature> saved, IList<ParkItem> items, IList<bool> pipeOk,
+            bool lit, int prefabCount)
+        {
+            ulong h = 14695981039346656037UL;
+            void U(uint v)
+            {
+                h ^= v;
+                h *= 1099511628211UL;
+            }
+            U((uint)(liveFlags & (TrailRules.FlagPark | TrailRules.FlagOpen | TrailRules.FlagSnowmaking | TrailRules.FlagLights)));
+            int n = shape?.Count ?? 0;
+            U((uint)n);
+            for (int i = 0; i < n; i++)
+            {
+                U((uint)TrailRules.ToCm(shape.Pos[i].x));
+                U((uint)TrailRules.ToCm(shape.Pos[i].y));
+                U((uint)TrailRules.ToCm(shape.Width[i]));
+            }
+            int m = saved?.Count ?? 0;
+            U((uint)m);
+            for (int i = 0; i < m; i++)
+            {
+                U((uint)saved[i].m_X);
+                U((uint)saved[i].m_Z);
+                U((uint)(saved[i].m_Kind | (saved[i].m_Size << 8)));
+                U((uint)saved[i].m_Flags);
+                if (items != null && i < items.Count && items[i].Kind == KindPipe)
+                    U(pipeOk != null && i < pipeOk.Count && pipeOk[i] ? 1u : 0u);
+            }
+            U(lit ? 1u : 0u);
+            U((uint)prefabCount);
+            return h;
+        }
+
+        /// <summary>The features that stand now (Stands on the live flags), in order; <paramref name="waiting"/> = known kinds that wait for
+        /// the season, <paramref name="unknown"/> = unknown kinds (kept, never stood).</summary>
+        public static void StandPlan(int liveFlags, IList<ParkItem> items, IList<bool> pipeOk, List<ParkItem> stood, out int waiting, out int unknown)
+        {
+            stood.Clear();
+            waiting = unknown = 0;
+            if (items == null)
+                return;
+            for (int i = 0; i < items.Count; i++)
+            {
+                ParkItem it = items[i];
+                if (SpecOf(it.Kind, it.Size) == null)
+                {
+                    unknown++;
+                    continue;
+                }
+                bool ok = it.Kind == KindPipe && pipeOk != null && i < pipeOk.Count && pipeOk[i];
+                if (Stands(liveFlags, it.Kind, it.Size, ok))
+                    stood.Add(it);
+                else
+                    waiting++;
+            }
+        }
+
+        /// <summary>A stood feature's height anchors (critique v1 L1): its takeoff, middle and end on the footprint's axis.</summary>
+        public static void Anchors(ParkPose pose, float lengthM, List<float2> into)
+        {
+            float2 o = pose.Pos.xz;
+            into.Add(o);
+            into.Add(o + pose.Axis * (lengthM * 0.5f));
+            into.Add(o + pose.Axis * lengthM);
+        }
+
+        /// <summary>The height check (critique v1 H2): true when the terrain under any anchor moved more than HeightDriftM since the stand.
+        /// <paramref name="y"/>[i] is the TERRAIN height at <paramref name="xz"/>[i] taken at stand time (never a fitted height: on ground that
+        /// is not a plane the fit differs from the terrain for good, and the park would re-stand every check).</summary>
+        public static bool Drifted(IList<float2> xz, IList<float> y, Func<float2, float> height)
+        {
+            if (height == null || xz == null || y == null)
+                return false;
+            int n = math.min(xz.Count, y.Count);
+            for (int i = 0; i < n; i++)
+                if (math.abs(height(xz[i]) - y[i]) > HeightDriftM)
+                    return true;
+            return false;
+        }
+
+        /// <summary>The plan points of the halfpipe masts a lit park trail stands (PipeDress' masts, no terrain needed: Frame alone), for the
+        /// trail's own mast walk to keep ParkMastKeepM off (TrailPropRules). Empty when the trail is not a lit park or has no known halfpipe.
+        /// The pipe's masts stand only with the pipe (its art and its snow); while it waits the section has no wall masts either.</summary>
+        public static void PipeMastPoints(TrailShape s, IList<SkiTrailFeature> saved, int trailFlags, List<float2> into)
+        {
+            into.Clear();
+            if (s == null || s.Count < 2 || saved == null || saved.Count == 0 ||
+                (trailFlags & TrailRules.FlagPark) == 0 || (trailFlags & TrailRules.FlagLights) == 0)
+                return;
+            float[] arc = TrailRules.Arc(s.Pos);
+            List<ParkItem> items = Items(s, saved);
+            var dress = new List<ParkDress>();
+            for (int i = 0; i < items.Count; i++)
+            {
+                if (items[i].Kind != KindPipe)
+                    continue;
+                ParkSpec spec = SpecOf(items[i].Kind, items[i].Size);
+                if (spec == null)
+                    continue;
+                Frame(s, arc, items[i].AtM, items[i].LateralM, spec.LengthM, out float2 origin, out float2 axis);
+                var pose = new ParkPose { Pos = new float3(origin.x, 0f, origin.y), Axis = axis, GradePct = 30f, Rot = quaternion.identity };
+                PipeDress(pose, spec.LengthM, true, null, null, dress);
+                foreach (ParkDress d in dress)
+                    if (d.Mast)
+                        into.Add(d.Pos);
+            }
         }
 
         /// <summary>The park size of a set of features (the largest SizeClass, 0 for none or unknown kinds).</summary>
@@ -716,8 +899,8 @@ namespace SkiResortMod.Systems
         /// <summary>The halfpipe's dressing (DECISIONS 815): on a lit trail (<paramref name="lit"/>) SkiPisteFloodlightTall masts in pairs on
         /// both sides, DressOutM from the center line, the first and last pair MastEndM from the ends and pairs about every MastSpacingM
         /// between, each aimed into the pipe with the lit-trail lean downhill (MastAimRules); and a flag at each of the four corners when
-        /// <paramref name="flag"/> is not null.</summary>
-        public static void PipeDress(ParkPose pose, float lengthM, bool lit, string flag, List<ParkDress> into)
+        /// <paramref name="flag"/> is not null (the pole, and its cloth <paramref name="cloth"/> at the same place when not null).</summary>
+        public static void PipeDress(ParkPose pose, float lengthM, bool lit, string flag, string cloth, List<ParkDress> into)
         {
             into.Clear();
             float2 axis = pose.Axis, left = new float2(-axis.y, axis.x);
@@ -746,6 +929,8 @@ namespace SkiResortMod.Systems
                     {
                         float2 p = origin + axis * (e * lengthM) + left * (side * DressOutM);
                         into.Add(new ParkDress { Prefab = flag, Pos = p, Fwd = -axis, Mast = false });
+                        if (cloth != null)
+                            into.Add(new ParkDress { Prefab = cloth, Pos = p, Fwd = -axis, Mast = false });
                     }
         }
 

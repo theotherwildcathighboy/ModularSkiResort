@@ -2059,12 +2059,19 @@ export const PARK_LETTER: readonly string[] = ["", "S", "M", "L"];
 /** The oval's half axes in map units (the lift top disc is r 7). */
 export const PARK_BADGE_RX = 15, PARK_BADGE_RY = 10;
 
-/** The badge's point: the middle vertex of a spine's map points (x, y pairs). Null without a park or a spine of under 2 points. */
+/** The badge's point: half way along a spine's map points (x, y pairs), the mid arc of the design (critique v1 M5: not the middle vertex
+ *  of the simplified points). Null without a park or a spine of under 2 points. */
 export function parkBadgeAt(park: number, pts: readonly number[]): [number, number] | null {
   const n = Math.floor(pts.length / 2);
   if (!(park >= 1 && park <= 3) || n < 2) return null;
-  const k = Math.floor(n / 2);
-  return [pts[2 * k], pts[2 * k + 1]];
+  const acc = lengths(pts);
+  return pointAt(pts, acc, (acc[acc.length - 1] ?? 0) / 2);
+}
+
+/** The room a badge keeps free of names (placeLabels' reserved rectangles, critique v1 M5): the oval plus its keyline and 3 units. */
+export function parkBadgeRect(at: readonly [number, number]): MapRect {
+  const rx = PARK_BADGE_RX + 3, ry = PARK_BADGE_RY + 3;
+  return { x: at[0] - rx, y: at[1] - ry, w: 2 * rx, h: 2 * ry };
 }
 
 /** The oval as a 20-gon (SVG points text; Gameface draws polygons, and the hub never uses SVG <text>: HistoryChart.tsx). */

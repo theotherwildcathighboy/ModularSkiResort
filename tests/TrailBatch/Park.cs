@@ -10,6 +10,16 @@
 // - TB-PK7 park size, upkeep and the entrance gate's arc
 // - TB-PK8 the tables: palette keys unique, PickOf round trip, a refusal key per reason, the gate prefabs equal TrailSignRules', the hub's
 //          PARK_PICKS (bindings.ts) in palette order
+// Critique v1 (2026-12-06):
+// - TB-PK9  H1 the stand pass reads the LIVE flags: a season flip with no edit changes StandKey, stands nothing (no upkeep, no size) and
+//          back; ParkFeatureSystem reads a trail's flags only through FlagsOf (source scan)
+// - TB-PK10 H2 / L1 the height check: on a sagging slope the fitted height differs from the terrain for good, yet anchors taken from the
+//          terrain at stand time never drift over many passes; a real terrain edit under the far end does
+// - TB-PK11 M1 / L4 Revalidate: an untouched layout keeps everything; a narrowed trail drops the halfpipe; a slope edit drops a kicker out of
+//          its window; a join of two full parks keeps MaxPerTrail; a natural kind and snow guns off keep the layout (stand rules, not edits)
+// - TB-PK12 M3 the halfpipe masts (f: the keep distance, owned by TrailPropRules, is half the pipe spacing plus 1 m): PipeMastPoints = PipeDress' masts; a lit park trail's wall masts keep ParkMastKeepM off them, so no two
+//          masts stand under MinSpacingM apart, and the rest of the trail keeps its wall masts; guns keep MastClearM off pipe masts
+// - TB-PK13 flags: the pole and its cloth (FlagPole01 + FlagPole01_Clt) at each of the four corners; both names in AllPrefabs
 
 using System;
 using System.Collections.Generic;
@@ -32,6 +42,11 @@ namespace TrailBatch
             PkStands();
             PkSize();
             PkTables();
+            PkLive();
+            PkDrift();
+            PkRevalidate();
+            PkMasts();
+            PkFlags();
         }
 
         // a straight trail from (0, 0) down +y: the top is the first point
@@ -265,6 +280,182 @@ namespace TrailBatch
             string line = File.ReadAllLines(bindings).FirstOrDefault(l => l.StartsWith("export const PARK_PICKS"));
             string want = "[" + string.Join(", ", p.Select(x => "\"" + x.Key + "\"")) + "]";
             Check(line != null && line.Contains(want), "TB-PK8e", $"bindings.ts PARK_PICKS is not {want}: {line}");
+        }
+
+private static void PkLive()
+        {
+            TrailShape s = PkLine(400f, 30f);
+            float[] arc = TrailRules.Arc(s.Pos);
+            var saved = new List<SkiTrailFeature>
+            {
+                TerrainParkRules.ToSaved(s, arc, PkItem(TerrainParkRules.PickKickerS, 50f)),
+                TerrainParkRules.ToSaved(s, arc, PkItem(TerrainParkRules.PickRail, 150f)),
+            };
+            List<ParkItem> items = TerrainParkRules.Items(s, saved);
+            var pipe = new List<bool> { false, false };
+            int cached = TrailRules.FlagPark | TrailRules.FlagOpen;   // what the trail cache holds from the last edit
+            int[] live = { cached, TrailRules.FlagPark, TrailRules.FlagPark, cached };   // the snow model closes, stays closed, opens again
+            var stood = new List<ParkItem>();
+            ulong k0 = TerrainParkRules.StandKey(live[0], s, saved, items, pipe, false, 9);
+            TerrainParkRules.StandPlan(live[0], items, pipe, stood, out int w0, out _);
+            Check(stood.Count == 2 && w0 == 0 && TerrainParkRules.UpkeepOf(stood) > 0 && TerrainParkRules.SizeOf(stood) == 1, "TB-PK9a",
+                "open: both features stand, with upkeep and size S");
+            ulong k1 = TerrainParkRules.StandKey(live[1], s, saved, items, pipe, false, 9);
+            TerrainParkRules.StandPlan(live[1], items, pipe, stood, out int w1, out _);
+            Check(k1 != k0 && stood.Count == 0 && w1 == 2 && TerrainParkRules.UpkeepOf(stood) == 0 && TerrainParkRules.SizeOf(stood) == 0, "TB-PK9b",
+                "closed by snow (no edit): a new key, nothing stands, no upkeep, size 0 (the score term 0)");
+            ulong k2 = TerrainParkRules.StandKey(live[2], s, saved, items, pipe, false, 9);
+            Check(k2 == k1, "TB-PK9c", "still closed: the same key (no re-stand every pass)");
+            ulong k3 = TerrainParkRules.StandKey(live[3], s, saved, items, pipe, false, 9);
+            TerrainParkRules.StandPlan(live[3], items, pipe, stood, out _, out _);
+            Check(k3 == k0 && stood.Count == 2, "TB-PK9d", "open again: the first key, both stand");
+            string sys = FindUp(Path.Combine("mod", "SkiResortMod", "Systems", "ParkFeatureSystem.cs"));
+            if (sys == null)
+            {
+                Check(false, "TB-PK9e", "ParkFeatureSystem.cs not found above the test folder");
+                return;
+            }
+            string src = File.ReadAllText(sys);
+            int cacheReads = System.Text.RegularExpressions.Regex.Matches(src, @"\.Trail\.m_Flags").Count;
+            Check(cacheReads == 1 && src.Contains("int flags = FlagsOf(e);") && src.Contains("TerrainParkRules.StandKey(flags,") &&
+                  src.Contains("TerrainParkRules.StandPlan(flags,"), "TB-PK9e",
+                $"ParkFeatureSystem must read trail flags live through FlagsOf only ({cacheReads} cache read(s) of .Trail.m_Flags, want 1: FlagsOf's fallback)");
+        }
+
+        private static void PkDrift()
+        {
+            TrailShape s = PkLine(400f, 30f);
+            float[] arc = TrailRules.Arc(s.Pos);
+            // 30 % with a sag: the slope eases by 0.4 % a meter around y = 100 (a hollow under the kicker)
+            Func<float2, float> sag = p => -0.3f * p.y + 0.002f * (p.y - 100f) * (p.y - 100f);
+            ParkItem it = PkItem(TerrainParkRules.PickKickerL, 80f);
+            ParkSpec spec = TerrainParkRules.SpecOf(it.Kind, it.Size);
+            Check(TerrainParkRules.Pose(s, arc, it, sag, out ParkPose pose), "TB-PK10a", "no pose");
+            float gap = math.abs(pose.Pos.y - sag(pose.Pos.xz));
+            Check(gap > TerrainParkRules.HeightDriftM, "TB-PK10a", $"the fit differs from the terrain at the takeoff by {gap:F2} m (the case of the bug needs > {TerrainParkRules.HeightDriftM} m)");
+            var xz = new List<float2>();
+            TerrainParkRules.Anchors(pose, spec.LengthM, xz);
+            var y = xz.Select(a => sag(a)).ToList();
+            Check(xz.Count == 3 && Near(math.distance(xz[2], xz[0]), spec.LengthM, 0.01f), "TB-PK10b", "three anchors: takeoff, middle, end");
+            bool any = false;
+            for (int pass = 0; pass < 10; pass++)
+                any |= TerrainParkRules.Drifted(xz, y, sag);
+            Check(!any, "TB-PK10c", "terrain anchors drifted with no terrain change (the park would re-stand every 60 s)");
+            Check(TerrainParkRules.Drifted(new List<float2> { xz[0] }, new List<float> { pose.Pos.y }, sag), "TB-PK10c",
+                "the old rule (the fitted height as the anchor) must read as drift here, or the case proves nothing");
+            float2 far = xz[2];
+            Func<float2, float> dug = p => sag(p) - (math.distance(p, far) < 3f ? 0.4f : 0f);
+            Check(TerrainParkRules.Drifted(xz, y, dug), "TB-PK10d", "a 0.4 m terrain edit under the far end (L1: not only the takeoff) is a drift");
+        }
+
+        private static void PkRevalidate()
+        {
+            TrailShape s = PkLine(500f, 40f);
+            float[] arc = TrailRules.Arc(s.Pos);
+            int flags = TrailRules.FlagPark | TrailRules.FlagSnowmaking;
+            var layout = new List<SkiTrailFeature>
+            {
+                TerrainParkRules.ToSaved(s, arc, PkItem(TerrainParkRules.PickKickerS, 40f)),
+                TerrainParkRules.ToSaved(s, arc, PkItem(TerrainParkRules.PickRail, 130f)),
+                TerrainParkRules.ToSaved(s, arc, PkItem(TerrainParkRules.PickPipe, 250f)),
+            };
+            var kept = new List<SkiTrailFeature>(layout);
+            var dropped = new List<SkiTrailFeature>();
+            TerrainParkRules.Revalidate(s, flags, PkPlane(30f), null, null, kept, dropped);
+            Check(kept.Count == 3 && dropped.Count == 0, "TB-PK11a", $"an untouched layout lost {dropped.Count} feature(s) to the re-check");
+            // narrowed to 12 m: Distribute keeps all three (on the lane), the re-check drops the halfpipe (35 m wide)
+            TrailShape narrow = PkLine(500f, 12f);
+            var k1 = new[] { new List<SkiTrailFeature>() };
+            TerrainParkRules.Distribute(layout, new[] { narrow }, k1, dropped);
+            int moved = dropped.Count;
+            TerrainParkRules.Revalidate(narrow, flags, PkPlane(30f), null, null, k1[0], dropped);
+            Check(moved == 0 && dropped.Count == 1 && dropped[0].m_Kind == TerrainParkRules.KindPipe && k1[0].Count == 2, "TB-PK11b",
+                $"narrowed to 12 m: {moved} off the corridor, {dropped.Count - moved} failed the re-check (want 0 and the halfpipe)");
+            // the slope eased to 9 %: the halfpipe (25 %) and nothing else drops; the S kicker (8 %) and the rail stay
+            kept = new List<SkiTrailFeature>(layout);
+            dropped.Clear();
+            TerrainParkRules.Revalidate(s, flags, PkPlane(9f), null, null, kept, dropped);
+            Check(dropped.Count == 1 && dropped[0].m_Kind == TerrainParkRules.KindPipe && kept.Count == 2, "TB-PK11c", "a slope edit to 9 % drops only the halfpipe");
+            // a natural trail and snow guns off: the stand rules' business, the layout stays
+            kept = new List<SkiTrailFeature>(layout);
+            dropped.Clear();
+            TerrainParkRules.Revalidate(s, 0, PkPlane(30f), null, null, kept, dropped);
+            Check(kept.Count == 3 && dropped.Count == 0, "TB-PK11d", "no park flag and no guns dropped a feature (dormant layouts are kept)");
+            // L4: two full parks joined: 40 rails along 2 km, the first 30 kept
+            TrailShape longS = PkLine(2000f, 30f);
+            float[] la = TrailRules.Arc(longS.Pos);
+            ParkSpec rail = TerrainParkRules.Palette[TerrainParkRules.PickRail];
+            var many = new List<SkiTrailFeature>();
+            for (int i = 0; i < 40; i++)
+                many.Add(TerrainParkRules.ToSaved(longS, la, PkItem(TerrainParkRules.PickRail, 10f + i * (rail.LengthM + rail.GapM + 2f))));
+            dropped.Clear();
+            TerrainParkRules.Revalidate(longS, flags, PkPlane(15f), null, null, many, dropped);
+            Check(many.Count == TerrainParkRules.MaxPerTrail && dropped.Count == 40 - TerrainParkRules.MaxPerTrail, "TB-PK11e",
+                $"a join of 40 features kept {many.Count}, want the cap {TerrainParkRules.MaxPerTrail}");
+            // cm rounding never drops a feature placed at the exact width limit
+            ParkSpec ks = TerrainParkRules.Palette[TerrainParkRules.PickKickerS];
+            TrailShape tight = PkLine(300f, ks.MinTrailWidthM + 0.004f);
+            var edge = new List<SkiTrailFeature> { TerrainParkRules.ToSaved(tight, TrailRules.Arc(tight.Pos), PkItem(TerrainParkRules.PickKickerS, 60f)) };
+            dropped.Clear();
+            TerrainParkRules.Revalidate(tight, flags, PkPlane(15f), null, null, edge, dropped);
+            Check(edge.Count == 1, "TB-PK11f", "a kicker at the exact width limit was dropped by the re-check (KeptSlackM)");
+        }
+
+        private static void PkMasts()
+        {
+            TrailShape s = PkLine(900f, 40f);
+            float[] arc = TrailRules.Arc(s.Pos);
+            var saved = new List<SkiTrailFeature> { TerrainParkRules.ToSaved(s, arc, PkItem(TerrainParkRules.PickPipe, 300f)) };
+            int lit = TrailRules.FlagPark | TrailRules.FlagLights | TrailRules.FlagSnowmaking | TrailRules.FlagOpen;
+            var pipeMasts = new List<float2>();
+            TerrainParkRules.PipeMastPoints(s, saved, lit, pipeMasts);
+            ParkItem it = TerrainParkRules.Items(s, saved)[0];
+            ParkSpec spec = TerrainParkRules.SpecOf(it.Kind, it.Size);
+            TerrainParkRules.Pose(s, arc, it, PkPlane(30f), out ParkPose pose);
+            var dress = new List<ParkDress>();
+            TerrainParkRules.PipeDress(pose, spec.LengthM, true, null, null, dress);
+            Check(pipeMasts.Count == dress.Count && pipeMasts.Count >= 4 && pipeMasts.Zip(dress, (a, d) => math.distance(a, d.Pos) < 0.01f).All(x => x), "TB-PK12a",
+                $"PipeMastPoints ({pipeMasts.Count}) differ from PipeDress' masts ({dress.Count})");
+            var none = new List<float2>();
+            TerrainParkRules.PipeMastPoints(s, saved, lit & ~TrailRules.FlagLights, none);
+            Check(none.Count == 0, "TB-PK12a", "an unlit trail has no pipe masts");
+            var plan = new List<PlacedProp>();
+            TrailPropRules.Plan(s, null, TrailRules.TrailGroomed, lit, 0, 0, 200, null, null, pipeMasts, plan);
+            var wall = plan.Where(x => x.Class == RunPropDensityRules.ClassMast).Select(x => new float2(x.X, x.Z)).ToList();
+            var guns = plan.Where(x => x.Class == RunPropDensityRules.ClassGun).Select(x => new float2(x.X, x.Z)).ToList();
+            float nearest = wall.Count == 0 ? float.MaxValue : wall.Min(w => pipeMasts.Min(m => math.distance(w, m)));
+            Check(nearest >= TerrainParkRules.ParkMastKeepM - 0.01f && TerrainParkRules.ParkMastKeepM > TrailPropRules.MinSpacingM, "TB-PK12b",
+                $"a wall mast stands {nearest:F1} m from a pipe mast (keep {TerrainParkRules.ParkMastKeepM} m, above MinSpacingM {TrailPropRules.MinSpacingM})");
+            Check(Math.Abs(TrailPropRules.ParkMastKeepM - (TerrainParkRules.MastSpacingM * 0.5f + 1f)) < 1e-4f, "TB-PK12f",
+                $"TrailPropRules.ParkMastKeepM {TrailPropRules.ParkMastKeepM} is half the pipe mast spacing plus 1 m");
+            var all = wall.Concat(pipeMasts).ToList();
+            float minPair = float.MaxValue;
+            for (int i = 0; i < all.Count; i++)
+                for (int j = i + 1; j < all.Count; j++)
+                    minPair = math.min(minPair, math.distance(all[i], all[j]));
+            Check(minPair >= TrailPropRules.MinSpacingM, "TB-PK12c", $"two masts stand {minPair:F1} m apart (under MinSpacingM {TrailPropRules.MinSpacingM})");
+            var plain = new List<PlacedProp>();
+            TrailPropRules.Plan(s, null, TrailRules.TrailGroomed, lit, 0, 0, 200, null, null, null, plain);
+            int plainMasts = plain.Count(x => x.Class == RunPropDensityRules.ClassMast);
+            Check(wall.Count > 0 && wall.Count < plainMasts, "TB-PK12d", $"wall masts {wall.Count} with the pipe, {plainMasts} without: the rest of the trail keeps its own");
+            float gunNear = guns.Count == 0 ? float.MaxValue : guns.Min(g => pipeMasts.Min(m => math.distance(g, m)));
+            Check(gunNear >= TrailPropRules.MastClearM - 0.01f, "TB-PK12e", $"a gun stands {gunNear:F1} m from a pipe mast (MastClearM {TrailPropRules.MastClearM})");
+        }
+
+        private static void PkFlags()
+        {
+            string[] all = TerrainParkRules.AllPrefabs();
+            Check(TerrainParkRules.FlagPrefabs.All(f => all.Contains(f) && all.Contains(TerrainParkRules.FlagCloth(f))) &&
+                  TerrainParkRules.FlagCloth("FlagPole01") == "FlagPole01_Clt", "TB-PK13a", "a flag pole or its cloth missing from AllPrefabs");
+            var pose = new ParkPose { Pos = new float3(0f, 0f, 0f), Axis = new float2(0f, 1f), GradePct = 30f, Rot = quaternion.identity };
+            var d = new List<ParkDress>();
+            TerrainParkRules.PipeDress(pose, 120f, false, "FlagPole01", "FlagPole01_Clt", d);
+            var poles = d.Where(x => x.Prefab == "FlagPole01").ToList();
+            var cloths = d.Where(x => x.Prefab == "FlagPole01_Clt").ToList();
+            Check(poles.Count == 4 && cloths.Count == 4 && poles.Zip(cloths, (a, b) => math.distance(a.Pos, b.Pos) < 1e-4f).All(x => x) && d.All(x => !x.Mast),
+                "TB-PK13b", "four poles, each with its cloth at the same place, no masts unlit");
+            TerrainParkRules.PipeDress(pose, 120f, false, "FlagPole01", null, d);
+            Check(d.Count == 4, "TB-PK13c", "a pole without its cloth loaded stands alone");
         }
 
         private static string FindUp(string rel)

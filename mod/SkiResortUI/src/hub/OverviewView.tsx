@@ -348,7 +348,7 @@ function Receipt({ row, l, city, problems, build, areaRuns, t }: {
       <Fold
         view="overview"
         id="terrain"
-        label={t(HUB_LOC.receiptTerrain)}
+        label={t(l && l.parkValue > 0 ? HUB_LOC.receiptTerrainParks : HUB_LOC.receiptTerrain)}
         value={l && l.terrain >= 0 ? numArg(l.terrain, Unit.FloatSingleFraction, true) : DASH}
         tip={<TipLines lines={[
           partsVariant === "schoolParks" ? <LocText key="p" entry={HUB_FMT.receiptPartsSchoolParks} args={partsAll} />
@@ -392,7 +392,7 @@ function Receipt({ row, l, city, problems, build, areaRuns, t }: {
       {/* 1.1 T355c: the terrain park term, only while a park adds something (the best by size, 4 for each other, at most 24). */}
       {l && l.parkValue > 0 && (
         <InfoLine sub op="+" label={t(HUB_LOC.receiptRowParks)} value={numArg(l.parkValue, Unit.FloatSingleFraction, false, false)}
-          tip={t(HUB_LOC.receiptTipParks)} />
+          tip={t(receiptMaxed(l, "parks") ? HUB_LOC.receiptMaxParks : HUB_LOC.receiptTipParks)} />
       )}
       {/* The Variety row's flag at a glance (like the School row's "No green run"): the Warning glyph and the missing ratings' shapes. */}
       <InfoLine sub op="×" label={t(HUB_LOC.receiptRowVariety)}

@@ -4,13 +4,18 @@
 //     LivePath. The saver skips LivePath and ClearSystem destroys every PrefabRef entity on a load, so a save holds no feature prop and the
 //     first pass after a load stands them again from the lists. Not clickable, no bulldoze.
 //   * Pose: TerrainParkRules.Pose (the takeoff on the feature lane, pitched to a least-squares line through 5 terrain samples, rolled to the cross
-//     slope). Re-stood when a park's input changes (spine, flags, features, the pipe's snow) and, every HeightCheckS of real time, when a
-//     stood feature's fitted height drifted more than HeightDriftM (a terrain edit).
+//     slope). Re-stood when a park's input changes (spine, the LIVE trail flags, features, the pipe's snow: TerrainParkRules.StandKey) and,
+//     every HeightCheckS of real time, when the terrain under an anchor (each feature's takeoff, middle and end, each mast and flag) moved
+//     more than TerrainParkRules.HeightDriftM since the stand (a terrain edit; the anchors keep the terrain height, never the fitted one).
+//   * Live flags (critique v1 H1): TrailSystem.Trails() is a cache rebuilt on an edit; TrailSnowSystem flips FlagOpen with no edit. Every
+//     read of a trail's flags here goes through FlagsOf (TrailSignSystem.Closures' idiom), so a season flip stands or removes the features
+//     (and so the score term, the upkeep and the gate) within one pass. Gate: TrailBatch TB-PK9 (the pure half and a source scan).
 //   * Seasonal (design 2.3, TerrainParkRules.Stands): features stand while the trail is open by its snow; a closure by the player keeps them; a
 //     halfpipe also needs snow guns and TerrainParkRules.PipeSnowM of snow on its segments (TrailSnowSystem's model).
 //   * Halfpipe dressing (DECISIONS 815, TerrainParkRules.PipeDress): on a lit trail SkiPisteFloodlightTall masts in pairs along both decks, aimed
-//     into the pipe with the lit-trail mast aim (MastAimRules); the vanilla flag (TerrainParkRules.FlagPrefabs, the first one loaded) at the
-//     pipe's four corners. Never saved. The masts' lights: a new prop reads the light conditions when it is created; at each dark-signal flip
+//     into the pipe with the lit-trail mast aim (MastAimRules); the vanilla flag (TerrainParkRules.FlagPrefabs, the first one loaded, with its
+//     cloth FlagCloth) at the pipe's four corners. Never saved. The dressing stands only with the pipe's own art (masts around an
+//     invisible pipe would read odd): critique v1 M2, kept on purpose. The masts' lights: a new prop reads the light conditions when it is created; at each dark-signal flip
 //     this system stamps EffectsUpdated on its masts (SkiNightLightSystem's rule; those only stamp the placer's SkiRunPropMember props).
 //   * Prefabs by name (PIPELINE PREFABID: the name-only PrefabID, else the name scan), once per load. A missing prefab skips its props with
 //     one [prefab] line (the A1 art is imported separately).
@@ -23,6 +28,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using Colossal.Entities;
 using Colossal.Serialization.Entities;
 using Game;
 using Game.Common;
@@ -44,7 +50,6 @@ namespace SkiResortMod.Systems
         private const string Tag = "Park";
         private const int CheckEveryFrames = 32;
         private const double HeightCheckS = 60.0;
-        private const float HeightDriftM = 0.25f;
 
         private struct PrefabInfo
         {
@@ -77,7 +82,10 @@ namespace SkiResortMod.Systems
         private readonly HashSet<Entity> m_Seen = new HashSet<Entity>();
         private readonly List<Entity> m_Gone = new List<Entity>();
         private readonly List<ParkDress> m_Dress = new List<ParkDress>();
-        private string m_Flag;
+        private string m_Flag, m_FlagCloth;
+        private readonly List<ParkItem> m_Stood = new List<ParkItem>();
+        private readonly List<bool> m_PipeOk = new List<bool>();
+        private readonly List<float2> m_Anchors = new List<float2>();
         private int m_Frame;
         private readonly Stopwatch m_Clock = new Stopwatch();
         private double m_NextHeightS;
@@ -204,31 +212,38 @@ namespace SkiResortMod.Systems
             }
         }
 
+        /// <summary>A trail's flags read live (the cache keeps its last edit's: critique v1 H1; TrailSignSystem.Closures' FlagsOf).</summary>
+        private int FlagsOf(TrailSystem.Entry e) =>
+            EntityManager.TryGetComponent(e.Entity, out SkiTrail t) ? t.m_Flags : e.Trail.m_Flags;
+
         private void Pass(bool heights)
         {
             IReadOnlyList<TrailSystem.Entry> trails = m_Trails.Trails();
             m_Seen.Clear();
             Func<float2, float> height = null;
-            bool lit;
             int parks = 0, features = 0, props = 0;
             for (int i = 0; i < trails.Count; i++)
             {
                 TrailSystem.Entry e = trails[i];
-                if ((e.Trail.m_Flags & TrailRules.FlagPark) == 0 || !EntityManager.HasBuffer<SkiTrailFeature>(e.Entity))
+                int flags = FlagsOf(e);
+                if ((flags & TrailRules.FlagPark) == 0 || !EntityManager.HasBuffer<SkiTrailFeature>(e.Entity))
                     continue;
                 SkiTrailFeature[] saved = m_Trails.FeaturesOf(e.Entity);
                 if (saved.Length == 0)
                     continue;
                 m_Seen.Add(e.Entity);
-                lit = (e.Trail.m_Flags & TrailRules.FlagLights) != 0;
+                bool lit = (flags & TrailRules.FlagLights) != 0;
                 List<ParkItem> items = TerrainParkRules.Items(e.Shape, saved);
-                ulong key = KeyOf(e, saved, items, lit);
+                m_PipeOk.Clear();
+                foreach (ParkItem it in items)
+                    m_PipeOk.Add(it.Kind == TerrainParkRules.KindPipe && PipeSnowOk(e.Entity, it));
+                ulong key = TerrainParkRules.StandKey(flags, e.Shape, saved, items, m_PipeOk, lit, m_PrefabByName.Count);
                 m_Standing.TryGetValue(e.Entity, out Standing st);
                 bool drift = false;
                 if (st != null && st.Key == key && heights)
                 {
                     height = height ?? m_Trails.HeightFunc();
-                    drift = Drifted(st, e.Shape, height);
+                    drift = TerrainParkRules.Drifted(st.AnchorXZ, st.AnchorY, height);
                 }
                 if (st == null || st.Key != key || drift)
                 {
@@ -237,7 +252,7 @@ namespace SkiResortMod.Systems
                         continue;   // no terrain yet: the next pass
                     if (st == null)
                         m_Standing[e.Entity] = st = new Standing();
-                    Restand(e, st, items, key, lit, height, drift);
+                    Restand(e, flags, st, items, key, lit, height, drift);
                 }
                 if (st.Stood > 0)
                     parks++;
@@ -256,93 +271,42 @@ namespace SkiResortMod.Systems
                     GateRevision++;
                 Unstand(s);
                 m_Standing.Remove(g);
-                Mod.Log.Info($"{Tag} [plan] {TrailSystem.Id(g)}: no longer a terrain park with features (or gone): {n} prop(s) removed");
+                Mod.Log.Info($"{Tag} [plan] {TrailSystem.Id(g)}: no longer a terrain park with features (off, natural or gone): {n} prop(s) removed");
             }
             ParksStanding = parks;
             FeaturesStanding = features;
             PropsStanding = props;
         }
 
-        /// <summary>Everything a park's props depend on but the terrain (that is the height check's).</summary>
-        private ulong KeyOf(TrailSystem.Entry e, SkiTrailFeature[] saved, List<ParkItem> items, bool lit)
-        {
-            ulong h = 14695981039346656037UL;
-            void U(uint v)
-            {
-                h ^= v;
-                h *= 1099511628211UL;
-            }
-            U((uint)(e.Trail.m_Flags & (TrailRules.FlagPark | TrailRules.FlagOpen | TrailRules.FlagSnowmaking | TrailRules.FlagLights)));
-            U((uint)e.Shape.Count);
-            for (int i = 0; i < e.Shape.Count; i++)
-            {
-                U((uint)TrailRules.ToCm(e.Shape.Pos[i].x));
-                U((uint)TrailRules.ToCm(e.Shape.Pos[i].y));
-                U((uint)TrailRules.ToCm(e.Shape.Width[i]));
-            }
-            U((uint)saved.Length);
-            for (int i = 0; i < saved.Length; i++)
-            {
-                U((uint)saved[i].m_X);
-                U((uint)saved[i].m_Z);
-                U((uint)(saved[i].m_Kind | (saved[i].m_Size << 8)));
-                U((uint)saved[i].m_Flags);
-                if (items[i].Kind == TerrainParkRules.KindPipe)
-                    U(PipeSnowOk(e.Entity, items[i]) ? 1u : 0u);
-            }
-            U(lit ? 1u : 0u);
-            U((uint)m_PrefabByName.Count);
-            return h;
-        }
-
-        private bool Drifted(Standing st, TrailShape shape, Func<float2, float> height)
-        {
-            if (height == null)
-                return false;
-            for (int i = 0; i < st.AnchorXZ.Count; i++)
-                if (math.abs(height(st.AnchorXZ[i]) - st.AnchorY[i]) > HeightDriftM)
-                    return true;
-            return false;
-        }
-
-        private void Restand(TrailSystem.Entry e, Standing st, List<ParkItem> items, ulong key, bool lit, Func<float2, float> height, bool drift)
+        private void Restand(TrailSystem.Entry e, int flags, Standing st, List<ParkItem> items, ulong key, bool lit, Func<float2, float> height, bool drift)
         {
             int oldSize = st.Size;
             float oldGate = st.GateAtM;
             Unstand(st);
             st.Key = key;
             float[] arc = TrailRules.Arc(e.Shape.Pos);
-            var stood = new List<ParkItem>();
-            int skipped = 0, waiting = 0, unknown = 0, masts = 0, flags = 0;
-            for (int i = 0; i < items.Count; i++)
+            TerrainParkRules.StandPlan(flags, items, m_PipeOk, m_Stood, out int waiting, out int unknown);
+            var stood = new List<ParkItem>(m_Stood.Count);
+            int skipped = 0, masts = 0, flagsStood = 0;
+            foreach (ParkItem it in m_Stood)
             {
-                ParkItem it = items[i];
                 ParkSpec spec = TerrainParkRules.SpecOf(it.Kind, it.Size);
-                if (spec == null)
-                {
-                    unknown++;   // kept as read, never stood (SkiTrailFeature spare rule)
-                    continue;
-                }
-                bool pipeOk = it.Kind == TerrainParkRules.KindPipe && PipeSnowOk(e.Entity, it);
-                if (!TerrainParkRules.Stands(e.Trail.m_Flags, it.Kind, it.Size, pipeOk))
-                {
-                    waiting++;
-                    continue;
-                }
                 if (!TerrainParkRules.Pose(e.Shape, arc, it, height, out ParkPose pose))
                     continue;
                 stood.Add(it);   // it counts (score, upkeep, gate) even when its art is not loaded: the park is built
                 if (!m_PrefabByName.TryGetValue(spec.Prefab, out PrefabInfo info))
                 {
                     skipped++;
-                    continue;
+                    continue;   // no art: no dressing either (critique v1 M2, kept on purpose)
                 }
                 st.Props.Add(Spawn(info, pose.Pos, pose.Rot, Seed(pose.Pos, it.Kind)));
-                st.AnchorXZ.Add(pose.Pos.xz);
-                st.AnchorY.Add(pose.Pos.y);
+                m_Anchors.Clear();
+                TerrainParkRules.Anchors(pose, spec.LengthM, m_Anchors);
+                foreach (float2 a in m_Anchors)
+                    Anchor(a, height);
                 if (it.Kind != TerrainParkRules.KindPipe)
                     continue;
-                TerrainParkRules.PipeDress(pose, spec.LengthM, lit, m_Flag, m_Dress);
+                TerrainParkRules.PipeDress(pose, spec.LengthM, lit, m_Flag, m_FlagCloth, m_Dress);
                 foreach (ParkDress d in m_Dress)
                 {
                     if (!m_PrefabByName.TryGetValue(d.Prefab, out PrefabInfo di))
@@ -350,17 +314,19 @@ namespace SkiResortMod.Systems
                         skipped++;
                         continue;
                     }
-                    var p = new float3(d.Pos.x, height(d.Pos), d.Pos.y);
+                    float y = height(d.Pos);
+                    var p = new float3(d.Pos.x, y, d.Pos.y);
                     quaternion rot = quaternion.LookRotationSafe(new float3(d.Fwd.x, 0f, d.Fwd.y), math.up());
                     Entity prop = Spawn(di, p, rot, Seed(p, d.Mast ? 101 : 102));
                     st.Props.Add(prop);
+                    Anchor(d.Pos, height);
                     if (d.Mast)
                     {
                         st.Masts.Add(prop);
                         masts++;
                     }
                     else
-                        flags++;
+                        flagsStood++;
                 }
             }
             st.Features = items.Count;
@@ -372,9 +338,15 @@ namespace SkiResortMod.Systems
                 GateRevision++;
             Stands++;
             Mod.Log.Info($"{Tag} [plan] {TrailSystem.Id(e.Entity)}: {stood.Count} of {items.Count} feature(s) stand (size {"-SML"[st.Size]}, upkeep " +
-                         $"{st.Upkeep} a month), {st.Props.Count} prop(s) incl. {masts} mast(s) and {flags} flag(s); {waiting} wait for the season " +
+                         $"{st.Upkeep} a month), {st.Props.Count} prop(s) incl. {masts} mast(s) and {flagsStood} flag part(s); {waiting} wait for the season " +
                          $"(open, or the halfpipe's guns and {TerrainParkRules.PipeSnowM:F1} m of snow), {skipped} without loaded art, {unknown} unknown kind(s)" +
                          $"{(drift ? "; the terrain moved" : "")}");
+
+            void Anchor(float2 xz, Func<float2, float> h)
+            {
+                st.AnchorXZ.Add(xz);
+                st.AnchorY.Add(h(xz));   // the terrain here now, the drift check's reference (critique v1 H2)
+            }
         }
 
         private void Unstand(Standing st)
@@ -481,15 +453,17 @@ namespace SkiResortMod.Systems
                 if (all.IsCreated)
                     all.Dispose();
             }
-            m_Flag = null;
+            m_Flag = m_FlagCloth = null;
             foreach (string f in TerrainParkRules.FlagPrefabs)
                 if (m_PrefabByName.ContainsKey(f))
                 {
                     m_Flag = f;
+                    string cloth = TerrainParkRules.FlagCloth(f);
+                    m_FlagCloth = m_PrefabByName.ContainsKey(cloth) ? cloth : null;   // the pole without its cloth when only the pole loads
                     break;
                 }
             string[] wanted = TerrainParkRules.AllPrefabs();
-            Mod.Log.Info($"{Tag} [prefab]: {m_PrefabByName.Count} of {wanted.Length} found; halfpipe flag {m_Flag ?? "none (no flags)"}" +
+            Mod.Log.Info($"{Tag} [prefab]: {m_PrefabByName.Count} of {wanted.Length} found; halfpipe flag {m_Flag ?? "none (no flags)"}{(m_Flag != null ? $" with cloth {m_FlagCloth ?? "none"}" : "")}" +
                          (missing.Count > 0 ? $"; not loaded (their props are skipped, the parks still count): {string.Join(", ", missing)}" : ""));
         }
     }

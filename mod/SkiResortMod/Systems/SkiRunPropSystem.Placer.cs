@@ -89,6 +89,7 @@ namespace SkiResortMod.Systems
         private int m_SeenDensity = -1;
         private readonly Dictionary<Entity, int> m_TrailPropStamp = new Dictionary<Entity, int>();
         private readonly List<float2> m_StationTops = new List<float2>();
+        private readonly List<float2> m_ParkMasts = new List<float2>();   // 1.1 T355c: a lit park's halfpipe masts (TerrainParkRules.PipeMastPoints)
         private readonly List<float2> m_StationBottoms = new List<float2>();
         private const float StationKeepOutM = 16f;   // a lift station's plan radius plus a margin (UNVERIFIED per lift type)
 
@@ -699,8 +700,10 @@ namespace SkiResortMod.Systems
                 }
                 return false;
             };
+            // 1.1 T355c (critique v1 M3): a lit park's halfpipe masts replace the wall masts along the pipe (TerrainParkRules.PipeMastPoints)
+            TerrainParkRules.PipeMastPoints(shape, m_Trails.FeaturesOf(trail), t.m_Flags, m_ParkMasts);
             TrailPropRules.Plan(shape, m_Trails.HeightsAt(shape.Pos), t.m_Kind, t.m_Flags, t.PropGunM, t.PropLightM, TrailDensityPct(), blocked, keep,
-                m_Plan);
+                m_ParkMasts, m_Plan);
             CollectStanding(trail, members, tags);
             RunPropPlacerRules.Diff(m_Plan, m_Standing, m_ToCreate, m_ToRemove);
             m_BurstRuns++;

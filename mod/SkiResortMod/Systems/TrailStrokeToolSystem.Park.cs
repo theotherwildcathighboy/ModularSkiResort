@@ -137,7 +137,7 @@ namespace SkiResortMod.Systems
             }
             ParkCurrent = live;
 
-            if (pressed && live.HasCursor)
+            if (pressed && live.HasCursor && live.HoverFeature < 0)   // critique v1 L13: a click on a feature places nothing (right click removes it)
             {
                 if (live.Refusal != ParkRefusal.None)
                     m_Trails.ToolNotice("REFUSE_PARK_" + TerrainParkRules.RefusalKey(live.Refusal));

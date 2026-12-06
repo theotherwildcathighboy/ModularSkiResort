@@ -5,6 +5,7 @@
 using System;
 using Game.UI.Localization;
 using Game.UI.Tooltip;
+using Unity.Mathematics;
 
 namespace SkiResortMod.Systems
 {
@@ -71,7 +72,7 @@ namespace SkiResortMod.Systems
         private static LocalizedString ParkText(string key, ParkSpec spec, int money) =>
             LocalizedString.Id(Prefix + key,
                 ("MONEY", new LocalizedNumber<int>(money, "money")),
-                ("W", DisplayText.Length(spec.MinTrailWidthM)),
+                ("W", DisplayText.Length(math.ceil(spec.MinTrailWidthM * 10f) / 10f)),   // critique v1 L7: rounded up (10.23 m reads 10.3 m, not 10.2)
                 ("MIN", new LocalizedNumber<int>((int)spec.GradeMinPct, "percentage")),
                 ("MAX", new LocalizedNumber<int>((int)spec.GradeMaxPct, "percentage")),
                 ("N", new LocalizedNumber<int>(TerrainParkRules.MaxPerTrail, "integer")));

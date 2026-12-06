@@ -65,7 +65,8 @@ Notes...
 - Each feature needs its own slope and enough trail width, and the tooltip says why one does not fit.
 - Features stand while the trail is open. A halfpipe also needs snow guns on its trail and deep snow. Lit halfpipes get floodlights along both walls.
 - Features follow their trail through edits. A feature that no longer fits is removed and refunded.
-- Terrain parks add to a resort's attraction: the best one by its biggest feature, and a little for each other.
+- Turning a terrain park off keeps its features for later, unbuilt and unbilled. Remove all refunds them.
+- Terrain parks add to a resort's attraction while a lift serves their trail: the best one by its biggest feature, and a little for each other.
 - The trail map marks each terrain park with an orange badge.
 
 **Bowls:**

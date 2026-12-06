@@ -836,8 +836,10 @@ for (const h of [1080, 2160, 720]) T355C.push(
   [`pk-rows-${h}`, h, { scenario: "Ash Flat, no tool on (runs, lifts, problems), terrain parks", view: 1, clickRun: "1 Ash Flat Meadow" }],
   [`pk-edit-${h}`, h, { scenario: "Ash Flat, no tool on (runs, lifts, problems), terrain parks", view: 1, clickRun: "1 Ash Flat Meadow", clickLast: "Edit" }],
   [`pk-mode-${h}`, h, { scenario: "Ash Flat (runs, lifts, problems), park mode", view: 1 }],
-  [`pk-receipt-${h}`, h, { scenario: "Ash Flat (runs, lifts, problems), terrain parks", view: 0, fold: 0, hover: "Trails, lifts and school" }],
+  [`pk-receipt-${h}`, h, { scenario: "Ash Flat (runs, lifts, problems), terrain parks", view: 0, fold: 0, hover: "Trails, lifts, school and parks" }],
   [`pk-map-${h}`, h, { scenario: "Trail map open, Ash Flat (runs, lifts, problems), terrain parks", view: 1, tab: "runs", whole: 1 }],
+  [`pk-why-${h}`, h, { scenario: "Ash Flat, no tool on (runs, lifts, problems), terrain park unserved", view: 1, clickRun: "Trail 2" }],
+  [`pk-kept-${h}`, h, { scenario: "Ash Flat, no tool on (runs, lifts, problems), terrain park off, kept", view: 1, clickRun: "Trail 2" }],
 );
 // r9/slot3-map item 5: the Today card with the day ledger on and off (ledger rows dash, Lifts and Last ride keep their values).
 S3MAP.push(
@@ -1145,6 +1147,7 @@ const MAP_FIXTURES = [
   { fault: "picCentered", scenario: "Trail map open, Ash Flat (runs, lifts, problems)", fs: 1.5, re: /the view chips start \d+ px under the stack's top/, why: "G3: the picture column centers (strip above the chips)" },
   { fault: "picBand", scenario: "Trail map open, Ash Flat (runs, lifts, problems)", fs: 1.5, re: /an empty band of \d+ px under the picture|the stack ends \d+ px under its lowest content/, why: "G3: an empty band under the picture" },
   { fault: "labelPast", scenario: "Trail map open, Ash Flat (runs, lifts, problems)", fs: 1, re: /is cut at the picture's edge/, why: "a Plan label cut at the picture's right edge" },
+  { fault: "labelOnPark", scenario: "Trail map open, Ash Flat (runs, lifts, problems), terrain parks", fs: 1, re: /covers a terrain park badge/, why: "critique v1 M5: a trail's name over the park badge (the 2026-12-06 crop)" },
   { fault: "topOverButtons", scenario: "Trail map open, Ash Flat (runs, lifts, problems)", fs: 1.5, re: /top-left buttons: the panel's top is/, why: "slot 7: the panel's top over the game's top-left buttons" },
   { fault: "noteInFlow", scenario: "Trail map open, picture saved, Ash Flat (runs, lifts, problems)", fs: 1.5, re: /the Save as picture note (changes the panel|.*is not a plate inside the picture)/, why: "slot 6: the note in the stack's flow moves the panel" },
 ];

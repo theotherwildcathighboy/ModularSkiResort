@@ -19,7 +19,7 @@ import { FOCUS_DISABLED } from "cs2/input";
 import { NULL_ENTITY, city$, drawRun$, entityId, sameEntity, glade$, hubTriggers, lifts$, pisteMap$, quickRuns$, runLive$, runs$, selectedResort$ } from "../bindings";
 import type { RunRow } from "../bindings";
 import { useT } from "../l10n";
-import { runLiveMap } from "./hubRules";
+import { parkUncounted, runLiveMap } from "./hubRules";
 import { focused$, reshapeRun$, sendHoverRun } from "./hubState";
 import { HUB_LOC } from "./hubText";
 import { CheckBox, Divider, Tip, cx, useNumberSamples } from "./parts";
@@ -87,11 +87,12 @@ export function RunsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): J
   // the picked run's rows. The area shows nothing (and no divider) when idle.
   const focusedRow = focusedId ? rows.find((r) => r.entity && entityId(r.entity) === focusedId) : undefined;
   const reshaping = !!focusedRow && draw.active && sameEntity(reshape, focusedRow.entity);
+  const parkWhy = focusedRow ? parkUncounted(focusedRow, liveMap.get(focusedId)?.openState) : null;
   const toolRows = quick?.active ? <QuickRunsRows />
-    : reshaping && focusedRow ? <RunPropRows key={focusedId} row={focusedRow} editing draw={draw} />
+    : reshaping && focusedRow ? <RunPropRows key={focusedId} row={focusedRow} editing draw={draw} parkWhy={parkWhy} />
     : draw.active ? <DrawRunRows draw={draw} />
       : glade?.active ? <TreeRows toggle={false} />
-        : focusedRow ? <RunPropRows key={focusedId} row={focusedRow} editing={false} draw={draw} /> : null;
+        : focusedRow ? <RunPropRows key={focusedId} row={focusedRow} editing={false} draw={draw} parkWhy={parkWhy} /> : null;
   // The plan sheet's lifts (R1-d) stay with the planner closed, above whatever else the area holds (the open planner draws them itself).
   const contextRows = !quick?.active && sheetShows(quick) ? (toolRows ? <><LiftSheetRows /><Divider />{toolRows}</> : <LiftSheetRows />) : toolRows;
   const context = contextRows && <>{contextRows}<Divider /></>;
