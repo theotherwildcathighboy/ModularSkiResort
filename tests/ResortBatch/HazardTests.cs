@@ -1,12 +1,18 @@
 // Mountain hazards (1.1 T354a, docs/research/1.1/T354-DESIGN.md section 8): the pure danger, coverage, closure and destroyed-building
 // rules. Where-tags `hazard/AV-n`, `hazard/CV-n`, `hazard/HZ-OFF`, `hazard/DB-n`, `hazard/DB-SRC`. Oracles are literal hand values.
 //   AV-1..AV-11  AvalancheRules: terrain (Mt Corwen's steep trails), load, warm, danger and frequency, arm, the weather ring, hysteresis,
-//                morning control, covered takeover, uncovered, the danger scale.
-//   AV-12        the season replay per fixture climate (tests/ResortBatch/fixtures/climate, the three vanilla climates sampled hourly, copied
-//                from the round-2 snowpack appendix): INFO table lines (the tuning sheet of T354A-REPORT) and the owner's target as gates:
-//                at frequency 100 an uncovered steep trail closes on at most 1 day a season; a patrolled one sees control on at most 2.
-//   CV-1..CV-6   PatrolCoverageRules: determinism, the 1 km radius, capacity, fractional shares, ties, Corwen-sized areas.
+//                morning control (one rise closure a day), covered takeover and the load gap (a saved control survives one uncovered pass:
+//                critique M1), uncovered, the danger scale.
+//   AV-12        the season replay per fixture climate (tests/ResortBatch/fixtures/climate: the three vanilla climates sampled hourly, copied
+//                from the round-2 snowpack appendix, and the r2c-g high top, Continental calibrated to the field log's 2,238 m top: critique
+//                H1): INFO table lines (the tuning sheet of T354A-REPORT) and the owner's target as gates on all four: at frequency 100 an
+//                uncovered trail of T 0.80 and above closes on at most 1 day (1 episode) a season; a patrolled one sees control on at most 2.
+//   AV-13        StormScale, YearFresh, DangerOf (the snowy-climate scale) on hand values.
+//   CV-1..CV-7   PatrolCoverageRules: determinism, the 1 km radius, capacity, fractional shares, ties, Corwen-sized areas, the stable
+//                tie-break across a load (critique M6).
 //   HZ-OFF       "Mountain hazards" off reads the player's Close only, for every flag and reason.
+//   HZ-GATE      HazardRules.ReadyToPass (critique M1) and the boarding / loop inputs (critique M4).
+//   HZ-SEASON    the score, the off-season, the staff and the billing never read a hazard (critique M3): a source gate.
 //   DB-1..DB-6   DestroyedRules. DB-SRC: every reader of our buildings still calls its rule (a source gate, so a refactor cannot drop one).
 // Not covered headless: SkiHazardSystem (ECS), the readers' ECS side (test slot 8 in T354A-REPORT).
 
@@ -41,9 +47,12 @@ namespace ResortBatch
             Uncovered();
             Levels();
             SeasonReplay();
+            StormScale();
             Perf();
             Coverage();
             HazardsOff();
+            Gate();
+            SeasonSources();
             Destroyed();
             ReaderSources();
         }
@@ -214,6 +223,14 @@ namespace ResortBatch
             until = s.UntilFrame;
             s = AvalancheRules.Step(s, 0.45, 0.4, true, t14 + At(1), 15.0, 11);
             Check(s.UntilFrame == until, "AV-8", "no rise (already over 0.30) extended the closure");
+            // one rise closure a day (critique L4): after the 14:00 rise, H falls under 0.30 and crosses it again at 17:00: no second closure
+            s = AvalancheRules.Step(s, 0.2, 0.45, true, t14 + At(2), 16.0, 11);
+            s = AvalancheRules.Step(s, 0.35, 0.2, true, t14 + At(3), 17.0, 11);
+            Check((s.Flags & AvalancheRules.FlagRiseToday) != 0 && AvalancheRules.ReasonOf(s, t14 + At(3)) == HazardReason.None, "AV-8",
+                  "a second rise the same day closed again");
+            // the next morning clears the rise flag
+            s = AvalancheRules.Step(s, 0.1, 0.35, true, day + At(53), 5.0, 12);
+            Check((s.Flags & AvalancheRules.FlagRiseToday) == 0 && s.DayKey == 12, "AV-8", "the morning decision kept the rise flag");
             // a load that arrives at 14:00 the day AFTER a control-free morning but under 0.30 closes nothing
             HazardState q = Fresh();
             q = AvalancheRules.Step(q, 0.1, double.NaN, true, day + At(5), 5.0, 10);
@@ -236,6 +253,19 @@ namespace ResortBatch
             Check((s.Flags & AvalancheRules.FlagRiskClosed) == 0, "AV-9", "the patrol did not take over");
             Check(AvalancheRules.ReasonOf(s, now + At(2.9)) == HazardReason.Control && AvalancheRules.ReasonOf(s, now + At(3.1)) == HazardReason.None,
                   "AV-9", "takeover not closed exactly 2 h");
+            // critique M1: a saved control closure, then one pass that reads uncovered (the load gap, H under 0.50), then covered again:
+            // the until frame and the control flag are untouched
+            uint day = At(600.0);
+            HazardState c = Fresh();
+            c = AvalancheRules.Step(c, 0.6, double.NaN, true, day + At(5), 5.0, 25);
+            int until = c.UntilFrame;
+            Check(until != 0, "AV-9", "setup: no control");
+            c = AvalancheRules.Step(c, 0.45, double.NaN, false, day + At(6), 6.0, 25);
+            Check(c.UntilFrame == until && AvalancheRules.ReasonOf(c, day + At(6)) == HazardReason.Control, "AV-9",
+                  "one uncovered pass wiped the saved control time");
+            c = AvalancheRules.Step(c, 0.45, 0.45, true, day + At(7), 7.0, 25);
+            Check(c.UntilFrame == until && (c.Flags & AvalancheRules.FlagControlToday) != 0 && (c.Flags & AvalancheRules.FlagRiskClosed) == 0,
+                  "AV-9", "covered again changed the control closure");
         }
 
         private static void Uncovered()
@@ -245,8 +275,9 @@ namespace ResortBatch
             s = AvalancheRules.Step(s, 0.6, double.NaN, true, day + At(5), 5.0, 10);
             Check(s.UntilFrame != 0, "AV-10", "setup: no control");
             s = AvalancheRules.Step(s, 0.4, 0.6, false, day + At(6), 6.0, 10);
-            Check(s.UntilFrame == 0 && (s.Flags & AvalancheRules.FlagRiskClosed) == 0 && AvalancheRules.ReasonOf(s, day + At(6)) == HazardReason.None,
-                  "AV-10", "losing the patrol at H 0.4 keeps the control closure (or risk-closes under 0.50)");
+            Check(s.UntilFrame != 0 && (s.Flags & AvalancheRules.FlagRiskClosed) == 0 && AvalancheRules.ReasonOf(s, day + At(6)) == HazardReason.Control,
+                  "AV-10", "losing the patrol at H 0.4 ended the control closure early (or risk-closed under 0.50)");
+            Check(AvalancheRules.ReasonOf(s, day + At(10.25)) == HazardReason.None, "AV-10", "the control closure outlived its time");
             s = AvalancheRules.Step(s, 0.55, 0.4, false, day + At(7), 7.0, 10);
             Check(AvalancheRules.ReasonOf(s, day + At(7)) == HazardReason.Danger, "AV-10", "uncovered 0.55 not Danger");
             // debris outranks danger (T354b writes it; the reason order is T354a's)
@@ -267,12 +298,23 @@ namespace ResortBatch
 
         // ------------------------------------------------------------------------------------------------------------------------ AV-12
 
-        private static readonly string[] s_Climates = { "ContinentalMountainVillageClimate", "PolarTwinMountainClimate", "TemperateRiverDeltaClimate" };
+        // The three vanilla climates and the r2c-g high top (Continental, precipitation x1.60, air -3.00 C: the field log's 46 powder hours
+        // exactly, 61 snow-hours at +1642 m; scratch calib.cjs, T354A-REPORT "Critique fixes" H1). Heights above the climate's base.
+        private static readonly (string Name, float[] Heights)[] s_Climates =
+        {
+            ("ContinentalMountainVillageClimate", new[] { 0f, 500f, 1000f, 1500f, 2000f }),
+            ("PolarTwinMountainClimate", new[] { 0f, 500f, 1000f, 1500f, 2000f }),
+            ("TemperateRiverDeltaClimate", new[] { 0f, 500f, 1000f, 1500f, 2000f }),
+            ("R2cgHighTopCalibratedClimate", new[] { 1000f, 1400f, 1642f, 2000f }),
+        };
+        private static readonly float[] s_TargetBands = { 0.80f, 0.9667f, 1.0f };   // T >= 0.80: the owner's target band (Steep Gullies 0.9667)
+
+        private static AvalancheRules.ReplayResult Replay(float[] tempC, float[] precip, float above, float t, int f, bool covered) =>
+            AvalancheRules.ReplaySeason(tempC, precip, above, 0f, 0.01f, 0f, t, f, covered);
 
         private static void SeasonReplay()
         {
-            const float steep = 0.9667f;   // Steep Gullies
-            foreach (string name in s_Climates)
+            foreach ((string name, float[] heights) in s_Climates)
             {
                 string path = Path.Combine(ClimateDir, name + ".csv");
                 if (!Check(File.Exists(path), "AV-12", "fixture missing: " + path))
@@ -280,22 +322,58 @@ namespace ResortBatch
                 ReadClimate(path, out float[] tempC, out float[] precip);
                 if (!Check(tempC.Length == 288, "AV-12", name + ": " + tempC.Length + " rows != 288 (12 days x 24 h)"))
                     continue;
-                foreach (float above in new[] { 0f, 500f, 1000f, 1500f, 2000f })
+                foreach (float above in heights)
                 {
-                    AvalancheRules.ReplayResult open = AvalancheRules.ReplaySeason(tempC, precip, above, steep, 100, false);
-                    AvalancheRules.ReplayResult open200 = AvalancheRules.ReplaySeason(tempC, precip, above, steep, 200, false);
-                    AvalancheRules.ReplayResult patrol = AvalancheRules.ReplaySeason(tempC, precip, above, steep, 100, true);
-                    Console.WriteLine(string.Format(CultureInfo.InvariantCulture,
-                        "INFO  hazard/AV-12 {0,-34} +{1,4} m snowH {2,3} maxFresh {3,5:0.00} maxH {4:0.00} | uncovered F100 closed {5} ({6}) {7:0.0} lift h | F200 closed {8} ({9}) | patrol F100 control {10} ({11}) {12:0.0} lift h",
-                        name, above, open.SnowHours, open.MaxFresh, open.MaxH, open.ClosedDays, open.ClosedDayList, open.ClosedLiftHours,
-                        open200.ClosedDays, open200.ClosedDayList, patrol.ControlDays, patrol.ControlDayList, patrol.ClosedLiftHours));
-                    string at = name + " +" + above + " m";
-                    Check(open.ClosedDays <= 1, "AV-12", at + ": uncovered steep trail closed on " + open.ClosedDays + " days at F100 (target <= 1)");
-                    Check(patrol.ControlDays <= 2, "AV-12", at + ": patrolled trail controlled on " + patrol.ControlDays + " days (target <= 2)");
-                    Check(patrol.ClosedDays == 0, "AV-12", at + ": a patrolled trail risk-closed");
-                    Check(open200.ClosedDays >= open.ClosedDays && open200.MaxH >= open.MaxH, "AV-12", at + ": F200 below F100");
+                    foreach (float t in s_TargetBands)
+                    {
+                        AvalancheRules.ReplayResult open = Replay(tempC, precip, above, t, 100, false);
+                        AvalancheRules.ReplayResult open200 = Replay(tempC, precip, above, t, 200, false);
+                        AvalancheRules.ReplayResult patrol = Replay(tempC, precip, above, t, 100, true);
+                        Console.WriteLine(string.Format(CultureInfo.InvariantCulture,
+                            "INFO  hazard/AV-12 {0,-30} +{1,4} m T {2:0.00} yearFresh {3,5:0.0} scale {4:0.00} snowH {5,3} maxFresh {6,5:0.00} maxH {7:0.00} | uncovered F100 closed {8} ({9}) {10} ep {11:0.0} lift h | F200 closed {12} ({13}) | patrol F100 control {14} ({15}) {16:0.0} lift h",
+                            name, above, t, open.YearFresh, open.StormScale, open.SnowHours, open.MaxFresh, open.MaxH, open.ClosedDays,
+                            open.ClosedDayList, open.Episodes, open.ClosedLiftHours, open200.ClosedDays, open200.ClosedDayList, patrol.ControlDays,
+                            patrol.ControlDayList, patrol.ControlLiftHours));
+                        string at = name + " +" + above + " m T " + t.ToString("0.00", CultureInfo.InvariantCulture);
+                        Check(open.ClosedDays <= 1 && open.Episodes <= 1, "AV-12", at + ": uncovered trail closed on " + open.ClosedDays + " days, " +
+                              open.Episodes + " episodes at F100 (target <= 1)");
+                        Check(patrol.ControlDays <= 2, "AV-12", at + ": patrolled trail controlled on " + patrol.ControlDays + " days (target <= 2)");
+                        Check(patrol.ClosedDays == 0, "AV-12", at + ": a patrolled trail risk-closed");
+                        Check(open200.ClosedDays >= open.ClosedDays && open200.MaxH >= open.MaxH, "AV-12", at + ": F200 below F100");
+                    }
                 }
             }
+            // The scale is engaged where it must be: the r2c-g top snows more than the reference, the vanilla Continental +1500 m does not
+            string hi = Path.Combine(ClimateDir, "R2cgHighTopCalibratedClimate.csv"), co = Path.Combine(ClimateDir, "ContinentalMountainVillageClimate.csv");
+            if (File.Exists(hi) && File.Exists(co))
+            {
+                ReadClimate(hi, out float[] ht, out float[] hp);
+                ReadClimate(co, out float[] ct, out float[] cp);
+                AvalancheRules.ReplayResult r2 = Replay(ht, hp, 1642f, 1f, 100, false), c15 = Replay(ct, cp, 1500f, 1f, 100, false);
+                Check(r2.StormScale < 1.0 && r2.StormScale > 0.0, "AV-12", "r2c-g +1642 m: storm scale " + r2.StormScale + " not below 1");
+                Check(c15.StormScale == 1.0, "AV-12", "Continental +1500 m: storm scale " + c15.StormScale + " != 1 (the vanilla rule moved)");
+                // the biggest storm still risk-closes it (an episode, at night on this table: 0 lift hours), so the scale does not erase danger
+                Check(r2.Episodes >= 1 && r2.MaxH >= AvalancheRules.CloseAt, "AV-12", "r2c-g +1642 m T 1: its biggest storm closes nothing (the scale overshoots)");
+            }
+        }
+
+        private static void StormScale()
+        {
+            Check(AvalancheRules.StormScale(6.0) == 1.0 && AvalancheRules.StormScale(12.0) == 1.0, "AV-13", "at or below the reference != 1");
+            Check(Near(AvalancheRules.StormScale(24.0), 0.5, 1e-12), "AV-13", "year fresh 24 != 0.5");
+            Check(AvalancheRules.StormScale(double.NaN) == 1.0 && AvalancheRules.StormScale(0.0) == 1.0 && AvalancheRules.StormScale(-3.0) == 1.0,
+                  "AV-13", "NaN / 0 / negative != 1");
+            Check(Near(AvalancheRules.DangerOf(1f, 6.0, 0, 0.5, 100), 0.25, 1e-9), "AV-13", "fresh 6 at scale 0.5 != LoadTerm(3) = 0.25");
+            Check(Near(AvalancheRules.DangerOf(1f, 6.0, 8, 1.0, 100), 1.0, 1e-9) &&
+                  Near(AvalancheRules.DangerOf(1f, 6.0, 8, 0.0, 100), 1.0, 1e-9) && Near(AvalancheRules.DangerOf(1f, 6.0, 8, double.NaN, 100), 1.0, 1e-9),
+                  "AV-13", "scale 1 / 0 / NaN does not read as 1");
+            Check(Near(AvalancheRules.DangerOf(1f, 3.0, 8, 0.5, 100), 0.0, 1e-9), "AV-13", "fresh 3 at scale 0.5 (1.5: under the 2.0 warm floor) != 0");
+            // YearFresh: snow hours only (precip >= SnowPrecipMin and air at the start zone at or below freezing), the whole table
+            float[] p = { 1f, 0.05f, 2f, 3f }, a = { -5f, -5f, 5f, 5f };
+            Check(Near(AvalancheRules.YearFresh(p, a, 0f, 0f, 0.01f, 0f), 1.0, 1e-6), "AV-13", "YearFresh at 0 m != 1");
+            Check(Near(AvalancheRules.YearFresh(p, a, 600f, 0f, 0.01f, 0f), 6.0, 1e-6), "AV-13", "YearFresh at 600 m (all four below 0 C) != 6");
+            Check(AvalancheRules.YearFresh(null, a, 0f, 0f, 0.01f, 0f) == 0.0 && AvalancheRules.YearFresh(p, new float[2], 0f, 0f, 0.01f, 0f) == 0.0,
+                  "AV-13", "no table != 0");
         }
 
         private static void ReadClimate(string path, out float[] tempC, out float[] precip)
@@ -319,7 +397,7 @@ namespace ResortBatch
         /// number is the "Hazard [cost]" line (design section 8: pass max under 0.2 ms at 8x).</summary>
         private static void Perf()
         {
-            string path = Path.Combine(ClimateDir, s_Climates[1] + ".csv");
+            string path = Path.Combine(ClimateDir, s_Climates[1].Name + ".csv");
             if (!File.Exists(path))
                 return;
             ReadClimate(path, out float[] tempC, out float[] precip);
@@ -335,7 +413,7 @@ namespace ResortBatch
                 for (int i = 0; i < trails; i++)
                 {
                     AvalancheRules.Weather(precip, tempC, hr, 24, 500f + 5f * i, 0f, 0.01f, 0f, out double fresh, out int warm);
-                    double h = AvalancheRules.Danger(0.3f + 0.003f * i, AvalancheRules.LoadTerm(fresh), AvalancheRules.WarmTerm(warm, fresh), 100);
+                    double h = AvalancheRules.DangerOf(0.3f + 0.003f * i, fresh, warm, 0.8, 100);
                     st[i] = AvalancheRules.Step(st[i], h, double.NaN, (i & 1) == 0, now, hr % 24, hr / 24);
                 }
                 times.Add((System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency);
@@ -347,8 +425,8 @@ namespace ResortBatch
 
         // ---------------------------------------------------------------------------------------------------------------------------- CV
 
-        private static PatrolCoverageRules.Run R(int id, float x, float z, double ha, float t, float exposure = 0f) =>
-            new PatrolCoverageRules.Run { Id = id, TopXz = new float2(x, z), AreaM2 = ha * 10000.0, Terrain = t, Exposure = exposure };
+        private static PatrolCoverageRules.Run R(int id, float x, float z, double ha, float t, float exposure = 0f, float grade = 0f) =>
+            new PatrolCoverageRules.Run { Id = id, TopXz = new float2(x, z), AreaM2 = ha * 10000.0, Terrain = t, Exposure = exposure, Grade = grade };
 
         private static PatrolCoverageRules.Patrol P(int id, float x, float z, bool hq = false) =>
             new PatrolCoverageRules.Patrol { Id = id, Xz = new float2(x, z), Hq = hq };
@@ -422,6 +500,25 @@ namespace ResortBatch
             Check(PatrolCoverageRules.Pct(bs) == 40 && c6b[0] && !c6b[1] && !c6b[2] && Near(ha[1], 4, 1e-9), "CV-6",
                   "60 ha, two huts: " + PatrolCoverageRules.Pct(bs) + " % != 40 (20 + 4 + 0)");
             Check(PatrolCoverageRules.Pct(0.005) == 1 && PatrolCoverageRules.Pct(0.004) == 0 && PatrolCoverageRules.Pct(2.0) == 100, "CV-6", "Pct rounding");
+
+            // CV-7 the stable tie-break (critique M6): two saturated runs (T 1) with the same exposure. The entity index is reassigned by a
+            // load, so the same facts with the ids swapped must assign the same: grade first (0.80 before 0.78), then area, then top x, z.
+            foreach ((int idA, int idB) in new[] { (9, 1), (1, 9) })
+            {
+                Assign(new List<PatrolCoverageRules.Run> { R(idA, 0, 0, 10, 1f, 0f, 0.80f), R(idB, 0, 0, 10, 1f, 0f, 0.78f) },
+                       new List<PatrolCoverageRules.Patrol> { P(5, 0, 0) }, out ha, out bool[] c7);
+                Check(ha[0] == 10 && Near(ha[1], 2, 1e-9) && c7[0] && !c7[1], "CV-7", "ids " + idA + "/" + idB + ": the steeper run not first (" + ha[0] + " / " + ha[1] + ")");
+                Assign(new List<PatrolCoverageRules.Run> { R(idA, 0, 0, 10, 1f, 0f, 0.8f), R(idB, 0, 0, 14, 1f, 0f, 0.8f) },
+                       new List<PatrolCoverageRules.Patrol> { P(5, 0, 0) }, out ha, out _);
+                Check(ha[1] == 12 && ha[0] == 0, "CV-7", "ids " + idA + "/" + idB + ": the larger run not first at equal grade");
+                Assign(new List<PatrolCoverageRules.Run> { R(idA, 30, 0, 10, 1f, 0f, 0.8f), R(idB, -30, 0, 10, 1f, 0f, 0.8f) },
+                       new List<PatrolCoverageRules.Patrol> { P(5, 0, 0) }, out ha, out _);
+                Check(ha[1] == 10 && Near(ha[0], 2, 1e-9), "CV-7", "ids " + idA + "/" + idB + ": equal runs not by top x");
+                // equidistant huts: x before the id (the hut at x -500 first, whatever its id)
+                Assign(new List<PatrolCoverageRules.Run> { R(1, 0, 0, 10, 0.9f), R(2, -1400, 0, 10, 0.5f) },
+                       new List<PatrolCoverageRules.Patrol> { P(idA, 500, 0), P(idB, -500, 0) }, out ha, out _);
+                Check(ha[0] == 10 && Near(ha[1], 2, 1e-9), "CV-7", "hut ids " + idA + "/" + idB + ": equidistant huts not by x (run B " + ha[1] + ")");
+            }
         }
 
         // ------------------------------------------------------------------------------------------------------------------------ HZ-OFF
@@ -444,6 +541,59 @@ namespace ResortBatch
             Check(on, "HZ-OFF", "hazards on: a reason does not close, or None closes");
             Check(HazardRules.FlagPlayerClosed == 2 && HazardRules.TrailKindGroomed == 1 && HazardRules.TrailKindNatural == 2 && HazardRules.TrailKindBowl == 4,
                   "HZ-OFF", "TrailRules mirrors moved (saved values; LiftBatch LD-H checks them against TrailRules)");
+        }
+
+        // ------------------------------------------------------------------------------------------------------------------------ HZ-GATE
+
+        private static void Gate()
+        {
+            Check(!HazardRules.ReadyToPass(true, 0, true), "HZ-GATE", "an active attraction model without a recompute lets the pass run");
+            Check(HazardRules.ReadyToPass(true, 1, true), "HZ-GATE", "patrol lists published, catalog ready: no pass");
+            Check(!HazardRules.ReadyToPass(true, 5, false) && !HazardRules.ReadyToPass(false, 0, false), "HZ-GATE", "the catalog not ready lets it run");
+            Check(HazardRules.ReadyToPass(false, 0, true), "HZ-GATE", "an inactive attraction model (no lodge) blocks the pass forever");
+            // critique M4: the loop gate reads the player's Close only; a blocked top is a boarding input
+            Check(!HazardRules.IsClosedForLoop(false, true) && HazardRules.IsClosedForLoop(true, false) && HazardRules.IsClosedForLoop(true, true) &&
+                  !HazardRules.IsClosedForLoop(false, false), "HZ-GATE", "the loop gate reads a blocked top");
+            Check(HazardRules.IsClosedForRiders(false, true, false, false), "HZ-GATE", "boarding ignores a blocked top");
+            Check(!HazardRules.TopBlocksBoarding(3, 0, 0, true) && HazardRules.TopBlocksBoarding(3, 0, 0, false), "HZ-GATE",
+                  "the tram (shuttle) is top-blocked, or a chair is not");
+        }
+
+        // ------------------------------------------------------------------------------------------------------------------------ HZ-SEASON
+
+        // critique M3: these files decide summer, "no open run", off-season, staff and billing. A hazard closure must never reach them: only
+        // snow and the season do. Code only (line comments stripped).
+        private static readonly string[] s_SeasonFiles =
+        {
+            "SkiResortScore.cs", "SkiResortAttractivenessSystem.cs", "SkiLiftChargeSystem.cs", "OffSeasonStaffSystem.cs", "OffSeasonRules.cs",
+            "LiftServedRule.cs", "SkiDaySystem.cs", "SkiDaySystem.Jobs.cs", "MountainJobsSystem.cs",
+        };
+        private static readonly string[] s_HazardSymbols = { "SkiHazardSystem", "HazardReason", "AvalancheRules", "HazardRules", "SkiTrailHazard" };
+
+        private static void SeasonSources()
+        {
+            if (!Directory.Exists(SystemsDir))
+                return;   // DB-SRC reports it
+            foreach (string file in s_SeasonFiles)
+            {
+                string path = Path.Combine(SystemsDir, file);
+                if (!Check(File.Exists(path), "HZ-SEASON", "missing " + path))
+                    continue;
+                string code = StripLineComments(File.ReadAllText(path));
+                foreach (string sym in s_HazardSymbols)
+                    Check(Count(code, sym) == 0, "HZ-SEASON", file + " reads " + sym + ": a hazard closure must not reach the score, season, staff or billing");
+            }
+        }
+
+        private static string StripLineComments(string text)
+        {
+            var sb = new System.Text.StringBuilder(text.Length);
+            foreach (string line in text.Split('\n'))
+            {
+                int c = line.IndexOf("//", StringComparison.Ordinal);
+                sb.Append(c >= 0 ? line.Substring(0, c) : line).Append('\n');
+            }
+            return sb.ToString();
         }
 
         // ------------------------------------------------------------------------------------------------------------------------ DB
@@ -478,11 +628,12 @@ namespace ResortBatch
             ("SkiDaySystem.cs", "IsLiftClosedForRiders(", 1),
             ("SkiDaySystem.Jobs.cs", "DestroyedRules.VenueOff(", 1),
             ("SkiResortAttractivenessSystem.cs", "DestroyedRules.Active(", 1),
-            ("SkiResortAttractivenessSystem.cs", "SkiHazardSystem.ClosesForScore(", 1),
             ("MountainJobsSystem.cs", "DestroyedRules.Stands(", 1),
             ("OffSeasonStaffSystem.cs", "DestroyedRules.Stands(", 1),
-            ("ChairPinSystem.cs", "IsLiftClosedForRiders(", 1),
-            ("TramShuttleSystem.cs", "IsLiftClosedForRiders(", 1),
+            ("ChairPinSystem.cs", "IsLiftClosedForLoop(", 1),
+            ("TramShuttleSystem.cs", "IsLiftClosedForLoop(", 1),
+            ("SkiRiderSystem.Day.cs", "HazardRules.IsClosedForLoop(", 1),
+            ("SkiGuestCounterSystem.cs", "DestroyedRules.VenueOff(", 2),
             ("TrailSignSystem.Junctions.cs", "IsLiftClosedForRiders(", 1),
             ("TrailRunSource.cs", "HazardRules.TakesSkiers(", 1),
             ("SkiCarrierSystem.Graph.cs", "HazardRules.TopBlocksBoarding(", 1),
@@ -510,7 +661,8 @@ namespace ResortBatch
                 if (Array.IndexOf(s_PlayerClosedAllowed, name) >= 0)
                     continue;
                 Check(Count(File.ReadAllText(path), "IsPlayerClosed(") == 0, "DB-SRC",
-                      name + " reads IsPlayerClosed: a boarding reader must call IsLiftClosedForRiders (destroyed stations, blocked tops)");
+                      name + " reads IsPlayerClosed: a boarding reader must call IsLiftClosedForRiders (destroyed stations, blocked tops), the loop " +
+                      "gate IsLiftClosedForLoop");
             }
         }
 

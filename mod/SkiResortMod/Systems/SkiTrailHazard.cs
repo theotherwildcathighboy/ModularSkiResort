@@ -4,10 +4,11 @@
 // Absent = no hazard state yet: SkiHazardSystem adds it at its first pass with m_ArmFrame = that frame (old saves and new trails start at
 // danger 0 and build from the next snowfall). A build without T354 skips the unknown type (ComponentSerializer.cs:51-73, the SkiTrackPack
 // precedent): trails load open.
-// Layout v1 (33 bytes): version (u8), m_Flags (i32, AvalancheRules.Flag*: bit 0 risk closed, bit 1 debris (T354b), bit 2 control today;
-// the rest reserved, 0), m_ArmFrame (i32, snow before it never counts), m_UntilFrame (i32, control / rise closure end, 0 = none),
+// Layout v1 (37 bytes): version (u8), m_Flags (i32, AvalancheRules.Flag*: bit 0 risk closed, bit 1 debris (T354b), bit 2 control today,
+// bit 3 rise closure today; the rest reserved, 0), m_ArmFrame (i32, snow before it never counts), m_UntilFrame (i32, control / rise closure end, 0 = none),
 // m_DayKey (i32, the day of the last morning decision, SkiDayRules.DayKey; int.MinValue = none), m_DebrisFromCm and m_DebrisToCm (i32, the
-// debris span along the spine, T354b), m_DebrisUntilFrame (i32, T354b), m_Spare (i32, reserved, 0). Frame stamps as i32, as m_GroomFrame.
+// debris span along the spine, T354b), m_DebrisUntilFrame (i32, T354b), m_Spare and m_Spare2 (i32, reserved, 0;
+// the second added before release for T354b's slide-roll marker, critique L1). Frame stamps as i32, as m_GroomFrame.
 // SPARE RULE (layout review P3): a later build gives other m_Flags bits or m_Spare a meaning WITHOUT a version bump. So every writer changes
 // only its own fields (WithState below, read-modify-write) and keeps the rest as read; never `new SkiTrailHazard(...)` over an existing value.
 // Gate: SaveBatch SL-HZ. This layout never changes; a new field is a new type. Never rename the type or move its namespace without
@@ -31,6 +32,7 @@ namespace SkiResortMod.Systems
         public int m_DayKey;
         public int m_DebrisFromCm, m_DebrisToCm, m_DebrisUntilFrame;
         public int m_Spare;
+        public int m_Spare2;
 
         /// <summary>Layout version this value was created with or loaded from (not written: Serialize writes CurrentVersion).</summary>
         public byte m_Version;
@@ -46,7 +48,7 @@ namespace SkiResortMod.Systems
         };
 
         /// <summary>The value with AvalancheRules.Step's fields written back: its own flag bits (OwnMask), m_UntilFrame and m_DayKey. Every
-        /// other bit, the debris fields and m_Spare stay as read (spare rule).</summary>
+        /// other bit, the debris fields, m_Spare and m_Spare2 stay as read (spare rule).</summary>
         public SkiTrailHazard WithState(in HazardState s)
         {
             SkiTrailHazard v = this;
@@ -69,6 +71,7 @@ namespace SkiResortMod.Systems
             writer.Write(m_DebrisToCm);
             writer.Write(m_DebrisUntilFrame);
             writer.Write(m_Spare);
+            writer.Write(m_Spare2);
         }
 
         public void Deserialize<TReader>(TReader reader) where TReader : IReader
@@ -82,6 +85,7 @@ namespace SkiResortMod.Systems
             reader.Read(out m_DebrisToCm);
             reader.Read(out m_DebrisUntilFrame);
             reader.Read(out m_Spare);
+            reader.Read(out m_Spare2);
         }
     }
 }

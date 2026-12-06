@@ -145,6 +145,7 @@ namespace SkiResortMod.Systems
         private int m_BaseSearches, m_BaseDropped;
         private uint m_StationLanesFrame = uint.MaxValue;
         private EntityQuery m_DeletedCarts, m_Seated;
+        private EntityQuery m_DestroyedBuildings;   // 1.1 T354a: any destroyed building (empty almost always: IsLiftClosedForRiders skips its reads)
 
         private readonly Dictionary<Entity, Rider> m_Riders = new Dictionary<Entity, Rider>();
         private readonly Dictionary<Entity, int> m_Load = new Dictionary<Entity, int>();
@@ -202,6 +203,8 @@ namespace SkiResortMod.Systems
             m_Search = World.GetOrCreateSystemManaged<Game.Objects.SearchSystem>();
             m_NetSearch = World.GetOrCreateSystemManaged<Game.Net.SearchSystem>();
             m_DeletedCarts = GetEntityQuery(ComponentType.ReadOnly<AmusementRideCart>(), ComponentType.ReadOnly<Deleted>());
+            m_DestroyedBuildings = GetEntityQuery(ComponentType.ReadOnly<Game.Buildings.Building>(), ComponentType.ReadOnly<Destroyed>(),
+                ComponentType.Exclude<Deleted>());
             m_Seated = GetEntityQuery(new EntityQueryDesc
             {
                 All = new[] { ComponentType.ReadOnly<Game.Creatures.Resident>(), ComponentType.ReadOnly<CurrentVehicle>() },

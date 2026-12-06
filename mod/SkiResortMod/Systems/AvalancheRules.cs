@@ -10,11 +10,15 @@
 //   Warm Ww     hours of the last 24 with the air at StartY above freezing + 1 C, only with fresh >= 2.0: 0.25 x clamp01(hours / 8).
 //               Tuned on the fixture climates (T354A-REPORT season replay): the design's 0.5 with fresh >= 1.0 closed an uncovered steep
 //               trail on 3 days of a 12-day year at +500 m (owner target: at most about 1 day a season).
+//   Storm scale both terms read fresh x StormScale: 1 up to a year snowfall of 12 at the start zone, 12 / snowfall above (critique H1:
+//               no absolute snowfall threshold gives "about 1 day" in both the vanilla fixtures and the snowy r2c-g high top).
 //   Danger H    clamp01(T x clamp01(Wf + Ww) x frequency / 100). Only snow after the arm frame counts: old saves and new trails start at 0.
 //
 //   Covered by patrol: morning avalanche control. The first pass at or after ControlHour (05:00) of a day decides: H >= ControlAt closes
-//   the trail until 08:00 + (1 + 2H) h of that day. A rise over ControlAt later that day (the previous pass under it) closes it RiseCloseHours.
-//   Not covered: closed at H >= CloseAt until H < ReopenAt (hysteresis, often into the next day as the 24 h window slides on).
+//   the trail until 08:00 + (1 + 2H) h of that day. A rise over ControlAt later that day (the previous pass under it) closes it RiseCloseHours,
+//   once a day and not after a morning control.
+//   Not covered: closed at H >= CloseAt until H < ReopenAt (hysteresis, often into the next day as the 24 h window slides on). A control
+//   closure already decided runs to its end when the coverage goes (a coverage flicker never wipes a saved control time).
 //   A trail that becomes covered while risk-closed: patrol takes over, closed RiseCloseHours, then open.
 // Frame stamps are i32 (as SkiTrailSnow.m_GroomFrame): compare with a signed difference (FrameAfter), never with < on raw values.
 
@@ -42,7 +46,8 @@ namespace SkiResortMod.Systems
         public const int FlagRiskClosed = 1 << 0;   // closed: avalanche danger (not covered)
         public const int FlagDebris = 1 << 1;       // T354b: a slide's debris lies on the runout
         public const int FlagControlToday = 1 << 2; // the morning decision of DayKey was "control"
-        public const int OwnMask = FlagRiskClosed | FlagControlToday;   // the bits T354a's Step writes
+        public const int FlagRiseToday = 1 << 3;    // a same-day rise closure fired on DayKey (one a day)
+        public const int OwnMask = FlagRiskClosed | FlagControlToday | FlagRiseToday;   // the bits T354a's Step writes
 
         // ---- terrain
         public const float TerrainFromGrade = 0.45f, TerrainSpanGrade = 0.30f;   // 0 at 24 deg, 1 at 37 deg
@@ -54,6 +59,7 @@ namespace SkiResortMod.Systems
         public const int WarmFullHours = 8;
         public const float WarmAboveC = 1f;
         public const int RingHours = SkiDayRules.SnowHourSamples;       // 24
+        public const double StormRefYearFresh = 12.0;   // year snowfall at the start zone above which fresh snow is scaled (StormScale)
 
         // ---- frequency (Options "Hazard frequency")
         public const int FrequencyMinPct = 25, FrequencyMaxPct = 200, FrequencyDefaultPct = 100;
@@ -144,6 +150,31 @@ namespace SkiResortMod.Systems
             }
         }
 
+        /// <summary>The year's snowfall at <paramref name="startY"/>: precipitation summed over every snow-hour of the table (IsSnowHour /
+        /// FreshOfHour, the whole year, no arm). The climate's snow-hours weighted by how hard it snows: the StormScale input.</summary>
+        public static double YearFresh(float[] precip, float[] ambient, float startY, float baseHeightM, float lapsePerM, float freezingC)
+        {
+            if (precip == null || ambient == null || precip.Length != ambient.Length)
+                return 0.0;
+            double sum = 0.0;
+            for (int h = 0; h < precip.Length; h++)
+                sum += SkiDayRules.FreshOfHour(precip[h], SkiDayRules.IsSnowHour(precip[h], ambient[h], startY, baseHeightM, lapsePerM, freezingC));
+            return sum;
+        }
+
+        /// <summary>The fresh-snow scale of a snowy climate (critique H1): StormRefYearFresh / yearFresh when the start zone's year snowfall
+        /// is above the reference, else 1. A climate up to the reference (the vanilla fixtures: Continental 11.5 at +1500 m, Polar 11.4) keeps
+        /// the absolute rule bit for bit; a snowier one (the r2c-g high top, 20.7) needs proportionally more fresh snow for the same danger,
+        /// so its biggest storm, not every storm, closes a steep trail. NaN or not above 0 gives 1.</summary>
+        public static double StormScale(double yearFresh) => yearFresh > StormRefYearFresh ? StormRefYearFresh / yearFresh : 1.0;
+
+        /// <summary>The hourly danger: H from the 24 h fresh scaled by StormScale (load and warm terms read the scaled fresh).</summary>
+        public static double DangerOf(float terrain, double fresh, int warmHours, double stormScale, int frequencyPct)
+        {
+            double f = fresh * (stormScale > 0.0 && stormScale <= 1.0 ? stormScale : 1.0);
+            return Danger(terrain, LoadTerm(f), WarmTerm(warmHours, f), frequencyPct);
+        }
+
         /// <summary>Signed frame compare: <paramref name="frame"/> lies after <paramref name="now"/>.</summary>
         public static bool FrameAfter(int frame, uint now) => frame != 0 && (int)((uint)frame - now) > 0;
 
@@ -162,7 +193,8 @@ namespace SkiResortMod.Systems
             bool risk = (s.Flags & FlagRiskClosed) != 0;
             if (!covered)
             {
-                s.UntilFrame = 0;   // control is the patrol's: it ends with the coverage
+                // A control closure already decided runs to its end (critique M1): a coverage flicker (a load before the patrol lists
+                // exist, a patrol building removed mid-morning) never opens a controlled trail early or wipes a saved control time.
                 if (risk && !(h >= ReopenAt))
                     risk = false;
                 else if (!risk && h >= CloseAt)
@@ -180,6 +212,7 @@ namespace SkiResortMod.Systems
                     s.DayKey = dayKey;
                     bool control = h >= ControlAt;
                     s.Flags = control ? s.Flags | FlagControlToday : s.Flags & ~FlagControlToday;
+                    s.Flags &= ~FlagRiseToday;
                     if (control)
                     {
                         double toOpen = ControlOpenHour(h) - hourOfDay;
@@ -187,8 +220,12 @@ namespace SkiResortMod.Systems
                             s.UntilFrame = Later(s.UntilFrame, FrameIn(now, toOpen), now);
                     }
                 }
-                else if (hourOfDay >= ControlHour && s.DayKey == dayKey && prevH < ControlAt && h >= ControlAt)
+                else if (hourOfDay >= ControlHour && s.DayKey == dayKey && (s.Flags & (FlagControlToday | FlagRiseToday)) == 0 &&
+                         prevH < ControlAt && h >= ControlAt)
                 {
+                    // One rise closure a day, and none after a morning control (critique L4: H wobbling around 0.30 as hours leave the
+                    // 24 h window gave a 2 h closure per upward crossing)
+                    s.Flags |= FlagRiseToday;
                     s.UntilFrame = Later(s.UntilFrame, FrameIn(now, RiseCloseHours), now);
                 }
             }
@@ -212,23 +249,33 @@ namespace SkiResortMod.Systems
             return HazardReason.None;
         }
 
-        // ------------------------------------------------------------------------------------------------ the tuning sheet (host only)
+        // ------------------------------------------------------------------------------------------------ the season replay
 
         public struct ReplayResult
         {
-            public int ClosedDays, ControlDays, SnowHours;
-            public double MaxH, MaxFresh, ClosedLiftHours;
+            public int ClosedDays, ControlDays, SnowHours, Episodes;
+            public double MaxH, MaxFresh, ClosedLiftHours, ControlLiftHours, YearFresh, StormScale;
             public string ClosedDayList, ControlDayList;
         }
 
-        /// <summary>A whole year twice over (the first pass warms the ring and the hysteresis) through Step, one pass an hour, at
-        /// <paramref name="aboveBaseM"/> over the climate's base height (lapse 0.01 C/m, freezing 0 C: the vanilla values). A day counts as
-        /// closed when the trail is closed in any lift hour (08:00-16:30) of it. Host tuning sheet only (allocates strings).</summary>
-        public static ReplayResult ReplaySeason(float[] tempC, float[] precip, float aboveBaseM, float terrain, int frequencyPct, bool covered)
+        /// <summary>A whole year twice over (the first pass warms the ring and the hysteresis) through Step, one pass an hour, for a trail
+        /// with terrain <paramref name="terrain"/> whose start zone lies at <paramref name="startY"/>, on the year's hourly table (the
+        /// fixture CSVs in the host, SkiDaySystem's table in game: the "Hazard [replay]" line). Danger as the hourly pass computes it
+        /// (DangerOf with the table's StormScale). A day counts as closed when the trail is risk-closed in any lift hour (08:00-16:30) of it;
+        /// Episodes = risk closures that start in the counted year. Allocates the two day lists (strings): the arm and the host only.</summary>
+        public static ReplayResult ReplaySeason(float[] ambient, float[] precip, float startY, float baseHeightM, float lapsePerM,
+                                                float freezingC, float terrain, int frequencyPct, bool covered)
         {
             var r = new ReplayResult();
-            int n = tempC.Length;
-            int days = n / 24;
+            if (ambient == null || precip == null || precip.Length == 0 || precip.Length != ambient.Length)
+            {
+                r.ClosedDayList = r.ControlDayList = "-";
+                return r;
+            }
+            int n = ambient.Length;
+            int days = Math.Max(1, n / 24);
+            r.YearFresh = YearFresh(precip, ambient, startY, baseHeightM, lapsePerM, freezingC);
+            r.StormScale = StormScale(r.YearFresh);
             var s = new HazardState { DayKey = int.MinValue, ArmFrame = 0 };
             var closedDays = new bool[days];
             var controlDays = new bool[days];
@@ -238,14 +285,17 @@ namespace SkiResortMod.Systems
                 for (int hr = 0; hr < n; hr++)
                 {
                     uint now = (uint)math.round((pass * n + hr + RingHours + 1) * FramesPerHour);
-                    Weather(precip, tempC, hr, RingHours, aboveBaseM, 0f, 0.01f, 0f, out double fresh, out int warm);
-                    double h = Danger(terrain, LoadTerm(fresh), WarmTerm(warm, fresh), frequencyPct);
-                    int day = hr / 24;
+                    Weather(precip, ambient, hr, RingHours, startY, baseHeightM, lapsePerM, freezingC, out double fresh, out int warm);
+                    double h = DangerOf(terrain, fresh, warm, r.StormScale, frequencyPct);
+                    int day = Math.Min(days - 1, hr / 24);
+                    bool riskBefore = (s.Flags & FlagRiskClosed) != 0;
                     s = Step(s, h, prevH, covered, now, hr % 24, pass * days + day);
                     prevH = h;
                     if (pass == 0)
                         continue;
-                    if (SkiDayRules.IsSnowHour(precip[hr], tempC[hr], aboveBaseM, 0f, 0.01f, 0f))
+                    if (!riskBefore && (s.Flags & FlagRiskClosed) != 0)
+                        r.Episodes++;
+                    if (SkiDayRules.IsSnowHour(precip[hr], ambient[hr], startY, baseHeightM, lapsePerM, freezingC))
                         r.SnowHours++;
                     r.MaxH = math.max(r.MaxH, h);
                     r.MaxFresh = math.max(r.MaxFresh, fresh);
@@ -256,18 +306,14 @@ namespace SkiResortMod.Systems
                     if (hod + 1.0 > SkiDayRules.LiftsOpenHour && hod < SkiDayRules.CloseHour)
                     {
                         double from = math.max(hod, SkiDayRules.LiftsOpenHour), to = math.min(hod + 1.0, SkiDayRules.CloseHour);
-                        double closedHours;
                         if ((s.Flags & FlagRiskClosed) != 0)
-                            closedHours = to - from;
-                        else if (FrameAfter(s.UntilFrame, now))
-                            closedHours = math.clamp(((int)((uint)s.UntilFrame - now)) / FramesPerHour + hod - from, 0.0, to - from);
-                        else
-                            closedHours = 0.0;
-                        if (closedHours > 0.0)
                         {
-                            r.ClosedLiftHours += closedHours;
-                            if ((s.Flags & FlagRiskClosed) != 0)
-                                closedDays[day] = true;
+                            r.ClosedLiftHours += to - from;
+                            closedDays[day] = true;
+                        }
+                        else if (FrameAfter(s.UntilFrame, now))
+                        {
+                            r.ControlLiftHours += math.clamp(((int)((uint)s.UntilFrame - now)) / FramesPerHour + hod - from, 0.0, to - from);
                         }
                     }
                 }

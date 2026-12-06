@@ -2,8 +2,9 @@
 // look after. Pure file (System + Unity.Mathematics), linked into tests/ResortBatch (CV-1..CV-6).
 //   Need       every member run's plan area (trails, bowls, 1.0.x run areas), cat tracks excluded (the caller filters).
 //   Capacity   a hut 12 ha, an HQ 24 ha. A building covers only runs whose top lies within PatrolRule.RadiusM (1 km, inclusive).
-//   Assignment deterministic: runs in order of terrain T (descending), exposure (descending), id (ascending); each run takes area from
-//              the nearest building in radius with capacity left (ties: the lower building id), then the next nearest, until its area is
+//   Assignment deterministic: runs in order of terrain T (descending), exposure (descending), then StableOrder (grade, area, top x,
+//              top z: facts that survive a load), id last; each run takes area from
+//              the nearest building in radius with capacity left (ties: x, z, then the building id), then the next nearest, until its area is
 //              met or no building in radius has capacity. Fractional shares.
 //   Covered    a run with at least CoveredShare (half) of its area assigned. Coverage = assigned area / need.
 // The score's PatrolRule (any active building within 1 km, x1.15 on experts) stays as it is (owner call 8): no balance change for
@@ -24,11 +25,12 @@ namespace SkiResortMod.Systems
 
         public struct Run
         {
-            public int Id;            // entity index: the last tie-break, stable within a load
+            public int Id;            // entity index: the very last tie-break (stable within a load only)
             public float2 TopXz;
             public double AreaM2;
             public float Terrain;     // AvalancheRules.Terrain (0 for a run without a start zone)
             public float Exposure;    // what a slide would hit below it (T354b fills it; 0 = nothing known)
+            public float Grade;       // the steepest-window grade, unclamped (the tie-break T cannot give above 0.75: T saturates)
         }
 
         public struct Patrol
@@ -72,6 +74,9 @@ namespace SkiResortMod.Systems
                 c = runs[b].Exposure.CompareTo(runs[a].Exposure);
                 if (c != 0)
                     return c;
+                c = StableOrder(runs[a], runs[b]);
+                if (c != 0)
+                    return c;
                 c = runs[a].Id.CompareTo(runs[b].Id);
                 return c != 0 ? c : a.CompareTo(b);
             });
@@ -90,6 +95,12 @@ namespace SkiResortMod.Systems
                 near.Sort((a, b) =>
                 {
                     int c = math.distancesq(run.TopXz, patrols[a].Xz).CompareTo(math.distancesq(run.TopXz, patrols[b].Xz));
+                    if (c != 0)
+                        return c;
+                    c = patrols[a].Xz.x.CompareTo(patrols[b].Xz.x);   // saved facts before the entity index (critique M6)
+                    if (c != 0)
+                        return c;
+                    c = patrols[a].Xz.y.CompareTo(patrols[b].Xz.y);
                     return c != 0 ? c : patrols[a].Id.CompareTo(patrols[b].Id);
                 });
                 double want = run.AreaM2;
@@ -107,6 +118,20 @@ namespace SkiResortMod.Systems
                 covered[i] = assignedM2[i] >= CoveredShare * run.AreaM2;
             }
             return math.saturate(got / need);
+        }
+
+        /// <summary>The tie-break after T and exposure on facts that survive a save and load (critique M6; the entity index does not):
+        /// grade descending, area descending, top x ascending, top z ascending. 0 = the same facts.</summary>
+        public static int StableOrder(in Run a, in Run b)
+        {
+            int c = b.Grade.CompareTo(a.Grade);
+            if (c != 0)
+                return c;
+            c = b.AreaM2.CompareTo(a.AreaM2);
+            if (c != 0)
+                return c;
+            c = a.TopXz.x.CompareTo(b.TopXz.x);
+            return c != 0 ? c : a.TopXz.y.CompareTo(b.TopXz.y);
         }
 
         /// <summary>Coverage in whole percent, rounded half away from zero (the hub's number, T354c).</summary>

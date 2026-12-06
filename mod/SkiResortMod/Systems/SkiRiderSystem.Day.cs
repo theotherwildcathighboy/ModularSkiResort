@@ -101,16 +101,27 @@ namespace SkiResortMod.Systems
 
         /// <summary>1.1 T354a: no new riders at this lift (HazardRules.IsClosedForRiders): the player's Close at either station, its top
         /// blocked (every run from the top closed, no top transfer: SkiCarrierSystem's graph, SetTopBlocked), or a destroyed base or top
-        /// station (DestroyedRules, call 1 = B). The readers that meant "no boarding" read this; the hub's Close button keeps IsPlayerClosed.
-        /// <paramref name="top"/> may be Null.</summary>
+        /// station (DestroyedRules, call 1 = B). BOARDING readers only (the proximity pass, the reroute, the board lamp, the ski-day lift
+        /// capacity); the loop gate reads IsLiftClosedForLoop and the hub's Close button keeps IsPlayerClosed (critique M4).
+        /// <paramref name="top"/> may be Null. The Destroyed reads run only while the city has a destroyed building (critique L9).</summary>
         public bool IsLiftClosedForRiders(Entity baseStation, Entity top)
         {
-            EntityManager em = EntityManager;
-            bool baseDestroyed = baseStation != Entity.Null && em.Exists(baseStation) && em.HasComponent<Destroyed>(baseStation);
-            bool topDestroyed = top != Entity.Null && em.Exists(top) && em.HasComponent<Destroyed>(top);
+            bool baseDestroyed = false, topDestroyed = false;
+            if (!m_DestroyedBuildings.IsEmptyIgnoreFilter)
+            {
+                EntityManager em = EntityManager;
+                baseDestroyed = baseStation != Entity.Null && em.Exists(baseStation) && em.HasComponent<Destroyed>(baseStation);
+                topDestroyed = top != Entity.Null && em.Exists(top) && em.HasComponent<Destroyed>(top);
+            }
             return HazardRules.IsClosedForRiders(IsPlayerClosed(baseStation) || IsPlayerClosed(top), m_TopBlocked.Contains(baseStation),
                                                  baseDestroyed, topDestroyed);
         }
+
+        /// <summary>1.1 T354a (critique M4): the loop gate's close input (ChairPinSystem, TramShuttleSystem: LiftLoopHold.ClosedForGate):
+        /// the player's Close at either station only (HazardRules.IsClosedForLoop), as before T354a. A top-blocked lift keeps its carriers
+        /// moving, empty; a destroyed station stops them through the power read (DestroyedRules.LiftPowerOf).</summary>
+        public bool IsLiftClosedForLoop(Entity baseStation, Entity top) =>
+            HazardRules.IsClosedForLoop(IsPlayerClosed(baseStation) || IsPlayerClosed(top), m_TopBlocked.Contains(baseStation));
 
         /// <summary>1.1 T354a: the base stations whose top offers runs but none open and no top transfer (HazardRules.TopBlocksBoarding),
         /// from each carrier graph build; an empty set when the skiers are off or the graph is gone. Memory only. Logs a change.</summary>
@@ -128,10 +139,15 @@ namespace SkiResortMod.Systems
 
         private readonly HashSet<Entity> m_TopBlocked = new HashSet<Entity>();
 
-        /// <summary>The lift's service for the hub: Open, Closing (Close lift on, riders still on the carriers) or Closed.</summary>
-        public LiftServiceState ServiceOf(Entity baseStation) =>
-            SkiLiftDayRules.ServiceOf(IsPlayerClosed(baseStation) || (TopOf(baseStation, out Entity top) && IsPlayerClosed(top)),
-                                      CarrierRiders(baseStation));
+        /// <summary>The lift's service for the hub and the junction sign: Open, Closing (closed to new riders, riders still on the carriers)
+        /// or Closed. 1.1 T354a (critique M4): it reads the boarding state (IsLiftClosedForRiders: the player's Close, a top with no open
+        /// trail, a destroyed station), so a top-blocked lift shows Closing / Closed while its Close check box stays off (the true state with
+        /// no hub contract change; the words "no open trail at the top" are T354c's).</summary>
+        public LiftServiceState ServiceOf(Entity baseStation)
+        {
+            TopOf(baseStation, out Entity top);
+            return SkiLiftDayRules.ServiceOf(IsLiftClosedForRiders(baseStation, top), CarrierRiders(baseStation));
+        }
 
         /// <summary>Riders of ours on the carriers of the lift(s) at this station (base or top). Last frame's count.</summary>
         public int CarrierRiders(Entity station) => m_CarrierCount.TryGetValue(station, out int n) ? n : 0;

@@ -59,6 +59,7 @@ namespace SkiResortMod.Systems
         private readonly List<GraphLift> m_GraphLifts = new List<GraphLift>();
         private readonly List<Entity> m_GraphLiftBase = new List<Entity>();
         private readonly List<Entity> m_GraphLiftTop = new List<Entity>();     // T317: parallel to m_GraphLifts, Null = no top
+        private readonly List<bool> m_GraphLiftShuttle = new List<bool>();     // T354a: parallel to m_GraphLifts, the tram (never top-blocked)
         private readonly List<List<int>> m_TopRunScratch = new List<List<int>>();
         private LiftGraph m_LiftGraph;                                          // T317: the top transfers
         private readonly List<int> m_ExitScratch = new List<int>();
@@ -87,6 +88,7 @@ namespace SkiResortMod.Systems
             m_GraphLifts.Clear();
             m_GraphLiftBase.Clear();
             m_GraphLiftTop.Clear();
+            m_GraphLiftShuttle.Clear();
             m_TopRunScratch.Clear();
             m_LiftGraph = null;
             m_Graph = null;
@@ -119,6 +121,7 @@ namespace SkiResortMod.Systems
             m_GraphLifts.Clear();
             m_GraphLiftBase.Clear();
             m_GraphLiftTop.Clear();
+            m_GraphLiftShuttle.Clear();
             foreach (RideLoop loop in m_Lifts)
             {
                 if (!Live(loop.Base) || !em.HasComponent<Transform>(loop.Base))
@@ -129,6 +132,7 @@ namespace SkiResortMod.Systems
                 m_GraphLifts.Add(new GraphLift { Base = b.xz, BaseY = b.y, Top = t.xz, TopY = t.y, NoTop = !hasTop });
                 m_GraphLiftBase.Add(loop.Base);
                 m_GraphLiftTop.Add(hasTop ? loop.Top : Entity.Null);
+                m_GraphLiftShuttle.Add(loop.Shuttle);
             }
 
             m_GraphRuns.Clear();
@@ -192,7 +196,8 @@ namespace SkiResortMod.Systems
 
         /// <summary>1.1 T354a: the lifts whose top offers runs, every one closed (the player's Close or a hazard: the run's Open), and no top
         /// transfer (HazardRules.TopBlocksBoarding) go to SkiRiderSystem, which stops boarding there (IsLiftClosedForRiders). Without it a
-        /// summit whose trails all closed keeps loading and releases its riders at the top (T354-DESIGN 2.4, idea 10.1).</summary>
+        /// summit whose trails all closed keeps loading pointless laps (T354-DESIGN 2.4, idea 10.1). A tram is never top-blocked: it is a
+        /// sightseeing ride (critique M4). The loop gate never reads this list: carriers keep moving, empty.</summary>
         private void PublishTopBlocked()
         {
             m_TopBlockedScratch.Clear();
@@ -203,7 +208,7 @@ namespace SkiResortMod.Systems
                     continue;
                 CountAtTop(ts, out int all, out int open);
                 int transfers = m_LiftGraph?.Links != null && l < m_LiftGraph.Links.Length && m_LiftGraph.Links[l] != null ? m_LiftGraph.Links[l].Count : 0;
-                if (HazardRules.TopBlocksBoarding(all, open, transfers))
+                if (HazardRules.TopBlocksBoarding(all, open, transfers, m_GraphLiftShuttle[l]))
                     m_TopBlockedScratch.Add(m_GraphLiftBase[l]);
             }
             m_Riders.SetTopBlocked(m_TopBlockedScratch);

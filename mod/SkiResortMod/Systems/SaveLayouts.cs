@@ -136,10 +136,10 @@ namespace SkiResortMod.Systems
                 new LayoutVersion(1, 14, "m_Skill:i32 m_Flags:u8 m_SeasonKey:i32 m_Spare:i32")),
             // 1.1 T354a (mountain hazards, T354-DESIGN section 2.5): a trail's hazard state on the trail entity, a NEW type. Absent = not
             // armed yet (SkiHazardSystem adds it with the arm frame = that pass). m_Flags = AvalancheRules.Flag*; the debris fields are
-            // T354b's; m_Spare reserved. Spare rule: SkiTrailHazard.WithState.
+            // T354b's; m_Spare and m_Spare2 reserved. Spare rule: SkiTrailHazard.WithState.
             new Layout("SkiTrailHazard", "TrailHazard", KindComponent,
-                new LayoutVersion(1, 33, "m_Flags:i32 m_ArmFrame:i32 m_UntilFrame:i32 m_DayKey:i32 m_DebrisFromCm:i32 m_DebrisToCm:i32 " +
-                                   "m_DebrisUntilFrame:i32 m_Spare:i32")),
+                new LayoutVersion(1, 37, "m_Flags:i32 m_ArmFrame:i32 m_UntilFrame:i32 m_DayKey:i32 m_DebrisFromCm:i32 m_DebrisToCm:i32 " +
+                                   "m_DebrisUntilFrame:i32 m_Spare:i32 m_Spare2:i32")),
         };
         // FROZEN-END
 

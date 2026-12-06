@@ -1151,7 +1151,9 @@ namespace SkiResortMod.Systems
                 // leisure visitors who pick it. Outside the lodge counts below.
                 if (depotPrefabs.Contains(pr.m_Prefab))
                 {
-                    if (EntityManager.TryGetComponent(lodge, out Building depotBuilding) && !BuildingUtils.CheckOption(depotBuilding, BuildingOption.Inactive) &&
+                    // 1.1 T354a (critique O5): a destroyed depot counts no arrivals (DestroyedRules.VenueOff, as a switched-off one)
+                    if (EntityManager.TryGetComponent(lodge, out Building depotBuilding) &&
+                        !DestroyedRules.VenueOff(BuildingUtils.CheckOption(depotBuilding, BuildingOption.Inactive), EntityManager.HasComponent<Destroyed>(lodge)) &&
                         m_TargetSign.TryAdd(lodge, sign))
                     {
                         targetDepots++;
@@ -1161,7 +1163,9 @@ namespace SkiResortMod.Systems
                 }
                 if (!lodgePrefabs.Contains(pr.m_Prefab) || !m_ListedScratch.Add(lodge))
                     continue;
-                if (!EntityManager.TryGetComponent(lodge, out Building building) || BuildingUtils.CheckOption(building, BuildingOption.Inactive))
+                // 1.1 T354a (critique O5): a destroyed lodge counts as off (DestroyedRules.VenueOff): no guests, no baseline
+                if (!EntityManager.TryGetComponent(lodge, out Building building) ||
+                    DestroyedRules.VenueOff(BuildingUtils.CheckOption(building, BuildingOption.Inactive), EntityManager.HasComponent<Destroyed>(lodge)))
                 {
                     m_LodgesOff++;
                     continue;

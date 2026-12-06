@@ -3079,7 +3079,8 @@ namespace SkiResortMod.Systems
         /// <summary>1.1 T354a: the year's hourly climate table for SkiHazardSystem (no second sampling): precipitation and sea-level air per
         /// hour of the year (index = RunSnowRules.HourAlignedDate's hour key), the hour now, and the snow line's base height, lapse and
         /// freezing point. The arrays are this system's own: read them, never write or keep them past the call. False until the year is
-        /// sampled and the ring is valid (no climate, before the first pass, or before the attraction snapshot exists).</summary>
+        /// sampled and the ring is valid (no climate, or before the first pass). It does not wait for the attraction model: SkiHazardSystem
+        /// checks that itself (HazardRules.ReadyToPass).</summary>
         internal bool TryHazardClimate(out float[] precip, out float[] ambient, out int hourNow, out float baseHeightM, out float lapsePerM,
                                        out float freezingC)
         {
@@ -3091,6 +3092,10 @@ namespace SkiResortMod.Systems
             freezingC = m_Freezing;
             return m_YearValid && m_RingValid && precip != null && ambient != null && hourNow >= 0 && hourNow < precip.Length;
         }
+
+        /// <summary>1.1 T354a: moves whenever the year table is refilled (a load, the year roll, a climate or day-count change): the hazard
+        /// system recomputes each trail's year snowfall (AvalancheRules.StormScale) and its "Hazard [replay]" line on a change.</summary>
+        internal int HazardClimateGeneration => m_YearGeneration;
 
         /// <summary>"Jan 22, Feb 20, …, Dec 18".</summary>
         private static string MonthList(int[] perMonth)

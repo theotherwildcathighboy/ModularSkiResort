@@ -785,14 +785,23 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>1.1 T354a: the active patrol huts and HQs of <paramref name="sign"/> (live, not Inactive, not Destroyed: the same list
-        /// PatrolRule reads). Clears <paramref name="into"/>. Returns the count (0 for an unknown sign). Main thread, plain copy.</summary>
-        internal int CopyActivePatrols(Entity sign, List<Entity> into)
+        /// PatrolRule reads) with their cached xz (the recompute's own position cache, read when positions are due: no Transform read here,
+        /// critique M2). A building without a cached position is skipped (it patrols nothing, as in ReadPatrolPositions). Clears both lists.
+        /// Returns the count. Main thread, plain copy.</summary>
+        internal int CopyActivePatrols(Entity sign, List<Entity> into, List<float2> xzInto)
         {
             into.Clear();
+            xzInto.Clear();
             if (m_Cur.TryGetSlot(sign, out AreaSlot slot))
             {
                 for (int i = 0; i < slot.PatrolEntities.Count; i++)
-                    into.Add(slot.PatrolEntities[i]);
+                {
+                    Entity b = slot.PatrolEntities[i];
+                    if (!m_PatrolXz.TryGetValue(b, out float2 xz) && !m_TopXz.TryGetValue(b, out xz))
+                        continue;
+                    into.Add(b);
+                    xzInto.Add(xz);
+                }
             }
             return into.Count;
         }
@@ -2231,10 +2240,9 @@ namespace SkiResortMod.Systems
                 input.OpenFactor = snow.Multiplier;
                 input.OpenEstimated = snow.Source == RunSnowSource.Estimated;
             }
-            // 1.1 T354a: a trail a hazard closes (control, avalanche danger) scores as closed: fewer skiers come (the open share). Only the
-            // hazard closure: the player's own Close keeps today's score (an open call of T354A-REPORT). Off with "Mountain hazards" off.
-            if (SkiHazardSystem.ClosesForScore(run))
-                input.OpenFactor = 0.0;
+            // 1.1 T354a (critique M3): a hazard closure never reaches the score. The open factor is snow only, so an area whose every run a
+            // hazard closes never reads summer, "no open run" or off-season (staff and lodges stay): only snow and the season do that. A
+            // hazard-closed day is a ski day with idle lifts (boarding stops at a top with no open trail). Gate: ResortBatch HZ-SEASON.
 
             // The served-rule test point: the highest outline node.
             float3 top = new float3(float.NaN);

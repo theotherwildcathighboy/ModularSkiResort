@@ -4,12 +4,16 @@
 // Deleted" (every liveness test of the mod) reads a ruin as standing. These are the decisions each reader makes with the Destroyed tag;
 // the reader table with file:line is docs/research/1.1/T354A-REPORT.md. Pure file (System + the pure LiftServedRule enum), linked into
 // tests/ResortBatch (DB-1..DB-6, and DB-SRC: every reader still calls its rule).
-//   Lift      a destroyed base or top station: the lift reads NoPower (chairs and tram hold, boarding stops, runs unserved, lamp off, the
-//             hub shows no power) AND closed for riders (line and held riders take the Close lift reroute instead of waiting for power).
+//   Lift      ONE rule: a destroyed base or top station is a power cut (LiftPowerOf -> NoPower). The carriers stop at once (a ruin
+//             does not run until empty); riders on a chair take the power-cut release after SkiCustodyRules.PowerDebounceFrames
+//             (2,048 frames), under the line; line and holding riders take the Close lift reroute (IsClosedForRiders). The runs read
+//             unserved, the lamp goes off, the hub shows no power. Gate: LiftBatch LD-H-6 (critique M5). T354b must fire lift damage only
+//             at 05:00 on an empty lift, so that a slide never triggers the mid-line release on purpose.
 //   Lodge     a destroyed lodge is no lunch target, no seat host, no day rider's "lodge stands", a venue that is off for claims.
 //   Patrol, school, depot, lodge in the score: not active (the attraction model's Active, so patrol coverage, the hub counts and the
 //             seat rows follow).
 //   Jobs      a destroyed lodge or patrol building carries no mountain jobs and gets no off-season staff target.
+//   Guests    a destroyed lodge or bus depot counts no arrivals (SkiGuestCounterSystem: VenueOff, as a switched-off one; critique O5).
 
 namespace SkiResortMod.Systems
 {
