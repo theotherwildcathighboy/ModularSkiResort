@@ -71,6 +71,14 @@
     <!-- S2 SL-AB: the lesson progress row, and the pure ability rules its touch test uses (they read SkiCarrierRules' mix) -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiAbility.cs" Link="SkiAbility.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiAbilityRules.cs" Link="SkiAbilityRules.cs" />
+    <!-- 1.1 T354a SL-HZ: the trail hazard row and the pure rules its WithState test reads (AvalancheRules needs SkiDayRules' snow hour) -->
+    <Compile Include="TrailHazardLayoutTests.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiTrailHazard.cs" Link="SkiTrailHazard.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\AvalancheRules.cs" Link="AvalancheRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\HazardRules.cs" Link="HazardRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiDayRules.cs" Link="SkiDayRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\RunSnowRules.cs" Link="RunSnowRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiParkingRules.cs" Link="SkiParkingRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiCarrierRules.cs" Link="SkiCarrierRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\CoverageRules.cs" Link="CoverageRules.cs" />
     <!-- T2b SL-TR6: the junction census and the edit rules on a reloaded network (TrailEditRules needs RunSourceRules' normals) -->

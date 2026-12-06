@@ -101,6 +101,8 @@ namespace SkiResortMod.Systems
 
         private readonly List<int> m_ServeCounts = new List<int>();                               // chords per row (reused)
         private readonly Dictionary<Entity, LiftPower> m_LastPower = new Dictionary<Entity, LiftPower>();   // per base station
+        private EntityQuery m_DestroyedBuildings;
+        private readonly HashSet<Entity> m_DestroyedWarned = new HashSet<Entity>();               // T354a: once per station per load
         private readonly HashSet<Entity> m_NoConsumerWarned = new HashSet<Entity>();              // once per station per load
         private bool m_ServeLogged;                                                               // "LiftCensus [serve]" this load
         private readonly LogWindow m_PowerLog = new LogWindow(10f);                               // "Lift [power]" lines
@@ -289,6 +291,21 @@ namespace SkiResortMod.Systems
             if (baseStation == Entity.Null || !EntityManager.Exists(baseStation) ||
                 EntityManager.HasComponent<Deleted>(baseStation))
                 return LiftPower.Unknown;
+            // 1.1 T354a (call 1 = B): a destroyed base or top station stops the lift. Vanilla strips the ruin's ElectricityConsumer
+            // (DestroySystem.cs:200, 1.7.0f1), which read Unknown = powered below: the lift kept running at a ruin.
+            if (!m_DestroyedBuildings.IsEmptyIgnoreFilter)
+            {
+                bool baseDestroyed = EntityManager.HasComponent<Destroyed>(baseStation);
+                bool topDestroyed = TryGetOppositeStation(baseStation, out Entity top) && EntityManager.Exists(top) &&
+                                    EntityManager.HasComponent<Destroyed>(top);
+                if (baseDestroyed || topDestroyed)
+                {
+                    if (m_DestroyedWarned.Add(baseStation))
+                        Mod.Log.Info($"LiftCensus [power] base station {Fmt(baseStation)}: {(baseDestroyed ? "the base" : "the top")} station is " +
+                                     "destroyed: the lift reads no power (it stops; riders in line take the Close lift reroute)");
+                    return DestroyedRules.LiftPowerOf(LiftPower.Unknown, baseDestroyed, topDestroyed);
+                }
+            }
             if (!EntityManager.TryGetComponent(baseStation, out Game.Buildings.ElectricityConsumer consumer))
             {
                 if (m_NoConsumerWarned.Add(baseStation))
@@ -696,6 +713,10 @@ namespace SkiResortMod.Systems
             base.OnCreate();
             m_PrefabCatalog = World.GetOrCreateSystemManaged<SkiPrefabCatalogSystem>();
             m_ChairPin = World.GetOrCreateSystemManaged<ChairPinSystem>();
+            // 1.1 T354a: any destroyed building in the city (vanilla disasters, T354b slides). Empty almost always: ReadLiftPower checks
+            // its stations only when it is not (IsEmptyIgnoreFilter, no sync).
+            m_DestroyedBuildings = GetEntityQuery(ComponentType.ReadOnly<Game.Buildings.Building>(), ComponentType.ReadOnly<Destroyed>(),
+                ComponentType.Exclude<Deleted>());
             m_NameSystem = World.GetOrCreateSystemManaged<Game.UI.NameSystem>();
             m_TowerDiag = World.GetOrCreateSystemManaged<LiftTowerDiagSystem>();
             m_TowerFit = World.GetOrCreateSystemManaged<LiftTowerFitSystem>();
@@ -796,6 +817,7 @@ namespace SkiResortMod.Systems
             m_GuardRecuts.Clear();
             m_PendingSince.Clear();
             m_NoConsumerWarned.Clear();
+            m_DestroyedWarned.Clear();
             m_ServeLogged = false;
             m_PowerLog.Reset();
             if (mode != GameMode.Game)

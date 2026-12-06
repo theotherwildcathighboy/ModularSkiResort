@@ -78,6 +78,7 @@ namespace SkiResortMod.Systems
         private void ForgetGraph()
         {
             m_GraphOwed = false;
+            m_Riders?.SetTopBlocked(null);   // 1.1 T354a: no graph, no top rule (fail open)
             m_SourceOf.Clear();
             m_TrafficGone.Clear();
             m_TrafficPushed.Clear();
@@ -177,6 +178,7 @@ namespace SkiResortMod.Systems
                 m_TopRunScratch.Add(top);
             }
             m_LiftGraph = SkiRunGraphRules.BuildLifts(m_GraphLifts, m_TopRunScratch, m_Graph, m_GraphRuns);
+            PublishTopBlocked();
             bool[] reachable = SkiRunGraphRules.Reachable(m_Graph, m_LiftGraph, null, out _);
             m_GraphReachable = 0;
             for (int i = 0; i < m_GraphSpines.Count; i++)
@@ -187,6 +189,27 @@ namespace SkiResortMod.Systems
             }
             LogGraph();
         }
+
+        /// <summary>1.1 T354a: the lifts whose top offers runs, every one closed (the player's Close or a hazard: the run's Open), and no top
+        /// transfer (HazardRules.TopBlocksBoarding) go to SkiRiderSystem, which stops boarding there (IsLiftClosedForRiders). Without it a
+        /// summit whose trails all closed keeps loading and releases its riders at the top (T354-DESIGN 2.4, idea 10.1).</summary>
+        private void PublishTopBlocked()
+        {
+            m_TopBlockedScratch.Clear();
+            for (int l = 0; l < m_GraphLifts.Count; l++)
+            {
+                Entity ts = m_GraphLiftTop[l];
+                if (ts == Entity.Null)
+                    continue;
+                CountAtTop(ts, out int all, out int open);
+                int transfers = m_LiftGraph?.Links != null && l < m_LiftGraph.Links.Length && m_LiftGraph.Links[l] != null ? m_LiftGraph.Links[l].Count : 0;
+                if (HazardRules.TopBlocksBoarding(all, open, transfers))
+                    m_TopBlockedScratch.Add(m_GraphLiftBase[l]);
+            }
+            m_Riders.SetTopBlocked(m_TopBlockedScratch);
+        }
+
+        private readonly HashSet<Entity> m_TopBlockedScratch = new HashSet<Entity>();
 
         /// <summary>"Skiers [graph]" when the counts or the dead-end runs changed (not per rebuild).</summary>
         private void LogGraph()

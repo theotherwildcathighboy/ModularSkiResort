@@ -210,7 +210,9 @@ namespace SkiResortMod.Systems
             {
                 Entity b = m_Buildings[i];
                 Entity sign = m_Signs[i];
-                bool live = EntityManager.Exists(b) && !EntityManager.HasComponent<Deleted>(b) && !EntityManager.HasComponent<Temp>(b);
+                bool exists = EntityManager.Exists(b) && !EntityManager.HasComponent<Deleted>(b) && !EntityManager.HasComponent<Temp>(b);
+                // 1.1 T354a (call 1 = B): a destroyed lodge or patrol building carries no jobs on the sign
+                bool live = DestroyedRules.Stands(exists, exists && EntityManager.HasComponent<Destroyed>(b));
                 Entity carrier = sign == Entity.Null ? Entity.Null : m_Attractiveness.CarrierOf(sign);
                 bool onLodge = carrier != Entity.Null && carrier != sign;
                 int jobs = live ? SeasonalSignJobsOf(b, sign, out _) : 0;

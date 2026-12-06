@@ -99,6 +99,35 @@ namespace SkiResortMod.Systems
             return station != Entity.Null && em.Exists(station) && em.TryGetComponent(station, out SkiLiftService s) && s.CloseRequested;
         }
 
+        /// <summary>1.1 T354a: no new riders at this lift (HazardRules.IsClosedForRiders): the player's Close at either station, its top
+        /// blocked (every run from the top closed, no top transfer: SkiCarrierSystem's graph, SetTopBlocked), or a destroyed base or top
+        /// station (DestroyedRules, call 1 = B). The readers that meant "no boarding" read this; the hub's Close button keeps IsPlayerClosed.
+        /// <paramref name="top"/> may be Null.</summary>
+        public bool IsLiftClosedForRiders(Entity baseStation, Entity top)
+        {
+            EntityManager em = EntityManager;
+            bool baseDestroyed = baseStation != Entity.Null && em.Exists(baseStation) && em.HasComponent<Destroyed>(baseStation);
+            bool topDestroyed = top != Entity.Null && em.Exists(top) && em.HasComponent<Destroyed>(top);
+            return HazardRules.IsClosedForRiders(IsPlayerClosed(baseStation) || IsPlayerClosed(top), m_TopBlocked.Contains(baseStation),
+                                                 baseDestroyed, topDestroyed);
+        }
+
+        /// <summary>1.1 T354a: the base stations whose top offers runs but none open and no top transfer (HazardRules.TopBlocksBoarding),
+        /// from each carrier graph build; an empty set when the skiers are off or the graph is gone. Memory only. Logs a change.</summary>
+        internal void SetTopBlocked(HashSet<Entity> bases)
+        {
+            if (bases == null ? m_TopBlocked.Count == 0 : m_TopBlocked.SetEquals(bases))
+                return;
+            int was = m_TopBlocked.Count;
+            m_TopBlocked.Clear();
+            if (bases != null)
+                m_TopBlocked.UnionWith(bases);
+            Mod.Log.Info($"Riders [top] {m_TopBlocked.Count} lift(s) take no riders: every run from the top is closed and no top transfer " +
+                         $"leads on (was {was})");
+        }
+
+        private readonly HashSet<Entity> m_TopBlocked = new HashSet<Entity>();
+
         /// <summary>The lift's service for the hub: Open, Closing (Close lift on, riders still on the carriers) or Closed.</summary>
         public LiftServiceState ServiceOf(Entity baseStation) =>
             SkiLiftDayRules.ServiceOf(IsPlayerClosed(baseStation) || (TopOf(baseStation, out Entity top) && IsPlayerClosed(top)),
@@ -143,7 +172,7 @@ namespace SkiResortMod.Systems
             foreach (KeyValuePair<Entity, CarrierDay> kv in m_OnCarrier)
             {
                 CarrierDay d = kv.Value;
-                if (SkiLiftDayRules.CountsOnSite(d.Day, d.Citizen != Entity.Null, d.Lodge != Entity.Null, true, StillOnCarrier(kv.Key) && !m_Riders.ContainsKey(kv.Key), Live(d.Lodge)))
+                if (SkiLiftDayRules.CountsOnSite(d.Day, d.Citizen != Entity.Null, d.Lodge != Entity.Null, true, StillOnCarrier(kv.Key) && !m_Riders.ContainsKey(kv.Key), LodgeStands(d.Lodge)))
                     into.TryAdd(d.Citizen, d.Lodge);
             }
         }
@@ -252,7 +281,8 @@ namespace SkiResortMod.Systems
 
         private bool ClosedForRiders(Entity baseStation)
         {
-            if (IsPlayerClosed(baseStation) || (TopOf(baseStation, out Entity top) && IsPlayerClosed(top)))
+            TopOf(baseStation, out Entity top);
+            if (IsLiftClosedForRiders(baseStation, top))   // 1.1 T354a: player, top blocked, a destroyed station
                 return true;
             return m_BaseLoop.TryGetValue(baseStation, out int l) && AreaClosed(m_Loops[l]);
         }
@@ -482,7 +512,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The lap bookkeeping at the top, before any ski carrier (DECISIONS 722, SkiLiftDayRules.DayTop).</summary>
         private TopExit DayExitAtTop(in RideLoop loop, Rider r) =>
-            SkiLiftDayRules.DayTop(m_Simulation.frameIndex, r.Deadline, SkiLiftDayRules.RunDownFrames(LengthOf(loop)), Live(r.Lodge));
+            SkiLiftDayRules.DayTop(m_Simulation.frameIndex, r.Deadline, SkiLiftDayRules.RunDownFrames(LengthOf(loop)), LodgeStands(r.Lodge));   // 1.1 T354a
 
         /// <summary>A day rider at the top that no ski carrier took: <paramref name="exit"/> (DayExitAtTop) is a lap (hidden on its lift's
         /// line anchor for the run down) or the way home. False when the line anchor cannot be made (the caller releases at the top as L1).</summary>

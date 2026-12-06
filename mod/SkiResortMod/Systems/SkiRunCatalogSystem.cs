@@ -173,6 +173,7 @@ namespace SkiResortMod.Systems
         private SkiRunOwnershipSystem m_Ownership;
         private TrailSystem m_TrailSystem;   // the trail rows (T2c): TrailSystem.RunSource, and the shadowed-area test
         private int m_SigTrails = int.MinValue;
+        private int m_SigHazards = int.MinValue;   // 1.1 T354a: SkiHazardSystem.Version (a trail closed or opened by a hazard: row Open)
         private SkiRunPropSystem m_RunProps;
         private NameSystem m_NameSystem;
         private TerrainSystem m_TerrainSystem;
@@ -636,6 +637,7 @@ namespace SkiResortMod.Systems
             m_SoonRequest = null;
             m_SigBindGeneration = int.MinValue;
             m_SigTrails = int.MinValue;
+            m_SigHazards = int.MinValue;
             m_SigNames = -1;
             m_NextHeartbeat = 0f;
             m_LastHash = 0;
@@ -818,7 +820,7 @@ namespace SkiResortMod.Systems
                 return WhyRunChanged;   // Rebuild clears the pending flag
             if (m_Ownership.BindGeneration != m_SigBindGeneration)
                 return "bind generation";
-            if (m_TrailSystem.Version != m_SigTrails)
+            if (m_TrailSystem.Version != m_SigTrails || SkiHazardSystem.Version != m_SigHazards)
                 return WhyTrailsChanged;
             if (m_NamesGeneration != m_SigNames)
                 return "language";
@@ -831,7 +833,7 @@ namespace SkiResortMod.Systems
         private string ClosedSignatureWhy(float now)
         {
             if (!m_RunChangeQuery.IsEmptyIgnoreFilter || m_Ownership.BindGeneration != m_SigBindGeneration ||
-                m_TrailSystem.Version != m_SigTrails)
+                m_TrailSystem.Version != m_SigTrails || SkiHazardSystem.Version != m_SigHazards)
                 m_ClosedChangePending = true;
             if (m_ClosedChangePending && now - m_LastRebuildTime >= Tuning.ClosedMinRebuildIntervalS)
             {
@@ -851,6 +853,7 @@ namespace SkiResortMod.Systems
             // panel-open run change (it walks every run).
             m_SigBindGeneration = m_Ownership.BindGeneration;
             m_SigTrails = m_TrailSystem.Version;
+            m_SigHazards = SkiHazardSystem.Version;
             m_SigNames = m_NamesGeneration;
             m_OpenChangePending = false;
             m_SoonRequest = null;

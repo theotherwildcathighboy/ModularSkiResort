@@ -1,0 +1,117 @@
+// SL-HZ (1.1 T354a): the trail hazard row and its spare rule (layout review P3). See the Program.cs header.
+//   SL-HZ1 the row is T354a's v1 (TrailHazard 33 bytes, exact fields and order), a component, appended right after Ability, and no dated
+//          release holds it (an older build skips it as unknown: trails load open).
+//   SL-HZ2 a value with every field nonzero survives save + reload byte for byte, the version byte first.
+//   SL-HZ3 the spare rule: WithState writes only AvalancheRules.OwnMask bits, m_UntilFrame and m_DayKey; the debris fields, m_Spare,
+//          m_ArmFrame and every other flag bit stay as read, also across save + reload.
+//   SL-HZ4 New: armed at the frame, nothing closed, no morning decision yet (DayKey int.MinValue).
+
+using System;
+using System.Linq;
+using SkiResortMod.Systems;
+
+namespace SaveBatch
+{
+    public static class TrailHazardLayoutTests
+    {
+        private static Func<bool, string, string, bool> s_Check;
+        private static bool C(bool ok, string where, string msg) => s_Check(ok, where, msg);
+
+        public static void Run(Func<bool, string, string, bool> check, string root)
+        {
+            s_Check = check;
+            Row(root);
+            Fields();
+            Spare();
+            Fresh();
+        }
+
+        private static void Row(string root)
+        {
+            SaveLayouts.Layout row = SaveLayouts.All.FirstOrDefault(r => r.TypeName == "SkiTrailHazard");
+            if (!C(row != null, "SL-HZ1", "SkiTrailHazard row missing from SaveLayouts.All"))
+                return;
+            C(row.Short == "TrailHazard" && row.Kind == SaveLayouts.KindComponent && row.Versions.Length == 1 && row.Current.Bytes == 33 &&
+              row.Current.Appended == "m_Flags:i32 m_ArmFrame:i32 m_UntilFrame:i32 m_DayKey:i32 m_DebrisFromCm:i32 m_DebrisToCm:i32 m_DebrisUntilFrame:i32 m_Spare:i32",
+              "SL-HZ1", "TrailHazard is one component layout of 33 bytes with T354a's fields in order");
+            int a = Array.FindIndex(SaveLayouts.All, r => r.TypeName == "SkiAbility"), h = Array.IndexOf(SaveLayouts.All, row);
+            C(a >= 0 && h == a + 1, "SL-HZ1", "TrailHazard appends right after Ability");
+            string path = System.IO.Path.Combine(root, "release", "CHANGELOG.md");
+            if (System.IO.File.Exists(path))
+            {
+                string dated = null;
+                foreach (string l in System.IO.File.ReadAllLines(path))
+                {
+                    if (l.StartsWith("## "))
+                        dated = l.Contains("unreleased") ? null : l;
+                    else if (dated != null && l.Contains("Layout versions:"))
+                        C(!l.Contains("TrailHazard"), "SL-HZ1", "a dated release already names the trail hazard row: " + dated);
+                }
+            }
+            C(!LayoutTests.Shipped.Any(x => x == "SkiTrailHazard"), "SL-HZ1", "SkiTrailHazard is in LayoutTests.Shipped before 1.1 ships");
+        }
+
+        private static SkiTrailHazard Full() => new SkiTrailHazard
+        {
+            m_Flags = unchecked((int)0xFFFFFFFF), m_ArmFrame = -123456789, m_UntilFrame = 987654321, m_DayKey = 2026 * 12 + 7,
+            m_DebrisFromCm = 1234, m_DebrisToCm = 56789, m_DebrisUntilFrame = int.MaxValue - 3, m_Spare = 0x5A5A5A5A,
+            m_Version = SkiTrailHazard.CurrentVersion,
+        };
+
+        private static void Fields()
+        {
+            SkiTrailHazard src = Full();
+            SkiTrailHazard back = RoundTrip(src, out int bytes, out byte first);
+            C(bytes == 33 && first == SkiTrailHazard.CurrentVersion, "SL-HZ2",
+              "SkiTrailHazard wrote " + bytes + " bytes (version " + first + "), want 33 (1)");
+            C(Same(back, src) && back.m_Version == SkiTrailHazard.CurrentVersion, "SL-HZ2", "a SkiTrailHazard field did not come back after save + reload");
+        }
+
+        private static void Spare()
+        {
+            SkiTrailHazard src = Full();
+            // Step's view: risk off, control off (the own bits cleared), a new until and day; it also carries other values in its
+            // non-own fields, which WithState must ignore
+            var s = new HazardState { Flags = 0, ArmFrame = 1, UntilFrame = 4242, DayKey = 99, DebrisUntilFrame = 7 };
+            SkiTrailHazard w = src.WithState(s);
+            C(w.m_Flags == (src.m_Flags & ~AvalancheRules.OwnMask) && w.m_UntilFrame == 4242 && w.m_DayKey == 99, "SL-HZ3",
+              "WithState did not write its own bits, until and day");
+            C(w.m_ArmFrame == src.m_ArmFrame && w.m_DebrisFromCm == src.m_DebrisFromCm && w.m_DebrisToCm == src.m_DebrisToCm &&
+              w.m_DebrisUntilFrame == src.m_DebrisUntilFrame && w.m_Spare == src.m_Spare && (w.m_Flags & AvalancheRules.FlagDebris) != 0,
+              "SL-HZ3", "WithState changed a field it does not own (arm, debris, spare, a foreign flag bit)");
+            SkiTrailHazard touched = RoundTrip(w, out _, out _);
+            C(Same(touched, w), "SL-HZ3", "a touched value lost a field or an unknown flag bit across save + reload");
+            SkiTrailHazard again = touched.WithState(new HazardState { Flags = AvalancheRules.OwnMask, UntilFrame = src.m_UntilFrame, DayKey = src.m_DayKey });
+            C(Same(again, src), "SL-HZ3", "WithState back to the own values does not restore the original");
+            C(AvalancheRules.OwnMask == (AvalancheRules.FlagRiskClosed | AvalancheRules.FlagControlToday) && (AvalancheRules.OwnMask & AvalancheRules.FlagDebris) == 0,
+              "SL-HZ3", "OwnMask must be risk + control only (debris is T354b's)");
+            HazardState view = src.State;
+            C(view.Flags == src.m_Flags && view.ArmFrame == src.m_ArmFrame && view.UntilFrame == src.m_UntilFrame && view.DayKey == src.m_DayKey &&
+              view.DebrisUntilFrame == src.m_DebrisUntilFrame, "SL-HZ3", "State does not mirror the saved fields");
+            Program.Info("SL-HZ TrailHazard v1 = 33 B; WithState keeps arm, debris, spare and foreign bits across touch + reload");
+        }
+
+        private static void Fresh()
+        {
+            SkiTrailHazard n = SkiTrailHazard.New(555);
+            C(n.m_ArmFrame == 555 && n.m_Flags == 0 && n.m_UntilFrame == 0 && n.m_DayKey == int.MinValue && n.m_Spare == 0 &&
+              n.m_DebrisUntilFrame == 0 && n.m_Version == SkiTrailHazard.CurrentVersion, "SL-HZ4", "New is not armed-only");
+        }
+
+        private static bool Same(SkiTrailHazard a, SkiTrailHazard b) =>
+            a.m_Flags == b.m_Flags && a.m_ArmFrame == b.m_ArmFrame && a.m_UntilFrame == b.m_UntilFrame && a.m_DayKey == b.m_DayKey &&
+            a.m_DebrisFromCm == b.m_DebrisFromCm && a.m_DebrisToCm == b.m_DebrisToCm && a.m_DebrisUntilFrame == b.m_DebrisUntilFrame &&
+            a.m_Spare == b.m_Spare;
+
+        private static SkiTrailHazard RoundTrip(SkiTrailHazard v, out int bytes, out byte first)
+        {
+            var w = new ByteWriter();
+            v.Serialize(w);
+            bytes = w.Bytes.Count;
+            first = bytes > 0 ? w.Bytes[0] : (byte)0;
+            var back = new SkiTrailHazard();
+            back.Deserialize(new ByteReader(w.Bytes));
+            return back;
+        }
+    }
+}

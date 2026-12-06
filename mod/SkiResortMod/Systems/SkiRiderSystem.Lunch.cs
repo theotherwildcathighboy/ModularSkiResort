@@ -1114,7 +1114,7 @@ namespace SkiResortMod.Systems
         {
             m_LunchSeatScratch.Clear();
             foreach (KeyValuePair<Entity, Anchor> kv in m_LunchSeats)
-                if (!Live(kv.Key))
+                if (!LodgeStands(kv.Key))   // 1.1 T354a: a destroyed lodge ends its lunches like a removed one
                     m_LunchSeatScratch.Add(kv.Value);
             if (m_LunchSeatScratch.Count == 0)
                 return;

@@ -854,7 +854,7 @@ namespace SkiResortMod.Systems
                     continue;
                 bool waiting = (m_LineAnchors.TryGetValue(loop.Base, out Anchor line) && LoadOf(line.Entity) > 0) |
                                (m_HoldAnchors.TryGetValue(loop.Base, out Anchor hold) && LoadOf(hold.Entity) > 0);
-                bool held = (TryGate(loop, out bool h, out _) && h) || IsPlayerClosed(loop.Base) || IsPlayerClosed(loop.Top);
+                bool held = (TryGate(loop, out bool h, out _) && h) || IsLiftClosedForRiders(loop.Base, loop.Top);   // 1.1 T354a
                 bool dayOpen = DayBoardingOpen(loop);
                 float3 basePos = em.GetComponentData<Transform>(loop.Base).m_Position;
                 float3 topPos = Live(loop.Top) ? em.GetComponentData<Transform>(loop.Top).m_Position : new float3(float.NaN);
@@ -1628,6 +1628,14 @@ namespace SkiResortMod.Systems
         private int LoadOf(Entity vehicle) => m_Load.TryGetValue(vehicle, out int n) ? n : 0;
 
         private bool Live(Entity e) => e != Entity.Null && EntityManager.Exists(e) && !EntityManager.HasComponent<Deleted>(e);
+
+        /// <summary>1.1 T354a (call 1 = B): a day rider's or luncher's lodge stands: live and not destroyed (DestroyedRules.Stands). A ruin keeps
+        /// its entity, so Live alone reads it as standing.</summary>
+        private bool LodgeStands(Entity lodge)
+        {
+            bool live = Live(lodge);
+            return DestroyedRules.Stands(live, live && EntityManager.HasComponent<Destroyed>(lodge));
+        }
 
         private bool IsPlaceholder(Entity v)
         {

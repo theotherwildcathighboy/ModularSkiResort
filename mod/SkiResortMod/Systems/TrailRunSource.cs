@@ -10,7 +10,9 @@
 // RunSourceView carries the facts each consumer reads, in meters and the run's own terms: the sign (gate), bound, the bind flags, the run
 // kind (RunKind of the features) and the features, the rating state and band, plan area (the capacity's base), length, vertical, the top
 // and bottom heights, the plan top / bottom / center, the top node (the served rule's test point), the outline ring with its heights,
-// and open (not closed by the player; the snow and season gates stay with their systems).
+// and open: the trail takes new skiers (HazardRules.TakesSkiers: not closed by the player and, with "Mountain hazards" on, no hazard
+// closure, 1.1 T354a; the snow and season gates stay with their systems). The hazard part is applied at each read (Get / TryGet) from
+// SkiHazardSystem.ReasonOf, so a closure needs no view rebuild; the catalog rebuilds its rows on SkiHazardSystem.Version.
 // Main thread only (EntityManager reads); TrailRunSource rebuilds its views when TrailSystem.Version changes.
 
 using System.Collections.Generic;
@@ -139,6 +141,7 @@ namespace SkiResortMod.Systems
     {
         private readonly TrailSystem m_Trails;
         private readonly List<RunSourceView> m_Views = new List<RunSourceView>();
+        private readonly List<int> m_TrailFlags = new List<int>();   // T354a: SkiTrail.m_Flags per view (the player's Close for TakesSkiers)
         private readonly Dictionary<Entity, int> m_Index = new Dictionary<Entity, int>();
         private readonly HashSet<Entity> m_Sources = new HashSet<Entity>();
         private int m_Built = -1;
@@ -172,7 +175,7 @@ namespace SkiResortMod.Systems
         public RunSourceView Get(int index)
         {
             Refresh();
-            return m_Views[index];
+            return WithHazard(m_Views[index], m_TrailFlags[index]);
         }
 
         public bool TryGet(Entity run, out RunSourceView view)
@@ -180,11 +183,19 @@ namespace SkiResortMod.Systems
             Refresh();
             if (m_Index.TryGetValue(run, out int i))
             {
-                view = m_Views[i];
+                view = WithHazard(m_Views[i], m_TrailFlags[i]);
                 return true;
             }
             view = default;
             return false;
+        }
+
+        /// <summary>1.1 T354a: the view with Open = HazardRules.TakesSkiers (the player's Close, and a hazard closure while "Mountain hazards"
+        /// is on). O(1): one dictionary read in SkiHazardSystem.</summary>
+        private static RunSourceView WithHazard(RunSourceView v, int trailFlags)
+        {
+            v.Open = HazardRules.TakesSkiers(trailFlags, SkiHazardSystem.On, SkiHazardSystem.ReasonOf(v.Run));
+            return v;
         }
 
         /// <summary>Is this old run area the SkiTrail.m_Source of a live trail (converted, its trails stand for it)?</summary>
@@ -200,6 +211,7 @@ namespace SkiResortMod.Systems
                 return;
             m_Built = m_Trails.Version;
             m_Views.Clear();
+            m_TrailFlags.Clear();
             m_Index.Clear();
             m_Sources.Clear();
             m_RingsNext.Clear();
@@ -232,6 +244,7 @@ namespace SkiResortMod.Systems
                     p.BottomM = math.min(p.BottomM, ringBottom);
                 }
                 m_Index[e.Entity] = m_Views.Count;
+                m_TrailFlags.Add(e.Trail.m_Flags);
                 m_Views.Add(new RunSourceView
                 {
                     Run = e.Entity,

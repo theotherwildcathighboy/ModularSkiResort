@@ -56,6 +56,7 @@ namespace SaveBatch
             CoverageLayoutTests.Run(Check, root);
             ConvertedLayoutTests.Run(Check);
             AbilityLayoutTests.Run(Check);
+            TrailHazardLayoutTests.Run(Check, root);   // 1.1 T354a: SL-HZ
             Console.WriteLine(string.Format(CultureInfo.InvariantCulture,
                 "SUMMARY  SaveBatch checks={0} failures={1}", s_Checks, s_Failures));
             Environment.ExitCode = s_Failures;

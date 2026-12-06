@@ -17,6 +17,10 @@
 // Rule LUNCHWRITE (1.1 T351a, T351-DESIGN section 5.1): SkiDayLunchShareSystem is the only writer of our lodges' LocationVisitor buffers.
 // Anywhere else (mod and bridge) a writable LocationVisitor lookup, type handle or buffer, or a new entry, is a finding. A second writer
 // would race the lunch job (its own handle) and would break the one rule per entry (a mod-made entry is removed by the mod).
+// Rule HAZARDCUSTODY (1.1 T354a, T354-DESIGN section 8): the mountain hazard files (Hazard*.cs, SkiHazardSystem*.cs, SkiTrailHazard.cs,
+// AvalancheRules.cs, PatrolCoverageRules.cs) call no custody API: no Release*/Board*/Seat* call, no CurrentVehicle write, no
+// AddComponent<Deleted> or DestroyEntity. A hazard closure is entry-only and reaches riders only through TrailRunSource Open and
+// IsLiftClosedForRiders (the Close lift path the custody core already owns).
 // (The SPARE-OK rule on `new SkiCustodyVehicle(` is tools/check-spare-rule.js, SPARERULE.)
 // Heuristic by identifier names (a grep, not a type check): name a creature variable after what it is. --self-test runs the rules on
 // fixed lines.
@@ -214,6 +218,28 @@ function checkLaneBound(file, text) {
   return out;
 }
 
+const hazardFile = /^(Hazard\w*|SkiHazard\w*|SkiTrailHazard|AvalancheRules|PatrolCoverageRules)(\.\w+)?\.cs$/;
+const hazardCustody = [
+  /\bRelease\w*\s*\(/,
+  /\bBoard\w*\s*\(/,
+  /\bSeat\w*\s*\(/,
+  /\bAddComponent\s*<\s*(Unity\.Entities\.)?Deleted\s*>|\bDestroyEntity\s*\(/,
+  /\b(Add|Remove|Set)Component(Data)?\s*<\s*(Game\.Creatures\.)?CurrentVehicle\s*>/,
+];
+function checkHazardCustody(file, text) {
+  const out = [];
+  if (!hazardFile.test(path.basename(file)))
+    return out;
+  text.split(/\r?\n/).forEach((line, i) => {
+    if (line.trim().startsWith("//"))
+      return;
+    const code = line.replace(/\/\/.*$/, "");
+    if (hazardCustody.some(re => re.test(code)))
+      out.push(`HAZARDCUSTODY ${file}:${i + 1}: a custody call in a hazard file (closures are entry-only: Open and IsLiftClosedForRiders): ${line.trim()}`);
+  });
+  return out;
+}
+
 function walk(dir, out) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     const p = path.join(dir, e.name);
@@ -332,8 +358,23 @@ if (process.argv.includes("--self-test")) {
     const got = checkLunchWrite(f, line).length;
     if (got !== want) { console.error(`check-custody self-test (lunch write): '${line}' in ${f}: ${got} findings, want ${want}`); bad++; }
   }
+  const hazardCases = [
+    ["SkiHazardSystem.cs", "m_Riders.ReleaseRider(c);", 1],
+    ["HazardRules.cs", "Board(rider, lift);", 1],
+    ["AvalancheRules.cs", "SeatAt(carrier, 2);", 1],
+    ["SkiHazardSystem.Debris.cs", "EntityManager.AddComponent<Deleted>(slide);", 1],
+    ["SkiTrailHazard.cs", "em.RemoveComponent<CurrentVehicle>(c);", 1],
+    ["SkiHazardSystem.cs", "if (EntityManager.HasComponent<Deleted>(trail)) continue;", 0],
+    ["HazardRules.cs", "public static bool TopBlocksBoarding(int a, int b, int c) =>", 0],
+    ["SkiHazardSystem.cs", "// m_Riders.ReleaseRider(c);", 0],
+    ["SkiRiderSystem.cs", "m_Riders.ReleaseRider(c);", 0],
+  ];
+  for (const [f, line, want] of hazardCases) {
+    const got = checkHazardCustody(f, line).length;
+    if (got !== want) { console.error(`check-custody self-test (hazard custody): '${line}' in ${f}: ${got} findings, want ${want}`); bad++; }
+  }
   if (bad) process.exit(1);
-  console.log(`check-custody self-test: PASS (${cases.length + resetCases.length + laneCases.length + seatCases.length + boundCases.length + groupCases.length + lunchCases.length} cases)`);
+  console.log(`check-custody self-test: PASS (${cases.length + resetCases.length + laneCases.length + seatCases.length + boundCases.length + groupCases.length + lunchCases.length + hazardCases.length} cases)`);
   process.exit(0);
 }
 
@@ -344,7 +385,7 @@ for (const file of files) {
   failures.push(...check(path.relative(root, file), text), ...checkReset(path.relative(root, file), text),
                 ...checkLaneObject(path.relative(root, file), text), ...checkSeat(path.relative(root, file), text),
                 ...checkLaneBound(path.relative(root, file), text), ...checkGroupCut(path.relative(root, file), text),
-                ...checkLunchWrite(path.relative(root, file), text));
+                ...checkLunchWrite(path.relative(root, file), text), ...checkHazardCustody(path.relative(root, file), text));
 }
 const bridgeRoot = path.join(__dirname, "testbridge");
 const bridgeFiles = fs.existsSync(bridgeRoot) ? walk(bridgeRoot, []) : [];
@@ -357,4 +398,4 @@ if (failures.length) {
   process.exit(1);
 }
 console.log(`check-custody: PASS (${files.length} mod + ${bridgeFiles.length} bridge files; creature deletes only in ${[...owners].join(" / ")}; ` +
-            `every release resets the walker; every placement leaves its old lane; every seat clears Disembarking and skips walking groups; every curve walk is bound-pruned; vanilla groups are cut only in DissolveGroup; LocationVisitor written only in ${lunchOwner})`);
+            `every release resets the walker; every placement leaves its old lane; every seat clears Disembarking and skips walking groups; every curve walk is bound-pruned; vanilla groups are cut only in DissolveGroup; LocationVisitor written only in ${lunchOwner}; no custody call in the hazard files)`);

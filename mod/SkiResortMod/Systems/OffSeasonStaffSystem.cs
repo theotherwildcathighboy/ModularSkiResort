@@ -218,6 +218,8 @@ namespace SkiResortMod.Systems
                 Entity b = m_Buildings[i];
                 if (!EntityManager.Exists(b) || EntityManager.HasComponent<Deleted>(b) || EntityManager.HasComponent<Temp>(b))
                     continue;
+                if (!DestroyedRules.Stands(true, EntityManager.HasComponent<Destroyed>(b)))
+                    continue;   // 1.1 T354a (call 1 = B): no staff target on a ruin (vanilla owns a destroyed building)
                 if (OffSeasonRules.HoldsLodgeWrite(AwaitsFirstObservation(m_Signs[i]), m_ObservedThisPoll.Contains(m_Signs[i])))
                     continue;   // its area's state after this load is not known yet, or this poll took it (the carried sums predate it): keep the saved staff
                 if (!EntityManager.TryGetComponent(b, out PrefabRef pr) || !IsSeasonal(pr.m_Prefab, out string name))

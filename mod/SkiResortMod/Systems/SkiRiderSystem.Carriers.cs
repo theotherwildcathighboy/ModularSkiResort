@@ -92,7 +92,7 @@ namespace SkiResortMod.Systems
         {
             bool known = bottom != Entity.Null && m_BaseLoop.ContainsKey(bottom);
             bool day = m_OnCarrier.TryGetValue(creature, out CarrierDay d) && d.Day;
-            return SkiLiftDayRules.CarrierLapAtBottom(known, known && AcceptsRiders(bottom), day, day && Live(d.Lodge));
+            return SkiLiftDayRules.CarrierLapAtBottom(known, known && AcceptsRiders(bottom), day, day && LodgeStands(d.Lodge));   // 1.1 T354a: + not destroyed
         }
 
         /// <summary>Puts a skier from its ski carrier into the line of <paramref name="baseStation"/>'s lift (one Set onto the line anchor,

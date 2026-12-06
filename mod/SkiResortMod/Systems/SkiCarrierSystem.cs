@@ -1208,6 +1208,36 @@ namespace SkiResortMod.Systems
             return list;
         }
 
+        /// <summary>1.1 T354a: CandidatesAt's test without the open filter: <paramref name="all"/> runs a skier could start from this top
+        /// station whatever their state, <paramref name="open"/> of them open. Main thread, at a graph build only (HazardRules.TopBlocksBoarding).</summary>
+        private void CountAtTop(Entity topStation, out int all, out int open)
+        {
+            all = open = 0;
+            if (!Live(topStation) || !EntityManager.HasComponent<Transform>(topStation))
+                return;
+            float3 top = EntityManager.GetComponentData<Transform>(topStation).m_Position;
+            TerrainHeightData heights = m_Terrain.GetHeightData();
+            foreach (Spine sp in m_Spines)
+            {
+                if (sp.U.Pos == null || sp.Slice < 0)
+                    continue;
+                float s = SkiCarrierRules.NearestArc(ref sp.U, top.xz, out float d);
+                if (d > SkiCarrierRules.GlideMaxM || sp.Length - s < SkiCarrierRules.MinRunM)
+                    continue;
+                if (sp.Owner.Source == SourceBowl && s > BowlTopBandShare * sp.Length)
+                    continue;
+                if (heights.isCreated)
+                {
+                    sp.U.Sample(s, out float2 p, out _, out _);
+                    if (TerrainUtils.SampleHeight(ref heights, new float3(p.x, 0f, p.y)) > top.y + EntryAboveStationM)
+                        continue;
+                }
+                all++;
+                if (sp.Owner.Open)
+                    open++;
+            }
+        }
+
         private uint HashOf(Entity creature)
         {
             EntityManager em = EntityManager;

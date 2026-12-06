@@ -568,7 +568,7 @@ namespace SkiResortMod.Systems
             uint ride = 0u;
             if (m_Riders != null)
             {
-                playerClosed = m_Riders.IsPlayerClosed(baseStation) || m_Riders.IsPlayerClosed(top);
+                playerClosed = m_Riders.IsLiftClosedForRiders(baseStation, top);   // 1.1 T354a: + top blocked, destroyed
                 service = m_Riders.ServiceOf(baseStation);
                 ride = m_Riders.RideFramesAtBase(baseStation);
             }

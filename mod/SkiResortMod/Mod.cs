@@ -295,6 +295,10 @@ namespace SkiResortMod
             // (Modification4B) and ticket (GameSimulation) systems at the event; its own pass (interval 512) only rolls the day at 05:00, re-reads
             // the attraction model's lift views and runs the event detectors. Pause stops it. The Editor never arms it.
             updateSystem.UpdateAt<SkiResortDaySystem>(SystemUpdatePhase.GameSimulation);
+            // 1.1 T354a: mountain hazards (avalanche danger, patrol coverage, morning control, risk closures). After SkiDaySystem: it reads that
+            // system's year climate table (TryHazardClimate) of the same frame. Main thread, interval 256, one full pass per game hour; its
+            // closures reach skiers through TrailRunSource / the catalog (UIUpdate) and the carrier graph (Modification4B) on later frames.
+            updateSystem.UpdateAfter<SkiHazardSystem, SkiDaySystem>(SystemUpdatePhase.GameSimulation);
             // 1.1 T321: the ski areas' vanilla chirps. The ledger offers its events (SkiResortDaySystem.AddEvent). This system applies the rate
             // rules and enqueues into CreateChirpSystem's queue on the main thread (GetQueue, then Complete; CreateChirpSystem.cs:456-466).
             // Not anchored: a chirp one pass late is fine. It adds the chirp prefabs and accounts in OnGamePreload, so saved chirps find them.
