@@ -27,6 +27,7 @@ import type { LiftRiderCount, LiftRidersState, LiftRow, RiderRow } from "../bind
 import { useT } from "../l10n";
 import type { Translate } from "../l10n";
 import { HUB_FMT, HUB_LOC, RIDER_STATE_TEXT, SKIER_LEVEL, riderStateEntry } from "./hubText";
+import { LIFT_WHY_WORDS, liftWhyIndex } from "./hubRules";
 import { BandMarker, InfoLine, LocText, Num, StableWidth, Tip, TipLines, cx, numArg } from "./parts";
 import { ToggleAct } from "./QuickRunsControls";
 import styles from "./hub.module.scss";
@@ -79,7 +80,7 @@ export function LiftRiderRows({ row, riders }: { row: LiftRow; riders: LiftRider
   const words = useMemo(() => RIDER_STATE_TEXT.map((e) => t(e)), [t]);
   const serviceWords = useMemo(() => [t(HUB_LOC.liftServiceClosing), t(HUB_LOC.liftServiceClosed)], [t]);
   // 1.1 T354c (contract 88): the reason beside the word. The player's own Close says itself in its check box: no reason.
-  const whyWords = useMemo(() => [HUB_LOC.liftWhyNoTrail, HUB_LOC.liftWhyDestroyed, HUB_LOC.liftWhyDebris, HUB_LOC.liftWhyOpening, HUB_LOC.liftWhyStorm].map((e) => t(e)), [t]);
+  const whyWords = useMemo(() => LIFT_WHY_WORDS.map((k) => t(HUB_LOC[k])), [t]);
   const whySamples = useMemo(() => serviceWords.flatMap((w) => whyWords.map((r, i) => (
     <LocText key={w + i} entry={HUB_FMT.liftServiceWhy} args={{ WORD: w, REASON: r }} />))), [serviceWords, whyWords]);
   const c = riderCountOf(riders, row);
@@ -91,9 +92,7 @@ export function LiftRiderRows({ row, riders }: { row: LiftRow; riders: LiftRider
   const long = c.wait === LIFT_WAIT.Long;
   const closing = c.service === LIFT_SERVICE.Closing;
   const serviceWord0 = closing ? serviceWords[0] : c.service === LIFT_SERVICE.Closed ? serviceWords[1] : "";
-  const whyIndex = c.closedWhy === LIFT_CLOSED_WHY.NoTrail ? 0 : c.closedWhy === LIFT_CLOSED_WHY.Destroyed ? 1
-    : c.closedWhy === LIFT_CLOSED_WHY.Debris ? 2 : c.closedWhy === LIFT_CLOSED_WHY.Opening ? 3
-    : c.closedWhy === LIFT_CLOSED_WHY.Storm ? 4 : -1;
+  const whyIndex = liftWhyIndex(c.closedWhy);
   // A ruin reads Closed whatever the service flags say
   const serviceWord = !serviceWord0 && c.closedWhy === LIFT_CLOSED_WHY.Destroyed ? serviceWords[1] : serviceWord0;
   const serviceShown: ReactNode = serviceWord && whyIndex >= 0

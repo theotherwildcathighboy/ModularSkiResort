@@ -2430,6 +2430,17 @@ function run(srcDir) {
           hsc[A + ", hazards maxed"].resortLive[0].patrolCoveragePct, hsc[A].resortLive[0].hazardsOn,
           Object.keys(hsc).filter((k) => /lift clos/.test(k)).length],
         [true, true, true, 100, false, 3]);
+      // r13 batch 5 (T354c x T354e): a storm-held lift reads "Closed: storm". The C# enum copy, the word index, the word, the format,
+      // and LiftRiders.tsx reads both through hubRules (one table, not a second copy).
+      const hubRulesCs = fs.readFileSync(path.join(csDir, "Systems", "HubRules.cs"), "utf8");
+      const hubTextTs = fs.readFileSync(path.join(srcDir, "hub", "hubText.ts"), "utf8");
+      const ridersTsx = fs.readFileSync(path.join(srcDir, "hub", "LiftRiders.tsx"), "utf8");
+      const textOf = (k) => (hubTextTs.match(new RegExp("\\b" + k + ': \\["[^"]+", "([^"]*)"\\]')) || [, null])[1];
+      const why = (cw) => { const i = R.liftWhyIndex(cw); return i < 0 ? null : (textOf("liftServiceWhy") || "").replace("{WORD}", textOf("liftServiceClosed")).replace("{REASON}", textOf(R.LIFT_WHY_WORDS[i])); };
+      eq("T-haz.5 a storm hold reads \"Closed: storm\"; the player's Close and None read no reason; C# LiftClosedWhy copies LIFT_CLOSED_WHY; LiftRiders uses the hubRules table",
+        [/Storm = 6 \}/.test(hubRulesCs) && BIND.LIFT_CLOSED_WHY.Storm === 6, why(BIND.LIFT_CLOSED_WHY.Storm), why(BIND.LIFT_CLOSED_WHY.Debris), why(BIND.LIFT_CLOSED_WHY.NoTrail),
+          why(BIND.LIFT_CLOSED_WHY.Player), why(BIND.LIFT_CLOSED_WHY.None), ridersTsx.includes("liftWhyIndex(c.closedWhy)") && ridersTsx.includes("LIFT_WHY_WORDS.map(")],
+        [true, "Closed: storm", "Closed: avalanche debris", "Closed: no open trail", null, null, true]);
     }
     // the harness data: its road rows keep lodgeParking's order, every row writes every field, no row in an area with no lodge, the empty scenario
     const sc = harnessWin.SkiScenarios;

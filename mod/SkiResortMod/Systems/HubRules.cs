@@ -243,7 +243,7 @@ namespace SkiResortMod.Systems
             if (debris)
                 return LiftClosedWhy.Debris;
             if (storm)
-                return LiftClosedWhy.Storm;   // T354e: a storm hold, a Close lift like the debris close
+                return LiftClosedWhy.Storm;   // T354e: a storm hold (a timed wait for the line, boarding stops; SkiRiderSystem.ClosedWhyOf passes it, r13 batch 5)
             if (player)
                 return LiftClosedWhy.Player;
             if (topBlocked)

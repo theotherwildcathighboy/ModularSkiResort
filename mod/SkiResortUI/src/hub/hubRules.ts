@@ -7,7 +7,7 @@
  */
 import type { Entity } from "cs2/utils";
 import {
-  BUILD_ITEM_IDS, GLADE_LEVEL_MAX, GLADE_LEVEL_MIN, LIFT_STATE, QUICK_REJECT_BUCKETS, VARIETY_BAND, RUN_PROP_SPACING_OFF, LIFT_STATUS, NEXT_STEP, PROBLEM, RESORT_STATUS, RUN_KIND, SEASON_HINT, SKI_DAY_LIMIT, SKI_DAY_STATE,
+  BUILD_ITEM_IDS, GLADE_LEVEL_MAX, GLADE_LEVEL_MIN, LIFT_CLOSED_WHY, LIFT_STATE,QUICK_REJECT_BUCKETS, VARIETY_BAND, RUN_PROP_SPACING_OFF, LIFT_STATUS, NEXT_STEP, PROBLEM, RESORT_STATUS, RUN_KIND, SEASON_HINT, SKI_DAY_LIMIT, SKI_DAY_STATE,
   TICKET_GATE, TRIP_PLANNER_UNKNOWN, entityId, sameEntity,
 } from "../bindings";
 import type {
@@ -1433,6 +1433,16 @@ export const DANGER_WORDS: readonly ("dangerLow" | "dangerModerate" | "dangerCon
 /** The area's danger word index 0..4, or -1 = no Today row (switch off, nothing that can slide, before the first pass). */
 export function dangerShown(l: { hazardsOn: boolean; dangerLevel: number } | null | undefined): number {
   return l && l.hazardsOn && l.dangerLevel >= 0 && l.dangerLevel < DANGER_WORDS.length ? l.dangerLevel : -1;
+}
+
+/** The reason words beside a lift's Closing / Closed (LiftClosedWhy NoTrail, Destroyed, Debris, Opening, Storm): the HUB_LOC key names. */
+export const LIFT_WHY_WORDS: readonly ("liftWhyNoTrail" | "liftWhyDestroyed" | "liftWhyDebris" | "liftWhyOpening" | "liftWhyStorm")[] =
+  ["liftWhyNoTrail", "liftWhyDestroyed", "liftWhyDebris", "liftWhyOpening", "liftWhyStorm"];
+
+/** LiftRiderCount.closedWhy -> the index into LIFT_WHY_WORDS, or -1 = no reason word (None, or the player's own Close: its check box says it). */
+export function liftWhyIndex(closedWhy: number): number {
+  return closedWhy === LIFT_CLOSED_WHY.NoTrail ? 0 : closedWhy === LIFT_CLOSED_WHY.Destroyed ? 1 : closedWhy === LIFT_CLOSED_WHY.Debris ? 2
+    : closedWhy === LIFT_CLOSED_WHY.Opening ? 3 : closedWhy === LIFT_CLOSED_WHY.Storm ? 4 : -1;
 }
 
 /** The Mountain section's coverage row: shown while the switch is on and the system has a share (0..100). -1 = no row. */

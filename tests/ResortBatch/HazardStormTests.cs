@@ -13,6 +13,11 @@
 //   AV-W8  A pinned weather (the table in storm over a quarter of the year) holds nothing; a table with one long storm is cut to one event.
 //   AV-W9  Critique H1: a storm hold is a timed wait: a one-lift resort in a 3-hour storm keeps its line (WaitsForOpening), counts for the ski day,
 //          stops boarding and the loop; a real close (the player's, a destroyed station, debris, a real top block) is not a wait.
+//   AV-W10 r13 batch 5 seams (T354c x T354e x T354d): the hub reason of a storm-held lift is Storm (after a ruin and debris, before the
+//          player's Close: pure, HubRules.LiftClosedWhyOf); ClosedWhyOf passes ReadClose's storm (no seam stub left); the two storm event
+//          lines each raise their ledger kind (NoteStormEvent true at "stopped: storm", false at "open again: storm over"); NoteStormEvent
+//          maps held to StormStop / StormOver (kinds 16 / 17); the powder rush line raises PowderRush (kind 10) with the line length and the
+//          base station, only at RushLineMark or more.
 using System;
 using System.Globalization;
 using System.IO;
@@ -40,6 +45,7 @@ namespace ResortBatch
             Pinned();
             Wait();
             Sources();
+            Seams();
         }
 
         private static void Levels()
@@ -209,6 +215,40 @@ namespace ResortBatch
             Check(!s.Contains("Custody") && !s.Contains("ReleaseRider") && !s.Contains("Teleport"), "AV-W7", "the storm file calls no custody API");
             Check(File.ReadAllText(rib).Contains("TrailRibbonRules.Lay(shape, at => TrailRibbonRules.SegmentAt(segs, stepM, at), keep, seed, debris)"), "AV-W7", "the ribbon passes the debris span to Lay");
             Check(File.ReadAllText(set).Contains("public bool StormHolds") && File.ReadAllText(loc).Contains("nameof(SkiResortSettings.StormHolds)"), "AV-W7", "the Storm holds option and its locale exist");
+        }
+
+        private static void Seams()
+        {
+            Check(HubRules.LiftClosedWhyOf(false, false, false, false, false, true) == LiftClosedWhy.Storm, "AV-W10", "a storm hold alone reads Storm");
+            Check(HubRules.LiftClosedWhyOf(true, true, true, false, false, true) == LiftClosedWhy.Storm && HubRules.LiftClosedWhyOf(false, false, false, true, true, true) == LiftClosedWhy.Destroyed &&
+                  HubRules.LiftClosedWhyOf(false, false, false, false, true, true) == LiftClosedWhy.Debris, "AV-W10", "Storm after a ruin and debris, before the player's Close and a top block");
+            Check((int)SkiDayEventKind.PowderRush == 10 && (int)SkiDayEventKind.StormStop == 16 && (int)SkiDayEventKind.StormOver == 17, "AV-W10", "the ledger kinds 10 / 16 / 17");
+            string day = Path.Combine(SystemsDir, "SkiRiderSystem.Day.cs"), storm = Path.Combine(SystemsDir, "SkiHazardSystem.Storm.cs");
+            string hz = Path.Combine(SystemsDir, "SkiHazardSystem.cs"), led = Path.Combine(SystemsDir, "SkiResortDaySystem.cs");
+            if (!Check(File.Exists(day) && File.Exists(storm) && File.Exists(hz) && File.Exists(led), "AV-W10", "no source files (run from the repo root)"))
+                return;
+            // whitespace collapsed to one space, comments kept: the checks read statement order, not layout
+            string d = Flat(File.ReadAllText(day)), s = Flat(File.ReadAllText(storm)), h = Flat(File.ReadAllText(hz)), l = Flat(File.ReadAllText(led));
+            Check(!d.Contains("StormHeldSeam") && d.Contains("ReadClose(baseStation, top, out bool player, out bool debris, out bool storm, out bool baseDestroyed, out bool topDestroyed); " +
+                "return HubRules.LiftClosedWhyOf(player, m_TopBlocked.Contains(baseStation), m_TopWaits.Contains(baseStation), baseDestroyed || topDestroyed, debris, storm);"),
+                "AV-W10", "ClosedWhyOf passes ReadClose's storm to LiftClosedWhyOf; no seam stub left");
+            Check(s.Contains("stopped: storm (level {m_StormLevel})\"); NoteStormEvent(b, true);") && s.Contains("open again: storm over\"); NoteStormEvent(b, false);") &&
+                  Count(s, "NoteStormEvent(") == 2, "AV-W10", "each storm event line raises its ledger event, once");
+            Check(h.Contains("held ? SkiDayEventKind.StormStop : SkiDayEventKind.StormOver"), "AV-W10", "NoteStormEvent maps held to StormStop, else StormOver");
+            int guard = l.IndexOf("if (best < SkiDayRules.RushLineMark) return;", StringComparison.Ordinal);
+            int note = l.IndexOf("NoteHazardEvent(Entity.Null, SkiDayEventKind.PowderRush, at, best);", StringComparison.Ordinal);
+            Check(guard >= 0 && note > guard && note - guard < 400 && Count(l, "SkiDayEventKind.PowderRush") == 1, "AV-W10",
+                "the rush line raises PowderRush (count = the line, subject = the base station) at RushLineMark or more, once");
+        }
+
+        private static string Flat(string text) => System.Text.RegularExpressions.Regex.Replace(text, @"\s+", " ");
+
+        private static int Count(string text, string what)
+        {
+            int n = 0;
+            for (int i = text.IndexOf(what, StringComparison.Ordinal); i >= 0; i = text.IndexOf(what, i + what.Length, StringComparison.Ordinal))
+                n++;
+            return n;
         }
     }
 }

@@ -731,8 +731,8 @@ namespace SkiResortMod.Systems
                     area.PowderToday = true;
                     AddEvent(sign, area, SkiDayEventKind.Powder, minute, KeyOf(sign));
                 }
-                // 1.1 T354d: the powder-day rush line, once a day at the first pass from 08:30 (a log line only: the ledger kind comes with
-                // the hub round). The longest line at a base station of this area, when it holds RushLineMark or more.
+                // 1.1 T354d: the powder-day rush line, once a day at the first pass from 08:30 (a log line and, since r13 batch 5, the ledger
+                // kind 10 PowderRush of T354c). The longest line at a base station of this area, when it holds RushLineMark or more.
                 if (!area.RushChecked && hour >= SkiDayRules.RushEventHour)
                 {
                     area.RushChecked = true;
@@ -744,7 +744,8 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>1.1 T354d: "Day [rush] Powder rush: N in line at ...": the longest line at one of the area's base stations, at the
-        /// first pass from 08:30 on a powder day, when it holds SkiDayRules.RushLineMark or more. Main thread, once per area and day.</summary>
+        /// first pass from 08:30 on a powder day, when it holds SkiDayRules.RushLineMark or more. Main thread, once per area and day.
+        /// r13 batch 5: the same line is the Today event PowderRush (ledger kind 10: Count = skiers in line, Subject = the base station).</summary>
         private void LogPowderRush(Entity sign, int minute)
         {
             SkiRiderSystem riders = World.GetExistingSystemManaged<SkiRiderSystem>();
@@ -763,9 +764,11 @@ namespace SkiResortMod.Systems
                     at = kv.Key;
                 }
             }
-            if (best >= SkiDayRules.RushLineMark)
-                Mod.Log.Info(FormattableString.Invariant(
-                    $"Day [rush] Powder rush: {best} in line at base station {at.Index}:{at.Version} of area {sign.Index}:{sign.Version} ({minute / 60:D2}:{minute % 60:D2})"));
+            if (best < SkiDayRules.RushLineMark)
+                return;
+            Mod.Log.Info(FormattableString.Invariant(
+                $"Day [rush] Powder rush: {best} in line at base station {at.Index}:{at.Version} of area {sign.Index}:{sign.Version} ({minute / 60:D2}:{minute % 60:D2})"));
+            NoteHazardEvent(Entity.Null, SkiDayEventKind.PowderRush, at, best);   // r13 batch 5: T354c's ledger kind 10 (Null: the station's area; queued like a hook event)
         }
 
         /// <summary>Once per in-game hour and after a roll: "groomed last night" (groom stamps since yesterday's close, the groomed-kind trails)

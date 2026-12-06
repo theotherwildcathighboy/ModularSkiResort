@@ -166,6 +166,7 @@ namespace SkiResortMod.Systems
                 {
                     m_Riders.NoteLiftService(b, "storm over, lift opens again");
                     Mod.Log.Info($"Hazard [event] \"{LiftName(b)}\" open again: storm over");
+                    NoteStormEvent(b, false);   // r13 batch 5: the hub ledger kind 17 (T354c)
                 }
             }
             foreach (Entity b in m_StormNext)
@@ -175,6 +176,7 @@ namespace SkiResortMod.Systems
                 m_StormStops++;
                 m_Riders.NoteLiftService(b, $"storm hold (level {m_StormLevel}): the line waits");
                 Mod.Log.Info($"Hazard [event] \"{LiftName(b)}\" stopped: storm (level {m_StormLevel})");
+                NoteStormEvent(b, true);   // r13 batch 5: the hub ledger kind 16 (T354c)
             }
         }
 
