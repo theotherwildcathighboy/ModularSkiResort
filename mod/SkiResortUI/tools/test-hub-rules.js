@@ -1118,9 +1118,9 @@ function run(srcDir) {
       "areaNameOpen", "buildTileActive", "buildTileLocked", "buttonOn", "fitText", "foldRow", "foldRowLast", "foldRowOpen", "hiddenKeepSpace", "histSeg",
       "histSegNext", "infoHeader", "lodgeRow", "mergeAction", "monthNow", "monthRise", "monthSale", "monthWinter", "overlayItemOn", "pagerButtonOff", "pagerButtonText", "pickerChipOn", "planRow", "planRowOff",
       "problemClickable", "problemDim", "problemMoreButton", "problemMoreOn", "rowTrashArmed", "segButtonNext", "tabButtonOn", "tileOn",
-      "mapLabel", "toolButtonOn", "toolButtonOff", "tileWide", "tileNarrow",
+      "mapLabel", "mapLabelDisc", "toolButtonOn", "toolButtonOff", "tileWide", "tileNarrow",
       // 1.1 panorama P1: the panorama names sit at painted positions and take their height from their text, like the map chips
-      "panoName", "panoLift",
+      "panoName", "panoLift", "panoDisc",
       // 1.1 T352d: a name set along its line is a box of turned glyph spans at painted positions; the glyphs size it, never a control height
       "panoAlong",
       // 1.1 panorama P3a (T348): the view chips are .pickerChip (its height); these place them in their row
@@ -2114,6 +2114,64 @@ function run(srcDir) {
         [prop("mapStatRow", "height"), prop("mapStatRow", "flex-wrap"), prop("mapStatLabel", "opacity"), prop("mapStatLabel", "color")],
         ["3em", "nowrap", null, "var(--hubMapLabelDim)"]);
     }
+    // T-r14 (r14/map-fixes3, test slot 8 FAIL 3): at text scale 1.5 a numbered trail whose "N Name" label finds no spot keeps its number in a
+    // disc ON its line (the legend lists "N Name"); trails rank above cat tracks for label room; the disc never takes a name's room.
+    {
+      const fs15 = 24.9 / 12;   // the chip scale at text scale 1.5 (xsFontRem: 24.9 rem, TrailMap.tsx fs)
+      const trailC = (i, name, pts, prio) => {
+        const [x, y] = TM.labelAnchor(pts, false);
+        const w = TM.labelWidthU(name.length, true, fs15), lineU = TM.labelLineU(fs15);
+        return { x, y, chars: name.length, prio, alt: TM.labelSpots(pts, [0.5, 0.35, 0.65], w, lineU), lead: TM.labelLeadSpots(pts, [0.5, 0.3, 0.7], w, lineU),
+          mark: true, line: i, disc: { chars: String(i + 1).length, spots: TM.discSpots(pts) } };
+      };
+      // nine numbered trails in a column band (every label is about 600 units wide at 1.5: nothing else fits beside the first)
+      const ns = ["Lower Chickadee", "First Time", "Sawmill", "Lower Highland Way", "Gully Washer", "Mountain Goat", "Promenade", "Steep Gullies", "Upper Village Way"];
+      const spines = ns.map((_, i) => [80 + i * 100, 100, 100 + i * 100, 500, 80 + i * 100, 900]);
+      const cs = ns.map((n, i) => trailC(i, `${i + 1} ${n}`, spines[i], TM.labelPriority("trail", TM.polyLength(spines[i]))));
+      const got = TM.placeLabels(cs, [], fs15, spines);
+      const named = got.filter((k) => !k.disc), discs = got.filter((k) => k.disc);
+      eq("T-r14.1 text scale 1.5, nine numbered trails: every one keeps a label or a disc, at least one is a disc, none is lost",
+        [got.length, discs.length >= 1, named.length + discs.length], [9, true, 9]);
+      const boxes = got.map((k) => ({ x: k.x, y: k.y, w: k.w, h: TM.labelLineU(fs15) }));
+      let overlap = 0;
+      for (let a = 0; a < boxes.length; a++) for (let b = a + 1; b < boxes.length; b++)
+        if (boxes[a].x < boxes[b].x + boxes[b].w && boxes[b].x < boxes[a].x + boxes[a].w && boxes[a].y < boxes[b].y + boxes[b].h && boxes[b].y < boxes[a].y + boxes[a].h) overlap++;
+      eq("T-r14.2 no label or disc box overlaps another", overlap, 0);
+      eq("T-r14.3 a disc is as wide as discWidthU (a circle for one digit, wider for more)",
+        [discs.every((k) => k.w === TM.discWidthU(String(k.i + 1).length, fs15)), TM.discWidthU(1, fs15) === TM.labelLineU(fs15), TM.discWidthU(3, 1) > TM.discWidthU(1, 1)], [true, true, true]);
+      // a disc on a lone numbered trail with a name too wide for any spot: the name drops, the disc stays on the line; numbers off (no disc spec) drops it
+      const sides = [{ x: 0, y: 0, w: 300, h: 1000 }, { x: 700, y: 0, w: 300, h: 1000 }];   // only a 400 unit lane stays free: no 60 character name fits
+      const wide = (disc) => ({ x: 500, y: 500, chars: 60, prio: 1, line: 0, mark: true, disc });
+      const lone = TM.placeLabels([wide({ chars: 1, spots: TM.discSpots([500, 100, 500, 900]) })], sides, 1, [[500, 100, 500, 900]]);
+      const noNum = TM.placeLabels([wide(undefined)], sides, 1, [[500, 100, 500, 900]]);
+      eq("T-r14.4 a name too wide for the map falls back to its disc on the line; with no disc spec it drops",
+        [lone.length, lone[0] && lone[0].disc === true, lone[0] && Math.round(lone[0].x + lone[0].w / 2), noNum.length], [1, true, 500, 0]);
+      // a disc never takes a name's room: the long names place first, the discs take what is left
+      const one = TM.placeLabels([{ x: 500, y: 500, chars: 8, prio: 5, mark: true, line: 0 },
+        { x: 500, y: 500, chars: 60, prio: 1, line: 1, mark: true, disc: { chars: 1, spots: [[500, 500]] } }], [], 1, [[500, 100, 500, 900], [300, 500, 700, 500]]);
+      eq("T-r14.5 the name that fits is placed first; a disc needs a free spot of its own", [one.filter((k) => !k.disc).map((k) => k.i), one.filter((k) => k.disc).length], [[0], 0]);
+      eq("T-r14.6 cat tracks rank below every trail (a long cat track under a short trail), above spot heights",
+        [TM.labelPriority("cat", 900) < TM.labelPriority("trail", 40), TM.labelPriority("cat", 900) < TM.labelPriority("trail", 40, true), TM.labelPriority("cat", 900) > TM.labelPriority("spot", 0), TM.labelPriority("lift", 5) > TM.labelPriority("trail", 900)],
+        [true, true, true, true]);
+      // the panorama: a numbered trail whose name finds no room keeps its number in a plate on its line
+      const tri2 = (pts, f) => pts.flatMap(([x, y]) => [x, y, f]);
+      const pl = (name, number, a, b, n = 21) => ({ kind: 0, name, number, pts: tri2(Array.from({ length: n }, (_, i) => [a[0] + ((b[0] - a[0]) * i) / (n - 1), a[1] + ((b[1] - a[1]) * i) / (n - 1)]), 3) });
+      const tight = TM.panoLabels([pl("12 Mountain Goat Gully Washer Run", 12, [500, 100], [500, 160]), pl("Cat Track", 0, [100, 800], [900, 800])], []);
+      const plate = tight.find((k) => k.i === 0);
+      eq("T-r14.7 panorama: a trail too short for its label keeps the number in a plate on its line; the unnumbered line is named as before",
+        [!!plate, plate && plate.disc, plate && Math.round(plate.x), tight.some((k) => k.i === 1 && k.kind === "trail")], [true, 12, 500, true]);
+      eq("T-r14.8 panoDiscNumber: only a label that carries its number as a prefix",
+        [TM.panoDiscNumber({ name: "12 Falcon Plunge", number: 12 }), TM.panoDiscNumber({ name: "Trail 2", number: 2 }), TM.panoDiscNumber({ name: "Falcon Plunge", number: 12 }), TM.panoDiscNumber({ name: "12 ", number: 12 }), TM.panoDiscNumber({ name: "5 A", number: 0 })],
+        [12, 0, 0, 0, 0]);
+      // source gates: a disc only while Options "Trail numbers" is on; the legend lists them; the Save as picture label clips and shrinks with room on its right
+      const mapSrc = fs.readFileSync(path.join(srcDir, "hub", "TrailMap.tsx"), "utf8");
+      eq("T-r14.9 the Plan's disc needs the switch (numbersOn), a number and a spine; the legend gets the disc rows",
+        [/const discOn = \(r: TrailMapTrail\): boolean => !!map\.numbersOn && r\.number >= 1 && !!r\.name && isSpine\(r\.trailKind, r\.loop\)/.test(mapSrc), /discs: discRows/.test(mapSrc), /map\.numbersOn\]\);/.test(mapSrc)],
+        [true, true, true]);
+      const exportCss = scssClean.match(/\n\.mapExportLabel\s*\{([^}]*)\}/);
+      eq("T-r14.10 the Save as picture label is its own box: fitText (clips, shrinks) with 4 rem or more of room on its right",
+        [/mapExportLabel, styles\.fitText\)\}>\{t\(HUB_LOC\.mapExport\)\}/.test(mapSrc), !!exportCss && Number((exportCss[1].match(/padding-right:\s*([0-9.]+)rem/) || [0, 0])[1]) >= 4], [true, true]);
+    }
     // T-pano (1.1 panorama P1, contract 78): the text layer over the painted panorama (trailMapRules panoLabels).
     const tri = (pts, f) => pts.flatMap(([x, y], i) => [x, y, typeof f === "function" ? f(i) : f]);
     eq("T-pano.1 windows: runs of points holding every mask bit, two points at least",
@@ -2310,8 +2368,22 @@ function run(srcDir) {
       [plainP.length, !!pl && pl.angle, !!pl && pl.glyphs.every((g) => g.angle === 0), !!pl && pl.glyphs.map((g) => g.c).join(""),
         !!pl && !(pl.y - pl.h / 2 < 500 && pl.y + pl.h / 2 > 498 && pl.x - pl.w / 2 < 520 && pl.x + pl.w / 2 > 480), !!pl && Math.abs(pl.y - 499) < pl.h * 2.5],
       [1, 0, true, "LAFAYETTE STREET", true, true]);
-    eq("T-pano.25 the tag run and the plain label's rings equal C# (PanoramaRoads TagRunU, PosterPaint PlainRings)",
-      [num(roadsCs, "TagRunU"), num(paintCs, "PlainRings")], [TM.PANO_TAG_RUN_U, TM.PANO_PLAIN_RINGS]);
+    eq("T-pano.25 the tag run and the plain label's rings and shifts equal C# (PanoramaRoads TagRunU, PosterPaint PlainRings, PlainShifts, PlainShiftH)",
+      [num(roadsCs, "TagRunU"), num(paintCs, "PlainRings"), num(paintCs, "PlainShifts"), num(paintCs, "PlainShiftH")],
+      [TM.PANO_TAG_RUN_U, TM.PANO_PLAIN_RINGS, TM.PANO_PLAIN_SHIFTS, TM.PANO_PLAIN_SHIFT_H]);
+    // r14 (test slot 8: Lafayette Street unnamed): a roof beside the road's two ends no longer drops the plain label; it slides along the road
+    {
+      const road = { ...line(2, "Lafayette Street", [500, 440], [500, 560], 1, 2), band: TM.PANO_ROAD_ACCESS };
+      const bx = (x0, y0, x1, y1, idx) => ({ kind: 3, name: "", index: idx, pts: [x0, y0, 3, x1, y0, 3, x1, y1, 3, x0, y1, 3] });
+      // a roof wall on the left side the whole way; on the right a roof at each end and an 80 unit gap in the middle (no vertex there)
+      const left = bx(150, 200, 495, 800, 1);
+      const gap = [left, bx(505, 200, 800, 460, 2), bx(505, 540, 800, 800, 3)];
+      const shut = [left, bx(505, 200, 800, 800, 2)];
+      const some = TM.panoLabels([road, ...gap], [], [], [], TM.PANO_ROAD_NAMES).filter((k) => k.kind === "road");
+      const none = TM.panoLabels([road, ...shut], [], [], [], TM.PANO_ROAD_NAMES).filter((k) => k.kind === "road");
+      eq("T-pano.26 the plain label slides along the road into a gap between roofs no vertex touches (a shut wall: dropped)",
+        [some.length, !!some[0] && Math.abs(some[0].y - 500) <= 25, none.length], [1, true, 0]);
+    }
     eq("T-pano.19 the glyph and tag sizes in the CSS equal the placer's (a trail name along its line, a road name, a highway tag)",
       [remOf("panoGlyphTrail"), remOf("panoGlyphRoad"), remOf("panoTag")], [TM.PANO_NAME_REM, TM.PANO_ROAD_REM, TM.PANO_TAG_REM]);
   }

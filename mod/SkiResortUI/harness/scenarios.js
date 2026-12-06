@@ -882,6 +882,13 @@
   window.SkiScenarios["Trail map open, crowded summit, Ash Flat (runs, lifts, problems)"] = Object.assign({}, base, { hubOpen: true, resorts,
     resortLive: [live, live2], selectedResort: SIGN, runs, runLive, lifts, problems, history, build: buildItems({ built: ["school"] }),
     mergeCard: Object.assign({}, mergeCard, { shown: false }), trailMap: trailMapCrowd });
+  // r14 (test slot 8): Options "Trail numbers" off (the Plan labels the names alone), on the Ash Flat map and on the crowded summit
+  window.SkiScenarios["Trail map open, numbers off, Ash Flat (runs, lifts, problems)"] = Object.assign({}, base, { hubOpen: true, resorts,
+    resortLive: [live, live2], selectedResort: SIGN, runs, runLive, lifts, problems, history, build: buildItems({ built: ["school"] }),
+    mergeCard: Object.assign({}, mergeCard, { shown: false }), trailMap: Object.assign({}, trailMapOpen, { numbersOn: false }) });
+  window.SkiScenarios["Trail map open, crowded summit, numbers off, Ash Flat (runs, lifts, problems)"] = Object.assign({}, base, { hubOpen: true, resorts,
+    resortLive: [live, live2], selectedResort: SIGN, runs, runLive, lifts, problems, history, build: buildItems({ built: ["school"] }),
+    mergeCard: Object.assign({}, mergeCard, { shown: false }), trailMap: Object.assign({}, trailMapCrowd, { numbersOn: false }) });
   // Contract 78 (1.1 panorama P1): the painted panorama. The harness shows a PanoramaBatch build of the Ash Flat fixture (half size) and
   // its overlay (panorama-ashflat.js, written by tests/PanoramaBatch --harness); the elevations sit on this box's 1,400 m ground.
   window.SkiPanoramaView = () => {

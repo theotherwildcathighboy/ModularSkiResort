@@ -478,6 +478,23 @@ namespace PanoramaBatch
             check(Run(new double[] { 0, 9, 9, 9 }) == 2, "XR", "growth on three in a row: a warning on the second and the third");
             check(Run(new double[] { 0, 9, 0, 9, 0, 9 }) == 0, "XR", "growth on every other export: never two in a row, no warning");
             check(Run(new double[] { 0, 8, 8 }) == 0, "XR", "growth at the limit (8 MB) is no growth");
+            // r14 (test slot 8): the guard measures the rise above the highest earlier end, so a trim and re-reserve never warns, a climb does
+            long mb = 1048576L;
+            int RunEnds(long[] endsMb)
+            {
+                int streak = 0, warns = 0;
+                long high = 0;
+                for (int i = 0; i < endsMb.Length; i++)
+                {
+                    streak = PosterRules.ReserveStreak(i + 1, PosterRules.ReserveRiseMb(endsMb[i] * mb, high), streak, 8.0);
+                    high = Math.Max(high, endsMb[i] * mb);
+                    if (PosterRules.ReserveWarn(streak))
+                        warns++;
+                }
+                return warns;
+            }
+            check(RunEnds(new long[] { 3659, 3556, 3659, 3659 }) == 0, "XR", "slot 8 ends (3659, 3556, 3659, 3659 MB; +32 over the trigger on three of four): no warning");
+            check(RunEnds(new long[] { 3600, 3620, 3640, 3660 }) == 2, "XR", "a reserve that climbs 20 MB on every export warns from the third (two warnings in four)");
         }
 
         /// <summary>The C# raster of every glyph (PosterPaint's OpPicto: the poster's own drawing) at the given sides, on the poster's paper and
