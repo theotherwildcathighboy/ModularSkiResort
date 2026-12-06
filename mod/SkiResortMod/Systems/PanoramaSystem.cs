@@ -662,6 +662,13 @@ namespace SkiResortMod.Systems
             Revision++;
         }
 
+        protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode)
+        {
+            base.OnGameLoadingComplete(purpose, mode);
+            if (mode.IsGame())
+                ResolveRestroomPrefabs();   // T353b: the restroom line at every load, map opened or not
+        }
+
         protected override void OnDestroy()
         {
             Finish(upload: false);
@@ -1279,8 +1286,8 @@ namespace SkiResortMod.Systems
                 foreach (Entity e in catalog.SignPrefabSet)
                     m_Lodges.Add(e);
             }
-            int restrooms = ReadPlacePrefabs(catalog);   // T353b
-            Mod.Log.Info($"{Tag} prefabs: {m_TreePrefabs.Count()} tree kinds ({conifers} conifer), {m_Lodges.Count()} lodge kinds, {restrooms} restroom kinds");
+            ReadPlacePrefabs(catalog);   // T353b
+            Mod.Log.Info($"{Tag} prefabs: {m_TreePrefabs.Count()} tree kinds ({conifers} conifer), {m_Lodges.Count()} lodge kinds");
         }
 
         /// <summary>The texture and the live:// name, made on the first request. False after a failure (logged once).</summary>

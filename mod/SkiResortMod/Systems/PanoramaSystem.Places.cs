@@ -2,7 +2,7 @@
 // The hub hands the area's own places (our lodges, school, patrol huts, depot: PanoramaPlaces records) and the base anchor (RequestPlaces).
 // One Burst job (PlacesScanJob, on this system's Dependency, as the snapshot) then finds the vanilla places near them:
 //   - buildings in the static search tree inside PanoramaPlaces.ScanBox: a Hospital (Medical), a renter with LodgingProvider (Lodging), a
-//     restroom prefab (Restroom: the Park Adventures DLC names, resolved once per load; none without the DLC, no error, no extra line);
+//     restroom prefab (Restroom: the Park Adventures DLC names, resolved once per load with one Info line "found N of 5"; none without the DLC, no error);
 //     our own prefabs (the catalog's sets) are skipped,
 //   - passenger transit stops (TransportStop with the prefab's TransportStopData: Bus, or Train / Tram / Subway as Train), deduped within
 //     PanoramaPlaces.StopDedupeM,
@@ -10,6 +10,8 @@
 // The result (ScannedPlaces, PlacesRevision) feeds the Plan's rows and the panorama's input (the hub adds it with AddPlace). The scan runs
 // when the request changes and every PlacesRefreshFrames while the map asks (KeepPlaces), never per frame; a job scheduled in one frame is
 // read in a later one (no wait). The layout guard switches this system off with its other jobs: then there is no scan and no vanilla place.
+// Cost: one "[cost] places scan" line, the first scan of each load always, every later scan with Measurement diagnostics on (main-thread
+// schedule and read ms, records in and kept, and how long until the job was seen done: it shares the system's Dependency).
 // Never saved: nothing here reads or writes save data.
 
 using System;
@@ -39,9 +41,13 @@ namespace SkiResortMod.Systems
         private EntityQuery m_StopQuery;
         private NativeList<float> m_PlaceBuf;
         private JobHandle m_PlaceHandle;
-        private bool m_PlaceInFlight, m_PlaceDirty, m_PlaceRequested, m_PlacesOff;
+        private bool m_PlaceInFlight, m_PlaceDirty, m_PlaceRequested, m_PlacesOff, m_RestroomsRead;
         private int m_PlaceFrame = int.MinValue, m_PlaceAlive = int.MinValue, m_PlaceResortCount;
         private long m_PlaceHash, m_PlaceFlightHash, m_ScannedHash;
+        // the [cost] line: scans this load, the schedule stamp, its main-thread ms, and the frame it was scheduled in
+        private int m_PlaceScans, m_PlaceSchedFrame;
+        private long m_PlaceSchedAt;
+        private double m_PlaceSchedMs;
         private float4 m_PlaceBase;
         private readonly List<float> m_PlaceReq = new List<float>();
 
@@ -65,15 +71,12 @@ namespace SkiResortMod.Systems
             IJobExtensions.EarlyJobInit<PlacesScanJob>();
         }
 
-        /// <summary>The restroom prefabs that loaded (name set + the Amenities check) and our own prefabs (skipped by the scan). Returns the
-        /// restroom count. Once per load (ReadPrefabs).</summary>
-        private int ReadPlacePrefabs(SkiPrefabCatalogSystem catalog)
+        /// <summary>Our own prefabs (skipped by the scan) and, if the load did not resolve them yet, the restroom prefabs. Once per load
+        /// (ReadPrefabs).</summary>
+        private void ReadPlacePrefabs(SkiPrefabCatalogSystem catalog)
         {
-            if (!m_Restrooms.IsCreated)
-                m_Restrooms = new NativeParallelHashSet<Entity>(8, Allocator.Persistent);
             if (!m_OurPrefabs.IsCreated)
                 m_OurPrefabs = new NativeParallelHashSet<Entity>(64, Allocator.Persistent);
-            m_Restrooms.Clear();
             m_OurPrefabs.Clear();
             if (catalog != null)
             {
@@ -83,8 +86,22 @@ namespace SkiResortMod.Systems
                         foreach (Entity e in set)
                             m_OurPrefabs.Add(e);
             }
-            // Park Adventures DLC: absent = TryGetPrefab false for each name, an empty set, no Restroom bit ever; no log line of its own
-            return PanoramaPlaces.ResolveRestrooms(name =>
+            if (!m_RestroomsRead)
+                ResolveRestroomPrefabs();
+        }
+
+        /// <summary>The restroom prefabs that loaded (name set + the Amenities check), with one Info line every load: "found N of 5". N = 0 is
+        /// the normal line without the DLC (no WARN); a renamed DLC prefab shows as a lower N in field logs instead of silently missing
+        /// restrooms. At OnGameLoadingComplete; ReadPlacePrefabs catches a load that skipped it.</summary>
+        private void ResolveRestroomPrefabs()
+        {
+            if (!m_Restrooms.IsCreated)
+                m_Restrooms = new NativeParallelHashSet<Entity>(8, Allocator.Persistent);
+            m_PlaceHandle.Complete();   // a scan in flight reads the set (none at a load; once per load)
+            m_Restrooms.Clear();
+            m_RestroomsRead = true;
+            // Park Adventures DLC: absent = TryGetPrefab false for each name, an empty set, no Restroom bit ever, no error
+            int found = PanoramaPlaces.ResolveRestrooms(name =>
             {
                 // PrefabID name-only: vanilla (Park Adventures DLC building prefabs; absent DLC = no match)
                 if (!m_PrefabSystem.TryGetPrefab(new PrefabID(nameof(BuildingPrefab), name), out PrefabBase p) || p == null)
@@ -95,6 +112,7 @@ namespace SkiResortMod.Systems
                 m_Restrooms.Add(e);
                 return true;
             });
+            Mod.Log.Info($"{Tag} places: restroom prefabs found {found} of {PanoramaPlaces.RestroomPrefabs.Length} (Park Adventures)");
         }
 
         /// <summary>The hub's request: the area's own places (PlaceStride records of KindResort) and the base anchor (x, z, m, w = 1). A changed
@@ -146,6 +164,7 @@ namespace SkiResortMod.Systems
             {
                 if (!m_PlaceHandle.IsCompleted)
                     return;
+                long seenAt = System.Diagnostics.Stopwatch.GetTimestamp();
                 m_PlaceHandle.Complete();
                 m_PlaceInFlight = false;
                 int from = m_PlaceResortCount * PanoramaPlaces.PlaceStride;
@@ -159,12 +178,17 @@ namespace SkiResortMod.Systems
                     m_ScannedHash = m_PlaceFlightHash;
                     PlacesRevision++;
                 }
+                m_PlaceScans++;
+                if (m_PlaceScans == 1 || SkiResortMod.Settings.SkiResortSettings.DiagnosticsOn)
+                    LogPlacesCost(n / PanoramaPlaces.PlaceStride, Ms(seenAt - m_PlaceSchedAt), Ms(System.Diagnostics.Stopwatch.GetTimestamp() - seenAt), frame);
             }
             if (!m_PlaceRequested || (long)frame - m_PlaceAlive > PlacesAliveFrames)
                 return;
             if (!m_PlaceDirty && (long)frame - m_PlaceFrame < PlacesRefreshFrames)
                 return;
             ReadPrefabs();
+            m_PlaceSchedAt = System.Diagnostics.Stopwatch.GetTimestamp();
+            m_PlaceSchedFrame = frame;
             m_PlaceDirty = false;
             m_PlaceFrame = frame;
             m_PlaceFlightHash = m_PlaceHash;
@@ -200,6 +224,17 @@ namespace SkiResortMod.Systems
             Dependency = job;
             m_PlaceHandle = job;
             m_PlaceInFlight = true;
+            m_PlaceSchedMs = Ms(System.Diagnostics.Stopwatch.GetTimestamp() - m_PlaceSchedAt);
+        }
+
+        /// <summary>The places scan's [cost] line (see the header): the first scan of a load always, later ones with Measurement diagnostics.</summary>
+        private void LogPlacesCost(int kept, double untilSeenMs, double readMs, int frame)
+        {
+            int stops = m_StopQuery.CalculateEntityCountWithoutFiltering();
+            Mod.Log.Info(FormattableString.Invariant(
+                $"{Tag} [cost] places scan {m_PlaceScans} of the load: {m_PlaceResortCount} resort place(s) in, {kept} vanilla / transit kept, ") +
+                FormattableString.Invariant($"{stops} transit stop(s) in the city; main thread: schedule {m_PlaceSchedMs:F2} ms, read {readMs:F2} ms; ") +
+                FormattableString.Invariant($"seen done {untilSeenMs:F0} ms over {frame - m_PlaceSchedFrame} frame(s) after the schedule (shares the Dependency)"));
         }
 
         private static bool SameFloats(float[] a, float[] b)
@@ -220,6 +255,8 @@ namespace SkiResortMod.Systems
             m_PlaceRequested = false;
             m_PlaceDirty = false;
             m_PlacesOff = false;
+            m_RestroomsRead = false;   // prefab sets can change between loads
+            m_PlaceScans = 0;
             m_ScannedHash = 0;
             m_PlaceReq.Clear();
             if (ScannedPlaces.Length > 0)
