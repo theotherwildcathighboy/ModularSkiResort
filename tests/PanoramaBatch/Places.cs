@@ -1,10 +1,8 @@
-// Places.cs - 1.1 T353c host side of the place pictograms: a places STUB for the fixtures, the gates PB-badge (badges off every name,
-// line, station and roof; caps; leaders), PT-23 (elevation labels off the painted roofs), PICTO (the glyph table), XR (the export reserve
-// guard's rule) and the C# raster of the glyph sheet.
-// The stub stands in for T353b's places (docs research 1.1 T353B-PLACES-CONTRACT.md: extras.json places[], PanoramaWork.OvPlaces): our
-// buildings by their fixture names (a lodge sells food; the lodges by the base anchor sell tickets; the school, the patrol), the anchor the top
-// of the building's painted box (LineBox); and SYNTHETIC records the fixtures do not hold (two lots by the base lodge, a bus stop, a motel's
-// lodging by name, a restroom by the mid hut on Ash Flat). At the merge the overlay comes from T353b's OvPlaces instead.
+// Places.cs - 1.1 T353c host side of the place pictograms: the gates PB-badge (badges off every name, line, station and roof; caps;
+// leaders; a row on its building's side of every line), PT-23 (elevation labels off the painted roofs), PICTO (the glyph table), XR (the
+// export reserve guard's rule) and the C# raster of the glyph sheet.
+// The places are T353b's (docs research 1.1 T353B-PLACES-CONTRACT.md): the scene's extras.json places[] (world records) painted into
+// PanoramaWork.OvPlaces, as the hub feeds the game's export (r11 batch 3 replaced T353c's stub).
 
 using System;
 using System.Collections.Generic;
@@ -16,118 +14,7 @@ namespace PanoramaBatch
 {
     internal static class Places
     {
-        private struct World
-        {
-            public int Kind, Facts, Building;
-            public float Spaces, DistM;
-            /// <summary>Map units from the building's box: dx from its center, dy from its bottom (a ground record); NaN = the box's top.</summary>
-            public float Dx, Dy;
-        }
-
-        /// <summary>The panel badge side in map units (trailMapRules PICTO_PANEL_REM 16 over 0.52 rem per unit; T353b PanelPictoRem).</summary>
-        private const float PanelSideU = 16f / 0.52f;
-
-        private const int FT = 1 << Pictos.Tickets, FF = 1 << Pictos.Food, FS = 1 << Pictos.School, FA = 1 << Pictos.FirstAid, FR = 1 << Pictos.Restroom,
-            FL = 1 << Pictos.Lodging, FB = 1 << Pictos.Bus;
-
-        /// <summary>The stub's world records (see the file head).</summary>
-        private static List<World> WorldOf(Scene s)
-        {
-            var lifts = HItems<PanoLift>.New();
-            foreach (LiftIn l in s.Lifts)
-                lifts.Add(new PanoLift { Base = l.Base });
-            var bs = HItems<PanoBuilding>.New();
-            foreach (BuildingIn b in s.Buildings)
-                bs.Add(new PanoBuilding { X = b.X, Z = b.Z, W = b.W, D = b.D, H = b.H, AngleDeg = b.AngleDeg, Lodge = b.Kind == "lodge" ? 1 : 0 });
-            bool hasBase = PanoramaRoads.BaseAnchor(ref lifts, ref bs, out float2 baseAt);
-            var w = new List<World>();
-            int baseLodge = -1, midHut = -1;
-            float best = float.MaxValue;
-            for (int i = 0; i < s.Buildings.Count; i++)
-            {
-                BuildingIn b = s.Buildings[i];
-                string n = b.Name ?? "";
-                float d = hasBase ? math.distance(new float2(b.X, b.Z), baseAt) : -1f;
-                int facts = 0, kind = Pictos.KindResort;
-                if (n.Contains("School"))
-                    facts = FS;
-                else if (n.Contains("Patrol"))
-                    facts = FA;
-                else if (n == "Tickets")
-                    facts = FT;
-                else if (n.Contains("Motel"))
-                {
-                    facts = FL;
-                    kind = Pictos.KindVanilla;
-                }
-                else if (b.Kind == "lodge" && !n.Contains("Gate"))
-                {
-                    facts = FF | (d >= 0f && d <= Pictos.BaseRowM ? FT : 0);
-                    if (d >= 0f && d < best)
-                    {
-                        best = d;
-                        baseLodge = i;
-                    }
-                    if (n.Contains("Mid") && midHut < 0)
-                        midHut = i;
-                }
-                if (facts != 0)
-                    w.Add(new World { Kind = kind, Facts = facts, Building = i, DistM = d, Dx = float.NaN, Dy = float.NaN });
-            }
-            if (baseLodge >= 0)
-            {
-                // synthetic: a free lot and a paid lot by the base lodge, a bus stop at its door
-                w.Add(new World { Kind = Pictos.KindParking, Facts = Pictos.FactParking, Spaces = 140, Building = baseLodge, DistM = best, Dx = -60f, Dy = 18f });
-                w.Add(new World { Kind = Pictos.KindParking, Facts = Pictos.FactParking | Pictos.FactPaid, Spaces = 60, Building = baseLodge, DistM = best, Dx = 70f, Dy = 22f });
-                w.Add(new World { Kind = Pictos.KindTransit, Facts = FB, Building = baseLodge, DistM = best, Dx = 8f, Dy = 4f });
-            }
-            if (midHut >= 0 && s.Buildings.Count < 20)
-                w.Add(new World { Kind = Pictos.KindVanilla, Facts = FR, Building = midHut, DistM = 900f, Dx = float.NaN, Dy = float.NaN });   // synthetic restroom in the mid hut (Ash Flat): one row with its food
-            return w;
-        }
-
-        /// <summary>The glyph mask the key names (every stub record, seen or not: the trigger frame's knowledge) and the lot spaces.</summary>
-        public static int KeyMask(Scene s, out int lotSpaces)
-        {
-            int mask = 0;
-            lotSpaces = 0;
-            foreach (World r in WorldOf(s))
-            {
-                if ((r.Facts & Pictos.FactParking) != 0)
-                {
-                    mask |= 1 << ((r.Facts & Pictos.FactPaid) != 0 ? Pictos.PaidParking : Pictos.Parking);
-                    lotSpaces += (int)r.Spaces;
-                }
-                else
-                    mask |= r.Facts & ((1 << Pictos.BuildingGlyphs) - 1);
-            }
-            return mask;
-        }
-
-        /// <summary>The overlay records (Pictos.OvStride, map units) of a painted scene: a stub record shows where its building's box shows.</summary>
-        public static HFloats OverlayOf(Scene s, HFloats lines)
-        {
-            var box = new Dictionary<int, float4>();
-            for (int i = 0; i + 2 < lines.Count; i += 3 + 3 * (int)lines.Get(i + 2))
-                if ((int)lines.Get(i) == PanoramaPasses.LineBox && (int)lines.Get(i + 2) >= 4 && ((int)lines.Get(i + 5) & PanoramaPasses.FlagVisible) != 0)
-                {
-                    float ax = lines.Get(i + 3), ay = lines.Get(i + 4), bx = lines.Get(i + 9), by = lines.Get(i + 10);
-                    box[(int)lines.Get(i + 1)] = new float4(math.min(ax, bx), math.min(ay, by), math.max(ax, bx), math.max(ay, by));
-                }
-            var ov = HFloats.New();
-            foreach (World r in WorldOf(s))
-            {
-                bool vis = box.TryGetValue(r.Building, out float4 b);
-                float x = vis ? (b.x + b.z) * 0.5f : 0f, y = vis ? b.y : 0f;
-                if (vis && !float.IsNaN(r.Dx))
-                {
-                    x = math.clamp(x + r.Dx, 4f, TrailMapRules.MapUnits - 4f);
-                    y = math.clamp(b.w + r.Dy, 4f, TrailMapRules.MapUnits - 4f);
-                }
-                ov.Add(r.Kind); ov.Add(x); ov.Add(y); ov.Add(r.Facts); ov.Add(r.Spaces); ov.Add(vis ? 1f : 0f); ov.Add(r.DistM);
-            }
-            return ov;
-        }
+        private const int FT = 1 << Pictos.Tickets, FF = 1 << Pictos.Food, FS = 1 << Pictos.School, FA = 1 << Pictos.FirstAid;
 
         // ---- gates ------------------------------------------------------------------------------------------------------------------------
 
@@ -167,6 +54,7 @@ namespace PanoramaBatch
             var roofs = new List<float4>();
             var lifts = Poster.LiftSegments(r.Lines, r.W, r.PaintH);
             var trailAll = new List<float4>();
+            var trailLine = new List<int>();   // the line (record start) of each trailAll segment: a leader crosses a line once
             for (int i = 0; i + 2 < r.Lines.Count; i += 3 + 3 * (int)r.Lines.Get(i + 2))
             {
                 int kind = (int)r.Lines.Get(i), n = (int)r.Lines.Get(i + 2);
@@ -180,7 +68,10 @@ namespace PanoramaBatch
                     {
                         int a = i + 3 + 3 * k, b = a + 3;
                         if (((int)r.Lines.Get(a + 2) & PanoramaPasses.FlagVisible) != 0 && ((int)r.Lines.Get(b + 2) & PanoramaPasses.FlagVisible) != 0)
+                        {
                             trailAll.Add(new float4(r.Lines.Get(a) * sx, r.Lines.Get(a + 1) * sy, r.Lines.Get(b) * sx, r.Lines.Get(b + 1) * sy));
+                            trailLine.Add(i);
+                        }
                     }
             }
             List<float2> ends = Poster.LiftEnds(r.Lines, r.W, r.PaintH);
@@ -188,6 +79,7 @@ namespace PanoramaBatch
             var why = new List<string>();
             int nb = 0, bad = 0, glyphs = 0;
             var shownIds = new SortedSet<int>();
+            var at_ = new List<string>();   // each row's center and size (px), for the crops of a review
             for (int k = 0; k + S - 1 < p.Count; k += S)
             {
                 if ((int)p.Get(k) != KB)
@@ -198,6 +90,7 @@ namespace PanoramaBatch
                 for (int id = 0; id < Pictos.Count; id++)
                     if ((mask & (1 << id)) != 0) { count++; shownIds.Add(id); }
                 glyphs += count;
+                at_.Add($"#{(int)p.Get(k + 1)}@{c.x:F0},{c.y:F0}/{2f * h.x:F0}x{2f * h.y:F0}");
                 string at = $"badge row #{(int)p.Get(k + 1)} at {c.x:F0},{c.y:F0}";
                 if (count > Pictos.RowMax || count != (int)p.Get(k + 7)) { bad++; why.Add($"{at}: {count} glyphs (max {Pictos.RowMax})"); }
                 if (c.x - h.x < 0f || c.x + h.x > r.W || c.y - h.y < 0f || c.y + h.y > r.PaintH) { bad++; why.Add($"{at}: past the painting's edge"); }
@@ -233,16 +126,45 @@ namespace PanoramaBatch
                 if (ax >= 0f)
                 {
                     float2 a = new float2(ax, ay), e = math.clamp(a, c - h, c + h);
-                    int cross = 0;
-                    foreach (float4 sg in trailAll)
-                        if (Cross(a, e, sg.xy, sg.zw)) cross++;
-                    if (cross > PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.LeaderMaxCross) { bad++; why.Add($"{at}: its leader crosses {cross} trail lines"); }
+                    var crossed = new HashSet<int>();
+                    for (int t = 0; t < trailAll.Count; t++)
+                        if (Cross(a, e, trailAll[t].xy, trailAll[t].zw)) crossed.Add(trailLine[t]);
+                    int cross = crossed.Count;
+                    if (cross > PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.LeaderMaxCross) { bad++; why.Add($"{at}: its leader from {a.x:F0},{a.y:F0} to {e.x:F0},{e.y:F0} crosses {cross} trail lines"); }
                 }
             }
-            info($"PB-badge {tag} {name}: {nb} badge rows placed ({rows} building rows, {lots} P badges, {glyphs} glyphs: {string.Join(" ", shownIds)}), {dropped} dropped");
-            check(nb > 0, "PB-badge", $"{tag} {name}: the stub's places show at least one badge row ({nb})");
+            info($"PB-badge {tag} {name}: {nb} badge rows placed ({rows} building rows, {lots} P badges, {glyphs} glyphs: {string.Join(" ", shownIds)}), {dropped} dropped; rows {string.Join(" ", at_)}");
+            int seen = 0;
+            for (int k = 0; k + Pictos.OvStride <= W.Places.Count; k += Pictos.OvStride)
+                if (W.Places.Get(k + 5) > 0.5f)
+                    seen++;
+            check(seen == 0 || nb > 0, "PB-badge", $"{tag} {name}: the scene's visible places show at least one badge row ({nb} rows, {seen} visible places)");
             check(bad == 0, "PB-badge", $"{tag} {name}: every badge row is off the names, the lines, the stations, the roofs and the edge; at most {Pictos.RowMax} glyphs; leaders cross at most one line ({bad}{(bad > 0 ? ": " + string.Join("; ", why) : "")})");
             check(rows <= Pictos.PosterRows && lots <= Pictos.PosterLots && rows + lots == nb, "PB-badge", $"{tag} {name}: caps {Pictos.PosterRows} rows and {Pictos.PosterLots} P badges ({rows}, {lots})");
+
+            // PB-side (r11 batch 3, the Ash Flat base row of T353c that read across the Cat Track from its lodge): no visible trail or lift line
+            // runs between a row and its place's visible body (the center of the painted building box the anchor sits on; a stop, a lot or a
+            // place without a box: the anchor itself). A leader does not excuse it on the fixtures: the row belongs on its building's side.
+            var across = new List<string>();
+            for (int k = 0; k + S - 1 < p.Count; k += S)
+            {
+                if ((int)p.Get(k) != KB)
+                    continue;
+                int ri = (int)p.Get(k + 1);
+                if ((ri + 1) * Pictos.RowStride > W.Rows.Count)
+                    continue;
+                float2 a = new float2(W.Rows.Get(ri * Pictos.RowStride) * sx, W.Rows.Get(ri * Pictos.RowStride + 1) * sy);
+                float2 body = BodyOf(roofs, a, (int)W.Rows.Get(ri * Pictos.RowStride + 5) == Pictos.KindParking);
+                float2 c = new float2(p.Get(k + 2), p.Get(k + 3)), h = new float2(p.Get(k + 4), p.Get(k + 5)) * 0.5f, e = math.clamp(body, c - h, c + h);
+                int cross = 0;
+                foreach (float4 sg in trailAll)
+                    if (Cross(body, e, sg.xy, sg.zw)) cross++;
+                foreach (float4 sg in lifts)
+                    if (Cross(body, e, sg.xy, sg.zw)) cross++;
+                if (cross > 0)
+                    across.Add($"row #{ri} at {c.x:F0},{c.y:F0}: {cross} line(s) between it and its place at {body.x:F0},{body.y:F0}");
+            }
+            check(across.Count == 0, "PB-side", $"{tag} {name}: every badge row sits on its place's side of every trail and lift line ({across.Count}{(across.Count > 0 ? ": " + string.Join("; ", across) : "")})");
 
             // PT-23: the elevations keep off the painted roofs (T353c roof rule; their very last pass excepted, which the fixtures never reach)
             var onRoof = new List<string>();
@@ -255,6 +177,23 @@ namespace PanoramaBatch
                     if (c.x + h.x > b.x && c.x - h.x < b.z && c.y + h.y > b.y && c.y - h.y < b.w) { onRoof.Add($"spot {(int)p.Get(k + 1) >> 4} at {c.x:F0},{c.y:F0}"); break; }
             }
             check(onRoof.Count == 0, "PT-23", $"{tag} {name}: no elevation label over a painted building ({roofs.Count} visible building boxes; {onRoof.Count}{(onRoof.Count > 0 ? ": " + string.Join(", ", onRoof) : "")})");
+        }
+
+        /// <summary>PB-side: a place's visible body. The painted building box (px) under the anchor: the anchor within its x span and between its top
+        /// (less a few px) and its bottom; the nearest in x wins. A lot, or an anchor on no box: the anchor.</summary>
+        private static float2 BodyOf(List<float4> boxes, float2 a, bool lot)
+        {
+            float2 body = a;
+            float best = float.MaxValue;
+            if (lot)
+                return body;
+            foreach (float4 b in boxes)
+                if (a.x >= b.x - 2f && a.x <= b.z + 2f && a.y >= b.y - 4f && a.y <= b.w + 2f && math.abs((b.x + b.z) * 0.5f - a.x) < best)
+                {
+                    best = math.abs((b.x + b.z) * 0.5f - a.x);
+                    body = new float2((b.x + b.z) * 0.5f, (b.y + b.w) * 0.5f);
+                }
+            return body;
         }
 
         private static bool Cross(float2 a, float2 b, float2 c, float2 d)
@@ -344,6 +283,12 @@ namespace PanoramaBatch
                 && (int)rows.Get(2 * Pictos.RowStride + 7) == Pictos.RankFood;
             check(okRows, "PICTO", $"MergeRows: {m} rows (3 expected: base lodge + school merged, one P$ row of 200 spaces, a far lodge; the hidden patrol none)");
 
+            // PT-key (r11 batch 3): the key's place glyphs flow into the left half past its rows (one list in two columns), so the band grows half a
+            // row per extra glyph; up to the left half's rows they add none
+            check(PosterRules.KeyRows(7, 0) == 7 && PosterRules.KeyRows(7, 7) == 7 && PosterRules.KeyRows(7, 8) == 8 && PosterRules.KeyRows(7, 9) == 8
+                  && PosterRules.KeyRows(7, 11) == 9 && PosterRules.KeyRows(5, 11) == 8, "PT-key",
+                "the key's rows: 7 left rows hold 0..7 glyphs in 7 rows, 9 glyphs in 8, all 11 in 9 (5 left rows and 11 glyphs: 8)");
+
             // XR (T353c, R12-SETTINGS-EXPORT-DIAG item 2): the reserve guard warns only on growth in two exports in a row; the first export
             // may grow it; slot 6's numbers (+16 first, +32 after a scheme change, 0, +16 after a season jump, 0) never warn
             int Run(double[] grew)
@@ -363,26 +308,6 @@ namespace PanoramaBatch
             check(Run(new double[] { 0, 9, 9, 9 }) == 2, "XR", "growth on three in a row: a warning on the second and the third");
             check(Run(new double[] { 0, 9, 0, 9, 0, 9 }) == 0, "XR", "growth on every other export: never two in a row, no warning");
             check(Run(new double[] { 0, 8, 8 }) == 0, "XR", "growth at the limit (8 MB) is no growth");
-        }
-
-        /// <summary>--harness: places-SCENE.js, the panel's merged rows of the stub (contract 85 `panoPlaces` in the binding's shape:
-        /// TrailMapPlace, map units, merged at Pictos.MergeShare times the panel badge side, PanelSideU) and the lot spaces, for the harness
-        /// panorama view. T353b's HarnessExport writes panoPlaces into panorama-SCENE.js at the merge; this file then goes.</summary>
-        public static string HarnessJs(Scene s, HFloats lines, string dir, string tag)
-        {
-            HFloats ov = OverlayOf(s, lines), rows = HFloats.New(), scratch = HFloats.New();
-            Pictos.MergeRows(ref ov, 1f, 1f, Pictos.MergeShare * PanelSideU, ref rows, ref scratch);
-            KeyMask(s, out int lotSpaces);
-            var js = new System.Text.StringBuilder("// Generated by tests/PanoramaBatch --harness (do not edit): the place rows of the panorama-" + tag +
-                ".png build (T353c stub records, see tests/PanoramaBatch/Places.cs).\nwindow.SkiPlaces = window.SkiPlaces || {};\nwindow.SkiPlaces[\"" + tag +
-                "\"] = {\n  \"panoPlaces\": [\n");
-            int n = 0;
-            for (int i = 0; i + Pictos.RowStride - 1 < rows.Count; i += Pictos.RowStride, n++)
-                js.Append(n > 0 ? ",\n" : "").Append(FormattableString.Invariant(
-                    $"    {{ \"x\": {rows.Get(i):F0}, \"y\": {rows.Get(i + 1):F0}, \"facts\": {(int)rows.Get(i + 2)}, \"spaces\": {rows.Get(i + 3):F0}, \"members\": {(int)rows.Get(i + 4)}, \"kind\": {(int)rows.Get(i + 5)}, \"rank\": {(int)rows.Get(i + 7)} }}"));
-            js.Append($"\n  ],\n  \"lotSpaces\": {lotSpaces},\n  \"streetSpaces\": 0\n}};\n");
-            File.WriteAllText(Path.Combine(dir, $"places-{tag}.js"), js.ToString());
-            return $"places-{tag}.js ({n} rows, {lotSpaces} lot spaces)";
         }
 
         /// <summary>The C# raster of every glyph (PosterPaint's OpPicto: the poster's own drawing) at the given sides, on the poster's paper and

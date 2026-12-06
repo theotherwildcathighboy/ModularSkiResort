@@ -121,7 +121,7 @@ namespace PanoramaBatch
             int at1 = rows.Count / PanoramaPlaces.RowStride;
             PanoramaPlaces.MergeRows(ref o, 2f, 2f, 40f, ref r, ref s);
             int at2 = rows.Count / PanoramaPlaces.RowStride;
-            check(at1 == 1 && at2 == 2 && PanoramaPlaces.PanelMergeUnits == 62.5f, W, $"the radius is in px after sx, sy (30 units apart: one row at 1x, two at 2x; got {at1}, {at2}); panel radius 62.5 units");
+            check(at1 == 1 && at2 == 2 && math.abs(PanoramaPlaces.PanelMergeUnits - 2.5f * 16f / 520f * 1000f) < 0.01f, W, $"the radius is in px after sx, sy (30 units apart: one row at 1x, two at 2x; got {at1}, {at2}); panel radius {PanoramaPlaces.PanelMergeUnits:F1} units (2.5 x 16 rem)");
         }
 
         private static void Signatures(Action<bool, string, string> check)

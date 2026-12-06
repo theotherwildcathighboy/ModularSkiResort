@@ -2415,6 +2415,9 @@ function run(srcDir) {
         [Object.entries(BIND.TRAIL_MAP_FACT).every(([k, v]) => csConst("Fact" + k) === v),
           Object.entries(BIND.TRAIL_MAP_PLACE_KIND).every(([k, v]) => csConst("Kind" + k) === v),
           Object.entries(BIND.TRAIL_MAP_PLACE_RANK).every(([k, v]) => csConst("Rank" + k) === v)], [true, true, true]);
+      const panelRem = (placesCs.match(/PanelPictoRem = (\d+(?:\.\d+)?)f/) || [])[1];
+      eq("T353b.5 the panel's merge radius follows the drawn badge: C# PanoramaPlaces.PanelPictoRem equals trailMapRules PICTO_PANEL_REM (r11 batch 3)",
+        [panelRem !== undefined ? +panelRem : null], [TM.PICTO_PANEL_REM]);
     }
     // the picture's side: the panel fits the screen at every text scale 1.0 .. 1.5 at 1080 and 2160 (the screen height in rem; the harness measures the real
     // values at 1080, 1440 and 2160, here the formula's bounds)
@@ -2610,8 +2613,24 @@ function run(srcDir) {
     eq("T-picto.10 badgeLeader: a near row gets no leader, a far row does, and a near row with a line between it and its place does (C# LineBetween twin)",
       [TM.badgeLeader(500, 500, 500, 500 - s * 1.1, s, s, s) === null, TM.badgeLeader(500, 500, 500, 500 - s * 2.5, s, s, s) !== null,
         TM.badgeLeader(500, 500, 500, 500 - s * 1.1, s, s, s, [[0, 500 - s * 0.3, 1000, 500 - s * 0.3]]) !== null,
-        /\|\| LineBetween\(a, e\)/.test(csPaint)],
+        // r11 batch 3: the poster tests the line between the row and its place's painted body (PB-side), not the anchor
+        /bool across = LineBetween\(body, eb\);/.test(csPaint) && /> Pictos\.LeaderShare \* s \|\| across;/.test(csPaint)],
       [true, true, true, true]);
+    // r11 batch 3 (PB-side twin): a line just above the anchor; the "above" spots are across it, so the row takes a spot on the anchor's side
+    // (left or right, no leader). With every same-side spot taken, it falls back to a spot across the line, with a leader.
+    const sideLine = [[0, 500 - s * 0.3, 1000, 500 - s * 0.3]], sideRow = [{ x: 500, y: 500, facts: 2, spaces: 0, members: 1, kind: 0, rank: 0 }];
+    const side = TM.placeBadges(sideRow, s, 4, 4, () => true, sideLine).placed[0];
+    const across = TM.placeBadges(sideRow, s, 4, 4, (x, y, w, h) => y + h / 2 < 500 - s * 0.3, sideLine).placed[0];
+    eq("T-picto.11 placeBadges: a row stays on its anchor side of a line first (C# PlaceBadges pass 0); across only as the fallback, with a leader",
+      [side !== undefined && side.y + side.h / 2 > 500 - s * 0.3 && side.lead === null, across !== undefined && across.lead !== null],
+      [true, true]);
+    // The Ash Flat base case (C# BodyOf / ClusterOf twins): the anchor is on the lodge's roof line above a trail line that crosses the painted
+    // lodge; the lodge's body is below the line, so the row goes beside the lodge at its body's height, not above the anchor.
+    const lodge = { x: 480, y: 500, w: 40, h: s * 3 }, roofLine = [[0, 500 + s * 0.3, 1000, 500 + s * 0.3]];
+    const body = TM.badgeBodyOf(500, 500, [lodge], s), beside = TM.placeBadges(sideRow, s, 4, 4, () => true, roofLine, [lodge]).placed[0];
+    eq("T-picto.12 placeBadges with building boxes: the side test runs from the place's body (badgeBodyOf), so the row sits on the body's side",
+      [body.y === 500 && body.h === s * 3, beside !== undefined && beside.y - beside.h / 2 > 500 + s * 0.3 && beside.lead === null],
+      [true, true]);
   }
 
   const hr = require("./test-history-rules").run(srcDir);

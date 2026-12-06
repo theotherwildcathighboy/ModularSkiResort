@@ -6,7 +6,7 @@
 // The table is in a unit square (y down). Ops: 1 polygon (n, n x/y), 2 disc (cx, cy, r), 3 butt stroke (w, n, n x/y), 4 round stroke (w, n,
 // n x/y); op + 10 = a cut (drawn after the glyph in the badge's color); 0 ends a glyph.
 // The place records and rows follow T353b's contract (docs research 1.1 T353B-PLACES-CONTRACT.md: PanoramaPlaces OvStride 7, RowStride 8);
-// Rows below is the drawer's stand-in for PanoramaPlaces.MergeRows until that file lands (one call to swap at the merge).
+// The rows are PanoramaPlaces.MergeRows (T353b); the key's glyph mask is KeyMask over the same world records.
 
 using Unity.Mathematics;
 
@@ -301,158 +301,36 @@ namespace SkiResortMod.Systems
             }
         }
 
-        // ---- rows: the stand-in for T353b's PanoramaPlaces.MergeRows (contract section 4) --------------------------------------------------
+        // ---- rows: T353b's PanoramaPlaces (contract sections 3 and 4) -----------------------------------------------------------------------
 
         /// <summary>Contract section 3: OvPlaces [kind, x, y, facts, spaces, visible, baseDistM] (map units).</summary>
-        public const int OvStride = 7;
+        public const int OvStride = PanoramaPlaces.OvStride;
         /// <summary>Contract section 4: rows [x, y, facts, spaces, members, kind, baseDistM, rank], priority order.</summary>
-        public const int RowStride = 8;
-        public const int KindResort = 0, KindVanilla = 1, KindTransit = 2, KindParking = 3;
-        public const int RankBase = 0, RankParkingTop = 1, RankFood = 2, RankFirstAid = 3, RankTransit = 4, RankLodgingMedical = 5, RankParkingOther = 6, RankOther = 7;
-        public const float BaseRowM = 250f;
-        public const int TopParking = 3;
+        public const int RowStride = PanoramaPlaces.RowStride;
+        public const int KindResort = PanoramaPlaces.KindResort, KindVanilla = PanoramaPlaces.KindVanilla, KindTransit = PanoramaPlaces.KindTransit,
+            KindParking = PanoramaPlaces.KindParking;
+        public const int RankBase = PanoramaPlaces.RankBase, RankParkingTop = PanoramaPlaces.RankParkingTop, RankFood = PanoramaPlaces.RankFood;
+        public const float BaseRowM = PanoramaPlaces.BaseRowM;
 
-        /// <summary>The contract's MergeRows (T353B-PLACES-CONTRACT section 4), written here until PanoramaPlaces.cs lands; at the merge this
-        /// body becomes PanoramaPlaces.MergeRows(ref ov, sx, sy, radius, ref rows, ref scratch). Visible records only; buildings, stops and
-        /// restrooms merge by single linkage within radius (px after sx, sy); parking only with parking (spaces summed, P$ when the paid groups
-        /// hold half or more). Anchor: the member highest on the painting. Sorted by rank, then spaces (parking), nearer the base, input order.</summary>
+        /// <summary>The contract's MergeRows: PanoramaPlaces.MergeRows (T353b owns the rule; the poster, the panel and the Plan merge alike).</summary>
         public static void MergeRows<TF>(ref TF ov, float sx, float sy, float radius, ref TF rows, ref TF scratch) where TF : struct, PanoramaPasses.IFloats
+            => PanoramaPlaces.MergeRows(ref ov, sx, sy, radius, ref rows, ref scratch);
+
+        /// <summary>The glyphs the poster's key names (bit = glyph id) from the area's world places (PanoramaPlaces.PlaceStride records
+        /// [kind, x, z, facts, spaces, heightM], the same records the painting gets): the key lists only the kinds that are there. A lot is P
+        /// or P$ by its own fee share (PanoramaPlaces.FactPaid).</summary>
+        public static int KeyMask<TF>(ref TF places) where TF : struct, PanoramaPasses.IFloats
         {
-            rows.Clear();
-            scratch.Clear();
-            int n = ov.Count / OvStride;
-            // union-find parents
-            for (int i = 0; i < n; i++)
-                scratch.Add(ov.Get(i * OvStride + 5) > 0.5f ? i : -1);
-            float r2 = radius * radius;
-            for (int i = 0; i < n; i++)
+            int mask = 0;
+            for (int at = 0; at + PanoramaPlaces.PlaceStride <= places.Count; at += PanoramaPlaces.PlaceStride)
             {
-                if (scratch.Get(i) < 0f)
-                    continue;
-                bool pi = (int)ov.Get(i * OvStride) == KindParking;
-                for (int j = i + 1; j < n; j++)
-                {
-                    if (scratch.Get(j) < 0f || ((int)ov.Get(j * OvStride) == KindParking) != pi)
-                        continue;
-                    float dx = (ov.Get(i * OvStride + 1) - ov.Get(j * OvStride + 1)) * sx, dy = (ov.Get(i * OvStride + 2) - ov.Get(j * OvStride + 2)) * sy;
-                    if (dx * dx + dy * dy > r2)
-                        continue;
-                    int a = Root(ref scratch, i), b = Root(ref scratch, j);
-                    if (a != b)
-                        scratch.Set(math.max(a, b), math.min(a, b));
-                }
-            }
-            // one row per root (input order of the roots), paid spaces in a scratch column
-            int paidAt = scratch.Count;
-            for (int i = 0; i < n; i++)
-                scratch.Add(0f);
-            for (int i = 0; i < n; i++)
-            {
-                if (scratch.Get(i) < 0f || Root(ref scratch, i) != i)
-                    continue;
-                float x = 0f, y = float.MaxValue, spaces = 0f, paid = 0f, dist = float.MaxValue;
-                int facts = 0, members = 0, kind = KindParking;
-                bool parking = (int)ov.Get(i * OvStride) == KindParking;
-                for (int j = i; j < n; j++)
-                {
-                    if (scratch.Get(j) < 0f || Root(ref scratch, j) != i)
-                        continue;
-                    int o = j * OvStride;
-                    if (ov.Get(o + 2) < y)
-                    {
-                        x = ov.Get(o + 1);
-                        y = ov.Get(o + 2);
-                    }
-                    int f = (int)ov.Get(o + 3);
-                    facts |= f;
-                    spaces += ov.Get(o + 4);
-                    if ((f & FactPaid) != 0)
-                        paid += ov.Get(o + 4);
-                    members++;
-                    if (!parking)
-                        kind = math.min(kind, (int)ov.Get(o));
-                    float d = ov.Get(o + 6);
-                    if (d >= 0f)
-                        dist = math.min(dist, d);
-                }
-                if (parking)
-                {
-                    facts = (facts | FactParking) & ~FactPaid;
-                    if (spaces > 0f && paid * 2f >= spaces)
-                        facts |= FactPaid;
-                }
+                int facts = (int)places.Get(at + 3);
+                if ((int)places.Get(at) == PanoramaPlaces.KindParking)
+                    mask |= (facts & FactParking) != 0 ? 1 << ((facts & FactPaid) != 0 ? PaidParking : Parking) : 0;
                 else
-                    facts &= ~(FactParking | FactPaid);
-                rows.Add(x); rows.Add(y); rows.Add(facts); rows.Add(spaces); rows.Add(members); rows.Add(kind);
-                rows.Add(dist < float.MaxValue ? dist : -1f);
-                rows.Add(RankOther);
+                    mask |= facts & PanoramaPlaces.RowFacts;
             }
-            int m = rows.Count / RowStride;
-            // the base row: the non-parking row nearest the base anchor within BaseRowM
-            int baseRow = -1;
-            for (int i = 0; i < m; i++)
-            {
-                float d = rows.Get(i * RowStride + 6);
-                if ((int)rows.Get(i * RowStride + 5) != KindParking && d >= 0f && d <= BaseRowM && (baseRow < 0 || d < rows.Get(baseRow * RowStride + 6)))
-                    baseRow = i;
-            }
-            for (int i = 0; i < m; i++)
-            {
-                int o = i * RowStride, f = (int)rows.Get(o + 2);
-                int rank = i == baseRow ? RankBase
-                    : (int)rows.Get(o + 5) == KindParking ? RankParkingOther
-                    : (f & (1 << Food)) != 0 ? RankFood
-                    : (f & (1 << FirstAid)) != 0 ? RankFirstAid
-                    : (f & ((1 << Bus) | (1 << Train))) != 0 ? RankTransit
-                    : (f & ((1 << Lodging) | (1 << Medical) | (1 << Restroom))) != 0 ? RankLodgingMedical : RankOther;
-                rows.Set(o + 7, rank);
-            }
-            // the TopParking largest P badges
-            for (int t = 0; t < TopParking; t++)
-            {
-                int best = -1;
-                for (int i = 0; i < m; i++)
-                    if ((int)rows.Get(i * RowStride + 7) == RankParkingOther && (best < 0 || rows.Get(i * RowStride + 3) > rows.Get(best * RowStride + 3)))
-                        best = i;
-                if (best >= 0)
-                    rows.Set(best * RowStride + 7, RankParkingTop);
-            }
-            // a stable selection sort (m is small): rank, more spaces, nearer the base (-1 last), input order
-            for (int i = 0; i < m; i++)
-            {
-                int best = i;
-                for (int j = i + 1; j < m; j++)
-                    if (Before(ref rows, j, best))
-                        best = j;
-                for (int k = best; k > i; k--)
-                    for (int f = 0; f < RowStride; f++)
-                    {
-                        float v = rows.Get(k * RowStride + f);
-                        rows.Set(k * RowStride + f, rows.Get((k - 1) * RowStride + f));
-                        rows.Set((k - 1) * RowStride + f, v);
-                    }
-            }
-        }
-
-        private static bool Before<TF>(ref TF rows, int a, int b) where TF : struct, PanoramaPasses.IFloats
-        {
-            float ra = rows.Get(a * RowStride + 7), rb = rows.Get(b * RowStride + 7);
-            if (ra != rb)
-                return ra < rb;
-            float sa = rows.Get(a * RowStride + 3), sb = rows.Get(b * RowStride + 3);
-            if (sa != sb)
-                return sa > sb;
-            float da = rows.Get(a * RowStride + 6), db = rows.Get(b * RowStride + 6);
-            if (da < 0f) da = float.MaxValue;
-            if (db < 0f) db = float.MaxValue;
-            return da < db;
-        }
-
-        private static int Root<TF>(ref TF parent, int i) where TF : struct, PanoramaPasses.IFloats
-        {
-            while ((int)parent.Get(i) != i)
-                i = (int)parent.Get(i);
-            return i;
+            return mask;
         }
     }
 }

@@ -381,7 +381,7 @@ namespace SkiResortMod.Systems
             if (kind == KindTag && BoxOnLines(cx, cy, w, h)) return false;
             if (kind == KindSpot && !m_SpotRoofOk && BoxOnBuildings(cx, cy, w, h)) return false;   // T353c: PT-22 for the elevations (PT-23)
             // T353c: off every line, roof and station (PB-badge; the box itself, not its disc chain: a badge row's corners reach past its discs)
-            if (kind == KindBadge && (BoxOnLines(cx, cy, w, h) || BoxOnBuildings(cx, cy, w, h) || BoxAtLiftEnd(cx, cy, w, h))) return false;
+            if (kind == KindBadge && (BoxOnLines(cx, cy, w, h) || BoxOnBuildings(cx, cy, w, h) || BoxAtLiftEnd(cx, cy, w, h) || BoxOnPlaced(cx, cy, w, h))) return false;
             float r = h * 0.5f, span = math.max(0f, w - h);
             int n = math.max(1, (int)math.ceil(span / r) + 1);
             float a = math.radians(angle);
@@ -1025,10 +1025,12 @@ namespace SkiResortMod.Systems
         private float PictoPx => Pictos.PxOf(L.NamePx);
 
         /// <summary>T353c (T353-DESIGN 2.4): the place rows, merged within Pictos.MergeShare badge sides, in priority order; building rows and P badges
-        /// each to their poster cap. A row takes the first free spot of the rings around its anchor (above, above-left, above-right, left, right):
-        /// off every name, station, elevation and reserved box, off every visible trail and lift line and every painted roof; a row farther than
-        /// Pictos.LeaderShare sides from its anchor, or with a visible line between them (LineBetween), gets a leader (crossing at most one trail
-        /// line and no name). A row with no spot is dropped.</summary>
+        /// each to their poster cap. A row takes the first free spot of the rings around its anchor (above, above-left, above-right, left, right,
+        /// then beside and under its painted cluster, ClusterOf): off every name, station, elevation and reserved box, off every visible trail and
+        /// lift line and every painted roof. r11 batch 3 (PB-side): the first pass takes only spots with no visible line between the row and its
+        /// place's body (BodyOf: the painted building under the anchor), so a row never reads as the far side's; only when none is free, the
+        /// second pass takes any spot. A row with a line between it and its place's body, or farther than Pictos.LeaderShare sides from the
+        /// cluster, gets a leader from the anchor (crossing at most one trail line and no name). A row with no spot is dropped.</summary>
         private void PlaceBadges()
         {
             int rowsPlaced = 0, lotsPlaced = 0, dropped = 0;
@@ -1048,20 +1050,32 @@ namespace SkiResortMod.Systems
                     if (n == 0)
                         continue;
                     float2 a = new float2(Rows.Get(o) * sx, Rows.Get(o + 1) * sy), size = Pictos.RowSize(n, s);
+                    bool lotRow = (int)Rows.Get(o + 5) == Pictos.KindParking;
+                    float4 own = BodyOf(a, lotRow), box = ClusterOf(a, own, lotRow, Pictos.MergeShare * s);
+                    float2 body = new float2((own.x + own.z) * 0.5f, (own.y + own.w) * 0.5f);
                     bool done = false;
-                    for (int ring = 1; ring <= Pictos.Rings && !done; ring++)
-                    {
-                        float gap = s * (Pictos.OffsetShare + (ring - 1) * Pictos.RingShare), up = a.y - gap - size.y * 0.5f, side = s * 0.3f;
-                        for (int c = 0; c < 5 && !done; c++)
+                    for (int pass = 0; pass < 2 && !done; pass++)
+                        for (int ring = 1; ring <= Pictos.Rings && !done; ring++)
                         {
-                            float cx = c == 0 ? a.x : c == 1 ? a.x - size.x * 0.5f - side : c == 2 ? a.x + size.x * 0.5f + side : c == 3 ? a.x - gap - size.x * 0.5f : a.x + gap + size.x * 0.5f;
-                            float cy = c < 3 ? up : a.y - size.y * 0.5f;
-                            float2 e = new float2(math.clamp(a.x, cx - size.x * 0.5f, cx + size.x * 0.5f), math.clamp(a.y, cy - size.y * 0.5f, cy + size.y * 0.5f));
-                            bool lead = math.distance(a, e) > Pictos.LeaderShare * s || LineBetween(a, e);                            if (lead && !LeaderOk(-1, a, e))
-                                continue;
-                            done = TryPut(KindBadge, ri, cx, cy, size.x, size.y, 0f, n, true, mask, lead ? a.x : -1f, lead ? a.y : -1f);
+                            float gap = s * (Pictos.OffsetShare + (ring - 1) * Pictos.RingShare), up = a.y - gap - size.y * 0.5f, side = s * 0.3f;
+                            for (int c = 0; c < 8 && !done; c++)
+                            {
+                                // 0-4 around the anchor (above, above-left, above-right, left, right); 5-7 beside the place's painted cluster and under it
+                                float cx = c == 0 || c == 7 ? a.x : c == 1 ? a.x - size.x * 0.5f - side : c == 2 ? a.x + size.x * 0.5f + side
+                                    : c == 3 ? a.x - gap - size.x * 0.5f : c == 4 ? a.x + gap + size.x * 0.5f : c == 5 ? box.x - gap - size.x * 0.5f : box.z + gap + size.x * 0.5f;
+                                float cy = c < 3 ? up : c < 5 ? a.y - size.y * 0.5f : c < 7 ? body.y : box.w + gap + size.y * 0.5f;
+                                float2 e = new float2(math.clamp(a.x, cx - size.x * 0.5f, cx + size.x * 0.5f), math.clamp(a.y, cy - size.y * 0.5f, cy + size.y * 0.5f));
+                                float2 eb = new float2(math.clamp(body.x, cx - size.x * 0.5f, cx + size.x * 0.5f), math.clamp(body.y, cy - size.y * 0.5f, cy + size.y * 0.5f));
+                                bool across = LineBetween(body, eb);
+                                if (pass == 0 && across)
+                                    continue;   // PB-side: the first pass keeps the row on its place's side of every line
+                                float2 near = new float2(math.clamp(e.x, box.x, box.z), math.clamp(e.y, box.y, box.w));
+                                bool lead = math.distance(near, e) > Pictos.LeaderShare * s || across;   // across: a line between the row and its place's body
+                                if (lead && (!LeaderOk(-1, a, e) || VisibleCrossings(a, e) > LeaderMaxCross))
+                                    continue;
+                                done = TryPut(KindBadge, ri, cx, cy, size.x, size.y, 0f, n, true, mask, lead ? a.x : -1f, lead ? a.y : -1f);
+                            }
                         }
-                    }
                     if (!done)
                         dropped++;
                     else if (lot)
@@ -1073,6 +1087,96 @@ namespace SkiResortMod.Systems
             Out.Set(7, rowsPlaced);
             Out.Set(8, dropped);
             Out.Set(9, lotsPlaced);
+        }
+
+        /// <summary>r11 batch 3: the visible trail lines a badge leader a - b crosses, open or closed (LeaderOk counts the open ones only: a closed
+        /// trail is still painted, and PB-badge counts every visible line). A line counts once, however many of its segments meet the leader (a
+        /// vertex on the leader). The leader is taken 2 px longer at each end, so a line through the anchor itself counts.</summary>
+        private int VisibleCrossings(float2 a, float2 b)
+        {
+            float2 d = math.normalizesafe(b - a) * 2f;
+            a -= d;
+            b += d;
+            int cross = 0;
+            for (int at = 0; at + 2 < Lines.Count; at += 3 + 3 * (int)Lines.Get(at + 2))
+            {
+                if ((int)Lines.Get(at) != PanoramaPasses.LineTrail)
+                    continue;
+                int n = (int)Lines.Get(at + 2);
+                for (int i = 0; i + 1 < n; i++)
+                    if ((LineFlags(at, i) & PanoramaPasses.FlagVisible) != 0 && (LineFlags(at, i + 1) & PanoramaPasses.FlagVisible) != 0
+                        && SegsCross(a, b, LinePt(at, i), LinePt(at, i + 1)))
+                    {
+                        cross++;
+                        break;
+                    }
+            }
+            return cross;
+        }
+
+        /// <summary>r11 batch 3 (PB-side): a place's visible body as a box (px): the visible painted building box (LineBox) under the anchor (the
+        /// anchor within its x span, between its top less a few px and its bottom; the nearest in x wins). A lot, or an anchor on no box: the
+        /// anchor itself (an empty box). Twin of the PB-side gate's BodyOf (tests/PanoramaBatch/Places.cs).</summary>
+        private float4 BodyOf(float2 a, bool lot)
+        {
+            float4 body = new float4(a, a);
+            if (lot)
+                return body;
+            float best = float.MaxValue;
+            for (int at = 0; at + 2 < Lines.Count; at += 3 + 3 * (int)Lines.Get(at + 2))
+            {
+                if ((int)Lines.Get(at) != PanoramaPasses.LineBox || (int)Lines.Get(at + 2) < 4 || (LineFlags(at, 0) & PanoramaPasses.FlagVisible) == 0)
+                    continue;
+                float2 p = LinePt(at, 0), q = LinePt(at, 2), lo = math.min(p, q), hi = math.max(p, q);
+                float dx = math.abs((lo.x + hi.x) * 0.5f - a.x);
+                if (a.x >= lo.x - 2f && a.x <= hi.x + 2f && a.y >= lo.y - 4f && a.y <= hi.y + 2f && dx < best)
+                {
+                    best = dx;
+                    body = new float4(lo, hi);
+                }
+            }
+            return body;
+        }
+
+        /// <summary>r11 batch 3: the place's painted cluster (px): its own box (BodyOf) and every visible painted building box within
+        /// <paramref name="radius"/> of the anchor (the rows merge members that close). A lot: its own (empty) box.</summary>
+        private float4 ClusterOf(float2 a, float4 own, bool lot, float radius)
+        {
+            if (lot)
+                return own;
+            float4 c = own;
+            for (int at = 0; at + 2 < Lines.Count; at += 3 + 3 * (int)Lines.Get(at + 2))
+            {
+                if ((int)Lines.Get(at) != PanoramaPasses.LineBox || (int)Lines.Get(at + 2) < 4 || (LineFlags(at, 0) & PanoramaPasses.FlagVisible) == 0)
+                    continue;
+                float2 p = LinePt(at, 0), q = LinePt(at, 2), lo = math.min(p, q), hi = math.max(p, q);
+                if (math.distance(math.clamp(a, lo, hi), a) <= radius)
+                    c = new float4(math.min(c.xy, lo), math.max(c.zw, hi));
+            }
+            return c;
+        }
+
+        /// <summary>r11 batch 3: does a flat badge box overlap a placed label's own box (turned by its angle)? The disc chain of TryPut misses a
+        /// box's corners (a Corwen screen row touched an elevation's corner, PB-badge). Names along a path keep their disc chains.</summary>
+        private bool BoxOnPlaced(float cx, float cy, float w, float h)
+        {
+            float2 c0 = new float2(cx, cy), h0 = new float2(w, h) * 0.5f;
+            for (int k = 0; k + PlacedStride - 1 < Placed.Count; k += PlacedStride)
+            {
+                int kind = (int)Placed.Get(k);
+                if (kind == KindTrailPath || kind == KindRoad)
+                    continue;
+                float2 c1 = new float2(Placed.Get(k + 2), Placed.Get(k + 3)), h1 = new float2(Placed.Get(k + 4), Placed.Get(k + 5)) * 0.5f;
+                float ang = math.radians(Placed.Get(k + 6));
+                float2 u = new float2(math.cos(ang), math.sin(ang)), v = new float2(-u.y, u.x), d = c1 - c0;
+                // separating axes: the badge box's x and y, the label's u and v
+                if (math.abs(d.x) >= h0.x + h1.x * math.abs(u.x) + h1.y * math.abs(v.x)) continue;
+                if (math.abs(d.y) >= h0.y + h1.x * math.abs(u.y) + h1.y * math.abs(v.y)) continue;
+                if (math.abs(math.dot(d, u)) >= h1.x + h0.x * math.abs(u.x) + h0.y * math.abs(u.y)) continue;
+                if (math.abs(math.dot(d, v)) >= h1.y + h0.x * math.abs(v.x) + h0.y * math.abs(v.y)) continue;
+                return true;
+            }
+            return false;
         }
 
         /// <summary>A placed badge row: its leader, then each badge left to right.</summary>

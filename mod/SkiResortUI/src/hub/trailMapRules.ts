@@ -1088,14 +1088,21 @@ export function panoLabels(lines: readonly PanoLineIn[], spots: readonly PanoSpo
       if ((l.pts[3 * k + 2] & PANO_VISIBLE) !== 0 && (l.pts[3 * k + 5] & PANO_VISIBLE) !== 0) visTrail.push([l.pts[3 * k], l.pts[3 * k + 1], l.pts[3 * k + 3], l.pts[3 * k + 4]]);
   }
   const su = PICTO_PANEL_U, shownSegs = [...visTrail, ...liftSegs];
+  // r11 batch 3: a badge never covers an earlier badge's leader, and a leader never runs under an earlier badge (the leader would read as
+  // the other badge's). Callout leaders stay out of this test: on the crowded Ash Flat panel it drops the base row.
+  const badgeLeads: number[][] = [], badgeBoxes: number[][] = [];
   placeBadges(places, su, PICTO_PANEL_ROWS, PICTO_PANEL_LOTS, (x, y, w, h, lead, ax, ay) => {
     const ds = panoDiscs(x, y, w, h, 0);
     if (!free(ds) || onBuilding(x, y, w, h)) return false;
     if (shownSegs.some((s) => segmentHitsBox(s[0], s[1], s[2], s[3], x, y, w / 2, h / 2, 0))) return false;
+    if (badgeLeads.some((s) => segmentHitsBox(s[0], s[1], s[2], s[3], x, y, w / 2, h / 2, 0))) return false;
+    if (lead && badgeBoxes.some((b) => segmentHitsBox(ax, ay, lead[0], lead[1], b[0], b[1], b[2], b[3], 0))) return false;
     if (lead && !leaderOk(-1, ax, ay, lead[0], lead[1])) return false;
     taken.push(...ds);
+    badgeBoxes.push([x, y, w / 2, h / 2]);
+    if (lead) badgeLeads.push([ax, ay, lead[0], lead[1]]);
     return true;
-  }, shownSegs).placed.forEach((b) => out.push({ kind: "badge", i: b.i, x: b.x, y: b.y, w: b.w, h: b.h, angle: 0, icons: b.ids, ax: b.lead ? b.ax : undefined, ay: b.lead ? b.ay : undefined, lead: b.lead ?? undefined }));
+  }, shownSegs, buildings).placed.forEach((b) => out.push({ kind: "badge", i: b.i, x: b.x, y: b.y, w: b.w, h: b.h, angle: 0, icons: b.ids, ax: b.lead ? b.ax : undefined, ay: b.lead ? b.ay : undefined, lead: b.lead ?? undefined }));
 
   // T352d: the road names last (they drop first when room is short), one per road, nearest road first (C#'s order): a highway's name in a tag
   // box on a visible point of the road (the middle first), any other road's name in capitals along it
@@ -1388,6 +1395,8 @@ export const PICTO_OFFSET_SHARE = 0.6;
 export const PICTO_RING_SHARE = 1.2;
 export const PICTO_LEADER_SHARE = 1.0;
 export const PICTO_RINGS = 3;
+/** The merge radius in badge sides (C# Pictos.MergeShare): a row's painted cluster is every building box this near its anchor. */
+export const PICTO_MERGE_SHARE = 2.5;
 export const PICTO_ROW_MAX = 5;
 export const PICTO_PANEL_ROWS = 6;
 export const PICTO_PANEL_LOTS = 4;
@@ -1606,11 +1615,18 @@ export function badgeLeader(ax: number, ay: number, cx: number, cy: number, w: n
 export interface BadgePlaced { i: number; ids: number[]; x: number; y: number; w: number; h: number; ax: number; ay: number; lead: [number, number] | null }
 
 /** Greedy badge placement (rows in priority order, building rows and P badges each to their cap): the first spot `ok` accepts (with its
- *  leader when one is needed). `ok` checks the box and the leader against what the surface already holds and keeps the box when it fits. */
+ *  leader when one is needed). `ok` checks the box and the leader against what the surface already holds and keeps the box when it fits.
+ *  r11 batch 3 (twin of C# PosterPaint PlaceBadges, gate PB-side): a row's body is the painted building box under its anchor (badgeBodyOf;
+ *  a lot or no box: the anchor), its cluster every box within PICTO_MERGE_SHARE sides (badgeClusterOf). Each ring tries 8 spots: above,
+ *  above-left, above-right, left, right of the anchor, then left and right of the cluster at the body's height and under the cluster. The
+ *  first pass takes only spots with no line in `segs` between the body and the row, so a row stays on its place's side of a trail or lift
+ *  line; only when none is free, the second pass takes any spot. A row across a line, or farther than PICTO_LEADER_SHARE sides from its
+ *  cluster, gets a leader from the anchor. `boxes` are the visible building boxes (none on the Plan: body and cluster are the anchor). */
 export function placeBadges(rows: readonly PlaceRow[], s: number, capRows: number, capLots: number,
   ok: (x: number, y: number, w: number, h: number, lead: [number, number] | null, ax: number, ay: number) => boolean,
-  segs: readonly (readonly number[])[] = []): { placed: BadgePlaced[]; dropped: number } {
+  segs: readonly (readonly number[])[] = [], boxes: readonly MapRect[] = []): { placed: BadgePlaced[]; dropped: number } {
   const placed: BadgePlaced[] = [];
+  const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(v, hi));
   let nRows = 0, nLots = 0, dropped = 0;
   rows.forEach((r, i) => {
     const lot = (r.facts & PICTO_FACT_PARKING) !== 0;
@@ -1618,16 +1634,56 @@ export function placeBadges(rows: readonly PlaceRow[], s: number, capRows: numbe
     const ids = pictoIds(r.facts);
     if (ids.length === 0) return;
     const { w, h } = pictoRowSize(ids.length, s);
-    for (const [x, y] of badgeSpots(r.x, r.y, w, h, s)) {
-      const lead = badgeLeader(r.x, r.y, x, y, w, h, s, segs);
-      if (!ok(x, y, w, h, lead, r.x, r.y)) continue;
-      placed.push({ i, ids, x, y, w, h, ax: r.x, ay: r.y, lead });
-      if (lot) nLots++; else nRows++;
-      return;
+    const own = lot ? { x: r.x, y: r.y, w: 0, h: 0 } : badgeBodyOf(r.x, r.y, boxes, s);
+    const cl = lot ? own : badgeClusterOf(r.x, r.y, own, boxes, PICTO_MERGE_SHARE * s);
+    const bx = own.x + own.w / 2, by = own.y + own.h / 2;
+    for (let pass = 0; pass < 2; pass++) {
+      for (let ring = 1; ring <= PICTO_RINGS; ring++) {
+        const gap = s * (PICTO_OFFSET_SHARE + (ring - 1) * PICTO_RING_SHARE), up = r.y - gap - h / 2, side = s * 0.3;
+        for (let c = 0; c < 8; c++) {
+          const x = c === 0 || c === 7 ? r.x : c === 1 ? r.x - w / 2 - side : c === 2 ? r.x + w / 2 + side
+            : c === 3 ? r.x - gap - w / 2 : c === 4 ? r.x + gap + w / 2 : c === 5 ? cl.x - gap - w / 2 : cl.x + cl.w + gap + w / 2;
+          const y = c < 3 ? up : c < 5 ? r.y - h / 2 : c < 7 ? by : cl.y + cl.h + gap + h / 2;
+          const ex = clamp(r.x, x - w / 2, x + w / 2), ey = clamp(r.y, y - h / 2, y + h / 2);
+          const across = lineBetween(bx, by, clamp(bx, x - w / 2, x + w / 2), clamp(by, y - h / 2, y + h / 2), segs);
+          if (pass === 0 && across) continue;
+          const far = Math.hypot(clamp(ex, cl.x, cl.x + cl.w) - ex, clamp(ey, cl.y, cl.y + cl.h) - ey) > s * PICTO_LEADER_SHARE;
+          const lead: [number, number] | null = far || across ? [ex, ey] : null;
+          if (!ok(x, y, w, h, lead, r.x, r.y)) continue;
+          placed.push({ i, ids, x, y, w, h, ax: r.x, ay: r.y, lead });
+          if (lot) nLots++; else nRows++;
+          return;
+        }
+      }
     }
     dropped++;
   });
   return { placed, dropped };
+}
+
+/** r11 batch 3 (C# PosterPaint.BodyOf twin): the building box under an anchor (the anchor within its x span, between its top less 0.1 side
+ *  and its bottom; the nearest in x wins), else the anchor as an empty box. */
+export function badgeBodyOf(ax: number, ay: number, boxes: readonly MapRect[], s: number): MapRect {
+  let body: MapRect = { x: ax, y: ay, w: 0, h: 0 }, best = Infinity;
+  for (const q of boxes) {
+    const dx = Math.abs(q.x + q.w / 2 - ax);
+    if (ax >= q.x - s * 0.05 && ax <= q.x + q.w + s * 0.05 && ay >= q.y - s * 0.1 && ay <= q.y + q.h + s * 0.05 && dx < best) {
+      best = dx;
+      body = q;
+    }
+  }
+  return body;
+}
+
+/** r11 batch 3 (C# PosterPaint.ClusterOf twin): the union of a row's own box and every building box within `radius` of its anchor. */
+export function badgeClusterOf(ax: number, ay: number, own: MapRect, boxes: readonly MapRect[], radius: number): MapRect {
+  let x0 = own.x, y0 = own.y, x1 = own.x + own.w, y1 = own.y + own.h;
+  for (const q of boxes) {
+    const nx = Math.max(q.x, Math.min(ax, q.x + q.w)), ny = Math.max(q.y, Math.min(ay, q.y + q.h));
+    if (Math.hypot(nx - ax, ny - ay) > radius) continue;
+    x0 = Math.min(x0, q.x); y0 = Math.min(y0, q.y); x1 = Math.max(x1, q.x + q.w); y1 = Math.max(y1, q.y + q.h);
+  }
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
 }
 
 /** The glyphs a set of placed rows shows, in id order (the legend's and the key's items: only what the picture shows). */

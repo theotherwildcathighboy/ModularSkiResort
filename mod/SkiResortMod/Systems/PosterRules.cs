@@ -423,7 +423,7 @@ namespace SkiResortMod.Systems
             BandLayout b = MetricsOf(w, cartouche);
             b.TitleH = b.HeadH + b.TitlePx * 0.78f + b.SubtitlePx * 1.45f + b.BodyPx * 2.2f + b.BodyPx * 0.3f;   // T352e: the season head over the three lines
             b.StatsH = b.HeadH + b.ShareH + b.StatGap + 2f * b.StatRowH + b.StatGap * 0.8f;
-            b.KeyH = b.HeadH + b.RowH * (math.max(f.Key.Count + 1 + f.Services.Count, PictoRows(f.PictoMask)) + 1);   // T352e: + the safety line (under the key when the title is on the painting)
+            b.KeyH = b.HeadH + b.RowH * (KeyRows(f.Key.Count + 1 + f.Services.Count, PictoRows(f.PictoMask)) + 1);   // T352e: + the safety line (under the key when the title is on the painting)
             float baseH = math.max(b.TitleH, math.max(b.StatsH, b.KeyH));
             int n = f.Lifts.Count, perBase = LiftRowsIn(b, baseH);
             if (n <= perBase)
@@ -458,8 +458,7 @@ namespace SkiResortMod.Systems
         public const int ReserveWarnStreak = 2;
         public static bool ReserveWarn(int streak) => streak >= ReserveWarnStreak;
 
-        /// <summary>T353c: the key rows of the place glyphs: one glyph and its word to a row, in the key's right half (the ratings, the lift line and
-        /// the services keep the left half), so a few glyphs add no row to the band.</summary>
+        /// <summary>T353c: the place glyphs the key names (one glyph and its word to a row).</summary>
         public static int PictoRows(int mask)
         {
             int n = 0;
@@ -468,6 +467,11 @@ namespace SkiResortMod.Systems
                     n++;
             return n;
         }
+
+        /// <summary>T353c, r11 batch 3: the key's rows. The ratings, the lift line and the services (<paramref name="left"/> rows) fill the left half,
+        /// the place glyphs (<paramref name="glyphs"/>) the right half; glyphs past the left half's rows flow into the left half under the services
+        /// (one list in two columns, read down then across), so the band grows half a row per extra glyph, not a row (PT-key).</summary>
+        public static int KeyRows(int left, int glyphs) => glyphs <= left ? left : (left + glyphs + 1) / 2;
 
         /// <summary>The poster band's height for these facts (px at the poster's width, even, MinBandH..MaxBandH).</summary>
         public static int BandHeight(Facts f)
@@ -983,17 +987,24 @@ namespace SkiResortMod.Systems
                 Text(cmd, AddString(strings, sv), b.KeyX, cy + b.BodyPx * 0.36f, leftW, b.BodyPx, PosterText.WeightRegular, AlignLeft, Ink);
                 ky += b.RowH;
             }
-            // T353c: the place glyphs, one to a row in the right half (the badge and its word)
-            float py = keyTop, px0 = b.KeyX + b.KeyW * 0.5f + 12f * k;
+            // T353c: the place glyphs, one to a row (the badge and its word), in id order: first under the services when they outnumber the left
+            // half's rows (KeyRows: one list in two columns), then down the right half
+            int glyphs = PictoRows(f.PictoMask), rows = KeyRows(f.Key.Count + 1 + f.Services.Count, glyphs), inLeft = math.max(0, glyphs - rows), g = 0;
+            float py = keyTop, pxR = b.KeyX + b.KeyW * 0.5f + 12f * k;
             for (int id = 0; id < Pictos.Count && halves; id++)
             {
                 if ((f.PictoMask & (1 << id)) == 0)
                     continue;
-                float cy = py + b.RowH * 0.5f, side = b.BodyPx * 1.05f;
+                bool left = g++ < inLeft;
+                float px0 = left ? b.KeyX : pxR, cy = (left ? ky : py) + b.RowH * 0.5f, side = b.BodyPx * 1.05f;
                 Picto(cmd, id, px0, cy - side * 0.5f, side);
                 float tx = px0 + side + 14f * k;
-                Text(cmd, AddString(strings, f.PictoWords[id] ?? ""), tx, cy + b.BodyPx * 0.36f, b.KeyX + b.KeyW - tx, b.BodyPx, PosterText.WeightRegular, AlignLeft, Ink);
-                py += b.RowH;
+                Text(cmd, AddString(strings, f.PictoWords[id] ?? ""), tx, cy + b.BodyPx * 0.36f, (left ? b.KeyX + leftW : b.KeyX + b.KeyW) - tx, b.BodyPx,
+                    PosterText.WeightRegular, AlignLeft, Ink);
+                if (left)
+                    ky += b.RowH;
+                else
+                    py += b.RowH;
             }
             ky = math.max(ky, py);
             if (cartouche)

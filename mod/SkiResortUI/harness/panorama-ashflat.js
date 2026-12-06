@@ -28,10 +28,9 @@ window.SkiPanorama["ashflat"] = {
   "panoPlaces": [
     { "x": 523, "y": 871, "facts": 1536, "spaces": 120, "members": 1, "kind": 3, "rank": 1 },
     { "x": 315, "y": 829, "facts": 512, "spaces": 48, "members": 1, "kind": 3, "rank": 1 },
-    { "x": 452, "y": 815, "facts": 19, "spaces": 0, "members": 2, "kind": 0, "rank": 2 },
+    { "x": 452, "y": 815, "facts": 147, "spaces": 0, "members": 3, "kind": 0, "rank": 2 },
     { "x": 485, "y": 480, "facts": 2, "spaces": 0, "members": 1, "kind": 0, "rank": 2 },
     { "x": 708, "y": 193, "facts": 8, "spaces": 0, "members": 1, "kind": 0, "rank": 3 },
-    { "x": 391, "y": 847, "facts": 128, "spaces": 0, "members": 1, "kind": 2, "rank": 4 },
     { "x": 591, "y": 865, "facts": 96, "spaces": 0, "members": 2, "kind": 1, "rank": 5 }
   ],
   "azDeg": 345

@@ -117,13 +117,15 @@ namespace SkiResortMod.Systems
                 order.Facts = FactsOf(area, imperial, eu);
         }
 
-        /// <summary>T353c: what the poster's key says of the places: the glyph mask (bit = Pictos id) and the lot and street spaces. A stub
-        /// until T353b's places land (contract 85; the lead wires it at the merge): no glyph row, no parking line.</summary>
+        /// <summary>T353c: what the poster's key says of the places: the glyph mask (bit = Pictos id) and the lot and street spaces. From
+        /// T353b's places of this map (BuildPlaces: the same world records PushPlaces gives the painting), so the key names only the kinds
+        /// the area has: no restroom row without a restroom place, no parking line without lots.</summary>
         private void PlaceKeyFacts(out int mask, out int lotSpaces, out int streetSpaces)
         {
-            mask = 0;
-            lotSpaces = 0;
-            streetSpaces = 0;
+            var recs = new PlaceFloats { L = m_MapPlaceRecs };
+            mask = Pictos.KeyMask(ref recs);
+            lotSpaces = m_MapLotSpaces;
+            streetSpaces = m_MapStreetSpaces;
         }
 
         /// <summary>The band's facts: the hub frame's stats (hubRules mountainFacts: pistes are the trails that are not cat tracks,
@@ -265,8 +267,8 @@ namespace SkiResortMod.Systems
             if (lit > 0)
                 f.Services.Add(Hub("TRAIL_MAP_FMT[Lit]", "Lit trails: {N}").Replace("{N}", lit.ToString("#,0", inv)));
             // T353c: the place glyphs' words (the key names only the glyphs in PictoMask) and the parking counts. PictoMask and the counts
-            // come from T353b's places (contract 85: the glyphs of the area's places known on this trigger frame, Input.LotSpaces,
-            // Input.StreetSpaces); on this branch they are not there yet, so the key shows no glyph row and no parking line.
+            // come from T353b's places of this map (PlaceKeyFacts: the glyphs of the area's places known on this trigger frame, the lot and
+            // street spaces).
             string[] placeKeys = { "Tickets", "Food", "School", "FirstAid", "Restroom", "Lodging", "Medical", "Bus", "Train", "Parking", "PaidParking" };
             string[] placeWords = { "Tickets", "Food", "Ski school", "First aid", "Restrooms", "Lodging", "Medical", "Bus", "Train", "Parking", "Paid parking" };
             for (int id = 0; id < Pictos.Count; id++)

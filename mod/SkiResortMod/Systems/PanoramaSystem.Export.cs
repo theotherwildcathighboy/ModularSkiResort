@@ -200,8 +200,8 @@ namespace SkiResortMod.Systems
             public string PeakAt = "";
             public double ReleaseMs;
             public float[] Lines, Spots;
-            /// <summary>T353c: the places' overlay records (Pictos.OvStride). Empty until T353b's OvPlaces lands: then copied like Spots
-            /// (x.L.OvPlaces.L.AsArray().ToArray(), contract section 7).</summary>
+            /// <summary>T353c: the places' overlay records (Pictos.OvStride): T353b's OvPlaces of the painting, copied like Spots (contract
+            /// section 7; empty without places).</summary>
             public float[] Places = new float[0];
             /// <summary>T352d: the named roads' names by name index (RoadNamesOf, read on the main thread right after the snapshot).</summary>
             public string[] RoadNames = new string[0];
@@ -602,6 +602,7 @@ namespace SkiResortMod.Systems
             }
             x.Lines = x.L.OvLines.L.AsArray().ToArray();
             x.Spots = x.L.OvSpots.L.AsArray().ToArray();
+            x.Places = x.L.OvPlaces.L.AsArray().ToArray();   // T353b / T353c: the badge rows' anchors
             HorizonOf(x);   // T352e (the job chain keeps every buffer)
             x.Note("paint (jobs)");
             m_XJobsPaintMs = Ms(x.Stamps[s_Stages.Length] - x.Stamps[0]);
@@ -1074,6 +1075,7 @@ namespace SkiResortMod.Systems
                 {
                     x.Lines = x.L.OvLines.L.AsArray().ToArray();
                     x.Spots = x.L.OvSpots.L.AsArray().ToArray();
+                    x.Places = x.L.OvPlaces.L.AsArray().ToArray();   // T353b / T353c
                 }
                 x.Stage = XFreePainting;
                 t0 = Stopwatch.GetTimestamp();

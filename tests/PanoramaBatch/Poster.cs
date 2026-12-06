@@ -219,8 +219,14 @@ namespace PanoramaBatch
             for (int b = 1; b <= 4; b++)
                 fx.Key.Add(new PosterRules.KeyRow { Shape = PosterRules.MarkShape(b, 0, false), Color = PosterRules.MarkColor(b, 0, false), Word = words[b - 1] });
             fx.Services.Add("Lodges: 2");
-            // T353c: the place glyphs the key names (the stub's records) and the lot spaces (synthetic)
-            fx.PictoMask = Places.KeyMask(s, out int lotSpaces);
+            // T353c: the place glyphs the key names and the lot spaces, from the scene's world places (T353b, extras.json places[]: the hub's
+            // PlaceKeyFacts over the same records)
+            var recs = new PlaceFloats { L = s.Places };
+            fx.PictoMask = Pictos.KeyMask(ref recs);
+            int lotSpaces = 0;
+            for (int at = 0; at + PanoramaPlaces.PlaceStride <= s.Places.Count; at += PanoramaPlaces.PlaceStride)
+                if ((int)s.Places[at] == PanoramaPlaces.KindParking)
+                    lotSpaces += (int)s.Places[at + 4];
             string[] pw = { "Tickets", "Food", "Ski school", "First aid", "Restrooms", "Lodging", "Medical", "Bus", "Train", "Parking", "Paid parking" };
             for (int id = 0; id < Pictos.Count; id++)
                 fx.PictoWords[id] = pw[id];
@@ -406,7 +412,7 @@ namespace PanoramaBatch
             Pictos.Table(ref glyphs);
             var pw = new PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>
             {
-                Places = Environment.GetEnvironmentVariable("PT_PLACES") == "0" ? HFloats.New() : Places.OverlayOf(scene, wk.OvLines), Glyphs = glyphs,
+                Places = Environment.GetEnvironmentVariable("PT_PLACES") == "0" ? HFloats.New() : wk.OvPlaces, Glyphs = glyphs,   // T353b's overlay
                 Rows = HFloats.New(), RowScratch = HFloats.New(),
                 Font = font, FontBase0 = bases[0], FontBase1 = bases[1], FontBase2 = bases[2], FontBase3 = bases[3], FontBase4 = hand ? bases[4] : -1, RoadSlot = roadSlot,
                 Text = text, Str = str, Cmd = cmdF, Marks = marks, Reserved = resF, Lines = wk.OvLines, Spots = wk.OvSpots,

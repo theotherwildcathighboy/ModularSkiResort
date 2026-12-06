@@ -211,7 +211,6 @@ namespace PanoramaBatch
             js.Append(FormattableString.Invariant($"\n  ],\n  \"azDeg\": {st.V.AzDeg:F0}\n}};\n"));   // contract 79: the compass
             File.WriteAllText(Path.Combine(s_HarnessDir, $"panorama-{tag}.js"), js.ToString());
             Info($"harness export: panorama-{tag}.png and .js ({n} lines, {wk.OvSpots.Count / 5} spots) in {s_HarnessDir}");
-            Info("harness export: " + Places.HarnessJs(scene, wk.OvLines, s_HarnessDir, tag));   // T353c: the panel's place rows (stub)
         }
 
         private static string s_HarnessDir;

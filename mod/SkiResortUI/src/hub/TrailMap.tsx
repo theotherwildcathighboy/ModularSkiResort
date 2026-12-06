@@ -503,10 +503,9 @@ export function TrailMapPanel(): JSX.Element | null {
   const shadeBg = useMemo(() => (showRelief || !planView ? -1 : shadeBase(map.shade, map.grid)), [showRelief, planView, map.shade, map.grid]);
   const shade = useMemo(() => (showRelief || !planView ? [] : shadeRuns(map.shade, map.grid, shadeBg)), [showRelief, planView, map.shade, map.grid, shadeBg]);
   const spots = map.spots ?? [];
-  // T353c: the merged place rows (contract 85 `panoPlaces` / `places`, T353b); none while the binding is contract 84
-  const mapAny = map as unknown as { panoPlaces?: unknown; places?: unknown; lotSpaces?: unknown; streetSpaces?: unknown };
-  const panoPlaces = useMemo(() => placeRowsOf(mapAny.panoPlaces), [mapAny.panoPlaces]);
-  const planPlaces = useMemo(() => placeRowsOf(mapAny.places), [mapAny.places]);
+  // T353c: the merged place rows (contract 85 `panoPlaces` / `places`, T353b; placeRowsOf keeps a malformed row from drawing)
+  const panoPlaces = useMemo(() => placeRowsOf(map.panoPlaces), [map.panoPlaces]);
+  const planPlaces = useMemo(() => placeRowsOf(map.places), [map.places]);
   // r11 map-fit item 8: trail and cat track lines are drawn (and named) smoothed (corner cutting, ends pinned); lifts stay straight cables
   const trailsS = useMemo(() => map.trails.map((r) => (isSpine(r.trailKind, r.loop) ? { ...r, pts: smoothLine(r.pts) } : r)), [map.trails]);
   const bar = useMemo(() => scaleBar(map.sizeM, units.lengthImperial, SCALE_MAX_U), [map.sizeM, units.lengthImperial]);
@@ -642,7 +641,7 @@ export function TrailMapPanel(): JSX.Element | null {
   // T353c: the glyphs this view shows, and the parking counts (structural reads: contract 85 fields, 0 until T353b sends them)
   const numOf = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
   const legend = legendItems({ t, scheme, has: panoView ? NO_MARKS : has, services: frame.services,
-    picto: pictoShown(panoView ? panoBadges : planBadgeRows), lotSpaces: numOf(mapAny.lotSpaces), streetSpaces: numOf(mapAny.streetSpaces) });
+    picto: pictoShown(panoView ? panoBadges : planBadgeRows), lotSpaces: numOf(map.lotSpaces), streetSpaces: numOf(map.streetSpaces) });
   const legendChars = legend.map((i) => i.chars), legendExtras = legend.map((i) => i.extra ?? 0);
   const moreLines = (lost > 0 ? 1 : 0) + (map.more > 0 ? 1 : 0);
   // r10 map-fill: stacked while the picture keeps its full side, side by side (picture left, facts right) when it would shrink: no bars at the

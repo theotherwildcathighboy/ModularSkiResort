@@ -59,8 +59,8 @@ namespace SkiResortMod.Systems
         /// <summary>The TopParking largest P badges rank right after the base row.</summary>
         public const int TopParking = 3;
         /// <summary>Merge radius = MergeShare x the pictogram size (design 2.4). The panel: PanelPictoRem on a PanelPictureRem picture (keep equal
-        /// to trailMapRules.ts); the Plan: PlanMergeUnits (design 2.5).</summary>
-        public const float MergeShare = 2.5f, PanelPictoRem = 13f, PanelPictureRem = 520f, PlanMergeUnits = 40f;
+        /// to trailMapRules.ts PICTO_PANEL_REM, test-hub-rules T353b.5); the Plan: PlanMergeUnits (design 2.5).</summary>
+        public const float MergeShare = 2.5f, PanelPictoRem = 16f, PanelPictureRem = 520f, PlanMergeUnits = 40f;
         public const float PanelMergeUnits = MergeShare * PanelPictoRem / PanelPictureRem * TrailMapRules.MapUnits;
 
         /// <summary>Game.Prefabs.TransportType values (the game-surface lock pins the enum: a changed value fails preflight GAMESURFACE).</summary>
