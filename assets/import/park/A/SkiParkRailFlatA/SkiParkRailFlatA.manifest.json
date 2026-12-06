@@ -1,0 +1,154 @@
+{
+  "name": "SkiParkRailFlatA",
+  "written_utc": "2026-12-06T21:36:38Z",
+  "blender": "5.3.0",
+  "files": {
+    "SkiParkRailFlatA.fbx": {
+      "bytes": 27036,
+      "sha1": "46ad30f9c08f972410330977cf159fa7e7878d70"
+    },
+    "SkiParkRailFlatA_BaseColor.png": {
+      "bytes": 242930,
+      "sha1": "5b6cde26927add1a9b03c61d1c26aafdb21c4af0"
+    },
+    "SkiParkRailFlatA_ControlMask.png": {
+      "bytes": 21603,
+      "sha1": "b7a1788a2a4f199233dc9ba857ebaa8cc00d6a00"
+    },
+    "SkiParkRailFlatA_MaskMap.png": {
+      "bytes": 207017,
+      "sha1": "ba419ca316020443dbcdcc308d8d8f58022e25f5"
+    },
+    "SkiParkRailFlatA_Normal.png": {
+      "bytes": 246685,
+      "sha1": "66dd4807b0a304ede43091f9a91a6d857ab7b3a5"
+    },
+    "settings.json": {
+      "bytes": 2,
+      "sha1": "bf21a9e8fbc5a3846fb05b4fa0859e0917b2202f"
+    }
+  },
+  "generator": "assets/blender/park_features.py",
+  "args": [
+    "--out",
+    "../import/park/A",
+    "--export"
+  ],
+  "ticket": "T355 A1 art A",
+  "kind": "prop (stood by the T355c park system, never saved)",
+  "object_prefab": "SkiParkRailFlat",
+  "mesh_prefab": "SkiParkRailFlatA Mesh",
+  "tris": {
+    "LOD0": 216
+  },
+  "lod0_cap": 220,
+  "lods": "LOD0 only",
+  "texture": "hw sheet OWNER",
+  "texture_px": 1024,
+  "bounds_m": {
+    "min": [
+      -2.4331,
+      -0.5,
+      -10.4
+    ],
+    "max": [
+      2.4331,
+      0.8,
+      0.4
+    ]
+  },
+  "contracts": {
+    "tris": 216,
+    "cap": 220,
+    "verts": 146,
+    "faces": 121,
+    "bounds_blender_m": [
+      [
+        -2.4331,
+        -0.4,
+        -0.5
+      ],
+      [
+        2.4331,
+        10.4,
+        0.8
+      ]
+    ],
+    "above_grade_y": [
+      0.36,
+      8.01
+    ],
+    "above_grade_halfwidth": 1.433
+  },
+  "px_per_m_parts": {
+    "min": 99.7,
+    "median": 691.3
+  },
+  "code_contract": {
+    "origin": "takeoff start on the feature lane (lateral 0), at grade",
+    "frame": "prefab +Z = uphill (the sign rule); the feature runs to prefab z = -L",
+    "pitch": "least-squares line of 5 terrain samples over prefab z in [-L, 0] (design 2.2)",
+    "skirt_m": [
+      0.4,
+      0.5
+    ],
+    "footprint_m": [
+      10.0,
+      4.07
+    ],
+    "rail_top_polyline_m": [
+      [
+        2.2,
+        0.8
+      ],
+      [
+        5.6,
+        0.8
+      ],
+      [
+        8.0,
+        0.32
+      ]
+    ],
+    "rail_d_m": 0.1,
+    "spine_m": [
+      0.07,
+      0.09
+    ],
+    "legs_y": [
+      2.6,
+      5.6,
+      7.8
+    ],
+    "ramp_top": [
+      2.4,
+      0.55
+    ],
+    "pad_m": 0.2,
+    "rail_len_m": 5.848,
+    "min_trail_width_m": 7.1,
+    "grade_pct": [
+      8,
+      45
+    ],
+    "footprint_note": "[L, W] m: W = the true width at grade (apron ends), no fixed lane width in the art",
+    "min_trail_width_rule": "T355c: footprint W + 2 x 1.5 m wall clearance",
+    "grade_pct_note": "[min, max] spine grade (%) for this feature: below the min a rider cannot carry the speed",
+    "ride_frame_note": "y values = distance downhill from the origin (prefab z = -y), heights above the pitched plane"
+  },
+  "color_properties_surgery": {
+    "slot1_default": [
+      0.25,
+      0.26,
+      0.275
+    ]
+  },
+  "validation": {
+    "errors": 0,
+    "warnings": 2,
+    "warn_list": [
+      "fbx-extent: SkiParkRailFlatA.fbx: geometry 50.0 cm below y = 0",
+      "texel-density: SkiParkRailFlatA.fbx: 1 part(s) >= 0.05 m2 below 120 px/m: 100 px/m (47.69 m2 at (-0.00, 0.00, -4.79) m)"
+    ]
+  }
+}

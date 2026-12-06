@@ -1,0 +1,8 @@
+{
+  "sharedAssets": {
+    "SkiParkKickerMA_BaseColor.png": "../SkiParkKickerSA/SkiParkKickerSA_BaseColor.png",
+    "SkiParkKickerMA_ControlMask.png": "../SkiParkKickerSA/SkiParkKickerSA_ControlMask.png",
+    "SkiParkKickerMA_MaskMap.png": "../SkiParkKickerSA/SkiParkKickerSA_MaskMap.png",
+    "SkiParkKickerMA_Normal.png": "../SkiParkKickerSA/SkiParkKickerSA_Normal.png"
+  }
+}

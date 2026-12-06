@@ -715,10 +715,13 @@ def glyph_maps(cls):
     return {"BaseColor": base, "MaskMap": msk, "Normal": nrm, "ControlMask": ctl}
 
 
-def export_glyphs(out_dir, classes=("T4", "T5")):
+def export_glyphs(out_dir, classes=("T4", "T5"), args=None):
     """One import folder per generation letter (A holds T1-T3, so the T4 glyphs go to B). N0 owns the atlas (4 PNG), N1..N9 share
     it (settings.json sharedAssets: import the whole folder in ONE action). LOD0 only. The digit window and the cell pitch are the
-    code's (TrailSignRules.Derived.cs DiscWindow / T4CellM); no Blank (Digits(..., blank: false))."""
+    code's (TrailSignRules.Derived.cs DiscWindow / T4CellM); no Blank (Digits(..., blank: false)).
+    The path is made absolute first: Blender's image save resolves a relative path against the drive root, not the working folder
+    (r15 import: `--out ../import/numtiles/B` wrote the four atlas PNGs to C:\\import\\numtiles\\B, and the FBX beside them)."""
+    out_dir = os.path.abspath(out_dir)
     os.makedirs(out_dir, exist_ok=True)
     letter = os.path.basename(os.path.normpath(out_dir))
     if not (len(letter) == 1 and letter.isupper()):
@@ -750,7 +753,8 @@ def export_glyphs(out_dir, classes=("T4", "T5")):
     with open(manifest_path(out_dir), "w", encoding="utf-8") as fh:
         json.dump({"glyphs": rows, "classes": {k: {**GLYPH_CLASSES[k], **{kk: round(vv, 4) for kk, vv in layout(k).items()}}
                                                for k in classes},
-                   "condense": CONDENSE, "note": "T355 A2 glyph tiles: one flat ink mesh per digit, no Blank, no alpha"},
+                   "condense": CONDENSE, "note": "T355 A2 glyph tiles: one flat ink mesh per digit, no Blank, no alpha",
+                   "args": list(args or [])},
                   fh, indent=1)
     return rows
 
@@ -860,7 +864,7 @@ def main():
             if not a.out:
                 raise SystemExit("--export needs --out <letter folder>")
             bpy.ops.wm.read_factory_settings(use_empty=True)
-            export_glyphs(a.out)
+            export_glyphs(a.out, args=argv)
             verify_glyphs(a.out)
         return
     if a.measure_plates:

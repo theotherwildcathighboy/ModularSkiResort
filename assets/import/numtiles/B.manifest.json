@@ -1,0 +1,273 @@
+{
+ "glyphs": [
+  {
+   "name": "SkiNumTileT4N0B",
+   "prefab": "SkiNumTileT4N0",
+   "class": "T4",
+   "glyph": 0,
+   "tris": 48,
+   "ink_w": 0.0599,
+   "ink_h": 0.1128,
+   "plane_z_game": -0.003,
+   "shares": null
+  },
+  {
+   "name": "SkiNumTileT4N1B",
+   "prefab": "SkiNumTileT4N1",
+   "class": "T4",
+   "glyph": 1,
+   "tris": 4,
+   "ink_w": 0.0375,
+   "ink_h": 0.1099,
+   "plane_z_game": -0.003,
+   "shares": "SkiNumTileT4N0B"
+  },
+  {
+   "name": "SkiNumTileT4N2B",
+   "prefab": "SkiNumTileT4N2",
+   "class": "T4",
+   "glyph": 2,
+   "tris": 45,
+   "ink_w": 0.0589,
+   "ink_h": 0.1113,
+   "plane_z_game": -0.003,
+   "shares": "SkiNumTileT4N0B"
+  },
+  {
+   "name": "SkiNumTileT4N3B",
+   "prefab": "SkiNumTileT4N3",
+   "class": "T4",
+   "glyph": 3,
+   "tris": 73,
+   "ink_w": 0.05,
+   "ink_h": 0.1127,
+   "plane_z_game": -0.003,
+   "shares": "SkiNumTileT4N0B"
+  },
+  {
+   "name": "SkiNumTileT4N4B",
+   "prefab": "SkiNumTileT4N4",
+   "class": "T4",
+   "glyph": 4,
+   "tris": 18,
+   "ink_w": 0.0624,
+   "ink_h": 0.1113,
+   "plane_z_game": -0.003,
+   "shares": "SkiNumTileT4N0B"
+  },
+  {
+   "name": "SkiNumTileT4N5B",
+   "prefab": "SkiNumTileT4N5",
+   "class": "T4",
+   "glyph": 5,
+   "tris": 40,
+   "ink_w": 0.0535,
+   "ink_h": 0.1113,
+   "plane_z_game": -0.003,
+   "shares": "SkiNumTileT4N0B"
+  },
+  {
+   "name": "SkiNumTileT4N6B",
+   "prefab": "SkiNumTileT4N6",
+   "class": "T4",
+   "glyph": 6,
+   "tris": 61,
+   "ink_w": 0.0576,
+   "ink_h": 0.1139,
+   "plane_z_game": -0.003,
+   "shares": "SkiNumTileT4N0B"
+  },
+  {
+   "name": "SkiNumTileT4N7B",
+   "prefab": "SkiNumTileT4N7",
+   "class": "T4",
+   "glyph": 7,
+   "tris": 4,
+   "ink_w": 0.0614,
+   "ink_h": 0.1123,
+   "plane_z_game": -0.003,
+   "shares": "SkiNumTileT4N0B"
+  },
+  {
+   "name": "SkiNumTileT4N8B",
+   "prefab": "SkiNumTileT4N8",
+   "class": "T4",
+   "glyph": 8,
+   "tris": 98,
+   "ink_w": 0.0595,
+   "ink_h": 0.1127,
+   "plane_z_game": -0.003,
+   "shares": "SkiNumTileT4N0B"
+  },
+  {
+   "name": "SkiNumTileT4N9B",
+   "prefab": "SkiNumTileT4N9",
+   "class": "T4",
+   "glyph": 9,
+   "tris": 72,
+   "ink_w": 0.0581,
+   "ink_h": 0.1138,
+   "plane_z_game": -0.003,
+   "shares": "SkiNumTileT4N0B"
+  },
+  {
+   "name": "SkiNumTileT5N0B",
+   "prefab": "SkiNumTileT5N0",
+   "class": "T5",
+   "glyph": 0,
+   "tris": 48,
+   "ink_w": 0.1095,
+   "ink_h": 0.206,
+   "plane_z_game": -0.003,
+   "shares": null
+  },
+  {
+   "name": "SkiNumTileT5N1B",
+   "prefab": "SkiNumTileT5N1",
+   "class": "T5",
+   "glyph": 1,
+   "tris": 4,
+   "ink_w": 0.0684,
+   "ink_h": 0.2008,
+   "plane_z_game": -0.003,
+   "shares": "SkiNumTileT5N0B"
+  },
+  {
+   "name": "SkiNumTileT5N2B",
+   "prefab": "SkiNumTileT5N2",
+   "class": "T5",
+   "glyph": 2,
+   "tris": 45,
+   "ink_w": 0.1076,
+   "ink_h": 0.2033,
+   "plane_z_game": -0.003,
+   "shares": "SkiNumTileT5N0B"
+  },
+  {
+   "name": "SkiNumTileT5N3B",
+   "prefab": "SkiNumTileT5N3",
+   "class": "T5",
+   "glyph": 3,
+   "tris": 73,
+   "ink_w": 0.0912,
+   "ink_h": 0.2058,
+   "plane_z_game": -0.003,
+   "shares": "SkiNumTileT5N0B"
+  },
+  {
+   "name": "SkiNumTileT5N4B",
+   "prefab": "SkiNumTileT5N4",
+   "class": "T5",
+   "glyph": 4,
+   "tris": 18,
+   "ink_w": 0.114,
+   "ink_h": 0.2033,
+   "plane_z_game": -0.003,
+   "shares": "SkiNumTileT5N0B"
+  },
+  {
+   "name": "SkiNumTileT5N5B",
+   "prefab": "SkiNumTileT5N5",
+   "class": "T5",
+   "glyph": 5,
+   "tris": 40,
+   "ink_w": 0.0976,
+   "ink_h": 0.2033,
+   "plane_z_game": -0.003,
+   "shares": "SkiNumTileT5N0B"
+  },
+  {
+   "name": "SkiNumTileT5N6B",
+   "prefab": "SkiNumTileT5N6",
+   "class": "T5",
+   "glyph": 6,
+   "tris": 61,
+   "ink_w": 0.1052,
+   "ink_h": 0.208,
+   "plane_z_game": -0.003,
+   "shares": "SkiNumTileT5N0B"
+  },
+  {
+   "name": "SkiNumTileT5N7B",
+   "prefab": "SkiNumTileT5N7",
+   "class": "T5",
+   "glyph": 7,
+   "tris": 4,
+   "ink_w": 0.1121,
+   "ink_h": 0.205,
+   "plane_z_game": -0.003,
+   "shares": "SkiNumTileT5N0B"
+  },
+  {
+   "name": "SkiNumTileT5N8B",
+   "prefab": "SkiNumTileT5N8",
+   "class": "T5",
+   "glyph": 8,
+   "tris": 98,
+   "ink_w": 0.1086,
+   "ink_h": 0.2058,
+   "plane_z_game": -0.003,
+   "shares": "SkiNumTileT5N0B"
+  },
+  {
+   "name": "SkiNumTileT5N9B",
+   "prefab": "SkiNumTileT5N9",
+   "class": "T5",
+   "glyph": 9,
+   "tris": 72,
+   "ink_w": 0.1061,
+   "ink_h": 0.2078,
+   "plane_z_game": -0.003,
+   "shares": "SkiNumTileT5N0B"
+  }
+ ],
+ "classes": {
+  "T4": {
+   "win_w": 0.27,
+   "win_h": 0.13,
+   "cap_max": 0.115,
+   "ink": 0.851,
+   "metal": 0.0,
+   "smooth": 0.555,
+   "res": 6,
+   "offset": 0.02,
+   "tri_cap": 120,
+   "glyph_y": 0.003,
+   "face_r": 0.17,
+   "src": "trail_signs.py SkiTrailSignDisc (class-color face r 0.17, white rim)",
+   "cell_w": 0.09,
+   "cap": 0.115,
+   "em": 0.1523,
+   "gap_m": 0.0276
+  },
+  "T5": {
+   "win_w": 0.42,
+   "win_h": 0.3,
+   "cap_max": 0.21,
+   "ink": 0.039,
+   "metal": 0.0,
+   "smooth": 0.45,
+   "res": 6,
+   "offset": 0.02,
+   "tri_cap": 120,
+   "glyph_y": 0.003,
+   "field": [
+    0.5,
+    0.36
+   ],
+   "src": "trail_signs.py SkiTrailheadSign (white 0.50 x 0.36 window, charcoal header)",
+   "cell_w": 0.14,
+   "cap": 0.21,
+   "em": 0.2781,
+   "gap_m": 0.026
+  }
+ },
+ "condense": 0.82,
+ "note": "T355 A2 glyph tiles: one flat ink mesh per digit, no Blank, no alpha",
+ "args": [
+  "--glyphs",
+  "--export",
+  "--out",
+  "../import/numtiles/B"
+ ]
+}

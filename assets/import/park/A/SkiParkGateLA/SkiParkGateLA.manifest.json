@@ -1,0 +1,116 @@
+{
+  "name": "SkiParkGateLA",
+  "written_utc": "2026-12-06T21:36:41Z",
+  "blender": "5.3.0",
+  "files": {
+    "SkiParkGateLA.fbx": {
+      "bytes": 27260,
+      "sha1": "9f986bcd9c7c2ca28be97a2158651d4bda8293f0"
+    },
+    "settings.json": {
+      "bytes": 359,
+      "sha1": "480539e78d887f7f900f8aada6b4f411002ba8bf"
+    }
+  },
+  "generator": "assets/blender/park_features.py",
+  "args": [
+    "--out",
+    "../import/park/A",
+    "--export"
+  ],
+  "ticket": "T355 A1 art A",
+  "kind": "prop (stood by the T355c park system, never saved)",
+  "object_prefab": "SkiParkGateL",
+  "mesh_prefab": "SkiParkGateLA Mesh",
+  "tris": {
+    "LOD0": 224
+  },
+  "lod0_cap": 250,
+  "lods": "LOD0 only",
+  "texture": "gate set sharer of SkiParkGateSA",
+  "texture_px": 1024,
+  "bounds_m": {
+    "min": [
+      -1.42,
+      -0.75,
+      -0.13
+    ],
+    "max": [
+      1.32,
+      3.2141,
+      0.16
+    ]
+  },
+  "contracts": {
+    "tris": 224,
+    "cap": 250,
+    "verts": 146,
+    "faces": 134,
+    "bounds_blender_m": [
+      [
+        -1.32,
+        -0.16,
+        -0.75
+      ],
+      [
+        1.42,
+        0.13,
+        3.2141
+      ]
+    ]
+  },
+  "px_per_m_parts": {
+    "min": 222.1,
+    "median": 222.2
+  },
+  "code_contract": {
+    "origin": "grade at the gate center",
+    "readable": "prefab +Z (turn it uphill)",
+    "posts_sink_m": 0.75,
+    "clear_width_m": 1.88,
+    "plate_bottom_m": 2.26,
+    "letter": "L",
+    "footprint_m": [
+      2.88,
+      0.4
+    ]
+  },
+  "color_properties_surgery": {
+    "slot1_default": null,
+    "slot": "G = slot 2 = m_Colors[1]",
+    "rows_srgb": [
+      {
+        "row": 0,
+        "name": "ParkOrange",
+        "m_Colors": [
+          [
+            0.25,
+            0.26,
+            0.275,
+            1
+          ],
+          [
+            1.0,
+            0.42,
+            0.15,
+            1
+          ],
+          [
+            1,
+            1,
+            1,
+            1
+          ]
+        ]
+      }
+    ],
+    "pick": "one row"
+  },
+  "validation": {
+    "errors": 0,
+    "warnings": 1,
+    "warn_list": [
+      "fbx-extent: SkiParkGateLA.fbx: geometry 75.0 cm below y = 0"
+    ]
+  }
+}

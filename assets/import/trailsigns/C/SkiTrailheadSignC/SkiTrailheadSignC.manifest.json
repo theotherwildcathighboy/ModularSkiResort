@@ -1,0 +1,169 @@
+{
+  "name": "SkiTrailheadSignC",
+  "written_utc": "2026-12-06T21:36:30Z",
+  "blender": "5.3.0",
+  "files": {
+    "SkiTrailheadSignC.fbx": {
+      "bytes": 19292,
+      "sha1": "f247a93e9500ba4c18d54d2594a6506f37dddcb5"
+    },
+    "SkiTrailheadSignC_BaseColor.png": {
+      "bytes": 75872,
+      "sha1": "bdf8b83beefe5afaaeab6006d13a61c7f5d834f2"
+    },
+    "SkiTrailheadSignC_ControlMask.png": {
+      "bytes": 18578,
+      "sha1": "3f482da71773e1ad33f1a24a4cc5e5bf79dfe969"
+    },
+    "SkiTrailheadSignC_MaskMap.png": {
+      "bytes": 94884,
+      "sha1": "f4e05f1acc37631fb323f1c4c9c2281e308b7c65"
+    },
+    "SkiTrailheadSignC_Normal.png": {
+      "bytes": 23089,
+      "sha1": "f692f64a91ca145c27eb186a5ab0766515c4d16b"
+    },
+    "settings.json": {
+      "bytes": 2,
+      "sha1": "bf21a9e8fbc5a3846fb05b4fa0859e0917b2202f"
+    }
+  },
+  "generator": "assets/blender/trail_signs.py",
+  "args": [
+    "--export",
+    "--out",
+    "../import/trailsigns/C",
+    "--only",
+    "SkiTrailheadSign",
+    "SkiTrailheadNameStrip",
+    "SkiClosureRope12",
+    "SkiClosureRope20",
+    "SkiClosureRope30",
+    "SkiClosedPlate",
+    "SkiClosedPlateEu",
+    "SkiSlowBanner",
+    "SkiMergeSign",
+    "SkiCautionCross"
+  ],
+  "kind": "prop (code-placed by TrailSignSystem, never saved)",
+  "object_prefab": "SkiTrailheadSign",
+  "mesh_prefab": "SkiTrailheadSignC Mesh",
+  "tris": {
+    "LOD0": 104
+  },
+  "lod0_cap": 120,
+  "lods": "LOD0 only",
+  "texture_px": 1024,
+  "maps": [
+    "BaseColor",
+    "Normal",
+    "MaskMap",
+    "ControlMask"
+  ],
+  "pack_scale": 1.412,
+  "bounds_m": {
+    "min": [
+      -0.6,
+      0.0,
+      -0.0657
+    ],
+    "max": [
+      0.6,
+      2.9,
+      0.035
+    ]
+  },
+  "contracts": {
+    "tris": 104,
+    "cap": 120,
+    "verts": 72,
+    "faces": 63,
+    "bounds_blender_m": [
+      [
+        -0.6,
+        -0.035,
+        0.0
+      ],
+      [
+        0.6,
+        0.0657,
+        2.9
+      ]
+    ],
+    "px_per_m": {
+      "face": 847.0,
+      "back": 352.9,
+      "hedge-x": 564.7,
+      "hedge+x": 564.7,
+      "hedge-z": 564.7,
+      "hedge+z": 564.7,
+      "socket-x": 564.7,
+      "socket+x": 564.7,
+      "socket-y": 564.7,
+      "socket-z": 564.7,
+      "socket+z": 564.7,
+      "post": 282.3,
+      "post_cap": 423.5,
+      "rail0-x": 494.1,
+      "rail0+x": 494.1,
+      "rail0+y": 494.1,
+      "rail0-z": 494.1,
+      "rail0+z": 494.1,
+      "clamp0": 494.1,
+      "clamp0_top": 494.1,
+      "clamp0_bot": 494.1,
+      "rail1-x": 494.1,
+      "rail1+x": 494.1,
+      "rail1+y": 494.1,
+      "rail1-z": 494.1,
+      "rail1+z": 494.1,
+      "clamp1": 494.1,
+      "clamp1_top": 494.1,
+      "clamp1_bot": 494.1
+    }
+  },
+  "facing": "readable side = prefab +Z (Blender -Y); TrailSignSystem turns +Z uphill",
+  "color_properties_surgery": null,
+  "code_contract": {
+    "origin": "post foot on the ground (the post axis 2.9 cm behind it)",
+    "header_m": [
+      1.2,
+      0.5
+    ],
+    "header_center_y": 2.5,
+    "face_z": 0.031,
+    "post_top_m": 2.9,
+    "plate_origin_game": [
+      0.29,
+      2.5,
+      0.035
+    ],
+    "plate_socket_m": 0.39,
+    "plate_prefabs": "SkiTrailheadPlateCircle / Square / Diamond / Double / Disc (0.40 m, junction_signs.py)",
+    "number_window_game": [
+      -0.27,
+      2.5,
+      0.035
+    ],
+    "number_window_m": [
+      0.5,
+      0.36
+    ],
+    "digits": "SkiNumTileT5N0..N9 (black glyph meshes, no Blank), cell 0.14 m, Digits(n, \"T5\", blank: false)",
+    "name_strip": "SkiTrailheadNameStrip at the same origin, only with WE names",
+    "anchor_object_prefabs": [
+      "SkiSignAnchorTrail"
+    ]
+  },
+  "anchor_object_prefabs": [
+    "SkiSignAnchorTrail"
+  ],
+  "validation": {
+    "errors": 0,
+    "warnings": 0,
+    "tris": {
+      "0": 104
+    },
+    "warn_list": []
+  }
+}

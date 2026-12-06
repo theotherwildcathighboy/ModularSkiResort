@@ -1,0 +1,125 @@
+{
+  "name": "SkiSignSashClosed16C",
+  "written_utc": "2026-12-06T21:36:31Z",
+  "blender": "5.3.0",
+  "files": {
+    "SkiSignSashClosed16C.fbx": {
+      "bytes": 13548,
+      "sha1": "11e8dd34eb3c85ef3928d8d3344bafaeab4f5c1f"
+    },
+    "SkiSignSashClosed16C_BaseColor.png": {
+      "bytes": 37804,
+      "sha1": "cda5a9f0251bb7b4890029e8637d51f72ce96edf"
+    },
+    "SkiSignSashClosed16C_ControlMask.png": {
+      "bytes": 18578,
+      "sha1": "3f482da71773e1ad33f1a24a4cc5e5bf79dfe969"
+    },
+    "SkiSignSashClosed16C_MaskMap.png": {
+      "bytes": 46955,
+      "sha1": "67e5fd033158ac43ee98fa0b3892f5c1d7cbfd27"
+    },
+    "SkiSignSashClosed16C_Normal.png": {
+      "bytes": 20723,
+      "sha1": "b0852725f0979de48a3e16da9e57791666096fe5"
+    },
+    "settings.json": {
+      "bytes": 2,
+      "sha1": "bf21a9e8fbc5a3846fb05b4fa0859e0917b2202f"
+    }
+  },
+  "generator": "assets/blender/junction_signs.py",
+  "args": [
+    "--export",
+    "--out",
+    "../import/junction/C",
+    "--only",
+    "SkiSignPlateLodge",
+    "SkiSignPlateDisc",
+    "SkiTrailheadPlateCircle",
+    "SkiTrailheadPlateSquare",
+    "SkiTrailheadPlateDiamond",
+    "SkiTrailheadPlateDouble",
+    "SkiTrailheadPlateDisc",
+    "SkiSignSashClosed16",
+    "SkiSignSashClosed20",
+    "SkiSignAnchorDirection",
+    "SkiSignAnchorBoard"
+  ],
+  "ticket": "T355 art A2 (C)",
+  "kind": "prop (code-placed by the sign system, never saved)",
+  "object_prefabs": [
+    "SkiSignSashClosed16"
+  ],
+  "mesh_prefab": "SkiSignSashClosed16C Mesh",
+  "tris": {
+    "LOD0": 10
+  },
+  "lod0_cap": 16,
+  "lods": "LOD0 only",
+  "texture_px": 1024,
+  "maps": [
+    "BaseColor",
+    "Normal",
+    "MaskMap",
+    "ControlMask"
+  ],
+  "pack_scale": 0.765,
+  "bounds_m": {
+    "min": [
+      -0.66,
+      -0.352,
+      -0.0075
+    ],
+    "max": [
+      0.66,
+      -0.088,
+      0.0025
+    ]
+  },
+  "contracts": {
+    "tris": 10,
+    "cap": 16,
+    "verts": 8,
+    "faces": 5,
+    "bounds_blender_m": [
+      [
+        -0.66,
+        -0.0025,
+        -0.352
+      ],
+      [
+        0.66,
+        0.0075,
+        -0.088
+      ]
+    ],
+    "px_per_m": {
+      "face": 765.3,
+      "edge0": 229.6,
+      "edge1": 229.6,
+      "edge2": 229.6,
+      "edge3": 229.6
+    }
+  },
+  "facing": "readable side = prefab +Z (Blender -Y)",
+  "code_contract": {
+    "origin": "the blade's origin + (0, 0, 0.02) (JunctionSignRules.SashZ), the blade's rotation",
+    "covers": "the blade's front face from the lower-left to the upper-right corner of its core (inside the rim and the pointed ends: one sash for L / R / C)",
+    "angle_deg": 7.48,
+    "z_game_rel_origin": [
+      -0.0075,
+      0.0025
+    ],
+    "in_front_of": "the plates (6 mm) and the WE name (4 mm)",
+    "blade_width_m": 1.6
+  },
+  "color_properties_surgery": null,
+  "validation": {
+    "errors": 0,
+    "warnings": 1,
+    "warn_list": [
+      "fbx-extent: SkiSignSashClosed16C.fbx: geometry 35.2 cm below y = 0"
+    ]
+  }
+}

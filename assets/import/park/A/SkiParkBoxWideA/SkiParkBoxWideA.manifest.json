@@ -1,0 +1,219 @@
+{
+  "name": "SkiParkBoxWideA",
+  "written_utc": "2026-12-06T21:36:41Z",
+  "blender": "5.3.0",
+  "files": {
+    "SkiParkBoxWideA.fbx": {
+      "bytes": 23644,
+      "sha1": "5c27100c0c776eaf72514f2a2e672c625017b822"
+    },
+    "settings.json": {
+      "bytes": 391,
+      "sha1": "85306e2929e70ff840ac5ad6180d269d05ab4883"
+    }
+  },
+  "generator": "assets/blender/park_features.py",
+  "args": [
+    "--out",
+    "../import/park/A",
+    "--export"
+  ],
+  "ticket": "T355 A1 art A",
+  "kind": "prop (stood by the T355c park system, never saved)",
+  "object_prefab": "SkiParkBoxWide",
+  "mesh_prefab": "SkiParkBoxWideA Mesh",
+  "tris": {
+    "LOD0": 152
+  },
+  "lod0_cap": 160,
+  "lods": "LOD0 only",
+  "texture": "hw sheet sharer of SkiParkRailFlatA",
+  "texture_px": 1024,
+  "bounds_m": {
+    "min": [
+      -2.871,
+      -0.5,
+      -8.4
+    ],
+    "max": [
+      2.871,
+      0.5,
+      0.4
+    ]
+  },
+  "contracts": {
+    "tris": 152,
+    "cap": 160,
+    "verts": 100,
+    "faces": 82,
+    "bounds_blender_m": [
+      [
+        -2.871,
+        -0.4,
+        -0.5
+      ],
+      [
+        2.871,
+        8.4,
+        0.5
+      ]
+    ],
+    "above_grade_y": [
+      0.36,
+      7.4
+    ],
+    "above_grade_halfwidth": 1.871
+  },
+  "px_per_m_parts": {
+    "min": 98.2,
+    "median": 200.9
+  },
+  "code_contract": {
+    "origin": "takeoff start on the feature lane (lateral 0), at grade",
+    "frame": "prefab +Z = uphill (the sign rule); the feature runs to prefab z = -L",
+    "pitch": "least-squares line of 5 terrain samples over prefab z in [-L, 0] (design 2.2)",
+    "skirt_m": [
+      0.4,
+      0.5
+    ],
+    "footprint_m": [
+      8.0,
+      4.94
+    ],
+    "box_top_z_m": 0.5,
+    "box_y_m": [
+      1.8,
+      7.3999999999999995
+    ],
+    "box_width_m": 2.0,
+    "coping_m": 0.06,
+    "ramp_top": [
+      1.8,
+      0.5
+    ],
+    "pad_m": 0.12,
+    "min_trail_width_m": 7.9,
+    "grade_pct": [
+      8,
+      45
+    ],
+    "footprint_note": "[L, W] m: W = the true width at grade (apron ends), no fixed lane width in the art",
+    "min_trail_width_rule": "T355c: footprint W + 2 x 1.5 m wall clearance",
+    "grade_pct_note": "[min, max] spine grade (%) for this feature: below the min a rider cannot carry the speed",
+    "ride_frame_note": "y values = distance downhill from the origin (prefab z = -y), heights above the pitched plane"
+  },
+  "color_properties_surgery": {
+    "slot1_default": [
+      0.25,
+      0.26,
+      0.275
+    ],
+    "slot": "G = slot 2 = m_Colors[1]",
+    "rows_srgb": [
+      {
+        "row": 0,
+        "name": "Orange",
+        "m_Colors": [
+          [
+            0.25,
+            0.26,
+            0.275,
+            1
+          ],
+          [
+            1.0,
+            0.42,
+            0.15,
+            1
+          ],
+          [
+            1,
+            1,
+            1,
+            1
+          ]
+        ]
+      },
+      {
+        "row": 1,
+        "name": "Blue",
+        "m_Colors": [
+          [
+            0.25,
+            0.26,
+            0.275,
+            1
+          ],
+          [
+            0.2039,
+            0.4706,
+            0.8627,
+            1
+          ],
+          [
+            1,
+            1,
+            1,
+            1
+          ]
+        ]
+      },
+      {
+        "row": 2,
+        "name": "Green",
+        "m_Colors": [
+          [
+            0.25,
+            0.26,
+            0.275,
+            1
+          ],
+          [
+            0.298,
+            0.6863,
+            0.3137,
+            1
+          ],
+          [
+            1,
+            1,
+            1,
+            1
+          ]
+        ]
+      },
+      {
+        "row": 3,
+        "name": "Red",
+        "m_Colors": [
+          [
+            0.25,
+            0.26,
+            0.275,
+            1
+          ],
+          [
+            0.8392,
+            0.1882,
+            0.1569,
+            1
+          ],
+          [
+            1,
+            1,
+            1,
+            1
+          ]
+        ]
+      }
+    ],
+    "pick": "by seed (TrailSignSystem.SeedOf idiom)"
+  },
+  "validation": {
+    "errors": 0,
+    "warnings": 1,
+    "warn_list": [
+      "fbx-extent: SkiParkBoxWideA.fbx: geometry 50.0 cm below y = 0"
+    ]
+  }
+}

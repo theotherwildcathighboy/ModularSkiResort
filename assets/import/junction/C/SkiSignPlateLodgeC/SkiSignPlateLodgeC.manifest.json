@@ -1,0 +1,123 @@
+{
+  "name": "SkiSignPlateLodgeC",
+  "written_utc": "2026-12-06T21:36:30Z",
+  "blender": "5.3.0",
+  "files": {
+    "SkiSignPlateLodgeC.fbx": {
+      "bytes": 13276,
+      "sha1": "dc385db8fff3b53f4d6d86716db995289319e592"
+    },
+    "SkiSignPlateLodgeC_BaseColor.png": {
+      "bytes": 27183,
+      "sha1": "3638eae195abf0f4b915f8f5f12f1c0e2c125926"
+    },
+    "SkiSignPlateLodgeC_ControlMask.png": {
+      "bytes": 4836,
+      "sha1": "4a12ebc1072ce2cffe126d5d5150ac60563c4561"
+    },
+    "SkiSignPlateLodgeC_MaskMap.png": {
+      "bytes": 30594,
+      "sha1": "be996ff4530d277dbeef1ca16d9e5bdb575d1021"
+    },
+    "SkiSignPlateLodgeC_Normal.png": {
+      "bytes": 5805,
+      "sha1": "c8069272138f21a14c943c76a0d5158bbe235ec0"
+    },
+    "settings.json": {
+      "bytes": 2,
+      "sha1": "bf21a9e8fbc5a3846fb05b4fa0859e0917b2202f"
+    }
+  },
+  "generator": "assets/blender/junction_signs.py",
+  "args": [
+    "--export",
+    "--out",
+    "../import/junction/C",
+    "--only",
+    "SkiSignPlateLodge",
+    "SkiSignPlateDisc",
+    "SkiTrailheadPlateCircle",
+    "SkiTrailheadPlateSquare",
+    "SkiTrailheadPlateDiamond",
+    "SkiTrailheadPlateDouble",
+    "SkiTrailheadPlateDisc",
+    "SkiSignSashClosed16",
+    "SkiSignSashClosed20",
+    "SkiSignAnchorDirection",
+    "SkiSignAnchorBoard"
+  ],
+  "ticket": "T355 art A2 (C)",
+  "kind": "prop (code-placed by the sign system, never saved)",
+  "object_prefabs": [
+    "SkiSignPlateLodge"
+  ],
+  "mesh_prefab": "SkiSignPlateLodgeC Mesh",
+  "tris": {
+    "LOD0": 12
+  },
+  "lod0_cap": 16,
+  "lods": "LOD0 only",
+  "texture_px": 512,
+  "maps": [
+    "BaseColor",
+    "Normal",
+    "MaskMap",
+    "ControlMask"
+  ],
+  "pack_scale": 1.151,
+  "bounds_m": {
+    "min": [
+      -0.14,
+      -0.14,
+      -0.0
+    ],
+    "max": [
+      0.14,
+      0.14,
+      0.006
+    ]
+  },
+  "contracts": {
+    "tris": 12,
+    "cap": 16,
+    "verts": 8,
+    "faces": 6,
+    "bounds_blender_m": [
+      [
+        -0.14,
+        -0.006,
+        -0.14
+      ],
+      [
+        0.14,
+        0.0,
+        0.14
+      ]
+    ],
+    "px_per_m": {
+      "face": 1151.0,
+      "plate-x": 575.5,
+      "plate+x": 575.5,
+      "plate+y": 575.5,
+      "plate-z": 575.5,
+      "plate+z": 575.5
+    }
+  },
+  "facing": "readable side = prefab +Z (Blender -Y)",
+  "code_contract": {
+    "origin": "back face center",
+    "size_m": [
+      0.28,
+      0.28
+    ],
+    "thickness_m": 0.006
+  },
+  "color_properties_surgery": null,
+  "validation": {
+    "errors": 0,
+    "warnings": 1,
+    "warn_list": [
+      "fbx-extent: SkiSignPlateLodgeC.fbx: geometry 14.0 cm below y = 0"
+    ]
+  }
+}
