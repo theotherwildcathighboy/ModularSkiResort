@@ -7,7 +7,8 @@
 //   LD-H-3  The loop gate (ChairPin, TramShuttle) reads IsClosedForLoop: the player's Close only. A blocked top keeps the carriers
 //           running, empty (critique M4); the player's Close runs until empty, then holds (LiftLoopHold.ClosedForGate), as before T354a.
 //   LD-H-4  Riders in the line or holding take the Close lift reroute (SkiCustodyRules CloseLift -> Reroute; families keep the R9 capped
-//           wait, PartyTests); a rider on a carrier is not touched (rides it out).
+//           wait, PartyTests); a rider on a carrier is not touched (rides it out). r15: a real top block that stands
+//           TopBlockDownloadFrames takes the chair riders off at the base (LD-H-10 / LD-H-11, TopBlockDownloadTests.cs).
 //   LD-H-5  HazardRules' mirrors equal the TrailRules constants (saved values: the player's Close bit, the trail kinds).
 //   LD-H-6  A destroyed station, ONE rule (critique M5): a power cut. The loop holds at once, even occupied (no run until empty); chair
 //           riders take the power-cut release; line and holding riders take the Close reroute (boarding reads the destroyed station).

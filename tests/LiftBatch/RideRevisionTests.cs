@@ -4,11 +4,14 @@
 // and run graph, the lunch links). Now the revision moves only when the ride view (CopyRideLoops) changed.
 // - RR-1 a watchdog pass with nothing to repair leaves the revision as it was (1000 identical passes, sub-centimeter float noise).
 // - RR-2 a pass that repairs something moves it once: a respawned chair (same index, new version), a lost chair, a moved station, a new
-//   loop length, a moved load point, another type, carriers in another order; the next identical pass moves nothing.
+//   loop length, a moved load point, another type; the next identical pass moves nothing (r15: carriers in another order are RR-6).
 // - RR-3 load: the first build after a load always moves it (Unbuilt), an empty city too.
 // - RR-4 source pins: both movers hand out m_RiderRevision through NoteRideView after their rebuild, ResetRideView at load, and the mod's
 //   RideLoopSignature mixes what this host mixes.
 // - RR-5 the lunch-link rule's cost on a Corwen-size input (host only: the ECS reads around it are not here).
+// - RR-6 r15 (test slot 9 FAIL 1: +31 per watchdog period, the chair mover's step): the signature is order-free. A rebuild that hands
+//   out the same carriers and loops in another order (the chunk walk after the bounds refresh's Updated tags moved the chairs between
+//   chunks) moves nothing, 1000 random reorders over the Corwen view; a reorder together with a real repair still moves it once.
 
 using System;
 using System.Collections.Generic;
@@ -39,18 +42,21 @@ namespace LiftBatch
             }
         }
 
-        /// <summary>The mixing order of the mod's RideLoopSignature.Of (pinned in RR-4).</summary>
+        /// <summary>The mod's RideLoopSignature.Of on the host's loops (the same pure calls, pinned in RR-4): LoopSignature per loop over its
+        /// carrier keys, then Combine (r15: both order-free).</summary>
         private static ulong Signature(List<Loop> loops)
         {
-            ulong h = RideRevisionRules.Seed;
-            foreach (Loop r in loops)
+            var sigs = new ulong[loops.Count];
+            for (int l = 0; l < loops.Count; l++)
             {
-                h = RideRevisionRules.MixLoop(h, r.BaseIndex, r.BaseVersion, r.TopIndex, r.TopVersion, r.Type, r.Shuttle, r.Carriers.Count, r.LengthM,
-                                              r.LoadKnown, r.Load.x, r.Load.y, r.Load.z, r.Dir.x, r.Dir.y, r.Dir.z);
-                foreach ((int index, int version) v in r.Carriers)
-                    h = RideRevisionRules.MixCarrier(h, v.index, v.version);
+                Loop r = loops[l];
+                var keys = new long[r.Carriers.Count];
+                for (int v = 0; v < keys.Length; v++)
+                    keys[v] = RideRevisionRules.CarrierKey(r.Carriers[v].index, r.Carriers[v].version);
+                sigs[l] = RideRevisionRules.LoopSignature(r.BaseIndex, r.BaseVersion, r.TopIndex, r.TopVersion, r.Type, r.Shuttle, r.LengthM,
+                                                          r.LoadKnown, r.Load.x, r.Load.y, r.Load.z, r.Dir.x, r.Dir.y, r.Dir.z, keys, keys.Length);
             }
-            return RideRevisionRules.Finish(h, loops.Count);
+            return RideRevisionRules.Combine(sigs, loops.Count);
         }
 
         /// <summary>Slot 6's Corwen: four loops (one way 1315 m fixed grip, 438 m fixed grip, 1722 m gondola, 1209 m detachable) plus a tram.</summary>
@@ -95,6 +101,77 @@ namespace LiftBatch
             Rr3Load();
             Rr4Source();
             Rr5LunchLinks();
+            Rr6Reorder();
+        }
+
+        private static void Shuffle<T>(List<T> list, System.Random rng)
+        {
+            for (int i = list.Count - 1; i > 0; i--)
+            {
+                int j = rng.Next(i + 1);
+                (list[i], list[j]) = (list[j], list[i]);
+            }
+        }
+
+        private static void Rr6Reorder()
+        {
+            const string W = "ride/RR-6";
+            List<Loop> city = Corwen();
+            ulong last = RideRevisionRules.Unbuilt;
+            int rev = RideRevisionRules.Next(0, ref last, Signature(city));
+            var rng = new System.Random(15);
+            int moved = 0, orderMoves = 0;
+            ulong lastOrder = OrderOf(city);
+            for (int pass = 0; pass < 1000; pass++)
+            {
+                List<Loop> again = Copy(city);
+                foreach (Loop l in again)
+                    Shuffle(l.Carriers, rng);   // the chair chunk walk after the bounds refresh's Updated tags
+                Shuffle(again, rng);            // the station chunk walk
+                int before = rev;
+                rev = RideRevisionRules.Next(rev, ref last, Signature(again));
+                if (rev != before)
+                    moved++;
+                ulong order = OrderOf(again);
+                if (order != lastOrder)
+                    orderMoves++;
+                lastOrder = order;
+            }
+            s_Check(moved == 0, W, $"1000 rebuilds with the same carriers and loops in another order moved the revision {moved} time(s)");
+            s_Check(orderMoves > 900, W, $"the list-order hash (the dev dump's reorderedRideView) saw {orderMoves} of 1000 reorders");
+            // a reorder with a real repair still moves it once, and only once
+            List<Loop> fixedUp = Copy(city);
+            fixedUp[1].Carriers[0] = (fixedUp[1].Carriers[0].index, 9);
+            Shuffle(fixedUp[1].Carriers, rng);
+            Shuffle(fixedUp, rng);
+            int after = RideRevisionRules.Next(rev, ref last, Signature(fixedUp));
+            s_Check(after == rev + 1, W, "a respawned chair in a reordered list moves the revision once");
+            List<Loop> again2 = Copy(fixedUp);
+            Shuffle(again2, rng);
+            s_Check(RideRevisionRules.Next(after, ref last, Signature(again2)) == after, W, "the next reorder of the repaired view moves nothing");
+            // a carrier moved to another loop is a change (the set per loop, not the city's set)
+            List<Loop> swap = Copy(city);
+            (int, int) moving = swap[0].Carriers[0];
+            swap[0].Carriers.RemoveAt(0);
+            swap[1].Carriers.Add(moving);
+            s_Check(Signature(swap) != Signature(city), W, "a carrier moved to another loop changes the signature");
+            // two loops trading their carrier lists is a change too
+            List<Loop> trade = Copy(city);
+            (trade[0].Carriers, trade[1].Carriers) = (trade[1].Carriers, trade[0].Carriers);
+            s_Check(Signature(trade) != Signature(city), W, "two loops trading carriers changes the signature");
+        }
+
+        /// <summary>The mod's RideLoopSignature.OrderOf on the host's loops: the list order (diagnostics only).</summary>
+        private static ulong OrderOf(List<Loop> loops)
+        {
+            ulong h = RideRevisionRules.Seed;
+            foreach (Loop r in loops)
+            {
+                h = RideRevisionRules.OrderMix(h, r.BaseIndex, r.BaseVersion);
+                foreach ((int index, int version) v in r.Carriers)
+                    h = RideRevisionRules.OrderMix(h, v.index, v.version);
+            }
+            return h;
         }
 
         private static void Rr1Watchdog()
@@ -133,7 +210,6 @@ namespace LiftBatch
                 ("a chair lost", c => c[1].Carriers.RemoveAt(0)),
                 ("a chair added", c => c[2].Carriers.Add((9999, 1))),
                 ("a fleet respawned with the same count", c => { for (int i = 0; i < c[3].Carriers.Count; i++) c[3].Carriers[i] = (20000 + i, 1); }),
-                ("carriers in another order", c => { (int, int) t = c[0].Carriers[0]; c[0].Carriers[0] = c[0].Carriers[1]; c[0].Carriers[1] = t; }),
                 ("a new base station version", c => c[0].BaseVersion = 2),
                 ("another top station", c => c[1].TopIndex = 777),
                 ("a loop 5 cm longer", c => c[2].LengthM += 0.05),
@@ -204,10 +280,10 @@ namespace LiftBatch
                     W, "TramShuttleSystem.Rebuild: NoteRideView after the runs and the parking");
             s_Check(t.Contains("ResetRideView();"), W, "TramShuttleSystem: ResetRideView at load");
             string sig = Body(r, "internal static ulong Of(List<RideLoop> loops)");
-            s_Check(sig != null && sig.Contains("RideRevisionRules.MixLoop(h, r.Base.Index, r.Base.Version, r.Top.Index, r.Top.Version, r.TypeIndex, r.Shuttle, n, r.LengthM,") &&
-                    sig.Contains("r.LoadKnown, r.LoadPoint.x, r.LoadPoint.y, r.LoadPoint.z, r.LoadDir.x, r.LoadDir.y, r.LoadDir.z)") &&
-                    sig.Contains("RideRevisionRules.MixCarrier(h, r.Vehicles[v].Index, r.Vehicles[v].Version)") &&
-                    sig.Contains("RideRevisionRules.Finish(h, loops.Count)"), W,
+            s_Check(sig != null && sig.Contains("RideRevisionRules.LoopSignature(r.Base.Index, r.Base.Version, r.Top.Index, r.Top.Version, r.TypeIndex, r.Shuttle, r.LengthM,") &&
+                    sig.Contains("r.LoadKnown, r.LoadPoint.x, r.LoadPoint.y, r.LoadPoint.z, r.LoadDir.x, r.LoadDir.y, r.LoadDir.z, keys, n)") &&
+                    sig.Contains("RideRevisionRules.CarrierKey(r.Vehicles[v].Index, r.Vehicles[v].Version)") &&
+                    sig.Contains("RideRevisionRules.Combine(sigs, loops.Count)") && !sig.Contains("MixCarrier("), W,
                     "RideLoopSignature.Of mixes every RideLoop field in this host's order (a new RideLoop field must join the signature)");
             // every RideLoop field is in the signature: the struct's public fields, counted
             int at = r.IndexOf("internal struct RideLoop", StringComparison.Ordinal);

@@ -111,5 +111,17 @@ namespace SkiResortMod.Systems
         /// <summary>The ski day's lift capacity counts this lift (SkiDaySystem's lift term): open for riders, or only waiting for a timed
         /// opening (N1). A real close (the player's, a real top block, a ruin, debris) counts 0, as T354a.</summary>
         public static bool CountsForDay(bool closedForRiders, bool waitsForOpening) => !closedForRiders || waitsForOpening;
+
+        /// <summary>1.1 r15 (slot 9 FAIL 6): how long a real top block stands before the riders on that lift's chairs are taken off at
+        /// the base (the lift downloads them). The same window as the power-cut debounce (SkiCustodyRules.PowerDebounceFrames, about 11
+        /// game minutes), so a trail toggled closed and open again moves nobody. A long chair (Gully: 1,284 m at 2.5 m/s, a 2.8-hour
+        /// ride) otherwise carried its riders up to a top they could not ski for hours.</summary>
+        public const uint TopBlockDownloadFrames = 2048;
+
+        /// <summary>1.1 r15: the chair riders of a top-blocked lift get off now: a real top block (not a timed Control wait, which opens by
+        /// itself and keeps the T354b wait) that has stood for TopBlockDownloadFrames. <paramref name="blockedSince"/> is the frame the block
+        /// began (memory only); uint-wrap safe.</summary>
+        public static bool DownloadsRiders(bool topBlocked, bool topWaits, uint blockedSince, uint now) =>
+            topBlocked && !topWaits && unchecked(now - blockedSince) >= TopBlockDownloadFrames;
     }
 }

@@ -623,8 +623,24 @@ namespace SkiResortMod.Systems
         private string NameOf(Entity trail) =>
             m_Catalog.TryGetRow(trail, out SkiRunCatalogSystem.RunRow row) && row.Name != null ? row.Name : $"trail {trail.Index}";
 
-        private string LiftName(Entity baseStation) =>
-            m_Names.TryGetCustomName(baseStation, out string n) && !string.IsNullOrEmpty(n) ? n : $"lift {baseStation.Index}:{baseStation.Version}";
+        /// <summary>The lift's name as the hub's Lifts list shows it (SkiResortStatsSystem's row: the custom name, else the default "Lift N"),
+        /// so a log line and the hub name the same lift (r15: the tram and Lift 4 printed as "lift 228144:3" in slot 9). Before the stats'
+        /// first build: the base station's custom name, else the entity.</summary>
+        private string LiftName(Entity baseStation)
+        {
+            SkiResortStatsSystem stats = World.GetExistingSystemManaged<SkiResortStatsSystem>();
+            if (stats != null)
+            {
+                int count = stats.LiftCount;
+                for (int i = 0; i < count; i++)
+                {
+                    LiftStats row = stats.GetLift(i);
+                    if (row.Entity == baseStation && !string.IsNullOrEmpty(row.Name))
+                        return row.Name;
+                }
+            }
+            return m_Names.TryGetCustomName(baseStation, out string n) && !string.IsNullOrEmpty(n) ? n : $"lift {baseStation.Index}:{baseStation.Version}";
+        }
 
         private string BuildingName(Entity building, Entity prefab)
         {

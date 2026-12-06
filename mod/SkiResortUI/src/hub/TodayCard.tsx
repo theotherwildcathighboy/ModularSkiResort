@@ -21,7 +21,7 @@ import { SKI_DAY_EVENT, entityId, liftRiders$, lifts$, lodgeSeats$, resortLive$,
 import type { LiftRow, LodgeSeatRow, ResortLive, RunRow, SkiDayArea, SkiDayEvent } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
-import { DANGER_WORDS, dangerShown, lessonsShown, liveOf, lunchesShown, skiDayOf, todayEvents, todayLastRide, todayLifts, todayNewSnowCm, todaySummer } from "./hubRules";
+import { DANGER_WORDS, closedLiftIds, dangerShown, lessonsShown, liveOf, lunchesShown, skiDayOf, todayEvents, todayLastRide, todayLifts, todayNewSnowCm, todaySummer } from "./hubRules";
 import { todayOpen$ } from "./hubState";
 import { HUB_FMT, HUB_LOC, monthName } from "./hubText";
 import { Divider, InfoLine, LocText, Num, PagePart, StableWidth, Tip, TipLines, cx, depthValue, numArg, useUnits } from "./parts";
@@ -160,12 +160,9 @@ export function TodayCard(): JSX.Element {
   const l = liveOf(live, sign);
   const lifts = liftsOf(allLifts, sign);
   const a = skiDayOf(day, sign);
-  // The riders' Close lift flag (LiftRiderCount.closed), by base station: a lift the player closed reads closed, never stopped.
-  const closedIds = useMemo(() => {
-    const s = new Set<string>();
-    if (riders && riders.ready) for (const c of riders.lifts ?? []) if (c && c.closed) s.add(entityId(c.entity));
-    return s;
-  }, [riders]);
+  // The lifts that take no riders now, by base station (hubRules.closedLiftIds): the player's Close (LiftRiderCount.closed) and, r15,
+  // any closedWhy (a storm hold, debris, a blocked top): closed, never stopped, never "All running".
+  const closedIds = useMemo(() => closedLiftIds(riders && riders.ready ? riders.lifts : null), [riders]);
   const summer = todaySummer(l);
   const liftsNow = todayLifts(lifts, closedIds);
   const lastRide = clockText(todayLastRide(lifts), twelve);

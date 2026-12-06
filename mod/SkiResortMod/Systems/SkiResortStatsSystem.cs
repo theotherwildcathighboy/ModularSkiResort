@@ -167,6 +167,10 @@ namespace SkiResortMod.Systems
         // (-1 unknown: off, no trail with a start zone, before the first pass); PatrolCoveragePct = the share of the area's start zones a
         // patrol hut or HQ covers, 0..100 (-1 unknown).
         public bool HazardsOn; public int DangerLevel, PatrolCoveragePct;
+        // Contract 92 (r15, slot 9 note): closures in the Trails and Lifts tiles. RunsClosed = of RunsOpen, the trails closed now (the
+        // player's Close or a hazard: HazardRules.TakesSkiers false); LiftsClosed = of LiftsComplete, the lifts that take no riders now (no
+        // open run in the area, the player's Close, a blocked top, a storm hold, debris, a ruin: SkiRiderSystem.ClosedWhyOf). -1 unknown.
+        public int RunsClosed, LiftsClosed;
 
         /// <summary>The terms NetMonth was computed from (-1 unknown).</summary>
         public HubMonthMoney NetTerms => new HubMonthMoney
@@ -537,6 +541,7 @@ namespace SkiResortMod.Systems
             public HubSnowSums Snow;
             public int RunsOpen, RunsPartly, LodgesActive, CompleteLifts;
             public int HazardClosed, HazardDebris;   // 1.1 T354c: trails shut for danger / debris (HazardReason 2 / 3), the problem list's counts
+            public int RunsClosed, LiftsClosed;      // contract 92 (r15): open trails closed now, complete lifts that take no riders now
             public int LodgesClosedByResort;   // inactive lodges the resort closed for the off-season (OffSeasonStaffSystem.IsClosedByResort), T237
             public double RunsValueFull;
             public float TopM;                 // −∞ = none
@@ -1744,9 +1749,11 @@ namespace SkiResortMod.Systems
                 // -1 = its kind carries none (natural, bowl). And its snow marks from the per-segment model.
                 int trailKind = 0, thinM = 0, thinCount = 0, icyM = 0;
                 bool signsOff = false;
+                int trailFlags = 0;
                 if (row.IsTrail && EntityManager.TryGetComponent(row.Entity, out SkiTrail trail))
                 {
                     trailKind = trail.m_Kind;
+                    trailFlags = trail.m_Flags;
                     signsOff = (trail.m_Flags & TrailRules.FlagSignsOff) != 0;
                     TrailFeatureSpacing(trail, out gunSpacing, out lightSpacing);
                     if (TrailSnow?.ModelOf(row.Entity) is TrailSnowModel tm)
@@ -1813,6 +1820,9 @@ namespace SkiResortMod.Systems
                     m_Work[resort].HazardClosed++;
                 else if (bound && hazard == (int)HazardReason.Debris)
                     m_Work[resort].HazardDebris++;
+                // contract 92 (r15): a trail counted open by its snow that takes no skiers now (the player's Close or a hazard)
+                if (member && openNow >= 1.0 && trailKind > 0 && !HazardRules.TakesSkiers(trailFlags, SkiHazardSystem.Live, (HazardReason)hazard))
+                    m_Work[resort].RunsClosed++;
                 m_RunLiveNext.Add(new RunLiveStats
                 {
                     Entity = row.Entity,
@@ -2055,6 +2065,9 @@ namespace SkiResortMod.Systems
                 if (state == 0 || state == 1)
                 {
                     work.CompleteLifts++;
+                    // contract 92 (r15): a complete lift that takes no riders now (the area's "no open run" hold, or a boarding close)
+                    if (closed || (Riders != null && Riders.ClosedWhyOf(id) != LiftClosedWhy.None))
+                        work.LiftsClosed++;
                     if (capacity >= 0f)
                     {
                         work.Capacity += capacity;
@@ -2468,6 +2481,8 @@ namespace SkiResortMod.Systems
                 {
                     live.RunsOpen = work.RunsOpen;
                     live.RunsPartly = work.RunsPartly;
+                    live.RunsClosed = work.RunsClosed;   // contract 92 (r15)
+                    live.LiftsClosed = work.LiftsClosed;
                     live.Attraction = r.Attraction;
                     live.AttractionFull = r.AttractionFullEfficiency;
                     live.AttractionHeld = v.WriteHeld;
@@ -2508,6 +2523,7 @@ namespace SkiResortMod.Systems
                     live.VerticalShortM = -1f;
                     live.TerrainSum = -1f;
                     live.DangerLevel = live.PatrolCoveragePct = -1;
+                    live.RunsClosed = live.LiftsClosed = -1;   // contract 92 (r15)
                     live.LodgeBest = ""; // no result: no best lodge, the counts 0
                 }
                 // T266: the price tolerance the ski days and the destination pass use (SkiDaySystem.PriceToleranceOf), not the score's: the
@@ -2807,6 +2823,7 @@ namespace SkiResortMod.Systems
                 LiftsComplete = -1, LiftsCounted = -1, EfficiencyPct = -1, OpenSharePct = -1,
                 SnowPct = -1f, SnowDepthCm = -1f, SharePct = -1f, Snow = SnowReport.Unknown,
                 SignPanel = HubSignPanel.Unknown, TerrainSum = -1f, DangerLevel = -1, PatrolCoveragePct = -1,
+                RunsClosed = -1, LiftsClosed = -1,   // contract 92 (r15)
                 GuestsThisMonth = -1, TouristsThisMonth = -1, TouristGroupsThisMonth = -1, ResidentsThisMonth = -1,
                 PaidThisMonth = -1, UnpaidThisMonth = -1, FreeThisMonth = -1, TicketsThisMonth = -1,
                 GuestsLastMonth = -1, TouristsLastMonth = -1, TouristGroupsLastMonth = -1, ResidentsLastMonth = -1,
@@ -3684,6 +3701,7 @@ namespace SkiResortMod.Systems
                 h = MixSignPanel(h, r.SignPanel);
                 h = MixF(h, r.TerrainSum);
                 h = Mix(h, (r.HazardsOn ? 1u : 0u) | ((uint)(r.DangerLevel + 1) << 1) | ((uint)(r.PatrolCoveragePct + 1) << 8));   // 1.1 T354c
+                h = Mix(h, (uint)(r.RunsClosed + 1) | ((uint)(r.LiftsClosed + 1) << 16));   // contract 92 (r15)
             }
             return Mix(h, (uint)rows.Count);
         }

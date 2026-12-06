@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 88;
+export const HUB_CONTRACT = 92;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -1252,6 +1252,11 @@ export interface ResortLive {
   dangerLevel: number;
   /** The share of the area's trail start zones a patrol hut or HQ covers, 0..100. -1 unknown. */
   patrolCoveragePct: number;
+  /** Contract 92 (r15): of runsOpen, the trails closed now (the player's Close or a hazard). The Trails tile shows runsOpen - runsClosed. -1 unknown. */
+  runsClosed: number;
+  /** Contract 92 (r15): of liftsComplete, the lifts that take no riders now (no open run, the player's Close, a blocked top, a storm
+   *  hold, debris, a ruin). The Lifts tile shows liftsComplete - liftsClosed. -1 unknown. */
+  liftsClosed: number;
 }
 
 /** Contract 77: one factor row of the Welcome Sign's own efficiency, as the game's Efficiency section lists it. `factor` is the

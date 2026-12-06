@@ -21,9 +21,9 @@ import { LocalizedFraction } from "../cs2shim";
 import { LIFT_STATE, LIFT_STATUS, entityId } from "../bindings";
 import type { LiftRow } from "../bindings";
 import type { LocEntry, Translate } from "../l10n";
-import { liftCostReason, liftLine2, liftMark } from "./hubRules";
+import { liftCostReason, liftLine2, liftMark, liftRowShown } from "./hubRules";
 import type { LiftCostReason } from "./hubRules";
-import { HUB_FMT, HUB_LOC, LIFT_TYPE, liftStatusEntry } from "./hubText";
+import { HUB_FMT, HUB_LOC, LIFT_ROW_DEBRIS, LIFT_ROW_STORM, LIFT_TYPE, liftStatusEntry } from "./hubText";
 import { clockText } from "./trailMapRules";
 import { HalfDot, LocText, Num, StableWidth, Tip, TipLines, cx, numArg, speedArg, useUnits } from "./parts";
 import { RenameField } from "./RenameField";
@@ -129,8 +129,10 @@ export interface LiftLineProps {
   /** A lone station of the other kind is placed in this area (hubRules.partnerPlaced) */
   partner: boolean;
   t: Translate;
-  /** The five status words, translated (the word cell's StableWidth blinds) */
+  /** The status words, translated, Storm and Debris included (the word cell's StableWidth blinds) */
   words: readonly string[];
+  /** r15: LiftRiderCount.closedWhy of the row's base station (LIFT_CLOSED_WHY, 0 = takes riders): a Running row reads closed */
+  why: number;
   /** The lift-type words, translated (the type cell's StableWidth blinds), while the shown area's rows span two or more
    *  types. A null value means no type cell (a one-type area keeps the plain row) */
   typeWords: readonly string[] | null;
@@ -142,17 +144,20 @@ export interface LiftLineProps {
   onRenameClose: () => void;
 }
 
-function LiftLine2Impl({ row, partner, t, words, typeWords, focused, renaming, onPick, onPen, onRename, onRenameClose }: LiftLineProps): JSX.Element {
+function LiftLine2Impl({ row, partner, t, words, why, typeWords, focused, renaming, onPick, onPen, onRename, onRenameClose }: LiftLineProps): JSX.Element {
   const loc = useLocalization();
   const lastRide = clockText(row.lastRideMin, !!loc && !!loc.unitSettings && loc.unitSettings.timeFormat === 1);   // TimeFormat.TwelveHours (the enum is not a cs2/l10n runtime export)
-  const mark = liftMark(row.status);
+  // r15 (slot 9 note): a Running lift that takes no riders now reads Closed (Storm, Debris): hubRules.liftRowShown
+  const shown = liftRowShown(row.status, why);
+  const status = shown.status;
+  const mark = liftMark(status);
   const markCls = mark.ring
     ? cx(styles.liftDot, styles.liftDotRing, mark.tone === "warn" ? styles.liftRingWarn : styles.liftRingDim)
     : cx(styles.liftDot, mark.tone === "dim" ? styles.liftDotDim : styles.liftDotNormal);
   // A filled caution dot (no power) is the half-filled dot (icon scheme): shape and color, never color alone.
   const halfDot = !mark.ring && mark.tone === "warn";
-  const wordTone = row.status === LIFT_STATUS.NoPower || row.status === LIFT_STATUS.SectionMissing ? styles.liftWordWarn
-    : row.status === LIFT_STATUS.ChairsStopped || row.status === LIFT_STATUS.Unfinished || row.status === LIFT_STATUS.Closed ? styles.liftWordDim : null;
+  const wordTone = status === LIFT_STATUS.NoPower || status === LIFT_STATUS.SectionMissing ? styles.liftWordWarn
+    : status === LIFT_STATUS.ChairsStopped || status === LIFT_STATUS.Unfinished || status === LIFT_STATUS.Closed ? styles.liftWordDim : null;
   const inner = (
     <>
       {halfDot ? <HalfDot /> : <div className={markCls} />}
@@ -167,7 +172,7 @@ function LiftLine2Impl({ row, partner, t, words, typeWords, focused, renaming, o
         </StableWidth>
       )}
       <StableWidth samples={words} align="end" className={cx(styles.liftWord, wordTone)}>
-        {t(liftStatusEntry(row.status))}
+        {t(shown.word === "storm" ? LIFT_ROW_STORM : shown.word === "debris" ? LIFT_ROW_DEBRIS : liftStatusEntry(status))}
       </StableWidth>
     </>
   );
@@ -205,7 +210,7 @@ function LiftLine2Impl({ row, partner, t, words, typeWords, focused, renaming, o
 
 /** Re-render a row only when something it shows changed */
 export const LiftLine2 = memo(LiftLine2Impl, (a, b) =>
-  a.t === b.t && a.partner === b.partner && a.words === b.words && a.typeWords === b.typeWords &&
+  a.t === b.t && a.partner === b.partner && a.words === b.words && a.why === b.why && a.typeWords === b.typeWords &&
   a.focused === b.focused && a.renaming === b.renaming &&
   a.row.type === b.row.type && a.row.seats === b.row.seats && a.row.speedMps === b.row.speedMps &&
   a.onPick === b.onPick && a.onPen === b.onPen && a.onRename === b.onRename && a.onRenameClose === b.onRenameClose &&

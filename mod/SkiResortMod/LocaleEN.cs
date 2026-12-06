@@ -815,6 +815,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.PROBLEM_GROUP[LiftNoPower]", "No power: {NAMES}" },
                 { "SkiResort.Hub.PROBLEM_GROUP[LiftSectionMissing]", "Section missing: {NAMES}" },
                 { "SkiResort.Hub.TILE_TIP_POWERED", "Running with power: {N}" },
+                { "SkiResort.Hub.TILE_TIP_CLOSED", "Closed now: {N}" },   // r15 (contract 92): the Trails and Lifts tiles' closed count
                 { "SkiResort.Hub.TILE_TIP_MONEY_EXACT", "Exact amount: {AMOUNT}" },
                 { "SkiResort.Hub.PAGE_POSITION", "{N} / {COUNT}" },
                 { "SkiResort.Hub.PAGE_PREV", "Previous page" },
@@ -1508,7 +1509,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.TILE_TIP_HELD", "Checking trails and snow after loading. The game keeps the saved score meanwhile." },
                 { "SkiResort.Hub.TILE_TIP[Runs]", "Trails fully open now, out of all trails in this ski area." },
                 // The carriers stop without power (ChairPinSystem hold, the tram Held), CG-T8.
-                { "SkiResort.Hub.TILE_TIP[Lifts]", "Complete lifts out of every lift drawn, unfinished ones included. Without power a complete lift stops and adds nothing." },
+                { "SkiResort.Hub.TILE_TIP[Lifts]", "Open lifts out of every lift drawn, unfinished ones included. Without power a complete lift stops and adds nothing." },
                 { "SkiResort.Hub.TILE_TIP[Guests]", "{MONTH}: tourists who arrived at the lodges or the Welcome Sign, and residents who visited a lodge." },
                 { "SkiResort.Hub.TILE_TIP_SINCE_LOAD", "Counted since you loaded the city." },
                 { "SkiResort.Hub.TILE_TIP[Money]", "Net of the month so far: all resort income booked, minus lifts, trails, buildings and wages. The Finances view's Net." },
@@ -2171,6 +2172,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.SNOW_REPORT_PAIR", "{SUMMIT} summit, {BASE} base" },
                 { "SkiResort.Hub.SNOW_REPORT_SINCE", "Season snowfall counts from {MONTH} 1, the start of the ski season." },
                 { "SkiResort.Hub.RUN_OPEN[Open]", "Open: {PCT} of it has at least {KEEP} of snow" },
+                { "SkiResort.Hub.RUN_OPEN[Snow]", "Snow: {PCT} of it has at least {KEEP} of snow" },   // r15: a trail a hazard keeps shut
                 { "SkiResort.Hub.RUN_OPEN[Partly]", "Patchy: {PCT} of it has enough snow to ski" },
                 { "SkiResort.Hub.RUN_OPEN[Closed]", "Closed: {PCT} of it has {OPEN} of snow. It opens at 60 %" },
                 { "SkiResort.Hub.RUN_OPEN[ClosedGap]", "Closed: {PCT} of it has {OPEN} of snow" },
@@ -2353,6 +2355,8 @@ namespace SkiResortMod
                 { "SkiResort.Hub.LIFT_STATUS[SectionMissing]", "Section missing" },
                 { "SkiResort.Hub.LIFT_STATUS[Unfinished]", "Unfinished" },
                 { "SkiResort.Hub.LIFT_STATUS[Closed]", "Closed" },
+                { "SkiResort.Hub.LIFT_STATUS[Storm]", "Storm" },     // r15: a lift row held by a storm
+                { "SkiResort.Hub.LIFT_STATUS[Debris]", "Debris" },   // r15: a lift row closed by a slide's debris
                 { "SkiResort.Hub.RUN_TYPE[Groomed]", "Groomed" },
                 { "SkiResort.Hub.RUN_TYPE[Snowmaking]", "Groomed, snowmaking" },
                 { "SkiResort.Hub.RUN_TYPE[Night]", "Groomed, snowmaking, lit" },

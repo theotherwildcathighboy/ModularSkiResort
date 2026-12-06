@@ -121,6 +121,8 @@
     signPanel: { efficiencyPct: 81, jobs: 20, filled: 14, eduJobs: [4, 8, 6, 2, 0], eduFilled: [4, 6, 3, 1, 0], upkeepMonth: 2400, wagesMonth: 11200,
       factors: [{ factor: "Staffing", pct: -12, result: 88 }, { factor: "ElectricitySupply", pct: -7, result: 81 }] },
     terrainSum: 51.82, hazardsOn: false, dangerLevel: -1, patrolCoveragePct: -1,
+    // Contract 92 (r15): closures in the Trails and Lifts tiles (none in the base scenarios)
+    runsClosed: 0, liftsClosed: 0,
   };
   const live2 = Object.assign({}, live, { terrainSum: 0, signPanel: { efficiencyPct: -1, jobs: 0, filled: 0, eduJobs: [0, 0, 0, 0, 0], eduFilled: [0, 0, 0, 0, 0], upkeepMonth: -1, wagesMonth: -1, factors: [] }, bonusPct: 0, bonusSizePct: 0, bonusLiftLines: 0, bonusTierPoints: 0, bonusOpenSharePct: 0, hotelGuests: -1, hotelRented: -1, hotelRooms: -1, sign: SIGN2, status: 0, runsOpen: 0, runsPartly: 0, snowPct: 0, attraction: 0, attractionFull: 0, lodgesActive: 0, estKnown: false, estTourists: 0, nextStep: 1, netMonth: 0, skiDaysState: 3, guestsThisMonth: 0, ticketIncomeMonth: 0 });
   const problems = [
@@ -421,7 +423,7 @@
   const skiDay = { ready: true, areas: [dayAsh, dayEmpty(SIGN2)] };
   const residentSkiers = { known: true, seasonKnown: true, rows: 5120, onSkis: 3870, skiedThisSeason: 2140, lessonThisSeason: 310, movedUp: 655, grewUp: 412,
     advancedPlus: 905, localAdvanced: 88 };
-  const base = { hubOpen: false, contract: 88, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
+  const base = { hubOpen: false, contract: 92, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
     resorts: [], resortLive: [], selectedResort: NULL, runs: [], runLive: [], lifts: [], problems: [], city, pisteMap: true, follow: 0, history: [],
     liftLine: { available: true, active: false, state: "PickBase" }, quickRuns, catTrackDeleteMode: false, catTrackSkiWay: false, lodgeParking, lodgeSeats,
     runReplaced: { seq: 0, from: { index: 0, version: 0 }, to: { index: 0, version: 0 } },
@@ -998,7 +1000,8 @@
     const hazardRuns = (rows) => runLive.map((r) => Object.assign({}, r, rows[r.entity.index] || {}));
     const hazardProblem = (code, count) => ({ sign: SIGN, code, severity: 1, subject: NULL, subjectTop: NULL, name: "", count, pct: 0, factor: "", more: 0, detail: 0, ifFixed: 0, buildItem: "" });
     const hazardDay = (events, more) => ({ skiDay: { ready: true, areas: [Object.assign({}, dayAsh, { events, moreEvents: more || 0 }), dayEmpty(SIGN2)] } });
-    const hazardLive = { hazardsOn: true, dangerLevel: 2, patrolCoveragePct: 58 };
+    // r15 (contract 92): of the three hazard trails two are open by their snow (the buried one is patchy), so the Trails tile reads 2 / 5 with "Closed now: 2"
+    const hazardLive = { hazardsOn: true, dangerLevel: 2, patrolCoveragePct: 58, runsClosed: 2 };
     S["Ash Flat (runs, lifts, problems), hazards"] = ashWith(Object.assign({
       runLive: hazardRuns({ 201: { hazard: 1, hazardUntilMin: 585, hazardLevel: 2 }, 202: { hazard: 2, hazardLevel: 3 }, 203: { hazard: 3, hazardUntilMin: 1020, hazardLevel: 4 }, 204: { hazardLevel: 2 } }),
       problems: [hazardProblem(33, 1)].concat(problems),
@@ -1017,7 +1020,7 @@
       { kind: 15, minute: 330, count: 2, subject: E(203), name: cn("North Face") },
       { kind: 14, minute: 330, count: 0, subject: E(301), name: cn("Meadow Quad") },
       { kind: 13, minute: 329, count: 0, subject: E(203), name: cn("North Face") },
-    ])), { hazardsOn: true, dangerLevel: 4, patrolCoveragePct: 12 });
+    ])), { hazardsOn: true, dangerLevel: 4, patrolCoveragePct: 12, runsClosed: 0, liftsClosed: 1 });   // r15: North Face is patchy, not counted open
     // One building lost and one trail open late, singular lines.
     S["Ash Flat (runs, lifts, problems), hazards singular"] = ashWith(hazardDay([
       { kind: 15, minute: 330, count: 1, subject: E(203), name: cn("North Face") },
@@ -1030,10 +1033,19 @@
     S["Ash Flat, no tool on (runs, lifts, problems), lift closed no trail"] = liftWhy({ service: 2, closedWhy: 2, chair: 0, skiing: 0 }, { service: 1, closedWhy: 4 }, { service: 2, closedWhy: 3 });
     S["Ash Flat, no tool on (runs, lifts, problems), lift closing control"] = liftWhy({ service: 1, closedWhy: 5 }, { service: 2, closedWhy: 4 }, {});
     // T354e storm hold: the lift reads Closed: storm, and the ledger has the stop and the end of the storm.
-    S["Ash Flat, no tool on (runs, lifts, problems), lift closed storm"] = liftWhy({ service: 2, closedWhy: 6, chair: 0, skiing: 0 }, {}, {});
+    S["Ash Flat, no tool on (runs, lifts, problems), lift closed storm"] = Object.assign(liftWhy({ service: 2, closedWhy: 6, chair: 0, skiing: 0 }, {}, {}),
+      { resortLive: [Object.assign({}, live, { liftsClosed: 1 }), live2] });   // r15: the Lifts tile reads 1 / 3, the row says Storm
     S["Ash Flat (runs, lifts, problems), hazards storm"] = ashWith(hazardDay([
       { kind: 17, minute: 840, count: 0, subject: E(301), name: cn("Meadow Quad") },
       { kind: 16, minute: 760, count: 0, subject: E(301), name: cn("Meadow Quad") },
-    ]), { hazardsOn: true, dangerLevel: 1, patrolCoveragePct: 58 });
+    ]), { hazardsOn: true, dangerLevel: 1, patrolCoveragePct: 58, liftsClosed: 1 });
+    // r15 (slot 9 note): a storm hold and a debris close in the Lifts list and the Today card: the rows say Storm and Debris, Today says
+    // "All closed" (Lift 3 is unfinished: it does not count), the Lifts tile 0 / 3 with "Closed now: 2".
+    S["Ash Flat (runs, lifts, problems), hazards lifts closed"] = Object.assign(ashWith(Object.assign({ runLive: hazardRuns({ 201: { hazard: 2, hazardLevel: 3 } }) }, hazardDay([
+      { kind: 16, minute: 760, count: 0, subject: E(301), name: cn("Meadow Quad") },
+    ])), { hazardsOn: true, dangerLevel: 3, patrolCoveragePct: 58, liftsClosed: 2, runsClosed: 1 }),
+      { lifts: [lifts[0], Object.assign({}, lifts[1], { state: 0, powered: true, status: 0, billedReduced: false }), Object.assign({}, lifts[2], { status: 4 })],
+        liftRiders: Object.assign({}, liftRiders, { lifts: [Object.assign({}, liftRiders.lifts[0], { service: 2, closedWhy: 6, chair: 0, skiing: 0 }),
+          Object.assign({}, liftRiders.lifts[1], { service: 2, closedWhy: 4, closed: false, chair: 0, skiing: 0 }), liftRiders.lifts[2]] }) });
   }
 })();

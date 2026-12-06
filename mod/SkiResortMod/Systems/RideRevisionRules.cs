@@ -7,6 +7,14 @@
 // Now each mover hashes what CopyRideLoops hands out (stations, lift type, shuttle flag, carriers in order with their versions, the length
 // and the load point) after a rebuild, and RiderRebuilds moves only when that hash moved. A watchdog pass that repairs something (a
 // respawned chair, a moved station, another carrier count) changes the hash and still moves the revision.
+//
+// r15 (test slot 9 FAIL 1: the revision still moved +31 per watchdog period, the chair mover's step): the signature is ORDER-FREE. The
+// chair list comes from the m_AllChairQuery chunk walk (ChairPinSystem.BuildLoopCache) and the loop list from the station chunk walk; both
+// follow the chunk order, and the movers' own structural changes reorder it between two rebuilds: the bounds refresh adds Updated to the
+// moving chairs (ChairPinSystem.Mover.cs, one batched AddComponent) and the game removes it at the frame's end, so each chair leaves its
+// chunk and comes back at another index (Unity Entities moves an entity on an archetype change and fills the hole with the chunk's last
+// entity). The same set of carriers in another order is the same ride view: every reader keys by entity or by station, never by list
+// position. So the carriers of a loop are sorted by (index, version) and the loop hashes are sorted before they are combined.
 
 namespace SkiResortMod.Systems
 {
@@ -50,8 +58,42 @@ namespace SkiResortMod.Systems
             return h;
         }
 
-        /// <summary>One carrier of the lift last mixed, in list order (a respawn keeps the index and moves the version).</summary>
+        /// <summary>One carrier of the lift last mixed (a respawn keeps the index and moves the version). LoopSignature mixes them in
+        /// CarrierKey order.</summary>
         public static ulong MixCarrier(ulong h, int index, int version) => Mix(Mix(h, index), version);
+
+        /// <summary>r15: a carrier's sort key: index, then version (both as found in the entity).</summary>
+        public static long CarrierKey(int index, int version) => ((long)index << 32) | (uint)version;
+
+        /// <summary>r15: one loop's signature: MixLoop from Seed, then its carriers sorted by CarrierKey (the first <paramref name="count"/>
+        /// of <paramref name="carrierKeys"/>, sorted in place). The carrier order of the list does not move it (test slot 9 FAIL 1).</summary>
+        public static ulong LoopSignature(int baseIndex, int baseVersion, int topIndex, int topVersion, int typeIndex, bool shuttle,
+                                          double lengthM, bool loadKnown, double lx, double ly, double lz, double dx, double dy, double dz,
+                                          long[] carrierKeys, int count)
+        {
+            ulong h = MixLoop(Seed, baseIndex, baseVersion, topIndex, topVersion, typeIndex, shuttle, count, lengthM, loadKnown, lx, ly, lz, dx, dy, dz);
+            if (count > 1)
+                System.Array.Sort(carrierKeys, 0, count);
+            for (int i = 0; i < count; i++)
+                h = MixCarrier(h, (int)(carrierKeys[i] >> 32), (int)(uint)carrierKeys[i]);
+            return h;
+        }
+
+        /// <summary>r15: the ride view's signature from its loop signatures (the first <paramref name="count"/> of
+        /// <paramref name="loopSignatures"/>, sorted in place): the loop order does not move it. Never Unbuilt.</summary>
+        public static ulong Combine(ulong[] loopSignatures, int count)
+        {
+            if (count > 1)
+                System.Array.Sort(loopSignatures, 0, count);
+            ulong h = Seed;
+            for (int i = 0; i < count; i++)
+                h = Mix(h, unchecked((long)loopSignatures[i]));
+            return Finish(h, count);
+        }
+
+        /// <summary>r15, diagnostics only: the same view hashed in LIST order (loops and carriers as handed out). When it moves while the
+        /// order-free signature stays, a rebuild only reordered the lists: the dev dump's reorderedRideView counts it (the slot 9 cause).</summary>
+        public static ulong OrderMix(ulong h, int index, int version) => MixCarrier(h, index, version);
 
         /// <summary>The finished signature (never Unbuilt).</summary>
         public static ulong Finish(ulong h, int loops)

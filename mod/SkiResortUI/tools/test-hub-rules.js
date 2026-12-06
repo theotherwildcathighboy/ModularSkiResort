@@ -611,7 +611,7 @@ function run(srcDir) {
     eq("T26.6 liftsTile: built / drawn; unknown -> null; drawn never below built",
       [R.liftsTile({ liftRows: 5 }, { liftsComplete: 1 }), R.liftsTile({ liftRows: 5 }, null), R.liftsTile({ liftRows: 5 }, { liftsComplete: -1 }),
         R.liftsTile({ liftRows: 1 }, { liftsComplete: 2 })],
-      [{ built: 1, drawn: 5 }, null, null, { built: 2, drawn: 2 }]);
+      [{ built: 1, drawn: 5, open: 1, closed: 0 }, null, null, { built: 2, drawn: 2, open: 2, closed: 0 }]);
     const read = (n) => fs.readFileSync(path.join(srcDir, "hub", n), "utf8");
     const fit = read("fit.tsx"), state = read("hubState.ts"), strip = read("BuildStrip.tsx"), tiles = read("ViewTiles.tsx");
     eq("T299 folds are independent: opening one never closes another; a click on an open one closes only it",
@@ -2513,6 +2513,42 @@ function run(srcDir) {
         [/Storm = 6 \}/.test(hubRulesCs) && BIND.LIFT_CLOSED_WHY.Storm === 6, why(BIND.LIFT_CLOSED_WHY.Storm), why(BIND.LIFT_CLOSED_WHY.Debris), why(BIND.LIFT_CLOSED_WHY.NoTrail),
           why(BIND.LIFT_CLOSED_WHY.Player), why(BIND.LIFT_CLOSED_WHY.None), ridersTsx.includes("liftWhyIndex(c.closedWhy)") && ridersTsx.includes("LIFT_WHY_WORDS.map(")],
         [true, "Closed: storm", "Closed: avalanche debris", "Closed: no open trail", null, null, true]);
+      // r15 (slot 9 note, contract 92): closures count. The Trails and Lifts tiles subtract them, a Running row reads Storm / Debris /
+      // Closed, the Today card reads a hazard-closed lift as closed (never "All running"), and a hazard-closed trail's tip never says "Open".
+      const W = (cw) => R.liftRowShown(BIND.LIFT_STATUS.Running, cw);
+      eq("T-haz.6 the tiles: open = open - closed (clamped), the closed count for the tip; unknown -> null",
+        [R.runsTile({ runs: 5 }, { runsOpen: 4, runsClosed: 3 }), R.runsTile({ runs: 5 }, { runsOpen: 4, runsClosed: -1 }), R.runsTile({ runs: 5 }, { runsOpen: 2, runsClosed: 9 }),
+          R.runsTile({ runs: 5 }, { runsOpen: -1, runsClosed: 0 }), R.liftsTile({ liftRows: 3 }, { liftsComplete: 2, liftsClosed: 2 }), R.liftsTile({ liftRows: 3 }, { liftsComplete: 2, liftsClosed: -1 })],
+        [{ open: 1, total: 5, closed: 3 }, { open: 4, total: 5, closed: 0 }, { open: 0, total: 5, closed: 2 }, null,
+          { built: 2, drawn: 3, open: 0, closed: 2 }, { built: 2, drawn: 3, open: 2, closed: 0 }]);
+      eq("T-haz.7 liftRowShown: a Running row that takes no riders reads Closed with Storm / Debris / no word; other statuses and None keep theirs",
+        [W(BIND.LIFT_CLOSED_WHY.Storm), W(BIND.LIFT_CLOSED_WHY.Debris), W(BIND.LIFT_CLOSED_WHY.Player), W(BIND.LIFT_CLOSED_WHY.NoTrail), W(BIND.LIFT_CLOSED_WHY.None),
+          R.liftRowShown(BIND.LIFT_STATUS.NoPower, BIND.LIFT_CLOSED_WHY.Debris)],
+        [{ status: 5, word: "storm" }, { status: 5, word: "debris" }, { status: 5, word: null }, { status: 5, word: null }, { status: 0, word: null }, { status: 1, word: null }]);
+      const cnt = (i, closed, closedWhy) => ({ entity: E(i), closed, closedWhy });
+      const twoRunning = [{ entity: E(1), status: 0, lastRideMin: -1 }, { entity: E(2), status: 0, lastRideMin: -1 }];
+      eq("T-haz.8 closedLiftIds + todayLifts: the player's Close and any closedWhy close a lift; a storm on one of two is Some closed, on both All closed",
+        [[...R.closedLiftIds([cnt(1, true, 1), cnt(2, false, 6), cnt(3, false, 0), null])], [...R.closedLiftIds(null)],
+          R.todayLifts(twoRunning, R.closedLiftIds([cnt(1, false, 6), cnt(2, false, 0)])), R.todayLifts(twoRunning, R.closedLiftIds([cnt(1, false, 6), cnt(2, false, 4)]))],
+        [[BIND.entityId(E(1)), BIND.entityId(E(2))], [], { kind: "closedSome", n: 1 }, { kind: "closed" }]);
+      const tilesTsx = fs.readFileSync(path.join(srcDir, "hub", "ViewTiles.tsx"), "utf8");
+      const tableTsx = fs.readFileSync(path.join(srcDir, "hub", "LiftTable.tsx"), "utf8");
+      const liftsViewTsx = fs.readFileSync(path.join(srcDir, "hub", "LiftsView.tsx"), "utf8");
+      const todayCardTsx = fs.readFileSync(path.join(srcDir, "hub", "TodayCard.tsx"), "utf8");
+      const runListTsx = fs.readFileSync(path.join(srcDir, "hub", "RunList.tsx"), "utf8");
+      const hubUiCs = fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.cs"), "utf8");
+      eq("T-haz.9 source facts: the tiles read runsTile / lt.open, the row reads liftRowShown with the Storm / Debris samples, Today reads closedLiftIds, a shut trail says Snow, C# writes both counts",
+        [tilesTsx.includes("runsTile(row, l)") && tilesTsx.includes("value={lt.open}") && tilesTsx.includes("HUB_FMT.tileTipClosed"),
+          tableTsx.includes("liftRowShown(row.status, why)") && liftsViewTsx.includes("[...LIFT_STATUS_TEXT, LIFT_ROW_STORM, LIFT_ROW_DEBRIS]") && liftsViewTsx.includes("c.closedWhy > 0"),
+          todayCardTsx.includes("closedLiftIds("), runListTsx.includes("(shut ? <LocText key=\"o\" entry={HUB_FMT.runOpenSnow}"),
+          /writer\.PropertyName\("runsClosed"\);\s*writer\.Write\(r\.RunsClosed\);\s*writer\.PropertyName\("liftsClosed"\);\s*writer\.Write\(r\.LiftsClosed\);/.test(hubUiCs),
+          textOf("tileTipClosed"), textOf("runOpenSnow")],
+        [true, true, true, true, true, "Closed now: {N}", "Snow: {PCT} of it has at least {KEEP} of snow"]);
+      const lc = hsc[A + ", hazards lifts closed"];
+      eq("T-haz.10 harness: the closures scenario reads 0 / 3 lifts and 3 / 5 trails; every live row carries both counts",
+        [!!lc && R.liftsTile(lc.resorts[0], lc.resortLive[0]).open, !!lc && R.runsTile(lc.resorts[0], lc.resortLive[0]).open,
+          Object.values(hsc).every((x) => !x.resortLive || x.resortLive.every((l) => typeof l.runsClosed === "number" && typeof l.liftsClosed === "number"))],
+        [0, 3, true]);
     }
     // the harness data: its road rows keep lodgeParking's order, every row writes every field, no row in an area with no lodge, the empty scenario
     const sc = harnessWin.SkiScenarios;
@@ -2541,9 +2577,9 @@ function run(srcDir) {
       [seatsTsx.includes("seatBarParts(r.inside, r.seats)"), seatsTsx.includes("HUB_FMT.seatsOf"), /opacity/.test(seatsTsx), seatsTsx.includes("hubTriggers.focusBuilding(r.lodge)")],
       [true, true, false, true]);
     const seatsCs = fs.readFileSync(path.join(csDir, "Systems", "SeatRules.cs"), "utf8");
-    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88)",
+    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 92, 89-91 held by parallel rounds)",
       [/MonthFrames = 262144\.0/.test(seatsCs), BIND.HUB_CONTRACT, new RegExp("HubContract = " + BIND.HUB_CONTRACT + ";").test(fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.cs"), "utf8"))],
-      [true, 88, true]);
+      [true, 92, true]);
     // 1.1 T351b: the harness scenarios of the lunch break: a roadless linked row, a roadless unlinked row, the break off (header tip), the Today row
     const lunchSc = (n) => sc["Ash Flat (runs, lifts, problems), " + n];
     eq("T-seats.15 harness (T351b): roadless linked and roadless unlinked rows exist in the scenarios; the lunch off scenario turns every row off and has no lunches",

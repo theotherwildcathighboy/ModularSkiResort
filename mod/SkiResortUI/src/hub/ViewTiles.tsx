@@ -16,7 +16,7 @@ import { city$, resortLive$, resorts$, selectedResort$ } from "../bindings";
 import type { ResortLive, ResortRow } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
-import { buildingsAndWages, liftsTile, liveOf, moneyShort, unfinishedLifts } from "./hubRules";
+import { buildingsAndWages, liftsTile, liveOf, moneyShort, runsTile, unfinishedLifts } from "./hubRules";
 import { HUB_VIEWS, todayOpen$, view$ } from "./hubState";
 import type { HubView } from "./hubState";
 import { HUB_FMT, HUB_LOC, monthName } from "./hubText";
@@ -57,15 +57,17 @@ function tileValue(v: HubView, row: ResortRow, l: ResortLive | null, unlinked: b
       // While the first write after a load is held the game keeps the SAVED provider, not this Result, so the tile shows "…".
       if (!unlinked && l && l.attractionHeld) return HELD;
       return !unlinked && l && l.attraction >= 0 ? numArgEl(l.attraction) : DASH;
-    case "runs":
+    case "runs": {
       if (unlinked) return numArgEl(row.runs);
-      return l && l.runsOpen >= 0
-        ? <LocalizedFraction value={Math.max(0, l.runsOpen)} total={Math.max(0, row.runs | 0)} unit={Unit.Integer} /> : DASH;
+      // Contract 92 (r15): open now / all; a trail a hazard or the player's Close keeps shut is not open
+      const rt = runsTile(row, l);
+      return rt ? <LocalizedFraction value={rt.open} total={rt.total} unit={Unit.Integer} /> : DASH;
+    }
     case "lifts": {
       if (unlinked) return numArgEl(row.liftRows);
-      // Built / drawn: every line counts, unfinished ones included.
+      // Open / drawn: every line counts, unfinished ones included; a complete lift that takes no riders now is not open (contract 92).
       const lt = liftsTile(row, l);
-      return lt ? <LocalizedFraction value={lt.built} total={lt.drawn} unit={Unit.Integer} /> : DASH;
+      return lt ? <LocalizedFraction value={lt.open} total={lt.drawn} unit={Unit.Integer} /> : DASH;
     }
     case "guests":
       return !unlinked && l && l.guestsThisMonth >= 0 ? numArgEl(l.guestsThisMonth) : DASH;
@@ -97,12 +99,15 @@ function tileTip(v: HubView, row: ResortRow, l: ResortLive | null, unlinked: boo
     // "fully open" / "counted of complete" meaning of a sign's tile.
     case "runs":
       return <TipLines lines={[unlinked ? t(HUB_LOC.unlinkedNote) : t(HUB_LOC.tileTipRuns),
-        !unlinked && l && l.runsPartly > 0 && <LocText key="p" entry={HUB_FMT.tileTipPartly} args={{ N: numArg(l.runsPartly, Unit.Integer) }} />]} />;
+        !unlinked && l && l.runsPartly > 0 && <LocText key="p" entry={HUB_FMT.tileTipPartly} args={{ N: numArg(l.runsPartly, Unit.Integer) }} />,
+        !unlinked && l && l.runsClosed > 0 && <LocText key="c" entry={HUB_FMT.tileTipClosed} args={{ N: numArg(l.runsClosed, Unit.Integer) }} />]} />;
     case "lifts": {
       // hubRules.unfinishedLifts is 0 unless the live row knows the complete count.
       const n = unlinked ? 0 : unfinishedLifts(row, l);
+      const lt = unlinked ? null : liftsTile(row, l);
       return <TipLines lines={[unlinked ? t(HUB_LOC.unlinkedNote) : t(HUB_LOC.tileTipLifts),
         n > 0 && <LocText key="u" entry={HUB_FMT.tileTipUnfinished} args={{ N: numArg(n, Unit.Integer) }} />,
+        !!lt && lt.closed > 0 && <LocText key="c" entry={HUB_FMT.tileTipClosed} args={{ N: numArg(lt.closed, Unit.Integer) }} />,
         !unlinked && l && l.liftsCounted >= 0 && <LocText key="p" entry={HUB_FMT.tileTipPowered} args={{ N: numArg(l.liftsCounted, Unit.Integer) }} />]} />;
     }
     case "guests":

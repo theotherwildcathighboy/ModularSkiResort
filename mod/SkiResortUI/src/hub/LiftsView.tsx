@@ -21,7 +21,7 @@ import type { LiftRow } from "../bindings";
 import { useT } from "../l10n";
 import { liftTypesOf, loneStations, partnerPlaced } from "./hubRules";
 import { focused$ } from "./hubState";
-import { HUB_FMT, HUB_LOC, LIFT_STATUS_TEXT, LIFT_TYPE } from "./hubText";
+import { HUB_FMT, HUB_LOC, LIFT_ROW_DEBRIS, LIFT_ROW_STORM, LIFT_STATUS_TEXT, LIFT_TYPE } from "./hubText";
 import { LiftLine2, liftId } from "./LiftTable";
 import { LiftRiderRows, riderCountOf } from "./LiftRiders";
 import { Divider, InfoLine, LocText, Num, TipLines, cx, numArg } from "./parts";
@@ -38,7 +38,14 @@ export function LiftsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): 
   const riders = useValue(liftRiders$);
   const [renaming, setRenaming] = useState<string | null>(null);
 
-  const words = useMemo(() => LIFT_STATUS_TEXT.map((e) => t(e)), [t]);
+  // The status words plus r15's Storm / Debris (hubRules.liftRowShown): the word cell's StableWidth samples, so a row never changes width
+  const words = useMemo(() => [...LIFT_STATUS_TEXT, LIFT_ROW_STORM, LIFT_ROW_DEBRIS].map((e) => t(e)), [t]);
+  // r15 (slot 9 note): why each lift takes no riders now (LiftRiderCount.closedWhy), by base station: a Running row reads closed
+  const whyOf = useMemo(() => {
+    const m = new Map<string, number>();
+    if (riders && riders.ready) for (const c of riders.lifts ?? []) if (c && c.closedWhy > 0) m.set(entityId(c.entity), c.closedWhy);
+    return m;
+  }, [riders]);
   // StableWidth samples for the type words: every known type, so a row's cell never changes width
   const allTypeWords = useMemo(() => Object.keys(LIFT_TYPE).map((k) => t(LIFT_TYPE[k])), [t]);
   const onPick = useCallback((row: LiftRow) => {
@@ -92,6 +99,7 @@ export function LiftsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): 
                 partner={partnerPlaced(l, lone)}
                 t={t}
                 words={words}
+                why={l.hasBase ? whyOf.get(entityId(l.entity)) ?? 0 : 0}
                 typeWords={typeWords}
                 focused={id === focusedId}
                 renaming={seen === 0 && id === renaming}
