@@ -1499,13 +1499,14 @@ export function mapStatRowEm(fs: number): number { return mapStatCols(fs) === ST
 export const LEGEND_CHAR_EM = 0.52;
 export const LEGEND_ITEM_EXTRA_REM = 33;
 export const LEGEND_EU_MARK_EXTRA_REM = 48;     // the European class marks are wider than the other swatches
-export function legendRows(chars: readonly number[], fs: number, extras?: readonly number[], innerRem: number = MAP_INNER_REM): number[] {
+export function legendRows(chars: readonly number[], fs: number, extras?: readonly number[], innerRem: number = MAP_INNER_REM, breaks?: readonly boolean[]): number[] {
   const xs = xsFontRem(fs);
   const rows: number[] = [];
   let used = 0;
   for (let i = 0; i < chars.length; i++) {
     const w = (extras && extras[i] > 0 ? extras[i] : LEGEND_ITEM_EXTRA_REM) + Math.max(0, chars[i]) * LEGEND_CHAR_EM * xs;
-    if (rows.length === 0 || used + w > innerRem) { rows.push(1); used = w; } else { rows[rows.length - 1]++; used += w; }
+    // r14: a text-only item (Lodges, Lit trails, Parking) starts its own row, so it never reads as part of the swatch item before it
+    if (rows.length === 0 || used + w > innerRem || (breaks && breaks[i])) { rows.push(1); used = w; } else { rows[rows.length - 1]++; used += w; }
   }
   return rows;
 }

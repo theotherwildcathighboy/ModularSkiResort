@@ -4938,7 +4938,17 @@ $tabH: calc(24rem * var(--fontScale));
 }
 
 // the same disc as a legend swatch: a small plate sized by its digits (the row is 1.5 rem tall, so no fixed box)
+// the disc's holder: it never shrinks, keeps room on both sides, so the whole disc shows with a gap before the name (r14 fix)
+.mapDiscHold {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-shrink: 0;
+  padding: 0rem 4rem 0rem 2rem;
+}
+
 .mapDiscSwatch {
+  flex-shrink: 0;
   padding: 0rem 4rem;
   font-size: var(--fontSizeXS);
   line-height: 120%;

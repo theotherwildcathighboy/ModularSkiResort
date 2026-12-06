@@ -221,7 +221,7 @@ const NO_MARKS: LegendHas = { natural: false, closed: false, bowl: false, thin: 
  *  grading in use with their map words, then natural, closed, bowl, too thin, icy (the ones this map has), forest and water (when the relief
  *  image shows and draws them: reliefLayers), the lift, then the services (mapFrame services). They flow into rows by their estimated widths
  *  (trailMapRules legendRows): no word is cut at a large text scale, and no row is left empty (r9 slot3-map). `chars` is the estimate's input. */
-interface LegendItem { key: string; el: JSX.Element; chars: number; extra?: number }
+interface LegendItem { key: string; el: JSX.Element; chars: number; extra?: number; br?: boolean }
 function legendItems({ t, scheme, has, services, picto = [], lotSpaces = 0, streetSpaces = 0, euShown, naShown, discs = [] }: { t: Translate; scheme: number; has: LegendHas;
   services: readonly FrameCell[]; picto?: readonly number[]; lotSpaces?: number; streetSpaces?: number; euShown?: readonly boolean[]; naShown?: readonly boolean[];
   discs?: readonly DiscRow[] }): LegendItem[] {
@@ -262,7 +262,7 @@ function legendItems({ t, scheme, has, services, picto = [], lotSpaces = 0, stre
   // T353c: the place glyphs the picture shows (pictoShown), each with its word
   for (const id of picto) if (PLACE_WORD[id]) add(`pi${id}`, <PictoSwatch id={id} />, t(PLACE_WORD[id]));
   for (const c of services) {
-    out.push({ key: c.id, chars: 11, el: (
+    out.push({ key: c.id, chars: 11, br: true, el: (
       <div key={c.id} className={styles.mapLegendItem}>
         <div className={cx(styles.mapLegendText, styles.fitText)}>
           {c.id === "lodges"
@@ -273,7 +273,7 @@ function legendItems({ t, scheme, has, services, picto = [], lotSpaces = 0, stre
   }
   // T353c (DECISIONS 803): the car spaces as counts, in lots and on the street (contract 85 lotSpaces / streetSpaces)
   const park = (key: string, text: JSX.Element): void => {
-    out.push({ key, chars: 24, el: (
+    out.push({ key, chars: 24, br: true, el: (
       <div key={key} className={styles.mapLegendItem}>
         <div className={cx(styles.mapLegendText, styles.fitText)}>{text}</div>
       </div>) });
@@ -281,7 +281,7 @@ function legendItems({ t, scheme, has, services, picto = [], lotSpaces = 0, stre
   if (lotSpaces > 0) park("pkl", <LocText entry={HUB_FMT.mapServiceParkingLots} args={{ N: numArg(lotSpaces, Unit.Integer) }} />);
   if (streetSpaces > 0) park("pks", <LocText entry={HUB_FMT.mapServiceParkingStreet} args={{ N: numArg(streetSpaces, Unit.Integer) }} />);
   // r14 (test slot 8): the number discs the map shows in place of a name that did not fit: the disc as a swatch, the trail's name beside it
-  for (const d of discs) add(`dn${d.number}`, <div className={cx(styles.mapDiscSwatch, CHIP_CLASS[d.color])}>{d.number}</div>, d.name);
+  for (const d of discs) add(`dn${d.number}`, <div className={styles.mapDiscHold}><div className={cx(styles.mapDiscSwatch, CHIP_CLASS[d.color])}>{d.number}</div></div>, d.name, 40);
   return out;
 }
 
@@ -694,8 +694,9 @@ export function TrailMapPanel(): JSX.Element | null {
   // r10 map-fill: stacked while the picture keeps its full side, side by side (picture left, facts right) when it would shrink: no bars at the
   // picture's sides. The note takes its two lines only while it shows (the cap still reserves them).
   const viewRem = screenRem();
-  const stackedRows = legendRows(legendChars, tscale, legendExtras);
-  const colRows = legendRows(legendChars, tscale, legendExtras, MAP_COL_INNER_REM);
+  const legendBreaks = legend.map((i) => !!i.br);
+  const stackedRows = legendRows(legendChars, tscale, legendExtras, undefined, legendBreaks);
+  const colRows = legendRows(legendChars, tscale, legendExtras, MAP_COL_INNER_REM, legendBreaks);
   const sbs = mapSideBySide(viewRem, tscale, { legendRows: stackedRows.length, moreLines }, { legendRows: colRows.length, moreLines });
   const lrows = sbs ? colRows : stackedRows;
   const lay = { legendRows: lrows.length, moreLines };
