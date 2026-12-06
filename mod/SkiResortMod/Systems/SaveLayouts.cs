@@ -140,6 +140,11 @@ namespace SkiResortMod.Systems
             new Layout("SkiTrailHazard", "TrailHazard", KindComponent,
                 new LayoutVersion(1, 37, "m_Flags:i32 m_ArmFrame:i32 m_UntilFrame:i32 m_DayKey:i32 m_DebrisFromCm:i32 m_DebrisToCm:i32 " +
                                    "m_DebrisUntilFrame:i32 m_Spare:i32 m_Spare2:i32")),
+            // 1.1 T355a (trail numbers, T355-DESIGN section 4): a piste's number on the trail entity, a NEW type. Absent = not numbered yet
+            // (TrailNumberSystem gives the lowest free number of its area). m_Sign = the Welcome Sign it was given for; m_Spare reserved.
+            // Spare rule: SkiTrailNumber.WithNumber. Merge order (r13 batch 4): after T354a's SkiTrailHazard.
+            new Layout("SkiTrailNumber", "TrailNumber", KindComponent,
+                new LayoutVersion(1, 13, "m_Sign:entity m_Number:i32 m_Spare:i32")),
         };
         // FROZEN-END
 

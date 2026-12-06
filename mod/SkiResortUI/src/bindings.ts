@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 86;
+export const HUB_CONTRACT = 87;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -371,6 +371,12 @@ export interface TrailMapTrail {
   kind: number;
   /** TRAIL_KIND. */
   trailKind: number;
+  /** Contract 87 (T355a): the trail's saved number (the SkiTrailNumber of its ski area), 0 = none. Always the saved number, whatever Options
+   *  "Trail numbers" says: the numbered discs of the trail map pictures (T352f) keep it. The Plan label follows TrailMapState.numbersOn. */
+  number: number;
+  /** Contract 87 (T355a): the name is the generated fallback "Trail N" with N = number, which already holds the number: the label takes no
+   *  prefix. A pool name ("Falcon Plunge") and a player's name take it. */
+  defaultName: boolean;
   /** OPEN_STATE, -1 unknown. */
   openState: number;
   loop: boolean;
@@ -441,6 +447,8 @@ export interface TrailMapPanoLine {
   name: string;
   /** The rating band (trails; 0 for a lift). */
   band: number;
+  /** Contract 87 (T355a): a trail line's saved number, 0 = none (lifts, roads, boxes). Always the saved number (see TrailMapTrail.number). */
+  number: number;
   entity: Entity;
   pts: number[];
 }
@@ -524,6 +532,8 @@ export interface TrailMapState {
   baseM: number;
   panoLines: TrailMapPanoLine[];
   panoSpots: TrailMapPanoSpot[];
+  /** Contract 87 (T355a): Options "Trail numbers" is on: the Plan and panorama labels put TrailMapTrail.number before the name. */
+  numbersOn: boolean;
   /** Contract 85 (T353b): the Plan's place rows (merged in C# at PanoramaPlaces.PlanMergeUnits, priority order). */
   places: TrailMapPlace[];
   /** Contract 85: the shown panorama's visible place rows (merged at PanoramaPlaces.PanelMergeUnits), empty without a shown build. */
@@ -1273,6 +1283,9 @@ export interface RunRow {
   sign: Entity;
   ordinal: number;
   customName: boolean;
+  /** Contract 87 (T355a): the trail's saved number, shown before its name ("12 Falcon Plunge"). 0 = none: a cat track, a bowl, a 1.0.x run area,
+   *  no number yet, or Options "Trail numbers" is off. */
+  number: number;
   /** BAND. */
   band: number;
   /** Hardest unavoidable pitch, %. -1 not rated. */
@@ -1977,7 +1990,7 @@ export const FALLBACK = {
   snowCard: { shown: false, report: UNKNOWN_SNOW_REPORT } as SnowCardState,
   liftRiders: { ready: false, sign: { index: 0, version: 0 }, lifts: [], open: { index: 0, version: 0 }, riders: [], more: 0 } as LiftRidersState,
   convert: { phase: 0, open: false, runs: 0, done: 0, total: 0, corridors: 0, networks: 0, bowls: 0, lost: 0, trails: 0, refund: 0, bandsKept: 0, featuresDropped: 0, backupFailed: false, backupName: "", undone: false, trailsLost: 0, refused: false, rows: [], more: 0 } as ConvertState,
-  trailMap: { open: false, ready: false, minX: 0, minZ: 0, sizeM: 0, grid: 48, shade: "", relief: "", reliefMinX: 0, reliefMinZ: 0, reliefSizeM: 0, reliefLayers: 0, view: 0, pano: "", panoState: 0, panoAzDeg: 0, panoLines: [], panoSpots: [], places: [], panoPlaces: [], lotSpaces: 0, streetSpaces: 0, exportState: 0, exportFile: "", exportFail: 0, trails: [], lifts: [], spots: [], more: 0, summitM: -1, baseM: -1 } as TrailMapState,
+  trailMap: { open: false, ready: false, minX: 0, minZ: 0, sizeM: 0, grid: 48, shade: "", relief: "", reliefMinX: 0, reliefMinZ: 0, reliefSizeM: 0, reliefLayers: 0, view: 0, pano: "", panoState: 0, panoAzDeg: 0, panoLines: [], panoSpots: [], numbersOn: false, places: [], panoPlaces: [], lotSpaces: 0, streetSpaces: 0, exportState: 0, exportFile: "", exportFail: 0, trails: [], lifts: [], spots: [], more: 0, summitM: -1, baseM: -1 } as TrailMapState,
   skiDay: { ready: false, areas: [] } as SkiDayState,
   residentSkiers: { known: false, seasonKnown: false, rows: -1, onSkis: -1, skiedThisSeason: -1, lessonThisSeason: -1, movedUp: -1, grewUp: -1, advancedPlus: -1, localAdvanced: -1 } as ResidentSkiersState,
 } as const;

@@ -85,6 +85,8 @@ namespace SkiResortMod.Systems
         public int Band;
         /// <summary>The rating grade in percent (the European green / blue split).</summary>
         public float GradePct;
+        /// <summary>T355a: the trail's saved number, 1 and up, set only under the European grading (its blades read "12 Name"); 0 = none.</summary>
+        public int Number;
     }
 
     /// <summary>One sign to stand: kind, look, plan position, facing (yaw in radians about +Y, 0 = facing +Z) and the owner trail index.

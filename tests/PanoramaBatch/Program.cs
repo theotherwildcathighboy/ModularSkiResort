@@ -191,7 +191,10 @@ namespace PanoramaBatch
                 string name = road ? (rn < scene.RoadNames.Count ? scene.RoadNames[rn] : "") : other ? "" : lift ? scene.Lifts[index].Name : scene.Trails[index].Name;
                 int band = road ? PanoramaRoads.LineKind(index) : other || lift ? 0 : scene.Trails[index].Band;
                 int entity = other ? 0 : (lift ? 300 : 200) + index + 1;
-                js.Append(n++ > 0 ? ",\n" : "").Append($"    {{ \"kind\": {kind}, \"index\": {index}, \"name\": \"{(name ?? "").Replace("\"", "'")}\", \"band\": {band}, " +
+                // T355a (contract 87): a trail line's saved number; the harness convention numbers the scene's first three trails 1-3 (the hub
+                // rows' numbers in scenarios.js), the rest none (r13 batch 4: written here, so a regeneration keeps T355a's hand-set numbers)
+                int number = !other && !lift && index < 3 ? index + 1 : 0;
+                js.Append(n++ > 0 ? ",\n" : "").Append($"    {{ \"kind\": {kind}, \"index\": {index}, \"name\": \"{(name ?? "").Replace("\"", "'")}\", \"band\": {band}, \"number\": {number}, " +
                     $"\"entity\": {{ \"index\": {entity}, \"version\": {(other ? 0 : 1)} }}, \"pts\": [");
                 for (int k = 0; k < count * 3; k++)
                     js.Append(k > 0 ? ", " : "").Append((int)wk.OvLines.Get(at + 3 + k));

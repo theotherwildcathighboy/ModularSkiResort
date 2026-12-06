@@ -43,7 +43,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The contract number (bindings.ts HUB_CONTRACT). Bump both together whenever a binding, trigger, field or meaning
         /// changes (Engine notes: Near HubContract lists what each number appended).</summary>
-        public const int HubContract = 86;   // 86 (r12): LodgeParkingRow.areaSpaces (the area's car spaces, each counted once). 79 (P3a): TrailMapState.panoAzDeg (the panorama compass). 80 (T345b): lodgeSeats. 81 (T346): TrailMapState.exportState / exportFile / exportFail, trigger trailMapExport. 82 (T351b): LodgeSeatRow.lunchLink / lunches / lunchOn, SkiDayArea.lunches / busiestLodge / busiestLodgeLunches / busiestLodgePeak / busiestLodgeMin, SkiDayTotals.lunches. 83 (T353a): TrailMapState.baseM is the base area (the lowest lift bottom where most lifts start), TRAIL_MAP_SPOT.Low, TRAIL_MAP_PANO_SPOT.Peak / Low. 84 (T352d): TrailMapPanoLine kind 2 (a named road: its name, band = PanoramaRoads kind) and kind 3 (a building box near the resort). 85 (T353b): TrailMapState.places / panoPlaces (TrailMapPlace rows), lotSpaces / streetSpaces; the map signature holds the grading scheme and the unit setting
+        public const int HubContract = 87;   // 86 (r12): LodgeParkingRow.areaSpaces (the area's car spaces, each counted once). 79 (P3a): TrailMapState.panoAzDeg (the panorama compass). 80 (T345b): lodgeSeats. 81 (T346): TrailMapState.exportState / exportFile / exportFail, trigger trailMapExport. 82 (T351b): LodgeSeatRow.lunchLink / lunches / lunchOn, SkiDayArea.lunches / busiestLodge / busiestLodgeLunches / busiestLodgePeak / busiestLodgeMin, SkiDayTotals.lunches. 83 (T353a): TrailMapState.baseM is the base area (the lowest lift bottom where most lifts start), TRAIL_MAP_SPOT.Low, TRAIL_MAP_PANO_SPOT.Peak / Low. 84 (T352d): TrailMapPanoLine kind 2 (a named road: its name, band = PanoramaRoads kind) and kind 3 (a building box near the resort). 85 (T353b): TrailMapState.places / panoPlaces (TrailMapPlace rows), lotSpaces / streetSpaces; the map signature holds the grading scheme and the unit setting. 87 (T355a): RunRow.number (the saved trail number shown before the name, 0 = none or Options "Trail numbers" off), TrailMapTrail.number and TrailMapPanoLine.number (the saved number, always), TrailMapState.numbersOn (Options switch)
 
         /// <summary>The `contract` value the UI reads as "C# absent" (bindings.ts CONTRACT_ABSENT). Pushed after the one-shot "!!!"
         /// until the next load: the UI then shows its "not connected" notice instead of launchers that do nothing.</summary>
@@ -4245,6 +4245,7 @@ namespace SkiResortMod.Systems
         private void WriteRunsRows(IJsonWriter writer)
         {
             int count = m_Stats.RunCount;
+            bool showNumbers = Mod.Settings == null || Mod.Settings.ShowTrailNumbers;
             writer.ArrayBegin((uint)count);
             for (int i = 0; i < count; i++)
             {
@@ -4270,6 +4271,9 @@ namespace SkiResortMod.Systems
                 writer.Write(Fin(r.Ordinal));
                 writer.PropertyName("customName");
                 writer.Write(r.CustomName);
+                // contract 87 (T355a): the number shown before the name, 0 = none (a cat track, a bowl, no number yet, or Options "Trail numbers" off)
+                writer.PropertyName("number");
+                writer.Write(showNumbers && !r.DefaultName ? r.Number : 0);   // a fallback "Trail N" name already holds its number: no prefix
                 writer.PropertyName("band");
                 writer.Write((int)r.Band);
                 writer.PropertyName("gradePct");

@@ -5,7 +5,8 @@
  * Colors: an SVG attribute takes no CSS variable, so the map's colors are literals here. Each one mirrors a hub.module.scss token, and
  * test-hub-rules checks that every MAP_COLOR value equals its token (MAP_COLOR_TOKEN), so the palette keeps one definition in effect.
  */
-import { BAND, TRAIL_KIND, TRAIL_MAP_EXPORT, TRAIL_MAP_EXPORT_FAIL, TRAIL_MAP_UNITS } from "../bindings";
+import { BAND, TRAIL_KIND, entityId, TRAIL_MAP_EXPORT, TRAIL_MAP_EXPORT_FAIL, TRAIL_MAP_PANO_LINE, TRAIL_MAP_UNITS } from "../bindings";
+import type { TrailMapState } from "../bindings";
 import { EU_CLASS, euClassOf, isEuropean } from "./units";
 
 /** The map's colors, each the value of the token named in MAP_COLOR_TOKEN (test-hub-rules T-map.1). */
@@ -206,6 +207,31 @@ export function spotSpots(x: number, y: number, w: number, h: number, gap = 14, 
  *  less. The point count is capped: a line stops smoothing once another pass would pass MAP_SMOOTH_MAX_PTS points. Lifts are never passed here
  *  (a lift is a straight cable). */
 export const MAP_SMOOTH_PASSES = 3;
+
+/** Contract 87 (T355a): a trail's label with its saved number before the name ("12 Falcon Plunge"). A number under 1 or no name gives the
+ *  name alone. Total: any input answers. */
+export function trailLabel(number: number | null | undefined, name: string | null | undefined): string {
+  const n = name ?? "";
+  return typeof number === "number" && number >= 1 && n !== "" ? `${Math.floor(number)} ${n}` : n;
+}
+
+/** Contract 87 (T355a): the map as the Plan and the panorama label it. While Options "Trail numbers" is on (numbersOn), every numbered trail
+ *  and trail line carries "12 Falcon Plunge" as its name, so the label fit counts the digits too. The number field stays the saved number.
+ *  The same object when the switch is off or nothing carries a number. */
+export function numberedMap(map: TrailMapState): TrailMapState {
+  if (!map.numbersOn) return map;
+  const trails = map.trails ?? [];
+  const lines = map.panoLines ?? [];
+  if (!trails.some((t) => t.number >= 1) && !lines.some((l) => l.number >= 1)) return map;
+  // a trail named by the fallback "Trail N" already holds its number (defaultName): no prefix, on the Plan or on its panorama line
+  const plain = new Set(trails.filter((t) => t.defaultName).map((t) => entityId(t.entity)));
+  return {
+    ...map,
+    trails: trails.map((t) => (t.number >= 1 && t.name && !t.defaultName ? { ...t, name: trailLabel(t.number, t.name) } : t)),
+    panoLines: lines.map((l) => (l.kind === TRAIL_MAP_PANO_LINE.Trail && l.number >= 1 && l.name && !plain.has(entityId(l.entity))
+      ? { ...l, name: trailLabel(l.number, l.name) } : l)),
+  };
+}
 export const MAP_SMOOTH_MAX_PTS = 800;
 export function smoothLine(pts: readonly number[], passes: number = MAP_SMOOTH_PASSES): number[] {
   let cur = Array.from(pts);

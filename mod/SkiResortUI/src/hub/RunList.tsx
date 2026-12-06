@@ -25,6 +25,7 @@ import { BandMarker, HalfDot, KindStripe, LocText, Num, NumCell, Tip, TipLines, 
 import type { DisplayUnits } from "./units";
 import type { NumberSamples } from "./parts";
 import { RenameField } from "./RenameField";
+import { trailLabel } from "./trailMapRules";
 import styles from "./hub.module.scss";
 
 /** The header buttons' guard (HubHeader noDrag, the vanilla close button's own, index.js@686490). On the pen,
@@ -199,7 +200,7 @@ export function TrashButton({ lines, armed, setArmed, onDelete }: {
 function RunLineImpl(p: RunLineProps): JSX.Element {
   const { row, live, t, samples, focused, renaming, onPick, onPen, onRename, onRenameClose } = p;
   const typeName = isRunKind(row.kind) ? t(runFeaturesEntry(row.kind, row.gunSpacingM, row.lightSpacingM)) : "";
-  const name = row.name || typeName;
+  const name = trailLabel(row.number, row.name || typeName);   // contract 87 (T355a): "12 Falcon Plunge" (number 0 = the name alone)
   const units = useUnits();   // the tooltip's area, slopes and snow depth (Options > Lengths and elevation, Slope, Weather)
   const state = live ? live.openState : OPEN_STATE.None;
   const inner = (
@@ -252,7 +253,7 @@ function RunLineImpl(p: RunLineProps): JSX.Element {
 }
 
 function sameRunRow(a: RunRow, b: RunRow): boolean {
-  return a.name === b.name && a.kind === b.kind && a.bound === b.bound && a.lengthM === b.lengthM &&
+  return a.name === b.name && a.number === b.number && a.kind === b.kind && a.bound === b.bound && a.lengthM === b.lengthM &&
     a.dropM === b.dropM && a.areaM2 === b.areaM2 && a.band === b.band && a.gradePct === b.gradePct &&
     a.steepestPct === b.steepestPct && a.approx === b.approx && a.member === b.member && a.served === b.served &&
     a.servedBy?.index === b.servedBy?.index && a.servedBy?.version === b.servedBy?.version &&

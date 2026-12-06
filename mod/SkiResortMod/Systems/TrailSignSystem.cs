@@ -361,7 +361,11 @@ namespace SkiResortMod.Systems
                 U((uint)TrailSignRules.DifficultyStyle(GradeScheme.European, band, grade) | ((uint)(band + 1) << 8));
                 // T325: with names on, a rename re-plans (the blade's name is part of its gantry's key; WE's text on it is frozen)
                 if (names)
+                {
                     U(known && row.Name != null ? (uint)row.Name.GetHashCode() : 0u);
+                    if (DisplayState.Scheme == GradeScheme.European)
+                        U((uint)(TrailNumberSystem.Current?.ShownNumberOf(trails[i].Entity) ?? 0));   // T355a: a renumber re-plans (EU blades read "12 Name")
+                }
             }
             m_Trails.LiftStations(m_Tops, m_Bottoms);
             U((uint)m_Tops.Count);

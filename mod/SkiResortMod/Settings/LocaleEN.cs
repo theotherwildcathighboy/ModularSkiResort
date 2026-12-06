@@ -497,6 +497,18 @@ namespace SkiResortMod.Settings
                     "status board at each lift. Off removes them all, on puts them back. Look only: snow, rating and upkeep do not change. " +
                     "Default on."
                 },
+                // Look only (1.1 T355a). The numbers are saved per trail either way
+                {
+                    m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.ShowTrailNumbers)),
+                    "Trail numbers"
+                },
+                {
+                    m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.ShowTrailNumbers)),
+                    "Puts each trail's number before its name in the hub's trail rows and on the trail map, as in 12 Falcon Plunge. " +
+                    "A trail with a plain Trail N name uses its number as N. Trail signs follow the grading: " +
+                    "European signs always show the number, North American signs never do. " +
+                    "Look only: snow, rating and upkeep do not change. Default on."
+                },
                 // V2 A29: one global density over the per-kind spacings. The flags, not the count, decide snow and the bill
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.TrailPropDensityPct)),

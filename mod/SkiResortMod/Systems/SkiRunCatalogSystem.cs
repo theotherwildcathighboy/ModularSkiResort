@@ -103,6 +103,7 @@ namespace SkiResortMod.Systems
             public RunFeatures Features; // SkiRunPropSystem.FeaturesOf(Entity, Kind) at this rebuild. A slider or a Groomed toggle requests one
             public bool Bound;
             public bool CustomName;
+            public bool NameIsOrdinal;   // T355a: the default name is the "Run {N}" fallback (no trail name pick), so N can follow the trail's saved number
             public int Ordinal;      // N of the default name, per (Gate, NameGroup), top height descending
             public int NameIndex;    // the trail name pick (SkiRunName). SkiRunNameRules.None = none (the pool full, not given yet)
             public byte NameForm;    // its form (SkiRunNameRules.Form*)
@@ -903,7 +904,8 @@ namespace SkiResortMod.Systems
                 }
                 else
                 {
-                    row.Name = DefaultName(in row);
+                    row.Name = DefaultName(in row, out bool ordinalName);
+                    row.NameIsOrdinal = ordinalName;
                     row.CustomName = false;
                 }
                 ApplyRating(ref row);
@@ -1838,8 +1840,9 @@ namespace SkiResortMod.Systems
         private static int NameGroup(in RunRow row) => row.Features.IsCatTrack ? 1 : 0;
 
         /// <summary>A run's trail name in its form (localized, re-resolved when the language changes), else the group's "{N}" template.</summary>
-        private string DefaultName(in RunRow row)
+        private string DefaultName(in RunRow row, out bool ordinalName)
         {
+            ordinalName = false;
             int group = NameGroup(in row);
             if (row.NameIndex >= 0 && row.NameIndex < SkiRunNameRules.Count)
             {
@@ -1858,7 +1861,16 @@ namespace SkiResortMod.Systems
                 if (trail.Length > 0)
                     return trail;
             }
+            ordinalName = true;
             return DefaultName(group, row.Ordinal);
+        }
+
+        /// <summary>T355a: the fallback default name of a piste with N = the trail's saved number ("Trail 2" is number 2), so a name and its
+        /// number never show two different numbers. Main thread.</summary>
+        internal string OrdinalNameOf(int number)
+        {
+            RefreshTemplates();
+            return DefaultName(0, number);
         }
 
         private string DefaultName(int kind, int ordinal)

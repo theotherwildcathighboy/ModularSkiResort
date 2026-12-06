@@ -222,7 +222,9 @@ namespace SkiResortMod.Systems
                     band = row.Band;
                     grade = row.GradePct;
                 }
-                input.Trails.Add(new SignTrail { Shape = e.Shape, Kind = e.Trail.m_Kind, Flags = e.Trail.m_Flags, Band = band, GradePct = grade });
+                // T355a: under the European grading a blade reads "12 Name", so the plan counts the number's digits
+                int number = input.Names && DisplayState.Scheme == GradeScheme.European ? TrailNumberSystem.Current?.ShownNumberOf(e.Entity) ?? 0 : 0;
+                input.Trails.Add(new SignTrail { Shape = e.Shape, Kind = e.Trail.m_Kind, Flags = e.Trail.m_Flags, Band = band, GradePct = grade, Number = number });
                 job.Entities.Add(e.Entity);
                 if (input.Names)
                     input.TrailNames.Add(known ? row.Name : null);

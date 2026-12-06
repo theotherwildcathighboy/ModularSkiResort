@@ -11,6 +11,7 @@
 // - T2c (Parity.cs): the run seam's pure rules (TB-P1) and the host parity of a resort as polygons and as fitted trails (TB-P2, TB-P3)
 // - T2b (Edit.cs, TB-18..TB-24): handles, snapping, junctions, split / join / cut, the pinned band, the cat-track center line
 // - T3 (TrailSnow.cs, TB-S1..TB-S9): the per-segment snow model, its buffer, ice, continuity, the bill, G-P6 and G-B
+// - T355a (TrailNumbers.cs, TN-1..TN-7): the trail numbers per ski area (TrailNumberRule.cs)
 // - r10 (SummerMelt.cs, TB-S11): a trail melts out in summer, the area goes off-season; a stale snow-map read falls to the estimate
 // - T3 look (TrailLook.cs, TB-R1..R8, TB-E1..E7, TB-G1..G4, TB-S10): the ribbon, props along the walls, the groomer spine, T154
 // - T4 (Bowl.cs, TB-B1..TB-B12): the bowl mask rules (CoverageRules.cs): brush, area, pieces, holes, outline, rows, fall lines, money
@@ -63,6 +64,7 @@ namespace TrailBatch
             EditPin();
             TrailSnowTests();
             TrailSummerTests();
+            TrailNumberTests();   // T355a
             TrailLookTests();
             BowlTests();
             EditUndoMoney();
