@@ -94,7 +94,35 @@ namespace SaveBatch
             C(Same(TrailHazardEditRules.Restored(newer, src, true, now), newer), "SL-HZ6", "an undo removed the debris of a slide after the edit");
             C(!TrailHazardEditRules.Lies(TrailHazardEditRules.Restored(src, src.WithDebris(0, 100, 900), false, now), now), "SL-HZ6",
               "an undo restored an expired debris");
-            Program.Info("SL-HZ6 trail edits: split, join, reshape and undo keep or clip the debris span");
+            // fix check N2: an undo keeps a slide that hit any piece after the snapshot
+            C(TrailHazardEditRules.OffsetOfCm(whole, new Unity.Mathematics.float2(0f, 100f)) == 10000 &&
+              TrailHazardEditRules.OffsetOfCm(whole, new Unity.Mathematics.float2(5f, 150f)) == 15000 &&
+              TrailHazardEditRules.OffsetOfCm(whole, new Unity.Mathematics.float2(0f, -50f)) == 0 &&
+              TrailHazardEditRules.OffsetOfCm(null, default) == 0, "SL-HZ6", "a point's place along the spine");
+            SkiTrailHazard tailSlid = TrailHazardEditRules.Piece(src, 10000, tail).WithDebris(2000, 6000, 9000);
+            SkiTrailHazard w1 = TrailHazardEditRules.UndoneWhole(h, src, now, 20000, new[] { h, tailSlid }, new[] { 0, 10000 });
+            C(TrailHazardEditRules.Lies(w1, now) && w1.m_DebrisFromCm == 12000 && w1.m_DebrisToCm == 16000 && w1.m_DebrisUntilFrame == 9000 &&
+              w1.m_ArmFrame == h.m_ArmFrame, "SL-HZ6", "an undone split dropped a slide on the lower piece");
+            SkiTrailHazard headSlid = h.WithDebris(1000, 3000, 9000);
+            SkiTrailHazard w2 = TrailHazardEditRules.UndoneWhole(headSlid, buried, now, 20000, new[] { headSlid, t }, new[] { 0, 10000 });
+            C(TrailHazardEditRules.Lies(w2, now) && w2.m_DebrisFromCm == 1000 && w2.m_DebrisToCm == 19000 && w2.m_DebrisUntilFrame == 9000,
+              "SL-HZ6", "an undone split lost the old debris or the new slide on the head (hull, later until)");
+            SkiTrailHazard keptTail = src.WithDebris(0, 2000, 9000);   // a cut that kept the lower part: it starts 100 m down the old spine
+            SkiTrailHazard w3 = TrailHazardEditRules.UndoneWhole(keptTail, src, now, 20000, new[] { keptTail },
+                new[] { TrailHazardEditRules.OffsetOfCm(whole, new Unity.Mathematics.float2(0f, 100f)) });
+            C(TrailHazardEditRules.Lies(w3, now) && w3.m_DebrisFromCm == 10000 && w3.m_DebrisToCm == 12000, "SL-HZ6",
+              "an undone cut did not move the kept lower part's debris into the old spine");
+            SkiTrailHazard joinedSlid = src.WithDebris(8000, 16000, 9000);   // the joined trail (0-200 m) slid across the joint
+            SkiTrailHazard up = TrailHazardEditRules.UndoneWhole(joinedSlid, src, now, 10000, new[] { joinedSlid }, new[] { 0 });
+            SkiTrailHazard low = TrailHazardEditRules.UndonePiece(src, joinedSlid,
+                TrailHazardEditRules.OffsetOfCm(j, new Unity.Mathematics.float2(0f, 100f)), 10000, now);
+            C(TrailHazardEditRules.Lies(up, now) && up.m_DebrisFromCm == 8000 && up.m_DebrisToCm == 10000 &&
+              TrailHazardEditRules.Lies(low, now) && low.m_DebrisFromCm == 0 && low.m_DebrisToCm == 6000 && low.m_DebrisUntilFrame == 9000,
+              "SL-HZ6", "an undone join did not split the joined slide's debris between the two trails");
+            C(Same(TrailHazardEditRules.UndonePiece(src, src.WithDebris(8000, 16000, 900), 10000, 10000, now), src) &&
+              Same(TrailHazardEditRules.UndonePiece(src, src.WithDebris(0, 5000, 9000), 10000, 10000, now), src), "SL-HZ6",
+              "an expired or out-of-reach joined debris reached the re-created lower trail");
+            Program.Info("SL-HZ6 trail edits: split, join, reshape and undo keep or clip the debris span; an undo keeps a later slide on any piece");
         }
 
         private static void SlideWriters()

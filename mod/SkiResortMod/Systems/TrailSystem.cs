@@ -524,6 +524,7 @@ namespace SkiResortMod.Systems
             if (back > 0)
                 AddMoney(back);
             Entity keeper = step.Changed.Count > 0 ? step.Changed[0].Key : Entity.Null;
+            SlideCarry carry = TakeSlideCarry(step, keeper);   // fix check N2: read before the pieces go and the kept trail changes shape
             // 1. What the step created goes (its glade trees back to the trail it was cut from first: the cleanup deletes a deleted trail's trees)
             int removed = 0;
             foreach (Entity c in step.Created)
@@ -540,12 +541,14 @@ namespace SkiResortMod.Systems
             foreach (KeyValuePair<Entity, Snapshot> ch in step.Changed)
                 if (IsLiveTrail(ch.Key))
                     Restore(ch.Key, ch.Value);
+            CarryToKept(carry);
             // 3. What it deleted is re-created (a new entity: later steps of the stack follow it)
             int recreated = 0;
             foreach (Snapshot s in step.Deleted)
             {
                 Entity old = s.Entity;
                 Entity e = Recreate(s);
+                CarryToRecreated(carry, e, s);
                 Remap(old, e);
                 if (keeper != Entity.Null && IsLiveTrail(keeper))
                     MoveTrees(keeper, e, RunSourceRules.TrailRing(ShapeOf(s.Points)), RunSourceRules.TrailRing(ShapeOf(keeper)));
@@ -627,6 +630,77 @@ namespace SkiResortMod.Systems
             SkiTrailHazard r = TrailHazardEditRules.Restored(now, s.Hazard, hazards != null && hazards.SlidSince(e, s.Frame), frame);
             EntityManager.SetComponentData(e, r);
             hazards?.RefreshReason(e);
+        }
+
+        /// <summary>1.1 T354b (fix check N2): a slide that hit the kept trail or a piece of an undo step after its snapshot. Read before the
+        /// undo deletes the pieces and gives the kept trail its old shape.</summary>
+        private sealed class SlideCarry
+        {
+            public Entity Kept;
+            public Snapshot Snap;
+            public bool KeptSlid;
+            public SkiTrailHazard KeptNow;
+            public TrailShape KeptShape;
+            public SkiTrailHazard[] Parts;
+            public int[] PartOffsetCm;
+        }
+
+        private SlideCarry TakeSlideCarry(UndoStep step, Entity keeper)
+        {
+            SkiHazardSystem hazards = SkiHazardSystem.Current;
+            if (hazards == null || keeper == Entity.Null || !IsLiveTrail(keeper) || !step.Changed[0].Value.HasHazard ||
+                !EntityManager.TryGetComponent(keeper, out SkiTrailHazard keptNow))
+                return null;
+            Snapshot snap = step.Changed[0].Value;
+            bool keptSlid = hazards.SlidSince(keeper, snap.Frame), any = keptSlid;
+            foreach (Entity c in step.Created)
+                any |= IsLiveTrail(c) && hazards.SlidSince(c, snap.Frame);
+            if (!any)
+                return null;
+            TrailShape snapShape = ShapeOf(snap.Points), keptShape = ShapeOf(keeper);
+            var parts = new List<SkiTrailHazard> { keptNow };
+            var offs = new List<int> { TrailHazardEditRules.OffsetOfCm(snapShape, keptShape.Pos[0]) };
+            foreach (Entity c in step.Created)
+            {
+                if (!IsLiveTrail(c) || !EntityManager.TryGetComponent(c, out SkiTrailHazard ch))
+                    continue;
+                parts.Add(ch);
+                offs.Add(TrailHazardEditRules.OffsetOfCm(snapShape, ShapeOf(c).Pos[0]));
+            }
+            return new SlideCarry
+            {
+                Kept = keeper, Snap = snap, KeptSlid = keptSlid, KeptNow = keptNow, KeptShape = keptShape,
+                Parts = parts.ToArray(), PartOffsetCm = offs.ToArray(),
+            };
+        }
+
+        /// <summary>The kept trail, back in its old shape: the snapshot's debris united with every part's (TrailHazardEditRules.UndoneWhole).</summary>
+        private void CarryToKept(SlideCarry carry)
+        {
+            if (carry == null || !IsLiveTrail(carry.Kept) || !EntityManager.TryGetComponent(carry.Kept, out SkiTrailHazard now))
+                return;
+            uint frame = World.GetOrCreateSystemManaged<SimulationSystem>().frameIndex;
+            SkiTrailHazard r = TrailHazardEditRules.UndoneWhole(now, carry.Snap.Hazard, frame,
+                TrailHazardEditRules.LengthCm(ShapeOf(carry.Snap.Points)), carry.Parts, carry.PartOffsetCm);
+            EntityManager.SetComponentData(carry.Kept, r);
+            SkiHazardSystem.Current?.RefreshReason(carry.Kept);
+            Mod.Log.Info($"{Tag} [undo] {Id(carry.Kept)}: a slide came after the edit; its debris stays on the restored trail " +
+                         $"({(TrailHazardEditRules.Lies(r, frame) ? $"{r.m_DebrisFromCm / 100.0:F0}-{r.m_DebrisToCm / 100.0:F0} m" : "none left")})");
+        }
+
+        /// <summary>A join's re-created lower trail: the joined trail's debris that falls on it (TrailHazardEditRules.UndonePiece).</summary>
+        private void CarryToRecreated(SlideCarry carry, Entity e, Snapshot s)
+        {
+            if (carry == null || !carry.KeptSlid || !s.HasHazard || !EntityManager.TryGetComponent(e, out SkiTrailHazard hz))
+                return;
+            TrailShape shape = ShapeOf(s.Points);
+            if (shape.Count < 2)
+                return;
+            uint frame = World.GetOrCreateSystemManaged<SimulationSystem>().frameIndex;
+            SkiTrailHazard r = TrailHazardEditRules.UndonePiece(hz, carry.KeptNow, TrailHazardEditRules.OffsetOfCm(carry.KeptShape, shape.Pos[0]),
+                TrailHazardEditRules.LengthCm(shape), frame);
+            EntityManager.SetComponentData(e, r);
+            SkiHazardSystem.Current?.RefreshReason(e);
         }
 
         /// <summary>Later undo steps that name <paramref name="from"/> follow its re-created entity.</summary>

@@ -303,6 +303,7 @@ type Game.Objects.ObjectGeometry struct 22a342b769
 type Game.Objects.ObjectUtils class 9e0ee4cdc8
 type Game.Objects.OutsideConnection struct 5a01b05ba8 burst:r:SkiDaySystem
 type Game.Objects.OverrideSystem class ef0843977f
+type Game.Objects.Placeholder struct f42bbd9dec
 type Game.Objects.PlaceholderSystem class 296694c426
 type Game.Objects.PlacementFlags enum 3d1d60b668 None=0 RoadSide=1 OnGround=2 OwnerSide=4 CanOverlap=8 Shoreline=16 Floating=32 Hovering=64 HasUndergroundElements=128 RoadNode=256 Unique=512 Wall=1024 Hanging=2048 NetObject=4096 RoadEdge=8192 Swaying=16384 HasProbability=32768 Underwater=65536 Waterway=131072 SubNetSnap=262144 Attached=524288 RequirePedestrian=1048576
 type Game.Objects.RaycastJobs class 4a67daafcf
@@ -659,6 +660,8 @@ type Game.Simulation.ElectricityNodeConnection struct 3c2c21af40 m_ElectricityNo
 type Game.Simulation.ElectricityStatusSystem class 2e276212ee
 type Game.Simulation.ElectricityValveConnection struct 5da68e9176 m_ValveNode:Entity
 type Game.Simulation.EventHelpers class f6aaf75cde
+type Game.Simulation.FireHazardSystem class 5540315de6
+type Game.Simulation.FloodCheckSystem class 9fd9efb70e
 type Game.Simulation.GroundHeightSystem class e0ecb01985
 type Game.Simulation.GroundPollutionSystem class 0b7742f22e
 type Game.Simulation.HouseholdBehaviorSystem class ef6f3ec405
@@ -707,6 +710,7 @@ type Game.Simulation.WaterSurfaceData struct e664cfb3eb burst:r:PanoramaSystem,T
 type Game.Simulation.WaterSystem class cb020a83cd
 type Game.Simulation.WaterUtils class 58852ffedf
 type Game.Simulation.WeatherDamageSystem class f85517465a
+type Game.Simulation.WeatherPhenomenonSystem class 6a9f072993
 type Game.Simulation.WetnessSystem class 962fba1342
 type Game.Simulation.Wind struct 54368f3ccd m_Wind:float2
 type Game.Simulation.WindSystem class acf1312923

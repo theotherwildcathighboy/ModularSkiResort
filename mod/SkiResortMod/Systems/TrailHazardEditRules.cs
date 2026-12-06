@@ -8,7 +8,9 @@
 //                 the closure and never moves debris onto ground the slide did not reach).
 //   Undo          the edited entity gets its snapshot's debris back exactly (set or cleared), unless a slide hit the trail after the
 //                 snapshot (that newer debris stays). Every other hazard field stays live: a closure or a slide decision made after the
-//                 edit is never undone.
+//                 edit is never undone. A slide after the snapshot on the kept trail or on a piece (fix check N2): the restored trail
+//                 gets the snapshot's debris united with every part's debris moved into its spine (UndoneWhole); a join's re-created lower
+//                 trail gets the joined trail's debris that falls on it (UndonePiece). A slide is never undone, on any piece.
 
 using Unity.Mathematics;
 
@@ -69,6 +71,56 @@ namespace SkiResortMod.Systems
                 return now;
             return Lies(snap, frame) ? now.WithDebris(snap.m_DebrisFromCm, snap.m_DebrisToCm, snap.m_DebrisUntilFrame) : now.WithoutDebris();
         }
+
+        /// <summary>Where the point of <paramref name="spine"/> nearest to <paramref name="p"/> (plan) lies along it, in cm (0 for a bad
+        /// spine). An undo finds a piece's place in the restored trail this way (fix check N2).</summary>
+        public static int OffsetOfCm(TrailShape spine, float2 p)
+        {
+            if (spine == null || spine.Count < 2)
+                return 0;
+            float[] arc = TrailRules.Arc(spine.Pos);
+            if (arc == null || arc.Length != spine.Count)
+                return 0;
+            float best = float.MaxValue, at = 0f;
+            for (int i = 0; i + 1 < spine.Count; i++)
+            {
+                float2 a = spine.Pos[i], ab = spine.Pos[i + 1] - a;
+                float len2 = math.lengthsq(ab);
+                float t = len2 > 1e-6f ? math.saturate(math.dot(p - a, ab) / len2) : 0f;
+                float d2 = math.lengthsq(p - (a + t * ab));
+                if (d2 < best)
+                {
+                    best = d2;
+                    at = arc[i] + t * (arc[i + 1] - arc[i]);
+                }
+            }
+            return (int)math.round(at * 100f);
+        }
+
+        /// <summary>Undo of a split, a cut, a join or a reshape after a slide hit one of its trails (fix check N2): the restored trail gets
+        /// the snapshot's debris (if it still lies) united with every part's lying debris, each moved from its own spine into the restored
+        /// one (<paramref name="partOffsetCm"/>: where the part starts in it) and clipped to <paramref name="snapLengthCm"/>. The parts are
+        /// the kept trail as it is now and the pieces the step created. Other fields from <paramref name="now"/> (live). A union of two
+        /// spans is their hull (Joined): the safe side.</summary>
+        public static SkiTrailHazard UndoneWhole(SkiTrailHazard now, SkiTrailHazard snap, uint frame, int snapLengthCm, SkiTrailHazard[] parts,
+                                                 int[] partOffsetCm)
+        {
+            SkiTrailHazard r = Restored(now, snap, false, frame);
+            for (int i = 0; parts != null && i < parts.Length; i++)
+            {
+                if (!Lies(parts[i], frame))
+                    continue;
+                SkiTrailHazard moved = parts[i].ForPiece(-partOffsetCm[i], snapLengthCm);
+                r = Joined(r, true, moved, 0, frame);
+            }
+            return r;
+        }
+
+        /// <summary>Undo of a join after a slide hit the joined trail (fix check N2): the re-created lower trail gets its snapshot's
+        /// state plus the joined trail's lying debris that falls on it (<paramref name="pieceOffsetCm"/>: where it starts in the joined
+        /// spine).</summary>
+        public static SkiTrailHazard UndonePiece(SkiTrailHazard pieceSnap, SkiTrailHazard whole, int pieceOffsetCm, int pieceLengthCm, uint frame) =>
+            Lies(whole, frame) ? Joined(pieceSnap, true, whole.ForPiece(pieceOffsetCm, pieceLengthCm), 0, frame) : pieceSnap;
 
         /// <summary>The debris flag is set and its until frame lies after <paramref name="now"/>.</summary>
         public static bool Lies(SkiTrailHazard hz, uint now) =>

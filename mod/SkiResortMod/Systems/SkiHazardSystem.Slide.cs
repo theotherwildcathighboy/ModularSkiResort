@@ -81,7 +81,8 @@ namespace SkiResortMod.Systems
             m_LiftServiceQuery = GetEntityQuery(ComponentType.ReadOnly<SkiLiftService>(), ComponentType.Exclude<Deleted>());
             m_BuildingQuery = GetEntityQuery(ComponentType.ReadOnly<Building>(), ComponentType.ReadOnly<PrefabRef>(),
                 ComponentType.ReadOnly<Game.Objects.Transform>(), ComponentType.Exclude<Destroyed>(), ComponentType.Exclude<Deleted>(),
-                ComponentType.Exclude<Temp>());
+                ComponentType.Exclude<Temp>(), ComponentType.Exclude<Game.Objects.Placeholder>());   // fix check N1: every vanilla disaster
+            // path skips Placeholder buildings (FloodCheckSystem.cs:262, WeatherPhenomenonSystem.cs:190, FireHazardSystem.cs:309-312)
             m_FireConfigQuery = GetEntityQuery(ComponentType.ReadOnly<FireConfigurationData>());
             m_DisasterConfigQuery = GetEntityQuery(ComponentType.ReadOnly<DisasterConfigurationData>());
             m_IconCommands = World.GetOrCreateSystemManaged<Game.Notifications.IconCommandSystem>();
@@ -234,7 +235,7 @@ namespace SkiResortMod.Systems
             // Occupancy: the slide waits for every skier and rider (the order: custody first)
             var hits = new List<PathBuilding>();
             var lifts = new List<Entity>();
-            bool occupied = Occupancy(trail, m, hits, lifts, out string why);
+            bool occupied = Occupancy(trail, m, hits, lifts, out string why, out int capped);
             g = HazardSlideRules.Gate(true, true, true, false, hourOfDay, false, false, m.H, occupied);
             if (g == SlideGate.Wait)
             {
@@ -255,26 +256,30 @@ namespace SkiResortMod.Systems
                 return changed;
             }
             m_SlideRolls++;
-            double chance = HazardSlideRules.Chance(m.H, frequency), dice = HazardSlideRules.Dice(m.TopXCm, m.TopZCm, dayKey);
+            double chance = HazardSlideRules.Chance(m.H), dice = HazardSlideRules.Dice(m.TopXCm, m.TopZCm, dayKey);
             if (!(dice < chance))
             {
-                Mod.Log.Info($"Hazard [slide] \"{NameOf(trail)}\" rolled, no slide (dice {dice:F3}, chance {chance:F3} at danger {m.H:F2}, " +
-                             $"frequency {frequency} %)");
+                Mod.Log.Info($"Hazard [slide] \"{NameOf(trail)}\" rolled, no slide (dice {dice:F3}, chance {chance:F3} at danger {m.H:F2}; " +
+                             $"frequency {frequency} % is in the danger)");
                 return changed;
             }
+            m_BuildingsCapped += capped;   // fix check N3: per slide, not per scan
             return Slide(trail, m, hz, now, hits, lifts, chance, dice) | changed;
         }
 
         /// <summary>Who keeps the slide from firing now: skiers on the trail, riders at a building in the path. Fills the buildings it
         /// would destroy and the lifts it would close (chords across the corridor, lifts of a destroyed station). True = occupied.</summary>
-        private bool Occupancy(Entity trail, in TrailMemo m, List<PathBuilding> destroy, List<Entity> lifts, out string why)
+        private bool Occupancy(Entity trail, in TrailMemo m, List<PathBuilding> destroy, List<Entity> lifts, out string why, out int capped)
         {
             why = null;
+            capped = 0;
             int skiers = m_Carriers.CarriersOn(trail);
             if (skiers > 0)
                 why = $"{skiers} skier(s) on the trail";
             if ((int)(m_Simulation.frameIndex - m_LoadFrame) < (int)AvalancheRules.FramesPerHour)
                 why = (why == null ? "" : why + "; ") + "the first game hour after the load (the rider tables settle first)";   // critique L12
+            if (why != null)
+                return true;   // fix check note A: already occupied, no path scan
             m_PathBuildings.Clear();
             ScanPath(m, m_PathBuildings);
             // the candidates (not spared), then the slide's targets: ours first, then the nearest to the center line, at most 3 (H1)
@@ -296,7 +301,7 @@ namespace SkiResortMod.Systems
                 dist2[i] = cand[i].Dist2;
             }
             int[] pick = HazardSlideRules.Targets(ours, dist2, cand.Count, HazardSlideRules.MaxBuildingsPerSlide);
-            m_BuildingsCapped += cand.Count - pick.Length;
+            capped = cand.Count - pick.Length;
             foreach (int i in pick)
             {
                 PathBuilding b = cand[i];
@@ -407,6 +412,8 @@ namespace SkiResortMod.Systems
         private bool Slide(Entity trail, in TrailMemo m, SkiTrailHazard hz, uint now, List<PathBuilding> destroy, List<Entity> lifts, double chance,
                            double dice)
         {
+            if (m_DestroyedFrame == now)
+                destroy.RemoveAll(b => m_DestroyedThisPass.Contains(b.Entity));   // fix check N3: an earlier slide of this pass hit it
             bool patrol = m.Gate != Entity.Null && m_GatePatrols.TryGetValue(m.Gate, out List<PatrolCoverageRules.Patrol> pl) && pl.Count > 0;
             double hours = HazardSlideRules.ClearHours(patrol);
             int until = AvalancheRules.FrameIn(now, hours);

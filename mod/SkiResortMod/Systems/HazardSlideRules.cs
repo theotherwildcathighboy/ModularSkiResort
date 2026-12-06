@@ -10,8 +10,8 @@
 //               building the slide would destroy (a lodge's lunch seat, a station's line, holding spot or carriers); at the last window
 //               pass (07:00) it skips the day (SkipDay). So a building is destroyed only with nobody of ours in it: custody is never
 //               touched, the slide waits for it (the order, gate HAZARDCUSTODY and AV-S7).
-//   Chance      a day: SlideDayShare 0.5 x (H - 0.40) / 0.60 x frequency / 100, clamped to [0, 1]. Seed: Fmix32(hash(top x cm, top z cm,
-//               day key)) (PIPELINE: math.hash alone is linear). Saved facts only, so a reload rolls the same answer.
+//   Chance      a day: SlideDayShare 0.5 x (H - 0.40) / 0.60, clamped to [0, 1] (the frequency option is in H only: fix check L11).
+//               Seed: Fmix32(hash(top x cm, top z cm, day key)) (PIPELINE: math.hash alone is linear). Saved facts only, so a reload rolls the same answer.
 //   Runout      the spine below the start zone (SteepToM) down to the first 30 m window under grade 0.18, at most 300 m (at least 30 m,
 //               never past the trail's end). Debris span = that stretch along the spine (cm, SkiTrailHazard m_DebrisFromCm..m_DebrisToCm).
 //   Corridor    the runout polyline widened by the trail's half width + 20 m. A lift whose line chord crosses it closes (debris close:
@@ -93,12 +93,13 @@ namespace SkiResortMod.Systems
         /// <summary>The gate outcomes that make this day's decision (the trail does not roll again today).</summary>
         public static bool MarksDay(SlideGate g) => g == SlideGate.SkipDay || g == SlideGate.Roll;
 
-        /// <summary>The chance of a slide this day: 0.5 x (H - 0.40) / 0.60 x frequency / 100, clamped to [0, 1]. NaN gives 0.</summary>
-        public static double Chance(double h, int frequencyPct)
+        /// <summary>The chance of a slide this day: 0.5 x (H - 0.40) / 0.60, clamped to [0, 1]. NaN gives 0. The frequency option is in H
+        /// only (AvalancheRules.DangerOf), not here again (fix check L11, lead call: 200 % gives about twice the slides, as the text says).</summary>
+        public static double Chance(double h)
         {
             if (!(h >= SlideFrom))
                 return 0.0;
-            double c = SlideDayShare * math.saturate((h - SlideFrom) / SlideSpan) * AvalancheRules.ClampFrequency(frequencyPct) / 100.0;
+            double c = SlideDayShare * math.saturate((h - SlideFrom) / SlideSpan);
             return math.isfinite(c) ? math.saturate(c) : 0.0;
         }
 
@@ -110,8 +111,8 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>A slide happens this day: the dice under the chance.</summary>
-        public static bool Slides(double h, int frequencyPct, int topXCm, int topZCm, int dayKey) =>
-            Dice(topXCm, topZCm, dayKey) < Chance(h, frequencyPct);
+        public static bool Slides(double h, int topXCm, int topZCm, int dayKey) =>
+            Dice(topXCm, topZCm, dayKey) < Chance(h);
 
         /// <summary>MurmurHash3's 32-bit finalizer (as SkiGladePlanner.Fmix32): full avalanche over the linear math.hash.</summary>
         public static uint Fmix32(uint h)

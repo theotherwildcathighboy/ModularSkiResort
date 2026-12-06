@@ -3,7 +3,7 @@
 //   AV-S1   Gate order: switches, the city's Natural disasters, coverage, the window (05:00 to the 07:00 pass), the day's decision, debris,
 //           danger, occupancy last (occupied waits; at the 07:00 pass the day is skipped).
 //   AV-S2   MarksDay: only Roll and SkipDay make the day's decision (Low asks again at the next window pass).
-//   AV-S3   Chance: 0.5 x (H - 0.40) / 0.60 x frequency / 100, clamped; NaN and H under 0.40 give 0.
+//   AV-S3   Chance: 0.5 x (H - 0.40) / 0.60, clamped; NaN and H under 0.40 give 0. The frequency option acts through H only (fix check L11).
 //   AV-S4   Dice: deterministic from saved facts, in [0, 1), uniform enough (mean, quartile share), neighbors differ (Fmix32).
 //   AV-S5   Clear times: 12 h with a patrol building, 36 h without.
 //   AV-S6   Runout: the samples and the end (first 30 m window under grade 0.18, at least 30 m, at most 300 m, never past the end).
@@ -136,13 +136,16 @@ namespace ResortBatch
 
         private static void Chance()
         {
-            Check(HazardSlideRules.Chance(0.40, 100) == 0.0 && HazardSlideRules.Chance(0.2, 200) == 0.0, "AV-S3", "H <= 0.40 has a chance");
-            Check(Near(HazardSlideRules.Chance(1.0, 100), 0.5, 1e-12) && Near(HazardSlideRules.Chance(0.7, 100), 0.25, 1e-12), "AV-S3",
-                  "H 1.0 / 0.7 at F100 != 0.5 / 0.25");
-            Check(Near(HazardSlideRules.Chance(1.0, 200), 1.0, 1e-12) && Near(HazardSlideRules.Chance(0.7, 10), 0.0625, 1e-12), "AV-S3",
-                  "F200 / F10 (clamped to 25) wrong");
-            Check(Near(HazardSlideRules.Chance(1.5, 100), 0.5, 1e-12) && HazardSlideRules.Chance(double.NaN, 100) == 0.0, "AV-S3",
+            Check(HazardSlideRules.Chance(0.40) == 0.0 && HazardSlideRules.Chance(0.2) == 0.0, "AV-S3", "H <= 0.40 has a chance");
+            Check(Near(HazardSlideRules.Chance(1.0), 0.5, 1e-12) && Near(HazardSlideRules.Chance(0.7), 0.25, 1e-12), "AV-S3",
+                  "H 1.0 / 0.7 != 0.5 / 0.25");
+            Check(Near(HazardSlideRules.Chance(1.5), 0.5, 1e-12) && HazardSlideRules.Chance(double.NaN) == 0.0, "AV-S3",
                   "H over 1 not saturated, or NaN has a chance");
+            // fix check L11: the frequency option is in H only; at H 1.0 a slide is no longer certain at 200 %
+            Check(HazardSlideRules.Chance(AvalancheRules.Danger(1f, 0.35, 0.0, 100)) == 0.0 &&
+                  Near(HazardSlideRules.Chance(AvalancheRules.Danger(1f, 0.35, 0.0, 200)), 0.25, 1e-9) &&
+                  Near(HazardSlideRules.Chance(AvalancheRules.Danger(1f, 1.0, 0.0, 200)), 0.5, 1e-12), "AV-S3",
+                  "the frequency does not act through H alone, or 200 % at H 1.0 is a certain slide");
         }
 
         private static void Dice()
@@ -162,7 +165,7 @@ namespace ResortBatch
             }
             Check(Near(sum / n, 0.5, 0.02) && Near(low / (double)n, 0.25, 0.02), "AV-S4",
                   "the dice are not uniform over 10,000 days: mean " + (sum / n) + ", share under 0.25 " + (low / (double)n));
-            Check(HazardSlideRules.Slides(1.0, 100, 50000, 70000, 3) == (HazardSlideRules.Dice(50000, 70000, 3) < 0.5), "AV-S4",
+            Check(HazardSlideRules.Slides(1.0, 50000, 70000, 3) == (HazardSlideRules.Dice(50000, 70000, 3) < 0.5), "AV-S4",
                   "Slides is not dice < chance");
         }
 
@@ -371,6 +374,9 @@ namespace ResortBatch
             string kill = Body(s, "private void DestroyBuilding(");
             Check(kill != null && kill.Contains("m_DestroyedThisPass.Add(") && kill.Contains("IconDestroyed("), "AV-S13",
                   "DestroyBuilding lost its per-pass dedupe (critique L1) or the destroyed icon (H1)");
+            string make = Body(s, "private void CreateSlides(");
+            Check(make != null && make.Contains("ComponentType.Exclude<Game.Objects.Placeholder>()"), "AV-S13",
+                  "the slide's building query takes Placeholder buildings (every vanilla disaster path skips them: fix check N1)");
             string slide = Body(s, "private bool Slide(");
             int i1 = slide?.IndexOf(".WithDebris(", StringComparison.Ordinal) ?? -1, i2 = slide?.IndexOf("CloseLiftForDebris(", StringComparison.Ordinal) ?? -1,
                 i3 = slide?.IndexOf("DestroyBuilding(", StringComparison.Ordinal) ?? -1;
