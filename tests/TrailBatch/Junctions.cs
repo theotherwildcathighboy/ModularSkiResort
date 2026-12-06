@@ -133,7 +133,8 @@ namespace TrailBatch
                         bad.Add($"{n}: formula {method} on the wrong prefab");
                     XElement tr = self.Element("transform");
                     string align = (string)tr?.Attribute("alignment"), pivot = (string)tr?.Attribute("pivot");
-                    if (pivot != (align == "Right" ? "MiddleRight" : "MiddleLeft"))
+                    // r15 art import: a Center text (the A2 trailhead name strip) pivots on its middle
+                    if (pivot != (align == "Right" ? "MiddleRight" : align == "Center" ? "MiddleCenter" : "MiddleLeft"))
                         bad.Add($"{n}: pivot {pivot ?? "(none)"} for alignment {align}");
                     string[] groups = t.Elements("updateGroup").Select(g => g.Value.Trim()).ToArray();
                     if (board ? groups.Length != 0 : !(groups.Length == 1 && groups[0] == bladeGroup))
