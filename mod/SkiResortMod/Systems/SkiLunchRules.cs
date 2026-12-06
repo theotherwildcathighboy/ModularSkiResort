@@ -7,7 +7,8 @@
 //            ClimbM above it (skiers do not climb in boots; a lodge below is fine).
 //   timing   IsTaker (600 permille of the day skiers, stable per citizen or party and day), HungryMinute (a triangular draw 11:15-13:15,
 //            mode 12:15), LastStartMinute 13:45, StayFrames (30-50 game minutes), MayLunch (the day guard: the lunch and one ride
-//            end by the deadline), once a day.
+//            end by the deadline), once a day. r12: HungryAt / LeadMinutes start a lunch at the decision point nearest the hungry
+//            minute (half the gap to the rider's next decision point early at most), not the first one after it (LiftBatch LT-1..LT-4).
 //   seats    HasRoom: a lunch starts only when the lodge has a seat for the whole party (the others inside at the last job pass + our
 //            lunchers + the seats a party memo still holds). PickLodge: the nearest linked lodge with room, ties by entity index.
 //   party    one decision per party (its key's hash); the memo holds MemoFrames; a member joins with the same end (JoinMemo).
@@ -209,12 +210,29 @@ namespace SkiResortMod.Systems
         /// <summary>A stay in simulation frames (30 min = 5,461, 50 min = 9,102).</summary>
         public static uint StayFrames(int stayMinutes) => (uint)math.round(stayMinutes * FramesPerMinute);
 
-        /// <summary>The day guard and the window: hungry by now, not past LastStartMinute, not lunched today, and the walk there, the stay,
-        /// the walk back and one ride end at or before <paramref name="deadline"/>.</summary>
+        /// <summary>r12 (test slot 6 finding 1): the most a lunch may start before the hungry minute (game minutes). Half of a 3-hour ride.</summary>
+        public const int MaxLeadMinutes = 90;
+
+        /// <summary>r12: how early a decision point may start a lunch: half the time until this rider's next decision point
+        /// (<paramref name="gapFrames"/>: at a base line arrival the ride up, at a top unload the run down), at most MaxLeadMinutes.
+        /// Why: a lift ride takes game hours on a big mountain (Gully, 1,284 m of fixed grip: 2.8 game hours), so the next decision point
+        /// can be hours away. "The first decision point after the hungry minute" then starts lunches late and skips takers whose next point
+        /// falls after LastStartMinute (LiftBatch LT-1). The point nearest the hungry minute keeps the draw's peak (LT-2). A short lift
+        /// gives a lead of a few minutes, so a compact resort is unchanged (LT-3).</summary>
+        public static int LeadMinutes(uint gapFrames) =>
+            (int)math.min(MaxLeadMinutes, math.floor(gapFrames / FramesPerMinute / 2.0));
+
+        /// <summary>The lunch window at a decision point: not before HungryFromMinute, not after LastStartMinute, and the hungry minute at
+        /// most <paramref name="leadMinutes"/> ahead (r12: the decision point nearest the hungry minute; lead 0 = the hungry minute passed).</summary>
+        public static bool HungryAt(int minuteOfDay, int hungryMinute, int leadMinutes) =>
+            minuteOfDay >= HungryFromMinute && minuteOfDay <= LastStartMinute && minuteOfDay + math.max(0, leadMinutes) >= hungryMinute;
+
+        /// <summary>The day guard and the window: HungryAt (lead <paramref name="leadMinutes"/>), not lunched today, and the walk there, the
+        /// stay, the walk back and one ride end at or before <paramref name="deadline"/>.</summary>
         public static bool MayLunch(uint now, int minuteOfDay, int hungryMinute, bool lunchedToday, uint walkFrames, uint stayFrames,
-                                    uint rideFrames, uint deadline)
+                                    uint rideFrames, uint deadline, int leadMinutes = 0)
         {
-            if (lunchedToday || minuteOfDay < hungryMinute || minuteOfDay > LastStartMinute)
+            if (lunchedToday || !HungryAt(minuteOfDay, hungryMinute, leadMinutes))
                 return false;
             uint done = now + walkFrames + stayFrames + walkFrames + rideFrames;
             return AtOrAfter(deadline, done);

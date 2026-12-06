@@ -17,6 +17,7 @@
 //        members take none; one that needs lunch and cannot come makes the party not together (no decision: M1). At least 1.
 // - LU-10 JoinGuard (critique M4): a joiner needs the party's end + walk back + one ride at or before its own deadline; wrap-safe.
 // - LU-11 MustEnd with the rider's own deadline past (critique M4): ends at once, on or off.
+// - LU-12 the decide lead (r12): half the gap to the next decision point, capped at 90 min; lead 0 = the old rule; 11:15-13:45 holds.
 
 using System;
 using System.Collections.Generic;
@@ -43,6 +44,7 @@ namespace LiftBatch
             Lu9PartySeats();
             Lu10JoinGuard();
             Lu11PastDeadline();
+            Lu12Lead();
             s_Check = null;
         }
 
@@ -99,6 +101,35 @@ namespace LiftBatch
                 s_Check(!SkiLunchRules.MayLunch(now, hungry, hungry, false, walk, stay, ride, unchecked(need - 1u)), W, "one frame past the guard");
                 s_Check(!SkiLunchRules.MayLunch(now, hungry, hungry, true, walk, stay, ride, unchecked(need + 99999u)), W, "twice a day");
             }
+        }
+
+        /// <summary>LU-12 (r12, slot 6 finding 1): the decide lead. Half the gap to the rider's next decision point, capped at 90 minutes;
+        /// lead 0 is the old rule; the window 11:15-13:45 holds whatever the lead; a negative lead counts as 0.</summary>
+        private static void Lu12Lead()
+        {
+            const string W = "lunch/LU-12";
+            double fpm = SkiLunchRules.FramesPerMinute;
+            s_Check(SkiLunchRules.LeadMinutes(0u) == 0, W, "no gap -> lead 0");
+            s_Check(SkiLunchRules.LeadMinutes((uint)math.ceil(60 * fpm)) == 30, W, "a 60-minute gap -> lead 30");
+            s_Check(SkiLunchRules.LeadMinutes((uint)math.floor(60 * fpm) - 1u) == 29, W, "just under a 60-minute gap -> lead 29 (rounded down)");
+            s_Check(SkiLunchRules.LeadMinutes((uint)math.ceil(174 * fpm)) == 87, W, "the Gully ride (2.9 h) -> lead 87");
+            s_Check(SkiLunchRules.LeadMinutes(uint.MaxValue) == SkiLunchRules.MaxLeadMinutes, W, "a huge gap -> the 90-minute cap");
+            const int hungry = 12 * 60 + 30;
+            s_Check(SkiLunchRules.HungryAt(hungry, hungry, 0) && !SkiLunchRules.HungryAt(hungry - 1, hungry, 0), W, "lead 0 = the old rule");
+            s_Check(SkiLunchRules.HungryAt(12 * 60, hungry, 30) && !SkiLunchRules.HungryAt(12 * 60 - 1, hungry, 30), W,
+                    "lead 30: from 12:00 for a 12:30 hunger, not 11:59");
+            s_Check(!SkiLunchRules.HungryAt(SkiLunchRules.HungryFromMinute - 1, SkiLunchRules.HungryFromMinute + 5, 90), W,
+                    "never before 11:15, whatever the lead");
+            s_Check(SkiLunchRules.HungryAt(SkiLunchRules.HungryFromMinute, SkiLunchRules.HungryFromMinute + 5, 90), W, "at 11:15 with a lead");
+            s_Check(!SkiLunchRules.HungryAt(SkiLunchRules.LastStartMinute + 1, hungry, 90), W, "never after 13:45");
+            s_Check(!SkiLunchRules.HungryAt(hungry - 1, hungry, -20), W, "a negative lead counts as 0");
+            uint walk = SkiLunchRules.WalkFrames(150f), stay = SkiLunchRules.StayFrames(40), ride = 3000u;
+            uint need = 1000u + walk + stay + walk + ride;
+            s_Check(SkiLunchRules.MayLunch(1000u, hungry - 20, hungry, false, walk, stay, ride, need, 30), W, "MayLunch takes the lead");
+            s_Check(!SkiLunchRules.MayLunch(1000u, hungry - 20, hungry, false, walk, stay, ride, need), W, "MayLunch's default lead is 0");
+            s_Check(!SkiLunchRules.MayLunch(1000u, hungry - 20, hungry, false, walk, stay, ride, need - 1u, 30), W,
+                    "the deadline guard holds with a lead");
+            s_Check(!SkiLunchRules.MayLunch(1000u, hungry - 20, hungry, true, walk, stay, ride, need, 30), W, "never twice a day with a lead");
         }
 
         private static void Lu3PickLodge()
