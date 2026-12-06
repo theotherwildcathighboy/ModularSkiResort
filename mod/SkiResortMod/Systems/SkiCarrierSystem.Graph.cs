@@ -79,7 +79,7 @@ namespace SkiResortMod.Systems
         private void ForgetGraph()
         {
             m_GraphOwed = false;
-            m_Riders?.SetTopBlocked(null);   // 1.1 T354a: no graph, no top rule (fail open)
+            m_Riders?.SetTopBlocked(null, null);   // 1.1 T354a: no graph, no top rule (fail open)
             m_SourceOf.Clear();
             m_TrafficGone.Clear();
             m_TrafficPushed.Clear();
@@ -201,20 +201,27 @@ namespace SkiResortMod.Systems
         private void PublishTopBlocked()
         {
             m_TopBlockedScratch.Clear();
+            m_TopWaitsScratch.Clear();
             for (int l = 0; l < m_GraphLifts.Count; l++)
             {
                 Entity ts = m_GraphLiftTop[l];
                 if (ts == Entity.Null)
                     continue;
-                CountAtTop(ts, out int all, out int open);
+                CountAtTop(ts, out int all, out int open, out int timed);
                 int transfers = m_LiftGraph?.Links != null && l < m_LiftGraph.Links.Length && m_LiftGraph.Links[l] != null ? m_LiftGraph.Links[l].Count : 0;
                 if (HazardRules.TopBlocksBoarding(all, open, transfers, m_GraphLiftShuttle[l]))
+                {
                     m_TopBlockedScratch.Add(m_GraphLiftBase[l]);
+                    // 1.1 T354b (fix-check N1): every closed run at the top is a timed morning Control: the line waits for the opening
+                    if (HazardRules.TopWaitsForOpening(all, open, timed, transfers, m_GraphLiftShuttle[l]))
+                        m_TopWaitsScratch.Add(m_GraphLiftBase[l]);
+                }
             }
-            m_Riders.SetTopBlocked(m_TopBlockedScratch);
+            m_Riders.SetTopBlocked(m_TopBlockedScratch, m_TopWaitsScratch);
         }
 
         private readonly HashSet<Entity> m_TopBlockedScratch = new HashSet<Entity>();
+        private readonly HashSet<Entity> m_TopWaitsScratch = new HashSet<Entity>();
 
         /// <summary>"Skiers [graph]" when the counts or the dead-end runs changed (not per rebuild).</summary>
         private void LogGraph()

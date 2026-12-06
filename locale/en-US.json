@@ -31,6 +31,8 @@
   "Options.OPTION_DESCRIPTION[SkiResortMod.SkiResortMod.Mod.SkiResortSettings.MountainHazards]": "Steep trails close after heavy snowfall unless ski patrol controls them.",
   "Options.OPTION[SkiResortMod.SkiResortMod.Mod.SkiResortSettings.HazardFrequencyPct]": "Hazard frequency",
   "Options.OPTION_DESCRIPTION[SkiResortMod.SkiResortMod.Mod.SkiResortSettings.HazardFrequencyPct]": "How often snow gets dangerous. At 200 %, about twice as often. Default 100 %.",
+  "Options.OPTION[SkiResortMod.SkiResortMod.Mod.SkiResortSettings.Avalanches]": "Avalanches",
+  "Options.OPTION_DESCRIPTION[SkiResortMod.SkiResortMod.Mod.SkiResortSettings.Avalanches]": "Out of patrol coverage, a dangerous trail can slide, stay buried for a while and destroy buildings below it. Needs the city's Natural disasters setting.",
   "Options.GROUP[SkiResortMod.SkiResortMod.Mod.SkiDays]": "Ski days",
   "Options.OPTION[SkiResortMod.SkiResortMod.Mod.SkiResortSettings.SkiDayLocalsPct]": "Locals who ski",
   "Options.OPTION_DESCRIPTION[SkiResortMod.SkiResortMod.Mod.SkiResortSettings.SkiDayLocalsPct]": "How often residents spend a day out skiing. More attraction, fresh snow and a shorter trip bring more. A lift ticket price above ¢40 brings fewer. To raise that ticket tolerance, build a bigger lodge: ¢60 with a Chalet Lodge, ¢80 with a Swanky Summit or Grand Lodge. 0 turns ski days off for residents. Default 25 %.",

@@ -3,6 +3,9 @@
 //   SL-LS2 save + reload keeps every flag bit and both spares byte for byte (a later build's values survive this one).
 //   SL-LS3 the spare rule: WithCloseRequested changes only bit 0; every other bit and both spares come back as read, also after a save +
 //          reload of the touched value.
+//   SL-LS4 (1.1 T354b) the debris close: WithDebrisClose sets bit 1 and m_Spare0 (the until frame) only; WithoutDebrisClose clears both
+//          only; bit 0 (the player's Close), the other bits and m_Spare1 stay as read, also across save + reload. Bit 1 = the mirror
+//          HazardRules.LiftFlagDebrisClosed.
 
 using System;
 using System.Linq;
@@ -43,6 +46,22 @@ namespace SaveBatch
               "SL-LS3", "a touched value lost its spare bits across save + reload");
             C(new SkiLiftService(SkiLiftDayRules.FlagCloseRequested).CloseRequested && !new SkiLiftService(0).CloseRequested, "SL-LS3",
               "bit 0 is Close lift requested");
+            // SL-LS4: the debris close keeps the player's Close, the foreign bits and m_Spare1
+            var player = new SkiLiftService(SkiLiftDayRules.FlagCloseRequested | (1 << 9)) { m_Spare1 = -7 };
+            SkiLiftService debris = player.WithDebrisClose(123456);
+            C(debris.DebrisFlag && debris.CloseRequested && debris.m_Flags == (player.m_Flags | SkiLiftService.FlagDebrisClosed) &&
+              debris.m_Spare0 == 123456 && debris.m_Spare1 == -7, "SL-LS4", "WithDebrisClose changed more than bit 1 and m_Spare0");
+            SkiLiftService debrisBack = RoundTrip(debris, out _);
+            C(debrisBack.DebrisFlag && debrisBack.m_Spare0 == 123456 && debrisBack.m_Flags == debris.m_Flags && debrisBack.m_Spare1 == -7, "SL-LS4",
+              "the debris close did not come back after save + reload");
+            SkiLiftService cleared = debrisBack.WithoutDebrisClose();
+            C(!cleared.DebrisFlag && cleared.m_Spare0 == 0 && cleared.m_Flags == player.m_Flags && cleared.m_Spare1 == -7 && cleared.CloseRequested,
+              "SL-LS4", "WithoutDebrisClose changed more than bit 1 and m_Spare0 (or kept them)");
+            C(SkiLiftService.FlagDebrisClosed == 1 << 1 && SkiLiftService.FlagDebrisClosed != SkiLiftDayRules.FlagCloseRequested &&
+              SkiLiftService.FlagDebrisClosed == HazardRules.LiftFlagDebrisClosed, "SL-LS4",
+              "the debris bit is bit 1, apart from the player's Close (bit 0), and HazardRules mirrors it");
+            C(!new SkiLiftService(0).WithCloseRequested(true).DebrisFlag && !debris.WithCloseRequested(false).CloseRequested &&
+              debris.WithCloseRequested(false).DebrisFlag, "SL-LS4", "the player's Close and the debris close touch each other's bit");
             Program.Info("SL-LS LiftService v" + row.Current.Number + " = " + row.Current.Bytes + " B; spares kept across touch + reload");
         }
 

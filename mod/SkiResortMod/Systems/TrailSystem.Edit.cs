@@ -151,7 +151,8 @@ namespace SkiResortMod.Systems
             Snapshot snap = Take(e);
             WritePoints(e, head, snap.Points);
             EntityManager.SetComponentData(e, t.WithPaid(paid[0]).Unpinned());
-            Entity f = NewPiece(snap, tail, t.WithPaid(paid[1]).Unpinned());
+            ClipKeptHazard(e, snap, head, 0);
+            Entity f = NewPiece(snap, tail, t.WithPaid(paid[1]).Unpinned(), PieceOffsetCm(shape, k));
             int trees = MoveTrees(e, f, RunSourceRules.TrailRing(tail), RunSourceRules.TrailRing(head));
             var step = new UndoStep { What = "split", Charged = 0 };
             step.Changed.Add(new KeyValuePair<Entity, Snapshot>(e, snap));
@@ -256,11 +257,12 @@ namespace SkiResortMod.Systems
             int felled = DeleteTreesIn(e, RunSourceRules.TrailRing(TrailEditRules.Slice(shape, fromK, toK)), ringHead, ringTail);
             WritePoints(e, head ?? tail, snap.Points);
             EntityManager.SetComponentData(e, t.WithPaid(head != null ? paid[0] : paid[1]).Unpinned());
+            ClipKeptHazard(e, snap, head ?? tail, head != null ? 0 : PieceOffsetCm(shape, toK));
             Entity f = Entity.Null;
             int moved = 0;
             if (head != null && tail != null)
             {
-                f = NewPiece(snap, tail, t.WithPaid(paid[1]).Unpinned());
+                f = NewPiece(snap, tail, t.WithPaid(paid[1]).Unpinned(), PieceOffsetCm(shape, toK));
                 moved = MoveTrees(e, f, ringTail, ringHead);
             }
             AddMoney(refund);
@@ -381,9 +383,28 @@ namespace SkiResortMod.Systems
 
         private static long Key(int x, int z) => ((long)x << 32) ^ (uint)z;
 
+        /// <summary>1.1 T354b (L2): the kept entity of a split or a cut keeps its hazard state; its debris span is clipped to its new shape
+        /// (shifted by <paramref name="offsetCm"/> when the kept piece is a cut's tail). A head above the debris opens at the next hazard
+        /// pass. An undo puts the span back (TrailSystem.Restore).</summary>
+        private void ClipKeptHazard(Entity e, Snapshot snap, TrailShape kept, int offsetCm)
+        {
+            if (snap.HasHazard && kept != null && EntityManager.TryGetComponent(e, out SkiTrailHazard hz))
+                EntityManager.SetComponentData(e, hz.ForPiece(offsetCm, (int)math.round(TrailRules.LengthM(kept) * 100f)));
+        }
+
+        /// <summary>1.1 T354b (L2): where a lower piece starting at point <paramref name="k"/> of <paramref name="shape"/> begins along the
+        /// original spine, in cm (SkiTrailHazard.ForPiece shifts the debris span by it).</summary>
+        private static int PieceOffsetCm(TrailShape shape, int k)
+        {
+            float[] arc = TrailRules.Arc(shape.Pos);
+            return arc == null || arc.Length == 0 ? 0 : (int)math.round(arc[math.clamp(k, 0, arc.Length - 1)] * 100f);
+        }
+
         /// <summary>A new trail for a piece of <paramref name="from"/> (split, cut): the given SkiTrail value, the shape, the binding (its bind
-        /// fee stays with the original), the rules stamp, a name pick of its own.</summary>
-        private Entity NewPiece(Snapshot from, TrailShape shape, SkiTrail value)
+        /// fee stays with the original), the rules stamp, a name pick of its own, and (1.1 T354b, fix-check L2) the hazard state as read with
+        /// the debris span moved into the piece (SkiTrailHazard.ForPiece): a split never re-arms the lower piece at danger 0 or opens a risk
+        /// closure. The upper piece keeps its entity and its state (debris included: it holds the start zone).</summary>
+        private Entity NewPiece(Snapshot from, TrailShape shape, SkiTrail value, int offsetCm)
         {
             Entity f = EntityManager.CreateEntity();
             EntityManager.AddComponentData(f, value);
@@ -399,6 +420,8 @@ namespace SkiResortMod.Systems
             }
             if (from.HasStamp)
                 EntityManager.AddComponentData(f, from.Stamp);
+            if (from.HasHazard)
+                EntityManager.AddComponentData(f, from.Hazard.ForPiece(offsetCm, (int)math.round(TrailRules.LengthM(shape) * 100f)));
             SlopeBand band = RateRing(shape, out SlopeBand rb, out float _) ? rb : ProfileOf(shape).Band;
             int index = PickName(shape, band, value.m_Kind, out byte form);
             EntityManager.AddComponentData(f, new SkiRunName(index, form));

@@ -289,7 +289,9 @@ type Game.Notifications.RaycastJobs class c85b9711ab
 type Game.Objects.ActivityLocation struct 62cbfd104a
 type Game.Objects.AlignSystem class 9d76312a0a
 type Game.Objects.Aligned struct 8bf7c2c6c6 m_SubObjectIndex:ushort
+type Game.Objects.Damage struct c0d90caed4 m_Object:Entity m_Delta:float3
 type Game.Objects.Decoration struct b5557caa3d
+type Game.Objects.Destroy struct 9dbce9478f m_Object:Entity m_Event:Entity
 type Game.Objects.DestroySystem class 72d3323f63
 type Game.Objects.Elevation struct f5c16c458c m_Elevation:float m_Flags:ElevationFlags
 type Game.Objects.ElevationFlags enum 3d54325640 Stacked=1 OnGround=2 Lowered=4 OnAttachedParent=8

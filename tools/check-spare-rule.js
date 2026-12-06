@@ -13,7 +13,7 @@ const fs = require('fs');
 const path = require('path');
 
 // Spare-rule types and their own files. A new persisted type with reserved fields adds itself here.
-const TYPES = { SkiCustodyVehicle: 'SkiCustodyVehicle.cs', SkiLiftService: 'SkiLiftService.cs', SkiTrail: 'SkiTrail.cs', SkiTrailPoint: 'SkiTrailPoint.cs', SkiTrailSnow: 'SkiTrailSnow.cs', SkiConverted: 'SkiConverted.cs', SkiAbility: 'SkiAbility.cs' };
+const TYPES = { SkiCustodyVehicle: 'SkiCustodyVehicle.cs', SkiLiftService: 'SkiLiftService.cs', SkiTrail: 'SkiTrail.cs', SkiTrailPoint: 'SkiTrailPoint.cs', SkiTrailSnow: 'SkiTrailSnow.cs', SkiConverted: 'SkiConverted.cs', SkiAbility: 'SkiAbility.cs', SkiTrailHazard: 'SkiTrailHazard.cs' };
 const MARK = /\/\/\s*SPARE-OK:\s*\S/;
 
 function findings(file, text) {

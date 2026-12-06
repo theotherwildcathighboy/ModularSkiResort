@@ -192,6 +192,12 @@ namespace SkiResortMod.Systems
 
         /// <summary>1.1 T354a: the view with Open = HazardRules.TakesSkiers (the player's Close, and a hazard closure while "Mountain hazards"
         /// is on). O(1): one dictionary read in SkiHazardSystem.</summary>
+        /// <summary>1.1 T354b (fix-check N1): the trail <paramref name="run"/> is closed only by a timed morning Control
+        /// (HazardRules.ClosedOnlyTimed): it opens by itself at the control's end. False for a non-trail run. Main thread (the graph build).</summary>
+        internal static bool ClosedOnlyTimed(EntityManager em, Entity run) =>
+            run != Entity.Null && em.TryGetComponent(run, out SkiTrail t) &&
+            HazardRules.ClosedOnlyTimed(t.m_Flags, SkiHazardSystem.On, SkiHazardSystem.ReasonOf(run));
+
         private static RunSourceView WithHazard(RunSourceView v, int trailFlags)
         {
             v.Open = HazardRules.TakesSkiers(trailFlags, SkiHazardSystem.On, SkiHazardSystem.ReasonOf(v.Run));

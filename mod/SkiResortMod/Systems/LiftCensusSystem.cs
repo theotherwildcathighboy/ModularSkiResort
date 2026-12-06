@@ -189,6 +189,29 @@ namespace SkiResortMod.Systems
             return into.Count;
         }
 
+        /// <summary>1.1 T354b (avalanche slides): every lift-line edge of the last build with its row's base and top station, as a plan
+        /// chord (StartPos.xz, EndPos.xz). An edge whose row is unknown is left out. The three lists are cleared first and stay parallel.
+        /// Returns the count (0 when the census is not armed or has not built). Main thread, at a slide only.</summary>
+        internal int CopyLiftChords(List<Entity> bases, List<Entity> tops, List<float4> chords)
+        {
+            bases.Clear();
+            tops.Clear();
+            chords.Clear();
+            if (!IsArmed || Builds == 0)
+                return 0;
+            var rows = m_Census.Rows;
+            for (int i = 0; i < m_Edges.Count; i++)
+            {
+                LiftCensus.Edge e = m_Edges[i];
+                if (!m_Census.TryGetRowOfEdge(e.Id, out int r) || r < 0 || r >= rows.Count || rows[r].Base.IsNull)
+                    continue;
+                bases.Add(Ent(rows[r].Base));
+                tops.Add(rows[r].Top.IsNull ? Entity.Null : Ent(rows[r].Top));
+                chords.Add(new float4(e.StartPos.x, e.StartPos.z, e.EndPos.x, e.EndPos.z));
+            }
+            return chords.Count;
+        }
+
         private readonly List<LiftLaneScope.LineEdge<Entity>> m_OwnerEdgeScratch = new List<LiftLaneScope.LineEdge<Entity>>();
         private readonly HashSet<Entity> m_OwnerSeen = new HashSet<Entity>();
 

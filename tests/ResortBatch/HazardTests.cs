@@ -376,7 +376,7 @@ namespace ResortBatch
                   "AV-13", "no table != 0");
         }
 
-        private static void ReadClimate(string path, out float[] tempC, out float[] precip)
+        internal static void ReadClimate(string path, out float[] tempC, out float[] precip)
         {
             var t = new List<float>();
             var p = new List<float>();
@@ -625,7 +625,7 @@ namespace ResortBatch
             ("SkiRiderSystem.Lunch.cs", "LodgeStands(", 1),
             ("SkiRiderSystem.Carriers.cs", "LodgeStands(", 1),
             ("SkiDaySystem.cs", "DestroyedRules.LunchEligible(", 1),
-            ("SkiDaySystem.cs", "IsLiftClosedForRiders(", 1),
+            ("SkiDaySystem.cs", "CountsForSkiDay(", 1),   // 1.1 T354b (N1): IsLiftClosedForRiders, except a timed top block (waits)
             ("SkiDaySystem.Jobs.cs", "DestroyedRules.VenueOff(", 1),
             ("SkiResortAttractivenessSystem.cs", "DestroyedRules.Active(", 1),
             ("MountainJobsSystem.cs", "DestroyedRules.Stands(", 1),
@@ -638,6 +638,12 @@ namespace ResortBatch
             ("TrailRunSource.cs", "HazardRules.TakesSkiers(", 1),
             ("SkiCarrierSystem.Graph.cs", "HazardRules.TopBlocksBoarding(", 1),
             ("SkiRunCatalogSystem.cs", "SkiHazardSystem.Version", 1),
+            // 1.1 T354b: the debris close and the timed wait (N1)
+            ("SkiRiderSystem.Day.cs", "HazardRules.LiftDebrisClosed(", 1),
+            ("SkiRiderSystem.Day.cs", "HazardRules.WaitsForOpening(", 1),
+            ("SkiRiderSystem.Day.cs", "HazardRules.CountsForDay(", 1),
+            ("SkiCarrierSystem.Graph.cs", "HazardRules.TopWaitsForOpening(", 1),
+            ("TrailRunSource.cs", "HazardRules.ClosedOnlyTimed(", 1),
         };
 
         // IsPlayerClosed means "the player pressed Close": only the hub's button state and the predicate itself may read it.

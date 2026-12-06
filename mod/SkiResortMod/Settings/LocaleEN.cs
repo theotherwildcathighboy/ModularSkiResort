@@ -127,6 +127,14 @@ namespace SkiResortMod.Settings
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.HazardFrequencyPct)),
                     "How often snow gets dangerous. At 200 %, about twice as often. Default 100 %."
                 },
+                {
+                    m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.Avalanches)),
+                    "Avalanches"
+                },
+                {
+                    m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.Avalanches)),
+                    "Out of patrol coverage, a dangerous trail can slide, stay buried for a while and destroy buildings below it. Needs the city's Natural disasters setting."
+                },
 
                 // --- Ski days ---
                 { m_Setting.GetOptionGroupLocaleID(SkiResortSettings.GroupSkiDays), "Ski days" },

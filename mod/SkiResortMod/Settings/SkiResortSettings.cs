@@ -82,6 +82,7 @@ namespace SkiResortMod.Settings
         public const bool DefaultSkiAreaChirps = true;      // 1.1 T321: the ski areas' chirps are on by default (design 3.5, owner call 8)
         public const bool DefaultMountainHazards = true;    // 1.1 T354a: mountain hazards on by default (T354-DESIGN call 6)
         public const int DefaultHazardFrequencyPct = AvalancheRules.FrequencyDefaultPct;
+        public const bool DefaultAvalanches = true;         // 1.1 T354b: slides on by default (T354-DESIGN call 6; damage needs the city's Natural disasters)
         public const bool DefaultLunchBreak = true;         // 1.1 T351a: the skier lunch break is on by default (T351-DESIGN owner call 8)
         public const int DefaultSeasonPassShare = SkiMoneyRules.PassShareDefault;
         public const int DefaultSeasonPassMultiplier = SkiMoneyRules.PassMultiplierDefault;
@@ -350,8 +351,17 @@ namespace SkiResortMod.Settings
         [SettingsUISection(SectionMain, GroupHazards)]
         public int HazardFrequencyPct { get; set; }
 
+        /// <summary>1.1 T354b: avalanche slides (SkiHazardSystem.Slide): out of patrol coverage a dangerous trail can slide, bury its runout
+        /// for a while, close a lift whose line crosses it and destroy buildings in its path (vanilla Destruction). Only with the city's
+        /// Natural disasters on (CityConfigurationSystem.naturalDisasters) and "Mountain hazards" on. Read through AvalanchesOn.</summary>
+        [SettingsUISection(SectionMain, GroupHazards)]
+        public bool Avalanches { get; set; }
+
         /// <summary>Null-tolerant read (Mod.Settings is null before OnLoad and after OnDispose). Main thread only.</summary>
         public static bool MountainHazardsOn => Mod.Settings?.MountainHazards ?? DefaultMountainHazards;
+
+        /// <summary>1.1 T354b: null-tolerant read of "Avalanches". Main thread only.</summary>
+        public static bool AvalanchesOn => Mod.Settings?.Avalanches ?? DefaultAvalanches;
 
         /// <summary>Clamped read. Null settings give the default. Main thread only.</summary>
         public static int HazardFrequencyPctOf(SkiResortSettings s)
@@ -678,6 +688,7 @@ namespace SkiResortMod.Settings
             LunchBreak = DefaultLunchBreak;
             MountainHazards = DefaultMountainHazards;
             HazardFrequencyPct = DefaultHazardFrequencyPct;
+            Avalanches = DefaultAvalanches;
             EnableSnowGating = DefaultEnableSnowGating;
             EnableTopToBottomRule = true;
             SnowmakingBonusCelsius = DefaultSnowmakingBonusCelsius;

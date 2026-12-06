@@ -15,6 +15,14 @@
 //                        destroyed station stops them through the power read (DestroyedRules.LiftPowerOf). The hub's Close button and its
 //                        state keep IsPlayerClosed; the hub's "no open trail at the top" state is T354c's.
 //   ReadyToPass          the hazard pass runs only once the patrol lists exist (critique M1).
+//   1.1 T354b:
+//   LiftDebrisClosed     a slide's debris closed the lift (SkiLiftService bit 1 + m_Spare0 = until frame, on the base station), read only
+//                        while "Mountain hazards" is on and before the until frame. It is a Close lift: a boarding input AND a loop input
+//                        (run until empty, then hold: T354-DESIGN 2.4); the hub's Close check box stays the player's.
+//   WaitsForOpening      a lift blocked ONLY because every run at its top is in a timed morning Control closure (fix-check N1): riders in
+//                        its line wait for the opening (no reroute, no leaving for the day) and the ski day keeps its lift capacity
+//                        (no "Full, limit Lifts" from 05:00). Any other closure (the player's Close, a Danger or Debris closure at the
+//                        top, a destroyed station, a debris lift close) is a real block: reroute, capacity 0, as T354a.
 // The hazard system never calls a custody API (gate HAZARDCUSTODY, tools/check-custody.js).
 
 namespace SkiResortMod.Systems
@@ -54,5 +62,42 @@ namespace SkiResortMod.Systems
         /// (<paramref name="catalogReady"/>). Before that every trail would read uncovered for one pass (critique M1).</summary>
         public static bool ReadyToPass(bool attractionActive, int attractionRecomputes, bool catalogReady) =>
             catalogReady && (!attractionActive || attractionRecomputes > 0);
+
+        // ------------------------------------------------------------------------------------------------ 1.1 T354b
+
+        /// <summary>SkiLiftService bit 1 (the base station): a slide's debris closed the lift until m_Spare0 (spare rule: a writer changes
+        /// only its own bit and spare). Mirrors SkiLiftService.FlagDebrisClosed (SaveBatch SL-LS4 asserts it).</summary>
+        public const int LiftFlagDebrisClosed = 1 << 1;
+
+        /// <summary>The lift's debris close holds now: the bit is set, the until frame lies after <paramref name="now"/> (signed compare,
+        /// 0 = none) and "Mountain hazards" is on (off reads the player's Close only: HZ-OFF).</summary>
+        public static bool LiftDebrisClosed(int liftFlags, int untilFrame, uint now, bool hazardsOn) =>
+            hazardsOn && (liftFlags & LiftFlagDebrisClosed) != 0 && untilFrame != 0 && (int)((uint)untilFrame - now) > 0;
+
+        /// <summary>IsClosedForRiders with a slide's debris close (a Close lift for boarding).</summary>
+        public static bool IsClosedForRiders(bool playerClosed, bool topBlocked, bool baseDestroyed, bool topDestroyed, bool debrisClosed) =>
+            IsClosedForRiders(playerClosed, topBlocked, baseDestroyed, topDestroyed) || debrisClosed;
+
+        /// <summary>The loop gate's close input with a slide's debris close: the player's Close or the debris close (both run until empty,
+        /// then hold). Never the blocked top.</summary>
+        public static bool IsClosedForLoop(bool playerClosed, bool topBlocked, bool debrisClosed) => IsClosedForLoop(playerClosed, topBlocked) || debrisClosed;
+
+        /// <summary>A run that is closed only by a timed morning Control (fix-check N1): not player-closed, hazards on, reason Control.</summary>
+        public static bool ClosedOnlyTimed(int trailFlags, bool hazardsOn, HazardReason hazard) =>
+            (trailFlags & FlagPlayerClosed) == 0 && hazardsOn && hazard == HazardReason.Control;
+
+        /// <summary>A blocked top (TopBlocksBoarding) whose closed runs are ALL timed Control closures (<paramref name="timedRunsAtTop"/>
+        /// of the closed ones): it opens by itself at the control's end, so riders wait for it.</summary>
+        public static bool TopWaitsForOpening(int runsAtTop, int openRunsAtTop, int timedRunsAtTop, int transfersAtTop, bool shuttle) =>
+            TopBlocksBoarding(runsAtTop, openRunsAtTop, transfersAtTop, shuttle) && timedRunsAtTop > 0 && timedRunsAtTop >= runsAtTop - openRunsAtTop;
+
+        /// <summary>The lift is closed for riders only by a timed top block (fix-check N1): its line waits for the opening and the ski day
+        /// counts its capacity. Any other closure input makes it a real close.</summary>
+        public static bool WaitsForOpening(bool playerClosed, bool topBlocked, bool topWaits, bool baseDestroyed, bool topDestroyed, bool debrisClosed) =>
+            topBlocked && topWaits && !playerClosed && !baseDestroyed && !topDestroyed && !debrisClosed;
+
+        /// <summary>The ski day's lift capacity counts this lift (SkiDaySystem's lift term): open for riders, or only waiting for a timed
+        /// opening (N1). A real close (the player's, a real top block, a ruin, debris) counts 0, as T354a.</summary>
+        public static bool CountsForDay(bool closedForRiders, bool waitsForOpening) => !closedForRiders || waitsForOpening;
     }
 }

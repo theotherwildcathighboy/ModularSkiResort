@@ -6,6 +6,9 @@
 //          the debris fields, m_Spare, m_Spare2,
 //          m_ArmFrame and every other flag bit stay as read, also across save + reload.
 //   SL-HZ4 New: armed at the frame, nothing closed, no morning decision yet (DayKey int.MinValue).
+//   SL-HZ5 (1.1 T354b) the slide writers keep the spare rule: WithSlideDecision writes only bit 4 and m_Spare; WithDebris only bit 1 and
+//          the three debris fields; WithoutDebris clears exactly those; ForPiece (a split's or a cut's piece, fix-check L2) shifts and
+//          clips the span and keeps every other field, a piece the debris does not reach has none. Also across save + reload.
 
 using System;
 using System.Linq;
@@ -25,6 +28,48 @@ namespace SaveBatch
             Fields();
             Spare();
             Fresh();
+            SlideWriters();
+        }
+
+        private static void SlideWriters()
+        {
+            SkiTrailHazard src = Full();
+            src.m_Flags = unchecked((int)0xFFFFFFFF) & ~(AvalancheRules.FlagDebris | AvalancheRules.FlagSlideRolled);
+            SkiTrailHazard d = src.WithSlideDecision(4711);
+            C(d.SlideDecidedOn(4711) && !d.SlideDecidedOn(4712) && !src.SlideDecidedOn(src.m_Spare) &&
+              d.m_Flags == (src.m_Flags | AvalancheRules.FlagSlideRolled) && Same(Without(d, spare: true), Without(src, spare: true)), "SL-HZ5",
+              "WithSlideDecision wrote more than bit 4 and m_Spare (or the decision does not read)");
+            SkiTrailHazard b = RoundTrip(d, out _, out _);
+            C(Same(b, d) && b.SlideDecidedOn(4711), "SL-HZ5", "the day's slide decision did not come back after save + reload");
+            SkiTrailHazard w = d.WithDebris(1000, 25000, 777);
+            C((w.m_Flags & AvalancheRules.FlagDebris) != 0 && w.m_DebrisFromCm == 1000 && w.m_DebrisToCm == 25000 && w.m_DebrisUntilFrame == 777 &&
+              w.m_Flags == (d.m_Flags | AvalancheRules.FlagDebris) && w.m_ArmFrame == d.m_ArmFrame && w.m_UntilFrame == d.m_UntilFrame &&
+              w.m_DayKey == d.m_DayKey && w.m_Spare == d.m_Spare && w.m_Spare2 == d.m_Spare2, "SL-HZ5", "WithDebris wrote more than its fields");
+            SkiTrailHazard c = RoundTrip(w, out _, out _).WithoutDebris();
+            C((c.m_Flags & AvalancheRules.FlagDebris) == 0 && c.m_DebrisFromCm == 0 && c.m_DebrisToCm == 0 && c.m_DebrisUntilFrame == 0 &&
+              c.m_Flags == d.m_Flags && c.m_ArmFrame == d.m_ArmFrame && c.m_Spare == d.m_Spare && c.m_Spare2 == d.m_Spare2 && c.SlideDecidedOn(4711),
+              "SL-HZ5", "WithoutDebris cleared more or less than the debris");
+            // ForPiece: debris 10..250 m on a 300 m trail
+            SkiTrailHazard lower = w.ForPiece(20000, 10000);   // the piece 200..300 m: debris 0..50 m of it
+            C(lower.m_DebrisFromCm == 0 && lower.m_DebrisToCm == 5000 && lower.m_DebrisUntilFrame == 777 && lower.m_ArmFrame == w.m_ArmFrame &&
+              lower.m_UntilFrame == w.m_UntilFrame && lower.m_Flags == w.m_Flags && lower.m_Spare == w.m_Spare, "SL-HZ5",
+              "ForPiece did not shift and clip the span into the lower piece (or changed another field)");
+            SkiTrailHazard head = w.ForPiece(0, 5000);           // the piece 0..50 m: debris 10..50 m
+            C(head.m_DebrisFromCm == 1000 && head.m_DebrisToCm == 5000 && (head.m_Flags & AvalancheRules.FlagDebris) != 0, "SL-HZ5",
+              "ForPiece did not clip the span at the upper piece's end");
+            SkiTrailHazard clear = w.ForPiece(26000, 4000);      // the piece 260..300 m: the debris ends at 250 m
+            C((clear.m_Flags & AvalancheRules.FlagDebris) == 0 && clear.m_DebrisUntilFrame == 0 && clear.m_ArmFrame == w.m_ArmFrame &&
+              clear.SlideDecidedOn(4711), "SL-HZ5", "a piece below the debris kept debris (or lost its other state)");
+            C(Same(d.ForPiece(12345, 100), d), "SL-HZ5", "ForPiece changed a trail without debris");
+            Program.Info("SL-HZ5 slide writers: decision, debris, clear and ForPiece keep every other field");
+        }
+
+        private static SkiTrailHazard Without(SkiTrailHazard v, bool spare)
+        {
+            v.m_Flags &= ~AvalancheRules.FlagSlideRolled;
+            if (spare)
+                v.m_Spare = 0;
+            return v;
         }
 
         private static void Row(string root)

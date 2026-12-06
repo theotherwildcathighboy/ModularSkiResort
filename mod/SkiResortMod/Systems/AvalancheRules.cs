@@ -11,7 +11,10 @@
 //               Tuned on the fixture climates (T354A-REPORT season replay): the design's 0.5 with fresh >= 1.0 closed an uncovered steep
 //               trail on 3 days of a 12-day year at +500 m (owner target: at most about 1 day a season).
 //   Storm scale both terms read fresh x StormScale: 1 up to a year snowfall of 12 at the start zone, 12 / snowfall above (critique H1:
-//               no absolute snowfall threshold gives "about 1 day" in both the vanilla fixtures and the snowy r2c-g high top).
+//               no absolute snowfall threshold gives "about 1 day" in both the vanilla fixtures and the snowy r2c-g high top). The year
+//               snowfall is normalized to 288 h (ReferenceYearHours, the 12-day table the reference is fitted to: fix-check N2), so a
+//               longer climate table does not scale hazards away. The reference 12 is the only swept value that meets every AV-12 target
+//               (ResortBatch AV-S11, fix-check N3).
 //   Danger H    clamp01(T x clamp01(Wf + Ww) x frequency / 100). Only snow after the arm frame counts: old saves and new trails start at 0.
 //
 //   Covered by patrol: morning avalanche control. The first pass at or after ControlHour (05:00) of a day decides: H >= ControlAt closes
@@ -47,6 +50,7 @@ namespace SkiResortMod.Systems
         public const int FlagDebris = 1 << 1;       // T354b: a slide's debris lies on the runout
         public const int FlagControlToday = 1 << 2; // the morning decision of DayKey was "control"
         public const int FlagRiseToday = 1 << 3;    // a same-day rise closure fired on DayKey (one a day)
+        public const int FlagSlideRolled = 1 << 4;  // T354b: the slide decision of the day in SkiTrailHazard.m_Spare is made (HazardSlideRules)
         public const int OwnMask = FlagRiskClosed | FlagControlToday | FlagRiseToday;   // the bits T354a's Step writes
 
         // ---- terrain
@@ -60,6 +64,7 @@ namespace SkiResortMod.Systems
         public const float WarmAboveC = 1f;
         public const int RingHours = SkiDayRules.SnowHourSamples;       // 24
         public const double StormRefYearFresh = 12.0;   // year snowfall at the start zone above which fresh snow is scaled (StormScale)
+        public const int ReferenceYearHours = 288;       // the table StormRefYearFresh is fitted to: 12 days x 24 h (fix-check N2)
 
         // ---- frequency (Options "Hazard frequency")
         public const int FrequencyMinPct = 25, FrequencyMaxPct = 200, FrequencyDefaultPct = 100;
@@ -166,7 +171,21 @@ namespace SkiResortMod.Systems
         /// is above the reference, else 1. A climate up to the reference (the vanilla fixtures: Continental 11.5 at +1500 m, Polar 11.4) keeps
         /// the absolute rule bit for bit; a snowier one (the r2c-g high top, 20.7) needs proportionally more fresh snow for the same danger,
         /// so its biggest storm, not every storm, closes a steep trail. NaN or not above 0 gives 1.</summary>
-        public static double StormScale(double yearFresh) => yearFresh > StormRefYearFresh ? StormRefYearFresh / yearFresh : 1.0;
+        public static double StormScale(double yearFresh) => StormScale(yearFresh, StormRefYearFresh);
+
+        /// <summary>StormScale against another reference (the host's lever sweep, fix-check N3).</summary>
+        public static double StormScale(double yearFresh, double refYearFresh) =>
+            yearFresh > refYearFresh && refYearFresh > 0.0 ? refYearFresh / yearFresh : 1.0;
+
+        /// <summary>The year snowfall per reference year (fix-check N2): YearFresh sums the whole table, which is 24 x daysPerYear hours;
+        /// the reference 12 is fitted to 288 hours (12 days). A longer year (a mod, the developer menu) must not scale hazards away.
+        /// <paramref name="tableHours"/> not above 0 returns the sum as is.</summary>
+        public static double PerReferenceYear(double yearFresh, int tableHours) =>
+            tableHours > 0 ? yearFresh * ReferenceYearHours / tableHours : yearFresh;
+
+        /// <summary>The storm scale of a table of <paramref name="tableHours"/> hours: StormScale of PerReferenceYear (N2).</summary>
+        public static double StormScaleOf(double yearFresh, int tableHours, double refYearFresh = StormRefYearFresh) =>
+            StormScale(PerReferenceYear(yearFresh, tableHours), refYearFresh);
 
         /// <summary>The hourly danger: H from the 24 h fresh scaled by StormScale (load and warm terms read the scaled fresh).</summary>
         public static double DangerOf(float terrain, double fresh, int warmHours, double stormScale, int frequencyPct)
@@ -254,7 +273,7 @@ namespace SkiResortMod.Systems
         public struct ReplayResult
         {
             public int ClosedDays, ControlDays, SnowHours, Episodes;
-            public double MaxH, MaxFresh, ClosedLiftHours, ControlLiftHours, YearFresh, StormScale;
+            public double MaxH, MaxFresh, ClosedLiftHours, ControlLiftHours, YearFresh, StormScale;   // YearFresh: the table's raw sum
             public string ClosedDayList, ControlDayList;
         }
 
@@ -264,7 +283,8 @@ namespace SkiResortMod.Systems
         /// (DangerOf with the table's StormScale). A day counts as closed when the trail is risk-closed in any lift hour (08:00-16:30) of it;
         /// Episodes = risk closures that start in the counted year. Allocates the two day lists (strings): the arm and the host only.</summary>
         public static ReplayResult ReplaySeason(float[] ambient, float[] precip, float startY, float baseHeightM, float lapsePerM,
-                                                float freezingC, float terrain, int frequencyPct, bool covered)
+                                                float freezingC, float terrain, int frequencyPct, bool covered,
+                                                double refYearFresh = StormRefYearFresh)
         {
             var r = new ReplayResult();
             if (ambient == null || precip == null || precip.Length == 0 || precip.Length != ambient.Length)
@@ -275,7 +295,7 @@ namespace SkiResortMod.Systems
             int n = ambient.Length;
             int days = Math.Max(1, n / 24);
             r.YearFresh = YearFresh(precip, ambient, startY, baseHeightM, lapsePerM, freezingC);
-            r.StormScale = StormScale(r.YearFresh);
+            r.StormScale = StormScaleOf(r.YearFresh, n, refYearFresh);
             var s = new HazardState { DayKey = int.MinValue, ArmFrame = 0 };
             var closedDays = new bool[days];
             var controlDays = new bool[days];
