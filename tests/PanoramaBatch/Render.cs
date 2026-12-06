@@ -1579,13 +1579,38 @@ namespace PanoramaBatch
             // T352b (PanoramaWork.Roads / InkRoads): one inked line per road edge, all casings in one stroke, then all inks
             HFloats line = InkRoads(p, r), mask = HFloats.New();
             mask.Resize(w * h);
-            for (int pass = 0; pass < 2; pass++)
+            // T356 (PanoramaWork.Lots): the parking lots, then the ribbons (PanoramaPasses.StrokeRoads)
+            Lots(p, r, ref img, ref mask, kl);
+            HFloats kinds = HFloats.New();
+            for (int at = 0; at + 1 < line.Count; at += 2 + PanoramaRules.InkStride * (int)line.Get(at + 1))
+                kinds.Add(p.S.Roads[(int)line.Get(at)].Kind);
+            PanoramaPasses.StrokeRoads(ref img, ref mask, w, h, ref line, ref kinds, kl);
+        }
+
+        /// <summary>T356 (PanoramaWork.Lots): each parking place as a paved patch (PanoramaRoads.LotBox, PanoramaPasses.PaintLot).</summary>
+        private static void Lots(Prepared p, ViewResult r, ref ColorBuf img, ref HFloats mask, float kl)
+        {
+            PanoramaRules.View v = r.V;
+            var ft = new FloatBuf { A = r.FTab };
+            var ct = new FloatBuf { A = r.CTab };
+            HFloats roads = RoadRecords(p.S), scratch = HFloats.New();
+            Field f = p.F;
+            for (int i = 0; i + PanoramaPlaces.PlaceStride <= p.S.Places.Count; i += PanoramaPlaces.PlaceStride)
             {
-                int4 box = PanoramaRules.InkBoxEmpty;
-                for (int at = 0; at + 1 < line.Count; at += 2 + PanoramaRules.InkStride * (int)line.Get(at + 1))
-                    PanoramaRules.InkCover(ref mask, w, h, ref line, at + 2, (int)line.Get(at + 1), 0f,
-                        pass == 0 ? PanoramaPasses.RoadCasingAlpha : PanoramaPasses.RoadAlpha, pass == 0 ? 2f * kl : 0f, 0f, 0f, ref box);
-                PanoramaRules.InkBlend(ref img, ref mask, w, h, box, pass == 0 ? PanoramaPasses.RoadCasing : PanoramaPasses.RoadInk);
+                if ((int)p.S.Places[i] != PanoramaPlaces.KindParking)
+                    continue;
+                PanoramaRoads.Lot lot = PanoramaRoads.LotBox(new float2(p.S.Places[i + 1], p.S.Places[i + 2]), (int)p.S.Places[i + 4], ref roads);
+                float3 s = PanoramaRules.Project(ref ft, ref ct, v, lot.C.x, lot.C.y, f.Height(lot.C.x, lot.C.y) + 0.3f);
+                if (!PointVisible(r, s))
+                    continue;
+                float best = float.MaxValue;
+                foreach (LiftIn l in p.S.Lifts)
+                    best = math.min(best, math.distancesq(l.Base, lot.C));
+                foreach (BuildingIn b in p.S.Buildings)
+                    if (b.Kind == "lodge")
+                        best = math.min(best, math.distancesq(new float2(b.X, b.Z), lot.C));
+                float fade = PanoramaRoads.FadeK(best < float.MaxValue ? math.sqrt(best) : 1e9f);
+                PanoramaPasses.PaintLot(ref img, ref mask, ref ft, ref ct, ref f, v, lot, fade, kl, ref scratch);
             }
         }
 

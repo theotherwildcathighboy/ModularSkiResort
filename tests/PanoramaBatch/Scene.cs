@@ -209,6 +209,8 @@ namespace PanoramaBatch
         public readonly List<BuildingIn> Buildings = new List<BuildingIn>();
         /// <summary>T353b: the world places (PanoramaPlaces.PlaceStride records; extras.json places[]).</summary>
         public readonly List<float> Places = new List<float>();
+        /// <summary>T356: road edges whose kind came from the game's speed (extras.json speedMps; a captured scene).</summary>
+        public int RoadSpeeds;
         public readonly List<RoadIn> Roads = new List<RoadIn>();
         /// <summary>T352d: the road names by name index (the game's aggregate names, NameSystem); the fixture's "name" fields.</summary>
         public readonly List<string> RoadNames = new List<string>();
@@ -527,6 +529,12 @@ namespace PanoramaBatch
                     // T352d: the kind ("highway", "major", "small"; an older scene: highway or major) and the name (one index per distinct name)
                     string kindName = rd.TryGetProperty("kind", out JsonElement kn) ? kn.GetString() : highway ? "highway" : "major";
                     int kind = kindName == "highway" ? PanoramaRoads.KindHighway : kindName == "small" ? PanoramaRoads.KindSmall : PanoramaRoads.KindMajor;
+                    // T356: a captured edge with its speed (the slot 7 roads op) takes the game's rule, not the capture's kind string
+                    if (rd.TryGetProperty("speedMps", out JsonElement sp))
+                    {
+                        kind = PanoramaRoads.KindOf(highway, sp.GetSingle());
+                        s.RoadSpeeds++;
+                    }
                     int name = -1;
                     if (rd.TryGetProperty("name", out JsonElement nm) && !string.IsNullOrEmpty(nm.GetString()))
                     {

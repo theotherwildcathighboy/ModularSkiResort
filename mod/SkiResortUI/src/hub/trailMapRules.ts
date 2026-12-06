@@ -593,6 +593,66 @@ export const PANO_ROAD_REM = 10;
 export const PANO_TAG_REM = 9.5;
 export const PANO_ROAD_TRACK_EM = 0.12;
 export const PANO_ROAD_HIGHWAY = 2;
+export const PANO_ROAD_ACCESS = 3;
+/** T356: a painted map names few roads (PanoramaRoads NamesPanel, NamesPanelLarge, TagsMax): the panel names the access road only, one more
+ *  road at 2160; at most one boxed highway tag (the highway's class, never the name's "Highway"). */
+export const PANO_ROAD_NAMES = 1;
+export const PANO_ROAD_NAMES_LARGE = 2;
+export const PANO_ROAD_TAGS_MAX = 1;
+/** T356: the panel takes PANO_ROAD_NAMES_LARGE from this window height (px) up. */
+export const PANO_ROAD_LARGE_PX = 1440;
+/** T356: the base village cluster rule in map units (PanoramaRoads ClusterSeedU, ClusterGapU, ClusterPadU). */
+export const PANO_CLUSTER_SEED_U = 40;
+export const PANO_CLUSTER_GAP_U = 12;
+export const PANO_CLUSTER_PAD_U = 4;
+/** The order a road kind's names are tried in (lower first): the access road, a highway, a major road; -1 = never named (PanoramaRoads NameClass). */
+export function panoNameClass(band: number): number {
+  return band === PANO_ROAD_ACCESS ? 0 : band === PANO_ROAD_HIGHWAY ? 1 : band === 1 ? 2 : -1;
+}
+/** T356: the named roads in the order their names are tried (PanoramaRoads RankNames): one entry per name and band, by class, then by the
+ *  visible length (segments with both ends visible, map units), then by first appearance. Each entry lists the road's line indices. */
+export function panoRankRoads(lines: readonly PanoLineIn[]): { key: string; band: number; len: number; idx: number[] }[] {
+  const out: { key: string; band: number; len: number; idx: number[] }[] = [];
+  lines.forEach((l, i) => {
+    const band = l.band ?? 0;
+    if (l.kind !== 2 || !l.name || panoNameClass(band) < 0) return;
+    let len = 0;
+    const n = Math.floor(l.pts.length / 3);
+    for (let k = 0; k + 1 < n; k++)
+      if ((l.pts[3 * k + 2] & PANO_VISIBLE) !== 0 && (l.pts[3 * k + 5] & PANO_VISIBLE) !== 0) len += Math.hypot(l.pts[3 * k + 3] - l.pts[3 * k], l.pts[3 * k + 4] - l.pts[3 * k + 1]);
+    const key = `${band}|${l.name}`;
+    const e = out.find((o) => o.key === key);
+    if (e) { e.len += len; e.idx.push(i); } else out.push({ key, band, len, idx: [i] });
+  });
+  return out.map((e, k) => ({ e, k })).sort((a, b) => panoNameClass(a.e.band) - panoNameClass(b.e.band) || b.e.len - a.e.len || a.k - b.k).map((x) => x.e);
+}
+/** T356: the base village cluster (map units, x0, y0, x1, y1): the visible building boxes whose center lies within PANO_CLUSTER_SEED_U of the
+ *  base point, grown by every box within PANO_CLUSTER_GAP_U of the union, padded by PANO_CLUSTER_PAD_U; null when no box is near the base
+ *  (PanoramaRoads BaseCluster). */
+export function panoBaseCluster(lines: readonly PanoLineIn[], bx: number, by: number): number[] | null {
+  const boxes: number[][] = [];
+  for (const l of lines)
+    if (l.kind === 3 && l.pts.length >= 12 && (l.pts[2] & PANO_VISIBLE) !== 0)
+      boxes.push([Math.min(l.pts[0], l.pts[6]), Math.min(l.pts[1], l.pts[7]), Math.max(l.pts[0], l.pts[6]), Math.max(l.pts[1], l.pts[7])]);
+  let box: number[] | null = null;
+  const join = (b: number[]): void => { box = box ? [Math.min(box[0], b[0]), Math.min(box[1], b[1]), Math.max(box[2], b[2]), Math.max(box[3], b[3])] : [...b]; };
+  for (const b of boxes) if (Math.hypot((b[0] + b[2]) / 2 - bx, (b[1] + b[3]) / 2 - by) <= PANO_CLUSTER_SEED_U) join(b);
+  if (!box) return null;
+  for (let round = 0; round < 8; round++) {
+    let grew = false;
+    for (const b of boxes) {
+      const u: number[] = box;
+      const inside = b[0] >= u[0] && b[1] >= u[1] && b[2] <= u[2] && b[3] <= u[3];
+      const gx = Math.max(0, Math.max(u[0] - b[2], b[0] - u[2])), gy = Math.max(0, Math.max(u[1] - b[3], b[1] - u[3]));
+      if (inside || Math.max(gx, gy) > PANO_CLUSTER_GAP_U) continue;
+      join(b);
+      grew = true;
+    }
+    if (!grew) break;
+  }
+  const u: number[] = box;
+  return [u[0] - PANO_CLUSTER_PAD_U, u[1] - PANO_CLUSTER_PAD_U, u[2] + PANO_CLUSTER_PAD_U, u[3] + PANO_CLUSTER_PAD_U];
+}
 /** A name set along its line (glyph by glyph): the largest turn of the line between two neighbor spots and over the whole name, the
  *  steepest chord (degrees; PosterPaint PathStepTurn, PathTotalTurn, PathMaxAngle). */
 export const PANO_PATH_STEP_TURN = 22;
@@ -770,7 +830,7 @@ function arcPoint(pts: readonly number[], first: number, acc: readonly number[],
 /** Greedy placement of the panorama's text: the elevations first (T353a), then lift names (the skeleton), then trail names by their longest visible open stretch. The
  *  Each label takes the first free spot of its candidates, those off every lift line first (P3a); one with none is
  *  dropped. `reserved` holds the compass corner (panoCompassZone). Returns the placed labels in placement order. */
-export function panoLabels(lines: readonly PanoLineIn[], spots: readonly PanoSpotIn[], reserved: readonly MapRect[] = [], places: readonly PlaceRow[] = []): PanoLabel[] {
+export function panoLabels(lines: readonly PanoLineIn[], spots: readonly PanoSpotIn[], reserved: readonly MapRect[] = [], places: readonly PlaceRow[] = [], roadCap = PANO_ROAD_NAMES): PanoLabel[] {
   const taken: Disc[] = [];
   const free = (ds: readonly Disc[]): boolean => ds.every((d) =>
     d.x - d.r >= 0 && d.x + d.r <= TRAIL_MAP_UNITS && d.y - d.r >= 0 && d.y + d.r <= TRAIL_MAP_UNITS
@@ -790,6 +850,11 @@ export function panoLabels(lines: readonly PanoLineIn[], spots: readonly PanoSpo
   const onBuilding = (x: number, y: number, w: number, h: number): boolean =>
     buildings.some((q) => x + w / 2 > q.x && x - w / 2 < q.x + q.w && y + h / 2 > q.y && y - h / 2 < q.y + q.h);
   let roofOk = true;
+  // T356: the base village cluster (the first base spot's buildings); a road name other than the access road's keeps off it
+  const baseSpot = spots.find((p) => p.kind === 1);
+  const cluster = baseSpot ? panoBaseCluster(lines, baseSpot.x, baseSpot.y) : null;
+  const inCluster = (x: number, y: number, hw: number, hh: number): boolean =>
+    !!cluster && x + hw > cluster[0] && x - hw < cluster[2] && y + hh > cluster[1] && y - hh < cluster[3];
   // Falcon Plunge (T353): a trail's name box never covers another trail's painted line (both ends visible and open), and the line nearest its
   // rating mark (the box's left end) is the name's own trail, so the mark never reads as a neighbor's
   const trailSegs: { i: number; s: number[] }[] = [];
@@ -1039,6 +1104,7 @@ export function panoLabels(lines: readonly PanoLineIn[], spots: readonly PanoSpo
           const ds: Disc[] = [];
           for (let k = 0; k <= steps; k++) { const [x, y] = pt(s0 + (span * k) / steps); ds.push({ x, y, r }); }
           if (!free(ds) || ds.some((d) => nearLines(d, r * 0.9, kind === "trail" ? i : -1) || onBuilding(d.x, d.y, r * 1.6, r * 1.6))) continue;
+          if (kind === "road" && (l.band ?? 0) !== PANO_ROAD_ACCESS && ds.some((d) => inCluster(d.x, d.y, d.r, d.r))) continue;   // T356
           const markAt = s0 + lead * 0.45;
           if (kind === "trail" && lead > 0) {
             const [mx, my] = pt(markAt);
@@ -1104,22 +1170,32 @@ export function panoLabels(lines: readonly PanoLineIn[], spots: readonly PanoSpo
     return true;
   }, shownSegs, buildings).placed.forEach((b) => out.push({ kind: "badge", i: b.i, x: b.x, y: b.y, w: b.w, h: b.h, angle: 0, icons: b.ids, ax: b.lead ? b.ax : undefined, ay: b.lead ? b.ay : undefined, lead: b.lead ?? undefined }));
 
-  // T352d: the road names last (they drop first when room is short), one per road, nearest road first (C#'s order): a highway's name in a tag
-  // box on a visible point of the road (the middle first), any other road's name in capitals along it
-  const roadsDone = new Set<string>();
-  lines.forEach((l, i) => {
-    if (l.kind !== 2 || !l.name || roadsDone.has(`${l.band ?? 0}|${l.name}`)) return;
-    if ((l.band ?? 0) === PANO_ROAD_HIGHWAY) {
+  // T352d: the road names last (they drop first when room is short). T356: few names (C#'s rule, PosterPaint PlaceRoads): by class (the
+  // access road, a highway, a major road), then the longest visible road; one access name and at most roadCap - 1 more (an access name with no
+  // spot frees no slot), PANO_ROAD_TAGS_MAX highway
+  // tags; a highway's name in a tag box on a visible point of the road (the middle first), off the roofs; any other road's name in capitals
+  // along it; no name but the access road's inside the base village cluster
+  let placed = 0, tags = 0, access = 0;
+  for (const r of panoRankRoads(lines)) {
+    if (placed - access >= roadCap - 1 && r.band !== PANO_ROAD_ACCESS) continue;
+    if (r.band === PANO_ROAD_HIGHWAY && tags >= PANO_ROAD_TAGS_MAX) continue;
+    if (r.band === PANO_ROAD_ACCESS && access > 0) continue;
+    const put = r.idx.some((i) => {
+      const l = lines[i];
+      if (r.band !== PANO_ROAD_HIGHWAY) return along("road", i, l, PANO_VISIBLE, l.name.toUpperCase(), PANO_ROAD_REM, PANO_ROAD_TRACK_EM, 0);
       const w = (l.name.length * PANO_CHAR_EM * PANO_TAG_REM + 2 * PANO_PAD_REM) / PANO_REM_PER_U, h = (PANO_TAG_REM * PANO_LINE_EM + 2) / PANO_REM_PER_U;
       const n = Math.floor(l.pts.length / 3);
       const vis: number[] = [];
       for (let j = 0; j < n; j++) if ((l.pts[3 * j + 2] & PANO_VISIBLE) !== 0) vis.push(j);
       vis.sort((a, b) => Math.abs(a - (n - 1) / 2) - Math.abs(b - (n - 1) / 2) || a - b);
-      if (vis.some((j) => tryPut("tag", i, l.pts[3 * j], l.pts[3 * j + 1], w, h, 0))) roadsDone.add(`${l.band ?? 0}|${l.name}`);
-      return;
-    }
-    if (along("road", i, l, PANO_VISIBLE, l.name.toUpperCase(), PANO_ROAD_REM, PANO_ROAD_TRACK_EM, 0)) roadsDone.add(`${l.band ?? 0}|${l.name}`);
-  });
+      return vis.some((j) => !inCluster(l.pts[3 * j], l.pts[3 * j + 1], w / 2, h / 2) && !onBuilding(l.pts[3 * j], l.pts[3 * j + 1], w, h)
+        && tryPut("tag", i, l.pts[3 * j], l.pts[3 * j + 1], w, h, 0));
+    });
+    if (!put) continue;
+    placed++;
+    if (r.band === PANO_ROAD_HIGHWAY) tags++;
+    if (r.band === PANO_ROAD_ACCESS) access++;
+  }
   return out;
 }
 

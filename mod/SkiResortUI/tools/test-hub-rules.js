@@ -2205,13 +2205,13 @@ function run(srcDir) {
       [true, "Falcon Ridge Traverse", true, true, true]);
     const roads = [line(0, "Meadow", [100, 300], [700, 320], 3), { ...line(2, "Route 9", [50, 860], [950, 880], 1), band: TM.PANO_ROAD_HIGHWAY },
       { ...line(2, "Valley Road", [50, 700], [950, 760], 1), band: 1 }];
-    const roadP = TM.panoLabels(roads, []);
+    const roadP = TM.panoLabels(roads, [], [], [], 3);   // T356: three names (the poster cap), so the highway and the major road both show
     const tag = roadP.find((k) => k.kind === "tag"), vr = roadP.find((k) => k.kind === "road");
     eq("T-pano.14 a highway's name in a flat tag centered on its road", [!!tag, !!tag && tag.angle, !!tag && Math.abs(tag.y - (860 + ((tag.x - 50) * 20) / 900)) < 1.5], [true, 0, true]);
     eq("T-pano.15 another road's name in capitals along its road, beside it", [!!vr && vr.glyphs.map((g) => g.c).join(""), !!vr && vr.glyphs.every((g) => ownDist(vr, roads, glyphAbs(vr, g)) < vr.h)],
       ["VALLEY ROAD", true]);
     eq("T-pano.16 road names come last, after every resort name", roadP.findIndex((k) => k.kind === "road" || k.kind === "tag") > roadP.findIndex((k) => k.kind === "trail"), true);
-    const twin = TM.panoLabels([{ ...line(2, "Valley Road", [50, 700], [450, 720], 1), band: 1 }, { ...line(2, "Valley Road", [550, 720], [950, 760], 1), band: 1 }], []);
+    const twin = TM.panoLabels([{ ...line(2, "Valley Road", [50, 700], [450, 720], 1), band: 1 }, { ...line(2, "Valley Road", [550, 720], [950, 760], 1), band: 1 }], [], [], [], 3);
     eq("T-pano.16b a road in two lines is named once", twin.filter((k) => k.kind === "road").length, 1);
     // a building box over the callout's first box: the callout moves off it (another box is free); with every box over buildings it still shows
     const callBox = { kind: 3, name: "", pts: tri([[call.x - call.w / 2, call.y - call.h / 2], [call.x + call.w / 2, call.y - call.h / 2],
@@ -2229,6 +2229,29 @@ function run(srcDir) {
         num(paintCs, "PathStepTurn"), num(paintCs, "PathTotalTurn"), num(paintCs, "PathMaxAngle"), num(roadsCs, "SketchTrackEm")],
       [BIND.TRAIL_MAP_PANO_LINE.Road, BIND.TRAIL_MAP_PANO_LINE.Box, BIND.TRAIL_MAP_ROAD_KIND.Small, BIND.TRAIL_MAP_ROAD_KIND.Major, BIND.TRAIL_MAP_ROAD_KIND.Highway,
         BIND.TRAIL_MAP_ROAD_KIND.Access, TM.PANO_PATH_STEP_TURN, TM.PANO_PATH_TOTAL_TURN, TM.PANO_PATH_MAX_ANGLE, TM.PANO_ROAD_TRACK_EM]);
+    // T356: a painted map names few roads. Slot 7 Corwen: interchange ramps named "X Highway" (highway class) around the base village
+    const hw = (name, a, b) => ({ ...line(2, name, a, b, 1), band: TM.PANO_ROAD_HIGHWAY });
+    const few = [{ ...line(2, "Lafayette Street", [100, 560], [900, 600], 1), band: TM.PANO_ROAD_ACCESS },
+      hw("Park Highway", [50, 900], [400, 920]), hw("Sycamore Highway", [500, 900], [950, 930]), hw("Franklin Highway", [50, 200], [950, 260]),
+      { ...line(2, "Umber Avenue", [50, 400], [950, 420], 1), band: 1 }, { ...line(2, "Small Lane", [50, 800], [950, 800], 1), band: 0 }];
+    const fewP = TM.panoLabels(few, []), fewL = TM.panoLabels(few, [], [], [], TM.PANO_ROAD_NAMES_LARGE);
+    const roadNames = (ps) => ps.filter((k) => k.kind === "road" || k.kind === "tag").map((k) => few[k.i].name);
+    eq("T-pano.20 the panel names the access road only, one more at 2160 (the longest highway first), one tag at most, never a small road; no access road: no name at 1080",
+      [roadNames(fewP), roadNames(fewL), TM.panoRankRoads(few).map((r) => r.key), TM.panoLabels(few.slice(1), []).filter((k) => k.kind === "road" || k.kind === "tag").length],
+      [["Lafayette Street"], ["Lafayette Street", "Franklin Highway"],
+        ["3|Lafayette Street", "2|Franklin Highway", "2|Sycamore Highway", "2|Park Highway", "1|Umber Avenue"], 0]);
+    // the base village: building boxes around the base spot; a highway through it gets no tag inside the cluster, the access road's name may
+    const bbox = (x, y, s2) => ({ kind: 3, name: "", pts: tri([[x - s2, y - s2], [x + s2, y - s2], [x + s2, y + s2], [x - s2, y + s2]], 1) });
+    const vill = [bbox(480, 480, 8), bbox(510, 470, 8), bbox(530, 500, 6), bbox(700, 700, 8)];
+    const cl = TM.panoBaseCluster(vill, 500, 490);
+    const thru = [hw("Franklin Highway", [380, 490], [620, 490]), ...vill];
+    const thruP = TM.panoLabels(thru, [], [], [], TM.PANO_ROAD_NAMES_LARGE).filter((k) => k.kind === "tag");
+    const inCl = (k) => !!cl && k.x + k.w / 2 > cl[0] && k.x - k.w / 2 < cl[2] && k.y + k.h / 2 > cl[1] && k.y - k.h / 2 < cl[3];
+    eq("T-pano.21 the base cluster: the near boxes grown and padded, the far box out; no highway tag inside it",
+      [cl, thruP.some(inCl), TM.panoBaseCluster(vill, 100, 100)], [[468, 458, 540, 510], false, null]);
+    eq("T-pano.22 the road name caps and the cluster rule equal C# (PanoramaRoads)",
+      [num(roadsCs, "NamesPanel"), num(roadsCs, "NamesPanelLarge"), num(roadsCs, "TagsMax"), num(roadsCs, "ClusterSeedU"), num(roadsCs, "ClusterGapU"), num(roadsCs, "ClusterPadU")],
+      [TM.PANO_ROAD_NAMES, TM.PANO_ROAD_NAMES_LARGE, TM.PANO_ROAD_TAGS_MAX, TM.PANO_CLUSTER_SEED_U, TM.PANO_CLUSTER_GAP_U, TM.PANO_CLUSTER_PAD_U]);
     eq("T-pano.19 the glyph and tag sizes in the CSS equal the placer's (a trail name along its line, a road name, a highway tag)",
       [remOf("panoGlyphTrail"), remOf("panoGlyphRoad"), remOf("panoTag")], [TM.PANO_NAME_REM, TM.PANO_ROAD_REM, TM.PANO_TAG_REM]);
   }

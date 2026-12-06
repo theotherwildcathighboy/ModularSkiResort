@@ -1347,7 +1347,8 @@ namespace SkiResortMod.Systems
                         float2 d = WalkDir(at, first, last, rev, lenW, t, smooth);
                         float2 p = WalkPt(at, first, last, rev, lenW, t) + new float2(-d.y, d.x) * o;
                         // off the names, the other lines and the village's roofs (LineBox)
-                        clear = Free(p.x, p.y, r) && !NearLines(p, r * 0.9f, kind == KindTrailPath ? at : -1) && !BoxOnBuildings(p.x, p.y, r * 1.6f, r * 1.6f);
+                        clear = Free(p.x, p.y, r) && !NearLines(p, r * 0.9f, kind == KindTrailPath ? at : -1) && !BoxOnBuildings(p.x, p.y, r * 1.6f, r * 1.6f)
+                            && !(kind == KindRoad && InCluster(p.x, p.y, r, r));   // T356: no road name in the base village but the access road's
                     }
                     if (clear && kind == KindTrailPath && lead > 0f)
                     {
@@ -1414,50 +1415,73 @@ namespace SkiResortMod.Systems
         /// <summary>The road lettering's tracking (em): the sketch's wide spacing for option C, a little for a hand face.</summary>
         private float RoadTrack => m_Faces.Hand.Ok != 0 ? 0.02f : PanoramaRoads.SketchTrackEm;
 
-        /// <summary>The road names, nearest road first (the overlay's order): a highway's name in a tag on the road, any other named road's
-        /// name along it. One name per road (the line index); a name no spot takes is dropped and counted (Out[5]).</summary>
+        /// <summary>T356: the road names, few (the painted map's rule, PanoramaRoads.NamesPoster): in PanoramaRoads.RankNames order (the access
+        /// road, then a highway, then the major roads, each class by its visible length), one access name, at most TagsMax highway tags, at most
+        /// NamesPoster - 1 names besides the access road's (an access name that finds no spot frees no slot). A highway's name in a tag on the
+        /// road (off the roofs), any other road's name along it. No name but the access road's touches the base village cluster (PanoramaRoads.BaseCluster). A tried road no spot takes is dropped and counted (Out[5]); a road
+        /// past a cap is not tried.</summary>
         private void PlaceRoads()
         {
-            int named = 0;
-            for (int at = 0; at + 2 < Lines.Count; at += 3 + 3 * (int)Lines.Get(at + 2))
+            m_HasCluster = BaseClusterPx(out m_Cluster);
+            PanoramaRoads.RankNames(ref Lines, W / TrailMapRules.MapUnits, PaintH / TrailMapRules.MapUnits, ref Order);
+            int placed = 0, tags = 0, access = 0, dropped = 0;
+            for (int k = 0; k + 1 < Order.Count && placed - access < PanoramaRoads.NamesPoster - 1; k += 2)
             {
-                if ((int)Lines.Get(at) != PanoramaPasses.LineRoad)
+                int index = (int)Order.Get(k), kind = PanoramaRoads.LineKind(index), slot = RoadSlot + PanoramaRoads.LineName(index);
+                if (kind == PanoramaRoads.KindHighway && tags >= PanoramaRoads.TagsMax || kind == PanoramaRoads.KindAccess && access >= 1)
                     continue;
-                int index = (int)Lines.Get(at + 1), slot = RoadSlot + PanoramaRoads.LineName(index);
-                if (Count(slot) == 0 || !AnyVisible(at))
+                if (Count(slot) == 0 || !(Order.Get(k + 1) > 0f))
                     continue;
-                if (FirstRoadRecord(index) == at)
-                    named++;
-                if (RoadPlaced(index))
+                m_RoadKind = kind;
+                bool ok = false;
+                for (int at = 0; at + 2 < Lines.Count && !ok; at += 3 + 3 * (int)Lines.Get(at + 2))
+                {
+                    if ((int)Lines.Get(at) != PanoramaPasses.LineRoad || (int)Lines.Get(at + 1) != index || !AnyVisible(at))
+                        continue;
+                    ok = kind == PanoramaRoads.KindHighway ? RoadTag(at, index, slot) : RoadAlong(at, index, slot);
+                }
+                if (!ok)
+                {
+                    dropped++;
                     continue;
-                if (PanoramaRoads.LineKind(index) == PanoramaRoads.KindHighway)
-                    RoadTag(at, index, slot);
-                else
-                    RoadAlong(at, index, slot);
+                }
+                placed++;
+                if (kind == PanoramaRoads.KindHighway)
+                    tags++;
+                if (kind == PanoramaRoads.KindAccess)
+                    access++;
             }
-            int placed = 0;
-            for (int k = 0; k + PlacedStride - 1 < Placed.Count; k += PlacedStride)
-                if ((int)Placed.Get(k) == KindRoad || (int)Placed.Get(k) == KindTag)
-                    placed++;
             Out.Set(4, placed);
-            Out.Set(5, math.max(0, named - placed));
+            Out.Set(5, dropped);
         }
 
-        private int FirstRoadRecord(int index)
+        /// <summary>T356: the base village cluster in px (PanoramaRoads.BaseCluster around the base spot); false without one.</summary>
+        private bool BaseClusterPx(out float4 box)
         {
-            for (int at = 0; at + 2 < Lines.Count; at += 3 + 3 * (int)Lines.Get(at + 2))
-                if ((int)Lines.Get(at) == PanoramaPasses.LineRoad && (int)Lines.Get(at + 1) == index && AnyVisible(at))
-                    return at;
-            return -1;
-        }
-
-        private bool RoadPlaced(int index)
-        {
-            for (int k = 0; k + PlacedStride - 1 < Placed.Count; k += PlacedStride)
-                if (((int)Placed.Get(k) == KindRoad || (int)Placed.Get(k) == KindTag) && (int)Placed.Get(k + 1) == index)
-                    return true;
+            box = default;
+            for (int i = 0; i + 4 < Spots.Count; i += 5)
+            {
+                if ((int)Spots.Get(i) != PanoramaPasses.SpotBase)
+                    continue;
+                if (!PanoramaRoads.BaseCluster(ref Lines, new float2(Spots.Get(i + 1), Spots.Get(i + 2)), out float4 u))
+                    return false;
+                float sx = W / TrailMapRules.MapUnits, sy = PaintH / TrailMapRules.MapUnits;
+                box = new float4(u.x * sx, u.y * sy, u.z * sx, u.w * sy);
+                return true;
+            }
             return false;
         }
+
+        /// <summary>T356: does a box of half extents (hw, hh) at (cx, cy) touch the base village cluster? Only a name of the road being placed
+        /// (m_RoadKind) other than the access road is kept off it.</summary>
+        private bool InCluster(float cx, float cy, float hw, float hh) =>
+            m_HasCluster && m_RoadKind != PanoramaRoads.KindAccess
+            && cx + hw > m_Cluster.x && cx - hw < m_Cluster.z && cy + hh > m_Cluster.y && cy - hh < m_Cluster.w;
+
+        /// <summary>T356: the base village cluster (px) and the kind of the road whose name is being placed.</summary>
+        private float4 m_Cluster;
+        private bool m_HasCluster;
+        private int m_RoadKind;
 
         private bool RoadAlong(int at, int index, int slot)
         {
@@ -1491,6 +1515,9 @@ namespace SkiResortMod.Systems
                     if (j < 0 || j >= n || (LineFlags(at, j) & PanoramaPasses.FlagVisible) == 0)
                         continue;
                     float2 p = LinePt(at, j);
+                    // T356: off the roofs and off the base village (slot 7: the Corwen base under the tags)
+                    if (InCluster(p.x, p.y, w * 0.5f, h * 0.5f) || BoxOnBuildings(p.x, p.y, w, h))
+                        continue;
                     if (TryPut(KindTag, index, p.x, p.y, w, h, 0f, tw, true))
                         return true;
                 }

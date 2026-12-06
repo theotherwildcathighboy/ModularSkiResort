@@ -1194,6 +1194,7 @@ namespace PanoramaBatch
             check(roadOver == 0, "PB-road", $"{tag}: no road name over a trail line, a lift line or another name ({roadOver}{(roadOver > 0 ? ": " + string.Join("; ", why.FindAll(x => x.StartsWith("road"))) : "")})");
             check(tagBad == 0, "PB-road", $"{tag}: each of the {tags} highway tags is a box on its own road, off every trail and lift line ({tagBad}{(tagBad > 0 ? ": " + string.Join("; ", why.FindAll(x => x.StartsWith("tag"))) : "")})");
             check(twice == 0, "PB-road", $"{tag}: every road is named once at most ({twice} repeated)");
+            NameCapChecks(scene, r, tag, check, info);
 
             // PT-22 (T352d, test slot 6: Falcon Plunge on the village roofs): no trail name box (flat, turned, callout or along its line) over a
             // painted building's box (LineBox, corners 0 and 2). A clean pass keeps off the roofs; only the lift-crossing passes may take them.
@@ -1248,6 +1249,8 @@ namespace PanoramaBatch
         /// far from the resort dropped. The fixture's names: Lodge Road (access), Valley Road (two edges), Route 9 (highway), Mill Lane (far).</summary>
         public static void RoadSelectChecks(Scene scene, Action<bool, string, string> check, Action<string> info)
         {
+            KindTable(check);
+            RibbonTables(check);
             if (scene.RoadNames.Count == 0)
                 return;
             int Records(string name, int kind) => scene.Roads.FindAll(x => x.Name >= 0 && scene.RoadNames[x.Name] == name && (kind < 0 || x.Kind == kind)).Count;
@@ -1255,6 +1258,18 @@ namespace PanoramaBatch
             foreach (RoadIn rd in scene.Roads)
                 kept.Add($"{(rd.Name >= 0 ? scene.RoadNames[rd.Name] : "(no name)")} kind {rd.Kind} {rd.Pts.Length} pts");
             info($"RD road selection: {scene.RoadsIn} roads in the scene file, {scene.Roads.Count} kept: {string.Join("; ", kept)}");
+            if (scene.RoadSpeeds > 0)
+            {
+                // RD-7 (T356): a captured scene (speeds from the game): small roads exist and none is named; the base has its access road
+                int small = scene.Roads.FindAll(x => x.Kind == PanoramaRoads.KindSmall).Count, smallNamed = scene.Roads.FindAll(x => x.Kind == PanoramaRoads.KindSmall && x.Name >= 0).Count;
+                int access = scene.Roads.FindAll(x => x.Kind == PanoramaRoads.KindAccess).Count;
+                info($"RD-7 {scene.Name}: {scene.RoadSpeeds} edges with the game's speed; kept {small} small, {scene.Roads.FindAll(x => x.Kind == PanoramaRoads.KindMajor).Count} major, " +
+                     $"{scene.Roads.FindAll(x => x.Kind == PanoramaRoads.KindHighway).Count} highway, {access} access record(s): " +
+                     string.Join(", ", scene.Roads.FindAll(x => x.Kind == PanoramaRoads.KindAccess).ConvertAll(x => x.Name >= 0 ? scene.RoadNames[x.Name] : "(no name)")));
+                check(small > 0, "RD-7", $"{scene.Name}: the alleys, lanes and small streets near the resort are small roads ({small} records; slot 7: 0 of 442)");
+                check(smallNamed == 0, "RD-7", $"{scene.Name}: no small road carries a name on the map ({smallNamed})");
+                check(access > 0, "RD-7", $"{scene.Name}: the base has an access road ({access} records)");
+            }
             if (!scene.RoadNames.Contains("Lodge Road"))
                 return;   // a recaptured scene: the selection is the game's; only the fixture knows the answer
             check(Records("Lodge Road", PanoramaRoads.KindAccess) == 1, "RD-1", "the small road from the lodge to the valley road is kept as the access road");
@@ -1262,6 +1277,119 @@ namespace PanoramaBatch
             check(Records("Route 9", PanoramaRoads.KindHighway) == 1, "RD-3", "the highway is kept as a highway");
             check(Records("Mill Lane", -1) == 0, "RD-4", "the small road far from the resort is dropped");
             check(scene.Roads.Count > 0 && scene.Roads[0].Kind == PanoramaRoads.KindAccess, "RD-5", "the access road comes first (a full list drops the far roads)");
+        }
+
+        /// <summary>RD-6 (T356, test slot 7 FAIL 4): PanoramaRoads.KindOf on the speeds the slot 7 roads capture read on Corwen
+        /// (docs research field 2026-12-06 test-slot-7 b1/roads-corwen-capture.json: prefab, RoadData.m_SpeedLimit m/s, UseHighwayRules).</summary>
+        private static void KindTable(Action<bool, string, string> check)
+        {
+            var rows = new (string Prefab, float Mps, bool Highway, int Kind)[]
+            {
+                ("Highway Oneway - 3 lanes", 66.67f, true, PanoramaRoads.KindHighway),
+                ("Highway Oneway - 2 lanes", 66.67f, true, PanoramaRoads.KindHighway),
+                ("Highway Twoway - 2 lanes", 55.56f, true, PanoramaRoads.KindHighway),
+                ("Highway Twoway - 4 lanes", 55.56f, true, PanoramaRoads.KindHighway),
+                ("Highway Oneway - 1 lane", 44.44f, true, PanoramaRoads.KindHighway),
+                ("Medium Road", 27.78f, false, PanoramaRoads.KindMajor),
+                ("Small Road", 22.22f, false, PanoramaRoads.KindSmall),
+                ("Small Road Asymmetric", 22.22f, false, PanoramaRoads.KindSmall),
+                ("Alley", 16.67f, false, PanoramaRoads.KindSmall),
+                ("Alley Oneway", 16.67f, false, PanoramaRoads.KindSmall),
+                ("Gravel Road", 16.67f, false, PanoramaRoads.KindSmall),
+            };
+            var bad = new List<string>();
+            foreach (var row in rows)
+                if (PanoramaRoads.KindOf(row.Highway, row.Mps) != row.Kind)
+                    bad.Add($"{row.Prefab} {row.Mps} m/s -> {PanoramaRoads.KindOf(row.Highway, row.Mps)}, want {row.Kind}");
+            check(bad.Count == 0, "RD-6", $"the road kinds by the game's speed (slot 7 Corwen: highways highway, the medium road major, small roads, alleys and gravel small) ({string.Join("; ", bad)})");
+        }
+
+        /// <summary>PB-ribbon and PB-lot (T356) as tables. PB-ribbon: the road surface is an unsaturated warm gray, far from every trail ink
+        /// (no road in a trail color) and lighter than the black ink; the casing and center line are pale; a small road is narrower than a major
+        /// road, a highway wider. PB-lot: a lot's patch has its spaces' area, lies along its road, keeps off the road's edge and links to it.</summary>
+        private static void RibbonTables(Action<bool, string, string> check)
+        {
+            float3 ink = PanoramaPasses.RoadInk;
+            float sat = (math.cmax(ink) - math.cmin(ink)) / math.cmax(ink);
+            float nearest = float.MaxValue;
+            for (int c = 1; c <= 5; c++)
+                nearest = math.min(nearest, math.distance(ink, PanoramaPasses.TrailInk(c)));
+            float lum = math.dot(ink, new float3(0.2126f, 0.7152f, 0.0722f));
+            check(sat < 0.2f && nearest > 90f && lum > 90f && lum < 200f, "PB-ribbon",
+                $"the road surface {ink} is a warm gray (saturation {sat:F2} under 0.2), at least 90 from every trail ink ({nearest:F0}), luma {lum:F0} between the black ink and the snow");
+            check(math.cmin(PanoramaPasses.RoadCasing) > 230f && math.cmin(PanoramaPasses.RoadCenter) > 210f, "PB-ribbon", "the casing and the highway center line are pale");
+            check(PanoramaPasses.RoadSmallShare < 1f && PanoramaPasses.RoadHighwayPx > 0f && PanoramaPasses.RoadCenterShare < 0.5f, "PB-ribbon",
+                "a small road is narrower than a major road, a highway wider, its center line under half its width");
+            // PB-lot: a straight road along x (z = 0, 10 m wide), a 120-space lot whose point lies 10 m off it
+            HFloats road = HFloats.New();
+            road.Add(2); road.Add(10f); road.Add(PanoramaRoads.KindMajor); road.Add(-1);
+            road.Add(-200f); road.Add(0f); road.Add(0f); road.Add(200f); road.Add(0f); road.Add(0f);
+            PanoramaRoads.Lot lot = PanoramaRoads.LotBox(new float2(5f, 10f), 120, ref road);
+            float area = 4f * lot.HalfL * lot.HalfW, want = 120 * PanoramaRoads.LotM2PerSpace;
+            check(math.abs(area - want) < want * 0.05f, "PB-lot", $"a lot's patch has its spaces' area ({area:F0} m2, want {want:F0})");
+            check(math.abs(lot.U.y) < 1e-3f && lot.HalfL >= lot.HalfW, "PB-lot", "a lot lies along its road (the long side)");
+            check(lot.C.y - lot.HalfW >= 5f + PanoramaRoads.LotGapM - 0.01f && lot.C.y > 0f, "PB-lot", $"a lot keeps off the road's edge on its own side (near edge at {lot.C.y - lot.HalfW:F1} m)");
+            check(lot.HasLink == 1 && math.abs(lot.Join.y) < 5f && math.abs(lot.Edge.y - (lot.C.y - lot.HalfW)) < 0.01f, "PB-lot", "a lot links to its road");
+            HFloats hw = HFloats.New();
+            hw.Add(2); hw.Add(16f); hw.Add(PanoramaRoads.KindHighway); hw.Add(-1);
+            hw.Add(-200f); hw.Add(0f); hw.Add(0f); hw.Add(200f); hw.Add(0f); hw.Add(0f);
+            check(PanoramaRoads.LotBox(new float2(5f, 10f), 120, ref hw).HasLink == 0, "PB-lot", "a lot never links to a highway");
+        }
+
+        /// <summary>PB-names (T356, the painted map's rule; slot 7 Corwen: 11 boxed tags over the base): at most PanoramaRoads.NamesPoster road
+        /// names, at most TagsMax highway tags, at most one access name, and no road name or tag but the access road's over the base village
+        /// cluster (PanoramaRoads.BaseCluster around the base spot), on every poster.</summary>
+        public static void NameCapChecks(Scene scene, Result r, string tag, Action<bool, string, string> check, Action<string> info)
+        {
+            const int S = PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.PlacedStride;
+            int names = 0, tags = 0, access = 0, inBase = 0;
+            var why = new List<string>();
+            float4 cl = default;
+            bool hasCl = false;
+            for (int i = 0; i + 4 < r.Spots.Count; i += 5)
+                if ((int)r.Spots.Get(i) == PanoramaPasses.SpotBase && PanoramaRoads.BaseCluster(ref r.Lines, new float2(r.Spots.Get(i + 1), r.Spots.Get(i + 2)), out float4 u))
+                {
+                    float sx = r.W / (float)TrailMapRules.MapUnits, sy = r.PaintH / (float)TrailMapRules.MapUnits;
+                    cl = new float4(u.x * sx, u.y * sy, u.z * sx, u.w * sy);
+                    hasCl = true;
+                }
+            for (int k = 0; k + S - 1 < r.Placements.Count; k += S)
+            {
+                int kind = (int)r.Placements.Get(k), index = (int)r.Placements.Get(k + 1);
+                bool isTag = kind == PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.KindTag;
+                if (!isTag && kind != PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.KindRoad)
+                    continue;
+                names++;
+                if (isTag) tags++;
+                bool acc = PanoramaRoads.LineKind(index) == PanoramaRoads.KindAccess;
+                if (acc) access++;
+                if (!hasCl || acc)
+                    continue;
+                bool over = false;
+                if (isTag)
+                {
+                    float2 c = new float2(r.Placements.Get(k + 2), r.Placements.Get(k + 3));
+                    float hw = r.Placements.Get(k + 4) * 0.5f, hh = r.Placements.Get(k + 5) * 0.5f;
+                    over = c.x + hw > cl.x && c.x - hw < cl.z && c.y + hh > cl.y && c.y - hh < cl.w;
+                }
+                else
+                    for (float t = 0f; t <= r.Placements.Get(k + 7) && !over; t += 3f)
+                    {
+                        float2 p = r.Work.PathPoint(k, t, out _);
+                        over = p.x > cl.x && p.x < cl.z && p.y > cl.y && p.y < cl.w;
+                    }
+                if (over)
+                {
+                    inBase++;
+                    why.Add(NameOf(scene, index));
+                }
+            }
+            info($"PB-names {tag}: {names} road name(s) ({tags} tag(s), {access} access), dropped {r.RoadsDropped}; base cluster " +
+                 (hasCl ? $"{cl.x:F0},{cl.y:F0} - {cl.z:F0},{cl.w:F0}" : "none"));
+            check(names <= PanoramaRoads.NamesPoster && names - access <= PanoramaRoads.NamesPoster - 1 && tags <= PanoramaRoads.TagsMax && access <= 1, "PB-names",
+                $"{tag}: at most {PanoramaRoads.NamesPoster} road names ({names}), {PanoramaRoads.NamesPoster - 1} besides the access road ({names - access}), " +
+                $"{PanoramaRoads.TagsMax} highway tag ({tags}), one access name ({access})");
+            check(inBase == 0, "PB-names", $"{tag}: no road name or tag but the access road's over the base village ({inBase}{(why.Count > 0 ? ": " + string.Join(", ", why) : "")})");
         }
 
         /// <summary>PT-5..PT-8: the scene's poster, no-label poster and screen picture, rendered and checked; the PNGs go to outDir.</summary>

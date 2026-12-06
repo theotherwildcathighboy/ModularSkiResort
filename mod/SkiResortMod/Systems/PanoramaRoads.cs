@@ -3,7 +3,7 @@
 // set along a curve. Pure code over the PanoramaPasses buffer interfaces (Unity.Mathematics only, no allocation, no exceptions), so the
 // game's Burst snapshot job (PanoramaSystem.SnapshotJob), the passes (PanoramaPasses) and the host (tests/PanoramaBatch) run the same rules.
 // Road records (RoadPts, and the snapshot's candidates): n, width m, kind, name, then n x (x, y, z) world points.
-//   kind: KindSmall (a small road near the resort: painted, never named), KindMajor (speed limit RoadMajorMps and up), KindHighway
+//   kind (KindOf, T356): KindSmall (a small road, alley or lane near the resort: painted, never named), KindMajor (speed limit MajorMps and up), KindHighway
 //   (highway rules), KindAccess (a small road on the shortest net path from the base to the nearest major road: painted and named).
 //   name: the index of the road's aggregate in the snapshot's name table (PanoramaSystem.RoadNameOf), -1 = none.
 // Selection (SelectRoads): every major road and highway in the snapshot box; every small road edge within NearM of a resort anchor (a lift
@@ -20,12 +20,28 @@ namespace SkiResortMod.Systems
         /// <summary>Floats before a record's points: n, width, kind, name.</summary>
         public const int Head = 4;
         public const int KindSmall = 0, KindMajor = 1, KindHighway = 2, KindAccess = 3;
+        /// <summary>T356: a road without highway rules is a major road from MajorMps (m/s) up. The game's RoadData.m_SpeedLimit is the
+        /// prefab value / 3.6 (decompile 1.7.0f1 Game.Prefabs/NetInitializeSystem.cs:2018); the test slot 7 capture on Corwen reads: highways
+        /// 44.44-66.67, Medium Road 27.78, Small Road 22.22, Alley, Alley Oneway and Gravel Road 16.67. So MajorMps sits between the small and the
+        /// medium road: medium roads and up are major (named, painted at any distance); small roads, alleys and gravel lanes are small (painted
+        /// within NearM of the resort, never named unless they carry the access road). The prefab has no road class field to key on instead
+        /// (RoadPrefab: m_SpeedLimit, m_HighwayRules, m_ZoneBlock, m_TrafficLights; Game.Prefabs.RoadFlags: UseHighwayRules is the only class bit).
+        /// The old rule (15.2 m/s, "55 km/h") made every alley a major road: 0 small roads of 442 in slot 7.</summary>
+        public const float MajorMps = 25f;
+
+        /// <summary>T356: a road edge's kind from its prefab's RoadData: highway rules first, then the speed band (MajorMps).</summary>
+        public static int KindOf(bool highwayRules, float speedMps) =>
+            highwayRules ? KindHighway : speedMps >= MajorMps ? KindMajor : KindSmall;
         /// <summary>A small road within NearM (m) of a resort anchor is painted.</summary>
         public const float NearM = 250f;
         /// <summary>The access search reads small roads within AccessReachM (m) of the base anchor (the snapshot skips farther ones).</summary>
         public const float AccessReachM = 2500f;
-        /// <summary>Two edge ends closer than JoinM (m, plan) share a node (the game's edges end exactly on their node).</summary>
+        /// <summary>Two edge ends closer than JoinM (m, plan) join one named road into one record (most of the game's edges end on their node; T356: not all, AccessJoinM).</summary>
         public const float JoinM = 0.75f;
+        /// <summary>T356: the access search joins two edges whose ends lie within AccessJoinM (m). The game's edge curves do not always end on
+        /// their node: in the slot 7 Corwen capture 627 of 884 edge ends meet another end within 0.75 m, 216 more within 0.75-20 m (a side street's
+        /// curve starts 8-12 m from the through road's node).</summary>
+        public const float AccessJoinM = 12f;
         /// <summary>The snapshot's candidate list holds at most this many floats (about 1.6 MB of Temp memory in the job).</summary>
         public const int CandMaxFloats = 400000;
         /// <summary>The base anchor is a lodge within BaseLodgeM (m) of the lift bases' center, else the lift base nearest that center.</summary>
@@ -168,9 +184,9 @@ namespace SkiResortMod.Systems
         private static float2 EndPt<TF>(ref TF cand, int at, bool last) where TF : struct, PanoramaPasses.IFloats =>
             PlanPt(ref cand, at, last ? Count(ref cand, at) - 1 : 0);
 
-        private static bool Joins<TF>(ref TF cand, int a, int b) where TF : struct, PanoramaPasses.IFloats
+        private static bool Joins<TF>(ref TF cand, int a, int b, float tol) where TF : struct, PanoramaPasses.IFloats
         {
-            float j = JoinM * JoinM;
+            float j = tol * tol;
             for (int ea = 0; ea < 2; ea++)
                 for (int eb = 0; eb < 2; eb++)
                     if (math.distancesq(EndPt(ref cand, a, ea == 1), EndPt(ref cand, b, eb == 1)) < j)
@@ -209,12 +225,23 @@ namespace SkiResortMod.Systems
                 float bestD = float.MaxValue;
                 for (int i = 0; i < e; i++)
                 {
+                    // T356: never from a highway (no lodge opens onto one; slot 7 Corwen's base sits beside an interchange)
+                    if ((int)cand.Get((int)work.Get(i * WorkStride) + 2) == KindHighway)
+                        continue;
                     float d = EdgeDist(ref cand, (int)work.Get(i * WorkStride), baseAt);
                     if (d < bestD)
                     {
                         bestD = d;
                         src = i;
                     }
+                }
+                if (src >= 0 && (int)cand.Get((int)work.Get(src * WorkStride) + 2) == KindMajor && bestD < NearM)
+                {
+                    // T356: the base opens onto a major road: that road (every edge of its name) is the access road, named first
+                    int name = (int)cand.Get((int)work.Get(src * WorkStride) + 3);
+                    for (int i = 0; i < e; i++)
+                        if (i == src || name >= 0 && (int)work.Get(i * WorkStride + 4) == KindMajor && (int)cand.Get((int)work.Get(i * WorkStride) + 3) == name)
+                            work.Set(i * WorkStride + 4, KindAccess);
                 }
                 if (src >= 0 && (int)cand.Get((int)work.Get(src * WorkStride) + 2) == KindSmall && bestD < NearM)
                 {
@@ -245,7 +272,7 @@ namespace SkiResortMod.Systems
                         {
                             if (work.Get(i * WorkStride + 3) == 2f || next >= work.Get(i * WorkStride + 1))
                                 continue;
-                            if (!Joins(ref cand, cat, (int)work.Get(i * WorkStride)))
+                            if (!Joins(ref cand, cat, (int)work.Get(i * WorkStride), AccessJoinM))
                                 continue;
                             work.Set(i * WorkStride + 1, next);
                             work.Set(i * WorkStride + 2, cur);
@@ -254,6 +281,15 @@ namespace SkiResortMod.Systems
                     }
                     for (int i = found >= 0 ? (int)work.Get(found * WorkStride + 2) : -1, guard = 0; i >= 0 && guard < e; i = (int)work.Get(i * WorkStride + 2), guard++)
                         work.Set(i * WorkStride + 4, KindAccess);
+                    if (found < 0)
+                    {
+                        // T356: no chain of road edges reaches a bigger road (the box ends, or a path or a road with no RoadData lies between:
+                        // slot 7 Corwen): the base's own street (the nearest edge and every small edge of its name) is the access road
+                        int name = (int)cand.Get((int)work.Get(src * WorkStride) + 3);
+                        for (int i = 0; i < e; i++)
+                            if (i == src || name >= 0 && (int)cand.Get((int)work.Get(i * WorkStride) + 2) == KindSmall && (int)cand.Get((int)work.Get(i * WorkStride) + 3) == name)
+                                work.Set(i * WorkStride + 4, KindAccess);
+                    }
                 }
             }
             // written: access, small, then the major roads and highways in distance bands from the base (or the anchors)
@@ -430,6 +466,194 @@ namespace SkiResortMod.Systems
             float a = PanoramaRules.Hash01(seed * 7919u + (uint)i * 104729u + 17u) * 2f - 1f;
             float b = PanoramaRules.Hash01(seed * 6151u + (uint)i * 7727u + 3u) * 2f - 1f;
             return new float2(a * SketchTurnDeg, b * SketchShiftEm);
+        }
+
+        // ---- T356: few road names (the painted map's rule) --------------------------------------------------------------------------------
+
+        /// <summary>T356: a painted map names few roads. The poster names the access road and at most NamesPoster - 1 more; the panel the access
+        /// road only (NamesPanel), one more at 2160 (NamesPanelLarge). At most TagsMax boxed highway tags per map (the highway's class, never the
+        /// name's "Highway"). Road names are placed last, so they drop before badges, trail names and lift names.</summary>
+        public const int NamesPoster = 3, NamesPanel = 1, NamesPanelLarge = 2, TagsMax = 1;
+        /// <summary>The order a road kind's names are tried in (lower first): the access road, a highway, a major road; -1 = never named.</summary>
+        public static int NameClass(int kind) => kind == KindAccess ? 0 : kind == KindHighway ? 1 : kind == KindMajor ? 2 : -1;
+
+        /// <summary>T356: the named roads of an overlay (OvLines records: kind, index, n, n x (x, y, flags); LineRoad index = LineIndex) in the
+        /// order their names are tried, into <paramref name="order"/> as (line index, visible length) pairs: by NameClass, then by the visible
+        /// length (the sum over the road's records of the segments with both ends visible, x and y scaled by sx, sy), then by first appearance.</summary>
+        public static void RankNames<TF>(ref TF lines, float sx, float sy, ref TF order) where TF : struct, PanoramaPasses.IFloats
+        {
+            order.Clear();
+            for (int at = 0; at + 2 < lines.Count; at += 3 + 3 * (int)lines.Get(at + 2))
+            {
+                if ((int)lines.Get(at) != PanoramaPasses.LineRoad)
+                    continue;
+                int index = (int)lines.Get(at + 1), n = (int)lines.Get(at + 2);
+                if (NameClass(LineKind(index)) < 0)
+                    continue;
+                float len = 0f;
+                for (int i = 0; i + 1 < n; i++)
+                {
+                    int o = at + 3 + 3 * i;
+                    if (((int)lines.Get(o + 2) & PanoramaPasses.FlagVisible) == 0 || ((int)lines.Get(o + 5) & PanoramaPasses.FlagVisible) == 0)
+                        continue;
+                    len += math.length(new float2((lines.Get(o + 3) - lines.Get(o)) * sx, (lines.Get(o + 4) - lines.Get(o + 1)) * sy));
+                }
+                int k = 0;
+                while (k < order.Count && (int)order.Get(k) != index)
+                    k += 2;
+                if (k < order.Count)
+                {
+                    order.Set(k + 1, order.Get(k + 1) + len);
+                    continue;
+                }
+                order.Add(index);
+                order.Add(len);
+            }
+            // insertion sort, stable: class, then the longer visible road first
+            for (int i = 2; i < order.Count; i += 2)
+            {
+                float ix = order.Get(i), il = order.Get(i + 1);
+                int j = i - 2;
+                while (j >= 0 && NameBefore((int)ix, il, (int)order.Get(j), order.Get(j + 1)))
+                {
+                    order.Set(j + 2, order.Get(j));
+                    order.Set(j + 3, order.Get(j + 1));
+                    j -= 2;
+                }
+                order.Set(j + 2, ix);
+                order.Set(j + 3, il);
+            }
+        }
+
+        private static bool NameBefore(int a, float la, int b, float lb)
+        {
+            int ca = NameClass(LineKind(a)), cb = NameClass(LineKind(b));
+            return ca != cb ? ca < cb : la > lb;
+        }
+
+        /// <summary>T356: the base village cluster (map units): the visible building boxes (LineBox) whose center lies within ClusterSeedU of
+        /// the base point, grown by every box within ClusterGapU of the union, the union padded by ClusterPadU. No road name but the access
+        /// road's may touch it (the slot 7 Corwen base under 11 tags). False when no box is near the base. Twin: trailMapRules panoBaseCluster.</summary>
+        public static bool BaseCluster<TF>(ref TF lines, float2 basePt, out float4 box) where TF : struct, PanoramaPasses.IFloats
+        {
+            box = new float4(float.MaxValue, float.MaxValue, float.MinValue, float.MinValue);
+            bool any = false;
+            for (int at = 0; at + 2 < lines.Count; at += 3 + 3 * (int)lines.Get(at + 2))
+            {
+                if (!IsBox(ref lines, at, out float4 b))
+                    continue;
+                if (math.distance((b.xy + b.zw) * 0.5f, basePt) <= ClusterSeedU)
+                {
+                    box = new float4(math.min(box.xy, b.xy), math.max(box.zw, b.zw));
+                    any = true;
+                }
+            }
+            if (!any)
+                return false;
+            for (int round = 0; round < 8; round++)
+            {
+                bool grew = false;
+                for (int at = 0; at + 2 < lines.Count; at += 3 + 3 * (int)lines.Get(at + 2))
+                {
+                    if (!IsBox(ref lines, at, out float4 b))
+                        continue;
+                    bool inside = b.x >= box.x && b.y >= box.y && b.z <= box.z && b.w <= box.w;
+                    float gx = math.max(0f, math.max(box.x - b.z, b.x - box.z)), gy = math.max(0f, math.max(box.y - b.w, b.y - box.w));
+                    if (inside || math.max(gx, gy) > ClusterGapU)
+                        continue;
+                    box = new float4(math.min(box.xy, b.xy), math.max(box.zw, b.zw));
+                    grew = true;
+                }
+                if (!grew)
+                    break;
+            }
+            box += new float4(-ClusterPadU, -ClusterPadU, ClusterPadU, ClusterPadU);
+            return true;
+        }
+
+        /// <summary>The cluster rule's distances in map units (0..1000 over the painting; about 4 poster px per unit).</summary>
+        public const float ClusterSeedU = 40f, ClusterGapU = 12f, ClusterPadU = 4f;
+
+        private static bool IsBox<TF>(ref TF lines, int at, out float4 b) where TF : struct, PanoramaPasses.IFloats
+        {
+            b = default;
+            if ((int)lines.Get(at) != PanoramaPasses.LineBox || (int)lines.Get(at + 2) < 4 || ((int)lines.Get(at + 5) & PanoramaPasses.FlagVisible) == 0)
+                return false;
+            float2 p0 = new float2(lines.Get(at + 3), lines.Get(at + 4)), p2 = new float2(lines.Get(at + 9), lines.Get(at + 10));
+            b = new float4(math.min(p0, p2), math.max(p0, p2));
+            return true;
+        }
+
+        // ---- T356: painted parking lots -----------------------------------------------------------------------------------------------------
+
+        /// <summary>T356: a lot's paved patch in plan (m): center, long axis (unit), half length and half width, and its link to the road
+        /// (HasLink: the patch's edge point nearest the road and the road point).</summary>
+        public struct Lot
+        {
+            public float2 C, U;
+            public float HalfL, HalfW;
+            public float2 Edge, Join;
+            public int HasLink;
+        }
+
+        /// <summary>The lot's size from its car spaces when the game gives no outline: LotM2PerSpace (a stall plus half its aisle) per space,
+        /// LotAspect long to wide, at least LotMinM on a side. A road within LotRoadM sets the long axis (along the road) and the side; the
+        /// patch keeps LotGapM off the road's edge and a LotLinkM wide paved link joins it. Stall rows: LotStallM deep, LotStallPitchM apart.</summary>
+        public const float LotM2PerSpace = 25f, LotAspect = 1.6f, LotMinM = 14f, LotRoadM = 140f, LotGapM = 4f, LotLinkM = 7f;
+        public const float LotStallM = 5f, LotStallPitchM = 2.6f;
+        public const int LotTickMax = 60;
+
+        /// <summary>T356: the patch of a lot of <paramref name="spaces"/> car spaces at <paramref name="p"/> (the places record's point: the lot
+        /// building's position, else its lanes' centroid), set by the nearest road of <paramref name="roads"/> (PanoramaRoads records).</summary>
+        public static Lot LotBox<TF>(float2 p, int spaces, ref TF roads) where TF : struct, PanoramaPasses.IFloats
+        {
+            float area = math.max(1, spaces) * LotM2PerSpace;
+            float len = math.max(LotMinM, math.sqrt(area * LotAspect)), wid = math.max(LotMinM, area / len);
+            var lot = new Lot { C = p, U = new float2(1f, 0f), HalfL = len * 0.5f, HalfW = wid * 0.5f };
+            float best = LotRoadM * LotRoadM, roadW = 0f;
+            float2 q = p, dir = new float2(1f, 0f);
+            bool found = false;
+            for (int at = 0; at + Head <= roads.Count; at = Next(ref roads, at))
+            {
+                int n = Count(ref roads, at);
+                if ((int)roads.Get(at + 2) == KindHighway)
+                    continue;   // a lot never opens onto a highway (highway rules: no driveways)
+                for (int i = 0; i + 1 < n; i++)
+                {
+                    float2 a = PlanPt(ref roads, at, i), b = PlanPt(ref roads, at, i + 1), d = b - a;
+                    float l2 = math.lengthsq(d);
+                    if (l2 < 1e-4f)
+                        continue;
+                    float t = math.saturate(math.dot(p - a, d) / l2);
+                    float2 c = a + d * t;
+                    float dd = math.distancesq(c, p);
+                    if (dd < best)
+                    {
+                        best = dd;
+                        q = c;
+                        dir = d / math.sqrt(l2);
+                        roadW = roads.Get(at + 1);
+                        found = true;
+                    }
+                }
+            }
+            if (!found)
+                return lot;
+            lot.U = dir;
+            float2 nrm = new float2(-dir.y, dir.x);
+            float side = math.dot(p - q, nrm);
+            if (side < 0f)
+            {
+                nrm = -nrm;
+                side = -side;
+            }
+            float need = roadW * 0.5f + LotGapM + lot.HalfW;
+            if (side < need)
+                lot.C = q + nrm * need + dir * math.dot(p - q, dir);
+            lot.Edge = lot.C - nrm * lot.HalfW;
+            lot.Join = q + dir * math.dot(lot.Edge - q, dir) + nrm * (roadW * 0.25f);
+            lot.HasLink = 1;
+            return lot;
         }
     }
 }
