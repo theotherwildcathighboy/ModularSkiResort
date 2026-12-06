@@ -59,13 +59,13 @@ function tileValue(v: HubView, row: ResortRow, l: ResortLive | null, unlinked: b
       return !unlinked && l && l.attraction >= 0 ? numArgEl(l.attraction) : DASH;
     case "runs": {
       if (unlinked) return numArgEl(row.runs);
-      // Contract 92 (r15): open now / all; a trail a hazard or the player's Close keeps shut is not open
+      // Contract 89 (r15): open now / all; a trail a hazard or the player's Close keeps shut is not open
       const rt = runsTile(row, l);
       return rt ? <LocalizedFraction value={rt.open} total={rt.total} unit={Unit.Integer} /> : DASH;
     }
     case "lifts": {
       if (unlinked) return numArgEl(row.liftRows);
-      // Open / drawn: every line counts, unfinished ones included; a complete lift that takes no riders now is not open (contract 92).
+      // Open / drawn: every line counts, unfinished ones included; a complete lift that takes no riders now is not open (contract 89).
       const lt = liftsTile(row, l);
       return lt ? <LocalizedFraction value={lt.open} total={lt.drawn} unit={Unit.Integer} /> : DASH;
     }

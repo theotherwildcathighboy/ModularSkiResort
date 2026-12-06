@@ -1633,7 +1633,7 @@ export function liftMark(status: number): { ring: boolean; tone: LiftTone } {
 export function liftsTile(row: ResortRow, live: ResortLive | null): { built: number; drawn: number; open: number; closed: number } | null {
   if (!live || !(live.liftsComplete >= 0)) return null;
   const drawn = Math.max(row.liftRows | 0, live.liftsComplete);
-  // Contract 92 (r15, slot 9 note): a complete lift that takes no riders now (a storm hold, debris, a blocked top, the player's Close, no
+  // Contract 89 (r15, slot 9 note): a complete lift that takes no riders now (a storm hold, debris, a blocked top, the player's Close, no
   // open run) is not open. The tile shows open / drawn; the tip names the closed count.
   const closed = Math.min(live.liftsComplete, Math.max(0, live.liftsClosed | 0));
   return { built: live.liftsComplete, drawn, open: live.liftsComplete - closed, closed };
@@ -1649,7 +1649,7 @@ export function liftsPoweredTip(row: ResortRow, live: ResortLive | null): number
   return live.liftsCounted;
 }
 
-/** Contract 92 (r15): the Trails tile, open trails out of all. A trail open by its snow that a hazard or the player's Close keeps shut is
+/** Contract 89 (r15): the Trails tile, open trails out of all. A trail open by its snow that a hazard or the player's Close keeps shut is
  *  not open (runsClosed). Null while runsOpen is unknown (-1). */
 export function runsTile(row: ResortRow, live: ResortLive | null): { open: number; total: number; closed: number } | null {
   if (!live || !(live.runsOpen >= 0)) return null;

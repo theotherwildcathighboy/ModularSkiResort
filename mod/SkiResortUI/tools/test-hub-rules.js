@@ -2513,7 +2513,7 @@ function run(srcDir) {
         [/Storm = 6 \}/.test(hubRulesCs) && BIND.LIFT_CLOSED_WHY.Storm === 6, why(BIND.LIFT_CLOSED_WHY.Storm), why(BIND.LIFT_CLOSED_WHY.Debris), why(BIND.LIFT_CLOSED_WHY.NoTrail),
           why(BIND.LIFT_CLOSED_WHY.Player), why(BIND.LIFT_CLOSED_WHY.None), ridersTsx.includes("liftWhyIndex(c.closedWhy)") && ridersTsx.includes("LIFT_WHY_WORDS.map(")],
         [true, "Closed: storm", "Closed: avalanche debris", "Closed: no open trail", null, null, true]);
-      // r15 (slot 9 note, contract 92): closures count. The Trails and Lifts tiles subtract them, a Running row reads Storm / Debris /
+      // r15 (slot 9 note, contract 89): closures count. The Trails and Lifts tiles subtract them, a Running row reads Storm / Debris /
       // Closed, the Today card reads a hazard-closed lift as closed (never "All running"), and a hazard-closed trail's tip never says "Open".
       const W = (cw) => R.liftRowShown(BIND.LIFT_STATUS.Running, cw);
       eq("T-haz.6 the tiles: open = open - closed (clamped), the closed count for the tip; unknown -> null",
@@ -2585,9 +2585,9 @@ function run(srcDir) {
       [seatsTsx.includes("seatBarParts(r.inside, r.seats)"), seatsTsx.includes("HUB_FMT.seatsOf"), /opacity/.test(seatsTsx), seatsTsx.includes("hubTriggers.focusBuilding(r.lodge)")],
       [true, true, false, true]);
     const seatsCs = fs.readFileSync(path.join(csDir, "Systems", "SeatRules.cs"), "utf8");
-    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 92, 89-91 held by parallel rounds)",
+    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89)",
       [/MonthFrames = 262144\.0/.test(seatsCs), BIND.HUB_CONTRACT, new RegExp("HubContract = " + BIND.HUB_CONTRACT + ";").test(fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.cs"), "utf8"))],
-      [true, 92, true]);
+      [true, 89, true]);
     // 1.1 T351b: the harness scenarios of the lunch break: a roadless linked row, a roadless unlinked row, the break off (header tip), the Today row
     const lunchSc = (n) => sc["Ash Flat (runs, lifts, problems), " + n];
     eq("T-seats.15 harness (T351b): roadless linked and roadless unlinked rows exist in the scenarios; the lunch off scenario turns every row off and has no lunches",

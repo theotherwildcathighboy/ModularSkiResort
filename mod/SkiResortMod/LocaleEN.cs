@@ -815,7 +815,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.PROBLEM_GROUP[LiftNoPower]", "No power: {NAMES}" },
                 { "SkiResort.Hub.PROBLEM_GROUP[LiftSectionMissing]", "Section missing: {NAMES}" },
                 { "SkiResort.Hub.TILE_TIP_POWERED", "Running with power: {N}" },
-                { "SkiResort.Hub.TILE_TIP_CLOSED", "Closed now: {N}" },   // r15 (contract 92): the Trails and Lifts tiles' closed count
+                { "SkiResort.Hub.TILE_TIP_CLOSED", "Closed now: {N}" },   // r15 (contract 89): the Trails and Lifts tiles' closed count
                 { "SkiResort.Hub.TILE_TIP_MONEY_EXACT", "Exact amount: {AMOUNT}" },
                 { "SkiResort.Hub.PAGE_POSITION", "{N} / {COUNT}" },
                 { "SkiResort.Hub.PAGE_PREV", "Previous page" },

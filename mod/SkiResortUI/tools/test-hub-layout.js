@@ -908,7 +908,7 @@ const T354C = [];
   }
 }
 
-// r15 hazfix (contract 92, slot 9 note): closures count. The tile row (Trails 3 / 5 and Lifts 0 / 3, each tip with "Closed now"), the Lifts
+// r15 hazfix (contract 89, slot 9 note): closures count. The tile row (Trails 3 / 5 and Lifts 0 / 3, each tip with "Closed now"), the Lifts
 // list with a Storm and a Debris row, the Today card ("Some closed"), the tip of a trail a hazard keeps shut ("Snow:", not "Open:").
 // 1080, 2160 and 720. `--list=r15hz` picks this list.
 const R15HZ = [];
