@@ -167,6 +167,8 @@ namespace PanoramaBatch
             }
             foreach (BuildingIn b in s.Buildings)
                 w.Buildings.Add(new PanoBuilding { X = b.X, Z = b.Z, W = b.W, D = b.D, H = b.H, AngleDeg = b.AngleDeg, Lodge = b.Kind == "lodge" ? 1 : 0 });
+            foreach (float v in s.Places)   // T353b: the hub's world places (extras.json places[])
+                w.Places.Add(v);
             foreach (RoadIn rd in s.Roads)
             {
                 // the snapshot's record (PanoramaSystem.SnapshotJob after PanoramaRoads.SelectRoads; Scene.SelectRoads): n, width, kind, name,

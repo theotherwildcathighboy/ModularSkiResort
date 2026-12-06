@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 84;
+export const HUB_CONTRACT = 85;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -455,6 +455,28 @@ export interface TrailMapPanoSpot {
   visible: boolean;
 }
 
+/** Contract 85 (T353b): a place's fact bits (C# PanoramaPlaces.Fact*). One icon each, the bit order is the icon order (low bit first);
+ *  Paid is never an icon of its own: it turns a P badge into P$. Parking is its own badge row. */
+export const TRAIL_MAP_FACT = { Tickets: 1, Food: 2, School: 4, FirstAid: 8, Restroom: 16, Lodging: 32, Medical: 64, Bus: 128, Train: 256, Parking: 512, Paid: 1024 } as const;
+/** Contract 85: a place row's kind (C# PanoramaPlaces.Kind*): the lowest member kind (Resort when any member is ours), Parking for a P badge. */
+export const TRAIL_MAP_PLACE_KIND = { Resort: 0, Vanilla: 1, Transit: 2, Parking: 3 } as const;
+/** Contract 85: a place row's priority (C# PanoramaPlaces.Rank*). The rows arrive sorted by it; caps cut from the end per kind. */
+export const TRAIL_MAP_PLACE_RANK = { Base: 0, ParkingTop: 1, Food: 2, FirstAid: 3, Transit: 4, LodgingMedical: 5, ParkingOther: 6, Other: 7 } as const;
+
+/** Contract 85 (T353b): one merged row of places (C# PanoramaPlaces rows, docs research 1.1 T353B-PLACES-CONTRACT section 4). x, y in the
+ *  map's units (Plan: the box, y down from the north edge; panel: over the image), the anchor = the member highest on the picture; facts =
+ *  TRAIL_MAP_FACT bits; spaces = car spaces (a P badge only); members = places merged into it; kind = TRAIL_MAP_PLACE_KIND; rank =
+ *  TRAIL_MAP_PLACE_RANK. */
+export interface TrailMapPlace {
+  x: number;
+  y: number;
+  facts: number;
+  spaces: number;
+  members: number;
+  kind: number;
+  rank: number;
+}
+
 /** Contract 73: one spot height on the trail map, its point in map units and its height (m, the game's height). C# sends at most 3
  *  (TrailMapRules.SpotCap), apart: the summit in the box, the lowest lift base, the lift tops highest first. */
 export interface TrailMapSpot {
@@ -502,6 +524,13 @@ export interface TrailMapState {
   baseM: number;
   panoLines: TrailMapPanoLine[];
   panoSpots: TrailMapPanoSpot[];
+  /** Contract 85 (T353b): the Plan's place rows (merged in C# at PanoramaPlaces.PlanMergeUnits, priority order). */
+  places: TrailMapPlace[];
+  /** Contract 85: the shown panorama's visible place rows (merged at PanoramaPlaces.PanelMergeUnits), empty without a shown build. */
+  panoPlaces: TrailMapPlace[];
+  /** Contract 85: the area's car spaces in lots and garages (each lane once), and on the street; 0 = none. */
+  lotSpaces: number;
+  streetSpaces: number;
   /** Contract 81 (1.1 T346): the last "Save as picture" of this load (TRAIL_MAP_EXPORT), the saved file's name ("" until one is saved),
    *  and why it failed (TRAIL_MAP_EXPORT_FAIL). */
   exportState: number;
@@ -1945,7 +1974,7 @@ export const FALLBACK = {
   snowCard: { shown: false, report: UNKNOWN_SNOW_REPORT } as SnowCardState,
   liftRiders: { ready: false, sign: { index: 0, version: 0 }, lifts: [], open: { index: 0, version: 0 }, riders: [], more: 0 } as LiftRidersState,
   convert: { phase: 0, open: false, runs: 0, done: 0, total: 0, corridors: 0, networks: 0, bowls: 0, lost: 0, trails: 0, refund: 0, bandsKept: 0, featuresDropped: 0, backupFailed: false, backupName: "", undone: false, trailsLost: 0, refused: false, rows: [], more: 0 } as ConvertState,
-  trailMap: { open: false, ready: false, minX: 0, minZ: 0, sizeM: 0, grid: 48, shade: "", relief: "", reliefMinX: 0, reliefMinZ: 0, reliefSizeM: 0, reliefLayers: 0, view: 0, pano: "", panoState: 0, panoAzDeg: 0, panoLines: [], panoSpots: [], exportState: 0, exportFile: "", exportFail: 0, trails: [], lifts: [], spots: [], more: 0, summitM: -1, baseM: -1 } as TrailMapState,
+  trailMap: { open: false, ready: false, minX: 0, minZ: 0, sizeM: 0, grid: 48, shade: "", relief: "", reliefMinX: 0, reliefMinZ: 0, reliefSizeM: 0, reliefLayers: 0, view: 0, pano: "", panoState: 0, panoAzDeg: 0, panoLines: [], panoSpots: [], places: [], panoPlaces: [], lotSpaces: 0, streetSpaces: 0, exportState: 0, exportFile: "", exportFail: 0, trails: [], lifts: [], spots: [], more: 0, summitM: -1, baseM: -1 } as TrailMapState,
   skiDay: { ready: false, areas: [] } as SkiDayState,
   residentSkiers: { known: false, seasonKnown: false, rows: -1, onSkis: -1, skiedThisSeason: -1, lessonThisSeason: -1, movedUp: -1, grewUp: -1, advancedPlus: -1, localAdvanced: -1 } as ResidentSkiersState,
 } as const;

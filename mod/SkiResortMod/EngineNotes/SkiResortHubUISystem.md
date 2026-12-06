@@ -565,6 +565,13 @@ Appended fields and bindings by contract:
   main thread when a build finishes). Its `band` is the road kind (`PanoramaRoads.Kind*`: 1 major, 2 highway, 3 access road). Kind 3
   is a painted building near the resort (`LineBox`): four corners, no name, band 0. Both carry `Entity.Null`. The fields do not
   change. Every path writes every field.
+- 85 (1.1 T353b, places on the trail map): `TrailMapState` appends four fields. `places` holds the Plan's place rows. `panoPlaces`
+  holds the place rows of the shown panorama (empty without one). `lotSpaces` is the area's lot and garage spaces. `streetSpaces` is
+  its street spaces. A row is `TrailMapPlace` {x, y, facts, spaces, members, kind, rank}, in map units, sorted by rank
+  (`PanoramaPlaces.MergeRows`). `facts` uses the `TRAIL_MAP_FACT` bits. The places are our lodges, school, patrol huts and depot.
+  The census lot groups of 10 or more spaces are places too. So are the vanilla hotels, clinics, restrooms and stops of the places scan.
+  The map signature now holds the grading scheme and the unit setting. A switch with the map open rebuilds the map. Every path
+  writes every field.
 - 76 (1.1 T342, H-A day ledger): two raw value bindings, no trigger. `skiDay` (`SkiDayState` {ready, areas}) is the day ledger of
   every area. `SkiResortDaySystem` keeps it in memory only and never saves it. The day rolls at 05:00. `sinceLoad` marks a day
   that started before the load. `SkiDayArea` counts: sign, sinceLoad, skiers, skiersCapped, levels[4], noLevel[4], missingLevel,

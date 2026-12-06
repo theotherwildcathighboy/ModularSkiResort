@@ -7,6 +7,8 @@
 // - garages of parking halls, by their entrance lane.
 // Boarding-only, bicycle, service and private spaces do not count, nor spaces no car reaches (DUMP "not reachable by car").
 // SkiDaySystem reads the census (TryGetParking, hub row 21). The parking ring reads the lodge positions (CopyLodgePositions).
+// T353b: the trail map reads each area's lot and garage groups and its street total (CopyParkingGroups): every counted lane once per area,
+// grouped by its top owner (a garage by its facility), with the spaces that charge a fee (m_ParkingFee > 0).
 // The rules and the radius's derivation are in SkiParkingRules. In memory only.
 // Only lodges with a road edge whose row takes arrivals count (LodgeSupplyRule.IsRoadLodge, per building). The Hut, the Summit and
 // patrol huts are roadless by design. An off-road A-frame, Chalet or Grand takes no arrivals. The count is per lodge (hub Guests view).
@@ -37,6 +39,25 @@ using NetSearchSystem = Game.Net.SearchSystem;
 
 namespace SkiResortMod.Systems
 {
+    /// <summary>T353b: one counted lane or garage of the census for the trail map's P badges: its area, its group (the lane's top owner for a
+    /// lot or a building's lot, the facility for a garage, Entity.Null for a street lane), where it is, its spaces and those with a fee.
+    /// A lane counts once per area (the census dedupes lanes that lie near two lodges).</summary>
+    public struct ParkingPiece
+    {
+        public Entity Sign, Group;
+        public float2 At;
+        public int Spaces, Paid;
+    }
+
+    /// <summary>T353b: one lot or garage group of an area (ApplyCensus sums the pieces): its spaces, those with a fee, its position (the
+    /// spaces' weighted mean of the pieces' points).</summary>
+    public struct ParkingGroup
+    {
+        public Entity Group;
+        public float2 At;
+        public int Spaces, Paid;
+    }
+
     /// <summary>One lodge's last parking census.</summary>
     public struct LodgeParking
     {
@@ -109,6 +130,11 @@ namespace SkiResortMod.Systems
         private NativeList<LodgeParking> m_Results;
         private NativeList<int> m_LodgeHits;       // lane-tree hits per lodge (the [cost] line's "at most for one lodge")
         private NativeArray<int> m_Stats;          // [0] lane hits, [1] parking buildings in reach (summed over lodges)
+        private NativeList<ParkingPiece> m_Pieces;   // T353b: the counted lanes and garages, once per area
+        private readonly Dictionary<Entity, List<ParkingGroup>> m_Groups = new Dictionary<Entity, List<ParkingGroup>>();
+        private readonly Dictionary<Entity, int> m_StreetSpaces = new Dictionary<Entity, int>();
+        private int m_GroupsRevision;
+        private long m_GroupsHash;
         private JobHandle m_Handle;
         private bool m_InFlight;
         private uint m_JobFrame;
@@ -143,6 +169,20 @@ namespace SkiResortMod.Systems
 
         /// <summary>Moves whenever a lodge's census row changes, appears or goes (the hub's lodgeParking rows follow it).</summary>
         internal int Revision => m_Revision;
+
+        /// <summary>T353b: moves when an area's lot groups or street total changed (the trail map's P badges and key follow it).</summary>
+        internal int GroupsRevision => m_GroupsRevision;
+
+        /// <summary>T353b: the lot and garage groups of <paramref name="sign"/> from the last census (each lane once), and its street spaces.
+        /// Clears <paramref name="into"/>. Main thread, managed copies only.</summary>
+        internal int CopyParkingGroups(Entity sign, List<ParkingGroup> into, out int streetSpaces)
+        {
+            into.Clear();
+            if (m_Groups.TryGetValue(sign, out List<ParkingGroup> list))
+                into.AddRange(list);
+            streetSpaces = m_StreetSpaces.TryGetValue(sign, out int n) ? n : 0;
+            return into.Count;
+        }
 
         /// <summary>The last census of <paramref name="lodge"/> (false: no census for that lodge yet). Main thread,
         /// no job sync, managed data only. SkiDaySystem reads it every pass.</summary>
@@ -268,6 +308,7 @@ namespace SkiResortMod.Systems
             m_Results = new NativeList<LodgeParking>(8, Allocator.Persistent);
             m_LodgeHits = new NativeList<int>(8, Allocator.Persistent);
             m_Stats = new NativeArray<int>(2, Allocator.Persistent);
+            m_Pieces = new NativeList<ParkingPiece>(64, Allocator.Persistent);
 
             // Job reflection data and JIT before the first Schedule (the PrewarmJit precedent). Schedules nothing.
             IJobExtensions.EarlyJobInit<ParkingCensusJob>();
@@ -298,6 +339,7 @@ namespace SkiResortMod.Systems
             if (m_Results.IsCreated) m_Results.Dispose();
             if (m_LodgeHits.IsCreated) m_LodgeHits.Dispose();
             if (m_Stats.IsCreated) m_Stats.Dispose();
+            if (m_Pieces.IsCreated) m_Pieces.Dispose();
             base.OnDestroy();
         }
 
@@ -311,6 +353,11 @@ namespace SkiResortMod.Systems
             {
                 m_Handle.Complete();
                 m_InFlight = false;
+                m_Pieces.Clear();   // T353b: the last city's groups go
+                m_Groups.Clear();
+                m_StreetSpaces.Clear();
+                m_GroupsHash = 0;
+                m_GroupsRevision++;
                 if (m_CensusLog.Count > 0)
                     WriteCensusSummary(UnityEngine.Time.realtimeSinceStartup);
             }
@@ -566,6 +613,7 @@ namespace SkiResortMod.Systems
                 Results = m_Results.AsArray(),
                 LodgeHits = m_LodgeHits.AsArray(),
                 Stats = m_Stats,
+                Pieces = m_Pieces,
                 Frame = frame,
             };
             JobHandle deps = JobHandle.CombineDependencies(Dependency, facilityDeps, treeDeps);
@@ -698,6 +746,61 @@ namespace SkiResortMod.Systems
             }
             if (changed)
                 m_Revision++;
+            ApplyGroups();
+        }
+
+        /// <summary>T353b: the census pieces summed per area and group (each lane once per area: the job dedupes). The groups revision moves
+        /// when any area's groups or street total changed.</summary>
+        private void ApplyGroups()
+        {
+            foreach (var pair in m_Groups)
+                pair.Value.Clear();
+            m_StreetSpaces.Clear();
+            long h = PanoramaPlaces.HashSeed;
+            for (int i = 0; i < m_Pieces.Length; i++)
+            {
+                ParkingPiece p = m_Pieces[i];
+                if (p.Spaces <= 0)
+                    continue;
+                if (p.Group == Entity.Null)
+                {
+                    m_StreetSpaces[p.Sign] = (m_StreetSpaces.TryGetValue(p.Sign, out int n) ? n : 0) + p.Spaces;
+                    continue;
+                }
+                if (!m_Groups.TryGetValue(p.Sign, out List<ParkingGroup> list))
+                    m_Groups[p.Sign] = list = new List<ParkingGroup>(4);
+                int k = list.FindIndex(g => g.Group == p.Group);
+                if (k < 0)
+                {
+                    list.Add(new ParkingGroup { Group = p.Group, At = p.At, Spaces = p.Spaces, Paid = p.Paid });
+                    continue;
+                }
+                ParkingGroup gr = list[k];
+                gr.At = (gr.At * gr.Spaces + p.At * p.Spaces) / (gr.Spaces + p.Spaces);
+                gr.Spaces += p.Spaces;
+                gr.Paid += p.Paid;
+                list[k] = gr;
+            }
+            foreach (var pair in m_Groups)
+                foreach (ParkingGroup g in pair.Value)
+                {
+                    h = PanoramaPlaces.Mix(h, pair.Key.Index);
+                    h = PanoramaPlaces.Mix(h, g.Group.Index);
+                    h = PanoramaPlaces.Mix(h, g.Spaces);
+                    h = PanoramaPlaces.Mix(h, g.Paid);
+                    h = PanoramaPlaces.Mix(h, g.At.x);
+                    h = PanoramaPlaces.Mix(h, g.At.y);
+                }
+            foreach (var pair in m_StreetSpaces)
+            {
+                h = PanoramaPlaces.Mix(h, pair.Key.Index);
+                h = PanoramaPlaces.Mix(h, pair.Value);
+            }
+            if (h != m_GroupsHash)
+            {
+                m_GroupsHash = h;
+                m_GroupsRevision++;
+            }
         }
 
 
@@ -835,11 +938,14 @@ namespace SkiResortMod.Systems
             public NativeArray<LodgeParking> Results;   // Lodges.Length
             public NativeArray<int> LodgeHits;          // Lodges.Length
             public NativeArray<int> Stats;              // [0] lane hits, [1] parking buildings in reach
+            public NativeList<ParkingPiece> Pieces;     // T353b: each counted lane / garage once per area
             public uint Frame;
 
             public void Execute()
             {
                 var hits = new NativeList<Entity>(256, Allocator.Temp);
+                Pieces.Clear();
+                var counted = new NativeParallelHashSet<long>(256, Allocator.Temp);   // T353b: (lane, area) pairs already in Pieces
                 int n = math.min(Lodges.Length, math.min(Signs.Length, math.min(Results.Length, LodgeHits.Length)));
                 for (int i = 0; i < n; i++)
                 {
@@ -879,25 +985,47 @@ namespace SkiResortMod.Systems
                     LodgeHits[i] = hits.Length;
                     Stats[0] += hits.Length;
                     for (int h = 0; h < hits.Length; h++)
-                        CountLane(hits[h], lodge, sign, p, ref r);
+                        CountLane(hits[h], lodge, sign, p, ref r, counted);
 
                     // 3. Garage pass: the parking facilities whose center is within RadiusM + FacilityReachM. Each entrance lane is measured.
                     for (int c = 0; c < FacilityChunks.Length; c++)
                     {
                         NativeArray<Entity> facilities = FacilityChunks[c].GetNativeArray(EntityType);
                         for (int f = 0; f < facilities.Length; f++)
-                            CountFacility(facilities[f], lodge, sign, p, ref r);
+                            CountFacility(facilities[f], lodge, sign, p, ref r, counted);
                     }
 
                     r.Done = true;
                     Results[i] = r;
                 }
                 hits.Dispose();
+                counted.Dispose();
+            }
+
+            /// <summary>T353b: one counted lane or garage into Pieces, once per (lane, area).</summary>
+            private void AddPiece(NativeParallelHashSet<long> counted, Entity lane, Entity sign, Entity group, float2 at, int spaces, bool fee)
+            {
+                if (spaces <= 0 || !counted.Add(((long)lane.Index << 32) | (uint)sign.Index))
+                    return;
+                Pieces.Add(new ParkingPiece { Sign = sign, Group = group, At = at, Spaces = spaces, Paid = fee ? spaces : 0 });
+            }
+
+            /// <summary>T353b: the top of the lane's owner chain (≤ MaxOwnerDepth): the lot, the building whose lot it is.</summary>
+            private Entity TopOwner(Entity lane)
+            {
+                Entity e = lane;
+                for (int k = 0; k < SkiParkingRules.MaxOwnerDepth; k++)
+                {
+                    if (!Owners.TryGetComponent(e, out Owner owner) || owner.m_Owner == Entity.Null)
+                        break;
+                    e = owner.m_Owner;
+                }
+                return e;
             }
 
             /// <summary>Step 2 for one tree hit: only ParkingLanes, ClassifyLane, a counted lane's slots (the game's
             /// own count) and parked cars, split street / lot by the owner walk.</summary>
-            private void CountLane(Entity lane, Entity lodge, Entity sign, float2 p, ref LodgeParking r)
+            private void CountLane(Entity lane, Entity lodge, Entity sign, float2 p, ref LodgeParking r, NativeParallelHashSet<long> counted)
             {
                 if (!ParkingLanes.TryGetComponent(lane, out Game.Net.ParkingLane parkingLane))
                     return;   // a car, bicycle or walking lane: not a parking lane at all
@@ -932,11 +1060,16 @@ namespace SkiResortMod.Systems
                         {
                             r.StreetSpaces += slots;
                             r.StreetParked += parked;
+                            AddPiece(counted, lane, sign, Entity.Null, MathUtils.Position(curve.m_Bezier, 0.5f).xz, slots, parkingLane.m_ParkingFee > 0);
                         }
                         else
                         {
                             r.LotSpaces += slots;
                             r.LotParked += parked;
+                            Entity top = TopOwner(lane);
+                            float2 at = Transforms.TryGetComponent(top, out Game.Objects.Transform tt) ? tt.m_Position.xz
+                                : MathUtils.Position(curve.m_Bezier, 0.5f).xz;
+                            AddPiece(counted, lane, sign, top, at, slots, parkingLane.m_ParkingFee > 0);
                         }
                         if (slots > 0 && (r.NearestM < 0f || d < r.NearestM))
                             r.NearestM = d;
@@ -1006,7 +1139,7 @@ namespace SkiResortMod.Systems
             /// <summary>Step 3 for one parking facility: its center within RadiusM + FacilityReachM of the lodge. Its garage lanes come from
             /// the info view's walk (depth fixed at 2), each measured at its own entrance lane. In reach (Stats[1]) when a garage lane is
             /// within RadiusM.</summary>
-            private void CountFacility(Entity facility, Entity lodge, Entity sign, float2 p, ref LodgeParking r)
+            private void CountFacility(Entity facility, Entity lodge, Entity sign, float2 p, ref LodgeParking r, NativeParallelHashSet<long> counted)
             {
                 if (Destroyeds.HasComponent(facility) || !Transforms.TryGetComponent(facility, out Game.Objects.Transform t))
                     return;
@@ -1015,13 +1148,13 @@ namespace SkiResortMod.Systems
                     return;
                 bool inReach = false;
                 if (SubLanes.TryGetBuffer(facility, out DynamicBuffer<Game.Net.SubLane> lanes))
-                    inReach |= CountGarages(lanes, lodge, sign, p, df, ref r);
+                    inReach |= CountGarages(lanes, lodge, sign, p, df, ref r, facility, t.m_Position.xz, counted);
                 if (SubNets.TryGetBuffer(facility, out DynamicBuffer<Game.Net.SubNet> nets))
                 {
                     for (int k = 0; k < nets.Length; k++)
                     {
                         if (SubLanes.TryGetBuffer(nets[k].m_SubNet, out DynamicBuffer<Game.Net.SubLane> netLanes))
-                            inReach |= CountGarages(netLanes, lodge, sign, p, df, ref r);
+                            inReach |= CountGarages(netLanes, lodge, sign, p, df, ref r, facility, t.m_Position.xz, counted);
                     }
                 }
                 if (SubObjects.TryGetBuffer(facility, out DynamicBuffer<Game.Objects.SubObject> objects))
@@ -1030,13 +1163,13 @@ namespace SkiResortMod.Systems
                     {
                         Entity sub = objects[k].m_SubObject;
                         if (SubLanes.TryGetBuffer(sub, out DynamicBuffer<Game.Net.SubLane> subLanes))
-                            inReach |= CountGarages(subLanes, lodge, sign, p, df, ref r);
+                            inReach |= CountGarages(subLanes, lodge, sign, p, df, ref r, facility, t.m_Position.xz, counted);
                         if (!SubObjects.TryGetBuffer(sub, out DynamicBuffer<Game.Objects.SubObject> inner))
                             continue;
                         for (int j = 0; j < inner.Length; j++)
                         {
                             if (SubLanes.TryGetBuffer(inner[j].m_SubObject, out DynamicBuffer<Game.Net.SubLane> innerLanes))
-                                inReach |= CountGarages(innerLanes, lodge, sign, p, df, ref r);
+                                inReach |= CountGarages(innerLanes, lodge, sign, p, df, ref r, facility, t.m_Position.xz, counted);
                         }
                     }
                 }
@@ -1047,7 +1180,8 @@ namespace SkiResortMod.Systems
             /// <summary>Each GarageLane connection lane of <paramref name="lanes"/>: its distance (GarageDistance: the lane's curve, else
             /// the building center <paramref name="df"/>), ClassifyGarage with its own restriction. Counted → its capacity and the cars in
             /// it. True when any garage lane is within RadiusM.</summary>
-            private bool CountGarages(DynamicBuffer<Game.Net.SubLane> lanes, Entity lodge, Entity sign, float2 p, float df, ref LodgeParking r)
+            private bool CountGarages(DynamicBuffer<Game.Net.SubLane> lanes, Entity lodge, Entity sign, float2 p, float df, ref LodgeParking r,
+                                      Entity facility, float2 facilityAt, NativeParallelHashSet<long> counted)
             {
                 bool inReach = false;
                 for (int k = 0; k < lanes.Length; k++)
@@ -1075,6 +1209,7 @@ namespace SkiResortMod.Systems
                             }
                             r.GarageSpaces += garage.m_VehicleCapacity;
                             r.GarageParked += garage.m_VehicleCount;
+                            AddPiece(counted, lane, sign, facility, facilityAt, garage.m_VehicleCapacity, garage.m_ParkingFee > 0);
                             if (r.NearestM < 0f || d < r.NearestM)
                                 r.NearestM = d;
                             break;

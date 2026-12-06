@@ -18,7 +18,8 @@
 //                  [x, z, ...], type} (tower plan points by lift name, synthesized when absent; T346: the lift type id, LiftTypeDef.Id
 //                  fixedGrip / detachable / gondola / tram), roads[] {widthM, highway, pts [x, z, ...]} (T344: the major roads, plan
 //                  points, on the ground), capacityPerHour and snowmakingPct (T346: the area's uphill capacity and snowmaking share as
-//                  the hub's frame shows them; absent = no value).
+//                  the hub's frame shows them; absent = no value), places[] {kind, x, z, facts, spaces, heightM} (T353b: the trail map's
+//                  places as PanoramaPlaces world records, docs research 1.1 T353B-PLACES-CONTRACT section 6).
 // World axes are the game's: x east, z north, y up.
 
 using System;
@@ -206,6 +207,8 @@ namespace PanoramaBatch
         public readonly List<TrailIn> Trails = new List<TrailIn>();
         public readonly List<LiftIn> Lifts = new List<LiftIn>();
         public readonly List<BuildingIn> Buildings = new List<BuildingIn>();
+        /// <summary>T353b: the world places (PanoramaPlaces.PlaceStride records; extras.json places[]).</summary>
+        public readonly List<float> Places = new List<float>();
         public readonly List<RoadIn> Roads = new List<RoadIn>();
         /// <summary>T352d: the road names by name index (the game's aggregate names, NameSystem); the fixture's "name" fields.</summary>
         public readonly List<string> RoadNames = new List<string>();
@@ -556,6 +559,16 @@ namespace PanoramaBatch
                         lift.Towers = Pairs(tw);
                     if (lift != null && l.TryGetProperty("type", out JsonElement ty) && ty.ValueKind == JsonValueKind.String)
                         lift.Type = ty.GetString();
+                }
+            if (r.TryGetProperty("places", out JsonElement ps))   // T353b
+                foreach (JsonElement p in ps.EnumerateArray())
+                {
+                    s.Places.Add(p.GetProperty("kind").GetInt32());
+                    s.Places.Add(p.GetProperty("x").GetSingle());
+                    s.Places.Add(p.GetProperty("z").GetSingle());
+                    s.Places.Add(p.GetProperty("facts").GetInt32());
+                    s.Places.Add(p.TryGetProperty("spaces", out JsonElement sp) ? sp.GetInt32() : 0);
+                    s.Places.Add(p.TryGetProperty("heightM", out JsonElement hm) ? hm.GetSingle() : 0f);
                 }
             if (r.TryGetProperty("capacityPerHour", out JsonElement cap) && cap.ValueKind == JsonValueKind.Number)
                 s.CapacityPerHour = cap.GetSingle();

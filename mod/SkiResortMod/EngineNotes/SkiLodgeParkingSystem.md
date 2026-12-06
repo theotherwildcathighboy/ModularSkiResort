@@ -130,6 +130,15 @@ tree joins the schedule. AddLaneSearchTreeReader(handle) follows it. The tree fi
 read-only Transform, Curve and LaneObject lookups of the job make the vanilla writers of those types wait for the job in the next
 frame. They wait as for a reader (a job edge, not a main-thread stall).
 
+## Lot groups for the trail map (T353b, 2026-12-05)
+
+The job also writes one `ParkingPiece` per counted lane or garage lane. A piece holds the area, the group, a point and the spaces.
+It also holds the spaces with a fee (`m_ParkingFee` > 0 on the ParkingLane or the GarageLane). A lane near two lodges of one area counts once (a Temp set of lane and
+area pairs). The group of a lot lane is the top of its owner chain (at most `MaxOwnerDepth`): the lot, or the building whose lot it is.
+The group of a garage lane is its facility. A street lane has no group and counts only in the area's street total. `ApplyCensus` sums
+the pieces per area and group (`CopyParkingGroups`). `GroupsRevision` moves when a sum changes. The trail map shows a P badge for a
+group of 10 or more spaces, P$ when half or more of them charge a fee (`SkiParkingRules.HasBadge`, `IsPaid`). In memory only.
+
 ## Flags
 
 The system asserts the constants of SkiParkingRules against Game.Net.ParkingLaneFlags / ConnectionLaneFlags / RoadTypes at arm time

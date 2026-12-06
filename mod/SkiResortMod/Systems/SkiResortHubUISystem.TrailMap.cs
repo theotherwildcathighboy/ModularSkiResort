@@ -18,6 +18,8 @@
 // panoLines (per trail and lift of the shown build: kind, index, name, band, entity, pts = x, y, flags triples in map units over the
 // image) and panoSpots (summit and base: kind, x, y, m, visible). The UI places the text on them (the lines are baked into the image).
 // Trigger trailMapPanoFailed: the UI could not show the image; the panorama turns off for this load and the map shows Plan.
+// Contract 85 (T353b, SkiResortHubUISystem.TrailMapPlaces.cs): places (the Plan's merged place rows), panoPlaces (the panel's rows of the
+// shown build), lotSpaces / streetSpaces (the area's parking). The map signature holds the grading scheme and the unit setting.
 // Trigger trailMapOpen(bool). Labels on the map send the existing focusRun / focusLift. The map closes with the hub.
 // Built only while open and observed: on a stats or trail change, at most every RebuildFrames; the hillshade only when the box moved.
 // Reads on the main thread at UIUpdate (stats rows, TrailSystem's cache, the catalog's outlines, the terrain heights); writes nothing.
@@ -211,8 +213,10 @@ namespace SkiResortMod.Systems
                 return;
             }
             TrailSystem trails = Trails;
-            long sig = ((long)m_Stats.RunsRevision * 73856093L) ^ ((long)m_Stats.RunLiveRevision * 19349663L) ^ ((long)m_Stats.LiftsRevision * 83492791L) ^
-                       ((long)(trails != null ? trails.Version : 0) << 32) ^ m_SelectedResort.Index ^ ((long)m_SelectedResort.Version << 20);
+            // T353b slot 6 fix: the grading scheme and the unit setting are in the signature (a switch with the map open repainted nothing:
+            // the panel's lines keep the old ink until a trail changed), and so are the places scan and the parking groups
+            long sig = PanoramaPlaces.MapSignature(m_Stats.RunsRevision, m_Stats.RunLiveRevision, m_Stats.LiftsRevision, trails != null ? trails.Version : 0,
+                m_SelectedResort.Index, m_SelectedResort.Version, (int)DisplayState.Scheme, DisplayState.Packed, PlacesRevisionForMap, ParkingRevisionForMap);
             int frame = UnityEngine.Time.frameCount;
             // T328: the relief texture of this box got built (or turned off): push the URL (one re-serialize per build, not per frame).
             // T337: Poll first, so a build that finished on the workers is uploaded now and its box goes out in this frame's push.
@@ -227,6 +231,7 @@ namespace SkiResortMod.Systems
             // contract 78: the panorama the same way (a build shown, being painted, or off for this load)
             PanoramaSystem pano = Panorama;
             pano?.Poll();
+            pano?.KeepPlaces();   // T353b: the places scan refreshes while the map is open
             if (pano != null && pano.Revision != m_MapPanoRevision)
             {
                 m_MapPanoRevision = pano.Revision;
@@ -275,6 +280,7 @@ namespace SkiResortMod.Systems
             m_MapPeaks.Clear();
             m_MapTrailStart.Clear();
             m_MapMore = 0;
+            ClearPlaces();   // T353b
         }
 
         private void BuildMap(TrailSystem trails)
@@ -472,6 +478,8 @@ namespace SkiResortMod.Systems
                         m_MapPeaks.Add(new float3(topsAt[k], topM[k]));
                 }
             }
+            // 3d) T353b: the area's places (ours, the lot groups, the scanned vanilla places) and the Plan's rows
+            BuildPlaces(area);
             // 4) the hillshade, only when the box moved
             if (!m_ShadeMin.Equals(m_MapMin) || m_ShadeSize != m_MapSize)
             {
@@ -497,6 +505,7 @@ namespace SkiResortMod.Systems
                 for (int i = 0; i < m_MapLifts.Count; i++)
                     pano.AddLift(liftEnds[i].xy, liftEnds[i].zw, m_MapLifts[i].Name, m_MapLifts[i].Entity);
                 PushAreaPoints(pano);
+                PushPlaces(pano);   // T353b
                 pano.Commit(m_MapMin, m_MapSize, m_MapPanoForce);
                 m_MapPanoForce = false;
             }
@@ -631,6 +640,15 @@ namespace SkiResortMod.Systems
             WritePanoLines(writer, panoShown);
             writer.PropertyName("panoSpots");
             WritePanoSpots(writer, panoShown);
+            // contract 85 (T353b): the places rows (Plan: the box's map units; panel: the shown build's visible rows) and the parking totals
+            writer.PropertyName("places");
+            WritePlaceRows(writer, ready ? m_MapPlaceRows : null);
+            writer.PropertyName("panoPlaces");
+            WritePlaceRows(writer, panoShown != null ? PanoPlaceRows(panoShown) : null);
+            writer.PropertyName("lotSpaces");
+            writer.Write(ready ? m_MapLotSpaces : 0);
+            writer.PropertyName("streetSpaces");
+            writer.Write(ready ? m_MapStreetSpaces : 0);
             // contract 81 (T346): the last Save as picture of this load (SkiResortHubUISystem.TrailMapExport.cs)
             PanoramaSystem panoExport = Panorama;
             writer.PropertyName("exportState");
