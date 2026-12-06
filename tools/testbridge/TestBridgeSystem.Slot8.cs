@@ -12,7 +12,15 @@
 //        the next pass, so the powder (the SkiDays input, the rush) sees the storm too. The ring shifts one sample per game hour, so the
 //        storm ages out of it after 24 h; a full resample (a time jump, a climate change) drops it at once. The originals are kept for `calm`.
 //        The game's own snow (vanilla weather) is not touched: use the `climate` op's overrides for that.
-//   calm: puts the written hours back (the ring entries at their shifted places, while still in the ring).
+//        Slot 9 (T354e storm holds): `cloud` (0..1, optional) also writes the cloudiness of the same hours (m_YearCloud, the second input of
+//        StormRules.BuildPlan); `replan` (default true when `cloud` is given) makes SkiHazardSystem build its storm plan again at the next
+//        check (m_StormPlanGen = int.MinValue, m_StormKeyValid = false), so the written hours can become held hours. The plan is built only
+//        per year-table generation, and a bridge write does not move the generation. For a lift hold write the hours from 0 (the ring's
+//        newest sample is the live precipitation the hold also needs): {from: 0, hours: 3, precip: 1, cloud: 1}.
+//   calm: puts the written hours back (the ring entries at their shifted places, while still in the ring); the cloudiness too, and a
+//        replan when the storm asked for one.
+//   forget: slot 9, drops the saved originals without writing them (use it after a fresh load instead of `calm`).
+//   read also returns `storm`: the hold level, the held base stations, the storm counters and the plan levels from 2 h back to 6 h ahead.
 //   close {trail, on true}: r14, the player's Close on a trail (SkiTrail FlagClosed) through TrailSystem.RequestFeatures (the hub's feature
 //        toggle path: KeepKind, no charge, undoable). on false opens it again. The catalog row's Open follows at its next rebuild.
 //   climate: r14, the year table as a fixture CSV (hourIndex,normalizedDate,tempC,precipitation,precipHourMean,cloudiness; precipHourMean
@@ -48,6 +56,37 @@ namespace SkiTestBridge
         private readonly Dictionary<int, (float p, float t)> m_StormSaved = new Dictionary<int, (float, float)>();
         private readonly Dictionary<int, (float p, float t)> m_RingSaved = new Dictionary<int, (float, float)>();   // r14: ring index at m_RingHour
         private int m_RingHour = -1;
+        private readonly Dictionary<int, float> m_CloudSaved = new Dictionary<int, float>();   // slot 9: the cloudiness the storm wrote over
+        private bool m_StormReplanned;
+
+        /// <summary>Slot 9: SkiHazardSystem builds its storm plan again at the next check (the plan is cached per year-table generation).</summary>
+        private void StormReplan()
+        {
+            HazardSystem();
+            m_HazardType.GetField("m_StormPlanGen", kAny).SetValue(m_HazardSystem, int.MinValue);
+            m_HazardType.GetField("m_StormKeyValid", kAny).SetValue(m_HazardSystem, false);
+        }
+
+        /// <summary>Slot 9: the storm state for `read` (level, held base stations, counters, the plan around the hour now).</summary>
+        private JObject StormState(int hourNow)
+        {
+            var held = new JArray();
+            foreach (Entity b in (IEnumerable<Entity>)HzField("m_StormHeld"))
+                held.Add(new JObject { ["id"] = EntityId(b), ["prefab"] = PrefabNameOf(b) });
+            var plan = (byte[])HzField("m_StormPlan");
+            var around = new JArray();
+            if (plan != null && plan.Length > 0 && hourNow >= 0)
+                for (int k = -2; k <= 6; k++)
+                    around.Add(plan[((hourNow + k) % plan.Length + plan.Length) % plan.Length]);
+            int planned = plan == null ? 0 : plan.Count(x => x > 0);
+            return new JObject
+            {
+                ["level"] = (int)HzField("m_StormLevel"), ["held"] = held, ["checks"] = (int)HzField("m_StormChecks"), ["stops"] = (int)HzField("m_StormStops"),
+                ["starts"] = (int)HzField("m_StormStarts"), ["planHours"] = planned, ["planFromMinus2"] = around,
+                ["live"] = (float)m_SkiDayType.GetProperty("LivePrecipitation", kAny).GetValue(m_SkiDaySystem), ["replanned"] = m_StormReplanned,
+                ["cloudHoursWritten"] = m_CloudSaved.Count,
+            };
+        }
 
         private object HazardSystem()
         {
@@ -82,6 +121,7 @@ namespace SkiTestBridge
                 case "read": return HazardRead(args);
                 case "storm": return HazardStorm(args);
                 case "calm": return HazardCalm();
+                case "forget": return HazardForget();
                 case "rearm": return HazardRearm(args);
                 case "pass":
                     HazardSystem();
@@ -99,7 +139,7 @@ namespace SkiTestBridge
                         city.naturalDisasters = (bool)args["on"];
                     return new JObject { ["before"] = before, ["after"] = city.naturalDisasters };
                 }
-                default: throw new ArgumentException($"hazard: unknown action '{action}' (read, storm, calm, rearm, pass, slide, close, climate, destroy, disasters)");
+                default: throw new ArgumentException($"hazard: unknown action '{action}' (read, storm, calm, forget, rearm, pass, slide, close, climate, destroy, disasters)");
             }
         }
 
@@ -176,6 +216,7 @@ namespace SkiTestBridge
                 ["lastHour"] = (int)HzField("m_LastHour"), ["hourKey"] = hourKey, ["nextExpiry"] = (int)HzField("m_NextExpiry"),
                 ["frame"] = m_Simulation.frameIndex, ["version"] = (int)HzField("m_Version"), ["counters"] = counters, ["debrisLifts"] = lifts,
                 ["areas"] = areas, ["trails"] = trails, ["count"] = trails.Count, ["stormHours"] = m_StormSaved.Count,
+                ["storm"] = StormState(hourKey),
             };
         }
 
@@ -219,10 +260,30 @@ namespace SkiTestBridge
             }
             if (ring.Count > 0)
                 m_SkiDayType.GetField("m_SnapshotValid", kAny).SetValue(m_SkiDaySystem, false);   // the powder follows at the next pass
+            // slot 9: the cloudiness of the same hours (the storm plan's second input) and a replan
+            float? cl = (float?)args["cloud"];
+            var cloud = (float[])DayField("m_YearCloud");
+            if (cl.HasValue && cloud != null)
+                foreach (JToken w in written)
+                {
+                    int h = (int)w;
+                    if (h < cloud.Length)
+                    {
+                        if (!m_CloudSaved.ContainsKey(h))
+                            m_CloudSaved[h] = cloud[h];
+                        cloud[h] = cl.Value;
+                    }
+                }
+            bool replan = (bool?)args["replan"] ?? cl.HasValue;
+            if (replan)
+            {
+                StormReplan();
+                m_StormReplanned = true;
+            }
             return new JObject
             {
                 ["hourNow"] = hourNow, ["tableHours"] = n, ["written"] = written, ["precip"] = p, ["tempC"] = tc, ["ring"] = ring,
-                ["ringValid"] = ringValid,
+                ["ringValid"] = ringValid, ["cloud"] = cl.HasValue ? (JToken)cl.Value : null, ["replan"] = replan,
             };
         }
 
@@ -318,7 +379,33 @@ namespace SkiTestBridge
             }
             m_RingSaved.Clear();
             m_RingHour = -1;
-            return new JObject { ["restored"] = restored, ["ringRestored"] = ringRestored };
+            var cloud = (float[])DayField("m_YearCloud");
+            int cloudRestored = 0;
+            foreach (KeyValuePair<int, float> kv in m_CloudSaved)
+                if (cloud != null && kv.Key < cloud.Length)
+                {
+                    cloud[kv.Key] = kv.Value;
+                    cloudRestored++;
+                }
+            m_CloudSaved.Clear();
+            bool replan = m_StormReplanned;
+            if (replan)
+                StormReplan();
+            m_StormReplanned = false;
+            return new JObject { ["restored"] = restored, ["ringRestored"] = ringRestored, ["cloudRestored"] = cloudRestored, ["replan"] = replan };
+        }
+
+        /// <summary>Slot 9: drop the bridge's saved storm originals without writing them (after a fresh load the table is new, so a `calm`
+        /// would write the old load's values into it).</summary>
+        private JObject HazardForget()
+        {
+            int n = m_StormSaved.Count + m_RingSaved.Count + m_CloudSaved.Count;
+            m_StormSaved.Clear();
+            m_RingSaved.Clear();
+            m_CloudSaved.Clear();
+            m_RingHour = -1;
+            m_StormReplanned = false;
+            return new JObject { ["forgot"] = n };
         }
 
         private JObject HazardRearm(JObject args)
