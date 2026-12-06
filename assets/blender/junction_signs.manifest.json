@@ -280,7 +280,8 @@
     "pitch_m": 0.38,
     "color_rows": [
      "Lift",
-     "Trail"
+     "Trail",
+     "Lodge"
     ],
     "plates_mount": "plate origin (its back center) on the front face: z_game = front_face_z_game",
     "single_symbol_origin_game": [
@@ -297,7 +298,8 @@
     "name_field_width_m": 0,
     "object_prefabs": [
      "SkiSignBlade09C"
-    ]
+    ],
+    "lodge_row": "row 2 (T355b RowKind.Lodge) on the LIFT object prefab: light WE ink, single-plate name start (T355 A2 fix round)"
    },
    "color_properties_surgery": {
     "slot": "G = slot 2 = m_Colors[1]",
@@ -340,6 +342,30 @@
         0.6667,
         0.7059,
         0.7451,
+        1
+       ],
+       [
+        1,
+        1,
+        1,
+        1
+       ]
+      ]
+     },
+     {
+      "row": 2,
+      "name": "Lodge",
+      "m_Colors": [
+       [
+        0.25,
+        0.26,
+        0.275,
+        1
+       ],
+       [
+        0.478,
+        0.337,
+        0.227,
         1
        ],
        [
@@ -400,7 +426,8 @@
     "pitch_m": 0.38,
     "color_rows": [
      "Lift",
-     "Trail"
+     "Trail",
+     "Lodge"
     ],
     "plates_mount": "plate origin (its back center) on the front face: z_game = front_face_z_game",
     "single_symbol_origin_game": [
@@ -417,7 +444,8 @@
     "name_field_width_m": 0,
     "object_prefabs": [
      "SkiSignBlade09L"
-    ]
+    ],
+    "lodge_row": "row 2 (T355b RowKind.Lodge) on the LIFT object prefab: light WE ink, single-plate name start (T355 A2 fix round)"
    },
    "color_properties_surgery": {
     "slot": "G = slot 2 = m_Colors[1]",
@@ -460,6 +488,30 @@
         0.6667,
         0.7059,
         0.7451,
+        1
+       ],
+       [
+        1,
+        1,
+        1,
+        1
+       ]
+      ]
+     },
+     {
+      "row": 2,
+      "name": "Lodge",
+      "m_Colors": [
+       [
+        0.25,
+        0.26,
+        0.275,
+        1
+       ],
+       [
+        0.478,
+        0.337,
+        0.227,
         1
        ],
        [
@@ -520,7 +572,8 @@
     "pitch_m": 0.38,
     "color_rows": [
      "Lift",
-     "Trail"
+     "Trail",
+     "Lodge"
     ],
     "plates_mount": "plate origin (its back center) on the front face: z_game = front_face_z_game",
     "single_symbol_origin_game": [
@@ -537,7 +590,8 @@
     "name_field_width_m": 0,
     "object_prefabs": [
      "SkiSignBlade09R"
-    ]
+    ],
+    "lodge_row": "row 2 (T355b RowKind.Lodge) on the LIFT object prefab: light WE ink, single-plate name start (T355 A2 fix round)"
    },
    "color_properties_surgery": {
     "slot": "G = slot 2 = m_Colors[1]",
@@ -580,6 +634,30 @@
         0.6667,
         0.7059,
         0.7451,
+        1
+       ],
+       [
+        1,
+        1,
+        1,
+        1
+       ]
+      ]
+     },
+     {
+      "row": 2,
+      "name": "Lodge",
+      "m_Colors": [
+       [
+        0.25,
+        0.26,
+        0.275,
+        1
+       ],
+       [
+        0.478,
+        0.337,
+        0.227,
         1
        ],
        [
@@ -641,7 +719,8 @@
     "pitch_m": 0.38,
     "color_rows": [
      "Lift",
-     "Trail"
+     "Trail",
+     "Lodge"
     ],
     "plates_mount": "plate origin (its back center) on the front face: z_game = front_face_z_game",
     "single_symbol_origin_game": [
@@ -662,7 +741,8 @@
     "object_prefabs": [
      "SkiSignBlade16LiftC",
      "SkiSignBlade16TrailC"
-    ]
+    ],
+    "lodge_row": "row 2 (T355b RowKind.Lodge) on the LIFT object prefab: light WE ink, single-plate name start (T355 A2 fix round)"
    },
    "color_properties_surgery": {
     "slot": "G = slot 2 = m_Colors[1]",
@@ -705,6 +785,30 @@
         0.6667,
         0.7059,
         0.7451,
+        1
+       ],
+       [
+        1,
+        1,
+        1,
+        1
+       ]
+      ]
+     },
+     {
+      "row": 2,
+      "name": "Lodge",
+      "m_Colors": [
+       [
+        0.25,
+        0.26,
+        0.275,
+        1
+       ],
+       [
+        0.478,
+        0.337,
+        0.227,
         1
        ],
        [
@@ -766,7 +870,8 @@
     "pitch_m": 0.38,
     "color_rows": [
      "Lift",
-     "Trail"
+     "Trail",
+     "Lodge"
     ],
     "plates_mount": "plate origin (its back center) on the front face: z_game = front_face_z_game",
     "single_symbol_origin_game": [
@@ -787,7 +892,8 @@
     "object_prefabs": [
      "SkiSignBlade16LiftL",
      "SkiSignBlade16TrailL"
-    ]
+    ],
+    "lodge_row": "row 2 (T355b RowKind.Lodge) on the LIFT object prefab: light WE ink, single-plate name start (T355 A2 fix round)"
    },
    "color_properties_surgery": {
     "slot": "G = slot 2 = m_Colors[1]",
@@ -830,6 +936,30 @@
         0.6667,
         0.7059,
         0.7451,
+        1
+       ],
+       [
+        1,
+        1,
+        1,
+        1
+       ]
+      ]
+     },
+     {
+      "row": 2,
+      "name": "Lodge",
+      "m_Colors": [
+       [
+        0.25,
+        0.26,
+        0.275,
+        1
+       ],
+       [
+        0.478,
+        0.337,
+        0.227,
         1
        ],
        [
@@ -891,7 +1021,8 @@
     "pitch_m": 0.38,
     "color_rows": [
      "Lift",
-     "Trail"
+     "Trail",
+     "Lodge"
     ],
     "plates_mount": "plate origin (its back center) on the front face: z_game = front_face_z_game",
     "single_symbol_origin_game": [
@@ -912,7 +1043,8 @@
     "object_prefabs": [
      "SkiSignBlade16LiftR",
      "SkiSignBlade16TrailR"
-    ]
+    ],
+    "lodge_row": "row 2 (T355b RowKind.Lodge) on the LIFT object prefab: light WE ink, single-plate name start (T355 A2 fix round)"
    },
    "color_properties_surgery": {
     "slot": "G = slot 2 = m_Colors[1]",
@@ -955,6 +1087,30 @@
         0.6667,
         0.7059,
         0.7451,
+        1
+       ],
+       [
+        1,
+        1,
+        1,
+        1
+       ]
+      ]
+     },
+     {
+      "row": 2,
+      "name": "Lodge",
+      "m_Colors": [
+       [
+        0.25,
+        0.26,
+        0.275,
+        1
+       ],
+       [
+        0.478,
+        0.337,
+        0.227,
         1
        ],
        [
@@ -1016,7 +1172,8 @@
     "pitch_m": 0.38,
     "color_rows": [
      "Lift",
-     "Trail"
+     "Trail",
+     "Lodge"
     ],
     "plates_mount": "plate origin (its back center) on the front face: z_game = front_face_z_game",
     "single_symbol_origin_game": [
@@ -1037,7 +1194,8 @@
     "object_prefabs": [
      "SkiSignBlade20LiftC",
      "SkiSignBlade20TrailC"
-    ]
+    ],
+    "lodge_row": "row 2 (T355b RowKind.Lodge) on the LIFT object prefab: light WE ink, single-plate name start (T355 A2 fix round)"
    },
    "color_properties_surgery": {
     "slot": "G = slot 2 = m_Colors[1]",
@@ -1080,6 +1238,30 @@
         0.6667,
         0.7059,
         0.7451,
+        1
+       ],
+       [
+        1,
+        1,
+        1,
+        1
+       ]
+      ]
+     },
+     {
+      "row": 2,
+      "name": "Lodge",
+      "m_Colors": [
+       [
+        0.25,
+        0.26,
+        0.275,
+        1
+       ],
+       [
+        0.478,
+        0.337,
+        0.227,
         1
        ],
        [
@@ -1141,7 +1323,8 @@
     "pitch_m": 0.38,
     "color_rows": [
      "Lift",
-     "Trail"
+     "Trail",
+     "Lodge"
     ],
     "plates_mount": "plate origin (its back center) on the front face: z_game = front_face_z_game",
     "single_symbol_origin_game": [
@@ -1162,7 +1345,8 @@
     "object_prefabs": [
      "SkiSignBlade20LiftL",
      "SkiSignBlade20TrailL"
-    ]
+    ],
+    "lodge_row": "row 2 (T355b RowKind.Lodge) on the LIFT object prefab: light WE ink, single-plate name start (T355 A2 fix round)"
    },
    "color_properties_surgery": {
     "slot": "G = slot 2 = m_Colors[1]",
@@ -1205,6 +1389,30 @@
         0.6667,
         0.7059,
         0.7451,
+        1
+       ],
+       [
+        1,
+        1,
+        1,
+        1
+       ]
+      ]
+     },
+     {
+      "row": 2,
+      "name": "Lodge",
+      "m_Colors": [
+       [
+        0.25,
+        0.26,
+        0.275,
+        1
+       ],
+       [
+        0.478,
+        0.337,
+        0.227,
         1
        ],
        [
@@ -1266,7 +1474,8 @@
     "pitch_m": 0.38,
     "color_rows": [
      "Lift",
-     "Trail"
+     "Trail",
+     "Lodge"
     ],
     "plates_mount": "plate origin (its back center) on the front face: z_game = front_face_z_game",
     "single_symbol_origin_game": [
@@ -1287,7 +1496,8 @@
     "object_prefabs": [
      "SkiSignBlade20LiftR",
      "SkiSignBlade20TrailR"
-    ]
+    ],
+    "lodge_row": "row 2 (T355b RowKind.Lodge) on the LIFT object prefab: light WE ink, single-plate name start (T355 A2 fix round)"
    },
    "color_properties_surgery": {
     "slot": "G = slot 2 = m_Colors[1]",
@@ -1330,6 +1540,30 @@
         0.6667,
         0.7059,
         0.7451,
+        1
+       ],
+       [
+        1,
+        1,
+        1,
+        1
+       ]
+      ]
+     },
+     {
+      "row": 2,
+      "name": "Lodge",
+      "m_Colors": [
+       [
+        0.25,
+        0.26,
+        0.275,
+        1
+       ],
+       [
+        0.478,
+        0.337,
+        0.227,
         1
        ],
        [
@@ -1774,6 +2008,1648 @@
      "fbx-extent: SkiTrailMapBoardB.fbx: geometry 75.0 cm below y = 0"
     ]
    }
+  },
+  "SkiSignPlateLodgeC": {
+   "object_prefabs": [
+    "SkiSignPlateLodge"
+   ],
+   "mesh_prefab": "SkiSignPlateLodgeC Mesh",
+   "tris": 12,
+   "lod0_cap": 16,
+   "texture_px": 512,
+   "maps": [
+    "BaseColor",
+    "Normal",
+    "MaskMap",
+    "ControlMask"
+   ],
+   "px_per_m_min": 575.5,
+   "px_per_m_max": 1151.0,
+   "px_per_m_readable": 1151.0,
+   "bounds_m": {
+    "min": [
+     -0.14,
+     -0.14,
+     -0.0
+    ],
+    "max": [
+     0.14,
+     0.14,
+     0.006
+    ]
+   },
+   "code_contract": {
+    "origin": "back face center",
+    "size_m": [
+     0.28,
+     0.28
+    ],
+    "thickness_m": 0.006
+   },
+   "color_properties_surgery": null,
+   "validation": {
+    "errors": 0,
+    "warnings": 1,
+    "warn_list": [
+     "fbx-extent: SkiSignPlateLodgeC.fbx: geometry 14.0 cm below y = 0"
+    ]
+   },
+   "kind": "prop (code-placed by the sign system, never saved)"
+  },
+  "SkiSignPlateDiscC": {
+   "object_prefabs": [
+    "SkiSignPlateDisc"
+   ],
+   "mesh_prefab": "SkiSignPlateDiscC Mesh",
+   "tris": 12,
+   "lod0_cap": 16,
+   "texture_px": 512,
+   "maps": [
+    "BaseColor",
+    "Normal",
+    "MaskMap",
+    "ControlMask"
+   ],
+   "px_per_m_min": 575.5,
+   "px_per_m_max": 1151.0,
+   "px_per_m_readable": 1151.0,
+   "bounds_m": {
+    "min": [
+     -0.14,
+     -0.14,
+     -0.0
+    ],
+    "max": [
+     0.14,
+     0.14,
+     0.006
+    ]
+   },
+   "code_contract": {
+    "origin": "back face center",
+    "size_m": [
+     0.28,
+     0.28
+    ],
+    "thickness_m": 0.006,
+    "color_rows": [
+     "Green",
+     "Blue",
+     "Red",
+     "Black",
+     "Route"
+    ],
+    "pick": "variation = index in TrailSignRules.EuDiscColors (Green, Blue, Red, Black, Route)"
+   },
+   "color_properties_surgery": {
+    "slot": "G = slot 2 = m_Colors[1]",
+    "rows_srgb": [
+     {
+      "row": 0,
+      "name": "Green",
+      "m_Colors": [
+       [
+        0.25,
+        0.26,
+        0.275,
+        1
+       ],
+       [
+        0.298,
+        0.6863,
+        0.3137,
+        1
+       ],
+       [
+        1,
+        1,
+        1,
+        1
+       ]
+      ]
+     },
+     {
+      "row": 1,
+      "name": "Blue",
+      "m_Colors": [
+       [
+        0.25,
+        0.26,
+        0.275,
+        1
+       ],
+       [
+        0.2039,
+        0.4706,
+        0.8627,
+        1
+       ],
+       [
+        1,
+        1,
+        1,
+        1
+       ]
+      ]
+     },
+     {
+      "row": 2,
+      "name": "Red",
+      "m_Colors": [
+       [
+        0.25,
+        0.26,
+        0.275,
+        1
+       ],
+       [
+        0.8392,
+        0.1882,
+        0.1569,
+        1
+       ],
+       [
+        1,
+        1,
+        1,
+        1
+       ]
+      ]
+     },
+     {
+      "row": 3,
+      "name": "Black",
+      "m_Colors": [
+       [
+        0.25,
+        0.26,
+        0.275,
+        1
+       ],
+       [
+        0.0549,
+        0.0549,
+        0.0706,
+        1
+       ],
+       [
+        1,
+        1,
+        1,
+        1
+       ]
+      ]
+     },
+     {
+      "row": 4,
+      "name": "Route",
+      "m_Colors": [
+       [
+        0.25,
+        0.26,
+        0.275,
+        1
+       ],
+       [
+        0.9412,
+        0.5098,
+        0.0784,
+        1
+       ],
+       [
+        1,
+        1,
+        1,
+        1
+       ]
+      ]
+     }
+    ],
+    "pick": "by seed (TrailSignSystem.SeedOf idiom)"
+   },
+   "validation": {
+    "errors": 0,
+    "warnings": 1,
+    "warn_list": [
+     "fbx-extent: SkiSignPlateDiscC.fbx: geometry 14.0 cm below y = 0"
+    ]
+   },
+   "kind": "prop (code-placed by the sign system, never saved)"
+  },
+  "SkiSignSashClosed16C": {
+   "object_prefabs": [
+    "SkiSignSashClosed16"
+   ],
+   "mesh_prefab": "SkiSignSashClosed16C Mesh",
+   "tris": 10,
+   "lod0_cap": 16,
+   "texture_px": 1024,
+   "maps": [
+    "BaseColor",
+    "Normal",
+    "MaskMap",
+    "ControlMask"
+   ],
+   "px_per_m_min": 229.6,
+   "px_per_m_max": 765.3,
+   "px_per_m_readable": 765.3,
+   "bounds_m": {
+    "min": [
+     -0.66,
+     -0.352,
+     -0.0075
+    ],
+    "max": [
+     0.66,
+     -0.088,
+     0.0025
+    ]
+   },
+   "code_contract": {
+    "origin": "the blade's origin + (0, 0, 0.02) (JunctionSignRules.SashZ), the blade's rotation",
+    "covers": "the blade's front face from the lower-left to the upper-right corner of its core (inside the rim and the pointed ends: one sash for L / R / C)",
+    "angle_deg": 7.48,
+    "z_game_rel_origin": [
+     -0.0075,
+     0.0025
+    ],
+    "in_front_of": "the plates (6 mm) and the WE name (4 mm)",
+    "blade_width_m": 1.6
+   },
+   "color_properties_surgery": null,
+   "validation": {
+    "errors": 0,
+    "warnings": 1,
+    "warn_list": [
+     "fbx-extent: SkiSignSashClosed16C.fbx: geometry 35.2 cm below y = 0"
+    ]
+   },
+   "kind": "prop (code-placed by the sign system, never saved)"
+  },
+  "SkiSignSashClosed20C": {
+   "object_prefabs": [
+    "SkiSignSashClosed20"
+   ],
+   "mesh_prefab": "SkiSignSashClosed20C Mesh",
+   "tris": 10,
+   "lod0_cap": 16,
+   "texture_px": 1024,
+   "maps": [
+    "BaseColor",
+    "Normal",
+    "MaskMap",
+    "ControlMask"
+   ],
+   "px_per_m_min": 172.5,
+   "px_per_m_max": 575.0,
+   "px_per_m_readable": 575.0,
+   "bounds_m": {
+    "min": [
+     -0.86,
+     -0.352,
+     -0.0075
+    ],
+    "max": [
+     0.86,
+     -0.088,
+     0.0025
+    ]
+   },
+   "code_contract": {
+    "origin": "the blade's origin + (0, 0, 0.02) (JunctionSignRules.SashZ), the blade's rotation",
+    "covers": "the blade's front face from the lower-left to the upper-right corner of its core (inside the rim and the pointed ends: one sash for L / R / C)",
+    "angle_deg": 5.76,
+    "z_game_rel_origin": [
+     -0.0075,
+     0.0025
+    ],
+    "in_front_of": "the plates (6 mm) and the WE name (4 mm)",
+    "blade_width_m": 2.0
+   },
+   "color_properties_surgery": null,
+   "validation": {
+    "errors": 0,
+    "warnings": 1,
+    "warn_list": [
+     "fbx-extent: SkiSignSashClosed20C.fbx: geometry 35.2 cm below y = 0"
+    ]
+   },
+   "kind": "prop (code-placed by the sign system, never saved)"
+  },
+  "SkiSignAnchorDirectionC": {
+   "object_prefabs": [
+    "SkiSignAnchorDirection"
+   ],
+   "mesh_prefab": "SkiSignAnchorDirectionC Mesh",
+   "tris": 124,
+   "lod0_cap": 200,
+   "texture_px": 512,
+   "maps": [
+    "BaseColor",
+    "Normal",
+    "MaskMap",
+    "ControlMask"
+   ],
+   "px_per_m_min": 203.1,
+   "px_per_m_max": 203.1,
+   "px_per_m_readable": 203.1,
+   "bounds_m": {
+    "min": [
+     -1.0,
+     -0.75,
+     -0.2975
+    ],
+    "max": [
+     1.0,
+     4.2,
+     0.12
+    ]
+   },
+   "code_contract": {
+    "origin": "post foot at grade, blade plane at z_game 0",
+    "hang_row_origin_game": [
+     0.0,
+     3.905,
+     0.0
+    ],
+    "blade_facing": "+Z",
+    "blade_k_origin": "hang row origin - (0, k * pitch, 0)",
+    "pitch_m": 0.38,
+    "stack_max": 5,
+    "blade_widths": [
+     0.9,
+     1.6,
+     2.0
+    ],
+    "post_center_game": [
+     0.0,
+     0.0,
+     -0.1675
+    ],
+    "posts_sink_m": 0.75,
+    "placeable": "T355e: UIObject + PlaceableObject; the linked rows are the gantry rows of the nearest decision point"
+   },
+   "color_properties_surgery": null,
+   "validation": {
+    "errors": 0,
+    "warnings": 1,
+    "warn_list": [
+     "fbx-extent: SkiSignAnchorDirectionC.fbx: geometry 75.0 cm below y = 0"
+    ]
+   },
+   "kind": "placeable anchor (T355e surgery: UIObject + PlaceableObject; saved by vanilla)"
+  },
+  "SkiSignAnchorBoardC": {
+   "object_prefabs": [
+    "SkiSignAnchorBoard"
+   ],
+   "mesh_prefab": "SkiSignAnchorBoardC Mesh",
+   "tris": 166,
+   "lod0_cap": 200,
+   "texture_px": 1024,
+   "maps": [
+    "BaseColor",
+    "Normal",
+    "MaskMap",
+    "ControlMask"
+   ],
+   "px_per_m_min": 162.9,
+   "px_per_m_max": 611.0,
+   "px_per_m_readable": 611.0,
+   "bounds_m": {
+    "min": [
+     -0.82,
+     -0.75,
+     -0.3008
+    ],
+    "max": [
+     0.82,
+     2.627,
+     0.3008
+    ]
+   },
+   "code_contract": {
+    "face": "blank charcoal (WE users type their own text; WE saves hand text itself)",
+    "posts_sink_m": 0.75,
+    "placeable": "T355e: UIObject + PlaceableObject",
+    "footprint_m": [
+     1.64,
+     0.575
+    ]
+   },
+   "color_properties_surgery": null,
+   "validation": {
+    "errors": 0,
+    "warnings": 1,
+    "warn_list": [
+     "fbx-extent: SkiSignAnchorBoardC.fbx: geometry 75.0 cm below y = 0"
+    ]
+   },
+   "kind": "placeable anchor (T355e surgery: UIObject + PlaceableObject; saved by vanilla)"
+  },
+  "SkiTrailheadPlateCircleC": {
+   "object_prefabs": [
+    "SkiTrailheadPlateCircle"
+   ],
+   "mesh_prefab": "SkiTrailheadPlateCircleC Mesh",
+   "tris": 12,
+   "lod0_cap": 16,
+   "texture_px": 512,
+   "maps": [
+    "BaseColor",
+    "Normal",
+    "MaskMap",
+    "ControlMask"
+   ],
+   "px_per_m_min": 415.2,
+   "px_per_m_max": 830.4,
+   "px_per_m_readable": 830.4,
+   "bounds_m": {
+    "min": [
+     -0.2,
+     -0.2,
+     -0.0
+    ],
+    "max": [
+     0.2,
+     0.2,
+     0.006
+    ]
+   },
+   "code_contract": {
+    "origin": "back face center",
+    "size_m": [
+     0.4,
+     0.4
+    ],
+    "thickness_m": 0.006,
+    "mount": "trailhead header socket: TrailheadPlate (0.29, 2.50, 0.035), the plate's back on the socket"
+   },
+   "color_properties_surgery": null,
+   "validation": {
+    "errors": 0,
+    "warnings": 1,
+    "warn_list": [
+     "fbx-extent: SkiTrailheadPlateCircleC.fbx: geometry 20.0 cm below y = 0"
+    ]
+   },
+   "kind": "prop (code-placed by the sign system, never saved)"
+  },
+  "SkiTrailheadPlateSquareC": {
+   "object_prefabs": [
+    "SkiTrailheadPlateSquare"
+   ],
+   "mesh_prefab": "SkiTrailheadPlateSquareC Mesh",
+   "tris": 12,
+   "lod0_cap": 16,
+   "texture_px": 512,
+   "maps": [
+    "BaseColor",
+    "Normal",
+    "MaskMap",
+    "ControlMask"
+   ],
+   "px_per_m_min": 415.2,
+   "px_per_m_max": 830.4,
+   "px_per_m_readable": 830.4,
+   "bounds_m": {
+    "min": [
+     -0.2,
+     -0.2,
+     -0.0
+    ],
+    "max": [
+     0.2,
+     0.2,
+     0.006
+    ]
+   },
+   "code_contract": {
+    "origin": "back face center",
+    "size_m": [
+     0.4,
+     0.4
+    ],
+    "thickness_m": 0.006,
+    "mount": "trailhead header socket: TrailheadPlate (0.29, 2.50, 0.035), the plate's back on the socket"
+   },
+   "color_properties_surgery": null,
+   "validation": {
+    "errors": 0,
+    "warnings": 1,
+    "warn_list": [
+     "fbx-extent: SkiTrailheadPlateSquareC.fbx: geometry 20.0 cm below y = 0"
+    ]
+   },
+   "kind": "prop (code-placed by the sign system, never saved)"
+  },
+  "SkiTrailheadPlateDiamondC": {
+   "object_prefabs": [
+    "SkiTrailheadPlateDiamond"
+   ],
+   "mesh_prefab": "SkiTrailheadPlateDiamondC Mesh",
+   "tris": 12,
+   "lod0_cap": 16,
+   "texture_px": 512,
+   "maps": [
+    "BaseColor",
+    "Normal",
+    "MaskMap",
+    "ControlMask"
+   ],
+   "px_per_m_min": 415.2,
+   "px_per_m_max": 830.4,
+   "px_per_m_readable": 830.4,
+   "bounds_m": {
+    "min": [
+     -0.2,
+     -0.2,
+     -0.0
+    ],
+    "max": [
+     0.2,
+     0.2,
+     0.006
+    ]
+   },
+   "code_contract": {
+    "origin": "back face center",
+    "size_m": [
+     0.4,
+     0.4
+    ],
+    "thickness_m": 0.006,
+    "mount": "trailhead header socket: TrailheadPlate (0.29, 2.50, 0.035), the plate's back on the socket"
+   },
+   "color_properties_surgery": null,
+   "validation": {
+    "errors": 0,
+    "warnings": 1,
+    "warn_list": [
+     "fbx-extent: SkiTrailheadPlateDiamondC.fbx: geometry 20.0 cm below y = 0"
+    ]
+   },
+   "kind": "prop (code-placed by the sign system, never saved)"
+  },
+  "SkiTrailheadPlateDoubleC": {
+   "object_prefabs": [
+    "SkiTrailheadPlateDouble"
+   ],
+   "mesh_prefab": "SkiTrailheadPlateDoubleC Mesh",
+   "tris": 12,
+   "lod0_cap": 16,
+   "texture_px": 512,
+   "maps": [
+    "BaseColor",
+    "Normal",
+    "MaskMap",
+    "ControlMask"
+   ],
+   "px_per_m_min": 415.2,
+   "px_per_m_max": 830.4,
+   "px_per_m_readable": 830.4,
+   "bounds_m": {
+    "min": [
+     -0.2,
+     -0.2,
+     -0.0
+    ],
+    "max": [
+     0.2,
+     0.2,
+     0.006
+    ]
+   },
+   "code_contract": {
+    "origin": "back face center",
+    "size_m": [
+     0.4,
+     0.4
+    ],
+    "thickness_m": 0.006,
+    "mount": "trailhead header socket: TrailheadPlate (0.29, 2.50, 0.035), the plate's back on the socket"
+   },
+   "color_properties_surgery": null,
+   "validation": {
+    "errors": 0,
+    "warnings": 1,
+    "warn_list": [
+     "fbx-extent: SkiTrailheadPlateDoubleC.fbx: geometry 20.0 cm below y = 0"
+    ]
+   },
+   "kind": "prop (code-placed by the sign system, never saved)"
+  },
+  "SkiTrailheadPlateDiscC": {
+   "object_prefabs": [
+    "SkiTrailheadPlateDisc"
+   ],
+   "mesh_prefab": "SkiTrailheadPlateDiscC Mesh",
+   "tris": 12,
+   "lod0_cap": 16,
+   "texture_px": 512,
+   "maps": [
+    "BaseColor",
+    "Normal",
+    "MaskMap",
+    "ControlMask"
+   ],
+   "px_per_m_min": 415.2,
+   "px_per_m_max": 830.4,
+   "px_per_m_readable": 830.4,
+   "bounds_m": {
+    "min": [
+     -0.2,
+     -0.2,
+     -0.0
+    ],
+    "max": [
+     0.2,
+     0.2,
+     0.006
+    ]
+   },
+   "code_contract": {
+    "origin": "back face center",
+    "size_m": [
+     0.4,
+     0.4
+    ],
+    "thickness_m": 0.006,
+    "mount": "trailhead header socket: TrailheadPlate (0.29, 2.50, 0.035), the plate's back on the socket",
+    "color_rows": [
+     "Green",
+     "Blue",
+     "Red",
+     "Black",
+     "Route"
+    ],
+    "pick": "variation = index in TrailSignRules.EuDiscColors (Green, Blue, Red, Black, Route)"
+   },
+   "color_properties_surgery": {
+    "slot": "G = slot 2 = m_Colors[1]",
+    "rows_srgb": [
+     {
+      "row": 0,
+      "name": "Green",
+      "m_Colors": [
+       [
+        0.25,
+        0.26,
+        0.275,
+        1
+       ],
+       [
+        0.298,
+        0.6863,
+        0.3137,
+        1
+       ],
+       [
+        1,
+        1,
+        1,
+        1
+       ]
+      ]
+     },
+     {
+      "row": 1,
+      "name": "Blue",
+      "m_Colors": [
+       [
+        0.25,
+        0.26,
+        0.275,
+        1
+       ],
+       [
+        0.2039,
+        0.4706,
+        0.8627,
+        1
+       ],
+       [
+        1,
+        1,
+        1,
+        1
+       ]
+      ]
+     },
+     {
+      "row": 2,
+      "name": "Red",
+      "m_Colors": [
+       [
+        0.25,
+        0.26,
+        0.275,
+        1
+       ],
+       [
+        0.8392,
+        0.1882,
+        0.1569,
+        1
+       ],
+       [
+        1,
+        1,
+        1,
+        1
+       ]
+      ]
+     },
+     {
+      "row": 3,
+      "name": "Black",
+      "m_Colors": [
+       [
+        0.25,
+        0.26,
+        0.275,
+        1
+       ],
+       [
+        0.0549,
+        0.0549,
+        0.0706,
+        1
+       ],
+       [
+        1,
+        1,
+        1,
+        1
+       ]
+      ]
+     },
+     {
+      "row": 4,
+      "name": "Route",
+      "m_Colors": [
+       [
+        0.25,
+        0.26,
+        0.275,
+        1
+       ],
+       [
+        0.9412,
+        0.5098,
+        0.0784,
+        1
+       ],
+       [
+        1,
+        1,
+        1,
+        1
+       ]
+      ]
+     }
+    ],
+    "pick": "by seed (TrailSignSystem.SeedOf idiom)"
+   },
+   "validation": {
+    "errors": 0,
+    "warnings": 1,
+    "warn_list": [
+     "fbx-extent: SkiTrailheadPlateDiscC.fbx: geometry 20.0 cm below y = 0"
+    ]
+   },
+   "kind": "prop (code-placed by the sign system, never saved)"
   }
- }
+ },
+ "a2_trail": {
+  "SkiTrailheadSignC": {
+   "object_prefabs": [
+    "SkiTrailheadSign"
+   ],
+   "mesh_prefab": "SkiTrailheadSignC Mesh",
+   "tris": 104,
+   "lod0_cap": 120,
+   "texture_px": 1024,
+   "maps": [
+    "BaseColor",
+    "Normal",
+    "MaskMap",
+    "ControlMask"
+   ],
+   "px_per_m_min": 282.3,
+   "px_per_m_max": 847.0,
+   "px_per_m_readable": 847.0,
+   "bounds_m": {
+    "min": [
+     -0.6,
+     0.0,
+     -0.0657
+    ],
+    "max": [
+     0.6,
+     2.9,
+     0.035
+    ]
+   },
+   "code_contract": {
+    "origin": "post foot on the ground (the post axis 2.9 cm behind it)",
+    "header_m": [
+     1.2,
+     0.5
+    ],
+    "header_center_y": 2.5,
+    "face_z": 0.031,
+    "post_top_m": 2.9,
+    "plate_origin_game": [
+     0.29,
+     2.5,
+     0.035
+    ],
+    "plate_socket_m": 0.39,
+    "plate_prefabs": "SkiTrailheadPlateCircle / Square / Diamond / Double / Disc (0.40 m, junction_signs.py)",
+    "number_window_game": [
+     -0.27,
+     2.5,
+     0.035
+    ],
+    "number_window_m": [
+     0.5,
+     0.36
+    ],
+    "digits": "SkiNumTileT5N0..N9 (black glyph meshes, no Blank), cell 0.14 m, Digits(n, \"T5\", blank: false)",
+    "name_strip": "SkiTrailheadNameStrip at the same origin, only with WE names",
+    "anchor_object_prefabs": [
+     "SkiSignAnchorTrail"
+    ]
+   },
+   "color_properties_surgery": null,
+   "validation": {
+    "errors": 0,
+    "warnings": 0,
+    "tris": {
+     "0": 104
+    },
+    "warn_list": []
+   },
+   "kind": "prop (code-placed by TrailSignSystem, never saved)"
+  },
+  "SkiTrailheadNameStripC": {
+   "object_prefabs": [
+    "SkiTrailheadNameStrip"
+   ],
+   "mesh_prefab": "SkiTrailheadNameStripC Mesh",
+   "tris": 42,
+   "lod0_cap": 60,
+   "texture_px": 512,
+   "maps": [
+    "BaseColor",
+    "Normal",
+    "MaskMap",
+    "ControlMask"
+   ],
+   "px_per_m_min": 390.3,
+   "px_per_m_max": 455.4,
+   "px_per_m_readable": 390.3,
+   "bounds_m": {
+    "min": [
+     -0.6,
+     1.98,
+     -0.0657
+    ],
+    "max": [
+     0.6,
+     2.22,
+     0.031
+    ]
+   },
+   "code_contract": {
+    "origin": "the trailhead's post foot (same position and rotation as SkiTrailheadSign)",
+    "strip_m": [
+     1.2,
+     0.24
+    ],
+    "strip_center_y": 2.1,
+    "face_z": 0.031,
+    "we_layout": "SkiTrailheadNameStrip.wedefault.xml (formula TrailheadName, BladeGroup)",
+    "stand_rule": "only when Write Everywhere is loaded and the trail has a name; the header alone is the vanilla sign"
+   },
+   "color_properties_surgery": null,
+   "validation": {
+    "errors": 0,
+    "warnings": 0,
+    "tris": {
+     "0": 42
+    },
+    "warn_list": []
+   },
+   "kind": "prop (code-placed by TrailSignSystem, never saved)"
+  },
+  "SkiClosureRope12C": {
+   "object_prefabs": [
+    "SkiClosureRope12"
+   ],
+   "mesh_prefab": "SkiClosureRope12C Mesh",
+   "tris": 168,
+   "lod0_cap": 200,
+   "texture_px": 512,
+   "maps": [
+    "BaseColor",
+    "Normal",
+    "MaskMap",
+    "ControlMask"
+   ],
+   "px_per_m_min": 144.2,
+   "px_per_m_max": 540.6,
+   "px_per_m_readable": 540.6,
+   "bounds_m": {
+    "min": [
+     -6.0147,
+     -0.6007,
+     -0.0733
+    ],
+    "max": [
+     6.0147,
+     1.2489,
+     0.027
+    ]
+   },
+   "code_contract": {
+    "origin": "the rope's middle on the ground",
+    "span_m": 12.0,
+    "end_poles_x": [
+     -6.0,
+     6.0
+    ],
+    "inner_poles_x": [
+     -2.0,
+     2.0
+    ],
+    "bays": 3,
+    "pole_top_m": [
+     1.15,
+     1.25
+    ],
+    "poles_sink_m": 0.6,
+    "pole_lean_deg_max": 2.5,
+    "rope_at_poles_m": 1.1,
+    "rope_middle_m": 0.9800000000000001,
+    "plate": "SkiClosedPlate (NA) / SkiClosedPlateEu at the same origin hang from the rope's middle"
+   },
+   "color_properties_surgery": null,
+   "validation": {
+    "errors": 0,
+    "warnings": 1,
+    "tris": {
+     "0": 168
+    },
+    "warn_list": [
+     "fbx-extent: SkiClosureRope12C.fbx: geometry 60.1 cm below y = 0"
+    ]
+   },
+   "kind": "prop (code-placed by TrailSignSystem, never saved)"
+  },
+  "SkiClosureRope20C": {
+   "object_prefabs": [
+    "SkiClosureRope20"
+   ],
+   "mesh_prefab": "SkiClosureRope20C Mesh",
+   "tris": 272,
+   "lod0_cap": 300,
+   "texture_px": 512,
+   "maps": [
+    "BaseColor",
+    "Normal",
+    "MaskMap",
+    "ControlMask"
+   ],
+   "px_per_m_min": 144.2,
+   "px_per_m_max": 540.6,
+   "px_per_m_readable": 540.6,
+   "bounds_m": {
+    "min": [
+     -10.0147,
+     -0.6007,
+     -0.0825
+    ],
+    "max": [
+     10.0147,
+     1.229,
+     0.0471
+    ]
+   },
+   "code_contract": {
+    "origin": "the rope's middle on the ground",
+    "span_m": 20.0,
+    "end_poles_x": [
+     -10.0,
+     10.0
+    ],
+    "inner_poles_x": [
+     -6.0,
+     -2.0,
+     2.0,
+     6.0
+    ],
+    "bays": 5,
+    "pole_top_m": [
+     1.15,
+     1.25
+    ],
+    "poles_sink_m": 0.6,
+    "pole_lean_deg_max": 2.5,
+    "rope_at_poles_m": 1.1,
+    "rope_middle_m": 0.9800000000000001,
+    "plate": "SkiClosedPlate (NA) / SkiClosedPlateEu at the same origin hang from the rope's middle"
+   },
+   "color_properties_surgery": null,
+   "validation": {
+    "errors": 0,
+    "warnings": 1,
+    "tris": {
+     "0": 272
+    },
+    "warn_list": [
+     "fbx-extent: SkiClosureRope20C.fbx: geometry 60.1 cm below y = 0"
+    ]
+   },
+   "kind": "prop (code-placed by TrailSignSystem, never saved)"
+  },
+  "SkiClosureRope30C": {
+   "object_prefabs": [
+    "SkiClosureRope30"
+   ],
+   "mesh_prefab": "SkiClosureRope30C Mesh",
+   "tris": 372,
+   "lod0_cap": 400,
+   "texture_px": 512,
+   "maps": [
+    "BaseColor",
+    "Normal",
+    "MaskMap",
+    "ControlMask"
+   ],
+   "px_per_m_min": 144.2,
+   "px_per_m_max": 540.6,
+   "px_per_m_readable": 540.6,
+   "bounds_m": {
+    "min": [
+     -15.0147,
+     -0.6009,
+     -0.0859
+    ],
+    "max": [
+     15.0147,
+     1.2484,
+     0.0782
+    ]
+   },
+   "code_contract": {
+    "origin": "the rope's middle on the ground",
+    "span_m": 30.0,
+    "end_poles_x": [
+     -15.0,
+     15.0
+    ],
+    "inner_poles_x": [
+     -9.0,
+     -3.0,
+     3.0,
+     9.0
+    ],
+    "bays": 5,
+    "pole_top_m": [
+     1.15,
+     1.25
+    ],
+    "poles_sink_m": 0.6,
+    "pole_lean_deg_max": 2.5,
+    "rope_at_poles_m": 1.1,
+    "rope_middle_m": 0.9800000000000001,
+    "plate": "SkiClosedPlate (NA) / SkiClosedPlateEu at the same origin hang from the rope's middle"
+   },
+   "color_properties_surgery": null,
+   "validation": {
+    "errors": 0,
+    "warnings": 1,
+    "tris": {
+     "0": 372
+    },
+    "warn_list": [
+     "fbx-extent: SkiClosureRope30C.fbx: geometry 60.1 cm below y = 0"
+    ]
+   },
+   "kind": "prop (code-placed by TrailSignSystem, never saved)"
+  },
+  "SkiClosedPlateC": {
+   "object_prefabs": [
+    "SkiClosedPlate"
+   ],
+   "mesh_prefab": "SkiClosedPlateC Mesh",
+   "tris": 36,
+   "lod0_cap": 40,
+   "texture_px": 512,
+   "maps": [
+    "BaseColor",
+    "Normal",
+    "MaskMap",
+    "ControlMask"
+   ],
+   "px_per_m_min": 270.3,
+   "px_per_m_max": 540.6,
+   "px_per_m_readable": 540.6,
+   "bounds_m": {
+    "min": [
+     -0.45,
+     0.485,
+     -0.004
+    ],
+    "max": [
+     0.45,
+     0.998,
+     0.004
+    ]
+   },
+   "code_contract": {
+    "origin": "the rope's middle on the ground (= the rope set's origin)",
+    "size_m": [
+     0.9,
+     0.45
+    ],
+    "top_m": 0.935,
+    "hooks_to_m": 0.994,
+    "print": "both faces"
+   },
+   "color_properties_surgery": null,
+   "validation": {
+    "errors": 0,
+    "warnings": 0,
+    "tris": {
+     "0": 36
+    },
+    "warn_list": []
+   },
+   "kind": "prop (code-placed by TrailSignSystem, never saved)"
+  },
+  "SkiClosedPlateEuC": {
+   "object_prefabs": [
+    "SkiClosedPlateEu"
+   ],
+   "mesh_prefab": "SkiClosedPlateEuC Mesh",
+   "tris": 84,
+   "lod0_cap": 100,
+   "texture_px": 512,
+   "maps": [
+    "BaseColor",
+    "Normal",
+    "MaskMap",
+    "ControlMask"
+   ],
+   "px_per_m_min": 318.2,
+   "px_per_m_max": 636.5,
+   "px_per_m_readable": 636.5,
+   "bounds_m": {
+    "min": [
+     -0.25,
+     0.435,
+     -0.004
+    ],
+    "max": [
+     0.25,
+     0.998,
+     0.004
+    ]
+   },
+   "code_contract": {
+    "origin": "the rope's middle on the ground (= the rope set's origin)",
+    "diameter_m": 0.5,
+    "top_m": 0.935,
+    "hooks_to_m": 0.994,
+    "print": "white disc, red ring, red bar top-left to bottom-right (prohibition), both faces"
+   },
+   "color_properties_surgery": null,
+   "validation": {
+    "errors": 0,
+    "warnings": 0,
+    "tris": {
+     "0": 84
+    },
+    "warn_list": []
+   },
+   "kind": "prop (code-placed by TrailSignSystem, never saved)"
+  },
+  "SkiSlowBannerC": {
+   "object_prefabs": [
+    "SkiSlowBanner"
+   ],
+   "mesh_prefab": "SkiSlowBannerC Mesh",
+   "tris": 68,
+   "lod0_cap": 80,
+   "texture_px": 512,
+   "maps": [
+    "BaseColor",
+    "Normal",
+    "MaskMap",
+    "ControlMask"
+   ],
+   "px_per_m_min": 67.5,
+   "px_per_m_max": 202.6,
+   "px_per_m_readable": 202.6,
+   "bounds_m": {
+    "min": [
+     -0.61,
+     -0.3541,
+     -0.3617
+    ],
+    "max": [
+     0.61,
+     1.0019,
+     0.3617
+    ]
+   },
+   "code_contract": {
+    "origin": "footprint center on the ground",
+    "size_m": [
+     1.2,
+     1.0
+    ],
+    "panels_below_origin_m": 0.35,
+    "footprint_depth_m": 0.536,
+    "print": "SLOW, both faces"
+   },
+   "color_properties_surgery": null,
+   "validation": {
+    "errors": 0,
+    "warnings": 1,
+    "tris": {
+     "0": 68
+    },
+    "warn_list": [
+     "fbx-extent: SkiSlowBannerC.fbx: geometry 35.4 cm below y = 0"
+    ]
+   },
+   "kind": "prop (code-placed by TrailSignSystem, never saved)"
+  },
+  "SkiMergeSignC": {
+   "object_prefabs": [
+    "SkiMergeSign"
+   ],
+   "mesh_prefab": "SkiMergeSignC Mesh",
+   "tris": 94,
+   "lod0_cap": 120,
+   "texture_px": 512,
+   "maps": [
+    "BaseColor",
+    "Normal",
+    "MaskMap",
+    "ControlMask"
+   ],
+   "px_per_m_min": 131.8,
+   "px_per_m_max": 419.3,
+   "px_per_m_readable": 419.3,
+   "bounds_m": {
+    "min": [
+     -0.4243,
+     0.0,
+     -0.037
+    ],
+    "max": [
+     0.4243,
+     2.4243,
+     0.0577
+    ]
+   },
+   "code_contract": {
+    "origin": "post foot",
+    "diamond_side_m": 0.6,
+    "center_y": 2.0,
+    "pictogram": "two straight lanes merging into one (symmetric: either joining side)"
+   },
+   "color_properties_surgery": null,
+   "validation": {
+    "errors": 0,
+    "warnings": 0,
+    "tris": {
+     "0": 94
+    },
+    "warn_list": []
+   },
+   "kind": "prop (code-placed by TrailSignSystem, never saved)"
+  },
+  "SkiCautionCrossC": {
+   "object_prefabs": [
+    "SkiCautionCross"
+   ],
+   "mesh_prefab": "SkiCautionCrossC Mesh",
+   "tris": 48,
+   "lod0_cap": 60,
+   "texture_px": 512,
+   "maps": [
+    "BaseColor",
+    "Normal",
+    "MaskMap",
+    "ControlMask"
+   ],
+   "px_per_m_min": 215.9,
+   "px_per_m_max": 249.1,
+   "px_per_m_readable": 249.1,
+   "bounds_m": {
+    "min": [
+     -0.7149,
+     -0.4109,
+     -0.0549
+    ],
+    "max": [
+     0.7149,
+     1.7173,
+     0.0549
+    ]
+   },
+   "code_contract": {
+    "origin": "between the feet on the ground",
+    "height_m": 1.717,
+    "poles_below_origin_m": 0.4,
+    "mesh": "two SkiTrailPole bodies (radius, length, bands), crossed at 25 deg"
+   },
+   "color_properties_surgery": null,
+   "validation": {
+    "errors": 0,
+    "warnings": 1,
+    "tris": {
+     "0": 48
+    },
+    "warn_list": [
+     "fbx-extent: SkiCautionCrossC.fbx: geometry 41.1 cm below y = 0"
+    ]
+   },
+   "kind": "prop (code-placed by TrailSignSystem, never saved)"
+  }
+ },
+ "a2_digits": {
+  "generator": "assets/blender/number_tiles.py --glyphs",
+  "letter_folder": "numtiles/B (A holds T1-T3; B holds T4 disc digits and T5 trailhead digits)",
+  "glyphs": [
+   {
+    "name": "SkiNumTileT4N0B",
+    "prefab": "SkiNumTileT4N0",
+    "class": "T4",
+    "glyph": 0,
+    "tris": 48,
+    "ink_w": 0.0599,
+    "ink_h": 0.1128,
+    "plane_z_game": -0.003,
+    "shares": null
+   },
+   {
+    "name": "SkiNumTileT4N1B",
+    "prefab": "SkiNumTileT4N1",
+    "class": "T4",
+    "glyph": 1,
+    "tris": 4,
+    "ink_w": 0.0375,
+    "ink_h": 0.1099,
+    "plane_z_game": -0.003,
+    "shares": "SkiNumTileT4N0B"
+   },
+   {
+    "name": "SkiNumTileT4N2B",
+    "prefab": "SkiNumTileT4N2",
+    "class": "T4",
+    "glyph": 2,
+    "tris": 45,
+    "ink_w": 0.0589,
+    "ink_h": 0.1113,
+    "plane_z_game": -0.003,
+    "shares": "SkiNumTileT4N0B"
+   },
+   {
+    "name": "SkiNumTileT4N3B",
+    "prefab": "SkiNumTileT4N3",
+    "class": "T4",
+    "glyph": 3,
+    "tris": 73,
+    "ink_w": 0.05,
+    "ink_h": 0.1127,
+    "plane_z_game": -0.003,
+    "shares": "SkiNumTileT4N0B"
+   },
+   {
+    "name": "SkiNumTileT4N4B",
+    "prefab": "SkiNumTileT4N4",
+    "class": "T4",
+    "glyph": 4,
+    "tris": 18,
+    "ink_w": 0.0624,
+    "ink_h": 0.1113,
+    "plane_z_game": -0.003,
+    "shares": "SkiNumTileT4N0B"
+   },
+   {
+    "name": "SkiNumTileT4N5B",
+    "prefab": "SkiNumTileT4N5",
+    "class": "T4",
+    "glyph": 5,
+    "tris": 40,
+    "ink_w": 0.0535,
+    "ink_h": 0.1113,
+    "plane_z_game": -0.003,
+    "shares": "SkiNumTileT4N0B"
+   },
+   {
+    "name": "SkiNumTileT4N6B",
+    "prefab": "SkiNumTileT4N6",
+    "class": "T4",
+    "glyph": 6,
+    "tris": 61,
+    "ink_w": 0.0576,
+    "ink_h": 0.1139,
+    "plane_z_game": -0.003,
+    "shares": "SkiNumTileT4N0B"
+   },
+   {
+    "name": "SkiNumTileT4N7B",
+    "prefab": "SkiNumTileT4N7",
+    "class": "T4",
+    "glyph": 7,
+    "tris": 4,
+    "ink_w": 0.0614,
+    "ink_h": 0.1123,
+    "plane_z_game": -0.003,
+    "shares": "SkiNumTileT4N0B"
+   },
+   {
+    "name": "SkiNumTileT4N8B",
+    "prefab": "SkiNumTileT4N8",
+    "class": "T4",
+    "glyph": 8,
+    "tris": 98,
+    "ink_w": 0.0595,
+    "ink_h": 0.1127,
+    "plane_z_game": -0.003,
+    "shares": "SkiNumTileT4N0B"
+   },
+   {
+    "name": "SkiNumTileT4N9B",
+    "prefab": "SkiNumTileT4N9",
+    "class": "T4",
+    "glyph": 9,
+    "tris": 72,
+    "ink_w": 0.0581,
+    "ink_h": 0.1138,
+    "plane_z_game": -0.003,
+    "shares": "SkiNumTileT4N0B"
+   },
+   {
+    "name": "SkiNumTileT5N0B",
+    "prefab": "SkiNumTileT5N0",
+    "class": "T5",
+    "glyph": 0,
+    "tris": 48,
+    "ink_w": 0.1095,
+    "ink_h": 0.206,
+    "plane_z_game": -0.003,
+    "shares": null
+   },
+   {
+    "name": "SkiNumTileT5N1B",
+    "prefab": "SkiNumTileT5N1",
+    "class": "T5",
+    "glyph": 1,
+    "tris": 4,
+    "ink_w": 0.0684,
+    "ink_h": 0.2008,
+    "plane_z_game": -0.003,
+    "shares": "SkiNumTileT5N0B"
+   },
+   {
+    "name": "SkiNumTileT5N2B",
+    "prefab": "SkiNumTileT5N2",
+    "class": "T5",
+    "glyph": 2,
+    "tris": 45,
+    "ink_w": 0.1076,
+    "ink_h": 0.2033,
+    "plane_z_game": -0.003,
+    "shares": "SkiNumTileT5N0B"
+   },
+   {
+    "name": "SkiNumTileT5N3B",
+    "prefab": "SkiNumTileT5N3",
+    "class": "T5",
+    "glyph": 3,
+    "tris": 73,
+    "ink_w": 0.0912,
+    "ink_h": 0.2058,
+    "plane_z_game": -0.003,
+    "shares": "SkiNumTileT5N0B"
+   },
+   {
+    "name": "SkiNumTileT5N4B",
+    "prefab": "SkiNumTileT5N4",
+    "class": "T5",
+    "glyph": 4,
+    "tris": 18,
+    "ink_w": 0.114,
+    "ink_h": 0.2033,
+    "plane_z_game": -0.003,
+    "shares": "SkiNumTileT5N0B"
+   },
+   {
+    "name": "SkiNumTileT5N5B",
+    "prefab": "SkiNumTileT5N5",
+    "class": "T5",
+    "glyph": 5,
+    "tris": 40,
+    "ink_w": 0.0976,
+    "ink_h": 0.2033,
+    "plane_z_game": -0.003,
+    "shares": "SkiNumTileT5N0B"
+   },
+   {
+    "name": "SkiNumTileT5N6B",
+    "prefab": "SkiNumTileT5N6",
+    "class": "T5",
+    "glyph": 6,
+    "tris": 61,
+    "ink_w": 0.1052,
+    "ink_h": 0.208,
+    "plane_z_game": -0.003,
+    "shares": "SkiNumTileT5N0B"
+   },
+   {
+    "name": "SkiNumTileT5N7B",
+    "prefab": "SkiNumTileT5N7",
+    "class": "T5",
+    "glyph": 7,
+    "tris": 4,
+    "ink_w": 0.1121,
+    "ink_h": 0.205,
+    "plane_z_game": -0.003,
+    "shares": "SkiNumTileT5N0B"
+   },
+   {
+    "name": "SkiNumTileT5N8B",
+    "prefab": "SkiNumTileT5N8",
+    "class": "T5",
+    "glyph": 8,
+    "tris": 98,
+    "ink_w": 0.1086,
+    "ink_h": 0.2058,
+    "plane_z_game": -0.003,
+    "shares": "SkiNumTileT5N0B"
+   },
+   {
+    "name": "SkiNumTileT5N9B",
+    "prefab": "SkiNumTileT5N9",
+    "class": "T5",
+    "glyph": 9,
+    "tris": 72,
+    "ink_w": 0.1061,
+    "ink_h": 0.2078,
+    "plane_z_game": -0.003,
+    "shares": "SkiNumTileT5N0B"
+   }
+  ],
+  "class": {
+   "T4": {
+    "win_w": 0.27,
+    "win_h": 0.13,
+    "cap_max": 0.115,
+    "ink": 0.851,
+    "metal": 0.0,
+    "smooth": 0.555,
+    "res": 6,
+    "offset": 0.02,
+    "tri_cap": 120,
+    "glyph_y": 0.003,
+    "face_r": 0.17,
+    "src": "trail_signs.py SkiTrailSignDisc (class-color face r 0.17, white rim)",
+    "cell_w": 0.09,
+    "cap": 0.115,
+    "em": 0.1523,
+    "gap_m": 0.0276
+   },
+   "T5": {
+    "win_w": 0.42,
+    "win_h": 0.3,
+    "cap_max": 0.21,
+    "ink": 0.039,
+    "metal": 0.0,
+    "smooth": 0.45,
+    "res": 6,
+    "offset": 0.02,
+    "tri_cap": 120,
+    "glyph_y": 0.003,
+    "field": [
+     0.5,
+     0.36
+    ],
+    "src": "trail_signs.py SkiTrailheadSign (white 0.50 x 0.36 window, charcoal header)",
+    "cell_w": 0.14,
+    "cap": 0.21,
+    "em": 0.2781,
+    "gap_m": 0.026
+   }
+  }
+ },
+ "a2_note": "T355 art round A2 (generation C, digits numtiles B), fix round 2026-12-06 after the Fable critique: critic-ready previews only, not imported. Previews and report: docs/research/1.1/A2-SIGNS-REPORT.md. The B entries above are unchanged except the blades' ColorProperties (row 2 Lodge)."
 }

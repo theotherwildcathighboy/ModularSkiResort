@@ -1,0 +1,117 @@
+{
+  "name": "SkiCautionCrossC",
+  "written_utc": "2026-12-06T21:36:32Z",
+  "blender": "5.3.0",
+  "files": {
+    "SkiCautionCrossC.fbx": {
+      "bytes": 16620,
+      "sha1": "6375f96a66ed303f5f303217d280edb9de8b9fbb"
+    },
+    "SkiCautionCrossC_BaseColor.png": {
+      "bytes": 9663,
+      "sha1": "0c5eb9e2f088a94eb2f7cf6893a8b5e4a32c5682"
+    },
+    "SkiCautionCrossC_ControlMask.png": {
+      "bytes": 4836,
+      "sha1": "4a12ebc1072ce2cffe126d5d5150ac60563c4561"
+    },
+    "SkiCautionCrossC_MaskMap.png": {
+      "bytes": 10296,
+      "sha1": "3892b4172f07d1b4f80a8b72eb8001c604f42b44"
+    },
+    "SkiCautionCrossC_Normal.png": {
+      "bytes": 5805,
+      "sha1": "c8069272138f21a14c943c76a0d5158bbe235ec0"
+    },
+    "settings.json": {
+      "bytes": 2,
+      "sha1": "bf21a9e8fbc5a3846fb05b4fa0859e0917b2202f"
+    }
+  },
+  "generator": "assets/blender/trail_signs.py",
+  "args": [
+    "--export",
+    "--out",
+    "../import/trailsigns/C",
+    "--only",
+    "SkiTrailheadSign",
+    "SkiTrailheadNameStrip",
+    "SkiClosureRope12",
+    "SkiClosureRope20",
+    "SkiClosureRope30",
+    "SkiClosedPlate",
+    "SkiClosedPlateEu",
+    "SkiSlowBanner",
+    "SkiMergeSign",
+    "SkiCautionCross"
+  ],
+  "kind": "prop (code-placed by TrailSignSystem, never saved)",
+  "object_prefab": "SkiCautionCross",
+  "mesh_prefab": "SkiCautionCrossC Mesh",
+  "tris": {
+    "LOD0": 48
+  },
+  "lod0_cap": 60,
+  "lods": "LOD0 only",
+  "texture_px": 512,
+  "maps": [
+    "BaseColor",
+    "Normal",
+    "MaskMap",
+    "ControlMask"
+  ],
+  "pack_scale": 0.83,
+  "bounds_m": {
+    "min": [
+      -0.7149,
+      -0.4109,
+      -0.0549
+    ],
+    "max": [
+      0.7149,
+      1.7173,
+      0.0549
+    ]
+  },
+  "contracts": {
+    "tris": 48,
+    "cap": 60,
+    "verts": 34,
+    "faces": 32,
+    "bounds_blender_m": [
+      [
+        -0.7149,
+        -0.0549,
+        -0.4109
+      ],
+      [
+        0.7149,
+        0.0549,
+        1.7173
+      ]
+    ],
+    "px_per_m": {
+      "body": 215.9,
+      "tip": 249.1
+    }
+  },
+  "facing": "readable side = prefab +Z (Blender -Y); TrailSignSystem turns +Z uphill",
+  "color_properties_surgery": null,
+  "code_contract": {
+    "origin": "between the feet on the ground",
+    "height_m": 1.717,
+    "poles_below_origin_m": 0.4,
+    "mesh": "two SkiTrailPole bodies (radius, length, bands), crossed at 25 deg"
+  },
+  "anchor_object_prefabs": null,
+  "validation": {
+    "errors": 0,
+    "warnings": 1,
+    "tris": {
+      "0": 48
+    },
+    "warn_list": [
+      "fbx-extent: SkiCautionCrossC.fbx: geometry 41.1 cm below y = 0"
+    ]
+  }
+}

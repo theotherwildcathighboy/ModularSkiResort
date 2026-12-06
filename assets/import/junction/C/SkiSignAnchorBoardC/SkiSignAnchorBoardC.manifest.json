@@ -1,0 +1,165 @@
+{
+  "name": "SkiSignAnchorBoardC",
+  "written_utc": "2026-12-06T21:36:32Z",
+  "blender": "5.3.0",
+  "files": {
+    "SkiSignAnchorBoardC.fbx": {
+      "bytes": 23372,
+      "sha1": "c92952b3efa613b82c7c8ff055eb1bec5e8d64f0"
+    },
+    "SkiSignAnchorBoardC_BaseColor.png": {
+      "bytes": 141567,
+      "sha1": "cce90c67a4ef26216c2d256e308bb482ea633394"
+    },
+    "SkiSignAnchorBoardC_ControlMask.png": {
+      "bytes": 18578,
+      "sha1": "3f482da71773e1ad33f1a24a4cc5e5bf79dfe969"
+    },
+    "SkiSignAnchorBoardC_MaskMap.png": {
+      "bytes": 93150,
+      "sha1": "33adfa9bc294c98a23defc7e73abb3f10a76aaf8"
+    },
+    "SkiSignAnchorBoardC_Normal.png": {
+      "bytes": 95992,
+      "sha1": "26b0ef81aff7ec62dab6e84dcfe15ac87d7845af"
+    },
+    "settings.json": {
+      "bytes": 2,
+      "sha1": "bf21a9e8fbc5a3846fb05b4fa0859e0917b2202f"
+    }
+  },
+  "generator": "assets/blender/junction_signs.py",
+  "args": [
+    "--export",
+    "--out",
+    "../import/junction/C",
+    "--only",
+    "SkiSignPlateLodge",
+    "SkiSignPlateDisc",
+    "SkiTrailheadPlateCircle",
+    "SkiTrailheadPlateSquare",
+    "SkiTrailheadPlateDiamond",
+    "SkiTrailheadPlateDouble",
+    "SkiTrailheadPlateDisc",
+    "SkiSignSashClosed16",
+    "SkiSignSashClosed20",
+    "SkiSignAnchorDirection",
+    "SkiSignAnchorBoard"
+  ],
+  "ticket": "T355 art A2 (C)",
+  "kind": "placeable anchor (T355e surgery: UIObject + PlaceableObject; saved by vanilla)",
+  "object_prefabs": [
+    "SkiSignAnchorBoard"
+  ],
+  "mesh_prefab": "SkiSignAnchorBoardC Mesh",
+  "tris": {
+    "LOD0": 166
+  },
+  "lod0_cap": 200,
+  "lods": "LOD0 only",
+  "texture_px": 1024,
+  "maps": [
+    "BaseColor",
+    "Normal",
+    "MaskMap",
+    "ControlMask"
+  ],
+  "pack_scale": 1.018,
+  "bounds_m": {
+    "min": [
+      -0.82,
+      -0.75,
+      -0.3008
+    ],
+    "max": [
+      0.82,
+      2.627,
+      0.3008
+    ]
+  },
+  "contracts": {
+    "tris": 166,
+    "cap": 200,
+    "verts": 126,
+    "faces": 85,
+    "bounds_blender_m": [
+      [
+        -0.82,
+        -0.3008,
+        -0.75
+      ],
+      [
+        0.82,
+        0.3008,
+        2.627
+      ]
+    ],
+    "px_per_m": {
+      "bark_post_lo": 203.7,
+      "bark_post_hi": 203.7,
+      "panel-x": 203.7,
+      "panel+x": 203.7,
+      "panel-z": 203.7,
+      "panel+z": 203.7,
+      "panelL": 611.0,
+      "panelbackL": 162.9,
+      "panelR": 611.0,
+      "panelbackR": 162.9,
+      "frame0-x": 254.6,
+      "frame0+x": 254.6,
+      "frame0-y": 254.6,
+      "frame0-z": 254.6,
+      "frame0+z": 254.6,
+      "frame1-x": 254.6,
+      "frame1+x": 254.6,
+      "frame1-y": 254.6,
+      "frame1-z": 254.6,
+      "frame1+z": 254.6,
+      "frame2-x": 254.6,
+      "frame2+x": 254.6,
+      "frame2-y": 254.6,
+      "frame3-x": 254.6,
+      "frame3+x": 254.6,
+      "frame3-y": 254.6,
+      "roof_f-x": 203.7,
+      "roof_f+x": 203.7,
+      "roof_f-y": 203.7,
+      "roof_f+y": 203.7,
+      "roof_f-z": 203.7,
+      "roof_f+z": 203.7,
+      "roof_b-x": 203.7,
+      "roof_b+x": 203.7,
+      "roof_b-y": 203.7,
+      "roof_b+y": 203.7,
+      "roof_b-z": 203.7,
+      "roof_b+z": 203.7,
+      "gable-1o": 203.7,
+      "gable-1i": 203.7,
+      "gable+1o": 203.7,
+      "gable+1i": 203.7,
+      "ridge-x": 183.3,
+      "ridge+x": 183.3,
+      "ridge-y": 183.3,
+      "ridge+y": 183.3,
+      "ridge-z": 183.3
+    }
+  },
+  "facing": "readable side = prefab +Z (Blender -Y)",
+  "code_contract": {
+    "face": "blank charcoal (WE users type their own text; WE saves hand text itself)",
+    "posts_sink_m": 0.75,
+    "placeable": "T355e: UIObject + PlaceableObject",
+    "footprint_m": [
+      1.64,
+      0.575
+    ]
+  },
+  "color_properties_surgery": null,
+  "validation": {
+    "errors": 0,
+    "warnings": 1,
+    "warn_list": [
+      "fbx-extent: SkiSignAnchorBoardC.fbx: geometry 75.0 cm below y = 0"
+    ]
+  }
+}

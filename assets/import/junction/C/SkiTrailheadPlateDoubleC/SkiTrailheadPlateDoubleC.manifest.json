@@ -1,0 +1,124 @@
+{
+  "name": "SkiTrailheadPlateDoubleC",
+  "written_utc": "2026-12-06T21:36:30Z",
+  "blender": "5.3.0",
+  "files": {
+    "SkiTrailheadPlateDoubleC.fbx": {
+      "bytes": 13356,
+      "sha1": "e2feef466f4ee642dceef3ea30fce7ec1dd920eb"
+    },
+    "SkiTrailheadPlateDoubleC_BaseColor.png": {
+      "bytes": 24189,
+      "sha1": "b42315feedb49781e6abd25c7699a50ba17224a5"
+    },
+    "SkiTrailheadPlateDoubleC_ControlMask.png": {
+      "bytes": 4836,
+      "sha1": "4a12ebc1072ce2cffe126d5d5150ac60563c4561"
+    },
+    "SkiTrailheadPlateDoubleC_MaskMap.png": {
+      "bytes": 30203,
+      "sha1": "c4836f20ca114f14bc686fa789bcd995261eb253"
+    },
+    "SkiTrailheadPlateDoubleC_Normal.png": {
+      "bytes": 5805,
+      "sha1": "c8069272138f21a14c943c76a0d5158bbe235ec0"
+    },
+    "settings.json": {
+      "bytes": 2,
+      "sha1": "bf21a9e8fbc5a3846fb05b4fa0859e0917b2202f"
+    }
+  },
+  "generator": "assets/blender/junction_signs.py",
+  "args": [
+    "--export",
+    "--out",
+    "../import/junction/C",
+    "--only",
+    "SkiSignPlateLodge",
+    "SkiSignPlateDisc",
+    "SkiTrailheadPlateCircle",
+    "SkiTrailheadPlateSquare",
+    "SkiTrailheadPlateDiamond",
+    "SkiTrailheadPlateDouble",
+    "SkiTrailheadPlateDisc",
+    "SkiSignSashClosed16",
+    "SkiSignSashClosed20",
+    "SkiSignAnchorDirection",
+    "SkiSignAnchorBoard"
+  ],
+  "ticket": "T355 art A2 (C)",
+  "kind": "prop (code-placed by the sign system, never saved)",
+  "object_prefabs": [
+    "SkiTrailheadPlateDouble"
+  ],
+  "mesh_prefab": "SkiTrailheadPlateDoubleC Mesh",
+  "tris": {
+    "LOD0": 12
+  },
+  "lod0_cap": 16,
+  "lods": "LOD0 only",
+  "texture_px": 512,
+  "maps": [
+    "BaseColor",
+    "Normal",
+    "MaskMap",
+    "ControlMask"
+  ],
+  "pack_scale": 0.83,
+  "bounds_m": {
+    "min": [
+      -0.2,
+      -0.2,
+      -0.0
+    ],
+    "max": [
+      0.2,
+      0.2,
+      0.006
+    ]
+  },
+  "contracts": {
+    "tris": 12,
+    "cap": 16,
+    "verts": 8,
+    "faces": 6,
+    "bounds_blender_m": [
+      [
+        -0.2,
+        -0.006,
+        -0.2
+      ],
+      [
+        0.2,
+        0.0,
+        0.2
+      ]
+    ],
+    "px_per_m": {
+      "face": 830.4,
+      "plate-x": 415.2,
+      "plate+x": 415.2,
+      "plate+y": 415.2,
+      "plate-z": 415.2,
+      "plate+z": 415.2
+    }
+  },
+  "facing": "readable side = prefab +Z (Blender -Y)",
+  "code_contract": {
+    "origin": "back face center",
+    "size_m": [
+      0.4,
+      0.4
+    ],
+    "thickness_m": 0.006,
+    "mount": "trailhead header socket: TrailheadPlate (0.29, 2.50, 0.035), the plate's back on the socket"
+  },
+  "color_properties_surgery": null,
+  "validation": {
+    "errors": 0,
+    "warnings": 1,
+    "warn_list": [
+      "fbx-extent: SkiTrailheadPlateDoubleC.fbx: geometry 20.0 cm below y = 0"
+    ]
+  }
+}

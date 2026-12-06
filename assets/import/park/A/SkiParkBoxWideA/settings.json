@@ -1,0 +1,8 @@
+{
+  "sharedAssets": {
+    "SkiParkBoxWideA_BaseColor.png": "../SkiParkRailFlatA/SkiParkRailFlatA_BaseColor.png",
+    "SkiParkBoxWideA_ControlMask.png": "../SkiParkRailFlatA/SkiParkRailFlatA_ControlMask.png",
+    "SkiParkBoxWideA_MaskMap.png": "../SkiParkRailFlatA/SkiParkRailFlatA_MaskMap.png",
+    "SkiParkBoxWideA_Normal.png": "../SkiParkRailFlatA/SkiParkRailFlatA_Normal.png"
+  }
+}

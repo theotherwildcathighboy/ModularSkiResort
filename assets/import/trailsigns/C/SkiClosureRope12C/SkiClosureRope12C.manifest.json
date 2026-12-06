@@ -1,0 +1,135 @@
+{
+  "name": "SkiClosureRope12C",
+  "written_utc": "2026-12-06T21:36:30Z",
+  "blender": "5.3.0",
+  "files": {
+    "SkiClosureRope12C.fbx": {
+      "bytes": 25068,
+      "sha1": "df5c4a55c16837070ec2757de1d2346952aa8ce7"
+    },
+    "SkiClosureRope12C_BaseColor.png": {
+      "bytes": 26788,
+      "sha1": "ecc900d61df6f14d4495d7370ca8a59d65113c50"
+    },
+    "SkiClosureRope12C_ControlMask.png": {
+      "bytes": 4836,
+      "sha1": "4a12ebc1072ce2cffe126d5d5150ac60563c4561"
+    },
+    "SkiClosureRope12C_MaskMap.png": {
+      "bytes": 12796,
+      "sha1": "169063647dc586766bac624d34ca2764c8e69124"
+    },
+    "SkiClosureRope12C_Normal.png": {
+      "bytes": 12267,
+      "sha1": "77c74aa3f4ed57701463fe57edded20dba70f3bd"
+    },
+    "settings.json": {
+      "bytes": 2,
+      "sha1": "bf21a9e8fbc5a3846fb05b4fa0859e0917b2202f"
+    }
+  },
+  "generator": "assets/blender/trail_signs.py",
+  "args": [
+    "--export",
+    "--out",
+    "../import/trailsigns/C",
+    "--only",
+    "SkiTrailheadSign",
+    "SkiTrailheadNameStrip",
+    "SkiClosureRope12",
+    "SkiClosureRope20",
+    "SkiClosureRope30",
+    "SkiClosedPlate",
+    "SkiClosedPlateEu",
+    "SkiSlowBanner",
+    "SkiMergeSign",
+    "SkiCautionCross"
+  ],
+  "kind": "prop (code-placed by TrailSignSystem, never saved)",
+  "object_prefab": "SkiClosureRope12",
+  "mesh_prefab": "SkiClosureRope12C Mesh",
+  "tris": {
+    "LOD0": 168
+  },
+  "lod0_cap": 200,
+  "lods": "LOD0 only",
+  "texture_px": 512,
+  "maps": [
+    "BaseColor",
+    "Normal",
+    "MaskMap",
+    "ControlMask"
+  ],
+  "pack_scale": 0.901,
+  "bounds_m": {
+    "min": [
+      -6.0147,
+      -0.6007,
+      -0.0733
+    ],
+    "max": [
+      6.0147,
+      1.2489,
+      0.027
+    ]
+  },
+  "contracts": {
+    "tris": 168,
+    "cap": 200,
+    "verts": 193,
+    "faces": 108,
+    "bounds_blender_m": [
+      [
+        -6.0147,
+        -0.027,
+        -0.6007
+      ],
+      [
+        6.0147,
+        0.0733,
+        1.2489
+      ]
+    ],
+    "px_per_m": {
+      "bamboo": 270.3,
+      "bamboo_end": 540.6,
+      "rope": 144.2,
+      "pennant": 270.3
+    }
+  },
+  "facing": "readable side = prefab +Z (Blender -Y); TrailSignSystem turns +Z uphill",
+  "color_properties_surgery": null,
+  "code_contract": {
+    "origin": "the rope's middle on the ground",
+    "span_m": 12.0,
+    "end_poles_x": [
+      -6.0,
+      6.0
+    ],
+    "inner_poles_x": [
+      -2.0,
+      2.0
+    ],
+    "bays": 3,
+    "pole_top_m": [
+      1.15,
+      1.25
+    ],
+    "poles_sink_m": 0.6,
+    "pole_lean_deg_max": 2.5,
+    "rope_at_poles_m": 1.1,
+    "rope_middle_m": 0.9800000000000001,
+    "plate": "SkiClosedPlate (NA) / SkiClosedPlateEu at the same origin hang from the rope's middle"
+  },
+  "anchor_object_prefabs": null,
+  "validation": {
+    "errors": 0,
+    "warnings": 1,
+    "tris": {
+      "0": 168
+    },
+    "warn_list": [
+      "fbx-extent: SkiClosureRope12C.fbx: geometry 60.1 cm below y = 0"
+    ]
+  }
+}

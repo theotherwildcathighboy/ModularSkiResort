@@ -1,0 +1,132 @@
+{
+  "name": "SkiParkGateSA",
+  "written_utc": "2026-12-06T21:36:39Z",
+  "blender": "5.3.0",
+  "files": {
+    "SkiParkGateSA.fbx": {
+      "bytes": 27116,
+      "sha1": "2adf8976b8a12cbfd0cf1809ba90e547728ee036"
+    },
+    "SkiParkGateSA_BaseColor.png": {
+      "bytes": 215272,
+      "sha1": "cefc45b1a1ee89351b1026ce42ce9f896c0a2cf0"
+    },
+    "SkiParkGateSA_ControlMask.png": {
+      "bytes": 45093,
+      "sha1": "26baadf646d438750f7c946f90ed9988d9d8e0bc"
+    },
+    "SkiParkGateSA_MaskMap.png": {
+      "bytes": 115068,
+      "sha1": "fbae1bf4054756afe05acac042962ba63f4b824a"
+    },
+    "SkiParkGateSA_Normal.png": {
+      "bytes": 103215,
+      "sha1": "c9c81fb315e50ec76ef706e1c6de8499d2470b7e"
+    },
+    "settings.json": {
+      "bytes": 2,
+      "sha1": "bf21a9e8fbc5a3846fb05b4fa0859e0917b2202f"
+    }
+  },
+  "generator": "assets/blender/park_features.py",
+  "args": [
+    "--out",
+    "../import/park/A",
+    "--export"
+  ],
+  "ticket": "T355 A1 art A",
+  "kind": "prop (stood by the T355c park system, never saved)",
+  "object_prefab": "SkiParkGateS",
+  "mesh_prefab": "SkiParkGateSA Mesh",
+  "tris": {
+    "LOD0": 224
+  },
+  "lod0_cap": 250,
+  "lods": "LOD0 only",
+  "texture": "gate set OWNER (S / M / L plate cells)",
+  "texture_px": 1024,
+  "bounds_m": {
+    "min": [
+      -1.42,
+      -0.75,
+      -0.13
+    ],
+    "max": [
+      1.32,
+      3.2141,
+      0.16
+    ]
+  },
+  "contracts": {
+    "tris": 224,
+    "cap": 250,
+    "verts": 146,
+    "faces": 134,
+    "bounds_blender_m": [
+      [
+        -1.32,
+        -0.16,
+        -0.75
+      ],
+      [
+        1.42,
+        0.13,
+        3.2141
+      ]
+    ]
+  },
+  "px_per_m_parts": {
+    "min": 222.1,
+    "median": 222.2
+  },
+  "code_contract": {
+    "origin": "grade at the gate center",
+    "readable": "prefab +Z (turn it uphill)",
+    "posts_sink_m": 0.75,
+    "clear_width_m": 1.88,
+    "plate_bottom_m": 2.26,
+    "letter": "S",
+    "footprint_m": [
+      2.88,
+      0.4
+    ]
+  },
+  "color_properties_surgery": {
+    "slot1_default": null,
+    "slot": "G = slot 2 = m_Colors[1]",
+    "rows_srgb": [
+      {
+        "row": 0,
+        "name": "ParkOrange",
+        "m_Colors": [
+          [
+            0.25,
+            0.26,
+            0.275,
+            1
+          ],
+          [
+            1.0,
+            0.42,
+            0.15,
+            1
+          ],
+          [
+            1,
+            1,
+            1,
+            1
+          ]
+        ]
+      }
+    ],
+    "pick": "one row"
+  },
+  "validation": {
+    "errors": 0,
+    "warnings": 1,
+    "warn_list": [
+      "fbx-extent: SkiParkGateSA.fbx: geometry 75.0 cm below y = 0"
+    ]
+  }
+}

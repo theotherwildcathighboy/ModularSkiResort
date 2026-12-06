@@ -1,0 +1,128 @@
+{
+  "name": "SkiClosedPlateEuC",
+  "written_utc": "2026-12-06T21:36:31Z",
+  "blender": "5.3.0",
+  "files": {
+    "SkiClosedPlateEuC.fbx": {
+      "bytes": 17916,
+      "sha1": "66bbe937ca7b5a37508db75178fbc35d2a978b12"
+    },
+    "SkiClosedPlateEuC_BaseColor.png": {
+      "bytes": 30838,
+      "sha1": "fc7d0363771280abb5d49cd18ab04f3b59ecc97c"
+    },
+    "SkiClosedPlateEuC_ControlMask.png": {
+      "bytes": 4836,
+      "sha1": "4a12ebc1072ce2cffe126d5d5150ac60563c4561"
+    },
+    "SkiClosedPlateEuC_MaskMap.png": {
+      "bytes": 27155,
+      "sha1": "6c3a87ba4a438d052a264b47bd0f6de97049edac"
+    },
+    "SkiClosedPlateEuC_Normal.png": {
+      "bytes": 5805,
+      "sha1": "c8069272138f21a14c943c76a0d5158bbe235ec0"
+    },
+    "settings.json": {
+      "bytes": 2,
+      "sha1": "bf21a9e8fbc5a3846fb05b4fa0859e0917b2202f"
+    }
+  },
+  "generator": "assets/blender/trail_signs.py",
+  "args": [
+    "--export",
+    "--out",
+    "../import/trailsigns/C",
+    "--only",
+    "SkiTrailheadSign",
+    "SkiTrailheadNameStrip",
+    "SkiClosureRope12",
+    "SkiClosureRope20",
+    "SkiClosureRope30",
+    "SkiClosedPlate",
+    "SkiClosedPlateEu",
+    "SkiSlowBanner",
+    "SkiMergeSign",
+    "SkiCautionCross"
+  ],
+  "kind": "prop (code-placed by TrailSignSystem, never saved)",
+  "object_prefab": "SkiClosedPlateEu",
+  "mesh_prefab": "SkiClosedPlateEuC Mesh",
+  "tris": {
+    "LOD0": 84
+  },
+  "lod0_cap": 100,
+  "lods": "LOD0 only",
+  "texture_px": 512,
+  "maps": [
+    "BaseColor",
+    "Normal",
+    "MaskMap",
+    "ControlMask"
+  ],
+  "pack_scale": 1.061,
+  "bounds_m": {
+    "min": [
+      -0.25,
+      0.435,
+      -0.004
+    ],
+    "max": [
+      0.25,
+      0.998,
+      0.004
+    ]
+  },
+  "contracts": {
+    "tris": 84,
+    "cap": 100,
+    "verts": 48,
+    "faces": 56,
+    "bounds_blender_m": [
+      [
+        -0.25,
+        -0.004,
+        0.435
+      ],
+      [
+        0.25,
+        0.004,
+        0.998
+      ]
+    ],
+    "px_per_m": {
+      "face": 636.5,
+      "rim": 318.2,
+      "hook0-x": 318.2,
+      "hook0+x": 318.2,
+      "hook0-y": 318.2,
+      "hook0+y": 318.2,
+      "hook0-z": 318.2,
+      "hook0+z": 318.2,
+      "hook1-x": 318.2,
+      "hook1+x": 318.2,
+      "hook1-y": 318.2,
+      "hook1+y": 318.2,
+      "hook1-z": 318.2,
+      "hook1+z": 318.2
+    }
+  },
+  "facing": "readable side = prefab +Z (Blender -Y); TrailSignSystem turns +Z uphill",
+  "color_properties_surgery": null,
+  "code_contract": {
+    "origin": "the rope's middle on the ground (= the rope set's origin)",
+    "diameter_m": 0.5,
+    "top_m": 0.935,
+    "hooks_to_m": 0.994,
+    "print": "white disc, red ring, red bar top-left to bottom-right (prohibition), both faces"
+  },
+  "anchor_object_prefabs": null,
+  "validation": {
+    "errors": 0,
+    "warnings": 0,
+    "tris": {
+      "0": 84
+    },
+    "warn_list": []
+  }
+}

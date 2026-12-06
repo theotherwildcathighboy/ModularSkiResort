@@ -1,0 +1,132 @@
+{
+  "name": "SkiTrailheadNameStripC",
+  "written_utc": "2026-12-06T21:36:30Z",
+  "blender": "5.3.0",
+  "files": {
+    "SkiTrailheadNameStripC.fbx": {
+      "bytes": 15340,
+      "sha1": "b4b83183efa742832c36c5caf130f775faf7f72c"
+    },
+    "SkiTrailheadNameStripC_BaseColor.png": {
+      "bytes": 18165,
+      "sha1": "a6e394f56e323d480697e04fa0726163489fc6f5"
+    },
+    "SkiTrailheadNameStripC_ControlMask.png": {
+      "bytes": 4836,
+      "sha1": "4a12ebc1072ce2cffe126d5d5150ac60563c4561"
+    },
+    "SkiTrailheadNameStripC_MaskMap.png": {
+      "bytes": 25570,
+      "sha1": "599fd7842d9157cc81073940c850351019dc408e"
+    },
+    "SkiTrailheadNameStripC_Normal.png": {
+      "bytes": 5805,
+      "sha1": "c8069272138f21a14c943c76a0d5158bbe235ec0"
+    },
+    "settings.json": {
+      "bytes": 2,
+      "sha1": "bf21a9e8fbc5a3846fb05b4fa0859e0917b2202f"
+    }
+  },
+  "generator": "assets/blender/trail_signs.py",
+  "args": [
+    "--export",
+    "--out",
+    "../import/trailsigns/C",
+    "--only",
+    "SkiTrailheadSign",
+    "SkiTrailheadNameStrip",
+    "SkiClosureRope12",
+    "SkiClosureRope20",
+    "SkiClosureRope30",
+    "SkiClosedPlate",
+    "SkiClosedPlateEu",
+    "SkiSlowBanner",
+    "SkiMergeSign",
+    "SkiCautionCross"
+  ],
+  "kind": "prop (code-placed by TrailSignSystem, never saved)",
+  "object_prefab": "SkiTrailheadNameStrip",
+  "mesh_prefab": "SkiTrailheadNameStripC Mesh",
+  "tris": {
+    "LOD0": 42
+  },
+  "lod0_cap": 60,
+  "lods": "LOD0 only",
+  "texture_px": 512,
+  "maps": [
+    "BaseColor",
+    "Normal",
+    "MaskMap",
+    "ControlMask"
+  ],
+  "pack_scale": 1.301,
+  "bounds_m": {
+    "min": [
+      -0.6,
+      1.98,
+      -0.0657
+    ],
+    "max": [
+      0.6,
+      2.22,
+      0.031
+    ]
+  },
+  "contracts": {
+    "tris": 42,
+    "cap": 60,
+    "verts": 28,
+    "faces": 25,
+    "bounds_blender_m": [
+      [
+        -0.6,
+        -0.031,
+        1.98
+      ],
+      [
+        0.6,
+        0.0657,
+        2.22
+      ]
+    ],
+    "px_per_m": {
+      "face": 390.3,
+      "sedge-x": 390.3,
+      "sedge+x": 390.3,
+      "sedge+y": 390.3,
+      "sedge-z": 390.3,
+      "sedge+z": 390.3,
+      "rail0-x": 455.4,
+      "rail0+x": 455.4,
+      "rail0+y": 455.4,
+      "rail0-z": 455.4,
+      "rail0+z": 455.4,
+      "clamp0": 455.4,
+      "clamp0_top": 455.4,
+      "clamp0_bot": 455.4
+    }
+  },
+  "facing": "readable side = prefab +Z (Blender -Y); TrailSignSystem turns +Z uphill",
+  "color_properties_surgery": null,
+  "code_contract": {
+    "origin": "the trailhead's post foot (same position and rotation as SkiTrailheadSign)",
+    "strip_m": [
+      1.2,
+      0.24
+    ],
+    "strip_center_y": 2.1,
+    "face_z": 0.031,
+    "we_layout": "SkiTrailheadNameStrip.wedefault.xml (formula TrailheadName, BladeGroup)",
+    "stand_rule": "only when Write Everywhere is loaded and the trail has a name; the header alone is the vanilla sign"
+  },
+  "anchor_object_prefabs": null,
+  "validation": {
+    "errors": 0,
+    "warnings": 0,
+    "tris": {
+      "0": 42
+    },
+    "warn_list": []
+  }
+}

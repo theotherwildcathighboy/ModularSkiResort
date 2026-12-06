@@ -1,0 +1,8 @@
+{
+  "sharedAssets": {
+    "SkiParkGateMA_BaseColor.png": "../SkiParkGateSA/SkiParkGateSA_BaseColor.png",
+    "SkiParkGateMA_ControlMask.png": "../SkiParkGateSA/SkiParkGateSA_ControlMask.png",
+    "SkiParkGateMA_MaskMap.png": "../SkiParkGateSA/SkiParkGateSA_MaskMap.png",
+    "SkiParkGateMA_Normal.png": "../SkiParkGateSA/SkiParkGateSA_Normal.png"
+  }
+}

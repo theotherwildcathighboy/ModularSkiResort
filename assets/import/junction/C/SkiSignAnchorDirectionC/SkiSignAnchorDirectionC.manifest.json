@@ -1,0 +1,150 @@
+{
+  "name": "SkiSignAnchorDirectionC",
+  "written_utc": "2026-12-06T21:36:32Z",
+  "blender": "5.3.0",
+  "files": {
+    "SkiSignAnchorDirectionC.fbx": {
+      "bytes": 20476,
+      "sha1": "4be67d182ae299b5d9bcc16aacc91e392c5eb2fc"
+    },
+    "SkiSignAnchorDirectionC_BaseColor.png": {
+      "bytes": 93126,
+      "sha1": "2b164918fe556f95675c50d0ca01e14fb2574293"
+    },
+    "SkiSignAnchorDirectionC_ControlMask.png": {
+      "bytes": 4836,
+      "sha1": "4a12ebc1072ce2cffe126d5d5150ac60563c4561"
+    },
+    "SkiSignAnchorDirectionC_MaskMap.png": {
+      "bytes": 18326,
+      "sha1": "fdcd71d4288b82a00bb78a896b788870ed288106"
+    },
+    "SkiSignAnchorDirectionC_Normal.png": {
+      "bytes": 82067,
+      "sha1": "27e832b8206ee7d3e041abd2c736b55f03e841e1"
+    },
+    "settings.json": {
+      "bytes": 2,
+      "sha1": "bf21a9e8fbc5a3846fb05b4fa0859e0917b2202f"
+    }
+  },
+  "generator": "assets/blender/junction_signs.py",
+  "args": [
+    "--export",
+    "--out",
+    "../import/junction/C",
+    "--only",
+    "SkiSignPlateLodge",
+    "SkiSignPlateDisc",
+    "SkiTrailheadPlateCircle",
+    "SkiTrailheadPlateSquare",
+    "SkiTrailheadPlateDiamond",
+    "SkiTrailheadPlateDouble",
+    "SkiTrailheadPlateDisc",
+    "SkiSignSashClosed16",
+    "SkiSignSashClosed20",
+    "SkiSignAnchorDirection",
+    "SkiSignAnchorBoard"
+  ],
+  "ticket": "T355 art A2 (C)",
+  "kind": "placeable anchor (T355e surgery: UIObject + PlaceableObject; saved by vanilla)",
+  "object_prefabs": [
+    "SkiSignAnchorDirection"
+  ],
+  "mesh_prefab": "SkiSignAnchorDirectionC Mesh",
+  "tris": {
+    "LOD0": 124
+  },
+  "lod0_cap": 200,
+  "lods": "LOD0 only",
+  "texture_px": 512,
+  "maps": [
+    "BaseColor",
+    "Normal",
+    "MaskMap",
+    "ControlMask"
+  ],
+  "pack_scale": 0.677,
+  "bounds_m": {
+    "min": [
+      -1.0,
+      -0.75,
+      -0.2975
+    ],
+    "max": [
+      1.0,
+      4.2,
+      0.12
+    ]
+  },
+  "contracts": {
+    "tris": 124,
+    "cap": 200,
+    "verts": 76,
+    "faces": 74,
+    "bounds_blender_m": [
+      [
+        -1.0,
+        -0.12,
+        -0.75
+      ],
+      [
+        1.0,
+        0.2975,
+        4.2
+      ]
+    ],
+    "px_per_m": {
+      "post_top": 203.1,
+      "bark_post_lo": 203.1,
+      "bark_post_hi": 203.1,
+      "end+1": 203.1,
+      "end-1": 203.1,
+      "bark_beam_lo": 203.1,
+      "bark_beam_hi": 203.1,
+      "eye0-x": 203.1,
+      "eye0+x": 203.1,
+      "eye0-y": 203.1,
+      "eye0+y": 203.1,
+      "eye0-z": 203.1,
+      "eye1-x": 203.1,
+      "eye1+x": 203.1,
+      "eye1-y": 203.1,
+      "eye1+y": 203.1,
+      "eye1-z": 203.1
+    }
+  },
+  "facing": "readable side = prefab +Z (Blender -Y)",
+  "code_contract": {
+    "origin": "post foot at grade, blade plane at z_game 0",
+    "hang_row_origin_game": [
+      0.0,
+      3.905,
+      0.0
+    ],
+    "blade_facing": "+Z",
+    "blade_k_origin": "hang row origin - (0, k * pitch, 0)",
+    "pitch_m": 0.38,
+    "stack_max": 5,
+    "blade_widths": [
+      0.9,
+      1.6,
+      2.0
+    ],
+    "post_center_game": [
+      0.0,
+      0.0,
+      -0.1675
+    ],
+    "posts_sink_m": 0.75,
+    "placeable": "T355e: UIObject + PlaceableObject; the linked rows are the gantry rows of the nearest decision point"
+  },
+  "color_properties_surgery": null,
+  "validation": {
+    "errors": 0,
+    "warnings": 1,
+    "warn_list": [
+      "fbx-extent: SkiSignAnchorDirectionC.fbx: geometry 75.0 cm below y = 0"
+    ]
+  }
+}

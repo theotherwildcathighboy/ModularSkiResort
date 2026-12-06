@@ -1,0 +1,137 @@
+{
+  "name": "SkiMergeSignC",
+  "written_utc": "2026-12-06T21:36:31Z",
+  "blender": "5.3.0",
+  "files": {
+    "SkiMergeSignC.fbx": {
+      "bytes": 18828,
+      "sha1": "c151c1c7591736037798e2f67008ea85044628f8"
+    },
+    "SkiMergeSignC_BaseColor.png": {
+      "bytes": 43958,
+      "sha1": "5dd01cb262d2e1bc59eb941a5a1c863e6f86a642"
+    },
+    "SkiMergeSignC_ControlMask.png": {
+      "bytes": 4836,
+      "sha1": "4a12ebc1072ce2cffe126d5d5150ac60563c4561"
+    },
+    "SkiMergeSignC_MaskMap.png": {
+      "bytes": 38522,
+      "sha1": "dd3e63d6aca92b2842588d5acec1990e66c9ea66"
+    },
+    "SkiMergeSignC_Normal.png": {
+      "bytes": 6039,
+      "sha1": "2d1f156d1b3a6083155f7054d4e9336e010e4d3e"
+    },
+    "settings.json": {
+      "bytes": 2,
+      "sha1": "bf21a9e8fbc5a3846fb05b4fa0859e0917b2202f"
+    }
+  },
+  "generator": "assets/blender/trail_signs.py",
+  "args": [
+    "--export",
+    "--out",
+    "../import/trailsigns/C",
+    "--only",
+    "SkiTrailheadSign",
+    "SkiTrailheadNameStrip",
+    "SkiClosureRope12",
+    "SkiClosureRope20",
+    "SkiClosureRope30",
+    "SkiClosedPlate",
+    "SkiClosedPlateEu",
+    "SkiSlowBanner",
+    "SkiMergeSign",
+    "SkiCautionCross"
+  ],
+  "kind": "prop (code-placed by TrailSignSystem, never saved)",
+  "object_prefab": "SkiMergeSign",
+  "mesh_prefab": "SkiMergeSignC Mesh",
+  "tris": {
+    "LOD0": 94
+  },
+  "lod0_cap": 120,
+  "lods": "LOD0 only",
+  "texture_px": 512,
+  "maps": [
+    "BaseColor",
+    "Normal",
+    "MaskMap",
+    "ControlMask"
+  ],
+  "pack_scale": 0.599,
+  "bounds_m": {
+    "min": [
+      -0.4243,
+      0.0,
+      -0.037
+    ],
+    "max": [
+      0.4243,
+      2.4243,
+      0.0577
+    ]
+  },
+  "contracts": {
+    "tris": 94,
+    "cap": 120,
+    "verts": 64,
+    "faces": 58,
+    "bounds_blender_m": [
+      [
+        -0.4243,
+        -0.0577,
+        0.0
+      ],
+      [
+        0.4243,
+        0.037,
+        2.4243
+      ]
+    ],
+    "px_per_m": {
+      "face": 419.3,
+      "back": 149.8,
+      "edge0": 239.6,
+      "edge1": 239.6,
+      "edge2": 239.6,
+      "edge3": 239.6,
+      "post": 131.8,
+      "post_cap": 179.7,
+      "rail0-x": 209.7,
+      "rail0+x": 209.7,
+      "rail0+y": 209.7,
+      "rail0-z": 209.7,
+      "rail0+z": 209.7,
+      "clamp0": 209.7,
+      "clamp0_top": 209.7,
+      "clamp0_bot": 209.7,
+      "rail1-x": 209.7,
+      "rail1+x": 209.7,
+      "rail1+y": 209.7,
+      "rail1-z": 209.7,
+      "rail1+z": 209.7,
+      "clamp1": 209.7,
+      "clamp1_top": 209.7,
+      "clamp1_bot": 209.7
+    }
+  },
+  "facing": "readable side = prefab +Z (Blender -Y); TrailSignSystem turns +Z uphill",
+  "color_properties_surgery": null,
+  "code_contract": {
+    "origin": "post foot",
+    "diamond_side_m": 0.6,
+    "center_y": 2.0,
+    "pictogram": "two straight lanes merging into one (symmetric: either joining side)"
+  },
+  "anchor_object_prefabs": null,
+  "validation": {
+    "errors": 0,
+    "warnings": 0,
+    "tris": {
+      "0": 94
+    },
+    "warn_list": []
+  }
+}

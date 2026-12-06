@@ -1,0 +1,146 @@
+{
+  "name": "SkiSlowBannerC",
+  "written_utc": "2026-12-06T21:36:31Z",
+  "blender": "5.3.0",
+  "files": {
+    "SkiSlowBannerC.fbx": {
+      "bytes": 16124,
+      "sha1": "681417590146b54992a3c2acb95869661f57fea0"
+    },
+    "SkiSlowBannerC_BaseColor.png": {
+      "bytes": 29623,
+      "sha1": "130ec4e43de4db9529c8cd7299e9123162f3807c"
+    },
+    "SkiSlowBannerC_ControlMask.png": {
+      "bytes": 4836,
+      "sha1": "4a12ebc1072ce2cffe126d5d5150ac60563c4561"
+    },
+    "SkiSlowBannerC_MaskMap.png": {
+      "bytes": 41559,
+      "sha1": "341cce55a1c6c975aedd01bda033ea796414f8d2"
+    },
+    "SkiSlowBannerC_Normal.png": {
+      "bytes": 5805,
+      "sha1": "c8069272138f21a14c943c76a0d5158bbe235ec0"
+    },
+    "settings.json": {
+      "bytes": 2,
+      "sha1": "bf21a9e8fbc5a3846fb05b4fa0859e0917b2202f"
+    }
+  },
+  "generator": "assets/blender/trail_signs.py",
+  "args": [
+    "--export",
+    "--out",
+    "../import/trailsigns/C",
+    "--only",
+    "SkiTrailheadSign",
+    "SkiTrailheadNameStrip",
+    "SkiClosureRope12",
+    "SkiClosureRope20",
+    "SkiClosureRope30",
+    "SkiClosedPlate",
+    "SkiClosedPlateEu",
+    "SkiSlowBanner",
+    "SkiMergeSign",
+    "SkiCautionCross"
+  ],
+  "kind": "prop (code-placed by TrailSignSystem, never saved)",
+  "object_prefab": "SkiSlowBanner",
+  "mesh_prefab": "SkiSlowBannerC Mesh",
+  "tris": {
+    "LOD0": 68
+  },
+  "lod0_cap": 80,
+  "lods": "LOD0 only",
+  "texture_px": 512,
+  "maps": [
+    "BaseColor",
+    "Normal",
+    "MaskMap",
+    "ControlMask"
+  ],
+  "pack_scale": 0.45,
+  "bounds_m": {
+    "min": [
+      -0.61,
+      -0.3541,
+      -0.3617
+    ],
+    "max": [
+      0.61,
+      1.0019,
+      0.3617
+    ]
+  },
+  "contracts": {
+    "tris": 68,
+    "cap": 80,
+    "verts": 42,
+    "faces": 38,
+    "bounds_blender_m": [
+      [
+        -0.61,
+        -0.3617,
+        -0.3541
+      ],
+      [
+        0.61,
+        0.3617,
+        1.0019
+      ]
+    ],
+    "px_per_m": {
+      "panel_f": 202.6,
+      "panel_f_in": 67.5,
+      "panel_f-x": 135.0,
+      "panel_f+x": 135.0,
+      "panel_f-y": 135.0,
+      "panel_f+y": 135.0,
+      "panel_b": 202.6,
+      "panel_b_in": 67.5,
+      "panel_b-x": 135.0,
+      "panel_b+x": 135.0,
+      "panel_b-y": 135.0,
+      "panel_b+y": 135.0,
+      "hinge": 135.0,
+      "hinge_e1": 135.0,
+      "hinge_e0": 135.0,
+      "spread0-x": 135.0,
+      "spread0+x": 135.0,
+      "spread0-y": 135.0,
+      "spread0+y": 135.0,
+      "spread0-z": 135.0,
+      "spread0+z": 135.0,
+      "spread1-x": 135.0,
+      "spread1+x": 135.0,
+      "spread1-y": 135.0,
+      "spread1+y": 135.0,
+      "spread1-z": 135.0,
+      "spread1+z": 135.0
+    }
+  },
+  "facing": "readable side = prefab +Z (Blender -Y); TrailSignSystem turns +Z uphill",
+  "color_properties_surgery": null,
+  "code_contract": {
+    "origin": "footprint center on the ground",
+    "size_m": [
+      1.2,
+      1.0
+    ],
+    "panels_below_origin_m": 0.35,
+    "footprint_depth_m": 0.536,
+    "print": "SLOW, both faces"
+  },
+  "anchor_object_prefabs": null,
+  "validation": {
+    "errors": 0,
+    "warnings": 1,
+    "tris": {
+      "0": 68
+    },
+    "warn_list": [
+      "fbx-extent: SkiSlowBannerC.fbx: geometry 35.4 cm below y = 0"
+    ]
+  }
+}

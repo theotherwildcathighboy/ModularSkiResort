@@ -1,0 +1,8 @@
+{
+  "sharedAssets": {
+    "SkiNumTileT4N9B_BaseColor.png": "../SkiNumTileT4N0B/SkiNumTileT4N0B_BaseColor.png",
+    "SkiNumTileT4N9B_ControlMask.png": "../SkiNumTileT4N0B/SkiNumTileT4N0B_ControlMask.png",
+    "SkiNumTileT4N9B_MaskMap.png": "../SkiNumTileT4N0B/SkiNumTileT4N0B_MaskMap.png",
+    "SkiNumTileT4N9B_Normal.png": "../SkiNumTileT4N0B/SkiNumTileT4N0B_Normal.png"
+  }
+}

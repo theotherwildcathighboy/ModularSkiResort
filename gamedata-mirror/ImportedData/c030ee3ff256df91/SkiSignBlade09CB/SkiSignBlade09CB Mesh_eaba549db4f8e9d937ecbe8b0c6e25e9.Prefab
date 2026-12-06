@@ -18,7 +18,7 @@
                 "m_ColorVariations": {
                     "$id": 101,
                     "$type": "3|System.Collections.Generic.List`1[[Game.Prefabs.ColorProperties+VariationSet, Game]], mscorlib",
-                    "$rlength": 2,
+                    "$rlength": 3,
                     "$rcontent": [
                         {
                             "$id": 102,
@@ -45,6 +45,21 @@
                                 "$rcontent": [
                                     { "$type": 6, 0.25, 0.26, 0.275, 1 },
                                     { "$type": 6, 0.6667, 0.7059, 0.7451, 1 },
+                                    { "$type": 6, 1, 1, 1, 1 }
+                                ]
+                            },
+                            "m_VariationGroup": ""
+                        },
+                        {
+                            "$id": 110,
+                            "$type": 4,
+                            "m_Colors": {
+                                "$id": 111,
+                                "$type": 5,
+                                "$rlength": 3,
+                                "$rcontent": [
+                                    { "$type": 6, 0.25, 0.26, 0.275, 1 },
+                                    { "$type": 6, 0.478, 0.337, 0.227, 1 },
                                     { "$type": 6, 1, 1, 1, 1 }
                                 ]
                             },

@@ -1,0 +1,142 @@
+{
+  "name": "SkiParkRailKinkA",
+  "written_utc": "2026-12-06T21:36:41Z",
+  "blender": "5.3.0",
+  "files": {
+    "SkiParkRailKinkA.fbx": {
+      "bytes": 29372,
+      "sha1": "a253c87850c9ff95fd9c9567c9af4c38bb3a1e24"
+    },
+    "settings.json": {
+      "bytes": 395,
+      "sha1": "2ff04e1d22d9e096fbf6faf70dc1609a8433ebec"
+    }
+  },
+  "generator": "assets/blender/park_features.py",
+  "args": [
+    "--out",
+    "../import/park/A",
+    "--export"
+  ],
+  "ticket": "T355 A1 art A",
+  "kind": "prop (stood by the T355c park system, never saved)",
+  "object_prefab": "SkiParkRailKink",
+  "mesh_prefab": "SkiParkRailKinkA Mesh",
+  "tris": {
+    "LOD0": 248
+  },
+  "lod0_cap": 260,
+  "lods": "LOD0 only",
+  "texture": "hw sheet sharer of SkiParkRailFlatA",
+  "texture_px": 1024,
+  "bounds_m": {
+    "min": [
+      -2.5632,
+      -0.5,
+      -12.4
+    ],
+    "max": [
+      2.5632,
+      0.8993,
+      0.4
+    ]
+  },
+  "contracts": {
+    "tris": 248,
+    "cap": 260,
+    "verts": 172,
+    "faces": 138,
+    "bounds_blender_m": [
+      [
+        -2.5632,
+        -0.4,
+        -0.5
+      ],
+      [
+        2.5632,
+        12.4,
+        0.8993
+      ]
+    ],
+    "above_grade_y": [
+      1.3,
+      9.805
+    ],
+    "above_grade_halfwidth": 1.563
+  },
+  "px_per_m_parts": {
+    "min": 99.7,
+    "median": 691.3
+  },
+  "code_contract": {
+    "origin": "takeoff start on the feature lane (lateral 0), at grade",
+    "frame": "prefab +Z = uphill (the sign rule); the feature runs to prefab z = -L",
+    "pitch": "least-squares line of 5 terrain samples over prefab z in [-L, 0] (design 2.2)",
+    "skirt_m": [
+      0.4,
+      0.5
+    ],
+    "footprint_m": [
+      12.0,
+      4.33
+    ],
+    "rail_top_polyline_m": [
+      [
+        2.4,
+        0.9
+      ],
+      [
+        4.4,
+        0.55
+      ],
+      [
+        7.4,
+        0.55
+      ],
+      [
+        9.8,
+        0.3
+      ]
+    ],
+    "rail_d_m": 0.1,
+    "spine_m": [
+      0.07,
+      0.09
+    ],
+    "legs_y": [
+      2.8,
+      4.4,
+      7.4,
+      9.6
+    ],
+    "ramp_top": [
+      2.6,
+      0.65
+    ],
+    "pad_m": 0.2,
+    "rail_len_m": 7.443,
+    "min_trail_width_m": 7.3,
+    "grade_pct": [
+      8,
+      45
+    ],
+    "footprint_note": "[L, W] m: W = the true width at grade (apron ends), no fixed lane width in the art",
+    "min_trail_width_rule": "T355c: footprint W + 2 x 1.5 m wall clearance",
+    "grade_pct_note": "[min, max] spine grade (%) for this feature: below the min a rider cannot carry the speed",
+    "ride_frame_note": "y values = distance downhill from the origin (prefab z = -y), heights above the pitched plane"
+  },
+  "color_properties_surgery": {
+    "slot1_default": [
+      0.25,
+      0.26,
+      0.275
+    ]
+  },
+  "validation": {
+    "errors": 0,
+    "warnings": 1,
+    "warn_list": [
+      "fbx-extent: SkiParkRailKinkA.fbx: geometry 50.0 cm below y = 0"
+    ]
+  }
+}
