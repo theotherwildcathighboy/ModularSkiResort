@@ -47,6 +47,7 @@ namespace ResortBatch
             ResortDayTests.Run(Check);
             SeatRulesTests.Run(Check);
             LunchBufferTests.Run(Check);
+            LunchCorwenFixtureTests.Run(Check);   // r12/lunch2: the lunch rules on the real Mt Corwen link table (test slot 7)
             ChirpRulesTests.Run(Check);
             PassRulesTests.Run(Check);
             DistrictCoverTests.Run(Check);

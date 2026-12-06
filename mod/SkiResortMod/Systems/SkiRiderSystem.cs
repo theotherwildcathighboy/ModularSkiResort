@@ -894,6 +894,10 @@ namespace SkiResortMod.Systems
             uint now = m_Simulation.frameIndex;
             m_Scratch.Clear();
             int waitingNotReady = 0;
+            // r12/lunch2 (test slot 7): a base arrival is a lunch decision point, asked by the line pass. This pass runs first and twice as
+            // often, so a ready taker waits in line until it was asked (HoldForLunchAsk: one line pass, at most AskHoldFrames)
+            int lunchDay = 0, lunchMinute = 0;
+            bool lunchAsk = dayOpen && LunchAskOpen(out lunchDay, out lunchMinute);
             foreach (Rider r in m_Riders.Values)
             {
                 if (!((hold != null && r.Vehicle == hold.Entity) || (line != null && r.Vehicle == line.Entity)))
@@ -911,6 +915,11 @@ namespace SkiResortMod.Systems
                 // ride ends within its deadline + grace (the line pass sends it home)
                 if (r.Day && !SkiLiftDayRules.MayBoard(now, r.Deadline, RideFramesOf(loop)))
                     continue;
+                if (lunchAsk && HoldForLunchAsk(r, lunchDay, lunchMinute, now))
+                {
+                    waitingNotReady++;   // still waiting: the next board pass boards it once the line pass asked
+                    continue;
+                }
                 m_Scratch.Add(r);
             }
             // T335: families stand together (party key) and board one carrier when they fit, after their regroup (SkiRiderSystem.PartyLine.cs)
