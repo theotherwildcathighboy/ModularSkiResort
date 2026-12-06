@@ -1087,15 +1087,15 @@ export function panoLabels(lines: readonly PanoLineIn[], spots: readonly PanoSpo
     for (let k = 0; k + 1 < n; k++)
       if ((l.pts[3 * k + 2] & PANO_VISIBLE) !== 0 && (l.pts[3 * k + 5] & PANO_VISIBLE) !== 0) visTrail.push([l.pts[3 * k], l.pts[3 * k + 1], l.pts[3 * k + 3], l.pts[3 * k + 4]]);
   }
-  const su = PICTO_PANEL_U;
+  const su = PICTO_PANEL_U, shownSegs = [...visTrail, ...liftSegs];
   placeBadges(places, su, PICTO_PANEL_ROWS, PICTO_PANEL_LOTS, (x, y, w, h, lead, ax, ay) => {
     const ds = panoDiscs(x, y, w, h, 0);
     if (!free(ds) || onBuilding(x, y, w, h)) return false;
-    if ([...visTrail, ...liftSegs].some((s) => segmentHitsBox(s[0], s[1], s[2], s[3], x, y, w / 2, h / 2, 0))) return false;
+    if (shownSegs.some((s) => segmentHitsBox(s[0], s[1], s[2], s[3], x, y, w / 2, h / 2, 0))) return false;
     if (lead && !leaderOk(-1, ax, ay, lead[0], lead[1])) return false;
     taken.push(...ds);
     return true;
-  }).placed.forEach((b) => out.push({ kind: "badge", i: b.i, x: b.x, y: b.y, w: b.w, h: b.h, angle: 0, icons: b.ids, ax: b.lead ? b.ax : undefined, ay: b.lead ? b.ay : undefined, lead: b.lead ?? undefined }));
+  }, shownSegs).placed.forEach((b) => out.push({ kind: "badge", i: b.i, x: b.x, y: b.y, w: b.w, h: b.h, angle: 0, icons: b.ids, ax: b.lead ? b.ax : undefined, ay: b.lead ? b.ay : undefined, lead: b.lead ?? undefined }));
 
   // T352d: the road names last (they drop first when room is short), one per road, nearest road first (C#'s order): a highway's name in a tag
   // box on a visible point of the road (the middle first), any other road's name in capitals along it
@@ -1386,7 +1386,7 @@ export const PICTO_GLYPH_SHARE = 0.72;
 export const PICTO_KEYLINE_SHARE = 0.06;
 export const PICTO_OFFSET_SHARE = 0.6;
 export const PICTO_RING_SHARE = 1.2;
-export const PICTO_LEADER_SHARE = 1.2;
+export const PICTO_LEADER_SHARE = 1.0;
 export const PICTO_RINGS = 3;
 export const PICTO_ROW_MAX = 5;
 export const PICTO_PANEL_ROWS = 6;
@@ -1394,68 +1394,69 @@ export const PICTO_PANEL_LOTS = 4;
 export const PICTO_PLAN_ROWS = 10;
 export const PICTO_PLAN_LOTS = 6;
 /** The badge side on the panel and the Plan view (rem; T353b PanoramaPlaces.PanelPictoRem merges the panel's rows at 2.5 of these). */
-export const PICTO_PANEL_REM = 13;
-export const PICTO_PLAN_REM = 12;
+export const PICTO_PANEL_REM = 16;
+export const PICTO_PLAN_REM = 16;
 
 /** The glyph shapes (PosterPictos.cs Shapes, the same numbers). */
 export const PICTO_SHAPES: readonly number[] = [
   // PICTO-SHAPES-BEGIN
   // Tickets
-  1, 4, 0.027, 0.428, 0.816, 0.14, 0.973, 0.572, 0.184, 0.86, 12, 0.105, 0.644, 0.1, 12, 0.895,
-  0.356, 0.1, 11, 4, 0.597, 0.284, 0.644, 0.267, 0.671, 0.342, 0.624, 0.359, 11, 4, 0.641, 0.406,
-  0.688, 0.389, 0.716, 0.464, 0.669, 0.481, 11, 4, 0.686, 0.528, 0.733, 0.511, 0.76, 0.586, 0.713, 0.603,
-  0,
+  1, 30, 0.127, 0.382, 0.818, 0.272, 0.833, 0.368, 0.814, 0.374, 0.797, 0.385, 0.783, 0.399, 0.773, 0.417,
+  0.768, 0.437, 0.769, 0.457, 0.774, 0.477, 0.785, 0.494, 0.8, 0.508, 0.818, 0.518, 0.838, 0.523, 0.858, 0.522,
+  0.873, 0.618, 0.182, 0.728, 0.167, 0.632, 0.186, 0.626, 0.203, 0.615, 0.217, 0.601, 0.227, 0.583, 0.232, 0.563,
+  0.231, 0.543, 0.226, 0.523, 0.215, 0.506, 0.2, 0.492, 0.182, 0.482, 0.162, 0.477, 0.142, 0.478, 0,
   // Food
-  3, 0.06, 2, 0.215, 0.1, 0.215, 0.37, 3, 0.06, 2, 0.31, 0.1, 0.31, 0.37, 3, 0.06,
-  2, 0.405, 0.1, 0.405, 0.37, 1, 6, 0.185, 0.35, 0.435, 0.35, 0.41, 0.45, 0.36, 0.5, 0.26,
-  0.5, 0.21, 0.45, 4, 0.09, 2, 0.31, 0.48, 0.31, 0.9, 1, 6, 0.62, 0.09, 0.67, 0.09,
-  0.75, 0.19, 0.785, 0.34, 0.775, 0.53, 0.62, 0.53, 4, 0.09, 2, 0.665, 0.5, 0.665, 0.9, 0,
+  3, 0.075, 2, 0.165, 0.08, 0.165, 0.4, 3, 0.075, 2, 0.28, 0.08, 0.28, 0.4, 3, 0.075,
+  2, 0.395, 0.08, 0.395, 0.4, 1, 6, 0.13, 0.38, 0.43, 0.38, 0.405, 0.48, 0.345, 0.53, 0.215,
+  0.53, 0.155, 0.48, 4, 0.1, 2, 0.28, 0.5, 0.28, 0.92, 1, 7, 0.6, 0.08, 0.66, 0.08,
+  0.76, 0.15, 0.82, 0.27, 0.84, 0.4, 0.82, 0.55, 0.6, 0.55, 4, 0.1, 2, 0.655, 0.52, 0.655,
+  0.92, 0,
   // School
-  1, 4, 0.5, 0.07, 0.94, 0.27, 0.5, 0.47, 0.06, 0.27, 1, 10, 0.25, 0.37, 0.5, 0.49,
-  0.75, 0.37, 0.75, 0.53, 0.68, 0.57, 0.59, 0.595, 0.5, 0.6, 0.41, 0.595, 0.32, 0.57, 0.25, 0.53,
-  4, 0.06, 2, 0.85, 0.3, 0.85, 0.5, 4, 0.075, 4, 0.08, 0.72, 0.78, 0.72, 0.875, 0.695,
-  0.93, 0.63, 4, 0.075, 4, 0.08, 0.88, 0.78, 0.88, 0.875, 0.855, 0.93, 0.79, 0,
+  1, 4, 0.5, 0.04, 0.94, 0.25, 0.5, 0.46, 0.06, 0.25, 1, 10, 0.24, 0.36, 0.5, 0.49,
+  0.76, 0.36, 0.76, 0.53, 0.68, 0.57, 0.59, 0.59, 0.5, 0.595, 0.41, 0.59, 0.32, 0.57, 0.24, 0.53,
+  4, 0.1, 3, 0.05, 0.76, 0.82, 0.9, 0.9, 0.76, 1, 4, 0.46, 0.72, 0.54, 0.72, 0.54,
+  0.84, 0.46, 0.84, 0,
   // FirstAid
   1, 4, 0.37, 0.12, 0.63, 0.12, 0.63, 0.88, 0.37, 0.88, 1, 4, 0.12, 0.37, 0.88, 0.37,
   0.88, 0.63, 0.12, 0.63, 0,
   // Restroom
-  2, 0.27, 0.18, 0.085, 1, 12, 0.18, 0.3, 0.36, 0.3, 0.36, 0.6, 0.33, 0.6, 0.33, 0.9,
-  0.285, 0.9, 0.285, 0.62, 0.255, 0.62, 0.255, 0.9, 0.21, 0.9, 0.21, 0.6, 0.18, 0.6, 1, 4,
-  0.485, 0.08, 0.515, 0.08, 0.515, 0.92, 0.485, 0.92, 2, 0.73, 0.18, 0.085, 1, 4, 0.66, 0.3,
-  0.8, 0.3, 0.88, 0.68, 0.58, 0.68, 1, 4, 0.665, 0.67, 0.705, 0.67, 0.705, 0.9, 0.665, 0.9,
-  1, 4, 0.755, 0.67, 0.795, 0.67, 0.795, 0.9, 0.755, 0.9, 0,
+  2, 0.22, 0.16, 0.095, 1, 4, 0.11, 0.3, 0.33, 0.3, 0.33, 0.62, 0.11, 0.62, 1, 4,
+  0.125, 0.6, 0.21, 0.6, 0.21, 0.92, 0.125, 0.92, 1, 4, 0.23, 0.6, 0.315, 0.6, 0.315, 0.92,
+  0.23, 0.92, 2, 0.77, 0.16, 0.095, 1, 4, 0.69, 0.3, 0.85, 0.3, 0.97, 0.7, 0.57, 0.7,
+  1, 4, 0.665, 0.68, 0.75, 0.68, 0.75, 0.92, 0.665, 0.92, 1, 4, 0.79, 0.68, 0.875, 0.68,
+  0.875, 0.92, 0.79, 0.92, 0,
   // Lodging
-  1, 4, 0.07, 0.26, 0.16, 0.26, 0.16, 0.86, 0.07, 0.86, 1, 4, 0.07, 0.6, 0.93, 0.6,
-  0.93, 0.72, 0.07, 0.72, 1, 4, 0.84, 0.66, 0.93, 0.66, 0.93, 0.86, 0.84, 0.86, 2, 0.28,
-  0.5, 0.085, 1, 6, 0.41, 0.41, 0.83, 0.41, 0.93, 0.51, 0.93, 0.6, 0.39, 0.6, 0.39, 0.45,
+  1, 4, 0.06, 0.16, 0.17, 0.16, 0.17, 0.84, 0.06, 0.84, 1, 4, 0.06, 0.55, 0.94, 0.55,
+  0.94, 0.71, 0.06, 0.71, 1, 4, 0.83, 0.62, 0.94, 0.62, 0.94, 0.84, 0.83, 0.84, 2, 0.3,
+  0.41, 0.105, 1, 6, 0.45, 0.33, 0.82, 0.33, 0.94, 0.44, 0.94, 0.56, 0.43, 0.56, 0.43, 0.37,
   0,
   // Medical
   1, 4, 0.22, 0.13, 0.38, 0.13, 0.38, 0.87, 0.22, 0.87, 1, 4, 0.62, 0.13, 0.78, 0.13,
   0.78, 0.87, 0.62, 0.87, 1, 4, 0.37, 0.42, 0.63, 0.42, 0.63, 0.58, 0.37, 0.58, 0,
   // Bus
-  1, 6, 0.25, 0.08, 0.75, 0.08, 0.84, 0.17, 0.84, 0.78, 0.16, 0.78, 0.16, 0.17, 1, 4,
-  0.2, 0.74, 0.34, 0.74, 0.34, 0.9, 0.2, 0.9, 1, 4, 0.66, 0.74, 0.8, 0.74, 0.8, 0.9,
-  0.66, 0.9, 1, 4, 0.08, 0.25, 0.12, 0.25, 0.12, 0.42, 0.08, 0.42, 1, 4, 0.88, 0.25,
-  0.92, 0.25, 0.92, 0.42, 0.88, 0.42, 11, 4, 0.235, 0.2, 0.765, 0.2, 0.765, 0.48, 0.235, 0.48,
-  12, 0.285, 0.63, 0.055, 12, 0.715, 0.63, 0.055, 0,
+  1, 6, 0.16, 0.12, 0.84, 0.12, 0.92, 0.2, 0.92, 0.78, 0.08, 0.78, 0.08, 0.2, 1, 4,
+  0.16, 0.74, 0.34, 0.74, 0.34, 0.9, 0.16, 0.9, 1, 4, 0.66, 0.74, 0.84, 0.74, 0.84, 0.9,
+  0.66, 0.9, 11, 4, 0.15, 0.22, 0.85, 0.22, 0.85, 0.5, 0.15, 0.5, 12, 0.25, 0.64, 0.065,
+  12, 0.75, 0.64, 0.065, 0,
   // Train
-  1, 6, 0.32, 0.06, 0.68, 0.06, 0.8, 0.18, 0.8, 0.7, 0.2, 0.7, 0.2, 0.18, 11, 4,
-  0.285, 0.19, 0.715, 0.19, 0.715, 0.41, 0.285, 0.41, 12, 0.32, 0.57, 0.05, 12, 0.68, 0.57, 0.05,
-  3, 0.07, 2, 0.37, 0.74, 0.22, 0.94, 3, 0.07, 2, 0.63, 0.74, 0.78, 0.94, 3, 0.05,
-  2, 0.32, 0.86, 0.68, 0.86, 0,
+  1, 6, 0.36, 0.02, 0.64, 0.02, 0.77, 0.14, 0.77, 0.63, 0.23, 0.63, 0.23, 0.14, 11, 4,
+  0.29, 0.17, 0.71, 0.17, 0.71, 0.36, 0.29, 0.36, 12, 0.35, 0.5, 0.055, 12, 0.65, 0.5, 0.055,
+  3, 0.1, 2, 0.37, 0.63, 0.15, 0.97, 3, 0.1, 2, 0.63, 0.63, 0.85, 0.97, 3, 0.1,
+  2, 0.25, 0.83, 0.75, 0.83, 0,
   // Parking
   1, 4, 0.27, 0.12, 0.43, 0.12, 0.43, 0.88, 0.27, 0.88, 1, 13, 0.27, 0.12, 0.518, 0.12,
   0.595, 0.132, 0.664, 0.168, 0.72, 0.223, 0.755, 0.293, 0.768, 0.37, 0.755, 0.447, 0.72, 0.517, 0.664, 0.572,
   0.595, 0.608, 0.518, 0.62, 0.27, 0.62, 11, 11, 0.43, 0.272, 0.518, 0.272, 0.555, 0.279, 0.587, 0.301,
   0.608, 0.332, 0.616, 0.37, 0.608, 0.408, 0.587, 0.439, 0.555, 0.461, 0.518, 0.468, 0.43, 0.468, 0,
   // PaidParking
-  1, 4, 0.08, 0.14, 0.22, 0.14, 0.22, 0.86, 0.08, 0.86, 1, 13, 0.08, 0.14, 0.297, 0.14,
-  0.365, 0.151, 0.426, 0.182, 0.475, 0.231, 0.506, 0.292, 0.517, 0.36, 0.506, 0.428, 0.475, 0.489, 0.426, 0.538,
-  0.365, 0.569, 0.297, 0.58, 0.08, 0.58, 11, 11, 0.22, 0.273, 0.297, 0.273, 0.33, 0.28, 0.359, 0.298,
-  0.377, 0.327, 0.384, 0.36, 0.377, 0.393, 0.359, 0.422, 0.33, 0.44, 0.297, 0.447, 0.22, 0.447, 4, 0.075,
-  17, 0.852, 0.355, 0.815, 0.318, 0.765, 0.305, 0.715, 0.318, 0.678, 0.355, 0.665, 0.405, 0.678, 0.455, 0.715,
-  0.492, 0.765, 0.505, 0.815, 0.518, 0.852, 0.555, 0.865, 0.605, 0.852, 0.655, 0.815, 0.692, 0.765, 0.705, 0.715,
-  0.692, 0.678, 0.655, 3, 0.055, 2, 0.765, 0.22, 0.765, 0.79, 0,
+  1, 4, 0.05, 0.12, 0.185, 0.12, 0.185, 0.88, 0.05, 0.88, 1, 13, 0.05, 0.12, 0.257, 0.12,
+  0.32, 0.13, 0.377, 0.159, 0.423, 0.205, 0.452, 0.262, 0.462, 0.325, 0.452, 0.388, 0.423, 0.445, 0.377, 0.491,
+  0.32, 0.52, 0.257, 0.53, 0.05, 0.53, 11, 11, 0.185, 0.248, 0.257, 0.248, 0.286, 0.254, 0.311, 0.271,
+  0.328, 0.296, 0.333, 0.325, 0.328, 0.354, 0.311, 0.379, 0.286, 0.396, 0.257, 0.402, 0.185, 0.402, 3, 0.115,
+  21, 0.851, 0.333, 0.82, 0.299, 0.778, 0.28, 0.732, 0.28, 0.69, 0.299, 0.659, 0.333, 0.644, 0.377, 0.649,
+  0.423, 0.672, 0.463, 0.71, 0.49, 0.755, 0.5, 0.8, 0.51, 0.838, 0.537, 0.861, 0.577, 0.866, 0.623, 0.851,
+  0.667, 0.82, 0.701, 0.778, 0.72, 0.732, 0.72, 0.69, 0.701, 0.659, 0.667, 3, 0.085, 2, 0.755, 0.1,
+  0.755, 0.24, 3, 0.085, 2, 0.755, 0.76, 0.755, 0.9, 0,
   // PICTO-SHAPES-END
 ];
 
@@ -1581,10 +1582,24 @@ export function badgeSpots(ax: number, ay: number, w: number, h: number, s: numb
   return out;
 }
 
-/** The leader of a row box: from the anchor to the nearest point of the box, or null when the box is near enough (PICTO_LEADER_SHARE). */
-export function badgeLeader(ax: number, ay: number, cx: number, cy: number, w: number, h: number, s: number): [number, number] | null {
+/** Whether segments a-b and c-d cross (C# PosterPaint.SegsCross). */
+export function segsCross(ax: number, ay: number, bx: number, by: number, cx: number, cy: number, dx: number, dy: number): boolean {
+  const rx = bx - ax, ry = by - ay, qx = dx - cx, qy = dy - cy, den = rx * qy - ry * qx;
+  if (Math.abs(den) < 1e-6) return false;
+  const ex = cx - ax, ey = cy - ay, t = (ex * qy - ey * qx) / den, u = (ex * ry - ey * rx) / den;
+  return t >= 0 && t <= 1 && u >= 0 && u <= 1;
+}
+
+/** Whether any of `segs` ([x0, y0, x1, y1], the visible trail and lift lines) runs between a and b (C# PosterPaint.LineBetween). */
+export function lineBetween(ax: number, ay: number, bx: number, by: number, segs: readonly (readonly number[])[]): boolean {
+  return segs.some((q) => segsCross(ax, ay, bx, by, q[0], q[1], q[2], q[3]));
+}
+
+/** The leader of a row box: from the anchor to the nearest point of the box, or null when the box is near enough (PICTO_LEADER_SHARE) and no
+ *  line in `segs` runs between them (a line between reads as a border: the row gets a leader however near it sits). */
+export function badgeLeader(ax: number, ay: number, cx: number, cy: number, w: number, h: number, s: number, segs: readonly (readonly number[])[] = []): [number, number] | null {
   const ex = Math.max(cx - w / 2, Math.min(ax, cx + w / 2)), ey = Math.max(cy - h / 2, Math.min(ay, cy + h / 2));
-  return Math.hypot(ex - ax, ey - ay) > s * PICTO_LEADER_SHARE ? [ex, ey] : null;
+  return Math.hypot(ex - ax, ey - ay) > s * PICTO_LEADER_SHARE || lineBetween(ax, ay, ex, ey, segs) ? [ex, ey] : null;
 }
 
 /** A placed row of badges: the row's index, its glyphs, its box (center, size) and the leader's end on the box (from the row's anchor). */
@@ -1593,7 +1608,8 @@ export interface BadgePlaced { i: number; ids: number[]; x: number; y: number; w
 /** Greedy badge placement (rows in priority order, building rows and P badges each to their cap): the first spot `ok` accepts (with its
  *  leader when one is needed). `ok` checks the box and the leader against what the surface already holds and keeps the box when it fits. */
 export function placeBadges(rows: readonly PlaceRow[], s: number, capRows: number, capLots: number,
-  ok: (x: number, y: number, w: number, h: number, lead: [number, number] | null, ax: number, ay: number) => boolean): { placed: BadgePlaced[]; dropped: number } {
+  ok: (x: number, y: number, w: number, h: number, lead: [number, number] | null, ax: number, ay: number) => boolean,
+  segs: readonly (readonly number[])[] = []): { placed: BadgePlaced[]; dropped: number } {
   const placed: BadgePlaced[] = [];
   let nRows = 0, nLots = 0, dropped = 0;
   rows.forEach((r, i) => {
@@ -1603,7 +1619,7 @@ export function placeBadges(rows: readonly PlaceRow[], s: number, capRows: numbe
     if (ids.length === 0) return;
     const { w, h } = pictoRowSize(ids.length, s);
     for (const [x, y] of badgeSpots(r.x, r.y, w, h, s)) {
-      const lead = badgeLeader(r.x, r.y, x, y, w, h, s);
+      const lead = badgeLeader(r.x, r.y, x, y, w, h, s, segs);
       if (!ok(x, y, w, h, lead, r.x, r.y)) continue;
       placed.push({ i, ids, x, y, w, h, ax: r.x, ay: r.y, lead });
       if (lot) nLots++; else nRows++;
@@ -1639,6 +1655,8 @@ export const PICTO_PANEL_U = PICTO_PANEL_REM / PANO_REM_PER_U;
 export function planBadges(rows: readonly PlaceRow[], boxes: readonly MapRect[], lines: readonly (readonly number[])[], s: number = PICTO_PLAN_U): BadgePlaced[] {
   const taken: MapRect[] = boxes.map((r) => ({ ...r }));
   const clash = (r: MapRect): boolean => taken.some((k) => r.x < k.x + k.w && k.x < r.x + r.w && r.y < k.y + k.h && k.y < r.y + r.h);
+  const segs: number[][] = [];
+  for (const l of lines) for (let i = 0; i + 3 < l.length; i += 2) segs.push([l[i], l[i + 1], l[i + 2], l[i + 3]]);
   return placeBadges(rows, s, PICTO_PLAN_ROWS, PICTO_PLAN_LOTS, (x, y, w, h, lead, ax, ay) => {
     const r = { x: x - w / 2, y: y - h / 2, w, h };
     if (r.x < 0 || r.y < 0 || r.x + w > TRAIL_MAP_UNITS || r.y + h > TRAIL_MAP_UNITS) return false;
@@ -1646,5 +1664,5 @@ export function planBadges(rows: readonly PlaceRow[], boxes: readonly MapRect[],
     if (lead && taken.some((k) => segmentHitsRect(ax, ay, lead[0], lead[1], k))) return false;
     taken.push(r);
     return true;
-  }).placed;
+  }, segs).placed;
 }

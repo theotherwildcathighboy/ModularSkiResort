@@ -274,7 +274,7 @@ namespace SkiResortMod.Systems
             if (lotSpaces > 0)
                 f.Services.Add(Hub("TRAIL_MAP_FMT[ParkingLots]", "Parking: {N} spaces").Replace("{N}", lotSpaces.ToString("#,0", inv)));
             if (streetSpaces > 0)
-                f.Services.Add(Hub("TRAIL_MAP_FMT[ParkingStreet]", "Street parking: {N} spaces").Replace("{N}", streetSpaces.ToString("#,0", inv)));
+                f.Services.Add(Hub("TRAIL_MAP_FMT[ParkingStreet]", "{N} on the street").Replace("{N}", streetSpaces.ToString("#,0", inv)));
             // the lift table: the map's lifts in the map's order
             string rideFmt = Hub("TRAIL_MAP_EXPORT_FMT[Ride]", "{M} min");
             string seatsFmt = Hub("TRAIL_MAP_EXPORT_FMT[Seats]", "{SEATS}-seat {TYPE}"), capFmt = Hub("TRAIL_MAP_FMT[Capacity]", "{CAP}/h");

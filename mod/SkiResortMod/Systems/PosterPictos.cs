@@ -39,61 +39,62 @@ namespace SkiResortMod.Systems
         {
             // PICTO-SHAPES-BEGIN
             // Tickets
-            1f, 4f, 0.027f, 0.428f, 0.816f, 0.14f, 0.973f, 0.572f, 0.184f, 0.86f, 12f, 0.105f, 0.644f, 0.1f, 12f, 0.895f,
-            0.356f, 0.1f, 11f, 4f, 0.597f, 0.284f, 0.644f, 0.267f, 0.671f, 0.342f, 0.624f, 0.359f, 11f, 4f, 0.641f, 0.406f,
-            0.688f, 0.389f, 0.716f, 0.464f, 0.669f, 0.481f, 11f, 4f, 0.686f, 0.528f, 0.733f, 0.511f, 0.76f, 0.586f, 0.713f, 0.603f,
-            0f,
+            1f, 30f, 0.127f, 0.382f, 0.818f, 0.272f, 0.833f, 0.368f, 0.814f, 0.374f, 0.797f, 0.385f, 0.783f, 0.399f, 0.773f, 0.417f,
+            0.768f, 0.437f, 0.769f, 0.457f, 0.774f, 0.477f, 0.785f, 0.494f, 0.8f, 0.508f, 0.818f, 0.518f, 0.838f, 0.523f, 0.858f, 0.522f,
+            0.873f, 0.618f, 0.182f, 0.728f, 0.167f, 0.632f, 0.186f, 0.626f, 0.203f, 0.615f, 0.217f, 0.601f, 0.227f, 0.583f, 0.232f, 0.563f,
+            0.231f, 0.543f, 0.226f, 0.523f, 0.215f, 0.506f, 0.2f, 0.492f, 0.182f, 0.482f, 0.162f, 0.477f, 0.142f, 0.478f, 0f,
             // Food
-            3f, 0.06f, 2f, 0.215f, 0.1f, 0.215f, 0.37f, 3f, 0.06f, 2f, 0.31f, 0.1f, 0.31f, 0.37f, 3f, 0.06f,
-            2f, 0.405f, 0.1f, 0.405f, 0.37f, 1f, 6f, 0.185f, 0.35f, 0.435f, 0.35f, 0.41f, 0.45f, 0.36f, 0.5f, 0.26f,
-            0.5f, 0.21f, 0.45f, 4f, 0.09f, 2f, 0.31f, 0.48f, 0.31f, 0.9f, 1f, 6f, 0.62f, 0.09f, 0.67f, 0.09f,
-            0.75f, 0.19f, 0.785f, 0.34f, 0.775f, 0.53f, 0.62f, 0.53f, 4f, 0.09f, 2f, 0.665f, 0.5f, 0.665f, 0.9f, 0f,
+            3f, 0.075f, 2f, 0.165f, 0.08f, 0.165f, 0.4f, 3f, 0.075f, 2f, 0.28f, 0.08f, 0.28f, 0.4f, 3f, 0.075f,
+            2f, 0.395f, 0.08f, 0.395f, 0.4f, 1f, 6f, 0.13f, 0.38f, 0.43f, 0.38f, 0.405f, 0.48f, 0.345f, 0.53f, 0.215f,
+            0.53f, 0.155f, 0.48f, 4f, 0.1f, 2f, 0.28f, 0.5f, 0.28f, 0.92f, 1f, 7f, 0.6f, 0.08f, 0.66f, 0.08f,
+            0.76f, 0.15f, 0.82f, 0.27f, 0.84f, 0.4f, 0.82f, 0.55f, 0.6f, 0.55f, 4f, 0.1f, 2f, 0.655f, 0.52f, 0.655f,
+            0.92f, 0f,
             // School
-            1f, 4f, 0.5f, 0.07f, 0.94f, 0.27f, 0.5f, 0.47f, 0.06f, 0.27f, 1f, 10f, 0.25f, 0.37f, 0.5f, 0.49f,
-            0.75f, 0.37f, 0.75f, 0.53f, 0.68f, 0.57f, 0.59f, 0.595f, 0.5f, 0.6f, 0.41f, 0.595f, 0.32f, 0.57f, 0.25f, 0.53f,
-            4f, 0.06f, 2f, 0.85f, 0.3f, 0.85f, 0.5f, 4f, 0.075f, 4f, 0.08f, 0.72f, 0.78f, 0.72f, 0.875f, 0.695f,
-            0.93f, 0.63f, 4f, 0.075f, 4f, 0.08f, 0.88f, 0.78f, 0.88f, 0.875f, 0.855f, 0.93f, 0.79f, 0f,
+            1f, 4f, 0.5f, 0.04f, 0.94f, 0.25f, 0.5f, 0.46f, 0.06f, 0.25f, 1f, 10f, 0.24f, 0.36f, 0.5f, 0.49f,
+            0.76f, 0.36f, 0.76f, 0.53f, 0.68f, 0.57f, 0.59f, 0.59f, 0.5f, 0.595f, 0.41f, 0.59f, 0.32f, 0.57f, 0.24f, 0.53f,
+            4f, 0.1f, 3f, 0.05f, 0.76f, 0.82f, 0.9f, 0.9f, 0.76f, 1f, 4f, 0.46f, 0.72f, 0.54f, 0.72f, 0.54f,
+            0.84f, 0.46f, 0.84f, 0f,
             // FirstAid
             1f, 4f, 0.37f, 0.12f, 0.63f, 0.12f, 0.63f, 0.88f, 0.37f, 0.88f, 1f, 4f, 0.12f, 0.37f, 0.88f, 0.37f,
             0.88f, 0.63f, 0.12f, 0.63f, 0f,
             // Restroom
-            2f, 0.27f, 0.18f, 0.085f, 1f, 12f, 0.18f, 0.3f, 0.36f, 0.3f, 0.36f, 0.6f, 0.33f, 0.6f, 0.33f, 0.9f,
-            0.285f, 0.9f, 0.285f, 0.62f, 0.255f, 0.62f, 0.255f, 0.9f, 0.21f, 0.9f, 0.21f, 0.6f, 0.18f, 0.6f, 1f, 4f,
-            0.485f, 0.08f, 0.515f, 0.08f, 0.515f, 0.92f, 0.485f, 0.92f, 2f, 0.73f, 0.18f, 0.085f, 1f, 4f, 0.66f, 0.3f,
-            0.8f, 0.3f, 0.88f, 0.68f, 0.58f, 0.68f, 1f, 4f, 0.665f, 0.67f, 0.705f, 0.67f, 0.705f, 0.9f, 0.665f, 0.9f,
-            1f, 4f, 0.755f, 0.67f, 0.795f, 0.67f, 0.795f, 0.9f, 0.755f, 0.9f, 0f,
+            2f, 0.22f, 0.16f, 0.095f, 1f, 4f, 0.11f, 0.3f, 0.33f, 0.3f, 0.33f, 0.62f, 0.11f, 0.62f, 1f, 4f,
+            0.125f, 0.6f, 0.21f, 0.6f, 0.21f, 0.92f, 0.125f, 0.92f, 1f, 4f, 0.23f, 0.6f, 0.315f, 0.6f, 0.315f, 0.92f,
+            0.23f, 0.92f, 2f, 0.77f, 0.16f, 0.095f, 1f, 4f, 0.69f, 0.3f, 0.85f, 0.3f, 0.97f, 0.7f, 0.57f, 0.7f,
+            1f, 4f, 0.665f, 0.68f, 0.75f, 0.68f, 0.75f, 0.92f, 0.665f, 0.92f, 1f, 4f, 0.79f, 0.68f, 0.875f, 0.68f,
+            0.875f, 0.92f, 0.79f, 0.92f, 0f,
             // Lodging
-            1f, 4f, 0.07f, 0.26f, 0.16f, 0.26f, 0.16f, 0.86f, 0.07f, 0.86f, 1f, 4f, 0.07f, 0.6f, 0.93f, 0.6f,
-            0.93f, 0.72f, 0.07f, 0.72f, 1f, 4f, 0.84f, 0.66f, 0.93f, 0.66f, 0.93f, 0.86f, 0.84f, 0.86f, 2f, 0.28f,
-            0.5f, 0.085f, 1f, 6f, 0.41f, 0.41f, 0.83f, 0.41f, 0.93f, 0.51f, 0.93f, 0.6f, 0.39f, 0.6f, 0.39f, 0.45f,
+            1f, 4f, 0.06f, 0.16f, 0.17f, 0.16f, 0.17f, 0.84f, 0.06f, 0.84f, 1f, 4f, 0.06f, 0.55f, 0.94f, 0.55f,
+            0.94f, 0.71f, 0.06f, 0.71f, 1f, 4f, 0.83f, 0.62f, 0.94f, 0.62f, 0.94f, 0.84f, 0.83f, 0.84f, 2f, 0.3f,
+            0.41f, 0.105f, 1f, 6f, 0.45f, 0.33f, 0.82f, 0.33f, 0.94f, 0.44f, 0.94f, 0.56f, 0.43f, 0.56f, 0.43f, 0.37f,
             0f,
             // Medical
             1f, 4f, 0.22f, 0.13f, 0.38f, 0.13f, 0.38f, 0.87f, 0.22f, 0.87f, 1f, 4f, 0.62f, 0.13f, 0.78f, 0.13f,
             0.78f, 0.87f, 0.62f, 0.87f, 1f, 4f, 0.37f, 0.42f, 0.63f, 0.42f, 0.63f, 0.58f, 0.37f, 0.58f, 0f,
             // Bus
-            1f, 6f, 0.25f, 0.08f, 0.75f, 0.08f, 0.84f, 0.17f, 0.84f, 0.78f, 0.16f, 0.78f, 0.16f, 0.17f, 1f, 4f,
-            0.2f, 0.74f, 0.34f, 0.74f, 0.34f, 0.9f, 0.2f, 0.9f, 1f, 4f, 0.66f, 0.74f, 0.8f, 0.74f, 0.8f, 0.9f,
-            0.66f, 0.9f, 1f, 4f, 0.08f, 0.25f, 0.12f, 0.25f, 0.12f, 0.42f, 0.08f, 0.42f, 1f, 4f, 0.88f, 0.25f,
-            0.92f, 0.25f, 0.92f, 0.42f, 0.88f, 0.42f, 11f, 4f, 0.235f, 0.2f, 0.765f, 0.2f, 0.765f, 0.48f, 0.235f, 0.48f,
-            12f, 0.285f, 0.63f, 0.055f, 12f, 0.715f, 0.63f, 0.055f, 0f,
+            1f, 6f, 0.16f, 0.12f, 0.84f, 0.12f, 0.92f, 0.2f, 0.92f, 0.78f, 0.08f, 0.78f, 0.08f, 0.2f, 1f, 4f,
+            0.16f, 0.74f, 0.34f, 0.74f, 0.34f, 0.9f, 0.16f, 0.9f, 1f, 4f, 0.66f, 0.74f, 0.84f, 0.74f, 0.84f, 0.9f,
+            0.66f, 0.9f, 11f, 4f, 0.15f, 0.22f, 0.85f, 0.22f, 0.85f, 0.5f, 0.15f, 0.5f, 12f, 0.25f, 0.64f, 0.065f,
+            12f, 0.75f, 0.64f, 0.065f, 0f,
             // Train
-            1f, 6f, 0.32f, 0.06f, 0.68f, 0.06f, 0.8f, 0.18f, 0.8f, 0.7f, 0.2f, 0.7f, 0.2f, 0.18f, 11f, 4f,
-            0.285f, 0.19f, 0.715f, 0.19f, 0.715f, 0.41f, 0.285f, 0.41f, 12f, 0.32f, 0.57f, 0.05f, 12f, 0.68f, 0.57f, 0.05f,
-            3f, 0.07f, 2f, 0.37f, 0.74f, 0.22f, 0.94f, 3f, 0.07f, 2f, 0.63f, 0.74f, 0.78f, 0.94f, 3f, 0.05f,
-            2f, 0.32f, 0.86f, 0.68f, 0.86f, 0f,
+            1f, 6f, 0.36f, 0.02f, 0.64f, 0.02f, 0.77f, 0.14f, 0.77f, 0.63f, 0.23f, 0.63f, 0.23f, 0.14f, 11f, 4f,
+            0.29f, 0.17f, 0.71f, 0.17f, 0.71f, 0.36f, 0.29f, 0.36f, 12f, 0.35f, 0.5f, 0.055f, 12f, 0.65f, 0.5f, 0.055f,
+            3f, 0.1f, 2f, 0.37f, 0.63f, 0.15f, 0.97f, 3f, 0.1f, 2f, 0.63f, 0.63f, 0.85f, 0.97f, 3f, 0.1f,
+            2f, 0.25f, 0.83f, 0.75f, 0.83f, 0f,
             // Parking
             1f, 4f, 0.27f, 0.12f, 0.43f, 0.12f, 0.43f, 0.88f, 0.27f, 0.88f, 1f, 13f, 0.27f, 0.12f, 0.518f, 0.12f,
             0.595f, 0.132f, 0.664f, 0.168f, 0.72f, 0.223f, 0.755f, 0.293f, 0.768f, 0.37f, 0.755f, 0.447f, 0.72f, 0.517f, 0.664f, 0.572f,
             0.595f, 0.608f, 0.518f, 0.62f, 0.27f, 0.62f, 11f, 11f, 0.43f, 0.272f, 0.518f, 0.272f, 0.555f, 0.279f, 0.587f, 0.301f,
             0.608f, 0.332f, 0.616f, 0.37f, 0.608f, 0.408f, 0.587f, 0.439f, 0.555f, 0.461f, 0.518f, 0.468f, 0.43f, 0.468f, 0f,
             // PaidParking
-            1f, 4f, 0.08f, 0.14f, 0.22f, 0.14f, 0.22f, 0.86f, 0.08f, 0.86f, 1f, 13f, 0.08f, 0.14f, 0.297f, 0.14f,
-            0.365f, 0.151f, 0.426f, 0.182f, 0.475f, 0.231f, 0.506f, 0.292f, 0.517f, 0.36f, 0.506f, 0.428f, 0.475f, 0.489f, 0.426f, 0.538f,
-            0.365f, 0.569f, 0.297f, 0.58f, 0.08f, 0.58f, 11f, 11f, 0.22f, 0.273f, 0.297f, 0.273f, 0.33f, 0.28f, 0.359f, 0.298f,
-            0.377f, 0.327f, 0.384f, 0.36f, 0.377f, 0.393f, 0.359f, 0.422f, 0.33f, 0.44f, 0.297f, 0.447f, 0.22f, 0.447f, 4f, 0.075f,
-            17f, 0.852f, 0.355f, 0.815f, 0.318f, 0.765f, 0.305f, 0.715f, 0.318f, 0.678f, 0.355f, 0.665f, 0.405f, 0.678f, 0.455f, 0.715f,
-            0.492f, 0.765f, 0.505f, 0.815f, 0.518f, 0.852f, 0.555f, 0.865f, 0.605f, 0.852f, 0.655f, 0.815f, 0.692f, 0.765f, 0.705f, 0.715f,
-            0.692f, 0.678f, 0.655f, 3f, 0.055f, 2f, 0.765f, 0.22f, 0.765f, 0.79f, 0f,
+            1f, 4f, 0.05f, 0.12f, 0.185f, 0.12f, 0.185f, 0.88f, 0.05f, 0.88f, 1f, 13f, 0.05f, 0.12f, 0.257f, 0.12f,
+            0.32f, 0.13f, 0.377f, 0.159f, 0.423f, 0.205f, 0.452f, 0.262f, 0.462f, 0.325f, 0.452f, 0.388f, 0.423f, 0.445f, 0.377f, 0.491f,
+            0.32f, 0.52f, 0.257f, 0.53f, 0.05f, 0.53f, 11f, 11f, 0.185f, 0.248f, 0.257f, 0.248f, 0.286f, 0.254f, 0.311f, 0.271f,
+            0.328f, 0.296f, 0.333f, 0.325f, 0.328f, 0.354f, 0.311f, 0.379f, 0.286f, 0.396f, 0.257f, 0.402f, 0.185f, 0.402f, 3f, 0.115f,
+            21f, 0.851f, 0.333f, 0.82f, 0.299f, 0.778f, 0.28f, 0.732f, 0.28f, 0.69f, 0.299f, 0.659f, 0.333f, 0.644f, 0.377f, 0.649f,
+            0.423f, 0.672f, 0.463f, 0.71f, 0.49f, 0.755f, 0.5f, 0.8f, 0.51f, 0.838f, 0.537f, 0.861f, 0.577f, 0.866f, 0.623f, 0.851f,
+            0.667f, 0.82f, 0.701f, 0.778f, 0.72f, 0.732f, 0.72f, 0.69f, 0.701f, 0.659f, 0.667f, 3f, 0.085f, 2f, 0.755f, 0.1f,
+            0.755f, 0.24f, 3f, 0.085f, 2f, 0.755f, 0.76f, 0.755f, 0.9f, 0f,
             // PICTO-SHAPES-END
         };
 
@@ -133,7 +134,7 @@ namespace SkiResortMod.Systems
         public const float PictoShare = 1.05f, MinPx = 18f, GapShare = 0.14f, CornerShare = 0.2f, GlyphShare = 0.72f, KeylineShare = 0.06f;
         /// <summary>A row sits this many badge sides from its anchor (ring 1); ring r adds RingShare per ring; a row farther than
         /// LeaderShare from its anchor gets a leader. Rows merge within MergeShare badge sides (contract section 4).</summary>
-        public const float OffsetShare = 0.6f, RingShare = 1.2f, LeaderShare = 1.2f, MergeShare = 2.5f;
+        public const float OffsetShare = 0.6f, RingShare = 1.2f, LeaderShare = 1.0f, MergeShare = 2.5f;
         public const int Rings = 3;
         /// <summary>At most this many glyphs in a row (the rest of a merged row's facts stay in the key).</summary>
         public const int RowMax = 5;
@@ -219,18 +220,33 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>A rounded square (or rectangle) at x0, y0, w x h, corner radius r: two rectangles and four discs, all canonical.</summary>
+        /// <summary>A rounded square (or rectangle) at x0, y0, w x h, corner radius r: ONE canonical outline (the edges, then a quarter arc per
+        /// corner). Not a union of two rectangles and four discs: their anti-aliased edges meet at the arc ends, and the clamped nonzero fill
+        /// adds the two partial coverages there, so a small badge (41 px) showed a nub at each tangent point (round 3 critique).</summary>
         public static void RoundRect<TF>(ref TF segs, float x0, float y0, float w, float h, float r) where TF : struct, PanoramaPasses.IFloats
         {
             r = math.clamp(r, 0f, 0.5f * math.min(w, h));
-            Quad(ref segs, new float2(x0 + r, y0), new float2(x0 + w - r, y0), new float2(x0 + w - r, y0 + h), new float2(x0 + r, y0 + h));
-            Quad(ref segs, new float2(x0, y0 + r), new float2(x0 + w, y0 + r), new float2(x0 + w, y0 + h - r), new float2(x0, y0 + h - r));
             if (r <= 0f)
+            {
+                Quad(ref segs, new float2(x0, y0), new float2(x0 + w, y0), new float2(x0 + w, y0 + h), new float2(x0, y0 + h));
                 return;
-            Disc(ref segs, new float2(x0 + r, y0 + r), r);
-            Disc(ref segs, new float2(x0 + w - r, y0 + r), r);
-            Disc(ref segs, new float2(x0 + w - r, y0 + h - r), r);
-            Disc(ref segs, new float2(x0 + r, y0 + h - r), r);
+            }
+            int n = math.clamp((int)math.ceil(r * 0.7f), 3, 16);
+            float2 first = new float2(x0 + r, y0), prev = first;
+            for (int c = 0; c < 4; c++)
+            {
+                // corners clockwise on the screen (y down): top right, bottom right, bottom left, top left
+                float2 at = c == 0 ? new float2(x0 + w - r, y0 + r) : c == 1 ? new float2(x0 + w - r, y0 + h - r) : c == 2 ? new float2(x0 + r, y0 + h - r) : new float2(x0 + r, y0 + r);
+                float a0 = -0.5f * math.PI + c * 0.5f * math.PI;
+                for (int i = 0; i <= n; i++)
+                {
+                    float a = a0 + 0.5f * math.PI * i / n;
+                    float2 q = at + r * new float2(math.cos(a), math.sin(a));
+                    Edge(ref segs, prev, q);
+                    prev = q;
+                }
+            }
+            Edge(ref segs, prev, first);
         }
 
         private static void Edge<TF>(ref TF segs, float2 a, float2 b) where TF : struct, PanoramaPasses.IFloats

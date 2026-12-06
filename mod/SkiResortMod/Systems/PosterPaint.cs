@@ -742,6 +742,24 @@ namespace SkiResortMod.Systems
             return false;
         }
 
+        /// <summary>T353c: does a visible trail or lift line run between a and b? A badge row with a line between it and its place gets a leader,
+        /// however near it sits (the line reads as a border; the row would read as the far side's). Twin of trailMapRules lineBetween.</summary>
+        private bool LineBetween(float2 a, float2 b)
+        {
+            for (int at = 0; at + 2 < Lines.Count; at += 3 + 3 * (int)Lines.Get(at + 2))
+            {
+                int kind = (int)Lines.Get(at);
+                if (kind != PanoramaPasses.LineTrail && kind != PanoramaPasses.LineLift)
+                    continue;
+                int n = (int)Lines.Get(at + 2);
+                for (int i = 0; i + 1 < n; i++)
+                    if ((LineFlags(at, i) & PanoramaPasses.FlagVisible) != 0 && (LineFlags(at, i + 1) & PanoramaPasses.FlagVisible) != 0
+                        && SegsCross(a, b, LinePt(at, i), LinePt(at, i + 1)))
+                        return true;
+            }
+            return false;
+        }
+
         private void DrawLeader(float2 a, float2 b)
         {
             float lw = math.max(1.5f, L.NamePx * 0.07f), hw = lw + L.HaloPx;
@@ -1009,7 +1027,8 @@ namespace SkiResortMod.Systems
         /// <summary>T353c (T353-DESIGN 2.4): the place rows, merged within Pictos.MergeShare badge sides, in priority order; building rows and P badges
         /// each to their poster cap. A row takes the first free spot of the rings around its anchor (above, above-left, above-right, left, right):
         /// off every name, station, elevation and reserved box, off every visible trail and lift line and every painted roof; a row farther than
-        /// Pictos.LeaderShare sides from its anchor gets a leader (crossing at most one trail line and no name). A row with no spot is dropped.</summary>
+        /// Pictos.LeaderShare sides from its anchor, or with a visible line between them (LineBetween), gets a leader (crossing at most one trail
+        /// line and no name). A row with no spot is dropped.</summary>
         private void PlaceBadges()
         {
             int rowsPlaced = 0, lotsPlaced = 0, dropped = 0;
@@ -1038,8 +1057,7 @@ namespace SkiResortMod.Systems
                             float cx = c == 0 ? a.x : c == 1 ? a.x - size.x * 0.5f - side : c == 2 ? a.x + size.x * 0.5f + side : c == 3 ? a.x - gap - size.x * 0.5f : a.x + gap + size.x * 0.5f;
                             float cy = c < 3 ? up : a.y - size.y * 0.5f;
                             float2 e = new float2(math.clamp(a.x, cx - size.x * 0.5f, cx + size.x * 0.5f), math.clamp(a.y, cy - size.y * 0.5f, cy + size.y * 0.5f));
-                            bool lead = math.distance(a, e) > Pictos.LeaderShare * s;
-                            if (lead && !LeaderOk(-1, a, e))
+                            bool lead = math.distance(a, e) > Pictos.LeaderShare * s || LineBetween(a, e);                            if (lead && !LeaderOk(-1, a, e))
                                 continue;
                             done = TryPut(KindBadge, ri, cx, cy, size.x, size.y, 0f, n, true, mask, lead ? a.x : -1f, lead ? a.y : -1f);
                         }

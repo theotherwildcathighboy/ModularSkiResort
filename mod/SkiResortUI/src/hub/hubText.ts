@@ -1346,7 +1346,7 @@ export const HUB_FMT = {
   mapStatCapacity: ["SkiResort.Hub.TRAIL_MAP_FMT[Capacity]", "{CAP}/h"],
   mapServiceLodges: ["SkiResort.Hub.TRAIL_MAP_FMT[Lodges]", "Lodges: {N}"],
   mapServiceParkingLots: ["SkiResort.Hub.TRAIL_MAP_FMT[ParkingLots]", "Parking: {N} spaces"],
-  mapServiceParkingStreet: ["SkiResort.Hub.TRAIL_MAP_FMT[ParkingStreet]", "Street parking: {N} spaces"],
+  mapServiceParkingStreet: ["SkiResort.Hub.TRAIL_MAP_FMT[ParkingStreet]", "{N} on the street"],
   mapServiceLit: ["SkiResort.Hub.TRAIL_MAP_FMT[Lit]", "Lit trails: {N}"],
   /* 1.1 T346: Save as picture */
   mapExportSaved: ["SkiResort.Hub.TRAIL_MAP_EXPORT_NOTE[Saved]", "Saved to Screenshots: {FILE}"],

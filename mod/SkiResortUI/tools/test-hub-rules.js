@@ -2587,6 +2587,12 @@ function run(srcDir) {
     eq("T-picto.9 TrailMap.tsx: the note is a plate (ExportNote in the picture frame, noteOn false: the stack never grows), the panel and Plan draw badge rows, the legend names the shown glyphs",
       [mapT.includes("const noteOn = false;"), /<ExportNote t=\{t\}/.test(mapT), mapT.includes("panoLabels(panoLines,") && mapT.includes("panoPlaces)"), mapT.includes("planBadges(planPlaces, boxes, lines)"), mapT.includes("pictoShown(panoView ? panoBadges : planBadgeRows)")],
       [true, true, true, true, true]);
+    const s = TM.PICTO_PLAN_U, csPaint = fs.readFileSync(path.join(csDir, "Systems", "PosterPaint.cs"), "utf8");
+    eq("T-picto.10 badgeLeader: a near row gets no leader, a far row does, and a near row with a line between it and its place does (C# LineBetween twin)",
+      [TM.badgeLeader(500, 500, 500, 500 - s * 1.1, s, s, s) === null, TM.badgeLeader(500, 500, 500, 500 - s * 2.5, s, s, s) !== null,
+        TM.badgeLeader(500, 500, 500, 500 - s * 1.1, s, s, s, [[0, 500 - s * 0.3, 1000, 500 - s * 0.3]]) !== null,
+        /\|\| LineBetween\(a, e\)/.test(csPaint)],
+      [true, true, true, true]);
   }
 
   const hr = require("./test-history-rules").run(srcDir);

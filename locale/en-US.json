@@ -1285,7 +1285,7 @@
   "SkiResort.Hub.TRAIL_MAP_PLACE[Parking]": "Parking",
   "SkiResort.Hub.TRAIL_MAP_PLACE[PaidParking]": "Paid parking",
   "SkiResort.Hub.TRAIL_MAP_FMT[ParkingLots]": "Parking: {N} spaces",
-  "SkiResort.Hub.TRAIL_MAP_FMT[ParkingStreet]": "Street parking: {N} spaces",
+  "SkiResort.Hub.TRAIL_MAP_FMT[ParkingStreet]": "{N} on the street",
   "SkiResort.Hub.RUN_SNOW_FMT[Thin]": "Too thin to ski: {M} in {N} stretches",
   "SkiResort.Hub.RUN_SNOW_FMT[ThinOne]": "Too thin to ski: {M} in one stretch",
   "SkiResort.Hub.RUN_SNOW_FMT[Icy]": "Icy: {M}",
