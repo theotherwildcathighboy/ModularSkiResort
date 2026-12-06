@@ -4947,11 +4947,21 @@ $tabH: calc(24rem * var(--fontScale));
   padding: 0rem 4rem 0rem 2rem;
 }
 
+// T352f (test slot 9 FAIL 3: ovals 38-50 x 64 px at text scale 1.5): a fixed box in em of its own font, so no row height can stretch it.
+// One digit is round (min-width + both paddings = height); two or more digits make a capsule of the same height; the number centered.
 .mapDiscSwatch {
+  display: flex;
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+  align-self: center;
+  flex-grow: 0;
   flex-shrink: 0;
-  padding: 0rem 4rem;
+  height: 1.2em;
+  min-width: 0.9em;
+  padding: 0em 0.15em;
   font-size: var(--fontSizeXS);
-  line-height: 120%;
+  line-height: 1.2em;
   white-space: nowrap;
   text-align: center;
   color: var(--hubMapLabelText);
@@ -5628,6 +5638,21 @@ $tabH: calc(24rem * var(--fontScale));
   line-height: 1.6em;
   white-space: nowrap;
   overflow: hidden;
+}
+
+// T352f: a number key row in the count-line block: the trail's disc (the legend swatch) and its name, in the text color
+.mapMoreDisc {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  color: var(--normalTextColor);
+}
+
+.mapMoreDiscName {
+  white-space: nowrap;
+  flex-shrink: 1;
+  min-width: 0rem;
 }
 
 // 1.1 T346: Save as picture under the count line: the size chips (as the view chips), the No labels check box, the text button at the right

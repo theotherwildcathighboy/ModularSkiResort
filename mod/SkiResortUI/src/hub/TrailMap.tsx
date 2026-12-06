@@ -42,7 +42,7 @@ import { Button, Panel } from "cs2/ui";
 import { FOCUS_DISABLED, InputActionConsumer } from "cs2/input";
 import { Unit } from "cs2/l10n";
 import {
-  BAND, GRADE_SCHEME, LIFT_STATUS, TRAIL_KIND, LIFT_TYPE_IDS, OPEN_STATE, TRAIL_MAP_LAYER, TRAIL_MAP_PANO_LINE, TRAIL_MAP_PANO_SPOT, TRAIL_MAP_PANO_STATE,
+  BAND, GRADE_SCHEME, LIFT_STATUS, LIFT_TYPE_IDS, OPEN_STATE, TRAIL_MAP_LAYER, TRAIL_MAP_PANO_LINE, TRAIL_MAP_PANO_SPOT, TRAIL_MAP_PANO_STATE,
   TRAIL_MAP_EXPORT, TRAIL_MAP_EXPORT_SIZE, TRAIL_MAP_SPOT, TRAIL_MAP_UNITS, TRAIL_MAP_VIEW, displayUnits$, gradeScheme$, hubTriggers, isNullEntity, lifts$, resortLive$, resorts$, runs$, sameEntity,
   selectedResort$, trailMap$,
 } from "../bindings";
@@ -55,12 +55,12 @@ import { BandMarker, LocText, Num, Tip, TipLines, cx, numArg } from "./parts";
 import { ToggleAct } from "./QuickRunsControls";
 import { currentResort, liftsOf, resortEntries, runsOf } from "./resortData";
 import {
-  MAP_COLOR, MARK_KEEP_U, PANO_BASE_CHARS, PANO_PEAK_CHARS, PANO_REM_PER_U, PANO_ROAD_LARGE_PX, PANO_ROAD_NAMES, PANO_ROAD_NAMES_LARGE, PANO_SUMMIT_CHARS, SPOT_FIRST_PRIO, SPOT_FAN_SPOTS, RELIEF_LOAD_MS, compassTurn, exportNote, MAP_SIDE_REM, frameFacts, LEGEND_EU_MARK_EXTRA_REM, legendRows, mapFrame, mapSideRem, mapStackParts, mapStatCols, mapSideBySide, mapSbsParts, mapSbsPlace, mapStackHeightCss, mapInitialX, mapInitialY, mapPanelHeightRem, MAP_PANEL_REM, MAP_PANEL_SBS_REM, xsFontRem, MAP_COL_INNER_REM, MAP_COL_STAT_COLS, panoCompassZone, panoLabels, dashPattern,
-  dashes, hollowWidths, discSpots,
-  PARK_GLYPH, PARK_ORANGE, parkBadgeAt, parkBadgeRect, parkGlyphPoints, parkOvalPoints,
-  isSpine, labelAnchor, labelLeadSpots, labelPriority, labelSpots, labelWidthU,
-  loopLabelSpots, mapColorKey, placeLabels, pointsAttr, polyLength, reliefHas, reliefRect, reliefShown, SPOT_CHARS, labelLineU, scaleBar, shadeBase, shadeFill,
-  shadeRuns, smoothLine, spotSpots, strokeWidthU, subPolyline, numberedMap,
+  MAP_COLOR, MARK_KEEP_U, PANO_BASE_CHARS, PANO_PEAK_CHARS, PANO_REM_PER_U, PANO_ROAD_LARGE_PX, PANO_ROAD_NAMES, PANO_ROAD_NAMES_LARGE, PANO_SUMMIT_CHARS, RELIEF_LOAD_MS, compassTurn, exportNote, MAP_SIDE_REM, frameFacts, LEGEND_EU_MARK_EXTRA_REM, legendRows, mapFrame, mapSideRem, mapStackParts, mapStatCols, mapSideBySide, mapSbsParts, mapSbsPlace, mapStackHeightCss, mapInitialX, mapInitialY, mapPanelHeightRem, MAP_PANEL_REM, MAP_PANEL_SBS_REM, xsFontRem, MAP_COL_INNER_REM, MAP_COL_STAT_COLS, panoCompassZone, panoLabels, dashPattern,
+  dashes, hollowWidths,
+  PARK_GLYPH, PARK_ORANGE, parkBadgeAt, parkGlyphPoints, parkOvalPoints,
+  isSpine,
+  mapColorKey, pointsAttr, reliefHas, reliefRect, reliefShown, labelLineU, scaleBar, shadeBase, shadeFill,
+  shadeRuns, smoothLine, strokeWidthU, subPolyline, numberedMap, PLAN_NORTH_ZONE, planLabels, planDropped, panoDiscNumber,
   EXPORT_NOTE_MS, panoOverlaySig, PICTO_PANEL_U, PICTO_PLAN_U, exportNoteVisible, pictoBadge, pictoRow, pictoShown, placeRowsOf, planBadges,
 } from "./trailMapRules";
 import { textScale } from "./iconKey";
@@ -97,7 +97,14 @@ const PANO_INK = "rgba(27, 30, 38, 1)";
 /** Rem per map unit (the map box is 520 rem for TRAIL_MAP_UNITS). */
 const REM_PER_U = 520 / TRAIL_MAP_UNITS;
 /** The corner zones no name may cover: the scale bar (bottom left) and the north mark (top right), map units. */
-const NORTH_ZONE: MapRect = { x: 925, y: 0, w: 75, h: 75 };
+const NORTH_ZONE: MapRect = PLAN_NORTH_ZONE;
+/** T352f step 5: the paper ring of a last-resort disc set over other labels (trailMapRules `halo`): a ring just outside the plate's box
+ *  (w x h rem), drawn over what lies under that margin only (its middle is open, so the plate itself shows). */
+const HALO_REM = 0.3;
+function haloStyle(wRem: number, hRem: number): Record<string, string> {
+  return { position: "absolute", left: `${-HALO_REM}rem`, top: `${-HALO_REM}rem`, width: `${wRem}rem`, height: `${hRem}rem`,
+    borderWidth: `${HALO_REM}rem`, borderStyle: "solid", borderColor: MAP_COLOR.paper, borderRadius: `${hRem / 2 + HALO_REM}rem`, pointerEvents: "none" };
+}
 
 /** T353c: a badge's SVG primitives (trailMapRules pictoBadge / pictoRow), in the enclosing SVG's units. */
 function PictoEls({ els, k }: { els: readonly PictoEl[]; k: string }): JSX.Element {
@@ -247,9 +254,8 @@ const NO_MARKS: LegendHas = { natural: false, closed: false, bowl: false, thin: 
  *  image shows and draws them: reliefLayers), the lift, then the services (mapFrame services). They flow into rows by their estimated widths
  *  (trailMapRules legendRows): no word is cut at a large text scale, and no row is left empty (r9 slot3-map). `chars` is the estimate's input. */
 interface LegendItem { key: string; el: JSX.Element; chars: number; extra?: number; br?: boolean }
-function legendItems({ t, scheme, has, services, picto = [], lotSpaces = 0, streetSpaces = 0, euShown, naShown, discs = [] }: { t: Translate; scheme: number; has: LegendHas;
-  services: readonly FrameCell[]; picto?: readonly number[]; lotSpaces?: number; streetSpaces?: number; euShown?: readonly boolean[]; naShown?: readonly boolean[];
-  discs?: readonly DiscRow[] }): LegendItem[] {
+function legendItems({ t, scheme, has, services, picto = [], lotSpaces = 0, streetSpaces = 0, euShown, naShown }: { t: Translate; scheme: number; has: LegendHas;
+  services: readonly FrameCell[]; picto?: readonly number[]; lotSpaces?: number; streetSpaces?: number; euShown?: readonly boolean[]; naShown?: readonly boolean[] }): LegendItem[] {
   const eu = scheme === GRADE_SCHEME.European;
   const out: LegendItem[] = [];
   const add = (key: string, swatch: JSX.Element, word: string, extra?: number, br?: boolean): void => {
@@ -312,9 +318,6 @@ function legendItems({ t, scheme, has, services, picto = [], lotSpaces = 0, stre
   };
   if (lotSpaces > 0) park("pkl", <LocText entry={HUB_FMT.mapServiceParkingLots} args={{ N: numArg(lotSpaces, Unit.Integer) }} />, true);
   if (streetSpaces > 0) park("pks", <LocText entry={HUB_FMT.mapServiceParkingStreet} args={{ N: numArg(streetSpaces, Unit.Integer) }} />, lotSpaces <= 0);
-  // r14 (test slot 8): the number discs the map shows in place of a name that did not fit: the disc as a swatch, the trail's name beside it
-  // T355c fix check: the first disc starts its own row, so it never joins the last text row ("35 on the street  (4) Steep Gullies")
-  discs.forEach((d, di) => add(`dn${d.number}`, <div className={styles.mapDiscHold}><div className={cx(styles.mapDiscSwatch, CHIP_CLASS[d.color])}>{d.number}</div></div>, d.name, 40, di === 0));
   return out;
 }
 
@@ -507,7 +510,7 @@ export function TrailMapPanel(): JSX.Element | null {
   const [loadedUrl, setLoadedUrl] = useState("");
   const reliefImg = useRef<HTMLImageElement>(null);
   // contract 78: not in the Panorama view (no relief <img> there, so no load timer may report it failed)
-  const planView = map.view !== TRAIL_MAP_VIEW.Panorama;
+  const planView = map.view !== TRAIL_MAP_VIEW.Panorama && map.view !== TRAIL_MAP_VIEW.Back;
   const showRelief = map.open && map.ready && planView && reliefShown(relief, failedUrl);
   // T337: where the image sits (the box the texture holds); null = no texture yet: plain paper, no image, no load timer
   const place = showRelief ? reliefRect(map.minX, map.minZ, map.sizeM, map.reliefMinX ?? 0, map.reliefMinZ ?? 0, map.reliefSizeM ?? 0) : null;
@@ -532,7 +535,11 @@ export function TrailMapPanel(): JSX.Element | null {
   }, [imgOn, relief, loadedUrl]);
   // Contract 78: the panorama view. The image is C#'s while it shows a build (pano = the URL); a URL that errored or did not load in
   // RELIEF_LOAD_MS is reported once (C# turns the panorama off for the load and answers with Plan).
-  const panoView = map.view === TRAIL_MAP_VIEW.Panorama;
+  const panoView = !planView;
+  // contract 91 (T352f step 3): the Back side view (the trails the Panorama hides, painted from their own side); its chip shows while the
+  // last Panorama build found a back side, and while it is the view
+  const backView = map.view === TRAIL_MAP_VIEW.Back;
+  const backChip = backView || map.panoBack === true;
   const panoOff = map.panoState === TRAIL_MAP_PANO_STATE.Failed;
   const pano = map.pano ?? "";
   const [panoFailedUrl, setPanoFailedUrl] = useState("");
@@ -587,52 +594,10 @@ export function TrailMapPanel(): JSX.Element | null {
   // r11 map-fit (test slot 5: "Lower Chicka", "Promenad", "Lower Whistle St" cut at the picture's right edge at text scale 1.5): the chips grow with
   // the game's XS font, which grows faster than the text scale (xsFontRem: 24.9 rem at 1.5, not 18), so the estimate's scale is that ratio.
   const fs = xsFontRem(textScale()) / 12;
-  const discOn = (r: TrailMapTrail): boolean => !!map.numbersOn && r.number >= 1 && !!r.name && isSpine(r.trailKind, r.loop);
-  const labels = useMemo(() => {
-    const lineU = labelLineU(fs);
-    const cands = [
-      ...trailsS.map((r, i) => {
-        const [x, y] = labelAnchor(r.pts, r.loop);
-        const w = labelWidthU(r.name.length, true, fs);
-        const alt = r.loop ? loopLabelSpots(x, y, w, lineU).slice(1) : labelSpots(r.pts, [0.5, 0.35, 0.65], w, lineU);
-        const lead = r.loop ? [] : labelLeadSpots(r.pts, [0.5, 0.3, 0.7], w, lineU);
-        const lenU = polyLength(r.pts, r.loop);
-        const prio = r.trailKind === TRAIL_KIND.CatTrack ? labelPriority("cat", lenU) : labelPriority("trail", lenU, r.openState === OPEN_STATE.Closed);
-        // r14 (test slot 8): a numbered trail whose name finds no spot keeps its number in a disc on its line (the legend lists "N Name")
-        const disc = discOn(r) ? { chars: String(r.number).length, spots: discSpots(r.pts, fs) } : undefined;
-        return { x, y, chars: r.name.length, prio, alt, lead, mark: true, line: i, disc };
-      }),
-      ...map.lifts.map((l, j) => {
-        const w = labelWidthU(l.name.length, false, fs);
-        const [x, y] = [(l.x0 + l.x1) / 2, (l.y0 + l.y1) / 2];
-        const line = [l.x0, l.y0, l.x1, l.y1];
-        return { x, y, chars: l.name.length, prio: labelPriority("lift", polyLength(line)), alt: labelSpots(line, [0.5, 0.3, 0.7], w, lineU),
-          lead: labelLeadSpots(line, [0.5, 0.3, 0.7], w, lineU), mark: false, line: map.trails.length + j };
-      }),
-      // spot heights: T353a (calls 1 and 10) the summit and the secondary peaks above their point, the base below it, all placed BEFORE every name
-      // (an above or below fan first, the old order after); the lowest point's quiet height last (right of it first)
-      ...spots.map((p) => {
-        const side = p.kind === TRAIL_MAP_SPOT.Summit || p.kind === TRAIL_MAP_SPOT.LiftTop ? "above" : p.kind === TRAIL_MAP_SPOT.Base ? "below" : "right";
-        const [first, ...alt] = spotSpots(p.x, p.y, labelWidthU(SPOT_CHARS, false, fs), lineU, 14, side);
-        return { x: first[0], y: first[1], chars: SPOT_CHARS, prio: side === "right" ? -1 : SPOT_FIRST_PRIO, alt, mark: false, max: side === "right" ? undefined : SPOT_FAN_SPOTS };
-      }),
-    ];
-    const reserved: MapRect[] = [NORTH_ZONE];
-    if (bar) reserved.push({ x: 0, y: 915, w: Math.max(bar.u, 70) + 60, h: 85 });
-    // T337: no name on a station or the summit mark (they are what a name points at)
-    const keep = (x: number, y: number): MapRect => ({ x: x - MARK_KEEP_U / 2, y: y - MARK_KEEP_U / 2, w: MARK_KEEP_U, h: MARK_KEEP_U });
-    for (const l of map.lifts) reserved.push(keep(l.x0, l.y0), keep(l.x1, l.y1));
-    for (const p of spots) if (p.kind === TRAIL_MAP_SPOT.Summit) reserved.push(keep(p.x, p.y));
-    // 1.1 T355c (critique v1 M5): no name on a terrain park's badge
-    for (const r of trailsS) {
-      const at = isSpine(r.trailKind, r.loop) ? parkBadgeAt(r.park ?? 0, r.pts) : null;
-      if (at) reserved.push(parkBadgeRect(at));
-    }
-    // the drawn lines a name should not cover (trails, closed outlines too, then lifts), in candidate order
-    const lines: number[][] = [...trailsS.map((r) => (!isSpine(r.trailKind, r.loop) && r.pts.length >= 2 ? [...r.pts, r.pts[0], r.pts[1]] : r.pts)),
-      ...map.lifts.map((l) => [l.x0, l.y0, l.x1, l.y1])];
-    return placeLabels(cands, reserved, fs, lines);
-  }, [trailsS, map.lifts, spots, bar, fs, map.numbersOn]);
+  // T352f step 4 / 5: the Plan's candidates and placement live in trailMapRules planLabels (the label hierarchy; a numbered trail never
+  // vanishes: its disc, a paper-ringed one over other labels as the last resort)
+  const labels = useMemo(() => planLabels({ trails: trailsS, lifts: map.lifts, spots, numbersOn: !!map.numbersOn, scale: fs, barU: bar ? bar.u : null }),
+    [trailsS, map.lifts, spots, bar, fs, map.numbersOn]);
   // T353c: the Plan's badge rows after the names (trailMapRules planBadges): off every name, leader, reserved corner and drawn line
   const planBadgeRows = useMemo(() => {
     if (planPlaces.length === 0) return [];
@@ -646,12 +611,8 @@ export function TrailMapPanel(): JSX.Element | null {
       ...labels.filter((k) => !!k.pin).map((k) => [k.pin![0], k.pin![1], k.x + k.w / 2, k.y + lineU / 2])];
     return planBadges(planPlaces, boxes, lines);
   }, [planPlaces, labels, trailsS, map.lifts, bar, fs]);
-  // Every named trail and lift that found no free spot (the unnamed ones have nothing to show).
-  const dropped = useMemo(() => {
-    const named = map.trails.filter((r) => !!r.name).length + map.lifts.filter((l) => !!l.name).length;
-    const nNames = map.trails.length + map.lifts.length;
-    return Math.max(0, named - labels.filter((k) => k.i < nNames && !!(k.i >= map.trails.length ? map.lifts[k.i - map.trails.length].name : map.trails[k.i].name)).length);
-  }, [labels, map.trails, map.lifts]);
+  // Every named trail and lift that found no free spot (the unnamed ones have nothing to show); T352f step 5: a numbered trail never counts
+  const dropped = useMemo(() => planDropped(map.trails, map.lifts, labels, !!map.numbersOn), [labels, map.trails, map.lifts, map.numbersOn]);
 
   // Contract 78: the panorama's text. The toggle's corner follows the text scale; the lettering itself has a fixed size.
   const panoLines = overlay.lines;
@@ -672,8 +633,9 @@ export function TrailMapPanel(): JSX.Element | null {
     if (!panoOn) return 0;
     const shown = new Set(panoPlaced.filter((k) => k.kind !== "spot" && k.kind !== "badge").map((k) => k.i));
     // T352d: a road's name drops first and silently (roads are not resort names; a road in several lines has one name)
+    // T352f step 5: a numbered trail never counts (its plate always shows)
     return panoLines.filter((l, i) => (l.kind === TRAIL_MAP_PANO_LINE.Trail || l.kind === TRAIL_MAP_PANO_LINE.Lift) && !!l.name && !shown.has(i)
-      && l.pts.some((v, k) => k % 3 === 2 && (v & 1) !== 0)).length;
+      && !(l.kind === TRAIL_MAP_PANO_LINE.Trail && panoDiscNumber(l) >= 1) && l.pts.some((v, k) => k % 3 === 2 && (v & 1) !== 0)).length;
   }, [panoOn, panoPlaced, panoLines]);
 
   if (!map.open) return null;
@@ -725,11 +687,13 @@ export function TrailMapPanel(): JSX.Element | null {
       const r = map.trails[k.i];
       return { number: r.number, name: mapRaw.trails[k.i].name, color: mapColorKey(r.band, scheme, r.gradePct) };
     })).sort((p, q) => p.number - q.number);
-  const legend = legendItems({ t, scheme, has: panoView ? NO_MARKS : has, services: frame.services, discs: discRows,
+  const legend = legendItems({ t, scheme, has: panoView ? NO_MARKS : has, services: frame.services,
     picto: pictoShown(panoView ? panoBadges : planBadgeRows), lotSpaces: numOf(map.lotSpaces), streetSpaces: numOf(map.streetSpaces),
     euShown: eu ? euClassesShown(row ? euCounts(bands, row.euGreen) : []) : undefined, naShown: eu ? undefined : naBandsShown(row ? bands : []) });
   const legendChars = legend.map((i) => i.chars), legendExtras = legend.map((i) => i.extra ?? 0);
-  const moreLines = (lost > 0 ? 1 : 0) + (map.more > 0 ? 1 : 0);
+  // T352f: the number key ("N Name" per disc) is a count-line block row, not a legend row: the block moves under the picture when the facts
+  // column runs long (mapSbsPlace), so two discs at text scale 1.5 no longer leave an empty band under the picture (test-hub-layout G3)
+  const moreLines = discRows.length + (lost > 0 ? 1 : 0) + (map.more > 0 ? 1 : 0);
   // r10 map-fill: stacked while the picture keeps its full side, side by side (picture left, facts right) when it would shrink: no bars at the
   // picture's sides. The note takes its two lines only while it shows (the cap still reserves them).
   const viewRem = screenRem();
@@ -760,6 +724,11 @@ export function TrailMapPanel(): JSX.Element | null {
   );
   const moreBlock = moreLines > 0 ? (
           <div className={styles.mapMore}>
+            {discRows.map((d) => (
+              <div key={`dn${d.number}`} className={cx(styles.mapMoreItem, styles.mapMoreDisc)}>
+                <div className={styles.mapDiscHold}><div className={cx(styles.mapDiscSwatch, CHIP_CLASS[d.color])}>{d.number}</div></div>
+                <div className={cx(styles.mapMoreDiscName, styles.fitText)}>{d.name}</div>
+              </div>))}
             {lost > 0 && <div className={styles.mapMoreItem}>{lost === 1 ? <LocText entry={HUB_FMT.mapNamesOne} args={{}} />
               : <LocText entry={HUB_FMT.mapNames} args={{ N: numArg(lost, Unit.Integer) }} />}</div>}
             {map.more > 0 && <div className={styles.mapMoreItem}>{map.more === 1 ? <LocText entry={HUB_FMT.mapMoreOne} args={{}} />
@@ -793,11 +762,19 @@ export function TrailMapPanel(): JSX.Element | null {
             <div className={styles.pickerLabel}>{t(HUB_LOC.mapViewPlan)}</div>
           </Button>
           <Tip tip={panoOff ? t(HUB_LOC.mapViewOff) : undefined}>
-            <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.pickerChip, styles.mapViewChip, styles.mapViewChipNext, panoView && styles.pickerChipOn) }}
+            <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.pickerChip, styles.mapViewChip, styles.mapViewChipNext, panoView && !backView && styles.pickerChipOn) }}
               disabled={panoOff} onSelect={() => hubTriggers.trailMapView(TRAIL_MAP_VIEW.Panorama)}>
               <div className={styles.pickerLabel}>{t(HUB_LOC.mapViewPanorama)}</div>
             </Button>
           </Tip>
+          {backChip && (
+            <Tip tip={t(HUB_LOC.mapViewBackTip)}>
+              <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.pickerChip, styles.mapViewChip, styles.mapViewChipNext, backView && styles.pickerChipOn) }}
+                disabled={panoOff} onSelect={() => hubTriggers.trailMapView(TRAIL_MAP_VIEW.Back)}>
+                <div className={styles.pickerLabel}>{t(HUB_LOC.mapViewBack)}</div>
+              </Button>
+            </Tip>
+          )}
         </div>
         <div className={styles.mapFit} style={{ height: `${side}rem` }}>
         <div className={styles.mapFitInner} style={{ left: `${(MAP_SIDE_REM - side) / 2}rem`, transform: k < 1 ? `scale(${Math.round(k * 1000) / 1000})` : undefined }}>
@@ -856,6 +833,7 @@ export function TrailMapPanel(): JSX.Element | null {
               const dr = map.trails.find((x) => sameEntity(x.entity, l.entity));
               return (
                 <div key={`pd${k.i}`} className={styles.panoSlot} style={style}>
+                  {k.halo && <div style={haloStyle(k.w * R, k.h * R)} />}
                   <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.panoDisc, CHIP_CLASS[mapColorKey(dr ? dr.band : l.band, scheme, dr ? dr.gradePct : 0)]) }}
                     onSelect={() => { if (!isNullEntity(l.entity)) hubTriggers.focusRun(l.entity); }}>
                     <div className={styles.mapLabelDiscRow} style={{ width: `${Math.max(0, k.w * R - 2)}rem` }}>{k.disc}</div>
@@ -866,7 +844,8 @@ export function TrailMapPanel(): JSX.Element | null {
             if (k.glyphs) {
               const road = k.kind === "road";
               const tr = road ? undefined : map.trails.find((x) => sameEntity(x.entity, l.entity));
-              const at = (g: PanoGlyph) => ({ left: `${(g.x - g.w / 2) * R}rem`, top: `${(g.y - k.h / 2) * R}rem`, width: `${g.w * R}rem`, height: `${k.h * R}rem`,
+              const gh = k.rowH ?? k.h;   // T352f: a two-line plain road name: each glyph box one line tall
+              const at = (g: PanoGlyph) => ({ left: `${(g.x - g.w / 2) * R}rem`, top: `${(g.y - gh / 2) * R}rem`, width: `${g.w * R}rem`, height: `${gh * R}rem`,
                 transform: g.angle !== 0 ? `rotate(${Math.round(g.angle * 10) / 10}deg)` : undefined });
               const glyphs = (
                 <>
@@ -953,6 +932,7 @@ export function TrailMapPanel(): JSX.Element | null {
               // r14: the number alone in a round plate on the line (the legend lists "N Name")
               return (
                 <div key={`n${k.i}`} className={styles.mapLabelSlot} style={style}>
+                  {k.halo && <div style={haloStyle(k.w * REM_PER_U, labelLineU(fs) * REM_PER_U)} />}
                   <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.mapLabel, styles.mapLabelDisc, chip) }}
                     onSelect={() => { if (!isNullEntity(r.entity)) hubTriggers.focusRun(r.entity); }}>
                     <div className={styles.mapLabelDiscRow} style={{ width: `${Math.max(0, k.w * REM_PER_U - 2)}rem` }}>{r.number}</div>

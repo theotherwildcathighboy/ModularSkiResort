@@ -74,8 +74,22 @@ namespace SkiResortMod.Systems
         /// <summary>T353c: a row of place badges: index = the row, textW = its glyph count, split = its glyph mask (bit = Pictos id), anchorX / anchorY
         /// = its leader's start (the row's anchor; -1 = no leader).</summary>
         public const int KindBadge = 6;
-        /// <summary>r12: the Out slots (see Out).</summary>
-        public const int OutCount = 13, OutBaseFallback = 10, OutKeyMask = 11, OutDrawnMask = 12;
+        /// <summary>r12: the Out slots (see Out). T352f: [13] number plates placed on their lines, [14] of them the last-resort plates (over
+        /// other ink, a paper ring), [15] the legend's rows, [16] numbered trails with a visible point that got neither a name nor a plate (0).</summary>
+        public const int OutCount = 17, OutBaseFallback = 10, OutKeyMask = 11, OutDrawnMask = 12, OutDiscs = 13, OutForced = 14, OutLegend = 15, OutLost = 16;
+        /// <summary>T352f step 5: a trail's number plate ON its line (the name found no spot): index = the trail, split = 1 for a last-resort plate
+        /// (set over other ink, a paper ring), textW = the number's width.</summary>
+        public const int KindDisc = 8;
+        /// <summary>T352f steps 4 and 5: the trails' numbers: string slot NumSlot + overlay trail index holds the number ("12"; empty = none) for
+        /// the first Numbers trails (0 = no numbers: Options "Trail numbers" off, or the clean painting).</summary>
+        public int NumSlot, Numbers;
+        /// <summary>T352f fix round (M4, M9): string slot BareSlot + trail index holds the bare name for the legend (0 = none: the legend strips
+        /// the number from the trail's text). The trail's own slot may be empty (a back-set trail beside an inset: its plate only).</summary>
+        public int BareSlot;
+        /// <summary>T352f step 5: the legend of the number plates (x, y, w, h px; w 0 = none), set by PlaceLegend.</summary>
+        private float4 m_Legend;
+        /// <summary>T352f step 4: a lift's lead trail ranks above every other trail (the sort key's offset over the longest stretch in px).</summary>
+        public const float LeadKey = 1e7f;
         /// <summary>r12 (slot 7 FAIL 2): the base row's last-resort rings around its anchor (after Pictos.Rings), each with a leader.</summary>
         public const int BaseFarRings = 10;
         /// <summary>T356 fix round (critique open call 1): the access road's name straight and unboxed beside its road, when the road is too short
@@ -908,6 +922,7 @@ namespace SkiResortMod.Systems
                     Discs.Add(Spots.Get(i + 2) * PaintH / TrailMapRules.MapUnits);
                     Discs.Add(L.NamePx * 0.4f);
                 }
+            m_Legend = float4.zero;
             int named = 0;
             for (int at = 0; at + 2 < Lines.Count; at += 3 + 3 * (int)Lines.Get(at + 2))
             {
@@ -950,12 +965,14 @@ namespace SkiResortMod.Systems
                 if (!LiftName(at, index, true))
                     LiftName(at, index, false);
             }
-            // trail names, longest open stretch first (a selection order: n is small)
+            int liftsNamed = named;
+            // trail names: T352f step 4 (label hierarchy), each lift's lead trail first (IsLead, trailMapRules panoLeadTrails), then the rest;
+            // each group by its longest open stretch (a selection order: n is small)
             for (int at = 0; at + 2 < Lines.Count; at += 3 + 3 * (int)Lines.Get(at + 2))
-                if ((int)Lines.Get(at) == PanoramaPasses.LineTrail && Count(TrailSlot + (int)Lines.Get(at + 1)) > 0)
-                {
+                if ((int)Lines.Get(at) == PanoramaPasses.LineTrail && (Count(TrailSlot + (int)Lines.Get(at + 1)) > 0 || HasNumber((int)Lines.Get(at + 1))))
+                {   // fix round (M9): a numbered trail with no name on this picture (a back-set trail beside the inset) takes its plate only
                     Order.Add(at);
-                    Order.Add(LongestOpen(at));
+                    Order.Add(LongestOpen(at) + (IsLead(at) ? LeadKey : 0f));
                 }
             int m = Order.Count / 2;
             for (int i = 0; i < m; i++)
@@ -973,7 +990,7 @@ namespace SkiResortMod.Systems
                     Order.Set(2 * best + 1, a1);
                 }
                 int at = (int)Order.Get(2 * i), index = (int)Lines.Get(at + 1);
-                if (!AnyVisible(at))
+                if (!AnyVisible(at) || Count(TrailSlot + index) == 0)
                     continue;
                 named++;
                 // off the lifts and off the other trails first, then along its own line (T352d), then a callout off the lifts, then a spot over a
@@ -982,17 +999,373 @@ namespace SkiResortMod.Systems
                     && !TrailName(at, index, false))
                     TrailCallout(at, index, false);
             }
-            int placedNames = 0;
+            // T352f step 5: a numbered trail whose name found no spot keeps its number in a plate ON its line, after every name (a plate never takes
+            // a name's room): off the lifts and the other trails' lines first, then over any ink off the other labels, then the last resort
+            int discs = 0, forced = 0;
+            for (int pass = 0; pass < 3; pass++)
+                for (int i = 0; i < m; i++)
+                {
+                    int at = (int)Order.Get(2 * i), index = (int)Lines.Get(at + 1);
+                    if (!HasNumber(index) || !AnyVisible(at) || TrailShown(index))
+                        continue;
+                    if (TrailDisc(at, index, pass))
+                    {
+                        discs++;
+                        if (pass == 2)
+                            forced++;
+                    }
+                }
+            int placedNames = 0, liftsPlaced = 0, unnumberedLost = 0, lost = 0;
             for (int k = 0; k + PlacedStride - 1 < Placed.Count; k += PlacedStride)
             {
                 int kind = (int)Placed.Get(k);
                 if (kind == KindTrail || kind == KindLift || kind == KindTrailPath)
                     placedNames++;
+                if (kind == KindLift)
+                    liftsPlaced++;
+            }
+            for (int i = 0; i < m; i++)
+            {
+                int at = (int)Order.Get(2 * i), index = (int)Lines.Get(at + 1);
+                if (!AnyVisible(at) || TrailShown(index))
+                    continue;
+                if (HasNumber(index))
+                    lost++;
+                else
+                    unnumberedLost++;
             }
             Out.Set(0, placedNames);
-            Out.Set(1, math.max(0, named - placedNames));
+            // "N names not shown" counts only names without a number: a numbered trail always shows (its name, its plate and the legend)
+            Out.Set(1, math.max(0, liftsNamed - liftsPlaced) + unnumberedLost);
+            Out.Set(OutDiscs, discs);
+            Out.Set(OutForced, forced);
+            Out.Set(OutLost, lost);
             PlaceBadges();  // T353c: after the trail names, before the roads (elevations, trail names, badges, road names)
             PlaceRoads();   // T352d: last, so a road never takes a resort name's spot
+            PlaceLegend();  // T352f step 5: the plates' legend, after everything, where it covers the fewest labels
+        }
+
+        // ---- T352f steps 4 and 5: the label hierarchy, number plates and their legend ----------------------------------------------------------------
+
+        private bool HasNumber(int index) => Numbers > 0 && index >= 0 && index < Numbers && Count(NumSlot + index) > 0;
+
+        /// <summary>Has the trail a placed name or plate?</summary>
+        private bool TrailShown(int index)
+        {
+            for (int k = 0; k + PlacedStride - 1 < Placed.Count; k += PlacedStride)
+            {
+                int kind = (int)Placed.Get(k);
+                if ((kind == KindTrail || kind == KindTrailPath || kind == KindDisc) && (int)Placed.Get(k + 1) == index)
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>A line's top: its end higher on the picture (the smaller y; the first end on a tie).</summary>
+        private float2 LineTop(int at)
+        {
+            int n = (int)Lines.Get(at + 2);
+            float2 a = LinePt(at, 0), b = LinePt(at, n - 1);
+            return b.y < a.y ? b : a;
+        }
+
+        /// <summary>The lift line (Lines offset) whose top is nearest p (the first on a tie), -1 none.</summary>
+        private int NearestLiftTop(float2 p)
+        {
+            int best = -1;
+            float d = float.MaxValue;
+            for (int at = 0; at + 2 < Lines.Count; at += 3 + 3 * (int)Lines.Get(at + 2))
+            {
+                if ((int)Lines.Get(at) != PanoramaPasses.LineLift || (int)Lines.Get(at + 2) < 2)
+                    continue;
+                float dd = math.distance(LineTop(at), p);
+                if (dd < d)
+                {
+                    d = dd;
+                    best = at;
+                }
+            }
+            return best;
+        }
+
+        /// <summary>T352f step 4: is this trail line its lift's lead trail? Every trail line goes to the lift whose top is nearest its own top; per
+        /// lift the longest whole line (hidden stretches too; the first on a tie) leads. trailMapRules panoLeadTrails is the twin.</summary>
+        private bool IsLead(int at)
+        {
+            if ((int)Lines.Get(at + 2) < 2)
+                return false;
+            int lift = NearestLiftTop(LineTop(at));
+            if (lift < 0)
+                return false;
+            float len = ArcLen(at, 0, (int)Lines.Get(at + 2) - 1);
+            for (int o = 0; o + 2 < Lines.Count; o += 3 + 3 * (int)Lines.Get(o + 2))
+            {
+                if (o == at || (int)Lines.Get(o) != PanoramaPasses.LineTrail || (int)Lines.Get(o + 2) < 2 || NearestLiftTop(LineTop(o)) != lift)
+                    continue;
+                float l2 = ArcLen(o, 0, (int)Lines.Get(o + 2) - 1);
+                if (l2 > len || (l2 == len && o < at))
+                    return false;
+            }
+            return true;
+        }
+
+        /// <summary>A number plate's box: its height and width (a circle for short numbers, longer for more digits) and the number's width.</summary>
+        private float DiscBox(int index, out float w, out float h)
+        {
+            float tw = Width(NumSlot + index, PosterText.WeightBold, DiscTextPx, 0f);
+            h = L.NamePx * 1.2f;
+            w = math.max(h, tw + 2f * L.PadPx + L.NamePx * 0.2f);
+            return tw;
+        }
+
+        private float DiscTextPx => L.NamePx * 0.82f;
+
+        /// <summary>T352f step 5: a trail's plate on one of its visible points, the middle first. Pass 0: off the lift lines and the other trails'
+        /// lines; pass 1: over any ink, off the other labels; pass 2 (the last resort): the first point that keeps the plate in the picture and
+        /// off the reserved boxes, over the other labels, with a paper ring.</summary>
+        private bool TrailDisc(int at, int index, int pass)
+        {
+            int n = (int)Lines.Get(at + 2);
+            float tw = DiscBox(index, out float w, out float h);
+            int first = -1;
+            for (int o = 0; o <= n; o++)
+            {
+                int j = (n - 1) / 2 + ((o & 1) == 0 ? o / 2 : -(o / 2) - 1);
+                if (j < 0 || j >= n || (LineFlags(at, j) & PanoramaPasses.FlagVisible) == 0)
+                    continue;
+                float2 p = LinePt(at, j);
+                if (pass < 2)
+                {
+                    if (pass == 0 && (BoxOnLift(p.x, p.y, w, h, 0f) || !TrailsClear(index, p.x, p.y, w, h, 0f, 0, true)))
+                        continue;
+                    if (TryPut(KindDisc, index, p.x, p.y, w, h, 0f, tw, false))
+                        return true;
+                    continue;
+                }
+                if (first < 0)
+                    first = j;
+                if (BoxInside(p.x, p.y, w, h))
+                    return PutForced(index, p, w, h, tw);
+            }
+            if (pass < 2 || first < 0)
+                return false;
+            float2 q = LinePt(at, first);
+            return PutForced(index, new float2(math.clamp(q.x, w * 0.5f, W - w * 0.5f), math.clamp(q.y, h * 0.5f, PaintH - h * 0.5f)), w, h, tw);
+        }
+
+        /// <summary>Is the box inside the picture and off every reserved box?</summary>
+        private bool BoxInside(float cx, float cy, float w, float h)
+        {
+            if (cx - w * 0.5f < 0f || cx + w * 0.5f > W || cy - h * 0.5f < 0f || cy + h * 0.5f > PaintH)
+                return false;
+            for (int k = 0; k + 3 < Reserved.Count; k += 4)
+                if (cx + w * 0.5f > Reserved.Get(k) && cx - w * 0.5f < Reserved.Get(k) + Reserved.Get(k + 2)
+                    && cy + h * 0.5f > Reserved.Get(k + 1) && cy - h * 0.5f < Reserved.Get(k + 1) + Reserved.Get(k + 3))
+                    return false;
+            return true;
+        }
+
+        private bool PutForced(int index, float2 p, float w, float h, float tw)
+        {
+            Discs.Add(p.x);
+            Discs.Add(p.y);
+            Discs.Add(h * 0.5f);
+            Placed.Add(KindDisc);
+            Placed.Add(index);
+            Placed.Add(p.x);
+            Placed.Add(p.y);
+            Placed.Add(w);
+            Placed.Add(h);
+            Placed.Add(0f);
+            Placed.Add(tw);
+            Placed.Add(1f);
+            Placed.Add(-1f);
+            Placed.Add(-1f);
+            Placed.Add(0f);
+            return true;
+        }
+
+        /// <summary>The number's value (its digits), for the legend's order.</summary>
+        private int NumberOf(int index)
+        {
+            int first = First(NumSlot + index), n = Count(NumSlot + index), v = 0;
+            for (int i = 0; i < n; i++)
+            {
+                int c = Text.Get(first + i);
+                if (c >= '0' && c <= '9')
+                    v = v * 10 + (c - '0');
+            }
+            return v;
+        }
+
+        /// <summary>The legend's row height and text size.</summary>
+        private float LegendRowH => L.NamePx * 1.5f;
+
+        private float LegendPx => L.NamePx * 0.86f;
+
+        /// <summary>T352f step 5: the legend of the plates ("12 Falcon Plunge" beside its plate, by number), as a paper box in a corner of the
+        /// painting: the first corner that covers no label and no line, else the one covering the fewest labels; never over a reserved box when
+        /// a corner off them exists. Columns of at most LegendRows rows.</summary>
+        private void PlaceLegend()
+        {
+            int rows = 0;
+            float nameW = 0f, plateW = 0f;
+            for (int k = 0; k + PlacedStride - 1 < Placed.Count; k += PlacedStride)
+            {
+                if ((int)Placed.Get(k) != KindDisc)
+                    continue;
+                int index = (int)Placed.Get(k + 1);
+                rows++;
+                LegendName(index, out int nf, out int nn);
+                nameW = math.max(nameW, PosterText.Measure(ref Font, m_Faces, PosterText.WeightBold, ref Text, nf, nn, LegendPx, 0f, out _));
+                plateW = math.max(plateW, Placed.Get(k + 4));
+            }
+            Out.Set(OutLegend, rows);
+            if (rows == 0)
+                return;
+            int cols = (rows + LegendRows - 1) / LegendRows, perCol = (rows + cols - 1) / cols;
+            float pad = L.NamePx * 0.6f, colW = plateW + L.GapPx * 2f + nameW;
+            float bw = cols * colW + (cols - 1) * pad * 1.5f + 2f * pad, bh = perCol * LegendRowH + 2f * pad;
+            float m = 0.012f * W + L.NamePx * 0.5f;
+            float bestScore = float.MaxValue;
+            float2 best = new float2(m, PaintH - m - bh);
+            for (int c = 0; c < 6; c++)
+            {
+                float x = c == 0 || c == 2 || c == 4 ? m : W - m - bw;
+                float y = c < 2 ? PaintH - m - bh : c < 4 ? m : (PaintH - bh) * 0.5f;
+                if (x < 0f || y < 0f || x + bw > W || y + bh > PaintH)
+                    continue;
+                float score = BoxInside(x + bw * 0.5f, y + bh * 0.5f, bw, bh) ? 0f : 1e6f;
+                score += LabelsUnder(x, y, bw, bh) * 1000f + (BoxOnLines(x + bw * 0.5f, y + bh * 0.5f, bw, bh) ? 1f : 0f);
+                if (score < bestScore)
+                {
+                    bestScore = score;
+                    best = new float2(x, y);
+                }
+            }
+            m_Legend = new float4(best.x, best.y, bw, bh);
+        }
+
+        /// <summary>The legend's rows per column.</summary>
+        public const int LegendRows = 8;
+
+        private int LabelsUnder(float x, float y, float w, float h)
+        {
+            int n = 0;
+            for (int k = 0; k + PlacedStride - 1 < Placed.Count; k += PlacedStride)
+            {
+                float cx = Placed.Get(k + 2), cy = Placed.Get(k + 3), pw = Placed.Get(k + 4), ph = Placed.Get(k + 5);
+                if (cx + pw * 0.5f > x && cx - pw * 0.5f < x + w && cy + ph * 0.5f > y && cy - ph * 0.5f < y + h)
+                    n++;
+            }
+            return n;
+        }
+
+        /// <summary>A number plate: a capsule in the trail's rating color (fix round M5: as the panel's discs; ink without a mark), a paper ring
+        /// first for a last-resort plate, a thin white keyline otherwise; the number in paper ink, or in ink on a light plate.</summary>
+        private void DrawPlate(int index, float2 c, float w, float h, bool halo)
+        {
+            float ring = halo ? math.max(2f, L.HaloPx * 1.8f) : math.max(1f, L.HaloPx * 0.6f);
+            float3 fill = PlateColor(index);
+            Capsule(c, w + 2f * ring, h + 2f * ring, halo ? PillColor : WhiteColor, 1f);
+            Capsule(c, w, h, fill, 1f);
+            float lum = (0.299f * fill.x + 0.587f * fill.y + 0.114f * fill.z) / 255f;
+            DrawString(NumSlot + index, PosterText.WeightBold, DiscTextPx, 0f, c, 0f, lum > PlateLightLum ? InkColor : PillColor, 0f, 0f);
+        }
+
+        /// <summary>A plate lighter than this (luma 0..1) carries its number in ink (the flat gray, a European yellow), else in paper.</summary>
+        public const float PlateLightLum = 0.62f;
+
+        /// <summary>The plate's fill: the trail's mark color (Marks: shape, r, g, b by trail), ink when it has none.</summary>
+        private float3 PlateColor(int index)
+        {
+            if (index < 0 || index * 4 + 3 >= Marks.Count)
+                return InkColor;
+            float3 c = new float3(Marks.Get(index * 4 + 1), Marks.Get(index * 4 + 2), Marks.Get(index * 4 + 3));
+            return math.all(c == float3.zero) && Marks.Get(index * 4) == 0f ? InkColor : c;
+        }
+
+        /// <summary>Fix round (M4): the legend row's name, the bare name (BareSlot) or the trail's text past its number ("12 Falcon Plunge"
+        /// reads "Falcon Plunge" beside plate 12).</summary>
+        private void LegendName(int index, out int first, out int n)
+        {
+            int slot = BareSlot > 0 ? BareSlot + index : TrailSlot + index;
+            first = First(slot);
+            n = Count(slot);
+            if (BareSlot > 0 || !HasNumber(index))
+                return;
+            int k = Count(NumSlot + index);
+            if (n > k + 1 && Text.Get(first + k) == ' ')
+            {
+                first += k + 1;
+                n -= k + 1;
+            }
+        }
+
+        private void Capsule(float2 c, float w, float h, float3 color, float alpha)
+        {
+            float r = h * 0.5f;
+            Segs.Clear();
+            if (w > h)
+                PosterText.AddRect(ref Segs, c.x - w * 0.5f + r, c.y - r, c.x + w * 0.5f - r, c.y + r);
+            PosterText.AddDisc(ref Segs, new float2(c.x - w * 0.5f + r, c.y), r);
+            if (w > h)
+                PosterText.AddDisc(ref Segs, new float2(c.x + w * 0.5f - r, c.y), r);
+            FillShapeAlpha(c.x - w * 0.5f - 1f, c.y - r - 1f, c.x + w * 0.5f + 1f, c.y + r + 1f, color, alpha);
+        }
+
+        /// <summary>T352f step 5: the legend box: paper, a thin ink frame, one row per plate by number (the plate, then the trail's name).</summary>
+        private void PaintLegend()
+        {
+            if (m_Legend.z <= 0f)
+                return;
+            float x0 = m_Legend.x, y0 = m_Legend.y, bw = m_Legend.z, bh = m_Legend.w;
+            Segs.Clear();
+            PosterText.AddRect(ref Segs, x0, y0, x0 + bw, y0 + bh);
+            FillShapeAlpha(x0, y0, x0 + bw, y0 + bh, PillColor, 0.94f);
+            float t = math.max(1f, L.NamePx * 0.05f);
+            Segs.Clear();
+            PosterText.AddRect(ref Segs, x0, y0, x0 + bw, y0 + t);
+            PosterText.AddRect(ref Segs, x0, y0 + bh - t, x0 + bw, y0 + bh);
+            PosterText.AddRect(ref Segs, x0, y0 + t, x0 + t, y0 + bh - t);
+            PosterText.AddRect(ref Segs, x0 + bw - t, y0 + t, x0 + bw, y0 + bh - t);
+            FillShapeAlpha(x0, y0, x0 + bw, y0 + bh, InkColor, 0.85f);
+            int rows = Out.Get(OutLegend), cols = (rows + LegendRows - 1) / LegendRows, perCol = (rows + cols - 1) / cols;
+            float pad = L.NamePx * 0.6f, colW = (bw - 2f * pad - (cols - 1) * pad * 1.5f) / cols;
+            // the plates by number: a selection order over the placed records (rows is small)
+            int last = int.MinValue, lastIndex = -1;
+            for (int r = 0; r < rows; r++)
+            {
+                int pick = -1, pickNum = int.MaxValue, pickIndex = int.MaxValue;
+                float pw = 0f, ph = 0f;
+                for (int k = 0; k + PlacedStride - 1 < Placed.Count; k += PlacedStride)
+                {
+                    if ((int)Placed.Get(k) != KindDisc)
+                        continue;
+                    int index = (int)Placed.Get(k + 1), num = NumberOf(index);
+                    bool after = num > last || (num == last && index > lastIndex);
+                    if (after && (num < pickNum || (num == pickNum && index < pickIndex)))
+                    {
+                        pick = index;
+                        pickNum = num;
+                        pickIndex = index;
+                        pw = Placed.Get(k + 4);
+                        ph = Placed.Get(k + 5);
+                    }
+                }
+                if (pick < 0)
+                    break;
+                last = pickNum;
+                lastIndex = pick;
+                int col = r / perCol, row = r % perCol;
+                float cx = x0 + pad + col * (colW + pad * 1.5f), cy = y0 + pad + (row + 0.5f) * LegendRowH;
+                float s = LegendRowH * 0.78f / math.max(1f, ph);
+                DrawPlate(pick, new float2(cx + pw * s * 0.5f, cy), pw * s, ph * s, false);
+                LegendName(pick, out int nf, out int nn);
+                float tw = PosterText.Measure(ref Font, m_Faces, PosterText.WeightBold, ref Text, nf, nn, LegendPx, 0f, out _);
+                float tx = cx + pw * s + L.GapPx * 1.5f;
+                DrawRange(nf, nn, PosterText.WeightBold, LegendPx, 0f, new float2(tx + tw * 0.5f, cy), 0f, InkColor, 0f, 0f);
+            }
         }
 
         /// <summary>The string slot of a placed elevation (Placed index = kind x 16 + the peak's ordinal).</summary>
@@ -1112,6 +1485,7 @@ namespace SkiResortMod.Systems
                     float4 own = BodyOf(a, lotRow), box = ClusterOf(a, own, lotRow, Pictos.MergeShare * s);
                     float2 body = new float2((own.x + own.z) * 0.5f, (own.y + own.w) * 0.5f);
                     bool done = false;
+                    m_BadgeRoadsOk = lot;   // T352f (808 a): a P badge sits by its lot, often on the road; a building row keeps off the road names' lines
                     // T356 fix round (M2): a lot row whose lot is painted sits on the patch's middle (the anchor), no leader
                     m_HasOwnLot = lotRow && LotAt(a, out m_OwnLot, out _);
                     if (m_HasOwnLot)
@@ -1138,9 +1512,19 @@ namespace SkiResortMod.Systems
                     if (!done && !lot && (int)Rows.Get(o + 7) == Pictos.RankBase)
                     {
                         done = BaseFallback(ri, a, body, box, size, n, mask, s);
+                        if (!done)
+                        {
+                            // T352f (DECISIONS 808 a): only now may the base row sit on a named road's line (it kept off them so far)
+                            m_BadgeRoadsOk = true;
+                            done = BaseFallback(ri, a, body, box, size, n, mask, s);
+                            m_BadgeRoadsOk = false;
+                        }
                         if (done)
                             Out.Set(OutBaseFallback, 1);
                     }
+                    else if (!done && !lot)
+                        done = FarRings(ri, a, body, box, size, n, mask, s, Pictos.Rings + 1, Pictos.Rings + 3);   // T352f (808 c): a lodge row moves before it drops
+                    m_BadgeRoadsOk = false;
                     if (!done)
                         dropped++;
                     else if (lot)
@@ -1171,8 +1555,10 @@ namespace SkiResortMod.Systems
                 return false;   // PB-side: the first pass keeps the row on its place's side of every line
             float2 near = new float2(math.clamp(e.x, box.x, box.z), math.clamp(e.y, box.y, box.w));
             bool lead = math.distance(near, e) > Pictos.LeaderShare * s || across;   // across: a line between the row and its place's body
-            if (lead && (!LeaderOk(-1, a, e) || VisibleCrossings(a, e) > LeaderMaxCross || math.distance(a, e) > maxLead))
+            if (lead && (!LeaderOk(-1, a, e) || VisibleCrossings(a, e) > LeaderMaxCross || math.distance(a, e) > maxLead || CrossesLeader(a, e)))
                 return false;   // T356 fix round: the ring spots cap a leader at Pictos.LeaderMaxShare sides; the base fallback does not
+            if (!m_BadgeRoadsOk && BoxOnRoads(cx, cy, size.x, size.y))
+                return false;   // T352f (808 a)
             return TryPut(KindBadge, ri, cx, cy, size.x, size.y, 0f, n, true, mask, lead ? a.x : -1f, lead ? a.y : -1f);
         }
 
@@ -1196,18 +1582,46 @@ namespace SkiResortMod.Systems
                         return true;
                 }
             }
-            for (int ring = Pictos.Rings + 1; ring <= BaseFarRings; ring++)
+            return FarRings(ri, a, body, box, size, n, mask, s, Pictos.Rings + 1, BaseFarRings);
+        }
+
+        /// <summary>The rings ring0..ring1 out from the anchor in eight directions (under, left, right, over, then the corners), each spot with
+        /// PB-badge's rules and a leader from the anchor unless it touches the cluster (BaseFallback's far rings; T352f: any lodge row's last try).</summary>
+        private bool FarRings(int ri, float2 a, float2 body, float4 box, float2 size, int n, int mask, float s, int ring0, int ring1)
+        {
+            for (int ring = ring0; ring <= ring1; ring++)
             {
                 float g = s * (Pictos.OffsetShare + (ring - 1) * Pictos.RingShare);
                 for (int c = 0; c < 8; c++)
                 {
-                    // under, left, right, over, then the four corners
                     float dx = c == 1 || c == 4 || c == 6 ? -1f : c == 2 || c == 5 || c == 7 ? 1f : 0f;
                     float dy = c == 0 || c == 6 || c == 7 ? 1f : c == 3 || c == 4 || c == 5 ? -1f : 0f;
                     float cx = a.x + dx * (g + size.x * 0.5f), cy = a.y + dy * (g + size.y * 0.5f);
                     if (TryBadgeAt(ri, a, body, box, cx, cy, size, n, mask, s, false))
                         return true;
                 }
+            }
+            return false;
+        }
+
+        /// <summary>T352f (DECISIONS 808 a): a badge row keeps off the named roads' lines (the Ash Flat base row sat on Valley Road and the
+        /// Lodge Road name lost its spot); only the base row's very last tries may take one.</summary>
+        private bool m_BadgeRoadsOk;
+
+        /// <summary>T352f (DECISIONS 808 c): does a leader a - b cross a leader already drawn (a trail callout's or another badge row's)? Corwen's
+        /// mid-lodge row crossed the Icon Plunge callout.</summary>
+        private bool CrossesLeader(float2 a, float2 b)
+        {
+            for (int k = 0; k + PlacedStride - 1 < Placed.Count; k += PlacedStride)
+            {
+                int kind = (int)Placed.Get(k);
+                if ((kind != KindTrail && kind != KindBadge && kind != KindSpot) || Placed.Get(k + 9) < 0f)
+                    continue;
+                float2 p = new float2(Placed.Get(k + 9), Placed.Get(k + 10)), c = new float2(Placed.Get(k + 2), Placed.Get(k + 3));
+                float w = Placed.Get(k + 4), h = Placed.Get(k + 5);
+                float2 q = new float2(math.clamp(p.x, c.x - w * 0.5f, c.x + w * 0.5f), math.clamp(p.y, c.y - h * 0.5f, c.y + h * 0.5f));
+                if (SegsCross(a, b, p, q))
+                    return true;
             }
             return false;
         }
@@ -1836,6 +2250,8 @@ namespace SkiResortMod.Systems
                     PaintBadgeRow(k);   // T353c
                     continue;
                 }
+                if (kind == KindDisc)
+                    continue;   // T352f: the plates go on after every name (a last-resort plate's ring sits over the names under it)
                 if (kind == KindRoadPlain)
                 {
                     // T356 fix round: the access road's plain name, the along-road lettering's face, size, ink and halo, straight
@@ -1917,6 +2333,12 @@ namespace SkiResortMod.Systems
                     continue;
                 SpotMark((int)Spots.Get(i), new float2(x, y));
             }
+            // T352f step 5: the number plates over everything placed (plain ones first, the last-resort rings last), then their legend
+            for (int pass = 0; pass < 2; pass++)
+                for (int k = 0; k + PlacedStride - 1 < Placed.Count; k += PlacedStride)
+                    if ((int)Placed.Get(k) == KindDisc && (int)Placed.Get(k + 8) == pass)
+                        DrawPlate((int)Placed.Get(k + 1), new float2(Placed.Get(k + 2), Placed.Get(k + 3)), Placed.Get(k + 4), Placed.Get(k + 5), pass == 1);
+            PaintLegend();
         }
 
         /// <summary>The half size of an elevation mark (px).</summary>

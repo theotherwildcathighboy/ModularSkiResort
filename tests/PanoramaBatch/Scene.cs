@@ -63,6 +63,7 @@ namespace PanoramaBatch
         public float2[] Pts;   // world plan points
         public float GradePct; // T352c: the crux grade in percent (state.json gradePct; 0 = none): the European class (DisplayUnits.EuClassOf)
         public int Ink;        // T352c: the line ink in the scheme in use (PanoramaPasses.TrailInkOf); 0 = the band's North American ink
+        public int Number;     // T352f: the number on the picture (0 = the host's own: index + 1; Poster.NumberText)
     }
 
     internal sealed class LiftIn
@@ -260,6 +261,41 @@ namespace PanoramaBatch
 
         /// <summary>T352b: per trail end (2t + e) the trail it joined (SmoothAll), -1 none.</summary>
         public int[] JoinTo;
+
+        /// <summary>T352f step 3: the back set's scene (the game's back input: PanoramaSystem.SubsetOf): the terrain, trees, buildings, roads and
+        /// places shared, only the trails and lifts flagged, the trails from their raw points (smoothed again among themselves, as the game's
+        /// PrepareJob smooths its input). <paramref name="trailMap"/> gets each kept trail's index in this scene.</summary>
+        public Scene Subset(bool[] trails, bool[] lifts, List<int> trailMap)
+        {
+            var s = new Scene
+            {
+                Name = Name + "-back", Title = Title, CapacityPerHour = CapacityPerHour, SnowmakingPct = SnowmakingPct, Imperial = Imperial,
+                Main = Main, Back = Back, BoxMin = BoxMin, BoxSize = BoxSize, RoadSpeeds = RoadSpeeds, RoadsIn = RoadsIn, TreesSkipped = TreesSkipped,
+            };
+            s.Services.AddRange(Services);
+            s.Trees.AddRange(Trees);
+            s.Buildings.AddRange(Buildings);
+            s.Places.AddRange(Places);
+            s.Roads.AddRange(Roads);
+            s.RoadNames.AddRange(RoadNames);
+            for (int t = 0; t < Trails.Count; t++)
+            {
+                if (t >= trails.Length || !trails[t])
+                    continue;
+                TrailIn o = Trails[t];
+                trailMap?.Add(t);
+                s.Trails.Add(new TrailIn
+                {
+                    Name = o.Name, Kind = o.Kind, Band = o.Band, WidthM = o.WidthM, Loop = o.Loop, GradePct = o.GradePct, Ink = o.Ink, Number = o.Number > 0 ? o.Number : t + 1,
+                    Pts = RawTrailPts != null ? RawTrailPts[t] : o.Pts,
+                });
+            }
+            for (int l = 0; l < Lifts.Count; l++)
+                if (l < lifts.Length && lifts[l])
+                    s.Lifts.Add(Lifts[l]);
+            s.SmoothTrails();
+            return s;
+        }
 
         // ---- load --------------------------------------------------------------------------------------------------------------------
 

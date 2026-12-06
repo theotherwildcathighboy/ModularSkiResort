@@ -112,8 +112,11 @@ namespace SkiResortMod.Systems
 
         private TrailMapReliefSystem Relief => m_Relief ?? (m_Relief = World.GetExistingSystemManaged<TrailMapReliefSystem>());
 
-        /// <summary>Contract 78: the map view (bindings.ts TRAIL_MAP_VIEW): Plan (the default each load) or Panorama. Never saved.</summary>
-        private const int MapViewPlan = 0, MapViewPanorama = 1;
+        /// <summary>Contract 78: the map view (bindings.ts TRAIL_MAP_VIEW): Plan (the default each load) or Panorama. Never saved. Contract 91
+        /// (T352f step 3): Back side, the panorama of the area's back set only (BackSideKeeper: tied to the area, dropped on another area or a
+        /// free, refreshed on new geometry), offered while this area's last Panorama build found a back side (panoBack). The written view is
+        /// the drawn one (fix round H1): Back only while the Back side of this area is on screen.</summary>
+        private const int MapViewPlan = 0, MapViewPanorama = 1, MapViewBack = 2;
         private int m_MapView;
         private bool m_MapPanoForce;
         private int m_MapPanoRevision = int.MinValue;
@@ -127,7 +130,7 @@ namespace SkiResortMod.Systems
 
         private void ApplyTrailMapView(int view, string source)
         {
-            view = view == MapViewPanorama ? MapViewPanorama : MapViewPlan;
+            view = view == MapViewPanorama ? MapViewPanorama : view == MapViewBack ? MapViewBack : MapViewPlan;
             if (view == m_MapView)
             {
                 LastTriggerText = $"trailMapView({view}): no change";
@@ -135,10 +138,10 @@ namespace SkiResortMod.Systems
             }
             m_MapView = view;
             m_MapSignature = long.MinValue;   // rebuild at the next push
-            m_MapPanoForce |= view == MapViewPanorama;
+            m_MapPanoForce |= view != MapViewPlan;
             if (view == MapViewPlan)
                 Panorama?.Release();
-            Mod.Log.Info($"Hub [trail map] view {(view == MapViewPanorama ? "Panorama" : "Plan")} ({source})");
+            Mod.Log.Info($"Hub [trail map] view {(view == MapViewPanorama ? "Panorama" : view == MapViewBack ? "Back side" : "Plan")} ({source})");
             LastTriggerText = $"trailMapView({view})";
             m_TrailMapBinding?.Update();
         }
@@ -238,6 +241,13 @@ namespace SkiResortMod.Systems
                 m_MapPanoRevision = pano.Revision;
                 if (pano.State == PanoramaSystem.StateFailed)
                     m_MapView = MapViewPlan;
+                else if (m_MapView == MapViewBack && pano.NoBackSide(PanoramaSystem.KeyOf(m_SelectedResort)))
+                {
+                    // T352f fix round (H1): the area's fresh set has no back side any more: the Back side view turns to Panorama
+                    m_MapView = MapViewPanorama;
+                    m_MapSignature = long.MinValue;
+                    Mod.Log.Info("Hub [trail map] view Panorama (the area has no back side now)");
+                }
                 if (m_MapWasActive)
                     m_TrailMapBinding.Update();
             }
@@ -495,11 +505,20 @@ namespace SkiResortMod.Systems
             Relief?.Request(m_MapMin, m_MapSize, m_MapRange.x, m_MapRange.y, m_MapReliefForce);
             m_MapReliefForce = false;
             // 4c) contract 78: the painted panorama of the same trails and lifts (PanoramaSystem; rebuilt only when they or the box changed)
-            if (m_MapView == MapViewPanorama && Panorama != null)
+            if (m_MapView != MapViewPlan && Panorama != null)
             {
                 PanoramaSystem pano = Panorama;
                 pano.BeginInput();
                 bool eu = DisplayState.Scheme == GradeScheme.European;   // T352c: the line ink follows the marks' grading scheme
+                // T352f step 3 (contract 91), fix round (H1): the whole area goes in; the Back side view paints the area's back set (the
+                // panorama keeps it per area and refreshes it on new geometry). Another area drops the last one's set: the Back side view
+                // turns to Panorama (the new area's own set comes with its main build).
+                long areaKey = PanoramaSystem.KeyOf(area);
+                if (pano.AreaIs(areaKey) && m_MapView == MapViewBack)
+                {
+                    m_MapView = MapViewPanorama;
+                    Mod.Log.Info("Hub [trail map] view Panorama (another area: the back set was the last area's)");
+                }
                 for (int t = 0; t < m_MapTrails.Count; t++)
                 {
                     MapTrail mt = m_MapTrails[t];
@@ -510,7 +529,7 @@ namespace SkiResortMod.Systems
                     pano.AddLift(liftEnds[i].xy, liftEnds[i].zw, m_MapLifts[i].Name, m_MapLifts[i].Entity);
                 PushAreaPoints(pano);
                 PushPlaces(pano);   // T353b
-                pano.Commit(m_MapMin, m_MapSize, m_MapPanoForce);
+                pano.Commit(m_MapMin, m_MapSize, m_MapPanoForce, m_MapView == MapViewBack, areaKey);
                 m_MapPanoForce = false;
             }
             // 5) spot heights (R2, T353a): the summit, the base (the base area), the lowest trail point's quiet height when it lies 100 ft or more
@@ -628,14 +647,19 @@ namespace SkiResortMod.Systems
             writer.Write(reliefOn ? reliefSys.Layers : 0);
             // contract 78: the panorama view (one shape: every field, every time; empty arrays and "" in Plan or before the first build)
             PanoramaSystem panoShown = ShownPanorama(ready);
+            // T352f fix round (H1): the drawn view: Back only while the shown build is the Back side of this area (the chip never says
+            // "Back side" over the whole panorama or another area's)
+            long areaKey = PanoramaSystem.KeyOf(m_SelectedResort);
             writer.PropertyName("view");
-            writer.Write(m_MapView);
+            writer.Write(m_MapView == MapViewBack ? (Panorama != null && Panorama.DrawnView(areaKey) == BackSideKeeper.ViewBack ? MapViewBack : MapViewPanorama) : m_MapView);
             writer.PropertyName("pano");
             writer.Write(panoShown != null ? panoShown.Url : "");
             writer.PropertyName("panoState");
             writer.Write(PanoramaStateOf(ready));
             writer.PropertyName("panoAzDeg");   // contract 79 (P3a): the compass
             writer.Write(Fin(panoShown != null ? panoShown.ShownAzDeg : 0f));
+            writer.PropertyName("panoBack");   // contract 91 (T352f step 3): this area's last Panorama build found a back side (the Back side chip shows)
+            writer.Write(ready && m_MapSize > 0f && Panorama != null && Panorama.HasBackSide(areaKey));
             writer.PropertyName("summitM");   // contract 79 (P3a): the area's summit, the hub's Mountain value (r9: one definition, meters, -1 = none)
             writer.Write(ready && !float.IsNaN(m_MapTopM) ? Fin(m_MapTopM) : -1f);
             writer.PropertyName("baseM");
@@ -757,7 +781,7 @@ namespace SkiResortMod.Systems
         private PanoramaSystem ShownPanorama(bool ready)
         {
             PanoramaSystem pano = ready && m_MapSize > 0f ? Panorama : null;
-            return m_MapView == MapViewPanorama && pano != null && pano.Url.Length > 0 ? pano : null;
+            return m_MapView != MapViewPlan && pano != null && pano.Url.Length > 0 ? pano : null;
         }
 
         /// <summary>Contract 78: TrailMapState.panoState: the panorama's state in the Panorama view, Failed in either view (the button is
@@ -767,7 +791,7 @@ namespace SkiResortMod.Systems
             PanoramaSystem pano = ready && m_MapSize > 0f ? Panorama : null;
             if (pano == null)
                 return PanoramaSystem.StateOff;
-            return m_MapView == MapViewPanorama || pano.State == PanoramaSystem.StateFailed ? pano.State : PanoramaSystem.StateOff;
+            return m_MapView != MapViewPlan || pano.State == PanoramaSystem.StateFailed ? pano.State : PanoramaSystem.StateOff;
         }
 
         /// <summary>Contract 78: TrailMapState.panoLines (the shown build's overlay; empty without one). T352d: a road line (kind 2) carries

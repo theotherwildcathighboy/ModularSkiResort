@@ -533,10 +533,19 @@ namespace SkiResortMod.Systems
             /// stops of the places scan) and the area's parking totals (the poster key).</summary>
             public readonly List<float> Places = new List<float>();
             public int LotSpaces, StreetSpaces;
+            /// <summary>T352f step 3: the hub's "Back side" view (the back set of the last main build only; Commit's back).</summary>
+            public bool Back;
+            /// <summary>T352f fix round (H1): the hub's area (BackSideKeeper.Key) and Refresh: a main build for a Back request whose set was
+            /// found on other geometry (it keeps the new set; with a back side it stays off screen and the Back build follows).</summary>
+            public long Area;
+            public bool Refresh;
 
             public void Clear()
             {
                 Places.Clear();
+                Back = false;
+                Refresh = false;
+                Area = 0;
                 LotSpaces = StreetSpaces = 0;
                 Trails.Clear();
                 Lifts.Clear();
@@ -573,6 +582,9 @@ namespace SkiResortMod.Systems
                 Places.AddRange(o.Places);
                 LotSpaces = o.LotSpaces;
                 StreetSpaces = o.StreetSpaces;
+                Back = o.Back;
+                Area = o.Area;
+                Refresh = o.Refresh;
             }
         }
 
@@ -652,6 +664,9 @@ namespace SkiResortMod.Systems
             m_HasWanted = false;
             m_HasShown = false;
             m_Shown.Clear();
+            m_Azimuths.Clear();   // T352f: a scanned view belongs to its city's terrain
+            m_Keep.Clear();       // T352f fix round (H1): the back set belongs to its area and its load
+            m_LastAz.Clear();
             m_Off = false;   // a failure is per load: the next city tries again
             m_PrefabsRead = false;   // prefab sets can change between loads (asset packs)
             ResetPlaces();           // T353b: the places scan of the last city
@@ -751,15 +766,36 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Ends a request for the hub's box. A new input (or <paramref name="force"/>: the map opened, the view switched)
-        /// builds; a box change builds at once, another input change after DebounceFrames.</summary>
-        internal void Commit(float2 boxMin, float boxSize, bool force)
+        /// builds; a box change builds at once, another input change after DebounceFrames.
+        /// T352f fix round (H1): the hub always gives the area's whole input and its area key; with <paramref name="back"/> the Back build
+        /// paints the subset of the area's kept set when that set was found on this geometry, else a main build refreshes the set first (the
+        /// Back build follows when the area still has a back side; without one the main build goes on screen and the hub shows Panorama).</summary>
+        internal void Commit(float2 boxMin, float boxSize, bool force, bool back, long area)
         {
             if (m_Off || !(boxSize > 0f))
                 return;
             m_ReleaseWanted = false;
             m_Next.BoxMin = boxMin;
             m_Next.BoxSize = boxSize;
-            m_Next.Hash = HashOf(m_Next);
+            m_Next.Area = area;
+            m_Next.Refresh = false;
+            if (back)
+            {
+                if (!m_Keep.Fresh(area, GeoKey(m_Next)))
+                {
+                    m_Next.Refresh = true;   // the set was found on other geometry (or none yet): the main hidden set first
+                    back = false;
+                }
+                else if (!m_Keep.HasBackSide(area))
+                    back = false;            // no back side any more: the main view (the hub turns its view to Panorama)
+                else
+                {
+                    SubsetOf(m_Next, m_Keep.Hidden, m_Scratch, m_ScratchMap);
+                    m_Next.CopyFrom(m_Scratch);
+                }
+            }
+            m_Next.Back = back;   // T352f step 3
+            m_Next.Hash = HashOf(m_Next) ^ (back ? 0x5BD1E9955BD1E995L : 0L) ^ (m_Next.Refresh ? 0x2127599BF4325C37L : 0L);
             Input current = m_HasWanted ? m_Wanted : m_InFlight ? m_Flight : m_HasShown ? m_Shown : null;
             if (!force && current != null && current.Hash == m_Next.Hash)
                 return;
@@ -775,6 +811,7 @@ namespace SkiResortMod.Systems
         /// stays for the load.</summary>
         internal void Release()
         {
+            m_Keep.Clear();   // T352f fix round (H1): a freed panorama keeps no back set (the chip waits for the next Panorama build)
             if (!m_HasWanted && !m_InFlight && !m_HasShown && !m_Allocated)
                 return;
             m_HasWanted = false;
@@ -799,6 +836,7 @@ namespace SkiResortMod.Systems
         private void TurnOff(string why)
         {
             m_Off = true;
+            m_Keep.Clear();
             m_HasWanted = false;
             m_HasShown = false;
             m_ReleaseWanted = true;
@@ -933,7 +971,8 @@ namespace SkiResortMod.Systems
             l.F.WB.Resize(hasWater ? back.Cols * back.Rows : 0);
             l.F.WS.Resize((main.Rows + back.Rows) * PanoField<PanoLF>.WaterStatStride);
             l.F.HasW = hasWater ? 1 : 0;
-            state[0] = new PanoramaState { AzDeg = ViewAzimuth(inp), Width = w, Height = ht, AreaGiven = inp.AreaGiven ? 1 : 0, AreaSummit = inp.AreaSummit, AreaBase = inp.AreaBase,
+            state[0] = new PanoramaState { AzDeg = AzimuthFor(inp, out int azAuto, out float prevAz, out int hasPrev), AzAuto = azAuto, PrevAz = prevAz, HasPrev = hasPrev,
+                Width = w, Height = ht, AreaGiven = inp.AreaGiven ? 1 : 0, AreaSummit = inp.AreaSummit, AreaBase = inp.AreaBase,
                 AreaLow = inp.AreaLow, AreaPeakA = inp.AreaPeakA, AreaPeakB = inp.AreaPeakB };
             AWork a = Arrays(ref l, true);
 
@@ -1017,20 +1056,111 @@ namespace SkiResortMod.Systems
         private static JobHandle Rows(AWork a, NativeArray<PanoramaState> state, NativeArray<uint> pixels, int pass, int count, int topDown, JobHandle deps) =>
             new RowsJob { W = a, S = state, Pass = pass, Pixels = pixels, TopDown = topDown }.Schedule(count, 16, deps);
 
-        /// <summary>The view's azimuth for P1: looking uphill along the lifts (Renderer.UphillAz: the sum of the lifts' unit directions
-        /// base to top), snapped to the host scan's 15 degree steps. The host's azimuth scan (Renderer.ScanAzimuths) is P2.</summary>
-        private static float ViewAzimuth(Input inp)
+        /// <summary>T352f step 1: the view's azimuth. The frame step scans it (PanoramaWork.ScanAzimuth, the host's PR-4 table) once per new
+        /// scene: a scene whose geometry (box, trails, lifts; not the names, the area points or the places) was scanned before reuses that
+        /// azimuth (AzAuto 0). Replaces the 1.1 P1 rule (the lifts' summed direction snapped to 15 degrees), whose lifts on two sides of a
+        /// ridge cancel out (the back bowl case). Fix round (M6): a new scan gets the area's last view of the same kind (main or Back) as
+        /// PrevAz, which it keeps while that view scores within AzKeepShare of the best (a trail edit cannot turn the view).</summary>
+        private float AzimuthFor(Input inp, out int auto, out float prevAz, out int hasPrev)
         {
-            float2 up = float2.zero;
-            foreach (PanoLift l in inp.Lifts)
-                up += math.normalizesafe(l.Top - l.Base);
-            if (math.lengthsq(up) < 1e-6f)
-                return 0f;
-            // PanoramaRules.MakeView: azimuth 0 looks north (+z), 90 east (+x)
-            float az = math.degrees(math.atan2(up.x, up.y));
-            az = math.round(az / 15f) * 15f;
-            return (az % 360f + 360f) % 360f;
+            hasPrev = m_LastAz.TryGetValue(LastAzKey(inp), out prevAz) ? 1 : 0;
+            if (m_Azimuths.TryGetValue(GeoKey(inp), out float az))
+            {
+                auto = 0;
+                return az;
+            }
+            auto = 1;
+            return 0f;
         }
+
+        /// <summary>Keeps a scanned azimuth (the last few scenes: the main view and the back side view switch without a new scan) and the
+        /// area's last view of its kind (the scan's hysteresis).</summary>
+        private void KeepAzimuth(Input inp, float az)
+        {
+            if (m_Azimuths.Count >= 8)
+                m_Azimuths.Clear();
+            m_Azimuths[GeoKey(inp)] = az;
+            if (m_LastAz.Count >= 16)
+                m_LastAz.Clear();
+            m_LastAz[LastAzKey(inp)] = az;
+        }
+
+        private static long LastAzKey(Input inp) => inp.Area * 2 + (inp.Back ? 1 : 0);
+
+        private readonly Dictionary<long, float> m_LastAz = new Dictionary<long, float>();
+
+        /// <summary>T352f step 2, fix round (H1): the back set of the area's last main build (BackSideKeeper): whether the area has a back
+        /// side (the hub's panoBack, the "Back side" chip), the drawn view (Back only for a Back build of this area), and the set's members.</summary>
+        internal bool HasBackSide(long area) => !m_Off && Enabled && m_Keep.HasBackSide(area);
+        internal bool NoBackSide(long area) => m_Keep.NoBackSide(area);
+        internal int DrawnView(long area) => m_Keep.DrawnView(area);
+        internal bool AreaIs(long area) => m_Keep.AreaIs(area);
+        internal static long KeyOf(Entity e) => BackSideKeeper.Key(e.Index, e.Version);
+        internal float HiddenShare { get; private set; }
+        private readonly BackSideKeeper m_Keep = new BackSideKeeper();
+        private readonly Input m_Scratch = new Input();
+        private readonly List<int> m_ScratchMap = new List<int>();
+        private readonly List<long> m_TrailKeys = new List<long>(), m_LiftKeys = new List<long>();
+
+        private void KeepBackSet(Input inp, in PanoramaState st)
+        {
+            HiddenShare = st.HiddenShare;
+            float[] h = m_L.OvHidden.L.AsArray().ToArray();
+            m_TrailKeys.Clear();
+            m_LiftKeys.Clear();
+            foreach (Entity e in inp.TrailEntities)
+                m_TrailKeys.Add(KeyOf(e));
+            foreach (Entity e in inp.LiftEntities)
+                m_LiftKeys.Add(KeyOf(e));
+            m_Keep.MainBuilt(inp.Area, GeoKey(inp), st.Back != 0, h, m_TrailKeys, m_LiftKeys);
+        }
+
+        /// <summary>T352f step 3: the back set's input (the export's inset): the trails and lifts of <paramref name="src"/> that the hidden set
+        /// <paramref name="h"/> flags, their points renumbered, everything else (box, places, area points) as in src. <paramref name="trailMap"/>
+        /// gets each kept trail's index in src.</summary>
+        private static void SubsetOf(Input src, float[] h, Input dst, List<int> trailMap)
+        {
+            dst.CopyFrom(src);
+            dst.Trails.Clear();
+            dst.Pts.Clear();
+            dst.TrailNames.Clear();
+            dst.TrailEntities.Clear();
+            dst.Lifts.Clear();
+            dst.LiftNames.Clear();
+            dst.LiftEntities.Clear();
+            dst.Back = false;
+            trailMap.Clear();
+            for (int t = 0; t < src.Trails.Count; t++)
+            {
+                if (!PanoramaPasses.BackTrail(h, t))
+                    continue;
+                PanoTrail tr = src.Trails[t];
+                int first = dst.Pts.Count;
+                for (int i = 0; i < tr.Count; i++)
+                    dst.Pts.Add(src.Pts[tr.First + i]);
+                tr.First = first;
+                dst.Trails.Add(tr);
+                dst.TrailNames.Add(t < src.TrailNames.Count ? src.TrailNames[t] : "");
+                dst.TrailEntities.Add(t < src.TrailEntities.Count ? src.TrailEntities[t] : Entity.Null);
+                trailMap.Add(t);
+            }
+            for (int l = 0; l < src.Lifts.Count; l++)
+            {
+                if (!PanoramaPasses.BackLift(h, l))
+                    continue;
+                dst.Lifts.Add(src.Lifts[l]);
+                dst.LiftNames.Add(l < src.LiftNames.Count ? src.LiftNames[l] : "");
+                dst.LiftEntities.Add(l < src.LiftEntities.Count ? src.LiftEntities[l] : Entity.Null);
+            }
+            dst.Hash = src.Hash ^ 0x2545F4914F6CDD1DL ^ dst.Trails.Count * 31L ^ dst.Lifts.Count;
+        }
+
+        private readonly Dictionary<long, float> m_Azimuths = new Dictionary<long, float>();
+        private static readonly List<string> s_NoNames = new List<string>();
+        private static readonly List<float> s_NoPlaces = new List<float>();
+
+        private static long GeoKey(Input i) => PanoramaPlaces.InputHash(i.BoxMin, i.BoxSize, i.Trails, i.Pts, i.Lifts, s_NoNames, s_NoNames,
+            float4.zero, float4.zero, float4.zero, float4.zero, float4.zero, s_NoPlaces, 0, 0);
 
         /// <summary>Completes the build in flight (no wait when IsCompleted) and, with <paramref name="upload"/>, puts it in the texture
         /// unless a newer box is already wanted at once (then it is stale and dropped).</summary>
@@ -1048,6 +1178,29 @@ namespace SkiResortMod.Systems
                 TurnOff($"the scene has no content to paint ({m_L.Trails.L.Length} trails, {m_L.Lifts.L.Length} lifts)");
                 return;
             }
+            KeepAzimuth(m_Flight, st.AzDeg);   // T352f step 1
+            if (!m_Flight.Back)
+            {
+                KeepBackSet(m_Flight, st);   // T352f step 2
+                if (m_Flight.Refresh && m_Keep.HasBackSide(m_Flight.Area) && m_HasWanted)
+                    return;   // a newer request follows (it uses the fresh set or refreshes it again)
+                if (m_Flight.Refresh && m_Keep.HasBackSide(m_Flight.Area))
+                {
+                    // fix round (H1): a Back request on new geometry: the main hidden set is fresh now, the Back build follows at once and
+                    // this main picture stays off screen (the shown one stays until the Back build lands)
+                    SubsetOf(m_Flight, m_Keep.Hidden, m_Wanted, m_ScratchMap);
+                    m_Wanted.Back = true;
+                    m_Wanted.Hash = HashOf(m_Wanted) ^ 0x5BD1E9955BD1E995L;
+                    m_HasWanted = true;
+                    m_WantedNow = true;
+                    m_WantedFrame = UnityEngine.Time.frameCount;
+                    Mod.Log.Info(FormattableString.Invariant($"{Tag} back set refreshed for a Back side request: {m_Keep.SetCount} trails and lifts, view {st.AzDeg:F0} deg"));
+                    return;
+                }
+                m_Keep.MainShown(m_Flight.Area);
+            }
+            else
+                m_Keep.BackBuilt(m_Flight.Area);
             long t0 = Stopwatch.GetTimestamp();
             m_Texture.SetPixelData(m_Pixels, 0);
             m_Texture.Apply(false, false);
@@ -1125,7 +1278,7 @@ namespace SkiResortMod.Systems
                 Img = new PanoLC { L = new NativeList<float3>(0, Allocator.Persistent) },
                 Items = LI<PanoItem>(),
                 Line = LF(), Geo = LF(), GeoIdx = LF(), Cuts = LF(),
-                OvLines = LF(), OvSpots = LF(), RoadPts = LF(), RoadAggs = LF(), Places = LF(), OvPlaces = LF(),
+                OvLines = LF(), OvSpots = LF(), OvHidden = LF(), RoadPts = LF(), RoadAggs = LF(), Places = LF(), OvPlaces = LF(),
             };
 
         private static PanoAF AF(PanoLF l, bool d) => new PanoAF { A = d ? l.L.AsDeferredJobArray() : l.L.AsArray() };
@@ -1151,7 +1304,7 @@ namespace SkiResortMod.Systems
             Img = new PanoAC { A = d ? l.Img.L.AsDeferredJobArray() : l.Img.L.AsArray() },
             Items = AI(l.Items, d),
             Line = AF(l.Line, d), Geo = AF(l.Geo, d), GeoIdx = AF(l.GeoIdx, d), Cuts = AF(l.Cuts, d),
-            OvLines = AF(l.OvLines, d), OvSpots = AF(l.OvSpots, d), RoadPts = AF(l.RoadPts, d), RoadAggs = AF(l.RoadAggs, d),
+            OvLines = AF(l.OvLines, d), OvSpots = AF(l.OvSpots, d), OvHidden = AF(l.OvHidden, d), RoadPts = AF(l.RoadPts, d), RoadAggs = AF(l.RoadAggs, d),
             Places = AF(l.Places, d), OvPlaces = AF(l.OvPlaces, d),
         };
 
@@ -1208,7 +1361,7 @@ namespace SkiResortMod.Systems
             v.On(l.Img.L);
             v.On(l.Items.L);
             v.On(l.Line.L); v.On(l.Geo.L); v.On(l.GeoIdx.L); v.On(l.Cuts.L);
-            v.On(l.OvLines.L); v.On(l.OvSpots.L); v.On(l.RoadPts.L); v.On(l.RoadAggs.L);
+            v.On(l.OvLines.L); v.On(l.OvSpots.L); v.On(l.OvHidden.L); v.On(l.RoadPts.L); v.On(l.RoadAggs.L);
             v.On(l.Places.L); v.On(l.OvPlaces.L);
         }
 

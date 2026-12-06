@@ -843,6 +843,7 @@ shape TrailMapState.numbersOn : boolean
 shape TrailMapState.open : boolean
 shape TrailMapState.pano : string
 shape TrailMapState.panoAzDeg : number
+shape TrailMapState.panoBack : boolean
 shape TrailMapState.panoLines : TrailMapPanoLine[]
 shape TrailMapState.panoPlaces : TrailMapPlace[]
 shape TrailMapState.panoSpots : TrailMapPanoSpot[]

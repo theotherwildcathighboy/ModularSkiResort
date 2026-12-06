@@ -918,6 +918,8 @@ export const HUB_LOC = {
   mapViewPlan: ["SkiResort.Hub.TRAIL_MAP_VIEW[Plan]", "Plan"],
   mapViewPanorama: ["SkiResort.Hub.TRAIL_MAP_VIEW[Panorama]", "Panorama"],
   mapViewOff: ["SkiResort.Hub.TRAIL_MAP_VIEW[Off]", "The panorama could not be painted in this session. The plan still works."],
+  mapViewBack: ["SkiResort.Hub.TRAIL_MAP_VIEW[Back]", "Back side"],
+  mapViewBackTip: ["SkiResort.Hub.TRAIL_MAP_VIEW[BackTip]", "The trails the Panorama hides behind the ridge, painted from their own side."],
   /* 1.1 T346: Save as picture (the rest of the poster's words are written by C#; mirrored here for the locale gates) */
   mapExport: ["SkiResort.Hub.TRAIL_MAP_EXPORT", "Save as picture"],
   mapExportTip: ["SkiResort.Hub.TRAIL_MAP_EXPORT_TIP", "Paints this map again at the chosen size and saves it as a PNG in the game's Screenshots folder."],

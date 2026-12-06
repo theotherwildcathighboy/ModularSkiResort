@@ -361,6 +361,13 @@ namespace PanoramaBatch
             {
                 TreeRow t = S.Trees[i];
                 float2 tp = new float2(t.X, t.Z);
+                // T352f fix round (M10): the forest thins out before the main grid's edge (PanoramaWork.SuppressTree)
+                if (S.Main != null && !PanoramaRules.TreeEdgeKept(i, PanoramaRules.TreeEdgeKeep(tp, S.Main.MinX, S.Main.MinZ,
+                        S.Main.MinX + (S.Main.Cols - 1) * S.Main.CellM, S.Main.MinZ + (S.Main.Rows - 1) * S.Main.CellM)))
+                {
+                    TreesSuppressed++;
+                    continue;
+                }
                 float keep = 1f;
                 foreach (TrailIn tr in S.Trails)
                 {
