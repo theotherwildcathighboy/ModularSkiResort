@@ -880,9 +880,9 @@ const T354C = [];
   const P = (tag) => `${PICK}, ${tag}`;
   for (const [h, tag] of [[1080, "1080"], [2160, "2160"], [720, "720"]]) {
     T354C.push(
-      [`c01-mountain-patrol-${tag}`, h, { scenario: H("hazards"), view: 0, tab: "trails", foldText: "Mountain" }],
-      [`c02-mountain-patrol-tip-${tag}`, h, { scenario: H("hazards"), view: 0, tab: "trails", foldText: "Mountain", hover: "Patrol coverage" }],
-      [`c03-mountain-maxed-tip-${tag}`, h, { scenario: H("hazards maxed"), view: 0, tab: "trails", foldText: "Mountain", hover: "Patrol coverage" }],
+      [`c01-mountain-patrol-${tag}`, h, { scenario: H("hazards"), view: 0, tab: "trails", page: 2, foldText: "Mountain" }],
+      [`c02-mountain-patrol-tip-${tag}`, h, { scenario: H("hazards"), view: 0, tab: "trails", page: 2, foldText: "Mountain", hover: "Patrol coverage" }],
+      [`c03-mountain-maxed-tip-${tag}`, h, { scenario: H("hazards maxed"), view: 0, tab: "trails", page: 2, foldText: "Mountain", hover: "Patrol coverage" }],
       [`c04-today-hazards-${tag}`, h, { scenario: H("hazards"), view: 0, tab: "trails", today: 1 }],
       [`c05-today-debris-${tag}`, h, { scenario: H("hazards debris"), view: 0, tab: "trails", today: 1 }],
       [`c06-today-storm-${tag}`, h, { scenario: H("hazards storm"), view: 0, tab: "trails", today: 1 }],
