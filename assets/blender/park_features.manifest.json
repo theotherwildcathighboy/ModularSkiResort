@@ -113,7 +113,7 @@
     ]
    },
    "px_per_m_parts": {
-    "min": 101.2,
+    "min": 100.5,
     "median": 281.6
    },
    "code_contract": {
@@ -200,7 +200,7 @@
     "warnings": 2,
     "warn_list": [
      "fbx-extent: SkiParkKickerSA.fbx: geometry 50.0 cm below y = 0",
-     "texel-density: SkiParkKickerSA.fbx: 1 part(s) >= 0.05 m2 below 120 px/m: 101 px/m (146.51 m2 at (0.00, 0.21, -8.87) m)"
+     "texel-density: SkiParkKickerSA.fbx: 1 part(s) >= 0.05 m2 below 120 px/m: 101 px/m (142.34 m2 at (-0.00, 0.22, -8.82) m)"
     ]
    }
   },
@@ -208,7 +208,7 @@
    "object_prefab": "SkiParkRailFlat",
    "mesh_prefab": "SkiParkRailFlatA Mesh",
    "tris": {
-    "LOD0": 198
+    "LOD0": 216
    },
    "lod0_cap": 220,
    "texture": "hw sheet OWNER",
@@ -226,7 +226,7 @@
     ]
    },
    "px_per_m_parts": {
-    "min": 100.2,
+    "min": 99.7,
     "median": 691.3
    },
    "code_contract": {
@@ -293,7 +293,7 @@
     "warnings": 2,
     "warn_list": [
      "fbx-extent: SkiParkRailFlatA.fbx: geometry 50.0 cm below y = 0",
-     "texel-density: SkiParkRailFlatA.fbx: 1 part(s) >= 0.05 m2 below 120 px/m: 100 px/m (49.48 m2 at (-0.00, -0.00, -4.88) m)"
+     "texel-density: SkiParkRailFlatA.fbx: 1 part(s) >= 0.05 m2 below 120 px/m: 100 px/m (47.69 m2 at (-0.00, 0.00, -4.79) m)"
     ]
    }
   },
@@ -395,7 +395,7 @@
     ]
    },
    "px_per_m_parts": {
-    "min": 99.9,
+    "min": 99.8,
     "median": 281.6
    },
    "code_contract": {
@@ -507,7 +507,7 @@
     ]
    },
    "px_per_m_parts": {
-    "min": 99.8,
+    "min": 99.9,
     "median": 281.6
    },
    "code_contract": {
@@ -789,7 +789,7 @@
     ]
    },
    "px_per_m_parts": {
-    "min": 99.9,
+    "min": 99.7,
     "median": 691.3
    },
    "code_contract": {
@@ -868,7 +868,7 @@
    "object_prefab": "SkiParkBox",
    "mesh_prefab": "SkiParkBoxA Mesh",
    "tris": {
-    "LOD0": 134
+    "LOD0": 152
    },
    "lod0_cap": 160,
    "texture": "hw sheet sharer of SkiParkRailFlatA",
@@ -886,7 +886,7 @@
     ]
    },
    "px_per_m_parts": {
-    "min": 100.0,
+    "min": 99.4,
     "median": 235.8
    },
    "code_contract": {
@@ -1042,7 +1042,7 @@
    "object_prefab": "SkiParkBoxWide",
    "mesh_prefab": "SkiParkBoxWideA Mesh",
    "tris": {
-    "LOD0": 134
+    "LOD0": 152
    },
    "lod0_cap": 160,
    "texture": "hw sheet sharer of SkiParkRailFlatA",
@@ -1060,7 +1060,7 @@
     ]
    },
    "px_per_m_parts": {
-    "min": 98.6,
+    "min": 98.2,
     "median": 200.9
    },
    "code_contract": {

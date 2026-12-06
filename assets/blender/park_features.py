@@ -90,7 +90,10 @@ PIPE_SKIRT_OUT, PIPE_SKIRT_DOWN = 0.60, 1.50
 SIDE_DEG = 40.0                     # cat-pushed snow walls (pushed snow does not hold steeper over meters)
 SHOULDER = (0.35, 0.18)             # the rolled shoulder at the top of a wall (out, down) m, scaled down on low bodies
 APRON_H = 0.12                      # the toe apron starts this high at the wall foot and feathers out to grade (< 10 deg)
-END_ROUND = 0.6                     # plan corners: the top half-width at each end, as a share of the full width
+END_ROUND = 0.6                     # pipe hips: the half-width at each end, as a share of the full width
+PLAN_K0 = 0.45                      # snow bodies: the plan scale at each end (top and apron round together)
+PLAN_ROW = 0.3                      # the extra plan row sits here in the end-rounding length (the curve turns fastest)
+PAD_END = 1.2                       # rail / box pads: the end-rounding length (m)
 SHADE_DEG = 50.0                    # tube facets (45) and rounded snow edges smooth; lips, box edges, berm tops sharp
 WALL_CLEAR_M = 1.5                  # design 2.2: a feature stands with 1.5 m to each trail wall
 
@@ -100,7 +103,7 @@ WALL_CLEAR_M = 1.5                  # design 2.2: a feature stands with 1.5 m to
 
 SNOW_RGB = (0.86, 0.88, 0.92)       # groomed snow under the preview sun: a hair under the vanilla snow overlay (cs2_weather)
 SNOW_SMOOTH = 0.30
-CORD_PITCH, CORD_AMP = 0.07, 0.003  # groomer corduroy: ridge pitch and half-height (m), ridges along the fall line
+CORD_PITCH, CORD_AMP = 0.07, 0.0018  # groomer corduroy: ridge pitch, half-height (m); soft: no contour lines on walls
 DYE_RGB = (0.13, 0.33, 0.84)        # park dye blue (sprayed, mixed into the snow)
 PARK_ORANGE = TS.NA_POLE_ROW[1]     # (1.00, 0.42, 0.15): stakes, gate plate, the park's edge poles (design 2.2)
 GALV, CHARCOAL, SHEETING, TINT_BASE, REFLECT = TS.GALV, TS.CHARCOAL, TS.SHEETING, TS.TINT_BASE, TS.REFLECT
@@ -108,6 +111,7 @@ PAINT_BASE = ((cs2_asset.RECOLOR_ALBEDO,) * 3, 0.0, 0.40)    # under slot 1: the
 GRIND = ((0.66, 0.67, 0.68), 1.0, 0.62)                      # bare steel where boards and skis slide
 PLASTIC_TOP = ((0.17, 0.19, 0.22), 0.0, 0.42)               # dark blue-gray HDPE box top (worn, not new black)
 STRAP = ((0.45, 0.45, 0.46), 0.6, 0.35)                      # dull galvanized strap: reads as steel against any sky
+PLATE_SHEETING = ((0.88, 0.87, 0.82), 0.0, 0.20)   # gate plate border and edge: warm matte white, no sky mirror
 INK = (0.04, 0.04, 0.045)
 SLOT1_DEFAULT = TS.SLOT1_DEFAULT
 HUB = TS.HUB_SRGB
@@ -135,7 +139,7 @@ GRADE_MAX = 45                      # design 2.2: 8 - 45 % spine grade; the mini
 RAILS = {
     # snow: ramp top (y, z), pad height, rail polyline (y, z of the rail top), legs y, total L
     "Flat": dict(L=10.0, ramp=(2.4, 0.55), pad=0.20, rail=((2.2, 0.80), (5.6, 0.80), (8.0, 0.32)),
-                 legs=(2.6, 5.6, 7.8), cap=220),
+                 legs=(2.6, 5.6, 7.8), cap=220, run_in_row=True),
     "Kink": dict(L=12.0, ramp=(2.6, 0.65), pad=0.20, rail=((2.4, 0.90), (4.4, 0.55), (7.4, 0.55), (9.8, 0.30)),
                  legs=(2.8, 4.4, 7.4, 9.6), cap=260),
 }
@@ -415,9 +419,11 @@ HALF_PARTS = ("shoulder", "wall", "apron", "skirt")
 
 
 def snow_body(G, prof, wt_of, mapper, dye=None, apron=1.0, apron_h=APRON_H, skirt=(SKIRT_OUT, SKIRT_DOWN),
-              split_top=False, dye_parts=("top", "shoulder")):
+              split_top=False, dye_parts=("top",), plan_of=None):
     """prof: [(y, h, tag)], tag of the segment that starts at the station ("snow" | "dye"); first and last h = 0.
-    wt_of(y): the riding half-width. Returns (q along the center line, the half-width at grade over the whole body)."""
+    wt_of(y): the riding half-width. plan_of(y): a plan scale on the whole section above grade (the rounded ends: the
+    apron outline rounds with the top); the skirt keeps its own reach. Dye goes on the riding top only (sprayed dye stops at
+    the riding width). Returns (q along the center line, the half-width at grade over the whole body)."""
     if abs(prof[0][1]) > 1e-9 or abs(prof[-1][1]) > 1e-9:
         raise ValueError("a snow body starts and ends at grade")
     q = [0.0]
@@ -426,6 +432,9 @@ def snow_body(G, prof, wt_of, mapper, dye=None, apron=1.0, apron_h=APRON_H, skir
     secs = []
     for (y, h, _t) in prof:
         half = body_section(h, wt_of(y), apron, apron_h, skirt)
+        if plan_of is not None:
+            k = plan_of(y)
+            half = [(x * k, z) for x, z in half[:4]] + [(half[3][0] * k + skirt[0], half[4][1])]
         left = [(-x, z) for x, z in reversed(half)]
         pts = left + ([(0.0, h)] if split_top else []) + half
         parts = list(reversed(HALF_PARTS)) + (["top", "top"] if split_top else ["top"]) + list(HALF_PARTS)
@@ -573,14 +582,17 @@ def kicker_profile(size):
 
 
 def kicker_wt(size, y_lip):
+    """(riding half-width of y, the plan scale of y, the end-rounding length)."""
     d = KICKERS[size]
     L = d["L"]
-    c_end = max(1.5, 0.08 * L)
+    c_end = max(2.0, 0.10 * L)
 
     def wt_of(y):
-        fan = 1.0 + LAND_FAN * smooth01((y - y_lip) / (L - y_lip))
-        return d["wt"] * fan * end_round(y, L, c_end)
-    return wt_of, c_end
+        return d["wt"] * (1.0 + LAND_FAN * smooth01((y - y_lip) / (L - y_lip)))
+
+    def plan_of(y):
+        return end_round(y, L, c_end, PLAN_K0)
+    return wt_of, plan_of, c_end
 
 
 def build_kicker(prefab):
@@ -589,10 +601,12 @@ def build_kicker(prefab):
     G = Geo(mesh_name(prefab), SHEETS["snow"]["A"])
     st, facts = kicker_profile(spec["size"])
     y_lip = facts["lip"][0]
-    wt_of, c_end = kicker_wt(spec["size"], y_lip)
-    st = insert_stations(st, [0.5 * c_end, d["L"] - 0.5 * c_end])      # two rows per rounded plan corner
+    wt_of, plan_of, c_end = kicker_wt(spec["size"], y_lip)
+    # one row near each end, where the quarter-ellipse turns fastest; the takeoff and run-out rows carry the rest of the curve
+    st = insert_stations(st, [PLAN_ROW * c_end, d["L"] - PLAN_ROW * c_end])
     split = 2.0 * d["wt"] * (1.0 + LAND_FAN) > SHEETS["snow"]["period"][1] / SNOW_PPM - 0.08
-    _q, half = snow_body(G, st, wt_of, Periodic("snow"), dye=Dye("snow"), apron=d["apron"], split_top=split)
+    _q, half = snow_body(G, st, wt_of, Periodic("snow"), dye=Dye("snow"), apron=d["apron"], split_top=split,
+                         plan_of=plan_of)
     # lip stakes (slot 2 orange), standing in the lip's dye band, leaning out off the ride line
     y = y_lip - STAKE["back"]
     z0, z1 = d["H"] - STAKE["sink"], d["H"] + STAKE["up"]
@@ -637,9 +651,13 @@ def ramp_profile(L, ramp_y, ramp_h, pad, pad_end, back=0.30, cell=2.5, n=3):
     return split_runs(st, cell)
 
 
-def pad_body(G, L, st, wt):
-    """A rail or box pad: the shared snow body helper at pad scale (rounded plan corners, a feathered toe)."""
-    return snow_body(G, st, lambda y: wt * end_round(y, L, 0.8), Periodic("hw"), apron=PAD_APRON, apron_h=PAD_APRON_H)
+def pad_body(G, L, st, wt, run_in_row=False):
+    """A rail or box pad: the shared snow body helper at pad scale (rounded plan corners, a feathered toe). run_in_row: one
+    more row in the run-in corner (where the tris allow it)."""
+    if run_in_row:
+        st = insert_stations(st, [PLAN_ROW * PAD_END])
+    return snow_body(G, st, lambda y: wt, Periodic("hw"), apron=PAD_APRON, apron_h=PAD_APRON_H,
+                     plan_of=lambda y: end_round(y, L, PAD_END, PLAN_K0))
 
 
 def tube(G, pts, r, n, mapper_seg, mapper_cap):
@@ -750,7 +768,7 @@ def build_rail(prefab):
     cell = SHEETS["hw"]["period"][0] / SNOW_PPM - 0.06
     rail = d["rail"]
     st = ramp_profile(d["L"], d["ramp"][0], d["ramp"][1], d["pad"], rail[-1][0], back=1.0, cell=cell, n=2)
-    _q, half = pad_body(G, d["L"], st, PAD_WT)
+    _q, half = pad_body(G, d["L"], st, PAD_WT, run_in_row=d.get("run_in_row", False))
     tube_len = sum(math.hypot(rail[i + 1][0] - rail[i][0], rail[i + 1][1] - rail[i][1]) for i in range(len(rail) - 1))
     tube(G, rail, RAIL_R, RAIL_N, lambda seg: Stretch(region("hw", "tube"), (0.0, 1.0), (0.0, seg), pad=4),
          Stretch(region("hw", "paint"), (-RAIL_R, RAIL_R), (-RAIL_R, RAIL_R), pad=8))
@@ -782,7 +800,7 @@ def build_box(prefab):
     bh, hw = d["bh"], d["bw"] / 2.0
     y0, y1 = BOX_Y0, BOX_Y0 + BOX_LEN
     st = ramp_profile(d["L"], y0, bh, BOX_PAD, y1, back=1.0, cell=cell, n=2)
-    _q, half = pad_body(G, d["L"], st, hw + 0.25)
+    _q, half = pad_body(G, d["L"], st, hw + 0.25, run_in_row=True)
     z0 = 0.0                              # box bottom: inside the pad
     cop = BOX_BAND
     # top: a plastic sheet framed by galvanized coping strips along both edges and across the tail (u along, v across)
@@ -1055,6 +1073,22 @@ def sample(img, w, h, W, H, X, Z):
 _TXT = {}
 
 
+def plate_edge_dist(x, z):
+    """Distance (m) inside the gate plate's polygon outline (the 16-gon the mesh uses, vertices on the oval)."""
+    g = GATE
+    a, b, n = g["plate_a"], g["plate_b"], g["plate_n"]
+    d = None
+    for i in range(n):
+        t0, t1 = 2 * math.pi * i / n, 2 * math.pi * (i + 1) / n
+        x0, z0, x1, z1 = a * math.cos(t0), b * math.sin(t0), a * math.cos(t1), b * math.sin(t1)
+        ex, ez = x1 - x0, z1 - z0
+        ln = math.hypot(ex, ez)
+        nx, nz = -ez / ln, ex / ln                         # inward normal of a counterclockwise polygon
+        di = (x - x0) * nx + (z - z0) * nz
+        d = di if d is None else np.minimum(d, di)
+    return d
+
+
 def paint_gate_island(prefab, isl, S, Q, k):
     g = GATE
     P = JS.Paint(S.shape)
@@ -1068,9 +1102,8 @@ def paint_gate_island(prefab, isl, S, Q, k):
         x, z = S, Q - g["plate_zc"]
         a, b = g["plate_a"], g["plate_b"]
         P.solid(TINT_BASE, ctl=1.0)
-        rho = np.sqrt((x / a) ** 2 + (z / b) ** 2)
-        edge = (1.0 - rho) * min(a, b)                     # ~ meters inside the oval edge
-        P.over(np.clip(0.5 + (g["plate_rim"] - edge) * k, 0.0, 1.0), SHEETING, ctl=0.0)    # white border
+        edge = plate_edge_dist(x, z)                       # meters inside the 16-gon edge (an even border, no facets)
+        P.over(np.clip(0.5 + (g["plate_rim"] - edge) * k, 0.0, 1.0), PLATE_SHEETING, ctl=0.0)    # white border
         letter = isl.key.split("_")[1]
         key = ("letter", letter)
         if key not in _TXT:
@@ -1078,7 +1111,7 @@ def paint_gate_island(prefab, isl, S, Q, k):
         img, w, h = _TXT[key]
         P.over(sample(img, w, h, 2 * a, 2 * b, x, z), (INK, 0.0, 0.45), ctl=0.0)
     elif m == "rim":
-        P.solid(TINT_BASE, ctl=1.0)
+        P.solid(PLATE_SHEETING)                           # the sheeting wraps the plate edge: opaque white, never tinted
     elif m == "board_face":
         bw, bh = g["board_w"], g["board_h"]
         x, z = S - g["px"], Q - g["board_zc"]
@@ -1179,7 +1212,7 @@ def snow_swatch(ph, pw, seed):
     dhu = (np.roll(hgt, -1, axis=1) - np.roll(hgt, 1, axis=1)) / (2 * d)
     dhv = (np.roll(hgt, -1, axis=0) - np.roll(hgt, 1, axis=0)) / (2 * d)
     nu, nv = -dhu, -dhv
-    shade = 1.0 + 0.014 * und + 0.008 * grain - 0.012 * np.clip(-mid, 0, 1) + 0.012 * fade * ridge
+    shade = 1.0 + 0.014 * und + 0.008 * grain - 0.012 * np.clip(-mid, 0, 1) + 0.007 * fade * ridge
     rgb = np.empty((ph, pw, 3), np.float32)
     for c in range(3):
         rgb[..., c] = SNOW_RGB[c] * shade
@@ -1602,7 +1635,7 @@ def views(prefab, obj, tex_dir, tex_name, out_dir):
         cam = P._make_camera(rig)
         _w, _sun = P._make_world(rig, **P.NOON)
         gnd = P._make_ground(rig)
-        ext = max(obj.dimensions) * 1.6
+        ext = max(obj.dimensions) * 6.0              # the ground runs past every view edge (no dark skirt underside)
         gnd.scale = (max(1.0, ext / P.GROUND_SIZE_M),) * 2 + (1.0,)
         P._assign(obj, P._pbr_material(rig, tex_dir, tex_name, default_tint(prefab)))
         res = (900, 640)
