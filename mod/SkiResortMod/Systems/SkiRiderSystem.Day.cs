@@ -72,6 +72,8 @@ namespace SkiResortMod.Systems
             m_LodgeLift.Clear();
             m_RideSeen.Clear();
             m_LateRideRefused = 0;
+            m_TopBlocked.Clear();   // 1.1 T354b: entity indices are reused across loads (the graph publishes again after the load)
+            m_TopWaits.Clear();
             m_Intercepted = m_Boarded = m_Laps = m_Leaving = m_LeftDay = m_VisitsEnded = m_Rerouted = m_CloseApplied = m_OpenApplied = 0;
             m_SkiLaps = m_SkiHome = 0;
             m_LineBacklog = false;
@@ -100,44 +102,137 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>1.1 T354a: no new riders at this lift (HazardRules.IsClosedForRiders): the player's Close at either station, its top
-        /// blocked (every run from the top closed, no top transfer: SkiCarrierSystem's graph, SetTopBlocked), or a destroyed base or top
-        /// station (DestroyedRules, call 1 = B). BOARDING readers only (the proximity pass, the reroute, the board lamp, the ski-day lift
-        /// capacity); the loop gate reads IsLiftClosedForLoop and the hub's Close button keeps IsPlayerClosed (critique M4).
-        /// <paramref name="top"/> may be Null. The Destroyed reads run only while the city has a destroyed building (critique L9).</summary>
+        /// blocked (every run from the top closed, no top transfer: SkiCarrierSystem's graph, SetTopBlocked), a destroyed base or top
+        /// station (DestroyedRules, call 1 = B), or (T354b) a slide's debris close on the base (HazardRules.LiftDebrisClosed). BOARDING
+        /// readers only (the proximity pass, the reroute, the board lamp); the loop gate reads IsLiftClosedForLoop, the ski day's capacity
+        /// CountsForSkiDay and the hub's Close button keeps IsPlayerClosed (critique M4). <paramref name="top"/> may be Null. The Destroyed
+        /// reads run only while the city has a destroyed building (critique L9).</summary>
         public bool IsLiftClosedForRiders(Entity baseStation, Entity top)
         {
-            bool baseDestroyed = false, topDestroyed = false;
+            ReadClose(baseStation, top, out bool player, out bool debris, out bool baseDestroyed, out bool topDestroyed);
+            return HazardRules.IsClosedForRiders(player, m_TopBlocked.Contains(baseStation), baseDestroyed, topDestroyed, debris);
+        }
+
+        /// <summary>1.1 T354a (critique M4): the loop gate's close input (ChairPinSystem, TramShuttleSystem: LiftLoopHold.ClosedForGate):
+        /// the player's Close at either station (HazardRules.IsClosedForLoop), as before T354a, and (T354b) a slide's debris close: both
+        /// run until empty, then hold. A top-blocked lift keeps its carriers moving, empty; a destroyed station stops them through the power
+        /// read (DestroyedRules.LiftPowerOf).</summary>
+        public bool IsLiftClosedForLoop(Entity baseStation, Entity top)
+        {
+            bool player = IsPlayerClosed(baseStation) || IsPlayerClosed(top);
+            return HazardRules.IsClosedForLoop(player, m_TopBlocked.Contains(baseStation), DebrisClosed(baseStation) || DebrisClosed(top));
+        }
+
+        /// <summary>1.1 T354b (fix-check N1): the lift is closed for riders ONLY because every run at its top is in a timed morning Control
+        /// (HazardRules.WaitsForOpening): its line waits for the opening (no reroute, no leaving for the day) and the ski day counts it.</summary>
+        public bool WaitsForOpening(Entity baseStation, Entity top)
+        {
+            if (!m_TopWaits.Contains(baseStation))
+                return false;
+            ReadClose(baseStation, top, out bool player, out bool debris, out bool baseDestroyed, out bool topDestroyed);
+            return HazardRules.WaitsForOpening(player, m_TopBlocked.Contains(baseStation), true, baseDestroyed, topDestroyed, debris);
+        }
+
+        /// <summary>1.1 T354b (fix-check N1): the ski day's lift capacity counts this lift (SkiDaySystem's lift term): open for riders, or
+        /// only waiting for a timed opening. A real close (the player's, a real top block, a ruin, debris) counts 0, as T354a.</summary>
+        public bool CountsForSkiDay(Entity baseStation, Entity top) =>
+            HazardRules.CountsForDay(IsLiftClosedForRiders(baseStation, top), WaitsForOpening(baseStation, top));
+
+        /// <summary>The close inputs of one lift, read once: the player's Close at either station, the debris close on the base (T354b),
+        /// the destroyed stations (only while the city has a destroyed building, critique L9).</summary>
+        private void ReadClose(Entity baseStation, Entity top, out bool player, out bool debris, out bool baseDestroyed, out bool topDestroyed)
+        {
+            baseDestroyed = topDestroyed = false;
             if (!m_DestroyedBuildings.IsEmptyIgnoreFilter)
             {
                 EntityManager em = EntityManager;
                 baseDestroyed = baseStation != Entity.Null && em.Exists(baseStation) && em.HasComponent<Destroyed>(baseStation);
                 topDestroyed = top != Entity.Null && em.Exists(top) && em.HasComponent<Destroyed>(top);
             }
-            return HazardRules.IsClosedForRiders(IsPlayerClosed(baseStation) || IsPlayerClosed(top), m_TopBlocked.Contains(baseStation),
-                                                 baseDestroyed, topDestroyed);
+            player = IsPlayerClosed(baseStation) || IsPlayerClosed(top);
+            debris = DebrisClosed(baseStation) || DebrisClosed(top);   // critique L5: either end, as the player's Close
         }
 
-        /// <summary>1.1 T354a (critique M4): the loop gate's close input (ChairPinSystem, TramShuttleSystem: LiftLoopHold.ClosedForGate):
-        /// the player's Close at either station only (HazardRules.IsClosedForLoop), as before T354a. A top-blocked lift keeps its carriers
-        /// moving, empty; a destroyed station stops them through the power read (DestroyedRules.LiftPowerOf).</summary>
-        public bool IsLiftClosedForLoop(Entity baseStation, Entity top) =>
-            HazardRules.IsClosedForLoop(IsPlayerClosed(baseStation) || IsPlayerClosed(top), m_TopBlocked.Contains(baseStation));
+        /// <summary>1.1 T354b: a slide's debris closed this lift (SkiLiftService bit 1 + m_Spare0 on the base station) and the close holds
+        /// now, with "Mountain hazards" live (HZ-OFF: off reads the player's Close only).</summary>
+        private bool DebrisClosed(Entity baseStation)
+        {
+            EntityManager em = EntityManager;
+            return baseStation != Entity.Null && em.Exists(baseStation) && em.TryGetComponent(baseStation, out SkiLiftService s) &&
+                   HazardRules.LiftDebrisClosed(s.m_Flags, s.m_Spare0, m_Simulation.frameIndex, SkiHazardSystem.Live);
+        }
 
         /// <summary>1.1 T354a: the base stations whose top offers runs but none open and no top transfer (HazardRules.TopBlocksBoarding),
-        /// from each carrier graph build; an empty set when the skiers are off or the graph is gone. Memory only. Logs a change.</summary>
-        internal void SetTopBlocked(HashSet<Entity> bases)
+        /// from each carrier graph build; an empty set when the skiers are off or the graph is gone. Memory only. Logs a change. T354b
+        /// (fix-check N1): <paramref name="waits"/> = the blocked ones whose closed runs are all timed Control closures; (N5) a change bumps
+        /// ServiceRevision, so the hub word and the ski day's lift term follow at once, as for the player's Close.</summary>
+        internal void SetTopBlocked(HashSet<Entity> bases, HashSet<Entity> waits)
         {
-            if (bases == null ? m_TopBlocked.Count == 0 : m_TopBlocked.SetEquals(bases))
+            bool sameBlocked = bases == null ? m_TopBlocked.Count == 0 : m_TopBlocked.SetEquals(bases);
+            bool sameWaits = waits == null ? m_TopWaits.Count == 0 : m_TopWaits.SetEquals(waits);
+            if (sameBlocked && sameWaits)
                 return;
-            int was = m_TopBlocked.Count;
+            int was = m_TopBlocked.Count, wasWaits = m_TopWaits.Count;
             m_TopBlocked.Clear();
             if (bases != null)
                 m_TopBlocked.UnionWith(bases);
+            m_TopWaits.Clear();
+            if (waits != null)
+                m_TopWaits.UnionWith(waits);
+            ServiceRevision++;   // fix-check N5
+            foreach (Entity b in m_TopBlocked)
+                m_DirtyLines.Add(b);
             Mod.Log.Info($"Riders [top] {m_TopBlocked.Count} lift(s) take no riders: every run from the top is closed and no top transfer " +
-                         $"leads on (was {was})");
+                         $"leads on (was {was}); {m_TopWaits.Count} of them wait for a timed avalanche control opening (was {wasWaits})");
         }
 
         private readonly HashSet<Entity> m_TopBlocked = new HashSet<Entity>();
+        private readonly HashSet<Entity> m_TopWaits = new HashSet<Entity>();   // 1.1 T354b (N1): blocked only by timed Control closures
+
+        /// <summary>1.1 T354b: the hazard system wrote a lift's debris close (or ended it): the hub word and the ski day's lift term follow at
+        /// once (ServiceRevision), its line is laid out again (the line pass reroutes it: the Close lift path). No custody call here.</summary>
+        internal void NoteLiftService(Entity baseStation, string why)
+        {
+            ServiceRevision++;
+            if (baseStation != Entity.Null)
+                m_DirtyLines.Add(baseStation);
+            Mod.Log.Info($"Riders [service]: {why} at station {baseStation.Index}:{baseStation.Version}: {CarrierRiders(baseStation)} riders on its " +
+                         $"carriers, at frame {m_Simulation.frameIndex}");
+        }
+
+        /// <summary>1.1 T354b: riders of ours in custody at or bound to <paramref name="building"/> now: in its line or holding spot, on its
+        /// lunch seat or walking to it, on the carriers of a lift whose base or top it is, skiing with it as their lodge, or whose lunch
+        /// started from it. The slide destroys a building only when this is 0 (HazardSlideRules.FateOf, the order: custody first). Read only.</summary>
+        internal int RidersAt(Entity building)
+        {
+            if (building == Entity.Null)
+                return 0;
+            int n = CarrierRiders(building);
+            foreach (Rider r in m_Riders.Values)
+            {
+                if (r.Host == building || r.Lodge == building || r.LunchBase == building || r.LunchStation == building)
+                    n++;
+                else if (r.State == CustodyState.Chair && m_VehicleLoop.TryGetValue(r.Vehicle, out int l) && m_Loops[l].Top == building)
+                    n++;   // critique L7: a chair rider of a lift whose TOP is this building, read now (CarrierRiders is the update's start)
+            }
+            foreach (KeyValuePair<Entity, CarrierDay> kv in m_OnCarrier)
+                if (kv.Value.Lodge == building || kv.Value.Base == building)
+                    n++;
+            return n;
+        }
+
+        /// <summary>1.1 T354b (critique M1): riders of ours on the carriers of the lift at this base station now (the update's count or a
+        /// fresh one from the rider table, the larger). A slide closes a lift with its debris close only when this is 0. Read only.</summary>
+        internal int RidersOnCarriers(Entity baseStation)
+        {
+            if (baseStation == Entity.Null)
+                return 0;
+            int now = 0;
+            foreach (Rider r in m_Riders.Values)
+                if (r.State == CustodyState.Chair && r.Host == baseStation)
+                    now++;
+            return Math.Max(now, CarrierRiders(baseStation));
+        }
 
         /// <summary>The lift's service for the hub and the junction sign: Open, Closing (closed to new riders, riders still on the carriers)
         /// or Closed. 1.1 T354a (critique M4): it reads the boarding state (IsLiftClosedForRiders: the player's Close, a top with no open
@@ -295,6 +390,14 @@ namespace SkiResortMod.Systems
             m_Time != null && SkiLiftDayRules.BoardingOpen(false, false, AreaClosed(loop),
                                                             SkiDayRules.HourOf(m_Time.normalizedTime) >= SkiDayRules.LiftsOpenHour);
 
+        /// <summary>1.1 T354b (fix-check N1): the lift at this base waits for a timed Control opening (its line stays, nobody is rerouted
+        /// or sent home for it; the deadline still sends a rider home), and its area is open.</summary>
+        private bool WaitsAt(Entity baseStation)
+        {
+            TopOf(baseStation, out Entity top);
+            return WaitsForOpening(baseStation, top) && !(m_BaseLoop.TryGetValue(baseStation, out int l) && AreaClosed(m_Loops[l]));
+        }
+
         private bool ClosedForRiders(Entity baseStation)
         {
             TopOf(baseStation, out Entity top);
@@ -399,7 +502,7 @@ namespace SkiResortMod.Systems
                         continue;
                 }
                 if (!closedMemo.TryGetValue(r.Host, out bool closed))
-                    closedMemo[r.Host] = closed = ClosedForRiders(r.Host);
+                    closedMemo[r.Host] = closed = ClosedForRiders(r.Host) && !WaitsAt(r.Host);
                 if (closed)
                 {
                     CustodyOutcome o = SkiCustodyRules.Decide(r.State, CustodyEvent.CloseLift, true, false);
@@ -625,8 +728,15 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The base station nearest <paramref name="near"/> within LiftReachM whose lift takes riders now (running, not closed by
-        /// the player, its area open), other than <paramref name="except"/>. Null when none.</summary>
+        /// the player, its area open), other than <paramref name="except"/>. Null when none. 1.1 T354b (fix-check N1): with no such lift, the
+        /// nearest one that waits for a timed avalanche control opening (its line waits; better than the way home on a control morning).</summary>
         private Entity NearestOpenLift(Entity near, Entity except)
+        {
+            Entity open = NearestLift(near, except, false);
+            return open != Entity.Null ? open : NearestLift(near, except, true);
+        }
+
+        private Entity NearestLift(Entity near, Entity except, bool waiting)
         {
             EntityManager em = EntityManager;
             if (!Live(near) || !em.HasComponent<Transform>(near))
@@ -639,7 +749,7 @@ namespace SkiResortMod.Systems
                 m_OpenLiftScratch.Add(kv.Key);
             foreach (Entity b in m_OpenLiftScratch)
             {
-                if (b == except || !AcceptsRiders(b) || ClosedForRiders(b))
+                if (b == except || !AcceptsRiders(b) || (waiting ? !(ClosedForRiders(b) && WaitsAt(b)) : ClosedForRiders(b)))
                     continue;
                 float d = math.distance(em.GetComponentData<Transform>(b).m_Position.xz, p.xz);
                 if (d <= bestD)

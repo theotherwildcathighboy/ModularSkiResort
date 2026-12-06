@@ -160,7 +160,7 @@ namespace SkiResortMod.Systems
         /// <summary>T317: a top transfer may aim at this base station's line: a known lift that takes riders now (running, not held) and is
         /// not closed for riders (Close lift, its area closed). Read-only. Main thread.</summary>
         internal bool TakesTransfer(Entity baseStation) =>
-            m_BaseLoop.ContainsKey(baseStation) && AcceptsRiders(baseStation) && !ClosedForRiders(baseStation);
+            m_BaseLoop.ContainsKey(baseStation) && AcceptsRiders(baseStation) && (!ClosedForRiders(baseStation) || WaitsAt(baseStation));   // T354b critique L4
 
         /// <summary>The known lifts (base, top, type index), for the ski carriers' bottom pick and lap estimate.</summary>
         internal void CopyLifts(List<RideLoop> into)

@@ -731,11 +731,20 @@ namespace SkiResortMod.Systems
 
         /// <summary>Catalog rows -> runs at the catalog's cadence; at most one run's spines built per frame; the native arrays repacked
         /// after any change.</summary>
+        private int m_SyncedHazards = int.MinValue;
+
         private void SyncSpines()
         {
             if (m_Catalog.Rebuilds != m_SyncedRebuilds)
             {
                 m_SyncedRebuilds = m_Catalog.Rebuilds;
+                if (SkiHazardSystem.Version != m_SyncedHazards)
+                {
+                    // 1.1 T354b (critique L3): a hazard reason moved (Control -> Danger keeps Open false): the top's timed wait is rebuilt now
+                    m_SyncedHazards = SkiHazardSystem.Version;
+                    m_TopCache.Clear();
+                    m_GraphOwed = true;
+                }
                 foreach (RunEntry run in m_RunList)
                     run.Seen = false;
                 int rows = m_Catalog.RowCount;
@@ -1221,9 +1230,9 @@ namespace SkiResortMod.Systems
         /// <summary>1.1 T354a: CandidatesAt's test (StartsAtTop) without the open filter: <paramref name="all"/> runs a skier could start
         /// from this top station whatever their state, <paramref name="open"/> of them open (= CandidatesAt's count). Main thread, at a
         /// graph build only (HazardRules.TopBlocksBoarding).</summary>
-        private void CountAtTop(Entity topStation, out int all, out int open)
+        private void CountAtTop(Entity topStation, out int all, out int open, out int timed)
         {
-            all = open = 0;
+            all = open = timed = 0;
             if (!Live(topStation) || !EntityManager.HasComponent<Transform>(topStation))
                 return;
             float3 top = EntityManager.GetComponentData<Transform>(topStation).m_Position;
@@ -1235,7 +1244,23 @@ namespace SkiResortMod.Systems
                 all++;
                 if (sp.Owner.Open)
                     open++;
+                else if (TrailRunSource.ClosedOnlyTimed(EntityManager, sp.Owner.Run))
+                    timed++;   // 1.1 T354b (fix-check N1): closed only by a timed morning Control: it opens by itself
             }
+        }
+
+        /// <summary>1.1 T354b: ski carriers on <paramref name="run"/> now (any phase: skiing, gliding in, chaining on). The slide gate waits
+        /// while any is there (T354-DESIGN 2.3: a slide happens only on an empty trail). Main thread; completes the move job.</summary>
+        internal int CarriersOn(Entity run)
+        {
+            m_Job.Complete();
+            if (run == Entity.Null)
+                return 0;
+            int n = 0;
+            for (int i = 0; i < m_States.Length; i++)
+                if (m_States[i].Run == run)
+                    n++;
+            return n;
         }
 
         private uint HashOf(Entity creature)

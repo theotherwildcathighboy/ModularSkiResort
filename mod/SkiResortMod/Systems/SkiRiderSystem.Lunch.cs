@@ -921,7 +921,7 @@ namespace SkiResortMod.Systems
             bool baseKnown = Live(baseStation) && m_BaseLoop.ContainsKey(baseStation);
             int l = baseKnown ? m_BaseLoop[baseStation] : -1;
             bool top = r.LunchTop && !forced && !r.LunchAdopted && baseKnown && Live(r.LunchStation) && m_Loops[l].Top == r.LunchStation;
-            bool usable = top || (baseKnown && AcceptsRiders(baseStation) && !ClosedForRiders(baseStation));
+            bool usable = top || (baseKnown && AcceptsRiders(baseStation) && (!ClosedForRiders(baseStation) || WaitsAt(baseStation)));   // T354b critique L4
             Party p = PartyOfRider(r.Body);
             bool past = SkiLiftDayRules.AtOrAfter(now, r.Deadline) || (p != null && (p.Leaving || p.HomeWait));
             if (top && !past && DayExitAtTop(m_Loops[l], r) != TopExit.Lap)

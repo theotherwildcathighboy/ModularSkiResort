@@ -11,6 +11,12 @@
 //   LD-H-5  HazardRules' mirrors equal the TrailRules constants (saved values: the player's Close bit, the trail kinds).
 //   LD-H-6  A destroyed station, ONE rule (critique M5): a power cut. The loop holds at once, even occupied (no run until empty); chair
 //           riders take the power-cut release; line and holding riders take the Close reroute (boarding reads the destroyed station).
+//   LD-H-7  (1.1 T354b) A slide's debris close is a Close lift: it holds only with bit 1, an until frame after now (signed, 0 = none) and
+//           the switch on (HZ-OFF: off reads the player's Close only); boarding closes, the loop runs until empty, then holds; line and
+//           holding riders take the Close reroute. The mirror bit equals SkiLiftService.FlagDebrisClosed (SaveBatch SL-LS4).
+//   LD-H-8  (1.1 T354b, fix-check N1) A top blocked only by timed morning Control closures waits for the opening: riders wait (no
+//           reroute, no "closed"), the ski day counts the lift. A real closed run at the top, the player's Close, a ruin or debris make
+//           it a real close (capacity 0, as T354a). A tram is never top-blocked.
 // The ECS side (SkiCarrierSystem.PublishTopBlocked, SkiRiderSystem.IsLiftClosedForRiders) is test slot 8 (T354A-REPORT).
 
 using System;
@@ -32,6 +38,53 @@ namespace LiftBatch
             Custody();
             Mirrors();
             DestroyedLift();
+            DebrisClose();
+            TimedWait();
+        }
+
+        private static void DebrisClose()
+        {
+            int bit = HazardRules.LiftFlagDebrisClosed;
+            Check(bit == 1 << 1, "LD-H-7", "the debris close is not bit 1");
+            Check(HazardRules.LiftDebrisClosed(bit, 5000, 4000, true), "LD-H-7", "a debris close before its until frame does not hold");
+            Check(!HazardRules.LiftDebrisClosed(bit, 5000, 5000, true) && !HazardRules.LiftDebrisClosed(bit, 5000, 6000, true), "LD-H-7",
+                  "a debris close at or after its until frame still holds");
+            Check(!HazardRules.LiftDebrisClosed(bit, 0, 4000, true), "LD-H-7", "until frame 0 (none) holds");
+            Check(!HazardRules.LiftDebrisClosed(1, 5000, 4000, true), "LD-H-7", "bit 0 (the player's Close) reads as a debris close");
+            Check(!HazardRules.LiftDebrisClosed(bit, 5000, 4000, false), "LD-H-7", "HZ-OFF: the switch off still reads the debris close");
+            uint wrap = uint.MaxValue - 100;
+            Check(HazardRules.LiftDebrisClosed(bit, unchecked((int)(wrap + 500)), wrap, true), "LD-H-7", "across the i32 wrap the close does not hold");
+            Check(HazardRules.IsClosedForRiders(false, false, false, false, true) && !HazardRules.IsClosedForRiders(false, false, false, false, false),
+                  "LD-H-7", "boarding does not read the debris close");
+            bool loop = HazardRules.IsClosedForLoop(false, false, true);
+            Check(loop && !HazardRules.IsClosedForLoop(false, true, false), "LD-H-7", "the loop input is not the debris close (or reads the top)");
+            Check(LiftLoopHold.GateOf(true, true, LiftPower.Powered, LiftLoopHold.ClosedForGate(false, loop, true)) == LoopGate.Run &&
+                  LiftLoopHold.GateOf(true, true, LiftPower.Powered, LiftLoopHold.ClosedForGate(false, loop, false)) == LoopGate.Hold,
+                  "LD-H-7", "the debris-closed lift does not run until empty, then hold");
+            Check(SkiCustodyRules.Decide(CustodyState.Line, CustodyEvent.CloseLift, true, false) == CustodyOutcome.Reroute &&
+                  SkiCustodyRules.Decide(CustodyState.Chair, CustodyEvent.CloseLift, true, false) != CustodyOutcome.Release, "LD-H-7",
+                  "the Close path the debris close takes reroutes no line rider (or releases a chair rider)");
+        }
+
+        private static void TimedWait()
+        {
+            Check(HazardRules.TopWaitsForOpening(2, 0, 2, 0, false), "LD-H-8", "a top with only timed control closures does not wait");
+            Check(!HazardRules.TopWaitsForOpening(2, 0, 1, 0, false), "LD-H-8", "a top with one real closed run waits (it must close)");
+            Check(!HazardRules.TopWaitsForOpening(2, 1, 1, 0, false) && !HazardRules.TopWaitsForOpening(2, 0, 2, 1, false), "LD-H-8",
+                  "an open run or a transfer: the top is not blocked, so it does not wait either");
+            Check(!HazardRules.TopWaitsForOpening(2, 0, 2, 0, true), "LD-H-8", "a tram waits (it is never top-blocked)");
+            Check(!HazardRules.TopWaitsForOpening(2, 0, 0, 0, false), "LD-H-8", "all closed, none timed: waits");
+            Check(HazardRules.WaitsForOpening(false, true, true, false, false, false), "LD-H-8", "the timed top block does not wait");
+            Check(!HazardRules.WaitsForOpening(true, true, true, false, false, false) && !HazardRules.WaitsForOpening(false, true, true, true, false, false) &&
+                  !HazardRules.WaitsForOpening(false, true, true, false, true, false) && !HazardRules.WaitsForOpening(false, true, true, false, false, true) &&
+                  !HazardRules.WaitsForOpening(false, true, false, false, false, false) && !HazardRules.WaitsForOpening(false, false, true, false, false, false),
+                  "LD-H-8", "a real close (player, ruin, debris, a real top block) waits");
+            bool closed = HazardRules.IsClosedForRiders(false, true, false, false, false);
+            Check(HazardRules.CountsForDay(closed, true) && !HazardRules.CountsForDay(closed, false) && HazardRules.CountsForDay(false, false),
+                  "LD-H-8", "the ski day's capacity term: timed wait counts, real close 0, open counts");
+            Check(HazardRules.ClosedOnlyTimed(0, true, HazardReason.Control) && !HazardRules.ClosedOnlyTimed(HazardRules.FlagPlayerClosed, true, HazardReason.Control) &&
+                  !HazardRules.ClosedOnlyTimed(0, false, HazardReason.Control) && !HazardRules.ClosedOnlyTimed(0, true, HazardReason.Danger) &&
+                  !HazardRules.ClosedOnlyTimed(0, true, HazardReason.Debris), "LD-H-8", "ClosedOnlyTimed: Control only, not player-closed, switch on");
         }
 
         private static void Check(bool cond, string where, string msg) => s_Check(cond, Tag + where, msg);

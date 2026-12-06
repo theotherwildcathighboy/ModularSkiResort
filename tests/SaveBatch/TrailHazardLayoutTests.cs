@@ -6,6 +6,12 @@
 //          the debris fields, m_Spare, m_Spare2,
 //          m_ArmFrame and every other flag bit stay as read, also across save + reload.
 //   SL-HZ4 New: armed at the frame, nothing closed, no morning decision yet (DayKey int.MinValue).
+//   SL-HZ6 (1.1 T354b, critique M3) TrailHazardEditRules: piece offsets along the spine; split then join gives the debris back exactly;
+//          two spans merge (union, later until); an expired lower debris does not join; a reshape clips or clears with a reason; an undo
+//          restores the snapshot's debris (set or cleared) unless a slide came after the snapshot.
+//   SL-HZ5 (1.1 T354b) the slide writers keep the spare rule: WithSlideDecision writes only bit 4 and m_Spare; WithDebris only bit 1 and
+//          the three debris fields; WithoutDebris clears exactly those; ForPiece (a split's or a cut's piece, fix-check L2) shifts and
+//          clips the span and keeps every other field, a piece the debris does not reach has none. Also across save + reload.
 
 using System;
 using System.Linq;
@@ -25,6 +31,139 @@ namespace SaveBatch
             Fields();
             Spare();
             Fresh();
+            SlideWriters();
+            EditRules();
+        }
+
+        private static TrailShape Line(params float[] z)
+        {
+            var s = new TrailShape(z.Length);
+            for (int i = 0; i < z.Length; i++)
+            {
+                s.Pos[i] = new Unity.Mathematics.float2(0f, z[i]);
+                s.Width[i] = 20f;
+            }
+            return s;
+        }
+
+        private static void EditRules()
+        {
+            TrailShape whole = Line(0f, 100f, 200f), head = Line(0f, 100f), tail = Line(100f, 200f);
+            C(TrailHazardEditRules.LengthCm(whole) == 20000 && TrailHazardEditRules.OffsetCm(whole, 1) == 10000 &&
+              TrailHazardEditRules.OffsetCm(whole, 9) == 20000 && TrailHazardEditRules.OffsetCm(null, 1) == 0, "SL-HZ6", "spine offsets in cm");
+            SkiTrailHazard src = Full();
+            src.m_Flags &= ~AvalancheRules.FlagDebris;
+            SkiTrailHazard buried = src.WithDebris(15000, 19000, 5000);
+            const uint now = 1000;
+            // split above the debris: the head has none, the tail carries it
+            SkiTrailHazard h = TrailHazardEditRules.Piece(buried, 0, head), t = TrailHazardEditRules.Piece(buried, TrailHazardEditRules.OffsetCm(whole, 1), tail);
+            C(!TrailHazardEditRules.Lies(h, now) && TrailHazardEditRules.Lies(t, now) && t.m_DebrisFromCm == 5000 && t.m_DebrisToCm == 9000,
+              "SL-HZ6", "the split pieces' debris");
+            // join them back: the debris is where it was (critique M3 hole 1)
+            TrailShape j = TrailEditRules.Join(head, tail);
+            C(j != null, "SL-HZ6", "setup: the pieces do not join");
+            if (j != null)
+            {
+                SkiTrailHazard back = TrailHazardEditRules.Joined(h, true, t, TrailHazardEditRules.JoinOffsetCm(j, head.Count), now);
+                C(TrailHazardEditRules.Lies(back, now) && back.m_DebrisFromCm == 15000 && back.m_DebrisToCm == 19000 && back.m_DebrisUntilFrame == 5000 &&
+                  back.m_ArmFrame == h.m_ArmFrame && back.m_Spare == h.m_Spare, "SL-HZ6", "split then join lost or moved the debris (hole 1)");
+            }
+            // two spans: union, the later until
+            SkiTrailHazard a = src.WithDebris(1000, 3000, 4000), b = src.WithDebris(0, 2000, 6000);
+            SkiTrailHazard u = TrailHazardEditRules.Joined(a, true, b, 10000, now);
+            C(u.m_DebrisFromCm == 1000 && u.m_DebrisToCm == 12000 && u.m_DebrisUntilFrame == 6000, "SL-HZ6", "two spans do not merge to the union");
+            C(Same(TrailHazardEditRules.Joined(a, true, src.WithDebris(0, 2000, 900), 10000, now), a) &&
+              Same(TrailHazardEditRules.Joined(a, false, b, 10000, now), a), "SL-HZ6", "an expired or absent lower debris changed the join");
+            // reshape (critique M3 hole 2)
+            SkiTrailHazard r = TrailHazardEditRules.Reshaped(buried, Line(0f, 170f), out string what);
+            C(r.m_DebrisToCm == 17000 && what != null && what.Contains("clipped"), "SL-HZ6", "a shorter reshape does not clip with a reason");
+            r = TrailHazardEditRules.Reshaped(buried, Line(0f, 120f), out what);
+            C(!TrailHazardEditRules.Lies(r, now) && what != null && what.Contains("cleared"), "SL-HZ6", "a reshape above the debris does not clear it");
+            r = TrailHazardEditRules.Reshaped(buried, Line(0f, 250f), out what);
+            C(Same(r, buried) && what == null, "SL-HZ6", "a longer reshape changed the debris");
+            TrailHazardEditRules.Reshaped(src, Line(0f, 50f), out what);
+            C(what == null, "SL-HZ6", "a reshape without debris logs a change");
+            // undo
+            SkiTrailHazard undone = TrailHazardEditRules.Restored(h, buried, false, now);
+            C(TrailHazardEditRules.Lies(undone, now) && undone.m_DebrisFromCm == 15000 && undone.m_DebrisToCm == 19000 && undone.m_DebrisUntilFrame == 5000 &&
+              undone.m_ArmFrame == h.m_ArmFrame, "SL-HZ6", "an undone split does not give the head its debris back");
+            SkiTrailHazard joinedA = TrailHazardEditRules.Joined(src, true, t, 10000, now);
+            C(!TrailHazardEditRules.Lies(TrailHazardEditRules.Restored(joinedA, src, false, now), now), "SL-HZ6",
+              "an undone join keeps the lower trail's debris on the upper one");
+            SkiTrailHazard newer = src.WithDebris(0, 100, 9000);
+            C(Same(TrailHazardEditRules.Restored(newer, src, true, now), newer), "SL-HZ6", "an undo removed the debris of a slide after the edit");
+            C(!TrailHazardEditRules.Lies(TrailHazardEditRules.Restored(src, src.WithDebris(0, 100, 900), false, now), now), "SL-HZ6",
+              "an undo restored an expired debris");
+            // fix check N2: an undo keeps a slide that hit any piece after the snapshot
+            C(TrailHazardEditRules.OffsetOfCm(whole, new Unity.Mathematics.float2(0f, 100f)) == 10000 &&
+              TrailHazardEditRules.OffsetOfCm(whole, new Unity.Mathematics.float2(5f, 150f)) == 15000 &&
+              TrailHazardEditRules.OffsetOfCm(whole, new Unity.Mathematics.float2(0f, -50f)) == 0 &&
+              TrailHazardEditRules.OffsetOfCm(null, default) == 0, "SL-HZ6", "a point's place along the spine");
+            SkiTrailHazard tailSlid = TrailHazardEditRules.Piece(src, 10000, tail).WithDebris(2000, 6000, 9000);
+            SkiTrailHazard w1 = TrailHazardEditRules.UndoneWhole(h, src, now, 20000, new[] { h, tailSlid }, new[] { 0, 10000 });
+            C(TrailHazardEditRules.Lies(w1, now) && w1.m_DebrisFromCm == 12000 && w1.m_DebrisToCm == 16000 && w1.m_DebrisUntilFrame == 9000 &&
+              w1.m_ArmFrame == h.m_ArmFrame, "SL-HZ6", "an undone split dropped a slide on the lower piece");
+            SkiTrailHazard headSlid = h.WithDebris(1000, 3000, 9000);
+            SkiTrailHazard w2 = TrailHazardEditRules.UndoneWhole(headSlid, buried, now, 20000, new[] { headSlid, t }, new[] { 0, 10000 });
+            C(TrailHazardEditRules.Lies(w2, now) && w2.m_DebrisFromCm == 1000 && w2.m_DebrisToCm == 19000 && w2.m_DebrisUntilFrame == 9000,
+              "SL-HZ6", "an undone split lost the old debris or the new slide on the head (hull, later until)");
+            SkiTrailHazard keptTail = src.WithDebris(0, 2000, 9000);   // a cut that kept the lower part: it starts 100 m down the old spine
+            SkiTrailHazard w3 = TrailHazardEditRules.UndoneWhole(keptTail, src, now, 20000, new[] { keptTail },
+                new[] { TrailHazardEditRules.OffsetOfCm(whole, new Unity.Mathematics.float2(0f, 100f)) });
+            C(TrailHazardEditRules.Lies(w3, now) && w3.m_DebrisFromCm == 10000 && w3.m_DebrisToCm == 12000, "SL-HZ6",
+              "an undone cut did not move the kept lower part's debris into the old spine");
+            SkiTrailHazard joinedSlid = src.WithDebris(8000, 16000, 9000);   // the joined trail (0-200 m) slid across the joint
+            SkiTrailHazard up = TrailHazardEditRules.UndoneWhole(joinedSlid, src, now, 10000, new[] { joinedSlid }, new[] { 0 });
+            SkiTrailHazard low = TrailHazardEditRules.UndonePiece(src, joinedSlid,
+                TrailHazardEditRules.OffsetOfCm(j, new Unity.Mathematics.float2(0f, 100f)), 10000, now);
+            C(TrailHazardEditRules.Lies(up, now) && up.m_DebrisFromCm == 8000 && up.m_DebrisToCm == 10000 &&
+              TrailHazardEditRules.Lies(low, now) && low.m_DebrisFromCm == 0 && low.m_DebrisToCm == 6000 && low.m_DebrisUntilFrame == 9000,
+              "SL-HZ6", "an undone join did not split the joined slide's debris between the two trails");
+            C(Same(TrailHazardEditRules.UndonePiece(src, src.WithDebris(8000, 16000, 900), 10000, 10000, now), src) &&
+              Same(TrailHazardEditRules.UndonePiece(src, src.WithDebris(0, 5000, 9000), 10000, 10000, now), src), "SL-HZ6",
+              "an expired or out-of-reach joined debris reached the re-created lower trail");
+            Program.Info("SL-HZ6 trail edits: split, join, reshape and undo keep or clip the debris span; an undo keeps a later slide on any piece");
+        }
+
+        private static void SlideWriters()
+        {
+            SkiTrailHazard src = Full();
+            src.m_Flags = unchecked((int)0xFFFFFFFF) & ~(AvalancheRules.FlagDebris | AvalancheRules.FlagSlideRolled);
+            SkiTrailHazard d = src.WithSlideDecision(4711);
+            C(d.SlideDecidedOn(4711) && !d.SlideDecidedOn(4712) && !src.SlideDecidedOn(src.m_Spare) &&
+              d.m_Flags == (src.m_Flags | AvalancheRules.FlagSlideRolled) && Same(Without(d, spare: true), Without(src, spare: true)), "SL-HZ5",
+              "WithSlideDecision wrote more than bit 4 and m_Spare (or the decision does not read)");
+            SkiTrailHazard b = RoundTrip(d, out _, out _);
+            C(Same(b, d) && b.SlideDecidedOn(4711), "SL-HZ5", "the day's slide decision did not come back after save + reload");
+            SkiTrailHazard w = d.WithDebris(1000, 25000, 777);
+            C((w.m_Flags & AvalancheRules.FlagDebris) != 0 && w.m_DebrisFromCm == 1000 && w.m_DebrisToCm == 25000 && w.m_DebrisUntilFrame == 777 &&
+              w.m_Flags == (d.m_Flags | AvalancheRules.FlagDebris) && w.m_ArmFrame == d.m_ArmFrame && w.m_UntilFrame == d.m_UntilFrame &&
+              w.m_DayKey == d.m_DayKey && w.m_Spare == d.m_Spare && w.m_Spare2 == d.m_Spare2, "SL-HZ5", "WithDebris wrote more than its fields");
+            SkiTrailHazard c = RoundTrip(w, out _, out _).WithoutDebris();
+            C((c.m_Flags & AvalancheRules.FlagDebris) == 0 && c.m_DebrisFromCm == 0 && c.m_DebrisToCm == 0 && c.m_DebrisUntilFrame == 0 &&
+              c.m_Flags == d.m_Flags && c.m_ArmFrame == d.m_ArmFrame && c.m_Spare == d.m_Spare && c.m_Spare2 == d.m_Spare2 && c.SlideDecidedOn(4711),
+              "SL-HZ5", "WithoutDebris cleared more or less than the debris");
+            // ForPiece: debris 10..250 m on a 300 m trail
+            SkiTrailHazard lower = w.ForPiece(20000, 10000);   // the piece 200..300 m: debris 0..50 m of it
+            C(lower.m_DebrisFromCm == 0 && lower.m_DebrisToCm == 5000 && lower.m_DebrisUntilFrame == 777 && lower.m_ArmFrame == w.m_ArmFrame &&
+              lower.m_UntilFrame == w.m_UntilFrame && lower.m_Flags == w.m_Flags && lower.m_Spare == w.m_Spare, "SL-HZ5",
+              "ForPiece did not shift and clip the span into the lower piece (or changed another field)");
+            SkiTrailHazard head = w.ForPiece(0, 5000);           // the piece 0..50 m: debris 10..50 m
+            C(head.m_DebrisFromCm == 1000 && head.m_DebrisToCm == 5000 && (head.m_Flags & AvalancheRules.FlagDebris) != 0, "SL-HZ5",
+              "ForPiece did not clip the span at the upper piece's end");
+            SkiTrailHazard clear = w.ForPiece(26000, 4000);      // the piece 260..300 m: the debris ends at 250 m
+            C((clear.m_Flags & AvalancheRules.FlagDebris) == 0 && clear.m_DebrisUntilFrame == 0 && clear.m_ArmFrame == w.m_ArmFrame &&
+              clear.SlideDecidedOn(4711), "SL-HZ5", "a piece below the debris kept debris (or lost its other state)");
+            C(Same(d.ForPiece(12345, 100), d), "SL-HZ5", "ForPiece changed a trail without debris");
+            Program.Info("SL-HZ5 slide writers: decision, debris, clear and ForPiece keep every other field");
+        }
+
+        private static SkiTrailHazard Without(SkiTrailHazard v, bool spare)
+        {
+            v.m_Flags &= ~AvalancheRules.FlagSlideRolled;
+            if (spare)
+                v.m_Spare = 0;
+            return v;
         }
 
         private static void Row(string root)
