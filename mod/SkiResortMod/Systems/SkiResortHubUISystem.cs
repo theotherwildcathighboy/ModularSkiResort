@@ -173,6 +173,7 @@ namespace SkiResortMod.Systems
         private int m_SentCount;
         private bool m_QueueDropLogged, m_UnknownLaunchLogged;   // per load
         private readonly Dictionary<string, ulong> m_WriterShapes = new Dictionary<string, ulong>();   // HubWriterGuard: TypeBegin name -> its property set
+        private readonly Dictionary<string, HubWriterSlot> m_WriterSlots = new Dictionary<string, HubWriterSlot>();
         private readonly HashSet<string> m_WriterFailed = new HashSet<string>();   // per load: raw binding writers that threw
         private bool m_SentMismatchLogged;      // per load: WriteBuild's never-silent guard
         private Entity m_LockSign = Entity.Null;   // the shown sign the locks were evaluated for (a switch re-checks)
@@ -2567,11 +2568,58 @@ namespace SkiResortMod.Systems
         private Action<IJsonWriter> GuardWriter(string binding, Action<IJsonWriter> rows)
         {
             var slot = new HubWriterSlot();
+            m_WriterSlots[binding] = slot;
             return writer =>
             {
                 if (!slot.Write(writer, rows, m_WriterShapes, out string problem, out Exception error))
                     WriterFailed(binding, problem, error, slot.HasGood);
             };
+        }
+
+        private RawValueBinding RawBindingByName(string name)
+        {
+            switch (name)
+            {
+                case "build": return m_Build;
+                case "resorts": return m_Resorts;
+                case "resortLive": return m_ResortLive;
+                case "runs": return m_Runs;
+                case "runLive": return m_RunLive;
+                case "lifts": return m_Lifts;
+                case "problems": return m_Problems;
+                case "history": return m_History;
+                case "lodgeParking": return m_LodgeParking;
+                case "lodgeSeats": return m_LodgeSeats;
+                case "mergedLodges": return m_Merged;
+                case "quickRuns": return m_QuickRuns;
+                case "sync": return m_SyncBinding;
+                case "liftRiders": return m_LiftRidersBinding;
+                case "convert": return m_ConvertBinding;
+                case "trailMap": return m_TrailMapBinding;
+                case "skiDay": return m_SkiDayBinding;
+                case "residentSkiers": return m_ResidentSkiersBinding;
+                default: return null;
+            }
+        }
+
+        /// <summary>Test seam for the bridge op hubWriterFault (R15): makes the named raw writer throw ONCE after it started an object, pushes
+        /// the binding, and says what went to the UI: "last-good" (the previous payload replayed), "empty" ([] because none existed) or
+        /// "fresh" (the fault did not fire: the binding is not observed, open its panel first). Returns a JSON object as text. Never saves.</summary>
+        public string FaultWriterOnce(string binding)
+        {
+            if (binding == null || !m_WriterSlots.TryGetValue(binding, out HubWriterSlot slot) || RawBindingByName(binding) == null)
+                return "{\"ok\":false,\"error\":\"unknown binding; names: " + string.Join(",", m_WriterSlots.Keys) + "\"}";
+            bool hadGood = slot.HasGood;
+            int writes = slot.Writes;
+            slot.FaultNext = true;
+            RawBindingByName(binding).Update();
+            bool pushed = slot.Writes != writes;
+            bool fired = pushed && !slot.FaultNext;
+            if (!fired)
+                slot.FaultNext = false;   // never leave it armed: an unobserved binding would throw at some later subscribe
+            return "{\"ok\":true,\"binding\":\"" + binding + "\",\"pushed\":" + (pushed ? "true" : "false") + ",\"fired\":" + (fired ? "true" : "false") +
+                   ",\"hadGoodBefore\":" + (hadGood ? "true" : "false") + ",\"outcome\":\"" + slot.LastOutcome + "\",\"opsSent\":" + slot.LastOps +
+                   ",\"note\":\"outcome last-good = the previous payload went to the UI again, empty = [] (no payload existed), fresh = no fault fired\"}";
         }
 
         private void WriterFailed(string binding, string problem, Exception e, bool keptLast)

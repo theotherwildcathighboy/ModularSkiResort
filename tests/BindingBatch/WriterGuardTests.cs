@@ -57,8 +57,83 @@ namespace BindingBatch
         public void Write(string value) => Wire.Append("s\"").Append(value).Append("\";");
     }
 
+    /// <summary>Counts and drops: the cheapest possible real writer, so the guard overhead is not hidden by a slow sink.</summary>
+    internal sealed class NullWriter : IJsonWriter
+    {
+        public long Calls;
+        public string debugName => "null";
+        public void TypeBegin(string name) => Calls++;
+        public void TypeEnd() => Calls++;
+        public void MapBegin(uint size) => Calls++;
+        public void MapEnd() => Calls++;
+        public void ArrayBegin(uint size) => Calls++;
+        public void ArrayEnd() => Calls++;
+        public void PropertyName(string name) => Calls++;
+        public void WriteNull() => Calls++;
+        public void Write(bool value) => Calls++;
+        public void Write(int value) => Calls++;
+        public void Write(uint value) => Calls++;
+        public void Write(long value) => Calls++;
+        public void Write(ulong value) => Calls++;
+        public void Write(float value) => Calls++;
+        public void Write(double value) => Calls++;
+        public void Write(string value) => Calls++;
+    }
+
     internal static class WriterGuardTests
     {
+        /// <summary>A trailMap-shaped payload at Corwen scale (SYNTHETIC: the real writer needs the ECS world; the shape follows
+        /// WriteTrailMap: 14 scalars, 60 trails of 12 scalars and 3 int arrays of 400, 8 lifts, 120 spots, a 4,096-char shade).</summary>
+        private static void TrailMapLike(IJsonWriter w)
+        {
+            w.TypeBegin("SkiResortMod.TrailMapState");
+            for (int p = 0; p < 13; p++) { w.PropertyName("p" + p); w.Write(p); }
+            w.PropertyName("shade"); w.Write(new string('a', 4096));
+            w.PropertyName("trails"); w.ArrayBegin(60u);
+            for (int i = 0; i < 60; i++)
+            {
+                w.TypeBegin("SkiResortMod.TrailMapTrail");
+                for (int p = 0; p < 12; p++) { w.PropertyName("q" + p); w.Write(i + p); }
+                for (int a = 0; a < 3; a++)
+                {
+                    w.PropertyName("a" + a); w.ArrayBegin(400u);
+                    for (int k = 0; k < 400; k++) w.Write(k * 7 + i);
+                    w.ArrayEnd();
+                }
+                w.TypeEnd();
+            }
+            w.ArrayEnd();
+            w.PropertyName("lifts"); w.ArrayBegin(8u);
+            for (int i = 0; i < 8; i++) { w.TypeBegin("SkiResortMod.TrailMapLift"); for (int p = 0; p < 10; p++) { w.PropertyName("l" + p); w.Write(p * 1.5f); } w.TypeEnd(); }
+            w.ArrayEnd();
+            w.PropertyName("spots"); w.ArrayBegin(120u);
+            for (int i = 0; i < 120; i++) { w.TypeBegin("SkiResortMod.TrailMapSpot"); for (int p = 0; p < 8; p++) { w.PropertyName("s" + p); w.Write(p + i); } w.TypeEnd(); }
+            w.ArrayEnd();
+            w.TypeEnd();
+        }
+
+        private static void CostReport()
+        {
+            var shapes = new Dictionary<string, ulong>();
+            var slot = new HubWriterSlot();
+            var sink = new NullWriter();
+            Action<IJsonWriter> rows = TrailMapLike;
+            for (int i = 0; i < 20; i++) { TrailMapLike(sink); slot.Write(sink, rows, shapes, out _, out _); }   // warm-up
+            const int N = 200;
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            for (int i = 0; i < N; i++) TrailMapLike(sink);
+            double direct = sw.Elapsed.TotalMilliseconds / N;
+            sw.Restart();
+            for (int i = 0; i < N; i++) slot.Write(sink, rows, shapes, out _, out _);
+            double guarded = sw.Elapsed.TotalMilliseconds / N;
+            var one = new NullWriter(); TrailMapLike(one);
+            long gc0 = GC.CollectionCount(0);
+            for (int i = 0; i < N; i++) slot.Write(sink, rows, shapes, out _, out _);
+            Console.WriteLine(string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                "INFO  writer guard cost (synthetic trailMap-like, {0} writer calls per payload): direct {1:F3} ms, guarded {2:F3} ms, +{3:F3} ms per push; gen0 GCs over {4} guarded pushes: {5}",
+                one.Calls, direct, guarded, guarded - direct, N, GC.CollectionCount(0) - gc0));
+        }
+
         private static void Row(IJsonWriter w, int id, bool extra)
         {
             w.TypeBegin("Test.Row");
@@ -187,6 +262,8 @@ namespace BindingBatch
             };
             Run(slot, shapes, reordered, out ok, out problem);
             check(ok, W, "the same property set in another order must pass (" + problem + ")");
+
+            CostReport();
 
             // 8. A throw never leaves the slot busy: the next call works.
             Run(slot, shapes, throwing, out ok, out problem);
