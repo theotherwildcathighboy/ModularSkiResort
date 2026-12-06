@@ -2069,7 +2069,7 @@ a22-trail-map-panorama-1080 | control | pickerChip.mapViewChip.mapViewChipNext.p
 a22-trail-map-panorama-1080 | control | panoLift "Meadow Quad" | h=15.2; pad=0 3 0 3; font=11; radius=8; bg=rgba(244, 239, 226, 0.95); img=-; color=rgb(142, 27, 36); border=1 rgb(142, 27, 36)
 a22-trail-map-panorama-1080 | control | panoLift "Lift 2" | h=15.2; pad=0 3 0 3; font=11; radius=8; bg=rgba(244, 239, 226, 0.95); img=-; color=rgb(142, 27, 36); border=1 rgb(142, 27, 36)
 a22-trail-map-panorama-1080 | control | panoName "Trail 2" | h=16.2; pad=0 3 0 3; font=13.5; radius=4; bg=rgba(255, 255, 255, 0.62); img=-; color=rgb(27, 30, 38); border=-
-a22-trail-map-panorama-1080 | control | panoName "Cat Track" | h=26.2; pad=0 3 0 3; font=13.5; radius=4; bg=rgba(255, 255, 255, 0.62); img=-; color=rgb(27, 30, 38); border=-
+a22-trail-map-panorama-1080 | control | panoName "Cat Track" | h=26; pad=0 3 0 3; font=13.5; radius=4; bg=rgba(255, 255, 255, 0.62); img=-; color=rgb(27, 30, 38); border=-
 a22-trail-map-panorama-1080 | control | panoName "Steep Gullies" | h=16.2; pad=0 3 0 3; font=13.5; radius=4; bg=rgba(255, 255, 255, 0.62); img=-; color=rgb(27, 30, 38); border=-
 a22-trail-map-panorama-1080 | control | panoName "Ash Flat Meadow" | h=16.2; pad=0 3 0 3; font=13.5; radius=4; bg=rgba(255, 255, 255, 0.62); img=-; color=rgb(27, 30, 38); border=-
 a22-trail-map-panorama-1080 | control | panoName "Old Sawmill Run" | h=16.2; pad=0 3 0 3; font=13.5; radius=4; bg=rgba(255, 255, 255, 0.62); img=-; color=rgb(27, 30, 38); border=-
@@ -2083,7 +2083,6 @@ a22-trail-map-panorama-1080 | control | actionButton.mapExportButton "Save as pi
 a22-trail-map-panorama-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a22-trail-map-panorama-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a22-trail-map-panorama-1080 | font | 7 | panoCompassN
-a22-trail-map-panorama-1080 | font | 9.5 | panoTag
 a22-trail-map-panorama-1080 | font | 10 | panoGlyph.panoGlyphRoad
 a22-trail-map-panorama-1080 | font | 10.2 | mapStatLabel.fitText
 a22-trail-map-panorama-1080 | font | 11 | mapLabelName
@@ -2098,7 +2097,6 @@ a22-trail-map-panorama-1080 | color | rgb(142, 27, 36) | mapLabelName
 a22-trail-map-panorama-1080 | color | rgb(167, 198, 209) | liftMarkSlot rowName stableValue
 a22-trail-map-panorama-1080 | color | rgb(20, 24, 32) | mapLegendText.fitText mapStatValue.fitText
 a22-trail-map-panorama-1080 | color | rgb(240, 251, 255) | actionButton.mapExportButton areaNameText h-panel-close pickerLabel pisteToggle.h-selected problemText rowName span stableValue statusHint.statusHintOn statusText tileValue toggleLabel
-a22-trail-map-panorama-1080 | color | rgb(252, 248, 238) | panoTag
 a22-trail-map-panorama-1080 | color | rgb(27, 30, 38) | mapLabelName panoCompassN panoSpot
 a22-trail-map-panorama-1080 | color | rgb(75, 195, 241) | mapTitle problemMoreButton
 a22-trail-map-panorama-1080 | color | rgb(82, 90, 104) | mapStatLabel.fitText
@@ -2140,7 +2138,7 @@ a22-trail-map-panorama-2160 | control | pickerChip.mapViewChip.mapViewChipNext.p
 a22-trail-map-panorama-2160 | control | panoLift "Meadow Quad" | h=14.2; pad=0 3 0 3; font=11; radius=8; bg=rgba(244, 239, 226, 0.95); img=-; color=rgb(142, 27, 36); border=0.5 rgb(142, 27, 36)
 a22-trail-map-panorama-2160 | control | panoLift "Lift 2" | h=14.2; pad=0 3 0 3; font=11; radius=8; bg=rgba(244, 239, 226, 0.95); img=-; color=rgb(142, 27, 36); border=0.5 rgb(142, 27, 36)
 a22-trail-map-panorama-2160 | control | panoName "Trail 2" | h=16.2; pad=0 3 0 3; font=13.5; radius=4; bg=rgba(255, 255, 255, 0.62); img=-; color=rgb(27, 30, 38); border=-
-a22-trail-map-panorama-2160 | control | panoName "Cat Track" | h=26.2; pad=0 3 0 3; font=13.5; radius=4; bg=rgba(255, 255, 255, 0.62); img=-; color=rgb(27, 30, 38); border=-
+a22-trail-map-panorama-2160 | control | panoName "Cat Track" | h=26; pad=0 3 0 3; font=13.5; radius=4; bg=rgba(255, 255, 255, 0.62); img=-; color=rgb(27, 30, 38); border=-
 a22-trail-map-panorama-2160 | control | panoName "Steep Gullies" | h=16.2; pad=0 3 0 3; font=13.5; radius=4; bg=rgba(255, 255, 255, 0.62); img=-; color=rgb(27, 30, 38); border=-
 a22-trail-map-panorama-2160 | control | panoName "Ash Flat Meadow" | h=16.2; pad=0 3 0 3; font=13.5; radius=4; bg=rgba(255, 255, 255, 0.62); img=-; color=rgb(27, 30, 38); border=-
 a22-trail-map-panorama-2160 | control | panoName "Old Sawmill Run" | h=16.2; pad=0 3 0 3; font=13.5; radius=4; bg=rgba(255, 255, 255, 0.62); img=-; color=rgb(27, 30, 38); border=-

@@ -36,6 +36,7 @@ namespace PanoramaBatch
             public string Name;
             public int Class;
             public bool Dashed;
+            public int Kind;   // T356: a road's PanoramaRoads kind (its ribbon)
             public float[] P;
             public int N => P.Length / Stride;
         }
@@ -68,7 +69,7 @@ namespace PanoramaBatch
             List<Ink> lines = Lines(ref wk, st, scene);
             int trailLines = 0, roadLines = 0;
             foreach (Ink l in lines)
-                if (l.Class == 4) roadLines++; else trailLines++;
+                if (l.Class >= 4) roadLines++; else trailLines++;
             // wiggles, per shown side
             var flips = new int[shown.Length];
             var deep = new int[shown.Length];
@@ -113,7 +114,7 @@ namespace PanoramaBatch
             float worstPct = 0f;
             string worstB = "none";
             int measured = 0;
-            for (int cls = 1; cls <= 4; cls++)
+            for (int cls = 1; cls <= 7; cls++)
             {
                 var group = big.FindAll(l => l.Class == cls);
                 if (group.Count == 0)
@@ -130,13 +131,13 @@ namespace PanoramaBatch
                 foreach (Ink l in group)
                     for (int i = 0; i < l.N; i++)
                         maxW = math.max(maxW, l.P[i * Stride + 3]);
-                float capPx = (cls == 4 ? (PanoramaPasses.RoadMaxPx + PanoramaPasses.RoadHighwayPx) * skl : maxW) + 2f * skl + 2f;
+                float capPx = (cls >= 4 ? (PanoramaPasses.RoadMaxPx + PanoramaPasses.RoadHighwayPx) * skl : maxW) + (cls >= 4 ? PanoramaPasses.RoadCasingKl : 2f) * skl + 2f;
                 foreach (Ink l in group)
                 {
                     if (l.Dashed)
                         continue;
                     var lum = new List<float>();
-                    foreach (List<float2> s in Stretches(l, cls == 4 ? 0.99f : 0f))
+                    foreach (List<float2> s in Stretches(l, cls >= 4 ? 0.99f : 0f))
                         Sample(s, capPx, img, sh, lum);
                     if (lum.Count < 10)
                         continue;
@@ -357,7 +358,7 @@ namespace PanoramaBatch
             wk.InkRoads(st);
             int ri = 0;
             for (int at = 0; at + 1 < wk.Line.Count; at += 2 + Stride * (int)wk.Line.Get(at + 1))
-                list.Add(new Ink { Name = $"road {ri++}", Class = 4, P = Copy(wk.Line, at + 2, (int)wk.Line.Get(at + 1)) });
+                list.Add(new Ink { Name = $"road {ri++}", Class = 4 + (int)wk.RoadPts.Get((int)wk.Line.Get(at) + 2), Kind = (int)wk.RoadPts.Get((int)wk.Line.Get(at) + 2), P = Copy(wk.Line, at + 2, (int)wk.Line.Get(at + 1)) });
             return list;
         }
 
@@ -372,23 +373,35 @@ namespace PanoramaBatch
         /// <summary>The group's casings in one stroke, then its inks in one (BakeLines / Roads).</summary>
         private static void Paint(ref ColorBuf img, ref HFloats mask, int h, float kl, List<Ink> group)
         {
-            bool road = group[0].Class == 4;
+            bool road = group[0].Class >= 4;
+            if (road)
+            {
+                // T356: the roads' ribbons (PanoramaWork.Roads: PanoramaPasses.StrokeRoads over all roads in one buffer)
+                HFloats line = HFloats.New(), kinds = HFloats.New();
+                foreach (Ink l in group)
+                {
+                    line.Add(0f);
+                    line.Add(l.N);
+                    foreach (float x in l.P)
+                        line.Add(x);
+                    kinds.Add(l.Kind);
+                }
+                PanoramaPasses.StrokeRoads(ref img, ref mask, Width, h, ref line, ref kinds, kl);
+                return;
+            }
             for (int pass = 0; pass < 2; pass++)
             {
                 int4 box = PanoramaRules.InkBoxEmpty;
                 foreach (Ink l in group)
                 {
                     var f = new FloatBuf { A = l.P };
-                    if (road)
-                        PanoramaRules.InkCover(ref mask, Width, h, ref f, 0, l.N, 0f, pass == 0 ? PanoramaPasses.RoadCasingAlpha : PanoramaPasses.RoadAlpha,
-                            pass == 0 ? 2f * kl : 0f, 0f, 0f, ref box);
-                    else if (pass == 0)
+                    if (pass == 0)
                         PanoramaRules.InkCover(ref mask, Width, h, ref f, 0, l.N, PanoramaPasses.TrailHaloAlpha, PanoramaPasses.TrailHaloForestAlpha, 2f * kl, 0f, 0f, ref box);
                     else
                         PanoramaRules.InkCover(ref mask, Width, h, ref f, 0, l.N, PanoramaPasses.TrailInkAlpha, PanoramaPasses.TrailInkAlpha, 0f,
                             l.Dashed ? PanoramaPasses.TrailDashOnKl * kl : 0f, l.Dashed ? PanoramaPasses.TrailDashPeriodKl * kl : 0f, ref box);
                 }
-                float3 c = road ? (pass == 0 ? PanoramaPasses.RoadCasing : PanoramaPasses.RoadInk) : pass == 0 ? PanoramaPasses.TrailHalo : PanoramaPasses.TrailInk(group[0].Class);
+                float3 c = pass == 0 ? PanoramaPasses.TrailHalo : PanoramaPasses.TrailInk(group[0].Class);
                 PanoramaRules.InkBlend(ref img, ref mask, Width, h, box, c);
             }
         }
@@ -425,7 +438,7 @@ namespace PanoramaBatch
                 p[i * Stride + 1] *= ss;
                 p[i * Stride + 3] *= ss;
             }
-            return new Ink { Name = l.Name, Class = l.Class, Dashed = l.Dashed, P = p };
+            return new Ink { Name = l.Name, Class = l.Class, Dashed = l.Dashed, Kind = l.Kind, P = p };
         }
 
         /// <summary>The stretch resampled every 1 px of arc.</summary>

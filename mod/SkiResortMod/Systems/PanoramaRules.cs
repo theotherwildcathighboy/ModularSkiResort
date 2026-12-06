@@ -1302,6 +1302,14 @@ namespace SkiResortMod.Systems
         public static void InkCover<TL, TM>(ref TM mask, int w, int h, ref TL line, int at, int n, float a0, float a1, float addPx,
             float dashOn, float dashPeriod, ref int4 box)
             where TL : struct, TrailMapRules.IFloatGrid
+            where TM : struct, TrailMapRules.IFloatGrid =>
+            InkCoverScaled(ref mask, w, h, ref line, at, n, a0, a1, 1f, addPx, dashOn, dashPeriod, ref box);
+
+        /// <summary>T356: InkCover with every point's width times <paramref name="mulW"/> before <paramref name="addPx"/> (a road ribbon's
+        /// narrower small road and its center line).</summary>
+        public static void InkCoverScaled<TL, TM>(ref TM mask, int w, int h, ref TL line, int at, int n, float a0, float a1, float mulW, float addPx,
+            float dashOn, float dashPeriod, ref int4 box)
+            where TL : struct, TrailMapRules.IFloatGrid
             where TM : struct, TrailMapRules.IFloatGrid
         {
             float run = 0f;
@@ -1313,7 +1321,7 @@ namespace SkiResortMod.Systems
                 float len = math.distance(a, b);
                 if (ka >= 0f && kb >= 0f)
                     InkSegment(ref mask, w, h, a, b, len, math.lerp(a0, a1, ka), math.lerp(a0, a1, kb),
-                        line.Get(o + 3) + addPx, line.Get(o + InkStride + 3) + addPx, run, dashOn, dashPeriod, ref box);
+                        line.Get(o + 3) * mulW + addPx, line.Get(o + InkStride + 3) * mulW + addPx, run, dashOn, dashPeriod, ref box);
                 run += len;
             }
         }

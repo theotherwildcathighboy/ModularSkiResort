@@ -75,6 +75,8 @@ namespace SkiResortMod.Systems
         /// <summary>T352d: a named road (index PanoramaRoads.LineIndex: name x 4 + road kind; flags: visible) and a painted building's screen box
         /// (index the building, four corners, flags: visible). The poster and the panel set road names on LineRoad and keep callouts off LineBox.</summary>
         public const int LineRoad = 2, LineBox = 3;
+        /// <summary>T356 fix round: a painted lot's LineBox index (negative; a building box's index is its building's, 0 and up).</summary>
+        public static int LotBoxIndex(int place) => -1 - place;
         /// <summary>Spot kinds (OvSpots records; bindings.ts): the summit, the base; T353a: a secondary peak (height only), the lowest trail point (height only).</summary>
         public const int SpotSummit = 0, SpotBase = 1, SpotPeak = 2, SpotLow = 3;
         /// <summary>The poster keeps this many string slots for secondary peaks (their height texts follow the summit and base texts).</summary>
@@ -97,9 +99,10 @@ namespace SkiResortMod.Systems
 
         // ---- T344 (P3a): the major roads near the base -----------------------------------------------------------------------------------
 
-        /// <summary>A road the snapshot keeps: speed limit at least RoadMajorMps (m/s; 55 km/h: medium roads and up) or highway rules;
-        /// its curve sampled every RoadStepM (m), at most RoadMaxSamples per edge and RoadMaxFloats in all.</summary>
-        public const float RoadMajorMps = 15.2f, RoadStepM = 12f;
+        /// <summary>A road edge's curve is sampled every RoadStepM (m), at most RoadMaxSamples per edge and RoadMaxFloats in all. T356: the
+        /// road's kind is PanoramaRoads.KindOf (highway rules, else the speed band PanoramaRoads.MajorMps; the old 15.2 m/s rule made every
+        /// alley a major road: test slot 7).</summary>
+        public const float RoadStepM = 12f;
         public const int RoadMaxSamples = 48, RoadMaxFloats = 60000;
         /// <summary>T352d: a named road's overlay line holds at most RoadOverlayMaxPts points; a point under RoadLabelFade of the ink (the
         /// distance fade) carries no name. At most BoxMax building boxes go to the overlay.</summary>
@@ -109,10 +112,54 @@ namespace SkiResortMod.Systems
         /// under the ground is a tunnel; width the projected road width x RoadPxPerM within RoadMinPx..RoadMaxPx (+ RoadHighwayPx for a
         /// highway), at 1024 px wide.</summary>
         public const float RoadTunnelM = 3f;
-        public const float RoadPxPerM = 0.35f, RoadMinPx = 1.5f, RoadMaxPx = 2.8f, RoadHighwayPx = 0.8f;
-        public const float RoadAlpha = 0.78f, RoadCasingAlpha = 0.5f;
-        /// <summary>Road ink (a muted warm gray, quieter than any trail color) and its light casing.</summary>
-        public static readonly float3 RoadInk = new float3(118f, 108f, 100f), RoadCasing = new float3(246f, 244f, 240f);
+        public const float RoadPxPerM = 0.35f, RoadMinPx = 1.5f, RoadMaxPx = 2.8f, RoadHighwayPx = 2f;
+        /// <summary>T356 road ribbons (T352-DESIGN 5.3, StrokeRoads): one ribbon per road in three strokes over all roads. A light casing
+        /// RoadCasingKl x kl px wider than the surface (not under a small road: it reads cleaner bare), the warm gray surface (a small road
+        /// RoadSmallShare as wide and RoadSmallAlpha strong), and on a highway a pale center line RoadCenterShare of the surface's width.</summary>
+        public const float RoadAlpha = 0.9f, RoadCasingAlpha = 0.85f, RoadSmallAlpha = 0.72f, RoadCenterAlpha = 0.55f;
+        public const float RoadCasingKl = 2.2f, RoadSmallShare = 0.7f, RoadCenterShare = 0.2f;
+        /// <summary>Road surface (a warm gray, unsaturated: never a trail's color, PB-ribbon), its light casing and the highway's pale center line.</summary>
+        public static readonly float3 RoadInk = new float3(138f, 126f, 112f), RoadCasing = new float3(248f, 244f, 235f),
+            RoadCenter = new float3(250f, 243f, 222f);
+        /// <summary>T356 fix round (H2c, M5): a free road end (PanoramaRoads.EndFlags) tapers out over RoadTaperKl x kl px (alpha and width),
+        /// never a round cap in the snow. M4: no tree stands on a ribbon or a lot: the corridor is the casing plus RoadKeepKl x kl px.</summary>
+        public const float RoadTaperKl = 16f, RoadKeepKl = 1.5f, RoadTaperMinW = 0.35f;
+
+        /// <summary>T356 fix round (M5): tapers an inked line's free ends (<paramref name="at"/>: its first point, <paramref name="n"/> points of
+        /// InkStride): within <paramref name="lenPx"/> of a free end the fade k (the alpha) falls to 0 and the width to RoadTaperMinW of itself.</summary>
+        public static void TaperEnds<TL>(ref TL line, int at, int n, bool startFree, bool endFree, float lenPx) where TL : struct, IFloats
+        {
+            if (n < 2 || !(lenPx > 0f))
+                return;
+            for (int e = 0; e < 2; e++)
+            {
+                if (e == 0 ? !startFree : !endFree)
+                    continue;
+                float run = 0f;
+                for (int k = 0; k < n && run < lenPx; k++)
+                {
+                    int i = e == 0 ? k : n - 1 - k, o = at + i * PanoramaRules.InkStride;
+                    if (k > 0)
+                    {
+                        int p = at + (e == 0 ? i - 1 : i + 1) * PanoramaRules.InkStride;
+                        run += math.distance(new float2(line.Get(o), line.Get(o + 1)), new float2(line.Get(p), line.Get(p + 1)));
+                    }
+                    float t = math.smoothstep(0f, 1f, math.saturate(run / lenPx));
+                    if (line.Get(o + 2) >= 0f)
+                        line.Set(o + 2, line.Get(o + 2) * t);
+                    line.Set(o + 3, line.Get(o + 3) * (RoadTaperMinW + (1f - RoadTaperMinW) * t));
+                }
+            }
+        }
+
+        /// <summary>T356 fix round (M4): the road corridor into the mask (alpha 1, not blended): every ribbon's casing plus RoadKeepKl x kl px.
+        /// The tree strokes skip a tree whose foot stands on it.</summary>
+        public static void RoadCorridor<TM, TL>(ref TM mask, int w, int h, ref TL line, float kl) where TM : struct, TrailMapRules.IFloatGrid where TL : struct, IFloats
+        {
+            int4 box = PanoramaRules.InkBoxEmpty;
+            for (int at = 0; at + 1 < line.Count; at += 2 + PanoramaRules.InkStride * (int)line.Get(at + 1))
+                PanoramaRules.InkCoverScaled(ref mask, w, h, ref line, at + 2, (int)line.Get(at + 1), 1f, 1f, 1f, (RoadCasingKl + RoadKeepKl) * kl, 0f, 0f, ref box);
+        }
 
         // ---- T344 (P3a): smooth trail lines ---------------------------------------------------------------------------------------------
 
@@ -628,6 +675,217 @@ namespace SkiResortMod.Systems
             }
             return m;
         }
+
+        /// <summary>T356 (T352-DESIGN 5.3): the road ribbons. <paramref name="line"/> holds the roads' inked lines (InkRoads records: a head
+        /// float, the count, then count x InkStride), <paramref name="kinds"/> one PanoramaRoads kind per record in the same order. Three strokes
+        /// over all roads, each blended once (no beads where roads meet): the light casings (a small road has none), the warm gray surfaces (a
+        /// small road narrower and lighter), the highways' pale center lines. The mask is all zero before and after (InkBlend).</summary>
+        public static void StrokeRoads<TC, TM, TL, TK>(ref TC img, ref TM mask, int w, int h, ref TL line, ref TK kinds, float kl)
+            where TC : struct, PanoramaRules.IColorBuffer
+            where TM : struct, TrailMapRules.IFloatGrid
+            where TL : struct, IFloats
+            where TK : struct, IFloats
+        {
+            for (int pass = 0; pass < 3; pass++)
+            {
+                int4 box = PanoramaRules.InkBoxEmpty;
+                int r = 0;
+                for (int at = 0; at + 1 < line.Count; at += 2 + PanoramaRules.InkStride * (int)line.Get(at + 1), r++)
+                {
+                    int kind = r < kinds.Count ? (int)kinds.Get(r) : PanoramaRoads.KindMajor;
+                    bool small = kind == PanoramaRoads.KindSmall, highway = kind == PanoramaRoads.KindHighway;
+                    if (pass == 0 && small || pass == 2 && !highway)
+                        continue;
+                    float a = pass == 0 ? RoadCasingAlpha : pass == 2 ? RoadCenterAlpha : small ? RoadSmallAlpha : RoadAlpha;
+                    float mul = pass == 2 ? RoadCenterShare : pass == 1 && small ? RoadSmallShare : 1f;
+                    PanoramaRules.InkCoverScaled(ref mask, w, h, ref line, at + 2, (int)line.Get(at + 1), 0f, a, mul, pass == 0 ? RoadCasingKl * kl : 0f,
+                        0f, 0f, ref box);
+                }
+                PanoramaRules.InkBlend(ref img, ref mask, w, h, box, pass == 0 ? RoadCasing : pass == 1 ? RoadInk : RoadCenter);
+            }
+        }
+
+        // ---- T356: painted parking lots -----------------------------------------------------------------------------------------------------
+
+        /// <summary>T356: a lot's paved patch (a pale gray a little darker than the snow, so it reads as paving, not as a trail), its edge line
+        /// (RoadInk), the stall ticks (RoadInk) and their alphas. A few schematic ticks: every stall, or every k-th one (k up to LotTickStrideMax),
+        /// the first that stands LotTickMinKl x kl px apart on the picture (a stall is about 2 px wide on the Corwen poster); none when even every
+        /// LotTickStrideMax-th stall stands closer (the panel shows the patch alone).</summary>
+        public static readonly float3 LotPave = new float3(170f, 162f, 150f);
+        public const float LotPaveAlpha = 0.95f, LotEdgeAlpha = 0.9f, LotTickAlpha = 0.8f, LotEdgeKl = 0.6f, LotTickKl = 0.45f, LotTickMinKl = 2.2f;
+        /// <summary>T356 fix round (M1): a painted lot is at least LotMinPxKl x kl px long and LotMinWPxKl x kl px wide on the picture (60 x 38 px
+        /// on the 4096 poster: the patch shows around its P badge, 1.4 sides), grown away from its road when the spaces make it smaller.</summary>
+        public const float LotMinPxKl = 24f, LotMinWPxKl = 15f;
+        /// <summary>The patch is drawn as LotCells x LotCells terrain-following quads (one mask, one blend: no seams).</summary>
+        public const int LotCells = 4, LotTickStrideMax = 4;
+
+        /// <summary>T356 fix round (M1): the lot grown to LotMinPxKl x LotMinWPxKl (x kl px) on the picture, away from its road (the edge on the
+        /// road side stays).</summary>
+        public static PanoramaRoads.Lot LotSized<TT, TH>(ref TT ftab, ref TT ctab, ref TH field, in PanoramaRules.View v, PanoramaRoads.Lot lot, float kl)
+            where TT : struct, TrailMapRules.IFloatGrid
+            where TH : struct, PanoramaRules.IHeightField
+        {
+            float g = field.Height(lot.C.x, lot.C.y);
+            float2 n = new float2(-lot.U.y, lot.U.x);
+            float2 c0 = PanoramaRules.Project(ref ftab, ref ctab, v, lot.C.x, lot.C.y, g).xy;
+            float2 cu = PanoramaRules.Project(ref ftab, ref ctab, v, lot.C.x + lot.U.x, lot.C.y + lot.U.y, g).xy;
+            float2 cn = PanoramaRules.Project(ref ftab, ref ctab, v, lot.C.x + n.x, lot.C.y + n.y, g).xy;
+            float pu = math.distance(c0, cu), pn = math.distance(c0, cn);
+            float l = pu > 1e-4f ? LotMinPxKl * kl / (2f * pu) : 0f, wd = pn > 1e-4f ? LotMinWPxKl * kl / (2f * pn) : 0f;
+            l = math.min(l, lot.HalfL * 4f);
+            wd = math.min(wd, lot.HalfW * 4f);
+            if (lot.HalfL < l)
+                lot.HalfL = l;
+            if (lot.HalfW < wd)
+            {
+                float2 away = lot.HasLink != 0 ? math.normalizesafe(lot.C - lot.Edge) : n;
+                lot.C += away * (wd - lot.HalfW);
+                lot.HalfW = wd;
+            }
+            return lot;
+        }
+
+        /// <summary>T356 fix round (M4): the lot's patch and link into the mask at full alpha, not blended (the tree corridor).</summary>
+        public static void LotCover<TM, TT, TH>(ref TM mask, ref TT ftab, ref TT ctab, ref TH field, in PanoramaRules.View v, in PanoramaRoads.Lot lot)
+            where TM : struct, TrailMapRules.IFloatGrid
+            where TT : struct, TrailMapRules.IFloatGrid
+            where TH : struct, PanoramaRules.IHeightField
+        {
+            int4 box = PanoramaRules.InkBoxEmpty;
+            float2 u = lot.U, n = new float2(-lot.U.y, lot.U.x);
+            MaskQuad(ref mask, v.Width, v.Height, ref ftab, ref ctab, ref field, v, lot.C - u * lot.HalfL - n * lot.HalfW, lot.C + u * lot.HalfL - n * lot.HalfW,
+                lot.C + u * lot.HalfL + n * lot.HalfW, lot.C - u * lot.HalfL + n * lot.HalfW, 1f, ref box);
+        }
+
+        /// <summary>T356: one lot (PanoramaRoads.LotBox) into the picture: the patch and its link to the road into the mask, blended once in
+        /// LotPave; then the edge line and the stall ticks (along both long sides, LotStallM deep, LotStallPitchM apart). T356 fix round (M1):
+        /// a lightened road surface with the road's pale casing as its edge and pale ticks. Every point
+        /// stands on the terrain (<paramref name="field"/>). <paramref name="fade"/> is the road fade at the lot (PanoramaRoads.FadeK); the caller
+        /// skips a lot whose center is hidden. <paramref name="scratch"/> holds one inked edge (5 x InkStride floats).</summary>
+        public static void PaintLot<TC, TM, TT, TH, TS>(ref TC img, ref TM mask, ref TT ftab, ref TT ctab, ref TH field, in PanoramaRules.View v,
+            in PanoramaRoads.Lot lot, float fade, float kl, ref TS scratch)
+            where TC : struct, PanoramaRules.IColorBuffer
+            where TM : struct, TrailMapRules.IFloatGrid
+            where TT : struct, TrailMapRules.IFloatGrid
+            where TH : struct, PanoramaRules.IHeightField
+            where TS : struct, IFloats
+        {
+            if (!(fade > 0.02f))
+                return;
+            int w = v.Width, h = v.Height;
+            float2 u = lot.U, n = new float2(-lot.U.y, lot.U.x);
+            int4 box = PanoramaRules.InkBoxEmpty;
+            for (int i = 0; i < LotCells; i++)
+                for (int j = 0; j < LotCells; j++)
+                {
+                    float s0 = -1f + 2f * i / LotCells, s1 = -1f + 2f * (i + 1) / LotCells, t0 = -1f + 2f * j / LotCells, t1 = -1f + 2f * (j + 1) / LotCells;
+                    MaskQuad(ref mask, w, h, ref ftab, ref ctab, ref field, v,
+                        lot.C + u * (lot.HalfL * s0) + n * (lot.HalfW * t0), lot.C + u * (lot.HalfL * s1) + n * (lot.HalfW * t0),
+                        lot.C + u * (lot.HalfL * s1) + n * (lot.HalfW * t1), lot.C + u * (lot.HalfL * s0) + n * (lot.HalfW * t1), LotPaveAlpha * fade, ref box);
+                }
+            if (lot.HasLink != 0)
+            {
+                float2 d = lot.Join - lot.Edge;
+                float len = math.length(d);
+                if (len > 0.5f)
+                {
+                    float2 dn = new float2(-d.y, d.x) / len * (0.5f * PanoramaRoads.LotLinkM);
+                    MaskQuad(ref mask, w, h, ref ftab, ref ctab, ref field, v, lot.Edge - dn, lot.Join - dn, lot.Join + dn, lot.Edge + dn, LotPaveAlpha * fade, ref box);
+                }
+            }
+            PanoramaRules.InkBlend(ref img, ref mask, w, h, box, LotPave);
+            // the edge: one closed inked line (corners and edge middles on the terrain)
+            box = PanoramaRules.InkBoxEmpty;
+            scratch.Clear();
+            for (int k = 0; k <= 8; k++)
+            {
+                int c = k % 8;
+                float2 q = c < 2 ? new float2(c == 0 ? -1f : 0f, -1f) : c < 4 ? new float2(1f, c == 2 ? -1f : 0f) : c < 6 ? new float2(c == 4 ? 1f : 0f, 1f) : new float2(-1f, c == 6 ? 1f : 0f);
+                float2 p = lot.C + u * (lot.HalfL * q.x) + n * (lot.HalfW * q.y);
+                float3 s = PanoramaRules.Project(ref ftab, ref ctab, v, p.x, p.y, field.Height(p.x, p.y) + 0.3f);
+                scratch.Add(s.x);
+                scratch.Add(s.y);
+                scratch.Add(1f);
+                scratch.Add(LotEdgeKl * kl);
+            }
+            PanoramaRules.InkCover(ref mask, w, h, ref scratch, 0, 9, 0f, LotEdgeAlpha * fade, 0f, 0f, 0f, ref box);
+            // the stall ticks: only where the stalls stand far enough apart on the picture
+            float3 a0 = PanoramaRules.Project(ref ftab, ref ctab, v, lot.C.x - u.x * PanoramaRoads.LotStallPitchM * 0.5f, lot.C.y - u.y * PanoramaRoads.LotStallPitchM * 0.5f, field.Height(lot.C.x, lot.C.y));
+            float3 a1 = PanoramaRules.Project(ref ftab, ref ctab, v, lot.C.x + u.x * PanoramaRoads.LotStallPitchM * 0.5f, lot.C.y + u.y * PanoramaRoads.LotStallPitchM * 0.5f, field.Height(lot.C.x, lot.C.y));
+            float stallPx = math.distance(a0.xy, a1.xy);
+            int stride = stallPx > 0f ? (int)math.ceil(LotTickMinKl * kl / stallPx) : 0;
+            if (stride > LotTickStrideMax)
+                stride = 0;
+            if (stride > 0 && lot.HalfW * 2f >= PanoramaRoads.LotStallM * 1.5f)
+            {
+                float pitch = stride * PanoramaRoads.LotStallPitchM;
+                int ticks = math.min(PanoramaRoads.LotTickMax, (int)math.floor(2f * lot.HalfL / pitch) - 1);
+                for (int side = -1; side <= 1; side += 2)
+                    for (int k = 1; k <= ticks; k++)
+                    {
+                        float along = -lot.HalfL + k * pitch;
+                        float2 pa = lot.C + u * along + n * (side * lot.HalfW), pb = lot.C + u * along + n * (side * (lot.HalfW - PanoramaRoads.LotStallM));
+                        float3 sa = PanoramaRules.Project(ref ftab, ref ctab, v, pa.x, pa.y, field.Height(pa.x, pa.y) + 0.3f);
+                        float3 sb = PanoramaRules.Project(ref ftab, ref ctab, v, pb.x, pb.y, field.Height(pb.x, pb.y) + 0.3f);
+                        scratch.Clear();
+                        scratch.Add(sa.x); scratch.Add(sa.y); scratch.Add(1f); scratch.Add(LotTickKl * kl);
+                        scratch.Add(sb.x); scratch.Add(sb.y); scratch.Add(1f); scratch.Add(LotTickKl * kl);
+                        PanoramaRules.InkCover(ref mask, w, h, ref scratch, 0, 2, 0f, LotTickAlpha * fade, 0f, 0f, 0f, ref box);
+                    }
+            }
+            PanoramaRules.InkBlend(ref img, ref mask, w, h, box, RoadCasing);
+        }
+
+        /// <summary>T356: one terrain quad (plan corners in order) into the mask: 4x supersampled coverage x alpha, the max per pixel.</summary>
+        private static void MaskQuad<TM, TT, TH>(ref TM mask, int w, int h, ref TT ftab, ref TT ctab, ref TH field, in PanoramaRules.View v,
+            float2 a, float2 b, float2 c, float2 d, float alpha, ref int4 box)
+            where TM : struct, TrailMapRules.IFloatGrid
+            where TT : struct, TrailMapRules.IFloatGrid
+            where TH : struct, PanoramaRules.IHeightField
+        {
+            float2 sa = PanoramaRules.Project(ref ftab, ref ctab, v, a.x, a.y, field.Height(a.x, a.y) + 0.2f).xy;
+            float2 sb = PanoramaRules.Project(ref ftab, ref ctab, v, b.x, b.y, field.Height(b.x, b.y) + 0.2f).xy;
+            float2 sc = PanoramaRules.Project(ref ftab, ref ctab, v, c.x, c.y, field.Height(c.x, c.y) + 0.2f).xy;
+            float2 sd = PanoramaRules.Project(ref ftab, ref ctab, v, d.x, d.y, field.Height(d.x, d.y) + 0.2f).xy;
+            float2 lo = math.min(math.min(sa, sb), math.min(sc, sd)), hi = math.max(math.max(sa, sb), math.max(sc, sd));
+            int x0 = math.max(0, (int)math.floor(lo.x)), x1 = math.min(w - 1, (int)math.ceil(hi.x));
+            int y0 = math.max(0, (int)math.floor(lo.y)), y1 = math.min(h - 1, (int)math.ceil(hi.y));
+            if (x0 > x1 || y0 > y1 || (x1 - x0) * (y1 - y0) > w * h / 4)
+                return;   // off the picture, or a degenerate projection
+            bool touched = false;
+            for (int y = y0; y <= y1; y++)
+                for (int x = x0; x <= x1; x++)
+                {
+                    int hits = 0;
+                    for (int s = 0; s < 4; s++)
+                    {
+                        float2 p = new float2(x + 0.25f + 0.5f * (s & 1), y + 0.25f + 0.5f * (s >> 1));
+                        if (InQuad(p, sa, sb, sc, sd))
+                            hits++;
+                    }
+                    if (hits == 0)
+                        continue;
+                    float cov = alpha * hits * 0.25f;
+                    int i = y * w + x;
+                    if (cov > mask.Get(i))
+                        mask.Set(i, cov);
+                    touched = true;
+                }
+            if (touched)
+                box = new int4(math.min(box.x, x0), math.min(box.y, y0), math.max(box.z, x1), math.max(box.w, y1));
+        }
+
+        /// <summary>Is p inside the quad a b c d (either winding; a slightly bent quad as two triangles)?</summary>
+        private static bool InQuad(float2 p, float2 a, float2 b, float2 c, float2 d) => InTri(p, a, b, c) || InTri(p, a, c, d);
+
+        private static bool InTri(float2 p, float2 a, float2 b, float2 c)
+        {
+            float d1 = (p.x - b.x) * (a.y - b.y) - (a.x - b.x) * (p.y - b.y);
+            float d2 = (p.x - c.x) * (b.y - c.y) - (b.x - c.x) * (p.y - c.y);
+            float d3 = (p.x - a.x) * (c.y - a.y) - (c.x - a.x) * (p.y - a.y);
+            bool neg = d1 < 0f || d2 < 0f || d3 < 0f, pos = d1 > 0f || d2 > 0f || d3 > 0f;
+            return !(neg && pos);
+        }
     }
 
     // ---- records ---------------------------------------------------------------------------------------------------------------------
@@ -861,6 +1119,8 @@ namespace SkiResortMod.Systems
         public TF RoadPts, RoadAggs;
         // T353b: the places (PanoramaPlaces: world records in, PlaceStride; overlay records out, OvStride, one per world record)
         public TF Places, OvPlaces;
+        /// <summary>T356 fix round (M4): 1 while GPx holds the road corridor (Roads sets it, Strokes reads and clears it in the same step).</summary>
+        public int RoadKeepOn;
 
         // ==== scene preparation (Prepared.Build) ============================================================================================
 
@@ -2500,14 +2760,60 @@ namespace SkiResortMod.Systems
             // joints, none where two edges meet at a node or cross
             InkRoads(st);
             InkMaskClear(w * h);
-            for (int pass = 0; pass < 2; pass++)
+            // T356: the parking lots first (their links run under the roads' casings), then the ribbons
+            Lots(st, kl);
+            Scratch.Clear();
+            for (int at = 0; at + 1 < Line.Count; at += 2 + PanoramaRules.InkStride * (int)Line.Get(at + 1))
+                Scratch.Add(RoadPts.Get((int)Line.Get(at) + 2));
+            PanoramaPasses.StrokeRoads(ref Img, ref GPx, w, h, ref Line, ref Scratch, kl);
+            // T356 fix round (M4): the corridor of the ribbons and the lots stays in GPx for the tree strokes (Strokes clears it)
+            PanoramaPasses.RoadCorridor(ref GPx, w, h, ref Line, kl);
+            for (int i = 0; i + PanoramaPlaces.PlaceStride <= Places.Count; i += PanoramaPlaces.PlaceStride)
+                if (LotPainted(i, v, kl, out PanoramaRoads.Lot lot, out _))
+                    PanoramaPasses.LotCover(ref GPx, ref FTab, ref CTab, ref F, v, lot);
+            RoadKeepOn = 1;
+        }
+
+        /// <summary>T356 fix round: is the parking place at <paramref name="i"/> (Places offset) painted, and its patch (PanoramaRoads.LotBox, grown
+        /// to its least picture size) and road fade? Not when its center is hidden, when it or its point lies under a painted building (M3: a
+        /// building's own lot; the roof would cover it), or when it fades out. Lots, the corridor and the overlay ask the same.</summary>
+        private bool LotPainted(int i, in PanoramaRules.View v, float kl, out PanoramaRoads.Lot lot, out float fade)
+        {
+            lot = default;
+            fade = 0f;
+            if ((int)Places.Get(i) != PanoramaPlaces.KindParking)
+                return false;
+            float2 p = new float2(Places.Get(i + 1), Places.Get(i + 2));
+            lot = PanoramaRoads.LotBox(p, (int)Places.Get(i + 4), ref RoadPts);
+            lot = PanoramaPasses.LotSized(ref FTab, ref CTab, ref F, v, lot, kl);
+            float3 s = PanoramaRules.Project(ref FTab, ref CTab, v, lot.C.x, lot.C.y, F.Height(lot.C.x, lot.C.y) + 0.3f);
+            if (!PointVisible(v, s))
+                return false;
+            for (int b = 0; b < Buildings.Count && b < BuildingK.Count; b++)
             {
-                int4 box = PanoramaRules.InkBoxEmpty;
-                for (int at = 0; at + 1 < Line.Count; at += 2 + PanoramaRules.InkStride * (int)Line.Get(at + 1))
-                    PanoramaRules.InkCover(ref GPx, w, h, ref Line, at + 2, (int)Line.Get(at + 1), 0f,
-                        pass == 0 ? PanoramaPasses.RoadCasingAlpha : PanoramaPasses.RoadAlpha, pass == 0 ? 2f * kl : 0f, 0f, 0f, ref box);
-                PanoramaRules.InkBlend(ref Img, ref GPx, w, h, box, pass == 0 ? PanoramaPasses.RoadCasing : PanoramaPasses.RoadInk);
+                PanoBuilding bi = Buildings.Get(b);
+                float k = BuildingK.Get(b);
+                if (PanoramaRoads.UnderRoof(p, bi.X, bi.Z, bi.W, bi.D, bi.AngleDeg, k) || PanoramaRoads.UnderRoof(lot.C, bi.X, bi.Z, bi.W, bi.D, bi.AngleDeg, k))
+                    return false;
             }
+            float best = float.MaxValue;
+            for (int k = 0; k < Lifts.Count; k++)
+                best = math.min(best, math.distancesq(Lifts.Get(k).Base, lot.C));
+            for (int k = 0; k < Buildings.Count; k++)
+                if (Buildings.Get(k).Lodge != 0)
+                    best = math.min(best, math.distancesq(new float2(Buildings.Get(k).X, Buildings.Get(k).Z), lot.C));
+            fade = PanoramaRoads.FadeK(best < float.MaxValue ? math.sqrt(best) : 1e9f);
+            return fade > 0.02f;
+        }
+
+        /// <summary>T356: every parking place record (Places, PanoramaPlaces.KindParking) as a paved patch (PanoramaRoads.LotBox, PaintLot),
+        /// when its center shows; faded with the roads (PanoramaRoads.FadeK from the nearest lift base or lodge). Uses Scratch.</summary>
+        private void Lots(in PanoramaState st, float kl)
+        {
+            PanoramaRules.View v = st.V;
+            for (int i = 0; i + PanoramaPlaces.PlaceStride <= Places.Count; i += PanoramaPlaces.PlaceStride)
+                if (LotPainted(i, v, kl, out PanoramaRoads.Lot lot, out float fade))
+                    PanoramaPasses.PaintLot(ref Img, ref GPx, ref FTab, ref CTab, ref F, v, lot, fade, kl, ref Scratch);
         }
 
         /// <summary>T352b: every road edge's inked line into Line (records: road record offset, count, then count x (x, y, k, width);
@@ -2534,7 +2840,10 @@ namespace SkiResortMod.Systems
                     Scratch.Add(Buildings.Get(i).Z);
                 }
             int anchorEnd = Scratch.Count;
-            for (int at = 0; at + PanoramaRoads.Head <= RoadPts.Count; at = PanoramaRoads.Next(ref RoadPts, at))
+            // T356 fix round (M5): each road's free ends (6 floats per record after the anchors)
+            PanoramaRoads.EndFlags(ref RoadPts, ref Scratch, anchorEnd);
+            int rec = 0;
+            for (int at = 0; at + PanoramaRoads.Head <= RoadPts.Count; at = PanoramaRoads.Next(ref RoadPts, at), rec++)
             {
                 int n = (int)RoadPts.Get(at);
                 float wm = RoadPts.Get(at + 1);
@@ -2564,6 +2873,8 @@ namespace SkiResortMod.Systems
                 Line.Add(at);
                 Line.Add(0f);
                 Line.Set(head + 1, PanoramaPasses.InkLine(ref Scratch, 0, n, ref Line, PanoramaPasses.InkStepKl * kl, PanoramaPasses.InkSigmaPx(kl)));
+                PanoramaPasses.TaperEnds(ref Line, head + 2, (int)Line.Get(head + 1), Scratch.Get(anchorEnd + 6 * rec + 4) > 0.5f,
+                    Scratch.Get(anchorEnd + 6 * rec + 5) > 0.5f, PanoramaPasses.RoadTaperKl * kl);
             }
         }
 
@@ -2599,7 +2910,14 @@ namespace SkiResortMod.Systems
                     continue;
                 if (s.y <= h && !PointVisible(v, s))
                     continue;
+                if (RoadKeepOn != 0 && s.x >= 0f && s.y >= 0f && s.x < w && s.y < h && GPx.Get((int)s.y * w + (int)s.x) > 0.5f)
+                    continue;   // T356 fix round (M4): no tree on a road ribbon or a lot
                 Items.Add(new PanoItem { D = s.z, Index = i, S = s });
+            }
+            if (RoadKeepOn != 0)
+            {
+                InkMaskClear(w * h);   // the corridor's only reader is the loop above
+                RoadKeepOn = 0;
             }
             for (int b = 0; b < Buildings.Count; b++)
             {
@@ -3257,7 +3575,8 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>T352d: every named road (PanoramaRoads.Named) as a LineRoad record: its plan points resampled every OverlayStepM (at most
-        /// RoadOverlayMaxPts, longer roads step wider), visible where the painting shows the road at a fade of RoadLabelFade or more.</summary>
+        /// RoadOverlayMaxPts, longer roads step wider), visible where the painting shows the road at a fade of RoadLabelFade or more; T356 fix
+        /// round: open (FlagOpen) where it is visible and the forest cover there is under 0.3, as a trail point.</summary>
         private void OverlayRoads(in PanoramaState st)
         {
             PanoramaRules.View v = st.V;
@@ -3287,10 +3606,11 @@ namespace SkiResortMod.Systems
                     float y = RoadPts.Get(at + PanoramaRoads.Head + 3 * i + 1), g = F.Height(q.x, q.y);
                     float3 s = PanoramaRules.Project(ref FTab, ref CTab, v, q.x, q.y, math.max(y, g) + 0.3f);
                     bool vis = y > g - PanoramaPasses.RoadTunnelM && PointVisible(v, s) && FadeAt(q) >= PanoramaPasses.RoadLabelFade;
+                    bool open = vis && CoverAt(st, q.x, q.y) < 0.3f;   // T356 fix round (M6): a tag needs a clear run (PanoramaRoads.ClearRun)
                     int2 m = MapUnits(v, s.xy);
                     OvLines.Add(m.x);
                     OvLines.Add(m.y);
-                    OvLines.Add(vis ? PanoramaPasses.FlagVisible : 0);
+                    OvLines.Add((vis ? PanoramaPasses.FlagVisible : 0) | (open ? PanoramaPasses.FlagOpen : 0));
                     count++;
                 }
                 OvLines.Set(head + 2, count);
@@ -3349,6 +3669,30 @@ namespace SkiResortMod.Systems
                 OvLines.Add(m0.x); OvLines.Add(m1.y); OvLines.Add(PanoramaPasses.FlagVisible);
                 boxes++;
             }
+            // T356 fix round (H3): each painted lot as a LineBox too (index -1 - its place's record number): badges and names keep off it, its
+            // own P / P$ badge sits on it (PosterPaint.PlaceBadges, trailMapRules placeBadges)
+            float kl = (1f + v.Width / 1024f) * 0.5f;
+            for (int i = 0; i + PanoramaPlaces.PlaceStride <= Places.Count; i += PanoramaPlaces.PlaceStride)
+            {
+                if (!LotPainted(i, v, kl, out PanoramaRoads.Lot lot, out _))
+                    continue;
+                float2 lo = new float2(float.MaxValue), hi = new float2(float.MinValue), n = new float2(-lot.U.y, lot.U.x);
+                for (int k = 0; k < 4; k++)
+                {
+                    float2 p = lot.C + lot.U * ((k & 1) != 0 ? lot.HalfL : -lot.HalfL) + n * ((k & 2) != 0 ? lot.HalfW : -lot.HalfW);
+                    float3 sp = PanoramaRules.Project(ref FTab, ref CTab, v, p.x, p.y, F.Height(p.x, p.y));
+                    lo = math.min(lo, sp.xy);
+                    hi = math.max(hi, sp.xy);
+                }
+                int2 m0 = MapUnits(v, lo), m1 = MapUnits(v, hi);
+                OvLines.Add(PanoramaPasses.LineBox);
+                OvLines.Add(PanoramaPasses.LotBoxIndex(i / PanoramaPlaces.PlaceStride));
+                OvLines.Add(4);
+                OvLines.Add(m0.x); OvLines.Add(m0.y); OvLines.Add(PanoramaPasses.FlagVisible);
+                OvLines.Add(m1.x); OvLines.Add(m0.y); OvLines.Add(PanoramaPasses.FlagVisible);
+                OvLines.Add(m1.x); OvLines.Add(m1.y); OvLines.Add(PanoramaPasses.FlagVisible);
+                OvLines.Add(m0.x); OvLines.Add(m1.y); OvLines.Add(PanoramaPasses.FlagVisible);
+            }
         }
 
         /// <summary>T353b: one overlay record per world place (PanoramaPlaces.OvStride: kind, x, y, facts, spaces, visible, baseDistM). A building's
@@ -3386,6 +3730,12 @@ namespace SkiResortMod.Systems
                 }
                 float3 roof = PanoramaRules.Project(ref FTab, ref CTab, v, p.x, p.y, g + lift);
                 bool vis = PointVisible(v, roof) || PointVisible(v, PanoramaRules.Project(ref FTab, ref CTab, v, p.x, p.y, g + 1f));
+                // T356 fix round (M2): a painted lot's anchor is its patch's center, so its P / P$ badge sits on the patch
+                if (LotPainted(at, v, (1f + v.Width / 1024f) * 0.5f, out PanoramaRoads.Lot lot, out _))
+                {
+                    roof = PanoramaRules.Project(ref FTab, ref CTab, v, lot.C.x, lot.C.y, F.Height(lot.C.x, lot.C.y));
+                    vis = true;
+                }
                 int2 u = MapUnits(v, roof.xy);
                 OvPlaces.Add(Places.Get(at));
                 OvPlaces.Add(u.x);

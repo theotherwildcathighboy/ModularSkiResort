@@ -55,7 +55,7 @@ import { BandMarker, LocText, Num, Tip, TipLines, cx, numArg } from "./parts";
 import { ToggleAct } from "./QuickRunsControls";
 import { currentResort, liftsOf, resortEntries, runsOf } from "./resortData";
 import {
-  MAP_COLOR, MARK_KEEP_U, PANO_BASE_CHARS, PANO_PEAK_CHARS, PANO_REM_PER_U, PANO_SUMMIT_CHARS, SPOT_FIRST_PRIO, SPOT_FAN_SPOTS, RELIEF_LOAD_MS, compassTurn, exportNote, MAP_SIDE_REM, frameFacts, LEGEND_EU_MARK_EXTRA_REM, legendRows, mapFrame, mapSideRem, mapStackParts, mapStatCols, mapSideBySide, mapSbsParts, mapSbsPlace, mapStackHeightCss, mapInitialX, mapInitialY, mapPanelHeightRem, MAP_PANEL_REM, MAP_PANEL_SBS_REM, xsFontRem, MAP_COL_INNER_REM, MAP_COL_STAT_COLS, panoCompassZone, panoLabels, dashPattern,
+  MAP_COLOR, MARK_KEEP_U, PANO_BASE_CHARS, PANO_PEAK_CHARS, PANO_REM_PER_U, PANO_ROAD_LARGE_PX, PANO_ROAD_NAMES, PANO_ROAD_NAMES_LARGE, PANO_SUMMIT_CHARS, SPOT_FIRST_PRIO, SPOT_FAN_SPOTS, RELIEF_LOAD_MS, compassTurn, exportNote, MAP_SIDE_REM, frameFacts, LEGEND_EU_MARK_EXTRA_REM, legendRows, mapFrame, mapSideRem, mapStackParts, mapStatCols, mapSideBySide, mapSbsParts, mapSbsPlace, mapStackHeightCss, mapInitialX, mapInitialY, mapPanelHeightRem, MAP_PANEL_REM, MAP_PANEL_SBS_REM, xsFontRem, MAP_COL_INNER_REM, MAP_COL_STAT_COLS, panoCompassZone, panoLabels, dashPattern,
   dashes, hollowWidths,
   isSpine, labelAnchor, labelLeadSpots, labelPriority, labelSpots, labelWidthU,
   loopLabelSpots, mapColorKey, placeLabels, pointsAttr, polyLength, reliefHas, reliefRect, reliefShown, SPOT_CHARS, labelLineU, scaleBar, shadeBase, shadeFill,
@@ -420,6 +420,11 @@ function screenWidthRem(): number {
   } catch { return 0; }
 }
 
+/** T356: how many road names the panel takes (PANO_ROAD_NAMES, PANO_ROAD_NAMES_LARGE from PANO_ROAD_LARGE_PX tall up). */
+function panoRoadCap(): number {
+  try { return window.innerHeight >= PANO_ROAD_LARGE_PX ? PANO_ROAD_NAMES_LARGE : PANO_ROAD_NAMES; } catch { return PANO_ROAD_NAMES; }
+}
+
 function screenRem(): number {
   try {
     const w = window.innerWidth, h = window.innerHeight;
@@ -601,10 +606,12 @@ export function TrailMapPanel(): JSX.Element | null {
   const panoSpots = overlay.spots;
   // the elevation text's width estimate: "Summit 2,345 m" and "Base 1,400 ft" in characters (a placeholder entry fills only in <LocText>)
   const summitChars = PANO_SUMMIT_CHARS, baseChars = PANO_BASE_CHARS;
+  // T356: the panel names the access road only, one more road from a 1440 px tall window up (2160)
+  const roadCap = panoRoadCap();
   const panoPlaced = useMemo(() => (panoOn
     ? panoLabels(panoLines, panoSpots.map((p) => ({ kind: p.kind, x: p.x, y: p.y, visible: p.visible, chars: p.kind === TRAIL_MAP_PANO_SPOT.Summit ? summitChars : p.kind === TRAIL_MAP_PANO_SPOT.Base ? baseChars : PANO_PEAK_CHARS })),
-      [panoCompassZone()], panoPlaces)
-    : []), [panoOn, panoLines, panoSpots, summitChars, baseChars, panoPlaces]);
+      [panoCompassZone()], panoPlaces, roadCap)
+    : []), [panoOn, panoLines, panoSpots, summitChars, baseChars, panoPlaces, roadCap]);
   // T353c: the badge rows the panorama placed, as BadgePlaced for the drawing (the leader starts at the row's place)
   const panoBadges = useMemo<BadgePlaced[]>(() => panoPlaced.filter((k) => k.kind === "badge" && !!k.icons).map((k) => ({
     i: k.i, ids: k.icons!, x: k.x, y: k.y, w: k.w, h: k.h, ax: k.ax ?? k.x, ay: k.ay ?? k.y, lead: k.lead ?? null })), [panoPlaced]);

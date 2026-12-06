@@ -336,8 +336,7 @@ namespace SkiResortMod.Systems
                     if (!Roads.HasComponent(e) || !Curves.TryGetComponent(e, out Game.Net.Curve curve) || !Prefabs.TryGetComponent(e, out PrefabRef pr)
                         || !RoadPrefabs.TryGetComponent(pr.m_Prefab, out RoadData rd))
                         continue;   // a node, a track, a path, a pipe
-                    bool highway = (rd.m_Flags & RoadFlags.UseHighwayRules) != 0;
-                    int kind = highway ? PanoramaRoads.KindHighway : rd.m_SpeedLimit >= PanoramaPasses.RoadMajorMps ? PanoramaRoads.KindMajor : PanoramaRoads.KindSmall;
+                    int kind = PanoramaRoads.KindOf((rd.m_Flags & RoadFlags.UseHighwayRules) != 0, rd.m_SpeedLimit);   // T356: the speed bands
                     if (kind == PanoramaRoads.KindSmall)
                     {
                         float reach = PanoramaRoads.AccessReachM;

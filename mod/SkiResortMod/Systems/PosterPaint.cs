@@ -78,6 +78,9 @@ namespace SkiResortMod.Systems
         public const int OutCount = 13, OutBaseFallback = 10, OutKeyMask = 11, OutDrawnMask = 12;
         /// <summary>r12 (slot 7 FAIL 2): the base row's last-resort rings around its anchor (after Pictos.Rings), each with a leader.</summary>
         public const int BaseFarRings = 10;
+        /// <summary>T356 fix round (critique open call 1): the access road's name straight and unboxed beside its road, when the road is too short
+        /// for the name along it (PlaceRoads, RoadPlain): the road lettering's face, size and ink.</summary>
+        public const int KindRoadPlain = 7;
         /// <summary>T353c (PT-23): an elevation label may cover a painted roof only in its very last pass.</summary>
         private bool m_SpotRoofOk;
         /// <summary>A name on a path: the largest turn of the line between two neighbor glyph spots and over the whole name (degrees), the
@@ -170,7 +173,11 @@ namespace SkiResortMod.Systems
             DrawRange(First(slot), Count(slot), weight, px, track, center, angle, ink, halo, haloAlpha);
 
         /// <summary>DrawString for code points first .. first + n - 1 of the text (one line of a wrapped name).</summary>
-        private void DrawRange(int first, int n, int weight, float px, float track, float2 center, float angle, float3 ink, float halo, float haloAlpha)
+        private void DrawRange(int first, int n, int weight, float px, float track, float2 center, float angle, float3 ink, float halo, float haloAlpha) =>
+            DrawRangeInk(first, n, weight, px, track, center, angle, ink, WhiteColor, halo, haloAlpha);
+
+        /// <summary>DrawRange with the halo in <paramref name="haloInk"/> (T356 fix round: the road lettering's warm halo).</summary>
+        private void DrawRangeInk(int first, int n, int weight, float px, float track, float2 center, float angle, float3 ink, float3 haloInk, float halo, float haloAlpha)
         {
             if (n <= 0)
                 return;
@@ -190,7 +197,7 @@ namespace SkiResortMod.Systems
             PosterText.Fill(ref Segs, ref Cov, lw, lh);
             if (halo > 0f)
                 PosterText.Halo(ref Cov, ref Hal, lw, lh, halo);
-            PosterText.Blit(ref Canvas, W, H, ref Cov, ref Hal, lw, lh, center, angle, ink, WhiteColor, halo > 0f ? haloAlpha : 0f);
+            PosterText.Blit(ref Canvas, W, H, ref Cov, ref Hal, lw, lh, center, angle, ink, haloInk, halo > 0f ? haloAlpha : 0f);
         }
 
         /// <summary>Fills the shape now in Segs (canvas px, inside the box x0..x1, y0..y1) with a color at an alpha.</summary>
@@ -722,9 +729,55 @@ namespace SkiResortMod.Systems
             {
                 if ((int)Lines.Get(at) != PanoramaPasses.LineBox || (int)Lines.Get(at + 2) < 4 || (LineFlags(at, 0) & PanoramaPasses.FlagVisible) == 0)
                     continue;
+                if (m_HasOwnLot && (int)Lines.Get(at + 1) == m_OwnLot)
+                    continue;   // T356 fix round (M2): a P / P$ row sits on its own lot
                 float2 a = LinePt(at, 0), b = LinePt(at, 2);
                 if (cx + w * 0.5f > math.min(a.x, b.x) && cx - w * 0.5f < math.max(a.x, b.x) && cy + h * 0.5f > math.min(a.y, b.y) && cy - h * 0.5f < math.max(a.y, b.y))
                     return true;
+            }
+            return false;
+        }
+
+        /// <summary>T356 fix round (H3, M2): the lot row being placed and its own painted lot (a LineBox index below 0, PanoramaPasses.LotBoxIndex):
+        /// every other row and every name keeps off a lot as off a roof; the lot's own P / P$ row may sit on it.</summary>
+        private int m_OwnLot;
+        private bool m_HasOwnLot;
+
+        /// <summary>T356 fix round (M2): the visible painted lot box (px) that holds point a; false when none does.</summary>
+        private bool LotAt(float2 a, out int index, out float4 box)
+        {
+            index = 0;
+            box = default;
+            for (int at = 0; at + 2 < Lines.Count; at += 3 + 3 * (int)Lines.Get(at + 2))
+            {
+                if ((int)Lines.Get(at) != PanoramaPasses.LineBox || (int)Lines.Get(at + 1) >= 0 || (int)Lines.Get(at + 2) < 4
+                    || (LineFlags(at, 0) & PanoramaPasses.FlagVisible) == 0)
+                    continue;
+                float2 p = LinePt(at, 0), q = LinePt(at, 2), lo = math.min(p, q), hi = math.max(p, q);
+                if (a.x >= lo.x && a.x <= hi.x && a.y >= lo.y && a.y <= hi.y)
+                {
+                    index = (int)Lines.Get(at + 1);
+                    box = new float4(lo, hi);
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>T356 fix round: does a flat box cross a visible road line (LineRoad) other than road <paramref name="except"/>? The access
+        /// road's plain label sits beside its road; a highway tag sits on its own road only, never on a junction with another.</summary>
+        private bool BoxOnRoads(float cx, float cy, float w, float h, int except = int.MinValue)
+        {
+            float2 c = new float2(cx, cy);
+            for (int at = 0; at + 2 < Lines.Count; at += 3 + 3 * (int)Lines.Get(at + 2))
+            {
+                if ((int)Lines.Get(at) != PanoramaPasses.LineRoad || (int)Lines.Get(at + 1) == except)
+                    continue;
+                int n = (int)Lines.Get(at + 2);
+                for (int i = 0; i + 1 < n; i++)
+                    if ((LineFlags(at, i) & PanoramaPasses.FlagVisible) != 0 && (LineFlags(at, i + 1) & PanoramaPasses.FlagVisible) != 0
+                        && SegmentInBox(LinePt(at, i) - c, LinePt(at, i + 1) - c, w * 0.5f, h * 0.5f))
+                        return true;
             }
             return false;
         }
@@ -1059,21 +1112,29 @@ namespace SkiResortMod.Systems
                     float4 own = BodyOf(a, lotRow), box = ClusterOf(a, own, lotRow, Pictos.MergeShare * s);
                     float2 body = new float2((own.x + own.z) * 0.5f, (own.y + own.w) * 0.5f);
                     bool done = false;
+                    // T356 fix round (M2): a lot row whose lot is painted sits on the patch's middle (the anchor), no leader
+                    m_HasOwnLot = lotRow && LotAt(a, out m_OwnLot, out _);
+                    if (m_HasOwnLot)
+                        done = TryPut(KindBadge, ri, a.x, a.y, size.x, size.y, 0f, n, true, mask);
                     for (int pass = 0; pass < 2 && !done; pass++)
                         for (int ring = 1; ring <= Pictos.Rings && !done; ring++)
                         {
                             float gap = s * (Pictos.OffsetShare + (ring - 1) * Pictos.RingShare), up = a.y - gap - size.y * 0.5f, side = s * 0.3f;
-                            for (int c = 0; c < 8 && !done; c++)
+                            for (int c = 0; c < 10 && !done; c++)
                             {
-                                // 0-4 around the anchor (above, above-left, above-right, left, right); 5-7 beside the place's painted cluster and under it
+                                // 0-4 around the anchor (above, above-left, above-right, left, right); 5-7 beside the place's painted cluster and under it;
+                                // T356 fix round: 8-9 beside the cluster at its middle (a tall cluster: the Corwen base lodge under its station)
                                 float cx = c == 0 || c == 7 ? a.x : c == 1 ? a.x - size.x * 0.5f - side : c == 2 ? a.x + size.x * 0.5f + side
-                                    : c == 3 ? a.x - gap - size.x * 0.5f : c == 4 ? a.x + gap + size.x * 0.5f : c == 5 ? box.x - gap - size.x * 0.5f : box.z + gap + size.x * 0.5f;
-                                float cy = c < 3 ? up : c < 5 ? a.y - size.y * 0.5f : c < 7 ? body.y : box.w + gap + size.y * 0.5f;
-                                done = TryBadgeAt(ri, a, body, box, cx, cy, size, n, mask, s, pass == 0);
+                                    : c == 3 ? a.x - gap - size.x * 0.5f : c == 4 ? a.x + gap + size.x * 0.5f : c == 5 || c == 8 ? box.x - gap - size.x * 0.5f : box.z + gap + size.x * 0.5f;
+                                float cy = c < 3 ? up : c < 5 ? a.y - size.y * 0.5f : c < 7 ? body.y : c == 7 ? box.w + gap + size.y * 0.5f : (box.y + box.w) * 0.5f;
+                                done = TryBadgeAt(ri, a, body, box, cx, cy, size, n, mask, s, pass == 0, Pictos.LeaderMaxShare * s);
                             }
                         }
+                    m_HasOwnLot = false;
                     // r12 (slot 7 FAIL 2): the base row moves before it drops: under, beside or over the base label (the area's base elevation,
-                    // PlaceSpots placed it first), then farther rings around its anchor; every such spot reads through its leader
+                    // PlaceSpots placed it first), then farther rings around its anchor; every such spot reads through its leader. r13 batch 4:
+                    // the fallback keeps T356's lot and roof obstacles (TryPut) but not its leader length cap (LeaderMaxShare): the far rings are
+                    // the base row's last resort before a drop
                     if (!done && !lot && (int)Rows.Get(o + 7) == Pictos.RankBase)
                     {
                         done = BaseFallback(ri, a, body, box, size, n, mask, s);
@@ -1100,8 +1161,8 @@ namespace SkiResortMod.Systems
 
         /// <summary>One badge row spot (PlaceBadges' rule): on the first pass only a spot with no visible line between the row and its place's
         /// body; a row with a line between, or farther than Pictos.LeaderShare sides from the cluster, takes a leader that crosses no name and at
-        /// most LeaderMaxCross trail lines.</summary>
-        private bool TryBadgeAt(int ri, float2 a, float2 body, float4 box, float cx, float cy, float2 size, int n, int mask, float s, bool sideOnly)
+        /// most LeaderMaxCross trail lines and is at most <paramref name="maxLead"/> px long.</summary>
+        private bool TryBadgeAt(int ri, float2 a, float2 body, float4 box, float cx, float cy, float2 size, int n, int mask, float s, bool sideOnly, float maxLead = float.MaxValue)
         {
             float2 e = new float2(math.clamp(a.x, cx - size.x * 0.5f, cx + size.x * 0.5f), math.clamp(a.y, cy - size.y * 0.5f, cy + size.y * 0.5f));
             float2 eb = new float2(math.clamp(body.x, cx - size.x * 0.5f, cx + size.x * 0.5f), math.clamp(body.y, cy - size.y * 0.5f, cy + size.y * 0.5f));
@@ -1110,8 +1171,8 @@ namespace SkiResortMod.Systems
                 return false;   // PB-side: the first pass keeps the row on its place's side of every line
             float2 near = new float2(math.clamp(e.x, box.x, box.z), math.clamp(e.y, box.y, box.w));
             bool lead = math.distance(near, e) > Pictos.LeaderShare * s || across;   // across: a line between the row and its place's body
-            if (lead && (!LeaderOk(-1, a, e) || VisibleCrossings(a, e) > LeaderMaxCross))
-                return false;
+            if (lead && (!LeaderOk(-1, a, e) || VisibleCrossings(a, e) > LeaderMaxCross || math.distance(a, e) > maxLead))
+                return false;   // T356 fix round: the ring spots cap a leader at Pictos.LeaderMaxShare sides; the base fallback does not
             return TryPut(KindBadge, ri, cx, cy, size.x, size.y, 0f, n, true, mask, lead ? a.x : -1f, lead ? a.y : -1f);
         }
 
@@ -1187,8 +1248,8 @@ namespace SkiResortMod.Systems
             float best = float.MaxValue;
             for (int at = 0; at + 2 < Lines.Count; at += 3 + 3 * (int)Lines.Get(at + 2))
             {
-                if ((int)Lines.Get(at) != PanoramaPasses.LineBox || (int)Lines.Get(at + 2) < 4 || (LineFlags(at, 0) & PanoramaPasses.FlagVisible) == 0)
-                    continue;
+                if ((int)Lines.Get(at) != PanoramaPasses.LineBox || (int)Lines.Get(at + 1) < 0 || (int)Lines.Get(at + 2) < 4 || (LineFlags(at, 0) & PanoramaPasses.FlagVisible) == 0)
+                    continue;   // T356 fix round: a painted lot (index below 0) is no place's body
                 float2 p = LinePt(at, 0), q = LinePt(at, 2), lo = math.min(p, q), hi = math.max(p, q);
                 float dx = math.abs((lo.x + hi.x) * 0.5f - a.x);
                 if (a.x >= lo.x - 2f && a.x <= hi.x + 2f && a.y >= lo.y - 4f && a.y <= hi.y + 2f && dx < best)
@@ -1209,8 +1270,8 @@ namespace SkiResortMod.Systems
             float4 c = own;
             for (int at = 0; at + 2 < Lines.Count; at += 3 + 3 * (int)Lines.Get(at + 2))
             {
-                if ((int)Lines.Get(at) != PanoramaPasses.LineBox || (int)Lines.Get(at + 2) < 4 || (LineFlags(at, 0) & PanoramaPasses.FlagVisible) == 0)
-                    continue;
+                if ((int)Lines.Get(at) != PanoramaPasses.LineBox || (int)Lines.Get(at + 1) < 0 || (int)Lines.Get(at + 2) < 4 || (LineFlags(at, 0) & PanoramaPasses.FlagVisible) == 0)
+                    continue;   // T356 fix round: a painted lot is no part of a place's painted cluster
                 float2 p = LinePt(at, 0), q = LinePt(at, 2), lo = math.min(p, q), hi = math.max(p, q);
                 if (math.distance(math.clamp(a, lo, hi), a) <= radius)
                     c = new float4(math.min(c.xy, lo), math.max(c.zw, hi));
@@ -1409,7 +1470,8 @@ namespace SkiResortMod.Systems
                         float2 d = WalkDir(at, first, last, rev, lenW, t, smooth);
                         float2 p = WalkPt(at, first, last, rev, lenW, t) + new float2(-d.y, d.x) * o;
                         // off the names, the other lines and the village's roofs (LineBox)
-                        clear = Free(p.x, p.y, r) && !NearLines(p, r * 0.9f, kind == KindTrailPath ? at : -1) && !BoxOnBuildings(p.x, p.y, r * 1.6f, r * 1.6f);
+                        clear = Free(p.x, p.y, r) && !NearLines(p, r * 0.9f, kind == KindTrailPath ? at : -1) && !BoxOnBuildings(p.x, p.y, r * 1.6f, r * 1.6f)
+                            && !(kind == KindRoad && InCluster(p.x, p.y, r, r));   // T356: no road name in the base village but the access road's
                     }
                     if (clear && kind == KindTrailPath && lead > 0f)
                     {
@@ -1476,50 +1538,80 @@ namespace SkiResortMod.Systems
         /// <summary>The road lettering's tracking (em): the sketch's wide spacing for option C, a little for a hand face.</summary>
         private float RoadTrack => m_Faces.Hand.Ok != 0 ? 0.02f : PanoramaRoads.SketchTrackEm;
 
-        /// <summary>The road names, nearest road first (the overlay's order): a highway's name in a tag on the road, any other named road's
-        /// name along it. One name per road (the line index); a name no spot takes is dropped and counted (Out[5]).</summary>
+        /// <summary>T356: the road names, few (the painted map's rule, PanoramaRoads.NamesPoster): in PanoramaRoads.RankNames order (the access
+        /// road, then a highway, then the major roads, each class by its visible length), one access name, at most TagsMax highway tags, at most
+        /// NamesPoster - 1 names besides the access road's (an access name that finds no spot frees no slot). A highway's name in a tag on the
+        /// road (off the roofs), any other road's name along it. No name but the access road's touches the base village cluster (PanoramaRoads.BaseCluster). A tried road no spot takes is dropped and counted (Out[5]); a road
+        /// past a cap is not tried.</summary>
         private void PlaceRoads()
         {
-            int named = 0;
-            for (int at = 0; at + 2 < Lines.Count; at += 3 + 3 * (int)Lines.Get(at + 2))
+            m_HasCluster = BaseClusterPx(out m_Cluster);
+            PanoramaRoads.RankNames(ref Lines, W / (float)TrailMapRules.MapUnits, PaintH / (float)TrailMapRules.MapUnits, ref Order);
+            int placed = 0, tags = 0, access = 0, dropped = 0;
+            for (int k = 0; k + 1 < Order.Count && placed - access < PanoramaRoads.NamesPoster - 1; k += 2)
             {
-                if ((int)Lines.Get(at) != PanoramaPasses.LineRoad)
+                int index = (int)Order.Get(k), kind = PanoramaRoads.LineKind(index), slot = RoadSlot + PanoramaRoads.LineName(index);
+                if (kind == PanoramaRoads.KindHighway && tags >= PanoramaRoads.TagsMax || kind == PanoramaRoads.KindAccess && access >= 1)
                     continue;
-                int index = (int)Lines.Get(at + 1), slot = RoadSlot + PanoramaRoads.LineName(index);
-                if (Count(slot) == 0 || !AnyVisible(at))
+                if (Count(slot) == 0 || !(Order.Get(k + 1) > 0f))
                     continue;
-                if (FirstRoadRecord(index) == at)
-                    named++;
-                if (RoadPlaced(index))
+                m_RoadKind = kind;
+                bool ok = false;
+                for (int at = 0; at + 2 < Lines.Count && !ok; at += 3 + 3 * (int)Lines.Get(at + 2))
+                {
+                    if ((int)Lines.Get(at) != PanoramaPasses.LineRoad || (int)Lines.Get(at + 1) != index || !AnyVisible(at))
+                        continue;
+                    ok = kind == PanoramaRoads.KindHighway ? RoadTag(at, index, slot) : RoadAlong(at, index, slot);
+                }
+                // T356 fix round (open call 1): the access road too short for its name along it: the name straight beside the road
+                for (int at = 0; at + 2 < Lines.Count && !ok && kind == PanoramaRoads.KindAccess; at += 3 + 3 * (int)Lines.Get(at + 2))
+                {
+                    if ((int)Lines.Get(at) != PanoramaPasses.LineRoad || (int)Lines.Get(at + 1) != index || !AnyVisible(at))
+                        continue;
+                    ok = RoadPlain(at, index, slot);
+                }
+                if (!ok)
+                {
+                    dropped++;
                     continue;
-                if (PanoramaRoads.LineKind(index) == PanoramaRoads.KindHighway)
-                    RoadTag(at, index, slot);
-                else
-                    RoadAlong(at, index, slot);
+                }
+                placed++;
+                if (kind == PanoramaRoads.KindHighway)
+                    tags++;
+                if (kind == PanoramaRoads.KindAccess)
+                    access++;
             }
-            int placed = 0;
-            for (int k = 0; k + PlacedStride - 1 < Placed.Count; k += PlacedStride)
-                if ((int)Placed.Get(k) == KindRoad || (int)Placed.Get(k) == KindTag)
-                    placed++;
             Out.Set(4, placed);
-            Out.Set(5, math.max(0, named - placed));
+            Out.Set(5, dropped);
         }
 
-        private int FirstRoadRecord(int index)
+        /// <summary>T356: the base village cluster in px (PanoramaRoads.BaseCluster around the base spot); false without one.</summary>
+        private bool BaseClusterPx(out float4 box)
         {
-            for (int at = 0; at + 2 < Lines.Count; at += 3 + 3 * (int)Lines.Get(at + 2))
-                if ((int)Lines.Get(at) == PanoramaPasses.LineRoad && (int)Lines.Get(at + 1) == index && AnyVisible(at))
-                    return at;
-            return -1;
-        }
-
-        private bool RoadPlaced(int index)
-        {
-            for (int k = 0; k + PlacedStride - 1 < Placed.Count; k += PlacedStride)
-                if (((int)Placed.Get(k) == KindRoad || (int)Placed.Get(k) == KindTag) && (int)Placed.Get(k + 1) == index)
-                    return true;
+            box = default;
+            for (int i = 0; i + 4 < Spots.Count; i += 5)
+            {
+                if ((int)Spots.Get(i) != PanoramaPasses.SpotBase)
+                    continue;
+                if (!PanoramaRoads.BaseCluster(ref Lines, new float2(Spots.Get(i + 1), Spots.Get(i + 2)), out float4 u))
+                    return false;
+                float sx = W / (float)TrailMapRules.MapUnits, sy = PaintH / (float)TrailMapRules.MapUnits;
+                box = new float4(u.x * sx, u.y * sy, u.z * sx, u.w * sy);
+                return true;
+            }
             return false;
         }
+
+        /// <summary>T356: does a box of half extents (hw, hh) at (cx, cy) touch the base village cluster? Only a name of the road being placed
+        /// (m_RoadKind) other than the access road is kept off it.</summary>
+        private bool InCluster(float cx, float cy, float hw, float hh) =>
+            m_HasCluster && m_RoadKind != PanoramaRoads.KindAccess
+            && cx + hw > m_Cluster.x && cx - hw < m_Cluster.z && cy + hh > m_Cluster.y && cy - hh < m_Cluster.w;
+
+        /// <summary>T356: the base village cluster (px) and the kind of the road whose name is being placed.</summary>
+        private float4 m_Cluster;
+        private bool m_HasCluster;
+        private int m_RoadKind;
 
         private bool RoadAlong(int at, int index, int slot)
         {
@@ -1553,6 +1645,10 @@ namespace SkiResortMod.Systems
                     if (j < 0 || j >= n || (LineFlags(at, j) & PanoramaPasses.FlagVisible) == 0)
                         continue;
                     float2 p = LinePt(at, j);
+                    // T356: off the roofs and off the base village (slot 7: the Corwen base under the tags); T356 fix round (M6): on a clear run
+                    if (InCluster(p.x, p.y, w * 0.5f, h * 0.5f) || BoxOnBuildings(p.x, p.y, w, h) || PanoramaRoads.ClearRun(ref Lines, at, j) < PanoramaRoads.TagRunU
+                        || BoxOnRoads(p.x, p.y, w + h, h * 2f, index))   // a tag height clear of any other road (no tag at a junction)
+                        continue;
                     if (TryPut(KindTag, index, p.x, p.y, w, h, 0f, tw, true))
                         return true;
                 }
@@ -1560,6 +1656,50 @@ namespace SkiResortMod.Systems
         }
 
         private const float TagTrack = 0.03f;
+
+        /// <summary>T356 fix round (critique open call 1): the access road's name straight and unboxed beside a visible point of its road (the
+        /// middle first), on the side away from the base village (the cluster's middle, else the base spot) first, nearest the road first (up
+        /// to PlainRings name heights out), then the village side: off the roofs and the lots, the trail, lift and road lines, the badges and
+        /// every name.</summary>
+        private bool RoadPlain(int at, int index, int slot)
+        {
+            float tw = Width(slot, PosterText.WeightHand, L.RoadPx, RoadTrack);
+            float h = L.RoadPx * 1.25f, gap = L.RoadPx * 0.45f;
+            float2 village = m_HasCluster ? new float2(m_Cluster.x + m_Cluster.z, m_Cluster.y + m_Cluster.w) * 0.5f : BaseSpotPx();
+            int n = (int)Lines.Get(at + 2);
+            for (int side = 0; side < 2; side++)
+                for (int ring = 0; ring < PlainRings; ring++)
+                    for (int o = 0; o <= n; o++)
+                        for (int sgn = 0; sgn < 2; sgn++)
+                        {
+                            int j = (n - 1) / 2 + (sgn == 0 ? o / 2 : -(o / 2) - 1);
+                            if (j < 0 || j >= n || (LineFlags(at, j) & PanoramaPasses.FlagVisible) == 0)
+                                continue;
+                            float2 p = LinePt(at, j), d = math.normalizesafe(LinePt(at, math.min(n - 1, j + 1)) - LinePt(at, math.max(0, j - 1)));
+                            float2 nrm = new float2(-d.y, d.x);
+                            if ((math.dot(nrm, p - village) < 0f) == (side == 0))
+                                nrm = -nrm;
+                            float off = math.abs(nrm.x) * tw * 0.5f + math.abs(nrm.y) * h * 0.5f + gap + ring * h * 0.75f;
+                            float2 c = p + nrm * off;
+                            if (BoxOnBuildings(c.x, c.y, tw, h) || BoxOnLines(c.x, c.y, tw, h) || BoxOnRoads(c.x, c.y, tw, h) || BoxOnPlaced(c.x, c.y, tw, h))
+                                continue;
+                            if (TryPut(KindRoadPlain, index, c.x, c.y, tw, h, 0f, tw, true))
+                                return true;
+                        }
+            return false;
+        }
+
+        /// <summary>T356 fix round: how far out the access road's plain label may sit (rings of 0.75 name heights past the road's edge).</summary>
+        public const int PlainRings = 3;
+
+        /// <summary>The base spot (px), else the painting's middle.</summary>
+        private float2 BaseSpotPx()
+        {
+            for (int i = 0; i + 4 < Spots.Count; i += 5)
+                if ((int)Spots.Get(i) == PanoramaPasses.SpotBase)
+                    return new float2(Spots.Get(i + 1) * W / TrailMapRules.MapUnits, Spots.Get(i + 2) * PaintH / TrailMapRules.MapUnits);
+            return new float2(W, PaintH) * 0.5f;
+        }
 
         /// <summary>Sets a string glyph by glyph along a walk into Segs (canvas px): each glyph turned to the walk's direction at its middle, the
         /// text's middle line off px beside the line; <paramref name="jitter"/> 1 adds the sketch's turn and baseline shift (PanoramaRoads.Jitter).</summary>
@@ -1683,6 +1823,13 @@ namespace SkiResortMod.Systems
                 if (kind == KindBadge)
                 {
                     PaintBadgeRow(k);   // T353c
+                    continue;
+                }
+                if (kind == KindRoadPlain)
+                {
+                    // T356 fix round: the access road's plain name, the along-road lettering's face, size, ink and halo, straight
+                    DrawRangeInk(First(RoadSlot + PanoramaRoads.LineName(index)), Count(RoadSlot + PanoramaRoads.LineName(index)), PosterText.WeightHand, L.RoadPx, RoadTrack,
+                        c, 0f, PosterRules.RoadInk, PosterRules.RoadHalo, L.HaloPx * 0.85f, PosterRules.HaloAlpha);
                     continue;
                 }
                 if (kind == KindLift)
