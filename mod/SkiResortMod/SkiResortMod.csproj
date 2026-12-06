@@ -188,6 +188,13 @@
 		<None Include="Icons\*.svg;Icons\*.png" Link="SkiResortMod-icons\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
 	</ItemGroup>
 
+	<!-- T352d: the poster's hand-lettering face (PosterRules.HandFontFile, a static TrueType file) and its SIL OFL 1.1 license text, copied to
+	     $(OutDir)\Fonts and deployed with the DLL. The folder is empty until a face is chosen: the glob then matches nothing and the poster
+	     draws option C (the game's Overpass bold capitals with the sketch treatment). -->
+	<ItemGroup>
+		<None Include="Fonts\*.ttf;Fonts\OFL.txt" CopyToOutputDirectory="PreserveNewest" />
+	</ItemGroup>
+
 	<!-- T325: the optional Write Everywhere layouts of the junction blades and the lift board (assets/blender/junction_signs.py writes them).
 	     Copied to $(OutDir)\WriteEverywhere\layouts and deployed with the DLL; Integrations/WriteEverywhereIntegration.cs registers that folder
 	     with WE by code. NOT the listing's K45_WE folder (SkiPublish.targets: the Welcome Sign and lodge layouts): WE's asset route would load

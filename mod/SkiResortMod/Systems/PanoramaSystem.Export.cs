@@ -137,7 +137,26 @@ namespace SkiResortMod.Systems
             public byte[] Data;
             public int[] Bases;
             public int Found;
+            /// <summary>T352d: the bundled hand face (Bases[FontFiles.Length]) opened as a TrueType face this reader draws.</summary>
+            public bool Hand;
         }
+
+        /// <summary>T352d: a managed byte array as a PosterText buffer (the hand face's check on the reading thread).</summary>
+        private struct BytesView : PanoramaPasses.IItems<byte>
+        {
+            public byte[] A;
+            public byte Get(int i) => A[i];
+            public void Set(int i, byte v) => A[i] = v;
+            public int Count => A.Length;
+            public void Add(byte v) { }
+            public void Clear() { }
+            public void Resize(int n) { }
+            public void Release() { }
+        }
+
+        /// <summary>T352d: the bundled hand face's path (PosterRules.HandFontFile in the mod's HandFontFolder), "" for option C.</summary>
+        private static string HandFontPath() =>
+            string.IsNullOrEmpty(PosterRules.HandFontFile) || Mod.ModRootPath == null ? "" : Path.Combine(Mod.ModRootPath, PosterRules.HandFontFolder, PosterRules.HandFontFile);
 
         /// <summary>One export's native buffers and the thread work on them. One side holds it at a time (Owner): the main thread (with
         /// the Unity jobs it waits for) or an export thread. A main-thread drop while a thread holds it (Owner 2) leaves the freeing to
@@ -180,6 +199,8 @@ namespace SkiResortMod.Systems
             public string PeakAt = "";
             public double ReleaseMs;
             public float[] Lines, Spots;
+            /// <summary>T352d: the named roads' names by name index (RoadNamesOf, read on the main thread right after the snapshot).</summary>
+            public string[] RoadNames = new string[0];
             /// <summary>T352e: the skyline bins (PosterRules.HorizonBins), read from the Skyline pass's row before the buffer goes back; the
             /// title cartouche looks for free sky with them.</summary>
             public float[] Horizon, Resort;
@@ -324,11 +345,14 @@ namespace SkiResortMod.Systems
             m_XSize = PosterRules.SizeOf(order.Choice, order.ScreenW, order.ScreenH, order.Labels, bandH);
             string folder = order.FontFolder;
             if (!(order.Labels || m_XSize.Band))
-                m_XFonts = Task.FromResult(new FontBlob { Data = new byte[0], Bases = new[] { -1, -1, -1, -1 } });
+                m_XFonts = Task.FromResult(new FontBlob { Data = new byte[0], Bases = new[] { -1, -1, -1, -1, -1 } });
             else if (s_FontCache != null && s_FontCacheFolder == folder)
                 m_XFonts = Task.FromResult(s_FontCache);   // r9: the font files once per process (they never change while the game runs)
             else
-                m_XFonts = Task.Run(() => ReadFonts(folder));
+            {
+                string hand = HandFontPath();
+                m_XFonts = Task.Run(() => ReadFonts(folder, hand));
+            }
             m_XStart = Stopwatch.GetTimestamp();
             m_XLastTick = 0;
             m_XStartFrame = UnityEngine.Time.frameCount;
@@ -352,25 +376,43 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        /// <summary>The game's four UI faces in one buffer (a worker thread: System.IO only). A face that is missing starts at -1.</summary>
-        private static FontBlob ReadFonts(string folder)
+        /// <summary>The game's four UI faces in one buffer (a worker thread: System.IO only), then (T352d) the bundled hand face when
+        /// <paramref name="hand"/> names one. A face that is missing starts at -1.</summary>
+        private static FontBlob ReadFonts(string folder, string hand)
         {
-            var blob = new FontBlob { Bases = new int[PosterRules.FontFiles.Length] };
+            int faces = PosterRules.FontFiles.Length;
+            var blob = new FontBlob { Bases = new int[faces + 1] };
             var parts = new List<byte[]>();
             int at = 0;
-            for (int i = 0; i < PosterRules.FontFiles.Length; i++)
+            for (int i = 0; i <= faces; i++)
             {
-                string path = Path.Combine(folder, PosterRules.FontFiles[i]);
+                string path = i < faces ? Path.Combine(folder, PosterRules.FontFiles[i]) : hand;
+                if (string.IsNullOrEmpty(path))
+                {
+                    blob.Bases[i] = -1;
+                    continue;
+                }
                 if (!File.Exists(path))
                 {
                     blob.Bases[i] = -1;
                     continue;
                 }
                 byte[] b = File.ReadAllBytes(path);
+                if (i == faces)
+                {
+                    var view = new BytesView { A = b };
+                    blob.Hand = PosterText.Open(ref view, 0).Ok != 0;
+                    if (!blob.Hand)
+                    {
+                        blob.Bases[i] = -1;
+                        continue;
+                    }
+                }
                 blob.Bases[i] = at;
                 at += b.Length;
                 parts.Add(b);
-                blob.Found++;
+                if (i < faces)
+                    blob.Found++;
             }
             blob.Data = new byte[at];
             at = 0;
@@ -491,6 +533,7 @@ namespace SkiResortMod.Systems
             XWork x = m_XW;
             m_XHeightsMs = Ms(x.Stamps[1] - x.Stamps[0]);
             m_XSnapshotMs = Ms(x.Stamps[2] - x.Stamps[1]);
+            x.RoadNames = RoadNamesOf(ref x.L);   // T352d: before the paint thread releases the name table
             m_XThreads = s_XThreadMode >= 0;
             if (m_XThreads)
                 StartThread(x, () => PaintThread(x, ExportThreads), "paint");
@@ -619,6 +662,10 @@ namespace SkiResortMod.Systems
                     else if (sk == PanoramaPasses.SpotPeak && peakTexts.Count < PanoramaPasses.PeakSlots && o.HeightText != null) peakTexts.Add(o.HeightText(spots[i + 3]));
                     else if (sk == PanoramaPasses.SpotLow && o.HeightText != null) lowText = o.HeightText(spots[i + 3]);
                 }
+            // T352d: the road names by name index (capitals for option C)
+            int roadSlot = strings.Count;
+            foreach (string rn in x.RoadNames)
+                strings.Add(PosterRules.RoadText(rn, fonts.Hand));
             int summitSlot = PosterRules.AddString(strings, !float.IsNaN(summitM) && o.SummitText != null ? o.SummitText(summitM) : "");
             int baseSlot = PosterRules.AddString(strings, !float.IsNaN(baseM) && o.BaseText != null ? o.BaseText(baseM) : "");
             // T353a: a secondary peak and the lowest point read as their height alone, no word
@@ -689,6 +736,7 @@ namespace SkiResortMod.Systems
             x.Letter.FontBase1 = fonts.Bases[1];
             x.Letter.FontBase2 = fonts.Bases[2];
             x.Letter.FontBase3 = fonts.Bases[3];
+            x.Letter.FontBase4 = fonts.Hand && fonts.Bases.Length > 4 ? fonts.Bases[4] : -1;
             x.Letter.Canvas = new PanoAI<uint> { A = x.Canvas };
             x.Letter.W = w;
             x.Letter.H = x.H;
@@ -700,6 +748,7 @@ namespace SkiResortMod.Systems
             x.Letter.BaseSlot = baseSlot;
             x.Letter.PeakSlot = peakSlot;
             x.Letter.LowSlot = lowSlot;
+            x.Letter.RoadSlot = roadSlot;
             x.Letter.L = lt;
             x.Paper = TrailMapRules.PackRgba(PosterRules.Paper);
             x.Fonts = needFonts ? 1 : 0;

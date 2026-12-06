@@ -739,7 +739,8 @@ namespace SkiResortMod.Systems
             return m_MapView == MapViewPanorama || pano.State == PanoramaSystem.StateFailed ? pano.State : PanoramaSystem.StateOff;
         }
 
-        /// <summary>Contract 78: TrailMapState.panoLines (the shown build's overlay; empty without one).</summary>
+        /// <summary>Contract 78: TrailMapState.panoLines (the shown build's overlay; empty without one). T352d: a road line (kind 2) carries
+        /// the road's name and its kind as the band (PanoramaRoads.Kind*); a building box (kind 3) no name; both no entity.</summary>
         private static void WritePanoLines(IJsonWriter writer, PanoramaSystem pano)
         {
             float[] lines = pano?.ShownLines;
@@ -750,18 +751,18 @@ namespace SkiResortMod.Systems
             for (int at = 0; lines != null && at + 2 < lines.Length; at += 3 + 3 * (int)lines[at + 2])
             {
                 int kind = (int)lines[at], index = (int)lines[at + 1], count = (int)lines[at + 2];
-                bool lift = kind == PanoramaPasses.LineLift;
+                bool lift = kind == PanoramaPasses.LineLift, road = kind == PanoramaPasses.LineRoad, other = road || kind == PanoramaPasses.LineBox;
                 writer.TypeBegin("SkiResortMod.TrailMapPanoLine");
                 writer.PropertyName("kind");
                 writer.Write(kind);
                 writer.PropertyName("index");
                 writer.Write(index);
                 writer.PropertyName("name");
-                writer.Write(lift ? pano.LiftName(index) : pano.TrailName(index));
+                writer.Write(road ? pano.RoadName(index) : other ? "" : lift ? pano.LiftName(index) : pano.TrailName(index));
                 writer.PropertyName("band");
-                writer.Write(lift ? 0 : pano.TrailBand(index));
+                writer.Write(road ? PanoramaRoads.LineKind(index) : other || lift ? 0 : pano.TrailBand(index));
                 writer.PropertyName("entity");
-                UnityWriters.Write(writer, lift ? pano.LiftEntity(index) : pano.TrailEntity(index));
+                UnityWriters.Write(writer, other ? Entity.Null : lift ? pano.LiftEntity(index) : pano.TrailEntity(index));
                 writer.PropertyName("pts");
                 writer.ArrayBegin((uint)(count * 3));
                 for (int k = 0; k < count * 3; k++)

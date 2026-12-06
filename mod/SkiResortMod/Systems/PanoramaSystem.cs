@@ -269,6 +269,10 @@ namespace SkiResortMod.Systems
             [ReadOnly] public ComponentLookup<Game.Net.Road> Roads;
             [ReadOnly] public ComponentLookup<RoadData> RoadPrefabs;
             [ReadOnly] public ComponentLookup<NetGeometryData> NetGeometry;
+            // T352d: the road names (the edge's aggregate, named on the main thread) and the lifts (the anchors of the road selection)
+            [ReadOnly] public ComponentLookup<Game.Net.Aggregated> Aggregated;
+            [ReadOnly] public NativeArray<PanoLift> Lifts;
+            public NativeList<float> OutRoadAggs;
             public PanoGrid Main;
             public NativeList<PanoTree> OutTrees;
             public NativeList<PanoBuilding> OutBuildings;
@@ -313,30 +317,68 @@ namespace SkiResortMod.Systems
                     OutBuildings.Add(new PanoBuilding { X = c.x, Z = c.z, W = w, D = d, H = h, AngleDeg = ang, Lodge = Lodges.Contains(pr.m_Prefab) ? 1 : 0 });
                 }
                 found.Clear();
+                // T352d: every road edge of the box is a candidate (a small one only within PanoramaRoads.AccessReachM of the base anchor);
+                // PanoramaRoads.SelectRoads keeps the major roads and highways, the small roads near the resort and the access road, and joins
+                // the edges of one named road into one record (the host runs the same function on its scene)
                 OutRoads.Clear();
+                OutRoadAggs.Clear();
+                var anchors = new PanoLF { L = new NativeList<float>(64, Allocator.Temp) };
+                var lifts = new PanoAI<PanoLift> { A = Lifts };
+                var buildings = new PanoLI<PanoBuilding> { L = OutBuildings };
+                PanoramaRoads.Anchors(ref lifts, ref buildings, ref anchors);
+                bool hasBase = PanoramaRoads.BaseAnchor(ref lifts, ref buildings, out float2 baseAt);
+                var cand = new PanoLF { L = new NativeList<float>(4096, Allocator.Temp) };
+                var aggs = new NativeParallelHashMap<Entity, int>(64, Allocator.Temp);
                 NetSearch.Iterate(ref it);
-                for (int i = 0; i < found.Length && OutRoads.Length < PanoramaPasses.RoadMaxFloats; i++)
+                for (int i = 0; i < found.Length; i++)
                 {
                     Entity e = found[i];
                     if (!Roads.HasComponent(e) || !Curves.TryGetComponent(e, out Game.Net.Curve curve) || !Prefabs.TryGetComponent(e, out PrefabRef pr)
                         || !RoadPrefabs.TryGetComponent(pr.m_Prefab, out RoadData rd))
                         continue;   // a node, a track, a path, a pipe
                     bool highway = (rd.m_Flags & RoadFlags.UseHighwayRules) != 0;
-                    if (!highway && rd.m_SpeedLimit < PanoramaPasses.RoadMajorMps)
-                        continue;   // a small road: the painting shows the major ones only
+                    int kind = highway ? PanoramaRoads.KindHighway : rd.m_SpeedLimit >= PanoramaPasses.RoadMajorMps ? PanoramaRoads.KindMajor : PanoramaRoads.KindSmall;
+                    if (kind == PanoramaRoads.KindSmall)
+                    {
+                        float reach = PanoramaRoads.AccessReachM;
+                        if (!hasBase || math.min(math.distance(curve.m_Bezier.a.xz, baseAt), math.distance(curve.m_Bezier.d.xz, baseAt)) > reach)
+                            continue;   // a small road far from the base: neither near the resort nor on its access road
+                    }
                     float width = NetGeometry.TryGetComponent(pr.m_Prefab, out NetGeometryData ng) ? ng.m_DefaultWidth : 12f;
                     int n = math.clamp((int)math.ceil(curve.m_Length / PanoramaPasses.RoadStepM) + 1, 2, PanoramaPasses.RoadMaxSamples);
-                    OutRoads.Add(n);
-                    OutRoads.Add(width);
-                    OutRoads.Add(highway ? 1f : 0f);
+                    if (cand.L.Length + PanoramaRoads.Head + 3 * n > PanoramaRoads.CandMaxFloats)
+                        continue;
+                    int name = -1;
+                    if (Aggregated.TryGetComponent(e, out Game.Net.Aggregated ag) && ag.m_Aggregate != Entity.Null && !aggs.TryGetValue(ag.m_Aggregate, out name))
+                    {
+                        name = OutRoadAggs.Length / 4;
+                        aggs.TryAdd(ag.m_Aggregate, name);
+                        OutRoadAggs.Add(ag.m_Aggregate.Index & 0xFFFF);
+                        OutRoadAggs.Add((ag.m_Aggregate.Index >> 16) & 0xFFFF);
+                        OutRoadAggs.Add(ag.m_Aggregate.Version & 0xFFFF);
+                        OutRoadAggs.Add((ag.m_Aggregate.Version >> 16) & 0xFFFF);
+                    }
+                    cand.Add(n);
+                    cand.Add(width);
+                    cand.Add(kind);
+                    cand.Add(name);
                     for (int k = 0; k < n; k++)
                     {
                         float3 q = MathUtils.Position(curve.m_Bezier, k / (float)(n - 1));
-                        OutRoads.Add(q.x);
-                        OutRoads.Add(q.y);
-                        OutRoads.Add(q.z);
+                        cand.Add(q.x);
+                        cand.Add(q.y);
+                        cand.Add(q.z);
                     }
                 }
+                var work = new PanoLF { L = new NativeList<float>(1024, Allocator.Temp) };
+                var chain = new PanoLF { L = new NativeList<float>(64, Allocator.Temp) };
+                var outRoads = new PanoLF { L = OutRoads };
+                PanoramaRoads.SelectRoads(ref cand, ref anchors, baseAt, hasBase, ref work, ref chain, ref outRoads, PanoramaPasses.RoadMaxFloats);
+                aggs.Dispose();
+                cand.L.Dispose();
+                work.L.Dispose();
+                chain.L.Dispose();
+                anchors.L.Dispose();
                 found.Dispose();
             }
         }
@@ -460,6 +502,7 @@ namespace SkiResortMod.Systems
         private Game.Objects.SearchSystem m_ObjectSearch;
         private Game.Net.SearchSystem m_NetSearch;
         private PrefabSystem m_PrefabSystem;
+        private Game.UI.NameSystem m_NameSystem;   // T352d: road names
         private EntityQuery m_TreePrefabQuery;
 
         private LWork m_L;
@@ -543,6 +586,14 @@ namespace SkiResortMod.Systems
         internal Entity TrailEntity(int i) => i >= 0 && i < m_Shown.TrailEntities.Count ? m_Shown.TrailEntities[i] : Entity.Null;
         internal string LiftName(int i) => i >= 0 && i < m_Shown.LiftNames.Count ? m_Shown.LiftNames[i] : "";
         internal Entity LiftEntity(int i) => i >= 0 && i < m_Shown.LiftEntities.Count ? m_Shown.LiftEntities[i] : Entity.Null;
+        /// <summary>T352d: the name of a LineRoad overlay line (its index: PanoramaRoads.LineIndex), "" when none.</summary>
+        internal string RoadName(int lineIndex)
+        {
+            int k = PanoramaRoads.LineName(lineIndex);
+            return k >= 0 && k < m_ShownRoadNames.Length ? m_ShownRoadNames[k] ?? "" : "";
+        }
+
+        private string[] m_ShownRoadNames = new string[0];
 
         /// <summary>The URL while a build is shown, "" otherwise (the hub's binding: the UI shows Plan without it).</summary>
         internal string Url => m_HasShown && !m_Off && Enabled ? TrailMapLiveImage.PanoramaUrl : "";
@@ -561,6 +612,7 @@ namespace SkiResortMod.Systems
             m_ObjectSearch = World.GetOrCreateSystemManaged<Game.Objects.SearchSystem>();
             m_NetSearch = World.GetOrCreateSystemManaged<Game.Net.SearchSystem>();
             m_PrefabSystem = World.GetOrCreateSystemManaged<PrefabSystem>();
+            m_NameSystem = World.GetOrCreateSystemManaged<Game.UI.NameSystem>();
             m_TreePrefabQuery = GetEntityQuery(ComponentType.ReadOnly<TreeData>(), ComponentType.ReadOnly<PrefabData>());
             // Job reflection data and JIT before the first Schedule (the SkiLodgeParkingSystem precedent). Schedules nothing.
             IJobParallelForExtensions.EarlyJobInit<HeightsJob>();
@@ -911,6 +963,9 @@ namespace SkiResortMod.Systems
                 Roads = GetComponentLookup<Game.Net.Road>(true),
                 RoadPrefabs = GetComponentLookup<RoadData>(true),
                 NetGeometry = GetComponentLookup<NetGeometryData>(true),
+                Aggregated = GetComponentLookup<Game.Net.Aggregated>(true),
+                Lifts = l.Lifts.L.AsArray(),
+                OutRoadAggs = l.RoadAggs.L,
                 Main = main,
                 OutTrees = l.InTrees.L,
                 OutBuildings = l.Buildings.L,
@@ -993,6 +1048,7 @@ namespace SkiResortMod.Systems
             double uploadMs = Ms(Stopwatch.GetTimestamp() - t0);
             ShownLines = m_L.OvLines.L.AsArray().ToArray();
             ShownSpots = m_L.OvSpots.L.AsArray().ToArray();
+            m_ShownRoadNames = RoadNamesOf(ref m_L);   // T352d
             ShownAzDeg = st.AzDeg;
             m_Shown.CopyFrom(m_Flight);
             m_HasShown = true;
@@ -1062,7 +1118,7 @@ namespace SkiResortMod.Systems
                 Img = new PanoLC { L = new NativeList<float3>(0, Allocator.Persistent) },
                 Items = LI<PanoItem>(),
                 Line = LF(), Geo = LF(), GeoIdx = LF(), Cuts = LF(),
-                OvLines = LF(), OvSpots = LF(), RoadPts = LF(),
+                OvLines = LF(), OvSpots = LF(), RoadPts = LF(), RoadAggs = LF(),
             };
 
         private static PanoAF AF(PanoLF l, bool d) => new PanoAF { A = d ? l.L.AsDeferredJobArray() : l.L.AsArray() };
@@ -1088,7 +1144,7 @@ namespace SkiResortMod.Systems
             Img = new PanoAC { A = d ? l.Img.L.AsDeferredJobArray() : l.Img.L.AsArray() },
             Items = AI(l.Items, d),
             Line = AF(l.Line, d), Geo = AF(l.Geo, d), GeoIdx = AF(l.GeoIdx, d), Cuts = AF(l.Cuts, d),
-            OvLines = AF(l.OvLines, d), OvSpots = AF(l.OvSpots, d), RoadPts = AF(l.RoadPts, d),
+            OvLines = AF(l.OvLines, d), OvSpots = AF(l.OvSpots, d), RoadPts = AF(l.RoadPts, d), RoadAggs = AF(l.RoadAggs, d),
         };
 
         /// <summary>r9: the longest single free on this thread since the last reset (the export's [cost] line: a large touched block can
@@ -1144,7 +1200,7 @@ namespace SkiResortMod.Systems
             v.On(l.Img.L);
             v.On(l.Items.L);
             v.On(l.Line.L); v.On(l.Geo.L); v.On(l.GeoIdx.L); v.On(l.Cuts.L);
-            v.On(l.OvLines.L); v.On(l.OvSpots.L); v.On(l.RoadPts.L);
+            v.On(l.OvLines.L); v.On(l.OvSpots.L); v.On(l.RoadPts.L); v.On(l.RoadAggs.L);
         }
 
         /// <summary>r9: the bytes a buffer set holds (every list's capacity: what the allocator gave it).</summary>
@@ -1258,9 +1314,51 @@ namespace SkiResortMod.Systems
         {
             int n = 0;
             NativeList<float> r = m_L.RoadPts.L;
-            for (int at = 0; at + 2 < r.Length; at += 3 + 3 * (int)r[at])
+            for (int at = 0; at + PanoramaRoads.Head <= r.Length; at += PanoramaRoads.Head + 3 * (int)r[at])
                 n++;
             return n;
+        }
+
+        /// <summary>T352d: the names of the named roads of a finished snapshot, by name index (null where no kept road uses the name): the
+        /// aggregate's rendered label name (NameSystem.GetRenderedLabelName, decompile 1.7.0f1 Game.UI/NameSystem.cs:263: the custom name, else
+        /// the localized one). Main thread, a few dozen lookups per build. An unresolved id ("[...]") or a failure gives "" (no label).</summary>
+        private string[] RoadNamesOf(ref LWork l)
+        {
+            NativeList<float> aggs = l.RoadAggs.L, r = l.RoadPts.L;
+            int count = aggs.IsCreated ? aggs.Length / 4 : 0;
+            var names = new string[count];
+            if (count == 0 || m_NameSystem == null)
+                return names;
+            for (int at = 0; at + PanoramaRoads.Head <= r.Length; at += PanoramaRoads.Head + 3 * (int)r[at])
+            {
+                int kind = (int)r[at + 2], name = (int)r[at + 3];
+                if (!PanoramaRoads.Named(kind, name) || name >= count || names[name] != null)
+                    continue;
+                var e = new Entity
+                {
+                    Index = (int)aggs[name * 4] | ((int)aggs[name * 4 + 1] << 16),
+                    Version = (int)aggs[name * 4 + 2] | ((int)aggs[name * 4 + 3] << 16),
+                };
+                string s;
+                try
+                {
+                    s = m_NameSystem.GetRenderedLabelName(e);
+                }
+                catch (Exception)
+                {
+                    s = "";
+                }
+                names[name] = CleanRoadName(s);
+            }
+            return names;
+        }
+
+        /// <summary>A road name fit for the map: trimmed; "" for a missing or unresolved one (a localization id in brackets).</summary>
+        internal static string CleanRoadName(string s)
+        {
+            if (string.IsNullOrWhiteSpace(s) || s.IndexOf('[') >= 0 || s.IndexOf(']') >= 0)
+                return "";
+            return s.Trim();
         }
 
         private static double Ms(long ticks) => ticks * 1000.0 / Stopwatch.Frequency;

@@ -225,6 +225,7 @@ type Game.Input.UIInputAction class b8086594a4
 type Game.Modding.IMod interface 23f298615a
 type Game.Modding.ModManager class 1facd77183
 type Game.Modding.ModSetting class aff449a2f5
+type Game.Net.Aggregated struct ac58ae07d8 burst:r:PanoramaSystem m_Aggregate:Entity
 type Game.Net.Composition struct b13185c67f m_Edge:Entity m_StartNode:Entity m_EndNode:Entity
 type Game.Net.ConnectedEdge struct f025b0f44b m_Edge:Entity
 type Game.Net.ConnectedNode struct 794dd42048 m_Node:Entity m_CurvePosition:float

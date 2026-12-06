@@ -26,8 +26,10 @@ namespace PanoramaBatch
         /// <summary>The largest mean local luma deviation (|px - 3x3 mean|) on the water's interior: the snow's brush and fine grain
         /// (PanoramaRules Surface Brush, Fine) on ice would read 3 and up at the panel size; a flat sheet with soft streaks stays near 1.</summary>
         public const float SpeckleMax = 1.5f;
-        /// <summary>The same on open water, whose light streaks are meant (PanoramaRules.WaterStreaks): soft bands, not a speckle.</summary>
-        public const float GlintMax = 4f;
+        /// <summary>The same on open water, whose light streaks are meant (PanoramaRules.WaterStreaks): soft bands, not a speckle. The value
+        /// follows the river's size on the screen: T352d's foreground band zooms the fixture out (5,624 -> 5,054 interior px) and the same
+        /// streaks read 3.68 -> 4.05 (4.44 with a 0.06 band share; the 3x crops look the same). The bound moves with that framing range.</summary>
+        public const float GlintMax = 4.6f;
 
         /// <summary>A plan point where the main grid alone decides (inside it by more than FadeM + 8 m).</summary>
         private static bool InMainCore(Field f, float x, float z)

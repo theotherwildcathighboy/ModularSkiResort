@@ -69,6 +69,10 @@ $tabH: calc(24rem * var(--fontScale));
   --hubPanoHalo: rgba(255, 255, 255, 0.62);        // its soft plate (the P0 halo; P3a: lighter, the plates are smaller)
   --hubPanoLiftInk: rgba(142, 27, 36, 1);          // a lift name (P0 LiftInk)
   --hubPanoPaper: rgba(244, 239, 226, 0.95);       // a lift pill (P0 Paper)
+  --hubPanoRoadInk: rgba(104, 72, 44, 1);          // T352d: a road's name (C# PosterRules.RoadInk)
+  --hubPanoRoadHalo: rgba(246, 240, 226, 0.55);    // its light paper plate (PosterRules.RoadHalo)
+  --hubPanoTagFill: rgba(70, 62, 54, 1);           // a highway's tag box (PosterRules.TagFill)
+  --hubPanoTagInk: rgba(252, 248, 238, 1);         // its text and keyline (PosterRules.TagInk)
   --hubMapLabelDim: rgba(82, 90, 104, 1);          // P3a (T347): a stats label on the paper (dim by color, never by opacity)
   --hubMapTrack: rgba(200, 207, 215, 1);           // P3a: the share bar's empty track on the paper
   --hubMergeFits: rgb(110, 220, 120);
@@ -5338,6 +5342,63 @@ $tabH: calc(24rem * var(--fontScale));
 
 .panoLift:hover {
   background-color: var(--hubMapLabelBgOn);
+}
+
+// T352d: a name set along its line: the box the placer reserved holds one span per glyph, each centered on its own spot of the line and
+// turned to it, on its own piece of plate (adjacent pieces join into a bent plate; no textPath in Gameface).
+.panoAlong {
+  // fills the label box by its edges (no own height: T46.1)
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+}
+
+.panoGlyph {
+  position: absolute;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  transform-origin: 50% 50%;
+  white-space: nowrap;
+  line-height: 120%;
+  font-weight: bold;
+}
+
+.panoGlyphTrail {
+  font-size: 13.5rem;
+  color: var(--hubPanoInk);
+  background-color: var(--hubPanoHalo);
+}
+
+// A road's name: small warm brown capitals, spaced wide (the poster's option C lettering), on a light plate.
+.panoGlyphRoad {
+  font-size: 10rem;
+  color: var(--hubPanoRoadInk);
+  background-color: var(--hubPanoRoadHalo);
+}
+
+// A highway's tag: the name in a small dark box on the road, a light keyline.
+.panoTag {
+  padding: 0 3rem;
+  font-size: 9.5rem;
+  line-height: 120%;
+  font-weight: bold;
+  white-space: nowrap;
+  color: var(--hubPanoTagInk);
+  background-color: var(--hubPanoTagFill);
+  border-radius: 2rem;
+  border-style: solid;
+  border-top-width: 1rem;
+  border-right-width: 1rem;
+  border-bottom-width: 1rem;
+  border-left-width: 1rem;
+  border-top-color: var(--hubPanoTagInk);
+  border-right-color: var(--hubPanoTagInk);
+  border-bottom-color: var(--hubPanoTagInk);
+  border-left-color: var(--hubPanoTagInk);
 }
 
 // The summit and base elevations: plain text on the soft plate, not a button.

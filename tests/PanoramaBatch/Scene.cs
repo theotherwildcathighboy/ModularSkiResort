@@ -78,6 +78,8 @@ namespace PanoramaBatch
         public float WidthM;
         public bool Highway;
         public float3[] Pts;
+        /// <summary>T352d: PanoramaRoads.Kind* and the name's index in Scene.RoadNames (-1: none), as the game's snapshot gives them.</summary>
+        public int Kind = PanoramaRoads.KindMajor, Name = -1;
     }
 
     internal sealed class BuildingIn
@@ -205,6 +207,10 @@ namespace PanoramaBatch
         public readonly List<LiftIn> Lifts = new List<LiftIn>();
         public readonly List<BuildingIn> Buildings = new List<BuildingIn>();
         public readonly List<RoadIn> Roads = new List<RoadIn>();
+        /// <summary>T352d: the road names by name index (the game's aggregate names, NameSystem); the fixture's "name" fields.</summary>
+        public readonly List<string> RoadNames = new List<string>();
+        /// <summary>T352d: the roads of the scene file before the selection (PanoramaRoads.SelectRoads), for the RD gates.</summary>
+        public int RoadsIn;
         public int TreesSkipped;
 
         public Field Field() => PanoramaBatch.Field.Of(Main, Back);
@@ -288,7 +294,54 @@ namespace PanoramaBatch
                     dense[i] = new float3(dense[i].x, f.Height(dense[i].x, dense[i].z), dense[i].z);
                 rd.Pts = dense.ToArray();
             }
+            SelectRoads(s);
             return s;
+        }
+
+        /// <summary>T352d: the game snapshot's road step on the scene's roads: each road of the file is one edge candidate (a small one only
+        /// within PanoramaRoads.AccessReachM of the base anchor), PanoramaRoads.SelectRoads keeps and joins them; Roads becomes its output.</summary>
+        internal static void SelectRoads(Scene s)
+        {
+            s.RoadsIn = s.Roads.Count;
+            var lifts = HItems<PanoLift>.New();
+            foreach (LiftIn l in s.Lifts)
+                lifts.Add(new PanoLift { Base = l.Base });
+            var buildings = HItems<PanoBuilding>.New();
+            foreach (BuildingIn b in s.Buildings)
+                buildings.Add(new PanoBuilding { X = b.X, Z = b.Z, W = b.W, D = b.D, H = b.H, AngleDeg = b.AngleDeg, Lodge = b.Kind == "lodge" ? 1 : 0 });
+            HFloats anchors = HFloats.New(), cand = HFloats.New(), work = HFloats.New(), chain = HFloats.New(), outRoads = HFloats.New();
+            PanoramaRoads.Anchors(ref lifts, ref buildings, ref anchors);
+            bool hasBase = PanoramaRoads.BaseAnchor(ref lifts, ref buildings, out float2 baseAt);
+            foreach (RoadIn rd in s.Roads)
+            {
+                if (rd.Pts.Length < 2)
+                    continue;
+                if (rd.Kind == PanoramaRoads.KindSmall && (!hasBase || math.min(math.distance(rd.Pts[0].xz, baseAt), math.distance(rd.Pts[rd.Pts.Length - 1].xz, baseAt)) > PanoramaRoads.AccessReachM))
+                    continue;
+                if (cand.Count + PanoramaRoads.Head + 3 * rd.Pts.Length > PanoramaRoads.CandMaxFloats)
+                    continue;
+                cand.Add(rd.Pts.Length);
+                cand.Add(rd.WidthM);
+                cand.Add(rd.Kind);
+                cand.Add(rd.Name);
+                foreach (float3 q in rd.Pts)
+                {
+                    cand.Add(q.x);
+                    cand.Add(q.y);
+                    cand.Add(q.z);
+                }
+            }
+            PanoramaRoads.SelectRoads(ref cand, ref anchors, baseAt, hasBase, ref work, ref chain, ref outRoads, PanoramaPasses.RoadMaxFloats);
+            s.Roads.Clear();
+            for (int at = 0; at + PanoramaRoads.Head <= outRoads.Count; at = PanoramaRoads.Next(ref outRoads, at))
+            {
+                int n = PanoramaRoads.Count(ref outRoads, at);
+                var pts = new float3[n];
+                for (int i = 0; i < n; i++)
+                    pts[i] = PanoramaRoads.Pt(ref outRoads, at, i);
+                int kind = (int)outRoads.Get(at + 2);
+                s.Roads.Add(new RoadIn { WidthM = outRoads.Get(at + 1), Kind = kind, Highway = kind == PanoramaRoads.KindHighway, Name = (int)outRoads.Get(at + 3), Pts = pts });
+            }
         }
 
         /// <summary>T352c: one grid's water codes (raw little-endian float32, the height grid's cells and order); the heights become the
@@ -467,7 +520,21 @@ namespace PanoramaBatch
                     var q = new float3[p.Length];
                     for (int i = 0; i < p.Length; i++)
                         q[i] = new float3(p[i].x, 0f, p[i].y);
-                    s.Roads.Add(new RoadIn { WidthM = rd.GetProperty("widthM").GetSingle(), Highway = rd.TryGetProperty("highway", out JsonElement hw) && hw.GetBoolean(), Pts = q });
+                    bool highway = rd.TryGetProperty("highway", out JsonElement hw) && hw.GetBoolean();
+                    // T352d: the kind ("highway", "major", "small"; an older scene: highway or major) and the name (one index per distinct name)
+                    string kindName = rd.TryGetProperty("kind", out JsonElement kn) ? kn.GetString() : highway ? "highway" : "major";
+                    int kind = kindName == "highway" ? PanoramaRoads.KindHighway : kindName == "small" ? PanoramaRoads.KindSmall : PanoramaRoads.KindMajor;
+                    int name = -1;
+                    if (rd.TryGetProperty("name", out JsonElement nm) && !string.IsNullOrEmpty(nm.GetString()))
+                    {
+                        name = s.RoadNames.IndexOf(nm.GetString());
+                        if (name < 0)
+                        {
+                            name = s.RoadNames.Count;
+                            s.RoadNames.Add(nm.GetString());
+                        }
+                    }
+                    s.Roads.Add(new RoadIn { WidthM = rd.GetProperty("widthM").GetSingle(), Highway = kind == PanoramaRoads.KindHighway, Kind = kind, Name = name, Pts = q });
                 }
             if (r.TryGetProperty("trails", out JsonElement ts))
                 foreach (JsonElement t in ts.EnumerateArray())

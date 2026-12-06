@@ -554,6 +554,16 @@ Appended fields and bindings by contract:
   skiers eating there at once) and `busiestLodgeMin` (the minute that was first reached) after `levelsGained`. `SkiDayTotals` appends `lunches`.
   The ledger tally is `SkiResortDaySystem.NoteLunch`, called by `SkiRiderSystem.SeatLunch` (fields only, no log line, memory only: nothing saved).
   The seat rows rebuild on `SkiRiderSystem.LunchViewRevision` and the switch. Every path writes every field.
+- 83 (1.1 T353a, base area, summit above the peak, secondary peaks, lowest-point mark): no field is added. `TrailMapState.baseM` now
+  means the base area (`TrailMapRules.BaseArea`: the lowest lift bottom of the cluster where most lifts start, with the road lodges and
+  the Welcome Sign), no longer the lowest trail point. The hub's vertical drop is unchanged. `TrailMapSpot.kind` takes `Low` 3 (the
+  lowest trail point, only when it lies 100 ft or more below the base). `TrailMapPanoSpot.kind` takes `Peak` 2 (a secondary peak,
+  `TrailMapRules.SecondaryPeaks`, at most 2) and `Low` 3; both show their height alone. Every path writes every field.
+- 84 (1.1 T352d, roads on the trail map, after 83 of T353a): `TrailMapPanoLine.kind` takes two new values. Kind 2 is a named road
+  (`PanoramaPasses.LineRoad`). Its `name` is the road's name (`NameSystem.GetRenderedLabelName` of the edge's aggregate, read on the
+  main thread when a build finishes). Its `band` is the road kind (`PanoramaRoads.Kind*`: 1 major, 2 highway, 3 access road). Kind 3
+  is a painted building near the resort (`LineBox`): four corners, no name, band 0. Both carry `Entity.Null`. The fields do not
+  change. Every path writes every field.
 - 76 (1.1 T342, H-A day ledger): two raw value bindings, no trigger. `skiDay` (`SkiDayState` {ready, areas}) is the day ledger of
   every area. `SkiResortDaySystem` keeps it in memory only and never saves it. The day rolls at 05:00. `sinceLoad` marks a day
   that started before the load. `SkiDayArea` counts: sign, sinceLoad, skiers, skiersCapped, levels[4], noLevel[4], missingLevel,

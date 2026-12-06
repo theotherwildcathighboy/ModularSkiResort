@@ -587,6 +587,27 @@ export const PANO_PEAK_CHARS = 8;
 /** Flag bits of TrailMapPanoLine.pts (bindings TRAIL_MAP_PANO_FLAG). */
 export const PANO_VISIBLE = 1;
 export const PANO_OPEN = 2;
+/** T352d (contract 84): the road lines (TRAIL_MAP_PANO_LINE.Road, band = TRAIL_MAP_ROAD_KIND) and the building boxes (Box). A road's name in
+ *  rem, set along the road in capitals with option C's sketch tracking (em); a highway's tag box (rem); the band of a highway. */
+export const PANO_ROAD_REM = 10;
+export const PANO_TAG_REM = 9.5;
+export const PANO_ROAD_TRACK_EM = 0.12;
+export const PANO_ROAD_HIGHWAY = 2;
+/** A name set along its line (glyph by glyph): the largest turn of the line between two neighbor spots and over the whole name, the
+ *  steepest chord (degrees; PosterPaint PathStepTurn, PathTotalTurn, PathMaxAngle). */
+export const PANO_PATH_STEP_TURN = 22;
+export const PANO_PATH_TOTAL_TURN = 70;
+export const PANO_PATH_MAX_ANGLE = 62;
+
+/** T352d: a glyph's width estimate (em) for text set glyph by glyph: narrow, wide and capital letters apart (PANO_CHAR_EM is the average). */
+export function panoCharEm(c: string): number {
+  if (c === " ") return 0.3;
+  if ("iljI.,:;'!|".includes(c)) return 0.3;
+  if ("frt()-".includes(c)) return 0.4;
+  if ("mwMW".includes(c)) return 0.86;
+  if (c >= "A" && c <= "Z") return 0.66;
+  return PANO_CHAR_EM;
+}
 
 /** P3a (T347): the panorama's compass (top right inside the map box, a fixed size: the view turns, so north needs a mark): its
  *  diameter and inset in rem. */
@@ -667,16 +688,21 @@ export function readableAngle(deg: number): number {
 /** A placed panorama label: its kind, the index of its line (TrailMapPanoLine) or spot (TrailMapPanoSpot), its box's center, size (map
  *  units) and rotation (degrees, clockwise, 0 = flat). */
 export interface PanoLabel {
-  kind: "trail" | "lift" | "spot"; i: number; x: number; y: number; w: number; h: number; angle: number;
+  kind: "trail" | "lift" | "spot" | "road" | "tag"; i: number; x: number; y: number; w: number; h: number; angle: number;
   /** A callout (item 9): the point on the trail's own line its leader starts at (map units), and whether the rating mark sits at the box's right end. */
   ax?: number; ay?: number; markRight?: boolean;
+  /** T352d: a name set along its line (a trail or a road): each glyph's character, center (map units from the box's top left, in the
+   *  box's frame) and turn (degrees, relative to the box); a trail's rating mark the same way. */
+  glyphs?: PanoGlyph[]; mark?: PanoGlyph;
 }
+export interface PanoGlyph { c: string; x: number; y: number; angle: number; w: number }
 /** A callout's leader is at most this many name heights long and crosses at most this many other trails' lines. */
 export const PANO_LEADER_MAX_H = 9;
 export const PANO_LEADER_MAX_CROSS = 1;
 
-/** What panoLabels needs of a line: the kind (bindings TRAIL_MAP_PANO_LINE: 0 trail, 1 lift), the name and the x, y, flags triples. */
-export interface PanoLineIn { kind: number; name: string; pts: readonly number[] }
+/** What panoLabels needs of a line: the kind (bindings TRAIL_MAP_PANO_LINE: 0 trail, 1 lift, 2 road, 3 building box), the name, the x, y,
+ *  flags triples and (a road) the band: its road kind. */
+export interface PanoLineIn { kind: number; name: string; pts: readonly number[]; band?: number }
 /** What panoLabels needs of a spot: the kind (0 summit, 1 base; T353a: 2 a secondary peak, 3 the lowest point, both height only), the point, whether it shows, and the text length in characters. */
 export interface PanoSpotIn { kind: number; x: number; y: number; visible: boolean; chars: number }
 
@@ -776,11 +802,16 @@ export function panoLabels(lines: readonly PanoLineIn[], spots: readonly PanoSpo
     }
     return !(own < Infinity && other < own);
   };
-  const tryPut = (kind: PanoLabel["kind"], i: number, x: number, y: number, w: number, h: number, angle: number, call?: { ax: number; ay: number; markRight: boolean }): boolean => {
+  const tryPut = (kind: PanoLabel["kind"], i: number, x: number, y: number, w: number, h: number, angle: number, call?: { ax: number; ay: number; markRight: boolean }, commit = true): boolean => {
     const ds = panoDiscs(x, y, w, h, angle);
     if (!free(ds) || (clean && onLift(ds))) return false;
+    // T352d: a clean trail name keeps off the village's roofs; the lift-crossing passes may still take them (every trail named first)
+    if (clean && kind === "trail" && ds.some((d) => onBuilding(d.x, d.y, d.r * 1.6, d.r * 1.6))) return false;
     if (kind === "trail" && !trailsClear(i, x, y, w, h, angle, !!call, !!call && call.markRight)) return false;
     if (kind === "spot" && trailSegs.some(({ s }) => segmentHitsBox(s[0], s[1], s[2], s[3], x, y, w / 2, h / 2, 0))) return false;   // T353a: PT-18 for the elevations
+    if (kind === "tag" && (trailSegs.some(({ s }) => segmentHitsBox(s[0], s[1], s[2], s[3], x, y, w / 2, h / 2, 0))
+      || liftSegs.some((s) => segmentHitsBox(s[0], s[1], s[2], s[3], x, y, w / 2, h / 2, 0)))) return false;   // T352d: a tag sits on its road only
+    if (!commit) return true;
     taken.push(...ds);
     out.push(call ? { kind, i, x, y, w, h, angle, ax: call.ax, ay: call.ay, markRight: call.markRight } : { kind, i, x, y, w, h, angle });
     return true;
@@ -925,6 +956,8 @@ export function panoLabels(lines: readonly PanoLineIn[], spots: readonly PanoSpo
     const step = Math.max(1, Math.ceil(vis.length / PANO_FLAT_TRIES));
     const sx = Math.max(h * 0.9, w / 8), sy = h * 0.5;
     const nx = Math.ceil((w / 2 + maxLen) / sx), ny = Math.ceil((h / 2 + maxLen) / sy);
+    // T352d: a box over the village's buildings is the fallback, taken only when no box off them is free
+    let fb: { cx: number; cy: number; call: { ax: number; ay: number; markRight: boolean } } | null = null;
     for (let ring = 0; ring < 9; ring++) {
       const lo = ring === 0 ? minLen : h * (0.9 + ring - 1), hi = h * (0.9 + ring);
       for (let v = 0; v < vis.length; v += step) {
@@ -937,22 +970,121 @@ export function panoLabels(lines: readonly PanoLineIn[], spots: readonly PanoSpo
           const leftOk = px <= cx - w / 2 + span;
           if (!leftOk && px < cx + w / 2 - span) continue;
           if (!leaderOk(i, px, py, ex, ey)) continue;
-          if (tryPut("trail", i, cx, cy, w, h, 0, { ax: px, ay: py, markRight: !leftOk })) return true;
+          const call = { ax: px, ay: py, markRight: !leftOk };
+          if (onBuilding(cx, cy, w, h)) {
+            if (!fb && tryPut("trail", i, cx, cy, w, h, 0, call, false)) fb = { cx, cy, call };
+            continue;
+          }
+          if (tryPut("trail", i, cx, cy, w, h, 0, call)) return true;
+        }
+      }
+    }
+    return !!fb && tryPut("trail", i, fb.cx, fb.cy, w, h, 0, fb.call);
+  };
+  // T352d: the name set along its own line glyph by glyph (PosterPaint PathPut; Gameface has no textPath, so each glyph is its own turned
+  // span): a span of lead + text at the shares of the longest windows, walked to read left to right, beside the line (above first); every
+  // spot free, off every other trail line, every lift line and the painted buildings, the line turning little; a trail's mark nearer its own line than any other
+  const nearLines = (d: Disc, r: number, own: number): boolean =>
+    trailSegs.some(({ i: j, s }) => j !== own && segDist(d.x, d.y, s[0], s[1], s[2], s[3]) < r)
+    || liftSegs.some(([ax, ay, bx, by]) => segDist(d.x, d.y, ax, ay, bx, by) < r);
+  const turnDeg = (a: number[], b: number[]): number => (Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1]))) * 180) / Math.PI;
+  const along = (kind: "trail" | "road", i: number, l: PanoLineIn, mask: number, text: string, rem: number, track: number, lead: number): boolean => {
+    const chars = [...text];
+    const adv = chars.map((c) => ((panoCharEm(c) + track) * rem) / PANO_REM_PER_U);
+    const textW = adv.reduce((a, b) => a + b, 0), h = (rem * PANO_LINE_EM + 2) / PANO_REM_PER_U, r = h / 2, off = h / 2 + 2, span = lead + textW;
+    const wins = panoWindows(l.pts, mask).map(([a, b]) => { const acc = arcs(l.pts, a, b); return { a, acc, len: acc[acc.length - 1] }; })
+      .sort((p, q) => q.len - p.len).slice(0, 4);
+    for (const win of wins) {
+      if (win.len < span + h) break;
+      for (const f of PANO_TRAIL_SHARES) {
+        const mid = Math.max(span / 2 + r, Math.min(win.len - span / 2 - r, win.len * f));
+        const pa = arcPoint(l.pts, win.a, win.acc, mid - span / 2), pb = arcPoint(l.pts, win.a, win.acc, mid + span / 2);
+        const rev = pb[0] < pa[0];
+        const chx = rev ? pa[0] - pb[0] : pb[0] - pa[0], chy = rev ? pa[1] - pb[1] : pb[1] - pa[1];
+        const cang = (Math.atan2(chy, chx) * 180) / Math.PI;
+        if (Math.abs(cang) > PANO_PATH_MAX_ANGLE || Math.hypot(chx, chy) < span * 0.6) continue;
+        const s0 = (rev ? win.len - mid : mid) - span / 2;
+        const at = (t: number): [number, number] => arcPoint(l.pts, win.a, win.acc, rev ? win.len - t : t);
+        const dir = (t: number): number[] => {
+          const p = at(Math.min(win.len, t + h * 0.6)), q = at(Math.max(0, t - h * 0.6));
+          const n = Math.hypot(p[0] - q[0], p[1] - q[1]) || 1;
+          return [(p[0] - q[0]) / n, (p[1] - q[1]) / n];
+        };
+        const steps = Math.max(2, Math.ceil(span / r));
+        const d0 = dir(s0);
+        let dp = d0, bent = false;
+        for (let k = 1; k <= steps && !bent; k++) {
+          const d = dir(s0 + (span * k) / steps);
+          bent = turnDeg(dp, d) > PANO_PATH_STEP_TURN || turnDeg(d0, d) > PANO_PATH_TOTAL_TURN;
+          dp = d;
+        }
+        if (bent) continue;
+        for (const o of [-off, off]) {
+          const pt = (t: number): [number, number] => { const p = at(t), d = dir(t); return [p[0] - d[1] * o, p[1] + d[0] * o]; };
+          const ds: Disc[] = [];
+          for (let k = 0; k <= steps; k++) { const [x, y] = pt(s0 + (span * k) / steps); ds.push({ x, y, r }); }
+          if (!free(ds) || ds.some((d) => nearLines(d, r * 0.9, kind === "trail" ? i : -1) || onBuilding(d.x, d.y, r * 1.6, r * 1.6))) continue;
+          const markAt = s0 + lead * 0.45;
+          if (kind === "trail" && lead > 0) {
+            const [mx, my] = pt(markAt);
+            let own = Infinity, other = Infinity;
+            for (const { i: j, s } of trailSegs) {
+              const dd = segDist(mx, my, s[0], s[1], s[2], s[3]);
+              if (j === i) own = Math.min(own, dd); else other = Math.min(other, dd);
+            }
+            if (own < Infinity && other < own) continue;
+          }
+          const c = pt(s0 + span / 2), ca = Math.cos((cang * Math.PI) / 180), sa = Math.sin((cang * Math.PI) / 180);
+          const local = (t: number, ch: string, gw: number): PanoGlyph => {
+            const [x, y] = pt(t), d = dir(t), dx = x - c[0], dy = y - c[1];
+            return { c: ch, x: dx * ca + dy * sa + span / 2, y: -dx * sa + dy * ca + h / 2, angle: (Math.atan2(d[1], d[0]) * 180) / Math.PI - cang, w: gw };
+          };
+          const glyphs: PanoGlyph[] = [];
+          let pen = s0 + lead;
+          chars.forEach((ch, j) => { glyphs.push(local(pen + adv[j] / 2, ch, adv[j])); pen += adv[j]; });
+          taken.push(...ds);
+          out.push({ kind, i, x: c[0], y: c[1], w: span, h, angle: cang, glyphs, mark: kind === "trail" && lead > 0 ? local(markAt, "", lead * 0.9) : undefined });
+          return true;
         }
       }
     }
     return false;
   };
-  // P3a: every spot off the lift lines (along the stretch, then flat); then a callout; a name none of them takes is dropped
+  const trailAlong = (l: PanoLineIn, i: number): boolean =>
+    along("trail", i, l, PANO_VISIBLE | PANO_OPEN, l.name, PANO_NAME_REM, 0, PANO_MARK_REM / PANO_REM_PER_U);
+  // T352d: the painted buildings near the resort (Box lines: corners 0 and 2); a callout keeps off them when another box is free
+  const buildings: MapRect[] = [];
+  for (const l of lines)
+    if (l.kind === 3 && l.pts.length >= 12 && (l.pts[2] & PANO_VISIBLE) !== 0)
+      buildings.push({ x: Math.min(l.pts[0], l.pts[6]), y: Math.min(l.pts[1], l.pts[7]), w: Math.abs(l.pts[6] - l.pts[0]), h: Math.abs(l.pts[7] - l.pts[1]) });
+  const onBuilding = (x: number, y: number, w: number, h: number): boolean =>
+    buildings.some((q) => x + w / 2 > q.x && x - w / 2 < q.x + q.w && y + h / 2 > q.y && y - h / 2 < q.y + q.h);
+  // P3a: every spot off the lift lines (along the stretch, then flat); T352d: then along its own line; then a callout; a name none of them takes is dropped
   for (const { l, i, wins, lens } of trails) {
     // no clean spot (off the lifts and off the other trails): the name is dropped ("N names not shown"), never set over a lift or a neighbor's line
     clean = true;
-    if (trailName(l, i, wins, lens) || trailCallout(l, i)) continue;
+    if (trailName(l, i, wins, lens) || trailAlong(l, i) || trailCallout(l, i)) continue;
     clean = false;
     if (!trailName(l, i, wins, lens)) trailCallout(l, i);
   }
   clean = false;
 
+  // T352d: the road names last (they drop first when room is short), one per road, nearest road first (C#'s order): a highway's name in a tag
+  // box on a visible point of the road (the middle first), any other road's name in capitals along it
+  const roadsDone = new Set<string>();
+  lines.forEach((l, i) => {
+    if (l.kind !== 2 || !l.name || roadsDone.has(`${l.band ?? 0}|${l.name}`)) return;
+    if ((l.band ?? 0) === PANO_ROAD_HIGHWAY) {
+      const w = (l.name.length * PANO_CHAR_EM * PANO_TAG_REM + 2 * PANO_PAD_REM) / PANO_REM_PER_U, h = (PANO_TAG_REM * PANO_LINE_EM + 2) / PANO_REM_PER_U;
+      const n = Math.floor(l.pts.length / 3);
+      const vis: number[] = [];
+      for (let j = 0; j < n; j++) if ((l.pts[3 * j + 2] & PANO_VISIBLE) !== 0) vis.push(j);
+      vis.sort((a, b) => Math.abs(a - (n - 1) / 2) - Math.abs(b - (n - 1) / 2) || a - b);
+      if (vis.some((j) => tryPut("tag", i, l.pts[3 * j], l.pts[3 * j + 1], w, h, 0))) roadsDone.add(`${l.band ?? 0}|${l.name}`);
+      return;
+    }
+    if (along("road", i, l, PANO_VISIBLE, l.name.toUpperCase(), PANO_ROAD_REM, PANO_ROAD_TRACK_EM, 0)) roadsDone.add(`${l.band ?? 0}|${l.name}`);
+  });
   return out;
 }
 
