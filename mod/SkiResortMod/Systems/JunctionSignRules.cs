@@ -95,6 +95,8 @@ namespace SkiResortMod.Systems
         public float GradePct;
         /// <summary>The destination's name when names are on (the WE text, T325), else null.</summary>
         public string Name;
+        /// <summary>T355a: the trail's number when the blade text is "12 Name" (European grading), else 0. The width plan counts its digits.</summary>
+        public int Number;
     }
 
     /// <summary>One gantry to stand.</summary>
@@ -360,16 +362,50 @@ namespace SkiResortMod.Systems
             return angleDeg > 0f ? BladeSide.L : BladeSide.R;
         }
 
-        /// <summary>The blade width of a face: 9 without names; with names 16, or 20 when a name is wider than the 1.6 name field.</summary>
+        /// <summary>The blade width of a face: 9 without names; with names 16, or 20 when a name is wider than the 1.6 name field.
+        /// T355a: a numbered row's text is "12 Name" (BladeLabel), so its digits and the space count too, as long as the text still fits the
+        /// 2.0 field; a text that would not fit it falls back to the name alone (BladeLabel), and the name decides the width.</summary>
         public static int BladeWidth(bool names, IReadOnlyList<BladeRow> rows)
         {
             if (!names)
                 return 9;
             if (rows != null)
                 foreach (BladeRow r in rows)
-                    if (r.Name != null && r.Name.Length * NameCharM > Field16M)
+                    if (r.Name != null && LabelChars(r.Number, r.Name) * NameCharM > Field16M)
                         return 20;
             return 16;
+        }
+
+        /// <summary>The characters of the text a blade prints: "12 Name" while it fits the 2.0 name field, else the name alone.</summary>
+        public static int LabelChars(int number, string name)
+        {
+            if (name == null)
+                return 0;
+            if (number >= 1)
+            {
+                int withNumber = name.Length + NumberChars(number);
+                if (withNumber * NameCharM <= Field20M)
+                    return withNumber;
+            }
+            return name.Length;
+        }
+
+        /// <summary>The digits of a number and the space after it.</summary>
+        public static int NumberChars(int number)
+        {
+            int n = 2;
+            for (int v = number; v >= 10; v /= 10)
+                n++;
+            return n;
+        }
+
+        /// <summary>The text a blade prints for a trail: "12 Name" when it fits the 2.0 name field, else the name alone (the number stays on
+        /// the sign's disc). Null in, null out.</summary>
+        public static string BladeLabel(int number, string name)
+        {
+            if (name == null || number < 1 || LabelChars(number, name) == name.Length)
+                return name;
+            return TrailNumberRule.Label(number, name);
         }
 
         /// <summary>Gantry24 for the 2.0 blades and for two faces back to back; else Gantry18 (the stubs always hang on a Gantry18).</summary>
@@ -796,6 +832,7 @@ namespace SkiResortMod.Systems
                 {
                     Kind = RowKind.Trail, Side = side, Style = TrailSignRules.DifficultyStyle(c.Scheme, t.Band, t.GradePct), Target = e, Owner = e,
                     AngleDeg = angle, Band = t.Band, GradePct = t.GradePct, Name = c.Names != null && e < c.Names.Count ? c.Names[e] : null,
+                    Number = t.Number,
                 });
                 // one hop to a lift: the nearest complete lift base within LiftReachM of the exit's end
                 int lift = NearestLift(c, c.Shapes[e].Pos[c.Shapes[e].Count - 1]);
@@ -821,7 +858,7 @@ namespace SkiResortMod.Systems
                 for (int k = rows.Count - 1; k > i; k--)
                 {
                     BladeRow a = rows[i], b = rows[k];
-                    if (a.Kind == b.Kind && a.Side == b.Side && a.Style == b.Style && string.Equals(a.Name, b.Name, StringComparison.Ordinal))
+                    if (a.Kind == b.Kind && a.Side == b.Side && a.Style == b.Style && string.Equals(a.Name, b.Name, StringComparison.Ordinal) && a.Number == b.Number)
                     {
                         rows.RemoveAt(k);
                         removed++;
@@ -1367,6 +1404,7 @@ namespace SkiResortMod.Systems
                     U((uint)r.Kind | ((uint)r.Side << 4) | ((uint)r.Style << 8));
                     U((uint)r.Target);
                     S(r.Name);
+                    U((uint)r.Number);
                 }
             }
             return h == 0 ? 1 : h;

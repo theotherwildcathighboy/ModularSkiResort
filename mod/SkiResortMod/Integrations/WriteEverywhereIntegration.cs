@@ -211,7 +211,7 @@ namespace SkiResortMod
                 if (s == null || !s.TryGetBladeText(blade, out TrailSignSystem.BladeText t) || t.Name == null)
                     return "";
                 if (t.Kind == RowKind.Trail && DisplayState.Scheme == GradeScheme.European && TrailNumberSystem.Current != null)
-                    return TrailNumberSystem.Current.Labelled(t.Target, t.Name);
+                    return TrailNumberSystem.Current.BladeLabeled(t.Target, t.Name);
                 return t.Name;
             }
             catch (Exception)

@@ -47,7 +47,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>"12 Falcon Plunge" for a numbered trail, the name for any other. The strings are cached per (number, name): a Write
         /// Everywhere formula polls this and must not allocate each time.</summary>
-        public string Labelled(Entity trail, string name)
+        public string Labeled(Entity trail, string name)
         {
             int n = ShownNumberOf(trail);
             if (n < 1 || string.IsNullOrEmpty(name))
@@ -61,6 +61,17 @@ namespace SkiResortMod.Systems
                 byName[name] = label = TrailNumberRule.Label(n, name);
             }
             return label;
+        }
+
+        /// <summary>The text of an EU blade: "12 Name" when JunctionSignRules.BladeLabel says it fits the blade's name field, else the name.
+        /// Cached like Labeled.</summary>
+        public string BladeLabeled(Entity trail, string name)
+        {
+            int n = ShownNumberOf(trail);
+            if (n < 1 || string.IsNullOrEmpty(name))
+                return name;
+            string label = JunctionSignRules.BladeLabel(n, name);
+            return ReferenceEquals(label, name) || label == name ? name : Labeled(trail, name);
         }
 
         protected override void OnCreate()

@@ -9,6 +9,7 @@
 //   TN-6 a clash after a merge of areas: the older trail keeps the number, the other takes the lowest free one
 //   TN-7 trails seen together (a conversion, an old save's first load) are numbered highest top first; the label format
 
+using System;
 using System.Collections.Generic;
 using SkiResortMod.Systems;
 
@@ -154,6 +155,34 @@ namespace TrailBatch
             NumAdd(t7, 1, 100, 1, 1200f); NumAdd(t7, 2, 100, 1, 1800f); NumAdd(t7, 3, 100, 1, 1500f); NumAdd(t7, 4, 100, 1, 900f);
             n = NumPass(t7);
             Check(n[2] == 1 && n[3] == 2 && n[1] == 3 && n[4] == 4, "TN-7", "highest top first: 1800 -> 1, 1500 -> 2, 1200 -> 3, 900 -> 4");
+            // TN-8 (lead fix 1): a fallback "Trail N" name holds the saved number (no prefix); a pool name or a custom name takes the prefix
+            Check(TrailNumberRule.NameHoldsNumber(true, true, false, 2, true) && !TrailNumberRule.NameHoldsNumber(true, false, false, 2, true) &&
+                  !TrailNumberRule.NameHoldsNumber(true, true, true, 2, true) && !TrailNumberRule.NameHoldsNumber(true, true, false, 0, true) &&
+                  !TrailNumberRule.NameHoldsNumber(true, true, false, 2, false) && !TrailNumberRule.NameHoldsNumber(false, true, false, 2, true),
+                  "TN-8", "NameHoldsNumber: only a numbered, generated fallback name with the switch on");
+
+            // TN-9 (lead fix 3): the EU blade text "12 Name" counts its digits in the width plan and never overflows the field it is printed in
+            string longest = "Maximiliana Oberhollenzer Bowl";   // the longest harness name (30 chars)
+            Func<int, string, int> width = (num, name) => JunctionSignRules.BladeWidth(true, new List<BladeRow> { new BladeRow { Name = name, Number = num } });
+            Check(width(0, "Birch Glade") == 16 && width(0, "Meadow Quad") == 16, "TN-9", "short names keep the 1.6 field");
+            Check(width(0, "Steep Gully") == 16 && width(12, "Steep Gully") == 20,
+                  "TN-9", "two digits and the space widen a 11-char name to the 2.0 blade only when they no longer fit 1.6");
+            Check(width(0, "Falcon Plung") == 16 && width(100, "Falcon Plung") == 20, "TN-9", "a 3-digit number pushes a 12-char name onto the 2.0 blade");
+            foreach (int num in new[] { 0, 7, 12, 123, 999 })
+                foreach (string name in new[] { "Lea", "Birch Glade", "Falcon Plung", "Steep Gullies Run", longest })
+                {
+                    string text = JunctionSignRules.BladeLabel(num, name);
+                    int bw = width(num, name);
+                    float field = bw == 20 ? JunctionSignRules.Field20M : JunctionSignRules.Field16M;
+                    bool nameFits = name.Length * JunctionSignRules.NameCharM <= field;
+                    Check(!nameFits || text.Length * JunctionSignRules.NameCharM <= field + 1e-4f, "TN-9",
+                          $"the blade text \"{text}\" ({text.Length} chars) overflows the {bw} field although the name alone fits");
+                    Check(text == name || text == TrailNumberRule.Label(num, name), "TN-9", "the blade text is the name or number + space + name");
+                }
+            Check(JunctionSignRules.BladeLabel(123, longest) == longest && JunctionSignRules.BladeLabel(123, "Lea") == "123 Lea" &&
+                  JunctionSignRules.BladeLabel(0, "Lea") == "Lea" && JunctionSignRules.BladeLabel(5, null) == null, "TN-9",
+                  "the longest name keeps its name alone under a 3-digit number; a short one takes it; none and null pass through");
+            Check(JunctionSignRules.NumberChars(7) == 2 && JunctionSignRules.NumberChars(12) == 3 && JunctionSignRules.NumberChars(123) == 4, "TN-9", "digits plus the space");
             Check(TrailNumberRule.Label(12, "Falcon Plunge") == "12 Falcon Plunge" && TrailNumberRule.Label(0, "Falcon Plunge") == "Falcon Plunge" &&
                   TrailNumberRule.Label(7, "") == "7" && TrailNumberRule.Label(3, null) == "3", "TN-7", "the label format");
         }

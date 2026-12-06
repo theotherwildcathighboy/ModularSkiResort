@@ -416,8 +416,8 @@ namespace SkiResortMod.Settings
         public bool ShowTrailSigns { get; set; }
 
         /// <summary>Look only (1.1 T355a): the trail number before the trail's name in the hub's trail rows and the Plan labels ("12 Falcon
-        /// Plunge"). The numbers themselves are saved per trail either way. Signs that carry the number by design (EU discs, trailhead
-        /// plates) and the numbered discs of the trail map pictures keep it, whatever this says. Read when the hub writes its rows.</summary>
+        /// Plunge"). The numbers themselves are saved per trail either way. European signs (the blade text "12 Name", later the discs and
+        /// trailhead plates) and the numbered discs of the trail map pictures keep it, whatever this says; North American blades never carry it. Read when the hub writes its rows.</summary>
         [SettingsUISection(SectionMain, GroupRuns)]
         public bool ShowTrailNumbers { get; set; }
 

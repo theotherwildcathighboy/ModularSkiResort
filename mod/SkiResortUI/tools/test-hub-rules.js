@@ -1865,6 +1865,13 @@ function run(srcDir) {
         [["12 Falcon Plunge", "Cat Track"], [12, 0], ["12 Falcon Plunge", "Quad", "Lodge Road"]]);
       eq("T-num.3 numberedMap: the same object while the switch is off or nothing is numbered",
         [off === undefined, TM.numberedMap(Object.assign({}, raw, { trails: [{ name: "A", number: 0 }], panoLines: [] })).trails[0].name], [false, "A"]);
+      // lead fix 1: a trail named by the fallback "Trail N" (defaultName) holds its number: no prefix on the Plan or on its panorama line
+      const fb = { numbersOn: true, trails: [{ entity: { index: 202, version: 1 }, name: "Trail 2", number: 2, defaultName: true },
+        { entity: { index: 201, version: 1 }, name: "Falcon Plunge", number: 1, defaultName: false }],
+        panoLines: [{ kind: 0, name: "Trail 2", number: 2, entity: { index: 202, version: 1 } }, { kind: 0, name: "Falcon Plunge", number: 1, entity: { index: 201, version: 1 } }] };
+      const fbOn = TM.numberedMap(fb);
+      eq("T-num.5 numberedMap: a fallback Trail N name keeps its name alone (Plan and panorama line), a pool name takes the prefix",
+        [fbOn.trails.map((t) => t.name), fbOn.panoLines.map((l) => l.name)], [["Trail 2", "1 Falcon Plunge"], ["Trail 2", "1 Falcon Plunge"]]);
       eq("T-num.4 numberedMap off keeps the plain names", off.trails.map((t) => t.name), ["Falcon Plunge", "Cat Track"]);
     }
     // T-map.1: every MAP_COLOR literal equals the hub.module.scss token it mirrors (an SVG attribute takes no CSS variable).

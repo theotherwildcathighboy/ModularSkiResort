@@ -42,6 +42,7 @@ namespace SkiResortMod.Systems
             public Entity Entity;
             public string Name;
             public int Band, Kind, TrailKind, OpenState, Number;
+            public bool DefaultName;
             public float GradePct, WidthM;
             public bool Loop;
             public readonly List<int> Pts = new List<int>();
@@ -368,6 +369,7 @@ namespace SkiResortMod.Systems
                 mt.Kind = r.Kind;
                 mt.TrailKind = r.TrailKind;
                 mt.Number = r.Number;
+                mt.DefaultName = r.DefaultName;
                 mt.OpenState = live.Entity == r.Entity ? live.OpenState : -1;
                 float2[] geom = m_MapGeom[t];
                 TrailMapRules.Simplify(geom, tol, TrailMapRules.MaxPointsPerTrail, m_MapKeep);
@@ -682,6 +684,8 @@ namespace SkiResortMod.Systems
                 writer.Write(t.TrailKind);
                 writer.PropertyName("number");   // contract 88 (T355a): the saved piste number, 0 = none (always, whatever the Options switch says)
                 writer.Write(t.Number);
+                writer.PropertyName("defaultName");   // contract 88: the name is the fallback "Trail N" that already holds the number (no label prefix)
+                writer.Write(t.DefaultName);
                 writer.PropertyName("openState");
                 writer.Write(t.OpenState);
                 writer.PropertyName("loop");

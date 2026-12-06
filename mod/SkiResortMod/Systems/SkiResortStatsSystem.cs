@@ -184,6 +184,7 @@ namespace SkiResortMod.Systems
         public int PaidSteps;                  // the one-time steps already paid by this run (SkiRunFees.PaidSteps bits of its binding): on again is free
         public int TrailKind;                  // 1.1 T6: the SkiTrail kind (TrailRules.Trail*), 0 = a 1.0.x run area
         public bool SignsOff;                  // 1.1 T7: the trail's FlagSignsOff (no generated signs); false for a run area
+        public bool DefaultName;               // 1.1 T355a: the name is the fallback "Trail {N}" with N = Number (no prefix: it already holds the number)
         public int Number;                     // 1.1 T355a: the piste's saved number (TrailNumberSystem), 0 = none (a cat track, a bowl, an area run)
     }
 
@@ -1754,10 +1755,16 @@ namespace SkiResortMod.Systems
                     Cover = float.NaN, // the aggregate's snow fields are unused
                     NaturalCover = float.NaN,
                 });
+                // T355a: a trail without a name pick or a player name shows "Trail {N}" with N = its saved number while Options "Trail numbers" is
+                // on (one number, no prefix). A pool name ("Falcon Plunge") or a custom name takes the prefix in the UI.
+                int savedNumber = row.IsTrail ? TrailNumberSystem.Current?.ShownNumberOf(row.Entity) ?? 0 : 0;
+                bool defaultName = TrailNumberRule.NameHoldsNumber(row.IsTrail, row.NameIsOrdinal, row.CustomName, savedNumber,
+                    Mod.Settings == null || Mod.Settings.ShowTrailNumbers);
                 m_RunsNext.Add(new RunStats
                 {
                     Entity = row.Entity,
-                    Name = row.Name,
+                    Name = defaultName ? m_Catalog.OrdinalNameOf(savedNumber) : row.Name,
+                    DefaultName = defaultName,
                     Kind = row.Kind,
                     Bound = row.Bound,
                     LengthM = row.LengthM,
@@ -1783,7 +1790,7 @@ namespace SkiResortMod.Systems
                     PaidSteps = EntityManager.TryGetComponent(row.Entity, out SkiRunBinding binding) ? binding.m_Flags & SkiRunFees.PaidSteps : 0,
                     TrailKind = trailKind,
                     SignsOff = signsOff,
-                    Number = row.IsTrail ? TrailNumberSystem.Current?.ShownNumberOf(row.Entity) ?? 0 : 0,
+                    Number = savedNumber,
                 });
                 m_RunLiveNext.Add(new RunLiveStats
                 {
@@ -3691,7 +3698,7 @@ namespace SkiResortMod.Systems
                 h = Mix(h, (uint)r.PaidSteps);
                 h = Mix(h, (uint)r.TrailKind);   // 1.1 T6
                 h = Mix(h, r.SignsOff ? 1u : 0u);   // 1.1 T7
-                h = Mix(h, (uint)r.Number | (shownNumbers ? 1u << 31 : 0u));   // 1.1 T355a: the number and the Options switch that shows it
+                h = Mix(h, (uint)r.Number | (shownNumbers ? 1u << 31 : 0u) | (r.DefaultName ? 1u << 30 : 0u));   // 1.1 T355a: the number and the Options switch that shows it
             }
             return Mix(h, (uint)rows.Count);
         }

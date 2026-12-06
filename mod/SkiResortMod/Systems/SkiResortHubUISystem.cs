@@ -4271,7 +4271,7 @@ namespace SkiResortMod.Systems
                 writer.Write(r.CustomName);
                 // contract 88 (T355a): the number shown before the name, 0 = none (a cat track, a bowl, no number yet, or Options "Trail numbers" off)
                 writer.PropertyName("number");
-                writer.Write(showNumbers ? r.Number : 0);
+                writer.Write(showNumbers && !r.DefaultName ? r.Number : 0);   // a fallback "Trail N" name already holds its number: no prefix
                 writer.PropertyName("band");
                 writer.Write((int)r.Band);
                 writer.PropertyName("gradePct");

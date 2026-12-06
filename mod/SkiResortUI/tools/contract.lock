@@ -838,6 +838,7 @@ shape TrailMapState.summitM : number
 shape TrailMapState.trails : TrailMapTrail[]
 shape TrailMapState.view : number
 shape TrailMapTrail.band : number
+shape TrailMapTrail.defaultName : boolean
 shape TrailMapTrail.entity : Entity
 shape TrailMapTrail.gradePct : number
 shape TrailMapTrail.icy : number[]

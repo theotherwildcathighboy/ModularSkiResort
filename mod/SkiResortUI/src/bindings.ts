@@ -374,6 +374,9 @@ export interface TrailMapTrail {
   /** Contract 88 (T355a): the trail's saved number (the SkiTrailNumber of its ski area), 0 = none. Always the saved number, whatever Options
    *  "Trail numbers" says: the numbered discs of the trail map pictures (T352f) keep it. The Plan label follows TrailMapState.numbersOn. */
   number: number;
+  /** Contract 88 (T355a): the name is the generated fallback "Trail N" with N = number, which already holds the number: the label takes no
+   *  prefix. A pool name ("Falcon Plunge") and a player's name take it. */
+  defaultName: boolean;
   /** OPEN_STATE, -1 unknown. */
   openState: number;
   loop: boolean;

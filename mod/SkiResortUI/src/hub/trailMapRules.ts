@@ -5,7 +5,7 @@
  * Colors: an SVG attribute takes no CSS variable, so the map's colors are literals here. Each one mirrors a hub.module.scss token, and
  * test-hub-rules checks that every MAP_COLOR value equals its token (MAP_COLOR_TOKEN), so the palette keeps one definition in effect.
  */
-import { BAND, TRAIL_KIND, TRAIL_MAP_EXPORT, TRAIL_MAP_EXPORT_FAIL, TRAIL_MAP_PANO_LINE, TRAIL_MAP_UNITS } from "../bindings";
+import { BAND, TRAIL_KIND, entityId, TRAIL_MAP_EXPORT, TRAIL_MAP_EXPORT_FAIL, TRAIL_MAP_PANO_LINE, TRAIL_MAP_UNITS } from "../bindings";
 import type { TrailMapState } from "../bindings";
 import { EU_CLASS, euClassOf, isEuropean } from "./units";
 
@@ -223,10 +223,13 @@ export function numberedMap(map: TrailMapState): TrailMapState {
   const trails = map.trails ?? [];
   const lines = map.panoLines ?? [];
   if (!trails.some((t) => t.number >= 1) && !lines.some((l) => l.number >= 1)) return map;
+  // a trail named by the fallback "Trail N" already holds its number (defaultName): no prefix, on the Plan or on its panorama line
+  const plain = new Set(trails.filter((t) => t.defaultName).map((t) => entityId(t.entity)));
   return {
     ...map,
-    trails: trails.map((t) => (t.number >= 1 && t.name ? { ...t, name: trailLabel(t.number, t.name) } : t)),
-    panoLines: lines.map((l) => (l.kind === TRAIL_MAP_PANO_LINE.Trail && l.number >= 1 && l.name ? { ...l, name: trailLabel(l.number, l.name) } : l)),
+    trails: trails.map((t) => (t.number >= 1 && t.name && !t.defaultName ? { ...t, name: trailLabel(t.number, t.name) } : t)),
+    panoLines: lines.map((l) => (l.kind === TRAIL_MAP_PANO_LINE.Trail && l.number >= 1 && l.name && !plain.has(entityId(l.entity))
+      ? { ...l, name: trailLabel(l.number, l.name) } : l)),
   };
 }
 export const MAP_SMOOTH_MAX_PTS = 800;

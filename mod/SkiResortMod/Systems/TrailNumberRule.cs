@@ -100,6 +100,14 @@ namespace SkiResortMod.Systems
             return c != 0 ? c : a.Trail.CompareTo(b.Trail);
         }
 
+        /// <summary>Does a trail's name hold its saved number (the fallback "Trail N" with N = the number)? Only a numbered trail whose name is
+        /// the generated ordinal fallback (no pool name, no player name) with Options "Trail numbers" on. Such a trail shows no prefix.
+        /// A pool name ("Falcon Plunge") and a player's name take the prefix.</summary>
+        public static bool NameHoldsNumber(bool isTrail, bool nameIsOrdinal, bool customName, int number, bool numbersOn)
+        {
+            return isTrail && nameIsOrdinal && !customName && number >= 1 && numbersOn;
+        }
+
         /// <summary>The label of a numbered trail: "12 Falcon Plunge". A number under 1 gives the name alone.</summary>
         public static string Label(int number, string name)
         {
