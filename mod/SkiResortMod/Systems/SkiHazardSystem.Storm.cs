@@ -1,14 +1,17 @@
 // Storm holds (1.1 T354e, T354-DESIGN section 5, owner call 9 = yes; the rules are StormRules.cs). Part of SkiHazardSystem: one check
 // per game hour (and when the lifts, the trails or the options change), main thread, no per-frame work.
-//   The weather    SkiDaySystem's year table (precipitation: TryHazardClimate; cloudiness and fog: TryStormClimate) at the hour now, the
-//                  strongest level of this hour and the hour before it (StormRules.LevelAt: a one-hour hold-over), the "Hazard frequency"
-//                  option scaling the precipitation.
+//   The weather    a PLAN of held hours built from SkiDaySystem's year table (precipitation: TryHazardClimate; cloudiness: TryStormClimate)
+//                  with a yearly budget per class (StormRules.BuildPlan: events of at most 3 hours, one a day, chairs 12 / gondolas 6 /
+//                  trams 3 hours at 100 %, never over 8 % of the year; the "Hazard frequency" option scales the budget; a pinned table holds
+//                  nothing). The level now = the plan at this hour when the LIVE precipitation is also at the minimum, or the hold-over of the
+//                  hour before (StormRules.LevelAt).
 //   The lifts      the census' Complete rows (LiftCensusSystem.CopyStormLifts), a lift held when its type class is at or under the level
 //                  (chair 1, gondola 2, tram 3) and its top lies in the upper third of its ski area's vertical (the area = the gate of the
 //                  trail whose top is nearest to the lift's top; its vertical = the lowest bottom to the highest top of that gate's trails).
-//   The hold       a Close lift without saved state: the held base stations live in memory only (m_StormHeld) and join the debris close in
-//                  the readers (SkiRiderSystem.Day ReadClose: the boarding inputs AND the loop gate, "run until empty, then hold"). A change
-//                  calls SkiRiderSystem.NoteLiftService (the hub word, the ski day's lift term, the line's reroute). Never a custody API
+//   The hold       a timed wait without saved state (critique H1): the held base stations live in memory only (m_StormHeld). They stop
+//                  boarding and hold the loop once empty (SkiRiderSystem.Day: IsLiftClosedForRiders and IsLiftClosedForLoop), but the line
+//                  WAITS (HazardRules.WaitsForOpening with the storm input: no reroute, the ski day counts the lift), as for the morning
+//                  Control. A change calls SkiRiderSystem.NoteLiftService (the hub word, the ski day's lift term, the line's reroute). Never a custody API
 //                  (gate HAZARDCUSTODY). Off with "Mountain hazards" off, "Storm holds" off, or after an exception of the system.
 //   Logs           "Hazard [storm]" once per year table (storm hours per class), on a level change, and one "Hazard [event]" per lift that
 //                  stops or starts again (the hub ledger kind for it joins at T354c's successor: the contract is not changed here).
@@ -28,9 +31,11 @@ namespace SkiResortMod.Systems
         private readonly List<string> m_StormTypes = new List<string>(32);
         private readonly List<float3> m_StormTops = new List<float3>(32);
         private readonly List<float> m_StormBaseYs = new List<float>(32);
+        private byte[] m_StormPlan;
+        private int m_StormPlanGen = int.MinValue, m_StormPlanFreq;
         private readonly Dictionary<Entity, float2> m_StormArea = new Dictionary<Entity, float2>();   // gate -> (lowest bottom, highest top)
         private readonly HashSet<Entity> m_StormNext = new HashSet<Entity>();
-        private int m_StormLevel, m_StormKey, m_StormYearGen = int.MinValue, m_StormChecks, m_StormStops, m_StormStarts;
+        private int m_StormLevel, m_StormKey, m_StormChecks, m_StormStops, m_StormStarts;
         private bool m_StormKeyValid;
         private double m_StormMaxMs;
 
@@ -51,14 +56,15 @@ namespace SkiResortMod.Systems
             m_StormLevel = 0;
             m_StormKey = 0;
             m_StormKeyValid = false;
-            m_StormYearGen = int.MinValue;
+            m_StormPlan = null;
+            m_StormPlanGen = int.MinValue;
             m_StormChecks = m_StormStops = m_StormStarts = 0;
             m_StormMaxMs = 0.0;
         }
 
         /// <summary>One storm check. Cheap when nothing changed (an int key); the lift read and the area vertical only run when a storm is on
         /// or a lift is held.</summary>
-        private void StormTick(int hourNow, int frequency, float[] precip)
+        private void StormTick(int hourNow, int frequency, float[] precip)   // frequency scales the yearly budget (H2, M1)
         {
             if (!SkiResortSettings.StormHoldsOn)
             {
@@ -68,23 +74,28 @@ namespace SkiResortMod.Systems
                 m_StormKeyValid = false;   // a check at once when it comes back on
                 return;
             }
-            if (!m_SkiDays.TryStormClimate(out float[] cloud, out float[] fog))
+            if (!m_SkiDays.TryStormClimate(out float[] cloud))
                 return;
             int gen = m_SkiDays.HazardClimateGeneration;
-            if (gen != m_StormYearGen)
+            if (gen != m_StormPlanGen || frequency != m_StormPlanFreq || m_StormPlan == null || m_StormPlan.Length != precip.Length)
             {
-                m_StormYearGen = gen;
-                int[] n = StormRules.YearHours(precip, cloud, fog, frequency);
-                Mod.Log.Info($"Hazard [storm] the climate's year at {frequency} %: {n[0]} storm hours of {precip.Length} (chairs held in {n[1]}, " +
-                             $"gondolas in {n[2]}, trams in {n[3]}); a lift stays held one hour after (T354e)");
+                m_StormPlanGen = gen;
+                m_StormPlanFreq = frequency;
+                m_StormPlan = StormRules.BuildPlan(precip, cloud, frequency, out int raw, out bool pinned);
+                int[] n = StormRules.YearHours(m_StormPlan);
+                Mod.Log.Info($"Hazard [storm] the climate's year at {frequency} %: {raw} storm hours of {precip.Length}, {n[0]} held after the budget " +
+                             $"(chairs {n[1]}, gondolas {n[2]}, trams {n[3]}; events of at most {StormRules.MaxEventHours} h, one a day, " +
+                             $"at most {StormRules.MaxYearShare:P0} of the year){(pinned ? "; the table reads as a pinned weather (over " + StormRules.OverrideShare.ToString("P0") + " in storm): nothing is held" : "")}");
             }
-            int key = unchecked((((hourNow * 31 + frequency) * 31 + m_FactsVersion) * 31 + m_SeenCatalog) * 31 + m_Census.Revision + 7 * gen);
+            float live = m_SkiDays.LivePrecipitation;
+            int key = unchecked((((hourNow * 31 + frequency) * 31 + m_FactsVersion) * 31 + m_SeenCatalog) * 31 + m_Census.Revision + 7 * gen +
+                                (live >= StormRules.MinPrecip ? 1013 : 0));
             if (m_StormKeyValid && key == m_StormKey)
                 return;
             m_StormKeyValid = true;
             m_StormKey = key;
             m_StormChecks++;
-            int level = StormRules.LevelAt(precip, cloud, fog, hourNow, frequency);
+            int level = StormRules.LevelAt(m_StormPlan, hourNow, live);
             if (level != m_StormLevel)
             {
                 Mod.Log.Info($"Hazard [storm] level {m_StormLevel} -> {level} at hour {hourNow} " +
@@ -134,6 +145,8 @@ namespace SkiResortMod.Systems
                 }
                 if (gate == Entity.Null)
                     continue;   // no trail in the city: no vertical to judge the top by
+                if (!StormRules.NearTrail(best))
+                    continue;   // a lift far from every trail (a legacy area, a transit gondola) is not judged by another mountain (M4)
                 float2 area = m_StormArea[gate];
                 if (StormRules.Exposed(m_StormTops[i].y, area.x, area.y))
                     m_StormNext.Add(m_StormBases[i]);
@@ -160,7 +173,7 @@ namespace SkiResortMod.Systems
                 if (!m_StormHeld.Add(b))
                     continue;
                 m_StormStops++;
-                m_Riders.NoteLiftService(b, $"storm hold (level {m_StormLevel})");
+                m_Riders.NoteLiftService(b, $"storm hold (level {m_StormLevel}): the line waits");
                 Mod.Log.Info($"Hazard [event] \"{LiftName(b)}\" stopped: storm (level {m_StormLevel})");
             }
         }

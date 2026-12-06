@@ -109,8 +109,8 @@ namespace SkiResortMod.Systems
         /// reads run only while the city has a destroyed building (critique L9).</summary>
         public bool IsLiftClosedForRiders(Entity baseStation, Entity top)
         {
-            ReadClose(baseStation, top, out bool player, out bool debris, out bool baseDestroyed, out bool topDestroyed);
-            return HazardRules.IsClosedForRiders(player, m_TopBlocked.Contains(baseStation), baseDestroyed, topDestroyed, debris);
+            ReadClose(baseStation, top, out bool player, out bool debris, out bool storm, out bool baseDestroyed, out bool topDestroyed);
+            return HazardRules.IsClosedForRiders(player, m_TopBlocked.Contains(baseStation), baseDestroyed, topDestroyed, debris || storm);
         }
 
         /// <summary>1.1 T354a (critique M4): the loop gate's close input (ChairPinSystem, TramShuttleSystem: LiftLoopHold.ClosedForGate):
@@ -128,10 +128,11 @@ namespace SkiResortMod.Systems
         /// (HazardRules.WaitsForOpening): its line waits for the opening (no reroute, no leaving for the day) and the ski day counts it.</summary>
         public bool WaitsForOpening(Entity baseStation, Entity top)
         {
-            if (!m_TopWaits.Contains(baseStation))
-                return false;
-            ReadClose(baseStation, top, out bool player, out bool debris, out bool baseDestroyed, out bool topDestroyed);
-            return HazardRules.WaitsForOpening(player, m_TopBlocked.Contains(baseStation), true, baseDestroyed, topDestroyed, debris);
+            bool topWaits = m_TopWaits.Contains(baseStation);
+            if (!topWaits && !SkiHazardSystem.StormHeld(baseStation))
+                return false;   // neither a timed top block nor a storm hold: nothing to wait for
+            ReadClose(baseStation, top, out bool player, out bool debris, out bool storm, out bool baseDestroyed, out bool topDestroyed);
+            return HazardRules.WaitsForOpening(player, m_TopBlocked.Contains(baseStation), topWaits, baseDestroyed, topDestroyed, debris, storm);
         }
 
         /// <summary>1.1 T354b (fix-check N1): the ski day's lift capacity counts this lift (SkiDaySystem's lift term): open for riders, or
@@ -140,9 +141,9 @@ namespace SkiResortMod.Systems
             HazardRules.CountsForDay(IsLiftClosedForRiders(baseStation, top), WaitsForOpening(baseStation, top));
 
         /// <summary>The close inputs of one lift, read once: the player's Close at either station, the debris close on the base (T354b)
-        /// and a storm hold (T354e: SkiHazardSystem.StormHeld, memory only; the "debris" output carries both),
+        /// and a storm hold (T354e: SkiHazardSystem.StormHeld, memory only, its own output),
         /// the destroyed stations (only while the city has a destroyed building, critique L9).</summary>
-        private void ReadClose(Entity baseStation, Entity top, out bool player, out bool debris, out bool baseDestroyed, out bool topDestroyed)
+        private void ReadClose(Entity baseStation, Entity top, out bool player, out bool debris, out bool storm, out bool baseDestroyed, out bool topDestroyed)
         {
             baseDestroyed = topDestroyed = false;
             if (!m_DestroyedBuildings.IsEmptyIgnoreFilter)
@@ -152,8 +153,8 @@ namespace SkiResortMod.Systems
                 topDestroyed = top != Entity.Null && em.Exists(top) && em.HasComponent<Destroyed>(top);
             }
             player = IsPlayerClosed(baseStation) || IsPlayerClosed(top);
-            debris = DebrisClosed(baseStation) || DebrisClosed(top) ||   // critique L5: either end, as the player's Close
-                     SkiHazardSystem.StormHeld(baseStation);   // 1.1 T354e: a storm hold is a Close lift too (boarding AND the loop gate)
+            debris = DebrisClosed(baseStation) || DebrisClosed(top);   // critique L5: either end, as the player's Close
+            storm = SkiHazardSystem.StormHeld(baseStation);   // 1.1 T354e: a timed wait (H1): it stops boarding and the loop, the line waits
         }
 
         /// <summary>1.1 T354b: a slide's debris closed this lift (SkiLiftService bit 1 + m_Spare0 on the base station) and the close holds

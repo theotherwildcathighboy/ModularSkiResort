@@ -17,6 +17,8 @@
 //   LD-H-8  (1.1 T354b, fix-check N1) A top blocked only by timed morning Control closures waits for the opening: riders wait (no
 //           reroute, no "closed"), the ski day counts the lift. A real closed run at the top, the player's Close, a ruin or debris make
 //           it a real close (capacity 0, as T354a). A tram is never top-blocked.
+//   LD-H-9  (1.1 T354e, critique H1) A storm hold is a timed wait like the Control: a one-lift resort in a 3-hour storm stops boarding, the
+//           loop runs until empty then holds, the line keeps its place (no reroute) and the ski day counts the lift; a real close is none.
 // The ECS side (SkiCarrierSystem.PublishTopBlocked, SkiRiderSystem.IsLiftClosedForRiders) is test slot 8 (T354A-REPORT).
 
 using System;
@@ -40,6 +42,22 @@ namespace LiftBatch
             DestroyedLift();
             DebrisClose();
             TimedWait();
+            StormWait();
+        }
+
+        private static void StormWait()
+        {
+            bool closed = HazardRules.IsClosedForRiders(false, false, false, false, true);
+            bool waits = HazardRules.WaitsForOpening(false, false, false, false, false, false, true);
+            bool loop = HazardRules.IsClosedForLoop(false, false, true);
+            Check(closed && waits && HazardRules.CountsForDay(closed, waits), "LD-H-9", "a one-lift resort in a storm: boarding stops, the line waits, the ski day counts the lift");
+            Check(LiftLoopHold.GateOf(true, true, LiftPower.Powered, LiftLoopHold.ClosedForGate(false, loop, true)) == LoopGate.Run &&
+                  LiftLoopHold.GateOf(true, true, LiftPower.Powered, LiftLoopHold.ClosedForGate(false, loop, false)) == LoopGate.Hold, "LD-H-9",
+                  "the storm hold runs the carriers until empty, then holds them");
+            // the wait ends with the storm: after the last storm hour the lift is open again and counts as before
+            Check(!HazardRules.IsClosedForRiders(false, false, false, false, false) && !HazardRules.WaitsForOpening(false, false, false, false, false, false, false), "LD-H-9", "after the storm nothing waits");
+            Check(!HazardRules.WaitsForOpening(false, false, false, false, false, true, true) && !HazardRules.CountsForDay(true, HazardRules.WaitsForOpening(true, false, false, false, false, false, true)), "LD-H-9",
+                  "a debris close or the player's Close in a storm is a real close (capacity 0, the reroute)");
         }
 
         private static void DebrisClose()
