@@ -875,6 +875,16 @@ if ($cuCode -ne 0 -or $LASTEXITCODE -ne 0) {
     $rows.Add("OK    CUSTODY $(($cuOut | Select-Object -Last 1)) | $(($cuSelf | Select-Object -Last 1))")
 }
 
+# ---- 12c1. WRITERGUARD: every raw hub binding writer is guarded, no cut object after a writer failure (R15) -----
+$wgOut = @(Invoke-Node (Join-Path $PSScriptRoot "check-hub-writers.js"))
+$wgCode = $LASTEXITCODE
+$wgSelf = @(Invoke-Node (Join-Path $PSScriptRoot "check-hub-writers.js") --self-test)
+if ($wgCode -ne 0 -or $LASTEXITCODE -ne 0) {
+    foreach ($l in ($wgOut + $wgSelf)) { $rows.Add("FAIL  WRITERGUARD $l"); $failures++ }
+} else {
+    $rows.Add("OK    WRITERGUARD $(($wgOut | Select-Object -Last 1)) | $(($wgSelf | Select-Object -Last 1))")
+}
+
 # ---- 12c1a. TRAILDEL: trails are deleted with the Deleted tag, never DestroyEntity (NameSystem names; 1.1 T2a, T1-SPIKES 2.2) -----
 $tdSelf = @(Invoke-Node (Join-Path $PSScriptRoot "check-trail-deletes.js") --self-test)
 $tdSelfOk = ($LASTEXITCODE -eq 0)

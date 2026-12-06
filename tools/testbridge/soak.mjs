@@ -10,6 +10,14 @@ import { execFileSync } from 'node:child_process';
 import { writeFileSync, appendFileSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { lastExit, exitLine } from './game-exit.mjs';
+
+// R15: if the game process ends during the run (a throw below, a dead port), the last line says how: Steam's exit code.
+const exitBefore = lastExit();
+process.on('exit', () => {
+    const after = lastExit();
+    if (after && (!exitBefore || after.pid !== exitBefore.pid || after.time !== exitBefore.time)) console.error(exitLine(after));
+});
 
 const [label, outDir, ...rest] = process.argv.slice(2);
 const opt = {};

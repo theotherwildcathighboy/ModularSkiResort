@@ -304,6 +304,24 @@ Measured on 2026-11-08 (83-mod playset, 4K): READY came 45.5 s after the main me
 to the old "main menu + 40 s" rule, which was too short after the menu. None of the 4 launches in that pass had an exit, but
 only the last one had the finished gate.
 
+### After any game exit: read the exit code (R15)
+
+A silent exit leaves no WER event, no dump and no log line, but Steam logs the exit code of every game process. **After any exit you did
+not cause, read it before you write a word about the cause:**
+
+```powershell
+node tools	estbridgegame-exit.mjs --pid <the PID of the process that died> --wait 20
+```
+
+It prints one `GAME-EXIT` line from `C:Program Files (x86)Steamlogsgameprocess_log.txt` (Steam writes it 2-10 s after the
+exit). Exit code of the script: 0 quit (code 0), 3 **native fault** (any 0xC0000000 code; 0xC0000005 = access violation, shown with
+`!!!`), 4 killed (-1), 5 another code, 1 no line found. A fault means a crash inside the game process: not a kill, not a quit, not
+the bridge. Archive Player-prev.log, Mod.log and UI.log at once, before the relaunch rotates them. The tools call it for you:
+`wait-ready.ps1` prints the line when the game exited while it waited, `bridge-call.mjs` adds `gameExit` to the reply when the debug
+port does not answer, and `sheet.mjs` / `soak.mjs` print the line and put it in the report summary when a new exit line appears
+during the run (a sheet that saw a fault exits 3). The line describes the newest exit of the game: it is the cause only when that
+process is the one you were using.
+
 ### Turning live reload off
 
 **Bridge runs keep live reload OFF. It is the default state of this machine** (round 624). With the game closed:

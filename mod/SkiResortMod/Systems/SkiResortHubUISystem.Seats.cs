@@ -202,53 +202,46 @@ namespace SkiResortMod.Systems
         /// <summary>`lodgeSeats` (bindings.ts LodgeSeatRow).</summary>
         private void WriteLodgeSeats(IJsonWriter writer)
         {
-            try
+            writer.ArrayBegin((uint)m_LodgeSeatRows.Count);
+            for (int i = 0; i < m_LodgeSeatRows.Count; i++)
             {
-                writer.ArrayBegin((uint)m_LodgeSeatRows.Count);
-                for (int i = 0; i < m_LodgeSeatRows.Count; i++)
-                {
-                    LodgeSeatRowData r = m_LodgeSeatRows[i];
-                    writer.TypeBegin("SkiResortMod.LodgeSeatRow");
-                    writer.PropertyName("sign");
-                    UnityWriters.Write(writer, r.Sign);
-                    writer.PropertyName("lodge");
-                    UnityWriters.Write(writer, r.Lodge);
-                    writer.PropertyName("item");
-                    writer.Write(r.Item ?? "");
-                    writer.PropertyName("number");
-                    writer.Write(r.Number);
-                    writer.PropertyName("name");
-                    writer.Write(r.Name ?? "");
-                    writer.PropertyName("road");
-                    writer.Write(r.Road);
-                    writer.PropertyName("seats");
-                    writer.Write(r.Seats);
-                    writer.PropertyName("inside");
-                    writer.Write(r.Inside);
-                    writer.PropertyName("skiers");
-                    writer.Write(r.Skiers);
-                    writer.PropertyName("fullest");
-                    writer.Write(r.Fullest);
-                    writer.PropertyName("fullestMin");
-                    writer.Write(r.FullestMin);
-                    writer.PropertyName("sinceLoad");
-                    writer.Write(r.SinceLoad);
-                    writer.PropertyName("perMonth");
-                    writer.Write(r.PerMonth);
-                    writer.PropertyName("lunchLink");
-                    writer.Write(r.LunchLink);
-                    writer.PropertyName("lunches");
-                    writer.Write(r.Lunches);
-                    writer.PropertyName("lunchOn");
-                    writer.Write(r.LunchOn);
-                    writer.TypeEnd();
-                }
-                writer.ArrayEnd();
+                LodgeSeatRowData r = m_LodgeSeatRows[i];
+                writer.TypeBegin("SkiResortMod.LodgeSeatRow");
+                writer.PropertyName("sign");
+                UnityWriters.Write(writer, r.Sign);
+                writer.PropertyName("lodge");
+                UnityWriters.Write(writer, r.Lodge);
+                writer.PropertyName("item");
+                writer.Write(r.Item ?? "");
+                writer.PropertyName("number");
+                writer.Write(r.Number);
+                writer.PropertyName("name");
+                writer.Write(r.Name ?? "");
+                writer.PropertyName("road");
+                writer.Write(r.Road);
+                writer.PropertyName("seats");
+                writer.Write(r.Seats);
+                writer.PropertyName("inside");
+                writer.Write(r.Inside);
+                writer.PropertyName("skiers");
+                writer.Write(r.Skiers);
+                writer.PropertyName("fullest");
+                writer.Write(r.Fullest);
+                writer.PropertyName("fullestMin");
+                writer.Write(r.FullestMin);
+                writer.PropertyName("sinceLoad");
+                writer.Write(r.SinceLoad);
+                writer.PropertyName("perMonth");
+                writer.Write(r.PerMonth);
+                writer.PropertyName("lunchLink");
+                writer.Write(r.LunchLink);
+                writer.PropertyName("lunches");
+                writer.Write(r.Lunches);
+                writer.PropertyName("lunchOn");
+                writer.Write(r.LunchOn);
+                writer.TypeEnd();
             }
-            catch (Exception e)
-            {
-                WriterFailed(writer, "lodgeSeats", e);
-            }
+            writer.ArrayEnd();
         }
     }
 }

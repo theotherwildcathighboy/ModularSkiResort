@@ -35,6 +35,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { lastExit, exitLine } from './game-exit.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const CALL = path.join(here, 'bridge-call.mjs');
@@ -226,6 +227,9 @@ async function runStep(raw, no, depth) {
     rec.seconds = Math.round((Date.now() - t0) / 100) / 10;
 }
 
+// R15: the newest Steam exit line before the run. A newer one at the end means the game process ended during it.
+const exitBefore = lastExit();
+
 // ---- main --------------------------------------------------------------------------------------------------------------------
 let code = 0;
 try {
@@ -244,7 +248,14 @@ try {
     code = /unknown step|needs "|usage/.test(e.message) ? 2 : 3;
 }
 report.finished = new Date().toISOString();
-report.summary = { checks: report.checks.length, failed, exit: code };
+// R15: how did the game process end, if it ended during this run (Steam exit code; 0xC0000005 = a native fault). Never quiet.
+const exitAfter = lastExit();
+const gameEnded = exitAfter && (!exitBefore || exitAfter.pid !== exitBefore.pid || exitAfter.time !== exitBefore.time);
+if (gameEnded) {
+    console.log('\n' + exitLine(exitAfter));
+    if (exitAfter.kind !== 'quit' && code === 0) code = 3;
+}
+report.summary = { checks: report.checks.length, failed, exit: code, gameExit: gameEnded ? exitLine(exitAfter) : null };
 const file = path.join(outDir, `${report.sheet.replace(/[^\w.-]+/g, '_')}-${stamp}.json`);
 fs.writeFileSync(file, JSON.stringify(report, null, 1));
 console.log(`\n${report.checks.length - failed} / ${report.checks.length} check(s) PASS${code === 3 ? ', run BROKE OFF' : ''}; report ${file}`);

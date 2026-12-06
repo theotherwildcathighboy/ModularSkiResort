@@ -193,10 +193,18 @@ window.__dclearPopups = async () => {
 };
 window.__dsetInput = (inp, v) => { const d = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value"); if (d && d.set) d.set.call(inp, v); else inp.value = v; inp.dispatchEvent(new Event("input", { bubbles: true })); inp.dispatchEvent(new Event("change", { bubbles: true })); return inp.value; };
 // The current value of a UI value binding ("menu", "lastSaveName"). undefined when the game does not answer in 2 s.
+// One handler per binding id stays for the page lifetime (R15). The first version cleared its handler after each read and never sent
+// ".unsubscribe", so C# kept pushing into a page with no handler: 1,000-1,500 "no handler" WARN lines per session, burying the real
+// tail of a crashed Player.log. A raw ".unsubscribe" was not used on purpose: the game may count one observer per binding, and the
+// page (a save panel, the hub) can watch the same binding. Each call still sends ".subscribe", so the game pushes the current value.
+window.__dbindingH = window.__dbindingH || {};
 window.__dbinding = (group, name) => new Promise(res => {
-  const id = group + "." + name; let h = null, done = false;
-  const finish = (v) => { if (done) return; done = true; if (h && h.clear) h.clear(); res(v); };
-  h = engine.on(id + ".update", finish);
+  const id = group + "." + name;
+  let s = window.__dbindingH[id];
+  if (!s) { s = window.__dbindingH[id] = { waiters: [] }; engine.on(id + ".update", v => { const w = s.waiters; s.waiters = []; for (const f of w) f(v); }); }
+  let done = false;
+  const finish = (v) => { if (done) return; done = true; const i = s.waiters.indexOf(finish); if (i >= 0) s.waiters.splice(i, 1); res(v); };
+  s.waiters.push(finish);
   engine.trigger(id + ".subscribe");
   setTimeout(() => finish(undefined), 2000);
 });

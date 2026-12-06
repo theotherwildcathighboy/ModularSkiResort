@@ -449,33 +449,26 @@ namespace SkiResortMod.Systems
         /// <summary>`mergedLodges` (bindings.ts MergedLodgeRow).</summary>
         private void WriteMergedLodges(IJsonWriter writer)
         {
-            try
+            writer.ArrayBegin((uint)m_MergedRows.Count);
+            for (int i = 0; i < m_MergedRows.Count; i++)
             {
-                writer.ArrayBegin((uint)m_MergedRows.Count);
-                for (int i = 0; i < m_MergedRows.Count; i++)
-                {
-                    MergedRow r = m_MergedRows[i];
-                    writer.TypeBegin("SkiResortMod.MergedLodgeRow");
-                    writer.PropertyName("sign");
-                    UnityWriters.Write(writer, r.Sign);
-                    writer.PropertyName("building");
-                    UnityWriters.Write(writer, r.Building);
-                    writer.PropertyName("name");
-                    writer.Write(r.Name ?? "");
-                    writer.PropertyName("tier");
-                    writer.Write(r.Tier);
-                    writer.PropertyName("state");
-                    writer.Write(r.State);
-                    writer.PropertyName("monthly");
-                    writer.Write(r.Monthly);
-                    writer.TypeEnd();
-                }
-                writer.ArrayEnd();
+                MergedRow r = m_MergedRows[i];
+                writer.TypeBegin("SkiResortMod.MergedLodgeRow");
+                writer.PropertyName("sign");
+                UnityWriters.Write(writer, r.Sign);
+                writer.PropertyName("building");
+                UnityWriters.Write(writer, r.Building);
+                writer.PropertyName("name");
+                writer.Write(r.Name ?? "");
+                writer.PropertyName("tier");
+                writer.Write(r.Tier);
+                writer.PropertyName("state");
+                writer.Write(r.State);
+                writer.PropertyName("monthly");
+                writer.Write(r.Monthly);
+                writer.TypeEnd();
             }
-            catch (Exception e)
-            {
-                WriterFailed(writer, "mergedLodges", e);
-            }
+            writer.ArrayEnd();
         }
     }
 }
