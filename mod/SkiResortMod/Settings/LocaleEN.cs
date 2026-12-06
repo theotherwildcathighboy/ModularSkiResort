@@ -110,6 +110,23 @@ namespace SkiResortMod.Settings
                 // --- Balance and Snow ---
                 { m_Setting.GetOptionGroupLocaleID(SkiResortSettings.GroupBalance), "Ski area balance" },
                 { m_Setting.GetOptionGroupLocaleID(SkiResortSettings.GroupSnow), "Snow" },
+                { m_Setting.GetOptionGroupLocaleID(SkiResortSettings.GroupHazards), "Mountain hazards" },
+                {
+                    m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.MountainHazards)),
+                    "Mountain hazards"
+                },
+                {
+                    m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.MountainHazards)),
+                    "Steep trails close after heavy snowfall unless ski patrol controls them."
+                },
+                {
+                    m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.HazardFrequencyPct)),
+                    "Hazard frequency"
+                },
+                {
+                    m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.HazardFrequencyPct)),
+                    "How often snow gets dangerous. At 200 %, about twice as often. Default 100 %."
+                },
 
                 // --- Ski days ---
                 { m_Setting.GetOptionGroupLocaleID(SkiResortSettings.GroupSkiDays), "Ski days" },

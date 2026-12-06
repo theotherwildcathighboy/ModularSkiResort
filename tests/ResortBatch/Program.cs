@@ -47,6 +47,7 @@ namespace ResortBatch
             ResortDayTests.Run(Check);
             SeatRulesTests.Run(Check);
             LunchBufferTests.Run(Check);
+            LunchCorwenFixtureTests.Run(Check);   // r12/lunch2: the lunch rules on the real Mt Corwen link table (test slot 7)
             ChirpRulesTests.Run(Check);
             PassRulesTests.Run(Check);
             DistrictCoverTests.Run(Check);
@@ -80,6 +81,7 @@ namespace ResortBatch
             SyncCatalogTests.Run(Check);
             WarmUpTests.Run(Check);
             LunchWarmListTests.Run(Check);
+            HazardTests.Run(Check);   // 1.1 T354a: mountain hazards (AV, CV, HZ-OFF, DB, DB-SRC)
             Console.WriteLine(string.Format(CultureInfo.InvariantCulture,
                 "SUMMARY  ResortBatch checks={0} failures={1}", s_Checks, s_Failures));
             Environment.ExitCode = s_Failures;

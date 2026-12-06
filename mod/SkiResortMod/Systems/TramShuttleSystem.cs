@@ -920,7 +920,7 @@ namespace SkiResortMod.Systems
                 m_Riders = World.GetExistingSystemManaged<SkiRiderSystem>();
             // 1.1 L2: the player's Close lift closes it too, and a closed tram runs until no rider of ours is in a cabin
             bool area = m_Charge != null && m_Charge.IsLiftClosed(run.Base, run.Top);
-            bool player = m_Riders != null && (m_Riders.IsPlayerClosed(run.Base) || m_Riders.IsPlayerClosed(run.Top));
+            bool player = m_Riders != null && m_Riders.IsLiftClosedForLoop(run.Base, run.Top);   // 1.1 T354a: the player's Close only (critique M4)
             bool occupied = m_Riders != null && m_Riders.CarrierRiders(run.Base) > 0;
             return LiftLoopHold.ClosedForGate(area, player, occupied);
         }

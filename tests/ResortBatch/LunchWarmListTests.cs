@@ -2,6 +2,7 @@
 // method name, because SkiRiderSystem needs the game and cannot load here. So this test reads the source text: every member declared in
 // SkiRiderSystem.Lunch.cs must be in LunchWarmMethods (warmed) or LunchWarmSkip (cold on purpose), and no listed name may be stale.
 // A new lunch method that is in neither list would pay its first-use compile on a game frame (slot 6: 4.01 ms and 4.31 ms passes).
+// LW-4 (r12/lunch2, test slot 7): BoardFrom holds a ready taker for its lunch ask (HoldForLunchAsk) before it boards a line rider.
 
 using System;
 using System.Collections.Generic;
@@ -22,6 +23,7 @@ namespace ResortBatch
         {
             "LunchPass", "LunchPassCore", "EndLunchSafe", "EndLunch", "LunchHome", "LunchToLine", "TryLunch", "TryLunchCore", "SeatLunch",
             "AdoptLunch", "LunchHostCheck", "LunchHostCheckCore", "LunchFail", "ReleaseLunchRider", "NoteEndCost",
+            "LunchAskOpen", "HoldForLunchAsk",   // r12/lunch2: the board pass calls them every 8 render frames in 11:15-13:45
         };
 
         public static void Run(Func<bool, string, string, bool> check)
@@ -52,6 +54,10 @@ namespace ResortBatch
             string lunch = File.ReadAllText(LunchFile);
             check(lunch.Contains("NoteLunchWarmAtFirstPass();"), "LW-3", "the lunch pass notes whether the warm-up was ready");
             check(rider.Contains("FlushLunchLines();"), "LW-3", "the lunch log lines are written after the frame's timer");
+            // r12/lunch2 (test slot 7): the board pass holds a ready taker until the line pass asked its lunch decision
+            check(rider.Contains("if (lunchAsk && HoldForLunchAsk(r, lunchDay, lunchMinute, now))") &&
+                  rider.Contains("bool lunchAsk = dayOpen && LunchAskOpen(out lunchDay, out lunchMinute);"), "LW-4",
+                  "BoardFrom asks HoldForLunchAsk before it boards a line rider (a base arrival is a lunch decision point)");
         }
 
         /// <summary>Members declared at class level (8 spaces) with an access modifier: methods by name, expression properties as get_Name.</summary>

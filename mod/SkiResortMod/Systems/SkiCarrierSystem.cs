@@ -1190,22 +1190,52 @@ namespace SkiResortMod.Systems
             TerrainHeightData heights = m_Terrain.GetHeightData();
             foreach (Spine sp in m_Spines)
             {
-                if (sp.U.Pos == null || sp.Slice < 0 || !sp.Owner.Open)
+                if (!sp.Owner.Open || !StartsAtTop(sp, top, ref heights, out float s))
                     continue;
-                float s = SkiCarrierRules.NearestArc(ref sp.U, top.xz, out float d);
-                if (d > SkiCarrierRules.GlideMaxM || sp.Length - s < SkiCarrierRules.MinRunM)
-                    continue;
-                if (sp.Owner.Source == SourceBowl && s > BowlTopBandShare * sp.Length)
-                    continue;
-                if (heights.isCreated)
-                {
-                    sp.U.Sample(s, out float2 p, out _, out _);
-                    if (TerrainUtils.SampleHeight(ref heights, new float3(p.x, 0f, p.y)) > top.y + EntryAboveStationM)
-                        continue;
-                }
                 list.Add(new Candidate { Spine = sp, SEntry = s });
             }
             return list;
+        }
+
+        /// <summary>The one reach test of CandidatesAt and CountAtTop (critique L8: a drift between them would block or free a lift
+        /// silently): the spine starts a run from a top station at <paramref name="top"/>, open or not. <paramref name="s"/> = the entry arc.</summary>
+        private bool StartsAtTop(Spine sp, float3 top, ref TerrainHeightData heights, out float s)
+        {
+            s = 0f;
+            if (sp.U.Pos == null || sp.Slice < 0)
+                return false;
+            s = SkiCarrierRules.NearestArc(ref sp.U, top.xz, out float d);
+            if (d > SkiCarrierRules.GlideMaxM || sp.Length - s < SkiCarrierRules.MinRunM)
+                return false;
+            if (sp.Owner.Source == SourceBowl && s > BowlTopBandShare * sp.Length)
+                return false;
+            if (heights.isCreated)
+            {
+                sp.U.Sample(s, out float2 p, out _, out _);
+                if (TerrainUtils.SampleHeight(ref heights, new float3(p.x, 0f, p.y)) > top.y + EntryAboveStationM)
+                    return false;
+            }
+            return true;
+        }
+
+        /// <summary>1.1 T354a: CandidatesAt's test (StartsAtTop) without the open filter: <paramref name="all"/> runs a skier could start
+        /// from this top station whatever their state, <paramref name="open"/> of them open (= CandidatesAt's count). Main thread, at a
+        /// graph build only (HazardRules.TopBlocksBoarding).</summary>
+        private void CountAtTop(Entity topStation, out int all, out int open)
+        {
+            all = open = 0;
+            if (!Live(topStation) || !EntityManager.HasComponent<Transform>(topStation))
+                return;
+            float3 top = EntityManager.GetComponentData<Transform>(topStation).m_Position;
+            TerrainHeightData heights = m_Terrain.GetHeightData();
+            foreach (Spine sp in m_Spines)
+            {
+                if (!StartsAtTop(sp, top, ref heights, out _))
+                    continue;
+                all++;
+                if (sp.Owner.Open)
+                    open++;
+            }
         }
 
         private uint HashOf(Entity creature)

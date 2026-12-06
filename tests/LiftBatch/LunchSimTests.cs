@@ -23,6 +23,11 @@
 // - LT-5 the seat-weighted pick (Seats vs Lead): every lodge in reach of a station has a lunch on 90 % of the days at 45 skiers; the
 //        Grand (no station's nearest) takes a real share; the walk grows by at most 50 m a lunch; the timing checks still pass; a
 //        resort with one lodge per station picks exactly as Lead.
+// - LT-6 (r12/lunch2, test slot 7: all 9 lunches at the Mid lodge) the real Corwen link table and lifts (CorwenReal). With the old
+//        boarding a base arrival is rarely a decision point (the board pass boards before the line pass asks: Race), so almost every lunch
+//        starts at a top and the base lodges miss most days; with SkiLunchRules.HoldForAsk every base arrival asks, the lodges share the
+//        lunches (none over 60 %), and the timing is better than the race's. The assumed maps above never modeled the race (LT-1..LT-5
+//        are unchanged: they asked at every base arrival, as the fix now does).
 // LIFTBATCH_ONLY=lunchsim prints the table (LUNCHSIM lines) and runs only these checks.
 
 using System;
@@ -48,14 +53,23 @@ namespace LiftBatch
         {
             public float OneWayM, Speed;
             public int BaseStation, TopStation;
+            public uint RideOverride;    // r12/lunch2: the observed ride (the tram's shuttle has no catalog speed); 0 = RideFrames
+            public double LineWaitMin;   // the most a rider waits in this line (game minutes, uniform draw); the old resorts: 5
+            public double AskOld;        // r12/lunch2: the share of base arrivals the old boarding asks (the race, Race below); 1 = all
 
-            public Lift(float oneWayM, float speed, int baseStation, int topStation)
+            public Lift(float oneWayM, float speed, int baseStation, int topStation, uint rideOverride = 0, double lineWaitMin = 5.0,
+                        double askOld = 1.0)
             {
                 OneWayM = oneWayM;
                 Speed = speed;
                 BaseStation = baseStation;
                 TopStation = topStation;
+                RideOverride = rideOverride;
+                LineWaitMin = lineWaitMin;
+                AskOld = askOld;
             }
+
+            public uint Ride => RideOverride > 0 ? RideOverride : SkiLiftDayRules.RideFrames(OneWayM, Speed);
         }
 
         private struct Lodge
@@ -77,12 +91,15 @@ namespace LiftBatch
             public Lift[] Lifts;
             public Lodge[] Lodges;
             public List<(int lodge, float dist)>[] Links;   // per station
+            public int[] Entry;      // r12/lunch2: the lifts a new skier enters first (null = any lift)
+            public int[][] NextOf;   // r12/lunch2: per lift, the lifts its top's runs lead to (null = any lift)
         }
 
         private struct Point
         {
             public int Minute, Rider, Station;
             public uint GapFrames;
+            public bool Base;
         }
 
         private sealed class DayOut
@@ -91,6 +108,8 @@ namespace LiftBatch
             public long SumStart, SumHungry, SumDelta;
             public double SumWalk;
             public readonly int[] PresentAt1230 = new int[8], LunchesAt = new int[8];
+            public int AtBase;   // r12/lunch2: lunches decided at a base line arrival
+            public long SumDeltaBase;
         }
 
         private sealed class Agg
@@ -103,7 +122,19 @@ namespace LiftBatch
             public readonly List<int> Peaks = new List<int>();
             public readonly int[] PresentDays = new int[8];
             public readonly long[] Lunches = new long[8];
-            public int LodgesPresentSum;
+            public readonly int[] LunchDays = new int[8];   // r12/lunch2: days with at least one lunch at this lodge
+            public int LodgesPresentSum, AtBase;
+            public long SumDeltaBase;
+
+            public double MaxShare()
+            {
+                double m = 0.0;
+                for (int l = 0; l < Lunches.Length; l++)
+                    m = Math.Max(m, LunchShare(l));
+                return m;
+            }
+
+            public double DayShare(int lodge) => Days > 0 ? (double)LunchDays[lodge] / Days : 0.0;
 
             public double TakeShare => Takers > 0 ? (double)Lunched / Takers : 0.0;
             public double MeanStart => Lunched > 0 ? (double)SumStart / Lunched : 0.0;
@@ -145,6 +176,7 @@ namespace LiftBatch
             Lt3Compact(kOld, kLead);
             Lt4SlotVolume(corwen, sOld, sLead);
             Lt5Seats(corwen, cLead, cSeats, kLead, kSeats, sLead, sSeats);
+            Lt6Real();
             s_Check = null;
         }
 
@@ -185,6 +217,59 @@ namespace LiftBatch
             return r;
         }
 
+        // r12/lunch2: the real Corwen of test slot 7 (bridgeTS3parties). Lifts from the slot's Mod.log ("Lifts [state]", "ChairPinSystem
+        // [loop]", "TramShuttle [rebuild]"), links from `rider lunchlinks` (D-lunchlinks-1530.json, plan meters), seats and others from the
+        // 14:00 lunchread. Stations: lift i has base 2i and top 2i+1.
+        //   0 Gully        fixed grip 2630 m loop (1315 one way, 2.5 m/s, 276 chairs): base 467601 (A-frame 46.4, Grand 104.3), top 519880 (Mid 32.5)
+        //   1 First Time   fixed grip 876 m loop (438, 92 chairs): base 467600 (A-frame 157.5, Grand 177.4), top 519879 (no lodge)
+        //   2 Gondola      3445 m loop (1722, 5.5 m/s, 56 cabins): base 452532 (A-frame 103.3, Grand 155.0), top 173380 (Summit 69.7)
+        //   3 Tram         shuttle, 1350.6 m path, trip 147.6 s + 60 s dwell: base 618372 (no lodge), top 173379 (Hut 49.9, Mid 194.7)
+        //   4 Detachable   2418 m loop (1209, 5.0 m/s, 86 chairs): base 925826 (no lodge, the upper mountain), top 884355 (Mid 54.6)
+        // AskOld (the race, estimated, not measured): a fixed grip has a chair with a free seat in the 14 m station circle at every board
+        // pass (9.5 m spacing), the detachable too; the gondola's 61.5 m spacing leaves a pass without a cabin now and then; the tram's
+        // cabin stands at the base for its 60 s dwell of a 415 s cycle, so most riders wait through a line pass.
+        // Where a run leads is not read in game (the slot logged "7 run ends at a lift, 4 onto another run"): two assumed maps.
+        //   spread   every top's runs lead to any lift's line (the First Time top to the base area only)
+        //   upper    half the runs off the Gully, tram and detachable tops end at the detachable's base (riders lap the upper mountain)
+        private const uint TramRideFrames = 10700u, TramWaitFrames = 24900u;   // 60 s dwell + 147.6 s trip; one 415 s cycle
+
+        private static Resort CorwenReal(bool upper)
+        {
+            int[] any = { 0, 1, 2, 3, 4 }, baseArea = { 0, 1, 2, 3 }, upperLoop = { 4, 4, 4, 4, 0, 1, 2, 3 };
+            var r = new Resort
+            {
+                Name = upper ? "Real/up" : "Real",
+                Lifts = new[]
+                {
+                    new Lift(1315f, 2.5f, 0, 1, askOld: 0.05),
+                    new Lift(438f, 2.5f, 2, 3, askOld: 0.05),
+                    new Lift(1722f, 5.5f, 4, 5, askOld: 0.15),
+                    new Lift(1350.6f, 0f, 6, 7, TramRideFrames, TramWaitFrames / SkiLunchRules.FramesPerMinute, 0.85),
+                    new Lift(1209f, 5.0f, 8, 9, askOld: 0.05),
+                },
+                Lodges = new[]
+                {
+                    new Lodge("A-frame", 100, 73), new Lodge("Grand", 300, 114), new Lodge("Mid", 200, 0), new Lodge("Summit", 135, 0),
+                    new Lodge("Hut", 55, 0),
+                },
+                Links = NewLinks(10),
+                Entry = baseArea,
+                NextOf = upper ? new[] { upperLoop, baseArea, baseArea, upperLoop, upperLoop } : new[] { any, baseArea, any, any, any },
+            };
+            Link(r, 0, 0, 46.4f);
+            Link(r, 0, 1, 104.3f);
+            Link(r, 1, 2, 32.5f);
+            Link(r, 2, 0, 157.5f);
+            Link(r, 2, 1, 177.4f);
+            Link(r, 4, 0, 103.3f);
+            Link(r, 4, 1, 155.0f);
+            Link(r, 5, 3, 69.7f);
+            Link(r, 7, 4, 49.9f);
+            Link(r, 7, 2, 194.7f);
+            Link(r, 9, 2, 54.6f);
+            return r;
+        }
+
         private static Resort Compact()
         {
             var r = new Resort
@@ -219,12 +304,14 @@ namespace LiftBatch
 
         private static int ToMinutes(uint frames) => (int)Math.Round(frames / SkiLunchRules.FramesPerMinute);
 
-        private static Agg Many(Resort resort, int riders, int seeds, Rule rule)
+        private static Agg Many(Resort resort, int riders, int seeds, Rule rule, bool race = false)
         {
             var agg = new Agg();
             for (int s = 0; s < seeds; s++)
             {
-                DayOut d = Day(resort, riders, 7919 * (s + 1), rule);
+                DayOut d = Day(resort, riders, 7919 * (s + 1), rule, race);
+                agg.AtBase += d.AtBase;
+                agg.SumDeltaBase += d.SumDeltaBase;
                 agg.Days++;
                 agg.Riders += d.Riders;
                 agg.Takers += d.Takers;
@@ -251,6 +338,8 @@ namespace LiftBatch
                         present++;
                     }
                     agg.Lunches[l] += d.LunchesAt[l];
+                    if (d.LunchesAt[l] > 0)
+                        agg.LunchDays[l]++;
                 }
                 agg.LodgesPresentSum += present;
                 bool peak = d.Lunched > 0 && d.PeakMinute >= SlotPeakFrom && d.PeakMinute <= SlotPeakTo;
@@ -314,23 +403,30 @@ namespace LiftBatch
 
         /// <summary>One day: every skier's decision points (the line arrival and the top unload of each lap) from its arrival to 15:00, then
         /// all points in time order through the rule, PickLodge with the seats and our lunchers at that minute.</summary>
-        private static DayOut Day(Resort resort, int riders, int seed, Rule rule)
+        /// <summary>One day. <paramref name="race"/> (r12/lunch2, the old boarding): a base line arrival is a decision point only on the
+        /// share of arrivals the lift's AskOld gives (the line pass asks only a rider still in line, and the board pass, twice as often and
+        /// first in the frame, boards a ready rider whenever a carrier with a free seat is at the base). Its own random stream, so the
+        /// arrivals and the rides are the same with and without the race.</summary>
+        private static DayOut Day(Resort resort, int riders, int seed, Rule rule, bool race = false)
         {
             var rng = new Random(seed);
+            var ask = new Random(seed ^ 0x5A17);
             var points = new List<Point>(riders * 8);
             for (int i = 0; i < riders; i++)
             {
                 double t = FromMinute + rng.NextDouble() * (11 * 60 + 30 - FromMinute);   // taken into custody 07:30-11:30
-                int lift = rng.Next(resort.Lifts.Length);
+                int lift = resort.Entry != null ? resort.Entry[rng.Next(resort.Entry.Length)] : rng.Next(resort.Lifts.Length);
                 while (t < ToMinute)
                 {
                     Lift lf = resort.Lifts[lift];
-                    uint ride = SkiLiftDayRules.RideFrames(lf.OneWayM, lf.Speed), down = SkiLiftDayRules.RunDownFrames(lf.OneWayM);
-                    points.Add(new Point { Minute = (int)t, Rider = i, Station = lf.BaseStation, GapFrames = ride });   // a base line arrival
-                    t += rng.NextDouble() * 5.0 + ride / SkiLunchRules.FramesPerMinute;                                // the line, the ride
+                    uint ride = lf.Ride, down = SkiLiftDayRules.RunDownFrames(lf.OneWayM);
+                    if (!race || ask.NextDouble() < lf.AskOld)
+                        points.Add(new Point { Minute = (int)t, Rider = i, Station = lf.BaseStation, GapFrames = ride, Base = true });   // a base line arrival
+                    t += rng.NextDouble() * lf.LineWaitMin + ride / SkiLunchRules.FramesPerMinute;                       // the line, the ride
                     points.Add(new Point { Minute = (int)t, Rider = i, Station = lf.TopStation, GapFrames = down });    // the top unload
                     t += down / SkiLunchRules.FramesPerMinute * (0.6 + rng.NextDouble() * 0.8);                       // the run down
-                    lift = rng.Next(resort.Lifts.Length);
+                    int[] next = resort.NextOf?[lift];
+                    lift = next != null ? next[rng.Next(next.Length)] : rng.Next(resort.Lifts.Length);
                 }
             }
             points.Sort((a, b) => a.Minute != b.Minute ? a.Minute.CompareTo(b.Minute) : a.Rider.CompareTo(b.Rider));
@@ -383,6 +479,11 @@ namespace LiftBatch
                 lunches.Add((at, p.Minute, end));
                 d.Lunched++;
                 d.LunchesAt[at]++;
+                if (p.Base)
+                {
+                    d.AtBase++;
+                    d.SumDeltaBase += p.Minute - hungry[i];
+                }
                 d.SumWalk += cands[pick].DistM;
                 d.SumStart += p.Minute;
                 d.SumHungry += hungry[i];
@@ -475,6 +576,85 @@ namespace LiftBatch
             for (int l = 0; l < kSeats.Lunches.Length; l++)
                 same &= kSeats.Lunches[l] == kLead.Lunches[l];
             s_Check(same, W, "compact (one lodge in reach at every station): Seats picks exactly as Lead");
+        }
+
+        /// <summary>r12/lunch2 (test slot 7: 9 of 9 lunches at the Mid lodge, none at the A-frame or the Grand): the real Corwen (CorwenReal)
+        /// under the r12 rule (Seats), with the old boarding (race: a base arrival is asked only on the lift's AskOld share) and with the fix
+        /// (asked: every base arrival is a decision point, SkiLunchRules.HoldForAsk). Both assumed run maps; 12 skiers (the slot's day), 45
+        /// and 400.
+        ///   LT-6a the diagnosis: with the race, under 10 % of the lunches start at a base, the base lodges miss most days at the slot's
+        ///         volume, the Mid lodge takes the most.
+        ///   LT-6b the target (the lead's design call): asked, a quarter or more of the lunches start at a base; every lodge in reach of a
+        ///         busy station has a lunch on 90 % of the days at 45 skiers and the base lodges on half the days at 12; no lodge over 60 %
+        ///         of the lunches (5 lodges in reach); the A-frame and the Grand each take 10 % at 400 skiers.
+        ///   LT-6c the timing: asked lunches more takers and closer to the hungry minute than the race, the busiest hour falls 12:00-13:00
+        ///         on at least as many days, and the slot checks (peak 11:45-13:15, mean start 11:50-12:50) pass on 90 % of the days at 400.</summary>
+        private static void Lt6Real()
+        {
+            const string W = "lunchsim/LT-6";
+            foreach (bool upper in new[] { false, true })
+            {
+                Resort real = CorwenReal(upper);
+                var race = new Dictionary<int, Agg>();
+                var asked = new Dictionary<int, Agg>();
+                foreach (int n in new[] { 12, 45, 400 })
+                {
+                    int days = n >= 400 ? 60 : 400;
+                    race[n] = Many(real, n, days, Rule.Seats, true);
+                    asked[n] = Many(real, n, days, Rule.Seats);
+                    Short(real, n, "race", race[n]);
+                    Short(real, n, "asked", asked[n]);
+                }
+                string m = real.Name;
+                const int aFrame = 0, grand = 1, mid = 2;
+                foreach (int n in new[] { 12, 45 })
+                {
+                    Agg r = race[n];
+                    s_Check(BaseShare(r) < 0.10 && r.LunchShare(mid) >= r.MaxShare() - 1e-9, W,
+                            $"{m} {n} skiers, race: {BaseShare(r):P0} of the lunches start at a base (need under 10 %), the Mid lodge the largest share ({r.LunchShare(mid):P0})");
+                }
+                s_Check(race[12].DayShare(aFrame) < 0.25 && race[12].DayShare(grand) < 0.25 && race[45].DayShare(aFrame) < 0.5 && race[45].DayShare(grand) < 0.5, W,
+                        $"{m} race: base lodges a lunch on A-frame {race[12].DayShare(aFrame):P0} / Grand {race[12].DayShare(grand):P0} of the days at 12 skiers, " +
+                        $"{race[45].DayShare(aFrame):P0} / {race[45].DayShare(grand):P0} at 45 (the slot's FAIL is the likely day)");
+                foreach (int n in new[] { 12, 45, 400 })
+                {
+                    Agg a = asked[n];
+                    s_Check(BaseShare(a) >= 0.25, W, $"{m} {n} skiers, asked: {BaseShare(a):P0} of the lunches start at a base (need 25 %)");
+                    s_Check(a.MaxShare() <= 0.60, W, $"{m} {n} skiers, asked: the largest lodge share {a.MaxShare():P0} (need at most 60 %)");
+                }
+                for (int l = 0; l < real.Lodges.Length; l++)
+                    s_Check(asked[45].DayShare(l) >= 0.90, W,
+                            $"{m} 45 skiers, asked: {real.Lodges[l].Name} has a lunch on {asked[45].DayShare(l):P0} of the days (need 90 %)");
+                s_Check(asked[12].DayShare(aFrame) >= 0.5 && asked[12].DayShare(grand) >= 0.5, W,
+                        $"{m} 12 skiers, asked: A-frame {asked[12].DayShare(aFrame):P0}, Grand {asked[12].DayShare(grand):P0} of the days have a lunch (need half)");
+                s_Check(asked[400].LunchShare(aFrame) >= 0.10 && asked[400].LunchShare(grand) >= 0.10, W,
+                        $"{m} 400 skiers, asked: A-frame {asked[400].LunchShare(aFrame):P0}, Grand {asked[400].LunchShare(grand):P0} of the lunches (need 10 % each)");
+                foreach (int n in new[] { 45, 400 })
+                {
+                    Agg r = race[n], a = asked[n];
+                    s_Check(a.TakeShare >= r.TakeShare + 0.15 && Math.Abs(a.MeanDelta) <= Math.Abs(r.MeanDelta) - 10.0 && a.PeakShare >= r.PeakShare, W,
+                            $"{m} {n} skiers: takers lunch {r.TakeShare:P0} -> {a.TakeShare:P0}, start - hungry {r.MeanDelta:+0.0} -> {a.MeanDelta:+0.0} min, " +
+                            $"peak 12-13 {r.PeakShare:P0} -> {a.PeakShare:P0} of the days (need +15 points, 10 min closer, not fewer peak days)");
+                }
+                Agg big = asked[400];
+                s_Check((double)big.SlotPeak / big.Days >= 0.9 && (double)big.SlotMean / big.Days >= 0.9, W,
+                        $"{m} 400 skiers, asked: the slot checks pass on {(double)big.SlotPeak / big.Days:P0} (peak 11:45-13:15) and " +
+                        $"{(double)big.SlotMean / big.Days:P0} (mean start 11:50-12:50) of the days (need 90 %)");
+            }
+        }
+
+        private static double BaseShare(Agg a) => a.Lunched > 0 ? (double)a.AtBase / a.Lunched : 0.0;
+
+        private static void Short(Resort resort, int riders, string tag, Agg a)
+        {
+            var lodges = new List<string>();
+            for (int l = 0; l < resort.Lodges.Length; l++)
+                lodges.Add(string.Format(CultureInfo.InvariantCulture, "{0} {1:P0} ({2:P0} of days)", resort.Lodges[l].Name, a.LunchShare(l), a.DayShare(l)));
+            Report.Add(string.Format(CultureInfo.InvariantCulture,
+                "{0,-7} {1,3} skiers {2,-5} {3:F1} lunches a day, {4:P0} at a base; takers lunch {5:P0}, mean start {6} ({7:+0.0;-0.0} vs hungry), " +
+                "peak 12-13 {8:P0} median {11}, slot peak {12:P0} mean {13:P0}; base delta {14:+0.0;-0.0}, top delta {15:+0.0;-0.0}; max share {9:P0}; {10}", resort.Name, riders, tag, (double)a.Lunched / a.Days,
+                a.Lunched > 0 ? (double)a.AtBase / a.Lunched : 0.0, a.TakeShare, Hm((int)a.MeanStart), a.MeanDelta, a.PeakShare, a.MaxShare(),
+                string.Join(", ", lodges), Hm(a.MedianPeak()), (double)a.SlotPeak / a.Days, (double)a.SlotMean / a.Days, a.AtBase > 0 ? (double)a.SumDeltaBase / a.AtBase : 0.0, a.Lunched > a.AtBase ? (double)(a.SumDelta - a.SumDeltaBase) / (a.Lunched - a.AtBase) : 0.0));
         }
 
         // ------------------------------------------------------------ the table

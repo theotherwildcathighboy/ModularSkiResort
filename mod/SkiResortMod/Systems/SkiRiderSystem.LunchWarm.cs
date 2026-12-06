@@ -32,8 +32,8 @@ namespace SkiResortMod.Systems
         internal static readonly string[] LunchWarmMethods =
         {
             "AddLinkStation", "AdoptLunch", "AreaKeyOf", "AtLunch", "AtLunchAll", "CopyLunching", "CopyLunchSeatLodges", "EndLunch", "EndLunchSafe",
-            "ForgetLunch", "HiddenFrames", "HiddenFramesOf", "JoinLunch", "LunchClock", "LunchesToday", "LunchesTodayAll", "LunchEvent", "LunchFail",
-            "LunchGapFrames", "LunchHome", "LunchHostCheck", "LunchHostCheckCore", "LunchLinked", "LunchOption", "LunchPass", "LunchPassCore",
+            "ForgetLunch", "HiddenFrames", "HiddenFramesOf", "HoldForLunchAsk", "JoinLunch", "LunchClock", "LunchesToday", "LunchesTodayAll", "LunchEvent", "LunchFail",
+            "LunchAskOpen", "LunchGapFrames", "LunchHome", "LunchHostCheck", "LunchHostCheckCore", "LunchLinked", "LunchOption", "LunchPass", "LunchPassCore",
             "LunchReleaseBase", "LunchSeatPose", "LunchSplit", "LunchThrowAt", "LunchToLine", "LunchWatchdog", "NoteEndCost", "NoteLunchEnded",
             "PartyLunchFromLine", "PartyLunchSeats", "PlaceAtSkiOut", "PosOf", "PrunePending", "RefreshLunchLinks", "RefuseJoin",
             "ReleaseLunchRider", "ReservedAt", "RetireIdleLunchSeats", "SeatLunch", "SetArea", "SetPos", "TryLunch", "TryLunchCore",

@@ -20,6 +20,8 @@
 // - LU-12 the decide lead (r12): half the gap to the next decision point, capped at 90 min; lead 0 = the old rule; 11:15-13:45 holds.
 // - LU-13 PickLodgeBySeats (r12): one lodge in reach = PickLodge; a draw weighted by free seats within ReachExtraM of the nearest with
 //        room on half the draws (the nearest on the rest); never a full lodge or one out of reach; any list order; PickDraw is stable.
+// - LU-14 HoldForAsk (r12/lunch2, test slot 7): a ready taker in a base line waits for its ask in 11:15-13:45 only; never when the
+//        lunch break is off (1.0.5 boarding), asked at this arrival, lunched today, a non-taker, or AskHoldFrames after it was ready.
 
 using System;
 using System.Collections.Generic;
@@ -48,6 +50,7 @@ namespace LiftBatch
             Lu11PastDeadline();
             Lu12Lead();
             Lu13BySeats();
+            Lu14HoldForAsk();
             s_Check = null;
         }
 
@@ -133,6 +136,35 @@ namespace LiftBatch
             s_Check(!SkiLunchRules.MayLunch(1000u, hungry - 20, hungry, false, walk, stay, ride, need - 1u, 30), W,
                     "the deadline guard holds with a lead");
             s_Check(!SkiLunchRules.MayLunch(1000u, hungry - 20, hungry, true, walk, stay, ride, need, 30), W, "never twice a day with a lead");
+        }
+
+        /// <summary>LU-14 (r12/lunch2, test slot 7: every lunch at the Mid lodge): the board pass holds a ready taker in a base line until the
+        /// line pass asked it. Off (the lunch break off or the line pass off) never holds: the 1.0.5 boarding. The window is the lunch
+        /// window; the hold ends at the ask, a lunch today, or AskHoldFrames (wrap-safe).</summary>
+        private static void Lu14HoldForAsk()
+        {
+            const string W = "lunch/LU-14";
+            const int noon = 12 * 60;
+            const uint ready = 5000u;
+            s_Check(SkiLunchRules.HoldForAsk(true, noon, false, false, true, ready, ready), W, "a taker ready now, not asked: held");
+            s_Check(!SkiLunchRules.HoldForAsk(false, noon, false, false, true, ready, ready), W, "lunch break off: never held (1.0.5 boarding)");
+            s_Check(!SkiLunchRules.HoldForAsk(true, noon, true, false, true, ready, ready), W, "asked at this arrival: boards");
+            s_Check(!SkiLunchRules.HoldForAsk(true, noon, false, true, true, ready, ready), W, "lunched today: boards");
+            s_Check(!SkiLunchRules.HoldForAsk(true, noon, false, false, false, ready, ready), W, "not a taker: boards");
+            s_Check(SkiLunchRules.HoldForAsk(true, SkiLunchRules.HungryFromMinute, false, false, true, ready, ready) &&
+                    !SkiLunchRules.HoldForAsk(true, SkiLunchRules.HungryFromMinute - 1, false, false, true, ready, ready), W, "from 11:15, not 11:14");
+            s_Check(SkiLunchRules.HoldForAsk(true, SkiLunchRules.LastStartMinute, false, false, true, ready, ready) &&
+                    !SkiLunchRules.HoldForAsk(true, SkiLunchRules.LastStartMinute + 1, false, false, true, ready, ready), W, "to 13:45, not 13:46");
+            s_Check(SkiLunchRules.HoldForAsk(true, noon, false, false, true, ready + SkiLunchRules.AskHoldFrames - 1u, ready) &&
+                    !SkiLunchRules.HoldForAsk(true, noon, false, false, true, ready + SkiLunchRules.AskHoldFrames, ready), W,
+                    "held at most AskHoldFrames after it was ready");
+            s_Check(!SkiLunchRules.HoldForAsk(true, noon, false, false, true, ready - 1u, ready), W, "not ready yet: not this rule (it is not boarding)");
+            uint wrapReady = uint.MaxValue - 10u;
+            s_Check(SkiLunchRules.HoldForAsk(true, noon, false, false, true, unchecked(wrapReady + 20u), wrapReady) &&
+                    !SkiLunchRules.HoldForAsk(true, noon, false, false, true, unchecked(wrapReady + SkiLunchRules.AskHoldFrames), wrapReady), W,
+                    "wrap-safe");
+            s_Check(SkiLunchRules.AskHoldFrames >= 256u && SkiLunchRules.AskHoldFrames <= 2048u, W,
+                    "the cap covers a few line passes at 8x (16 render frames, about 128 simulation frames each) and stays under 12 game minutes");
         }
 
         /// <summary>LU-13 (r12, slot 6: a 300-seat lodge that was no station's nearest stayed empty): the seat-weighted pick.</summary>

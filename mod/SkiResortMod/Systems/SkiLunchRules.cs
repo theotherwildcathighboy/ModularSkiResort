@@ -9,6 +9,7 @@
 //            mode 12:15), LastStartMinute 13:45, StayFrames (30-50 game minutes), MayLunch (the day guard: the lunch and one ride
 //            end by the deadline), once a day. r12: HungryAt / LeadMinutes start a lunch at the decision point nearest the hungry
 //            minute (half the gap to the rider's next decision point early at most), not the first one after it (LiftBatch LT-1..LT-4).
+//            r12/lunch2: HoldForAsk: a ready rider in a base's line boards only after its decision ran (LU-14, LT-6).
 //   seats    HasRoom: a lunch starts only when the lodge has a seat for the whole party (the others inside at the last job pass + our
 //            lunchers + the seats a party memo still holds). PickLodge: the nearest linked lodge with room, ties by entity index. r12:
 //            PickLodgeBySeats: among the lodges with room in reach (at most ReachExtraM farther than the nearest), the nearest on half
@@ -228,6 +229,21 @@ namespace SkiResortMod.Systems
         /// most <paramref name="leadMinutes"/> ahead (r12: the decision point nearest the hungry minute; lead 0 = the hungry minute passed).</summary>
         public static bool HungryAt(int minuteOfDay, int hungryMinute, int leadMinutes) =>
             minuteOfDay >= HungryFromMinute && minuteOfDay <= LastStartMinute && minuteOfDay + math.max(0, leadMinutes) >= hungryMinute;
+
+        /// <summary>r12/lunch2: the most a ready rider waits in a base's line for its lunch decision (simulation frames, 5.6 game minutes,
+        /// 17 s at 1x). The line pass runs every 16 render frames, so the wait is one pass; the cap only bounds a pass that ran out of budget.</summary>
+        public const uint AskHoldFrames = 1024u;
+
+        /// <summary>r12/lunch2 (test slot 7: all 9 lunches at the Mid lodge, none at the base lodges in reach of every base station): a day
+        /// rider ready in a base's line boards only after the line pass asked its lunch decision for this arrival. Why: the board pass
+        /// (every 8 render frames, first in the frame) boards a ready rider whenever a carrier with a free seat is in the 14 m station
+        /// circle, and the line pass that asks (every 16 render frames, after it) then finds the rider on the chair. A fixed grip (9.5 m
+        /// chair spacing) always has one there, so a base arrival was almost never a decision point and every lunch went to a top's lodge
+        /// (LiftBatch LT-6). Held: <paramref name="mayAsk"/> (the lunch break on and the line pass running), the lunch window (11:15-13:45),
+        /// a taker that has not lunched today and was not asked at this arrival, for at most AskHoldFrames after it was ready.</summary>
+        public static bool HoldForAsk(bool mayAsk, int minuteOfDay, bool askedThisArrival, bool lunchedToday, bool taker, uint now, uint readyAt) =>
+            mayAsk && taker && !askedThisArrival && !lunchedToday && minuteOfDay >= HungryFromMinute && minuteOfDay <= LastStartMinute &&
+            (int)(now - readyAt) >= 0 && (int)(now - readyAt) < (int)AskHoldFrames;
 
         /// <summary>The day guard and the window: HungryAt (lead <paramref name="leadMinutes"/>), not lunched today, and the walk there, the
         /// stay, the walk back and one ride end at or before <paramref name="deadline"/>.</summary>

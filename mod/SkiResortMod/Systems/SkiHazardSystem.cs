@@ -1,0 +1,671 @@
+// Mountain hazards, the core (1.1 T354a, docs/research/1.1/T354-DESIGN.md sections 2-3, owner calls DECISIONS 807). One pass every game
+// hour (and on a coverage change), main thread, no per-frame work:
+//   0. Ready gate (critique M1): nothing runs until the attraction model has published its patrol lists this load and the run catalog has
+//      rebuilt its rows once (HazardRules.ReadyToPass). An inactive attraction model reads every run uncovered (logged once).
+//   1. Trail facts on TrailSystem.Version or the catalog's rating revision (a terrain edit re-rates the runs; critique L3): per trail the
+//      start zone (the steepest 30 m window of the profile), its mean height StartY and the terrain term T (AvalancheRules.Terrain).
+//      Cat tracks and unknown kinds get T = 0. 1.0.x run areas have no start zone (call 11). Per trail the storm scale
+//      (AvalancheRules.StormScale of the year's snowfall at StartY) on a facts change or a new climate table (critique H1).
+//   2. Coverage on change (the catalog's run Version, the attraction recompute count, the trail facts): per ski area the active patrol huts
+//      and HQs with their cached xz (SkiResortAttractivenessSystem.CopyActivePatrols: live, on, not destroyed; no Transform read here,
+//      critique M2) and the member runs (catalog rows, bound, kind counts, cat tracks out). A signature of every input skips
+//      PatrolCoverageRules.Assign when nothing moved. A trail is covered when half its area is assigned.
+//   3. Danger per trail from SkiDaySystem's hourly climate table (TryHazardClimate: no second sampling), only snow after the trail's arm
+//      frame (AvalancheRules.Weather / ArmedHours), scaled by the trail's storm scale, x the "Hazard frequency" option
+//      (AvalancheRules.DangerOf). AvalancheRules.Step decides control, risk closure and reopening; the saved part goes into SkiTrailHazard
+//      (added at the first pass with the arm = that frame: old saves and new trails start at 0; the only structural change here).
+//   4. The reason a trail takes no skiers (AvalancheRules.ReasonOf) per trail in memory. Version moves when any reason changes or the
+//      switch flips. Readers: TrailRunSource (the catalog row's Open -> the carrier graph -> TopBlocksBoarding) and the catalog's rebuild
+//      signature. Nothing else: the score, the off-season, the staff and the billing never read a hazard (critique M3, gate HZ-SEASON), so
+//      no recompute is ever requested here.
+//   Between hourly passes a cheap check reopens a controlled trail at its until frame (minute resolution: "open at about 09:20").
+// Switch off ("Mountain hazards"): no pass runs, no component is added, ReasonOf reads None for every reader: today's behavior (HZ-OFF).
+// Never a custody API here (gate HAZARDCUSTODY, tools/check-custody.js): closures are entry-only, the carrier and rider systems apply them.
+// Logs: "Hazard [armed]" once per load, "Hazard [replay]" per area at the arm and on a new climate table (the city's own year through the
+// rules: closure days per terrain band, uncovered and patrolled), "Hazard [coverage]" per area on change, "Hazard [trail]" per reason
+// change, "Hazard [event]" for the design's ledger events (the hub ledger kinds 10-12 join at T354c with the contract bump), "Hazard [cost]"
+// once per load after CostReportPasses passes, "!!!" once on an exception (the system is off until the next load).
+
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Text;
+using Colossal.Entities;
+using Game;
+using Game.City;
+using Game.Common;
+using Game.Prefabs;
+using Game.Simulation;
+using SkiResortMod.Settings;
+using Unity.Entities;
+using Unity.Mathematics;
+
+namespace SkiResortMod.Systems
+{
+    public sealed partial class SkiHazardSystem : GameSystemBase
+    {
+        private const int CostReportPasses = 48;
+        /// <summary>Frames between coverage-signature checks and until-expiry checks (the update interval).</summary>
+        private const int Interval = 256;
+        /// <summary>The terrain bands of the "Hazard [replay]" line (T 0.5: a steep groomed run or a 32 degree natural one; 0.8 and 1.0: the
+        /// tuning target band).</summary>
+        private static readonly float[] ReplayBands = { 0.5f, 0.8f, 1.0f };
+
+        /// <summary>The live instance (static readers: TrailRunSource, the catalog). Null before OnCreate / after OnDestroy.</summary>
+        internal static SkiHazardSystem Current { get; private set; }
+
+        /// <summary>The "Mountain hazards" switch (null-tolerant).</summary>
+        internal static bool On => SkiResortSettings.MountainHazardsOn;
+
+        /// <summary>Moves when any trail's hazard reason changes or the switch flips (readers compare it like TrailSystem.Version).</summary>
+        internal static int Version => Current != null ? Current.m_Version : 0;
+
+        /// <summary>Why <paramref name="trail"/> takes no skiers for a hazard now; None with the switch off, for an unknown trail, or before
+        /// the first pass. O(1).</summary>
+        internal static HazardReason ReasonOf(Entity trail)
+        {
+            SkiHazardSystem s = Current;
+            if (s == null || !s.m_SeenOn || trail == Entity.Null)
+                return HazardReason.None;
+            return s.m_Reason.TryGetValue(trail, out HazardReason r) ? r : HazardReason.None;
+        }
+
+        private struct TrailMemo
+        {
+            public Entity Gate;
+            public byte Kind;
+            public float Terrain, StartY, Grade, AreaM2;
+            public float2 Top;
+            public double H, PrevH, StormScale;
+            public bool Covered;
+        }
+
+        private SimulationSystem m_Simulation;
+        private TimeSystem m_Time;
+        private TrailSystem m_Trails;
+        private SkiRunCatalogSystem m_Catalog;
+        private SkiResortAttractivenessSystem m_Attraction;
+        private SkiDaySystem m_SkiDays;
+        private CityConfigurationSystem m_CityConfig;
+        private PrefabSystem m_Prefabs;
+
+        private bool m_Armed, m_Disabled, m_SeenOn, m_ArmLogged, m_InactiveLogged, m_WaitLogged;
+        private int m_Version;
+        private int m_FactsVersion = int.MinValue, m_FactsCatalog = int.MinValue, m_SeenCatalog = int.MinValue,
+            m_SeenRecomputes = int.MinValue, m_SeenFrequency, m_SeenClimate = int.MinValue, m_ReplayClimate = int.MinValue;
+        private ulong m_CoverSig;
+        private bool m_CoverSigValid;
+        private int m_LastHour = int.MinValue;
+        private int m_NextExpiry;   // the earliest until frame of any trail (0 = none)
+        private readonly Dictionary<Entity, TrailMemo> m_Memo = new Dictionary<Entity, TrailMemo>();
+        private readonly Dictionary<Entity, HazardReason> m_Reason = new Dictionary<Entity, HazardReason>();
+        private readonly Dictionary<Entity, double> m_AreaDanger = new Dictionary<Entity, double>();
+        private readonly Dictionary<Entity, double> m_AreaCoverage = new Dictionary<Entity, double>();
+        private readonly Dictionary<Entity, string> m_CoverageLine = new Dictionary<Entity, string>();
+        private readonly Dictionary<Entity, bool> m_HqOf = new Dictionary<Entity, bool>();   // per patrol building: an HQ (prefab, cached)
+        private readonly HashSet<Entity> m_Covered = new HashSet<Entity>();
+        private readonly List<Entity> m_Gone = new List<Entity>();
+        private readonly List<Entity> m_PatrolScratch = new List<Entity>(4);
+        private readonly List<float2> m_PatrolXzScratch = new List<float2>(4);
+        private readonly List<PatrolCoverageRules.Run> m_CoverRuns = new List<PatrolCoverageRules.Run>(64);
+        private readonly List<Entity> m_CoverRunEntities = new List<Entity>(64);
+        private readonly Dictionary<Entity, List<int>> m_GateRuns = new Dictionary<Entity, List<int>>();
+        private readonly Dictionary<Entity, List<PatrolCoverageRules.Patrol>> m_GatePatrols = new Dictionary<Entity, List<PatrolCoverageRules.Patrol>>();
+        private double[] m_Assigned = new double[64];
+        private bool[] m_CoveredScratch = new bool[64];
+
+        // counters and cost (this load)
+        private int m_Passes, m_CoverageChecks, m_CoverageBuilds, m_CoverageSkips, m_ScaleRefreshes, m_Added, m_Controls, m_RiskCloses,
+            m_Reopens, m_Published;
+        private double m_PassMaxMs, m_CoverMaxMs, m_ScaleMaxMs, m_ReplayMaxMs;
+        private readonly List<double> m_PassMs = new List<double>(CostReportPasses);
+        private bool m_CostLogged;
+
+        public override int GetUpdateInterval(SystemUpdatePhase phase) => Interval;
+
+        protected override void OnCreate()
+        {
+            base.OnCreate();
+            m_Simulation = World.GetOrCreateSystemManaged<SimulationSystem>();
+            m_Time = World.GetOrCreateSystemManaged<TimeSystem>();
+            m_Trails = World.GetOrCreateSystemManaged<TrailSystem>();
+            m_Catalog = World.GetOrCreateSystemManaged<SkiRunCatalogSystem>();
+            m_Attraction = World.GetOrCreateSystemManaged<SkiResortAttractivenessSystem>();
+            m_SkiDays = World.GetOrCreateSystemManaged<SkiDaySystem>();
+            m_CityConfig = World.GetOrCreateSystemManaged<CityConfigurationSystem>();
+            m_Prefabs = World.GetOrCreateSystemManaged<PrefabSystem>();
+            Current = this;
+            Mod.Log.Info($"{nameof(SkiHazardSystem)} created — mountain hazards: avalanche danger, patrol coverage, morning control and " +
+                         "risk closures, one pass per game hour (T354a)");
+        }
+
+        protected override void OnDestroy()
+        {
+            if (ReferenceEquals(Current, this))
+                Current = null;
+            base.OnDestroy();
+        }
+
+        protected override void OnGamePreload(Colossal.Serialization.Entities.Purpose purpose, GameMode mode)
+        {
+            base.OnGamePreload(purpose, mode);
+            m_Armed = false;
+            // Entity indices are reused across loads: no reason of the old city may reach a reader before Reset (critique L6)
+            m_SeenOn = false;
+            m_Reason.Clear();
+            m_Version++;
+        }
+
+        protected override void OnGameLoadingComplete(Colossal.Serialization.Entities.Purpose purpose, GameMode mode)
+        {
+            base.OnGameLoadingComplete(purpose, mode);
+            Reset();
+            m_Armed = mode == GameMode.Game;
+        }
+
+        private void Reset()
+        {
+            m_Disabled = m_SeenOn = m_ArmLogged = m_CostLogged = m_InactiveLogged = m_WaitLogged = false;
+            m_FactsVersion = m_FactsCatalog = m_SeenCatalog = m_SeenRecomputes = m_SeenClimate = m_ReplayClimate = int.MinValue;
+            m_SeenFrequency = 0;
+            m_CoverSig = 0;
+            m_CoverSigValid = false;
+            m_LastHour = int.MinValue;
+            m_NextExpiry = 0;
+            m_Memo.Clear();
+            m_Reason.Clear();
+            m_AreaDanger.Clear();
+            m_AreaCoverage.Clear();
+            m_CoverageLine.Clear();
+            m_HqOf.Clear();
+            m_Covered.Clear();
+            m_Passes = m_CoverageChecks = m_CoverageBuilds = m_CoverageSkips = m_ScaleRefreshes = m_Added = m_Controls = m_RiskCloses =
+                m_Reopens = m_Published = 0;
+            m_PassMaxMs = m_CoverMaxMs = m_ScaleMaxMs = m_ReplayMaxMs = 0.0;
+            m_PassMs.Clear();
+            m_Version++;
+        }
+
+        // ------------------------------------------------------------------------------------------------ hub / T354b / T354c reads
+
+        /// <summary>The city's Natural disasters setting (vanilla CityConfigurationSystem.naturalDisasters, saved with the city). T354b's
+        /// slide gate reads it; T354a logs it at the arm.</summary>
+        internal bool NaturalDisastersOn => m_CityConfig != null && m_CityConfig.naturalDisasters;
+
+        /// <summary>The area's highest trail danger this hour (0 when unknown or the switch is off).</summary>
+        internal double AreaDanger(Entity sign) => m_SeenOn && m_AreaDanger.TryGetValue(sign, out double h) ? h : 0.0;
+
+        /// <summary>The area's patrol coverage share 0..1 (-1 when not computed yet).</summary>
+        internal double AreaCoverage(Entity sign) => m_AreaCoverage.TryGetValue(sign, out double c) ? c : -1.0;
+
+        /// <summary>One trail's hazard facts for the hub (T354c): danger now, covered, the reason, the until frame of a control closure.</summary>
+        internal bool TryGetTrail(Entity trail, out double danger, out bool covered, out HazardReason reason, out int untilFrame)
+        {
+            danger = 0.0;
+            covered = false;
+            reason = ReasonOf(trail);
+            untilFrame = 0;
+            if (!m_Memo.TryGetValue(trail, out TrailMemo m))
+                return false;
+            danger = m.H;
+            covered = m.Covered;
+            if (EntityManager.TryGetComponent(trail, out SkiTrailHazard hz))
+                untilFrame = hz.m_UntilFrame;
+            return true;
+        }
+
+        // ------------------------------------------------------------------------------------------------ the pass
+
+        protected override void OnUpdate()
+        {
+            if (!m_Armed || m_Disabled)
+                return;
+            try
+            {
+                bool on = On;
+                if (on != m_SeenOn)
+                {
+                    m_SeenOn = on;
+                    m_Version++;
+                    m_LastHour = int.MinValue;   // a pass at once when it comes on
+                    if (!on)
+                        m_Reason.Clear();        // no stale reason when it comes back on before the next pass (critique L5)
+                    Mod.Log.Info($"Hazard [switch] mountain hazards {(on ? "on" : "off (every trail reads the player's Close only)")}");
+                }
+                if (!on)
+                    return;
+                bool active = m_Attraction.IsActive;
+                if (!HazardRules.ReadyToPass(active, m_Attraction.RecomputeCount, m_Catalog.IsArmed && m_Catalog.Rebuilds > 0))
+                {
+                    if (!m_WaitLogged)
+                    {
+                        m_WaitLogged = true;
+                        Mod.Log.Info("Hazard [armed] waiting for the patrol lists and the run catalog (no pass before them: saved control " +
+                                     "times and closures stay as saved)");
+                    }
+                    return;
+                }
+                if (!active && !m_InactiveLogged)
+                {
+                    m_InactiveLogged = true;
+                    Mod.Log.Info("Hazard [coverage] the attraction model is inactive (no lodge yet): every run reads not covered by patrol");
+                }
+                if (!m_SkiDays.TryHazardClimate(out float[] precip, out float[] ambient, out int hourNow, out float baseH, out float lapse,
+                        out float freezing))
+                    return;
+                uint now = m_Simulation.frameIndex;
+                int frequency = SkiResortSettings.HazardFrequencyPctOf(Mod.Settings);
+                if (!m_ArmLogged)
+                {
+                    m_ArmLogged = true;
+                    Mod.Log.Info($"Hazard [armed] frequency {frequency} %, the city's Natural disasters {(NaturalDisastersOn ? "on" : "off")} " +
+                                 $"(slides: T354b), climate table {precip.Length} hours, hour {hourNow}, storm reference year snowfall " +
+                                 $"{AvalancheRules.StormRefYearFresh:F1}");
+                }
+                int catalog = ((IRunSource)m_Catalog).Version;
+                bool facts = m_Trails.Version != m_FactsVersion || catalog != m_FactsCatalog;
+                if (facts)
+                    RebuildFacts(catalog);
+                int climate = m_SkiDays.HazardClimateGeneration;
+                bool scales = facts || climate != m_SeenClimate;
+                if (scales)
+                {
+                    m_SeenClimate = climate;
+                    RefreshStormScales(precip, ambient, baseH, lapse, freezing);
+                }
+                if (climate != m_ReplayClimate)
+                {
+                    m_ReplayClimate = climate;
+                    LogReplay(precip, ambient, baseH, lapse, freezing, frequency);
+                }
+                int recomputes = m_Attraction.RecomputeCount;
+                bool coverage = false;
+                if (facts || catalog != m_SeenCatalog || recomputes != m_SeenRecomputes)
+                {
+                    m_SeenCatalog = catalog;
+                    m_SeenRecomputes = recomputes;
+                    coverage = RebuildCoverage();
+                }
+                bool hourStep = hourNow != m_LastHour || frequency != m_SeenFrequency;
+                if (hourStep || coverage || scales)
+                {
+                    m_LastHour = hourNow;
+                    m_SeenFrequency = frequency;
+                    Pass(now, precip, ambient, hourNow, baseH, lapse, freezing, frequency);
+                }
+                else if (m_NextExpiry != 0 && !AvalancheRules.FrameAfter(m_NextExpiry, now))
+                {
+                    Expire(now);
+                }
+            }
+            catch (Exception e)
+            {
+                m_Disabled = true;
+                m_Reason.Clear();
+                m_Version++;
+                Mod.Log.Error($"!!! Hazard: {e.GetType().Name}: {e.Message} — mountain hazards are off until the next load (every trail " +
+                              $"reads the player's Close only)\n{e.StackTrace}");
+            }
+        }
+
+        /// <summary>Per trail: kind, gate, plan area, top, the start zone's height and the terrain term (the profile on today's terrain).
+        /// Runs on a trail edit and on the catalog's rating revision (terraforming re-rates the runs: critique L3).</summary>
+        private void RebuildFacts(int catalog)
+        {
+            m_FactsVersion = m_Trails.Version;
+            m_FactsCatalog = catalog;
+            IReadOnlyList<TrailSystem.Entry> trails = m_Trails.Trails();
+            var live = new HashSet<Entity>();
+            for (int i = 0; i < trails.Count; i++)
+            {
+                TrailSystem.Entry e = trails[i];
+                live.Add(e.Entity);
+                TrailProfile p = m_Trails.ProfileOf(e.Shape);
+                float startY = p.TopM;
+                if (p.SteepToM > p.SteepFromM)
+                {
+                    float[] arc = TrailRules.Arc(e.Shape.Pos);
+                    float[] y = m_Trails.HeightsAt(new[]
+                    {
+                        TrailRules.PointAt(e.Shape.Pos, arc, p.SteepFromM), TrailRules.PointAt(e.Shape.Pos, arc, p.SteepToM),
+                    });
+                    startY = 0.5f * (y[0] + y[1]);
+                }
+                bool known = m_Memo.TryGetValue(e.Entity, out TrailMemo old);
+                m_Memo[e.Entity] = new TrailMemo
+                {
+                    Gate = e.Gate,
+                    Kind = e.Trail.m_Kind,
+                    Terrain = AvalancheRules.Terrain(p.MaxGrade, e.Trail.m_Kind),
+                    StartY = startY,
+                    Grade = p.MaxGrade,
+                    AreaM2 = p.AreaM2,
+                    Top = e.Shape.Pos[0],
+                    H = old.H,
+                    PrevH = known ? old.PrevH : double.NaN,
+                    StormScale = old.StormScale,
+                    Covered = old.Covered,
+                };
+            }
+            m_Gone.Clear();
+            foreach (Entity t in m_Memo.Keys)
+                if (!live.Contains(t))
+                    m_Gone.Add(t);
+            foreach (Entity t in m_Gone)
+            {
+                m_Memo.Remove(t);
+                if (m_Reason.Remove(t))
+                    m_Version++;
+            }
+        }
+
+        /// <summary>Per trail: the storm scale of its start zone's year snowfall (one walk over the year table per trail).</summary>
+        private void RefreshStormScales(float[] precip, float[] ambient, float baseH, float lapse, float freezing)
+        {
+            long t0 = Stopwatch.GetTimestamp();
+            foreach (KeyValuePair<Entity, TrailMemo> kv in new List<KeyValuePair<Entity, TrailMemo>>(m_Memo))
+            {
+                TrailMemo m = kv.Value;
+                m.StormScale = AvalancheRules.StormScale(AvalancheRules.YearFresh(precip, ambient, m.StartY, baseH, lapse, freezing));
+                m_Memo[kv.Key] = m;
+            }
+            m_ScaleRefreshes++;
+            m_ScaleMaxMs = Math.Max(m_ScaleMaxMs, (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency);
+        }
+
+        /// <summary>"Hazard [replay]": per ski area, at its highest trail start zone, the city's own year table through the rules
+        /// (AvalancheRules.ReplaySeason): risk-closure days of an uncovered trail and control days of a patrolled one per terrain band. The
+        /// live check of the tuning target (an uncovered T 0.8 trail closes on about one day a season at most; critique H1).</summary>
+        private void LogReplay(float[] precip, float[] ambient, float baseH, float lapse, float freezing, int frequency)
+        {
+            long t0 = Stopwatch.GetTimestamp();
+            var top = new Dictionary<Entity, float>();
+            foreach (TrailMemo m in m_Memo.Values)
+            {
+                if (m.Gate == Entity.Null || m.Terrain <= 0f)
+                    continue;
+                top[m.Gate] = top.TryGetValue(m.Gate, out float y) ? Math.Max(y, m.StartY) : m.StartY;
+            }
+            if (top.Count == 0)
+            {
+                Mod.Log.Info($"Hazard [replay] no avalanche terrain yet (no trail with a start zone); climate table {precip.Length} hours");
+                return;
+            }
+            var sb = new StringBuilder(256);
+            foreach (KeyValuePair<Entity, float> a in top)
+            {
+                sb.Clear();
+                AvalancheRules.ReplayResult first = default;
+                for (int b = 0; b < ReplayBands.Length; b++)
+                {
+                    AvalancheRules.ReplayResult u = AvalancheRules.ReplaySeason(ambient, precip, a.Value, baseH, lapse, freezing, ReplayBands[b],
+                        frequency, false);
+                    AvalancheRules.ReplayResult c = AvalancheRules.ReplaySeason(ambient, precip, a.Value, baseH, lapse, freezing, ReplayBands[b],
+                        frequency, true);
+                    if (b == 0)
+                        first = u;
+                    sb.Append(b == 0 ? "" : "; ").Append($"T {ReplayBands[b]:F1}: uncovered closed {u.ClosedDays} d ({u.Episodes} episode(s), " +
+                                                         $"{u.ClosedLiftHours:F1} lift h, days {u.ClosedDayList}), patrolled control " +
+                                                         $"{c.ControlDays} d ({c.ControlLiftHours:F1} lift h)");
+                }
+                Mod.Log.Info($"Hazard [replay] ski area {a.Key.Index}:{a.Key.Version} start zone {a.Value:F0} m, year snowfall " +
+                             $"{first.YearFresh:F1} (storm scale {first.StormScale:F2}), {first.SnowHours} snow-hours, frequency {frequency} %: {sb}");
+            }
+            m_ReplayMaxMs = Math.Max(m_ReplayMaxMs, (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency);
+        }
+
+        /// <summary>Per ski area: its member runs (catalog rows, cat tracks out) against its active patrol buildings. Skips the assignment
+        /// when the signature of every input is unchanged (critique M2). True when a trail's covered flag changed (or the first build).</summary>
+        private bool RebuildCoverage()
+        {
+            long t0 = Stopwatch.GetTimestamp();
+            m_CoverageChecks++;
+            foreach (List<int> l in m_GateRuns.Values)
+                l.Clear();
+            m_CoverRuns.Clear();
+            m_CoverRunEntities.Clear();
+            ulong sig = SkiRunRatingRules.FnvOffset;
+            IRunSource runs = m_Catalog;
+            int n = runs.Count;
+            for (int i = 0; i < n; i++)
+            {
+                RunSourceView v = runs.Get(i);
+                if (!v.Bound || v.Gate == Entity.Null || v.Kind < 0 || !RunKindRules.CountsTowardResort(v.Kind) ||
+                    RunFeatures.FromKind(v.Kind).IsCatTrack)
+                    continue;
+                m_Memo.TryGetValue(v.Run, out TrailMemo m);
+                if (!m_GateRuns.TryGetValue(v.Gate, out List<int> list))
+                    m_GateRuns[v.Gate] = list = new List<int>();
+                list.Add(m_CoverRuns.Count);
+                var run = new PatrolCoverageRules.Run
+                {
+                    Id = v.Run.Index, TopXz = v.Top, AreaM2 = v.AreaM2, Terrain = m.Terrain, Exposure = 0f, Grade = m.Grade,
+                };
+                m_CoverRuns.Add(run);
+                m_CoverRunEntities.Add(v.Run);
+                sig = MixEntity(sig, v.Gate);
+                sig = MixEntity(sig, v.Run);
+                sig = MixRun(sig, run);
+            }
+            foreach (KeyValuePair<Entity, List<int>> pair in m_GateRuns)
+            {
+                if (!m_GatePatrols.TryGetValue(pair.Key, out List<PatrolCoverageRules.Patrol> patrols))
+                    m_GatePatrols[pair.Key] = patrols = new List<PatrolCoverageRules.Patrol>(4);
+                patrols.Clear();
+                if (pair.Value.Count == 0)
+                    continue;
+                m_Attraction.CopyActivePatrols(pair.Key, m_PatrolScratch, m_PatrolXzScratch);
+                sig = MixEntity(sig, pair.Key);
+                for (int k = 0; k < m_PatrolScratch.Count; k++)
+                {
+                    Entity b = m_PatrolScratch[k];
+                    float2 xz = m_PatrolXzScratch[k];
+                    if (!m_HqOf.TryGetValue(b, out bool hq))
+                    {
+                        // The prefab never changes for a live entity (a rebuilt building is a new entity): read once (critique M2)
+                        hq = EntityManager.TryGetComponent(b, out PrefabRef pr) && m_Prefabs.GetPrefabName(pr.m_Prefab) == SkiCatalog.Names.PatrolHQ;
+                        m_HqOf[b] = hq;
+                    }
+                    patrols.Add(new PatrolCoverageRules.Patrol { Id = b.Index, Xz = xz, Hq = hq });
+                    sig = MixEntity(sig, b);
+                    sig = SkiRunRatingRules.Mix(sig, math.asuint(xz.x));
+                    sig = SkiRunRatingRules.Mix(sig, math.asuint(xz.y));
+                    sig = SkiRunRatingRules.Mix(sig, hq ? 1u : 0u);
+                }
+            }
+            sig = SkiRunRatingRules.Mix(sig, (uint)m_CoverRuns.Count);
+            if (m_CoverSigValid && sig == m_CoverSig)
+            {
+                m_CoverageSkips++;
+                return false;
+            }
+            m_CoverSig = sig;
+            m_CoverSigValid = true;
+
+            var wasCovered = new HashSet<Entity>(m_Covered);
+            m_Covered.Clear();
+            var areaRuns = new List<PatrolCoverageRules.Run>();
+            var areaIdx = new List<int>();
+            foreach (KeyValuePair<Entity, List<int>> pair in m_GateRuns)
+            {
+                if (pair.Value.Count == 0)
+                {
+                    m_AreaCoverage.Remove(pair.Key);
+                    continue;
+                }
+                areaRuns.Clear();
+                areaIdx.Clear();
+                foreach (int k in pair.Value)
+                {
+                    areaRuns.Add(m_CoverRuns[k]);
+                    areaIdx.Add(k);
+                }
+                List<PatrolCoverageRules.Patrol> patrols = m_GatePatrols[pair.Key];
+                int huts = 0, hqs = 0;
+                foreach (PatrolCoverageRules.Patrol p in patrols)
+                {
+                    if (p.Hq) hqs++; else huts++;
+                }
+                if (m_Assigned.Length < areaRuns.Count)
+                {
+                    m_Assigned = new double[areaRuns.Count * 2];
+                    m_CoveredScratch = new bool[areaRuns.Count * 2];
+                }
+                double share = PatrolCoverageRules.Assign(areaRuns, patrols, m_Assigned, m_CoveredScratch);
+                m_AreaCoverage[pair.Key] = share;
+                int coveredRuns = 0;
+                for (int i = 0; i < areaRuns.Count; i++)
+                {
+                    if (!m_CoveredScratch[i])
+                        continue;
+                    coveredRuns++;
+                    m_Covered.Add(m_CoverRunEntities[areaIdx[i]]);
+                }
+                string line = $"{PatrolCoverageRules.Pct(share)} % ({coveredRuns} of {areaRuns.Count} runs covered; {huts} hut(s), {hqs} HQ(s) active)";
+                if (!m_CoverageLine.TryGetValue(pair.Key, out string was) || was != line)
+                {
+                    m_CoverageLine[pair.Key] = line;
+                    Mod.Log.Info($"Hazard [coverage] ski area {pair.Key.Index}:{pair.Key.Version}: {line}");
+                }
+            }
+            bool changed = m_CoverageBuilds == 0 || !wasCovered.SetEquals(m_Covered);
+            foreach (KeyValuePair<Entity, TrailMemo> kv in new List<KeyValuePair<Entity, TrailMemo>>(m_Memo))
+            {
+                TrailMemo m = kv.Value;
+                m.Covered = m_Covered.Contains(kv.Key);
+                m_Memo[kv.Key] = m;
+            }
+            m_CoverageBuilds++;
+            m_CoverMaxMs = Math.Max(m_CoverMaxMs, (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency);
+            return changed;
+        }
+
+        private static ulong MixEntity(ulong h, Entity e) => SkiRunRatingRules.Mix(SkiRunRatingRules.Mix(h, (uint)e.Index), (uint)e.Version);
+
+        private static ulong MixRun(ulong h, in PatrolCoverageRules.Run r)
+        {
+            h = SkiRunRatingRules.Mix(h, math.asuint(r.TopXz.x));
+            h = SkiRunRatingRules.Mix(h, math.asuint(r.TopXz.y));
+            h = SkiRunRatingRules.Mix(h, math.asuint((float)r.AreaM2));
+            h = SkiRunRatingRules.Mix(h, math.asuint(r.Terrain));
+            return SkiRunRatingRules.Mix(h, math.asuint(r.Grade));
+        }
+
+        private void Pass(uint now, float[] precip, float[] ambient, int hourNow, float baseH, float lapse, float freezing, int frequency)
+        {
+            long t0 = Stopwatch.GetTimestamp();
+            double hourOfDay = SkiDayRules.HourOf(m_Time.normalizedTime);
+            int dayKey = SkiDayRules.DayKey(m_Time.year, m_Time.normalizedDate, m_Time.daysPerYear);
+            bool changed = false;
+            int controlsNow = 0;
+            m_NextExpiry = 0;
+            m_AreaDanger.Clear();
+            foreach (KeyValuePair<Entity, TrailMemo> kv in new List<KeyValuePair<Entity, TrailMemo>>(m_Memo))
+            {
+                Entity trail = kv.Key;
+                TrailMemo m = kv.Value;
+                if (!EntityManager.Exists(trail) || EntityManager.HasComponent<Deleted>(trail))
+                    continue;
+                SkiTrailHazard hz;
+                if (!EntityManager.TryGetComponent(trail, out hz))
+                {
+                    // The one structural change of the system: the first pass of a load on an old save and a new trail (PIPELINE)
+                    hz = SkiTrailHazard.New((int)now);
+                    EntityManager.AddComponentData(trail, hz);
+                    m_Added++;
+                }
+                int armed = AvalancheRules.ArmedHours(now, hz.m_ArmFrame);
+                AvalancheRules.Weather(precip, ambient, hourNow, armed, m.StartY, baseH, lapse, freezing, out double fresh, out int warm);
+                double h = AvalancheRules.DangerOf(m.Terrain, fresh, warm, m.StormScale, frequency);
+                HazardState before = hz.State;
+                HazardState after = AvalancheRules.Step(before, h, m.PrevH, m.Covered, now, hourOfDay, dayKey);
+                if (after.Flags != before.Flags || after.UntilFrame != before.UntilFrame || after.DayKey != before.DayKey)
+                    EntityManager.SetComponentData(trail, hz.WithState(after));
+                if ((after.Flags & AvalancheRules.FlagControlToday) != 0 && before.DayKey != after.DayKey)
+                {
+                    controlsNow++;
+                    m_Controls++;
+                }
+                bool riskWas = (before.Flags & AvalancheRules.FlagRiskClosed) != 0, riskNow = (after.Flags & AvalancheRules.FlagRiskClosed) != 0;
+                if (riskNow && !riskWas)
+                    m_RiskCloses++;
+                else if (riskWas && !riskNow)
+                    m_Reopens++;
+                changed |= SetReason(trail, AvalancheRules.ReasonOf(after, now), h, m.Covered);
+                if (AvalancheRules.FrameAfter(after.UntilFrame, now) &&
+                    (m_NextExpiry == 0 || (int)((uint)after.UntilFrame - (uint)m_NextExpiry) < 0))
+                    m_NextExpiry = after.UntilFrame;
+                m.PrevH = h;
+                m.H = h;
+                m_Memo[trail] = m;
+                if (m.Gate != Entity.Null)
+                    m_AreaDanger[m.Gate] = m_AreaDanger.TryGetValue(m.Gate, out double d) ? Math.Max(d, h) : h;
+            }
+            if (controlsNow > 0)
+                Mod.Log.Info($"Hazard [event] Avalanche control: {controlsNow} trail(s) open late (day {dayKey}, {hourOfDay:F1} h)");
+            if (changed)
+                Published();
+            m_Passes++;
+            double ms = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
+            m_PassMaxMs = Math.Max(m_PassMaxMs, ms);
+            if (m_PassMs.Count < CostReportPasses)
+                m_PassMs.Add(ms);
+            if (!m_CostLogged && m_PassMs.Count >= CostReportPasses)
+            {
+                m_CostLogged = true;
+                var sorted = new List<double>(m_PassMs);
+                sorted.Sort();
+                Mod.Log.Info($"Hazard [cost] {m_Passes} passes over {m_Memo.Count} trails: pass p50 {sorted[sorted.Count / 2]:F3} ms, max " +
+                             $"{m_PassMaxMs:F3} ms; coverage checks {m_CoverageChecks} (assignments {m_CoverageBuilds}, signature skips " +
+                             $"{m_CoverageSkips}), max {m_CoverMaxMs:F3} ms, no Transform read; storm scales {m_ScaleRefreshes}, max " +
+                             $"{m_ScaleMaxMs:F3} ms; replay max {m_ReplayMaxMs:F3} ms; closure changes published {m_Published}, recomputes " +
+                             $"requested 0 (the score never reads a hazard); no per-frame work; components added {m_Added}, controls " +
+                             $"{m_Controls}, risk closures {m_RiskCloses}, reopenings {m_Reopens}");
+            }
+        }
+
+        /// <summary>Between hourly passes: a control or rise closure whose until frame passed reopens (no danger recomputed).</summary>
+        private void Expire(uint now)
+        {
+            bool changed = false;
+            m_NextExpiry = 0;
+            foreach (KeyValuePair<Entity, TrailMemo> kv in new List<KeyValuePair<Entity, TrailMemo>>(m_Memo))
+            {
+                if (!EntityManager.TryGetComponent(kv.Key, out SkiTrailHazard hz))
+                    continue;
+                HazardState s = hz.State;
+                changed |= SetReason(kv.Key, AvalancheRules.ReasonOf(s, now), kv.Value.H, kv.Value.Covered);
+                if (AvalancheRules.FrameAfter(s.UntilFrame, now) && (m_NextExpiry == 0 || (int)((uint)s.UntilFrame - (uint)m_NextExpiry) < 0))
+                    m_NextExpiry = s.UntilFrame;
+            }
+            if (changed)
+                Published();
+        }
+
+        private bool SetReason(Entity trail, HazardReason reason, double h, bool covered)
+        {
+            HazardReason was = m_Reason.TryGetValue(trail, out HazardReason r) ? r : HazardReason.None;
+            if (was == reason)
+                return false;
+            if (reason == HazardReason.None)
+                m_Reason.Remove(trail);
+            else
+                m_Reason[trail] = reason;
+            string name = m_Catalog.TryGetRow(trail, out SkiRunCatalogSystem.RunRow row) && row.Name != null ? row.Name : $"trail {trail.Index}";
+            string what = reason == HazardReason.Control ? "closed: avalanche control"
+                : reason == HazardReason.Danger ? "closed: avalanche danger"
+                : reason == HazardReason.Debris ? "closed: avalanche debris" : "open again";
+            Mod.Log.Info($"Hazard [trail] \"{name}\" {what} (danger {h:F2} {AvalancheRules.LevelOf(h)}, {(covered ? "covered" : "not covered")} " +
+                         $"by patrol, was {was})");
+            return true;
+        }
+
+        /// <summary>One version bump per pass (every closure change of the pass at once: one catalog rebuild, one graph build; critique M2).
+        /// No recompute: the score never reads a hazard (critique M3).</summary>
+        private void Published()
+        {
+            m_Version++;
+            m_Published++;
+        }
+    }
+}

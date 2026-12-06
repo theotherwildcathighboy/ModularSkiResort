@@ -784,6 +784,28 @@ namespace SkiResortMod.Systems
             return into.Count;
         }
 
+        /// <summary>1.1 T354a: the active patrol huts and HQs of <paramref name="sign"/> (live, not Inactive, not Destroyed: the same list
+        /// PatrolRule reads) with their cached xz (the recompute's own position cache, read when positions are due: no Transform read here,
+        /// critique M2). A building without a cached position is skipped (it patrols nothing, as in ReadPatrolPositions). Clears both lists.
+        /// Returns the count. Main thread, plain copy.</summary>
+        internal int CopyActivePatrols(Entity sign, List<Entity> into, List<float2> xzInto)
+        {
+            into.Clear();
+            xzInto.Clear();
+            if (m_Cur.TryGetSlot(sign, out AreaSlot slot))
+            {
+                for (int i = 0; i < slot.PatrolEntities.Count; i++)
+                {
+                    Entity b = slot.PatrolEntities[i];
+                    if (!m_PatrolXz.TryGetValue(b, out float2 xz) && !m_TopXz.TryGetValue(b, out xz))
+                        continue;
+                    into.Add(b);
+                    xzInto.Add(xz);
+                }
+            }
+            return into.Count;
+        }
+
         /// <summary>The active bus depots linked to <paramref name="sign"/> (the nearest live sign at any distance, not Inactive, NOT filtered
         /// for Destroyed: CheckDepot does). Clears <paramref name="into"/>. Returns the count (0 for an unknown sign). Main thread, plain copy.</summary>
         internal int CopyActiveDepots(Entity sign, List<Entity> into)
@@ -1589,7 +1611,11 @@ namespace SkiResortMod.Systems
                 bool live = IsLiveUpgrade(building);   // the poll walks the last recompute's list: a removed building reads not live
                 Building data = default;
                 bool hasData = live && EntityManager.TryGetComponent(building, out data);
-                bool active = hasData && !BuildingUtils.CheckOption(data, BuildingOption.Inactive);
+                bool switchedOn = hasData && !BuildingUtils.CheckOption(data, BuildingOption.Inactive);
+                // 1.1 T354a (call 1 = B): a destroyed patrol hut, school, depot or lodge is not active (DestroyedRules.Active). A merged
+                // lodge keeps its own Destroyed state (MergedCandidate.Destroyed, MergeRules.State.Destroyed), so it reads switchedOn below.
+                bool destroyed = live && EntityManager.HasComponent<Destroyed>(building);
+                bool active = DestroyedRules.Active(hasData, switchedOn, destroyed);
                 bool hasRoad = hasData && data.m_RoadEdge != Entity.Null;
                 hash = SkiRunRatingRules.Mix(SkiRunRatingRules.Mix(SkiRunRatingRules.Mix(hash,
                     unchecked((uint)building.Index)), unchecked((uint)building.Version)), active ? 1u : 0u);
@@ -1654,10 +1680,10 @@ namespace SkiResortMod.Systems
                         {
                             Lodge = building,
                             Def = topDef,
-                            Active = active,
+                            Active = switchedOn,
                             HasRoad = hasRoad,
-                            Destroyed = EntityManager.HasComponent<Destroyed>(building),
-                            Own = active ? ReadLodgeEfficiency(building, null, true) : 1f,
+                            Destroyed = destroyed,
+                            Own = switchedOn ? ReadLodgeEfficiency(building, null, true) : 1f,
                         });
                 }
                 else if (m_LiveLodges.Contains(building) && m_LodgeClaimed.Add(building))
@@ -2214,6 +2240,9 @@ namespace SkiResortMod.Systems
                 input.OpenFactor = snow.Multiplier;
                 input.OpenEstimated = snow.Source == RunSnowSource.Estimated;
             }
+            // 1.1 T354a (critique M3): a hazard closure never reaches the score. The open factor is snow only, so an area whose every run a
+            // hazard closes never reads summer, "no open run" or off-season (staff and lodges stay): only snow and the season do that. A
+            // hazard-closed day is a ski day with idle lifts (boarding stops at a top with no open trail). Gate: ResortBatch HZ-SEASON.
 
             // The served-rule test point: the highest outline node.
             float3 top = new float3(float.NaN);

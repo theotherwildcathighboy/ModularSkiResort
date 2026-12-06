@@ -2152,7 +2152,7 @@ namespace SkiResortMod.Systems
             if (m_HoldRiders == null)
                 m_HoldRiders = World.GetExistingSystemManaged<SkiRiderSystem>();
             bool area = m_HoldCharge != null && m_HoldCharge.IsLiftClosed(hold.Base, hold.Top);
-            bool player = m_HoldRiders != null && (m_HoldRiders.IsPlayerClosed(hold.Base) || m_HoldRiders.IsPlayerClosed(hold.Top));
+            bool player = m_HoldRiders != null && m_HoldRiders.IsLiftClosedForLoop(hold.Base, hold.Top);   // 1.1 T354a: the player's Close only (critique M4)
             bool occupied = m_HoldRiders != null && m_HoldRiders.CarrierRiders(hold.Base) > 0;
             return LiftLoopHold.ClosedForGate(area, player, occupied);
         }

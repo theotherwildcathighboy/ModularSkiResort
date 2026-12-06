@@ -1,6 +1,6 @@
 // SL-AB (1.1 S2): a resident's lesson progress on the citizen and the spare rule (layout review P3). See the Program.cs header.
-//   SL-AB1 the row is v1 (14 bytes: m_Skill i32, m_Flags u8, m_SeasonKey i32, m_Spare i32), the LAST row, right after the T5 Converted row
-//          (PLAN-1.1 "New persisted types" row 22).
+//   SL-AB1 the row is v1 (14 bytes: m_Skill i32, m_Flags u8, m_SeasonKey i32, m_Spare i32), right after the T5 Converted row
+//          (PLAN-1.1 "New persisted types" row 22; the last row until T354a appended TrailHazard).
 //   SL-AB2 save + reload keeps the progress, every flag bit, the season key and the spare byte for byte (a later build's values survive).
 //   SL-AB3 New writes zeros only; WithLesson changes only m_Skill and m_SeasonKey (flags and spare kept as read).
 //   SL-AB4 a lesson on a value that a later build wrote (flags and spare set) keeps them: read-modify-write through the pure rules.
@@ -28,7 +28,7 @@ namespace SaveBatch
               row.Current.Appended == "m_Skill:i32 m_Flags:u8 m_SeasonKey:i32 m_Spare:i32", "SL-AB1",
               "Ability is one IComponentData layout of 14 bytes: m_Skill:i32 m_Flags:u8 m_SeasonKey:i32 m_Spare:i32 (PLAN-1.1 row 22)");
             int at = Array.IndexOf(SaveLayouts.All, row);
-            C(at == SaveLayouts.All.Length - 1 && at == Array.FindIndex(SaveLayouts.All, r => r.TypeName == "SkiConverted") + 1, "SL-AB1",
+            C(at == Array.FindIndex(SaveLayouts.All, r => r.TypeName == "SkiConverted") + 1, "SL-AB1",
               "the S2 row appends right after the T5 Converted row");
 
             // SL-AB2: every field nonzero, every flag bit set

@@ -145,6 +145,7 @@ namespace SkiResortMod.Systems
         private int m_BaseSearches, m_BaseDropped;
         private uint m_StationLanesFrame = uint.MaxValue;
         private EntityQuery m_DeletedCarts, m_Seated;
+        private EntityQuery m_DestroyedBuildings;   // 1.1 T354a: any destroyed building (empty almost always: IsLiftClosedForRiders skips its reads)
 
         private readonly Dictionary<Entity, Rider> m_Riders = new Dictionary<Entity, Rider>();
         private readonly Dictionary<Entity, int> m_Load = new Dictionary<Entity, int>();
@@ -202,6 +203,8 @@ namespace SkiResortMod.Systems
             m_Search = World.GetOrCreateSystemManaged<Game.Objects.SearchSystem>();
             m_NetSearch = World.GetOrCreateSystemManaged<Game.Net.SearchSystem>();
             m_DeletedCarts = GetEntityQuery(ComponentType.ReadOnly<AmusementRideCart>(), ComponentType.ReadOnly<Deleted>());
+            m_DestroyedBuildings = GetEntityQuery(ComponentType.ReadOnly<Game.Buildings.Building>(), ComponentType.ReadOnly<Destroyed>(),
+                ComponentType.Exclude<Deleted>());
             m_Seated = GetEntityQuery(new EntityQueryDesc
             {
                 All = new[] { ComponentType.ReadOnly<Game.Creatures.Resident>(), ComponentType.ReadOnly<CurrentVehicle>() },
@@ -854,7 +857,7 @@ namespace SkiResortMod.Systems
                     continue;
                 bool waiting = (m_LineAnchors.TryGetValue(loop.Base, out Anchor line) && LoadOf(line.Entity) > 0) |
                                (m_HoldAnchors.TryGetValue(loop.Base, out Anchor hold) && LoadOf(hold.Entity) > 0);
-                bool held = (TryGate(loop, out bool h, out _) && h) || IsPlayerClosed(loop.Base) || IsPlayerClosed(loop.Top);
+                bool held = (TryGate(loop, out bool h, out _) && h) || IsLiftClosedForRiders(loop.Base, loop.Top);   // 1.1 T354a
                 bool dayOpen = DayBoardingOpen(loop);
                 float3 basePos = em.GetComponentData<Transform>(loop.Base).m_Position;
                 float3 topPos = Live(loop.Top) ? em.GetComponentData<Transform>(loop.Top).m_Position : new float3(float.NaN);
@@ -894,6 +897,10 @@ namespace SkiResortMod.Systems
             uint now = m_Simulation.frameIndex;
             m_Scratch.Clear();
             int waitingNotReady = 0;
+            // r12/lunch2 (test slot 7): a base arrival is a lunch decision point, asked by the line pass. This pass runs first and twice as
+            // often, so a ready taker waits in line until it was asked (HoldForLunchAsk: one line pass, at most AskHoldFrames)
+            int lunchDay = 0, lunchMinute = 0;
+            bool lunchAsk = dayOpen && LunchAskOpen(out lunchDay, out lunchMinute);
             foreach (Rider r in m_Riders.Values)
             {
                 if (!((hold != null && r.Vehicle == hold.Entity) || (line != null && r.Vehicle == line.Entity)))
@@ -911,6 +918,11 @@ namespace SkiResortMod.Systems
                 // ride ends within its deadline + grace (the line pass sends it home)
                 if (r.Day && !SkiLiftDayRules.MayBoard(now, r.Deadline, RideFramesOf(loop)))
                     continue;
+                if (lunchAsk && HoldForLunchAsk(r, lunchDay, lunchMinute, now))
+                {
+                    waitingNotReady++;   // still waiting: the next board pass boards it once the line pass asked
+                    continue;
+                }
                 m_Scratch.Add(r);
             }
             // T335: families stand together (party key) and board one carrier when they fit, after their regroup (SkiRiderSystem.PartyLine.cs)
@@ -1619,6 +1631,14 @@ namespace SkiResortMod.Systems
         private int LoadOf(Entity vehicle) => m_Load.TryGetValue(vehicle, out int n) ? n : 0;
 
         private bool Live(Entity e) => e != Entity.Null && EntityManager.Exists(e) && !EntityManager.HasComponent<Deleted>(e);
+
+        /// <summary>1.1 T354a (call 1 = B): a day rider's or luncher's lodge stands: live and not destroyed (DestroyedRules.Stands). A ruin keeps
+        /// its entity, so Live alone reads it as standing.</summary>
+        private bool LodgeStands(Entity lodge)
+        {
+            bool live = Live(lodge);
+            return DestroyedRules.Stands(live, live && EntityManager.HasComponent<Destroyed>(lodge));
+        }
 
         private bool IsPlaceholder(Entity v)
         {

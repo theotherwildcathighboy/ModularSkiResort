@@ -499,9 +499,10 @@ namespace SkiResortMod.Systems
                     continue;
                 int li = lj.LodgeIndex;
                 bool known = li >= 0 && li < SkiCatalog.Lodges.Count;
-                // T351a: a known tier, not merged (T345 call 5), may link for lunch
+                // T351a: a known tier, not merged (T345 call 5), may link for lunch. 1.1 T354a: never a destroyed lodge (DestroyedRules)
+                bool destroyed = EntityManager.HasComponent<Destroyed>(lj.Lodge);
                 m_Lunch.AddLodge(lj.Lodge, known ? SkiCatalog.Lodges[li].Seats : 0, known ? SkiCatalog.Lodges[li].Prefab : "merged",
-                                 known && lj.Merged == 0);
+                                 DestroyedRules.LunchEligible(known && lj.Merged == 0, destroyed));
             }
             for (int i = 0; i < m_Claims.Length; i++)
             {
@@ -3075,6 +3076,27 @@ namespace SkiResortMod.Systems
             }
         }
 
+        /// <summary>1.1 T354a: the year's hourly climate table for SkiHazardSystem (no second sampling): precipitation and sea-level air per
+        /// hour of the year (index = RunSnowRules.HourAlignedDate's hour key), the hour now, and the snow line's base height, lapse and
+        /// freezing point. The arrays are this system's own: read them, never write or keep them past the call. False until the year is
+        /// sampled and the ring is valid (no climate, or before the first pass). It does not wait for the attraction model: SkiHazardSystem
+        /// checks that itself (HazardRules.ReadyToPass).</summary>
+        internal bool TryHazardClimate(out float[] precip, out float[] ambient, out int hourNow, out float baseHeightM, out float lapsePerM,
+                                       out float freezingC)
+        {
+            precip = m_YearPrecip;
+            ambient = m_YearAmbient;
+            hourNow = m_HourKey;
+            baseHeightM = m_BaseHeight;
+            lapsePerM = m_Lapse;
+            freezingC = m_Freezing;
+            return m_YearValid && m_RingValid && precip != null && ambient != null && hourNow >= 0 && hourNow < precip.Length;
+        }
+
+        /// <summary>1.1 T354a: moves whenever the year table is refilled (a load, the year roll, a climate or day-count change): the hazard
+        /// system recomputes each trail's year snowfall (AvalancheRules.StormScale) and its "Hazard [replay]" line on a change.</summary>
+        internal int HazardClimateGeneration => m_YearGeneration;
+
         /// <summary>"Jan 22, Feb 20, …, Dec 18".</summary>
         private static string MonthList(int[] perMonth)
         {
@@ -3489,7 +3511,7 @@ namespace SkiResortMod.Systems
                     continue;
                 any = true;
                 var top = new Entity { Index = row.Top.Index, Version = row.Top.Version };
-                if (m_RiderSys != null && (m_RiderSys.IsPlayerClosed(b) || (!row.Top.IsNull && m_RiderSys.IsPlayerClosed(top))))
+                if (m_RiderSys != null && m_RiderSys.IsLiftClosedForRiders(b, row.Top.IsNull ? Entity.Null : top))   // 1.1 T354a
                     continue;
                 sum += SkiDayRules.LiftSkiersPerDay(SkiDayRules.LiftPeoplePerHour(SkiCatalog.LiftByIndex(row.Type), row.LengthM));
             }
@@ -3561,6 +3583,7 @@ namespace SkiResortMod.Systems
             m_StudentLookup.Update(this);
             m_HouseholdNeedLookup.Update(this);
             m_BuildingLookup.Update(this);
+            m_DestroyedLookup.Update(this);   // 1.1 T354a: ResolveJob venueOff
             m_OutsideConnectionLookup.Update(this);
             m_PopulationLookup.Update(this);
             m_ResidentLookup.Update(this);
@@ -3623,6 +3646,7 @@ namespace SkiResortMod.Systems
                 Students = m_StudentLookup,
                 HouseholdNeeds = m_HouseholdNeedLookup,
                 Buildings = m_BuildingLookup,
+                Destroyeds = m_DestroyedLookup,
                 OutsideConnections = m_OutsideConnectionLookup,
                 Populations = m_PopulationLookup,
                 Residents = m_ResidentLookup,

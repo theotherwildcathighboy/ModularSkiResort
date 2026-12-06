@@ -505,6 +505,7 @@ namespace SkiResortMod.Systems
             [ReadOnly] public ComponentLookup<Game.Citizens.Student> Students;   // qualified: Game.Buildings has Student too
             [ReadOnly] public ComponentLookup<HouseholdNeed> HouseholdNeeds;
             [ReadOnly] public ComponentLookup<Building> Buildings;
+            [ReadOnly] public ComponentLookup<Destroyed> Destroyeds;   // 1.1 T354a: a destroyed venue is off (DestroyedRules.VenueOff)
             [ReadOnly] public ComponentLookup<Game.Objects.OutsideConnection> OutsideConnections;
             [ReadOnly] public ComponentLookup<Game.City.Population> Populations;
             [ReadOnly] public ComponentLookup<Game.Creatures.Resident> Residents;
@@ -1210,7 +1211,8 @@ namespace SkiResortMod.Systems
                 bool adult = age == CitizenAge.Adult || age == CitizenAge.Elderly;
                 bool openNow = hasHm && HouseholdNeeds.TryGetComponent(hm.m_Household, out HouseholdNeed n) && n.m_Resource != Resource.NoResource;
                 bool needTaken = adult && SkiDayTiming.NeedTaken(c.Flags2, openNow);
-                bool venueOff = Buildings.TryGetComponent(c.Lodge, out Building b) && BuildingUtils.CheckOption(b, BuildingOption.Inactive);
+                bool venueOff = DestroyedRules.VenueOff(Buildings.TryGetComponent(c.Lodge, out Building b) && BuildingUtils.CheckOption(b, BuildingOption.Inactive),
+                                                        Destroyeds.HasComponent(c.Lodge));
                 return SkiDayTiming.RemoveWhyOf(moving, money, HealthProblems.HasComponent(c.Citizen), workNow, bedNow, hasTp, purpose,
                                                 hasTrip, trip, ResourceBuyers.HasComponent(c.Citizen), needTaken, venueOff, counter, at);
             }

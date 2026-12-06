@@ -139,6 +139,7 @@ namespace LiftBatch
             PowerGateTests.Run(Check);
             TreeCorridorTests.Run(Check);
             LoopHoldTests.Run(Check);
+            HazardLiftTests.Run(Check);   // 1.1 T354a: LD-H
             CustodyRulesTests.Run(Check);
             LiftRiderTests.Run(Check);
             LiftDayTests.Run(Check);

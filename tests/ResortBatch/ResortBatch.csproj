@@ -107,7 +107,14 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiDayRules.cs" Link="SkiDayRules.cs" />
     <!-- 1.1 T351a: the lunch job's rule per LocationVisitor entry (LB-1..LB-6; pure: System + Unity.Mathematics). -->
     <Compile Include="LunchBufferTests.cs" />
+    <Compile Include="LunchCorwenFixtureTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiLunchRules.cs" Link="SkiLunchRules.cs" />
+    <!-- 1.1 T354a: mountain hazards (AV-1..AV-12 with the fixture climate replay, CV-1..CV-6, HZ-OFF, DB-1..DB-6, DB-SRC; pure). -->
+    <Compile Include="HazardTests.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\AvalancheRules.cs" Link="AvalancheRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\PatrolCoverageRules.cs" Link="PatrolCoverageRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\HazardRules.cs" Link="HazardRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\DestroyedRules.cs" Link="DestroyedRules.cs" />
     <!-- 1.0.3 R3-B: the destination pass and the pass sale window (pure: Unity.Mathematics + SkiMoneyRules). -->
     <Compile Include="PassRulesTests.cs" />
     <Compile Include="DistrictCoverTests.cs" />

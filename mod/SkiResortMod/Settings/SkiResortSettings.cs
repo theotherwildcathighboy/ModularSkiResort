@@ -15,8 +15,8 @@ using SkiResortMod.Systems;
 namespace SkiResortMod.Settings
 {
     [FileLocation("ModsSettings/SkiResortMod/SkiResortMod")]
-    [SettingsUIGroupOrder(GroupHub, GroupBalance, GroupSkiDays, GroupSnow, GroupRuns, GroupLifts, GroupKeybindings, GroupDiagnostics, GroupReset)]
-    [SettingsUIShowGroupName(GroupHub, GroupBalance, GroupSkiDays, GroupSnow, GroupRuns, GroupLifts, GroupKeybindings, GroupDiagnostics, GroupReset)]
+    [SettingsUIGroupOrder(GroupHub, GroupBalance, GroupSkiDays, GroupSnow, GroupHazards, GroupRuns, GroupLifts, GroupKeybindings, GroupDiagnostics, GroupReset)]
+    [SettingsUIShowGroupName(GroupHub, GroupBalance, GroupSkiDays, GroupSnow, GroupHazards, GroupRuns, GroupLifts, GroupKeybindings, GroupDiagnostics, GroupReset)]
     // One keyboard action declaration per binding (conflict warnings, see engine notes)
     [SettingsUIKeyboardAction(ActToggleGlade)]
     [SettingsUIKeyboardAction(ActGladeNextVariant)]
@@ -40,6 +40,7 @@ namespace SkiResortMod.Settings
         public const string GroupBalance = "Balance";
         public const string GroupSkiDays = "SkiDays";
         public const string GroupSnow = "Snow";
+        public const string GroupHazards = "Hazards";   // 1.1 T354a: mountain hazards, after Snow (T354-DESIGN section 6)
         public const string GroupRuns = "Runs";
         public const string GroupLifts = "Lifts";
         public const string GroupKeybindings = "Keybindings";
@@ -79,6 +80,8 @@ namespace SkiResortMod.Settings
         public const bool DefaultAnimatedLiftCarriers = true;
         public const bool DefaultQuickRunsEnabled = true;   // T193: the Resort Planner is on by default (DECISIONS 659)
         public const bool DefaultSkiAreaChirps = true;      // 1.1 T321: the ski areas' chirps are on by default (design 3.5, owner call 8)
+        public const bool DefaultMountainHazards = true;    // 1.1 T354a: mountain hazards on by default (T354-DESIGN call 6)
+        public const int DefaultHazardFrequencyPct = AvalancheRules.FrequencyDefaultPct;
         public const bool DefaultLunchBreak = true;         // 1.1 T351a: the skier lunch break is on by default (T351-DESIGN owner call 8)
         public const int DefaultSeasonPassShare = SkiMoneyRules.PassShareDefault;
         public const int DefaultSeasonPassMultiplier = SkiMoneyRules.PassMultiplierDefault;
@@ -335,6 +338,24 @@ namespace SkiResortMod.Settings
         [SettingsUISlider(min = 0f, max = 6f, step = 0.1f, unit = "floatSingleFraction")]
         [SettingsUISection(SectionMain, GroupSnow)]
         public float SnowmakingBonusCelsius { get; set; }
+
+        /// <summary>1.1 T354a: mountain hazards (SkiHazardSystem). Off = no avalanche danger, control or closure: every trail reads the
+        /// player's Close only (HZ-OFF). Read every pass through MountainHazardsOn.</summary>
+        [SettingsUISection(SectionMain, GroupHazards)]
+        public bool MountainHazards { get; set; }
+
+        /// <summary>1.1 T354a: how often snow gets dangerous, in percent (the danger's multiplier, AvalancheRules.Danger). Read through
+        /// HazardFrequencyPctOf.</summary>
+        [SettingsUISlider(min = AvalancheRules.FrequencyMinPct, max = AvalancheRules.FrequencyMaxPct, step = 25f, unit = "percentage")]
+        [SettingsUISection(SectionMain, GroupHazards)]
+        public int HazardFrequencyPct { get; set; }
+
+        /// <summary>Null-tolerant read (Mod.Settings is null before OnLoad and after OnDispose). Main thread only.</summary>
+        public static bool MountainHazardsOn => Mod.Settings?.MountainHazards ?? DefaultMountainHazards;
+
+        /// <summary>Clamped read. Null settings give the default. Main thread only.</summary>
+        public static int HazardFrequencyPctOf(SkiResortSettings s)
+            => s == null ? DefaultHazardFrequencyPct : AvalancheRules.ClampFrequency(s.HazardFrequencyPct);
 
         /// <summary>Legacy (1.0.4): "Runs need snow top to bottom". The rule is always on since T311. Hidden, nothing reads it. Kept so an
         /// options file with the key loads. Never rename.</summary>
@@ -655,6 +676,8 @@ namespace SkiResortMod.Settings
             SkiDayReachKm = DefaultSkiDayReachKm;
             SkiDayPowderPct = DefaultSkiDayPowderPct;
             LunchBreak = DefaultLunchBreak;
+            MountainHazards = DefaultMountainHazards;
+            HazardFrequencyPct = DefaultHazardFrequencyPct;
             EnableSnowGating = DefaultEnableSnowGating;
             EnableTopToBottomRule = true;
             SnowmakingBonusCelsius = DefaultSnowmakingBonusCelsius;
