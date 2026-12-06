@@ -9,8 +9,8 @@
 //     the rule HazardRules.TakesSkiers reads, so the ropes stand exactly while a hazard keeps skiers out (TB-SD4f). With "Mountain hazards"
 //     off, or before the first hazard pass, ReasonOf reads None: the layer follows the two flag bits alone. A hazard reason change moves
 //     SkiHazardSystem.Version; the layer needs no hook, it reads every ClosureCheckFrames frames.
-//   * THE TRAILHEAD NAME. Each standing trailhead board maps to its trail (m_TrailheadOf) for the Write Everywhere formula
-//     SkiSignWe.TrailheadName (the name area on the A2 board; empty without WE).
+//   * THE TRAILHEAD NAME. Each standing trailhead name strip (SkiTrailheadNameStrip, stood only with WE names and a named trail: the header
+//     alone is a finished sign) maps to its trail (m_TrailheadOf) for the Write Everywhere formula SkiSignWe.TrailheadName.
 //   * THE LODGES for the gantries' Lodge rows: every lodge of every ski area (active and inactive, merged buildings not), its door the
 //     footprint center ([I]: the door is not read), its rendered name while names are on (GatherLodges). LodgeRevision feeds the input hash.
 // Never saved: everything here is rebuilt from the trails and the flags after a load (ResetState via ResetDerived).
@@ -43,7 +43,11 @@ namespace SkiResortMod.Systems
         private readonly List<ulong> m_GantryRequeue = new List<ulong>();
         private int m_ClosureFrame, m_ClosureSwaps, m_ClosureRopes, m_ClosureGantries;
         private double m_ClosureLogAt;
-        /// <summary>A standing trailhead board -> its trail (SkiSignWe.TrailheadName).</summary>
+        /// <summary>The name strip the last Stand made (Entity.Null = none): DrainCreates maps it to its trail.</summary>
+        private Entity m_StandStrip;
+        /// <summary>The applied plan's trails that have a name while Write Everywhere names are on (index = the plan's trail index).</summary>
+        private readonly List<bool> m_PlanNamed = new List<bool>();
+        /// <summary>A standing trailhead name strip -> its trail (SkiSignWe.TrailheadName).</summary>
         private readonly Dictionary<Entity, Entity> m_TrailheadOf = new Dictionary<Entity, Entity>();
         /// <summary>The applied plan's lodges (index = a Lodge row's Target).</summary>
         private readonly List<Entity> m_LodgeEntities = new List<Entity>();
@@ -203,15 +207,24 @@ namespace SkiResortMod.Systems
         private Func<BladeRow, bool> SashPredicate() =>
             (m_DerivedOn & DerivedKinds.Sash) == 0 ? null : m_RowClosedCache ?? (m_RowClosedCache = RowTrailClosed);
 
-        /// <summary>A closed trail's blade text: "{NAME} (Closed)" from SkiResort.Sign.CLOSED_SUFFIX (the active language, cached per load).</summary>
+        /// <summary>A closed trail's blade text: "{NAME} (Closed)" from SkiResort.Sign.CLOSED_SUFFIX (the active language, cached per load).
+        /// With the A2 sashes loaded (DerivedKinds.Sash) the sash says closed and the text stays the plain label (T355b2, A2 call 1); the
+        /// suffix is the fallback while the sash prefabs are missing.</summary>
         internal string ClosedText(string label)
         {
+            if ((m_DerivedOn & DerivedKinds.Sash) != 0)
+                return label ?? "";
             if (m_ClosedFormat == null)
                 m_ClosedFormat = SignText("SkiResort.Sign.CLOSED_SUFFIX", "{NAME} (Closed)");
             return m_ClosedFormat.Replace("{NAME}", label ?? "");
         }
 
-        /// <summary>The trail a trailhead board stands for (false for any other entity).</summary>
+        /// <summary>T355b2 (A2 H1): the trailhead name strip stands only with Write Everywhere names and a named trail; without them the header
+        /// stands alone (plate and number, a finished sign).</summary>
+        private bool NameStripFor(SignSpot spot) =>
+            spot.Kind == SignKind.Trailhead && spot.Trail >= 0 && spot.Trail < m_PlanNamed.Count && m_PlanNamed[spot.Trail];
+
+        /// <summary>The trail a trailhead name strip stands for (false for any other entity).</summary>
         public bool TryGetTrailheadTrail(Entity board, out Entity trail) => m_TrailheadOf.TryGetValue(board, out trail);
 
         /// <summary>The trail's name on its trailhead (the catalog's, as the blades read it); null when unknown.</summary>

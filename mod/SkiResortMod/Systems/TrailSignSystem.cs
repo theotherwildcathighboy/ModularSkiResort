@@ -512,8 +512,8 @@ namespace SkiResortMod.Systems
                     continue;
                 }
                 (p.Closure ? st.ClosureAt : st.At).Add(at);
-                if (p.Spot.Kind == SignKind.Trailhead && into.Count > before)
-                    m_TrailheadOf[into[before]] = p.Trail;   // T355b: the Write Everywhere name (SkiSignWe.TrailheadName)
+                if (m_StandStrip != Entity.Null)
+                    m_TrailheadOf[m_StandStrip] = p.Trail;   // T355b2: the Write Everywhere name (SkiSignWe.TrailheadName) reads the strip, not the header
                 StandingCount += into.Count - before;
                 m_BurstCreated += into.Count - before;
             }
@@ -536,7 +536,8 @@ namespace SkiResortMod.Systems
             at = new float3(spot.Pos.x, TerrainUtils.SampleHeight(ref heights, new float3(spot.Pos.x, 0f, spot.Pos.y)), spot.Pos.y);
             m_StandHeights = heights;
             m_SpotParts.Clear();
-            TrailSignRules.PartsOf(spot, m_PlanScheme, m_HeightFn, m_SpotParts);
+            m_StandStrip = Entity.Null;
+            TrailSignRules.PartsOf(spot, m_PlanScheme, m_HeightFn, m_SpotParts, NameStripFor(spot));
             if (m_SpotParts.Count == 0 || !m_PrefabByName.TryGetValue(m_SpotParts[0].Prefab, out PrefabInfo main))
                 return false;
             for (int k = 0; k < m_SpotParts.Count; k++)
@@ -550,7 +551,10 @@ namespace SkiResortMod.Systems
                 }
                 // part 0 keeps the T7 seed (SeedOf: the same color pick as before T355b); the others seed by their place
                 ushort seed = k == 0 ? SeedOf(spot, p.Variation, p.Variations) : SeedAt(p.Pos, (int)p.Role, p.Variation, p.Variations);
-                into.Add(Spawn(info, p.Pos, p.Rot, seed));
+                Entity made = Spawn(info, p.Pos, p.Rot, seed);
+                into.Add(made);
+                if (p.Role == SignPartRole.NameStrip)
+                    m_StandStrip = made;
             }
             return true;
         }

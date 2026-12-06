@@ -367,6 +367,10 @@ namespace SkiResortMod.Systems
             m_LodgeEntities.Clear();
             m_LodgeEntities.AddRange(job.LodgeEntities);
             m_PlanScheme = input.Scheme;
+            m_PlanNamed.Clear();
+            if (input.Names)
+                for (int i = 0; i < input.Trails.Count; i++)
+                    m_PlanNamed.Add(i < input.TrailNames.Count && !string.IsNullOrEmpty(input.TrailNames[i]));
             m_PlanOut = result.Report;
             m_Junctions = result.Junctions;
             m_PlanLines = input.Lines.Count;

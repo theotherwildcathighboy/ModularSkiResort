@@ -15,7 +15,7 @@
 // - TB-SD8  slow: three trails ending at one lift base: at most SlowPerBase banners, the longest trails first
 // - TB-SD9  density cap and priority: one derived sign per DensityPerM of an area's trail, Closure first; each area its own budget
 // - TB-SD10 digits: European discs carry the trail's number (T4 tiles, no Blank), North American markers none; the trailhead takes the
-//           T3 Blank and digits; text runs toward the reader's right
+//           T5 digits (no Blank), the Write Everywhere name strip only with names; text runs toward the reader's right
 // - TB-SD11 the TB-JS21 layout with every kind on: no derived wall sign inside another trail's outline or by a lift tower, every decision
 //           point signed, the same plan from 8 shuffled input orders
 // - TB-SD12 park gate slots (T355c fills them): a gate on the right wall at the slot
@@ -134,6 +134,13 @@ namespace TrailBatch
                 "a T4 digit missing: no disc digits");
             Check((TrailSignRules.KindsLoaded(n => all.Contains(n) && n != JunctionSignRules.Sash20) & DerivedKinds.Sash) == 0, "TB-SD2e",
                 "a sash width missing: no sashes");
+            Check((TrailSignRules.KindsLoaded(n => all.Contains(n) && n != JunctionSignRules.TrailheadPlateDisc) & DerivedKinds.Trailhead) == 0 &&
+                  (TrailSignRules.KindsLoaded(n => all.Contains(n) && n != TrailSignRules.TileName("T5", 3)) & DerivedKinds.Trailhead) == 0 &&
+                  (TrailSignRules.KindsLoaded(n => all.Contains(n) && n != TrailSignRules.TrailheadPrefab) & DerivedKinds.Trailhead) == 0 &&
+                  (TrailSignRules.KindsLoaded(n => all.Contains(n) && n != TrailSignRules.TrailheadNameStrip) & DerivedKinds.Trailhead) != 0,
+                "TB-SD2g", "a trailhead needs the header, all five plates and ten T5 tiles; the name strip is optional");
+            Check(!all.Contains("SkiSignAnchorPost") && !TrailSignRules.DerivedPrefabs.Contains(TrailSignRules.SignAnchorTrail) &&
+                  TrailSignRules.SignAnchorTrail == "SkiSignAnchorTrail", "TB-SD2h", "the anchor prefab is SkiSignAnchorTrail (placed by T355e, not by the sign system)");
             Check(TrailSignRules.DerivedPrefabs.Distinct().Count() == TrailSignRules.DerivedPrefabs.Length &&
                   !TrailSignRules.DerivedPrefabs.Intersect(TrailSignRules.AllPrefabs).Any() &&
                   !TrailSignRules.DerivedPrefabs.Intersect(JunctionSignRules.AllPrefabs).Any(), "TB-SD2f",
@@ -235,6 +242,36 @@ namespace TrailBatch
             parts.Clear();
             TrailSignRules.PartsOf(rope, GradeScheme.European, null, parts);
             Check(parts.Count == 3 && parts[2].Prefab == TrailSignRules.ClosedPlateEu, "TB-SD5c", "the European set: the orange X plate");
+            // T355b2 (A2 call 4): the plate takes the middle span's roll and height. One span on a 20 deg cross slope; two spans (the joint)
+            float slope = math.tan(math.radians(20f));
+            var one = new SignSpot { Kind = SignKind.Closure, Pos = new float2(0f, 100f), Yaw = math.PI, Trail = 0, Width = 10f };
+            parts.Clear();
+            TrailSignRules.PartsOf(one, GradeScheme.NorthAmerican, p => 5f + slope * p.x, parts);
+            float rollOf(quaternion q) => math.acos(math.clamp(math.mul(q, new float3(0f, 1f, 0f)).y, -1f, 1f));
+            Check(parts.Count == 2 && Near(rollOf(parts[1].Rot), rollOf(parts[0].Rot), 1e-4f) && rollOf(parts[1].Rot) > 0.3f &&
+                  Near(parts[1].Pos.y, parts[0].Pos.y, 1e-4f) && Near(parts[1].Pos.y, 5f, 0.05f), "TB-SD5d",
+                $"one span on 20 deg: the plate has the rope's roll ({rollOf(parts[1].Rot):F3} rad) and origin (y {parts[1].Pos.y:F3})");
+            parts.Clear();
+            TrailSignRules.PartsOf(rope, GradeScheme.NorthAmerican, p => 5f + slope * p.x, parts);
+            Check(parts.Count == 3 && Near(rollOf(parts[2].Rot), 0.5f * (rollOf(parts[0].Rot) + rollOf(parts[1].Rot)), 1e-4f) &&
+                  Near(parts[2].Pos.y, 0.5f * (parts[0].Pos.y + parts[1].Pos.y), 1e-4f), "TB-SD5e",
+                "two spans: the plate at their joint takes the mean roll and height");
+            // T355b2 (A2 M7): span class by terrain fit. A plane (any slope) fits its chord: the nominal layout. A hump 0.6 m high mid-span
+            // misses the 30 m chord by more than 0.25 m at the inner poles: 12 m spans (the 12 m prefab, more of them)
+            var wide = new SignSpot { Kind = SignKind.Closure, Pos = new float2(0f, 100f), Yaw = math.PI, Trail = 0, Width = 25f };
+            TrailSignRules.RopeSpansFor(wide, p => 0.3f * p.x, out int ps, out float pc);
+            TrailSignRules.RopeSpansFor(wide, p => 0.6f * math.exp(-p.x * p.x / 20f), out int hs, out float hc);
+            TrailSignRules.RopeSpansFor(wide, null, out int ns, out float nc);
+            Check(ps == 1 && pc == 30f && ns == 1 && nc == 30f && hc == 12f && hs == 3, "TB-SD5f",
+                $"a plane keeps the 30 m span, a hump falls back to 12 m spans ({ps}x{pc} plane, {hs}x{hc} hump, {ns}x{nc} flat plan)");
+            parts.Clear();
+            TrailSignRules.PartsOf(wide, GradeScheme.NorthAmerican, p => 0.6f * math.exp(-p.x * p.x / 20f), parts);
+            Check(parts.Count == 4 && parts.Take(3).All(p => p.Prefab == TrailSignRules.Rope12) && parts[3].Prefab == TrailSignRules.ClosedPlateNa, "TB-SD5g",
+                $"the hump's parts: three Rope12 and the plate ({string.Join(", ", parts.Select(p => p.Prefab))})");
+            // a 12 m class is already the finest: no fallback
+            var small = new SignSpot { Kind = SignKind.Closure, Pos = new float2(0f, 100f), Yaw = math.PI, Trail = 0, Width = 9f };
+            TrailSignRules.RopeSpansFor(small, p => 3f * math.exp(-p.x * p.x / 4f), out int ss, out float sc);
+            Check(ss == 1 && sc == 12f, "TB-SD5h", "a 12 m span has no finer class to fall back to");
         }
 
         private static void SdMerge()
@@ -346,9 +383,36 @@ namespace TrailBatch
             var th = new SignSpot { Kind = SignKind.Trailhead, Style = SignStyle.EuRed, Pos = float2.zero, Yaw = 0f, Number = 7 };
             parts.Clear();
             TrailSignRules.PartsOf(th, GradeScheme.European, p => 100f, parts);
-            Check(parts.Count == 4 && parts[0].Prefab == TrailSignRules.TrailheadPrefab && parts[1].Prefab == JunctionSignRules.PlateDisc &&
-                  parts[2].Prefab == "SkiNumTileT3Blank" && parts[3].Prefab == "SkiNumTileT3N7" && Near(parts[0].Pos.y, 100f, 1e-3f) &&
-                  parts[3].Pos.z > parts[2].Pos.z, "TB-SD10e", $"trailhead: board, plate, T3 Blank, 7 in front of it: {string.Join(", ", parts.Select(p => p.Prefab))}");
+            Check(parts.Count == 3 && parts[0].Prefab == TrailSignRules.TrailheadPrefab && parts[1].Prefab == JunctionSignRules.TrailheadPlateDisc &&
+                  parts[1].Variation == Array.IndexOf(TrailSignRules.EuDiscColors, SignStyle.EuRed) && parts[1].Variations == 5 &&
+                  parts[2].Prefab == "SkiNumTileT5N7" && Near(parts[0].Pos.y, 100f, 1e-3f) && !parts.Any(p => p.Prefab.Contains("T3")),
+                "TB-SD10e", $"trailhead: header, the trailhead disc (EU red row), T5 7, no Blank: {string.Join(", ", parts.Select(p => p.Prefab))}");
+            // T355b2 (A2 items 1-3): the socket and window of the 2.50 m header, 0.14 m cells, the trailhead's own plate per style
+            var th12 = new SignSpot { Kind = SignKind.Trailhead, Style = SignStyle.NaBlue, Pos = float2.zero, Yaw = 0f, Number = 12 };
+            parts.Clear();
+            TrailSignRules.PartsOf(th12, GradeScheme.NorthAmerican, null, parts);
+            Check(parts.Count == 4 && parts[1].Prefab == JunctionSignRules.TrailheadPlateSquare && Near(parts[1].Pos.x, 0.29f, 1e-4f) && Near(parts[1].Pos.y, 2.5f, 1e-4f) &&
+                  parts[2].Prefab == "SkiNumTileT5N1" && parts[3].Prefab == "SkiNumTileT5N2" && Near(parts[2].Pos.x - parts[3].Pos.x, 0.14f, 1e-4f) &&
+                  Near(0.5f * (parts[2].Pos.x + parts[3].Pos.x), -0.27f, 1e-4f) && Near(parts[2].Pos.y, 2.5f, 1e-4f), "TB-SD10f",
+                "NA: Square plate at (0.29, 2.50), two T5 digits 0.14 apart centered on the window (-0.27, 2.50)");
+            var styles = new[] { SignStyle.NaGreen, SignStyle.NaBlue, SignStyle.NaBlack, SignStyle.NaDouble, SignStyle.EuGreen, SignStyle.EuBlue, SignStyle.EuRed, SignStyle.EuBlack, SignStyle.EuRoute };
+            string[] wantPlate =
+            {
+                JunctionSignRules.TrailheadPlateCircle, JunctionSignRules.TrailheadPlateSquare, JunctionSignRules.TrailheadPlateDiamond, JunctionSignRules.TrailheadPlateDouble,
+                JunctionSignRules.TrailheadPlateDisc, JunctionSignRules.TrailheadPlateDisc, JunctionSignRules.TrailheadPlateDisc, JunctionSignRules.TrailheadPlateDisc, JunctionSignRules.TrailheadPlateDisc,
+            };
+            bool plates = true;
+            for (int i = 0; i < styles.Length; i++)
+                plates &= JunctionSignRules.TrailheadPlateOf(styles[i], out int v, out int vs) == wantPlate[i] && (i < 4 ? v == -1 : v == i - 4 && vs == 5);
+            Check(plates && JunctionSignRules.TrailheadPlateOf(SignStyle.None, out _, out _) == null &&
+                  JunctionSignRules.TrailheadPlates.All(TrailSignRules.DerivedPrefabs.Contains), "TB-SD10g",
+                "NaGreen / Blue / Black / Double: Circle / Square / Diamond / Double; the five EU styles: the Disc with its row; unrated none");
+            // T355b2 (A2 H1): the name strip only when asked (Write Everywhere names and a named trail), never in front of the plate or digits
+            parts.Clear();
+            TrailSignRules.PartsOf(th12, GradeScheme.NorthAmerican, null, parts, true);
+            SignPart strip = parts.FirstOrDefault(p => p.Role == SignPartRole.NameStrip);
+            Check(parts.Count == 5 && strip.Prefab == TrailSignRules.TrailheadNameStrip && parts.Count(p => p.Prefab == TrailSignRules.TrailheadNameStrip) == 1 &&
+                  math.all(strip.Pos == parts[0].Pos), "TB-SD10h", "with names: the strip at the header's origin (one extra part); without: none (TB-SD10f)");
         }
 
         private static void SdLayout()
@@ -445,8 +509,9 @@ namespace TrailBatch
             if (withLodge.Length > 0)
                 JunctionSignRules.Parts(withLodge[0], 0f, parts);
             SignPart blade = parts.FirstOrDefault(p => p.Role == SignPartRole.Blade && p.Variation == (int)RowKind.Lodge);
-            Check(blade.Prefab != null && blade.Variations == 3 && parts.Any(p => p.Prefab == JunctionSignRules.PlateLodge), "TB-JS25b",
-                "the lodge blade picks color row 2 of 3 and carries the lodge plate");
+            Check(blade.Prefab != null && blade.Variations == 3 && parts.Any(p => p.Prefab == JunctionSignRules.PlateLodge) &&
+                  blade.Prefab.Contains("Lift") && !blade.Prefab.Contains("Trail"), "TB-JS25b",
+                "the lodge blade is the Lift object prefab at color row 2 of 3 and carries the lodge plate (T355b2)");
             SignPlanInput off = ShuffleLayout(null, out _);
             off.Lodges.Add(new SignLodge { Door = new float2(945f, 720f), Name = "Summit Lodge" });
             SignPlanResult ro = DPlan(off);
