@@ -20,20 +20,28 @@ THE SET (prefab-local meters: x lateral, y up, z = the readable side. Origin = p
     SkiTrailPoleB   trail edge pole. 56 mm, 1.90 m body and a 5 cm tip, in the slot-2 color, with a painted fluorescent
         orange top (1.62 m to the tip, 33 cm) over one 8 cm reflective white band: a piste pole, not a road delineator.
 
-THE A2 SET (T355 art round A2, generation C; names and sizes are TrailSignRules.Derived.cs's art contract; one safety orange
-SIGN_ORANGE for every orange; black print INK; the scene shots live in junction_signs.py --a2-shots)
-    SkiTrailheadSignC   Trailhead: the T7 pipe post (to 2.40 m) with a white 0.80 x 0.40 header at 2.05 m (face z 0.031, so the
-        code's z 0.035 parts sit 4 mm proud): a 4 mm plate socket at x 0.22 (the 0.28 junction plate: NA shape or EU disc),
-        a framed white T3 window 0.30 x 0.248 at x -0.20 (the SkiNumTileT3* tiles), a charcoal 0.80 x 0.20 name strip at 1.715 m
-        (the WE name, layout SkiTrailheadSign.wedefault.xml). Charcoal back with the resort mark.
-    SkiClosureRope12C / 20C / 30C   Bamboo poles (34 mm, 1.20 m, sunk 0.35 m, painted orange tops) at x = +-6 / 10 / 15 and
-        inside, an ODD number of bays (3, 5, 5) so no pole stands at the middle; a 28 mm orange rope sagging 0.12 m in every bay
-        (the middle at 0.98 m for all three); double-sided orange pennants every 0.60 m, none within 0.36 m of the middle.
-    SkiClosedPlateC / SkiClosedPlateEuC   4 mm aluminum plates hung from two galvanized hooks over the rope's middle (origin =
-        the rope's middle on the ground): NA 0.60 x 0.30 black CLOSED on safety orange, EU 0.40 x 0.40 black X; both faces.
-    SkiSlowBannerC   A-frame sandwich board 1.20 x 1.00, 15 deg lean, hinge rod and two spreaders; black SLOW on both faces.
-    SkiMergeSignC   0.60 m warning-yellow diamond on the T7 post (center 2.00 m), two lanes joining into one (symmetric).
-    SkiCautionCrossC   Two T7 edge-pole bodies (56 mm) crossed at 25 deg, fixed orange (no color rows), black tape at the cross.
+THE A2 SET (T355 art round A2, generation C, fix round 2026-12-06 after the Fable critique; names and sizes are
+TrailSignRules.Derived.cs's art contract, the fix round's changes are listed for T355b in docs/research/1.1/A2-SIGNS-REPORT.md;
+orange = what patrol sets out (rope, pennants, CLOSED, SLOW), yellow = a permanent warning on a post (MERGE); black print INK;
+the scene shots live in junction_signs.py --a2-shots)
+    SkiTrailheadSignC   Trailhead header: the T7 pipe post (to 2.90 m) with a charcoal 1.20 x 0.50 header at 2.50 m (face z
+        0.031, so the code's z 0.035 parts sit 4 mm proud): a 4 mm plate socket (0.41) at x 0.29 for the 0.40 SkiTrailheadPlate*
+        (NA shape or EU disc) and a white number window 0.50 x 0.36 at x -0.27 for the T5 black glyph digits. A complete sign
+        without Write Everywhere. Charcoal back with the resort mark between the rails.
+    SkiTrailheadNameStripC   The WE name board: charcoal 1.20 x 0.24 at 2.10 m with a white keyline, its own rail and clamp on
+        the header's post (same origin). The code stands it only with WE names (layout SkiTrailheadNameStrip.wedefault.xml).
+    SkiClosureRope12C / 20C / 30C   Bamboo poles (34 mm, 1.20 m +-5 cm, sunk 0.60 m, leaning up to 2.5 deg, painted orange
+        tops) at x = +-6 / 10 / 15 and inside, an ODD number of bays (3, 5, 5) so no pole stands at the middle; a 28 mm orange
+        rope sagging 0.12 m in every bay (the middle at 0.98 m for all three); double-sided orange pennants every 0.60 m, none
+        within 0.52 m of the middle.
+    SkiClosedPlateC   0.90 x 0.45 black CLOSED on safety orange, 4 mm aluminum, two galvanized hooks over the rope's middle
+        (origin = the rope's middle on the ground); both faces.
+    SkiClosedPlateEuC   0.50 m prohibition disc on the same hooks: white, red ring, red bar top-left to bottom-right; both faces.
+    SkiSlowBannerC   A-frame sandwich board 1.20 x 1.00, 15 deg lean, panels on 0.20 m into the snow, hinge rod and two
+        spreaders; black SLOW on both faces.
+    SkiMergeSignC   0.60 m warning-yellow diamond on the T7 post (center 2.00 m), two straight lanes joining into one.
+    SkiCautionCrossC   Two T7 edge-pole bodies (56 mm) crossed at 25 deg, on to 0.40 m below the origin, fixed orange (no
+        color rows), black tape at the cross.
 
 FACING
     The readable faces point to Blender -Y = prefab +Z. TrailSignSystem turns a sign with quaternion.RotateY(YawOf(-dir)),
@@ -90,8 +98,8 @@ SCALE_START = 2.5          # the packer tries this common px/m scale first, then
 SEED = 20261204
 CAPS = {"board": 120, "disc": 170, "pole": 32}   # disc 160 -> 170 in-round (20 rim segments, under 5 % over)
 # 1.1 T355 A2 (letter C): this round's own caps (no prior owner cap), set from the first build with headroom under 10 %
-CAPS.update({"trailhead": 190, "rope12": 200, "rope20": 300, "rope30": 400, "hangplate": 40, "aframe": 80,
-             "diamond": 120, "cross": 60})
+CAPS.update({"trailhead": 120, "rope12": 200, "rope20": 300, "rope30": 400, "hangplate": 40, "aframe": 80,
+             "diamond": 120, "cross": 60, "namestrip": 60, "hangdisc": 100})   # fix round: the split strip, the EU disc
 BACK_PRINT = True          # NA board back carries the face print (white, frame, symbol); False = plain charcoal back
 
 
@@ -445,10 +453,13 @@ def build_pole(spec):
 # --------------------------------------------------------------------------------------
 
 A2_LETTER = "C"            # the trail sign family's next letter (B = the shipped-to-1.1 T7 set)
-SIGN_ORANGE = ORANGE_TOP   # ONE safety orange for every A2 orange: pole tops, pennants, CLOSED, SLOW, the sash, the EU X
-SIGN_YELLOW = ((1.00, 0.78, 0.02), 0.0, 0.55)   # warning yellow (merge diamond): road warning-sign practice
+SIGN_ORANGE = ORANGE_TOP   # ONE safety orange for everything patrol SETS OUT and moves: rope, pennants, CLOSED, SLOW, sash
+# Palette rule (fix round, critique call 3): orange = set out by patrol, yellow = a permanent warning on a post (MERGE).
+# Vanilla CS2 ships no road warning sign (Game/*.cok searched 2026-12-06: no warning-sign prefab or texture), so the tone follows
+# the road warning yellow of MUTCD practice, a saturated sRGB (252, 204, 0) [U]: v1's (255, 199, 5) went ochre under AgX.
+SIGN_YELLOW = ((0.99, 0.80, 0.00), 0.0, 0.55)
+SIGN_RED = ((0.80, 0.05, 0.05), 0.0, 0.55)      # prohibition red (EU closed disc): ring and bar, road practice [U]
 INK = ((0.035, 0.035, 0.04), 0.0, 0.45)          # black print on orange / yellow sheeting
-T3_FIELD = ((0.851, 0.851, 0.851), 0.0, 0.555)   # number_tiles T3 field: the printed window equals the Blank tile
 BAMBOO = ((0.76, 0.64, 0.40), 0.0, 0.42)         # natural bamboo cane (closure rope poles)
 BAMBOO_NODE = ((0.53, 0.42, 0.24), 0.0, 0.36)
 BAMBOO_END = ((0.86, 0.78, 0.58), 0.0, 0.30)
@@ -456,41 +467,50 @@ ROPE_MAT = ((0.98, 0.52, 0.08), 0.0, 0.30)       # orange polypropylene rope
 NA_POLE_PAINT = ((1.00, 0.42, 0.15), 0.0, 0.55)  # NA_POLE_ROW painted in BaseColor: the cross has no color rows (Variation -1)
 TAPE = ((0.05, 0.05, 0.055), 0.0, 0.40)          # black tape lashing at the cross
 
-# Trailhead. Game-frame numbers from TrailSignRules: TrailheadPlate (0.22, 2.05, 0.035), TrailheadWindow (-0.20, 2.05, 0.035),
-# T3 window 0.30 x 0.248. The board face sits at z 0.031 so the T3 tiles (placed AT z 0.035) stand 4 mm proud of it, as on
-# the towers (number_tiles.TILE_DEPTH_M); a 4 mm plate socket brings the plate's back to z 0.035. No code change needed.
-TH = dict(W=0.80, H=0.40, ZC=2.05, FACE_Z=0.031, T=0.012, STRIP_H=0.20, STRIP_ZC=1.715, TOP=2.40, RAIL_DZ=0.12, RAIL_Y=0.018,
-          PLATE_GX=0.22, WIN_GX=-0.20, WIN_W=0.300, WIN_H=0.248, SOCKET=0.290, SOCKET_T=0.004, KEY=0.006, BAND=0.018,
-          MARK_H=0.24)
+# Trailhead (fix round, critique H1 / M1 / M2 / call 2). A 1.20 x 0.50 charcoal header at a 2.50 m center on a 2.90 m post:
+# a 0.41 socket for the 0.40 trailhead plate (junction_signs SkiTrailheadPlate*) on the reader's left and a white number
+# window on the right, for the T5 black glyph digits (number_tiles GLYPH_CLASSES "T5": ink-only meshes, so no tile edge and no
+# two-tone field). Game frame: TrailheadPlate (0.29, 2.50, 0.035), TrailheadWindow (-0.27, 2.50, 0.035), T5 cell 0.16.
+# The face sits at game z 0.031: the plate's back (4 mm socket) and the digit origin (glyph 1 mm off the face) at z 0.035.
+# The WE name moved to its own mesh, SkiTrailheadNameStrip (same origin and rotation, the code stands it only with WE names):
+# without Write Everywhere the header alone is the whole sign.
+TH = dict(W=1.20, H=0.50, ZC=2.50, FACE_Z=0.031, T=0.014, TOP=2.90, RAIL_DZ=0.15, RAIL_Y=0.018,
+          PLATE_GX=0.29, WIN_GX=-0.27, WIN_W=0.50, WIN_H=0.36, SOCKET=0.41, SOCKET_T=0.004, BAND=0.025,
+          MARK_H=0.18, MARK_S=0.36, STRIP_H=0.24, STRIP_ZC=2.10)
 
 # Closure rope sets. End poles at x = +-span / 2 (the code's RopePoleOutM sits them 0.5 m outside the walls). Inner bamboo poles
 # split the span into an ODD number of bays <= 6 m, so no pole stands under the plate at the middle. Sag 0.12 m in every bay:
-# the rope's middle is at ROPE_MID for all three classes, where the CLOSED plate hangs.
+# the rope's middle is at ROPE_MID for all three classes, where the CLOSED plate hangs. Fix round: poles sunk 0.60 m (M7) and
+# set by hand (L6): each leans up to 2.5 deg about its rope point (end poles across the rope only) and its top varies +-5 cm.
 ROPE_BAYS = {12: 3, 20: 5, 30: 5}
-BAMBOO_R, BAMBOO_N, BAMBOO_TOP, BAMBOO_SINK = 0.017, 6, 1.20, 0.35
+BAMBOO_R, BAMBOO_N, BAMBOO_TOP, BAMBOO_SINK = 0.017, 6, 1.20, 0.60
 BAMBOO_CAP = 0.92                    # painted safety-orange pole tops from here up (closure-pole practice; reads at distance)
+BAMBOO_LEAN, BAMBOO_DTOP = 2.5, 0.05
 ROPE_R, ROPE_N, ROPE_Z, ROPE_SAG = 0.014, 3, 1.10, 0.12   # 28 mm: a heavy closure rope (critique: 20 mm vanished at 30 m)
 ROPE_MID = ROPE_Z - ROPE_SAG
-PENNANT = dict(w=0.18, h=0.24, pitch=0.60, clear=0.30, mid=0.36)   # mid: no pennant within this of x = 0 (the plate's place)
-HANG = dict(T=0.004, gap=0.045, hook_dx=0.08, hook=(0.006, 0.004))
-AFRAME = dict(W=1.20, H=1.00, lean=15.0, T=0.016, sink=0.04, hinge_r=0.016, spread_z=0.42, band=(0.030, 0.055))
+PENNANT = dict(w=0.18, h=0.24, pitch=0.60, clear=0.30, mid=0.52)   # mid: no pennant within this of x = 0 (the plate's place)
+HANG = dict(T=0.004, gap=0.045, hook_dx=0.10, hook=(0.006, 0.004))
+AFRAME = dict(W=1.20, H=1.00, lean=15.0, T=0.016, sink=0.20, hinge_r=0.016, spread_z=0.42, band=(0.030, 0.055))
 DIAMOND = dict(side=0.60, ZC=2.00, T=0.008, top=2.30, rail_dz=0.13, band=(0.014, 0.034))
-CROSS = dict(lean=25.0, t_cross=1.25, sink=0.05, dy=0.029, tape=(1.21, 1.29))
+CROSS = dict(lean=25.0, t_cross=1.25, sink=0.05, ext_z=0.40, dy=0.029, tape=(1.21, 1.29))   # ext_z: poles run on to z -0.40
+EU_DISC = dict(D=0.50, N=16, ring=0.050, bar=0.025)   # prohibition disc: ring width, bar half width (bar = ring)
 
 ASSETS.update({
     "SkiTrailheadSign": dict(kind="trailhead", letter=A2_LETTER, tex=1024),
+    "SkiTrailheadNameStrip": dict(kind="namestrip", letter=A2_LETTER, hung=True),
     "SkiClosureRope12": dict(kind="rope", span=12.0, cap="rope12", letter=A2_LETTER, sink=BAMBOO_SINK),
     "SkiClosureRope20": dict(kind="rope", span=20.0, cap="rope20", letter=A2_LETTER, sink=BAMBOO_SINK),
     "SkiClosureRope30": dict(kind="rope", span=30.0, cap="rope30", letter=A2_LETTER, sink=BAMBOO_SINK),
-    "SkiClosedPlate": dict(kind="hangplate", W=0.60, H=0.30, print="na_closed", letter=A2_LETTER, hung=True),
-    "SkiClosedPlateEu": dict(kind="hangplate", W=0.40, H=0.40, print="eu_closed", letter=A2_LETTER, hung=True),
+    "SkiClosedPlate": dict(kind="hangplate", W=0.90, H=0.45, print="na_closed", letter=A2_LETTER, hung=True),
+    "SkiClosedPlateEu": dict(kind="hangdisc", W=EU_DISC["D"], H=EU_DISC["D"], print="eu_closed", letter=A2_LETTER, hung=True),
     "SkiSlowBanner": dict(kind="aframe", letter=A2_LETTER, sink=AFRAME["sink"]),
     "SkiMergeSign": dict(kind="diamond", letter=A2_LETTER),
-    "SkiCautionCross": dict(kind="cross", letter=A2_LETTER, sink=0.06),   # 0.05 foot + the tilted pole rim (min z -0.061)
+    "SkiCautionCross": dict(kind="cross", letter=A2_LETTER, sink=0.41),   # ext_z 0.40 + the tilted pole rim (min z -0.412)
 })
 A2_TRAIL = [k for k, v in ASSETS.items() if v.get("letter") == A2_LETTER]
 # The hand-placed trail sign anchor (T355-DESIGN 3.5) is an object prefab on the trailhead mesh: no mesh of its own.
-ANCHOR_OBJECTS = {"SkiSignAnchorPost": "SkiTrailheadSign"}
+# Fix round (critique call 8): SkiSignAnchorPost -> SkiSignAnchorTrail (it names the sign's job, as Direction and Board do).
+ANCHOR_OBJECTS = {"SkiSignAnchorTrail": "SkiTrailheadSign"}
 
 
 def face_auto(part, idx, isl, out, st):
@@ -545,36 +565,55 @@ def _std_box(B, part, key, lo, hi, mat, ppm, skip=(), override=None):
     box(part, lo, hi, lambda d: isl[d], skip=skip)
 
 
-def build_trailhead(spec):
-    """Header board (white: frame band, T3 number window, plate socket) + charcoal name strip (the WE name) on a T7 pipe post."""
-    B = Build()
+def _th_frame():
+    """Shared trailhead geometry: board front / back y, the post axis y (behind the rails), half width."""
     d = TH
-    hx = d["W"] / 2.0
     yf = -d["FACE_Z"]
     yb = yf + d["T"]
-    yp = yb + d["RAIL_Y"] + POST_APO          # post axis: behind the rails (origin = under the board's center, 2.7 cm ahead)
+    return yf, yb, yb + d["RAIL_Y"] + POST_APO, d["W"] / 2.0
+
+
+def _th_rail(B, k, z, yb, yp, hx):
+    _std_box(B, B.part(f"rail_{k}"), f"rail{k}", (-(hx - 0.05), yb, z - RAIL_H / 2), (hx - 0.05, yp - POST_APO, z + RAIL_H / 2),
+             "alu", 350, skip=("-y",))
+    clamp = B.part(f"clamp_{k}")
+    cylinder(clamp, (0, yp, 0), (0, 0, 1), CLAMP_R, z - CLAMP_H / 2, z + CLAMP_H / 2, CLAMP_N, B.isl(f"clamp{k}", "galv", 350),
+             cap_top=B.isl(f"clamp{k}_top", "galv", 350, (0, 0, 1)), cap_bot=B.isl(f"clamp{k}_bot", "galv", 350, (0, 0, -1)))
+
+
+def build_trailhead(spec):
+    """Charcoal header board (white number window, 0.41 plate socket, frame keyline) on a T7 pipe post: a complete sign alone."""
+    B = Build()
+    d = TH
+    yf, yb, yp, hx = _th_frame()
     z0, z1 = d["ZC"] - d["H"] / 2.0, d["ZC"] + d["H"] / 2.0
-    face = B.isl("face", "th_face", 700, (0, -1, 0))
+    face = B.isl("face", "th_face", 600, (0, -1, 0))
     face.pc = (0.0, d["ZC"])
-    back = B.isl("back", "th_back", 300, (0, 1, 0))
+    back = B.isl("back", "th_back", 250, (0, 1, 0))
     back.pc = (0.0, d["ZC"])
     _std_box(B, B.part("header"), "hedge", (-hx, yf, z0), (hx, yb, z1), "charcoal", 400, override={"-y": face, "+y": back})
-    s0, s1 = d["STRIP_ZC"] - d["STRIP_H"] / 2.0, d["STRIP_ZC"] + d["STRIP_H"] / 2.0
-    sface = B.isl("strip", "th_strip", 300, (0, -1, 0))
-    sface.pc = (0.0, d["STRIP_ZC"])
-    _std_box(B, B.part("strip"), "sedge", (-hx, yf, s0), (hx, yb, s1), "charcoal", 300, override={"-y": sface})
     px, hs = -d["PLATE_GX"], d["SOCKET"] / 2.0
     _std_box(B, B.part("socket"), "socket", (px - hs, yf - d["SOCKET_T"], d["ZC"] - hs), (px + hs, yf, d["ZC"] + hs),
              "charcoal", 400, skip=("+y",))
     post = B.part("post")
-    cylinder(post, (0, yp, 0), (0, 0, 1), POST_R, 0.0, d["TOP"], POST_N, B.isl("post", "galv", 220),
+    cylinder(post, (0, yp, 0), (0, 0, 1), POST_R, 0.0, d["TOP"], POST_N, B.isl("post", "galv", 200),
              cap_top=B.isl("post_cap", "plastic", 300, (0, 0, 1)))
-    for k, z in enumerate((d["ZC"] - d["RAIL_DZ"], d["ZC"] + d["RAIL_DZ"], d["STRIP_ZC"])):
-        _std_box(B, B.part(f"rail_{k}"), f"rail{k}", (-(hx - 0.04), yb, z - RAIL_H / 2), (hx - 0.04, yp - POST_APO, z + RAIL_H / 2),
-                 "alu", 350, skip=("-y",))
-        clamp = B.part(f"clamp_{k}")
-        cylinder(clamp, (0, yp, 0), (0, 0, 1), CLAMP_R, z - CLAMP_H / 2, z + CLAMP_H / 2, CLAMP_N, B.isl(f"clamp{k}", "galv", 350),
-                 cap_top=B.isl(f"clamp{k}_top", "galv", 350, (0, 0, 1)), cap_bot=B.isl(f"clamp{k}_bot", "galv", 350, (0, 0, -1)))
+    for k, z in enumerate((d["ZC"] - d["RAIL_DZ"], d["ZC"] + d["RAIL_DZ"])):
+        _th_rail(B, k, z, yb, yp, hx)
+    return B
+
+
+def build_namestrip(spec):
+    """SkiTrailheadNameStrip: the WE name board under the header, same origin as SkiTrailheadSign (it clamps to that post at
+    STRIP_ZC with its own rail). The code stands it only when Write Everywhere names are on."""
+    B = Build()
+    d = TH
+    yf, yb, yp, hx = _th_frame()
+    s0, s1 = d["STRIP_ZC"] - d["STRIP_H"] / 2.0, d["STRIP_ZC"] + d["STRIP_H"] / 2.0
+    sface = B.isl("face", "th_strip", 300, (0, -1, 0))
+    sface.pc = (0.0, d["STRIP_ZC"])
+    _std_box(B, B.part("strip"), "sedge", (-hx, yf, s0), (hx, yb, s1), "charcoal", 300, override={"-y": sface})
+    _th_rail(B, 0, d["STRIP_ZC"], yb, yp, hx)
     return B
 
 
@@ -624,13 +663,19 @@ def build_rope(spec):
     bays, L, xs = rope_layout(span)
     side = B.isl("bamboo", "bamboo", 300)                  # every pole shares these texels (identical (s, q))
     cap = B.isl("bamboo_end", "bamboo_end", 600)
+    rng = np.random.default_rng(SEED + int(span))
     for k, x in enumerate(xs):
         p = B.part(f"pole_{k}")
-        cylinder(p, (x, 0, 0), (0, 0, 1), BAMBOO_R, -BAMBOO_SINK, BAMBOO_TOP, BAMBOO_N, side)
-        ph = math.pi / BAMBOO_N
-        ring = [p.v((x + BAMBOO_R * math.cos(ph + 2 * math.pi * i / BAMBOO_N), BAMBOO_R * math.sin(ph + 2 * math.pi * i / BAMBOO_N),
-                     BAMBOO_TOP)) for i in range(BAMBOO_N)]
-        face_out(p, ring, cap, (0, 0, 1), lambda v, x=x: (v[0] - x, v[1]))
+        end = k in (0, len(xs) - 1)
+        lx = 0.0 if end else math.radians(rng.uniform(-BAMBOO_LEAN, BAMBOO_LEAN))   # end poles lean across the rope only
+        ly = math.radians(rng.uniform(-BAMBOO_LEAN, BAMBOO_LEAN))
+        a = V((math.sin(lx), math.sin(ly), 1.0)).normalized()
+        top = BAMBOO_TOP + rng.uniform(-BAMBOO_DTOP, BAMBOO_DTOP)
+        c = V((x, 0.0, ROPE_Z)) - a * (ROPE_Z / a.z)      # the axis passes through the rope point (x, 0, ROPE_Z)
+        _b, ring = cylinder(p, c, a, BAMBOO_R, -BAMBOO_SINK / a.z, top / a.z, BAMBOO_N, side)
+        tc = c + a * (top / a.z)
+        e1, e2 = _basis(a)
+        face_out(p, ring, cap, tuple(a), lambda v, tc=tc, e1=e1, e2=e2: ((V(v) - tc).dot(e1), (V(v) - tc).dot(e2)))
     rope = B.part("rope")
     risl = B.isl("rope", "rope", 160)                     # every half bay shares it
     nh = max(2, int(math.ceil(L / 2.0 / 1.0)))
@@ -676,6 +721,38 @@ def build_hangplate(spec):
     for k, sx in enumerate((-1, 1)):
         x = sx * (W / 2 - HANG["hook_dx"])
         _std_box(B, B.part(f"hook_{k}"), f"hook{k}", (x - hx, -hy, top - 0.03), (x + hx, hy, ROPE_MID + 0.004 + ROPE_R), "galv", 300)
+    return B
+
+
+def build_hangdisc(spec):
+    """EU closed plate (fix round, critique H2): a white prohibition disc, red ring and red diagonal bar, hung from the rope's
+    middle by two hooks; the print on both faces."""
+    B = Build()
+    D, n, t = spec["W"], EU_DISC["N"], HANG["T"]
+    R = D / 2.0
+    top = ROPE_MID - HANG["gap"]
+    zc = top - R
+    face = B.isl("face", spec["print"], 600, (0, -1, 0))
+    face.pc = (0.0, zc)
+    p = B.part("disc")
+    ph = math.pi / 2.0                                         # a vertex at the top: the rim is flat-free under the hooks
+    pts = [(R * math.cos(ph + 2 * math.pi * i / n), zc + R * math.sin(ph + 2 * math.pi * i / n)) for i in range(n)]
+    F = [p.v((x, -t / 2, z)) for x, z in pts]
+    Bk = [p.v((x, t / 2, z)) for x, z in pts]
+    face_out(p, F, face, (0, -1, 0), lambda v: (v[0], v[2]))
+    face_out(p, Bk, face, (0, 1, 0), lambda v: (-v[0], v[2]))        # back print: s = -x = the downhill reader's right
+    rim = B.isl("rim", "rim", 300)
+    arc = 2.0 * R * math.sin(math.pi / n)
+    for i in range(n):
+        j = (i + 1) % n
+        mid = ph + 2 * math.pi * (i + 0.5) / n
+        out = (math.cos(mid), 0.0, math.sin(mid))
+        face_auto(p, (F[i], F[j], Bk[j], Bk[i]), rim, out, [(i * arc, 0.0), ((i + 1) * arc, 0.0), ((i + 1) * arc, t), (i * arc, t)])
+    hx, hy = HANG["hook"]
+    for k, sx in enumerate((-1, 1)):
+        x = sx * HANG["hook_dx"]
+        zr = zc + math.sqrt(R * R - x * x)
+        _std_box(B, B.part(f"hook_{k}"), f"hook{k}", (x - hx, -hy, zr - 0.03), (x + hx, hy, ROPE_MID + 0.004 + ROPE_R), "galv", 300)
     return B
 
 
@@ -758,15 +835,17 @@ def build_cross(spec):
     body = B.isl("body", "cross_pole", 260)
     tip = B.isl("tip", "orange", 300)
     a = d["t_cross"] * math.sin(th)
+    ext = (d["ext_z"] - d["sink"]) / math.cos(th)          # M6: the poles run on below the snow (a cross slope)
     for k, (sx, y) in enumerate(((1, -d["dy"]), (-1, d["dy"]))):
         p = B.part(f"pole_{k}")
-        cylinder(p, (-sx * a, y, -d["sink"]), (sx * math.sin(th), 0.0, math.cos(th)), POLE_R, 0.0, POLE_BODY, POLE_N, body,
+        cylinder(p, (-sx * a, y, -d["sink"]), (sx * math.sin(th), 0.0, math.cos(th)), POLE_R, -ext, POLE_BODY, POLE_N, body,
                  tip=(POLE_TIP, tip))
     return B
 
 
 BUILDERS = {"board": build_board, "disc": build_disc, "pole": build_pole, "trailhead": build_trailhead, "rope": build_rope,
-            "hangplate": build_hangplate, "aframe": build_aframe, "diamond": build_diamond, "cross": build_cross}
+            "hangplate": build_hangplate, "hangdisc": build_hangdisc, "namestrip": build_namestrip, "aframe": build_aframe,
+            "diamond": build_diamond, "cross": build_cross}
 
 # --------------------------------------------------------------------------------------
 # Packing + UVs
@@ -1036,23 +1115,17 @@ def _band_cov(edge, a, b, k):
     return np.clip(_cov(a - edge, k) - _cov(b - edge, k), 0.0, 1.0)
 
 
-def _bezier(p0, p1, p2, n=6):
-    return [((1 - t) ** 2 * p0[0] + 2 * (1 - t) * t * p1[0] + t * t * p2[0],
-             (1 - t) ** 2 * p0[1] + 2 * (1 - t) * t * p1[1] + t * t * p2[1]) for t in np.linspace(0.0, 1.0, n)]
-
-
 MERGE_STROKE = 0.024    # half width of the merge pictogram's strokes (48 mm on a 0.60 m diamond)
 
 
 def sd_merge(x, z):
-    """Merge pictogram (diamond-center meters): two lanes from the lower corners curve into one, which runs on up to an arrow.
+    """Merge pictogram (diamond-center meters): two straight lanes from the lower corners join one, which runs on up to an arrow.
     Symmetric on purpose: one prefab serves a trail joining from either side."""
     r = MERGE_STROKE
     parts = [sd_bar(x, z, (0.0, -0.035), (0.0, 0.17), r),
              sd_poly(x, z, [(0.0, 0.285), (-0.085, 0.15), (0.085, 0.15)])]
     for sx in (-1.0, 1.0):
-        pts = _bezier((sx * 0.155, -0.215), (sx * 0.155, -0.085), (0.0, -0.035))
-        parts += [sd_seg(x, z, a, b, r) for a, b in zip(pts[:-1], pts[1:])]
+        parts.append(sd_seg(x, z, (sx * 0.155, -0.215), (0.0, -0.035), r))   # L5: straight legs (an inverted Y), no arch
     return np.minimum.reduce(parts)
 
 
@@ -1140,21 +1213,21 @@ def paint_a2(spec, isl, S, Q, k, P):
     x, z = S - pc[0], Q - pc[1]
     if m == "th_face":
         d = TH
-        P.solid(SHEETING)
-        edge = np.minimum(d["W"] / 2.0 - np.abs(x), d["H"] / 2.0 - np.abs(z))
-        P.over(_cov(edge - d["BAND"], k), CHARCOAL)
-        win = sd_rect(x - (-d["WIN_GX"]), z, d["WIN_W"] / 2.0, d["WIN_H"] / 2.0)
-        P.over(_cov(win - d["KEY"], k), CHARCOAL)                  # a keyline round the window: it reads as a number field
-        P.over(_cov(win, k), T3_FIELD)
-        for bz in (-d["RAIL_DZ"], d["RAIL_DZ"]):
-            P.bolt(x, z, 0.0, bz, k)
-    elif m == "th_back":
         P.solid(CHARCOAL)
-        P.over(mark_cov(x, z, 0.0, 0.0, TH["MARK_H"], k), SHEETING)
+        edge = np.minimum(d["W"] / 2.0 - np.abs(x), d["H"] / 2.0 - np.abs(z))
+        P.over(_band_cov(edge, 0.014, 0.020, k), SHEETING)            # the keyline of the name strip and the blades
+        win = sd_rect(x - (-d["WIN_GX"]), z, d["WIN_W"] / 2.0 - 0.02, d["WIN_H"] / 2.0 - 0.02) - 0.02
+        P.over(_cov(win, k), SHEETING)                                # the white number field: T5 black glyphs stand on it
+        gx = 0.5 * ((-d["PLATE_GX"] + d["SOCKET"] / 2.0) + (-d["WIN_GX"] - d["WIN_W"] / 2.0))
+        for bz in (-d["RAIL_DZ"], d["RAIL_DZ"]):
+            P.bolt(x, z, gx, bz, k)
+    elif m == "th_back":
+        P.solid(CHARCOAL)                                             # L1: the mark sits between the rails, clear of the post
+        P.over(mark_cov(x, z, TH["MARK_S"], 0.0, TH["MARK_H"], k), SHEETING)
     elif m == "th_strip":
         P.solid(CHARCOAL)
         edge = np.minimum(TH["W"] / 2.0 - np.abs(x), TH["STRIP_H"] / 2.0 - np.abs(z))
-        P.over(_band_cov(edge, 0.012, 0.018, k), SHEETING)          # a thin keyline: a finished name board with or without WE
+        P.over(_band_cov(edge, 0.014, 0.020, k), SHEETING)          # the header keyline: a finished name board
     elif m == "bamboo":
         P.solid(BAMBOO)
         pitch = 0.31
@@ -1179,16 +1252,16 @@ def paint_a2(spec, isl, S, Q, k, P):
         W, H = spec["W"], spec["H"]
         P.solid(SIGN_ORANGE)
         edge = np.minimum(W / 2.0 - np.abs(x), H / 2.0 - np.abs(z))
-        P.over(_band_cov(edge, 0.010, 0.022, k), INK)
-        P.over(text_cov(x, z, "CLOSED", 0.15, W - 0.11, k=k), INK)
+        P.over(_band_cov(edge, 0.014, 0.032, k), INK)
+        P.over(text_cov(x, z, "CLOSED", 0.22, W - 0.16, k=k), INK)
     elif m == "eu_closed":
-        W, H = spec["W"], spec["H"]
-        P.solid(SIGN_ORANGE)
-        edge = np.minimum(W / 2.0 - np.abs(x), H / 2.0 - np.abs(z))
-        P.over(_band_cov(edge, 0.010, 0.022, k), INK)
-        a = W / 2.0 - 0.085
-        cross = np.minimum(sd_seg(x, z, (-a, -a), (a, a), 0.034), sd_seg(x, z, (-a, a), (a, -a), 0.034))
-        P.over(_cov(cross, k), INK)
+        R = spec["W"] / 2.0
+        n = EU_DISC["N"]
+        rin = R * math.cos(math.pi / n) - EU_DISC["ring"]            # the ring's inner edge (the 16-gon's flats lie inside R)
+        rho = np.hypot(x, z)
+        P.solid(SHEETING)
+        bar = np.maximum(sd_bar(x, z, (-rin, rin), (rin, -rin), EU_DISC["bar"]), rho - rin)   # top-left to bottom-right
+        P.over(np.maximum(_cov(rin - rho, k), _cov(bar, k)), SIGN_RED)
     elif m == "slow_face":
         W = AFRAME["W"]
         L = AFRAME["H"] / math.cos(math.radians(AFRAME["lean"]))
@@ -1277,27 +1350,36 @@ def a2_contract(prefab, co):
     kind = spec["kind"]
     f = []
     x, y, z = co[:, 0], co[:, 1], co[:, 2]
+    d = TH
     if kind == "trailhead":
-        d = TH
         if abs(y.min() + d["FACE_Z"] + d["SOCKET_T"]) > 1e-5:
             f.append(f"plate socket front y {y.min():.4f} != -(FACE_Z + SOCKET_T) (the plate's back at game z 0.035)")
         if abs(z.max() - d["TOP"]) > 1e-5:
             f.append(f"post top {z.max():.3f} != {d['TOP']}")
         if not (d["ZC"] + d["H"] / 2 <= d["TOP"] + 1e-6):
             f.append("the board rises above the post")
-        hx = d["W"] / 2
-        if abs(-d["WIN_GX"]) + d["WIN_W"] / 2 > hx - d["BAND"] - d["KEY"] or abs(d["PLATE_GX"]) + d["SOCKET"] / 2 > hx - 0.005:
-            f.append("the number window or the plate socket runs off the board")
+        hx = d["W"] / 2 - d["BAND"]
+        if abs(d["WIN_GX"]) + d["WIN_W"] / 2 > hx or abs(d["PLATE_GX"]) + d["SOCKET"] / 2 > hx:
+            f.append("the number window or the plate socket runs into the keyline")
+        if -d["WIN_GX"] - d["WIN_W"] / 2 <= -d["PLATE_GX"] + d["SOCKET"] / 2 + 0.05:
+            f.append("the plate socket and the number window are closer than 5 cm")
+    elif kind == "namestrip":
+        if abs(z.max() - (d["STRIP_ZC"] + d["STRIP_H"] / 2)) > 1e-5 or z.max() > d["ZC"] - d["H"] / 2 - 0.02:
+            f.append(f"strip top {z.max():.3f}: not 2 cm or more under the header")
+        if abs(y.min() + d["FACE_Z"]) > 1e-5:
+            f.append(f"strip face y {y.min():.4f} != -FACE_Z (the header's face plane)")
     elif kind == "rope":
         span = spec["span"]
         if not (0.0 < x.max() - span / 2 <= BAMBOO_R + 1e-6 and 0.0 < -span / 2 - x.min() <= BAMBOO_R + 1e-6):
             f.append(f"end poles {x.min():.3f} / {x.max():.3f} not at +-{span / 2}")
         if abs(rope_z(0.0, span) - ROPE_MID) > 1e-6:
             f.append("the rope's middle is not at ROPE_MID (a pole stands under the plate)")
-    elif kind == "hangplate":
+    elif kind in ("hangplate", "hangdisc"):
         top = z.max()
         if abs(top - (ROPE_MID + 0.004 + ROPE_R)) > 1e-5:
             f.append(f"hooks end at {top:.4f}, not over the rope's middle")
+        if spec["W"] / 2 + 0.04 > PENNANT["mid"]:
+            f.append("a pennant would hang in front of the plate (PENNANT mid)")
     elif kind == "aframe":
         if abs(z.max() - (AFRAME["H"] + AFRAME["hinge_r"] - 0.012)) > 0.01:
             f.append(f"A-frame top {z.max():.3f} != H")
@@ -1308,34 +1390,44 @@ def code_contract(prefab):
     """Game-frame facts the code mod reads (TrailSignRules.Derived.cs), for the manifest."""
     spec = ASSETS[prefab]
     kind = spec["kind"]
+    d = TH
     if kind == "trailhead":
-        d = TH
-        return {"origin": "post foot on the ground (the post axis 2.7 cm behind it)", "board_m": [d["W"], d["H"]],
-                "board_center_y": d["ZC"], "face_z": d["FACE_Z"],
-                "plate_origin_game": [d["PLATE_GX"], d["ZC"], round(d["FACE_Z"] + d["SOCKET_T"], 4)],
+        return {"origin": "post foot on the ground (the post axis 2.9 cm behind it)", "header_m": [d["W"], d["H"]],
+                "header_center_y": d["ZC"], "face_z": d["FACE_Z"], "post_top_m": d["TOP"],
+                "plate_origin_game": [d["PLATE_GX"], d["ZC"], round(d["FACE_Z"] + d["SOCKET_T"], 4)], "plate_socket_m": d["SOCKET"],
+                "plate_prefabs": "SkiTrailheadPlateCircle / Square / Diamond / Double / Disc (0.40 m, junction_signs.py)",
                 "number_window_game": [d["WIN_GX"], d["ZC"], round(d["FACE_Z"] + d["SOCKET_T"], 4)],
-                "number_window_m": [d["WIN_W"], d["WIN_H"]], "tiles": "SkiNumTileT3* (Blank behind 1-2 digits), 4 mm proud of the face",
-                "name_strip_center_y": d["STRIP_ZC"], "name_strip_m": [d["W"], d["STRIP_H"]],
-                "we_layout": "SkiTrailheadSign.wedefault.xml (formula TrailheadName, BladeGroup)",
+                "number_window_m": [d["WIN_W"], d["WIN_H"]],
+                "digits": "SkiNumTileT5N0..N9 (black glyph meshes, no Blank), cell 0.16 m, Digits(n, \"T5\", blank: false)",
+                "name_strip": "SkiTrailheadNameStrip at the same origin, only with WE names",
                 "anchor_object_prefabs": sorted(a for a, m in ANCHOR_OBJECTS.items() if m == prefab)}
+    if kind == "namestrip":
+        return {"origin": "the trailhead's post foot (same position and rotation as SkiTrailheadSign)", "strip_m": [d["W"], d["STRIP_H"]],
+                "strip_center_y": d["STRIP_ZC"], "face_z": d["FACE_Z"],
+                "we_layout": "SkiTrailheadNameStrip.wedefault.xml (formula TrailheadName, BladeGroup)",
+                "stand_rule": "only when Write Everywhere is loaded and the trail has a name; the header alone is the vanilla sign"}
     if kind == "rope":
         bays, L, xs = rope_layout(spec["span"])
         return {"origin": "the rope's middle on the ground", "span_m": spec["span"], "end_poles_x": [-spec["span"] / 2, spec["span"] / 2],
-                "inner_poles_x": [round(v, 3) for v in xs[1:-1]], "bays": bays, "pole_top_m": BAMBOO_TOP,
-                "poles_sink_m": BAMBOO_SINK, "rope_at_poles_m": ROPE_Z, "rope_middle_m": ROPE_MID,
+                "inner_poles_x": [round(v, 3) for v in xs[1:-1]], "bays": bays, "pole_top_m": [BAMBOO_TOP - BAMBOO_DTOP, BAMBOO_TOP + BAMBOO_DTOP],
+                "poles_sink_m": BAMBOO_SINK, "pole_lean_deg_max": BAMBOO_LEAN, "rope_at_poles_m": ROPE_Z, "rope_middle_m": ROPE_MID,
                 "plate": "SkiClosedPlate (NA) / SkiClosedPlateEu at the same origin hang from the rope's middle"}
     if kind == "hangplate":
-        return {"origin": "the rope's middle on the ground (= the rope set's origin, unrolled)", "size_m": [spec["W"], spec["H"]],
+        return {"origin": "the rope's middle on the ground (= the rope set's origin)", "size_m": [spec["W"], spec["H"]],
                 "top_m": round(ROPE_MID - HANG["gap"], 4), "hooks_to_m": round(ROPE_MID + ROPE_R, 4), "print": "both faces"}
+    if kind == "hangdisc":
+        return {"origin": "the rope's middle on the ground (= the rope set's origin)", "diameter_m": spec["W"],
+                "top_m": round(ROPE_MID - HANG["gap"], 4), "hooks_to_m": round(ROPE_MID + ROPE_R, 4),
+                "print": "white disc, red ring, red bar top-left to bottom-right (prohibition), both faces"}
     if kind == "aframe":
-        return {"origin": "footprint center on the ground", "size_m": [AFRAME["W"], AFRAME["H"]],
+        return {"origin": "footprint center on the ground", "size_m": [AFRAME["W"], AFRAME["H"]], "panels_below_origin_m": AFRAME["sink"],
                 "footprint_depth_m": round(2 * AFRAME["H"] * math.tan(math.radians(AFRAME["lean"])), 3), "print": "SLOW, both faces"}
     if kind == "diamond":
         return {"origin": "post foot", "diamond_side_m": DIAMOND["side"], "center_y": DIAMOND["ZC"],
-                "pictogram": "two lanes merging into one (symmetric: either joining side)"}
+                "pictogram": "two straight lanes merging into one (symmetric: either joining side)"}
     if kind == "cross":
         return {"origin": "between the feet on the ground", "height_m": round(-CROSS["sink"] + POLE_TIP * math.cos(math.radians(CROSS["lean"])), 3),
-                "mesh": "two SkiTrailPole bodies (radius, length, bands), crossed at 25 deg"}
+                "poles_below_origin_m": CROSS["ext_z"], "mesh": "two SkiTrailPole bodies (radius, length, bands), crossed at 25 deg"}
     return None
 
 

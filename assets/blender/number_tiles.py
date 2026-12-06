@@ -74,10 +74,18 @@ CLASSES = {
 # glyph_y: the glyph plane sits 3 mm BEHIND the tile origin (Blender +Y), 1 mm off the disc face
 # (the code puts the origin 4 mm in front of the face, the tower-tile depth). res / offset: a coarse Bfont outline (resolution_u 4)
 # with a 0.02 em offset (a slightly heavier stroke that holds at distance) keeps every glyph under tri_cap.
+# Fix round (critique H4 / L2): the glyph "1" carries a flag (one quad, FLAG_ONE) so trail 1 is not a tick mark and 11 not
+# "||"; the outline resolution is 6 (4 showed polygon corners on the 2 and the 8 up close); tri_cap 120 covers both.
+# T5 = the trailhead digits (TrailSignRules TrailheadWindow (-0.27, 2.50, 0.035), cell 0.16): BLACK glyphs on the trailhead's
+# white number window (trail_signs.py TH WIN_W x WIN_H = 0.50 x 0.36). Ink meshes, not field tiles: no Blank, so no tile edge and
+# no two-tone field (critique M2), and the code centers 1-3 digits by its cell pitch. The shipped T3 tower tiles stay untouched.
 GLYPH_CLASSES = {
-    "T4": dict(win_w=0.270, win_h=0.130, cap_max=0.115, ink=0.851, metal=0.0, smooth=0.555, res=4, offset=0.02, tri_cap=80,
+    "T4": dict(win_w=0.270, win_h=0.130, cap_max=0.115, ink=0.851, metal=0.0, smooth=0.555, res=6, offset=0.02, tri_cap=120,
                glyph_y=0.003, face_r=0.17, src="trail_signs.py SkiTrailSignDisc (class-color face r 0.17, white rim)"),
+    "T5": dict(win_w=0.480, win_h=0.300, cap_max=0.210, ink=0.039, metal=0.0, smooth=0.45, res=6, offset=0.02, tri_cap=120,
+               glyph_y=0.003, field=(0.50, 0.36), src="trail_signs.py SkiTrailheadSign (white 0.50 x 0.36 window, charcoal header)"),
 }
+FLAG_ONE = dict(dx=1.9, dy=0.95, t=1.0, into=0.5)   # the "1" flag in stem widths: reach left, drop, thickness, overlap into the stem
 GLYPH_ATLAS = 512                                       # the texture floor; one ink color, so any UV reads the same
 
 # The towers that each class numbers (prefab names). The TowerNumberPlates table of the code mod holds their measured plate
@@ -195,6 +203,23 @@ def _glyph_tris(body, res, offset):
 _GLYPH = {}
 
 
+def _flag_tris(tris):
+    """The flag of the "1" (em): a parallelogram from the stem's top-left down to the left, overlapping the stem a little (one
+    ink color, so the overlap does not show)."""
+    pts = np.array([p for t in tris for p in t])
+    ytop = float(pts[:, 1].max())
+    top = pts[pts[:, 1] > ytop - 1e-4]
+    x0 = float(top[:, 0].min())
+    w = float(top[:, 0].max()) - x0 if len(top) > 1 and np.ptp(top[:, 0]) > 1e-4 else 0.1
+    f = FLAG_ONE
+    a = (x0 + f["into"] * w, ytop)
+    reach = min(f["dx"] * w, x0 - 0.02)              # the flag ends inside the tabular advance box (the cell)
+    b = (x0 - reach, ytop - reach * f["dy"] / f["dx"])
+    c = (b[0], b[1] - f["t"] * w)
+    d = (a[0], ytop - f["t"] * w)
+    return [(a, b, c), (a, c, d)]
+
+
 def glyph_metrics(cls):
     """font_metrics() for a glyph class (its own outline resolution and offset)."""
     if cls in _GLYPH:
@@ -206,6 +231,7 @@ def glyph_metrics(cls):
     allp = np.array([p for t in tr("0123456789") for p in t])
     m = dict(adv=float(two[:, 0].max() - one[:, 0].max()), y0=float(allp[:, 1].min()), y1=float(allp[:, 1].max()),
              tris={d: tr(str(d)) for d in range(10)})
+    m["tris"][1] = m["tris"][1] + _flag_tris(m["tris"][1])
     m["max_ink"] = max(float(np.ptp(np.array([p for t in m["tris"][d] for p in t])[:, 0])) for d in range(10))
     _GLYPH[cls] = m
     return m
@@ -689,7 +715,7 @@ def glyph_maps(cls):
     return {"BaseColor": base, "MaskMap": msk, "Normal": nrm, "ControlMask": ctl}
 
 
-def export_glyphs(out_dir, classes=("T4",)):
+def export_glyphs(out_dir, classes=("T4", "T5")):
     """One import folder per generation letter (A holds T1-T3, so the T4 glyphs go to B). N0 owns the atlas (4 PNG), N1..N9 share
     it (settings.json sharedAssets: import the whole folder in ONE action). LOD0 only. The digit window and the cell pitch are the
     code's (TrailSignRules.Derived.cs DiscWindow / T4CellM); no Blank (Digits(..., blank: false))."""
@@ -764,18 +790,23 @@ def verify_glyphs(out_dir):
             raise RuntimeError(f"{row['name']}: plane z {max(zs):.4f} or {len(me.polygons)} tris off contract")
     for cls in {r["class"] for r in man["glyphs"]}:
         g, L = GLYPH_CLASSES[cls], layout(cls)
+        if "field" in g:
+            if 1.5 * L["cell_w"] > g["field"][0] / 2 - 0.01 or g["win_h"] / 2 > g["field"][1] / 2 - 0.01:
+                raise RuntimeError(f"{cls}: the digit window runs past the white field {g['field']}")
+            continue
         corner = math.hypot(1.5 * L["cell_w"], g["win_h"] / 2)
         if corner > g["face_r"] - 0.01:
             raise RuntimeError(f"{cls}: window corner {corner:.3f} m runs past the colored face (r {g['face_r']})")
     print(f"[number_tiles] VERIFY GLYPHS PASS: {len(man['glyphs'])} FBX (+Z, text along -X, in cell, under cap)")
 
 
-def preview_glyphs(out_dir, cls="T4", nums=(7, 12, 128, 888)):
-    """Design sheet: each number composed in its window over the class-color disc face (white rim), 1,600 px/m."""
+def preview_glyphs(out_dir, cls="T4", nums=(1, 7, 11, 12, 128, 888)):
+    """Design sheet: each number composed in its window over the class-color disc face (white rim), or for a field class (T5)
+    over its white field on the charcoal header, 1,600 px/m."""
     os.makedirs(out_dir, exist_ok=True)
     g, L = GLYPH_CLASSES[cls], layout(cls)
-    P = 1600.0
-    R = 0.20
+    P = 1600.0 if "field" not in g else 800.0
+    R = 0.20 if "field" not in g else 0.30
     size = int(2 * R * P)
     gap = 30
     sheet = np.full((size + 2 * gap, len(nums) * (size + gap) + gap, 3), 0.30, np.float32)
@@ -785,8 +816,12 @@ def preview_glyphs(out_dir, cls="T4", nums=(7, 12, 128, 888)):
         X, Z = np.meshgrid(xs, xs)
         rho = np.hypot(X, Z)
         img = np.full((size, size, 3), 0.30, np.float32)
-        img[rho <= R] = 0.86                                   # the white rim
-        img[rho <= g["face_r"]] = rims[i % len(rims)]          # the class-color face
+        if "field" in g:
+            img[:] = 0.11                                       # the charcoal header
+            img[(np.abs(X) <= g["field"][0] / 2) & (np.abs(Z) <= g["field"][1] / 2)] = 0.86
+        else:
+            img[rho <= R] = 0.86                                   # the white rim
+            img[rho <= g["face_r"]] = rims[i % len(rims)]          # the class-color face
         s = str(n)
         k = len(s)
         tris = []
@@ -813,13 +848,14 @@ def main():
     ap.add_argument("--import-root", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "import"))
     ap.add_argument("--export", action="store_true")
     ap.add_argument("--out", metavar="DIR")
-    ap.add_argument("--glyphs", action="store_true", help="T355 A2: the glyph classes (T4) only, with --export --out <letter "
+    ap.add_argument("--glyphs", action="store_true", help="T355 A2: the glyph classes (T4, T5) only, with --export --out <letter "
                                                          "folder> and / or --preview; T1-T3 untouched")
     a = ap.parse_args(argv)
     if a.glyphs:
         if a.preview:
             bpy.ops.wm.read_factory_settings(use_empty=True)
-            preview_glyphs(a.preview)
+            for cls in GLYPH_CLASSES:
+                preview_glyphs(a.preview, cls)
         if a.export:
             if not a.out:
                 raise SystemExit("--export needs --out <letter folder>")
