@@ -4,11 +4,12 @@
 //   * Layout and textures: TrailRibbonRules (pure, tests/TrailBatch TB-R*). The terrain under the plan: a Burst job (RibbonHeightJob)
 //     samples TerrainHeightData (height and normal per vertex) as a registered CPU height reader (TerrainSystem.AddCPUHeightReader), the
 //     injection's contract.
-//   * Surfaces: three shared opaque materials (groomed corduroy, packed, icy), HDRP/Lit through Shader.Find with the material library's
+//   * Surfaces: four shared opaque materials (groomed corduroy, packed, icy, and T354e's slide debris), HDRP/Lit through Shader.Find with the material library's
 //     "Default" template as the fallback; base color + normal map on UV0 only (the T1 detail map on UV1 never rendered: a stripped
 //     _DETAIL_MAP variant is the likely cause, so the corduroy is the base map itself). The chosen shader and keywords are logged once.
 //   * Rebuilds (critic 2026-12-04 item 1: the old 60 s tick rebuilt every trail, paused too, 12-237 ms each on the main thread). A trail is
-//     queued when what the ribbon DRAWS changed:
+//     queued when what the ribbon DRAWS changed (T354e: also a slide's debris span, polled every DebrisPollS of real time: a slide, its
+//     clearing, a split or the hazards switch changes the span, the ribbon builds again):
 //       - its shape (TrailSystem.Version) or its keep-clear points (the placer's per-trail stamp): due after MinRebuildS;
 //       - its look (TrailRibbonRules.DrawKey: surface, patchy cover and depth lift per segment, coarser than the model's LookKey, which
 //         moved at every 5 cm on any segment and rebuilt a trail under running guns every MinRebuildS): due after LookRebuildS;
@@ -27,7 +28,7 @@
 //     onto the ribbon (the old one destroyed). A layout that throws on the worker is rethrown at stage 2 (the one-shot "!!!" below). The
 //     [build] line names each stage's time.
 //   * Materials (T339: the first build of a session had a 111 ms mesh stage, the material setup inside it): before the first build, one
-//     step per frame. The six textures' pixels on a worker thread, then one texture per frame, then one material per frame. The
+//     step per frame. The eight textures' pixels on a worker thread, then one texture per frame, then one material per frame. The
 //     [material] line names each step's time.
 //   * Keep-clear: lift stations (LiftStations: StationClearM) and the trail's own props (SkiRunPropMember: guns, masts, PropClearM), so no
 //     ribbon buries a pedestal or shows a bright sliver at a station.
@@ -105,6 +106,7 @@ namespace SkiResortMod.Systems
             public GameObject Go;
             public Mesh Mesh;
             public int ShapeKey, LookKey, KeepKey;   // of the state last built (or being built)
+            public int DebrisKey;                    // T354e: the slide debris span of the state last built (0 = none)
             public uint TerrainSig;                  // of the terrain at the last build; 0 = unknown
             public float2[] SigPoints;               // the plan points of that signature
             public float BuiltAt = -1e9f;
@@ -173,7 +175,8 @@ namespace SkiResortMod.Systems
         }
         private bool m_Game, m_Disabled, m_MaterialLogged, m_Visible = true;
         private int m_SeenTrails = -1, m_SeenLook = -1, m_SeenProps = -1;
-        private float m_LastTerrainCheck, m_LastTerrainLog;
+        private float m_LastTerrainCheck, m_LastTerrainLog, m_LastDebrisPoll;
+        private const float DebrisPollS = 1f;   // T354e: real time between debris span checks (one component read per ribbon)
         private double m_StageMsMax;
         private int m_Generation;   // ++ at every clear: a layout finishing on its worker thread after a clear is dropped
         private int m_Built, m_TerrainChecks, m_TerrainQueued, m_TerrainQueuedLogged, m_LookQueued;
@@ -268,6 +271,11 @@ namespace SkiResortMod.Systems
                 m_LastTerrainCheck = now;
                 CheckTerrain(now);
             }
+            if (now - m_LastDebrisPoll >= DebrisPollS)
+            {
+                m_LastDebrisPoll = now;
+                PollDebris();
+            }
             if (m_SeenTrails == m_Trails.Version && m_SeenLook == m_Snow.LookVersion && m_SeenProps == m_Placer.TrailPropsChanged)
                 return;
             m_SeenTrails = m_Trails.Version;
@@ -302,6 +310,33 @@ namespace SkiResortMod.Systems
             {
                 Destroy(m_Ribbons[e]);
                 m_Ribbons.Remove(e);
+            }
+        }
+
+        /// <summary>T354e: queues every built ribbon whose slide debris span changed (a slide, its clearing, a trail split or cut, the
+        /// "Mountain hazards" switch). The span is read from the hazard system (SkiHazardSystem.DebrisSpanOf: Live and not cleared).</summary>
+        private void PollDebris()
+        {
+            foreach (KeyValuePair<Entity, Ribbon> kv in m_Ribbons)
+            {
+                Ribbon r = kv.Value;
+                if (r.DebrisKey == DebrisKeyOf(kv.Key, out _) || m_Queued.Contains(kv.Key) || (m_Pending != null && m_Pending.Trail == kv.Key))
+                    continue;
+                Enqueue(kv.Key, r, true);
+            }
+        }
+
+        /// <summary>The debris key of a trail (0 = none; else a hash of the span in cm) and its span in m along the spine.</summary>
+        private static int DebrisKeyOf(Entity trail, out float2 span)
+        {
+            span = default;
+            if (!SkiHazardSystem.TryDebrisSpan(trail, out float fromM, out float toM))
+                return 0;
+            span = new float2(fromM, toM);
+            unchecked
+            {
+                int h = (int)math.round(fromM * 100f) * 31 + (int)math.round(toM * 100f);
+                return h == 0 ? 1 : h;
             }
         }
 
@@ -453,6 +488,7 @@ namespace SkiResortMod.Systems
             r.ShapeKey = ShapeKey(new TrailSystem.Entry { Entity = e, Shape = shape, Trail = EntityManager.GetComponentData<SkiTrail>(e) });
             r.LookKey = TrailRibbonRules.DrawKey(model);
             r.KeepKey = m_Placer.TrailPropStamp(e);
+            r.DebrisKey = DebrisKeyOf(e, out float2 debris);   // T354e
             r.BuiltAt = UnityEngine.Time.realtimeSinceStartup;
             r.Urgent = false;
             m_SigScratch.Clear();
@@ -466,7 +502,7 @@ namespace SkiResortMod.Systems
                 Work = Task.Run(() =>
                 {
                     long w0 = System.Diagnostics.Stopwatch.GetTimestamp();
-                    RibbonPlan plan = TrailRibbonRules.Lay(shape, at => TrailRibbonRules.SegmentAt(segs, stepM, at), keep, seed);
+                    RibbonPlan plan = TrailRibbonRules.Lay(shape, at => TrailRibbonRules.SegmentAt(segs, stepM, at), keep, seed, debris);
                     int[][] tris = null;
                     if (plan.Rows >= 2)
                     {
@@ -675,7 +711,7 @@ namespace SkiResortMod.Systems
         }
 
         private static readonly string[] s_TextureNames =
-            { "corduroy albedo", "corduroy normal", "packed albedo", "packed normal", "icy albedo", "flat normal" };
+            { "corduroy albedo", "corduroy normal", "packed albedo", "packed normal", "icy albedo", "flat normal", "debris albedo", "debris normal" };
 
         /// <summary>The six textures' pixels (pure TrailRibbonRules; any thread), in s_TextureNames order: even = albedo, odd = normal.</summary>
         private static byte[][] TexturePixels() => new[]
@@ -683,6 +719,7 @@ namespace SkiResortMod.Systems
             TrailRibbonRules.CorduroyAlbedo(TextureSize), TrailRibbonRules.CorduroyNormal(TextureSize),
             TrailRibbonRules.PackedAlbedo(TextureSize), TrailRibbonRules.PackedNormal(TextureSize),
             TrailRibbonRules.IcyAlbedo(TextureSize), TrailRibbonRules.FlatNormal(TextureSize),
+            TrailRibbonRules.DebrisAlbedo(TextureSize), TrailRibbonRules.DebrisNormal(TextureSize),   // T354e
         };
 
         /// <summary>T339: one step of the material setup per call (one frame): the pixels start on a worker thread, then each texture,

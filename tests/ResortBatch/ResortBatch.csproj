@@ -117,6 +117,9 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\HazardRules.cs" Link="HazardRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\DestroyedRules.cs" Link="DestroyedRules.cs" />
     <!-- 1.1 T354b: avalanche slides (AV-S1..AV-S13; pure: Unity.Mathematics + AvalancheRules). -->
+    <!-- 1.1 T354e: storm holds (AV-W1..AV-W7; pure: System only). -->
+    <Compile Include="HazardStormTests.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\StormRules.cs" Link="StormRules.cs" />
     <Compile Include="HazardSlideTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\HazardSlideRules.cs" Link="HazardSlideRules.cs" />
     <!-- 1.0.3 R3-B: the destination pass and the pass sale window (pure: Unity.Mathematics + SkiMoneyRules). -->

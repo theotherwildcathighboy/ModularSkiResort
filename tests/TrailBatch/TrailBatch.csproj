@@ -40,6 +40,8 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailEditRules.cs" Link="TrailEditRules.cs" />
     <!-- T3 look (TrailLook.cs): the ribbon, the props along the walls (with the area walk's table and mast aim) and the groomer's spine path -->
     <Compile Include="TrailLook.cs" />
+    <!-- 1.1 T354e: the debris look of a slide (TB-R12) -->
+    <Compile Include="TrailDebris.cs" />
     <!-- T6 (TrailMap.cs): the hub's trail map and the run rows' snow marks -->
     <Compile Include="TrailMap.cs" />
     <!-- T328 (Relief.cs): the map relief texture, per pixel, and the harness picture -->

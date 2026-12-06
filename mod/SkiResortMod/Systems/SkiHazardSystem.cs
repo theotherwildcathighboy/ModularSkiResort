@@ -89,6 +89,7 @@ namespace SkiResortMod.Systems
             // debris span (cm), the corridor half width, the top in cm (the dice seed)
             public float2[] Runout;
             public int DebrisFromCm, DebrisToCm, TopXCm, TopZCm;
+            public float TopM, BottomM;   // 1.1 T354e: the trail's highest and lowest height (the storm holds' area vertical)
             public float HalfWidthM;
         }
 
@@ -167,6 +168,7 @@ namespace SkiResortMod.Systems
             m_SeenOn = false;
             m_Reason.Clear();
             m_Seeded = false;
+            m_StormHeld.Clear();   // 1.1 T354e: entity indices are reused across loads
             m_Version++;
         }
 
@@ -181,6 +183,7 @@ namespace SkiResortMod.Systems
         {
             m_Disabled = m_SeenOn = m_ArmLogged = m_CostLogged = m_InactiveLogged = m_WaitLogged = m_Seeded = m_ReplayEmpty = false;
             ResetSlides();
+            ResetStorm();
             m_FactsVersion = m_FactsCatalog = m_SeenCatalog = m_SeenRecomputes = m_SeenClimate = m_ReplayClimate = int.MinValue;
             m_SeenFrequency = 0;
             m_CoverSig = 0;
@@ -247,6 +250,8 @@ namespace SkiResortMod.Systems
                         m_Reason.Clear();        // no stale reason when it comes back on before the next pass (critique L5)
                     Mod.Log.Info($"Hazard [switch] mountain hazards {(on ? "on" : "off (every trail reads the player's Close only)")}");
                     NoteDebrisLifts(on ? "debris close back (Mountain hazards on)" : "debris close off (Mountain hazards off)");
+                    if (!on && m_StormHeld.Count > 0)
+                        DropStormHolds("Mountain hazards off");   // 1.1 T354e
                 }
                 if (!on)
                     return;
@@ -321,6 +326,7 @@ namespace SkiResortMod.Systems
                 {
                     Expire(now);
                 }
+                StormTick(hourNow, frequency, precip);   // 1.1 T354e: storm holds (SkiHazardSystem.Storm.cs)
             }
             catch (Exception e)
             {
@@ -365,6 +371,8 @@ namespace SkiResortMod.Systems
                     StartY = startY,
                     Grade = p.MaxGrade,
                     AreaM2 = p.AreaM2,
+                    TopM = p.TopM,
+                    BottomM = p.BottomM,
                     Top = e.Shape.Pos[0],
                     H = old.H,
                     PrevH = known ? old.PrevH : double.NaN,
@@ -659,7 +667,7 @@ namespace SkiResortMod.Systems
                              $"{m_CoverageSkips}), max {m_CoverMaxMs:F3} ms, no Transform read; storm scales {m_ScaleRefreshes}, max " +
                              $"{m_ScaleMaxMs:F3} ms; replay max {m_ReplayMaxMs:F3} ms; closure changes published {m_Published}, recomputes " +
                              $"requested 0 (the score never reads a hazard); no per-frame work; components added {m_Added}, controls " +
-                             $"{m_Controls}, risk closures {m_RiskCloses}, reopenings {m_Reopens}; {SlideCounters()}");
+                             $"{m_Controls}, risk closures {m_RiskCloses}, reopenings {m_Reopens}; {SlideCounters()}; {StormCounters()}");
             }
         }
 

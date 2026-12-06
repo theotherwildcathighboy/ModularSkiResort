@@ -33,6 +33,7 @@ namespace TrailBatch
             RibbonKeepPrefilter();
             RibbonTerrainSignature();
             RibbonDrawKey();
+            TrailDebrisTests();   // T354e
             PropSpacing();
             PropWalls();
             PropKinds();
@@ -528,7 +529,8 @@ namespace TrailBatch
                     if (cell == TrailRibbonRules.Hole)
                         continue;
                     byte[] col = cell == TrailRibbonRules.SurfaceGroomed ? new byte[] { 236, 240, 246 }
-                        : cell == TrailRibbonRules.SurfacePacked ? new byte[] { 200, 204, 210 } : new byte[] { 170, 196, 226 };
+                        : cell == TrailRibbonRules.SurfacePacked ? new byte[] { 200, 204, 210 }
+                        : cell == TrailRibbonRules.SurfaceDebris ? new byte[] { 176, 164, 148 } : new byte[] { 170, 196, 226 };
                     float2 a = p.Xz[k * p.Cols + c], b = p.Xz[k * p.Cols + c + 1], e = p.Xz[(k + 1) * p.Cols + c], f = p.Xz[(k + 1) * p.Cols + c + 1];
                     for (int sy = 0; sy < 10; sy++)
                         for (int sx = 0; sx < 10; sx++)
