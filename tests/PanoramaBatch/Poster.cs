@@ -1251,6 +1251,8 @@ namespace PanoramaBatch
         {
             KindTable(check);
             RibbonTables(check);
+            PairTable(check);
+            PairScene(scene, check, info);
             if (scene.RoadNames.Count == 0)
                 return;
             int Records(string name, int kind) => scene.Roads.FindAll(x => x.Name >= 0 && scene.RoadNames[x.Name] == name && (kind < 0 || x.Kind == kind)).Count;
@@ -1277,6 +1279,85 @@ namespace PanoramaBatch
             check(Records("Route 9", PanoramaRoads.KindHighway) == 1, "RD-3", "the highway is kept as a highway");
             check(Records("Mill Lane", -1) == 0, "RD-4", "the small road far from the resort is dropped");
             check(scene.Roads.Count > 0 && scene.Roads[0].Kind == PanoramaRoads.KindAccess, "RD-5", "the access road comes first (a full list drops the far roads)");
+        }
+
+        /// <summary>PB-pair (T356 fix round, critique H1) as a table: two one-way highway records side by side 24 m apart become ONE record on
+        /// their mid line (width both carriageways and the gap); one road split in two records end to end stays two records (no partner); two
+        /// major roads of different names side by side stay apart.</summary>
+        private static void PairTable(Action<bool, string, string> check)
+        {
+            HFloats Rec(params (float W, int Kind, int Name, float X0, float Z0, float X1, float Z1)[] recs)
+            {
+                HFloats t = HFloats.New();
+                foreach (var r in recs)
+                {
+                    const int n = 9;
+                    t.Add(n); t.Add(r.W); t.Add(r.Kind); t.Add(r.Name);
+                    for (int i = 0; i < n; i++)
+                    {
+                        t.Add(math.lerp(r.X0, r.X1, i / (n - 1f))); t.Add(0f); t.Add(math.lerp(r.Z0, r.Z1, i / (n - 1f)));
+                    }
+                }
+                return t;
+            }
+            int Recs(ref HFloats t)
+            {
+                int c = 0;
+                for (int at = 0; at + PanoramaRoads.Head <= t.Count; at = PanoramaRoads.Next(ref t, at))
+                    c++;
+                return c;
+            }
+            HFloats tmp = HFloats.New();
+            HFloats a = Rec((12f, PanoramaRoads.KindHighway, 0, -400f, 0f, 400f, 0f), (12f, PanoramaRoads.KindHighway, 1, 400f, 24f, -400f, 24f));
+            int wa = PanoramaRoads.PairCarriageways(ref a, ref tmp, 100000);
+            float midZ = Recs(ref a) == 1 ? PanoramaRoads.Pt(ref a, 0, 4).z : float.NaN, wid = Recs(ref a) == 1 ? a.Get(1) : 0f;
+            check(wa == 1 && math.abs(midZ - 12f) < 0.5f && math.abs(wid - 36f) < 0.5f, "PB-pair",
+                $"two one-way highways 24 m apart are one ribbon on their mid line ({wa} record(s), mid z {midZ:F1} m, width {wid:F1} m; want 1, 12, 36)");
+            HFloats b = Rec((12f, PanoramaRoads.KindHighway, 0, -400f, 0f, 0f, 0f), (12f, PanoramaRoads.KindHighway, 0, 0f, 0f, 400f, 0f));
+            int wb = PanoramaRoads.PairCarriageways(ref b, ref tmp, 100000);
+            check(wb == 2 && b.Get(1) == 12f, "PB-pair", $"one highway in two records end to end stays two records of its own width ({wb})");
+            HFloats c = Rec((24f, PanoramaRoads.KindMajor, 3, -400f, 0f, 400f, 0f), (24f, PanoramaRoads.KindMajor, 4, -400f, 30f, 400f, 30f));
+            int wc = PanoramaRoads.PairCarriageways(ref c, ref tmp, 100000);
+            check(wc == 2, "PB-pair", $"two major roads of different names side by side stay two roads ({wc})");
+        }
+
+        /// <summary>PB-pair (T356 fix round, critique H1) on a scene: after the selection no two highway records (nor two major records of one
+        /// name) run side by side (parallel, within PanoramaRoads.PairMaxM, at least PairMinM apart) for longer than PanoramaRoads.PairFillM.</summary>
+        private static void PairScene(Scene scene, Action<bool, string, string> check, Action<string> info)
+        {
+            var bad = new List<string>();
+            float twin = 0f;
+            for (int ia = 0; ia < scene.Roads.Count; ia++)
+                for (int ib = ia + 1; ib < scene.Roads.Count; ib++)
+                {
+                    RoadIn ra = scene.Roads[ia], rb = scene.Roads[ib];
+                    bool pairs = ra.Kind == rb.Kind && (ra.Kind == PanoramaRoads.KindHighway || ra.Kind == PanoramaRoads.KindMajor && ra.Name >= 0 && ra.Name == rb.Name);
+                    if (!pairs)
+                        continue;
+                    float run = 0f;
+                    for (int i = 0; i + 1 < ra.Pts.Length; i++)
+                    {
+                        float2 p = (ra.Pts[i].xz + ra.Pts[i + 1].xz) * 0.5f, d = math.normalizesafe(ra.Pts[i + 1].xz - ra.Pts[i].xz);
+                        bool side = false;
+                        for (int k = 0; k + 1 < rb.Pts.Length && !side; k++)
+                        {
+                            float2 q0 = rb.Pts[k].xz, e = rb.Pts[k + 1].xz - q0;
+                            float l2 = math.lengthsq(e);
+                            if (l2 < 1e-4f)
+                                continue;
+                            float t = math.dot(p - q0, e) / l2;
+                            float dd = math.distance(q0 + e * t, p);
+                            side = t >= 0f && t <= 1f && dd >= PanoramaRoads.PairMinM && dd <= PanoramaRoads.PairMaxM && math.abs(math.dot(d, e / math.sqrt(l2))) >= PanoramaRoads.PairCos;
+                        }
+                        if (side)
+                            run += math.distance(ra.Pts[i].xz, ra.Pts[i + 1].xz);
+                    }
+                    twin = math.max(twin, run);
+                    if (run > PanoramaRoads.PairFillM)
+                        bad.Add($"records {ia} and {ib} (kind {ra.Kind}) side by side for {run:F0} m");
+                }
+            info($"PB-pair {scene.Name}: the longest side-by-side stretch of two road records after the pairing: {twin:F0} m");
+            check(bad.Count == 0, "PB-pair", $"{scene.Name}: no divided road drawn as two ribbons (no two records side by side over {PanoramaRoads.PairFillM:F0} m) ({bad.Count}{(bad.Count > 0 ? ": " + string.Join("; ", bad) : "")})");
         }
 
         /// <summary>RD-6 (T356, test slot 7 FAIL 4): PanoramaRoads.KindOf on the speeds the slot 7 roads capture read on Corwen
@@ -1357,7 +1438,8 @@ namespace PanoramaBatch
             {
                 int kind = (int)r.Placements.Get(k), index = (int)r.Placements.Get(k + 1);
                 bool isTag = kind == PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.KindTag;
-                if (!isTag && kind != PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.KindRoad)
+                bool plain = kind == PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.KindRoadPlain;   // T356 fix round: a box too
+                if (!isTag && !plain && kind != PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.KindRoad)
                     continue;
                 names++;
                 if (isTag) tags++;
@@ -1366,7 +1448,7 @@ namespace PanoramaBatch
                 if (!hasCl || acc)
                     continue;
                 bool over = false;
-                if (isTag)
+                if (isTag || plain)
                 {
                     float2 c = new float2(r.Placements.Get(k + 2), r.Placements.Get(k + 3));
                     float hw = r.Placements.Get(k + 4) * 0.5f, hh = r.Placements.Get(k + 5) * 0.5f;
@@ -1390,6 +1472,43 @@ namespace PanoramaBatch
                 $"{tag}: at most {PanoramaRoads.NamesPoster} road names ({names}), {PanoramaRoads.NamesPoster - 1} besides the access road ({names - access}), " +
                 $"{PanoramaRoads.TagsMax} highway tag ({tags}), one access name ({access})");
             check(inBase == 0, "PB-names", $"{tag}: no road name or tag but the access road's over the base village ({inBase}{(why.Count > 0 ? ": " + string.Join(", ", why) : "")})");
+            // T356 fix round: a highway tag sits on its own road only (no other road's line under it: never on a junction); the access road's
+            // plain label crosses no road and sits beside its road (its box within two name heights of the road's line)
+            var badBox = new List<string>();
+            for (int k = 0; k + S - 1 < r.Placements.Count; k += S)
+            {
+                int kind = (int)r.Placements.Get(k), index = (int)r.Placements.Get(k + 1);
+                bool isTag = kind == PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.KindTag, plain = kind == PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.KindRoadPlain;
+                if (!isTag && !plain)
+                    continue;
+                float2 c = new float2(r.Placements.Get(k + 2), r.Placements.Get(k + 3));
+                float hw = r.Placements.Get(k + 4) * 0.5f, hh = r.Placements.Get(k + 5) * 0.5f, near = float.MaxValue;
+                for (int at = 0; at + 2 < r.Lines.Count; at += 3 + 3 * (int)r.Lines.Get(at + 2))
+                {
+                    if ((int)r.Lines.Get(at) != PanoramaPasses.LineRoad)
+                        continue;
+                    bool own = (int)r.Lines.Get(at + 1) == index;
+                    int n = (int)r.Lines.Get(at + 2);
+                    for (int i = 0; i + 1 < n; i++)
+                    {
+                        if (((int)r.Lines.Get(at + 5 + 3 * i) & PanoramaPasses.FlagVisible) == 0 || ((int)r.Lines.Get(at + 8 + 3 * i) & PanoramaPasses.FlagVisible) == 0)
+                            continue;
+                        float2 a = new float2(r.Lines.Get(at + 3 + 3 * i) * r.W / 1000f, r.Lines.Get(at + 4 + 3 * i) * r.PaintH / 1000f);
+                        float2 b = new float2(r.Lines.Get(at + 6 + 3 * i) * r.W / 1000f, r.Lines.Get(at + 7 + 3 * i) * r.PaintH / 1000f);
+                        bool hit = PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.SegmentInBox(a - c, b - c, hw, hh);
+                        if (own)
+                            near = math.min(near, PointSegDist(c, new float4(a, b)));
+                        if (hit && (plain || !own))
+                        {
+                            badBox.Add($"{(isTag ? "tag" : "plain label")} #{index} at {c.x:F0},{c.y:F0} over road #{(int)r.Lines.Get(at + 1)}");
+                            break;
+                        }
+                    }
+                }
+                if (plain && near > hh + 2f * r.Placements.Get(k + 5) + math.max(hw, hh))
+                    badBox.Add($"plain label #{index} at {c.x:F0},{c.y:F0} {near:F0} px from its road");
+            }
+            check(badBox.Count == 0, "PB-names", $"{tag}: a tag on its own road only, never on a junction; the access road's plain label beside its road, off every road ({badBox.Count}{(badBox.Count > 0 ? ": " + string.Join("; ", badBox) : "")})");
         }
 
         /// <summary>PT-5..PT-8: the scene's poster, no-label poster and screen picture, rendered and checked; the PNGs go to outDir.</summary>

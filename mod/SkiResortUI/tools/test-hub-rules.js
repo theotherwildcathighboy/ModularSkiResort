@@ -2203,7 +2203,7 @@ function run(srcDir) {
         !!fr && !!fr.glyphs && nearOther(fr, bend) > fr.h * 0.4, !!fr && !!fr.mark && (() => { const m = glyphAbs(fr, fr.mark); let other = Infinity;
           bend.forEach((l, i) => { if (i !== 0) for (const sg of segOf(l)) other = Math.min(other, dist(m[0], m[1], sg)); }); return ownDist(fr, bend, m) <= other; })()],
       [true, "Falcon Ridge Traverse", true, true, true]);
-    const roads = [line(0, "Meadow", [100, 300], [700, 320], 3), { ...line(2, "Route 9", [50, 860], [950, 880], 1), band: TM.PANO_ROAD_HIGHWAY },
+    const roads = [line(0, "Meadow", [100, 300], [700, 320], 3), { ...line(2, "Route 9", [50, 860], [950, 880], 3), band: TM.PANO_ROAD_HIGHWAY },
       { ...line(2, "Valley Road", [50, 700], [950, 760], 1), band: 1 }];
     const roadP = TM.panoLabels(roads, [], [], [], 3);   // T356: three names (the poster cap), so the highway and the major road both show
     const tag = roadP.find((k) => k.kind === "tag"), vr = roadP.find((k) => k.kind === "road");
@@ -2230,7 +2230,7 @@ function run(srcDir) {
       [BIND.TRAIL_MAP_PANO_LINE.Road, BIND.TRAIL_MAP_PANO_LINE.Box, BIND.TRAIL_MAP_ROAD_KIND.Small, BIND.TRAIL_MAP_ROAD_KIND.Major, BIND.TRAIL_MAP_ROAD_KIND.Highway,
         BIND.TRAIL_MAP_ROAD_KIND.Access, TM.PANO_PATH_STEP_TURN, TM.PANO_PATH_TOTAL_TURN, TM.PANO_PATH_MAX_ANGLE, TM.PANO_ROAD_TRACK_EM]);
     // T356: a painted map names few roads. Slot 7 Corwen: interchange ramps named "X Highway" (highway class) around the base village
-    const hw = (name, a, b) => ({ ...line(2, name, a, b, 1), band: TM.PANO_ROAD_HIGHWAY });
+    const hw = (name, a, b, flags = 3) => ({ ...line(2, name, a, b, flags), band: TM.PANO_ROAD_HIGHWAY });   // T356 fix round: open (a clear run)
     const few = [{ ...line(2, "Lafayette Street", [100, 560], [900, 600], 1), band: TM.PANO_ROAD_ACCESS },
       hw("Park Highway", [50, 900], [400, 920]), hw("Sycamore Highway", [500, 900], [950, 930]), hw("Franklin Highway", [50, 200], [950, 260]),
       { ...line(2, "Umber Avenue", [50, 400], [950, 420], 1), band: 1 }, { ...line(2, "Small Lane", [50, 800], [950, 800], 1), band: 0 }];
@@ -2252,6 +2252,22 @@ function run(srcDir) {
     eq("T-pano.22 the road name caps and the cluster rule equal C# (PanoramaRoads)",
       [num(roadsCs, "NamesPanel"), num(roadsCs, "NamesPanelLarge"), num(roadsCs, "TagsMax"), num(roadsCs, "ClusterSeedU"), num(roadsCs, "ClusterGapU"), num(roadsCs, "ClusterPadU")],
       [TM.PANO_ROAD_NAMES, TM.PANO_ROAD_NAMES_LARGE, TM.PANO_ROAD_TAGS_MAX, TM.PANO_CLUSTER_SEED_U, TM.PANO_CLUSTER_GAP_U, TM.PANO_CLUSTER_PAD_U]);
+    // T356 fix round (critique M6): a highway tag needs a clear run (visible, open) of PANO_TAG_RUN_U; in timber (visible only) no tag
+    const woods = TM.panoLabels([hw("Franklin Highway", [50, 300], [950, 320], 1)], [], [], [], TM.PANO_ROAD_NAMES_LARGE).filter((k) => k.kind === "tag").length;
+    const open = TM.panoLabels([hw("Franklin Highway", [50, 300], [950, 320])], [], [], [], TM.PANO_ROAD_NAMES_LARGE).filter((k) => k.kind === "tag").length;
+    const runPts = [0, 0, 3, 30, 0, 3, 60, 0, 1, 90, 0, 3];
+    eq("T-pano.23 a highway tag needs a clear run of its road (panoClearRun); none in timber",
+      [woods, open, TM.panoClearRun(runPts, 0), TM.panoClearRun(runPts, 1), TM.panoClearRun(runPts, 2), TM.panoClearRun(runPts, 3)], [0, 1, 30, 30, 0, 0]);
+    // T356 fix round (critique open call 1): an access road too short for its name along it: the name straight beside it, off the road
+    const shortAcc = { ...line(2, "Lafayette Street", [480, 500], [520, 498], 1), band: TM.PANO_ROAD_ACCESS };
+    const plainP = TM.panoLabels([shortAcc], [], [], [], TM.PANO_ROAD_NAMES).filter((k) => k.kind === "road");
+    const pl = plainP[0];
+    eq("T-pano.24 a short access road's plain label: straight, in capitals, beside the road and off it",
+      [plainP.length, !!pl && pl.angle, !!pl && pl.glyphs.every((g) => g.angle === 0), !!pl && pl.glyphs.map((g) => g.c).join(""),
+        !!pl && !(pl.y - pl.h / 2 < 500 && pl.y + pl.h / 2 > 498 && pl.x - pl.w / 2 < 520 && pl.x + pl.w / 2 > 480), !!pl && Math.abs(pl.y - 499) < pl.h * 2.5],
+      [1, 0, true, "LAFAYETTE STREET", true, true]);
+    eq("T-pano.25 the tag run and the plain label's rings equal C# (PanoramaRoads TagRunU, PosterPaint PlainRings)",
+      [num(roadsCs, "TagRunU"), num(paintCs, "PlainRings")], [TM.PANO_TAG_RUN_U, TM.PANO_PLAIN_RINGS]);
     eq("T-pano.19 the glyph and tag sizes in the CSS equal the placer's (a trail name along its line, a road name, a highway tag)",
       [remOf("panoGlyphTrail"), remOf("panoGlyphRoad"), remOf("panoTag")], [TM.PANO_NAME_REM, TM.PANO_ROAD_REM, TM.PANO_TAG_REM]);
   }
@@ -2654,6 +2670,17 @@ function run(srcDir) {
     eq("T-picto.12 placeBadges with building boxes: the side test runs from the place's body (badgeBodyOf), so the row sits on the body's side",
       [body.y === 500 && body.h === s * 3, beside !== undefined && beside.y - beside.h / 2 > 500 + s * 0.3 && beside.lead === null],
       [true, true]);
+    // T356 fix round (critique H3, M2; C# PlaceBadges / PB-lotP, PB-lotbadge): a painted lot is a box line with an index below 0. The lot's own
+    // P row sits on the patch's middle, no leader; another row keeps off the patch as off a roof
+    const lotLine = { kind: 3, index: -5, name: "", pts: [440, 470, 1, 560, 470, 1, 560, 530, 1, 440, 530, 1] };
+    const pRow = { x: 500, y: 500, facts: TM.PICTO_FACT_PARKING, spaces: 120, members: 1, kind: 9, rank: 0 };
+    const sRow = { x: 500, y: 450, facts: 2, spaces: 0, members: 1, kind: 0, rank: 0 };
+    const lotP = TM.panoLabels([lotLine], [], [], [pRow, sRow]).filter((k) => k.kind === "badge");
+    const pB = lotP.find((k) => k.icons && k.icons.length === 1 && k.y > 470 && k.y < 530 && k.x > 440 && k.x < 560);
+    const others = lotP.filter((k) => k !== pB);
+    eq("T-picto.13 a P row on its painted lot (no leader); every other row off the lot",
+      [!!pB, !!pB && pB.lead === undefined, others.length, others.every((k) => !(k.x + k.w / 2 > 440 && k.x - k.w / 2 < 560 && k.y + k.h / 2 > 470 && k.y - k.h / 2 < 530))],
+      [true, true, 1, true]);
   }
 
   const hr = require("./test-history-rules").run(srcDir);

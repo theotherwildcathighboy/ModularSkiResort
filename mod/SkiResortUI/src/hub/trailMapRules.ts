@@ -599,6 +599,23 @@ export const PANO_ROAD_ACCESS = 3;
 export const PANO_ROAD_NAMES = 1;
 export const PANO_ROAD_NAMES_LARGE = 2;
 export const PANO_ROAD_TAGS_MAX = 1;
+/** T356 fix round (critique M6; PanoramaRoads TagRunU): a highway tag needs a clear run of its road this long (map units) through its point:
+ *  the points next to it visible and on open snow. */
+export const PANO_TAG_RUN_U = 60;
+/** T356 fix round (PanoramaRoads.ClearRun twin): the length (map units) of the clear run (visible and open points) of a road line through
+ *  point j; 0 when point j is not clear. */
+export function panoClearRun(pts: readonly number[], j: number): number {
+  const want = PANO_VISIBLE | PANO_OPEN, n = Math.floor(pts.length / 3);
+  const ok = (i: number): boolean => (pts[3 * i + 2] & want) === want;
+  if (j < 0 || j >= n || !ok(j)) return 0;
+  let len = 0;
+  for (let i = j; i + 1 < n && ok(i + 1); i++) len += Math.hypot(pts[3 * i + 3] - pts[3 * i], pts[3 * i + 4] - pts[3 * i + 1]);
+  for (let i = j; i > 0 && ok(i - 1); i--) len += Math.hypot(pts[3 * i] - pts[3 * i - 3], pts[3 * i + 1] - pts[3 * i - 2]);
+  return len;
+}
+/** T356 fix round (critique open call 1; C# PosterPaint PlainRings): the access road's plain label sits up to this many rings of 0.75 name
+ *  heights past its road's edge. */
+export const PANO_PLAIN_RINGS = 3;
 /** T356: the panel takes PANO_ROAD_NAMES_LARGE from this window height (px) up. */
 export const PANO_ROAD_LARGE_PX = 1440;
 /** T356: the base village cluster rule in map units (PanoramaRoads ClusterSeedU, ClusterGapU, ClusterPadU). */
@@ -764,7 +781,7 @@ export const PANO_LEADER_MAX_CROSS = 1;
 
 /** What panoLabels needs of a line: the kind (bindings TRAIL_MAP_PANO_LINE: 0 trail, 1 lift, 2 road, 3 building box), the name, the x, y,
  *  flags triples and (a road) the band: its road kind. */
-export interface PanoLineIn { kind: number; name: string; pts: readonly number[]; band?: number }
+export interface PanoLineIn { kind: number; name: string; pts: readonly number[]; band?: number; index?: number }
 /** What panoLabels needs of a spot: the kind (0 summit, 1 base; T353a: 2 a secondary peak, 3 the lowest point, both height only), the point, whether it shows, and the text length in characters. */
 export interface PanoSpotIn { kind: number; x: number; y: number; visible: boolean; chars: number }
 
@@ -843,12 +860,19 @@ export function panoLabels(lines: readonly PanoLineIn[], spots: readonly PanoSpo
   let clean = false;
   // T352d: the painted buildings near the resort (Box lines: corners 0 and 2); a callout keeps off them when another box is free; T353c: the elevations
   // (but in their very last pass) and the badges too
-  const buildings: MapRect[] = [];
+  // T356 fix round (critique H3): a painted lot is a box line too (index below 0): every badge and name keeps off it as off a roof, but a
+  // lot's own P / P$ row (ownLot: its anchor's point) sits on it
+  const buildings: MapRect[] = [], lots: MapRect[] = [];
   for (const l of lines)
-    if (l.kind === 3 && l.pts.length >= 12 && (l.pts[2] & PANO_VISIBLE) !== 0)
-      buildings.push({ x: Math.min(l.pts[0], l.pts[6]), y: Math.min(l.pts[1], l.pts[7]), w: Math.abs(l.pts[6] - l.pts[0]), h: Math.abs(l.pts[7] - l.pts[1]) });
-  const onBuilding = (x: number, y: number, w: number, h: number): boolean =>
-    buildings.some((q) => x + w / 2 > q.x && x - w / 2 < q.x + q.w && y + h / 2 > q.y && y - h / 2 < q.y + q.h);
+    if (l.kind === 3 && l.pts.length >= 12 && (l.pts[2] & PANO_VISIBLE) !== 0) {
+      const q = { x: Math.min(l.pts[0], l.pts[6]), y: Math.min(l.pts[1], l.pts[7]), w: Math.abs(l.pts[6] - l.pts[0]), h: Math.abs(l.pts[7] - l.pts[1]) };
+      buildings.push(q);
+      if ((l.index ?? 0) < 0) lots.push(q);
+    }
+  const inRect = (x: number, y: number, q: MapRect): boolean => x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + q.h;
+  const onBuilding = (x: number, y: number, w: number, h: number, ownLot: [number, number] | null = null): boolean =>
+    buildings.some((q) => x + w / 2 > q.x && x - w / 2 < q.x + q.w && y + h / 2 > q.y && y - h / 2 < q.y + q.h
+      && !(ownLot && lots.includes(q) && inRect(ownLot[0], ownLot[1], q)));
   let roofOk = true;
   // T356: the base village cluster (the first base spot's buildings); a road name other than the access road's keeps off it
   const baseSpot = spots.find((p) => p.kind === 1);
@@ -1157,9 +1181,9 @@ export function panoLabels(lines: readonly PanoLineIn[], spots: readonly PanoSpo
   // r11 batch 3: a badge never covers an earlier badge's leader, and a leader never runs under an earlier badge (the leader would read as
   // the other badge's). Callout leaders stay out of this test: on the crowded Ash Flat panel it drops the base row.
   const badgeLeads: number[][] = [], badgeBoxes: number[][] = [];
-  placeBadges(places, su, PICTO_PANEL_ROWS, PICTO_PANEL_LOTS, (x, y, w, h, lead, ax, ay) => {
+  placeBadges(places, su, PICTO_PANEL_ROWS, PICTO_PANEL_LOTS, (x, y, w, h, lead, ax, ay, lot) => {
     const ds = panoDiscs(x, y, w, h, 0);
-    if (!free(ds) || onBuilding(x, y, w, h)) return false;
+    if (!free(ds) || onBuilding(x, y, w, h, lot ? [ax, ay] : null)) return false;
     if (shownSegs.some((s) => segmentHitsBox(s[0], s[1], s[2], s[3], x, y, w / 2, h / 2, 0))) return false;
     if (badgeLeads.some((s) => segmentHitsBox(s[0], s[1], s[2], s[3], x, y, w / 2, h / 2, 0))) return false;
     if (lead && badgeBoxes.some((b) => segmentHitsBox(ax, ay, lead[0], lead[1], b[0], b[1], b[2], b[3], 0))) return false;
@@ -1168,13 +1192,57 @@ export function panoLabels(lines: readonly PanoLineIn[], spots: readonly PanoSpo
     badgeBoxes.push([x, y, w / 2, h / 2]);
     if (lead) badgeLeads.push([ax, ay, lead[0], lead[1]]);
     return true;
-  }, shownSegs, buildings).placed.forEach((b) => out.push({ kind: "badge", i: b.i, x: b.x, y: b.y, w: b.w, h: b.h, angle: 0, icons: b.ids, ax: b.lead ? b.ax : undefined, ay: b.lead ? b.ay : undefined, lead: b.lead ?? undefined }));
+  }, shownSegs, buildings.filter((q) => !lots.includes(q)), lots).placed.forEach((b) => out.push({ kind: "badge", i: b.i, x: b.x, y: b.y, w: b.w, h: b.h, angle: 0, icons: b.ids, ax: b.lead ? b.ax : undefined, ay: b.lead ? b.ay : undefined, lead: b.lead ?? undefined }));
 
   // T352d: the road names last (they drop first when room is short). T356: few names (C#'s rule, PosterPaint PlaceRoads): by class (the
   // access road, a highway, a major road), then the longest visible road; one access name and at most roadCap - 1 more (an access name with no
   // spot frees no slot), PANO_ROAD_TAGS_MAX highway
   // tags; a highway's name in a tag box on a visible point of the road (the middle first), off the roofs; any other road's name in capitals
   // along it; no name but the access road's inside the base village cluster
+  // T356 fix round: the visible road segments by line (a tag sits on its own road only, never on a junction; the plain label off every road)
+  const roadSegs: { i: number; s: number[] }[] = [];
+  lines.forEach((l, i) => {
+    if (l.kind !== 2) return;
+    const n = Math.floor(l.pts.length / 3);
+    for (let k = 0; k + 1 < n; k++)
+      if ((l.pts[3 * k + 2] & PANO_VISIBLE) !== 0 && (l.pts[3 * k + 5] & PANO_VISIBLE) !== 0) roadSegs.push({ i, s: [l.pts[3 * k], l.pts[3 * k + 1], l.pts[3 * k + 3], l.pts[3 * k + 4]] });
+  });
+  const onRoads = (x: number, y: number, w: number, h: number, exceptName: string | null): boolean =>
+    roadSegs.some(({ i, s }) => (exceptName === null || lines[i].name !== exceptName) && segmentHitsBox(s[0], s[1], s[2], s[3], x, y, w / 2, h / 2, 0));
+  // T356 fix round (critique open call 1; C# PosterPaint RoadPlain): the access road too short for its name along it: the name straight and
+  // unboxed beside a visible point of its road (the middle first), the side away from the base village first, nearest the road first
+  const plain = (i: number, l: PanoLineIn): boolean => {
+    const chars = [...l.name.toUpperCase()];
+    const adv = chars.map((c) => ((panoCharEm(c) + PANO_ROAD_TRACK_EM) * PANO_ROAD_REM) / PANO_REM_PER_U);
+    const w = adv.reduce((a, b) => a + b, 0), h = (PANO_ROAD_REM * PANO_LINE_EM + 2) / PANO_REM_PER_U, gap = h * 0.36;
+    const vx = cluster ? (cluster[0] + cluster[2]) / 2 : baseSpot ? baseSpot.x : TRAIL_MAP_UNITS / 2;
+    const vy = cluster ? (cluster[1] + cluster[3]) / 2 : baseSpot ? baseSpot.y : TRAIL_MAP_UNITS / 2;
+    const n = Math.floor(l.pts.length / 3), mid = (n - 1) / 2;
+    const order = [...Array(n).keys()].filter((j) => (l.pts[3 * j + 2] & PANO_VISIBLE) !== 0).sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid) || a - b);
+    for (let side = 0; side < 2; side++)
+      for (let ring = 0; ring < PANO_PLAIN_RINGS; ring++)
+        for (const j of order) {
+          const a = Math.max(0, j - 1), b = Math.min(n - 1, j + 1);
+          const dx = l.pts[3 * b] - l.pts[3 * a], dy = l.pts[3 * b + 1] - l.pts[3 * a + 1], dl = Math.hypot(dx, dy) || 1;
+          let nx = -dy / dl, ny = dx / dl;
+          const px = l.pts[3 * j], py = l.pts[3 * j + 1];
+          if ((nx * (px - vx) + ny * (py - vy) < 0) === (side === 0)) { nx = -nx; ny = -ny; }
+          const off = Math.abs(nx) * w / 2 + Math.abs(ny) * h / 2 + gap + ring * h * 0.75;
+          const x = px + nx * off, y = py + ny * off;
+          if (onBuilding(x, y, w, h) || onRoads(x, y, w, h, null)) continue;
+          if (trailSegs.some(({ s }) => segmentHitsBox(s[0], s[1], s[2], s[3], x, y, w / 2, h / 2, 0))
+            || liftSegs.some((s) => segmentHitsBox(s[0], s[1], s[2], s[3], x, y, w / 2, h / 2, 0))) continue;
+          const ds = panoDiscs(x, y, w, h, 0);
+          if (!free(ds)) continue;
+          const glyphs: PanoGlyph[] = [];
+          let pen = 0;
+          chars.forEach((ch, k) => { glyphs.push({ c: ch, x: pen + adv[k] / 2, y: h / 2, angle: 0, w: adv[k] }); pen += adv[k]; });
+          taken.push(...ds);
+          out.push({ kind: "road", i, x, y, w, h, angle: 0, glyphs });
+          return true;
+        }
+    return false;
+  };
   let placed = 0, tags = 0, access = 0;
   for (const r of panoRankRoads(lines)) {
     if (placed - access >= roadCap - 1 && r.band !== PANO_ROAD_ACCESS) continue;
@@ -1188,9 +1256,11 @@ export function panoLabels(lines: readonly PanoLineIn[], spots: readonly PanoSpo
       const vis: number[] = [];
       for (let j = 0; j < n; j++) if ((l.pts[3 * j + 2] & PANO_VISIBLE) !== 0) vis.push(j);
       vis.sort((a, b) => Math.abs(a - (n - 1) / 2) - Math.abs(b - (n - 1) / 2) || a - b);
+      // T356 fix round (M6): on a clear run of its own road, off any other road (no tag on a junction)
       return vis.some((j) => !inCluster(l.pts[3 * j], l.pts[3 * j + 1], w / 2, h / 2) && !onBuilding(l.pts[3 * j], l.pts[3 * j + 1], w, h)
+        && panoClearRun(l.pts, j) >= PANO_TAG_RUN_U && !onRoads(l.pts[3 * j], l.pts[3 * j + 1], w + h, h * 2, l.name)
         && tryPut("tag", i, l.pts[3 * j], l.pts[3 * j + 1], w, h, 0));
-    });
+    }) || r.band === PANO_ROAD_ACCESS && r.idx.some((i) => plain(i, lines[i]));
     if (!put) continue;
     placed++;
     if (r.band === PANO_ROAD_HIGHWAY) tags++;
@@ -1470,6 +1540,8 @@ export const PICTO_KEYLINE_SHARE = 0.06;
 export const PICTO_OFFSET_SHARE = 0.6;
 export const PICTO_RING_SHARE = 1.2;
 export const PICTO_LEADER_SHARE = 1.0;
+/** T356 fix round (C# Pictos.LeaderMaxShare): a row's leader is at most this many badge sides long; a spot farther away is not taken. */
+export const PICTO_LEADER_MAX_SHARE = 4;
 export const PICTO_RINGS = 3;
 /** The merge radius in badge sides (C# Pictos.MergeShare): a row's painted cluster is every building box this near its anchor. */
 export const PICTO_MERGE_SHARE = 2.5;
@@ -1699,8 +1771,8 @@ export interface BadgePlaced { i: number; ids: number[]; x: number; y: number; w
  *  line; only when none is free, the second pass takes any spot. A row across a line, or farther than PICTO_LEADER_SHARE sides from its
  *  cluster, gets a leader from the anchor. `boxes` are the visible building boxes (none on the Plan: body and cluster are the anchor). */
 export function placeBadges(rows: readonly PlaceRow[], s: number, capRows: number, capLots: number,
-  ok: (x: number, y: number, w: number, h: number, lead: [number, number] | null, ax: number, ay: number) => boolean,
-  segs: readonly (readonly number[])[] = [], boxes: readonly MapRect[] = []): { placed: BadgePlaced[]; dropped: number } {
+  ok: (x: number, y: number, w: number, h: number, lead: [number, number] | null, ax: number, ay: number, lot: boolean) => boolean,
+  segs: readonly (readonly number[])[] = [], boxes: readonly MapRect[] = [], lots: readonly MapRect[] = []): { placed: BadgePlaced[]; dropped: number } {
   const placed: BadgePlaced[] = [];
   const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(v, hi));
   let nRows = 0, nLots = 0, dropped = 0;
@@ -1713,19 +1785,27 @@ export function placeBadges(rows: readonly PlaceRow[], s: number, capRows: numbe
     const own = lot ? { x: r.x, y: r.y, w: 0, h: 0 } : badgeBodyOf(r.x, r.y, boxes, s);
     const cl = lot ? own : badgeClusterOf(r.x, r.y, own, boxes, PICTO_MERGE_SHARE * s);
     const bx = own.x + own.w / 2, by = own.y + own.h / 2;
+    // T356 fix round (critique M2; C# PosterPaint PlaceBadges): a lot row whose lot is painted sits on the patch's middle (its anchor), no leader
+    if (lot && lots.some((q) => r.x >= q.x && r.x <= q.x + q.w && r.y >= q.y && r.y <= q.y + q.h) && ok(r.x, r.y, w, h, null, r.x, r.y, true)) {
+      placed.push({ i, ids, x: r.x, y: r.y, w, h, ax: r.x, ay: r.y, lead: null });
+      nLots++;
+      return;
+    }
     for (let pass = 0; pass < 2; pass++) {
       for (let ring = 1; ring <= PICTO_RINGS; ring++) {
         const gap = s * (PICTO_OFFSET_SHARE + (ring - 1) * PICTO_RING_SHARE), up = r.y - gap - h / 2, side = s * 0.3;
-        for (let c = 0; c < 8; c++) {
+        // T356 fix round (C# PlaceBadges): 8-9 beside the cluster at its middle
+        for (let c = 0; c < 10; c++) {
           const x = c === 0 || c === 7 ? r.x : c === 1 ? r.x - w / 2 - side : c === 2 ? r.x + w / 2 + side
-            : c === 3 ? r.x - gap - w / 2 : c === 4 ? r.x + gap + w / 2 : c === 5 ? cl.x - gap - w / 2 : cl.x + cl.w + gap + w / 2;
-          const y = c < 3 ? up : c < 5 ? r.y - h / 2 : c < 7 ? by : cl.y + cl.h + gap + h / 2;
+            : c === 3 ? r.x - gap - w / 2 : c === 4 ? r.x + gap + w / 2 : c === 5 || c === 8 ? cl.x - gap - w / 2 : cl.x + cl.w + gap + w / 2;
+          const y = c < 3 ? up : c < 5 ? r.y - h / 2 : c < 7 ? by : c === 7 ? cl.y + cl.h + gap + h / 2 : cl.y + cl.h / 2;
           const ex = clamp(r.x, x - w / 2, x + w / 2), ey = clamp(r.y, y - h / 2, y + h / 2);
           const across = lineBetween(bx, by, clamp(bx, x - w / 2, x + w / 2), clamp(by, y - h / 2, y + h / 2), segs);
           if (pass === 0 && across) continue;
           const far = Math.hypot(clamp(ex, cl.x, cl.x + cl.w) - ex, clamp(ey, cl.y, cl.y + cl.h) - ey) > s * PICTO_LEADER_SHARE;
           const lead: [number, number] | null = far || across ? [ex, ey] : null;
-          if (!ok(x, y, w, h, lead, r.x, r.y)) continue;
+          if (lead && Math.hypot(ex - r.x, ey - r.y) > PICTO_LEADER_MAX_SHARE * s) continue;
+          if (!ok(x, y, w, h, lead, r.x, r.y, lot)) continue;
           placed.push({ i, ids, x, y, w, h, ax: r.x, ay: r.y, lead });
           if (lot) nLots++; else nRows++;
           return;

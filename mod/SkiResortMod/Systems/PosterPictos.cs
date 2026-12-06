@@ -136,6 +136,9 @@ namespace SkiResortMod.Systems
         /// LeaderShare from its anchor gets a leader. Rows merge within MergeShare badge sides (contract section 4).</summary>
         public const float OffsetShare = 0.6f, RingShare = 1.2f, LeaderShare = 1.0f, MergeShare = 2.5f;
         public const int Rings = 3;
+        /// <summary>T356 fix round: a row's leader is at most this many badge sides long; a spot farther from its anchor is not taken (a lot
+        /// under the base lodge pushed the Corwen service row 9 sides down through the village).</summary>
+        public const float LeaderMaxShare = 4f;
         /// <summary>At most this many glyphs in a row (the rest of a merged row's facts stay in the key).</summary>
         public const int RowMax = 5;
         /// <summary>Caps: building rows and P badges per surface (poster, panel, Plan).</summary>

@@ -581,6 +581,7 @@ namespace PanoramaBatch
         public float[] FTab, CTab;
         public float[] Depth, Wx, Wz, Wh;
         public float[] Img;   // RGB floats
+        public HFloats RoadKeep;   // T356 fix round (M4): the road corridor (Roads to the tree loop of Strokes; PanoramaWork.RoadKeepOn)
         public float[] Ground;   // the painted ground before strokes (RGB): the look gates measure snow on it
         public float[] SunPx;    // direct light per pixel (PanoramaRules.Direct): sun vs shadow for the gates
         public float[] SlopePx;  // ground slope per pixel (degrees): rock vs snow for LG-6
@@ -1585,6 +1586,50 @@ namespace PanoramaBatch
             for (int at = 0; at + 1 < line.Count; at += 2 + PanoramaRules.InkStride * (int)line.Get(at + 1))
                 kinds.Add(p.S.Roads[(int)line.Get(at)].Kind);
             PanoramaPasses.StrokeRoads(ref img, ref mask, w, h, ref line, ref kinds, kl);
+            // T356 fix round (M4): the corridor for the tree strokes (PanoramaWork.Roads)
+            PanoramaPasses.RoadCorridor(ref mask, w, h, ref line, kl);
+            var ft = new FloatBuf { A = r.FTab };
+            var ct = new FloatBuf { A = r.CTab };
+            Field f = p.F;
+            HFloats roads = RoadRecords(p.S);
+            for (int i = 0; i + PanoramaPlaces.PlaceStride <= p.S.Places.Count; i += PanoramaPlaces.PlaceStride)
+                if (LotPainted(p, r, i, kl, ref roads, out PanoramaRoads.Lot lot, out _))
+                    PanoramaPasses.LotCover(ref mask, ref ft, ref ct, ref f, v, lot);
+            r.RoadKeep = mask;
+        }
+
+        /// <summary>T356 fix round (PanoramaWork.LotPainted): the lot at Places offset i, grown to its least picture size; false when hidden,
+        /// under a painted building or faded out.</summary>
+        private static bool LotPainted(Prepared p, ViewResult r, int i, float kl, ref HFloats roads, out PanoramaRoads.Lot lot, out float fade)
+        {
+            lot = default;
+            fade = 0f;
+            if ((int)p.S.Places[i] != PanoramaPlaces.KindParking)
+                return false;
+            PanoramaRules.View v = r.V;
+            var ft = new FloatBuf { A = r.FTab };
+            var ct = new FloatBuf { A = r.CTab };
+            Field f = p.F;
+            float2 pt = new float2(p.S.Places[i + 1], p.S.Places[i + 2]);
+            lot = PanoramaRoads.LotBox(pt, (int)p.S.Places[i + 4], ref roads);
+            lot = PanoramaPasses.LotSized(ref ft, ref ct, ref f, v, lot, kl);
+            float3 s = PanoramaRules.Project(ref ft, ref ct, v, lot.C.x, lot.C.y, f.Height(lot.C.x, lot.C.y) + 0.3f);
+            if (!PointVisible(r, s))
+                return false;
+            for (int b = 0; b < p.S.Buildings.Count && b < p.BuildingK.Length; b++)
+            {
+                BuildingIn bi = p.S.Buildings[b];
+                if (PanoramaRoads.UnderRoof(pt, bi.X, bi.Z, bi.W, bi.D, bi.AngleDeg, p.BuildingK[b]) || PanoramaRoads.UnderRoof(lot.C, bi.X, bi.Z, bi.W, bi.D, bi.AngleDeg, p.BuildingK[b]))
+                    return false;
+            }
+            float best = float.MaxValue;
+            foreach (LiftIn l in p.S.Lifts)
+                best = math.min(best, math.distancesq(l.Base, lot.C));
+            foreach (BuildingIn b in p.S.Buildings)
+                if (b.Kind == "lodge")
+                    best = math.min(best, math.distancesq(new float2(b.X, b.Z), lot.C));
+            fade = PanoramaRoads.FadeK(best < float.MaxValue ? math.sqrt(best) : 1e9f);
+            return fade > 0.02f;
         }
 
         /// <summary>T356 (PanoramaWork.Lots): each parking place as a paved patch (PanoramaRoads.LotBox, PanoramaPasses.PaintLot).</summary>
@@ -1596,22 +1641,8 @@ namespace PanoramaBatch
             HFloats roads = RoadRecords(p.S), scratch = HFloats.New();
             Field f = p.F;
             for (int i = 0; i + PanoramaPlaces.PlaceStride <= p.S.Places.Count; i += PanoramaPlaces.PlaceStride)
-            {
-                if ((int)p.S.Places[i] != PanoramaPlaces.KindParking)
-                    continue;
-                PanoramaRoads.Lot lot = PanoramaRoads.LotBox(new float2(p.S.Places[i + 1], p.S.Places[i + 2]), (int)p.S.Places[i + 4], ref roads);
-                float3 s = PanoramaRules.Project(ref ft, ref ct, v, lot.C.x, lot.C.y, f.Height(lot.C.x, lot.C.y) + 0.3f);
-                if (!PointVisible(r, s))
-                    continue;
-                float best = float.MaxValue;
-                foreach (LiftIn l in p.S.Lifts)
-                    best = math.min(best, math.distancesq(l.Base, lot.C));
-                foreach (BuildingIn b in p.S.Buildings)
-                    if (b.Kind == "lodge")
-                        best = math.min(best, math.distancesq(new float2(b.X, b.Z), lot.C));
-                float fade = PanoramaRoads.FadeK(best < float.MaxValue ? math.sqrt(best) : 1e9f);
-                PanoramaPasses.PaintLot(ref img, ref mask, ref ft, ref ct, ref f, v, lot, fade, kl, ref scratch);
-            }
+                if (LotPainted(p, r, i, kl, ref roads, out PanoramaRoads.Lot lot, out float fade))
+                    PanoramaPasses.PaintLot(ref img, ref mask, ref ft, ref ct, ref f, v, lot, fade, kl, ref scratch);
         }
 
         /// <summary>T352b (PanoramaWork.InkRoads): every road edge's inked line (records: road index, count, then count x (x, y, k, width);
@@ -1631,6 +1662,9 @@ namespace PanoramaBatch
             foreach (BuildingIn b in p.S.Buildings)
                 if (b.Kind == "lodge")
                     anchors.Add(new float2(b.X, b.Z));
+            // T356 fix round (M5): the free ends (PanoramaRoads.EndFlags), as PanoramaWork.InkRoads
+            HFloats recs = RoadRecords(p.S), flags = HFloats.New();
+            PanoramaRoads.EndFlags(ref recs, ref flags, 0);
             for (int ri = 0; ri < p.S.Roads.Count; ri++)
             {
                 RoadIn rd = p.S.Roads[ri];
@@ -1655,6 +1689,7 @@ namespace PanoramaBatch
                 line.Add(ri);
                 line.Add(0f);
                 line.Set(head + 1, PanoramaPasses.InkLine(ref raw, 0, rd.Pts.Length, ref line, PanoramaPasses.InkStepKl * kl, PanoramaPasses.InkSigmaPx(kl)));
+                PanoramaPasses.TaperEnds(ref line, head + 2, (int)line.Get(head + 1), flags.Get(6 * ri + 4) > 0.5f, flags.Get(6 * ri + 5) > 0.5f, PanoramaPasses.RoadTaperKl * kl);
             }
             return line;
         }
@@ -1890,8 +1925,11 @@ namespace PanoramaBatch
                     continue;
                 if (s.y <= h && !PointVisible(r, s))
                     continue;
+                if (r.RoadKeep.G != null && r.RoadKeep.Count == w * h && s.x >= 0f && s.y >= 0f && s.x < w && s.y < h && r.RoadKeep.Get((int)s.y * w + (int)s.x) > 0.5f)
+                    continue;   // T356 fix round (M4): no tree on a road ribbon or a lot (PanoramaWork.Strokes)
                 items.Add(new Item { D = s.z, Index = i, S = s });
             }
+            r.RoadKeep = default;
             for (int b = 0; b < p.S.Buildings.Count; b++)
             {
                 BuildingIn bi = p.S.Buildings[b];

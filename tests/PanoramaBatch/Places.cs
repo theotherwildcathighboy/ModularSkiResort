@@ -52,6 +52,7 @@ namespace PanoramaBatch
             HFloats p = r.Placements;
             float sx = r.W / (float)TrailMapRules.MapUnits, sy = r.PaintH / (float)TrailMapRules.MapUnits;
             var roofs = new List<float4>();
+            var lotBoxes = new List<float4>();   // T356 fix round: the painted lots (LineBox index below 0), also in roofs
             var lifts = Poster.LiftSegments(r.Lines, r.W, r.PaintH);
             var trailAll = new List<float4>();
             var trailLine = new List<int>();   // the line (record start) of each trailAll segment: a leader crosses a line once
@@ -62,6 +63,8 @@ namespace PanoramaBatch
                 {
                     float ax = r.Lines.Get(i + 3) * sx, ay = r.Lines.Get(i + 4) * sy, bx = r.Lines.Get(i + 9) * sx, by = r.Lines.Get(i + 10) * sy;
                     roofs.Add(new float4(math.min(ax, bx), math.min(ay, by), math.max(ax, bx), math.max(ay, by)));
+                    if ((int)r.Lines.Get(i + 1) < 0)
+                        lotBoxes.Add(roofs[roofs.Count - 1]);
                 }
                 if (kind == PanoramaPasses.LineTrail)
                     for (int k = 0; k + 1 < n; k++)
@@ -115,8 +118,16 @@ namespace PanoramaBatch
                     if (PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.SegmentInBox(sg.xy - c, sg.zw - c, h.x, h.y)) { bad++; why.Add($"{at}: on a trail line"); break; }
                 foreach (float4 sg in lifts)
                     if (PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.SegmentInBox(sg.xy - c, sg.zw - c, h.x, h.y)) { bad++; why.Add($"{at}: on a lift line"); break; }
+                // T356 fix round (M2): a P / P$ row may sit on its own lot (the painted lot under its anchor)
+                int ri0 = (int)p.Get(k + 1);
+                bool lotRow0 = (ri0 + 1) * Pictos.RowStride <= W.Rows.Count && (int)W.Rows.Get(ri0 * Pictos.RowStride + 5) == Pictos.KindParking;
+                float2 a0 = lotRow0 ? new float2(W.Rows.Get(ri0 * Pictos.RowStride) * sx, W.Rows.Get(ri0 * Pictos.RowStride + 1) * sy) : default;
                 foreach (float4 b in roofs)
-                    if (c.x + h.x > b.x && c.x - h.x < b.z && c.y + h.y > b.y && c.y - h.y < b.w) { bad++; why.Add($"{at}: on a painted roof"); break; }
+                {
+                    if (lotRow0 && lotBoxes.Contains(b) && a0.x >= b.x && a0.x <= b.z && a0.y >= b.y && a0.y <= b.w)
+                        continue;
+                    if (c.x + h.x > b.x && c.x - h.x < b.z && c.y + h.y > b.y && c.y - h.y < b.w) { bad++; why.Add($"{at}: on a painted roof or lot"); break; }
+                }
                 foreach (float2 e in ends)
                 {
                     float2 near = math.clamp(e, c - h, c + h);
@@ -142,6 +153,8 @@ namespace PanoramaBatch
             check(bad == 0, "PB-badge", $"{tag} {name}: every badge row is off the names, the lines, the stations, the roofs and the edge; at most {Pictos.RowMax} glyphs; leaders cross at most one line ({bad}{(bad > 0 ? ": " + string.Join("; ", why) : "")})");
             check(rows <= Pictos.PosterRows && lots <= Pictos.PosterLots && rows + lots == nb, "PB-badge", $"{tag} {name}: caps {Pictos.PosterRows} rows and {Pictos.PosterLots} P badges ({rows}, {lots})");
 
+            LotGates(tag, name, r, lotBoxes, sx, sy, check, info);
+
             // PB-side (r11 batch 3, the Ash Flat base row of T353c that read across the Cat Track from its lodge): no visible trail or lift line
             // runs between a row and its place's visible body (the center of the painted building box the anchor sits on; a stop, a lot or a
             // place without a box: the anchor itself). A leader does not excuse it on the fixtures: the row belongs on its building's side.
@@ -154,7 +167,7 @@ namespace PanoramaBatch
                 if ((ri + 1) * Pictos.RowStride > W.Rows.Count)
                     continue;
                 float2 a = new float2(W.Rows.Get(ri * Pictos.RowStride) * sx, W.Rows.Get(ri * Pictos.RowStride + 1) * sy);
-                float2 body = BodyOf(roofs, a, (int)W.Rows.Get(ri * Pictos.RowStride + 5) == Pictos.KindParking);
+                float2 body = BodyOf(roofs.FindAll(b => !lotBoxes.Contains(b)), a, (int)W.Rows.Get(ri * Pictos.RowStride + 5) == Pictos.KindParking);
                 float2 c = new float2(p.Get(k + 2), p.Get(k + 3)), h = new float2(p.Get(k + 4), p.Get(k + 5)) * 0.5f, e = math.clamp(body, c - h, c + h);
                 int cross = 0;
                 foreach (float4 sg in trailAll)
@@ -177,6 +190,49 @@ namespace PanoramaBatch
                     if (c.x + h.x > b.x && c.x - h.x < b.z && c.y + h.y > b.y && c.y - h.y < b.w) { onRoof.Add($"spot {(int)p.Get(k + 1) >> 4} at {c.x:F0},{c.y:F0}"); break; }
             }
             check(onRoof.Count == 0, "PT-23", $"{tag} {name}: no elevation label over a painted building ({roofs.Count} visible building boxes; {onRoof.Count}{(onRoof.Count > 0 ? ": " + string.Join(", ", onRoof) : "")})");
+        }
+
+        /// <summary>T356 fix round (critique H3, M2), on a rendered picture: PB-lotbadge: no badge row but a lot's own P / P$ row overlaps a painted
+        /// lot; PB-lotP: a P / P$ row whose anchor lies on a painted lot sits on that lot (its center inside the lot box) with no leader.</summary>
+        private static void LotGates(string tag, string name, Poster.Result r, List<float4> lotBoxes, float sx, float sy, Action<bool, string, string> check, Action<string> info)
+        {
+            var W = r.Work;
+            HFloats p = r.Placements;
+            const int S = PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.PlacedStride;
+            int KB = PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.KindBadge;
+            var off = new List<string>();
+            var onLot = new List<string>();
+            int pOnLot = 0, pWithLot = 0;
+            for (int k = 0; k + S - 1 < p.Count; k += S)
+            {
+                if ((int)p.Get(k) != KB)
+                    continue;
+                int ri = (int)p.Get(k + 1);
+                if ((ri + 1) * Pictos.RowStride > W.Rows.Count)
+                    continue;
+                bool lotRow = (int)W.Rows.Get(ri * Pictos.RowStride + 5) == Pictos.KindParking;
+                float2 a = new float2(W.Rows.Get(ri * Pictos.RowStride) * sx, W.Rows.Get(ri * Pictos.RowStride + 1) * sy);
+                float2 c = new float2(p.Get(k + 2), p.Get(k + 3)), h = new float2(p.Get(k + 4), p.Get(k + 5)) * 0.5f;
+                foreach (float4 b in lotBoxes)
+                {
+                    bool own = lotRow && a.x >= b.x && a.x <= b.z && a.y >= b.y && a.y <= b.w;
+                    if (own)
+                    {
+                        pWithLot++;
+                        bool inside = c.x >= b.x && c.x <= b.z && c.y >= b.y && c.y <= b.w && p.Get(k + 9) < 0f;
+                        if (inside)
+                            pOnLot++;
+                        else
+                            onLot.Add($"P row #{ri} at {c.x:F0},{c.y:F0} off its lot {b.x:F0},{b.y:F0} - {b.z:F0},{b.w:F0}{(p.Get(k + 9) >= 0f ? " (leader)" : "")}");
+                        continue;
+                    }
+                    if (c.x + h.x > b.x && c.x - h.x < b.z && c.y + h.y > b.y && c.y - h.y < b.w)
+                        off.Add($"row #{ri} at {c.x:F0},{c.y:F0} on the lot {b.x:F0},{b.y:F0} - {b.z:F0},{b.w:F0}");
+                }
+            }
+            info($"PB-lotP {tag} {name}: {lotBoxes.Count} painted lot(s), {pWithLot} P row(s) anchored on one, {pOnLot} on their lot");
+            check(off.Count == 0, "PB-lotbadge", $"{tag} {name}: no badge row but a lot's own P covers a painted lot ({off.Count}{(off.Count > 0 ? ": " + string.Join("; ", off) : "")})");
+            check(onLot.Count == 0, "PB-lotP", $"{tag} {name}: each P / P$ row of a painted lot sits on its lot, no leader ({onLot.Count}{(onLot.Count > 0 ? ": " + string.Join("; ", onLot) : "")})");
         }
 
         /// <summary>PB-side: a place's visible body. The painted building box (px) under the anchor: the anchor within its x span and between its top
