@@ -1073,6 +1073,8 @@
     const parkMap = Object.assign({}, trailMapOpen, { trails: trailMapOpen.trails.map((t) => Object.assign({}, t,
       { park: t.entity.index === 201 ? 2 : t.entity.index === 202 ? 1 : 0 })) });
     S["Trail map open, Ash Flat (runs, lifts, problems), terrain parks"] = ashWith({ runs: parkRuns, trailMap: parkMap }, parkLive);
+    // r15 batch 7: the Plan with the park badges while the last Panorama build found a back side (contract 91 panoBack: the "Back side" chip)
+    S["Trail map open, Ash Flat (runs, lifts, problems), terrain parks, back side"] = ashWith({ runs: parkRuns, trailMap: Object.assign({}, parkMap, { panoBack: true }) }, parkLive);
     // critique v1 M6: Trail 2's park with no lift serving the trail (the "Not counted" line); M4: Trail 2's park off, its 4 features kept
     const parkPick = (patch) => Object.assign({}, pick, { runs: parkRuns.map((r) => (r.entity.index === 202 ? Object.assign({}, r, patch) : r)),
       resortLive: [Object.assign({}, pick.resortLive[0], { parkValue: 12, parksCounted: 1 }), pick.resortLive[1]] });
