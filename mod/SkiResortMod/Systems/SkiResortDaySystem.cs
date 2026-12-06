@@ -325,6 +325,83 @@ namespace SkiResortMod.Systems
             }
         }
 
+        /// <summary>SkiHazardSystem.SetReason (1.1 T354c): a trail's hazard reason moved from <paramref name="was"/> to <paramref name="now"/>.
+        /// A move to Danger is HazardClosed; a move from Danger or Debris to None is TrailBack ("open again"), only for a trail this day
+        /// stopped through StoppedToday (the TrailThin rule). A control closure raises no event of its own: AvalancheControl counts the
+        /// area's. A slide's Debris reason is announced by NoteHazardEvent(Avalanche), which also marks the trail stopped. Fields only.</summary>
+        internal void NoteTrailHazard(Entity sign, Entity trail, HazardReason was, HazardReason now)
+        {
+            if (!m_Armed || m_Disabled || !m_DayKnown || trail == Entity.Null || sign == Entity.Null)
+                return;
+            bool closing = now == HazardReason.Danger && was != HazardReason.Danger;
+            bool back = now == HazardReason.None && (was == HazardReason.Danger || was == HazardReason.Debris);
+            if (!closing && !back)
+                return;
+            long t0 = Stopwatch.GetTimestamp();
+            m_InHook = true;
+            try
+            {
+                EnsureDay();
+                if (!m_Areas.TryGetValue(sign, out SkiDayArea area))
+                {
+                    m_Unmapped++;
+                    return;
+                }
+                long subject = KeyOf(trail);
+                if (closing)
+                {
+                    AddEvent(sign, area, SkiDayEventKind.HazardClosed, MinuteNow, subject);
+                    area.StoppedToday.Add(subject);
+                }
+                else if (area.StoppedToday.Remove(subject))
+                    AddEvent(sign, area, SkiDayEventKind.TrailBack, MinuteNow, subject);
+            }
+            catch (Exception e)
+            {
+                Fail(e, nameof(NoteTrailHazard));
+            }
+            finally
+            {
+                m_InHook = false;
+                Hook(t0, nameof(NoteTrailHazard));
+            }
+        }
+
+        /// <summary>SkiHazardSystem (1.1 T354c): one hazard or rush event of this area. <paramref name="subject"/> is the trail, the lift's base
+        /// station or the sign by kind (SkiDayEventKind), <paramref name="count"/> the event's number. A slide on a trail also marks the trail
+        /// stopped, so its reopening reads "open again". <paramref name="sign"/> Null on a lift reads the station's area. Fields only.</summary>
+        internal void NoteHazardEvent(Entity sign, SkiDayEventKind kind, Entity subject, int count)
+        {
+            if (!m_Armed || m_Disabled || !m_DayKnown || subject == Entity.Null)
+                return;
+            long t0 = Stopwatch.GetTimestamp();
+            m_InHook = true;
+            try
+            {
+                EnsureDay();
+                if (sign == Entity.Null)
+                    m_StationSign.TryGetValue(subject, out sign);
+                if (sign == Entity.Null || !m_Areas.TryGetValue(sign, out SkiDayArea area))
+                {
+                    m_Unmapped++;
+                    return;
+                }
+                long key = KeyOf(subject);
+                AddEvent(sign, area, kind, MinuteNow, key, count);
+                if (kind == SkiDayEventKind.Avalanche)
+                    area.StoppedToday.Add(key);
+            }
+            catch (Exception e)
+            {
+                Fail(e, nameof(NoteHazardEvent));
+            }
+            finally
+            {
+                m_InHook = false;
+                Hook(t0, nameof(NoteHazardEvent));
+            }
+        }
+
         /// <summary>SkiLiftTicketSystem.ApplyResults: a party at this sign took <paramref name="count"/> lessons; a resident lesson taker
         /// (<paramref name="residentCitizen"/>, else Null) is placed at this area for the day (its level-up lands here).</summary>
         internal void NoteLessons(Entity sign, int count, Entity residentCitizen)
@@ -693,9 +770,9 @@ namespace SkiResortMod.Systems
             }
         }
 
-        private void AddEvent(Entity sign, SkiDayArea area, SkiDayEventKind kind, int minute, long subject)
+        private void AddEvent(Entity sign, SkiDayArea area, SkiDayEventKind kind, int minute, long subject, int count = 0)
         {
-            area.AddEvent(kind, minute, subject);
+            area.AddEvent(kind, minute, subject, count);
             Revision++;
             if (!m_FirstEvent)
             {

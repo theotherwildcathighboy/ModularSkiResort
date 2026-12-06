@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 85;
+export const HUB_CONTRACT = 88;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -147,6 +147,8 @@ export const PROBLEM = {
   LiftBend: 30,  // a complete or open lift's sharpest tower bend in plan is over 5 deg (sev 1). `count` = the tower number. `detail` = tenths of a degree. `subject` = the tower's net node, `subjectTop` null
   LiftTrainLimit: 31,  // a complete or open lift has a tower whose rope goes past what its sheave train follows (sev 1). `count` = the tower number. `subject` = the tower's net node, `subjectTop` null
   LiftLowSpan: 32,  // a complete or open lift has a span whose carriers pass under the floor (sev 1). `count` / `more` = the tower numbers at its ends (0 = a station). `detail` = their height above the ground in tenths (0 = at or below it). `pct` = 1 cabins / 0 chairs. `subject` = the span's net edge, `subjectTop` null
+  HazardClosed: 33,  // contract 88 (T354c): trails the avalanche danger closed (sev 1). Uses `count`. `subject` = null; the row opens the run list
+  HazardDebris: 34,  // contract 88 (T354c): trails a slide buried (sev 1). Uses `count`
 } as const;
 
 /** ProblemRow.detail of PROBLEM.SkiDaysCannotReach (contract 55, T249): C# SkiDayRules.ReachCause, the cause that holds at least half of
@@ -172,6 +174,12 @@ export const LIFT_WAIT = { None: 0, Short: 1, Medium: 2, Long: 3, Unknown: 4 } a
 /** Contract 64: LiftRiderCount.service. C# SkiLiftDayRules LiftServiceState (L2): Closing = Close lift on and skiers still on the chairs
  *  (they ride to the top), Closed = Close lift on and the chairs empty. */
 export const LIFT_SERVICE = { Open: 0, Closing: 1, Closed: 2 } as const;
+
+/** Contract 88 (T354c): LiftRiderCount.closedWhy. C# LiftClosedWhy (HubRules.cs). */
+export const LIFT_CLOSED_WHY = { None: 0, Player: 1, NoTrail: 2, Destroyed: 3, Debris: 4, Opening: 5, Storm: 6 } as const;
+
+/** Contract 88 (T354c): RunLive.hazard. C# HazardReason (HazardRules.cs). Control = a timed morning avalanche control, Danger = closed for avalanche danger, Debris = buried by a slide. */
+export const RUN_HAZARD = { None: 0, Control: 1, Danger: 2, Debris: 3 } as const;
 
 /** Contract 64: RiderRow.state. C# SkiCustodyRules CustodyState. Holding = the rider's chair was removed: it waits at the station and
  *  boards first. SkiCarrier and DeckSeat are later rounds (S1a, S4). */
@@ -1228,6 +1236,12 @@ export interface ResortLive {
   /** Contract 77: the receipt's sum before the square root, C#'s Result.S = (runs + lifts [+ school]) x variety x vertical. terrain =
    *  K x sqrt(terrainSum). 0 = nothing counts yet, -1 = no result. */
   terrainSum: number;
+  /** Contract 88 (T354c): the Mountain hazards switch is on and the system runs. false = no danger row, no coverage row. */
+  hazardsOn: boolean;
+  /** The area's avalanche danger word, 0..4 (Low .. Extreme). -1 unknown (switch off, no trail with a start zone, before the first pass). */
+  dangerLevel: number;
+  /** The share of the area's trail start zones a patrol hut or HQ covers, 0..100. -1 unknown. */
+  patrolCoveragePct: number;
 }
 
 /** Contract 77: one factor row of the Welcome Sign's own efficiency, as the game's Efficiency section lists it. `factor` is the
@@ -1329,6 +1343,12 @@ export interface RunLive {
   thinCount: number;
   /** A trail's icy meters. 0 none. */
   icyM: number;
+  /** Contract 88 (T354c): RUN_HAZARD. 0 none (always 0 for a run area and with the switch off). */
+  hazard: number;
+  /** The clock minute 0..1439 the hazard closure ends. -1 none or unknown. */
+  hazardUntilMin: number;
+  /** The trail's own danger word 0..4. -1 unknown (a cat track, a trail with no start zone). */
+  hazardLevel: number;
 }
 
 /** One lift (LiftCensus row). */
@@ -1475,6 +1495,8 @@ export interface LiftRiderCount {
   shared: number;
   /** LIFT_TOP_END: where the skiers go at its top (a run, another lift's line, or nowhere). 0 unknown. */
   topEnd: number;  // contract 71 (1.1 T317)
+  /** LIFT_CLOSED_WHY (contract 88, T354c): why a Closing / Closed lift takes no riders. 0 none. */
+  closedWhy: number;
 }
 
 /** Contract 64: one rider of the open lift. */
@@ -1496,7 +1518,7 @@ export interface RiderRow {
 export const RIDER_FLAG = { Board: 1, Local: 2 } as const;
 
 /** Contract 76 (1.1 T342): SkiDayEvent.kind. C# SkiResortDayRules SkiDayEventKind. SeasonOpen and Record are reserved (not raised yet). */
-export const SKI_DAY_EVENT = { None: 0, NoPower: 1, PowerBack: 2, TrailThin: 3, TrailBack: 4, Powder: 5, SeasonOpen: 6, Record: 7, NewLift: 8, LocalUp: 9 } as const;
+export const SKI_DAY_EVENT = { None: 0, NoPower: 1, PowerBack: 2, TrailThin: 3, TrailBack: 4, Powder: 5, SeasonOpen: 6, Record: 7, NewLift: 8, LocalUp: 9, PowderRush: 10, AvalancheControl: 11, HazardClosed: 12, Avalanche: 13, LiftDebris: 14, BuildingsLost: 15, StormStop: 16, StormOver: 17 } as const;
 
 /** Contract 76: one notable event of today (newest first, at most 3; SkiDayArea.moreEvents counts the dropped). */
 export interface SkiDayEvent {
@@ -1504,6 +1526,8 @@ export interface SkiDayEvent {
   kind: number;
   /** Minutes after midnight, game time. */
   minute: number;
+  /** Contract 88 (T354c): the event's number N (skiers in line, trails open late, buildings lost). 0 for the older kinds. */
+  count: number;
   /** The lift, trail or citizen; null for an area-wide event (Powder). */
   subject: Entity;
   /** The vanilla name of the subject (the area's sign when the subject is null or gone). The UI may prefer its own row names. */

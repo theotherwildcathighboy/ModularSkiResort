@@ -231,6 +231,8 @@ const ENUM_PAIRS = [
   ["RUN_END", "Systems/SkiRunGraphRules.cs", "RunEnd"],
   ["LIFT_TOP_END", "Systems/SkiRunGraphRules.cs", "LiftTopEnd"],
   ["SKI_DAY_EVENT", "Systems/SkiResortDayRules.cs", "SkiDayEventKind"],  // contract 76 (1.1 T342)
+  ["LIFT_CLOSED_WHY", "Systems/HubRules.cs", "LiftClosedWhy"],  // contract 88 (T354c)
+  ["RUN_HAZARD", "Systems/HazardRules.cs", "HazardReason"],  // contract 88 (T354c)
 ];
 /** Rule R19: components the game can render as a placeholder argument (a renderString and a propsAreEqual: LocText carries
  * LocalizedString's, src/hub/parts.tsx) */

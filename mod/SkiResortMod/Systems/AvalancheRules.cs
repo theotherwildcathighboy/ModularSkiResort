@@ -204,6 +204,18 @@ namespace SkiResortMod.Systems
             return f == 0 ? 1 : f;
         }
 
+        /// <summary>1.1 T354c: the clock minute of the day (0..1439) at which <paramref name="untilFrame"/> falls, given that it is
+        /// <paramref name="nowMinute"/> now at frame <paramref name="now"/>. -1 for no frame (0), a frame that is not after now, or a bad
+        /// minute. A long closure (a debris close of up to 36 hours) names its clock time only: the day is not part of it.</summary>
+        public static int MinuteOfFrame(int untilFrame, uint now, int nowMinute)
+        {
+            if (nowMinute < 0 || nowMinute >= 1440 || !FrameAfter(untilFrame, now))
+                return -1;
+            long ahead = (long)(int)((uint)untilFrame - now);   // signed: FrameAfter proved it is positive
+            long minutes = (long)math.round(ahead * 60.0 / FramesPerHour);
+            return (int)((nowMinute + minutes) % 1440L);
+        }
+
         /// <summary>One hourly (or on-demand) pass over one trail. <paramref name="h"/> = this pass's danger, <paramref name="prevH"/> =
         /// the last pass's (this load; NaN at the first pass: no rise). <paramref name="hourOfDay"/> 0..24, <paramref name="dayKey"/> the
         /// calendar day (SkiDayRules.DayKey). Writes only OwnMask bits, UntilFrame and DayKey.</summary>

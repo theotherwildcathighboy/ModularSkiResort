@@ -43,7 +43,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The contract number (bindings.ts HUB_CONTRACT). Bump both together whenever a binding, trigger, field or meaning
         /// changes (Engine notes: Near HubContract lists what each number appended).</summary>
-        public const int HubContract = 85;   // 79 (P3a): TrailMapState.panoAzDeg (the panorama compass). 80 (T345b): lodgeSeats. 81 (T346): TrailMapState.exportState / exportFile / exportFail, trigger trailMapExport. 82 (T351b): LodgeSeatRow.lunchLink / lunches / lunchOn, SkiDayArea.lunches / busiestLodge / busiestLodgeLunches / busiestLodgePeak / busiestLodgeMin, SkiDayTotals.lunches. 83 (T353a): TrailMapState.baseM is the base area (the lowest lift bottom where most lifts start), TRAIL_MAP_SPOT.Low, TRAIL_MAP_PANO_SPOT.Peak / Low. 84 (T352d): TrailMapPanoLine kind 2 (a named road: its name, band = PanoramaRoads kind) and kind 3 (a building box near the resort). 85 (T353b): TrailMapState.places / panoPlaces (TrailMapPlace rows), lotSpaces / streetSpaces; the map signature holds the grading scheme and the unit setting
+        public const int HubContract = 88;   // 79 (P3a): TrailMapState.panoAzDeg (the panorama compass). 80 (T345b): lodgeSeats. 81 (T346): TrailMapState.exportState / exportFile / exportFail, trigger trailMapExport. 82 (T351b): LodgeSeatRow.lunchLink / lunches / lunchOn, SkiDayArea.lunches / busiestLodge / busiestLodgeLunches / busiestLodgePeak / busiestLodgeMin, SkiDayTotals.lunches. 83 (T353a): TrailMapState.baseM is the base area (the lowest lift bottom where most lifts start), TRAIL_MAP_SPOT.Low, TRAIL_MAP_PANO_SPOT.Peak / Low. 84 (T352d): TrailMapPanoLine kind 2 (a named road: its name, band = PanoramaRoads kind) and kind 3 (a building box near the resort). 85 (T353b): TrailMapState.places / panoPlaces (TrailMapPlace rows), lotSpaces / streetSpaces; the map signature holds the grading scheme and the unit setting. 88 (T354c): mountain hazards in the hub. ResortLive.hazardsOn / dangerLevel / patrolCoveragePct, RunLive.hazard / hazardUntilMin / hazardLevel, LiftRiderCount.closedWhy, SkiDayEvent.count and event kinds 10..15, PROBLEM.HazardClosed / HazardDebris (86 and 87 belong to T354b / T354d)
 
         /// <summary>The `contract` value the UI reads as "C# absent" (bindings.ts CONTRACT_ABSENT). Pushed after the one-shot "!!!"
         /// until the next load: the UI then shows its "not connected" notice instead of launchers that do nothing.</summary>
@@ -4179,6 +4179,13 @@ namespace SkiResortMod.Systems
                 WriteSignPanel(writer, r.SignPanel);
                 writer.PropertyName("terrainSum");
                 writer.Write(Fin(r.TerrainSum));
+                // Contract 88 (T354c): mountain hazards. Every path writes every field.
+                writer.PropertyName("hazardsOn");
+                writer.Write(r.HazardsOn);
+                writer.PropertyName("dangerLevel");
+                writer.Write(r.DangerLevel);
+                writer.PropertyName("patrolCoveragePct");
+                writer.Write(r.PatrolCoveragePct);
                 writer.TypeEnd();
             }
             writer.ArrayEnd();
@@ -4356,6 +4363,12 @@ namespace SkiResortMod.Systems
                 writer.Write(r.ThinCount);
                 writer.PropertyName("icyM");
                 writer.Write(r.IcyM);
+                writer.PropertyName("hazard");        // contract 88 (T354c): HazardReason, 0 none / 1 control / 2 danger / 3 debris
+                writer.Write(r.Hazard);
+                writer.PropertyName("hazardUntilMin"); // the clock minute the closure ends, -1 none or unknown
+                writer.Write(r.HazardUntilMin);
+                writer.PropertyName("hazardLevel");   // the trail's danger word 0..4, -1 unknown
+                writer.Write(r.HazardLevel);
                 writer.TypeEnd();
             }
             writer.ArrayEnd();

@@ -60,12 +60,12 @@
     { entity: E(206), name: "Trail 6", kind: 0, bound: false, lengthM: 640, dropM: 95, areaM2: 19000, sign: NULL, ordinal: 6, customName: false, band: -1, gradePct: 0, steepestPct: 0, approx: true, member: false, served: false, servedBy: NULL, valueFull: 0, bandValue: 0, sizeFactor: 0, typeFactor: 0, servedFactor: 0, gunSpacingM: 0, lightSpacingM: 0, paidSteps: 0, trailKind: 0, signsOff: false },
   ];
   const runLive = [
-    { entity: E(201), openState: 2, openFactor: 1.0, snowPct: 92, snowEstimated: false, valueNow: 1.0, costMonth: 4600, snowDepthCm: 180, gunWhy: 1, snowGap: 0, runEnd: 1, thinM: 0, thinCount: 0, icyM: 120 },
-    { entity: E(202), openState: 2, openFactor: 1.0, snowPct: 100, snowEstimated: false, valueNow: 1.6, costMonth: 17600, snowDepthCm: 240, gunWhy: 2, snowGap: 0, runEnd: 1, thinM: 0, thinCount: 0, icyM: 0 },
-    { entity: E(203), openState: 1, openFactor: 0.5, snowPct: 61, snowEstimated: true, valueNow: 0.95, costMonth: 0, snowDepthCm: -1, gunWhy: 0, snowGap: 0, runEnd: 1, thinM: 340, thinCount: 3, icyM: 0 },
-    { entity: E(204), openState: 0, openFactor: 0, snowPct: 63, snowEstimated: false, valueNow: 0, costMonth: 3600, snowDepthCm: 130, gunWhy: 3, snowGap: 1, runEnd: 2, thinM: 0, thinCount: 0, icyM: 0 },
-    { entity: E(205), openState: 2, openFactor: 1.0, snowPct: 90, snowEstimated: false, valueNow: 0.2, costMonth: 480, snowDepthCm: 95, gunWhy: 4, snowGap: 0, runEnd: 1, thinM: 80, thinCount: 1, icyM: 0 },
-    { entity: E(206), openState: -1, openFactor: 0, snowPct: 0, snowEstimated: true, valueNow: 0, costMonth: 0, snowDepthCm: -1, gunWhy: 0, snowGap: 0, runEnd: 0, thinM: 0, thinCount: 0, icyM: 0 },
+    { entity: E(201), openState: 2, openFactor: 1.0, snowPct: 92, snowEstimated: false, valueNow: 1.0, costMonth: 4600, snowDepthCm: 180, gunWhy: 1, snowGap: 0, runEnd: 1, thinM: 0, thinCount: 0, icyM: 120, hazard: 0, hazardUntilMin: -1, hazardLevel: -1 },
+    { entity: E(202), openState: 2, openFactor: 1.0, snowPct: 100, snowEstimated: false, valueNow: 1.6, costMonth: 17600, snowDepthCm: 240, gunWhy: 2, snowGap: 0, runEnd: 1, thinM: 0, thinCount: 0, icyM: 0, hazard: 0, hazardUntilMin: -1, hazardLevel: -1 },
+    { entity: E(203), openState: 1, openFactor: 0.5, snowPct: 61, snowEstimated: true, valueNow: 0.95, costMonth: 0, snowDepthCm: -1, gunWhy: 0, snowGap: 0, runEnd: 1, thinM: 340, thinCount: 3, icyM: 0, hazard: 0, hazardUntilMin: -1, hazardLevel: -1 },
+    { entity: E(204), openState: 0, openFactor: 0, snowPct: 63, snowEstimated: false, valueNow: 0, costMonth: 3600, snowDepthCm: 130, gunWhy: 3, snowGap: 1, runEnd: 2, thinM: 0, thinCount: 0, icyM: 0, hazard: 0, hazardUntilMin: -1, hazardLevel: -1 },
+    { entity: E(205), openState: 2, openFactor: 1.0, snowPct: 90, snowEstimated: false, valueNow: 0.2, costMonth: 480, snowDepthCm: 95, gunWhy: 4, snowGap: 0, runEnd: 1, thinM: 80, thinCount: 1, icyM: 0, hazard: 0, hazardUntilMin: -1, hazardLevel: -1 },
+    { entity: E(206), openState: -1, openFactor: 0, snowPct: 0, snowEstimated: true, valueNow: 0, costMonth: 0, snowDepthCm: -1, gunWhy: 0, snowGap: 0, runEnd: 0, thinM: 0, thinCount: 0, icyM: 0, hazard: 0, hazardUntilMin: -1, hazardLevel: -1 },
   ];
   const lifts = [
     { entity: E(301), top: E(311), sign: SIGN, name: "Meadow Quad", customName: true, state: 0, sections: 3, towers: 14, chairs: 62, chairsRiding: 62, gaps: 0, towersRemoved: 0, lengthM: 1680, riseM: 470, horizontalM: 1612, alignKnown: true, alignOffsetM: 0.4, alignYawDeg: 1.2, capacityPerHour: 2400, hasBase: true, hasTop: true, powered: true, counted: true, status: 0, rideTimeS: 420, runsServed: 2, costMonth: 3900, billedReduced: false, type: "detachable", seats: 4, speedMps: 5.0, lastRideMin: 963 },
@@ -120,7 +120,7 @@
     // the receipt's sum before the root: 4 x sqrt(51.82) = 28.8 (the terrain above).
     signPanel: { efficiencyPct: 81, jobs: 20, filled: 14, eduJobs: [4, 8, 6, 2, 0], eduFilled: [4, 6, 3, 1, 0], upkeepMonth: 2400, wagesMonth: 11200,
       factors: [{ factor: "Staffing", pct: -12, result: 88 }, { factor: "ElectricitySupply", pct: -7, result: 81 }] },
-    terrainSum: 51.82,
+    terrainSum: 51.82, hazardsOn: false, dangerLevel: -1, patrolCoveragePct: -1,
   };
   const live2 = Object.assign({}, live, { terrainSum: 0, signPanel: { efficiencyPct: -1, jobs: 0, filled: 0, eduJobs: [0, 0, 0, 0, 0], eduFilled: [0, 0, 0, 0, 0], upkeepMonth: -1, wagesMonth: -1, factors: [] }, bonusPct: 0, bonusSizePct: 0, bonusLiftLines: 0, bonusTierPoints: 0, bonusOpenSharePct: 0, hotelGuests: -1, hotelRented: -1, hotelRooms: -1, sign: SIGN2, status: 0, runsOpen: 0, runsPartly: 0, snowPct: 0, attraction: 0, attractionFull: 0, lodgesActive: 0, estKnown: false, estTourists: 0, nextStep: 1, netMonth: 0, skiDaysState: 3, guestsThisMonth: 0, ticketIncomeMonth: 0 });
   const problems = [
@@ -383,9 +383,9 @@
   const cn = (name) => ({ __Type: "names.CustomName", name });
   const liftRiders = { ready: true, sign: SIGN, open: NULL, more: 334,
     lifts: [
-      { entity: E(301), chair: 38, line: 300, held: 3, way: 12, skiing: 152, waitS: 450, wait: 3, closed: false, service: 0, shared: 2, topEnd: 1 },
-      { entity: E(302), chair: 6, line: 0, held: 0, way: 0, skiing: 9, waitS: 0, wait: 0, closed: true, service: 1, shared: 1, topEnd: 2 },
-      { entity: E(303), chair: 0, line: 0, held: 0, way: 0, skiing: 0, waitS: 0, wait: 0, closed: false, service: 0, shared: 1, topEnd: 3 },
+      { entity: E(301), chair: 38, line: 300, held: 3, way: 12, skiing: 152, waitS: 450, wait: 3, closed: false, service: 0, shared: 2, topEnd: 1, closedWhy: 0 },
+      { entity: E(302), chair: 6, line: 0, held: 0, way: 0, skiing: 9, waitS: 0, wait: 0, closed: true, service: 1, shared: 1, topEnd: 2, closedWhy: 0 },
+      { entity: E(303), chair: 0, line: 0, held: 0, way: 0, skiing: 0, waitS: 0, wait: 0, closed: false, service: 0, shared: 1, topEnd: 3, closedWhy: 0 },
     ],
     riders: [
       { entity: E(901), name: cn("Maximiliana Oberhollenzer-Featherstonehaugh"), state: 1, level: 1, flags: 0 },
@@ -408,9 +408,9 @@
     busiestLift: E(301), busiestRides: 4210,
     waitLift: E(301), waitS: 492, waitMinute: 642, lastBoardMinute: 963, groomed: 3, groomable: 4, openTrails: 4, newSnowCm: 21, yesterday: dayYesterday,
     events: [
-      { kind: 2, minute: 905, subject: E(302), name: cn("Lift 2") },
-      { kind: 9, minute: 781, subject: E(950), name: cn("Lea Novak") },
-      { kind: 1, minute: 664, subject: E(302), name: cn("Lift 2") },
+      { kind: 2, minute: 905, count: 0, subject: E(302), name: cn("Lift 2") },
+      { kind: 9, minute: 781, count: 0, subject: E(950), name: cn("Lea Novak") },
+      { kind: 1, minute: 664, count: 0, subject: E(302), name: cn("Lift 2") },
     ], moreEvents: 2 };
   const dayEmpty = (sign) => ({ sign, sinceLoad: true, skiers: 0, skiersCapped: false, levels: [0, 0, 0, 0], noLevel: [0, 0, 0, 0], missingLevel: -1,
     boarders: 0, residents: 0, tourists: 0, rides: 0, verticalM: 0, lessons: 0, levelsGained: 0, lunches: 0, busiestLodge: NULL, busiestLodgeLunches: 0, busiestLodgePeak: 0, busiestLodgeMin: -1,
@@ -420,7 +420,7 @@
   const skiDay = { ready: true, areas: [dayAsh, dayEmpty(SIGN2)] };
   const residentSkiers = { known: true, seasonKnown: true, rows: 5120, onSkis: 3870, skiedThisSeason: 2140, lessonThisSeason: 310, movedUp: 655, grewUp: 412,
     advancedPlus: 905, localAdvanced: 88 };
-  const base = { hubOpen: false, contract: 85, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
+  const base = { hubOpen: false, contract: 88, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
     resorts: [], resortLive: [], selectedResort: NULL, runs: [], runLive: [], lifts: [], problems: [], city, pisteMap: true, follow: 0, history: [],
     liftLine: { available: true, active: false, state: "PickBase" }, quickRuns, catTrackDeleteMode: false, catTrackSkiWay: false, lodgeParking, lodgeSeats,
     runReplaced: { seq: 0, from: { index: 0, version: 0 }, to: { index: 0, version: 0 } },
@@ -976,13 +976,56 @@
     S["Ash Flat (runs, lifts, problems), money nine digits"] = moneyNet(-123456789);
     // Night: the lifts closed, the card still shows the day that ended (the ledger rolls at 05:00): the last ride 19:10, a stopped lift and
     // one the player closed (the base lifts and riders), and one event, powder at 05:12.
-    S["Ash Flat (runs, lifts, problems), today night"] = ashWith({ skiDay: { ready: true, areas: [Object.assign({}, dayAsh, { events: [{ kind: 5, minute: 312, subject: NULL, name: cn("Ash Flat") }], moreEvents: 0 }), dayEmpty(SIGN2)] } });
+    S["Ash Flat (runs, lifts, problems), today night"] = ashWith({ skiDay: { ready: true, areas: [Object.assign({}, dayAsh, { events: [{ kind: 5, minute: 312, count: 0, subject: NULL, name: cn("Ash Flat") }], moreEvents: 0 }), dayEmpty(SIGN2)] } });
     // Many events: the three newest and "9 more events today", the longest names.
     S["Ash Flat (runs, lifts, problems), today many events"] = ashWith({ skiDay: { ready: true, areas: [Object.assign({}, dayAsh, {
       events: [
-        { kind: 3, minute: 1002, subject: E(203), name: cn("North Face") },
-        { kind: 8, minute: 955, subject: E(999), name: cn("Grand Mountain Hospitality Express Gondola") },
-        { kind: 4, minute: 930, subject: E(201), name: cn("Ash Flat Meadow") },
+        { kind: 3, minute: 1002, count: 0, subject: E(203), name: cn("North Face") },
+        { kind: 8, minute: 955, count: 0, subject: E(999), name: cn("Grand Mountain Hospitality Express Gondola") },
+        { kind: 4, minute: 930, count: 0, subject: E(201), name: cn("Ash Flat Meadow") },
       ], moreEvents: 9 }), dayEmpty(SIGN2)] } });
+    // 1.1 T354c (contract 88): mountain hazards in the hub. The base scenarios keep the switch off (no rows). Hazards: coverage 58 %, danger
+    // Considerable, a trail held for avalanche control until 09:45 (Ash Flat Meadow), one closed for danger (Trail 2), one buried (North Face),
+    // the three newest events (powder rush, control, a closed trail), and the problem row for the closed trail.
+    const hazardRuns = (rows) => runLive.map((r) => Object.assign({}, r, rows[r.entity.index] || {}));
+    const hazardProblem = (code, count) => ({ sign: SIGN, code, severity: 1, subject: NULL, subjectTop: NULL, name: "", count, pct: 0, factor: "", more: 0, detail: 0, ifFixed: 0, buildItem: "" });
+    const hazardDay = (events, more) => ({ skiDay: { ready: true, areas: [Object.assign({}, dayAsh, { events, moreEvents: more || 0 }), dayEmpty(SIGN2)] } });
+    const hazardLive = { hazardsOn: true, dangerLevel: 2, patrolCoveragePct: 58 };
+    S["Ash Flat (runs, lifts, problems), hazards"] = ashWith(Object.assign({
+      runLive: hazardRuns({ 201: { hazard: 1, hazardUntilMin: 585, hazardLevel: 2 }, 202: { hazard: 2, hazardLevel: 3 }, 203: { hazard: 3, hazardUntilMin: 1020, hazardLevel: 4 }, 204: { hazardLevel: 2 } }),
+      problems: [hazardProblem(33, 1)].concat(problems),
+    }, hazardDay([
+      { kind: 12, minute: 601, count: 0, subject: E(202), name: cn("Trail 2") },
+      { kind: 11, minute: 545, count: 3, subject: SIGN, name: cn("Ash Flat") },
+      { kind: 10, minute: 520, count: 214, subject: E(301), name: cn("Meadow Quad") },
+    ], 2)), hazardLive);
+    // Coverage maxed (every trail covered: the row says so, no lever), danger Low.
+    S["Ash Flat (runs, lifts, problems), hazards maxed"] = ashWith({}, { hazardsOn: true, dangerLevel: 0, patrolCoveragePct: 100 });
+    // The slide: debris on North Face, a lift closed by it, two buildings lost, danger Extreme, the problem row for the buried trail.
+    S["Ash Flat (runs, lifts, problems), hazards debris"] = ashWith(Object.assign({
+      runLive: hazardRuns({ 203: { hazard: 3, hazardLevel: 4 }, 202: { hazardLevel: 3 } }),
+      problems: [hazardProblem(34, 2)].concat(problems),
+    }, hazardDay([
+      { kind: 15, minute: 330, count: 2, subject: E(203), name: cn("North Face") },
+      { kind: 14, minute: 330, count: 0, subject: E(301), name: cn("Meadow Quad") },
+      { kind: 13, minute: 329, count: 0, subject: E(203), name: cn("North Face") },
+    ])), { hazardsOn: true, dangerLevel: 4, patrolCoveragePct: 12 });
+    // One building lost and one trail open late, singular lines.
+    S["Ash Flat (runs, lifts, problems), hazards singular"] = ashWith(hazardDay([
+      { kind: 15, minute: 330, count: 1, subject: E(203), name: cn("North Face") },
+      { kind: 11, minute: 320, count: 1, subject: SIGN, name: cn("Ash Flat") },
+    ]), { hazardsOn: true, dangerLevel: 1, patrolCoveragePct: 0 });
+    // The lift Close row's reasons: no open trail at the top (Closed), the debris close, a timed control (Closing), the player's own Close (no reason).
+    const pick = S["Ash Flat, no tool on (runs, lifts, problems)"];
+    const liftWhy = (a, b, c) => Object.assign({}, pick, { liftRiders: Object.assign({}, liftRiders, { lifts: [
+      Object.assign({}, liftRiders.lifts[0], a), Object.assign({}, liftRiders.lifts[1], b), Object.assign({}, liftRiders.lifts[2], c)] }) });
+    S["Ash Flat, no tool on (runs, lifts, problems), lift closed no trail"] = liftWhy({ service: 2, closedWhy: 2, chair: 0, skiing: 0 }, { service: 1, closedWhy: 4 }, { service: 2, closedWhy: 3 });
+    S["Ash Flat, no tool on (runs, lifts, problems), lift closing control"] = liftWhy({ service: 1, closedWhy: 5 }, { service: 2, closedWhy: 4 }, {});
+    // T354e storm hold: the lift reads Closed: storm, and the ledger has the stop and the end of the storm.
+    S["Ash Flat, no tool on (runs, lifts, problems), lift closed storm"] = liftWhy({ service: 2, closedWhy: 6, chair: 0, skiing: 0 }, {}, {});
+    S["Ash Flat (runs, lifts, problems), hazards storm"] = ashWith(hazardDay([
+      { kind: 17, minute: 840, count: 0, subject: E(301), name: cn("Meadow Quad") },
+      { kind: 16, minute: 760, count: 0, subject: E(301), name: cn("Meadow Quad") },
+    ]), { hazardsOn: true, dangerLevel: 1, patrolCoveragePct: 58 });
   }
 })();

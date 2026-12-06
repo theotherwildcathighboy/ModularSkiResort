@@ -33,6 +33,7 @@ namespace SkiResortMod.Systems
             public LiftWaitGrade Grade;
             public bool Closed;
             public LiftServiceState Service;
+            public LiftClosedWhy ClosedWhy;   // contract 88 (T354c): why a closed / closing lift takes no riders
             public byte TopEnd;   // contract 71 (1.1 T317): LiftTopEnd of the lift at this base (SkiCarrierSystem.TopEndOf)
         }
 
@@ -307,6 +308,7 @@ namespace SkiResortMod.Systems
                     Shared = LiftsAtBase(l.Entity),
                     Closed = riders.IsPlayerClosed(l.Entity),
                     Service = riders.ServiceOf(l.Entity),
+                    ClosedWhy = riders.ClosedWhyOf(l.Entity),
                     TopEnd = TopEndOf(l.Entity),
                 };
                 c.Line = standing + c.Held;
@@ -324,6 +326,7 @@ namespace SkiResortMod.Systems
                 m_RidersSigNow.Add(c.Shared);
                 m_RidersSigNow.Add(c.Closed ? 1 : 0);
                 m_RidersSigNow.Add((int)c.Service);
+                m_RidersSigNow.Add((int)c.ClosedWhy);
                 m_RidersSigNow.Add(c.TopEnd);
                 if (l.Entity == m_RidersOpen)
                     openSeen = true;
@@ -437,6 +440,8 @@ namespace SkiResortMod.Systems
                 writer.Write(c.Closed);
                 writer.PropertyName("service");
                 writer.Write((int)c.Service);
+                writer.PropertyName("closedWhy");   // contract 88 (T354c): LIFT_CLOSED_WHY
+                writer.Write((int)c.ClosedWhy);
                 writer.PropertyName("shared");
                 writer.Write(c.Shared);
                 writer.PropertyName("topEnd");   // contract 71 (1.1 T317): LIFT_TOP_END, where the lift's top leads for the skiers

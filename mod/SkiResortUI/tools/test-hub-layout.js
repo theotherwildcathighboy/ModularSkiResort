@@ -855,6 +855,30 @@ const HUBLIFE = [];
   );
 }
 
+// 1.1 T354c (contract 88): mountain hazards in the hub. The Mountain fold with the coverage row (and its tip), the Today card with the danger row
+// and the hazard events, the Trails list with a held, a closed and a buried trail (and a tip), the problem band, the lift Close row with its reasons.
+// 1080, 2160 and 720. `--list=t354c` picks this list.
+const T354C = [];
+{
+  const H = (tag) => `${ASH}, ${tag}`;
+  const P = (tag) => `${PICK}, ${tag}`;
+  for (const [h, tag] of [[1080, "1080"], [2160, "2160"], [720, "720"]]) {
+    T354C.push(
+      [`c01-mountain-patrol-${tag}`, h, { scenario: H("hazards"), view: 0, tab: "trails", foldText: "Mountain" }],
+      [`c02-mountain-patrol-tip-${tag}`, h, { scenario: H("hazards"), view: 0, tab: "trails", foldText: "Mountain", hover: "Patrol coverage" }],
+      [`c03-mountain-maxed-tip-${tag}`, h, { scenario: H("hazards maxed"), view: 0, tab: "trails", foldText: "Mountain", hover: "Patrol coverage" }],
+      [`c04-today-hazards-${tag}`, h, { scenario: H("hazards"), view: 0, tab: "trails", today: 1 }],
+      [`c05-today-debris-${tag}`, h, { scenario: H("hazards debris"), view: 0, tab: "trails", today: 1 }],
+      [`c06-today-storm-${tag}`, h, { scenario: H("hazards storm"), view: 0, tab: "trails", today: 1 }],
+      [`c07-trails-hazard-${tag}`, h, { scenario: H("hazards"), view: 1 }],
+      [`c08-trails-danger-tip-${tag}`, h, { scenario: H("hazards"), view: 1, hover: "Trail 2" }],
+      [`c09-lift-no-trail-${tag}`, h, { scenario: P("lift closed no trail"), view: 2, clickLift: "Meadow Quad" }],
+      [`c10-lift-closing-control-${tag}`, h, { scenario: P("lift closing control"), view: 2, clickLift: "Meadow Quad" }],
+      [`c11-lift-storm-${tag}`, h, { scenario: P("lift closed storm"), view: 2, clickLift: "Meadow Quad" }],
+    );
+  }
+}
+
 // r8/hubfix: the Finances income fold at text scale 1.5 (pages 1 to 3), the Finances tile at six, seven and nine digits, the Trails list
 // (the patchy North Face row), the Mountain header (the dim "Vertical drop:" label) and the Today card (Vertical skied). 1080 and text scale
 // 1.5 are the tightest. `--list=hubfix` picks this list. Before = main 55c19bc3, after = the branch (the file names stay the same).
@@ -1116,7 +1140,7 @@ async function main() {
     const b = browsers[0];
     if (shotsArg) {
       await shots(b, base, path.resolve(shotsArg),
-        process.argv.includes("--list=t353c") ? T353C : process.argv.includes("--list=s3map") ? S3MAP : process.argv.includes("--list=export") ? EXPORT : process.argv.includes("--list=seats") ? SEATS : process.argv.includes("--list=pano") ? PANO : process.argv.includes("--list=hubfix") ? HUBFIX : process.argv.includes("--list=hublife") ? HUBLIFE : process.argv.includes("--list=hubui2") ? HUBUI2 : process.argv.includes("--list=hubui") ? HUBUI : process.argv.includes("--list=t337map") ? T337MAP : process.argv.includes("--list=t328map") ? T328MAP : process.argv.includes("--list=wave4map") ? WAVE4MAP : process.argv.includes("--list=t6map") ? T6MAP : process.argv.includes("--list=l3") ? L3 : process.argv.includes("--list=r3price") ? R3PRICE : process.argv.includes("--list=r3sliders-before") ? R3SLIDERS_BEFORE : process.argv.includes("--list=r3sliders") ? R3SLIDERS : process.argv.includes("--list=r3ui") ? R3UI : process.argv.includes("--list=r2fix") ? R2FIX : process.argv.includes("--list=r2tourism") ? R2TOURISM : process.argv.includes("--list=r2hub") ? R2HUB : process.argv.includes("--list=r2views") ? R2VIEWS : process.argv.includes("--list=r2sf") ? R2SF : process.argv.includes("--list=uiaudit") ? UIAUDIT : process.argv.includes("--list=plantext") ? PLANTEXT : process.argv.includes("--list=r2b") ? R2B : process.argv.includes("--list=r1f") ? R1F : process.argv.includes("--list=polish") ? POLISH : process.argv.includes("--list=icons2") ? ICONS2 : process.argv.includes("--list=tiers") ? TIERS : process.argv.includes("--list=icons") ? ICONS : process.argv.includes("--list=tips") ? TIPS616 : process.argv.includes("--list=t142") ? T142 : process.argv.includes("--list=intuitive") ? INTUITIVE : process.argv.includes("--list=merge2") ? MERGE2 : process.argv.includes("--list=merge") ? MERGE : process.argv.includes("--before") ? BEFORE : SHOTS);
+        process.argv.includes("--list=t354c") ? T354C : process.argv.includes("--list=t353c") ? T353C : process.argv.includes("--list=s3map") ? S3MAP : process.argv.includes("--list=export") ? EXPORT : process.argv.includes("--list=seats") ? SEATS : process.argv.includes("--list=pano") ? PANO : process.argv.includes("--list=hubfix") ? HUBFIX : process.argv.includes("--list=hublife") ? HUBLIFE : process.argv.includes("--list=hubui2") ? HUBUI2 : process.argv.includes("--list=hubui") ? HUBUI : process.argv.includes("--list=t337map") ? T337MAP : process.argv.includes("--list=t328map") ? T328MAP : process.argv.includes("--list=wave4map") ? WAVE4MAP : process.argv.includes("--list=t6map") ? T6MAP : process.argv.includes("--list=l3") ? L3 : process.argv.includes("--list=r3price") ? R3PRICE : process.argv.includes("--list=r3sliders-before") ? R3SLIDERS_BEFORE : process.argv.includes("--list=r3sliders") ? R3SLIDERS : process.argv.includes("--list=r3ui") ? R3UI : process.argv.includes("--list=r2fix") ? R2FIX : process.argv.includes("--list=r2tourism") ? R2TOURISM : process.argv.includes("--list=r2hub") ? R2HUB : process.argv.includes("--list=r2views") ? R2VIEWS : process.argv.includes("--list=r2sf") ? R2SF : process.argv.includes("--list=uiaudit") ? UIAUDIT : process.argv.includes("--list=plantext") ? PLANTEXT : process.argv.includes("--list=r2b") ? R2B : process.argv.includes("--list=r1f") ? R1F : process.argv.includes("--list=polish") ? POLISH : process.argv.includes("--list=icons2") ? ICONS2 : process.argv.includes("--list=tiers") ? TIERS : process.argv.includes("--list=icons") ? ICONS : process.argv.includes("--list=tips") ? TIPS616 : process.argv.includes("--list=t142") ? T142 : process.argv.includes("--list=intuitive") ? INTUITIVE : process.argv.includes("--list=merge2") ? MERGE2 : process.argv.includes("--list=merge") ? MERGE : process.argv.includes("--before") ? BEFORE : SHOTS);
       return 0;
     }
     if (process.argv.includes("--map-fixtures")) {

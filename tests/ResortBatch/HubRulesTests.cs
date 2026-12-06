@@ -1293,7 +1293,7 @@ namespace ResortBatch
             Eq((int)HubProblemCode.LiftBend, 30, w, "HubProblemCode.LiftBend");
             Eq((int)HubProblemCode.LiftTrainLimit, 31, w, "HubProblemCode.LiftTrainLimit");
             Eq((int)HubProblemCode.LiftLowSpan, 32, w, "HubProblemCode.LiftLowSpan");
-            Eq(Enum.GetValues(typeof(HubProblemCode)).Length, 33, w, "HubProblemCode has 33 values (append only)");
+            Eq(Enum.GetValues(typeof(HubProblemCode)).Length, 35, w, "HubProblemCode has 35 values (append only)");
             Eq((int)HubSkiDayState.Full, 7, w, "HubSkiDayState.Full");
             Eq(Enum.GetValues(typeof(HubSkiDayState)).Length, 8, w, "HubSkiDayState has 8 values");
             Eq((int)SeasonHint.GatingOff, 6, w, "SeasonHint.GatingOff");

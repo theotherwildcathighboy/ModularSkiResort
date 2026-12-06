@@ -347,6 +347,8 @@ namespace SkiResortMod.Systems
                 writer.Write((int)ev.Kind);
                 writer.PropertyName("minute");
                 writer.Write(ev.Minute);
+                writer.PropertyName("count");   // contract 88 (T354c): the event's number N, 0 for the older kinds
+                writer.Write(ev.Count);
                 writer.PropertyName("subject");
                 UnityWriters.Write(writer, subject);
                 writer.PropertyName("name");

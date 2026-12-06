@@ -18,10 +18,11 @@
  * Panel file (gate R11): LiftsView passes liftRiders$ in; nothing here subscribes.
  */
 import { memo, useMemo } from "react";
+import type { ReactNode } from "react";
 import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
 import { LocalizedEntityName, Unit } from "cs2/l10n";
-import { LIFT_SERVICE, LIFT_STATE, LIFT_TOP_END, LIFT_WAIT, RIDER_FLAG, RIDER_LIST_MAX, entityId, hubTriggers } from "../bindings";
+import { LIFT_CLOSED_WHY, LIFT_SERVICE, LIFT_STATE, LIFT_TOP_END, LIFT_WAIT, RIDER_FLAG, RIDER_LIST_MAX, entityId, hubTriggers } from "../bindings";
 import type { LiftRiderCount, LiftRidersState, LiftRow, RiderRow } from "../bindings";
 import { useT } from "../l10n";
 import type { Translate } from "../l10n";
@@ -77,6 +78,10 @@ export function LiftRiderRows({ row, riders }: { row: LiftRow; riders: LiftRider
   const t = useT();
   const words = useMemo(() => RIDER_STATE_TEXT.map((e) => t(e)), [t]);
   const serviceWords = useMemo(() => [t(HUB_LOC.liftServiceClosing), t(HUB_LOC.liftServiceClosed)], [t]);
+  // 1.1 T354c (contract 88): the reason beside the word. The player's own Close says itself in its check box: no reason.
+  const whyWords = useMemo(() => [HUB_LOC.liftWhyNoTrail, HUB_LOC.liftWhyDestroyed, HUB_LOC.liftWhyDebris, HUB_LOC.liftWhyOpening, HUB_LOC.liftWhyStorm].map((e) => t(e)), [t]);
+  const whySamples = useMemo(() => serviceWords.flatMap((w) => whyWords.map((r, i) => (
+    <LocText key={w + i} entry={HUB_FMT.liftServiceWhy} args={{ WORD: w, REASON: r }} />))), [serviceWords, whyWords]);
   const c = riderCountOf(riders, row);
   if (!c) return null;
   const complete = row.state === LIFT_STATE.Running || row.state === LIFT_STATE.Static;
@@ -85,21 +90,32 @@ export function LiftRiderRows({ row, riders }: { row: LiftRow; riders: LiftRider
   const total = Math.max(0, c.chair | 0) + Math.max(0, c.line | 0);
   const long = c.wait === LIFT_WAIT.Long;
   const closing = c.service === LIFT_SERVICE.Closing;
-  const serviceWord = closing ? serviceWords[0] : c.service === LIFT_SERVICE.Closed ? serviceWords[1] : "";
+  const serviceWord0 = closing ? serviceWords[0] : c.service === LIFT_SERVICE.Closed ? serviceWords[1] : "";
+  const whyIndex = c.closedWhy === LIFT_CLOSED_WHY.NoTrail ? 0 : c.closedWhy === LIFT_CLOSED_WHY.Destroyed ? 1
+    : c.closedWhy === LIFT_CLOSED_WHY.Debris ? 2 : c.closedWhy === LIFT_CLOSED_WHY.Opening ? 3
+    : c.closedWhy === LIFT_CLOSED_WHY.Storm ? 4 : -1;
+  // A ruin reads Closed whatever the service flags say
+  const serviceWord = !serviceWord0 && c.closedWhy === LIFT_CLOSED_WHY.Destroyed ? serviceWords[1] : serviceWord0;
+  const serviceShown: ReactNode = serviceWord && whyIndex >= 0
+    ? <LocText entry={HUB_FMT.liftServiceWhy} args={{ WORD: serviceWord, REASON: whyWords[whyIndex] }} /> : serviceWord;
+  // A ruin has no Close toggle (it is no complete lift): its row holds the word alone
+  const ruin = c.closedWhy === LIFT_CLOSED_WHY.Destroyed && !complete;
   const slots: Array<RiderRow | undefined> = [];
   for (let i = 0; i < RIDER_LIST_MAX; i++) slots.push(listed[i]);
   return (
     <>
-      {complete && (
+      {(complete || ruin) && (
         <div className={cx(styles.quickRow, styles.liftCloseRow)}>
-          <ToggleAct label={t(HUB_LOC.liftClose)} on={!!c.closed} onSelect={() => hubTriggers.setLiftClosed(row.entity, !c.closed)}
+          {complete ? (
+            <ToggleAct label={t(HUB_LOC.liftClose)} on={!!c.closed} onSelect={() => hubTriggers.setLiftClosed(row.entity, !c.closed)}
             tip={<TipLines lines={[
               t(HUB_LOC.liftCloseTip),
               t(HUB_LOC.liftCloseTipLine),
               c.shared >= 2 && <LocText key="shared" entry={HUB_FMT.liftCloseTipShared} args={{ N: numArg(c.shared, Unit.Integer) }} />,
             ]} />} />
-          <StableWidth samples={serviceWords} align="end" className={cx(styles.liftWord, closing ? styles.liftWordWarn : styles.liftWordDim)}>
-            {serviceWord}
+          ) : <div />}
+          <StableWidth samples={[...serviceWords, ...whySamples]} align="end" className={cx(styles.liftWord, closing ? styles.liftWordWarn : styles.liftWordDim)}>
+            {serviceShown}
           </StableWidth>
         </div>
       )}

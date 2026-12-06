@@ -13,12 +13,13 @@ import { memo, useEffect } from "react";
 import type { MouseEvent } from "react";
 import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
-import { Unit } from "cs2/l10n";
-import { OPEN_STATE, RUN_END, RUN_GUN_WHY, RUN_KIND, RUN_SNOW_GAP, gradeScheme$ } from "../bindings";
+import { Unit, useLocalization } from "cs2/l10n";
+import { OPEN_STATE, RUN_END, RUN_GUN_WHY, RUN_HAZARD, RUN_KIND, RUN_SNOW_GAP, gradeScheme$ } from "../bindings";
 import type { RunLive, RunRow } from "../bindings";
 import type { Translate } from "../l10n";
 import { isRunKind } from "./buildItems";
-import { SNOW_KEEP_CM, SNOW_OPEN_CM, hectares } from "./hubRules";
+import { DANGER_WORDS, PATROL_RADIUS_M, SNOW_KEEP_CM, SNOW_OPEN_CM, hectares } from "./hubRules";
+import { clockText } from "./trailMapRules";
 import { sendHoverRun } from "./hubState";
 import { HUB_FMT, HUB_LOC, bandEntry, runFeaturesEntry } from "./hubText";
 import { BandMarker, HalfDot, KindStripe, LocText, Num, NumCell, Tip, TipLines, areaArg, cx, depthValue, numArg, slopeArg, useUnits } from "./parts";
@@ -53,7 +54,7 @@ export interface RunLineProps {
   onRenameClose: () => void;
 }
 
-function runTip(p: RunLineProps, name: string, typeName: string, units: DisplayUnits): JSX.Element {
+function runTip(p: RunLineProps, name: string, typeName: string, units: DisplayUnits, twelve: boolean): JSX.Element {
   const imperial = units.depthImperial;   // snow depth in cm or inches (Options > Weather)
   const { row, live, liftName, t, gating } = p;
   const rated = row.band >= 0;
@@ -103,6 +104,17 @@ function runTip(p: RunLineProps, name: string, typeName: string, units: DisplayU
         : gunWhy === RUN_GUN_WHY.OutOfSeason ? t(HUB_LOC.runGunsSeason)
           : gunWhy === RUN_GUN_WHY.Waiting ? t(HUB_LOC.runGunsWaiting)
             : gunWhy === RUN_GUN_WHY.Held ? t(HUB_LOC.runGunsHeld) : null;
+  // 1.1 T354c (contract 88): why a trail takes no skiers for a hazard now, and its own danger word while it is Moderate or worse
+  const hz = live ? live.hazard : RUN_HAZARD.None;
+  const until = live ? clockText(live.hazardUntilMin, twelve) : null;
+  const hazardLines: Array<string | JSX.Element | false> = [
+    hz === RUN_HAZARD.Control && (until ? <LocText key="hc" entry={HUB_FMT.runHazardControl} args={{ TIME: until }} /> : t(HUB_LOC.runHazardControlNoTime)),
+    hz === RUN_HAZARD.Danger && t(HUB_LOC.runHazardDanger),
+    hz === RUN_HAZARD.Danger && <LocText key="hl" entry={HUB_FMT.runHazardLever} args={{ DIST: numArg(PATROL_RADIUS_M, Unit.Length) }} />,
+    hz === RUN_HAZARD.Debris && (until ? <LocText key="hd" entry={HUB_FMT.runHazardDebrisTime} args={{ TIME: until }} /> : t(HUB_LOC.runHazardDebris)),
+    !!live && live.hazardLevel >= 1 && live.hazardLevel < DANGER_WORDS.length
+      && <LocText key="hv" entry={HUB_FMT.runHazardLevel} args={{ LEVEL: t(HUB_LOC[DANGER_WORDS[live.hazardLevel]]) }} />,
+  ];
   let servedLine: string | JSX.Element | null = null;
   if (row.served) {
     servedLine = liftName ? <LocText key="s" entry={HUB_FMT.runServed} args={{ NAME: liftName }} /> : t(HUB_LOC.runServedAnon);
@@ -115,6 +127,7 @@ function runTip(p: RunLineProps, name: string, typeName: string, units: DisplayU
         name,
         `${typeName} · ${t(bandEntry(row.band, gradeScheme$.value, row.gradePct))}`,
         openLine,
+        ...hazardLines,
         gapLine,
         thinLine,
         icyLine,
@@ -156,7 +169,9 @@ function runTip(p: RunLineProps, name: string, typeName: string, units: DisplayU
 /** The run's state as the lift rows' dot (hub redesign 2026-11-07, inventory #21). Open = filled. Partly open (patchy) = half-filled in the
 *  caution color (icon scheme: the patchy icon of hub text, shape and color). Closed = a ring (the row dims too). Not linked = an empty slot
 *  of the same width. The word is tooltip line 3. */
-function RunDot({ state }: { state: number }): JSX.Element {
+function RunDot({ state, hazard }: { state: number; hazard: number }): JSX.Element {
+  // A trail the hazards keep shut (control, danger, debris) is a caution ring: closed, and not for want of snow
+  if (hazard !== RUN_HAZARD.None) return <div className={cx(styles.liftDot, styles.liftDotRing, styles.liftRingWarn)} />;
   if (state === OPEN_STATE.Partly) return <HalfDot />;
   const cls = state === OPEN_STATE.Open ? styles.liftDotNormal
     : state === OPEN_STATE.Closed ? cx(styles.liftDotRing, styles.liftRingDim) : styles.liftDotNone;
@@ -202,9 +217,12 @@ function RunLineImpl(p: RunLineProps): JSX.Element {
   const name = row.name || typeName;
   const units = useUnits();   // the tooltip's area, slopes and snow depth (Options > Lengths and elevation, Slope, Weather)
   const state = live ? live.openState : OPEN_STATE.None;
+  const hazard = live ? live.hazard : RUN_HAZARD.None;
+  const loc = useLocalization();
+  const twelve = !!loc && !!loc.unitSettings && loc.unitSettings.timeFormat === 1;   // TimeFormat.TwelveHours (TodayCard's rule)
   const inner = (
     <>
-      <RunDot state={state} />
+      <RunDot state={state} hazard={hazard} />
       <BandMarker band={row.band} gradePct={row.gradePct} />
       <KindStripe kind={row.kind} />
       <div className={styles.rowName}>
@@ -224,13 +242,13 @@ function RunLineImpl(p: RunLineProps): JSX.Element {
   return (
     <div
       className={cx(styles.runRow, focused && styles.runRowFocused, !row.bound && styles.listRowUnbound,
-        state === OPEN_STATE.Closed && !renaming && styles.runRowClosed, state === OPEN_STATE.Partly && styles.runRowPatchy)}
+        (state === OPEN_STATE.Closed || hazard !== RUN_HAZARD.None) && !renaming && styles.runRowClosed, state === OPEN_STATE.Partly && styles.runRowPatchy)}
       onMouseEnter={() => sendHoverRun(row.entity)}
     >
       {renaming ? (
         <div className={styles.runFly}>{inner}</div>
       ) : (
-        <Tip tip={runTip(p, name, typeName, units)}>
+        <Tip tip={runTip(p, name, typeName, units, twelve)}>
           <Button focusKey={FOCUS_DISABLED} theme={{ button: styles.runFly }} onSelect={() => onPick(row)}>
             {inner}
           </Button>
@@ -270,7 +288,8 @@ function sameRunLive(a: RunLive | undefined, b: RunLive | undefined): boolean {
     a.snowEstimated === b.snowEstimated && a.valueNow === b.valueNow && a.costMonth === b.costMonth &&
     a.snowDepthCm === b.snowDepthCm && a.gunWhy === b.gunWhy &&
     a.snowGap === b.snowGap && a.runEnd === b.runEnd &&   // 1.1 T6: both drive tooltip lines and were missing here
-    a.thinM === b.thinM && a.thinCount === b.thinCount && a.icyM === b.icyM;
+    a.thinM === b.thinM && a.thinCount === b.thinCount && a.icyM === b.icyM &&
+    a.hazard === b.hazard && a.hazardUntilMin === b.hazardUntilMin && a.hazardLevel === b.hazardLevel;   // 1.1 T354c
 }
 
 /** Re-render a row only when something it shows or uses changed. */
