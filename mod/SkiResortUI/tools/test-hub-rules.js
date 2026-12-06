@@ -1881,16 +1881,23 @@ function run(srcDir) {
     const hit = pkl.length === 1 && pkl[0].x < pr.x + pr.w && pr.x < pkl[0].x + lw && pkl[0].y < pr.y + pr.h && pr.y < pkl[0].y + lu;
     eq("T-park.3 placeLabels keeps a name anchored on the badge off it (the 2026-12-06 crop case)", [pkl.length, hit], [1, false]);
     const tmSrc = fs.readFileSync(path.join(srcDir, "hub", "TrailMap.tsx"), "utf8");
-    eq("T-park.4 TrailMap reserves every park badge's rect for placeLabels", tmSrc.includes("reserved.push(parkBadgeRect(at))"), true);
+    // batch 7: T352f moved the Plan's candidates and reserved boxes into trailMapRules planLabels; the park badge reservation moved with them
+    const tmRules = fs.readFileSync(path.join(srcDir, "hub", "trailMapRules.ts"), "utf8");
+    const planSrc = tmRules.slice(tmRules.indexOf("export function planLabels("), tmRules.indexOf("export function planDropped("));
+    eq("T-park.4 planLabels (the Plan's placement, called by TrailMap) reserves every park badge's rect for placeLabels",
+      [planSrc.includes("reserved.push(parkBadgeRect(at))"), tmSrc.includes("planLabels({ trails: trailsS,")], [true, true]);
     // the park legend item cost the full Ash Flat map a row at text scale 1.5 (an empty band under the picture): the text-only items pair up in
     // their group (Lodges + Lit trails, the two car-space counts); the first of a group still starts its own row (r14)
     const grp = TM.legendRows([4, 9, 13], 1.5, undefined, TM.MAP_COL_INNER_REM, [false, true, false]);
     eq("T-park.5 legendRows: Lodges and Lit trails share a row after a swatch item; each group's first starts a row",
       [grp, tmSrc.includes("br: si === 0"), tmSrc.includes(", lotSpaces <= 0);"), /chars: textChars\(/.test(tmSrc)], [[1, 2], true, true, true]);
-    // fix check: a name disc never joins the last text row (by width alone "35 on the street  (4) Steep Gullies" fit one row at 1.0 stacked)
+    // fix check: a name disc never joins the last text row (by width alone "35 on the street  (4) Steep Gullies" fit one row at 1.0 stacked).
+    // batch 7: T352f moved the number key out of the legend into the count-line block (mapMore), so a disc can no longer join a legend text
+    // row; the legendRows rule for a break item stays (pure check), and the source checks pin the move.
     const dsc = TM.legendRows([24, 24, 13, 9], 1, [0, 0, 40, 40], undefined, [true, false, true, false]);
-    eq("T-park.6 legendRows: the first name disc starts its own row after the car counts; TrailMap breaks on the first disc only",
-      [dsc, /discs\.forEach\(\(d, di\) => add\([^;]*, 40, di === 0\)\)/.test(tmSrc), /br\?: boolean\): void => \{\s*out\.push\(\{ key, chars: word\.length, extra, br,/.test(tmSrc)],
+    eq("T-park.6 legendRows: a break item starts its own row after the car counts; TrailMap lists the number discs in the count-line block, not the legend",
+      [dsc, !/discs\.forEach\(/.test(tmSrc) && tmSrc.includes("discRows.map((d) => (") && tmSrc.includes("styles.mapMoreDisc"),
+        /br\?: boolean\): void => \{\s*out\.push\(\{ key, chars: word\.length, extra, br,/.test(tmSrc)],
       [[2, 2], true, true]);
     // T-num (T355a, contract 87): the trail label with its saved number, and the map as the Plan and the panorama label it
     eq("T-num.1 trailLabel: number before the name; none, zero or no name gives the name alone",

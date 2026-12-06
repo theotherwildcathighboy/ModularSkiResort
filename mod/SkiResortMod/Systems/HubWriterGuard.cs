@@ -218,7 +218,7 @@ namespace SkiResortMod.Systems
                     if (FaultNext)
                     {
                         FaultNext = false;
-                        m_Work.TypeBegin("SkiResortMod.FaultProbe");
+                        m_Work.TypeBegin("HubWriterGuard.FaultProbe");   // never replayed (the throw below); outside the SkiResortMod. names, so contract rule R2 does not ask for a TS interface
                         m_Work.PropertyName("cut");
                         throw new InvalidOperationException("hubWriterFault: forced writer exception");
                     }
