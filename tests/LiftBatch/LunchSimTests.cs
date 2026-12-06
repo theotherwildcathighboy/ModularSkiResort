@@ -321,12 +321,12 @@ namespace LiftBatch
 
         private static int ToMinutes(uint frames) => (int)Math.Round(frames / SkiLunchRules.FramesPerMinute);
 
-        private static Agg Many(Resort resort, int riders, int seeds, Rule rule, bool race = false)
+        private static Agg Many(Resort resort, int riders, int seeds, Rule rule, bool race = false, int permille = MainPermille)
         {
             var agg = new Agg();
             for (int s = 0; s < seeds; s++)
             {
-                DayOut d = Day(resort, riders, 7919 * (s + 1), rule, race);
+                DayOut d = Day(resort, riders, 7919 * (s + 1), rule, race, permille);
                 agg.AtBase += d.AtBase;
                 agg.SumDeltaBase += d.SumDeltaBase;
                 agg.Days++;
@@ -428,7 +428,7 @@ namespace LiftBatch
         /// share of arrivals the lift's AskOld gives (the line pass asks only a rider still in line, and the board pass, twice as often and
         /// first in the frame, boards a ready rider whenever a carrier with a free seat is at the base). Its own random stream, so the
         /// arrivals and the rides are the same with and without the race.</summary>
-        private static DayOut Day(Resort resort, int riders, int seed, Rule rule, bool race = false)
+        private static DayOut Day(Resort resort, int riders, int seed, Rule rule, bool race = false, int permille = MainPermille)
         {
             var rng = new Random(seed);
             var ask = new Random(seed ^ 0x5A17);
@@ -460,7 +460,7 @@ namespace LiftBatch
             int baseIndex = seed;   // seeds are 7,919 apart: no two days share a citizen index
             for (int i = 0; i < riders; i++)
             {
-                taker[i] = SkiLunchRules.IsTaker(baseIndex + i, 1, DayKey);
+                taker[i] = SkiLunchRules.IsTaker(baseIndex + i, 1, DayKey, permille);
                 hungry[i] = SkiLunchRules.HungryMinute(baseIndex + i, 1, DayKey);
                 stay[i] = SkiLunchRules.StayMinutes(baseIndex + i, 1, DayKey);
                 if (taker[i])

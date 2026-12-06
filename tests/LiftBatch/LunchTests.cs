@@ -112,7 +112,18 @@ namespace LiftBatch
                 if (SkiLunchRules.HungryMinute(idx, ver, 43) != h)
                     newDay++;
             }
-            s_Check(takers >= 5900 && takers <= 6100, W, "takers " + takers + " of 10000");
+            int want = SkiLunchRules.TakerPermille * 10;
+            s_Check(takers >= want - 100 && takers <= want + 100, W, "takers " + takers + " of 10000 (TakerPermille " + SkiLunchRules.TakerPermille + ")");
+            int clock = 0, notSubset = 0;
+            for (int i = 0; i < n; i++)
+            {
+                bool c = SkiLunchRules.IsTaker(1000 + i * 7, 1 + (i % 3), 42, SkiLunchRules.ClockTakerPermille);
+                clock += c ? 1 : 0;
+                notSubset += c && !SkiLunchRules.IsTaker(1000 + i * 7, 1 + (i % 3), 42) ? 1 : 0;
+            }
+            s_Check(clock >= SkiLunchRules.ClockTakerPermille * 10 - 100 && clock <= SkiLunchRules.ClockTakerPermille * 10 + 100 && notSubset == 0 &&
+                    SkiLunchRules.ClockTakerPermille <= SkiLunchRules.TakerPermille, W,
+                    $"r14: clock takers {clock} of 10000 (ClockTakerPermille {SkiLunchRules.ClockTakerPermille}), all of them custody takers ({notSubset} not)");
             s_Check(outside == 0, W, "hungry outside 11:15-13:15: " + outside);
             double mean = sum / (double)n;
             s_Check(math.abs(mean - (12 * 60 + 15)) < 2.0, W, "hungry mean " + mean.ToString("0.0"));
@@ -398,7 +409,7 @@ namespace LiftBatch
             int at = 0, notTaker = 0;
             for (int i = 0; i < 2000; i++)
             {
-                bool taker = SkiLunchRules.IsTaker(i, 1, 9);
+                bool taker = SkiLunchRules.IsTaker(i, 1, 9, SkiLunchRules.ClockTakerPermille);   // r14: the clock keeps its own share
                 int h = SkiLunchRules.HungryMinute(i, 1, 9), s = SkiLunchRules.StayMinutes(i, 1, 9);
                 bool inside = SkiLunchRules.ClockAtLunch(i, 1, 9, h) && SkiLunchRules.ClockAtLunch(i, 1, 9, h + s - 1);
                 bool outside = !SkiLunchRules.ClockAtLunch(i, 1, 9, h - 1) && !SkiLunchRules.ClockAtLunch(i, 1, 9, h + s);

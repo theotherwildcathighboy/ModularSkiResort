@@ -5,13 +5,14 @@
 // walks back into the base's line. SkiRiderSystem.Lunch.cs applies these rules; SkiDayLunchShareSystem applies LunchBufferRule.
 //   link     Links: an own lodge (known tier, not a depot, not merged) within LinkM (xz) of a lift station of the same ski area, at most
 //            ClimbM above it (skiers do not climb in boots; a lodge below is fine).
-//   timing   IsTaker (600 permille of the day skiers, stable per citizen or party and day), HungryMinute (a triangular draw 11:15-13:15,
+//   timing   IsTaker (775 permille of the custody day skiers, r14; 600 for the clock outside custody; stable per citizen or party and day), HungryMinute (a triangular draw 11:15-13:15,
 //            mode 12:15), LastStartMinute 13:45, StayFrames (30-50 game minutes; r14: shorter when late), MayLunch (the day guard: the lunch and one ride
 //            end by the deadline), once a day. r12: HungryAt / LeadMinutes start a lunch at the decision point nearest the hungry
 //            minute (half the gap to the rider's next decision point early at most), not the first one after it (LiftBatch LT-1..LT-4).
 //            r12/lunch2: HoldForAsk: a ready rider in a base's line boards only after its decision ran (LU-14, LT-6).
 //            r14/lunch3: NotTooLate / LateStayMinutes: a lunch starts at most LateMinutes after the hungry minute, and a late lunch ends
-//            when its own slot (the hungry minute + the stay) ends, at least LateStayMinMinutes (LU-15, LT-7).
+//            when its own slot (the hungry minute + the stay) ends, at least LateStayMinMinutes (LU-15, LT-7). TakerPermille 600 -> 775
+//            brings the lunches a day back to main's count (LT-7).
 //   seats    HasRoom: a lunch starts only when the lodge has a seat for the whole party (the others inside at the last job pass + our
 //            lunchers + the seats a party memo still holds). PickLodge: the nearest linked lodge with room, ties by entity index. r12:
 //            PickLodgeBySeats: among the lodges with room in reach (at most ReachExtraM farther than the nearest), the nearest on half
@@ -138,8 +139,15 @@ namespace SkiResortMod.Systems
         /// <summary>A lodge links only when it stands at most this much above the station (meters; owner call 2).</summary>
         public const float ClimbM = 25f;
 
-        /// <summary>The share of day skiers that take lunch (permille; owner call 3).</summary>
-        public const int TakerPermille = 600;
+        /// <summary>The share of custody day skiers that want lunch (permille; owner call 3: 600). r14/lunch3: 775. NotTooLate makes
+        /// about a quarter of the takers skip lunch on a big mountain; the larger share brings the lunches a day back to main's count
+        /// (LiftBatch LT-7: the real Corwen table at 400 skiers, at least 95 %). ClockAtLunch keeps ClockTakerPermille.</summary>
+        public const int TakerPermille = 775;
+
+        /// <summary>r14/lunch3: the taker share of the lunch clock of a claimed skier outside custody (ClockAtLunch): owner call 3's 600.
+        /// The clock has no late start, so it loses no lunch to NotTooLate and keeps main's share. Its takers are a subset of the
+        /// custody takers (the same hash, a lower bound).</summary>
+        public const int ClockTakerPermille = 600;
 
         /// <summary>The hungry window: a triangular draw from HungryFromMinute to HungryToMinute, mode in the middle (11:15, 13:15, 12:15).</summary>
         public const int HungryFromMinute = 11 * 60 + 15, HungryToMinute = 13 * 60 + 15;
@@ -196,7 +204,11 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>This skier (or party) takes lunch today: hash mod 1000 below TakerPermille.</summary>
-        public static bool IsTaker(int index, int version, int day) => Hash(index, version, day, SaltTaker) % 1000u < (uint)TakerPermille;
+        public static bool IsTaker(int index, int version, int day) => IsTaker(index, version, day, TakerPermille);
+
+        /// <summary>IsTaker with another share (the sim compares shares, LiftBatch LT-7).</summary>
+        public static bool IsTaker(int index, int version, int day, int permille) =>
+            Hash(index, version, day, SaltTaker) % 1000u < (uint)math.clamp(permille, 0, 1000);
 
         /// <summary>The minute of the day this skier (or party) gets hungry: the sum of two uniform draws over the window, so a triangle
         /// from HungryFromMinute to HungryToMinute with its mode in the middle.</summary>
@@ -285,7 +297,7 @@ namespace SkiResortMod.Systems
         /// from its hungry minute for its stay (design section 5.1, owner call 6).</summary>
         public static bool ClockAtLunch(int index, int version, int day, int minuteOfDay)
         {
-            if (!IsTaker(index, version, day))
+            if (!IsTaker(index, version, day, ClockTakerPermille))
                 return false;
             int from = HungryMinute(index, version, day);
             return minuteOfDay >= from && minuteOfDay < from + StayMinutes(index, version, day);

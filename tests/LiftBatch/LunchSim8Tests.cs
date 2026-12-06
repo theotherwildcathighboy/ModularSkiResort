@@ -1,4 +1,4 @@
-﻿// LunchSim8Tests - r14/lunch3 (test slot 8: the busiest lunch hour 13:30-14:30, the bar 11:45-13:15). Where-tags `lunchsim/LT-7`.
+// LunchSim8Tests - r14/lunch3 (test slot 8: the busiest lunch hour 13:30-14:30, the bar 11:45-13:15). Where-tags `lunchsim/LT-7`.
 // Part of LunchSimTests (the same Day/Many model and the real Corwen link table, CorwenReal).
 // The slot (Corwen, bridgeTS3parties, loaded 10:53): every skier rode only the Gully (fixed grip 1315 m one way, 2.5 m/s: a 2.9 game-hour
 // ride; the run estimate RunDownFrames 63 min, the real descent about 1.1-2.1x that). 45 lunches started: A-frame 25, Grand 10, Mid 10;
@@ -12,7 +12,9 @@
 //         the base; the real Corwen at 400 skiers fails it on most days too.
 // - LT-7b idea 3 is a no-op on the fixture (the same lunches at the same minutes).
 // - LT-7c the fix (Late): the busiest hour and the mean start pass on the fixture and on the real Corwen; the spread holds (base lodges
-//         a fair share, no lodge over 60 %); compact unchanged; the cost (fewer takers lunch) is pinned.
+//         a fair share, no lodge over 60 %); compact unchanged; the cost (fewer takers lunch) is pinned. The Late runs use the r14
+//         TakerPermille (775): the lunches a day on the real Corwen table at 400 skiers stay at 95-110 % of main's (600, Seats).
+//         LUNCH8_SWEEP=1 prints the Late lines for the taker shares 600 / 750 / 775 / 800.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -77,6 +79,8 @@ namespace LiftBatch
         }
 
         private const int Load8 = 10 * 60 + 53;
+        /// <summary>The taker share of main 7fd6b273 (permille): the r12 calibration of LT-1..LT-6 and the Seats baseline of LT-7.</summary>
+        private const int MainPermille = 600;
         // the slot bars (TEST-SLOT-8-REPORT section 3): the busiest hour starts 11:45-12:15 (it lies in 11:45-13:15), the mean start 12:00-12:45
         private const int BusyFromMin = 11 * 60 + 45, BusyFromMax = 12 * 60 + 15, MeanMin = 12 * 60, MeanMax = 12 * 60 + 45;
         private const double DownF0 = 1.1, DownF1 = 2.1;   // the real descent / RunDownFrames (the slot's chained runs)
@@ -87,7 +91,7 @@ namespace LiftBatch
 
         /// <summary>One Gully-only day (k copies of the fixture's riders). Links as in the slot: the base A-frame 46.4 m (100 seats, 73 others
         /// inside) and Grand 104.3 m (300, 114); the top Mid 32.5 m (200, 0).</summary>
-        private static Day8 Gully8(int seed, Fix8 fix, int k, V8 v)
+        private static Day8 Gully8(int seed, Fix8 fix, int k, V8 v, int permille)
         {
             var rng = new Random(seed);
             uint ride = SkiLiftDayRules.RideFrames(1315f, 2.5f), downEst = SkiLiftDayRules.RunDownFrames(1315f);
@@ -142,12 +146,12 @@ namespace LiftBatch
             var cands = new List<LunchCandidate>();
             int baseIndex = seed, late = v == V8.Late60 ? 60 : SkiLunchRules.LateMinutes;
             for (int i = 0; i < n; i++)
-                if (SkiLunchRules.IsTaker(baseIndex + i, 1, DayKey))
+                if (SkiLunchRules.IsTaker(baseIndex + i, 1, DayKey, permille))
                     d8.Takers++;
             foreach (P8 p in pts)
             {
                 int i = p.Rider, idx = baseIndex + i;
-                if (lunched[i] || !SkiLunchRules.IsTaker(idx, 1, DayKey) || p.Minute > SkiLunchRules.LastStartMinute)
+                if (lunched[i] || !SkiLunchRules.IsTaker(idx, 1, DayKey, permille) || p.Minute > SkiLunchRules.LastStartMinute)
                     continue;
                 int hungry = SkiLunchRules.HungryMinute(idx, 1, DayKey);
                 bool ok = SkiLunchRules.HungryAt(p.Minute, hungry, SkiLunchRules.LeadMinutes(p.Gap));
@@ -225,12 +229,12 @@ namespace LiftBatch
             return best;
         }
 
-        private static Agg8 Many8(Fix8 fix, int k, int days, V8 v)
+        private static Agg8 Many8(Fix8 fix, int k, int days, V8 v, int permille = MainPermille)
         {
             var a = new Agg8();
             for (int s = 0; s < days; s++)
             {
-                Day8 d = Gully8(7919 * (s + 1), fix, k, v);
+                Day8 d = Gully8(7919 * (s + 1), fix, k, v, permille);
                 a.Days++;
                 a.Lunched += d.Lunched;
                 a.AtBase += d.AtBase;
@@ -300,9 +304,10 @@ namespace LiftBatch
             // the fixture: one slot's worth of riders (k = 1, 400 days) and five (k = 5, the same curves at a resort's volume, 200 days)
             Agg8 fit = Many8(Fix8.Fit, 1, 400, V8.Seats), fit5 = Many8(Fix8.Fit, 5, 200, V8.Seats);
             Agg8 idea3 = Many8(Fix8.Fit, 1, 400, V8.Idea3), idea35 = Many8(Fix8.Fit, 5, 200, V8.Idea3);
-            Agg8 late = Many8(Fix8.Fit, 1, 400, V8.Late), late5 = Many8(Fix8.Fit, 5, 200, V8.Late);
-            Agg8 l60 = Many8(Fix8.Fit, 1, 400, V8.Late60), l605 = Many8(Fix8.Fit, 5, 200, V8.Late60);
-            Agg8 morn = Many8(Fix8.Morning, 1, 400, V8.Seats), mornLate = Many8(Fix8.Morning, 1, 400, V8.Late);
+            int tp = SkiLunchRules.TakerPermille;   // the r14 taker share (Seats, Idea3 and the main baseline keep MainPermille)
+            Agg8 late = Many8(Fix8.Fit, 1, 400, V8.Late, tp), late5 = Many8(Fix8.Fit, 5, 200, V8.Late, tp);
+            Agg8 l60 = Many8(Fix8.Fit, 1, 400, V8.Late60, tp), l605 = Many8(Fix8.Fit, 5, 200, V8.Late60, tp);
+            Agg8 morn = Many8(Fix8.Morning, 1, 400, V8.Seats), mornLate = Many8(Fix8.Morning, 1, 400, V8.Late, tp);
             Line8("fit Seats", fit);
             Line8("fit Seats x5", fit5);
             Line8("fit Idea3", idea3);
@@ -313,6 +318,19 @@ namespace LiftBatch
             Line8("fit Late60 x5", l605);
             Line8("morning Seats", morn);
             Line8("morning Late", mornLate);
+            if (Environment.GetEnvironmentVariable("LUNCH8_SWEEP") == "1")
+                foreach (int sw in new[] { 600, 750, 775, 800 })
+                {
+                    Line8($"fit Late tp{sw}", Many8(Fix8.Fit, 1, 400, V8.Late, sw));
+                    Line8($"fit Late x5 tp{sw}", Many8(Fix8.Fit, 5, 200, V8.Late, sw));
+                    foreach (bool up in new[] { false, true })
+                        foreach (int n in new[] { 45, 400 })
+                        {
+                            Resort rr = CorwenReal(up);
+                            RealLine($"{rr.Name} tp{sw}", rr, n, Rule.Late, Many(rr, n, n >= 400 ? 60 : 300, Rule.Late, false, sw));
+                        }
+                    RealLine($"compact tp{sw}", Compact(), 400, Rule.Late, Many(Compact(), 400, 60, Rule.Late, false, sw));
+                }
 
             // LT-7a the diagnosis (the fixture reproduces the slot: the busiest hour late, the base lodges most of the lunches)
             s_Check(fit.Rate(fit.BusyOk) <= 0.10 && fit5.Rate(fit5.BusyOk) <= 0.10, W,
@@ -329,8 +347,8 @@ namespace LiftBatch
             // LT-7c the fix on the fixture
             s_Check(late5.Rate(late5.BothOk) >= 0.90, W,
                     $"fixture x5, Late: the busiest hour and the mean start pass together on {late5.Rate(late5.BothOk):P0} of the days (need 90 %)");
-            s_Check(late.Rate(late.BothOk) >= 0.75, W,
-                    $"fixture, Late: busiest hour and mean start pass together on {late.Rate(late.BothOk):P0} of the days (Seats {fit.Rate(fit.BothOk):P0}; need 75 %)");
+            s_Check(late.Rate(late.BothOk) >= 0.80, W,
+                    $"fixture, Late: busiest hour and mean start pass together on {late.Rate(late.BothOk):P0} of the days (Seats {fit.Rate(fit.BothOk):P0}; need 80 %)");
             s_Check(late.Share(aFrame) >= 0.2 && late.Share(grand) >= 0.2 && late.Share(mid) >= 0.1 && late.MaxShare <= 0.6, W,
                     $"fixture, Late: the spread holds (A-frame {late.Share(aFrame):P0}, Grand {late.Share(grand):P0}, Mid {late.Share(mid):P0}; " +
                     "need 20 / 20 / 10 %, none over 60 %)");
@@ -345,7 +363,7 @@ namespace LiftBatch
                 foreach (int n in new[] { 45, 400 })
                 {
                     int days = n >= 400 ? 60 : 300;
-                    Agg seats = Many(real, n, days, Rule.Seats), lt = Many(real, n, days, Rule.Late), lt60 = Many(real, n, days, Rule.Late60);
+                    Agg seats = Many(real, n, days, Rule.Seats), lt = Many(real, n, days, Rule.Late, false, tp), lt60 = Many(real, n, days, Rule.Late60, false, tp);
                     RealLine(m, real, n, Rule.Seats, seats);
                     RealLine(m, real, n, Rule.Late, lt);
                     RealLine(m, real, n, Rule.Late60, lt60);
@@ -353,19 +371,23 @@ namespace LiftBatch
                     if (n >= 400)
                     {
                         s_Check(busySeats <= 0.5, W, $"{m} 400 skiers, Seats: busiest hour + mean pass on {busySeats:P0} of the days (the bias: at most 50 %)");
-                        s_Check(busy >= 0.90, W, $"{m} 400 skiers, Late: busiest hour + mean pass on {busy:P0} of the days (Seats {busySeats:P0}; need 90 %)");
+                        s_Check(busy >= 0.95, W, $"{m} 400 skiers, Late: busiest hour + mean pass on {busy:P0} of the days (Seats {busySeats:P0}; need 95 %)");
+                        // r14 (lead call): the larger taker share brings the lunches a day back to main's count, and not far past it
+                        double count = (double)lt.Lunched / lt.Days, main = (double)seats.Lunched / seats.Days;
+                        s_Check(count >= 0.95 * main && count <= 1.10 * main, W,
+                                $"{m} 400 skiers, Late at TakerPermille {tp}: {count:F1} lunches a day vs main {main:F1} ({count / main:P0}; need 95-110 %)");
                     }
                     else
                         s_Check(busy >= busySeats + 0.2, W, $"{m} 45 skiers, Late: busiest hour + mean pass on {busy:P0} of the days (Seats {busySeats:P0}; need +20 points)");
                     s_Check(lt.MaxShare() <= 0.60 && BaseShare(lt) >= 0.25 && lt.LunchShare(aFrame) >= 0.10 && lt.LunchShare(grand) >= 0.10, W,
                             $"{m} {n} skiers, Late: the spread holds (largest lodge {lt.MaxShare():P0}, at a base {BaseShare(lt):P0}, A-frame " +
                             $"{lt.LunchShare(aFrame):P0}, Grand {lt.LunchShare(grand):P0}; need at most 60 %, 25 %, 10 % each)");
-                    s_Check(lt.TakeShare >= seats.TakeShare - 0.30 && lt.First >= SkiLunchRules.HungryFromMinute && lt.Last <= SkiLunchRules.LastStartMinute, W,
-                            $"{m} {n} skiers, Late: the cost, takers lunch {seats.TakeShare:P0} -> {lt.TakeShare:P0} (at most 30 points), starts {Hm(lt.First)}-{Hm(lt.Last)}");
+                    s_Check(lt.TakeShare >= seats.TakeShare - 0.30 && lt.MeanStart >= MeanMin && lt.MeanStart <= MeanMax && lt.First >= SkiLunchRules.HungryFromMinute && lt.Last <= SkiLunchRules.LastStartMinute, W,
+                            $"{m} {n} skiers, Late: the cost, takers lunch {seats.TakeShare:P0} -> {lt.TakeShare:P0} (at most 30 points), mean start {Hm((int)lt.MeanStart)} (12:00-12:45), starts {Hm(lt.First)}-{Hm(lt.Last)}");
                 }
             }
             Resort compact = Compact();
-            Agg kSeats = Many(compact, 400, 60, Rule.Seats), kLate = Many(compact, 400, 60, Rule.Late);
+            Agg kSeats = Many(compact, 400, 60, Rule.Seats), kLate = Many(compact, 400, 60, Rule.Late, false, tp);
             RealLine(compact.Name, compact, 400, Rule.Seats, kSeats);
             RealLine(compact.Name, compact, 400, Rule.Late, kLate);
             s_Check((double)kLate.BusyMeanOk / kLate.Days >= 0.95 && kLate.TakeShare >= kSeats.TakeShare - 0.05, W,
