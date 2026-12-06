@@ -27,6 +27,9 @@
 //        path (buildings, lifts) without the slide. The gates the dice skips are NOT checked here: Natural disasters, the window, coverage.
 //   destroy {id}: vanilla's Damage + Destroy events on one building (DebugSystem "Destroy Selected Building", 1.7.0f1 DebugSystem.cs:511-521).
 //   disasters {on}: CityConfigurationSystem.naturalDisasters (a saved value of the city).
+//   cloud {graph (a name in AvalancheCloudRules.Graphs or its index; -1 = default), rumble (bool), scale (a multiplier of the base scale)}:
+//        1.1 T357 look test. Sets the knobs of SkiAvalancheCloudSystem (memory only, the next slide uses them) and replies its Census, the
+//        graphs and the last cloud summary. A `slide` reply carries that slide's cloud summary as "cloud".
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -91,6 +94,7 @@ namespace SkiTestBridge
                 case "close": return HazardClose(args);
                 case "climate": return HazardClimate();
                 case "destroy": return HazardDestroy(args);
+                case "cloud": return HazardCloud(args);
                 case "disasters":
                 {
                     var city = World.GetExistingSystemManaged<CityConfigurationSystem>();
@@ -99,7 +103,7 @@ namespace SkiTestBridge
                         city.naturalDisasters = (bool)args["on"];
                     return new JObject { ["before"] = before, ["after"] = city.naturalDisasters };
                 }
-                default: throw new ArgumentException($"hazard: unknown action '{action}' (read, storm, calm, rearm, pass, slide, close, climate, destroy, disasters)");
+                default: throw new ArgumentException($"hazard: unknown action '{action}' (read, storm, calm, rearm, pass, slide, close, climate, destroy, disasters, cloud)");
             }
         }
 
@@ -395,11 +399,56 @@ namespace SkiTestBridge
                 reply["slid"] = false;
                 return reply;
             }
+            Type cloudSys = m_HazardType.Assembly.GetType("SkiResortMod.Systems.SkiAvalancheCloudSystem");
+            FieldInfo lastCloud = cloudSys?.GetField("LastSummary", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
+            lastCloud?.SetValue(null, "no cloud request (SkiAvalancheCloudSystem missing?)");
             bool changed = (bool)HzCall("Slide", trail, m, hz, m_Simulation.frameIndex, destroy, lifts, 1.0, 0.0, (int)occ[5]);   // r14: the cap count
+            reply["cloud"] = (string)lastCloud?.GetValue(null) ?? "SkiAvalancheCloudSystem not in this build";   // 1.1 T357
             if (changed)
                 HzCall("Published");
             reply["slid"] = true;
             reply["changed"] = changed;
+            return reply;
+        }
+
+        /// <summary>1.1 T357: the avalanche cloud's look-test knobs and census (SkiAvalancheCloudSystem / AvalancheCloudAsset by reflection).</summary>
+        private JObject HazardCloud(JObject args)
+        {
+            HazardSystem();
+            Assembly mod = m_HazardType.Assembly;
+            const BindingFlags st = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+            Type sys = mod.GetType("SkiResortMod.Systems.SkiAvalancheCloudSystem") ?? throw new InvalidOperationException("no SkiAvalancheCloudSystem in this build");
+            Type rules = mod.GetType("SkiResortMod.Systems.AvalancheCloudRules");
+            Type asset = mod.GetType("SkiResortMod.Systems.AvalancheCloudAsset");
+            var graphs = (string[])rules.GetField("Graphs", st).GetValue(null);
+            var reply = new JObject();
+            if (args["graph"] != null)
+            {
+                string g = (string)args["graph"];
+                int idx = int.TryParse(g, out int n) ? n : Array.IndexOf(graphs, g);
+                if (idx < -1 || idx >= graphs.Length)
+                    throw new ArgumentException($"hazard cloud: graph '{g}' is not one of {string.Join(", ", graphs)} (or an index, -1 = default)");
+                sys.GetField("GraphOverride", st).SetValue(null, idx);
+                reply["graph"] = idx < 0 ? "default" : graphs[idx];
+            }
+            if (args["rumble"] != null)
+            {
+                sys.GetField("RumbleOn", st).SetValue(null, (bool)args["rumble"]);
+                reply["rumble"] = (bool)args["rumble"];
+            }
+            if (args["scale"] != null)
+            {
+                float mul = (float)args["scale"];
+                if (!(mul > 0f && mul <= 20f))
+                    throw new ArgumentException("hazard cloud: scale must be in (0, 20]");
+                var prefabs = World.GetExistingSystemManaged<Game.Prefabs.PrefabSystem>();
+                reply["scaleRows"] = (int)asset.GetMethod("SetScaleMul", st).Invoke(null, new object[] { prefabs, EntityManager, mul });
+                reply["scale"] = mul;
+            }
+            object current = sys.GetProperty("Current", st)?.GetValue(null);
+            reply["census"] = current != null ? (string)sys.GetMethod("Census", kAny).Invoke(current, null) : "SkiAvalancheCloudSystem not created";
+            reply["graphs"] = new JArray(graphs.Select(x => (object)x).ToArray());
+            reply["last"] = (string)sys.GetField("LastSummary", st).GetValue(null);
             return reply;
         }
 

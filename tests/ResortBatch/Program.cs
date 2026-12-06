@@ -85,6 +85,7 @@ namespace ResortBatch
             RushTests.Run(Check);     // 1.1 T354d: powder-day rush (RU-1..5, RU-OFF, RU-SRC)
             HazardStormTests.Run(Check);   // 1.1 T354e: storm holds (AV-W)
             HazardSlideTests.Run(Check);   // 1.1 T354b: avalanche slides, the storm normalization, the destroy order (AV-S)
+            HazardCloudTests.Run(Check);   // 1.1 T357: the avalanche powder cloud (AV-C)
             Console.WriteLine(string.Format(CultureInfo.InvariantCulture,
                 "SUMMARY  ResortBatch checks={0} failures={1}", s_Checks, s_Failures));
             Environment.ExitCode = s_Failures;

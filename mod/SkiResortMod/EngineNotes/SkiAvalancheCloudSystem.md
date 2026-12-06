@@ -1,0 +1,61 @@
+# SkiAvalancheCloudSystem: a never-saved, short-lived effect at a world position (1.1 T357)
+
+Decompile-verified against Game.dll 1.7.0f1 (`tools/decompile/1.7.0f1`), except where a line says "unverified".
+The research and the options we rejected are in `docs/research/1.1/T357-REPORT.md`.
+
+## The mechanism
+
+- **Prefabs (code-made, OnGamePreload, `AvalancheCloudAsset.Register`).**
+  - One `EffectPrefab` per graph in `AvalancheCloudRules.Graphs` (SkiAvalancheCloudVFX0..2). Each has a `VFX` component whose
+    `m_Effect` is the vanilla prefab's VisualEffectAsset, copied by reference. `m_MaxCount` is 32 (our own budget). There are no
+    conditions, and `m_DisableDistanceCulling` is true.
+  - One carrier `TransformPrefab` per graph (SkiAvalancheCloud0..2) with one `EffectSource` row: that effect, the base scale,
+    intensity 1, no bone, no animation.
+  - The rumble is an `EffectPrefab` with an `SFX` component copied field by field from vanilla BuildingCollapseSFX, without its
+    Collapsing condition. Its carrier is SkiAvalancheRumble.
+  - `PrefabSystem.AddPrefab` creates the entity immediately (PrefabSystem.cs:88-185). LateInitialize fills the carrier's
+    `Effect` buffer later (EffectSource.cs:71-98).
+- **Owner, one entity per cloud point.** Its archetype is `PrefabRef`, `Game.Objects.Transform`, `EnabledEffect`, `EffectInstance` and
+  `EffectsUpdated`.
+  - It has no `Object` and no `Event`, so EffectControlSystem treats it as a static owner (EffectControlSystem.cs:121).
+  - It has no `CullingInfo`, so the effect cannot be owner-culled: an owner-culled effect needs a NearCamera owner (:169, :224-231).
+    That is why `m_DisableDistanceCulling` is true (EffectData.m_OwnerCulling = !m_DisableDistanceCulling, EffectPrefab.cs:44).
+  - A not-owner-culled static effect goes into the effect search tree (Effects/SearchSystem.cs:295-311, :129-145). It is culled by
+    its own 1 m bounds (SearchSystem.cs:426-455). The visible distance that follows from that is unverified. We estimate ~0.5 km.
+- **Never saved.** SerializerSystem.cs:203-211 skips every entity with `EffectInstance`. ClearSystem destroys the owners on a load. The
+  system only clears its lists in OnGameLoadingComplete.
+- **Frame order.** The system creates and deletes owners in GameSimulation, which runs in LateUpdate (SystemOrder.cs:74).
+  - The next MainLoop runs RenderingSystem/PreCulling, where EffectControlSystem runs (SystemOrder.cs:675). It also runs the effect
+    SearchSystem. Both see the `EffectsUpdated` or `Deleted` tag before the Cleanup strips it (GameManager.cs:2493-2509).
+  - This is the same pattern as the snow-gun plume (EngineNotes/SkiSnowGunPlumeSystem.md).
+- **VFX slots.** VFXSystem gives each VFXData prefab its index and its m_MaxCount in Initialize, after each PreDeserialize.
+  - A prefab added after that keeps m_Index 0 and draws in another effect's graph.
+  - So the system spawns a cloud only when `VFXData.m_MaxCount == CloudMaxCount` and the carrier's Effect buffer has its row
+    (`AvalancheCloudAsset.NotReady`).
+  - Past m_MaxCount, VFXSystem drops instances silently. AV-C7 keeps MaxLiveSets x MaxPoints (24) at or below 32.
+- **Clock.** The plan is in simulation frames (60 a second, SimulationSystem.cs:238). The VFX play rate is frameDelta / (60 x dt)
+  (VFXSystem.cs:268). So the burst keeps its shape at 8x and freezes when the game is paused.
+
+## Rejected
+
+- **`EditorContainer` owners.**
+  - FilterLoadedSystem.cs:180-198 destroys them on NewGame.
+  - EditorGizmoSystem's query (EditorContainer, None Owner/Deleted/Hidden, :526-534) reads `CullingInfo` unguarded (:350-353).
+- **`AudioManager` one-shot (AddTemp, AudioManager.cs:1063) for the rumble.** The vanilla collapse sound is a loop, so a one-shot never
+  ends. A rumble on an owner fades out when the owner is deleted (AudioManager.cs:1286-1340).
+- **Vanilla effect prefabs directly.** Their conditions (Collapsing, Operational) need a building owner. Their m_MaxCount is shared with
+  every chimney and collapse in the city.
+
+## Gates
+
+- ResortBatch AV-C1..AV-C8 (tests/ResortBatch/HazardCloudTests.cs).
+- AV-C8 is a source gate. It checks that the owner archetype has `EffectInstance` and none of Object / Static / EditorContainer /
+  CullingInfo / Owner. It also checks that Slide asks for the cloud once, through the try/catch helper.
+- game-surface lock: the types EnabledEffect, EffectInstance, VFX, VFXData, SFX and TransformPrefab.
+
+## Open (slot 10, in game)
+
+- Is the look right for each graph (color, size, how long particles live)? The graphs are compiled, so their content is unverified.
+- Does the cloud jump or linger when a point ends? VFXSystem deletes an instance by a swap with the last one.
+- What is the real visible distance?
+- What do frame times show during the burst?

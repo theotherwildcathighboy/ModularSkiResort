@@ -425,6 +425,7 @@ namespace SkiResortMod.Systems
                          $"danger {m.H:F2}, dice {dice:F3} < chance {chance:F3}; {lifts.Count} lift(s) and {destroy.Count} building(s) in its path");
             m_SlideFrame[trail] = now;   // TrailSystem's undo keeps this newer debris (TrailHazardEditRules.Restored)
             SkiResortDaySystem.Current?.NoteHazardEvent(m.Gate, SkiDayEventKind.Avalanche, trail, 0);   // 1.1 T354c: the ledger kind 13
+            Cloud(trail, m);   // 1.1 T357: the powder cloud (a look only; it never blocks the slide)
             bool changed = SetReason(trail, HazardReason.Debris, m.H, m.Covered);
             if (m_NextExpiry == 0 || (int)((uint)until - (uint)m_NextExpiry) < 0)
                 m_NextExpiry = until;
@@ -439,6 +440,41 @@ namespace SkiResortMod.Systems
             if (lost > 0)
                 SkiResortDaySystem.Current?.NoteHazardEvent(m.Gate, SkiDayEventKind.BuildingsLost, trail, lost);   // 1.1 T354c: the ledger kind 15
             return changed;
+        }
+
+        /// <summary>1.1 T357: asks SkiAvalancheCloudSystem for this slide's powder cloud along the slide path (the start zone, then the
+        /// runout). A look only: an error here is logged and the slide goes on.</summary>
+        private void Cloud(Entity trail, in TrailMemo m)
+        {
+            try
+            {
+                SkiAvalancheCloudSystem.Current?.Request(trail, NameOf(trail), CloudPath(m));
+            }
+            catch (Exception ex)
+            {
+                Mod.Log.Warn("Hazard [cloud] \"" + NameOf(trail) + "\": no cloud (" + ex.GetType().Name + ": " + ex.Message + ")");
+            }
+        }
+
+        /// <summary>The slide path in 3D: the start zone's top (when the trail has a steep section) and the runout polyline, at terrain
+        /// height. Empty when the trail has no runout.</summary>
+        private float3[] CloudPath(in TrailMemo m)
+        {
+            int n = (m.HasRelease ? 1 : 0) + (m.Runout?.Length ?? 0);
+            if (n == 0)
+                return Array.Empty<float3>();
+            var xz = new float2[n];
+            int k = 0;
+            if (m.HasRelease)
+                xz[k++] = m.Release;
+            if (m.Runout != null)
+                foreach (float2 p in m.Runout)
+                    xz[k++] = p;
+            float[] y = m_Trails.HeightsAt(xz);
+            var path = new float3[n];
+            for (int i = 0; i < n; i++)
+                path[i] = new float3(xz[i].x, y[i], xz[i].y);
+            return path;
         }
 
         private void CloseLiftForDebris(Entity baseStation, int until, double hours, Entity trail)

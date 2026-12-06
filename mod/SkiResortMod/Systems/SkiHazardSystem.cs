@@ -91,6 +91,8 @@ namespace SkiResortMod.Systems
             public int DebrisFromCm, DebrisToCm, TopXCm, TopZCm;
             public float TopM, BottomM;   // 1.1 T354e: the trail's highest and lowest height (the storm holds' area vertical)
             public float HalfWidthM;
+            public float2 Release;     // 1.1 T357: the start zone's top on the spine (SteepFromM), where the powder cloud starts
+            public bool HasRelease;
         }
 
         private SimulationSystem m_Simulation;
@@ -354,13 +356,14 @@ namespace SkiResortMod.Systems
                 live.Add(e.Entity);
                 TrailProfile p = m_Trails.ProfileOf(e.Shape);
                 float startY = p.TopM;
+                float2 release = default;
+                bool hasRelease = false;
                 if (p.SteepToM > p.SteepFromM)
                 {
                     float[] arc = TrailRules.Arc(e.Shape.Pos);
-                    float[] y = m_Trails.HeightsAt(new[]
-                    {
-                        TrailRules.PointAt(e.Shape.Pos, arc, p.SteepFromM), TrailRules.PointAt(e.Shape.Pos, arc, p.SteepToM),
-                    });
+                    release = TrailRules.PointAt(e.Shape.Pos, arc, p.SteepFromM);
+                    hasRelease = true;
+                    float[] y = m_Trails.HeightsAt(new[] { release, TrailRules.PointAt(e.Shape.Pos, arc, p.SteepToM) });
                     startY = 0.5f * (y[0] + y[1]);
                 }
                 bool known = m_Memo.TryGetValue(e.Entity, out TrailMemo old);
@@ -386,6 +389,8 @@ namespace SkiResortMod.Systems
                     TopXCm = (int)math.round(e.Shape.Pos[0].x * 100f),
                     TopZCm = (int)math.round(e.Shape.Pos[0].y * 100f),
                     HalfWidthM = HazardSlideRules.CorridorHalfWidth(p.MaxWidthM),
+                    Release = release,
+                    HasRelease = hasRelease,
                 };
             }
             m_Gone.Clear();

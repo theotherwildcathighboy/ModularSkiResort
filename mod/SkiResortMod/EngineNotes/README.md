@@ -61,6 +61,7 @@ Long engine and design explanations moved out of the source headers. Each note s
 - [`SaveLayouts.md`](SaveLayouts.md) -> SaveLayouts: how to bump a persisted layout without breaking saves
 - [`Settings.LocaleEN.md`](Settings.LocaleEN.md) -> Settings/LocaleEN: which locale keys the options UI and key bindings read
 - [`ShuttleProfile.md`](ShuttleProfile.md) -> ShuttleProfile: the jig-back tram's speed profile, cycle, clock and length quantum
+- [`SkiAvalancheCloudSystem.md`](SkiAvalancheCloudSystem.md) -> SkiAvalancheCloudSystem: a never-saved, short-lived effect at a world position (the avalanche powder cloud), its prefabs and frame order
 - [`SkiCatalog.md`](SkiCatalog.md) -> SkiCatalog: the prefab catalog's contract (save-identity names, pending flags, text-parsed blocks, readers) and the tram frames
 - [`SkiDarkSignalSystem.md`](SkiDarkSignalSystem.md) -> SkiDarkSignalSystem: the shared dark signal from the sun, and how our Night-gated lights follow it without Harmony
 - [`SkiDayRules.md`](SkiDayRules.md) -> SkiDayRules: Burst-callable pure rules, overload families and the trip model
