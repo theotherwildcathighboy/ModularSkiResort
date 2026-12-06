@@ -53,6 +53,8 @@ namespace SkiResortMod.Systems
             public Entity Target;
             public string Name;
             public BladeSide Side;
+            /// <summary>T355b: the trail showed closed when the blade stood (the live layer re-stands the gantry on a change): "(Closed)".</summary>
+            public bool Closed;
         }
 
         /// <summary>T325's data for one lift-base board: the lift (its base station), its name when names are on, the lamp state, the
@@ -427,7 +429,7 @@ namespace SkiResortMod.Systems
             JunctionSignRules.Posts(st.Plan, out float2 a, out float2 b);
             st.Y = 0.5f * (Sample(ref heights, a) + Sample(ref heights, b));
             m_Parts.Clear();
-            JunctionSignRules.Parts(st.Plan, st.Y, m_Parts);
+            JunctionSignRules.Parts(st.Plan, st.Y, m_Parts, SashPredicate());   // T355b: the A2 sashes over closed trails' blades
             int made = 0;
             foreach (SignPart p in m_Parts)
             {
@@ -445,10 +447,9 @@ namespace SkiResortMod.Systems
                     if (p.Row >= 0 && p.Row < face.Count)
                     {
                         BladeRow r = face[p.Row];
-                        Entity target = r.Kind == RowKind.Trail
-                            ? (r.Target >= 0 && r.Target < m_PlanEntities.Count ? m_PlanEntities[r.Target] : Entity.Null)
-                            : (r.Target >= 0 && r.Target < m_LiftBases.Count ? m_LiftBases[r.Target] : Entity.Null);
-                        m_BladeText[e] = new BladeText { Kind = r.Kind, Target = target, Name = r.Name, Side = r.Side };
+                        List<Entity> targets = r.Kind == RowKind.Trail ? m_PlanEntities : r.Kind == RowKind.Lodge ? m_LodgeEntities : m_LiftBases;
+                        Entity target = r.Target >= 0 && r.Target < targets.Count ? targets[r.Target] : Entity.Null;
+                        m_BladeText[e] = new BladeText { Kind = r.Kind, Target = target, Name = r.Name, Side = r.Side, Closed = RowTrailClosed(r) };
                     }
                 }
             }

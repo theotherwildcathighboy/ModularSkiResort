@@ -7,6 +7,7 @@
 // MB-JS (T324): the junction gantries on the same layouts (names off and on), clear of trails, stations and each other; the plan cost.
 // T338: the realistic case (synthetic lift lines and valley stations, the real trees of the converted city) through PlanAll: no unsigned
 // decision point, gantry footprints clear of trunks, the same plan from shuffled input orders (SignsRealistic).
+// T355b: the realistic case with every derived kind on, both gradings (SignsDerivedOn): the [plan] counts, no unsigned point, the cap.
 
 using System;
 using System.Collections.Generic;
@@ -245,6 +246,123 @@ namespace MigrationBatch
                 }
                 Check(same == 6, W, $"{set} realistic names {(on ? "on" : "off")}: {same} of 6 shuffled input orders plan the identical result");
             }
+            SignsDerivedOn(set, trails, tops, lines, valleys, lifts, trees, names);
+        }
+
+        /// <summary>T355b (T355-DESIGN section 8, MB-JS): the realistic case with every derived kind on (the A2 art loaded), names on, both
+        /// gradings: each trail numbered, a lodge beside each valley station. The [plan] counts per kind; no unsigned decision point; no
+        /// derived wall sign inside another trail or by a tower; the density cap holds; the live-only Sash flag plans what Derived None plans;
+        /// 6 shuffled input orders plan the identical result.</summary>
+        private static void SignsDerivedOn(string set, List<SignTrail> trails, List<float2> tops, List<float4> lines, List<float2> valleys,
+            List<SignLift> lifts, List<SignObstacle> trees, List<string> names)
+        {
+            const string W = "MB-JS";
+            foreach (GradeScheme scheme in new[] { GradeScheme.NorthAmerican, GradeScheme.European })
+            {
+                SignPlanInput Input(Random rng, DerivedKinds on)
+                {
+                    var input = new SignPlanInput { Scheme = scheme, Names = true, Gantries = true, Boards = true, Derived = on };
+                    var idx = Enumerable.Range(0, trails.Count).ToList();
+                    var obs = new List<SignObstacle>(trees);
+                    var ln = new List<float4>(lines);
+                    var lf = new List<SignLift>(lifts);
+                    var st = tops.Concat(valleys).ToList();
+                    var lodges = valleys.Select((v, i) => new SignLodge { Door = v + new float2(40f, 30f), Name = $"Base Lodge {i + 1}" }).ToList();
+                    if (rng != null)
+                    {
+                        Mix(idx, rng);
+                        Mix(obs, rng);
+                        Mix(ln, rng);
+                        Mix(lf, rng);
+                        Mix(st, rng);
+                        Mix(lodges, rng);
+                    }
+                    foreach (int i in idx)
+                    {
+                        SignTrail t = trails[i];
+                        t.SignNumber = i + 1;
+                        input.Trails.Add(t);
+                        input.TrailNames.Add(names[i]);
+                    }
+                    input.Tops.AddRange(tops);
+                    input.Stations.AddRange(st);
+                    input.Lines.AddRange(ln);
+                    input.Lifts.AddRange(lf);
+                    input.Lodges.AddRange(lodges);
+                    input.Obstacles = new SignObstacles();
+                    foreach (SignObstacle o in obs)
+                        input.Obstacles.Add(o);
+                    return input;
+                }
+                var r = new SignPlanResult();
+                SignPlanInput first = Input(null, DerivedKinds.All);
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                JunctionSignRules.PlanAll(first, r);
+                double ms = sw.Elapsed.TotalMilliseconds;
+                SignPlanOut rep = r.Report;
+                int[] d = rep.Derived;
+                int derived = r.Spots.Count(x => TrailSignRules.IsDerived(x.Kind));
+                Console.WriteLine($"  MB-JS {set} derived on ({scheme}): [plan] {r.Spots.Count} spot(s); {d[(int)SignKind.Trailhead]} trailhead(s) " +
+                                  $"({rep.MarkersReplaced} marker(s) replaced), {d[(int)SignKind.Closure]} closure rope set(s), {d[(int)SignKind.Slow]} slow, " +
+                                  $"{d[(int)SignKind.Merge]} merge, {d[(int)SignKind.Caution]} caution, {d[(int)SignKind.ParkGate]} park gate(s); {rep.DerivedCapped} over " +
+                                  $"the density cap, {rep.DerivedBlocked} with no clear spot, {rep.DerivedRelaxed} relaxed, {rep.PolesDropped} pole(s) dropped; " +
+                                  $"{rep.DiscNumbers} numbered disc(s); {r.Junctions.LodgeRows} lodge row(s) of {valleys.Count} lodge(s); " +
+                                  $"unsigned {r.Junctions.Unsigned.Count}; plan {ms:F1} ms (cold)");
+                Check(r.Junctions.Unsigned.Count == 0, W, $"{set} derived on ({scheme}): {r.Junctions.Unsigned.Count} unsigned: {string.Join(" | ", r.Junctions.UnsignedWhy)}");
+                Check(d[(int)SignKind.Trailhead] > 0 && d[(int)SignKind.Closure] > 0, W, $"{set} derived on ({scheme}): no trailhead or no rope");
+                Check(scheme == GradeScheme.European ? rep.DiscNumbers > 0 : rep.DiscNumbers == 0, W, $"{set} derived on ({scheme}): {rep.DiscNumbers} numbered disc(s)");
+                float total = 0f;
+                foreach (SignTrail t in first.Trails)
+                    if (t.Shape != null && t.Shape.Count >= 2 && t.Kind != TrailRules.TrailBowl)
+                        total += TrailRules.Arc(t.Shape.Pos)[t.Shape.Count - 1];
+                int budget = Math.Max(1, (int)Math.Floor(total / TrailSignRules.DensityPerM));
+                Check(derived <= budget, W, $"{set} derived on ({scheme}): {derived} derived sign(s) over the budget {budget}");
+                int inside = 0, byTower = 0;
+                foreach (SignSpot s in r.Spots)
+                {
+                    if (!TrailSignRules.IsDerived(s.Kind) || s.Kind == SignKind.Closure || (s.Kind == SignKind.Caution && TrailRules.Hits(first.Trails[s.Trail].Shape, s.Pos, 0f, out _)))
+                        continue;
+                    for (int o = 0; o < first.Trails.Count; o++)
+                        if (o != s.Trail && TrailRules.Hits(first.Trails[o].Shape, s.Pos, 0f, out _))
+                        {
+                            inside++;
+                            break;
+                        }
+                    foreach (float4 l in lines)
+                        if (math.distance(s.Pos, l.xy) < TrailSignRules.PoleTowerClearM || math.distance(s.Pos, l.zw) < TrailSignRules.PoleTowerClearM)
+                            byTower++;
+                }
+                Check(inside == 0 && byTower == 0, W, $"{set} derived on ({scheme}): {inside} wall sign(s) inside another trail, {byTower} by a tower");
+                var none = new SignPlanResult();
+                JunctionSignRules.PlanAll(Input(null, DerivedKinds.None), none);
+                var sash = new SignPlanResult();
+                JunctionSignRules.PlanAll(Input(null, DerivedKinds.Sash), sash);
+                Check(Print(sash) == Print(none) && !none.Spots.Any(x => TrailSignRules.IsDerived(x.Kind) || x.Number != 0), W,
+                    $"{set} ({scheme}): Derived None plans no derived sign; the live-only Sash flag plans the same");
+                string want = Print(r) + PrintDerived(r);
+                int same = 0;
+                var rng0 = new Random(355);
+                for (int k = 0; k < 6; k++)
+                {
+                    var rk = new SignPlanResult();
+                    JunctionSignRules.PlanAll(Input(rng0, DerivedKinds.All), rk);
+                    if (Print(rk) + PrintDerived(rk) == want)
+                        same++;
+                }
+                Check(same == 6, W, $"{set} derived on ({scheme}): {same} of 6 shuffled input orders plan the identical result");
+            }
+        }
+
+        /// <summary>T355b: the derived fields Print leaves out (spot numbers and widths, gantry rows), sorted.</summary>
+        private static string PrintDerived(SignPlanResult r)
+        {
+            var rows = new List<string>();
+            foreach (SignSpot s in r.Spots)
+                rows.Add(FormattableString.Invariant($"N{s.Kind}/{s.Pos.x:F3},{s.Pos.y:F3}/{s.Number}/{s.Width:F2}"));
+            foreach (GantryPlan g in r.Junctions.Gantries)
+                rows.Add(FormattableString.Invariant($"R{g.Pos.x:F3},{g.Pos.y:F3}/{g.BladeRows}/{string.Join(",", g.Front.Concat(g.Back).Select(x => x.Kind + (x.Name ?? "")))}"));
+            rows.Sort(string.CompareOrdinal);
+            return "|" + string.Join(";", rows);
         }
 
         private static void Mix<T>(List<T> list, Random rng)

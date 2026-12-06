@@ -1,0 +1,474 @@
+// T355b (T355-DESIGN section 3.2-3.4, section 8 "TB-S new kinds"): the derived sign kinds of TrailSignRules.Derived.cs through
+// JunctionSignRules.PlanAll, and the lodge rows and sashes of JunctionSignRules.cs. Cases:
+// - TB-SD1  off: Derived None (no A2 art) plans what the plan planned before T355b: no derived kind, no disc number, two blade color
+//           rows, the same gantry keys; the live-only Sash flag changes no spot
+// - TB-SD2  KindsLoaded: a kind is on only with all its prefabs (three rope classes, ten T4 tiles, both sashes)
+// - TB-SD3  trailhead: at the top of a rated piste, on the right wall DifficultyInM in, facing uphill, the trail's number; it replaces the
+//           T7 marker there; none on an unrated or signs-off trail, none on a branch (its first marker stays)
+// - TB-SD4  closure ropes: one set ClosureInM inside the top, across the piste (its width), one inside a branch's entrance; the poles in no
+//           other trail; ShowsClosed: the player's Close, no snow, a hazard; never off-season
+// - TB-SD5  rope spans: the class and count by width; PartsOf rolls each span to the cross slope (at most RopeRollMax) and adds the plate
+// - TB-SD6  merge: on the main trail MergeAboveM above the merge point, on the side the joining trail comes from, facing uphill
+// - TB-SD7  caution: above a cat-track crossing on the piste's right wall; above a tower inside a piste on its center line
+// - TB-SD8  slow: three trails ending at one lift base: at most SlowPerBase banners, the longest trails first
+// - TB-SD9  density cap and priority: one derived sign per DensityPerM of an area's trail, Closure first; each area its own budget
+// - TB-SD10 digits: European discs carry the trail's number (T4 tiles, no Blank), North American markers none; the trailhead takes the
+//           T3 Blank and digits; text runs toward the reader's right
+// - TB-SD11 the TB-JS21 layout with every kind on: no derived wall sign inside another trail's outline or by a lift tower, every decision
+//           point signed, the same plan from 8 shuffled input orders
+// - TB-SD12 park gate slots (T355c fills them): a gate on the right wall at the slot
+// - TB-JS25 lodge rows: a lodge door within LodgeReachM of an exit's end gets a Lodge blade after the lifts, before the trails, three
+//           color rows, the lodge plate; lodge art off = none and two rows
+// - TB-JS26 sashes: Parts adds a sash over each closed trail blade (not lifts, lodges or stub blades); none without the predicate
+
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text;
+using SkiResortMod.Systems;
+using Unity.Mathematics;
+using Random = System.Random;
+
+namespace TrailBatch
+{
+    internal static partial class Program
+    {
+        private static void DerivedTests()
+        {
+            SdOff();
+            SdKindsLoaded();
+            SdTrailhead();
+            SdClosure();
+            SdRopes();
+            SdMerge();
+            SdCaution();
+            SdSlow();
+            SdDensity();
+            SdDigits();
+            SdLayout();
+            SdParkGate();
+            JsLodgeRows();
+            JsSashes();
+        }
+
+        /// <summary>A PlanAll input over <paramref name="trails"/> (names off unless given).</summary>
+        private static SignPlanInput DIn(List<SignTrail> trails, DerivedKinds on, GradeScheme scheme = GradeScheme.NorthAmerican)
+        {
+            var input = new SignPlanInput { Scheme = scheme, Derived = on };
+            input.Trails.AddRange(trails);
+            return input;
+        }
+
+        private static SignPlanResult DPlan(SignPlanInput input)
+        {
+            var r = new SignPlanResult();
+            JunctionSignRules.PlanAll(input, r);
+            return r;
+        }
+
+        /// <summary>Fingerprint plus the T355b fields (spot numbers and widths, gantry color rows and keys).</summary>
+        private static string DFingerprint(SignPlanResult r)
+        {
+            var sb = new StringBuilder(Fingerprint(r));
+            CultureInfo ic = CultureInfo.InvariantCulture;
+            foreach (SignSpot s in r.Spots)
+                sb.Append(string.Format(ic, "N{0}/{1:F2};", s.Number, s.Width));
+            foreach (GantryPlan g in r.Junctions.Gantries)
+                sb.Append(string.Format(ic, "R{0}/{1};", g.BladeRows, JunctionSignRules.Key(g)));
+            return sb.ToString();
+        }
+
+        private static SignTrail Num(SignTrail t, int n)
+        {
+            t.SignNumber = n;
+            return t;
+        }
+
+        private static SignTrail InArea(SignTrail t, int a)
+        {
+            t.Area = a;
+            return t;
+        }
+
+        /// <summary>A trail's index after PlanAll (it sorts input.Trails in place: the canonical order).</summary>
+        private static int Idx(SignPlanInput input, TrailShape shape) => input.Trails.FindIndex(x => ReferenceEquals(x.Shape, shape));
+
+        private static string Start(SignTrail t) =>
+            string.Format(CultureInfo.InvariantCulture, "{0:F2},{1:F2}", t.Shape.Pos[0].x, t.Shape.Pos[0].y);
+
+        private static bool IsDerivedKind(SignKind k) => TrailSignRules.IsDerived(k);
+
+        private static void SdOff()
+        {
+            SignPlanResult off = DPlan(ShuffleLayout(null, out _));
+            Check(!off.Spots.Any(s => IsDerivedKind(s.Kind)) && off.Spots.All(s => s.Number == 0 && s.Width == 0f) &&
+                  off.Junctions.Gantries.All(g => g.BladeRows == 2) && off.Junctions.LodgeRows == 0 && off.Report.Derived.All(x => x == 0),
+                "TB-SD1a", "Derived None: no derived kind, no number, two blade color rows");
+            SignPlanInput sashOnly = ShuffleLayout(null, out _);
+            sashOnly.Derived = DerivedKinds.Sash;
+            Check(DFingerprint(DPlan(sashOnly)) == DFingerprint(off), "TB-SD1b", "the live-only Sash flag changes no spot, gantry or key");
+            // a gantry of before T355b keeps its key: BladeRows 2 hashes nothing new
+            var g = new GantryPlan { Kind = GantryKind.G18, Width = 16, Pos = new float2(3f, 4f), Yaw = 0.5f };
+            g.Front.Add(new BladeRow { Kind = RowKind.Trail, Target = 1, Side = BladeSide.L, Name = "A" });
+            ulong k2 = JunctionSignRules.Key(g);
+            g.BladeRows = 3;
+            Check(JunctionSignRules.Key(g) != k2, "TB-SD1c", "three color rows give a new gantry key (the blades stand again with the A2 art)");
+            var spot = new SignSpot { Kind = SignKind.Difficulty, Style = SignStyle.NaBlue, Pos = new float2(1f, 2f), Yaw = 0.3f, Trail = 0 };
+            ulong ks = TrailSignRules.Key(new List<SignSpot> { spot }, 0);
+            spot.Number = 12;
+            Check(TrailSignRules.Key(new List<SignSpot> { spot }, 0) != ks, "TB-SD1d", "a disc number is part of the trail's key (a renumber re-stands)");
+        }
+
+        private static void SdKindsLoaded()
+        {
+            var all = new HashSet<string>(TrailSignRules.DerivedPrefabs);
+            Check(TrailSignRules.KindsLoaded(n => false) == DerivedKinds.None && TrailSignRules.KindsLoaded(null) == DerivedKinds.None, "TB-SD2a",
+                "nothing loaded: None");
+            Check(TrailSignRules.KindsLoaded(all.Contains) == DerivedKinds.All, "TB-SD2b", $"every A2 prefab: All ({TrailSignRules.KindsLoaded(all.Contains)})");
+            Check((TrailSignRules.KindsLoaded(n => all.Contains(n) && n != TrailSignRules.Rope20) & DerivedKinds.Closure) == 0, "TB-SD2c",
+                "a rope class missing: no closures");
+            Check((TrailSignRules.KindsLoaded(n => all.Contains(n) && n != TrailSignRules.TileName("T4", 7)) & DerivedKinds.DiscDigits) == 0, "TB-SD2d",
+                "a T4 digit missing: no disc digits");
+            Check((TrailSignRules.KindsLoaded(n => all.Contains(n) && n != JunctionSignRules.Sash20) & DerivedKinds.Sash) == 0, "TB-SD2e",
+                "a sash width missing: no sashes");
+            Check(TrailSignRules.DerivedPrefabs.Distinct().Count() == TrailSignRules.DerivedPrefabs.Length &&
+                  !TrailSignRules.DerivedPrefabs.Intersect(TrailSignRules.AllPrefabs).Any() &&
+                  !TrailSignRules.DerivedPrefabs.Intersect(JunctionSignRules.AllPrefabs).Any(), "TB-SD2f",
+                "the derived set: no duplicate, none of the T7 or junction sets");
+        }
+
+        private static void SdTrailhead()
+        {
+            var t = new List<SignTrail> { ST(SL(new float2(0f, 0f), new float2(0f, 600f), 30f)) };
+            t[0] = Num(t[0], 7);
+            SignPlanResult before = DPlan(DIn(t, DerivedKinds.None));
+            SignPlanResult r = DPlan(DIn(t, DerivedKinds.Trailhead));
+            SignSpot[] th = Of(r.Spots, SignKind.Trailhead).ToArray();
+            Check(th.Length == 1 && Near(th[0].Pos.y, TrailSignRules.DifficultyInM, 0.01f) && Near(th[0].Pos.x, 15f + TrailSignRules.WallOffsetM, 0.01f) &&
+                  Near(math.abs(th[0].Yaw), math.PI, 1e-3f) && th[0].Number == 7 && th[0].Style == SignStyle.NaBlue, "TB-SD3a",
+                $"one trailhead DifficultyInM in on the right wall facing uphill, number 7: {(th.Length > 0 ? th[0].Pos : float2.zero)}");
+            int marksBefore = Of(before.Spots, SignKind.Difficulty).Count(), marksAfter = Of(r.Spots, SignKind.Difficulty).Count();
+            Check(marksAfter == marksBefore - 1 && r.Report.MarkersReplaced == 1 &&
+                  !Of(r.Spots, SignKind.Difficulty).Any(m => math.distance(m.Pos, th[0].Pos) < 2f), "TB-SD3b",
+                $"it replaces the top marker: {marksBefore} -> {marksAfter}");
+            var unrated = new List<SignTrail> { ST(SL(new float2(0f, 0f), new float2(0f, 600f), 30f), band: -1) };
+            var off = new List<SignTrail> { ST(SL(new float2(0f, 0f), new float2(0f, 600f), 30f), flags: TrailRules.FlagSignsOff) };
+            Check(!Of(DPlan(DIn(unrated, DerivedKinds.All)).Spots, SignKind.Trailhead).Any() && !DPlan(DIn(off, DerivedKinds.All)).Spots.Any(),
+                "TB-SD3c", "an unrated trail no trailhead; signs off: nothing at all");
+            List<SignTrail> br = Branch();
+            SignPlanInput bIn = DIn(br, DerivedKinds.Trailhead);
+            SignPlanResult b = DPlan(bIn);
+            Check(Of(b.Spots, SignKind.Trailhead).Count() == 1 && Of(b.Spots, SignKind.Trailhead).First().Trail == Idx(bIn, br[0].Shape) &&
+                  Of(b.Spots, SignKind.Difficulty, Idx(bIn, br[1].Shape)).Count() == 1, "TB-SD3d", "a branch is no top: one trailhead (A), B keeps its marker");
+        }
+
+        private static void SdClosure()
+        {
+            var t = new List<SignTrail> { ST(SL(new float2(0f, 0f), new float2(0f, 600f), 30f)) };
+            SignSpot[] ropes = Of(DPlan(DIn(t, DerivedKinds.Closure)).Spots, SignKind.Closure).ToArray();
+            Check(ropes.Length == 1 && Near(ropes[0].Pos.y, TrailSignRules.ClosureInM, 0.01f) && Near(ropes[0].Pos.x, 0f, 0.01f) && Near(ropes[0].Width, 30f, 0.01f),
+                "TB-SD4a", $"one rope set ClosureInM inside the top, centered, the piste's width: {ropes.Length}");
+            List<SignTrail> br = Branch();
+            SignPlanInput bIn = DIn(br, DerivedKinds.Closure);
+            SignPlanResult b = DPlan(bIn);
+            int ia = Idx(bIn, br[0].Shape), ib = Idx(bIn, br[1].Shape);
+            SignSpot[] bRopes = Of(b.Spots, SignKind.Closure, ib).ToArray();
+            Check(Of(b.Spots, SignKind.Closure, ia).Count() == 1 && bRopes.Length == 1 && math.distance(bRopes[0].Pos, new float2(0f, 300f)) < 60f, "TB-SD4b",
+                $"A at its top, B inside its entrance from A: A {Of(b.Spots, SignKind.Closure, ia).Count()}, B {bRopes.Length} {(bRopes.Length > 0 ? bRopes[0].Pos : float2.zero)}");
+            bool clear = true;
+            foreach (SignSpot s in Of(b.Spots, SignKind.Closure))
+            {
+                float2 lat = JunctionSignRules.LateralOf(s.Yaw) * (0.5f * s.Width + TrailSignRules.RopePoleOutM);
+                foreach (float2 p in new[] { s.Pos, s.Pos + lat, s.Pos - lat })
+                    clear &= !TrailRules.Hits(bIn.Trails[s.Trail == ia ? ib : ia].Shape, p, 0f, out _);
+            }
+            Check(clear, "TB-SD4c", "no rope pole or center inside the other trail");
+            int closed = TrailRules.FlagClosed, open = TrailRules.FlagOpen;
+            Check(TrailSignRules.ShowsClosed(open | closed, false, true) && TrailSignRules.ShowsClosed(0, false, true) && TrailSignRules.ShowsClosed(open, true, true) &&
+                  !TrailSignRules.ShowsClosed(open, false, true) && !TrailSignRules.ShowsClosed(closed, true, false) && !TrailSignRules.ShowsClosed(0, false, false),
+                "TB-SD4d", "closed: the player's Close, no snow, a hazard; open by snow shows open; off-season never");
+            var cat = new List<SignTrail> { ST(SL(new float2(0f, 0f), new float2(0f, 600f), 10f), kind: TrailRules.TrailCatTrack) };
+            Check(!Of(DPlan(DIn(cat, DerivedKinds.All)).Spots, SignKind.Closure).Any(), "TB-SD4e", "a cat track gets no rope");
+        }
+
+        private static void SdRopes()
+        {
+            var cases = new[] { (10f, 1, 12f), (19f, 1, 20f), (25f, 1, 30f), (45f, 2, 30f), (35f, 2, 20f), (70f, 3, 30f), (200f, 4, 30f) };
+            bool ok = true;
+            var got = new List<string>();
+            foreach ((float w, int spans, float cls) in cases)
+            {
+                TrailSignRules.RopeLayout(w, out int s, out float c);
+                ok &= s == spans && c == cls;
+                got.Add($"{w}:{s}x{c}");
+            }
+            Check(ok, "TB-SD5a", $"spans and class by width: {string.Join(" ", got)}");
+            var rope = new SignSpot { Kind = SignKind.Closure, Pos = new float2(0f, 100f), Yaw = math.PI, Trail = 0, Width = 45f };
+            var parts = new List<SignPart>();
+            TrailSignRules.PartsOf(rope, GradeScheme.NorthAmerican, p => 0.2f * p.x, parts);   // a 20 % cross slope
+            float maxRoll = 0f;
+            for (int k = 0; k < 2 && k < parts.Count; k++)
+            {
+                float3 up = math.mul(parts[k].Rot, new float3(0f, 1f, 0f));
+                maxRoll = math.max(maxRoll, math.acos(math.clamp(up.y, -1f, 1f)));
+            }
+            Check(parts.Count == 3 && parts[0].Prefab == TrailSignRules.Rope30 && parts[1].Prefab == TrailSignRules.Rope30 &&
+                  parts[2].Prefab == TrailSignRules.ClosedPlateNa && maxRoll > 0.15f && maxRoll <= TrailSignRules.RopeRollMax + 1e-3f, "TB-SD5b",
+                $"45 m: two 30 m spans rolled to the slope ({maxRoll:F3} rad) and the CLOSED plate: {string.Join(", ", parts.Select(p => p.Prefab))}");
+            parts.Clear();
+            TrailSignRules.PartsOf(rope, GradeScheme.European, null, parts);
+            Check(parts.Count == 3 && parts[2].Prefab == TrailSignRules.ClosedPlateEu, "TB-SD5c", "the European set: the orange X plate");
+        }
+
+        private static void SdMerge()
+        {
+            var merge = new List<SignTrail>
+            {
+                ST(SL(new float2(0f, 0f), new float2(0f, 600f), 30f)),
+                ST(SL(new float2(200f, 0f), new float2(0f, 300f), 20f)),
+            };
+            SignPlanInput mIn = DIn(merge, DerivedKinds.Merge);
+            SignSpot[] m = Of(DPlan(mIn).Spots, SignKind.Merge).ToArray();
+            // the wall spot 30 m above lies in B's corridor (B comes in there): the nudge moves it out, on B's side
+            Check(m.Length == 1 && m[0].Trail == Idx(mIn, merge[0].Shape) && math.distance(m[0].Pos, new float2(16.5f, 300f - TrailSignRules.MergeAboveM)) < 20f &&
+                  m[0].Pos.x > 15f && !TrailRules.Hits(merge[1].Shape, m[0].Pos, 0f, out _) &&
+                  Near(math.abs(m[0].Yaw), math.PI, 1e-3f), "TB-SD6a",
+                $"one merge sign on A, about MergeAboveM above, on B's side (+x), out of B, facing uphill: {(m.Length > 0 ? m[0].Pos : float2.zero)}");
+            SignSpot[] none = Of(DPlan(DIn(Branch(), DerivedKinds.Merge)).Spots, SignKind.Merge).ToArray();
+            Check(none.Length == 0, "TB-SD6b", "a branch is no merge");
+        }
+
+        private static void SdCaution()
+        {
+            var t = new List<SignTrail>
+            {
+                ST(SL(new float2(0f, 0f), new float2(0f, 600f), 30f)),
+                ST(SL(new float2(-200f, 300f), new float2(200f, 320f), 8f), kind: TrailRules.TrailCatTrack),
+            };
+            SignPlanInput cIn = DIn(t, DerivedKinds.Caution);
+            SignSpot[] c = Of(DPlan(cIn).Spots, SignKind.Caution).ToArray();
+            Check(c.Length == 1 && c[0].Trail == Idx(cIn, t[0].Shape) && Near(c[0].Pos.y, 310f - TrailSignRules.CautionCrossAboveM, 1.5f) && c[0].Pos.x > 15f, "TB-SD7a",
+                $"one caution CautionCrossAboveM above the crossing, right wall: {(c.Length > 0 ? c[0].Pos : float2.zero)}");
+            var one = new List<SignTrail> { ST(SL(new float2(0f, 0f), new float2(0f, 600f), 30f)) };
+            SignPlanInput input = DIn(one, DerivedKinds.Caution);
+            input.Lines.Add(new float4(5f, 400f, 300f, 400f));   // a lift line; its west end a tower inside the piste
+            input.Stations.Add(new float2(300f, 400f));
+            SignSpot[] tw = Of(DPlan(input).Spots, SignKind.Caution).ToArray();
+            Check(tw.Length == 1 && Near(tw[0].Pos.x, 0f, 0.01f) && Near(tw[0].Pos.y, 400f - TrailSignRules.CautionTowerAboveM, 0.5f), "TB-SD7b",
+                $"a tower inside the piste: one caution on the center line above it: {(tw.Length > 0 ? tw[0].Pos : float2.zero)}");
+        }
+
+        private static void SdSlow()
+        {
+            var t = new List<SignTrail>
+            {
+                ST(SL(new float2(-300f, -900f), new float2(-20f, 0f), 25f)),
+                ST(SL(new float2(0f, -500f), new float2(0f, 0f), 25f)),
+                ST(SL(new float2(300f, -700f), new float2(20f, 0f), 25f)),
+            };
+            SignPlanInput input = DIn(t, DerivedKinds.Slow);
+            input.Lifts.Add(new SignLift { Base = new float2(0f, 60f), Axis = new float2(0f, 1f), HasBase = true, Complete = true });
+            input.Stations.Add(new float2(0f, 60f));
+            SignSpot[] s = Of(DPlan(input).Spots, SignKind.Slow).ToArray();
+            int[] want = { Idx(input, t[0].Shape), Idx(input, t[2].Shape) };   // the two longest
+            Check(s.Length == TrailSignRules.SlowPerBase && s.Select(x => x.Trail).OrderBy(x => x).SequenceEqual(want.OrderBy(x => x)), "TB-SD8a",
+                $"three trails at one base: {TrailSignRules.SlowPerBase} banners on the longest: {string.Join(",", s.Select(x => x.Trail))}");
+            SignPlanInput few = DIn(t.Take(2).ToList(), DerivedKinds.Slow);
+            few.Lifts.Add(new SignLift { Base = new float2(0f, 60f), Axis = new float2(0f, 1f), HasBase = true, Complete = true });
+            Check(!Of(DPlan(few).Spots, SignKind.Slow).Any(), "TB-SD8b", "two separate trails at a base: no slow zone");
+        }
+
+        private static void SdDensity()
+        {
+            // a 150 m trail: budget 1; a trailhead and a closure want it: the closure wins
+            var t = new List<SignTrail> { ST(SL(new float2(0f, 0f), new float2(0f, 150f), 30f)) };
+            SignPlanResult r = DPlan(DIn(t, DerivedKinds.Trailhead | DerivedKinds.Closure));
+            Check(Of(r.Spots, SignKind.Closure).Count() == 1 && !Of(r.Spots, SignKind.Trailhead).Any() && r.Report.DerivedCapped == 1 &&
+                  Of(r.Spots, SignKind.Difficulty).Any(), "TB-SD9a", "budget 1: the closure first; the trailhead capped, its marker stays");
+            // two such trails in one area: budget 3 for 2 x 2 candidates; in two areas: 1 each
+            var two = new List<SignTrail>
+            {
+                ST(SL(new float2(0f, 0f), new float2(0f, 150f), 30f)),
+                ST(SL(new float2(500f, 0f), new float2(500f, 150f), 30f)),
+            };
+            SignPlanResult same = DPlan(DIn(two, DerivedKinds.Trailhead | DerivedKinds.Closure));
+            int sameN = same.Spots.Count(s => IsDerivedKind(s.Kind));
+            two[1] = InArea(two[1], 2);
+            two[0] = InArea(two[0], 1);
+            SignPlanResult split = DPlan(DIn(two, DerivedKinds.Trailhead | DerivedKinds.Closure));
+            int splitN = split.Spots.Count(s => IsDerivedKind(s.Kind));
+            Check(sameN == 3 && splitN == 2 && Of(split.Spots, SignKind.Closure).Count() == 2, "TB-SD9b",
+                $"one area 300 m: 3 signs ({sameN}); two areas of 150 m: one each, the ropes ({splitN})");
+            // a long trail: no cap
+            var longT = new List<SignTrail> { ST(SL(new float2(0f, 0f), new float2(0f, 1200f), 30f)) };
+            SignPlanResult lr = DPlan(DIn(longT, DerivedKinds.All));
+            Check(lr.Report.DerivedCapped == 0 && Of(lr.Spots, SignKind.Trailhead).Count() == 1 && Of(lr.Spots, SignKind.Closure).Count() == 1, "TB-SD9c",
+                "1.2 km: the trailhead and the rope, nothing capped");
+        }
+
+        private static void SdDigits()
+        {
+            var t = new List<SignTrail> { ST(SL(new float2(0f, 0f), new float2(0f, 1200f), 30f)) };
+            t[0] = Num(t[0], 12);
+            SignPlanResult eu = DPlan(DIn(t, DerivedKinds.DiscDigits, GradeScheme.European));
+            SignSpot[] discs = Of(eu.Spots, SignKind.Difficulty).ToArray();
+            Check(discs.Length >= 2 && discs.All(d => d.Number == 12) && eu.Report.DiscNumbers == discs.Length, "TB-SD10a",
+                $"European: every disc carries 12 ({discs.Length} discs)");
+            SignPlanResult na = DPlan(DIn(t, DerivedKinds.DiscDigits, GradeScheme.NorthAmerican));
+            Check(na.Spots.All(s => s.Number == 0) && na.Report.DiscNumbers == 0, "TB-SD10b", "North American: no digits");
+            var parts = new List<SignPart>();
+            TrailSignRules.PartsOf(discs[0], GradeScheme.European, null, parts);
+            Check(parts.Count == 3 && parts[0].Prefab == TrailSignRules.MarkerDisc && parts[1].Prefab == "SkiNumTileT4N1" && parts[2].Prefab == "SkiNumTileT4N2",
+                "TB-SD10c", $"the disc, then T4 1 and 2 (no Blank): {string.Join(", ", parts.Select(p => p.Prefab))}");
+            // facing +Z (yaw 0): the first digit sits at +X (the reader's left), the second at -X
+            var face = new SignSpot { Kind = SignKind.Difficulty, Style = SignStyle.EuBlue, Pos = float2.zero, Yaw = 0f, Number = 12 };
+            parts.Clear();
+            TrailSignRules.PartsOf(face, GradeScheme.European, null, parts);
+            Check(parts.Count == 3 && parts[1].Pos.x > parts[2].Pos.x && Near(parts[1].Pos.y, 2.0f, 1e-3f) && parts[1].Pos.z > 0.05f, "TB-SD10d",
+                "text toward the reader's right, on the disc's front face");
+            var th = new SignSpot { Kind = SignKind.Trailhead, Style = SignStyle.EuRed, Pos = float2.zero, Yaw = 0f, Number = 7 };
+            parts.Clear();
+            TrailSignRules.PartsOf(th, GradeScheme.European, p => 100f, parts);
+            Check(parts.Count == 4 && parts[0].Prefab == TrailSignRules.TrailheadPrefab && parts[1].Prefab == JunctionSignRules.PlateDisc &&
+                  parts[2].Prefab == "SkiNumTileT3Blank" && parts[3].Prefab == "SkiNumTileT3N7" && Near(parts[0].Pos.y, 100f, 1e-3f) &&
+                  parts[3].Pos.z > parts[2].Pos.z, "TB-SD10e", $"trailhead: board, plate, T3 Blank, 7 in front of it: {string.Join(", ", parts.Select(p => p.Prefab))}");
+        }
+
+        private static void SdLayout()
+        {
+            SignPlanInput all = ShuffleLayout(null, out _);
+            all.Derived = DerivedKinds.All;
+            all.Lodges.Add(new SignLodge { Door = new float2(945f, 720f), Name = "Summit Lodge" });
+            for (int i = 0; i < all.Trails.Count; i++)
+                all.Trails[i] = Num(all.Trails[i], i + 1);
+            SignPlanResult r = DPlan(all);
+            int[] d = r.Report.Derived;
+            Console.WriteLine($"REPORT TB-SD11: {d[(int)SignKind.Trailhead]} trailhead(s), {d[(int)SignKind.Closure]} rope set(s), {d[(int)SignKind.Slow]} slow, " +
+                              $"{d[(int)SignKind.Merge]} merge, {d[(int)SignKind.Caution]} caution; capped {r.Report.DerivedCapped}, blocked {r.Report.DerivedBlocked}, " +
+                              $"relaxed {r.Report.DerivedRelaxed}, poles dropped {r.Report.PolesDropped}, markers replaced {r.Report.MarkersReplaced}; " +
+                              $"lodge rows {r.Junctions.LodgeRows}");
+            List<SignTrail> trails = all.Trails;
+            var bad = new List<string>();
+            foreach (SignSpot s in r.Spots)
+            {
+                if (!IsDerivedKind(s.Kind) || s.Kind == SignKind.Closure)
+                    continue;
+                for (int o = 0; o < trails.Count; o++)
+                    if (o != s.Trail && TrailRules.Hits(trails[o].Shape, s.Pos, 0f, out _))
+                        bad.Add($"{s.Kind} in trail {o}");
+                foreach (float4 l in all.Lines)
+                    if (math.distance(s.Pos, l.xy) < TrailSignRules.PoleTowerClearM || math.distance(s.Pos, l.zw) < TrailSignRules.PoleTowerClearM)
+                        bad.Add($"{s.Kind} by a tower");
+            }
+            Check(bad.Count == 0 && d[(int)SignKind.Trailhead] >= 2 && d[(int)SignKind.Closure] >= 3, "TB-SD11a",
+                $"every kind on: trailheads and ropes stand, no wall sign inside a trail or by a tower: {string.Join("; ", bad)}");
+            Check(r.Junctions.Unsigned.Count == 0, "TB-SD11b", $"every decision point signed: {string.Join(" | ", r.Junctions.UnsignedWhy)}");
+            string want = DFingerprint(r);
+            // the numbers follow the trails (by start point), not the input order; PlanAll sorted all.Trails in place
+            var numbers = new Dictionary<string, int>();
+            foreach (SignTrail st in all.Trails)
+                numbers[Start(st)] = st.SignNumber;
+            int same = 0;
+            var rng = new Random(355);
+            for (int k = 0; k < 8; k++)
+            {
+                SignPlanInput x = ShuffleLayout(rng, out _);
+                x.Derived = DerivedKinds.All;
+                x.Lodges.Add(new SignLodge { Door = new float2(945f, 720f), Name = "Summit Lodge" });
+                // the numbers follow the trails, not the shuffled order
+                for (int i = 0; i < x.Trails.Count; i++)
+                {
+                    SignTrail st = x.Trails[i];
+                    x.Trails[i] = Num(st, numbers[Start(st)]);
+                }
+                if (DFingerprint(DPlan(x)) == want)
+                    same++;
+            }
+            Check(same == 8, "TB-SD11c", $"8 shuffled input orders plan the identical derived result: {same} of 8");
+        }
+
+        private static void SdParkGate()
+        {
+            var t = new List<SignTrail> { ST(SL(new float2(0f, 0f), new float2(0f, 1200f), 30f)) };
+            SignPlanInput input = DIn(t, DerivedKinds.ParkGate);
+            input.ParkGates.Add(new ParkGateSlot { Trail = 0, AtM = 200f });
+            SignSpot[] g = Of(DPlan(input).Spots, SignKind.ParkGate).ToArray();
+            Check(g.Length == 1 && Near(g[0].Pos.y, 200f, 0.01f) && g[0].Pos.x > 15f, "TB-SD12a", "one gate on the right wall at the slot");
+            Check(!Of(DPlan(DIn(t, DerivedKinds.All)).Spots, SignKind.ParkGate).Any(), "TB-SD12b", "no slot, no gate");
+        }
+
+        private static void JsLodgeRows()
+        {
+            SignPlanInput on = ShuffleLayout(null, out _);
+            on.Derived = DerivedKinds.Lodge;
+            on.Lodges.Add(new SignLodge { Door = new float2(945f, 720f), Name = "Summit Lodge" });
+            on.Lodges.Add(new SignLodge { Door = new float2(5000f, 5000f), Name = "Far Lodge" });
+            SignPlanResult r = DPlan(on);
+            var withLodge = r.Junctions.Gantries.Where(g => g.Front.Concat(g.Back).Any(x => x.Kind == RowKind.Lodge)).ToArray();
+            bool order = withLodge.All(g =>
+            {
+                foreach (List<BladeRow> face in new[] { g.Front, g.Back })
+                {
+                    int last = -1;
+                    foreach (BladeRow x in face)
+                    {
+                        int rank = x.Kind == RowKind.Lift ? 0 : x.Kind == RowKind.Lodge ? 1 : 2;
+                        if (rank < last)
+                            return false;
+                        last = rank;
+                    }
+                }
+                return true;
+            });
+            BladeRow lr = withLodge.Length > 0 ? withLodge[0].Front.Concat(withLodge[0].Back).First(x => x.Kind == RowKind.Lodge) : default;
+            Check(withLodge.Length >= 1 && order && r.Junctions.LodgeRows >= 1 && lr.Name == "Summit Lodge" && r.Junctions.Gantries.All(g => g.BladeRows == 3) &&
+                  on.Lodges[lr.Target].Name == "Summit Lodge", "TB-JS25a",
+                $"a lodge row on {withLodge.Length} gantr(ies), lifts then lodges then trails, three color rows, the far lodge none");
+            var parts = new List<SignPart>();
+            if (withLodge.Length > 0)
+                JunctionSignRules.Parts(withLodge[0], 0f, parts);
+            SignPart blade = parts.FirstOrDefault(p => p.Role == SignPartRole.Blade && p.Variation == (int)RowKind.Lodge);
+            Check(blade.Prefab != null && blade.Variations == 3 && parts.Any(p => p.Prefab == JunctionSignRules.PlateLodge), "TB-JS25b",
+                "the lodge blade picks color row 2 of 3 and carries the lodge plate");
+            SignPlanInput off = ShuffleLayout(null, out _);
+            off.Lodges.Add(new SignLodge { Door = new float2(945f, 720f), Name = "Summit Lodge" });
+            SignPlanResult ro = DPlan(off);
+            Check(ro.Junctions.LodgeRows == 0 && ro.Junctions.Gantries.All(g => g.BladeRows == 2 && !g.Front.Concat(g.Back).Any(x => x.Kind == RowKind.Lodge)),
+                "TB-JS25c", "lodge art off: no lodge row, two color rows");
+            var rows = new List<BladeRow>
+            {
+                new BladeRow { Kind = RowKind.Trail, Band = 0, Name = "B" }, new BladeRow { Kind = RowKind.Lodge, Name = "L" },
+                new BladeRow { Kind = RowKind.Lift, Name = "C" },
+            };
+            rows.Sort(JunctionSignRules.Compare);
+            Check(rows[0].Kind == RowKind.Lift && rows[1].Kind == RowKind.Lodge && rows[2].Kind == RowKind.Trail, "TB-JS25d", "Compare: lift, lodge, trail");
+        }
+
+        private static void JsSashes()
+        {
+            var g = new GantryPlan { Kind = GantryKind.G18, Width = 16, Pos = float2.zero, Yaw = 0f, BladeRows = 3 };
+            g.Front.Add(new BladeRow { Kind = RowKind.Lift, Target = 0, Side = BladeSide.L });
+            g.Front.Add(new BladeRow { Kind = RowKind.Lodge, Target = 0, Side = BladeSide.L });
+            g.Front.Add(new BladeRow { Kind = RowKind.Trail, Target = 3, Side = BladeSide.R, Style = SignStyle.NaBlue });
+            g.Front.Add(new BladeRow { Kind = RowKind.Trail, Target = 4, Side = BladeSide.C, Style = SignStyle.NaGreen });
+            var parts = new List<SignPart>();
+            JunctionSignRules.Parts(g, 0f, parts, r => true);
+            SignPart[] sashes = parts.Where(p => p.Role == SignPartRole.Sash).ToArray();
+            SignPart blade2 = parts.First(p => p.Role == SignPartRole.Blade && p.Row == 2);
+            Check(sashes.Length == 2 && sashes.All(s => s.Prefab == JunctionSignRules.Sash16) && sashes.Select(s => s.Row).SequenceEqual(new[] { 2, 3 }) &&
+                  Near(sashes[0].Pos.z - blade2.Pos.z, JunctionSignRules.SashZ, 1e-4f), "TB-JS26a",
+                $"every closed trail blade a sash in front of it, no lift or lodge blade: {sashes.Length}");
+            parts.Clear();
+            JunctionSignRules.Parts(g, 0f, parts, r => r.Target == 4);
+            Check(parts.Count(p => p.Role == SignPartRole.Sash) == 1, "TB-JS26b", "only the closed trail's blade");
+            parts.Clear();
+            JunctionSignRules.Parts(g, 0f, parts);
+            Check(!parts.Any(p => p.Role == SignPartRole.Sash), "TB-JS26c", "no predicate: no sash (the parts of before T355b)");
+            g.Width = 20;
+            parts.Clear();
+            JunctionSignRules.Parts(g, 0f, parts, r => true);
+            Check(parts.Where(p => p.Role == SignPartRole.Sash).All(p => p.Prefab == JunctionSignRules.Sash20), "TB-JS26d", "a 20 m gantry: the wide sash");
+        }
+    }
+}

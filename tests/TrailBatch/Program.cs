@@ -74,6 +74,7 @@ namespace TrailBatch
             SignTests();
             JunctionTests();
             DeterminismTests();
+            DerivedTests();   // T355b
             Console.WriteLine($"SUMMARY TrailBatch: {s_Checks} checks, {s_Failures} failure(s)");
             Environment.ExitCode = s_Failures;
             return s_Failures;

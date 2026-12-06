@@ -68,6 +68,8 @@ namespace SkiResortMod.Systems
             public readonly SignPlanResult Result = new SignPlanResult();
             public readonly List<Entity> Entities = new List<Entity>();
             public readonly List<Entity> LiftBases = new List<Entity>(), LiftTops = new List<Entity>();
+            /// <summary>T355b: the lodges, index-aligned with Input.Lodges (permuted by Result.LodgeOrder on the worker).</summary>
+            public readonly List<Entity> LodgeEntities = new List<Entity>();
             public TerrainHeightData Heights;
             public SignObstacle[] RawObstacles;
             public readonly SignObstacles Obstacles = new SignObstacles();
@@ -224,7 +226,13 @@ namespace SkiResortMod.Systems
                 }
                 // T355a: under the European grading a blade reads "12 Name", so the plan counts the number's digits
                 int number = input.Names && DisplayState.Scheme == GradeScheme.European ? TrailNumberSystem.Current?.ShownNumberOf(e.Entity) ?? 0 : 0;
-                input.Trails.Add(new SignTrail { Shape = e.Shape, Kind = e.Trail.m_Kind, Flags = e.Trail.m_Flags, Band = band, GradePct = grade, Number = number });
+                // T355b: the number in either grading (trailhead, EU disc digits) and the area (the density cap)
+                int signNumber = TrailNumberSystem.Current?.ShownNumberOf(e.Entity) ?? 0;
+                input.Trails.Add(new SignTrail
+                {
+                    Shape = e.Shape, Kind = e.Trail.m_Kind, Flags = e.Trail.m_Flags, Band = band, GradePct = grade, Number = number,
+                    SignNumber = signNumber, Area = AreaOf(e.Gate),
+                });
                 job.Entities.Add(e.Entity);
                 if (input.Names)
                     input.TrailNames.Add(known ? row.Name : null);
@@ -238,6 +246,10 @@ namespace SkiResortMod.Systems
             input.Gantries = JunctionSignRules.GantriesOn(input.Names,
                 m_PrefabByName.ContainsKey(JunctionSignRules.Gantry18) || m_PrefabByName.ContainsKey(JunctionSignRules.Gantry24));
             input.Boards = m_PrefabByName.ContainsKey(input.Names ? JunctionSignRules.Board : JunctionSignRules.BoardPlain);
+            // T355b: the derived kinds whose art is loaded, and the lodges for the Lodge rows
+            input.Derived = m_DerivedOn;
+            if ((m_DerivedOn & DerivedKinds.Lodge) != 0)
+                GatherLodges(input.Names, input.Lodges, job.LodgeEntities);
             long ts = Stopwatch.GetTimestamp();
             ScheduleObstacles(job);
             long t1 = Stopwatch.GetTimestamp();
@@ -290,6 +302,7 @@ namespace SkiResortMod.Systems
                 TrailSignRules.Permute(job.Entities, job.Result.TrailOrder);
                 TrailSignRules.Permute(job.LiftBases, job.Result.LiftOrder);
                 TrailSignRules.Permute(job.LiftTops, job.Result.LiftOrder);
+                TrailSignRules.Permute(job.LodgeEntities, job.Result.LodgeOrder);
                 // the diff's inputs: each trail's spots and key (the scheme salts it), each gantry's and board's key
                 int n = input.Trails.Count;
                 job.ByTrail = new List<SignSpot>[n];
@@ -300,7 +313,7 @@ namespace SkiResortMod.Systems
                     if (s.Trail >= 0 && s.Trail < n)
                         job.ByTrail[s.Trail].Add(s);
                 for (int i = 0; i < n; i++)
-                    job.TrailKeys[i] = TrailSignRules.Key(job.ByTrail[i], i) ^ (ulong)SchemeSalt(input.Scheme);
+                    job.TrailKeys[i] = TrailSignRules.Key(job.ByTrail[i], i) ^ (ulong)SchemeSalt(input.Scheme) ^ TrailheadNameSalt(input, job.ByTrail[i], i);
                 foreach (GantryPlan g in job.Result.Junctions.Gantries)
                     job.GantryKeys.Add(JunctionSignRules.Key(g));
                 foreach (BoardPlan b in job.Result.Junctions.Boards)
@@ -311,6 +324,18 @@ namespace SkiResortMod.Systems
                 job.Error = e;
             }
             job.WorkMs = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
+        }
+
+        /// <summary>T355b: Write Everywhere freezes a trailhead's name per entity, so with names on a renamed trail with a trailhead stands again
+        /// (its name salts the key). 0 otherwise: the key of before T355b.</summary>
+        private static ulong TrailheadNameSalt(SignPlanInput input, List<SignSpot> spots, int i)
+        {
+            if (!input.Names || i >= input.TrailNames.Count || input.TrailNames[i] == null)
+                return 0;
+            foreach (SignSpot s in spots)
+                if (s.Kind == SignKind.Trailhead)
+                    return ((ulong)(uint)input.TrailNames[i].GetHashCode() << 32) | 0x7EADu;
+            return 0;
         }
 
         /// <summary>The first update after the worker finished: the result becomes the system's plan and the changed trails, gantries and
@@ -339,6 +364,9 @@ namespace SkiResortMod.Systems
             m_LiftBases.AddRange(job.LiftBases);
             m_LiftTops.Clear();
             m_LiftTops.AddRange(job.LiftTops);
+            m_LodgeEntities.Clear();
+            m_LodgeEntities.AddRange(job.LodgeEntities);
+            m_PlanScheme = input.Scheme;
             m_PlanOut = result.Report;
             m_Junctions = result.Junctions;
             m_PlanLines = input.Lines.Count;
@@ -373,7 +401,20 @@ namespace SkiResortMod.Systems
                 Mod.Log.Info($"TrailSigns [plan]: {m_PlanTrails.Count} trail(s), {m_Spots.Count} spot(s) ({input.Scheme}), {changed} trail(s) re-stood, {gone} gone, " +
                              $"{queued} queued, {m_Deletes.Count} to remove; planned in {job.WorkMs:F2} ms on a worker thread after {job.ObstacleMs:F2} ms " +
                              $"for the obstacle job, main thread {job.GatherMs:F2} ms to gather + {applyMs:F2} ms to apply (of the gather, " +
-                             $"{job.ScheduleMs:F2} ms scheduled the obstacle job)");
+                             $"{job.ScheduleMs:F2} ms scheduled the obstacle job)" + DerivedSummary(r, j));
+        }
+
+        /// <summary>T355b: the [plan] line's derived part (empty while no derived art is loaded).</summary>
+        private string DerivedSummary(SignPlanOut r, JunctionPlanOut j)
+        {
+            if (m_DerivedOn == DerivedKinds.None)
+                return "";
+            int[] d = r.Derived;
+            return $"; derived ({m_DerivedOn}): {d[(int)SignKind.Trailhead]} trailhead(s) ({r.MarkersReplaced} marker(s) replaced), " +
+                   $"{d[(int)SignKind.Closure]} closure rope set(s), {d[(int)SignKind.Slow]} slow, {d[(int)SignKind.Merge]} merge, " +
+                   $"{d[(int)SignKind.Caution]} caution, {d[(int)SignKind.ParkGate]} park gate(s); {r.DerivedCapped} over the density cap, " +
+                   $"{r.DerivedBlocked} with no clear spot, {r.DerivedRelaxed} by the relaxed clearances, {r.PolesDropped} pole(s) dropped; " +
+                   $"{r.DiscNumbers} numbered disc(s); {j.LodgeRows} lodge row(s) of {m_LodgeEntities.Count} lodge(s)";
         }
 
         // ---------------------------------------------------------------------------------------------------------------- obstacles

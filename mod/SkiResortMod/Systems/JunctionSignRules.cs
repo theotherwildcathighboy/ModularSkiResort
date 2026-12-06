@@ -49,6 +49,10 @@
 //     BoardBackM behind the station on the reader's left of the line (the corral lies on the right), facing down the line; the lamp
 //     (SkiLiftBoardLampOpen / Closed, swapped by the system) from LampOpen: the lift is complete, powered, not closed by the player or its
 //     area, and the lift hours run (LiftsOpenHour to the last ride).
+//   * T355b: LODGE rows (DerivedKinds.Lodge, the A2 lodge art): an exit whose end has a lodge door within LodgeReachM gets that lodge's
+//     blade (one hop, as a lift), ordered lifts, lodges, trails; the gantry's blades then take three color rows (BladeRows, in the key).
+//     SASHES (Parts with a closed predicate, the live layer): a closed trail's blade gets Sash16 / Sash20 in front of it. PlanAll runs
+//     TrailSignRules.PlanDerived after DropReplaced (TrailSignRules.Derived.cs).
 // Pure: System, System.Collections.Generic, Unity.Mathematics. Linked into tests/TrailBatch (TB-JS*) and tests/MigrationBatch (MB-JS).
 
 using System;
@@ -60,15 +64,16 @@ namespace SkiResortMod.Systems
     /// <summary>The arrow of a blade (the blade prefab's side): to the reader's left, right, or ahead.</summary>
     public enum BladeSide : byte { L = 0, R = 1, C = 2 }
 
-    /// <summary>What a blade names. The value is the blade mesh's ColorProperties row (0 Lift charcoal, 1 Trail), picked by seed.</summary>
-    public enum RowKind : byte { Lift = 0, Trail = 1 }
+    /// <summary>What a blade names. The value is the blade mesh's ColorProperties row (0 Lift charcoal, 1 Trail, T355b: 2 Lodge wood brown,
+    /// a row the A2 blades add), picked by seed.</summary>
+    public enum RowKind : byte { Lift = 0, Trail = 1, Lodge = 2 }
 
     public enum GantryKind : byte { G18 = 0, G24 = 1 }
 
     /// <summary>A back face's fate: no back rows, both faces on one Gantry24, or a gantry of its own.</summary>
     public enum PairLayout : byte { Single = 0, Paired = 1, Split = 2 }
 
-    public enum SignPartRole : byte { Gantry = 0, Blade = 1, Plate = 2, Board = 3, Lamp = 4 }
+    public enum SignPartRole : byte { Gantry = 0, Blade = 1, Plate = 2, Board = 3, Lamp = 4, Sash = 5, Sign = 6, Digit = 7 }
 
     /// <summary>The seam to the Write Everywhere integration (T325, Integrations/WriteEverywhereIntegration.cs, its only writer). False (the
     /// default, and whenever WE is absent or its bind failed) = no names on any sign: no gantry (the T7 signposts stand, GantriesOn) and the
@@ -86,7 +91,7 @@ namespace SkiResortMod.Systems
         public BladeSide Side;
         /// <summary>The trail's look (Trail rows); None for a lift row and an unrated trail (no plate).</summary>
         public SignStyle Style;
-        /// <summary>The trail index (Trail rows) or the lift index (Lift rows) in the caller's lists.</summary>
+        /// <summary>The trail index (Trail rows), the lift index (Lift rows) or the lodge index (Lodge rows, T355b) in the caller's lists.</summary>
         public int Target;
         /// <summary>The exit trail whose signs flag the row follows.</summary>
         public int Owner;
@@ -110,6 +115,8 @@ namespace SkiResortMod.Systems
         public float2 Pos;
         /// <summary>Facing: +Z (the readable side) toward the reader.</summary>
         public float Yaw;
+        /// <summary>T355b: the blades' ColorProperties row count: 2 (Lift, Trail), 3 once the A2 blades carry the Lodge row (lodge rows on).</summary>
+        public int BladeRows = 2;
         public readonly List<BladeRow> Front = new List<BladeRow>(), Back = new List<BladeRow>();
     }
 
@@ -120,6 +127,13 @@ namespace SkiResortMod.Systems
         /// <summary>The direction the line leaves the base station (uphill), unit; zero when unknown.</summary>
         public float2 Axis;
         public bool HasBase, Complete;
+        public string Name;
+    }
+
+    /// <summary>T355b: a lodge as the gantry rows read it: its door (the footprint center, [I]: the door is not read) and its name (names on).</summary>
+    public struct SignLodge
+    {
+        public float2 Door;
         public string Name;
     }
 
@@ -170,6 +184,8 @@ namespace SkiResortMod.Systems
         public readonly Dictionary<int, string> Reasons = new Dictionary<int, string>();
         /// <summary>T338: gantries and boards that stand only by the relaxed clearances.</summary>
         public int Relaxed;
+        /// <summary>T355b: Lodge rows on the planned gantries (both faces).</summary>
+        public int LodgeRows;
 
         public void Clear()
         {
@@ -180,7 +196,7 @@ namespace SkiResortMod.Systems
             Unsigned.Clear();
             UnsignedWhy.Clear();
             Reasons.Clear();
-            FewRows = NoSpot = RowsDropped = Paired = BoardNoSpot = RowsMerged = NearTrees = Relaxed = 0;
+            FewRows = NoSpot = RowsDropped = Paired = BoardNoSpot = RowsMerged = NearTrees = Relaxed = LodgeRows = 0;
         }
     }
 
@@ -199,6 +215,12 @@ namespace SkiResortMod.Systems
         public Func<float2, float> Height;
         /// <summary>Null = none.</summary>
         public SignObstacles Obstacles;
+        /// <summary>T355b: the derived kinds whose prefabs are loaded (TrailSignRules.KindsLoaded); None = the plan of before T355b.</summary>
+        public DerivedKinds Derived;
+        /// <summary>T355b: the lodges for the Lodge blade rows (read with DerivedKinds.Lodge only). PlanAll sorts them (LodgeOrder).</summary>
+        public readonly List<SignLodge> Lodges = new List<SignLodge>();
+        /// <summary>T355b: the park gate slots (T355c fills them; empty until then).</summary>
+        public readonly List<ParkGateSlot> ParkGates = new List<ParkGateSlot>();
     }
 
     /// <summary>T338: one sign plan's result (JunctionSignRules.PlanAll).</summary>
@@ -209,6 +231,8 @@ namespace SkiResortMod.Systems
         public readonly JunctionPlanOut Junctions = new JunctionPlanOut();
         /// <summary>The canonical order: new index -> the caller's index (trails, lifts).</summary>
         public int[] TrailOrder = new int[0], LiftOrder = new int[0];
+        /// <summary>T355b: the lodges' canonical order (new index -> the caller's index).</summary>
+        public int[] LodgeOrder = new int[0];
     }
 
     public static class JunctionSignRules
@@ -291,6 +315,12 @@ namespace SkiResortMod.Systems
         public const string BoardPlain = "SkiLiftBoardPlain";
         public const string LampOpen = "SkiLiftBoardLampOpen";
         public const string LampClosed = "SkiLiftBoardLampClosed";
+        // T355b (art round A2, not in AllPrefabs: TrailSignRules.DerivedPrefabs resolves them): the lodge plate and the closed sashes
+        public const string PlateLodge = "SkiSignPlateLodge";
+        public const string Sash16 = "SkiSignSashClosed16";
+        public const string Sash20 = "SkiSignSashClosed20";
+        public const float SashZ = 0.02f;   // the sash's origin in front of the blade's origin (A2 contract: it covers the blade's front face)
+        public const float LodgeReachM = 150f;   // T355b: a lodge whose door lies this close to an exit's end gets a row (one hop, as LiftReachM)
 
         private static readonly string[] Sides = { "L", "R", "C" };
 
@@ -325,6 +355,8 @@ namespace SkiResortMod.Systems
             variations = 0;
             if (kind == RowKind.Lift)
                 return PlateLift;
+            if (kind == RowKind.Lodge)
+                return PlateLodge;
             switch (style)
             {
                 case SignStyle.NaGreen: return PlateCircle;
@@ -422,11 +454,12 @@ namespace SkiResortMod.Systems
             return PairLayout.Paired;
         }
 
-        /// <summary>The ordering: lifts first, then easiest to hardest (band, then grade; unrated last), then name, then target.</summary>
+        /// <summary>The ordering: lifts first, then lodges (T355b), then easiest to hardest (band, then grade; unrated last), then name, then
+        /// target.</summary>
         public static int Compare(BladeRow a, BladeRow b)
         {
             if (a.Kind != b.Kind)
-                return a.Kind == RowKind.Lift ? -1 : 1;
+                return RankOf(a.Kind).CompareTo(RankOf(b.Kind));
             if (a.Kind == RowKind.Trail)
             {
                 int ba = a.Band < 0 ? 99 : a.Band, bb = b.Band < 0 ? 99 : b.Band;
@@ -439,6 +472,8 @@ namespace SkiResortMod.Systems
             return n != 0 ? n : a.Target.CompareTo(b.Target);
         }
 
+        private static int RankOf(RowKind k) => k == RowKind.Lift ? 0 : k == RowKind.Lodge ? 1 : 2;
+
         /// <summary>Over MaxRows: every lift, then the first trail of each look, then the rest in order, MaxRows in all; the order is kept.
         /// Returns the rows dropped.</summary>
         public static int Cap(List<BladeRow> rows)
@@ -449,6 +484,12 @@ namespace SkiResortMod.Systems
             int kept = 0;
             for (int i = 0; i < rows.Count && kept < MaxRows; i++)
                 if (rows[i].Kind == RowKind.Lift)
+                {
+                    keep[i] = true;
+                    kept++;
+                }
+            for (int i = 0; i < rows.Count && kept < MaxRows; i++)   // T355b: then every lodge
+                if (!keep[i] && rows[i].Kind == RowKind.Lodge)
                 {
                     keep[i] = true;
                     kept++;
@@ -514,7 +555,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The static methods of SkiResortMod.SkiSignWe the layouts name (assets/we/junction/K45_WE/layouts; TB-JS16 checks every
         /// formula there is one of these, the integration checks each one exists before it binds).</summary>
-        public static readonly string[] WeFormulas = { "BladeText", "LiftName", "LiftStatus", "LiftWait", "LastRide" };
+        public static readonly string[] WeFormulas = { "BladeText", "LiftName", "LiftStatus", "LiftWait", "LastRide", "TrailheadName" };
 
         /// <summary>Below this wait the board counts minutes one by one; from it on, in WaitStepMin steps.</summary>
         public const int WaitFineMin = 5;
@@ -579,6 +620,9 @@ namespace SkiResortMod.Systems
             public bool NamesOn;
             public Func<float2, float> Height;
             public SignObstacles Obstacles;
+            /// <summary>T355b: the lodges for Lodge rows (null = none: lodge rows off).</summary>
+            public IReadOnlyList<SignLodge> Lodges;
+            public int LodgeRows;
             public readonly List<float2> Placed = new List<float2>();
             // T336: the best clear candidate so far (fewest trees near), used when no candidate is tree-free
             public int BestTrees = int.MaxValue;
@@ -608,14 +652,22 @@ namespace SkiResortMod.Systems
         /// GantryTrunkClearM (boards: the Board* values) from them, and a gantry prefers a candidate with no tree within TreeNearM.</summary>
         public static void Plan(IReadOnlyList<SignTrail> trails, IReadOnlyList<SignDecision> decisions, IReadOnlyList<SignLift> lifts,
             IReadOnlyList<float4> lines, IReadOnlyList<float2> stations, GradeScheme scheme, bool names, IReadOnlyList<string> trailNames,
-            Func<float2, float> height, bool gantries, bool boards, JunctionPlanOut into, SignObstacles obstacles)
+            Func<float2, float> height, bool gantries, bool boards, JunctionPlanOut into, SignObstacles obstacles) =>
+            Plan(trails, decisions, lifts, lines, stations, scheme, names, trailNames, height, gantries, boards, into, obstacles, null);
+
+        /// <summary>T355b: with <paramref name="lodges"/> (null = no lodge art: no lodge rows, two blade color rows; a list, even empty = the
+        /// A2 blades with three color rows): an exit whose end has a lodge door within LodgeReachM gets
+        /// that lodge's blade (one hop, as a lift), after the lifts and before the trails; the gantry's blades then take three color rows.</summary>
+        public static void Plan(IReadOnlyList<SignTrail> trails, IReadOnlyList<SignDecision> decisions, IReadOnlyList<SignLift> lifts,
+            IReadOnlyList<float4> lines, IReadOnlyList<float2> stations, GradeScheme scheme, bool names, IReadOnlyList<string> trailNames,
+            Func<float2, float> height, bool gantries, bool boards, JunctionPlanOut into, SignObstacles obstacles, IReadOnlyList<SignLodge> lodges)
         {
             into.Clear();
             int n = trails == null ? 0 : trails.Count;
             var c = new Ctx
             {
                 Trails = trails, Lifts = lifts, Lines = lines, Stations = stations, Names = names ? trailNames : null, Scheme = scheme,
-                NamesOn = names, Height = height, Obstacles = obstacles,
+                NamesOn = names, Height = height, Obstacles = obstacles, Lodges = lodges,
                 Shapes = new TrailShape[n], Arcs = new float[n][], Lens = new float[n], Boxes = new float4[n],
             };
             for (int i = 0; i < n; i++)
@@ -637,6 +689,7 @@ namespace SkiResortMod.Systems
             into.RowsMerged = c.Merged;
             into.NearTrees = c.NearTrees;
             into.Relaxed = c.Relaxed;
+            into.LodgeRows = c.LodgeRows;
         }
 
         /// <summary>T336: the decision points left with no sign at all (neither a gantry nor a T7 signpost in <paramref name="spots"/>, the
@@ -709,11 +762,29 @@ namespace SkiResortMod.Systems
                 return c != 0 ? c : x.CompareTo(y);
             });
             TrailSignRules.Permute(input.Lifts, into.LiftOrder);
+            // T355b: the lodges by door, then name
+            int nd = input.Lodges.Count;
+            into.LodgeOrder = new int[nd];
+            for (int i = 0; i < nd; i++)
+                into.LodgeOrder[i] = i;
+            List<SignLodge> lodges = input.Lodges;
+            Array.Sort(into.LodgeOrder, (x, y) =>
+            {
+                int c = TrailSignRules.ComparePoints(lodges[x].Door, lodges[y].Door);
+                if (c == 0)
+                    c = string.CompareOrdinal(lodges[x].Name, lodges[y].Name);
+                return c != 0 ? c : x.CompareTo(y);
+            });
+            TrailSignRules.Permute(input.Lodges, into.LodgeOrder);
             TrailSignRules.Plan(input.Trails, input.Stations, input.Tops, input.Lines, input.Scheme, into.Spots, into.Report, input.Obstacles);
+            bool lodgeRows = (input.Derived & DerivedKinds.Lodge) != 0;   // the A2 lodge art: three blade color rows, lodges or not
             Plan(input.Trails, into.Report.Decisions, input.Lifts, input.Lines, input.Stations, input.Scheme, input.Names,
-                input.Names ? input.TrailNames : null, input.Height, input.Gantries, input.Boards, into.Junctions, input.Obstacles);
+                input.Names ? input.TrailNames : null, input.Height, input.Gantries, input.Boards, into.Junctions, input.Obstacles,
+                lodgeRows ? input.Lodges : null);
             // the T7 signposts a gantry replaces and the poles / markers by a gantry or a board go
             DropReplaced(into.Spots, into.Junctions);
+            // T355b: the derived kinds (trailheads, closure ropes, slow, merge, caution, park gates) and the European disc digits
+            TrailSignRules.PlanDerived(input, into.Spots, into.Report, into.Junctions);
             Unsigned(input.Trails, into.Report.Decisions, into.Spots, into.Junctions, into.Report);
         }
 
@@ -801,6 +872,13 @@ namespace SkiResortMod.Systems
         {
             foreach (GantryPlan g in group)
             {
+                g.BladeRows = c.Lodges != null ? 3 : 2;   // T355b: the A2 blades carry the Lodge row
+                foreach (BladeRow r in g.Front)
+                    if (r.Kind == RowKind.Lodge)
+                        c.LodgeRows++;
+                foreach (BladeRow r in g.Back)
+                    if (r.Kind == RowKind.Lodge)
+                        c.LodgeRows++;
                 into.Gantries.Add(g);
                 c.Placed.Add(g.Pos);
             }
@@ -812,6 +890,7 @@ namespace SkiResortMod.Systems
         {
             rows.Clear();
             var lifts = new HashSet<int>();
+            var lodges = new HashSet<int>();
             var liftRows = new List<BladeRow>();
             for (int k = 0; k < dp.Exits.Count; k++)
             {
@@ -842,6 +921,14 @@ namespace SkiResortMod.Systems
                         Kind = RowKind.Lift, Side = side, Style = SignStyle.None, Target = lift, Owner = e, AngleDeg = angle, Band = -1,
                         Name = c.NamesOn ? c.Lifts[lift].Name : null,
                     });
+                // T355b: one hop to a lodge: the nearest lodge door within LodgeReachM of the exit's end
+                int lodge = NearestLodge(c, c.Shapes[e].Pos[c.Shapes[e].Count - 1]);
+                if (lodge >= 0 && lodges.Add(lodge))
+                    liftRows.Add(new BladeRow
+                    {
+                        Kind = RowKind.Lodge, Side = side, Style = SignStyle.None, Target = lodge, Owner = e, AngleDeg = angle, Band = -1,
+                        Name = c.NamesOn ? c.Lodges[lodge].Name : null,
+                    });
             }
             rows.AddRange(liftRows);
             rows.Sort(Compare);
@@ -865,6 +952,25 @@ namespace SkiResortMod.Systems
                     }
                 }
             return removed;
+        }
+
+        /// <summary>T355b: the nearest lodge whose door lies within LodgeReachM of <paramref name="end"/>; -1 = none (or lodge rows off).</summary>
+        private static int NearestLodge(Ctx c, float2 end)
+        {
+            if (c.Lodges == null)
+                return -1;
+            int best = -1;
+            float bestD = LodgeReachM;
+            for (int i = 0; i < c.Lodges.Count; i++)
+            {
+                float d = math.distance(end, c.Lodges[i].Door);
+                if (d <= bestD)
+                {
+                    bestD = d;
+                    best = i;
+                }
+            }
+            return best;
         }
 
         private static int NearestLift(Ctx c, float2 end)
@@ -1314,16 +1420,20 @@ namespace SkiResortMod.Systems
 
         /// <summary>Every prop of a gantry: the frame, then per face each blade and its plate. <paramref name="groundY"/> = the gantry's
         /// origin height. <paramref name="into"/> is appended to.</summary>
-        public static void Parts(GantryPlan g, float groundY, List<SignPart> into)
+        public static void Parts(GantryPlan g, float groundY, List<SignPart> into) => Parts(g, groundY, into, null);
+
+        /// <summary>T355b: Parts, and a closed sash (Sash16 / Sash20, SashZ in front of the blade) over every trail blade whose row
+        /// <paramref name="closed"/> says is closed (null = none; the stub blades take none).</summary>
+        public static void Parts(GantryPlan g, float groundY, List<SignPart> into, Func<BladeRow, bool> closed)
         {
             quaternion rot = quaternion.RotateY(g.Yaw);
             var origin = new float3(g.Pos.x, groundY, g.Pos.y);
             into.Add(new SignPart { Prefab = g.Kind == GantryKind.G24 ? Gantry24 : Gantry18, Variation = -1, Pos = origin, Rot = rot, Role = SignPartRole.Gantry, Row = -1 });
-            Face(g, g.Front, false, origin, rot, into);
-            Face(g, g.Back, true, origin, rot, into);
+            Face(g, g.Front, false, origin, rot, into, closed);
+            Face(g, g.Back, true, origin, rot, into, closed);
         }
 
-        private static void Face(GantryPlan g, List<BladeRow> rows, bool back, float3 origin, quaternion rot, List<SignPart> into)
+        private static void Face(GantryPlan g, List<BladeRow> rows, bool back, float3 origin, quaternion rot, List<SignPart> into, Func<BladeRow, bool> closed)
         {
             float z = g.Kind == GantryKind.G24 ? (back ? -BackRowZ : BackRowZ) : 0f;
             quaternion bladeRot = back ? math.mul(rot, quaternion.RotateY(math.PI)) : rot;
@@ -1333,9 +1443,15 @@ namespace SkiResortMod.Systems
                 float3 at = origin + math.mul(rot, new float3(0f, HangY - k * PitchM, z));
                 into.Add(new SignPart
                 {
-                    Prefab = BladePrefab(g.Width, r.Kind, r.Side), Variation = (int)r.Kind, Variations = 2, Pos = at, Rot = bladeRot,
+                    Prefab = BladePrefab(g.Width, r.Kind, r.Side), Variation = (int)r.Kind, Variations = Math.Max(2, g.BladeRows), Pos = at, Rot = bladeRot,
                     Role = SignPartRole.Blade, Row = k, Back = back,
                 });
+                if (closed != null && r.Kind == RowKind.Trail && g.Width != 9 && closed(r))
+                    into.Add(new SignPart
+                    {
+                        Prefab = g.Width == 20 ? Sash20 : Sash16, Variation = -1, Pos = at + math.mul(bladeRot, new float3(0f, 0f, SashZ)), Rot = bladeRot,
+                        Role = SignPartRole.Sash, Row = k, Back = back,
+                    });
                 string plate = PlateOf(r.Kind, r.Style, out int v, out int vs);
                 if (plate == null)
                     continue;
@@ -1393,6 +1509,8 @@ namespace SkiResortMod.Systems
             }
             U((uint)g.Kind);
             U((uint)g.Width);
+            if (g.BladeRows != 2)
+                U((uint)g.BladeRows | 0x100u);   // T355b: a gantry of before T355b keeps its key
             U((uint)(int)math.round(g.Pos.x * 100f));
             U((uint)(int)math.round(g.Pos.y * 100f));
             U((uint)(int)math.round(g.Yaw * 1000f));

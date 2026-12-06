@@ -2346,6 +2346,8 @@
   "SkiResort.Sign.LAST_RIDE": "Last ride {TIME}",
   "SkiResort.Sign.LIFT": "Lift",
   "SkiResort.Sign.WE_GROUP[Blade]": "Ski Resort: junction sign names",
+  "SkiResort.Sign.CLOSED_SUFFIX": "{NAME} (Closed)",
+  "SkiResort.Sign.LODGE": "Lodge",
   "SkiResort.ChirpAccount[Mountain]": "Mountain Report",
   "SkiResort.ChirpAccount[Patrol]": "Ski Patrol",
   "SkiResort.Chirp[NoPowerRider]:0": "We are stuck at {LINK_1}. No power means no lift.",
