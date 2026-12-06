@@ -23,6 +23,9 @@
 #   profile     no file holds the Windows profile folder name or its 8.3 short form, as UTF-8 or UTF-16 bytes, any case. The check
 #               reads a .cok entry by entry (names and inflated contents). It prints file names only, never the name.
 #   user-paths  node tools\check-no-user-paths.js passes (tracked files: no absolute user path, no owner name)
+#   art         node tools\check-art-shipped.js passes: every code-placed art prefab named by the art manifests (terrain park features
+#               and gates, piste sign parts, digit tiles) is in tools\shipped-prefabs.json, so the .cok carries it (T355c critique L10:
+#               without the art a park still scores and bills)
 #   surface     node tools\game-surface-check.js --require-decompile passes. The code, the prefabs, the vanilla references and the
 #               tested-version strings all match tools\game-surface.lock. The lock matches the decompile of the game it names
 #               (docs/PIPELINE.md section 7). In a git worktree the decompile beside the main checkout is used; -DecompileDir names another
@@ -220,6 +223,17 @@ try {
     else { Add-Result "user-paths" "FAIL" ("{0}; first hits: {1}" -f $last, (($out | Select-Object -First 3) -join " | ")) }
 } catch {
     Add-Result "user-paths" "FAIL" ("node tools\check-no-user-paths.js did not run: {0}" -f $_.Exception.Message)
+}
+
+# art (T355c critique L10): every code-placed art prefab the art manifests name is in tools\shipped-prefabs.json, the .cok's list
+try {
+    $out = @(& node (Join-Path $root "tools\check-art-shipped.js"))
+    $code = $LASTEXITCODE
+    $last = if ($out.Count) { $out[-1] } else { "(no output)" }
+    if ($code -eq 0) { Add-Result "art" "PASS" $last }
+    else { Add-Result "art" "FAIL" ("{0}; first: {1}" -f $last, (($out | Select-Object -First 3) -join " | ")) }
+} catch {
+    Add-Result "art" "FAIL" ("node tools\check-art-shipped.js did not run: {0}" -f $_.Exception.Message)
 }
 
 try {
