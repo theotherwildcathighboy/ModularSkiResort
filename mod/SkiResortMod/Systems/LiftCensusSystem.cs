@@ -212,6 +212,36 @@ namespace SkiResortMod.Systems
             return chords.Count;
         }
 
+        /// <summary>1.1 T354e (storm holds): every Complete lift row with a base and a top station: the base station, its lift type id
+        /// (SkiCatalog LiftTypeDef.Id, "" when unknown), the top station's stub-tip position (x, y, z) and the base's height. The lists are
+        /// cleared first and stay parallel. Returns the count (0 when the census is not armed or has not built). Main thread, once per game
+        /// hour at most (SkiHazardSystem.Storm.cs).</summary>
+        internal int CopyStormLifts(List<Entity> bases, List<string> typeIds, List<float3> tops, List<float> baseYs)
+        {
+            bases.Clear();
+            typeIds.Clear();
+            tops.Clear();
+            baseYs.Clear();
+            if (!IsArmed || Builds == 0)
+                return 0;
+            var rows = m_Census.Rows;
+            for (int r = 0; r < rows.Count; r++)
+            {
+                LiftCensus.Row row = rows[r];
+                if (row.State != LiftCensus.State.Complete || row.Base.IsNull || row.Top.IsNull || row.Mixed)
+                    continue;
+                if (!m_StationIndex.TryGetValue(Ent(row.Top), out int ts) || ts < 0 || ts >= m_Stations.Count ||
+                    !m_StationIndex.TryGetValue(Ent(row.Base), out int bs) || bs < 0 || bs >= m_Stations.Count)
+                    continue;
+                LiftTypeDef def = SkiCatalog.LiftByIndex(row.Type);
+                bases.Add(Ent(row.Base));
+                typeIds.Add(def != null ? def.Id : "");
+                tops.Add(m_Stations[ts].StubTip);
+                baseYs.Add(m_Stations[bs].StubTip.y);
+            }
+            return bases.Count;
+        }
+
         private readonly List<LiftLaneScope.LineEdge<Entity>> m_OwnerEdgeScratch = new List<LiftLaneScope.LineEdge<Entity>>();
         private readonly HashSet<Entity> m_OwnerSeen = new HashSet<Entity>();
 

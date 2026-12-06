@@ -254,7 +254,7 @@ namespace SkiResortMod.Systems
         private List<ResidentVisit> m_VisitsThis = new List<ResidentVisit>(Tuning.VisitsCapacity);
         private List<ResidentVisit> m_VisitsClosed = new List<ResidentVisit>(Tuning.VisitsCapacity);
         private readonly Dictionary<Entity, VisitTally> m_LedgerTally = new Dictionary<Entity, VisitTally>(Tuning.VisitsCapacity);
-        private float[] m_YearPrecip, m_YearAmbient;
+        private float[] m_YearPrecip, m_YearAmbient, m_YearCloud, m_YearFog;   // 1.1 T354e: cloud and fog beside them (storm holds)
         private bool[] m_YearSnow;
         private float[] m_YearFresh; // per hour, the fresh snow at the area's top (SkiDayRules.FreshOfHour)
         private readonly int[] m_YearMarks = new int[12];
@@ -3015,6 +3015,8 @@ namespace SkiResortMod.Systems
             {
                 m_YearPrecip = new float[hours];   // only when daysPerYear changes: never per pass
                 m_YearAmbient = new float[hours];
+                m_YearCloud = new float[hours];
+                m_YearFog = new float[hours];
                 m_YearSnow = new bool[hours];
                 m_YearFresh = new float[hours];
                 m_YearValid = false;
@@ -3033,6 +3035,8 @@ namespace SkiResortMod.Systems
                     ClimateSystem.ClimateSample s = m_Climate.SampleClimate(SkiDayRules.HourDate(h, days));
                     m_YearPrecip[h] = s.precipitation;
                     m_YearAmbient[h] = s.temperature;
+                    m_YearCloud[h] = s.cloudiness;
+                    m_YearFog[h] = s.fog;
                 }
                 m_YearSampleMs = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
                 m_YearValid = true;
@@ -3091,6 +3095,15 @@ namespace SkiResortMod.Systems
             lapsePerM = m_Lapse;
             freezingC = m_Freezing;
             return m_YearValid && m_RingValid && precip != null && ambient != null && hourNow >= 0 && hourNow < precip.Length;
+        }
+
+        /// <summary>1.1 T354e: the year table's cloudiness and fog per hour (the storm holds read them with the precipitation of
+        /// TryHazardClimate: same index, same refill). The arrays are this system's own: read, never write or keep past the call.</summary>
+        internal bool TryStormClimate(out float[] cloud, out float[] fog)
+        {
+            cloud = m_YearCloud;
+            fog = m_YearFog;
+            return m_YearValid && cloud != null && fog != null && m_YearPrecip != null && cloud.Length == m_YearPrecip.Length;
         }
 
         /// <summary>1.1 T354a: moves whenever the year table is refilled (a load, the year roll, a climate or day-count change): the hazard

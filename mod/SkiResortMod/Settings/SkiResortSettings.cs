@@ -82,6 +82,7 @@ namespace SkiResortMod.Settings
         public const bool DefaultSkiAreaChirps = true;      // 1.1 T321: the ski areas' chirps are on by default (design 3.5, owner call 8)
         public const bool DefaultMountainHazards = true;    // 1.1 T354a: mountain hazards on by default (T354-DESIGN call 6)
         public const int DefaultHazardFrequencyPct = AvalancheRules.FrequencyDefaultPct;
+        public const bool DefaultStormHolds = true;         // 1.1 T354e: storm holds on by default (T354-DESIGN call 9)
         public const bool DefaultAvalanches = true;         // 1.1 T354b: slides on by default (T354-DESIGN call 6; damage needs the city's Natural disasters)
         public const bool DefaultLunchBreak = true;         // 1.1 T351a: the skier lunch break is on by default (T351-DESIGN owner call 8)
         public const int DefaultSeasonPassShare = SkiMoneyRules.PassShareDefault;
@@ -358,8 +359,17 @@ namespace SkiResortMod.Settings
         [SettingsUISection(SectionMain, GroupHazards)]
         public bool Avalanches { get; set; }
 
+        /// <summary>1.1 T354e: storm holds (SkiHazardSystem.Storm): in a storm the lifts high on the mountain stop, chairs first, the tram
+        /// last, and start again after (a Close lift: run until empty, then hold). Needs "Mountain hazards" on. Default on. Read through
+        /// StormHoldsOn.</summary>
+        [SettingsUISection(SectionMain, GroupHazards)]
+        public bool StormHolds { get; set; }
+
         /// <summary>Null-tolerant read (Mod.Settings is null before OnLoad and after OnDispose). Main thread only.</summary>
         public static bool MountainHazardsOn => Mod.Settings?.MountainHazards ?? DefaultMountainHazards;
+
+        /// <summary>1.1 T354e: null-tolerant read of "Storm holds". Main thread only.</summary>
+        public static bool StormHoldsOn => Mod.Settings?.StormHolds ?? DefaultStormHolds;
 
         /// <summary>1.1 T354b: null-tolerant read of "Avalanches". Main thread only.</summary>
         public static bool AvalanchesOn => Mod.Settings?.Avalanches ?? DefaultAvalanches;
@@ -690,6 +700,7 @@ namespace SkiResortMod.Settings
             MountainHazards = DefaultMountainHazards;
             HazardFrequencyPct = DefaultHazardFrequencyPct;
             Avalanches = DefaultAvalanches;
+            StormHolds = DefaultStormHolds;
             EnableSnowGating = DefaultEnableSnowGating;
             EnableTopToBottomRule = true;
             SnowmakingBonusCelsius = DefaultSnowmakingBonusCelsius;

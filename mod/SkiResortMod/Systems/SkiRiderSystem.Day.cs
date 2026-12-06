@@ -120,7 +120,8 @@ namespace SkiResortMod.Systems
         public bool IsLiftClosedForLoop(Entity baseStation, Entity top)
         {
             bool player = IsPlayerClosed(baseStation) || IsPlayerClosed(top);
-            return HazardRules.IsClosedForLoop(player, m_TopBlocked.Contains(baseStation), DebrisClosed(baseStation) || DebrisClosed(top));
+            return HazardRules.IsClosedForLoop(player, m_TopBlocked.Contains(baseStation),
+                DebrisClosed(baseStation) || DebrisClosed(top) || SkiHazardSystem.StormHeld(baseStation));   // 1.1 T354e: + a storm hold
         }
 
         /// <summary>1.1 T354b (fix-check N1): the lift is closed for riders ONLY because every run at its top is in a timed morning Control
@@ -138,7 +139,8 @@ namespace SkiResortMod.Systems
         public bool CountsForSkiDay(Entity baseStation, Entity top) =>
             HazardRules.CountsForDay(IsLiftClosedForRiders(baseStation, top), WaitsForOpening(baseStation, top));
 
-        /// <summary>The close inputs of one lift, read once: the player's Close at either station, the debris close on the base (T354b),
+        /// <summary>The close inputs of one lift, read once: the player's Close at either station, the debris close on the base (T354b)
+        /// and a storm hold (T354e: SkiHazardSystem.StormHeld, memory only; the "debris" output carries both),
         /// the destroyed stations (only while the city has a destroyed building, critique L9).</summary>
         private void ReadClose(Entity baseStation, Entity top, out bool player, out bool debris, out bool baseDestroyed, out bool topDestroyed)
         {
@@ -150,7 +152,8 @@ namespace SkiResortMod.Systems
                 topDestroyed = top != Entity.Null && em.Exists(top) && em.HasComponent<Destroyed>(top);
             }
             player = IsPlayerClosed(baseStation) || IsPlayerClosed(top);
-            debris = DebrisClosed(baseStation) || DebrisClosed(top);   // critique L5: either end, as the player's Close
+            debris = DebrisClosed(baseStation) || DebrisClosed(top) ||   // critique L5: either end, as the player's Close
+                     SkiHazardSystem.StormHeld(baseStation);   // 1.1 T354e: a storm hold is a Close lift too (boarding AND the loop gate)
         }
 
         /// <summary>1.1 T354b: a slide's debris closed this lift (SkiLiftService bit 1 + m_Spare0 on the base station) and the close holds

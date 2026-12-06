@@ -16,6 +16,12 @@
 // Textures (procedural, RGBA32, linear): the corduroy albedo (snow albedo 0.88 with the vanilla snow's cool tint, a +-3 % stripe per
 // groomer pass that reads at 250 m, groove bottoms a touch darker), its normal map (strong grooves every GroovePitchM across), the packed
 // normal (low chopped bumps) and the icy albedo (gray-blue, never darker than 0.78).
+// 1.1 T354e (T354-DESIGN 2.6): a fifth look, Debris, for the stretch a slide buried (SkiTrailHazard's span along the spine, passed to
+// Lay as <debris>). Opaque and procedural like the others: chunky blocks in the normal map (a 6-cell and a 17-cell grid per tile, each
+// block a beveled pyramid of its own height), albedo 0.80 with gray-blue and warm-gray block tints. The vertices of the span lift
+// DebrisLiftM over the packed lift, ramped over DebrisRampRows rows at each end, tapered at the walls and the ends as the snow is, so the
+// pile rises out of the snow. The span ignores the bare-ground and thin-snow holes (a slide buries what lay there), but keeps the ragged
+// walls and the keep-clear circles. Only the span's cells are Debris; a trail without a slide lays exactly as before.
 
 using System;
 using System.Collections.Generic;
@@ -43,12 +49,14 @@ namespace SkiResortMod.Systems
         public float DepthM;
         public bool Icy;
         public bool Groomed;
+        /// <summary>1.1 T354e: a slide buried this stretch (set by Lay from its debris span, not by the snow model).</summary>
+        public bool Debris;
     }
 
     internal static class TrailRibbonRules
     {
-        public const byte SurfaceGroomed = 0, SurfacePacked = 1, SurfaceIcy = 2, Hole = 255;
-        public const int Surfaces = 3;
+        public const byte SurfaceGroomed = 0, SurfacePacked = 1, SurfaceIcy = 2, SurfaceDebris = 3, Hole = 255;
+        public const int Surfaces = 4;
 
         // ---- tuning (made over the weekend, owner to review; the Fable critique and the phone verdict decide the look)
         public const float RowStepM = 2f;
@@ -67,6 +75,10 @@ namespace SkiResortMod.Systems
         public const float TileM = 11.2f;              // two groomer passes of 5.6 m
         public const float GroovePitchM = 0.35f;
         public const float SnowAlbedo = 0.88f;
+        public const float DebrisAlbedoMean = 0.80f;       // T354e
+        public const float DebrisLiftM = 0.4f;         // T354e: over the packed lift, in the middle of the span
+        public const int DebrisRampRows = 2;           // T354e: rows at each end of the span that ramp the lift (2 m a row)
+        public const int DebrisBlocksLarge = 6, DebrisBlocksSmall = 17;   // T354e: blocks per tile (1.9 m and 0.66 m across)
 
         /// <summary>The column count for a trail whose widest point is <paramref name="maxWidthM"/>.</summary>
         public static int Columns(float maxWidthM) =>
@@ -75,13 +87,21 @@ namespace SkiResortMod.Systems
         /// <summary>Lays the ribbon on <paramref name="s"/>. <paramref name="segment"/> gives the segment state at an arc length (m);
         /// <paramref name="keepClear"/>: points (x, z) and radii (w) the ribbon stays off. Deterministic for a seed (the hash).</summary>
         public static RibbonPlan Lay(TrailShape s, Func<float, RibbonSegment> segment, float3[] keepClear, uint seed) =>
-            Lay(s, segment, keepClear, seed, true);
+            Lay(s, segment, keepClear, seed, true, default(float2));
+
+        /// <summary>Lay with a slide's debris span (1.1 T354e): <paramref name="debris"/> = (from, to) in m along the spine; to at or under
+        /// from = none.</summary>
+        public static RibbonPlan Lay(TrailShape s, Func<float, RibbonSegment> segment, float3[] keepClear, uint seed, float2 debris) =>
+            Lay(s, segment, keepClear, seed, true, debris);
+
+        public static RibbonPlan Lay(TrailShape s, Func<float, RibbonSegment> segment, float3[] keepClear, uint seed, bool prefilter) =>
+            Lay(s, segment, keepClear, seed, prefilter, default(float2));
 
         /// <summary>Lay with the keep-clear points tested per row only when they can reach it (<paramref name="prefilter"/>, the build) or
         /// against every vertex and cell (false: the reference the host compares with, TB-R9). Both give the same plan: a point farther from
         /// a row's center than the row's half width + RowStepM + its radius + KeepClearPadM touches no vertex or cell of that row. The
         /// critic's 117 ms build (1,222 m x 36 columns, 39 points: vertices x points) was the full test.</summary>
-        public static RibbonPlan Lay(TrailShape s, Func<float, RibbonSegment> segment, float3[] keepClear, uint seed, bool prefilter)
+        public static RibbonPlan Lay(TrailShape s, Func<float, RibbonSegment> segment, float3[] keepClear, uint seed, bool prefilter, float2 debris)
         {
             var p = new RibbonPlan();
             if (s == null || s.Count < 2)
@@ -122,6 +142,24 @@ namespace SkiResortMod.Systems
                 t = tl > 1e-4f ? t / tl : new float2(0f, 1f);
                 right[k] = new float2(t.y, -t.x);
                 seg[k] = segment != null ? segment(d) : new RibbonSegment { DepthM = 1f, Groomed = true };
+                seg[k].Debris = debris.y > debris.x && d >= debris.x && d <= debris.y;
+            }
+            // the debris lift weight per row: the mean of the flags over +-DebrisRampRows rows (a ramp up to DebrisRampRows + 1 rows long)
+            float[] debrisW = null;
+            if (debris.y > debris.x)
+            {
+                debrisW = new float[rows];
+                for (int k = 0; k < rows; k++)
+                {
+                    int n = 0, on = 0;
+                    for (int j = math.max(0, k - DebrisRampRows); j <= math.min(rows - 1, k + DebrisRampRows); j++)
+                    {
+                        n++;
+                        if (seg[j].Debris)
+                            on++;
+                    }
+                    debrisW[k] = n > 0 ? (float)on / n : 0f;
+                }
             }
             // the keep-clear points that can reach each row (rows x points, not vertices x points); null = test them all
             int[] candStart = null, cand = null;
@@ -140,7 +178,7 @@ namespace SkiResortMod.Systems
                     float2 q = center[k] + right[k] * off;
                     float wallT = math.saturate((half[k] - math.abs(off)) / FeatherM);
                     float keep = candStart != null ? KeepFactor(q, keepClear, cand, c0, c1) : KeepFactor(q, keepClear);
-                    float lift = EdgeLiftM + (BaseLiftM + depthLift - EdgeLiftM) * Smooth(wallT) * Smooth(endT);
+                    float lift = EdgeLiftM + (BaseLiftM + depthLift + (debrisW != null ? DebrisLiftM * debrisW[k] : 0f) - EdgeLiftM) * Smooth(wallT) * Smooth(endT);
                     int vi = k * cols + c;
                     p.Xz[vi] = q;
                     p.Lift[vi] = lift * keep;
@@ -160,11 +198,12 @@ namespace SkiResortMod.Systems
                     float offMid = math.lerp(-hMid, hMid, uMid);
                     float2 qMid = 0.5f * (center[k] + center[k + 1]) + 0.5f * (right[k] + right[k + 1]) * offMid;
                     float h = Hash01((uint)k, (uint)c, seed);
-                    byte surface = SurfaceOf(sg);
+                    bool buried = seg[k].Debris || seg[k + 1].Debris;   // T354e: a slide buried this cell (it keeps its ragged wall and the keep-clear)
+                    byte surface = buried ? SurfaceDebris : SurfaceOf(sg);
                     float wallT = math.saturate((hMid - math.abs(offMid)) / FeatherM);
                     if (surface != Hole && FeatherDrops(wallT, h))
                         surface = Hole;
-                    if (surface != Hole && Patchy(sg.DepthM, Hash01((uint)k, (uint)c, seed ^ 0x9E3779B9u)))
+                    if (surface != Hole && !buried && Patchy(sg.DepthM, Hash01((uint)k, (uint)c, seed ^ 0x9E3779B9u)))
                         surface = Hole;
                     if (surface != Hole && (candStart != null ? InsideKeepClear(qMid, keepClear, cand, c0, c1) : InsideKeepClear(qMid, keepClear)))
                         surface = Hole;
@@ -532,6 +571,68 @@ namespace SkiResortMod.Systems
             return px;
         }
 
+        // ---- 1.1 T354e: debris textures
+
+        /// <summary>The height of the debris block field at (u, v) in 0..1 (tile coordinates, wraps): two grids of beveled pyramid blocks
+        /// (DebrisBlocksLarge and DebrisBlocksSmall per tile), each with its own random height and offset of the apex; the larger one
+        /// carries 70 %. 0..1.</summary>
+        public static float DebrisHeight(float u, float v)
+        {
+            return 0.7f * BlockHeight(u, v, DebrisBlocksLarge, 11u) + 0.3f * BlockHeight(u, v, DebrisBlocksSmall, 29u);
+        }
+
+        private static float BlockHeight(float u, float v, int n, uint seed)
+        {
+            float x = (u - math.floor(u)) * n, y = (v - math.floor(v)) * n;
+            int cx = (int)math.floor(x), cy = (int)math.floor(y);
+            float fx = x - cx - 0.5f, fy = y - cy - 0.5f;
+            cx %= n;
+            cy %= n;
+            float h = Hash01((uint)cx, (uint)cy, seed);
+            float tilt = Hash01((uint)cx, (uint)cy, seed ^ 0x51ED270Bu) * 2f - 1f;
+            // a pyramid: height falls linearly from the apex to the cell edge, the apex shifted by the cell's tilt
+            // a rounded, lopsided block (superellipse, exponent 2.6) with a domain wobble of whole cycles per tile, so the edges are not straight
+            float wx = fx + 0.10f * tilt + 0.06f * math.sin((u * 3f + v * 5f) * 2f * math.PI), wy = fy - 0.10f * tilt + 0.06f * math.sin((v * 4f - u * 2f) * 2f * math.PI);
+            float e = math.pow(math.pow(math.abs(wx), 2.6f) + math.pow(math.abs(wy), 2.6f), 1f / 2.6f) * 2f;
+            float t = math.saturate(1f - e * 0.9f);
+            return h * t * t * (3f - 2f * t);
+        }
+
+        /// <summary>The debris albedo: snow gone gray, 0.80 mean; each block a stable tint (cool gray-blue or warm gray) and the block
+        /// edges a touch darker (the shadow between blocks).</summary>
+        public static byte[] DebrisAlbedo(int size)
+        {
+            var px = new byte[size * size * 4];
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    float u = (x + 0.5f) / size, v = (y + 0.5f) / size;
+                    float h = DebrisHeight(u, v);
+                    float cell = Hash01((uint)(math.floor(u * DebrisBlocksLarge) % DebrisBlocksLarge), (uint)(math.floor(v * DebrisBlocksLarge) % DebrisBlocksLarge), 71u);
+                    float shade = 0.94f + 0.20f * math.saturate(h * 1.8f);   // low spots darker, block tops lighter
+                    float a = DebrisAlbedoMean * shade;
+                    float warm = cell - 0.5f;   // -0.5..0.5: cool to warm gray
+                    Put(px, x, y, size, new float3(a * (0.985f + 0.04f * warm), a * (0.99f + 0.01f * warm), math.min(1f, a * (1.03f - 0.05f * warm))), 1f);
+                }
+            return px;
+        }
+
+        /// <summary>The debris normal map (tangent space): the gradient of DebrisHeight, strong (chunky blocks, 17 + 6 per tile).</summary>
+        public static byte[] DebrisNormal(int size, float strength = 1.6f)
+        {
+            var px = new byte[size * size * 4];
+            float e = 1f / size;
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    float u = (x + 0.5f) / size, v = (y + 0.5f) / size;
+                    float dx = (DebrisHeight(u + e, v) - DebrisHeight(u - e, v)) * size * 0.5f;
+                    float dy = (DebrisHeight(u, v + e) - DebrisHeight(u, v - e)) * size * 0.5f;
+                    PutNormal(px, x, y, size, math.normalize(new float3(-dx * strength / DebrisBlocksSmall, -dy * strength / DebrisBlocksSmall, 1f)));
+                }
+            return px;
+        }
+
         /// <summary>A flat normal map (the icy glaze).</summary>
         public static byte[] FlatNormal(int size)
         {
@@ -542,8 +643,9 @@ namespace SkiResortMod.Systems
             return px;
         }
 
-        /// <summary>The smoothness per surface (HDRP _Smoothness): groomed 0.25, packed 0.2, icy 0.7.</summary>
-        public static float Smoothness(byte surface) => surface == SurfaceIcy ? 0.7f : surface == SurfacePacked ? 0.2f : 0.25f;
+        /// <summary>The smoothness per surface (HDRP _Smoothness): groomed 0.25, packed 0.2, icy 0.7, debris 0.15.</summary>
+        public static float Smoothness(byte surface) =>
+            surface == SurfaceIcy ? 0.7f : surface == SurfacePacked ? 0.2f : surface == SurfaceDebris ? 0.15f : 0.25f;
 
         private static void Put(byte[] px, int x, int y, int size, float3 rgb, float a)
         {
