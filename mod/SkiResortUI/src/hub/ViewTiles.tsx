@@ -16,7 +16,7 @@ import { city$, resortLive$, resorts$, selectedResort$ } from "../bindings";
 import type { ResortLive, ResortRow } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
-import { buildingsAndWages, liftsTile, liveOf, moneyShort, runsTile, unfinishedLifts } from "./hubRules";
+import { buildingsAndWages, liftsPoweredTip, liftsTile, liveOf, moneyShort, runsTile, unfinishedLifts } from "./hubRules";
 import { HUB_VIEWS, todayOpen$, view$ } from "./hubState";
 import type { HubView } from "./hubState";
 import { HUB_FMT, HUB_LOC, monthName } from "./hubText";
@@ -105,10 +105,12 @@ function tileTip(v: HubView, row: ResortRow, l: ResortLive | null, unlinked: boo
       // hubRules.unfinishedLifts is 0 unless the live row knows the complete count.
       const n = unlinked ? 0 : unfinishedLifts(row, l);
       const lt = unlinked ? null : liftsTile(row, l);
+      // r15: the power line yields to "Closed now" (liftsPoweredTip is null while a lift is closed).
+      const powered = unlinked ? null : liftsPoweredTip(row, l);
       return <TipLines lines={[unlinked ? t(HUB_LOC.unlinkedNote) : t(HUB_LOC.tileTipLifts),
         n > 0 && <LocText key="u" entry={HUB_FMT.tileTipUnfinished} args={{ N: numArg(n, Unit.Integer) }} />,
         !!lt && lt.closed > 0 && <LocText key="c" entry={HUB_FMT.tileTipClosed} args={{ N: numArg(lt.closed, Unit.Integer) }} />,
-        !unlinked && l && l.liftsCounted >= 0 && <LocText key="p" entry={HUB_FMT.tileTipPowered} args={{ N: numArg(l.liftsCounted, Unit.Integer) }} />]} />;
+        powered !== null && <LocText key="p" entry={HUB_FMT.tileTipPowered} args={{ N: numArg(powered, Unit.Integer) }} />]} />;
     }
     case "guests":
       // This month and the one before by name (city.month).

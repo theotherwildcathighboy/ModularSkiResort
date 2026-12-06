@@ -1639,6 +1639,16 @@ export function liftsTile(row: ResortRow, live: ResortLive | null): { built: num
   return { built: live.liftsComplete, drawn, open: live.liftsComplete - closed, closed };
 }
 
+/** r15 (XS): the Lifts tip's "Running with power: N" line. liftsCounted counts powered lifts, closed ones too, so next to "Closed now"
+ *  it would call a storm-held lift running. The power line yields to the closure line: null while any lift is closed (or a count is
+ *  unknown), else liftsCounted. */
+export function liftsPoweredTip(row: ResortRow, live: ResortLive | null): number | null {
+  if (!live || !(live.liftsCounted >= 0)) return null;
+  const lt = liftsTile(row, live);
+  if (lt && lt.closed > 0) return null;
+  return live.liftsCounted;
+}
+
 /** Contract 92 (r15): the Trails tile, open trails out of all. A trail open by its snow that a hazard or the player's Close keeps shut is
  *  not open (runsClosed). Null while runsOpen is unknown (-1). */
 export function runsTile(row: ResortRow, live: ResortLive | null): { open: number; total: number; closed: number } | null {

@@ -2549,6 +2549,14 @@ function run(srcDir) {
         [!!lc && R.liftsTile(lc.resorts[0], lc.resortLive[0]).open, !!lc && R.runsTile(lc.resorts[0], lc.resortLive[0]).open,
           Object.values(hsc).every((x) => !x.resortLive || x.resortLive.every((l) => typeof l.runsClosed === "number" && typeof l.liftsClosed === "number"))],
         [0, 3, true]);
+      eq("T-haz.11 liftsPoweredTip: the Lifts tip's power line yields to Closed now; it shows liftsCounted only while no lift is closed, never on an unknown count; the tile reads it",
+        [R.liftsPoweredTip({ liftRows: 3 }, { liftsComplete: 3, liftsCounted: 3, liftsClosed: 1 }),
+          R.liftsPoweredTip({ liftRows: 3 }, { liftsComplete: 3, liftsCounted: 2, liftsClosed: 0 }),
+          R.liftsPoweredTip({ liftRows: 3 }, { liftsComplete: 3, liftsCounted: 3, liftsClosed: -1 }),
+          R.liftsPoweredTip({ liftRows: 3 }, { liftsComplete: 3, liftsCounted: -1, liftsClosed: 0 }), R.liftsPoweredTip({ liftRows: 3 }, null),
+          !!lc && R.liftsPoweredTip(lc.resorts[0], lc.resortLive[0]),
+          tilesTsx.includes("liftsPoweredTip(row, l)") && tilesTsx.includes("numArg(powered, Unit.Integer)") && !tilesTsx.includes("numArg(l.liftsCounted")],
+        [null, 2, 3, null, null, null, true]);
     }
     // the harness data: its road rows keep lodgeParking's order, every row writes every field, no row in an area with no lodge, the empty scenario
     const sc = harnessWin.SkiScenarios;
