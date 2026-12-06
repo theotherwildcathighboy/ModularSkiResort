@@ -34,6 +34,7 @@ type Game.Areas.Triangle struct a590abe66d m_Indices:int3 m_HeightRange:Bounds1 
 type Game.Areas.UpdateCollectSystem class ea00f96ff1
 type Game.Areas.ValidationHelpers class a95a5eb167
 type Game.Assets.SaveInfo class 562a631b64
+type Game.Audio.AudioManager class 6fe5078861
 type Game.AutoSaveSystem class bcc115c693
 type Game.Buildings.Abandoned struct 9d2d4b103e m_AbandonmentTime:uint
 type Game.Buildings.AmusementRideBuilding struct a826f35f20 burst:r:SkiCustodyHeal m_Flags:AmusementRideFlags m_StateStartFrame:uint m_MaxPassengers:int
@@ -200,6 +201,8 @@ type Game.Economy.Resources struct 7e59b4b75b burst:r:SkiLiftTicketSystem m_Reso
 type Game.Effects.EffectControlData struct 9aa8bd3363 m_Owners:ComponentLookup<Owner> m_Transforms:ComponentLookup<Transform> m_Hidden:ComponentLookup<Hidden> m_EffectDatas:ComponentLookup<EffectData> m_LightEffectDatas:ComponentLookup<LightEffectData> m_Buildings:ComponentLookup<Building> m_PlaceableZonedBuildings:ComponentLookup<PlaceableZoned> m_Vehicles:ComponentLookup<Vehicle> m_Cars:ComponentLookup<Car> m_Aircraft:ComponentLookup<Aircraft> m_Watercraft:ComponentLookup<Watercraft> m_ParkedCars:ComponentLookup<ParkedCar> m_ParkedTrains:ComponentLookup<ParkedTrain> m_Prefabs:ComponentLookup<PrefabRef> m_OnFires:ComponentLookup<OnFire> m_FireEngines:ComponentLookup<Game.Vehicles.FireEngine> m_Temps:ComponentLookup<Temp> m_PublicTransports:ComponentLookup<Game.Vehicles.PublicTransport> m_Taxis:ComponentLookup<Game.Vehicles.Taxi> m_CargoTransports:ComponentLookup<Game.Vehicles.CargoTransport> m_PersonalCars:ComponentLookup<Game.Vehicles.PersonalCar> m_ServiceUpgrades:ComponentLookup<Game.Buildings.ServiceUpgrade> m_Extensions:ComponentLookup<Extension> m_WeatherPhenomenonData:ComponentLookup<Game.Events.WeatherPhenomenon> m_PseudoRandomSeeds:ComponentLookup<PseudoRandomSeed> m_Destroyeds:ComponentLookup<Destroyed> m_EarlyDisasterWarningDurations:ComponentLookup<EarlyDisasterWarningDuration> m_WaterPumpingStations:ComponentLookup<Game.Buildings.WaterPumpingStation> m_SewageOutlets:ComponentLookup<Game.Buildings.SewageOutlet> m_WaterTowers:ComponentLookup<Game.Buildings.WaterTower> m_StreetLights:ComponentLookup<StreetLight> m_Stoppeds:ComponentLookup<Stopped> m_Composition:ComponentLookup<Composition> m_NetCompositionData:ComponentLookup<NetCompositionData> m_ExtractorData:ComponentLookup<Game.Buildings.ExtractorFacility> m_AttachmentData:ComponentLookup<Attachment> m_TransformFrames:BufferLookup<TransformFrame> m_Renter:BufferLookup<Renter> m_TrafficLights:ComponentLookup<TrafficLights> m_AmusementRideBuildings:ComponentLookup<Game.Buildings.AmusementRideBuilding> m_EffectFlagData:EffectFlagSystem.EffectFlagData m_SimulationFrame:uint m_Selected:Entity
 type Game.Effects.EffectControlSystem class bff83df706
 type Game.Effects.EffectFlagSystem class cec2090b72
+type Game.Effects.EffectInstance struct c27492d70c m_Position:float3 m_Rotation:quaternion m_Intensity:float
+type Game.Effects.EnabledEffect struct fa35cf6bc6 m_EffectIndex:int m_EnabledIndex:int
 type Game.Effects.SearchSystem class 5179fcc634
 type Game.Effects.VFXSystem class 70427b8885
 type Game.EndFrameBarrier class 37929b9e18
@@ -410,6 +413,7 @@ type Game.Prefabs.EffectConditionFlags enum 7449271947 None=0 Emergency=1 Parked
 type Game.Prefabs.EffectData struct 7f64dd2387 m_Archetype:EntityArchetype m_Flags:EffectCondition m_OwnerCulling:bool
 type Game.Prefabs.EffectPrefab class 41098c516f
 type Game.Prefabs.EffectSource class a187feccdf
+type Game.Prefabs.Effects.SFX class afd0032fa5
 type Game.Prefabs.ElectricityConnection class db853f4bce
 type Game.Prefabs.ElectricityConnectionData struct 0c5e470775 m_Capacity:int m_Direction:FlowDirection m_Voltage:ElectricityConnection.Voltage m_CompositionAll:CompositionFlags m_CompositionAny:CompositionFlags m_CompositionNone:CompositionFlags
 type Game.Prefabs.ElectricityParameterData struct 44301c37e3 m_InitialBatteryCharge:float m_TemperatureConsumptionMultiplier:AnimationCurve1 m_CloudinessSolarPenalty:float m_ElectricityServicePrefab:Entity m_ElectricityNotificationPrefab:Entity m_LowVoltageNotConnectedPrefab:Entity m_HighVoltageNotConnectedPrefab:Entity m_BottleneckNotificationPrefab:Entity m_BuildingBottleneckNotificationPrefab:Entity m_NotEnoughProductionNotificationPrefab:Entity m_TransformerNotificationPrefab:Entity m_NotEnoughConnectedNotificationPrefab:Entity m_BatteryEmptyNotificationPrefab:Entity m_ElectricityAssetMenuPrefab:Entity
@@ -522,6 +526,7 @@ type Game.Prefabs.ToolErrorData struct 3488cdeabc m_Error:ErrorType m_Flags:Tool
 type Game.Prefabs.ToolErrorFlags enum 41a8ba1cb1 TemporaryOnly=1 DisableInGame=2 DisableInEditor=4
 type Game.Prefabs.TrackData struct 5aae0d20d0 m_TrackType:TrackTypes m_SpeedLimit:float
 type Game.Prefabs.TrafficConfigurationData struct 0cfa665f20 m_BottleneckNotification:Entity m_DeadEndNotification:Entity m_RoadConnectionNotification:Entity m_TrackConnectionNotification:Entity m_CarConnectionNotification:Entity m_ShipConnectionNotification:Entity m_TrainConnectionNotification:Entity m_PedestrianConnectionNotification:Entity m_BicycleConnectionNotification:Entity
+type Game.Prefabs.TransformPrefab class 7cfaf70756
 type Game.Prefabs.TransportStopData struct 85e55eedc1 burst:r:PanoramaSystem m_ComfortFactor:float m_LoadingFactor:float m_AccessDistance:float m_BoardingTime:float m_TransportType:TransportType m_PassengerTransport:bool m_CargoTransport:bool
 type Game.Prefabs.TransportType enum efcb4a1e1f burst:r:SkiCoachSystem None=-1 Bus=0 Train=1 Taxi=2 Tram=3 Ship=4 Post=5 Helicopter=6 Airplane=7 Subway=8 Rocket=9 Work=10 Ferry=11 Bicycle=12 Car=13 Count=14
 type Game.Prefabs.TransportVehicleSelectData struct df21f57855 m_PrefabChunks:NativeList<ArchetypeChunk> m_RequirementData:VehicleSelectRequirementData m_EntityType:EntityTypeHandle m_PublicTransportVehicleType:ComponentTypeHandle<PublicTransportVehicleData> m_CargoTransportVehicleType:ComponentTypeHandle<CargoTransportVehicleData> m_TrainType:ComponentTypeHandle<TrainData> m_TrainEngineType:ComponentTypeHandle<TrainEngineData> m_TrainCarriageType:ComponentTypeHandle<TrainCarriageData> m_MultipleUnitTrainType:ComponentTypeHandle<MultipleUnitTrainData> m_TaxiType:ComponentTypeHandle<TaxiData> m_CarType:ComponentTypeHandle<CarData> m_AircraftType:ComponentTypeHandle<AircraftData> m_AirplaneType:ComponentTypeHandle<AirplaneData> m_HelicopterType:ComponentTypeHandle<HelicopterData> m_WatercraftType:ComponentTypeHandle<WatercraftData> m_ObjectData:ComponentLookup<ObjectData> m_MovingObjectData:ComponentLookup<MovingObjectData> m_TrainObjectData:ComponentLookup<TrainObjectData> m_PublicTransportVehicleData:ComponentLookup<PublicTransportVehicleData> m_CargoTransportVehicleData:ComponentLookup<CargoTransportVehicleData> m_VehicleCarriages:BufferLookup<VehicleCarriageElement>
@@ -535,6 +540,8 @@ type Game.Prefabs.UnlockAllSystem class 6445ab9b98
 type Game.Prefabs.Unlockable class d79602a945
 type Game.Prefabs.UtilityLane class dd427facc7
 type Game.Prefabs.UtilityLaneData struct 1010ca490f m_LocalConnectionPrefab:Entity m_LocalConnectionPrefab2:Entity m_NodeObjectPrefab:Entity m_VisualCapacity:float m_Hanging:float m_UtilityTypes:UtilityTypes
+type Game.Prefabs.VFX class fd638c4b94
+type Game.Prefabs.VFXData struct 4496154e80 m_MaxCount:int m_Index:int
 type Game.Prefabs.VehicleSelectRequirementData struct e40ea4c8a4 m_LockedType:ComponentTypeHandle<Locked> m_ObjectRequirementType:BufferTypeHandle<ObjectRequirementElement> m_ThemeData:ComponentLookup<ThemeData> m_DefaultTheme:Entity
 type Game.Prefabs.VisitLocationData struct 5da0be0b85 burst:r:SkiDayLunchShareSystem m_Capacity:int
 type Game.Prefabs.VisitorNotificationParameterData struct 4372e115b6 m_CrowdedNotificationPrefab:Entity m_NoVisitorsNotificationPrefab:Entity m_CrowdedLimit:float m_CrowdedClearLimit:float m_OccupancySmoothing:float m_NoVisitorsDelayDays:float m_ActiveHoursStart:float m_ActiveHoursEnd:float
@@ -561,7 +568,9 @@ type Game.Rendering.BoneHistory struct 5fdafef2a5 m_Matrix:float4x4
 type Game.Rendering.CameraUpdateSystem class edf1128610
 type Game.Rendering.CullingInfo struct c3c14133b2 burst:w:SkiCarrierSystem,SkiGroomerSystem m_Bounds:Bounds3 m_Radius:float m_CullingIndex:int m_Mask:BoundsMask m_MinLod:byte m_PassedCulling:byte
 type Game.Rendering.DecalLayers enum 8ec5f41944 Terrain=1 Roads=2 Buildings=4 Vehicles=8 Creatures=16 Other=32
+type Game.Rendering.EditorGizmoSystem class e6cc05a12c
 type Game.Rendering.EffectRangeRenderSystem class 0b2f5d0a9f
+type Game.Rendering.EffectTransformSystem class 3542d129d2
 type Game.Rendering.IGameCameraController interface cca4690afe
 type Game.Rendering.InitializeBonesSystem class 24f3052631
 type Game.Rendering.InterpolatedTransform struct dbe3db572d burst:w:SkiCarrierSystem m_Position:float3 m_Rotation:quaternion m_Flags:TransformFlags
@@ -580,6 +589,7 @@ type Game.Rendering.PreCullingSystem class e9fec4e152
 type Game.Rendering.ProceduralUploadSystem class a30866798e
 type Game.Rendering.RelativeObjectSystem class e3a2a73dda
 type Game.Rendering.RenderingSystem class 577547827a
+type Game.Rendering.RenderingUtils class 0710ee7669
 type Game.Rendering.RouteBufferSystem class 0610c4b152
 type Game.Rendering.RouteRenderSystem class 09cafeaf5a
 type Game.Rendering.Skeleton struct a66af6d7f6 burst:w:BullwheelBoneSystem,TrainBoneSystem m_BufferAllocation:NativeHeapBlock m_BoneOffset:int m_LayerOffset:int m_CurrentUpdated:bool m_HistoryUpdated:bool m_RequireHistory:bool
@@ -607,6 +617,7 @@ type Game.SceneFlow.AsyncHelpers class b5aa18ef13
 type Game.SceneFlow.GameManager class 1eecd4ac82
 type Game.SceneFlow.UserInterface class 1616cc85c1
 type Game.Serialization.ClearSystem class a188a4d32a
+type Game.Serialization.FilterLoadedSystem class 4e1d36fd13
 type Game.Serialization.GroupCreatureSystem class 460edefea3
 type Game.Serialization.LoadGameSystem class cd00dc073f
 type Game.Serialization.PrimaryPrefabReferencesSystem class ef29316faf
