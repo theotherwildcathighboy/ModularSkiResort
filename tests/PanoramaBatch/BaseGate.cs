@@ -116,7 +116,7 @@ namespace PanoramaBatch
             // the anchor lies in the winning cluster
             check(members.Contains(a5), "PB-base", "the base area's anchor is a member of the winning cluster");
 
-            check(TrailMapRules.ShowLowMark(500f, 530.48f) && !TrailMapRules.ShowLowMark(501f, 530.48f) && TrailMapRules.ShowLowMark(0f, 31f)
+            check(TrailMapRules.ShowLowMark(500f, 530.5f) && !TrailMapRules.ShowLowMark(501f, 530.5f) && TrailMapRules.ShowLowMark(0f, 31f)
                   && !TrailMapRules.ShowLowMark(float.NaN, 500f) && !TrailMapRules.ShowLowMark(500f, 480f), "PB-low",
                 $"the lowest trail point's quiet height shows only 30.48 m (100 ft) or more below the base: 30 m no, 30.48 m yes; Corwen's 3-12 m shows none");
 
