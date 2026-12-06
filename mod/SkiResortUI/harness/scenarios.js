@@ -396,7 +396,7 @@
   // Contract 70 (1.1 T6): the trail map, closed in every scenario but the trail map ones at the end of this file.
   const trailMapClosed = { open: false, ready: false, minX: 0, minZ: 0, sizeM: 0, grid: 96, shade: "", relief: "", reliefMinX: 0, reliefMinZ: 0, reliefSizeM: 0,
     reliefLayers: 0, view: 0, pano: "", panoState: 0, panoAzDeg: 0, summitM: -1, baseM: -1, panoLines: [], panoSpots: [], exportState: 0, exportFile: "",
-    exportFail: 0, trails: [], lifts: [], spots: [], more: 0 };
+    exportFail: 0, trails: [], lifts: [], spots: [], more: 0, places: [], panoPlaces: [], lotSpaces: 0, streetSpaces: 0 };
   // Contract 66 (1.1 T5): the old-run conversion card. Hidden (phase 0) in every scenario but the three at the end of this file.
   const convertNone = { phase: 0, open: false, runs: 0, done: 0, total: 0, corridors: 0, networks: 0, bowls: 0, lost: 0, trails: 0, refund: 0,
     bandsKept: 0, featuresDropped: 0, backupFailed: false, backupName: "", undone: false, trailsLost: 0, refused: false, rows: [], more: 0 };
@@ -420,7 +420,7 @@
   const skiDay = { ready: true, areas: [dayAsh, dayEmpty(SIGN2)] };
   const residentSkiers = { known: true, seasonKnown: true, rows: 5120, onSkis: 3870, skiedThisSeason: 2140, lessonThisSeason: 310, movedUp: 655, grewUp: 412,
     advancedPlus: 905, localAdvanced: 88 };
-  const base = { hubOpen: false, contract: 84, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
+  const base = { hubOpen: false, contract: 85, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
     resorts: [], resortLive: [], selectedResort: NULL, runs: [], runLive: [], lifts: [], problems: [], city, pisteMap: true, follow: 0, history: [],
     liftLine: { available: true, active: false, state: "PickBase" }, quickRuns, catTrackDeleteMode: false, catTrackSkiWay: false, lodgeParking, lodgeSeats,
     runReplaced: { seq: 0, from: { index: 0, version: 0 }, to: { index: 0, version: 0 } },
@@ -796,6 +796,17 @@
     reliefMinX: -800, reliefMinZ: -800, reliefSizeM: BOX_M, reliefLayers: 3,
     // Contract 78 (1.1 panorama P1): Plan, the default view (C# sends the panorama fields empty then)
     view: 0, pano: "", panoState: 0, panoAzDeg: 0, panoLines: [], panoSpots: [],
+    // Contract 85 (T353b): the Plan's place rows (C# PanoramaPlaces rows, priority order: the base row, the P badges, a mountain lodge, a
+    // patrol hut, a bus stop) and the area's parking (facts: TRAIL_MAP_FACT bits)
+    places: [
+      { x: 470, y: 760, facts: 1 | 2 | 4 | 16, spaces: 0, members: 3, kind: 0, rank: 0 },
+      { x: 560, y: 800, facts: 512 | 1024, spaces: 64, members: 1, kind: 3, rank: 1 },
+      { x: 400, y: 790, facts: 512, spaces: 42, members: 2, kind: 3, rank: 1 },
+      { x: 330, y: 250, facts: 2, spaces: 0, members: 1, kind: 0, rank: 2 },
+      { x: 610, y: 420, facts: 8, spaces: 0, members: 1, kind: 0, rank: 3 },
+      { x: 520, y: 860, facts: 128 | 32, spaces: 0, members: 2, kind: 1, rank: 4 },
+    ],
+    panoPlaces: [], lotSpaces: 106, streetSpaces: 38,
     // Contract 81 (1.1 T346): no picture saved yet in this load
     exportState: 0, exportFile: "", exportFail: 0,
     // Contract 79 (P3a), r9: the area's summit and base (C#: the hub's Mountain values, summit - base = the area row's verticalM)
@@ -871,8 +882,8 @@
   // Contract 78 (1.1 panorama P1): the painted panorama. The harness shows a PanoramaBatch build of the Ash Flat fixture (half size) and
   // its overlay (panorama-ashflat.js, written by tests/PanoramaBatch --harness); the elevations sit on this box's 1,400 m ground.
   window.SkiPanoramaView = () => {
-    const p = (window.SkiPanorama || {}).ashflat || { panoLines: [], panoSpots: [] };
-    return { pano: "/harness/panorama-ashflat.png", panoState: 2, panoAzDeg: p.azDeg || 0, panoLines: p.panoLines,
+    const p = (window.SkiPanorama || {}).ashflat || { panoLines: [], panoSpots: [], panoPlaces: [] };
+    return { pano: "/harness/panorama-ashflat.png", panoState: 2, panoAzDeg: p.azDeg || 0, panoLines: p.panoLines, panoPlaces: p.panoPlaces || [],
       panoSpots: p.panoSpots.map((s) => Object.assign({}, s, { m: s.kind === 0 ? AREA_SUMMIT_M : s.kind === 1 ? AREA_BASE_M : s.m })) };   // T353a: a peak and the lowest point keep the build's own height
   };
   const trailMapPano = Object.assign({}, trailMapOpen, { view: 1 }, window.SkiPanoramaView());

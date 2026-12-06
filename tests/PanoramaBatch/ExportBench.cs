@@ -322,13 +322,15 @@ namespace PanoramaBatch
             bool same = s1.Ok == 1 && one.Img.Count == four.Img.Count && one.Img.Count == w * h;
             for (int i = 0; same && i < one.Img.Count; i++)
                 same = one.Img.Get(i).Equals(four.Img.Get(i));
-            bool ov = one.OvLines.Count == four.OvLines.Count && one.OvSpots.Count == four.OvSpots.Count;
+            bool ov = one.OvLines.Count == four.OvLines.Count && one.OvSpots.Count == four.OvSpots.Count && one.OvPlaces.Count == four.OvPlaces.Count;
+            for (int i = 0; ov && i < one.OvPlaces.Count; i++)   // T353b
+                ov = one.OvPlaces.Get(i).Equals(four.OvPlaces.Get(i));
             for (int i = 0; ov && i < one.OvLines.Count; i++)
                 ov = one.OvLines.Get(i).Equals(four.OvLines.Get(i));
             for (int i = 0; ov && i < one.OvSpots.Count; i++)
                 ov = one.OvSpots.Get(i).Equals(four.OvSpots.Get(i));
             check(same, "PT-14", $"the plan on four threads with the early releases paints the one-thread image bit for bit ({w} x {h}, {Sum(a):F0} ms one thread, {Sum(b):F0} ms four)");
-            check(ov, "PT-14", $"the same overlay ({one.OvLines.Count} line floats, {one.OvSpots.Count} spot floats)");
+            check(ov, "PT-14", $"the same overlay ({one.OvLines.Count} line floats, {one.OvSpots.Count} spot floats, {one.OvPlaces.Count} place floats)");
         }
 
         private static double Sum(double[] a)

@@ -2349,9 +2349,9 @@ function run(srcDir) {
       [seatsTsx.includes("seatBarParts(r.inside, r.seats)"), seatsTsx.includes("HUB_FMT.seatsOf"), /opacity/.test(seatsTsx), seatsTsx.includes("hubTriggers.focusBuilding(r.lodge)")],
       [true, true, false, true]);
     const seatsCs = fs.readFileSync(path.join(csDir, "Systems", "SeatRules.cs"), "utf8");
-    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84)",
+    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85)",
       [/MonthFrames = 262144\.0/.test(seatsCs), BIND.HUB_CONTRACT, new RegExp("HubContract = " + BIND.HUB_CONTRACT + ";").test(fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.cs"), "utf8"))],
-      [true, 84, true]);
+      [true, 85, true]);
     // 1.1 T351b: the harness scenarios of the lunch break: a roadless linked row, a roadless unlinked row, the break off (header tip), the Today row
     const lunchSc = (n) => sc["Ash Flat (runs, lifts, problems), " + n];
     eq("T-seats.15 harness (T351b): roadless linked and roadless unlinked rows exist in the scenarios; the lunch off scenario turns every row off and has no lunches",
@@ -2397,6 +2397,25 @@ function run(srcDir) {
       [true, true, true, true, true, true, true]);
     eq("T-slot3.5b C#: the hub contract is the same number in both, 81 or later (the map's summitM / baseM keep their shape, only their meaning is the hub's)",
       [BIND.HUB_CONTRACT >= 81, new RegExp("HubContract = " + BIND.HUB_CONTRACT + ";").test(rdCs("SkiResortHubUISystem.cs"))], [true, true]);
+    // T353b (contract 85): slot 6 fix (a grading scheme or unit switch with the map open repainted nothing: the map signature lacked both)
+    {
+      const placesCs = rdCs("PanoramaPlaces.cs"), hubPlacesCs = rdCs("SkiResortHubUISystem.TrailMapPlaces.cs");
+      const sigCall = (mapCs.match(/long sig = PanoramaPlaces\.MapSignature\(([\s\S]*?)\);/) || [])[1] || "";
+      eq("T353b.1 PushTrailMap's signature holds the grading scheme, the unit setting, the places scan and the parking groups (slot 6)",
+        [sigCall.includes("(int)DisplayState.Scheme"), sigCall.includes("DisplayState.Packed"), sigCall.includes("PlacesRevisionForMap"), sigCall.includes("ParkingRevisionForMap"),
+          placesCs.includes("h = MixInt(h, scheme);") && placesCs.includes("h = MixInt(h, units);")], [true, true, true, true, true]);
+      eq("T353b.2 C# writes places, panoPlaces, lotSpaces and streetSpaces every time (one shape), the fallback has them",
+        ["places", "panoPlaces", "lotSpaces", "streetSpaces"].map((k) => mapCs.includes('writer.PropertyName("' + k + '");') && k in BIND.FALLBACK.trailMap),
+        [true, true, true, true]);
+      const rowFields = (hubPlacesCs.match(/TypeBegin\("SkiResortMod\.TrailMapPlace"\);([\s\S]*?)TypeEnd/) || ["", ""])[1].match(/PropertyName\("(\w+)"\)/g) || [];
+      eq("T353b.3 TrailMapPlace: C# writes exactly the TS fields in order (x, y, facts, spaces, members, kind, rank)",
+        rowFields.map((p) => p.slice(14, -2)), ["x", "y", "facts", "spaces", "members", "kind", "rank"]);
+      const csConst = (name) => { const m = placesCs.match(new RegExp("\\b" + name + " = (\\d+)")); return m ? +m[1] : null; };
+      eq("T353b.4 TRAIL_MAP_FACT / _PLACE_KIND / _PLACE_RANK equal C# PanoramaPlaces",
+        [Object.entries(BIND.TRAIL_MAP_FACT).every(([k, v]) => csConst("Fact" + k) === v),
+          Object.entries(BIND.TRAIL_MAP_PLACE_KIND).every(([k, v]) => csConst("Kind" + k) === v),
+          Object.entries(BIND.TRAIL_MAP_PLACE_RANK).every(([k, v]) => csConst("Rank" + k) === v)], [true, true, true]);
+    }
     // the picture's side: the panel fits the screen at every text scale 1.0 .. 1.5 at 1080 and 2160 (the screen height in rem; the harness measures the real
     // values at 1080, 1440 and 2160, here the formula's bounds)
     const lays = [{ legendRows: 3, moreLines: 0 }, { legendRows: 5, moreLines: 2 }];

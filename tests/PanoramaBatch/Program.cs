@@ -27,6 +27,9 @@
 // - PB-water (T352c, WaterGate.cs) the fixture with a still lake and with an open river: water where the fixture has water, none where it
 //        has none, a soft shore, no snow speckle on the ice, ice and open water read apart, no filler on water, PB-P1 with water. The
 //        fixture run only (it writes fixture-lake and fixture-river next to fixture-ashflat).
+// - PB-places (T353b, PlacesGate.cs) the places: the fact, transit, kept-distance and paid rules, no restroom prefab = no Restroom bit and no
+//        error, the row merge and ranks, the map signature (scheme, units) and the input hash (a lodge, a place, the base) as tables; on the
+//        scene one overlay record per place and, when the scene has places, a base row first.
 // - RD-1..RD-5 (T352d, Poster.RoadSelectChecks) the road selection on the fixture: the access road, one record per named road, the highway
 //        kept, a far small road dropped, the access road first. PB-road and PT-21 (Poster.PathChecks) on every poster: a road name beside
 //        its own road, over no trail or lift line and no other name, a highway tag on its road, each road named once; a trail name along
@@ -198,6 +201,13 @@ namespace PanoramaBatch
             for (int i = 0; i + 4 < wk.OvSpots.Count; i += 5)
                 js.Append(i > 0 ? ",\n" : "").Append($"    {{ \"kind\": {(int)wk.OvSpots.Get(i)}, \"x\": {(int)wk.OvSpots.Get(i + 1)}, \"y\": {(int)wk.OvSpots.Get(i + 2)}, " +
                     $"\"m\": {(int)wk.OvSpots.Get(i + 3)}, \"visible\": {(wk.OvSpots.Get(i + 4) > 0f ? "true" : "false")} }}");
+            // contract 85 (T353b): the panel's place rows of this build (PanoramaPlaces.MergeRows at PanelMergeUnits), the base distance from the
+            // scene's base area (the harness build paints without the hub's points)
+            js.Append("\n  ],\n  \"panoPlaces\": [\n");
+            List<float> rows = PlacesGate.PanelRows(wk, scene);
+            for (int i = 0; i + PanoramaPlaces.RowStride <= rows.Count; i += PanoramaPlaces.RowStride)
+                js.Append(i > 0 ? ",\n" : "").Append($"    {{ \"x\": {(int)rows[i]}, \"y\": {(int)rows[i + 1]}, \"facts\": {(int)rows[i + 2]}, \"spaces\": {(int)rows[i + 3]}, " +
+                    $"\"members\": {(int)rows[i + 4]}, \"kind\": {(int)rows[i + 5]}, \"rank\": {(int)rows[i + 7]} }}");
             js.Append(FormattableString.Invariant($"\n  ],\n  \"azDeg\": {st.V.AzDeg:F0}\n}};\n"));   // contract 79: the compass
             File.WriteAllText(Path.Combine(s_HarnessDir, $"panorama-{tag}.js"), js.ToString());
             Info($"harness export: panorama-{tag}.png and .js ({n} lines, {wk.OvSpots.Count / 5} spots) in {s_HarnessDir}");
@@ -265,6 +275,8 @@ namespace PanoramaBatch
             InkGate.Run(scene, Check, Info);                         // T352c: PB-ink, the line's color is the mark's class in both schemes
             BaseGate.Tables(Check);                                  // T353a: PB-base / PB-low / PB-peak, the pure rules as tables
             BaseGate.SceneChecks(scene, tag, Check, Info);           // T353a: PB-base on the scene (the Base spot lies in the winning cluster)
+            PlacesGate.Tables(Check);                                // T353b: PB-places, the places rules, the merge, the signatures as tables
+            PlacesGate.SceneChecks(scene, tag, Check, Info);         // T353b: PB-places on the scene (one overlay record per place, the base row)
             if (Array.IndexOf(args, "--bench-export") >= 0)
             {
                 ExportBench.Bench(scene, Check, Info);              // r9: the poster on one and four threads, the writer's time and allocation

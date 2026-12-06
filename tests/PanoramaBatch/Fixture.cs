@@ -99,6 +99,23 @@ namespace PanoramaBatch
             ("Summit Patrol", "hut", 600, 64, 11, 9, 6, 30),
         };
 
+        /// <summary>T353b: the fixture's places (map units; docs research 1.1 T353B-PLACES-CONTRACT section 6) as the hub would send them: our
+        /// base lodge (a road lodge: Tickets and Food), the mid hut (Food), the patrol hut (First aid), a vanilla hotel and clinic beside the
+        /// base, a bus stop, a free lot and a paid lot (the hub writes a lot only from SkiParkingRules.MinLotSpaces: a 6-space lot is never
+        /// written) and a restroom near the lodge (the Park Adventures DLC's).</summary>
+        internal static readonly (int kind, float u, float v, int facts, int spaces, float h)[] Places =
+        {
+            (PanoramaPlaces.KindResort, 560, 952, PanoramaPlaces.FactTickets | PanoramaPlaces.FactFood, 0, 10),
+            (PanoramaPlaces.KindResort, 462, 452, PanoramaPlaces.FactFood, 0, 8),
+            (PanoramaPlaces.KindResort, 600, 64, PanoramaPlaces.FactFirstAid, 0, 6),
+            (PanoramaPlaces.KindVanilla, 720, 985, PanoramaPlaces.FactLodging, 0, 14),
+            (PanoramaPlaces.KindVanilla, 735, 1000, PanoramaPlaces.FactMedical, 0, 8),
+            (PanoramaPlaces.KindTransit, 505, 995, PanoramaPlaces.FactBus, 0, 0),
+            (PanoramaPlaces.KindParking, 420, 985, PanoramaPlaces.FactParking, 48, 0),
+            (PanoramaPlaces.KindParking, 650, 1000, PanoramaPlaces.FactParking | PanoramaPlaces.FactPaid, 120, 0),
+            (PanoramaPlaces.KindVanilla, 595, 965, PanoramaPlaces.FactRestroom, 0, 3),
+        };
+
         /// <summary>T344 (P3a): synthetic roads in map units (the fixture is invented, so a road is too): the valley road in front of the base
         /// with a spur to the lodge, and a highway farther down the valley. T352d: named as the game names them (one name per road), the
         /// valley road in two edges that meet the spur at its node, the spur a small road (the access road: PanoramaRoads.SelectRoads finds it
@@ -325,6 +342,20 @@ namespace PanoramaBatch
                     j.WriteStartObject();
                     j.WriteString("name", name);
                     j.WriteString("type", type);
+                    j.WriteEndObject();
+                }
+                j.WriteEndArray();
+                j.WriteStartArray("places");   // T353b
+                foreach (var pl in Places)
+                {
+                    float2 p = M(pl.u, pl.v);
+                    j.WriteStartObject();
+                    j.WriteNumber("kind", pl.kind);
+                    j.WriteNumber("x", p.x);
+                    j.WriteNumber("z", p.y);
+                    j.WriteNumber("facts", pl.facts);
+                    j.WriteNumber("spaces", pl.spaces);
+                    j.WriteNumber("heightM", pl.h);
                     j.WriteEndObject();
                 }
                 j.WriteEndArray();

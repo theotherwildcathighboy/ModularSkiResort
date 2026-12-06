@@ -3,7 +3,8 @@
 // - the street / lot split of the dump, and which reach test a space gets (a building's road edge, or for a lot with no
 //   building, its lane's link to a road lane),
 // - hub row 21 ("No parking near the lodge"),
-// - where the radius comes from (WalkCost).
+// - where the radius comes from (WalkCost),
+// - T353b: the trail map's P badge (MinLotSpaces, IsPaid).
 // Consumers: SkiLodgeParkingSystem's census job, SkiDaySystem (LodgeLacksParking), SkiAreaRingOverlaySystem (the parking ring), tests/ResortBatch
 // ParkingTests.
 //
@@ -159,5 +160,16 @@ namespace SkiResortMod.Systems
         /// space within RadiusM.</summary>
         public static bool LodgeLacksParking(bool skiDaysOn, bool skiDayTarget, bool censusDone, int carSpaces)
             => skiDaysOn && skiDayTarget && censusDone && carSpaces == 0;
+
+        /// <summary>T353b (the trail map's P badge, DECISIONS 803): a lot or garage group (one root owner: a lot, a parking building, a
+        /// building's own lot) shows a badge from MinLotSpaces car spaces. Smaller groups count only in the area's total.</summary>
+        public const int MinLotSpaces = 10;
+
+        /// <summary>T353b: the group's badge reads P$ when the spaces with a fee (ParkingLane / GarageLane m_ParkingFee &gt; 0) are half or more
+        /// of its spaces (PanoramaPlaces.IsPaid is the same rule for merged badges).</summary>
+        public static bool IsPaid(int paidSpaces, int spaces) => spaces > 0 && paidSpaces * 2 >= spaces;
+
+        /// <summary>T353b: a group with MinLotSpaces or more spaces gets a badge.</summary>
+        public static bool HasBadge(int spaces) => spaces >= MinLotSpaces;
     }
 }

@@ -12,7 +12,7 @@ namespace SkiResortMod.Systems
     {
         /// <summary>The game version of the lock this table was written from.</summary>
         public const string LockVersion = "1.7.0f1";
-        public const int Count = 118;
+        public const int Count = 121;
 
         /// <summary>Our systems that hold a vanilla struct in a Burst job (bit i of OwnerMask = Owners[i]).</summary>
         public static readonly string[] Owners =
@@ -54,11 +54,13 @@ namespace SkiResortMod.Systems
             "Game.Buildings.Building",
             "Game.Buildings.CarParkingFacility",
             "Game.Buildings.Efficiency",
+            "Game.Buildings.Hospital",
             "Game.Buildings.InstalledUpgrade",
             "Game.Buildings.LeisureProvider",
             "Game.Buildings.LocationVisitor",
             "Game.Buildings.ParkVisitorCounter",
             "Game.Buildings.PropertyRenter",
+            "Game.Buildings.Renter",
             "Game.Citizens.AttendingMeeting",
             "Game.Citizens.BicycleOwner",
             "Game.Citizens.CarKeeper",
@@ -134,6 +136,7 @@ namespace SkiResortMod.Systems
             "Game.Prefabs.PrefabRef",
             "Game.Prefabs.PublicTransportVehicleData",
             "Game.Prefabs.RoadData",
+            "Game.Prefabs.TransportStopData",
             "Game.Prefabs.VisitLocationData",
             "Game.Rendering.Bone",
             "Game.Rendering.CullingInfo",
@@ -177,11 +180,13 @@ namespace SkiResortMod.Systems
             0x200a84u,   // Game.Buildings.Building: PanoramaSystem, SkiDaySystem, SkiGuestCounterSystem, SkiLodgeParkingSystem, TrailSignSystem
             0x800u,   // Game.Buildings.CarParkingFacility: SkiLodgeParkingSystem
             0x480u,   // Game.Buildings.Efficiency: SkiDaySystem, SkiLiftTicketSystem
+            0x4u,   // Game.Buildings.Hospital: PanoramaSystem
             0x40u,   // Game.Buildings.InstalledUpgrade: SkiDayLunchShareSystem
             0x880u,   // Game.Buildings.LeisureProvider: SkiDaySystem, SkiLodgeParkingSystem
             0x40u,   // Game.Buildings.LocationVisitor: SkiDayLunchShareSystem
             0x40u,   // Game.Buildings.ParkVisitorCounter: SkiDayLunchShareSystem
             0x24a0u,   // Game.Buildings.PropertyRenter: SkiCustodyHeal, SkiDaySystem, SkiLiftTicketSystem, SkiReachCensusSystem
+            0x4u,   // Game.Buildings.Renter: PanoramaSystem
             0x80u,   // Game.Citizens.AttendingMeeting: SkiDaySystem
             0x80u,   // Game.Citizens.BicycleOwner: SkiDaySystem
             0x80u,   // Game.Citizens.CarKeeper: SkiDaySystem
@@ -216,7 +221,7 @@ namespace SkiResortMod.Systems
             0x280804u,   // Game.Common.QuadTreeBoundsXZ: PanoramaSystem, SkiLodgeParkingSystem, TrailMapReliefSystem, TrailSignSystem
             0x80u,   // Game.Common.TimeData: SkiDaySystem
             0x20u,   // Game.Common.Updated: SkiCustodyHeal
-            0x80u,   // Game.Companies.LodgingProvider: SkiDaySystem
+            0x84u,   // Game.Companies.LodgingProvider: PanoramaSystem, SkiDaySystem
             0x80u,   // Game.Companies.ResourceBuyer: SkiDaySystem
             0xa8u,   // Game.Creatures.CurrentVehicle: SkiCarrierSystem, SkiCustodyHeal, SkiDaySystem
             0x80u,   // Game.Creatures.Divert: SkiDaySystem
@@ -257,6 +262,7 @@ namespace SkiResortMod.Systems
             0x2108f4u,   // Game.Prefabs.PrefabRef: PanoramaSystem, SkiCoachSystem, SkiCustodyHeal, SkiDayLunchShareSystem, SkiDaySystem, SkiLodgeParkingSystem, SkiRunOutlineSystem, TrailSignSystem
             0x80u,   // Game.Prefabs.PublicTransportVehicleData: SkiDaySystem
             0x4u,   // Game.Prefabs.RoadData: PanoramaSystem
+            0x4u,   // Game.Prefabs.TransportStopData: PanoramaSystem
             0x40u,   // Game.Prefabs.VisitLocationData: SkiDayLunchShareSystem
             0x400001u,   // Game.Rendering.Bone: BullwheelBoneSystem, TrainBoneSystem
             0x108u,   // Game.Rendering.CullingInfo: SkiCarrierSystem, SkiGroomerSystem
@@ -301,115 +307,118 @@ namespace SkiResortMod.Systems
             o[6] = UnsafeUtility.SizeOf<Game.Buildings.Building>();
             o[7] = UnsafeUtility.SizeOf<Game.Buildings.CarParkingFacility>();
             o[8] = UnsafeUtility.SizeOf<Game.Buildings.Efficiency>();
-            o[9] = UnsafeUtility.SizeOf<Game.Buildings.InstalledUpgrade>();
-            o[10] = UnsafeUtility.SizeOf<Game.Buildings.LeisureProvider>();
-            o[11] = UnsafeUtility.SizeOf<Game.Buildings.LocationVisitor>();
-            o[12] = UnsafeUtility.SizeOf<Game.Buildings.ParkVisitorCounter>();
-            o[13] = UnsafeUtility.SizeOf<Game.Buildings.PropertyRenter>();
-            o[14] = UnsafeUtility.SizeOf<Game.Citizens.AttendingMeeting>();
-            o[15] = UnsafeUtility.SizeOf<Game.Citizens.BicycleOwner>();
-            o[16] = UnsafeUtility.SizeOf<Game.Citizens.CarKeeper>();
-            o[17] = UnsafeUtility.SizeOf<Game.Citizens.Citizen>();
-            o[18] = UnsafeUtility.SizeOf<Game.Citizens.CommuterHousehold>();
-            o[19] = UnsafeUtility.SizeOf<Game.Citizens.CoordinatedMeeting>();
-            o[20] = UnsafeUtility.SizeOf<Game.Citizens.CoordinatedMeetingAttendee>();
-            o[21] = UnsafeUtility.SizeOf<Game.Citizens.CurrentBuilding>();
-            o[22] = UnsafeUtility.SizeOf<Game.Citizens.CurrentTransport>();
-            o[23] = UnsafeUtility.SizeOf<Game.Citizens.EngagedInActivity>();
-            o[24] = UnsafeUtility.SizeOf<Game.Citizens.ExpectedRidePassenger>();
-            o[25] = UnsafeUtility.SizeOf<Game.Citizens.HealthProblem>();
-            o[26] = UnsafeUtility.SizeOf<Game.Citizens.HomelessHousehold>();
-            o[27] = UnsafeUtility.SizeOf<Game.Citizens.Household>();
-            o[28] = UnsafeUtility.SizeOf<Game.Citizens.HouseholdCitizen>();
-            o[29] = UnsafeUtility.SizeOf<Game.Citizens.HouseholdMember>();
-            o[30] = UnsafeUtility.SizeOf<Game.Citizens.HouseholdNeed>();
-            o[31] = UnsafeUtility.SizeOf<Game.Citizens.Leisure>();
-            o[32] = UnsafeUtility.SizeOf<Game.Citizens.LodgingSeeker>();
-            o[33] = UnsafeUtility.SizeOf<Game.Citizens.Student>();
-            o[34] = UnsafeUtility.SizeOf<Game.Citizens.TouristHousehold>();
-            o[35] = UnsafeUtility.SizeOf<Game.Citizens.TravelPurpose>();
-            o[36] = UnsafeUtility.SizeOf<Game.Citizens.TripNeeded>();
-            o[37] = UnsafeUtility.SizeOf<Game.Citizens.Worker>();
-            o[38] = UnsafeUtility.SizeOf<Game.City.City>();
-            o[39] = UnsafeUtility.SizeOf<Game.City.PlayerMoney>();
-            o[40] = UnsafeUtility.SizeOf<Game.City.Population>();
-            o[41] = UnsafeUtility.SizeOf<Game.Common.BatchesUpdated>();
-            o[42] = UnsafeUtility.SizeOf<Game.Common.Deleted>();
-            o[43] = UnsafeUtility.SizeOf<Game.Common.Destroyed>();
-            o[44] = UnsafeUtility.SizeOf<Game.Common.Owner>();
-            o[45] = UnsafeUtility.SizeOf<Game.Common.QuadTreeBoundsXZ>();
-            o[46] = UnsafeUtility.SizeOf<Game.Common.TimeData>();
-            o[47] = UnsafeUtility.SizeOf<Game.Common.Updated>();
-            o[48] = UnsafeUtility.SizeOf<Game.Companies.LodgingProvider>();
-            o[49] = UnsafeUtility.SizeOf<Game.Companies.ResourceBuyer>();
-            o[50] = UnsafeUtility.SizeOf<Game.Creatures.CurrentVehicle>();
-            o[51] = UnsafeUtility.SizeOf<Game.Creatures.Divert>();
-            o[52] = UnsafeUtility.SizeOf<Game.Creatures.HumanCurrentLane>();
-            o[53] = UnsafeUtility.SizeOf<Game.Creatures.Resident>();
-            o[54] = UnsafeUtility.SizeOf<Game.Creatures.RidePassengerAnimation>();
-            o[55] = UnsafeUtility.SizeOf<Game.Economy.Resources>();
-            o[56] = UnsafeUtility.SizeOf<Game.Events.AttendingEvent>();
-            o[57] = UnsafeUtility.SizeOf<Game.Net.Aggregated>();
-            o[58] = UnsafeUtility.SizeOf<Game.Net.ConnectionLane>();
-            o[59] = UnsafeUtility.SizeOf<Game.Net.Curve>();
-            o[60] = UnsafeUtility.SizeOf<Game.Net.Edge>();
-            o[61] = UnsafeUtility.SizeOf<Game.Net.EdgeLane>();
-            o[62] = UnsafeUtility.SizeOf<Game.Net.GarageLane>();
-            o[63] = UnsafeUtility.SizeOf<Game.Net.LaneConnection>();
-            o[64] = UnsafeUtility.SizeOf<Game.Net.LaneObject>();
-            o[65] = UnsafeUtility.SizeOf<Game.Net.ParkingLane>();
-            o[66] = UnsafeUtility.SizeOf<Game.Net.Road>();
-            o[67] = UnsafeUtility.SizeOf<Game.Net.SubLane>();
-            o[68] = UnsafeUtility.SizeOf<Game.Net.SubNet>();
-            o[69] = UnsafeUtility.SizeOf<Game.Objects.OutsideConnection>();
-            o[70] = UnsafeUtility.SizeOf<Game.Objects.Relative>();
-            o[71] = UnsafeUtility.SizeOf<Game.Objects.SubObject>();
-            o[72] = UnsafeUtility.SizeOf<Game.Objects.Transform>();
-            o[73] = UnsafeUtility.SizeOf<Game.Objects.Tree>();
-            o[74] = UnsafeUtility.SizeOf<Game.Objects.Unspawned>();
-            o[75] = UnsafeUtility.SizeOf<Game.Pathfind.PathElement>();
-            o[76] = UnsafeUtility.SizeOf<Game.Pathfind.PathNode>();
-            o[77] = UnsafeUtility.SizeOf<Game.Pathfind.PathOwner>();
-            o[78] = UnsafeUtility.SizeOf<Game.Prefabs.AmusementRideData>();
-            o[79] = UnsafeUtility.SizeOf<Game.Prefabs.AreaGeometryData>();
-            o[80] = UnsafeUtility.SizeOf<Game.Prefabs.EconomyParameterData>();
-            o[81] = UnsafeUtility.SizeOf<Game.Prefabs.NetGeometryData>();
-            o[82] = UnsafeUtility.SizeOf<Game.Prefabs.ObjectGeometryData>();
-            o[83] = UnsafeUtility.SizeOf<Game.Prefabs.ParkingLaneData>();
-            o[84] = UnsafeUtility.SizeOf<Game.Prefabs.PowerLineData>();
-            o[85] = UnsafeUtility.SizeOf<Game.Prefabs.PrefabData>();
-            o[86] = UnsafeUtility.SizeOf<Game.Prefabs.PrefabRef>();
-            o[87] = UnsafeUtility.SizeOf<Game.Prefabs.PublicTransportVehicleData>();
-            o[88] = UnsafeUtility.SizeOf<Game.Prefabs.RoadData>();
-            o[89] = UnsafeUtility.SizeOf<Game.Prefabs.VisitLocationData>();
-            o[90] = UnsafeUtility.SizeOf<Game.Rendering.Bone>();
-            o[91] = UnsafeUtility.SizeOf<Game.Rendering.CullingInfo>();
-            o[92] = UnsafeUtility.SizeOf<Game.Rendering.InterpolatedTransform>();
-            o[93] = UnsafeUtility.SizeOf<Game.Rendering.OverlayRenderSystem.BoundsData>();
-            o[94] = UnsafeUtility.SizeOf<Game.Rendering.OverlayRenderSystem.Buffer>();
-            o[95] = UnsafeUtility.SizeOf<Game.Rendering.Skeleton>();
-            o[96] = UnsafeUtility.SizeOf<Game.Routes.CarParking>();
-            o[97] = UnsafeUtility.SizeOf<Game.Routes.LivePath>();
-            o[98] = UnsafeUtility.SizeOf<Game.Routes.Position>();
-            o[99] = UnsafeUtility.SizeOf<Game.Routes.WaitingPassengers>();
-            o[100] = UnsafeUtility.SizeOf<Game.Simulation.SurfaceWater>();
-            o[101] = UnsafeUtility.SizeOf<Game.Simulation.TerrainHeightData>();
-            o[102] = UnsafeUtility.SizeOf<Game.Simulation.UpdateFrame>();
-            o[103] = UnsafeUtility.SizeOf<Game.Simulation.WaterSurfaceData<byte>>();
-            o[104] = UnsafeUtility.SizeOf<Game.Tools.Error>();
-            o[105] = UnsafeUtility.SizeOf<Game.Tools.Temp>();
-            o[106] = UnsafeUtility.SizeOf<Game.Tools.Warning>();
-            o[107] = UnsafeUtility.SizeOf<Game.Vehicles.AmusementRideCart>();
-            o[108] = UnsafeUtility.SizeOf<Game.Vehicles.Bicycle>();
-            o[109] = UnsafeUtility.SizeOf<Game.Vehicles.Blocker>();
-            o[110] = UnsafeUtility.SizeOf<Game.Vehicles.CarCurrentLane>();
-            o[111] = UnsafeUtility.SizeOf<Game.Vehicles.Controller>();
-            o[112] = UnsafeUtility.SizeOf<Game.Vehicles.OwnedVehicle>();
-            o[113] = UnsafeUtility.SizeOf<Game.Vehicles.ParkedCar>();
-            o[114] = UnsafeUtility.SizeOf<Game.Vehicles.PersonalCar>();
-            o[115] = UnsafeUtility.SizeOf<Game.Vehicles.PublicTransport>();
-            o[116] = UnsafeUtility.SizeOf<Game.Vehicles.Taxi>();
-            o[117] = UnsafeUtility.SizeOf<Game.Vehicles.Vehicle>();
+            o[9] = UnsafeUtility.SizeOf<Game.Buildings.Hospital>();
+            o[10] = UnsafeUtility.SizeOf<Game.Buildings.InstalledUpgrade>();
+            o[11] = UnsafeUtility.SizeOf<Game.Buildings.LeisureProvider>();
+            o[12] = UnsafeUtility.SizeOf<Game.Buildings.LocationVisitor>();
+            o[13] = UnsafeUtility.SizeOf<Game.Buildings.ParkVisitorCounter>();
+            o[14] = UnsafeUtility.SizeOf<Game.Buildings.PropertyRenter>();
+            o[15] = UnsafeUtility.SizeOf<Game.Buildings.Renter>();
+            o[16] = UnsafeUtility.SizeOf<Game.Citizens.AttendingMeeting>();
+            o[17] = UnsafeUtility.SizeOf<Game.Citizens.BicycleOwner>();
+            o[18] = UnsafeUtility.SizeOf<Game.Citizens.CarKeeper>();
+            o[19] = UnsafeUtility.SizeOf<Game.Citizens.Citizen>();
+            o[20] = UnsafeUtility.SizeOf<Game.Citizens.CommuterHousehold>();
+            o[21] = UnsafeUtility.SizeOf<Game.Citizens.CoordinatedMeeting>();
+            o[22] = UnsafeUtility.SizeOf<Game.Citizens.CoordinatedMeetingAttendee>();
+            o[23] = UnsafeUtility.SizeOf<Game.Citizens.CurrentBuilding>();
+            o[24] = UnsafeUtility.SizeOf<Game.Citizens.CurrentTransport>();
+            o[25] = UnsafeUtility.SizeOf<Game.Citizens.EngagedInActivity>();
+            o[26] = UnsafeUtility.SizeOf<Game.Citizens.ExpectedRidePassenger>();
+            o[27] = UnsafeUtility.SizeOf<Game.Citizens.HealthProblem>();
+            o[28] = UnsafeUtility.SizeOf<Game.Citizens.HomelessHousehold>();
+            o[29] = UnsafeUtility.SizeOf<Game.Citizens.Household>();
+            o[30] = UnsafeUtility.SizeOf<Game.Citizens.HouseholdCitizen>();
+            o[31] = UnsafeUtility.SizeOf<Game.Citizens.HouseholdMember>();
+            o[32] = UnsafeUtility.SizeOf<Game.Citizens.HouseholdNeed>();
+            o[33] = UnsafeUtility.SizeOf<Game.Citizens.Leisure>();
+            o[34] = UnsafeUtility.SizeOf<Game.Citizens.LodgingSeeker>();
+            o[35] = UnsafeUtility.SizeOf<Game.Citizens.Student>();
+            o[36] = UnsafeUtility.SizeOf<Game.Citizens.TouristHousehold>();
+            o[37] = UnsafeUtility.SizeOf<Game.Citizens.TravelPurpose>();
+            o[38] = UnsafeUtility.SizeOf<Game.Citizens.TripNeeded>();
+            o[39] = UnsafeUtility.SizeOf<Game.Citizens.Worker>();
+            o[40] = UnsafeUtility.SizeOf<Game.City.City>();
+            o[41] = UnsafeUtility.SizeOf<Game.City.PlayerMoney>();
+            o[42] = UnsafeUtility.SizeOf<Game.City.Population>();
+            o[43] = UnsafeUtility.SizeOf<Game.Common.BatchesUpdated>();
+            o[44] = UnsafeUtility.SizeOf<Game.Common.Deleted>();
+            o[45] = UnsafeUtility.SizeOf<Game.Common.Destroyed>();
+            o[46] = UnsafeUtility.SizeOf<Game.Common.Owner>();
+            o[47] = UnsafeUtility.SizeOf<Game.Common.QuadTreeBoundsXZ>();
+            o[48] = UnsafeUtility.SizeOf<Game.Common.TimeData>();
+            o[49] = UnsafeUtility.SizeOf<Game.Common.Updated>();
+            o[50] = UnsafeUtility.SizeOf<Game.Companies.LodgingProvider>();
+            o[51] = UnsafeUtility.SizeOf<Game.Companies.ResourceBuyer>();
+            o[52] = UnsafeUtility.SizeOf<Game.Creatures.CurrentVehicle>();
+            o[53] = UnsafeUtility.SizeOf<Game.Creatures.Divert>();
+            o[54] = UnsafeUtility.SizeOf<Game.Creatures.HumanCurrentLane>();
+            o[55] = UnsafeUtility.SizeOf<Game.Creatures.Resident>();
+            o[56] = UnsafeUtility.SizeOf<Game.Creatures.RidePassengerAnimation>();
+            o[57] = UnsafeUtility.SizeOf<Game.Economy.Resources>();
+            o[58] = UnsafeUtility.SizeOf<Game.Events.AttendingEvent>();
+            o[59] = UnsafeUtility.SizeOf<Game.Net.Aggregated>();
+            o[60] = UnsafeUtility.SizeOf<Game.Net.ConnectionLane>();
+            o[61] = UnsafeUtility.SizeOf<Game.Net.Curve>();
+            o[62] = UnsafeUtility.SizeOf<Game.Net.Edge>();
+            o[63] = UnsafeUtility.SizeOf<Game.Net.EdgeLane>();
+            o[64] = UnsafeUtility.SizeOf<Game.Net.GarageLane>();
+            o[65] = UnsafeUtility.SizeOf<Game.Net.LaneConnection>();
+            o[66] = UnsafeUtility.SizeOf<Game.Net.LaneObject>();
+            o[67] = UnsafeUtility.SizeOf<Game.Net.ParkingLane>();
+            o[68] = UnsafeUtility.SizeOf<Game.Net.Road>();
+            o[69] = UnsafeUtility.SizeOf<Game.Net.SubLane>();
+            o[70] = UnsafeUtility.SizeOf<Game.Net.SubNet>();
+            o[71] = UnsafeUtility.SizeOf<Game.Objects.OutsideConnection>();
+            o[72] = UnsafeUtility.SizeOf<Game.Objects.Relative>();
+            o[73] = UnsafeUtility.SizeOf<Game.Objects.SubObject>();
+            o[74] = UnsafeUtility.SizeOf<Game.Objects.Transform>();
+            o[75] = UnsafeUtility.SizeOf<Game.Objects.Tree>();
+            o[76] = UnsafeUtility.SizeOf<Game.Objects.Unspawned>();
+            o[77] = UnsafeUtility.SizeOf<Game.Pathfind.PathElement>();
+            o[78] = UnsafeUtility.SizeOf<Game.Pathfind.PathNode>();
+            o[79] = UnsafeUtility.SizeOf<Game.Pathfind.PathOwner>();
+            o[80] = UnsafeUtility.SizeOf<Game.Prefabs.AmusementRideData>();
+            o[81] = UnsafeUtility.SizeOf<Game.Prefabs.AreaGeometryData>();
+            o[82] = UnsafeUtility.SizeOf<Game.Prefabs.EconomyParameterData>();
+            o[83] = UnsafeUtility.SizeOf<Game.Prefabs.NetGeometryData>();
+            o[84] = UnsafeUtility.SizeOf<Game.Prefabs.ObjectGeometryData>();
+            o[85] = UnsafeUtility.SizeOf<Game.Prefabs.ParkingLaneData>();
+            o[86] = UnsafeUtility.SizeOf<Game.Prefabs.PowerLineData>();
+            o[87] = UnsafeUtility.SizeOf<Game.Prefabs.PrefabData>();
+            o[88] = UnsafeUtility.SizeOf<Game.Prefabs.PrefabRef>();
+            o[89] = UnsafeUtility.SizeOf<Game.Prefabs.PublicTransportVehicleData>();
+            o[90] = UnsafeUtility.SizeOf<Game.Prefabs.RoadData>();
+            o[91] = UnsafeUtility.SizeOf<Game.Prefabs.TransportStopData>();
+            o[92] = UnsafeUtility.SizeOf<Game.Prefabs.VisitLocationData>();
+            o[93] = UnsafeUtility.SizeOf<Game.Rendering.Bone>();
+            o[94] = UnsafeUtility.SizeOf<Game.Rendering.CullingInfo>();
+            o[95] = UnsafeUtility.SizeOf<Game.Rendering.InterpolatedTransform>();
+            o[96] = UnsafeUtility.SizeOf<Game.Rendering.OverlayRenderSystem.BoundsData>();
+            o[97] = UnsafeUtility.SizeOf<Game.Rendering.OverlayRenderSystem.Buffer>();
+            o[98] = UnsafeUtility.SizeOf<Game.Rendering.Skeleton>();
+            o[99] = UnsafeUtility.SizeOf<Game.Routes.CarParking>();
+            o[100] = UnsafeUtility.SizeOf<Game.Routes.LivePath>();
+            o[101] = UnsafeUtility.SizeOf<Game.Routes.Position>();
+            o[102] = UnsafeUtility.SizeOf<Game.Routes.WaitingPassengers>();
+            o[103] = UnsafeUtility.SizeOf<Game.Simulation.SurfaceWater>();
+            o[104] = UnsafeUtility.SizeOf<Game.Simulation.TerrainHeightData>();
+            o[105] = UnsafeUtility.SizeOf<Game.Simulation.UpdateFrame>();
+            o[106] = UnsafeUtility.SizeOf<Game.Simulation.WaterSurfaceData<byte>>();
+            o[107] = UnsafeUtility.SizeOf<Game.Tools.Error>();
+            o[108] = UnsafeUtility.SizeOf<Game.Tools.Temp>();
+            o[109] = UnsafeUtility.SizeOf<Game.Tools.Warning>();
+            o[110] = UnsafeUtility.SizeOf<Game.Vehicles.AmusementRideCart>();
+            o[111] = UnsafeUtility.SizeOf<Game.Vehicles.Bicycle>();
+            o[112] = UnsafeUtility.SizeOf<Game.Vehicles.Blocker>();
+            o[113] = UnsafeUtility.SizeOf<Game.Vehicles.CarCurrentLane>();
+            o[114] = UnsafeUtility.SizeOf<Game.Vehicles.Controller>();
+            o[115] = UnsafeUtility.SizeOf<Game.Vehicles.OwnedVehicle>();
+            o[116] = UnsafeUtility.SizeOf<Game.Vehicles.ParkedCar>();
+            o[117] = UnsafeUtility.SizeOf<Game.Vehicles.PersonalCar>();
+            o[118] = UnsafeUtility.SizeOf<Game.Vehicles.PublicTransport>();
+            o[119] = UnsafeUtility.SizeOf<Game.Vehicles.Taxi>();
+            o[120] = UnsafeUtility.SizeOf<Game.Vehicles.Vehicle>();
         }
     }
 }

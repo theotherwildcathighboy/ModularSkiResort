@@ -1,4 +1,4 @@
-// Tests for the pure SkiParkingRules (P1, P3-P10). Oracles are literal hand values (the comments show the arithmetic).
+// Tests for the pure SkiParkingRules (P1, P3-P10; T353b PT-park). Oracles are literal hand values (the comments show the arithmetic).
 //
 // Not testable headless (ECS): the census job, the lane walk, the garage walk.
 
@@ -20,6 +20,16 @@ namespace ResortBatch
             Reachable(check);
             RadiusFromWalkCost(check);
             GarageMeasure(check);
+            Badges(check);
+        }
+
+        // PT-park (T353b): the trail map's P badge: from 10 spaces; P$ when half or more of the spaces charge a fee.
+        private static void Badges(Func<bool, string, string, bool> check)
+        {
+            const string w = "parking PT-park (the trail map badge)";
+            check(SkiParkingRules.MinLotSpaces == 10 && !SkiParkingRules.HasBadge(9) && SkiParkingRules.HasBadge(10), w, "a badge from 10 spaces (9 no, 10 yes)");
+            check(SkiParkingRules.IsPaid(5, 10) && !SkiParkingRules.IsPaid(4, 10) && SkiParkingRules.IsPaid(10, 10) && !SkiParkingRules.IsPaid(0, 10) && !SkiParkingRules.IsPaid(0, 0),
+                  w, "P$ from half the spaces with a fee: 5 of 10 yes, 4 of 10 no, 10 of 10 yes, none no, an empty group no");
         }
 
         // P8: the radius is the largest round 100 m whose walk (x 1.3 detour) costs a mid tourist at most half the tourist budget.

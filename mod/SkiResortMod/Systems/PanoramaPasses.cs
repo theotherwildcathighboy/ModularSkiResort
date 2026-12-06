@@ -859,6 +859,8 @@ namespace SkiResortMod.Systems
         // the snapshot's road name table (RoadAggs: the aggregate entities as index low, index high, version low, version high; the game's
         // main thread names them, PanoramaSystem.RoadNamesOf; no pass reads it)
         public TF RoadPts, RoadAggs;
+        // T353b: the places (PanoramaPlaces: world records in, PlaceStride; overlay records out, OvStride, one per world record)
+        public TF Places, OvPlaces;
 
         // ==== scene preparation (Prepared.Build) ============================================================================================
 
@@ -3125,6 +3127,7 @@ namespace SkiResortMod.Systems
         {
             OvLines.Clear();
             OvSpots.Clear();
+            OvPlaces.Clear();
             if (st.Ok == 0)
                 return;
             PanoramaRules.View v = st.V;
@@ -3179,6 +3182,7 @@ namespace SkiResortMod.Systems
             }
             OverlayRoads(st);   // T352d
             OverlayBoxes(st);
+            OverlayPlaces(st);   // T353b
             if (st.AreaGiven != 0)
             {
                 // the hub's one definition of summit and base (its Mountain values): the spot sits where the value is measured
@@ -3344,6 +3348,52 @@ namespace SkiResortMod.Systems
                 OvLines.Add(m1.x); OvLines.Add(m1.y); OvLines.Add(PanoramaPasses.FlagVisible);
                 OvLines.Add(m0.x); OvLines.Add(m1.y); OvLines.Add(PanoramaPasses.FlagVisible);
                 boxes++;
+            }
+        }
+
+        /// <summary>T353b: one overlay record per world place (PanoramaPlaces.OvStride: kind, x, y, facts, spaces, visible, baseDistM). A building's
+        /// anchor is the roof of its painted box (the painted building within PlaceMatchM, with the painting's exaggeration as OverlayBoxes),
+        /// else its height above the ground; a stop or a lot is its ground point. Visible when the roof or the ground point shows.</summary>
+        private void OverlayPlaces(in PanoramaState st)
+        {
+            PanoramaRules.View v = st.V;
+            int n = Places.Count / PanoramaPlaces.PlaceStride;
+            for (int i = 0; i < n; i++)
+            {
+                int at = i * PanoramaPlaces.PlaceStride;
+                float2 p = new float2(Places.Get(at + 1), Places.Get(at + 2));
+                float hM = Places.Get(at + 5), g = F.Height(p.x, p.y), lift = hM > 0f ? hM : 0.5f;
+                if (hM > 0f)
+                {
+                    int best = -1;
+                    float bestD = PanoramaPlaces.PlaceMatchM * PanoramaPlaces.PlaceMatchM;
+                    for (int bi = 0; bi < Buildings.Count && bi < BuildingK.Count; bi++)
+                    {
+                        PanoBuilding b = Buildings.Get(bi);
+                        float d = math.distancesq(new float2(b.X, b.Z), p);
+                        if (d <= bestD)
+                        {
+                            bestD = d;
+                            best = bi;
+                        }
+                    }
+                    if (best >= 0)
+                    {
+                        PanoBuilding b = Buildings.Get(best);
+                        float kx = BuildingK.Get(best);
+                        lift = b.H * kx * PanoramaRules.HeightShareOfScale + math.min(b.W, b.D) * kx * 0.42f;
+                    }
+                }
+                float3 roof = PanoramaRules.Project(ref FTab, ref CTab, v, p.x, p.y, g + lift);
+                bool vis = PointVisible(v, roof) || PointVisible(v, PanoramaRules.Project(ref FTab, ref CTab, v, p.x, p.y, g + 1f));
+                int2 u = MapUnits(v, roof.xy);
+                OvPlaces.Add(Places.Get(at));
+                OvPlaces.Add(u.x);
+                OvPlaces.Add(u.y);
+                OvPlaces.Add(Places.Get(at + 3));
+                OvPlaces.Add(Places.Get(at + 4));
+                OvPlaces.Add(vis ? 1f : 0f);
+                OvPlaces.Add(st.AreaBase.w > 0f ? math.distance(p, st.AreaBase.xy) : -1f);
             }
         }
 

@@ -62,6 +62,7 @@ namespace SkiResortMod.Systems
             for (int i = 0; i < m_MapLifts.Count; i++)
                 pano.AddLift(m_MapLiftEnds[i].xy, m_MapLiftEnds[i].zw, m_MapLifts[i].Name, m_MapLifts[i].Entity);
             PushAreaPoints(pano);   // r9: the hub's summit and base (one definition); T353a: the base area, the lowest-point mark and the peaks
+            PushPlaces(pano);       // T353b: the area's places and parking totals (the poster's icon rows and key)
             bool started = pano.Export(m_MapMin, m_MapSize, order);
             Mod.Log.Info($"Hub [trail map] save as picture: {(size == ExportSizePoster ? "Poster" : "Screen")}, names {(labels ? "on" : "off")}, " +
                          $"{m_MapTrails.Count} trails, {m_MapLifts.Count} lifts ({source}){(started ? "" : ": not started")}");

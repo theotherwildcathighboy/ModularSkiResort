@@ -36,6 +36,9 @@
     <!-- T353a: PB-base / PB-summit / PB-peak / PB-low (the base area, the summit label above its peak, the quiet marks) -->
     <Compile Include="BaseGate.cs" />
     <Compile Include="WaterGate.cs" />
+    <!-- T353b: PB-places (the places rules, the merge, the signatures; the scene's overlay places) -->
+    <Compile Include="PlacesGate.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\PanoramaPlaces.cs" Link="PanoramaPlaces.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\DisplayUnits.cs" Link="DisplayUnits.cs" />
     <!-- r9: the painting's stages in the job chain's order (the export threads run them; PT-14) -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\PanoramaPlan.cs" Link="PanoramaPlan.cs" />

@@ -530,9 +530,15 @@ namespace SkiResortMod.Systems
             /// <summary>r9 slot3-map: the hub's summit and base (x, z, meters, w = 1 when there is one), set by SetAreaPoints.</summary>
             public bool AreaGiven;
             public float4 AreaSummit, AreaBase, AreaLow, AreaPeakA, AreaPeakB;
+            /// <summary>T353b: the world places (PanoramaPlaces.PlaceStride records: our buildings, the lot groups, the vanilla places and
+            /// stops of the places scan) and the area's parking totals (the poster key).</summary>
+            public readonly List<float> Places = new List<float>();
+            public int LotSpaces, StreetSpaces;
 
             public void Clear()
             {
+                Places.Clear();
+                LotSpaces = StreetSpaces = 0;
                 Trails.Clear();
                 Lifts.Clear();
                 Pts.Clear();
@@ -565,6 +571,9 @@ namespace SkiResortMod.Systems
                 AreaLow = o.AreaLow;
                 AreaPeakA = o.AreaPeakA;
                 AreaPeakB = o.AreaPeakB;
+                Places.AddRange(o.Places);
+                LotSpaces = o.LotSpaces;
+                StreetSpaces = o.StreetSpaces;
             }
         }
 
@@ -578,6 +587,8 @@ namespace SkiResortMod.Systems
         /// <summary>The overlay of the shown build (PanoramaPasses.Overlay records, map units) for the hub's binding.</summary>
         internal float[] ShownLines { get; private set; } = new float[0];
         internal float[] ShownSpots { get; private set; } = new float[0];
+        /// <summary>T353b: the shown build's overlay places (PanoramaPlaces.OvStride records, map units).</summary>
+        internal float[] ShownPlaces { get; private set; } = new float[0];
         /// <summary>Contract 79 (P3a): the shown build's view azimuth (degrees; the hub's compass).</summary>
         internal float ShownAzDeg { get; private set; }
 
@@ -627,6 +638,7 @@ namespace SkiResortMod.Systems
             IJobParallelForExtensions.EarlyJobInit<FilterJob>();
             IJobExtensions.EarlyJobInit<XRowsJob>();             // r9: the export threads' row passes (Run) and their probe
             IJobExtensions.EarlyJobInit<XProbeJob>();
+            CreatePlaces();   // T353b: the places scan's query and job init
             Mod.Log.Info($"{nameof(PanoramaSystem)} created ({Px} px panorama on request, {TrailMapLiveImage.PanoramaUrl})");
         }
 
@@ -643,10 +655,18 @@ namespace SkiResortMod.Systems
             m_Shown.Clear();
             m_Off = false;   // a failure is per load: the next city tries again
             m_PrefabsRead = false;   // prefab sets can change between loads (asset packs)
+            ResetPlaces();           // T353b: the places scan of the last city
             if (mode.IsGame())
                 StartWarm();   // P3a: the schedule path compiled on a worker thread, once per process
             Dispose();
             Revision++;
+        }
+
+        protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode)
+        {
+            base.OnGameLoadingComplete(purpose, mode);
+            if (mode.IsGame())
+                ResolveRestroomPrefabs();   // T353b: the restroom line at every load, map opened or not
         }
 
         protected override void OnDestroy()
@@ -666,6 +686,7 @@ namespace SkiResortMod.Systems
             Dispose();
             if (m_TreePrefabs.IsCreated) m_TreePrefabs.Dispose();
             if (m_Lodges.IsCreated) m_Lodges.Dispose();
+            DisposePlaces();
             base.OnDestroy();
         }
 
@@ -695,6 +716,21 @@ namespace SkiResortMod.Systems
             m_Next.Lifts.Add(new PanoLift { Base = basePt, Top = topPt, TowerCount = -1 });
             m_Next.LiftNames.Add(name ?? "");
             m_Next.LiftEntities.Add(entity);
+        }
+
+        /// <summary>T353b: one world place (PanoramaPlaces: kind, plan point, fact bits, car spaces, height in meters; 0 = a ground point).
+        /// At most PanoramaPlaces.MaxPlaces per request.</summary>
+        internal void AddPlace(int kind, float2 p, int facts, int spaces, float heightM)
+        {
+            var l = new PlaceFloats { L = m_Next.Places };
+            PanoramaPlaces.AddPlace(ref l, 0, kind, p, facts, spaces, heightM);
+        }
+
+        /// <summary>T353b: the area's lot and garage spaces and its street spaces (the poster key's parking line).</summary>
+        internal void SetParkingTotals(int lotSpaces, int streetSpaces)
+        {
+            m_Next.LotSpaces = lotSpaces;
+            m_Next.StreetSpaces = streetSpaces;
         }
 
         /// <summary>r9 slot3-map: the area's summit and base as the hub defines them (its Mountain values): where each is measured (world xz,
@@ -771,49 +807,17 @@ namespace SkiResortMod.Systems
             Mod.Log.Warn($"{Tag} off for this load: {why}. The trail map shows Plan.");
         }
 
-        private static long HashOf(Input i)
-        {
-            unchecked
-            {
-                long h = 1469598103934665603L;
-                void Mix(float v) => h = (h ^ math.asint(v)) * 1099511628211L;
-                Mix(i.BoxMin.x);
-                Mix(i.BoxMin.y);
-                Mix(i.BoxSize);
-                foreach (PanoTrail t in i.Trails)
-                {
-                    Mix(t.Kind);
-                    Mix(t.Band);
-                    Mix(t.Loop);
-                    Mix(t.WidthM);
-                    Mix(t.Count);
-                    Mix(t.Ink);   // T352c: a grading scheme switch repaints the lines
-                }
-                foreach (float2 p in i.Pts)
-                {
-                    Mix(p.x);
-                    Mix(p.y);
-                }
-                foreach (PanoLift l in i.Lifts)
-                {
-                    Mix(l.Base.x);
-                    Mix(l.Base.y);
-                    Mix(l.Top.x);
-                    Mix(l.Top.y);
-                }
-                foreach (string s in i.TrailNames)
-                    Mix(s.GetHashCode());
-                foreach (string s in i.LiftNames)
-                    Mix(s.GetHashCode());
-                return h;
-            }
-        }
+        /// <summary>The input hash (PanoramaPlaces.InputHash, PanoramaBatch PB-places tests it). T353b: also the area points and the places,
+        /// so a lodge, a lot or an area point change alone rebuilds the overlay (the T353a gap).</summary>
+        private static long HashOf(Input i) => PanoramaPlaces.InputHash(i.BoxMin, i.BoxSize, i.Trails, i.Pts, i.Lifts, i.TrailNames, i.LiftNames,
+            i.AreaSummit, i.AreaBase, i.AreaLow, i.AreaPeakA, i.AreaPeakB, i.Places, i.LotSpaces, i.StreetSpaces);
 
         // ---- the frame -----------------------------------------------------------------------------------------------------------------
 
         protected override void OnUpdate()
         {
             ExportStep();   // T346: its own buffers and jobs, one step a frame (the shown panorama's state does not stop it)
+            PlacesStep();   // T353b: the places scan (the Plan needs it too, so a panorama failure does not stop it)
             if (m_Off)
             {
                 if (!m_InFlight && m_Allocated)
@@ -903,6 +907,9 @@ namespace SkiResortMod.Systems
                 l.Pts.L.Add(p);
             foreach (PanoLift lift in inp.Lifts)
                 l.Lifts.L.Add(lift);
+            l.Places.L.Clear();   // T353b
+            foreach (float v in inp.Places)
+                l.Places.L.Add(v);
             // the grids: the box plus the margin (main), the playable map (backdrop)
             float x0 = math.max(-WorldHalfM, inp.BoxMin.x - MarginM), z0 = math.max(-WorldHalfM, inp.BoxMin.y - MarginM);
             float x1 = math.min(WorldHalfM, inp.BoxMin.x + inp.BoxSize + MarginM), z1 = math.min(WorldHalfM, inp.BoxMin.y + inp.BoxSize + MarginM);
@@ -1048,6 +1055,7 @@ namespace SkiResortMod.Systems
             double uploadMs = Ms(Stopwatch.GetTimestamp() - t0);
             ShownLines = m_L.OvLines.L.AsArray().ToArray();
             ShownSpots = m_L.OvSpots.L.AsArray().ToArray();
+            ShownPlaces = m_L.OvPlaces.L.AsArray().ToArray();   // T353b
             m_ShownRoadNames = RoadNamesOf(ref m_L);   // T352d
             ShownAzDeg = st.AzDeg;
             m_Shown.CopyFrom(m_Flight);
@@ -1118,7 +1126,7 @@ namespace SkiResortMod.Systems
                 Img = new PanoLC { L = new NativeList<float3>(0, Allocator.Persistent) },
                 Items = LI<PanoItem>(),
                 Line = LF(), Geo = LF(), GeoIdx = LF(), Cuts = LF(),
-                OvLines = LF(), OvSpots = LF(), RoadPts = LF(), RoadAggs = LF(),
+                OvLines = LF(), OvSpots = LF(), RoadPts = LF(), RoadAggs = LF(), Places = LF(), OvPlaces = LF(),
             };
 
         private static PanoAF AF(PanoLF l, bool d) => new PanoAF { A = d ? l.L.AsDeferredJobArray() : l.L.AsArray() };
@@ -1145,6 +1153,7 @@ namespace SkiResortMod.Systems
             Items = AI(l.Items, d),
             Line = AF(l.Line, d), Geo = AF(l.Geo, d), GeoIdx = AF(l.GeoIdx, d), Cuts = AF(l.Cuts, d),
             OvLines = AF(l.OvLines, d), OvSpots = AF(l.OvSpots, d), RoadPts = AF(l.RoadPts, d), RoadAggs = AF(l.RoadAggs, d),
+            Places = AF(l.Places, d), OvPlaces = AF(l.OvPlaces, d),
         };
 
         /// <summary>r9: the longest single free on this thread since the last reset (the export's [cost] line: a large touched block can
@@ -1201,6 +1210,7 @@ namespace SkiResortMod.Systems
             v.On(l.Items.L);
             v.On(l.Line.L); v.On(l.Geo.L); v.On(l.GeoIdx.L); v.On(l.Cuts.L);
             v.On(l.OvLines.L); v.On(l.OvSpots.L); v.On(l.RoadPts.L); v.On(l.RoadAggs.L);
+            v.On(l.Places.L); v.On(l.OvPlaces.L);
         }
 
         /// <summary>r9: the bytes a buffer set holds (every list's capacity: what the allocator gave it).</summary>
@@ -1276,6 +1286,7 @@ namespace SkiResortMod.Systems
                 foreach (Entity e in catalog.SignPrefabSet)
                     m_Lodges.Add(e);
             }
+            ReadPlacePrefabs(catalog);   // T353b
             Mod.Log.Info($"{Tag} prefabs: {m_TreePrefabs.Count()} tree kinds ({conifers} conifer), {m_Lodges.Count()} lodge kinds");
         }
 

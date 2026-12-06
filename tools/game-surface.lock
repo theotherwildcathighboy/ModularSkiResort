@@ -58,6 +58,8 @@ type Game.Buildings.ExtractorFacility struct 6e49de2a8b m_Flags:ExtractorFlags m
 type Game.Buildings.ExtractorFlags enum 5dd2d93e08 Rotating=1 Working=2
 type Game.Buildings.GarbageProducer struct 693fc538a3 m_CollectionRequest:Entity m_Garbage:int m_Flags:GarbageProducerFlags m_DispatchIndex:byte
 type Game.Buildings.GarbageProducerFlags enum 258f68b2f4 None=0 GarbagePilingUpWarning=1
+type Game.Buildings.Hospital struct 28cd4b36b9 burst:r:PanoramaSystem m_TargetRequest:Entity m_Flags:HospitalFlags m_TreatmentBonus:byte m_MinHealth:byte m_MaxHealth:byte
+type Game.Buildings.HospitalFlags enum 6da1112aff burst:r:PanoramaSystem HasAvailableAmbulances=1 HasAvailableMedicalHelicopters=2 CanCureDisease=4 HasRoomForPatients=16 CanProcessCorpses=32 CanCureInjury=64
 type Game.Buildings.InitializeSystem class ffb44dbd08
 type Game.Buildings.InstalledUpgrade struct 5d1a6d280e burst:r:SkiDayLunchShareSystem m_Upgrade:Entity m_OptionMask:uint
 type Game.Buildings.LeisureProvider struct 57433bc5a2 burst:r:SkiDaySystem,SkiLodgeParkingSystem
@@ -73,7 +75,7 @@ type Game.Buildings.ParkingFacility struct b29c555896 m_ComfortFactor:float m_Fl
 type Game.Buildings.ParkingFacilityFlags enum 42975d0052 ParkingSpacesActive=1
 type Game.Buildings.PropertyRenter struct 7eb30d3d9f burst:r:SkiCustodyHeal,SkiDaySystem,SkiLiftTicketSystem,SkiReachCensusSystem m_Property:Entity m_Rent:int
 type Game.Buildings.ReferencesSystem class d32cba697c
-type Game.Buildings.Renter struct 424c7d01f1 m_Renter:Entity
+type Game.Buildings.Renter struct 424c7d01f1 burst:r:PanoramaSystem m_Renter:Entity
 type Game.Buildings.RoadConnectionSystem class 6ad6e92c66
 type Game.Buildings.RoadConnectionUpdated struct 5a005486bb m_Building:Entity m_Old:Entity m_New:Entity
 type Game.Buildings.ServiceUpgrade struct ddd75136a1
@@ -170,7 +172,7 @@ type Game.Common.TypeMask enum 92c883f671 Terrain=1 StaticObjects=2 MovingObject
 type Game.Common.Updated struct 2970f58ee5 burst:w:SkiCustodyHeal
 type Game.Companies.Employee struct d448cb00d4 m_Worker:Entity m_Level:byte
 type Game.Companies.FreeWorkplaces struct 04898d3e31 m_Uneducated:byte m_PoorlyEducated:byte m_Educated:byte m_WellEducated:byte m_HighlyEducated:byte
-type Game.Companies.LodgingProvider struct b898a7cfee burst:r:SkiDaySystem m_FreeRooms:int m_Price:int
+type Game.Companies.LodgingProvider struct b898a7cfee burst:r:PanoramaSystem,SkiDaySystem m_FreeRooms:int m_Price:int
 type Game.Companies.ResourceBuyer struct d3b5029b53 burst:r:SkiDaySystem m_Payer:Entity m_Flags:SetupTargetFlags m_ResourceNeeded:Resource m_AmountNeeded:int m_Location:float3
 type Game.Companies.WorkProvider struct 42aa45d1c9 m_MaxWorkers:int m_UneducatedCooldown:short m_EducatedCooldown:short m_UneducatedNotificationEntity:Entity m_EducatedNotificationEntity:Entity m_EfficiencyCooldown:short
 type Game.Companies.Workplaces struct 693ce09685 m_Uneducated:int m_PoorlyEducated:int m_Educated:int m_WellEducated:int m_HighlyEducated:int
@@ -513,6 +515,7 @@ type Game.Prefabs.ToolErrorData struct 3488cdeabc m_Error:ErrorType m_Flags:Tool
 type Game.Prefabs.ToolErrorFlags enum 41a8ba1cb1 TemporaryOnly=1 DisableInGame=2 DisableInEditor=4
 type Game.Prefabs.TrackData struct 5aae0d20d0 m_TrackType:TrackTypes m_SpeedLimit:float
 type Game.Prefabs.TrafficConfigurationData struct 0cfa665f20 m_BottleneckNotification:Entity m_DeadEndNotification:Entity m_RoadConnectionNotification:Entity m_TrackConnectionNotification:Entity m_CarConnectionNotification:Entity m_ShipConnectionNotification:Entity m_TrainConnectionNotification:Entity m_PedestrianConnectionNotification:Entity m_BicycleConnectionNotification:Entity
+type Game.Prefabs.TransportStopData struct 85e55eedc1 burst:r:PanoramaSystem m_ComfortFactor:float m_LoadingFactor:float m_AccessDistance:float m_BoardingTime:float m_TransportType:TransportType m_PassengerTransport:bool m_CargoTransport:bool
 type Game.Prefabs.TransportType enum efcb4a1e1f burst:r:SkiCoachSystem None=-1 Bus=0 Train=1 Taxi=2 Tram=3 Ship=4 Post=5 Helicopter=6 Airplane=7 Subway=8 Rocket=9 Work=10 Ferry=11 Bicycle=12 Car=13 Count=14
 type Game.Prefabs.TransportVehicleSelectData struct df21f57855 m_PrefabChunks:NativeList<ArchetypeChunk> m_RequirementData:VehicleSelectRequirementData m_EntityType:EntityTypeHandle m_PublicTransportVehicleType:ComponentTypeHandle<PublicTransportVehicleData> m_CargoTransportVehicleType:ComponentTypeHandle<CargoTransportVehicleData> m_TrainType:ComponentTypeHandle<TrainData> m_TrainEngineType:ComponentTypeHandle<TrainEngineData> m_TrainCarriageType:ComponentTypeHandle<TrainCarriageData> m_MultipleUnitTrainType:ComponentTypeHandle<MultipleUnitTrainData> m_TaxiType:ComponentTypeHandle<TaxiData> m_CarType:ComponentTypeHandle<CarData> m_AircraftType:ComponentTypeHandle<AircraftData> m_AirplaneType:ComponentTypeHandle<AirplaneData> m_HelicopterType:ComponentTypeHandle<HelicopterData> m_WatercraftType:ComponentTypeHandle<WatercraftData> m_ObjectData:ComponentLookup<ObjectData> m_MovingObjectData:ComponentLookup<MovingObjectData> m_TrainObjectData:ComponentLookup<TrainObjectData> m_PublicTransportVehicleData:ComponentLookup<PublicTransportVehicleData> m_CargoTransportVehicleData:ComponentLookup<CargoTransportVehicleData> m_VehicleCarriages:BufferLookup<VehicleCarriageElement>
 type Game.Prefabs.TreeData struct 4c64ad3aee m_WoodAmount:float
@@ -586,8 +589,10 @@ type Game.Routes.ReferencesSystem class 72201a2b4c
 type Game.Routes.RouteType enum 2e21841c73 None=-1 TransportLine=0 WorkRoute=1 Count=2
 type Game.Routes.SearchSystem class 5bb453c634
 type Game.Routes.SegmentCurveSystem class 7e4dbcc527
+type Game.Routes.StopFlags enum d5c8539c75 Active=1 AllowEnter=2
 type Game.Routes.TakeoffLocation struct b5840309b4 m_AccessRestriction:Entity m_Flags:TakeoffLocationFlags
 type Game.Routes.TakeoffLocationFlags enum 97445d6412 AllowEnter=1 AllowExit=2 RequireAuthorization=4 RequireEntryAccess=16 RequireExitAccess=32
+type Game.Routes.TransportStop struct d30cfcf450 m_AccessRestriction:Entity m_ComfortFactor:float m_LoadingFactor:float m_Flags:StopFlags
 type Game.Routes.ValidationHelpers class af5b9ecfa4
 type Game.Routes.WaitingPassengers struct f391506c5a burst:r:SkiDaySystem m_Count:int m_OngoingAccumulation:int m_ConcludedAccumulation:int m_SuccessAccumulation:ushort m_AverageWaitingTime:ushort
 type Game.SafeCommandBufferSystem class 06f3efeef7
