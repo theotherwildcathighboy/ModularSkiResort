@@ -22,6 +22,10 @@
 // at each lift base with a live open / closed lamp; the lift lines feed the plan (signs keep clear of them).
 // T330: Options "Trail signs" (ShowTrailSigns) off removes every sign this system stands (T7 and T324) and plans nothing; on stands them
 // again from the trails (SignsWanted). One [option] line per switch.
+// T355b (TrailSignRules.Derived.cs, TrailSignSystem.Closures.cs): the derived kinds (trailheads, closure ropes, slow, merge, caution, park
+// gates), the lodge rows and the European disc digits plan only with their A2 art loaded (the [prefab] line names the kinds on); a spot may
+// stand several props (TrailSignRules.PartsOf). The closure ropes stand only while their trail shows closed (the live layer, every 64
+// frames); a gantry naming a trail that changed state stands again ("(Closed)" text, the sashes). One [closed] line per minute at most.
 // Log discipline: one ARMED line per load, one [prefab] line, one [plan] line per re-plan that changed anything (+ one [junction] line), one
 // [cost] line per burst, at most one [lamp] line per minute, a one-shot "!!!" catch that turns the system off until the next load.
 
@@ -62,14 +66,24 @@ namespace SkiResortMod.Systems
         {
             public ulong Key;
             public bool Seen;
+            /// <summary>Every prop stood for the trail's spots (a spot may stand several: T355b digits, plates) and one ground point per spot
+            /// (the height check).</summary>
             public readonly List<Entity> Signs = new List<Entity>();
             public readonly List<float3> At = new List<float3>();
+            /// <summary>T355b: the trail's closure rope sets (planned with the trail, stood only while it shows closed: the live layer), their
+            /// props and ground points, and whether they stand.</summary>
+            public readonly List<SignSpot> Closures = new List<SignSpot>();
+            public readonly List<Entity> ClosureSigns = new List<Entity>();
+            public readonly List<float3> ClosureAt = new List<float3>();
+            public bool ClosedShown;
         }
 
         private struct Pending
         {
             public Entity Trail;
             public SignSpot Spot;
+            /// <summary>T355b: a closure rope set (stood into Standing.ClosureSigns).</summary>
+            public bool Closure;
         }
 
         private TrailSystem m_Trails;
@@ -171,6 +185,7 @@ namespace SkiResortMod.Systems
             m_BurstOn = false;
             m_SignsOff = false;   // a load with the option off logs its one [option] line again
             ResetJunctions();
+            ResetDerived();   // T355b (TrailSignSystem.Closures.cs)
         }
 
         protected override void OnUpdate()
@@ -198,6 +213,7 @@ namespace SkiResortMod.Systems
                     if (m_BurstOn)
                         EndBurst();
                     CheckLamps();
+                    CheckClosures();   // T355b: the live closed layer (TrailSignSystem.Closures.cs)
                     double now = m_Clock.Elapsed.TotalSeconds;
                     if (now >= m_NextHeightS)
                     {
@@ -279,14 +295,15 @@ namespace SkiResortMod.Systems
         // ---------------------------------------------------------------------------------------------------------------- prefabs
 
         /// <summary>The T7 set and the junction set (T324), resolved together once per load.</summary>
-        private static readonly string[] AllSignPrefabs = Concat(TrailSignRules.AllPrefabs, JunctionSignRules.AllPrefabs);
+        private static readonly string[] AllSignPrefabs = Concat(Concat(TrailSignRules.AllPrefabs, JunctionSignRules.AllPrefabs), TrailSignRules.DerivedPrefabs);
 
         private static string[] Concat(string[] a, string[] b)
         {
-            var all = new string[a.Length + b.Length];
-            a.CopyTo(all, 0);
-            b.CopyTo(all, a.Length);
-            return all;
+            var all = new List<string>(a);
+            foreach (string n in b)
+                if (!all.Contains(n))
+                    all.Add(n);
+            return all.ToArray();
         }
 
         private void Resolve()
@@ -328,8 +345,9 @@ namespace SkiResortMod.Systems
                 if (all.IsCreated)
                     all.Dispose();
             }
+            m_DerivedOn = TrailSignRules.KindsLoaded(m_PrefabByName.ContainsKey);   // T355b: a kind whose art is not loaded plans nothing
             Mod.Log.Info($"TrailSigns [prefab]: {m_PrefabByName.Count} of {AllSignPrefabs.Length} found (T7 {TrailSignRules.AllPrefabs.Length}, junction " +
-                         $"{JunctionSignRules.AllPrefabs.Length})" +
+                         $"{JunctionSignRules.AllPrefabs.Length}, derived {TrailSignRules.DerivedPrefabs.Length}); derived kinds on: {m_DerivedOn}" +
                          (missing.Count > 0 ? $"; not loaded (their signs are skipped): {string.Join(", ", missing)}" : ""));
         }
 
@@ -361,12 +379,15 @@ namespace SkiResortMod.Systems
                 U((uint)TrailSignRules.DifficultyStyle(GradeScheme.European, band, grade) | ((uint)(band + 1) << 8));
                 // T325: with names on, a rename re-plans (the blade's name is part of its gantry's key; WE's text on it is frozen)
                 if (names)
-                {
                     U(known && row.Name != null ? (uint)row.Name.GetHashCode() : 0u);
-                    if (DisplayState.Scheme == GradeScheme.European)
-                        U((uint)(TrailNumberSystem.Current?.ShownNumberOf(trails[i].Entity) ?? 0));   // T355a: a renumber re-plans (EU blades read "12 Name")
-                }
+                // T355a / T355b: a renumber re-plans (EU blades read "12 Name"; trailheads and EU discs carry the digits); a trail moved to
+                // another area too (the density cap counts per area)
+                U((uint)(TrailNumberSystem.Current?.ShownNumberOf(trails[i].Entity) ?? 0));
+                U((uint)trails[i].Gate.Index);
             }
+            U((uint)m_DerivedOn);
+            if ((m_DerivedOn & DerivedKinds.Lodge) != 0)
+                U((uint)LodgeRevision());   // T355b: the lodge rows
             m_Trails.LiftStations(m_Tops, m_Bottoms);
             U((uint)m_Tops.Count);
             U((uint)m_Bottoms.Count);
@@ -409,11 +430,19 @@ namespace SkiResortMod.Systems
                 }
                 st.Key = key;
                 changed++;
+                st.Closures.Clear();
                 foreach (SignSpot s in m_ByTrail[i])
                 {
+                    if (s.Kind == SignKind.Closure)
+                    {
+                        st.Closures.Add(s);   // T355b: the live layer stands them while the trail shows closed
+                        continue;
+                    }
                     m_Queue.Add(new Pending { Trail = trail, Spot = s });
                     queued++;
                 }
+                if (m_ClosedNow.TryGetValue(trail, out bool closedNow) && closedNow)
+                    queued += ShowClosures(trail, st, true);
             }
             var gone = new List<Entity>();
             foreach (KeyValuePair<Entity, Standing> kv in m_Standing)
@@ -433,9 +462,15 @@ namespace SkiResortMod.Systems
         /// <summary>Queues a trail's standing signs for removal and drops its signs still queued.</summary>
         private void Unstand(Entity trail, Standing st)
         {
+            foreach (Entity e in st.Signs)
+                m_TrailheadOf.Remove(e);
             m_Deletes.AddRange(st.Signs);
+            m_Deletes.AddRange(st.ClosureSigns);
             st.Signs.Clear();
             st.At.Clear();
+            st.ClosureSigns.Clear();
+            st.ClosureAt.Clear();
+            st.ClosedShown = false;
             m_Queue.RemoveAll(p => p.Trail == trail);
         }
 
@@ -469,15 +504,18 @@ namespace SkiResortMod.Systems
                 Pending p = m_Queue[i];
                 if (!m_Standing.TryGetValue(p.Trail, out Standing st))
                     continue;
-                if (!Stand(p.Spot, ref heights, out Entity sign, out float3 at))
+                List<Entity> into = p.Closure ? st.ClosureSigns : st.Signs;
+                int before = into.Count;
+                if (!Stand(p.Spot, ref heights, into, out float3 at))
                 {
                     m_BurstSkipped++;
                     continue;
                 }
-                st.Signs.Add(sign);
-                st.At.Add(at);
-                StandingCount++;
-                m_BurstCreated++;
+                (p.Closure ? st.ClosureAt : st.At).Add(at);
+                if (p.Spot.Kind == SignKind.Trailhead && into.Count > before)
+                    m_TrailheadOf[into[before]] = p.Trail;   // T355b: the Write Everywhere name (SkiSignWe.TrailheadName)
+                StandingCount += into.Count - before;
+                m_BurstCreated += into.Count - before;
             }
             m_Queue.RemoveRange(0, take);
         }
@@ -489,30 +527,31 @@ namespace SkiResortMod.Systems
                 DrainJunctions(ref heights, MaxCreatesPerFrame - t7Take);
         }
 
-        /// <summary>One never-saved sign (the file header's archetype changes). False when its prefab is not loaded.</summary>
-        private bool Stand(SignSpot spot, ref TerrainHeightData heights, out Entity sign, out float3 at)
+        /// <summary>One spot's never-saved props (the file header's archetype changes, Spawn): TrailSignRules.PartsOf (a T7 kind one prop as
+        /// before; T355b: an EU disc's digits, a trailhead's plate and digits, a rope set's spans and plate) into <paramref name="into"/>. False
+        /// when the main prop's prefab is not loaded (nothing stands); a missing secondary prefab skips that prop only. <paramref name="at"/> =
+        /// the spot's ground point (the height check).</summary>
+        private bool Stand(SignSpot spot, ref TerrainHeightData heights, List<Entity> into, out float3 at)
         {
-            sign = Entity.Null;
-            at = default;
-            string name = TrailSignRules.PrefabOf(spot.Kind, spot.Style, out int variation, out int variations);
-            if (name == null || !m_PrefabByName.TryGetValue(name, out PrefabInfo info))
-                return false;
             at = new float3(spot.Pos.x, TerrainUtils.SampleHeight(ref heights, new float3(spot.Pos.x, 0f, spot.Pos.y)), spot.Pos.y);
-            var transform = new Transform(at, quaternion.RotateY(spot.Yaw));
-            using (var one = new NativeArray<Entity>(1, Allocator.Temp))
+            m_StandHeights = heights;
+            m_SpotParts.Clear();
+            TrailSignRules.PartsOf(spot, m_PlanScheme, m_HeightFn, m_SpotParts);
+            if (m_SpotParts.Count == 0 || !m_PrefabByName.TryGetValue(m_SpotParts[0].Prefab, out PrefabInfo main))
+                return false;
+            for (int k = 0; k < m_SpotParts.Count; k++)
             {
-                EntityManager.CreateEntity(info.Archetype, one);
-                sign = one[0];
+                SignPart p = m_SpotParts[k];
+                PrefabInfo info = main;
+                if (k > 0 && !m_PrefabByName.TryGetValue(p.Prefab, out info))
+                {
+                    m_BurstSkipped++;
+                    continue;
+                }
+                // part 0 keeps the T7 seed (SeedOf: the same color pick as before T355b); the others seed by their place
+                ushort seed = k == 0 ? SeedOf(spot, p.Variation, p.Variations) : SeedAt(p.Pos, (int)p.Role, p.Variation, p.Variations);
+                into.Add(Spawn(info, p.Pos, p.Rot, seed));
             }
-            EntityManager.RemoveComponent<Static>(sign);
-            EntityManager.AddComponent<Stopped>(sign);
-            EntityManager.AddComponent<InterpolatedTransform>(sign);
-            EntityManager.AddComponent<LivePath>(sign);
-            EntityManager.SetComponentData(sign, new PrefabRef(info.Prefab));
-            EntityManager.SetComponentData(sign, transform);
-            EntityManager.SetComponentData(sign, new InterpolatedTransform(transform));
-            if (EntityManager.HasComponent<PseudoRandomSeed>(sign))
-                EntityManager.SetComponentData(sign, new PseudoRandomSeed(SeedOf(spot, variation, variations)));
             return true;
         }
 
@@ -543,15 +582,10 @@ namespace SkiResortMod.Systems
             int junctions = CheckJunctionHeights(ref heights), moved = 0;
             foreach (Standing st in m_Standing.Values)
             {
-                for (int i = 0; i < st.At.Count; i++)
+                if (Drifted(st.At, ref heights) || Drifted(st.ClosureAt, ref heights))
                 {
-                    float3 at = st.At[i];
-                    if (math.abs(TerrainUtils.SampleHeight(ref heights, at) - at.y) > HeightDriftM)
-                    {
-                        st.Key = 0;   // re-stood by the next re-plan
-                        moved++;
-                        break;
-                    }
+                    st.Key = 0;   // re-stood by the next re-plan
+                    moved++;
                 }
             }
             if (moved == 0 && junctions == 0)
@@ -559,6 +593,14 @@ namespace SkiResortMod.Systems
             m_Settle.Planned = 0;   // plan again (after the settle checks)
             Mod.Log.Info($"TrailSigns [terrain]: {moved} trail(s) with a sign off the ground, {junctions} gantr(ies) or board(s) off the ground, " +
                          "standing them again");
+        }
+
+        private static bool Drifted(List<float3> points, ref TerrainHeightData heights)
+        {
+            foreach (float3 at in points)
+                if (math.abs(TerrainUtils.SampleHeight(ref heights, at) - at.y) > HeightDriftM)
+                    return true;
+            return false;
         }
 
         private void EndBurst()

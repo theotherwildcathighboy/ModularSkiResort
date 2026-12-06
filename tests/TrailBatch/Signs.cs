@@ -88,9 +88,9 @@ namespace TrailBatch
                 {
                     string n = TrailSignRules.PrefabOf(k, s, out int v, out int vs);
                     if (n != null)
-                        ok &= TrailSignRules.AllPrefabs.Contains(n) && (v < 0 || (v < vs && vs > 1));
+                        ok &= (TrailSignRules.AllPrefabs.Contains(n) || TrailSignRules.DerivedPrefabs.Contains(n)) && (v < 0 || (v < vs && vs > 1));
                 }
-            Check(ok, "TB-SG2a", "every prefab a spot can use is in AllPrefabs, every color row in range");
+            Check(ok, "TB-SG2a", "every prefab a spot can use is in AllPrefabs (T355b: or DerivedPrefabs), every color row in range");
             Check(TrailSignRules.PrefabOf(SignKind.Signpost, SignStyle.None, out _, out _) == "ParkSignpost01" &&
                   TrailSignRules.PrefabOf(SignKind.Board, SignStyle.None, out _, out _) == "ParkInfosign01", "TB-SG2b", "vanilla signpost and board");
             Check(TrailSignRules.PrefabOf(SignKind.Difficulty, SignStyle.NaBlack, out int v1, out _) == TrailSignRules.MarkerDiamond && v1 == -1 &&

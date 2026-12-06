@@ -2530,6 +2530,10 @@ namespace SkiResortMod
                 { "SkiResort.Sign.LAST_RIDE", "Last ride {TIME}" },
                 { "SkiResort.Sign.LIFT", "Lift" },
                 { "SkiResort.Sign.WE_GROUP[Blade]", "Ski Resort: junction sign names" },
+                // T355b: CLOSED_SUFFIX: a junction blade of a closed trail ({NAME} = the blade's text, the European number included). LODGE: a
+                // lodge blade whose building has no name at all (rare).
+                { "SkiResort.Sign.CLOSED_SUFFIX", "{NAME} (Closed)" },
+                { "SkiResort.Sign.LODGE", "Lodge" },
             };
         }
 

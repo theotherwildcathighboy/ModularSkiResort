@@ -27,8 +27,11 @@
     <Compile Include="Spacing.cs" />
     <!-- 1.1 wave 4 MB-SG: the trail signs on the converted layouts -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailSignRules.cs" Link="TrailSignRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\TrailSignRules.Derived.cs" Link="TrailSignRules.Derived.cs" />
     <!-- 1.1 T324 MB-JS: the junction gantries on the converted layouts -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\JunctionSignRules.cs" Link="JunctionSignRules.cs" />
+    <!-- 1.1 T355a: JunctionSignRules labels the EU blades with TrailNumberRule -->
+    <Compile Include="..\..\mod\SkiResortMod\Systems\TrailNumberRule.cs" Link="TrailNumberRule.cs" />
     <!-- 1.1 S1b MB-RG: the run graph (its picks read SkiCarrierRules' ability rule) -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiRunGraphRules.cs" Link="SkiRunGraphRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiCarrierRules.cs" Link="SkiCarrierRules.cs" />

@@ -202,7 +202,8 @@ namespace SkiResortMod
     {
         /// <summary>A junction blade's destination: the trail's name or the lift's name. T355a: the European scheme puts the trail's saved
         /// number before the name ("12 Falcon Plunge", the number on its disc); the North American scheme and every lift row keep the name
-        /// alone. Format only: the blade's width plan still counts the name.</summary>
+        /// alone. Format only: the blade's width plan still counts the name. T355b: a trail blade of a trail that showed closed when it stood
+        /// reads "Name (Closed)" (SkiResort.Sign.CLOSED_SUFFIX; the live layer stands the gantry again on a change).</summary>
         public static string BladeText(Entity blade)
         {
             try
@@ -210,9 +211,26 @@ namespace SkiResortMod
                 TrailSignSystem s = TrailSignSystem.Current;
                 if (s == null || !s.TryGetBladeText(blade, out TrailSignSystem.BladeText t) || t.Name == null)
                     return "";
-                if (t.Kind == RowKind.Trail && DisplayState.Scheme == GradeScheme.European && TrailNumberSystem.Current != null)
-                    return TrailNumberSystem.Current.BladeLabeled(t.Target, t.Name);
-                return t.Name;
+                string label = t.Kind == RowKind.Trail && DisplayState.Scheme == GradeScheme.European && TrailNumberSystem.Current != null
+                    ? TrailNumberSystem.Current.BladeLabeled(t.Target, t.Name)
+                    : t.Name;
+                return t.Kind == RowKind.Trail && t.Closed ? s.ClosedText(label) : label;
+            }
+            catch (Exception)
+            {
+                return "";
+            }
+        }
+
+        /// <summary>T355b: a trailhead board's name area: the trail's name (the catalog's, as the blades read it); empty for any other entity.</summary>
+        public static string TrailheadName(Entity board)
+        {
+            try
+            {
+                TrailSignSystem s = TrailSignSystem.Current;
+                if (s == null || !s.TryGetTrailheadTrail(board, out Entity trail))
+                    return "";
+                return s.TrailheadNameOf(trail) ?? "";
             }
             catch (Exception)
             {

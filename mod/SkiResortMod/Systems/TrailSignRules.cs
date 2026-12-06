@@ -57,6 +57,13 @@ namespace SkiResortMod.Systems
         Board = 2,
         Difficulty = 3,
         Pole = 4,
+        // T355b (T355-DESIGN section 3.2): the derived kinds (TrailSignRules.Derived.cs)
+        Trailhead = 5,
+        Closure = 6,
+        Slow = 7,
+        Merge = 8,
+        Caution = 9,
+        ParkGate = 10,
     }
 
     /// <summary>The look of a difficulty marker or an edge pole (never saved). None for a signpost or a board.</summary>
@@ -87,6 +94,10 @@ namespace SkiResortMod.Systems
         public float GradePct;
         /// <summary>T355a: the trail's saved number, 1 and up, set only under the European grading (its blades read "12 Name"); 0 = none.</summary>
         public int Number;
+        /// <summary>T355b: the trail's saved number in either grading (the trailhead's number plate, the European discs' digits); 0 = none.</summary>
+        public int SignNumber;
+        /// <summary>T355b: the trail's ski area (a stable id of its Welcome Sign, 0 = none) for the density cap.</summary>
+        public int Area;
     }
 
     /// <summary>One sign to stand: kind, look, plan position, facing (yaw in radians about +Y, 0 = facing +Z) and the owner trail index.
@@ -100,6 +111,10 @@ namespace SkiResortMod.Systems
         public float Yaw;
         public int Trail;
         public int Decision;
+        /// <summary>T355b: the digits the sign shows (a trailhead's number plate, a European disc), 0 = none. Part of Key.</summary>
+        public int Number;
+        /// <summary>T355b: a closure rope set's span (the trail's width at the rope, m), 0 for every other kind. Part of Key.</summary>
+        public float Width;
     }
 
     /// <summary>One decision point as the plan found it (never saved; T324 hangs a junction gantry there). Exits in plan order.</summary>
@@ -136,12 +151,25 @@ namespace SkiResortMod.Systems
         /// <summary>T338: why a decision point's signpost found no spot (1-based decision -> the rejected candidates by cause), for the
         /// [junction] line's unsigned list.</summary>
         public readonly Dictionary<int, string> DropReasons = new Dictionary<int, string>();
+        /// <summary>T355b: the trails whose start is a top (a lift top or open snow: no branch, chain or shared start) and every merge (a
+        /// trail joining another's middle, exact or loose), for the derived kinds (PlanDerived).</summary>
+        public readonly List<int> TopTrails = new List<int>();
+        public readonly List<SignMerge> Merges = new List<SignMerge>();
+        /// <summary>T355b: derived signs planned per SignKind (index = the kind), dropped by the density cap, dropped with no clear spot,
+        /// stood only by the relaxed clearances; European discs that carry digits; T7 markers a trailhead replaced; T7 poles dropped by a
+        /// derived sign.</summary>
+        public readonly int[] Derived = new int[16];
+        public int DerivedCapped, DerivedBlocked, DerivedRelaxed, DiscNumbers, MarkersReplaced, PolesDropped;
 
         public void Clear()
         {
             Decisions.Clear();
             DropReasons.Clear();
+            TopTrails.Clear();
+            Merges.Clear();
+            Array.Clear(Derived, 0, Derived.Length);
             MovedForLifts = DroppedForLifts = MovedForObstacles = DroppedForObstacles = MovedForStations = DroppedForStations = Relaxed = 0;
+            DerivedCapped = DerivedBlocked = DerivedRelaxed = DiscNumbers = MarkersReplaced = PolesDropped = 0;
         }
     }
 
@@ -379,7 +407,7 @@ namespace SkiResortMod.Systems
         public int Stable, Waited;
     }
 
-    public static class TrailSignRules
+    public static partial class TrailSignRules
     {
         public const float ClusterM = 20f;            // junction points closer than this are one decision point / one bottom
         public const float MinContinueM = 30f;        // a trail goes on past a branch when this much of it is left
@@ -460,7 +488,7 @@ namespace SkiResortMod.Systems
                     variations = PoleColors.Length;
                     return variation >= 0 ? PolePrefab : null;
             }
-            return null;
+            return DerivedPrefabOf(kind);   // T355b (TrailSignRules.Derived.cs); null for none
         }
 
         /// <summary>Every prefab name the signs can use (the system resolves them once per load).</summary>
@@ -668,13 +696,14 @@ namespace SkiResortMod.Systems
             // ---- what each end touches
             var startTaken = new bool[n];   // the start is a branch, a chain's next trail or a shared start: no "top"
             var endTouches = new bool[n];   // the end runs into another trail (merge or chain): no bottom
+            var entered = new bool[n];      // T355b: the start is a branch or a chain's next trail (a shared start is still a top)
             foreach (TrailJunction j in js)
             {
                 switch (j.Kind)
                 {
-                    case JunctionKind.Split: startTaken[j.From] = true; break;
+                    case JunctionKind.Split: startTaken[j.From] = entered[j.From] = true; break;
                     case JunctionKind.Merge: endTouches[j.From] = true; break;
-                    case JunctionKind.Chain: endTouches[j.From] = true; startTaken[j.To] = true; break;
+                    case JunctionKind.Chain: endTouches[j.From] = true; startTaken[j.To] = entered[j.To] = true; break;
                     case JunctionKind.SharedStart: startTaken[j.From] = true; startTaken[j.To] = true; break;
                 }
             }
@@ -729,13 +758,22 @@ namespace SkiResortMod.Systems
             {
                 switch (j.Kind)
                 {
-                    case JunctionKind.Split: startTaken[j.From] = true; break;
+                    case JunctionKind.Split: startTaken[j.From] = entered[j.From] = true; break;
                     case JunctionKind.Merge: endTouches[j.From] = true; break;
-                    case JunctionKind.Chain: endTouches[j.From] = true; startTaken[j.To] = true; break;
+                    case JunctionKind.Chain: endTouches[j.From] = true; startTaken[j.To] = entered[j.To] = true; break;
                     case JunctionKind.SharedStart: startTaken[j.From] = true; startTaken[j.To] = true; break;
                 }
             }
             js.AddRange(loose);
+            if (report != null)   // T355b: the derived kinds read the tops (trailheads, closure ropes) and the merges (merge signs)
+            {
+                for (int i = 0; i < n; i++)
+                    if (shapes[i] != null && !entered[i])
+                        report.TopTrails.Add(i);
+                foreach (TrailJunction j in js)
+                    if (j.Kind == JunctionKind.Merge && j.From >= 0 && j.From < n && j.To >= 0 && j.To < n && shapes[j.From] != null && shapes[j.To] != null)
+                        report.Merges.Add(new SignMerge { From = j.From, To = j.To, AtM = j.AtM, Pos = j.Pos });
+            }
 
             // ---- decision points: clusters of exits (trail, arc where it leaves) and approaches (trail, arc where it arrives)
             var clusters = new List<Cluster>();
@@ -1062,6 +1100,11 @@ namespace SkiResortMod.Systems
                 U((uint)(int)math.round(s.Pos.x * 100f));
                 U((uint)(int)math.round(s.Pos.y * 100f));
                 U((uint)(int)math.round(s.Yaw * 1000f));
+                if (s.Number != 0 || s.Width != 0f)   // T355b: a spot without them hashes as before
+                {
+                    U((uint)s.Number);
+                    U((uint)(int)math.round(s.Width * 100f));
+                }
             }
             return h;
         }
