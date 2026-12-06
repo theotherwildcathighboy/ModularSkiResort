@@ -3369,6 +3369,7 @@ namespace SkiResortMod.Systems
                     PassEarly = areaPrice.R.Plan.Early,
                     OnDefault = areaPrice.R.OnDefault,
                     LiftPeople = LiftPeopleOf(stationStart),
+                    RushPowder = SkiDayRules.PowderMark(powder) ? powder : 0.0,   // 1.1 T354d (NaN = unknown = no rush)
                 });
                 for (int c = 0; c < 3; c++)
                     m_Tracks.Add(mem.Tracks[c]);
@@ -3744,6 +3745,7 @@ namespace SkiResortMod.Systems
                     TimeOfDay = m_Time.normalizedTime,
                     DayKey = SkiDayRules.DayKey(m_Time.year, m_Time.normalizedDate, m_Time.daysPerYear),
                     Knobs = m_Knobs,
+                    RushOn = (byte)(SkiResortSettings.PowderRushOn ? 1 : 0),   // 1.1 T354d
                     PassShare = m_Ticket.PassShare,          // 1.0.3 destination pass (read live by the ticket system); prices per area (AreaJob)
                     LeisureInterval = m_LeisureInterval,
                     BehaviorInterval = m_BehaviorInterval,
