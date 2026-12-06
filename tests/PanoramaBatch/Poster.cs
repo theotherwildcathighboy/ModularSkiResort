@@ -251,7 +251,9 @@ namespace PanoramaBatch
             for (int i = 0; i < inks.Length; i++)
                 scene.Trails[i].Ink = inks[i];
             float az = GameAzimuth(scene);
-            PanoramaState st = Parity.Run(ref wk, az, size.W, size.PaintH);
+            // T353a: the game path (AreaGiven): the hub's summit, the base area, the lowest-point mark and the secondary peaks from the scene
+            AreaPoints ap = AreaPoints.Of(scene);
+            PanoramaState st = Parity.Run(ref wk, az, size.W, size.PaintH, 1, ap.Summit, ap.Base, ap.Low, ap.PeakA, ap.PeakB);
             r.PaintMs = sw.Elapsed.TotalMilliseconds;
             // the working memory of the painting: every buffer's backing store
             long bytes = 0;
@@ -285,9 +287,22 @@ namespace PanoramaBatch
             foreach (LiftIn l in scene.Lifts)
                 strings.Add(l.Name ?? "");
             float summitM = 0f, baseM = 0f;
+            var peakTexts = new List<string>();
+            string lowText = "";
             for (int i = 0; i + 4 < wk.OvSpots.Count; i += 5)
-                if ((int)wk.OvSpots.Get(i) == 0) summitM = wk.OvSpots.Get(i + 3); else baseM = wk.OvSpots.Get(i + 3);
+            {
+                int sk = (int)wk.OvSpots.Get(i);
+                if (wk.OvSpots.Get(i + 4) < 0.5f && sk > 1) continue;
+                if (sk == PanoramaPasses.SpotSummit) summitM = wk.OvSpots.Get(i + 3);
+                else if (sk == PanoramaPasses.SpotBase) baseM = wk.OvSpots.Get(i + 3);
+                else if (sk == PanoramaPasses.SpotPeak && peakTexts.Count < PanoramaPasses.PeakSlots) peakTexts.Add(Height(wk.OvSpots.Get(i + 3)));
+                else if (sk == PanoramaPasses.SpotLow) lowText = Height(wk.OvSpots.Get(i + 3));
+            }
             int summitSlot = PosterRules.AddString(strings, $"Summit {Height(summitM)}"), baseSlot = PosterRules.AddString(strings, $"Base {Height(baseM)}");
+            int peakSlot = strings.Count;
+            for (int i = 0; i < PanoramaPasses.PeakSlots; i++)
+                PosterRules.AddString(strings, i < peakTexts.Count ? peakTexts[i] : "");
+            int lowSlot = PosterRules.AddString(strings, lowText);
             var marks = HFloats.New();
             foreach (TrailIn t in scene.Trails)
             {
@@ -319,7 +334,6 @@ namespace PanoramaBatch
                     // the summit and base the painting marks (the game reads both from the trail map's heights)
                     fx.StatValue[0] = Height(summitM);
                     fx.StatValue[1] = Height(baseM);
-                    fx.StatValue[2] = Height(summitM - baseM);
                     // T352e: the title cartouche in the free sky corner, the band, the neatline
                     cart = PosterRules.Cartouche(cmd, strings, !string.IsNullOrEmpty(fx.Area) ? fx.Area : "Ski area", "Trail map", fx.Season, size.W, size.PaintH, horizon, resort,
                         Arr(wk.OvLines), Arr(wk.OvSpots), comp, out cbox);
@@ -354,7 +368,7 @@ namespace PanoramaBatch
                 Segs = HFloats.New(), Pts = HFloats.New(), Cov = HFloats.New(), Hal = HFloats.New(), Discs = HFloats.New(), LiftSegs = HFloats.New(),
                 Placed = HFloats.New(), Order = HFloats.New(), Wins = HFloats.New(), Canvas = canvas, Out = HItems<int>.New(),
                 W = size.W, H = size.H, PaintH = size.PaintH, Labels = labels ? 1 : 0, TrailSlot = trailSlot, LiftSlot = liftSlot,
-                SummitSlot = summitSlot, BaseSlot = baseSlot, L = lt,
+                SummitSlot = summitSlot, BaseSlot = baseSlot, PeakSlot = peakSlot, LowSlot = lowSlot, L = lt,
             };
             r.SetupMs = sw.Elapsed.TotalMilliseconds;   // r9: the game's main-thread part (strings, commands, the lists), before the lettering job
             pw.Run();
@@ -1074,6 +1088,7 @@ namespace PanoramaBatch
                     var leadWhy = new List<string>();
                     int badLeaders = LeaderChecks(scene, r.Placements, segList, lt, out int callouts, leadWhy);
                     check(badLeaders == 0, "PT-20", $"{tag} {c.Name}: each of the {callouts} callout leaders is at most {PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.LeaderMaxEm:F0} name heights long and crosses at most {PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.LeaderMaxCross} other trail line(s) ({badLeaders}{(badLeaders > 0 ? ": " + string.Join("; ", leadWhy) : "")})");
+                    BaseGate.Labels(scene, AreaPoints.Of(scene), tag, c.Name, r, check, info);   // T353a: PB-summit, PB-peak, PT-18 for the elevations
                     check(cross == 0, "PT-10", $"{tag} {c.Name}: no placed name's text box crosses a visible lift line ({cross}{(cross > 0 ? ": " + string.Join("; ", crossing) : "")})");
                 }
                 else

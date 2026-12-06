@@ -253,6 +253,8 @@ namespace PanoramaBatch
             ExportBench.MemoryTests(scene, Check, Info);            // r9: the export's peak native memory at poster size (PT-15)
             LineGate.Run(scene, tag, outDir, Check, Info);           // T352b: PB-line, the inked lines on the poster and the panel (no wiggle, no beads)
             InkGate.Run(scene, Check, Info);                         // T352c: PB-ink, the line's color is the mark's class in both schemes
+            BaseGate.Tables(Check);                                  // T353a: PB-base / PB-low / PB-peak, the pure rules as tables
+            BaseGate.SceneChecks(scene, tag, Check, Info);           // T353a: PB-base on the scene (the Base spot lies in the winning cluster)
             if (Array.IndexOf(args, "--bench-export") >= 0)
             {
                 ExportBench.Bench(scene, Check, Info);              // r9: the poster on one and four threads, the writer's time and allocation

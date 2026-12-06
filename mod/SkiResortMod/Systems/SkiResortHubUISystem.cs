@@ -43,7 +43,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The contract number (bindings.ts HUB_CONTRACT). Bump both together whenever a binding, trigger, field or meaning
         /// changes (Engine notes: Near HubContract lists what each number appended).</summary>
-        public const int HubContract = 82;   // 79 (P3a): TrailMapState.panoAzDeg (the panorama compass). 80 (T345b): lodgeSeats. 81 (T346): TrailMapState.exportState / exportFile / exportFail, trigger trailMapExport. 82 (T351b): LodgeSeatRow.lunchLink / lunches / lunchOn, SkiDayArea.lunches / busiestLodge / busiestLodgeLunches / busiestLodgePeak / busiestLodgeMin, SkiDayTotals.lunches
+        public const int HubContract = 83;   // 83 (T353a): TrailMapState.baseM is the base area (the lowest lift bottom where most lifts start), TRAIL_MAP_SPOT.Low, TRAIL_MAP_PANO_SPOT.Peak / Low. 79 (P3a): TrailMapState.panoAzDeg (the panorama compass). 80 (T345b): lodgeSeats. 81 (T346): TrailMapState.exportState / exportFile / exportFail, trigger trailMapExport. 82 (T351b): LodgeSeatRow.lunchLink / lunches / lunchOn, SkiDayArea.lunches / busiestLodge / busiestLodgeLunches / busiestLodgePeak / busiestLodgeMin, SkiDayTotals.lunches
 
         /// <summary>The `contract` value the UI reads as "C# absent" (bindings.ts CONTRACT_ABSENT). Pushed after the one-shot "!!!"
         /// until the next load: the UI then shows its "not connected" notice instead of launchers that do nothing.</summary>

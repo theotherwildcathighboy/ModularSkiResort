@@ -70,8 +70,10 @@ namespace SkiResortMod.Systems
         public const int LightMainMaxRows = 642, LightBackMaxRows = 322, RasterMaxRows = RasterMaxCells + 2;
         /// <summary>Overlay line kinds and point flags (OvLines records; bindings.ts TrailMapPanoLine).</summary>
         public const int LineTrail = 0, LineLift = 1, FlagVisible = 1, FlagOpen = 2;
-        /// <summary>Spot kinds (OvSpots records; bindings.ts): the summit, the base.</summary>
-        public const int SpotSummit = 0, SpotBase = 1;
+        /// <summary>Spot kinds (OvSpots records; bindings.ts): the summit, the base; T353a: a secondary peak (height only), the lowest trail point (height only).</summary>
+        public const int SpotSummit = 0, SpotBase = 1, SpotPeak = 2, SpotLow = 3;
+        /// <summary>The poster keeps this many string slots for secondary peaks (their height texts follow the summit and base texts).</summary>
+        public const int PeakSlots = 2;
         /// <summary>A trail's spine is sampled every OverlayStepM (m), at most OverlayMaxPts points per trail (longer trails step wider).</summary>
         public const float OverlayStepM = 15f;
         public const int OverlayMaxPts = 120;
@@ -705,6 +707,9 @@ namespace SkiResortMod.Systems
         /// points with these values, and a missing one draws no spot.</summary>
         public int AreaGiven;
         public float4 AreaSummit, AreaBase;
+        /// <summary>T353a: the lowest trail point (a quiet height only, set when it lies 100 ft or more below the base) and up to two secondary
+        /// peaks (x, z, meters; w = 1 when there is one).</summary>
+        public float4 AreaLow, AreaPeakA, AreaPeakB;
         public PanoGrid LMain, LBack;
         public int HasLMain, HasLBack;
         public int Samples, TreesDrawn, TreesSkipped, FgTrees, Items, SynthRidge;
@@ -3143,6 +3148,23 @@ namespace SkiResortMod.Systems
                 {
                     float3 sb = PanoramaRules.Project(ref FTab, ref CTab, v, st.AreaBase.x, st.AreaBase.y, F.Height(st.AreaBase.x, st.AreaBase.y));
                     AddSpot(v, PanoramaPasses.SpotBase, sb, st.AreaBase.z, PointVisible(v, sb));
+                }
+                // T353a: the lowest trail point's quiet height (only when it lies 100 ft or more below the base) and up to two secondary peaks;
+                // a hidden one is written with the visible flag off (the poster and the panel skip it)
+                if (st.AreaPeakA.w > 0f)
+                {
+                    float3 sp = PanoramaRules.Project(ref FTab, ref CTab, v, st.AreaPeakA.x, st.AreaPeakA.y, F.Height(st.AreaPeakA.x, st.AreaPeakA.y));
+                    AddSpot(v, PanoramaPasses.SpotPeak, sp, st.AreaPeakA.z, PointVisible(v, sp));
+                }
+                if (st.AreaPeakB.w > 0f)
+                {
+                    float3 sp = PanoramaRules.Project(ref FTab, ref CTab, v, st.AreaPeakB.x, st.AreaPeakB.y, F.Height(st.AreaPeakB.x, st.AreaPeakB.y));
+                    AddSpot(v, PanoramaPasses.SpotPeak, sp, st.AreaPeakB.z, PointVisible(v, sp));
+                }
+                if (st.AreaLow.w > 0f)
+                {
+                    float3 sl = PanoramaRules.Project(ref FTab, ref CTab, v, st.AreaLow.x, st.AreaLow.y, F.Height(st.AreaLow.x, st.AreaLow.y));
+                    AddSpot(v, PanoramaPasses.SpotLow, sl, st.AreaLow.z, PointVisible(v, sl));
                 }
                 return;
             }

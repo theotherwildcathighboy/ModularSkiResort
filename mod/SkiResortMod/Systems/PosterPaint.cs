@@ -42,6 +42,10 @@ namespace SkiResortMod.Systems
         public int Labels;
         /// <summary>The first string slot of the trail names (by overlay trail index), of the lift names, the summit and base texts.</summary>
         public int TrailSlot, LiftSlot, SummitSlot, BaseSlot;
+        /// <summary>T353a: the first of PanoramaPasses.PeakSlots height texts of the secondary peaks, and the lowest point's height text.</summary>
+        public int PeakSlot, LowSlot;
+        /// <summary>T353a: the spot being placed keeps its own station clear of its label: discs whose center lies within m_ExR of (m_ExX, m_ExY) do not block (m_ExR 0 = none).</summary>
+        private float m_ExX, m_ExY, m_ExR;
         public PosterRules.Lettering L;
 
         private PosterFaces m_Faces;
@@ -239,6 +243,8 @@ namespace SkiResortMod.Systems
                 return false;
             for (int k = 0; k + 2 < Discs.Count; k += 3)
             {
+                if (m_ExR > 0f && math.distancesq(new float2(Discs.Get(k), Discs.Get(k + 1)), new float2(m_ExX, m_ExY)) < m_ExR * m_ExR)
+                    continue;
                 float dx = Discs.Get(k) - x, dy = Discs.Get(k + 1) - y, rr = Discs.Get(k + 2) + r;
                 if (dx * dx + dy * dy < rr * rr)
                     return false;
@@ -342,6 +348,7 @@ namespace SkiResortMod.Systems
         {
             if (clean && BoxOnLift(cx, cy, w, h, angle)) return false;
             if (kind == KindTrail && !TrailsClear(index, cx, cy, w, h, angle, split, anchorX >= 0f, markRight)) return false;
+            if (kind == KindSpot && SpotOverTrail(cx, cy, w, h)) return false;   // T353a: an elevation never covers another trail's line (PT-18)
             float r = h * 0.5f, span = math.max(0f, w - h);
             int n = math.max(1, (int)math.ceil(span / r) + 1);
             float a = math.radians(angle);
@@ -768,6 +775,9 @@ namespace SkiResortMod.Systems
                         LiftSegs.Add(b.y);
                     }
             }
+            // T353a: the elevations come first (the summit above its peak, the base below, the secondary peaks, the lowest point), so no name
+            // takes their room; every name placed after them keeps off them
+            PlaceSpots();
             // lift names (clean spots first: off every other lift line)
             for (int at = 0; at + 2 < Lines.Count; at += 3 + 3 * (int)Lines.Get(at + 2))
             {
@@ -811,40 +821,92 @@ namespace SkiResortMod.Systems
                 if (!TrailName(at, index, true) && !TrailNameWrapped(at, index) && !TrailCallout(at, index, true) && !TrailName(at, index, false))
                     TrailCallout(at, index, false);
             }
-            // the elevations: the summit's above its point, the base's below, then the other side, right, left and the corners, nearer
-            // first; off the lift lines first (three rings clean, then two rings anywhere). A point at a lift end draws its mark inside the label (split 1), so the station stays clear.
-            for (int i = 0; i + 4 < Spots.Count; i += 5)
-            {
-                if (Spots.Get(i + 4) < 0.5f)
-                    continue;
-                int kind = (int)Spots.Get(i);
-                int slot = kind == 0 ? SummitSlot : BaseSlot;
-                if (Count(slot) == 0)
-                    continue;
-                float x = Spots.Get(i + 1) * W / TrailMapRules.MapUnits, y = Spots.Get(i + 2) * PaintH / TrailMapRules.MapUnits;
-                int inline_ = AtLiftEnd(x, y) ? 1 : 0;
-                float tw = Width(slot, PosterText.WeightBold, L.SpotPx, 0f);
-                float w = tw + 2f * L.PadPx + inline_ * (SpotMarkPx * 2f + L.GapPx), h = L.SpotPx * 1.2f + L.PadPx;
-                bool done = false;
-                for (int pass = 0; pass < 2 && !done; pass++)
-                    for (int ring = 1; ring <= (pass == 0 ? 3 : 2) && !done; ring++)
-                    {
-                        float gapY = ring * (h * 0.5f + L.SpotPx * 0.55f), gapX = ring * (w * 0.5f + L.SpotPx * 0.7f);
-                        float first = kind == 0 ? -gapY : gapY;
-                        for (int c = 0; c < 8 && !done; c++)
-                        {
-                            float dx = c == 2 ? gapX : c == 3 ? -gapX : c >= 4 ? (c % 2 == 0 ? gapX : -gapX) : 0f;
-                            float dy = c == 0 ? first : c == 1 ? -first : c < 4 ? 0f : (c < 6 ? first : -first);
-                            done = TryPut(KindSpot, kind, x + dx, y + dy, w, h, 0f, tw, pass == 0, inline_);
-                        }
-                    }
-            }
             int placedNames = 0;
             for (int k = 0; k + PlacedStride - 1 < Placed.Count; k += PlacedStride)
                 if ((int)Placed.Get(k) != KindSpot)
                     placedNames++;
             Out.Set(0, placedNames);
             Out.Set(1, math.max(0, named - placedNames));
+        }
+
+        /// <summary>The string slot of a placed elevation (Placed index = kind x 16 + the peak's ordinal).</summary>
+        private int SpotSlotOf(int code)
+        {
+            int kind = code >> 4, sub = code & 15;
+            return kind == PanoramaPasses.SpotSummit ? SummitSlot : kind == PanoramaPasses.SpotBase ? BaseSlot : kind == PanoramaPasses.SpotPeak ? PeakSlot + sub : LowSlot;
+        }
+
+        /// <summary>T353a: does a box (axis aligned) cross another trail's painted line (both ends visible and open)? An elevation never covers one (PT-18).</summary>
+        private bool SpotOverTrail(float cx, float cy, float w, float h)
+        {
+            const int Shown = PanoramaPasses.FlagVisible | PanoramaPasses.FlagOpen;
+            float2 c = new float2(cx, cy);
+            for (int at = 0; at + 2 < Lines.Count; at += 3 + 3 * (int)Lines.Get(at + 2))
+            {
+                if ((int)Lines.Get(at) != PanoramaPasses.LineTrail)
+                    continue;
+                int n = (int)Lines.Get(at + 2);
+                for (int i = 0; i + 1 < n; i++)
+                    if ((LineFlags(at, i) & Shown) == Shown && (LineFlags(at, i + 1) & Shown) == Shown
+                        && SegmentInBox(LinePt(at, i) - c, LinePt(at, i + 1) - c, w * 0.5f, h * 0.5f))
+                        return true;
+            }
+            return false;
+        }
+
+        /// <summary>T353a (T353-DESIGN 4.2): the elevations, placed before every name. The summit and the secondary peaks take an above-only
+        /// fan (straight above the point, then a quarter and a half label width to either side, rings 1-4), the base and the lowest point the same
+        /// fan below. The point's own station never blocks its label (its mark stays inside the label, split bit 1); a label two rings or more
+        /// away gets a thin tick to the point. Only when every fan spot fails, the older ring order (the other side, right, left, the corners)
+        /// is the last resort. No elevation label covers another trail's line.</summary>
+        private void PlaceSpots()
+        {
+            int peaks = 0;
+            for (int i = 0; i + 4 < Spots.Count; i += 5)
+            {
+                if (Spots.Get(i + 4) < 0.5f)
+                    continue;
+                int kind = (int)Spots.Get(i);
+                int code = kind * 16 + (kind == PanoramaPasses.SpotPeak ? math.min(peaks++, PanoramaPasses.PeakSlots - 1) : 0);
+                int slot = SpotSlotOf(code);
+                if (Count(slot) == 0)
+                    continue;
+                float x = Spots.Get(i + 1) * W / TrailMapRules.MapUnits, y = Spots.Get(i + 2) * PaintH / TrailMapRules.MapUnits;
+                int inline_ = AtLiftEnd(x, y) ? 1 : 0;
+                float tw = Width(slot, PosterText.WeightBold, L.SpotPx, 0f);
+                float w = tw + 2f * L.PadPx + inline_ * (SpotMarkPx * 2f + L.GapPx), h = L.SpotPx * 1.2f + L.PadPx;
+                bool above = kind == PanoramaPasses.SpotSummit || kind == PanoramaPasses.SpotPeak;
+                m_ExX = x;
+                m_ExY = y;
+                m_ExR = L.NamePx * StationShare + SpotMarkPx;
+                bool done = false;
+                // the fan: clean (off the lift lines) over four rings, then anywhere over two
+                for (int pass = 0; pass < 2 && !done; pass++)
+                    for (int ring = 1; ring <= (pass == 0 ? 4 : 2) && !done; ring++)
+                    {
+                        float gapY = ring * (h * 0.5f + L.SpotPx * 0.7f) * (above ? -1f : 1f);
+                        for (int c = 0; c < 5 && !done; c++)
+                        {
+                            float dx = c == 0 ? 0f : (c % 2 == 1 ? -1f : 1f) * (c <= 2 ? 0.25f : 0.5f) * w;
+                            done = TryPut(KindSpot, code, x + dx, y + gapY, w, h, 0f, tw, pass == 0, inline_ | (ring << 1), ring >= 2 ? x : -1f, ring >= 2 ? y : -1f);
+                        }
+                    }
+                m_ExR = 0f;
+                // the last resort: today's ring order (the other side, right, left, the corners), nearer first
+                for (int pass = 0; pass < 2 && !done; pass++)
+                    for (int ring = 1; ring <= (pass == 0 ? 3 : 2) && !done; ring++)
+                    {
+                        float gapY = ring * (h * 0.5f + L.SpotPx * 0.55f), gapX = ring * (w * 0.5f + L.SpotPx * 0.7f);
+                        float first = above ? -gapY : gapY;
+                        for (int c = 0; c < 8 && !done; c++)
+                        {
+                            float dx = c == 2 ? gapX : c == 3 ? -gapX : c >= 4 ? (c % 2 == 0 ? gapX : -gapX) : 0f;
+                            float dy = c == 0 ? first : c == 1 ? -first : c < 4 ? 0f : (c < 6 ? first : -first);
+                            done = TryPut(KindSpot, code, x + dx, y + dy, w, h, 0f, tw, pass == 0, inline_ | (ring << 1), ring >= 2 ? x : -1f, ring >= 2 ? y : -1f);
+                        }
+                    }
+            }
+            m_ExR = 0f;
         }
 
         private bool AnyVisible(int at)
@@ -910,8 +972,11 @@ namespace SkiResortMod.Systems
                 }
                 else
                 {
-                    int slot = index == 0 ? SummitSlot : BaseSlot;
-                    if (split > 0)
+                    int slot = SpotSlotOf(index), spotKind = index >> 4;
+                    float tkx = Placed.Get(k + 9), tky = Placed.Get(k + 10);
+                    if (tkx >= 0f)   // T353a: a label two rings or more from its point: a thin tick to the point
+                        DrawLeader(new float2(tkx, tky), new float2(math.clamp(tkx, c.x - w * 0.5f, c.x + w * 0.5f), math.clamp(tky, c.y - h * 0.5f, c.y + h * 0.5f)));
+                    if ((split & 1) != 0)
                     {
                         // the mark inside the label, before the text (the point itself is a lift end: its station mark stays clear);
                         // a white disc under the mark as the halo
@@ -921,7 +986,7 @@ namespace SkiResortMod.Systems
                         PosterText.AddDisc(ref Segs, mc, SpotMarkPx + L.HaloPx);
                         FillShapeAlpha(mc.x - SpotMarkPx - L.HaloPx, mc.y - SpotMarkPx - L.HaloPx, mc.x + SpotMarkPx + L.HaloPx, mc.y + SpotMarkPx + L.HaloPx,
                             WhiteColor, PosterRules.HaloAlpha);
-                        SpotMark(index, mc);
+                        SpotMark(spotKind, mc);
                         DrawString(slot, PosterText.WeightBold, L.SpotPx, 0f, c + new float2(-w * 0.5f + L.PadPx + lead + tw * 0.5f, 0f), 0f, InkColor, L.HaloPx,
                             PosterRules.HaloAlpha);
                         continue;
@@ -948,8 +1013,19 @@ namespace SkiResortMod.Systems
         {
             float s = SpotMarkPx, x = p.x, y = p.y;
             Segs.Clear();
-            if (kind == 0)
+            if (kind == PanoramaPasses.SpotSummit)
                 PosterText.AddPoly(ref Segs, new float2(x, y - s), new float2(x + s * 0.9f, y + s * 0.6f), new float2(x - s * 0.9f, y + s * 0.6f), new float2(x, y - s));
+            else if (kind == PanoramaPasses.SpotPeak)
+            {
+                // T353a: a secondary peak is an open triangle (the outline of the summit's)
+                float2 a = new float2(x, y - s), b = new float2(x + s * 0.9f, y + s * 0.6f), c = new float2(x - s * 0.9f, y + s * 0.6f);
+                float hw = math.max(0.8f, s * 0.2f);
+                PosterText.AddStroke(ref Segs, a, b, hw);
+                PosterText.AddStroke(ref Segs, b, c, hw);
+                PosterText.AddStroke(ref Segs, c, a, hw);
+            }
+            else if (kind == PanoramaPasses.SpotLow)
+                PosterText.AddDisc(ref Segs, new float2(x, y), s * 0.4f);   // T353a: the lowest point's quiet dot
             else
                 PosterText.AddDisc(ref Segs, new float2(x, y), s * 0.55f);
             FillShapeAlpha(x - s - 2f, y - s - 2f, x + s + 2f, y + s + 2f, InkColor, 1f);

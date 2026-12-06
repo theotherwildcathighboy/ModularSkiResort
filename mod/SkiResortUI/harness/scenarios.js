@@ -420,7 +420,7 @@
   const skiDay = { ready: true, areas: [dayAsh, dayEmpty(SIGN2)] };
   const residentSkiers = { known: true, seasonKnown: true, rows: 5120, onSkis: 3870, skiedThisSeason: 2140, lessonThisSeason: 310, movedUp: 655, grewUp: 412,
     advancedPlus: 905, localAdvanced: 88 };
-  const base = { hubOpen: false, contract: 82, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
+  const base = { hubOpen: false, contract: 83, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
     resorts: [], resortLive: [], selectedResort: NULL, runs: [], runLive: [], lifts: [], problems: [], city, pisteMap: true, follow: 0, history: [],
     liftLine: { available: true, active: false, state: "PickBase" }, quickRuns, catTrackDeleteMode: false, catTrackSkiWay: false, lodgeParking, lodgeSeats,
     runReplaced: { seq: 0, from: { index: 0, version: 0 }, to: { index: 0, version: 0 } },
@@ -873,7 +873,7 @@
   window.SkiPanoramaView = () => {
     const p = (window.SkiPanorama || {}).ashflat || { panoLines: [], panoSpots: [] };
     return { pano: "/harness/panorama-ashflat.png", panoState: 2, panoAzDeg: p.azDeg || 0, panoLines: p.panoLines,
-      panoSpots: p.panoSpots.map((s) => Object.assign({}, s, { m: s.kind === 0 ? AREA_SUMMIT_M : AREA_BASE_M })) };
+      panoSpots: p.panoSpots.map((s) => Object.assign({}, s, { m: s.kind === 0 ? AREA_SUMMIT_M : s.kind === 1 ? AREA_BASE_M : s.m })) };   // T353a: a peak and the lowest point keep the build's own height
   };
   const trailMapPano = Object.assign({}, trailMapOpen, { view: 1 }, window.SkiPanoramaView());
   window.SkiScenarios["Trail map open, panorama, Ash Flat (runs, lifts, problems)"] = Object.assign({}, base, { hubOpen: true, resorts,

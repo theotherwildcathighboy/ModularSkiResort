@@ -33,6 +33,8 @@
     <Compile Include="LineGate.cs" />
     <!-- T352c: PB-ink (the line's color follows the mark's grading scheme) and PB-water (the lake and river fixtures) -->
     <Compile Include="InkGate.cs" />
+    <!-- T353a: PB-base / PB-summit / PB-peak / PB-low (the base area, the summit label above its peak, the quiet marks) -->
+    <Compile Include="BaseGate.cs" />
     <Compile Include="WaterGate.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\DisplayUnits.cs" Link="DisplayUnits.cs" />
     <!-- r9: the painting's stages in the job chain's order (the export threads run them; PT-14) -->

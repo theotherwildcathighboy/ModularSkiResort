@@ -55,7 +55,7 @@ import { BandMarker, LocText, Num, Tip, TipLines, cx, numArg } from "./parts";
 import { ToggleAct } from "./QuickRunsControls";
 import { currentResort, liftsOf, resortEntries, runsOf } from "./resortData";
 import {
-  MAP_COLOR, MARK_KEEP_U, PANO_BASE_CHARS, PANO_REM_PER_U, PANO_SUMMIT_CHARS, RELIEF_LOAD_MS, compassTurn, exportNote, MAP_SIDE_REM, frameFacts, LEGEND_EU_MARK_EXTRA_REM, legendRows, mapFrame, mapSideRem, mapStackParts, mapStatCols, mapSideBySide, mapSbsParts, mapSbsPlace, mapStackHeightCss, mapInitialX, MAP_PANEL_TOP, MAP_PANEL_REM, MAP_PANEL_SBS_REM, xsFontRem, MAP_COL_INNER_REM, MAP_COL_STAT_COLS, panoCompassZone, panoLabels, dashPattern,
+  MAP_COLOR, MARK_KEEP_U, PANO_BASE_CHARS, PANO_PEAK_CHARS, PANO_REM_PER_U, PANO_SUMMIT_CHARS, SPOT_FIRST_PRIO, SPOT_FAN_SPOTS, RELIEF_LOAD_MS, compassTurn, exportNote, MAP_SIDE_REM, frameFacts, LEGEND_EU_MARK_EXTRA_REM, legendRows, mapFrame, mapSideRem, mapStackParts, mapStatCols, mapSideBySide, mapSbsParts, mapSbsPlace, mapStackHeightCss, mapInitialX, MAP_PANEL_TOP, MAP_PANEL_REM, MAP_PANEL_SBS_REM, xsFontRem, MAP_COL_INNER_REM, MAP_COL_STAT_COLS, panoCompassZone, panoLabels, dashPattern,
   dashes, hollowWidths,
   isSpine, labelAnchor, labelLeadSpots, labelPriority, labelSpots, labelWidthU,
   loopLabelSpots, mapColorKey, placeLabels, pointsAttr, polyLength, reliefHas, reliefRect, reliefShown, SPOT_CHARS, labelLineU, scaleBar, shadeBase, shadeFill,
@@ -467,10 +467,12 @@ export function TrailMapPanel(): JSX.Element | null {
         return { x, y, chars: l.name.length, prio: labelPriority("lift", polyLength(line)), alt: labelSpots(line, [0.5, 0.3, 0.7], w, lineU),
           lead: labelLeadSpots(line, [0.5, 0.3, 0.7], w, lineU), mark: false, line: map.trails.length + j };
       }),
-      // spot heights last (prio below every name): right of the point, then left, above, below
+      // spot heights: T353a (calls 1 and 10) the summit and the secondary peaks above their point, the base below it, all placed BEFORE every name
+      // (an above or below fan first, the old order after); the lowest point's quiet height last (right of it first)
       ...spots.map((p) => {
-        const [first, ...alt] = spotSpots(p.x, p.y, labelWidthU(SPOT_CHARS, false, fs), lineU);
-        return { x: first[0], y: first[1], chars: SPOT_CHARS, prio: -1, alt, mark: false };
+        const side = p.kind === TRAIL_MAP_SPOT.Summit || p.kind === TRAIL_MAP_SPOT.LiftTop ? "above" : p.kind === TRAIL_MAP_SPOT.Base ? "below" : "right";
+        const [first, ...alt] = spotSpots(p.x, p.y, labelWidthU(SPOT_CHARS, false, fs), lineU, 14, side);
+        return { x: first[0], y: first[1], chars: SPOT_CHARS, prio: side === "right" ? -1 : SPOT_FIRST_PRIO, alt, mark: false, max: side === "right" ? undefined : SPOT_FAN_SPOTS };
       }),
     ];
     const reserved: MapRect[] = [NORTH_ZONE];
@@ -497,7 +499,7 @@ export function TrailMapPanel(): JSX.Element | null {
   // the elevation text's width estimate: "Summit 2,345 m" and "Base 1,400 ft" in characters (a placeholder entry fills only in <LocText>)
   const summitChars = PANO_SUMMIT_CHARS, baseChars = PANO_BASE_CHARS;
   const panoPlaced = useMemo(() => (panoOn
-    ? panoLabels(panoLines, panoSpots.map((p) => ({ kind: p.kind, x: p.x, y: p.y, visible: p.visible, chars: p.kind === TRAIL_MAP_PANO_SPOT.Summit ? summitChars : baseChars })),
+    ? panoLabels(panoLines, panoSpots.map((p) => ({ kind: p.kind, x: p.x, y: p.y, visible: p.visible, chars: p.kind === TRAIL_MAP_PANO_SPOT.Summit ? summitChars : p.kind === TRAIL_MAP_PANO_SPOT.Base ? baseChars : PANO_PEAK_CHARS })),
       [panoCompassZone()])
     : []), [panoOn, panoLines, panoSpots, summitChars, baseChars]);
   // the named lines with a visible point that found no free spot (a line wholly out of view has nothing to name)
@@ -638,7 +640,9 @@ export function TrailMapPanel(): JSX.Element | null {
                   <div className={styles.panoSpot}>
                     {p.kind === TRAIL_MAP_PANO_SPOT.Summit
                       ? <LocText entry={HUB_FMT.mapPanoSummit} args={{ M: numArg(ff.summitM >= 0 ? ff.summitM : p.m, Unit.Height) }} />
-                      : <LocText entry={HUB_FMT.mapPanoBase} args={{ M: numArg(ff.baseM >= 0 ? ff.baseM : p.m, Unit.Height) }} />}
+                      : p.kind === TRAIL_MAP_PANO_SPOT.Base
+                        ? <LocText entry={HUB_FMT.mapPanoBase} args={{ M: numArg(ff.baseM >= 0 ? ff.baseM : p.m, Unit.Height) }} />
+                        : <Num value={p.m} unit={Unit.Height} />}
                   </div>
                 </div>
               );

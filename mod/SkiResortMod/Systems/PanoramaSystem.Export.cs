@@ -608,14 +608,24 @@ namespace SkiResortMod.Systems
             strings.AddRange(m_XInput.LiftNames);
             float summitM = float.NaN, baseM = float.NaN;
             float[] spots = x.Spots;
+            var peakTexts = new List<string>();
+            string lowText = "";
             for (int i = 0; i + 4 < spots.Length; i += 5)
                 if (spots[i + 4] > 0.5f)
                 {
-                    if ((int)spots[i] == 0) summitM = spots[i + 3];
-                    else baseM = spots[i + 3];
+                    int sk = (int)spots[i];
+                    if (sk == PanoramaPasses.SpotSummit) summitM = spots[i + 3];
+                    else if (sk == PanoramaPasses.SpotBase) baseM = spots[i + 3];
+                    else if (sk == PanoramaPasses.SpotPeak && peakTexts.Count < PanoramaPasses.PeakSlots && o.HeightText != null) peakTexts.Add(o.HeightText(spots[i + 3]));
+                    else if (sk == PanoramaPasses.SpotLow && o.HeightText != null) lowText = o.HeightText(spots[i + 3]);
                 }
             int summitSlot = PosterRules.AddString(strings, !float.IsNaN(summitM) && o.SummitText != null ? o.SummitText(summitM) : "");
             int baseSlot = PosterRules.AddString(strings, !float.IsNaN(baseM) && o.BaseText != null ? o.BaseText(baseM) : "");
+            // T353a: a secondary peak and the lowest point read as their height alone, no word
+            int peakSlot = strings.Count;
+            for (int i = 0; i < PanoramaPasses.PeakSlots; i++)
+                PosterRules.AddString(strings, i < peakTexts.Count ? peakTexts[i] : "");
+            int lowSlot = PosterRules.AddString(strings, lowText);
             var cmd = new List<float>();
             var reserved = new List<float>();
             PosterRules.Lettering lt = PosterRules.LetteringOf(paintH);
@@ -637,7 +647,6 @@ namespace SkiResortMod.Systems
                 {
                     o.Facts.StatValue[0] = o.HeightText(summitM);
                     o.Facts.StatValue[1] = o.HeightText(baseM);
-                    o.Facts.StatValue[2] = o.HeightText(summitM - baseM);
                 }
                 // T352e: the title cartouche in the free sky corner (the band carries the title when none is free), then the band and the
                 // neatline over the whole sheet
@@ -689,6 +698,8 @@ namespace SkiResortMod.Systems
             x.Letter.LiftSlot = liftSlot;
             x.Letter.SummitSlot = summitSlot;
             x.Letter.BaseSlot = baseSlot;
+            x.Letter.PeakSlot = peakSlot;
+            x.Letter.LowSlot = lowSlot;
             x.Letter.L = lt;
             x.Paper = TrailMapRules.PackRgba(PosterRules.Paper);
             x.Fonts = needFonts ? 1 : 0;

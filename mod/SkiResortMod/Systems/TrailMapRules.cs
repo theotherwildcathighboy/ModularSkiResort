@@ -521,12 +521,12 @@ namespace SkiResortMod.Systems
         /// <summary>The spot heights to show, from candidates in priority order (the caller's: summit, base, lift tops highest first), each
         /// (map x, map y): the first SpotCap that lie at least SpotApartU from every one kept, as indices into <paramref name="keep"/>
         /// (cleared first, ascending).</summary>
-        public static void PickSpots(IReadOnlyList<int2> spots, List<int> keep)
+        public static void PickSpots(IReadOnlyList<int2> spots, List<int> keep, int cap = SpotCap)
         {
             keep.Clear();
             if (spots == null)
                 return;
-            for (int i = 0; i < spots.Count && keep.Count < SpotCap; i++)
+            for (int i = 0; i < spots.Count && keep.Count < cap; i++)
             {
                 bool clear = true;
                 for (int k = 0; k < keep.Count && clear; k++)
@@ -534,6 +534,132 @@ namespace SkiResortMod.Systems
                 if (clear)
                     keep.Add(i);
             }
+        }
+
+        // ---- T353a: the base area, the lowest-point mark and the secondary peaks ------------------------------------------------------
+
+        /// <summary>T353a: lift bottoms within this distance (m, single linkage) of each other make one base cluster; a road lodge or the Welcome
+        /// Sign counts for a cluster when it lies within this of one of its bottoms.</summary>
+        public const float BaseClusterM = 250f;
+
+        /// <summary>T353a: the lowest trail point gets its own quiet height mark when it lies at least this far (m; 100 ft) below the base.</summary>
+        public const float LowMarkM = 30.48f;
+
+        /// <summary>T353a: lift tops within PeakClusterM (m) of each other are one peak; a peak counts when it is at least PeakApartM from the
+        /// summit and its height is at least base + PeakMinShare of the summit's height over the base; at most PeakMax are shown.</summary>
+        public const float PeakClusterM = 300f, PeakApartM = 400f, PeakMinShare = 0.6f;
+        public const int PeakMax = 2;
+
+        /// <summary>Spot heights the Plan shows at most since T353a: the summit, the base, the lowest-point mark and the secondary peaks.</summary>
+        public const int SpotCapPlan = 5;
+
+        /// <summary>T353a (T353-DESIGN 1.3): the base area, the cluster where most lifts start. Candidates are the lift bottoms
+        /// (<paramref name="bottoms"/> / <paramref name="bottomM"/>), linked at BaseClusterM (single linkage). A cluster scores 2 per lift bottom,
+        /// +1 per entry of <paramref name="lodges"/> (the road lodges) and +1 for the Welcome Sign (<paramref name="sign"/>, when
+        /// <paramref name="hasSign"/>) within BaseClusterM of one of its bottoms. The highest score wins, ties go to the lower cluster (its lowest
+        /// bottom). The result is that cluster's lowest lift bottom: its index (-1 when there is no lift), with <paramref name="members"/>
+        /// (cleared first) holding every bottom of the winning cluster and <paramref name="score"/> its score.</summary>
+        public static int BaseArea(IReadOnlyList<float2> bottoms, IReadOnlyList<float> bottomM, IReadOnlyList<float2> lodges, bool hasSign, float2 sign,
+            List<int> members, out int score)
+        {
+            members.Clear();
+            score = 0;
+            int n = bottoms?.Count ?? 0;
+            if (n == 0 || bottomM == null || bottomM.Count < n)
+                return -1;
+            int[] label = Link(bottoms, n, BaseClusterM);
+            int best = -1, bestScore = -1, bestAnchor = -1;
+            for (int c = 0; c < n; c++)
+            {
+                int anchor = -1, count = 0;
+                for (int i = 0; i < n; i++)
+                {
+                    if (label[i] != c)
+                        continue;
+                    count++;
+                    if (anchor < 0 || bottomM[i] < bottomM[anchor])
+                        anchor = i;
+                }
+                if (count == 0)
+                    continue;
+                int sc = 2 * count;
+                if (lodges != null)
+                    for (int l = 0; l < lodges.Count; l++)
+                        if (NearCluster(lodges[l], bottoms, label, c))
+                            sc++;
+                if (hasSign && NearCluster(sign, bottoms, label, c))
+                    sc++;
+                if (sc > bestScore || (sc == bestScore && bottomM[anchor] < bottomM[bestAnchor]))
+                {
+                    best = c;
+                    bestScore = sc;
+                    bestAnchor = anchor;
+                }
+            }
+            for (int i = 0; i < n; i++)
+                if (label[i] == best)
+                    members.Add(i);
+            score = bestScore;
+            return bestAnchor;
+        }
+
+        /// <summary>Single-linkage labels: each point's label is the lowest index of its cluster (points within <paramref name="linkM"/> link).</summary>
+        private static int[] Link(IReadOnlyList<float2> pts, int n, float linkM)
+        {
+            var label = new int[n];
+            for (int i = 0; i < n; i++)
+                label[i] = i;
+            for (int i = 0; i < n; i++)
+                for (int j = i + 1; j < n; j++)
+                    if (label[i] != label[j] && math.distance(pts[i], pts[j]) <= linkM)
+                    {
+                        int keep = math.min(label[i], label[j]), drop = math.max(label[i], label[j]);
+                        for (int k = 0; k < n; k++)
+                            if (label[k] == drop)
+                                label[k] = keep;
+                    }
+            return label;
+        }
+
+        private static bool NearCluster(float2 p, IReadOnlyList<float2> pts, int[] label, int cluster)
+        {
+            for (int i = 0; i < label.Length; i++)
+                if (label[i] == cluster && math.distance(p, pts[i]) <= BaseClusterM)
+                    return true;
+            return false;
+        }
+
+        /// <summary>T353a (T353-DESIGN 1.3, call 2): does the lowest trail point get its own quiet height mark? Only when it lies LowMarkM or more
+        /// below the base (the hub's Vertical stays summit to lowest trail point).</summary>
+        public static bool ShowLowMark(float lowM, float baseM) =>
+            !float.IsNaN(lowM) && !float.IsNaN(baseM) && baseM - lowM >= LowMarkM;
+
+        /// <summary>T353a (T353-DESIGN 4.2, call 10): the secondary peaks. Lift tops (<paramref name="tops"/> / <paramref name="topM"/>) are linked
+        /// at PeakClusterM; each cluster is its highest top. A peak is kept when it lies at least PeakApartM from the summit point and stands at
+        /// least baseM + PeakMinShare x (summitM - baseM). At most PeakMax, highest first (ties: lower index); <paramref name="keep"/> (cleared
+        /// first) holds the top indices.</summary>
+        public static void SecondaryPeaks(IReadOnlyList<float2> tops, IReadOnlyList<float> topM, float2 summitAt, float summitM, float baseM, List<int> keep)
+        {
+            keep.Clear();
+            int n = tops?.Count ?? 0;
+            if (n == 0 || topM == null || topM.Count < n || float.IsNaN(summitM) || float.IsNaN(baseM) || !math.all(math.isfinite(summitAt)))
+                return;
+            int[] label = Link(tops, n, PeakClusterM);
+            float need = baseM + PeakMinShare * (summitM - baseM);
+            var cands = new List<int>();
+            for (int c = 0; c < n; c++)
+            {
+                int top = -1;
+                for (int i = 0; i < n; i++)
+                    if (label[i] == c && (top < 0 || topM[i] > topM[top]))
+                        top = i;
+                if (top < 0 || topM[top] < need || math.distance(tops[top], summitAt) < PeakApartM)
+                    continue;
+                cands.Add(top);
+            }
+            cands.Sort((a, b) => topM[b].CompareTo(topM[a]) != 0 ? topM[b].CompareTo(topM[a]) : a.CompareTo(b));
+            for (int i = 0; i < cands.Count && keep.Count < PeakMax; i++)
+                keep.Add(cands[i]);
         }
 
         /// <summary>The runs of consecutive segments that carry <paramref name="bit"/>, as (first, last + 1) segment index pairs into
