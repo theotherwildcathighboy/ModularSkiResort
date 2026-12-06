@@ -71,7 +71,7 @@ export type ProblemVariant =
   | "signNoRoad" | "lodgeNoRoad"
   | "skiDaysCannotReach" | "skiDaysNoGuestsNear" | "noParkingNearLodge" | "lodgeNotSlopeside"
   | "mixedLiftTypes" | "summitLodgeNotLiftServed" | "schoolNoGreenRun" | "schoolsNotLinked"
-  | "depotNoHillLodge" | "depotNoRoad" | "liftBend" | "liftTrainLimit" | "liftLowSpan";
+  | "depotNoHillLodge" | "depotNoRoad" | "liftBend" | "liftTrainLimit" | "liftLowSpan" | "hazardClosed" | "hazardDebris";
 
 export function problemVariant(p: ProblemRow): ProblemVariant | null {
   switch (p.code) {
@@ -109,6 +109,8 @@ export function problemVariant(p: ProblemRow): ProblemVariant | null {
     case PROBLEM.LiftBend: return "liftBend";
     case PROBLEM.LiftTrainLimit: return "liftTrainLimit";
     case PROBLEM.LiftLowSpan: return "liftLowSpan";
+    case PROBLEM.HazardClosed: return "hazardClosed";   // 1.1 T354c (contract 88)
+    case PROBLEM.HazardDebris: return "hazardDebris";
     default: return null;
   }
 }
@@ -176,7 +178,7 @@ export function problemClick(p: ProblemRow): ProblemClick {
       return "lift";
     case PROBLEM.NoLift: return "liftsView";
     case PROBLEM.NoRuns: case PROBLEM.RunsUnserved: case PROBLEM.RunsUnrateable: case PROBLEM.RunsRating:
-    case PROBLEM.RunsFlat:
+    case PROBLEM.RunsFlat: case PROBLEM.HazardClosed: case PROBLEM.HazardDebris:
       return "runsView";
     default: return null;
   }
@@ -1416,6 +1418,27 @@ export function guestBarParts(value: number, max: number): [number, number] {
 
 /** 1.1 T351b: how far a lift station may be from a lodge for skiers to lunch there (C# SkiLunchRules.LinkM, test-hub-rules T-lunch checks the copy). */
 export const LUNCH_LINK_M = 200;
+
+// ---- 1.1 T354c (contract 88): mountain hazards in the hub ----------------------------------------------------------------------------------
+
+/** How far a patrol hut or HQ reaches to a trail's top (C# PatrolCoverageRules.RadiusM = SkiCatalog.Patrol.RadiusM; test-hub-rules T-haz checks the copy). */
+export const PATROL_RADIUS_M = 1000;
+/** The trail area one patrol hut covers, in hectares (C# PatrolCoverageRules.HutHa). An HQ covers twice as much (HqHa = 24). */
+export const PATROL_HUT_HA = 12;
+
+/** The danger words in C#'s order (AvalancheRules.DangerLevel): the HUB_LOC key names. */
+export const DANGER_WORDS: readonly ("dangerLow" | "dangerModerate" | "dangerConsiderable" | "dangerHigh" | "dangerExtreme")[] =
+  ["dangerLow", "dangerModerate", "dangerConsiderable", "dangerHigh", "dangerExtreme"];
+
+/** The area's danger word index 0..4, or -1 = no Today row (switch off, nothing that can slide, before the first pass). */
+export function dangerShown(l: { hazardsOn: boolean; dangerLevel: number } | null | undefined): number {
+  return l && l.hazardsOn && l.dangerLevel >= 0 && l.dangerLevel < DANGER_WORDS.length ? l.dangerLevel : -1;
+}
+
+/** The Mountain section's coverage row: shown while the switch is on and the system has a share (0..100). -1 = no row. */
+export function patrolShown(l: { hazardsOn: boolean; patrolCoveragePct: number } | null | undefined): number {
+  return l && l.hazardsOn && l.patrolCoveragePct >= 0 ? Math.min(100, l.patrolCoveragePct) : -1;
+}
 
 // ---- 1.1 T345b (contract 80): the Lodge seats fold ---------------------------------------------------------------------------------------
 

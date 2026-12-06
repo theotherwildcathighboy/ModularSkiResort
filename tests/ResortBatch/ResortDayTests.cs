@@ -358,6 +358,24 @@ namespace ResortBatch
               W, "lift hours = SkiDayRules'");
             C(R.PowderMarkAt == SkiDayRules.PowderMarkAt, W, "powder mark = SkiDayRules.PowderMarkAt");
             C(Near(R.FramesPerHour, SkiDayRules.FramesPerHour, 1e-9), W, "frames per hour agree");
+            // 1.1 T354c (contract 88): the hub's hazard facts. Enum values never renumber (bindings.ts SKI_DAY_EVENT / LIFT_CLOSED_WHY).
+            C((int)SkiDayEventKind.PowderRush == 10 && (int)SkiDayEventKind.BuildingsLost == 15 && (int)SkiDayEventKind.StormStop == 16 &&
+              (int)SkiDayEventKind.StormOver == 17, W, "ledger kinds 10..17 keep their numbers");
+            C(default(SkiDayEvent).Count == 0, W, "an event with no number reads Count 0");
+            C(HubRules.LiftClosedWhyOf(false, false, false, false, false) == LiftClosedWhy.None, W, "a lift that takes riders has no reason");
+            C(HubRules.LiftClosedWhyOf(true, true, true, true, true, true) == LiftClosedWhy.Destroyed, W, "a ruin first");
+            C(HubRules.LiftClosedWhyOf(true, true, true, false, true, true) == LiftClosedWhy.Debris, W, "then the slide's debris close");
+            C(HubRules.LiftClosedWhyOf(true, true, true, false, false, true) == LiftClosedWhy.Storm, W, "then a storm hold");
+            C(HubRules.LiftClosedWhyOf(true, true, true, false, false, false) == LiftClosedWhy.Player, W, "then the player's Close");
+            C(HubRules.LiftClosedWhyOf(false, true, true, false, false) == LiftClosedWhy.Opening && HubRules.LiftClosedWhyOf(false, true, false, false, false) == LiftClosedWhy.NoTrail,
+              W, "a timed control reads Opening, every top trail closed reads NoTrail");
+            C(AvalancheRules.MinuteOfFrame(0, 100, 600) == -1 && AvalancheRules.MinuteOfFrame(100 + (int)(R.FramesPerHour * 2.0), 100, 600) == 720 &&
+              AvalancheRules.MinuteOfFrame(100 + (int)(R.FramesPerHour * 2.0), 100, 1380) == 60 && AvalancheRules.MinuteOfFrame(500, 100, -1) == -1,
+              W, "the clock minute a closure ends: two hours ahead from 10:00 is 12:00, it wraps past midnight, no clock or a past frame is -1");
+            var hp = new List<HubProblem>();
+            HubProblems.Build(new HubProblemInput { HazardClosedTrails = 2, HazardDebrisTrails = 1, AttractionFull = -1, IfOneLodge = -1, IfLodgesOn = -1 }, hp);
+            C(hp.Exists(p => p.Code == HubProblemCode.HazardClosed && p.Count == 2 && p.Severity == 1) &&
+              hp.Exists(p => p.Code == HubProblemCode.HazardDebris && p.Count == 1 && p.Severity == 1), W, "the two hazard problem rows");
         }
     }
 }

@@ -114,6 +114,7 @@ namespace SkiResortMod.Systems
         private readonly Dictionary<Entity, HazardReason> m_Reason = new Dictionary<Entity, HazardReason>();
         private readonly Dictionary<Entity, double> m_AreaDanger = new Dictionary<Entity, double>();
         private readonly Dictionary<Entity, double> m_AreaCoverage = new Dictionary<Entity, double>();
+        private readonly Dictionary<Entity, int> m_ControlsByGate = new Dictionary<Entity, int>();   // 1.1 T354c: trails put on morning control this pass, per ski area
         private readonly Dictionary<Entity, string> m_CoverageLine = new Dictionary<Entity, string>();
         private readonly Dictionary<Entity, bool> m_HqOf = new Dictionary<Entity, bool>();   // per patrol building: an HQ (prefab, cached)
         private readonly HashSet<Entity> m_Covered = new HashSet<Entity>();
@@ -314,6 +315,7 @@ namespace SkiResortMod.Systems
                     m_SeenCatalog = catalog;
                     m_SeenRecomputes = recomputes;
                     coverage = RebuildCoverage();
+                    NoteHubFacts();   // 1.1 T354c: a coverage percent can move with no trail changing its cover
                 }
                 bool hourStep = hourNow != m_LastHour || frequency != m_SeenFrequency;
                 if (hourStep || coverage || scales)
@@ -629,6 +631,8 @@ namespace SkiResortMod.Systems
                 {
                     controlsNow++;
                     m_Controls++;
+                    if (m.Gate != Entity.Null && m.Terrain > 0f)   // 1.1 T354c: only an area with a trail that can slide has a danger word
+                        m_ControlsByGate[m.Gate] = m_ControlsByGate.TryGetValue(m.Gate, out int perArea) ? perArea + 1 : 1;
                 }
                 bool riskWas = (before.Flags & AvalancheRules.FlagRiskClosed) != 0, riskNow = (after.Flags & AvalancheRules.FlagRiskClosed) != 0;
                 if (riskNow && !riskWas)
@@ -642,7 +646,7 @@ namespace SkiResortMod.Systems
                 m.PrevH = h;
                 m.H = h;
                 m_Memo[trail] = m;
-                if (m.Gate != Entity.Null)
+                if (m.Gate != Entity.Null && m.Terrain > 0f)   // 1.1 T354c: only an area with a trail that can slide has a danger word
                     m_AreaDanger[m.Gate] = m_AreaDanger.TryGetValue(m.Gate, out double d) ? Math.Max(d, h) : h;
                 changed |= SlideStep(trail, m, now, hourOfDay, dayKey, frequency);   // 1.1 T354b (SkiHazardSystem.Slide.cs)
                 NoteDebrisExpiry(trail, now);
@@ -650,8 +654,12 @@ namespace SkiResortMod.Systems
             changed |= ExpireLifts(now);
             if (controlsNow > 0)
                 Mod.Log.Info($"Hazard [event] Avalanche control: {controlsNow} trail(s) open late (day {dayKey}, {hourOfDay:F1} h)");
+            foreach (KeyValuePair<Entity, int> area in m_ControlsByGate)   // 1.1 T354c: the ledger kind 11, one event per ski area
+                SkiResortDaySystem.Current?.NoteHazardEvent(area.Key, SkiDayEventKind.AvalancheControl, area.Key, area.Value);
+            m_ControlsByGate.Clear();
             if (changed)
                 Published();
+            NoteHubFacts();   // 1.1 T354c
             m_Passes++;
             double ms = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
             m_PassMaxMs = Math.Max(m_PassMaxMs, ms);
@@ -701,6 +709,8 @@ namespace SkiResortMod.Systems
                 m_Reason.Remove(trail);
             else
                 m_Reason[trail] = reason;
+            if (m_Memo.TryGetValue(trail, out TrailMemo ledgerMemo))   // 1.1 T354c: closed for danger / open again reach the day ledger
+                SkiResortDaySystem.Current?.NoteTrailHazard(ledgerMemo.Gate, trail, was, reason);
             string name = m_Catalog.TryGetRow(trail, out SkiRunCatalogSystem.RunRow row) && row.Name != null ? row.Name : $"trail {trail.Index}";
             string what = reason == HazardReason.Control ? "closed: avalanche control"
                 : reason == HazardReason.Danger ? "closed: avalanche danger"
@@ -716,6 +726,69 @@ namespace SkiResortMod.Systems
         {
             m_Version++;
             m_Published++;
+        }
+
+        // ------------------------------------------------------------------------------------------------ the hub (1.1 T354c)
+
+        /// <summary>THE SEAM for T354e's storm ledger events: T354e's two "Hazard [event]" log sites (SkiHazardSystem.Storm.cs, "stopped: storm" and
+        /// "open again: storm over") also call this with the lift's base station and held = true / false. No-op without the ledger.</summary>
+        internal static void NoteStormEvent(Entity baseStation, bool held) =>
+            SkiResortDaySystem.Current?.NoteHazardEvent(Entity.Null, held ? SkiDayEventKind.StormStop : SkiDayEventKind.StormOver, baseStation, 0);
+
+        /// <summary>Moves when anything the hub shows about hazards moves: a trail's reason (Version), an area's danger word or its coverage
+        /// percent, the switch. The hub's stats rebuild reads it, like the catalog's Revision.</summary>
+        internal static int HubVersion => Current != null ? Current.m_HubVersion + Current.m_Version : 0;
+
+        private int m_HubVersion;
+        private ulong m_HubSig;
+
+        /// <summary>Hashes the per-area danger word and coverage percent (order-free sums) and bumps HubVersion on a change. Cheap: a few
+        /// areas. Called after a pass and after a coverage assignment.</summary>
+        private void NoteHubFacts()
+        {
+            ulong h = 1469598103934665603UL;
+            foreach (KeyValuePair<Entity, double> kv in m_AreaCoverage)
+                h += SkiRunRatingRules.Mix(MixEntity(7UL, kv.Key), (uint)PatrolCoverageRules.Pct(kv.Value));
+            foreach (KeyValuePair<Entity, double> kv in m_AreaDanger)
+                h += SkiRunRatingRules.Mix(MixEntity(11UL, kv.Key), (uint)AvalancheRules.LevelOf(kv.Value));
+            if (h == m_HubSig)
+                return;
+            m_HubSig = h;
+            m_HubVersion++;
+        }
+
+        /// <summary>The hub's read of one area: the danger word 0..4 (-1 with the switch off, a trail-less area or before the first pass) and
+        /// the coverage percent 0..100 (-1 off or not computed). One lookup each.</summary>
+        internal void AreaHub(Entity sign, out int dangerLevel, out int coveragePct)
+        {
+            dangerLevel = -1;
+            coveragePct = -1;
+            if (!m_SeenOn || m_Disabled)
+                return;
+            if (m_AreaDanger.TryGetValue(sign, out double h))
+                dangerLevel = (int)AvalancheRules.LevelOf(h);
+            if (m_AreaCoverage.TryGetValue(sign, out double c))
+                coveragePct = PatrolCoverageRules.Pct(c);
+        }
+
+        /// <summary>The hub's read of one trail: its reason, the clock minute (0..1439) the closure ends (-1 none or unknown) and the danger
+        /// word 0..4 (-1 unknown: a cat track, a 1.0.x area, a trail with no start zone). <paramref name="nowFrame"/> and
+        /// <paramref name="nowMinute"/> place the until frame on the clock.</summary>
+        internal HazardReason TrailHub(Entity trail, uint nowFrame, int nowMinute, out int untilMinute, out int dangerLevel)
+        {
+            untilMinute = -1;
+            dangerLevel = -1;
+            if (!m_SeenOn || m_Disabled || trail == Entity.Null)
+                return HazardReason.None;
+            HazardReason reason = m_Reason.TryGetValue(trail, out HazardReason r) ? r : HazardReason.None;
+            if (m_Memo.TryGetValue(trail, out TrailMemo m) && m.Terrain > 0f)
+                dangerLevel = (int)AvalancheRules.LevelOf(m.H);
+            if (reason != HazardReason.None && EntityManager.TryGetComponent(trail, out SkiTrailHazard hz))
+            {
+                int until = reason == HazardReason.Debris ? hz.m_DebrisUntilFrame : hz.m_UntilFrame;
+                untilMinute = AvalancheRules.MinuteOfFrame(until, nowFrame, nowMinute);
+            }
+            return reason;
         }
     }
 }

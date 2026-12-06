@@ -424,6 +424,7 @@ namespace SkiResortMod.Systems
                          $"along the trail, cleared in {hours:F0} h ({(patrol ? "a patrol building in the area" : "no patrol building in the area")}); " +
                          $"danger {m.H:F2}, dice {dice:F3} < chance {chance:F3}; {lifts.Count} lift(s) and {destroy.Count} building(s) in its path");
             m_SlideFrame[trail] = now;   // TrailSystem's undo keeps this newer debris (TrailHazardEditRules.Restored)
+            SkiResortDaySystem.Current?.NoteHazardEvent(m.Gate, SkiDayEventKind.Avalanche, trail, 0);   // 1.1 T354c: the ledger kind 13
             bool changed = SetReason(trail, HazardReason.Debris, m.H, m.Covered);
             if (m_NextExpiry == 0 || (int)((uint)until - (uint)m_NextExpiry) < 0)
                 m_NextExpiry = until;
@@ -431,8 +432,12 @@ namespace SkiResortMod.Systems
             foreach (Entity b in lifts)
                 CloseLiftForDebris(b, until, hours, trail);
             // (3) the buildings: vanilla Destruction (nobody of ours is at them: Occupancy proved it in this pass)
+            int lost = 0;
             foreach (PathBuilding b in destroy)
-                DestroyBuilding(b, trail);
+                if (DestroyBuilding(b, trail))
+                    lost++;
+            if (lost > 0)
+                SkiResortDaySystem.Current?.NoteHazardEvent(m.Gate, SkiDayEventKind.BuildingsLost, trail, lost);   // 1.1 T354c: the ledger kind 15
             return changed;
         }
 
@@ -456,15 +461,16 @@ namespace SkiResortMod.Systems
                 m_NextExpiry = until;
             m_Riders.NoteLiftService(baseStation, $"avalanche debris close for {hours:F0} h");
             Mod.Log.Info($"Hazard [event] \"{LiftName(baseStation)}\" closed: avalanche debris (ledger kind 14) from \"{NameOf(trail)}\" for {hours:F0} h");
+            SkiResortDaySystem.Current?.NoteHazardEvent(Entity.Null, SkiDayEventKind.LiftDebris, baseStation, 0);   // 1.1 T354c: the ledger kind 14
         }
 
         /// <summary>Vanilla's destroy path for one building: a Damage event (full structural damage) and a Destroy event, as
         /// DestroyAbandonedSystem and the developer menu's "Destroy Selected Building" make them (Event entities: vanilla's DamageSystem and
         /// DestroySystem apply them in Modification2 and PrepareCleanUpSystem removes them).</summary>
-        private void DestroyBuilding(in PathBuilding b, Entity trail)
+        private bool DestroyBuilding(in PathBuilding b, Entity trail)
         {
             if (!EntityManager.Exists(b.Entity) || EntityManager.HasComponent<Deleted>(b.Entity) || EntityManager.HasComponent<Destroyed>(b.Entity))
-                return;
+                return false;
             uint now = m_Simulation.frameIndex;
             if (m_DestroyedFrame != now)
             {
@@ -472,9 +478,9 @@ namespace SkiResortMod.Systems
                 m_DestroyedThisPass.Clear();
             }
             if (!m_DestroyedThisPass.Add(b.Entity))
-                return;   // critique L1: a second slide of this pass reached it (its first event pair is not applied yet)
+                return false;   // critique L1: a second slide of this pass reached it (its first event pair is not applied yet)
             if (!VanillaDestroyPresent())
-                return;
+                return false;
             EntityManager.SetComponentData(CreateOne(m_DamageEvent), new Game.Objects.Damage(b.Entity, new float3(1f, 0f, 0f)));
             EntityManager.SetComponentData(CreateOne(m_DestroyEvent), new Game.Objects.Destroy(b.Entity, Entity.Null));
             IconDestroyed(b.Entity);
@@ -482,6 +488,7 @@ namespace SkiResortMod.Systems
             Mod.Log.Info($"Hazard [damage] \"{BuildingName(b.Entity, b.Prefab)}\" ({b.Entity.Index}:{b.Entity.Version}, " +
                          $"{(b.Station ? "lift station" : b.Ours ? "resort building" : "building")}) destroyed by the avalanche on \"{NameOf(trail)}\" " +
                          "(vanilla Damage + Destroy, destroyed icon; no rider of ours was at it)");
+            return true;
         }
 
         /// <summary>Vanilla's destroyed notification on the ruin, as its disaster and collapse paths raise it (InitializeSystem.cs:680-685,

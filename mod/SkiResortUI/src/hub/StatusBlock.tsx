@@ -138,6 +138,8 @@ function ProblemText({ p, t }: { p: ProblemRow; t: Translate }): JSX.Element {
     case "runsRating": return <LocText entry={HUB_FMT.problemRunsRating} args={{ N }} />;
     case "freeLodges": return <LocText entry={HUB_FMT.problemFreeLodges} args={{ N }} />;
     case "runsFlat": return <LocText entry={HUB_FMT.problemRunsFlat} args={{ N }} />;
+    case "hazardClosed": return <LocText entry={HUB_FMT.problemHazardClosed} args={{ N }} />;   // 1.1 T354c (contract 88)
+    case "hazardDebris": return <LocText entry={HUB_FMT.problemHazardDebris} args={{ N }} />;
     case "signNoRoad": return <>{t(HUB_LOC.problemSignNoRoad)}</>;
     case "lodgeNoRoad": return <>{t(HUB_LOC.problemLodgeNoRoad)}</>;
     case "skiDaysCannotReach": return <>{t(HUB_LOC.problemSkiDaysCannotReach)}</>;
@@ -270,6 +272,8 @@ function problemTip(p: ProblemRow, factors: readonly ProblemRow[], live: ResortL
     case "runsUnrateable": body = t(HUB_LOC.problemTipRunsUnrateable); break;
     case "runsRating": body = t(HUB_LOC.problemTipRunsRating); break;
     case "freeLodges": body = t(HUB_LOC.problemTipFreeLodges); break;
+    case "hazardClosed": body = t(HUB_LOC.problemTipHazardClosed); break;
+    case "hazardDebris": body = t(HUB_LOC.problemTipHazardDebris); break;
     case "skiDaysCannotReach": body = t(reachTip(p.detail)); break;
     case "skiDaysNoGuestsNear": body = t(HUB_LOC.problemTipSkiDaysNoGuestsNear); break;
     case "noParkingNearLodge": body = t(HUB_LOC.problemTipNoParkingNearLodge); break;

@@ -39,6 +39,11 @@ namespace SkiResortMod.Systems
         // A complete, powered lift held still because its ski area has no open run (LiftClosedRule.ClosedForLift). A tram is never held.
         Closed = 5 }
 
+    /// <summary>bindings.ts LIFT_CLOSED_WHY (gate R17), LiftRiderCount.closedWhy (contract 88, 1.1 T354c): why a lift takes no new riders. None = it
+    /// takes riders. Player = the Close lift check box. NoTrail = every trail at its top is closed (no top transfer). Destroyed = a station is a
+    /// ruin. Debris = a slide's debris close. Opening = only a timed morning avalanche control keeps its trails shut: the line waits.</summary>
+    public enum LiftClosedWhy : byte { None = 0, Player = 1, NoTrail = 2, Destroyed = 3, Debris = 4, Opening = 5, Storm = 6 }
+
     /// <summary>bindings.ts PROBLEM (gate R17). APPEND ONLY, never renumber.</summary>
     public enum HubProblemCode : byte
     {
@@ -55,6 +60,9 @@ namespace SkiResortMod.Systems
         LiftBend = 30,  // a complete or open lift's sharpest tower bend in plan is over LiftAlignMath.BendWarnDeg. Count = the tower's number, Detail = tenths of a degree
         LiftTrainLimit = 31,  // a complete or open lift has a tower whose rope goes past what its sheave train follows (a half past its pitch limit or the 40 deg break). Count = the tower's number
         LiftLowSpan = 32,  // a complete or open lift has a span whose carriers pass under the floor (LiftClearanceSystem). Count / More = the tower numbers at its ends (0 = a station), Detail = the carriers' height above the ground in tenths (rounded down, 0 at or below it), Pct = 1 cabins / 0 chairs
+        // 1.1 T354c (hub contract 88): trails the hazard system closed, counted per area. HazardClosed: Danger closures, Count = their number.
+        // HazardDebris: trails a slide buried (the debris closure), Count = their number.
+        HazardClosed = 33, HazardDebris = 34,
     }
 
     /// <summary>bindings.ts SKI_DAY_STATE (gate R17): ResortLive.skiDaysState, the Guests view's state line. The hub's display state.
@@ -140,6 +148,9 @@ namespace SkiResortMod.Systems
         public int SummitLodgesNotServed;
         public bool SchoolNoGreenRun;
         public bool SchoolRunClosed;
+        // 1.1 T354c: the area's trails closed for avalanche danger (HazardReason.Danger) and buried by a slide (HazardReason.Debris). Set only
+        // while the "Mountain hazards" switch is on (the reasons read None with it off).
+        public int HazardClosedTrails, HazardDebrisTrails;
         // The area's top-level ski schools with no road edge. They join the LodgeNoRoad row's count, never its "every lodge" severity.
         // Next field (FreeSchools): on the Not linked entry, the top-level schools linked to no sign (row SchoolsNotLinked).
         public int SchoolsNoRoad;
@@ -222,6 +233,24 @@ namespace SkiResortMod.Systems
     /// <summary>The hub's pure rules. Rules: EngineNotes/HubRules.md, RULES.</summary>
     public static class HubRules
     {
+        /// <summary>1.1 T354c: the reason word of a lift that takes no riders. The order: a ruin, a slide's debris close, the player's Close (its own check
+        /// box says it), a timed morning control (the line waits), every trail at the top closed. None while it takes riders
+        /// (HazardRules.IsClosedForRiders says none of the inputs holds).</summary>
+        public static LiftClosedWhy LiftClosedWhyOf(bool player, bool topBlocked, bool topWaits, bool destroyed, bool debris, bool storm = false)
+        {
+            if (destroyed)
+                return LiftClosedWhy.Destroyed;
+            if (debris)
+                return LiftClosedWhy.Debris;
+            if (storm)
+                return LiftClosedWhy.Storm;   // T354e: a storm hold, a Close lift like the debris close
+            if (player)
+                return LiftClosedWhy.Player;
+            if (topBlocked)
+                return topWaits ? LiftClosedWhy.Opening : LiftClosedWhy.NoTrail;
+            return LiftClosedWhy.None;
+        }
+
         /// <summary>Simulation frames after a load before the hub's live numbers are facts. The ski-day, snow and lodge systems run in the
         /// simulation, so a city loaded paused has not read them yet. Field test 2026-10-31: all correct within 1 s of unpausing.</summary>
         public const uint LoadSettleFrames = 64;
@@ -1044,6 +1073,11 @@ namespace SkiResortMod.Systems
                 output.Add(Row(HubProblemCode.RunsRating, 1, count: input.RunsRating));
             if (input.RunsFlat > 0)
                 output.Add(Row(HubProblemCode.RunsFlat, 1, count: input.RunsFlat));
+            // 1.1 T354c: trails the hazard system closed. Dim (1): a fact the weather and the patrol cover decide.
+            if (input.HazardClosedTrails > 0)
+                output.Add(Row(HubProblemCode.HazardClosed, 1, count: input.HazardClosedTrails));
+            if (input.HazardDebrisTrails > 0)
+                output.Add(Row(HubProblemCode.HazardDebris, 1, count: input.HazardDebrisTrails));
 
             // 8b. The ski-day rows. The stats system sets the inputs only while ski days are
             // on and the area has a SkiDaySystem view. CannotReach and no parking are severity 2 (warning glyph). A door with 0 spaces got

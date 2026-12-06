@@ -371,7 +371,7 @@ namespace ResortBatch
             Check(scan != null && scan.Contains("HazardSlideRules.CorridorBounds(") && scan.Contains("HazardSlideRules.QuadInCorridor(") &&
                   scan.Contains("HazardSlideRules.Indestructible(") && scan.Contains("m_ScanMaxMs"), "AV-S13",
                   "ScanPath lost its bounds prefilter, footprint test, indestructible skip or timing (critique M2, H1)");
-            string kill = Body(s, "private void DestroyBuilding(");
+            string kill = Body(s, "private bool DestroyBuilding(");
             Check(kill != null && kill.Contains("m_DestroyedThisPass.Add(") && kill.Contains("IconDestroyed("), "AV-S13",
                   "DestroyBuilding lost its per-pass dedupe (critique L1) or the destroyed icon (H1)");
             string make = Body(s, "private void CreateSlides(");

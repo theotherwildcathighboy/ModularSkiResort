@@ -248,6 +248,20 @@ namespace SkiResortMod.Systems
             return SkiLiftDayRules.ServiceOf(IsLiftClosedForRiders(baseStation, top), CarrierRiders(baseStation));
         }
 
+        /// <summary>1.1 T354c (contract 88): why the lift takes no new riders, for the hub's word next to Closing / Closed (LiftClosedWhy, bindings
+        /// LIFT_CLOSED_WHY). None while it takes riders. The order, a ruin first (HubRules.LiftClosedWhyOf): destroyed station, a slide's
+        /// debris close, the player's Close, a timed morning control (the line waits), every trail at the top closed. Read only.</summary>
+        /// <summary>THE SEAM for T354e's storm hold (its code is not in this branch). Here: no storm. The batch merge sets the body to
+        /// <c>SkiHazardSystem.StormHeld(baseStation)</c> (T354e, SkiHazardSystem.Storm.cs, internal static).</summary>
+        private static bool StormHeldSeam(Entity baseStation) => false;
+
+        public LiftClosedWhy ClosedWhyOf(Entity baseStation)
+        {
+            TopOf(baseStation, out Entity top);
+            ReadClose(baseStation, top, out bool player, out bool debris, out bool baseDestroyed, out bool topDestroyed);
+            return HubRules.LiftClosedWhyOf(player, m_TopBlocked.Contains(baseStation), m_TopWaits.Contains(baseStation), baseDestroyed || topDestroyed, debris, StormHeldSeam(baseStation));
+        }
+
         /// <summary>Riders of ours on the carriers of the lift(s) at this station (base or top). Last frame's count.</summary>
         public int CarrierRiders(Entity station) => m_CarrierCount.TryGetValue(station, out int n) ? n : 0;
 

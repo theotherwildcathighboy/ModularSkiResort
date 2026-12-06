@@ -2405,6 +2405,32 @@ function run(srcDir) {
       [true, true, false, false, false]);
     eq("T-seats.7e the link reach in the tooltip copies C# SkiLunchRules.LinkM",
       [R.LUNCH_LINK_M, new RegExp("LinkM = " + R.LUNCH_LINK_M + "f;").test(fs.readFileSync(path.join(csDir, "Systems", "SkiLunchRules.cs"), "utf8"))], [200, true]);
+    // 1.1 T354c (contract 88): the mountain hazards in the hub. The copies of C# numbers, the row rules and the harness data.
+    {
+      const patrolCs = fs.readFileSync(path.join(csDir, "Systems", "PatrolCoverageRules.cs"), "utf8");
+      const catCs = fs.readFileSync(path.join(csDir, "Systems", "SkiCatalog.cs"), "utf8");
+      eq("T-haz.1 the patrol reach and the hut area copy C# (PatrolCoverageRules.HutHa, SkiCatalog.Patrol.RadiusM)",
+        [new RegExp("HutHa = " + R.PATROL_HUT_HA + "\.0,").test(patrolCs), new RegExp("RadiusM = " + R.PATROL_RADIUS_M + "f;").test(catCs)], [true, true]);
+      eq("T-haz.2 the Today danger row and the coverage row show only with the switch on and a known value",
+        [R.dangerShown(null), R.dangerShown({ hazardsOn: false, dangerLevel: 2 }), R.dangerShown({ hazardsOn: true, dangerLevel: -1 }), R.dangerShown({ hazardsOn: true, dangerLevel: 4 }),
+          R.dangerShown({ hazardsOn: true, dangerLevel: 5 }), R.patrolShown({ hazardsOn: true, patrolCoveragePct: 100 }), R.patrolShown({ hazardsOn: true, patrolCoveragePct: -1 }),
+          R.patrolShown({ hazardsOn: false, patrolCoveragePct: 50 })],
+        [-1, -1, -1, 4, -1, 100, -1, -1]);
+      eq("T-haz.3 the two problem codes are band rows that open the Trails view",
+        [R.problemVariant({ code: BIND.PROBLEM.HazardClosed }), R.problemVariant({ code: BIND.PROBLEM.HazardDebris }),
+          R.problemClick({ code: BIND.PROBLEM.HazardClosed }), R.problemClick({ code: BIND.PROBLEM.HazardDebris })],
+        ["hazardClosed", "hazardDebris", "runsView", "runsView"]);
+      const hsc = harnessWin.SkiScenarios;
+      const A = "Ash Flat (runs, lifts, problems)";
+      const shapeOf = (rows) => rows.map((r) => Object.keys(r).sort().join(",")).filter((v, i, a) => a.indexOf(v) === i).length;
+      const names = ["hazards", "hazards maxed", "hazards debris", "hazards singular", "hazards storm"];
+      eq("T-haz.4 harness: the hazard scenarios exist, every live row and event holds the one shape, maxed reads 100 %",
+        [names.every((n) => !!hsc[A + ", " + n]), names.every((n) => shapeOf(hsc[A + ", " + n].runLive) === 1 && shapeOf(hsc[A + ", " + n].resortLive.slice(0, 1)) === 1),
+          names.every((n) => hsc[A + ", " + n].skiDay.areas.every((a) => shapeOf(a.events) <= 1 && a.events.every((e) => typeof e.count === "number"))),
+          hsc[A + ", hazards maxed"].resortLive[0].patrolCoveragePct, hsc[A].resortLive[0].hazardsOn,
+          Object.keys(hsc).filter((k) => /lift clos/.test(k)).length],
+        [true, true, true, 100, false, 3]);
+    }
     // the harness data: its road rows keep lodgeParking's order, every row writes every field, no row in an area with no lodge, the empty scenario
     const sc = harnessWin.SkiScenarios;
     const base = sc["Ash Flat (runs, lifts, problems)"];
@@ -2432,9 +2458,9 @@ function run(srcDir) {
       [seatsTsx.includes("seatBarParts(r.inside, r.seats)"), seatsTsx.includes("HUB_FMT.seatsOf"), /opacity/.test(seatsTsx), seatsTsx.includes("hubTriggers.focusBuilding(r.lodge)")],
       [true, true, false, true]);
     const seatsCs = fs.readFileSync(path.join(csDir, "Systems", "SeatRules.cs"), "utf8");
-    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87)",
+    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88)",
       [/MonthFrames = 262144\.0/.test(seatsCs), BIND.HUB_CONTRACT, new RegExp("HubContract = " + BIND.HUB_CONTRACT + ";").test(fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.cs"), "utf8"))],
-      [true, 87, true]);
+      [true, 88, true]);
     // 1.1 T351b: the harness scenarios of the lunch break: a roadless linked row, a roadless unlinked row, the break off (header tip), the Today row
     const lunchSc = (n) => sc["Ash Flat (runs, lifts, problems), " + n];
     eq("T-seats.15 harness (T351b): roadless linked and roadless unlinked rows exist in the scenarios; the lunch off scenario turns every row off and has no lunches",

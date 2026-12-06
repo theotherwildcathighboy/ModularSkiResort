@@ -21,7 +21,7 @@ import { SKI_DAY_EVENT, entityId, liftRiders$, lifts$, lodgeSeats$, resortLive$,
 import type { LiftRow, LodgeSeatRow, ResortLive, RunRow, SkiDayArea, SkiDayEvent } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
-import { lessonsShown, liveOf, lunchesShown, skiDayOf, todayEvents, todayLastRide, todayLifts, todayNewSnowCm, todaySummer } from "./hubRules";
+import { DANGER_WORDS, dangerShown, lessonsShown, liveOf, lunchesShown, skiDayOf, todayEvents, todayLastRide, todayLifts, todayNewSnowCm, todaySummer } from "./hubRules";
 import { todayOpen$ } from "./hubState";
 import { HUB_FMT, HUB_LOC, monthName } from "./hubText";
 import { Divider, InfoLine, LocText, Num, PagePart, StableWidth, Tip, TipLines, cx, depthValue, numArg, useUnits } from "./parts";
@@ -68,6 +68,18 @@ function EventText({ e, lifts, runs, t }: { e: SkiDayEvent; lifts: readonly Lift
     case SKI_DAY_EVENT.NewLift: return <LocText entry={HUB_FMT.todayEventNewLift} args={{ NAME: lift() }} />;
     case SKI_DAY_EVENT.TrailThin: return <LocText entry={HUB_FMT.todayEventTrailThin} args={{ NAME: trail() }} />;
     case SKI_DAY_EVENT.TrailBack: return <LocText entry={HUB_FMT.todayEventTrailBack} args={{ NAME: trail() }} />;
+    // 1.1 T354c (contract 88): the powder rush and the mountain hazards. `count` is the event's number N.
+    case SKI_DAY_EVENT.PowderRush: return <LocText entry={HUB_FMT.todayEventPowderRush} args={{ N: numArg(e.count, Unit.Integer), NAME: lift() }} />;
+    case SKI_DAY_EVENT.AvalancheControl: return e.count === 1 ? <>{t(HUB_LOC.todayEventControlOne)}</>
+      : <LocText entry={HUB_FMT.todayEventControl} args={{ N: numArg(e.count, Unit.Integer) }} />;
+    case SKI_DAY_EVENT.HazardClosed: return <LocText entry={HUB_FMT.todayEventHazardClosed} args={{ NAME: trail() }} />;
+    case SKI_DAY_EVENT.Avalanche: return <LocText entry={HUB_FMT.todayEventAvalanche} args={{ NAME: trail() }} />;
+    case SKI_DAY_EVENT.LiftDebris: return <LocText entry={HUB_FMT.todayEventLiftDebris} args={{ NAME: lift() }} />;
+    case SKI_DAY_EVENT.StormStop: return <LocText entry={HUB_FMT.todayEventStormStop} args={{ NAME: lift() }} />;
+    case SKI_DAY_EVENT.StormOver: return <LocText entry={HUB_FMT.todayEventStormOver} args={{ NAME: lift() }} />;
+    case SKI_DAY_EVENT.BuildingsLost: return e.count === 1
+      ? <LocText entry={HUB_FMT.todayEventBuildingsLostOne} args={{ NAME: trail() }} />
+      : <LocText entry={HUB_FMT.todayEventBuildingsLost} args={{ NAME: trail(), N: numArg(e.count, Unit.Integer) }} />;
     default: return <>{DASH}</>;
   }
 }
@@ -84,6 +96,7 @@ function DayRows({ a, l, lifts, lodges, twelve, t }: {
   const waited = a ? liftName(lifts, a.waitLift) : null;
   // The busiest lodge by its Lodge seats row (name rules of that fold); a lodge gone or not listed reads no tip.
   const lodgeRow = a && a.lunches > 0 ? lodges.find((r) => sameEntity(r.lodge, a.busiestLodge)) : undefined;
+  const danger = dangerShown(l);   // 1.1 T354c: -1 = the Mountain hazards switch is off, or nothing here can slide
   const waitLong = !!a && a.waitS > 0 && lifts.some((r) => sameEntity(r.entity, a.waitLift) && r.rideTimeS > 0 && a.waitS > r.rideTimeS);
   return (
     <>
@@ -120,6 +133,9 @@ function DayRows({ a, l, lifts, lodges, twelve, t }: {
           <LocText key="w" entry={HUB_FMT.todayWaitTip} args={{ NAME: waited, TIME: clockText(a.waitMinute, twelve) ?? DASH }} />,
           waitLong && t(HUB_LOC.liftWaitLongTip),
         ]} /> : undefined} />
+      {danger >= 0 && (
+        <InfoLine label={t(HUB_LOC.todayDanger)} value={t(HUB_LOC[DANGER_WORDS[danger]])} tip={t(HUB_LOC.todayTipDanger)} />
+      )}
     </>
   );
 }

@@ -35,6 +35,15 @@ namespace SkiResortMod.Systems
         Record = 7,       // record day: this month passed 1.1 x the best month in the history (H-D, SkiChirpRules.RecordBar)
         NewLift = 8,      // a lift became complete in this session
         LocalUp = 9,      // a resident who grew up here reached the Advanced level (lesson or practice)
+        // 1.1 T354c (hub contract 88): the mountain-hazard and powder-rush events. SkiDayEvent.Count is the event's number N.
+        PowderRush = 10,        // powder-day rush: Count skiers stand in the longest line, at this base station (Subject)
+        AvalancheControl = 11,  // morning avalanche control: Count trails open late in this area (Subject = the sign)
+        HazardClosed = 12,      // an uncovered trail closed for avalanche danger (Subject = the trail; its reopening is a TrailBack)
+        Avalanche = 13,         // a slide buried a stretch of this trail (Subject = the trail)
+        LiftDebris = 14,        // a slide closed this lift (Subject = the lift's base station)
+        BuildingsLost = 15,     // a slide destroyed Count buildings below this trail (Subject = the trail)
+        StormStop = 16,         // a storm held this lift (Subject = the lift's base station; T354e's hold)
+        StormOver = 17,         // that storm is over, the lift opens again (Subject = the lift's base station)
     }
 
     /// <summary>The roll between two day starts.</summary>
@@ -46,6 +55,8 @@ namespace SkiResortMod.Systems
         public SkiDayEventKind Kind;
         public int Minute;     // minute of the day, 0..1439
         public long Subject;   // SkiResortDayRules.Key of the entity
+        /// <summary>1.1 T354c: the event's number N (trails open late, skiers in line, buildings destroyed). 0 for the older kinds.</summary>
+        public int Count;
     }
 
     /// <summary>One lift's day (per base station).</summary>
@@ -199,9 +210,9 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Newest first; the ring keeps EventsMax and counts the rest.</summary>
-        public void AddEvent(SkiDayEventKind kind, int minute, long subject)
+        public void AddEvent(SkiDayEventKind kind, int minute, long subject, int count = 0)
         {
-            Events.Insert(0, new SkiDayEvent { Kind = kind, Minute = minute, Subject = subject });
+            Events.Insert(0, new SkiDayEvent { Kind = kind, Minute = minute, Subject = subject, Count = count });
             if (Events.Count > SkiResortDayRules.EventsMax)
             {
                 Events.RemoveAt(Events.Count - 1);

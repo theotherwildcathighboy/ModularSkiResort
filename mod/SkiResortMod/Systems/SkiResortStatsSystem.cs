@@ -163,6 +163,10 @@ namespace SkiResortMod.Systems
         // Contract 77: the receipt's S before the square root (SkiResortScore.Result.S: (runs + lifts + school) x variety x vertical), so
         // the Terrain fold's diminishing-returns line shows C#'s number. -1 without a result.
         public float TerrainSum;
+        // Contract 88 (T354c): mountain hazards. HazardsOn = the switch is on and the system runs; DangerLevel = the area's danger word 0..4
+        // (-1 unknown: off, no trail with a start zone, before the first pass); PatrolCoveragePct = the share of the area's start zones a
+        // patrol hut or HQ covers, 0..100 (-1 unknown).
+        public bool HazardsOn; public int DangerLevel, PatrolCoveragePct;
 
         /// <summary>The terms NetMonth was computed from (-1 unknown).</summary>
         public HubMonthMoney NetTerms => new HubMonthMoney
@@ -197,6 +201,9 @@ namespace SkiResortMod.Systems
         public int GunWhy;
         public int SnowGap;     // T268: RunSnowGap (0 none, 1 bottom, 2 partway), only while the band rule keeps the run from opening
         public int ThinM, ThinCount, IcyM;   // 1.1 T6: a trail's snow marks (TrailMapRules.SnowMarks), 0 for a run area
+        // Contract 88 (T354c): the hazard reason (HazardReason 0 none, 1 control, 2 danger, 3 debris), the clock minute 0..1439 it ends (-1 none or
+        // unknown) and the trail's danger word 0..4 (-1 unknown)
+        public int Hazard, HazardUntilMin, HazardLevel;
     }
 
     /// <summary>bindings.ts LiftRow: Entity = the census row id (base station, else top station, else the lowest-index line
@@ -363,10 +370,12 @@ namespace SkiResortMod.Systems
         private const string WhyGuests = "guests";
         private const string WhyCharge = "lift charge";
         private const string WhySkiDays = "ski days";   // appended after WhyHubOpened (counter indices kept)
+        private const string WhyHazard = "hazards";    // 1.1 T354c, appended after WhySkiDays
         private static readonly string[] s_QuietReasons =
         {
             WhyHeartbeat, WhyCatalog, WhyCensus, WhyLoops, WhyAttract, WhyTexels, WhySnow, WhyGuests, WhyCharge, WhyHubOpened,
             WhySkiDays,
+            WhyHazard,
         };
 
         /// <summary>The shared-base lift label's separator ("&lt;name&gt; → &lt;top label&gt;"). The hub's rename strips a trailing
@@ -527,6 +536,7 @@ namespace SkiResortMod.Systems
         {
             public HubSnowSums Snow;
             public int RunsOpen, RunsPartly, LodgesActive, CompleteLifts;
+            public int HazardClosed, HazardDebris;   // 1.1 T354c: trails shut for danger / debris (HazardReason 2 / 3), the problem list's counts
             public int LodgesClosedByResort;   // inactive lodges the resort closed for the off-season (OffSeasonStaffSystem.IsClosedByResort), T237
             public double RunsValueFull;
             public float TopM;                 // −∞ = none
@@ -560,7 +570,7 @@ namespace SkiResortMod.Systems
         private int m_IndexBuildingCount = -1;
         private int m_SigCatalog = int.MinValue, m_SigCensus = int.MinValue, m_SigLoops = int.MinValue,
             m_SigAttract = int.MinValue, m_SigTexels = int.MinValue, m_SigSnow = int.MinValue, m_SigGuns = int.MinValue, m_SigGuests = int.MinValue,
-            m_SigCharge = int.MinValue, m_SigSkiDays = int.MinValue;
+            m_SigCharge = int.MinValue, m_SigSkiDays = int.MinValue, m_SigHazard = int.MinValue;
         // Both ski-day settings 0 (set once per rebuild in BuildResortRows, read by BuildProblems). The Efficiency row's hysteresis
         // state: the signs whose band showed the row on the last build (m_EffRowOn) and the ones of this build (m_EffRowOnNext, copied
         // after the loop: readonly, no swap).
@@ -776,7 +786,7 @@ namespace SkiResortMod.Systems
             m_IndexBuildingCount = -1;
             m_Index.Clear();
             m_SigCatalog = m_SigCensus = m_SigLoops = m_SigAttract = m_SigTexels = int.MinValue;
-            m_SigSnow = m_SigGuns = m_SigGuests = m_SigCharge = m_SigSkiDays = int.MinValue;
+            m_SigSnow = m_SigGuns = m_SigGuests = m_SigCharge = m_SigSkiDays = m_SigHazard = int.MinValue;
             // The ski-day systems of this world (null-safe) and a fresh efficiency-row state.
             m_SkiDays = World.GetExistingSystemManaged<SkiDaySystem>();
             m_LodgeParking = World.GetExistingSystemManaged<SkiLodgeParkingSystem>();
@@ -910,6 +920,8 @@ namespace SkiResortMod.Systems
                         sig = WhyCharge;
                     else if (m_SkiDays != null && m_SkiDays.Revision != m_SigSkiDays)
                         sig = WhySkiDays; // moves at most once per SkiDaySystem pass
+                    else if (SkiHazardSystem.HubVersion != m_SigHazard)
+                        sig = WhyHazard; // 1.1 T354c: a trail's reason, an area's danger word or coverage, the switch
                     if (sig != null && m_PendingWhy == null)
                     {
                         m_PendingWhy = sig;
@@ -963,6 +975,7 @@ namespace SkiResortMod.Systems
             m_SigGuests = m_GuestCounter.Revision;
             m_SigCharge = m_LiftCharge.Revision;
             m_SigSkiDays = m_SkiDays != null ? m_SkiDays.Revision : 0;
+            m_SigHazard = SkiHazardSystem.HubVersion;
 
             RefreshTemplates();
             m_ResortsNext.Clear();
@@ -1792,6 +1805,14 @@ namespace SkiResortMod.Systems
                     SignsOff = signsOff,
                     Number = savedNumber,
                 });
+                int hazard = 0, hazardUntil = -1, hazardLevel = -1;   // 1.1 T354c: a trail only; a run area carries no hazard
+                if (trailKind > 0 && SkiHazardSystem.Current != null)
+                    hazard = (int)SkiHazardSystem.Current.TrailHub(row.Entity, m_Simulation.frameIndex, SkiResortDayRules.MinuteOf(m_TimeSystem.normalizedTime),
+                        out hazardUntil, out hazardLevel);
+                if (bound && hazard == (int)HazardReason.Danger)
+                    m_Work[resort].HazardClosed++;
+                else if (bound && hazard == (int)HazardReason.Debris)
+                    m_Work[resort].HazardDebris++;
                 m_RunLiveNext.Add(new RunLiveStats
                 {
                     Entity = row.Entity,
@@ -1803,6 +1824,9 @@ namespace SkiResortMod.Systems
                     CostMonth = (int)Math.Round(cost, MidpointRounding.AwayFromZero),
                     SnowDepthCm = bound && snow.Source == RunSnowSource.Measured ? HubRules.DepthCm(snow.MeanDepthM) : -1,
                     SnowGap = bound && snow.Source == RunSnowSource.Measured ? (int)snow.Gap : 0,   // GatingOff / Estimated: no gap line
+                    Hazard = hazard,
+                    HazardUntilMin = hazardUntil,
+                    HazardLevel = hazardLevel,
                     ThinM = thinM,
                     ThinCount = thinCount,
                     IcyM = icyM,
@@ -2483,12 +2507,18 @@ namespace SkiResortMod.Systems
                     live.BandsWhenOpen = -1;
                     live.VerticalShortM = -1f;
                     live.TerrainSum = -1f;
+                    live.DangerLevel = live.PatrolCoveragePct = -1;
                     live.LodgeBest = ""; // no result: no best lodge, the counts 0
                 }
                 // T266: the price tolerance the ski days and the destination pass use (SkiDaySystem.PriceToleranceOf), not the score's: the
                 // score counts active lodges only (0 in the off-season, all lodges closed), the ski days the area's best passing lodge. -1 =
                 // unknown (ski days off, or before the area's first pass after a load): the Finances demand word and destination share read 0
                 // as "no luxury lodge" and showed a low demand ("very low", "35 %") until the first pass.
+                live.HazardsOn = SkiHazardSystem.Live;   // 1.1 T354c
+                if (SkiHazardSystem.Current != null)
+                    SkiHazardSystem.Current.AreaHub(sign, out live.DangerLevel, out live.PatrolCoveragePct);
+                else
+                    live.DangerLevel = live.PatrolCoveragePct = -1;
                 live.PriceTolerance = m_SkiDays != null && m_SkiDays.TryPriceToleranceOf(sign, out int ptol) ? ptol : -1;
                 live.RunsValueFull = (float)work.RunsValueFull;
                 live.Status = (int)HubRules.Status(row.Runs, live.RunsOpen, live.RunsPartly);
@@ -2776,7 +2806,7 @@ namespace SkiResortMod.Systems
                 RunsOpen = -1, RunsPartly = -1, Attraction = -1, AttractionFull = -1, LodgesActive = -1,
                 LiftsComplete = -1, LiftsCounted = -1, EfficiencyPct = -1, OpenSharePct = -1,
                 SnowPct = -1f, SnowDepthCm = -1f, SharePct = -1f, Snow = SnowReport.Unknown,
-                SignPanel = HubSignPanel.Unknown, TerrainSum = -1f,
+                SignPanel = HubSignPanel.Unknown, TerrainSum = -1f, DangerLevel = -1, PatrolCoveragePct = -1,
                 GuestsThisMonth = -1, TouristsThisMonth = -1, TouristGroupsThisMonth = -1, ResidentsThisMonth = -1,
                 PaidThisMonth = -1, UnpaidThisMonth = -1, FreeThisMonth = -1, TicketsThisMonth = -1,
                 GuestsLastMonth = -1, TouristsLastMonth = -1, TouristGroupsLastMonth = -1, ResidentsLastMonth = -1,
@@ -3182,6 +3212,8 @@ namespace SkiResortMod.Systems
                     RunsUnrateable = a.Unrateable,
                     RunsRating = Math.Max(0, row.Runs - row.Rated - a.Unrateable),
                     RunsFlat = hasResult ? r.RunsFlat : 0,
+                    HazardClosedTrails = notLinked ? 0 : work.HazardClosed,
+                    HazardDebrisTrails = notLinked ? 0 : work.HazardDebris,
                     BackcountryPct = hasResult ? r.BackcountryPercent : city.BackcountryPct,
                     AttractionFull = hasResult ? r.AttractionFullEfficiency : -1,
                     IfOneLodge = hasResult && row.Lodges == 0 ? HubRules.AttractionWithLodges(in r, 1) : -1,
@@ -3651,6 +3683,7 @@ namespace SkiResortMod.Systems
                 // Contract 77 (hub life): the Welcome Sign fold and the receipt's sum before the root
                 h = MixSignPanel(h, r.SignPanel);
                 h = MixF(h, r.TerrainSum);
+                h = Mix(h, (r.HazardsOn ? 1u : 0u) | ((uint)(r.DangerLevel + 1) << 1) | ((uint)(r.PatrolCoveragePct + 1) << 8));   // 1.1 T354c
             }
             return Mix(h, (uint)rows.Count);
         }
@@ -3722,6 +3755,9 @@ namespace SkiResortMod.Systems
                 h = Mix(h, (uint)r.ThinM);     // 1.1 T6
                 h = Mix(h, (uint)r.ThinCount);
                 h = Mix(h, (uint)r.IcyM);
+                h = Mix(h, (uint)r.Hazard);    // 1.1 T354c
+                h = Mix(h, (uint)r.HazardUntilMin);
+                h = Mix(h, (uint)r.HazardLevel);
             }
             return Mix(h, (uint)rows.Count);
         }

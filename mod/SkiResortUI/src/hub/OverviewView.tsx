@@ -24,6 +24,7 @@ import type { Translate } from "../l10n";
 import {
   bonusCapped, bonusParts, efficiencyAtFloor, factorRowsOf, receiptMaxed, hotelShown, touristSpendingDrawn, hectares, liftsMissing, liveOf, mountainFacts, lodgeBaseLabelKey, lodgeExtraShort, receiptPartsVariant, resultVariant, runsMissing, schoolBuiltOf,
   schoolFlagOf, schoolMissingOf, schoolState, scoreBarParts, varietyClosed, varietyMissing, verticalShort,
+  PATROL_HUT_HA, PATROL_RADIUS_M, patrolShown,
 } from "./hubRules";
 import type { VarietyNeed } from "./hubRules";
 import { IconText, MissingLine } from "./iconText";
@@ -147,6 +148,7 @@ function MountainSection({ row, live, city, unrateable, areaRuns, areaLifts, t, 
   const vertical = row.verticalM >= 0
     ? <><span className={styles.valueLead}>{t(HUB_LOC.mountainVerticalLabel)}</span><Num value={row.verticalM} unit={Unit.Height} /></> : DASH;
   const f = mountainFacts(areaRuns, areaLifts, LIFT_TYPE_IDS);
+  const patrolPct = patrolShown(live);   // 1.1 T354c (contract 88): -1 = the Mountain hazards switch is off
   const rows = (
     <>
       <DifficultyBar row={row} unrateable={unrateable} tip={diffTip} />
@@ -188,6 +190,19 @@ function MountainSection({ row, live, city, unrateable, areaRuns, areaLifts, t, 
         value={<Num value={f.nightRuns} unit={Unit.Integer} />}
         tip={t(HUB_LOC.mountainTipNight)}
       />
+      {patrolPct >= 0 && (
+        <InfoLine
+          label={t(HUB_LOC.mountainPatrol)}
+          value={<Num value={patrolPct} unit={Unit.Percentage} />}
+          tip={<TipLines lines={[
+            t(HUB_LOC.mountainTipPatrol),
+            <LocText key="sz" entry={HUB_FMT.mountainPatrolSize} args={{ AREA: areaArg(PATROL_HUT_HA, units.lengthImperial) }} />,
+            // The lever, or the word that it is maxed (every trail covered)
+            patrolPct >= 100 ? t(HUB_LOC.mountainTipPatrolMax)
+              : <LocText key="lv" entry={HUB_FMT.mountainPatrolLever} args={{ DIST: numArg(PATROL_RADIUS_M, Unit.Length) }} />,
+          ]} />}
+        />
+      )}
       {!folded && <InfoLine
         label={t(HUB_LOC.mountainSnowDepth)}
         mark={snowMark}
