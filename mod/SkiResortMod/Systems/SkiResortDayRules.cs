@@ -99,6 +99,8 @@ namespace SkiResortMod.Systems
         /// and whether the powder event fired.</summary>
         public readonly HashSet<long> StoppedToday = new HashSet<long>();
         public bool PowderToday;
+        /// <summary>1.1 T354d: the powder-rush check ran today (once, at the first pass from 08:30; log line only, no ledger kind).</summary>
+        public bool RushChecked;
         /// <summary>Snapshots, not counters (Clear keeps them): trails groomed since yesterday's close of the groomed-kind trails (-1 unknown),
         /// the summit's snowfall over the last 24 hours (whole cm, -1 unknown), trails open at the last detector pass.</summary>
         public int Groomed = -1, Groomable, NewSnowCm = -1, OpenTrails;
@@ -268,6 +270,7 @@ namespace SkiResortMod.Systems
             MoreEvents = 0;
             StoppedToday.Clear();
             PowderToday = false;
+            RushChecked = false;
         }
     }
 

@@ -83,6 +83,7 @@ namespace SkiResortMod.Settings
         public const bool DefaultMountainHazards = true;    // 1.1 T354a: mountain hazards on by default (T354-DESIGN call 6)
         public const int DefaultHazardFrequencyPct = AvalancheRules.FrequencyDefaultPct;
         public const bool DefaultLunchBreak = true;         // 1.1 T351a: the skier lunch break is on by default (T351-DESIGN owner call 8)
+        public const bool DefaultPowderRush = true;         // 1.1 T354d: the powder-day rush is on by default (T354-DESIGN owner call 6)
         public const int DefaultSeasonPassShare = SkiMoneyRules.PassShareDefault;
         public const int DefaultSeasonPassMultiplier = SkiMoneyRules.PassMultiplierDefault;
         public const int DefaultSeasonPassPrice = SkiMoneyRules.PassPriceDefault;
@@ -304,6 +305,14 @@ namespace SkiResortMod.Settings
 
         /// <summary>Null-tolerant read (Mod.Settings is null before OnLoad and after OnDispose). Main thread only.</summary>
         public static bool LunchBreakOn => Mod.Settings?.LunchBreak ?? DefaultLunchBreak;
+
+        /// <summary>1.1 T354d: the powder-day rush (SkiDayRules.RushFactor). Off = the ski-day chance is exactly today's (RU-OFF). Read every
+        /// pass through PowderRushOn.</summary>
+        [SettingsUISection(SectionMain, GroupSkiDays)]
+        public bool PowderRush { get; set; }
+
+        /// <summary>Null-tolerant read. Main thread only.</summary>
+        public static bool PowderRushOn => Mod.Settings?.PowderRush ?? DefaultPowderRush;
 
         /// <summary>Clamped read. Null settings give the default. Main thread only.</summary>
         public static int SkiDayLocalsPctOf(SkiResortSettings s)
@@ -676,6 +685,7 @@ namespace SkiResortMod.Settings
             SkiDayReachKm = DefaultSkiDayReachKm;
             SkiDayPowderPct = DefaultSkiDayPowderPct;
             LunchBreak = DefaultLunchBreak;
+            PowderRush = DefaultPowderRush;
             MountainHazards = DefaultMountainHazards;
             HazardFrequencyPct = DefaultHazardFrequencyPct;
             EnableSnowGating = DefaultEnableSnowGating;

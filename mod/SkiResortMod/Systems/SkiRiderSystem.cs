@@ -1630,6 +1630,10 @@ namespace SkiResortMod.Systems
 
         private int LoadOf(Entity vehicle) => m_Load.TryGetValue(vehicle, out int n) ? n : 0;
 
+        /// <summary>1.1 T354d: riders on the line anchor of this base station (waiting or walking up; 0 with no line). Main thread.</summary>
+        internal int LineCountAt(Entity baseStation)
+            => m_LineAnchors.TryGetValue(baseStation, out Anchor line) ? LoadOf(line.Entity) : 0;
+
         private bool Live(Entity e) => e != Entity.Null && EntityManager.Exists(e) && !EntityManager.HasComponent<Deleted>(e);
 
         /// <summary>1.1 T354a (call 1 = B): a day rider's or luncher's lodge stands: live and not destroyed (DestroyedRules.Stands). A ruin keeps

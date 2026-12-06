@@ -178,6 +178,15 @@ namespace SkiResortMod.Settings
                     "Around midday, some skiers stop for lunch in a lodge near a lift station, then ski on. Seats limit how many eat at once."
                 },
 
+                {
+                    m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.PowderRush)),
+                    "Powder-day rush"
+                },
+                {
+                    m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.PowderRush)),
+                    "On a powder day, more skiers come in the early morning for the fresh snow. Lift lines grow."
+                },
+
                 // --- Balance and Snow, continued ---
 
                 {

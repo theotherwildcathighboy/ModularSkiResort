@@ -231,6 +231,7 @@ namespace SkiResortMod.Systems
             public int Ticket, PassEarly;
             public byte OnDefault;
             public int LiftPeople;   // 1.1 L2: the lift term in skiers a day (SkiDaySystem.LiftPeopleOf), -1 = ungated
+            public double RushPowder;   // 1.1 T354d: Powder when it is at the powder mark, else 0 (RushFactor reads it: 0 = no rush)
         }
 
         /// <summary>One active lodge of the snapshot (the sign itself excluded). Lodges of one area are contiguous.
@@ -1601,6 +1602,7 @@ namespace SkiResortMod.Systems
             public float TimeOfDay;
             public int DayKey;
             public SkiDayRules.Knobs Knobs;
+            public byte RushOn;   // 1.1 T354d: the powder-day rush option (SkiResortSettings.PowderRushOn), read once per pass
             public int LeisureInterval, BehaviorInterval, BehaviorOffset;
             public SkiDayRules.TripKnobs TripKnobs;   // the fit check's speed (FitSpeed) and stay reserve
             // OwnDeadline's inputs, the same as ResolveJob's clock checks (LiveKnown 0: vanilla's deadline stands).
@@ -2001,6 +2003,7 @@ namespace SkiResortMod.Systems
                     bool onPass = holderHere || (tourist && DestPassAt(hh, aj, co.PriceTolerance));
                     double p = SkiDayRules.Chance(who, aj.Attraction, d / 1000.0, aj.OpenShare, aj.Powder, aj.Ticket,
                                                   co.PriceTolerance, aj.SchoolFactor, SkiDayRules.Confidence(cls, t), Knobs, onPass);
+                    p = SkiDayRules.WithRush(p, RushOf(who, aj));   // 1.1 T354d: exactly p with the rush off
                     if (!SkiDayRules.IsBetter(p, d, aj.SignRef, bestP, bestD, bestSign))
                         continue;
                     bestA = a;
@@ -2175,10 +2178,15 @@ namespace SkiResortMod.Systems
                 SkiDayRules.Fit fit = SkiDayRules.FitVerdict(Now, vanillaDeadline, closingFrame, hours, TripKnobs.StayHours);
                 MeasureWrite.Bump(Measure, a * CM.Count + (fit == SkiDayRules.Fit.NoTimeBeforeOwnDeadline ? CM.TooLateOwn : CM.TooLateClosing) + (int)cls);
                 ClaimOut co = Out[a];
-                co.TooLateChanceSum += SkiDayRules.Chance(who, aj.Attraction, d / 1000.0, aj.OpenShare, aj.Powder, aj.Ticket,
-                                                          co.PriceTolerance, aj.SchoolFactor, SkiDayRules.Confidence(cls, t), Knobs, passHolder);
+                co.TooLateChanceSum += SkiDayRules.WithRush(
+                    SkiDayRules.Chance(who, aj.Attraction, d / 1000.0, aj.OpenShare, aj.Powder, aj.Ticket,
+                                       co.PriceTolerance, aj.SchoolFactor, SkiDayRules.Confidence(cls, t), Knobs, passHolder), RushOf(who, aj));
                 Out[a] = co;
             }
+
+            /// <summary>1.1 T354d: the rush factor of this pass for the area (1 = none). The clock is the pass's TimeOfDay in hours.</summary>
+            private double RushOf(SkiDayRules.GuestKind who, in AreaJob aj)
+                => SkiDayRules.RushFactor(who, aj.RushPowder, TimeOfDay * 24.0, RushOn != 0);
 
             /// <summary>The household's cars without a keeper (OwnedVehicle entries whose PersonalCar.m_Keeper is
             /// Null: HouseholdBehaviorSystem.GetFreeCar's test, counted).</summary>

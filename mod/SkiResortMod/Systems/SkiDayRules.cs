@@ -57,6 +57,12 @@ namespace SkiResortMod.Systems
         public const double FreshStep = 0.5;                         // precipitation-hours per step
         public const int PowderStartSteps = 6, PowderFullSteps = 12; // 3.0 and 6.0 precipitation-hours
         public const double PowderMarkAt = 0.5;
+        // 1.1 T354d: the powder-day rush (RushFactor). The morning chance of a powder day rises by s x powder: residents s = 1.0, tourists
+        // 0.5. Full from 05:00 to 09:00, linear down to 1 at 10:00. The event line (RushEventHour) needs RushLineMark in one line.
+        public const double RushStartHour = 5.0, RushFullEndHour = 9.0, RushEndHour = 10.0;
+        public const double ResidentRushShare = 1.0, TouristRushShare = 0.5;
+        public const double RushEventHour = 8.5;
+        public const int RushLineMark = 20;
         public const double LodgeSkiersPerDay = SkiCatalog.AFrameLodge.SkiersPerDay, PowderCapacityBoost = 0.25;   // Catalog const alias of the A-frame lodge's capacity
         public const int MaxCapacityPeople = 1000000;                // guard
         public const float SlopesideMaxM = 800f;
@@ -602,6 +608,23 @@ namespace SkiResortMod.Systems
             int pull = math.clamp(powderPct, PowderPctMin, PowderPctMax);
             return Unit01(openShare) * (1.0 + s * Unit01(powder) * pull / 100.0);
         }
+
+        /// <summary>1.1 T354d, the powder-day rush: the factor on Chance in the early hours of a powder day. 1 + s x powder from 05:00 to
+        /// 09:00, linear to 1 at 10:00; s = 1.0 residents, 0.5 tourists. It is exactly 1 when the option is off, below the powder mark
+        /// (NaN counts as none), or outside 05:00..10:00 (NaN hour too). <paramref name="hour"/> is the clock in hours (0..24).</summary>
+        public static double RushFactor(GuestKind who, double powder, double hour, bool on)
+        {
+            if (!on || !PowderMark(powder) || !(hour >= RushStartHour) || !(hour < RushEndHour))
+                return 1.0;
+            double s = who == GuestKind.Tourist ? TouristRushShare : ResidentRushShare;
+            double gain = s * Unit01(powder);
+            double w = hour <= RushFullEndHour ? 1.0 : (RushEndHour - hour) / (RushEndHour - RushFullEndHour);
+            return 1.0 + gain * w;
+        }
+
+        /// <summary>Chance after the rush: <paramref name="chance"/> x <paramref name="rush"/>, clamped to [0, 1]. With a rush of exactly 1
+        /// it returns <paramref name="chance"/> unchanged (RU-OFF: the same double as before the rush existed).</summary>
+        public static double WithRush(double chance, double rush) => rush == 1.0 ? chance : Unit01(chance * rush);
 
         /// <summary>base = min(cap, pct/100 × share × distanceFactor), share A/100 residents, A/200 tourists. The factors × W × P ×
         /// confidence apply outside the cap (powder and price always act). Knobs are clamped and every input is sanitized, so the result is

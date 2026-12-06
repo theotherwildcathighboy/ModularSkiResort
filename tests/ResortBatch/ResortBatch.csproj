@@ -111,6 +111,7 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiLunchRules.cs" Link="SkiLunchRules.cs" />
     <!-- 1.1 T354a: mountain hazards (AV-1..AV-12 with the fixture climate replay, CV-1..CV-6, HZ-OFF, DB-1..DB-6, DB-SRC; pure). -->
     <Compile Include="HazardTests.cs" />
+    <Compile Include="RushTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\AvalancheRules.cs" Link="AvalancheRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\PatrolCoverageRules.cs" Link="PatrolCoverageRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\HazardRules.cs" Link="HazardRules.cs" />
