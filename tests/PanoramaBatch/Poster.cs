@@ -307,6 +307,9 @@ namespace PanoramaBatch
             public double Ms;
             public long PaintBytes;
             public float2 ArrowFrom;
+            /// <summary>Fix round: the inset's own hidden set and the names its lettering placed (trails, lifts).</summary>
+            public float[] Hidden;
+            public readonly List<string> TrailNames = new List<string>(), LiftNames = new List<string>();
         }
 
         /// <summary>The host's numbers (the game's ExportOrder.Numbers): trail i carries i + 1 (PT_NUMBERS=0: none, Options "Trail numbers" off).</summary>
@@ -344,15 +347,18 @@ namespace PanoramaBatch
             ic.Resize(lay.PicW * lay.PicH);
             for (int i = 0; i < lay.PicW * lay.PicH; i++)
                 ic.Set(i, TrailMapRules.PackRgba(wk.Img.Get(i)));
+            // fix round (M1, M2): the inset names only what its own view shows (PanoramaSystem.Export InsetLetters)
+            float[] ih = Arr(wk.OvHidden);
+            res.Hidden = ih;
             var strings = new List<string>();
             for (int i = 0; i < sub.Trails.Count; i++)
-                strings.Add(TrailText(sub, i));
+                strings.Add(PosterRules.InsetNamesTrail(ih, i) ? TrailText(sub, i) : "");
             int liftSlot = strings.Count;
-            foreach (LiftIn l in sub.Lifts)
-                strings.Add(l.Name ?? "");
+            for (int l = 0; l < sub.Lifts.Count; l++)
+                strings.Add(PosterRules.InsetNamesLift(ih, l) ? sub.Lifts[l].Name ?? "" : "");
             int numSlot = strings.Count;
             for (int i = 0; i < sub.Trails.Count; i++)
-                strings.Add(NumberText(sub, i));
+                strings.Add(PosterRules.InsetNamesTrail(ih, i) ? NumberText(sub, i) : "");
             int empty = PosterRules.AddString(strings, "");
             var text = HItems<int>.New();
             var str = HItems<int>.New();
@@ -389,6 +395,16 @@ namespace PanoramaBatch
             res.Dropped = pw.Out.Get(1);
             res.Discs = pw.Out.Get(PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.OutDiscs);
             res.Lost = pw.Out.Get(PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.OutLost);
+            const int S = PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.PlacedStride;
+            for (int k = 0; k + S - 1 < pw.Placed.Count; k += S)
+            {
+                int kind = (int)pw.Placed.Get(k), idx = (int)pw.Placed.Get(k + 1);
+                if (kind == PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.KindLift)
+                    res.LiftNames.Add(sub.Lifts[idx].Name);
+                else if (kind == PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.KindTrail
+                         || kind == PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.KindTrailPath)
+                    res.TrailNames.Add(sub.Trails[idx].Name);
+            }
             int x0 = (int)lay.PicX, y0 = (int)lay.PicY;
             for (int y = 0; y < lay.PicH; y++)
                 for (int x = 0; x < lay.PicW; x++)
@@ -505,6 +521,9 @@ namespace PanoramaBatch
             int numSlot = strings.Count;
             for (int i = 0; i < scene.Trails.Count; i++)
                 strings.Add(NumberText(scene, i));
+            int bareSlot = strings.Count;   // fix round (M4): the legend's bare names (PanoramaSystem.Export StepLetter)
+            foreach (TrailIn t in scene.Trails)
+                strings.Add(t.Name ?? "");
             float summitM = 0f, baseM = 0f;
             var peakTexts = new List<string>();
             string lowText = "";
@@ -579,6 +598,11 @@ namespace PanoramaBatch
                             r.Inset.ArrowFrom = from;
                             r.Inset.Heading = SideNames[PosterRules.SideIndex(r.Inset.AzDeg)];
                             PosterRules.DrawInset(cmd, strings, lay, r.Inset.Heading, from);
+                            PosterRules.ReserveArrow(reserved, lay, from);   // fix round (M7)
+                            // fix round (M9): a numbered back-set trail keeps its plate only (the game builds its strings after the inset)
+                            for (int i = 0; i < scene.Trails.Count; i++)
+                                if (PosterRules.PlateOnly(true, hid, i, NumberText(scene, i)))
+                                    strings[trailSlot + i] = "";
                         }
                     }
                     PosterRules.Band(fx, size, strings, cmd, cart);
@@ -612,7 +636,7 @@ namespace PanoramaBatch
                 Placed = HFloats.New(), Order = HFloats.New(), Wins = HFloats.New(), Canvas = canvas, Out = HItems<int>.New(),
                 W = size.W, H = size.H, PaintH = size.PaintH, Labels = labels ? 1 : 0, TrailSlot = trailSlot, LiftSlot = liftSlot,
                 SummitSlot = summitSlot, BaseSlot = baseSlot, PeakSlot = peakSlot, LowSlot = lowSlot, L = lt,
-                NumSlot = numSlot, Numbers = scene.Trails.Count,
+                NumSlot = numSlot, Numbers = scene.Trails.Count, BareSlot = scene.Trails.Count > 0 ? bareSlot : 0,
             };
             r.SetupMs = sw.Elapsed.TotalMilliseconds;   // r9: the game's main-thread part (strings, commands, the lists), before the lettering job
             pw.Run();
@@ -687,15 +711,9 @@ namespace PanoramaBatch
 
         private static int[] s_Bases;
 
-        /// <summary>PT-cart (T352e): the title cartouche of a rendered poster sits inside the sky (clear of the skyline by a margin), clear of
-        /// the compass, every placed name, every visible trail and lift segment and the elevation spots; it is reserved (no name over it); the
-        /// fallback (no free sky) draws no cartouche and leaves the band's own title; PT-neat: the neatline's frames and the reserved edge strips;
-        /// PT-season: the season line from the calendar numbers.</summary>
-        public static void CartoucheTests(string tag, Result r, Action<bool, string, string> check, Action<string> info)
+        /// <summary>PT-cart: the placed cartouche's own checks (sky under it, off the compass, the names, the lines and the spots).</summary>
+        private static void CartPlaced(string tag, Result r, Action<bool, string, string> check)
         {
-            check(r.CartouchePlaced, "PT-cart", $"{tag}: a sky corner is free and the title cartouche is placed at {r.Cartouche.x:F0}, {r.Cartouche.y:F0} ({r.Cartouche.z:F0} x {r.Cartouche.w:F0} px)");
-            if (!r.CartouchePlaced)
-                return;
             float4 b = r.Cartouche;
             PosterRules.Lettering lt = PosterRules.LetteringOf(r.PaintH);
             bool inside = b.x >= 0f && b.y >= 0f && b.x + b.z <= r.W && b.y + b.w <= r.PaintH;
@@ -733,6 +751,23 @@ namespace PanoramaBatch
                         spotsIn++;
                 }
             check(pts == 0 && spotsIn == 0, "PT-cart", $"{tag}: no visible trail or lift point ({pts}) and no summit / base spot or its label room ({spotsIn}) lies in the cartouche");
+        }
+
+        /// <summary>PT-cart (T352e): the title cartouche of a rendered poster sits inside the sky (clear of the skyline by a margin), clear of
+        /// the compass, every placed name, every visible trail and lift segment and the elevation spots; it is reserved (no name over it); the
+        /// fallback (no free sky) draws no cartouche and leaves the band's own title; PT-neat: the neatline's frames and the reserved edge strips;
+        /// PT-season: the season line from the calendar numbers.</summary>
+        public static void CartoucheTests(string tag, Result r, Action<bool, string, string> check, Action<string> info)
+        {
+            // T352f fix round: no free sky corner is no failure: the band carries the title (the fallback's own check is below); the gate
+            // fails on a cartouche over ink, never on a missing corner
+            if (r.CartouchePlaced)
+            {
+                check(true, "PT-cart", $"{tag}: a sky corner is free and the title cartouche is placed at {r.Cartouche.x:F0}, {r.Cartouche.y:F0} ({r.Cartouche.z:F0} x {r.Cartouche.w:F0} px)");
+                CartPlaced(tag, r, check);
+            }
+            else
+                info($"PT-cart {tag}: no sky corner is free: the band carries the title (the fallback)");
             // the fallback: no free sky, no cartouche, nothing drawn
             var cmd = new List<float>();
             var strs = new List<string>();

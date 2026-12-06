@@ -83,6 +83,9 @@ namespace SkiResortMod.Systems
         /// <summary>T352f steps 4 and 5: the trails' numbers: string slot NumSlot + overlay trail index holds the number ("12"; empty = none) for
         /// the first Numbers trails (0 = no numbers: Options "Trail numbers" off, or the clean painting).</summary>
         public int NumSlot, Numbers;
+        /// <summary>T352f fix round (M4, M9): string slot BareSlot + trail index holds the bare name for the legend (0 = none: the legend strips
+        /// the number from the trail's text). The trail's own slot may be empty (a back-set trail beside an inset: its plate only).</summary>
+        public int BareSlot;
         /// <summary>T352f step 5: the legend of the number plates (x, y, w, h px; w 0 = none), set by PlaceLegend.</summary>
         private float4 m_Legend;
         /// <summary>T352f step 4: a lift's lead trail ranks above every other trail (the sort key's offset over the longest stretch in px).</summary>
@@ -966,8 +969,8 @@ namespace SkiResortMod.Systems
             // trail names: T352f step 4 (label hierarchy), each lift's lead trail first (IsLead, trailMapRules panoLeadTrails), then the rest;
             // each group by its longest open stretch (a selection order: n is small)
             for (int at = 0; at + 2 < Lines.Count; at += 3 + 3 * (int)Lines.Get(at + 2))
-                if ((int)Lines.Get(at) == PanoramaPasses.LineTrail && Count(TrailSlot + (int)Lines.Get(at + 1)) > 0)
-                {
+                if ((int)Lines.Get(at) == PanoramaPasses.LineTrail && (Count(TrailSlot + (int)Lines.Get(at + 1)) > 0 || HasNumber((int)Lines.Get(at + 1))))
+                {   // fix round (M9): a numbered trail with no name on this picture (a back-set trail beside the inset) takes its plate only
                     Order.Add(at);
                     Order.Add(LongestOpen(at) + (IsLead(at) ? LeadKey : 0f));
                 }
@@ -987,7 +990,7 @@ namespace SkiResortMod.Systems
                     Order.Set(2 * best + 1, a1);
                 }
                 int at = (int)Order.Get(2 * i), index = (int)Lines.Get(at + 1);
-                if (!AnyVisible(at))
+                if (!AnyVisible(at) || Count(TrailSlot + index) == 0)
                     continue;
                 named++;
                 // off the lifts and off the other trails first, then along its own line (T352d), then a callout off the lifts, then a spot over a
@@ -1213,7 +1216,8 @@ namespace SkiResortMod.Systems
                     continue;
                 int index = (int)Placed.Get(k + 1);
                 rows++;
-                nameW = math.max(nameW, Width(TrailSlot + index, PosterText.WeightBold, LegendPx, 0f));
+                LegendName(index, out int nf, out int nn);
+                nameW = math.max(nameW, PosterText.Measure(ref Font, m_Faces, PosterText.WeightBold, ref Text, nf, nn, LegendPx, 0f, out _));
                 plateW = math.max(plateW, Placed.Get(k + 4));
             }
             Out.Set(OutLegend, rows);
@@ -1257,13 +1261,45 @@ namespace SkiResortMod.Systems
             return n;
         }
 
-        /// <summary>A number plate: a dark capsule (a paper ring first for a last-resort plate, a thin white keyline otherwise), the number in paper ink.</summary>
+        /// <summary>A number plate: a capsule in the trail's rating color (fix round M5: as the panel's discs; ink without a mark), a paper ring
+        /// first for a last-resort plate, a thin white keyline otherwise; the number in paper ink, or in ink on a light plate.</summary>
         private void DrawPlate(int index, float2 c, float w, float h, bool halo)
         {
             float ring = halo ? math.max(2f, L.HaloPx * 1.8f) : math.max(1f, L.HaloPx * 0.6f);
+            float3 fill = PlateColor(index);
             Capsule(c, w + 2f * ring, h + 2f * ring, halo ? PillColor : WhiteColor, 1f);
-            Capsule(c, w, h, InkColor, 1f);
-            DrawString(NumSlot + index, PosterText.WeightBold, DiscTextPx, 0f, c, 0f, PillColor, 0f, 0f);
+            Capsule(c, w, h, fill, 1f);
+            float lum = (0.299f * fill.x + 0.587f * fill.y + 0.114f * fill.z) / 255f;
+            DrawString(NumSlot + index, PosterText.WeightBold, DiscTextPx, 0f, c, 0f, lum > PlateLightLum ? InkColor : PillColor, 0f, 0f);
+        }
+
+        /// <summary>A plate lighter than this (luma 0..1) carries its number in ink (the flat gray, a European yellow), else in paper.</summary>
+        public const float PlateLightLum = 0.62f;
+
+        /// <summary>The plate's fill: the trail's mark color (Marks: shape, r, g, b by trail), ink when it has none.</summary>
+        private float3 PlateColor(int index)
+        {
+            if (index < 0 || index * 4 + 3 >= Marks.Count)
+                return InkColor;
+            float3 c = new float3(Marks.Get(index * 4 + 1), Marks.Get(index * 4 + 2), Marks.Get(index * 4 + 3));
+            return math.all(c == float3.zero) && Marks.Get(index * 4) == 0f ? InkColor : c;
+        }
+
+        /// <summary>Fix round (M4): the legend row's name, the bare name (BareSlot) or the trail's text past its number ("12 Falcon Plunge"
+        /// reads "Falcon Plunge" beside plate 12).</summary>
+        private void LegendName(int index, out int first, out int n)
+        {
+            int slot = BareSlot > 0 ? BareSlot + index : TrailSlot + index;
+            first = First(slot);
+            n = Count(slot);
+            if (BareSlot > 0 || !HasNumber(index))
+                return;
+            int k = Count(NumSlot + index);
+            if (n > k + 1 && Text.Get(first + k) == ' ')
+            {
+                first += k + 1;
+                n -= k + 1;
+            }
         }
 
         private void Capsule(float2 c, float w, float h, float3 color, float alpha)
@@ -1325,9 +1361,10 @@ namespace SkiResortMod.Systems
                 float cx = x0 + pad + col * (colW + pad * 1.5f), cy = y0 + pad + (row + 0.5f) * LegendRowH;
                 float s = LegendRowH * 0.78f / math.max(1f, ph);
                 DrawPlate(pick, new float2(cx + pw * s * 0.5f, cy), pw * s, ph * s, false);
-                float tw = Width(TrailSlot + pick, PosterText.WeightBold, LegendPx, 0f);
+                LegendName(pick, out int nf, out int nn);
+                float tw = PosterText.Measure(ref Font, m_Faces, PosterText.WeightBold, ref Text, nf, nn, LegendPx, 0f, out _);
                 float tx = cx + pw * s + L.GapPx * 1.5f;
-                DrawString(TrailSlot + pick, PosterText.WeightBold, LegendPx, 0f, new float2(tx + tw * 0.5f, cy), 0f, InkColor, 0f, 0f);
+                DrawRange(nf, nn, PosterText.WeightBold, LegendPx, 0f, new float2(tx + tw * 0.5f, cy), 0f, InkColor, 0f, 0f);
             }
         }
 

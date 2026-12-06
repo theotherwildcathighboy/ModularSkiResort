@@ -1293,5 +1293,53 @@ namespace SkiResortMod.Systems
             float2 tip = to, back = to - u * head;
             Tri(cmd, tip, back + n * head * 0.5f, back - n * head * 0.5f, Accent);
         }
+
+        /// <summary>T352f fix round (M7): the arrow's drawn stretch (DrawInset: from its start gap past the station to its head at the box),
+        /// false when no arrow is drawn.</summary>
+        public static bool ArrowPath(InsetLayout lay, float2 from, out float2 a, out float2 b)
+        {
+            a = b = float2.zero;
+            if (from.x < 0f)
+                return false;
+            float2 to = new float2(math.clamp(from.x, lay.X, lay.X + lay.W), math.clamp(from.y, lay.Y, lay.Y + lay.H));
+            float len = math.length(to - from);
+            float start = LetteringOf((int)(lay.K * 1900f)).NamePx * 0.7f, head = math.max(10f, 22f * lay.K);
+            if (len < start + head * 2f)
+                return false;
+            a = from + (to - from) / len * start;
+            b = to;
+            return true;
+        }
+
+        /// <summary>T352f fix round (M7): the side of the squares ArrowCorridor reserves along the arrow (px at the inset's scale K).</summary>
+        public static float ArrowClearPx(float k) => math.max(14f, 30f * k);
+
+        /// <summary>T352f fix round (M7): reserves the arrow's corridor before the names are placed (squares of ArrowClearPx a side, one every
+        /// side along the arrow: a diagonal line stays covered), so no name, pill or plate sits on the arrow.</summary>
+        public static void ReserveArrow(List<float> reserved, InsetLayout lay, float2 from)
+        {
+            if (!ArrowPath(lay, from, out float2 a, out float2 b))
+                return;
+            float s = ArrowClearPx(lay.K), len = math.distance(a, b);
+            int n = math.max(1, (int)math.ceil(len / s));
+            for (int i = 0; i <= n; i++)
+            {
+                float2 p = math.lerp(a, b, i / (float)n);
+                reserved.Add(p.x - s * 0.5f);
+                reserved.Add(p.y - s * 0.5f);
+                reserved.Add(s);
+                reserved.Add(s);
+            }
+        }
+
+        /// <summary>T352f fix round (M9): beside an inset a numbered back-set trail keeps its plate only on the main picture (the inset names it).</summary>
+        public static bool PlateOnly(bool inset, float[] hidden, int t, string number) =>
+            inset && !string.IsNullOrEmpty(number) && PanoramaPasses.BackTrail(hidden, t);
+
+        /// <summary>T352f fix round (M2): does the inset's own view (its OvHidden copy) show enough of inset trail t to name it?</summary>
+        public static bool InsetNamesTrail(float[] insetHidden, int t) => PanoramaPasses.TrailShare(insetHidden, t) >= PanoramaPasses.InsetNameShare;
+
+        /// <summary>T352f fix round (M1): does the inset's own view show inset lift l (its line over half, its base station)?</summary>
+        public static bool InsetNamesLift(float[] insetHidden, int l) => !PanoramaPasses.LiftHidden(insetHidden, l);
     }
 }

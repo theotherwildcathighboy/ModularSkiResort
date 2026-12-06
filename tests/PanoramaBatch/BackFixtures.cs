@@ -4,6 +4,9 @@
 //   azimuth rule (the lifts' summed direction) turned the view sideways. Every trail runs in its own couloir (GullyM deep): a view along
 //   the ridge looks across the couloirs, a view down a face cannot see the other one, so one face is always the back side (the hidden set).
 //   A plain soft ridge was not enough: the view from its end saw both faces whole (the far rows' pitch is 16-30 deg).
+//   Its main grid is the box plus 900 m (the game's PanoramaSystem.MarginM) and its trees cover the main grid, as the game reads them.
+//   T352f fix round (M10): the trees covered only the box plus 300 m, and the inset's view showed the forest stopping on a straight line
+//   (a vertical wall); the painting now thins the forest over PanoramaRules.TreeEdgeFadeM before the main grid's edge.
 // - fixture-large: a 5.2 km wide range of four peaks, seven lifts and 42 trails (six per lift, fanning down to the valley): the label
 //   hierarchy's load test (drop counts, export time, peak memory).
 // Both use the scene format of Fixture.cs (heights.json + u16 grids, state.json in map units, extras.json, trees.csv). Pure inventions:
@@ -107,7 +110,7 @@ namespace PanoramaBatch
 
         private static Spec Bowl()
         {
-            var s = new Spec { Title = "Twin Ridge", BoxMin = -1200f, BoxSize = 2400f, Height = BowlHeight, MainHalf = 1800f, MainCell = 4f, BackHalf = 8000f, BackCell = 32f, TreeStep = 9f, TreeLine = 0.72f };
+            var s = new Spec { Title = "Twin Ridge", BoxMin = -1200f, BoxSize = 2400f, Height = BowlHeight, MainHalf = 2100f, MainCell = 4f, BackHalf = 8000f, BackCell = 32f, TreeStep = 9f, TreeLine = 0.72f };
             // the front face (south, z < 0) and the back face (north): each lift's top on the crest, the two tops of a pair 120 m apart
             s.Lifts.Add(("South Express", "detachable", new float2(-300f, -1000f), new float2(-80f, -60f)));
             s.Lifts.Add(("Ridge Quad", "fixedGrip", new float2(340f, -940f), new float2(150f, -60f)));
@@ -375,7 +378,7 @@ namespace PanoramaBatch
                     hi = math.max(hi, h);
                 }
             var sb = new StringBuilder("x,z,y,crownW,height,state,kind\n");
-            float step = s.TreeStep, ext = s.BoxSize * 0.5f + 300f;
+            float step = s.TreeStep, ext = s.MainHalf;   // T352f fix round (M10): over the main grid, as the game reads them (the box plus MarginM)
             int site = 0;
             for (float z = -ext; z < ext; z += step)
                 for (float x = -ext; x < ext; x += step)

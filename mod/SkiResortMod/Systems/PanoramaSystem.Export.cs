@@ -795,14 +795,17 @@ namespace SkiResortMod.Systems
             if (xi == null || !xi.Canvas.IsCreated)
                 return;
             ExportOrder o = m_XOrder;
+            // fix round (M1, M2): the inset names only what its own view shows (a trail under InsetNameShare visible there, a lift it hides:
+            // no name, no plate)
             var strings = new List<string>();
             for (int i = 0; i < m_XInsetInput.TrailNames.Count; i++)
-                strings.Add(TrailText(o, x.InsetMap[i], m_XInsetInput.TrailNames[i]));
+                strings.Add(PosterRules.InsetNamesTrail(xi.Hidden, i) ? TrailText(o, x.InsetMap[i], m_XInsetInput.TrailNames[i]) : "");
             int liftSlot = strings.Count;
-            strings.AddRange(m_XInsetInput.LiftNames);
+            for (int l = 0; l < m_XInsetInput.LiftNames.Count; l++)
+                strings.Add(PosterRules.InsetNamesLift(xi.Hidden, l) ? m_XInsetInput.LiftNames[l] : "");
             int numSlot = strings.Count;
             for (int i = 0; i < m_XInsetInput.Trails.Count; i++)
-                strings.Add(NumberText(o, x.InsetMap[i]));
+                strings.Add(PosterRules.InsetNamesTrail(xi.Hidden, i) ? NumberText(o, x.InsetMap[i]) : "");
             int empty = PosterRules.AddString(strings, "");
             xi.Letter = new LetterWork
             {
@@ -913,13 +916,18 @@ namespace SkiResortMod.Systems
             // the strings by slot (trail names, lift names, the spot texts, then the commands' own)
             var strings = new List<string>();
             int trailSlot = strings.Count;
+            // T352f step 4: "12 Falcon Plunge" while it carries a number; fix round (M9): beside an inset a numbered back-set trail keeps its
+            // plate only (PosterRules.PlateOnly: the inset names it)
             for (int i = 0; i < m_XInput.TrailNames.Count; i++)
-                strings.Add(TrailText(o, i, m_XInput.TrailNames[i]));   // T352f step 4: "12 Falcon Plunge" while it carries a number
+                strings.Add(PosterRules.PlateOnly(x.Inset != null, x.Hidden, i, NumberText(o, i)) ? "" : TrailText(o, i, m_XInput.TrailNames[i]));
             int liftSlot = strings.Count;
             strings.AddRange(m_XInput.LiftNames);
             int numSlot = strings.Count;   // T352f step 5: the plates' numbers by trail
             for (int i = 0; i < m_XInput.Trails.Count; i++)
                 strings.Add(NumberText(o, i));
+            int bareSlot = strings.Count;  // fix round (M4): the legend's bare names
+            for (int i = 0; i < m_XInput.Trails.Count; i++)
+                strings.Add(i < m_XInput.TrailNames.Count ? m_XInput.TrailNames[i] ?? "" : "");
             float summitM = float.NaN, baseM = float.NaN;
             float[] spots = x.Spots;
             var peakTexts = new List<string>();
@@ -983,6 +991,7 @@ namespace SkiResortMod.Systems
                         ? new float2(x.Hidden[3] * w / TrailMapRules.MapUnits, x.Hidden[4] * paintH / TrailMapRules.MapUnits) : new float2(-1f);
                     int side = PosterRules.SideIndex(x.Inset.AzDeg);
                     PosterRules.DrawInset(cmd, strings, lay, side < o.SideNames.Length ? o.SideNames[side] : "", from);
+                    PosterRules.ReserveArrow(reserved, lay, from);   // fix round (M7): no name or pill on the arrow
                 }
                 PosterRules.Band(o.Facts, m_XSize, strings, cmd, cart);
                 PosterRules.Neatline(cmd, reserved, m_XSize);
@@ -1036,6 +1045,7 @@ namespace SkiResortMod.Systems
             x.Letter.L = lt;
             x.Letter.NumSlot = numSlot;
             x.Letter.Numbers = m_XInput.Trails.Count;
+            x.Letter.BareSlot = m_XInput.Trails.Count > 0 ? bareSlot : 0;
             InsetLetters(x, fonts, lt);   // T352f step 3 (after x.Font: the inset shares it)
             x.Paper = TrailMapRules.PackRgba(PosterRules.Paper);
             x.Fonts = needFonts ? 1 : 0;

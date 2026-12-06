@@ -1556,6 +1556,21 @@ namespace SkiResortMod.Systems
         public static float AzimuthScore(float weightedVisible, float uphillCos, int hiddenLiftEnds) =>
             weightedVisible * (0.8f + 0.2f * uphillCos) * math.pow(0.85f, hiddenLiftEnds);
 
+        /// <summary>T352f fix round (M10): the trees are read over the main grid only (the game: the box plus PanoramaSystem.MarginM), so a
+        /// view that sees past it showed the forest stopping on a straight line, a vertical wall in the picture. Trees thin out over the last
+        /// TreeEdgeFadeM before the main grid's edge instead.</summary>
+        public const float TreeEdgeFadeM = 250f;
+
+        /// <summary>The share of trees kept at <paramref name="p"/> near the main grid's edge (1 farther in than TreeEdgeFadeM).</summary>
+        public static float TreeEdgeKeep(float2 p, float minX, float minZ, float maxX, float maxZ)
+        {
+            float d = math.min(math.min(p.x - minX, maxX - p.x), math.min(p.y - minZ, maxZ - p.y));
+            return math.smoothstep(0f, TreeEdgeFadeM, d);
+        }
+
+        /// <summary>Is tree <paramref name="i"/> (input order) kept by the edge fade (a stable hash, its own salt)?</summary>
+        public static bool TreeEdgeKept(int i, float keep) => keep >= 1f || Hash01((uint)i * 2246822519u + 29u) < keep;
+
         // ---- noise --------------------------------------------------------------------------------------------------------------------
 
         /// <summary>A stable hash to 0..1 (no shimmer between builds).</summary>
