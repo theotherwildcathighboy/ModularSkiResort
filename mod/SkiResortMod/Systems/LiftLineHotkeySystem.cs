@@ -5,8 +5,8 @@
 // runs tool is open. Two writers would fight every frame. CatTrackGradeHotkeySystem and QuickRunsHotkeySystem read the press for their own
 // tools.
 // The hotkey opens the tool with no lift type. The first station or loose end sets the type. The hub's line tiles open the tool with their
-// type (SkiResortHubUISystem.ApplyLaunch). The system also tells the tool when a lift station is on the object tool. The tool never ticks
-// then.
+// type (SkiResortHubUISystem.ApplyLaunch). The system also tells the tool when a lift station is on the object tool, or when the vanilla
+// Rebuild of a destroyed building is on (the upgrade tool with no prefab). The tool never ticks then.
 // Engine notes: EngineNotes/LiftLineHotkeySystem.md
 
 using System;
@@ -28,6 +28,7 @@ namespace SkiResortMod.Systems
         private QuickRunsToolSystem m_QuickRuns;
         private ToolSystem m_ToolSystem;
         private ObjectToolSystem m_ObjectTool;
+        private UpgradeToolSystem m_UpgradeTool;
         private ProxyAction m_Toggle, m_Build;
         private bool m_Armed, m_Disabled, m_ErrorLogged;
         private int m_Probe = -1;
@@ -40,6 +41,7 @@ namespace SkiResortMod.Systems
             m_QuickRuns = World.GetOrCreateSystemManaged<QuickRunsToolSystem>();
             m_ToolSystem = World.GetOrCreateSystemManaged<ToolSystem>();
             m_ObjectTool = World.GetOrCreateSystemManaged<ObjectToolSystem>();
+            m_UpgradeTool = World.GetOrCreateSystemManaged<UpgradeToolSystem>();
             Mod.Log.Info($"{nameof(LiftLineHotkeySystem)} created");
         }
 
@@ -87,8 +89,16 @@ namespace SkiResortMod.Systems
                 if (gm == null || gm.isGameLoading)
                     return;
                 bool active = m_Tool.IsActive;
-                m_Tool.SetStationPlacing(m_ToolSystem.activeTool == m_ObjectTool && m_ObjectTool.prefab != null &&
-                                         SkiCatalog.StationByPrefab(m_ObjectTool.prefab.name) != null);
+                // The carrier window (LiftLineToolSystem.SetStationPlacing): a station on the object tool, or the vanilla Rebuild of a
+                // destroyed building (r15, slot 9 FAIL 5). Rebuild is the upgrade tool with no prefab (DestroyedBuildingSection.cs:85-94,
+                // 1.7.0f1). Its Temp copy of a destroyed station also copies the line's end spans, their chairs and the next tower, and
+                // ValidationHelpers checks them against the permanent chairs parked in the station (OverlapExisting, Error on 16 chairs).
+                // The window is set here in UIUpdate; the tool emits its Temps no sooner than the frame after the toggle (ToolSystem
+                // RequireFullUpdate, UpgradeToolSystem.cs:187), so the first validation already sees passable carriers.
+                bool stationPlacing = m_ToolSystem.activeTool == m_ObjectTool && m_ObjectTool.prefab != null &&
+                                      SkiCatalog.StationByPrefab(m_ObjectTool.prefab.name) != null;
+                bool rebuilding = m_ToolSystem.activeTool == m_UpgradeTool && m_UpgradeTool.prefab == null;
+                m_Tool.SetStationPlacing(stationPlacing || rebuilding);
                 bool buildLive = active || m_Grade.IsActive || m_QuickRuns.IsActive;
                 if (m_Build.shouldBeEnabled != buildLive)
                     m_Build.shouldBeEnabled = buildLive;

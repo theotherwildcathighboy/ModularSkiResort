@@ -250,7 +250,8 @@ namespace SkiResortMod.Systems
 
         /// <summary>A station on the object tool: placing or relocating it makes a Temp copy of the line's end span. Vanilla's 1.1 x max
         /// check refuses the copy ("Distance too long") on any tool-built span over that max, so the raise holds for that tool
-        /// too.</summary>
+        /// too. The vanilla Rebuild of a destroyed station makes the same Temp copies (the station, its stubs, the end spans with their
+        /// chairs, the next tower), so LiftLineHotkeySystem opens this window for it as well (r15, slot 9 FAIL 5).</summary>
         internal void SetStationPlacing(bool placing)
         {
             if (m_StationPlacing == placing)

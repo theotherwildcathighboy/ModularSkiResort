@@ -25,10 +25,12 @@
 //             Bug classes: a bone left on a vanilla rotating type spins on its own against our pose; a LOD without the bones draws
 //             frozen at rest while LOD0 moves.
 //   CARRIERPASS the lift-line tool keeps the carriers and their grips passable for its whole session
-//             (LiftLineToolSystem start / stop / station hooks, the grip list).
+//             (LiftLineToolSystem start / stop / station hooks, the grip list), and LiftLineHotkeySystem opens the same window while
+//             the vanilla Rebuild is on (the upgrade tool with no prefab).
 //             Bug classes:
 //             - Re-drawing a bulldozed middle section was refused, with OverlapExisting on the neighbor section's chairs.
 //             - A section delete next to riding chairs was refused, with OverlapExisting on their grips.
+//             - The Rebuild of a slide-destroyed lift station was refused, with OverlapExisting on the chairs parked in it (slot 9 FAIL 5).
 //   LADDER    the tower placeholders' members follow these rules:
 //             - Tops are unique by >= 0.1 m.
 //             - A twin head's E is within the line's m_ElevationRange.max.
@@ -361,6 +363,17 @@ for (const [name, re, why] of passRules) {
     if (!body) fail('CARRIERPASS', `LiftLineToolSystem.${name} not found`);
     else if (!re.test(body)) fail('CARRIERPASS', `LiftLineToolSystem.${name} no longer ${why}: a section redo at an existing tower is refused (OverlapExisting on the neighbor's chairs)`);
 }
+// The vanilla Rebuild of a destroyed building (DestroyedBuildingSection.OnToggleRebuild: the upgrade tool with no prefab) copies a
+// destroyed station with the line's end spans, their chairs and the next tower as Temps, validated against the chairs parked in the
+// station (slot 9 FAIL 5). LiftLineHotkeySystem.OnUpdate opens the carrier window for it.
+const hotkeyFile = path.join(systems, 'LiftLineHotkeySystem.cs');
+const hotkeyBody = fs.existsSync(hotkeyFile) ? methodBody(stripComments(fs.readFileSync(hotkeyFile, 'utf8')), 'OnUpdate') : null;
+if (!hotkeyBody) fail('CARRIERPASS', 'LiftLineHotkeySystem.OnUpdate not found');
+else if (!/activeTool\s*==\s*m_UpgradeTool\s*&&\s*m_UpgradeTool\.prefab\s*==\s*null/.test(hotkeyBody) ||
+         !/SetStationPlacing\([^;]*\brebuilding\b[^;]*\)/.test(hotkeyBody))
+    fail('CARRIERPASS', 'LiftLineHotkeySystem.OnUpdate no longer opens the carrier window for the vanilla Rebuild (upgrade tool, no prefab): ' +
+                        'a destroyed lift station cannot be rebuilt (OverlapExisting on its parked chairs)');
+const passHooks = passRules.length + 1;
 
 // ---- LADDER --------------------------------------------------------------------------------------------------------------------
 // The tower placeholders' members (breakover-holddown-plan-2026-11-03 section 3.4; PIPELINE idiom "A tower head variant is a twin
@@ -571,5 +584,5 @@ if (failures.length) {
 }
 console.log(`check-lift-align: OK (PINDROP ${pinScanned} systems, ROPELANE ${ropeFiles} prefabs in ${groups.length} lift types, ` +
             `BONEROOT ${skinned} skinned meshes under ${path.relative(repo, root) || root}, OURBONES ${ourBoneMeshes} assets with bones of ` +
-            `ours (${wheelMeshes} with a bullwheel, ${noseMeshes} with a nose train), CARRIERPASS ${passRules.length} tool hooks, ` +
+            `ours (${wheelMeshes} with a bullwheel, ${noseMeshes} with a nose train), CARRIERPASS ${passHooks} tool hooks, ` +
             `${ladder.summary}, MANIFESTSHA ${shaRes.checked} re-frozen manifests pinned, ${shaRes.snapshots} import-time snapshots skipped)`);

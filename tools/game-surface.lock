@@ -761,6 +761,7 @@ type Game.Tools.ToolRaycastSystem class bf3d63d916
 type Game.Tools.ToolSystem class 91b8ff5310
 type Game.Tools.ToolUtils class 5e48bc7a79
 type Game.Tools.TrafficRoutesSystem class 12e8431591
+type Game.Tools.UpgradeToolSystem class eb96d5de10
 type Game.Tools.ValidationSystem class 0689c301f5
 type Game.Tools.ValidationSystem.Components class 0689c301f5
 type Game.Tools.Warning struct 367be99ae7 burst:r:SkiRunOutlineSystem
@@ -775,6 +776,7 @@ type Game.UI.ImageSystem class c2556f7c9d
 type Game.UI.InGame.ActionsSection class 856aebd139
 type Game.UI.InGame.BudgetUISystem class 356a4d4031
 type Game.UI.InGame.ChirperUISystem class 2bb8bf8eeb
+type Game.UI.InGame.DestroyedBuildingSection class 24e38be735
 type Game.UI.InGame.EfficiencySection class cd6283df3b
 type Game.UI.InGame.ElectricityUIUtils class 3973e7560a
 type Game.UI.InGame.EmployeesSection class f7b973be3f

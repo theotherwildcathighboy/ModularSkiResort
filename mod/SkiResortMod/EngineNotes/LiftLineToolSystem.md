@@ -199,6 +199,23 @@ SkiTramCarriage, ...), which is not a carrier. The grips get the flag too. Witho
 F1) was refused next to riding chairs. The error was OverlapExisting on the grips against the neighbor sections' Temp copies. Examples: 12
 SkiLiftChair4Grip on one FG section, a SkiTramCarriage on the tram's 46 m span. Gate: check-lift-align CARRIERPASS (4 rules, the last one the grip list).
 
+**The vanilla Rebuild opens the window too (r15, 2026-12-06, slot 9 FAIL 5).** A slide may destroy a lift station.
+Its Rebuild is the upgrade tool with no prefab (DestroyedBuildingSection.cs:85-94, 1.7.0f1).
+`UpgradeToolSystem` emits the station as a Temp with `m_Original` = the ruin (UpgradeToolSystem.cs:255-271).
+The station's sub-net stubs come along. So the end spans, their chairs and the next tower get Temp copies too.
+`ValidateObject` (Game.Objects/ValidationHelpers.cs:1768-1878) checks each Temp against the object tree.
+`ObjectIterator.Iterate` (:240-282) walks a permanent chair up to its edge. That edge is a top-level owner, not the station.
+So `CheckOverlap` (:284-391) gives OverlapExisting at Error severity. The chair is not overridable.
+`ValidationSystem.ProcessError` (ValidationSystem.cs:1682-1689) puts `Error` on both entities.
+Any `Error` makes `GetAllowApply` false (ToolBaseSystem.cs:583-590). The click then does nothing.
+Field: 16 parked chairs and grips plus 6 Temps with `Error` (field/2026-12-07/test-slot-9, logs/bridge/rb-dbg.out).
+A destroyed station stops the lift (DestroyedRules.LiftPowerOf). So its chairs always stand in the ruin.
+`LiftLineHotkeySystem` now passes `stationPlacing || rebuilding`. Rebuilding means: the upgrade tool is active with `prefab == null`.
+The window opens before the first Temp. The toggle calls `ToolSystem.RequireFullUpdate`, and the upgrade tool clears on that update.
+Proof: UpgradeToolSystem.cs:187. One UIUpdate runs in between.
+Only the 8 station prefabs carry sub-nets (ObjectSubNets). Other buildings touch a line only when a lift runs through them.
+The window covers that case too. Gate: check-lift-align CARRIERPASS (the hotkey rule).
+
 **The window stays the whole session (2026-11-05, DECISIONS 601 e):** the redo needs the window whenever Temp copies of existing towers are
 validated. That is every ghost re-emit in Edit (the ghost stands for the whole Edit state) plus the Build. Only the two pick steps have no
 Temps. Toggling prefab flags at each pick / edit change would buy nothing. The window has a side effect: trees were not hidden by chairs
