@@ -343,6 +343,9 @@ function run(srcDir) {
     [["fixedGrip", "detachable"], []]);
   eq("T14.7 receiptPartsVariant", [R.receiptPartsVariant({ schoolValue: 12 }), R.receiptPartsVariant({ schoolValue: 0 }), R.receiptPartsVariant({ schoolValue: -1 }),
     R.receiptPartsVariant({}), R.receiptPartsVariant(null)], ["school", "plain", "plain", "plain", "plain"]);
+  // 1.1 T355c: the terrain park term joins the parts line while parkValue > 0
+  eq("T14.7b receiptPartsVariant parks", [R.receiptPartsVariant({ schoolValue: 12, parkValue: 16 }), R.receiptPartsVariant({ schoolValue: 0, parkValue: 8 }),
+    R.receiptPartsVariant({ schoolValue: 0, parkValue: 0 }), R.receiptPartsVariant({ schoolValue: 12, parkValue: 0 })], ["schoolParks", "parks", "plain", "school"]);
   eq("T14.8 lodgeSpendShown", [R.lodgeSpendShown({ lodgeSpendMonth: 150 }), R.lodgeSpendShown({ lodgeSpendMonth: 0 }), R.lodgeSpendShown({ lodgeSpendMonth: -1 }),
     R.lodgeSpendShown(null)], [true, false, false, false]);
   // The pass rows show while the share is above 0 or a pass sold / a holder skied.
@@ -435,6 +438,13 @@ function run(srcDir) {
       R.toolTabFollow("", "lift", false), R.toolTabFollow("lift", "lift", true)],
     [{ select: null, seen: "" }, { select: null, seen: "quick" }, { select: null, seen: "" }, { select: "runs", seen: "quick" }, { select: "lifts", seen: "lift" },
       { select: null, seen: "lift" }]);
+  // 1.1 T355c: an inline <svg> without a class (sized in rem) grows to fill its flex row (the legend's park swatch covered a row)
+  const unsizedSvg = [];
+  for (const f of fs.readdirSync(path.join(srcDir, "hub")).filter((n) => n.endsWith(".tsx"))) {
+    const s = fs.readFileSync(path.join(srcDir, "hub", f), "utf8");
+    for (const m of s.match(/<svg\b[^>]*>/g) || []) if (!/className=/.test(m)) unsizedSvg.push(`${f}: ${m}`);
+  }
+  eq("T17.6f every inline <svg> in the hub carries a className (its rem size)", unsizedSvg, []);
   const panelSrc = fs.readFileSync(path.join(srcDir, "hub", "HubPanel.tsx"), "utf8");
   eq("T17.7 the panel mounts the follow once, keys it on the three tool bindings and resets its memory on unmount",
     [(panelSrc.match(/<RunsTabFollow [/]>/g) || []).length, panelSrc.includes("activeToolKey(items, quick?.active, lift?.active)"),
@@ -714,9 +724,9 @@ function run(srcDir) {
     [5, true, true, true, false]);
   eq("T21.3 B5a: the status line renders STATUS_SNOW (or its inch form, T130) from snowDepthCm and snowPct (snow is two numbers, T18)",
     ["HUB_FMT.statusSnow", "HUB_FMT.statusSnowIn", "l.snowDepthCm", "l.snowPct", "useUnits().depthImperial"].map((x) => statusSrc.includes(x)), [true, true, true, true, true]);
-  eq("T21.4 B6: operator cells + + + x x on the receipt's term rows (Scale went in the 2026-11-07 redesign); no SCORE_OF key left",
+  eq("T21.4 B6: operator cells + + + (+ terrain parks, 1.1 T355c) x x on the receipt's term rows (Scale went in the 2026-11-07 redesign); no SCORE_OF key left",
     [(overview.match(/op="([^"]*)"/g) || []).map((m) => m.slice(4, -1)), tuples.has("SkiResort.Hub.SCORE_OF"), overview.includes("scoreTickPark")],
-    [["+", "+", "+", "×", "×"], false, true]);
+    [["+", "+", "+", "+", "×", "×"], false, true]);
   eq("T21.5 B7a: the Attraction strip only in area scope, always on there (no check box since the 2026-11-07 redesign)",
     [viewSrc.includes('const attraction = scope === "area";'), viewSrc.includes("attractionToggle"), viewSrc.includes("<CheckBox")], [true, false, false]);
   const glyphSvg = fs.readFileSync(path.join(srcDir, "hub", "HistoryGlyph.svg"), "utf8");
@@ -913,7 +923,7 @@ function run(srcDir) {
   eq("T31.2 two clicks: the first arms (setArmed(true); return), the second calls onDelete",
     [/if \(!armed\) \{\s*setArmed\(true\);\s*return;/.test(runList), /setArmed\(false\);\s*onDelete\(\);/.test(runList)], [true, true]);
   eq("T31.3 the arm times out (4 s) and picking another run disarms (RunPropRows keyed by the focused run)",
-    [runList.includes("setTimeout(() => setArmed(false), 4000)"), read(path.join("hub", "RunsView.tsx")).includes("<RunPropRows key={focusedId} row={focusedRow} editing={false} />")], [true, true]);
+    [runList.includes("setTimeout(() => setArmed(false), 4000)"), read(path.join("hub", "RunsView.tsx")).includes("<RunPropRows key={focusedId} row={focusedRow} editing={false} draw={draw} />")], [true, true]);
   // T32 (contract 19, field test 2026-10-26b) the Runs tab's Delete cat tracks chip: the catTrackDeleteMode value (off by default, C#
   // owns it and follows the tool) and the setCatTrackDeleteMode(bool) trigger. The chip flips the C# value and is drawn on the ok panel
   // only, beside the Quick runs chip, always (nothing moves under the mouse).
@@ -978,7 +988,7 @@ function run(srcDir) {
   eq("T35.2 the rows send the two triggers, read C#'s value and are the context area's last choice (Quick runs, draw, tree tool, then the picked run)",
     [propRows.includes("hubTriggers.setRunGunSpacing(row.entity, m)"), propRows.includes("hubTriggers.setRunLightSpacing(row.entity, m)"), propRows.includes("row.gunSpacingM"), propRows.includes("row.lightSpacingM"),
       // contract 33: the Run tile's option row takes their place while a run is drawn. T170: not while the picked run is reshaped.
-      /quick\?\.active \? <QuickRunsRows \/>\s*: reshaping && focusedRow \? <RunPropRows key=\{focusedId\} row=\{focusedRow\} editing \/>\s*: draw\.active \? <DrawRunRows draw=\{draw\} \/>\s*: glade\?\.active \? <TreeRows toggle=\{false\} \/>\s*: focusedRow \? <RunPropRows key=\{focusedId\} row=\{focusedRow\} editing=\{false\} \/> : null;/.test(runsView)],
+      /quick\?\.active \? <QuickRunsRows \/>\s*: reshaping && focusedRow \? <RunPropRows key=\{focusedId\} row=\{focusedRow\} editing draw=\{draw\} \/>\s*: draw\.active \? <DrawRunRows draw=\{draw\} \/>\s*: glade\?\.active \? <TreeRows toggle=\{false\} \/>\s*: focusedRow \? <RunPropRows key=\{focusedId\} row=\{focusedRow\} editing=\{false\} draw=\{draw\} \/> : null;/.test(runsView)],
     [true, true, true, true, true]);
   // T170 -> 1.1 T6: a trail's Edit opens the trail tool at it (editTrail) and names it; a pick or the tool closing clears it. A 1.0.x run area
   // has no Reshape any more (no hub path paints an area run), and nothing launches the Run tile from a row.
@@ -2541,9 +2551,9 @@ function run(srcDir) {
       [seatsTsx.includes("seatBarParts(r.inside, r.seats)"), seatsTsx.includes("HUB_FMT.seatsOf"), /opacity/.test(seatsTsx), seatsTsx.includes("hubTriggers.focusBuilding(r.lodge)")],
       [true, true, false, true]);
     const seatsCs = fs.readFileSync(path.join(csDir, "Systems", "SeatRules.cs"), "utf8");
-    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88)",
+    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; T355c: 90)",
       [/MonthFrames = 262144\.0/.test(seatsCs), BIND.HUB_CONTRACT, new RegExp("HubContract = " + BIND.HUB_CONTRACT + ";").test(fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.cs"), "utf8"))],
-      [true, 88, true]);
+      [true, 90, true]);
     // 1.1 T351b: the harness scenarios of the lunch break: a roadless linked row, a roadless unlinked row, the break off (header tip), the Today row
     const lunchSc = (n) => sc["Ash Flat (runs, lifts, problems), " + n];
     eq("T-seats.15 harness (T351b): roadless linked and roadless unlinked rows exist in the scenarios; the lunch off scenario turns every row off and has no lunches",

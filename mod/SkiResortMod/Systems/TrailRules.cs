@@ -49,7 +49,7 @@ namespace SkiResortMod.Systems
         //      9 tubing. Snowmaking and night lights are flags, not kinds.
         public const byte TrailUnknown = 0, TrailGroomed = 1, TrailNatural = 2, TrailCatTrack = 3, TrailBowl = 4;
 
-        // ---- SkiTrail.m_Flags bits (saved). Bits 9 and up are reserved (park, moguls, race, avalanche control). A writer changes only
+        // ---- SkiTrail.m_Flags bits (saved). Bit 9 is the terrain park (T355c); 10 and up are reserved (moguls, race, avalanche control). A writer changes only
         //      its own bits (spare rule P3, SkiTrail.WithFlags).
         public const int FlagSignsOff = 1 << 0;      // T7: no generated signs on this trail
         public const int FlagClosed = 1 << 1;        // closed by the player
@@ -60,6 +60,7 @@ namespace SkiResortMod.Systems
         public const int FlagOpen = 1 << 7;          // T3: the saved open state, so a load does not flicker (as SkiTrackPack)
         public const int FlagBandPinned = 1 << 8;    // W21 (T2b defines it, T5 sets it): m_Rating holds the converted run's band until a
                                                      // geometry edit clears the bit (TrailEditRules.ClearPin / PinnedBand)
+        public const int FlagPark = 1 << 9;          // T355c: a terrain park (groomed only); its features are the SkiTrailFeature buffer
         public const int FeatureMask = FlagSnowmaking | FlagLights;
 
         // ---- SkiTrailPoint.m_Flags bits (saved). Bit 3 and 4 are reserved by the layout review ("no sign here", rope line).

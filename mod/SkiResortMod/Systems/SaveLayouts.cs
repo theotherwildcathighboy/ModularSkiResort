@@ -145,6 +145,11 @@ namespace SkiResortMod.Systems
             // Spare rule: SkiTrailNumber.WithNumber. Merge order (r13 batch 4): after T354a's SkiTrailHazard.
             new Layout("SkiTrailNumber", "TrailNumber", KindComponent,
                 new LayoutVersion(1, 13, "m_Sign:entity m_Number:i32 m_Spare:i32")),
+            // 1.1 T355c (terrain parks, T355-DESIGN section 2.1): a park trail's features on the trail entity, a NEW buffer type. Absent or
+            // empty = no feature. One element per bought feature: the takeoff's plan position (cm), kind, size, flags, what it paid, aux.
+            // Unknown kinds, flag bits and m_Aux are kept as read (SkiTrailFeature.WithPlace). After SkiTrailNumber.
+            new Layout("SkiTrailFeature", "TrailFeature", KindBuffer,
+                new LayoutVersion(1, 23, "m_X:i32 m_Z:i32 m_Kind:u8 m_Size:u8 m_Flags:i32 m_Paid:i32 m_Aux:i32")),
         };
         // FROZEN-END
 

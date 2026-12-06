@@ -79,6 +79,7 @@ namespace SkiResortMod.Systems
             public bool HasHazard;       // 1.1 T354b (fix-check L2): the hazard state as read, carried by an undo's re-create and a piece
             public SkiTrailHazard Hazard;
             public uint Frame;           // 1.1 T354b (critique M3): when it was taken (an undo keeps a slide that came later)
+            public SkiTrailFeature[] Features;   // 1.1 T355c: the park features as read (null: no buffer)
         }
 
         /// <summary>One undo step: what it created, changed in place and deleted, and the money it took (Charged: > 0 a cost, < 0 a
@@ -94,7 +95,7 @@ namespace SkiResortMod.Systems
             public int Charged;
         }
 
-        private enum Op : byte { Create, Delete, Undo, Rename, Edit, Split, Join, Cut, Features, Bowl, BowlMask, Planned }
+        private enum Op : byte { Create, Delete, Undo, Rename, Edit, Split, Join, Cut, Features, Bowl, BowlMask, Planned, Park }
 
         private sealed class Request
         {
@@ -109,6 +110,8 @@ namespace SkiResortMod.Systems
             public string Source;
             public CoverageMask Coverage;   // Op.Bowl / Op.BowlMask (TrailSystem.Bowls.cs)
             public bool NoUndo;             // Op.Delete from the planner's batch Undo (T7): no trail-tool undo step
+            public ParkAction Park;         // Op.Park (TrailSystem.Park.cs): the action, At / Lateral the place (m)
+            public float At, Lateral;
         }
 
         private CitySystem m_City;
@@ -346,6 +349,9 @@ namespace SkiResortMod.Systems
                 case Op.Planned:
                     CreatePlanned(r);
                     break;
+                case Op.Park:
+                    ApplyPark(r);   // T355c, TrailSystem.Park.cs
+                    break;
             }
         }
 
@@ -501,6 +507,7 @@ namespace SkiResortMod.Systems
             if (m_Names.TryGetCustomName(trail, out string custom))
                 s.CustomName = custom;
             s.Coverage = TakeCoverage(trail);
+            s.Features = EntityManager.HasBuffer<SkiTrailFeature>(trail) ? FeaturesOf(trail) : null;   // T355c
             return s;
         }
 
@@ -575,6 +582,10 @@ namespace SkiResortMod.Systems
             for (int i = 0; i < s.Points.Length; i++)
                 buf[i] = s.Points[i];
             PutCoverage(e, s.Coverage);
+            if (s.Features != null)
+                WriteFeatures(e, s.Features.Length > 0 ? s.Features : null);   // T355c: an empty buffer stays a buffer (AddBuffer below)
+            if (s.Features != null && !EntityManager.HasBuffer<SkiTrailFeature>(e))
+                EntityManager.AddBuffer<SkiTrailFeature>(e);
             if (s.HasBinding)
             {
                 SkiRunBinding b = s.Binding;
@@ -614,6 +625,14 @@ namespace SkiResortMod.Systems
             for (int i = 0; i < s.Points.Length; i++)
                 buf[i] = s.Points[i];
             PutCoverage(e, s.Coverage);
+            if (s.Features != null)
+            {
+                WriteFeatures(e, s.Features);   // T355c: the park features as they were
+                if (!EntityManager.HasBuffer<SkiTrailFeature>(e))
+                    EntityManager.AddBuffer<SkiTrailFeature>(e);
+            }
+            else if (EntityManager.HasBuffer<SkiTrailFeature>(e))
+                EntityManager.RemoveComponent<SkiTrailFeature>(e);   // it had none: the save stays as it was
             if (s.HasBinding && EntityManager.TryGetComponent(e, out SkiRunBinding now))
             {
                 SkiRunBinding b = s.Binding;
@@ -816,7 +835,7 @@ namespace SkiResortMod.Systems
 
         private void Census()
         {
-            int trails = 0, points = 0, orphans = 0, malformed = 0;
+            int trails = 0, points = 0, orphans = 0, malformed = 0, parks = 0, features = 0;
             long paid = 0;
             var kinds = new int[5];
             string bowls;
@@ -831,6 +850,10 @@ namespace SkiResortMod.Systems
                     points += n;
                     paid += t.m_Paid;
                     kinds[t.m_Kind < kinds.Length ? t.m_Kind : 0]++;
+                    if ((t.m_Flags & TrailRules.FlagPark) != 0)
+                        parks++;
+                    if (EntityManager.HasBuffer<SkiTrailFeature>(es[i]))
+                        features += EntityManager.GetBuffer<SkiTrailFeature>(es[i], true).Length;
                     if (n < 2)
                         malformed++;
                     if (!EntityManager.TryGetComponent(es[i], out SkiRunBinding b) || !m_Ownership.IsLiveGate(b.m_Gate))
@@ -843,7 +866,7 @@ namespace SkiResortMod.Systems
                          $"{JunctionPointCount} point(s) (rebuilt from the end points, never saved); kinds groomed {kinds[1]}, natural {kinds[2]}, " +
                          $"cat track {kinds[3]}, bowl {kinds[4]}, unknown {kinds[0]}; {orphans} without a live sign (re-linked by the sweep), " +
                          $"{malformed} with under 2 points (kept, never deleted on load), {husks} husk(s) with SkiRunBinding and neither Area " +
-                         $"nor SkiTrail (a 1.1 trail through 1.0.6; T5 removes them){bowls}");
+                         $"nor SkiTrail (a 1.1 trail through 1.0.6; T5 removes them); {parks} terrain park(s), {features} park feature(s) (T355c){bowls}");
         }
 
         // ------------------------------------------------------------------------------------------------------------ reads

@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 88;
+export const HUB_CONTRACT = 90;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -359,10 +359,17 @@ export interface DrawRun {
   groomed: boolean;
   guns: boolean;
   lights: boolean;
+  /** Contract 90 (1.1 T355c): the tool is in park mode (Edit features on a trail); parkPick = the palette index (PARK_PICKS). */
+  park: boolean;
+  parkPick: number;
 }
 
 /** Contract 70 (1.1 T6): RunRow.trailKind and TrailMapTrail.trailKind (C# TrailRules.Trail*). 0 = a 1.0.x run area. */
 export const TRAIL_KIND = { Area: 0, Groomed: 1, Natural: 2, CatTrack: 3, Bowl: 4 } as const;
+
+/** Contract 90 (1.1 T355c): the park palette in C# TerrainParkRules.Palette order (DrawRun.parkPick, setDrawRun("parkPick", i)); the hub text keys
+ *  SkiResort.Hub.PARK_FEATURE[...]. */
+export const PARK_PICKS = ["KICKER_S", "KICKER_M", "KICKER_L", "RAIL", "RAIL_KINK", "BOX", "BOX_WIDE", "PIPE"] as const;
 
 /** Contract 70: the trail map's view box side in map units (C# TrailMapRules.MapUnits). */
 export const TRAIL_MAP_UNITS = 1000;
@@ -393,6 +400,8 @@ export interface TrailMapTrail {
   pts: number[];
   thin: number[];
   icy: number[];
+  /** Contract 90 (1.1 T355c): the terrain park size, 0 none, 1-3 = S / M / L (the orange oval badge, the legend item). */
+  park: number;
 }
 
 /** Contract 70: one lift on the trail map, base (x0, y0) to top (x1, y1) in map units. */
@@ -1252,6 +1261,10 @@ export interface ResortLive {
   dangerLevel: number;
   /** The share of the area's trail start zones a patrol hut or HQ covers, 0..100. -1 unknown. */
   patrolCoveragePct: number;
+  /** Contract 90 (1.1 T355c): the terrain park term of the score (8 / 12 / 16 for the best park by size, 4 for each other, at most 24) and
+   *  the parks that count. 0 / 0 before a result or without a park. */
+  parkValue: number;
+  parksCounted: number;
 }
 
 /** Contract 77: one factor row of the Welcome Sign's own efficiency, as the game's Efficiency section lists it. `factor` is the
@@ -1331,6 +1344,13 @@ export interface RunRow {
   trailKind: number;
   /** Contract 71 (1.1 T7): the trail's generated signs are off (C# SkiTrail FlagSignsOff; setTrailSigns). False for a run area. */
   signsOff: boolean;
+  /** Contract 90 (1.1 T355c): a terrain park (C# FlagPark); parkSize = its largest feature built (0 none, 1 S, 2 M, 3 L, all year);
+   *  parkFeatures = built; parkStanding = standing now (the season rule); parkUpkeep = the month's upkeep of what stands. */
+  park: boolean;
+  parkSize: number;
+  parkFeatures: number;
+  parkStanding: number;
+  parkUpkeep: number;
 }
 
 /** Per-run values that move (same order and count as `runs`, joined by `entity`). */
@@ -1925,6 +1945,10 @@ export const TRIGGER = {
   editTrail: "editTrail",  // contract 70: a trail row's Edit (trail): the trail tool in its mode
   trailMapOpen: "trailMapOpen",  // contract 70: the trail map open / closed (open)
   setTrailSigns: "setTrailSigns",  // contract 71 (1.1 T7): a trail row's Signs on / off (trail, on)
+  setTrailPark: "setTrailPark",  // contract 90 (1.1 T355c): a trail row's Terrain park on / off (trail, on)
+  editParkFeatures: "editParkFeatures",  // contract 90: the trail tool's park mode on the trail (a toggle)
+  parkAutoLine: "parkAutoLine",  // contract 90: fill the park with Auto line
+  parkClear: "parkClear",  // contract 90: remove every feature (refunded)
   trailMapReliefFailed: "trailMapReliefFailed",  // contract 74 (T328): the map's relief image failed (error, or no load in time)
   trailMapView: "trailMapView",  // contract 78 (1.1 panorama P1): the map's view (TRAIL_MAP_VIEW)
   trailMapPanoFailed: "trailMapPanoFailed",  // contract 78: the panorama image failed (error, or no load in time)
@@ -2006,7 +2030,7 @@ export const FALLBACK = {
   lodgeParking: EMPTY_LODGE_PARKING,
   lodgeSeats: EMPTY_LODGE_SEATS,
   runReplaced: { seq: 0, from: NULL_ENTITY, to: NULL_ENTITY } as RunReplaced,
-  drawRun: { active: false, bowl: false, groomed: true, guns: false, lights: false } as DrawRun,
+  drawRun: { active: false, bowl: false, groomed: true, guns: false, lights: false, park: false, parkPick: 0 } as DrawRun,
   mergeCard: { shown: false, building: { index: 0, version: 0 }, name: "", area: "", tier: -1, allowedMask: 0, refusal: 0, state: 6, outcome: 0, charge: [], monthly: [], near: false, geometry: true, reachM: 0, affordMask: 0 } as MergeCardState,
   mergedLodges: EMPTY_MERGED,
   mergeOverlay: { armed: false, allowed: 0, tooSmall: 0, geometry: true, reachM: 0 } as MergeOverlayState,
@@ -2157,7 +2181,7 @@ export const hubTriggers = {
   /** Contract 32: Groomed on or off. C# re-emits the run under a new entity (runReplaced). */
   setRunGroomed: (run: Entity, groomed: boolean): void => fire(TRIGGER.setRunGroomed, wire(run), groomed),
   /** Contract 70: the Trail tile's option row, each 0 / 1: "bowl" (the tool's mode), "groomed", "guns", "lights". */
-  setDrawRun: (key: "bowl" | "groomed" | "guns" | "lights", value: number): void => fire(TRIGGER.setDrawRun, key, value),
+  setDrawRun: (key: "bowl" | "groomed" | "guns" | "lights" | "parkPick", value: number): void => fire(TRIGGER.setDrawRun, key, value),
   /** Tree density level, clamped 1..8 here and again in C#. */
   gladeSetLevel: (level: number): void => fire(TRIGGER.gladeSetLevel, clampGladeLevel(level)),
   /** false = run interior, true = tree line. */
@@ -2233,6 +2257,10 @@ export const hubTriggers = {
   setTrailLights: (trail: Entity, on: boolean): void => fire(TRIGGER.setTrailLights, wire(trail), on),
   /** Contract 71 (1.1 T7): a trail's generated signs on / off. C# queues TrailSystem.RequestFeatures on FlagSignsOff (free, undoable). */
   setTrailSigns: (trail: Entity, on: boolean): void => fire(TRIGGER.setTrailSigns, wire(trail), on),
+  setTrailPark: (trail: Entity, on: boolean): void => fire(TRIGGER.setTrailPark, wire(trail), on),
+  editParkFeatures: (trail: Entity): void => fire(TRIGGER.editParkFeatures, wire(trail)),
+  parkAutoLine: (trail: Entity): void => fire(TRIGGER.parkAutoLine, wire(trail)),
+  parkClear: (trail: Entity): void => fire(TRIGGER.parkClear, wire(trail)),
   /** Delete a trail (its row's trash, after the second click). C# queues TrailSystem.RequestDelete: refunded, Ctrl+Z in the tool undoes it. */
   deleteTrail: (trail: Entity): void => fire(TRIGGER.deleteTrail, wire(trail)),
   /** Edit a trail: C# opens the trail tool in the trail's mode and flies to it; again closes the tool. */

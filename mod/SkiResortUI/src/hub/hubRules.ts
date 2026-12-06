@@ -1178,9 +1178,10 @@ export function sliderStopAt(stops: readonly number[], frac: number): number {
 }
 
 /** The Overview's RECEIPT_PARTS line - "school" (RECEIPT_PARTS_SCHOOL, the school term shown) while the
- *  model counts a school value above 0, else "plain". */
-export function receiptPartsVariant(l: ResortLive | null): "school" | "plain" {
-  return l && l.schoolValue > 0 ? "school" : "plain";
+ *  model counts a school value above 0, else "plain"; "parks" / "schoolParks" (1.1 T355c) add the terrain park term while parkValue > 0. */
+export function receiptPartsVariant(l: ResortLive | null): "school" | "plain" | "parks" | "schoolParks" {
+  const parks = !!l && l.parkValue > 0;   // 1.1 T355c: the terrain park term joins the sum while it adds something
+  return l && l.schoolValue > 0 ? (parks ? "schoolParks" : "school") : parks ? "parks" : "plain";
 }
 
 /** The Money view's "Lodge spend" income row is drawn only while lodge spend earned money this month

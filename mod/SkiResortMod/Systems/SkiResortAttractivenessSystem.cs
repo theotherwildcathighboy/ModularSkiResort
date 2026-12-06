@@ -2210,6 +2210,7 @@ namespace SkiResortMod.Systems
                 AreaM2 = areaM2,
                 TopM = topY,
                 BottomM = bottomY,
+                ParkSize = ParkFeatureSystem.Current?.StandingSize(run) ?? 0,   // 1.1 T355c: 0 for an old run area (never a park)
             };
 
             // Rating: a current rating, else the last one seen this load, else pending.
@@ -2804,7 +2805,7 @@ namespace SkiResortMod.Systems
             SkiResortScore.RunInput x = a.Input, y = b.Input;
             return a.Run == b.Run && a.Sign == b.Sign && a.Part.Equals(b.Part) &&
                    x.Kind == y.Kind && x.State == y.State && x.Band == y.Band && x.Served == y.Served &&
-                   x.Patrolled == y.Patrolled &&
+                   x.Patrolled == y.Patrolled && x.ParkSize == y.ParkSize &&
                    x.OpenEstimated == y.OpenEstimated && Bits(x.AreaM2) == Bits(y.AreaM2) &&
                    Bits(x.OpenFactor) == Bits(y.OpenFactor) && Bits(x.TopM) == Bits(y.TopM) && Bits(x.BottomM) == Bits(y.BottomM);
         }

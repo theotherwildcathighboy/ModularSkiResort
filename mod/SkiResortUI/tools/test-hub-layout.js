@@ -39,7 +39,7 @@
 *            --fixed-settle   the old fixed waits in settle(), to cross-check a doubt about the quiet condition
 *            --scales=1,1.25,1.5   the check's text scales (default 1,1.25)
 *            --map-fixtures   only the trail map pass's own fault fixtures (r11: each slot 5 defect rebuilt in the page must FAIL mapPass)
-*          node tools/test-hub-layout.js --shots=<dir> [--before | --list=t142 | --list=intuitive | --list=merge | --list=merge2 | --list=tips | --list=icons | --list=icons2 | --list=tiers | --list=polish | --list=r1f | --list=r2b | --list=plantext | --list=r2hub | --list=r2fix | --list=r2views | --list=r3sliders | --list=r3price | --list=l3 | --list=t6map | --list=wave4map | --list=t328map | --list=t337map | --list=hubui | --list=hubui2 | --list=hublife | --list=hubfix | --list=pano | --list=seats | --list=export | --list=s3map | --list=t353c | --list=r12s7 | --list=t355a | --list=r14]   # the harness screenshots listed in SHOTS / BEFORE / T142
+*          node tools/test-hub-layout.js --shots=<dir> [--before | --list=t142 | --list=intuitive | --list=merge | --list=merge2 | --list=tips | --list=icons | --list=icons2 | --list=tiers | --list=polish | --list=r1f | --list=r2b | --list=plantext | --list=r2hub | --list=r2fix | --list=r2views | --list=r3sliders | --list=r3price | --list=l3 | --list=t6map | --list=wave4map | --list=t328map | --list=t337map | --list=hubui | --list=hubui2 | --list=hublife | --list=hubfix | --list=pano | --list=seats | --list=export | --list=s3map | --list=t353c | --list=r12s7 | --list=t355a | --list=r14 | --list=t355c]   # the harness screenshots listed in SHOTS / BEFORE / T142
 * The harness is not the game's chrome (harness/README.md). The panel frame is a stand-in. So the report prints the smallest slack
 * (rem of content height left) next to the verdict.
 */
@@ -828,6 +828,17 @@ for (const h of [1080, 2160]) for (const fsv of [1, 1.5]) {
     [`r14-pano-${tag}`, h, { scenario: "Trail map open, panorama, Ash Flat (runs, lifts, problems)", view: 1, tab: "runs", whole: 1, fs: fsv }],
   );
 }
+// 1.1 T355c (contract 90): terrain parks. A picked park trail's rows (Terrain park, the facts line, Features), the same with Edit features on
+// (the palette under the rows), the park mode opened without the row (the palette alone), the Attraction receipt with the Terrain parks row
+// and the formula tooltip, and the trail map with the orange badges and the legend item. At 1080, 2160 and 720. `--list=t355c` picks this list.
+const T355C = [];
+for (const h of [1080, 2160, 720]) T355C.push(
+  [`pk-rows-${h}`, h, { scenario: "Ash Flat, no tool on (runs, lifts, problems), terrain parks", view: 1, clickRun: "1 Ash Flat Meadow" }],
+  [`pk-edit-${h}`, h, { scenario: "Ash Flat, no tool on (runs, lifts, problems), terrain parks", view: 1, clickRun: "1 Ash Flat Meadow", clickLast: "Edit" }],
+  [`pk-mode-${h}`, h, { scenario: "Ash Flat (runs, lifts, problems), park mode", view: 1 }],
+  [`pk-receipt-${h}`, h, { scenario: "Ash Flat (runs, lifts, problems), terrain parks", view: 0, fold: 0, hover: "Trails, lifts and school" }],
+  [`pk-map-${h}`, h, { scenario: "Trail map open, Ash Flat (runs, lifts, problems), terrain parks", view: 1, tab: "runs", whole: 1 }],
+);
 // r9/slot3-map item 5: the Today card with the day ledger on and off (ledger rows dash, Lifts and Last ride keep their values).
 S3MAP.push(
   ["t-today-on-1080", 1080, { scenario: ASH, view: 0, tab: "trails", today: 1 }],
@@ -937,8 +948,8 @@ async function shots(b, base, dir, list) {
   for (const [file, h, p0] of list) {
     const w = Math.round(h * 16 / 9);
     const p = Object.assign({}, p0);
-    const { drag, hover, hoverIn, hoverSel, hoverIdx, click, clickRange, clickRun, clickLift, clickInLift, hoverPlot, whole, iconMode, scrollY, scrollIn, scrollInY, crop, chevron, bg } = p;
-    delete p.clickRun; delete p.clickLift; delete p.clickInLift; delete p.drag; delete p.hoverIdx; delete p.hover; delete p.hoverIn; delete p.hoverSel; delete p.click; delete p.clickRange; delete p.hoverPlot; delete p.whole; delete p.iconMode; delete p.scrollY; delete p.scrollIn; delete p.scrollInY; delete p.crop; delete p.chevron; delete p.bg;
+    const { drag, hover, hoverIn, hoverSel, hoverIdx, click, clickRange, clickRun, clickLast, clickLift, clickInLift, hoverPlot, whole, iconMode, scrollY, scrollIn, scrollInY, crop, chevron, bg } = p;
+    delete p.clickRun; delete p.clickLast; delete p.clickLift; delete p.clickInLift; delete p.drag; delete p.hoverIdx; delete p.hover; delete p.hoverIn; delete p.hoverSel; delete p.click; delete p.clickRange; delete p.hoverPlot; delete p.whole; delete p.iconMode; delete p.scrollY; delete p.scrollIn; delete p.scrollInY; delete p.crop; delete p.chevron; delete p.bg;
     await open(b, base, w, h);
     if (bg) await evalAsync(b, `(() => { document.body.classList.add(${JSON.stringify("h-bg-" + bg)}); return true; })()`, 10000);
     if (iconMode) await evalAsync(b, `(() => { window.skiResortIconMode = ${JSON.stringify(iconMode)}; return true; })()`, 10000);
@@ -961,6 +972,12 @@ async function shots(b, base, dir, list) {
         const el = Array.from(document.querySelectorAll('.h-panel button[class*="runFly"]')).find((e) => (e.textContent || '').trim().startsWith(want));
         if (!el) return false; el.click(); await new Promise((r) => setTimeout(r, 400)); return true; })()`, 10000);
       if (!ok) console.log(`shot ${file}: run row "${clickRun}" not found`);
+    }
+    if (clickLast) {   // 1.1 T355c: after the run pick, the LAST panel button with this text (the trail's Features Edit after its own Edit)
+      const ok = await evalAsync(b, `(async () => { const want = ${JSON.stringify(clickLast)};
+        const el = Array.from(document.querySelectorAll('.h-panel button')).filter((e) => (e.textContent || '').trim() === want).pop();
+        if (!el) return false; el.click(); await new Promise((r) => setTimeout(r, 400)); return true; })()`, 10000);
+      if (!ok) console.log(`shot ${file}: button "${clickLast}" not found`);
     }
     if (clickLift) {   // 1.1 L3: pick a lift row by its name (the lift table's first liftFly buttons; rider names come after a pick)
       const ok = await evalAsync(b, `(async () => { const want = ${JSON.stringify(clickLift)};
@@ -1170,7 +1187,7 @@ async function main() {
     const b = browsers[0];
     if (shotsArg) {
       await shots(b, base, path.resolve(shotsArg),
-        process.argv.includes("--list=t354c") ? T354C : process.argv.includes("--list=r14") ? R14 : process.argv.includes("--list=r12s7") ? R12S7 : process.argv.includes("--list=t355a") ? T355A : process.argv.includes("--list=t353c") ? T353C : process.argv.includes("--list=s3map") ? S3MAP : process.argv.includes("--list=export") ? EXPORT : process.argv.includes("--list=seats") ? SEATS : process.argv.includes("--list=pano") ? PANO : process.argv.includes("--list=hubfix") ? HUBFIX : process.argv.includes("--list=hublife") ? HUBLIFE : process.argv.includes("--list=hubui2") ? HUBUI2 : process.argv.includes("--list=hubui") ? HUBUI : process.argv.includes("--list=t337map") ? T337MAP : process.argv.includes("--list=t328map") ? T328MAP : process.argv.includes("--list=wave4map") ? WAVE4MAP : process.argv.includes("--list=t6map") ? T6MAP : process.argv.includes("--list=l3") ? L3 : process.argv.includes("--list=r3price") ? R3PRICE : process.argv.includes("--list=r3sliders-before") ? R3SLIDERS_BEFORE : process.argv.includes("--list=r3sliders") ? R3SLIDERS : process.argv.includes("--list=r3ui") ? R3UI : process.argv.includes("--list=r2fix") ? R2FIX : process.argv.includes("--list=r2tourism") ? R2TOURISM : process.argv.includes("--list=r2hub") ? R2HUB : process.argv.includes("--list=r2views") ? R2VIEWS : process.argv.includes("--list=r2sf") ? R2SF : process.argv.includes("--list=uiaudit") ? UIAUDIT : process.argv.includes("--list=plantext") ? PLANTEXT : process.argv.includes("--list=r2b") ? R2B : process.argv.includes("--list=r1f") ? R1F : process.argv.includes("--list=polish") ? POLISH : process.argv.includes("--list=icons2") ? ICONS2 : process.argv.includes("--list=tiers") ? TIERS : process.argv.includes("--list=icons") ? ICONS : process.argv.includes("--list=tips") ? TIPS616 : process.argv.includes("--list=t142") ? T142 : process.argv.includes("--list=intuitive") ? INTUITIVE : process.argv.includes("--list=merge2") ? MERGE2 : process.argv.includes("--list=merge") ? MERGE : process.argv.includes("--before") ? BEFORE : SHOTS);
+        process.argv.includes("--list=t354c") ? T354C : process.argv.includes("--list=t355c") ? T355C : process.argv.includes("--list=r14") ? R14 : process.argv.includes("--list=r12s7") ? R12S7 : process.argv.includes("--list=t355a") ? T355A : process.argv.includes("--list=t353c") ? T353C : process.argv.includes("--list=s3map") ? S3MAP : process.argv.includes("--list=export") ? EXPORT : process.argv.includes("--list=seats") ? SEATS : process.argv.includes("--list=pano") ? PANO : process.argv.includes("--list=hubfix") ? HUBFIX : process.argv.includes("--list=hublife") ? HUBLIFE : process.argv.includes("--list=hubui2") ? HUBUI2 : process.argv.includes("--list=hubui") ? HUBUI : process.argv.includes("--list=t337map") ? T337MAP : process.argv.includes("--list=t328map") ? T328MAP : process.argv.includes("--list=wave4map") ? WAVE4MAP : process.argv.includes("--list=t6map") ? T6MAP : process.argv.includes("--list=l3") ? L3 : process.argv.includes("--list=r3price") ? R3PRICE : process.argv.includes("--list=r3sliders-before") ? R3SLIDERS_BEFORE : process.argv.includes("--list=r3sliders") ? R3SLIDERS : process.argv.includes("--list=r3ui") ? R3UI : process.argv.includes("--list=r2fix") ? R2FIX : process.argv.includes("--list=r2tourism") ? R2TOURISM : process.argv.includes("--list=r2hub") ? R2HUB : process.argv.includes("--list=r2views") ? R2VIEWS : process.argv.includes("--list=r2sf") ? R2SF : process.argv.includes("--list=uiaudit") ? UIAUDIT : process.argv.includes("--list=plantext") ? PLANTEXT : process.argv.includes("--list=r2b") ? R2B : process.argv.includes("--list=r1f") ? R1F : process.argv.includes("--list=polish") ? POLISH : process.argv.includes("--list=icons2") ? ICONS2 : process.argv.includes("--list=tiers") ? TIERS : process.argv.includes("--list=icons") ? ICONS : process.argv.includes("--list=tips") ? TIPS616 : process.argv.includes("--list=t142") ? T142 : process.argv.includes("--list=intuitive") ? INTUITIVE : process.argv.includes("--list=merge2") ? MERGE2 : process.argv.includes("--list=merge") ? MERGE : process.argv.includes("--before") ? BEFORE : SHOTS);
       return 0;
     }
     if (process.argv.includes("--map-fixtures")) {

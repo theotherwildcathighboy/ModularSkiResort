@@ -86,6 +86,7 @@ namespace SkiResortMod.Systems
             public bool OpenEstimated; // GetRunSnow(...).Source == RunSnowSource.Estimated
             public double TopM, BottomM; // heights for the vertical. Non-finite values are skipped
             public bool Patrolled; // PatrolRule.Patrolled(run top xz, the area's active patrol huts)
+            public int ParkSize; // 1.1 T355c: the terrain park standing on it, 0 none, 1-3 = S / M / L (ParkFeatureSystem.StandingSize)
         }
 
         public struct LiftInput
@@ -183,6 +184,10 @@ namespace SkiResortMod.Systems
             // not). A bit here but not in VarietyBands = such runs exist and none is open (the hub's "no open green run").
             public bool SchoolRunCounted;
             public int BandsWhenOpen;
+            // Appended (1.1 T355c), in Equals: the terrain park term (ParkValueOf over the counted runs with a park standing), added to S;
+            // ParksCounted: how many parks count.
+            public double ParkValue;
+            public int ParksCounted;
 
             /// <summary>Exact field compare (for the Generation). It is bit-exact in any run order, because RunsValue (and RunsValueFull and
             /// RunsCapacity) is summed in ascending order. Every field, doubles bit for bit (Same). The lift sums are ascending too and the
@@ -209,7 +214,8 @@ namespace SkiResortMod.Systems
                        LodgeBestIndex == o.LodgeBestIndex &&
                        PriceTolerance == o.PriceTolerance && RunsPatrolled == o.RunsPatrolled &&
                        SchoolActive == o.SchoolActive && GreenCounted == o.GreenCounted && VarietyBands == o.VarietyBands &&
-                       SchoolRunCounted == o.SchoolRunCounted && BandsWhenOpen == o.BandsWhenOpen;
+                       SchoolRunCounted == o.SchoolRunCounted && BandsWhenOpen == o.BandsWhenOpen &&
+                       Same(ParkValue, o.ParkValue) && ParksCounted == o.ParksCounted;
             }
         }
 
@@ -229,6 +235,18 @@ namespace SkiResortMod.Systems
         private static bool IsFinite(double x)
         {
             return !double.IsNaN(x) && !double.IsInfinity(x);
+        }
+
+        /// <summary>1.1 T355c (T355-DESIGN 2.4, owner call 4): the terrain park term. Best = 8 / 12 / 16 for the largest counted park's size
+        /// S / M / L, plus 4 for each other counted park, at most 8 more (24 in all). 0 without a counted park.</summary>
+        public const double ParkBestS = 8.0, ParkBestM = 12.0, ParkBestL = 16.0, ParkEachOther = 4.0, ParkOthersMax = 8.0;
+
+        public static double ParkValueOf(int bestSize, int counted)
+        {
+            if (bestSize <= 0 || counted <= 0)
+                return 0.0;
+            double best = bestSize >= 3 ? ParkBestL : bestSize == 2 ? ParkBestM : ParkBestS;
+            return best + Math.Min(ParkEachOther * (counted - 1), ParkOthersMax);
         }
 
         /// <summary>Sorts <paramref name="values"/> and sums them ascending: the same sorted sequence, so the same sum bit for bit, for
@@ -285,6 +303,7 @@ namespace SkiResortMod.Systems
             // the band flags.
             bool green = false, blue = false, black = false, heights = false;
             int catCounted = 0;   // counted cat tracks: not a reason to leave the summer mode
+            int parkBest = 0;     // T355c: the largest counted park (1-3)
             int whenOpen = 0;     // Result.BandsWhenOpen
             double top = double.NegativeInfinity, bottom = double.PositiveInfinity;
             int runCount = runs?.Count ?? 0;
@@ -353,6 +372,11 @@ namespace SkiResortMod.Systems
                 if (!part.Counted)
                     continue;
                 r.RunsCounted++;
+                if (run.ParkSize > 0 && run.Served)   // design 2.4: it counts (open) and a lift serves it; an unserved trail may still count, its park does not
+                {
+                    r.ParksCounted++;   // T355c: a park counts while its run counts (open and served) and a feature stands
+                    parkBest = Math.Max(parkBest, Math.Min(run.ParkSize, 3));
+                }
                 s_CountedValues.Add(part.Value);
                 double skiers = RunSkiersPerDay(run, part);
                 if (skiers > 0.0)
@@ -444,7 +468,9 @@ namespace SkiResortMod.Systems
             r.BandsWhenOpen = whenOpen;
             r.SchoolActive = area.SchoolActive;
             r.SchoolValue = SchoolRule.ScoreValueOf(area.SchoolActive, r.SchoolRunCounted);
-            r.S = (r.RunsValue + r.LiftsApplied + r.SchoolValue) * r.VarietyMultiplier * r.VerticalMultiplier;
+            // 1.1 T355c: the terrain park term beside the school's, before variety and vertical (+0.0 without a park: S stays bit-exact)
+            r.ParkValue = ParkValueOf(parkBest, r.ParksCounted);
+            r.S = (r.RunsValue + r.LiftsApplied + r.SchoolValue + r.ParkValue) * r.VarietyMultiplier * r.VerticalMultiplier;
             int n;
             if (area.Lodges != null)
             {

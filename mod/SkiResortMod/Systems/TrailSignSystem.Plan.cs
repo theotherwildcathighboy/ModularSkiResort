@@ -233,6 +233,9 @@ namespace SkiResortMod.Systems
                     Shape = e.Shape, Kind = e.Trail.m_Kind, Flags = e.Trail.m_Flags, Band = band, GradePct = grade, Number = number,
                     SignNumber = signNumber, Area = AreaOf(e.Gate),
                 });
+                // T355c: a terrain park whose features stand gets its entrance gate (ParkFeatureSystem: the arc and the size letter)
+                if (ParkFeatureSystem.Current != null && ParkFeatureSystem.Current.GateSlot(e.Entity, out float gateAt, out int gateSize))
+                    input.ParkGates.Add(new ParkGateSlot { Trail = input.Trails.Count - 1, AtM = gateAt, Size = gateSize });
                 job.Entities.Add(e.Entity);
                 if (input.Names)
                     input.TrailNames.Add(known ? row.Name : null);

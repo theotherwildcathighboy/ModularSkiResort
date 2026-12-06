@@ -196,6 +196,10 @@ namespace SkiResortMod
             // It reads TrailSystem (PostTool, earlier in the frame): a trail made this frame is planned at the next check.
             updateSystem.UpdateAt<TrailSignSystem>(SystemUpdatePhase.Modification4B);
 
+            // Terrain park features (1.1 T355c): never-saved props (LivePath) derived from the parks' saved SkiTrailFeature lists. Same phase
+            // and reasons as the trail signs above (a Deleted tag at 4B reaches Modification5 before CleanUpSystem; paused edits re-stand).
+            updateSystem.UpdateAt<ParkFeatureSystem>(SystemUpdatePhase.Modification4B);
+
             // Power bridging must run BEFORE ElectricityBuildingGraphSystem in the same phase. Then the valve we add to the station stub is
             // visible the frame a station is created/updated (ElectricityBuildingGraphSystem's orphan gate otherwise deletes the connection).
             updateSystem.UpdateBefore<PowerBridgeSystem, Game.Simulation.ElectricityBuildingGraphSystem>(

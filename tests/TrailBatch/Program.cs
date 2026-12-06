@@ -21,6 +21,7 @@
 // - T7 (Signs.cs, TB-SG1..TB-SG12): the trail signs (TrailSignRules.cs): looks by grading, prefabs, placement, signs off, junctions, keys
 // - T324 (Junctions.cs, TB-JS1..TB-JS14): junction sign gantries and lift-base boards (JunctionSignRules.cs), the T7 lift-line rule
 // - T338 (Determinism.cs, TB-JS21..TB-JS24): one plan per city (shuffled inputs), the whole footprint clear, stations, unsigned reasons
+// - T355c (Park.cs, TB-PK1..TB-PK8): terrain park features (TerrainParkRules.cs): placement, the halfpipe, Auto line, re-projection, money, season
 // Run from the repo root: dotnet run --project tests/TrailBatch/TrailBatch.csproj -c Release
 // Prints `FAIL  where: msg` lines and one SUMMARY line. Environment.ExitCode = failures (the LiftBatch convention).
 
@@ -75,6 +76,7 @@ namespace TrailBatch
             JunctionTests();
             DeterminismTests();
             DerivedTests();   // T355b
+            ParkTests();   // T355c
             Console.WriteLine($"SUMMARY TrailBatch: {s_Checks} checks, {s_Failures} failure(s)");
             Environment.ExitCode = s_Failures;
             return s_Failures;

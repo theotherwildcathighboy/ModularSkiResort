@@ -57,6 +57,7 @@ import { currentResort, liftsOf, resortEntries, runsOf } from "./resortData";
 import {
   MAP_COLOR, MARK_KEEP_U, PANO_BASE_CHARS, PANO_PEAK_CHARS, PANO_REM_PER_U, PANO_ROAD_LARGE_PX, PANO_ROAD_NAMES, PANO_ROAD_NAMES_LARGE, PANO_SUMMIT_CHARS, SPOT_FIRST_PRIO, SPOT_FAN_SPOTS, RELIEF_LOAD_MS, compassTurn, exportNote, MAP_SIDE_REM, frameFacts, LEGEND_EU_MARK_EXTRA_REM, legendRows, mapFrame, mapSideRem, mapStackParts, mapStatCols, mapSideBySide, mapSbsParts, mapSbsPlace, mapStackHeightCss, mapInitialX, mapInitialY, mapPanelHeightRem, MAP_PANEL_REM, MAP_PANEL_SBS_REM, xsFontRem, MAP_COL_INNER_REM, MAP_COL_STAT_COLS, panoCompassZone, panoLabels, dashPattern,
   dashes, hollowWidths, discSpots,
+  PARK_GLYPH, PARK_ORANGE, parkBadgeAt, parkGlyphPoints, parkOvalPoints,
   isSpine, labelAnchor, labelLeadSpots, labelPriority, labelSpots, labelWidthU,
   loopLabelSpots, mapColorKey, placeLabels, pointsAttr, polyLength, reliefHas, reliefRect, reliefShown, SPOT_CHARS, labelLineU, scaleBar, shadeBase, shadeFill,
   shadeRuns, smoothLine, spotSpots, strokeWidthU, subPolyline, numberedMap,
@@ -211,11 +212,34 @@ function Lift({ l }: { l: TrailMapLift }): JSX.Element {
   );
 }
 
+/** 1.1 T355c: a terrain park's orange oval with its size letter at the trail's middle point (trailMapRules parkBadgeAt). */
+function ParkBadge({ r }: { r: TrailMapTrail }): JSX.Element | null {
+  const at = isSpine(r.trailKind, r.loop) ? parkBadgeAt(r.park ?? 0, r.pts) : null;
+  if (!at) return null;
+  return (
+    <g>
+      <polygon points={parkOvalPoints(at[0], at[1])} fill={PARK_ORANGE} stroke={MAP_COLOR.edge} strokeWidth={2} />
+      {PARK_GLYPH[r.park].map((s, k) => (
+        <polyline key={k} points={parkGlyphPoints(s, at[0], at[1])} fill="none" stroke={MAP_COLOR.paper} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
+      ))}
+    </g>
+  );
+}
+
+/** The legend's terrain park swatch: the badge's oval without a letter (the word says what it is). */
+function ParkSwatch(): JSX.Element {
+  return (
+    <svg viewBox="0 0 34 24" className={styles.mapSwatchPark}>
+      <polygon points={parkOvalPoints(17, 12)} fill={PARK_ORANGE} stroke={MAP_COLOR.edge} strokeWidth={2} />
+    </svg>
+  );
+}
+
 /** What the map shows that the legend's second and third rows name: only the marks this map draws. */
-interface LegendHas { natural: boolean; closed: boolean; bowl: boolean; thin: boolean; icy: boolean; forest: boolean; water: boolean }
+interface LegendHas { natural: boolean; closed: boolean; bowl: boolean; thin: boolean; icy: boolean; forest: boolean; water: boolean; park: boolean }
 
 /** The panorama's legend: the ratings and the lift only (its other marks are painted, not drawn as the plan draws them). */
-const NO_MARKS: LegendHas = { natural: false, closed: false, bowl: false, thin: false, icy: false, forest: false, water: false };
+const NO_MARKS: LegendHas = { natural: false, closed: false, bowl: false, thin: false, icy: false, forest: false, water: false, park: false };
 
 /** The legend, a paper strip joined to the map (so each swatch looks like its mark). The items, in this order: the rating marks of the
  *  grading in use with their map words, then natural, closed, bowl, too thin, icy (the ones this map has), forest and water (when the relief
@@ -256,6 +280,8 @@ function legendItems({ t, scheme, has, services, picto = [], lotSpaces = 0, stre
   if (has.bowl) add("bw", <div className={styles.mapSwatchBowl} />, t(HUB_LOC.mapLegendBowl));
   if (has.thin) add("th", <div className={styles.mapSwatchThin} />, t(HUB_LOC.mapLegendThin));
   if (has.icy) add("ic", <div className={styles.mapSwatchIcy} />, t(HUB_LOC.mapLegendIcy));
+  // 1.1 T355c: the terrain park oval, only when a park is on the map (the present-only rule)
+  if (has.park) add("pk", <ParkSwatch />, t(HUB_LOC.mapLegendPark));
   if (has.forest) add("fo", <div className={styles.mapSwatchForest} />, t(HUB_LOC.mapLegendForest));
   if (has.water) add("wa", <div className={styles.mapSwatchWater} />, t(HUB_LOC.mapLegendWater));
   add("lift", <div className={styles.mapSwatchLift} />, t(HUB_LOC.mapLegendLift));
@@ -545,6 +571,7 @@ export function TrailMapPanel(): JSX.Element | null {
     bowl: map.trails.some((r) => !isSpine(r.trailKind, r.loop) && r.pts.length >= 6),
     thin: map.trails.some((r) => r.thin.length > 0),
     icy: map.trails.some((r) => r.icy.length > 0),
+    park: map.trails.some((r) => (r.park ?? 0) > 0),
     forest: imgOn && reliefHas(map.reliefLayers ?? 0, TRAIL_MAP_LAYER.Forest),
     water: imgOn && reliefHas(map.reliefLayers ?? 0, TRAIL_MAP_LAYER.Water),
   }), [map.trails, imgOn, map.reliefLayers]);
@@ -882,6 +909,7 @@ export function TrailMapPanel(): JSX.Element | null {
             {trailsS.map((r, i) => (isSpine(r.trailKind, r.loop) && r.pts.length >= 4
               ? <Spine key={`p${i}`} r={r} color={MAP_COLOR[mapColorKey(r.band, scheme, r.gradePct)]} sizeM={map.sizeM} /> : null))}
             {map.lifts.map((l, i) => <Lift key={`l${i}`} l={l} />)}
+            {trailsS.map((r, i) => <ParkBadge key={`pk${i}`} r={r} />)}
             {labels.map((k) => (k.pin ? (
               <g key={`ld${k.i}`}>
                 <line x1={k.pin[0]} y1={k.pin[1]} x2={k.x + k.w / 2} y2={k.y + labelLineU(fs) / 2} stroke={MAP_COLOR.edge} strokeWidth={5} strokeLinecap="round" />

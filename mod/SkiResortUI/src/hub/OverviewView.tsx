@@ -1,7 +1,7 @@
 /*
  * src/hub/OverviewView.tsx - the Overview (Attraction tile): the score receipt and the mountain.
  * The receipt multiplies nothing: every number is a ResortLive field of C#'s model Result. -1 or a missing live row renders "–" (numArg).
- * The total's tooltip spells out the equation "(runs + lifts [+ school]) × variety × vertical" (SkiResortScore.cs:468 S) and
+ * The total's tooltip spells out the equation "(runs + lifts [+ school] [+ terrain parks]) × variety × vertical" (SkiResortScore.cs:468 S) and
  * HubRules.Terrain = K × sqrt(S). Operators sit in fixed cells ("√" is not on the Gameface font safe list). While `attractionHeld` the game
  * keeps the saved score, so the result row and the bar show "…". The view does not read ResortLive.luxuryIgnored (always 0, kept on the
  * wire for the contract).
@@ -284,7 +284,8 @@ function Receipt({ row, l, city, problems, build, areaRuns, t }: {
     VARIETY: numArg(l ? l.varietyMultiplier : -1, Unit.FloatTwoFractions),
     VERTICAL: numArg(l ? l.verticalMultiplier : -1, Unit.FloatTwoFractions),
   };
-  const school = receiptPartsVariant(l) === "school";
+  const partsVariant = receiptPartsVariant(l);   // 1.1 T355c: the school and the terrain park terms join the sum while they add
+  const partsAll = { ...parts, SCHOOL: numArg(l ? l.schoolValue : -1, Unit.FloatSingleFraction), PARKS: numArg(l ? l.parkValue : -1, Unit.FloatSingleFraction) };
   // The School row's flag. Built-but-0 has its own cause (the build strip's AlreadyBuilt lock = this shown sign has one).
   const schoolNow = schoolState(l, problems, row.sign, schoolBuiltOf(build));
   const schoolFlag = schoolFlagOf(schoolNow);
@@ -350,9 +351,10 @@ function Receipt({ row, l, city, problems, build, areaRuns, t }: {
         label={t(HUB_LOC.receiptTerrain)}
         value={l && l.terrain >= 0 ? numArg(l.terrain, Unit.FloatSingleFraction, true) : DASH}
         tip={<TipLines lines={[
-          school && l
-            ? <LocText key="p" entry={HUB_FMT.receiptPartsSchool} args={{ ...parts, SCHOOL: numArg(l.schoolValue, Unit.FloatSingleFraction) }} />
-            : <LocText key="p" entry={HUB_FMT.receiptParts} args={parts} />,
+          partsVariant === "schoolParks" ? <LocText key="p" entry={HUB_FMT.receiptPartsSchoolParks} args={partsAll} />
+            : partsVariant === "parks" ? <LocText key="p" entry={HUB_FMT.receiptPartsParks} args={partsAll} />
+              : partsVariant === "school" ? <LocText key="p" entry={HUB_FMT.receiptPartsSchool} args={partsAll} />
+                : <LocText key="p" entry={HUB_FMT.receiptParts} args={parts} />,
           <LocText key="r" entry={HUB_FMT.receiptRoot} args={{ K, TERRAIN: l && l.terrain >= 0 ? numArg(l.terrain, Unit.FloatSingleFraction) : DASH }} />,
           <LocText key="k" entry={HUB_FMT.receiptTipTerrain} args={{ K }} />,
         ]} />}
@@ -387,6 +389,11 @@ function Receipt({ row, l, city, problems, build, areaRuns, t }: {
           receiptMaxed(l, "school") ? t(HUB_LOC.receiptMaxSchool) : <IconText key="r" entry={HUB_LOC.receiptTipSchool} />,
           schoolMiss && <IconText key="m" entry={HUB_LOC[schoolMiss]} line missing />,
         ]} />} />
+      {/* 1.1 T355c: the terrain park term, only while a park adds something (the best by size, 4 for each other, at most 24). */}
+      {l && l.parkValue > 0 && (
+        <InfoLine sub op="+" label={t(HUB_LOC.receiptRowParks)} value={numArg(l.parkValue, Unit.FloatSingleFraction, false, false)}
+          tip={t(HUB_LOC.receiptTipParks)} />
+      )}
       {/* The Variety row's flag at a glance (like the School row's "No green run"): the Warning glyph and the missing ratings' shapes. */}
       <InfoLine sub op="×" label={t(HUB_LOC.receiptRowVariety)}
         flagShapes={needs.length > 0 ? needs.flatMap((n) => NEED_BANDS[n].map((b) => <BandMarker key={`${n}-${b}`} band={b} />)) : undefined}

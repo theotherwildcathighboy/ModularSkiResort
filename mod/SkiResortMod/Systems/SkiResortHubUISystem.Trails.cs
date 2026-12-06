@@ -28,6 +28,20 @@ namespace SkiResortMod.Systems
         private void OnEditTrail(Entity trail) =>
             Trigger("editTrail", new Request { Kind = RequestKind.EditTrail, Entity = trail });
 
+        // 1.1 T355c (contract 90): the terrain park rows. Park on / off, Auto line and Clear queue TrailSystem's park actions (refunds, one
+        // undo step each); Edit features opens the trail tool's park mode on the trail and flies to it.
+        private void OnSetTrailPark(Entity trail, bool on) =>
+            Trigger("setTrailPark", new Request { Kind = RequestKind.SetTrailPark, Entity = trail, Bool = on });
+
+        private void OnEditParkFeatures(Entity trail) =>
+            Trigger("editParkFeatures", new Request { Kind = RequestKind.EditParkFeatures, Entity = trail });
+
+        private void OnParkAutoLine(Entity trail) =>
+            Trigger("parkAutoLine", new Request { Kind = RequestKind.ParkAutoLine, Entity = trail });
+
+        private void OnParkClear(Entity trail) =>
+            Trigger("parkClear", new Request { Kind = RequestKind.ParkClear, Entity = trail });
+
         private void ApplyTrailRequest(Request r)
         {
             TrailSystem trails = Trails;
@@ -67,6 +81,53 @@ namespace SkiResortMod.Systems
                     LastTriggerText = $"trail signs {r.Bool} {Ent(r.Entity)}: queued";
                     break;
                 }
+                case RequestKind.SetTrailPark:
+                case RequestKind.ParkAutoLine:
+                case RequestKind.ParkClear:
+                {
+                    if (!TerrainParkRules.ParkKind(t.m_Kind) && (r.Kind != RequestKind.SetTrailPark || r.Bool))
+                    {
+                        LastTriggerText = $"{r.Kind} {Ent(r.Entity)}: kind {t.m_Kind} is not groomed";
+                        Mod.Log.Info($"Hub [trail] {r.Kind} on {Ent(r.Entity)} refused: only a groomed trail can be a terrain park ({r.Source})");
+                        return;
+                    }
+                    TrailSystem.ParkAction action = r.Kind == RequestKind.ParkAutoLine ? TrailSystem.ParkAction.Auto
+                        : r.Kind == RequestKind.ParkClear ? TrailSystem.ParkAction.Clear
+                        : r.Bool ? TrailSystem.ParkAction.On : TrailSystem.ParkAction.Off;
+                    trails.RequestPark(r.Entity, action, source);
+                    Mod.Log.Info($"Hub [trail] park {action} on {Ent(r.Entity)}: queued ({r.Source})");
+                    LastTriggerText = $"park {action} {Ent(r.Entity)}: queued";
+                    break;
+                }
+                case RequestKind.EditParkFeatures:
+                {
+                    TrailStrokeToolSystem tool = TrailTool;
+                    if (tool == null)
+                    {
+                        LastTriggerText = $"editParkFeatures {Ent(r.Entity)}: no trail tool";
+                        return;
+                    }
+                    if (!TerrainParkRules.ParkKind(t.m_Kind))
+                    {
+                        LastTriggerText = $"editParkFeatures {Ent(r.Entity)}: kind {t.m_Kind} is not groomed";
+                        return;
+                    }
+                    if (tool.Active && tool.ParkTarget == r.Entity)
+                    {
+                        tool.Deactivate(source);   // the button is a toggle, like Edit
+                        LastTriggerText = $"editParkFeatures {Ent(r.Entity)}: tool closed";
+                        PushDrawRun();
+                        return;
+                    }
+                    ApplyDrawToTool();
+                    string opened = tool.ActivatePark(r.Entity, "hub park" + SourceSuffix(r.Source));
+                    m_DrawBowl = false;
+                    ApplyFocusRun(r.Entity, r.Source);
+                    Mod.Log.Info($"Hub [trail] edit features {Ent(r.Entity)} -> {opened} ({r.Source})");
+                    LastTriggerText = $"editParkFeatures {Ent(r.Entity)}: {opened}";
+                    PushDrawRun();
+                    break;
+                }
                 case RequestKind.DeleteTrail:
                     trails.RequestDelete(r.Entity, source);
                     Mod.Log.Info($"Hub [trail] delete {Ent(r.Entity)}: queued ({r.Source})");
@@ -81,7 +142,7 @@ namespace SkiResortMod.Systems
                         return;
                     }
                     bool bowl = t.m_Kind == TrailRules.TrailBowl;
-                    if (tool.Active && tool.AreaMode == bowl)
+                    if (tool.Active && tool.AreaMode == bowl && !tool.ParkMode)   // T355c: from park mode, Edit switches to the trail
                     {
                         tool.Deactivate(source);   // the Edit button is a toggle, like the tile
                         LastTriggerText = $"editTrail {Ent(r.Entity)}: tool closed";

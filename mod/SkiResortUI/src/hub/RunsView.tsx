@@ -88,10 +88,10 @@ export function RunsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): J
   const focusedRow = focusedId ? rows.find((r) => r.entity && entityId(r.entity) === focusedId) : undefined;
   const reshaping = !!focusedRow && draw.active && sameEntity(reshape, focusedRow.entity);
   const toolRows = quick?.active ? <QuickRunsRows />
-    : reshaping && focusedRow ? <RunPropRows key={focusedId} row={focusedRow} editing />
+    : reshaping && focusedRow ? <RunPropRows key={focusedId} row={focusedRow} editing draw={draw} />
     : draw.active ? <DrawRunRows draw={draw} />
       : glade?.active ? <TreeRows toggle={false} />
-        : focusedRow ? <RunPropRows key={focusedId} row={focusedRow} editing={false} /> : null;
+        : focusedRow ? <RunPropRows key={focusedId} row={focusedRow} editing={false} draw={draw} /> : null;
   // The plan sheet's lifts (R1-d) stay with the planner closed, above whatever else the area holds (the open planner draws them itself).
   const contextRows = !quick?.active && sheetShows(quick) ? (toolRows ? <><LiftSheetRows /><Divider />{toolRows}</> : <LiftSheetRows />) : toolRows;
   const context = contextRows && <>{contextRows}<Divider /></>;
