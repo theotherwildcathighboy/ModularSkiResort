@@ -20,6 +20,29 @@ THE SET (prefab-local meters: x lateral, y up, z = the readable side. Origin = p
     SkiTrailPoleB   trail edge pole. 56 mm, 1.90 m body and a 5 cm tip, in the slot-2 color, with a painted fluorescent
         orange top (1.62 m to the tip, 33 cm) over one 8 cm reflective white band: a piste pole, not a road delineator.
 
+THE A2 SET (T355 art round A2, generation C, fix round 2026-12-06 after the Fable critique; names and sizes are
+TrailSignRules.Derived.cs's art contract, the fix round's changes are listed for T355b in docs/research/1.1/A2-SIGNS-REPORT.md;
+orange = what patrol sets out (rope, pennants, CLOSED, SLOW), yellow = a permanent warning on a post (MERGE); black print INK;
+the scene shots live in junction_signs.py --a2-shots)
+    SkiTrailheadSignC   Trailhead header: the T7 pipe post (to 2.90 m) with a charcoal 1.20 x 0.50 header at 2.50 m (face z
+        0.031, so the code's z 0.035 parts sit 4 mm proud): a 4 mm plate socket (0.39, hidden behind the plate) at x 0.29 for the 0.40 SkiTrailheadPlate*
+        (NA shape or EU disc) and a white number window 0.50 x 0.36 at x -0.27 for the T5 black glyph digits. A complete sign
+        without Write Everywhere. Charcoal back with the resort mark between the rails.
+    SkiTrailheadNameStripC   The WE name board: charcoal 1.20 x 0.24 at 2.10 m with a white keyline, its own rail and clamp on
+        the header's post (same origin). The code stands it only with WE names (layout SkiTrailheadNameStrip.wedefault.xml).
+    SkiClosureRope12C / 20C / 30C   Bamboo poles (34 mm, 1.20 m +-5 cm, sunk 0.60 m, leaning up to 2.5 deg, painted orange
+        tops) at x = +-6 / 10 / 15 and inside, an ODD number of bays (3, 5, 5) so no pole stands at the middle; a 28 mm orange
+        rope sagging 0.12 m in every bay (the middle at 0.98 m for all three); double-sided orange pennants every 0.60 m, none
+        within 0.52 m of the middle.
+    SkiClosedPlateC   0.90 x 0.45 black CLOSED on safety orange, 4 mm aluminum, two galvanized hooks over the rope's middle
+        (origin = the rope's middle on the ground); both faces.
+    SkiClosedPlateEuC   0.50 m prohibition disc on the same hooks: white, red ring, red bar top-left to bottom-right; both faces.
+    SkiSlowBannerC   A-frame sandwich board 1.20 x 1.00, 15 deg lean, panels on 0.20 m into the snow, hinge rod and two
+        spreaders; black SLOW on both faces.
+    SkiMergeSignC   0.60 m warning-yellow diamond on the T7 post (center 2.00 m), two straight lanes joining into one.
+    SkiCautionCrossC   Two T7 edge-pole bodies (56 mm) crossed at 25 deg, on to 0.40 m below the origin, fixed orange (no
+        color rows), black tape at the cross.
+
 FACING
     The readable faces point to Blender -Y = prefab +Z. TrailSignSystem turns a sign with quaternion.RotateY(YawOf(-dir)),
     so prefab +Z faces uphill, toward the skier coming down. Unverified in game until the set is imported.
@@ -40,7 +63,7 @@ UV / ATLAS
     cylinder). A guillotine packer places the islands at their target px/m times the largest common scale that fits, with
     a 3 px margin painted in the island's own material. Rotation by 90 degrees is allowed (never a mirror).
 
-One LOD on purpose: 24 - 168 tris, below any vanilla prop band's median LOD0; a chain saves nothing.
+One LOD on purpose: 24 - 168 tris (A2: 36 - 372), below any vanilla prop band's median LOD0; a chain saves nothing.
 Deterministic: explicit vertices, packed UVs, numpy maps from a fixed seed. No top-level side effects.
 """
 
@@ -74,6 +97,9 @@ PAD = 3                    # px margin around every island (mip bleed, painted i
 SCALE_START = 2.5          # the packer tries this common px/m scale first, then shrinks 4 % per step
 SEED = 20261204
 CAPS = {"board": 120, "disc": 170, "pole": 32}   # disc 160 -> 170 in-round (20 rim segments, under 5 % over)
+# 1.1 T355 A2 (letter C): this round's own caps (no prior owner cap), set from the first build with headroom under 10 %
+CAPS.update({"trailhead": 120, "rope12": 200, "rope20": 300, "rope30": 400, "hangplate": 40, "aframe": 80,
+             "diamond": 120, "cross": 60, "namestrip": 60, "hangdisc": 100})   # fix round: the split strip, the EU disc
 BACK_PRINT = True          # NA board back carries the face print (white, frame, symbol); False = plain charcoal back
 
 
@@ -155,10 +181,11 @@ ASSETS = {
     "SkiTrailSignDisc": dict(kind="disc"),
     "SkiTrailPole": dict(kind="pole"),
 }
+T7_KINDS = ("board", "disc", "pole")
 
 
 def mesh_name(prefab):
-    return prefab + LETTER
+    return prefab + ASSETS.get(prefab, {}).get("letter", LETTER)
 
 
 # --------------------------------------------------------------------------------------
@@ -419,7 +446,406 @@ def build_pole(spec):
     return B
 
 
-BUILDERS = {"board": build_board, "disc": build_disc, "pole": build_pole}
+# --------------------------------------------------------------------------------------
+# 1.1 T355 art round A2 (letter C): the derived piste signs. Names, frames and sizes are the code's art contract
+# (TrailSignRules.Derived.cs "the art contract (round A2)", docs/research/1.1/T355B-REPORT.md "Prefabs A2 must deliver").
+# Prefab frame: origin at the post foot or the rope's middle on the ground, +Z (Blender -Y) readable, y up.
+# --------------------------------------------------------------------------------------
+
+A2_LETTER = "C"            # the trail sign family's next letter (B = the shipped-to-1.1 T7 set)
+SIGN_ORANGE = ORANGE_TOP   # ONE safety orange for everything patrol SETS OUT and moves: rope, pennants, CLOSED, SLOW, sash
+# Palette rule (fix round, critique call 3): orange = set out by patrol, yellow = a permanent warning on a post (MERGE).
+# Vanilla CS2 ships no road warning sign (Game/*.cok searched 2026-12-06: no warning-sign prefab or texture), so the tone follows
+# the road warning yellow of MUTCD practice, a saturated sRGB (252, 204, 0) [U]: v1's (255, 199, 5) went ochre under AgX.
+SIGN_YELLOW = ((0.99, 0.80, 0.00), 0.0, 0.55)
+SIGN_RED = ((0.80, 0.05, 0.05), 0.0, 0.55)      # prohibition red (EU closed disc): ring and bar, road practice [U]
+INK = ((0.035, 0.035, 0.04), 0.0, 0.45)          # black print on orange / yellow sheeting
+BAMBOO = ((0.76, 0.64, 0.40), 0.0, 0.42)         # natural bamboo cane (closure rope poles)
+BAMBOO_NODE = ((0.53, 0.42, 0.24), 0.0, 0.36)
+BAMBOO_END = ((0.86, 0.78, 0.58), 0.0, 0.30)
+ROPE_MAT = ((0.98, 0.52, 0.08), 0.0, 0.30)       # orange polypropylene rope
+NA_POLE_PAINT = ((1.00, 0.42, 0.15), 0.0, 0.55)  # NA_POLE_ROW painted in BaseColor: the cross has no color rows (Variation -1)
+TAPE = ((0.05, 0.05, 0.055), 0.0, 0.40)          # black tape lashing at the cross
+
+# Trailhead (fix round, critique H1 / M1 / M2 / call 2). A 1.20 x 0.50 charcoal header at a 2.50 m center on a 2.90 m post:
+# a 0.39 socket (hidden behind the plate) for the 0.40 trailhead plate (junction_signs SkiTrailheadPlate*) on the reader's left and a white number
+# window on the right, for the T5 black glyph digits (number_tiles GLYPH_CLASSES "T5": ink-only meshes, so no tile edge and no
+# two-tone field). Game frame: TrailheadPlate (0.29, 2.50, 0.035), TrailheadWindow (-0.27, 2.50, 0.035), T5 cell 0.14.
+# The face sits at game z 0.031: the plate's back (4 mm socket) and the digit origin (glyph 1 mm off the face) at z 0.035.
+# The WE name moved to its own mesh, SkiTrailheadNameStrip (same origin and rotation, the code stands it only with WE names):
+# without Write Everywhere the header alone is the whole sign.
+TH = dict(W=1.20, H=0.50, ZC=2.50, FACE_Z=0.031, T=0.014, TOP=2.90, RAIL_DZ=0.15, RAIL_Y=0.018,
+          PLATE_GX=0.29, WIN_GX=-0.27, WIN_W=0.50, WIN_H=0.36, SOCKET=0.39, SOCKET_T=0.004, BAND=0.025,
+          MARK_H=0.18, MARK_S=0.36, STRIP_H=0.24, STRIP_ZC=2.10)
+
+# Closure rope sets. End poles at x = +-span / 2 (the code's RopePoleOutM sits them 0.5 m outside the walls). Inner bamboo poles
+# split the span into an ODD number of bays <= 6 m, so no pole stands under the plate at the middle. Sag 0.12 m in every bay:
+# the rope's middle is at ROPE_MID for all three classes, where the CLOSED plate hangs. Fix round: poles sunk 0.60 m (M7) and
+# set by hand (L6): each leans up to 2.5 deg about its rope point (end poles across the rope only) and its top varies +-5 cm.
+ROPE_BAYS = {12: 3, 20: 5, 30: 5}
+BAMBOO_R, BAMBOO_N, BAMBOO_TOP, BAMBOO_SINK = 0.017, 6, 1.20, 0.60
+BAMBOO_CAP = 0.92                    # painted safety-orange pole tops from here up (closure-pole practice; reads at distance)
+BAMBOO_LEAN, BAMBOO_DTOP = 2.5, 0.05
+ROPE_R, ROPE_N, ROPE_Z, ROPE_SAG = 0.014, 3, 1.10, 0.12   # 28 mm: a heavy closure rope (critique: 20 mm vanished at 30 m)
+ROPE_MID = ROPE_Z - ROPE_SAG
+PENNANT = dict(w=0.18, h=0.24, pitch=0.60, clear=0.30, mid=0.52)   # mid: no pennant within this of x = 0 (the plate's place)
+HANG = dict(T=0.004, gap=0.045, hook_dx=0.10, hook=(0.006, 0.004))
+AFRAME = dict(W=1.20, H=1.00, lean=15.0, T=0.016, sink=0.35, hinge_r=0.016, spread_z=0.42, band=(0.030, 0.055))
+DIAMOND = dict(side=0.60, ZC=2.00, T=0.008, top=2.30, rail_dz=0.13, band=(0.014, 0.034))
+CROSS = dict(lean=25.0, t_cross=1.25, sink=0.05, ext_z=0.40, dy=0.029, tape=(1.21, 1.29))   # ext_z: poles run on to z -0.40
+EU_DISC = dict(D=0.50, N=16, ring=0.050, bar=0.025)   # prohibition disc: ring width, bar half width (bar = ring)
+
+ASSETS.update({
+    "SkiTrailheadSign": dict(kind="trailhead", letter=A2_LETTER, tex=1024),
+    "SkiTrailheadNameStrip": dict(kind="namestrip", letter=A2_LETTER, hung=True),
+    "SkiClosureRope12": dict(kind="rope", span=12.0, cap="rope12", letter=A2_LETTER, sink=BAMBOO_SINK),
+    "SkiClosureRope20": dict(kind="rope", span=20.0, cap="rope20", letter=A2_LETTER, sink=BAMBOO_SINK),
+    "SkiClosureRope30": dict(kind="rope", span=30.0, cap="rope30", letter=A2_LETTER, sink=BAMBOO_SINK),
+    "SkiClosedPlate": dict(kind="hangplate", W=0.90, H=0.45, print="na_closed", letter=A2_LETTER, hung=True),
+    "SkiClosedPlateEu": dict(kind="hangdisc", W=EU_DISC["D"], H=EU_DISC["D"], print="eu_closed", letter=A2_LETTER, hung=True),
+    "SkiSlowBanner": dict(kind="aframe", letter=A2_LETTER, sink=AFRAME["sink"]),
+    "SkiMergeSign": dict(kind="diamond", letter=A2_LETTER),
+    "SkiCautionCross": dict(kind="cross", letter=A2_LETTER, sink=0.41),   # ext_z 0.40 + the tilted pole rim (min z -0.412)
+})
+A2_TRAIL = [k for k, v in ASSETS.items() if v.get("letter") == A2_LETTER]
+# The hand-placed trail sign anchor (T355-DESIGN 3.5) is an object prefab on the trailhead mesh: no mesh of its own.
+# Fix round (critique call 8): SkiSignAnchorPost -> SkiSignAnchorTrail (it names the sign's job, as Direction and Board do).
+ANCHOR_OBJECTS = {"SkiSignAnchorTrail": "SkiTrailheadSign"}
+
+
+def face_auto(part, idx, isl, out, st):
+    """Explicit-UV face whose winding is fixed here (reversed with s mirrored, so the UVs stay unmirrored). For unprinted
+    surfaces only: a mirror would flip printed text."""
+    pts = [V(part.verts[i]) for i in idx]
+    if _newell(pts).dot(V(out)) <= 0.0:
+        idx = list(reversed(idx))
+        st = [(-s, q) for s, q in reversed(st)]
+    part.face(idx, isl, out, st=st)
+
+
+def face_out(part, idx, isl, out, st_of):
+    """Explicit-UV face, winding made outward first, then st_of(vertex) per corner (never mirrored: st_of maps the viewer's
+    right / up on that side, so text printed through it reads right)."""
+    pts = [V(part.verts[i]) for i in idx]
+    if _newell(pts).dot(V(out)) <= 0.0:
+        idx = list(reversed(idx))
+    part.face(idx, isl, out, st=[st_of(part.verts[i]) for i in idx])
+
+
+def obox(B, part, key, mat, ppm, c, ex, ey, ez, h, skip=(), override=None):
+    """Oriented box: center c, unit axes ex / ey / ez, half sizes h. One planar island per face unless `override` names one."""
+    c, ex, ey, ez = V(c), V(ex), V(ey), V(ez)
+    corner = {}
+    for i in (0, 1):
+        for j in (0, 1):
+            for k in (0, 1):
+                corner[(i, j, k)] = part.v(c + ex * h[0] * (2 * i - 1) + ey * h[1] * (2 * j - 1) + ez * h[2] * (2 * k - 1))
+    faces = {"-x": ((0, 0, 0), (0, 1, 0), (0, 1, 1), (0, 0, 1), -ex), "+x": ((1, 0, 0), (1, 1, 0), (1, 1, 1), (1, 0, 1), ex),
+             "-y": ((0, 0, 0), (1, 0, 0), (1, 0, 1), (0, 0, 1), -ey), "+y": ((0, 1, 0), (1, 1, 0), (1, 1, 1), (0, 1, 1), ey),
+             "-z": ((0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0), -ez), "+z": ((0, 0, 1), (1, 0, 1), (1, 1, 1), (0, 1, 1), ez)}
+    for name, (*cs, n) in faces.items():
+        if name in skip:
+            continue
+        isl = (override or {}).get(name) or B.isl(f"{key}{name}", mat, ppm, tuple(n))
+        part.face([corner[x] for x in cs], isl, tuple(n))
+
+
+def print_center(isl, p):
+    """The (s, q) of world point p in a planar island's frame: the center the painter prints around."""
+    t, b, _n = isl.frame
+    isl.pc = (V(p).dot(t), V(p).dot(b))
+    return isl
+
+
+def _std_box(B, part, key, lo, hi, mat, ppm, skip=(), override=None):
+    isl = {}
+    for d in ("-x", "+x", "-y", "+y", "-z", "+z"):
+        if d not in skip:
+            isl[d] = (override or {}).get(d) or B.isl(f"{key}{d}", mat, ppm, _DIR[d])
+    box(part, lo, hi, lambda d: isl[d], skip=skip)
+
+
+def _th_frame():
+    """Shared trailhead geometry: board front / back y, the post axis y (behind the rails), half width."""
+    d = TH
+    yf = -d["FACE_Z"]
+    yb = yf + d["T"]
+    return yf, yb, yb + d["RAIL_Y"] + POST_APO, d["W"] / 2.0
+
+
+def _th_rail(B, k, z, yb, yp, hx):
+    _std_box(B, B.part(f"rail_{k}"), f"rail{k}", (-(hx - 0.05), yb, z - RAIL_H / 2), (hx - 0.05, yp - POST_APO, z + RAIL_H / 2),
+             "alu", 350, skip=("-y",))
+    clamp = B.part(f"clamp_{k}")
+    cylinder(clamp, (0, yp, 0), (0, 0, 1), CLAMP_R, z - CLAMP_H / 2, z + CLAMP_H / 2, CLAMP_N, B.isl(f"clamp{k}", "galv", 350),
+             cap_top=B.isl(f"clamp{k}_top", "galv", 350, (0, 0, 1)), cap_bot=B.isl(f"clamp{k}_bot", "galv", 350, (0, 0, -1)))
+
+
+def build_trailhead(spec):
+    """Charcoal header board (white number window, 0.39 plate socket, frame keyline) on a T7 pipe post: a complete sign alone."""
+    B = Build()
+    d = TH
+    yf, yb, yp, hx = _th_frame()
+    z0, z1 = d["ZC"] - d["H"] / 2.0, d["ZC"] + d["H"] / 2.0
+    face = B.isl("face", "th_face", 600, (0, -1, 0))
+    face.pc = (0.0, d["ZC"])
+    back = B.isl("back", "th_back", 250, (0, 1, 0))
+    back.pc = (0.0, d["ZC"])
+    _std_box(B, B.part("header"), "hedge", (-hx, yf, z0), (hx, yb, z1), "charcoal", 400, override={"-y": face, "+y": back})
+    px, hs = -d["PLATE_GX"], d["SOCKET"] / 2.0
+    _std_box(B, B.part("socket"), "socket", (px - hs, yf - d["SOCKET_T"], d["ZC"] - hs), (px + hs, yf, d["ZC"] + hs),
+             "charcoal", 400, skip=("+y",))
+    post = B.part("post")
+    cylinder(post, (0, yp, 0), (0, 0, 1), POST_R, 0.0, d["TOP"], POST_N, B.isl("post", "galv", 200),
+             cap_top=B.isl("post_cap", "plastic", 300, (0, 0, 1)))
+    for k, z in enumerate((d["ZC"] - d["RAIL_DZ"], d["ZC"] + d["RAIL_DZ"])):
+        _th_rail(B, k, z, yb, yp, hx)
+    return B
+
+
+def build_namestrip(spec):
+    """SkiTrailheadNameStrip: the WE name board under the header, same origin as SkiTrailheadSign (it clamps to that post at
+    STRIP_ZC with its own rail). The code stands it only when Write Everywhere names are on."""
+    B = Build()
+    d = TH
+    yf, yb, yp, hx = _th_frame()
+    s0, s1 = d["STRIP_ZC"] - d["STRIP_H"] / 2.0, d["STRIP_ZC"] + d["STRIP_H"] / 2.0
+    sface = B.isl("face", "th_strip", 300, (0, -1, 0))
+    sface.pc = (0.0, d["STRIP_ZC"])
+    _std_box(B, B.part("strip"), "sedge", (-hx, yf, s0), (hx, yb, s1), "charcoal", 300, override={"-y": sface})
+    _th_rail(B, 0, d["STRIP_ZC"], yb, yp, hx)
+    return B
+
+
+def rope_layout(span):
+    bays = ROPE_BAYS[int(round(span))]
+    L = span / bays
+    return bays, L, [-span / 2.0 + k * L for k in range(bays + 1)]
+
+
+def rope_z(x, span):
+    """Rope height (m) at x: a parabola of ROPE_SAG in every bay, ROPE_Z at the poles."""
+    bays, L, xs = rope_layout(span)
+    k = min(bays - 1, max(0, int((x + span / 2.0) // L)))
+    t = (x - xs[k]) / L
+    return ROPE_Z - ROPE_SAG * 4.0 * t * (1.0 - t)
+
+
+def tube(part, pts, r, n, isl):
+    """Tube along a polyline in the XZ plane (y = 0), n sides, explicit st (around, along from 0)."""
+    m = len(pts)
+    arcs = [0.0]
+    for i in range(1, m):
+        arcs.append(arcs[-1] + (V(pts[i]) - V(pts[i - 1])).length)
+    rings, frames = [], []
+    for i in range(m):
+        a = (V(pts[min(i + 1, m - 1)]) - V(pts[max(i - 1, 0)])).normalized()
+        e1 = V((0.0, 1.0, 0.0))
+        e2 = a.cross(e1)
+        frames.append((e1, e2))
+        rings.append([part.v(V(pts[i]) + r * (math.cos(2 * math.pi * j / n) * e1 + math.sin(2 * math.pi * j / n) * e2))
+                      for j in range(n)])
+    arc = 2.0 * math.pi * r / n
+    for i in range(m - 1):
+        e1, e2 = frames[i]
+        for j in range(n):
+            jj = (j + 1) % n
+            mid = 2 * math.pi * (j + 0.5) / n
+            out = math.cos(mid) * e1 + math.sin(mid) * e2
+            face_auto(part, (rings[i][j], rings[i][jj], rings[i + 1][jj], rings[i + 1][j]), isl, out,
+                      [(j * arc, arcs[i]), ((j + 1) * arc, arcs[i]), ((j + 1) * arc, arcs[i + 1]), (j * arc, arcs[i + 1])])
+
+
+def build_rope(spec):
+    """Bamboo poles (sunk BAMBOO_SINK), an orange rope sagging in every bay, orange pennants (none at the middle: the plate)."""
+    B = Build()
+    span = spec["span"]
+    bays, L, xs = rope_layout(span)
+    side = B.isl("bamboo", "bamboo", 300)                  # every pole shares these texels (identical (s, q))
+    cap = B.isl("bamboo_end", "bamboo_end", 600)
+    rng = np.random.default_rng(SEED + int(span))
+    for k, x in enumerate(xs):
+        p = B.part(f"pole_{k}")
+        end = k in (0, len(xs) - 1)
+        lx = 0.0 if end else math.radians(rng.uniform(-BAMBOO_LEAN, BAMBOO_LEAN))   # end poles lean across the rope only
+        ly = math.radians(rng.uniform(-BAMBOO_LEAN, BAMBOO_LEAN))
+        a = V((math.sin(lx), math.sin(ly), 1.0)).normalized()
+        top = BAMBOO_TOP + rng.uniform(-BAMBOO_DTOP, BAMBOO_DTOP)
+        c = V((x, 0.0, ROPE_Z)) - a * (ROPE_Z / a.z)      # the axis passes through the rope point (x, 0, ROPE_Z)
+        _b, ring = cylinder(p, c, a, BAMBOO_R, -BAMBOO_SINK / a.z, top / a.z, BAMBOO_N, side)
+        tc = c + a * (top / a.z)
+        e1, e2 = _basis(a)
+        face_out(p, ring, cap, tuple(a), lambda v, tc=tc, e1=e1, e2=e2: ((V(v) - tc).dot(e1), (V(v) - tc).dot(e2)))
+    rope = B.part("rope")
+    risl = B.isl("rope", "rope", 160)                     # every half bay shares it
+    nh = max(2, int(math.ceil(L / 2.0 / 1.0)))
+    for k in range(bays):
+        xm = 0.5 * (xs[k] + xs[k + 1])
+        for a, b in ((xs[k], xm), (xm, xs[k + 1])):
+            pts = [(a + (b - a) * i / nh, 0.0, rope_z(a + (b - a) * i / nh, span)) for i in range(nh + 1)]
+            if b == xm:
+                pts = list(reversed(pts))                 # both halves run from the bay middle out: one shared island
+            tube(rope, pts, ROPE_R, ROPE_N, risl)
+    pn = B.part("pennants")
+    pisl = B.isl("pennant", "pennant", 300)
+    w, h, pitch = PENNANT["w"], PENNANT["h"], PENNANT["pitch"]
+    for k in range(bays):
+        a, b = xs[k] + PENNANT["clear"], xs[k + 1] - PENNANT["clear"]
+        n = int(math.floor((b - a) / pitch + 1e-6)) + 1
+        start = 0.5 * (a + b) - 0.5 * (n - 1) * pitch
+        for i in range(n):
+            c = start + i * pitch
+            if abs(c) < PENNANT["mid"]:
+                continue
+            x0, x1 = c - w / 2.0, c + w / 2.0
+            for y, out in ((-0.0006, (0, -1, 0)), (0.0006, (0, 1, 0))):
+                ids = [pn.v((x0, y, rope_z(x0, span))), pn.v((x1, y, rope_z(x1, span))), pn.v((c, y, rope_z(c, span) - h))]
+                face_auto(pn, ids, pisl, out, [(w, h), (0.0, h), (w / 2.0, 0.0)])   # CCW st (one orange: orientation free)
+    return B
+
+
+def build_hangplate(spec):
+    """A thin plate hung from the rope's middle by two hooks; the print on both faces (read from up- and downhill)."""
+    B = Build()
+    W, H, t = spec["W"], spec["H"], HANG["T"]
+    top = ROPE_MID - HANG["gap"]
+    zc = top - H / 2.0
+    face = B.isl("face", spec["print"], 600, (0, -1, 0))
+    face.pc = (0.0, zc)
+    p = B.part("plate")
+    _std_box(B, p, "edge", (-W / 2, -t / 2, zc - H / 2), (W / 2, t / 2, zc + H / 2), "sign_orange", 300, skip=("+y",),
+             override={"-y": face})
+    ids = [p.v((x, t / 2, z)) for x, z in ((-W / 2, zc - H / 2), (W / 2, zc - H / 2), (W / 2, zc + H / 2), (-W / 2, zc + H / 2))]
+    face_out(p, ids, face, (0, 1, 0), lambda v: (-v[0], v[2]))        # back print: s = -x = the downhill reader's right
+    hx, hy = HANG["hook"]
+    for k, sx in enumerate((-1, 1)):
+        x = sx * (W / 2 - HANG["hook_dx"])
+        _std_box(B, B.part(f"hook_{k}"), f"hook{k}", (x - hx, -hy, top - 0.03), (x + hx, hy, ROPE_MID + 0.004 + ROPE_R), "galv", 300)
+    return B
+
+
+def build_hangdisc(spec):
+    """EU closed plate (fix round, critique H2): a white prohibition disc, red ring and red diagonal bar, hung from the rope's
+    middle by two hooks; the print on both faces."""
+    B = Build()
+    D, n, t = spec["W"], EU_DISC["N"], HANG["T"]
+    R = D / 2.0
+    top = ROPE_MID - HANG["gap"]
+    zc = top - R
+    face = B.isl("face", spec["print"], 600, (0, -1, 0))
+    face.pc = (0.0, zc)
+    p = B.part("disc")
+    ph = math.pi / 2.0                                         # a vertex at the top: the rim is flat-free under the hooks
+    pts = [(R * math.cos(ph + 2 * math.pi * i / n), zc + R * math.sin(ph + 2 * math.pi * i / n)) for i in range(n)]
+    F = [p.v((x, -t / 2, z)) for x, z in pts]
+    Bk = [p.v((x, t / 2, z)) for x, z in pts]
+    face_out(p, F, face, (0, -1, 0), lambda v: (v[0], v[2]))
+    face_out(p, Bk, face, (0, 1, 0), lambda v: (-v[0], v[2]))        # back print: s = -x = the downhill reader's right
+    rim = B.isl("rim", "rim", 300)
+    arc = 2.0 * R * math.sin(math.pi / n)
+    for i in range(n):
+        j = (i + 1) % n
+        mid = ph + 2 * math.pi * (i + 0.5) / n
+        out = (math.cos(mid), 0.0, math.sin(mid))
+        face_auto(p, (F[i], F[j], Bk[j], Bk[i]), rim, out, [(i * arc, 0.0), ((i + 1) * arc, 0.0), ((i + 1) * arc, t), (i * arc, t)])
+    hx, hy = HANG["hook"]
+    for k, sx in enumerate((-1, 1)):
+        x = sx * HANG["hook_dx"]
+        zr = zc + math.sqrt(R * R - x * x)
+        _std_box(B, B.part(f"hook_{k}"), f"hook{k}", (x - hx, -hy, zr - 0.03), (x + hx, hy, ROPE_MID + 0.004 + ROPE_R), "galv", 300)
+    return B
+
+
+def build_aframe(spec):
+    """SLOW sandwich board: two printed panels leaning 15 deg on a top hinge, two spreader bars, panels run 0.35 m into the snow (covers a 30 deg cross slope)."""
+    B = Build()
+    d = AFRAME
+    th = math.radians(d["lean"])
+    L = d["H"] / math.cos(th)
+    s0 = -d["sink"] / math.cos(th)
+    W, T = d["W"], d["T"]
+    for key, sgn in (("panel_f", -1), ("panel_b", 1)):
+        n = V((0.0, sgn * math.cos(th), math.sin(th)))
+        up = V((0.0, -sgn * math.sin(th), math.cos(th)))
+        foot = V((0.0, sgn * L * math.sin(th), 0.0))
+        c = foot + up * ((L + s0) / 2.0) - n * (T / 2.0)
+        outer = print_center(B.isl(key, "slow_face", 450, tuple(n)), foot + up * (0.55 * L))
+        inner = B.isl(key + "_in", "sign_orange", 150, tuple(-n))
+        obox(B, B.part(key), key, "charcoal", 300, c, (1, 0, 0), up, n, (W / 2.0, (L - s0) / 2.0, T / 2.0),
+             override={"+z": outer, "-z": inner})
+    hinge = B.part("hinge")
+    cylinder(hinge, (-W / 2.0 - 0.01, 0, d["H"] - 0.012), (1, 0, 0), d["hinge_r"], 0.0, W + 0.02, 6, B.isl("hinge", "galv", 300),
+             cap_top=B.isl("hinge_e1", "galv", 300, (1, 0, 0)), cap_bot=B.isl("hinge_e0", "galv", 300, (-1, 0, 0)))
+    z = d["spread_z"]
+    yi = (d["H"] - z) * math.tan(th) - T / math.cos(th) + 0.004      # 4 mm into each panel's inner face
+    for k, sx in enumerate((-1, 1)):
+        x = sx * (W / 2.0 - 0.04)
+        _std_box(B, B.part(f"spreader_{k}"), f"spread{k}", (x - 0.012, -yi, z - 0.003), (x + 0.012, yi, z + 0.003), "galv", 300)
+    return B
+
+
+def diamond_outline(d):
+    hd = d["side"] / math.sqrt(2.0)
+    zc = d["ZC"]
+    return hd, [(0.0, zc - hd), (hd, zc), (0.0, zc + hd), (-hd, zc)]
+
+
+def build_diamond(spec):
+    """MERGE: a 0.60 m warning diamond (aluminum, 8 mm) on the T7 pipe post with two rails and clamps."""
+    B = Build()
+    d = DIAMOND
+    hd, outline = diamond_outline(d)
+    zc = d["ZC"]
+    yb = -(POST_APO + 0.022)
+    yf = yb - d["T"]
+    face = B.isl("face", "merge_face", 700, (0, -1, 0))
+    face.pc = (0.0, zc)
+    back = B.isl("back", "alu_back", 250, (0, 1, 0))
+    back.pc = (0.0, zc)
+    p = B.part("diamond")
+    F = [p.v((x, yf, z)) for x, z in outline]
+    Bk = [p.v((x, yb, z)) for x, z in outline]
+    p.face(F, face, (0, -1, 0))
+    p.face(Bk, back, (0, 1, 0))
+    for i in range(4):
+        j = (i + 1) % 4
+        mx, mz = 0.5 * (outline[i][0] + outline[j][0]), 0.5 * (outline[i][1] + outline[j][1]) - zc
+        out = V((mx, 0.0, mz)).normalized()
+        p.face((F[i], F[j], Bk[j], Bk[i]), B.isl(f"edge{i}", "alu", 400, tuple(out)), tuple(out))
+    post = B.part("post")
+    cylinder(post, (0, 0, 0), (0, 0, 1), POST_R, 0.0, d["top"], POST_N, B.isl("post", "galv", 220),
+             cap_top=B.isl("post_cap", "plastic", 300, (0, 0, 1)))
+    for k, sz in enumerate((-1, 1)):
+        z = zc + sz * d["rail_dz"]
+        hl = hd - d["rail_dz"] - 0.06
+        _std_box(B, B.part(f"rail_{k}"), f"rail{k}", (-hl, yb, z - RAIL_H / 2), (hl, -POST_APO, z + RAIL_H / 2), "alu", 350,
+                 skip=("-y",))
+        clamp = B.part(f"clamp_{k}")
+        cylinder(clamp, (0, 0, 0), (0, 0, 1), CLAMP_R, z - CLAMP_H / 2, z + CLAMP_H / 2, CLAMP_N, B.isl(f"clamp{k}", "galv", 350),
+                 cap_top=B.isl(f"clamp{k}_top", "galv", 350, (0, 0, 1)), cap_bot=B.isl(f"clamp{k}_bot", "galv", 350, (0, 0, -1)))
+    return B
+
+
+def build_cross(spec):
+    """Caution: two SkiTrailPole meshes (same radius, body, tip, bands) crossed in an X in the plane that faces uphill, one in
+    front of the other (touching, never intersecting), lashed with black tape at the crossing."""
+    B = Build()
+    d = CROSS
+    th = math.radians(d["lean"])
+    body = B.isl("body", "cross_pole", 260)
+    tip = B.isl("tip", "orange", 300)
+    a = d["t_cross"] * math.sin(th)
+    ext = (d["ext_z"] - d["sink"]) / math.cos(th)          # M6: the poles run on below the snow (a cross slope)
+    for k, (sx, y) in enumerate(((1, -d["dy"]), (-1, d["dy"]))):
+        p = B.part(f"pole_{k}")
+        cylinder(p, (-sx * a, y, -d["sink"]), (sx * math.sin(th), 0.0, math.cos(th)), POLE_R, -ext, POLE_BODY, POLE_N, body,
+                 tip=(POLE_TIP, tip))
+    return B
+
+
+BUILDERS = {"board": build_board, "disc": build_disc, "pole": build_pole, "trailhead": build_trailhead, "rope": build_rope,
+            "hangplate": build_hangplate, "hangdisc": build_hangdisc, "namestrip": build_namestrip, "aframe": build_aframe,
+            "diamond": build_diamond, "cross": build_cross}
 
 # --------------------------------------------------------------------------------------
 # Packing + UVs
@@ -500,8 +926,16 @@ def _make_object(part):
     return obj
 
 
+def set_atlas(prefab):
+    """Map size of this asset (module global A, read by the packer, UVs and painter): 512 unless the spec names `tex`."""
+    global A
+    A = ASSETS[prefab].get("tex", 512)
+    return A
+
+
 def build_asset(prefab):
     spec = ASSETS[prefab]
+    set_atlas(prefab)
     B = BUILDERS[spec["kind"]](spec)
     g = pack(B.islands)
     objs = [_make_object(p) for p in B.parts]
@@ -603,6 +1037,8 @@ def paint_island(prefab, isl, S, Q, k):
     spec = ASSETS[prefab]
     P = Paint(S.shape)
     m = isl.mat
+    if m in A2_PAINT:
+        return paint_a2(spec, isl, S, Q, k, P)
     if m == "face_na":
         x, z = S, Q - PLATE_ZC
         P.solid(SHEETING)
@@ -628,6 +1064,227 @@ def paint_island(prefab, isl, S, Q, k):
         P.solid(SHEETING)
     else:
         P.solid({"galv": GALV, "alu": ALU, "charcoal": CHARCOAL, "plastic": PLASTIC}[m])
+    return P
+
+
+# --------------------------------------------------------------------------------------
+# A2 paint: signed distances, the pinned sign typeface, the resort mark
+# --------------------------------------------------------------------------------------
+
+def sd_seg(x, z, a, b, r):
+    """Capsule (round ends) from a to b, radius r."""
+    px, pz = x - a[0], z - a[1]
+    vx, vz = b[0] - a[0], b[1] - a[1]
+    t = np.clip((px * vx + pz * vz) / (vx * vx + vz * vz), 0.0, 1.0)
+    return np.hypot(px - t * vx, pz - t * vz) - r
+
+
+def sd_bar(x, z, a, b, r):
+    """Bar with square (butt) ends from a to b, half width r."""
+    vx, vz = b[0] - a[0], b[1] - a[1]
+    L = math.hypot(vx, vz)
+    ux, uz = vx / L, vz / L
+    px, pz = x - 0.5 * (a[0] + b[0]), z - 0.5 * (a[1] + b[1])
+    along, across = px * ux + pz * uz, -px * uz + pz * ux
+    qx, qz = np.abs(along) - L / 2.0, np.abs(across) - r
+    return np.hypot(np.maximum(qx, 0.0), np.maximum(qz, 0.0)) + np.minimum(np.maximum(qx, qz), 0.0)
+
+
+def sd_poly(x, z, pts):
+    """Convex polygon in either winding: max of the edge half-plane distances."""
+    area = sum(pts[i][0] * pts[(i + 1) % len(pts)][1] - pts[(i + 1) % len(pts)][0] * pts[i][1] for i in range(len(pts)))
+    if area < 0:
+        pts = list(reversed(pts))
+    out = None
+    for i in range(len(pts)):
+        (x0, z0), (x1, z1) = pts[i], pts[(i + 1) % len(pts)]
+        ex, ez = x1 - x0, z1 - z0
+        L = math.hypot(ex, ez)
+        d = ((x - x0) * ez - (z - z0) * ex) / L
+        out = d if out is None else np.maximum(out, d)
+    return out
+
+
+def sd_rect(x, z, hx, hz):
+    qx, qz = np.abs(x) - hx, np.abs(z) - hz
+    return np.hypot(np.maximum(qx, 0.0), np.maximum(qz, 0.0)) + np.minimum(np.maximum(qx, qz), 0.0)
+
+
+def _band_cov(edge, a, b, k):
+    """Coverage of a <= edge <= b, edge = the distance inside an outline (m)."""
+    return np.clip(_cov(a - edge, k) - _cov(b - edge, k), 0.0, 1.0)
+
+
+MERGE_STROKE = 0.024    # half width of the merge pictogram's strokes (48 mm on a 0.60 m diamond)
+
+
+def sd_merge(x, z):
+    """Merge pictogram (diamond-center meters): two straight lanes from the lower corners join one, which runs on up to an arrow.
+    Symmetric on purpose: one prefab serves a trail joining from either side."""
+    r = MERGE_STROKE
+    parts = [sd_bar(x, z, (0.0, -0.035), (0.0, 0.17), r),
+             sd_poly(x, z, [(0.0, 0.285), (-0.085, 0.15), (0.085, 0.15)])]
+    for sx in (-1.0, 1.0):
+        parts.append(sd_seg(x, z, (sx * 0.155, -0.215), (0.0, -0.035), r))   # L5: straight legs (an inverted Y), no arch
+    return np.minimum.reduce(parts)
+
+
+SIGN_FACE = "franklin_demi_cond"      # cs2_signset TYPEFACES (sha1-pinned Windows font, rendered into texels, never shipped)
+SIGN_TRACK = 0.04
+_TEXT = {}
+
+
+def text_raster(body, cap, max_w, face=SIGN_FACE, track=SIGN_TRACK, ppm=2400.0):
+    """(coverage rows bottom-up, width m, height m, ppm, info) of one line centered on its ink and cap box. The cap shrinks so
+    the ink is at most max_w wide."""
+    key = (body, round(cap, 5), round(max_w, 5), face, track)
+    if key in _TEXT:
+        return _TEXT[key]
+    import cs2_signset as SS
+    import welcome_sign as WS
+    tf = SS.typeface(face)
+    tr = SS.track_for(tf, track)
+    tris, w, stem, thin = SS.ttf_line(body, cap, tf, tr)
+    if w > max_w:
+        cap *= max_w / w
+        tris, w, stem, thin = SS.ttf_line(body, cap, tf, tr)
+    W, H = w + 0.02, cap * 1.6 + 0.02
+    pw, ph = int(math.ceil(W * ppm)), int(math.ceil(H * ppm))
+    cov = WS._tri_coverage(tris, pw, ph, ppm, ppm, ss=2)
+    info = {"text": body, "font": tf.name, "font_sha1": tf.sha1, "cap_m": round(cap, 4), "width_m": round(w, 4),
+            "stem_m": round(stem, 4)}
+    _TEXT[key] = (cov, pw / ppm, ph / ppm, ppm, info)
+    return _TEXT[key]
+
+
+def text_cov(S, Q, body, cap, max_w, cx=0.0, cz=0.0, rot=0.0, k=None):
+    """Coverage of `body` centered at (cx, cz) in face meters (x = the reader's right, z up), rotated `rot` rad CCW; 2 x 2 taps a
+    texel (k px/m) over a bilinear read of the 2,400 px/m raster."""
+    cov, W, H, ppm, _info = text_raster(body, cap, max_w)
+    taps = ((0.0, 0.0),) if not k else tuple((a, b) for a in (-0.25 / k, 0.25 / k) for b in (-0.25 / k, 0.25 / k))
+    out = np.zeros(np.shape(S), np.float32)
+    c, s = math.cos(rot), math.sin(rot)
+    rows, cols = cov.shape
+    for da, db in taps:
+        x, z = S + da - cx, Q + db - cz
+        u, v = c * x + s * z, -s * x + c * z
+        fx, fz = (u + W / 2.0) * ppm - 0.5, (v + H / 2.0) * ppm - 0.5
+        i0, j0 = np.floor(fz).astype(int), np.floor(fx).astype(int)
+        tz, tx = fz - i0, fx - j0
+        acc = np.zeros(np.shape(S), np.float32)
+        for di, dj, wgt in ((0, 0, (1 - tz) * (1 - tx)), (0, 1, (1 - tz) * tx), (1, 0, tz * (1 - tx)), (1, 1, tz * tx)):
+            ii, jj = i0 + di, j0 + dj
+            ok = (ii >= 0) & (ii < rows) & (jj >= 0) & (jj < cols)
+            acc += np.where(ok, cov[np.clip(ii, 0, rows - 1), np.clip(jj, 0, cols - 1)], 0.0) * wgt
+        out += acc
+    return out / len(taps)
+
+
+_MARK = {}
+
+
+def mark_cov(S, Q, cx, cz, h, k):
+    """The resort mark (lexa_mark) centered at (cx, cz), ink height h m; 4 taps a texel (junction_signs.mark_cov)."""
+    import lexa_mark
+    d = 0.25 / k
+    px = int(max(256, min(2048, h * k * 4)))
+    if px not in _MARK:
+        _MARK[px] = lexa_mark.coverage(px)
+    cov = _MARK[px]
+    rows, cols = cov.shape
+    w = h * cols / rows
+    out = 0.0
+    for a in (-d, d):
+        for b in (-d, d):
+            u = (S + a - (cx - w / 2.0)) / w
+            v = ((cz + h / 2.0) - (Q + b)) / h
+            inside = (u >= 0) & (u < 1) & (v >= 0) & (v < 1)
+            out = out + np.where(inside, cov[np.clip((v * rows).astype(int), 0, rows - 1), np.clip((u * cols).astype(int), 0, cols - 1)], 0.0)
+    return 0.25 * out
+
+
+A2_PAINT = {"th_face", "th_back", "th_strip", "bamboo", "bamboo_end", "rope", "pennant", "sign_orange", "na_closed", "eu_closed",
+            "slow_face", "merge_face", "alu_back", "cross_pole"}
+
+
+def paint_a2(spec, isl, S, Q, k, P):
+    m = isl.mat
+    pc = getattr(isl, "pc", (0.0, 0.0))
+    x, z = S - pc[0], Q - pc[1]
+    if m == "th_face":
+        d = TH
+        P.solid(CHARCOAL)
+        edge = np.minimum(d["W"] / 2.0 - np.abs(x), d["H"] / 2.0 - np.abs(z))
+        P.over(_band_cov(edge, 0.014, 0.020, k), SHEETING)            # the keyline of the name strip and the blades
+        win = sd_rect(x - (-d["WIN_GX"]), z, d["WIN_W"] / 2.0 - 0.02, d["WIN_H"] / 2.0 - 0.02) - 0.02
+        P.over(_cov(win, k), SHEETING)                                # the white number field: T5 black glyphs stand on it
+        gx = 0.5 * ((-d["PLATE_GX"] + d["SOCKET"] / 2.0) + (-d["WIN_GX"] - d["WIN_W"] / 2.0))
+        for bz in (-d["RAIL_DZ"], d["RAIL_DZ"]):
+            P.bolt(x, z, gx, bz, k)
+    elif m == "th_back":
+        P.solid(CHARCOAL)                                             # L1: the mark sits between the rails, clear of the post
+        P.over(mark_cov(x, z, TH["MARK_S"], 0.0, TH["MARK_H"], k), SHEETING)
+    elif m == "th_strip":
+        P.solid(CHARCOAL)
+        edge = np.minimum(TH["W"] / 2.0 - np.abs(x), TH["STRIP_H"] / 2.0 - np.abs(z))
+        P.over(_band_cov(edge, 0.014, 0.020, k), SHEETING)          # the header keyline: a finished name board
+    elif m == "bamboo":
+        P.solid(BAMBOO)
+        pitch = 0.31
+        ph = np.mod(Q + 0.11, pitch) - pitch / 2.0                 # nodes every 31 cm, one 14 mm darker ring with a ridge
+        node = _cov(np.abs(ph) - 0.007, k)
+        P.over(node, BAMBOO_NODE)
+        P.nq += 0.55 * np.clip(ph / 0.009, -1.0, 1.0) * _cov(np.abs(ph) - 0.012, k)
+        P.rgb = P.rgb * (1.0 + 0.05 * np.sin(2 * math.pi * S / 0.021) + 0.04 * np.sin(2 * math.pi * Q / 0.97))[..., None]
+        P.over(_cov(BAMBOO_CAP - Q, k), SIGN_ORANGE)                # the orange top (over the nodes: paint, not tape)
+    elif m == "bamboo_end":
+        P.solid(BAMBOO_END)
+        rho = np.hypot(S, Q)
+        P.over(1.0 - _cov(rho - (BAMBOO_R - 0.004), k), BAMBOO)           # the cane's rind round the cut
+    elif m == "rope":
+        P.solid(ROPE_MAT)
+        f = np.sin(2 * math.pi * (Q / 0.028 + S / 0.063))           # the lay of a three-strand rope
+        P.rgb = P.rgb * (1.0 + 0.10 * f)[..., None]
+        P.ns += 0.35 * f
+    elif m in ("pennant", "sign_orange"):
+        P.solid(SIGN_ORANGE)
+    elif m == "na_closed":
+        W, H = spec["W"], spec["H"]
+        P.solid(SIGN_ORANGE)
+        edge = np.minimum(W / 2.0 - np.abs(x), H / 2.0 - np.abs(z))
+        P.over(_band_cov(edge, 0.014, 0.032, k), INK)
+        P.over(text_cov(x, z, "CLOSED", 0.22, W - 0.16, k=k), INK)
+    elif m == "eu_closed":
+        R = spec["W"] / 2.0
+        n = EU_DISC["N"]
+        rin = R * math.cos(math.pi / n) - EU_DISC["ring"]            # the ring's inner edge (the 16-gon's flats lie inside R)
+        rho = np.hypot(x, z)
+        P.solid(SHEETING)
+        bar = np.maximum(sd_bar(x, z, (-rin, rin), (rin, -rin), EU_DISC["bar"]), rho - rin)   # top-left to bottom-right
+        P.over(np.maximum(_cov(rin - rho, k), _cov(bar, k)), SIGN_RED)
+    elif m == "slow_face":
+        W = AFRAME["W"]
+        L = AFRAME["H"] / math.cos(math.radians(AFRAME["lean"]))
+        P.solid(SIGN_ORANGE)
+        zlo = -0.55 * L                                                  # panel bottom edge at the foot (the sink is below it)
+        zhi = 0.45 * L
+        edge = np.minimum.reduce([W / 2.0 - np.abs(x), z - zlo, zhi - z])
+        P.over(_band_cov(edge, AFRAME["band"][0], AFRAME["band"][1], k), INK)
+        P.over(text_cov(x, z, "SLOW", 0.36, W - 0.20, cz=-0.03, k=k), INK)
+    elif m == "merge_face":
+        hd, _o = diamond_outline(DIAMOND)
+        P.solid(SIGN_YELLOW)
+        edge = (hd - (np.abs(x) + np.abs(z))) / math.sqrt(2.0)
+        P.over(_band_cov(edge, DIAMOND["band"][0], DIAMOND["band"][1], k), INK)
+        P.over(_cov(sd_merge(x, z), k), INK)
+    elif m == "alu_back":
+        P.solid(ALU)
+        for bz in (-DIAMOND["rail_dz"], DIAMOND["rail_dz"]):
+            P.bolt(x, z, 0.0, bz, k)
+    elif m == "cross_pole":
+        P.solid(NA_POLE_PAINT)
+        for z0, z1, mat in POLE_BANDS + ((CROSS["tape"][0], CROSS["tape"][1], TAPE),):
+            P.over(_cov(np.maximum(z0 - Q, Q - z1), k), mat)
     return P
 
 
@@ -687,16 +1344,110 @@ def write_maps(prefab, B, asset_dir):
 # Contracts
 # --------------------------------------------------------------------------------------
 
+def a2_contract(prefab, co):
+    """The T355b art contract, measured on the welded mesh (Blender frame). Returns failure strings."""
+    spec = ASSETS[prefab]
+    kind = spec["kind"]
+    f = []
+    x, y, z = co[:, 0], co[:, 1], co[:, 2]
+    d = TH
+    if kind == "trailhead":
+        if abs(y.min() + d["FACE_Z"] + d["SOCKET_T"]) > 1e-5:
+            f.append(f"plate socket front y {y.min():.4f} != -(FACE_Z + SOCKET_T) (the plate's back at game z 0.035)")
+        if abs(z.max() - d["TOP"]) > 1e-5:
+            f.append(f"post top {z.max():.3f} != {d['TOP']}")
+        if not (d["ZC"] + d["H"] / 2 <= d["TOP"] + 1e-6):
+            f.append("the board rises above the post")
+        hx = d["W"] / 2 - d["BAND"]
+        if abs(d["WIN_GX"]) + d["WIN_W"] / 2 > hx or abs(d["PLATE_GX"]) + d["SOCKET"] / 2 > hx:
+            f.append("the number window or the plate socket runs into the keyline")
+        if -d["WIN_GX"] - d["WIN_W"] / 2 <= -d["PLATE_GX"] + d["SOCKET"] / 2 + 0.05:
+            f.append("the plate socket and the number window are closer than 5 cm")
+    elif kind == "namestrip":
+        if abs(z.max() - (d["STRIP_ZC"] + d["STRIP_H"] / 2)) > 1e-5 or z.max() > d["ZC"] - d["H"] / 2 - 0.02:
+            f.append(f"strip top {z.max():.3f}: not 2 cm or more under the header")
+        if abs(y.min() + d["FACE_Z"]) > 1e-5:
+            f.append(f"strip face y {y.min():.4f} != -FACE_Z (the header's face plane)")
+    elif kind == "rope":
+        span = spec["span"]
+        if not (0.0 < x.max() - span / 2 <= BAMBOO_R + 1e-6 and 0.0 < -span / 2 - x.min() <= BAMBOO_R + 1e-6):
+            f.append(f"end poles {x.min():.3f} / {x.max():.3f} not at +-{span / 2}")
+        if abs(rope_z(0.0, span) - ROPE_MID) > 1e-6:
+            f.append("the rope's middle is not at ROPE_MID (a pole stands under the plate)")
+    elif kind in ("hangplate", "hangdisc"):
+        top = z.max()
+        if abs(top - (ROPE_MID + 0.004 + ROPE_R)) > 1e-5:
+            f.append(f"hooks end at {top:.4f}, not over the rope's middle")
+        if spec["W"] / 2 + 0.04 > PENNANT["mid"]:
+            f.append("a pennant would hang in front of the plate (PENNANT mid)")
+    elif kind == "aframe":
+        if abs(z.max() - (AFRAME["H"] + AFRAME["hinge_r"] - 0.012)) > 0.01:
+            f.append(f"A-frame top {z.max():.3f} != H")
+    return f
+
+
+def code_contract(prefab):
+    """Game-frame facts the code mod reads (TrailSignRules.Derived.cs), for the manifest."""
+    spec = ASSETS[prefab]
+    kind = spec["kind"]
+    d = TH
+    if kind == "trailhead":
+        return {"origin": "post foot on the ground (the post axis 2.9 cm behind it)", "header_m": [d["W"], d["H"]],
+                "header_center_y": d["ZC"], "face_z": d["FACE_Z"], "post_top_m": d["TOP"],
+                "plate_origin_game": [d["PLATE_GX"], d["ZC"], round(d["FACE_Z"] + d["SOCKET_T"], 4)], "plate_socket_m": d["SOCKET"],
+                "plate_prefabs": "SkiTrailheadPlateCircle / Square / Diamond / Double / Disc (0.40 m, junction_signs.py)",
+                "number_window_game": [d["WIN_GX"], d["ZC"], round(d["FACE_Z"] + d["SOCKET_T"], 4)],
+                "number_window_m": [d["WIN_W"], d["WIN_H"]],
+                "digits": "SkiNumTileT5N0..N9 (black glyph meshes, no Blank), cell 0.14 m, Digits(n, \"T5\", blank: false)",
+                "name_strip": "SkiTrailheadNameStrip at the same origin, only with WE names",
+                "anchor_object_prefabs": sorted(a for a, m in ANCHOR_OBJECTS.items() if m == prefab)}
+    if kind == "namestrip":
+        return {"origin": "the trailhead's post foot (same position and rotation as SkiTrailheadSign)", "strip_m": [d["W"], d["STRIP_H"]],
+                "strip_center_y": d["STRIP_ZC"], "face_z": d["FACE_Z"],
+                "we_layout": "SkiTrailheadNameStrip.wedefault.xml (formula TrailheadName, BladeGroup)",
+                "stand_rule": "only when Write Everywhere is loaded and the trail has a name; the header alone is the vanilla sign"}
+    if kind == "rope":
+        bays, L, xs = rope_layout(spec["span"])
+        return {"origin": "the rope's middle on the ground", "span_m": spec["span"], "end_poles_x": [-spec["span"] / 2, spec["span"] / 2],
+                "inner_poles_x": [round(v, 3) for v in xs[1:-1]], "bays": bays, "pole_top_m": [BAMBOO_TOP - BAMBOO_DTOP, BAMBOO_TOP + BAMBOO_DTOP],
+                "poles_sink_m": BAMBOO_SINK, "pole_lean_deg_max": BAMBOO_LEAN, "rope_at_poles_m": ROPE_Z, "rope_middle_m": ROPE_MID,
+                "plate": "SkiClosedPlate (NA) / SkiClosedPlateEu at the same origin hang from the rope's middle"}
+    if kind == "hangplate":
+        return {"origin": "the rope's middle on the ground (= the rope set's origin)", "size_m": [spec["W"], spec["H"]],
+                "top_m": round(ROPE_MID - HANG["gap"], 4), "hooks_to_m": round(ROPE_MID + ROPE_R, 4), "print": "both faces"}
+    if kind == "hangdisc":
+        return {"origin": "the rope's middle on the ground (= the rope set's origin)", "diameter_m": spec["W"],
+                "top_m": round(ROPE_MID - HANG["gap"], 4), "hooks_to_m": round(ROPE_MID + ROPE_R, 4),
+                "print": "white disc, red ring, red bar top-left to bottom-right (prohibition), both faces"}
+    if kind == "aframe":
+        return {"origin": "footprint center on the ground", "size_m": [AFRAME["W"], AFRAME["H"]], "panels_below_origin_m": AFRAME["sink"],
+                "footprint_depth_m": round(2 * AFRAME["H"] * math.tan(math.radians(AFRAME["lean"])), 3), "print": "SLOW, both faces"}
+    if kind == "diamond":
+        return {"origin": "post foot", "diamond_side_m": DIAMOND["side"], "center_y": DIAMOND["ZC"],
+                "pictogram": "two straight lanes merging into one (symmetric: either joining side)"}
+    if kind == "cross":
+        return {"origin": "between the feet on the ground", "height_m": round(-CROSS["sink"] + POLE_TIP * math.cos(math.radians(CROSS["lean"])), 3),
+                "poles_below_origin_m": CROSS["ext_z"], "mesh": "two SkiTrailPole bodies (radius, length, bands), crossed at 25 deg"}
+    return None
+
+
 def contracts(prefab, obj, B):
     fails = []
     me = obj.data
     tris = cs2_asset.tri_count(obj)
-    cap = CAPS[ASSETS[prefab]["kind"]]
+    spec = ASSETS[prefab]
+    cap = CAPS[spec.get("cap", spec["kind"])]
     if tris > cap:
         fails.append(f"tris {tris} > cap {cap}")
     co = np.array([v.co[:] for v in me.vertices])
-    if abs(co[:, 2].min()) > 1e-6:
+    if spec.get("sink"):
+        if not (-spec["sink"] - 0.03 <= co[:, 2].min() <= -spec["sink"] + 1e-6):
+            fails.append(f"min z {co[:, 2].min():.4f}: the sunk feet must reach {-spec['sink']:.3f}")
+    elif spec.get("hung"):
+        pass
+    elif abs(co[:, 2].min()) > 1e-6:
         fails.append(f"min z {co[:, 2].min():.6f} != 0")
+    fails += a2_contract(prefab, co)
     layer = me.uv_layers[0]
     zero = mirrored = out_range = 0
     for p in me.polygons:
@@ -741,6 +1492,9 @@ def bounds_prefab(obj):
 
 VIEWS = (("front", (0.0, -1.0, 0.12)), ("three_quarter", (0.9, -1.1, 0.45)), ("side", (1.0, 0.0, 0.08)),
          ("back", (-0.7, 1.0, 0.25)), ("top", (0.25, -0.4, 1.0)))
+# A2: every angle (front, back, both sides, top, three-quarter): the critic flow's "photos from all angles"
+VIEWS_A2 = (("front", (0.0, -1.0, 0.12)), ("three_quarter", (0.9, -1.1, 0.45)), ("side", (1.0, 0.0, 0.08)),
+            ("side_left", (-1.0, 0.0, 0.08)), ("back", (-0.7, 1.0, 0.25)), ("top", (0.25, -0.4, 1.0)))
 
 
 def srgb_to_linear(c):
@@ -777,7 +1531,9 @@ def export_one(prefab, out_root, preview_dir=None, args=None):
     cs2_asset.export_fbx(obj, os.path.join(asset_dir, f"{name}.fbx"))
     spec = {"kind": "prop", "lod0_cap": held["cap"], "min_texture": 512, "expected_lods": (0,)}
     findings, summary = cs2_validate.validate_asset_folder_ex(asset_dir, name, spec)
-    findings = list(findings) + list(cs2_validate.validate_mesh(obj, kind="prop"))
+    a2 = ASSETS[prefab].get("letter") == A2_LETTER
+    vkind = "hung" if (ASSETS[prefab].get("sink") or ASSETS[prefab].get("hung")) else "prop"
+    findings = list(findings) + list(cs2_validate.validate_mesh(obj, kind=vkind))
     errors = [f for f in findings if f[0] == "ERROR"]
     warns = [f for f in findings if f[0] == "WARN"]
     for f in errors + warns:
@@ -792,6 +1548,8 @@ def export_one(prefab, out_root, preview_dir=None, args=None):
         "pack_scale": round(g, 3), "bounds_m": bounds_prefab(obj), "contracts": held,
         "facing": "readable side = prefab +Z (Blender -Y); TrailSignSystem turns +Z uphill",
         "color_properties_surgery": color_properties(prefab),
+        "code_contract": code_contract(prefab),
+        "anchor_object_prefabs": sorted(a for a, m in ANCHOR_OBJECTS.items() if m == prefab) or None,
         "validation": {"errors": 0, "warnings": len(warns), "tris": summary.get("tris"),
                        "warn_list": [f"{c}: {m}" for _l, c, m in warns]},
     }
@@ -799,14 +1557,15 @@ def export_one(prefab, out_root, preview_dir=None, args=None):
         import cs2_preview
         pdir = os.path.abspath(preview_dir)
         tint = default_tint(prefab)
-        paths = cs2_preview.preview(obj, asset_dir, name, pdir, modes=("pbr",), views=VIEWS,
+        views = VIEWS_A2 if a2 else VIEWS
+        paths = cs2_preview.preview(obj, asset_dir, name, pdir, modes=("pbr",), views=views,
                                     tint=tint, resolution=(800, 800))
         paths += cs2_preview.preview(obj, asset_dir, name, pdir, modes=("normals", "density"),
                                      views=VIEWS[:2], tint=tint, resolution=(800, 800))
         data["previews"] = [os.path.basename(p) for p in paths]
         sheet = os.path.join(pdir, f"{name}_views.png")
         cs2_preview._write_rgba(sheet, cs2_preview._hstack(
-            [cs2_preview._load_rgba(os.path.join(pdir, f"{name}_pbr_{v}.png")) for v, _d in VIEWS]))
+            [cs2_preview._load_rgba(os.path.join(pdir, f"{name}_pbr_{v}.png")) for v, _d in views]))
         data["views_sheet"] = os.path.basename(sheet)
         print(f"[trail_signs] views sheet -> {sheet}")
     cs2_validate.write_manifest(asset_dir, name, data)
@@ -977,8 +1736,9 @@ def main(argv=None):
         built[n] = (obj, adir)
         summary[n] = {"tris": data["tris"]["LOD0"], "cap": data["lod0_cap"], "warnings": data["validation"]["warn_list"],
                       "px_per_m_min": min(data["contracts"]["px_per_m"].values())}
-    if args.shots:
-        shots(built, args.shots, samples=args.samples)
+    t7 = {k: v for k, v in built.items() if ASSETS[k]["kind"] in T7_KINDS}
+    if args.shots and t7:
+        shots(t7, args.shots, samples=args.samples)       # the A2 scene shots live in junction_signs.py --a2
     print("[trail_signs] SUMMARY " + json.dumps(summary))
 
 
