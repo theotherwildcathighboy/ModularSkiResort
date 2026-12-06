@@ -2016,7 +2016,7 @@
   "SkiResort.Hub.RUN_HAZARD[Control]": "Closed for avalanche control until {TIME}.",
   "SkiResort.Hub.RUN_HAZARD[ControlNoTime]": "Closed for avalanche control.",
   "SkiResort.Hub.RUN_HAZARD[Danger]": "Closed for avalanche danger. It reopens when the danger falls.",
-  "SkiResort.Hub.RUN_HAZARD[Lever]": "To open it after a morning control, put a patrol hut or HQ within {DIST} of its top.",
+  "SkiResort.Hub.RUN_HAZARD[Lever]": "To open it sooner, put a patrol hut or HQ within {DIST} of its top.",
   "SkiResort.Hub.RUN_HAZARD[Debris]": "Buried by an avalanche. It reopens when the debris is cleared.",
   "SkiResort.Hub.RUN_HAZARD[DebrisTime]": "Buried by an avalanche. The debris is cleared at {TIME}.",
   "SkiResort.Hub.RUN_HAZARD[Level]": "Avalanche danger: {LEVEL}",

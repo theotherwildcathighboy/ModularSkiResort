@@ -1415,7 +1415,7 @@ export const HUB_FMT = {
   todayEventBuildingsLost: ["SkiResort.Hub.TODAY_EVENT[BuildingsLost]", "Avalanche below {NAME} destroyed {N} buildings"],
   todayEventBuildingsLostOne: ["SkiResort.Hub.TODAY_EVENT[BuildingsLostOne]", "Avalanche below {NAME} destroyed a building"],
   runHazardControl: ["SkiResort.Hub.RUN_HAZARD[Control]", "Closed for avalanche control until {TIME}."],
-  runHazardLever: ["SkiResort.Hub.RUN_HAZARD[Lever]", "To open it after a morning control, put a patrol hut or HQ within {DIST} of its top."],
+  runHazardLever: ["SkiResort.Hub.RUN_HAZARD[Lever]", "To open it sooner, put a patrol hut or HQ within {DIST} of its top."],
   runHazardDebrisTime: ["SkiResort.Hub.RUN_HAZARD[DebrisTime]", "Buried by an avalanche. The debris is cleared at {TIME}."],
   runHazardLevel: ["SkiResort.Hub.RUN_HAZARD[Level]", "Avalanche danger: {LEVEL}"],
   problemHazardClosed: ["SkiResort.Hub.PROBLEM[HazardClosed]", "Trails closed for avalanche danger: {N}"],

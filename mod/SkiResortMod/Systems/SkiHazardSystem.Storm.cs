@@ -187,7 +187,10 @@ namespace SkiResortMod.Systems
             {
                 m_StormHeld.Remove(b);
                 if (EntityManager.Exists(b))
+                {
                     m_Riders.NoteLiftService(b, why);
+                    NoteStormEvent(b, false);   // r13 batch 5: the ledger kind 17 for a lift the option or the switch released
+                }
             }
             Mod.Log.Info($"Hazard [storm] holds released: {why}");
         }

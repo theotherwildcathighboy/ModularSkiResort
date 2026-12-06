@@ -17,7 +17,8 @@
 //          player's Close: pure, HubRules.LiftClosedWhyOf); ClosedWhyOf passes ReadClose's storm (no seam stub left); the two storm event
 //          lines each raise their ledger kind (NoteStormEvent true at "stopped: storm", false at "open again: storm over"); NoteStormEvent
 //          maps held to StormStop / StormOver (kinds 16 / 17); the powder rush line raises PowderRush (kind 10) with the line length and the
-//          base station, only at RushLineMark or more.
+//          base station, only at RushLineMark or more; DropStormHolds (the option or the switch off) raises StormOver for each lift it
+//          releases.
 using System;
 using System.Globalization;
 using System.IO;
@@ -233,7 +234,11 @@ namespace ResortBatch
                 "return HubRules.LiftClosedWhyOf(player, m_TopBlocked.Contains(baseStation), m_TopWaits.Contains(baseStation), baseDestroyed || topDestroyed, debris, storm);"),
                 "AV-W10", "ClosedWhyOf passes ReadClose's storm to LiftClosedWhyOf; no seam stub left");
             Check(s.Contains("stopped: storm (level {m_StormLevel})\"); NoteStormEvent(b, true);") && s.Contains("open again: storm over\"); NoteStormEvent(b, false);") &&
-                  Count(s, "NoteStormEvent(") == 2, "AV-W10", "each storm event line raises its ledger event, once");
+                  Count(s, "NoteStormEvent(") == 3, "AV-W10", "each storm event line raises its ledger event, once");
+            int drop = s.IndexOf("private void DropStormHolds(string why)", StringComparison.Ordinal);
+            int dropEnd = drop >= 0 ? s.IndexOf("Hazard [storm] holds released", drop, StringComparison.Ordinal) : -1;
+            Check(drop >= 0 && dropEnd > drop && s.Substring(drop, dropEnd - drop).Contains("m_Riders.NoteLiftService(b, why); NoteStormEvent(b, false);"), "AV-W10",
+                "DropStormHolds raises StormOver for each lift it releases (the option or the switch off)");
             Check(h.Contains("held ? SkiDayEventKind.StormStop : SkiDayEventKind.StormOver"), "AV-W10", "NoteStormEvent maps held to StormStop, else StormOver");
             int guard = l.IndexOf("if (best < SkiDayRules.RushLineMark) return;", StringComparison.Ordinal);
             int note = l.IndexOf("NoteHazardEvent(Entity.Null, SkiDayEventKind.PowderRush, at, best);", StringComparison.Ordinal);
