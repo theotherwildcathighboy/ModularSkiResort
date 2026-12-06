@@ -22,6 +22,8 @@
 //        room on half the draws (the nearest on the rest); never a full lodge or one out of reach; any list order; PickDraw is stable.
 // - LU-14 HoldForAsk (r12/lunch2, test slot 7): a ready taker in a base line waits for its ask in 11:15-13:45 only; never when the
 //        lunch break is off (1.0.5 boarding), asked at this arrival, lunched today, a non-taker, or AskHoldFrames after it was ready.
+// - LU-15 NotTooLate / LateStayMinutes (r14/lunch3, test slot 8): no lunch over LateMinutes after the hungry minute; a late lunch ends
+//        with its slot (hungry minute + stay), at least LateStayMinMinutes.
 
 using System;
 using System.Collections.Generic;
@@ -51,7 +53,40 @@ namespace LiftBatch
             Lu12Lead();
             Lu13BySeats();
             Lu14HoldForAsk();
+            Lu15Late();
             s_Check = null;
+        }
+
+        /// <summary>LU-15 (r14/lunch3, test slot 8: the busiest lunch hour 13:30-14:30): no lunch over LateMinutes after the hungry
+        /// minute; a late lunch ends with its own slot (the hungry minute + the stay), at least LateStayMinMinutes; on time or early keeps
+        /// the stay.</summary>
+        private static void Lu15Late()
+        {
+            const string W = "lunch/LU-15";
+            const int hungry = 12 * 60 + 10;
+            int late = SkiLunchRules.LateMinutes, min = SkiLunchRules.LateStayMinMinutes;
+            s_Check(SkiLunchRules.NotTooLate(hungry - 60, hungry) && SkiLunchRules.NotTooLate(hungry, hungry), W, "early (the lead) and on time: allowed");
+            s_Check(SkiLunchRules.NotTooLate(hungry + late, hungry) && !SkiLunchRules.NotTooLate(hungry + late + 1, hungry), W,
+                    $"up to {late} min late, not {late + 1}");
+            s_Check(SkiLunchRules.NotTooLate(hungry + 60, hungry, 60) && !SkiLunchRules.NotTooLate(hungry + 1, hungry, 0) &&
+                    !SkiLunchRules.NotTooLate(hungry + 1, hungry, -5), W, "the lateMinutes parameter (a negative one counts as 0)");
+            s_Check(late >= 30 && late <= 60, W, $"LateMinutes {late} in 30-60 (the sim's tested range, LT-7)");
+            s_Check(SkiLunchRules.LateStayMinutes(hungry - 30, hungry, 40) == 40 && SkiLunchRules.LateStayMinutes(hungry, hungry, 40) == 40, W,
+                    "early and on time: the own stay");
+            s_Check(SkiLunchRules.LateStayMinutes(hungry + 10, hungry, 40) == 30, W, "10 min late: ends with the slot (30 min)");
+            s_Check(SkiLunchRules.LateStayMinutes(hungry + 30, hungry, 40) == min && SkiLunchRules.LateStayMinutes(hungry + 45, hungry, 30) == min, W,
+                    $"late past the slot: at least {min} min");
+            for (int m = hungry - 90; m <= hungry + 120; m++)
+                foreach (int stay in new[] { 30, 40, 50 })
+                {
+                    int s = SkiLunchRules.LateStayMinutes(m, hungry, stay);
+                    if (!(s >= min && s <= stay && (m <= hungry || m + s == math.max(hungry + stay, m + min))))
+                    {
+                        s_Check(false, W, $"stay {s} at {m} for hungry {hungry}, stay {stay}");
+                        return;
+                    }
+                }
+            s_Check(true, W, "every start: stay in [min, own], a late lunch ends at max(slot end, start + min)");
         }
 
         private static void Lu1Draws()
@@ -77,7 +112,18 @@ namespace LiftBatch
                 if (SkiLunchRules.HungryMinute(idx, ver, 43) != h)
                     newDay++;
             }
-            s_Check(takers >= 5900 && takers <= 6100, W, "takers " + takers + " of 10000");
+            int want = SkiLunchRules.TakerPermille * 10;
+            s_Check(takers >= want - 100 && takers <= want + 100, W, "takers " + takers + " of 10000 (TakerPermille " + SkiLunchRules.TakerPermille + ")");
+            int clock = 0, notSubset = 0;
+            for (int i = 0; i < n; i++)
+            {
+                bool c = SkiLunchRules.IsTaker(1000 + i * 7, 1 + (i % 3), 42, SkiLunchRules.ClockTakerPermille);
+                clock += c ? 1 : 0;
+                notSubset += c && !SkiLunchRules.IsTaker(1000 + i * 7, 1 + (i % 3), 42) ? 1 : 0;
+            }
+            s_Check(clock >= SkiLunchRules.ClockTakerPermille * 10 - 100 && clock <= SkiLunchRules.ClockTakerPermille * 10 + 100 && notSubset == 0 &&
+                    SkiLunchRules.ClockTakerPermille <= SkiLunchRules.TakerPermille, W,
+                    $"r14: clock takers {clock} of 10000 (ClockTakerPermille {SkiLunchRules.ClockTakerPermille}), all of them custody takers ({notSubset} not)");
             s_Check(outside == 0, W, "hungry outside 11:15-13:15: " + outside);
             double mean = sum / (double)n;
             s_Check(math.abs(mean - (12 * 60 + 15)) < 2.0, W, "hungry mean " + mean.ToString("0.0"));
@@ -363,7 +409,7 @@ namespace LiftBatch
             int at = 0, notTaker = 0;
             for (int i = 0; i < 2000; i++)
             {
-                bool taker = SkiLunchRules.IsTaker(i, 1, 9);
+                bool taker = SkiLunchRules.IsTaker(i, 1, 9, SkiLunchRules.ClockTakerPermille);   // r14: the clock keeps its own share
                 int h = SkiLunchRules.HungryMinute(i, 1, 9), s = SkiLunchRules.StayMinutes(i, 1, 9);
                 bool inside = SkiLunchRules.ClockAtLunch(i, 1, 9, h) && SkiLunchRules.ClockAtLunch(i, 1, 9, h + s - 1);
                 bool outside = !SkiLunchRules.ClockAtLunch(i, 1, 9, h - 1) && !SkiLunchRules.ClockAtLunch(i, 1, 9, h + s);

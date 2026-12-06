@@ -28,6 +28,8 @@
 //        starts at a top and the base lodges miss most days; with SkiLunchRules.HoldForAsk every base arrival asks, the lodges share the
 //        lunches (none over 60 %), and the timing is better than the race's. The assumed maps above never modeled the race (LT-1..LT-5
 //        are unchanged: they asked at every base arrival, as the fix now does).
+// - LT-7 (r14/lunch3, test slot 8: the busiest lunch hour 13:30-14:30) in LunchSim8Tests.cs: the slot's Gully day as a fixture, the
+//        cause, idea 3, and the Late rule (SkiLunchRules.NotTooLate + LateStayMinutes) on the fixture and the real Corwen link table.
 // LIFTBATCH_ONLY=lunchsim prints the table (LUNCHSIM lines) and runs only these checks.
 
 using System;
@@ -37,7 +39,7 @@ using SkiResortMod.Systems;
 
 namespace LiftBatch
 {
-    public static class LunchSimTests
+    public static partial class LunchSimTests
     {
         public static readonly List<string> Report = new List<string>();
         private static Func<bool, string, string, bool> s_Check;
@@ -47,6 +49,8 @@ namespace LiftBatch
             Old,
             Lead,
             Seats,
+            Late,     // r14/lunch3: Seats, and NotTooLate + LateStayMinutes (the mod's rule from r14)
+            Late60,   // r14/lunch3: Late with 60 minutes for LateMinutes (the alternative in the report)
         }
 
         private struct Lift
@@ -110,6 +114,7 @@ namespace LiftBatch
             public readonly int[] PresentAt1230 = new int[8], LunchesAt = new int[8];
             public int AtBase;   // r12/lunch2: lunches decided at a base line arrival
             public long SumDeltaBase;
+            public int BusyFrom = -1;   // r14/lunch3: the start of the busiest hour (BusiestHour)
         }
 
         private sealed class Agg
@@ -125,6 +130,8 @@ namespace LiftBatch
             public readonly int[] LunchDays = new int[8];   // r12/lunch2: days with at least one lunch at this lodge
             public int LodgesPresentSum, AtBase;
             public long SumDeltaBase;
+            public int BusyOk, BusyMeanOk;   // r14/lunch3: days with the busiest hour in 11:45-13:15; and the mean start in 12:00-12:45
+            public readonly List<int> Busy = new List<int>();
 
             public double MaxShare()
             {
@@ -149,6 +156,15 @@ namespace LiftBatch
                 if (Peaks.Count == 0)
                     return -1;
                 var s = new List<int>(Peaks);
+                s.Sort();
+                return s[s.Count / 2];
+            }
+
+            public int MedianBusy()
+            {
+                if (Busy.Count == 0)
+                    return -1;
+                var s = new List<int>(Busy);
                 s.Sort();
                 return s[s.Count / 2];
             }
@@ -177,6 +193,7 @@ namespace LiftBatch
             Lt4SlotVolume(corwen, sOld, sLead);
             Lt5Seats(corwen, cLead, cSeats, kLead, kSeats, sLead, sSeats);
             Lt6Real();
+            Lt7Slot8();
             s_Check = null;
         }
 
@@ -304,12 +321,12 @@ namespace LiftBatch
 
         private static int ToMinutes(uint frames) => (int)Math.Round(frames / SkiLunchRules.FramesPerMinute);
 
-        private static Agg Many(Resort resort, int riders, int seeds, Rule rule, bool race = false)
+        private static Agg Many(Resort resort, int riders, int seeds, Rule rule, bool race = false, int permille = MainPermille)
         {
             var agg = new Agg();
             for (int s = 0; s < seeds; s++)
             {
-                DayOut d = Day(resort, riders, 7919 * (s + 1), rule, race);
+                DayOut d = Day(resort, riders, 7919 * (s + 1), rule, race, permille);
                 agg.AtBase += d.AtBase;
                 agg.SumDeltaBase += d.SumDeltaBase;
                 agg.Days++;
@@ -328,6 +345,10 @@ namespace LiftBatch
                     agg.Peaks.Add(d.PeakMinute);
                     if (d.PeakMinute >= 12 * 60 && d.PeakMinute <= 13 * 60)
                         agg.PeakIn12To13++;
+                    agg.Busy.Add(d.BusyFrom);
+                    bool busyOk = d.BusyFrom >= BusyFromMin && d.BusyFrom <= BusyFromMax;
+                    agg.BusyOk += busyOk ? 1 : 0;
+                    agg.BusyMeanOk += busyOk && d.SumStart >= (long)MeanMin * d.Lunched && d.SumStart <= (long)MeanMax * d.Lunched ? 1 : 0;
                 }
                 int present = 0;
                 for (int l = 0; l < resort.Lodges.Length; l++)
@@ -407,7 +428,7 @@ namespace LiftBatch
         /// share of arrivals the lift's AskOld gives (the line pass asks only a rider still in line, and the board pass, twice as often and
         /// first in the frame, boards a ready rider whenever a carrier with a free seat is at the base). Its own random stream, so the
         /// arrivals and the rides are the same with and without the race.</summary>
-        private static DayOut Day(Resort resort, int riders, int seed, Rule rule, bool race = false)
+        private static DayOut Day(Resort resort, int riders, int seed, Rule rule, bool race = false, int permille = MainPermille)
         {
             var rng = new Random(seed);
             var ask = new Random(seed ^ 0x5A17);
@@ -439,7 +460,7 @@ namespace LiftBatch
             int baseIndex = seed;   // seeds are 7,919 apart: no two days share a citizen index
             for (int i = 0; i < riders; i++)
             {
-                taker[i] = SkiLunchRules.IsTaker(baseIndex + i, 1, DayKey);
+                taker[i] = SkiLunchRules.IsTaker(baseIndex + i, 1, DayKey, permille);
                 hungry[i] = SkiLunchRules.HungryMinute(baseIndex + i, 1, DayKey);
                 stay[i] = SkiLunchRules.StayMinutes(baseIndex + i, 1, DayKey);
                 if (taker[i])
@@ -456,6 +477,8 @@ namespace LiftBatch
                 int lead = rule != Rule.Old ? SkiLunchRules.LeadMinutes(p.GapFrames) : 0;
                 if (!SkiLunchRules.HungryAt(p.Minute, hungry[i], lead))
                     continue;
+                if (rule >= Rule.Late && !SkiLunchRules.NotTooLate(p.Minute, hungry[i], LateOf(rule)))
+                    continue;
                 List<(int lodge, float dist)> links = resort.Links[p.Station];
                 if (links.Count == 0)
                     continue;
@@ -469,12 +492,13 @@ namespace LiftBatch
                     Lodge lo = resort.Lodges[lodge];
                     cands.Add(new LunchCandidate(lodge, dist, lo.Seats, lo.Others, ours, 0));
                 }
-                int pick = rule == Rule.Seats
+                int pick = rule >= Rule.Seats
                     ? SkiLunchRules.PickLodgeBySeats(cands, 1, SkiLunchRules.PickDraw(baseIndex + i, 1, DayKey))
                     : SkiLunchRules.PickLodge(cands, 1);
                 if (pick < 0)
                     continue;
-                int at = cands[pick].Key, end = p.Minute + stay[i];
+                int st = rule >= Rule.Late ? SkiLunchRules.LateStayMinutes(p.Minute, hungry[i], stay[i]) : stay[i];
+                int at = cands[pick].Key, end = p.Minute + st;
                 lunched[i] = true;
                 lunches.Add((at, p.Minute, end));
                 d.Lunched++;
@@ -503,6 +527,7 @@ namespace LiftBatch
                     d.PeakCount = atLunch[m];
                     d.PeakMinute = m;
                 }
+            d.BusyFrom = BusiestHour(atLunch);
             return d;
         }
 
