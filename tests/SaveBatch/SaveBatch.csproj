@@ -31,6 +31,8 @@
     <Compile Include="LunchSaveTests.cs" />
     <Compile Include="LiftServiceTests.cs" />
     <Compile Include="TrailLayoutTests.cs" />
+    <Compile Include="TrailNumberLayoutTests.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiTrailNumber.cs" Link="SkiTrailNumber.cs" />
     <Compile Include="TrailSnowLayoutTests.cs" />
     <Compile Include="CoverageLayoutTests.cs" />
     <Compile Include="ConvertedLayoutTests.cs" />

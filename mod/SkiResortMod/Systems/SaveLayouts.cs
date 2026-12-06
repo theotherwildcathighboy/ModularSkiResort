@@ -134,6 +134,11 @@ namespace SkiResortMod.Systems
             // version bump. Absent = never skied as a resident, moved here: the hash-built start only.
             new Layout("SkiAbility", "Ability", KindComponent,
                 new LayoutVersion(1, 14, "m_Skill:i32 m_Flags:u8 m_SeasonKey:i32 m_Spare:i32")),
+            // 1.1 T355a (trail numbers, T355-DESIGN section 4): a piste's number on the trail entity, a NEW type. Absent = not numbered yet
+            // (TrailNumberSystem gives the lowest free number of its area). m_Sign = the Welcome Sign it was given for; m_Spare reserved.
+            // Spare rule: SkiTrailNumber.WithNumber. Merge order: appended after the rows of the rounds in flight (T354a SkiTrailHazard).
+            new Layout("SkiTrailNumber", "TrailNumber", KindComponent,
+                new LayoutVersion(1, 13, "m_Sign:entity m_Number:i32 m_Spare:i32")),
         };
         // FROZEN-END
 

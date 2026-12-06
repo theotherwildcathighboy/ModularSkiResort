@@ -200,13 +200,19 @@ namespace SkiResortMod
     /// for anything else. Main thread (WE runs them with Run). Never throw, never allocate. See WriteEverywhereIntegration.</summary>
     public static class SkiSignWe
     {
-        /// <summary>A junction blade's destination: the trail's name or the lift's name.</summary>
+        /// <summary>A junction blade's destination: the trail's name or the lift's name. T355a: the European scheme puts the trail's saved
+        /// number before the name ("12 Falcon Plunge", the number on its disc); the North American scheme and every lift row keep the name
+        /// alone. Format only: the blade's width plan still counts the name.</summary>
         public static string BladeText(Entity blade)
         {
             try
             {
                 TrailSignSystem s = TrailSignSystem.Current;
-                return s != null && s.TryGetBladeText(blade, out TrailSignSystem.BladeText t) && t.Name != null ? t.Name : "";
+                if (s == null || !s.TryGetBladeText(blade, out TrailSignSystem.BladeText t) || t.Name == null)
+                    return "";
+                if (t.Kind == RowKind.Trail && DisplayState.Scheme == GradeScheme.European && TrailNumberSystem.Current != null)
+                    return TrailNumberSystem.Current.Labelled(t.Target, t.Name);
+                return t.Name;
             }
             catch (Exception)
             {

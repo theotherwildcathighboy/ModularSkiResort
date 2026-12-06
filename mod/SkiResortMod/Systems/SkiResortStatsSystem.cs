@@ -184,6 +184,7 @@ namespace SkiResortMod.Systems
         public int PaidSteps;                  // the one-time steps already paid by this run (SkiRunFees.PaidSteps bits of its binding): on again is free
         public int TrailKind;                  // 1.1 T6: the SkiTrail kind (TrailRules.Trail*), 0 = a 1.0.x run area
         public bool SignsOff;                  // 1.1 T7: the trail's FlagSignsOff (no generated signs); false for a run area
+        public int Number;                     // 1.1 T355a: the piste's saved number (TrailNumberSystem), 0 = none (a cat track, a bowl, an area run)
     }
 
     /// <summary>bindings.ts RunLive. Same order and count as the runs rows.</summary>
@@ -1782,6 +1783,7 @@ namespace SkiResortMod.Systems
                     PaidSteps = EntityManager.TryGetComponent(row.Entity, out SkiRunBinding binding) ? binding.m_Flags & SkiRunFees.PaidSteps : 0,
                     TrailKind = trailKind,
                     SignsOff = signsOff,
+                    Number = row.IsTrail ? TrailNumberSystem.Current?.ShownNumberOf(row.Entity) ?? 0 : 0,
                 });
                 m_RunLiveNext.Add(new RunLiveStats
                 {
@@ -3662,6 +3664,7 @@ namespace SkiResortMod.Systems
         private static ulong HashRuns(List<RunStats> rows)
         {
             ulong h = 14695981039346656037UL;
+            bool shownNumbers = Mod.Settings == null || Mod.Settings.ShowTrailNumbers;
             for (int i = 0; i < rows.Count; i++)
             {
                 RunStats r = rows[i];
@@ -3688,6 +3691,7 @@ namespace SkiResortMod.Systems
                 h = Mix(h, (uint)r.PaidSteps);
                 h = Mix(h, (uint)r.TrailKind);   // 1.1 T6
                 h = Mix(h, r.SignsOff ? 1u : 0u);   // 1.1 T7
+                h = Mix(h, (uint)r.Number | (shownNumbers ? 1u << 31 : 0u));   // 1.1 T355a: the number and the Options switch that shows it
             }
             return Mix(h, (uint)rows.Count);
         }

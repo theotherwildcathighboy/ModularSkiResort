@@ -68,7 +68,8 @@ namespace SkiResortMod.Systems
             public Entity Entity;
             public SkiTrail Trail;
             public SkiTrailPoint[] Points;
-            public bool HasBinding, HasName, HasStamp;
+            public bool HasBinding, HasName, HasStamp, HasNumber;
+            public SkiTrailNumber Number;   // T355a: the piste number, so an undone delete brings it back
             public SkiRunBinding Binding;
             public SkiRunName Name;
             public SkiRulesStamp Stamp;
@@ -481,7 +482,9 @@ namespace SkiResortMod.Systems
                 HasBinding = EntityManager.TryGetComponent(trail, out SkiRunBinding b),
                 HasName = EntityManager.TryGetComponent(trail, out SkiRunName n),
                 HasStamp = EntityManager.TryGetComponent(trail, out SkiRulesStamp st),
+                HasNumber = EntityManager.TryGetComponent(trail, out SkiTrailNumber num),
             };
+            s.Number = num;
             s.Binding = b;
             s.Name = n;
             s.Stamp = st;
@@ -572,6 +575,8 @@ namespace SkiResortMod.Systems
             }
             if (s.HasStamp)
                 EntityManager.AddComponentData(e, s.Stamp);
+            if (s.HasNumber)
+                EntityManager.AddComponentData(e, s.Number);   // T355a: the number as it was (TrailNumberSystem renumbers it if it is taken)
             if (s.HasName)
             {
                 SkiRunName n = s.Name;

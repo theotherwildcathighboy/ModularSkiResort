@@ -59,7 +59,7 @@ import {
   dashes, hollowWidths,
   isSpine, labelAnchor, labelLeadSpots, labelPriority, labelSpots, labelWidthU,
   loopLabelSpots, mapColorKey, placeLabels, pointsAttr, polyLength, reliefHas, reliefRect, reliefShown, SPOT_CHARS, labelLineU, scaleBar, shadeBase, shadeFill,
-  shadeRuns, smoothLine, spotSpots, strokeWidthU, subPolyline,
+  shadeRuns, smoothLine, spotSpots, strokeWidthU, subPolyline, numberedMap,
   EXPORT_NOTE_MS, PICTO_PANEL_U, PICTO_PLAN_U, exportNoteVisible, pictoBadge, pictoRow, pictoShown, placeRowsOf, planBadges,
 } from "./trailMapRules";
 import { textScale } from "./iconKey";
@@ -434,7 +434,8 @@ export function TrailMapPanel(): JSX.Element | null {
       try { if (ob) ob.disconnect(); } catch { /* ignore */ }
     };
   }, []);
-  const map = useValue(trailMap$);
+  const mapRaw = useValue(trailMap$);
+  const map = useMemo(() => numberedMap(mapRaw), [mapRaw]);   // contract 88 (T355a): "12 Falcon Plunge" while Options "Trail numbers" is on
   const scheme = useValue(gradeScheme$);
   const units = unpackUnits(useValue(displayUnits$));
   const resorts = useValue(resorts$);

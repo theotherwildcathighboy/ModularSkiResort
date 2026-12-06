@@ -718,6 +718,10 @@ namespace SkiResortMod
             // rows. Passes on a new attraction snapshot and every 256 frames. Phase NOT load-bearing (the hub keys its rows on Revision).
             updateSystem.UpdateAt<LodgeNumberSystem>(SystemUpdatePhase.GameSimulation);
 
+            // Trail numbers: each piste gets a persisted number per ski area (SkiTrailNumber, TrailNumberRule). Passes on a trail change and
+            // every 256 frames. Phase NOT load-bearing (the hub keys its rows on Revision); it reads TrailSystem's cache.
+            updateSystem.UpdateAt<TrailNumberSystem>(SystemUpdatePhase.GameSimulation);
+
             // Station LV icon: removes the vanilla LowVoltageNotConnected icon from a station whose LV stub has a wire (StationLvRule
             // engine notes). Phase NOT load-bearing: IconCommandSystem consumes the queued removes at ModificationEnd (SystemOrder.cs:271).
             updateSystem.UpdateAt<StationLvIconSystem>(SystemUpdatePhase.GameSimulation);

@@ -52,12 +52,12 @@
 
   const SIGN = E(101), SIGN2 = E(102);
   const runs = [
-    { entity: E(201), name: "Ash Flat Meadow", kind: 0, bound: true, lengthM: 1420, dropM: 210, areaM2: 84000, sign: SIGN, ordinal: 1, customName: true, band: 1, gradePct: 15, steepestPct: 22, approx: false, member: true, served: true, servedBy: E(301), valueFull: 1.0, bandValue: 1.0, sizeFactor: 1.1, typeFactor: 1.0, servedFactor: 1.0, gunSpacingM: 0, lightSpacingM: 0, paidSteps: 4, trailKind: 1, signsOff: false },
-    { entity: E(202), name: "Trail 2", kind: 1, bound: true, lengthM: 2180, dropM: 480, areaM2: 126000, sign: SIGN, ordinal: 2, customName: false, band: 2, gradePct: 24, steepestPct: 38, approx: false, member: true, served: true, servedBy: E(301), valueFull: 1.6, bandValue: 1.4, sizeFactor: 1.3, typeFactor: 1.2, servedFactor: 1.0, gunSpacingM: 50, lightSpacingM: 0, paidSteps: 12, trailKind: 1, signsOff: false },
-    { entity: E(203), name: "North Face", kind: 3, bound: true, lengthM: 1760, dropM: 610, areaM2: 61000, sign: SIGN, ordinal: 3, customName: true, band: 3, gradePct: 38, steepestPct: 55, approx: true, member: true, served: false, servedBy: NULL, valueFull: 1.9, bandValue: 1.8, sizeFactor: 1.0, typeFactor: 0.9, servedFactor: 0.5, gunSpacingM: -1, lightSpacingM: -1, paidSteps: 0, trailKind: 2, signsOff: true },
-    { entity: E(204), name: "Trail 4", kind: 2, bound: true, lengthM: 960, dropM: 140, areaM2: 38000, sign: SIGN, ordinal: 4, customName: false, band: 1, gradePct: 11, steepestPct: 19, approx: false, member: true, served: true, servedBy: E(302), valueFull: 0.8, bandValue: 1.0, sizeFactor: 0.8, typeFactor: 1.1, servedFactor: 1.0, gunSpacingM: 90, lightSpacingM: 90, paidSteps: 28, trailKind: 0, signsOff: false },
-    { entity: E(205), name: "Cat Track", kind: 4, bound: true, lengthM: 2400, dropM: 90, areaM2: 24000, sign: SIGN, ordinal: 5, customName: false, band: 0, gradePct: 4, steepestPct: 8, approx: false, member: true, served: true, servedBy: E(302), valueFull: 0.2, bandValue: 0.2, sizeFactor: 1.0, typeFactor: 0.5, servedFactor: 1.0, gunSpacingM: 60, lightSpacingM: 0, paidSteps: 0, trailKind: 3, signsOff: false },
-    { entity: E(206), name: "Trail 6", kind: 0, bound: false, lengthM: 640, dropM: 95, areaM2: 19000, sign: NULL, ordinal: 6, customName: false, band: -1, gradePct: 0, steepestPct: 0, approx: true, member: false, served: false, servedBy: NULL, valueFull: 0, bandValue: 0, sizeFactor: 0, typeFactor: 0, servedFactor: 0, gunSpacingM: 0, lightSpacingM: 0, paidSteps: 0, trailKind: 0, signsOff: false },
+    { entity: E(201), name: "Ash Flat Meadow", kind: 0, bound: true, lengthM: 1420, dropM: 210, areaM2: 84000, sign: SIGN, ordinal: 1, customName: true, number: 1, band: 1, gradePct: 15, steepestPct: 22, approx: false, member: true, served: true, servedBy: E(301), valueFull: 1.0, bandValue: 1.0, sizeFactor: 1.1, typeFactor: 1.0, servedFactor: 1.0, gunSpacingM: 0, lightSpacingM: 0, paidSteps: 4, trailKind: 1, signsOff: false },
+    { entity: E(202), name: "Trail 2", kind: 1, bound: true, lengthM: 2180, dropM: 480, areaM2: 126000, sign: SIGN, ordinal: 2, customName: false, number: 2, band: 2, gradePct: 24, steepestPct: 38, approx: false, member: true, served: true, servedBy: E(301), valueFull: 1.6, bandValue: 1.4, sizeFactor: 1.3, typeFactor: 1.2, servedFactor: 1.0, gunSpacingM: 50, lightSpacingM: 0, paidSteps: 12, trailKind: 1, signsOff: false },
+    { entity: E(203), name: "North Face", kind: 3, bound: true, lengthM: 1760, dropM: 610, areaM2: 61000, sign: SIGN, ordinal: 3, customName: true, number: 3, band: 3, gradePct: 38, steepestPct: 55, approx: true, member: true, served: false, servedBy: NULL, valueFull: 1.9, bandValue: 1.8, sizeFactor: 1.0, typeFactor: 0.9, servedFactor: 0.5, gunSpacingM: -1, lightSpacingM: -1, paidSteps: 0, trailKind: 2, signsOff: true },
+    { entity: E(204), name: "Trail 4", kind: 2, bound: true, lengthM: 960, dropM: 140, areaM2: 38000, sign: SIGN, ordinal: 4, customName: false, number: 0, band: 1, gradePct: 11, steepestPct: 19, approx: false, member: true, served: true, servedBy: E(302), valueFull: 0.8, bandValue: 1.0, sizeFactor: 0.8, typeFactor: 1.1, servedFactor: 1.0, gunSpacingM: 90, lightSpacingM: 90, paidSteps: 28, trailKind: 0, signsOff: false },
+    { entity: E(205), name: "Cat Track", kind: 4, bound: true, lengthM: 2400, dropM: 90, areaM2: 24000, sign: SIGN, ordinal: 5, customName: false, number: 0, band: 0, gradePct: 4, steepestPct: 8, approx: false, member: true, served: true, servedBy: E(302), valueFull: 0.2, bandValue: 0.2, sizeFactor: 1.0, typeFactor: 0.5, servedFactor: 1.0, gunSpacingM: 60, lightSpacingM: 0, paidSteps: 0, trailKind: 3, signsOff: false },
+    { entity: E(206), name: "Trail 6", kind: 0, bound: false, lengthM: 640, dropM: 95, areaM2: 19000, sign: NULL, ordinal: 6, customName: false, number: 0, band: -1, gradePct: 0, steepestPct: 0, approx: true, member: false, served: false, servedBy: NULL, valueFull: 0, bandValue: 0, sizeFactor: 0, typeFactor: 0, servedFactor: 0, gunSpacingM: 0, lightSpacingM: 0, paidSteps: 0, trailKind: 0, signsOff: false },
   ];
   const runLive = [
     { entity: E(201), openState: 2, openFactor: 1.0, snowPct: 92, snowEstimated: false, valueNow: 1.0, costMonth: 4600, snowDepthCm: 180, gunWhy: 1, snowGap: 0, runEnd: 1, thinM: 0, thinCount: 0, icyM: 120 },
@@ -395,7 +395,7 @@
     ] };
   // Contract 70 (1.1 T6): the trail map, closed in every scenario but the trail map ones at the end of this file.
   const trailMapClosed = { open: false, ready: false, minX: 0, minZ: 0, sizeM: 0, grid: 96, shade: "", relief: "", reliefMinX: 0, reliefMinZ: 0, reliefSizeM: 0,
-    reliefLayers: 0, view: 0, pano: "", panoState: 0, panoAzDeg: 0, summitM: -1, baseM: -1, panoLines: [], panoSpots: [], exportState: 0, exportFile: "",
+    reliefLayers: 0, view: 0, pano: "", panoState: 0, panoAzDeg: 0, summitM: -1, baseM: -1, panoLines: [], panoSpots: [], numbersOn: true, exportState: 0, exportFile: "",
     exportFail: 0, trails: [], lifts: [], spots: [], more: 0, places: [], panoPlaces: [], lotSpaces: 0, streetSpaces: 0 };
   // Contract 66 (1.1 T5): the old-run conversion card. Hidden (phase 0) in every scenario but the three at the end of this file.
   const convertNone = { phase: 0, open: false, runs: 0, done: 0, total: 0, corridors: 0, networks: 0, bowls: 0, lost: 0, trails: 0, refund: 0,
@@ -420,7 +420,7 @@
   const skiDay = { ready: true, areas: [dayAsh, dayEmpty(SIGN2)] };
   const residentSkiers = { known: true, seasonKnown: true, rows: 5120, onSkis: 3870, skiedThisSeason: 2140, lessonThisSeason: 310, movedUp: 655, grewUp: 412,
     advancedPlus: 905, localAdvanced: 88 };
-  const base = { hubOpen: false, contract: 85, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
+  const base = { hubOpen: false, contract: 88, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
     resorts: [], resortLive: [], selectedResort: NULL, runs: [], runLive: [], lifts: [], problems: [], city, pisteMap: true, follow: 0, history: [],
     liftLine: { available: true, active: false, state: "PickBase" }, quickRuns, catTrackDeleteMode: false, catTrackSkiWay: false, lodgeParking, lodgeSeats,
     runReplaced: { seq: 0, from: { index: 0, version: 0 }, to: { index: 0, version: 0 } },
@@ -795,7 +795,7 @@
     // Contract 75 (T337): the box the image was built for, and its layers (forest 1, water 2) for the legend.
     reliefMinX: -800, reliefMinZ: -800, reliefSizeM: BOX_M, reliefLayers: 3,
     // Contract 78 (1.1 panorama P1): Plan, the default view (C# sends the panorama fields empty then)
-    view: 0, pano: "", panoState: 0, panoAzDeg: 0, panoLines: [], panoSpots: [],
+    view: 0, pano: "", panoState: 0, panoAzDeg: 0, panoLines: [], panoSpots: [], numbersOn: true,
     // Contract 85 (T353b): the Plan shows no panorama rows (the Plan's own place rows and the area's parking follow below)
     panoPlaces: [],
     // Contract 81 (1.1 T346): no picture saved yet in this load
@@ -815,19 +815,19 @@
     ],
     lotSpaces: 200, streetSpaces: 35,
     trails: [
-      { entity: E(201), name: "Ash Flat Meadow", band: 1, gradePct: 15, kind: 0, trailKind: 1, openState: 2, loop: false, widthM: 40,
+      { entity: E(201), name: "Ash Flat Meadow", band: 1, gradePct: 15, kind: 0, trailKind: 1, number: 1, openState: 2, loop: false, widthM: 40,
         pts: [180, 120, 230, 260, 300, 420, 320, 600, 360, 820], thin: [400, 520], icy: [700, 820] },
-      { entity: E(202), name: "Trail 2", band: 2, gradePct: 24, kind: 1, trailKind: 1, openState: 2, loop: false, widthM: 30,
+      { entity: E(202), name: "Trail 2", band: 2, gradePct: 24, kind: 1, trailKind: 1, number: 2, openState: 2, loop: false, widthM: 30,
         pts: [520, 100, 560, 300, 640, 480, 700, 700, 760, 880], thin: [], icy: [] },
-      { entity: E(203), name: "North Face", band: 3, gradePct: 38, kind: 3, trailKind: 2, openState: 1, loop: false, widthM: 25,
+      { entity: E(203), name: "North Face", band: 3, gradePct: 38, kind: 3, trailKind: 2, number: 3, openState: 1, loop: false, widthM: 25,
         pts: [820, 90, 860, 250, 900, 420], thin: [0, 300], icy: [] },
-      { entity: E(205), name: "Cat Track", band: 1, gradePct: 4, kind: 4, trailKind: 3, openState: 2, loop: false, widthM: 8,
+      { entity: E(205), name: "Cat Track", band: 1, gradePct: 4, kind: 4, trailKind: 3, number: 0, openState: 2, loop: false, widthM: 8,
         pts: [150, 900, 400, 930, 650, 920, 900, 900], thin: [], icy: [] },
-      { entity: E(206), name: "Steep Gullies", band: 3, gradePct: 45, kind: 3, trailKind: 2, openState: 0, loop: false, widthM: 240,
+      { entity: E(206), name: "Steep Gullies", band: 3, gradePct: 45, kind: 3, trailKind: 2, number: 4, openState: 0, loop: false, widthM: 240,
         pts: [610, 120, 640, 300, 600, 460], thin: [], icy: [] },
-      { entity: E(208), name: "Old Sawmill Run", band: 2, gradePct: 26, kind: 1, trailKind: 1, openState: 0, loop: false, widthM: 30,
+      { entity: E(208), name: "Old Sawmill Run", band: 2, gradePct: 26, kind: 1, trailKind: 1, number: 5, openState: 0, loop: false, widthM: 30,
         pts: [60, 160, 90, 340, 130, 520, 110, 700], thin: [], icy: [] },
-      { entity: E(207), name: "Maximiliana Oberhollenzer Bowl", band: 4, gradePct: 52, kind: 3, trailKind: 4, openState: 2, loop: true, widthM: 0,
+      { entity: E(207), name: "Maximiliana Oberhollenzer Bowl", band: 4, gradePct: 52, kind: 3, trailKind: 4, number: 0, openState: 2, loop: true, widthM: 0,
         pts: [420, 520, 520, 500, 560, 600, 500, 680, 410, 640], thin: [], icy: [] },
     ],
     lifts: [
@@ -852,23 +852,23 @@
   const trailMapCrowd = Object.assign({}, trailMapOpen, { more: 0,
     spots: [{ x: 520, y: 205, m: AREA_SUMMIT_M, kind: 0 }, { x: 300, y: 880, m: AREA_BASE_M, kind: 1 }],
     trails: [
-      { entity: E(401), name: "Lower Chickadee", band: 1, gradePct: 14, kind: 0, trailKind: 1, openState: 2, loop: false, widthM: 30,
+      { entity: E(401), name: "Lower Chickadee", band: 1, gradePct: 14, kind: 0, trailKind: 1, number: 1, openState: 2, loop: false, widthM: 30,
         pts: [510, 245, 420, 330, 330, 450, 250, 600], thin: [], icy: [] },
-      { entity: E(402), name: "First Time", band: 1, gradePct: 12, kind: 0, trailKind: 1, openState: 2, loop: false, widthM: 30,
+      { entity: E(402), name: "First Time", band: 1, gradePct: 12, kind: 0, trailKind: 1, number: 2, openState: 2, loop: false, widthM: 30,
         pts: [520, 250, 560, 380, 600, 520], thin: [], icy: [] },
-      { entity: E(403), name: "Sawmill", band: 2, gradePct: 24, kind: 1, trailKind: 1, openState: 2, loop: false, widthM: 30,
+      { entity: E(403), name: "Sawmill", band: 2, gradePct: 24, kind: 1, trailKind: 1, number: 3, openState: 2, loop: false, widthM: 30,
         pts: [530, 240, 640, 330, 700, 470, 760, 600], thin: [], icy: [] },
-      { entity: E(404), name: "Lower Highland Way", band: 1, gradePct: 10, kind: 0, trailKind: 1, openState: 2, loop: false, widthM: 25,
+      { entity: E(404), name: "Lower Highland Way", band: 1, gradePct: 10, kind: 0, trailKind: 1, number: 4, openState: 2, loop: false, widthM: 25,
         pts: [500, 250, 380, 280, 220, 330, 120, 420], thin: [], icy: [] },
-      { entity: E(405), name: "Gully Washer", band: 4, gradePct: 48, kind: 3, trailKind: 2, openState: 2, loop: false, widthM: 25,
+      { entity: E(405), name: "Gully Washer", band: 4, gradePct: 48, kind: 3, trailKind: 2, number: 5, openState: 2, loop: false, widthM: 25,
         pts: [515, 250, 480, 380, 450, 520], thin: [], icy: [] },
-      { entity: E(406), name: "Mountain Goat", band: 3, gradePct: 36, kind: 3, trailKind: 1, openState: 2, loop: false, widthM: 30,
+      { entity: E(406), name: "Mountain Goat", band: 3, gradePct: 36, kind: 3, trailKind: 1, number: 6, openState: 2, loop: false, widthM: 30,
         pts: [525, 250, 600, 300, 720, 360, 850, 420], thin: [], icy: [] },
-      { entity: E(407), name: "Promenade", band: 1, gradePct: 9, kind: 0, trailKind: 1, openState: 2, loop: false, widthM: 40,
+      { entity: E(407), name: "Promenade", band: 1, gradePct: 9, kind: 0, trailKind: 1, number: 7, openState: 2, loop: false, widthM: 40,
         pts: [520, 255, 540, 450, 500, 650, 420, 820], thin: [], icy: [] },
-      { entity: E(408), name: "Steep Gullies", band: 4, gradePct: 50, kind: 3, trailKind: 2, openState: 2, loop: false, widthM: 25,
+      { entity: E(408), name: "Steep Gullies", band: 4, gradePct: 50, kind: 3, trailKind: 2, number: 8, openState: 2, loop: false, widthM: 25,
         pts: [540, 245, 600, 260, 680, 250, 760, 230], thin: [], icy: [] },
-      { entity: E(409), name: "Upper Village Way", band: 1, gradePct: 8, kind: 0, trailKind: 1, openState: 2, loop: false, widthM: 30,
+      { entity: E(409), name: "Upper Village Way", band: 1, gradePct: 8, kind: 0, trailKind: 1, number: 9, openState: 2, loop: false, widthM: 30,
         pts: [120, 700, 300, 760, 500, 800], thin: [], icy: [] },
     ],
     lifts: [

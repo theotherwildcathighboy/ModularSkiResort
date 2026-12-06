@@ -28,7 +28,7 @@ Notes...
 ## 1.1.0 (unreleased)
 
 - Save compatible with previous: yes
-- Layout versions: Binding 1, TreeMember 2, SeasonPass 1, HistoryMonth 2, MonthInProgress 2, RunPropMember 1, RunPropSettings 1, LodgeNumber 1, TrackSnow 1, RunName 1, MergedLodge 1, TrackPack 2, RulesStamp 1, PassPlan 1, PassArea 1, CustodyVehicle 1, LiftService 1, Trail 1, TrailPoint 1, TrailSnow 1, CoverageRow 1, Converted 1, Ability 1
+- Layout versions: Binding 1, TreeMember 2, SeasonPass 1, HistoryMonth 2, MonthInProgress 2, RunPropMember 1, RunPropSettings 1, LodgeNumber 1, TrackSnow 1, RunName 1, MergedLodge 1, TrackPack 2, RulesStamp 1, PassPlan 1, PassArea 1, CustodyVehicle 1, LiftService 1, Trail 1, TrailPoint 1, TrailSnow 1, CoverageRow 1, Converted 1, Ability 1, TrailNumber 1
 - Do not load in older versions: yes
 
 **Trails:**
@@ -48,6 +48,7 @@ Notes...
 - The hub's Run tile is now the Trail tile. Its rows pick a trail or a bowl, groomed or natural, and snow guns and lights. The hub no longer paints runs.
 - Pick a trail in the hub to edit it, delete it, groom it, or turn its snow guns and lights on or off.
 - A trail's tooltip names its stretches with snow too thin to ski, and its icy meters.
+- Each groomed or natural trail has a number in its ski area. It stays with the trail through edits and saves. The hub's trail rows and the trail map show it before the name, and Options, Trail numbers turns that off.
 
 **Trail map:**
 - A trail map shows the ski area from above: trails in their rating colors at their width, natural trails dashed, bowls, lifts, names and the shape of the terrain.

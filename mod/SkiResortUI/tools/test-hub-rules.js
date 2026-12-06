@@ -1852,6 +1852,21 @@ function run(srcDir) {
 
   // T-map (1.1 T6, contract 70): the trail map's pure rules (trailMapRules.ts) and the lift rows' clock.
   {
+    // T-num (T355a, contract 88): the trail label with its saved number, and the map as the Plan and the panorama label it
+    eq("T-num.1 trailLabel: number before the name; none, zero or no name gives the name alone",
+      [TM.trailLabel(12, "Falcon Plunge"), TM.trailLabel(0, "Falcon Plunge"), TM.trailLabel(-3, "Falcon Plunge"), TM.trailLabel(7, ""), TM.trailLabel(undefined, "Ridge")],
+      ["12 Falcon Plunge", "Falcon Plunge", "Falcon Plunge", "", "Ridge"]);
+    {
+      const raw = { numbersOn: true, trails: [{ name: "Falcon Plunge", number: 12 }, { name: "Cat Track", number: 0 }],
+        panoLines: [{ kind: 0, name: "Falcon Plunge", number: 12 }, { kind: 1, name: "Quad", number: 5 }, { kind: 2, name: "Lodge Road", number: 0 }] };
+      const on = TM.numberedMap(raw), off = TM.numberedMap(Object.assign({}, raw, { numbersOn: false }));
+      eq("T-num.2 numberedMap: on labels numbered trails and trail lines only (never a lift or road); the saved number stays",
+        [on.trails.map((t) => t.name), on.trails.map((t) => t.number), on.panoLines.map((l) => l.name)],
+        [["12 Falcon Plunge", "Cat Track"], [12, 0], ["12 Falcon Plunge", "Quad", "Lodge Road"]]);
+      eq("T-num.3 numberedMap: the same object while the switch is off or nothing is numbered",
+        [off === undefined, TM.numberedMap(Object.assign({}, raw, { trails: [{ name: "A", number: 0 }], panoLines: [] })).trails[0].name], [false, "A"]);
+      eq("T-num.4 numberedMap off keeps the plain names", off.trails.map((t) => t.name), ["Falcon Plunge", "Cat Track"]);
+    }
     // T-map.1: every MAP_COLOR literal equals the hub.module.scss token it mirrors (an SVG attribute takes no CSS variable).
     const scss = fs.readFileSync(path.join(srcDir, "hub", "hub.module.scss"), "utf8");
     const tokenValue = (name) => { const m = scss.match(new RegExp(name.replace(/[-]/g, "\\-") + ":\\s*([^;]+);")); return m ? m[1].trim() : null; };
@@ -2349,9 +2364,9 @@ function run(srcDir) {
       [seatsTsx.includes("seatBarParts(r.inside, r.seats)"), seatsTsx.includes("HUB_FMT.seatsOf"), /opacity/.test(seatsTsx), seatsTsx.includes("hubTriggers.focusBuilding(r.lodge)")],
       [true, true, false, true]);
     const seatsCs = fs.readFileSync(path.join(csDir, "Systems", "SeatRules.cs"), "utf8");
-    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85)",
+    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; T355a: 88)",
       [/MonthFrames = 262144\.0/.test(seatsCs), BIND.HUB_CONTRACT, new RegExp("HubContract = " + BIND.HUB_CONTRACT + ";").test(fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.cs"), "utf8"))],
-      [true, 85, true]);
+      [true, 88, true]);
     // 1.1 T351b: the harness scenarios of the lunch break: a roadless linked row, a roadless unlinked row, the break off (header tip), the Today row
     const lunchSc = (n) => sc["Ash Flat (runs, lifts, problems), " + n];
     eq("T-seats.15 harness (T351b): roadless linked and roadless unlinked rows exist in the scenarios; the lunch off scenario turns every row off and has no lunches",

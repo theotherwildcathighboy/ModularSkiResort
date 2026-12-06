@@ -72,6 +72,7 @@ namespace SkiResortMod.Settings
         public const bool DefaultGroomers = true;
         public const bool DefaultShowTrailRibbons = true;            // 1.1 T3
         public const bool DefaultShowTrailSigns = true;              // 1.1 T330
+        public const bool DefaultShowTrailNumbers = true;            // 1.1 T355a
         public const int DefaultTrailPropDensityPct = 100;           // 1.1 T3 (V2 A29): 100 = the kind spacings of RunPropPlacerRules
         public const int TrailPropDensityMinPct = 25;
         public const int TrailPropDensityMaxPct = 200;
@@ -414,6 +415,12 @@ namespace SkiResortMod.Settings
         [SettingsUISection(SectionMain, GroupRuns)]
         public bool ShowTrailSigns { get; set; }
 
+        /// <summary>Look only (1.1 T355a): the trail number before the trail's name in the hub's trail rows and the Plan labels ("12 Falcon
+        /// Plunge"). The numbers themselves are saved per trail either way. Signs that carry the number by design (EU discs, trailhead
+        /// plates) and the numbered discs of the trail map pictures keep it, whatever this says. Read when the hub writes its rows.</summary>
+        [SettingsUISection(SectionMain, GroupRuns)]
+        public bool ShowTrailNumbers { get; set; }
+
         /// <summary>V2 A29 (1.1 T3): how many snow guns and light masts stand along trail edges, percent of the kind spacings
         /// (TrailPropRules.SpacingFor: 200 = twice as many, 25 = a quarter). Read by SkiRunPropSystem's trail walk; a change re-places every
         /// trail's props after the settle. Look only: snow and the bill read the trail's Snowmaking / Lights flags, never the count.</summary>
@@ -670,6 +677,7 @@ namespace SkiResortMod.Settings
             Groomers = DefaultGroomers;
             ShowTrailRibbons = DefaultShowTrailRibbons;
             ShowTrailSigns = DefaultShowTrailSigns;
+            ShowTrailNumbers = DefaultShowTrailNumbers;
             TrailPropDensityPct = DefaultTrailPropDensityPct;
             CatTrackGradeMaxPct = DisplayUnits.LegacyCatTrackPctDefault;
             CatTrackGradeMaxDeg = DisplayUnits.CatTrackDegMax;

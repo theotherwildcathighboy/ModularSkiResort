@@ -41,7 +41,7 @@ namespace SkiResortMod.Systems
         {
             public Entity Entity;
             public string Name;
-            public int Band, Kind, TrailKind, OpenState;
+            public int Band, Kind, TrailKind, OpenState, Number;
             public float GradePct, WidthM;
             public bool Loop;
             public readonly List<int> Pts = new List<int>();
@@ -367,6 +367,7 @@ namespace SkiResortMod.Systems
                 mt.GradePct = r.GradePct;
                 mt.Kind = r.Kind;
                 mt.TrailKind = r.TrailKind;
+                mt.Number = r.Number;
                 mt.OpenState = live.Entity == r.Entity ? live.OpenState : -1;
                 float2[] geom = m_MapGeom[t];
                 TrailMapRules.Simplify(geom, tol, TrailMapRules.MaxPointsPerTrail, m_MapKeep);
@@ -640,6 +641,9 @@ namespace SkiResortMod.Systems
             WritePanoLines(writer, panoShown);
             writer.PropertyName("panoSpots");
             WritePanoSpots(writer, panoShown);
+            // contract 88 (T355a): Options "Trail numbers" (the Plan and panorama labels put the number before the name while it is on)
+            writer.PropertyName("numbersOn");
+            writer.Write(Mod.Settings == null || Mod.Settings.ShowTrailNumbers);
             // contract 85 (T353b): the places rows (Plan: the box's map units; panel: the shown build's visible rows) and the parking totals
             writer.PropertyName("places");
             WritePlaceRows(writer, ready ? m_MapPlaceRows : null);
@@ -676,6 +680,8 @@ namespace SkiResortMod.Systems
                 writer.Write(t.Kind);
                 writer.PropertyName("trailKind");
                 writer.Write(t.TrailKind);
+                writer.PropertyName("number");   // contract 88 (T355a): the saved piste number, 0 = none (always, whatever the Options switch says)
+                writer.Write(t.Number);
                 writer.PropertyName("openState");
                 writer.Write(t.OpenState);
                 writer.PropertyName("loop");
@@ -779,6 +785,8 @@ namespace SkiResortMod.Systems
                 writer.Write(road ? pano.RoadName(index) : other ? "" : lift ? pano.LiftName(index) : pano.TrailName(index));
                 writer.PropertyName("band");
                 writer.Write(road ? PanoramaRoads.LineKind(index) : other || lift ? 0 : pano.TrailBand(index));
+                writer.PropertyName("number");   // contract 88 (T355a): the saved piste number of a trail line, 0 = none
+                writer.Write(other || lift ? 0 : TrailNumberSystem.Current?.ShownNumberOf(pano.TrailEntity(index)) ?? 0);
                 writer.PropertyName("entity");
                 UnityWriters.Write(writer, other ? Entity.Null : lift ? pano.LiftEntity(index) : pano.TrailEntity(index));
                 writer.PropertyName("pts");
