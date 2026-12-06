@@ -73,7 +73,7 @@ namespace SkiResortMod.Systems
     /// <summary>A back face's fate: no back rows, both faces on one Gantry24, or a gantry of its own.</summary>
     public enum PairLayout : byte { Single = 0, Paired = 1, Split = 2 }
 
-    public enum SignPartRole : byte { Gantry = 0, Blade = 1, Plate = 2, Board = 3, Lamp = 4, Sash = 5, Sign = 6, Digit = 7 }
+    public enum SignPartRole : byte { Gantry = 0, Blade = 1, Plate = 2, Board = 3, Lamp = 4, Sash = 5, Sign = 6, Digit = 7, NameStrip = 8 }
 
     /// <summary>The seam to the Write Everywhere integration (T325, Integrations/WriteEverywhereIntegration.cs, its only writer). False (the
     /// default, and whenever WE is absent or its bind failed) = no names on any sign: no gantry (the T7 signposts stand, GantriesOn) and the
@@ -319,15 +319,24 @@ namespace SkiResortMod.Systems
         public const string PlateLodge = "SkiSignPlateLodge";
         public const string Sash16 = "SkiSignSashClosed16";
         public const string Sash20 = "SkiSignSashClosed20";
+        // T355b2 (A2 art C): the trailhead's own plates, 0.40 m, on the header's socket (TrailSignRules.TrailheadPlate); the disc carries the EU rows
+        public const string TrailheadPlateCircle = "SkiTrailheadPlateCircle";
+        public const string TrailheadPlateSquare = "SkiTrailheadPlateSquare";
+        public const string TrailheadPlateDiamond = "SkiTrailheadPlateDiamond";
+        public const string TrailheadPlateDouble = "SkiTrailheadPlateDouble";
+        public const string TrailheadPlateDisc = "SkiTrailheadPlateDisc";
+        public static readonly string[] TrailheadPlates =
+            { TrailheadPlateCircle, TrailheadPlateSquare, TrailheadPlateDiamond, TrailheadPlateDouble, TrailheadPlateDisc };
         public const float SashZ = 0.02f;   // the sash's origin in front of the blade's origin (A2 contract: it covers the blade's front face)
         public const float LodgeReachM = 150f;   // T355b: a lodge whose door lies this close to an exit's end gets a row (one hop, as LiftReachM)
 
         private static readonly string[] Sides = { "L", "R", "C" };
 
-        /// <summary>The blade prefab: SkiSignBlade09{L,R,C} (stubs, both colorways by row) or SkiSignBlade{16,20}{Lift,Trail}{L,R,C}.</summary>
+        /// <summary>The blade prefab: SkiSignBlade09{L,R,C} (stubs, both colorways by row) or SkiSignBlade{16,20}{Lift,Trail}{L,R,C}. A Lodge
+        /// row takes the Lift object prefab (T355b2, A2 art C: light ink and the single-plate name start; its third color row is the wood brown).</summary>
         public static string BladePrefab(int width, RowKind kind, BladeSide side) =>
             width == 9 ? "SkiSignBlade09" + Sides[(int)side]
-                       : "SkiSignBlade" + (width == 20 ? "20" : "16") + (kind == RowKind.Lift ? "Lift" : "Trail") + Sides[(int)side];
+                       : "SkiSignBlade" + (width == 20 ? "20" : "16") + (kind == RowKind.Trail ? "Trail" : "Lift") + Sides[(int)side];
 
         /// <summary>Every prefab name the gantries and boards can use (resolved once per load).</summary>
         public static readonly string[] AllPrefabs = BuildAll();
@@ -367,6 +376,23 @@ namespace SkiResortMod.Systems
             variation = Array.IndexOf(TrailSignRules.EuDiscColors, style);
             variations = TrailSignRules.EuDiscColors.Length;
             return variation >= 0 ? PlateDisc : null;
+        }
+
+        /// <summary>T355b2: the trailhead's plate of a trail's look (the 0.40 m A2 plates; the EU disc in the class color row); null = unrated.</summary>
+        public static string TrailheadPlateOf(SignStyle style, out int variation, out int variations)
+        {
+            variation = -1;
+            variations = 0;
+            switch (style)
+            {
+                case SignStyle.NaGreen: return TrailheadPlateCircle;
+                case SignStyle.NaBlue: return TrailheadPlateSquare;
+                case SignStyle.NaBlack: return TrailheadPlateDiamond;
+                case SignStyle.NaDouble: return TrailheadPlateDouble;
+            }
+            variation = Array.IndexOf(TrailSignRules.EuDiscColors, style);
+            variations = TrailSignRules.EuDiscColors.Length;
+            return variation >= 0 ? TrailheadPlateDisc : null;
         }
 
         /// <summary>The plate's x on the blade's front face (single_symbol_origin / double_symbol_origin per blade, game frame).</summary>

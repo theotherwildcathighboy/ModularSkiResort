@@ -6,7 +6,8 @@
 //     One [prefab] line names what is missing (TrailSignSystem.Resolve), as T7 did.
 //   * TRAILHEAD (DerivedKinds.Trailhead): at each piste top (SignPlanOut.TopTrails: no branch or chain start; a shared start or a lift top is
 //     a top), DifficultyInM in on the right wall facing uphill, with the difficulty plate (JunctionSignRules.PlateOf) and the trail's number
-//     in a T3 digit window (TrailheadWindow, the tower tiles; Blank behind 1-2 digits). It REPLACES the T7 marker there (MarkersReplaced);
+//     in a T5 digit window (TrailheadWindow, black glyphs, no Blank). With Write Everywhere loaded and the trail named, the header also
+//     carries the code-placed name strip (TrailheadNameStrip); without WE the header stands alone. It REPLACES the T7 marker there (MarkersReplaced);
 //     when it cannot stand (the cap, no clear spot) the marker stays.
 //   * CLOSURE rope set (DerivedKinds.Closure): across every entrance of a piste (its top, each decision exit into it), ClosureInM inside,
 //     slid down in ClosureStepM steps (to ClosureSearchM) until its poles and center stand in no other trail, by no station and no tower.
@@ -94,6 +95,9 @@ namespace SkiResortMod.Systems
         public const float RopeSpanMaxM = 30f;          // the widest rope class
         public const int RopeMaxSpans = 4;
         public const float RopeRollMax = 0.35f;         // radians: a rope rolls at most 20 degrees to the cross slope
+        public const float RopeFitM = 0.25f;            // a longer span whose chord misses the ground this much at its inner poles gives way to 12 m spans
+        public const float RopeFitSampleM = 6f;         // ... sampled every this much along the span (the inner poles of a 12 m layout)
+        public const int RopeMaxSpans12 = 10;           // the 12 m fallback may use more spans than the wide classes (RopeMaxSpans)
         public static readonly float[] RopeSpans = { 12f, 20f, 30f };
 
         // ---- slow, merge, caution
@@ -115,7 +119,9 @@ namespace SkiResortMod.Systems
         public const float RopePoleClearM = 3f;         // ... this close to a rope pole
 
         // ---- the art contract (round A2; prefab frame: origin at the post foot or the rope's middle on the ground, +Z readable, y up)
-        public const string TrailheadPrefab = "SkiTrailheadSign";   // post + board: a plate socket, a T3 number window, a WE name area
+        public const string TrailheadPrefab = "SkiTrailheadSign";   // post + header: a plate socket, a white number window (A2 art C)
+        public const string TrailheadNameStrip = "SkiTrailheadNameStrip";   // the WE name strip, at the header's origin; stands only with WE names
+        public const string SignAnchorTrail = "SkiSignAnchorTrail";         // T355e: the placeable object prefab on SkiTrailheadSignC (not placed here)
         public const string Rope12 = "SkiClosureRope12";             // two bamboo poles at x = -6 / +6 and a sagging rope
         public const string Rope20 = "SkiClosureRope20";
         public const string Rope30 = "SkiClosureRope30";
@@ -125,11 +131,11 @@ namespace SkiResortMod.Systems
         public const string MergePrefab = "SkiMergeSign";            // yellow diamond, merging-lines pictogram
         public const string CautionPrefab = "SkiCautionCross";       // two SkiTrailPole meshes crossed in an X
         public const string ParkGatePrefab = "SkiParkGate";          // T355c / A1: timber posts, orange oval plate
-        /// <summary>The trailhead's symbol plate (a JunctionSignRules plate) and number window centers, prefab frame. The window takes the
-        /// T3 tiles (SkiNumTileT3*, window 0.30 x 0.248, cell 0.10): the A2 board must print a T3-sized white window here.</summary>
-        public static readonly float3 TrailheadPlate = new float3(0.22f, 2.05f, 0.035f);
-        public static readonly float3 TrailheadWindow = new float3(-0.20f, 2.05f, 0.035f);
-        public const float T3CellM = 0.10f;              // = TowerNumberTiles T3 window 0.300 / 3
+        /// <summary>The trailhead's symbol plate (JunctionSignRules.TrailheadPlateOf, 0.40 m) and number window centers, prefab frame (A2 art C:
+        /// header 1.20 x 0.50 at 2.50 m). The window takes the T5 tiles (SkiNumTileT5*, black glyphs, cell 0.14, no Blank).</summary>
+        public static readonly float3 TrailheadPlate = new float3(0.29f, 2.50f, 0.035f);
+        public static readonly float3 TrailheadWindow = new float3(-0.27f, 2.50f, 0.035f);
+        public const float T5CellM = 0.14f;
         /// <summary>The European disc's digit window center (trail_signs.py: disc center 2.0 m, front face at z 0.053; T4 cell 0.09 m).</summary>
         public static readonly float3 DiscWindow = new float3(0f, 2.0f, 0.057f);
         public const float T4CellM = 0.09f;
@@ -139,8 +145,8 @@ namespace SkiResortMod.Systems
         public static string TileName(string cls, int glyph) =>
             "SkiNumTile" + cls + (glyph < 0 ? "Blank" : "N" + glyph.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
-        /// <summary>Every prefab the derived kinds, the lodge rows, the sashes and the digits can use (resolved with the T7 and junction sets;
-        /// the T3 tiles are the tram towers' and already ship).</summary>
+        /// <summary>Every prefab the derived kinds, the lodge rows, the sashes, the trailhead plates and the digits can use (resolved with the
+        /// T7 and junction sets).</summary>
         public static readonly string[] DerivedPrefabs = BuildDerived();
 
         private static string[] BuildDerived()
@@ -148,23 +154,30 @@ namespace SkiResortMod.Systems
             var all = new List<string>
             {
                 TrailheadPrefab, Rope12, Rope20, Rope30, ClosedPlateNa, ClosedPlateEu, SlowPrefab, MergePrefab, CautionPrefab, ParkGatePrefab,
-                JunctionSignRules.PlateLodge, JunctionSignRules.Sash16, JunctionSignRules.Sash20, TileName("T3", -1),
+                JunctionSignRules.PlateLodge, JunctionSignRules.Sash16, JunctionSignRules.Sash20, TrailheadNameStrip,
             };
+            all.AddRange(JunctionSignRules.TrailheadPlates);
             for (int d = 0; d <= 9; d++)
-                all.Add(TileName("T3", d));
+                all.Add(TileName("T5", d));
             for (int d = 0; d <= 9; d++)
                 all.Add(TileName("T4", d));
             return all.ToArray();
         }
 
-        /// <summary>The kinds whose prefabs <paramref name="loaded"/> says are loaded (a rope set needs all three widths, the disc digits all
-        /// ten T4 tiles, the sashes both widths).</summary>
+        /// <summary>The kinds whose prefabs <paramref name="loaded"/> says are loaded (a trailhead needs the header, the five trailhead plates
+        /// and the ten T5 tiles: the name strip is optional, WE only; a rope set needs all three widths, the disc digits all ten T4 tiles, the
+        /// sashes both widths).</summary>
         public static DerivedKinds KindsLoaded(Func<string, bool> loaded)
         {
             if (loaded == null)
                 return DerivedKinds.None;
             DerivedKinds k = DerivedKinds.None;
-            if (loaded(TrailheadPrefab))
+            bool head = loaded(TrailheadPrefab);
+            foreach (string plate in JunctionSignRules.TrailheadPlates)
+                head &= loaded(plate);
+            for (int d = 0; d <= 9; d++)
+                head &= loaded(TileName("T5", d));
+            if (head)
                 k |= DerivedKinds.Trailhead;
             if (loaded(Rope12) && loaded(Rope20) && loaded(Rope30))
                 k |= DerivedKinds.Closure;
@@ -225,6 +238,35 @@ namespace SkiResortMod.Systems
                     classM = c;
                     break;
                 }
+        }
+
+        /// <summary>The spans of a rope set on the real ground (T355b2, A2 M7): the width's own layout (RopeLayout), unless a span longer than
+        /// 12 m has a chord that misses the ground by more than RopeFitM at its inner poles (sampled every RopeFitSampleM); then 12 m spans.
+        /// <paramref name="height"/> null = the nominal layout (a flat plan).</summary>
+        public static void RopeSpansFor(SignSpot s, Func<float2, float> height, out int spans, out float classM)
+        {
+            RopeLayout(s.Width, out spans, out classM);
+            if (height == null || classM <= RopeSpans[0] + 1e-3f)
+                return;
+            float2 lat = JunctionSignRules.LateralOf(s.Yaw);
+            float total = s.Width + 2f * RopePoleOutM;
+            float each = total / spans;
+            int inner = Math.Max(1, (int)math.ceil(classM / RopeFitSampleM - 1e-4f) - 1);
+            for (int k = 0; k < spans; k++)
+            {
+                float2 c = s.Pos + lat * (-0.5f * total + each * (k + 0.5f));
+                float ha = height(c - lat * (0.5f * classM)), hb = height(c + lat * (0.5f * classM));
+                for (int j = 1; j <= inner; j++)
+                {
+                    float t = j / (float)(inner + 1);
+                    float miss = math.abs(height(c + lat * ((t - 0.5f) * classM)) - math.lerp(ha, hb, t));
+                    if (miss <= RopeFitM)
+                        continue;
+                    classM = RopeSpans[0];
+                    spans = math.clamp((int)math.ceil(total / classM - 1e-4f), 1, RopeMaxSpans12);
+                    return;
+                }
+            }
         }
 
         public static string RopePrefab(float classM) => classM <= 12f ? Rope12 : classM <= 20f ? Rope20 : Rope30;
@@ -548,7 +590,7 @@ namespace SkiResortMod.Systems
                 derived.Add(s);
                 if (s.Kind == SignKind.Closure)
                 {
-                    RopeLayout(s.Width, out int spans, out float cls);
+                    RopeLayout(s.Width, out int spans, out float cls);   // the nominal layout: the 12 m fallback (RopeSpansFor) needs the ground and moves the poles by a few meters at most
                     float2 lat = JunctionSignRules.LateralOf(s.Yaw);
                     float half = 0.5f * math.max(spans * cls, s.Width + 2f * RopePoleOutM);
                     ropePoles.Add(s.Pos + lat * half);
@@ -741,9 +783,11 @@ namespace SkiResortMod.Systems
         // ---------------------------------------------------------------- parts
 
         /// <summary>Every prop of one spot (world space; y from <paramref name="height"/>, null = 0): the T7 kinds their one prefab (an EU disc
-        /// with a number adds its T4 digits), a trailhead its board, plate and T3 digits, a rope set its spans (rolled to the cross slope) and
-        /// its plate, the other derived kinds their one prefab. Part 0 is the spot's main prop. <paramref name="into"/> is appended to.</summary>
-        public static void PartsOf(SignSpot s, GradeScheme scheme, Func<float2, float> height, List<SignPart> into)
+        /// with a number adds its T4 digits), a trailhead its header, plate and T5 digits (and the Write Everywhere name strip when
+        /// <paramref name="nameStrip"/>), a rope set its spans (rolled to the cross slope, 12 m where the ground needs it: RopeSpansFor) and its
+        /// plate (the middle span's roll and height), the other derived kinds their one prefab. Part 0 is the spot's main prop.
+        /// <paramref name="into"/> is appended to.</summary>
+        public static void PartsOf(SignSpot s, GradeScheme scheme, Func<float2, float> height, List<SignPart> into, bool nameStrip = false)
         {
             float y0 = height != null ? height(s.Pos) : 0f;
             var origin = new float3(s.Pos.x, y0, s.Pos.y);
@@ -752,36 +796,48 @@ namespace SkiResortMod.Systems
             {
                 case SignKind.Closure:
                 {
-                    RopeLayout(s.Width, out int spans, out float cls);
+                    RopeSpansFor(s, height, out int spans, out float cls);
                     float2 lat = JunctionSignRules.LateralOf(s.Yaw);
                     float total = s.Width + 2f * RopePoleOutM;
                     float each = total / spans;
+                    var rolls = new float[spans];
+                    var ys = new float[spans];
                     for (int k = 0; k < spans; k++)
                     {
                         float2 c = s.Pos + lat * (-0.5f * total + each * (k + 0.5f));
                         float ha = height != null ? height(c - lat * (0.5f * cls)) : 0f, hb = height != null ? height(c + lat * (0.5f * cls)) : 0f;
                         float roll = math.clamp(math.atan2(hb - ha, cls), -RopeRollMax, RopeRollMax);
+                        rolls[k] = roll;
+                        ys[k] = 0.5f * (ha + hb);
                         into.Add(new SignPart
                         {
-                            Prefab = RopePrefab(cls), Variation = -1, Pos = new float3(c.x, 0.5f * (ha + hb), c.y),
+                            Prefab = RopePrefab(cls), Variation = -1, Pos = new float3(c.x, ys[k], c.y),
                             Rot = math.mul(rot, quaternion.RotateZ(roll)), Role = SignPartRole.Sign, Row = k,
                         });
                     }
-                    float hm = height != null ? height(s.Pos) : 0f;
+                    // the plate hangs at the rope's middle with the middle span's roll and height (T355b2, A2 call 4); an even count: the mean of the two
+                    // spans that meet there (the middle is their joint)
+                    int mid = spans / 2;
+                    bool joint = (spans & 1) == 0;
+                    float plateRoll = joint ? 0.5f * (rolls[mid - 1] + rolls[mid]) : rolls[mid];
+                    float plateY = joint ? 0.5f * (ys[mid - 1] + ys[mid]) : ys[mid];
                     into.Add(new SignPart
                     {
-                        Prefab = scheme == GradeScheme.European ? ClosedPlateEu : ClosedPlateNa, Variation = -1, Pos = new float3(s.Pos.x, hm, s.Pos.y),
-                        Rot = rot, Role = SignPartRole.Plate, Row = -1,
+                        Prefab = scheme == GradeScheme.European ? ClosedPlateEu : ClosedPlateNa, Variation = -1, Pos = new float3(s.Pos.x, plateY, s.Pos.y),
+                        Rot = math.mul(rot, quaternion.RotateZ(plateRoll)), Role = SignPartRole.Plate, Row = -1,
                     });
                     return;
                 }
                 case SignKind.Trailhead:
                 {
                     into.Add(new SignPart { Prefab = TrailheadPrefab, Variation = -1, Pos = origin, Rot = rot, Role = SignPartRole.Sign, Row = -1 });
-                    string plate = JunctionSignRules.PlateOf(RowKind.Trail, s.Style, out int v, out int vs);
+                    // the name strip (Write Everywhere text) only with names: the header alone is a finished sign (T355b2, A2 H1)
+                    if (nameStrip)
+                        into.Add(new SignPart { Prefab = TrailheadNameStrip, Variation = -1, Pos = origin, Rot = rot, Role = SignPartRole.NameStrip, Row = -1 });
+                    string plate = JunctionSignRules.TrailheadPlateOf(s.Style, out int v, out int vs);
                     if (plate != null)
                         into.Add(new SignPart { Prefab = plate, Variation = v, Variations = vs, Pos = origin + math.mul(rot, TrailheadPlate), Rot = rot, Role = SignPartRole.Plate, Row = -1 });
-                    Digits(s.Number, "T3", true, TrailheadWindow, T3CellM, origin, rot, into);
+                    Digits(s.Number, "T5", false, TrailheadWindow, T5CellM, origin, rot, into);
                     return;
                 }
                 case SignKind.Difficulty:

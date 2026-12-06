@@ -203,7 +203,8 @@ namespace SkiResortMod
         /// <summary>A junction blade's destination: the trail's name or the lift's name. T355a: the European scheme puts the trail's saved
         /// number before the name ("12 Falcon Plunge", the number on its disc); the North American scheme and every lift row keep the name
         /// alone. Format only: the blade's width plan still counts the name. T355b: a trail blade of a trail that showed closed when it stood
-        /// reads "Name (Closed)" (SkiResort.Sign.CLOSED_SUFFIX; the live layer stands the gantry again on a change).</summary>
+        /// reads "Name (Closed)" (SkiResort.Sign.CLOSED_SUFFIX; the live layer stands the gantry again on a change). T355b2: with the A2 sash
+        /// prefabs loaded the sash says closed and the text stays the plain label; the suffix is the fallback without them.</summary>
         public static string BladeText(Entity blade)
         {
             try
@@ -222,7 +223,8 @@ namespace SkiResortMod
             }
         }
 
-        /// <summary>T355b: a trailhead board's name area: the trail's name (the catalog's, as the blades read it); empty for any other entity.</summary>
+        /// <summary>T355b: a trailhead's name strip text: the trail's name (the catalog's, as the blades read it); empty for any other entity.
+        /// T355b2: <paramref name="board"/> is the SkiTrailheadNameStrip entity (stood only with WE names and a named trail), not the header.</summary>
         public static string TrailheadName(Entity board)
         {
             try

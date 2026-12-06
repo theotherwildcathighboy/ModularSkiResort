@@ -93,8 +93,12 @@ namespace TrailBatch
             }
             string[] files = Directory.GetFiles(dir, "*.wedefault.xml").OrderBy(f => f, StringComparer.Ordinal).ToArray();
             string[] names = files.Select(f => Path.GetFileName(f).Replace(".wedefault.xml", "")).ToArray();
-            Check(files.Length == 13 && names.All(JunctionSignRules.AllPrefabs.Contains) && names.Contains("SkiLiftBoard"), "TB-JS16a",
-                $"13 layouts, each a JunctionSignRules prefab ({files.Length}: {string.Join(", ", names.Where(n => !JunctionSignRules.AllPrefabs.Contains(n)))})");
+            // T355b2: the trailhead's name strip layout (A2 art C, SkiTrailheadNameStrip) is a 14th file once the art is merged; it names a derived prefab
+            const string stripName = "SkiTrailheadNameStrip";
+            string[] named = names.Where(n => n != stripName).ToArray();
+            Check(files.Length - (names.Contains(stripName) ? 1 : 0) == 13 && named.All(JunctionSignRules.AllPrefabs.Contains) && names.Contains("SkiLiftBoard") &&
+                  (!names.Contains(stripName) || TrailSignRules.DerivedPrefabs.Contains(stripName)), "TB-JS16a",
+                $"13 layouts, each a JunctionSignRules prefab, plus the optional trailhead strip ({files.Length}: {string.Join(", ", named.Where(n => !JunctionSignRules.AllPrefabs.Contains(n)))})");
 
             // the blades' group id: the one the integration registers
             string integration = File.ReadAllText(Path.Combine(root, "mod", "SkiResortMod", "Integrations", "WriteEverywhereIntegration.cs"));
@@ -106,6 +110,7 @@ namespace TrailBatch
             {
                 string n = Path.GetFileName(f);
                 bool board = n.StartsWith("SkiLiftBoard", StringComparison.Ordinal);
+                bool strip = n.StartsWith("SkiTrailheadNameStrip", StringComparison.Ordinal);   // T355b2: its formula is TrailheadName, on the blade group
                 XElement doc = XDocument.Load(f).Root;
                 if (doc == null || doc.Name.LocalName != "WELayout")
                 {
@@ -129,7 +134,7 @@ namespace TrailBatch
                     string method = formula.StartsWith(prefix, StringComparison.Ordinal) ? formula.Substring(prefix.Length) : null;
                     if (method == null || !JunctionSignRules.WeFormulas.Contains(method))
                         bad.Add($"{n}: formula '{formula}' is not one of WeFormulas");
-                    else if (board == (method == "BladeText"))
+                    else if (strip ? method != "TrailheadName" : board == (method == "BladeText"))
                         bad.Add($"{n}: formula {method} on the wrong prefab");
                     XElement tr = self.Element("transform");
                     string align = (string)tr?.Attribute("alignment"), pivot = (string)tr?.Attribute("pivot");
@@ -221,7 +226,10 @@ namespace TrailBatch
                 $"the only name not imported is the EU disc plate (an art follow-up): {string.Join(", ", all.Except(imported))}");
             Check(JunctionSignRules.BladePrefab(9, RowKind.Lift, BladeSide.R) == "SkiSignBlade09R" &&
                   JunctionSignRules.BladePrefab(20, RowKind.Lift, BladeSide.C) == "SkiSignBlade20LiftC" &&
-                  JunctionSignRules.BladePrefab(16, RowKind.Trail, BladeSide.L) == "SkiSignBlade16TrailL", "TB-JS2c", "blade names");
+                  JunctionSignRules.BladePrefab(16, RowKind.Trail, BladeSide.L) == "SkiSignBlade16TrailL" &&
+                  JunctionSignRules.BladePrefab(16, RowKind.Lodge, BladeSide.R) == "SkiSignBlade16LiftR" &&
+                  JunctionSignRules.BladePrefab(20, RowKind.Lodge, BladeSide.C) == "SkiSignBlade20LiftC", "TB-JS2c",
+                "blade names (a Lodge row takes the Lift object prefab, T355b2)");
             Check(JunctionSignRules.PlateOf(RowKind.Lift, SignStyle.None, out int v0, out _) == "SkiSignPlateLift" && v0 == -1 &&
                   JunctionSignRules.PlateOf(RowKind.Trail, SignStyle.NaDouble, out _, out _) == "SkiSignPlateDouble" &&
                   JunctionSignRules.PlateOf(RowKind.Trail, SignStyle.NaGreen, out _, out _) == "SkiSignPlateCircle" &&
