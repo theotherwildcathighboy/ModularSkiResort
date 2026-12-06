@@ -1303,6 +1303,8 @@ export function mapColStatRows(): number { return Math.ceil(MAP_CELLS / MAP_COL_
  *  heights are formulas of the same form as mapStackParts. */
 export interface MapParts { rem: number; em: number; fsRem: number }
 export interface MapSbsPlace { exportRight: boolean; moreRight: boolean }
+/** One text row of the stack (layout-check: 1.7 em of the XS text), the empty band the picture column may show. */
+export const MAP_SBS_ROW_EM = 1.7;
 export function mapSbsPicParts(): MapParts { return { rem: 6 + MAP_SIDE_REM, em: 0, fsRem: 22 }; }
 /** The frame and the legend (the facts column's fixed top). */
 export function mapSbsFactsParts(lay: MapLayout): MapParts {
@@ -1322,16 +1324,19 @@ function sbsColumns(fs: number, lay: MapLayout, note: boolean, place: MapSbsPlac
 }
 /** Where the two movable blocks go: of the four pairings, the one that leaves the columns closest in height (so neither shows an empty band),
  *  then the shorter stack, then the first listed (Save as picture under the picture, count lines under the facts: the r10 default). Decided
- *  without a note, so a note never moves a block. Without count lines the count lines have no place to choose (they stay right). */
+ *  without a note, so a note never moves a block. Without count lines the count lines have no place to choose (they stay right).
+ *  r12 (slot 7 EU legend): the facts column spreads a difference over its blocks, the picture column cannot (an empty band under the
+ *  picture), so a pairing that leaves the facts column more than one text row taller is taken only when every pairing does. */
 export function mapSbsPlace(fs: number, lay: MapLayout): MapSbsPlace {
   const options: MapSbsPlace[] = [
     { exportRight: false, moreRight: true }, { exportRight: true, moreRight: true },
     { exportRight: false, moreRight: false }, { exportRight: true, moreRight: false },
   ].filter((o) => lay.moreLines > 0 || o.moreRight);
+  const row = xsFontRem(fs) * MAP_SBS_ROW_EM;
+  const heights = options.map((o) => { const c = sbsColumns(fs, lay, false, o); return { o, l: partsRem(c.left, fs), r: partsRem(c.right, fs) }; });
+  const noBand = heights.filter((h) => h.r - h.l <= row);
   let best = options[0], bestDiff = Infinity, bestMax = Infinity;
-  for (const o of options) {
-    const c = sbsColumns(fs, lay, false, o);
-    const l = partsRem(c.left, fs), r = partsRem(c.right, fs);
+  for (const { o, l, r } of noBand.length > 0 ? noBand : heights) {
     const diff = Math.abs(l - r), max = Math.max(l, r);
     if (diff < bestDiff - 0.5 || (Math.abs(diff - bestDiff) <= 0.5 && max < bestMax - 0.5)) { best = o; bestDiff = diff; bestMax = max; }
   }
@@ -1368,6 +1373,51 @@ export function mapInitialX(screenWidthRem: number, panelRem: number): number {
   const free = screenWidthRem - panelRem;
   if (!(free > 0)) return 0;
   return Math.round(Math.max(0, Math.min(1, MAP_PANEL_LEFT_REM / free)) * 1000) / 1000;
+}
+
+/** r12 (test slot 7 FAIL 3: at 4K, Plan, text scale 1.5 the panel's top was 44 rem, over the game's third top-left button, our hub button).
+ *  The game's draggable panel keeps initialPosition from its mount (index.js DraggablePanel: useState(initialPosition)) and puts its top at
+ *  y * (screen height - panel height), so a fixed y = 0.12 gives a tall panel a top of 0.12 x its free height. The top-left buttons end
+ *  MAP_TOP_BUTTONS_REM down (measured 4K: 20..100 px, rem 2 px); the panel's top stays MAP_TOP_CLEAR_REM down: y is that over the free height
+ *  the panel leaves (its predicted height plus MAP_TOP_SLACK_REM for a legend row or count line that comes later; never less free than the
+ *  cap's MAP_PANEL_MARGIN_REM), rounded up, at least MAP_PANEL_TOP, at most 0.5. TrailMap remounts the panel when its layout mode changes
+ *  (text scale, side by side, screen), so the game takes the new position. Layout gate: test-hub-layout mapPass "top-left buttons". */
+export const MAP_TOP_BUTTONS_REM = 50;
+export const MAP_TOP_CLEAR_REM = 60;
+export const MAP_TOP_SLACK_REM = 24;
+export function mapInitialY(viewRem: number, panelHeightRem: number): number {
+  if (!(viewRem > 0) || !(panelHeightRem > 0)) return MAP_PANEL_TOP;
+  const free = Math.max(MAP_PANEL_MARGIN_REM, viewRem - panelHeightRem - MAP_TOP_SLACK_REM);
+  return Math.ceil(Math.max(MAP_PANEL_TOP, Math.min(0.5, MAP_TOP_CLEAR_REM / free)) * 1000) / 1000;
+}
+/** The panel's predicted height in rem: the header and the stack (with the note's lines reserved, as the cap does). */
+export function mapPanelHeightRem(fs: number, parts: MapParts, sideRem: number): number { return mapHeaderRem(fs) + partsRem(parts, fs) + sideRem; }
+
+/** r12 (test slot 7 note 5): a content signature of the panorama's overlay (FNV-1a over every field: the lines' kinds, indexes, bands, names,
+ *  entities and points, the spots, the place rows). Equal content gives an equal number, so TrailMap keeps the overlay (and its placed labels)
+ *  across a push that changes only other fields (the export's status). One pass over the numbers: well under a millisecond for Corwen. */
+export function panoOverlaySig(lines: readonly { kind: number; index: number; name: string; band: number; entity?: { index: number; version: number }; pts: readonly number[] }[] | undefined,
+  spots: readonly { kind: number; x: number; y: number; m: number; visible: boolean }[] | undefined,
+  places: readonly { x: number; y: number; facts: number; spaces: number; members: number; kind: number; rank: number }[] | undefined): number {
+  let h = 0x811c9dc5;
+  const mix = (v: number): void => { h = Math.imul(h ^ (v | 0), 0x01000193) >>> 0; };
+  const num = (v: number): void => mix(Number.isFinite(v) ? Math.round(v * 16) : -1);
+  mix(lines ? lines.length : -1);
+  for (const l of lines ?? []) {
+    mix(l.kind); mix(l.index); mix(l.band);
+    if (l.entity) { mix(l.entity.index); mix(l.entity.version); }
+    const name = l.name ?? "";
+    mix(name.length);
+    for (let i = 0; i < name.length; i++) mix(name.charCodeAt(i));
+    const pts = l.pts ?? [];
+    mix(pts.length);
+    for (let i = 0; i < pts.length; i++) num(pts[i]);
+  }
+  mix(spots ? spots.length : -1);
+  for (const s of spots ?? []) { mix(s.kind); num(s.x); num(s.y); num(s.m); mix(s.visible ? 1 : 0); }
+  mix(places ? places.length : -1);
+  for (const p of places ?? []) { num(p.x); num(p.y); mix(p.facts); mix(p.spaces); mix(p.members); mix(p.kind); mix(p.rank); }
+  return h;
 }
 
 // ---- 1.1 T353c: the place pictograms (DECISIONS 803, T353-DESIGN section 2) ----------------------------------------------------------------

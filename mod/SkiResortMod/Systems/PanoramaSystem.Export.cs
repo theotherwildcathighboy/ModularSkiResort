@@ -140,6 +140,8 @@ namespace SkiResortMod.Systems
             public int Found;
             /// <summary>T352d: the bundled hand face (Bases[FontFiles.Length]) opened as a TrueType face this reader draws.</summary>
             public bool Hand;
+            /// <summary>r12 (test slot 7 idea): the hand face's line for the first export's Info: "yes (file, size)" or "no (why)".</summary>
+            public string HandNote = "";
         }
 
         /// <summary>T352d: a managed byte array as a PosterText buffer (the hand face's check on the reading thread).</summary>
@@ -209,6 +211,9 @@ namespace SkiResortMod.Systems
             /// title cartouche looks for free sky with them.</summary>
             public float[] Horizon, Resort;
             public int Placed, Dropped, Missing;
+            /// <summary>r12: the badge rows placed (building rows + P badges), dropped, the base row's fallback (1 = it moved), the glyphs the
+            /// key named and the glyphs the rows drew (bit = Pictos id).</summary>
+            public int BadgeRows, BadgeLots, BadgeDropped, BadgeFallback, KeyMask, DrawnMask;
             public long ZBytes, Bytes;
             public string Folder, Template, Area, Fallback, Path;
             public DateTime Day;
@@ -397,11 +402,15 @@ namespace SkiResortMod.Systems
                 if (string.IsNullOrEmpty(path))
                 {
                     blob.Bases[i] = -1;
+                    if (i == faces)
+                        blob.HandNote = "no (no hand face named: the mod's folder is unknown)";
                     continue;
                 }
                 if (!File.Exists(path))
                 {
                     blob.Bases[i] = -1;
+                    if (i == faces)
+                        blob.HandNote = $"no ({Path.GetFileName(path)} missing in {Mod.ScrubUserPath(Path.GetDirectoryName(path))})";
                     continue;
                 }
                 byte[] b = File.ReadAllBytes(path);
@@ -409,6 +418,8 @@ namespace SkiResortMod.Systems
                 {
                     var view = new BytesView { A = b };
                     blob.Hand = PosterText.Open(ref view, 0).Ok != 0;
+                    string size = b.Length.ToString("#,0", System.Globalization.CultureInfo.InvariantCulture);
+                    blob.HandNote = blob.Hand ? $"yes ({Path.GetFileName(path)}, {size} bytes)" : $"no ({Path.GetFileName(path)}, {size} bytes, did not open as a TrueType face)";
                     if (!blob.Hand)
                     {
                         blob.Bases[i] = -1;
@@ -647,6 +658,8 @@ namespace SkiResortMod.Systems
             {
                 s_FontCache = fonts;
                 s_FontCacheFolder = m_XOrder.FontFolder;
+                // r12 (test slot 7 idea): the in-game twin of the host batch's "hand face yes", once per read (the first export of the process)
+                Mod.Log.Info($"{Tag} [export] hand face {fonts.HandNote}; the road names {(fonts.Hand ? "use it" : "use the game's bold face (option C)")}");
             }
             XWork x = m_XW;
             ExportOrder o = m_XOrder;
@@ -810,6 +823,15 @@ namespace SkiResortMod.Systems
             x.Placed = res.Length >= 4 ? res[0] : 0;
             x.Dropped = res.Length >= 4 ? res[1] : 0;
             x.Missing = res.Length >= 4 ? res[2] : 0;
+            if (res.Length >= LetterWork.OutCount)
+            {
+                x.BadgeRows = res[7];
+                x.BadgeDropped = res[8];
+                x.BadgeLots = res[9];
+                x.BadgeFallback = res[10];
+                x.KeyMask = res[11];
+                x.DrawnMask = res[12];
+            }
             return ok;
         }
 
@@ -865,6 +887,19 @@ namespace SkiResortMod.Systems
             return FormattableString.Invariant($"threads ({x.Threads}, Burst {burst}; warm: {s_XBurstWarm ?? "not done yet"})");
         }
 
+        /// <summary>r12: the Pictos ids' names for the [cost] line (Pictos.Tickets .. PaidParking).</summary>
+        private static readonly string[] s_PlaceIdNames = { "tickets", "food", "school", "first aid", "restrooms", "lodging", "medical", "bus", "train", "P", "P$" };
+
+        /// <summary>r12: a glyph mask as names ("none" when empty).</summary>
+        private static string PlaceIds(int mask)
+        {
+            var sb = new System.Text.StringBuilder();
+            for (int id = 0; id < s_PlaceIdNames.Length; id++)
+                if ((mask & (1 << id)) != 0)
+                    sb.Append(sb.Length > 0 ? ", " : "").Append(s_PlaceIdNames[id]);
+            return sb.Length > 0 ? sb.ToString() : "none";
+        }
+
         /// <summary>The [cost] [export] line: what was made, how (threads or jobs), the worker time per stage, the main thread's longest
         /// time per step, the frames waited per step, the export's three worst frames with what ran then, the GC and the buffers left.</summary>
         private string CostLine(XWork x, bool names, long reserved, long monoHeap)
@@ -873,6 +908,8 @@ namespace SkiResortMod.Systems
             var sb = new System.Text.StringBuilder();
             sb.Append(FormattableString.Invariant($"{Tag} [cost] [export] saved {Mod.ScrubUserPath(x.Path)} ({x.Bytes / 1024} KB): {x.W} x {x.H}, painting {x.W} x {x.PaintH}, "));
             sb.Append(FormattableString.Invariant($"{(m_XSize.Band ? "band" : "no band")}, names {(names ? "on" : "off")} (placed {x.Placed}, dropped {x.Dropped}, characters missing {x.Missing}); "));
+            // r12 (slot 7 FAIL 2): the badge rows and the key's glyphs, so a field log shows a dropped row and a key that names only drawn glyphs
+            sb.Append(FormattableString.Invariant($"badges placed {x.BadgeRows + x.BadgeLots} ({x.BadgeLots} P), dropped {x.BadgeDropped}{(x.BadgeFallback != 0 ? ", base row moved" : "")}; key glyphs {PlaceIds(x.KeyMask)} (drawn {PlaceIds(x.DrawnMask)}); "));
             sb.Append("mode ").Append(m_XModeText).Append("; ");
             sb.Append(FormattableString.Invariant($"worker ms: heights {m_XHeightsMs:F0}, snapshot {m_XSnapshotMs:F0}, "));
             if (m_XJobsStages.Length > 0)

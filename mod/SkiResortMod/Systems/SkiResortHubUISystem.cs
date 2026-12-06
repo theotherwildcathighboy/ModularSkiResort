@@ -43,7 +43,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The contract number (bindings.ts HUB_CONTRACT). Bump both together whenever a binding, trigger, field or meaning
         /// changes (Engine notes: Near HubContract lists what each number appended).</summary>
-        public const int HubContract = 85;   // 79 (P3a): TrailMapState.panoAzDeg (the panorama compass). 80 (T345b): lodgeSeats. 81 (T346): TrailMapState.exportState / exportFile / exportFail, trigger trailMapExport. 82 (T351b): LodgeSeatRow.lunchLink / lunches / lunchOn, SkiDayArea.lunches / busiestLodge / busiestLodgeLunches / busiestLodgePeak / busiestLodgeMin, SkiDayTotals.lunches. 83 (T353a): TrailMapState.baseM is the base area (the lowest lift bottom where most lifts start), TRAIL_MAP_SPOT.Low, TRAIL_MAP_PANO_SPOT.Peak / Low. 84 (T352d): TrailMapPanoLine kind 2 (a named road: its name, band = PanoramaRoads kind) and kind 3 (a building box near the resort). 85 (T353b): TrailMapState.places / panoPlaces (TrailMapPlace rows), lotSpaces / streetSpaces; the map signature holds the grading scheme and the unit setting
+        public const int HubContract = 86;   // 86 (r12): LodgeParkingRow.areaSpaces (the area's car spaces, each counted once). 79 (P3a): TrailMapState.panoAzDeg (the panorama compass). 80 (T345b): lodgeSeats. 81 (T346): TrailMapState.exportState / exportFile / exportFail, trigger trailMapExport. 82 (T351b): LodgeSeatRow.lunchLink / lunches / lunchOn, SkiDayArea.lunches / busiestLodge / busiestLodgeLunches / busiestLodgePeak / busiestLodgeMin, SkiDayTotals.lunches. 83 (T353a): TrailMapState.baseM is the base area (the lowest lift bottom where most lifts start), TRAIL_MAP_SPOT.Low, TRAIL_MAP_PANO_SPOT.Peak / Low. 84 (T352d): TrailMapPanoLine kind 2 (a named road: its name, band = PanoramaRoads kind) and kind 3 (a building box near the resort). 85 (T353b): TrailMapState.places / panoPlaces (TrailMapPlace rows), lotSpaces / streetSpaces; the map signature holds the grading scheme and the unit setting
 
         /// <summary>The `contract` value the UI reads as "C# absent" (bindings.ts CONTRACT_ABSENT). Pushed after the one-shot "!!!"
         /// until the next load: the UI then shows its "not connected" notice instead of launchers that do nothing.</summary>
@@ -636,7 +636,8 @@ namespace SkiResortMod.Systems
         private readonly List<SkiResortAttractivenessSystem.LodgeInfo> m_LodgeParkingInfo = new List<SkiResortAttractivenessSystem.LodgeInfo>(4);
         private readonly HashSet<Entity> m_LodgeParkingSeen = new HashSet<Entity>();
         private int m_LodgeParkingSigAttract = int.MinValue, m_LodgeParkingSigCensus = int.MinValue, m_LodgeParkingSigNumbers = int.MinValue,
-                    m_LodgeParkingRevision;
+                    m_LodgeParkingSigGroups = int.MinValue, m_LodgeParkingRevision;
+        private readonly List<ParkingGroup> m_LodgeParkingGroups = new List<ParkingGroup>(8);   // r12: scratch for the area totals
 
         /// <summary>One bindings.ts LodgeParkingRow.</summary>
         private struct LodgeParkingRowData
@@ -644,6 +645,7 @@ namespace SkiResortMod.Systems
             public Entity Sign, Lodge;
             public string Item;
             public int CarSpaces;   // -1: no census yet
+            public int AreaSpaces;  // contract 86 (r12): the area's car spaces, each counted once (the census's groups and street total); -1: none counted yet
             public int Number;      // LodgeNumberSystem.ShownNumberOf: 0 = the only lodge of its tier in the area (no number shown)
             public string RawName;  // NameSystem's string for the lodge (the poll compares references). null = no custom name
             public string Name;     // LodgeNumberRule.DisplayName(RawName): null = none, the tier word and number show
@@ -992,7 +994,7 @@ namespace SkiResortMod.Systems
                 ResetMergeCard();
                 ResetSnowCard();
                 m_LodgeParkingRows.Clear();
-                m_LodgeParkingSigAttract = m_LodgeParkingSigCensus = m_LodgeParkingSigNumbers = int.MinValue;
+                m_LodgeParkingSigAttract = m_LodgeParkingSigCensus = m_LodgeParkingSigNumbers = m_LodgeParkingSigGroups = int.MinValue;
                 m_NextLockRefresh = 0f;
                 m_LockResortsRevision = int.MinValue;
                 m_LocksDirty = true;
@@ -4458,12 +4460,13 @@ namespace SkiResortMod.Systems
         /// the first, as the census pairs it. Rebuilt only when the snapshot generation, the census revision or the lodge numbers moved.</summary>
         private void RefreshLodgeParking()
         {
-            int attract = m_Attractiveness.Generation, census = m_Parking.Revision, numbers = m_Numbers.Revision;
-            if (attract == m_LodgeParkingSigAttract && census == m_LodgeParkingSigCensus && numbers == m_LodgeParkingSigNumbers)
+            int attract = m_Attractiveness.Generation, census = m_Parking.Revision, numbers = m_Numbers.Revision, groups = m_Parking.GroupsRevision;
+            if (attract == m_LodgeParkingSigAttract && census == m_LodgeParkingSigCensus && numbers == m_LodgeParkingSigNumbers && groups == m_LodgeParkingSigGroups)
                 return;
             m_LodgeParkingSigAttract = attract;
             m_LodgeParkingSigCensus = census;
             m_LodgeParkingSigNumbers = numbers;
+            m_LodgeParkingSigGroups = groups;
             m_LodgeParkingRows.Clear();
             m_LodgeParkingSeen.Clear();
             m_Attractiveness.CopySigns(m_LodgeParkingSigns);
@@ -4490,6 +4493,26 @@ namespace SkiResortMod.Systems
                         RawName = raw,
                         Name = LodgeNumberRule.DisplayName(raw),
                     });
+                }
+                // contract 86 (r12, test slot 7: the Guests view summed the lodges, 1,072 for Corwen's 536 spaces near both base lodges): the
+                // area's total counts each lane once (SkiLodgeParkingSystem's groups and street total, the trail map's own figures); -1 until a
+                // lodge of the area has its census
+                bool counted = false;
+                for (int r = first; r < m_LodgeParkingRows.Count; r++)
+                    counted |= m_LodgeParkingRows[r].CarSpaces >= 0;
+                int area = -1;
+                if (counted)
+                {
+                    m_Parking.CopyParkingGroups(sign, m_LodgeParkingGroups, out int street);
+                    area = math.max(0, street);
+                    for (int g = 0; g < m_LodgeParkingGroups.Count; g++)
+                        area += math.max(0, m_LodgeParkingGroups[g].Spaces);
+                }
+                for (int r = first; r < m_LodgeParkingRows.Count; r++)
+                {
+                    LodgeParkingRowData row = m_LodgeParkingRows[r];
+                    row.AreaSpaces = area;
+                    m_LodgeParkingRows[r] = row;
                 }
                 // Stable order inside a sign: the snapshot's lodge order follows chunk order.
                 m_LodgeParkingRows.Sort(first, m_LodgeParkingRows.Count - first,
@@ -4547,6 +4570,8 @@ namespace SkiResortMod.Systems
                     writer.Write(r.Item ?? "");
                     writer.PropertyName("carSpaces");
                     writer.Write(r.CarSpaces);
+                    writer.PropertyName("areaSpaces");   // contract 86
+                    writer.Write(r.AreaSpaces);
                     writer.PropertyName("number");
                     writer.Write(r.Number);
                     writer.PropertyName("name");

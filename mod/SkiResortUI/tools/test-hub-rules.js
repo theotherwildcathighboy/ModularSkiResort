@@ -2026,8 +2026,30 @@ function run(srcDir) {
     // r11 map-fit (slot 5): the panel starts right of the top-left button row: x = 150 rem over the free width (screen width less the panel's)
     eq("T-map.10 initial position: x is MAP_PANEL_LEFT_REM over the free width, so the left edge is 150 rem on every screen, stacked and wide; no room = 0",
       [TM.MAP_PANEL_LEFT_REM, [[1920, 548], [1920, 960], [2560, 548], [3840, 548], [3840, 960]].map(([w, p]) => Math.round(TM.mapInitialX(w, p) * (w - p) / 2) * 2 === 150 || Math.abs(TM.mapInitialX(w, p) * (w - p) - 150) < 1.5), TM.mapInitialX(500, 548),
-        tm.includes("initialPosition={trailMapInitialPosition(screenWidthRem(), sbs ? MAP_PANEL_SBS_REM : MAP_PANEL_REM)}"), TM.MAP_PANEL_REM, TM.MAP_PANEL_SBS_REM],
+        tm.includes("initialPosition={trailMapInitialPosition(screenWidthRem(), sbs ? MAP_PANEL_SBS_REM : MAP_PANEL_REM, viewRem, panelH)}"), TM.MAP_PANEL_REM, TM.MAP_PANEL_SBS_REM],
       [150, [true, true, true, true, true], 0, true, 548, 960]);
+    // r12 (test slot 7 FAIL 3): the panel's top clears the game's top-left buttons for any height up to the cap; the game keeps the mount's position,
+    // so the panel remounts (key) when its layout mode changes; the harness's Panel keeps the mount's position too
+    const lc = fs.readFileSync(path.join(__dirname, "..", "harness", "layout-check.js"), "utf8"), mock = fs.readFileSync(path.join(__dirname, "..", "harness", "cs2-mock.js"), "utf8");
+    const tops = [[1080, 700], [1080, 960], [1080, 300], [720, 600], [1440, 1200]].map(([v, hgt]) => {
+      const y = TM.mapInitialY(v, hgt), free = Math.max(TM.MAP_PANEL_MARGIN_REM, v - hgt);
+      return y * free >= TM.MAP_TOP_CLEAR_REM - 0.01 || y >= 0.5;
+    });
+    eq("T-map.10c the panel's top clears the top-left buttons (MAP_TOP_CLEAR_REM over the free height, at least 0.12, at most 0.5); remount per layout mode; the harness and the layout gate agree",
+      [tops, TM.mapInitialY(0, 500), TM.mapInitialY(1080, 300), TM.MAP_TOP_CLEAR_REM > TM.MAP_TOP_BUTTONS_REM, tm.includes("key={panelKey}"),
+        new RegExp("const TOP_BUTTONS_REM = " + TM.MAP_TOP_BUTTONS_REM + ";").test(lc), mock.includes("React.useState(props.initialPosition)")],
+      [[true, true, true, true, true], TM.MAP_PANEL_TOP, TM.MAP_PANEL_TOP, true, true, true, true]);
+    // r12 (test slot 7 note 5): the panorama overlay is kept while its content is the same (an export status push places no label again)
+    {
+      const line = (pts) => ({ kind: 0, index: 1, name: "Sawmill", band: 2, entity: { index: 9, version: 1 }, pts });
+      const sA = TM.panoOverlaySig([line([1, 2, 3])], [{ kind: 0, x: 5, y: 6, m: 900, visible: true }], []);
+      const sB = TM.panoOverlaySig([line([1, 2, 3])], [{ kind: 0, x: 5, y: 6, m: 900, visible: true }], []);
+      const sC = TM.panoOverlaySig([line([1, 2, 4])], [{ kind: 0, x: 5, y: 6, m: 900, visible: true }], []);
+      const sD = TM.panoOverlaySig([Object.assign(line([1, 2, 3]), { name: "Sawmilk" })], [{ kind: 0, x: 5, y: 6, m: 900, visible: true }], []);
+      eq("T-map.10d the overlay signature: equal content equal, a point or a name changed differs; TrailMap keeps the overlay by it",
+        [sA === sB, sA !== sC, sA !== sD, tm.includes("useStableBy(panoOverlaySig(map.panoLines, map.panoSpots, map.panoPlaces)"), tm.includes("const panoLines = overlay.lines;")],
+        [true, true, true, true, true]);
+    }
     eq("T-map.10b the panel widths in the rules are the scss widths (.mapPanel / .mapPanelWide)",
       [/\.mapPanel \{\s*width: 548rem;/.test(scssClean), /\.mapPanelWide \{\s*width: 960rem;/.test(scssClean)], [true, true]);
     eq("T-map.11 the legend draws one row per entry of legendRows (r9 slot3-map: no fixed four rows, no empty row; T337 forest and water and P3a services are items)", [(tm.match(/className={styles.mapLegendRow}/g) || []).length, tm.includes("rows.map((n, r) =>"), tm.includes('add("fo"') && tm.includes('add("wa"') && tm.includes("for (const c of services)")], [1, true, true]);
@@ -2349,9 +2371,9 @@ function run(srcDir) {
       [seatsTsx.includes("seatBarParts(r.inside, r.seats)"), seatsTsx.includes("HUB_FMT.seatsOf"), /opacity/.test(seatsTsx), seatsTsx.includes("hubTriggers.focusBuilding(r.lodge)")],
       [true, true, false, true]);
     const seatsCs = fs.readFileSync(path.join(csDir, "Systems", "SeatRules.cs"), "utf8");
-    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85)",
+    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86)",
       [/MonthFrames = 262144\.0/.test(seatsCs), BIND.HUB_CONTRACT, new RegExp("HubContract = " + BIND.HUB_CONTRACT + ";").test(fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.cs"), "utf8"))],
-      [true, 85, true]);
+      [true, 86, true]);
     // 1.1 T351b: the harness scenarios of the lunch break: a roadless linked row, a roadless unlinked row, the break off (header tip), the Today row
     const lunchSc = (n) => sc["Ash Flat (runs, lifts, problems), " + n];
     eq("T-seats.15 harness (T351b): roadless linked and roadless unlinked rows exist in the scenarios; the lunch off scenario turns every row off and has no lunches",
@@ -2493,17 +2515,39 @@ function run(srcDir) {
         };
         const best = Math.abs(col(true) - col(false));
         // no other pairing is closer (by more than the 0.5 rem tolerance)
-        const others = [[false, true], [true, true], [false, false], [true, false]].filter(([er, mr]) => ly.moreLines > 0 || mr).map(([er, mr]) => {
+        const rowR = TM.xsFontRem(f) * TM.MAP_SBS_ROW_EM;
+        const all = [[false, true], [true, true], [false, false], [true, false]].filter(([er, mr]) => ly.moreLines > 0 || mr).map(([er, mr]) => {
           let l = TM.mapSbsPicParts(), r = TM.mapSbsFactsParts(ly);
           if (mr) r = TM.partsAdd(r, more); else l = TM.partsAdd(l, more);
           if (er) r = TM.partsAdd(r, exp); else l = TM.partsAdd(l, exp);
-          return Math.abs(TM.partsRem(r, f) - TM.partsRem(l, f));
+          return TM.partsRem(r, f) - TM.partsRem(l, f);
         });
+        // r12: closest among the pairings without a band under the picture (all of them when none is)
+        const free = all.filter((d) => d <= rowR);
+        const others = (free.length > 0 ? free : all).map(Math.abs);
         cases.push(others.every((d) => best <= d + 0.5));
         if (ly.moreLines === 0) cases.push(pl.moreRight === true);
         cases.push(TM.mapSbsHeightRem(f, ly, false) === Math.max(col(true), col(false)));
       }
-      eq("T-r11.2 mapSbsPlace: the pairing leaves the columns closest in height, count lines stay right when there are none, the stack is the taller column", cases.every(Boolean), true);
+      eq("T-r11.2 mapSbsPlace: the pairing leaves the columns closest in height (among those without a band under the picture), count lines stay right when there are none, the stack is the taller column", cases.every(Boolean), true);
+      // r12 (slot 7, the European legend at 1.5 left a 75 px band under the picture): the picture column cannot spread a difference, the facts
+      // column can; so when any pairing leaves the facts column at most one text row taller, the chosen one does too
+      const bandBad = [];
+      for (const f of [1, 1.25, 1.5]) for (let lr = 1; lr <= 14; lr++) for (let ml = 0; ml <= 2; ml++) {
+        const ly = { legendRows: lr, moreLines: ml };
+        const row = TM.xsFontRem(f) * TM.MAP_SBS_ROW_EM;
+        const more = TM.mapSbsMoreParts(ly), exp = TM.mapSbsExportParts(false);
+        const over = (er, mr) => {
+          let l = TM.mapSbsPicParts(), r = TM.mapSbsFactsParts(ly);
+          if (mr) r = TM.partsAdd(r, more); else l = TM.partsAdd(l, more);
+          if (er) r = TM.partsAdd(r, exp); else l = TM.partsAdd(l, exp);
+          return TM.partsRem(r, f) - TM.partsRem(l, f);
+        };
+        const any = [[false, true], [true, true], [false, false], [true, false]].filter(([, mr]) => ml > 0 || mr).some(([er, mr]) => over(er, mr) <= row);
+        const pl = TM.mapSbsPlace(f, ly);
+        if (any && over(pl.exportRight, pl.moreRight) > row) bandBad.push([f, lr, ml]);
+      }
+      eq("T-r11.2b mapSbsPlace: no empty band under the picture when a pairing avoids it (r12, the European legend at 1.5) " + JSON.stringify(bandBad), bandBad.length, 0);
       eq("T-r11.3 the picture column starts at the top: .mapPicColSbs flex-start, no .mapPicColMid centering, the movable blocks pinned low in .mapPicLow",
         [/\.mapPicColSbs \{[^}]*justify-content: flex-start/.test(scssR), !/mapPicColMid/.test(scssR) && !/mapPicColMid/.test(mapTsx), /\.mapPicLow \{[^}]*margin-top: auto/.test(scssR), mapTsx.includes("styles.mapPicLow")], [true, true, true, true]);
     }

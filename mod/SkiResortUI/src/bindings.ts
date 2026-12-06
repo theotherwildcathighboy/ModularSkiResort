@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 85;
+export const HUB_CONTRACT = 86;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -1632,6 +1632,9 @@ export interface LodgeParkingRow {
   item: string;
   /** Street, lot and garage spaces within 600 m of this lodge (SkiLodgeParkingSystem). -1 = not counted yet. */
   carSpaces: number;
+  /** Contract 86 (r12): the area's car spaces, each counted once (the census's lot and garage groups and street total: a lot near two lodges
+   *  counts once, where the rows count it for each lodge). The same on every row of a sign. -1 = not counted yet. */
+  areaSpaces: number;
   /** Contract 30: its number among the area's lodges of its tier (LodgeNumberSystem, persisted). 0 = the only one, no number shown. */
   number: number;
   /** Contract 31: the name the player gave the lodge in the game. See NameSystem and LodgeNumberRule.DisplayName (one line, at most

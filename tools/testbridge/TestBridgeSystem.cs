@@ -117,6 +117,7 @@ namespace SkiTestBridge
                 case "status": return Status();
                 case "ready": return ReadyState();
                 case "settings": return SettingsCommand(args);
+                case "roads": return RoadsCommand(args);   // test slot 7: road edges with kind, width and name in the panorama scene form (TestBridgeSystem.Slot7.cs)
                 case "modsetting": return ModSettingCommand(args);   // test slot 6: the ski mod's live settings (TestBridgeSystem.ModSetting.cs)
                 case "hover": return Hover();
                 case "project": return ProjectCommand(args);
