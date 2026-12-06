@@ -156,7 +156,7 @@ LODGE_ROW = ("Lodge", (0.478, 0.337, 0.227))     # sRGB (122, 86, 58)
 COLOR_ROWS = BLADE_ROWS + (LODGE_ROW,)            # ColorProperties rows of the blade meshes; blade_objects() keeps Lift / Trail
 DISC_PLATE_R = 0.105                              # SkiSignPlateDisc: the class disc on white (0.28 plate, 8 mm band, 27 mm white)
 # Trailhead plates (fix round, critique call 2): the junction plates drawn at 0.40 (H / PLATE_H = 1.43, every print scales), for
-# the trailhead header's 0.41 socket. The double holds two smaller diamonds in the same 0.40 square (sym_fit).
+# the trailhead header's 0.39 socket (hidden behind the plate). The double holds two smaller diamonds in the same 0.40 square (sym_fit).
 TH_PLATE = 0.40
 # Closed sash: a 10 mm band of safety orange from the blade's lower-left to its upper-right corner of the core (inside the rim,
 # inside the pointed ends so one sash fits L / R / C), with CLOSED along it. The code stands it at the blade's origin + SashZ
@@ -2128,16 +2128,17 @@ def shots_a2(built, out_dir, samples=None, ctx_dir=None, work_dir=None, before=N
 
         CAP = "Names via Write Everywhere (preview only; the meshes carry no text)"
 
-        def shot(label, group, target, direction, distance, res, world=None):
+        def shot(label, group, target, direction, distance, res, world=None, cf=1.0):
+            """cf < 1: the captions sit in the corner of the centered crop of that fraction (the pair sheets crop it)."""
             nonlocal sun
             for o in rig.objects:
                 if o.name.startswith("J_"):
                     o.hide_render = o not in group
             aspect = res[0] / res[1]
             half = math.tan(math.radians(P.VERTICAL_FOV_DEG) / 2.0)
-            sc_ = min(1.0, aspect / 1.78)
+            sc_ = min(1.0, aspect / 1.78) * cf
             for o, slot in caps.values():
-                o.location = (-half * aspect + 0.02, -half + 0.02 + slot * 0.04 * sc_, -1.0)
+                o.location = ((-half * aspect + 0.02) * cf, (-half + 0.02) * cf + slot * 0.04 * sc_, -1.0)
                 o.scale = (sc_, sc_, sc_)
             if world is not None:
                 rig.objects.remove(sun)
@@ -2174,11 +2175,21 @@ def shots_a2(built, out_dir, samples=None, ctx_dir=None, work_dir=None, before=N
             shot(f"rope{w}_{'eu' if eu else 'na'}", r + context("person", T(-1.5, -0.8, 0.0)), (0.0, 0.0, 0.8), (0.15, -1.0, 0.18),
                  0.62 * w + 2.0, (1800, 700))
         shot("rope_plate_close", rope(I, 12, False), (0.0, 0.0, 0.85), (0.35, -1.0, 0.15), 2.0, (1200, 900))
-        shot("rope_plate_eu_close", rope(I, 12, True), (0.0, 0.0, 0.75), (-0.35, 1.0, 0.15), 1.8, (1200, 900))
+        # fix check N1 / N2: the hero close-ups face the sun (the subject turned 45 deg toward the sun's azimuth, sun at 35 deg),
+        # so the face colors read as painted; shaded faces stay in the slope and game shots
+        SUNLIT = dict(elevation_deg=35.0, sun_energy=4.0)
+        R45 = Rz(45.0)
+
+        def turn(v):
+            return tuple(R45.to_3x3() @ V(v))
+
+        shot("rope_plate_eu_close", rope(R45, 12, True), (0.0, 0.0, 0.75), turn((0.35, -1.0, 0.15)), 1.8, (1200, 900), world=SUNLIT)
         shot("rope_pole_detail", rope(I, 12, False), (6.0, 0.0, 0.7), (0.5, -1.0, 0.3), 1.8, (900, 1000))
         trio = [inst("SkiSlowBanner", None, T(-2.2, 0, 0)), inst("SkiMergeSign", None, T(0.0, 0, 0)),
                 inst("SkiCautionCross", None, T(2.2, 0, 0))] + context("person", T(3.6, -0.3, 0.0))
-        shot("slow_merge_caution", trio, (0.6, 0.0, 1.2), (0.25, -1.0, 0.12), 6.5, (1800, 1000))
+        trio_sun = [inst("SkiSlowBanner", None, R45 @ T(-2.2, 0, 0)), inst("SkiMergeSign", None, R45 @ T(0.0, 0, 0)),
+                    inst("SkiCautionCross", None, R45 @ T(2.2, 0, 0))] + context("person", R45 @ T(3.6, -0.3, 0.0))
+        shot("slow_merge_caution", trio_sun, turn((0.6, 0.0, 1.2)), turn((0.25, -1.0, 0.12)), 6.5, (1800, 1000), world=SUNLIT)
         shot("slow_merge_caution_back", trio, (0.6, 0.0, 1.2), (-0.25, 1.0, 0.12), 6.5, (1800, 1000))
         discs = []
         for j, (row, n) in enumerate((("Green", 1), ("Blue", 11), ("Red", 128), ("Black", 45), ("Route", 3))):
@@ -2238,6 +2249,13 @@ def shots_a2(built, out_dir, samples=None, ctx_dir=None, work_dir=None, before=N
                                (-2.4, lambda m: [inst("SkiSlowBanner", None, m)]),
                                (-0.4, lambda m: [inst("SkiCautionCross", None, m)])):
                     items += fn(T(xi, 0.0, h(xi, 0.0)))
+                    if xi in (-2.4, -0.4):     # the ground clearance of the sunk feet, measured on the placed mesh (+ = lifted)
+                        ob = items[-1]
+                        zl = min(v.co.z for v in ob.data.vertices)          # the panel or pole bottoms (local)
+                        low = [ob.matrix_world @ v.co for v in ob.data.vertices if v.co.z <= zl + 0.01]
+                        gap = max((w.z - h(w.x, w.y)) for w in low)            # the worst bottom corner vs the slope
+                        print(f"[junction_signs] slope {mode} {deg} deg: {ob.data.name} worst bottom corner vs ground {gap:+.3f} m "
+                              f"({'buried' if gap < 0 else 'LIFTED'})")
                 xr = 7.0
                 roll = Ry(-deg) if mode == "cross" else I
                 items += rope(T(xr, 0.0, h(xr, 0.0)) @ roll, 12, False)
@@ -2263,28 +2281,42 @@ def shots_a2(built, out_dir, samples=None, ctx_dir=None, work_dir=None, before=N
         # --- before / after pairs (v1 = 83ff99e6) for each HIGH at 15 / 30 / 60 m: same scene, same camera -------------------
         if before:
             person = lambda: context("person", T(1.4, -0.4, 0.0))
+            # fix check: one fixed crop per sheet (CROP = the kept fraction of a 2560 x 1440 frame, centered on the target), so the
+            # subject fills the cell at its true pixel size on a 1440p screen; same crop at 15 / 30 / 60 m
+            PAIR_RES = (2560, 1440)
+            CROP = {"H1_trailhead": 0.30, "H2_eu_closed": 0.40, "H3_lodge": 0.36, "H4_digit_one": 0.20}
             pairs = {
                 "H1_trailhead": (lambda: trailhead_v1(I, "blue", 11) + person(), lambda: trailhead(I, "na", "blue", 11) + person(),
-                                 (0.0, 0.0, 2.0)),
+                                 (0.4, 0.0, 1.6)),
                 "H2_eu_closed": (lambda: rope(I, 12, True, v1=True) + person(), lambda: rope(I, 12, True) + person(), (0.0, 0.0, 0.8)),
                 "H3_lodge": (lambda: stack(I, [("Lift", "L", "lift", None, False), ("Lodge", "L", "lodge_v1", None, False)], names=False,
                                            v1=True) + [inst("SkiSignGantry18", None, I)] + person(),
                              lambda: stack(I, [("Lift", "L", "lift", None, False), ("Lodge", "L", "lodge", None, False)], names=False)
-                             + [inst("SkiSignGantry18", None, I)] + person(), (0.0, 0.0, 3.2)),
+                             + [inst("SkiSignGantry18", None, I)] + person(), (0.3, 0.0, 2.2)),
                 "H4_digit_one": (lambda: disc(T(-0.7, 0, 0), "Blue", 11, v1=True) + disc(T(0.0, 0, 0), "Red", 1, v1=True)
                                  + disc(T(0.7, 0, 0), "Green", 12, v1=True) + person(),
                                  lambda: disc(T(-0.7, 0, 0), "Blue", 11) + disc(T(0.0, 0, 0), "Red", 1) + disc(T(0.7, 0, 0), "Green", 12)
-                                 + person(), (0.0, 0.0, 1.8)),
+                                 + person(), (0.3, 0.0, 1.6)),
             }
+
+            def crop(path, cf):
+                img = P._load_rgba(path)
+                h_, w_ = img.shape[:2]
+                ch, cw = int(round(h_ * cf)), int(round(w_ * cf))
+                y0, x0 = (h_ - ch) // 2, (w_ - cw) // 2
+                img = img[y0:y0 + ch, x0:x0 + cw]
+                P._write_rgba(path, img)
+                return img
             for key, (mk_before, mk_after, tgt) in pairs.items():
                 gb_, ga_ = mk_before(), mk_after()
                 rows_ = []
+                cf = CROP[key]
                 for dd in (15, 30, 60):
                     pb = shot(f"pair_{key}_{dd}m_before", gb_ + caption(f"BEFORE v1 - {dd} m", 0), tgt, (0.3, -1.0, 0.45), float(dd),
-                              (1280, 720))
-                    pa = shot(f"pair_{key}_{dd}m_after", ga_ + caption(f"AFTER fix round - {dd} m", 1), tgt, (0.3, -1.0, 0.45), float(dd),
-                              (1280, 720))
-                    rows_.append(P._hstack([P._load_rgba(pb), P._load_rgba(pa)], pad=8))
+                              PAIR_RES, cf=cf)
+                    pa = shot(f"pair_{key}_{dd}m_after", ga_ + caption(f"AFTER fix round - {dd} m", 0), tgt, (0.3, -1.0, 0.45), float(dd),
+                              PAIR_RES, cf=cf)
+                    rows_.append(P._hstack([crop(pb, cf), crop(pa, cf)], pad=8))
                 gap = np.full((8, rows_[0].shape[1], 4), (0.5, 0.5, 0.5, 1.0), np.float32)
                 sheet = np.concatenate([x for r in reversed(rows_) for x in (r, gap)][:-1], axis=0)   # bottom-up rows: 15 m on top
                 path = os.path.join(out_dir, f"A2Art{A2_LETTER}_pair_{key}.png")

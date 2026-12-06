@@ -25,7 +25,7 @@ TrailSignRules.Derived.cs's art contract, the fix round's changes are listed for
 orange = what patrol sets out (rope, pennants, CLOSED, SLOW), yellow = a permanent warning on a post (MERGE); black print INK;
 the scene shots live in junction_signs.py --a2-shots)
     SkiTrailheadSignC   Trailhead header: the T7 pipe post (to 2.90 m) with a charcoal 1.20 x 0.50 header at 2.50 m (face z
-        0.031, so the code's z 0.035 parts sit 4 mm proud): a 4 mm plate socket (0.41) at x 0.29 for the 0.40 SkiTrailheadPlate*
+        0.031, so the code's z 0.035 parts sit 4 mm proud): a 4 mm plate socket (0.39, hidden behind the plate) at x 0.29 for the 0.40 SkiTrailheadPlate*
         (NA shape or EU disc) and a white number window 0.50 x 0.36 at x -0.27 for the T5 black glyph digits. A complete sign
         without Write Everywhere. Charcoal back with the resort mark between the rails.
     SkiTrailheadNameStripC   The WE name board: charcoal 1.20 x 0.24 at 2.10 m with a white keyline, its own rail and clamp on
@@ -468,14 +468,14 @@ NA_POLE_PAINT = ((1.00, 0.42, 0.15), 0.0, 0.55)  # NA_POLE_ROW painted in BaseCo
 TAPE = ((0.05, 0.05, 0.055), 0.0, 0.40)          # black tape lashing at the cross
 
 # Trailhead (fix round, critique H1 / M1 / M2 / call 2). A 1.20 x 0.50 charcoal header at a 2.50 m center on a 2.90 m post:
-# a 0.41 socket for the 0.40 trailhead plate (junction_signs SkiTrailheadPlate*) on the reader's left and a white number
+# a 0.39 socket (hidden behind the plate) for the 0.40 trailhead plate (junction_signs SkiTrailheadPlate*) on the reader's left and a white number
 # window on the right, for the T5 black glyph digits (number_tiles GLYPH_CLASSES "T5": ink-only meshes, so no tile edge and no
-# two-tone field). Game frame: TrailheadPlate (0.29, 2.50, 0.035), TrailheadWindow (-0.27, 2.50, 0.035), T5 cell 0.16.
+# two-tone field). Game frame: TrailheadPlate (0.29, 2.50, 0.035), TrailheadWindow (-0.27, 2.50, 0.035), T5 cell 0.14.
 # The face sits at game z 0.031: the plate's back (4 mm socket) and the digit origin (glyph 1 mm off the face) at z 0.035.
 # The WE name moved to its own mesh, SkiTrailheadNameStrip (same origin and rotation, the code stands it only with WE names):
 # without Write Everywhere the header alone is the whole sign.
 TH = dict(W=1.20, H=0.50, ZC=2.50, FACE_Z=0.031, T=0.014, TOP=2.90, RAIL_DZ=0.15, RAIL_Y=0.018,
-          PLATE_GX=0.29, WIN_GX=-0.27, WIN_W=0.50, WIN_H=0.36, SOCKET=0.41, SOCKET_T=0.004, BAND=0.025,
+          PLATE_GX=0.29, WIN_GX=-0.27, WIN_W=0.50, WIN_H=0.36, SOCKET=0.39, SOCKET_T=0.004, BAND=0.025,
           MARK_H=0.18, MARK_S=0.36, STRIP_H=0.24, STRIP_ZC=2.10)
 
 # Closure rope sets. End poles at x = +-span / 2 (the code's RopePoleOutM sits them 0.5 m outside the walls). Inner bamboo poles
@@ -490,7 +490,7 @@ ROPE_R, ROPE_N, ROPE_Z, ROPE_SAG = 0.014, 3, 1.10, 0.12   # 28 mm: a heavy closu
 ROPE_MID = ROPE_Z - ROPE_SAG
 PENNANT = dict(w=0.18, h=0.24, pitch=0.60, clear=0.30, mid=0.52)   # mid: no pennant within this of x = 0 (the plate's place)
 HANG = dict(T=0.004, gap=0.045, hook_dx=0.10, hook=(0.006, 0.004))
-AFRAME = dict(W=1.20, H=1.00, lean=15.0, T=0.016, sink=0.20, hinge_r=0.016, spread_z=0.42, band=(0.030, 0.055))
+AFRAME = dict(W=1.20, H=1.00, lean=15.0, T=0.016, sink=0.35, hinge_r=0.016, spread_z=0.42, band=(0.030, 0.055))
 DIAMOND = dict(side=0.60, ZC=2.00, T=0.008, top=2.30, rail_dz=0.13, band=(0.014, 0.034))
 CROSS = dict(lean=25.0, t_cross=1.25, sink=0.05, ext_z=0.40, dy=0.029, tape=(1.21, 1.29))   # ext_z: poles run on to z -0.40
 EU_DISC = dict(D=0.50, N=16, ring=0.050, bar=0.025)   # prohibition disc: ring width, bar half width (bar = ring)
@@ -582,7 +582,7 @@ def _th_rail(B, k, z, yb, yp, hx):
 
 
 def build_trailhead(spec):
-    """Charcoal header board (white number window, 0.41 plate socket, frame keyline) on a T7 pipe post: a complete sign alone."""
+    """Charcoal header board (white number window, 0.39 plate socket, frame keyline) on a T7 pipe post: a complete sign alone."""
     B = Build()
     d = TH
     yf, yb, yp, hx = _th_frame()
@@ -757,7 +757,7 @@ def build_hangdisc(spec):
 
 
 def build_aframe(spec):
-    """SLOW sandwich board: two printed panels leaning 15 deg on a top hinge, two spreader bars, feet 4 cm into the snow."""
+    """SLOW sandwich board: two printed panels leaning 15 deg on a top hinge, two spreader bars, panels run 0.35 m into the snow (covers a 30 deg cross slope)."""
     B = Build()
     d = AFRAME
     th = math.radians(d["lean"])
@@ -1398,7 +1398,7 @@ def code_contract(prefab):
                 "plate_prefabs": "SkiTrailheadPlateCircle / Square / Diamond / Double / Disc (0.40 m, junction_signs.py)",
                 "number_window_game": [d["WIN_GX"], d["ZC"], round(d["FACE_Z"] + d["SOCKET_T"], 4)],
                 "number_window_m": [d["WIN_W"], d["WIN_H"]],
-                "digits": "SkiNumTileT5N0..N9 (black glyph meshes, no Blank), cell 0.16 m, Digits(n, \"T5\", blank: false)",
+                "digits": "SkiNumTileT5N0..N9 (black glyph meshes, no Blank), cell 0.14 m, Digits(n, \"T5\", blank: false)",
                 "name_strip": "SkiTrailheadNameStrip at the same origin, only with WE names",
                 "anchor_object_prefabs": sorted(a for a, m in ANCHOR_OBJECTS.items() if m == prefab)}
     if kind == "namestrip":

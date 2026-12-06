@@ -76,13 +76,13 @@ CLASSES = {
 # with a 0.02 em offset (a slightly heavier stroke that holds at distance) keeps every glyph under tri_cap.
 # Fix round (critique H4 / L2): the glyph "1" carries a flag (one quad, FLAG_ONE) so trail 1 is not a tick mark and 11 not
 # "||"; the outline resolution is 6 (4 showed polygon corners on the 2 and the 8 up close); tri_cap 120 covers both.
-# T5 = the trailhead digits (TrailSignRules TrailheadWindow (-0.27, 2.50, 0.035), cell 0.16): BLACK glyphs on the trailhead's
+# T5 = the trailhead digits (TrailSignRules TrailheadWindow (-0.27, 2.50, 0.035), cell 0.14): BLACK glyphs on the trailhead's
 # white number window (trail_signs.py TH WIN_W x WIN_H = 0.50 x 0.36). Ink meshes, not field tiles: no Blank, so no tile edge and
 # no two-tone field (critique M2), and the code centers 1-3 digits by its cell pitch. The shipped T3 tower tiles stay untouched.
 GLYPH_CLASSES = {
     "T4": dict(win_w=0.270, win_h=0.130, cap_max=0.115, ink=0.851, metal=0.0, smooth=0.555, res=6, offset=0.02, tri_cap=120,
                glyph_y=0.003, face_r=0.17, src="trail_signs.py SkiTrailSignDisc (class-color face r 0.17, white rim)"),
-    "T5": dict(win_w=0.480, win_h=0.300, cap_max=0.210, ink=0.039, metal=0.0, smooth=0.45, res=6, offset=0.02, tri_cap=120,
+    "T5": dict(win_w=0.420, win_h=0.300, cap_max=0.210, ink=0.039, metal=0.0, smooth=0.45, res=6, offset=0.02, tri_cap=120,
                glyph_y=0.003, field=(0.50, 0.36), src="trail_signs.py SkiTrailheadSign (white 0.50 x 0.36 window, charcoal header)"),
 }
 FLAG_ONE = dict(dx=1.9, dy=0.95, t=1.0, into=0.5)   # the "1" flag in stem widths: reach left, drop, thickness, overlap into the stem

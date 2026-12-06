@@ -2865,7 +2865,7 @@
      2.5,
      0.035
     ],
-    "plate_socket_m": 0.41,
+    "plate_socket_m": 0.39,
     "plate_prefabs": "SkiTrailheadPlateCircle / Square / Diamond / Double / Disc (0.40 m, junction_signs.py)",
     "number_window_game": [
      -0.27,
@@ -2876,7 +2876,7 @@
      0.5,
      0.36
     ],
-    "digits": "SkiNumTileT5N0..N9 (black glyph meshes, no Blank), cell 0.16 m, Digits(n, \"T5\", blank: false)",
+    "digits": "SkiNumTileT5N0..N9 (black glyph meshes, no Blank), cell 0.14 m, Digits(n, \"T5\", blank: false)",
     "name_strip": "SkiTrailheadNameStrip at the same origin, only with WE names",
     "anchor_object_prefabs": [
      "SkiSignAnchorTrail"
@@ -3257,13 +3257,13 @@
    "bounds_m": {
     "min": [
      -0.61,
-     -0.2041,
-     -0.3215
+     -0.3541,
+     -0.3617
     ],
     "max": [
      0.61,
      1.0019,
-     0.3215
+     0.3617
     ]
    },
    "code_contract": {
@@ -3272,7 +3272,7 @@
      1.2,
      1.0
     ],
-    "panels_below_origin_m": 0.2,
+    "panels_below_origin_m": 0.35,
     "footprint_depth_m": 0.536,
     "print": "SLOW, both faces"
    },
@@ -3284,7 +3284,7 @@
      "0": 68
     },
     "warn_list": [
-     "fbx-extent: SkiSlowBannerC.fbx: geometry 20.4 cm below y = 0"
+     "fbx-extent: SkiSlowBannerC.fbx: geometry 35.4 cm below y = 0"
     ]
    },
    "kind": "prop (code-placed by TrailSignSystem, never saved)"
@@ -3629,7 +3629,7 @@
     "gap_m": 0.0276
    },
    "T5": {
-    "win_w": 0.48,
+    "win_w": 0.42,
     "win_h": 0.3,
     "cap_max": 0.21,
     "ink": 0.039,
@@ -3644,10 +3644,10 @@
      0.36
     ],
     "src": "trail_signs.py SkiTrailheadSign (white 0.50 x 0.36 window, charcoal header)",
-    "cell_w": 0.16,
+    "cell_w": 0.14,
     "cap": 0.21,
     "em": 0.2781,
-    "gap_m": 0.046
+    "gap_m": 0.026
    }
   }
  },
