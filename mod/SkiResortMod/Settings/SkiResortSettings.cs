@@ -352,8 +352,9 @@ namespace SkiResortMod.Settings
         public int HazardFrequencyPct { get; set; }
 
         /// <summary>1.1 T354b: avalanche slides (SkiHazardSystem.Slide): out of patrol coverage a dangerous trail can slide, bury its runout
-        /// for a while, close a lift whose line crosses it and destroy buildings in its path (vanilla Destruction). Only with the city's
-        /// Natural disasters on (CityConfigurationSystem.naturalDisasters) and "Mountain hazards" on. Read through AvalanchesOn.</summary>
+        /// for a while, close a lift whose line crosses it and destroy up to 3 buildings in its path, vanilla buildings included (vanilla
+        /// Destruction, critique H1). Only with the city's Natural disasters on (CityConfigurationSystem.naturalDisasters) and "Mountain
+        /// hazards" on. Default on. Read through AvalanchesOn.</summary>
         [SettingsUISection(SectionMain, GroupHazards)]
         public bool Avalanches { get; set; }
 

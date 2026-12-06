@@ -255,6 +255,7 @@ namespace SkiResortMod.Systems
                 bool active = m_Attraction.IsActive;
                 if (!HazardRules.ReadyToPass(active, m_Attraction.RecomputeCount, m_Catalog.IsArmed && m_Catalog.Rebuilds > 0))
                 {
+                    ExpireSeeded(m_Simulation.frameIndex);   // critique L2: a stalled pass never holds a saved Control closure shut
                     if (!m_WaitLogged)
                     {
                         m_WaitLogged = true;
@@ -270,7 +271,10 @@ namespace SkiResortMod.Systems
                 }
                 if (!m_SkiDays.TryHazardClimate(out float[] precip, out float[] ambient, out int hourNow, out float baseH, out float lapse,
                         out float freezing))
+                {
+                    ExpireSeeded(m_Simulation.frameIndex);
                     return;
+                }
                 uint now = m_Simulation.frameIndex;
                 int frequency = SkiResortSettings.HazardFrequencyPctOf(Mod.Settings);
                 if (!m_ArmLogged)

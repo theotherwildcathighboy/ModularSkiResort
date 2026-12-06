@@ -16,7 +16,11 @@
 //   AV-S12  The runout window mirrors TrailRules.GradeWindowM (source read: ResortBatch does not link TrailRules).
 //   AV-S13  The destroy order, a source gate: vanilla Damage + Destroy events are made in ONE place (SkiHazardSystem.Slide.cs), after the
 //           occupancy check (RidersAt, CarriersOn, FateOf) and in the order debris, lift close, buildings.
-// The lift side (debris close, timed wait) is LiftBatch LD-H-7 / LD-H-8; the saved fields are SaveBatch SL-LS4 / SL-HZ5.
+//   AV-S14  Critique H1: the oriented footprint against the corridor (a long building is hit by its rectangle, not a half-diagonal
+//           circle), the corridor bounds prefilter, the distance to the center line.
+//   AV-S15  Critique H1: the targets (ours first, then the nearest, at most 3), vanilla's indestructible skip (structural integrity
+//           >= 1e8, the spawnable-level integrity), FateOf spares an indestructible building.
+// The lift side (debris close, timed wait) is LiftBatch LD-H-7 / LD-H-8; the saved fields are SaveBatch SL-LS4 / SL-HZ5 / SL-HZ6.
 
 using System;
 using System.Collections.Generic;
@@ -50,6 +54,50 @@ namespace ResortBatch
             RefSweep();
             Mirror();
             DestroyOrder();
+            Footprint();
+            TargetsAndSkips();
+        }
+
+        // ------------------------------------------------------------------------------------------------------------------------ AV-S14, S15
+
+        private static void Footprint()
+        {
+            float2[] line = { new float2(0f, 0f), new float2(0f, 100f) };
+            HazardSlideRules.Footprint(new float3(50f, 0f, 50f), quaternion.identity, new float2(-10f), new float2(10f), out float2 a, out float2 b,
+                                       out float2 c, out float2 d);
+            Check(!HazardSlideRules.QuadInCorridor(line, 30f, a, b, c, d) && HazardSlideRules.QuadInCorridor(line, 45f, a, b, c, d), "AV-S14",
+                  "a square 40 m from the line: out at half width 30, in at 45");
+            // a long thin building (200 m x 4 m) centered 80 m beside the line: along x it reaches the line, turned 90 degrees it does not
+            float2 lo = new float2(-100f, -2f), hi = new float2(100f, 2f);
+            HazardSlideRules.Footprint(new float3(80f, 0f, 50f), quaternion.identity, lo, hi, out a, out b, out c, out d);
+            Check(HazardSlideRules.QuadInCorridor(line, 5f, a, b, c, d), "AV-S14", "a long building across the line is not hit");
+            HazardSlideRules.Footprint(new float3(80f, 0f, 50f), quaternion.RotateY(math.PI / 2f), lo, hi, out a, out b, out c, out d);
+            Check(!HazardSlideRules.QuadInCorridor(line, 5f, a, b, c, d), "AV-S14",
+                  "the same building turned along the line (78-82 m away) is hit: the footprint does not turn with the rotation");
+            Check(HazardSlideRules.CircleInCorridor(line, 5f, new float2(80f, 50f), math.length(new float2(100f, 2f))), "AV-S14",
+                  "setup: the old half-diagonal circle would have hit it");
+            HazardSlideRules.Footprint(new float3(0f, 0f, 50f), quaternion.identity, new float2(-1f), new float2(1f), out a, out b, out c, out d);
+            Check(HazardSlideRules.QuadInCorridor(line, 0f, a, b, c, d) && HazardSlideRules.QuadInCorridor(new[] { new float2(0f, 50f) }, 0f, a, b, c, d),
+                  "AV-S14", "a footprint on the line (or around a one-point runout) is not hit");
+            HazardSlideRules.CorridorBounds(line, 10f, out float2 blo, out float2 bhi);
+            Check(blo.Equals(new float2(-10f, -10f)) && bhi.Equals(new float2(10f, 110f)), "AV-S14", "corridor bounds != the runout's box + margin");
+            Check(Near(HazardSlideRules.PolylineDist2(line, new float2(3f, 50f)), 9.0, 1e-4) &&
+                  float.IsPositiveInfinity(HazardSlideRules.PolylineDist2(null, float2.zero)), "AV-S14", "distance to the center line");
+        }
+
+        private static void TargetsAndSkips()
+        {
+            int[] t = HazardSlideRules.Targets(new[] { false, true, false, false }, new[] { 1f, 50f, 0.5f, 9f }, 4, 3);
+            Check(t.Length == 3 && t[0] == 1 && t[1] == 2 && t[2] == 0, "AV-S15", "targets are not ours first, then the nearest, at most 3");
+            Check(HazardSlideRules.Targets(new bool[0], new float[0], 0, 3).Length == 0 &&
+                  HazardSlideRules.Targets(new[] { true, true }, new[] { 4f, 4f }, 2, 3).Length == 2, "AV-S15", "fewer candidates than the cap");
+            Check(HazardSlideRules.MaxBuildingsPerSlide == 3, "AV-S15", "the cap is not 3 buildings a slide");
+            Check(HazardSlideRules.BuildingIntegrity(3, 9f, 1f, 2f, 3f, 4f, 5f) == 3f && HazardSlideRules.BuildingIntegrity(-1, 9f, 1f, 2f, 3f, 4f, 5f) == 9f &&
+                  HazardSlideRules.BuildingIntegrity(6, 9f, 1f, 2f, 3f, 4f, 5f) == 9f, "AV-S15", "integrity by level != vanilla's GetStructuralIntegrity");
+            Check(HazardSlideRules.Indestructible(1e8f) && HazardSlideRules.Indestructible(float.PositiveInfinity) &&
+                  !HazardSlideRules.Indestructible(9.9e7f) && !HazardSlideRules.Indestructible(float.NaN), "AV-S15", "the 1e8 skip");
+            Check(HazardSlideRules.FateOf(false, false, false, 0, true) == SlideBuildingFate.Spare &&
+                  HazardSlideRules.FateOf(false, false, true, 2, true) == SlideBuildingFate.Spare, "AV-S15", "an indestructible building is a target");
         }
 
         private static bool Check(bool cond, string where, string msg) => s_Check(cond, Tag + where, msg);
@@ -314,6 +362,15 @@ namespace ResortBatch
             string occ = Body(s, "private bool Occupancy(");
             Check(occ != null && occ.Contains("m_Riders.RidersAt(") && occ.Contains("m_Carriers.CarriersOn(") && occ.Contains("HazardSlideRules.FateOf("),
                   "AV-S13", "Occupancy does not read RidersAt, CarriersOn and FateOf (custody first)");
+            Check(occ != null && occ.Contains("m_Riders.RidersOnCarriers(") && occ.Contains("HazardSlideRules.Targets("), "AV-S13",
+                  "Occupancy does not wait for riders on a closed lift's carriers (critique M1) or does not cap the targets (H1)");
+            string scan = Body(s, "private void ScanPath(");
+            Check(scan != null && scan.Contains("HazardSlideRules.CorridorBounds(") && scan.Contains("HazardSlideRules.QuadInCorridor(") &&
+                  scan.Contains("HazardSlideRules.Indestructible(") && scan.Contains("m_ScanMaxMs"), "AV-S13",
+                  "ScanPath lost its bounds prefilter, footprint test, indestructible skip or timing (critique M2, H1)");
+            string kill = Body(s, "private void DestroyBuilding(");
+            Check(kill != null && kill.Contains("m_DestroyedThisPass.Add(") && kill.Contains("IconDestroyed("), "AV-S13",
+                  "DestroyBuilding lost its per-pass dedupe (critique L1) or the destroyed icon (H1)");
             string slide = Body(s, "private bool Slide(");
             int i1 = slide?.IndexOf(".WithDebris(", StringComparison.Ordinal) ?? -1, i2 = slide?.IndexOf("CloseLiftForDebris(", StringComparison.Ordinal) ?? -1,
                 i3 = slide?.IndexOf("DestroyBuilding(", StringComparison.Ordinal) ?? -1;

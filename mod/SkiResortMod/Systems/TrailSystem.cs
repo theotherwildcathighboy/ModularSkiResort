@@ -77,6 +77,7 @@ namespace SkiResortMod.Systems
             public MaskRow[] Coverage;   // a bowl's SkiCoverageRow buffer as read (T4); null for a corridor trail
             public bool HasHazard;       // 1.1 T354b (fix-check L2): the hazard state as read, carried by an undo's re-create and a piece
             public SkiTrailHazard Hazard;
+            public uint Frame;           // 1.1 T354b (critique M3): when it was taken (an undo keeps a slide that came later)
         }
 
         /// <summary>One undo step: what it created, changed in place and deleted, and the money it took (Charged: > 0 a cost, < 0 a
@@ -486,6 +487,7 @@ namespace SkiResortMod.Systems
                 HasHazard = EntityManager.TryGetComponent(trail, out SkiTrailHazard hz),
             };
             s.Hazard = hz;
+            s.Frame = World.GetOrCreateSystemManaged<SimulationSystem>().frameIndex;
             s.Binding = b;
             s.Name = n;
             s.Stamp = st;
@@ -577,7 +579,10 @@ namespace SkiResortMod.Systems
             if (s.HasStamp)
                 EntityManager.AddComponentData(e, s.Stamp);
             if (s.HasHazard)
+            {
                 EntityManager.AddComponentData(e, s.Hazard);   // 1.1 T354b (L2): as read; an undo never re-arms a trail at danger 0
+                SkiHazardSystem.Current?.RefreshReason(e);
+            }
             if (s.HasName)
             {
                 SkiRunName n = s.Name;
@@ -610,17 +615,18 @@ namespace SkiResortMod.Systems
             RestoreDebris(e, s);
         }
 
-        /// <summary>1.1 T354b (fix-check L2): an undone split or cut gives the kept entity its debris span back (ClipKeptHazard clipped it).
-        /// Only the span of the same slide (same until frame, or the clip removed it) and only while it lies; every other hazard field stays
-        /// live (a closure or a slide decision made after the edit is never undone).</summary>
+        /// <summary>1.1 T354b (fix-check L2, critique M3): an undone edit gives the entity its snapshot's debris back exactly (a split's clip,
+        /// a join's merge, a reshape's clip are undone), unless a slide hit the trail after the snapshot (TrailHazardEditRules.Restored).
+        /// Every other hazard field stays live. The reason follows at once (SkiHazardSystem.RefreshReason).</summary>
         private void RestoreDebris(Entity e, Snapshot s)
         {
-            if (!s.HasHazard || (s.Hazard.m_Flags & AvalancheRules.FlagDebris) == 0 || !EntityManager.TryGetComponent(e, out SkiTrailHazard now))
+            if (!s.HasHazard || !EntityManager.TryGetComponent(e, out SkiTrailHazard now))
                 return;
+            SkiHazardSystem hazards = SkiHazardSystem.Current;
             uint frame = World.GetOrCreateSystemManaged<SimulationSystem>().frameIndex;
-            bool same = (now.m_Flags & AvalancheRules.FlagDebris) == 0 || now.m_DebrisUntilFrame == s.Hazard.m_DebrisUntilFrame;
-            if (same && AvalancheRules.FrameAfter(s.Hazard.m_DebrisUntilFrame, frame))
-                EntityManager.SetComponentData(e, now.WithDebris(s.Hazard.m_DebrisFromCm, s.Hazard.m_DebrisToCm, s.Hazard.m_DebrisUntilFrame));
+            SkiTrailHazard r = TrailHazardEditRules.Restored(now, s.Hazard, hazards != null && hazards.SlidSince(e, s.Frame), frame);
+            EntityManager.SetComponentData(e, r);
+            hazards?.RefreshReason(e);
         }
 
         /// <summary>Later undo steps that name <paramref name="from"/> follow its re-created entity.</summary>

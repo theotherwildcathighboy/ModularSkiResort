@@ -120,7 +120,7 @@ namespace SkiResortMod.Systems
         public bool IsLiftClosedForLoop(Entity baseStation, Entity top)
         {
             bool player = IsPlayerClosed(baseStation) || IsPlayerClosed(top);
-            return HazardRules.IsClosedForLoop(player, m_TopBlocked.Contains(baseStation), DebrisClosed(baseStation));
+            return HazardRules.IsClosedForLoop(player, m_TopBlocked.Contains(baseStation), DebrisClosed(baseStation) || DebrisClosed(top));
         }
 
         /// <summary>1.1 T354b (fix-check N1): the lift is closed for riders ONLY because every run at its top is in a timed morning Control
@@ -150,7 +150,7 @@ namespace SkiResortMod.Systems
                 topDestroyed = top != Entity.Null && em.Exists(top) && em.HasComponent<Destroyed>(top);
             }
             player = IsPlayerClosed(baseStation) || IsPlayerClosed(top);
-            debris = DebrisClosed(baseStation);
+            debris = DebrisClosed(baseStation) || DebrisClosed(top);   // critique L5: either end, as the player's Close
         }
 
         /// <summary>1.1 T354b: a slide's debris closed this lift (SkiLiftService bit 1 + m_Spare0 on the base station) and the close holds
@@ -209,12 +209,29 @@ namespace SkiResortMod.Systems
                 return 0;
             int n = CarrierRiders(building);
             foreach (Rider r in m_Riders.Values)
+            {
                 if (r.Host == building || r.Lodge == building || r.LunchBase == building || r.LunchStation == building)
                     n++;
+                else if (r.State == CustodyState.Chair && m_VehicleLoop.TryGetValue(r.Vehicle, out int l) && m_Loops[l].Top == building)
+                    n++;   // critique L7: a chair rider of a lift whose TOP is this building, read now (CarrierRiders is the update's start)
+            }
             foreach (KeyValuePair<Entity, CarrierDay> kv in m_OnCarrier)
                 if (kv.Value.Lodge == building || kv.Value.Base == building)
                     n++;
             return n;
+        }
+
+        /// <summary>1.1 T354b (critique M1): riders of ours on the carriers of the lift at this base station now (the update's count or a
+        /// fresh one from the rider table, the larger). A slide closes a lift with its debris close only when this is 0. Read only.</summary>
+        internal int RidersOnCarriers(Entity baseStation)
+        {
+            if (baseStation == Entity.Null)
+                return 0;
+            int now = 0;
+            foreach (Rider r in m_Riders.Values)
+                if (r.State == CustodyState.Chair && r.Host == baseStation)
+                    now++;
+            return Math.Max(now, CarrierRiders(baseStation));
         }
 
         /// <summary>The lift's service for the hub and the junction sign: Open, Closing (closed to new riders, riders still on the carriers)

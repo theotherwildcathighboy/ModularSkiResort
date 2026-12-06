@@ -74,6 +74,8 @@
     <!-- 1.1 T354a SL-HZ: the trail hazard row and the pure rules its WithState test reads (AvalancheRules needs SkiDayRules' snow hour) -->
     <Compile Include="TrailHazardLayoutTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiTrailHazard.cs" Link="SkiTrailHazard.cs" />
+    <!-- 1.1 T354b critique M3 SL-HZ6: the hazard state across split, join, reshape and undo (pure: SkiTrailHazard + TrailRules) -->
+    <Compile Include="..\..\mod\SkiResortMod\Systems\TrailHazardEditRules.cs" Link="TrailHazardEditRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\AvalancheRules.cs" Link="AvalancheRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\HazardRules.cs" Link="HazardRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiDayRules.cs" Link="SkiDayRules.cs" />

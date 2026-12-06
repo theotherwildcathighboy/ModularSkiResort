@@ -133,7 +133,7 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.Avalanches)),
-                    "Out of patrol coverage, a dangerous trail can slide, stay buried for a while and destroy buildings below it. Needs the city's Natural disasters setting."
+                    "Out of patrol coverage, a dangerous trail can slide. The slide closes the trail and the lifts that cross it for a while. Slides happen only when the city's Natural disasters setting is on. A slide can destroy up to 3 buildings in its path, including houses and other city buildings."
                 },
 
                 // --- Ski days ---

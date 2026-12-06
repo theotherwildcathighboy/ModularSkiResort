@@ -15,9 +15,13 @@
 //   Runout      the spine below the start zone (SteepToM) down to the first 30 m window under grade 0.18, at most 300 m (at least 30 m,
 //               never past the trail's end). Debris span = that stretch along the spine (cm, SkiTrailHazard m_DebrisFromCm..m_DebrisToCm).
 //   Corridor    the runout polyline widened by the trail's half width + 20 m. A lift whose line chord crosses it closes (debris close:
-//               SkiLiftService bit 1, the Close lift path); a building whose footprint (center + half its plan diagonal) touches it is
-//               destroyed through vanilla Destruction (Damage + Destroy events, the DestroyAbandonedSystem / DebugSystem path), except the
-//               Welcome Sign (the ski area's anchor) and sub-buildings (Owner; vanilla keeps them with their owner).
+//               SkiLiftService bit 1, the Close lift path) once its carriers are empty; a building whose oriented plan footprint touches
+//               it is destroyed through vanilla Destruction (Damage + Destroy events, the DestroyAbandonedSystem / DebugSystem path, plus
+//               vanilla's destroyed icon), except the Welcome Sign (the ski area's anchor), sub-buildings (Owner; vanilla keeps them with
+//               their owner) and every building vanilla's weather damage skips (structural integrity >= 1e8, EventHelpers
+//               GetStructuralIntegrity). At most MaxBuildingsPerSlide (3) a slide: ours first, then the nearest to the runout's center
+//               line (critique H1: vanilla buildings too, "like tornadoes and hail", but bounded). Centers farther than ReachCapM
+//               (150 m) beyond the corridor's bounds are not read (the scan's prefilter, critique M2).
 //   Clear       12 game hours with an active patrol building in the trail's ski area at the slide, 36 without. The lift's debris close
 //               runs the same time.
 // Frame stamps are i32 (AvalancheRules.FrameAfter / FrameIn).
@@ -52,6 +56,9 @@ namespace SkiResortMod.Systems
         public const float RunoutMaxM = 300f, RunoutFlatGrade = 0.18f, RunoutWindowM = TrailRulesMirror.GradeWindowM, RunoutStepM = 5f;
         public const float RunoutMinM = 30f;
         public const float CorridorMarginM = 20f;
+        public const int MaxBuildingsPerSlide = 3;
+        public const float ReachCapM = 150f;                  // the scan reads no building whose center lies farther out than this
+        public const float IndestructibleIntegrity = 1e8f;    // vanilla: WeatherDamageSystem.cs:106-112 skips structural integrity >= 1e8
 
         /// <summary>The hour lies in the roll window: 05:00 up to (not including) 08:00, so the 07:00 pass is the last.</summary>
         public static bool InWindow(double hourOfDay) => hourOfDay >= RollFromHour && hourOfDay < RollLastHour + 1.0;
@@ -218,13 +225,111 @@ namespace SkiResortMod.Systems
         public static float CorridorHalfWidth(float maxTrailWidthM) =>
             (math.isfinite(maxTrailWidthM) ? math.max(0f, maxTrailWidthM) : 0f) * 0.5f + CorridorMarginM;
 
-        /// <summary>A building in the corridor: the Welcome Sign and sub-buildings are spared; one with a rider of ours in custody at it
-        /// (or on its lift's carriers) is Occupied (the slide waits, AV-S7); any other is destroyed.</summary>
-        public static SlideBuildingFate FateOf(bool isSign, bool hasOwner, bool isStation, int ridersAt)
+        /// <summary>A building in the corridor: the Welcome Sign, sub-buildings and buildings vanilla treats as indestructible are spared;
+        /// one with a rider of ours in custody at it (or on its lift's carriers) is Occupied (the slide waits, AV-S7); any other is a
+        /// target (destroyed when it is among the slide's MaxBuildingsPerSlide: Targets).</summary>
+        public static SlideBuildingFate FateOf(bool isSign, bool hasOwner, bool isStation, int ridersAt, bool indestructible = false)
         {
-            if (isSign || (hasOwner && !isStation))
+            if (isSign || (hasOwner && !isStation) || indestructible)
                 return SlideBuildingFate.Spare;
             return ridersAt > 0 ? SlideBuildingFate.Occupied : SlideBuildingFate.Destroy;
+        }
+
+        /// <summary>Vanilla's structural integrity of a building prefab without DestructibleObjectData (EventHelpers.cs:142-156): by the
+        /// spawnable level 1-5, else the building value. <paramref name="level"/> &lt; 0: not a spawnable building.</summary>
+        public static float BuildingIntegrity(int level, float building, float l1, float l2, float l3, float l4, float l5) =>
+            level == 1 ? l1 : level == 2 ? l2 : level == 3 ? l3 : level == 4 ? l4 : level == 5 ? l5 : building;
+
+        /// <summary>Vanilla's weather damage skips this integrity (WeatherDamageSystem.cs:106-112). NaN reads destructible.</summary>
+        public static bool Indestructible(float integrity) => integrity >= IndestructibleIntegrity;
+
+        /// <summary>The slide's targets among <paramref name="n"/> candidates: ours first, then the nearest to the runout's center line
+        /// (<paramref name="dist2"/>, ties by index), at most <paramref name="cap"/>. Returns the candidate indices in that order.</summary>
+        public static int[] Targets(bool[] ours, float[] dist2, int n, int cap)
+        {
+            var idx = new int[n];
+            for (int i = 0; i < n; i++)
+                idx[i] = i;
+            System.Array.Sort(idx, (a, b) =>
+            {
+                if (ours[a] != ours[b])
+                    return ours[a] ? -1 : 1;
+                int c = dist2[a].CompareTo(dist2[b]);
+                return c != 0 ? c : a.CompareTo(b);
+            });
+            int k = math.clamp(cap, 0, n);
+            var r = new int[k];
+            System.Array.Copy(idx, r, k);
+            return r;
+        }
+
+        /// <summary>The squared distance from <paramref name="p"/> to the runout polyline (a one-point runout: to that point).</summary>
+        public static float PolylineDist2(float2[] runout, float2 p)
+        {
+            if (runout == null || runout.Length == 0)
+                return float.PositiveInfinity;
+            if (runout.Length == 1)
+                return math.lengthsq(p - runout[0]);
+            float best = float.PositiveInfinity;
+            for (int i = 0; i + 1 < runout.Length; i++)
+                best = math.min(best, PointSegDist2(p, runout[i], runout[i + 1]));
+            return best;
+        }
+
+        /// <summary>A convex plan quad (a building's oriented footprint, corners in order) touches the corridor: a runout point inside it,
+        /// or an edge within <paramref name="halfWidthM"/> of a runout segment (critique H1: no half-diagonal circle).</summary>
+        public static bool QuadInCorridor(float2[] runout, float halfWidthM, float2 c0, float2 c1, float2 c2, float2 c3)
+        {
+            if (runout == null || runout.Length == 0)
+                return false;
+            float r2 = halfWidthM * halfWidthM;
+            foreach (float2 p in runout)
+                if (InQuad(p, c0, c1, c2, c3))
+                    return true;
+            if (runout.Length == 1)
+                return PointSegDist2(runout[0], c0, c1) <= r2 || PointSegDist2(runout[0], c1, c2) <= r2 ||
+                       PointSegDist2(runout[0], c2, c3) <= r2 || PointSegDist2(runout[0], c3, c0) <= r2;
+            for (int i = 0; i + 1 < runout.Length; i++)
+            {
+                float2 a = runout[i], b = runout[i + 1];
+                if (SegSegDist2(a, b, c0, c1) <= r2 || SegSegDist2(a, b, c1, c2) <= r2 || SegSegDist2(a, b, c2, c3) <= r2 ||
+                    SegSegDist2(a, b, c3, c0) <= r2)
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>The plan corners of a building: its local bounds (xz min / max) turned by its rotation and moved to its position.</summary>
+        public static void Footprint(float3 position, quaternion rotation, float2 lo, float2 hi, out float2 c0, out float2 c1, out float2 c2,
+                                     out float2 c3)
+        {
+            c0 = position.xz + math.rotate(rotation, new float3(lo.x, 0f, lo.y)).xz;
+            c1 = position.xz + math.rotate(rotation, new float3(hi.x, 0f, lo.y)).xz;
+            c2 = position.xz + math.rotate(rotation, new float3(hi.x, 0f, hi.y)).xz;
+            c3 = position.xz + math.rotate(rotation, new float3(lo.x, 0f, hi.y)).xz;
+        }
+
+        /// <summary>The corridor's plan bounds widened by <paramref name="marginM"/> (the scan's prefilter).</summary>
+        public static void CorridorBounds(float2[] runout, float marginM, out float2 lo, out float2 hi)
+        {
+            lo = new float2(float.PositiveInfinity);
+            hi = new float2(float.NegativeInfinity);
+            if (runout == null)
+                return;
+            foreach (float2 p in runout)
+            {
+                lo = math.min(lo, p);
+                hi = math.max(hi, p);
+            }
+            lo -= marginM;
+            hi += marginM;
+        }
+
+        private static bool InQuad(float2 p, float2 c0, float2 c1, float2 c2, float2 c3)
+        {
+            float d0 = Cross(c0, c1, p), d1 = Cross(c1, c2, p), d2 = Cross(c2, c3, p), d3 = Cross(c3, c0, p);
+            bool neg = d0 < 0f || d1 < 0f || d2 < 0f || d3 < 0f, pos = d0 > 0f || d1 > 0f || d2 > 0f || d3 > 0f;
+            return !(neg && pos);
         }
 
         /// <summary>The debris span in cm along the spine (from the start zone's end to the runout's end), clamped to [0, length].</summary>

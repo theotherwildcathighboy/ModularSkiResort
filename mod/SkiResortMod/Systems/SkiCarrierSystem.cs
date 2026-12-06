@@ -731,11 +731,20 @@ namespace SkiResortMod.Systems
 
         /// <summary>Catalog rows -> runs at the catalog's cadence; at most one run's spines built per frame; the native arrays repacked
         /// after any change.</summary>
+        private int m_SyncedHazards = int.MinValue;
+
         private void SyncSpines()
         {
             if (m_Catalog.Rebuilds != m_SyncedRebuilds)
             {
                 m_SyncedRebuilds = m_Catalog.Rebuilds;
+                if (SkiHazardSystem.Version != m_SyncedHazards)
+                {
+                    // 1.1 T354b (critique L3): a hazard reason moved (Control -> Danger keeps Open false): the top's timed wait is rebuilt now
+                    m_SyncedHazards = SkiHazardSystem.Version;
+                    m_TopCache.Clear();
+                    m_GraphOwed = true;
+                }
                 foreach (RunEntry run in m_RunList)
                     run.Seen = false;
                 int rows = m_Catalog.RowCount;
