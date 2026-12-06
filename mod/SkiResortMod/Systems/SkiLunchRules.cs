@@ -10,7 +10,9 @@
 //            end by the deadline), once a day. r12: HungryAt / LeadMinutes start a lunch at the decision point nearest the hungry
 //            minute (half the gap to the rider's next decision point early at most), not the first one after it (LiftBatch LT-1..LT-4).
 //   seats    HasRoom: a lunch starts only when the lodge has a seat for the whole party (the others inside at the last job pass + our
-//            lunchers + the seats a party memo still holds). PickLodge: the nearest linked lodge with room, ties by entity index.
+//            lunchers + the seats a party memo still holds). PickLodge: the nearest linked lodge with room, ties by entity index. r12:
+//            PickLodgeBySeats: among the lodges with room in reach (at most ReachExtraM farther than the nearest), the nearest on half
+//            the draws, else one weighted by free seats; stable per skier or party and day (PickDraw); one in reach = PickLodge (LU-13, LT-5).
 //   party    one decision per party (its key's hash); the memo holds MemoFrames; a member joins with the same end (JoinMemo).
 //   end      EndRoute: ski off the top, back into the base's line, another lift's line, home, or a release (not a day rider).
 //   off      Gate: off (the Options switch, or an exception) ends every lunch, holds no memo and decides nothing (T350-OFF pattern).
@@ -165,7 +167,7 @@ namespace SkiResortMod.Systems
         public const float WalkMps = 1.67f;
         public const int FramesPerSecond = 60;
 
-        private const uint SaltTaker = 0x51A7u, SaltHungry1 = 0x4B1Du, SaltHungry2 = 0x77E3u, SaltStay = 0x2C91u;
+        private const uint SaltTaker = 0x51A7u, SaltHungry1 = 0x4B1Du, SaltHungry2 = 0x77E3u, SaltStay = 0x2C91u, SaltPick = 0x6E35u;
 
         /// <summary>Wrap-safe a >= b (uint simulation frames).</summary>
         public static bool AtOrAfter(uint a, uint b) => (int)(a - b) >= 0;
@@ -293,6 +295,66 @@ namespace SkiResortMod.Systems
             }
             return best;
         }
+
+        /// <summary>r12: a lodge is in reach when it is at most this much farther from the station than the nearest lodge with room (meters).
+        /// The link (LinkM, 200 m from the station) already keeps every candidate near the lift, so this cap binds only when the nearest
+        /// lodge stands at the lift (under 50 m): there a lodge at the link's edge would cost a skier 4x the walk. 150 m is 90 s on foot.</summary>
+        public const float ReachExtraM = 150f;
+
+        /// <summary>r12: the stable draw of one skier (citizen index and version) or one party (its key, version -1) on one day for
+        /// PickLodgeBySeats.</summary>
+        public static uint PickDraw(int index, int version, int day) => Hash(index, version, day, SaltPick);
+
+        /// <summary>The seats a candidate has free: its seats less the others inside, our lunchers and the seats a memo holds.</summary>
+        public static int FreeSeats(in LunchCandidate c) =>
+            c.Seats - math.max(0, c.Others) - math.max(0, c.Ours) - math.max(0, c.Reserved);
+
+        /// <summary>r12 (slot 6: a 300-seat lodge that is no station's nearest never got a luncher): among the candidates with room for the
+        /// party within ReachExtraM of the nearest one with room (PickLodge), one drawn by <paramref name="draw"/>: the nearest on half the
+        /// draws, else weighted by free seats (so the nearest takes at least half, and a big lodge in reach its share). The draw walks the
+        /// candidates in entity-index order (the link list's order is not stable across loads), so one skier on one day with the same
+        /// seats picks the same lodge. One lodge in reach: PickLodge's pick. -1 when no lodge has room.</summary>
+        public static int PickLodgeBySeats(IReadOnlyList<LunchCandidate> candidates, int party, uint draw)
+        {
+            int nearest = PickLodge(candidates, party);
+            if (nearest < 0)
+                return -1;
+            float reach = candidates[nearest].DistM + ReachExtraM;
+            long total = 0;
+            int inReach = 0;
+            for (int i = 0; i < candidates.Count; i++)
+                if (InReach(candidates[i], party, reach))
+                {
+                    total += FreeSeats(candidates[i]);
+                    inReach++;
+                }
+            if (inReach <= 1 || total <= 0)
+                return nearest;
+            // half the draws keep the nearest (the design's spread by geography: pure seat weights starved a small lodge by the lift that
+            // town visitors fill, LT-5), the other half go by free seats
+            long left = draw % (2 * total);
+            if (left < total)
+                return nearest;
+            left -= total;
+            int lastKey = int.MinValue;
+            for (int n = 0; n < inReach; n++)
+            {
+                int next = -1;
+                for (int i = 0; i < candidates.Count; i++)
+                    if (InReach(candidates[i], party, reach) && candidates[i].Key > lastKey && (next < 0 || candidates[i].Key < candidates[next].Key))
+                        next = i;
+                if (next < 0)
+                    break;
+                left -= FreeSeats(candidates[next]);
+                if (left < 0)
+                    return next;
+                lastKey = candidates[next].Key;
+            }
+            return nearest;
+        }
+
+        private static bool InReach(in LunchCandidate c, int party, float reach) =>
+            c.DistM <= reach && HasRoom(c.Seats, c.Others, c.Ours, c.Reserved, party);
 
         // ------------------------------------------------------------ party memo
 

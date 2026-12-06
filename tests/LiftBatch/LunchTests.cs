@@ -18,6 +18,8 @@
 // - LU-10 JoinGuard (critique M4): a joiner needs the party's end + walk back + one ride at or before its own deadline; wrap-safe.
 // - LU-11 MustEnd with the rider's own deadline past (critique M4): ends at once, on or off.
 // - LU-12 the decide lead (r12): half the gap to the next decision point, capped at 90 min; lead 0 = the old rule; 11:15-13:45 holds.
+// - LU-13 PickLodgeBySeats (r12): one lodge in reach = PickLodge; a draw weighted by free seats within ReachExtraM of the nearest with
+//        room on half the draws (the nearest on the rest); never a full lodge or one out of reach; any list order; PickDraw is stable.
 
 using System;
 using System.Collections.Generic;
@@ -45,6 +47,7 @@ namespace LiftBatch
             Lu10JoinGuard();
             Lu11PastDeadline();
             Lu12Lead();
+            Lu13BySeats();
             s_Check = null;
         }
 
@@ -130,6 +133,57 @@ namespace LiftBatch
             s_Check(!SkiLunchRules.MayLunch(1000u, hungry - 20, hungry, false, walk, stay, ride, need - 1u, 30), W,
                     "the deadline guard holds with a lead");
             s_Check(!SkiLunchRules.MayLunch(1000u, hungry - 20, hungry, true, walk, stay, ride, need, 30), W, "never twice a day with a lead");
+        }
+
+        /// <summary>LU-13 (r12, slot 6: a 300-seat lodge that was no station's nearest stayed empty): the seat-weighted pick.</summary>
+        private static void Lu13BySeats()
+        {
+            const string W = "lunch/LU-13";
+            var a = new LunchCandidate(10, 80f, 100, 70, 0, 0);    // 30 free, the nearest
+            var g = new LunchCandidate(20, 150f, 300, 111, 0, 0);  // 189 free, 70 m farther
+            var far = new LunchCandidate(30, 80f + SkiLunchRules.ReachExtraM + 1f, 500, 0, 0, 0);   // just out of reach
+            var full = new LunchCandidate(40, 90f, 50, 50, 0, 0);
+
+            var one = new List<LunchCandidate> { a, far, full };
+            bool same = true;
+            for (uint d = 0; d < 2000; d++)
+                same &= SkiLunchRules.PickLodgeBySeats(one, 1, d * 2654435761u) == SkiLunchRules.PickLodge(one, 1);
+            s_Check(same, W, "one lodge in reach (the other out of reach, one full): always PickLodge's pick");
+
+            var two = new List<LunchCandidate> { a, g, far, full };
+            var rev = new List<LunchCandidate> { full, far, g, a };
+            int toG = 0, n = 10000;
+            bool order = true, never = true;
+            for (int i = 0; i < n; i++)
+            {
+                uint draw = SkiLunchRules.PickDraw(5000 + i, 1, 24338);
+                int p = SkiLunchRules.PickLodgeBySeats(two, 1, draw), q = SkiLunchRules.PickLodgeBySeats(rev, 1, draw);
+                order &= p >= 0 && q >= 0 && two[p].Key == rev[q].Key;
+                never &= two[p].Key == 10 || two[p].Key == 20;
+                if (two[p].Key == 20)
+                    toG++;
+            }
+            double share = (double)toG / n, want = 0.5 * 189.0 / (189 + 30);
+            s_Check(Math.Abs(share - want) <= 0.02, W,
+                    $"two lodges in reach: the big one takes {share:P1} (half the draws by free seats, 189 of 219: {want:P1}, +-2 points)");
+            s_Check(order, W, "the same draw picks the same lodge in any list order");
+            s_Check(never, W, "never a full lodge, never one out of reach");
+
+            var party = new List<LunchCandidate> { a, new LunchCandidate(20, 150f, 300, 298, 0, 0) };   // 2 free: no room for 3
+            bool small = true;
+            for (uint d = 0; d < 500; d++)
+                small &= SkiLunchRules.PickLodgeBySeats(party, 3, d * 40503u) == 0;
+            s_Check(small, W, "a lodge without room for the whole party is not drawn");
+
+            var nearFull = new List<LunchCandidate> { new LunchCandidate(1, 20f, 10, 10, 0, 0), new LunchCandidate(2, 120f, 50, 0, 0, 0),
+                                                      new LunchCandidate(3, 260f, 50, 0, 0, 0) };
+            bool fromRoom = false;
+            for (uint d = 0; d < 500; d++)
+                fromRoom |= SkiLunchRules.PickLodgeBySeats(nearFull, 1, d * 2246822519u) == 2;
+            s_Check(fromRoom, W, "the reach counts from the nearest lodge with room (a full lodge at 20 m does not shrink it)");
+            s_Check(SkiLunchRules.PickLodgeBySeats(new List<LunchCandidate> { full }, 1, 7u) == -1, W, "no room anywhere: -1");
+            s_Check(SkiLunchRules.PickDraw(77, 3, 24338) == SkiLunchRules.PickDraw(77, 3, 24338) &&
+                    SkiLunchRules.PickDraw(77, 3, 24338) != SkiLunchRules.PickDraw(77, 3, 24339), W, "PickDraw: stable per skier and day");
         }
 
         private static void Lu3PickLodge()

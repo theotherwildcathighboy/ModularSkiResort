@@ -53,6 +53,7 @@ namespace SkiResortMod.Systems
         private readonly Dictionary<Entity, Entity> m_LodgeLift = new Dictionary<Entity, Entity>(); // per intercept pass: lodge -> base (Null = none)
         private readonly List<Entity> m_OpenLiftScratch = new List<Entity>();   // NearestOpenLift scratch (named apart from L1's m_Bases at the wave-1 merge)
         private readonly List<Rider> m_DayScratch = new List<Rider>();
+        private readonly Dictionary<Entity, bool> m_ClosedMemo = new Dictionary<Entity, bool>();   // r12: per line pass: base -> closed for riders
         private readonly Dictionary<Entity, uint> m_RideSeen = new Dictionary<Entity, uint>();   // base -> the last ride observed (frames)
         private int m_LateRideRefused;   // day riders sent home from a line because their ride would end past deadline + grace
 
@@ -292,7 +293,8 @@ namespace SkiResortMod.Systems
             foreach (Rider r in m_Riders.Values)
                 if (r.State == CustodyState.Line || r.State == CustodyState.Holding)
                     m_DayScratch.Add(r);
-            var closedMemo = new Dictionary<Entity, bool>();
+            m_ClosedMemo.Clear();   // r12: one dictionary for the system, cleared per pass (was a new one every pass)
+            Dictionary<Entity, bool> closedMemo = m_ClosedMemo;
             foreach (Rider r in m_DayScratch)
             {
                 if (!m_Riders.ContainsKey(r.Body) || !RiderLive(r))

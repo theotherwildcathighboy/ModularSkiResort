@@ -6,7 +6,7 @@
 //            Main thread, lodges x stations distance checks; never per frame.
 //   decide   TryLunch at two decision points: a day rider's top unload with a lap ahead (UnloadAtTop), and a day rider's arrival in a base's
 //            line (the line pass, once per arrival). Hungry by the hash of the citizen or its party, not lunched today, a linked lodge with
-//            room for the members that come (SkiLunchRules.PartySeats, PickLodge over the seats the lunch job read), the day guard (MayLunch).
+//            room for the members that come (SkiLunchRules.PartySeats, PickLodgeBySeats on the lunch job's seats), the day guard (MayLunch).
 //            r12: "hungry" at the decision point nearest the hungry minute (HungryAt with LeadMinutes of the ride up or the run down to
 //            the next point, LunchGapFrames): a big lift's ride takes game hours, so "the first point after it" started lunches late.
 //   seat     Hand (one Set) onto the lodge's lunch seat: a SkiSkierCarrierA anchor marked SkiCustodyVehicle kind 7 (KindDeckSeat), m_Host = the
@@ -431,7 +431,8 @@ namespace SkiResortMod.Systems
                 m_LunchCands.Add(new LunchCandidate(k.Lodge.Index, k.DistM, seats, others, ours, ReservedAt(k.Lodge, now)));
                 m_LunchCandLodges.Add(k.Lodge);
             }
-            int pick = SkiLunchRules.PickLodge(m_LunchCands, party);
+            // r12: a draw weighted by free seats among the lodges in reach (a big lodge next to a nearer small one gets its share)
+            int pick = SkiLunchRules.PickLodgeBySeats(m_LunchCands, party, SkiLunchRules.PickDraw(key, version, day));
             if (pick < 0)
             {
                 m_LunchSkipNoSeat++;
@@ -1300,6 +1301,7 @@ namespace SkiResortMod.Systems
                 lodges.Add(l);
             var stations = new Dictionary<Entity, int>();
             var nearestOf = new Dictionary<Entity, int>();   // r12: stations where this lodge is the nearest link (PickLodge's first choice)
+            var inReachOf = new Dictionary<Entity, int>();   // r12: stations where this lodge is in reach (PickLodgeBySeats)
             foreach (KeyValuePair<Entity, List<LunchLinkTo>> kv in m_LunchLinks)
             {
                 Entity best = Entity.Null;
@@ -1315,6 +1317,9 @@ namespace SkiResortMod.Systems
                 }
                 if (best != Entity.Null)
                     nearestOf[best] = (nearestOf.TryGetValue(best, out int b) ? b : 0) + 1;
+                foreach (LunchLinkTo k in kv.Value)   // r12: in reach of this station (PickLodgeBySeats, seats aside)
+                    if (k.DistM <= bestM + SkiLunchRules.ReachExtraM)
+                        inReachOf[k.Lodge] = (inReachOf.TryGetValue(k.Lodge, out int ir) ? ir : 0) + 1;
             }
             var present = new Dictionary<Entity, int>();
             int due = 0, pending = 0;
@@ -1351,6 +1356,7 @@ namespace SkiResortMod.Systems
                 sb.Append("{\"lodge\":\"").Append(l.Index).Append(':').Append(l.Version).Append("\",\"linked\":").Append(m_LinkedLodges.Contains(l) ? "true" : "false")
                   .Append(",\"stations\":").Append(stations.TryGetValue(l, out int st) ? st : 0)
                   .Append(",\"nearestOf\":").Append(nearestOf.TryGetValue(l, out int no) ? no : 0)
+                  .Append(",\"inReachOf\":").Append(inReachOf.TryGetValue(l, out int iro) ? iro : 0)
                   .Append(",\"ours\":").Append(AtLunch(l)).Append(",\"present\":").Append(present.TryGetValue(l, out int pr) ? pr : 0)
                   .Append(",\"reserved\":").Append(ReservedAt(l, now))
                   .Append(",\"lunchesToday\":").Append(LunchesToday(l)).Append(",\"seats\":").Append(seats).Append(",\"others\":").Append(others).Append('}');

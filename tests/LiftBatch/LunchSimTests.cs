@@ -8,6 +8,7 @@
 // over 7 linked stations; the real distances were not read). Two rules:
 //   Old   a lunch starts at the first decision point at or after the hungry minute (main e6c34326).
 //   Lead  r12: at the decision point nearest the hungry minute (SkiLunchRules.HungryAt with LeadMinutes of the gap to the next point).
+//   Seats r12: Lead, and the lodge: the nearest on half the draws, else drawn by free seats among the lodges in reach (PickLodgeBySeats).
 // Resorts: "Corwen" = the slot's four loops (one way 1315 m fixed grip, 438 m fixed grip, 1722 m gondola, 1209 m detachable: rides of
 // 2.9 h, 58 min, 1.7 h and 1.3 h); "compact" = three short lifts (300-600 m: rides of 26-40 game minutes; a simulation frame moves a
 // carrier in real time, a game minute is 182 frames, so even a short lift takes half a game hour).
@@ -19,6 +20,9 @@
 // - LT-4 the slot's volume (45 skiers, 400 days): the proposed slot checks (peak 11:45-13:15, mean start 11:50-12:50, every nearest
 //        lodge a lunch) pass on 90 % of the days under Lead and tell the rules apart; the old wording "every linked lodge present at
 //        12:30" fails under either rule (a lodge that is never the nearest gets only the overflow: design 4.2 "spread by geography").
+// - LT-5 the seat-weighted pick (Seats vs Lead): every lodge in reach of a station has a lunch on 90 % of the days at 45 skiers; the
+//        Grand (no station's nearest) takes a real share; the walk grows by at most 50 m a lunch; the timing checks still pass; a
+//        resort with one lodge per station picks exactly as Lead.
 // LIFTBATCH_ONLY=lunchsim prints the table (LUNCHSIM lines) and runs only these checks.
 
 using System;
@@ -37,6 +41,7 @@ namespace LiftBatch
         {
             Old,
             Lead,
+            Seats,
         }
 
         private struct Lift
@@ -84,6 +89,7 @@ namespace LiftBatch
         {
             public int Riders, Takers, Lunched, Early, First = int.MaxValue, Last = int.MinValue, PeakMinute = -1, PeakCount;
             public long SumStart, SumHungry, SumDelta;
+            public double SumWalk;
             public readonly int[] PresentAt1230 = new int[8], LunchesAt = new int[8];
         }
 
@@ -91,7 +97,9 @@ namespace LiftBatch
         {
             public int Days, Riders, Takers, Lunched, Early, First = int.MaxValue, Last = int.MinValue, PeakIn12To13;
             public int SlotPeak, SlotMean, SlotLodges, SlotAll;   // the proposed slot checks (SlotCheck), days that pass each and all
+            public int SlotReach, SlotAllReach;   // r12: every lodge in reach of a station has a lunch; with peak and mean
             public long SumStart, SumHungry, SumDelta;
+            public double SumWalk;
             public readonly List<int> Peaks = new List<int>();
             public readonly int[] PresentDays = new int[8];
             public readonly long[] Lunches = new long[8];
@@ -102,6 +110,8 @@ namespace LiftBatch
             public double MeanHungry => Lunched > 0 ? (double)SumHungry / Lunched : 0.0;
             public double MeanDelta => Lunched > 0 ? (double)SumDelta / Lunched : 0.0;
             public double PeakShare => Days > 0 ? (double)PeakIn12To13 / Days : 0.0;
+            public double MeanWalk => Lunched > 0 ? SumWalk / Lunched : 0.0;
+            public double LunchShare(int lodge) => Lunched > 0 ? (double)Lunches[lodge] / Lunched : 0.0;
 
             public int MedianPeak()
             {
@@ -120,16 +130,21 @@ namespace LiftBatch
             Agg cOld = Many(corwen, 400, 60, Rule.Old), cLead = Many(corwen, 400, 60, Rule.Lead);
             Agg kOld = Many(compact, 400, 60, Rule.Old), kLead = Many(compact, 400, 60, Rule.Lead);
             Agg sOld = Many(corwen, 45, 400, Rule.Old), sLead = Many(corwen, 45, 400, Rule.Lead);
+            Agg cSeats = Many(corwen, 400, 60, Rule.Seats), kSeats = Many(compact, 400, 60, Rule.Seats), sSeats = Many(corwen, 45, 400, Rule.Seats);
             Line(corwen, 400, Rule.Old, cOld);
             Line(corwen, 400, Rule.Lead, cLead);
             Line(compact, 400, Rule.Old, kOld);
             Line(compact, 400, Rule.Lead, kLead);
             Line(corwen, 45, Rule.Old, sOld);
             Line(corwen, 45, Rule.Lead, sLead);
+            Line(corwen, 400, Rule.Seats, cSeats);
+            Line(compact, 400, Rule.Seats, kSeats);
+            Line(corwen, 45, Rule.Seats, sSeats);
             Lt1Diagnosis(cOld, kOld);
             Lt2Fix(cOld, cLead);
             Lt3Compact(kOld, kLead);
             Lt4SlotVolume(corwen, sOld, sLead);
+            Lt5Seats(corwen, cLead, cSeats, kLead, kSeats, sLead, sSeats);
             s_Check = null;
         }
 
@@ -218,6 +233,7 @@ namespace LiftBatch
                 agg.SumStart += d.SumStart;
                 agg.SumHungry += d.SumHungry;
                 agg.SumDelta += d.SumDelta;
+                agg.SumWalk += d.SumWalk;
                 if (d.Lunched > 0)
                 {
                     agg.First = Math.Min(agg.First, d.First);
@@ -246,6 +262,11 @@ namespace LiftBatch
                 agg.SlotMean += mean ? 1 : 0;
                 agg.SlotLodges += lodges ? 1 : 0;
                 agg.SlotAll += peak && mean && lodges ? 1 : 0;
+                bool reach = true;
+                foreach (int l in ReachLodges(resort))
+                    reach &= d.LunchesAt[l] > 0;
+                agg.SlotReach += reach ? 1 : 0;
+                agg.SlotAllReach += peak && mean && reach ? 1 : 0;
             }
             return agg;
         }
@@ -271,6 +292,22 @@ namespace LiftBatch
                     }
                 if (best >= 0 && !set.Contains(best))
                     set.Add(best);
+            }
+            return set;
+        }
+
+        /// <summary>r12: the lodges in reach of at least one station (within ReachExtraM of the station's nearest link; seats aside).</summary>
+        private static List<int> ReachLodges(Resort resort)
+        {
+            var set = new List<int>();
+            foreach (List<(int lodge, float dist)> links in resort.Links)
+            {
+                float bd = float.MaxValue;
+                foreach ((int _, float dist) in links)
+                    bd = Math.Min(bd, dist);
+                foreach ((int lodge, float dist) in links)
+                    if (dist <= bd + SkiLunchRules.ReachExtraM && !set.Contains(lodge))
+                        set.Add(lodge);
             }
             return set;
         }
@@ -320,7 +357,7 @@ namespace LiftBatch
                 int i = p.Rider;
                 if (!taker[i] || lunched[i])
                     continue;
-                int lead = rule == Rule.Lead ? SkiLunchRules.LeadMinutes(p.GapFrames) : 0;
+                int lead = rule != Rule.Old ? SkiLunchRules.LeadMinutes(p.GapFrames) : 0;
                 if (!SkiLunchRules.HungryAt(p.Minute, hungry[i], lead))
                     continue;
                 List<(int lodge, float dist)> links = resort.Links[p.Station];
@@ -336,7 +373,9 @@ namespace LiftBatch
                     Lodge lo = resort.Lodges[lodge];
                     cands.Add(new LunchCandidate(lodge, dist, lo.Seats, lo.Others, ours, 0));
                 }
-                int pick = SkiLunchRules.PickLodge(cands, 1);
+                int pick = rule == Rule.Seats
+                    ? SkiLunchRules.PickLodgeBySeats(cands, 1, SkiLunchRules.PickDraw(baseIndex + i, 1, DayKey))
+                    : SkiLunchRules.PickLodge(cands, 1);
                 if (pick < 0)
                     continue;
                 int at = cands[pick].Key, end = p.Minute + stay[i];
@@ -344,6 +383,7 @@ namespace LiftBatch
                 lunches.Add((at, p.Minute, end));
                 d.Lunched++;
                 d.LunchesAt[at]++;
+                d.SumWalk += cands[pick].DistM;
                 d.SumStart += p.Minute;
                 d.SumHungry += hungry[i];
                 d.SumDelta += p.Minute - hungry[i];
@@ -415,6 +455,28 @@ namespace LiftBatch
                     $"45 skiers, Lead: the old wording (all {corwen.Lodges.Length} lodges present at 12:30) fails on some days (Grand present {everyLodge:P0})");
         }
 
+        /// <summary>r12, the seat-weighted pick: every lodge in reach gets lunches, the Grand (300 seats, never the nearest) takes a real
+        /// share, the walk grows a little, the timing holds; one lodge per station = Lead exactly.</summary>
+        private static void Lt5Seats(Resort corwen, Agg cLead, Agg cSeats, Agg kLead, Agg kSeats, Agg sLead, Agg sSeats)
+        {
+            const string W = "lunchsim/LT-5";
+            const int grand = 1;
+            double reach = (double)sSeats.SlotReach / sSeats.Days, reachLead = (double)sLead.SlotReach / sLead.Days;
+            s_Check(reach >= 0.9, W, $"45 skiers, Seats: every lodge in reach of a station has a lunch on {reach:P0} of the days (Lead {reachLead:P0}; need 90 %)");
+            s_Check(cSeats.LunchShare(grand) >= 0.10 && cLead.LunchShare(grand) < 0.02, W,
+                    $"400 skiers: the Grand takes {cSeats.LunchShare(grand):P0} of the lunches (Lead {cLead.LunchShare(grand):P0}; need 10 %)");
+            double walk = cSeats.MeanWalk - cLead.MeanWalk;
+            s_Check(walk >= 0.0 && walk <= 50.0, W, $"400 skiers: the walk to lunch {cLead.MeanWalk:F0} -> {cSeats.MeanWalk:F0} m (need at most +50 m)");
+            double all = (double)sSeats.SlotAllReach / sSeats.Days;
+            s_Check(all >= 0.9, W, $"45 skiers, Seats: peak, mean start and every lodge in reach pass together on {all:P0} of the days (need 90 %)");
+            s_Check(Math.Abs(cSeats.TakeShare - cLead.TakeShare) <= 0.02 && cSeats.PeakShare >= 0.9, W,
+                    $"400 skiers: the timing holds (take share {cSeats.TakeShare:P0} vs {cLead.TakeShare:P0}, peak 12-13 on {cSeats.PeakShare:P0})");
+            bool same = kSeats.Lunched == kLead.Lunched && kSeats.SumStart == kLead.SumStart;
+            for (int l = 0; l < kSeats.Lunches.Length; l++)
+                same &= kSeats.Lunches[l] == kLead.Lunches[l];
+            s_Check(same, W, "compact (one lodge in reach at every station): Seats picks exactly as Lead");
+        }
+
         // ------------------------------------------------------------ the table
 
         private static void Line(Resort resort, int riders, Rule rule, Agg a)
@@ -428,11 +490,12 @@ namespace LiftBatch
                 "(hungry {9}, start - hungry {10:+0.0;-0.0} min, {11:P0} before hungry), peak 12:00-13:00 on {12:P0} of the days " +
                 "(median peak {13}), lodges with a luncher at 12:30 {14:F1} of {15}; per lodge present at 12:30 / lunches a day: {16}; " +
                 "proposed slot checks pass on: peak 11:45-13:15 {17:P0}, mean start 11:50-12:50 {18:P0}, every nearest lodge a lunch {19:P0}, " +
-                "all three {20:P0}",
+                "all three {20:P0}; every lodge in reach a lunch {21:P0}, with peak and mean {22:P0}; walk to lunch {23:F0} m",
                 resort.Name, riders, rule, a.Days, a.TakeShare, (double)a.Lunched / a.Days, Hm(a.First), Hm(a.Last), Hm((int)a.MeanStart),
                 Hm((int)a.MeanHungry), a.MeanDelta, a.Lunched > 0 ? (double)a.Early / a.Lunched : 0.0, a.PeakShare, Hm(a.MedianPeak()),
                 (double)a.LodgesPresentSum / a.Days, resort.Lodges.Length, string.Join(", ", lodges), (double)a.SlotPeak / a.Days,
-                (double)a.SlotMean / a.Days, (double)a.SlotLodges / a.Days, (double)a.SlotAll / a.Days));
+                (double)a.SlotMean / a.Days, (double)a.SlotLodges / a.Days, (double)a.SlotAll / a.Days, (double)a.SlotReach / a.Days,
+                (double)a.SlotAllReach / a.Days, a.MeanWalk));
         }
 
         private static string Hm(int minute) =>
