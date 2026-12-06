@@ -35,6 +35,9 @@ namespace SkiResortMod.Systems
         /// pair spacing (TerrainParkRules.MastSpacingM, 27.5 m) plus 1 m, above MinSpacingM. Owned here, not in TerrainParkRules, so a test host
         /// that compiles this file alone (MigrationBatch) builds; TrailBatch TB-PK12f pins the formula.</summary>
         public const float ParkMastKeepM = 14.75f;
+        /// <summary>A lift station's plan radius plus a margin (UNVERIFIED per lift type): no trail dressing inside it (SkiRunPropSystem.Placer's
+        /// keep-out circles, and the halfpipe's masts and flags: TerrainParkRules.DressBlocked).</summary>
+        public const float StationKeepOutM = 16f;
 
         /// <summary>Bumped when the plan changes for the same input, so standing props re-place once.</summary>
         public const uint PlanVersion = 1;

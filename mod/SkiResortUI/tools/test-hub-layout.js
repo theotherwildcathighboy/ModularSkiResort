@@ -840,6 +840,10 @@ for (const h of [1080, 2160, 720]) T355C.push(
   [`pk-map-${h}`, h, { scenario: "Trail map open, Ash Flat (runs, lifts, problems), terrain parks", view: 1, tab: "runs", whole: 1 }],
   [`pk-why-${h}`, h, { scenario: "Ash Flat, no tool on (runs, lifts, problems), terrain park unserved", view: 1, clickRun: "Trail 2" }],
   [`pk-kept-${h}`, h, { scenario: "Ash Flat, no tool on (runs, lifts, problems), terrain park off, kept", view: 1, clickRun: "Trail 2" }],
+  // fix check: the legend's paired text rows and the first name disc on its own row, at text scale 1.0 and 1.5
+  [`pk-map-fs15-${h}`, h, { scenario: "Trail map open, Ash Flat (runs, lifts, problems), terrain parks", view: 1, tab: "runs", whole: 1, fs: 1.5 }],
+  [`pk-discs-${h}`, h, { scenario: "Trail map open, crowded summit, Ash Flat (runs, lifts, problems)", view: 1, tab: "runs", whole: 1 }],
+  [`pk-discs-fs15-${h}`, h, { scenario: "Trail map open, crowded summit, Ash Flat (runs, lifts, problems)", view: 1, tab: "runs", whole: 1, fs: 1.5 }],
 );
 // r9/slot3-map item 5: the Today card with the day ledger on and off (ledger rows dash, Lifts and Last ride keep their values).
 S3MAP.push(

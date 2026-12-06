@@ -91,7 +91,7 @@ namespace SkiResortMod.Systems
         private readonly List<float2> m_StationTops = new List<float2>();
         private readonly List<float2> m_ParkMasts = new List<float2>();   // 1.1 T355c: a lit park's halfpipe masts (TerrainParkRules.PipeMastPoints)
         private readonly List<float2> m_StationBottoms = new List<float2>();
-        private const float StationKeepOutM = 16f;   // a lift station's plan radius plus a margin (UNVERIFIED per lift type)
+        private const float StationKeepOutM = TrailPropRules.StationKeepOutM;
 
         /// <summary>Moves whenever any trail's props were created or deleted (TrailRibbonSystem re-reads its keep-clear points then).</summary>
         internal int TrailPropsChanged { get; private set; }
@@ -669,6 +669,30 @@ namespace SkiResortMod.Systems
             m_ChangedThisFrame = true;
         }
 
+        private readonly List<float2> m_ParkStations = new List<float2>();
+        private readonly List<float4> m_ParkLines = new List<float4>();
+        private LiftCensusSystem m_LiftCensus;
+
+        /// <summary>True when the point lies on a trail other than <paramref name="self"/> (Entity.Null: any trail). A bowl (T4) is its coverage
+        /// mask, not the strip around its main fall line (wave-2 merge).</summary>
+        private bool TrailDressBlocked(IReadOnlyList<TrailSystem.Entry> all, Entity self, float2 p)
+        {
+            for (int i = 0; i < all.Count; i++)
+            {
+                if (all[i].Entity == self)
+                    continue;
+                if (all[i].Trail.m_Kind == TrailRules.TrailBowl)
+                {
+                    if (CoverageRules.Hits(m_Trails.InfoOf(all[i].Entity)?.Mask, p))
+                        return true;
+                    continue;
+                }
+                if (TrailRules.Hits(all[i].Shape, p, 0f, out _))
+                    return true;
+            }
+            return false;
+        }
+
         /// <summary>One trail's walk (TrailPropRules) against what stands on it. No Applied op: the trail keeps no saved key, the diff is
         /// the memory (a load re-plans every trail once and keeps every prop that still matches).</summary>
         private void PlanTrail(Entity trail, NativeArray<Entity> members, NativeArray<SkiRunPropMember> tags)
@@ -684,24 +708,25 @@ namespace SkiResortMod.Systems
                 keep[i] = new float3(m_StationTops[i], StationKeepOutM);
             for (int i = 0; i < m_StationBottoms.Count; i++)
                 keep[m_StationTops.Count + i] = new float3(m_StationBottoms[i], StationKeepOutM);
-            Func<float2, bool> blocked = p =>
-            {
-                for (int i = 0; i < all.Count; i++)
-                {
-                    // A bowl (T4) is its coverage mask, not the strip around its main fall line (wave-2 merge).
-                    if (all[i].Trail.m_Kind == TrailRules.TrailBowl)
-                    {
-                        if (CoverageRules.Hits(m_Trails.InfoOf(all[i].Entity)?.Mask, p))
-                            return true;
-                        continue;
-                    }
-                    if (TrailRules.Hits(all[i].Shape, p, 0f, out _))
-                        return true;
-                }
-                return false;
-            };
+            Func<float2, bool> blocked = p => TrailDressBlocked(all, Entity.Null, p);
             // 1.1 T355c (critique v1 M3): a lit park's halfpipe masts replace the wall masts along the pipe (TerrainParkRules.PipeMastPoints)
             TerrainParkRules.PipeMastPoints(shape, m_Trails.FeaturesOf(trail), t.m_Flags, m_ParkMasts);
+            if (m_ParkMasts.Count > 0)
+            {
+                // fix check M3: the pipe masts keep the dressing's clear rules (ParkFeatureSystem drops the same ones), so a dropped pipe
+                // mast leaves the trail's own wall mast its place
+                m_ParkStations.Clear();
+                m_ParkStations.AddRange(m_StationTops);
+                m_ParkStations.AddRange(m_StationBottoms);
+                if (m_LiftCensus == null)
+                    m_LiftCensus = World.GetExistingSystemManaged<LiftCensusSystem>();
+                if (m_LiftCensus == null)
+                    m_ParkLines.Clear();
+                else
+                    m_LiftCensus.CopyLineChords(m_ParkLines);
+                Func<float2, bool> other = p => TrailDressBlocked(all, trail, p);
+                TerrainParkRules.ClearPoints(m_ParkMasts, m_ParkStations, m_ParkLines, other);
+            }
             TrailPropRules.Plan(shape, m_Trails.HeightsAt(shape.Pos), t.m_Kind, t.m_Flags, t.PropGunM, t.PropLightM, TrailDensityPct(), blocked, keep,
                 m_ParkMasts, m_Plan);
             CollectStanding(trail, members, tags);

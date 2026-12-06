@@ -252,8 +252,8 @@ function legendItems({ t, scheme, has, services, picto = [], lotSpaces = 0, stre
   discs?: readonly DiscRow[] }): LegendItem[] {
   const eu = scheme === GRADE_SCHEME.European;
   const out: LegendItem[] = [];
-  const add = (key: string, swatch: JSX.Element, word: string, extra?: number): void => {
-    out.push({ key, chars: word.length, extra, el: (
+  const add = (key: string, swatch: JSX.Element, word: string, extra?: number, br?: boolean): void => {
+    out.push({ key, chars: word.length, extra, br, el: (
       <div key={key} className={styles.mapLegendItem}>
         <div className={styles.mapLegendSwatch}>{swatch}</div>
         <div className={cx(styles.mapLegendText, styles.fitText)}>{word}</div>
@@ -313,7 +313,8 @@ function legendItems({ t, scheme, has, services, picto = [], lotSpaces = 0, stre
   if (lotSpaces > 0) park("pkl", <LocText entry={HUB_FMT.mapServiceParkingLots} args={{ N: numArg(lotSpaces, Unit.Integer) }} />, true);
   if (streetSpaces > 0) park("pks", <LocText entry={HUB_FMT.mapServiceParkingStreet} args={{ N: numArg(streetSpaces, Unit.Integer) }} />, lotSpaces <= 0);
   // r14 (test slot 8): the number discs the map shows in place of a name that did not fit: the disc as a swatch, the trail's name beside it
-  for (const d of discs) add(`dn${d.number}`, <div className={styles.mapDiscHold}><div className={cx(styles.mapDiscSwatch, CHIP_CLASS[d.color])}>{d.number}</div></div>, d.name, 40);
+  // T355c fix check: the first disc starts its own row, so it never joins the last text row ("35 on the street  (4) Steep Gullies")
+  discs.forEach((d, di) => add(`dn${d.number}`, <div className={styles.mapDiscHold}><div className={cx(styles.mapDiscSwatch, CHIP_CLASS[d.color])}>{d.number}</div></div>, d.name, 40, di === 0));
   return out;
 }
 

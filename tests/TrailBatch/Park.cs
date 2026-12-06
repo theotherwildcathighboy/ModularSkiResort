@@ -20,6 +20,11 @@
 // - TB-PK12 M3 the halfpipe masts (f: the keep distance, owned by TrailPropRules, is half the pipe spacing plus 1 m): PipeMastPoints = PipeDress' masts; a lit park trail's wall masts keep ParkMastKeepM off them, so no two
 //          masts stand under MinSpacingM apart, and the rest of the trail keeps its wall masts; guns keep MastClearM off pipe masts
 // - TB-PK13 flags: the pole and its cloth (FlagPole01 + FlagPole01_Clt) at each of the four corners; both names in AllPrefabs
+// - TB-PK14 fix check M3: the pipe's masts and flags keep the dressing's clear rules: none within StationKeepOutM of a station, LineClearM of
+//          a lift line, or on another trail; a flag and its cloth go together; ClearPoints drops the same mast points; a new station changes
+//          the blockers key; the park pass and the Placer both call the rule
+// - TB-PK15 fix check: a dormant layout (Off, or a natural trail) stands nothing, so it bills 0 upkeep and scores size 0; the pass skips a
+//          trail without FlagPark and drops its standing; upkeep and size come from what stands
 
 using System;
 using System.Collections.Generic;
@@ -47,6 +52,8 @@ namespace TrailBatch
             PkRevalidate();
             PkMasts();
             PkFlags();
+            PkClear();
+            PkDormant();
         }
 
         // a straight trail from (0, 0) down +y: the top is the first point
@@ -456,6 +463,72 @@ private static void PkLive()
                 "TB-PK13b", "four poles, each with its cloth at the same place, no masts unlit");
             TerrainParkRules.PipeDress(pose, 120f, false, "FlagPole01", null, d);
             Check(d.Count == 4, "TB-PK13c", "a pole without its cloth loaded stands alone");
+        }
+
+        private static void PkClear()
+        {
+            var pose = new ParkPose { Pos = new float3(0f, 0f, 0f), Axis = new float2(0f, 1f), GradePct = 30f, Rot = quaternion.identity };
+            var d = new List<ParkDress>();
+            TerrainParkRules.PipeDress(pose, 120f, true, "FlagPole01", "FlagPole01_Clt", d);
+            int all = d.Count, mastsAll = d.Count(x => x.Mast);
+            Check(TerrainParkRules.ClearDress(d, null, null, null) == 0 && d.Count == all && mastsAll >= 4, "TB-PK14a", "nothing near: all dressing stands");
+            ParkDress m0 = d.First(x => x.Mast);
+            var st = new List<float2> { m0.Pos + new float2(TrailPropRules.StationKeepOutM - 1f, 0f) };
+            var d1 = new List<ParkDress>(d);
+            int n1 = TerrainParkRules.ClearDress(d1, st, null, null);
+            Check(n1 >= 1 && d1.All(x => math.distance(x.Pos, st[0]) >= TrailPropRules.StationKeepOutM), "TB-PK14b",
+                $"a station {TrailPropRules.StationKeepOutM - 1f} m from a mast: dropped {n1}, none left inside the keep-out");
+            var line = new List<float4> { new float4(m0.Pos.x - 100f, m0.Pos.y + TerrainParkRules.LineClearM - 1f, m0.Pos.x + 100f, m0.Pos.y + TerrainParkRules.LineClearM - 1f) };
+            var d2 = new List<ParkDress>(d);
+            int n2 = TerrainParkRules.ClearDress(d2, null, line, null);
+            Check(n2 >= 1 && !d2.Any(x => math.distance(x.Pos, m0.Pos) < 0.01f && x.Mast), "TB-PK14c", $"a lift line {TerrainParkRules.LineClearM - 1f} m from a mast: dropped {n2}");
+            ParkDress f0 = d.First(x => x.Prefab == "FlagPole01");
+            Func<float2, bool> other = q => math.distance(q, f0.Pos) < 0.5f;
+            var d3 = new List<ParkDress>(d);
+            int n3 = TerrainParkRules.ClearDress(d3, null, null, other);
+            Check(n3 == 2 && !d3.Any(x => math.distance(x.Pos, f0.Pos) < 0.01f), "TB-PK14d", $"a flag on another trail: pole and cloth go together (dropped {n3}, want 2)");
+            var pts = d.Where(x => x.Mast).Select(x => x.Pos).ToList();
+            TerrainParkRules.ClearPoints(pts, st, line, null);
+            var kept = new List<ParkDress>(d);
+            TerrainParkRules.ClearDress(kept, st, line, null);
+            var keptMasts = kept.Where(x => x.Mast).Select(x => x.Pos).ToList();
+            Check(pts.Count == keptMasts.Count && pts.Zip(keptMasts, (a, b) => math.distance(a, b) < 1e-4f).All(x => x), "TB-PK14e",
+                $"ClearPoints keeps {pts.Count} mast points, ClearDress {keptMasts.Count} masts: the Placer and the pass must agree");
+            ulong k0 = TerrainParkRules.BlockersKey(7UL, null, null, 3), k1 = TerrainParkRules.BlockersKey(7UL, st, null, 3),
+                k2 = TerrainParkRules.BlockersKey(7UL, null, line, 3), k3 = TerrainParkRules.BlockersKey(7UL, null, null, 4);
+            Check(k0 != k1 && k0 != k2 && k0 != k3 && k0 == TerrainParkRules.BlockersKey(7UL, null, null, 3), "TB-PK14f",
+                "a new station, lift line or trail edit changes the pipe's stand key");
+            string pfs = FindUp("mod/SkiResortMod/Systems/ParkFeatureSystem.cs"), plc = FindUp("mod/SkiResortMod/Systems/SkiRunPropSystem.Placer.cs");
+            string a = pfs == null ? "" : File.ReadAllText(pfs), b = plc == null ? "" : File.ReadAllText(plc);
+            Check(a.Contains("TerrainParkRules.ClearDress(m_Dress,") && a.Contains("TerrainParkRules.BlockersKey(key,") &&
+                  b.Contains("TerrainParkRules.ClearPoints(m_ParkMasts,") && b.Contains("StationKeepOutM = TrailPropRules.StationKeepOutM"), "TB-PK14g",
+                "the park pass clears its dressing and keys the blockers; the Placer clears the same mast points with the same station keep-out");
+        }
+
+        private static void PkDormant()
+        {
+            TrailShape s = PkLine(900f, 40f);
+            float[] arc = TrailRules.Arc(s.Pos);
+            var saved = new List<SkiTrailFeature> { TerrainParkRules.ToSaved(s, arc, PkItem(TerrainParkRules.PickPipe, 300f)) };
+            List<ParkItem> items = TerrainParkRules.Items(s, saved);
+            var ok = items.Select(it => it.Kind == TerrainParkRules.KindPipe).ToList();
+            int on = TrailRules.FlagPark | TrailRules.FlagOpen | TrailRules.FlagSnowmaking | TrailRules.FlagLights;
+            var stood = new List<ParkItem>();
+            TerrainParkRules.StandPlan(on, items, ok, stood, out _, out _);
+            int onSize = TerrainParkRules.SizeOf(stood), onUpkeep = TerrainParkRules.UpkeepOf(stood);
+            Check(stood.Count == items.Count && onSize > 0 && onUpkeep > 0, "TB-PK15a", $"control: On stands {stood.Count}, size {onSize}, upkeep {onUpkeep}");
+            foreach (int dormant in new[] { on & ~TrailRules.FlagPark, (on & ~TrailRules.FlagPark) & ~TrailRules.FlagSnowmaking })
+            {
+                TerrainParkRules.StandPlan(dormant, items, ok, stood, out _, out _);
+                Check(stood.Count == 0 && TerrainParkRules.SizeOf(stood) == 0 && TerrainParkRules.UpkeepOf(stood) == 0, "TB-PK15b",
+                    $"a dormant layout (flags {dormant}) stands {stood.Count}: it must bill 0 and score size 0");
+            }
+            string pfs = FindUp("mod/SkiResortMod/Systems/ParkFeatureSystem.cs");
+            string a = pfs == null ? "" : File.ReadAllText(pfs);
+            Check(a.Contains("if ((flags & TrailRules.FlagPark) == 0 || !EntityManager.HasBuffer<SkiTrailFeature>(e.Entity))") &&
+                  a.Contains("st.Size = TerrainParkRules.SizeOf(stood);") && a.Contains("st.Upkeep = TerrainParkRules.UpkeepOf(stood);") &&
+                  a.Contains("m_Gone.Add(kv.Key);"), "TB-PK15c",
+                "the pass skips a trail without FlagPark, drops its standing (m_Gone), and takes size and upkeep from what stands");
         }
 
         private static string FindUp(string rel)

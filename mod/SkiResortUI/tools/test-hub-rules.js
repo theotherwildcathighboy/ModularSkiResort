@@ -1887,6 +1887,11 @@ function run(srcDir) {
     const grp = TM.legendRows([4, 9, 13], 1.5, undefined, TM.MAP_COL_INNER_REM, [false, true, false]);
     eq("T-park.5 legendRows: Lodges and Lit trails share a row after a swatch item; each group's first starts a row",
       [grp, tmSrc.includes("br: si === 0"), tmSrc.includes(", lotSpaces <= 0);"), /chars: textChars\(/.test(tmSrc)], [[1, 2], true, true, true]);
+    // fix check: a name disc never joins the last text row (by width alone "35 on the street  (4) Steep Gullies" fit one row at 1.0 stacked)
+    const dsc = TM.legendRows([24, 24, 13, 9], 1, [0, 0, 40, 40], undefined, [true, false, true, false]);
+    eq("T-park.6 legendRows: the first name disc starts its own row after the car counts; TrailMap breaks on the first disc only",
+      [dsc, /discs\.forEach\(\(d, di\) => add\([^;]*, 40, di === 0\)\)/.test(tmSrc), /br\?: boolean\): void => \{\s*out\.push\(\{ key, chars: word\.length, extra, br,/.test(tmSrc)],
+      [[2, 2], true, true]);
     // T-num (T355a, contract 87): the trail label with its saved number, and the map as the Plan and the panorama label it
     eq("T-num.1 trailLabel: number before the name; none, zero or no name gives the name alone",
       [TM.trailLabel(12, "Falcon Plunge"), TM.trailLabel(0, "Falcon Plunge"), TM.trailLabel(-3, "Falcon Plunge"), TM.trailLabel(7, ""), TM.trailLabel(undefined, "Ridge")],

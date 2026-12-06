@@ -86,6 +86,11 @@ namespace SkiResortMod.Systems
         private readonly List<ParkItem> m_Stood = new List<ParkItem>();
         private readonly List<bool> m_PipeOk = new List<bool>();
         private readonly List<float2> m_Anchors = new List<float2>();
+        // fix check M3: what the pipe dressing keeps clear of, read once per pass (ReadBlockers)
+        private readonly List<float2> m_BlockTops = new List<float2>(), m_BlockBottoms = new List<float2>(), m_BlockStations = new List<float2>();
+        private readonly List<float4> m_BlockLines = new List<float4>();
+        private bool m_BlockersRead;
+        private LiftCensusSystem m_LiftCensus;
         private int m_Frame;
         private readonly Stopwatch m_Clock = new Stopwatch();
         private double m_NextHeightS;
@@ -212,6 +217,43 @@ namespace SkiResortMod.Systems
             }
         }
 
+        /// <summary>Fix check M3: the lift stations and line chords, read once per pass.</summary>
+        private void ReadBlockers()
+        {
+            if (m_BlockersRead)
+                return;
+            m_BlockersRead = true;
+            m_Trails.LiftStations(m_BlockTops, m_BlockBottoms);
+            m_BlockStations.Clear();
+            m_BlockStations.AddRange(m_BlockTops);
+            m_BlockStations.AddRange(m_BlockBottoms);
+            if (m_LiftCensus == null)
+                m_LiftCensus = World.GetExistingSystemManaged<LiftCensusSystem>();
+            if (m_LiftCensus == null)
+                m_BlockLines.Clear();
+            else
+                m_LiftCensus.CopyLineChords(m_BlockLines);
+        }
+
+        /// <summary>True when the point lies on a trail other than <paramref name="self"/> (SkiRunPropSystem.Placer's rule: a bowl is its mask).</summary>
+        private bool OnOtherTrail(IReadOnlyList<TrailSystem.Entry> all, Entity self, float2 p)
+        {
+            for (int i = 0; i < all.Count; i++)
+            {
+                if (all[i].Entity == self)
+                    continue;
+                if (all[i].Trail.m_Kind == TrailRules.TrailBowl)
+                {
+                    if (CoverageRules.Hits(m_Trails.InfoOf(all[i].Entity)?.Mask, p))
+                        return true;
+                    continue;
+                }
+                if (TrailRules.Hits(all[i].Shape, p, 0f, out _))
+                    return true;
+            }
+            return false;
+        }
+
         /// <summary>A trail's flags read live (the cache keeps its last edit's: critique v1 H1; TrailSignSystem.Closures' FlagsOf).</summary>
         private int FlagsOf(TrailSystem.Entry e) =>
             EntityManager.TryGetComponent(e.Entity, out SkiTrail t) ? t.m_Flags : e.Trail.m_Flags;
@@ -222,6 +264,7 @@ namespace SkiResortMod.Systems
             m_Seen.Clear();
             Func<float2, float> height = null;
             int parks = 0, features = 0, props = 0;
+            m_BlockersRead = false;
             for (int i = 0; i < trails.Count; i++)
             {
                 TrailSystem.Entry e = trails[i];
@@ -238,6 +281,12 @@ namespace SkiResortMod.Systems
                 foreach (ParkItem it in items)
                     m_PipeOk.Add(it.Kind == TerrainParkRules.KindPipe && PipeSnowOk(e.Entity, it));
                 ulong key = TerrainParkRules.StandKey(flags, e.Shape, saved, items, m_PipeOk, lit, m_PrefabByName.Count);
+                if (m_PipeOk.Contains(true))
+                {
+                    // fix check M3: a lift or a trail built next to the pipe later re-stands its masts and flags
+                    ReadBlockers();
+                    key = TerrainParkRules.BlockersKey(key, m_BlockStations, m_BlockLines, m_Trails.Version);
+                }
                 m_Standing.TryGetValue(e.Entity, out Standing st);
                 bool drift = false;
                 if (st != null && st.Key == key && heights)
@@ -287,7 +336,7 @@ namespace SkiResortMod.Systems
             float[] arc = TrailRules.Arc(e.Shape.Pos);
             TerrainParkRules.StandPlan(flags, items, m_PipeOk, m_Stood, out int waiting, out int unknown);
             var stood = new List<ParkItem>(m_Stood.Count);
-            int skipped = 0, masts = 0, flagsStood = 0;
+            int skipped = 0, masts = 0, flagsStood = 0, dressBlocked = 0;
             foreach (ParkItem it in m_Stood)
             {
                 ParkSpec spec = TerrainParkRules.SpecOf(it.Kind, it.Size);
@@ -307,6 +356,12 @@ namespace SkiResortMod.Systems
                 if (it.Kind != TerrainParkRules.KindPipe)
                     continue;
                 TerrainParkRules.PipeDress(pose, spec.LengthM, lit, m_Flag, m_FlagCloth, m_Dress);
+                // fix check M3: the masts and flags keep the trail dressing's clear rules (stations, lift lines, other trails); the Placer drops
+                // the same pipe mast points, so its own wall mast stands there instead
+                ReadBlockers();
+                Entity self = e.Entity;
+                IReadOnlyList<TrailSystem.Entry> all = m_Trails.Trails();
+                dressBlocked += TerrainParkRules.ClearDress(m_Dress, m_BlockStations, m_BlockLines, q => OnOtherTrail(all, self, q));
                 foreach (ParkDress d in m_Dress)
                 {
                     if (!m_PrefabByName.TryGetValue(d.Prefab, out PrefabInfo di))
@@ -339,7 +394,7 @@ namespace SkiResortMod.Systems
             Stands++;
             Mod.Log.Info($"{Tag} [plan] {TrailSystem.Id(e.Entity)}: {stood.Count} of {items.Count} feature(s) stand (size {"-SML"[st.Size]}, upkeep " +
                          $"{st.Upkeep} a month), {st.Props.Count} prop(s) incl. {masts} mast(s) and {flagsStood} flag part(s); {waiting} wait for the season " +
-                         $"(open, or the halfpipe's guns and {TerrainParkRules.PipeSnowM:F1} m of snow), {skipped} without loaded art, {unknown} unknown kind(s)" +
+                         $"(open, or the halfpipe's guns and {TerrainParkRules.PipeSnowM:F1} m of snow), {skipped} without loaded art, {dressBlocked} dressing part(s) kept clear of lifts and other trails, {unknown} unknown kind(s)" +
                          $"{(drift ? "; the terrain moved" : "")}");
 
             void Anchor(float2 xz, Func<float2, float> h)

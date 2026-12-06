@@ -824,6 +824,61 @@ namespace SkiResortMod.Systems
             }
         }
 
+        /// <summary>Fix check M3: the halfpipe's masts and flags keep the trail dressing's clear rules. Blocked: within
+        /// TrailPropRules.StationKeepOutM of a lift station, within LineClearM of a lift line chord (the features' own line rule: a mast is as
+        /// tall as a lift's span is low), or on another trail (<paramref name="otherTrail"/>, the Placer's rule; the pipe's own trail is not
+        /// "other": the masts stand on its decks).</summary>
+        public static bool DressBlocked(float2 p, IList<float2> stations, IList<float4> lines, Func<float2, bool> otherTrail)
+        {
+            if (stations != null)
+                for (int i = 0; i < stations.Count; i++)
+                    if (math.distancesq(p, stations[i]) < TrailPropRules.StationKeepOutM * TrailPropRules.StationKeepOutM)
+                        return true;
+            if (lines != null)
+                for (int i = 0; i < lines.Count; i++)
+                    if (PointToSegment(p, lines[i].xy, lines[i].zw) < LineClearM)
+                        return true;
+            return otherTrail != null && otherTrail(p);
+        }
+
+        /// <summary>Drops the blocked dressing (DressBlocked; a flag and its cloth share a point, so they go together). Returns the count dropped.</summary>
+        public static int ClearDress(List<ParkDress> dress, IList<float2> stations, IList<float4> lines, Func<float2, bool> otherTrail) =>
+            dress == null ? 0 : dress.RemoveAll(d => DressBlocked(d.Pos, stations, lines, otherTrail));
+
+        /// <summary>The same rule on bare points (the pipe mast points the trail's own mast walk keeps off).</summary>
+        public static int ClearPoints(List<float2> pts, IList<float2> stations, IList<float4> lines, Func<float2, bool> otherTrail) =>
+            pts == null ? 0 : pts.RemoveAll(q => DressBlocked(q, stations, lines, otherTrail));
+
+        /// <summary>What the dressing's clear rules read (stations, lift line chords, the trail set's version), folded into a pipe trail's
+        /// stand key, so a lift or a trail built later next to the pipe re-stands its dressing.</summary>
+        public static ulong BlockersKey(ulong key, IList<float2> stations, IList<float4> lines, int trailsVersion)
+        {
+            ulong h = key;
+            void U(uint v)
+            {
+                h ^= v;
+                h *= 1099511628211UL;
+            }
+            U((uint)trailsVersion);
+            int n = stations?.Count ?? 0;
+            U((uint)n);
+            for (int i = 0; i < n; i++)
+            {
+                U((uint)TrailRules.ToCm(stations[i].x));
+                U((uint)TrailRules.ToCm(stations[i].y));
+            }
+            int m = lines?.Count ?? 0;
+            U((uint)m);
+            for (int i = 0; i < m; i++)
+            {
+                U((uint)TrailRules.ToCm(lines[i].x));
+                U((uint)TrailRules.ToCm(lines[i].y));
+                U((uint)TrailRules.ToCm(lines[i].z));
+                U((uint)TrailRules.ToCm(lines[i].w));
+            }
+            return h;
+        }
+
         /// <summary>The park size of a set of features (the largest SizeClass, 0 for none or unknown kinds).</summary>
         public static int SizeOf(IList<ParkItem> items)
         {
