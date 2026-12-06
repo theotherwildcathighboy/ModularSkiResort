@@ -10,46 +10,53 @@ sections 2.2 (placement, pitch, skirt), 2.5 (features, sizes, caps) and the A1 r
         [--manifest <file>]
 
 THE SET (Blender meters: x lateral, z up. Every prefab's +Z (Blender -Y) points UPHILL, the T7 / T324 sign rule)
-    SkiParkKickerS / M / L   Snow jumps as one shaped snow piece: a circular takeoff, a short steep drop behind the lip, a flat
-        table, a rounded knuckle, a straight landing and a bottom transition. 18 x 6 / 30 x 8 / 45 x 10 m, lips 1.0 / 1.8 /
-        2.8 m. Shoveled side walls at 55 degrees with a rounded top edge, a blue dye line across the lip and the knuckle, two
-        orange lip stakes (recolor slot 2).
-    SkiParkRailFlat   Flat-down rail (10 x 3 m, rail top 0.80 m): a snow on-ramp, a 100 mm round rail on three legs (slot 1
-        paint with a bare grind strip on top), a low snow pad under the rail that runs out to grade.
-    SkiParkRailKink   Down-flat-down rail (12 x 3 m, rail start 0.90 m), the same parts, four legs.
-    SkiParkBox / SkiParkBoxWide   Flat box 1.0 / 2.0 m wide, 5.6 m long, 0.60 / 0.50 m high: black plastic top, steel top rails
-        and uprights (slot 1), side panels in a color row (slot 2), a snow on-ramp flush with the top, a low pad. 8 x 3 / 8 x 4 m.
-    SkiParkPipe   Halfpipe, 22 ft (6.7 m) walls: two shaped snow walls with a 5.4 m transition and 1.3 m of vert, a 0.8 m deck with
-        a blue dye line on each lip, outer berms at 60 degrees. No floor: the pipe floor is the trail's own snow (a floor mesh at
-        grade would z-fight the terrain, and the 1.0 m fit tolerance would push terrain through it). The walls taper in at both
-        ends. 120 m long, 26.5 m over the berm toes (17.4 m lip to lip).
-    SkiParkGateS / M / L   Entrance gate: two log posts, a log beam, an orange oval plate with the size letter (both faces), a
-        charcoal rules board on the right post. The T324 gantry timber and charcoal (one family with the junction signs).
+    SkiParkKickerS / M / L   Snow jumps as one shaped snow piece: a circular takeoff with a rounded crest, a short drop behind
+        the lip, a flat table, a rounded knuckle, a landing that fans out 14 % and a bottom transition. 18 / 30 / 45 m long,
+        lips 1.0 / 1.8 / 2.8 m. Each section: a riding top, a rolled shoulder, a 40 deg cat-pushed wall and a toe apron that
+        feathers out to grade; both ends round in plan. The width is the true footprint (the manifest), not a fixed lane. A
+        blue dye line across the lip and the knuckle, two orange lip stakes leaning out (recolor slot 2).
+    SkiParkRailFlat   Flat-down rail (10 m, rail top 0.80 m): a snow on-ramp, a 100 mm round rail on a box-section spine with
+        a gusset at the kink, three legs (slot 1 paint with a bare grind strip on top), a low rounded snow pad under it.
+    SkiParkRailKink   Down-flat-down rail (12 m, rail start 0.90 m), the same parts, two gussets, four legs.
+    SkiParkBox / SkiParkBoxWide   Flat box 1.0 / 2.0 m wide, 5.6 m long, 0.60 / 0.50 m high: a worn gray-blue plastic top in
+        three sheets framed by galvanized coping, slot 1 uprights, side panels in a color row (slot 2), a snow on-ramp flush
+        with the top, a low rounded pad.
+    SkiParkPipe   Halfpipe, 22 ft (6.7 m) walls on a 6.0 m flat: a 6.4 m transition and 0.3 m of vert (18.8 m lip to lip, the
+        superpipe proportion), a 1.5 m deck with a blue dye line on each lip, a rolled shoulder, outer berms at 50 degrees and
+        a toe apron. No floor: the pipe floor is the trail's own snow (a floor mesh at grade would z-fight the terrain, and the
+        1.0 m fit tolerance would push terrain through it). The walls lose height over 15 m at each end and the hips round in
+        plan; the berm toe line stays straight. 120 m long.
+    SkiParkGateS / M / L   Entrance gate: two log posts, a log beam, an orange 16-sided oval plate with the size letter (both
+        faces), a charcoal rules board on the right post. The T324 gantry timber and charcoal (one family with the junction
+        signs).
 
 PLACEMENT MODEL (the code contract in every manifest, game frame = (-x, z, -y) of Blender)
     Features: origin = the takeoff start on the feature lane (spine, lateral 0), at grade. The feature runs DOWNHILL from the
-    origin: footprint prefab z in [-L, 0], x in [-W/2, W/2]. The code turns prefab +Z uphill (as the signs) and pitches the
+    origin: footprint prefab z in [-L, 0], x in [-W/2, W/2] with W the true width at grade (manifest footprint_m; the
+    T355c rule: minimum trail width = W + 2 x 1.5 m; minimum spine grade per feature in grade_pct). The code turns prefab +Z uphill (as the signs) and pitches the
     prop to the least-squares line of 5 terrain samples along the footprint (design 2.2). Every snow-built edge at grade
     carries a skirt 0.5 m down and 0.4 m out (the pipe 1.5 m down) to hide the terrain residue. The gate: origin = grade at the
     gate center, readable side (plate, board) = prefab +Z, uphill; posts sink 0.75 m (the gantry rule).
 
-TEXTURES (two shared park sheets + the gates' own sets; the family-folder rule: owner and sharers under one letter folder)
-    snow sheet 1024 (owner SkiParkKickerSA; sharers KickerM, KickerL, Pipe): a PERIODIC snow swatch (5.12 x 3.60 m at 100 px/m,
-    laid out twice in each axis), the blue dye band (periodic along), the stake strip. Every snow face maps by its world
+TEXTURES (three shared sets; the family-folder rule: owner and sharers under one letter folder)
+    snow sheet 1024 (owner SkiParkKickerSA; sharers KickerM, KickerL, Pipe): a PERIODIC snow swatch (5.12 x 4.48 m at 100 px/m,
+    laid out twice in each axis) with groomer corduroy at a 7 cm pitch along u (the fall line), the blue dye band (periodic
+    along), the stake strip, the pipe's softer dye strip. Every snow face maps by its world
     parameter modulo the period into the doubled swatch, so neighboring faces continue the texture without a seam and a 45 m
     kicker gets 100 px/m with no unique texels (the vanilla overlap practice). Face extents stay under one period (the
     builders split faces to hold it).
     hardware sheet 1024 (owner SkiParkRailFlatA; sharers RailKink, Box, BoxWide): the same snow swatch at a 2.56 m period, the
-    rail tube strip (slot 1 paint, bare grind strip on top), slot 1 paint, galvanized steel, the plastic top, the slot 2 side
-    panel with slot 1 uprights.
-    gates: one 512 set each (the letter differs), the T7 / T324 island packer.
+    rail tube strip (slot 1 paint, bare grind strip on top), slot 1 paint, scuffed galvanized steel, the plastic top with
+    two cross seams, the slot 2 side panel with slot 1 uprights.
+    gate set 1024 (owner SkiParkGateSA; sharers GateM, GateL): the T7 / T324 island packer. Every gate packs the S, M and L
+    plate faces into their own cells (identical UVs in all three) and keeps only its own letter's faces.
 
 COLOR (ControlMask R = slot 1 structural dark paint, G = slot 2 safety orange: PIPELINE 0)
     slot 1: rails, legs, box frame (default the T7 SLOT1 charcoal). slot 2: lip stakes, gate plate (default park orange = the
     T7 NA pole orange, the same orange the design gives the park's edge poles), box side panels (color rows by seed: Orange,
     Blue, Green, Red, the hub tokens). Snow, dye, plastic, bare steel, timber: painted, never tinted.
 
-One LOD on purpose: 120 - 1,460 tris on props that vanilla would ship without a chain (91-98 % of vanilla props).
+One LOD on purpose: a few hundred to 2,000 tris on props that vanilla would ship without a chain (91-98 % of vanilla props).
 Deterministic: explicit vertices, fixed UV layouts, numpy maps from fixed seeds. No top-level side effects.
 """
 
@@ -80,8 +87,12 @@ SEED = 20261206
 SNOW_PPM = 100.0
 SKIRT_OUT, SKIRT_DOWN = 0.40, 0.50
 PIPE_SKIRT_OUT, PIPE_SKIRT_DOWN = 0.60, 1.50
-SIDE_DEG = 55.0                     # shoveled snow walls
+SIDE_DEG = 40.0                     # cat-pushed snow walls (pushed snow does not hold steeper over meters)
+SHOULDER = (0.35, 0.18)             # the rolled shoulder at the top of a wall (out, down) m, scaled down on low bodies
+APRON_H = 0.12                      # the toe apron starts this high at the wall foot and feathers out to grade (< 10 deg)
+END_ROUND = 0.6                     # plan corners: the top half-width at each end, as a share of the full width
 SHADE_DEG = 50.0                    # tube facets (45) and rounded snow edges smooth; lips, box edges, berm tops sharp
+WALL_CLEAR_M = 1.5                  # design 2.2: a feature stands with 1.5 m to each trail wall
 
 # --------------------------------------------------------------------------------------
 # Palette (sRGB, metal, smoothness)
@@ -89,12 +100,14 @@ SHADE_DEG = 50.0                    # tube facets (45) and rounded snow edges sm
 
 SNOW_RGB = (0.86, 0.88, 0.92)       # groomed snow under the preview sun: a hair under the vanilla snow overlay (cs2_weather)
 SNOW_SMOOTH = 0.30
+CORD_PITCH, CORD_AMP = 0.07, 0.003  # groomer corduroy: ridge pitch and half-height (m), ridges along the fall line
 DYE_RGB = (0.13, 0.33, 0.84)        # park dye blue (sprayed, mixed into the snow)
 PARK_ORANGE = TS.NA_POLE_ROW[1]     # (1.00, 0.42, 0.15): stakes, gate plate, the park's edge poles (design 2.2)
 GALV, CHARCOAL, SHEETING, TINT_BASE, REFLECT = TS.GALV, TS.CHARCOAL, TS.SHEETING, TS.TINT_BASE, TS.REFLECT
 PAINT_BASE = ((cs2_asset.RECOLOR_ALBEDO,) * 3, 0.0, 0.40)    # under slot 1: the picker tint multiplies
 GRIND = ((0.66, 0.67, 0.68), 1.0, 0.62)                      # bare steel where boards and skis slide
-PLASTIC_TOP = ((0.085, 0.088, 0.095), 0.0, 0.46)             # black UHMW box top
+PLASTIC_TOP = ((0.17, 0.19, 0.22), 0.0, 0.42)               # dark blue-gray HDPE box top (worn, not new black)
+STRAP = ((0.45, 0.45, 0.46), 0.6, 0.35)                      # dull galvanized strap: reads as steel against any sky
 INK = (0.04, 0.04, 0.045)
 SLOT1_DEFAULT = TS.SLOT1_DEFAULT
 HUB = TS.HUB_SRGB
@@ -106,41 +119,52 @@ ORANGE_ROWS = (("ParkOrange", PARK_ORANGE),)
 # --------------------------------------------------------------------------------------
 
 KICKERS = {
-    "S": dict(L=18.0, W=6.0, H=1.0, theta=27.0, drop=0.20, table=3.5, rk=3.0, rt=6.0, cap=300),
-    "M": dict(L=30.0, W=8.0, H=1.8, theta=30.0, drop=0.35, table=7.0, rk=4.5, rt=9.0, cap=400),
-    "L": dict(L=45.0, W=10.0, H=2.8, theta=33.0, drop=0.50, table=11.0, rk=6.0, rt=12.0, cap=500),
+    # L, lip H, takeoff angle, the lip's back drop, table, knuckle / bottom radii; wt = riding half-width at the takeoff
+    # (the landing fans out 14 % wider), apron = the toe apron, tk = takeoff rows, grade = the minimum trail grade (%)
+    "S": dict(L=18.0, H=1.0, theta=27.0, drop=0.20, table=3.5, rk=3.0, rt=6.0, wt=1.5, apron=1.0, tk=3, grade=8, cap=300),
+    "M": dict(L=30.0, H=1.8, theta=30.0, drop=0.35, table=7.0, rk=4.5, rt=9.0, wt=2.0, apron=1.2, tk=5, grade=14, cap=420),
+    "L": dict(L=45.0, H=2.8, theta=33.0, drop=0.50, table=11.0, rk=6.0, rt=12.0, wt=2.6, apron=1.5, tk=6, grade=20, cap=500),
 }
-DYE_W = 0.40                        # dye band along the travel (lip, knuckle)
-STAKE = dict(a=0.07, up=1.25, sink=0.20, back=0.25, inset=0.20)
+LAND_FAN = 0.14                     # the landing is 14 % wider than the takeoff
+LIP_ROUND = 0.15                    # the lip edge: a chamfer this far each side of the crest (not knife-edged)
+LIP_BACK_DEG = 22.0                 # the lip's back side
+DYE_W = 0.40                        # dye band along the travel (knuckle); the lip band runs 0.28 m up to the crest + the round
+STAKE = dict(a=0.07, up=1.0, sink=0.20, back=0.25, inset=0.20, lean_deg=6.0)
+GRADE_MAX = 45                      # design 2.2: 8 - 45 % spine grade; the minimum is per size
 
 RAILS = {
     # snow: ramp top (y, z), pad height, rail polyline (y, z of the rail top), legs y, total L
-    "Flat": dict(L=10.0, W=3.0, ramp=(2.4, 0.55), pad=0.20, rail=((2.2, 0.80), (5.6, 0.80), (8.0, 0.32)),
+    "Flat": dict(L=10.0, ramp=(2.4, 0.55), pad=0.20, rail=((2.2, 0.80), (5.6, 0.80), (8.0, 0.32)),
                  legs=(2.6, 5.6, 7.8), cap=220),
-    "Kink": dict(L=12.0, W=3.0, ramp=(2.6, 0.65), pad=0.20, rail=((2.4, 0.90), (4.4, 0.55), (7.4, 0.55), (9.8, 0.30)),
+    "Kink": dict(L=12.0, ramp=(2.6, 0.65), pad=0.20, rail=((2.4, 0.90), (4.4, 0.55), (7.4, 0.55), (9.8, 0.30)),
                  legs=(2.8, 4.4, 7.4, 9.6), cap=260),
 }
 RAIL_R, RAIL_N = 0.05, 8
+SPINE = (0.07, 0.09)                # box-section spine under the tube: width, depth below the tube (m); ~180 mm overall
+GUSSET = (0.25, 0.08)               # kink gusset plate: reach along the spine, drop below it (m)
 LEG_A = 0.07
+PAD_WT, PAD_APRON, PAD_APRON_H = 0.75, 0.6, 0.06       # rail / box snow pads: riding half-width (rails), toe apron
 
 BOXES = {
-    "Box": dict(L=8.0, W=3.0, bw=1.0, bh=0.60, cap=160),
-    "BoxWide": dict(L=8.0, W=4.0, bw=2.0, bh=0.50, cap=160),
+    "Box": dict(L=8.0, bw=1.0, bh=0.60, cap=160),
+    "BoxWide": dict(L=8.0, bw=2.0, bh=0.50, cap=160),
 }
 BOX_Y0, BOX_LEN, BOX_PAD = 1.8, 5.6, 0.12
-BOX_BAND = 0.06                     # steel top rail band on the sides
+BOX_BAND = 0.06                     # galvanized coping: the side band and the top edge strips (an angle profile)
 BOX_UPRIGHTS = (0.03, 1.40, 2.80, 4.20, 5.57)
 
-PIPE = dict(L=120.0, half_flat=2.8, R=5.4, vert=1.3, dye=0.35, deck=0.8, berm_deg=60.0, berm_segs=3, arc_segs=6,
-            row=5.0, cap=2000)
-PIPE_TAPER = ((0.0, 0.05), (5.0, 0.45), (10.0, 0.85), (15.0, 1.0), (105.0, 1.0), (110.0, 0.72), (115.0, 0.38),
+PIPE = dict(L=120.0, half_flat=3.0, R=6.4, vert=0.3, dye=0.35, deck=1.5, bevel=(0.25, 0.15), berm_deg=50.0, berm_segs=2,
+            arc_segs=6, apron_in=1.0, toe_apron=1.0, row=5.0, end_row=3.0, end_round=0.55, cap=2000)
+PIPE_TAPER = ((0.0, 0.05), (6.0, 0.45), (12.0, 0.90), (15.0, 1.0), (105.0, 1.0), (108.0, 0.90), (114.0, 0.45),
               (120.0, 0.05))
+PIPE_GRADE = (25, 40)               # design 2.2: the pipe's spine grade range (%)
 
-GATE = dict(px=1.07, r=0.13, sink=0.75, beam_z=3.10, beam_r=0.12, over=0.25, plate_a=0.40, plate_b=0.28,
-            plate_zc=2.60, plate_t=0.02, plate_n=16, plate_rim=0.025, strap_dx=0.22,
+GATE = dict(px=1.07, r=0.13, sink=0.75, beam_z=3.10, beam_r=0.12, over=0.25, plate_a=0.475, plate_b=0.33,
+            plate_zc=2.59, plate_t=0.02, plate_n=16, plate_rim=0.028, strap_dx=0.26, letter_cap=0.40, stroke_m=0.0045,
             board_w=0.70, board_h=0.90, board_zc=1.55, board_t=0.03, cap=250)
-GATE_TEX = 512
-RULES = ("TERRAIN PARK", "Inspect each feature first", "Know your size and ability", "One rider at a time",
+GATE_TEX = 1024                     # one shared set: the S / M / L plate faces sit in their own cells
+GATE_OWNER = "SkiParkGateS"
+RULES = ("TERRAIN PARK", "Inspect each feature first", "Know your limits", "One rider at a time",
          "Clear the landing quickly", "Respect every closure")
 
 ASSETS = {
@@ -181,9 +205,10 @@ def cap_of(prefab):
 # --------------------------------------------------------------------------------------
 
 SHEETS = {
+    # snow: the periodic swatch twice in each axis (u = along the travel, v = across / up the slant); corduroy runs along u
     "snow": dict(owner="SkiParkKickerS", A=1024, regions={
-        "snow": (0, 0, 1024, 720), "dye": (0, 736, 1024, 64), "stake": (8, 816, 96, 200), "spare": (120, 816, 904, 200)},
-        period=(512, 360), dye_pad=8),
+        "snow": (0, 0, 1024, 896), "dye": (0, 904, 1024, 72), "stake": (8, 982, 248, 36), "pipe_dye": (264, 982, 752, 36)},
+        period=(512, 448), dye_pad=8),
     "hw": dict(owner="SkiParkRailFlat", A=1024, regions={
         "snow": (0, 0, 512, 512), "tube": (528, 0, 496, 248), "paint": (528, 264, 240, 240), "galv": (784, 264, 240, 240),
         "plastic": (0, 528, 1024, 112), "panel": (0, 656, 1024, 112), "spare": (0, 784, 1024, 240)},
@@ -353,75 +378,100 @@ def finish_object(obj, angle):
 
 
 # --------------------------------------------------------------------------------------
-# Snow bodies (kickers, ramps, pads): a profile swept across a trapezoid with a rounded top edge and a skirt all round
+# Snow bodies (kickers, rail and box pads): a profile swept along the travel. The section has a riding top, a rolled
+# shoulder, a 40 deg wall, a toe apron that feathers out to grade and a skirt below grade. The plan follows the height (a
+# tall station is wide at its foot), the landing fans out, and both ends round in plan. UVs: u = along the travel (the
+# corduroy runs along u), v = the cross-section arc from the center line.
 # --------------------------------------------------------------------------------------
 
-def snow_body(G, prof, B, mapper, dye=None, round_k=0.0, skirt=(SKIRT_OUT, SKIRT_DOWN), y_shift=0.0):
+def smooth01(t):
+    t = min(1.0, max(0.0, t))
+    return t * t * (3.0 - 2.0 * t)
+
+
+def end_round(y, L, c, k0=END_ROUND):
+    """Plan rounding at both ends: 1 inside, k0 at the very end, a quarter-ellipse in between."""
+    d = min(y, L - y)
+    if d >= c:
+        return 1.0
+    t = max(0.0, d / c)
+    return k0 + (1.0 - k0) * math.sqrt(max(0.0, 1.0 - (1.0 - t) ** 2))
+
+
+def body_section(h, wt, apron, apron_h, skirt):
+    """The right half (x >= 0) of a snow body section at height h: [(x, z)] from the top edge outward: shoulder start, wall
+    top, wall foot, apron end (grade), skirt foot. Low bodies scale the shoulder and the apron height down."""
+    so, sd = skirt
+    s = min(1.0, h / 0.8)
+    shw, shd = SHOULDER[0] * s, SHOULDER[1] * s
+    ah = apron_h * min(1.0, h / 0.6)
+    drop = max(0.0, h - shd - ah)
+    xw = wt + shw + drop / math.tan(math.radians(SIDE_DEG))
+    xa = xw + apron
+    return [(wt, h), (wt + shw, h - shd), (xw, ah), (xa, 0.0), (xa + so, -sd)]
+
+
+HALF_PARTS = ("shoulder", "wall", "apron", "skirt")
+
+
+def snow_body(G, prof, wt_of, mapper, dye=None, apron=1.0, apron_h=APRON_H, skirt=(SKIRT_OUT, SKIRT_DOWN),
+              split_top=False, dye_parts=("top", "shoulder")):
     """prof: [(y, h, tag)], tag of the segment that starts at the station ("snow" | "dye"); first and last h = 0.
-    B: half width at the base. Top param: s = x, q = arc length along the centerline. Side param: s = y, q = slant."""
+    wt_of(y): the riding half-width. Returns (q along the center line, the half-width at grade over the whole body)."""
     if abs(prof[0][1]) > 1e-9 or abs(prof[-1][1]) > 1e-9:
         raise ValueError("a snow body starts and ends at grade")
-    cot = 1.0 / math.tan(math.radians(SIDE_DEG))
-    so, sd = skirt
     q = [0.0]
     for i in range(1, len(prof)):
         q.append(q[-1] + math.hypot(prof[i][0] - prof[i - 1][0], prof[i][1] - prof[i - 1][1]))
     secs = []
     for (y, h, _t) in prof:
-        r = round_k * min(1.0, h / 0.6)
-        rx, rz = 0.25 * r, 0.15 * r
-        wt = B - h * cot
-        xs = B - (h - rz) * cot
-        top = [(-xs, h - rz), (-(wt - rx), h), (0.0, h), (wt - rx, h), (xs, h - rz)]
-        secs.append(dict(y=y + y_shift, h=h, top=top))
+        half = body_section(h, wt_of(y), apron, apron_h, skirt)
+        left = [(-x, z) for x, z in reversed(half)]
+        pts = left + ([(0.0, h)] if split_top else []) + half
+        parts = list(reversed(HALF_PARTS)) + (["top", "top"] if split_top else ["top"]) + list(HALF_PARTS)
+        # cross arc from the center line (signed), continuous over the section
+        ch = [half[0][0]]
+        for k in range(1, len(half)):
+            ch.append(ch[-1] + math.hypot(half[k][0] - half[k - 1][0], half[k][1] - half[k - 1][1]))
+        c = [-v for v in reversed(ch)] + ([0.0] if split_top else []) + ch
+        secs.append(dict(y=y, h=h, pts=pts, parts=parts, c=c, xa=half[3][0]))
     band0 = {}
     for i in range(len(prof) - 1):
         if prof[i][2] == "dye":
-            band0[i] = band0[i - 1] if (i - 1) in band0 else q[i]     # one band per contiguous dye run (no repeated edges)
+            band0[i] = band0[i - 1] if (i - 1) in band0 else q[i]     # one band per contiguous dye run
     for i in range(len(prof) - 1):
         a, b = secs[i], secs[i + 1]
-        dy, dh = b["y"] - a["y"], b["h"] - a["h"]
         tagd = prof[i][2] == "dye" and dye is not None
-        for j in range(len(a["top"]) - 1):
-            (xa0, za0), (xa1, za1) = a["top"][j], a["top"][j + 1]
-            (xb0, zb0), (xb1, zb1) = b["top"][j], b["top"][j + 1]
+        for j, part in enumerate(a["parts"]):
+            (xa0, za0), (xa1, za1) = a["pts"][j], a["pts"][j + 1]
+            (xb0, zb0), (xb1, zb1) = b["pts"][j], b["pts"][j + 1]
             pts = [(xa0, a["y"], za0), (xa1, a["y"], za1), (xb1, b["y"], zb1), (xb0, b["y"], zb0)]
-            if tagd:
+            dx, dz = (xa1 - xa0, za1 - za0) if abs(xa1 - xa0) + abs(za1 - za0) > 1e-6 else (xb1 - xb0, zb1 - zb0)
+            out = (-dz, 0.0, dx)                         # left normal of a left-to-right section segment = outward / up
+            ca0, ca1, cb0, cb1 = a["c"][j], a["c"][j + 1], b["c"][j], b["c"][j + 1]
+            if tagd and part in dye_parts:
                 q0, q1 = q[i] - band0[i], q[i + 1] - band0[i]
-                sq = [(xa0, q0), (xa1, q0), (xb1, q1), (xb0, q1)]
-                m = dye
+                G.face(pts, [(ca0, q0), (ca1, q0), (cb1, q1), (cb0, q1)], dye, out)
             else:
-                sq = [(xa0, q[i]), (xa1, q[i]), (xb1, q[i + 1]), (xb0, q[i + 1])]
-                m = mapper
-            xm = 0.25 * (xa0 + xa1 + xb0 + xb1)
-            G.face(pts, sq, m, (0.3 * xm, -dh, max(abs(dy), 1e-3)))
-        for sgn in (-1, 1):
-            # side wall: base -> top corner
-            ca, cb = a["top"][0 if sgn < 0 else -1], b["top"][0 if sgn < 0 else -1]
-            pts = [(sgn * B, a["y"], 0.0), (ca[0], a["y"], ca[1]), (cb[0], b["y"], cb[1]), (sgn * B, b["y"], 0.0)]
-            sq = [(a["y"], 0.0), (a["y"], math.hypot(B - abs(ca[0]), ca[1])),
-                  (b["y"], math.hypot(B - abs(cb[0]), cb[1])), (b["y"], 0.0)]
-            G.face(pts, sq, mapper, (sgn, 0.0, 0.3))
-            # skirt: out and down from the base edge
-            pts = [(sgn * B, a["y"], 0.0), (sgn * (B + so), a["y"], -sd), (sgn * (B + so), b["y"], -sd),
-                   (sgn * B, b["y"], 0.0)]
-            sl = math.hypot(so, sd)
-            G.face(pts, [(a["y"], sl), (a["y"], 0.0), (b["y"], 0.0), (b["y"], sl)], mapper, (sgn, 0.0, 0.4))
-    # end skirts (h = 0 at both ends: the top section lies on grade from -B to B) + corner triangles
+                G.face(pts, [(q[i], ca0), (q[i], ca1), (q[i + 1], cb1), (q[i + 1], cb0)], mapper, out)
+    # end skirts: from the grade line at each end out and down, with corner triangles to the side skirts
+    so, sd = skirt
     sl = math.hypot(so, sd)
-    end_m = Stretch(mapper_rect(mapper), (-(B + so) - 0.01, B + so + 0.01), (0.0, sl + 0.01), pad=8, keep_aspect=True)
+    xmax = max(s["xa"] for s in secs)
+    end_m = Stretch(mapper_rect(mapper), (-(xmax + so) - 0.01, xmax + so + 0.01), (0.0, sl + 0.01), pad=8, keep_aspect=True)
     for end, sgn_y in ((secs[0], -1.0), (secs[-1], 1.0)):
         y = end["y"]
-        xs = (-B, 0.0, B)
-        for j in range(2):
+        xa = end["xa"]
+        xs = (-xa, 0.0, xa)
+        k = (xa + so) / xa
+        for j in range(len(xs) - 1):
             x0, x1 = xs[j], xs[j + 1]
-            k = (B + so) / B
             pts = [(x0, y, 0.0), (x1, y, 0.0), (x1 * k, y + sgn_y * so, -sd), (x0 * k, y + sgn_y * so, -sd)]
             G.face(pts, [(x0, sl), (x1, sl), (x1 * k, 0.0), (x0 * k, 0.0)], end_m, (0.0, sgn_y, 0.4))
         for sgn in (-1, 1):
-            pts = [(sgn * B, y, 0.0), (sgn * (B + so), y, -sd), (sgn * (B + so), y + sgn_y * so, -sd)]
+            pts = [(sgn * xa, y, 0.0), (sgn * (xa + so), y, -sd), (sgn * (xa + so), y + sgn_y * so, -sd)]
             G.face(pts, [(0.0, sl), (0.0, 0.0), (so, 0.0)], end_m, (sgn, sgn_y, 0.4))
-    return q
+    return q, xmax
 
 
 def mapper_rect(m):
@@ -442,6 +492,20 @@ def split_runs(stations, cell):
     return out
 
 
+def insert_stations(stations, ys, min_gap=0.25):
+    """Add stations at the given y (linear height between neighbors), unless a station is already within min_gap."""
+    st = list(stations)
+    for y in ys:
+        if any(abs(s[0] - y) < min_gap for s in st):
+            continue
+        for i in range(len(st) - 1):
+            (y0, h0, t0), (y1, h1, _t1) = st[i], st[i + 1]
+            if y0 < y < y1:
+                st.insert(i + 1, (y, h0 + (h1 - h0) * (y - y0) / (y1 - y0), t0))
+                break
+    return st
+
+
 # --------------------------------------------------------------------------------------
 # Kickers
 # --------------------------------------------------------------------------------------
@@ -451,18 +515,22 @@ def kicker_profile(size):
     d = KICKERS[size]
     H, th = d["H"], math.radians(d["theta"])
     R = H / (1.0 - math.cos(th))
-    run = R * math.sin(th)
     arc = R * th
+    cl = LIP_ROUND
+    a_round = th - cl / R                          # the takeoff curve ends here; a chamfer rounds the crest
+    a_dye = (arc - cl - 0.28) / R                  # the lip dye: the last 0.28 m of the takeoff + the round
+    n = d["tk"]
+    angs = sorted(set([th * k / n for k in range(n)] + [a_dye, a_round]))
+    angs = [a for a in angs if a <= a_round + 1e-9]
     st = []
-    n = max(4, int(math.ceil(d["theta"] / 6.0)))
-    cut = arc - DYE_W
-    angs = sorted(set([th * k / n for k in range(n + 1)] + [cut / R]))
     for a in angs:
-        tag = "dye" if a >= cut / R - 1e-9 and a < th - 1e-9 else "snow"
+        tag = "dye" if a >= a_dye - 1e-9 else "snow"
         st.append((R * math.sin(a), R * (1.0 - math.cos(a)), tag))
-    y_lip = run
+    y_lip = R * math.sin(th)
+    bk = math.radians(LIP_BACK_DEG)
+    st.append((y_lip + cl * math.cos(bk), H - cl * math.sin(bk), "snow"))     # the far side of the rounded crest
     zt = H - d["drop"]
-    y_t0 = y_lip + 2.5 * d["drop"]                   # the lip's back side: a short slope (about 22 deg), not a step
+    y_t0 = y_lip + d["drop"] / math.tan(bk)
     st.append((y_t0, zt, "snow"))
     y_k = y_t0 + d["table"]
     rk, rt = d["rk"], d["rt"]
@@ -496,12 +564,23 @@ def kicker_profile(size):
         a = al * (1.0 - k / tn)
         st.append((y_l1 + rt * (math.sin(al) - math.sin(a)), z_l1 - rt * (math.cos(a) - math.cos(al)), "snow"))
     st[-1] = (d["L"], 0.0, "snow")
-    # split long segments (the periodic swatch: 3.6 m along), keep tags
-    st = split_runs(st, SHEETS["snow"]["period"][1] / SNOW_PPM - 0.05)
-    facts = {"lip": [round(y_lip, 3), H], "takeoff_deg": d["theta"], "table": [round(y_t0, 3), round(y_k, 3), round(zt, 3)],
-             "knuckle_y": round(y_k, 3), "landing_deg_rel": round(math.degrees(al), 2),
-             "landing": [round(y_l0, 3), round(y_l1, 3)], "end_y": d["L"]}
+    # split long segments (the periodic swatch: 5.12 m along), keep tags
+    st = split_runs(st, SHEETS["snow"]["period"][0] / SNOW_PPM - 0.12)
+    facts = {"lip": [round(y_lip, 3), H], "takeoff_deg": d["theta"], "lip_round_m": cl,
+             "table": [round(y_t0, 3), round(y_k, 3), round(zt, 3)], "knuckle_y": round(y_k, 3),
+             "landing_deg_rel": round(math.degrees(al), 2), "landing": [round(y_l0, 3), round(y_l1, 3)], "end_y": d["L"]}
     return st, facts
+
+
+def kicker_wt(size, y_lip):
+    d = KICKERS[size]
+    L = d["L"]
+    c_end = max(1.5, 0.08 * L)
+
+    def wt_of(y):
+        fan = 1.0 + LAND_FAN * smooth01((y - y_lip) / (L - y_lip))
+        return d["wt"] * fan * end_round(y, L, c_end)
+    return wt_of, c_end
 
 
 def build_kicker(prefab):
@@ -509,25 +588,34 @@ def build_kicker(prefab):
     d = KICKERS[spec["size"]]
     G = Geo(mesh_name(prefab), SHEETS["snow"]["A"])
     st, facts = kicker_profile(spec["size"])
-    snow_body(G, st, d["W"] / 2.0, Periodic("snow"), dye=Dye("snow"), round_k=1.0)
-    # lip stakes (slot 2 orange), standing in the lip's dye band
-    cot = 1.0 / math.tan(math.radians(SIDE_DEG))
-    wt = d["W"] / 2.0 - d["H"] * cot - 0.25
-    y = facts["lip"][0] - STAKE["back"]
+    y_lip = facts["lip"][0]
+    wt_of, c_end = kicker_wt(spec["size"], y_lip)
+    st = insert_stations(st, [0.5 * c_end, d["L"] - 0.5 * c_end])      # two rows per rounded plan corner
+    split = 2.0 * d["wt"] * (1.0 + LAND_FAN) > SHEETS["snow"]["period"][1] / SNOW_PPM - 0.08
+    _q, half = snow_body(G, st, wt_of, Periodic("snow"), dye=Dye("snow"), apron=d["apron"], split_top=split)
+    # lip stakes (slot 2 orange), standing in the lip's dye band, leaning out off the ride line
+    y = y_lip - STAKE["back"]
     z0, z1 = d["H"] - STAKE["sink"], d["H"] + STAKE["up"]
+    zz = z1 - z0
     a = STAKE["a"] / 2.0
-    m = Stretch(region("snow", "stake"), (0.0, STAKE["a"]), (0.0, z1 - z0), pad=4)
+    lean = math.tan(math.radians(STAKE["lean_deg"]))
+    m = Stretch(region("snow", "stake"), (0.0, zz), (0.0, STAKE["a"]), pad=4)
+    xs = wt_of(y) - STAKE["inset"]
     for sgn in (-1, 1):
-        x = sgn * (wt - STAKE["inset"])
+        x = sgn * xs
         c = [(x - a, y - a), (x + a, y - a), (x + a, y + a), (x - a, y + a)]
+        top = [(cx + sgn * zz * lean, cy, z1) for cx, cy in c]
         for k in range(4):
             (x0, y0), (x1, y1) = c[k], c[(k + 1) % 4]
             out = ((y1 - y0), -(x1 - x0), 0.0)
-            G.face([(x0, y0, z0), (x1, y1, z0), (x1, y1, z1), (x0, y0, z1)],
-                   [(0.0, 0.0), (STAKE["a"], 0.0), (STAKE["a"], z1 - z0), (0.0, z1 - z0)], m, out)
-        G.face([(cx, cy, z1) for cx, cy in c], [(0.0, z1 - z0 - 0.04), (STAKE["a"], z1 - z0 - 0.04), (STAKE["a"], z1 - z0),
-                                                (0.0, z1 - z0)], m, (0, 0, 1))
-    facts.update({"footprint_m": [d["L"], d["W"]], "lip_height_m": d["H"], "stakes_x": round(wt - STAKE["inset"], 3)})
+            G.face([(x0, y0, z0), (x1, y1, z0), top[(k + 1) % 4], top[k]],
+                   [(0.0, STAKE["a"]), (0.0, 0.0), (zz, 0.0), (zz, STAKE["a"])], m, out)
+        G.face(top, [(zz - 0.04, 0.0), (zz - 0.04, STAKE["a"]), (zz, STAKE["a"]), (zz, 0.0)], m, (0, 0, 1))
+    W = round(2.0 * half, 2)
+    facts.update({"footprint_m": [d["L"], W], "lip_height_m": d["H"], "stakes_x": round(xs, 3),
+                  "riding_width_m": [round(2 * d["wt"], 2), round(2 * d["wt"] * (1 + LAND_FAN), 2)],
+                  "side_deg": SIDE_DEG, "apron_m": d["apron"],
+                  "min_trail_width_m": round(W + 2 * WALL_CLEAR_M, 1), "grade_pct": [d["grade"], GRADE_MAX]})
     G.notes = facts
     return G
 
@@ -536,11 +624,10 @@ def build_kicker(prefab):
 # Rails and boxes
 # --------------------------------------------------------------------------------------
 
-def ramp_profile(L, ramp_y, ramp_h, pad, pad_end, back=0.30, cell=2.5):
+def ramp_profile(L, ramp_y, ramp_h, pad, pad_end, back=0.30, cell=2.5, n=3):
     """Snow: an on-ramp (eased curve) to (ramp_y, ramp_h), a steep back face down to the pad, the pad to pad_end, run-out to
     grade at L."""
     st = []
-    n = 4
     for k in range(n + 1):
         f = k / n
         st.append((ramp_y * f, ramp_h * (f ** 1.6), "snow"))
@@ -550,9 +637,14 @@ def ramp_profile(L, ramp_y, ramp_h, pad, pad_end, back=0.30, cell=2.5):
     return split_runs(st, cell)
 
 
+def pad_body(G, L, st, wt):
+    """A rail or box pad: the shared snow body helper at pad scale (rounded plan corners, a feathered toe)."""
+    return snow_body(G, st, lambda y: wt * end_round(y, L, 0.8), Periodic("hw"), apron=PAD_APRON, apron_h=PAD_APRON_H)
+
+
 def tube(G, pts, r, n, mapper_seg, mapper_cap):
     """Round tube along a polyline in the y-z plane (x = 0). Rings mitered at the joints; a vertex on top; u = angle from
-    the bottom (the bare grind strip sits at u = 0.5)."""
+    the bottom (the bare grind strip sits at u = 0.5). Both ends capped."""
     P = [V((0.0, y, z - r)) for y, z in pts]                 # centerline (input = rail TOP)
     rings = []
     for i in range(len(P)):
@@ -591,6 +683,57 @@ def tube(G, pts, r, n, mapper_seg, mapper_cap):
         G.face(ring, sq, mapper_cap, tuple(d))
 
 
+def spine(G, rail):
+    """The box-section spine under the tube (sides + bottom, mitered at the joints, end plates) and a gusset plate hanging
+    under each kink. Returns the spine's bottom line [(y, z)] for the legs."""
+    hw, dep = SPINE[0] / 2.0, SPINE[1]
+    C = [V((0.0, y, z - RAIL_R)) for y, z in rail]           # the tube center line: the spine's hidden top
+    C[0] = C[0] + (C[1] - C[0]).normalized() * 0.03          # end plates stand back from the tube caps (no coplanar faces)
+    C[-1] = C[-1] + (C[-2] - C[-1]).normalized() * 0.03
+    Bt, N, D = [], [], []
+    for i in range(len(C)):
+        if i == 0:
+            d, k = (C[1] - C[0]).normalized(), 1.0
+        elif i == len(C) - 1:
+            d, k = (C[-1] - C[-2]).normalized(), 1.0
+        else:
+            d0, d1 = (C[i] - C[i - 1]).normalized(), (C[i + 1] - C[i]).normalized()
+            d, k = (d0 + d1).normalized(), 1.0 / max(0.2, math.cos(0.5 * d0.angle(d1)))
+        nrm = V((0.0, d.z, -d.y))                            # down, square to the run
+        Bt.append(C[i] + nrm * (RAIL_R + dep) * k)
+        N.append(nrm)
+        D.append(d)
+    paint = region("hw", "paint")
+    for i in range(len(C) - 1):
+        seg = (C[i + 1] - C[i]).length
+        hgt = RAIL_R + dep
+        side_m = Stretch(paint, (0.0, seg), (0.0, hgt), pad=8)
+        for sgn in (-1, 1):
+            x = sgn * hw
+            G.face([(x, C[i].y, C[i].z), (x, C[i + 1].y, C[i + 1].z), (x, Bt[i + 1].y, Bt[i + 1].z), (x, Bt[i].y, Bt[i].z)],
+                   [(0.0, hgt), (seg, hgt), (seg, 0.0), (0.0, 0.0)], side_m, (sgn, 0.0, 0.0))
+        nb = (N[i] + N[i + 1]).normalized()
+        G.face([(-hw, Bt[i].y, Bt[i].z), (hw, Bt[i].y, Bt[i].z), (hw, Bt[i + 1].y, Bt[i + 1].z), (-hw, Bt[i + 1].y, Bt[i + 1].z)],
+               [(0.0, 0.0), (SPINE[0], 0.0), (SPINE[0], seg), (0.0, seg)], Stretch(paint, (0.0, SPINE[0]), (0.0, seg), pad=8),
+               tuple(nb))
+    end_m = Stretch(paint, (-hw, hw), (0.0, RAIL_R + dep), pad=8)
+    for i, sgn in ((0, -1.0), (len(C) - 1, 1.0)):
+        d = D[i] * sgn
+        G.face([(-hw, C[i].y, C[i].z), (hw, C[i].y, C[i].z), (hw, Bt[i].y, Bt[i].z), (-hw, Bt[i].y, Bt[i].z)],
+               [(-hw, RAIL_R + dep), (hw, RAIL_R + dep), (hw, 0.0), (-hw, 0.0)], end_m, tuple(d))
+    reach, drop = GUSSET
+    gm = Stretch(paint, (-reach, reach), (-drop, 0.0), pad=8)
+    for i in range(1, len(C) - 1):
+        d0, d1 = (C[i] - C[i - 1]).normalized(), (C[i + 1] - C[i]).normalized()
+        p0, p1 = Bt[i] - d0 * reach, Bt[i] + d1 * reach
+        p2 = Bt[i] + N[i] * drop
+        for sgn in (-1, 1):
+            x = sgn * (hw + 0.006)
+            G.face([(x, p0.y, p0.z), (x, p1.y, p1.z), (x, p2.y, p2.z)], [(-reach, 0.0), (reach, 0.0), (0.0, -drop)], gm,
+                   (sgn, 0.0, 0.0))
+    return [(b.y, b.z) for b in Bt]
+
+
 def leg(G, x, y, z0, z1, a, mapper):
     h = a / 2.0
     c = [(x - h, y - h), (x + h, y - h), (x + h, y + h), (x - h, y + h)]
@@ -604,26 +747,29 @@ def build_rail(prefab):
     spec = ASSETS[prefab]
     d = RAILS[spec["size"]]
     G = Geo(mesh_name(prefab), SHEETS["hw"]["A"])
-    cell = SHEETS["hw"]["period"][1] / SNOW_PPM - 0.05
+    cell = SHEETS["hw"]["period"][0] / SNOW_PPM - 0.06
     rail = d["rail"]
-    st = ramp_profile(d["L"], d["ramp"][0], d["ramp"][1], d["pad"], rail[-1][0], cell=cell)
-    snow_body(G, st, d["W"] / 2.0, Periodic("hw"))
+    st = ramp_profile(d["L"], d["ramp"][0], d["ramp"][1], d["pad"], rail[-1][0], back=1.0, cell=cell, n=2)
+    _q, half = pad_body(G, d["L"], st, PAD_WT)
     tube_len = sum(math.hypot(rail[i + 1][0] - rail[i][0], rail[i + 1][1] - rail[i][1]) for i in range(len(rail) - 1))
     tube(G, rail, RAIL_R, RAIL_N, lambda seg: Stretch(region("hw", "tube"), (0.0, 1.0), (0.0, seg), pad=4),
          Stretch(region("hw", "paint"), (-RAIL_R, RAIL_R), (-RAIL_R, RAIL_R), pad=8))
+    bottom = spine(G, rail)
     legm = Stretch(region("hw", "paint"), (0.0, LEG_A), (-SKIRT_DOWN, 1.0), pad=8)
     for y in d["legs"]:
-        zt = rail_z(rail, y) - RAIL_R * 1.2
-        leg(G, 0.0, y, -SKIRT_DOWN, zt, LEG_A, legm)
-    G.notes = {"footprint_m": [d["L"], d["W"]], "rail_top_polyline_m": [list(p) for p in rail], "rail_d_m": 2 * RAIL_R,
-               "legs_y": list(d["legs"]), "ramp_top": list(d["ramp"]), "pad_m": d["pad"], "rail_len_m": round(tube_len, 3)}
+        leg(G, 0.0, y, -SKIRT_DOWN, rail_z(bottom, y) + 0.01, LEG_A, legm)
+    W = round(2.0 * half, 2)
+    G.notes = {"footprint_m": [d["L"], W], "rail_top_polyline_m": [list(p) for p in rail], "rail_d_m": 2 * RAIL_R,
+               "spine_m": list(SPINE), "legs_y": list(d["legs"]), "ramp_top": list(d["ramp"]), "pad_m": d["pad"],
+               "rail_len_m": round(tube_len, 3), "min_trail_width_m": round(W + 2 * WALL_CLEAR_M, 1),
+               "grade_pct": [8, GRADE_MAX]}
     return G
 
 
 def rail_z(rail, y):
     for i in range(len(rail) - 1):
         (y0, z0), (y1, z1) = rail[i], rail[i + 1]
-        if y0 - 1e-9 <= y <= y1 + 1e-9:
+        if min(y0, y1) - 1e-9 <= y <= max(y0, y1) + 1e-9:
             return z0 + (z1 - z0) * (y - y0) / (y1 - y0)
     raise ValueError(f"leg at {y} outside the rail")
 
@@ -632,19 +778,28 @@ def build_box(prefab):
     spec = ASSETS[prefab]
     d = BOXES[spec["size"]]
     G = Geo(mesh_name(prefab), SHEETS["hw"]["A"])
-    cell = SHEETS["hw"]["period"][1] / SNOW_PPM - 0.05
+    cell = SHEETS["hw"]["period"][0] / SNOW_PPM - 0.06
     bh, hw = d["bh"], d["bw"] / 2.0
     y0, y1 = BOX_Y0, BOX_Y0 + BOX_LEN
-    st = ramp_profile(d["L"], y0, bh, BOX_PAD, y1, back=0.35, cell=cell)
-    snow_body(G, st, d["W"] / 2.0, Periodic("hw"))
+    st = ramp_profile(d["L"], y0, bh, BOX_PAD, y1, back=1.0, cell=cell, n=2)
+    _q, half = pad_body(G, d["L"], st, hw + 0.25)
     z0 = 0.0                              # box bottom: inside the pad
-    top = Stretch(region("hw", "plastic"), (y0, y1), (-hw, hw), pad=4)
-    # top (u along the box, v across): s = y, q = x
-    G.face([(-hw, y0, bh), (hw, y0, bh), (hw, y1, bh), (-hw, y1, bh)], [(y0, -hw), (y0, hw), (y1, hw), (y1, -hw)], top,
-           (0, 0, 1))
+    cop = BOX_BAND
+    # top: a plastic sheet framed by galvanized coping strips along both edges and across the tail (u along, v across)
+    xs = (-hw, -hw + cop, hw - cop, hw)
+    ys = (y0, y1 - cop, y1)
+    for i in range(3):
+        for j in range(2):
+            xa, xb, ya, yb = xs[i], xs[i + 1], ys[j], ys[j + 1]
+            if i == 1 and j == 0:
+                m = Stretch(region("hw", "plastic"), (ya, yb), (xa, xb), pad=4)
+            else:
+                m = Stretch(region("hw", "galv"), (ya, yb), (xa, xb), pad=8)
+            G.face([(xa, ya, bh), (xb, ya, bh), (xb, yb, bh), (xa, yb, bh)], [(ya, xa), (ya, xb), (yb, xb), (yb, xa)], m,
+                   (0, 0, 1))
     pz = bh - BOX_BAND
     panel = Stretch(region("hw", "panel"), (0.0, BOX_LEN), (z0, pz), pad=4)
-    band = Stretch(region("hw", "paint"), (0.0, BOX_LEN), (pz, bh), pad=8)
+    band = Stretch(region("hw", "galv"), (0.0, BOX_LEN), (pz, bh), pad=8)
     for sgn in (-1, 1):
         x = sgn * hw
         G.face([(x, y0, z0), (x, y1, z0), (x, y1, pz), (x, y0, pz)], [(0.0, z0), (BOX_LEN, z0), (BOX_LEN, pz), (0.0, pz)],
@@ -655,22 +810,30 @@ def build_box(prefab):
     endm = Stretch(region("hw", "paint"), (-hw, hw), (z0, bh), pad=8)
     G.face([(-hw, y1, z0), (hw, y1, z0), (hw, y1, bh), (-hw, y1, bh)], [(-hw, z0), (hw, z0), (hw, bh), (-hw, bh)], endm,
            (0, 1, 0))
-    G.notes = {"footprint_m": [d["L"], d["W"]], "box_top_z_m": bh, "box_y_m": [y0, y1], "box_width_m": d["bw"],
-               "ramp_top": [y0, bh], "pad_m": BOX_PAD}
+    W = round(2.0 * half, 2)
+    G.notes = {"footprint_m": [d["L"], W], "box_top_z_m": bh, "box_y_m": [y0, y1], "box_width_m": d["bw"],
+               "coping_m": cop, "ramp_top": [y0, bh], "pad_m": BOX_PAD, "min_trail_width_m": round(W + 2 * WALL_CLEAR_M, 1),
+               "grade_pct": [8, GRADE_MAX]}
     return G
 
 
 # --------------------------------------------------------------------------------------
-# Halfpipe
+# Halfpipe: 22 ft (6.7 m) walls on a 6.0 m flat with a 6.4 m transition and 0.3 m of vert (18.8 m lip to lip). Each wall:
+# a low inner apron onto the floor, the transition, a dyed lip, a 1.5 m deck, a rolled shoulder, a 50 deg outer berm and a
+# toe apron. The berm toe stays put along the whole pipe (the plan keeps its width), the ends lose height only and round
+# in plan (the hips).
 # --------------------------------------------------------------------------------------
 
-def pipe_section(f):
-    """One wall's cross-section (x >= 0 side) at height factor f: [(x, z, tag)] inner skirt -> outer skirt, tag of the
-    segment that starts at the point."""
+def pipe_section(f, k_end=1.0):
+    """One wall's cross-section (x >= 0 side) at height factor f and plan rounding k_end: [(x, z, tag)] inner skirt -> outer
+    skirt, tag of the segment that starts at the point."""
     p = PIPE
     R, xf = p["R"], p["half_flat"]
-    Hw = (R + p["vert"]) * f
-    pts = [(xf - PIPE_SKIRT_OUT, -PIPE_SKIRT_DOWN, "snow")]
+    Hfull = R + p["vert"]
+    Hw = Hfull * f
+    bw, bd = p["bevel"]
+    run = (Hfull - bd) / math.tan(math.radians(p["berm_deg"]))       # the berm's plan run at full height
+    pts = [(xf - p["apron_in"] - PIPE_SKIRT_OUT, -PIPE_SKIRT_DOWN, "snow"), (xf - p["apron_in"], -0.03, "snow")]
     for k in range(p["arc_segs"] + 1):
         a = 0.5 * math.pi * k / p["arc_segs"]
         pts.append((xf + R * math.sin(a), (R - R * math.cos(a)) * f, "snow"))
@@ -679,12 +842,16 @@ def pipe_section(f):
     pts.append((xl + p["dye"], Hw, "snow"))
     xd = xl + p["deck"]
     pts.append((xd, Hw, "snow"))
-    run = Hw / math.tan(math.radians(p["berm_deg"]))
+    xb, zb = xd + bw * k_end, Hw - bd * f
+    pts.append((xb, zb, "snow"))
+    x_toe, z_toe = xb + run * k_end, 0.15 * f
     for k in range(1, p["berm_segs"]):
         g = k / p["berm_segs"]
-        pts.append((xd + run * g, Hw * (1.0 - g), "snow"))
-    pts.append((xd + run, 0.0, "snow"))
-    pts.append((xd + run + PIPE_SKIRT_OUT, -PIPE_SKIRT_DOWN, "snow"))
+        pts.append((xb + (x_toe - xb) * g, zb + (z_toe - zb) * g, "snow"))
+    pts.append((x_toe, z_toe, "snow"))
+    xa = x_toe + p["toe_apron"] * k_end
+    pts.append((xa, 0.0, "snow"))
+    pts.append((xa + PIPE_SKIRT_OUT, -PIPE_SKIRT_DOWN, "snow"))
     return pts
 
 
@@ -698,16 +865,22 @@ def taper(y):
     return PIPE_TAPER[-1][1]
 
 
+def pipe_rows():
+    L, step, es = PIPE["L"], PIPE["row"], PIPE["end_row"]
+    t0, t1 = PIPE_TAPER[3][0], PIPE_TAPER[4][0]
+    ys = [round(es * k, 6) for k in range(int(round(t0 / es)))]
+    ys += [round(t0 + step * k, 6) for k in range(int(round((t1 - t0) / step)))]
+    ys += [round(t1 + es * k, 6) for k in range(int(round((L - t1) / es)) + 1)]
+    return ys
+
+
 def build_pipe(prefab):
     G = Geo(mesh_name(prefab), SHEETS["snow"]["A"])
-    L, step = PIPE["L"], PIPE["row"]
-    t0, t1 = PIPE_TAPER[3][0], PIPE_TAPER[4][0]          # rows every step/2 in the tapers (a smooth lip line), step between
-    half = step / 2.0
-    ys = [round(half * k, 6) for k in range(int(round(t0 / half)))]
-    ys += [round(t0 + step * k, 6) for k in range(int(round((t1 - t0) / step)))]
-    ys += [round(t1 + half * k, 6) for k in range(int(round((L - t1) / half)) + 1)]
-    secs = [pipe_section(taper(y)) for y in ys]
-    snow, dye = Periodic("snow"), Dye("snow")
+    L = PIPE["L"]
+    ys = pipe_rows()
+    hip = 2.0 * PIPE["end_row"]
+    secs = [pipe_section(taper(y), end_round(y, L, hip, PIPE["end_round"])) for y in ys]
+    snow = Periodic("snow")
     for sgn in (-1, 1):
         for i in range(len(ys) - 1):
             a, b = secs[i], secs[i + 1]
@@ -718,18 +891,20 @@ def build_pipe(prefab):
             for j in range(len(a) - 1):
                 pts = [(sgn * a[j][0], ys[i], a[j][1]), (sgn * a[j + 1][0], ys[i], a[j + 1][1]),
                        (sgn * b[j + 1][0], ys[i + 1], b[j + 1][1]), (sgn * b[j][0], ys[i + 1], b[j][1])]
-                # outward: the normal of the section segment (x, z) turned toward the open side
                 tx, tz = a[j + 1][0] - a[j][0], a[j + 1][1] - a[j][1]
+                if abs(tx) + abs(tz) < 1e-6:
+                    tx, tz = b[j + 1][0] - b[j][0], b[j + 1][1] - b[j][1]
                 nx, nz = -tz, tx                         # left normal of a segment walking inner -> outer = up / inside
                 out = (sgn * nx, 0.0, nz)
                 q0, q1 = 0.5 * (qa[j] + qb[j]), 0.5 * (qa[j + 1] + qb[j + 1])
                 if a[j][2] == "dye":
+                    dm = Stretch(region("snow", "pipe_dye"), (ys[i], ys[i + 1]), (0.0, PIPE["dye"]), pad=4)
                     sq = [(ys[i], 0.0), (ys[i], q1 - q0), (ys[i + 1], q1 - q0), (ys[i + 1], 0.0)]
-                    G.face(pts, sq, dye, out)
+                    G.face(pts, sq, dm, out)
                 else:
                     sq = [(ys[i], q0), (ys[i], q1), (ys[i + 1], q1), (ys[i + 1], q0)]
                     G.face(pts, sq, snow, out)
-        # end caps: the section polygon closed along the skirt bottom
+        # end caps: the (low) section polygon closed along the skirt bottom
         for i, sy in ((0, -1.0), (len(ys) - 1, 1.0)):
             sec = secs[i]
             xs = [p[0] for p in sec]
@@ -737,16 +912,19 @@ def build_pipe(prefab):
             m = Stretch(region("snow", "snow"), (min(xs), max(xs)), (min(zs), max(zs)), pad=8, keep_aspect=True)
             G.face([(sgn * x, ys[i], z) for x, z, _t in sec], [(x, z) for x, z, _t in sec], m, (0.0, sy, 0.0))
     s1 = pipe_section(1.0)
-    G.notes = {"footprint_m": [L, round(2 * s1[-2][0], 3)], "lip_to_lip_m": round(2 * (PIPE["half_flat"] + PIPE["R"]), 3),
+    toe = s1[-2][0]
+    W = round(2 * toe, 2)
+    G.notes = {"footprint_m": [L, W], "lip_to_lip_m": round(2 * (PIPE["half_flat"] + PIPE["R"]), 3),
                "wall_m": round(PIPE["R"] + PIPE["vert"], 3), "transition_r_m": PIPE["R"], "vert_m": PIPE["vert"],
-               "flat_m": 2 * PIPE["half_flat"], "deck_m": PIPE["deck"], "section_full_m": [[round(x, 3), round(z, 3)]
-                                                                                       for x, z, _t in s1],
-               "taper": [list(t) for t in PIPE_TAPER], "floor": "none (the trail's own snow)"}
+               "flat_m": 2 * PIPE["half_flat"], "deck_m": PIPE["deck"], "berm_deg": PIPE["berm_deg"],
+               "section_full_m": [[round(x, 3), round(z, 3)] for x, z, _t in s1],
+               "taper": [list(t) for t in PIPE_TAPER], "floor": "none (the trail's own snow)",
+               "min_trail_width_m": round(W + 2 * WALL_CLEAR_M, 1), "grade_pct": list(PIPE_GRADE)}
     return G
 
 
 # --------------------------------------------------------------------------------------
-# Gate (T7 / T324 island toolkit, own 512 set per letter)
+# Gate (T7 / T324 island toolkit, one 1024 set shared by the three letters)
 # --------------------------------------------------------------------------------------
 
 def build_gate(prefab):
@@ -766,16 +944,21 @@ def build_gate(prefab):
                 cap_bot=ends[1])
     TS.cylinder(beam, (0, 0, g["beam_z"]), (1, 0, 0), g["beam_r"], 0.0, L / 2, JS.LOG_N, B.isl("bark_beam_hi", "log", 300),
                 cap_top=ends[0])
-    # oval plate hung under the beam on two galvanized straps (both faces print the letter)
+    # oval plate hung under the beam on two galvanized straps (both faces print the letter). The three letters' plate faces
+    # are separate parts on their own islands: every gate mesh packs all three (one shared atlas, identical UVs) and keeps
+    # only its own letter's faces.
     a, b, zc, t, n = g["plate_a"], g["plate_b"], g["plate_zc"], g["plate_t"], g["plate_n"]
     p = B.part("plate")
-    face = B.isl("face", "plate_face", 700, (0, -1, 0))
     yf, yb = -t / 2.0, t / 2.0
-    F = [p.v((a * math.cos(2 * math.pi * i / n), yf, zc + b * math.sin(2 * math.pi * i / n))) for i in range(n)]
-    Bk = [p.v((a * math.cos(2 * math.pi * i / n), yb, zc + b * math.sin(2 * math.pi * i / n))) for i in range(n)]
-    p.face(F, face, (0, -1, 0))
-    bq = list(reversed(Bk))
-    p.face(bq, face, (0, 1, 0), st=[(-p.verts[i][0], p.verts[i][2]) for i in bq])
+    ring = [(a * math.cos(2 * math.pi * i / n), zc + b * math.sin(2 * math.pi * i / n)) for i in range(n)]
+    F = [p.v((x, yf, z)) for x, z in ring]
+    Bk = [p.v((x, yb, z)) for x, z in ring]
+    for letter in ("S", "M", "L"):
+        fp = B.part(f"plateface_{letter}")
+        face = B.isl(f"face_{letter}", "plate_face", 700, (0, -1, 0))
+        fp.face([fp.v((x, yf, z)) for x, z in ring], face, (0, -1, 0))
+        bq = list(reversed([fp.v((x, yb, z)) for x, z in ring]))
+        fp.face(bq, face, (0, 1, 0), st=[(-fp.verts[i][0], fp.verts[i][2]) for i in bq])
     rim = [B.isl(f"rim{h}", "rim", 400) for h in range(2)]
     per = n // 2
     for i in range(n):
@@ -789,7 +972,7 @@ def build_gate(prefab):
         x = sx * g["strap_dx"]
         ztop = g["beam_z"] - g["beam_r"] * 0.55
         zbot = zc + b * math.sqrt(max(0.0, 1.0 - (x / a) ** 2)) - 0.03
-        JS.boxi(B, s, f"strap{k}", "galv", 300, (x - 0.0125, -t / 2 - 0.004, zbot), (x + 0.0125, t / 2 + 0.004, ztop),
+        JS.boxi(B, s, f"strap{k}", "strap", 300, (x - 0.0125, -t / 2 - 0.004, zbot), (x + 0.0125, t / 2 + 0.004, ztop),
                 skip=("+z", "-z"))
     # rules board on the right post (viewer's right = +x), in front of it
     bw, bh, bz, bt = g["board_w"], g["board_h"], g["board_zc"], g["board_t"]
@@ -807,7 +990,8 @@ def gate_object(prefab):
     JS.A = GATE_TEX
     B = build_gate(prefab)
     g = TS.pack(B.islands)
-    objs = [TS._make_object(p) for p in B.parts]
+    own = f"plateface_{ASSETS[prefab]['letter']}"
+    objs = [TS._make_object(p) for p in B.parts if not p.name.startswith("plateface_") or p.name == own]
     bpy.ops.object.select_all(action="DESELECT")
     for o in objs:
         o.select_set(True)
@@ -833,9 +1017,9 @@ def _typeface():
     raise RuntimeError("no pinned typeface available for the gate letter and rules board")
 
 
-def text_image(lines, W, H, k):
+def text_image(lines, W, H, k, grow_m=0.0):
     """Coverage image (rows bottom-up) of the face W x H meters (origin = face center) at k px/m. lines: [(body, cap, cx, cy,
-    max_w)] in face meters."""
+    max_w)] in face meters. grow_m > 0 thickens every stroke by that much on each side (a disk max filter)."""
     import welcome_sign
     CS, tf = _typeface()
     w, h = int(math.ceil(W * k)), int(math.ceil(H * k))
@@ -844,7 +1028,17 @@ def text_image(lines, W, H, k):
         t, width, _stem, _thin = CS.ttf_line(body, cap, tf)
         sc = min(1.0, max_w / width) if max_w else 1.0
         tris += [tuple((x * sc + cx, y * sc + cy) for x, y in tri) for tri in t]
-    return welcome_sign._tri_coverage(tris, w, h, w / W, h / H, ss=4), w, h
+    cov = welcome_sign._tri_coverage(tris, w, h, w / W, h / H, ss=4)
+    r = int(round(grow_m * k))
+    if r > 0:
+        pad = np.pad(cov, r)
+        out = cov.copy()
+        for dy in range(-r, r + 1):
+            for dx in range(-r, r + 1):
+                if dx * dx + dy * dy <= r * r:
+                    out = np.maximum(out, pad[r + dy:r + dy + h, r + dx:r + dx + w])
+        cov = out
+    return cov, w, h
 
 
 def sample(img, w, h, W, H, X, Z):
@@ -877,9 +1071,10 @@ def paint_gate_island(prefab, isl, S, Q, k):
         rho = np.sqrt((x / a) ** 2 + (z / b) ** 2)
         edge = (1.0 - rho) * min(a, b)                     # ~ meters inside the oval edge
         P.over(np.clip(0.5 + (g["plate_rim"] - edge) * k, 0.0, 1.0), SHEETING, ctl=0.0)    # white border
-        key = ("letter", ASSETS[prefab]["letter"])
+        letter = isl.key.split("_")[1]
+        key = ("letter", letter)
         if key not in _TXT:
-            _TXT[key] = text_image([(ASSETS[prefab]["letter"], 0.34, 0.0, 0.0, None)], 2 * a, 2 * b, 900)
+            _TXT[key] = text_image([(letter, g["letter_cap"], 0.0, 0.0, None)], 2 * a, 2 * b, 900, grow_m=g["stroke_m"])
         img, w, h = _TXT[key]
         P.over(sample(img, w, h, 2 * a, 2 * b, x, z), (INK, 0.0, 0.45), ctl=0.0)
     elif m == "rim":
@@ -905,13 +1100,13 @@ def paint_gate_island(prefab, isl, S, Q, k):
         edge = np.minimum(bw / 2.0 - np.abs(x), bh / 2.0 - np.abs(z))
         P.over(TS._cov(edge - 0.02, k), (tuple(c * 0.6 for c in CHARCOAL[0]), 0.0, 0.40))
     else:
-        P.solid({"galv": GALV, "charcoal": CHARCOAL}[m])
+        P.solid({"galv": GALV, "strap": STRAP, "charcoal": CHARCOAL}[m])
     return P
 
 
 def gate_maps(prefab, B):
     A = GATE_TEX
-    rng = np.random.default_rng(SEED + sum(map(ord, prefab)))
+    rng = np.random.default_rng(SEED + sum(map(ord, GATE_OWNER)))      # one shared set: the owner's seed
     lf = TS._lowfreq(rng)
     base = np.zeros((A, A, 4), np.float32)
     nrm = np.zeros((A, A, 4), np.float32)
@@ -972,12 +1167,19 @@ def snow_swatch(ph, pw, seed):
     und = periodic_field(ph, pw, Tu, Tv, 0.6, 3.0, 1.2, seed + 1)
     mid = periodic_field(ph, pw, Tu, Tv, 0.10, 0.45, 1.0, seed + 2)
     grain = periodic_field(ph, pw, Tu, Tv, 0.035, 0.09, 0.6, seed + 3)
-    hgt = 0.018 * und + 0.005 * mid + 0.0012 * grain            # meters
+    # corduroy: groomer ridges at a ~7 cm pitch running along u (the fall line), a slight wobble and a fading amplitude
+    pitch = ph / max(1, round(ph / (CORD_PITCH * SNOW_PPM)))     # px, a whole number of ridges per period
+    wob = periodic_field(ph, pw, Tu, Tv, 1.5, 5.0, 1.0, seed + 5)
+    fade = np.clip(0.75 + 0.35 * periodic_field(ph, pw, Tu, Tv, 0.8, 4.0, 1.0, seed + 6), 0.3, 1.0)
+    rows = np.arange(ph, dtype=np.float32)[:, None] + 0.5 + 0.8 * wob
+    ridge = np.cos(2.0 * np.pi * rows / pitch)                   # +1 = crest
+    cord = CORD_AMP * fade * ridge
+    hgt = 0.018 * und + 0.005 * mid + 0.0012 * grain + cord      # meters
     d = 1.0 / SNOW_PPM
     dhu = (np.roll(hgt, -1, axis=1) - np.roll(hgt, 1, axis=1)) / (2 * d)
     dhv = (np.roll(hgt, -1, axis=0) - np.roll(hgt, 1, axis=0)) / (2 * d)
     nu, nv = -dhu, -dhv
-    shade = 1.0 + 0.014 * und + 0.008 * grain - 0.012 * np.clip(-mid, 0, 1)
+    shade = 1.0 + 0.014 * und + 0.008 * grain - 0.012 * np.clip(-mid, 0, 1) + 0.012 * fade * ridge
     rgb = np.empty((ph, pw, 3), np.float32)
     for c in range(3):
         rgb[..., c] = SNOW_RGB[c] * shade
@@ -1071,7 +1273,7 @@ def paint_snow_sheet():
     X, Y = _rows(h, w)
     q = (Y - pad) / SNOW_PPM                                      # band-local meters
     s = X / SNOW_PPM
-    blot = periodic_field(64, pw, pw / SNOW_PPM, 0.64, 0.04, 0.5, 0.8, SEED + 9)
+    blot = periodic_field(h, pw, pw / SNOW_PPM, h / SNOW_PPM, 0.04, 0.5, 0.8, SEED + 9)
     blot = np.tile(blot, (1, w // pw))[:h]
     edge = np.minimum(q, DYE_W - q) + 0.035 * blot                # meters inside the band (ragged spray edge)
     cov = np.clip(edge / 0.05 + 0.5, 0.0, 1.0) * (0.86 + 0.10 * blot)
@@ -1081,18 +1283,29 @@ def paint_snow_sheet():
     C.put((x0, y0, w, h), dye_rgb, np.tile(sm[:h], (1, w // pw)) * (1 - 0.3 * cov), nu=np.tile(nu[:h], (1, w // pw)),
           nv=np.tile(nv[:h], (1, w // pw)), ctl_r=0.0, ctl_g=0.0)
     C.dilate((x0, y0, w, h))
-    # stake strip: orange (slot 2) with a reflective band, q = height from the stake foot
+    # stake strip: orange (slot 2) with a reflective band; u = height from the stake foot (the strip lies along u)
     x0, y0, w, h = sh["regions"]["stake"]
     z1 = STAKE["sink"] + STAKE["up"]
     X, Y = _rows(h, w)
-    qz = (Y - 4) / (h - 8) * z1
-    band = (qz > z1 - 0.32) & (qz < z1 - 0.22)
+    uz = (X - 4) / (w - 8) * z1
+    band = (uz > z1 - 0.32) & (uz < z1 - 0.22)
     rgbs = np.where(band[..., None], np.asarray(REFLECT[0], np.float32), np.asarray(TINT_BASE[0], np.float32))
     C.put((x0, y0, w, h), rgbs, np.where(band, REFLECT[2], 0.50), ctl_r=0.0, ctl_g=np.where(band, 0.0, 1.0))
-    C.dilate((x0, y0, w, h))
-    x0, y0, w, h = sh["regions"]["spare"]
-    reps = -(-w // pw)
-    C.put((x0, y0, w, h), np.tile(rgb[:h], (1, reps, 1))[:, :w], np.tile(sm[:h], (1, reps))[:, :w], ctl_r=0.0, ctl_g=0.0)
+    C.dilate((x0, y0, w, h), d=4)
+    # pipe lip dye: the park blue at ~75 % saturation (a long pipe lip reads loud at full strength); u = along (stretched per
+    # row), v = across the 0.35 m band, a sprayed edge each side
+    x0, y0, w, h = sh["regions"]["pipe_dye"]
+    X, Y = _rows(h, w)
+    qd = (Y - 4) / (h - 8) * PIPE["dye"]
+    noise = periodic_field(h, w, 6.0, 0.36, 0.08, 1.0, 0.8, SEED + 10)
+    cov = np.clip((np.minimum(qd, PIPE["dye"] - qd) + 0.02 * noise) / 0.04 + 0.5, 0.0, 1.0) * (0.84 + 0.08 * noise)
+    dye = np.asarray(DYE_RGB, np.float32)
+    lum = float(dye @ np.asarray((0.2126, 0.7152, 0.0722), np.float32))
+    dye = lum + 0.75 * (dye - lum)
+    srgb = np.asarray(SNOW_RGB, np.float32) * (1.0 + 0.01 * noise)[..., None]
+    C.put((x0, y0, w, h), srgb * (1 - cov[..., None]) + dye * cov[..., None], SNOW_SMOOTH * (1 - 0.3 * cov), ctl_r=0.0,
+          ctl_g=0.0)
+    C.dilate((x0, y0, w, h), d=4)
     return C.maps()
 
 
@@ -1119,18 +1332,29 @@ def paint_hw_sheet():
     C.put((x0, y0, w, h), np.asarray(PAINT_BASE[0], np.float32) * (1.0 + 0.02 * mott)[..., None], PAINT_BASE[2] + 0.02 * mott,
           ctl_r=1.0, ctl_g=0.0)
     C.dilate((x0, y0, w, h))
+    # galvanized coping and side band: mottle plus bright lengthwise scuffs where edges are ridden (u = along)
     x0, y0, w, h = sh["regions"]["galv"]
     mott = periodic_field(h, w, 1, 1, 0.1, 0.6, 1, SEED + 55)
-    C.put((x0, y0, w, h), np.asarray(GALV[0], np.float32) * (1.0 + 0.03 * mott)[..., None], GALV[2] + 0.03 * mott, metal=1.0,
-          ctl_r=0.0, ctl_g=0.0)
+    sc = periodic_field(h, w, 1, 1, 0.01, 0.05, 0.4, SEED + 57)
+    scuff = np.clip((np.repeat(sc[:, :1], w, axis=1) - 0.35) * 4.0, 0, 1)
+    C.put((x0, y0, w, h), np.asarray(GALV[0], np.float32) * (1.0 + 0.03 * mott + 0.10 * scuff)[..., None],
+          GALV[2] + 0.03 * mott + 0.10 * scuff, metal=1.0, ctl_r=0.0, ctl_g=0.0)
     C.dilate((x0, y0, w, h))
-    # plastic top: u along the box (wear streaks run along), v across
+    # plastic top: u along the box (wear streaks run along), v across; two cross seams split it into three sheets
     x0, y0, w, h = sh["regions"]["plastic"]
     st = periodic_field(h, w, 1, 1, 0.02, 0.08, 0.5, SEED + 56)
     streak = 0.5 + 0.5 * np.repeat(st[:, :1], w, axis=1)
     wear = np.clip((streak - 0.55) * 3.0, 0, 1) * 0.6
-    C.put((x0, y0, w, h), np.asarray(PLASTIC_TOP[0], np.float32) * (1.0 + 0.9 * wear)[..., None],
-          PLASTIC_TOP[2] - 0.12 * wear, ctl_r=0.0, ctl_g=0.0)
+    X, _Y = _rows(h, w)
+    sfrac = (X - 4) / (w - 8)
+    seam = np.zeros_like(sfrac)
+    nsu = np.zeros_like(sfrac)
+    for c in (1.0 / 3.0, 2.0 / 3.0):
+        dpx = (sfrac - c) * (w - 8)
+        seam = np.maximum(seam, np.clip(1.6 - np.abs(dpx), 0.0, 1.0))
+        nsu += np.where(np.abs(dpx) < 2.5, -0.35 * np.sign(dpx), 0.0)
+    rgbt = np.asarray(PLASTIC_TOP[0], np.float32) * (1.0 + 0.9 * wear)[..., None] * (1.0 - 0.55 * seam)[..., None]
+    C.put((x0, y0, w, h), rgbt, PLASTIC_TOP[2] - 0.12 * wear, nu=nsu, nv=np.zeros_like(nsu), ctl_r=0.0, ctl_g=0.0)
     C.dilate((x0, y0, w, h))
     # side panel: slot 2 tint with slot 1 steel uprights and a kick band at the foot (s = 0 .. BOX_LEN along u)
     x0, y0, w, h = sh["regions"]["panel"]
@@ -1216,9 +1440,11 @@ def contracts(prefab, obj, info):
                  "above_grade_halfwidth": round(float(np.abs(above[:, 0]).max()), 3)}
     if kind == "kicker":
         d = KICKERS[spec["size"]]
-        snow = co[np.abs(co[:, 0]) < d["W"] / 2 - 1.0]
-        if abs(snow[:, 2].max() - d["H"] - STAKE["up"]) > 1e-3:
-            fails.append(f"stake top {snow[:, 2].max():.3f} != lip + {STAKE['up']}")
+        if abs(hi[2] - d["H"] - STAKE["up"]) > 1e-3:
+            fails.append(f"stake top {hi[2]:.3f} != lip + {STAKE['up']}")
+        body = co[co[:, 2] < d["H"] + 0.05]                       # all but the stake tops (stake feet sit 0.2 m down)
+        if not 0.0 <= d["H"] - body[:, 2].max() < 0.08:          # the rounded crest sits a few cm under the design lip
+            fails.append(f"snow top {body[:, 2].max():.3f} != lip {d['H']}")
     if kind == "pipe":
         if lo[2] < -PIPE_SKIRT_DOWN - 1e-4 or abs(hi[2] - PIPE["R"] - PIPE["vert"]) > 1e-3:
             fails.append(f"pipe z range {lo[2]:.3f}..{hi[2]:.3f}")
@@ -1252,6 +1478,9 @@ def code_contract(prefab, info):
          "pitch": "least-squares line of 5 terrain samples over prefab z in [-L, 0] (design 2.2)",
          "skirt_m": [PIPE_SKIRT_OUT, PIPE_SKIRT_DOWN] if kind == "pipe" else [SKIRT_OUT, SKIRT_DOWN]}
     c.update({k: v for k, v in n.items()})
+    c["footprint_note"] = "[L, W] m: W = the true width at grade (apron ends), no fixed lane width in the art"
+    c["min_trail_width_rule"] = f"T355c: footprint W + 2 x {WALL_CLEAR_M} m wall clearance"
+    c["grade_pct_note"] = "[min, max] spine grade (%) for this feature: below the min a rider cannot carry the speed"
     c["ride_frame_note"] = "y values = distance downhill from the origin (prefab z = -y), heights above the pitched plane"
     return c
 
@@ -1267,13 +1496,18 @@ def export_one(prefab, out_root, views_dir=None, args=None):
     obj, info = build_asset(prefab)
     held = contracts(prefab, obj, info)
     sheet = sheet_of(prefab)
-    if sheet is None:
+    if sheet is None and prefab == GATE_OWNER:
         maps = gate_maps(prefab, info["gate_build"])
         for suffix, (arr, is_data) in maps.items():
             cs2_asset._write_png_raw(os.path.join(asset_dir, f"{name}_{suffix}.png"), f"{name}_{suffix}", arr, GATE_TEX,
                                      is_data)
         cs2_asset.write_settings(asset_dir, name)
-        tex_dir, tex_name, A, tex = asset_dir, name, GATE_TEX, "own 512 set"
+        tex_dir, tex_name, A, tex = asset_dir, name, GATE_TEX, "gate set OWNER (S / M / L plate cells)"
+    elif sheet is None:
+        own = mesh_name(GATE_OWNER)
+        cs2_asset.write_settings(asset_dir, name, shared_from=f"../{own}/{own}")
+        tex_dir, tex_name, A = os.path.join(os.path.dirname(asset_dir), own), own, GATE_TEX
+        tex = f"gate set sharer of {own}"
     elif SHEETS[sheet]["owner"] == prefab:
         write_sheet(sheet, asset_dir, name)
         cs2_asset.write_settings(asset_dir, name)
@@ -1515,9 +1749,9 @@ def shots(built, out_dir, ctx_dir=None, samples=None):
         I = M.Identity(4)
         # --- lineup (everything but the pipe), person for scale ------------------------------------------------------
         line, x = [], 0.0
-        for pn, wdt in (("SkiParkGateS", 3.0), ("SkiParkGateM", 3.0), ("SkiParkGateL", 3.0), ("SkiParkBox", 3.0),
-                        ("SkiParkBoxWide", 4.0), ("SkiParkRailFlat", 3.0), ("SkiParkRailKink", 3.0), ("SkiParkKickerS", 6.0),
-                        ("SkiParkKickerM", 8.0), ("SkiParkKickerL", 10.0)):
+        for pn, wdt in (("SkiParkGateS", 3.0), ("SkiParkGateM", 3.0), ("SkiParkGateL", 3.0), ("SkiParkBox", 4.0),
+                        ("SkiParkBoxWide", 5.0), ("SkiParkRailFlat", 4.0), ("SkiParkRailKink", 4.0), ("SkiParkKickerS", 8.0),
+                        ("SkiParkKickerM", 11.0), ("SkiParkKickerL", 16.0)):
             if pn in built:
                 x += wdt / 2 + 1.0
                 line += inst(pn, T(x, 0.0, 0.0))
@@ -1528,13 +1762,16 @@ def shots(built, out_dir, ctx_dir=None, samples=None):
         shot("lineup_side", line, (x / 2, 20.0, 1.0), (1.0, -0.15, 0.25), 0.9 * x, (2400, 1000))
 
         # --- scale close-ups -------------------------------------------------------------------------------------------
-        for pn, tgt, dirn, dist, ppos in (("SkiParkRailFlat", (0, 5.0, 0.6), (0.9, -0.7, 0.35), 7.5, (1.0, 4.4, 0.0)),
-                                          ("SkiParkRailKink", (0, 6.0, 0.6), (-0.9, -0.6, 0.35), 8.5, (-1.0, 6.4, 0.0)),
-                                          ("SkiParkBox", (0, 4.5, 0.4), (0.9, -0.7, 0.4), 7.0, (0.9, 4.0, 0.0)),
-                                          ("SkiParkBoxWide", (0, 4.5, 0.4), (0.9, -0.7, 0.4), 7.5, (1.4, 4.0, 0.0)),
-                                          ("SkiParkKickerS", (0, 6.0, 0.6), (0.9, -0.6, 0.4), 14.0, (2.6, 5.5, 0.0)),
-                                          ("SkiParkKickerM", (0, 11.0, 1.0), (0.9, -0.5, 0.45), 24.0, (0.0, 6.4, 1.8)),
-                                          ("SkiParkKickerL", (0, 17.0, 1.4), (0.9, -0.5, 0.45), 36.0, (0.0, 9.2, 2.8)),
+        tbl = {k: kicker_profile(k)[1]["table"] for k in KICKERS}          # people stand on the table (y0, y1, z)
+        for pn, tgt, dirn, dist, ppos in (("SkiParkRailFlat", (0, 5.0, 0.6), (0.9, -0.7, 0.35), 7.5, (1.9, 4.4, 0.0)),
+                                          ("SkiParkRailKink", (0, 6.0, 0.6), (-0.9, -0.6, 0.35), 8.5, (-1.9, 6.4, 0.0)),
+                                          ("SkiParkBox", (0, 4.5, 0.4), (0.9, -0.7, 0.4), 7.0, (1.7, 4.0, 0.0)),
+                                          ("SkiParkBoxWide", (0, 4.5, 0.4), (0.9, -0.7, 0.4), 7.5, (2.2, 4.0, 0.0)),
+                                          ("SkiParkKickerS", (0, 6.0, 0.6), (0.9, -0.6, 0.4), 15.0, (4.4, 5.5, 0.0)),
+                                          ("SkiParkKickerM", (0, 11.0, 1.0), (0.9, -0.5, 0.45), 26.0,
+                                           (0.0, tbl["M"][0] + 1.0, tbl["M"][2])),
+                                          ("SkiParkKickerL", (0, 17.0, 1.4), (0.9, -0.5, 0.45), 38.0,
+                                           (0.0, tbl["L"][0] + 1.5, tbl["L"][2])),
                                           ("SkiParkGateM", (0, 0, 1.8), (0.4, -1.0, 0.12), 6.0, (0.3, -1.2, 0.0))):
             if pn in built:
                 g = inst(pn, I) + context("person", T(*ppos) @ Rz(-20.0))
@@ -1547,7 +1784,7 @@ def shots(built, out_dir, ctx_dir=None, samples=None):
         if "SkiParkKickerM" in built:
             g = inst("SkiParkKickerM", I)
             shot("kickerM_lip_detail", g, (0.0, 6.5, 1.6), (0.7, -1.0, 0.45), 6.0, (1400, 1000))
-            shot("kickerM_profile", g + context("person", T(0.0, 6.4, 1.8) @ Rz(-90.0)), (0.0, 15.0, 1.4), (1.0, 0.0, -0.045), 24.0,
+            shot("kickerM_profile", g + context("person", T(0.0, tbl["M"][0] + 1.0, tbl["M"][2]) @ Rz(-90.0)), (0.0, 15.0, 1.4), (1.0, 0.0, -0.045), 24.0,
                  (2200, 800))
         if "SkiParkRailFlat" in built:
             g = inst("SkiParkRailFlat", I)
@@ -1555,11 +1792,11 @@ def shots(built, out_dir, ctx_dir=None, samples=None):
 
         # --- the halfpipe ---------------------------------------------------------------------------------------------
         if "SkiParkPipe" in built:
-            g = inst("SkiParkPipe", I) + context("person", T(0.0, 60.0, 0.0)) + context("person", T(8.65, 64.0, PIPE["R"] + PIPE["vert"]) @ Rz(80.0))
+            g = inst("SkiParkPipe", I) + context("person", T(0.0, 60.0, 0.0)) + context("person", T(PIPE["half_flat"] + PIPE["R"] + 0.8, 64.0, PIPE["R"] + PIPE["vert"]) @ Rz(80.0))
             shot("pipe_drop_in", g, (0.0, 40.0, 2.0), (0.0, -1.0, 0.35), 45.0, (1920, 1080))
             shot("pipe_three_quarter", g, (0.0, 55.0, 2.0), (0.8, -0.9, 0.6), 75.0, (1920, 1080))
             shot("pipe_inside", g, (0.0, 62.0, 2.5), (0.05, -1.0, 0.12), 16.0, (1920, 1080))
-            shot("pipe_wall_person", g, (7.6, 63.0, 4.6), (-1.0, -0.25, 0.22), 13.0, (1600, 1000))
+            shot("pipe_wall_person", g, (9.0, 63.0, 4.6), (-1.0, -0.25, 0.22), 13.0, (1600, 1000))
             shot("pipe_end_taper", g, (0.0, 112.0, 2.0), (0.5, 1.0, 0.35), 32.0, (1920, 1080))
             shot("pipe_section", g, (0.0, 60.0, 2.5), (0.0, 1.0, 0.0), 34.0, (2200, 900))
 
@@ -1578,7 +1815,7 @@ def shots(built, out_dir, ctx_dir=None, samples=None):
             park += inst(pn, upright(px, py) if pn.startswith("SkiParkGate") else slope @ T(px, py, 0.0))
         if "SkiParkPipe" in built:
             park += inst("SkiParkPipe", slope @ T(-40.0, 20.0, 0.0))
-        for px, py in ((2.5, 30.0), (-3.0, 70.0), (13.8, -6.5), (2.0, 104.0)):
+        for px, py in ((2.5, 30.0), (-3.0, 70.0), (13.8, -6.5), (7.5, 104.0)):
             park += context("person", upright(px, py) @ Rz(-20.0))
         line_tgt = slope @ V((0.0, 75.0, 0.0))
         for dist in (30, 60, 120):
@@ -1615,6 +1852,102 @@ def shots(built, out_dir, ctx_dir=None, samples=None):
             shot("compare_close", g + capt, (xx / 2 - 2.0, 0.0, 0.5), (0.35, -1.0, 0.45), 22.0, (2400, 1100))
             shot("compare_30m", g + capt, (xx / 2 - 2.0, 0.0, 0.5), (0.2, -1.0, 1.0), 30.0, (1920, 1080))
             shot("compare_60m", g + capt, (xx / 2 - 2.0, 0.0, 0.5), (0.2, -1.0, 1.0), 60.0, (1920, 1080))
+
+        # --- white on white: a plain snow ground and a low winter sun, the same park and cameras ---------------------
+        sun.hide_render = True
+        P._make_world(rig, elevation_deg=WINTER_SUN_DEG, sun_energy=WINTER_SUN_ENERGY)
+        snow_ground_material(rig, ground)
+        for dist in (30, 60, 120):
+            shot(f"winter_{dist}m", park, line_tgt, (0.45, 1.0, 1.1), float(dist), (1920, 1080), ground_mw=slope,
+                 ground_scale=10.0)
+        shot("winter_pipe_60m", park, slope @ V((-40.0, 60.0, 0.0)), (0.5, 1.0, 1.0), 60.0, (1920, 1080), ground_mw=slope,
+             ground_scale=10.0)
+    finally:
+        rig.restore()
+    return written
+
+
+WINTER_SUN_DEG, WINTER_SUN_ENERGY = 22.0, 3.2
+GROUND_SNOW_RGB = (0.90, 0.92, 0.95)     # a plain snow ground a hair brighter than our snow (the vanilla overlay side)
+
+
+def snow_ground_material(rig, ground):
+    """A plain snow ground (world-space noise in color and bump, no corduroy) for the white-on-white test."""
+    import cs2_preview as P
+    mat = rig.track_data(bpy.data.materials, bpy.data.materials.new("A1SnowGround"))
+    mat.use_nodes = True
+    nt = mat.node_tree
+    bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+    geo = nt.nodes.new("ShaderNodeNewGeometry")
+    noise = nt.nodes.new("ShaderNodeTexNoise")
+    noise.inputs["Scale"].default_value = 0.45
+    noise.inputs["Detail"].default_value = 6.0
+    nt.links.new(geo.outputs["Position"], noise.inputs["Vector"])
+    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    lin = [float(c) for c in P._srgb_to_linear(np.asarray(GROUND_SNOW_RGB, np.float32))]
+    ramp.color_ramp.elements[0].position, ramp.color_ramp.elements[1].position = 0.3, 0.7
+    ramp.color_ramp.elements[0].color = [c * 0.96 for c in lin] + [1.0]
+    ramp.color_ramp.elements[1].color = [min(1.0, c * 1.02) for c in lin] + [1.0]
+    nt.links.new(noise.outputs["Fac"], ramp.inputs["Fac"])
+    nt.links.new(ramp.outputs["Color"], bsdf.inputs["Base Color"])
+    bump = nt.nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.25
+    nt.links.new(noise.outputs["Fac"], bump.inputs["Height"])
+    nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+    bsdf.inputs["Roughness"].default_value = 0.75
+    ground.data.materials.clear()
+    ground.data.materials.append(mat)
+    return mat
+
+
+# Before / after pairs: the same cameras, light and ground for both generations (from above at 60 m)
+PAIR_SETS = (
+    ("kickers", (("SkiParkKickerS", 0.0, 0.0), ("SkiParkKickerM", 14.0, 0.0), ("SkiParkKickerL", 32.0, 0.0)),
+     (16.0, 22.0, 1.0)),
+    ("pipe", (("SkiParkPipe", 0.0, 0.0),), (0.0, 24.0, 2.0)),
+    ("rails", (("SkiParkRailFlat", 0.0, 0.0), ("SkiParkRailKink", 6.0, 0.0), ("SkiParkBox", 12.0, 0.0),
+               ("SkiParkBoxWide", 18.0, 0.0)), (9.0, 5.0, 0.3)),
+)
+PAIR_DIR = (0.25, -0.55, 1.0)
+
+
+def pair_shots(built, out_dir, tag, samples=None, tint=None):
+    """pair_<set>_<tag>.png for the before / after composites. `built`: {prefab: (obj, tex_dir, tex_name)}."""
+    import cs2_preview as P
+    tint = tint or default_tint
+    out_dir = os.path.abspath(out_dir)
+    os.makedirs(out_dir, exist_ok=True)
+    first = next(iter(built.values()))[0]
+    rig = P._Rig(first, samples)
+    first.hide_render = True
+    written = {}
+    try:
+        cam = P._make_camera(rig)
+        P._make_world(rig, **P.NOON)
+        ground = P._make_ground(rig)
+        snow_ground_material(rig, ground)
+        ground.scale = (10.0, 10.0, 1.0)
+        sc = rig.scene
+        shown = []
+        for set_name, items, target in PAIR_SETS:
+            for o in shown:
+                o.hide_render = True
+            shown = []
+            for pn, x, y in items:
+                if pn not in built:
+                    continue
+                obj, tdir, tname = built[pn]
+                me = rig.track_data(bpy.data.meshes, obj.data.copy())
+                me.materials.clear()
+                me.materials.append(P._pbr_material(rig, tdir, tname, tint(pn), mat_name=f"Pair{tag}_{pn}"))
+                o = rig.track(bpy.data.objects.new(f"P_{pn}", me))
+                bpy.context.collection.objects.link(o)
+                o.matrix_world = M.Translation((x, y, 0.0))
+                shown.append(o)
+            sc.render.resolution_x, sc.render.resolution_y = 1600, 1000
+            P._aim(cam, target, PAIR_DIR, 60.0)
+            written[set_name] = P._render(rig, os.path.join(out_dir, f"pair_{set_name}_{tag}.png"), engine="EEVEE")
+            print(f"[park_features] pair -> {written[set_name]}")
     finally:
         rig.restore()
     return written
@@ -1638,7 +1971,7 @@ def parse_args(argv):
 
 
 def order(names):
-    owners = [SHEETS[s]["owner"] for s in SHEETS]
+    owners = [SHEETS[s]["owner"] for s in SHEETS] + [GATE_OWNER]
     return [n for n in owners if n in names] + [n for n in names if n not in owners]
 
 
@@ -1671,6 +2004,7 @@ def main(argv=None):
                                                        "color_properties_surgery", "validation")}
     if args.shots:
         shots(built, args.shots, ctx_dir=args.context, samples=args.samples)
+        pair_shots(built, args.shots, "after", samples=args.samples)
     with open(os.path.join(os.path.abspath(args.out), f"park-features-{LETTER}.summary.json"), "w", encoding="utf-8") as fh:
         json.dump(summary, fh, indent=1)
     if args.manifest:
@@ -1678,7 +2012,7 @@ def main(argv=None):
             json.dump({"generator": "assets/blender/park_features.py", "ticket": f"T355 A1 art {LETTER} (previews; not imported)",
                        "note": "Mesh facts and the code contract per asset. Code frame: prefab +Z = uphill, a feature runs "
                                "from its origin to prefab z = -L. Sheets: snow (owner SkiParkKickerSA), hardware (owner "
-                               "SkiParkRailFlatA), gates own 512 sets.",
+                               "SkiParkRailFlatA), gates one 1024 set (owner SkiParkGateSA).",
                        "sheets": {k: {"owner": mesh_name(v["owner"]), "px": v["A"], "regions": v["regions"],
                                       "period_px": v["period"]} for k, v in SHEETS.items()},
                        "assets": manifest}, fh, indent=1)
