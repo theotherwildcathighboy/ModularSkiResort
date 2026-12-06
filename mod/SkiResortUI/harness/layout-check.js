@@ -620,7 +620,11 @@
    *   picBand      side by side: the stack 180 px taller than the picture column's content (G3: 135 px empty under the picture at 4K)
    *   labelPast    a Plan label drawn across the picture's right edge (the cut "Lower Chicka")
    */
+  /** r12: the game's top-left button row ends this far down (trailMapRules MAP_TOP_BUTTONS_REM; test-hub-rules T-map.10c holds them equal). */
+  const TOP_BUTTONS_REM = 50;
   const MAP_FAULTS = {
+    // r12 (test slot 7 FAIL 3): the panel's top back at y 0.12 of a tall panel's free height (its top over the game's top-left buttons)
+    topOverButtons(p) { p.style.top = "20rem"; p.style.transform = "translate(0, 0)"; },
     stackEm(p) { const st = q(cls("mapStack"), p); if (st) st.style.height = "calc(500rem + 3em)"; },
     stackTall(p) { const st = q(cls("mapStack"), p); if (st) st.style.height = (st.getBoundingClientRect().height + 3 * parseFloat(getComputedStyle(st).fontSize) * 1.7) + "px"; },
     picCentered(p) { const st = q(cls("mapStack"), p), pc = st && st.firstElementChild; if (pc) { st.style.height = (st.getBoundingClientRect().height + 180) + "px"; pc.style.justifyContent = "center"; const lo = q(cls("mapPicLow"), pc); if (lo) lo.style.marginTop = "0px"; } },
@@ -844,6 +848,12 @@
       // moves a block): the other column may then be that much shorter
       const noteRoom = q(cls("mapExportNote"), stackEl) ? rowH * 2 : 0;
       if (below - fb > rowH + noteRoom + 0.5) fail(`an empty band of ${Math.round(below - fb)} px under the picture (more than one row, ${Math.round(rowH)} px): the two columns are too unequal, move a block under the picture`);
+    }
+    // r12 (test slot 7 FAIL 3: at 4K, Plan, text scale 1.5 the panel's top, 44 rem, covered the game's third top-left button, our hub button):
+    // the panel's top stays under the game's top-left button row (MAP_TOP_BUTTONS_REM; trailMapRules mapInitialY)
+    {
+      const top = p.getBoundingClientRect().top / remPx;
+      if (top < TOP_BUTTONS_REM - 0.05) fail(`top-left buttons: the panel's top is ${Math.round(top * 10) / 10} rem, over the game's top-left button row (it ends ${TOP_BUTTONS_REM} rem down)`);
     }
     // slot 6 (T353c, test slot 6: at 4K, Plan, text scale 1.5 the note covered the game's third top-left button): the note is a plate over
     // the picture, out of the flow: (a) inside the picture's frame, (b) not cut, (c) the panel keeps its box with the note hidden (its height and

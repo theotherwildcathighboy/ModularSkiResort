@@ -55,24 +55,32 @@ import { BandMarker, LocText, Num, Tip, TipLines, cx, numArg } from "./parts";
 import { ToggleAct } from "./QuickRunsControls";
 import { currentResort, liftsOf, resortEntries, runsOf } from "./resortData";
 import {
-  MAP_COLOR, MARK_KEEP_U, PANO_BASE_CHARS, PANO_PEAK_CHARS, PANO_REM_PER_U, PANO_SUMMIT_CHARS, SPOT_FIRST_PRIO, SPOT_FAN_SPOTS, RELIEF_LOAD_MS, compassTurn, exportNote, MAP_SIDE_REM, frameFacts, LEGEND_EU_MARK_EXTRA_REM, legendRows, mapFrame, mapSideRem, mapStackParts, mapStatCols, mapSideBySide, mapSbsParts, mapSbsPlace, mapStackHeightCss, mapInitialX, MAP_PANEL_TOP, MAP_PANEL_REM, MAP_PANEL_SBS_REM, xsFontRem, MAP_COL_INNER_REM, MAP_COL_STAT_COLS, panoCompassZone, panoLabels, dashPattern,
+  MAP_COLOR, MARK_KEEP_U, PANO_BASE_CHARS, PANO_PEAK_CHARS, PANO_REM_PER_U, PANO_SUMMIT_CHARS, SPOT_FIRST_PRIO, SPOT_FAN_SPOTS, RELIEF_LOAD_MS, compassTurn, exportNote, MAP_SIDE_REM, frameFacts, LEGEND_EU_MARK_EXTRA_REM, legendRows, mapFrame, mapSideRem, mapStackParts, mapStatCols, mapSideBySide, mapSbsParts, mapSbsPlace, mapStackHeightCss, mapInitialX, mapInitialY, mapPanelHeightRem, MAP_PANEL_REM, MAP_PANEL_SBS_REM, xsFontRem, MAP_COL_INNER_REM, MAP_COL_STAT_COLS, panoCompassZone, panoLabels, dashPattern,
   dashes, hollowWidths,
   isSpine, labelAnchor, labelLeadSpots, labelPriority, labelSpots, labelWidthU,
   loopLabelSpots, mapColorKey, placeLabels, pointsAttr, polyLength, reliefHas, reliefRect, reliefShown, SPOT_CHARS, labelLineU, scaleBar, shadeBase, shadeFill,
   shadeRuns, smoothLine, spotSpots, strokeWidthU, subPolyline,
-  EXPORT_NOTE_MS, PICTO_PANEL_U, PICTO_PLAN_U, exportNoteVisible, pictoBadge, pictoRow, pictoShown, placeRowsOf, planBadges,
+  EXPORT_NOTE_MS, panoOverlaySig, PICTO_PANEL_U, PICTO_PLAN_U, exportNoteVisible, pictoBadge, pictoRow, pictoShown, placeRowsOf, planBadges,
 } from "./trailMapRules";
 import { textScale } from "./iconKey";
 import type { BadgePlaced, FrameCell, MapColorKey, MapFrame, MapRect, PanoGlyph, PictoEl } from "./trailMapRules";
-import { EU_CLASS, euCounts, unpackUnits } from "./units";
+import { EU_CLASS, euClassesShown, euCounts, unpackUnits } from "./units";
 import styles from "./hub.module.scss";
 
 /** At the left screen edge, near the top: the hub takes the right edge (x 0.98) and a click on a name moves the camera pivot to the screen
  *  center, so the middle stays free (T6b, 2026-12-04: a map that touched the hub covered 47 % to 75 % of the width). r11 map-fit (test slot 5):
  *  the left edge starts right of the game's top-left button row (the (i) button and two mod buttons), trailMapRules MAP_PANEL_LEFT_REM, so it
  *  never covers our hub button or another mod's. x is that offset over the free width (screen width less the panel's), see mapInitialX. */
-export function trailMapInitialPosition(screenWidthRem: number, panelRem: number): { x: number; y: number } {
-  return { x: mapInitialX(screenWidthRem, panelRem), y: MAP_PANEL_TOP };
+export function trailMapInitialPosition(screenWidthRem: number, panelRem: number, viewRem: number, panelHeightRem: number): { x: number; y: number } {
+  return { x: mapInitialX(screenWidthRem, panelRem), y: mapInitialY(viewRem, panelHeightRem) };
+}
+
+/** r12: the value of the first render with this signature, as long as the signature stays the same (a push with equal content keeps the old
+ *  arrays, so the memos keyed on them do not run again). */
+function useStableBy<T>(sig: number, value: T): T {
+  const ref = useRef<{ sig: number; value: T } | null>(null);
+  if (ref.current === null || ref.current.sig !== sig) ref.current = { sig, value };
+  return ref.current.value;
 }
 
 /** The chip border class of a rating color (hub.module.scss: the color is the rating token). */
@@ -214,8 +222,8 @@ const NO_MARKS: LegendHas = { natural: false, closed: false, bowl: false, thin: 
  *  image shows and draws them: reliefLayers), the lift, then the services (mapFrame services). They flow into rows by their estimated widths
  *  (trailMapRules legendRows): no word is cut at a large text scale, and no row is left empty (r9 slot3-map). `chars` is the estimate's input. */
 interface LegendItem { key: string; el: JSX.Element; chars: number; extra?: number }
-function legendItems({ t, scheme, has, services, picto = [], lotSpaces = 0, streetSpaces = 0 }: { t: Translate; scheme: number; has: LegendHas;
-  services: readonly FrameCell[]; picto?: readonly number[]; lotSpaces?: number; streetSpaces?: number }): LegendItem[] {
+function legendItems({ t, scheme, has, services, picto = [], lotSpaces = 0, streetSpaces = 0, euShown }: { t: Translate; scheme: number; has: LegendHas;
+  services: readonly FrameCell[]; picto?: readonly number[]; lotSpaces?: number; streetSpaces?: number; euShown?: readonly boolean[] }): LegendItem[] {
   const eu = scheme === GRADE_SCHEME.European;
   const out: LegendItem[] = [];
   const add = (key: string, swatch: JSX.Element, word: string, extra?: number): void => {
@@ -226,11 +234,13 @@ function legendItems({ t, scheme, has, services, picto = [], lotSpaces = 0, stre
       </div>) });
   };
   if (eu) {
-    add("g", <BandMarker band={BAND.Green} euClass={EU_CLASS.Green} />, t(HUB_LOC.mapLegendGreen), LEGEND_EU_MARK_EXTRA_REM);
-    add("b", <BandMarker band={BAND.Green} euClass={EU_CLASS.Blue} />, t(HUB_LOC.mapLegendBlue), LEGEND_EU_MARK_EXTRA_REM);
-    add("r", <BandMarker band={BAND.Green} euClass={EU_CLASS.Red} />, t(HUB_LOC.mapLegendRed), LEGEND_EU_MARK_EXTRA_REM);
-    add("k", <BandMarker band={BAND.Green} euClass={EU_CLASS.Black} />, t(HUB_LOC.mapLegendBlack), LEGEND_EU_MARK_EXTRA_REM);
-    add("o", <BandMarker band={BAND.Green} euClass={EU_CLASS.Route} />, t(HUB_LOC.mapLegendRoute), LEGEND_EU_MARK_EXTRA_REM);
+    // r12 (test slot 7 idea): only the classes the area's trails have, as the pictogram key (euClassesShown; the poster's PosterRules.EuClassesShown)
+    const on = (c: number): boolean => !euShown || euShown[c] !== false;
+    if (on(EU_CLASS.Green)) add("g", <BandMarker band={BAND.Green} euClass={EU_CLASS.Green} />, t(HUB_LOC.mapLegendGreen), LEGEND_EU_MARK_EXTRA_REM);
+    if (on(EU_CLASS.Blue)) add("b", <BandMarker band={BAND.Green} euClass={EU_CLASS.Blue} />, t(HUB_LOC.mapLegendBlue), LEGEND_EU_MARK_EXTRA_REM);
+    if (on(EU_CLASS.Red)) add("r", <BandMarker band={BAND.Green} euClass={EU_CLASS.Red} />, t(HUB_LOC.mapLegendRed), LEGEND_EU_MARK_EXTRA_REM);
+    if (on(EU_CLASS.Black)) add("k", <BandMarker band={BAND.Green} euClass={EU_CLASS.Black} />, t(HUB_LOC.mapLegendBlack), LEGEND_EU_MARK_EXTRA_REM);
+    if (on(EU_CLASS.Route)) add("o", <BandMarker band={BAND.Green} euClass={EU_CLASS.Route} />, t(HUB_LOC.mapLegendRoute), LEGEND_EU_MARK_EXTRA_REM);
   } else {
     // P3a (T347): the map words of the ratings (DECISIONS 784)
     add("g", <BandMarker band={BAND.Green} gradePct={0} />, t(HUB_LOC.mapLegendEasy));
@@ -504,7 +514,13 @@ export function TrailMapPanel(): JSX.Element | null {
   const shade = useMemo(() => (showRelief || !planView ? [] : shadeRuns(map.shade, map.grid, shadeBg)), [showRelief, planView, map.shade, map.grid, shadeBg]);
   const spots = map.spots ?? [];
   // T353c: the merged place rows (contract 85 `panoPlaces` / `places`, T353b; placeRowsOf keeps a malformed row from drawing)
-  const panoPlaces = useMemo(() => placeRowsOf(map.panoPlaces), [map.panoPlaces]);
+  // r12 (test slot 7 note 5: every Save as picture in Panorama had two 125-177 ms frames, Plan 21-24 ms): C# pushes the whole trailMap state on
+  // each export status change (saving, saved), and in Panorama the state carries the shown build's overlay (panoLines, panoSpots, panoPlaces;
+  // empty in Plan). Each push gave new arrays, so the panorama's label placement (panoLabels) ran again for the same overlay. The overlay is
+  // now kept while its content signature (panoOverlaySig) is the same: a push that changes only the export fields places nothing again.
+  const overlay = useStableBy(panoOverlaySig(map.panoLines, map.panoSpots, map.panoPlaces),
+    { lines: map.panoLines ?? [], spots: map.panoSpots ?? [], places: map.panoPlaces });
+  const panoPlaces = useMemo(() => placeRowsOf(overlay.places), [overlay.places]);
   const planPlaces = useMemo(() => placeRowsOf(map.places), [map.places]);
   // r11 map-fit item 8: trail and cat track lines are drawn (and named) smoothed (corner cutting, ends pinned); lifts stay straight cables
   const trailsS = useMemo(() => map.trails.map((r) => (isSpine(r.trailKind, r.loop) ? { ...r, pts: smoothLine(r.pts) } : r)), [map.trails]);
@@ -581,8 +597,8 @@ export function TrailMapPanel(): JSX.Element | null {
   }, [labels, map.trails, map.lifts]);
 
   // Contract 78: the panorama's text. The toggle's corner follows the text scale; the lettering itself has a fixed size.
-  const panoLines = map.panoLines ?? [];
-  const panoSpots = map.panoSpots ?? [];
+  const panoLines = overlay.lines;
+  const panoSpots = overlay.spots;
   // the elevation text's width estimate: "Summit 2,345 m" and "Base 1,400 ft" in characters (a placeholder entry fills only in <LocText>)
   const summitChars = PANO_SUMMIT_CHARS, baseChars = PANO_BASE_CHARS;
   const panoPlaced = useMemo(() => (panoOn
@@ -641,7 +657,8 @@ export function TrailMapPanel(): JSX.Element | null {
   // T353c: the glyphs this view shows, and the parking counts (structural reads: contract 85 fields, 0 until T353b sends them)
   const numOf = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
   const legend = legendItems({ t, scheme, has: panoView ? NO_MARKS : has, services: frame.services,
-    picto: pictoShown(panoView ? panoBadges : planBadgeRows), lotSpaces: numOf(map.lotSpaces), streetSpaces: numOf(map.streetSpaces) });
+    picto: pictoShown(panoView ? panoBadges : planBadgeRows), lotSpaces: numOf(map.lotSpaces), streetSpaces: numOf(map.streetSpaces),
+    euShown: eu ? euClassesShown(row ? euCounts(bands, row.euGreen) : []) : undefined });
   const legendChars = legend.map((i) => i.chars), legendExtras = legend.map((i) => i.extra ?? 0);
   const moreLines = (lost > 0 ? 1 : 0) + (map.more > 0 ? 1 : 0);
   // r10 map-fill: stacked while the picture keeps its full side, side by side (picture left, facts right) when it would shrink: no bars at the
@@ -660,6 +677,10 @@ export function TrailMapPanel(): JSX.Element | null {
   const parts = sbs ? mapSbsParts(tscale, lay, noteOn) : mapStackParts(tscale, lay, noteOn);
   // r11 map-fit: one length in rem, no em (Gameface resolved the em of this height against the parent's font size: trailMapRules mapStackHeightCss)
   const stackHeight = mapStackHeightCss(parts, tscale, sbs ? 0 : side);
+  // r12 (slot 7 FAIL 3): the panel's top below the game's top-left buttons, from its predicted height (with the note's lines, as the cap)
+  const panelH = mapPanelHeightRem(tscale, sbs ? mapSbsParts(tscale, lay, true) : mapStackParts(tscale, lay, true), sbs ? 0 : side);
+  // the game keeps a panel's initialPosition from its mount: a new layout mode is a new panel, so the game places it again
+  const panelKey = `${tscale}|${sbs ? 1 : 0}|${Math.round(viewRem)}`;
   const sbsAt = sbs ? mapSbsPlace(tscale, lay) : { exportRight: true, moreRight: true };
   const exportRight = sbsAt.exportRight, moreRight = sbsAt.moreRight;
   const exportBlock = (
@@ -686,10 +707,11 @@ export function TrailMapPanel(): JSX.Element | null {
 
   return (
     <Panel
+      key={panelKey}
       draggable
       header={<div className={styles.mapTitle}><LocText entry={HUB_FMT.mapTitle} args={{ NAME: area }} /></div>}
       onClose={() => hubTriggers.trailMapOpen(false)}
-      initialPosition={trailMapInitialPosition(screenWidthRem(), sbs ? MAP_PANEL_SBS_REM : MAP_PANEL_REM)}
+      initialPosition={trailMapInitialPosition(screenWidthRem(), sbs ? MAP_PANEL_SBS_REM : MAP_PANEL_REM, viewRem, panelH)}
       className={cx(styles.mapPanel, sbs && styles.mapPanelWide)}
       contentClassName={styles.mapContent}
     >

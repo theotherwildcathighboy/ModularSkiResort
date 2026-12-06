@@ -241,13 +241,16 @@ namespace SkiResortMod.Systems
             {
                 string[] keys = { "Green", "Blue", "Red", "Black", "Route" };
                 string[] words = { "green", "blue", "red", "black", "ski route" };
+                // r12 (test slot 7 idea): only the classes the area's trails have, as the pictogram key (units.ts euCounts); none known: all five
+                bool[] has = PosterRules.EuClassesShown(hasRow, row.Flat, row.Green, row.EuGreen, row.Blue, row.Black, row.DoubleBlack);
                 for (int c = 1; c <= 5; c++)
-                    f.Key.Add(new PosterRules.KeyRow
-                    {
-                        Shape = PosterRules.MarkShape(0, c, true),
-                        Color = PosterRules.MarkColor(0, c, true),
-                        Word = Capitalized(Hub($"TRAIL_MAP_LEGEND[{keys[c - 1]}]", words[c - 1])),
-                    });
+                    if (has[c])
+                        f.Key.Add(new PosterRules.KeyRow
+                        {
+                            Shape = PosterRules.MarkShape(0, c, true),
+                            Color = PosterRules.MarkColor(0, c, true),
+                            Word = Capitalized(Hub($"TRAIL_MAP_LEGEND[{keys[c - 1]}]", words[c - 1])),
+                        });
             }
             else
             {

@@ -261,6 +261,10 @@ namespace SkiResortMod.Systems
         public const int OpRect = 1, OpText = 2, OpMark = 3, OpLine = 4, OpDisc = 5, OpTri = 6, OpGrain = 7;
         /// <summary>T353c: a place badge (PosterPictos): x, y its top-left corner, side, glyph id.</summary>
         public const int OpPicto = 8;
+        /// <summary>r12: the key's place glyphs (PosterPaint.KeyPictos, drawn after the badge rows are placed): the scan's glyph mask, the words'
+        /// first string slot (+ id), the key's x and width, the left half's width, the left column's next row y, the key's first row y, the row
+        /// height, the body text size, the scale k, the left half's rows and the ink (packed 0xRRGGBB).</summary>
+        public const int OpKeyPictos = 9;
         /// <summary>Text alignment against x: the left end, the center, the right end.</summary>
         public const int AlignLeft = 0, AlignCenter = 1, AlignRight = 2;
 
@@ -296,6 +300,14 @@ namespace SkiResortMod.Systems
 
         /// <summary>T353c: a place badge (Pictos id) with its top-left corner at x, y and side px.</summary>
         public static void Picto(List<float> c, int id, float x, float y, float side) => Cmd(c, OpPicto, x, y, side, id);
+
+        /// <summary>r12: the key's place glyphs (OpKeyPictos), laid out by PosterPaint.KeyPictos from the glyphs the placed rows drew.</summary>
+        public static void KeyPictos(List<float> c, int mask, int slot0, float keyX, float keyW, float leftW, float leftY, float keyTop, float rowH, float bodyPx,
+            float k, int leftRows, float3 ink) =>
+            Cmd(c, OpKeyPictos, mask, slot0, keyX, keyW, leftW, leftY, keyTop, rowH, bodyPx, k, leftRows, PackRgb(ink));
+
+        /// <summary>r12: a color as one float (0xRRGGBB; exact under 2^24).</summary>
+        public static float PackRgb(float3 c) => ((int)math.round(c.x) << 16) | ((int)math.round(c.y) << 8) | (int)math.round(c.z);
 
         // ---- what the picture says (filled on the main thread from the hub's rows; the host fills it from a scene) ---------------------------------
 
@@ -457,6 +469,19 @@ namespace SkiResortMod.Systems
 
         public const int ReserveWarnStreak = 2;
         public static bool ReserveWarn(int streak) => streak >= ReserveWarnStreak;
+
+        /// <summary>r12 (test slot 7 idea): the European classes the key lists (index = EuClass 1..5; 0 unused): those the area's trails have, by
+        /// the trails per band and how many Green-band trails show green (units.ts euCounts, the hub legend's twin). No row or no trail: all five.</summary>
+        public static bool[] EuClassesShown(bool hasRow, int flat, int green, int euGreen, int blue, int black, int doubleBlack)
+        {
+            int g = math.min(math.max(0, green), math.max(0, euGreen));
+            int[] n = { math.max(0, flat), g, math.max(0, green) - g, math.max(0, blue), math.max(0, black), math.max(0, doubleBlack) };
+            bool any = hasRow && n[1] + n[2] + n[3] + n[4] + n[5] > 0;
+            var shown = new bool[6];
+            for (int c = 1; c <= 5; c++)
+                shown[c] = !any || n[c] > 0;
+            return shown;
+        }
 
         /// <summary>T353c: the place glyphs the key names (one glyph and its word to a row).</summary>
         public static int PictoRows(int mask)
@@ -988,24 +1013,18 @@ namespace SkiResortMod.Systems
                 ky += b.RowH;
             }
             // T353c: the place glyphs, one to a row (the badge and its word), in id order: first under the services when they outnumber the left
-            // half's rows (KeyRows: one list in two columns), then down the right half
-            int glyphs = PictoRows(f.PictoMask), rows = KeyRows(f.Key.Count + 1 + f.Services.Count, glyphs), inLeft = math.max(0, glyphs - rows), g = 0;
-            float py = keyTop, pxR = b.KeyX + b.KeyW * 0.5f + 12f * k;
-            for (int id = 0; id < Pictos.Count && halves; id++)
+            // half's rows (KeyRows: one list in two columns), then down the right half. r12 (slot 7 FAIL 2): drawn by PosterPaint.KeyPictos after
+            // the badge rows are placed, so the key names only the glyphs the picture drew; the band keeps room for the scan's glyphs (f.PictoMask)
+            int glyphs = PictoRows(f.PictoMask), rows = KeyRows(f.Key.Count + 1 + f.Services.Count, glyphs), inLeft = math.max(0, glyphs - rows);
+            if (halves)
             {
-                if ((f.PictoMask & (1 << id)) == 0)
-                    continue;
-                bool left = g++ < inLeft;
-                float px0 = left ? b.KeyX : pxR, cy = (left ? ky : py) + b.RowH * 0.5f, side = b.BodyPx * 1.05f;
-                Picto(cmd, id, px0, cy - side * 0.5f, side);
-                float tx = px0 + side + 14f * k;
-                Text(cmd, AddString(strings, f.PictoWords[id] ?? ""), tx, cy + b.BodyPx * 0.36f, (left ? b.KeyX + leftW : b.KeyX + b.KeyW) - tx, b.BodyPx,
-                    PosterText.WeightRegular, AlignLeft, Ink);
-                if (left)
-                    ky += b.RowH;
-                else
-                    py += b.RowH;
+                int slot0 = strings.Count;
+                for (int id = 0; id < Pictos.Count; id++)
+                    AddString(strings, f.PictoWords[id] ?? "");
+                KeyPictos(cmd, f.PictoMask, slot0, b.KeyX, b.KeyW, leftW, ky, keyTop, b.RowH, b.BodyPx, k, f.Key.Count + 1 + f.Services.Count, Ink);
             }
+            float py = keyTop + b.RowH * math.max(0, glyphs - inLeft);
+            ky += b.RowH * inLeft;
             ky = math.max(ky, py);
             if (cartouche)
                 Text(cmd, AddString(strings, f.Safety), b.KeyX, ky + b.RowH * 0.5f + b.BodyPx * 0.36f + b.RowH * 0.15f, b.KeyW, b.BodyPx, PosterText.WeightBold, AlignLeft, Ink);

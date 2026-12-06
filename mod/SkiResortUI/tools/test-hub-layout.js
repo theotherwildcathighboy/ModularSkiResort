@@ -39,7 +39,7 @@
 *            --fixed-settle   the old fixed waits in settle(), to cross-check a doubt about the quiet condition
 *            --scales=1,1.25,1.5   the check's text scales (default 1,1.25)
 *            --map-fixtures   only the trail map pass's own fault fixtures (r11: each slot 5 defect rebuilt in the page must FAIL mapPass)
-*          node tools/test-hub-layout.js --shots=<dir> [--before | --list=t142 | --list=intuitive | --list=merge | --list=merge2 | --list=tips | --list=icons | --list=icons2 | --list=tiers | --list=polish | --list=r1f | --list=r2b | --list=plantext | --list=r2hub | --list=r2fix | --list=r2views | --list=r3sliders | --list=r3price | --list=l3 | --list=t6map | --list=wave4map | --list=t328map | --list=t337map | --list=hubui | --list=hubui2 | --list=hublife | --list=hubfix | --list=pano | --list=seats | --list=export | --list=s3map | --list=t353c]   # the harness screenshots listed in SHOTS / BEFORE / T142
+*          node tools/test-hub-layout.js --shots=<dir> [--before | --list=t142 | --list=intuitive | --list=merge | --list=merge2 | --list=tips | --list=icons | --list=icons2 | --list=tiers | --list=polish | --list=r1f | --list=r2b | --list=plantext | --list=r2hub | --list=r2fix | --list=r2views | --list=r3sliders | --list=r3price | --list=l3 | --list=t6map | --list=wave4map | --list=t328map | --list=t337map | --list=hubui | --list=hubui2 | --list=hublife | --list=hubfix | --list=pano | --list=seats | --list=export | --list=s3map | --list=t353c | --list=r12s7]   # the harness screenshots listed in SHOTS / BEFORE / T142
 * The harness is not the game's chrome (harness/README.md). The panel frame is a stand-in. So the report prints the smallest slack
 * (rem of content height left) next to the verdict.
 */
@@ -799,6 +799,16 @@ T353C.push(
   ["p-note-plan-2160-fs15", 2160, { scenario: "Trail map open, picture saved, Ash Flat (runs, lifts, problems)", view: 1, tab: "runs", whole: 1, fs: 1.5 }],
   ["p-note-plan-1080", 1080, { scenario: "Trail map open, picture saved, Ash Flat (runs, lifts, problems)", view: 1, tab: "runs", whole: 1 }],
 );
+// r12/slot7-fixes: the panel top at Plan 1.5 (1080 and 2160, no note), the European legend (grades present only), the Guests car spaces
+// total (the deduped area figure). `--list=r12s7` picks this list (with the t353c shots).
+const R12S7 = T353C.slice();
+R12S7.push(
+  ["r-plan-2160-fs15", 2160, { scenario: "Trail map open, Ash Flat (runs, lifts, problems)", view: 1, tab: "runs", whole: 1, fs: 1.5 }],
+  ["r-plan-1080-fs15", 1080, { scenario: "Trail map open, Ash Flat (runs, lifts, problems)", view: 1, tab: "runs", whole: 1, fs: 1.5 }],
+  ["r-eu-plan-1080-fs15", 1080, { scenario: "Trail map open, European grading, Ash Flat (runs, lifts, problems)", view: 1, tab: "runs", whole: 1, fs: 1.5 }],
+  ["r-eu-pano-2160", 2160, { scenario: "Trail map open, panorama, European grading, Ash Flat (runs, lifts, problems)", view: 1, tab: "runs", whole: 1 }],
+  ["r-guests-car-spaces-1080", 1080, { scenario: ASH, view: 3, tab: "trails", foldText: "Car spaces", page: 2 }],
+);
 // r9/slot3-map item 5: the Today card with the day ledger on and off (ledger rows dash, Lifts and Last ride keep their values).
 S3MAP.push(
   ["t-today-on-1080", 1080, { scenario: ASH, view: 0, tab: "trails", today: 1 }],
@@ -1075,6 +1085,7 @@ const MAP_FIXTURES = [
   { fault: "picCentered", scenario: "Trail map open, Ash Flat (runs, lifts, problems)", fs: 1.5, re: /the view chips start \d+ px under the stack's top/, why: "G3: the picture column centers (strip above the chips)" },
   { fault: "picBand", scenario: "Trail map open, Ash Flat (runs, lifts, problems)", fs: 1.5, re: /an empty band of \d+ px under the picture|the stack ends \d+ px under its lowest content/, why: "G3: an empty band under the picture" },
   { fault: "labelPast", scenario: "Trail map open, Ash Flat (runs, lifts, problems)", fs: 1, re: /is cut at the picture's edge/, why: "a Plan label cut at the picture's right edge" },
+  { fault: "topOverButtons", scenario: "Trail map open, Ash Flat (runs, lifts, problems)", fs: 1.5, re: /top-left buttons: the panel's top is/, why: "slot 7: the panel's top over the game's top-left buttons" },
   { fault: "noteInFlow", scenario: "Trail map open, picture saved, Ash Flat (runs, lifts, problems)", fs: 1.5, re: /the Save as picture note (changes the panel|.*is not a plate inside the picture)/, why: "slot 6: the note in the stack's flow moves the panel" },
 ];
 async function runMapFixtures(b, base, w, h) {
@@ -1116,7 +1127,7 @@ async function main() {
     const b = browsers[0];
     if (shotsArg) {
       await shots(b, base, path.resolve(shotsArg),
-        process.argv.includes("--list=t353c") ? T353C : process.argv.includes("--list=s3map") ? S3MAP : process.argv.includes("--list=export") ? EXPORT : process.argv.includes("--list=seats") ? SEATS : process.argv.includes("--list=pano") ? PANO : process.argv.includes("--list=hubfix") ? HUBFIX : process.argv.includes("--list=hublife") ? HUBLIFE : process.argv.includes("--list=hubui2") ? HUBUI2 : process.argv.includes("--list=hubui") ? HUBUI : process.argv.includes("--list=t337map") ? T337MAP : process.argv.includes("--list=t328map") ? T328MAP : process.argv.includes("--list=wave4map") ? WAVE4MAP : process.argv.includes("--list=t6map") ? T6MAP : process.argv.includes("--list=l3") ? L3 : process.argv.includes("--list=r3price") ? R3PRICE : process.argv.includes("--list=r3sliders-before") ? R3SLIDERS_BEFORE : process.argv.includes("--list=r3sliders") ? R3SLIDERS : process.argv.includes("--list=r3ui") ? R3UI : process.argv.includes("--list=r2fix") ? R2FIX : process.argv.includes("--list=r2tourism") ? R2TOURISM : process.argv.includes("--list=r2hub") ? R2HUB : process.argv.includes("--list=r2views") ? R2VIEWS : process.argv.includes("--list=r2sf") ? R2SF : process.argv.includes("--list=uiaudit") ? UIAUDIT : process.argv.includes("--list=plantext") ? PLANTEXT : process.argv.includes("--list=r2b") ? R2B : process.argv.includes("--list=r1f") ? R1F : process.argv.includes("--list=polish") ? POLISH : process.argv.includes("--list=icons2") ? ICONS2 : process.argv.includes("--list=tiers") ? TIERS : process.argv.includes("--list=icons") ? ICONS : process.argv.includes("--list=tips") ? TIPS616 : process.argv.includes("--list=t142") ? T142 : process.argv.includes("--list=intuitive") ? INTUITIVE : process.argv.includes("--list=merge2") ? MERGE2 : process.argv.includes("--list=merge") ? MERGE : process.argv.includes("--before") ? BEFORE : SHOTS);
+        process.argv.includes("--list=r12s7") ? R12S7 : process.argv.includes("--list=t353c") ? T353C : process.argv.includes("--list=s3map") ? S3MAP : process.argv.includes("--list=export") ? EXPORT : process.argv.includes("--list=seats") ? SEATS : process.argv.includes("--list=pano") ? PANO : process.argv.includes("--list=hubfix") ? HUBFIX : process.argv.includes("--list=hublife") ? HUBLIFE : process.argv.includes("--list=hubui2") ? HUBUI2 : process.argv.includes("--list=hubui") ? HUBUI : process.argv.includes("--list=t337map") ? T337MAP : process.argv.includes("--list=t328map") ? T328MAP : process.argv.includes("--list=wave4map") ? WAVE4MAP : process.argv.includes("--list=t6map") ? T6MAP : process.argv.includes("--list=l3") ? L3 : process.argv.includes("--list=r3price") ? R3PRICE : process.argv.includes("--list=r3sliders-before") ? R3SLIDERS_BEFORE : process.argv.includes("--list=r3sliders") ? R3SLIDERS : process.argv.includes("--list=r3ui") ? R3UI : process.argv.includes("--list=r2fix") ? R2FIX : process.argv.includes("--list=r2tourism") ? R2TOURISM : process.argv.includes("--list=r2hub") ? R2HUB : process.argv.includes("--list=r2views") ? R2VIEWS : process.argv.includes("--list=r2sf") ? R2SF : process.argv.includes("--list=uiaudit") ? UIAUDIT : process.argv.includes("--list=plantext") ? PLANTEXT : process.argv.includes("--list=r2b") ? R2B : process.argv.includes("--list=r1f") ? R1F : process.argv.includes("--list=polish") ? POLISH : process.argv.includes("--list=icons2") ? ICONS2 : process.argv.includes("--list=tiers") ? TIERS : process.argv.includes("--list=icons") ? ICONS : process.argv.includes("--list=tips") ? TIPS616 : process.argv.includes("--list=t142") ? T142 : process.argv.includes("--list=intuitive") ? INTUITIVE : process.argv.includes("--list=merge2") ? MERGE2 : process.argv.includes("--list=merge") ? MERGE : process.argv.includes("--before") ? BEFORE : SHOTS);
       return 0;
     }
     if (process.argv.includes("--map-fixtures")) {

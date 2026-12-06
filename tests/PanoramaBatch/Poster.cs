@@ -133,7 +133,10 @@ namespace PanoramaBatch
             return (az % 360f + 360f) % 360f;
         }
 
-        private static string Height(float m) => $"{Math.Round(m) + 0.0:#,0} m";   // + 0.0: no "-0 m"
+        /// <summary>r12: the scene being rendered reads its heights in feet (Scene.Imperial; the game's DisplayUnits.HeightText).</summary>
+        [ThreadStatic] private static bool s_Imperial;
+
+        private static string Height(float m) => s_Imperial ? $"{Math.Round(m * 3.28084f) + 0.0:#,0} ft" : $"{Math.Round(m) + 0.0:#,0} m";   // + 0.0: no "-0 m"
 
         /// <summary>The lift type words of LocaleEN SkiResort.Hub.LIFT_TYPE[*] (the hub's names; the host has no localization manager).</summary>
         private static readonly Dictionary<string, string> TypeWords = new Dictionary<string, string>
@@ -218,7 +221,10 @@ namespace PanoramaBatch
             string[] words = { "Easy", "More difficult", "Most difficult", "Experts only" };
             for (int b = 1; b <= 4; b++)
                 fx.Key.Add(new PosterRules.KeyRow { Shape = PosterRules.MarkShape(b, 0, false), Color = PosterRules.MarkColor(b, 0, false), Word = words[b - 1] });
-            fx.Services.Add("Lodges: 2");
+            if (s.Services.Count > 0)
+                fx.Services.AddRange(s.Services);
+            else
+                fx.Services.Add("Lodges: 2");
             // T353c: the place glyphs the key names and the lot spaces, from the scene's world places (T353b, extras.json places[]: the hub's
             // PlaceKeyFacts over the same records)
             var recs = new PlaceFloats { L = s.Places };
@@ -277,6 +283,7 @@ namespace PanoramaBatch
             if (Environment.GetEnvironmentVariable("PT_EMBLEM") == "0")
                 PosterRules.EmblemStyle = 0;   // T352e review: the solid emblem (the default is the line drawing)
             var r = new Result();
+            s_Imperial = scene.Imperial;
             PosterRules.Facts fx = choice == PosterRules.SizePoster && labels ? FactsOf(scene, Field.Of(scene.Main, scene.Back), out _, out _) : null;
             PosterRules.Size size = PosterRules.SizeOf(choice, screenW, screenH, labels, fx != null ? PosterRules.BandHeight(fx) : PosterRules.PosterBandH);
             r.BandH = size.H - size.PaintH;

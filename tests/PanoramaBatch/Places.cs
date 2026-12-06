@@ -166,6 +166,10 @@ namespace PanoramaBatch
             }
             check(across.Count == 0, "PB-side", $"{tag} {name}: every badge row sits on its place's side of every trail and lift line ({across.Count}{(across.Count > 0 ? ": " + string.Join("; ", across) : "")})");
 
+            // r12 (slot 7 FAIL 2): PB-key, the poster's key names exactly the glyphs the badge rows drew (never the places scan alone), and
+            // PB-baserow, the base row draws (it moves beside the base label or farther out before it drops), also when every ring spot is taken
+            KeyAndBase(tag, name, r, check, info);
+
             // PT-23: the elevations keep off the painted roofs (T353c roof rule; their very last pass excepted, which the fixtures never reach)
             var onRoof = new List<string>();
             for (int k = 0; k + S - 1 < p.Count; k += S)
@@ -177,6 +181,109 @@ namespace PanoramaBatch
                     if (c.x + h.x > b.x && c.x - h.x < b.z && c.y + h.y > b.y && c.y - h.y < b.w) { onRoof.Add($"spot {(int)p.Get(k + 1) >> 4} at {c.x:F0},{c.y:F0}"); break; }
             }
             check(onRoof.Count == 0, "PT-23", $"{tag} {name}: no elevation label over a painted building ({roofs.Count} visible building boxes; {onRoof.Count}{(onRoof.Count > 0 ? ": " + string.Join(", ", onRoof) : "")})");
+        }
+
+        private const int OutKey = PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.OutKeyMask,
+            OutDrawn = PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.OutDrawnMask,
+            OutFallback = PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.OutBaseFallback;
+
+        private static string Ids(int mask)
+        {
+            var ids = new List<int>();
+            for (int id = 0; id < Pictos.Count; id++)
+                if ((mask & (1 << id)) != 0)
+                    ids.Add(id);
+            return ids.Count > 0 ? string.Join(" ", ids) : "none";
+        }
+
+        /// <summary>The merged row of rank RankBase (a building row), -1 = none.</summary>
+        private static int BaseRowOf(HFloats rows)
+        {
+            for (int ri = 0; (ri + 1) * Pictos.RowStride <= rows.Count; ri++)
+                if ((int)rows.Get(ri * Pictos.RowStride + 7) == Pictos.RankBase && (int)rows.Get(ri * Pictos.RowStride + 5) != Pictos.KindParking)
+                    return ri;
+            return -1;
+        }
+
+        private static bool RowPlaced(HFloats placed, int row, out int glyphs)
+        {
+            const int S = PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.PlacedStride;
+            int KB = PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.KindBadge;
+            glyphs = 0;
+            for (int k = 0; k + S - 1 < placed.Count; k += S)
+                if ((int)placed.Get(k) == KB && (int)placed.Get(k + 1) == row)
+                {
+                    glyphs = (int)placed.Get(k + 8);
+                    return true;
+                }
+            return false;
+        }
+
+        /// <summary>r12 PB-key and PB-baserow (slot 7 FAIL 2: in game the Corwen poster's key named Tickets, Ski school, Lodging and Bus while
+        /// the picture drew no base row; and a row's glyphs past Pictos.RowMax (Bus) were never drawn but always keyed).</summary>
+        private static void KeyAndBase(string tag, string name, Poster.Result r, Action<bool, string, string> check, Action<string> info)
+        {
+            var W = r.Work;
+            const int S = PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.PlacedStride;
+            int KB = PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.KindBadge;
+            int shown = 0;
+            for (int k = 0; k + S - 1 < r.Placements.Count; k += S)
+                if ((int)r.Placements.Get(k) == KB)
+                    shown |= (int)r.Placements.Get(k + 8);
+            int drawn = W.Out.Count > OutDrawn ? W.Out.Get(OutDrawn) : -1, key = W.Out.Count > OutKey ? W.Out.Get(OutKey) : -1;
+            check(drawn == shown, "PB-key", $"{tag} {name}: the painter's drawn glyphs are the placed rows' glyphs ({Ids(drawn)}; rows {Ids(shown)})");
+            if (r.BandH > 0)
+                check(key == shown, "PB-key", $"{tag} {name}: the poster key names exactly the glyphs the badge rows drew (key {Ids(key)}, drawn {Ids(shown)})");
+            int baseRow = BaseRowOf(W.Rows);
+            if (baseRow < 0)
+            {
+                info($"PB-baserow {tag} {name}: no base row in this scene");
+                return;
+            }
+            bool placed = RowPlaced(r.Placements, baseRow, out int glyphs);
+            check(placed, "PB-baserow", $"{tag} {name}: the base row (#{baseRow}) is drawn ({(placed ? "glyphs " + Ids(glyphs) : "dropped")}{(W.Out.Get(OutFallback) != 0 ? ", moved by the fallback" : "")})");
+
+            // the crowd case: every spot of the base row's rings reserved (as a crowded base in game), the row must still draw
+            float s = Pictos.PxOf(W.L.NamePx), sx = r.W / (float)TrailMapRules.MapUnits, sy = r.PaintH / (float)TrailMapRules.MapUnits;
+            int o = baseRow * Pictos.RowStride, n = Pictos.GlyphMask((int)W.Rows.Get(o + 2), out _);
+            float2 a = new float2(W.Rows.Get(o) * sx, W.Rows.Get(o + 1) * sy), size = Pictos.RowSize(n, s);
+            float4 own = W.BodyOf(a, false), box = W.ClusterOf(a, own, false, Pictos.MergeShare * s);
+            // each ring spot PlaceBadges tries (3 rings x 8 spots, the same formulas), reserved as its own box (x, y, w, h): a crowd that takes the
+            // ring spots, not the space between them (one box over all of them also takes the base label's sides and every leader's start)
+            float2 body = new float2((own.x + own.z) * 0.5f, (own.y + own.w) * 0.5f), side = new float2(s * 0.3f, 0f);
+            var pw = W;
+            var res = HFloats.New();
+            for (int i = 0; i < W.Reserved.Count; i++)
+                res.Add(W.Reserved.Get(i));
+            float x0 = float.MaxValue, y0 = float.MaxValue, x1 = float.MinValue, y1 = float.MinValue;
+            for (int ring = 1; ring <= Pictos.Rings; ring++)
+            {
+                float gap = s * (Pictos.OffsetShare + (ring - 1) * Pictos.RingShare), up = a.y - gap - size.y * 0.5f;
+                for (int c = 0; c < 8; c++)
+                {
+                    float rx = c == 0 || c == 7 ? a.x : c == 1 ? a.x - size.x * 0.5f - side.x : c == 2 ? a.x + size.x * 0.5f + side.x
+                        : c == 3 ? a.x - gap - size.x * 0.5f : c == 4 ? a.x + gap + size.x * 0.5f : c == 5 ? box.x - gap - size.x * 0.5f : box.z + gap + size.x * 0.5f;
+                    float ry = c < 3 ? up : c < 5 ? a.y - size.y * 0.5f : c < 7 ? body.y : box.w + gap + size.y * 0.5f;
+                    res.Add(rx - size.x * 0.5f - 1f); res.Add(ry - size.y * 0.5f - 1f); res.Add(size.x + 2f); res.Add(size.y + 2f);
+                    x0 = math.min(x0, rx - size.x * 0.5f); y0 = math.min(y0, ry - size.y * 0.5f); x1 = math.max(x1, rx + size.x * 0.5f); y1 = math.max(y1, ry + size.y * 0.5f);
+                }
+            }
+            var canvas = HItems<uint>.New();
+            canvas.Resize(r.W * r.H);
+            pw.Reserved = res;
+            pw.Canvas = canvas;
+            pw.Cmd = HFloats.New();
+            pw.Placed = HFloats.New(); pw.Discs = HFloats.New(); pw.Segs = HFloats.New(); pw.Pts = HFloats.New(); pw.Cov = HFloats.New(); pw.Hal = HFloats.New();
+            pw.LiftSegs = HFloats.New(); pw.Order = HFloats.New(); pw.Wins = HFloats.New(); pw.Rows = HFloats.New(); pw.RowScratch = HFloats.New(); pw.Out = HItems<int>.New();
+            pw.Run();
+            int crowdRow = BaseRowOf(pw.Rows);
+            bool crowdPlaced = crowdRow >= 0 && RowPlaced(pw.Placed, crowdRow, out _);
+            float cx = 0f, cy = 0f;
+            for (int k = 0; k + S - 1 < pw.Placed.Count; k += S)
+                if ((int)pw.Placed.Get(k) == KB && (int)pw.Placed.Get(k + 1) == crowdRow) { cx = pw.Placed.Get(k + 2); cy = pw.Placed.Get(k + 3); }
+            check(crowdPlaced && pw.Out.Get(OutFallback) == 1, "PB-baserow", $"{tag} {name}: with each of the base row's 24 ring spots reserved (within {x0:F0},{y0:F0} - {x1:F0},{y1:F0}), the row still draws by the fallback ({(crowdPlaced ? $"at {cx:F0},{cy:F0}" : "dropped")})");
+            info($"PB-key {tag} {name}: key {(r.BandH > 0 ? Ids(key) : "(no band)")}, drawn {Ids(shown)}; PB-baserow: row #{baseRow} {(placed ? "drawn" : "dropped")}{(W.Out.Get(OutFallback) != 0 ? " (fallback)" : "")}; crowded {(crowdPlaced ? $"drawn at {cx:F0},{cy:F0} (fallback {pw.Out.Get(OutFallback)})" : "dropped")}, reserved {x0:F0},{y0:F0} - {x1:F0},{y1:F0}");
+            canvas.Release();
         }
 
         /// <summary>PB-side: a place's visible body. The painted building box (px) under the anchor: the anchor within its x span and between its top

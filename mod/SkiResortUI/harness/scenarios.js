@@ -336,14 +336,15 @@
   // Contract 31: a custom name shows instead of the tier word. Ash Flat's A-frame has a short one, the big resort's Chalet 2 has one of 64 characters
   // (the game's rename field takes 64, and this name was typed there in the 2026-11-02 round), so the layout test sees the longest name a
   // player can type.
+  // Contract 86 (r12): areaSpaces, the area's spaces each counted once (the big resort's lodges share lots: 1,412, not the rows' 2,472).
   const lodgeParking = [
-    { sign: SIGN, lodge: E(401), item: "lodgeMid", carSpaces: 124, number: 0, name: "" },
-    { sign: SIGN, lodge: E(402), item: "lodge", carSpaces: 0, number: 0, name: "Eagle's Nest" },
-    { sign: E(105), lodge: E(411), item: "lodgeGrand", carSpaces: 1260, number: 0, name: "" },
-    { sign: E(105), lodge: E(412), item: "lodgeMid", carSpaces: 86, number: 1, name: "" },
-    { sign: E(105), lodge: E(414), item: "lodgeMid", carSpaces: 1126, number: 2,
+    { sign: SIGN, lodge: E(401), item: "lodgeMid", carSpaces: 124, areaSpaces: 124, number: 0, name: "" },
+    { sign: SIGN, lodge: E(402), item: "lodge", carSpaces: 0, areaSpaces: 124, number: 0, name: "Eagle's Nest" },
+    { sign: E(105), lodge: E(411), item: "lodgeGrand", carSpaces: 1260, areaSpaces: 1412, number: 0, name: "" },
+    { sign: E(105), lodge: E(412), item: "lodgeMid", carSpaces: 86, areaSpaces: 1412, number: 1, name: "" },
+    { sign: E(105), lodge: E(414), item: "lodgeMid", carSpaces: 1126, areaSpaces: 1412, number: 2,
       name: "Grand Mountain Hospitality Warming Hut and Apres Ski Lounge Inns" },
-    { sign: E(105), lodge: E(413), item: "lodge", carSpaces: -1, number: 0, name: "" },
+    { sign: E(105), lodge: E(413), item: "lodge", carSpaces: -1, areaSpaces: 1412, number: 0, name: "" },
   ];
   // contract 82 (1.1 T351b): lunchLink (a lift station within reach), lunches (started today) and lunchOn (the Options switch). Ash Flat: the Chalet and
   // Eagle's Nest linked with lunches, the roadless Hut linked (lunches come here), the big resort's Summit roadless and not linked, its Hut linked.
@@ -420,7 +421,7 @@
   const skiDay = { ready: true, areas: [dayAsh, dayEmpty(SIGN2)] };
   const residentSkiers = { known: true, seasonKnown: true, rows: 5120, onSkis: 3870, skiedThisSeason: 2140, lessonThisSeason: 310, movedUp: 655, grewUp: 412,
     advancedPlus: 905, localAdvanced: 88 };
-  const base = { hubOpen: false, contract: 85, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
+  const base = { hubOpen: false, contract: 86, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
     resorts: [], resortLive: [], selectedResort: NULL, runs: [], runLive: [], lifts: [], problems: [], city, pisteMap: true, follow: 0, history: [],
     liftLine: { available: true, active: false, state: "PickBase" }, quickRuns, catTrackDeleteMode: false, catTrackSkiWay: false, lodgeParking, lodgeSeats,
     runReplaced: { seq: 0, from: { index: 0, version: 0 }, to: { index: 0, version: 0 } },
@@ -638,10 +639,10 @@
       paidThisMonth: 0, guestsLastMonth: -1, skiDaysState: 2, skiDaysThisMonth: 0, skiDaysSent: 0 }), live2],
     selectedResort: SIGN, runs: [runs[0]], runLive: [runLive[0]], lifts: [],
     lodgeParking: [
-      { sign: SIGN, lodge: E(401), item: "lodge", carSpaces: 0, number: 1, name: "" },
-      { sign: SIGN, lodge: E(402), item: "lodgeMid", carSpaces: 0, number: 2, name: "" },
-      { sign: SIGN, lodge: E(403), item: "lodgeMid", carSpaces: 0, number: 3, name: "" },
-      { sign: SIGN, lodge: E(404), item: "lodge", carSpaces: 15, number: 2, name: "Eagle Nest" },
+      { sign: SIGN, lodge: E(401), item: "lodge", carSpaces: 0, areaSpaces: 15, number: 1, name: "" },
+      { sign: SIGN, lodge: E(402), item: "lodgeMid", carSpaces: 0, areaSpaces: 15, number: 2, name: "" },
+      { sign: SIGN, lodge: E(403), item: "lodgeMid", carSpaces: 0, areaSpaces: 15, number: 3, name: "" },
+      { sign: SIGN, lodge: E(404), item: "lodge", carSpaces: 15, areaSpaces: 15, number: 2, name: "Eagle Nest" },
     ],
     problems: [
       { sign: SIGN, code: 21, severity: 2, subject: E(401), subjectTop: NULL, name: "", count: 3, pct: 0, factor: "", more: 0, detail: 300, ifFixed: 0, buildItem: "" },

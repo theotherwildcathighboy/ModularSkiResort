@@ -48,7 +48,8 @@ namespace SkiResortMod.Systems
         public TF Places, Glyphs, Rows, RowScratch;
         /// <summary>Out: [0] names placed, [1] names dropped, [2] characters no face draws, [3] 1 when the fonts opened; T352d: [4] road names and
         /// tags placed, [5] road names and tags dropped, [6] 1 when the hand face drew them; T353c: [7] building rows placed, [8] rows dropped
-        /// (no free spot; rows past a cap are not tried), [9] P badges placed.</summary>
+        /// (no free spot; rows past a cap are not tried), [9] P badges placed. r12: [10] 1 when the base row took a fallback spot (beside the
+        /// base label or farther out, with a leader), [11] the glyphs the key drew (bit = Pictos id), [12] the glyphs the placed rows drew.</summary>
         public TI Out;
         public int W, H, PaintH;
         /// <summary>1: place and paint the names (0: the clean painting; the commands still run).</summary>
@@ -73,6 +74,10 @@ namespace SkiResortMod.Systems
         /// <summary>T353c: a row of place badges: index = the row, textW = its glyph count, split = its glyph mask (bit = Pictos id), anchorX / anchorY
         /// = its leader's start (the row's anchor; -1 = no leader).</summary>
         public const int KindBadge = 6;
+        /// <summary>r12: the Out slots (see Out).</summary>
+        public const int OutCount = 13, OutBaseFallback = 10, OutKeyMask = 11, OutDrawnMask = 12;
+        /// <summary>r12 (slot 7 FAIL 2): the base row's last-resort rings around its anchor (after Pictos.Rings), each with a leader.</summary>
+        public const int BaseFarRings = 10;
         /// <summary>T353c (PT-23): an elevation label may cover a painted roof only in its very last pass.</summary>
         private bool m_SpotRoofOk;
         /// <summary>A name on a path: the largest turn of the line between two neighbor glyph spots and over the whole name (degrees), the
@@ -125,7 +130,7 @@ namespace SkiResortMod.Systems
 
         public void Run()
         {
-            while (Out.Count < 10)
+            while (Out.Count < OutCount)
                 Out.Add(0);
             m_Faces = new PosterFaces
             {
@@ -1064,18 +1069,17 @@ namespace SkiResortMod.Systems
                                 float cx = c == 0 || c == 7 ? a.x : c == 1 ? a.x - size.x * 0.5f - side : c == 2 ? a.x + size.x * 0.5f + side
                                     : c == 3 ? a.x - gap - size.x * 0.5f : c == 4 ? a.x + gap + size.x * 0.5f : c == 5 ? box.x - gap - size.x * 0.5f : box.z + gap + size.x * 0.5f;
                                 float cy = c < 3 ? up : c < 5 ? a.y - size.y * 0.5f : c < 7 ? body.y : box.w + gap + size.y * 0.5f;
-                                float2 e = new float2(math.clamp(a.x, cx - size.x * 0.5f, cx + size.x * 0.5f), math.clamp(a.y, cy - size.y * 0.5f, cy + size.y * 0.5f));
-                                float2 eb = new float2(math.clamp(body.x, cx - size.x * 0.5f, cx + size.x * 0.5f), math.clamp(body.y, cy - size.y * 0.5f, cy + size.y * 0.5f));
-                                bool across = LineBetween(body, eb);
-                                if (pass == 0 && across)
-                                    continue;   // PB-side: the first pass keeps the row on its place's side of every line
-                                float2 near = new float2(math.clamp(e.x, box.x, box.z), math.clamp(e.y, box.y, box.w));
-                                bool lead = math.distance(near, e) > Pictos.LeaderShare * s || across;   // across: a line between the row and its place's body
-                                if (lead && (!LeaderOk(-1, a, e) || VisibleCrossings(a, e) > LeaderMaxCross))
-                                    continue;
-                                done = TryPut(KindBadge, ri, cx, cy, size.x, size.y, 0f, n, true, mask, lead ? a.x : -1f, lead ? a.y : -1f);
+                                done = TryBadgeAt(ri, a, body, box, cx, cy, size, n, mask, s, pass == 0);
                             }
                         }
+                    // r12 (slot 7 FAIL 2): the base row moves before it drops: under, beside or over the base label (the area's base elevation,
+                    // PlaceSpots placed it first), then farther rings around its anchor; every such spot reads through its leader
+                    if (!done && !lot && (int)Rows.Get(o + 7) == Pictos.RankBase)
+                    {
+                        done = BaseFallback(ri, a, body, box, size, n, mask, s);
+                        if (done)
+                            Out.Set(OutBaseFallback, 1);
+                    }
                     if (!done)
                         dropped++;
                     else if (lot)
@@ -1087,6 +1091,64 @@ namespace SkiResortMod.Systems
             Out.Set(7, rowsPlaced);
             Out.Set(8, dropped);
             Out.Set(9, lotsPlaced);
+            int drawn = 0;
+            for (int k = 0; k + PlacedStride - 1 < Placed.Count; k += PlacedStride)
+                if ((int)Placed.Get(k) == KindBadge)
+                    drawn |= (int)Placed.Get(k + 8);
+            Out.Set(OutDrawnMask, drawn);
+        }
+
+        /// <summary>One badge row spot (PlaceBadges' rule): on the first pass only a spot with no visible line between the row and its place's
+        /// body; a row with a line between, or farther than Pictos.LeaderShare sides from the cluster, takes a leader that crosses no name and at
+        /// most LeaderMaxCross trail lines.</summary>
+        private bool TryBadgeAt(int ri, float2 a, float2 body, float4 box, float cx, float cy, float2 size, int n, int mask, float s, bool sideOnly)
+        {
+            float2 e = new float2(math.clamp(a.x, cx - size.x * 0.5f, cx + size.x * 0.5f), math.clamp(a.y, cy - size.y * 0.5f, cy + size.y * 0.5f));
+            float2 eb = new float2(math.clamp(body.x, cx - size.x * 0.5f, cx + size.x * 0.5f), math.clamp(body.y, cy - size.y * 0.5f, cy + size.y * 0.5f));
+            bool across = LineBetween(body, eb);
+            if (sideOnly && across)
+                return false;   // PB-side: the first pass keeps the row on its place's side of every line
+            float2 near = new float2(math.clamp(e.x, box.x, box.z), math.clamp(e.y, box.y, box.w));
+            bool lead = math.distance(near, e) > Pictos.LeaderShare * s || across;   // across: a line between the row and its place's body
+            if (lead && (!LeaderOk(-1, a, e) || VisibleCrossings(a, e) > LeaderMaxCross))
+                return false;
+            return TryPut(KindBadge, ri, cx, cy, size.x, size.y, 0f, n, true, mask, lead ? a.x : -1f, lead ? a.y : -1f);
+        }
+
+        /// <summary>r12 (slot 7 FAIL 2: the Corwen poster drew no base row in game while the key named its glyphs): the base row's spots after
+        /// the rings. First beside the placed base label (under it, then left, right, above; the label marks the base, so the row reads as the
+        /// base's), then the rings BaseFarRings out from the anchor in eight directions. Each spot keeps PB-badge's rules (TryPut) and the
+        /// leader's (no name crossed, at most one trail line); each reads through a leader from the anchor unless it touches the cluster.</summary>
+        private bool BaseFallback(int ri, float2 a, float2 body, float4 box, float2 size, int n, int mask, float s)
+        {
+            float gap = s * Pictos.OffsetShare;
+            for (int k = 0; k + PlacedStride - 1 < Placed.Count; k += PlacedStride)
+            {
+                if ((int)Placed.Get(k) != KindSpot || ((int)Placed.Get(k + 1) >> 4) != PanoramaPasses.SpotBase)
+                    continue;
+                float lx = Placed.Get(k + 2), ly = Placed.Get(k + 3), lw = Placed.Get(k + 4), lh = Placed.Get(k + 5);
+                for (int c = 0; c < 4; c++)
+                {
+                    float cx = c == 0 || c == 3 ? lx : c == 1 ? lx - lw * 0.5f - gap - size.x * 0.5f : lx + lw * 0.5f + gap + size.x * 0.5f;
+                    float cy = c == 0 ? ly + lh * 0.5f + gap + size.y * 0.5f : c == 3 ? ly - lh * 0.5f - gap - size.y * 0.5f : ly;
+                    if (TryBadgeAt(ri, a, body, box, cx, cy, size, n, mask, s, false))
+                        return true;
+                }
+            }
+            for (int ring = Pictos.Rings + 1; ring <= BaseFarRings; ring++)
+            {
+                float g = s * (Pictos.OffsetShare + (ring - 1) * Pictos.RingShare);
+                for (int c = 0; c < 8; c++)
+                {
+                    // under, left, right, over, then the four corners
+                    float dx = c == 1 || c == 4 || c == 6 ? -1f : c == 2 || c == 5 || c == 7 ? 1f : 0f;
+                    float dy = c == 0 || c == 6 || c == 7 ? 1f : c == 3 || c == 4 || c == 5 ? -1f : 0f;
+                    float cx = a.x + dx * (g + size.x * 0.5f), cy = a.y + dy * (g + size.y * 0.5f);
+                    if (TryBadgeAt(ri, a, body, box, cx, cy, size, n, mask, s, false))
+                        return true;
+                }
+            }
+            return false;
         }
 
         /// <summary>r11 batch 3: the visible trail lines a badge leader a - b crosses, open or closed (LeaderOk counts the open ones only: a closed
@@ -1117,7 +1179,7 @@ namespace SkiResortMod.Systems
         /// <summary>r11 batch 3 (PB-side): a place's visible body as a box (px): the visible painted building box (LineBox) under the anchor (the
         /// anchor within its x span, between its top less a few px and its bottom; the nearest in x wins). A lot, or an anchor on no box: the
         /// anchor itself (an empty box). Twin of the PB-side gate's BodyOf (tests/PanoramaBatch/Places.cs).</summary>
-        private float4 BodyOf(float2 a, bool lot)
+        public float4 BodyOf(float2 a, bool lot)
         {
             float4 body = new float4(a, a);
             if (lot)
@@ -1140,7 +1202,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>r11 batch 3: the place's painted cluster (px): its own box (BodyOf) and every visible painted building box within
         /// <paramref name="radius"/> of the anchor (the rows merge members that close). A lot: its own (empty) box.</summary>
-        private float4 ClusterOf(float2 a, float4 own, bool lot, float radius)
+        public float4 ClusterOf(float2 a, float4 own, bool lot, float radius)
         {
             if (lot)
                 return own;
@@ -1772,6 +1834,53 @@ namespace SkiResortMod.Systems
 
         // ---- the commands ------------------------------------------------------------------------------------------------------------------------
 
+        /// <summary>One line of text (PosterRules.Text): the pen at x (by align) on the baseline y, shrunk to fit maxW (0 = no limit).</summary>
+        private void TextAt(int slot, float x, float y, float maxW, float px, int weight, int align, float3 rgb, float angle, float halo, float track)
+        {
+            float tw = Width(slot, weight, px, track);
+            if (maxW > 0f && tw > maxW && tw > 0f)
+            {
+                px *= maxW / tw;   // shrink to fit
+                tw = maxW;
+            }
+            float cap = PosterText.CapPx(m_Faces, weight, px);
+            // x, y: the pen on the baseline; the bitmap is drawn by its center (the middle of the cap height)
+            float rad = math.radians(angle);
+            float2 ax = new float2(math.cos(rad), math.sin(rad)), ay = new float2(-math.sin(rad), math.cos(rad));
+            float dx = align == PosterRules.AlignLeft ? tw * 0.5f : align == PosterRules.AlignRight ? -tw * 0.5f : 0f;
+            float2 center = new float2(x, y) + ax * dx - ay * (cap * 0.5f);
+            DrawString(slot, weight, px, track, center, angle, rgb, halo, halo > 0f ? PosterRules.HaloAlpha : 0f);
+        }
+
+        /// <summary>r12 (slot 7 FAIL 2): the key's place glyphs, one to a row (the badge and its word), in id order. The key names a glyph only
+        /// when a placed badge row drew it (Out[OutDrawnMask], PlaceBadges): never from the places scan alone (the band's height still reserves
+        /// the scan's glyphs, <paramref name="mask"/>). Layout as PosterRules.KeyRows: first under the services when they outnumber the left
+        /// half's rows, then down the right half. Words in string slots <paramref name="slot0"/> + id.</summary>
+        private void KeyPictos(int mask, int slot0, float keyX, float keyW, float leftW, float leftY, float keyTop, float rowH, float bodyPx, float k, int leftRows, float inkPacked)
+        {
+            int drawn = Labels != 0 && Out.Count > OutDrawnMask ? Out.Get(OutDrawnMask) : 0, shown = mask & drawn;
+            if (Out.Count > OutKeyMask)
+                Out.Set(OutKeyMask, shown);
+            int glyphs = PosterRules.PictoRows(shown), rows = PosterRules.KeyRows(leftRows, glyphs), inLeft = math.max(0, glyphs - rows), g = 0;
+            int ink = (int)inkPacked;
+            float3 rgb = new float3((ink >> 16) & 255, (ink >> 8) & 255, ink & 255);
+            float ky = leftY, py = keyTop, pxR = keyX + keyW * 0.5f + 12f * k, side = bodyPx * 1.05f;
+            for (int id = 0; id < Pictos.Count; id++)
+            {
+                if ((shown & (1 << id)) == 0)
+                    continue;
+                bool left = g++ < inLeft;
+                float px0 = left ? keyX : pxR, cy = (left ? ky : py) + rowH * 0.5f;
+                DrawBadge(id, px0, cy - side * 0.5f, side);
+                float tx = px0 + side + 14f * k;
+                TextAt(slot0 + id, tx, cy + bodyPx * 0.36f, (left ? keyX + leftW : keyX + keyW) - tx, bodyPx, PosterText.WeightRegular, PosterRules.AlignLeft, rgb, 0f, 0f, 0f);
+                if (left)
+                    ky += rowH;
+                else
+                    py += rowH;
+            }
+        }
+
         public void Commands()
         {
             const int S = PosterRules.Stride;
@@ -1786,24 +1895,11 @@ namespace SkiResortMod.Systems
                         PosterText.FillRect(ref Canvas, W, H, (int)math.round(a), (int)math.round(b), (int)math.round(c), (int)math.round(d), new float3(e, f, g), h);
                         break;
                     case PosterRules.OpText:
-                    {
-                        int slot = (int)a, weight = (int)f, align = (int)g;
-                        float px = e, maxW = d, track = n;
-                        float tw = Width(slot, weight, px, track);
-                        if (maxW > 0f && tw > maxW && tw > 0f)
-                        {
-                            px *= maxW / tw;   // shrink to fit
-                            tw = maxW;
-                        }
-                        float cap = PosterText.CapPx(m_Faces, weight, px);
-                        // x, y: the pen on the baseline; the bitmap is drawn by its center (the middle of the cap height)
-                        float rad = math.radians(l);
-                        float2 ax = new float2(math.cos(rad), math.sin(rad)), ay = new float2(-math.sin(rad), math.cos(rad));
-                        float dx = align == PosterRules.AlignLeft ? tw * 0.5f : align == PosterRules.AlignRight ? -tw * 0.5f : 0f;
-                        float2 center = new float2(b, c) + ax * dx - ay * (cap * 0.5f);
-                        DrawString(slot, weight, px, track, center, l, new float3(h, i, j), m, m > 0f ? PosterRules.HaloAlpha : 0f);
+                        TextAt((int)a, b, c, d, e, (int)f, (int)g, new float3(h, i, j), l, m, n);
                         break;
-                    }
+                    case PosterRules.OpKeyPictos:
+                        KeyPictos((int)a, (int)b, c, d, e, f, g, h, i, j, (int)l, m);   // r12: the key's place glyphs, after the badges are placed
+                        break;
                     case PosterRules.OpMark:
                         DrawMark((int)a, new float2(b, c), d, new float3(e, f, g), h, 0f);
                         break;

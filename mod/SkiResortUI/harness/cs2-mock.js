@@ -380,7 +380,8 @@
     const theme = props.theme || {};
     // initialPosition {x, y}: the game puts the panel's left edge at x * (viewport width - panel width) and its top at y * (height - panel
     // height) (measured on the 2026-12-04 game shots: the hub x 0.98 / y 0.15, the trail map x 0.5 / y 0.12). Without one, the harness centers it.
-    const ip = props.initialPosition;
+    // r12 (test slot 7 FAIL 3): the game keeps the position of the panel's mount (index.js DraggablePanel: useState(initialPosition)); so does this.
+    const [ip] = React.useState(props.initialPosition);
     const place = ip && Number.isFinite(ip.x) && Number.isFinite(ip.y)
       ? { left: (ip.x * 100) + "%", top: (ip.y * 100) + "%", transform: "translate(" + (-ip.x * 100) + "%, " + (-ip.y * 100) + "%)" } : null;
     return h("div", Object.assign(rest(props), { className: cx("h-panel", theme.panel, props.className) }, place ? { style: Object.assign({}, props.style, place) } : null),

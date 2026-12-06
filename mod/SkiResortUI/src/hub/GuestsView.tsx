@@ -191,10 +191,11 @@ function LodgeParkingLines({ rows, samples, t }: { rows: readonly LodgeParkingRo
   );
 }
 
-/* The car space total of the area's road lodges. It shows "–" while none is counted yet (carSpaces -1). */
+/* The area's car spaces, each counted once (contract 86, r12: the rows' sum counted a lot near two lodges twice, Corwen 1,072 for 536). It
+ * shows "–" while none is counted yet (areaSpaces -1). */
 function parkingTotal(rows: readonly LodgeParkingRow[]): JSX.Element | string {
-  const known = rows.filter((r) => r.carSpaces >= 0);
-  return known.length ? countCell(known.reduce((s, r) => s + r.carSpaces, 0)) : DASH;
+  const known = rows.find((r) => r.areaSpaces >= 0);
+  return known ? countCell(known.areaSpaces) : DASH;
 }
 
 /* The GUESTS header with its Info glyph. The notes are its tooltip. */

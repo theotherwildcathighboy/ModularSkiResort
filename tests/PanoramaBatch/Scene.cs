@@ -200,6 +200,10 @@ namespace PanoramaBatch
         public string Name;
         public string Title;   // the resort's name (extras.json title), null = none
         public float CapacityPerHour = -1f, SnowmakingPct = -1f;   // T346 (extras.json), -1 = no value
+        /// <summary>r12: the poster as the game wrote it: heights in feet (extras.json "imperial": true) and the key's service lines
+        /// (extras.json "services": ["Lodges: 6", ...]; absent = the host's "Lodges: 2").</summary>
+        public bool Imperial;
+        public readonly List<string> Services = new List<string>();
         public HeightGrid Main, Back;
         public float2 BoxMin;
         public float BoxSize;
@@ -503,6 +507,11 @@ namespace PanoramaBatch
             JsonElement r = doc.RootElement;
             if (r.TryGetProperty("title", out JsonElement title) && title.ValueKind == JsonValueKind.String)
                 s.Title = title.GetString();
+            if (r.TryGetProperty("imperial", out JsonElement imp) && imp.ValueKind == JsonValueKind.True)
+                s.Imperial = true;
+            if (r.TryGetProperty("services", out JsonElement svs) && svs.ValueKind == JsonValueKind.Array)
+                foreach (JsonElement sv in svs.EnumerateArray())
+                    s.Services.Add(sv.GetString());
             if (r.TryGetProperty("buildings", out JsonElement bs))
                 foreach (JsonElement b in bs.EnumerateArray())
                     s.Buildings.Add(new BuildingIn
