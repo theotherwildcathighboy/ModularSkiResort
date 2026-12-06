@@ -33,9 +33,11 @@ namespace SkiResortMod.Systems
         /// <summary>Distance fade (m from the nearest resort anchor): full ink within FadeNearM, gone at FadeFarM.</summary>
         public const float FadeNearM = 700f, FadeFarM = 1700f;
         /// <summary>The foreground band: road points within FrameM (m) of the base anchor may lower the frame's bottom by at most FrameShare
-        /// of the content's screen height; with such a road the content ends at BottomShareRoads of the height (PanoramaPasses.BottomShare
-        /// otherwise), so the bottom of the painting shows the valley road and the village.</summary>
-        public const float FrameM = 450f, FrameShare = 0.12f, BottomShareRoads = 0.86f;
+        /// of the content's screen height, so the bottom of the painting shows the valley road and the village. The lowered bottom (the road)
+        /// still ends at BottomShareRoads of the height, the same share as without roads: a smaller share zooms the view out further and
+        /// lifts the horizon into the sky the title cartouche needs (PT-cart on the fixture fails at 0.91). A road name under the road keeps
+        /// off the edge by the placer's edge rule.</summary>
+        public const float FrameM = 450f, FrameShare = 0.12f, BottomShareRoads = 0.93f;
         /// <summary>Per edge work floats (SelectRoads): record offset, cost, previous edge, state, kept kind, used.</summary>
         public const int WorkStride = 6;
 

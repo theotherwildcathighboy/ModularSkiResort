@@ -30,7 +30,8 @@
 // - RD-1..RD-5 (T352d, Poster.RoadSelectChecks) the road selection on the fixture: the access road, one record per named road, the highway
 //        kept, a far small road dropped, the access road first. PB-road and PT-21 (Poster.PathChecks) on every poster: a road name beside
 //        its own road, over no trail or lift line and no other name, a highway tag on its road, each road named once; a trail name along
-//        its own line stays beside it, its mark nearer its own line, off other trails' and lift lines. Set PT_HAND_FONT to a .ttf to draw
+//        its own line stays beside it, its mark nearer its own line, off other trails' and lift lines. PT-22: no trail name over the painted
+//        buildings (test slot 6, Falcon Plunge on the village roofs). Set PT_HAND_FONT to a .ttf to draw
 //        the road names with a hand-lettering candidate (else option C, the game's bold capitals with the sketch treatment).
 // Run from the repo root:
 //   dotnet run --project tests/PanoramaBatch/PanoramaBatch.csproj -c Release -- --out <dir> [--full] [--iter N] [--scene <dir>] [--no-labels] [--harness <dir>] [--fonts-only] [--export-only] [--bench-export]

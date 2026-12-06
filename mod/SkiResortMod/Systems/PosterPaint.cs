@@ -369,6 +369,8 @@ namespace SkiResortMod.Systems
                 float t = n == 1 ? 0f : -span * 0.5f + k * span / (n - 1);
                 float2 p = new float2(cx, cy) + dir * t;
                 if (!Free(p.x, p.y, r)) return false;
+                // T352d: a clean trail name keeps off the village's roofs; the lift-crossing passes may still take them (PT-19 first)
+                if (clean && kind == KindTrail && BoxOnBuildings(p.x, p.y, r * 1.6f, r * 1.6f)) return false;
             }
             if (!commit)
                 return true;
@@ -1006,7 +1008,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>Tries a name along window first..last (lenW px long) of the line at <paramref name="at"/>: a span of lead + textW px (the lead
         /// holds a trail's mark) at the shares of the window, walked so the text reads left to right, its middle line off px beside the line
-        /// (above first). Every spot each half height along the span is free (Free) and off every other trail line and every lift line; the
+        /// (above first). Every spot each half height along the span is free (Free), off every other trail line, every lift line and the roofs; the
         /// line turns at most PathStepTurn between two spots and PathTotalTurn over the span; the chord is at most PathMaxAngle steep; a trail's
         /// mark is nearer its own line than any other trail's.</summary>
         private bool PathPut(int kind, int index, int at, int first, int last, float lenW, float textW, float lead, float h, float off)
@@ -1045,7 +1047,8 @@ namespace SkiResortMod.Systems
                         float t = s0 + span * i / steps;
                         float2 d = WalkDir(at, first, last, rev, lenW, t, smooth);
                         float2 p = WalkPt(at, first, last, rev, lenW, t) + new float2(-d.y, d.x) * o;
-                        clear = Free(p.x, p.y, r) && !NearLines(p, r * 0.9f, kind == KindTrailPath ? at : -1);
+                        // off the names, the other lines and the village's roofs (LineBox)
+                        clear = Free(p.x, p.y, r) && !NearLines(p, r * 0.9f, kind == KindTrailPath ? at : -1) && !BoxOnBuildings(p.x, p.y, r * 1.6f, r * 1.6f);
                     }
                     if (clear && kind == KindTrailPath && lead > 0f)
                     {

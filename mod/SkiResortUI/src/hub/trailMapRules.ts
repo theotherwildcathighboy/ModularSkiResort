@@ -786,6 +786,8 @@ export function panoLabels(lines: readonly PanoLineIn[], spots: readonly PanoSpo
   const tryPut = (kind: PanoLabel["kind"], i: number, x: number, y: number, w: number, h: number, angle: number, call?: { ax: number; ay: number; markRight: boolean }, commit = true): boolean => {
     const ds = panoDiscs(x, y, w, h, angle);
     if (!free(ds) || (clean && onLift(ds))) return false;
+    // T352d: a clean trail name keeps off the village's roofs; the lift-crossing passes may still take them (every trail named first)
+    if (clean && kind === "trail" && ds.some((d) => onBuilding(d.x, d.y, d.r * 1.6, d.r * 1.6))) return false;
     if (kind === "trail" && !trailsClear(i, x, y, w, h, angle, !!call, !!call && call.markRight)) return false;
     if (kind === "tag" && (trailSegs.some(({ s }) => segmentHitsBox(s[0], s[1], s[2], s[3], x, y, w / 2, h / 2, 0))
       || liftSegs.some((s) => segmentHitsBox(s[0], s[1], s[2], s[3], x, y, w / 2, h / 2, 0)))) return false;   // T352d: a tag sits on its road only
@@ -939,7 +941,7 @@ export function panoLabels(lines: readonly PanoLineIn[], spots: readonly PanoSpo
   };
   // T352d: the name set along its own line glyph by glyph (PosterPaint PathPut; Gameface has no textPath, so each glyph is its own turned
   // span): a span of lead + text at the shares of the longest windows, walked to read left to right, beside the line (above first); every
-  // spot free, off every other trail line and every lift line, the line turning little; a trail's mark nearer its own line than any other
+  // spot free, off every other trail line, every lift line and the painted buildings, the line turning little; a trail's mark nearer its own line than any other
   const nearLines = (d: Disc, r: number, own: number): boolean =>
     trailSegs.some(({ i: j, s }) => j !== own && segDist(d.x, d.y, s[0], s[1], s[2], s[3]) < r)
     || liftSegs.some(([ax, ay, bx, by]) => segDist(d.x, d.y, ax, ay, bx, by) < r);
@@ -979,7 +981,7 @@ export function panoLabels(lines: readonly PanoLineIn[], spots: readonly PanoSpo
           const pt = (t: number): [number, number] => { const p = at(t), d = dir(t); return [p[0] - d[1] * o, p[1] + d[0] * o]; };
           const ds: Disc[] = [];
           for (let k = 0; k <= steps; k++) { const [x, y] = pt(s0 + (span * k) / steps); ds.push({ x, y, r }); }
-          if (!free(ds) || ds.some((d) => nearLines(d, r * 0.9, kind === "trail" ? i : -1))) continue;
+          if (!free(ds) || ds.some((d) => nearLines(d, r * 0.9, kind === "trail" ? i : -1) || onBuilding(d.x, d.y, r * 1.6, r * 1.6))) continue;
           const markAt = s0 + lead * 0.45;
           if (kind === "trail" && lead > 0) {
             const [mx, my] = pt(markAt);

@@ -1153,6 +1153,47 @@ namespace PanoramaBatch
             check(roadOver == 0, "PB-road", $"{tag}: no road name over a trail line, a lift line or another name ({roadOver}{(roadOver > 0 ? ": " + string.Join("; ", why.FindAll(x => x.StartsWith("road"))) : "")})");
             check(tagBad == 0, "PB-road", $"{tag}: each of the {tags} highway tags is a box on its own road, off every trail and lift line ({tagBad}{(tagBad > 0 ? ": " + string.Join("; ", why.FindAll(x => x.StartsWith("tag"))) : "")})");
             check(twice == 0, "PB-road", $"{tag}: every road is named once at most ({twice} repeated)");
+
+            // PT-22 (T352d, test slot 6: Falcon Plunge on the village roofs): no trail name box (flat, turned, callout or along its line) over a
+            // painted building's box (LineBox, corners 0 and 2). A clean pass keeps off the roofs; only the lift-crossing passes may take them.
+            var roofs = new List<float4>();
+            float rx = r.W / (float)TrailMapRules.MapUnits, ry = r.PaintH / (float)TrailMapRules.MapUnits;
+            for (int i = 0; i + 2 < r.Lines.Count; i += 3 + 3 * (int)r.Lines.Get(i + 2))
+                if ((int)r.Lines.Get(i) == PanoramaPasses.LineBox && (int)r.Lines.Get(i + 2) >= 4 && ((int)r.Lines.Get(i + 5) & PanoramaPasses.FlagVisible) != 0)
+                {
+                    float ax = r.Lines.Get(i + 3) * rx, ay = r.Lines.Get(i + 4) * ry, bx = r.Lines.Get(i + 9) * rx, by = r.Lines.Get(i + 10) * ry;
+                    roofs.Add(new float4(math.min(ax, bx), math.min(ay, by), math.max(ax, bx), math.max(ay, by)));
+                }
+            var onRoofs = new List<string>();
+            for (int k = 0; k + S - 1 < placed.Count; k += S)
+            {
+                int kind = (int)placed.Get(k), index = (int)placed.Get(k + 1);
+                bool trailPath = kind == PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.KindTrailPath;
+                if (kind != PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.KindTrail && !trailPath)
+                    continue;
+                // the text's samples: along the path, or over the turned box's area (a grid of 9 x 3 points inside it)
+                var pts = new List<float2>();
+                if (trailPath)
+                    for (float t = 0f; t <= placed.Get(k + 7); t += 4f)
+                        pts.Add(r.Work.PathPoint(k, t, out _));
+                else
+                {
+                    float2 c = new float2(placed.Get(k + 2), placed.Get(k + 3));
+                    float a = math.radians(placed.Get(k + 6)), hw = placed.Get(k + 4) * 0.4f, hh = placed.Get(k + 5) * 0.3f;
+                    float2 u = new float2(math.cos(a), math.sin(a)), v = new float2(-u.y, u.x);
+                    for (int gx = -4; gx <= 4; gx++)
+                        for (int gy = -1; gy <= 1; gy++)
+                            pts.Add(c + u * (hw * gx / 4f) + v * (hh * gy));
+                }
+                int hit = 0;
+                foreach (float2 p in pts)
+                    foreach (float4 b in roofs)
+                        if (p.x > b.x && p.x < b.z && p.y > b.y && p.y < b.w) { hit++; break; }
+                if (hit > 0)
+                    onRoofs.Add($"\"{(index < scene.Trails.Count ? scene.Trails[index].Name : "#" + index)}\" ({hit} of {pts.Count} samples)");
+            }
+            info($"PT-22 {tag}: {roofs.Count} visible building boxes, {onRoofs.Count} trail name(s) over them");
+            check(onRoofs.Count == 0, "PT-22", $"{tag}: no trail name over the painted buildings ({roofs.Count} visible building boxes; {onRoofs.Count} name(s){(onRoofs.Count > 0 ? ": " + string.Join(", ", onRoofs) : "")})");
         }
 
         private static string NameOf(Scene scene, int lineIndex)

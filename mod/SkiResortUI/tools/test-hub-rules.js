@@ -1121,6 +1121,8 @@ function run(srcDir) {
       "mapLabel", "toolButtonOn", "toolButtonOff", "tileWide", "tileNarrow",
       // 1.1 panorama P1: the panorama names sit at painted positions and take their height from their text, like the map chips
       "panoName", "panoLift",
+      // 1.1 T352d: a name set along its line is a box of turned glyph spans at painted positions; the glyphs size it, never a control height
+      "panoAlong",
       // 1.1 panorama P3a (T348): the view chips are .pickerChip (its height); these place them in their row
       "mapViewChip", "mapViewChipNext", "mapExportChip", "mapExportButton",
       // 1.1 hub life: the Today card's Close button is an .actionButton (its height), this class only places it
@@ -2159,7 +2161,7 @@ function run(srcDir) {
       return [k.x + dx * Math.cos(a) - dy * Math.sin(a), k.y + dx * Math.sin(a) + dy * Math.cos(a)]; };
     const arc = (kind, name, cx, cy, r, a0, a1, flags, n = 41, band) => ({ kind, name, band,
       pts: tri(Array.from({ length: n }, (_, i) => { const a = ((a0 + ((a1 - a0) * i) / (n - 1)) * Math.PI) / 180; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; }), flags) });
-    const bend = [arc(0, "Falcon Run", 500, 600, 170, -160, -20, 3), arc(0, "", 500, 600, 115, -170, -10, 3), arc(0, "", 500, 600, 225, -170, -10, 3)];
+    const bend = [arc(0, "Falcon Ridge Traverse", 500, 900, 400, -150, -30, 3), arc(0, "", 500, 900, 360, -160, -20, 3), arc(0, "", 500, 900, 440, -160, -20, 3)];
     const bendP = TM.panoLabels(bend, []);
     const fr = bendP.find((k) => k.i === 0);
     const nearOther = (k, ls) => Math.min(...k.glyphs.map((g) => { const [x, y] = glyphAbs(k, g); let best = Infinity;
@@ -2169,7 +2171,7 @@ function run(srcDir) {
       [!!fr && !!fr.glyphs, !!fr && fr.glyphs && fr.glyphs.map((g) => g.c).join(""), !!fr && !!fr.glyphs && fr.glyphs.every((g) => ownDist(fr, bend, glyphAbs(fr, g)) < fr.h),
         !!fr && !!fr.glyphs && nearOther(fr, bend) > fr.h * 0.4, !!fr && !!fr.mark && (() => { const m = glyphAbs(fr, fr.mark); let other = Infinity;
           bend.forEach((l, i) => { if (i !== 0) for (const sg of segOf(l)) other = Math.min(other, dist(m[0], m[1], sg)); }); return ownDist(fr, bend, m) <= other; })()],
-      [true, "Falcon Run", true, true, true]);
+      [true, "Falcon Ridge Traverse", true, true, true]);
     const roads = [line(0, "Meadow", [100, 300], [700, 320], 3), { ...line(2, "Route 9", [50, 860], [950, 880], 1), band: TM.PANO_ROAD_HIGHWAY },
       { ...line(2, "Valley Road", [50, 700], [950, 760], 1), band: 1 }];
     const roadP = TM.panoLabels(roads, []);
@@ -2316,9 +2318,9 @@ function run(srcDir) {
       [seatsTsx.includes("seatBarParts(r.inside, r.seats)"), seatsTsx.includes("HUB_FMT.seatsOf"), /opacity/.test(seatsTsx), seatsTsx.includes("hubTriggers.focusBuilding(r.lodge)")],
       [true, true, false, true]);
     const seatsCs = fs.readFileSync(path.join(csDir, "Systems", "SeatRules.cs"), "utf8");
-    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82)",
+    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T352d: 84)",
       [/MonthFrames = 262144\.0/.test(seatsCs), BIND.HUB_CONTRACT, new RegExp("HubContract = " + BIND.HUB_CONTRACT + ";").test(fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.cs"), "utf8"))],
-      [true, 82, true]);
+      [true, 84, true]);
     // 1.1 T351b: the harness scenarios of the lunch break: a roadless linked row, a roadless unlinked row, the break off (header tip), the Today row
     const lunchSc = (n) => sc["Ash Flat (runs, lifts, problems), " + n];
     eq("T-seats.15 harness (T351b): roadless linked and roadless unlinked rows exist in the scenarios; the lunch off scenario turns every row off and has no lunches",
