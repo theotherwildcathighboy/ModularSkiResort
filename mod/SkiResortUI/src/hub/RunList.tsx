@@ -60,11 +60,13 @@ function runTip(p: RunLineProps, name: string, typeName: string, units: DisplayU
   const { row, live, liftName, t, gating } = p;
   const rated = row.band >= 0;
   let openLine: string | JSX.Element | null = null;
+  // r15 (slot 9 note): a trail a hazard keeps shut never reads "Open": its snow line says "Snow", and the hazard line below says why
+  const shut = !!live && live.hazard !== RUN_HAZARD.None;
   if (!row.bound) openLine = t(HUB_LOC.runOpenNone);
   else if (!gating) openLine = t(HUB_LOC.runOpenGating);
   else if (live && live.snowEstimated) {
     // Nothing was read: the state alone, no share (T183)
-    openLine = live.openState === 2 ? t(HUB_LOC.runOpenEstOpen)
+    openLine = live.openState === 2 ? (shut ? null : t(HUB_LOC.runOpenEstOpen))
       : live.openState === 1 ? t(HUB_LOC.runOpenEstPartly)
         : live.openState === 0 ? t(HUB_LOC.runOpenEstClosed) : null;
   } else if (live && live.snowPct >= 0) {
@@ -74,7 +76,9 @@ function runTip(p: RunLineProps, name: string, typeName: string, units: DisplayU
     const depthArg = (cm: number) => imperial
       ? <LocText entry={HUB_FMT.snowDepthIn} args={{ DEPTH: numArg(depthValue(cm, true), Unit.Integer) }} />
       : <LocText entry={HUB_FMT.snowDepth} args={{ DEPTH: numArg(cm, Unit.Integer) }} />;
-    openLine = live.openState === 2 ? <LocText key="o" entry={HUB_FMT.runOpenOpen} args={{ PCT, KEEP: depthArg(SNOW_KEEP_CM) }} />
+    openLine = live.openState === 2
+      ? (shut ? <LocText key="o" entry={HUB_FMT.runOpenSnow} args={{ PCT, KEEP: depthArg(SNOW_KEEP_CM) }} />
+        : <LocText key="o" entry={HUB_FMT.runOpenOpen} args={{ PCT, KEEP: depthArg(SNOW_KEEP_CM) }} />)
       : live.openState === 1 ? <LocText key="o" entry={HUB_FMT.runOpenPartly} args={{ PCT }} />
         : live.openState === 0
           // T268: while the top-to-bottom rule keeps it shut, "It opens at 60 %" would be false: the gap line below says why

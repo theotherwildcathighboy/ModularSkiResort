@@ -20,17 +20,26 @@ namespace SkiResortMod.Systems
         private int m_RiderRevision;
         private ulong m_RideSignature = RideRevisionRules.Unbuilt;
         private int m_DiagRideSkips;   // rebuilds this load that handed out the same ride view (no revision move)
+        private int m_DiagRideReorders;   // r15: of those, rebuilds whose lists came in another order (the slot 9 FAIL 1 cause)
+        private ulong m_RideOrder;        // r15, diagnostics: the list-order hash of the last rebuild
         private readonly List<RideLoop> m_RideScratch = new List<RideLoop>();
 
-        /// <summary>r14: after BuildLoopCache: the revision moves only when the ride view changed.</summary>
+        /// <summary>r14: after BuildLoopCache: the revision moves only when the ride view changed. r15: the signature is order-free; a
+        /// rebuild that only reordered the carriers or loops counts in reorderedRideView (dev dump).</summary>
         private void NoteRideView()
         {
             m_RideScratch.Clear();
             CopyRideLoops(m_RideScratch);
             int before = m_RiderRevision;
             m_RiderRevision = RideRevisionRules.Next(m_RiderRevision, ref m_RideSignature, RideLoopSignature.Of(m_RideScratch));
+            ulong order = RideLoopSignature.OrderOf(m_RideScratch);
             if (m_RiderRevision == before)
+            {
                 m_DiagRideSkips++;
+                if (order != m_RideOrder)
+                    m_DiagRideReorders++;
+            }
+            m_RideOrder = order;
             m_RideScratch.Clear();
         }
 
@@ -39,7 +48,8 @@ namespace SkiResortMod.Systems
         {
             m_RiderRevision = unchecked(m_RiderRevision + 1);
             m_RideSignature = RideRevisionRules.Unbuilt;
-            m_DiagRideSkips = 0;
+            m_DiagRideSkips = m_DiagRideReorders = 0;
+            m_RideOrder = 0UL;
         }
 
         /// <summary>The power / closed gate is live: Game mode, the census armed and built (PollHolds' "ready"). False = every loop runs

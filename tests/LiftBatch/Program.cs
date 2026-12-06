@@ -140,6 +140,7 @@ namespace LiftBatch
             TreeCorridorTests.Run(Check);
             LoopHoldTests.Run(Check);
             HazardLiftTests.Run(Check);   // 1.1 T354a: LD-H
+            TopBlockDownloadTests.Run(Check);   // 1.1 r15: LD-H-10, LD-H-11 (the top-block download)
             CustodyRulesTests.Run(Check);
             LiftRiderTests.Run(Check);
             LiftDayTests.Run(Check);

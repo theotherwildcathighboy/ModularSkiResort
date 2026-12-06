@@ -400,7 +400,8 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>Per trail: the storm scale of its start zone's year snowfall, then the r14 second-storm guard (AvalancheRules.StormScaleAt:
+        /// <summary>Per trail: the storm scale of its start zone's year snowfall, then the second-storm guard (r15 form: the next storm capped
+        /// just under the closing fresh; AvalancheRules.StormScaleAt:
         /// three walks over the year table per trail).</summary>
         private void RefreshStormScales(float[] precip, float[] ambient, float baseH, float lapse, float freezing)
         {
@@ -455,8 +456,9 @@ namespace SkiResortMod.Systems
                 Mod.Log.Info($"Hazard [replay] ski area {a.Key.Index}:{a.Key.Version} start zone {a.Value:F0} m, year snowfall " +
                              $"{first.YearFresh:F1} over {precip.Length} h ({AvalancheRules.PerReferenceYear(first.YearFresh, precip.Length):F1} per " +
                              $"{AvalancheRules.ReferenceYearHours} h, reference {AvalancheRules.StormRefYearFresh:F1}: year scale {first.YearScale:F2}; " +
-                             $"storms {first.Peak1:F1} and {first.Peak2:F1} in 24 h, second-storm cap {AvalancheRules.SecondStormFresh:F1}: " +
-                             $"storm scale {first.StormScale:F2}), " +
+                             $"storms {first.Peak1:F2} and {first.Peak2:F2} in 24 h, second-storm cap {AvalancheRules.SecondStormFresh:F2}: " +
+                             $"storm scale {first.StormScale:F3}, scaled {first.Peak1 * first.StormScale:F2} and {first.Peak2 * first.StormScale:F2} " +
+                             $"against the closing fresh {AvalancheRules.CloseFresh:F1}), " +
                              $"{first.SnowHours} snow-hours, frequency {frequency} %: {sb}");
             }
             m_ReplayMaxMs = Math.Max(m_ReplayMaxMs, (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency);

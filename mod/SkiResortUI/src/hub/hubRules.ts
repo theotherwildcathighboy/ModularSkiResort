@@ -1630,10 +1630,50 @@ export function liftMark(status: number): { ring: boolean; tone: LiftTone } {
 
 /** The Lifts tile is built / drawn: liftsComplete of every census
  *  row of the area (complete lifts, unfinished lines, lone stations). null = unknown (no live row, or liftsComplete -1). */
-export function liftsTile(row: ResortRow, live: ResortLive | null): { built: number; drawn: number } | null {
+export function liftsTile(row: ResortRow, live: ResortLive | null): { built: number; drawn: number; open: number; closed: number } | null {
   if (!live || !(live.liftsComplete >= 0)) return null;
   const drawn = Math.max(row.liftRows | 0, live.liftsComplete);
-  return { built: live.liftsComplete, drawn };
+  // Contract 92 (r15, slot 9 note): a complete lift that takes no riders now (a storm hold, debris, a blocked top, the player's Close, no
+  // open run) is not open. The tile shows open / drawn; the tip names the closed count.
+  const closed = Math.min(live.liftsComplete, Math.max(0, live.liftsClosed | 0));
+  return { built: live.liftsComplete, drawn, open: live.liftsComplete - closed, closed };
+}
+
+/** r15 (XS): the Lifts tip's "Running with power: N" line. liftsCounted counts powered lifts, closed ones too, so next to "Closed now"
+ *  it would call a storm-held lift running. The power line yields to the closure line: null while any lift is closed (or a count is
+ *  unknown), else liftsCounted. */
+export function liftsPoweredTip(row: ResortRow, live: ResortLive | null): number | null {
+  if (!live || !(live.liftsCounted >= 0)) return null;
+  const lt = liftsTile(row, live);
+  if (lt && lt.closed > 0) return null;
+  return live.liftsCounted;
+}
+
+/** Contract 92 (r15): the Trails tile, open trails out of all. A trail open by its snow that a hazard or the player's Close keeps shut is
+ *  not open (runsClosed). Null while runsOpen is unknown (-1). */
+export function runsTile(row: ResortRow, live: ResortLive | null): { open: number; total: number; closed: number } | null {
+  if (!live || !(live.runsOpen >= 0)) return null;
+  const closed = Math.min(live.runsOpen, Math.max(0, live.runsClosed | 0));
+  return { open: live.runsOpen - closed, total: Math.max(0, row.runs | 0), closed };
+}
+
+/** r15 (slot 9 note): a lift row's shown status. A Running row whose lift takes no riders now (LiftRiderCount.closedWhy, its base
+ *  station) reads closed: "Storm" for a storm hold, "Debris" for a slide's debris, "Closed" for any other reason (the player's Close, a
+ *  blocked top, a timed opening, a ruin). Any other status keeps its own word (No power, Section missing ... say more). */
+export function liftRowShown(status: number, closedWhy: number): { status: number; word: "storm" | "debris" | null } {
+  if (status !== LIFT_STATUS.Running || !(closedWhy > LIFT_CLOSED_WHY.None)) return { status, word: null };
+  return {
+    status: LIFT_STATUS.Closed,
+    word: closedWhy === LIFT_CLOSED_WHY.Storm ? "storm" : closedWhy === LIFT_CLOSED_WHY.Debris ? "debris" : null,
+  };
+}
+
+/** r15 (slot 9 note): the base stations (entityId) of the lifts that take no riders now: the player's Close (LiftRiderCount.closed) or
+ *  any closedWhy (storm, debris, a blocked top, a timed opening, a ruin). The Today card reads them as closed, never "All running". */
+export function closedLiftIds(counts: ReadonlyArray<{ entity: Entity; closed: boolean; closedWhy: number } | null | undefined> | null | undefined): Set<string> {
+  const s = new Set<string>();
+  for (const c of counts ?? []) if (c && (c.closed || c.closedWhy > LIFT_CLOSED_WHY.None)) s.add(entityId(c.entity));
+  return s;
 }
 
 /** Unfinished lines and lone stations of an area: lift rows minus complete lifts (never below 0).

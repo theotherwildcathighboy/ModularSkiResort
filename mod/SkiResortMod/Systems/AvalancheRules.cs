@@ -16,8 +16,9 @@
 //               longer climate table does not scale hazards away. The reference 12 is the only swept value that meets every AV-12 target
 //               (ResortBatch AV-S11, fix-check N3).
 //               r14 second-storm guard: the scale is lowered further so the year's second biggest 24 h storm (at least 24 h from the
-//               biggest) stays under SecondStormFresh (95 % of the fresh that closes a T 1.0 trail): only the biggest storm of a year closes
-//               an uncovered steep trail. Corwen's field year (slot 8) closed 2 days without it; no fixture climate of AV-12 changes.
+//               biggest) stays under SecondStormFresh (r15: the fresh that closes a T 1.0 trail less SecondStormMargin, no ratio pair):
+//               only the biggest storm of a year closes an uncovered steep trail. Corwen's field year (slot 8) and the game's measured
+//               Corwen year (slot 9, storms 5.2 and 5.0) closed 2 days without it.
 //   Danger H    clamp01(T x clamp01(Wf + Ww) x frequency / 100). Only snow after the arm frame counts: old saves and new trails start at 0.
 //
 //   Covered by patrol: morning avalanche control. The first pass at or after ControlHour (05:00) of a day decides: H >= ControlAt closes
@@ -69,17 +70,20 @@ namespace SkiResortMod.Systems
         public const double StormRefYearFresh = 12.0;   // year snowfall at the start zone above which fresh snow is scaled (StormScale)
         public const int ReferenceYearHours = 288;       // the table StormRefYearFresh is fitted to: 12 days x 24 h (fix-check N2)
         /// <summary>r14 second-storm guard: the year's next storm after the allowed ones (StormsPerTable: 1 per ReferenceYearHours; a storm
-        /// is a 24 h fresh at least StormSeparationHours from every bigger one) is scaled to at most this share of the fresh that closes a
-        /// T 1.0 trail with no warm hours (CloseFresh = LoadFromFresh + CloseAt x LoadSpanFresh = 4.0, so 3.8): only the biggest storm of a
-        /// year closes an uncovered steep trail (the "about 1 day a season" target). Corwen's field year (slot 8: two storms 2 days apart,
-        /// 5.6 and 4.6 at the start zone) closed 2 days without it. The guard never takes the biggest storm under BiggestStormShare x
-        /// CloseFresh (two storms of about the same size both close: no scale can split them, and the danger must stay visible).</summary>
-        public const double SecondStormShare = 0.95;
+        /// is a 24 h fresh at least StormSeparationHours from every bigger one) is scaled to at most SecondStormFresh, just under the fresh
+        /// that closes a T 1.0 trail with no warm hours (CloseFresh = LoadFromFresh + CloseAt x LoadSpanFresh = 4.0): only the biggest storm
+        /// of a year closes an uncovered steep trail (the "about 1 day a season" target). Corwen's field year (slot 8: two storms 2 days
+        /// apart, 5.6 and 4.6 at the start zone) closed 2 days without it.
+        /// r15 (test slot 9 FAIL 2): the cap is the closing fresh itself (CloseFresh - SecondStormMargin), not a ratio pair. The r14 form
+        /// capped the next storm at 0.95 x CloseFresh but kept the biggest at 1.05 x CloseFresh or more, and took the larger scale of the
+        /// two: the game's measured Corwen year (storms 5.2 and 5.0, ts9 corwen-climate.csv = fixture CorwenMeasuredClimate) took
+        /// max(3.8 / 5.0, 4.2 / 5.2) = 0.808, so the next storm scaled to 4.04 and closed too (2 days). Now the next storm always stays
+        /// under the closing fresh; the biggest closes when it is more than CloseFresh / SecondStormFresh (1.0025) times the next, and two
+        /// storms of the same size close neither (the danger still shows: High just under the closing mark).</summary>
+        public const double SecondStormMargin = 0.01;
         public const int StormSeparationHours = 24;
         public const double CloseFresh = LoadFromFresh + CloseAt * LoadSpanFresh;
-        public const double SecondStormFresh = SecondStormShare * CloseFresh;
-        public const double BiggestStormShare = 1.05;
-        public const double BiggestStormFresh = BiggestStormShare * CloseFresh;
+        public const double SecondStormFresh = CloseFresh - SecondStormMargin;
 
         // ---- frequency (Options "Hazard frequency")
         public const int FrequencyMinPct = 25, FrequencyMaxPct = 200, FrequencyDefaultPct = 100;
@@ -264,25 +268,25 @@ namespace SkiResortMod.Systems
         private static double FreshAt(float[] precip, float[] ambient, int h, float startY, float baseHeightM, float lapsePerM, float freezingC) =>
             SkiDayRules.FreshOfHour(precip[h], SkiDayRules.IsSnowHour(precip[h], ambient[h], startY, baseHeightM, lapsePerM, freezingC));
 
-        /// <summary>r14: the second-storm guard on a storm scale. With the next storm above SecondStormFresh: min(<paramref name="scale"/>,
-        /// max(SecondStormFresh / next, BiggestStormFresh / biggest)), so the next storm stays under the closing fresh while the biggest
-        /// stays over it; else the scale unchanged (every AV-12 fixture climate but Corwen's field year).</summary>
-        public static double GuardSecondStorm(double scale, double peak1, double nextPeak) =>
-            nextPeak > SecondStormFresh
-                ? Math.Min(scale, Math.Max(SecondStormFresh / nextPeak, peak1 > 0.0 ? BiggestStormFresh / peak1 : 0.0))
-                : scale;
+        /// <summary>The second-storm guard on a storm scale (r14; r15 form): min(<paramref name="scale"/>, <paramref name="cap"/> / next),
+        /// so the next storm scaled stays at or under the cap (SecondStormFresh, just under the closing fresh). A next storm already at or
+        /// under the cap leaves the scale unchanged. <paramref name="peak1"/> is for the log lines and the host; it no longer floors the
+        /// scale (the r14 ratio pair let two near-equal storms both close: test slot 9 FAIL 2). <paramref name="cap"/> is the host's sweep
+        /// lever (AV-15); the game passes SecondStormFresh.</summary>
+        public static double GuardSecondStorm(double scale, double peak1, double nextPeak, double cap = SecondStormFresh) =>
+            nextPeak > 0.0 && nextPeak * scale > cap ? Math.Min(scale, cap / nextPeak) : scale;
 
         /// <summary>The storm scale of one start zone as the hourly pass uses it: the year scale (StormScaleOf of YearFresh, critique H1,
         /// fix-check N2), then the r14 second-storm guard unless <paramref name="guard"/> is false (StormsPerTable storms allowed).
         /// <paramref name="yearFresh"/>, <paramref name="yearScale"/> and the peaks are for the log lines. A few walks over the table.</summary>
         public static double StormScaleAt(float[] precip, float[] ambient, float startY, float baseHeightM, float lapsePerM, float freezingC,
                                           out double yearFresh, out double yearScale, out double peak1, out double peak2,
-                                          double refYearFresh = StormRefYearFresh, bool guard = true)
+                                          double refYearFresh = StormRefYearFresh, bool guard = true, double cap = SecondStormFresh)
         {
             yearFresh = YearFresh(precip, ambient, startY, baseHeightM, lapsePerM, freezingC);
             yearScale = StormScaleOf(yearFresh, precip?.Length ?? 0, refYearFresh);
             StormPeaks(precip, ambient, startY, baseHeightM, lapsePerM, freezingC, StormsPerTable(precip?.Length ?? 0), out peak1, out _, out peak2);
-            return guard ? GuardSecondStorm(yearScale, peak1, peak2) : yearScale;
+            return guard ? GuardSecondStorm(yearScale, peak1, peak2, cap) : yearScale;
         }
 
         /// <summary>The hourly danger: H from the 24 h fresh scaled by StormScale (load and warm terms read the scaled fresh).</summary>
@@ -395,7 +399,8 @@ namespace SkiResortMod.Systems
         /// Episodes = risk closures that start in the counted year. Allocates the two day lists (strings): the arm and the host only.</summary>
         public static ReplayResult ReplaySeason(float[] ambient, float[] precip, float startY, float baseHeightM, float lapsePerM,
                                                 float freezingC, float terrain, int frequencyPct, bool covered,
-                                                double refYearFresh = StormRefYearFresh, bool secondStormGuard = true)
+                                                double refYearFresh = StormRefYearFresh, bool secondStormGuard = true,
+                                                double secondStormCap = SecondStormFresh)
         {
             var r = new ReplayResult();
             if (ambient == null || precip == null || precip.Length == 0 || precip.Length != ambient.Length)
@@ -406,7 +411,7 @@ namespace SkiResortMod.Systems
             int n = ambient.Length;
             int days = Math.Max(1, n / 24);
             r.StormScale = StormScaleAt(precip, ambient, startY, baseHeightM, lapsePerM, freezingC, out r.YearFresh, out r.YearScale, out r.Peak1,
-                                        out r.Peak2, refYearFresh, secondStormGuard);
+                                        out r.Peak2, refYearFresh, secondStormGuard, secondStormCap);
             var s = new HazardState { DayKey = int.MinValue, ArmFrame = 0 };
             var closedDays = new bool[days];
             var controlDays = new bool[days];

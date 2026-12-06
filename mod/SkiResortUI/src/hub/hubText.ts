@@ -211,7 +211,7 @@ export const HUB_LOC = {
   tileTipAttraction: ["SkiResort.Hub.TILE_TIP[Attraction]", "How strongly this ski area draws tourists, on the game's Tourist Appeal scale: a park is about 10, a landmark about 120. Maximum 200."],
   tileTipHeld: ["SkiResort.Hub.TILE_TIP_HELD", "Checking trails and snow after loading. The game keeps the saved score meanwhile."],
   tileTipRuns: ["SkiResort.Hub.TILE_TIP[Runs]", "Trails fully open now, out of all trails in this ski area."],
-  tileTipLifts: ["SkiResort.Hub.TILE_TIP[Lifts]", "Complete lifts out of every lift drawn, unfinished ones included. Without power a complete lift stops and adds nothing."],
+  tileTipLifts: ["SkiResort.Hub.TILE_TIP[Lifts]", "Open lifts out of every lift drawn, unfinished ones included. Without power a complete lift stops and adds nothing."],
   tileTipSinceLoad: ["SkiResort.Hub.TILE_TIP_SINCE_LOAD", "Counted since you loaded the city."],
   tileTipMoney: ["SkiResort.Hub.TILE_TIP[Money]", "Net of the month so far: all resort income booked, minus lifts, trails, buildings and wages. The Finances view's Net."],
   tileTipEst: ["SkiResort.Hub.TILE_TIP_EST", "≈ Some income or costs are not counted yet. They show as 0."],
@@ -1004,6 +1004,8 @@ export const HUB_FMT = {
   problemGroupLiftNoPower: ["SkiResort.Hub.PROBLEM_GROUP[LiftNoPower]", "No power: {NAMES}"],
   problemGroupLiftSectionMissing: ["SkiResort.Hub.PROBLEM_GROUP[LiftSectionMissing]", "Section missing: {NAMES}"],
   tileTipPowered: ["SkiResort.Hub.TILE_TIP_POWERED", "Running with power: {N}"],
+  // r15 (contract 92): the Trails and Lifts tiles' closed count (a hazard, a storm hold, the player's Close)
+  tileTipClosed: ["SkiResort.Hub.TILE_TIP_CLOSED", "Closed now: {N}"],
   /* the Finances tile shows the short form (1.2M) from 1,000,000: {AMOUNT} = the exact signed Net */
   tileTipMoneyExact: ["SkiResort.Hub.TILE_TIP_MONEY_EXACT", "Exact amount: {AMOUNT}"],
   pagePosition: ["SkiResort.Hub.PAGE_POSITION", "{N} / {COUNT}"],
@@ -1144,6 +1146,8 @@ export const HUB_FMT = {
   snowReportPair: ["SkiResort.Hub.SNOW_REPORT_PAIR", "{SUMMIT} summit, {BASE} base"],
   snowReportSince: ["SkiResort.Hub.SNOW_REPORT_SINCE", "Season snowfall counts from {MONTH} 1, the start of the ski season."],
   runOpenOpen: ["SkiResort.Hub.RUN_OPEN[Open]", "Open: {PCT} of it has at least {KEEP} of snow"],
+  // r15: the same snow line on a trail a hazard keeps shut (it is not open)
+  runOpenSnow: ["SkiResort.Hub.RUN_OPEN[Snow]", "Snow: {PCT} of it has at least {KEEP} of snow"],
   runOpenPartly: ["SkiResort.Hub.RUN_OPEN[Partly]", "Patchy: {PCT} of it has enough snow to ski"],
   runOpenClosed: ["SkiResort.Hub.RUN_OPEN[Closed]", "Closed: {PCT} of it has {OPEN} of snow. It opens at 60 %"],
   runOpenClosedGap: ["SkiResort.Hub.RUN_OPEN[ClosedGap]", "Closed: {PCT} of it has {OPEN} of snow"],
@@ -1487,8 +1491,12 @@ export const LIFT_STATUS_TEXT: readonly LocEntry[] = [
   ["SkiResort.Hub.LIFT_STATUS[ChairsStopped]", "Chairs stopped"],
   ["SkiResort.Hub.LIFT_STATUS[SectionMissing]", "Section missing"],
   ["SkiResort.Hub.LIFT_STATUS[Unfinished]", "Unfinished"],
-  ["SkiResort.Hub.LIFT_STATUS[Closed]", "Closed"], // held still while its ski area has no open run
+  ["SkiResort.Hub.LIFT_STATUS[Closed]", "Closed"], // held still while its ski area has no open run; r15: also any lift that takes no riders now
 ];
+
+/* r15 (slot 9 note): a closed lift row's word for a hazard (hubRules.liftRowShown): a storm hold, a slide's debris. */
+export const LIFT_ROW_STORM: LocEntry = ["SkiResort.Hub.LIFT_STATUS[Storm]", "Storm"];
+export const LIFT_ROW_DEBRIS: LocEntry = ["SkiResort.Hub.LIFT_STATUS[Debris]", "Debris"];
 
 export function liftStatusEntry(status: number): LocEntry {
   return status >= 0 && status < LIFT_STATUS_TEXT.length ? LIFT_STATUS_TEXT[status] : LIFT_STATUS_TEXT[4];

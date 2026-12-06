@@ -77,22 +77,41 @@ namespace SkiResortMod.Systems
     }
 
     /// <summary>r14: the signature of a CopyRideLoops list (RideRevisionRules): everything a reader of the rider revision copies. The chair
-    /// and tram movers move RiderRebuilds only when it changed, so a watchdog rebuild that found nothing to repair moves no reader.</summary>
+    /// and tram movers move RiderRebuilds only when it changed, so a watchdog rebuild that found nothing to repair moves no reader.
+    /// r15: order-free (RideRevisionRules.LoopSignature / Combine): the chunk walk's carrier and loop order does not move it.</summary>
     internal static class RideLoopSignature
     {
         internal static ulong Of(List<RideLoop> loops)
+        {
+            var sigs = new ulong[loops.Count];
+            long[] keys = null;
+            for (int l = 0; l < loops.Count; l++)
+            {
+                RideLoop r = loops[l];
+                int n = r.Vehicles != null ? r.Vehicles.Length : 0;
+                if (keys == null || keys.Length < n)
+                    keys = new long[Math.Max(n, 16)];
+                for (int v = 0; v < n; v++)
+                    keys[v] = RideRevisionRules.CarrierKey(r.Vehicles[v].Index, r.Vehicles[v].Version);
+                sigs[l] = RideRevisionRules.LoopSignature(r.Base.Index, r.Base.Version, r.Top.Index, r.Top.Version, r.TypeIndex, r.Shuttle, r.LengthM,
+                                                          r.LoadKnown, r.LoadPoint.x, r.LoadPoint.y, r.LoadPoint.z, r.LoadDir.x, r.LoadDir.y, r.LoadDir.z, keys, n);
+            }
+            return RideRevisionRules.Combine(sigs, loops.Count);
+        }
+
+        /// <summary>r15, diagnostics only: the list order (loops by base station, carriers as listed). It moves on a reorder alone.</summary>
+        internal static ulong OrderOf(List<RideLoop> loops)
         {
             ulong h = RideRevisionRules.Seed;
             for (int l = 0; l < loops.Count; l++)
             {
                 RideLoop r = loops[l];
+                h = RideRevisionRules.OrderMix(h, r.Base.Index, r.Base.Version);
                 int n = r.Vehicles != null ? r.Vehicles.Length : 0;
-                h = RideRevisionRules.MixLoop(h, r.Base.Index, r.Base.Version, r.Top.Index, r.Top.Version, r.TypeIndex, r.Shuttle, n, r.LengthM,
-                                              r.LoadKnown, r.LoadPoint.x, r.LoadPoint.y, r.LoadPoint.z, r.LoadDir.x, r.LoadDir.y, r.LoadDir.z);
                 for (int v = 0; v < n; v++)
-                    h = RideRevisionRules.MixCarrier(h, r.Vehicles[v].Index, r.Vehicles[v].Version);
+                    h = RideRevisionRules.OrderMix(h, r.Vehicles[v].Index, r.Vehicles[v].Version);
             }
-            return RideRevisionRules.Finish(h, loops.Count);
+            return h;
         }
     }
 
@@ -201,6 +220,7 @@ namespace SkiResortMod.Systems
 
         // Counters this load (bridge read, report).
         private int m_OffAtBase;   // T339: riders off a carrier coming down into the base (OffAtBase)
+        private int m_Downloaded;  // r15: riders taken off the chairs of a top-blocked lift (TopBlockPass)
         private int m_Seated_, m_Handoffs, m_Reboarded, m_ReleasedEvent, m_ReleasedTop, m_ReleasedPower, m_ReleasedHold, m_ReleasedHost,
             m_Vanished, m_Lost, m_Events, m_Adopted, m_Tagged, m_AnchorsMade, m_AnchorsDeleted, m_SpotStation, m_SpotNear, m_SpotComposed, m_SpotBase,
             m_PathResets, m_FrameBase, m_FrameComposed;
@@ -543,7 +563,7 @@ namespace SkiResortMod.Systems
             World.GetExistingSystemManaged<SkiRiderComposeSystem>()?.DevDiag(out composeMax, out composeFrames, out composeCorrected);
             return
                 $"{{\"riders\":{m_Riders.Count},\"line\":{line},\"chair\":{chair},\"holding\":{hold},\"anchors\":{m_Anchors.Count},\"loops\":{m_Loops.Count}," +
-                $"\"seated\":{m_Seated_},\"handoffs\":{m_Handoffs},\"reboarded\":{m_Reboarded},\"releasedEvent\":{m_ReleasedEvent},\"releasedTop\":{m_ReleasedTop},\"offAtBase\":{m_OffAtBase}," +
+                $"\"seated\":{m_Seated_},\"handoffs\":{m_Handoffs},\"reboarded\":{m_Reboarded},\"releasedEvent\":{m_ReleasedEvent},\"releasedTop\":{m_ReleasedTop},\"offAtBase\":{m_OffAtBase},\"downloaded\":{m_Downloaded}," +
                 $"\"releasedPower\":{m_ReleasedPower},\"releasedHold\":{m_ReleasedHold},\"releasedHost\":{m_ReleasedHost},\"vanished\":{m_Vanished},\"lost\":{m_Lost}," +
                 $"\"events\":{m_Events},\"adopted\":{m_Adopted},\"tagged\":{m_Tagged},\"anchorsMade\":{m_AnchorsMade},\"anchorsDeleted\":{m_AnchorsDeleted}," +
                 $"\"spotStation\":{m_SpotStation},\"spotNear\":{m_SpotNear},\"spotComposed\":{m_SpotComposed},\"spotBase\":{m_SpotBase},\"pathResets\":{m_PathResets},\"baseSearches\":{m_BaseSearches},\"baseDropped\":{m_BaseDropped},\"resetPath\":{(m_ResetPathOnRelease ? "true" : "false")}," +
@@ -1008,20 +1028,66 @@ namespace SkiResortMod.Systems
             {
                 if (!RiderLive(r))
                     continue;
-                r.BoardedAt = 0;
                 m_OffAtBase++;
-                if (r.Day && line != null)
-                {
-                    Hand(r, line.Entity, float3.zero, ActivityType.Standing);
-                    r.State = CustodyState.Line;
-                    r.Host = loop.Base;
-                    r.HeldSince = now;
-                    r.ReadyAt = now;
-                    Hide(r);   // LayOutLine places and shows it
-                    m_DirtyLines.Add(loop.Base);
+                OffAtBase(loop, r, line, now);
+            }
+        }
+
+        /// <summary>One chair rider off at the base (T339; r15 the top-block download): a day rider takes its line (ready now: it boards
+        /// again, or the line pass reroutes it from a closed lift or sends it home at its deadline); any other rider is released at the
+        /// base. The caller checked RiderLive.</summary>
+        private void OffAtBase(in RideLoop loop, Rider r, Anchor line, uint now)
+        {
+            r.BoardedAt = 0;
+            if (r.Day && line != null)
+            {
+                Hand(r, line.Entity, float3.zero, ActivityType.Standing);
+                r.State = CustodyState.Line;
+                r.Host = loop.Base;
+                r.HeldSince = now;
+                r.ReadyAt = now;
+                Hide(r);   // LayOutLine places and shows it
+                m_DirtyLines.Add(loop.Base);
+                return;
+            }
+            ReleaseRider(r, null, loop.Base);
+        }
+
+        /// <summary>1.1 r15 (slot 9 FAIL 6): a lift whose top is really blocked (HazardRules.DownloadsRiders: every run from the top closed, no
+        /// transfer, not a timed Control wait) for TopBlockDownloadFrames downloads its chair riders: each gets off at the base as on a
+        /// carrier coming down (OffAtBase). Before r15 they rode up to the blocked top and took the hidden lap there (T354a "rides it
+        /// out"): on a 2.8-hour chair that kept them seated for hours. The carriers keep running empty (LD-H-3).</summary>
+        private void TopBlockPass(uint now)
+        {
+            if (m_TopBlockedSince.Count == 0)
+                return;
+            for (int l = 0; l < m_Loops.Count; l++)
+            {
+                RideLoop loop = m_Loops[l];
+                if (!m_TopBlockedSince.TryGetValue(loop.Base, out uint since) ||
+                    !HazardRules.DownloadsRiders(m_TopBlocked.Contains(loop.Base), m_TopWaits.Contains(loop.Base), since, now))
                     continue;
+                m_Scratch.Clear();
+                foreach (Rider r in m_Riders.Values)
+                    if (r.State == CustodyState.Chair && !r.RideOn && m_VehicleLoop.TryGetValue(r.Vehicle, out int vl) && vl == l)
+                        m_Scratch.Add(r);
+                if (m_Scratch.Count == 0)
+                    continue;
+                Anchor line = AnchorAt(loop.Base, SkiCustodyRules.KindLineAnchor);
+                int n = 0, toLine = 0;
+                foreach (Rider r in m_Scratch)
+                {
+                    if (!RiderLive(r))
+                        continue;
+                    bool day = r.Day && line != null;
+                    OffAtBase(loop, r, line, now);
+                    n++;
+                    if (day)
+                        toLine++;
                 }
-                ReleaseRider(r, null, loop.Base);
+                m_Downloaded += n;
+                Mod.Log.Info($"Riders [top] lift at station {loop.Base.Index}:{loop.Base.Version}: top blocked for {unchecked(now - since)} frames — " +
+                             $"took {n} riders off its chairs at the base ({toLine} to its line, {n - toLine} released) at frame {now}");
             }
         }
 
@@ -1149,6 +1215,8 @@ namespace SkiResortMod.Systems
                 RetireIdleLunchSeats();
             // 5. the power / closed debounce per lift
             PowerPass(now);
+            // 6. r15: a lift whose top stays blocked downloads its chair riders at the base
+            TopBlockPass(now);
         }
 
         private void PowerPass(uint now)

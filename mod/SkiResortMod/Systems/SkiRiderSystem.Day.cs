@@ -74,7 +74,9 @@ namespace SkiResortMod.Systems
             m_LateRideRefused = 0;
             m_TopBlocked.Clear();   // 1.1 T354b: entity indices are reused across loads (the graph publishes again after the load)
             m_TopWaits.Clear();
-            m_Intercepted = m_Boarded = m_Laps = m_Leaving = m_LeftDay = m_VisitsEnded = m_Rerouted = m_CloseApplied = m_OpenApplied = 0;
+            m_TopBlockedSince.Clear();   // r15
+            m_Downloaded = 0;
+            m_Intercepted =m_Boarded = m_Laps = m_Leaving = m_LeftDay = m_VisitsEnded = m_Rerouted = m_CloseApplied = m_OpenApplied = 0;
             m_SkiLaps = m_SkiHome = 0;
             m_LineBacklog = false;
             m_BacklogPasses = 0;
@@ -183,6 +185,17 @@ namespace SkiResortMod.Systems
             m_TopWaits.Clear();
             if (waits != null)
                 m_TopWaits.UnionWith(waits);
+            // r15 (FAIL 6): the frame each block began, for the download (HazardRules.DownloadsRiders, TopBlockPass)
+            uint now = m_Simulation.frameIndex;
+            m_TopBlockGone.Clear();
+            foreach (Entity b in m_TopBlockedSince.Keys)
+                if (!m_TopBlocked.Contains(b))
+                    m_TopBlockGone.Add(b);
+            foreach (Entity b in m_TopBlockGone)
+                m_TopBlockedSince.Remove(b);
+            foreach (Entity b in m_TopBlocked)
+                if (!m_TopBlockedSince.ContainsKey(b))
+                    m_TopBlockedSince[b] = now;
             ServiceRevision++;   // fix-check N5
             foreach (Entity b in m_TopBlocked)
                 m_DirtyLines.Add(b);
@@ -192,6 +205,8 @@ namespace SkiResortMod.Systems
 
         private readonly HashSet<Entity> m_TopBlocked = new HashSet<Entity>();
         private readonly HashSet<Entity> m_TopWaits = new HashSet<Entity>();   // 1.1 T354b (N1): blocked only by timed Control closures
+        private readonly Dictionary<Entity, uint> m_TopBlockedSince = new Dictionary<Entity, uint>();   // r15: block start frame (memory only)
+        private readonly List<Entity> m_TopBlockGone = new List<Entity>();
 
         /// <summary>1.1 T354b: the hazard system wrote a lift's debris close (or ended it): the hub word and the ski day's lift term follow at
         /// once (ServiceRevision), its line is laid out again (the line pass reroutes it: the Close lift path). No custody call here.</summary>

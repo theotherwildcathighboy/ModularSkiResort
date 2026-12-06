@@ -79,6 +79,7 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailRules.cs" Link="TrailRules.cs" />
     <!-- 1.1 T354a: LD-H, a hazard closure takes the Close path (pure: System only). -->
     <Compile Include="HazardLiftTests.cs" />
+    <Compile Include="TopBlockDownloadTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\HazardRules.cs" Link="HazardRules.cs" />
     <!-- 1.1 T354a critique M5: LD-H-6, the destroyed lift's one rule (pure: System and the LiftPower enum). -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\DestroyedRules.cs" Link="DestroyedRules.cs" />
