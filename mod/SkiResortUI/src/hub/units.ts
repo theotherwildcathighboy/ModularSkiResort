@@ -183,6 +183,14 @@ export function euClassesShown(counts: readonly number[]): boolean[] {
   return [EU_CLASS.Flat, EU_CLASS.Green, EU_CLASS.Blue, EU_CLASS.Red, EU_CLASS.Black, EU_CLASS.Route].map((c) => c !== EU_CLASS.Flat && (!any || n(c) > 0));
 }
 
+/** r13 batch 4 (the r12 idea, as euClassesShown): the North American bands a legend lists (index = BAND; Flat unused): those with a trail,
+ *  so the key names only what the map has. No counts or no rated trail: all four. Twin of C# PosterRules.NaBandsShown. */
+export function naBandsShown(byBand: readonly number[]): boolean[] {
+  const n = (b: number): number => Math.max(0, byBand[b] | 0);
+  const any = n(BAND.Green) + n(BAND.Blue) + n(BAND.Black) + n(BAND.DoubleBlack) > 0;
+  return [BAND.Flat, BAND.Green, BAND.Blue, BAND.Black, BAND.DoubleBlack].map((b) => b !== BAND.Flat && (!any || n(b) > 0));
+}
+
 /** The marker shape of a band in a scheme: North American circle / square / diamond / two diamonds; European colored discs (green, blue,
  *  red, black) and the ski route's orange diamond, by euClassOf. A Green band with no grade (`gradePct` left out: a need, a count of the
  *  whole band) shows "euGreenBlue", a small green and a small blue disc: the band is both. Flat, pending and cannot-be-rated keep their

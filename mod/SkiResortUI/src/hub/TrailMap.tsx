@@ -64,7 +64,7 @@ import {
 } from "./trailMapRules";
 import { textScale } from "./iconKey";
 import type { BadgePlaced, FrameCell, MapColorKey, MapFrame, MapRect, PanoGlyph, PictoEl } from "./trailMapRules";
-import { EU_CLASS, euClassesShown, euCounts, unpackUnits } from "./units";
+import { EU_CLASS, euClassesShown, euCounts, naBandsShown, unpackUnits } from "./units";
 import styles from "./hub.module.scss";
 
 /** At the left screen edge, near the top: the hub takes the right edge (x 0.98) and a click on a name moves the camera pivot to the screen
@@ -222,8 +222,8 @@ const NO_MARKS: LegendHas = { natural: false, closed: false, bowl: false, thin: 
  *  image shows and draws them: reliefLayers), the lift, then the services (mapFrame services). They flow into rows by their estimated widths
  *  (trailMapRules legendRows): no word is cut at a large text scale, and no row is left empty (r9 slot3-map). `chars` is the estimate's input. */
 interface LegendItem { key: string; el: JSX.Element; chars: number; extra?: number }
-function legendItems({ t, scheme, has, services, picto = [], lotSpaces = 0, streetSpaces = 0, euShown }: { t: Translate; scheme: number; has: LegendHas;
-  services: readonly FrameCell[]; picto?: readonly number[]; lotSpaces?: number; streetSpaces?: number; euShown?: readonly boolean[] }): LegendItem[] {
+function legendItems({ t, scheme, has, services, picto = [], lotSpaces = 0, streetSpaces = 0, euShown, naShown }: { t: Translate; scheme: number; has: LegendHas;
+  services: readonly FrameCell[]; picto?: readonly number[]; lotSpaces?: number; streetSpaces?: number; euShown?: readonly boolean[]; naShown?: readonly boolean[] }): LegendItem[] {
   const eu = scheme === GRADE_SCHEME.European;
   const out: LegendItem[] = [];
   const add = (key: string, swatch: JSX.Element, word: string, extra?: number): void => {
@@ -242,11 +242,13 @@ function legendItems({ t, scheme, has, services, picto = [], lotSpaces = 0, stre
     if (on(EU_CLASS.Black)) add("k", <BandMarker band={BAND.Green} euClass={EU_CLASS.Black} />, t(HUB_LOC.mapLegendBlack), LEGEND_EU_MARK_EXTRA_REM);
     if (on(EU_CLASS.Route)) add("o", <BandMarker band={BAND.Green} euClass={EU_CLASS.Route} />, t(HUB_LOC.mapLegendRoute), LEGEND_EU_MARK_EXTRA_REM);
   } else {
-    // P3a (T347): the map words of the ratings (DECISIONS 784)
-    add("g", <BandMarker band={BAND.Green} gradePct={0} />, t(HUB_LOC.mapLegendEasy));
-    add("b", <BandMarker band={BAND.Blue} gradePct={0} />, t(HUB_LOC.mapLegendMoreDifficult));
-    add("k", <BandMarker band={BAND.Black} gradePct={0} />, t(HUB_LOC.mapLegendMostDifficult));
-    add("d", <BandMarker band={BAND.DoubleBlack} gradePct={0} />, t(HUB_LOC.mapLegendExperts));
+    // P3a (T347): the map words of the ratings (DECISIONS 784). r13 batch 4: only the bands the area's trails have (naBandsShown; the
+    // poster's PosterRules.NaBandsShown)
+    const on = (b: number): boolean => !naShown || naShown[b] !== false;
+    if (on(BAND.Green)) add("g", <BandMarker band={BAND.Green} gradePct={0} />, t(HUB_LOC.mapLegendEasy));
+    if (on(BAND.Blue)) add("b", <BandMarker band={BAND.Blue} gradePct={0} />, t(HUB_LOC.mapLegendMoreDifficult));
+    if (on(BAND.Black)) add("k", <BandMarker band={BAND.Black} gradePct={0} />, t(HUB_LOC.mapLegendMostDifficult));
+    if (on(BAND.DoubleBlack)) add("d", <BandMarker band={BAND.DoubleBlack} gradePct={0} />, t(HUB_LOC.mapLegendExperts));
   }
   if (has.natural) add("nat", <div className={styles.mapSwatchDashes}><div className={styles.mapDash} /><div className={styles.mapDash} /><div className={styles.mapDash} /></div>, t(HUB_LOC.mapLegendNatural));
   if (has.closed) add("cl", <div className={styles.mapSwatchClosed} />, t(HUB_LOC.mapLegendClosed));
@@ -666,7 +668,7 @@ export function TrailMapPanel(): JSX.Element | null {
   const numOf = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
   const legend = legendItems({ t, scheme, has: panoView ? NO_MARKS : has, services: frame.services,
     picto: pictoShown(panoView ? panoBadges : planBadgeRows), lotSpaces: numOf(map.lotSpaces), streetSpaces: numOf(map.streetSpaces),
-    euShown: eu ? euClassesShown(row ? euCounts(bands, row.euGreen) : []) : undefined });
+    euShown: eu ? euClassesShown(row ? euCounts(bands, row.euGreen) : []) : undefined, naShown: eu ? undefined : naBandsShown(row ? bands : []) });
   const legendChars = legend.map((i) => i.chars), legendExtras = legend.map((i) => i.extra ?? 0);
   const moreLines = (lost > 0 ? 1 : 0) + (map.more > 0 ? 1 : 0);
   // r10 map-fill: stacked while the picture keeps its full side, side by side (picture left, facts right) when it would shrink: no bars at the

@@ -483,6 +483,19 @@ namespace SkiResortMod.Systems
             return shown;
         }
 
+        /// <summary>r13 batch 4 (the r12 idea, as EuClassesShown): the North American bands the key lists (index = SlopeBand 1..4, Easy ..
+        /// Experts only; 0 unused): those the area's trails have. No row or no rated trail: all four (an empty legend reads as broken).
+        /// Twin of units.ts naBandsShown.</summary>
+        public static bool[] NaBandsShown(bool hasRow, int green, int blue, int black, int doubleBlack)
+        {
+            int[] n = { 0, math.max(0, green), math.max(0, blue), math.max(0, black), math.max(0, doubleBlack) };
+            bool any = hasRow && n[1] + n[2] + n[3] + n[4] > 0;
+            var shown = new bool[5];
+            for (int b = 1; b <= 4; b++)
+                shown[b] = !any || n[b] > 0;
+            return shown;
+        }
+
         /// <summary>T353c: the place glyphs the key names (one glyph and its word to a row).</summary>
         public static int PictoRows(int mask)
         {

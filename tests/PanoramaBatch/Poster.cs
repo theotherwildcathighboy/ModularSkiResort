@@ -219,8 +219,10 @@ namespace PanoramaBatch
                     fx.ShareColors.Add(colors[b]);
                 }
             string[] words = { "Easy", "More difficult", "Most difficult", "Experts only" };
+            bool[] naShown = PosterRules.NaBandsShown(true, counts[1], counts[2], counts[3], counts[4]);   // r13 batch 4: the hub's key rule
             for (int b = 1; b <= 4; b++)
-                fx.Key.Add(new PosterRules.KeyRow { Shape = PosterRules.MarkShape(b, 0, false), Color = PosterRules.MarkColor(b, 0, false), Word = words[b - 1] });
+                if (naShown[b])
+                    fx.Key.Add(new PosterRules.KeyRow { Shape = PosterRules.MarkShape(b, 0, false), Color = PosterRules.MarkColor(b, 0, false), Word = words[b - 1] });
             if (s.Services.Count > 0)
                 fx.Services.AddRange(s.Services);
             else

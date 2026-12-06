@@ -2609,6 +2609,12 @@ function run(srcDir) {
         if (any && over(pl.exportRight, pl.moreRight) > row) bandBad.push([f, lr, ml]);
       }
       eq("T-r11.2b mapSbsPlace: no empty band under the picture when a pairing avoids it (r12, the European legend at 1.5) " + JSON.stringify(bandBad), bandBad.length, 0);
+      // r13 batch 4: the North American legend lists only the bands present (naBandsShown, twin of C# PosterRules.NaBandsShown, PanoramaBatch PT-nakey)
+      eq("T-r13.1 naBandsShown: green + black lists Easy and Most difficult; no rated trail or no counts: all four; flat never; the panel passes it in North American grading",
+        [U.naBandsShown([5, 3, 0, 2, 0]), U.naBandsShown([4, 0, 0, 0, 0]), U.naBandsShown([]), U.euClassesShown([0, 1, 0, 0, 2, 0]),
+          /naShown: eu \? undefined : naBandsShown\(row \? bands : \[\]\)/.test(mapTsx), /PosterRules\.NaBandsShown\(hasRow, row\.Green, row\.Blue, row\.Black, row\.DoubleBlack\)/.test(
+            fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.TrailMapExport.cs"), "utf8"))],
+        [[false, true, false, true, false], [false, true, true, true, true], [false, true, true, true, true], [false, true, false, false, true, false], true, true]);
       eq("T-r11.3 the picture column starts at the top: .mapPicColSbs flex-start, no .mapPicColMid centering, the movable blocks pinned low in .mapPicLow",
         [/\.mapPicColSbs \{[^}]*justify-content: flex-start/.test(scssR), !/mapPicColMid/.test(scssR) && !/mapPicColMid/.test(mapTsx), /\.mapPicLow \{[^}]*margin-top: auto/.test(scssR), mapTsx.includes("styles.mapPicLow")], [true, true, true, true]);
     }

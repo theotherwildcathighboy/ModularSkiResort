@@ -256,13 +256,16 @@ namespace SkiResortMod.Systems
             {
                 string[] keys = { "Easy", "MoreDifficult", "MostDifficult", "Experts" };
                 string[] words = { "Easy", "More difficult", "Most difficult", "Experts only" };
+                // r13 batch 4: only the bands the area's trails have, as the European key (PosterRules.NaBandsShown); none rated: all four
+                bool[] has = PosterRules.NaBandsShown(hasRow, row.Green, row.Blue, row.Black, row.DoubleBlack);
                 for (int b = 1; b <= 4; b++)
-                    f.Key.Add(new PosterRules.KeyRow
-                    {
-                        Shape = PosterRules.MarkShape(b, 0, false),
-                        Color = PosterRules.MarkColor(b, 0, false),
-                        Word = Hub($"TRAIL_MAP_LEGEND[{keys[b - 1]}]", words[b - 1]),
-                    });
+                    if (has[b])
+                        f.Key.Add(new PosterRules.KeyRow
+                        {
+                            Shape = PosterRules.MarkShape(b, 0, false),
+                            Color = PosterRules.MarkColor(b, 0, false),
+                            Word = Hub($"TRAIL_MAP_LEGEND[{keys[b - 1]}]", words[b - 1]),
+                        });
             }
             // the services (mapFrame: only those there are)
             if (hasRow && row.Lodges > 0)

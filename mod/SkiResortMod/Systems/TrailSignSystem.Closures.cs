@@ -5,9 +5,10 @@
 //     only that trail's rope sets stand or go (Standing.Closures: planned with the trail, stood only while closed) and every gantry with a
 //     blade naming it stands again (Write Everywhere freezes a blade's text per entity, so "(Closed)" needs a new blade; the A2 sash too).
 //     One [closed] line per ClosureLogS of real time at most.
-//   * HazardClosed is the one-function seam to T354 (r13/t354a: HazardRules / SkiHazardSystem are not on this branch's base). Its default
-//     is false: the closed layer follows the two flag bits alone. At the merge it becomes
-//     SkiHazardSystem.On && SkiHazardSystem.ReasonOf(trail) != HazardReason.None.
+//   * HazardClosed is the one-function seam to T354 (r13 batch 4): HazardRules.ClosesTrail(SkiHazardSystem.On, SkiHazardSystem.ReasonOf),
+//     the rule HazardRules.TakesSkiers reads, so the ropes stand exactly while a hazard keeps skiers out (TB-SD4f). With "Mountain hazards"
+//     off, or before the first hazard pass, ReasonOf reads None: the layer follows the two flag bits alone. A hazard reason change moves
+//     SkiHazardSystem.Version; the layer needs no hook, it reads every ClosureCheckFrames frames.
 //   * THE TRAILHEAD NAME. Each standing trailhead board maps to its trail (m_TrailheadOf) for the Write Everywhere formula
 //     SkiSignWe.TrailheadName (the name area on the A2 board; empty without WE).
 //   * THE LODGES for the gantries' Lodge rows: every lodge of every ski area (active and inactive, merged buildings not), its door the
@@ -57,8 +58,8 @@ namespace SkiResortMod.Systems
 
         private Func<float2, float> m_HeightFn => m_HeightFnCache ?? (m_HeightFnCache = p => TerrainUtils.SampleHeight(ref m_StandHeights, new float3(p.x, 0f, p.y)));
 
-        /// <summary>The T354 seam (file header): true when a hazard closes <paramref name="trail"/> to skiers. False until T354 merges.</summary>
-        private static bool HazardClosed(Entity trail) => false;
+        /// <summary>The T354 seam (file header): true when a hazard closes <paramref name="trail"/> to skiers (the rule TakesSkiers reads).</summary>
+        private static bool HazardClosed(Entity trail) => HazardRules.ClosesTrail(SkiHazardSystem.On, SkiHazardSystem.ReasonOf(trail));
 
         private void ResetDerived()
         {
@@ -131,7 +132,7 @@ namespace SkiResortMod.Systems
                         shown++;
                 Mod.Log.Info($"TrailSigns [closed]: {m_ClosureSwaps} trail(s) changed state since the last line ({shown} of {m_ClosedNow.Count} " +
                              $"piste(s) show closed now; areas in season {m_AreasInSeason.Count}): {m_ClosureRopes} rope set(s) queued or removed, " +
-                             $"{m_ClosureGantries} gantr(ies) stood again for their blades; hazard closures: the T354 seam (HazardClosed)");
+                             $"{m_ClosureGantries} gantr(ies) stood again for their blades; hazard closures from SkiHazardSystem (HazardClosed)");
                 m_ClosureSwaps = m_ClosureRopes = m_ClosureGantries = 0;
             }
         }

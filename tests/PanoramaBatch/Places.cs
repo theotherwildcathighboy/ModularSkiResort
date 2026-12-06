@@ -452,6 +452,13 @@ namespace PanoramaBatch
                   && PosterRules.KeyRows(7, 11) == 9 && PosterRules.KeyRows(5, 11) == 8, "PT-key",
                 "the key's rows: 7 left rows hold 0..7 glyphs in 7 rows, 9 glyphs in 8, all 11 in 9 (5 left rows and 11 glyphs: 8)");
 
+            // PT-nakey (r13 batch 4): the North American key lists only the bands the area's trails have; no rated trail or no row: all four
+            bool[] na1 = PosterRules.NaBandsShown(true, 3, 0, 2, 0), na2 = PosterRules.NaBandsShown(true, 0, 0, 0, 0), na3 = PosterRules.NaBandsShown(false, 1, 0, 0, 0),
+                na4 = PosterRules.NaBandsShown(true, -2, 1, 0, 0);
+            check(na1[1] && !na1[2] && na1[3] && !na1[4] && na2[1] && na2[2] && na2[3] && na2[4] && na3[1] && na3[2] && na3[3] && na3[4]
+                  && !na4[1] && na4[2] && !na4[3] && !na4[4] && !na1[0], "PT-nakey",
+                "NaBandsShown: green + black only lists Easy and Most difficult; no rated trail or no row lists all four; a negative count is none");
+
             // XR (T353c, R12-SETTINGS-EXPORT-DIAG item 2): the reserve guard warns only on growth in two exports in a row; the first export
             // may grow it; slot 6's numbers (+16 first, +32 after a scheme change, 0, +16 after a season jump, 0) never warn
             int Run(double[] grew)

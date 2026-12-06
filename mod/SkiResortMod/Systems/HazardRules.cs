@@ -32,7 +32,11 @@ namespace SkiResortMod.Systems
         /// <summary>A trail takes new skiers. <paramref name="hazardsOn"/> = the "Mountain hazards" switch: off reads the player's Close
         /// only, bit for bit today's open state (HZ-OFF).</summary>
         public static bool TakesSkiers(int trailFlags, bool hazardsOn, HazardReason hazard) =>
-            (trailFlags & FlagPlayerClosed) == 0 && !(hazardsOn && hazard != HazardReason.None);
+            (trailFlags & FlagPlayerClosed) == 0 && !ClosesTrail(hazardsOn, hazard);
+
+        /// <summary>A hazard closes the trail: the switch is on and the trail has a reason. The one rule TakesSkiers and the signs' closed
+        /// layer (TrailSignSystem.HazardClosed, T355b, r13 batch 4) share, so a rope never stands on a trail skiers still enter.</summary>
+        public static bool ClosesTrail(bool hazardsOn, HazardReason hazard) => hazardsOn && hazard != HazardReason.None;
 
         /// <summary>The lift's top offers <paramref name="runsAtTop"/> runs (open or closed), <paramref name="openRunsAtTop"/> of them open,
         /// and <paramref name="transfersAtTop"/> top transfers. Blocks boarding only for a loop lift (not <paramref name="shuttle"/>) when

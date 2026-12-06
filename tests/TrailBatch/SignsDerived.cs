@@ -6,7 +6,9 @@
 // - TB-SD3  trailhead: at the top of a rated piste, on the right wall DifficultyInM in, facing uphill, the trail's number; it replaces the
 //           T7 marker there; none on an unrated or signs-off trail, none on a branch (its first marker stays)
 // - TB-SD4  closure ropes: one set ClosureInM inside the top, across the piste (its width), one inside a branch's entrance; the poles in no
-//           other trail; ShowsClosed: the player's Close, no snow, a hazard; never off-season
+//           other trail; ShowsClosed: the player's Close, no snow, a hazard; never off-season. TB-SD4f (r13 batch 4, the T354 seam): in
+//           season the ropes stand exactly when a trail open by snow takes no skiers (HazardRules.TakesSkiers / ClosesTrail), every flag,
+//           switch and hazard reason
 // - TB-SD5  rope spans: the class and count by width; PartsOf rolls each span to the cross slope (at most RopeRollMax) and adds the plate
 // - TB-SD6  merge: on the main trail MergeAboveM above the merge point, on the side the joining trail comes from, facing uphill
 // - TB-SD7  caution: above a cat-track crossing on the piste's right wall; above a tower inside a piste on its center line
@@ -188,6 +190,20 @@ namespace TrailBatch
             Check(TrailSignRules.ShowsClosed(open | closed, false, true) && TrailSignRules.ShowsClosed(0, false, true) && TrailSignRules.ShowsClosed(open, true, true) &&
                   !TrailSignRules.ShowsClosed(open, false, true) && !TrailSignRules.ShowsClosed(closed, true, false) && !TrailSignRules.ShowsClosed(0, false, false),
                 "TB-SD4d", "closed: the player's Close, no snow, a hazard; open by snow shows open; off-season never");
+            // TB-SD4f (r13 batch 4): the seam TrailSignSystem.HazardClosed = HazardRules.ClosesTrail; the closed layer and skier entry agree
+            Check(HazardRules.FlagPlayerClosed == closed, "TB-SD4f", "HazardRules' Close bit mirrors TrailRules.FlagClosed");
+            int sdCases = 0, sdBad = 0;
+            foreach (int f in new[] { 0, open, closed, open | closed })
+                foreach (bool on in new[] { false, true })
+                    foreach (HazardReason r in (HazardReason[])Enum.GetValues(typeof(HazardReason)))
+                    {
+                        bool rope = TrailSignRules.ShowsClosed(f, HazardRules.ClosesTrail(on, r), true);
+                        bool shut = !HazardRules.TakesSkiers(f, on, r) || (f & open) == 0;
+                        sdCases++;
+                        if (rope != shut || TrailSignRules.ShowsClosed(f, HazardRules.ClosesTrail(on, r), false) || (!on && HazardRules.ClosesTrail(on, r)))
+                            sdBad++;
+                    }
+            Check(sdBad == 0, "TB-SD4f", $"in season the ropes stand exactly when skiers may not enter (player Close, no snow, a hazard with the switch on); off-season none; switch off: no hazard closes ({sdCases} cases, {sdBad} wrong)");
             var cat = new List<SignTrail> { ST(SL(new float2(0f, 0f), new float2(0f, 600f), 10f), kind: TrailRules.TrailCatTrack) };
             Check(!Of(DPlan(DIn(cat, DerivedKinds.All)).Spots, SignKind.Closure).Any(), "TB-SD4e", "a cat track gets no rope");
         }
