@@ -109,6 +109,11 @@ jobs:
           node docs-site/tools/demand-curves.js --check
       - name: STE ratchet (player text and docs)
         run: node tools/check-ste.js
+      - name: Line endings (no mixed file, no flip against main)
+        shell: bash
+        run: |
+          git fetch --no-tags --depth=1 origin main:refs/remotes/origin/main || echo "no origin/main: flips not checked"
+          node tools/check-eol.js --base=origin/main
       - name: Hub rules, history rules, gate fixtures
         working-directory: mod/SkiResortUI
         run: |

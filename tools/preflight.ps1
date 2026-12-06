@@ -1063,6 +1063,18 @@ if ($LASTEXITCODE -ne 0) {
     $rows.Add("OK    STE $(($steOut | Select-Object -Last 1))")
 }
 
+# ---- 12e. EOL: line endings of the tracked .cs / .ts / .tsx files (r13 batch 5, PIPELINE "sed -i" rule) ----------------------
+# tools/check-eol.js fails a file that mixes CRLF and LF, or whose style differs from the same path in main (a tool rewrote it: a merge
+# then conflicts on every line). Fault fixture: mod/SkiResortUI/tools/test-gate-fixtures.js (EOL).
+$eolOut = @(Invoke-Node (Join-Path $PSScriptRoot "check-eol.js"))
+if ($LASTEXITCODE -ne 0) {
+    $eolFails = @($eolOut | Where-Object { "$_" -match '^FAIL' })
+    foreach ($l in $eolFails) { $rows.Add("FAIL  EOL $($l -replace '^FAIL\s+', '')"); $failures++ }
+    if ($eolFails.Count -eq 0) { $rows.Add("FAIL  EOL $(($eolOut | Select-Object -Last 1))"); $failures++ }
+} else {
+    $rows.Add("OK    EOL $(($eolOut | Select-Object -Last 1))")
+}
+
 # ---- 13. STUBNET: station stub marker nets (T121 / T126, 2026-10-20; research/art/station-stubs-2026-10-20.md) -----------
 # A shared node takes the net prefab with the highest NetData.m_NodePriority (GenerateNodesSystem.cs:1690-1765, strict >),
 # which is the composition width (NetInitializeSystem.cs:135): a stub marker no wider than a line hands its tip node to the

@@ -10,6 +10,7 @@
 *   R19  a plain element (<span>) as a LocText argument through a variable (the Guests view lodge name)
 *   R20  a Back <InputActionConsumer> that no longer reads game.activeGamePanel$ (the trail map's HubEscape)
 *   T44  a hub text that says "run" for a ski run again (test-hub-rules T44.1, rule R18)
+*   EOL  tools/check-eol.js on a temp git repo: a .cs flipped from CRLF to LF and a .ts that mixes both (r13 batch 5)
 * Nothing under mod/ or src/ changes. The faults live only in the temp copies.
 * Usage: node tools/test-gate-fixtures.js      -> `test-gate-fixtures: N fixture(s), failures=0` (exit 0)
 */
@@ -127,6 +128,31 @@ function main() {
     const r8 = runGate(f8.cs, f8.src);
     expect(r8.code !== 0 && /T44\.1 no player string uses "run" as a noun.*TILE\[Runs\] = Runs/.test(r8.text),
       `T44 fixture did not fail with the run-noun message (exit ${r8.code})`);
+
+    // EOL (r13 batch 5, tools/check-eol.js): a temp git repo whose main holds a CRLF .cs, an LF .ts and a CRLF .tsx. The clean
+    // working tree passes. Then one file flips to LF and one mixes: the gate must name both and exit 1.
+    {
+      const EOL_GATE = path.resolve(ROOT, "..", "..", "tools", "check-eol.js");
+      const repo = path.join(tmp, "eol");
+      fs.mkdirSync(repo, { recursive: true });
+      const g = (...a) => spawnSync("git", ["-c", "core.autocrlf=false", "-c", "user.name=fixture", "-c", "user.email=fixture@example.invalid", ...a],
+        { cwd: repo, encoding: "utf8" });
+      g("init", "-q", "-b", "main");
+      fs.writeFileSync(path.join(repo, ".gitattributes"), "* -text\n");
+      fs.writeFileSync(path.join(repo, "A.cs"), "class A\r\n{\r\n}\r\n");
+      fs.writeFileSync(path.join(repo, "b.ts"), "export const b = 1;\nexport const c = 2;\n");
+      fs.writeFileSync(path.join(repo, "C.tsx"), "export const C = 1;\r\nexport const D = 2;\r\n");
+      g("add", "-A");
+      g("commit", "-q", "-m", "fixture base");
+      const eol = () => { const r = spawnSync(process.execPath, [EOL_GATE, `--repo=${repo}`, "--base=main"], { encoding: "utf8" }); return { code: r.status, text: (r.stdout || "") + (r.stderr || "") }; };
+      const clean = eol();
+      expect(clean.code === 0 && /3 file\(s\), base main .*0 mixed, 0 flipped - PASS/.test(clean.text), `EOL baseline repo did not pass (exit ${clean.code}): ${clean.text.trim()}`);
+      fs.writeFileSync(path.join(repo, "A.cs"), "class A\n{\n}\n");   // a sed -i style flip: CRLF -> LF
+      fs.writeFileSync(path.join(repo, "b.ts"), "export const b = 1;\r\nexport const c = 2;\n");   // one CRLF line pasted in
+      const broken = eol();
+      expect(broken.code !== 0 && /A\.cs: LF here, CRLF in main/.test(broken.text) && /b\.ts: mixes 1 CRLF and 1 LF/.test(broken.text) && !/C\.tsx/.test(broken.text),
+        `EOL fixture did not fail with the flip and mix messages (exit ${broken.code}): ${broken.text.trim()}`);
+    }
   } finally {
     try { fs.rmSync(tmp, { recursive: true, force: true }); } catch { /* temp dir: leave it */ }
   }
