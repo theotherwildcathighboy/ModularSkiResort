@@ -338,6 +338,10 @@ namespace SkiResortMod.Systems
         /// item 2): a later export that grows it by more than ExportReserveGrowthMb warns only when the export before it grew it too
         /// (PosterRules.ReserveStreak): a scheme, unit or season change re-reserves once (slot 6: +32 MB, then +0).</summary>
         private static int s_XSaved, s_XGrowStreak;
+        /// <summary>r14 (test slot 8: +32 MB on exports 1, 3 and 4 with the reserve back at 3,627 MB between them, ends 3,659 / 3,556 / 3,659 /
+        /// 3,659 MB: Unity trims and re-reserves a block, no leak): the highest reserve any earlier export ended with. The guard measures a
+        /// rise above it (PosterRules.ReserveRiseMb), not growth over the trigger value; a leak climbs every export, a trim does not.</summary>
+        private static long s_XReserveHigh;
         internal const int ExportReserveGrowthMb = 8;
 
         internal bool ExportBusyNow => m_XStep != XStep.Idle;
@@ -871,11 +875,12 @@ namespace SkiResortMod.Systems
             long reserved = UnityEngine.Profiling.Profiler.GetTotalReservedMemoryLong(), monoHeap = UnityEngine.Profiling.Profiler.GetMonoHeapSizeLong();
             s_XSaved++;
             Mod.Log.Info(CostLine(x, names, reserved, monoHeap));
-            double grewMb = (reserved - m_XReserved0) / 1048576.0;
+            double grewMb = PosterRules.ReserveRiseMb(reserved, s_XReserveHigh);
+            s_XReserveHigh = math.max(s_XReserveHigh, reserved);
             s_XGrowStreak = PosterRules.ReserveStreak(s_XSaved, grewMb, s_XGrowStreak, ExportReserveGrowthMb);
             if (PosterRules.ReserveWarn(s_XGrowStreak))
                 Mod.Log.Warn(FormattableString.Invariant(
-                    $"{Tag} [export] Unity reserved memory grew by {grewMb:F0} MB over export {s_XSaved} of this game, {s_XGrowStreak} exports in a row (only the first export may reserve, and one after a change; limit {ExportReserveGrowthMb} MB). Native buffers left: {x.Held}"));
+                    $"{Tag} [export] Unity reserved memory ended {grewMb:F0} MB above the highest end of the exports before (export {s_XSaved} of this game), {s_XGrowStreak} exports in a row (a leak climbs on every export; limit {ExportReserveGrowthMb} MB). Native buffers left: {x.Held}"));
         }
 
         /// <summary>r10: the mode of the thread path: "threads (n, Burst yes)" only when every job type this export ran (the probe, the

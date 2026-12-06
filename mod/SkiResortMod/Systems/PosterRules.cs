@@ -467,6 +467,10 @@ namespace SkiResortMod.Systems
         /// One growth after a grade scheme, unit or season change is a one-time re-reserve, not a leak; two in a row warn (ReserveWarn).</summary>
         public static int ReserveStreak(int saved, double grewMb, int streak, double limitMb) => saved <= 1 ? 0 : grewMb > limitMb ? streak + 1 : 0;
 
+        /// <summary>r14: how far an export's ending Unity reserve (bytes) is above the highest ending of the exports before it, in MB (0 when
+        /// none is above, or for the first export, highBytes 0). Slot 8: ends 3,659 / 3,556 / 3,659 / 3,659 MB give 0 each time after the first.</summary>
+        public static double ReserveRiseMb(long reservedBytes, long highBytes) => highBytes <= 0 ? 0.0 : math.max(0.0, (reservedBytes - highBytes) / 1048576.0);
+
         public const int ReserveWarnStreak = 2;
         public static bool ReserveWarn(int streak) => streak >= ReserveWarnStreak;
 

@@ -4921,6 +4921,70 @@ $tabH: calc(24rem * var(--fontScale));
   border-left-width: 1rem;
 }
 
+// r14 (test slot 8): a trail's number alone in a round plate on its line when its name did not fit (the legend lists "N Name"). The row inside is
+// as wide as the chip box the placement reserved (trailMapRules discWidthU), the number centered; the border keeps the rating color.
+.mapLabelDisc {
+  padding: 0rem;
+  border-radius: 99rem;
+}
+
+.mapLabelDiscRow {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  justify-content: center;
+  align-items: center;
+  white-space: nowrap;
+}
+
+// the same disc as a legend swatch: a small plate sized by its digits (the row is 1.5 rem tall, so no fixed box)
+// the disc's holder: it never shrinks, keeps room on both sides, so the whole disc shows with a gap before the name (r14 fix)
+.mapDiscHold {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-shrink: 0;
+  padding: 0rem 4rem 0rem 2rem;
+}
+
+.mapDiscSwatch {
+  flex-shrink: 0;
+  padding: 0rem 4rem;
+  font-size: var(--fontSizeXS);
+  line-height: 120%;
+  white-space: nowrap;
+  text-align: center;
+  color: var(--hubMapLabelText);
+  background-color: var(--hubMapLabelBg);
+  border-radius: 99rem;
+  border-style: solid;
+  border-top-width: 1rem;
+  border-right-width: 1rem;
+  border-bottom-width: 1rem;
+  border-left-width: 1rem;
+}
+
+// the panorama's number disc: the trail name's paper plate, round, the rating color border (the .mapChip* classes), the P0 lettering size
+.panoDisc {
+  padding: 0rem;
+  font-size: 13.5rem;
+  line-height: 120%;
+  font-weight: bold;
+  white-space: nowrap;
+  color: var(--hubPanoInk);
+  background-color: var(--hubPanoHalo);
+  border-radius: 99rem;
+  border-style: solid;
+  border-top-width: 1rem;
+  border-right-width: 1rem;
+  border-bottom-width: 1rem;
+  border-left-width: 1rem;
+}
+
+.panoDisc:hover {
+  background-color: var(--hubMapLabelBgOn);
+}
+
 .mapLabelRow {
   display: flex;
   flex-direction: row;
@@ -5614,6 +5678,14 @@ $tabH: calc(24rem * var(--fontScale));
   border-bottom-color: rgba(0, 0, 0, 0);
   border-left-color: rgba(0, 0, 0, 0);
   border-radius: 3rem;
+}
+
+// r14 (test slot 8: the button's text measured 1 px wider than its box at 1080 and 4 px at text scale 1.5, never seen in a shot; r10 slot 4 saw 4 px):
+// the label is its own box that clips and shrinks (fitText) with a few rem of room on its right, so a width the game rounds down never
+// leaves text past a box. The rule gate T-map.12e holds the pieces.
+.mapExportLabel {
+  flex-shrink: 0;
+  padding-right: 4rem;
 }
 
 .mapExportButton:hover {

@@ -326,6 +326,9 @@ export interface LabelCand {
   max?: number;
   /** T337: the index of the label's own line in placeLabels' `lines` (the one line it may touch in the clean pass); none = -1 / absent. */
   line?: number;
+  /** r14 (test slot 8: "8 names not shown" at text scale 1.5): the number disc this label falls back to when its name finds no spot (a numbered
+   *  trail): the number's digit count and the spots to try, on the label's own line (placeDiscSpots). Absent = the label drops as before. */
+  disc?: { chars: number; spots: readonly (readonly [number, number])[] };
 }
 
 /** Map units per character and per line of a label (the map draws LABEL_FONT text on a TRAIL_MAP_UNITS square of MAP_SIDE_REM). The line
@@ -420,14 +423,47 @@ export function polyLength(pts: readonly number[], loop = false): number {
  *  ones carry the map; a closed trail counts half), spot heights last. */
 /** T353a: the summit, base and peak heights are placed before every name (the names then keep off them). */
 export const SPOT_FIRST_PRIO = 1e9;
-export function labelPriority(kind: "lift" | "trail" | "spot", lengthU: number, closed = false): number {
+export function labelPriority(kind: "lift" | "trail" | "cat" | "spot", lengthU: number, closed = false): number {
   if (kind === "spot") return -1;
   const len = Math.max(0, lengthU);
+  // r14 (test slot 8: the cat tracks kept their names at text scale 1.5 while every numbered trail lost its own): a cat track ranks below
+  // every trail, so a trail gets its room first (a cat track is a connector, a trail is what a skier looks up)
+  if (kind === "cat") return len * CAT_PRIO_SCALE;
   return kind === "lift" ? 100000 + len : closed ? len * 0.5 : len;
 }
+/** r14: a cat track's priority is its map length times this (under any trail's: a trail is at least a few map units long). */
+export const CAT_PRIO_SCALE = 0.001;
 
-/** A placed label: the candidate index, its box's top-left corner and width, and the pin its leader line runs to (leader spots only). */
-export interface PlacedLabel { i: number; x: number; y: number; w: number; pin?: [number, number] }
+/** r14: the width of a number disc in map units at text scale `scale`: the chip's height (a circle for one digit), wider for more digits. */
+export function discWidthU(digits: number, scale = 1): number {
+  return Math.max(labelLineU(scale), Math.max(1, digits) * LABEL_CHAR_U * scale + LABEL_PAD_U);
+}
+
+/** r14: the spots a number disc tries along a spine (flat x, y pairs): ON the line (a trail map's disc sits on its trail), the middle first,
+ *  then either side of it. A disc is small, so a line crossing it is a clean spot's only fault (placeLabels' `lines`). */
+export function discSpots(pts: readonly number[], scale = 1): [number, number][] {
+  if (pts.length < 4) return pts.length >= 2 ? [[pts[0], pts[1]]] : [];
+  const acc = lengths(pts);
+  const total = acc[acc.length - 1] ?? 0;
+  const out: [number, number][] = DISC_SHARES.map((f) => pointAt(pts, acc, total * f));
+  // then just beside the line (either side, the upper first), for a crowded summit where every point of the line is under a name
+  const off = discWidthU(1, scale) / 2 + 6;
+  for (const f of DISC_SIDE_SHARES) {
+    const d = total * f;
+    const [x, y] = pointAt(pts, acc, d), [x0, y0] = pointAt(pts, acc, Math.max(0, d - 8)), [x1, y1] = pointAt(pts, acc, Math.min(total, d + 8));
+    const len = Math.hypot(x1 - x0, y1 - y0);
+    let nx = len > 0 ? -(y1 - y0) / len : 0, ny = len > 0 ? (x1 - x0) / len : -1;
+    if (ny > 0 || (ny === 0 && nx < 0)) { nx = -nx; ny = -ny; }
+    out.push([x + nx * off, y + ny * off], [x - nx * off, y - ny * off]);
+  }
+  return out;
+}
+export const DISC_SIDE_SHARES: readonly number[] = [0.5, 0.35, 0.65, 0.2, 0.8, 0.1, 0.9];
+export const DISC_SHARES: readonly number[] = [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.1, 0.9, 0.05, 0.95];
+
+/** A placed label: the candidate index, its box's top-left corner and width, and the pin its leader line runs to (leader spots only). `disc`:
+ *  r14, the number alone in a disc on the line (the name did not fit; the legend lists "N Name"). */
+export interface PlacedLabel { i: number; x: number; y: number; w: number; pin?: [number, number]; disc?: boolean }
 
 /** Whether the segment (x0, y0)-(x1, y1) crosses or lies in rectangle r (Liang-Barsky clipping). */
 export function segmentHitsRect(x0: number, y0: number, x1: number, y1: number, r: MapRect): boolean {
@@ -504,6 +540,23 @@ export function placeLabels(cands: readonly LabelCand[], reserved: readonly MapR
       if (placed.has(i)) continue;
       const got = find(i, false);
       if (got) placed.set(i, got);
+    }
+  }
+  // r14: a name that found no spot falls back to its number alone in a disc ON its line (as a printed trail map does), the legend listing
+  // "N Name". By priority, after every name (a disc never takes a name's room); a spot that crosses no other line first, then any free spot.
+  for (const clean of [true, false]) {
+    for (const i of order) {
+      const c = cands[i];
+      if (placed.has(i) || !c.disc) continue;
+      const w = discWidthU(c.disc.chars, scale);
+      for (const s of c.disc.spots) {
+        const x = Math.max(0, Math.min(TRAIL_MAP_UNITS - w, s[0] - w / 2));
+        const y = Math.max(0, Math.min(TRAIL_MAP_UNITS - lineU, s[1] - lineU / 2));
+        const box = { x, y, w, h: lineU };
+        if (!free(box, i) || (clean && covers(c.line ?? -1, box))) continue;
+        placed.set(i, { at: { i, x, y, w, disc: true }, boxes: [box] });
+        break;
+      }
     }
   }
   return order.filter((i) => placed.has(i)).map((i) => placed.get(i)!.at);
@@ -642,6 +695,10 @@ export function panoClearRun(pts: readonly number[], j: number): number {
 /** T356 fix round (critique open call 1; C# PosterPaint PlainRings): the access road's plain label sits up to this many rings of 0.75 name
  *  heights past its road's edge. */
 export const PANO_PLAIN_RINGS = 3;
+/** r14 (test slot 8: Lafayette Street stayed unnamed; C# PosterPaint PlainShifts, PlainShiftH): the plain label also tries up to this many steps
+ *  along its road either way, each this many name heights, the smallest first. */
+export const PANO_PLAIN_SHIFTS = 3;
+export const PANO_PLAIN_SHIFT_H = 1.5;
 /** T356: the panel takes PANO_ROAD_NAMES_LARGE from this window height (px) up. */
 export const PANO_ROAD_LARGE_PX = 1440;
 /** T356: the base village cluster rule in map units (PanoramaRoads ClusterSeedU, ClusterGapU, ClusterPadU). */
@@ -799,6 +856,8 @@ export interface PanoLabel {
   /** T352d: a name set along its line (a trail or a road): each glyph's character, center (map units from the box's top left, in the
    *  box's frame) and turn (degrees, relative to the box); a trail's rating mark the same way. */
   glyphs?: PanoGlyph[]; mark?: PanoGlyph;
+  /** r14: the number alone in a round plate on the line (the name found no spot; the legend lists "N Name"); the number. */
+  disc?: number;
 }
 export interface PanoGlyph { c: string; x: number; y: number; angle: number; w: number }
 /** A callout's leader is at most this many name heights long and crosses at most this many other trails' lines. */
@@ -807,7 +866,14 @@ export const PANO_LEADER_MAX_CROSS = 1;
 
 /** What panoLabels needs of a line: the kind (bindings TRAIL_MAP_PANO_LINE: 0 trail, 1 lift, 2 road, 3 building box), the name, the x, y,
  *  flags triples and (a road) the band: its road kind. */
-export interface PanoLineIn { kind: number; name: string; pts: readonly number[]; band?: number; index?: number }
+export interface PanoLineIn { kind: number; name: string; pts: readonly number[]; band?: number; index?: number; number?: number }
+
+/** r14: the number a panorama trail line shows when its name does not fit: the saved number while the line's label carries it as a prefix
+ *  ("12 Falcon Plunge", numberedMap), else 0 (no number, a fallback "Trail N" name that holds its number, or the switch off). */
+export function panoDiscNumber(l: { name: string; number?: number }): number {
+  const n = typeof l.number === "number" ? Math.floor(l.number) : 0;
+  return n >= 1 && l.name.startsWith(n + " ") && l.name.length > String(n).length + 1 ? n : 0;
+}
 /** What panoLabels needs of a spot: the kind (0 summit, 1 base; T353a: 2 a secondary peak, 3 the lowest point, both height only), the point, whether it shows, and the text length in characters. */
 export interface PanoSpotIn { kind: number; x: number; y: number; visible: boolean; chars: number }
 
@@ -1184,12 +1250,37 @@ export function panoLabels(lines: readonly PanoLineIn[], spots: readonly PanoSpo
   const trailAlong = (l: PanoLineIn, i: number): boolean =>
     along("trail", i, l, PANO_VISIBLE | PANO_OPEN, l.name, PANO_NAME_REM, 0, PANO_MARK_REM / PANO_REM_PER_U);
   // P3a: every spot off the lift lines (along the stretch, then flat); T352d: then along its own line; then a callout; a name none of them takes is dropped
+  const undone: { l: PanoLineIn; i: number; wins: [number, number][]; lens: number[] }[] = [];
   for (const { l, i, wins, lens } of trails) {
     // no clean spot (off the lifts and off the other trails): the name is dropped ("N names not shown"), never set over a lift or a neighbor's line
     clean = true;
     if (trailName(l, i, wins, lens) || trailAlong(l, i) || trailCallout(l, i)) continue;
     clean = false;
-    if (!trailName(l, i, wins, lens)) trailCallout(l, i);
+    if (!trailName(l, i, wins, lens) && !trailCallout(l, i)) undone.push({ l, i, wins, lens });
+  }
+  // r14 (test slot 8, Plan at text scale 1.5): a numbered trail whose name found no spot keeps its number in a small round plate ON its line
+  // (as a printed trail map does); the legend lists "N Name". After every name, so a plate never takes a name's room: the middle of the
+  // longest visible open stretch first, off the lifts and off the other trails' lines first (the same checks as a name)
+  for (const clean2 of [true, false]) {
+    for (let u = 0; u < undone.length; u++) {
+      const { l, i, wins, lens } = undone[u];
+      const n = panoDiscNumber(l);
+      if (n < 1 || out.some((o) => o.i === i && o.kind === "trail")) continue;
+      const { w: tw, h } = panoBoxU(String(n).length, PANO_NAME_REM, false);
+      const w = Math.max(h, tw);
+      clean = clean2;
+      const order = wins.map((_, k) => k).sort((a, b) => lens[b] - lens[a]);
+      let done = false;
+      for (const k of order) {
+        if (done) break;
+        const [first, last] = wins[k];
+        const acc = arcs(l.pts, first, last);
+        for (const f of DISC_SHARES) {
+          const [x, y] = arcPoint(l.pts, first, acc, lens[k] * f);
+          if (tryPut("trail", i, x, y, w, h, 0)) { out[out.length - 1].disc = n; done = true; break; }
+        }
+      }
+    }
   }
   clean = false;
 
@@ -1254,18 +1345,21 @@ export function panoLabels(lines: readonly PanoLineIn[], spots: readonly PanoSpo
           const px = l.pts[3 * j], py = l.pts[3 * j + 1];
           if ((nx * (px - vx) + ny * (py - vy) < 0) === (side === 0)) { nx = -nx; ny = -ny; }
           const off = Math.abs(nx) * w / 2 + Math.abs(ny) * h / 2 + gap + ring * h * 0.75;
-          const x = px + nx * off, y = py + ny * off;
-          if (onBuilding(x, y, w, h) || onRoads(x, y, w, h, null)) continue;
-          if (trailSegs.some(({ s }) => segmentHitsBox(s[0], s[1], s[2], s[3], x, y, w / 2, h / 2, 0))
-            || liftSegs.some((s) => segmentHitsBox(s[0], s[1], s[2], s[3], x, y, w / 2, h / 2, 0))) continue;
-          const ds = panoDiscs(x, y, w, h, 0);
-          if (!free(ds)) continue;
-          const glyphs: PanoGlyph[] = [];
-          let pen = 0;
-          chars.forEach((ch, k) => { glyphs.push({ c: ch, x: pen + adv[k] / 2, y: h / 2, angle: 0, w: adv[k] }); pen += adv[k]; });
-          taken.push(...ds);
-          out.push({ kind: "road", i, x, y, w, h, angle: 0, glyphs });
-          return true;
+          for (let sh = 0; sh <= 2 * PANO_PLAIN_SHIFTS; sh++) {
+            const steps = sh === 0 ? 0 : (sh & 1) === 1 ? (sh + 1) / 2 : -(sh / 2);
+            const x = px + nx * off + (dx / dl) * steps * h * PANO_PLAIN_SHIFT_H, y = py + ny * off + (dy / dl) * steps * h * PANO_PLAIN_SHIFT_H;
+            if (onBuilding(x, y, w, h) || onRoads(x, y, w, h, null)) continue;
+            if (trailSegs.some(({ s }) => segmentHitsBox(s[0], s[1], s[2], s[3], x, y, w / 2, h / 2, 0))
+              || liftSegs.some((s) => segmentHitsBox(s[0], s[1], s[2], s[3], x, y, w / 2, h / 2, 0))) continue;
+            const ds = panoDiscs(x, y, w, h, 0);
+            if (!free(ds)) continue;
+            const glyphs: PanoGlyph[] = [];
+            let pen = 0;
+            chars.forEach((ch, k) => { glyphs.push({ c: ch, x: pen + adv[k] / 2, y: h / 2, angle: 0, w: adv[k] }); pen += adv[k]; });
+            taken.push(...ds);
+            out.push({ kind: "road", i, x, y, w, h, angle: 0, glyphs });
+            return true;
+          }
         }
     return false;
   };
@@ -1405,13 +1499,14 @@ export function mapStatRowEm(fs: number): number { return mapStatCols(fs) === ST
 export const LEGEND_CHAR_EM = 0.52;
 export const LEGEND_ITEM_EXTRA_REM = 33;
 export const LEGEND_EU_MARK_EXTRA_REM = 48;     // the European class marks are wider than the other swatches
-export function legendRows(chars: readonly number[], fs: number, extras?: readonly number[], innerRem: number = MAP_INNER_REM): number[] {
+export function legendRows(chars: readonly number[], fs: number, extras?: readonly number[], innerRem: number = MAP_INNER_REM, breaks?: readonly boolean[]): number[] {
   const xs = xsFontRem(fs);
   const rows: number[] = [];
   let used = 0;
   for (let i = 0; i < chars.length; i++) {
     const w = (extras && extras[i] > 0 ? extras[i] : LEGEND_ITEM_EXTRA_REM) + Math.max(0, chars[i]) * LEGEND_CHAR_EM * xs;
-    if (rows.length === 0 || used + w > innerRem) { rows.push(1); used = w; } else { rows[rows.length - 1]++; used += w; }
+    // r14: a text-only item (Lodges, Lit trails, Parking) starts its own row, so it never reads as part of the swatch item before it
+    if (rows.length === 0 || used + w > innerRem || (breaks && breaks[i])) { rows.push(1); used = w; } else { rows[rows.length - 1]++; used += w; }
   }
   return rows;
 }

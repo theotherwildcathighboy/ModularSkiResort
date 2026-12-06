@@ -1680,14 +1680,25 @@ namespace SkiResortMod.Systems
                             if ((math.dot(nrm, p - village) < 0f) == (side == 0))
                                 nrm = -nrm;
                             float off = math.abs(nrm.x) * tw * 0.5f + math.abs(nrm.y) * h * 0.5f + gap + ring * h * 0.75f;
-                            float2 c = p + nrm * off;
-                            if (BoxOnBuildings(c.x, c.y, tw, h) || BoxOnLines(c.x, c.y, tw, h) || BoxOnRoads(c.x, c.y, tw, h) || BoxOnPlaced(c.x, c.y, tw, h))
-                                continue;
-                            if (TryPut(KindRoadPlain, index, c.x, c.y, tw, h, 0f, tw, true))
-                                return true;
+                            // r14 (test slot 8: Lafayette Street stayed unnamed): a short offset along the road too, up to PlainShifts steps of
+                            // PlainShiftH name heights either way, the smallest first (a flat label beside a straight road finds the gap
+                            // between two roofs a vertex apart)
+                            for (int sh = 0; sh <= 2 * PlainShifts; sh++)
+                            {
+                                float steps = sh == 0 ? 0f : ((sh & 1) == 1 ? (sh + 1) / 2 : -(sh / 2));
+                                float2 c = p + nrm * off + d * (steps * h * PlainShiftH);
+                                if (BoxOnBuildings(c.x, c.y, tw, h) || BoxOnLines(c.x, c.y, tw, h) || BoxOnRoads(c.x, c.y, tw, h) || BoxOnPlaced(c.x, c.y, tw, h))
+                                    continue;
+                                if (TryPut(KindRoadPlain, index, c.x, c.y, tw, h, 0f, tw, true))
+                                    return true;
+                            }
                         }
             return false;
         }
+
+        /// <summary>r14: the access road's plain label tries this many steps along the road either way (RoadPlain), each PlainShiftH name heights.</summary>
+        public const int PlainShifts = 3;
+        public const float PlainShiftH = 1.5f;
 
         /// <summary>T356 fix round: how far out the access road's plain label may sit (rings of 0.75 name heights past the road's edge).</summary>
         public const int PlainRings = 3;
