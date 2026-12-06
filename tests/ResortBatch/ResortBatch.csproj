@@ -48,6 +48,7 @@
   <!-- The economy pure files and their tests. -->
   <ItemGroup>
     <Compile Include="ScoreTests.cs" />
+    <Compile Include="ParkScoreTests.cs" />
     <Compile Include="RatingServiceTests.cs" />
     <Compile Include="SnowRulesTests.cs" />
     <Compile Include="MoneyBatch.cs" />

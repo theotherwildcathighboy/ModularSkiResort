@@ -2049,3 +2049,52 @@ export function planBadges(rows: readonly PlaceRow[], boxes: readonly MapRect[],
     return true;
   }, segs).placed;
 }
+
+/* ---- 1.1 T355c (contract 90): the terrain park badge (T355-DESIGN 2.7, owner call 13). NA maps mark freestyle terrain with an orange oval;
+ * both gradings use it here, with the size letter (TrailMapTrail.park: 1 S, 2 M, 3 L). It sits at the trail's middle point. */
+
+/** The badge's orange and its letter per park size (index = TrailMapTrail.park). */
+export const PARK_ORANGE = "#ef7d1a";
+export const PARK_LETTER: readonly string[] = ["", "S", "M", "L"];
+/** The oval's half axes in map units (the lift top disc is r 7). */
+export const PARK_BADGE_RX = 15, PARK_BADGE_RY = 10;
+
+/** The badge's point: half way along a spine's map points (x, y pairs), the mid arc of the design (critique v1 M5: not the middle vertex
+ *  of the simplified points). Null without a park or a spine of under 2 points. */
+export function parkBadgeAt(park: number, pts: readonly number[]): [number, number] | null {
+  const n = Math.floor(pts.length / 2);
+  if (!(park >= 1 && park <= 3) || n < 2) return null;
+  const acc = lengths(pts);
+  return pointAt(pts, acc, (acc[acc.length - 1] ?? 0) / 2);
+}
+
+/** The room a badge keeps free of names (placeLabels' reserved rectangles, critique v1 M5): the oval plus its keyline and 3 units. */
+export function parkBadgeRect(at: readonly [number, number]): MapRect {
+  const rx = PARK_BADGE_RX + 3, ry = PARK_BADGE_RY + 3;
+  return { x: at[0] - rx, y: at[1] - ry, w: 2 * rx, h: 2 * ry };
+}
+
+/** The oval as a 20-gon (SVG points text; Gameface draws polygons, and the hub never uses SVG <text>: HistoryChart.tsx). */
+export function parkOvalPoints(cx: number, cy: number, rx: number = PARK_BADGE_RX, ry: number = PARK_BADGE_RY): string {
+  const out: string[] = [];
+  for (let k = 0; k < 20; k++) {
+    const a = (k / 20) * Math.PI * 2;
+    out.push(`${(cx + rx * Math.cos(a)).toFixed(1)},${(cy + ry * Math.sin(a)).toFixed(1)}`);
+  }
+  return out.join(" ");
+}
+
+/** The size letters as strokes in a box of half width 4 and half height 6 map units around the badge's center (index = park size). */
+export const PARK_GLYPH: readonly (readonly (readonly number[])[])[] = [
+  [],
+  [[4, -5, 2, -6, -2, -6, -4, -4, -4, -2, 4, 2, 4, 4, 2, 6, -2, 6, -4, 5]],   // S
+  [[-4, 6, -4, -6, 0, 1, 4, -6, 4, 6]],                                       // M
+  [[-3, -6, -3, 6, 4, 6]],                                                   // L
+];
+
+/** A glyph stroke's SVG points text at the badge center. */
+export function parkGlyphPoints(stroke: readonly number[], cx: number, cy: number): string {
+  const out: string[] = [];
+  for (let i = 0; i + 1 < stroke.length; i += 2) out.push(`${cx + stroke[i]},${cy + stroke[i + 1]}`);
+  return out.join(" ");
+}

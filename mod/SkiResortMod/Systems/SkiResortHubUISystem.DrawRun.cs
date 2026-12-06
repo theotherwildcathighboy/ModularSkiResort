@@ -18,6 +18,8 @@ namespace SkiResortMod.Systems
         public struct HubDrawRun : IJsonWritable, IEquatable<HubDrawRun>
         {
             public bool Active, Bowl, Groomed, Guns, Lights;
+            public bool Park;      // contract 90 (T355c): the tool is in park mode (Edit features); ParkPick = the palette index
+            public int ParkPick;
 
             public void Write(IJsonWriter writer)
             {
@@ -32,11 +34,16 @@ namespace SkiResortMod.Systems
                 writer.Write(Guns);
                 writer.PropertyName("lights");
                 writer.Write(Lights);
+                writer.PropertyName("park");
+                writer.Write(Park);
+                writer.PropertyName("parkPick");
+                writer.Write(ParkPick);
                 writer.TypeEnd();
             }
 
             public bool Equals(HubDrawRun o) =>
-                Active == o.Active && Bowl == o.Bowl && Groomed == o.Groomed && Guns == o.Guns && Lights == o.Lights;
+                Active == o.Active && Bowl == o.Bowl && Groomed == o.Groomed && Guns == o.Guns && Lights == o.Lights && Park == o.Park &&
+                ParkPick == o.ParkPick;
             public override bool Equals(object obj) => obj is HubDrawRun o && Equals(o);
             public override int GetHashCode() => (Active ? 1 : 0) | (Bowl ? 2 : 0) | (Groomed ? 4 : 0) | (Guns ? 8 : 0) | (Lights ? 16 : 0);
         }
@@ -114,6 +121,8 @@ namespace SkiResortMod.Systems
                 Groomed = m_DrawGroomed,
                 Guns = m_DrawGuns,
                 Lights = m_DrawLights,
+                Park = active && m_TrailTool.ParkMode,
+                ParkPick = TrailTool?.ParkPick ?? 0,
             });
         }
 
@@ -144,6 +153,11 @@ namespace SkiResortMod.Systems
                             m_TrailTool.ActivateStroke(why);
                     }
                     break;
+                case "parkPick":   // contract 90 (T355c): the palette pick of the park mode
+                    TrailTool?.SetParkPick(value, "hub row" + SourceSuffix(source));
+                    LastTriggerText = $"setDrawRun {key} {value}";
+                    PushDrawRun();
+                    return;
                 default:
                     LastTriggerText = $"setDrawRun {key}: unknown key";
                     return;

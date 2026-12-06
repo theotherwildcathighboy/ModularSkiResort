@@ -227,6 +227,7 @@ export const HUB_LOC = {
   receiptLodgeBaseClosed: ["SkiResort.Hub.RECEIPT[LodgeBaseClosed]", "Lodge base, lodges closed"],
   receiptTipLodgeBase: ["SkiResort.Hub.RECEIPT_TIP[LodgeBase]", "To raise it, build a better lodge. Each other lodge adds a little, up to 24. About half while every trail is closed."],
   receiptTerrain: ["SkiResort.Hub.RECEIPT[Terrain]", "Trails, lifts and school"],
+  receiptTerrainParks: ["SkiResort.Hub.RECEIPT[TerrainParks]", "Trails, lifts, school and parks"],
   receiptTipRuns: ["SkiResort.Hub.RECEIPT_TIP[Runs]", "The total of all trails. To raise it, draw bigger or harder trails. A trail scores in full only with snow and a lift."],
   receiptTipLifts: ["SkiResort.Hub.RECEIPT_TIP[Lifts]", "Points per complete, powered lift: fixed-grip 6, detachable 15, gondola 25, tram 30. While every trail is closed, chairlifts and gondolas add a quarter."],
   /* the school's line of the RECEIPT_PARTS tooltip (shown while ResortLive.schoolValue > 0) */
@@ -239,6 +240,9 @@ export const HUB_LOC = {
   receiptRowRuns: ["SkiResort.Hub.RECEIPT_ROW[Runs]", "Trails"],
   receiptRowLifts: ["SkiResort.Hub.RECEIPT_ROW[Lifts]", "Lifts"],
   receiptRowSchool: ["SkiResort.Hub.RECEIPT_ROW[School]", "Ski school"],
+  /* 1.1 T355c: the terrain park term (shown while ResortLive.parkValue > 0) */
+  receiptRowParks: ["SkiResort.Hub.RECEIPT_ROW[Parks]", "Terrain parks"],
+  receiptTipParks: ["SkiResort.Hub.RECEIPT_TIP[Parks]", "To raise it, build a large kicker, a halfpipe or another park. The best park adds 8 to 16, each other 4, up to 24."],
   receiptRowVariety: ["SkiResort.Hub.RECEIPT_ROW[Variety]", "Variety"],
   receiptRowVertical: ["SkiResort.Hub.RECEIPT_ROW[Vertical]", "Vertical"],
   /*
@@ -299,6 +303,7 @@ export const HUB_LOC = {
   receiptMaxVariety: ["SkiResort.Hub.RECEIPT_TIP_MAX[Variety]", "Variety is at its maximum: +15 %."],
   receiptMaxVertical: ["SkiResort.Hub.RECEIPT_TIP_MAX[Vertical]", "The vertical bonus is at its maximum."],
   receiptMaxSchool: ["SkiResort.Hub.RECEIPT_TIP_MAX[School]", "The ski school adds its full 12."],
+  receiptMaxParks: ["SkiResort.Hub.RECEIPT_TIP_MAX[Parks]", "Terrain parks add their full 24."],
   receiptMaxEfficiency: ["SkiResort.Hub.RECEIPT_TIP_MAX[Efficiency]", "Efficiency is at its maximum."],
   detailShare: ["SkiResort.Hub.DETAIL[Share]", "Share of city tourism"],
   shareTip: ["SkiResort.Hub.SHARE_TIP", "This ski area's part of what draws tourists to your city. The game squares each score, so 100 draws four times as much as 50."],
@@ -838,6 +843,37 @@ export const HUB_LOC = {
   trailDelete: ["SkiResort.Hub.TRAIL_DELETE", "Delete this trail"],
   trailDeleteTip: ["SkiResort.Hub.TRAIL_DELETE_TIP", "Everything it paid is refunded."],
   trailDeleteConfirm: ["SkiResort.Hub.TRAIL_DELETE_CONFIRM", "Click again to delete this trail."],
+  /* 1.1 T355c: a groomed trail's terrain park rows and the park mode's palette (RunPropControls ParkRows / ParkPalette) */
+  trailPark: ["SkiResort.Hub.TRAIL_PARK", "Terrain park"],
+  trailParkKeptOne: ["SkiResort.Hub.TRAIL_PARK_KEPT_ONE", "1 feature kept while off, not built and not billed"],
+  trailParkUncountedNoLift: ["SkiResort.Hub.TRAIL_PARK_UNCOUNTED[NoLift]", "Not counted: no lift serves this trail"],
+  trailParkUncountedClosed: ["SkiResort.Hub.TRAIL_PARK_UNCOUNTED[Closed]", "Not counted: the trail is closed"],
+  trailParkTip: ["SkiResort.Hub.TRAIL_PARK_TIP", "Kickers, rails, boxes and a halfpipe on this trail. They stand while the trail is open. Off keeps them, not built and not billed."],
+  trailParkFeatures: ["SkiResort.Hub.TRAIL_PARK_FEATURES", "Features"],
+  trailParkEditTip: ["SkiResort.Hub.TRAIL_PARK_EDIT_TIP", "Opens the trail tool on this trail's features. A removed feature is refunded in full."],
+  trailParkAuto: ["SkiResort.Hub.TRAIL_PARK_AUTO", "Auto line"],
+  trailParkAutoTip: ["SkiResort.Hub.TRAIL_PARK_AUTO_TIP", "Adds a line of features that fit this trail's slope and difficulty, and pays for them."],
+  trailParkClear: ["SkiResort.Hub.TRAIL_PARK_CLEAR", "Remove all"],
+  trailParkClearTip: ["SkiResort.Hub.TRAIL_PARK_CLEAR_TIP", "Removes every feature. Each one is refunded in full."],
+  parkGroupKickers: ["SkiResort.Hub.PARK_GROUP[Kickers]", "Kickers"],
+  parkGroupRails: ["SkiResort.Hub.PARK_GROUP[Rails]", "Rails"],
+  parkGroupBoxes: ["SkiResort.Hub.PARK_GROUP[Boxes]", "Boxes"],
+  parkGroupPipe: ["SkiResort.Hub.PARK_GROUP[Pipe]", "Pipe"],
+  parkPickSmall: ["SkiResort.Hub.PARK_PICK[Small]", "Small"],
+  parkPickMedium: ["SkiResort.Hub.PARK_PICK[Medium]", "Medium"],
+  parkPickLarge: ["SkiResort.Hub.PARK_PICK[Large]", "Large"],
+  parkPickStraight: ["SkiResort.Hub.PARK_PICK[Straight]", "Straight"],
+  parkPickKinked: ["SkiResort.Hub.PARK_PICK[Kinked]", "Kinked"],
+  parkPickNarrow: ["SkiResort.Hub.PARK_PICK[Narrow]", "Narrow"],
+  parkPickWide: ["SkiResort.Hub.PARK_PICK[Wide]", "Wide"],
+  parkFeatureKickerS: ["SkiResort.Hub.PARK_FEATURE[KICKER_S]", "Small kicker"],
+  parkFeatureKickerM: ["SkiResort.Hub.PARK_FEATURE[KICKER_M]", "Medium kicker"],
+  parkFeatureKickerL: ["SkiResort.Hub.PARK_FEATURE[KICKER_L]", "Large kicker"],
+  parkFeatureRail: ["SkiResort.Hub.PARK_FEATURE[RAIL]", "Rail"],
+  parkFeatureRailKink: ["SkiResort.Hub.PARK_FEATURE[RAIL_KINK]", "Kinked rail"],
+  parkFeatureBox: ["SkiResort.Hub.PARK_FEATURE[BOX]", "Box"],
+  parkFeatureBoxWide: ["SkiResort.Hub.PARK_FEATURE[BOX_WIDE]", "Wide box"],
+  parkFeaturePipe: ["SkiResort.Hub.PARK_FEATURE[PIPE]", "Halfpipe"],
   mapOpen: ["SkiResort.Hub.TRAIL_MAP", "Trail map"],
   mapOpenTip: ["SkiResort.Hub.TRAIL_MAP_TIP", "This ski area's trails and lifts from above, north up. A name flies the camera there."],
   mapLegendLift: ["SkiResort.Hub.TRAIL_MAP_LEGEND[Lift]", "Lift"],
@@ -855,6 +891,7 @@ export const HUB_LOC = {
   mapPlacePaidParking: ["SkiResort.Hub.TRAIL_MAP_PLACE[PaidParking]", "Paid parking"],
   mapLegendThin: ["SkiResort.Hub.TRAIL_MAP_LEGEND[Thin]", "Too thin to ski"],
   mapLegendIcy: ["SkiResort.Hub.TRAIL_MAP_LEGEND[Icy]", "Icy"],
+  mapLegendPark: ["SkiResort.Hub.TRAIL_MAP_LEGEND[Park]", "Terrain park"],
   mapLegendGreen: ["SkiResort.Hub.TRAIL_MAP_LEGEND[Green]", "green"],
   mapLegendBlue: ["SkiResort.Hub.TRAIL_MAP_LEGEND[Blue]", "blue"],
   mapLegendRed: ["SkiResort.Hub.TRAIL_MAP_LEGEND[Red]", "red"],
@@ -1107,6 +1144,9 @@ export const HUB_FMT = {
   receiptParts: ["SkiResort.Hub.RECEIPT_PARTS", "(trails {RUNS} + lifts {LIFTS}) × variety {VARIETY} × vertical {VERTICAL}"],
   /* RECEIPT_PARTS with the school term, while ResortLive.schoolValue > 0 (hubRules.receiptPartsVariant) */
   receiptPartsSchool: ["SkiResort.Hub.RECEIPT_PARTS_SCHOOL", "(trails {RUNS} + lifts {LIFTS} + school {SCHOOL}) × variety {VARIETY} × vertical {VERTICAL}"],
+  /* 1.1 T355c: RECEIPT_PARTS with the terrain park term (ResortLive.parkValue > 0), with and without the school */
+  receiptPartsParks: ["SkiResort.Hub.RECEIPT_PARTS_PARKS", "(trails {RUNS} + lifts {LIFTS} + terrain parks {PARKS}) × variety {VARIETY} × vertical {VERTICAL}"],
+  receiptPartsSchoolParks: ["SkiResort.Hub.RECEIPT_PARTS_SCHOOL_PARKS", "(trails {RUNS} + lifts {LIFTS} + school {SCHOOL} + terrain parks {PARKS}) × variety {VARIETY} × vertical {VERTICAL}"],
   /*
    * the second line under Runs and lifts. The row's value is {K} x the square root of the parts line (HubRules.Terrain = K x
    * sqrt(S), S = (runs + lifts + school) x variety x vertical, see SkiResortScore). {TERRAIN} = ResortLive.terrain. The UI
@@ -1363,6 +1403,11 @@ export const HUB_FMT = {
   convertTrailsLost: ["SkiResort.Hub.CONVERT_FMT[TrailsLost]", "Trails lost in a load by an older version: {N}"],
   /* 1.1 T6: the trail map, a trail's snow lines, the lift rows' last ride */
   mapTitle: ["SkiResort.Hub.TRAIL_MAP_FMT[Title]", "Trail map: {NAME}"],
+  /* 1.1 T355c: a terrain park trail's facts line (RunRow.parkFeatures / parkStanding / parkUpkeep) */
+  parkFacts: ["SkiResort.Hub.TRAIL_PARK_FMT[Facts]", "{N} features, {S} standing, upkeep {MONEY} a month"],
+  parkFactsOne: ["SkiResort.Hub.TRAIL_PARK_FMT[FactsOne]", "1 feature, {S} standing, upkeep {MONEY} a month"],
+  parkFactsNone: ["SkiResort.Hub.TRAIL_PARK_FMT[FactsNone]", "No features yet"],
+  parkFactsKept: ["SkiResort.Hub.TRAIL_PARK_FMT[Kept]", "{N} features kept while off, not built and not billed"],
   mapNames: ["SkiResort.Hub.TRAIL_MAP_FMT[Names]", "{N} names not shown"],
   mapNamesOne: ["SkiResort.Hub.TRAIL_MAP_FMT[NamesOne]", "1 name not shown"],
   mapMore: ["SkiResort.Hub.TRAIL_MAP_FMT[More]", "{N} more trails and lifts not shown"],

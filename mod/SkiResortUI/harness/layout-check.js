@@ -610,7 +610,9 @@
     // contract 78: the toggle on Panorama (the painted view, then its first build)
     "Trail map open, panorama, Ash Flat (runs, lifts, problems)", "Trail map open, panorama painting, Ash Flat (runs, lifts, problems)",
     // r10 map-fill: the note's lines while a note shows (the panel must still fit and clip nothing)
-    "Trail map open, picture saved, Ash Flat (runs, lifts, problems)", "Trail map open, picture failed, Ash Flat (runs, lifts, problems)"];
+    "Trail map open, picture saved, Ash Flat (runs, lifts, problems)", "Trail map open, picture failed, Ash Flat (runs, lifts, problems)",
+    // 1.1 T355c (critique v1 M5): a terrain park's badge, which no name may cover
+    "Trail map open, Ash Flat (runs, lifts, problems), terrain parks"];
   /**
    * r11 map-fit: deliberate faults for the gate's own fixtures (tools/test-hub-layout.js --map-fixtures, and the end of every full run). Each one
    * rebuilds one of the slot 5 defects in the page, and mapPass must then FAIL with the named message. A gate that passes a fault is blind.
@@ -630,6 +632,14 @@
     picCentered(p) { const st = q(cls("mapStack"), p), pc = st && st.firstElementChild; if (pc) { st.style.height = (st.getBoundingClientRect().height + 180) + "px"; pc.style.justifyContent = "center"; const lo = q(cls("mapPicLow"), pc); if (lo) lo.style.marginTop = "0px"; } },
     picBand(p) { const st = q(cls("mapStack"), p); if (st) st.style.height = (st.getBoundingClientRect().height + 180) + "px"; },
     labelPast(p) { const l = q(cls("mapLabelSlot"), p); if (l) l.style.left = "97%"; },
+    // critique v1 M5 (the 2026-12-06 crop): a trail's name over the park badge
+    labelOnPark(p) {
+      const b = q(cls("mapParkBadge"), p), l = q(cls("mapLabelSlot"), p), box = l && l.offsetParent;
+      if (!b || !l || !box) return;
+      const br = b.getBoundingClientRect(), pr = box.getBoundingClientRect();
+      l.style.left = ((br.left - pr.left) / pr.width * 100) + "%";
+      l.style.top = ((br.top - pr.top) / pr.height * 100) + "%";
+    },
     // slot 6 (T353c): the Save as picture note back in the stack's flow (it grew the panel and moved its top over the game's buttons)
     noteInFlow(p) { const n = q(cls("mapExportNote"), p), x = q(cls("mapExportBlock"), p); if (n && x) { n.style.position = "static"; x.appendChild(n); } },
   };
@@ -724,6 +734,14 @@
       }
     }
     if (pano && qa(cls("panoSlot"), p).length === 0) fail("the panorama view placed no text");
+    // 1.1 T355c (critique v1 M5): no Plan name covers a terrain park's badge (placeLabels keeps parkBadgeRect free)
+    for (const bd of qa(cls("mapParkBadge"), p)) {
+      const b = bd.getBoundingClientRect();
+      for (const sl of qa(cls("mapLabelSlot"), p)) {
+        const r = sl.getBoundingClientRect();
+        if (r.left < b.right - 0.5 && b.left < r.right - 0.5 && r.top < b.bottom - 0.5 && b.top < r.bottom - 0.5) fail(`the name "${sl.textContent.trim()}" covers a terrain park badge`);
+      }
+    }
     if (pano && qa(cls("mapLabelSlot"), p).length > 0) fail("the panorama view draws plan chips");
     // 1.1 r9/slot3-map (test slot 3 D, G): (1) the panel fits the screen at every text scale (up to the game's top scale 1.5) and so has no
     // scroll track: the picture shrinks to fit, (2) the export button shows its whole label, (3) the frame's Trails and Lifts cells are the hub's

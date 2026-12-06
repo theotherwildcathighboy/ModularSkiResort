@@ -28,7 +28,7 @@ Notes...
 ## 1.1.0 (unreleased)
 
 - Save compatible with previous: yes
-- Layout versions: Binding 1, TreeMember 2, SeasonPass 1, HistoryMonth 2, MonthInProgress 2, RunPropMember 1, RunPropSettings 1, LodgeNumber 1, TrackSnow 1, RunName 1, MergedLodge 1, TrackPack 2, RulesStamp 1, PassPlan 1, PassArea 1, CustodyVehicle 1, LiftService 1, Trail 1, TrailPoint 1, TrailSnow 1, CoverageRow 1, Converted 1, Ability 1, TrailHazard 1, TrailNumber 1
+- Layout versions: Binding 1, TreeMember 2, SeasonPass 1, HistoryMonth 2, MonthInProgress 2, RunPropMember 1, RunPropSettings 1, LodgeNumber 1, TrackSnow 1, RunName 1, MergedLodge 1, TrackPack 2, RulesStamp 1, PassPlan 1, PassArea 1, CustodyVehicle 1, LiftService 1, Trail 1, TrailPoint 1, TrailSnow 1, CoverageRow 1, Converted 1, Ability 1, TrailHazard 1, TrailNumber 1, TrailFeature 1
 - Do not load in older versions: yes
 
 **Trails:**
@@ -57,6 +57,17 @@ Notes...
 - The terrain under the trails is a smooth shaded relief that shows its slopes from every side and gets whiter toward the summit. Forests show in green and lakes in blue. Up to three spot heights mark the summit, the base and the highest lift tops, in the units set in Options.
 - Esc closes the trail map first, then the hub.
 - The Trails tab's "Piste map" check box is now called "Ground colors", so it is not mixed up with the trail map.
+
+**Terrain parks:**
+- Any groomed trail can be a terrain park. Turn it on in the trail's hub rows.
+- Build kickers in three sizes, straight and kinked rails, boxes and a halfpipe. Edit features opens the trail tool on that trail: click to build, right click to remove.
+- Auto line fills the trail with features that fit its slope and difficulty.
+- Each feature needs its own slope and enough trail width, and the tooltip says why one does not fit.
+- Features stand while the trail is open. A halfpipe also needs snow guns on its trail and deep snow. Lit halfpipes get floodlights along both walls.
+- Features follow their trail through edits. A feature that no longer fits is removed and refunded.
+- Turning a terrain park off keeps its features for later, unbuilt and unbilled. Remove all refunds them.
+- Terrain parks add to a resort's attraction while a lift serves their trail: the best one by its biggest feature, and a little for each other.
+- The trail map marks each terrain park with an orange badge.
 
 **Bowls:**
 - Bowls are painted with a brush: press the trail tool key a second time for the bowl brush, then drag over the slope. Ctrl + mouse wheel sets the brush size.

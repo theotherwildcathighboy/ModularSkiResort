@@ -12,6 +12,9 @@
 //   * Props stand EdgeOutsideM outside the wall (the ribbon feathers to the wall, so a base never sits on the snow band), keep EndClearM
 //     off the spine's ends, skip a slot inside another trail or a keep-out circle (lift stations) and move a gun off a mast by MastClearM.
 //   * Masts aim into the trail and a little downhill (MastAimRules). Guns face along the edge, as on a run area.
+//   * 1.1 T355c (critique v1 M3): on a lit terrain park with a halfpipe, the pipe's own mast pairs light that section
+//     (TerrainParkRules.PipeMastPoints): a wall mast within ParkMastKeepM of a pipe mast is skipped, and a gun moves off
+//     a pipe mast by MastClearM like off a wall mast. So no two masts stand closer than MinSpacingM.
 // Pure: System, System.Collections.Generic, Unity.Mathematics. Linked into tests/TrailBatch (TB-P).
 
 using System;
@@ -28,6 +31,13 @@ namespace SkiResortMod.Systems
         public const int MinSpacingM = 10;
         public const int MaxSpacingM = 400;
         public const float MastClearM = RunPropPlacerRules.MastClearM;
+        /// <summary>T355c: a lit trail's wall mast keeps this far from a halfpipe mast: the pipe's pairs light that section. Half the pipe's
+        /// pair spacing (TerrainParkRules.MastSpacingM, 27.5 m) plus 1 m, above MinSpacingM. Owned here, not in TerrainParkRules, so a test host
+        /// that compiles this file alone (MigrationBatch) builds; TrailBatch TB-PK12f pins the formula.</summary>
+        public const float ParkMastKeepM = 14.75f;
+        /// <summary>A lift station's plan radius plus a margin (UNVERIFIED per lift type): no trail dressing inside it (SkiRunPropSystem.Placer's
+        /// keep-out circles, and the halfpipe's masts and flags: TerrainParkRules.DressBlocked).</summary>
+        public const float StationKeepOutM = 16f;
 
         /// <summary>Bumped when the plan changes for the same input, so standing props re-place once.</summary>
         public const uint PlanVersion = 1;
@@ -81,7 +91,12 @@ namespace SkiResortMod.Systems
 
         /// <summary>Plan with the trail's carried spacings (SkiTrail.PropGunM, PropLightM; 0 = the kind's default, T339).</summary>
         public static void Plan(TrailShape shape, float[] heights, byte kind, int flags, int carriedGunM, int carriedLightM, int densityPct,
-            Func<float2, bool> blocked, float3[] keepOut, List<PlacedProp> into)
+            Func<float2, bool> blocked, float3[] keepOut, List<PlacedProp> into) =>
+            Plan(shape, heights, kind, flags, carriedGunM, carriedLightM, densityPct, blocked, keepOut, null, into);
+
+        /// <summary>Plan with the halfpipe masts that stand on this trail (<paramref name="parkMasts"/>, plan points; may be null).</summary>
+        public static void Plan(TrailShape shape, float[] heights, byte kind, int flags, int carriedGunM, int carriedLightM, int densityPct,
+            Func<float2, bool> blocked, float3[] keepOut, IList<float2> parkMasts, List<PlacedProp> into)
         {
             into.Clear();
             if (shape == null || shape.Count < 2)
@@ -100,13 +115,15 @@ namespace SkiResortMod.Systems
                 return;
             uint seed = Seed(shape, kind);
             if (mastM > 0)
-                Walk(left, right, both, -1, mastM, seed, true, blocked, keepOut, null, into);
+                Walk(left, right, both, -1, mastM, seed, true, blocked, keepOut, null, parkMasts, into);
             if (gunM > 0)
             {
-                var masts = new List<float2>(into.Count);
+                var masts = new List<float2>(into.Count + (parkMasts?.Count ?? 0));
                 for (int i = 0; i < into.Count; i++)
                     masts.Add(new float2(into[i].X, into[i].Z));
-                Walk(left, right, both, +1, gunM, seed, false, blocked, keepOut, masts, into);
+                if (parkMasts != null)
+                    masts.AddRange(parkMasts);
+                Walk(left, right, both, +1, gunM, seed, false, blocked, keepOut, masts, null, into);
             }
         }
 
@@ -186,7 +203,7 @@ namespace SkiResortMod.Systems
         /// every slot, a wide one alternates. Slots sit at (k + 0.5) x step along the reference (left) wall's length, mapped by share to the
         /// right wall, so the two walls of a bend stay level with each other.</summary>
         private static void Walk(Edge left, Edge right, bool both, int firstSide, int spacingM, uint seed, bool mastWalk,
-            Func<float2, bool> blocked, float3[] keepOut, List<float2> masts, List<PlacedProp> into)
+            Func<float2, bool> blocked, float3[] keepOut, List<float2> masts, IList<float2> parkMasts, List<PlacedProp> into)
         {
             double usable = Math.Max(left.Length, right.Length) - 2.0 * EndClearM;
             int count = RunPropPlacerRules.ClosedSlots(usable, spacingM);
@@ -213,6 +230,8 @@ namespace SkiResortMod.Systems
                 }
                 if (blocked != null && blocked(p))
                     continue;
+                if (mastWalk && NearAny(p, parkMasts, ParkMastKeepM))
+                    continue;   // T355c: the halfpipe's own pairs light this section
                 if (InKeepOut(p, keepOut))
                     continue;
                 int prop = RunPropPlacerRules.Pick(seed, mastWalk, k);
@@ -234,6 +253,16 @@ namespace SkiResortMod.Systems
                     Slot = k,
                 });
             }
+        }
+
+        private static bool NearAny(float2 p, IList<float2> pts, float r)
+        {
+            if (pts == null)
+                return false;
+            for (int i = 0; i < pts.Count; i++)
+                if (math.distancesq(p, pts[i]) < r * r)
+                    return true;
+            return false;
         }
 
         private static bool InKeepOut(float2 p, float3[] keepOut)

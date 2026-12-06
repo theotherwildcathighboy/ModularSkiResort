@@ -36,6 +36,7 @@ namespace ResortBatch
             ResortNameTests();
             HubCameraTests();
             ScoreTests.Run(Check);
+            ParkScoreTests.Run(Check);   // 1.1 T355c: RS-PK
             RatingServiceTests.Run(Check);
             SnowRulesTests.Run(Check);
             MoneyBatch.Run(Check);

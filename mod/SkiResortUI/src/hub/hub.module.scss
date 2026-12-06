@@ -5723,6 +5723,17 @@ $tabH: calc(24rem * var(--fontScale));
   height: 16rem;
 }
 
+// 1.1 T355c: a terrain park badge on the Plan (the layout gate finds it: no name may cover it)
+.mapParkBadge {
+  pointer-events: none;
+}
+
+// 1.1 T355c: the terrain park oval in the legend (an unsized SVG grows to fill its row)
+.mapSwatchPark {
+  width: 20rem;
+  height: 14rem;
+}
+
 // ---- 1.1 hub life (DESIGN-HUB-LIFE.md): skier levels (H-B), the Today card (H-C) -------------------------------------------------
 
 // Skiers today: the level bar is the Mountain difficulty bar (.diffBar, its segments and track) with a little air under the fold header.

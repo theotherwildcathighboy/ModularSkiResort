@@ -82,6 +82,7 @@ namespace SkiResortMod.Systems
         internal string ActivateStroke(string source)
         {
             SetAreaMode(false, source);
+            ParkClosed();   // T355c: the trail mode leaves the park mode
             return Activate(0f, source);
         }
 

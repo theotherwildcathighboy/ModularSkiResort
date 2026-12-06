@@ -125,13 +125,18 @@
     setRunGroomed: (run, on) => set("runs", (get("runs") || []).map((r) => (r.entity && run && r.entity.index === run.index && r.kind !== 4
       ? Object.assign({}, r, { kind: on ? 0 : 3, gunSpacingM: on ? 0 : -1, lightSpacingM: on ? 0 : -1, paidSteps: on ? (r.paidSteps | 4) : r.paidSteps }) : r))),
     // contract 70 (1.1 T6): the Trail tile's option rows, each 0 / 1
-    setDrawRun: (k, v) => { const g = get("drawRun"); if (g && ["bowl", "groomed", "guns", "lights"].includes(k)) set("drawRun", Object.assign({}, g, { [k]: !!v })); },
+    setDrawRun: (k, v) => { const g = get("drawRun"); if (g && k === "parkPick") set("drawRun", Object.assign({}, g, { parkPick: v })); else if (g && ["bowl", "groomed", "guns", "lights"].includes(k)) set("drawRun", Object.assign({}, g, { [k]: !!v })); },
     // contract 70: a trail's features On / Off (the spacing in use is C#'s; the mock shows 90 m), delete, edit (the tool toggles), the map
     setTrailGuns: (run, on) => set("runs", (get("runs") || []).map((r) => (r.entity && run && r.entity.index === run.index ? Object.assign({}, r, { gunSpacingM: on ? 90 : 0 }) : r))),
     setTrailSigns: (run, on) => set("runs", (get("runs") || []).map((r) => (r.entity && run && r.entity.index === run.index ? Object.assign({}, r, { signsOff: !on }) : r))),
     setTrailLights: (run, on) => set("runs", (get("runs") || []).map((r) => (r.entity && run && r.entity.index === run.index ? Object.assign({}, r, { lightSpacingM: on ? 90 : 0 }) : r))),
     deleteTrail: (run) => { const k = (e) => e && run && e.index === run.index && e.version === run.version; set("runs", (get("runs") || []).filter((r) => !k(r.entity))); set("runLive", (get("runLive") || []).filter((r) => !k(r.entity))); },
-    editTrail: () => { const d = get("drawRun"); if (d) set("drawRun", Object.assign({}, d, { active: !d.active })); },
+    editTrail: () => { const d = get("drawRun"); if (d) set("drawRun", Object.assign({}, d, { active: d.park || !d.active, park: false })); },
+    // contract 90 (1.1 T355c): the terrain park rows. The mock flips the flag and the tool's park mode; Auto line and Remove all set the counts
+    setTrailPark: (run, on) => set("runs", (get("runs") || []).map((r) => (r.entity && run && r.entity.index === run.index ? Object.assign({}, r, { park: !!on }, on ? {} : { parkSize: 0, parkFeatures: 0, parkStanding: 0, parkUpkeep: 0 }) : r))),
+    editParkFeatures: () => { const d = get("drawRun"); if (d) set("drawRun", Object.assign({}, d, { active: !(d.active && d.park), park: !(d.active && d.park) })); },
+    parkAutoLine: (run) => set("runs", (get("runs") || []).map((r) => (r.entity && run && r.entity.index === run.index ? Object.assign({}, r, { park: true, parkSize: Math.max(r.parkSize, 2), parkFeatures: r.parkFeatures + 4, parkStanding: r.parkStanding + 4, parkUpkeep: r.parkUpkeep + 280 }) : r))),
+    parkClear: (run) => set("runs", (get("runs") || []).map((r) => (r.entity && run && r.entity.index === run.index ? Object.assign({}, r, { parkSize: 0, parkFeatures: 0, parkStanding: 0, parkUpkeep: 0 }) : r))),
     trailMapOpen: (open) => { const g = get("trailMap"); if (g) set("trailMap", Object.assign({}, g, { open: !!open })); },
     // contract 78: the view toggle shows the harness panorama (panorama-ashflat.png / .js, a PanoramaBatch build) or Plan; a failed image
     // turns the panorama off for the session (Plan, the button disabled), as C# does

@@ -386,6 +386,7 @@ namespace SkiResortMod.Systems
                 U((uint)trails[i].Gate.Index);
             }
             U((uint)m_DerivedOn);
+            U((uint)(ParkFeatureSystem.Current?.GateRevision ?? 0));   // T355c: a park gate came, went or changed size
             if ((m_DerivedOn & DerivedKinds.Lodge) != 0)
                 U((uint)LodgeRevision());   // T355b: the lodge rows
             m_Trails.LiftStations(m_Tops, m_Bottoms);

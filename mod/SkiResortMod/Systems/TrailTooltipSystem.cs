@@ -90,6 +90,12 @@ namespace SkiResortMod.Systems
                 NoticeLine();
                 return;
             }
+            if (m_Tool.ParkMode)
+            {
+                ParkLines();   // T355c: terrain park features (TrailTooltipSystem.Park.cs)
+                ParkNoticeLine();
+                return;
+            }
             TrailStrokeToolSystem.Live live = m_Tool.Current;
             bool drawing = m_Tool.Drawing;
             TrailStrokeToolSystem.Mode mode = m_Tool.ModeNow;

@@ -22,7 +22,8 @@
 //     the merge point, on the wall the joining trail comes from.
 //   * CAUTION cross (DerivedKinds.Caution): (a) a cat track crossing a piste's spine: CautionCrossAboveM above the crossing on the piste's
 //     right wall; (b) a lift tower (a chord end, not a station) inside a piste: CautionTowerAboveM above it on the piste's center line.
-//   * PARK GATE (DerivedKinds.ParkGate): the slots T355c will fill (SignPlanInput.ParkGates): on the right wall at the slot, facing uphill.
+//   * PARK GATE (DerivedKinds.ParkGate): the slots T355c fills (SignPlanInput.ParkGates, ParkFeatureSystem): on the right wall at the slot, facing uphill;
+//     the size letter S / M / L picks the prefab (ParkGateOf, carried in SignSpot.Number); the kind is on with all three gates loaded.
 //   * DENSITY CAP: per ski area (SignTrail.Area) at most one derived sign per DensityPerM of trail (at least one), in priority order:
 //     Closure, Trailhead, ParkGate, Caution, Merge, Slow (DerivedCapped). The T7 kinds keep their own rules.
 //   * PLACEMENT: a wall sign takes the T7 keep-clear rules (SpotClear: lift lines, towers, stations, every trail, obstacles), keeps
@@ -75,6 +76,8 @@ namespace SkiResortMod.Systems
     {
         public int Trail;
         public float AtM;
+        /// <summary>T355c: the park size (1 S, 2 M, 3 L): the gate's letter plate (carried in SignSpot.Number, part of the key).</summary>
+        public int Size;
     }
 
     public static partial class TrailSignRules
@@ -130,7 +133,8 @@ namespace SkiResortMod.Systems
         public const string SlowPrefab = "SkiSlowBanner";            // orange A-frame banner "SLOW"
         public const string MergePrefab = "SkiMergeSign";            // yellow diamond, merging-lines pictogram
         public const string CautionPrefab = "SkiCautionCross";       // two SkiTrailPole meshes crossed in an X
-        public const string ParkGatePrefab = "SkiParkGate";          // T355c / A1: timber posts, orange oval plate
+        // T355c / A1: timber posts, orange oval plate with the size letter (TerrainParkRules.GatePrefab)
+        public const string ParkGateS = "SkiParkGateS", ParkGateM = "SkiParkGateM", ParkGateL = "SkiParkGateL";   // = TerrainParkRules.GatePrefab* (TB-PK)
         /// <summary>The trailhead's symbol plate (JunctionSignRules.TrailheadPlateOf, 0.40 m) and number window centers, prefab frame (A2 art C:
         /// header 1.20 x 0.50 at 2.50 m). The window takes the T5 tiles (SkiNumTileT5*, black glyphs, cell 0.14, no Blank).</summary>
         public static readonly float3 TrailheadPlate = new float3(0.29f, 2.50f, 0.035f);
@@ -153,7 +157,7 @@ namespace SkiResortMod.Systems
         {
             var all = new List<string>
             {
-                TrailheadPrefab, Rope12, Rope20, Rope30, ClosedPlateNa, ClosedPlateEu, SlowPrefab, MergePrefab, CautionPrefab, ParkGatePrefab,
+                TrailheadPrefab, Rope12, Rope20, Rope30, ClosedPlateNa, ClosedPlateEu, SlowPrefab, MergePrefab, CautionPrefab, ParkGateS, ParkGateM, ParkGateL,
                 JunctionSignRules.PlateLodge, JunctionSignRules.Sash16, JunctionSignRules.Sash20, TrailheadNameStrip,
             };
             all.AddRange(JunctionSignRules.TrailheadPlates);
@@ -187,7 +191,7 @@ namespace SkiResortMod.Systems
                 k |= DerivedKinds.Merge;
             if (loaded(CautionPrefab))
                 k |= DerivedKinds.Caution;
-            if (loaded(ParkGatePrefab))
+            if (loaded(ParkGateS) && loaded(ParkGateM) && loaded(ParkGateL))
                 k |= DerivedKinds.ParkGate;
             if (loaded(JunctionSignRules.PlateLodge))
                 k |= DerivedKinds.Lodge;
@@ -201,6 +205,9 @@ namespace SkiResortMod.Systems
             return k;
         }
 
+        /// <summary>T355c: the gate of a park size (1 S, 2 M, 3 L; anything else reads M).</summary>
+        public static string ParkGateOf(int size) => size == 1 ? ParkGateS : size == 3 ? ParkGateL : ParkGateM;
+
         /// <summary>The single prefab of a derived kind (a rope set: by its width in PartsOf); null for a T7 kind.</summary>
         private static string DerivedPrefabOf(SignKind kind)
         {
@@ -211,7 +218,7 @@ namespace SkiResortMod.Systems
                 case SignKind.Slow: return SlowPrefab;
                 case SignKind.Merge: return MergePrefab;
                 case SignKind.Caution: return CautionPrefab;
-                case SignKind.ParkGate: return ParkGatePrefab;
+                case SignKind.ParkGate: return ParkGateM;   // PartsOf picks the size (SignSpot.Number)
             }
             return null;
         }
@@ -388,7 +395,7 @@ namespace SkiResortMod.Systems
                     if (g.Trail < 0 || g.Trail >= n || shapes[g.Trail] == null || !signsOn[g.Trail])
                         continue;
                     float2 p = RightWall(g.Trail, math.clamp(g.AtM, 0f, lens[g.Trail]), out float yaw);
-                    Add(new SignSpot { Kind = SignKind.ParkGate, Pos = p, Yaw = yaw, Trail = g.Trail });
+                    Add(new SignSpot { Kind = SignKind.ParkGate, Pos = p, Yaw = yaw, Trail = g.Trail, Number = math.clamp(g.Size, 1, 3) });
                 }
 
             // ---- caution: (a) a cat track crossing a piste, (b) a tower inside a piste
@@ -855,7 +862,7 @@ namespace SkiResortMod.Systems
                 }
                 default:
                 {
-                    string name = DerivedPrefabOf(s.Kind);
+                    string name = s.Kind == SignKind.ParkGate ? ParkGateOf(s.Number) : DerivedPrefabOf(s.Kind);
                     if (name != null)
                         into.Add(new SignPart { Prefab = name, Variation = -1, Pos = origin, Rot = rot, Role = SignPartRole.Sign, Row = -1 });
                     return;

@@ -299,6 +299,7 @@ namespace SkiResortMod.Systems
             EndDrag();
             ClearHover();
             AreaClosed();
+            ParkClosed();   // T355c
         }
 
         /// <summary>The snap targets: lift stations (every LiftsEveryFrames) and the trail shapes (on TrailSystem.Version).</summary>
@@ -349,6 +350,11 @@ namespace SkiResortMod.Systems
             if (AreaMode)
             {
                 UpdateArea(shift, held, pressed, mouse, overWorld);   // the bowl brush (TrailStrokeToolSystem.Area.cs)
+                return;
+            }
+            if (ParkMode)
+            {
+                UpdatePark(alt, pressed, keyboard, mouse, overWorld);   // T355c: terrain park features (TrailStrokeToolSystem.Park.cs)
                 return;
             }
 
@@ -570,7 +576,8 @@ namespace SkiResortMod.Systems
             if (preview != null && m_Trails.IsLiveTrail(m_DragTrail))
             {
                 SkiTrail t = EntityManager.GetComponentData<SkiTrail>(m_DragTrail);
-                DragCharge = TrailRules.EditCharge(t.m_Paid, TrailRules.Fee(t.m_Kind, t.m_Flags, TrailRules.AreaM2(preview)), out int _);
+                DragCharge = TrailRules.EditCharge(TerrainParkRules.GeometryPaid(t.m_Paid, m_Trails.FeaturesPaid(m_DragTrail)),   // T355c: geometry share
+                    TrailRules.Fee(t.m_Kind, t.m_Flags, TrailRules.AreaM2(preview)), out int _);
             }
         }
 
@@ -790,6 +797,11 @@ namespace SkiResortMod.Systems
             }
             DrawJunctions(buffer, ref hd);
             DrawBowls(buffer, ref hd);
+            if (ParkMode)
+            {
+                DrawPark(buffer, ref hd);   // T355c: the park mode draws its trail, its features and the candidate only
+                return;
+            }
             if (m_HasCursor && m_Mode != Mode.DragNode && m_Mode != Mode.DragEdge && HoverHandle != HandleKind.Node && HoverHandle != HandleKind.Edge)
             {
                 // The cursor: a ring of the trail width (our stand-in for the vanilla brush outline).

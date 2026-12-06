@@ -43,7 +43,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The contract number (bindings.ts HUB_CONTRACT). Bump both together whenever a binding, trigger, field or meaning
         /// changes (Engine notes: Near HubContract lists what each number appended).</summary>
-        public const int HubContract = 89;   // 89 (r15 hazfix): ResortLive.runsClosed / liftsClosed (closures in the Trails and Lifts tiles). 86 (r12): LodgeParkingRow.areaSpaces (the area's car spaces, each counted once). 79 (P3a): TrailMapState.panoAzDeg (the panorama compass). 80 (T345b): lodgeSeats. 81 (T346): TrailMapState.exportState / exportFile / exportFail, trigger trailMapExport. 82 (T351b): LodgeSeatRow.lunchLink / lunches / lunchOn, SkiDayArea.lunches / busiestLodge / busiestLodgeLunches / busiestLodgePeak / busiestLodgeMin, SkiDayTotals.lunches. 83 (T353a): TrailMapState.baseM is the base area (the lowest lift bottom where most lifts start), TRAIL_MAP_SPOT.Low, TRAIL_MAP_PANO_SPOT.Peak / Low. 84 (T352d): TrailMapPanoLine kind 2 (a named road: its name, band = PanoramaRoads kind) and kind 3 (a building box near the resort). 85 (T353b): TrailMapState.places / panoPlaces (TrailMapPlace rows), lotSpaces / streetSpaces; the map signature holds the grading scheme and the unit setting. 87 (T355a): RunRow.number (the saved trail number shown before the name, 0 = none or Options "Trail numbers" off), TrailMapTrail.number and TrailMapPanoLine.number (the saved number, always), TrailMapState.numbersOn (Options switch). 88 (T354c): mountain hazards in the hub. ResortLive.hazardsOn / dangerLevel / patrolCoveragePct, RunLive.hazard / hazardUntilMin / hazardLevel, LiftRiderCount.closedWhy, SkiDayEvent.count and event kinds 10..15, PROBLEM.HazardClosed / HazardDebris
+        public const int HubContract = 90;   // 90 (T355c): terrain parks. ResortLive.parkValue / parksCounted, RunRow.park / parkSize / parkFeatures / parkStanding / parkUpkeep, TrailMapTrail.park (0 none, 1-3 size), DrawRun.park / parkPick, triggers setTrailPark / editParkFeatures / parkAutoLine / parkClear. 89 (r15 hazfix): ResortLive.runsClosed / liftsClosed (closures in the Trails and Lifts tiles). 86 (r12): LodgeParkingRow.areaSpaces (the area's car spaces, each counted once). 79 (P3a): TrailMapState.panoAzDeg (the panorama compass). 80 (T345b): lodgeSeats. 81 (T346): TrailMapState.exportState / exportFile / exportFail, trigger trailMapExport. 82 (T351b): LodgeSeatRow.lunchLink / lunches / lunchOn, SkiDayArea.lunches / busiestLodge / busiestLodgeLunches / busiestLodgePeak / busiestLodgeMin, SkiDayTotals.lunches. 83 (T353a): TrailMapState.baseM is the base area (the lowest lift bottom where most lifts start), TRAIL_MAP_SPOT.Low, TRAIL_MAP_PANO_SPOT.Peak / Low. 84 (T352d): TrailMapPanoLine kind 2 (a named road: its name, band = PanoramaRoads kind) and kind 3 (a building box near the resort). 85 (T353b): TrailMapState.places / panoPlaces (TrailMapPlace rows), lotSpaces / streetSpaces; the map signature holds the grading scheme and the unit setting. 87 (T355a): RunRow.number (the saved trail number shown before the name, 0 = none or Options "Trail numbers" off), TrailMapTrail.number and TrailMapPanoLine.number (the saved number, always), TrailMapState.numbersOn (Options switch). 88 (T354c): mountain hazards in the hub. ResortLive.hazardsOn / dangerLevel / patrolCoveragePct, RunLive.hazard / hazardUntilMin / hazardLevel, LiftRiderCount.closedWhy, SkiDayEvent.count and event kinds 10..15, PROBLEM.HazardClosed / HazardDebris
 
         /// <summary>The `contract` value the UI reads as "C# absent" (bindings.ts CONTRACT_ABSENT). Pushed after the one-shot "!!!"
         /// until the next load: the UI then shows its "not connected" notice instead of launchers that do nothing.</summary>
@@ -545,6 +545,7 @@ namespace SkiResortMod.Systems
             TrailMapReliefFailed,            // contract 74 (T328): the map's relief image failed in the UI (SkiResortHubUISystem.TrailMap.cs)
             TrailMapView, TrailMapPanoFailed,   // contract 78 (1.1 panorama P1): Plan / Panorama (Int = view), the panorama image failed in the UI
             TrailMapExport,                  // contract 81 (1.1 T346): save the map as a picture (Int = size, Bool = names; SkiResortHubUISystem.TrailMapExport.cs)
+            SetTrailPark, EditParkFeatures, ParkAutoLine, ParkClear,   // contract 90 (1.1 T355c): the terrain park rows (SkiResortHubUISystem.Trails.cs; Bool = on)
         }
 
         private struct Request
@@ -951,6 +952,11 @@ namespace SkiResortMod.Systems
             AddBinding(new TriggerBinding<bool>(Group, "trailMapOpen", OnTrailMapOpen));
             // Contract 71 (1.1 T7): a trail's generated signs on / off (SkiResortHubUISystem.Trails.cs).
             AddBinding(new TriggerBinding<Entity, bool>(Group, "setTrailSigns", OnSetTrailSigns));
+            // Contract 90 (1.1 T355c): the terrain park rows (SkiResortHubUISystem.Trails.cs).
+            AddBinding(new TriggerBinding<Entity, bool>(Group, "setTrailPark", OnSetTrailPark));
+            AddBinding(new TriggerBinding<Entity>(Group, "editParkFeatures", OnEditParkFeatures));
+            AddBinding(new TriggerBinding<Entity>(Group, "parkAutoLine", OnParkAutoLine));
+            AddBinding(new TriggerBinding<Entity>(Group, "parkClear", OnParkClear));
             // Contract 74 (T328): the map's relief image failed in the UI (TrailMapReliefSystem turns off for this load, the cells draw).
             AddBinding(new TriggerBinding(Group, "trailMapReliefFailed", OnTrailMapReliefFailed));
             // Contract 78 (1.1 panorama P1): the map view (0 Plan, 1 Panorama) and the panorama image failed in the UI (PanoramaSystem: Plan).
@@ -1398,6 +1404,10 @@ namespace SkiResortMod.Systems
                 case RequestKind.FollowSkier:     // contract 64: the picked lift's base station
                 case RequestKind.SetTrailFeature: // contract 70: a trail gone since the push is refused here
                 case RequestKind.SetTrailSigns:   // contract 71
+                case RequestKind.SetTrailPark:    // contract 90 (T355c)
+                case RequestKind.EditParkFeatures:
+                case RequestKind.ParkAutoLine:
+                case RequestKind.ParkClear:
                 case RequestKind.DeleteTrail:
                 case RequestKind.EditTrail:
                     return true;
@@ -1598,6 +1608,10 @@ namespace SkiResortMod.Systems
                     break;
                 case RequestKind.SetTrailFeature:
                 case RequestKind.SetTrailSigns:
+                case RequestKind.SetTrailPark:
+                case RequestKind.EditParkFeatures:
+                case RequestKind.ParkAutoLine:
+                case RequestKind.ParkClear:
                 case RequestKind.DeleteTrail:
                 case RequestKind.EditTrail:
                     ApplyTrailRequest(r);
@@ -4217,6 +4231,11 @@ namespace SkiResortMod.Systems
                 writer.Write(r.RunsClosed);
                 writer.PropertyName("liftsClosed");
                 writer.Write(r.LiftsClosed);
+                // Contract 90 (T355c): the terrain park term. Every path writes every field.
+                writer.PropertyName("parkValue");
+                writer.Write(Fin(r.ParkValue));
+                writer.PropertyName("parksCounted");
+                writer.Write(r.ParksCounted);
                 writer.TypeEnd();
             }
             writer.ArrayEnd();
@@ -4332,6 +4351,17 @@ namespace SkiResortMod.Systems
                 writer.Write(r.TrailKind);
                 writer.PropertyName("signsOff");      // contract 71 (1.1 T7): the trail's generated signs are off
                 writer.Write(r.SignsOff);
+                // contract 90 (1.1 T355c): the terrain park (every path writes every field)
+                writer.PropertyName("park");
+                writer.Write(r.Park);
+                writer.PropertyName("parkSize");
+                writer.Write(r.ParkSize);
+                writer.PropertyName("parkFeatures");
+                writer.Write(r.ParkFeatures);
+                writer.PropertyName("parkStanding");
+                writer.Write(r.ParkStanding);
+                writer.PropertyName("parkUpkeep");
+                writer.Write(r.ParkUpkeep);
                 writer.TypeEnd();
             }
             writer.ArrayEnd();

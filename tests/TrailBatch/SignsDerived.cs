@@ -18,7 +18,7 @@
 //           T5 digits (no Blank), the Write Everywhere name strip only with names; text runs toward the reader's right
 // - TB-SD11 the TB-JS21 layout with every kind on: no derived wall sign inside another trail's outline or by a lift tower, every decision
 //           point signed, the same plan from 8 shuffled input orders
-// - TB-SD12 park gate slots (T355c fills them): a gate on the right wall at the slot
+// - TB-SD12 park gate slots (T355c fills them): a gate on the right wall at the slot; its size letter picks SkiParkGateS / M / L
 // - TB-JS25 lodge rows: a lodge door within LodgeReachM of an exit's end gets a Lodge blade after the lifts, before the trails, three
 //           color rows, the lodge plate; lodge art off = none and two rows
 // - TB-JS26 sashes: Parts adds a sash over each closed trail blade (not lifts, lodges or stub blades); none without the predicate
@@ -476,6 +476,15 @@ namespace TrailBatch
             SignSpot[] g = Of(DPlan(input).Spots, SignKind.ParkGate).ToArray();
             Check(g.Length == 1 && Near(g[0].Pos.y, 200f, 0.01f) && g[0].Pos.x > 15f, "TB-SD12a", "one gate on the right wall at the slot");
             Check(!Of(DPlan(DIn(t, DerivedKinds.All)).Spots, SignKind.ParkGate).Any(), "TB-SD12b", "no slot, no gate");
+            // T355c: the size letter rides in SignSpot.Number and picks the gate prefab (no size reads S)
+            SignPlanInput large = DIn(t, DerivedKinds.ParkGate);
+            large.ParkGates.Add(new ParkGateSlot { Trail = 0, AtM = 200f, Size = 3 });
+            SignSpot[] gl = Of(DPlan(large).Spots, SignKind.ParkGate).ToArray();
+            var gp = new List<SignPart>();
+            if (gl.Length == 1)
+                TrailSignRules.PartsOf(gl[0], GradeScheme.NorthAmerican, null, gp);
+            Check(gl.Length == 1 && gl[0].Number == 3 && gp.Count == 1 && gp[0].Prefab == TrailSignRules.ParkGateL && g.Length == 1 && g[0].Number == 1,
+                "TB-SD12c", "a large park's gate is SkiParkGateL; a slot without a size reads S");
         }
 
         private static void JsLodgeRows()

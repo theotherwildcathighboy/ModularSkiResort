@@ -1,0 +1,525 @@
+// Terrain park features (1.1 T355c, T355-DESIGN 2.2-2.4, DECISIONS 815): stands each park's features as props, DERIVED from the trail's
+// saved SkiTrailFeature list (TerrainParkRules), and keeps them current.
+//   * Never saved: the T7 idiom (TrailSignSystem.Spawn): the prefab's archetype minus Static, plus Stopped, InterpolatedTransform and
+//     LivePath. The saver skips LivePath and ClearSystem destroys every PrefabRef entity on a load, so a save holds no feature prop and the
+//     first pass after a load stands them again from the lists. Not clickable, no bulldoze.
+//   * Pose: TerrainParkRules.Pose (the takeoff on the feature lane, pitched to a least-squares line through 5 terrain samples, rolled to the cross
+//     slope). Re-stood when a park's input changes (spine, the LIVE trail flags, features, the pipe's snow: TerrainParkRules.StandKey) and,
+//     every HeightCheckS of real time, when the terrain under an anchor (each feature's takeoff, middle and end, each mast and flag) moved
+//     more than TerrainParkRules.HeightDriftM since the stand (a terrain edit; the anchors keep the terrain height, never the fitted one).
+//   * Live flags (critique v1 H1): TrailSystem.Trails() is a cache rebuilt on an edit; TrailSnowSystem flips FlagOpen with no edit. Every
+//     read of a trail's flags here goes through FlagsOf (TrailSignSystem.Closures' idiom), so a season flip stands or removes the features
+//     (and so the score term, the upkeep and the gate) within one pass. Gate: TrailBatch TB-PK9 (the pure half and a source scan).
+//   * Seasonal (design 2.3, TerrainParkRules.Stands): features stand while the trail is open by its snow; a closure by the player keeps them; a
+//     halfpipe also needs snow guns and TerrainParkRules.PipeSnowM of snow on its segments (TrailSnowSystem's model).
+//   * Halfpipe dressing (DECISIONS 815, TerrainParkRules.PipeDress): on a lit trail SkiPisteFloodlightTall masts in pairs along both decks, aimed
+//     into the pipe with the lit-trail mast aim (MastAimRules); the vanilla flag (TerrainParkRules.FlagPrefabs, the first one loaded, with its
+//     cloth FlagCloth) at the pipe's four corners. Never saved. The dressing stands only with the pipe's own art (masts around an
+//     invisible pipe would read odd): critique v1 M2, kept on purpose. The masts' lights: a new prop reads the light conditions when it is created; at each dark-signal flip
+//     this system stamps EffectsUpdated on its masts (SkiNightLightSystem's rule; those only stamp the placer's SkiRunPropMember props).
+//   * Prefabs by name (PIPELINE PREFABID: the name-only PrefabID, else the name scan), once per load. A missing prefab skips its props with
+//     one [prefab] line (the A1 art is imported separately).
+//   * Reads for others: the park size and upkeep of what stands (the score term, the upkeep line), the entrance gate slot (TrailSignSystem,
+//     T355b's ParkGate kind) and counts (hub, dev).
+// Phase: Modification4B (Mod.cs, beside TrailSignSystem). Game mode only.
+// Log discipline: one ARMED line per load, one [prefab] line, one [plan] line per re-stand, one [lights] line per flip with masts, a one-shot
+// "!!!" catch that turns the system off until the next load.
+
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using Colossal.Entities;
+using Colossal.Serialization.Entities;
+using Game;
+using Game.Common;
+using Game.Effects;
+using Game.Objects;
+using Game.Prefabs;
+using Game.Rendering;
+using Game.Routes;
+using Game.Simulation;
+using Unity.Collections;
+using Unity.Entities;
+using Unity.Mathematics;
+using Transform = Game.Objects.Transform;
+
+namespace SkiResortMod.Systems
+{
+    public sealed partial class ParkFeatureSystem : GameSystemBase
+    {
+        private const string Tag = "Park";
+        private const int CheckEveryFrames = 32;
+        private const double HeightCheckS = 60.0;
+
+        private struct PrefabInfo
+        {
+            public Entity Prefab;
+            public EntityArchetype Archetype;
+        }
+
+        /// <summary>What stands for one park trail.</summary>
+        private sealed class Standing
+        {
+            public ulong Key;
+            public readonly List<Entity> Props = new List<Entity>();
+            public readonly List<Entity> Masts = new List<Entity>();
+            public readonly List<float2> AnchorXZ = new List<float2>();
+            public readonly List<float> AnchorY = new List<float>();
+            public int Size, Upkeep, Features, Stood;
+            public float GateAtM = -1f;
+        }
+
+        public static ParkFeatureSystem Current { get; private set; }
+
+        private TrailSystem m_Trails;
+        private TrailSnowSystem m_TrailSnow;
+        private PrefabSystem m_Prefabs;
+        private SkiDarkSignalSystem m_Dark;
+
+        private bool m_Game, m_Armed, m_Failed, m_Resolved, m_HaveNight, m_LastNight;
+        private readonly Dictionary<string, PrefabInfo> m_PrefabByName = new Dictionary<string, PrefabInfo>();
+        private readonly Dictionary<Entity, Standing> m_Standing = new Dictionary<Entity, Standing>();
+        private readonly HashSet<Entity> m_Seen = new HashSet<Entity>();
+        private readonly List<Entity> m_Gone = new List<Entity>();
+        private readonly List<ParkDress> m_Dress = new List<ParkDress>();
+        private string m_Flag, m_FlagCloth;
+        private readonly List<ParkItem> m_Stood = new List<ParkItem>();
+        private readonly List<bool> m_PipeOk = new List<bool>();
+        private readonly List<float2> m_Anchors = new List<float2>();
+        // fix check M3: what the pipe dressing keeps clear of, read once per pass (ReadBlockers)
+        private readonly List<float2> m_BlockTops = new List<float2>(), m_BlockBottoms = new List<float2>(), m_BlockStations = new List<float2>();
+        private readonly List<float4> m_BlockLines = new List<float4>();
+        private bool m_BlockersRead;
+        private LiftCensusSystem m_LiftCensus;
+        private int m_Frame;
+        private readonly Stopwatch m_Clock = new Stopwatch();
+        private double m_NextHeightS;
+
+        /// <summary>Changes when a park's entrance gate comes, goes, moves or changes size (TrailSignSystem's input hash).</summary>
+        public int GateRevision { get; private set; }
+
+        /// <summary>Parks with at least one standing feature, standing features, standing props in all (dev / bridge / hub).</summary>
+        public int ParksStanding { get; private set; }
+        public int FeaturesStanding { get; private set; }
+        public int PropsStanding { get; private set; }
+        /// <summary>Re-stands this load (dev / bridge).</summary>
+        public int Stands { get; private set; }
+
+        protected override void OnCreate()
+        {
+            base.OnCreate();
+            m_Trails = World.GetOrCreateSystemManaged<TrailSystem>();
+            m_TrailSnow = World.GetOrCreateSystemManaged<TrailSnowSystem>();
+            m_Prefabs = World.GetOrCreateSystemManaged<PrefabSystem>();
+            m_Dark = World.GetOrCreateSystemManaged<SkiDarkSignalSystem>();
+            m_Clock.Start();
+            Current = this;
+        }
+
+        protected override void OnDestroy()
+        {
+            if (ReferenceEquals(Current, this))
+                Current = null;
+            base.OnDestroy();
+        }
+
+        protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode)
+        {
+            base.OnGameLoadingComplete(purpose, mode);
+            m_Game = mode.IsGame();
+            m_Standing.Clear();   // ClearSystem destroyed every PrefabRef entity: nothing of ours stands after a load
+            m_Armed = m_Failed = m_Resolved = m_HaveNight = false;
+            m_Frame = 0;
+            m_NextHeightS = 0.0;
+            ParksStanding = FeaturesStanding = PropsStanding = Stands = 0;
+            GateRevision++;
+        }
+
+        // ---------------------------------------------------------------------------------------------------------------- reads
+
+        /// <summary>The park size of what stands on <paramref name="trail"/> now (0 none, 1 S, 2 M, 3 L): the score term's input.</summary>
+        public int StandingSize(Entity trail) => m_Standing.TryGetValue(trail, out Standing s) ? s.Size : 0;
+
+        /// <summary>The monthly upkeep of the features standing on <paramref name="trail"/> (in season: a feature stands only then).</summary>
+        public int MonthlyUpkeep(Entity trail) => m_Standing.TryGetValue(trail, out Standing s) ? s.Upkeep : 0;
+
+        /// <summary>The features standing on <paramref name="trail"/> now.</summary>
+        public int StandingFeatures(Entity trail) => m_Standing.TryGetValue(trail, out Standing s) ? s.Stood : 0;
+
+        /// <summary>The entrance gate of a park whose features stand: its arc on the trail and the size letter (1 S, 2 M, 3 L).</summary>
+        public bool GateSlot(Entity trail, out float atM, out int size)
+        {
+            atM = -1f;
+            size = 0;
+            if (!m_Standing.TryGetValue(trail, out Standing s) || s.Size <= 0 || s.GateAtM < 0f)
+                return false;
+            atM = s.GateAtM;
+            size = s.Size;
+            return true;
+        }
+
+        /// <summary>Whether the halfpipe at <paramref name="it"/> has TerrainParkRules.PipeSnowM of snow on every segment it covers (false before
+        /// the trail's first snow pass).</summary>
+        internal bool PipeSnowOk(Entity trail, ParkItem it)
+        {
+            TrailSnowModel m = m_TrailSnow?.ModelOf(trail);
+            ParkSpec spec = TerrainParkRules.SpecOf(it.Kind, it.Size);
+            if (m == null || m.Count == 0 || m.StepM <= 0f || spec == null)
+                return false;
+            int from = math.clamp((int)math.floor(it.AtM / m.StepM), 0, m.Count - 1);
+            int to = math.clamp((int)math.floor((it.AtM + spec.LengthM) / m.StepM), 0, m.Count - 1);
+            for (int i = from; i <= to; i++)
+                if (m.Depth(i) < TerrainParkRules.PipeSnowM)
+                    return false;
+            return true;
+        }
+
+        // ---------------------------------------------------------------------------------------------------------------- update
+
+        protected override void OnUpdate()
+        {
+            if (!m_Game || m_Failed)
+                return;
+            try
+            {
+                if (++m_Frame < CheckEveryFrames)
+                    return;
+                m_Frame = 0;
+                if (!m_Resolved)
+                    Resolve();
+                if (!m_Armed)
+                {
+                    m_Armed = true;
+                    Mod.Log.Info($"{Tag}: ARMED (terrain park features: never-saved props from the trails' SkiTrailFeature lists, every " +
+                                 $"{CheckEveryFrames} frames; height check every {HeightCheckS:F0} s; flag prefab {m_Flag ?? "none"})");
+                }
+                bool heights = m_Clock.Elapsed.TotalSeconds >= m_NextHeightS;
+                if (heights)
+                    m_NextHeightS = m_Clock.Elapsed.TotalSeconds + HeightCheckS;
+                Pass(heights);
+                Lights();
+            }
+            catch (Exception e)
+            {
+                m_Failed = true;
+                Mod.Log.Error($"!!! {nameof(ParkFeatureSystem)} EXCEPTION: terrain park features are off until the next load (the saved parks " +
+                              $"are untouched). Please report this stack:\n{e}");
+                try
+                {
+                    foreach (Standing s in m_Standing.Values)
+                        Unstand(s);
+                    m_Standing.Clear();
+                }
+                catch (Exception)
+                {
+                    // the load clears what is left
+                }
+            }
+        }
+
+        /// <summary>Fix check M3: the lift stations and line chords, read once per pass.</summary>
+        private void ReadBlockers()
+        {
+            if (m_BlockersRead)
+                return;
+            m_BlockersRead = true;
+            m_Trails.LiftStations(m_BlockTops, m_BlockBottoms);
+            m_BlockStations.Clear();
+            m_BlockStations.AddRange(m_BlockTops);
+            m_BlockStations.AddRange(m_BlockBottoms);
+            if (m_LiftCensus == null)
+                m_LiftCensus = World.GetExistingSystemManaged<LiftCensusSystem>();
+            if (m_LiftCensus == null)
+                m_BlockLines.Clear();
+            else
+                m_LiftCensus.CopyLineChords(m_BlockLines);
+        }
+
+        /// <summary>True when the point lies on a trail other than <paramref name="self"/> (SkiRunPropSystem.Placer's rule: a bowl is its mask).</summary>
+        private bool OnOtherTrail(IReadOnlyList<TrailSystem.Entry> all, Entity self, float2 p)
+        {
+            for (int i = 0; i < all.Count; i++)
+            {
+                if (all[i].Entity == self)
+                    continue;
+                if (all[i].Trail.m_Kind == TrailRules.TrailBowl)
+                {
+                    if (CoverageRules.Hits(m_Trails.InfoOf(all[i].Entity)?.Mask, p))
+                        return true;
+                    continue;
+                }
+                if (TrailRules.Hits(all[i].Shape, p, 0f, out _))
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>A trail's flags read live (the cache keeps its last edit's: critique v1 H1; TrailSignSystem.Closures' FlagsOf).</summary>
+        private int FlagsOf(TrailSystem.Entry e) =>
+            EntityManager.TryGetComponent(e.Entity, out SkiTrail t) ? t.m_Flags : e.Trail.m_Flags;
+
+        private void Pass(bool heights)
+        {
+            IReadOnlyList<TrailSystem.Entry> trails = m_Trails.Trails();
+            m_Seen.Clear();
+            Func<float2, float> height = null;
+            int parks = 0, features = 0, props = 0;
+            m_BlockersRead = false;
+            for (int i = 0; i < trails.Count; i++)
+            {
+                TrailSystem.Entry e = trails[i];
+                int flags = FlagsOf(e);
+                if ((flags & TrailRules.FlagPark) == 0 || !EntityManager.HasBuffer<SkiTrailFeature>(e.Entity))
+                    continue;
+                SkiTrailFeature[] saved = m_Trails.FeaturesOf(e.Entity);
+                if (saved.Length == 0)
+                    continue;
+                m_Seen.Add(e.Entity);
+                bool lit = (flags & TrailRules.FlagLights) != 0;
+                List<ParkItem> items = TerrainParkRules.Items(e.Shape, saved);
+                m_PipeOk.Clear();
+                foreach (ParkItem it in items)
+                    m_PipeOk.Add(it.Kind == TerrainParkRules.KindPipe && PipeSnowOk(e.Entity, it));
+                ulong key = TerrainParkRules.StandKey(flags, e.Shape, saved, items, m_PipeOk, lit, m_PrefabByName.Count);
+                if (m_PipeOk.Contains(true))
+                {
+                    // fix check M3: a lift or a trail built next to the pipe later re-stands its masts and flags
+                    ReadBlockers();
+                    key = TerrainParkRules.BlockersKey(key, m_BlockStations, m_BlockLines, m_Trails.Version);
+                }
+                m_Standing.TryGetValue(e.Entity, out Standing st);
+                bool drift = false;
+                if (st != null && st.Key == key && heights)
+                {
+                    height = height ?? m_Trails.HeightFunc();
+                    drift = TerrainParkRules.Drifted(st.AnchorXZ, st.AnchorY, height);
+                }
+                if (st == null || st.Key != key || drift)
+                {
+                    height = height ?? m_Trails.HeightFunc();
+                    if (height == null)
+                        continue;   // no terrain yet: the next pass
+                    if (st == null)
+                        m_Standing[e.Entity] = st = new Standing();
+                    Restand(e, flags, st, items, key, lit, height, drift);
+                }
+                if (st.Stood > 0)
+                    parks++;
+                features += st.Stood;
+                props += st.Props.Count;
+            }
+            m_Gone.Clear();
+            foreach (KeyValuePair<Entity, Standing> kv in m_Standing)
+                if (!m_Seen.Contains(kv.Key))
+                    m_Gone.Add(kv.Key);
+            foreach (Entity g in m_Gone)
+            {
+                Standing s = m_Standing[g];
+                int n = s.Props.Count;
+                if (s.GateAtM >= 0f)
+                    GateRevision++;
+                Unstand(s);
+                m_Standing.Remove(g);
+                Mod.Log.Info($"{Tag} [plan] {TrailSystem.Id(g)}: no longer a terrain park with features (off, natural or gone): {n} prop(s) removed");
+            }
+            ParksStanding = parks;
+            FeaturesStanding = features;
+            PropsStanding = props;
+        }
+
+        private void Restand(TrailSystem.Entry e, int flags, Standing st, List<ParkItem> items, ulong key, bool lit, Func<float2, float> height, bool drift)
+        {
+            int oldSize = st.Size;
+            float oldGate = st.GateAtM;
+            Unstand(st);
+            st.Key = key;
+            float[] arc = TrailRules.Arc(e.Shape.Pos);
+            TerrainParkRules.StandPlan(flags, items, m_PipeOk, m_Stood, out int waiting, out int unknown);
+            var stood = new List<ParkItem>(m_Stood.Count);
+            int skipped = 0, masts = 0, flagsStood = 0, dressBlocked = 0;
+            foreach (ParkItem it in m_Stood)
+            {
+                ParkSpec spec = TerrainParkRules.SpecOf(it.Kind, it.Size);
+                if (!TerrainParkRules.Pose(e.Shape, arc, it, height, out ParkPose pose))
+                    continue;
+                stood.Add(it);   // it counts (score, upkeep, gate) even when its art is not loaded: the park is built
+                if (!m_PrefabByName.TryGetValue(spec.Prefab, out PrefabInfo info))
+                {
+                    skipped++;
+                    continue;   // no art: no dressing either (critique v1 M2, kept on purpose)
+                }
+                st.Props.Add(Spawn(info, pose.Pos, pose.Rot, Seed(pose.Pos, it.Kind)));
+                m_Anchors.Clear();
+                TerrainParkRules.Anchors(pose, spec.LengthM, m_Anchors);
+                foreach (float2 a in m_Anchors)
+                    Anchor(a, height);
+                if (it.Kind != TerrainParkRules.KindPipe)
+                    continue;
+                TerrainParkRules.PipeDress(pose, spec.LengthM, lit, m_Flag, m_FlagCloth, m_Dress);
+                // fix check M3: the masts and flags keep the trail dressing's clear rules (stations, lift lines, other trails); the Placer drops
+                // the same pipe mast points, so its own wall mast stands there instead
+                ReadBlockers();
+                Entity self = e.Entity;
+                IReadOnlyList<TrailSystem.Entry> all = m_Trails.Trails();
+                dressBlocked += TerrainParkRules.ClearDress(m_Dress, m_BlockStations, m_BlockLines, q => OnOtherTrail(all, self, q));
+                foreach (ParkDress d in m_Dress)
+                {
+                    if (!m_PrefabByName.TryGetValue(d.Prefab, out PrefabInfo di))
+                    {
+                        skipped++;
+                        continue;
+                    }
+                    float y = height(d.Pos);
+                    var p = new float3(d.Pos.x, y, d.Pos.y);
+                    quaternion rot = quaternion.LookRotationSafe(new float3(d.Fwd.x, 0f, d.Fwd.y), math.up());
+                    Entity prop = Spawn(di, p, rot, Seed(p, d.Mast ? 101 : 102));
+                    st.Props.Add(prop);
+                    Anchor(d.Pos, height);
+                    if (d.Mast)
+                    {
+                        st.Masts.Add(prop);
+                        masts++;
+                    }
+                    else
+                        flagsStood++;
+                }
+            }
+            st.Features = items.Count;
+            st.Stood = stood.Count;
+            st.Size = TerrainParkRules.SizeOf(stood);
+            st.Upkeep = TerrainParkRules.UpkeepOf(stood);
+            st.GateAtM = st.Size > 0 ? TerrainParkRules.GateAtM(stood) : -1f;
+            if (st.Size != oldSize || math.abs(st.GateAtM - oldGate) > 0.5f)
+                GateRevision++;
+            Stands++;
+            Mod.Log.Info($"{Tag} [plan] {TrailSystem.Id(e.Entity)}: {stood.Count} of {items.Count} feature(s) stand (size {"-SML"[st.Size]}, upkeep " +
+                         $"{st.Upkeep} a month), {st.Props.Count} prop(s) incl. {masts} mast(s) and {flagsStood} flag part(s); {waiting} wait for the season " +
+                         $"(open, or the halfpipe's guns and {TerrainParkRules.PipeSnowM:F1} m of snow), {skipped} without loaded art, {dressBlocked} dressing part(s) kept clear of lifts and other trails, {unknown} unknown kind(s)" +
+                         $"{(drift ? "; the terrain moved" : "")}");
+
+            void Anchor(float2 xz, Func<float2, float> h)
+            {
+                st.AnchorXZ.Add(xz);
+                st.AnchorY.Add(h(xz));   // the terrain here now, the drift check's reference (critique v1 H2)
+            }
+        }
+
+        private void Unstand(Standing st)
+        {
+            foreach (Entity p in st.Props)
+                if (EntityManager.Exists(p) && !EntityManager.HasComponent<Deleted>(p))
+                    EntityManager.AddComponent<Deleted>(p);
+            st.Props.Clear();
+            st.Masts.Clear();
+            st.AnchorXZ.Clear();
+            st.AnchorY.Clear();
+            st.Stood = st.Size = st.Upkeep = 0;
+            st.GateAtM = -1f;
+        }
+
+        /// <summary>At a dark-signal flip the masts re-read their light conditions (EffectsUpdated, SkiNightLightSystem's rule).</summary>
+        private void Lights()
+        {
+            bool night = m_Dark != null && m_Dark.Known ? m_Dark.LightsOn : false;
+            bool flip = m_HaveNight && night != m_LastNight;
+            m_HaveNight = true;
+            m_LastNight = night;
+            if (!flip)
+                return;
+            int n = 0;
+            foreach (Standing s in m_Standing.Values)
+                foreach (Entity m in s.Masts)
+                    if (EntityManager.Exists(m) && !EntityManager.HasComponent<Deleted>(m))
+                    {
+                        EntityManager.AddComponent<EffectsUpdated>(m);
+                        n++;
+                    }
+            if (n > 0)
+                Mod.Log.Info($"{Tag} [lights] {(night ? "-> NIGHT" : "-> DAY")}: EffectsUpdated stamped on {n} halfpipe mast(s)");
+        }
+
+        // ---------------------------------------------------------------------------------------------------------------- props
+
+        /// <summary>One never-saved prop (TrailSignSystem.Spawn's idiom).</summary>
+        private Entity Spawn(PrefabInfo info, float3 pos, quaternion rot, ushort seed)
+        {
+            Entity prop;
+            using (var one = new NativeArray<Entity>(1, Allocator.Temp))
+            {
+                EntityManager.CreateEntity(info.Archetype, one);
+                prop = one[0];
+            }
+            var transform = new Transform(pos, rot);
+            EntityManager.RemoveComponent<Static>(prop);
+            EntityManager.AddComponent<Stopped>(prop);
+            EntityManager.AddComponent<InterpolatedTransform>(prop);
+            EntityManager.AddComponent<LivePath>(prop);
+            EntityManager.SetComponentData(prop, new PrefabRef(info.Prefab));
+            EntityManager.SetComponentData(prop, transform);
+            EntityManager.SetComponentData(prop, new InterpolatedTransform(transform));
+            if (EntityManager.HasComponent<PseudoRandomSeed>(prop))
+                EntityManager.SetComponentData(prop, new PseudoRandomSeed(seed));
+            return prop;
+        }
+
+        private static ushort Seed(float3 pos, int salt)
+        {
+            uint h = math.hash(new int4((int)math.round(pos.x * 100f), (int)math.round(pos.y * 100f), (int)math.round(pos.z * 100f), salt + 31));
+            return (ushort)math.max(1u, h & 0xFFFFu);
+        }
+
+        /// <summary>The park prefabs by name, once per load (PIPELINE PREFABID); the flag is the first of TerrainParkRules.FlagPrefabs loaded.</summary>
+        private void Resolve()
+        {
+            m_Resolved = true;
+            m_PrefabByName.Clear();
+            var missing = new List<string>();
+            EntityQuery objects = default;
+            NativeArray<Entity> all = default;
+            try
+            {
+                foreach (string name in TerrainParkRules.AllPrefabs())
+                {
+                    Entity e = Entity.Null;
+                    if (m_Prefabs.TryGetPrefab(new PrefabID(nameof(StaticObjectPrefab), name), out PrefabBase p) && p != null)
+                        m_Prefabs.TryGetEntity(p, out e);
+                    if (e == Entity.Null)
+                    {
+                        if (!all.IsCreated)
+                        {
+                            objects = GetEntityQuery(ComponentType.ReadOnly<PrefabData>(), ComponentType.ReadOnly<ObjectData>());
+                            all = objects.ToEntityArray(Allocator.Temp);
+                        }
+                        foreach (Entity candidate in all)
+                            if (m_Prefabs.GetPrefabName(candidate) == name)
+                            {
+                                e = candidate;
+                                break;
+                            }
+                    }
+                    if (e != Entity.Null && EntityManager.HasComponent<ObjectData>(e) && EntityManager.GetComponentData<ObjectData>(e).m_Archetype.Valid)
+                        m_PrefabByName[name] = new PrefabInfo { Prefab = e, Archetype = EntityManager.GetComponentData<ObjectData>(e).m_Archetype };
+                    else
+                        missing.Add(name);
+                }
+            }
+            finally
+            {
+                if (all.IsCreated)
+                    all.Dispose();
+            }
+            m_Flag = m_FlagCloth = null;
+            foreach (string f in TerrainParkRules.FlagPrefabs)
+                if (m_PrefabByName.ContainsKey(f))
+                {
+                    m_Flag = f;
+                    string cloth = TerrainParkRules.FlagCloth(f);
+                    m_FlagCloth = m_PrefabByName.ContainsKey(cloth) ? cloth : null;   // the pole without its cloth when only the pole loads
+                    break;
+                }
+            string[] wanted = TerrainParkRules.AllPrefabs();
+            Mod.Log.Info($"{Tag} [prefab]: {m_PrefabByName.Count} of {wanted.Length} found; halfpipe flag {m_Flag ?? "none (no flags)"}{(m_Flag != null ? $" with cloth {m_FlagCloth ?? "none"}" : "")}" +
+                         (missing.Count > 0 ? $"; not loaded (their props are skipped, the parks still count): {string.Join(", ", missing)}" : ""));
+        }
+    }
+}

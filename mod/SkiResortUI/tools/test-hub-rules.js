@@ -343,6 +343,17 @@ function run(srcDir) {
     [["fixedGrip", "detachable"], []]);
   eq("T14.7 receiptPartsVariant", [R.receiptPartsVariant({ schoolValue: 12 }), R.receiptPartsVariant({ schoolValue: 0 }), R.receiptPartsVariant({ schoolValue: -1 }),
     R.receiptPartsVariant({}), R.receiptPartsVariant(null)], ["school", "plain", "plain", "plain", "plain"]);
+  // 1.1 T355c: the terrain park term joins the parts line while parkValue > 0
+  eq("T14.7b receiptPartsVariant parks", [R.receiptPartsVariant({ schoolValue: 12, parkValue: 16 }), R.receiptPartsVariant({ schoolValue: 0, parkValue: 8 }),
+    R.receiptPartsVariant({ schoolValue: 0, parkValue: 0 }), R.receiptPartsVariant({ schoolValue: 12, parkValue: 0 })], ["schoolParks", "parks", "plain", "school"]);
+  // 1.1 T355c critique v1 M6: a park's "not counted" reason (closed first, then no lift; none while nothing stands, off or empty); L14: maxed at 24
+  const pk = (o) => Object.assign({ park: true, parkFeatures: 5, parkStanding: 4, served: true }, o);
+  eq("T14.7c parkUncounted", [R.parkUncounted(pk({}), 2), R.parkUncounted(pk({ served: false }), 2), R.parkUncounted(pk({ served: false }), 0),
+    R.parkUncounted(pk({}), 0), R.parkUncounted(pk({ parkStanding: 0, served: false }), 2), R.parkUncounted(pk({ park: false, served: false }), 0),
+    R.parkUncounted(pk({ parkFeatures: 0 }), 0), R.parkUncounted(null, 2)],
+    [null, "trailParkUncountedNoLift", "trailParkUncountedClosed", "trailParkUncountedClosed", null, null, null, null]);
+  eq("T14.7d receiptMaxed parks at the cap 24", [R.receiptMaxed({ parkValue: 24 }, "parks"), R.receiptMaxed({ parkValue: 20 }, "parks"), R.PARK_SCORE_CAP],
+    [true, false, 24]);
   eq("T14.8 lodgeSpendShown", [R.lodgeSpendShown({ lodgeSpendMonth: 150 }), R.lodgeSpendShown({ lodgeSpendMonth: 0 }), R.lodgeSpendShown({ lodgeSpendMonth: -1 }),
     R.lodgeSpendShown(null)], [true, false, false, false]);
   // The pass rows show while the share is above 0 or a pass sold / a holder skied.
@@ -435,6 +446,13 @@ function run(srcDir) {
       R.toolTabFollow("", "lift", false), R.toolTabFollow("lift", "lift", true)],
     [{ select: null, seen: "" }, { select: null, seen: "quick" }, { select: null, seen: "" }, { select: "runs", seen: "quick" }, { select: "lifts", seen: "lift" },
       { select: null, seen: "lift" }]);
+  // 1.1 T355c: an inline <svg> without a class (sized in rem) grows to fill its flex row (the legend's park swatch covered a row)
+  const unsizedSvg = [];
+  for (const f of fs.readdirSync(path.join(srcDir, "hub")).filter((n) => n.endsWith(".tsx"))) {
+    const s = fs.readFileSync(path.join(srcDir, "hub", f), "utf8");
+    for (const m of s.match(/<svg\b[^>]*>/g) || []) if (!/className=/.test(m)) unsizedSvg.push(`${f}: ${m}`);
+  }
+  eq("T17.6f every inline <svg> in the hub carries a className (its rem size)", unsizedSvg, []);
   const panelSrc = fs.readFileSync(path.join(srcDir, "hub", "HubPanel.tsx"), "utf8");
   eq("T17.7 the panel mounts the follow once, keys it on the three tool bindings and resets its memory on unmount",
     [(panelSrc.match(/<RunsTabFollow [/]>/g) || []).length, panelSrc.includes("activeToolKey(items, quick?.active, lift?.active)"),
@@ -714,9 +732,9 @@ function run(srcDir) {
     [5, true, true, true, false]);
   eq("T21.3 B5a: the status line renders STATUS_SNOW (or its inch form, T130) from snowDepthCm and snowPct (snow is two numbers, T18)",
     ["HUB_FMT.statusSnow", "HUB_FMT.statusSnowIn", "l.snowDepthCm", "l.snowPct", "useUnits().depthImperial"].map((x) => statusSrc.includes(x)), [true, true, true, true, true]);
-  eq("T21.4 B6: operator cells + + + x x on the receipt's term rows (Scale went in the 2026-11-07 redesign); no SCORE_OF key left",
+  eq("T21.4 B6: operator cells + + + (+ terrain parks, 1.1 T355c) x x on the receipt's term rows (Scale went in the 2026-11-07 redesign); no SCORE_OF key left",
     [(overview.match(/op="([^"]*)"/g) || []).map((m) => m.slice(4, -1)), tuples.has("SkiResort.Hub.SCORE_OF"), overview.includes("scoreTickPark")],
-    [["+", "+", "+", "×", "×"], false, true]);
+    [["+", "+", "+", "+", "×", "×"], false, true]);
   eq("T21.5 B7a: the Attraction strip only in area scope, always on there (no check box since the 2026-11-07 redesign)",
     [viewSrc.includes('const attraction = scope === "area";'), viewSrc.includes("attractionToggle"), viewSrc.includes("<CheckBox")], [true, false, false]);
   const glyphSvg = fs.readFileSync(path.join(srcDir, "hub", "HistoryGlyph.svg"), "utf8");
@@ -913,7 +931,7 @@ function run(srcDir) {
   eq("T31.2 two clicks: the first arms (setArmed(true); return), the second calls onDelete",
     [/if \(!armed\) \{\s*setArmed\(true\);\s*return;/.test(runList), /setArmed\(false\);\s*onDelete\(\);/.test(runList)], [true, true]);
   eq("T31.3 the arm times out (4 s) and picking another run disarms (RunPropRows keyed by the focused run)",
-    [runList.includes("setTimeout(() => setArmed(false), 4000)"), read(path.join("hub", "RunsView.tsx")).includes("<RunPropRows key={focusedId} row={focusedRow} editing={false} />")], [true, true]);
+    [runList.includes("setTimeout(() => setArmed(false), 4000)"), read(path.join("hub", "RunsView.tsx")).includes("<RunPropRows key={focusedId} row={focusedRow} editing={false} draw={draw} parkWhy={parkWhy} />")], [true, true]);
   // T32 (contract 19, field test 2026-10-26b) the Runs tab's Delete cat tracks chip: the catTrackDeleteMode value (off by default, C#
   // owns it and follows the tool) and the setCatTrackDeleteMode(bool) trigger. The chip flips the C# value and is drawn on the ok panel
   // only, beside the Quick runs chip, always (nothing moves under the mouse).
@@ -978,7 +996,7 @@ function run(srcDir) {
   eq("T35.2 the rows send the two triggers, read C#'s value and are the context area's last choice (Quick runs, draw, tree tool, then the picked run)",
     [propRows.includes("hubTriggers.setRunGunSpacing(row.entity, m)"), propRows.includes("hubTriggers.setRunLightSpacing(row.entity, m)"), propRows.includes("row.gunSpacingM"), propRows.includes("row.lightSpacingM"),
       // contract 33: the Run tile's option row takes their place while a run is drawn. T170: not while the picked run is reshaped.
-      /quick\?\.active \? <QuickRunsRows \/>\s*: reshaping && focusedRow \? <RunPropRows key=\{focusedId\} row=\{focusedRow\} editing \/>\s*: draw\.active \? <DrawRunRows draw=\{draw\} \/>\s*: glade\?\.active \? <TreeRows toggle=\{false\} \/>\s*: focusedRow \? <RunPropRows key=\{focusedId\} row=\{focusedRow\} editing=\{false\} \/> : null;/.test(runsView)],
+      /quick\?\.active \? <QuickRunsRows \/>\s*: reshaping && focusedRow \? <RunPropRows key=\{focusedId\} row=\{focusedRow\} editing draw=\{draw\} parkWhy=\{parkWhy\} \/>\s*: draw\.active \? <DrawRunRows draw=\{draw\} \/>\s*: glade\?\.active \? <TreeRows toggle=\{false\} \/>\s*: focusedRow \? <RunPropRows key=\{focusedId\} row=\{focusedRow\} editing=\{false\} draw=\{draw\} parkWhy=\{parkWhy\} \/> : null;/.test(runsView)],
     [true, true, true, true, true]);
   // T170 -> 1.1 T6: a trail's Edit opens the trail tool at it (editTrail) and names it; a pick or the tool closing clears it. A 1.0.x run area
   // has no Reshape any more (no hub path paints an area run), and nothing launches the Run tile from a row.
@@ -1852,6 +1870,28 @@ function run(srcDir) {
 
   // T-map (1.1 T6, contract 70): the trail map's pure rules (trailMapRules.ts) and the lift rows' clock.
   {
+    // 1.1 T355c critique v1 M5: the park badge half way along the trail (not the middle vertex) and the room it keeps free of names
+    eq("T-park.1 parkBadgeAt: the mid arc; none without a park or a spine", [TM.parkBadgeAt(2, [0, 0, 10, 0, 100, 0]), TM.parkBadgeAt(0, [0, 0, 10, 0]),
+      TM.parkBadgeAt(1, [5, 5])], [[50, 0], null, null]);
+    const pr = TM.parkBadgeRect([100, 200]);
+    eq("T-park.2 parkBadgeRect covers the oval and its keyline", [pr.x <= 100 - TM.PARK_BADGE_RX - 2, pr.x + pr.w >= 100 + TM.PARK_BADGE_RX + 2,
+      pr.y <= 200 - TM.PARK_BADGE_RY - 2, pr.y + pr.h >= 200 + TM.PARK_BADGE_RY + 2], [true, true, true, true]);
+    const pkl = TM.placeLabels([{ x: 100, y: 200, chars: 12, prio: 1, alt: [[100, 260]], mark: true }], [pr], 1, []);
+    const lu = TM.labelLineU(1), lw = TM.labelWidthU(12, true, 1);
+    const hit = pkl.length === 1 && pkl[0].x < pr.x + pr.w && pr.x < pkl[0].x + lw && pkl[0].y < pr.y + pr.h && pr.y < pkl[0].y + lu;
+    eq("T-park.3 placeLabels keeps a name anchored on the badge off it (the 2026-12-06 crop case)", [pkl.length, hit], [1, false]);
+    const tmSrc = fs.readFileSync(path.join(srcDir, "hub", "TrailMap.tsx"), "utf8");
+    eq("T-park.4 TrailMap reserves every park badge's rect for placeLabels", tmSrc.includes("reserved.push(parkBadgeRect(at))"), true);
+    // the park legend item cost the full Ash Flat map a row at text scale 1.5 (an empty band under the picture): the text-only items pair up in
+    // their group (Lodges + Lit trails, the two car-space counts); the first of a group still starts its own row (r14)
+    const grp = TM.legendRows([4, 9, 13], 1.5, undefined, TM.MAP_COL_INNER_REM, [false, true, false]);
+    eq("T-park.5 legendRows: Lodges and Lit trails share a row after a swatch item; each group's first starts a row",
+      [grp, tmSrc.includes("br: si === 0"), tmSrc.includes(", lotSpaces <= 0);"), /chars: textChars\(/.test(tmSrc)], [[1, 2], true, true, true]);
+    // fix check: a name disc never joins the last text row (by width alone "35 on the street  (4) Steep Gullies" fit one row at 1.0 stacked)
+    const dsc = TM.legendRows([24, 24, 13, 9], 1, [0, 0, 40, 40], undefined, [true, false, true, false]);
+    eq("T-park.6 legendRows: the first name disc starts its own row after the car counts; TrailMap breaks on the first disc only",
+      [dsc, /discs\.forEach\(\(d, di\) => add\([^;]*, 40, di === 0\)\)/.test(tmSrc), /br\?: boolean\): void => \{\s*out\.push\(\{ key, chars: word\.length, extra, br,/.test(tmSrc)],
+      [[2, 2], true, true]);
     // T-num (T355a, contract 87): the trail label with its saved number, and the map as the Plan and the panorama label it
     eq("T-num.1 trailLabel: number before the name; none, zero or no name gives the name alone",
       [TM.trailLabel(12, "Falcon Plunge"), TM.trailLabel(0, "Falcon Plunge"), TM.trailLabel(-3, "Falcon Plunge"), TM.trailLabel(7, ""), TM.trailLabel(undefined, "Ridge")],
@@ -2074,7 +2114,7 @@ function run(srcDir) {
     }
     eq("T-map.10b the panel widths in the rules are the scss widths (.mapPanel / .mapPanelWide)",
       [/\.mapPanel \{\s*width: 548rem;/.test(scssClean), /\.mapPanelWide \{\s*width: 960rem;/.test(scssClean)], [true, true]);
-    eq("T-map.11 the legend draws one row per entry of legendRows (r9 slot3-map: no fixed four rows, no empty row; T337 forest and water and P3a services are items)", [(tm.match(/className={styles.mapLegendRow}/g) || []).length, tm.includes("rows.map((n, r) =>"), tm.includes('add("fo"') && tm.includes('add("wa"') && tm.includes("for (const c of services)")], [1, true, true]);
+    eq("T-map.11 the legend draws one row per entry of legendRows (r9 slot3-map: no fixed four rows, no empty row; T337 forest and water and P3a services are items)", [(tm.match(/className={styles.mapLegendRow}/g) || []).length, tm.includes("rows.map((n, r) =>"), tm.includes('add("fo"') && tm.includes('add("wa"') && tm.includes("services.forEach((c, si) =>")], [1, true, true]);
     // T-map.12 (P3a, T348): the map panel's buttons use the hub's flat classes through theme= (no vanilla variant, no vanilla selected
     // look), and the view chips are the hub's chips with its one chosen look (pickerChipOn, as the pickers elsewhere in the hub).
     {
@@ -2585,9 +2625,9 @@ function run(srcDir) {
       [seatsTsx.includes("seatBarParts(r.inside, r.seats)"), seatsTsx.includes("HUB_FMT.seatsOf"), /opacity/.test(seatsTsx), seatsTsx.includes("hubTriggers.focusBuilding(r.lodge)")],
       [true, true, false, true]);
     const seatsCs = fs.readFileSync(path.join(csDir, "Systems", "SeatRules.cs"), "utf8");
-    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89)",
+    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90)",
       [/MonthFrames = 262144\.0/.test(seatsCs), BIND.HUB_CONTRACT, new RegExp("HubContract = " + BIND.HUB_CONTRACT + ";").test(fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.cs"), "utf8"))],
-      [true, 89, true]);
+      [true, 90, true]);
     // 1.1 T351b: the harness scenarios of the lunch break: a roadless linked row, a roadless unlinked row, the break off (header tip), the Today row
     const lunchSc = (n) => sc["Ash Flat (runs, lifts, problems), " + n];
     eq("T-seats.15 harness (T351b): roadless linked and roadless unlinked rows exist in the scenarios; the lunch off scenario turns every row off and has no lunches",

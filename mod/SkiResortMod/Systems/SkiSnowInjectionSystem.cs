@@ -1145,7 +1145,14 @@ namespace SkiResortMod.Systems
             if (m_TrailSnow == null || !m_TrailSnow.TryUpkeep(run, out RunUpkeep t))
                 return false;
             if (IsRunBound(run))
+            {
                 u = t;
+                // 1.1 T355c (T355-DESIGN 2.4): a terrain park's upkeep joins the trail's grooming line (the shaping crew), so the charge, its
+                // per-area booking, the stats rows and the Finances sums stay one rule. Only what stands is billed: the season rule.
+                int park = ParkFeatureSystem.Current?.MonthlyUpkeep(run) ?? 0;
+                if (park > 0)
+                    u.Grooming += park;
+            }
             return true;
         }
 

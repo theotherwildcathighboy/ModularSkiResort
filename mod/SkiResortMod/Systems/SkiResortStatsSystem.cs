@@ -171,6 +171,8 @@ namespace SkiResortMod.Systems
         // player's Close or a hazard: HazardRules.TakesSkiers false); LiftsClosed = of LiftsComplete, the lifts that take no riders now (no
         // open run in the area, the player's Close, a blocked top, a storm hold, debris, a ruin: SkiRiderSystem.ClosedWhyOf). -1 unknown.
         public int RunsClosed, LiftsClosed;
+        // Contract 90 (T355c): the terrain park term of the score (Result.ParkValue) and the parks that count (0 before a result, as the school).
+        public float ParkValue; public int ParksCounted;
 
         /// <summary>The terms NetMonth was computed from (-1 unknown).</summary>
         public HubMonthMoney NetTerms => new HubMonthMoney
@@ -194,6 +196,9 @@ namespace SkiResortMod.Systems
         public bool SignsOff;                  // 1.1 T7: the trail's FlagSignsOff (no generated signs); false for a run area
         public bool DefaultName;               // 1.1 T355a: the name is the fallback "Trail {N}" with N = Number (no prefix: it already holds the number)
         public int Number;                     // 1.1 T355a: the piste's saved number (TrailNumberSystem), 0 = none (a cat track, a bowl, an area run)
+        // 1.1 T355c (contract 90): the terrain park. Park = FlagPark; ParkSize = the largest feature built (0-3, all year); ParkFeatures = built;
+        // ParkStanding = standing now (the season); ParkUpkeep = the month's upkeep of what stands.
+        public bool Park; public int ParkSize, ParkFeatures, ParkStanding, ParkUpkeep;
     }
 
     /// <summary>bindings.ts RunLive. Same order and count as the runs rows.</summary>
@@ -1750,11 +1755,21 @@ namespace SkiResortMod.Systems
                 int trailKind = 0, thinM = 0, thinCount = 0, icyM = 0;
                 bool signsOff = false;
                 int trailFlags = 0;
+                bool park = false;
+                int parkSize = 0, parkFeatures = 0;
                 if (row.IsTrail && EntityManager.TryGetComponent(row.Entity, out SkiTrail trail))
                 {
                     trailKind = trail.m_Kind;
                     trailFlags = trail.m_Flags;
                     signsOff = (trail.m_Flags & TrailRules.FlagSignsOff) != 0;
+                    park = (trail.m_Flags & TrailRules.FlagPark) != 0;   // T355c
+                    if (EntityManager.HasBuffer<SkiTrailFeature>(row.Entity))
+                    {
+                        DynamicBuffer<SkiTrailFeature> fb = EntityManager.GetBuffer<SkiTrailFeature>(row.Entity, true);
+                        parkFeatures = fb.Length;
+                        for (int k = 0; k < fb.Length; k++)
+                            parkSize = Math.Max(parkSize, TerrainParkRules.SpecOf(fb[k].m_Kind, fb[k].m_Size)?.SizeClass ?? 0);
+                    }
                     TrailFeatureSpacing(trail, out gunSpacing, out lightSpacing);
                     if (TrailSnow?.ModelOf(row.Entity) is TrailSnowModel tm)
                         TrailMapRules.SnowMarks(tm.Flags, tm.Count, tm.StepM, TrailSnowRules.SegBare, TrailSnowRules.SegIcy, m_StretchScratch,
@@ -1811,6 +1826,11 @@ namespace SkiResortMod.Systems
                     TrailKind = trailKind,
                     SignsOff = signsOff,
                     Number = savedNumber,
+                    Park = park,
+                    ParkSize = parkSize,
+                    ParkFeatures = parkFeatures,
+                    ParkStanding = park ? ParkFeatureSystem.Current?.StandingFeatures(row.Entity) ?? 0 : 0,
+                    ParkUpkeep = park ? ParkFeatureSystem.Current?.MonthlyUpkeep(row.Entity) ?? 0 : 0,
                 });
                 int hazard = 0, hazardUntil = -1, hazardLevel = -1;   // 1.1 T354c: a trail only; a run area carries no hazard
                 if (trailKind > 0 && SkiHazardSystem.Current != null)
@@ -2510,6 +2530,8 @@ namespace SkiResortMod.Systems
                     live.LodgeBest = best != null ? best.BuildItemId ?? "" : "";
                     live.LodgeExtra = (float)r.LodgeExtraApplied;
                     live.SchoolValue = (float)r.SchoolValue;
+                    live.ParkValue = (float)r.ParkValue;   // T355c
+                    live.ParksCounted = r.ParksCounted;
                     live.PatrolledRuns = r.RunsPatrolled;
                 }
                 else
@@ -3702,6 +3724,8 @@ namespace SkiResortMod.Systems
                 h = MixF(h, r.TerrainSum);
                 h = Mix(h, (r.HazardsOn ? 1u : 0u) | ((uint)(r.DangerLevel + 1) << 1) | ((uint)(r.PatrolCoveragePct + 1) << 8));   // 1.1 T354c
                 h = Mix(h, (uint)(r.RunsClosed + 1) | ((uint)(r.LiftsClosed + 1) << 16));   // contract 89 (r15)
+                h = MixF(h, r.ParkValue);   // 1.1 T355c
+                h = Mix(h, (uint)r.ParksCounted);
             }
             return Mix(h, (uint)rows.Count);
         }
@@ -3749,6 +3773,8 @@ namespace SkiResortMod.Systems
                 h = Mix(h, (uint)r.PaidSteps);
                 h = Mix(h, (uint)r.TrailKind);   // 1.1 T6
                 h = Mix(h, r.SignsOff ? 1u : 0u);   // 1.1 T7
+                h = Mix(h, (r.Park ? 1u : 0u) | ((uint)r.ParkSize << 1) | ((uint)r.ParkFeatures << 3) | ((uint)r.ParkStanding << 9));   // 1.1 T355c
+                h = Mix(h, (uint)r.ParkUpkeep);
                 h = Mix(h, (uint)r.Number | (shownNumbers ? 1u << 31 : 0u) | (r.DefaultName ? 1u << 30 : 0u));   // 1.1 T355a: the number and the Options switch that shows it
             }
             return Mix(h, (uint)rows.Count);
@@ -4094,7 +4120,7 @@ namespace SkiResortMod.Systems
               .Append(", capacity ").Append(capacity)
               .Append(", tolerance ").Append(l.PriceTolerance).Append("; school ")
               .Append(hasResult && v.Result.SchoolActive ? (v.Result.SchoolRunCounted ? (v.Result.GreenCounted ? "on (green counted)" : "on (cat track counted)") : "on (no counted green run or cat track)") : "off")
-              .Append(" worth ").Append(F(l.SchoolValue, "0.##")).Append("; patrols ").Append(patrols).Append(", runs patrolled ")
+              .Append(" worth ").Append(F(l.SchoolValue, "0.##")).Append("; terrain parks ").Append(l.ParksCounted).Append(" worth ").Append(F(l.ParkValue, "0.##")).Append("; patrols ").Append(patrols).Append(", runs patrolled ")
               .Append(l.PatrolledRuns).Append("; lodge spend/month ").Append(l.LodgeSpendMonth)
               .Append("; passes this season ").Append(l.PassesSoldSeason).Append(" +").Append(l.PassIncomeSeason)
               .Append(", pass-holder guests this month ").Append(l.PassHoldersThisMonth).Append(" / last ").Append(l.PassHoldersLastMonth)

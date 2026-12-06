@@ -57,6 +57,7 @@ import { currentResort, liftsOf, resortEntries, runsOf } from "./resortData";
 import {
   MAP_COLOR, MARK_KEEP_U, PANO_BASE_CHARS, PANO_PEAK_CHARS, PANO_REM_PER_U, PANO_ROAD_LARGE_PX, PANO_ROAD_NAMES, PANO_ROAD_NAMES_LARGE, PANO_SUMMIT_CHARS, SPOT_FIRST_PRIO, SPOT_FAN_SPOTS, RELIEF_LOAD_MS, compassTurn, exportNote, MAP_SIDE_REM, frameFacts, LEGEND_EU_MARK_EXTRA_REM, legendRows, mapFrame, mapSideRem, mapStackParts, mapStatCols, mapSideBySide, mapSbsParts, mapSbsPlace, mapStackHeightCss, mapInitialX, mapInitialY, mapPanelHeightRem, MAP_PANEL_REM, MAP_PANEL_SBS_REM, xsFontRem, MAP_COL_INNER_REM, MAP_COL_STAT_COLS, panoCompassZone, panoLabels, dashPattern,
   dashes, hollowWidths, discSpots,
+  PARK_GLYPH, PARK_ORANGE, parkBadgeAt, parkBadgeRect, parkGlyphPoints, parkOvalPoints,
   isSpine, labelAnchor, labelLeadSpots, labelPriority, labelSpots, labelWidthU,
   loopLabelSpots, mapColorKey, placeLabels, pointsAttr, polyLength, reliefHas, reliefRect, reliefShown, SPOT_CHARS, labelLineU, scaleBar, shadeBase, shadeFill,
   shadeRuns, smoothLine, spotSpots, strokeWidthU, subPolyline, numberedMap,
@@ -211,11 +212,35 @@ function Lift({ l }: { l: TrailMapLift }): JSX.Element {
   );
 }
 
+/** 1.1 T355c: a terrain park's orange oval with its size letter half way along the trail (trailMapRules parkBadgeAt); the names keep off
+ *  it (parkBadgeRect in placeLabels' reserved rectangles). */
+function ParkBadge({ r }: { r: TrailMapTrail }): JSX.Element | null {
+  const at = isSpine(r.trailKind, r.loop) ? parkBadgeAt(r.park ?? 0, r.pts) : null;
+  if (!at) return null;
+  return (
+    <g className={styles.mapParkBadge}>
+      <polygon points={parkOvalPoints(at[0], at[1])} fill={PARK_ORANGE} stroke={MAP_COLOR.edge} strokeWidth={2} />
+      {PARK_GLYPH[r.park].map((s, k) => (
+        <polyline key={k} points={parkGlyphPoints(s, at[0], at[1])} fill="none" stroke={MAP_COLOR.paper} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
+      ))}
+    </g>
+  );
+}
+
+/** The legend's terrain park swatch: the badge's oval without a letter (the word says what it is). */
+function ParkSwatch(): JSX.Element {
+  return (
+    <svg viewBox="0 0 34 24" className={styles.mapSwatchPark}>
+      <polygon points={parkOvalPoints(17, 12)} fill={PARK_ORANGE} stroke={MAP_COLOR.edge} strokeWidth={2} />
+    </svg>
+  );
+}
+
 /** What the map shows that the legend's second and third rows name: only the marks this map draws. */
-interface LegendHas { natural: boolean; closed: boolean; bowl: boolean; thin: boolean; icy: boolean; forest: boolean; water: boolean }
+interface LegendHas { natural: boolean; closed: boolean; bowl: boolean; thin: boolean; icy: boolean; forest: boolean; water: boolean; park: boolean }
 
 /** The panorama's legend: the ratings and the lift only (its other marks are painted, not drawn as the plan draws them). */
-const NO_MARKS: LegendHas = { natural: false, closed: false, bowl: false, thin: false, icy: false, forest: false, water: false };
+const NO_MARKS: LegendHas = { natural: false, closed: false, bowl: false, thin: false, icy: false, forest: false, water: false, park: false };
 
 /** The legend, a paper strip joined to the map (so each swatch looks like its mark). The items, in this order: the rating marks of the
  *  grading in use with their map words, then natural, closed, bowl, too thin, icy (the ones this map has), forest and water (when the relief
@@ -227,8 +252,8 @@ function legendItems({ t, scheme, has, services, picto = [], lotSpaces = 0, stre
   discs?: readonly DiscRow[] }): LegendItem[] {
   const eu = scheme === GRADE_SCHEME.European;
   const out: LegendItem[] = [];
-  const add = (key: string, swatch: JSX.Element, word: string, extra?: number): void => {
-    out.push({ key, chars: word.length, extra, el: (
+  const add = (key: string, swatch: JSX.Element, word: string, extra?: number, br?: boolean): void => {
+    out.push({ key, chars: word.length, extra, br, el: (
       <div key={key} className={styles.mapLegendItem}>
         <div className={styles.mapLegendSwatch}>{swatch}</div>
         <div className={cx(styles.mapLegendText, styles.fitText)}>{word}</div>
@@ -256,13 +281,20 @@ function legendItems({ t, scheme, has, services, picto = [], lotSpaces = 0, stre
   if (has.bowl) add("bw", <div className={styles.mapSwatchBowl} />, t(HUB_LOC.mapLegendBowl));
   if (has.thin) add("th", <div className={styles.mapSwatchThin} />, t(HUB_LOC.mapLegendThin));
   if (has.icy) add("ic", <div className={styles.mapSwatchIcy} />, t(HUB_LOC.mapLegendIcy));
+  // 1.1 T355c: the terrain park oval, only when a park is on the map (the present-only rule)
+  if (has.park) add("pk", <ParkSwatch />, t(HUB_LOC.mapLegendPark));
   if (has.forest) add("fo", <div className={styles.mapSwatchForest} />, t(HUB_LOC.mapLegendForest));
   if (has.water) add("wa", <div className={styles.mapSwatchWater} />, t(HUB_LOC.mapLegendWater));
   add("lift", <div className={styles.mapSwatchLift} />, t(HUB_LOC.mapLegendLift));
   // T353c: the place glyphs the picture shows (pictoShown), each with its word
   for (const id of picto) if (PLACE_WORD[id]) add(`pi${id}`, <PictoSwatch id={id} />, t(PLACE_WORD[id]));
-  for (const c of services) {
-    out.push({ key: c.id, chars: 11, br: true, el: (
+  // T355c critique fix (the park legend item cost a row: an empty band under the picture at text scale 1.5): the text-only items come in two
+  // groups, the services (Lodges, Lit trails) and the car spaces. The first item of a group starts its own row (r14: never read as part of the
+  // swatch item before it); the second shares that row when both fit. `chars`: the English words ("Lodges: ", "Lit trails: "; a placeholder
+  // entry is read only through LocText, rule R13) plus the number's digits.
+  const textChars = (words: number, n: number): number => words + String(Math.round(n)).length + (n >= 1000 ? 1 : 0);
+  services.forEach((c, si) => {
+    out.push({ key: c.id, chars: textChars(c.id === "lodges" ? 8 : 12, c.value), br: si === 0, el: (
       <div key={c.id} className={styles.mapLegendItem}>
         <div className={cx(styles.mapLegendText, styles.fitText)}>
           {c.id === "lodges"
@@ -270,18 +302,19 @@ function legendItems({ t, scheme, has, services, picto = [], lotSpaces = 0, stre
             : <LocText entry={HUB_FMT.mapServiceLit} args={{ N: numArg(c.value, Unit.Integer) }} />}
         </div>
       </div>) });
-  }
+  });
   // T353c (DECISIONS 803): the car spaces as counts, in lots and on the street (contract 85 lotSpaces / streetSpaces)
-  const park = (key: string, text: JSX.Element): void => {
-    out.push({ key, chars: 24, br: true, el: (
+  const park = (key: string, text: JSX.Element, br: boolean): void => {
+    out.push({ key, chars: 24, br, el: (
       <div key={key} className={styles.mapLegendItem}>
         <div className={cx(styles.mapLegendText, styles.fitText)}>{text}</div>
       </div>) });
   };
-  if (lotSpaces > 0) park("pkl", <LocText entry={HUB_FMT.mapServiceParkingLots} args={{ N: numArg(lotSpaces, Unit.Integer) }} />);
-  if (streetSpaces > 0) park("pks", <LocText entry={HUB_FMT.mapServiceParkingStreet} args={{ N: numArg(streetSpaces, Unit.Integer) }} />);
+  if (lotSpaces > 0) park("pkl", <LocText entry={HUB_FMT.mapServiceParkingLots} args={{ N: numArg(lotSpaces, Unit.Integer) }} />, true);
+  if (streetSpaces > 0) park("pks", <LocText entry={HUB_FMT.mapServiceParkingStreet} args={{ N: numArg(streetSpaces, Unit.Integer) }} />, lotSpaces <= 0);
   // r14 (test slot 8): the number discs the map shows in place of a name that did not fit: the disc as a swatch, the trail's name beside it
-  for (const d of discs) add(`dn${d.number}`, <div className={styles.mapDiscHold}><div className={cx(styles.mapDiscSwatch, CHIP_CLASS[d.color])}>{d.number}</div></div>, d.name, 40);
+  // T355c fix check: the first disc starts its own row, so it never joins the last text row ("35 on the street  (4) Steep Gullies")
+  discs.forEach((d, di) => add(`dn${d.number}`, <div className={styles.mapDiscHold}><div className={cx(styles.mapDiscSwatch, CHIP_CLASS[d.color])}>{d.number}</div></div>, d.name, 40, di === 0));
   return out;
 }
 
@@ -545,6 +578,7 @@ export function TrailMapPanel(): JSX.Element | null {
     bowl: map.trails.some((r) => !isSpine(r.trailKind, r.loop) && r.pts.length >= 6),
     thin: map.trails.some((r) => r.thin.length > 0),
     icy: map.trails.some((r) => r.icy.length > 0),
+    park: map.trails.some((r) => (r.park ?? 0) > 0),
     forest: imgOn && reliefHas(map.reliefLayers ?? 0, TRAIL_MAP_LAYER.Forest),
     water: imgOn && reliefHas(map.reliefLayers ?? 0, TRAIL_MAP_LAYER.Water),
   }), [map.trails, imgOn, map.reliefLayers]);
@@ -589,6 +623,11 @@ export function TrailMapPanel(): JSX.Element | null {
     const keep = (x: number, y: number): MapRect => ({ x: x - MARK_KEEP_U / 2, y: y - MARK_KEEP_U / 2, w: MARK_KEEP_U, h: MARK_KEEP_U });
     for (const l of map.lifts) reserved.push(keep(l.x0, l.y0), keep(l.x1, l.y1));
     for (const p of spots) if (p.kind === TRAIL_MAP_SPOT.Summit) reserved.push(keep(p.x, p.y));
+    // 1.1 T355c (critique v1 M5): no name on a terrain park's badge
+    for (const r of trailsS) {
+      const at = isSpine(r.trailKind, r.loop) ? parkBadgeAt(r.park ?? 0, r.pts) : null;
+      if (at) reserved.push(parkBadgeRect(at));
+    }
     // the drawn lines a name should not cover (trails, closed outlines too, then lifts), in candidate order
     const lines: number[][] = [...trailsS.map((r) => (!isSpine(r.trailKind, r.loop) && r.pts.length >= 2 ? [...r.pts, r.pts[0], r.pts[1]] : r.pts)),
       ...map.lifts.map((l) => [l.x0, l.y0, l.x1, l.y1])];
@@ -882,6 +921,7 @@ export function TrailMapPanel(): JSX.Element | null {
             {trailsS.map((r, i) => (isSpine(r.trailKind, r.loop) && r.pts.length >= 4
               ? <Spine key={`p${i}`} r={r} color={MAP_COLOR[mapColorKey(r.band, scheme, r.gradePct)]} sizeM={map.sizeM} /> : null))}
             {map.lifts.map((l, i) => <Lift key={`l${i}`} l={l} />)}
+            {trailsS.map((r, i) => <ParkBadge key={`pk${i}`} r={r} />)}
             {labels.map((k) => (k.pin ? (
               <g key={`ld${k.i}`}>
                 <line x1={k.pin[0]} y1={k.pin[1]} x2={k.x + k.w / 2} y2={k.y + labelLineU(fs) / 2} stroke={MAP_COLOR.edge} strokeWidth={5} strokeLinecap="round" />

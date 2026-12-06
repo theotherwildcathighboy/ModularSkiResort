@@ -41,7 +41,7 @@ namespace SkiResortMod.Systems
         {
             public Entity Entity;
             public string Name;
-            public int Band, Kind, TrailKind, OpenState, Number;
+            public int Band, Kind, TrailKind, OpenState, Number, ParkSize;
             public bool DefaultName;
             public float GradePct, WidthM;
             public bool Loop;
@@ -370,6 +370,7 @@ namespace SkiResortMod.Systems
                 mt.TrailKind = r.TrailKind;
                 mt.Number = r.Number;
                 mt.DefaultName = r.DefaultName;
+                mt.ParkSize = r.Park ? r.ParkSize : 0;   // T355c
                 mt.OpenState = live.Entity == r.Entity ? live.OpenState : -1;
                 float2[] geom = m_MapGeom[t];
                 TrailMapRules.Simplify(geom, tol, TrailMapRules.MaxPointsPerTrail, m_MapKeep);
@@ -698,6 +699,8 @@ namespace SkiResortMod.Systems
                 WriteInts(writer, t.Thin);
                 writer.PropertyName("icy");
                 WriteInts(writer, t.Icy);
+                writer.PropertyName("park");   // contract 90 (T355c): the terrain park size, 0 none, 1-3 = S / M / L (the orange oval badge)
+                writer.Write(t.ParkSize);
                 writer.TypeEnd();
             }
             writer.ArrayEnd();
