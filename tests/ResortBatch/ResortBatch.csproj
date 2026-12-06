@@ -41,6 +41,7 @@
     <Compile Include="ResortPresenceTests.cs" />
     <!-- T349: the call-tree compile walk (pure: System.Reflection). -->
     <Compile Include="WarmUpTests.cs" />
+    <Compile Include="LunchWarmListTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiWarmUp.cs" Link="SkiWarmUp.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\ResortPresence.cs" Link="ResortPresence.cs" />
   </ItemGroup>

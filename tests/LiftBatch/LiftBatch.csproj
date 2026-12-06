@@ -68,6 +68,8 @@
     <!-- The skier lunch break (1.1 T351a): links, timing, seats, the party memo, the end, the off plan (LU-1..LU-8). -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiLunchRules.cs" Link="SkiLunchRules.cs" />
     <Compile Include="LunchTests.cs" />
+    <!-- r12: a day of lunch decisions over many skiers and seeds, the old rule against the lead rule (LT-1..LT-4). -->
+    <Compile Include="LunchSimTests.cs" />
     <!-- The ski carriers' pure rules (1.1 S1a): the spine seam, ability lines, lean, the time budget (SC-1..SC-11, SC-P). GroomerCenterline
          makes real spines from synthetic run outlines for the inside-the-width test. ISpineSource is T2a's file (wave-1 merge 5), whose
          PolylineSpine reads TrailRules' arc table (TrailRules reads SlopeBand, the run fees and the score). -->

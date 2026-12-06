@@ -35,6 +35,15 @@ namespace LiftBatch
                 return s_Failures;
             }
 
+            if (Environment.GetEnvironmentVariable("LIFTBATCH_ONLY") == "lunchsim")
+            {
+                LunchSimTests.Run(Check);
+                foreach (string line in LunchSimTests.Report)
+                    Console.WriteLine("LUNCHSIM " + line);
+                Console.WriteLine("SUMMARY  LiftBatch (LT only) checks=" + s_Checks + " failures=" + s_Failures);
+                return s_Failures;
+            }
+
             if (Environment.GetEnvironmentVariable("LIFTBATCH_ONLY") == "reload")
             {
                 ReloadTests.Run(Check);
@@ -135,6 +144,9 @@ namespace LiftBatch
             LiftDayTests.Run(Check);
             PartyTests.Run(Check);
             LunchTests.Run(Check);
+            LunchSimTests.Run(Check);
+            foreach (string line in LunchSimTests.Report)
+                Console.WriteLine("LUNCHSIM " + line);
             SkiCarrierTests.Run(Check);
             foreach (string line in SkiCarrierTests.Report)
                 Console.WriteLine("SKI   " + line);

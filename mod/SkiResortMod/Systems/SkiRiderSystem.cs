@@ -221,6 +221,8 @@ namespace SkiResortMod.Systems
             base.OnGamePreload(purpose, mode);
             ForgetAll();
             m_InGame = false;
+            if (mode == GameMode.Game)
+                StartLunchWarm();   // r12: the lunch path's call tree compiled on a worker during the loading screen, once per process
             if (SkiSkierCarrier.Find(m_Prefabs) != Entity.Null)
                 return;
             try
@@ -338,6 +340,7 @@ namespace SkiResortMod.Systems
             if (m_CostCount < CostSamples)
                 m_CostCount++;
             m_Sections.End(ms, m_Simulation.frameIndex);
+            FlushLunchLines();   // r12: the lunch warm line and the "lodge gone" line, after the frame's timer (PIPELINE: no log line in a timed region)
         }
 
         /// <summary>Critic 2026-12-04 item 4: custody switched off for the load must not leave riders seated (EngagedInActivity: no work, no
