@@ -21,6 +21,8 @@
 // - RG-15 the deadline: the lap via the other lift + the home margin; past it, or no deadline: no transfer; the long-line test.
 // - RG-16 the glide: straight, upright, ramps, arrival time; the cruise (skate on the flat and uphill, glide downhill).
 // - RG-17 the route home through several lifts; a runless pair of lifts leads home nowhere.
+// - RG-18 (r14 perf) the geometry / open split: WithOpen(BuildGeometry) = brute force and a fresh Build over random closures; LiftsDiffer;
+//         source pins: the open path builds no geometry, a flag change owes only the open pass, CountAtTop reads the cached reach.
 
 using System;
 using System.Collections.Generic;
@@ -53,6 +55,7 @@ namespace LiftBatch
             Rg15Deadline();
             Rg16Glide();
             Rg17HomeThroughLifts();
+            Rg18OpenSplit();
             s_Check = null;
         }
 
@@ -553,6 +556,154 @@ namespace LiftBatch
                 }
             }
             s_Check(mismatches == 0, W, $"{mismatches} prefilter mismatches against brute force");
+        }
+
+        // RG-18 (r14 perf): the geometry and open split. WithOpen(BuildGeometry) equals a brute force graph (exits onto open targets only, the
+        // closure by fixpoint, the counts) for 40 random closure sets over a random field with lifts; the geometry is not changed by
+        // WithOpen; one closure flip needs no new geometry. LiftsDiffer: the same lifts are no change, a moved station, a new station, a new
+        // kind or another count are. Source pins: the open path never builds geometry; an open flag, a band or a hazard reason owes only the
+        // open pass; a lift revision rebuilds geometry only through LiftsDiffer; CountAtTop reads the cached top reach.
+        private static void Rg18OpenSplit()
+        {
+            const string W = "rungraph/RG-18";
+            var rnd = new System.Random(18);
+            var field = new List<GraphRun>();
+            for (int i = 0; i < 70; i++)
+            {
+                float x = rnd.Next(0, 1500), z = rnd.Next(0, 1500);
+                field.Add(R(x, z, x + rnd.Next(-300, 300), z + rnd.Next(-300, 300), rnd.Next(900, 1500), rnd.Next(10, 80), (sbyte)rnd.Next(1, 5), bowl: rnd.Next(0, 6) == 0));
+            }
+            List<GraphRun> runs = Groups(field.ToArray());
+            var lifts = new List<GraphLift>();
+            for (int i = 0; i < 6; i++)
+                lifts.Add(L(rnd.Next(0, 1500), rnd.Next(0, 1500), rnd.Next(850, 1300)));
+            RunGraph geo = SkiRunGraphRules.BuildGeometry(runs, lifts);
+            int geoExits = 0;
+            foreach (List<RunExit> ex in geo.Exits)
+                geoExits += ex.Count;
+            int bad = 0, closedSets = 0;
+            for (int set = 0; set < 40; set++)
+            {
+                foreach (GraphRun r in runs)
+                    r.Open = rnd.Next(0, 4) != 0;
+                RunGraph g = SkiRunGraphRules.WithOpen(geo, runs);
+                closedSets++;
+                // brute force: the exits of the geometry onto open targets, in the same order; lift exits kept
+                for (int r = 0; r < runs.Count; r++)
+                {
+                    var want = new List<RunExit>();
+                    foreach (RunExit e in geo.Exits[r])
+                        if (e.Kind != RunExitKind.Run || runs[e.Target].Open)
+                            want.Add(e);
+                    if (want.Count != g.Exits[r].Count)
+                    {
+                        bad++;
+                        continue;
+                    }
+                    for (int k = 0; k < want.Count; k++)
+                        if (want[k].Kind != g.Exits[r][k].Kind || want[k].Target != g.Exits[r][k].Target || want[k].EntryM != g.Exits[r][k].EntryM)
+                            bad++;
+                }
+                // the closure by fixpoint
+                var reach = new bool[runs.Count];
+                for (bool changed = true; changed;)
+                {
+                    changed = false;
+                    for (int r = 0; r < runs.Count; r++)
+                    {
+                        if (reach[r])
+                            continue;
+                        foreach (RunExit e in g.Exits[r])
+                            if (e.Kind != RunExitKind.Run || reach[e.Target])
+                            {
+                                reach[r] = changed = true;
+                                break;
+                            }
+                    }
+                }
+                for (int r = 0; r < runs.Count; r++)
+                    if (reach[r] != g.ReachesLift[r])
+                        bad++;
+                if (g.ToLift + g.ToRun + g.RunOut + g.Nowhere != g.Ends || g.Ends != runs.Count)
+                    bad++;
+                // the same as a fresh Build
+                RunGraph fresh = SkiRunGraphRules.Build(runs, lifts);
+                for (int r = 0; r < runs.Count; r++)
+                    if (fresh.Exits[r].Count != g.Exits[r].Count || fresh.ReachesLift[r] != g.ReachesLift[r])
+                        bad++;
+            }
+            int geoAfter = 0;
+            foreach (List<RunExit> ex in geo.Exits)
+                geoAfter += ex.Count;
+            s_Check(bad == 0, W, $"WithOpen differs from brute force or a fresh Build {bad} times over {closedSets} closure sets");
+            s_Check(geoAfter == geoExits, W, $"WithOpen changed the geometry ({geoExits} -> {geoAfter} exits)");
+            s_Check(geo.Order != null && geo.Order.Length == runs.Count, W, "the geometry keeps the closure order");
+            // a closure on a chain: the run behind it loses its way home, the geometry still holds the exit
+            List<GraphRun> chain = Groups(R(0, 1000, 0, 500, 1500), R(0, 495, 0, 0, 1300));
+            var lift = new List<GraphLift> { L(0, -40, 1295) };
+            RunGraph cg = SkiRunGraphRules.BuildGeometry(chain, lift);
+            chain[1].Open = false;
+            RunGraph closed = SkiRunGraphRules.WithOpen(cg, chain);
+            s_Check(!closed.ReachesLift[0] && closed.ReachesLift[1] && cg.First(0, RunExitKind.Run).Target == 1, W, "B closed: A leads nowhere, the geometry keeps A -> B");
+            chain[1].Open = true;
+            s_Check(SkiRunGraphRules.WithOpen(cg, chain).ReachesLift[0], W, "B open again: A reaches the lift without new geometry");
+
+            // LiftsDiffer
+            var a = new List<GraphLift> { LT(0, 0, 1000, 800, 1300), LT(100, 0, 1000, 800, 1300) };
+            var ids = new List<int> { 5, 6 };
+            var tops = new List<int> { 7, 8 };
+            var tram = new List<bool> { false, false };
+            s_Check(SkiRunGraphRules.LiftsDiffer(a, ids, tops, tram, new List<GraphLift>(a), new List<int>(ids), new List<int>(tops), new List<bool>(tram), 0.01f) == null,
+                    W, "the same lifts in the same places differ");
+            var moved = new List<GraphLift>(a);
+            GraphLift m = moved[1];
+            m.Top += new float2(0.02f, 0f);
+            moved[1] = m;
+            s_Check(SkiRunGraphRules.LiftsDiffer(a, ids, tops, tram, moved, ids, tops, tram, 0.01f) != null, W, "a top station 2 cm away is no change");
+            m.Top -= new float2(0.015f, 0f);
+            moved[1] = m;
+            s_Check(SkiRunGraphRules.LiftsDiffer(a, ids, tops, tram, moved, ids, tops, tram, 0.01f) == null, W, "5 mm is a change");
+            s_Check(SkiRunGraphRules.LiftsDiffer(a, ids, tops, tram, a, ids, new List<int> { 7, 9 }, tram, 0.01f) != null, W, "another top station is no change");
+            s_Check(SkiRunGraphRules.LiftsDiffer(a, ids, tops, tram, a, ids, tops, new List<bool> { false, true }, 0.01f) != null, W, "another kind is no change");
+            s_Check(SkiRunGraphRules.LiftsDiffer(a, ids, tops, tram, a.GetRange(0, 1), ids.GetRange(0, 1), tops.GetRange(0, 1), tram.GetRange(0, 1), 0.01f) != null,
+                    W, "one lift fewer is no change");
+
+            // source pins (the system side has no host)
+            string path = CatalogTests.RepoFile("mod/SkiResortMod/Systems/SkiCarrierSystem.Graph.cs");
+            string main = CatalogTests.RepoFile("mod/SkiResortMod/Systems/SkiCarrierSystem.cs");
+            if (!s_Check(path != null && main != null, W, "SkiCarrierSystem sources not found"))
+                return;
+            string graph = System.IO.File.ReadAllText(path), sys = System.IO.File.ReadAllText(main);
+            string open = Body(graph, "private void OpenPass()");
+            s_Check(open != null && !open.Contains("BuildGeometry") && !open.Contains("DistanceToSpine") && !open.Contains("StartsAtTop") &&
+                    open.Contains("SkiRunGraphRules.WithOpen("), W, "OpenPass must stay cheap: WithOpen only, no geometry, no StartsAtTop");
+            string update = Body(graph, "private void UpdateGraph()");
+            s_Check(update != null && update.Contains("SkiRunGraphRules.LiftsDiffer(") && !update.Contains("m_GraphOwed") &&
+                    update.Contains("Skiers [rebuild] full graph:") && update.Contains("Skiers [rebuild] skipped:"), W,
+                    "UpdateGraph: a lift revision rebuilds geometry only through LiftsDiffer, and every rebuild and skip logs its reason");
+            string sync = Body(sys, "private void SyncSpines()");
+            s_Check(sync != null && !sync.Contains("OweGeometry(") && System.Text.RegularExpressions.Regex.Matches(sync, "OweOpenPass\\(").Count == 2, W,
+                    "SyncSpines: an open flag, a band or a hazard reason owes only the open pass");
+            string count = Body(sys, "private void CountAtTop(");
+            s_Check(count != null && count.Contains("TopReachAt(") && !count.Contains("StartsAtTop("), W, "CountAtTop reads the cached top reach");
+        }
+
+        /// <summary>The body of the method whose signature starts with <paramref name="head"/> (brace matched), else null.</summary>
+        private static string Body(string text, string head)
+        {
+            int i = text.IndexOf(head, StringComparison.Ordinal);
+            if (i < 0)
+                return null;
+            int open = text.IndexOf('{', i);
+            int depth = 0;
+            for (int k = open; k < text.Length; k++)
+            {
+                if (text[k] == '{')
+                    depth++;
+                else if (text[k] == '}' && --depth == 0)
+                    return text.Substring(open, k - open + 1);
+            }
+            return null;
         }
     }
 }

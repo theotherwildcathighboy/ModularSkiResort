@@ -121,6 +121,8 @@ namespace SkiResortMod.Systems
     {
         public List<RunExit>[] Exits;
         public bool[] ReachesLift;
+        /// <summary>r14: the run indices in end-height order (lowest end first): the closure order WithOpen walks.</summary>
+        public int[] Order;
         /// <summary>Counts over the runs (one end each): to a lift base, onto another run, by a run-out, nowhere.</summary>
         public int Ends, ToLift, ToRun, RunOut, Nowhere;
 
@@ -187,8 +189,14 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The graph over the runs and the lifts (see the file header). Deterministic: exits in run order, lifts nearest first.</summary>
-        public static RunGraph Build(IReadOnlyList<GraphRun> runs, IReadOnlyList<GraphLift> lifts)
+        /// <summary>The graph over the runs and the lifts (see the file header). Deterministic: exits in run order, lifts nearest first.
+        /// = WithOpen(BuildGeometry(runs, lifts), runs).</summary>
+        public static RunGraph Build(IReadOnlyList<GraphRun> runs, IReadOnlyList<GraphLift> lifts) => WithOpen(BuildGeometry(runs, lifts), runs);
+
+        /// <summary>r14 (perf): the geometry half of Build, the expensive part (every run end against every run: DistanceToSpine). Every Run
+        /// exit is kept whatever the target's open flag; Order = the run indices in end-height order (the closure order). Rebuild it only
+        /// when a spine, a lift's place or the terrain changed. A closure, an opening or a band change needs only WithOpen.</summary>
+        public static RunGraph BuildGeometry(IReadOnlyList<GraphRun> runs, IReadOnlyList<GraphLift> lifts)
         {
             int n = runs?.Count ?? 0;
             Prepare(runs ?? new List<GraphRun>());
@@ -223,11 +231,11 @@ namespace SkiResortMod.Systems
                     exits.Add(new RunExit { Kind = RunExitKind.LiftBase, Target = best, DistanceM = bestD });
                 else if (runOut >= 0)
                     exits.Add(new RunExit { Kind = RunExitKind.LiftRunOut, Target = runOut, DistanceM = runOutD });
-                // the runs this end joins
+                // the runs this end joins (open or not: WithOpen drops the closed targets)
                 for (int k = 0; k < n; k++)
                 {
                     GraphRun b = runs[k];
-                    if (k == r || b?.Shape == null || b.Shape.Count < 2 || b.Arc == null || !b.Open || b.Group == a.Group)
+                    if (k == r || b?.Shape == null || b.Shape.Count < 2 || b.Arc == null || b.Group == a.Group)
                         continue;
                     if (end.x < b.Box.x || end.y < b.Box.y || end.x > b.Box.z || end.y > b.Box.w)
                         continue;
@@ -240,7 +248,7 @@ namespace SkiResortMod.Systems
                     exits.Add(new RunExit { Kind = RunExitKind.Run, Target = k, EntryM = at, DistanceM = d });
                 }
             }
-            // the closure in end-height order: every Run exit ends lower, so its target is decided first
+            // the closure order: every Run exit ends lower, so its target is decided first
             var order = new int[n];
             for (int i = 0; i < n; i++)
                 order[i] = i;
@@ -249,20 +257,41 @@ namespace SkiResortMod.Systems
                 float hx = runs[x]?.EndY ?? 0f, hy = runs[y]?.EndY ?? 0f;
                 return hx != hy ? hx.CompareTo(hy) : x.CompareTo(y);
             });
-            foreach (int r in order)
-            {
-                bool reach = false;
-                foreach (RunExit e in g.Exits[r])
-                    if (e.Kind == RunExitKind.LiftBase || e.Kind == RunExitKind.LiftRunOut || (e.Kind == RunExitKind.Run && g.ReachesLift[e.Target]))
-                    {
-                        reach = true;
-                        break;
-                    }
-                g.ReachesLift[r] = reach;
-            }
+            g.Order = order;
+            return g;
+        }
+
+        /// <summary>r14 (perf): the open half of Build, the cheap part (no distance test): a new graph with the Run exits onto a closed run
+        /// dropped (a closed run takes no skiers), the closure (ReachesLift, in the geometry's end-height order) and the counts. A closed run
+        /// keeps its own exits (its skiers still finish it). O(exits); <paramref name="geometry"/> stays unchanged.</summary>
+        public static RunGraph WithOpen(RunGraph geometry, IReadOnlyList<GraphRun> runs)
+        {
+            int n = geometry?.Exits?.Length ?? 0;
+            var g = new RunGraph { Exits = new List<RunExit>[n], ReachesLift = new bool[n], Order = geometry?.Order };
             for (int r = 0; r < n; r++)
             {
-                if (runs[r]?.Shape == null || runs[r].Shape.Count < 2)
+                List<RunExit> all = geometry.Exits[r];
+                var exits = new List<RunExit>(all.Count);
+                foreach (RunExit e in all)
+                    if (e.Kind != RunExitKind.Run || (runs != null && e.Target < runs.Count && runs[e.Target] != null && runs[e.Target].Open))
+                        exits.Add(e);
+                g.Exits[r] = exits;
+            }
+            if (g.Order != null)
+                foreach (int r in g.Order)
+                {
+                    bool reach = false;
+                    foreach (RunExit e in g.Exits[r])
+                        if (e.Kind == RunExitKind.LiftBase || e.Kind == RunExitKind.LiftRunOut || (e.Kind == RunExitKind.Run && g.ReachesLift[e.Target]))
+                        {
+                            reach = true;
+                            break;
+                        }
+                    g.ReachesLift[r] = reach;
+                }
+            for (int r = 0; r < n; r++)
+            {
+                if (runs == null || r >= runs.Count || runs[r]?.Shape == null || runs[r].Shape.Count < 2)
                     continue;
                 g.Ends++;
                 RunExitKind first = g.Exits[r].Count > 0 ? g.Exits[r][0].Kind : RunExitKind.None;
@@ -279,6 +308,29 @@ namespace SkiResortMod.Systems
                     g.Nowhere++;
             }
             return g;
+        }
+
+        /// <summary>r14 (perf): what changed between two lift lists, as the "Skiers [rebuild]" reason, or null when they are the same lifts
+        /// (base and top entities, the tram flag) with every station within <paramref name="sameM"/> of its old place (plan and height).
+        /// A lift revision that passes this test (a watchdog's loop cache rebuild) rebuilds no graph geometry.</summary>
+        public static string LiftsDiffer<T>(IReadOnlyList<GraphLift> a, IReadOnlyList<T> aBase, IReadOnlyList<T> aTop, IReadOnlyList<bool> aShuttle,
+                                            IReadOnlyList<GraphLift> b, IReadOnlyList<T> bBase, IReadOnlyList<T> bTop, IReadOnlyList<bool> bShuttle,
+                                            float sameM) where T : System.IEquatable<T>
+        {
+            int n = a?.Count ?? 0, m = b?.Count ?? 0;
+            if (n != m)
+                return $"{n} -> {m} lifts";
+            for (int i = 0; i < n; i++)
+            {
+                if (!aBase[i].Equals(bBase[i]) || !aTop[i].Equals(bTop[i]))
+                    return $"lift {i}: another station";
+                if (aShuttle[i] != bShuttle[i] || a[i].NoTop != b[i].NoTop)
+                    return $"lift {i}: another kind";
+                if (math.distance(a[i].Base, b[i].Base) >= sameM || math.abs(a[i].BaseY - b[i].BaseY) >= sameM ||
+                    math.distance(a[i].Top, b[i].Top) >= sameM || math.abs(a[i].TopY - b[i].TopY) >= sameM)
+                    return $"lift {i}: a station moved";
+            }
+            return null;
         }
 
         /// <summary>The share of run ends with any exit (a lift base, a run-out or another run).</summary>
