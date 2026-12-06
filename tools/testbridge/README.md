@@ -90,6 +90,7 @@ Every reply is a JSON string with `ok`, and `error` when `ok` is false (the mod'
 | `modsetting` | optional `name`, `value` | test slot 6: reads (no `name`: every property) or sets one property of the ski mod's live settings object (`SkiResortMod.Mod.Settings`, the object the Options page edits), then calls its `Apply()` (no file write by the op). Enums by name (`European`, `Metric`), bools, ints, floats. The game writes its settings at the quit: back up and restore the settings files around a slot (`TestBridgeSystem.ModSetting.cs`) |
 | `roads` | optional `x0`, `z0`, `x1`, `z1` (world m) | test slot 7 (T352D B-1): every road edge with a curve end in the box, in the panorama scene's extras.json `roads[]` form: `widthM`, `kind` (highway / major / small as the mod's snapshot classes it), `highway`, `name` (the aggregate's rendered label name, "" when none), `pts` every 12 m, plus `prefab`, `edge`, `speedMps`. Read-only (`TestBridgeSystem.Slot7.cs`) |
 | `hazard` | `action`: `read` (optional `names`), `storm` (`precip` 1.0, `tempC` -12, `from` -11, `hours` 12), `calm`, `rearm` (`hours` 24), `pass`, `slide` (`trail`: a name or `index:version`; `dry`), `close` (`trail`, `on` true), `climate`, `destroy` (`id`), `disasters` (`on`), `cloud` (`graph`, `rumble`, `scale`) | test slot 8 (T354a / T354b, `TestBridgeSystem.Slot8.cs` header): `read` is SkiHazardSystem by reflection (per trail the memo, the reason and the saved SkiTrailHazard; per area danger, coverage, patrols; debris-closed lifts; counters). The rest are forced states, never save after them: `storm` writes the year climate table the hazard pass reads and, r14, the written hours of the last 24 into the ski-day powder ring (the powder and the rush see it; it ages out after 24 h; `calm` puts both back; the game's own snow is the `climate` op's), `close` is the player's Close on a trail (FlagClosed through TrailSystem.RequestFeatures; `on` false opens it), `climate` returns the year table as a fixture CSV (tests/ResortBatch/fixtures/climate format) with the snow line's base, lapse and freezing point, `rearm` moves every arm frame back so written past hours count, `pass` runs a pass at the next update, `slide` runs the real occupancy check and then the real slide past the dice (an occupied trail does not slide), `destroy` queues vanilla Damage + Destroy on one building, `disasters` sets the city's Natural disasters, `cloud` (1.1 T357) sets the avalanche cloud's look-test knobs (memory only: the graph by name or index, the rumble, a base-scale multiplier) and replies its census and last summary; a `slide` reply carries its cloud summary as `cloud` |
+| `hubWriterFault` | `binding` (build, resorts, runs, lifts, trailMap, skiDay, ...) | R15: the named raw hub writer throws ONCE after it started an object (a cut object), then runs normally. Needs the binding observed (open its panel). The reply: `fired`, `hadGoodBefore`, `outcome` (`last-good` = the previous payload went to the UI again, `empty` = `[]`, `fresh` = no fault fired) and `opsSent`. Mod.log gets one `!!! Hub binding writer ... FAILED` line. Saves nothing |
 | `hover` | | cursor (Windows and game), `mouseOverUI`, active tool and prefab, what the tool raycast hit |
 | `photo` | `name` (a bare file name), optional `dir` (an absolute folder, created if missing), `ui` | hides the UI and saves a natural-color 3840 x 2160 PNG with Photo Mode's call, HDR on or off, to `<dir>\<name>.png` (default dir: `%USERPROFILE%\AppData\LocalLow\Colossal Order\Cities Skylines II\Screenshots`). It replies with `path`, written a frame later. Point `dir` at the folder the test reports from. Use this op to take shots |
 | `pm` | `on`, `cam`: `{x, y, z, at: [x, y, z]}` or `yaw`, `pitch`; `set`: `{id: number or null}`; `list`, `group`, `reset` | Photo Mode through the panel's own properties. `list` gives ids and ranges (`focalLength`, `lensShift`, `iso`, `Roll`, `Time of Day`, ...). A null disables an override. Leave Photo Mode with `on:false` before you use the `camera` op |
@@ -303,6 +304,24 @@ load. The cause is UNVERIFIED. It is a correlation, not a proof, and READY does 
 Measured on 2026-11-08 (83-mod playset, 4K): READY came 45.5 s after the main menu and 40.6 s after a save load. That is close
 to the old "main menu + 40 s" rule, which was too short after the menu. None of the 4 launches in that pass had an exit, but
 only the last one had the finished gate.
+
+### After any game exit: read the exit code (R15)
+
+A silent exit leaves no WER event, no dump and no log line, but Steam logs the exit code of every game process. **After any exit you did
+not cause, read it before you write a word about the cause:**
+
+```powershell
+node tools	estbridgegame-exit.mjs --pid <the PID of the process that died> --wait 20
+```
+
+It prints one `GAME-EXIT` line from `C:Program Files (x86)Steamlogsgameprocess_log.txt` (Steam writes it 2-10 s after the
+exit). Exit code of the script: 0 quit (code 0), 3 **native fault** (any 0xC0000000 code; 0xC0000005 = access violation, shown with
+`!!!`), 4 killed (-1), 5 another code, 1 no line found. A fault means a crash inside the game process: not a kill, not a quit, not
+the bridge. Archive Player-prev.log, Mod.log and UI.log at once, before the relaunch rotates them. The tools call it for you:
+`wait-ready.ps1` prints the line when the game exited while it waited, `bridge-call.mjs` adds `gameExit` to the reply when the debug
+port does not answer, and `sheet.mjs` / `soak.mjs` print the line and put it in the report summary when a new exit line appears
+during the run (a sheet that saw a fault exits 3). The line describes the newest exit of the game: it is the cause only when that
+process is the one you were using.
 
 ### Turning live reload off
 

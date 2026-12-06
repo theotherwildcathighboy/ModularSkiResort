@@ -52,7 +52,7 @@ $lastAsk = Get-Date
 $CallJs = Join-Path $PSScriptRoot 'bridge-call.mjs'
 $ask = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes('__danswerLoad()'))
 while ($true) {
-    if (-not (Get-Process -Id $game.Id -ErrorAction SilentlyContinue)) { Write-Output 'wait-ready: Cities2 exited'; exit 2 }
+    if (-not (Get-Process -Id $game.Id -ErrorAction SilentlyContinue)) { Write-Output 'wait-ready: Cities2 exited'; Write-Output ((& node (Join-Path $PSScriptRoot 'game-exit.mjs') --pid $game.Id --wait 20) -join ' '); exit 2 }
     $last = $null
     $mode = $null
     $started = $false

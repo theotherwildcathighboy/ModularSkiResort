@@ -395,17 +395,6 @@ namespace SkiResortMod.Systems
             }
         }
 
-        private void WriteLiftRiders(IJsonWriter writer)
-        {
-            try
-            {
-                WriteLiftRidersState(writer);
-            }
-            catch (Exception e)
-            {
-                WriterFailed(writer, "liftRiders", e);
-            }
-        }
 
         /// <summary>bindings.ts LiftRidersState (one shape: every field, every time).</summary>
         private void WriteLiftRidersState(IJsonWriter writer)

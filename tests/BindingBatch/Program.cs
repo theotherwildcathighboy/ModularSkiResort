@@ -78,6 +78,7 @@ namespace BindingBatch
             IdempotenceTests();
             ScenarioTests();
             FeeTests(); // SkiRunFees, the one-time run fee by plan area
+            WriterGuardTests.Run(Check); // HubWriterGuard: no cut object after a writer failure (R15)
 
             Console.WriteLine(string.Format(CultureInfo.InvariantCulture,
                 "SUMMARY  BindingBatch combinations={0} checks={1} failures={2}",

@@ -217,17 +217,6 @@ namespace SkiResortMod.Systems
 
         // ================================================================ writers
 
-        private void WriteSkiDay(IJsonWriter writer)
-        {
-            try
-            {
-                WriteSkiDayState(writer);
-            }
-            catch (Exception e)
-            {
-                WriterFailed(writer, "skiDay", e);
-            }
-        }
 
         /// <summary>bindings.ts SkiDayState (one shape: every field, every time).</summary>
         private void WriteSkiDayState(IJsonWriter writer)
@@ -371,17 +360,6 @@ namespace SkiResortMod.Systems
             writer.ArrayEnd();
         }
 
-        private void WriteResidentSkiers(IJsonWriter writer)
-        {
-            try
-            {
-                WriteResidentSkiersState(writer);
-            }
-            catch (Exception e)
-            {
-                WriterFailed(writer, "residentSkiers", e);
-            }
-        }
 
         /// <summary>bindings.ts ResidentSkiersState: -1 in every count until the first scan; -1 in the season counts while the season is unknown
         /// (no ticket batch since the load).</summary>

@@ -172,6 +172,8 @@ namespace SkiResortMod.Systems
         private readonly bool[] m_ItemDriftLogged = new bool[ItemCount];
         private int m_SentCount;
         private bool m_QueueDropLogged, m_UnknownLaunchLogged;   // per load
+        private readonly Dictionary<string, ulong> m_WriterShapes = new Dictionary<string, ulong>();   // HubWriterGuard: TypeBegin name -> its property set
+        private readonly Dictionary<string, HubWriterSlot> m_WriterSlots = new Dictionary<string, HubWriterSlot>();
         private readonly HashSet<string> m_WriterFailed = new HashSet<string>();   // per load: raw binding writers that threw
         private bool m_SentMismatchLogged;      // per load: WriteBuild's never-silent guard
         private Entity m_LockSign = Entity.Null;   // the shown sign the locks were evaluated for (a switch re-checks)
@@ -828,23 +830,23 @@ namespace SkiResortMod.Systems
             });
 
             bool showButton = Mod.Settings == null || Mod.Settings.ShowHubButton;
-            m_ResortsPush.Binding = m_Resorts = new RawValueBinding(Group, "resorts", WriteResorts);
-            m_ResortLivePush.Binding = m_ResortLive = new RawValueBinding(Group, "resortLive", WriteResortLive);
-            m_RunsPush.Binding = m_Runs = new RawValueBinding(Group, "runs", WriteRuns);
-            m_RunLivePush.Binding = m_RunLive = new RawValueBinding(Group, "runLive", WriteRunLive);
-            m_LiftsPush.Binding = m_Lifts = new RawValueBinding(Group, "lifts", WriteLifts);
-            m_ProblemsPush.Binding = m_Problems = new RawValueBinding(Group, "problems", WriteProblems);
-            m_HistoryPush.Binding = m_History = new RawValueBinding(Group, "history", WriteHistory);
-            m_LodgeParkingPush.Binding = m_LodgeParking = new RawValueBinding(Group, "lodgeParking", WriteLodgeParking);
-            m_LodgeSeatsPush.Binding = m_LodgeSeats = new RawValueBinding(Group, "lodgeSeats", WriteLodgeSeats);   // contract 80 (1.1 T345b)
-            m_MergedPush.Binding = m_Merged = new RawValueBinding(Group, "mergedLodges", WriteMergedLodges);   // contract 35
+            m_ResortsPush.Binding = m_Resorts = new RawValueBinding(Group, "resorts", GuardWriter("resorts", WriteResortsRows));
+            m_ResortLivePush.Binding = m_ResortLive = new RawValueBinding(Group, "resortLive", GuardWriter("resortLive", WriteResortLiveRows));
+            m_RunsPush.Binding = m_Runs = new RawValueBinding(Group, "runs", GuardWriter("runs", WriteRunsRows));
+            m_RunLivePush.Binding = m_RunLive = new RawValueBinding(Group, "runLive", GuardWriter("runLive", WriteRunLiveRows));
+            m_LiftsPush.Binding = m_Lifts = new RawValueBinding(Group, "lifts", GuardWriter("lifts", WriteLiftsRows));
+            m_ProblemsPush.Binding = m_Problems = new RawValueBinding(Group, "problems", GuardWriter("problems", WriteProblemsRows));
+            m_HistoryPush.Binding = m_History = new RawValueBinding(Group, "history", GuardWriter("history", WriteHistoryRows));
+            m_LodgeParkingPush.Binding = m_LodgeParking = new RawValueBinding(Group, "lodgeParking", GuardWriter("lodgeParking", WriteLodgeParking));
+            m_LodgeSeatsPush.Binding = m_LodgeSeats = new RawValueBinding(Group, "lodgeSeats", GuardWriter("lodgeSeats", WriteLodgeSeats));   // contract 80 (1.1 T345b)
+            m_MergedPush.Binding = m_Merged = new RawValueBinding(Group, "mergedLodges", GuardWriter("mergedLodges", WriteMergedLodges));   // contract 35
 
             // Values (C# → UI), in bindings.ts order (gate R1 needs the literals).
             AddBinding(m_HubOpen = new ValueBinding<bool>(Group, "hubOpen", false));
             AddBinding(m_Contract = new ValueBinding<int>(Group, "contract", HubContract));
             AddBinding(m_BuildStamp = new ValueBinding<string>(Group, "buildStamp", s_DllStamp ?? ""));
             AddBinding(m_ShowHubButton = new ValueBinding<bool>(Group, "showHubButton", showButton));
-            AddBinding(m_Build = new RawValueBinding(Group, "build", WriteBuild));
+            AddBinding(m_Build = new RawValueBinding(Group, "build", GuardWriter("build", WriteBuildRows)));
             AddBinding(m_Glade = new ValueBinding<HubGladeState>(Group, "glade",
                 new HubGladeState(false, false, SkiGladeCompose.DefaultLevel, false, "")));
             AddBinding(m_Resorts);
@@ -865,7 +867,7 @@ namespace SkiResortMod.Systems
             AddBinding(m_History);   // panel binding, no Demand
             AddBinding(m_LiftLine = new ValueBinding<HubLiftLineState>(Group, "liftLine",
                 new HubLiftLineState(false, false, "")));   // panel binding, no Demand
-            AddBinding(m_QuickRuns = new RawValueBinding(Group, "quickRuns", WriteQuickRuns));   // panel binding, no Demand
+            AddBinding(m_QuickRuns = new RawValueBinding(Group, "quickRuns", GuardWriter("quickRuns", WriteQuickRuns)));   // panel binding, no Demand
             AddBinding(m_CatTrackDeleteBinding = new ValueBinding<bool>(Group, "catTrackDeleteMode", false));   // panel binding, no Demand
             AddBinding(m_CatTrackSkiWayBinding = new ValueBinding<bool>(Group, "catTrackSkiWay", false));   // contract 45: panel binding, no Demand
             AddBinding(m_BusCard = new ValueBinding<HubBusCardState>(Group, "busCard", default));   // not a panel binding
@@ -876,13 +878,13 @@ namespace SkiResortMod.Systems
             AddBinding(m_Merged);         // contract 35: panel binding (the Overview fold), no Demand
             AddBinding(m_MergeCard = new ValueBinding<HubMergeCardState>(Group, "mergeCard", default));   // contract 35: always observed, like busCard
             AddBinding(m_MergeOverlayBinding = new ValueBinding<HubMergeOverlay>(Group, "mergeOverlay", default));   // contract 36: panel binding, no Demand
-            AddBinding(m_SyncBinding = new RawValueBinding(Group, "sync", WriteSync));   // contract 51: Sync Resort, panel binding, no Demand
+            AddBinding(m_SyncBinding = new RawValueBinding(Group, "sync", GuardWriter("sync", WriteSync)));   // contract 51: Sync Resort, panel binding, no Demand
             AddBinding(m_SnowCard = new ValueBinding<HubSnowCardState>(Group, "snowCard", SnowCardHidden));   // contract 48: always observed, like busCard
-            AddBinding(m_LiftRidersBinding = new RawValueBinding(Group, "liftRiders", WriteLiftRiders));   // contract 64 (1.1 L3): panel binding, no Demand
-            AddBinding(m_ConvertBinding = new RawValueBinding(Group, "convert", WriteConvert));   // contract 66 (1.1 T5): panel binding, no Demand
-            AddBinding(m_TrailMapBinding = new RawValueBinding(Group, "trailMap", WriteTrailMap));   // contract 70 (1.1 T6): panel binding, Demand while open
-            AddBinding(m_SkiDayBinding = new RawValueBinding(Group, "skiDay", WriteSkiDay));   // contract 76 (1.1 T342): the day ledger, panel binding, no Demand
-            AddBinding(m_ResidentSkiersBinding = new RawValueBinding(Group, "residentSkiers", WriteResidentSkiers));   // contract 76: the city scan, while observed
+            AddBinding(m_LiftRidersBinding = new RawValueBinding(Group, "liftRiders", GuardWriter("liftRiders", WriteLiftRidersState)));   // contract 64 (1.1 L3): panel binding, no Demand
+            AddBinding(m_ConvertBinding = new RawValueBinding(Group, "convert", GuardWriter("convert", WriteConvert)));   // contract 66 (1.1 T5): panel binding, no Demand
+            AddBinding(m_TrailMapBinding = new RawValueBinding(Group, "trailMap", GuardWriter("trailMap", WriteTrailMap)));   // contract 70 (1.1 T6): panel binding, Demand while open
+            AddBinding(m_SkiDayBinding = new RawValueBinding(Group, "skiDay", GuardWriter("skiDay", WriteSkiDayState)));   // contract 76 (1.1 T342): the day ledger, panel binding, no Demand
+            AddBinding(m_ResidentSkiersBinding = new RawValueBinding(Group, "residentSkiers", GuardWriter("residentSkiers", WriteResidentSkiersState)));   // contract 76: the city scan, while observed
             InitSkiDay();
             AddBinding(m_LodgeSeats);   // contract 80 (1.1 T345b): lodge seats and the people inside (the Guests view), panel binding, no Demand
             InitLodgeSeats();
@@ -2558,18 +2560,76 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>A raw binding writer threw. It runs on subscribe, outside OnUpdate's try, so it must not escape into the UI's binding
-        /// dispatch: the panel gets an empty array and the first failure per binding is logged. Tokens the writer emitted before the throw
-        /// cannot be taken back.</summary>
-        private void WriterFailed(IJsonWriter writer, string binding, Exception e)
+        /// <summary>Wraps a raw binding writer (R15). The rows go into a buffer (HubWriterGuard.cs), never straight into Gameface, so a
+        /// writer that throws after its TypeBegin cannot leave a cut object: one TypeBegin name with two property sets is the
+        /// silent game exit (memory: Gameface one-shape crash). A whole payload is replayed. After any failure the binding's last good
+        /// payload goes out (right shape, stale), or an empty array when it has none yet. Runs on subscribe, outside OnUpdate's try, so
+        /// nothing may escape into the UI's binding dispatch.</summary>
+        private Action<IJsonWriter> GuardWriter(string binding, Action<IJsonWriter> rows)
+        {
+            var slot = new HubWriterSlot();
+            m_WriterSlots[binding] = slot;
+            return writer =>
+            {
+                if (!slot.Write(writer, rows, m_WriterShapes, out string problem, out Exception error))
+                    WriterFailed(binding, problem, error, slot.HasGood);
+            };
+        }
+
+        private RawValueBinding RawBindingByName(string name)
+        {
+            switch (name)
+            {
+                case "build": return m_Build;
+                case "resorts": return m_Resorts;
+                case "resortLive": return m_ResortLive;
+                case "runs": return m_Runs;
+                case "runLive": return m_RunLive;
+                case "lifts": return m_Lifts;
+                case "problems": return m_Problems;
+                case "history": return m_History;
+                case "lodgeParking": return m_LodgeParking;
+                case "lodgeSeats": return m_LodgeSeats;
+                case "mergedLodges": return m_Merged;
+                case "quickRuns": return m_QuickRuns;
+                case "sync": return m_SyncBinding;
+                case "liftRiders": return m_LiftRidersBinding;
+                case "convert": return m_ConvertBinding;
+                case "trailMap": return m_TrailMapBinding;
+                case "skiDay": return m_SkiDayBinding;
+                case "residentSkiers": return m_ResidentSkiersBinding;
+                default: return null;
+            }
+        }
+
+        /// <summary>Test seam for the bridge op hubWriterFault (R15): makes the named raw writer throw ONCE after it started an object, pushes
+        /// the binding, and says what went to the UI: "last-good" (the previous payload replayed), "empty" ([] because none existed) or
+        /// "fresh" (the fault did not fire: the binding is not observed, open its panel first). Returns a JSON object as text. Never saves.</summary>
+        public string FaultWriterOnce(string binding)
+        {
+            if (binding == null || !m_WriterSlots.TryGetValue(binding, out HubWriterSlot slot) || RawBindingByName(binding) == null)
+                return "{\"ok\":false,\"error\":\"unknown binding; names: " + string.Join(",", m_WriterSlots.Keys) + "\"}";
+            bool hadGood = slot.HasGood;
+            int writes = slot.Writes;
+            slot.FaultNext = true;
+            RawBindingByName(binding).Update();
+            bool pushed = slot.Writes != writes;
+            bool fired = pushed && !slot.FaultNext;
+            if (!fired)
+                slot.FaultNext = false;   // never leave it armed: an unobserved binding would throw at some later subscribe
+            return "{\"ok\":true,\"binding\":\"" + binding + "\",\"pushed\":" + (pushed ? "true" : "false") + ",\"fired\":" + (fired ? "true" : "false") +
+                   ",\"hadGoodBefore\":" + (hadGood ? "true" : "false") + ",\"outcome\":\"" + slot.LastOutcome + "\",\"opsSent\":" + slot.LastOps +
+                   ",\"note\":\"outcome last-good = the previous payload went to the UI again, empty = [] (no payload existed), fresh = no fault fired\"}";
+        }
+
+        private void WriterFailed(string binding, string problem, Exception e, bool keptLast)
         {
             if (m_WriterFailed.Add(binding))
             {
-                Mod.Log.Error($"!!! Hub binding writer '{binding}' EXCEPTION — sent an empty array instead; this binding logs once per game " +
-                              $"load. Please report this stack:\n{e}");
+                Mod.Log.Error($"!!! Hub binding writer '{binding}' FAILED ({problem}) — sent " +
+                              (keptLast ? "its last good payload" : "an empty array") + $" instead; this binding logs once per game load. " +
+                              (e != null ? $"Please report this stack:\n{e}" : "No exception: the payload shape was wrong."));
             }
-            writer.ArrayBegin(0u);
-            writer.ArrayEnd();
         }
 
         private static string Cut(string text)
@@ -3700,18 +3760,6 @@ namespace SkiResortMod.Systems
         /// <summary>`build` (RawValueBinding writer): one typed object per SENT item (m_ItemSent,
         /// m_SentCount of them), table order (the UI groups the tiles by id). Runs on Update() and on subscribe (main
         /// thread). Fixed-size arrays only.</summary>
-        private void WriteBuild(IJsonWriter writer)
-        {
-            try
-            {
-                WriteBuildRows(writer);
-            }
-            catch (Exception e)
-            {
-                WriterFailed(writer, "build", e);
-            }
-        }
-
         private void WriteBuildRows(IJsonWriter writer)
         {
             writer.ArrayBegin((uint)m_SentCount);
@@ -3781,18 +3829,6 @@ namespace SkiResortMod.Systems
 
         /// <summary>`resorts` (bindings.ts ResortRow: identity and slow facts): SkiResortStatsSystem
         /// rows — signs in stable order, then the Not linked row. Main thread.</summary>
-        private void WriteResorts(IJsonWriter writer)
-        {
-            try
-            {
-                WriteResortsRows(writer);
-            }
-            catch (Exception e)
-            {
-                WriterFailed(writer, "resorts", e);
-            }
-        }
-
         private void WriteResortsRows(IJsonWriter writer)
         {
             int count = m_Stats.ResortCount;
@@ -3848,18 +3884,6 @@ namespace SkiResortMod.Systems
 
         /// <summary>`resortLive` (bindings.ts ResortLive): the values that move, same order and count as `resorts`, joined by sign. Main
         /// thread.</summary>
-        private void WriteResortLive(IJsonWriter writer)
-        {
-            try
-            {
-                WriteResortLiveRows(writer);
-            }
-            catch (Exception e)
-            {
-                WriterFailed(writer, "resortLive", e);
-            }
-        }
-
         private void WriteResortLiveRows(IJsonWriter writer)
         {
             int count = m_Stats.ResortLiveCount;
@@ -4242,18 +4266,6 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>`runs` (bindings.ts RunRow: identity, rating, service, value parts).</summary>
-        private void WriteRuns(IJsonWriter writer)
-        {
-            try
-            {
-                WriteRunsRows(writer);
-            }
-            catch (Exception e)
-            {
-                WriterFailed(writer, "runs", e);
-            }
-        }
-
         private void WriteRunsRows(IJsonWriter writer)
         {
             int count = m_Stats.RunCount;
@@ -4326,18 +4338,6 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>`runLive` (bindings.ts RunLive): same order and count as `runs`, joined by entity.</summary>
-        private void WriteRunLive(IJsonWriter writer)
-        {
-            try
-            {
-                WriteRunLiveRows(writer);
-            }
-            catch (Exception e)
-            {
-                WriterFailed(writer, "runLive", e);
-            }
-        }
-
         private void WriteRunLiveRows(IJsonWriter writer)
         {
             int count = m_Stats.RunLiveCount;
@@ -4386,18 +4386,6 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>`lifts` (bindings.ts LiftRow).</summary>
-        private void WriteLifts(IJsonWriter writer)
-        {
-            try
-            {
-                WriteLiftsRows(writer);
-            }
-            catch (Exception e)
-            {
-                WriterFailed(writer, "lifts", e);
-            }
-        }
-
         private void WriteLiftsRows(IJsonWriter writer)
         {
             int count = m_Stats.LiftCount;
@@ -4577,50 +4565,31 @@ namespace SkiResortMod.Systems
         /// <summary>`lodgeParking` (bindings.ts LodgeParkingRow).</summary>
         private void WriteLodgeParking(IJsonWriter writer)
         {
-            try
+            writer.ArrayBegin((uint)m_LodgeParkingRows.Count);
+            for (int i = 0; i < m_LodgeParkingRows.Count; i++)
             {
-                writer.ArrayBegin((uint)m_LodgeParkingRows.Count);
-                for (int i = 0; i < m_LodgeParkingRows.Count; i++)
-                {
-                    LodgeParkingRowData r = m_LodgeParkingRows[i];
-                    writer.TypeBegin("SkiResortMod.LodgeParkingRow");
-                    writer.PropertyName("sign");
-                    UnityWriters.Write(writer, r.Sign);
-                    writer.PropertyName("lodge");
-                    UnityWriters.Write(writer, r.Lodge);
-                    writer.PropertyName("item");
-                    writer.Write(r.Item ?? "");
-                    writer.PropertyName("carSpaces");
-                    writer.Write(r.CarSpaces);
-                    writer.PropertyName("areaSpaces");   // contract 86
-                    writer.Write(r.AreaSpaces);
-                    writer.PropertyName("number");
-                    writer.Write(r.Number);
-                    writer.PropertyName("name");
-                    writer.Write(r.Name ?? "");
-                    writer.TypeEnd();
-                }
-                writer.ArrayEnd();
+                LodgeParkingRowData r = m_LodgeParkingRows[i];
+                writer.TypeBegin("SkiResortMod.LodgeParkingRow");
+                writer.PropertyName("sign");
+                UnityWriters.Write(writer, r.Sign);
+                writer.PropertyName("lodge");
+                UnityWriters.Write(writer, r.Lodge);
+                writer.PropertyName("item");
+                writer.Write(r.Item ?? "");
+                writer.PropertyName("carSpaces");
+                writer.Write(r.CarSpaces);
+                writer.PropertyName("areaSpaces");   // contract 86
+                writer.Write(r.AreaSpaces);
+                writer.PropertyName("number");
+                writer.Write(r.Number);
+                writer.PropertyName("name");
+                writer.Write(r.Name ?? "");
+                writer.TypeEnd();
             }
-            catch (Exception e)
-            {
-                WriterFailed(writer, "lodgeParking", e);
-            }
+            writer.ArrayEnd();
         }
 
         /// <summary>`problems` (bindings.ts ProblemRow): grouped by area in `resorts` order.</summary>
-        private void WriteProblems(IJsonWriter writer)
-        {
-            try
-            {
-                WriteProblemsRows(writer);
-            }
-            catch (Exception e)
-            {
-                WriterFailed(writer, "problems", e);
-            }
-        }
-
         private void WriteProblemsRows(IJsonWriter writer)
         {
             int count = m_Stats.ProblemCount;
@@ -4889,18 +4858,6 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>`history` (bindings.ts HistoryArea): the rows CollectHistory built.</summary>
-        private void WriteHistory(IJsonWriter writer)
-        {
-            try
-            {
-                WriteHistoryRows(writer);
-            }
-            catch (Exception e)
-            {
-                WriterFailed(writer, "history", e);
-            }
-        }
-
         private void WriteHistoryRows(IJsonWriter writer)
         {
             writer.ArrayBegin((uint)m_HistoryRowCount);
