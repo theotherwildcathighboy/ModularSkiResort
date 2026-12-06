@@ -7,6 +7,8 @@
 //   decide   TryLunch at two decision points: a day rider's top unload with a lap ahead (UnloadAtTop), and a day rider's arrival in a base's
 //            line (the line pass, once per arrival). Hungry by the hash of the citizen or its party, not lunched today, a linked lodge with
 //            room for the members that come (SkiLunchRules.PartySeats, PickLodge over the seats the lunch job read), the day guard (MayLunch).
+//            r12: "hungry" at the decision point nearest the hungry minute (HungryAt with LeadMinutes of the ride up or the run down to
+//            the next point, LunchGapFrames): a big lift's ride takes game hours, so "the first point after it" started lunches late.
 //   seat     Hand (one Set) onto the lodge's lunch seat: a SkiSkierCarrierA anchor marked SkiCustodyVehicle kind 7 (KindDeckSeat), m_Host = the
 //            lodge, made on first use like the line anchors (AnchorAt). Hidden. State DeckSeat, Host = the lodge. m_LunchBodies holds them.
 //   present  from ArriveAt (the end of the hidden walk) CopyLunching hands the citizen to the lunch job, which lists it in the lodge's
@@ -33,7 +35,9 @@
 //            seam DevLunchThrow throws once at a named site.
 // Memory only: a load adopts a rider on a lunch seat with its lunch over (AdoptLunch); empty seats are adopted too (no new seat per load).
 // Log discipline: no line in a decision or an end (they run inside timed sections); the hourly "Riders [day]" line carries the lunch phrase;
-// an exception logs one "!!!" line and turns the lunch break off for the load.
+// an exception logs one "!!!" line and turns the lunch break off for the load. r12: a lodge removed with lunchers on its seat gives one
+// "Riders [lunch]: N lunches ended: lodge gone" line, and the lunch warm one "Riders [lunch warm]" line, both after the frame's timer
+// (FlushLunchLines). Warm: SkiRiderSystem.LunchWarm.cs (the first lunch end of a game process paid Mono's first-use compile, 4.0 ms).
 
 using System;
 using System.Collections.Generic;
@@ -93,6 +97,7 @@ namespace SkiResortMod.Systems
         private readonly HashSet<Entity> m_LunchedToday = new HashSet<Entity>();                  // citizens that started a lunch today
         private readonly HashSet<Entity> m_LunchedBodies = new HashSet<Entity>();                 // their creatures (members on a ski carrier)
         private readonly Dictionary<Entity, int> m_LunchesToday = new Dictionary<Entity, int>();  // lodge -> lunches started today
+        private readonly HashSet<int> m_LunchMissed = new HashSet<int>();                         // r12: taker keys at a point after 13:45, unlunched (today)
         private readonly Dictionary<int, LunchMemo> m_LunchMemo = new Dictionary<int, LunchMemo>();   // party id -> its decision
         private readonly Dictionary<Entity, LunchEndNote> m_LunchEndedAt = new Dictionary<Entity, LunchEndNote>();   // citizen -> its ended lunch
         private readonly List<LunchCandidate> m_LunchCands = new List<LunchCandidate>();
@@ -129,9 +134,24 @@ namespace SkiResortMod.Systems
         private bool m_SweepArmed;     // fix check item 3: the rider table held riders since the load (the off sweep window starts)
         private uint m_SweepFrom;
         private long m_LunchPassTicks, m_LunchPassMaxTicks, m_LunchPasses;
+        // r12 (slot 6 finding 2): what the slowest pass did, the first pass of the load, passes over 1 ms, the slowest end, and the first
+        // end of the game process (-1: none in this load). Memory only, reset per load.
+        private long m_LunchPassFirstTicks, m_LunchEndMaxTicks, m_LunchFirstEndTicks = -1;
+        private int m_PassEnds, m_LunchPassMaxEnds, m_LunchPassOver1, m_LunchEarly;
         private int m_LunchStarted, m_LunchJoined, m_LunchEnded, m_LunchSkipNoSeat, m_LunchSkipGuard, m_LunchSkipNoLink, m_LunchSkipApart,
             m_LunchEndSkiOff, m_LunchEndBase, m_LunchEndOther, m_LunchEndHome, m_LunchEndRelease, m_LunchForced, m_LunchAdopted,
             m_LunchWatchdogs, m_LunchDrained, m_LunchSplits, m_LunchJoinRefused, m_LunchStuck, m_LunchPendingGone;
+
+        /// <summary>r12 (slot 6 finding 3): a lodge with lunchers was removed; its Info line is written after the frame's timer.</summary>
+        private struct LunchGoneNote
+        {
+            public Entity Lodge;
+            public int Ended, Released;
+            public bool DeleteAll;
+            public uint Frame;
+        }
+
+        private readonly List<LunchGoneNote> m_LunchGoneNotes = new List<LunchGoneNote>();
 
         private void ForgetLunch()
         {
@@ -142,6 +162,7 @@ namespace SkiResortMod.Systems
             m_LunchedToday.Clear();
             m_LunchedBodies.Clear();
             m_LunchesToday.Clear();
+            m_LunchMissed.Clear();
             m_LunchTallyRev++;
             m_LunchMemo.Clear();
             m_LunchEndedAt.Clear();
@@ -153,6 +174,10 @@ namespace SkiResortMod.Systems
             m_SweepArmed = false;
             m_SweepFrom = 0;
             m_LunchPassTicks = m_LunchPassMaxTicks = m_LunchPasses = 0;
+            m_LunchPassFirstTicks = m_LunchEndMaxTicks = 0;
+            m_LunchFirstEndTicks = -1;
+            m_PassEnds = m_LunchPassMaxEnds = m_LunchPassOver1 = m_LunchEarly = 0;
+            m_LunchGoneNotes.Clear();
             m_LunchStarted = m_LunchJoined = m_LunchEnded = m_LunchSkipNoSeat = m_LunchSkipGuard = m_LunchSkipNoLink = m_LunchSkipApart = 0;
             m_LunchEndSkiOff = m_LunchEndBase = m_LunchEndOther = m_LunchEndHome = m_LunchEndRelease = 0;
             m_LunchForced = m_LunchAdopted = m_LunchWatchdogs = m_LunchDrained = m_LunchSplits = m_LunchJoinRefused = m_LunchStuck = 0;
@@ -191,6 +216,7 @@ namespace SkiResortMod.Systems
                 m_LunchedToday.Clear();
                 m_LunchedBodies.Clear();
                 m_LunchesToday.Clear();
+                m_LunchMissed.Clear();
                 m_LunchTallyRev++;
             }
             return true;
@@ -368,7 +394,15 @@ namespace SkiResortMod.Systems
             if (!SkiLunchRules.IsTaker(key, version, day))
                 return false;
             int hungry = SkiLunchRules.HungryMinute(key, version, day);
-            if (minute < hungry || minute > SkiLunchRules.LastStartMinute)
+            if (minute > SkiLunchRules.LastStartMinute)
+            {
+                m_LunchMissed.Add(key);   // r12: a taker that found no lunch by 13:45 (one per citizen or party a day)
+                return false;
+            }
+            // r12 (slot 6 finding 1): the decision point nearest the hungry minute, not the first one after it. The next point is the ride
+            // up away (a base arrival) or the run down (a top unload): on a big mountain that is game hours (LiftBatch LT-1..LT-4).
+            int lead = SkiLunchRules.LeadMinutes(LunchGapFrames(top, baseStation));
+            if (!SkiLunchRules.HungryAt(minute, hungry, lead))
                 return false;
             if (links == null || links.Count == 0)
             {
@@ -406,7 +440,7 @@ namespace SkiResortMod.Systems
             Entity lodge = m_LunchCandLodges[pick];
             uint walk = SkiLunchRules.WalkFrames(m_LunchCands[pick].DistM);
             uint stay = SkiLunchRules.StayFrames(SkiLunchRules.StayMinutes(key, version, day));
-            if (!SkiLunchRules.MayLunch(now, minute, hungry, false, walk, stay, RideFramesAt(baseStation), r.Deadline))
+            if (!SkiLunchRules.MayLunch(now, minute, hungry, false, walk, stay, RideFramesAt(baseStation), r.Deadline, lead))
             {
                 m_LunchSkipGuard++;
                 return false;
@@ -414,6 +448,8 @@ namespace SkiResortMod.Systems
             uint end = now + walk + stay;
             if (!SeatLunch(r, lodge, station, baseStation, top, now, walk, end))
                 return false;
+            if (minute < hungry)
+                m_LunchEarly++;   // r12: started before the hungry minute (the lead), read by the slot
             if (p != null && m_Parties.ContainsKey(p.Id) && m_LunchComing.Count > 0)
             {
                 var made = new LunchMemo { Lodge = lodge, Station = station, Base = baseStation, Top = top, End = end, DecidedAt = now };
@@ -424,6 +460,15 @@ namespace SkiResortMod.Systems
                     PartyLunchFromLine(p, r, made, links, now);
             }
             return true;
+        }
+
+        /// <summary>r12: the frames until this rider's next decision point (SkiLunchRules.LeadMinutes): at a top unload the run down of this
+        /// lift (then a base line arrival), at a base line arrival the ride up (then the top unload). 0 for an unknown lift (no lead).</summary>
+        private uint LunchGapFrames(bool top, Entity baseStation)
+        {
+            if (!m_BaseLoop.TryGetValue(baseStation, out int l))
+                return 0u;
+            return top ? SkiLiftDayRules.RunDownFrames(LengthOf(m_Loops[l])) : RideFramesOf(m_Loops[l]);
         }
 
         /// <summary>The seats a party decision needs (SkiLunchRules.PartySeats, critique H1): the decider and every member that still needs
@@ -635,6 +680,8 @@ namespace SkiResortMod.Systems
         private void LunchPass(uint now)
         {
             long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+            m_PassEnds = 0;
+            NoteLunchWarmAtFirstPass();   // r12: was the lunch warm done before the first pass of the process (SkiRiderSystem.LunchWarm.cs)
             try
             {
                 LunchPassCore(now);
@@ -646,8 +693,15 @@ namespace SkiResortMod.Systems
             long dt = System.Diagnostics.Stopwatch.GetTimestamp() - t0;
             m_LunchPassTicks += dt;
             m_LunchPasses++;
+            if (m_LunchPasses == 1)
+                m_LunchPassFirstTicks = dt;
             if (dt > m_LunchPassMaxTicks)
+            {
                 m_LunchPassMaxTicks = dt;
+                m_LunchPassMaxEnds = m_PassEnds;   // r12: what the slowest pass did (ends), so a slot can tell an end from the rest
+            }
+            if (dt * 1000L > System.Diagnostics.Stopwatch.Frequency)
+                m_LunchPassOver1++;   // r12: the slot 7 bar: no lunch pass over 1 ms
         }
 
         private void LunchPassCore(uint now)
@@ -720,7 +774,9 @@ namespace SkiResortMod.Systems
                 if (!on)
                     m_LunchDrained++;
                 bool forced = m_LunchFailed || r.LunchAdopted || (int)(now - r.LunchSeatedAt) >= (int)SkiLunchRules.LunchMaxFrames;
+                long e0 = System.Diagnostics.Stopwatch.GetTimestamp();
                 EndLunchSafe(r, now, forced);
+                NoteEndCost(System.Diagnostics.Stopwatch.GetTimestamp() - e0);
             }
             if (!on)
                 RetireIdleLunchSeats();
@@ -1011,9 +1067,17 @@ namespace SkiResortMod.Systems
                 foreach (Entity b in m_LunchBodies)
                     if (m_Riders.TryGetValue(b, out Rider r) && r.Vehicle == seat.Entity && r.State == CustodyState.DeckSeat)
                         m_LunchScratch.Add(r);
+                int ended = 0, released = 0;
                 foreach (Rider r in m_LunchScratch)
-                    if (m_Riders.ContainsKey(r.Body) && RiderLive(r))
-                        LunchEvent(r, SkiCustodyRules.Decide(CustodyState.DeckSeat, CustodyEvent.HostRemoved, false, deleteAll));
+                    if (m_Riders.ContainsKey(r.Body) && RiderLive(r) && !r.LunchStuck)
+                    {
+                        ended++;   // r12: every lunch on the seat ends here (the line's N); "released" counts the Delete all releases
+                        if (LunchEvent(r, SkiCustodyRules.Decide(CustodyState.DeckSeat, CustodyEvent.HostRemoved, false, deleteAll)))
+                            released++;
+                    }
+                if (ended > 0)
+                    m_LunchGoneNotes.Add(new LunchGoneNote { Lodge = seat.Host, Ended = ended, Released = released, DeleteAll = deleteAll,
+                                                             Frame = m_Simulation.frameIndex });   // r12: one Info line after the frame's timer
                 if (LoadOf(seat.Entity) > 0)
                     continue;   // a stuck rider still sits on it: the heal releases it, the seat retires after (never deleted under a rider)
                 DropAnchor(seat);
@@ -1143,7 +1207,38 @@ namespace SkiResortMod.Systems
         private double LunchPassMeanMs() =>
             m_LunchPasses > 0 ? m_LunchPassTicks * 1000.0 / System.Diagnostics.Stopwatch.Frequency / m_LunchPasses : 0.0;
 
-        private double LunchPassMaxMs() => m_LunchPassMaxTicks * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+        private double LunchPassMaxMs() => TicksMs(m_LunchPassMaxTicks);
+
+        private static double TicksMs(long ticks) => ticks * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+
+        private static string Ms4(double ms) => ms.ToString("0.0000", System.Globalization.CultureInfo.InvariantCulture);
+
+        /// <summary>r12: one lunch end's cost (EndLunchSafe): the slowest of the load, and the first end of the game process.</summary>
+        private void NoteEndCost(long ticks)
+        {
+            m_PassEnds++;
+            if (ticks > m_LunchEndMaxTicks)
+                m_LunchEndMaxTicks = ticks;
+            if (!s_LunchEndSeen)
+            {
+                s_LunchEndSeen = true;
+                m_LunchFirstEndTicks = ticks;
+            }
+        }
+
+        /// <summary>r12: after the frame's timer (OnUpdate): the lunch warm line once, and one Info line per lodge removed with lunchers on
+        /// its seat (slot 6 finding 3; T351A section 6 step 5 reads "lunches ended").</summary>
+        private void FlushLunchLines()
+        {
+            LogLunchWarm();
+            if (m_LunchGoneNotes.Count == 0)
+                return;
+            foreach (LunchGoneNote n in m_LunchGoneNotes)
+                Mod.Log.Info($"Riders [lunch]: {n.Ended} lunches ended: lodge gone ({n.Lodge.Index}:{n.Lodge.Version}" +
+                             $"{(n.DeleteAll ? ", Delete all" : "")}); {n.Released} of them released at their lift base; the seat retires when empty; " +
+                             $"at frame {n.Frame}");
+            m_LunchGoneNotes.Clear();
+        }
 
         /// <summary>The lunch phrase of the hourly "Riders [day]" line.</summary>
         private string LunchText() =>
@@ -1153,8 +1248,11 @@ namespace SkiResortMod.Systems
             $"{m_LunchSkipNoLink} for no linked lodge, {m_LunchSkipGuard} for the day's end, {m_LunchSkipApart} for a family apart; ended " +
             $"{m_LunchEnded}: {m_LunchEndSkiOff} skied off, {m_LunchEndBase} to the base line, {m_LunchEndOther} to another lift, " +
             $"{m_LunchEndHome} home, {m_LunchEndRelease} released ({m_LunchForced} forced, {m_LunchWatchdogs} by the watchdog, {m_LunchDrained} " +
-            $"by the switch, {m_LunchAdopted} adopted at the load, {m_LunchStuck} left to the heal); lunch pass mean " +
-            $"{LunchPassMeanMs():0.000} ms, max {LunchPassMaxMs():0.000} ms over {m_LunchPasses} passes";
+            $"by the switch, {m_LunchAdopted} adopted at the load, {m_LunchStuck} left to the heal); {m_LunchEarly} started before the hungry " +
+            $"minute, {m_LunchMissed.Count} takers missed lunch today; lunch pass mean " +
+            $"{LunchPassMeanMs():0.000} ms, max {LunchPassMaxMs():0.000} ms ({m_LunchPassMaxEnds} ends in it) over {m_LunchPasses} passes, " +
+            $"{m_LunchPassOver1} over 1 ms, first {TicksMs(m_LunchPassFirstTicks):0.000} ms; slowest end {TicksMs(m_LunchEndMaxTicks):0.000} ms" +
+            (m_LunchFirstEndTicks >= 0 ? $", the game's first end {TicksMs(m_LunchFirstEndTicks):0.000} ms" : "");
 
         private string LunchJson() =>
             $"\"lunchOn\":{(LunchOn ? "true" : "false")},\"lunchFailed\":{(m_LunchFailed ? "true" : "false")},\"disabled\":{(m_Disabled ? "true" : "false")}," +
@@ -1165,7 +1263,10 @@ namespace SkiResortMod.Systems
             $"\"lunchEndOther\":{m_LunchEndOther},\"lunchEndHome\":{m_LunchEndHome},\"lunchEndRelease\":{m_LunchEndRelease},\"lunchForced\":{m_LunchForced}," +
             $"\"lunchWatchdogs\":{m_LunchWatchdogs},\"lunchDrained\":{m_LunchDrained},\"lunchAdopted\":{m_LunchAdopted},\"lunchStuck\":{m_LunchStuck}," +
             $"\"lunchPassMeanMs\":{LunchPassMeanMs().ToString("0.0000", System.Globalization.CultureInfo.InvariantCulture)}," +
-            $"\"lunchPassMaxMs\":{LunchPassMaxMs().ToString("0.0000", System.Globalization.CultureInfo.InvariantCulture)},\"lunchPasses\":{m_LunchPasses},";
+            $"\"lunchPassMaxMs\":{LunchPassMaxMs().ToString("0.0000", System.Globalization.CultureInfo.InvariantCulture)},\"lunchPasses\":{m_LunchPasses}," +
+            $"\"lunchPassMaxEnds\":{m_LunchPassMaxEnds},\"lunchPassOver1Ms\":{m_LunchPassOver1},\"lunchPassFirstMs\":{Ms4(TicksMs(m_LunchPassFirstTicks))}," +
+            $"\"lunchEndMaxMs\":{Ms4(TicksMs(m_LunchEndMaxTicks))},\"lunchFirstEndMs\":{(m_LunchFirstEndTicks >= 0 ? Ms4(TicksMs(m_LunchFirstEndTicks)) : "-1")}," +
+            $"\"lunchWarm\":\"{LunchWarmState()}\",\"lunchEarly\":{m_LunchEarly},\"lunchMissed\":{m_LunchMissed.Count},";
 
         /// <summary>Dev seam (bridge rider lunch): 0 = the Option, 1 = forced on, 2 = forced off. Returns the read.</summary>
         public string DevLunch(int mode)
@@ -1198,9 +1299,23 @@ namespace SkiResortMod.Systems
             foreach (Entity l in m_LunchSeats.Keys)
                 lodges.Add(l);
             var stations = new Dictionary<Entity, int>();
+            var nearestOf = new Dictionary<Entity, int>();   // r12: stations where this lodge is the nearest link (PickLodge's first choice)
             foreach (KeyValuePair<Entity, List<LunchLinkTo>> kv in m_LunchLinks)
+            {
+                Entity best = Entity.Null;
+                float bestM = float.MaxValue;
                 foreach (LunchLinkTo k in kv.Value)
+                {
                     stations[k.Lodge] = (stations.TryGetValue(k.Lodge, out int n) ? n : 0) + 1;
+                    if (k.DistM < bestM || (k.DistM == bestM && k.Lodge.Index < best.Index))
+                    {
+                        bestM = k.DistM;
+                        best = k.Lodge;
+                    }
+                }
+                if (best != Entity.Null)
+                    nearestOf[best] = (nearestOf.TryGetValue(best, out int b) ? b : 0) + 1;
+            }
             var present = new Dictionary<Entity, int>();
             int due = 0, pending = 0;
             bool on = LunchOn;
@@ -1235,6 +1350,7 @@ namespace SkiResortMod.Systems
                 first = false;
                 sb.Append("{\"lodge\":\"").Append(l.Index).Append(':').Append(l.Version).Append("\",\"linked\":").Append(m_LinkedLodges.Contains(l) ? "true" : "false")
                   .Append(",\"stations\":").Append(stations.TryGetValue(l, out int st) ? st : 0)
+                  .Append(",\"nearestOf\":").Append(nearestOf.TryGetValue(l, out int no) ? no : 0)
                   .Append(",\"ours\":").Append(AtLunch(l)).Append(",\"present\":").Append(present.TryGetValue(l, out int pr) ? pr : 0)
                   .Append(",\"reserved\":").Append(ReservedAt(l, now))
                   .Append(",\"lunchesToday\":").Append(LunchesToday(l)).Append(",\"seats\":").Append(seats).Append(",\"others\":").Append(others).Append('}');
