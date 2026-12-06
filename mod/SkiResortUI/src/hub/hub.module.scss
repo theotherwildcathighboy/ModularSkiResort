@@ -5625,12 +5625,30 @@ $tabH: calc(24rem * var(--fontScale));
 }
 
 // the note: where the last picture went, or why it failed. A note wraps (DESIGN-SYSTEM section 2) and keeps two lines' height.
+// slot 6 (T353c): a plate over the picture's bottom edge, out of the stack's flow (the panel's height never changes with it); two lines at most
 .mapExportNote {
-  flex-shrink: 0;
-  height: 3.4em;
+  position: absolute;
+  left: 8rem;
+  right: 8rem;
+  bottom: 8rem;
+  padding: 2rem 8rem 2rem 8rem;
   line-height: 1.7em;
   overflow: hidden;
-  color: var(--hubTextDim);
+  border-radius: 3rem;
+  font-size: var(--fontSizeXS);
+  color: var(--hubMapLabelText);
+  background-color: var(--hubMapLabelBg);
+}
+
+// T353c: a badge row on the picture (an SVG group; the layout check finds the badges by this class)
+.mapBadges {
+  pointer-events: none;
+}
+
+// T353c: a place glyph in the legend (its badge with the keyline)
+.mapSwatchPicto {
+  width: 16rem;
+  height: 16rem;
 }
 
 // ---- 1.1 hub life (DESIGN-HUB-LIFE.md): skier levels (H-B), the Today card (H-C) -------------------------------------------------

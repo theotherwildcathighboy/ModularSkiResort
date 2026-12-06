@@ -117,6 +117,15 @@ namespace SkiResortMod.Systems
                 order.Facts = FactsOf(area, imperial, eu);
         }
 
+        /// <summary>T353c: what the poster's key says of the places: the glyph mask (bit = Pictos id) and the lot and street spaces. A stub
+        /// until T353b's places land (contract 85; the lead wires it at the merge): no glyph row, no parking line.</summary>
+        private void PlaceKeyFacts(out int mask, out int lotSpaces, out int streetSpaces)
+        {
+            mask = 0;
+            lotSpaces = 0;
+            streetSpaces = 0;
+        }
+
         /// <summary>The band's facts: the hub frame's stats (hubRules mountainFacts: pistes are the trails that are not cat tracks,
         /// snowmaking = the share of their area with guns, lit trails, lifts that run), the area row (ratings, capacity, lodges), the map
         /// key of the grading in use, and the lift table (the map's lifts, in the map's order).</summary>
@@ -255,6 +264,18 @@ namespace SkiResortMod.Systems
                 f.Services.Add(Hub("TRAIL_MAP_FMT[Lodges]", "Lodges: {N}").Replace("{N}", row.Lodges.ToString("#,0", inv)));
             if (lit > 0)
                 f.Services.Add(Hub("TRAIL_MAP_FMT[Lit]", "Lit trails: {N}").Replace("{N}", lit.ToString("#,0", inv)));
+            // T353c: the place glyphs' words (the key names only the glyphs in PictoMask) and the parking counts. PictoMask and the counts
+            // come from T353b's places (contract 85: the glyphs of the area's places known on this trigger frame, Input.LotSpaces,
+            // Input.StreetSpaces); on this branch they are not there yet, so the key shows no glyph row and no parking line.
+            string[] placeKeys = { "Tickets", "Food", "School", "FirstAid", "Restroom", "Lodging", "Medical", "Bus", "Train", "Parking", "PaidParking" };
+            string[] placeWords = { "Tickets", "Food", "Ski school", "First aid", "Restrooms", "Lodging", "Medical", "Bus", "Train", "Parking", "Paid parking" };
+            for (int id = 0; id < Pictos.Count; id++)
+                f.PictoWords[id] = Hub($"TRAIL_MAP_PLACE[{placeKeys[id]}]", placeWords[id]);
+            PlaceKeyFacts(out f.PictoMask, out int lotSpaces, out int streetSpaces);
+            if (lotSpaces > 0)
+                f.Services.Add(Hub("TRAIL_MAP_FMT[ParkingLots]", "Parking: {N} spaces").Replace("{N}", lotSpaces.ToString("#,0", inv)));
+            if (streetSpaces > 0)
+                f.Services.Add(Hub("TRAIL_MAP_FMT[ParkingStreet]", "{N} on the street").Replace("{N}", streetSpaces.ToString("#,0", inv)));
             // the lift table: the map's lifts in the map's order
             string rideFmt = Hub("TRAIL_MAP_EXPORT_FMT[Ride]", "{M} min");
             string seatsFmt = Hub("TRAIL_MAP_EXPORT_FMT[Seats]", "{SEATS}-seat {TYPE}"), capFmt = Hub("TRAIL_MAP_FMT[Capacity]", "{CAP}/h");

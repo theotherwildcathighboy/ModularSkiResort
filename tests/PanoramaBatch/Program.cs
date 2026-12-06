@@ -211,6 +211,7 @@ namespace PanoramaBatch
             js.Append(FormattableString.Invariant($"\n  ],\n  \"azDeg\": {st.V.AzDeg:F0}\n}};\n"));   // contract 79: the compass
             File.WriteAllText(Path.Combine(s_HarnessDir, $"panorama-{tag}.js"), js.ToString());
             Info($"harness export: panorama-{tag}.png and .js ({n} lines, {wk.OvSpots.Count / 5} spots) in {s_HarnessDir}");
+            Info("harness export: " + Places.HarnessJs(scene, wk.OvLines, s_HarnessDir, tag));   // T353c: the panel's place rows (stub)
         }
 
         private static string s_HarnessDir;
@@ -250,6 +251,9 @@ namespace PanoramaBatch
             PaletteTests();
             Poster.FontTests(outDir, Check, Info);   // T346: the game's fonts drawn into pixels
             Poster.RuleTests(Check);                 // T346: file name, sizes, band layout, lettering
+            Places.RuleTests(Check, Info);           // T353c: PICTO (the glyph table, MergeRows), XR (the export reserve guard)
+            if (Environment.GetEnvironmentVariable("PT_PICTO_SHEET") is string sheet && sheet.Length > 0)
+                Info("PICTO sheet: " + Places.Sheet(sheet, new[] { 41, 82, 24 }));   // T353c: the poster's own raster of every glyph (the critique sheet)
             if (Array.IndexOf(args, "--fonts-only") >= 0)
             {
                 Console.WriteLine($"SUMMARY PanoramaBatch (fonts only): {s_Checks} checks, {s_Failures} failure(s)");

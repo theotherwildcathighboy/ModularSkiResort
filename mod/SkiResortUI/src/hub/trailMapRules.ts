@@ -688,7 +688,9 @@ export function readableAngle(deg: number): number {
 /** A placed panorama label: its kind, the index of its line (TrailMapPanoLine) or spot (TrailMapPanoSpot), its box's center, size (map
  *  units) and rotation (degrees, clockwise, 0 = flat). */
 export interface PanoLabel {
-  kind: "trail" | "lift" | "spot" | "road" | "tag"; i: number; x: number; y: number; w: number; h: number; angle: number;
+  kind: "trail" | "lift" | "spot" | "road" | "tag" | "badge"; i: number; x: number; y: number; w: number; h: number; angle: number;
+  /** T353c: a badge row's glyphs (PICTO ids, left to right); its leader starts at ax, ay (the row's anchor) when lead is set. */
+  icons?: number[]; lead?: [number, number];
   /** A callout (item 9): the point on the trail's own line its leader starts at (map units), and whether the rating mark sits at the box's right end. */
   ax?: number; ay?: number; markRight?: boolean;
   /** T352d: a name set along its line (a trail or a road): each glyph's character, center (map units from the box's top left, in the
@@ -768,7 +770,7 @@ function arcPoint(pts: readonly number[], first: number, acc: readonly number[],
 /** Greedy placement of the panorama's text: the elevations first (T353a), then lift names (the skeleton), then trail names by their longest visible open stretch. The
  *  Each label takes the first free spot of its candidates, those off every lift line first (P3a); one with none is
  *  dropped. `reserved` holds the compass corner (panoCompassZone). Returns the placed labels in placement order. */
-export function panoLabels(lines: readonly PanoLineIn[], spots: readonly PanoSpotIn[], reserved: readonly MapRect[] = []): PanoLabel[] {
+export function panoLabels(lines: readonly PanoLineIn[], spots: readonly PanoSpotIn[], reserved: readonly MapRect[] = [], places: readonly PlaceRow[] = []): PanoLabel[] {
   const taken: Disc[] = [];
   const free = (ds: readonly Disc[]): boolean => ds.every((d) =>
     d.x - d.r >= 0 && d.x + d.r <= TRAIL_MAP_UNITS && d.y - d.r >= 0 && d.y + d.r <= TRAIL_MAP_UNITS
@@ -779,6 +781,15 @@ export function panoLabels(lines: readonly PanoLineIn[], spots: readonly PanoSpo
     }));
   const out: PanoLabel[] = [];
   let clean = false;
+  // T352d: the painted buildings near the resort (Box lines: corners 0 and 2); a callout keeps off them when another box is free; T353c: the elevations
+  // (but in their very last pass) and the badges too
+  const buildings: MapRect[] = [];
+  for (const l of lines)
+    if (l.kind === 3 && l.pts.length >= 12 && (l.pts[2] & PANO_VISIBLE) !== 0)
+      buildings.push({ x: Math.min(l.pts[0], l.pts[6]), y: Math.min(l.pts[1], l.pts[7]), w: Math.abs(l.pts[6] - l.pts[0]), h: Math.abs(l.pts[7] - l.pts[1]) });
+  const onBuilding = (x: number, y: number, w: number, h: number): boolean =>
+    buildings.some((q) => x + w / 2 > q.x && x - w / 2 < q.x + q.w && y + h / 2 > q.y && y - h / 2 < q.y + q.h);
+  let roofOk = true;
   // Falcon Plunge (T353): a trail's name box never covers another trail's painted line (both ends visible and open), and the line nearest its
   // rating mark (the box's left end) is the name's own trail, so the mark never reads as a neighbor's
   const trailSegs: { i: number; s: number[] }[] = [];
@@ -809,6 +820,7 @@ export function panoLabels(lines: readonly PanoLineIn[], spots: readonly PanoSpo
     if (clean && kind === "trail" && ds.some((d) => onBuilding(d.x, d.y, d.r * 1.6, d.r * 1.6))) return false;
     if (kind === "trail" && !trailsClear(i, x, y, w, h, angle, !!call, !!call && call.markRight)) return false;
     if (kind === "spot" && trailSegs.some(({ s }) => segmentHitsBox(s[0], s[1], s[2], s[3], x, y, w / 2, h / 2, 0))) return false;   // T353a: PT-18 for the elevations
+    if (kind === "spot" && !roofOk && onBuilding(x, y, w, h)) return false;   // T353c: PT-23, off the painted roofs
     if (kind === "tag" && (trailSegs.some(({ s }) => segmentHitsBox(s[0], s[1], s[2], s[3], x, y, w / 2, h / 2, 0))
       || liftSegs.some((s) => segmentHitsBox(s[0], s[1], s[2], s[3], x, y, w / 2, h / 2, 0)))) return false;   // T352d: a tag sits on its road only
     if (!commit) return true;
@@ -844,11 +856,14 @@ export function panoLabels(lines: readonly PanoLineIn[], spots: readonly PanoSpo
       tries.push([p.x, p.y - dir * (h / 2 + 8)]);
     }
     tries.push([p.x + w / 2 + 10, p.y], [p.x - w / 2 - 10, p.y], [p.x, p.y + h / 2 + 8], [p.x, p.y - h / 2 - 8]);
-    for (const c of [true, false]) {
+    // T353c: off the lifts and the roofs, then off the roofs, then (the last resort) anywhere free
+    for (const [c, roof] of [[true, false], [false, false], [false, true]]) {
       clean = c;
-      for (const [x, y] of tries) if (tryPut("spot", i, x, y, w, h, 0)) { clean = false; return; }
+      roofOk = roof;
+      for (const [x, y] of tries) if (tryPut("spot", i, x, y, w, h, 0)) { clean = false; roofOk = true; return; }
     }
     clean = false;
+    roofOk = true;
   });
 
   // lift names: flat beside a visible stretch of the line, pushed off it just far enough that the box clears it, the upper side first;
@@ -1052,13 +1067,6 @@ export function panoLabels(lines: readonly PanoLineIn[], spots: readonly PanoSpo
   };
   const trailAlong = (l: PanoLineIn, i: number): boolean =>
     along("trail", i, l, PANO_VISIBLE | PANO_OPEN, l.name, PANO_NAME_REM, 0, PANO_MARK_REM / PANO_REM_PER_U);
-  // T352d: the painted buildings near the resort (Box lines: corners 0 and 2); a callout keeps off them when another box is free
-  const buildings: MapRect[] = [];
-  for (const l of lines)
-    if (l.kind === 3 && l.pts.length >= 12 && (l.pts[2] & PANO_VISIBLE) !== 0)
-      buildings.push({ x: Math.min(l.pts[0], l.pts[6]), y: Math.min(l.pts[1], l.pts[7]), w: Math.abs(l.pts[6] - l.pts[0]), h: Math.abs(l.pts[7] - l.pts[1]) });
-  const onBuilding = (x: number, y: number, w: number, h: number): boolean =>
-    buildings.some((q) => x + w / 2 > q.x && x - w / 2 < q.x + q.w && y + h / 2 > q.y && y - h / 2 < q.y + q.h);
   // P3a: every spot off the lift lines (along the stretch, then flat); T352d: then along its own line; then a callout; a name none of them takes is dropped
   for (const { l, i, wins, lens } of trails) {
     // no clean spot (off the lifts and off the other trails): the name is dropped ("N names not shown"), never set over a lift or a neighbor's line
@@ -1068,6 +1076,26 @@ export function panoLabels(lines: readonly PanoLineIn[], spots: readonly PanoSpo
     if (!trailName(l, i, wins, lens)) trailCallout(l, i);
   }
   clean = false;
+
+  // T353c: the place badges after the trail names and before the road names (T353-DESIGN 2.4; C# PosterPaint PlaceBadges): each row in
+  // priority order takes the first free spot around its anchor, off every name, the trail and lift lines (closed trails too) and the roofs; a
+  // row away from its anchor gets a leader crossing at most one trail line and no name
+  const visTrail: number[][] = [];
+  for (const l of lines) {
+    if (l.kind !== 0) continue;
+    const n = Math.floor(l.pts.length / 3);
+    for (let k = 0; k + 1 < n; k++)
+      if ((l.pts[3 * k + 2] & PANO_VISIBLE) !== 0 && (l.pts[3 * k + 5] & PANO_VISIBLE) !== 0) visTrail.push([l.pts[3 * k], l.pts[3 * k + 1], l.pts[3 * k + 3], l.pts[3 * k + 4]]);
+  }
+  const su = PICTO_PANEL_U, shownSegs = [...visTrail, ...liftSegs];
+  placeBadges(places, su, PICTO_PANEL_ROWS, PICTO_PANEL_LOTS, (x, y, w, h, lead, ax, ay) => {
+    const ds = panoDiscs(x, y, w, h, 0);
+    if (!free(ds) || onBuilding(x, y, w, h)) return false;
+    if (shownSegs.some((s) => segmentHitsBox(s[0], s[1], s[2], s[3], x, y, w / 2, h / 2, 0))) return false;
+    if (lead && !leaderOk(-1, ax, ay, lead[0], lead[1])) return false;
+    taken.push(...ds);
+    return true;
+  }, shownSegs).placed.forEach((b) => out.push({ kind: "badge", i: b.i, x: b.x, y: b.y, w: b.w, h: b.h, angle: 0, icons: b.ids, ax: b.lead ? b.ax : undefined, ay: b.lead ? b.ay : undefined, lead: b.lead ?? undefined }));
 
   // T352d: the road names last (they drop first when room is short), one per road, nearest road first (C#'s order): a highway's name in a tag
   // box on a visible point of the road (the middle first), any other road's name in capitals along it
@@ -1333,4 +1361,308 @@ export function mapInitialX(screenWidthRem: number, panelRem: number): number {
   const free = screenWidthRem - panelRem;
   if (!(free > 0)) return 0;
   return Math.round(Math.max(0, Math.min(1, MAP_PANEL_LEFT_REM / free)) * 1000) / 1000;
+}
+
+// ---- 1.1 T353c: the place pictograms (DECISIONS 803, T353-DESIGN section 2) ----------------------------------------------------------------
+// Our own glyphs: a white glyph on a rounded badge with a thin paper keyline. The table is C#'s Pictos table number for number
+// (PosterPictos.cs; test-hub-rules PICTO-twin). Ops in a unit square (y down): 1 polygon (n, n x/y), 2 disc (cx, cy, r), 3 butt stroke
+// (w, n, n x/y), 4 round stroke (w, n, n x/y); op + 10 = a cut (the badge's color, drawn after the glyph); 0 ends a glyph.
+
+/** Glyph ids; the building glyphs 0..8 are the fact bits 0..8 (T353b contract section 1, bindings TRAIL_MAP_FACT in contract 85). */
+export const PICTO = { Tickets: 0, Food: 1, School: 2, FirstAid: 3, Restroom: 4, Lodging: 5, Medical: 6, Bus: 7, Train: 8, Parking: 9, PaidParking: 10 } as const;
+export const PICTO_COUNT = 11;
+export const PICTO_BUILDING_GLYPHS = 9;
+export const PICTO_FACT_PARKING = 512;
+export const PICTO_FACT_PAID = 1024;
+/** The badge colors (C# Pictos.Ink / Aid / Blue): the panel's ink, the safety green of first aid (never a red cross), the road sign blue. */
+export const PICTO_BG = ["rgb(34,42,60)", "rgb(0,122,77)", "rgb(22,82,160)"] as const;
+export const PICTO_GLYPH = "rgb(255,255,255)";
+export const PICTO_KEYLINE = "rgb(244,239,226)";
+export function pictoBg(id: number): number { return id === PICTO.FirstAid ? 1 : id === PICTO.Medical || id === PICTO.Parking || id === PICTO.PaidParking ? 2 : 0; }
+/** C# Pictos sizes in badge sides, and the caps per surface (T353-DESIGN 2.3, 2.4). */
+export const PICTO_GAP_SHARE = 0.14;
+export const PICTO_CORNER_SHARE = 0.2;
+export const PICTO_GLYPH_SHARE = 0.72;
+export const PICTO_KEYLINE_SHARE = 0.06;
+export const PICTO_OFFSET_SHARE = 0.6;
+export const PICTO_RING_SHARE = 1.2;
+export const PICTO_LEADER_SHARE = 1.0;
+export const PICTO_RINGS = 3;
+export const PICTO_ROW_MAX = 5;
+export const PICTO_PANEL_ROWS = 6;
+export const PICTO_PANEL_LOTS = 4;
+export const PICTO_PLAN_ROWS = 10;
+export const PICTO_PLAN_LOTS = 6;
+/** The badge side on the panel and the Plan view (rem; T353b PanoramaPlaces.PanelPictoRem merges the panel's rows at 2.5 of these). */
+export const PICTO_PANEL_REM = 16;
+export const PICTO_PLAN_REM = 16;
+
+/** The glyph shapes (PosterPictos.cs Shapes, the same numbers). */
+export const PICTO_SHAPES: readonly number[] = [
+  // PICTO-SHAPES-BEGIN
+  // Tickets
+  1, 30, 0.127, 0.382, 0.818, 0.272, 0.833, 0.368, 0.814, 0.374, 0.797, 0.385, 0.783, 0.399, 0.773, 0.417,
+  0.768, 0.437, 0.769, 0.457, 0.774, 0.477, 0.785, 0.494, 0.8, 0.508, 0.818, 0.518, 0.838, 0.523, 0.858, 0.522,
+  0.873, 0.618, 0.182, 0.728, 0.167, 0.632, 0.186, 0.626, 0.203, 0.615, 0.217, 0.601, 0.227, 0.583, 0.232, 0.563,
+  0.231, 0.543, 0.226, 0.523, 0.215, 0.506, 0.2, 0.492, 0.182, 0.482, 0.162, 0.477, 0.142, 0.478, 0,
+  // Food
+  3, 0.075, 2, 0.165, 0.08, 0.165, 0.4, 3, 0.075, 2, 0.28, 0.08, 0.28, 0.4, 3, 0.075,
+  2, 0.395, 0.08, 0.395, 0.4, 1, 6, 0.13, 0.38, 0.43, 0.38, 0.405, 0.48, 0.345, 0.53, 0.215,
+  0.53, 0.155, 0.48, 4, 0.1, 2, 0.28, 0.5, 0.28, 0.92, 1, 7, 0.6, 0.08, 0.66, 0.08,
+  0.76, 0.15, 0.82, 0.27, 0.84, 0.4, 0.82, 0.55, 0.6, 0.55, 4, 0.1, 2, 0.655, 0.52, 0.655,
+  0.92, 0,
+  // School
+  1, 4, 0.5, 0.04, 0.94, 0.25, 0.5, 0.46, 0.06, 0.25, 1, 10, 0.24, 0.36, 0.5, 0.49,
+  0.76, 0.36, 0.76, 0.53, 0.68, 0.57, 0.59, 0.59, 0.5, 0.595, 0.41, 0.59, 0.32, 0.57, 0.24, 0.53,
+  4, 0.1, 3, 0.05, 0.76, 0.82, 0.9, 0.9, 0.76, 1, 4, 0.46, 0.72, 0.54, 0.72, 0.54,
+  0.84, 0.46, 0.84, 0,
+  // FirstAid
+  1, 4, 0.37, 0.12, 0.63, 0.12, 0.63, 0.88, 0.37, 0.88, 1, 4, 0.12, 0.37, 0.88, 0.37,
+  0.88, 0.63, 0.12, 0.63, 0,
+  // Restroom
+  2, 0.22, 0.16, 0.095, 1, 4, 0.11, 0.3, 0.33, 0.3, 0.33, 0.62, 0.11, 0.62, 1, 4,
+  0.125, 0.6, 0.21, 0.6, 0.21, 0.92, 0.125, 0.92, 1, 4, 0.23, 0.6, 0.315, 0.6, 0.315, 0.92,
+  0.23, 0.92, 2, 0.77, 0.16, 0.095, 1, 4, 0.69, 0.3, 0.85, 0.3, 0.97, 0.7, 0.57, 0.7,
+  1, 4, 0.665, 0.68, 0.75, 0.68, 0.75, 0.92, 0.665, 0.92, 1, 4, 0.79, 0.68, 0.875, 0.68,
+  0.875, 0.92, 0.79, 0.92, 0,
+  // Lodging
+  1, 4, 0.06, 0.16, 0.17, 0.16, 0.17, 0.84, 0.06, 0.84, 1, 4, 0.06, 0.55, 0.94, 0.55,
+  0.94, 0.71, 0.06, 0.71, 1, 4, 0.83, 0.62, 0.94, 0.62, 0.94, 0.84, 0.83, 0.84, 2, 0.3,
+  0.41, 0.105, 1, 6, 0.45, 0.33, 0.82, 0.33, 0.94, 0.44, 0.94, 0.56, 0.43, 0.56, 0.43, 0.37,
+  0,
+  // Medical
+  1, 4, 0.22, 0.13, 0.38, 0.13, 0.38, 0.87, 0.22, 0.87, 1, 4, 0.62, 0.13, 0.78, 0.13,
+  0.78, 0.87, 0.62, 0.87, 1, 4, 0.37, 0.42, 0.63, 0.42, 0.63, 0.58, 0.37, 0.58, 0,
+  // Bus
+  1, 6, 0.16, 0.12, 0.84, 0.12, 0.92, 0.2, 0.92, 0.78, 0.08, 0.78, 0.08, 0.2, 1, 4,
+  0.16, 0.74, 0.34, 0.74, 0.34, 0.9, 0.16, 0.9, 1, 4, 0.66, 0.74, 0.84, 0.74, 0.84, 0.9,
+  0.66, 0.9, 11, 4, 0.15, 0.22, 0.85, 0.22, 0.85, 0.5, 0.15, 0.5, 12, 0.25, 0.64, 0.065,
+  12, 0.75, 0.64, 0.065, 0,
+  // Train
+  1, 6, 0.36, 0.02, 0.64, 0.02, 0.77, 0.14, 0.77, 0.63, 0.23, 0.63, 0.23, 0.14, 11, 4,
+  0.29, 0.17, 0.71, 0.17, 0.71, 0.36, 0.29, 0.36, 12, 0.35, 0.5, 0.055, 12, 0.65, 0.5, 0.055,
+  3, 0.1, 2, 0.37, 0.63, 0.15, 0.97, 3, 0.1, 2, 0.63, 0.63, 0.85, 0.97, 3, 0.1,
+  2, 0.25, 0.83, 0.75, 0.83, 0,
+  // Parking
+  1, 4, 0.27, 0.12, 0.43, 0.12, 0.43, 0.88, 0.27, 0.88, 1, 13, 0.27, 0.12, 0.518, 0.12,
+  0.595, 0.132, 0.664, 0.168, 0.72, 0.223, 0.755, 0.293, 0.768, 0.37, 0.755, 0.447, 0.72, 0.517, 0.664, 0.572,
+  0.595, 0.608, 0.518, 0.62, 0.27, 0.62, 11, 11, 0.43, 0.272, 0.518, 0.272, 0.555, 0.279, 0.587, 0.301,
+  0.608, 0.332, 0.616, 0.37, 0.608, 0.408, 0.587, 0.439, 0.555, 0.461, 0.518, 0.468, 0.43, 0.468, 0,
+  // PaidParking
+  1, 4, 0.05, 0.12, 0.185, 0.12, 0.185, 0.88, 0.05, 0.88, 1, 13, 0.05, 0.12, 0.257, 0.12,
+  0.32, 0.13, 0.377, 0.159, 0.423, 0.205, 0.452, 0.262, 0.462, 0.325, 0.452, 0.388, 0.423, 0.445, 0.377, 0.491,
+  0.32, 0.52, 0.257, 0.53, 0.05, 0.53, 11, 11, 0.185, 0.248, 0.257, 0.248, 0.286, 0.254, 0.311, 0.271,
+  0.328, 0.296, 0.333, 0.325, 0.328, 0.354, 0.311, 0.379, 0.286, 0.396, 0.257, 0.402, 0.185, 0.402, 3, 0.115,
+  21, 0.851, 0.333, 0.82, 0.299, 0.778, 0.28, 0.732, 0.28, 0.69, 0.299, 0.659, 0.333, 0.644, 0.377, 0.649,
+  0.423, 0.672, 0.463, 0.71, 0.49, 0.755, 0.5, 0.8, 0.51, 0.838, 0.537, 0.861, 0.577, 0.866, 0.623, 0.851,
+  0.667, 0.82, 0.701, 0.778, 0.72, 0.732, 0.72, 0.69, 0.701, 0.659, 0.667, 3, 0.085, 2, 0.755, 0.1,
+  0.755, 0.24, 3, 0.085, 2, 0.755, 0.76, 0.755, 0.9, 0,
+  // PICTO-SHAPES-END
+];
+
+function pictoSize(op: number, p: number): number {
+  const b = op > 10 ? op - 10 : op;
+  return b === 1 ? 2 + 2 * PICTO_SHAPES[p + 1] : b === 2 ? 4 : 3 + 2 * PICTO_SHAPES[p + 2];
+}
+/** Where each glyph starts in PICTO_SHAPES. */
+export function pictoStarts(): number[] {
+  const out: number[] = [];
+  let p = 0;
+  for (let g = 0; g < PICTO_COUNT && p < PICTO_SHAPES.length; g++) {
+    out.push(p);
+    while (p < PICTO_SHAPES.length && PICTO_SHAPES[p] !== 0) p += pictoSize(PICTO_SHAPES[p], p);
+    p++;
+  }
+  return out;
+}
+const PICTO_AT = pictoStarts();
+
+/** The glyphs of a row's facts: the P or P$ badge for a parking row, else bits 0..8 in order, at most PICTO_ROW_MAX. */
+export function pictoIds(facts: number): number[] {
+  if ((facts & PICTO_FACT_PARKING) !== 0) return [(facts & PICTO_FACT_PAID) !== 0 ? PICTO.PaidParking : PICTO.Parking];
+  const out: number[] = [];
+  for (let b = 0; b < PICTO_BUILDING_GLYPHS && out.length < PICTO_ROW_MAX; b++) if ((facts & (1 << b)) !== 0) out.push(b);
+  return out;
+}
+
+/** A row of n badges of side s: its box with the keyline (C# Pictos.RowSize). */
+export function pictoRowSize(n: number, s: number): { w: number; h: number } {
+  const k = Math.max(s * PICTO_KEYLINE_SHARE, 0.5);
+  return { w: n * s + Math.max(0, n - 1) * s * PICTO_GAP_SHARE + 2 * k, h: s + 2 * k };
+}
+
+/** One SVG primitive of a badge, in the caller's units. */
+export type PictoEl =
+  | { t: "poly"; pts: string; fill: string }
+  | { t: "circle"; cx: number; cy: number; r: number; fill: string }
+  | { t: "line"; pts: string; stroke: string; w: number; round: boolean };
+
+const r3 = (v: number): number => Math.round(v * 1000) / 1000;
+
+/** A rounded rectangle as a polygon (Gameface draws polygons; no rx, no path arcs needed). */
+export function roundRectPts(x: number, y: number, w: number, h: number, r: number): string {
+  const rr = Math.max(0, Math.min(r, w / 2, h / 2));
+  const pts: string[] = [];
+  const corner = (cx: number, cy: number, a0: number): void => {
+    for (let i = 0; i <= 4; i++) {
+      const a = ((a0 + (90 * i) / 4) * Math.PI) / 180;
+      pts.push(`${r3(cx + rr * Math.cos(a))},${r3(cy + rr * Math.sin(a))}`);
+    }
+  };
+  corner(x + w - rr, y + rr, 270);
+  corner(x + w - rr, y + h - rr, 0);
+  corner(x + rr, y + h - rr, 90);
+  corner(x + rr, y + rr, 180);
+  return pts.join(" ");
+}
+
+/** A badge of glyph `id` with its top-left corner at x, y (the badge proper, the keyline around it) and side s: the keyline, the
+ *  badge, the glyph, the cuts. */
+export function pictoBadge(id: number, x: number, y: number, s: number): PictoEl[] {
+  const bg = PICTO_BG[pictoBg(id)];
+  const k = Math.max(s * PICTO_KEYLINE_SHARE, 0.5), r = s * PICTO_CORNER_SHARE;
+  const out: PictoEl[] = [
+    { t: "poly", pts: roundRectPts(x - k, y - k, s + 2 * k, s + 2 * k, r + k), fill: PICTO_KEYLINE },
+    { t: "poly", pts: roundRectPts(x, y, s, s, r), fill: bg },
+  ];
+  const g = s * PICTO_GLYPH_SHARE, o = (s - g) / 2;
+  const P = (vx: number, vy: number): string => `${r3(x + o + vx * g)},${r3(y + o + vy * g)}`;
+  const cuts: PictoEl[] = [];
+  let p = PICTO_AT[id] ?? PICTO_SHAPES.length;
+  while (p < PICTO_SHAPES.length && PICTO_SHAPES[p] !== 0) {
+    const op = PICTO_SHAPES[p], cut = op > 10, b = cut ? op - 10 : op, fill = cut ? bg : PICTO_GLYPH;
+    const dst = cut ? cuts : out;
+    if (b === 1) {
+      const n = PICTO_SHAPES[p + 1], pts: string[] = [];
+      for (let j = 0; j < n; j++) pts.push(P(PICTO_SHAPES[p + 2 + 2 * j], PICTO_SHAPES[p + 3 + 2 * j]));
+      dst.push({ t: "poly", pts: pts.join(" "), fill });
+    } else if (b === 2) {
+      dst.push({ t: "circle", cx: r3(x + o + PICTO_SHAPES[p + 1] * g), cy: r3(y + o + PICTO_SHAPES[p + 2] * g), r: r3(PICTO_SHAPES[p + 3] * g), fill });
+    } else {
+      const n = PICTO_SHAPES[p + 2], pts: string[] = [];
+      for (let j = 0; j < n; j++) pts.push(P(PICTO_SHAPES[p + 3 + 2 * j], PICTO_SHAPES[p + 4 + 2 * j]));
+      dst.push({ t: "line", pts: pts.join(" "), stroke: fill, w: r3(PICTO_SHAPES[p + 1] * g), round: b === 4 });
+    }
+    p += pictoSize(op, p);
+  }
+  return [...out, ...cuts];
+}
+
+/** A row's badges (ids) in a box centered at cx, cy with side s (pictoRowSize's box). */
+export function pictoRow(ids: readonly number[], cx: number, cy: number, s: number): PictoEl[] {
+  const { w, h } = pictoRowSize(ids.length, s);
+  const k = (h - s) / 2;
+  const out: PictoEl[] = [];
+  ids.forEach((id, j) => out.push(...pictoBadge(id, cx - w / 2 + k + j * s * (1 + PICTO_GAP_SHARE), cy - h / 2 + k, s)));
+  return out;
+}
+
+/** One merged row of places (T353b contract section 7, TrailMapPlace): x, y in map units, the fact bits, car spaces, members, kind, rank. */
+export interface PlaceRow { x: number; y: number; facts: number; spaces: number; members: number; kind: number; rank: number }
+
+/** The rows of a binding field (contract 85 `places` / `panoPlaces`) read defensively: an array of rows, else none. This branch is
+ *  contract 84 (T353b adds the fields), so the field may be missing. */
+export function placeRowsOf(raw: unknown): PlaceRow[] {
+  if (!Array.isArray(raw)) return [];
+  const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
+  return raw.filter((r) => r && typeof r === "object").map((r) => {
+    const o = r as Record<string, unknown>;
+    return { x: num(o.x), y: num(o.y), facts: num(o.facts) | 0, spaces: num(o.spaces), members: num(o.members), kind: num(o.kind) | 0, rank: num(o.rank) };
+  });
+}
+
+/** The spots of a row box (w x h) around its anchor, ring by ring: above, above-left, above-right, left, right (C# PosterPaint PlaceBadges). */
+export function badgeSpots(ax: number, ay: number, w: number, h: number, s: number): [number, number][] {
+  const out: [number, number][] = [];
+  for (let ring = 1; ring <= PICTO_RINGS; ring++) {
+    const gap = s * (PICTO_OFFSET_SHARE + (ring - 1) * PICTO_RING_SHARE);
+    const up = ay - gap - h / 2, side = s * 0.3;
+    out.push([ax, up], [ax - w / 2 - side, up], [ax + w / 2 + side, up], [ax - gap - w / 2, ay - h / 2], [ax + gap + w / 2, ay - h / 2]);
+  }
+  return out;
+}
+
+/** Whether segments a-b and c-d cross (C# PosterPaint.SegsCross). */
+export function segsCross(ax: number, ay: number, bx: number, by: number, cx: number, cy: number, dx: number, dy: number): boolean {
+  const rx = bx - ax, ry = by - ay, qx = dx - cx, qy = dy - cy, den = rx * qy - ry * qx;
+  if (Math.abs(den) < 1e-6) return false;
+  const ex = cx - ax, ey = cy - ay, t = (ex * qy - ey * qx) / den, u = (ex * ry - ey * rx) / den;
+  return t >= 0 && t <= 1 && u >= 0 && u <= 1;
+}
+
+/** Whether any of `segs` ([x0, y0, x1, y1], the visible trail and lift lines) runs between a and b (C# PosterPaint.LineBetween). */
+export function lineBetween(ax: number, ay: number, bx: number, by: number, segs: readonly (readonly number[])[]): boolean {
+  return segs.some((q) => segsCross(ax, ay, bx, by, q[0], q[1], q[2], q[3]));
+}
+
+/** The leader of a row box: from the anchor to the nearest point of the box, or null when the box is near enough (PICTO_LEADER_SHARE) and no
+ *  line in `segs` runs between them (a line between reads as a border: the row gets a leader however near it sits). */
+export function badgeLeader(ax: number, ay: number, cx: number, cy: number, w: number, h: number, s: number, segs: readonly (readonly number[])[] = []): [number, number] | null {
+  const ex = Math.max(cx - w / 2, Math.min(ax, cx + w / 2)), ey = Math.max(cy - h / 2, Math.min(ay, cy + h / 2));
+  return Math.hypot(ex - ax, ey - ay) > s * PICTO_LEADER_SHARE || lineBetween(ax, ay, ex, ey, segs) ? [ex, ey] : null;
+}
+
+/** A placed row of badges: the row's index, its glyphs, its box (center, size) and the leader's end on the box (from the row's anchor). */
+export interface BadgePlaced { i: number; ids: number[]; x: number; y: number; w: number; h: number; ax: number; ay: number; lead: [number, number] | null }
+
+/** Greedy badge placement (rows in priority order, building rows and P badges each to their cap): the first spot `ok` accepts (with its
+ *  leader when one is needed). `ok` checks the box and the leader against what the surface already holds and keeps the box when it fits. */
+export function placeBadges(rows: readonly PlaceRow[], s: number, capRows: number, capLots: number,
+  ok: (x: number, y: number, w: number, h: number, lead: [number, number] | null, ax: number, ay: number) => boolean,
+  segs: readonly (readonly number[])[] = []): { placed: BadgePlaced[]; dropped: number } {
+  const placed: BadgePlaced[] = [];
+  let nRows = 0, nLots = 0, dropped = 0;
+  rows.forEach((r, i) => {
+    const lot = (r.facts & PICTO_FACT_PARKING) !== 0;
+    if (lot ? nLots >= capLots : nRows >= capRows) return;
+    const ids = pictoIds(r.facts);
+    if (ids.length === 0) return;
+    const { w, h } = pictoRowSize(ids.length, s);
+    for (const [x, y] of badgeSpots(r.x, r.y, w, h, s)) {
+      const lead = badgeLeader(r.x, r.y, x, y, w, h, s, segs);
+      if (!ok(x, y, w, h, lead, r.x, r.y)) continue;
+      placed.push({ i, ids, x, y, w, h, ax: r.x, ay: r.y, lead });
+      if (lot) nLots++; else nRows++;
+      return;
+    }
+    dropped++;
+  });
+  return { placed, dropped };
+}
+
+/** The glyphs a set of placed rows shows, in id order (the legend's and the key's items: only what the picture shows). */
+export function pictoShown(placed: readonly { ids: readonly number[] }[]): number[] {
+  const seen = new Set<number>();
+  for (const b of placed) for (const id of b.ids) seen.add(id);
+  return [...seen].sort((a, b) => a - b);
+}
+
+/** Slot 6 (4K, Plan, text scale 1.5): a saved or failed note goes away after this long; "Saving" stays while it saves. */
+export const EXPORT_NOTE_MS = 10000;
+export function exportNoteVisible(note: ExportNote, ageMs: number): boolean {
+  if (note === "") return false;
+  return note === "saving" || ageMs < EXPORT_NOTE_MS;
+}
+
+/** The Plan's badge side in map units (PICTO_PLAN_REM over the 520 rem picture). */
+export const PICTO_PLAN_U = PICTO_PLAN_REM / PANO_REM_PER_U;
+/** The panorama panel's badge side in map units. */
+export const PICTO_PANEL_U = PICTO_PANEL_REM / PANO_REM_PER_U;
+/** T353c: the Plan's badge rows, placed after the names (placeLabels): each row in priority order takes the first spot around its place
+ *  (badgeSpots) inside the map that covers no name box, no reserved box, no badge placed before it and no drawn line (the trails and the
+ *  lifts); a row away from its place gets a leader that crosses no name box and no badge. `boxes` are the placed names and the reserved
+ *  rectangles (map units, top-left corner). */
+export function planBadges(rows: readonly PlaceRow[], boxes: readonly MapRect[], lines: readonly (readonly number[])[], s: number = PICTO_PLAN_U): BadgePlaced[] {
+  const taken: MapRect[] = boxes.map((r) => ({ ...r }));
+  const clash = (r: MapRect): boolean => taken.some((k) => r.x < k.x + k.w && k.x < r.x + r.w && r.y < k.y + k.h && k.y < r.y + r.h);
+  const segs: number[][] = [];
+  for (const l of lines) for (let i = 0; i + 3 < l.length; i += 2) segs.push([l[i], l[i + 1], l[i + 2], l[i + 3]]);
+  return placeBadges(rows, s, PICTO_PLAN_ROWS, PICTO_PLAN_LOTS, (x, y, w, h, lead, ax, ay) => {
+    const r = { x: x - w / 2, y: y - h / 2, w, h };
+    if (r.x < 0 || r.y < 0 || r.x + w > TRAIL_MAP_UNITS || r.y + h > TRAIL_MAP_UNITS) return false;
+    if (clash(r) || lines.some((l) => lineHitsRect(l, r))) return false;
+    if (lead && taken.some((k) => segmentHitsRect(ax, ay, lead[0], lead[1], k))) return false;
+    taken.push(r);
+    return true;
+  }, segs).placed;
 }

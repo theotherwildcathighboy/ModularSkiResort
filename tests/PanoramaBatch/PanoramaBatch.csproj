@@ -29,6 +29,7 @@
     <Compile Include="Parity.cs" />
     <Compile Include="Poster.cs" />
     <Compile Include="ExportBench.cs" />
+    <Compile Include="Places.cs" />
     <!-- T352b: PB-line, the inked lines at poster scale -->
     <Compile Include="LineGate.cs" />
     <!-- T352c: PB-ink (the line's color follows the mark's grading scheme) and PB-water (the lake and river fixtures) -->
@@ -53,6 +54,8 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\PosterText.cs" Link="PosterText.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\PosterRules.cs" Link="PosterRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\PosterPaint.cs" Link="PosterPaint.cs" />
+    <!-- T353c: the place pictograms (the glyph table, the rows) -->
+    <Compile Include="..\..\mod\SkiResortMod\Systems\PosterPictos.cs" Link="PosterPictos.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\PosterPng.cs" Link="PosterPng.cs" />
     <!-- T346: the export's warm-up walk (PT-12) -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiWarmUp.cs" Link="SkiWarmUp.cs" />

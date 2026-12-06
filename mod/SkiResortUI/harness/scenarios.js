@@ -796,22 +796,24 @@
     reliefMinX: -800, reliefMinZ: -800, reliefSizeM: BOX_M, reliefLayers: 3,
     // Contract 78 (1.1 panorama P1): Plan, the default view (C# sends the panorama fields empty then)
     view: 0, pano: "", panoState: 0, panoAzDeg: 0, panoLines: [], panoSpots: [],
-    // Contract 85 (T353b): the Plan's place rows (C# PanoramaPlaces rows, priority order: the base row, the P badges, a mountain lodge, a
-    // patrol hut, a bus stop) and the area's parking (facts: TRAIL_MAP_FACT bits)
-    places: [
-      { x: 470, y: 760, facts: 1 | 2 | 4 | 16, spaces: 0, members: 3, kind: 0, rank: 0 },
-      { x: 560, y: 800, facts: 512 | 1024, spaces: 64, members: 1, kind: 3, rank: 1 },
-      { x: 400, y: 790, facts: 512, spaces: 42, members: 2, kind: 3, rank: 1 },
-      { x: 330, y: 250, facts: 2, spaces: 0, members: 1, kind: 0, rank: 2 },
-      { x: 610, y: 420, facts: 8, spaces: 0, members: 1, kind: 0, rank: 3 },
-      { x: 520, y: 860, facts: 128 | 32, spaces: 0, members: 2, kind: 1, rank: 4 },
-    ],
-    panoPlaces: [], lotSpaces: 106, streetSpaces: 38,
+    // Contract 85 (T353b): the Plan shows no panorama rows (the Plan's own place rows and the area's parking follow below)
+    panoPlaces: [],
     // Contract 81 (1.1 T346): no picture saved yet in this load
     exportState: 0, exportFile: "", exportFail: 0,
     // Contract 79 (P3a), r9: the area's summit and base (C#: the hub's Mountain values, summit - base = the area row's verticalM)
     summitM: AREA_SUMMIT_M, baseM: AREA_BASE_M,
     spots: mapSpots,
+    // T353c (contract 85, T353b): the Plan's merged place rows (map units; facts: tickets 1, food 2, school 4, first aid 8, restroom 16, bus 128,
+    // parking 512, paid 1024), synthetic: the base lodge with its bus stop, a free and a paid lot, the school, the patrol hut, a mid hut
+    places: [
+      { x: 300, y: 845, facts: 1 | 2 | 128, spaces: 0, members: 3, kind: 0, rank: 0 },
+      { x: 235, y: 885, facts: 512, spaces: 140, members: 1, kind: 3, rank: 1 },
+      { x: 430, y: 895, facts: 512 | 1024, spaces: 60, members: 1, kind: 3, rank: 1 },
+      { x: 455, y: 430, facts: 2 | 16, spaces: 0, members: 2, kind: 0, rank: 2 },
+      { x: 250, y: 135, facts: 8, spaces: 0, members: 1, kind: 0, rank: 3 },
+      { x: 735, y: 850, facts: 4, spaces: 0, members: 1, kind: 0, rank: 7 },
+    ],
+    lotSpaces: 200, streetSpaces: 35,
     trails: [
       { entity: E(201), name: "Ash Flat Meadow", band: 1, gradePct: 15, kind: 0, trailKind: 1, openState: 2, loop: false, widthM: 40,
         pts: [180, 120, 230, 260, 300, 420, 320, 600, 360, 820], thin: [400, 520], icy: [700, 820] },

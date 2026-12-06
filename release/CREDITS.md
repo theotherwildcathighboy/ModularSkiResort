@@ -30,7 +30,10 @@
 - **Lettering** — the sign sets (lodge, school, patrol and gate boards) carry text rasterized at build
   time from typefaces installed on the build machine (Bookman Old Style Bold for the resort-identity
   boards, Franklin Gothic Demi Cond for the utility boards). Only the rendered textures ship; no font
-  file is included or required. The lift boards are lettered with Blender's built-in font.
+  file is needed for them. The lift boards are lettered with Blender's built-in font.
+- **Poster lettering** — Patrick Hand by Patrick Wagesreiter, SIL Open Font License 1.1, from
+  github.com/google/fonts. The trail map picture uses it for the road names and the subtitle; the font
+  file and its license text (`Fonts/OFL.txt`) ship unchanged with the mod.
 
 ## Asset inspirations
 

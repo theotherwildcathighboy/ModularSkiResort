@@ -34,8 +34,18 @@ namespace PanoramaBatch
         }
 
         /// <summary>T352d: the hand face the host draws with (the PT_HAND_FONT file, a candidate's .ttf), "" = option C. The mod's own
-        /// switch is PosterRules.HandFontFile; the host reads a candidate from anywhere so it can be judged before it is bundled.</summary>
-        public static string HandFontPath() => Environment.GetEnvironmentVariable("PT_HAND_FONT") ?? "";
+        /// switch is PosterRules.HandFontFile; the host reads a candidate from anywhere so it can be judged before it is bundled. T353c: without
+        /// PT_HAND_FONT the host draws the bundled face (mod/SkiResortMod/Fonts/HandFontFile, as the game does); PT_HAND_FONT=none draws option C.</summary>
+        public static string HandFontPath()
+        {
+            string env = Environment.GetEnvironmentVariable("PT_HAND_FONT");
+            if (env == "none")
+                return "";
+            if (!string.IsNullOrEmpty(env))
+                return env;
+            string bundled = Path.Combine("mod", "SkiResortMod", PosterRules.HandFontFolder, PosterRules.HandFontFile);
+            return !string.IsNullOrEmpty(PosterRules.HandFontFile) && File.Exists(bundled) ? bundled : "";
+        }
 
         /// <summary>The four face files in one buffer (PosterRules.FontFiles order) and their faces; T352d: the hand face (HandFontPath) as the
         /// fifth when it opens.</summary>
@@ -209,6 +219,13 @@ namespace PanoramaBatch
             for (int b = 1; b <= 4; b++)
                 fx.Key.Add(new PosterRules.KeyRow { Shape = PosterRules.MarkShape(b, 0, false), Color = PosterRules.MarkColor(b, 0, false), Word = words[b - 1] });
             fx.Services.Add("Lodges: 2");
+            // T353c: the place glyphs the key names (the stub's records) and the lot spaces (synthetic)
+            fx.PictoMask = Places.KeyMask(s, out int lotSpaces);
+            string[] pw = { "Tickets", "Food", "Ski school", "First aid", "Restrooms", "Lodging", "Medical", "Bus", "Train", "Parking", "Paid parking" };
+            for (int id = 0; id < Pictos.Count; id++)
+                fx.PictoWords[id] = pw[id];
+            if (lotSpaces > 0)
+                fx.Services.Add($"Parking: {lotSpaces:#,0} spaces");
             return fx;
         }
 
@@ -385,8 +402,12 @@ namespace PanoramaBatch
             var resF = HFloats.New();
             foreach (float v in reserved)
                 resF.Add(v);
+            var glyphs = HFloats.New();
+            Pictos.Table(ref glyphs);
             var pw = new PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>
             {
+                Places = Environment.GetEnvironmentVariable("PT_PLACES") == "0" ? HFloats.New() : Places.OverlayOf(scene, wk.OvLines), Glyphs = glyphs,
+                Rows = HFloats.New(), RowScratch = HFloats.New(),
                 Font = font, FontBase0 = bases[0], FontBase1 = bases[1], FontBase2 = bases[2], FontBase3 = bases[3], FontBase4 = hand ? bases[4] : -1, RoadSlot = roadSlot,
                 Text = text, Str = str, Cmd = cmdF, Marks = marks, Reserved = resF, Lines = wk.OvLines, Spots = wk.OvSpots,
                 Segs = HFloats.New(), Pts = HFloats.New(), Cov = HFloats.New(), Hal = HFloats.New(), Discs = HFloats.New(), LiftSegs = HFloats.New(),
@@ -1322,9 +1343,13 @@ namespace PanoramaBatch
                     BaseGate.Labels(scene, AreaPoints.Of(scene), tag, c.Name, r, check, info);   // T353a: PB-summit, PB-peak, PT-18 for the elevations
                     check(cross == 0, "PT-10", $"{tag} {c.Name}: no placed name's text box crosses a visible lift line ({cross}{(cross > 0 ? ": " + string.Join("; ", crossing) : "")})");
                     PathChecks(scene, r, lt, $"{tag} {c.Name}", check, info);   // T352d
+                    Places.Gates(scene, tag, c.Name, r, true, check, info);   // T353c: PB-badge, PT-23
                 }
                 else
+                {
                     check(r.Placed == 0, "PT-6", $"{tag} {c.Name}: the clean painting carries no names");
+                    Places.Gates(scene, tag, c.Name, r, false, check, info);   // T353c: No labels hides the badges
+                }
             }
         }
 

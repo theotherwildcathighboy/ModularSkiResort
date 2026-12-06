@@ -28,7 +28,8 @@
 //      main thread, until all run Burst. Why a first Run runs managed is unverified. CompileSynchronously has no reader in the game's
 //      Unity.Burst.dll (BurstCompilerOptions.TryGetOptions has no caller there), so it was not used.
 //   7. The [cost] line gives the process side: the Unity reserve and the Mono heap from the trigger to the end. A later export that grows
-//      the Unity reserve by more than ExportReserveGrowthMb logs a warning (slot 4: +16 MB at the first export only).
+//      the Unity reserve by more than ExportReserveGrowthMb logs a warning (slot 4: +16 MB at the first export only); T353c: only when the
+//      export before it grew it too (one re-reserve after a scheme, unit or season change is not a leak, R12-SETTINGS-EXPORT-DIAG item 2).
 // Steps, one per frame, each under ~2 ms on the main thread:
 //   request (the hub's trigger frame): the area's trails and lifts copied, the font files read on a worker thread (once per process).
 //   prefabs (only when no panorama was painted in this load), alloc (an own PanoramaWork set; the canvas comes before paper), front
@@ -199,6 +200,9 @@ namespace SkiResortMod.Systems
             public string PeakAt = "";
             public double ReleaseMs;
             public float[] Lines, Spots;
+            /// <summary>T353c: the places' overlay records (Pictos.OvStride). Empty until T353b's OvPlaces lands: then copied like Spots
+            /// (x.L.OvPlaces.L.AsArray().ToArray(), contract section 7).</summary>
+            public float[] Places = new float[0];
             /// <summary>T352d: the named roads' names by name index (RoadNamesOf, read on the main thread right after the snapshot).</summary>
             public string[] RoadNames = new string[0];
             /// <summary>T352e: the skyline bins (PosterRules.HorizonBins), read from the Skyline pass's row before the buffer goes back; the
@@ -236,6 +240,7 @@ namespace SkiResortMod.Systems
                     v.On(Letter.Cmd.L); v.On(Letter.Marks.L); v.On(Letter.Reserved.L); v.On(Letter.Lines.L); v.On(Letter.Spots.L);
                     v.On(Letter.Segs.L); v.On(Letter.Pts.L); v.On(Letter.Cov.L); v.On(Letter.Hal.L); v.On(Letter.Discs.L); v.On(Letter.LiftSegs.L);
                     v.On(Letter.Placed.L); v.On(Letter.Order.L); v.On(Letter.Wins.L);
+                    v.On(Letter.Places.L); v.On(Letter.Glyphs.L); v.On(Letter.Rows.L); v.On(Letter.RowScratch.L);
                     b += v.Bytes;
                 }
                 b += (Canvas.IsCreated ? (long)Canvas.Length * 4 : 0) + (Raw.IsCreated ? Raw.Length : 0) + (Font.IsCreated ? Font.Length : 0) +
@@ -275,6 +280,7 @@ namespace SkiResortMod.Systems
                     Free(Letter.Cmd); Free(Letter.Marks); Free(Letter.Reserved); Free(Letter.Lines); Free(Letter.Spots);
                     Free(Letter.Segs); Free(Letter.Pts); Free(Letter.Cov); Free(Letter.Hal); Free(Letter.Discs); Free(Letter.LiftSegs);
                     Free(Letter.Placed); Free(Letter.Order); Free(Letter.Wins);
+                    Free(Letter.Places); Free(Letter.Glyphs); Free(Letter.Rows); Free(Letter.RowScratch);
                     Letter = default;
                     LetterAllocated = false;
                 }
@@ -323,9 +329,10 @@ namespace SkiResortMod.Systems
         /// <summary>r10 (slot 4: private bytes +18 MB at the first export, +24 MB between two later exports): the Unity reserved native
         /// memory and the Mono heap at the trigger, for the [cost] line's "process" part.</summary>
         private long m_XReserved0, m_XMonoHeap0;
-        /// <summary>Exports saved in this process. The first may grow the Unity reserve once (slot 4: +16 MB). A later export that grows it
-        /// by more than ExportReserveGrowthMb logs a warning (slot 4: +0 MB on exports 2-8).</summary>
-        private static int s_XSaved;
+        /// <summary>Exports saved in this process. The first may grow the Unity reserve once (slot 4: +16 MB). T353c (R12-SETTINGS-EXPORT-DIAG
+        /// item 2): a later export that grows it by more than ExportReserveGrowthMb warns only when the export before it grew it too
+        /// (PosterRules.ReserveStreak): a scheme, unit or season change re-reserves once (slot 6: +32 MB, then +0).</summary>
+        private static int s_XSaved, s_XGrowStreak;
         internal const int ExportReserveGrowthMb = 8;
 
         internal bool ExportBusyNow => m_XStep != XStep.Idle;
@@ -712,6 +719,7 @@ namespace SkiResortMod.Systems
                 Text = LI<int>(), Str = LI<int>(), Out = LI<int>(),
                 Cmd = LF(), Marks = LF(), Reserved = LF(), Lines = LF(), Spots = LF(),
                 Segs = LF(), Pts = LF(), Cov = LF(), Hal = LF(), Discs = LF(), LiftSegs = LF(), Placed = LF(), Order = LF(), Wins = LF(),
+                Places = LF(), Glyphs = LF(), Rows = LF(), RowScratch = LF(),
             };
             x.LetterAllocated = true;
             foreach (string s in strings)
@@ -725,6 +733,8 @@ namespace SkiResortMod.Systems
             foreach (float v in reserved) x.Letter.Reserved.Add(v);
             foreach (float v in x.Lines) x.Letter.Lines.Add(v);
             foreach (float v in spots) x.Letter.Spots.Add(v);
+            foreach (float v in x.Places) x.Letter.Places.Add(v);   // T353c
+            Pictos.Table(ref x.Letter.Glyphs);
             for (int i = 0; i < m_XInput.Trails.Count; i++)
             {
                 float4 m = i < o.Marks.Count ? o.Marks[i] : float4.zero;
@@ -839,9 +849,10 @@ namespace SkiResortMod.Systems
             s_XSaved++;
             Mod.Log.Info(CostLine(x, names, reserved, monoHeap));
             double grewMb = (reserved - m_XReserved0) / 1048576.0;
-            if (s_XSaved > 1 && grewMb > ExportReserveGrowthMb)
+            s_XGrowStreak = PosterRules.ReserveStreak(s_XSaved, grewMb, s_XGrowStreak, ExportReserveGrowthMb);
+            if (PosterRules.ReserveWarn(s_XGrowStreak))
                 Mod.Log.Warn(FormattableString.Invariant(
-                    $"{Tag} [export] Unity reserved memory grew by {grewMb:F0} MB over export {s_XSaved} of this game (only the first export may reserve; limit {ExportReserveGrowthMb} MB). Native buffers left: {x.Held}"));
+                    $"{Tag} [export] Unity reserved memory grew by {grewMb:F0} MB over export {s_XSaved} of this game, {s_XGrowStreak} exports in a row (only the first export may reserve, and one after a change; limit {ExportReserveGrowthMb} MB). Native buffers left: {x.Held}"));
         }
 
         /// <summary>r10: the mode of the thread path: "threads (n, Burst yes)" only when every job type this export ran (the probe, the

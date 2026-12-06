@@ -2474,7 +2474,7 @@ function run(srcDir) {
     const sbsFits = sbsBad.length === 0 && sbsOn > 0;
     eq("T-r10.3 side by side: the taller column plus the header fits the panel cap at every screen and text scale (with a note) " + JSON.stringify(sbsBad), [sbsFits, TM.MAP_COL_STAT_COLS, TM.mapColStatRows()], [true, 2, 4]);
     eq("T-r10.4 TrailMap.tsx: two columns in one stack, the facts column keeps the Save as picture block, the note renders only with text, no fitText clip on the button",
-      [mapTsx.includes("sbs && styles.mapStackSbs"), mapTsx.includes("styles.mapExportBlock") && mapTsx.includes("mapSbsPlace(tscale, lay)"), mapTsx.includes("{note !== \"\" && <div className={styles.mapExportNote}>"),
+      [mapTsx.includes("sbs && styles.mapStackSbs"), mapTsx.includes("styles.mapExportBlock") && mapTsx.includes("mapSbsPlace(tscale, lay)"), mapTsx.includes("if (!can || !exportNoteVisible(note, oldKey === key ? EXPORT_NOTE_MS : 0)) return null;"),
         !/styles.mapExportButton, styles.fitText/.test(mapTsx), mapTsx.includes("mapSideBySide(viewRem, tscale")], [true, true, true, true, true]);
     // r11 map-fit (slot 5 G3): both columns start at the top; the two movable blocks go where the columns end up closest in height, so neither shows a band
     {
@@ -2557,6 +2557,61 @@ function run(srcDir) {
     eq("T-slot3.9 TodayCard: the events section shows the dash with no ledger row and 'Nothing unusual' only with one; Lifts and Last ride read the lift rows",
       [/\{!a && <div className=\{styles\.todayEvent\}>/.test(todayTsx), /\{!!a && events\.rows\.length === 0/.test(todayTsx), todayTsx.includes("todayNewSnowCm(a, report)"),
         /todayLifts\(/.test(todayTsx) && /todayLastRide\(/.test(todayTsx)], [true, true, true, true]);
+  }
+
+  // T353c: the place pictograms. PICTO-twin: the glyph table in C# (PosterPictos.cs) and TS (trailMapRules.ts) is the same numbers between
+  // the PICTO-SHAPES markers, with the same colors and shares; the rows, the merge order, the badge placement, the slot 6 note timer.
+  {
+    const csP = fs.readFileSync(path.join(csDir, "Systems", "PosterPictos.cs"), "utf8");
+    const tsP = fs.readFileSync(path.join(srcDir, "hub", "trailMapRules.ts"), "utf8");
+    const nums = (src) => {
+      const a = src.indexOf("PICTO-SHAPES-BEGIN"), b = src.indexOf("PICTO-SHAPES-END");
+      if (a < 0 || b < 0) return [];
+      return src.slice(src.indexOf("\n", a) + 1, b).split("\n").filter((l) => !/^\s*\/\//.test(l)).join(" ")
+        .split(",").map((x) => x.trim().replace(/f$/, "")).filter((x) => x !== "").map(Number);
+    };
+    const cn = nums(csP), tn = nums(tsP);
+    const same = cn.length > 100 && cn.length === tn.length && cn.every((v, i) => Math.abs(v - tn[i]) < 1e-6);
+    eq("T-picto.1 PICTO-twin: the C# and TS glyph tables hold the same numbers (" + cn.length + " vs " + tn.length + "), 11 glyphs, each ends with 0",
+      [same, TM.pictoStarts().length, TM.PICTO_SHAPES[TM.PICTO_SHAPES.length - 1]], [true, 11, 0]);
+    const csNum = (name) => { const m = csP.match(new RegExp("\\b" + name + "\\s*=\\s*([0-9.]+)f?")); return m ? Number(m[1]) : NaN; };
+    eq("T-picto.2 PICTO-twin: the shares and the caps match C# Pictos",
+      [csNum("GapShare"), csNum("CornerShare"), csNum("GlyphShare"), csNum("KeylineShare"), csNum("OffsetShare"), csNum("RingShare"), csNum("LeaderShare"), csNum("RowMax"), csNum("PanelRows"), csNum("PanelLots"), csNum("PlanRows"), csNum("PlanLots")],
+      [TM.PICTO_GAP_SHARE, TM.PICTO_CORNER_SHARE, TM.PICTO_GLYPH_SHARE, TM.PICTO_KEYLINE_SHARE, TM.PICTO_OFFSET_SHARE, TM.PICTO_RING_SHARE, TM.PICTO_LEADER_SHARE, TM.PICTO_ROW_MAX, TM.PICTO_PANEL_ROWS, TM.PICTO_PANEL_LOTS, TM.PICTO_PLAN_ROWS, TM.PICTO_PLAN_LOTS]);
+    const rgb = (src, name) => { const m = src.match(new RegExp(name + "\\s*=\\s*new float3\\((\\d+),\\s*(\\d+),\\s*(\\d+)")); return m ? `rgb(${m[1]},${m[2]},${m[3]})` : "?"; };
+    eq("T-picto.3 PICTO-twin: the badge colors match C# (ink, first aid green, parking and medical blue); first aid is never red",
+      [rgb(csP, "Ink"), rgb(csP, "Aid"), rgb(csP, "Blue"), TM.pictoBg(TM.PICTO.FirstAid), TM.pictoBg(TM.PICTO.Parking), TM.pictoBg(TM.PICTO.Food)],
+      [TM.PICTO_BG[0], TM.PICTO_BG[1], TM.PICTO_BG[2], 1, 2, 0]);
+    eq("T-picto.4 pictoIds: building facts in bit order, at most 5; a lot is one P badge, a paid lot P$",
+      [TM.pictoIds(1 | 2 | 128), TM.pictoIds(511).length, TM.pictoIds(512), TM.pictoIds(512 | 1024), TM.pictoIds(0)],
+      [[0, 1, 7], 5, [TM.PICTO.Parking], [TM.PICTO.PaidParking], []]);
+    const row = (x, y, facts) => ({ x, y, facts, spaces: 0, members: 1, kind: 0, rank: 0 });
+    const many = Array.from({ length: 14 }, (_, i) => row(40 + (i % 7) * 140, 200 + Math.floor(i / 7) * 400, 2));
+    const pl = TM.planBadges(many, [], []);
+    const over = (a, b) => Math.abs(a.x - b.x) * 2 < a.w + b.w && Math.abs(a.y - b.y) * 2 < a.h + b.h;
+    eq("T-picto.5 planBadges: at most PICTO_PLAN_ROWS building rows, no two rows overlap, every row inside the map",
+      [pl.length, pl.some((a, i) => pl.some((b, j) => i < j && over(a, b))), pl.every((b) => b.x - b.w / 2 >= 0 && b.y - b.h / 2 >= 0 && b.x + b.w / 2 <= 1000 && b.y + b.h / 2 <= 1000)],
+      [TM.PICTO_PLAN_ROWS, false, true]);
+    const line = [0, 500, 1000, 500];
+    const nl = TM.planBadges([row(500, 520, 2)], [{ x: 440, y: 400, w: 120, h: 60 }], [line]);
+    eq("T-picto.6 planBadges: a row keeps off a name box and off a drawn line (it moves around its place or drops)",
+      [nl.every((b) => !TM.lineHitsRect(line, { x: b.x - b.w / 2, y: b.y - b.h / 2, w: b.w, h: b.h }) && !(b.x + b.w / 2 > 440 && b.x - b.w / 2 < 560 && b.y + b.h / 2 > 400 && b.y - b.h / 2 < 460))],
+      [true]);
+    eq("T-picto.7 pictoShown: the legend names only the glyphs on the picture, in id order",
+      [TM.pictoShown([{ ids: [7, 1] }, { ids: [9] }, { ids: [1] }])], [[1, 7, 9]]);
+    eq("T-picto.8 slot 6: a saved or failed note shows for EXPORT_NOTE_MS (10 s), Saving stays, no note never",
+      [TM.EXPORT_NOTE_MS, TM.exportNoteVisible("saved", 9999), TM.exportNoteVisible("saved", 10000), TM.exportNoteVisible("fail", 20000), TM.exportNoteVisible("saving", 60000), TM.exportNoteVisible("", 0)],
+      [10000, true, false, false, true, false]);
+    const mapT = fs.readFileSync(path.join(srcDir, "hub", "TrailMap.tsx"), "utf8");
+    eq("T-picto.9 TrailMap.tsx: the note is a plate (ExportNote in the picture frame, noteOn false: the stack never grows), the panel and Plan draw badge rows, the legend names the shown glyphs",
+      [mapT.includes("const noteOn = false;"), /<ExportNote t=\{t\}/.test(mapT), mapT.includes("panoLabels(panoLines,") && mapT.includes("panoPlaces)"), mapT.includes("planBadges(planPlaces, boxes, lines)"), mapT.includes("pictoShown(panoView ? panoBadges : planBadgeRows)")],
+      [true, true, true, true, true]);
+    const s = TM.PICTO_PLAN_U, csPaint = fs.readFileSync(path.join(csDir, "Systems", "PosterPaint.cs"), "utf8");
+    eq("T-picto.10 badgeLeader: a near row gets no leader, a far row does, and a near row with a line between it and its place does (C# LineBetween twin)",
+      [TM.badgeLeader(500, 500, 500, 500 - s * 1.1, s, s, s) === null, TM.badgeLeader(500, 500, 500, 500 - s * 2.5, s, s, s) !== null,
+        TM.badgeLeader(500, 500, 500, 500 - s * 1.1, s, s, s, [[0, 500 - s * 0.3, 1000, 500 - s * 0.3]]) !== null,
+        /\|\| LineBetween\(a, e\)/.test(csPaint)],
+      [true, true, true, true]);
   }
 
   const hr = require("./test-history-rules").run(srcDir);
