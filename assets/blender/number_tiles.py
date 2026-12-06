@@ -66,6 +66,20 @@ CLASSES = {
     "T3": dict(plate=(0.56, 0.26), win_u=0.1200, win_w=0.300, win_h=0.248, cap_max=0.197,
                field=0.851, ink=0.039, metal=0.349, smooth=0.555, src="tram_tower.plate_layout tram"),
 }
+# T355 A2: GLYPH classes. No Blank, no field: each digit is its own flat glyph mesh (Bfont outline triangles) in one ink, so it
+# reads on any face behind it. T4 = the European disc digits (TrailSignRules.Derived.cs DiscWindow (0, 2.0, 0.057), T4CellM 0.09):
+# the shipped SkiTrailSignDisc (trail_signs.py "disc_face") prints the CLASS COLOR on its face (r 0.17 = DISC_R - DISC_RIM) inside a
+# 30 mm white rim, so the digits are white sheeting (the T1-T3 field, sRGB 0.851): one ink that reads on green, blue, red and black
+# (Route orange is the weak row: see the A2 report). Window 3 x 0.09 = 0.27 x 0.13: its corners stay 13 mm inside the colored face.
+# glyph_y: the glyph plane sits 3 mm BEHIND the tile origin (Blender +Y), 1 mm off the disc face
+# (the code puts the origin 4 mm in front of the face, the tower-tile depth). res / offset: a coarse Bfont outline (resolution_u 4)
+# with a 0.02 em offset (a slightly heavier stroke that holds at distance) keeps every glyph under tri_cap.
+GLYPH_CLASSES = {
+    "T4": dict(win_w=0.270, win_h=0.130, cap_max=0.115, ink=0.851, metal=0.0, smooth=0.555, res=4, offset=0.02, tri_cap=80,
+               glyph_y=0.003, face_r=0.17, src="trail_signs.py SkiTrailSignDisc (class-color face r 0.17, white rim)"),
+}
+GLYPH_ATLAS = 512                                       # the texture floor; one ink color, so any UV reads the same
+
 # The towers that each class numbers (prefab names). The TowerNumberPlates table of the code mod holds their measured plate
 # rows.
 CLASS_TOWERS = {
@@ -151,11 +165,57 @@ def font_metrics():
     return _FONT
 
 
+def _glyph_tris(body, res, offset):
+    """Bfont triangles of `body` at a coarse outline (resolution_u `res`, outline offset `offset` em), LEFT, size 1, baseline 0;
+    doubles merged so the outline keeps one vertex per corner."""
+    cu = bpy.data.curves.new("NumGlyphText", type="FONT")
+    cu.body = body
+    cu.size = 1.0
+    cu.align_x = "LEFT"
+    cu.resolution_u = res
+    cu.offset = offset
+    ob = bpy.data.objects.new("NumGlyphText", cu)
+    bpy.context.scene.collection.objects.link(ob)
+    try:
+        dg = bpy.context.evaluated_depsgraph_get()
+        me = bpy.data.meshes.new_from_object(ob.evaluated_get(dg))
+        bm = bmesh.new()
+        bm.from_mesh(me)
+        bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-6)
+        bmesh.ops.triangulate(bm, faces=bm.faces[:])
+        tris = [tuple((v.co.x, v.co.y) for v in f.verts) for f in bm.faces]
+        bm.free()
+        bpy.data.meshes.remove(me)
+    finally:
+        bpy.data.objects.remove(ob, do_unlink=True)
+        bpy.data.curves.remove(cu)
+    return tris
+
+
+_GLYPH = {}
+
+
+def glyph_metrics(cls):
+    """font_metrics() for a glyph class (its own outline resolution and offset)."""
+    if cls in _GLYPH:
+        return _GLYPH[cls]
+    g = GLYPH_CLASSES[cls]
+    tr = lambda b: _glyph_tris(b, g["res"], g["offset"])
+    one = np.array([p for t in tr("0") for p in t])
+    two = np.array([p for t in tr("00") for p in t])
+    allp = np.array([p for t in tr("0123456789") for p in t])
+    m = dict(adv=float(two[:, 0].max() - one[:, 0].max()), y0=float(allp[:, 1].min()), y1=float(allp[:, 1].max()),
+             tris={d: tr(str(d)) for d in range(10)})
+    m["max_ink"] = max(float(np.ptp(np.array([p for t in m["tris"][d] for p in t])[:, 0])) for d in range(10))
+    _GLYPH[cls] = m
+    return m
+
+
 def layout(cls, condense=CONDENSE):
     """Cell width (window / 3), digit cap (m) and scale for one class. The cap is the largest at which three tabular digits
     fit the window at the font's own advance (so 200 fits). It is never above the baked cap rule."""
-    c = CLASSES[cls]
-    f = font_metrics()
+    c = CLASSES.get(cls) or GLYPH_CLASSES[cls]
+    f = font_metrics() if cls in CLASSES else glyph_metrics(cls)
     cell_w = c["win_w"] / MAX_DIGITS
     digit_h_em = f["y1"] - f["y0"]
     cap = min(cell_w / (f["adv"] / digit_h_em * condense), c["cap_max"])
@@ -188,7 +248,7 @@ def _cov(tris, w, h, x0_m, y0_m, ppm):
 
 def digit_tris_m(cls, d, condense=CONDENSE):
     """Digit d's triangles in meters, centered in its cell: x by the tabular advance box, y by the digits' common band."""
-    f = font_metrics()
+    f = font_metrics() if cls in CLASSES else glyph_metrics(cls)
     L = layout(cls, condense)
     s = L["em"]
     cx, cy = f["adv"] / 2.0, (f["y0"] + f["y1"]) / 2.0
@@ -574,6 +634,175 @@ def verify_export(out_dir):
     return out
 
 
+# -- glyph classes (T355 A2: T4) -----------------------------------------------------------------------------------------
+def glyph_name(cls, d):
+    return tile_name(cls, d)
+
+
+def build_glyph(cls, d, name=None):
+    """Digit d of a glyph class as a flat mesh in Blender's XZ plane facing -Y, at y = glyph_y, centered in its cell like the
+    tiles (x by the tabular advance box, z by the digits' common band), so the code's cell pitch centers every number. UVs:
+    planar over the one-color atlas (u along +X = the reading direction, v up: never mirrored)."""
+    g = GLYPH_CLASSES[cls]
+    name = name or glyph_name(cls, d)
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.new("UVMap")
+    span = 0.25                                    # meters per UV unit (any value inside the atlas: the atlas is one color)
+    for t in digit_tris_m(cls, d):
+        vs = [bm.verts.new((float(p[0]), g["glyph_y"], float(p[1]))) for p in t]
+        try:
+            f = bm.faces.new(vs)
+        except ValueError:
+            continue
+        f.normal_update()
+        if f.normal.y > 0:
+            f.normal_flip()
+        for lp in f.loops:
+            lp[uv].uv = (0.5 + lp.vert.co.x / span, 0.5 + lp.vert.co.z / span)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-6)
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    ob = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(ob)
+    bad = [p.index for p in me.polygons if p.normal.y > -0.999]
+    if bad:
+        raise RuntimeError(f"{name}: {len(bad)} faces not facing -Y")
+    n = len(me.polygons)
+    if n > g["tri_cap"]:
+        raise RuntimeError(f"{name}: {n} tris > cap {g['tri_cap']}")
+    return ob
+
+
+def glyph_maps(cls):
+    """One-color atlas: the ink (white for T4) everywhere (BaseColor sRGB, rows bottom-up), MaskMap metal / smoothness, flat Normal, ControlMask 0
+    (fixed color, never recolored: the tiles carry no color rows)."""
+    g = GLYPH_CLASSES[cls]
+    A_ = GLYPH_ATLAS
+    base = np.ones((A_, A_, 4), np.float32)
+    base[..., 0:3] = g["ink"]
+    msk = np.zeros((A_, A_, 4), np.float32)
+    msk[..., 0], msk[..., 3] = g["metal"], g["smooth"]
+    nrm = np.zeros((A_, A_, 4), np.float32)
+    nrm[..., 0], nrm[..., 1], nrm[..., 2], nrm[..., 3] = 0.5, 0.5, 1.0, 1.0
+    ctl = np.zeros((A_, A_, 4), np.float32)
+    return {"BaseColor": base, "MaskMap": msk, "Normal": nrm, "ControlMask": ctl}
+
+
+def export_glyphs(out_dir, classes=("T4",)):
+    """One import folder per generation letter (A holds T1-T3, so the T4 glyphs go to B). N0 owns the atlas (4 PNG), N1..N9 share
+    it (settings.json sharedAssets: import the whole folder in ONE action). LOD0 only. The digit window and the cell pitch are the
+    code's (TrailSignRules.Derived.cs DiscWindow / T4CellM); no Blank (Digits(..., blank: false))."""
+    os.makedirs(out_dir, exist_ok=True)
+    letter = os.path.basename(os.path.normpath(out_dir))
+    if not (len(letter) == 1 and letter.isupper()):
+        raise SystemExit(f"--out must end in a generation letter folder, got {letter!r}")
+    rows = []
+    for cls in classes:
+        g = GLYPH_CLASSES[cls]
+        L = layout(cls)
+        owner = glyph_name(cls, 0) + letter
+        for d in range(10):
+            name = glyph_name(cls, d) + letter
+            cs2_asset.validate_asset_name(name)
+            folder = os.path.join(out_dir, name)
+            os.makedirs(folder, exist_ok=True)
+            ob = build_glyph(cls, d, name)
+            cs2_asset.export_fbx(ob, os.path.join(folder, name + ".fbx"))
+            if d == 0:
+                for m, arr in glyph_maps(cls).items():
+                    cs2_asset._write_png(os.path.join(folder, f"{name}_{m}.png"), f"{name}_{m}", np.flipud(arr), GLYPH_ATLAS,
+                                         is_data=True)
+                cs2_asset.write_settings(folder, name)
+            else:
+                cs2_asset.write_settings(folder, name, shared_from=f"../{owner}/{owner}")
+            co = np.array([v.co[:] for v in ob.data.vertices])
+            rows.append({"name": name, "prefab": glyph_name(cls, d), "class": cls, "glyph": d, "tris": len(ob.data.polygons),
+                         "ink_w": round(float(np.ptp(co[:, 0])), 4), "ink_h": round(float(np.ptp(co[:, 2])), 4),
+                         "plane_z_game": round(-g["glyph_y"], 4), "shares": None if d == 0 else owner})
+            bpy.data.objects.remove(ob, do_unlink=True)
+    with open(manifest_path(out_dir), "w", encoding="utf-8") as fh:
+        json.dump({"glyphs": rows, "classes": {k: {**GLYPH_CLASSES[k], **{kk: round(vv, 4) for kk, vv in layout(k).items()}}
+                                               for k in classes},
+                   "condense": CONDENSE, "note": "T355 A2 glyph tiles: one flat ink mesh per digit, no Blank, no alpha"},
+                  fh, indent=1)
+    return rows
+
+
+def verify_glyphs(out_dir):
+    """Round trip: every glyph FBX faces +Z in the PREFAB frame with its UV u along -X (the reading direction), its ink inside the
+    cell and the window, under the tri cap; every 3-digit number's corners inside the disc's colored face."""
+    from mathutils import Vector
+    with open(manifest_path(out_dir), encoding="utf-8") as fh:
+        man = json.load(fh)
+    for row in man["glyphs"]:
+        g = GLYPH_CLASSES[row["class"]]
+        L = layout(row["class"])
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        bpy.ops.import_scene.fbx(filepath=os.path.join(out_dir, row["name"], row["name"] + ".fbx"), axis_forward="Y",
+                                 axis_up="Z", global_scale=1.0)
+        ob = [o for o in bpy.context.scene.objects if o.type == "MESH"][0]
+        me = ob.data
+        uvl = me.uv_layers.active.data
+        gv = lambda v: Vector((-v.x, v.y, v.z))
+        for p in me.polygons:
+            n = gv((ob.matrix_world.to_3x3() @ p.normal).normalized())
+            if n.z < 0.999:
+                raise RuntimeError(f"{row['name']}: a face normal {tuple(n)} is not +Z")
+        p = max(me.polygons, key=lambda q: q.area)
+        vs = [ob.matrix_world @ me.vertices[i].co for i in p.vertices]
+        t = [Vector(uvl[li].uv) for li in p.loop_indices]
+        e1, e2, d1, d2 = vs[1] - vs[0], vs[2] - vs[0], t[1] - t[0], t[2] - t[0]
+        T = gv(((e1 * d2.y - e2 * d1.y) / (d1.x * d2.y - d2.x * d1.y)).normalized())
+        allv = [gv(ob.matrix_world @ v.co) / 100.0 for v in me.vertices]
+        xs, ys, zs = [v.x for v in allv], [v.y for v in allv], [v.z for v in allv]
+        if T.x > -0.999:
+            raise RuntimeError(f"{row['name']}: text axis {tuple(T)} is not -X")
+        if max(abs(min(xs)), abs(max(xs))) > L["cell_w"] / 2 or max(abs(min(ys)), abs(max(ys))) > g["win_h"] / 2:
+            raise RuntimeError(f"{row['name']}: ink runs out of its cell")
+        if abs(max(zs) + g["glyph_y"]) > 1e-4 or len(me.polygons) > g["tri_cap"]:
+            raise RuntimeError(f"{row['name']}: plane z {max(zs):.4f} or {len(me.polygons)} tris off contract")
+    for cls in {r["class"] for r in man["glyphs"]}:
+        g, L = GLYPH_CLASSES[cls], layout(cls)
+        corner = math.hypot(1.5 * L["cell_w"], g["win_h"] / 2)
+        if corner > g["face_r"] - 0.01:
+            raise RuntimeError(f"{cls}: window corner {corner:.3f} m runs past the colored face (r {g['face_r']})")
+    print(f"[number_tiles] VERIFY GLYPHS PASS: {len(man['glyphs'])} FBX (+Z, text along -X, in cell, under cap)")
+
+
+def preview_glyphs(out_dir, cls="T4", nums=(7, 12, 128, 888)):
+    """Design sheet: each number composed in its window over the class-color disc face (white rim), 1,600 px/m."""
+    os.makedirs(out_dir, exist_ok=True)
+    g, L = GLYPH_CLASSES[cls], layout(cls)
+    P = 1600.0
+    R = 0.20
+    size = int(2 * R * P)
+    gap = 30
+    sheet = np.full((size + 2 * gap, len(nums) * (size + gap) + gap, 3), 0.30, np.float32)
+    rims = [(0.0, 0.55, 0.25), (0.0, 0.35, 0.80), (0.85, 0.08, 0.10), (0.06, 0.06, 0.07), (1.0, 0.55, 0.0)]
+    for i, n in enumerate(nums):
+        xs = (np.arange(size) + 0.5) / P - R
+        X, Z = np.meshgrid(xs, xs)
+        rho = np.hypot(X, Z)
+        img = np.full((size, size, 3), 0.30, np.float32)
+        img[rho <= R] = 0.86                                   # the white rim
+        img[rho <= g["face_r"]] = rims[i % len(rims)]          # the class-color face
+        s = str(n)
+        k = len(s)
+        tris = []
+        for j, ch in enumerate(s):
+            u = (j - (k - 1) / 2.0) * L["cell_w"]
+            tris += [tuple(np.array((p[0] + u, p[1])) for p in t) for t in digit_tris_m(cls, int(ch))]
+        cov = _cov(tris, size, size, -R, -R, P)
+        img = img * (1 - cov[..., None]) + g["ink"] * cov[..., None]
+        x0 = gap + i * (size + gap)
+        sheet[gap:gap + size, x0:x0 + size] = img
+    path = os.path.join(out_dir, f"numtiles_{cls}_sheet.png")
+    _save_rgb(path, sheet)
+    print(f"[number_tiles] {cls} glyph sheet -> {path} (cell {L['cell_w']:.3f} m, cap {L['cap']:.3f} m)")
+    return path
+
+
 def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     ap = argparse.ArgumentParser(prog="number_tiles.py")
@@ -584,7 +813,20 @@ def main():
     ap.add_argument("--import-root", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "import"))
     ap.add_argument("--export", action="store_true")
     ap.add_argument("--out", metavar="DIR")
+    ap.add_argument("--glyphs", action="store_true", help="T355 A2: the glyph classes (T4) only, with --export --out <letter "
+                                                         "folder> and / or --preview; T1-T3 untouched")
     a = ap.parse_args(argv)
+    if a.glyphs:
+        if a.preview:
+            bpy.ops.wm.read_factory_settings(use_empty=True)
+            preview_glyphs(a.preview)
+        if a.export:
+            if not a.out:
+                raise SystemExit("--export needs --out <letter folder>")
+            bpy.ops.wm.read_factory_settings(use_empty=True)
+            export_glyphs(a.out)
+            verify_glyphs(a.out)
+        return
     if a.measure_plates:
         only = None
         if a.towers:

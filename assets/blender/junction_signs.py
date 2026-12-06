@@ -37,7 +37,20 @@ THE SET (Blender meters: x lateral, z up, readable side -Y = prefab +Z. Game fra
         under a shallow visor. Open lights the green lens, Closed the red one (_Emissive map, purpose 34 at surgery).
     SkiTrailMapBoard (optional)   A 2.2 x 1.4 m roofed board on two log posts; the face is a PLACEHOLDER painted map.
 
-WHAT IS NOT HERE: no text in any mesh or texture. Without Write Everywhere a blade is the stub (arrow + symbol on a colored
+THE A2 SET (T355 art round A2, generation C; the B meshes above are unchanged). --a2-shots renders the A2ArtC_* scenes.
+    Blade color row 2 "Lodge" (LODGE_ROW, cedar): a lodge row uses the Trail object prefab with Variation 2 (dark WE ink).
+    SkiSignPlateLodgeC   0.28 plate, charcoal fork and knife (sd_food) on white, the plate family's band.
+    SkiSignPlateDiscC   0.28 plate, a 0.21 m disc in the class color (ControlMask G, EU rows Green / Blue / Red / Black / Route).
+    SkiSignSashClosed16C / 20C   A 10 mm safety-orange band, lower-left to upper-right corner of the blade core (one sash for L,
+        R and C), black keylines and CLOSED along it. Origin = the blade's origin + SashZ 0.02 m: the band runs from the blade
+        face to 2.5 mm in front of the plates.
+    SkiSignAnchorDirectionC   Placeable anchor (T355e): one log post behind the blade plane and a 2.0 m log arm at the beam
+        height, eye bolts at +-0.30: the gantry's hang row, so the gantry rows hang from it unchanged.
+    SkiSignAnchorBoardC   Placeable anchor: the lift board frame and roof with a blank charcoal face and a thin keyline.
+    SkiTrailheadSign WE layout: its name strip (TrailheadName, centered, BladeGroup), written with the junction layouts.
+
+WHAT IS NOT HERE: no names in any mesh or texture (the only printed word is the A2 sash's CLOSED, owner call 12).
+Without Write Everywhere a blade is the stub (arrow + symbol on a colored
 blade) and the base shows SkiLiftBoardPlain; with WE the layouts in --we draw the names and rows.
 
 Deterministic: explicit vertices, packed UVs, numpy maps from a fixed seed. No top-level side effects.
@@ -127,7 +140,26 @@ MAPB = dict(W=2.20, H=1.40, ZC=1.95, T=0.030, POST_DX=0.85, POST_R=0.10, FRAME=0
 ROOF = dict(rise=0.20, slope=26.0, half=0.32, over=0.12, t=0.03, ridge=0.10)
 LAMP = dict(hx=0.145, hz=0.075, d=0.06, lens_dx=0.072, lens_r=0.055, rim=0.006, visor_r=0.064, visor_d=0.016, visor_n=4)
 
-CAPS = {"gantry": 200, "blade": 60, "plate": 16, "board": 200, "lamp": 60, "mapboard": 200}
+CAPS = {"gantry": 200, "blade": 60, "plate": 16, "board": 200, "lamp": 60, "mapboard": 200, "sash": 16, "anchor_dir": 200}
+
+# ---- T355 art round A2 (generation C: the B meshes above stay byte for byte) ----------------------------------------------
+A2_LETTER = "C"
+# The lodge row (T355b RowKind.Lodge = color row 2 of every blade mesh; a lodge row uses the Trail object prefab and its dark WE ink).
+# Cedar, a wood brown one step lighter than the log stain (TIMBER): the blade reads as wood against the logs, and the dark
+# Trail ink 1C1D20 keeps about 5:1 contrast on it (the light Lift ink would not).
+LODGE_ROW = ("Lodge", (0.722, 0.549, 0.361))     # sRGB (184, 140, 92)
+COLOR_ROWS = BLADE_ROWS + (LODGE_ROW,)            # ColorProperties rows of the blade meshes; blade_objects() keeps Lift / Trail
+DISC_PLATE_R = 0.105                              # SkiSignPlateDisc: the class disc on white (0.28 plate, 8 mm band, 27 mm white)
+# Closed sash: a 10 mm band of safety orange from the blade's lower-left to its upper-right corner of the core (inside the rim,
+# inside the pointed ends so one sash fits L / R / C), with CLOSED along it. The code stands it at the blade's origin + SashZ
+# (0.02 m) along +Z: in the sash's own frame the blade's front face is Blender y = SashZ - BLADE_T / 2 = +0.0075. The band runs
+# from that face to 2.5 mm proud of it: in front of the plates (6 mm) and the WE name (4 mm), so it covers both.
+SASH_Z = 0.02
+SASH = dict(band=0.090, inset=0.010, front=-0.0025, cap=0.052, key=0.005)
+# Direction anchor (placeable, T355e): one log post BEHIND the blade plane and a log arm at the gantry beam height, two eye
+# bolts at +-HOOK_DX: the gantry's hang row (HOOK_Z, blades facing +Z) on one post, so the gantry rows (16 blades, up to five)
+# hang from it unchanged. A blank frame without the mod (the arm and bolts read as a finished sign frame).
+ANCHOR_DIR = dict(post_y=LOG_R + BLADE_T / 2.0 + 0.025, arm_half=1.0, top=BEAM_Z + 0.14)
 
 ASSETS = {
     "SkiSignGantry18": dict(kind="gantry", clear=1.8, rows=1),
@@ -148,8 +180,18 @@ ASSETS.update({
     "SkiLiftBoardLampClosed": dict(kind="lamp", lit="red"),
     "SkiTrailMapBoard": dict(kind="mapboard", **MAPB),
 })
+ASSETS.update({
+    "SkiSignPlateLodge": dict(kind="plate", W=PLATE_H, symbol="food", letter=A2_LETTER),
+    "SkiSignPlateDisc": dict(kind="plate", W=PLATE_H, symbol="disc", letter=A2_LETTER),
+    "SkiSignSashClosed16": dict(kind="sash", W=BLADE_W["16"], letter=A2_LETTER),
+    "SkiSignSashClosed20": dict(kind="sash", W=BLADE_W["20"], letter=A2_LETTER),
+    "SkiSignAnchorDirection": dict(kind="anchor_dir", letter=A2_LETTER),
+    "SkiSignAnchorBoard": dict(kind="board", face="blank", letter=A2_LETTER, **BOARD),
+})
+A2_JUNCTION = [p for p, s in ASSETS.items() if s.get("letter") == A2_LETTER]
 VARIANTS = {}
-ROWS = {p: BLADE_ROWS for p, s in ASSETS.items() if s["kind"] == "blade"}
+ROWS = {p: COLOR_ROWS for p, s in ASSETS.items() if s["kind"] == "blade"}
+ROWS["SkiSignPlateDisc"] = TS.EU_ROWS
 
 
 def blade_objects():
@@ -180,7 +222,7 @@ def spec_of(prefab):
 
 
 def mesh_name(prefab):
-    return prefab + LETTER
+    return prefab + spec_of(prefab).get("letter", LETTER)
 
 
 def game(p):
@@ -462,8 +504,68 @@ def build_lamp(spec):
     return B
 
 
+def sash_band(W):
+    """The sash parallelogram (x, z), CCW from the front, and its angle: vertical ends at +-xc, lower-left to upper-right corner
+    of the blade core. Returns (pts, angle rad, vertical band height)."""
+    xc = W / 2.0 - TIP - SASH["inset"]
+    zc, hz = blade_zc(), BLADE_H / 2.0 - RIM - SASH["inset"]
+    hb = SASH["band"]
+    for _ in range(30):                     # the vertical cut hb of a band of perpendicular width `band` at the slope it makes
+        a = math.atan2(2 * hz - hb, 2 * xc)
+        hb = SASH["band"] / math.cos(a)
+    lo, hi = zc - hz, zc + hz
+    return [(-xc, lo), (xc, hi - hb), (xc, hi), (-xc, lo + hb)], a, hb
+
+
+def build_sash(spec):
+    B = TS.Build()
+    pts, _a, _hb = sash_band(spec["W"])
+    yb = SASH_Z - BLADE_T / 2.0
+    yf = SASH["front"]
+    face = B.isl("face", "sash_face", 600, (0, -1, 0))
+    p = B.part("sash")
+    F = [p.v((x, yf, z)) for x, z in pts]
+    Bk = [p.v((x, yb, z)) for x, z in pts]
+    p.face(F, face, (0, -1, 0))
+    for i in range(4):
+        j = (i + 1) % 4
+        (x0, z0), (x1, z1) = pts[i], pts[j]
+        L = math.hypot(x1 - x0, z1 - z0)
+        out = (round((z1 - z0) / L, 6), 0.0, round(-(x1 - x0) / L, 6))
+        p.face((F[i], F[j], Bk[j], Bk[i]), B.isl(f"edge{i}", "sash_edge", 300, out), out)
+    return B
+
+
+def build_anchor_dir(spec):
+    """One log post behind the blade plane, a log arm at BEAM_Z (eye bolts at +-HOOK_DX under it: the gantry's hang row)."""
+    B = TS.Build()
+    d = ANCHOR_DIR
+    py = d["post_y"]
+    zm = round((-SINK + d["top"]) / 2.0, 3)
+    post = B.part("post")
+    top = B.isl("post_top", "endgrain", 300, (0, 0, 1))
+    top.center, top.radius = (0.0, py), LOG_R
+    TS.cylinder(post, (0, py, 0), (0, 0, 1), LOG_R, -SINK, zm, LOG_N, B.isl("bark_post_lo", "log", 300))
+    TS.cylinder(post, (0, py, 0), (0, 0, 1), LOG_R, zm, d["top"], LOG_N, B.isl("bark_post_hi", "log", 300), cap_top=top)
+    arm = B.part("arm")
+    L = d["arm_half"]
+    ends = []
+    for sgn in (1, -1):
+        e = B.isl(f"end{sgn:+d}", "endgrain", 300, (sgn, 0, 0))
+        e.center = (0.0, BEAM_Z)
+        e.radius = BEAM_R
+        ends.append(e)
+    TS.cylinder(arm, (0, 0, BEAM_Z), (1, 0, 0), BEAM_R, -L, 0.0, LOG_N, B.isl("bark_beam_lo", "log", 300), cap_bot=ends[1])
+    TS.cylinder(arm, (0, 0, BEAM_Z), (1, 0, 0), BEAM_R, 0.0, L, LOG_N, B.isl("bark_beam_hi", "log", 300), cap_top=ends[0])
+    zt = BEAM_Z - BEAM_R * 0.8
+    for k, x in enumerate((-HOOK_DX, HOOK_DX)):
+        boxi(B, B.part(f"eye_{k}"), f"eye{k}", "galv", 300, (x - EYE["hx"], -EYE["hy"], HOOK_Z), (x + EYE["hx"], EYE["hy"], zt),
+             skip=("+z",))
+    return B
+
+
 BUILDERS = {"gantry": build_gantry, "blade": build_blade, "plate": build_plate, "board": build_board,
-            "mapboard": build_board, "lamp": build_lamp}
+            "mapboard": build_board, "lamp": build_lamp, "sash": build_sash, "anchor_dir": build_anchor_dir}
 
 
 def build_asset(prefab):
@@ -491,7 +593,7 @@ def build_asset(prefab):
     bm.free()
     obj.data.update()
     cs2_asset.store_part_table(obj, table)
-    cs2_asset.shade_by_angle(obj, 40.0 if spec["kind"] in ("gantry", "board", "mapboard") else 66.0)
+    cs2_asset.shade_by_angle(obj, 40.0 if spec["kind"] in ("gantry", "board", "mapboard", "anchor_dir") else 66.0)
     return obj, B, g
 
 
@@ -588,7 +690,31 @@ def sd_clock(x, z):
     return np.minimum.reduce([ring, h1, h2])
 
 
+FOOD_DX = 0.040            # fork / knife axes (plate meters); the glyph spans about 0.11 x 0.19 m on the 0.28 plate
+
+
+def sd_food(x, z):
+    """Lodge plate glyph (T353 Food: a fork and a knife), drawn for the 0.28 plate: rounded handles, a fork with three open tines
+    (6 mm gaps, so the fork still reads as a fork at a few meters), a knife with a straight spine and a curved edge."""
+    fx, kx = -FOOD_DX, FOOD_DX
+    fork = np.minimum.reduce([
+        sd_capsule(x, z, (fx, -0.088), (fx, -0.012), 0.0090),
+        sd_poly(x, z, [(fx - 0.0075, -0.014), (fx + 0.0075, -0.014), (fx + 0.018, 0.020), (fx - 0.018, 0.020)]),
+        sd_rrect(x, z, fx, 0.026, 0.018, 0.010, 0.006),
+        sd_capsule(x, z, (fx - 0.014, 0.026), (fx - 0.014, 0.086), 0.0040),
+        sd_capsule(x, z, (fx, 0.026), (fx, 0.086), 0.0040),
+        sd_capsule(x, z, (fx + 0.014, 0.026), (fx + 0.014, 0.086), 0.0040),
+    ])
+    knife = np.minimum(
+        sd_capsule(x, z, (kx, -0.088), (kx, -0.012), 0.0090),
+        sd_poly(x, z, [(kx - 0.0105, -0.016), (kx + 0.0105, -0.016), (kx + 0.014, 0.030), (kx + 0.010, 0.065),
+                       (kx + 0.002, 0.086), (kx - 0.007, 0.092), (kx - 0.0105, 0.090)]))
+    return np.minimum(fork, knife)
+
+
 def sd_symbol(symbol, x, z):
+    if symbol == "food":
+        return sd_food(x, z)
     if symbol == "lift":
         return sd_lift(x / LIFT_S, z / LIFT_S) * LIFT_S
     s = SYM_SCALE
@@ -683,6 +809,11 @@ def paint_blade_face(P, S, Q, k, spec, front):
 def paint_plate_face(P, S, Q, k, spec):
     P.solid(SHEETING)
     sym = spec["symbol"]
+    if sym == "disc":            # EU class disc under ControlMask G (the EuDiscColors rows), white field, charcoal band
+        P.over(TS._cov(np.hypot(S, Q) - DISC_PLATE_R, k), TINT_BASE, ctl=1.0)
+        edge = np.minimum(spec["W"] / 2.0 - np.abs(S), PLATE_H / 2.0 - np.abs(Q))
+        P.over(TS._cov(edge - PLATE_BAND, k), CHARCOAL)
+        return
     ink = (SYMBOL_SRGB[spec["color"]], 0.0, 0.50) if "color" in spec else CHARCOAL
     P.over(TS._cov(sd_symbol(sym, S, Q), k), ink)
     edge = np.minimum(spec["W"] / 2.0 - np.abs(S), PLATE_H / 2.0 - np.abs(Q))
@@ -714,6 +845,11 @@ def lamp_mount(d):
 
 def paint_board_face(P, S, Q, k, d):
     P.solid(CHARCOAL)
+    if d.get("face") == "blank":     # blank board anchor: a finished charcoal face with a thin keyline; WE users write their own text
+        inner_x, inner_z = d["W"] / 2 - d["FRAME"] - 0.035, d["H"] / 2 - d["FRAME"] - 0.035
+        r = np.maximum(np.abs(S) - inner_x, np.abs(Q - d["ZC"]) - inner_z)
+        P.over(TS._cov(np.abs(r) - 0.004, k), SHEETING)
+        return
     L = board_layout(d)
     if d.get("face") == "plain":
         ix, iz, ih = L["plain"]["icon"]
@@ -737,6 +873,18 @@ def paint_board_face(P, S, Q, k, d):
             P.over(TS._cov(sd_hourglass(S - r["icon_x"], Q - r["z"]), k), SHEETING)
         elif r["key"] == "last":
             P.over(TS._cov(sd_clock(S - r["icon_x"], Q - r["z"]), k), SHEETING)
+
+
+def paint_sash_face(P, S, Q, k, spec):
+    """Safety orange band, black keylines along its long edges, CLOSED along the band (Franklin Gothic Demi Cond, the A2 sign face)."""
+    pts, a, hb = sash_band(spec["W"])
+    zc = blade_zc()
+    P.solid(TS.SIGN_ORANGE)
+    perp = -S * math.sin(a) + (Q - zc) * math.cos(a)            # distance from the band's center line
+    half = SASH["band"] / 2.0
+    P.over(1.0 - TS._cov(np.abs(perp) - (half - SASH["key"]), k), TS.INK)
+    xc = pts[1][0]
+    P.over(TS.text_cov(S, Q, "CLOSED", SASH["cap"], 2 * xc * 0.55, 0.0, zc, a, k), TS.INK)
 
 
 def paint_panel_back(P, S, Q, k, d):
@@ -845,6 +993,10 @@ def paint_island(prefab, isl, S, Q, k):
         paint_panel_back(P, S, Q, k, spec)
     elif m == "lamp_face":
         paint_lamp_face(P, S, Q, k, spec)
+    elif m == "sash_face":
+        paint_sash_face(P, S, Q, k, spec)
+    elif m == "sash_edge":
+        P.solid(TS.SIGN_ORANGE)
     else:
         P.solid({"galv": GALV, "charcoal": CHARCOAL, "plastic": PLASTIC}[m])
     return P
@@ -929,7 +1081,7 @@ def contracts(prefab, obj, B):
         fails.append(f"tris {tris} > cap {cap}")
     co = np.array([v.co[:] for v in me.vertices])
     lo, hi = co.min(axis=0), co.max(axis=0)
-    if kind in ("gantry", "board", "mapboard") and abs(lo[2] + SINK) > 1e-5:
+    if kind in ("gantry", "board", "mapboard", "anchor_dir") and abs(lo[2] + SINK) > 1e-5:
         fails.append(f"post foot {lo[2]:.4f} != -SINK")
     if kind == "blade":
         if abs(hi[2]) > 1e-5:
@@ -951,6 +1103,21 @@ def contracts(prefab, obj, B):
     if kind == "gantry":
         if not gantry_widths(spec):
             fails.append("no blade width clears the posts")
+        if HOOK_Z - STACK_MAX * PITCH < 2.0:
+            fails.append(f"a {STACK_MAX}-blade stack ends below 2.0 m")
+    if kind == "sash":
+        W = spec["W"]
+        if hi[0] > W / 2 - TIP + 1e-6 or lo[0] < -(W / 2 - TIP) - 1e-6:
+            fails.append("the sash runs onto the pointed ends")
+        if hi[2] > blade_zc() + BLADE_H / 2 - RIM + 1e-6 or lo[2] < blade_zc() - BLADE_H / 2 + RIM - 1e-6:
+            fails.append("the sash runs onto the rim")
+        if abs(hi[1] - (SASH_Z - BLADE_T / 2)) > 1e-5 or abs(lo[1] - SASH["front"]) > 1e-5:
+            fails.append(f"sash y {lo[1]:.4f}..{hi[1]:.4f}: must run from the blade face to 2.5 mm proud")
+        if SASH["front"] > -(PLATE_T - (SASH_Z - BLADE_T / 2)) - 0.001:
+            fails.append("the sash is not in front of the plates")
+    if kind == "anchor_dir":
+        if abs(ANCHOR_DIR["post_y"] - LOG_R - BLADE_T / 2) < 0.02:
+            fails.append("the post touches the blade plane")
         if HOOK_Z - STACK_MAX * PITCH < 2.0:
             fails.append(f"a {STACK_MAX}-blade stack ends below 2.0 m")
     if kind == "board":
@@ -1034,7 +1201,8 @@ def code_contract(prefab):
                 "points_to": {"L": "viewer's left (game +X)", "R": "viewer's right (game -X)", "C": "none (square ends)"}[spec["side"]],
                 "arrow": f"painted ({sl['arrow_dir']}) on the flush panel at {game((sl['arrow_center'], yf, zc))}",
                 "front_face_z_game": round(-yf, 4), "face_center_y_game": round(zc, 4), "pitch_m": PITCH,
-                "color_rows": [n for n, _c in BLADE_ROWS],
+                "color_rows": [n for n, _c in COLOR_ROWS],
+                "lodge_row": "row 2 (T355b RowKind.Lodge) on the Trail object prefab: dark WE ink",
                 "plates_mount": "plate origin (its back center) on the front face: z_game = front_face_z_game",
                 "single_symbol_origin_game": game((sl["single_x"], yf, zc)),
                 "double_symbol_origin_game": game((sl["double_x"], yf, zc)),
@@ -1042,7 +1210,28 @@ def code_contract(prefab):
                 "name_field_width_m": round(sl["name_field"][1] - sl["name_field"][0], 4) if sl["name_field"] else 0.0,
                 "object_prefabs": sorted(o for o, (m, _c, _w) in blade_objects().items() if m == prefab)}
     if kind == "plate":
-        return {"origin": "back face center", "size_m": [spec["W"], PLATE_H], "thickness_m": PLATE_T}
+        out = {"origin": "back face center", "size_m": [spec["W"], PLATE_H], "thickness_m": PLATE_T}
+        if spec["symbol"] == "disc":
+            out["color_rows"] = [n for n, _c in TS.EU_ROWS]
+            out["pick"] = "variation = index in TrailSignRules.EuDiscColors (Green, Blue, Red, Black, Route)"
+        return out
+    if kind == "sash":
+        pts, a, _hb = sash_band(spec["W"])
+        return {"origin": f"the blade's origin + (0, 0, {SASH_Z}) (JunctionSignRules.SashZ), the blade's rotation",
+                "covers": "the blade's front face from the lower-left to the upper-right corner of its core (inside the rim and the "
+                          "pointed ends: one sash for L / R / C)", "angle_deg": round(math.degrees(a), 2),
+                "z_game_rel_origin": [round(-(SASH_Z - BLADE_T / 2), 4), round(-SASH["front"], 4)],
+                "in_front_of": "the plates (6 mm) and the WE name (4 mm)", "blade_width_m": spec["W"]}
+    if kind == "anchor_dir":
+        return {"origin": "post foot at grade, blade plane at z_game 0", "hang_row_origin_game": game((0.0, 0.0, HOOK_Z)),
+                "blade_facing": "+Z", "blade_k_origin": "hang row origin - (0, k * pitch, 0)", "pitch_m": PITCH,
+                "stack_max": STACK_MAX, "blade_widths": sorted(BLADE_W.values()),
+                "post_center_game": game((0.0, ANCHOR_DIR["post_y"], 0.0)), "posts_sink_m": SINK,
+                "placeable": "T355e: UIObject + PlaceableObject; the linked rows are the gantry rows of the nearest decision point"}
+    if kind == "board" and spec.get("face") == "blank":
+        return {"face": "blank charcoal (WE users type their own text; WE saves hand text itself)", "posts_sink_m": SINK,
+                "placeable": "T355e: UIObject + PlaceableObject",
+                "footprint_m": [round(spec["W"] + 2 * ROOF["over"], 3), round(2 * ROOF["half"] * math.cos(math.radians(ROOF["slope"])), 3)]}
     if kind == "board":
         yb, yf, yfr = _panel_y(spec)
         lx, lz = lamp_mount(spec)
@@ -1068,7 +1257,7 @@ def _node(name, pos, scale, maxw, ink, formula, align, emissive=0.0, group=None)
     then shifts it by (pivot - 0.5) x its width (WEPreCullingSystem.GetEffectiveOffsetPosition, after the MaxWidthMeters fit). The glyph x is
     negated, so the text reads from +X toward -X: MiddleLeft = the text starts at the offset (as read), MiddleRight = it ends there. The
     default MiddleCenter would center the text ON the field's edge. group: the blades freeze their name on it (WE_BLADE_GROUP)."""
-    pivot = "MiddleRight" if align == "Right" else "MiddleLeft"
+    pivot = {"Right": "MiddleRight", "Center": "MiddleCenter"}.get(align, "MiddleLeft")   # Center: the text centers ON the offset
     tail = f"\n    <updateGroup>{group}</updateGroup>" if group else ""
     return f"""  <children>
     <self itemName="{name}">
@@ -1107,6 +1296,7 @@ WE_STANDOFF = 0.004
 WE_CAP_PER_SCALE = 0.952          # cap height (m) per unit scale.y, Source Sans Pro (assets/we/gen_layouts.ps1)
 WE_BLADE_CAP = 0.12
 WE_BOARD_CAP = {"name": 0.090, "row": 0.072}
+WE_TRAILHEAD_CAP = 0.095          # the 0.20 strip: cap about half its height, as the blades (0.12 on 0.32)
 WE_FN = "&amp;SkiResortMod.SkiSignWe;"
 # T325: the blades' update group (Integrations/WriteEverywhereIntegration.cs BladeGroup: our namespace 0x5352, entity-scoped id 0x1401).
 # WE evaluates a blade's name once, then freezes it; a rename re-stands the gantry. Board rows carry no group: WE polls them (live status).
@@ -1144,6 +1334,10 @@ def we_text_fields():
         f0, f1 = r["field"]
         fields.append((label, (f0 + 0.03, yf, r["z"]), f1 - f0 - 0.06, WE_BOARD_CAP["row"], "Left", "F2F1EBFF", WE_FN + fn))
     out["SkiLiftBoard"] = fields
+    # T355 A2: the trailhead's name strip (trail_signs.py TH: 0.80 x 0.20 charcoal strip under the header, face z_game FACE_Z).
+    th = TS.TH
+    out["SkiTrailheadSign"] = [("Trail name", (0.0, -th["FACE_Z"], th["STRIP_ZC"]), th["W"] - 2 * 0.05, WE_TRAILHEAD_CAP, "Center",
+                                "F2F1EBFF", WE_FN + "TrailheadName")]
     return out
 
 
@@ -1156,11 +1350,11 @@ def write_we(we_dir):
         for name, c, width, cap, align, ink, fn in fields:
             pos = game(c)
             pos[2] = round(pos[2] + WE_STANDOFF, 4)
-            group = WE_BLADE_GROUP if fn.endswith("BladeText") else None
+            group = WE_BLADE_GROUP if fn.endswith("BladeText") or fn.endswith("TrailheadName") else None
             nodes.append(_node(name, pos, cap / WE_CAP_PER_SCALE, width, ink, fn, align, group=group))
         txt = ("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
                f"<!-- Write Everywhere default layout for {prefab} (optional: the mod works without WE). Generated by\n"
-               f"     assets/blender/junction_signs.py (T324 art {LETTER}) from the same constants as the mesh: VARIANT N (x negated).\n"
+               f"     assets/blender/junction_signs.py (T324 art {LETTER}{'; T355 A2 art ' + A2_LETTER if prefab == 'SkiTrailheadSign' else ''}) from the same constants as the mesh: VARIANT N (x negated).\n"
                "     Frame = prefab-local game meters, offset = text field anchor on the front face + 4 mm, rotation y 0 faces +Z.\n"
                "     Formulae: public static methods of SkiResortMod.SkiSignWe (Integrations/WriteEverywhereIntegration.cs, T325).\n"
                "     One <children> tree per text. Never add hideMesh. -->\n"
@@ -1181,8 +1375,13 @@ VIEWS = (("front", (0.0, -1.0, 0.12)), ("three_quarter", (0.9, -1.1, 0.45)), ("s
          ("back", (-0.7, 1.0, 0.25)), ("top", (0.25, -0.4, 1.0)))
 
 
+VIEWS_A2 = VIEWS[:3] + (("side_left", (-1.0, 0.0, 0.08)),) + VIEWS[3:]
+
+
 def default_tint(prefab):
     rows = ROWS.get(prefab)
+    if prefab == "SkiSignPlateDisc":
+        return {"G": TS.srgb_to_linear(rows[1][1])}                    # the Blue row
     return {"G": TS.srgb_to_linear(rows[1][1])} if rows else None      # previews show the Trail row (the common one)
 
 
@@ -1219,8 +1418,9 @@ def export_one(prefab, out_root, preview_dir=None, args=None):
     if errors:
         raise RuntimeError(f"{name}: validation errors: {errors}")
     data = {
-        "generator": "assets/blender/junction_signs.py", "args": list(args or []), "ticket": f"T324 art {LETTER}",
-        "kind": "prop (code-placed by the T324 sign system, never saved)",
+        "generator": "assets/blender/junction_signs.py", "args": list(args or []), "ticket": (f"T355 art A2 ({A2_LETTER})" if prefab in A2_JUNCTION else f"T324 art {LETTER}"),
+        "kind": ("placeable anchor (T355e surgery: UIObject + PlaceableObject; saved by vanilla)" if "Anchor" in prefab
+                 else "prop (code-placed by the sign system, never saved)"),
         "object_prefabs": sorted(o for o, (m, _c, _w) in blade_objects().items() if m == prefab) or [prefab],
         "mesh_prefab": f"{name} Mesh", "tris": {"LOD0": held["tris"]}, "lod0_cap": held["cap"], "lods": "LOD0 only",
         "texture_px": A, "maps": maps, "pack_scale": round(g, 3), "bounds_m": bounds_prefab(obj), "contracts": held,
@@ -1232,14 +1432,15 @@ def export_one(prefab, out_root, preview_dir=None, args=None):
         import cs2_preview
         pdir = os.path.abspath(preview_dir)
         tint = default_tint(prefab)
-        gnd = spec_of(prefab)["kind"] not in ("blade", "plate", "lamp")
-        paths = cs2_preview.preview(obj, asset_dir, name, pdir, modes=("pbr",), views=VIEWS, tint=tint, resolution=(800, 800),
+        gnd = spec_of(prefab)["kind"] not in ("blade", "plate", "lamp", "sash")
+        views = VIEWS_A2 if prefab in A2_JUNCTION else VIEWS
+        paths = cs2_preview.preview(obj, asset_dir, name, pdir, modes=("pbr",), views=views, tint=tint, resolution=(800, 800),
                                     ground=gnd)
         paths += cs2_preview.preview(obj, asset_dir, name, pdir, modes=("density",), views=VIEWS[1:2], tint=tint,
                                      resolution=(800, 800), ground=gnd)
         sheet = os.path.join(pdir, f"{name}_views.png")
         cs2_preview._write_rgba(sheet, cs2_preview._hstack(
-            [cs2_preview._load_rgba(os.path.join(pdir, f"{name}_pbr_{v}.png")) for v, _d in VIEWS]))
+            [cs2_preview._load_rgba(os.path.join(pdir, f"{name}_pbr_{v}.png")) for v, _d in views]))
         data["previews"] = [os.path.basename(p) for p in paths] + [os.path.basename(sheet)]
     cs2_validate.write_manifest(asset_dir, name, data)
     print(f"[junction_signs] exported {asset_dir}: {held['tris']} tris, {A} px x {len(maps)} maps, 0 errors / {len(warns)} warnings")
@@ -1636,6 +1837,324 @@ def shots(built, out_dir, samples=None, ctx_dir=None, work_dir=None):
     return written
 
 
+
+# --------------------------------------------------------------------------------------
+# T355 A2 scene shots: the derived signs with their plates, digits and sashes as the code stands them (PREVIEW ONLY names)
+# --------------------------------------------------------------------------------------
+
+A2_TRAIL = ("SkiTrailheadSign", "SkiClosureRope12", "SkiClosureRope20", "SkiClosureRope30", "SkiClosedPlate", "SkiClosedPlateEu",
+            "SkiSlowBanner", "SkiMergeSign", "SkiCautionCross", "SkiTrailSignDisc", "SkiTrailSignCircle", "SkiTrailPole")
+A2_SHOT_NEEDS = ["SkiSignGantry18", "SkiSignBlade16L", "SkiSignBlade16R", "SkiSignBlade16C", "SkiSignPlateCircle",
+                 "SkiSignPlateSquare", "SkiSignPlateDiamond", "SkiSignPlateLift"]
+
+
+def gb(p):
+    """Game frame (prefab-local, the code's constants) -> Blender."""
+    return (-p[0], -p[2], p[1])
+
+
+def shots_a2(built, out_dir, samples=None, ctx_dir=None, work_dir=None):
+    """A2ArtC_*.png: close-ups (front and back), the trailhead NA / EU with plate and T3 digits, rope sets with their plates, the
+    EU discs with T4 digits in every row, a gantry with a lodge row and a closed sash, the anchors, a lineup sheet, a scale shot
+    and the game distances. The trail meshes and the digit tiles are built here from their own generators (same constants)."""
+    import cs2_preview as P
+    import number_tiles as NT
+    out_dir = os.path.abspath(out_dir)
+    work = os.path.join(os.path.abspath(work_dir or out_dir), "_a2_shots")
+    os.makedirs(out_dir, exist_ok=True)
+    ctx = load_context(ctx_dir)
+    src = {}            # prefab -> (obj, dir, map name, rows)
+    for pn, (obj, adir) in built.items():
+        src[pn] = (obj, adir, mesh_name(pn), ROWS.get(pn))
+    for pn in A2_TRAIL:
+        d = os.path.join(work, pn)
+        os.makedirs(d, exist_ok=True)
+        obj, B, _g = TS.build_asset(pn)
+        TS.write_maps(pn, B, d)
+        obj.hide_render = True
+        src[pn] = (obj, d, TS.mesh_name(pn), TS.ROWS.get(pn))
+    for cls, glyphs in (("T3", [None] + list(range(10))), ("T4", list(range(10)))):
+        d = os.path.join(work, f"tiles_{cls}")
+        os.makedirs(d, exist_ok=True)
+        owner = f"tiles{cls}"
+        maps = NT.atlas_maps(cls)[0] if cls == "T3" else NT.glyph_maps(cls)
+        for m, arr in maps.items():
+            cs2_asset._write_png(os.path.join(d, f"{owner}_{m}.png"), f"{owner}_{m}", np.flipud(arr), 512, is_data=True)
+        for g in glyphs:
+            ob = NT.build_tile(cls, g) if cls == "T3" else NT.build_glyph(cls, g)
+            ob.hide_render = True
+            src[NT.tile_name(cls, g)] = (ob, d, owner, None)
+    first = next(iter(built.values()))[0]
+    rig = P._Rig(first, samples)
+    first.hide_render = True
+    written, meshes, mats = [], {}, {}
+
+    def mesh_for(pn, row):
+        key = (pn, row)
+        if key not in meshes:
+            obj, adir, nm, rows = src[pn]
+            me = rig.track_data(bpy.data.meshes, obj.data.copy())
+            tint = {"G": TS.srgb_to_linear(dict(rows)[row])} if row is not None else None
+            me.materials.clear()
+            me.materials.append(P._pbr_material(rig, adir, nm, tint, mat_name=f"A2{A2_LETTER}_{pn}_{row}"))
+            meshes[key] = me
+        return meshes[key]
+
+    def link(name, data, mw):
+        o = rig.track(bpy.data.objects.new(f"J_{name}_{len(rig.objects)}", data))
+        bpy.context.collection.objects.link(o)
+        o.matrix_world = mw
+        o.hide_render = True
+        return o
+
+    def inst(pn, row, mw):
+        return link(pn, mesh_for(pn, row), mw)
+
+    def T(x, y, z):
+        return M.Translation((x, y, z))
+
+    def Rz(deg):
+        return M.Rotation(math.radians(deg), 4, "Z")
+
+    def Ry(deg):
+        return M.Rotation(math.radians(deg), 4, "Y")
+
+    RX90 = M.Rotation(math.radians(90.0), 4, "X")
+
+    def text(body, mw, size, align, rgb):
+        cu = rig.track_data(bpy.data.curves, bpy.data.curves.new(f"JT_{len(rig.objects)}", type="FONT"))
+        cu.body = body
+        cu.size = size
+        cu.align_x = align
+        cu.align_y = "CENTER"
+        k = tuple(rgb)
+        if k not in mats:
+            mats[k] = _txt_mat(rig, rgb, f"A2{A2_LETTER}_text_{len(mats)}")
+        cu.materials.append(mats[k])
+        return link("text", cu, mw)
+
+    def fit(o, width):
+        bpy.context.view_layer.update()
+        if o.dimensions.x > width:
+            o.matrix_world = o.matrix_world @ M.Scale(width / o.dimensions.x, 4)
+
+    def context(key, mw):
+        return [link(f"ctx_{key}", ctx[key][0], mw)] if key in ctx else []
+
+    def digits(n, cls, blank, window_g, cell, mw):
+        """TrailSignRules.Digits, in Blender: the window (game frame) to Blender, digit i at game x = window.x - u."""
+        out = []
+        t = str(n)
+        k = len(t)
+        back = blank and k < 3
+        wx, wy, wz = gb(window_g)
+        if back:
+            out.append(inst(NT.tile_name(cls, None), None, mw @ T(wx, wy, wz)))
+        for i, ch in enumerate(t):
+            u = (i - (k - 1) * 0.5) * cell
+            out.append(inst(NT.tile_name(cls, int(ch)), None, mw @ T(wx + u, wy - (0.003 if back else 0.0), wz)))
+        return out
+
+    NA_PLATE = {"green": ("SkiSignPlateCircle", None), "blue": ("SkiSignPlateSquare", None), "black": ("SkiSignPlateDiamond", None)}
+    EU = {"green": "Green", "blue": "Blue", "red": "Red", "black": "Black", "route": "Route"}
+
+    def trailhead(mw, scheme, cls_color, number, name=None):
+        g = [inst("SkiTrailheadSign", None, mw)]
+        if scheme == "na":
+            pn, row = NA_PLATE[cls_color]
+        else:
+            pn, row = "SkiSignPlateDisc", EU[cls_color]
+        g.append(inst(pn, row, mw @ T(*gb((0.22, 2.05, 0.035)))))
+        g += digits(number, "T3", True, (-0.20, 2.05, 0.035), 0.10, mw)
+        if name:
+            th = TS.TH
+            o = text(name, mw @ T(0.0, -th["FACE_Z"] - 0.003, th["STRIP_ZC"] - 0.004) @ RX90, WE_TRAILHEAD_CAP / 0.72, "CENTER",
+                     (0.95, 0.945, 0.92))
+            fit(o, th["W"] - 0.10)
+            g.append(o)
+        return g
+
+    def disc(mw, row, number):
+        return [inst("SkiTrailSignDisc", row, mw)] + (digits(number, "T4", False, (0.0, 2.0, 0.057), 0.09, mw) if number else [])
+
+    def rope(mw, width, eu):
+        return [inst(f"SkiClosureRope{width}", None, mw), inst("SkiClosedPlateEu" if eu else "SkiClosedPlate", None, mw)]
+
+    INK = {k: tuple(int(v[i:i + 2], 16) / 255.0 for i in (0, 2, 4)) for k, v in WE_INK.items()}
+    PL = {"lift": ("SkiSignPlateLift", None), "lodge": ("SkiSignPlateLodge", None), "green": ("SkiSignPlateCircle", None),
+          "blue": ("SkiSignPlateSquare", None), "black": ("SkiSignPlateDiamond", None), "eu_red": ("SkiSignPlateDisc", "Red"),
+          "eu_blue": ("SkiSignPlateDisc", "Blue"), "eu_green": ("SkiSignPlateDisc", "Green"), "eu_black": ("SkiSignPlateDisc", "Black"),
+          "eu_route": ("SkiSignPlateDisc", "Route")}
+
+    def blade(mwb, row, side, sym, name, closed=False, names=True):
+        g = [inst(f"SkiSignBlade16{side}", row, mwb)]
+        sl = blade_slots(1.6, side)
+        zc, yf = blade_zc(), -BLADE_T / 2.0
+        pn, prow = PL[sym]
+        g.append(inst(pn, prow, mwb @ T(sl["single_x"], yf, zc)))
+        if names and name and sl["name_field"]:
+            n0, n1 = sl["name_field"]
+            if row == "Lift":
+                if side == "R":
+                    n1 += DOUBLE_W - PLATE_H
+                else:
+                    n0 -= DOUBLE_W - PLATE_H
+            right = side == "R"
+            ink = INK["Lift" if row == "Lift" else "Trail"]
+            o = text(name + (" (Closed)" if closed else ""), mwb @ T(n1 - 0.01 if right else n0 + 0.01, yf - 0.002, zc - 0.005) @ RX90,
+                     WE_BLADE_CAP / 0.72, "RIGHT" if right else "LEFT", ink)
+            fit(o, n1 - n0 - 0.02)
+            g.append(o)
+        if closed:
+            g.append(inst("SkiSignSashClosed16", None, mwb @ T(0.0, -SASH_Z, 0.0)))
+        return g
+
+    def stack(mw, rows, names=True, hang=None):
+        g = []
+        z0 = HOOK_Z
+        for k, (row, side, sym, name, closed) in enumerate(rows):
+            g += blade(mw @ T(0.0, 0.0, z0 - k * PITCH), row, side, sym, name, closed, names)
+        return g
+
+    G_ROWS = [("Lift", "L", "lift", "Storm Peak Express", False), ("Trail", "L", "lodge", "Summit Lodge", False),
+              ("Trail", "R", "blue", "Upper Ridge", True), ("Trail", "C", "green", "Easy Street", False)]
+    G_LODGE = [("Lodge" if r[2] == "lodge" else r[0],) + r[1:] for r in G_ROWS]
+    G_EU = [("Lift", "L", "lift", "Storm Peak Express", False), ("Lodge", "L", "lodge", "Summit Lodge", False),
+            ("Trail", "R", "eu_red", "12 Falcon Plunge", True), ("Trail", "C", "eu_blue", "7 Easy Street", False)]
+
+    try:
+        P.EMISSIVE_STRENGTH = 1.0
+        cam = P._make_camera(rig)
+        _w, sun = P._make_world(rig, **P.NOON)
+        ground = P._make_ground(rig)
+        ground.scale = (40.0, 40.0, 1.0)
+        sc = rig.scene
+        caps = {}
+
+        def caption(line, slot=0):
+            if line not in caps:
+                cu = rig.track_data(bpy.data.curves, bpy.data.curves.new(f"JT_cap{len(caps)}", type="FONT"))
+                cu.body = line
+                cu.size = 0.028
+                cu.materials.append(_txt_mat(rig, (0.0, 0.0, 0.0), f"A2{A2_LETTER}_caption{len(caps)}", emit=(1.0, 0.85, 0.2)))
+                o = rig.track(bpy.data.objects.new(f"J_caption{len(caps)}", cu))
+                bpy.context.collection.objects.link(o)
+                o.parent = cam
+                caps[line] = (o, slot)
+            caps[line] = (caps[line][0], slot)
+            return [caps[line][0]]
+
+        CAP = "Names via Write Everywhere (preview only; the meshes carry no text)"
+
+        def shot(label, group, target, direction, distance, res, world=None):
+            nonlocal sun
+            for o in rig.objects:
+                if o.name.startswith("J_"):
+                    o.hide_render = o not in group
+            aspect = res[0] / res[1]
+            half = math.tan(math.radians(P.VERTICAL_FOV_DEG) / 2.0)
+            sc_ = min(1.0, aspect / 1.78)
+            for o, slot in caps.values():
+                o.location = (-half * aspect + 0.02, -half + 0.02 + slot * 0.04 * sc_, -1.0)
+                o.scale = (sc_, sc_, sc_)
+            if world is not None:
+                rig.objects.remove(sun)
+                bpy.data.objects.remove(sun, do_unlink=True)
+                _w2, sun = P._make_world(rig, **world)
+            sc.render.resolution_x, sc.render.resolution_y = res
+            P._aim(cam, target, direction, distance)
+            path = os.path.join(out_dir, f"A2Art{A2_LETTER}_{label}.png")
+            written.append(P._render(rig, path, engine="EEVEE"))
+            print(f"[junction_signs] shot -> {path}")
+            if world is not None:
+                rig.objects.remove(sun)
+                bpy.data.objects.remove(sun, do_unlink=True)
+                _w3, sun = P._make_world(rig, **P.NOON)
+
+        I = M.Identity(4)
+        # --- close-ups ---------------------------------------------------------------------------------------------------
+        th_na = trailhead(I, "na", "blue", 12, "Upper Ridge")
+        shot("trailhead_na_close", th_na + caption(CAP), (0.0, 0.0, 1.9), (0.3, -1.0, 0.08), 2.4, (1100, 1300))
+        shot("trailhead_back", trailhead(I, "na", "blue", 12), (0.0, 0.0, 1.9), (-0.4, 1.0, 0.1), 2.4, (1100, 1300))
+        th_eu = trailhead(I, "eu", "red", 128, "Falcon Plunge")
+        shot("trailhead_eu_close", th_eu + caption(CAP), (0.0, 0.0, 1.9), (0.3, -1.0, 0.08), 2.4, (1100, 1300))
+        th_v = trailhead(I, "na", "black", 7)
+        shot("trailhead_no_we", th_v, (0.0, 0.0, 1.9), (0.3, -1.0, 0.08), 2.4, (1100, 1300))
+        shot("trailhead_hardware", th_na, (0.0, 0.0, 2.05), (0.6, -1.0, 0.5), 1.1, (1100, 900))
+        for w, eu in ((12, False), (20, True), (30, False)):
+            r = rope(I, w, eu)
+            shot(f"rope{w}_{'eu' if eu else 'na'}", r + context("person", T(-1.5, -0.8, 0.0)), (0.0, 0.0, 0.8), (0.15, -1.0, 0.18),
+                 0.62 * w + 2.0, (1800, 700))
+        shot("rope_plate_close", rope(I, 12, False), (0.0, 0.0, 0.85), (0.35, -1.0, 0.15), 1.6, (1200, 900))
+        shot("rope_plate_eu_close", rope(I, 12, True), (0.0, 0.0, 0.85), (-0.35, 1.0, 0.15), 1.6, (1200, 900))
+        shot("rope_pole_detail", rope(I, 12, False), (6.0, 0.0, 0.9), (0.5, -1.0, 0.3), 1.2, (900, 1000))
+        trio = [inst("SkiSlowBanner", None, T(-2.2, 0, 0)), inst("SkiMergeSign", None, T(0.0, 0, 0)),
+                inst("SkiCautionCross", None, T(2.2, 0, 0))] + context("person", T(3.6, -0.3, 0.0))
+        shot("slow_merge_caution", trio, (0.6, 0.0, 1.2), (0.25, -1.0, 0.12), 6.5, (1800, 1000))
+        shot("slow_merge_caution_back", trio, (0.6, 0.0, 1.2), (-0.25, 1.0, 0.12), 6.5, (1800, 1000))
+        discs = []
+        for j, (row, n) in enumerate((("Green", 7), ("Blue", 12), ("Red", 128), ("Black", 45), ("Route", 3))):
+            discs += disc(T((j - 2) * 0.75, 0, 0), row, n)
+        shot("eu_discs_t4", discs, (0.0, 0.0, 1.95), (0.1, -1.0, 0.06), 3.4, (1800, 800))
+        shot("eu_disc_t4_close", disc(I, "Red", 128), (0.0, 0.0, 2.0), (0.35, -1.0, 0.1), 0.9, (900, 900))
+        g = [inst("SkiSignGantry18", None, I)] + stack(I, G_LODGE)
+        shot("gantry_lodge_sash_na", g + caption(CAP), (0.0, 0.0, 3.1), (0.4, -1.0, 0.05), 5.2, (1200, 1400))
+        ge = [inst("SkiSignGantry18", None, I)] + stack(I, G_EU)
+        shot("gantry_lodge_sash_eu", ge + caption(CAP), (0.0, 0.0, 3.1), (0.4, -1.0, 0.05), 5.2, (1200, 1400))
+        gv = [inst("SkiSignGantry18", None, I)] + stack(I, G_LODGE, names=False)
+        shot("gantry_no_we", gv, (0.0, 0.0, 3.1), (0.4, -1.0, 0.05), 5.2, (1200, 1400))
+        shot("sash_detail", gv, (0.0, 0.0, HOOK_Z - 2 * PITCH + blade_zc()), (0.5, -1.0, 0.25), 1.9, (1300, 800))
+        shot("sash_side", gv, (-0.6, 0.0, HOOK_Z - 2 * PITCH + blade_zc()), (1.0, -0.35, 0.1), 1.0, (1000, 800))
+        lodge_rows = []
+        for j, (row, side, sym) in enumerate((("Lift", "L", "lift"), ("Lodge", "L", "lodge"), ("Trail", "R", "blue"),
+                                              ("Lodge", "C", "lodge"))):
+            lodge_rows += blade(T(0, 0, 2.4 - j * PITCH), row, side, sym, None, names=False)
+        shot("lodge_row_colors", lodge_rows, (0.0, 0.0, 2.4 - 1.5 * PITCH + blade_zc()), (0.25, -1.0, 0.1), 2.6, (1300, 1000))
+        ad = [inst("SkiSignAnchorDirection", None, I)]
+        shot("anchor_direction_blank", ad, (0.0, 0.0, 2.2), (0.4, -1.0, 0.1), 5.5, (1000, 1300))
+        ad2 = ad + stack(I, G_ROWS[:1] + G_ROWS[2:])
+        shot("anchor_direction_rows", ad2 + caption(CAP), (0.0, 0.0, 2.8), (0.4, -1.0, 0.05), 5.0, (1100, 1300))
+        shot("anchor_direction_back", ad2, (0.0, 0.0, 2.8), (-0.4, 1.0, 0.05), 5.0, (1100, 1300))
+        ab = [inst("SkiSignAnchorBoard", None, I)]
+        shot("anchor_board", ab, (0.0, 0.0, 1.9), (0.35, -1.0, 0.05), 2.8, (1200, 1100))
+        # --- lineup and scale --------------------------------------------------------------------------------------------
+        line, x = [], 0.0
+        for item, wdt in ((lambda m: trailhead(m, "na", "blue", 12), 1.2), (lambda m: trailhead(m, "eu", "red", 128), 1.2),
+                          (lambda m: [inst("SkiSlowBanner", None, m)], 1.6), (lambda m: [inst("SkiMergeSign", None, m)], 1.2),
+                          (lambda m: [inst("SkiCautionCross", None, m)], 1.4), (lambda m: rope(m, 12, False), 12.6),
+                          (lambda m: [inst("SkiSignAnchorBoard", None, m)], 1.9),
+                          (lambda m: [inst("SkiSignAnchorDirection", None, m)] + stack(m, G_ROWS[:1] + G_ROWS[2:3], names=False), 2.4)):
+            x += wdt / 2.0
+            line += item(T(x, 0, 0))
+            x += wdt / 2.0 + 0.4
+        for j, pn in enumerate(("SkiSignPlateLodge", "SkiSignPlateDisc")):
+            line.append(inst(pn, "Green" if pn == "SkiSignPlateDisc" else None, T(x + 0.25, 0, 2.2 - j * 0.4)))
+        line.append(inst("SkiClosedPlateEu", None, T(x + 0.8, 0, 0.0)))
+        x += 1.4
+        line += context("person", T(x + 0.3, -0.3, 0.0))
+        x += 0.8
+        shot("lineup", line, (x / 2.0, 0.0, 1.7), (0.1, -1.0, 0.1), 0.62 * x + 1.5, (2600, 900))
+        sg = trailhead(T(0, 0, 0), "na", "blue", 12) + context("person", T(0.9, -0.5, 0.0) @ Rz(-12.0)) \
+            + [inst("SkiTrailSignCircle", None, T(-1.4, 0.3, 0.0)), inst("SkiSlowBanner", None, T(2.4, 0.4, 0.0))] \
+            + context("signpost", T(-3.0, 1.2, 0.0) @ Rz(-20.0))
+        shot("scale", sg, (0.0, 0.0, 1.4), (0.2, -1.0, 0.08), 6.5, (1600, 1000))
+        # --- game distances: a trail top with the A2 set (vanilla look: no WE) ---------------------------------------------
+        scene = trailhead(T(-6.0, 0.0, 0.0), "na", "blue", 12) + rope(T(1.0, 5.0, 0.0), 20, False)
+        scene += [inst("SkiSlowBanner", None, T(8.0, -3.0, 0.0)), inst("SkiMergeSign", None, T(12.5, 2.0, 0.0) @ Rz(-10.0)),
+                  inst("SkiCautionCross", None, T(-12.0, 5.0, 0.0))]
+        scene += [inst("SkiSignGantry18", None, T(4.0, 15.0, 0.0))] + stack(T(4.0, 15.0, 0.0), G_LODGE, names=False)
+        scene += disc(T(-2.5, -6.0, 0.0), "Red", 12) + disc(T(16.0, 9.0, 0.0), "Blue", 7)
+        scene += trailhead(T(-10.0, 12.0, 0.0), "eu", "red", 12) + context("person", T(-4.4, -1.0, 0.0))
+        for dd in (15, 30, 60, 120):
+            shot(f"game_{dd}m", scene, (2.0, 3.0, 1.2), (0.35, -1.0, 0.85), float(dd), (1920, 1080))
+        for dd in (30, 60):
+            shot(f"game_upslope_{dd}m", scene, (2.0, 3.0, 1.2), (0.35, 1.0, 0.85), float(dd), (1920, 1080))
+        shot("game_30m_dusk", scene, (2.0, 3.0, 1.2), (0.35, -1.0, 0.85), 30.0, (1920, 1080), world=P.DUSK)
+    finally:
+        rig.restore()
+    return written
+
+
 # --------------------------------------------------------------------------------------
 # Command line
 # --------------------------------------------------------------------------------------
@@ -1651,6 +2170,8 @@ def parse_args(argv):
     ap.add_argument("--we", default=None, help="folder for the Write Everywhere layouts (K45_WE/layouts/*.wedefault.xml)")
     ap.add_argument("--context", default=None, help="local folder with vanilla scale references (OBJ; never committed)")
     ap.add_argument("--samples", type=int, default=None)
+    ap.add_argument("--a2-shots", default=None, help="T355 A2: folder for the A2Art<letter>_* scene shots (needs the A2 junction set "
+                                                     "and A2_SHOT_NEEDS in --only; builds the trail meshes and digit tiles itself)")
     return ap.parse_args(argv)
 
 
@@ -1684,6 +2205,8 @@ def main(argv=None):
                       "px_per_m_min": min(dens.values()), "px_per_m_face": dens.get("face") or dens.get("panelL")}
     if args.shots:
         shots(built, args.shots, samples=args.samples, ctx_dir=args.context, work_dir=args.out)
+    if args.a2_shots:
+        shots_a2(built, args.a2_shots, samples=args.samples, ctx_dir=args.context, work_dir=args.out)
     if args.out:
         with open(os.path.join(os.path.abspath(args.out), f"junction-signs-{LETTER}.summary.json"), "w", encoding="utf-8") as fh:
             json.dump({"summary": summary, "code_contract": {n: code_contract(n) for n in names},
