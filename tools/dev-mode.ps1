@@ -100,12 +100,19 @@ function Show-Status {
     "  => mode: $mode"
 }
 
+# Move-Atomic: one rename, all or nothing (2026-12-07 art import: Move-Item half-moved ImportedData on a file lock, 347 files ended up aside).
+# [IO.Directory]::Move / [IO.File]::Move rename on the same volume and throw without moving anything when a file is locked or the
+# target is on another volume. Never Move-Item for these folders.
+function Move-Atomic([string]$from, [string]$to) {
+    if (Test-Path -LiteralPath $from -PathType Container) { [IO.Directory]::Move($from, $to) } else { [IO.File]::Move($from, $to) }
+}
+
 function Move-Pair($from, $to, $label) {
     if (Test-Path $to) { throw "refused: $to already exists ($label). Resolve by hand." }
     if (-not (Test-Path $from)) { "  skip $label (not at $from)"; return }
     if ($WhatIf) { "  WOULD move $label -> $to"; return }
     New-Item -ItemType Directory -Force (Split-Path $to) | Out-Null
-    Move-Item -LiteralPath $from -Destination $to
+    Move-Atomic $from $to
     "  moved $label -> $to"
 }
 
@@ -134,12 +141,12 @@ function Set-Imported([bool]$wantLoaded) {
     }
     if ($wantLoaded -and $state -eq 'aside (parked)') {
         if (Test-Path $ImportedDir) { Remove-Item -LiteralPath $ImportedDir -Force }   # an empty folder only (the state check above)
-        Move-Item -LiteralPath $ImportedAside -Destination $ImportedDir
+        Move-Atomic $ImportedAside $ImportedDir
         "  moved ImportedData back -> $ImportedDir"
     }
     elseif (-not $wantLoaded -and $state -eq 'ImportedData (loaded)') {
         New-Item -ItemType Directory -Force $AsideDir | Out-Null
-        Move-Item -LiteralPath $ImportedDir -Destination $ImportedAside
+        Move-Atomic $ImportedDir $ImportedAside
         New-Item -ItemType Directory -Force $ImportedDir | Out-Null
         "  moved ImportedData -> $ImportedAside (an empty folder is left)"
     }

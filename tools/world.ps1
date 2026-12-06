@@ -122,7 +122,7 @@ try {
         if (-not $ReplaceAside) { throw "refused: both Mods\SkiResortMod (a fresh deploy) and the parked $asideDev exist. Pass -ReplaceAside to rename the parked one to SkiResortMod-dev.stale-<time> (nothing is deleted)." }
         $stale = "$asideDev.stale-$(Get-Date -Format 'yyyyMMdd-HHmmss')"
         Step "rename the parked dev copy -> $stale"
-        if (-not $WhatIf) { Move-Item -LiteralPath $asideDev -Destination $stale }
+        if (-not $WhatIf) { [IO.Directory]::Move($asideDev, $stale) }   # one rename, all or nothing (see dev-mode.ps1 Move-Atomic)
     }
 
     if ($World -eq 'Player') {
