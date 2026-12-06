@@ -76,6 +76,26 @@ namespace SkiResortMod.Systems
         public float LengthM;               // (L2) one way, base to top (0 = unknown: the station distance)
     }
 
+    /// <summary>r14: the signature of a CopyRideLoops list (RideRevisionRules): everything a reader of the rider revision copies. The chair
+    /// and tram movers move RiderRebuilds only when it changed, so a watchdog rebuild that found nothing to repair moves no reader.</summary>
+    internal static class RideLoopSignature
+    {
+        internal static ulong Of(List<RideLoop> loops)
+        {
+            ulong h = RideRevisionRules.Seed;
+            for (int l = 0; l < loops.Count; l++)
+            {
+                RideLoop r = loops[l];
+                int n = r.Vehicles != null ? r.Vehicles.Length : 0;
+                h = RideRevisionRules.MixLoop(h, r.Base.Index, r.Base.Version, r.Top.Index, r.Top.Version, r.TypeIndex, r.Shuttle, n, r.LengthM,
+                                              r.LoadKnown, r.LoadPoint.x, r.LoadPoint.y, r.LoadPoint.z, r.LoadDir.x, r.LoadDir.y, r.LoadDir.z);
+                for (int v = 0; v < n; v++)
+                    h = RideRevisionRules.MixCarrier(h, r.Vehicles[v].Index, r.Vehicles[v].Version);
+            }
+            return RideRevisionRules.Finish(h, loops.Count);
+        }
+    }
+
     public sealed partial class SkiRiderSystem : GameSystemBase
     {
         /// <summary>Meters from a station's origin within which a carrier boards (base) or unloads (top). The spike's 14 m.</summary>

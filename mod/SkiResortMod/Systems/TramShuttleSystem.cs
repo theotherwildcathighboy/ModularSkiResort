@@ -229,7 +229,7 @@ namespace SkiResortMod.Systems
                 sb.Append(Inv($"  {nameof(TramShuttleSystem)} [dump]: mode={(MovingShuttles ? "moving" : "off")} armed={IsArmed} "))
                   .Append(Inv($"inGame={m_InGame} disabled={m_Disabled} lastExit=\"{m_LastExit}\" census={(m_CensusBuilt ? "built" : m_CensusWarned ? "fallback (not built)" : "waiting")} "))
                   .Append(Inv($"carrierPrefabs={m_Carriers.Count} shuttles={m_Runs.Count} parkedCabins={m_ParkedCabins.Count} cabinsFound={m_DiagCabinsFound} "))
-                  .Append(Inv($"rebuilds={m_DiagRebuilds} lastRebuild={m_DiagLastRebuildFrame} why=\"{m_DiagLastRebuildWhy}\" probeHits={m_DiagProbeHits} "))
+                  .Append(Inv($"rebuilds={m_DiagRebuilds} riderRevision={m_RiderRevision} sameRideView={m_DiagRideSkips} lastRebuild={m_DiagLastRebuildFrame} why=\"{m_DiagLastRebuildWhy}\" probeHits={m_DiagProbeHits} "))
                   .Append(Inv($"powerReads={m_DiagPowerReads} pausedSkips={m_DiagPausedSkips} lastPass moved={m_DiagLastMoved} inPlace={m_DiagLastInPlace} "))
                   .Append(Inv($"missing={m_DiagLastMissing} passUs={m_DiagPassUs:F1}/{m_DiagPassUsMax:F1} rebuildMs={m_DiagRebuildMs:F2}/{m_DiagRebuildMsMax:F2} "))
                   .Append(Inv($"timeS={m_LastTimeS:F2} lanes={m_DiagLanes} stations={m_StationList.Count} chains={m_Cache.m_ChainCount}/"))
@@ -431,6 +431,7 @@ namespace SkiResortMod.Systems
             m_DiagRebuilds = 0;
             m_DiagLastRebuildFrame = -1;
             m_DiagLastRebuildWhy = "-";
+            ResetRideView();   // r14: the rider revision (TramShuttleSystem.Riders.cs)
             m_DiagProbeHits = m_DiagProbeHitsLast = 0;
             m_DiagLanes = m_DiagCabinsFound = m_DiagEnrolled = 0;
             m_DiagLastMoved = m_DiagLastInPlace = m_DiagLastMissing = 0;
@@ -1100,6 +1101,7 @@ namespace SkiResortMod.Systems
             m_PowerPollFrame = m_RenderingSystem.frameIndex;  // the rebuild read the power
             ParkTheRest();
             WarnRefusals();
+            NoteRideView();   // r14: RiderRebuilds moves only when the ride view changed (a watchdog pass with nothing to repair moves nothing)
 
             double ms = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
             m_DiagRebuildMs = ms;
