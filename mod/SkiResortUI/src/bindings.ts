@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 88;
+export const HUB_CONTRACT = 89;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -416,7 +416,9 @@ export const TRAIL_MAP_SPOT = { Summit: 0, Base: 1, LiftTop: 2, Low: 3 } as cons
 export const TRAIL_MAP_LAYER = { Forest: 1, Water: 2 } as const;
 
 /** Contract 78 (1.1 panorama P1): TrailMapState.view, Plan (the default each load) or the painted Panorama (trigger trailMapView). */
-export const TRAIL_MAP_VIEW = { Plan: 0, Panorama: 1 } as const;
+export const TRAIL_MAP_VIEW = { Plan: 0, Panorama: 1, Back: 2 } as const;
+/** Contract 89 (T352f step 3): Back = the "Back side" view: the panorama of the trails and lifts the last Panorama build hid (C#
+ *  PanoramaSystem back set), offered while TrailMapState.panoBack is set. */
 
 /** Contract 78: TrailMapState.panoState (C# PanoramaSystem.State*): none asked for, being painted (none shown yet), shown, off for this
  *  load (the map shows Plan; the Panorama button is disabled). */
@@ -533,6 +535,9 @@ export interface TrailMapState {
   /** Contract 79 (P3a): the shown panorama's view direction in degrees (0 = looking north, 90 = east; C# PanoramaRules.MakeView), 0
    *  without one. The compass turns its needle by minus this. */
   panoAzDeg: number;
+  /** Contract 89 (T352f step 3): the last Panorama build hides enough of the trails to have a back side (over 15 % of the trail length, or
+   *  2 or more trails each under 30 % visible): the "Back side" view chip shows. */
+  panoBack: boolean;
   /** Contract 79 (P3a): the area's summit and base for the stats line (whole meters: the highest and lowest point of its trails and lift
    *  stations), -1 = none. Contract 83 (T353a): baseM is the base area (the lowest lift bottom of the cluster where most lifts start:
    *  the lodges, the Welcome Sign), no longer the lowest trail point; the hub's vertical drop stays summit to lowest trail point. */
@@ -2014,7 +2019,7 @@ export const FALLBACK = {
   snowCard: { shown: false, report: UNKNOWN_SNOW_REPORT } as SnowCardState,
   liftRiders: { ready: false, sign: { index: 0, version: 0 }, lifts: [], open: { index: 0, version: 0 }, riders: [], more: 0 } as LiftRidersState,
   convert: { phase: 0, open: false, runs: 0, done: 0, total: 0, corridors: 0, networks: 0, bowls: 0, lost: 0, trails: 0, refund: 0, bandsKept: 0, featuresDropped: 0, backupFailed: false, backupName: "", undone: false, trailsLost: 0, refused: false, rows: [], more: 0 } as ConvertState,
-  trailMap: { open: false, ready: false, minX: 0, minZ: 0, sizeM: 0, grid: 48, shade: "", relief: "", reliefMinX: 0, reliefMinZ: 0, reliefSizeM: 0, reliefLayers: 0, view: 0, pano: "", panoState: 0, panoAzDeg: 0, panoLines: [], panoSpots: [], numbersOn: false, places: [], panoPlaces: [], lotSpaces: 0, streetSpaces: 0, exportState: 0, exportFile: "", exportFail: 0, trails: [], lifts: [], spots: [], more: 0, summitM: -1, baseM: -1 } as TrailMapState,
+  trailMap: { open: false, ready: false, minX: 0, minZ: 0, sizeM: 0, grid: 48, shade: "", relief: "", reliefMinX: 0, reliefMinZ: 0, reliefSizeM: 0, reliefLayers: 0, view: 0, pano: "", panoState: 0, panoAzDeg: 0, panoBack: false, panoLines: [], panoSpots: [], numbersOn: false, places: [], panoPlaces: [], lotSpaces: 0, streetSpaces: 0, exportState: 0, exportFile: "", exportFail: 0, trails: [], lifts: [], spots: [], more: 0, summitM: -1, baseM: -1 } as TrailMapState,
   skiDay: { ready: false, areas: [] } as SkiDayState,
   residentSkiers: { known: false, seasonKnown: false, rows: -1, onSkis: -1, skiedThisSeason: -1, lessonThisSeason: -1, movedUp: -1, grewUp: -1, advancedPlus: -1, localAdvanced: -1 } as ResidentSkiersState,
 } as const;

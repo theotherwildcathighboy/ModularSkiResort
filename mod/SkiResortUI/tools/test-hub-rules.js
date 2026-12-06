@@ -2088,9 +2088,9 @@ function run(srcDir) {
       eq("T-map.12 every map panel Button: theme= with hub classes only, no variant= or selected=",
         [tags.length >= 4, tags.filter((t) => !/theme=\{\{\s*button:/.test(t) || /\b(variant|selected)=/.test(t) || !hubCls(t)).length], [true, 0]);
       const chips = tags.filter((t) => /styles\.mapViewChip\b/.test(t));
-      eq("T-map.12b the Plan / Panorama chips: pickerChip, chosen = pickerChipOn, no own plate",
+      eq("T-map.12b the Plan / Panorama / Back side chips (contract 89: Back side, T352f): pickerChip, chosen = pickerChipOn, no own plate",
         [chips.length, chips.every((t) => /styles\.pickerChip\b/.test(t) && /styles\.pickerChipOn\b/.test(t)), /mapViewToggle|hubMapTogglePlate/.test(scssClean + tm)],
-        [2, true, false]);
+        [3, true, false]);
     }
     // T-map.13 (P3a, T347): the paper frame (mapFrame): shares only for the ratings present, in rating order; the stats cells in their
     // fixed order; unknown values a dash (-1); services only when there.
@@ -2149,7 +2149,9 @@ function run(srcDir) {
       // a disc never takes a name's room: the long names place first, the discs take what is left
       const one = TM.placeLabels([{ x: 500, y: 500, chars: 8, prio: 5, mark: true, line: 0 },
         { x: 500, y: 500, chars: 60, prio: 1, line: 1, mark: true, disc: { chars: 1, spots: [[500, 500]] } }], [], 1, [[500, 100, 500, 900], [300, 500, 700, 500]]);
-      eq("T-r14.5 the name that fits is placed first; a disc needs a free spot of its own", [one.filter((k) => !k.disc).map((k) => k.i), one.filter((k) => k.disc).length], [[0], 0]);
+      // T352f step 5: the disc whose spot is under the placed name moves along its own line to a free point (it never vanishes, no halo)
+      eq("T-r14.5 the name that fits is placed first; a disc under it moves along its own line to a free point",
+        [one.filter((k) => !k.disc).map((k) => k.i), one.filter((k) => k.disc).length, one.filter((k) => k.disc && !k.halo && k.y === 500 - TM.labelLineU(1) / 2).length], [[0], 1, 1]);
       eq("T-r14.6 cat tracks rank below every trail (a long cat track under a short trail), above spot heights",
         [TM.labelPriority("cat", 900) < TM.labelPriority("trail", 40), TM.labelPriority("cat", 900) < TM.labelPriority("trail", 40, true), TM.labelPriority("cat", 900) > TM.labelPriority("spot", 0), TM.labelPriority("lift", 5) > TM.labelPriority("trail", 900)],
         [true, true, true, true]);
@@ -2165,12 +2167,139 @@ function run(srcDir) {
         [12, 0, 0, 0, 0]);
       // source gates: a disc only while Options "Trail numbers" is on; the legend lists them; the Save as picture label clips and shrinks with room on its right
       const mapSrc = fs.readFileSync(path.join(srcDir, "hub", "TrailMap.tsx"), "utf8");
-      eq("T-r14.9 the Plan's disc needs the switch (numbersOn), a number and a spine; the legend gets the disc rows",
-        [/const discOn = \(r: TrailMapTrail\): boolean => !!map\.numbersOn && r\.number >= 1 && !!r\.name && isSpine\(r\.trailKind, r\.loop\)/.test(mapSrc), /discs: discRows/.test(mapSrc), /map\.numbersOn\]\);/.test(mapSrc)],
+      const rulesSrcMap = fs.readFileSync(path.join(srcDir, "hub", "trailMapRules.ts"), "utf8");   // T352f: the Plan's candidates live in planLabels / planDiscOn
+      eq("T-r14.9 the Plan's disc needs the switch (numbersOn), a number and a spine; the count-line block gets the disc rows (T352f: movable under the picture)",
+        [/return numbersOn && r\.number >= 1 && !!r\.name && isSpine\(r\.trailKind, r\.loop\);/.test(rulesSrcMap) && /numbersOn: !!map\.numbersOn/.test(mapSrc), /const moreLines = discRows\.length \+/.test(mapSrc) && /\{discRows\.map\(\(d\) =>/.test(mapSrc), /map\.numbersOn\]\);/.test(mapSrc)],
         [true, true, true]);
       const exportCss = scssClean.match(/\n\.mapExportLabel\s*\{([^}]*)\}/);
       eq("T-r14.10 the Save as picture label is its own box: fitText (clips, shrinks) with 4 rem or more of room on its right",
         [/mapExportLabel, styles\.fitText\)\}>\{t\(HUB_LOC\.mapExport\)\}/.test(mapSrc), !!exportCss && Number((exportCss[1].match(/padding-right:\s*([0-9.]+)rem/) || [0, 0])[1]) >= 4], [true, true]);
+      // T352f (test slot 9 FAIL 3): the legend's disc swatch was an oval at text scale 1.5 (38-50 x 64 px; its height came from the row). Main
+      // fails: no fixed height. Now a fixed box in em of its own font (it scales with the text, never with the row): one digit round
+      // (min-width + both paddings = height), the number centered, no stretch.
+      const discCss = scssClean.match(/\n\.mapDiscSwatch\s*\{([^}]*)\}/);
+      const em = (prop) => { const m = discCss && discCss[1].match(new RegExp(`\\n\\s*${prop}:\\s*([0-9.]+)em;`)); return m ? Number(m[1]) : NaN; };
+      const padX = discCss ? Number((discCss[1].match(/\n\s*padding:\s*0(?:em|rem)?\s+([0-9.]+)em;/) || [0, NaN])[1]) : NaN;
+      eq("T-r15.1 the legend's disc swatch keeps its shape at every text scale: a fixed em height, one digit round, centered, not stretched",
+        [!!discCss, em("height") > 0, Math.abs(em("min-width") + 2 * padX - em("height")) < 1e-6,
+          !!discCss && /align-self:\s*center;/.test(discCss[1]) && /justify-content:\s*center;/.test(discCss[1]) && /align-items:\s*center;/.test(discCss[1]) && /flex-shrink:\s*0;/.test(discCss[1])],
+        [true, true, true, true]);
+    }
+    // T-num (T352f steps 4 and 5): a numbered trail never vanishes, and the label hierarchy (lift names, each lift's lead trail, the rest).
+    // Fails on main: r14 gave a disc only a free spot among its three discSpots shares, so on the harness Ash Flat Plan at text scale 1.5
+    // "4 Steep Gullies" (its line between Trail 2 and Lift 2) got neither name nor disc ("1 name not shown", r14 batch 6); main has no
+    // planLabels / planDropped / leadTrails / panoLeadTrails and no halo.
+    {
+      const fn = (f) => typeof TM[f] === "function";
+      const mapSrcNum = fs.readFileSync(path.join(srcDir, "hub", "TrailMap.tsx"), "utf8");
+      const numWin = {};
+      const numCtx = { window: numWin, Math, Object, JSON };
+      vm.runInNewContext(fs.readFileSync(path.resolve(__dirname, "..", "harness", "panorama-ashflat.js"), "utf8"), numCtx);
+      vm.runInNewContext(fs.readFileSync(path.resolve(__dirname, "..", "harness", "scenarios.js"), "utf8"), numCtx);
+      const planSc = numWin.SkiScenarios["Trail map open, Ash Flat (runs, lifts, problems)"];
+      // TrailMap.tsx: numberedMap, the smoothed spines, the chip scale xsFontRem(text scale) / 12, the scale bar (SCALE_MAX_U 280)
+      const planAt = (textScale) => {
+        const map = TM.numberedMap(planSc.trailMap);
+        const trailsS = map.trails.map((r) => (TM.isSpine(r.trailKind, r.loop) ? Object.assign({}, r, { pts: TM.smoothLine(r.pts) }) : r));
+        const bar = TM.scaleBar(map.sizeM, false, 280);
+        const labels = TM.planLabels({ trails: trailsS, lifts: map.lifts, spots: map.spots || [], numbersOn: !!map.numbersOn, scale: TM.xsFontRem(textScale) / 12, barU: bar ? bar.u : null });
+        return { map, labels };
+      };
+      const p10 = fn("planLabels") ? planAt(1) : null, p15 = fn("planLabels") ? planAt(1.5) : null;
+      const numbered = (m) => m.trails.map((r, i) => (TM.planDiscOn(r, true) ? i : -1)).filter((i) => i >= 0);
+      const steep = p15 ? p15.map.trails.findIndex((r) => r.name === "4 Steep Gullies") : -1;
+      eq("T-num.1 harness Ash Flat Plan, numbers on: at text scale 1.5 every numbered trail keeps a name or a disc (\"4 Steep Gullies\" a disc), none counts as not shown; at 1.0 every name shows",
+        p15 ? [steep >= 0, numbered(p15.map).every((i) => p15.labels.some((k) => k.i === i)), p15.labels.some((k) => k.i === steep && k.disc === true),
+          TM.planDropped(p15.map.trails, p15.map.lifts, p15.labels, true), p10.labels.length, p10.labels.filter((k) => k.disc).length, TM.planDropped(p10.map.trails, p10.map.lifts, p10.labels, true)] : null,
+        [true, true, true, 0, 12, 0, 0]);
+      // the last resort: no free point along the line (the whole map reserved) -> the disc sits over it with a paper ring (halo) at the line's
+      // middle; a free point past the three discSpots shares -> a plain disc there (no halo)
+      const lone = (reserved, line) => TM.placeLabels([{ x: 500, y: 500, chars: 60, prio: 1, line: 0, mark: true, disc: { chars: 1, spots: TM.discSpots(line) } }], reserved, 1, [line]);
+      const all = lone([{ x: 0, y: 0, w: 1000, h: 1000 }], [100, 500, 900, 500]);
+      const right = lone([{ x: 0, y: 0, w: 700, h: 1000 }], [100, 500, 900, 500]);
+      eq("T-num.2 Plan: with no free point the disc goes over the rest with a halo at the line's middle; a free point along the line takes a plain disc",
+        [all.length, all[0] && all[0].disc === true, all[0] && all[0].halo === true, all[0] && Math.round(all[0].x + all[0].w / 2),
+          right.length, right[0] && right[0].disc === true, right[0] && !right[0].halo, right[0] && right[0].x >= 700],
+        [1, true, true, 500, 1, true, true, true]);
+      // the panorama: a numbered trail under the reserved corner keeps its plate (halo); TrailMap.tsx's "names not shown" skips numbered trails
+      const flat = (pts, f) => pts.flatMap(([x, y]) => [x, y, f]);
+      const seg = (a, b, n = 11) => Array.from({ length: n }, (_, i) => [a[0] + ((b[0] - a[0]) * i) / (n - 1), a[1] + ((b[1] - a[1]) * i) / (n - 1)]);
+      const under = TM.panoLabels([{ kind: 0, name: "7 Hidden Chute", number: 7, pts: flat(seg([400, 500], [600, 500]), 3) }], [], [{ x: 0, y: 0, w: 1000, h: 1000 }]);
+      const plate = under.find((k) => k.i === 0);
+      eq("T-num.3 panorama: a numbered trail with no free point keeps its plate over the rest with a halo; the panel count skips numbered trails",
+        [!!plate, plate && plate.disc, plate && plate.halo === true, plate && Math.round(plate.x),
+          /&& !\(l\.kind === TRAIL_MAP_PANO_LINE\.Trail && panoDiscNumber\(l\) >= 1\)/.test(mapSrcNum)],
+        [true, 7, true, 500, true]);
+      // step 4: each lift's lead trail (its top nearest that lift's top; the longest of them) ranks above every other trail, under the lifts
+      const T = (name, pts) => ({ name, number: 0, pts, loop: false, trailKind: 1, openState: 0 });
+      const trails4 = [T("Long West", [110, 110, 300, 500, 300, 880]), T("Short West", [120, 130, 200, 320]), T("Shorter East", [890, 120, 880, 250])];
+      const lifts4 = [{ name: "West Lift", x0: 100, y0: 900, x1: 100, y1: 100 }, { name: "East Lift", x0: 900, y0: 900, x1: 900, y1: 100 }];
+      const order4 = fn("planLabels") ? TM.planLabels({ trails: trails4, lifts: lifts4, spots: [], numbersOn: false, scale: 1, barU: null }).map((k) => k.i) : [];
+      eq("T-num.4 Plan hierarchy: leadTrails picks each lift's longest trail by top; the lifts, then the lead trails, then the rest",
+        [fn("leadTrails") ? [...TM.leadTrails([[110, 110], [120, 130], [890, 120], null], [830, 190, 130, 999], [[100, 100], [900, 100]])].sort() : null, order4],
+        [[0, 2], [3, 4, 0, 2, 1]]);
+      const L = (kind, name, a, b) => ({ kind, name, pts: flat(seg(a, b), 3) });
+      const lines4 = [L(1, "", [200, 900], [200, 100]), L(1, "", [800, 900], [800, 100]),
+        L(0, "A", [220, 120], [420, 800]), L(0, "B", [240, 130], [300, 520]), L(0, "C", [780, 120], [760, 300])];
+      const pano4 = TM.panoLabels(lines4, []).filter((k) => k.kind === "trail").map((k) => k.i);
+      eq("T-num.5 panorama hierarchy: panoLeadTrails (a line's top is its end with the smaller y); the lead trails are named before a longer other trail",
+        [fn("panoLeadTrails") ? [...TM.panoLeadTrails(lines4)].sort() : null, pano4], [[2, 4], [2, 4, 3]]);
+      eq("T-num.6 source: TrailMap.tsx takes its labels and count from planLabels / planDropped and rings a halo disc on both views",
+        [mapSrcNum.includes("planLabels({ trails: trailsS, lifts: map.lifts, spots, numbersOn: !!map.numbersOn, scale: fs, barU: bar ? bar.u : null })"),
+          mapSrcNum.includes("planDropped(map.trails, map.lifts, labels, !!map.numbersOn)"), (mapSrcNum.match(/\{k\.halo && <div style=\{haloStyle\(/g) || []).length],
+        [true, true, 2]);
+      // DECISIONS 808 item b (r11 batch 3: the Ash Flat panel callout leader ran behind the Maximiliana tickets badge): no drawn callout
+      // leader (anchor to the nearest box edge, TrailMap.tsx) meets a badge on the harness Ash Flat panel
+      const panoSc = numWin.SkiScenarios["Trail map open, panorama, Ash Flat (runs, lifts, problems)"];
+      const pm = TM.numberedMap(panoSc.trailMap);
+      const pp = TM.panoLabels(pm.panoLines, pm.panoSpots.map((q) => ({ kind: q.kind, x: q.x, y: q.y, visible: q.visible,
+        chars: q.kind === 0 ? TM.PANO_SUMMIT_CHARS : q.kind === 1 ? TM.PANO_BASE_CHARS : TM.PANO_PEAK_CHARS })), [TM.panoCompassZone()], TM.placeRowsOf(pm.panoPlaces), TM.PANO_ROAD_NAMES);
+      const badges = pp.filter((k) => k.kind === "badge");
+      const callouts = pp.filter((k) => k.kind !== "badge" && k.ax !== undefined && k.ay !== undefined);
+      let behind = 0;
+      for (const k of callouts) {
+        const ex = Math.max(k.x - k.w / 2, Math.min(k.ax, k.x + k.w / 2)), ey = Math.max(k.y - k.h / 2, Math.min(k.ay, k.y + k.h / 2));
+        for (const b of badges) {
+          let hit = false;
+          for (let t = 0; t <= 1 && !hit; t += 0.01) {
+            const x = k.ax + (ex - k.ax) * t, y = k.ay + (ey - k.ay) * t;
+            hit = x > b.x - b.w / 2 && x < b.x + b.w / 2 && y > b.y - b.h / 2 && y < b.y + b.h / 2;
+          }
+          if (hit) behind++;
+        }
+      }
+      eq("T-num.7 harness Ash Flat panel: callouts and badges placed, no callout leader runs behind a badge (DECISIONS 808 item b)",
+        [callouts.length > 0, badges.some((b) => (b.icons || []).includes(TM.PICTO.Tickets)), behind], [true, true, 0]);
+    }
+    // T-r15.2 (T352f, test slot 9 FAIL 4): the Corwen roads panel (harness/panorama-corwen-roads.js, a PanoramaBatch --harness build of
+    // docs/research/1.1/panorama-corwen-roads) names its access road, Lafayette Street (92 visible map units in the base village), at both
+    // road caps; the poster did, the panel did not (one line of the panel's 10 rem capitals found no gap between the roofs and roads, its plain
+    // slide being the poster's twin at three times the poster's share of the map). Fails on main (no name). Now the name on two lines beside
+    // the road: off every roof, within 100 map units of a visible point of its road.
+    {
+      const crWin = {};
+      vm.runInNewContext(fs.readFileSync(path.resolve(__dirname, "..", "harness", "panorama-corwen-roads.js"), "utf8"), { window: crWin });
+      const cr = crWin.SkiPanorama["corwen-roads"];
+      const crSpots = cr.panoSpots.map((p) => ({ kind: p.kind, x: p.x, y: p.y, visible: p.visible, chars: 12 }));
+      const lafa = cr.panoLines.findIndex((l) => l.kind === 2 && l.name === "Lafayette Street");
+      const roofs = cr.panoLines.filter((l) => l.kind === 3 && (l.pts[2] & TM.PANO_VISIBLE) !== 0)
+        .map((l) => ({ x: Math.min(l.pts[0], l.pts[6]), y: Math.min(l.pts[1], l.pts[7]), w: Math.abs(l.pts[6] - l.pts[0]), h: Math.abs(l.pts[7] - l.pts[1]) }));
+      const named = (cap) => {
+        const k = TM.panoLabels(cr.panoLines, crSpots, [], cr.panoPlaces || [], cap).find((q) => q.kind === "road" && q.i === lafa);
+        if (!k) return [false];
+        const l = cr.panoLines[lafa];
+        let near = Infinity;
+        for (let j = 0; 3 * j + 2 < l.pts.length; j++) {
+          if ((l.pts[3 * j + 2] & TM.PANO_VISIBLE) === 0) continue;
+          const dx = Math.max(k.x - k.w / 2 - l.pts[3 * j], 0, l.pts[3 * j] - (k.x + k.w / 2)), dy = Math.max(k.y - k.h / 2 - l.pts[3 * j + 1], 0, l.pts[3 * j + 1] - (k.y + k.h / 2));
+          near = Math.min(near, Math.hypot(dx, dy));
+        }
+        const onRoof = roofs.some((q) => k.x + k.w / 2 > q.x && k.x - k.w / 2 < q.x + q.w && k.y + k.h / 2 > q.y && k.y - k.h / 2 < q.y + q.h);
+        return [true, onRoof, near <= 100, k.glyphs.map((g) => g.c).join("")];
+      };
+      eq("T-r15.2 Corwen roads panel: the access road Lafayette Street is named (two lines), off the roofs, beside its road, at both road caps",
+        [lafa >= 0 && cr.panoLines[lafa].band === TM.PANO_ROAD_ACCESS, named(TM.PANO_ROAD_NAMES), named(TM.PANO_ROAD_NAMES_LARGE)],
+        [true, [true, false, true, "LAFAYETTESTREET"], [true, false, true, "LAFAYETTESTREET"]]);
     }
     // T-pano (1.1 panorama P1, contract 78): the text layer over the painted panorama (trailMapRules panoLabels).
     const tri = (pts, f) => pts.flatMap(([x, y], i) => [x, y, typeof f === "function" ? f(i) : f]);
@@ -2541,9 +2670,9 @@ function run(srcDir) {
       [seatsTsx.includes("seatBarParts(r.inside, r.seats)"), seatsTsx.includes("HUB_FMT.seatsOf"), /opacity/.test(seatsTsx), seatsTsx.includes("hubTriggers.focusBuilding(r.lodge)")],
       [true, true, false, true]);
     const seatsCs = fs.readFileSync(path.join(csDir, "Systems", "SeatRules.cs"), "utf8");
-    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88)",
+    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; T352f: 89)",
       [/MonthFrames = 262144\.0/.test(seatsCs), BIND.HUB_CONTRACT, new RegExp("HubContract = " + BIND.HUB_CONTRACT + ";").test(fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.cs"), "utf8"))],
-      [true, 88, true]);
+      [true, 89, true]);
     // 1.1 T351b: the harness scenarios of the lunch break: a roadless linked row, a roadless unlinked row, the break off (header tip), the Today row
     const lunchSc = (n) => sc["Ash Flat (runs, lifts, problems), " + n];
     eq("T-seats.15 harness (T351b): roadless linked and roadless unlinked rows exist in the scenarios; the lunch off scenario turns every row off and has no lunches",
@@ -2767,7 +2896,7 @@ function run(srcDir) {
         [TM.smoothLine(straight).every((v, i) => (i % 2 === 1 ? v === 0 : true)), TM.smoothLine([1, 2, 3, 4]).join(), TM.smoothLine([]).length, TM.smoothLine(big).length === big.length || TM.smoothLine(big).length <= TM.MAP_SMOOTH_MAX_PTS * 2, sm.every((p) => p.every(Number.isFinite))],
         [true, "1,2,3,4", 0, true, true]);
       eq("T-r11.7 TrailMap.tsx smooths the spines only (lifts are drawn from their own ends): trailsS feeds the lines, the names and the label lines",
-        [mapTsx.includes("isSpine(r.trailKind, r.loop) ? { ...r, pts: smoothLine(r.pts) } : r"), mapTsx.includes("...trailsS.map((r, i) => {"), !mapTsx.includes("smoothLine(l.")], [true, true, true]);
+        [mapTsx.includes("isSpine(r.trailKind, r.loop) ? { ...r, pts: smoothLine(r.pts) } : r"), mapTsx.includes("planLabels({ trails: trailsS,") && rd("hub", "trailMapRules.ts").includes("...p.trails.map((r, i) => {"), !mapTsx.includes("smoothLine(l.")], [true, true, true]);
     }
     const nr = TM.panoCompassNReach();
     eq("T-slot3.7 compass: the N glyph stays inside the disc at every turn (farthest corner at least 2 rem inside the inner radius), the poster's N too",

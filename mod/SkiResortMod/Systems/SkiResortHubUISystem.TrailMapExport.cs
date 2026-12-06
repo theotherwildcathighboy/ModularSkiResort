@@ -108,11 +108,22 @@ namespace SkiResortMod.Systems
                 FontFolder = Path.Combine(UnityEngine.Application.dataPath, PosterRules.FontSubFolder),
                 OutFolder = Path.Combine(root, "Screenshots"),
             };
+            bool numbersOn = Mod.Settings == null || Mod.Settings.ShowTrailNumbers;
             foreach (MapTrail mt in m_MapTrails)
             {
                 TrailMarkAndInk(mt, eu, out int shape, out float3 c, out _);
                 order.Marks.Add(new float4(shape, c));
+                // T352f steps 4 and 5: the panel's rule (trailMapRules numberedMap / panoDiscNumber): a saved number while Options "Trail
+                // numbers" is on, unless the fallback name ("Trail 12") already holds it
+                order.Numbers.Add(numbersOn && labels && mt.Number >= 1 && !mt.DefaultName && !string.IsNullOrEmpty(mt.Name) ? mt.Number : 0);
             }
+            // T352f step 3: the inset's heading by side (literal keys: check-bundle R4 finds each one)
+            order.SideNames = new[]
+            {
+                Loc("SkiResort.Hub.TRAIL_MAP_SIDE[0]", "North side"), Loc("SkiResort.Hub.TRAIL_MAP_SIDE[1]", "Northeast side"), Loc("SkiResort.Hub.TRAIL_MAP_SIDE[2]", "East side"),
+                Loc("SkiResort.Hub.TRAIL_MAP_SIDE[3]", "Southeast side"), Loc("SkiResort.Hub.TRAIL_MAP_SIDE[4]", "South side"), Loc("SkiResort.Hub.TRAIL_MAP_SIDE[5]", "Southwest side"),
+                Loc("SkiResort.Hub.TRAIL_MAP_SIDE[6]", "West side"), Loc("SkiResort.Hub.TRAIL_MAP_SIDE[7]", "Northwest side"),
+            };
             if (size == ExportSizePoster && labels)
                 order.Facts = FactsOf(area, imperial, eu);
         }

@@ -120,9 +120,35 @@ namespace PanoramaBatch
 
         // ---- the poster in the host --------------------------------------------------------------------------------------------------------
 
-        /// <summary>The game's view azimuth (PanoramaSystem.ViewAzimuth, a copy: that one is private to the system): the sum of the lifts'
-        /// unit directions base to top, snapped to 15 degrees.</summary>
+        /// <summary>T352f step 1: the game's view azimuth, the port's own scan (PanoramaWork.ScanAzimuth, run as the frame step runs it: after
+        /// Prepare, ScanSteps views at ScanPx). Cached per scene object (the scene is smoothed once before the paints).</summary>
         public static float GameAzimuth(Scene s)
+        {
+            double key = 0;
+            foreach (TrailIn t in s.Trails)
+                foreach (float2 q in t.Pts)
+                    key = key * 1.000001 + q.x * 0.37 + q.y;   // the smoothing moves the points: a smoothed scene scans again
+            lock (s_Az)
+                if (s_Az.TryGetValue(s, out object hit) && ((double[])hit)[0] == key)
+                    return (float)((double[])hit)[1];
+            var wk = Parity.Work(s);
+            var st = new PanoramaState { AzAuto = 1, Width = PanoramaPasses.ScanPx, Height = PanoramaPasses.ScanPx };
+            wk.Prepare(ref st);
+            wk.ScanAzimuth(ref st);
+            float az = st.AzDeg;
+            lock (s_Az)
+            {
+                s_Az.Remove(s);
+                s_Az.Add(s, new[] { key, az });
+            }
+            return az;
+        }
+
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Scene, object> s_Az = new System.Runtime.CompilerServices.ConditionalWeakTable<Scene, object>();
+
+        /// <summary>The 1.1 P1 rule the scan replaced (PanoramaSystem.ViewAzimuth before T352f): the sum of the lifts' unit directions base to
+        /// top, snapped to 15 degrees. Kept for the PB-az report (the cancel case: lifts on two sides of a ridge).</summary>
+        public static float LiftAzimuth(Scene s)
         {
             float2 up = float2.zero;
             foreach (LiftIn l in s.Lifts)
@@ -261,6 +287,145 @@ namespace PanoramaBatch
             public bool CartouchePlaced;
             public float[] Horizon, Resort;
             public string Path;
+            /// <summary>T352f: the painted view's azimuth, the hidden set (back flag, hidden share, low trails, OvHidden), the plates (placed,
+            /// last resort, legend rows, numbered trails lost) and the inset (when drawn).</summary>
+            public float AzDeg, HiddenShare;
+            public int Back, LowTrails, Discs, Forced, LegendRows, Lost;
+            public float[] Hidden;
+            public InsetResult Inset;
+        }
+
+        /// <summary>T352f step 3: the inset of a rendered poster: its box, the back scene, its view and how much of the back set it shows, its
+        /// lettering's counts, its painting's time and working memory (the game paints it after the main painting's buffers went back).</summary>
+        public sealed class InsetResult
+        {
+            public PosterRules.InsetLayout Lay;
+            public Scene Scene;
+            public float AzDeg, HiddenShare;
+            public int Trails, Lifts, Placed, Dropped, Discs, Lost;
+            public string Heading;
+            public double Ms;
+            public long PaintBytes;
+            public float2 ArrowFrom;
+        }
+
+        /// <summary>The host's numbers (the game's ExportOrder.Numbers): trail i carries i + 1 (PT_NUMBERS=0: none, Options "Trail numbers" off).</summary>
+        /// <summary>T352f: the last "poster" case ExportTests rendered (BackGate PB-back).</summary>
+        public static Result LastPoster;
+
+        public static bool NumbersOn => Environment.GetEnvironmentVariable("PT_NUMBERS") != "0";
+
+        /// <summary>T352f step 3: the inset (the game's StepInset, InsetLetters and InsetPicture): the back set's scene (OvHidden of the main
+        /// painting), painted at the inset's picture size with its own scan (NaN azimuth), lettered with the main picture's type sizes, numbers
+        /// and marks, copied into the canvas at its box. Null when the back set has no trail.</summary>
+        private static InsetResult PaintInset(Scene scene, float[] hid, PosterRules.InsetLayout lay, HItems<byte> font, int[] bases, PosterRules.Lettering lt, bool eu,
+            HItems<uint> canvas, int canvasW)
+        {
+            var bt = new bool[scene.Trails.Count];
+            var bl = new bool[scene.Lifts.Count];
+            for (int t = 0; t < bt.Length; t++)
+                bt[t] = PanoramaPasses.BackTrail(hid, t);
+            for (int l = 0; l < bl.Length; l++)
+                bl[l] = PanoramaPasses.BackLift(hid, l);
+            var map = new List<int>();
+            Scene sub = scene.Subset(bt, bl, map);
+            if (sub.Trails.Count == 0)
+                return null;
+            var res = new InsetResult { Lay = lay, Scene = sub, Trails = sub.Trails.Count, Lifts = sub.Lifts.Count };
+            var sw = Stopwatch.StartNew();
+            InkGate.ApplyScheme(sub, eu);
+            var wk = Parity.Work(sub);
+            PanoramaState st = Parity.Run(ref wk, float.NaN, lay.PicW, lay.PicH);
+            res.Ms = sw.Elapsed.TotalMilliseconds;
+            res.PaintBytes = WorkBytes(wk) + ((long)wk.F.M.G.A.Length + wk.F.B.G.A.Length + wk.F.WM.G.A.Length + wk.F.WB.G.A.Length + wk.F.WS.G.A.Length) * 4;
+            res.AzDeg = st.AzDeg;
+            res.HiddenShare = st.HiddenShare;
+            var ic = HItems<uint>.New();
+            ic.Resize(lay.PicW * lay.PicH);
+            for (int i = 0; i < lay.PicW * lay.PicH; i++)
+                ic.Set(i, TrailMapRules.PackRgba(wk.Img.Get(i)));
+            var strings = new List<string>();
+            for (int i = 0; i < sub.Trails.Count; i++)
+                strings.Add(TrailText(sub, i));
+            int liftSlot = strings.Count;
+            foreach (LiftIn l in sub.Lifts)
+                strings.Add(l.Name ?? "");
+            int numSlot = strings.Count;
+            for (int i = 0; i < sub.Trails.Count; i++)
+                strings.Add(NumberText(sub, i));
+            int empty = PosterRules.AddString(strings, "");
+            var text = HItems<int>.New();
+            var str = HItems<int>.New();
+            foreach (string sv in strings)
+            {
+                str.Add(text.Count);
+                PosterRules.CodePoints(sv, ref text);
+                str.Add(text.Count - str.Get(str.Count - 1));
+            }
+            var marks = HFloats.New();
+            foreach (TrailIn t in sub.Trails)
+            {
+                int cls = (int)DisplayUnits.EuClassOf(t.Band, t.GradePct);
+                float3 c = PosterRules.MarkColor(t.Band, cls, eu);
+                marks.Add(PosterRules.MarkShape(t.Band, cls, eu));
+                marks.Add(c.x);
+                marks.Add(c.y);
+                marks.Add(c.z);
+            }
+            var glyphs = HFloats.New();
+            Pictos.Table(ref glyphs);
+            var pw = new PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>
+            {
+                Places = HFloats.New(), Glyphs = glyphs, Rows = HFloats.New(), RowScratch = HFloats.New(),
+                Font = font, FontBase0 = bases[0], FontBase1 = bases[1], FontBase2 = bases[2], FontBase3 = bases[3], FontBase4 = -1, RoadSlot = empty,
+                Text = text, Str = str, Cmd = HFloats.New(), Marks = marks, Reserved = HFloats.New(), Lines = wk.OvLines, Spots = HFloats.New(),
+                Segs = HFloats.New(), Pts = HFloats.New(), Cov = HFloats.New(), Hal = HFloats.New(), Discs = HFloats.New(), LiftSegs = HFloats.New(),
+                Placed = HFloats.New(), Order = HFloats.New(), Wins = HFloats.New(), Canvas = ic, Out = HItems<int>.New(),
+                W = lay.PicW, H = lay.PicH, PaintH = lay.PicH, Labels = 1, TrailSlot = 0, LiftSlot = liftSlot,
+                SummitSlot = empty, BaseSlot = empty, PeakSlot = empty, LowSlot = empty, L = lt, NumSlot = numSlot, Numbers = sub.Trails.Count,
+            };
+            pw.Run();
+            res.Placed = pw.Out.Get(0);
+            res.Dropped = pw.Out.Get(1);
+            res.Discs = pw.Out.Get(PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.OutDiscs);
+            res.Lost = pw.Out.Get(PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.OutLost);
+            int x0 = (int)lay.PicX, y0 = (int)lay.PicY;
+            for (int y = 0; y < lay.PicH; y++)
+                for (int x = 0; x < lay.PicW; x++)
+                    canvas.Set((y0 + y) * canvasW + x0 + x, ic.Get(y * lay.PicW + x));
+            return res;
+        }
+
+        public static string NumberText(Scene s, int i)
+        {
+            TrailIn t = s.Trails[i];
+            if (!NumbersOn || string.IsNullOrEmpty(t.Name))
+                return "";
+            return (t.Number > 0 ? t.Number : i + 1).ToString(CultureInfo.InvariantCulture);
+        }
+
+        public static string TrailText(Scene s, int i)
+        {
+            string n = NumberText(s, i);
+            return n.Length > 0 ? n + " " + s.Trails[i].Name : s.Trails[i].Name ?? "";
+        }
+
+        /// <summary>LocaleEN SkiResort.Hub.TRAIL_MAP_SIDE[*] (the host has no localization manager).</summary>
+        public static readonly string[] SideNames = { "North side", "Northeast side", "East side", "Southeast side", "South side", "Southwest side", "West side", "Northwest side" };
+
+        private static long WorkBytes(object wk)
+        {
+            long bytes = 0;
+            foreach (var fld in wk.GetType().GetFields())
+            {
+                object v = fld.GetValue(wk);
+                object g = v?.GetType().GetField("G")?.GetValue(v);
+                if (g == null)
+                    continue;
+                Array a = (Array)g.GetType().GetField("A").GetValue(g);
+                bytes += (long)a.Length * System.Runtime.InteropServices.Marshal.SizeOf(a.GetType().GetElementType());
+            }
+            return bytes;
         }
 
         public static float[] Arr(HFloats f)
@@ -332,11 +497,14 @@ namespace PanoramaBatch
             var reserved = new List<float>();
             PosterRules.Lettering lt = PosterRules.LetteringOf(size.PaintH);
             int trailSlot = strings.Count;
-            foreach (TrailIn t in scene.Trails)
-                strings.Add(t.Name ?? "");
+            for (int i = 0; i < scene.Trails.Count; i++)
+                strings.Add(TrailText(scene, i));   // T352f step 4: "12 Name" while numbered (PanoramaSystem.Export TrailText)
             int liftSlot = strings.Count;
             foreach (LiftIn l in scene.Lifts)
                 strings.Add(l.Name ?? "");
+            int numSlot = strings.Count;
+            for (int i = 0; i < scene.Trails.Count; i++)
+                strings.Add(NumberText(scene, i));
             float summitM = 0f, baseM = 0f;
             var peakTexts = new List<string>();
             string lowText = "";
@@ -398,6 +566,21 @@ namespace PanoramaBatch
                     {
                         reserved.Add(cbox.x); reserved.Add(cbox.y); reserved.Add(cbox.z); reserved.Add(cbox.w);
                     }
+                    // T352f step 3: the back side inset (PanoramaSystem.Export InsetPlan, StepInset, InsetLetters, InsetPicture)
+                    float[] hid = Arr(wk.OvHidden);
+                    if (st.Back != 0 && Environment.GetEnvironmentVariable("PT_INSET") != "0"
+                        && PosterRules.InsetPlace(size.W, size.PaintH, comp, cart, cbox, Arr(wk.OvLines), Arr(wk.OvSpots), out PosterRules.InsetLayout lay))
+                    {
+                        r.Inset = PaintInset(scene, hid, lay, font, bases, lt, eu, canvas, size.W);
+                        if (r.Inset != null)
+                        {
+                            reserved.Add(lay.X); reserved.Add(lay.Y); reserved.Add(lay.W); reserved.Add(lay.H);
+                            float2 from = hid[3] >= 0f ? new float2(hid[3] * size.W / TrailMapRules.MapUnits, hid[4] * size.PaintH / TrailMapRules.MapUnits) : new float2(-1f);
+                            r.Inset.ArrowFrom = from;
+                            r.Inset.Heading = SideNames[PosterRules.SideIndex(r.Inset.AzDeg)];
+                            PosterRules.DrawInset(cmd, strings, lay, r.Inset.Heading, from);
+                        }
+                    }
                     PosterRules.Band(fx, size, strings, cmd, cart);
                     PosterRules.Neatline(cmd, reserved, size);
                 }
@@ -429,6 +612,7 @@ namespace PanoramaBatch
                 Placed = HFloats.New(), Order = HFloats.New(), Wins = HFloats.New(), Canvas = canvas, Out = HItems<int>.New(),
                 W = size.W, H = size.H, PaintH = size.PaintH, Labels = labels ? 1 : 0, TrailSlot = trailSlot, LiftSlot = liftSlot,
                 SummitSlot = summitSlot, BaseSlot = baseSlot, PeakSlot = peakSlot, LowSlot = lowSlot, L = lt,
+                NumSlot = numSlot, Numbers = scene.Trails.Count,
             };
             r.SetupMs = sw.Elapsed.TotalMilliseconds;   // r9: the game's main-thread part (strings, commands, the lists), before the lettering job
             pw.Run();
@@ -440,6 +624,15 @@ namespace PanoramaBatch
             r.RoadsPlaced = pw.Out.Get(4);
             r.RoadsDropped = pw.Out.Get(5);
             r.Hand = pw.Out.Get(6) != 0;
+            r.Discs = pw.Out.Get(PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.OutDiscs);
+            r.Forced = pw.Out.Get(PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.OutForced);
+            r.LegendRows = pw.Out.Get(PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.OutLegend);
+            r.Lost = pw.Out.Get(PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.OutLost);
+            r.AzDeg = st.AzDeg;
+            r.Back = st.Back;
+            r.HiddenShare = st.HiddenShare;
+            r.LowTrails = st.LowTrails;
+            r.Hidden = Arr(wk.OvHidden);
             r.Work = pw;
             r.Cartouche = cart ? cbox : default;
             r.CartouchePlaced = cart;
@@ -890,6 +1083,8 @@ namespace PanoramaBatch
             {
                 if (IsPath((int)placed.Get(k)))
                     continue;   // T352d: a name on a path has no box (PathChecks)
+                if (IsPlate((int)placed.Get(k)) && placed.Get(k + 8) > 0f)
+                    continue;   // T352f step 5: a last-resort plate may sit anywhere on its line (PB-num counts them)
                 float2 c = new float2(placed.Get(k + 2), placed.Get(k + 3));
                 float hw = placed.Get(k + 4) * 0.5f + margin, hh = placed.Get(k + 5) * 0.5f + margin, a = math.radians(placed.Get(k + 6));
                 float2 u = new float2(math.cos(a), math.sin(a)), v = new float2(-u.y, u.x);
@@ -935,6 +1130,8 @@ namespace PanoramaBatch
             {
                 if (IsPath((int)placed.Get(k)))
                     continue;   // T352d: PathChecks
+                if (IsPlate((int)placed.Get(k)))
+                    continue;   // T352f step 5: a plate sits on its own line, over a lift only when no clean point was left (PB-num)
                 float2 c = new float2(placed.Get(k + 2), placed.Get(k + 3));
                 float hw = placed.Get(k + 4) * 0.5f - pad, hh = placed.Get(k + 5) * 0.5f - pad * 0.5f, a = math.radians(placed.Get(k + 6));
                 float2 u = new float2(math.cos(a), math.sin(a)), v = new float2(-u.y, u.x);
@@ -1076,6 +1273,9 @@ namespace PanoramaBatch
 
         /// <summary>T352d: a name set along a line (a road's, a trail's own) rather than in a box.</summary>
         public static bool IsPath(int kind) => kind == PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.KindRoad || kind == PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.KindTrailPath;
+
+        /// <summary>T352f step 5: a number plate (PosterWork KindDisc).</summary>
+        public static bool IsPlate(int kind) => kind == PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.KindDisc;
 
         private static float PolyDist(float2 p, List<float4> segs)
         {
@@ -1535,6 +1735,19 @@ namespace PanoramaBatch
                 ("poster-nolabels", PosterRules.SizePoster, false, 2560, 1440),
                 ("screen", PosterRules.SizeScreen, true, 2560, 1440),
             };
+            // T352f renders: PT_SCREENS="1920x1080,3840x2160" adds the screen picture at those monitor sizes (export-<tag>-screen-<h>.png)
+            string extra = Environment.GetEnvironmentVariable("PT_SCREENS");
+            if (!string.IsNullOrEmpty(extra))
+            {
+                var list = new List<(string, int, bool, int, int)>(cases);
+                foreach (string s in extra.Split(','))
+                {
+                    string[] wh = s.Split('x');
+                    if (wh.Length == 2 && int.TryParse(wh[0], out int sw) && int.TryParse(wh[1], out int sh))
+                        list.Add(($"screen-{sh}", PosterRules.SizeScreen, true, sw, sh));
+                }
+                cases = list.ToArray();
+            }
             foreach (var c in cases)
             {
                 string path = Path.Combine(outDir, $"export-{tag}-{c.Name}.png");
@@ -1548,9 +1761,13 @@ namespace PanoramaBatch
                     if ((int)r.Placements.Get(k) == 0 && r.Placements.Get(k + 8) > 0f)
                         wrapped++;
                 var shown = new HashSet<int>();
+                var plates = new HashSet<int>();
                 for (int k = 0; k + 8 < r.Placements.Count; k += PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.PlacedStride)
                     if ((int)r.Placements.Get(k) == 0 || (int)r.Placements.Get(k) == PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.KindTrailPath)   // T352d: along its own line
                         shown.Add((int)r.Placements.Get(k + 1));
+                    else if (IsPlate((int)r.Placements.Get(k)))
+                        plates.Add((int)r.Placements.Get(k + 1));   // T352f step 5: its number on its line, its name in the legend
+                shown.UnionWith(plates);
                 var unnamed = new List<string>();
                 for (int i = 0; c.Labels && i < scene.Trails.Count; i++)
                     if (!shown.Contains(i))
@@ -1568,6 +1785,12 @@ namespace PanoramaBatch
                     info($"export {tag} {c.Name}: trail names not shown: {string.Join(", ", unnamed)}");
                 info($"export {tag} {c.Name}: {r.W} x {r.H} (painting {r.PaintH}, band {r.BandH}); names placed {r.Placed} ({wrapped} on two lines), dropped {r.Dropped}, missing characters {r.Missing}; main-thread commands (cartouche, band, neatline) {r.MainMs:F2} ms; " +
                      $"managed one thread: painting {r.PaintMs:F0} ms, lettering {r.LetterMs:F0} ms (setup {r.SetupMs:F2} ms), PNG {r.PngMs:F0} ms; painting buffers {r.PaintBytes / (1024f * 1024f):F0} MB; {path}");
+                info($"export {tag} {c.Name}: T352f view {r.AzDeg:F0} deg; hidden {r.HiddenShare * 100f:F1} %, low trails {r.LowTrails}, back side {(r.Back != 0 ? "yes" : "no")}; " +
+                     $"plates {r.Discs} ({r.Forced} last resort), legend rows {r.LegendRows}, numbered lost {r.Lost}" +
+                     (r.Inset != null ? $"; inset {r.Inset.Heading} {r.Inset.Lay.PicW} x {r.Inset.Lay.PicH} at {r.Inset.AzDeg:F0} deg, {r.Inset.Trails} trails {r.Inset.Lifts} lifts, its view hides {r.Inset.HiddenShare * 100f:F1} %, " +
+                        $"names {r.Inset.Placed} placed {r.Inset.Dropped} dropped, plates {r.Inset.Discs}, paint {r.Inset.Ms:F0} ms, {r.Inset.PaintBytes / 1048576.0:F0} MB" : ""));
+                if (c.Name == "poster")
+                    LastPoster = r;   // T352f: BackGate reads it
                 if (c.Name == "poster")
                 {
                     CartoucheTests(tag, r, check, info);
@@ -1598,7 +1821,8 @@ namespace PanoramaBatch
                     foreach (int ti in new SortedSet<int>(segList.ConvertAll(x => x.Index)))
                         if (!shown.Contains(ti))
                             unnamedSeg.Add(ti < scene.Trails.Count ? scene.Trails[ti].Name : "#" + ti);
-                    check(unnamedSeg.Count == 0, "PT-19", $"{tag} {c.Name}: every trail with a painted line shows its name ({unnamedSeg.Count} missing{(unnamedSeg.Count > 0 ? ": " + string.Join(", ", unnamedSeg) : "")}; {scene.Trails.Count} trails)");
+                    check(unnamedSeg.Count == 0, "PT-19", $"{tag} {c.Name}: every trail with a painted line shows its name, on the picture or by its plate in the legend ({unnamedSeg.Count} missing{(unnamedSeg.Count > 0 ? ": " + string.Join(", ", unnamedSeg) : "")}; {scene.Trails.Count} trails, {plates.Count} plates)");
+                    NumberChecks(scene, r, segList, shown, plates, $"{tag} {c.Name}", check, info);   // T352f step 5: PB-num
                     var leadWhy = new List<string>();
                     int badLeaders = LeaderChecks(scene, r.Placements, segList, lt, out int callouts, leadWhy);
                     check(badLeaders == 0, "PT-20", $"{tag} {c.Name}: each of the {callouts} callout leaders is at most {PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.LeaderMaxEm:F0} name heights long and crosses at most {PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.LeaderMaxCross} other trail line(s) ({badLeaders}{(badLeaders > 0 ? ": " + string.Join("; ", leadWhy) : "")})");
@@ -1613,6 +1837,53 @@ namespace PanoramaBatch
                     Places.Gates(scene, tag, c.Name, r, false, check, info);   // T353c: No labels hides the badges
                 }
             }
+        }
+
+        /// <summary>T352f step 5, PB-num: a numbered trail never vanishes. Every numbered trail with a visible point of its line shows its name or
+        /// its plate (PosterWork OutLost 0); the legend lists exactly the plates; "not shown" (Out[1]) counts no numbered trail; every plate sits on
+        /// its own line (its center within a plate's height of a visible point; a last-resort plate clamped into the picture within two). Today's
+        /// main drops a numbered trail's name with nothing in its place: Corwen at 1.5 text scale, the large area (fixture-large) at any.</summary>
+        public static void NumberChecks(Scene scene, Result r, List<(int Index, float4 Seg)> segs, HashSet<int> shown, HashSet<int> plates, string what,
+            Action<bool, string, string> check, Action<string> info)
+        {
+            var visible = new HashSet<int>();
+            for (int at = 0; at + 2 < r.Lines.Count; at += 3 + 3 * (int)r.Lines.Get(at + 2))
+                if ((int)r.Lines.Get(at) == PanoramaPasses.LineTrail)
+                    for (int q = 0; q < (int)r.Lines.Get(at + 2); q++)
+                        if (((int)r.Lines.Get(at + 5 + 3 * q) & PanoramaPasses.FlagVisible) != 0)
+                            visible.Add((int)r.Lines.Get(at + 1));
+            var lost = new List<string>();
+            foreach (int t in visible)
+                if (t < scene.Trails.Count && NumberText(scene, t).Length > 0 && !shown.Contains(t))
+                    lost.Add(TrailText(scene, t));
+            check(lost.Count == 0 && r.Lost == 0, "PB-num", $"{what}: every numbered trail with a visible line shows its name or its plate ({lost.Count} lost{(lost.Count > 0 ? ": " + string.Join(", ", lost) : "")}; lettering says {r.Lost})");
+            check(r.LegendRows == plates.Count, "PB-num", $"{what}: the legend lists every plate ({r.LegendRows} rows, {plates.Count} plates, {r.Forced} last resort)");
+            int off = 0;
+            var offWhich = new List<string>();
+            PosterRules.Lettering lt = PosterRules.LetteringOf(r.PaintH);
+            const int S = PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.PlacedStride;
+            for (int k = 0; k + S - 1 < r.Placements.Count; k += S)
+            {
+                if (!IsPlate((int)r.Placements.Get(k)))
+                    continue;
+                int t = (int)r.Placements.Get(k + 1);
+                float2 c = new float2(r.Placements.Get(k + 2), r.Placements.Get(k + 3));
+                float near = float.MaxValue;
+                for (int at = 0; at + 2 < r.Lines.Count; at += 3 + 3 * (int)r.Lines.Get(at + 2))
+                    if ((int)r.Lines.Get(at) == PanoramaPasses.LineTrail && (int)r.Lines.Get(at + 1) == t)
+                        for (int q = 0; q < (int)r.Lines.Get(at + 2); q++)
+                            if (((int)r.Lines.Get(at + 5 + 3 * q) & PanoramaPasses.FlagVisible) != 0)
+                                near = math.min(near, math.distance(c, new float2(r.Lines.Get(at + 3 + 3 * q) * r.W / TrailMapRules.MapUnits, r.Lines.Get(at + 4 + 3 * q) * r.PaintH / TrailMapRules.MapUnits)));
+                float limit = r.Placements.Get(k + 5) * (r.Placements.Get(k + 8) > 0f ? 2f : 1f);
+                if (near > limit)
+                {
+                    off++;
+                    offWhich.Add($"{TrailText(scene, t)} {near:F0} px off");
+                }
+            }
+            check(off == 0, "PB-num", $"{what}: every plate sits on its own line ({off}{(off > 0 ? ": " + string.Join("; ", offWhich) : "")})");
+            if (plates.Count > 0)
+                info($"{what}: plates {plates.Count} ({r.Forced} last resort): {string.Join(", ", new SortedSet<int>(plates).Select(t => NumberText(scene, t)))}; names not shown (unnumbered) {r.Dropped}");
         }
 
         /// <summary>FT-1..FT-5: the game's faces read, glyphs drawn, kerning, the ink where the metrics say, the cost per label.</summary>

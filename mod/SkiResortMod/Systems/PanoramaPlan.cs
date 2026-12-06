@@ -71,6 +71,7 @@ namespace SkiResortMod.Systems
                     break;
                 case 0:
                     w.Prepare2(ref st);
+                    w.ScanAzimuth(ref st);   // T352f step 1: AzAuto only (a new scene)
                     w.Frame(ref st);
                     break;
                 case 1:
@@ -88,6 +89,7 @@ namespace SkiResortMod.Systems
                     w.LiftLines(st);
                     w.BakeLines(st);
                     w.Overlay(st);
+                    w.HiddenSet(ref st);   // T352f step 2: from the overlay just written
                     break;
             }
         }

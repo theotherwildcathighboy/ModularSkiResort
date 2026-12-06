@@ -1195,5 +1195,103 @@ namespace SkiResortMod.Systems
         public static readonly float[] TrailShares = { 0.5f, 0.35f, 0.65f, 0.2f, 0.8f };
         public static readonly float[] LiftShares = { 0.7f, 0.62f, 0.78f, 0.55f, 0.85f, 0.45f, 0.35f, 0.25f };
         public const int FlatTries = 16;
+
+        // ---- T352f step 3: the back side inset (the trails the main view hides, painted from their own side) ---------------------------------------
+
+        /// <summary>The inset's widths (shares of the picture's width, the largest first) and its picture's aspect (width over height).</summary>
+        public static readonly float[] InsetShares = { 0.30f, 0.26f, 0.22f };
+        public const float InsetAspect = 2.0f;
+
+        /// <summary>The inset's box (X, Y, W, H px: the paper border included), its picture (PicX, PicY and the integer PicW x PicH the second
+        /// painting is made at), the heading's size and the border's width.</summary>
+        public struct InsetLayout
+        {
+            public float X, Y, W, H, PicX, PicY, HeadPx, Pad, K;
+            public int PicW, PicH;
+        }
+
+        public static InsetLayout InsetLayoutOf(int w, int paintH, float share)
+        {
+            float k = paintH / 1900f, ow = math.floor(w * share);
+            float pad = math.max(6f, 12f * k), head = math.max(14f, paintH * 0.02f);
+            int pw = (int)math.floor(ow - 2f * pad);
+            pw -= pw & 1;
+            int ph = (int)math.floor(pw / InsetAspect);
+            ph -= ph & 1;
+            return new InsetLayout { W = ow, H = ph + 2f * pad + head * 1.6f, PicW = pw, PicH = ph, Pad = pad, HeadPx = head, K = k };
+        }
+
+        /// <summary>T352f step 3: where the inset goes: the sky corner opposite the cartouche (with the cartouche top left: top right under the
+        /// compass, then left of the compass; without it: top left first), the largest share first. A box is free when it sits in the painting,
+        /// off the compass and the cartouche, and off every visible trail and lift line and elevation spot by a name's height (CartoucheFree
+        /// without the sky test: the inset may cover far terrain, never a line). False when no box is free (no inset; the export logs it).</summary>
+        public static bool InsetPlace(int w, int paintH, float4 compass, bool cart, float4 cbox, float[] lines, float[] spots, out InsetLayout lay)
+        {
+            Lettering lt = LetteringOf(paintH);
+            float inset = math.max(24f, lt.CompassPx * 0.3f), gap = lt.NamePx * 1.3f;   // over CartoucheFree's own pad (1.2 name heights)
+            float[] open = { float.MaxValue };
+            foreach (float share in InsetShares)
+            {
+                lay = InsetLayoutOf(w, paintH, share);
+                for (int c = 0; c < 3; c++)
+                {
+                    float x, y;
+                    if (c == 0 && !cart) { x = inset; y = inset; }
+                    else if (c == 0 || (c == 2 && !cart)) { x = w - inset - lay.W; y = compass.y + compass.w + gap; }
+                    else if (c == 1) { x = compass.x - gap - lay.W; y = inset; }
+                    else continue;
+                    if (cart && x < cbox.x + cbox.z + gap && x + lay.W + gap > cbox.x && y < cbox.y + cbox.w + gap && y + lay.H + gap > cbox.y)
+                        continue;
+                    if (!CartoucheFree(x, y, lay.W, lay.H, w, paintH, open, lines, spots, compass, lt))
+                        continue;
+                    lay.X = math.floor(x);
+                    lay.Y = math.floor(y);
+                    lay.PicX = math.floor(lay.X + lay.Pad);   // whole pixels: the inset's painting is copied in row by row
+                    lay.PicY = math.floor(lay.Y + lay.Pad + lay.HeadPx * 1.6f);
+                    return true;
+                }
+            }
+            lay = default;
+            return false;
+        }
+
+        /// <summary>The side of the mountain a view at <paramref name="azDeg"/> shows (the face turned toward the viewer, opposite the view's
+        /// direction), as an index into the eight sides (0 north, 1 northeast, ... 7 northwest; LocaleEN TRAIL_MAP_SIDE).</summary>
+        public static int SideIndex(float azDeg) => (int)math.round(((azDeg + 180f) % 360f + 360f) % 360f / 45f) % 8;
+
+        /// <summary>T352f step 3: the inset's frame (the painting is already in the canvas): the paper border as four strips (commands draw after
+        /// the names, so no strip covers the picture), a thin ink frame around the box and a finer one around the picture, the heading ("North
+        /// side") in the accent's small caps over the picture, and a dashed arrow from <paramref name="from"/> (the shared top station in px;
+        /// x below 0 = none) to the box's nearest edge, its head at the box.</summary>
+        public static void DrawInset(List<float> cmd, List<string> strings, InsetLayout lay, string heading, float2 from)
+        {
+            float x0 = lay.X, y0 = lay.Y, x1 = lay.X + lay.W, y1 = lay.Y + lay.H, px1 = lay.PicX + lay.PicW, py1 = lay.PicY + lay.PicH, k = lay.K;
+            Rect(cmd, x0, y0, x1, lay.PicY, PanoPaper);
+            Rect(cmd, x0, py1, x1, y1, PanoPaper);
+            Rect(cmd, x0, lay.PicY, lay.PicX, py1, PanoPaper);
+            Rect(cmd, px1, lay.PicY, x1, py1, PanoPaper);
+            Frame(cmd, x0, y0, x1, y1, 0f, math.max(2f, 2.6f * k), Ink, 0.9f);
+            Frame(cmd, lay.PicX, lay.PicY, px1, py1, 0f, math.max(1f, 1.2f * k), Ink, 0.7f);
+            Text(cmd, AddString(strings, (heading ?? "").ToUpperInvariant()), (x0 + x1) * 0.5f, lay.PicY - lay.HeadPx * 0.45f, lay.W - 2f * lay.Pad, lay.HeadPx,
+                PosterText.WeightBold, AlignCenter, Accent, track: 0.1f);
+            if (from.x < 0f)
+                return;
+            float2 to = new float2(math.clamp(from.x, x0, x1), math.clamp(from.y, y0, y1));
+            float2 d = to - from;
+            float len = math.length(d);
+            float start = LetteringOf((int)(k * 1900f)).NamePx * 0.7f, head = math.max(10f, 22f * k);
+            if (len < start + head * 2f)
+                return;
+            float2 u = d / len, n = new float2(-u.y, u.x);
+            float width = math.max(2f, 3.4f * k), dash = math.max(8f, 20f * k), gap = math.max(6f, 13f * k);
+            for (float t = start; t < len - head; t += dash + gap)
+            {
+                float2 a = from + u * t, b = from + u * math.min(t + dash, len - head);
+                Line(cmd, a.x, a.y, b.x, b.y, width + math.max(2f, 4f * k), PanoPaper, 0.75f);
+                Line(cmd, a.x, a.y, b.x, b.y, width, Accent);
+            }
+            float2 tip = to, back = to - u * head;
+            Tri(cmd, tip, back + n * head * 0.5f, back - n * head * 0.5f, Accent);
+        }
     }
 }

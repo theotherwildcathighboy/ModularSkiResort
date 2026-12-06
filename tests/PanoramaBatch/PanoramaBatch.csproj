@@ -39,6 +39,8 @@
     <Compile Include="WaterGate.cs" />
     <!-- T353b: PB-places (the places rules, the merge, the signatures; the scene's overlay places) -->
     <Compile Include="PlacesGate.cs" />
+    <Compile Include="BackFixtures.cs" />
+    <Compile Include="BackGate.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\PanoramaPlaces.cs" Link="PanoramaPlaces.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\DisplayUnits.cs" Link="DisplayUnits.cs" />
     <!-- r9: the painting's stages in the job chain's order (the export threads run them; PT-14) -->

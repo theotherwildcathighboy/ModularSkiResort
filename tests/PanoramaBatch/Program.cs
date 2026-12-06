@@ -30,6 +30,9 @@
 // - PB-places (T353b, PlacesGate.cs) the places: the fact, transit, kept-distance and paid rules, no restroom prefab = no Restroom bit and no
 //        error, the row merge and ranks, the map signature (scheme, units) and the input hash (a lodge, a place, the base) as tables; on the
 //        scene one overlay record per place and, when the scene has places, a base row first.
+// - PB-az, PB-back (T352f, BackGate.cs) the game's azimuth scan against the host's, the hidden set and the poster's back side inset; PB-num
+//        (Poster.NumberChecks) a numbered trail never vanishes (its name or its plate, the legend). The fixture run also writes
+//        fixture-backbowl and fixture-large (BackFixtures.cs).
 // - RD-1..RD-5 (T352d, Poster.RoadSelectChecks) the road selection on the fixture: the access road, one record per named road, the highway
 //        kept, a far small road dropped, the access road first. PB-road and PT-21 (Poster.PathChecks) on every poster: a road name beside
 //        its own road, over no trail or lift line and no other name, a highway tag on its road, each road named once; a trail name along
@@ -167,7 +170,7 @@ namespace PanoramaBatch
                 for (int k = 0; k < 3; k++)
                     rgb[3 * i + k] = (byte)math.clamp((int)math.round(c[k]), 0, 255);
             }
-            string tag = scene.Name.Replace("fixture-", "");
+            string tag = scene.Name.Replace("fixture-", "").Replace("panorama-", "");   // fixture-ashflat: ashflat; panorama-corwen-roads: corwen-roads
             // half size (2 x 2 box): the map box is 520 px at 1080p, and the committed harness file stays small
             int hw = w / 2, hh = h / 2;
             var half = new byte[hw * hh * 3];
@@ -265,6 +268,7 @@ namespace PanoramaBatch
             {
                 sceneDir = Path.Combine(outDir, "fixture-ashflat");
                 Fixture.Write(sceneDir);
+                BackFixtures.WriteAll(outDir);   // T352f: fixture-backbowl and fixture-large next to it (painted with --scene)
             }
             Scene scene = Scene.Load(sceneDir);
             // output names: pano-<scene>-..., the fixture as "ashflat", an exported scene folder without its "panorama-" prefix
@@ -283,6 +287,7 @@ namespace PanoramaBatch
             BaseGate.SceneChecks(scene, tag, Check, Info);           // T353a: PB-base on the scene (the Base spot lies in the winning cluster)
             PlacesGate.Tables(Check);                                // T353b: PB-places, the places rules, the merge, the signatures as tables
             PlacesGate.SceneChecks(scene, tag, Check, Info);         // T353b: PB-places on the scene (one overlay record per place, the base row)
+            BackGate.Run(scene, tag, Check, Info);                    // T352f: PB-az (the game's scan), PB-back (the hidden set, the inset)
             if (Array.IndexOf(args, "--bench-export") >= 0)
             {
                 ExportBench.Bench(scene, Check, Info);              // r9: the poster on one and four threads, the writer's time and allocation

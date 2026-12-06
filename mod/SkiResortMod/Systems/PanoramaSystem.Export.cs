@@ -88,6 +88,11 @@ namespace SkiResortMod.Systems
             public Func<float, string> SummitText, BaseText, HeightText;
             /// <summary>Per trail, in the AddTrail order: the mark (PosterRules.MarkShape) and its color.</summary>
             public readonly List<float4> Marks = new List<float4>();
+            /// <summary>T352f steps 4 and 5: per trail, in the AddTrail order: its number on the picture (0 = none: Options "Trail numbers" off, no
+            /// saved number, or a fallback name that already holds it). A numbered trail reads "12 Name" and falls back to a plate.</summary>
+            public readonly List<int> Numbers = new List<int>();
+            /// <summary>T352f step 3: the inset's heading by side (PosterRules.SideIndex: north, northeast, ... northwest; LocaleEN TRAIL_MAP_SIDE).</summary>
+            public string[] SideNames = { "North side", "Northeast side", "East side", "Southeast side", "South side", "Southwest side", "West side", "Northwest side" };
             /// <summary>The game's UI font folder and the Screenshots folder (main thread: Application.dataPath / persistentDataPath).</summary>
             public string FontFolder = "", OutFolder = "";
         }
@@ -112,9 +117,9 @@ namespace SkiResortMod.Systems
         /// <summary>The export's threads: a quarter of the logical cores, 1..4 (the game keeps the rest).</summary>
         internal static int ExportThreads => math.clamp(Environment.ProcessorCount / 4, 1, 4);
 
-        private enum XStep : byte { Idle, Prefabs, Alloc, Front, Snapshot, Paint, Letter, Filter, Write }
+        private enum XStep : byte { Idle, Prefabs, Alloc, Front, Snapshot, Paint, Letter, Filter, Write, Inset }
 
-        private static readonly string[] s_XSteps = { "idle", "prefabs", "alloc", "front", "snapshot", "paint", "letter", "filter", "write" };
+        private static readonly string[] s_XSteps = { "idle", "prefabs", "alloc", "front", "snapshot", "paint", "letter", "filter", "write", "inset" };
 
         // the export threads' stages after PanoramaPlan's 15 (the frame attribution and the [cost] line)
         private const int XFreePainting = 15, XLetters = 16, XScanlines = 17, XFreeCanvas = 18, XDeflate = 19, XFile = 20, XFree = 21, XProbe = 22;
@@ -210,10 +215,26 @@ namespace SkiResortMod.Systems
             /// <summary>T352e: the skyline bins (PosterRules.HorizonBins), read from the Skyline pass's row before the buffer goes back; the
             /// title cartouche looks for free sky with them.</summary>
             public float[] Horizon, Resort;
+            /// <summary>T352f step 1: the painted view's azimuth (the scan's pick, or the cached one): the compass reads it.</summary>
+            public float AzDeg;
+            /// <summary>T352f step 2: the painting's hidden set (PanoramaState.Back, HiddenShare, LowTrails), copied with the overlay.</summary>
+            public int Back, LowTrails;
+            public float HiddenShare;
+            /// <summary>T352f step 3: the painting's OvHidden (the back set), the back side's own painting (a child work with its own Owner: its
+            /// paint thread holds it alone; the parent's back thread letters it, copies it into the canvas and frees it), its box on the poster,
+            /// each inset trail's index in the main input, and what happened (the [cost] line).</summary>
+            public float[] Hidden;
+            public XWork Inset;
+            public PosterRules.InsetLayout InsetLay;
+            public readonly List<int> InsetMap = new List<int>();
+            public string InsetNote = "none (no back side)";
+            public int InsetPlaced, InsetDropped, InsetDiscs;
             public int Placed, Dropped, Missing;
             /// <summary>r12: the badge rows placed (building rows + P badges), dropped, the base row's fallback (1 = it moved), the glyphs the
             /// key named and the glyphs the rows drew (bit = Pictos id).</summary>
             public int BadgeRows, BadgeLots, BadgeDropped, BadgeFallback, KeyMask, DrawnMask;
+            /// <summary>T352f step 5: the number plates placed, of them the last-resort ones, the legend's rows, numbered trails lost (0).</summary>
+            public int Discs, Forced, LegendRows, Lost;
             public long ZBytes, Bytes;
             public string Folder, Template, Area, Fallback, Path;
             public DateTime Day;
@@ -250,6 +271,9 @@ namespace SkiResortMod.Systems
                 }
                 b += (Canvas.IsCreated ? (long)Canvas.Length * 4 : 0) + (Raw.IsCreated ? Raw.Length : 0) + (Font.IsCreated ? Font.Length : 0) +
                      (Z.IsCreated ? Z.Length : 0);
+                XWork inset = Inset;
+                if (inset != null && Volatile.Read(ref inset.Owner) == 0)
+                    b += inset.NowBytes();   // T352f: the inset's buffers count with the pair (never read while its paint thread holds it)
                 return b;
             }
 
@@ -301,6 +325,16 @@ namespace SkiResortMod.Systems
                 if (Raw.IsCreated) Raw.Dispose();
                 if (Z.IsCreated) Z.Dispose();
                 if (Managed.IsCreated) Managed.Dispose();   // r10: the last Run (letters, scanlines) is done when FreeAll runs
+                FreeInset();
+            }
+
+            /// <summary>T352f: the inset's buffers, unless its paint thread still holds them (CancelExport handed that thread the freeing: Owner 2).</summary>
+            public void FreeInset()
+            {
+                XWork inset = Inset;
+                Inset = null;
+                if (inset != null && Volatile.Read(ref inset.Owner) == 0)
+                    inset.FreeAll();
             }
         }
 
@@ -308,6 +342,10 @@ namespace SkiResortMod.Systems
         private XWork m_XW;
         private ExportOrder m_XOrder;
         private readonly Input m_XInput = new Input();
+        /// <summary>T352f step 3: the back set's input (SubsetOf) and the inset step's phase (0 schedule its front, 1 start its paint thread,
+        /// 2 wait for that thread).</summary>
+        private readonly Input m_XInsetInput = new Input();
+        private int m_XInsetPhase;
         private PosterRules.Size m_XSize;
         private Task<FontBlob> m_XFonts;
         private JobHandle m_XHandle;
@@ -322,8 +360,8 @@ namespace SkiResortMod.Systems
         // the [cost] line
         private long m_XStart, m_XLastTick;
         private int m_XStartFrame;
-        private readonly double[] m_XStepMs = new double[9];
-        private readonly int[] m_XStepFrames = new int[9];
+        private readonly double[] m_XStepMs = new double[10];
+        private readonly int[] m_XStepFrames = new int[10];
         private readonly double[] m_XWorstMs = new double[3];
         private readonly string[] m_XWorstAt = new string[3];
         private int m_XGc0;
@@ -486,6 +524,9 @@ namespace SkiResortMod.Systems
                     case XStep.Filter:
                         StepFilter();
                         break;
+                    case XStep.Inset:
+                        StepInset();
+                        break;
                     case XStep.Write:
                         if (Volatile.Read(ref m_XW.Owner) != 0)
                             break;
@@ -603,7 +644,7 @@ namespace SkiResortMod.Systems
                     return;
                 }
                 m_XModeText = ThreadModeText(x);   // the paint's jobs; WriteDone adds the lettering's and the scanlines'
-                m_XStep = XStep.Letter;
+                m_XStep = InsetPlan(x) ? XStep.Inset : XStep.Letter;   // T352f step 3
                 return;
             }
             if (!m_XHandle.IsCompleted)
@@ -618,6 +659,7 @@ namespace SkiResortMod.Systems
             x.Lines = x.L.OvLines.L.AsArray().ToArray();
             x.Spots = x.L.OvSpots.L.AsArray().ToArray();
             x.Places = x.L.OvPlaces.L.AsArray().ToArray();   // T353b / T353c: the badge rows' anchors
+            KeepState(x);   // T352f
             HorizonOf(x);   // T352e (the job chain keeps every buffer)
             x.Note("paint (jobs)");
             m_XJobsPaintMs = Ms(x.Stamps[s_Stages.Length] - x.Stamps[0]);
@@ -639,7 +681,207 @@ namespace SkiResortMod.Systems
                 state.Dispose();
                 stamps.Dispose();
             });
+            if (x.Back != 0)
+                x.InsetNote = "none (the inset paints on the export threads; this game refused them)";
             m_XStep = XStep.Letter;
+        }
+
+        // ---- T352f step 3: the back side inset ------------------------------------------------------------------------------------------
+
+        /// <summary>Is an inset wanted and does it fit? The poster with names and the band, a back side in the painting, a free corner
+        /// (PosterRules.InsetPlace, with the compass and the cartouche the lettering will draw: both are pure, so StepLetter finds the same
+        /// boxes). Sets x.InsetLay and the note.</summary>
+        private bool InsetPlan(XWork x)
+        {
+            ExportOrder o = m_XOrder;
+            if (x.Back == 0 || !o.Labels || !m_XSize.Band || o.Facts == null || x.Hidden == null)
+                return false;
+            if (Environment.GetEnvironmentVariable("SKIRESORT_EXPORT_INSET") == "0")
+            {
+                x.InsetNote = "none (switched off for a test)";
+                return false;
+            }
+            float4 comp = InsetCompass(x, o), cbox;
+            bool cart = PosterRules.Cartouche(new List<float>(), new List<string>(), !string.IsNullOrEmpty(o.Facts.Area) ? o.Facts.Area : o.FallbackArea, o.Title,
+                o.Facts.Season, x.W, x.PaintH, x.Horizon, x.Resort, x.Lines, x.Spots, comp, out cbox);
+            if (!PosterRules.InsetPlace(x.W, x.PaintH, comp, cart, cbox, x.Lines, x.Spots, out PosterRules.InsetLayout lay))
+            {
+                x.InsetNote = "none (no free corner for it)";
+                return false;
+            }
+            x.InsetLay = lay;
+            m_XInsetPhase = 0;
+            return true;
+        }
+
+        private static float4 InsetCompass(XWork x, ExportOrder o) =>
+            PosterRules.Compass(new List<float>(), new List<string>(), o.North, x.W, x.AzDeg, PosterRules.LetteringOf(x.PaintH).CompassPx);
+
+        /// <summary>The inset's painting: the back set's input (SubsetOf), its own front jobs (its own scan picks its view), then PanoramaPlan's
+        /// stages on its own paint thread, after the main painting's buffers went back (the canvas and the overlay stay: the pair's peak is the
+        /// canvas plus the inset's paint). A failed or empty inset leaves the poster as it would be without a back side.</summary>
+        private void StepInset()
+        {
+            XWork x = m_XW;
+            if (m_XInsetPhase == 0)
+            {
+                SubsetOf(m_XInput, x.Hidden, m_XInsetInput, x.InsetMap);
+                if (m_XInsetInput.Trails.Count == 0)
+                {
+                    x.InsetNote = "none (the back set has no trail)";
+                    m_XStep = XStep.Letter;
+                    return;
+                }
+                TerrainHeightData hd = m_Terrain.GetHeightData();
+                if (!hd.isCreated)
+                    return;
+                var xi = new XWork { W = x.InsetLay.PicW, H = x.InsetLay.PicH, PaintH = x.InsetLay.PicH, Burst = x.Burst };
+                xi.L = NewWork();
+                xi.LAllocated = true;
+                xi.State = new NativeArray<PanoramaState>(1, Allocator.Persistent);
+                xi.Stamps = new NativeArray<long>(s_Stages.Length + 1, Allocator.Persistent);
+                xi.Probe = new NativeArray<int>(1, Allocator.Persistent);
+                xi.Managed = new NativeArray<int>(XJobCount, Allocator.Persistent);
+                x.Inset = xi;
+                m_XHandle = ScheduleFront(ref xi.L, xi.State, xi.Stamps, m_XInsetInput, hd, xi.W, xi.PaintH);
+                m_XInFlight = true;
+                m_XInsetPhase = 1;
+                return;
+            }
+            XWork inset = x.Inset;
+            if (m_XInsetPhase == 1)
+            {
+                if (!m_XHandle.IsCompleted)
+                    return;
+                m_XHandle.Complete();
+                m_XInFlight = false;
+                StartThread(inset, () => PaintThread(inset, ExportThreads), "inset");
+                m_XInsetPhase = 2;
+                return;
+            }
+            if (Volatile.Read(ref inset.Owner) != 0)
+                return;
+            if (inset.Refused || inset.Error != null || inset.Empty)
+            {
+                x.InsetNote = inset.Empty ? "none (the back set painted nothing)" : $"none (its paint failed: {inset.Error?.GetType().Name}: {inset.Error?.Message})";
+                x.FreeInset();
+                m_XStep = XStep.Letter;
+                return;
+            }
+            // the pair's peak: the main work's canvas and lists with the inset's own peak (its painting, freed by now)
+            long pair = x.NowBytes() - inset.NowBytes() + inset.PeakBytes;
+            if (pair > x.PeakBytes)
+            {
+                x.PeakBytes = pair;
+                x.PeakAt = "inset " + inset.PeakAt;
+            }
+            x.InsetNote = FormattableString.Invariant($"{inset.W} x {inset.H} at {inset.AzDeg:F0} deg, {m_XInsetInput.Trails.Count} trails and {m_XInsetInput.Lifts.Count} lifts, its view hides {inset.HiddenShare * 100f:F0} %, paint {Sum(inset.StageMs):F0} ms, peak {inset.PeakBytes / 1048576.0:F0} MB");
+            m_XStep = XStep.Letter;
+        }
+
+        private static double Sum(double[] a)
+        {
+            double s = 0.0;
+            foreach (double v in a)
+                s += v;
+            return s;
+        }
+
+        /// <summary>T352f step 3: the inset's lettering work: its trails' and lifts' names (numbered as the main picture's), its lines, no
+        /// elevations, places or commands, the main picture's type sizes and fonts (x.Font, shared: the inset never frees it).</summary>
+        private void InsetLetters(XWork x, FontBlob fonts, PosterRules.Lettering lt)
+        {
+            XWork xi = x.Inset;
+            if (xi == null || !xi.Canvas.IsCreated)
+                return;
+            ExportOrder o = m_XOrder;
+            var strings = new List<string>();
+            for (int i = 0; i < m_XInsetInput.TrailNames.Count; i++)
+                strings.Add(TrailText(o, x.InsetMap[i], m_XInsetInput.TrailNames[i]));
+            int liftSlot = strings.Count;
+            strings.AddRange(m_XInsetInput.LiftNames);
+            int numSlot = strings.Count;
+            for (int i = 0; i < m_XInsetInput.Trails.Count; i++)
+                strings.Add(NumberText(o, x.InsetMap[i]));
+            int empty = PosterRules.AddString(strings, "");
+            xi.Letter = new LetterWork
+            {
+                Text = LI<int>(), Str = LI<int>(), Out = LI<int>(),
+                Cmd = LF(), Marks = LF(), Reserved = LF(), Lines = LF(), Spots = LF(),
+                Segs = LF(), Pts = LF(), Cov = LF(), Hal = LF(), Discs = LF(), LiftSegs = LF(), Placed = LF(), Order = LF(), Wins = LF(),
+                Places = LF(), Glyphs = LF(), Rows = LF(), RowScratch = LF(),
+            };
+            xi.LetterAllocated = true;
+            foreach (string s in strings)
+            {
+                int first = xi.Letter.Text.Count;
+                PosterRules.CodePoints(s, ref xi.Letter.Text);
+                xi.Letter.Str.Add(first);
+                xi.Letter.Str.Add(xi.Letter.Text.Count - first);
+            }
+            foreach (float v in xi.Lines) xi.Letter.Lines.Add(v);
+            Pictos.Table(ref xi.Letter.Glyphs);
+            for (int i = 0; i < m_XInsetInput.Trails.Count; i++)
+            {
+                int t = x.InsetMap[i];
+                float4 m = t < o.Marks.Count ? o.Marks[t] : float4.zero;
+                xi.Letter.Marks.Add(m.x); xi.Letter.Marks.Add(m.y); xi.Letter.Marks.Add(m.z); xi.Letter.Marks.Add(m.w);
+            }
+            xi.Letter.Font = new PanoAI<byte> { A = x.Font };
+            xi.Letter.FontBase0 = fonts.Bases[0];
+            xi.Letter.FontBase1 = fonts.Bases[1];
+            xi.Letter.FontBase2 = fonts.Bases[2];
+            xi.Letter.FontBase3 = fonts.Bases[3];
+            xi.Letter.FontBase4 = -1;
+            xi.Letter.Canvas = new PanoAI<uint> { A = xi.Canvas };
+            xi.Letter.W = xi.W;
+            xi.Letter.H = xi.H;
+            xi.Letter.PaintH = xi.PaintH;
+            xi.Letter.Labels = 1;
+            xi.Letter.TrailSlot = 0;
+            xi.Letter.LiftSlot = liftSlot;
+            xi.Letter.SummitSlot = xi.Letter.BaseSlot = xi.Letter.PeakSlot = xi.Letter.LowSlot = xi.Letter.RoadSlot = empty;
+            xi.Letter.NumSlot = numSlot;
+            xi.Letter.Numbers = m_XInsetInput.Trails.Count;
+            xi.Letter.L = lt;
+        }
+
+        /// <summary>T352f step 4: a trail's name on the picture: "12 Falcon Plunge" while it carries a number (as the panel labels it), else the name.</summary>
+        private static string TrailText(ExportOrder o, int t, string name)
+        {
+            string n = NumberText(o, t);
+            return n.Length > 0 && !string.IsNullOrEmpty(name) ? n + " " + name : name ?? "";
+        }
+
+        private static string NumberText(ExportOrder o, int t) =>
+            t >= 0 && t < o.Numbers.Count && o.Numbers[t] >= 1 ? o.Numbers[t].ToString(System.Globalization.CultureInfo.InvariantCulture) : "";
+
+        /// <summary>T352f step 3: the inset's lettering, then its picture copied into the poster's canvas at its box (the parent's back thread).</summary>
+        private static void InsetPicture(XWork x)
+        {
+            XWork xi = x.Inset;
+            if (xi == null || !xi.LetterAllocated || !xi.Canvas.IsCreated)
+                return;
+            new LetterJob { P = xi.Letter, Paper = x.Paper, Fonts = 1, Managed = x.Managed }.Run();
+            NativeList<int> res = xi.Letter.Out.L;
+            if (res.Length >= LetterWork.OutCount)
+            {
+                x.InsetPlaced = res[0];
+                x.InsetDropped = res[1];
+                x.InsetDiscs = res[LetterWork.OutDiscs];
+            }
+            x.Note("inset letters");
+            int x0 = (int)x.InsetLay.PicX, y0 = (int)x.InsetLay.PicY;
+            for (int y = 0; y < xi.H; y++)
+            {
+                int dy = y0 + y;
+                if (dy < 0 || dy >= x.PaintH)
+                    continue;
+                int n = math.min(xi.W, x.W - x0);
+                if (n > 0 && x0 >= 0)
+                    NativeArray<uint>.Copy(xi.Canvas, y * xi.W, x.Canvas, dy * x.W + x0, n);
+            }
+            x.FreeInset();
         }
 
         private void StepLetter()
@@ -671,9 +913,13 @@ namespace SkiResortMod.Systems
             // the strings by slot (trail names, lift names, the spot texts, then the commands' own)
             var strings = new List<string>();
             int trailSlot = strings.Count;
-            strings.AddRange(m_XInput.TrailNames);
+            for (int i = 0; i < m_XInput.TrailNames.Count; i++)
+                strings.Add(TrailText(o, i, m_XInput.TrailNames[i]));   // T352f step 4: "12 Falcon Plunge" while it carries a number
             int liftSlot = strings.Count;
             strings.AddRange(m_XInput.LiftNames);
+            int numSlot = strings.Count;   // T352f step 5: the plates' numbers by trail
+            for (int i = 0; i < m_XInput.Trails.Count; i++)
+                strings.Add(NumberText(o, i));
             float summitM = float.NaN, baseM = float.NaN;
             float[] spots = x.Spots;
             var peakTexts = new List<string>();
@@ -704,7 +950,7 @@ namespace SkiResortMod.Systems
             float4 comp = default;
             if (o.Labels)
             {
-                comp = PosterRules.Compass(cmd, strings, o.North, w, ViewAzimuth(m_XInput), lt.CompassPx);
+                comp = PosterRules.Compass(cmd, strings, o.North, w, x.AzDeg, lt.CompassPx);   // T352f: the painted view's (the scan's) azimuth
                 reserved.Add(comp.x); reserved.Add(comp.y); reserved.Add(comp.z); reserved.Add(comp.w);
                 if (!m_XSize.Band)
                 {
@@ -727,6 +973,16 @@ namespace SkiResortMod.Systems
                 if (cart)
                 {
                     reserved.Add(cbox.x); reserved.Add(cbox.y); reserved.Add(cbox.z); reserved.Add(cbox.w);
+                }
+                if (x.Inset != null)
+                {
+                    // T352f step 3: the inset's box is reserved (no main name under it); its frame, heading and arrow are commands
+                    PosterRules.InsetLayout lay = x.InsetLay;
+                    reserved.Add(lay.X); reserved.Add(lay.Y); reserved.Add(lay.W); reserved.Add(lay.H);
+                    float2 from = x.Hidden.Length >= PanoramaPasses.HiddenHead && x.Hidden[3] >= 0f
+                        ? new float2(x.Hidden[3] * w / TrailMapRules.MapUnits, x.Hidden[4] * paintH / TrailMapRules.MapUnits) : new float2(-1f);
+                    int side = PosterRules.SideIndex(x.Inset.AzDeg);
+                    PosterRules.DrawInset(cmd, strings, lay, side < o.SideNames.Length ? o.SideNames[side] : "", from);
                 }
                 PosterRules.Band(o.Facts, m_XSize, strings, cmd, cart);
                 PosterRules.Neatline(cmd, reserved, m_XSize);
@@ -778,6 +1034,9 @@ namespace SkiResortMod.Systems
             x.Letter.LowSlot = lowSlot;
             x.Letter.RoadSlot = roadSlot;
             x.Letter.L = lt;
+            x.Letter.NumSlot = numSlot;
+            x.Letter.Numbers = m_XInput.Trails.Count;
+            InsetLetters(x, fonts, lt);   // T352f step 3 (after x.Font: the inset shares it)
             x.Paper = TrailMapRules.PackRgba(PosterRules.Paper);
             x.Fonts = needFonts ? 1 : 0;
             x.Raw = new NativeArray<byte>(x.H * PosterPng.RowBytes(w), Allocator.Persistent, NativeArrayOptions.UninitializedMemory);
@@ -835,6 +1094,10 @@ namespace SkiResortMod.Systems
                 x.BadgeFallback = res[10];
                 x.KeyMask = res[11];
                 x.DrawnMask = res[12];
+                x.Discs = res[LetterWork.OutDiscs];   // T352f step 5
+                x.Forced = res[LetterWork.OutForced];
+                x.LegendRows = res[LetterWork.OutLegend];
+                x.Lost = res[LetterWork.OutLost];
             }
             return ok;
         }
@@ -915,6 +1178,9 @@ namespace SkiResortMod.Systems
             sb.Append(FormattableString.Invariant($"{(m_XSize.Band ? "band" : "no band")}, names {(names ? "on" : "off")} (placed {x.Placed}, dropped {x.Dropped}, characters missing {x.Missing}); "));
             // r12 (slot 7 FAIL 2): the badge rows and the key's glyphs, so a field log shows a dropped row and a key that names only drawn glyphs
             sb.Append(FormattableString.Invariant($"badges placed {x.BadgeRows + x.BadgeLots} ({x.BadgeLots} P), dropped {x.BadgeDropped}{(x.BadgeFallback != 0 ? ", base row moved" : "")}; key glyphs {PlaceIds(x.KeyMask)} (drawn {PlaceIds(x.DrawnMask)}); "));
+            // T352f: the number plates (and the last-resort ones), the legend, the azimuth and the back side's inset
+            sb.Append(FormattableString.Invariant($"plates {x.Discs} ({x.Forced} last resort), legend rows {x.LegendRows}, numbered lost {x.Lost}; view {x.AzDeg:F0} deg; "));
+            sb.Append(FormattableString.Invariant($"back side {(x.Back != 0 ? "yes" : "no")} (hidden {x.HiddenShare * 100f:F0} %, low trails {x.LowTrails}), inset {x.InsetNote}; "));
             sb.Append("mode ").Append(m_XModeText).Append("; ");
             sb.Append(FormattableString.Invariant($"worker ms: heights {m_XHeightsMs:F0}, snapshot {m_XSnapshotMs:F0}, "));
             if (m_XJobsStages.Length > 0)
@@ -980,6 +1246,14 @@ namespace SkiResortMod.Systems
             m_XW = null;
             if (x != null)
             {
+                XWork inset = x.Inset;
+                if (inset != null)
+                {
+                    // T352f: the inset's paint thread frees its own work (Owner 2); otherwise the parent's freeing takes it
+                    inset.Cancel = true;
+                    if (Interlocked.CompareExchange(ref inset.Owner, 2, 1) == 1)
+                        x.Inset = null;
+                }
                 x.Cancel = true;
                 if (Interlocked.CompareExchange(ref x.Owner, 2, 1) != 1)
                     Task.Run(() => x.FreeAll());   // the main thread held it: freed off the frame
@@ -995,13 +1269,14 @@ namespace SkiResortMod.Systems
         {
             s_XWarmStop = true;   // r10: the warm Run ends at its next round (one round is five empty Runs)
             XWork x = m_XW;
+            XWork inset = x?.Inset;
             CancelExport();
             var sw = Stopwatch.StartNew();
             while (s_XWarmRunning && sw.ElapsedMilliseconds < 500)
                 Thread.Sleep(5);
             if (x == null)
                 return;
-            while (!x.Finished && sw.ElapsedMilliseconds < 2000)
+            while ((!x.Finished || (inset != null && !inset.Finished)) && sw.ElapsedMilliseconds < 2000)
                 Thread.Sleep(5);
         }
 
@@ -1061,6 +1336,17 @@ namespace SkiResortMod.Systems
             x.Resort = PosterRules.ResortBins(sky, x.W, x.PaintH, i => x.L.Depth.Get(i), beyond);   // the ski mountain's own outline (the emblem)
         }
 
+        /// <summary>T352f: the painted view's azimuth and hidden set out of the state (before the state goes back).</summary>
+        private static void KeepState(XWork x)
+        {
+            PanoramaState st = x.State[0];
+            x.AzDeg = st.AzDeg;
+            x.Back = st.Back;
+            x.LowTrails = st.LowTrails;
+            x.HiddenShare = st.HiddenShare;
+            x.Hidden = x.L.OvHidden.L.AsArray().ToArray();   // T352f step 3: the back set (a few hundred bytes)
+        }
+
         private static void PaintThread(XWork x, int threads)
         {
             Crew crew = null;
@@ -1118,6 +1404,7 @@ namespace SkiResortMod.Systems
                     x.Lines = x.L.OvLines.L.AsArray().ToArray();
                     x.Spots = x.L.OvSpots.L.AsArray().ToArray();
                     x.Places = x.L.OvPlaces.L.AsArray().ToArray();   // T353b / T353c
+                    KeepState(x);   // T352f
                 }
                 x.Stage = XFreePainting;
                 t0 = Stopwatch.GetTimestamp();
@@ -1153,6 +1440,9 @@ namespace SkiResortMod.Systems
                 {
                     x.Stage = XLetters;
                     t0 = Stopwatch.GetTimestamp();
+                    InsetPicture(x);   // T352f step 3: the inset lettered and copied in first (its box is reserved, so the main names keep off it)
+                    if (x.Cancel)
+                        return;
                     new LetterJob { P = x.Letter, Paper = x.Paper, Fonts = x.Fonts, Managed = x.Managed }.Run();
                     x.Note("letters");
                     bool fontsOk = ReadLetters(x);

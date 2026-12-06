@@ -201,6 +201,11 @@ namespace PanoramaBatch
                 last = now;
             }
             var st = new PanoramaState { AzDeg = az, Width = w, Height = h, AreaGiven = areaGiven, AreaSummit = areaSummit, AreaBase = areaBase, AreaLow = areaLow, AreaPeakA = peakA, AreaPeakB = peakB };
+            if (float.IsNaN(az))
+            {
+                st.AzDeg = 0f;   // T352f step 1: NaN = the game's pick (PanoramaWork.ScanAzimuth in the frame step)
+                st.AzAuto = 1;
+            }
             wk.Prepare(ref st);
             Stamp();
             for (int r = 0; r < st.RRows; r++)
@@ -211,6 +216,7 @@ namespace PanoramaBatch
             Stamp();
             wk.Prepare2(ref st);
             Stamp();
+            wk.ScanAzimuth(ref st);
             wk.Frame(ref st);
             Stamp();
             for (int c = 0; c < w; c++)
@@ -244,6 +250,7 @@ namespace PanoramaBatch
                 wk.PaperRow(st, y);
             Stamp();
             wk.Overlay(st);
+            wk.HiddenSet(ref st);   // T352f step 2
             Stamp();
             LastMs = ms.ToArray();
             return st;

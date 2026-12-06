@@ -65,6 +65,25 @@ namespace SkiResortMod.Systems
         public static float BottomShareOf(int roadBand) => roadBand != 0 ? PanoramaRoads.BottomShareRoads : BottomShare;
         public const float SummitSideM = 300f, SummitEdgeShare = 0.12f, FrontPitchMaxDeg = 50f, VisTolM = 10f;
         public const float FarBandShare = 0.22f, SkyMarginShare = 0.05f;
+        /// <summary>T352f step 1: the azimuth scan (the host's PR-4 table): ScanSteps azimuths 360 / ScanSteps degrees apart, each framed and
+        /// marched at ScanPx x ScanPx.</summary>
+        public const int ScanSteps = 24, ScanPx = 256;
+        /// <summary>T352f step 2: the scene has a back side when the view hides over BackHiddenShare of the trail length, or BackLowCount trails
+        /// or more each show under BackLowShare of their length. A trail under BackSetShare visible (and a lift whose line the view hides
+        /// over half of, or whose base station it hides) belongs to the back set (the "Back side" view and the poster inset).</summary>
+        public const float BackHiddenShare = 0.15f, BackLowShare = 0.30f, BackSetShare = 0.50f;
+        public const int BackLowCount = 2;
+        /// <summary>OvHidden's head: back flag, hidden share, low trail count, arrow x, arrow y (map units, -1 none), trail count, lift count.</summary>
+        public const int HiddenHead = 7;
+
+        /// <summary>T352f: is trail t in the back set of an OvHidden copy (h)? The hub's "Back side" view, the export's inset and the host read it.</summary>
+        public static bool BackTrail(float[] h, int t) => h != null && h.Length >= HiddenHead && t >= 0 && t < (int)h[5] && HiddenHead + t < h.Length
+                                                           && h[HiddenHead + t] < BackSetShare;
+
+        /// <summary>T352f: is lift l in the back set of an OvHidden copy (h)?</summary>
+        public static bool BackLift(float[] h, int l) => h != null && h.Length >= HiddenHead && l >= 0 && l < (int)h[6] && HiddenHead + (int)h[5] + l < h.Length
+                                                          && h[HiddenHead + (int)h[5] + l] > 0.5f;
+
         public const float StationRopeM = 9f;
         public const int LightStride = 7;
         /// <summary>The light grids' cells per side at most (LightGrid.Build: extent / 640 main, / 320 backdrop): the parallel jobs are
@@ -986,6 +1005,14 @@ namespace SkiResortMod.Systems
         public int HasBase, RoadBand;
         /// <summary>1 once Prepare found content (a trail or a lift): an empty scene paints nothing (the caller falls back to Plan).</summary>
         public int Ok;
+        /// <summary>T352f step 1: 1 = the frame step picks AzDeg first (ScanAzimuth, the host's Renderer.ScanAzimuths: ScanSteps azimuths at
+        /// ScanPx); 0 = AzDeg is given (a cached scan, a host test). AzScore: the winner's score.</summary>
+        public int AzAuto;
+        public float AzScore;
+        /// <summary>T352f step 2: the hidden set (Overlay): HiddenShare = the trail length the view hides over the whole trail length,
+        /// LowTrails = trails under BackLowShare visible, Back = 1 when the scene has a back side (BackSideOf).</summary>
+        public float HiddenShare;
+        public int LowTrails, Back;
     }
 
     /// <summary>Heights for the rules (Scene.cs Field): the main grid bilinear, the backdrop outside it, a blend over FadeM at the main
@@ -1113,6 +1140,9 @@ namespace SkiResortMod.Systems
         public TF Line, Geo, GeoIdx, Cuts;
         // overlay (P1): lines (kind, index, count, then count x (x, y, flags)), spots (kind, x, y, m, visible), in map units
         public TF OvLines, OvSpots;
+        // T352f step 2: the hidden set (HiddenSet: back, hidden share, low trails, arrow x, y, trail count, lift count, then each trail's
+        // visible share, then each lift's back flag), a few hundred bytes
+        public TF OvHidden;
         // T344 (P3a): the roads near the base; T352d: the kept roads (PanoramaRoads records: n, width, kind, name, then n x (x, y, z)) and
         // the snapshot's road name table (RoadAggs: the aggregate entities as index low, index high, version low, version high; the game's
         // main thread names them, PanoramaSystem.RoadNamesOf; no pass reads it)
@@ -1744,28 +1774,8 @@ namespace SkiResortMod.Systems
         {
             if (st.Ok == 0)
                 return;
+            FrameView(ref st);
             int w = st.Width, h = st.Height;
-            float2 center = (st.ContentMin + st.ContentMax) * 0.5f;
-            // T352d: the foreground band (a road near the base: the content ends higher, the bottom shows the valley road and the village)
-            st.HasBase = PanoramaRoads.BaseAnchor(ref Lifts, ref Buildings, out st.BaseAt) ? 1 : 0;
-            st.RoadBand = PanoramaRoads.HasBandRoad(ref RoadPts, st.BaseAt, st.HasBase != 0) ? 1 : 0;
-            float bandAspect = h * (PanoramaPasses.BottomShareOf(st.RoadBand) - PanoramaPasses.TopShare) / (w * (1f - 2f * PanoramaPasses.SideShare));
-            float bestErr = float.MaxValue;
-            int best = 0;
-            for (int k = 0; k < 5; k++)
-            {
-                float mul = PhiMulOf(k);
-                FrameAt(ref st, st.AzDeg, w, h, center, mul, out float aspect);
-                float err = math.abs(math.log(aspect / bandAspect)) + 0.25f * math.abs(math.log(mul));
-                if (err < bestErr)
-                {
-                    bestErr = err;
-                    best = k;
-                }
-            }
-            // the tables of the winner (FrameAt is deterministic: the same view again)
-            FrameAt(ref st, st.AzDeg, w, h, center, PhiMulOf(best), out _);
-            st.PhiMul = PhiMulOf(best);
             st.V.SunSign = SunSide(st.V);
             st.DMax = st.V.DMin + (st.V.TableCount - 1) * PanoramaRules.TableStepM;
             // light grid frames (LightGrid.Build's first lines)
@@ -1792,6 +1802,112 @@ namespace SkiResortMod.Systems
             ColSamples.Resize(w);
             Sky.Resize(w);
             SkyS.Resize(w);
+        }
+
+        /// <summary>T352f step 1: the view's azimuth as the host picks it (Renderer.ScanAzimuths, PR-4), when st.AzAuto is set: for each of
+        /// ScanSteps azimuths the view framed at ScanPx x ScanPx (FrameView: the same pitch, fit and bend as the painting's), the columns
+        /// marched, then the score (PanoramaRules.AzimuthScore) of the visible trail length (each trail weighted by the square root of its
+        /// length), the uphill bonus (the lifts' summed directions, unsnapped) and the hidden lift ends (a station's roof point). The first
+        /// highest score wins. Runs in the frame step before Frame (Content, TrailLenM and the stations still held); Frame redoes the
+        /// tables and the per-pixel buffers at the painting's size. PB-az: the port's pick equals the host's for every scene.</summary>
+        public void ScanAzimuth(ref PanoramaState st)
+        {
+            if (st.Ok == 0 || st.AzAuto == 0)
+                return;
+            int w0 = st.Width, h0 = st.Height, n = PanoramaPasses.ScanPx;
+            st.Width = n;
+            st.Height = n;
+            float2 up = float2.zero;
+            for (int l = 0; l < Lifts.Count; l++)
+                up += math.normalizesafe(Lifts.Get(l).Top - Lifts.Get(l).Base);
+            float upAz = math.lengthsq(up) < 1e-6f ? 0f : math.degrees(math.atan2(up.x, up.y));
+            Depth.Resize(n * n);
+            Wx.Resize(n * n);
+            Wz.Resize(n * n);
+            Wh.Resize(n * n);
+            float best = 0f, bestAz = 0f;
+            for (int i = 0; i < PanoramaPasses.ScanSteps; i++)
+            {
+                float az = i * 360f / PanoramaPasses.ScanSteps;
+                st.AzDeg = az;
+                FrameView(ref st);
+                float score = ScanScore(st.V, math.cos(math.radians(az - upAz)));
+                if (i == 0 || score > best)
+                {
+                    best = score;
+                    bestAz = az;
+                }
+            }
+            st.AzDeg = bestAz;
+            st.AzScore = best;
+            st.AzAuto = 0;
+            st.Width = w0;
+            st.Height = h0;
+        }
+
+        /// <summary>One scan view's score (Renderer.March + Visibility + AzimuthScore, the scan's part only).</summary>
+        private float ScanScore(in PanoramaRules.View v, float uphillCos)
+        {
+            float dMax = v.DMin + (v.TableCount - 1) * PanoramaRules.TableStepM;
+            for (int c = 0; c < v.Width; c++)
+                PanoramaRules.MarchColumn(ref F, ref FTab, ref CTab, v, c, dMax, ref Depth, ref Wx, ref Wz, ref Wh);
+            int nt = Trails.Count;
+            Scratch.Resize(math.max(nt, 1));
+            for (int t = 0; t < nt; t++)
+                Scratch.Set(t, 0f);
+            for (int i = 0; i < Content.Count; i++)
+            {
+                PanoContent c = Content.Get(i);
+                if (c.Trail < 0)
+                    continue;
+                float g = F.Height(c.P.x, c.P.y);
+                float3 s = PanoramaRules.Project(ref FTab, ref CTab, v, c.P.x, c.P.y, g + 0.5f);
+                if (PointVisible(v, s))
+                    Scratch.Set(c.Trail, Scratch.Get(c.Trail) + c.LenM);
+            }
+            float weighted = 0f;
+            for (int t = 0; t < nt; t++)
+            {
+                float len = TrailLenM.Get(t);
+                if (len > 0f)
+                    weighted += math.sqrt(len) * Scratch.Get(t) / len;
+            }
+            int hidden = 0;
+            for (int i = 0; i < Stations.Count; i++)
+            {
+                PanoStation sn = Stations.Get(i);
+                float3 s = PanoramaRules.Project(ref FTab, ref CTab, v, sn.P.x, sn.P.y, F.Height(sn.P.x, sn.P.y) + 6f);
+                if (!PointVisible(v, s))
+                    hidden++;
+            }
+            return PanoramaRules.AzimuthScore(weighted, uphillCos, hidden);
+        }
+
+        /// <summary>The view only (Frame's first part; the scan's frame): the foreground band, the best of five pitches, the winner's tables.</summary>
+        private void FrameView(ref PanoramaState st)
+        {
+            int w = st.Width, h = st.Height;
+            float2 center = (st.ContentMin + st.ContentMax) * 0.5f;
+            // T352d: the foreground band (a road near the base: the content ends higher, the bottom shows the valley road and the village)
+            st.HasBase = PanoramaRoads.BaseAnchor(ref Lifts, ref Buildings, out st.BaseAt) ? 1 : 0;
+            st.RoadBand = PanoramaRoads.HasBandRoad(ref RoadPts, st.BaseAt, st.HasBase != 0) ? 1 : 0;
+            float bandAspect = h * (PanoramaPasses.BottomShareOf(st.RoadBand) - PanoramaPasses.TopShare) / (w * (1f - 2f * PanoramaPasses.SideShare));
+            float bestErr = float.MaxValue;
+            int best = 0;
+            for (int k = 0; k < 5; k++)
+            {
+                float mul = PhiMulOf(k);
+                FrameAt(ref st, st.AzDeg, w, h, center, mul, out float aspect);
+                float err = math.abs(math.log(aspect / bandAspect)) + 0.25f * math.abs(math.log(mul));
+                if (err < bestErr)
+                {
+                    bestErr = err;
+                    best = k;
+                }
+            }
+            // the tables of the winner (FrameAt is deterministic: the same view again)
+            FrameAt(ref st, st.AzDeg, w, h, center, PhiMulOf(best), out _);
+            st.PhiMul = PhiMulOf(best);
         }
 
         private static PanoGrid LightFrame(PanoGrid g, bool main)
@@ -3572,6 +3688,86 @@ namespace SkiResortMod.Systems
                 float3 s = PanoramaRules.Project(ref FTab, ref CTab, v, baseAt.x, baseAt.y, baseH);
                 AddSpot(v, PanoramaPasses.SpotBase, s, baseH, PointVisible(v, s));
             }
+        }
+
+        /// <summary>T352f step 2: the scene's hidden set from the overlay just written (Overlay; the same samples the labels read). A trail's
+        /// visible share is its visible samples over its samples (the samples sit every OverlayStepM along it); the hidden share is the hidden
+        /// trail length over the whole. The scene has a back side (st.Back) when the hidden share is over BackHiddenShare, or BackLowCount
+        /// trails or more show under BackLowShare. The back set: the trails under BackSetShare visible, the lifts whose line the view hides
+        /// over half of or whose base station it hides. The inset's arrow starts at the top station of a back lift the view shows (the shared
+        /// top), else at the summit spot, else none (-1).</summary>
+        public void HiddenSet(ref PanoramaState st)
+        {
+            OvHidden.Clear();
+            st.Back = 0;
+            st.HiddenShare = 0f;
+            st.LowTrails = 0;
+            if (st.Ok == 0)
+                return;
+            PanoramaRules.View v = st.V;
+            int nt = Trails.Count, nl = Lifts.Count;
+            for (int k = 0; k < PanoramaPasses.HiddenHead; k++)
+                OvHidden.Add(0f);
+            OvHidden.Set(5, nt);
+            OvHidden.Set(6, nl);
+            for (int k = 0; k < nt + nl; k++)
+                OvHidden.Add(0f);
+            float hidden = 0f, total = 0f;
+            int low = 0, i = 0;
+            float2 arrow = new float2(-1f);
+            while (i + 2 < OvLines.Count)
+            {
+                int kind = (int)OvLines.Get(i), idx = (int)OvLines.Get(i + 1), n = (int)OvLines.Get(i + 2);
+                int vis = 0;
+                for (int j = 0; j < n; j++)
+                    if (((int)OvLines.Get(i + 3 + 3 * j + 2) & PanoramaPasses.FlagVisible) != 0)
+                        vis++;
+                float share = n > 0 ? vis / (float)n : 0f;
+                if (kind == PanoramaPasses.LineTrail && idx >= 0 && idx < nt)
+                {
+                    PanoTrail tr = Trails.Get(idx);
+                    int segs = tr.Loop != 0 ? tr.Count : tr.Count - 1;
+                    float len = 0f;
+                    for (int s = 0; s < segs; s++)
+                        len += math.distance(Pts.Get(tr.First + s), Pts.Get(tr.First + (s + 1) % tr.Count));
+                    total += len;
+                    hidden += len * (1f - share);
+                    if (share < PanoramaPasses.BackLowShare)
+                        low++;
+                    OvHidden.Set(PanoramaPasses.HiddenHead + idx, share);
+                }
+                else if (kind == PanoramaPasses.LineLift && idx >= 0 && idx < nl)
+                {
+                    PanoLift lift = Lifts.Get(idx);
+                    float2 dir = math.normalizesafe(lift.Top - lift.Base);
+                    float2 bp = lift.Base - dir * PanoramaPasses.StationOffsetM, tp = lift.Top + dir * PanoramaPasses.StationOffsetM;
+                    float3 bs = PanoramaRules.Project(ref FTab, ref CTab, v, bp.x, bp.y, F.Height(bp.x, bp.y) + 6f);
+                    float3 ts = PanoramaRules.Project(ref FTab, ref CTab, v, tp.x, tp.y, F.Height(tp.x, tp.y) + 6f);
+                    bool back = share < 0.5f || !PointVisible(v, bs);
+                    OvHidden.Set(PanoramaPasses.HiddenHead + nt + idx, back ? 1f : 0f);
+                    if (back && arrow.x < 0f && PointVisible(v, ts))
+                    {
+                        int2 m = MapUnits(v, ts.xy);
+                        arrow = new float2(m.x, m.y);
+                    }
+                }
+                i += 3 + 3 * n;
+            }
+            st.HiddenShare = total > 0f ? hidden / total : 0f;
+            st.LowTrails = low;
+            st.Back = st.HiddenShare > PanoramaPasses.BackHiddenShare || low >= PanoramaPasses.BackLowCount ? 1 : 0;
+            if (arrow.x < 0f)
+                for (int s = 0; s + 4 < OvSpots.Count; s += 5)
+                    if ((int)OvSpots.Get(s) == PanoramaPasses.SpotSummit && OvSpots.Get(s + 4) > 0.5f)
+                    {
+                        arrow = new float2(OvSpots.Get(s + 1), OvSpots.Get(s + 2));
+                        break;
+                    }
+            OvHidden.Set(0, st.Back);
+            OvHidden.Set(1, st.HiddenShare);
+            OvHidden.Set(2, low);
+            OvHidden.Set(3, arrow.x);
+            OvHidden.Set(4, arrow.y);
         }
 
         /// <summary>T352d: every named road (PanoramaRoads.Named) as a LineRoad record: its plan points resampled every OverlayStepM (at most
