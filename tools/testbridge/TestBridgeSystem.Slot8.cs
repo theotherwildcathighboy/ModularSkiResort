@@ -7,9 +7,17 @@
 //        H, covered, storm scale, runout points, debris span), the reason (SkiHazardSystem.ReasonOf) and the saved SkiTrailHazard fields;
 //        per ski area the danger, the coverage share and the active patrol count; the debris-closed lifts; the slide counters.
 //   storm {precip 1.0, tempC -12, from -11, hours 12}: writes SkiDaySystem's year climate table (m_YearPrecip / m_YearAmbient, the arrays
-//        TryHazardClimate hands the hazard pass) for the hour keys hourNow+from .. hourNow+from+hours-1 (wrapped). The originals are kept
-//        for `calm`. The live ring (powder, the game's snow) is not touched: use the `climate` op's overrides for that.
-//   calm: puts the written hours back.
+//        TryHazardClimate hands the hazard pass) for the hour keys hourNow+from .. hourNow+from+hours-1 (wrapped). r14: the written hours
+//        of the last 24 also go into SkiDaySystem's powder ring (m_Precip / m_Ambient, newest at 0), and the ski-day snapshot is rebuilt at
+//        the next pass, so the powder (the SkiDays input, the rush) sees the storm too. The ring shifts one sample per game hour, so the
+//        storm ages out of it after 24 h; a full resample (a time jump, a climate change) drops it at once. The originals are kept for `calm`.
+//        The game's own snow (vanilla weather) is not touched: use the `climate` op's overrides for that.
+//   calm: puts the written hours back (the ring entries at their shifted places, while still in the ring).
+//   close {trail, on true}: r14, the player's Close on a trail (SkiTrail FlagClosed) through TrailSystem.RequestFeatures (the hub's feature
+//        toggle path: KeepKind, no charge, undoable). on false opens it again. The catalog row's Open follows at its next rebuild.
+//   climate: r14, the year table as a fixture CSV (hourIndex,normalizedDate,tempC,precipitation,precipHourMean,cloudiness; precipHourMean
+//        repeats the hour's precipitation: the game keeps no 5-minute mean) plus the snow line's base height, lapse and freezing point.
+//        tests/ResortBatch reads columns 2 and 3 only (AV-12, AV-14): slot 9 settles the Corwen snowfall gap with it.
 //   rearm {hours 24}: every SkiTrailHazard's m_ArmFrame = now - hours game hours (only that field), so the written past hours count.
 //   pass: the next update (at most 256 frames) runs a full hazard pass (m_LastHour = int.MinValue), as a switch flip does.
 //   slide {trail (a name substring or "index:version"), dry false}: the slide of T354b on that trail now, past the dice and the window:
@@ -38,6 +46,8 @@ namespace SkiTestBridge
         private Type m_HazardType, m_HazardCompType, m_SkiDayType;
         private object m_HazardSystem, m_SkiDaySystem;
         private readonly Dictionary<int, (float p, float t)> m_StormSaved = new Dictionary<int, (float, float)>();
+        private readonly Dictionary<int, (float p, float t)> m_RingSaved = new Dictionary<int, (float, float)>();   // r14: ring index at m_RingHour
+        private int m_RingHour = -1;
 
         private object HazardSystem()
         {
@@ -78,6 +88,8 @@ namespace SkiTestBridge
                     m_HazardType.GetField("m_LastHour", kAny).SetValue(m_HazardSystem, int.MinValue);
                     return new JObject { ["pass"] = "at the next update (256 frames at most)", ["frame"] = m_Simulation.frameIndex };
                 case "slide": return HazardSlide(args);
+                case "close": return HazardClose(args);
+                case "climate": return HazardClimate();
                 case "destroy": return HazardDestroy(args);
                 case "disasters":
                 {
@@ -87,7 +99,7 @@ namespace SkiTestBridge
                         city.naturalDisasters = (bool)args["on"];
                     return new JObject { ["before"] = before, ["after"] = city.naturalDisasters };
                 }
-                default: throw new ArgumentException($"hazard: unknown action '{action}' (read, storm, calm, rearm, pass, slide, destroy, disasters)");
+                default: throw new ArgumentException($"hazard: unknown action '{action}' (read, storm, calm, rearm, pass, slide, close, climate, destroy, disasters)");
             }
         }
 
@@ -179,6 +191,13 @@ namespace SkiTestBridge
             int from = (int?)args["from"] ?? -11, hours = (int?)args["hours"] ?? 12;
             int n = precip.Length;
             var written = new JArray();
+            var ringP = (float[])DayField("m_Precip");
+            var ringT = (float[])DayField("m_Ambient");
+            bool ringValid = (bool)DayField("m_RingValid");
+            if (m_RingHour >= 0 && m_RingHour != hourNow)
+                ShiftRingSaved(hourNow);
+            m_RingHour = hourNow;
+            var ring = new JArray();
             for (int k = 0; k < hours; k++)
             {
                 int h = ((hourNow + from + k) % n + n) % n;
@@ -187,8 +206,82 @@ namespace SkiTestBridge
                 precip[h] = p;
                 ambient[h] = tc;
                 written.Add(h);
+                // r14: the powder ring (newest at 0 = hourNow): only the past 24 h, and only while the ring is sampled
+                int age = from + k <= 0 ? -(from + k) : -1;
+                if (ringValid && age >= 0 && age < ringP.Length)
+                {
+                    if (!m_RingSaved.ContainsKey(age))
+                        m_RingSaved[age] = (ringP[age], ringT[age]);
+                    ringP[age] = p;
+                    ringT[age] = tc;
+                    ring.Add(age);
+                }
             }
-            return new JObject { ["hourNow"] = hourNow, ["tableHours"] = n, ["written"] = written, ["precip"] = p, ["tempC"] = tc };
+            if (ring.Count > 0)
+                m_SkiDayType.GetField("m_SnapshotValid", kAny).SetValue(m_SkiDaySystem, false);   // the powder follows at the next pass
+            return new JObject
+            {
+                ["hourNow"] = hourNow, ["tableHours"] = n, ["written"] = written, ["precip"] = p, ["tempC"] = tc, ["ring"] = ring,
+                ["ringValid"] = ringValid,
+            };
+        }
+
+        /// <summary>r14: the saved ring entries follow the ring's hourly shift (index + hours passed); those past the ring are dropped (the
+        /// storm sample aged out by itself).</summary>
+        private void ShiftRingSaved(int hourNow)
+        {
+            int n = ((float[])DayField("m_YearPrecip"))?.Length ?? 288;
+            int passed = ((hourNow - m_RingHour) % n + n) % n;
+            var moved = new Dictionary<int, (float p, float t)>();
+            foreach (KeyValuePair<int, (float p, float t)> kv in m_RingSaved)
+                if (kv.Key + passed < 24)
+                    moved[kv.Key + passed] = kv.Value;
+            m_RingSaved.Clear();
+            foreach (KeyValuePair<int, (float p, float t)> kv in moved)
+                m_RingSaved[kv.Key] = kv.Value;
+            m_RingHour = hourNow;
+        }
+
+        /// <summary>r14: the player's Close on a trail (FlagClosed) through TrailSystem.RequestFeatures, as the hub's feature toggles call it.</summary>
+        private JObject HazardClose(JObject args)
+        {
+            HazardSystem();
+            Entity trail = HazardFindTrail((string)args["trail"] ?? throw new ArgumentException("hazard close: trail"));
+            bool on = (bool?)args["on"] ?? true;
+            Assembly mod = m_HazardType.Assembly;
+            Type trails = mod.GetType("SkiResortMod.Systems.TrailSystem") ?? throw new InvalidOperationException("TrailSystem is not loaded");
+            int flagClosed = (int)mod.GetType("SkiResortMod.Systems.TrailRules").GetField("FlagClosed", BindingFlags.Static | BindingFlags.Public).GetValue(null);
+            byte keepKind = (byte)trails.GetField("KeepKind", BindingFlags.Static | BindingFlags.Public).GetValue(null);
+            object sys = World.GetExistingSystemManaged(trails) ?? throw new InvalidOperationException("TrailSystem is not registered");
+            trails.GetMethod("RequestFeatures", kAny).Invoke(sys, new object[] { trail, keepKind, flagClosed, on ? flagClosed : 0, "bridge hazard close" });
+            return new JObject
+            {
+                ["trail"] = EntityId(trail), ["name"] = HazardTrailName(trail), ["closed"] = on, ["queued"] = "TrailSystem applies it at its next update",
+                ["frame"] = m_Simulation.frameIndex,
+            };
+        }
+
+        /// <summary>r14: the year table as a fixture CSV (see the file header) and the snow line's numbers.</summary>
+        private JObject HazardClimate()
+        {
+            HazardSystem();
+            var precip = (float[])DayField("m_YearPrecip");
+            var ambient = (float[])DayField("m_YearAmbient");
+            var cloud = (float[])DayField("m_YearCloud");
+            if (precip == null || ambient == null)
+                throw new InvalidOperationException("the year climate table is not sampled yet (run the sim a moment)");
+            int n = precip.Length;
+            var sb = new System.Text.StringBuilder("hourIndex,normalizedDate,tempC,precipitation,precipHourMean,cloudiness\n");
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            for (int h = 0; h < n; h++)
+                sb.Append(h).Append(',').Append(((double)h / n).ToString("F6", inv)).Append(',').Append(ambient[h].ToString("F3", inv)).Append(',')
+                  .Append(precip[h].ToString("F4", inv)).Append(',').Append(precip[h].ToString("F4", inv)).Append(',')
+                  .Append((cloud != null && h < cloud.Length ? cloud[h] : 0f).ToString("F4", inv)).Append('\n');
+            return new JObject
+            {
+                ["hours"] = n, ["baseHeight"] = (float)DayField("m_BaseHeight"), ["lapsePerM"] = (float)DayField("m_Lapse"),
+                ["freezingC"] = (float)DayField("m_Freezing"), ["stormHoursWritten"] = m_StormSaved.Count, ["csv"] = sb.ToString(),
+            };
         }
 
         private JObject HazardCalm()
@@ -207,7 +300,25 @@ namespace SkiTestBridge
                 }
             }
             m_StormSaved.Clear();
-            return new JObject { ["restored"] = restored };
+            int ringRestored = 0;
+            if (m_RingHour >= 0)
+            {
+                ShiftRingSaved((int)DayField("m_HourKey"));
+                var ringP = (float[])DayField("m_Precip");
+                var ringT = (float[])DayField("m_Ambient");
+                foreach (KeyValuePair<int, (float p, float t)> kv in m_RingSaved)
+                    if (kv.Key < ringP.Length)
+                    {
+                        ringP[kv.Key] = kv.Value.p;
+                        ringT[kv.Key] = kv.Value.t;
+                        ringRestored++;
+                    }
+                if (ringRestored > 0)
+                    m_SkiDayType.GetField("m_SnapshotValid", kAny).SetValue(m_SkiDaySystem, false);
+            }
+            m_RingSaved.Clear();
+            m_RingHour = -1;
+            return new JObject { ["restored"] = restored, ["ringRestored"] = ringRestored };
         }
 
         private JObject HazardRearm(JObject args)
@@ -284,7 +395,7 @@ namespace SkiTestBridge
                 reply["slid"] = false;
                 return reply;
             }
-            bool changed = (bool)HzCall("Slide", trail, m, hz, m_Simulation.frameIndex, destroy, lifts, 1.0, 0.0);
+            bool changed = (bool)HzCall("Slide", trail, m, hz, m_Simulation.frameIndex, destroy, lifts, 1.0, 0.0, (int)occ[5]);   // r14: the cap count
             if (changed)
                 HzCall("Published");
             reply["slid"] = true;

@@ -277,6 +277,10 @@ namespace SkiResortMod.Systems
             public int CapacityCarless, ParkingPeople, ParkingRedirected, ParkingRefused;
             public int LiftPeople;   // 1.1 L2: the lift term (-1 = ungated), the hub's limit row reads it with Limit == Lifts
             public byte ParkingFull;   // 1.0.5: every gated pool of the area's target lodges had no room at this pass (measure)
+            // r14 (T354d measure): the rolled decisions whose best area had a rush factor above 1 (a miss counted at its last sighting, as
+            // the pool), the claims among them, and their chances with the rush and without it (the rush's share of the claims: SkiDays [rush]).
+            public int RushDecisions, RushClaims;
+            public double RushChanceSum, RushBaseSum;
         }
 
         /// <summary>ResolveJob's per-area outcome counters (one extra row for orphans).</summary>
@@ -1924,7 +1928,7 @@ namespace SkiResortMod.Systems
                 // The best area: one roll against the best area's chance only.
                 int bestA = -1, bestLi = -1;
                 byte bestCls = 0;
-                double bestP = 0.0, bestD = double.PositiveInfinity;
+                double bestP = 0.0, bestD = double.PositiveInfinity, bestP0 = 0.0;   // bestP0: the winner's chance without the rush (r14)
                 EntityRef bestSign = default;
                 bool bestOffDayOnly = false;   // the winner fits only with the off-day deadline (the measure)
                 bool bestCarlessDepot = false;   // the winner is a depot picked by the carless rule (the measure)
@@ -2003,9 +2007,11 @@ namespace SkiResortMod.Systems
                     bool onPass = holderHere || (tourist && DestPassAt(hh, aj, co.PriceTolerance));
                     double p = SkiDayRules.Chance(who, aj.Attraction, d / 1000.0, aj.OpenShare, aj.Powder, aj.Ticket,
                                                   co.PriceTolerance, aj.SchoolFactor, SkiDayRules.Confidence(cls, t), Knobs, onPass);
+                    double p0 = p;
                     p = SkiDayRules.WithRush(p, RushOf(who, aj));   // 1.1 T354d: exactly p with the rush off
                     if (!SkiDayRules.IsBetter(p, d, aj.SignRef, bestP, bestD, bestSign))
                         continue;
+                    bestP0 = p0;
                     bestA = a;
                     bestLi = li;
                     bestRedirected = redirected;
@@ -2027,10 +2033,17 @@ namespace SkiResortMod.Systems
                     ? SkiDayRules.ResidentRoll(e.Index, e.Version, decisionFrame)
                     : SkiDayRules.TouristRoll(hh.Index, hh.Version, DayKey);
                 ClaimOut won = Out[bestA];
+                bool rushed = bestP != bestP0;   // r14: the rush moved this decision's chance (exactly equal with the rush off or outside it)
                 if (!SkiDayRules.Hit(roll, bestP))
                 {
                     if (last)
                     {
+                        if (rushed)
+                        {
+                            won.RushDecisions++;
+                            won.RushChanceSum += bestP;
+                            won.RushBaseSum += bestP0;
+                        }
                         won.Pool++;   // a decision enters a pool once: at its claim or at its last sighting
                         won.PoolChanceSum += bestP;   // the pool's mean chance
                         if (tourist)
@@ -2100,6 +2113,13 @@ namespace SkiResortMod.Systems
                 });
                 won.Pool++;
                 won.PoolChanceSum += bestP;
+                if (rushed)
+                {
+                    won.RushDecisions++;
+                    won.RushClaims++;
+                    won.RushChanceSum += bestP;
+                    won.RushBaseSum += bestP0;
+                }
                 MeasureWrite.Bump(Measure, bestA * CM.Count + CM.SentBand + bestCls * SkiDayRules.DistanceBands + SkiDayRules.DistanceBand(bestD));
                 if (tourist)
                 {

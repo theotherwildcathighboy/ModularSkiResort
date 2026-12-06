@@ -382,6 +382,9 @@ namespace ResortBatch
                 i3 = slide?.IndexOf("DestroyBuilding(", StringComparison.Ordinal) ?? -1;
             Check(i1 >= 0 && i2 > i1 && i3 > i2, "AV-S13", "Slide's order is not debris, lift close, buildings");
             string step = Body(s, "private bool SlideStep(");
+            // r14: the cap count lives in Slide, so the bridge's forced slide counts the spared buildings too (not only the dice path)
+            Check(slide != null && slide.Contains("m_BuildingsCapped += capped") && step != null && !step.Contains("m_BuildingsCapped"), "AV-S13",
+                  "the spared-by-the-cap count is not in Slide (the forced path would miss it)");
             int o = step?.IndexOf("Occupancy(", StringComparison.Ordinal) ?? -1, w = step?.IndexOf("SlideGate.Wait", StringComparison.Ordinal) ?? -1,
                 sl = step?.IndexOf("Slide(trail", StringComparison.Ordinal) ?? -1;
             Check(o >= 0 && w > o && sl > w, "AV-S13", "SlideStep does not check the occupancy (and wait) before the slide");

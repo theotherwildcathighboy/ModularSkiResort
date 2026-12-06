@@ -622,6 +622,27 @@ namespace SkiResortMod.Systems
             return 1.0 + gain * w;
         }
 
+        /// <summary>r14: the powder the rush reads (AreaJob.RushPowder, once per snapshot: at least hourly). Inside the rush hours
+        /// (RushStartHour to RushEndHour) the highest powder at the mark seen since RushStartHour this morning (<paramref name="latched"/>
+        /// = the last value; NaN or below the mark reads 0), so a storm that ended overnight keeps its rush while the 24 h window slides
+        /// past it (slot 8: the hourly powder was at the mark for 4.2 h of the run). Outside the rush hours 0 (the next morning starts again).</summary>
+        public static double RushLatch(double latched, double powder, double hour)
+        {
+            if (!(hour >= RushStartHour) || !(hour < RushEndHour))
+                return 0.0;
+            double now = PowderMark(powder) ? powder : 0.0;
+            return latched > now ? latched : now;
+        }
+
+        /// <summary>r14: the rush line's watch at this clock: 0 before the first chair (LiftsOpenHour, nothing to watch), 1 from the first
+        /// chair to RushEventHour (sample the longest line, keep the max), 2 from RushEventHour (sample, then decide once on the max). NaN: 0.</summary>
+        public static int RushWatchStep(double hour) => !(hour >= LiftsOpenHour) ? 0 : hour < RushEventHour ? 1 : 2;
+
+        /// <summary>r14: the claims the rush added, expected: claims x (1 - base / chance), where chance and base are the summed chances of
+        /// the rushed decisions with and without the rush. 0 with no claims or no chance.</summary>
+        public static double RushExtraClaims(int claims, double chanceSum, double baseSum) =>
+            claims > 0 && chanceSum > 0.0 && baseSum >= 0.0 ? claims * Math.Max(0.0, 1.0 - baseSum / chanceSum) : 0.0;
+
         /// <summary>Chance after the rush: <paramref name="chance"/> x <paramref name="rush"/>, clamped to [0, 1]. With a rush of exactly 1
         /// it returns <paramref name="chance"/> unchanged (RU-OFF: the same double as before the rush existed).</summary>
         public static double WithRush(double chance, double rush) => rush == 1.0 ? chance : Unit01(chance * rush);

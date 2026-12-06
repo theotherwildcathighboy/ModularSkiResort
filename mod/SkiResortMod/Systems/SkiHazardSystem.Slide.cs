@@ -263,8 +263,7 @@ namespace SkiResortMod.Systems
                              $"frequency {frequency} % is in the danger)");
                 return changed;
             }
-            m_BuildingsCapped += capped;   // fix check N3: per slide, not per scan
-            return Slide(trail, m, hz, now, hits, lifts, chance, dice) | changed;
+            return Slide(trail, m, hz, now, hits, lifts, chance, dice, capped) | changed;
         }
 
         /// <summary>Who keeps the slide from firing now: skiers on the trail, riders at a building in the path. Fills the buildings it
@@ -410,8 +409,9 @@ namespace SkiResortMod.Systems
 
         /// <summary>The slide itself, in the order of the file header: debris and the trail closed, the lifts' debris close, the buildings.</summary>
         private bool Slide(Entity trail, in TrailMemo m, SkiTrailHazard hz, uint now, List<PathBuilding> destroy, List<Entity> lifts, double chance,
-                           double dice)
+                           double dice, int capped)
         {
+            m_BuildingsCapped += capped;   // fix check N3: per slide, not per scan. r14: here, so the forced slide (bridge) counts it too
             if (m_DestroyedFrame == now)
                 destroy.RemoveAll(b => m_DestroyedThisPass.Contains(b.Entity));   // fix check N3: an earlier slide of this pass hit it
             bool patrol = m.Gate != Entity.Null && m_GatePatrols.TryGetValue(m.Gate, out List<PatrolCoverageRules.Patrol> pl) && pl.Count > 0;

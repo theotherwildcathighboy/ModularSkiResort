@@ -112,6 +112,9 @@ namespace SkiResortMod.Systems
         public bool PowderToday;
         /// <summary>1.1 T354d: the powder-rush check ran today (once, at the first pass from 08:30; log line only, no ledger kind).</summary>
         public bool RushChecked;
+        /// <summary>r14: the longest line seen at a base station from 08:00 to the check (SkiDayRules.RushWatchStep), its minute, and the
+        /// samples taken. Memory only, cleared with the day.</summary>
+        public int RushMax, RushMaxMinute = -1, RushSamples;
         /// <summary>Snapshots, not counters (Clear keeps them): trails groomed since yesterday's close of the groomed-kind trails (-1 unknown),
         /// the summit's snowfall over the last 24 hours (whole cm, -1 unknown), trails open at the last detector pass.</summary>
         public int Groomed = -1, Groomable, NewSnowCm = -1, OpenTrails;
@@ -282,6 +285,8 @@ namespace SkiResortMod.Systems
             StoppedToday.Clear();
             PowderToday = false;
             RushChecked = false;
+            RushMax = RushSamples = 0;
+            RushMaxMinute = -1;
         }
     }
 

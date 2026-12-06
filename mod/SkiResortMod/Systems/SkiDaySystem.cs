@@ -1451,6 +1451,7 @@ namespace SkiResortMod.Systems
                     mem.NightOpenSeen = aj.RunsCounted > 0 && nightOpen;
                 }
                 mem.This.Add(co, ro, aj.Powder, info.SnowHours, minute, closed, edge == 1);
+                RushMeasure(mem, sign, co, aj.RushPowder);   // r14: the rush's share of today's claims
                 AddMeasure(mem, a); // this pass's measure rows into the month
                 AddLoad(ro);
                 m_LoadSent += co.Sent;
@@ -3167,6 +3168,35 @@ namespace SkiResortMod.Systems
                 m_RebuildMaxMs = ms;
         }
 
+        /// <summary>r14 (T354d): today's rush measure per area. The ClaimOut sums of this pass add up per day; at the first apply from
+        /// RushEndHour (10:00) a day with rushed decisions writes "SkiDays [rush]" once: the decisions, the claims, the mean chance without
+        /// and with the rush, and the claims the rush added (SkiDayRules.RushExtraClaims). The design's morning chance factor made
+        /// visible (T354-DESIGN section 4, check 8).</summary>
+        private void RushMeasure(AreaMemory mem, Entity sign, in ClaimOut co, double rushPowder)
+        {
+            int day = SkiDayRules.DayKey(m_Time.year, m_Time.normalizedDate, m_Time.daysPerYear);
+            if (mem.RushDay != day)
+            {
+                mem.RushDay = day;
+                mem.RushDecisions = mem.RushClaims = 0;
+                mem.RushChanceSum = mem.RushBaseSum = 0.0;
+                mem.RushLogged = false;
+            }
+            mem.RushDecisions += co.RushDecisions;
+            mem.RushClaims += co.RushClaims;
+            mem.RushChanceSum += co.RushChanceSum;
+            mem.RushBaseSum += co.RushBaseSum;
+            if (mem.RushLogged || mem.RushDecisions == 0 || !(m_Time.normalizedTime * 24.0 >= SkiDayRules.RushEndHour))
+                return;
+            mem.RushLogged = true;
+            double n = mem.RushDecisions, p0 = mem.RushBaseSum / n, p = mem.RushChanceSum / n;
+            double extra = SkiDayRules.RushExtraClaims(mem.RushClaims, mem.RushChanceSum, mem.RushBaseSum);
+            Mod.Log.Info(Invariant($"SkiDays [rush] ski area {Fmt(sign)}") + NameSuffix(sign) +
+                         Invariant($": {mem.RushDecisions} ski-day decisions in the rush hours (05:00-10:00), {mem.RushClaims} claims; mean chance ") +
+                         Invariant($"{p0:P1} without the rush, {p:P1} with it (x{(p0 > 0.0 ? p / p0 : 0.0):F2}); about {extra:F0} of the claims came from ") +
+                         Invariant($"the rush (powder at the mark this morning {rushPowder:F2} at the last pass)"));
+        }
+
         /// <summary>One snapshot lodge with its tier's numbers from SkiCatalog.Lodges (an out-of-range index reads the A-frame row 0, as
         /// the score does. No row at all gives the A-frame values).</summary>
         /// <summary>One active bus depot at the last applied pass: the internal read API for the coach bill, the hub and a later visual
@@ -3389,7 +3419,8 @@ namespace SkiResortMod.Systems
                     PassEarly = areaPrice.R.Plan.Early,
                     OnDefault = areaPrice.R.OnDefault,
                     LiftPeople = LiftPeopleOf(stationStart),
-                    RushPowder = SkiDayRules.PowderMark(powder) ? powder : 0.0,   // 1.1 T354d (NaN = unknown = no rush)
+                    // 1.1 T354d (NaN = unknown = no rush); r14: the morning's highest powder at the mark since 05:00 (SkiDayRules.RushLatch)
+                    RushPowder = mem.RushLatch = SkiDayRules.RushLatch(mem.RushLatch, powder, m_Time.normalizedTime * 24.0),
                 });
                 for (int c = 0; c < 3; c++)
                     m_Tracks.Add(mem.Tracks[c]);
@@ -4868,6 +4899,11 @@ namespace SkiResortMod.Systems
             public int NotLeft, Riding, Leaving, Watching; // per-pass snapshots
             public int AtDoor, Following; // per-pass snapshots
             public double OpenShare, Powder = double.NaN, RunsCapacity, TopM;
+            // r14 (T354d): the rush's latched powder (memory only) and today's rush measure (ClaimOut.Rush*, summed per day; SkiDays [rush]
+            // once at the first apply from RushEndHour)
+            public double RushLatch, RushChanceSum, RushBaseSum;
+            public int RushDay = int.MinValue, RushDecisions, RushClaims;
+            public bool RushLogged;
             public int OutingsOnTheWay;
             public double OldestOutingH;
             // The month's measure rows (RM / RH / CM layouts, Jobs.cs), This and Last. Preallocated once per area per load, none per pass.

@@ -400,14 +400,15 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>Per trail: the storm scale of its start zone's year snowfall (one walk over the year table per trail).</summary>
+        /// <summary>Per trail: the storm scale of its start zone's year snowfall, then the r14 second-storm guard (AvalancheRules.StormScaleAt:
+        /// three walks over the year table per trail).</summary>
         private void RefreshStormScales(float[] precip, float[] ambient, float baseH, float lapse, float freezing)
         {
             long t0 = Stopwatch.GetTimestamp();
             foreach (KeyValuePair<Entity, TrailMemo> kv in new List<KeyValuePair<Entity, TrailMemo>>(m_Memo))
             {
                 TrailMemo m = kv.Value;
-                m.StormScale = AvalancheRules.StormScaleOf(AvalancheRules.YearFresh(precip, ambient, m.StartY, baseH, lapse, freezing), precip.Length);
+                m.StormScale = AvalancheRules.StormScaleAt(precip, ambient, m.StartY, baseH, lapse, freezing, out _, out _, out _, out _);
                 m_Memo[kv.Key] = m;
             }
             m_ScaleRefreshes++;
@@ -453,7 +454,9 @@ namespace SkiResortMod.Systems
                 }
                 Mod.Log.Info($"Hazard [replay] ski area {a.Key.Index}:{a.Key.Version} start zone {a.Value:F0} m, year snowfall " +
                              $"{first.YearFresh:F1} over {precip.Length} h ({AvalancheRules.PerReferenceYear(first.YearFresh, precip.Length):F1} per " +
-                             $"{AvalancheRules.ReferenceYearHours} h, reference {AvalancheRules.StormRefYearFresh:F1}: storm scale {first.StormScale:F2}), " +
+                             $"{AvalancheRules.ReferenceYearHours} h, reference {AvalancheRules.StormRefYearFresh:F1}: year scale {first.YearScale:F2}; " +
+                             $"storms {first.Peak1:F1} and {first.Peak2:F1} in 24 h, second-storm cap {AvalancheRules.SecondStormFresh:F1}: " +
+                             $"storm scale {first.StormScale:F2}), " +
                              $"{first.SnowHours} snow-hours, frequency {frequency} %: {sb}");
             }
             m_ReplayMaxMs = Math.Max(m_ReplayMaxMs, (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency);
