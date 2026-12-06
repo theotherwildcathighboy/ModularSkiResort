@@ -6,6 +6,8 @@
 //   RU-5  shape: never under 1, never over 2, continuous at 9 and 10, non-increasing in the taper.
 //   RU-OFF  off equals today's Chance bit for bit, over a sweep of every input of the Chance call and the whole day.
 //   RU-SRC  both Chance calls of ClaimJob go through WithRush, the AreaJob field and the option exist, off by default is false.
+//   RU-6  (r14) the latch: the morning's highest powder at the mark since 05:00 holds while the 24 h powder falls; 0 outside 05:00-10:00.
+//   RU-7  (r14) the line watch: 0 before the first chair, 1 from 08:00, 2 from 08:30; the rush's extra claims; the measure in the source.
 // Not covered headless: ClaimJob (ECS), the line count (SkiRiderSystem) and the log line (test slot 8, T354D-REPORT).
 
 using System;
@@ -33,6 +35,48 @@ namespace ResortBatch
             Shape();
             Off();
             Sources();
+            Latch();
+            Watch();
+        }
+
+        // RU-6: a storm that ended at 03:00 reads 0.8 at 05:00 and slides under the mark by 07:00: the latch keeps 0.8 to 10:00
+        private static void Latch()
+        {
+            double l = 0.0;
+            l = Rules.RushLatch(l, 0.8, 4.9);
+            Check(l == 0.0, "RU-6", "before 05:00 the latch is not 0");
+            l = Rules.RushLatch(l, 0.8, 5.0);
+            Check(l == 0.8, "RU-6", "at 05:00 the latch is not the powder");
+            l = Rules.RushLatch(l, 0.6, 6.0);
+            l = Rules.RushLatch(l, 0.3, 7.0);   // under the mark
+            l = Rules.RushLatch(l, double.NaN, 8.0);
+            Check(l == 0.8, "RU-6", $"the latch fell with the 24 h powder ({l})");
+            Check(Rules.RushFactor(GK.Resident, l, 8.0, true) == 1.8, "RU-6", "the latched rush at 08:00 is not 1 + 0.8");
+            l = Rules.RushLatch(l, 0.9, 9.5);
+            Check(l == 0.9, "RU-6", "new snow in the morning does not raise the latch");
+            l = Rules.RushLatch(l, 0.9, 10.0);
+            Check(l == 0.0, "RU-6", "at 10:00 the latch is not 0 (the next morning must start again)");
+            Check(Rules.RushLatch(double.NaN, 0.4, 6.0) == 0.0 && Rules.RushLatch(0.0, 0.7, double.NaN) == 0.0, "RU-6", "NaN latch or hour");
+        }
+
+        // RU-7: the watch steps, the extra claims, and the source of the measure and the window max
+        private static void Watch()
+        {
+            Check(Rules.RushWatchStep(7.99) == 0 && Rules.RushWatchStep(8.0) == 1 && Rules.RushWatchStep(8.49) == 1 && Rules.RushWatchStep(8.5) == 2 &&
+                  Rules.RushWatchStep(12.0) == 2 && Rules.RushWatchStep(double.NaN) == 0, "RU-7", "RushWatchStep steps");
+            Check(Near(Rules.RushExtraClaims(30, 6.0, 3.0), 15.0, 1e-12) && Rules.RushExtraClaims(0, 6.0, 3.0) == 0.0 &&
+                  Rules.RushExtraClaims(5, 0.0, 0.0) == 0.0 && Rules.RushExtraClaims(5, 3.0, 4.0) == 0.0, "RU-7", "RushExtraClaims");
+            string jobs = Path.Combine(SystemsDir, "SkiDaySystem.Jobs.cs"), sys = Path.Combine(SystemsDir, "SkiDaySystem.cs"),
+                   day = Path.Combine(SystemsDir, "SkiResortDaySystem.cs");
+            if (!Check(File.Exists(jobs) && File.Exists(sys) && File.Exists(day), "RU-7", "files missing (run from the repo root)"))
+                return;
+            string j = File.ReadAllText(jobs), s = File.ReadAllText(sys), d = File.ReadAllText(day);
+            Check(Count(j, "won.RushDecisions++") == 2 && Count(j, "won.RushClaims++") == 1 && j.Contains("bool rushed = bestP != bestP0"), "RU-7",
+                  "ClaimJob counts the rushed decisions (a miss at its last sighting, a claim) and the claims");
+            Check(s.Contains("SkiDayRules.RushLatch(mem.RushLatch, powder,") && s.Contains("SkiDays [rush] ski area"), "RU-7",
+                  "the snapshot latches the rush powder and the apply writes the SkiDays [rush] line");
+            Check(d.Contains("SkiDayRules.RushWatchStep(hour)") && d.Contains("SampleRushLine(sign, area, minute)") && d.Contains("LogPowderRush(sign, area)"),
+                  "RU-7", "the rush event samples the line over the claim window and decides on the max");
         }
 
         private static bool Check(bool cond, string where, string msg) => s_Check(cond, Tag + where, msg);
@@ -174,7 +218,7 @@ namespace ResortBatch
             Check(Count(j, "SkiDayRules.WithRush(") == 2, "RU-SRC", "ClaimJob must apply WithRush at both Chance calls (the claim and the too-late measure)");
             Check(Count(j, "SkiDayRules.RushFactor(") == 1 && j.Contains("public double RushPowder;") && j.Contains("public byte RushOn;"), "RU-SRC",
                   "AreaJob.RushPowder, ClaimJob.RushOn and one RushFactor call");
-            Check(s.Contains("RushPowder = SkiDayRules.PowderMark(powder)") && s.Contains("RushOn = (byte)(SkiResortSettings.PowderRushOn"), "RU-SRC",
+            Check(s.Contains("RushPowder = mem.RushLatch = SkiDayRules.RushLatch(") && s.Contains("RushOn = (byte)(SkiResortSettings.PowderRushOn"), "RU-SRC",
                   "the snapshot fills the area field and the pass fills the option");
             Check(st.Contains("DefaultPowderRush = true") && st.Contains("PowderRush = DefaultPowderRush;"), "RU-SRC", "the option is on by default and reset to it");
         }

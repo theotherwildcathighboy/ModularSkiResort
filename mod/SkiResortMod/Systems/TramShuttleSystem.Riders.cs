@@ -8,8 +8,35 @@ namespace SkiResortMod.Systems
 {
     public sealed partial class TramShuttleSystem
     {
-        /// <summary>Shuttle rebuilds this load. A change means the cabin lists changed.</summary>
-        internal int RiderRebuilds => m_DiagRebuilds;
+        /// <summary>The rider revision: moves when a rebuild handed out another ride view (CopyRideLoops) than the last one, and at every
+        /// load. r14: it was the rebuild count, so every watchdog pass moved SkiRiderSystem.LiftsRevision. A change means the cabin lists
+        /// changed.</summary>
+        internal int RiderRebuilds => m_RiderRevision;
+
+        private int m_RiderRevision;
+        private ulong m_RideSignature = RideRevisionRules.Unbuilt;
+        private int m_DiagRideSkips;   // rebuilds this load that handed out the same ride view (no revision move)
+        private readonly List<RideLoop> m_RideScratch = new List<RideLoop>();
+
+        /// <summary>r14: at the end of Rebuild: the revision moves only when the ride view changed.</summary>
+        private void NoteRideView()
+        {
+            m_RideScratch.Clear();
+            CopyRideLoops(m_RideScratch);
+            int before = m_RiderRevision;
+            m_RiderRevision = RideRevisionRules.Next(m_RiderRevision, ref m_RideSignature, RideLoopSignature.Of(m_RideScratch));
+            if (m_RiderRevision == before)
+                m_DiagRideSkips++;
+            m_RideScratch.Clear();
+        }
+
+        /// <summary>r14: a load cleared the shuttles: the revision moves once, and the first rebuild moves it again.</summary>
+        private void ResetRideView()
+        {
+            m_RiderRevision = unchecked(m_RiderRevision + 1);
+            m_RideSignature = RideRevisionRules.Unbuilt;
+            m_DiagRideSkips = 0;
+        }
 
         /// <summary>Appends every shuttle with its cabins (Parked shuttles too: their cabins can hold riders).</summary>
         internal void CopyRideLoops(List<RideLoop> into)

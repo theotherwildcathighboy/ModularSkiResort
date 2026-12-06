@@ -152,6 +152,9 @@ namespace LiftBatch
             foreach (string line in SkiCarrierTests.Report)
                 Console.WriteLine("SKI   " + line);
             RunGraphTests.Run(Check);
+            RideRevisionTests.Run(Check);   // r14 hazperf: RR-1 to RR-5
+            foreach (string line in RideRevisionTests.Report)
+                Console.WriteLine("RIDE  " + line);
             SkiAbilityTests.Run(Check);
             foreach (string line in SkiAbilityTests.Report)
                 Console.WriteLine("ABIL  " + line);

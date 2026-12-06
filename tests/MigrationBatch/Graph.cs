@@ -98,12 +98,102 @@ namespace MigrationBatch
                                   $"{free.ToRun} of {free.Ends} = {onto:P0} (S1a: 0 %); with {lifts.Count} synthetic valley bases: reach a lift S1a " +
                                   $"{s1a} = {before:P0}, S1b {after:P0} (to a base {g2.ToLift}, onto a run {g2.ToRun}, run-out {g2.RunOut}, nowhere {g2.Nowhere}); " +
                                   $"longest route {maxHops} hops");
+                OpenPassBench(set, runs, lifts);
                 if (s_Table)
                     for (int i = 0; i < runs.Count; i++)
                         Console.WriteLine($"    {set} {i,3} {names[i],-24} endY {runs[i].EndY,7:F1} reach {(g2.ReachesLift[i] ? "yes" : "no ")} exits " +
                                           string.Join(" ", g2.Exits[i].Select(e => (e.Kind == RunExitKind.LiftBase ? "L" : e.Kind == RunExitKind.LiftRunOut ? "O" : "R") +
                                                                                    e.Target + (e.Kind == RunExitKind.Run ? "@" + e.EntryM.ToString("F0") : ""))));
             }
+        }
+
+        /// <summary>MB-RG-PERF (r14): the host benchmark of the graph's two halves on a layout. Synthetic tops: each valley base gets the start
+        /// of the highest run still free as its top station, and its top runs are the runs that start within GlideMaxM of it (StartsAtTop's
+        /// reach, without the terrain test). Measured: the geometry (BuildGeometry, the full rebuild of r13) and one closure change (flip
+        /// one run's open flag, then WithOpen + BuildLifts over the open top runs + Reachable: the system's open pass without the hub
+        /// calls), the median and the max of 60 flips after a warm-up. Corwen: the closure change must stay under 1 ms (the r14 target).</summary>
+        private static void OpenPassBench(string set, List<GraphRun> runs, List<GraphLift> valley)
+        {
+            const string W = "MB-RG-PERF";
+            var lifts = new List<GraphLift>();
+            var used = new HashSet<int>();
+            foreach (GraphLift b in valley)
+            {
+                int best = -1;
+                float bestY = float.MinValue;
+                for (int i = 0; i < runs.Count; i++)
+                {
+                    float y = runs[i].EndY + TrailRules.LengthM(runs[i].Shape) * 0.3f;   // a start height proxy: the end + a 30 % mean grade
+                    if (!used.Contains(i) && y > bestY)
+                    {
+                        bestY = y;
+                        best = i;
+                    }
+                }
+                if (best < 0)
+                    break;
+                used.Add(best);
+                lifts.Add(new GraphLift { Base = b.Base, BaseY = b.BaseY, Top = runs[best].Shape.Pos[0], TopY = bestY });
+            }
+            var allTop = new List<List<int>>();
+            foreach (GraphLift l in lifts)
+            {
+                var t = new List<int>();
+                for (int i = 0; i < runs.Count; i++)
+                    if (math.distance(runs[i].Shape.Pos[0], l.Top) <= SkiCarrierRules.GlideMaxM)
+                        t.Add(i);
+                allTop.Add(t);
+            }
+            var sw = new System.Diagnostics.Stopwatch();
+            RunGraph geo = null;
+            var geoMs = new List<double>();
+            for (int k = 0; k < 7; k++)
+            {
+                sw.Restart();
+                geo = SkiRunGraphRules.BuildGeometry(runs, lifts);
+                sw.Stop();
+                geoMs.Add(sw.Elapsed.TotalMilliseconds);
+            }
+            var openMs = new List<double>();
+            var rnd = new System.Random(14);
+            var openTop = new List<List<int>>();
+            int changedReach = 0;
+            bool[] lastReach = null;
+            for (int k = 0; k < 70; k++)
+            {
+                GraphRun flip = runs[rnd.Next(runs.Count)];
+                flip.Open = !flip.Open;
+                sw.Restart();
+                RunGraph g = SkiRunGraphRules.WithOpen(geo, runs);
+                openTop.Clear();
+                foreach (List<int> t in allTop)
+                {
+                    var o = new List<int>();
+                    foreach (int r in t)
+                        if (runs[r].Open)
+                            o.Add(r);
+                    openTop.Add(o);
+                }
+                LiftGraph lg = SkiRunGraphRules.BuildLifts(lifts, openTop, g, runs);
+                bool[] reach = SkiRunGraphRules.Reachable(g, lg, null, out _);
+                sw.Stop();
+                if (k >= 10)
+                    openMs.Add(sw.Elapsed.TotalMilliseconds);
+                if (lastReach != null && !reach.SequenceEqual(lastReach))
+                    changedReach++;
+                lastReach = reach;
+            }
+            foreach (GraphRun r in runs)
+                r.Open = true;
+            geoMs.Sort();
+            openMs.Sort();
+            double geoMed = geoMs[geoMs.Count / 2], openMed = openMs[openMs.Count / 2], openMax = openMs[openMs.Count - 1];
+            Console.WriteLine($"  MB-RG-PERF {set}: {runs.Count} graph runs, {lifts.Count} lifts with synthetic tops ({allTop.Sum(t => t.Count)} top runs): " +
+                              $"geometry (full rebuild) median {geoMed:F2} ms; one closure change (WithOpen + BuildLifts + Reachable) median {openMed:F3} ms, " +
+                              $"max {openMax:F3} ms over {openMs.Count} flips ({changedReach} changed the reachable set); ratio {geoMed / Math.Max(openMed, 1e-6):F0}x");
+            if (set.StartsWith("corwen"))
+                Check(openMed < 1.0, W, $"{set}: one closure change takes {openMed:F3} ms (median), the target is under 1 ms");
+            Check(openMed < geoMed, W, $"{set}: the open pass ({openMed:F3} ms) is not cheaper than the geometry ({geoMed:F2} ms)");
         }
 
         /// <summary>The shape in skiing order: reversed when its first point lies lower than its last (as SkiCarrierSystem builds a trail spine).</summary>

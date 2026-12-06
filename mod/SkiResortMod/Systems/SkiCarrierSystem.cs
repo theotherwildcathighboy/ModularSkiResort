@@ -359,7 +359,10 @@ namespace SkiResortMod.Systems
         private readonly List<Spine> m_Spines = new List<Spine>();            // every live spine (rebuilt with the run list)
         private readonly Dictionary<int, Spine> m_SpineById = new Dictionary<int, Spine>();
         private int m_NextSpineId = 1;
-        private readonly Dictionary<Entity, List<Candidate>> m_TopCache = new Dictionary<Entity, List<Candidate>>();
+        private readonly Dictionary<Entity, List<Candidate>> m_TopCache = new Dictionary<Entity, List<Candidate>>();   // open runs only
+        // r14 (perf): every spine that starts at a top station, open or not (StartsAtTop). A closure or an opening only refilters it
+        // (m_TopCache); only a spine, lift or terrain change (a geometry build) clears it.
+        private readonly Dictionary<Entity, List<Candidate>> m_TopReach = new Dictionary<Entity, List<Candidate>>();
         private readonly List<RideLoop> m_Lifts = new List<RideLoop>();
         private readonly List<(Entity Carrier, Entity Body, Entity Gear, Entity Poles)> m_Retire = new List<(Entity, Entity, Entity, Entity)>();
         private readonly List<sbyte> m_BandScratch = new List<sbyte>();
@@ -493,6 +496,7 @@ namespace SkiResortMod.Systems
             m_NextSpineId = 1;
             ForgetGraph();
             m_TopCache.Clear();
+            m_TopReach.Clear();
             m_Lifts.Clear();
             m_Retire.Clear();
             m_CarrierPrefab = Entity.Null;
@@ -743,7 +747,7 @@ namespace SkiResortMod.Systems
                     // 1.1 T354b (critique L3): a hazard reason moved (Control -> Danger keeps Open false): the top's timed wait is rebuilt now
                     m_SyncedHazards = SkiHazardSystem.Version;
                     m_TopCache.Clear();
-                    m_GraphOwed = true;
+                    OweOpenPass($"hazard version {m_SyncedHazards}");   // r14: no geometry change
                 }
                 foreach (RunEntry run in m_RunList)
                     run.Seen = false;
@@ -764,10 +768,12 @@ namespace SkiResortMod.Systems
                     run.Features = row.Features;
                     if (run.Band != row.Band || run.Open != row.Open)
                     {
+                        OweOpenPass(run.Open != row.Open
+                            ? $"\"{row.Name}\" {(row.Open ? "opened" : "closed")}"
+                            : $"\"{row.Name}\" band {run.Band} -> {row.Band}");   // r14: a flag, not a geometry change
                         run.Band = row.Band;
                         run.Open = row.Open;
                         m_TopCache.Clear();
-                        m_GraphOwed = true;
                     }
                     if (!ReferenceEquals(run.Outline, row.OutlineXZ))
                     {
@@ -802,20 +808,21 @@ namespace SkiResortMod.Systems
             foreach (Spine sp in run.Spines)
                 m_SpineById.Remove(sp.Id);
             run.Spines.Clear();
-            RelistSpines();
+            RelistSpines($"run \"{run.Name}\" ({run.Run.Index}:{run.Run.Version}) left");
             if (run.Source == SourceTrail)
                 m_TrafficGone.Add(run.Run);
         }
 
-        /// <summary>m_Spines = every spine of every run, in run order.</summary>
-        private void RelistSpines()
+        /// <summary>m_Spines = every spine of every run, in run order. The graph geometry is owed (<paramref name="why"/>: the reason line).</summary>
+        private void RelistSpines(string why)
         {
             m_Spines.Clear();
             foreach (RunEntry run in m_RunList)
                 m_Spines.AddRange(run.Spines);
             m_TopCache.Clear();
+            m_TopReach.Clear();
             m_RepackOwed = true;
-            m_GraphOwed = true;
+            OweGeometry(why);
         }
 
         /// <summary>Builds the spines of one owed run: a trail from its own points, a bowl from its fall lines (TrailSystem.LinesOf), a 1.0.x
@@ -888,7 +895,7 @@ namespace SkiResortMod.Systems
                     m_SpineFails++;
                     Mod.Log.Info($"Skiers [spine]: run \"{run.Name}\" has no spine ({fail ?? "too short"}); no skiers on it until it changes");
                 }
-                RelistSpines();
+                RelistSpines($"run \"{run.Name}\" ({run.Run.Index}:{run.Run.Version}) has new spines ({run.Spines.Count})");
                 Reproject(run);
                 foreach (RunEntry other in m_RunList)
                     if (other.Owed)
@@ -1195,14 +1202,27 @@ namespace SkiResortMod.Systems
                 return list;
             list = new List<Candidate>();
             m_TopCache[topStation] = list;
+            foreach (Candidate k in TopReachAt(topStation))   // r14: a closure refilters, it never re-measures
+                if (k.Spine.Owner.Open)
+                    list.Add(k);
+            return list;
+        }
+
+        /// <summary>r14 (perf): every spine that starts a run at this top station, open or not (StartsAtTop), in spine order. Cached until
+        /// a spine, a lift or the terrain changes (a graph geometry build, RelistSpines). Empty for a station that is gone.</summary>
+        private List<Candidate> TopReachAt(Entity topStation)
+        {
+            if (m_TopReach.TryGetValue(topStation, out List<Candidate> list))
+                return list;
+            list = new List<Candidate>();
+            m_TopReach[topStation] = list;
+            if (!Live(topStation) || !EntityManager.HasComponent<Transform>(topStation))
+                return list;
             float3 top = EntityManager.GetComponentData<Transform>(topStation).m_Position;
             TerrainHeightData heights = m_Terrain.GetHeightData();
             foreach (Spine sp in m_Spines)
-            {
-                if (!sp.Owner.Open || !StartsAtTop(sp, top, ref heights, out float s))
-                    continue;
-                list.Add(new Candidate { Spine = sp, SEntry = s });
-            }
+                if (StartsAtTop(sp, top, ref heights, out float s))
+                    list.Add(new Candidate { Spine = sp, SEntry = s });
             return list;
         }
 
@@ -1235,12 +1255,9 @@ namespace SkiResortMod.Systems
             all = open = timed = 0;
             if (!Live(topStation) || !EntityManager.HasComponent<Transform>(topStation))
                 return;
-            float3 top = EntityManager.GetComponentData<Transform>(topStation).m_Position;
-            TerrainHeightData heights = m_Terrain.GetHeightData();
-            foreach (Spine sp in m_Spines)
+            foreach (Candidate k in TopReachAt(topStation))   // r14: the cached reach, no NearestArc per closure
             {
-                if (!StartsAtTop(sp, top, ref heights, out _))
-                    continue;
+                Spine sp = k.Spine;
                 all++;
                 if (sp.Owner.Open)
                     open++;

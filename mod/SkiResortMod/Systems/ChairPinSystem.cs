@@ -396,6 +396,7 @@ namespace SkiResortMod.Systems
             m_LoopCache.Clear();
             LoopGeneration++;
             m_LoopFingerprint = 0;
+            ResetRideView();   // r14: the rider revision (ChairPinSystem.Riders.cs)
             CableLanePrefabs.Clear();
             m_LoopCacheDirty = true;
             m_RebuildCooldown = 0;
@@ -973,6 +974,7 @@ namespace SkiResortMod.Systems
                 m_ImmediateRebuild = false;
                 m_RebuildCooldown = RebuildCooldownFrames;
                 BuildLoopCache();
+                NoteRideView();   // r14: RiderRebuilds moves only when the ride view changed (a watchdog pass with nothing to repair moves nothing)
                 ulong fingerprint = LoopFingerprint();
                 if (fingerprint != m_LoopFingerprint)
                 {

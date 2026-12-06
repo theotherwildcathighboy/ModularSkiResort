@@ -169,7 +169,8 @@ namespace SkiResortMod.Systems
             into.AddRange(m_Loops);
         }
 
-        /// <summary>Changes whenever the lift list was rebuilt (the chair and tram rider revisions).</summary>
+        /// <summary>Changes whenever the lift list changed (the chair and tram rider revisions; r14: a rebuild that hands out the same ride
+        /// view, such as a watchdog pass with nothing to repair, moves neither).</summary>
         internal int LiftsRevision => unchecked(m_ChairRev * 31 + m_TramRev);
 
         /// <summary>Where a line forms at this base station (the line anchor's spot): the lead-out's target.</summary>

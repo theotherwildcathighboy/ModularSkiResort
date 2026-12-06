@@ -1,8 +1,10 @@
 // SkiCarrierSystem, the run graph side (1.1 S1b, PLAN-1.1 "S1b Run graph on trails"). The pure rules are SkiRunGraphRules.cs (tests/LiftBatch
 // RG-*, tests/MigrationBatch MB-G); this file feeds them the live spines and lifts and acts on the answer.
 //   graph    UpdateGraph: one GraphRun per live spine (a trail, a bowl fall line, a 1.0.x run's centerline; a run's spines share a group),
-//            one GraphLift per lift of ours. Rebuilt when a spine, a band, an open flag or the lift list changed (once the owed spines
-//            are built), and every GraphRefreshFrames for the terrain. Spine.Reach = its end leads back to a lift; Spine.Reachable = a
+//            one GraphLift per lift of ours. r14: the geometry (BuildGeometry) is rebuilt only when a spine, the lifts or their stations
+//            changed (once the owed spines are built), or the terrain moved (checked every GraphRefreshFrames); an open flag, a band or a
+//            hazard reason runs only the cheap open pass (WithOpen). "Skiers [rebuild]" (Measurement diagnostics) names each reason.
+//            Spine.Reach = its end leads back to a lift; Spine.Reachable = a
 //            lift top's candidates or a reachable run's end lead onto it. "Skiers [graph]" logs the counts when they change and names
 //            the runs whose end leads nowhere.
 //   bottom   Decide (near the end): another lap at the base at the end (S1a), else at a run-out's base (a longer lead-out); else onto
@@ -28,6 +30,7 @@ using System.Text;
 using Game.Citizens;
 using Game.Common;
 using Game.Objects;
+using SkiResortMod.Settings;
 using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
@@ -49,7 +52,22 @@ namespace SkiResortMod.Systems
         private const uint TrafficMaxGapFrames = 4096;   // a longer gap between two samples (a pause, a load) is not counted
         private const byte FlagRunOut = 16;              // the lead-out is a run-out (counted as m_RunOutLap); the job never sets or reads it
 
-        private bool m_GraphOwed;
+        // r14 (perf): the graph has two halves. The geometry (SkiRunGraphRules.BuildGeometry: every run end against every run, the top
+        // reach) is owed only by a spine change, a lift list change or the terrain; the open pass (WithOpen, the lift side, the top block,
+        // Reachable) by an open flag, a band or a hazard reason. Each owed state keeps its first reason for the "Skiers [rebuild]" line.
+        private bool m_GeoOwed = true, m_OpenOwed;
+        private string m_GeoWhy = "first build of the load", m_OpenWhy;
+        private int m_GeoWhyMore, m_OpenWhyMore;
+        private RunGraph m_Geometry;
+        private int m_GeoTerrainEpoch = int.MinValue;
+        private int m_GeoBuilds, m_OpenPasses, m_GeoSkips;
+        private double m_GeoMaxMs, m_OpenMaxMs, m_LastTopMs;
+        private readonly List<GraphLift> m_LiftProbe = new List<GraphLift>();
+        private readonly List<Entity> m_LiftProbeBase = new List<Entity>();
+        private readonly List<Entity> m_LiftProbeTop = new List<Entity>();
+        private readonly List<bool> m_LiftProbeShuttle = new List<bool>();
+        /// <summary>A spine end or a station that moved less than this (m) is the same place (the terrain check, the lift list check).</summary>
+        private const float GeoSameM = 0.01f;
         private readonly Dictionary<Entity, Entity> m_SourceOf = new Dictionary<Entity, Entity>();   // a trail that left -> its old run area
         private readonly HashSet<Entity> m_TrafficGone = new HashSet<Entity>();
         private readonly HashSet<Entity> m_TrafficPushed = new HashSet<Entity>();
@@ -78,7 +96,15 @@ namespace SkiResortMod.Systems
 
         private void ForgetGraph()
         {
-            m_GraphOwed = false;
+            m_GeoOwed = true;
+            m_GeoWhy = "first build of the load";
+            m_OpenOwed = false;
+            m_OpenWhy = null;
+            m_GeoWhyMore = m_OpenWhyMore = 0;
+            m_Geometry = null;
+            m_GeoTerrainEpoch = int.MinValue;
+            m_GeoBuilds = m_OpenPasses = m_GeoSkips = 0;
+            m_GeoMaxMs = m_OpenMaxMs = 0.0;
             m_Riders?.SetTopBlocked(null, null);   // 1.1 T354a: no graph, no top rule (fail open)
             m_SourceOf.Clear();
             m_TrafficGone.Clear();
@@ -104,24 +130,104 @@ namespace SkiResortMod.Systems
 
         // ================================================================ the graph
 
-        /// <summary>Rebuilds the graph when owed (spines, bands, open flags, lifts), once every owed spine is built; else every
-        /// GraphRefreshFrames (terrain).</summary>
+        /// <summary>The graph geometry is owed (a spine, the lift list or the terrain changed). The first reason is kept for the log line.</summary>
+        private void OweGeometry(string why)
+        {
+            if (!m_GeoOwed)
+            {
+                m_GeoOwed = true;
+                m_GeoWhy = why;
+                m_GeoWhyMore = 0;
+            }
+            else
+                m_GeoWhyMore++;
+        }
+
+        /// <summary>r14: the cheap open pass is owed (an open flag, a band, a hazard reason). The first reason is kept for the log line.</summary>
+        private void OweOpenPass(string why)
+        {
+            if (!m_OpenOwed)
+            {
+                m_OpenOwed = true;
+                m_OpenWhy = why;
+                m_OpenWhyMore = 0;
+            }
+            else
+                m_OpenWhyMore++;
+        }
+
+        /// <summary>Once every owed spine is built and packed: the geometry when owed (spines; a lift list whose lifts or stations changed,
+        /// SkiRunGraphRules.LiftsDiffer; the terrain under a spine end or a station, checked every GraphRefreshFrames), then the open
+        /// pass when owed. r14: a lift revision with the same lifts in the same places (ChairPinSystem's and TramShuttleSystem's
+        /// watchdog rebuild their loop caches every 4096 frames) and a quiet terrain rebuild nothing.</summary>
         private void UpdateGraph()
         {
-            int rev = m_Riders.LiftsRevision;
-            bool owed = m_GraphOwed || rev != m_GraphLiftsRev || m_Frame - m_GraphFrame >= GraphRefreshFrames;
-            if (!owed || m_AnyOwed || m_RepackOwed)
+            if (m_AnyOwed || m_RepackOwed)
                 return;
-            m_GraphOwed = false;
-            m_GraphLiftsRev = rev;
-            m_GraphFrame = m_Frame;
-            RefreshLifts();
-            EntityManager em = EntityManager;
+            int rev = m_Riders.LiftsRevision;
+            if (rev != m_GraphLiftsRev)
+            {
+                m_GraphLiftsRev = rev;
+                RefreshLifts();
+                if (!m_GeoOwed)
+                {
+                    CollectLifts(m_LiftProbe, m_LiftProbeBase, m_LiftProbeTop, m_LiftProbeShuttle);
+                    string diff = SkiRunGraphRules.LiftsDiffer(m_GraphLifts, m_GraphLiftBase, m_GraphLiftTop, m_GraphLiftShuttle, m_LiftProbe,
+                                                                  m_LiftProbeBase, m_LiftProbeTop, m_LiftProbeShuttle, GeoSameM);
+                    if (diff != null)
+                        OweGeometry($"lift revision {rev}: {diff}");
+                    else
+                    {
+                        m_GeoSkips++;
+                        if (SkiResortSettings.DiagnosticsOn)
+                            Mod.Log.Info($"Skiers [rebuild] skipped: lift revision {rev} with the same {m_GraphLifts.Count} lifts in the same places " +
+                                         $"(a loop cache rebuild, such as a lift watchdog); {m_GeoSkips} skips this load");
+                    }
+                }
+            }
+            if (!m_GeoOwed && m_Frame - m_GraphFrame >= GraphRefreshFrames)
+            {
+                m_GraphFrame = m_Frame;
+                string moved = TerrainMoved();
+                if (moved != null)
+                    OweGeometry("terrain: " + moved);
+            }
+            double geoMs = -1.0;
+            string geoWhy = null;
+            if (m_GeoOwed)
+            {
+                geoWhy = m_GeoWhy + (m_GeoWhyMore > 0 ? $" (+{m_GeoWhyMore} more)" : "");
+                long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+                BuildGeometry();
+                geoMs = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+                m_GeoMaxMs = Math.Max(m_GeoMaxMs, geoMs);
+            }
+            if (!m_OpenOwed)
+                return;
+            string openWhy = m_OpenWhy != null ? m_OpenWhy + (m_OpenWhyMore > 0 ? $" (+{m_OpenWhyMore} more)" : "") : null;
+            long t1 = System.Diagnostics.Stopwatch.GetTimestamp();
+            OpenPass();
+            double openMs = (System.Diagnostics.Stopwatch.GetTimestamp() - t1) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+            m_OpenMaxMs = Math.Max(m_OpenMaxMs, openMs);
+            if (!SkiResortSettings.DiagnosticsOn)
+                return;
+            string counts = $"{m_GraphSpines.Count} spines, {m_GraphLifts.Count} lifts, {m_Graph.ToRun} run ends onto another run, {m_GraphReachable} reachable";
+            string tally = $"(geometry builds {m_GeoBuilds}, open passes {m_OpenPasses}, skips {m_GeoSkips} this load)";
+            string geoText = geoMs.ToString("F2", CultureInfo.InvariantCulture), openText = openMs.ToString("F2", CultureInfo.InvariantCulture),
+                   topText = m_LastTopMs.ToString("F2", CultureInfo.InvariantCulture);
+            Mod.Log.Info(geoWhy != null
+                ? $"Skiers [rebuild] full graph: {geoWhy}; {counts}; {geoText} ms geometry + {openText} ms open pass ({topText} ms of it the lift tops) {tally}"
+                : $"Skiers [rebuild] open pass only: {openWhy ?? "-"}; {counts}; {openText} ms ({topText} ms of it the lift tops) {tally}");
+        }
 
-            m_GraphLifts.Clear();
-            m_GraphLiftBase.Clear();
-            m_GraphLiftTop.Clear();
-            m_GraphLiftShuttle.Clear();
+        /// <summary>The lifts of ours with a live base station: their stations' places, the base and top entities, the tram flag.</summary>
+        private void CollectLifts(List<GraphLift> lifts, List<Entity> bases, List<Entity> tops, List<bool> shuttles)
+        {
+            EntityManager em = EntityManager;
+            lifts.Clear();
+            bases.Clear();
+            tops.Clear();
+            shuttles.Clear();
             foreach (RideLoop loop in m_Lifts)
             {
                 if (!Live(loop.Base) || !em.HasComponent<Transform>(loop.Base))
@@ -129,11 +235,45 @@ namespace SkiResortMod.Systems
                 float3 b = em.GetComponentData<Transform>(loop.Base).m_Position;
                 bool hasTop = Live(loop.Top) && em.HasComponent<Transform>(loop.Top);
                 float3 t = hasTop ? em.GetComponentData<Transform>(loop.Top).m_Position : b;
-                m_GraphLifts.Add(new GraphLift { Base = b.xz, BaseY = b.y, Top = t.xz, TopY = t.y, NoTop = !hasTop });
-                m_GraphLiftBase.Add(loop.Base);
-                m_GraphLiftTop.Add(hasTop ? loop.Top : Entity.Null);
-                m_GraphLiftShuttle.Add(loop.Shuttle);
+                lifts.Add(new GraphLift { Base = b.xz, BaseY = b.y, Top = t.xz, TopY = t.y, NoTop = !hasTop });
+                bases.Add(loop.Base);
+                tops.Add(hasTop ? loop.Top : Entity.Null);
+                shuttles.Add(loop.Shuttle);
             }
+        }
+
+        /// <summary>The terrain check every GraphRefreshFrames: the catalog's terrain epoch moved (the player left a terrain tool), else the
+        /// first spine end or station whose height moved by GeoSameM or more. Null = quiet. n height samples, no distance test.</summary>
+        private string TerrainMoved()
+        {
+            if (m_Catalog.TerrainEpoch != m_GeoTerrainEpoch)
+                return $"terrain epoch {m_GeoTerrainEpoch} -> {m_Catalog.TerrainEpoch}";
+            for (int i = 0; i < m_GraphSpines.Count; i++)
+            {
+                Spine sp = m_GraphSpines[i];
+                if (sp.U.Pos == null || sp.U.Pos.Length < 2)
+                    continue;
+                float y = HeightAt(sp.U.Pos[sp.U.Pos.Length - 1]);
+                if (math.abs(y - m_GraphRuns[i].EndY) >= GeoSameM)
+                    return FormattableString.Invariant($"the end of \"{sp.Name}\" moved {m_GraphRuns[i].EndY:F2} -> {y:F2} m");
+            }
+            CollectLifts(m_LiftProbe, m_LiftProbeBase, m_LiftProbeTop, m_LiftProbeShuttle);
+            return SkiRunGraphRules.LiftsDiffer(m_GraphLifts, m_GraphLiftBase, m_GraphLiftTop, m_GraphLiftShuttle, m_LiftProbe, m_LiftProbeBase,
+                                                   m_LiftProbeTop, m_LiftProbeShuttle, GeoSameM);
+        }
+
+        /// <summary>r14: the geometry half: the lifts, one GraphRun per spine (its shape and end height), SkiRunGraphRules.BuildGeometry,
+        /// the top reach dropped (StartsAtTop again at the next CandidatesAt / CountAtTop). The open pass is owed.</summary>
+        private void BuildGeometry()
+        {
+            m_GeoOwed = false;
+            m_GeoWhy = null;
+            m_GeoWhyMore = 0;
+            m_GraphFrame = m_Frame;
+            m_GeoTerrainEpoch = m_Catalog.TerrainEpoch;
+            RefreshLifts();
+            m_GraphLiftsRev = m_Riders.LiftsRevision;
+            CollectLifts(m_GraphLifts, m_GraphLiftBase, m_GraphLiftTop, m_GraphLiftShuttle);
 
             m_GraphRuns.Clear();
             m_GraphSpines.Clear();
@@ -162,14 +302,39 @@ namespace SkiResortMod.Systems
                     m_GraphSpines.Add(sp);
                 }
             }
-            m_Graph = SkiRunGraphRules.Build(m_GraphRuns, m_GraphLifts);
+            m_Geometry = SkiRunGraphRules.BuildGeometry(m_GraphRuns, m_GraphLifts);
+            m_GeoBuilds++;
+            m_TopReach.Clear();   // the stations, the spines or the terrain moved: StartsAtTop again
+            m_TopCache.Clear();
+            OweOpenPass(null);
+        }
+
+        /// <summary>r14: the open half, no distance test (SkiGraphOpenTests' host benchmark: under 1 ms on the Corwen layout): each graph
+        /// run's open flag and band from its run, SkiRunGraphRules.WithOpen, the closure, the lift side from the cached top reach, the top
+        /// block (PublishTopBlocked), Reachable and the log line.</summary>
+        private void OpenPass()
+        {
+            m_OpenOwed = false;
+            m_OpenWhy = null;
+            m_OpenWhyMore = 0;
+            if (m_Geometry == null)
+                return;
+            for (int i = 0; i < m_GraphSpines.Count; i++)
+            {
+                RunEntry run = m_GraphSpines[i].Owner;
+                m_GraphRuns[i].Open = run.Open;
+                m_GraphRuns[i].Band = run.Band;
+            }
+            m_Graph = SkiRunGraphRules.WithOpen(m_Geometry, m_GraphRuns);
             m_GraphBuilds++;
+            m_OpenPasses++;
 
             // Reach: the closure. T317: the lift side (each top's runs, its top transfers, where each top leads). Reachable: from every lift
             // (each can get riders: the lodge intercept, L2's reroute, the lift's own line) through its top's runs and its top transfers,
             // down the Run exits, and on through the lift at a reachable run's end (SkiRunGraphRules.Reachable).
             for (int i = 0; i < m_GraphSpines.Count; i++)
                 m_GraphSpines[i].Reach = m_Graph.ReachesLift[i];
+            long tTop = System.Diagnostics.Stopwatch.GetTimestamp();
             m_TopRunScratch.Clear();
             for (int l = 0; l < m_GraphLifts.Count; l++)
             {
@@ -183,6 +348,7 @@ namespace SkiResortMod.Systems
             }
             m_LiftGraph = SkiRunGraphRules.BuildLifts(m_GraphLifts, m_TopRunScratch, m_Graph, m_GraphRuns);
             PublishTopBlocked();
+            m_LastTopMs = (System.Diagnostics.Stopwatch.GetTimestamp() - tTop) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
             bool[] reachable = SkiRunGraphRules.Reachable(m_Graph, m_LiftGraph, null, out _);
             m_GraphReachable = 0;
             for (int i = 0; i < m_GraphSpines.Count; i++)
@@ -761,7 +927,9 @@ namespace SkiResortMod.Systems
             RunGraph g = m_Graph;
             sb.Append("{\"built\":").Append(g != null ? "true" : "false").Append(",\"builds\":").Append(m_GraphBuilds)
               .Append(",\"lifts\":").Append(m_GraphLifts.Count).Append(",\"runs\":").Append(m_RunList.Count).Append(",\"spines\":").Append(m_GraphSpines.Count)
-              .Append(",\"reachable\":").Append(m_GraphReachable);
+              .Append(",\"reachable\":").Append(m_GraphReachable).Append(",\"geoBuilds\":").Append(m_GeoBuilds).Append(",\"openPasses\":").Append(m_OpenPasses)
+              .Append(",\"geoSkips\":").Append(m_GeoSkips)
+              .Append(FormattableString.Invariant($",\"geoMaxMs\":{m_GeoMaxMs:F2},\"openMaxMs\":{m_OpenMaxMs:F2}"));
             if (g != null)
                 sb.Append(",\"ends\":").Append(g.Ends).Append(",\"toLift\":").Append(g.ToLift).Append(",\"toRun\":").Append(g.ToRun)
                   .Append(",\"runOut\":").Append(g.RunOut).Append(",\"nowhere\":").Append(g.Nowhere)

@@ -1,6 +1,7 @@
 // The custody core's read view of the chair loops (1.1 L1, SkiRiderSystem). Read-only: the loops' stations, their carriers and the hold
 // gate of the last poll. SkiRiderSystem copies the carrier lists only when RiderRebuilds changes (a rebuild can respawn the whole fleet
-// with the same count: a reconnect, ChairPinSystem.cs:140), and reads the gate every hold poll.
+// with the same count: a reconnect, ChairPinSystem.cs:140), and reads the gate every hold poll. r14: RiderRebuilds moves only when the
+// ride view changed (RideRevisionRules: the carriers' entity versions are in the signature, so a same-count respawn still moves it).
 
 using System.Collections.Generic;
 using Unity.Entities;
@@ -11,8 +12,35 @@ namespace SkiResortMod.Systems
 {
     public sealed partial class ChairPinSystem
     {
-        /// <summary>Rebuilds of the loop cache this load (0 after a load until the first rebuild). A change means the carrier lists changed.</summary>
-        internal int RiderRebuilds => m_DiagRebuilds;
+        /// <summary>The rider revision: moves when a loop-cache rebuild handed out another ride view (CopyRideLoops) than the last one, and at
+        /// every load. r14: it was the rebuild count, so every watchdog pass (WatchdogIntervalFrames) moved SkiRiderSystem.LiftsRevision and
+        /// each of its readers redid its work. A change means the carrier lists changed.</summary>
+        internal int RiderRebuilds => m_RiderRevision;
+
+        private int m_RiderRevision;
+        private ulong m_RideSignature = RideRevisionRules.Unbuilt;
+        private int m_DiagRideSkips;   // rebuilds this load that handed out the same ride view (no revision move)
+        private readonly List<RideLoop> m_RideScratch = new List<RideLoop>();
+
+        /// <summary>r14: after BuildLoopCache: the revision moves only when the ride view changed.</summary>
+        private void NoteRideView()
+        {
+            m_RideScratch.Clear();
+            CopyRideLoops(m_RideScratch);
+            int before = m_RiderRevision;
+            m_RiderRevision = RideRevisionRules.Next(m_RiderRevision, ref m_RideSignature, RideLoopSignature.Of(m_RideScratch));
+            if (m_RiderRevision == before)
+                m_DiagRideSkips++;
+            m_RideScratch.Clear();
+        }
+
+        /// <summary>r14: a load cleared the loops: the revision moves once, and the first rebuild moves it again.</summary>
+        private void ResetRideView()
+        {
+            m_RiderRevision = unchecked(m_RiderRevision + 1);
+            m_RideSignature = RideRevisionRules.Unbuilt;
+            m_DiagRideSkips = 0;
+        }
 
         /// <summary>The power / closed gate is live: Game mode, the census armed and built (PollHolds' "ready"). False = every loop runs
         /// (fail open), so the custody debounce must not count a Hold.</summary>
