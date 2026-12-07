@@ -14,6 +14,7 @@
 // - T355a (TrailNumbers.cs, TN-1..TN-7): the trail numbers per ski area (TrailNumberRule.cs)
 // - r10 (SummerMelt.cs, TB-S11): a trail melts out in summer, the area goes off-season; a stale snow-map read falls to the estimate
 // - T3 look (TrailLook.cs, TB-R1..R8, TB-E1..E7, TB-G1..G4, TB-S10): the ribbon, props along the walls, the groomer spine, T154
+// - r19 (TrailEdgeFix.cs, TB-R14, TB-R15, TB-R12h, TB-TF5): the drape on the terrain, round ends, the debris outline, the glade log
 // - T4 (Bowl.cs, TB-B1..TB-B12): the bowl mask rules (CoverageRules.cs): brush, area, pieces, holes, outline, rows, fall lines, money
 // - T6 (TrailMap.cs, TB-M1..TB-M6): the hub's trail map (box, map units, simplify, hillshade) and the snow marks (thin, icy stretches)
 // - T328 (Relief.cs, TB-M8, TB-M9): the map relief texture per pixel (relief, snow tint, forest, water) and the harness picture
@@ -78,6 +79,7 @@ namespace TrailBatch
             DerivedTests();   // T355b
             ParkTests();   // T355c
             TrailTreeTests();   // r17: trails fell trees like the planner
+            EdgeFixTests();   // r19: the drape, round ends, the debris outline, the glade log (TrailEdgeFix.cs)
             Console.WriteLine($"SUMMARY TrailBatch: {s_Checks} checks, {s_Failures} failure(s)");
             Environment.ExitCode = s_Failures;
             return s_Failures;

@@ -1,7 +1,7 @@
 // r17 (1.1, test slot 11: "the trail snow edge is a saw-tooth of squares along every trail"): the ribbon's smooth outline
 // (TrailRibbonRules: the outline field, marching triangles, skirts). Cases:
-//   TB-R13a..c  a straight trail: the wall inset stays within WallInsetMinM..WallInsetMaxM, the outline is continuous with no step, the
-//               ends the same with EndInsetMinM..EndInsetMaxM
+//   TB-R13a..b  a straight trail: the wall inset stays within WallInsetMinM..WallInsetMaxM, the outline is continuous with no step (the
+//               walls only: since r19 each end is a half circle, TB-R15 in TrailEdgeFix.cs; the old TB-R13c checked a straight end)
 //   TB-R13d..e  a bend and a tapered trail: the same against the local half width
 //   TB-R13f     turning angles along every outline (the old staircase turned 90 degrees at every cell corner), closed loops
 //   TB-R13g     skirts: one point under every outline point, SkirtDepthM down, two triangles per outline segment
@@ -25,28 +25,13 @@ namespace TrailBatch
             // TB-R13a..c: straight 300 m x 30 m
             TrailShape s = TrailRules.Line(float2.zero, new float2(0f, 300f), 30f);
             RibbonPlan p = TrailRibbonRules.Lay(s, _ => Seg(1f), null, 7u);
-            WallInsets(p, z => 15f, 8f, 292f, out float lo, out float hi, out float maxGap, out float maxStep, out int pts);
+            WallInsets(p, z => 15f, 16f, 284f, out float lo, out float hi, out float maxGap, out float maxStep, out int pts);   // r19: past the round ends
             Console.WriteLine($"INFO  TB-R13 straight 300 m x 30 m: {pts} wall outline points, inset {lo:F2}-{hi:F2} m, largest gap along {maxGap:F2} m, " +
                               $"largest inset change between neighbors {maxStep:F2} m");
-            Check(pts > 2 * 140 && lo >= TrailRibbonRules.WallInsetMinM - 1e-3f && hi <= TrailRibbonRules.WallInsetMaxM + 1e-3f, "TB-R13a",
+            Check(pts > 2 * 125 && lo >= TrailRibbonRules.WallInsetMinM - 1e-3f && hi <= TrailRibbonRules.WallInsetMaxM + 1e-3f, "TB-R13a",
                 $"the drawn edge runs {TrailRibbonRules.WallInsetMinM}-{TrailRibbonRules.WallInsetMaxM} m inside each wall ({lo:F2}-{hi:F2})");
             Check(maxGap <= TrailRibbonRules.RowStepM + 0.01f && maxStep <= 0.35f, "TB-R13b",
                 $"the wall outline is continuous (a point at least every row) and never steps (at most 0.35 m between neighbors; the old feather stepped a whole 2.5 m column)");
-            float endLo = float.MaxValue, endHi = 0f;
-            for (int i = p.OutlineStart; i < p.OutlineStart + p.OutlinePoints; i++)
-            {
-                float2 q = p.Xz[i];
-                if (math.abs(q.x) > 11f)
-                    continue;   // the rounded corners
-                float d = q.y < 150f ? q.y : 300f - q.y;
-                if (d > 4f)
-                    continue;
-                endLo = math.min(endLo, d);
-                endHi = math.max(endHi, d);
-            }
-            Check(endLo >= TrailRibbonRules.EndInsetMinM - 1e-3f && endHi <= TrailRibbonRules.EndInsetMaxM + 1e-3f, "TB-R13c",
-                $"the ends wobble {TrailRibbonRules.EndInsetMinM}-{TrailRibbonRules.EndInsetMaxM} m inside the trail's ends ({endLo:F2}-{endHi:F2})");
-
             // TB-R13d: a 35 m bend (radius 80 m)
             TrailShape bend = Bend();
             RibbonPlan b = TrailRibbonRules.Lay(bend, _ => Seg(1f), null, 11u);
@@ -55,8 +40,8 @@ namespace TrailBatch
             for (int i = b.OutlineStart; i < b.OutlineStart + b.OutlinePoints; i++)
             {
                 SpineNearest(bend.Pos, arc, b.Xz[i], out float dist, out float at);
-                if (at < 10f || at > arc[arc.Length - 1] - 10f)
-                    continue;
+                if (at < 18.5f || at > arc[arc.Length - 1] - 18.5f)
+                    continue;   // r19: past the round ends (radius 17.5)
                 float inset = 17.5f - dist;
                 bLo = math.min(bLo, inset);
                 bHi = math.max(bHi, inset);
@@ -74,8 +59,8 @@ namespace TrailBatch
             for (int i = t.OutlineStart; i < t.OutlineStart + t.OutlinePoints; i++)
             {
                 float2 q = t.Xz[i];
-                if (q.y < 8f || q.y > 292f)
-                    continue;
+                if (q.y < 21f || q.y > 292f)
+                    continue;   // r19: past the round ends (radius 20 at the top, 3 at the bottom)
                 float half = 0.5f * math.lerp(40f, 6f, q.y / 300f);
                 float inset = half - math.abs(q.x);
                 float max = math.min(TrailRibbonRules.WallInsetMaxM, TrailRibbonRules.InsetHalfShare * half);
@@ -297,6 +282,12 @@ namespace TrailBatch
                 outline.Add((long)math.min(a, b) * p.Xz.Length + math.max(a, b));
             }
             why = $"{use.Count} edges, {over} in more than two triangles, {open.Count} open, {outline.Count} outline segments";
+            if (!open.SetEquals(outline))   // where: the first stray edges, so a crack can be found
+            {
+                string At(long k) { int i = (int)(k / p.Xz.Length), j = (int)(k % p.Xz.Length); return $"[{i}({p.Xz[i].x:F2},{p.Xz[i].y:F2}) {j}({p.Xz[j].x:F2},{p.Xz[j].y:F2}) grid {p.SplitStart} splits {p.SplitPoints}]"; }
+                why += "; open, not outline: " + string.Join(" ", open.Except(outline).Take(4).Select(At)) +
+                       "; outline, not open: " + string.Join(" ", outline.Except(open).Take(4).Select(At));
+            }
             return over == 0 && open.SetEquals(outline);
         }
 

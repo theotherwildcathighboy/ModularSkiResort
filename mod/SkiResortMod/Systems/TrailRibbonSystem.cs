@@ -5,6 +5,11 @@
 //     samples TerrainHeightData (height and normal per vertex) as a registered CPU height reader (TerrainSystem.AddCPUHeightReader), the
 //     injection's contract. Since r17 the layout clips its cells at a smooth outline field and adds a skirt under every outline segment,
 //     so the vertex count is the grid plus two per outline point (RibbonPlan.Xz.Length, not Rows x Cols).
+//     Since r19 the lift is straight up and the shading normal is the world normal: SampleHeight's normal is in heightmap space (1.7.0f1
+//     TerrainUtils.cs:139-157, raw height steps per texel; TerrainHeightData.scale converts it, TrailRibbonRules.WorldNormal), so it tilted
+//     about 56 times too far: a lift along it went mostly sideways (the V-notches and slivers at the edge, triangles turned over on rough
+//     slopes) and the ribbon lit like a wall. Two more Burst jobs on the same reader then raise each top triangle over the bulges between
+//     its corners (RibbonSagJob per triangle, RibbonRaiseJob scatters; SagClearanceM, at most SagMaxM); the status line names the count.
 //   * Surfaces: four shared opaque materials (groomed corduroy, packed, icy, and T354e's slide debris), HDRP/Lit through Shader.Find with the material library's
 //     "Default" template as the fallback; base color + normal map on UV0 only (the T1 detail map on UV1 never rendered: a stripped
 //     _DETAIL_MAP variant is the likely cause, so the corduroy is the base map itself). The chosen shader and keywords are logged once.
@@ -81,9 +86,77 @@ namespace SkiResortMod.Systems
             {
                 float2 q = Xz[i];
                 float h = TerrainUtils.SampleHeight(ref Height, new float3(q.x, 0f, q.y), out float3 n);
-                float3 up = math.lengthsq(n) > 1e-6f ? math.normalize(n) : new float3(0f, 1f, 0f);
-                Pos[i] = new float3(q.x, h, q.y) + up * Lift[i];
-                Normal[i] = up;
+                // r19: the lift is vertical and the shading normal the world normal. SampleHeight's normal is in heightmap space (56 times
+                // too steep at the default height scale): T3 lifted along it, so the lift went sideways (TrailRibbonRules, the drape).
+                Pos[i] = new float3(q.x, h + Lift[i], q.y);
+                Normal[i] = TrailRibbonRules.WorldNormal(n, Height.scale);
+            }
+        }
+
+        /// <summary>r19: the terrain under a plan point for TrailRibbonRules.SagNeed.</summary>
+        private struct TerrainHeight : TrailRibbonRules.ITerrainHeight
+        {
+            public TerrainHeightData Data;
+
+            public float Height(float2 xz) => TerrainUtils.SampleHeight(ref Data, new float3(xz.x, 0f, xz.y));
+        }
+
+        /// <summary>r19: per top triangle, how far its corners must rise to clear the terrain at its probe points (TrailRibbonRules.SagNeed).
+        /// Runs after the height job (it reads the draped heights).</summary>
+        [BurstCompile]
+        private struct RibbonSagJob : IJobParallelFor
+        {
+            [ReadOnly] public TerrainHeightData Height;
+            [ReadOnly] public NativeArray<float2> Xz;
+            [ReadOnly] public NativeArray<float3> Pos;
+            [ReadOnly] public NativeArray<int> Top;
+            [WriteOnly] public NativeArray<float3> Need;
+
+            public void Execute(int t)
+            {
+                int a = Top[3 * t], e = Top[3 * t + 1], b = Top[3 * t + 2];
+                var terrain = new TerrainHeight { Data = Height };
+                Need[t] = TrailRibbonRules.SagNeed(ref terrain, Xz[a], Xz[e], Xz[b], Pos[a].y, Pos[e].y, Pos[b].y);
+            }
+        }
+
+        /// <summary>r19: each vertex rises by the largest need of its triangles (at most SagMaxM). Stats: raised vertices, the most.</summary>
+        [BurstCompile]
+        private struct RibbonRaiseJob : IJob
+        {
+            [ReadOnly] public NativeArray<int> Top;
+            [ReadOnly] public NativeArray<float3> Need;
+            public NativeArray<float> Raise;
+            public NativeArray<float3> Pos;
+            public NativeArray<float> Stats;
+            public int Vertices;
+
+            public void Execute()
+            {
+                int tris = Top.Length / 3;
+                for (int t = 0; t < tris; t++)
+                {
+                    float3 n = Need[t];
+                    int a = Top[3 * t], e = Top[3 * t + 1], b = Top[3 * t + 2];
+                    Raise[a] = math.max(Raise[a], n.x);
+                    Raise[e] = math.max(Raise[e], n.y);
+                    Raise[b] = math.max(Raise[b], n.z);
+                }
+                int raised = 0;
+                float most = 0f;
+                for (int i = 0; i < Vertices; i++)
+                {
+                    float r = math.min(Raise[i], TrailRibbonRules.SagMaxM);
+                    if (r <= 0f)
+                        continue;
+                    raised++;
+                    most = math.max(most, r);
+                    float3 p = Pos[i];
+                    p.y += r;
+                    Pos[i] = p;
+                }
+                Stats[0] = raised;
+                Stats[1] = most;
             }
         }
 
@@ -129,6 +202,9 @@ namespace SkiResortMod.Systems
             public NativeArray<float2> Xz;
             public NativeArray<float> Lift;
             public NativeArray<float3> Pos, Nrm;
+            public NativeArray<int> Top;          // r19: the top triangles (TrailRibbonRules.TopTriangles) for the sag jobs
+            public NativeArray<float3> Need;
+            public NativeArray<float> Raise, SagStats;
             public JobHandle Job;
             public double PrepMs, LayMs, ScheduleMs;
         }
@@ -138,6 +214,7 @@ namespace SkiResortMod.Systems
         {
             public RibbonPlan Plan;
             public int[][] Tris;
+            public int[] Top;   // r19
             public double Ms;
         }
 
@@ -181,11 +258,13 @@ namespace SkiResortMod.Systems
         private double m_StageMsMax;
         private int m_Generation;   // ++ at every clear: a layout finishing on its worker thread after a clear is dropped
         private int m_Built, m_TerrainChecks, m_TerrainQueued, m_TerrainQueuedLogged, m_LookQueued;
+        private int m_SagRaised;      // r19: the last build's sag raise (vertices, the most in m)
+        private float m_SagMost;
 
         /// <summary>Ribbons built since the load and the slowest build stage (ms), for the dev trigger and the log.</summary>
         internal string Status => $"{m_Ribbons.Count} ribbon(s), {m_Built} build(s), slowest stage {m_StageMsMax:F1} ms, queue {m_Queue.Count}, " +
                                   $"terrain checks {m_TerrainChecks} ({m_TerrainQueued} trail(s) queued by the terrain), look rebuilds queued " +
-                                  $"{m_LookQueued}, visible {m_Visible}";
+                                  $"{m_LookQueued}, visible {m_Visible}, last build raised {m_SagRaised} vertex(es) for terrain bulges (most {m_SagMost:F2} m)";
 
         protected override void OnCreate()
         {
@@ -505,13 +584,15 @@ namespace SkiResortMod.Systems
                     long w0 = System.Diagnostics.Stopwatch.GetTimestamp();
                     RibbonPlan plan = TrailRibbonRules.Lay(shape, at => TrailRibbonRules.SegmentAt(segs, stepM, at), keep, seed, debris);
                     int[][] tris = null;
+                    int[] top = null;
                     if (plan.Rows >= 2)
                     {
                         float2 fwd = plan.Xz[plan.Cols] - plan.Xz[0], right = plan.Xz[plan.Cols - 1] - plan.Xz[0];
                         tris = TrailRibbonRules.Triangles(plan, !TrailRibbonRules.UpWinding(fwd, right));   // the winding that faces up
+                        top = TrailRibbonRules.TopTriangles(plan);
                     }
                     double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - w0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
-                    return new LaidOut { Plan = plan, Tris = tris, Ms = ms };
+                    return new LaidOut { Plan = plan, Tris = tris, Top = top, Ms = ms };
                 }),
             };
             m_Pending.PrepMs = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
@@ -547,7 +628,15 @@ namespace SkiResortMod.Systems
             NativeArray<float>.Copy(p.Plan.Lift, 0, p.Lift, 0, n);
             for (int i = 0; i < sig; i++)
                 p.Xz[n + i] = p.SigPoints[i];
-            p.Job = new RibbonHeightJob { Height = hd, Xz = p.Xz, Lift = p.Lift, Pos = p.Pos, Normal = p.Nrm }.Schedule(n + sig, 256);
+            JobHandle heights = new RibbonHeightJob { Height = hd, Xz = p.Xz, Lift = p.Lift, Pos = p.Pos, Normal = p.Nrm }.Schedule(n + sig, 256);
+            // r19: the sag check on the draped heights, then the raise (both read the terrain or wait on it: one reader handle)
+            int tris = lo.Top.Length / 3;
+            p.Top = new NativeArray<int>(lo.Top, Allocator.TempJob);
+            p.Need = new NativeArray<float3>(tris, Allocator.TempJob, NativeArrayOptions.UninitializedMemory);
+            p.Raise = new NativeArray<float>(n, Allocator.TempJob);
+            p.SagStats = new NativeArray<float>(2, Allocator.TempJob);
+            JobHandle sag = new RibbonSagJob { Height = hd, Xz = p.Xz, Pos = p.Pos, Top = p.Top, Need = p.Need }.Schedule(tris, 128, heights);
+            p.Job = new RibbonRaiseJob { Top = p.Top, Need = p.Need, Raise = p.Raise, Pos = p.Pos, Stats = p.SagStats, Vertices = n }.Schedule(sag);
             m_Terrain.AddCPUHeightReader(p.Job);
             p.Heights = true;
             p.ScheduleMs = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
@@ -572,6 +661,8 @@ namespace SkiResortMod.Systems
                 for (int i = 0; i < p.SigCount; i++)
                     sigY[i] = p.Pos[n + i].y;
                 r.TerrainSig = TrailRibbonRules.TerrainSignature(sigY, 0, p.SigCount);
+                m_SagRaised = (int)p.SagStats[0];
+                m_SagMost = p.SagStats[1];
                 r.SigPoints = p.SigPoints;
                 // T339: a NEW mesh, filled straight from the job's arrays (no managed copy); stage 4 attaches it next frame, so the
                 // ribbon never shows a half-written mesh
@@ -658,6 +749,10 @@ namespace SkiResortMod.Systems
             if (p.Lift.IsCreated) p.Lift.Dispose();
             if (p.Pos.IsCreated) p.Pos.Dispose();
             if (p.Nrm.IsCreated) p.Nrm.Dispose();
+            if (p.Top.IsCreated) p.Top.Dispose();
+            if (p.Need.IsCreated) p.Need.Dispose();
+            if (p.Raise.IsCreated) p.Raise.Dispose();
+            if (p.SagStats.IsCreated) p.SagStats.Dispose();
         }
 
         /// <summary>Drops a build in flight (ribbons hidden, a load): the trail is queued again when it still needs one.</summary>

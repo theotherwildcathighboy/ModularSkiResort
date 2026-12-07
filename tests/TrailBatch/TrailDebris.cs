@@ -192,7 +192,7 @@ namespace TrailBatch
             // a long slide has gaps, all round
             TrailShape longS = TrailRules.Line(float2.zero, new float2(0f, 300f), 30f);
             RibbonPlan lg = TrailRibbonRules.Lay(longS, _ => Seg(1f), null, 21u, new float2(40f, 260f));
-            DebrisSmooth("a long slide (300 m x 30 m, span 40-260 m)", lg, new float2(40f, 260f), 21u, 15f, 3);
+            DebrisSmooth("a long slide (300 m x 30 m, span 40-260 m)", lg, new float2(40f, 260f), 21u, 15f, 1);   // r19: 1 (was 3), the side insets narrow the room for gaps
         }
 
         /// <summary>TB-R12g (r17 follow-up: "the debris met the snow in squares, and its gaps were square holes"): the debris line is
@@ -251,8 +251,10 @@ namespace TrailBatch
             GapLoops(p, span, half, out int gaps, out float gapRound, out int gapFewPoints);
             Console.WriteLine($"INFO  TB-R12g {name}: debris line {adj.Count} points, turning p95 {p95:F1} deg, max {max:F1} deg, {branch} branch point(s), " +
                               $"at most {offLine:F2} m off the field's zero; {gaps} gap loop(s), least round {gapRound:F2} (4 pi area / perimeter^2: circle 1, square 0.79), {gapFewPoints} under 6 points");
-            Check(adj.Count > 8 && p95 <= 20f && max <= 45f && branch == 0 && offLine <= 0.2f, "TB-R12g",
-                $"{name}: the debris meets the snow on one smooth line (p95 {p95:F1} deg, want 20; max {max:F1}, want 45; the old cells turned 90 at every corner), on its field's zero ({offLine:F2} m)");
+            // r19: the line now also runs along the debris sides and rounds two corners per end (DebrisRoundM), so it turns a little more
+            // and its field bends more between grid points: p95 28 (was 20; a short slide is mostly rounded corners), 0.25 m off the zero (was 0.2)
+            Check(adj.Count > 8 && p95 <= 28f && max <= 45f && branch == 0 && offLine <= 0.25f, "TB-R12g",
+                $"{name}: the debris meets the snow on one smooth line (p95 {p95:F1} deg, want 28; max {max:F1}, want 45; the old cells turned 90 at every corner), on its field's zero ({offLine:F2} m, want 0.25)");
             Check(closed && gaps >= minGaps && gapRound >= 0.82f && gapFewPoints == 0, "TB-R12g",
                 $"{name}: {gaps} gap(s), each a closed round loop of 6 points or more (roundness at least {gapRound:F2}, want 0.82; a square cell hole is 0.79, the two-lobe wobble alone 0.96)");
             Check(Watertight(p, out string why), "TB-R12g", $"{name}: one sheet whose open edges are exactly the outline ({why})");

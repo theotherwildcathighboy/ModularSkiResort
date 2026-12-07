@@ -77,6 +77,45 @@ namespace SkiResortMod.Systems
             return true;
         }
 
+        /// <summary>True when rings <paramref name="a"/> and <paramref name="b"/> share ground (r19, the glade log counts the glades a trail
+        /// crosses): their bounds meet and a corner of one lies inside the other or two edges cross. False for a ring under 3 points.</summary>
+        public static bool Overlaps(float2[] a, float2[] b)
+        {
+            if (!Bounds(a, out float2 amin, out float2 amax) || !Bounds(b, out float2 bmin, out float2 bmax))
+                return false;
+            if (math.any(amax < bmin) || math.any(bmax < amin))
+                return false;
+            if (Inside(b, a[0]) || Inside(a, b[0]))
+                return true;
+            for (int i = 0, j = a.Length - 1; i < a.Length; j = i++)
+                for (int k = 0, l = b.Length - 1; k < b.Length; l = k++)
+                    if (Cross(a[j], a[i], b[l], b[k]))
+                        return true;
+            return false;
+        }
+
+        private static bool Cross(float2 p, float2 q, float2 r, float2 s)
+        {
+            float2 d1 = q - p, d2 = s - r;
+            float den = d1.x * d2.y - d1.y * d2.x;
+            if (math.abs(den) < 1e-12f)
+                return false;
+            float2 w = r - p;
+            float t = (w.x * d2.y - w.y * d2.x) / den, u = (w.x * d1.y - w.y * d1.x) / den;
+            return t >= 0f && t <= 1f && u >= 0f && u <= 1f;
+        }
+
+        /// <summary>The glade rings of <paramref name="glades"/> that <paramref name="ring"/> crosses (Overlaps).</summary>
+        public static int Crossed(float2[] ring, IReadOnlyList<float2[]> glades)
+        {
+            int n = 0;
+            if (glades != null)
+                for (int i = 0; i < glades.Count; i++)
+                    if (Overlaps(ring, glades[i]))
+                        n++;
+            return n;
+        }
+
         /// <summary>Even-odd point in polygon (GradeRaster.Inside and RunSourceRules.Inside, the same formula). False for a ring under
         /// 3 points or null.</summary>
         public static bool Inside(float2[] ring, float2 p)

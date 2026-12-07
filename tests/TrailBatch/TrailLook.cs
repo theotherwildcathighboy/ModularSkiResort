@@ -66,7 +66,8 @@ namespace TrailBatch
                 "TB-R2c", "the wall and the end sit at the edge lift (no step at the border)");
             Check(Near(p.Xz[75 * p.Cols].x, -15f, 0.01f) && Near(p.Xz[75 * p.Cols + p.Cols - 1].x, 15f, 0.01f), "TB-R2d", "the columns span the full width");
             int innerNotWhole = 0, wallClipped = 0, groomed = 0;
-            for (int k = 1; k < p.Rows - 2; k++)
+            const int capRows = 8;   // r19: the round ends (radius 15 m = 7.5 rows) clip their own cells: TB-R15
+            for (int k = capRows; k < p.Rows - 1 - capRows; k++)
                 for (int c = 0; c < p.Cols - 1; c++)
                 {
                     int ci = p.CellIndex(k, c);
@@ -77,9 +78,15 @@ namespace TrailBatch
             for (int i = 0; i < p.Cell.Length; i++)
                 if (p.Cell[i] == TrailRibbonRules.SurfaceGroomed)
                     groomed++;
-            Check(innerNotWhole == 0 && wallClipped == 2 * (p.Rows - 3) && p.Holes == 0, "TB-R2e",
+            int cellHoles = 0;
+            for (int k = capRows; k < p.Rows - 1 - capRows; k++)
+                for (int c = 0; c < p.Cols - 1; c++)
+                    if (p.Part[p.CellIndex(k, c)] == 0)
+                        cellHoles++;
+            int wallRows = p.Rows - 1 - 2 * capRows;
+            Check(innerNotWhole == 0 && wallClipped == 2 * wallRows && cellHoles == 0, "TB-R2e",
                 $"deep snow: every inner cell whole, every wall cell clipped by the outline ({innerNotWhole} inner not whole, {wallClipped} of " +
-                $"{2 * (p.Rows - 3)} wall cells clipped, {p.Holes} whole-cell holes): no cell drops out, so no staircase");
+                $"{2 * wallRows} wall cells clipped, {cellHoles} whole-cell holes; the round ends left out): no cell drops out, so no staircase");
             Check(groomed == p.Cell.Length - p.Holes, "TB-R2f", "every drawn cell of a groomed trail is corduroy");
             float2 uv0 = p.Uv[0], uv1 = p.Uv[p.Cols];
             Check(Near(uv1.y - uv0.y, TrailRibbonRules.RowStepM / TrailRibbonRules.TileM, 1e-4f) && Near(uv0.x, -15f / TrailRibbonRules.TileM, 1e-4f),
@@ -212,7 +219,7 @@ namespace TrailBatch
             RibbonPlan p = TrailRibbonRules.Lay(s, at => TrailRibbonRules.SegmentAt(m, at), null, 5u);
             int topHoles = 0, bottomHoles = 0, cells = p.Cols - 1;
             int top = 0, bottom = 0;
-            for (int k = 0; k < p.Rows - 1; k++)
+            for (int k = 8; k < p.Rows - 1; k++)   // r19: past the top's round end (radius 15 m)
             {
                 for (int c = 1; c < p.Cols - 2; c++)
                 {
