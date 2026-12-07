@@ -76,7 +76,9 @@ namespace TrailBatch
             Check(inside > 80 && outsideDebris == 0, "TB-R12b", $"the span draws Debris, nothing far outside it does ({inside} inside, {outsideDebris} outside)");
             Check(bareRowAll > 0 && bareRowDebris * 10 >= bareRowAll * 8, "TB-R12b",
                 $"bare ground inside the span is buried too ({bareRowDebris} of {bareRowAll} cells; the empty cells take a few)");
-            Check(keepDebris == 0 && keepHoles > 0, "TB-R12b", $"a keep-clear circle inside the span stays a hole ({keepDebris} Debris cells, {keepHoles} holes inside it)");
+            float keepNear = MinDrawnDistance(p, keep[0].xy);
+            Check(keepNear >= keep[0].z - 0.5f && keepHoles > 0, "TB-R12b", $"a keep-clear circle inside the span stays clear (nearest drawn point {keepNear:F2} m, radius {keep[0].z}; {keepHoles} whole-cell holes inside it)");
+            _ = keepDebris;
             int bareHoles = 0;
             for (int k = 0; k < bare.Rows - 1; k++)
             {
@@ -101,7 +103,7 @@ namespace TrailBatch
                 $"the toe is a tongue: last Debris row by column {string.Join(",", lastRow)} (middle at least one row past the wall, 120-132 m)");
 
             // the lift: 0.2-1.2 m over the packed lift inside the span, lumpy, deeper toward the toe, ramped at the ends, tapered at the walls
-            float Base(int k) => TrailRibbonRules.BaseLiftM + (p.Uv[k * cols].y * TrailRibbonRules.TileM >= 90f && p.Uv[k * cols].y * TrailRibbonRules.TileM <= 100f ? 0f
+            float Base(int k) => TrailRibbonRules.BaseLiftM + TrailRibbonRules.OverlapBias(9u) + (p.Uv[k * cols].y * TrailRibbonRules.TileM >= 90f && p.Uv[k * cols].y * TrailRibbonRules.TileM <= 100f ? 0f
                 : math.min(TrailRibbonRules.MaxDepthLiftM, TrailRibbonRules.DepthLiftPerM * 1f));
             var extra = new List<float>();
             double headSum = 0, toeSum = 0;
@@ -130,12 +132,27 @@ namespace TrailBatch
 
             // triangles
             int[][] t = TrailRibbonRules.Triangles(p, false);
-            int debrisCells = 0;
-            foreach (byte c in p.Cell)
-                if (c == TrailRibbonRules.SurfaceDebris)
-                    debrisCells++;
-            Check(t.Length == 4 && t[TrailRibbonRules.SurfaceDebris].Length == debrisCells * 6, "TB-R12d",
-                $"four submeshes, the debris one holds {debrisCells} cells x 2 triangles ({t[TrailRibbonRules.SurfaceDebris].Length / 3})");
+            int debrisWhole = 0, debrisClipped = 0;
+            for (int i = 0; i < p.Cell.Length; i++)
+                if (p.Cell[i] == TrailRibbonRules.SurfaceDebris)
+                {
+                    if (p.Part[i] == 2) debrisWhole++;
+                    else debrisClipped++;
+                }
+            int debrisTop = 0;
+            bool debrisInSpan = true;
+            int[] dt = t[TrailRibbonRules.SurfaceDebris];
+            for (int i = 0; i < dt.Length; i += 3)
+            {
+                if (!IsTop(p, dt, i))
+                    continue;
+                debrisTop++;
+                for (int j = 0; j < 3; j++)
+                    if (p.Xz[dt[i + j]].y < 60f - 2f * TrailRibbonRules.RowStepM - 1f || p.Xz[dt[i + j]].y > 120f + (TrailRibbonRules.DebrisTongueRows + 1f) * TrailRibbonRules.RowStepM + 1f)
+                        debrisInSpan = false;
+            }
+            Check(t.Length == 4 && debrisTop >= 2 * debrisWhole && debrisTop <= 2 * debrisWhole + 4 * debrisClipped && debrisInSpan, "TB-R12d",
+                $"four submeshes, the debris one holds its {debrisWhole} whole cells x 2 triangles and {debrisClipped} clipped wall cells ({debrisTop} top triangles), all inside the span");
             RibbonPlan again = TrailRibbonRules.Lay(s, seg, keep, 9u, new float2(60f, 120f));
             Check(again.Cell.AsSpan().SequenceEqual(p.Cell) && again.Lift.AsSpan().SequenceEqual(p.Lift), "TB-R12d", "a rebuild lays the same plan (stable for a seed)");
             // the prefilter reference holds with a span
@@ -228,13 +245,9 @@ namespace TrailBatch
         /// with the light from the upper left at 35 degrees over the horizon, 8 px per m. A preview, not the game's lighting.</summary>
         private static void LitPng(string path, RibbonPlan p, float pxPerM, int boxFilter)
         {
-            float2 lo = new float2(float.MaxValue), hi = new float2(float.MinValue);
-            foreach (float2 q in p.Xz)
-            {
-                lo = math.min(lo, q);
-                hi = math.max(hi, q);
-            }
-            int w = (int)math.ceil((hi.x - lo.x) * pxPerM) + 16, h = (int)math.ceil((hi.y - lo.y) * pxPerM) + 16;
+            Bounds(p, null, null, out float2 lo, out float2 hi);
+            const int pad = 8;
+            int w = (int)math.ceil((hi.x - lo.x) * pxPerM) + 2 * pad, h = (int)math.ceil((hi.y - lo.y) * pxPerM) + 2 * pad;
             w -= w % boxFilter;
             h -= h % boxFilter;
             var img = new byte[w * h * 4];
@@ -246,40 +259,28 @@ namespace TrailBatch
             byte[][] alb = { TrailRibbonRules.CorduroyAlbedo(tex), TrailRibbonRules.PackedAlbedo(tex), TrailRibbonRules.IcyAlbedo(tex), TrailRibbonRules.DebrisAlbedo(tex) };
             byte[][] nrm = { TrailRibbonRules.CorduroyNormal(tex), TrailRibbonRules.PackedNormal(tex), TrailRibbonRules.FlatNormal(tex), TrailRibbonRules.DebrisNormal(tex) };
             float3 light = math.normalize(new float3(-0.6f, 0.55f, 0.6f));   // x right, y up (plan north in the image), z up out of the surface
-            for (int k = 0; k < p.Rows - 1; k++)
-                for (int c = 0; c < p.Cols - 1; c++)
-                {
-                    byte cell = p.Cell[p.CellIndex(k, c)];
-                    if (cell >= TrailRibbonRules.Surfaces)
-                        continue;
-                    int va = k * p.Cols + c, vb = va + 1, ve = va + p.Cols, vf = ve + 1;
-                    float2 a = p.Xz[va], b = p.Xz[vb], e = p.Xz[ve], f = p.Xz[vf];
-                    // the lift's slope over the cell (a rough geometric normal added to the texture normal)
-                    float dxAB = math.max(0.01f, math.distance(a, b)), dyAE = math.max(0.01f, math.distance(a, e));
-                    int sub = math.max(24, (int)math.ceil(3f * pxPerM));
-                    for (int sy = 0; sy < sub; sy++)
-                        for (int sx = 0; sx < sub; sx++)
-                        {
-                            float u = (sx + 0.5f) / sub, v = (sy + 0.5f) / sub;
-                            float dLx = math.lerp(p.Lift[vb] - p.Lift[va], p.Lift[vf] - p.Lift[ve], v) / dxAB, dLy = math.lerp(p.Lift[ve] - p.Lift[va], p.Lift[vf] - p.Lift[vb], u) / dyAE;
-                            float2 q = math.lerp(math.lerp(a, b, u), math.lerp(e, f, u), v);
-                            float2 uv = math.lerp(math.lerp(p.Uv[va], p.Uv[vb], u), math.lerp(p.Uv[ve], p.Uv[vf], u), v);
-                            int tx = ((int)math.floor((uv.x - math.floor(uv.x)) * tex)) % tex, ty = ((int)math.floor((uv.y - math.floor(uv.y)) * tex)) % tex;
-                            int ti = (ty * tex + tx) * 4;
-                            float3 col = new float3(alb[cell][ti], alb[cell][ti + 1], alb[cell][ti + 2]) / 255f;
-                            float3 tn = math.normalize(new float3(nrm[cell][ti] / 255f * 2f - 1f, nrm[cell][ti + 1] / 255f * 2f - 1f, nrm[cell][ti + 2] / 255f * 2f - 1f));
-                            float3 nn = math.normalize(new float3(tn.x - dLx, tn.y - dLy, tn.z));
-                            float lam = math.saturate(math.dot(nn, light));
-                            float shade = 0.28f + 0.95f * lam;
-                            int x = (int)((q.x - lo.x) * pxPerM) + 8, y = h - 1 - ((int)((q.y - lo.y) * pxPerM) + 8);
-                            if (x < 0 || y < 0 || x >= w || y >= h)
-                                continue;
-                            int o = (y * w + x) * 4;
-                            img[o] = (byte)(math.saturate(col.x * shade) * 255f);
-                            img[o + 1] = (byte)(math.saturate(col.y * shade) * 255f);
-                            img[o + 2] = (byte)(math.saturate(col.z * shade) * 255f);
-                        }
-                }
+            // r17: per triangle (the clipped outline included), the lift's slope over the triangle (a rough geometric normal added to the
+            // texture normal) and the UV by barycentric weights
+            RasterTop(p, lo, pxPerM, w, h, pad, (s, i0, i1, i2, bc, x, y) =>
+            {
+                float2 a = p.Xz[i0], b = p.Xz[i1], c = p.Xz[i2];
+                float det = (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y);
+                float la = p.Lift[i0], lb = p.Lift[i1], lc = p.Lift[i2];
+                float dLx = ((lb - la) * (c.y - a.y) - (lc - la) * (b.y - a.y)) / det;
+                float dLy = ((lc - la) * (b.x - a.x) - (lb - la) * (c.x - a.x)) / det;
+                float2 uv = bc.x * p.Uv[i0] + bc.y * p.Uv[i1] + bc.z * p.Uv[i2];
+                int tx = ((int)math.floor((uv.x - math.floor(uv.x)) * tex)) % tex, ty = ((int)math.floor((uv.y - math.floor(uv.y)) * tex)) % tex;
+                int ti = (ty * tex + tx) * 4;
+                float3 col = new float3(alb[s][ti], alb[s][ti + 1], alb[s][ti + 2]) / 255f;
+                float3 tn = math.normalize(new float3(nrm[s][ti] / 255f * 2f - 1f, nrm[s][ti + 1] / 255f * 2f - 1f, nrm[s][ti + 2] / 255f * 2f - 1f));
+                float3 nn = math.normalize(new float3(tn.x - dLx, tn.y - dLy, tn.z));
+                float lam = math.saturate(math.dot(nn, light));
+                float shade = 0.28f + 0.95f * lam;
+                int o = (y * w + x) * 4;
+                img[o] = (byte)(math.saturate(col.x * shade) * 255f);
+                img[o + 1] = (byte)(math.saturate(col.y * shade) * 255f);
+                img[o + 2] = (byte)(math.saturate(col.z * shade) * 255f);
+            });
             if (boxFilter > 1)
             {
                 // filter down, then show 3x (nearest) so the file is big enough to look at
