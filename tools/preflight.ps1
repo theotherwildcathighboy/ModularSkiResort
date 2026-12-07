@@ -946,6 +946,22 @@ if ($LASTEXITCODE -ne 0) {
     $rows.Add("OK    TILECULL $(($tcOut | Select-Object -Last 1))")
 }
 
+# ---- 12d. SURFSHARE: surfaces that draw another asset's textures still do (r21 looks; tools/surface-shares.json) -------------------
+# The mirror holds no .Surface bytes, so this reads the binary files where they live: the game's ImportedData (ASSET world) or the
+# parked copy (%USERPROFILE%\Documents\CS2-mods-aside\ImportedData, PLAYER world). A re-import drops the patch: surface-retarget.js --spec.
+$ssLib = @((Join-Path $env:USERPROFILE "AppData\LocalLow\Colossal Order\Cities Skylines II\ImportedData\c030ee3ff256df91"),
+           (Join-Path $env:USERPROFILE "Documents\CS2-mods-aside\ImportedData\c030ee3ff256df91")) | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+if ($ssLib) {
+    $ssOut = @(Invoke-Node (Join-Path $PSScriptRoot "surface-retarget.js") --spec (Join-Path $PSScriptRoot "surface-shares.json") --dir $ssLib --check)
+    if ($LASTEXITCODE -ne 0) {
+        foreach ($l in @($ssOut | Where-Object { "$_" -match '^FAIL|failing' })) { $rows.Add("FAIL  SURFSHARE $l"); $failures++ }
+    } else {
+        $rows.Add("OK    SURFSHARE $(($ssOut | Select-Object -Last 1)) ($(@($ssOut | Where-Object { "$_" -match '^skip' }).Count) skipped)")
+    }
+} else {
+    $rows.Add("OK    SURFSHARE no ImportedData library on this machine (nothing to check)")
+}
+
 # ---- 12d. ALIGN: lift alignment gates (rope-point pin, one haul-rope lane per lift type; lift-alignment-2026-11-02 G2 / G3) ------
 $alOut = @(Invoke-Node (Join-Path $PSScriptRoot "check-lift-align.js") --root $ImportedData)
 if ($LASTEXITCODE -ne 0) {
