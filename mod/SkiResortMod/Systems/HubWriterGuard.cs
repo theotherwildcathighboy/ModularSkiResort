@@ -146,6 +146,128 @@ namespace SkiResortMod.Systems
             return f.Kind == 't' ? "object '" + f.Type + "'" : f.Kind == 'a' ? "array" : "map";
         }
 
+        /// <summary>r17 (bridge op trailMap dump): the recorded payload as JSON text, the shape the UI receives: an object per
+        /// TypeBegin / TypeEnd (its type name is not written), arrays, and a map as an object whose keys are the even entries. A float
+        /// or double that is not finite is written as null. Read-only: the records stay as they are.</summary>
+        public string ToJson()
+        {
+            var sb = new System.Text.StringBuilder(m_Recs.Count * 8);
+            var frames = new List<JsonFrame>(16) { new JsonFrame { First = true, Map = false } };
+            bool keyDone = false;   // a PropertyName wrote the separator and the key: the next value follows directly
+            List<Rec> r = m_Recs;
+            for (int i = 0; i < r.Count; i++)
+            {
+                Rec x = r[i];
+                switch (x.Kind)
+                {
+                    case Op.TypeEnd:
+                    case Op.MapEnd:
+                        Pop(frames);
+                        sb.Append('}');
+                        continue;
+                    case Op.ArrayEnd:
+                        Pop(frames);
+                        sb.Append(']');
+                        continue;
+                    case Op.Prop:
+                        Separator(sb, frames);
+                        JsonString(sb, x.Text ?? "");
+                        sb.Append(':');
+                        keyDone = true;
+                        continue;
+                }
+                bool asKey = false;
+                if (keyDone)
+                    keyDone = false;
+                else
+                    asKey = Separator(sb, frames);
+                switch (x.Kind)
+                {
+                    case Op.TypeBegin: sb.Append('{'); frames.Add(new JsonFrame { First = true, Map = false }); break;
+                    case Op.MapBegin: sb.Append('{'); frames.Add(new JsonFrame { First = true, Map = true }); break;
+                    case Op.ArrayBegin: sb.Append('['); frames.Add(new JsonFrame { First = true, Map = false }); break;
+                    default:
+                        string scalar = Scalar(x);
+                        if (asKey && x.Kind != Op.Str)
+                            JsonString(sb, scalar);   // a map key is always a JSON string
+                        else if (x.Kind == Op.Str && x.Text != null)
+                            JsonString(sb, x.Text);
+                        else
+                            sb.Append(scalar);
+                        break;
+                }
+            }
+            return sb.ToString();
+        }
+
+        private struct JsonFrame
+        {
+            public bool First;   // nothing written in this container yet
+            public bool Map;     // a MapBegin container: entries alternate key, value
+            public int Count;    // entries written (a map: keys and values)
+        }
+
+        private static void Pop(List<JsonFrame> frames)
+        {
+            if (frames.Count > 1)
+                frames.RemoveAt(frames.Count - 1);
+        }
+
+        /// <summary>Writes the separator before the next entry of the innermost container. True when that entry is a map key.</summary>
+        private static bool Separator(System.Text.StringBuilder sb, List<JsonFrame> frames)
+        {
+            JsonFrame f = frames[frames.Count - 1];
+            bool key = f.Map && (f.Count & 1) == 0;
+            if (f.Map && !key)
+                sb.Append(':');
+            else if (!f.First)
+                sb.Append(',');
+            f.First = false;
+            f.Count++;
+            frames[frames.Count - 1] = f;
+            return key;
+        }
+
+        private static string Scalar(Rec x)
+        {
+            System.Globalization.CultureInfo ic = System.Globalization.CultureInfo.InvariantCulture;
+            switch (x.Kind)
+            {
+                case Op.Bool: return x.Num != 0 ? "true" : "false";
+                case Op.Int:
+                case Op.Long: return x.Num.ToString(ic);
+                case Op.UInt: return ((uint)x.Num).ToString(ic);
+                case Op.ULong: return unchecked((ulong)x.Num).ToString(ic);
+                case Op.Float: return double.IsNaN(x.Real) || double.IsInfinity(x.Real) ? "null" : ((float)x.Real).ToString("R", ic);
+                case Op.Double: return double.IsNaN(x.Real) || double.IsInfinity(x.Real) ? "null" : x.Real.ToString("R", ic);
+                case Op.Str: return x.Text ?? "null";
+                default: return "null";
+            }
+        }
+
+        private static void JsonString(System.Text.StringBuilder sb, string s)
+        {
+            sb.Append('"');
+            foreach (char ch in s)
+            {
+                switch (ch)
+                {
+                    case '"': sb.Append("\\\""); break;
+                    case '\\': sb.Append("\\\\"); break;
+                    case '\n': sb.Append("\\n"); break;
+                    case '\r': sb.Append("\\r"); break;
+                    case '\t': sb.Append("\\t"); break;
+                    default:
+                        if (ch < ' ')
+                            sb.Append("\\u").Append(((int)ch).ToString("x4", System.Globalization.CultureInfo.InvariantCulture));
+                        else
+                            sb.Append(ch);
+                        break;
+                }
+            }
+            sb.Append('"');
+        }
+
         public void Replay(IJsonWriter to)
         {
             List<Rec> r = m_Recs;
@@ -184,6 +306,9 @@ namespace SkiResortMod.Systems
         private bool m_Busy;
 
         public bool HasGood => m_HasGood;
+
+        /// <summary>r17 (bridge op trailMap dump): the last good payload as JSON text, null when none went out yet.</summary>
+        public string GoodJson() => m_HasGood ? m_Good.ToJson() : null;
 
         /// <summary>What the last Write sent: "fresh", "last-good" or "empty". Writes counts the calls (the fault op reads both).</summary>
         public string LastOutcome { get; private set; } = "none";

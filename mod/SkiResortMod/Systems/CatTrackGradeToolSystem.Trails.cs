@@ -55,7 +55,7 @@ namespace SkiResortMod.Systems
                 Mod.Log.Info("Grade [run]: the grade was refused (see the line above) — the trail is not built");
                 return;
             }
-            Trails.RequestCreate(shape, TrailRules.TrailCatTrack, TrailRules.FlagTwoWay, "cat track tool");
+            Trails.RequestCreate(shape, TrailRules.TrailCatTrack, TrailRules.FlagTwoWay, "cat track tool", fellTrees: false);   // ApplyCore's ClearTrees cleared the top
             int points = m_Edit.Count;
             m_Edit.Clear();
             ClearPlan(null);

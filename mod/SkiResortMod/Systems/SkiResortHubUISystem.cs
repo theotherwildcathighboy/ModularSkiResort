@@ -2636,6 +2636,17 @@ namespace SkiResortMod.Systems
                    ",\"note\":\"outcome last-good = the previous payload went to the UI again, empty = [] (no payload existed), fresh = no fault fired\"}";
         }
 
+        /// <summary>Test seam for the bridge op trailMap dump (r17): pushes the named raw binding once (a fresh payload when it is observed)
+        /// and returns its last good payload as JSON text, the shape the UI received, or null when the binding is unknown or sent nothing
+        /// yet (an unobserved binding: open its panel first). Writes nothing, saves nothing.</summary>
+        public string DumpBindingJson(string binding)
+        {
+            if (binding == null || !m_WriterSlots.TryGetValue(binding, out HubWriterSlot slot) || RawBindingByName(binding) == null)
+                return null;
+            RawBindingByName(binding).Update();
+            return slot.GoodJson();
+        }
+
         private void WriterFailed(string binding, string problem, Exception e, bool keptLast)
         {
             if (m_WriterFailed.Add(binding))

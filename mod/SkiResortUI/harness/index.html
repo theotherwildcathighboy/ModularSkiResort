@@ -201,6 +201,15 @@
     const txt = await (await fetch("../build/SkiResortMod.mjs")).text();
     const m = /Build: (\S+)/.exec(txt); bundleStamp = m ? m[1] : "";
     applyScenario();
+    // r17: ?mapDump=<url> replays a trailMap payload the bridge op trailMap wrote (tools/testbridge/README.md "Replay a field map").
+    // The live relief / panorama images exist only in the game: the replay shows Plan on the cells.
+    const mapDump = new URLSearchParams(location.search).get("mapDump");
+    if (mapDump) {
+      scenarioSel.value = "Trail map open, Ash Flat (runs, lifts, problems)";
+      applyScenario();
+      const tm = await (await fetch(mapDump)).json();
+      H.set("trailMap", Object.assign({}, tm, { open: true, relief: "", pano: "", view: 0 }));
+    }
     mount(document.getElementById("game"), slots.Game);
     mount(document.getElementById("topLeft"), slots.GameTopLeft);
     mount(document.getElementById("menu"), slots.UniversalModMenu);

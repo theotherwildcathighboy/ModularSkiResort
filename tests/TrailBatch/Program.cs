@@ -77,6 +77,7 @@ namespace TrailBatch
             DeterminismTests();
             DerivedTests();   // T355b
             ParkTests();   // T355c
+            TrailTreeTests();   // r17: trails fell trees like the planner
             Console.WriteLine($"SUMMARY TrailBatch: {s_Checks} checks, {s_Failures} failure(s)");
             Environment.ExitCode = s_Failures;
             return s_Failures;

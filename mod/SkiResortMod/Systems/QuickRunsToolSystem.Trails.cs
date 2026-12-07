@@ -12,6 +12,8 @@
 //   * Trees (T150): the wild trees inside each built trail's ring are felled (plain Deleted, the bulldozer's end state, the cat track tool's
 //     ClearTrees idiom), and Quick runs filler trees with them. Glade and belt members of a run (SkiRunTreeMember) stay: they belong to a
 //     glade. Owned trees (sub-objects) stay. The felled trees do not come back with the hub's Undo (the bulldozer's rule).
+//     r17: the felling is TrailSystem.FellTreesIn (TrailSystem.Trees.cs, rule TrailTreeRules), the one the trail tool and the dev command
+//     use too; inside another live glade trail's ring nothing falls.
 //   * Undo (the hub's): every trail of the batch through TrailSystem.RequestDeleteNoUndo (refund of m_Paid there, riders first), then the
 //     scan again as before. The batch ends with the tool session (DECISIONS 418).
 // TrailOutput false (dev only) keeps the released area emission for comparison (the cat track tool's TrailOutput idiom, T2b).
@@ -55,7 +57,6 @@ namespace SkiResortMod.Systems
         private int m_TrailTag, m_TrailBuilds;                 // the tag base of the build in flight
         private int m_TrailRefused, m_TrailMissing, m_TreesFelled;
         private readonly List<TrailSystem.PlannedOut> m_TrailOut = new List<TrailSystem.PlannedOut>();
-        private readonly List<Entity> m_TreeFound = new List<Entity>();
 
         /// <summary>The fee of each result run as a trail (-1 = no trail: it is not built), or null while the area output is on.</summary>
         private int[] PlanFees()
@@ -229,7 +230,7 @@ namespace SkiResortMod.Systems
                     continue;
                 }
                 m_Batch.Add(new BatchRun { Run = o.Trail, Prefab = Entity.Null, Id = run.Id, Fee = o.Fee });
-                felled += FellTreesIn(m_PlanShapes[i]);
+                felled += trails.FellTreesIn(o.Trail, m_PlanShapes[i], null, "planner build");   // r17: the shared rule (TrailTreeRules)
             }
             m_TrailRefused += refused;
             m_TrailMissing += missing;
@@ -257,38 +258,6 @@ namespace SkiResortMod.Systems
                 return;
             }
             FinishBuild();
-        }
-
-        /// <summary>Fells the wild trees inside the trail's ring (file header, T150). Returns the count.</summary>
-        private int FellTreesIn(TrailShape shape)
-        {
-            float2[] ring = RunSourceRules.TrailRing(shape);
-            if (ring == null || ring.Length < 3)
-                return 0;
-            float2 mn = ring[0], mx = ring[0];
-            foreach (float2 p in ring)
-            {
-                mn = math.min(mn, p);
-                mx = math.max(mx, p);
-            }
-            m_TreeFound.Clear();
-            SearchTrees(new Bounds2(mn, mx), m_TreeFound);
-            var doomed = new List<Entity>();
-            foreach (Entity e in m_TreeFound)
-            {
-                if (!EntityManager.Exists(e) || !EntityManager.HasComponent<Game.Objects.Tree>(e) || EntityManager.HasComponent<Owner>(e) ||
-                    EntityManager.HasComponent<Deleted>(e) || EntityManager.HasComponent<Temp>(e) ||
-                    !EntityManager.TryGetComponent(e, out Game.Objects.Transform tr))
-                    continue;
-                if (EntityManager.TryGetComponent(e, out SkiRunTreeMember m) &&
-                    !(m.m_Layer == SkiRunTreeMember.LayerFiller && m.m_Run == Entity.Null))
-                    continue;   // a glade or belt member of a run: the glade's
-                if (GradeRaster.Inside(ring, tr.m_Position.xz))
-                    doomed.Add(e);
-            }
-            foreach (Entity e in doomed)   // structural changes after the search tree read
-                RunAreaEmit.DeleteLikeBulldozer(EntityManager, e);
-            return doomed.Count;
         }
 
         /// <summary>The hub's Undo for a trail batch entry: queued delete with the refund of its m_Paid (TrailSystem). False when the entry
