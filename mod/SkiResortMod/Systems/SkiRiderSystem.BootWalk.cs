@@ -1,0 +1,292 @@
+// SkiRiderSystem.BootWalk (1.1 S4 r18, DECISIONS 740 option D): the custody side of the visible boot walk (pure rules BootWalkRules.cs,
+// the walk itself SkiCarrierSystem.BootWalk.cs).
+//   to the line  A day rider taken in at its lodge (Intercept, TakeParty) or back from lunch at a lodge (LunchToLine) goes on the line
+//                anchor hidden as before, with ReadyAt = the end of the old hidden walk. PlanBootWalk decides once: a route exists and
+//                ends within BootWalkRules.MaxLateShare of the hidden walk -> WalkAt = ReadyAt - the route's frames (the time "inside the
+//                lodge"). At WalkAt the line pass hands it to a walk carrier (BootWalkStart: L1's HandOff, one Set) and shows it; it
+//                walks out of the door to the corral and joins the line there (WalkIntoLine: TakeIntoLine, one Set). Any refusal (the
+//                caps, the camera, no route, the hook off) leaves the old hidden walk untouched: same ReadyAt, same line.
+//   home         A day rider that starts home from the corral where it stands visible (StartLeaving) walks the route back to its lodge
+//                door when the walk ends within MaxLateShare of the hidden way home (HomeReadyAt). At the door it waits hidden until
+//                that frame, then the release at its lodge (WalkHomeDone: LeaveNow's release).
+// On a walk carrier the rider is in no table, like a skier on a run: m_OnCarrier keeps its day (CarrierDay.Walk), the hub counts it on
+// the way to its lift (DayCounts, LineCountAt), never as skiing. Memory only: a walk carrier is a kind-6 ski carrier (m_Host = the base
+// station to the line, the lodge home) and its rider's RidePassengerAnimation (Standing) tells a walker from a skier at a load; no new
+// saved field (SkiCarrierSystem.AdoptWalker).
+// Main thread.
+
+using Game.Common;
+using Game.Creatures;
+using Game.Objects;
+using Unity.Entities;
+using Unity.Mathematics;
+using Transform = Game.Objects.Transform;
+
+namespace SkiResortMod.Systems
+{
+    public sealed partial class SkiRiderSystem
+    {
+        /// <summary>SkiCarrierSystem's walk start: hands the rider (in the table, on its line anchor) to a new walk carrier. Home = from the
+        /// corral to the lodge door, waiting there until <paramref name="arriveAt"/>. The walk aims to end at <paramref name="arriveAt"/>
+        /// (slower when the path came out short) and is refused when it would end after <paramref name="latest"/>. True when the rider left
+        /// the table onto the carrier.</summary>
+        internal delegate bool BootWalkStartFn(Entity creature, Entity lodge, Entity baseStation, bool home, float lane, uint arriveAt, uint latest);
+
+        /// <summary>The planned route length (m) from a lodge's door to a base station's corral, the last-leg allowance included; below 0
+        /// when there is none. Null while skiers are off for the load (the hidden walk only).</summary>
+        internal System.Func<Entity, Entity, float> BootRouteLength { get; set; }
+
+        /// <summary>See BootWalkStartFn. Null while skiers are off for the load.</summary>
+        internal BootWalkStartFn BootWalkStart { get; set; }
+
+        private int m_WalkPlanned, m_WalkNoRoute, m_WalkLate, m_WalkStarted, m_WalkRefused, m_WalkStale, m_WalkArrived, m_WalkHomeStarted,
+            m_WalkHomeLate, m_WalkHomeDone;
+
+        private void ForgetBootWalk()
+        {
+            m_WalkPlanned = m_WalkNoRoute = m_WalkLate = m_WalkStarted = m_WalkRefused = m_WalkStale = m_WalkArrived = 0;
+            m_WalkHomeStarted = m_WalkHomeLate = m_WalkHomeDone = 0;
+        }
+
+        /// <summary>The walk to the line, decided once when the rider goes on the line anchor hidden for <paramref name="hidden"/> frames
+        /// (r.ReadyAt = now + hidden): from the door of <paramref name="lodge"/> to the corral of r.Host. <paramref name="member"/>: its
+        /// index in a party (its lane), -1 alone. <paramref name="noLunchAsk"/>: the arrival is no lunch decision point (back from lunch).</summary>
+        private void PlanBootWalk(Rider r, Entity lodge, uint now, uint hidden, int member, bool noLunchAsk)
+        {
+            r.WalkPlanned = false;
+            System.Func<Entity, Entity, float> length = BootRouteLength;
+            if (length == null || BootWalkStart == null || !r.Day || !Live(lodge) || !Live(r.Host))
+                return;
+            float m = length(lodge, r.Host);
+            if (m < 0f)
+            {
+                m_WalkNoRoute++;
+                return;
+            }
+            uint route = BootWalkRules.WalkFrames(m);
+            if (!BootWalkRules.TimingOk(route, hidden))
+            {
+                m_WalkLate++;   // the route is longer than the hidden walk allows: the hidden walk
+                return;
+            }
+            r.WalkPlanned = true;
+            r.WalkAt = now + BootWalkRules.InsideFrames(hidden, route);
+            r.WalkLatest = BootWalkRules.LatestFrame(now, hidden);
+            r.WalkLodge = lodge;
+            r.WalkBase = r.Host;
+            r.WalkLane = BootWalkRules.LaneOf(member, math.hash(new int2(r.Body.Index, r.Body.Version)));
+            r.WalkNoLunchAsk = noLunchAsk;
+            m_WalkPlanned++;
+        }
+
+        /// <summary>The line pass: a planned walk whose WalkAt came starts now (the rider leaves the table onto a walk carrier: true). A
+        /// rider that moved since the plan (another line, leaving, already in line) keeps the hidden walk.</summary>
+        private bool TryBootWalk(Rider r, uint now)
+        {
+            if (!r.WalkPlanned || !SkiLiftDayRules.AtOrAfter(now, r.WalkAt))
+                return false;
+            if (r.Leaving || r.State != CustodyState.Line || r.Host != r.WalkBase || SkiLiftDayRules.AtOrAfter(now, r.ReadyAt) ||
+                !m_LineAnchors.TryGetValue(r.Host, out Anchor a) || r.Vehicle != a.Entity)
+            {
+                r.WalkPlanned = false;
+                m_WalkStale++;
+                return false;
+            }
+            if (m_VisBudget <= 0)
+            {
+                m_LineBacklog = true;   // the show takes one unit: the next pass starts it
+                return false;
+            }
+            r.WalkPlanned = false;
+            BootWalkStartFn start = BootWalkStart;
+            if (start == null)
+                return false;
+            var day = new CarrierDay
+            {
+                Base = r.Host, Lodge = r.Lodge, Citizen = r.Citizen, Deadline = r.Deadline, Day = r.Day, Walk = true, NoLunchAsk = r.WalkNoLunchAsk,
+            };
+            Entity body = r.Body;
+            if (!start(body, r.WalkLodge, r.Host, false, r.WalkLane, r.ReadyAt, r.WalkLatest))
+            {
+                m_WalkRefused++;   // a cap, the camera, the route: the hidden walk goes on
+                return false;
+            }
+            m_OnCarrier[body] = day;
+            ShowWalker(body);
+            m_WalkStarted++;
+            return true;
+        }
+
+        /// <summary>StartLeaving's visible way home: a rider standing visible in the corral of r.Host walks to its lodge door when the route
+        /// ends within MaxLateShare of the hidden way home (r.ReadyAt, set by StartLeaving). True when it left the table onto the carrier.</summary>
+        private bool TryHomeWalk(Rider r, uint now)
+        {
+            BootWalkStartFn start = BootWalkStart;
+            System.Func<Entity, Entity, float> length = BootRouteLength;
+            if (start == null || length == null || !r.Day || !Live(r.Lodge) || r.State != CustodyState.Line ||
+                EntityManager.HasComponent<Unspawned>(r.Body))
+                return false;
+            float m = length(r.Lodge, r.Host);
+            if (m < 0f)
+                return false;
+            uint hidden = r.ReadyAt - now;
+            if (!BootWalkRules.TimingOk(BootWalkRules.WalkFrames(m), hidden))
+            {
+                m_WalkHomeLate++;
+                return false;
+            }
+            var day = new CarrierDay
+            {
+                Base = r.Host, Lodge = r.Lodge, Citizen = r.Citizen, Deadline = r.Deadline, Day = r.Day, Walk = true, Home = true,
+            };
+            Entity body = r.Body, host = r.Host;
+            float lane = BootWalkRules.LaneOf(PartyIndexOf(body), math.hash(new int2(body.Index, body.Version)));
+            if (!start(body, r.Lodge, host, true, lane, r.ReadyAt, BootWalkRules.LatestFrame(now, hidden)))
+                return false;
+            m_OnCarrier[body] = day;
+            m_DirtyLines.Add(host);
+            m_WalkHomeStarted++;
+            return true;
+        }
+
+        /// <summary>The member index of a creature in its party (its walk lane), -1 alone.</summary>
+        private int PartyIndexOf(Entity creature)
+        {
+            Party p = PartyOfRider(creature);
+            return p != null ? p.Members.IndexOf(creature) : -1;
+        }
+
+        /// <summary>A walker comes out of the lodge: shown at once (one unit of the visibility budget, checked by the caller).</summary>
+        private void ShowWalker(Entity body)
+        {
+            EntityManager em = EntityManager;
+            if ((m_DevDayOff & DayOffHideShow) != 0 || !em.HasComponent<Unspawned>(body))
+                return;
+            SkiLiftDayRules.Take(ref m_VisBudget);
+            em.RemoveComponent<Unspawned>(body);
+            em.AddComponent<BatchesUpdated>(body);
+        }
+
+        /// <summary>The walk carrier reached the corral: the rider joins the line (TakeIntoLine). Back from lunch, its arrival is no lunch
+        /// decision point (LunchToLine's rule). False: the caller releases it.</summary>
+        internal bool WalkIntoLine(Entity creature, Entity carrier, Entity baseStation)
+        {
+            bool noAsk = m_OnCarrier.TryGetValue(creature, out CarrierDay d) && d.NoLunchAsk;
+            if (!TakeIntoLine(creature, carrier, baseStation))
+                return false;
+            if (noAsk && m_Riders.TryGetValue(creature, out Rider r))
+            {
+                r.LunchAsked = true;
+                r.LunchAskedAt = r.ReadyAt;
+            }
+            m_WalkArrived++;
+            return true;
+        }
+
+        /// <summary>The way home ends at the lodge door (its hidden rest done): LeaveNow's release at the lodge, the visit ended past the
+        /// deadline. Without a note (adopted from a save) the day is read back as at a load. False when the rider is not on that carrier.</summary>
+        internal bool WalkHomeDone(Entity creature, Entity carrier, Entity baseStation, Entity lodge)
+        {
+            if (!m_InGame || !OnCarrier(creature, carrier))
+                return false;
+            bool noted = m_OnCarrier.TryGetValue(creature, out CarrierDay d);
+            m_OnCarrier.Remove(creature);
+            Rider r = Adopted(creature, carrier, Live(baseStation) ? baseStation : lodge, CustodyState.SkiCarrier);
+            if (noted && d.Day)
+            {
+                r.Day = true;
+                r.Lodge = d.Lodge;
+                r.Deadline = d.Deadline;
+            }
+            else
+            {
+                r.Lodge = lodge;
+                AdoptDay(r);
+            }
+            r.Leaving = true;
+            uint now = m_Simulation.frameIndex;
+            bool endVisit = r.Day && SkiLiftDayRules.AtOrAfter(now, r.Deadline);
+            ReleaseRider(r, null, spotHost: r.Day && Live(r.Lodge) ? r.Lodge : (Live(lodge) ? lodge : Entity.Null), endVisit: endVisit);
+            m_LeftDay++;
+            m_WalkHomeDone++;
+            return !EntityManager.HasComponent<CurrentVehicle>(creature);
+        }
+
+        /// <summary>A walker the carrier system adopted from a save on its way to <paramref name="baseStation"/>'s line: its day read back
+        /// (NoteAdoptedSkier) and noted as a walker (the hub's "on the way", never "skiing").</summary>
+        internal void NoteAdoptedWalker(Entity creature, Entity baseStation)
+        {
+            NoteAdoptedSkier(creature);
+            if (m_OnCarrier.TryGetValue(creature, out CarrierDay d))
+            {
+                d.Walk = true;
+                d.Base = baseStation;
+                m_OnCarrier[creature] = d;
+            }
+        }
+
+        /// <summary>Riders walking visibly to this base station's line (the hub's "on the way" and the rush line count them as the hidden
+        /// walk's riders on the anchor were).</summary>
+        private int WalkingTo(Entity baseStation)
+        {
+            int n = 0;
+            foreach (System.Collections.Generic.KeyValuePair<Entity, CarrierDay> kv in m_OnCarrier)
+                if (kv.Value.Walk && !kv.Value.Home && kv.Value.Base == baseStation && Live(kv.Key))
+                    n++;
+            return n;
+        }
+
+        /// <summary>The line anchor's frame of a base station (the corral's frame, SkiLiftDayRules.CorralSlot) and the lift's terminal
+        /// depth. False for a station that is no known lift base or has no line pose.</summary>
+        internal bool CorralOf(Entity baseStation, out Transform pose, out float depth)
+        {
+            depth = 0f;
+            pose = default;
+            if (!m_BaseLoop.TryGetValue(baseStation, out int l))
+                return false;
+            int ti = m_Loops[l].TypeIndex;
+            if (ti >= 0 && ti < SkiCatalog.Lifts.Count)
+                depth = SkiLiftDayRules.TerminalDepthM(SkiCatalog.Lifts[ti].Id);
+            if (m_LineAnchors.TryGetValue(baseStation, out Anchor a) && Live(a.Entity) && EntityManager.HasComponent<Transform>(a.Entity))
+            {
+                pose = EntityManager.GetComponentData<Transform>(a.Entity);
+                return true;
+            }
+            return LinePose(baseStation, out pose);
+        }
+
+        /// <summary>The corral slot a walker starting now joins at this base station: the riders standing in line plus the walkers ahead
+        /// of it, at most the last drawn slot.</summary>
+        internal int TailSlotAt(Entity baseStation)
+        {
+            uint now = m_Simulation.frameIndex;
+            int n = WalkingTo(baseStation);
+            foreach (Rider r in m_Riders.Values)
+                if (r.Host == baseStation && r.State == CustodyState.Line && !r.Leaving && SkiLiftDayRules.AtOrAfter(now, r.ReadyAt))
+                    n++;
+            return math.min(n, SkiLiftDayRules.VisibleSlots - 1);
+        }
+
+        /// <summary>Dev (bridge op skier "walk"): the custody side's walk counters as one JSON object.</summary>
+        internal string DevBootWalkJson() => "{" + BootWalkJson().TrimEnd(',') + "}";
+
+        private string BootWalkJson() =>
+            $"\"walkPlanned\":{m_WalkPlanned},\"walkNoRoute\":{m_WalkNoRoute},\"walkLate\":{m_WalkLate},\"walkStarted\":{m_WalkStarted}," +
+            $"\"walkRefused\":{m_WalkRefused},\"walkStale\":{m_WalkStale},\"walkArrived\":{m_WalkArrived},\"walkHomeStarted\":{m_WalkHomeStarted}," +
+            $"\"walkHomeLate\":{m_WalkHomeLate},\"walkHomeDone\":{m_WalkHomeDone},\"walkersNow\":{WalkersNow()},";
+
+        private string BootWalkText() =>
+            $"boot walks: {m_WalkStarted} to a line of {m_WalkPlanned} planned ({m_WalkRefused} refused at the start, {m_WalkStale} stale, " +
+            $"{m_WalkNoRoute} without a route, {m_WalkLate} too long), {m_WalkArrived} arrived; {m_WalkHomeStarted} home ({m_WalkHomeLate} too long), " +
+            $"{m_WalkHomeDone} home done; ";
+
+        private int WalkersNow()
+        {
+            int n = 0;
+            foreach (System.Collections.Generic.KeyValuePair<Entity, CarrierDay> kv in m_OnCarrier)
+                if (kv.Value.Walk)
+                    n++;
+            return n;
+        }
+    }
+}

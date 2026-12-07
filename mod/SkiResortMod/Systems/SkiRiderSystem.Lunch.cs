@@ -978,6 +978,10 @@ namespace SkiResortMod.Systems
                         hidden = HiddenFrames(lodgeLive ? PosOf(lodge) : PosOf(r.Vehicle), to);
                     if (LunchToLine(r, to, now, hidden))
                     {
+                        // r18: from a lodge within a walk of the line (HiddenFramesOf's walk), the walk back is visible (BootWalk.cs)
+                        if (lodgeLive && !(route == LunchEndRoute.BaseLine && r.LunchTop && baseKnown) &&
+                            math.distance(PosOf(lodge).xz, LoadPointOf(to).xz) <= 2f * SkiLunchRules.LinkM)
+                            PlanBootWalk(r, lodge, now, hidden, PartyIndexOf(r.Body), true);
                         if (route == LunchEndRoute.BaseLine)
                             m_LunchEndBase++;
                         else

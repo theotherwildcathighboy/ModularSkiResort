@@ -62,6 +62,9 @@
     <!-- The lift day's pure rules (1.1 L2): LD-1..LD-8. -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiLiftDayRules.cs" Link="SkiLiftDayRules.cs" />
     <Compile Include="LiftDayTests.cs" />
+    <!-- The visible boot walk (1.1 S4 r18): route, door, timing, caps, pose (BW-1..BW-9). -->
+    <Compile Include="..\..\mod\SkiResortMod\Systems\BootWalkRules.cs" Link="BootWalkRules.cs" />
+    <Compile Include="BootWalkTests.cs" />
     <!-- Families on the lifts (T335): the census reasons, the dissolve plan, the party line, seats, regroup, cache, rebuild (PT-1..PT-7, PT-D). -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiPartyRules.cs" Link="SkiPartyRules.cs" />
     <Compile Include="PartyTests.cs" />

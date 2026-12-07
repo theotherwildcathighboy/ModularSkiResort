@@ -145,6 +145,9 @@ namespace LiftBatch
             LiftRiderTests.Run(Check);
             LiftDayTests.Run(Check);
             PartyTests.Run(Check);
+            BootWalkTests.Run(Check);   // 1.1 r18: BW-1 to BW-9 (the visible boot walk)
+            foreach (string line in BootWalkTests.Report)
+                Console.WriteLine("WALK  " + line);
             LunchTests.Run(Check);
             LunchSimTests.Run(Check);
             foreach (string line in LunchSimTests.Report)

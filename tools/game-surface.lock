@@ -372,6 +372,7 @@ type Game.Prefabs.AmusementRideSeatSource enum d9f920adea burst:r:SkiDayLunchSha
 type Game.Prefabs.AnimatedPrefabSystem class f9794bd343
 type Game.Prefabs.AnimationClip struct 1800936707 m_AnimationLength:float m_MovementSpeed:float m_TargetValue:float m_FrameRate:float m_Acceleration:float m_RootMotionBone:int m_InfoIndex:int m_MotionRange:int2 m_SpeedRange:Bounds1 m_PropID:AnimatedPropID m_Type:AnimationType m_Layer:AnimationLayer m_ClipState:ClipState m_Activity:ActivityType m_Gender:GenderMask m_Conditions:ActivityCondition m_VariationIndex:byte m_Playback:AnimationPlayback m_VariationCount:byte m_PropVariationIndex:byte m_PropVariationCount:byte
 type Game.Prefabs.AnimationLayer enum 7d48dc4bfe None=0 Body=1 Prop=2 Facial=3 Corrective=4 PlaybackLayer0=5 PlaybackLayer1=6 PlaybackLayer2=7 PlaybackLayer3=8 PlaybackLayer4=9 PlaybackLayer5=10 PlaybackLayer6=11 PlaybackLayer7=12
+type Game.Prefabs.AnimationMotion struct 1eabf0736e m_StartOffset:float3 m_EndOffset:float3 m_StartRotation:quaternion m_EndRotation:quaternion
 type Game.Prefabs.AnimationPlayback enum 24f950673e Once=0 RandomLoop=1 FullLoop=2 HalfLoop=3 OptionalOnce=4 SyncToRelative=5
 type Game.Prefabs.AnimationType enum c62e006f27 None=0 Idle=1 Move=2 Start=3 End=4 Action=5 LeftMin=6 LeftMax=7 RightMin=8 RightMax=9
 type Game.Prefabs.AreaData struct c4cd89421d m_Archetype:EntityArchetype

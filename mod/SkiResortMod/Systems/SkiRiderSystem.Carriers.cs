@@ -26,6 +26,7 @@ namespace SkiResortMod.Systems
             public Entity Base, Lodge, Citizen;
             public uint Deadline;
             public bool Day;
+            public bool Walk, Home, NoLunchAsk;   // (r18) on a boot walk carrier (Home: to its lodge), SkiRiderSystem.BootWalk.cs
         }
 
         private readonly Dictionary<Entity, CarrierDay> m_OnCarrier = new Dictionary<Entity, CarrierDay>();   // creature -> its day
@@ -66,7 +67,7 @@ namespace SkiResortMod.Systems
         {
             int n = 0;
             foreach (KeyValuePair<Entity, CarrierDay> kv in m_OnCarrier)
-                if (kv.Value.Base == baseStation && Live(kv.Key))
+                if (kv.Value.Base == baseStation && !kv.Value.Walk && Live(kv.Key))   // r18: a boot walker is on the way, not skiing
                     n++;
             return n;
         }

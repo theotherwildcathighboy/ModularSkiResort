@@ -85,6 +85,7 @@ namespace SkiResortMod.Systems
             m_LastDayLog = 0;
             ForgetGroups();
             ForgetParties();
+            ForgetBootWalk();
         }
 
         protected override void OnDestroy()
@@ -281,7 +282,8 @@ namespace SkiResortMod.Systems
         /// A skier already on a run when a save loads counts again from its next lap (m_OnCarrier is memory only).</summary>
         public void DayCounts(Entity baseStation, out int line, out int carriers, out int onTheWay, out int skiing)
         {
-            line = carriers = onTheWay = 0;
+            line = carriers = 0;
+            onTheWay = WalkingTo(baseStation);   // r18: the boot walkers (SkiRiderSystem.BootWalk.cs)
             skiing = SkiingFrom(baseStation);
             uint now = m_Simulation.frameIndex;
             foreach (Rider r in m_Riders.Values)
@@ -519,6 +521,8 @@ namespace SkiResortMod.Systems
                     StartLeaving(r, now, r.Host);
                     continue;
                 }
+                if (r.WalkPlanned && TryBootWalk(r, now))
+                    continue;   // r18: out of the lodge door on a walk carrier (SkiRiderSystem.BootWalk.cs)
                 if (!SkiLiftDayRules.AtOrAfter(now, r.ReadyAt))
                     continue;   // still walking or skiing down
                 // T351a: a day rider's arrival in a base's line (a run's end, a hidden lap, a reroute) is a lunch decision point, once per
@@ -577,7 +581,7 @@ namespace SkiResortMod.Systems
                              $"{m_LateRideRefused} sent home from a line whose ride would end past closing + grace, {m_OffAtBase} off at the base (coming down); latest deadline " +
                              $"{LatestDeadlineText(now)}; walking groups: {m_GroupSkipped} passed over at the intercept (per pass; census: {CensusText()}), {m_GroupReleased} released " +
                              $"from custody; {m_DisembarkHealed} riders healed of Disembarking, {m_AssertBreaches} custody breaches; " +
-                             $"{m_BacklogPasses} line passes over budget (carried to the next frame); {PartyText()}; {LunchText()} at frame {now}");
+                             $"{m_BacklogPasses} line passes over budget (carried to the next frame); {PartyText()}; {BootWalkText()}{LunchText()} at frame {now}");
             }
         }
 
@@ -692,11 +696,19 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        /// <summary>The way home from the line: hidden, released at the lodge after the walk.</summary>
+        /// <summary>The way home from the line: hidden, released at the lodge after the walk. r18: a rider standing visible in its own
+        /// corral walks the way to its lodge door visibly when the route allows (TryHomeWalk, SkiRiderSystem.BootWalk.cs).</summary>
         private void StartLeaving(Rider r, uint now, Entity from)
         {
+            bool standing = r.State == CustodyState.Line && !r.Leaving && from == r.Host && SkiLiftDayRules.AtOrAfter(now, r.ReadyAt);
             r.Leaving = true;
+            r.WalkPlanned = false;
             r.ReadyAt = SkiLiftDayRules.HomeReadyAt(now, SkiLiftDayRules.WalkFrames(DistanceTo(from, r.Lodge)), r.Deadline);   // T339
+            if (standing && TryHomeWalk(r, now))
+            {
+                m_Leaving++;
+                return;   // on a walk carrier, out of the table
+            }
             Hide(r);
             m_Leaving++;
             m_DirtyLines.Add(r.Host);
@@ -860,6 +872,7 @@ namespace SkiResortMod.Systems
                         LogGroupIntercept(creature, a.Entity);
                     Board(r, a.Entity, float3.zero, ActivityType.Standing);
                     Hide(r);
+                    PlanBootWalk(r, lodge, now, r.ReadyAt - now, -1, false);   // r18: the visible part of the walk (SkiRiderSystem.BootWalk.cs)
                     m_DirtyLines.Add(lift);
                     m_Intercepted++;
                     CensusSolo(creature);
@@ -991,7 +1004,7 @@ namespace SkiResortMod.Systems
             $"\"closeApplied\":{m_CloseApplied},\"openApplied\":{m_OpenApplied}," +
             $"\"dayRiders\":{CountDay()},\"skiLaps\":{m_SkiLaps},\"skiing\":{m_OnCarrier.Count},\"skiHome\":{m_SkiHome},\"groupSkipped\":{m_GroupSkipped}," +
             $"\"groupReleased\":{m_GroupReleased},\"disembarkHealed\":{m_DisembarkHealed},\"custodyBreaches\":{m_AssertBreaches}," +
-            CensusJson() + PartyJson() + LunchJson();
+            BootWalkJson() + CensusJson() + PartyJson() + LunchJson();
 
         private int CountDay()
         {

@@ -100,7 +100,20 @@ namespace SkiTestBridge
                         r["frame"] = m_Simulation.frameIndex;
                         return r;
                     }
-                default: throw new ArgumentException($"skier: unknown action '{action}' (read, check, graph, endless, timing, counts, pose, poseread, riders)");
+                case "walk":
+                    {
+                        // r18 the boot walk: {"on": true|false} switches it for the load (absent = unchanged); the walkers, routes and the
+                        // walk clip pass (SkiRiderComposeSystem.DevWalkDiag). Pose rows of the walkers: skier poseread activity Standing.
+                        JObject r = JObject.Parse((string)CarrierCall("DevBootWalk", (bool?)args["on"]));
+                        Type composeType = AppDomain.CurrentDomain.GetAssemblies().Select(x => x.GetType("SkiResortMod.Systems.SkiRiderComposeSystem")).FirstOrDefault(t => t != null);
+                        object compose = composeType == null ? null : World.GetExistingSystemManaged(composeType);
+                        MethodInfo wm = composeType?.GetMethod("DevWalkDiag", BindingFlags.Instance | BindingFlags.Public);
+                        if (compose != null && wm != null)
+                            r["clips"] = JObject.Parse((string)wm.Invoke(compose, null));
+                        r["frame"] = m_Simulation.frameIndex;
+                        return r;
+                    }
+                default: throw new ArgumentException($"skier: unknown action '{action}' (read, check, graph, endless, timing, counts, pose, poseread, riders, walk)");
             }
         }
 
