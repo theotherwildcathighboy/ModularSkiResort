@@ -83,6 +83,9 @@ Gates (the pilot's lessons, made mechanical):
       by reflection, their albedo stays near-flat) keeps an albedo contrast across its ribs of at
       least 0.15 at the mip a 1080p frame samples at 45 m (ceil of log2(sheet px/m / (1,304 / 45))); 1.0.4's shipped
       L1 roof swatch (0.09 there, the owner's "blurry") fails it.
+  P18 dark metal (r21 looks): no v1 sheet cell (tile or palette) is metal >= 0.5 with a linear albedo luminance under
+      cs2_tilesheet.METAL_DARK_MIN_LUM (CS2 draws a metal texel with no diffuse term: a dark one is black at every hour);
+      the mutation (metal_roof_dk bare metal again, the Grand Lodge's black porte-cochere roof) must fail it.
 Exit 1 on the first failure; one PASS line otherwise.
 """
 
@@ -631,6 +634,50 @@ def check_mip_contrast():
        f"; 1.0.4's shipped metal_roof_lt ({shipped:.3f}) fails it")
 
 
+def dark_metal_means(lay):
+    """build_sheet's "means" for the metal cells of `lay` (metal >= TS.METAL_GATE_MIN): tiles through _swatch_maps,
+    palette cells from their flat albedo, so the gate runs without composing the 4096 sheet."""
+    means = {}
+    for skey, t in sorted(lay["tiles"].items()):
+        if skey == TS.STRIP_CELL or TS.metal_of(skey) < TS.METAL_GATE_MIN:
+            continue
+        b, _n, metal, sm, _slot, _info = TS._swatch_maps(TS.base_key(skey), t["rect_px"][2], repeat=t["repeat"],
+                                                         layout_name="rollout")
+        means[skey] = {"base": np.asarray(b, np.float64)[..., :3].reshape(-1, 3).mean(0).tolist(),
+                       "msk": [float(metal), 0, 0, float(np.mean(sm))]}
+    for key in sorted(lay["palette"]):
+        if key.endswith(TS.F_SUFFIX) or key in means or TS.metal_of(key) < TS.METAL_GATE_MIN:
+            continue
+        m = K.BLDG_MATERIALS[key]
+        if m.set or m.recolor:
+            continue                    # a set mean or the recolor gray: build_sheet's own gate covers them
+        means[key] = {"base": TS._lin(m.target_srgb).tolist(), "msk": [TS.metal_of(key), 0, 0, 0.5]}
+    return means
+
+
+def check_dark_metal():
+    TS.register_texpass("v1")
+    try:
+        lay = layout()
+        means = dark_metal_means(lay)
+        dark = TS.dark_metal_findings(means)
+        assert not dark, f"dark metal cells on the v1 sheet (black in game): {dark}"
+        spec = TS.TEXPASS_FLAT["v1"]["metal_roof_dk"]
+        saved = dict(spec)
+        try:                            # mutation: r18's bare-metal metal_roof_dk (the black porte-cochere roof)
+            spec["metal"] = 1.0
+            mut = TS.dark_metal_findings(dark_metal_means(lay))
+        finally:
+            spec.clear()
+            spec.update(saved)
+        assert any(k.startswith("metal_roof_dk") for k, _m, _l in mut), f"mutation: bare-metal metal_roof_dk must fail: {mut}"
+    finally:
+        TS.unregister_texpass()
+    rows = ", ".join(f"{k} {m['msk'][0]:.2f}/{float(np.dot(m['base'][:3], TS.LUMA)):.3f}" for k, m in sorted(means.items()))
+    ok(f"P18 dark metal: {len(means)} metal cell(s), each at or above luminance {TS.METAL_DARK_MIN_LUM} ({rows}); "
+       f"bare-metal metal_roof_dk fails it ({mut})")
+
+
 def check_far_sources():
     """The far bake draws what the sheet swatch draws: texpass_far_specs runs the controls on the prefiltered far
     sources (orange stains and flat relief came through raw before)."""
@@ -1019,6 +1066,7 @@ def main():
     check_far_units()
     check_low_frequency()
     check_mip_contrast()
+    check_dark_metal()
     check_far_sources()
     check_strip_gate()
     print(f"PASS test_texpass: {len(CHECKS)} checks")

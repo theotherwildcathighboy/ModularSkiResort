@@ -1004,7 +1004,6 @@ guid UnityGUID:fb4247f7a6f75b1478d9dd01ac88ce86 m_Object
 guid UnityGUID:fc058a3d03b337e4794c432a84170316 m_Object
 guid UnityObjectsMap:0f7db8761506813468a9bb7b91f145be m_Effect
 guid UnityObjectsMap:a1b9ab64e2f648a4da17231062c1e066 m_Material
-guid UnityObjectsMap:ed4b13cb18114a64e822b688e6129344 m_Effect
 burstsystem BullwheelBoneSystem
 burstsystem ChairPinSystem
 burstsystem GameLayoutGuardSystem

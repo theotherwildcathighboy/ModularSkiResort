@@ -787,9 +787,13 @@ namespace LiftBatch
                 Check(release != null && !release.Contains("ReleaseRider(") && release.Contains("r.Leaving = true"), "PS-SRC",
                       "ReleasePatroller only marks the patroller Leaving (the line pass releases it within its budget)");
                 Check(!s.Contains("ReleaseRider(") && !s.Contains("AddLanesAround("), "PS-SRC", "the sweep's pass never runs a release or a lane search");
-                string reset = Body(File.ReadAllText(looks), "private JObject LooksReset()", "int lights = LooksLightsReset");
-                Check(reset != null && reset.Contains("LooksPrefabMissing()") && reset.Contains("if (spraySkipped == null)"), "PS-SRC",
-                      "bridge looks reset skips a world without the spray prefab (slot 13: PLAYER world)");
+                // r21 looks: the spray prefab and the bridge's spray action are gone (T323 keeps the vapor), so reset can no longer
+                // touch a prefab that a PLAYER world lacks (slot 13's failure); it must not name one again.
+                string looksSrc = File.ReadAllText(looks);
+                string reset = Body(looksSrc, "private JObject LooksReset()", "int lights = LooksLightsReset");
+                Check(reset != null && !looksSrc.Contains("SkiSnowGunSpray\"") && !looksSrc.Contains("case \"spray\"") &&
+                      !reset.Contains("FindPrefabEntity("), "PS-SRC",
+                      "bridge looks reset names no prefab a PLAYER world may lack (spray removed in r21, slot 13)");
             }
             BootWalkSeam();
         }

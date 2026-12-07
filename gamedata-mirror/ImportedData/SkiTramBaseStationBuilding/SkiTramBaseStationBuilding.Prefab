@@ -932,7 +932,7 @@
                         {
                             "$id": 39,
                             "$type": 19,
-                            "m_Object": $fstrref:"UnityGUID:c987b53e24a01e744b4a00ee5b1f8a08",
+                            "m_Object": $fstrref:"CID:6827e281427c087a3b7ef19c824ca28b",
                             "m_Position": {
                                 "$type": 11,
                                 "x": -20.2,
@@ -956,7 +956,7 @@
                         {
                             "$id": 40,
                             "$type": 19,
-                            "m_Object": $fstrref:"UnityGUID:c987b53e24a01e744b4a00ee5b1f8a08",
+                            "m_Object": $fstrref:"CID:6827e281427c087a3b7ef19c824ca28b",
                             "m_Position": {
                                 "$type": 11,
                                 "x": -17.1,

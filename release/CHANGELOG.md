@@ -114,6 +114,7 @@ Notes...
 - A lift line keeps the trees that stand well below its chairs.
 - Each lift row shows its last ride: day skiers board until then, never after closing time.
 - Tower and trailhead numbers stay visible as far as the tower or sign they are on.
+- Tram stations light their decks with the same floodlights as the other lift stations.
 
 **Skiing:**
 - Skiers ski from one trail onto the next where trails meet, all the way down to a lift.
@@ -169,6 +170,7 @@ Notes...
 
 **Lodges:**
 - Off-road lodges no longer need a power line. They work without one and take power when a line reaches them.
+- The Grand Lodge has lit shop windows at night, and its entrance canopy roof is no longer black.
 
 **Glades:**
 - Glade trees stay off cat tracks.

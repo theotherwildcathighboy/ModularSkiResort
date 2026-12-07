@@ -35,6 +35,11 @@ Export/import staging for CS2 Editor assets, organized `<category>/<generation l
   `SkiSchoolCommercialLowA` (SkiSchool), `SkiPatrolHutCommercialLowA` (SkiPatrolHut),
   `SkiPatrolHQCommercialLowA` (SkiPatrolHQ). All use the `CommercialLow` keyword (civic-sign
   D11. The kit contract's `Office` for patrol was not built).
+- **buildings/K/** — `SkiLodgeSwankyBottomCommercialHighK` (SkiLodgeGrand since 1.1, r21 looks): the T Grand Lodge with the
+  CommercialHigh `_Win` shop windows (T304) and the painted porte-cochere roof. Built by `lodge.py --recipe L5 --letter K
+  --glass win ... --texpass v1`. It is imported ALONE, with 64 px placeholders for the four LOD0 maps it shares with the
+  shipped T sheet and its own 2048 MaskMap. `tools/surface-retarget.js --spec tools/surface-shares.json` then points its
+  surface at `SkiSchoolT` (PIPELINE section 5). Never import it with a sheet owner.
 - **signs/** — `SkiWelcomeSignA` from `assets/blender/welcome_sign.py`: the mesh for
   SkiResortGate's `m_Meshes` (R14). No `_Win`. Its Write Everywhere layout lives in
   `assets/we/` (data only, optional). `B/` = the shared sign sets (`SkiSignSet{Gate,Grand,Hut,
